@@ -325,7 +325,7 @@ func TestButtons(t *testing.T) {
 		t.Fatalf("press %q", got)
 	}
 	ops = r.ops()
-	if len(ops) != 2 || ops[0].Op != "buttons" || ops[0].Post != q.ID || ops[0].Chat != group ||
+	if len(ops) != 2 || ops[0].Op != "buttons" || ops[0].Post != q.ID || ops[0].Chat != group || ops[0].Text != q.Text ||
 		len(ops[0].Buttons) != 1 || ops[0].Buttons[0][0] != (addon.Button{Label: "✓ Go right", Data: "done", Highlight: true}) ||
 		ops[1].Text != "{u_bob} ➜ Go right" {
 		t.Fatalf("after the press %+v", ops)

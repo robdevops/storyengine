@@ -27,6 +27,7 @@ type play struct {
 	Open    bool          `json:"open,omitempty"`    // the choices are posted, waiting for a pick
 	Ask     string        `json:"ask,omitempty"`     // the text that asked the open choice
 	AskPost string        `json:"askPost,omitempty"` // the post op that asked it, with its buttons
+	AskText string        `json:"askText,omitempty"` // that post's text, sent again when its buttons change
 	Delay   time.Duration `json:"delay,omitempty"`   // a wait after the lines, before Next
 	Waiting bool          `json:"waiting,omitempty"` // in that wait, until Due
 	Next    string        `json:"next,omitempty"`    // the passage after the lines (and Delay)
@@ -303,6 +304,7 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 		}
 	}
 	op := addon.Op{Op: "post", Chat: chat, Text: b.String()}
+	p.AskText = op.Text
 	if buttons {
 		op.OnPress = pressTool
 		for i, l := range labels {
@@ -321,8 +323,10 @@ func (s *server) markLocked(chat string, p *play, label string) {
 	if r := []rune(label); len(r) > 32 {
 		label = string(r[:31]) + "…"
 	}
-	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: p.AskPost, Buttons: [][]addon.Button{{{Label: label, Data: "done", Highlight: true}}}})
-	p.AskPost = ""
+	// With its text: signalbot keeps a post's text in memory only, so
+	// after a restart it can edit the post only if the op brings it.
+	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: p.AskPost, Text: p.AskText, Buttons: [][]addon.Button{{{Label: label, Data: "done", Highlight: true}}}})
+	p.AskPost, p.AskText = "", ""
 }
 
 // maxTyping is the longest pause before a line that shows typing: the
