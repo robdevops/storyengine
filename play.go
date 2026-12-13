@@ -403,9 +403,7 @@ func (s *server) tick(chat string) {
 		s.offerLocked(chat, p)
 	case p.Delay > 0 && !p.Waiting:
 		p.Waiting, p.Due = true, now.Add(s.scale(p.Delay))
-		if p.Delay >= busyFrom { // a few seconds is a beat, not someone away
-			s.queue(addon.Op{Op: "post", Chat: chat, Text: s.storyBusyLocked(p)})
-		}
+		s.queue(addon.Op{Op: "post", Chat: chat, Text: s.storyBusyLocked(p)})
 		if !p.Due.Before(p.Active.Add(postWindow)) {
 			s.queue(addon.Op{Op: "post", Chat: chat, Text: "(The story goes on in " + humanDuration(s.scale(p.Delay)) + ". If nobody here has used it since, send /story then to carry on.)"})
 		}
@@ -581,9 +579,6 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	s.save()
 	return s.renew(c, addon.Result{}), nil
 }
-
-// busyFrom is the shortest delay, as written, that posts the busy line.
-const busyFrom = time.Minute
 
 // defaultBusy is posted at a delay in a story with no StoryBusy.
 const defaultBusy = "[user is away]"

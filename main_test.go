@@ -943,14 +943,14 @@ func TestNamedEnding(t *testing.T) {
 	}
 }
 
-// TestShortDelay: a delay under a minute is a pause, with no busy line.
+// TestShortDelay: a delay of seconds posts the busy line too.
 func TestShortDelay(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "beat", ":: Start\nHello.\n[[delay 15s|Later]]\n:: Later\nBye.\n")
 	r.restart(nil)
 	r.story("beat", aliceDM, alice, false)
 	r.clock.advance(time.Minute)
-	if p := r.posts(); len(p) != 3 || p[0] != "Hello." || p[1] != "Bye." {
+	if p := r.posts(); len(p) != 4 || p[0] != "Hello." || p[1] != "[user is away]" || p[2] != "Bye." {
 		t.Fatalf("across a short delay %q", p)
 	}
 }

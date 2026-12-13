@@ -36,10 +36,11 @@ It caught! The lights are coming back on.
 - **Title:** `StoryTitle`'s text is the story's title; if there are two,
   the first. Without one, the file's name is used.
 - **`StoryInit`:** runs once before `Start`, for setting variables.
-- **`StoryBusy`:** posted as each `[[delay …]]` of a minute or more
-  starts, such as `[Mara is busy]`. It may use `$variables` and
-  `<<if>>`, so it can change as the story goes, such as for another
-  character; a `<<set>>` in it changes nothing. Empty, or without one, `[user is away]` is posted.
+- **`StoryBusy`:** posted as each `[[delay …]]` starts, however short,
+  such as `[Mara is busy]`. It may use `$variables` and `<<if>>`, so it
+  can change as the story goes, such as for another character; a
+  `<<set>>` in it changes nothing. Empty, or without one, `[user is
+  away]` is posted.
 - **`StoryCheckpoints`:** where a story can be rewound to, as links whose
   text is the button's label:
 
