@@ -113,6 +113,8 @@ way: it becomes italics, `_…_`.
   nothing.
 - **`$name` in text:** shows its value. A name never set is shown as
   written.
+- **`<<print $v + 1>>`, `<<= $v>>` and `<<$v>>`** show a value, worked
+  out like a condition; a variable never set shows 0.
 - **Other macros** are ignored.
 
 ## Add-on files

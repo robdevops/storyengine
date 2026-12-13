@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 )
 
 // Check is what's wrong with s, each problem one line, in the file's
@@ -41,6 +42,15 @@ func Check(s *Story) []string {
 				out = append(out, checkLink(s, p, parseLink(pc.text))...)
 			case "macro":
 				mname, rest := macroName(pc.text)
+				if e, ok := printed(pc.text); ok {
+					c, err := ParseCond(e)
+					if err != nil {
+						out = append(out, fmt.Sprintf("%s: <<%s>>: %v", where(p), clip(strings.TrimSpace(pc.text)), err))
+						continue
+					}
+					note(c.vars, p.Name)
+					continue
+				}
 				switch mname {
 				case "if", "elseif":
 					if mname == "if" {

@@ -83,6 +83,21 @@ func parseLink(s string) Link {
 	return Link{Text: s, Target: s}
 }
 
+// printed is the expression a printing macro shows: <<print e>>, <<= e>>,
+// or <<$v>>, as older story formats write it.
+func printed(m string) (string, bool) {
+	m = strings.TrimSpace(m)
+	switch name, rest, _ := strings.Cut(m, " "); {
+	case strings.HasPrefix(m, "$"):
+		return m, true
+	case strings.EqualFold(name, "print"):
+		return rest, true
+	case strings.HasPrefix(m, "="):
+		return m[1:], true
+	}
+	return "", false
+}
+
 // macroName is a macro's name and the rest: "if $x is 1" is "if", "$x is
 // 1". A closing <</if>> is "endif".
 func macroName(m string) (string, string) {
@@ -219,6 +234,17 @@ func (s *Story) render(p *Passage, v Vars) (Result, error) {
 			}
 		case "macro":
 			name, rest := macroName(pc.text)
+			if e, ok := printed(pc.text); ok {
+				if !active() || silent > 0 {
+					continue
+				}
+				c, err := ParseCond(e)
+				if err != nil {
+					return r, fmt.Errorf("passage %q: <<%s>>: %v", clip(p.Name), clip(strings.TrimSpace(pc.text)), err)
+				}
+				line.WriteString(c.Text(v))
+				continue
+			}
 			switch name {
 			case "if":
 				c, err := ParseCond(rest)

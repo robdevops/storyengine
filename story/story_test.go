@@ -64,6 +64,17 @@ func TestHeaders(t *testing.T) {
 	}
 }
 
+// <<$v>>, <<print e>> and <<= e>> show a value in the line.
+func TestPrint(t *testing.T) {
+	s := parse(t, ":: Start\n<<set $Pills = 2>>You have <<$Pills>> pill<<if $Pills gt 1>>s<<endif>>, <<print $Pills + 1>> or <<= $Pills * 2>>.\n<<silently>><<$Pills>><<endsilently>>")
+	if r := render(t, s, "Start", Vars{}); len(r.Lines) != 1 || r.Lines[0] != "You have 2 pills, 3 or 4." {
+		t.Errorf("render %q", r.Lines)
+	}
+	if got := strings.Join(Check(parse(t, ":: Start\n<<$nope>>")), "\n"); !strings.Contains(got, "$nope is read") {
+		t.Errorf("check: %s", got)
+	}
+}
+
 // StoryEndings: a listed passage ends the story, whatever its links, and
 // the passage they led to is no longer an ending.
 func TestStoryEndings(t *testing.T) {

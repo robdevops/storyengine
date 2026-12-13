@@ -386,6 +386,9 @@ func ParseCond(s string) (Cond, error) {
 // True reports whether the condition holds for v.
 func (c Cond) True(v Vars) bool { return truthy(c.n.eval(v)) }
 
+// Text is the expression's value for v, as text shows it.
+func (c Cond) Text(v Vars) string { return Format(c.n.eval(v)) }
+
 // Set is one parsed assignment, as <<set>> takes: $name = expr, $name to
 // expr, or $name += -= *= /= expr.
 type Set struct {
