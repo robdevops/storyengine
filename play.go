@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/robdevops/signalbot/addon"
@@ -128,6 +129,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		ch.Play = nil
 		s.stopLocked(c.Chat)
 		s.markLocked(c.Chat, p, "■ Stopped")
+		s.unwatchLocked(c.Chat)
 		s.mu.Unlock()
 		s.save()
 		s.log.Printf("story stopped")
@@ -141,6 +143,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		s.markLocked(c.Chat, p, "■ Restarted")
 		if err := s.startLocked(c, ch, p.Story); err != nil {
 			ch.Play = nil
+			s.unwatchLocked(c.Chat)
 			s.mu.Unlock()
 			s.log.Printf("story %s can't start: %v", p.Story, err)
 			return addon.Text("That story can't be played: its file has a mistake."), nil
@@ -157,6 +160,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 			}
 			if err := s.startLocked(c, ch, arg); err != nil {
 				ch.Play = nil
+				s.unwatchLocked(c.Chat)
 				s.mu.Unlock()
 				s.log.Printf("story %s can't start: %v", arg, err)
 				return addon.Text("That story can't be played: its file has a mistake."), nil
@@ -179,7 +183,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	}
 	s.mu.Unlock()
 	s.save()
-	return addon.Text("📖 " + s.stories[p.Story].Title), nil
+	return s.renew(c, addon.Text("📖 "+s.stories[p.Story].Title)), nil
 }
 
 // choiceLabels is each choice's button label: its text, or its number when
@@ -334,6 +338,7 @@ func (s *server) tick(chat string) {
 		if err := s.enterLocked(p, p.Next); err != nil {
 			s.log.Printf("story %s stopped: %v", p.Story, err)
 			ch.Play = nil
+			s.unwatchLocked(chat)
 			s.mu.Unlock()
 			s.save()
 			return
@@ -378,8 +383,179 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 	text := fmt.Sprintf("— The End: %s —\n%d of %d endings found. /story %s to play again.", p.Passage, found, len(all), p.Story)
 	s.queue(addon.Op{Op: "post", Chat: chat, Text: text})
 	ch.Play = nil
+	s.unwatchLocked(chat)
 	s.stopLocked(chat)
 	s.log.Printf("story %s ended: %d of %d endings found", p.Story, found, len(all))
+}
+
+// watchID names the watch that takes a chat's typed answers; watchFor is
+// how long it is asked for, which the bot cuts to its watch_max. Each
+// command, press and typed answer renews it.
+const (
+	watchID  = "story"
+	watchFor = 24 * time.Hour
+)
+
+// renew is res with the watch that takes typed answers asked for, renewed,
+// if a story is on in c's chat and the bot takes reply watches.
+func (s *server) renew(c *addon.Context, res addon.Result) addon.Result {
+	s.mu.Lock()
+	ch := s.chats[c.Chat]
+	on := ch != nil && ch.Play != nil
+	s.mu.Unlock()
+	if !on || !s.srv.WatchReplies() {
+		return res
+	}
+	if res.Meta == nil {
+		res.Meta = &addon.ResultMeta{}
+	}
+	res.Meta.Watch = &addon.Watch{ID: watchID, Replies: true, Tool: replyTool,
+		Until: s.clock.Now().Add(watchFor).Format(time.RFC3339)}
+	return res
+}
+
+// unwatchLocked ends chat's watch, so its messages go to the model again.
+// s.mu is held.
+func (s *server) unwatchLocked(chat string) {
+	if s.srv.WatchReplies() {
+		s.queue(addon.Op{Op: "unwatch", Chat: chat, Watch: watchID})
+	}
+}
+
+// reply is a typed answer: a message in a DM, or a reply to the story's
+// messages in a group, while a story is on. At an open choice, a number or
+// a choice's exact words pick it; anything else the model reads, and picks
+// the choice it means, or the question is asked again. Otherwise it is
+// told the story is going on.
+func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage) (addon.Result, error) {
+	var a struct {
+		Text string `json:"text"`
+	}
+	if err := addon.DecodeArgs(raw, &a); err != nil {
+		return addon.Result{}, err
+	}
+	if !fromChat(c) {
+		return addon.Result{}, nil
+	}
+	text := strings.TrimSpace(a.Text)
+	s.mu.Lock()
+	ch := s.chats[c.Chat]
+	if ch == nil || ch.Play == nil {
+		s.mu.Unlock()
+		return addon.Result{}, nil
+	}
+	p := ch.Play
+	now := s.clock.Now()
+	p.Active = now
+	switch {
+	case p.Paused: // carry on, as /story does
+		p.Paused = false
+		if first := now.Add(s.scale(firstLine)); p.Due.Before(first) {
+			p.Due = first
+		}
+		s.armLocked(c.Chat, p)
+	case !p.Open:
+		note := "(The story is going on: you'll choose soon.)"
+		if p.Waiting {
+			note = "(The story goes on in " + humanDuration(p.Due.Sub(now)) + ".)"
+		}
+		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: note})
+	case text == "":
+		s.offerLocked(c.Chat, p)
+	default:
+		if n := plainPick(text, p.Choices); n > 0 {
+			s.typedLocked(c, p.Step, n)
+		} else if s.srv.CanSample() && !s.asking[c.Chat] {
+			s.asking[c.Chat] = true
+			go s.ask(c, p.Step, p.Ask, slices.Clone(p.Choices), text)
+		} else if !s.asking[c.Chat] {
+			s.offerLocked(c.Chat, p)
+		}
+	}
+	s.mu.Unlock()
+	s.save()
+	return s.renew(c, addon.Result{}), nil
+}
+
+// plainPick is the choice text picks without the model, from 1: its number,
+// or its words, case and punctuation aside; 0 if neither.
+func plainPick(text string, cs []story.Link) int {
+	if n, err := strconv.Atoi(strings.TrimSpace(text)); err == nil && n >= 1 && n <= len(cs) {
+		return n
+	}
+	for i, c := range cs {
+		if fold(c.Text) == fold(text) && fold(text) != "" {
+			return i + 1
+		}
+	}
+	return 0
+}
+
+// fold is s in lower case with only its letters, digits and single spaces.
+func fold(s string) string {
+	return strings.Join(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }), " ")
+}
+
+// askTimeout is how long the model has to read a typed answer.
+var askTimeout = 60 * time.Second
+
+// ask has the model read text, typed at choice step asked by question,
+// and picks the choice it means; if it means none, or the model can't
+// say, the question is asked again.
+func (s *server) ask(c *addon.Context, step int, question string, choices []story.Link, text string) {
+	var b strings.Builder
+	fmt.Fprintf(&b, "The question: %s\n\nThe options:\n", question)
+	for i, ch := range choices {
+		fmt.Fprintf(&b, "%d. %s\n", i+1, ch.Text)
+	}
+	fmt.Fprintf(&b, "\nThe reader's message: %s", clamp(text, 500))
+	zero := 0.0
+	req := addon.SampleRequest{
+		SystemPrompt: "You read a reader's message to an interactive story that asked them a question with numbered options. " +
+			"Decide which option the message picks: by its words, its meaning, or its number. " +
+			"Answer with that option's number alone. If the message picks none of them, or isn't clearly an answer to the question, answer 0.",
+		Messages:    []addon.SampleMessage{{Role: "user", Content: addon.Content{Type: "text", Text: b.String()}}},
+		MaxTokens:   10,
+		Temperature: &zero,
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), askTimeout)
+	res, err := s.srv.Sample(ctx, c.Chat, req)
+	cancel()
+	n := 0
+	if err != nil {
+		s.log.Printf("the model couldn't read a typed answer: %v", err)
+	} else if f := strings.FieldsFunc(res.Content.Text, func(r rune) bool { return !unicode.IsDigit(r) }); len(f) > 0 {
+		n, _ = strconv.Atoi(f[0])
+	}
+	s.mu.Lock()
+	delete(s.asking, c.Chat)
+	ch := s.chats[c.Chat]
+	if ch == nil || ch.Play == nil || !ch.Play.Open || ch.Play.Step != step {
+		s.mu.Unlock()
+		return // chosen meanwhile, or stopped
+	}
+	if n >= 1 && n <= len(choices) {
+		s.typedLocked(c, step, n)
+	} else {
+		s.offerLocked(c.Chat, ch.Play)
+	}
+	s.mu.Unlock()
+	s.save()
+}
+
+// typedLocked picks choice n of step for a typed answer, and says so in
+// the chat, or why it can't be. s.mu is held.
+func (s *server) typedLocked(c *addon.Context, step, n int) {
+	group := s.chats[c.Chat].Play.Group
+	text, why := s.chooseLocked(c, step, n, false)
+	switch {
+	case why != "":
+		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: why})
+	case group:
+		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "{" + c.Sender + "} ➜ " + text})
+	default:
+		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "➜ " + text})
+	}
 }
 
 // pickCommand is /pick N.
@@ -402,7 +578,7 @@ func (s *server) pickCommand(_ context.Context, c *addon.Context, raw json.RawMe
 	if why != "" {
 		return addon.Text(why), nil
 	}
-	return addon.Text("➜ " + text), nil
+	return s.renew(c, addon.Text("➜ "+text)), nil
 }
 
 // press is a press of a question's buttons: a choice, or "done" once it
@@ -433,7 +609,7 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 		if why != "" {
 			return toast(why)
 		}
-		return toast("➜ " + clamp(text, 150))
+		return s.renew(c, addon.Result{Meta: &addon.ResultMeta{Toast: "➜ " + clamp(text, 150)}}), nil
 	}
 	return toast("That button is out of date.")
 }
@@ -473,6 +649,7 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 	if err := s.enterLocked(p, choice.Target); err != nil {
 		s.log.Printf("story %s stopped: %v", p.Story, err)
 		ch.Play = nil
+		s.unwatchLocked(c.Chat)
 		return "", "That story has a mistake in it, so it stopped."
 	}
 	p.Due = now.Add(s.pauseFirst(p))

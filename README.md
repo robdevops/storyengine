@@ -17,6 +17,10 @@ reader picks what happens next.
   on the message that asks the question; after a tap, they show the
   choice made. On Signal, that message lists the choices with `/pick`.
   Everywhere, `/pick` and the number works.
+- **Typed answers:** you can also just type your answer, in a DM, or as a
+  reply to the story's messages in a group. "2" or a choice's words pick
+  it at once; anything else, the bot's model reads and picks the choice
+  you meant. If it isn't one of them, the question is asked again.
 - **Endings:** a story can end in several ways. At each ending the bot
   says how many of them this chat has found.
 - **Long waits:** the bot can post in a chat only within a day of someone
@@ -29,7 +33,7 @@ Twine 1 and Tweego, with delays and choices added. A short sample,
 
 ## Quick start
 
-You need signalbot with buttons on addon posts (the `claude/addon-post-buttons` branch until it is merged) and Go 1.27 or newer.
+You need signalbot with buttons on addon posts and renewable watches (the `claude/addon-post-buttons` branch until it is merged) and Go 1.27 or newer.
 
 1. **Build it:**
 
@@ -57,9 +61,16 @@ You need signalbot with buttons on addon posts (the `claude/addon-post-buttons` 
        "story": {"tool": "story", "direct": true},
        "pick": {"tool": "pick", "direct": true}
      },
-     "addon": {"chats": ["all"], "post": true}
+     "addon": {"chats": ["all"], "post": true, "watch": true, "watch_max": "24h",
+               "model": {"per_hour": 60, "max_tokens": 20}}
    }
    ```
+
+   `watch` lets typed answers reach the story: while a story is on, a
+   DM's messages, and replies to the story in a group, go to it instead of
+   the model. `model` lets the bot's model read answers that aren't a
+   choice's number or words; without it, those just ask the question
+   again.
 
    signalbot remembers which post has which buttons in memory only, so
    after signalbot restarts, buttons sent before it do nothing. `/pick`

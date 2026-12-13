@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -136,7 +137,8 @@ type rig struct {
 	logs  *syncBuffer
 	s     *server
 	c     *client
-	at    string // the outbox cursor read up to
+	at    string                     // the outbox cursor read up to
+	model func(prompt string) string // the bot's model, if it offers one
 }
 
 func newRig(t *testing.T, vars map[string]string) *rig {
@@ -165,7 +167,7 @@ func (r *rig) start(vars map[string]string) {
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	r.c = connect(r.t, r.s, true)
+	r.c = connect(r.t, r.s, true, r.model)
 	r.at = "0"
 }
 
@@ -236,7 +238,7 @@ func TestPlayDM(t *testing.T) {
 		t.Fatalf("list %q", got)
 	}
 	res = r.story("test", aliceDM, alice, false)
-	if words(res) != "📖 Test Run" || res.Meta != nil {
+	if words(res) != "📖 Test Run" || res.Meta == nil || res.Meta.Watch == nil || res.Meta.Buttons != nil {
 		t.Fatalf("start %+v", res)
 	}
 	if p := r.posts(); len(p) != 0 {
@@ -285,8 +287,11 @@ func TestPlayDM(t *testing.T) {
 func TestButtons(t *testing.T) {
 	r := newRig(t, nil)
 	res := r.story("test", group, alice, true)
-	if words(res) != "📖 Test Run" || res.Meta != nil {
+	if words(res) != "📖 Test Run" || res.Meta == nil || res.Meta.Buttons != nil {
 		t.Fatalf("start %+v", res)
+	}
+	if w := res.Meta.Watch; w == nil || w.ID != watchID || !w.Replies || w.Tool != replyTool || w.Pattern != "" {
+		t.Fatalf("watch %+v", res.Meta.Watch)
 	}
 	r.clock.advance(time.Minute)
 	ops := r.ops()
@@ -376,7 +381,8 @@ Done.
 	}
 	r.story("stop", aliceDM, alice, true)
 	ops = r.ops()
-	if len(ops) != 1 || ops[0].Op != "buttons" || ops[0].Post != q.ID || ops[0].Buttons[0][0].Label != "■ Stopped" {
+	if len(ops) != 2 || ops[0].Op != "buttons" || ops[0].Post != q.ID || ops[0].Buttons[0][0].Label != "■ Stopped" ||
+		ops[1].Op != "unwatch" || ops[1].Watch != watchID {
 		t.Fatalf("stopped %+v", ops)
 	}
 }
@@ -540,6 +546,9 @@ type client struct {
 	mu      sync.Mutex
 	id      int
 	waiting map[string]chan response
+	model   func(prompt string) string // answers sampling requests; nil: none offered
+	asked   []string                   // the prompts the model was given
+	wmu     sync.Mutex                 // one write to the server at a time
 }
 
 // rpcIn is a message as the client reads it.
@@ -553,12 +562,12 @@ type rpcIn struct {
 
 // connect serves s over pipes, and initializes the session as a bot that
 // shows buttons if buttons.
-func connect(t *testing.T, s *server, buttons bool) *client {
+func connect(t *testing.T, s *server, buttons bool, model func(string) string) *client {
 	t.Helper()
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
 	ctx, cancel := context.WithCancel(context.Background())
-	c := &client{t: t, s: s, in: inW, served: make(chan error, 1), stop: cancel, waiting: map[string]chan response{}}
+	c := &client{t: t, s: s, in: inW, served: make(chan error, 1), stop: cancel, waiting: map[string]chan response{}, model: model}
 	go func() {
 		err := s.srv.Run(ctx, inR, outW)
 		outW.Close()
@@ -570,12 +579,16 @@ func connect(t *testing.T, s *server, buttons bool) *client {
 		c.read(outR)
 	}()
 	t.Cleanup(c.close)
+	caps := map[string]any{"experimental": map[string]any{
+		addon.KeyAddon: addon.Capability{Version: addon.Version, Network: "telegram", Buttons: buttons, WatchReplies: true},
+	}}
+	if model != nil {
+		caps["sampling"] = map[string]any{}
+	}
 	var r initializeResult
 	c.result("initialize", map[string]any{
 		"protocolVersion": protocolVersion,
-		"capabilities": map[string]any{"experimental": map[string]any{
-			addon.KeyAddon: addon.Capability{Version: addon.Version, Network: "telegram", Buttons: buttons, WatchReplies: true},
-		}},
+		"capabilities":    caps,
 	}, &r)
 	if r.ProtocolVersion != protocolVersion || r.ServerInfo.Name != "storyengine" {
 		t.Fatalf("initialize: %+v", r)
@@ -592,6 +605,20 @@ func (c *client) read(r io.Reader) {
 		dec := json.NewDecoder(bytes.NewReader(sc.Bytes()))
 		if err := dec.Decode(&m); err != nil || dec.More() || m.JSONRPC != "2.0" {
 			c.t.Errorf("stdout has a line that isn't one JSON-RPC message: %.200s", sc.Bytes())
+			continue
+		}
+		if len(m.ID) > 0 && m.Method == "sampling/createMessage" {
+			var req struct {
+				Params addon.SampleRequest `json:"params"`
+			}
+			json.Unmarshal(sc.Bytes(), &req)
+			prompt := req.Params.Messages[0].Content.Text
+			c.mu.Lock()
+			c.asked = append(c.asked, prompt)
+			model := c.model
+			c.mu.Unlock()
+			res := addon.SampleResult{Role: "assistant", Content: addon.Content{Type: "text", Text: model(prompt)}, Model: "fake"}
+			c.send(map[string]any{"jsonrpc": "2.0", "id": m.ID, "result": res})
 			continue
 		}
 		if len(m.ID) > 0 && m.Method == "" {
@@ -612,8 +639,10 @@ func (c *client) close() {
 	if c.in == nil {
 		return
 	}
+	c.wmu.Lock()
 	c.in.Close()
 	c.in = nil
+	c.wmu.Unlock()
 	select {
 	case err := <-c.served:
 		if err != nil {
@@ -635,13 +664,7 @@ func (c *client) request(method string, params any) response {
 	ch := make(chan response, 1)
 	c.waiting[id] = ch
 	c.mu.Unlock()
-	data, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": c.id, "method": method, "params": params})
-	if err != nil {
-		c.t.Fatal(err)
-	}
-	if _, err := c.in.Write(append(data, '\n')); err != nil {
-		c.t.Fatal(err)
-	}
+	c.send(map[string]any{"jsonrpc": "2.0", "id": c.id, "method": method, "params": params})
 	select {
 	case r := <-ch:
 		return r
@@ -649,6 +672,23 @@ func (c *client) request(method string, params any) response {
 		c.t.Fatalf("no answer to %s", method)
 	}
 	return response{}
+}
+
+// send writes one message to the server.
+func (c *client) send(m any) {
+	data, err := json.Marshal(m)
+	if err != nil {
+		c.t.Error(err)
+		return
+	}
+	c.wmu.Lock()
+	defer c.wmu.Unlock()
+	if c.in == nil {
+		return
+	}
+	if _, err := c.in.Write(append(data, '\n')); err != nil {
+		c.t.Error(err)
+	}
 }
 
 // result is a request's result, which must not be an error.
@@ -704,4 +744,121 @@ func words(r toolResult) string {
 		}
 	}
 	return strings.Join(parts, "\n")
+}
+
+// reply is a typed answer by user in chat, as the watch passes it.
+func (r *rig) reply(text, chat, user string) toolResult {
+	r.t.Helper()
+	return r.c.tool(replyTool, map[string]string{"text": text}, from(chat, user, r.clock.Now()))
+}
+
+// waitPosts gathers posts until one is want, or fails after a while.
+func (r *rig) waitPosts(want string) []string {
+	r.t.Helper()
+	var got []string
+	for range 200 {
+		got = append(got, r.posts()...)
+		for _, p := range got {
+			if p == want {
+				return got
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	r.t.Fatalf("no post %q in %q", want, got)
+	return nil
+}
+
+// TestTyped: a typed answer picks a choice by its number or words, or by
+// what the model reads in it; one that picks none asks the question again;
+// one while no choice is open is told the story is going on; and each
+// renews the watch, which ends with the story.
+func TestTyped(t *testing.T) {
+	r := newRig(t, nil)
+	r.model = func(prompt string) string {
+		if strings.Contains(prompt, "the other way") {
+			return "2"
+		}
+		return "0"
+	}
+	r.restart(nil)
+	const question = "Line two.\n\n1. Go left\n2. Go right\n/pick 1 · /pick 2"
+
+	r.story("test", aliceDM, alice, false)
+	r.clock.advance(2 * time.Second)
+	r.posts()
+	res := r.reply("hello?", aliceDM, alice)
+	if res.Meta == nil || res.Meta.Watch == nil || res.Meta.Watch.ID != watchID {
+		t.Fatalf("no watch renewed: %+v", res.Meta)
+	}
+	if p := r.posts(); len(p) != 1 || p[0] != "(The story is going on: you'll choose soon.)" {
+		t.Fatalf("before the choice %q", p)
+	}
+	r.clock.advance(time.Minute)
+	if p := r.posts(); len(p) != 1 || p[0] != question {
+		t.Fatalf("the question %q", p)
+	}
+
+	// Words the model reads as no choice: asked again.
+	r.reply("hmm, what now", aliceDM, alice)
+	r.waitPosts(question)
+	// Words it reads as choice 2.
+	r.reply("I'll go the other way", aliceDM, alice)
+	r.waitPosts("➜ Go right")
+	r.c.mu.Lock()
+	asked := slices.Clone(r.c.asked)
+	r.c.mu.Unlock()
+	if len(asked) != 2 || !strings.Contains(asked[1], "Line two.") || !strings.Contains(asked[1], "2. Go right") || !strings.Contains(asked[1], "I'll go the other way") {
+		t.Fatalf("the model was asked %q", asked)
+	}
+	r.clock.advance(time.Minute)
+	var ended, unwatched bool
+	for _, o := range r.ops() {
+		ended = ended || strings.HasPrefix(o.Text, "— The End: Right —")
+		unwatched = unwatched || o.Op == "unwatch" && o.Watch == watchID
+	}
+	if !ended || !unwatched {
+		t.Fatal("no ending, or the watch not ended")
+	}
+
+	// A choice's words or number: no model needed. In a group, who chose.
+	r.story("test", group, alice, false)
+	r.clock.advance(time.Minute)
+	r.posts()
+	r.reply("go LEFT!", group, bob)
+	if p := r.posts(); len(p) != 1 || p[0] != "{u_bob} ➜ Go left" {
+		t.Fatalf("by words %q", p)
+	}
+	r.clock.advance(time.Minute)
+	r.posts()
+	r.reply("ok", group, alice)
+	if p := r.posts(); len(p) != 1 || !strings.HasPrefix(p[0], "(The story goes on in ") {
+		t.Fatalf("during a wait %q", p)
+	}
+	r.c.mu.Lock()
+	n := len(r.c.asked)
+	r.c.mu.Unlock()
+	if n != 2 {
+		t.Errorf("the model was asked %d times", n)
+	}
+	if strings.Contains(r.logs.String(), "other way") {
+		t.Errorf("a typed answer reached the log:\n%s", r.logs)
+	}
+}
+
+// TestTypedNoModel: where the bot offers no model, words that aren't a
+// choice's ask the question again at once; a number still picks.
+func TestTypedNoModel(t *testing.T) {
+	r := newRig(t, nil)
+	r.story("test", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	r.posts()
+	r.reply("the left one, I think", aliceDM, alice)
+	if p := r.posts(); len(p) != 1 || !strings.HasPrefix(p[0], "Line two.\n\n1. Go left") {
+		t.Fatalf("asked again %q", p)
+	}
+	r.reply("1", aliceDM, alice)
+	if p := r.posts(); len(p) != 1 || p[0] != "➜ Go left" {
+		t.Fatalf("by number %q", p)
+	}
 }

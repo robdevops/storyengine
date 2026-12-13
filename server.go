@@ -32,6 +32,7 @@ type server struct {
 	chats   map[string]*chat        // by chat pseudonym
 	timers  map[string]stopper      // each chat's next line, by chat
 	stopped bool                    // no more timers once the session ends
+	asking  map[string]bool         // chats whose typed answer the model is reading
 
 	saveMu sync.Mutex // one save at a time, so the last one written is the newest
 }
@@ -51,11 +52,13 @@ type saved struct {
 // maxChats caps the chats kept.
 const maxChats = 10000
 
-// The tools: the commands, and a press of a choice's buttons.
+// The tools: the commands, a press of a choice's buttons, and the watch
+// that takes typed answers.
 const (
 	storyTool = "story"
 	pickTool  = "pick"
 	pressTool = "press"
+	replyTool = "reply"
 )
 
 // newServer loads the stories in cfg.StoryDir and the state saved in
@@ -64,9 +67,9 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 	s := &server{
 		cfg: cfg, clock: clk, log: logger,
 		doc:     state.Open(cfg.StateDir, "story"),
-		stories: map[string]*story.Story{},
-		chats:   map[string]*chat{},
-		timers:  map[string]stopper{},
+		stories: map[string]*story.Story{}, asking: map[string]bool{},
+		chats:  map[string]*chat{},
+		timers: map[string]stopper{},
 	}
 	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Version: "1", Tools: s.tools(), Now: clk.Now, Changed: s.save})
 	s.loadStories()
@@ -212,6 +215,7 @@ func (s *server) tools() []addon.Tool {
 		{Name: storyTool, Description: "/story: list the stories, or start, resume, stop or restart one.", Schema: args, Visibility: bot, Call: s.storyCommand},
 		{Name: pickTool, Description: "/pick N: choose what happens next.", Schema: args, Visibility: bot, Call: s.pickCommand},
 		{Name: pressTool, Description: "A press of a choice's buttons.", Schema: json.RawMessage(`{"type":"object","properties":{"press":{"type":"string"}},"required":["press"]}`), Visibility: bot, Call: s.press},
+		{Name: replyTool, Description: "A typed answer to the story: the model decides which choice it picks.", Schema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}}}`), Visibility: bot, Call: s.reply},
 	}
 }
 

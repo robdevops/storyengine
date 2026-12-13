@@ -56,6 +56,32 @@ The engine decides by each chat's own context (`buttons`), never by
 network name. On Signal there are no buttons: the question lists the
 choices, numbered, with `/pick 1 · /pick 2`.
 
+## Typed answers
+
+While a story is on, the engine keeps a reply watch on the chat, so typed
+answers come to it rather than the bot's model.
+
+- **What it takes:** in a DM, every message; in a group, only replies to
+  the story's messages that ask the bot. Commands are never taken.
+- **At a choice:**
+  - a choice's number, or its words (case and punctuation aside), picks
+    it at once;
+  - anything else goes to the bot's model (MCP sampling, charged to the
+    chat) with the question and the numbered choices, and the model
+    answers with the number it means, or 0. A number picks that choice;
+    0, or no answer within a minute, asks the question again.
+  - The pick is said in the chat: "➜ Go left", or "Alice ➜ Go left" in a
+    group. One model request per chat runs at a time.
+- **No choice open:** the answer is "(The story is going on: you'll
+  choose soon.)", or how long a wait has left. In a paused story, it
+  carries on, as `/story` does.
+- **The watch:** each command, press and typed answer renews it, for up
+  to the addon block's `watch_max` (24 hours is best). At the end, or on
+  `/story stop`, it ends, and the chat's messages go to the model again.
+  Past it, `/story` starts it again.
+- **Without `model`** in the addon block, only numbers and a choice's
+  words pick; other words ask the question again.
+
 ## Long waits
 
 The bot lets an addon post in a chat only within 24 hours of the chat
@@ -100,10 +126,15 @@ extension. Its tools, all for the bot alone:
 | `story` | `/story`, a direct command (`{args}`) |
 | `pick` | `/pick`, a direct command (`{args}`) |
 | `press` | the questions' buttons' `onPress` (`{press}`) |
+| `reply` | the reply watch's tool (`{text}`): a typed answer |
 
 - **Posts:** lines, questions and endings are outbox posts. A question's
   post carries its choices as `buttons`, data `p<step>.<n>`, with
   `onPress: "press"`.
 - **Marking a choice:** a `buttons` op naming the question's post
   (`post`) replaces its buttons with one, data `done`.
-- **No watch:** the addon block needs only `post`.
+- **The watch:** `/story`, `/pick`, presses and typed answers carry a
+  reply watch, id `story`, in their result, which renews it; `unwatch`
+  ends it with the story.
+- **The model:** a typed answer that isn't plain is read with
+  `sampling/createMessage`, at most 10 tokens, temperature 0.
