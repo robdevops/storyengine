@@ -41,6 +41,7 @@ type server struct {
 type chat struct {
 	Play  *play               `json:"play,omitempty"`
 	Found map[string][]string `json:"found,omitempty"` // endings by story id
+	Back  *mark               `json:"back,omitempty"`  // after an ending: the last checkpoint reached, for a rewind
 }
 
 // saved is story.json.

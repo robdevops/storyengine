@@ -37,11 +37,21 @@ It caught! The lights are coming back on.
   file's name is used.
 - **`StoryInit`:** runs once before `Start`, for setting variables.
 - **`StoryBusy`:** posted as each `[[delay …]]` starts, such as `[Mara is
-  busy]`. It also answers a message typed while there's no choice to
-  make, in place of the engine's "(The story is going on: you'll choose
-  soon.)". It may use `$variables` and
-  `<<if>>`, so it can change as the story goes; a `<<set>>` in it changes
-  nothing. Empty, or without one, the engine's own is used.
+  busy]`. It may use `$variables` and `<<if>>`, so it can change as the
+  story goes, such as for another character; a `<<set>>` in it changes
+  nothing. Empty, or without one, `[user is away]` is posted.
+- **`StoryCheckpoints`:** where a story can be rewound to, as links whose
+  text is the button's label:
+
+  ```
+  :: StoryCheckpoints
+  [[Start of Day 2|daytwo]]
+  [[Start of Day 3|daythree]]
+  ```
+
+  `Start` is always one, "Start of Story". Reaching a checkpoint saves
+  the variables as they are on entering it; a rewind goes back to the
+  last one reached with those variables.
 - **A name defined twice:** the later passage replaces the earlier, as
   in Tweego. The checker says so.
 
@@ -49,6 +59,9 @@ It caught! The lights are coming back on.
 
 Each line of a passage is one message. It's sent after a pause that grows
 with its length, as if typed.
+
+An HTML-like tag, such as `<green>…</green>`, marks text shown another
+way: it becomes italics, `_…_`.
 
 ## Links: what happens next
 

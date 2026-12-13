@@ -126,26 +126,7 @@ func checkLink(s *Story, p *Passage, l Link) []string {
 // whatever branches are taken, in the file's order; special passages are
 // left out.
 func unreachable(s *Story) []string {
-	seen := map[string]bool{s.Start: true}
-	todo := []string{s.Start}
-	if s.Init != nil {
-		todo = append(todo, s.Init.Name)
-		seen[s.Init.Name] = true
-	}
-	for len(todo) > 0 {
-		name := todo[len(todo)-1]
-		todo = todo[:len(todo)-1]
-		p := s.Passages[name]
-		if p == nil {
-			continue
-		}
-		for _, l := range scanLinks(p.Body) {
-			if !seen[l.Target] {
-				seen[l.Target] = true
-				todo = append(todo, l.Target)
-			}
-		}
-	}
+	seen := s.Reachable()
 	var out []string
 	for _, name := range s.Order {
 		if !seen[name] && !special[name] {

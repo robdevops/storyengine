@@ -24,9 +24,10 @@ so restart signalbot after adding one.
 - **Who plays:** each chat has its own playthrough: one story at a time,
   with its own place and variables.
 - **Lines:** sent one at a time. Each waits a pause scaled to its length:
-  1.5 seconds plus a little per character, at most 8 seconds.
-- **At a delay:** the story's `StoryBusy` passage, if it has one, is
-  posted as the wait starts ("[Mara is busy]").
+  1.5 seconds plus a little per character, at most 8 seconds, while the
+  bot shows "typing…"; so does the first line after a delay or a choice.
+- **At a delay:** the story's `StoryBusy` passage is posted as the wait
+  starts ("[Mara is busy]"), or "[user is away]" without one.
 - **At a choice:** the passage's last line asks the question, and the
   choices go on that same message (a passage with no line before its
   choices is asked with "What do you do?"). The story waits for a pick,
@@ -35,7 +36,12 @@ so restart signalbot after adding one.
   `STORY_STARTER_ONLY` is set. A press shows who chose:
   "Alice ➜ Go left".
 - **Endings:** at an ending, the chat is told how many of the story's
-  endings it has found.
+  endings it has found: only those a player can reach count.
+- **Rewinding:** each ending offers ⏪ (the last checkpoint reached, such
+  as "Start of Day 2") and 🔄 Restart, as buttons, or `/story rewind` and
+  `/story restart` where there are none. A rewind starts again at that
+  checkpoint with the variables as they were there; a story with no
+  checkpoint past the start restarts. Both also work during a story.
 
 ## Buttons
 
@@ -74,15 +80,13 @@ answers come to it rather than the bot's model.
     0, or no answer within a minute, asks the question again.
   - The pick is said in the chat: "➜ Go left", or "Alice ➜ Go left" in a
     group. One model request per chat runs at a time.
-- **No choice open:** the answer is the story's `StoryBusy` passage,
-  such as "[Mara is busy]" (see [FORMAT.md](FORMAT.md)); without one,
-  "(The story is going on: you'll choose soon.)", or how long a wait has
-  left. In a paused story, it
-  carries on, as `/story` does.
+- **No choice open:** no answer: the other side is busy, so the message
+  sits there unread. In a paused story, it carries on, as `/story` does.
 - **The watch:** each command, press and typed answer renews it, for up
-  to the addon block's `watch_max` (24 hours is best). At the end, or on
+  to the addon block's `watch_max` (48 hours is best). At the end, or on
   `/story stop`, it ends, and the chat's messages go to the model again.
-  Past it, `/story` starts it again.
+  Past it, or after a restart, `/story`, `/resume` or `/continue` carries
+  on and starts it again.
 - **Without `model`** in the addon block, only numbers and a choice's
   words pick; other words ask the question again.
 
@@ -138,7 +142,9 @@ extension. Its tools, all for the bot alone:
 - **Marking a choice:** a `buttons` op naming the question's post
   (`post`) replaces its buttons with one, data `done`.
 - **The watch:** `/story`, `/pick`, presses and typed answers carry a
-  reply watch, id `story`, in their result, which renews it; `unwatch`
-  ends it with the story.
+  reply watch, `story.<n>`, one per playthrough, in their result, which
+  renews it; `unwatch` ends it with the story.
+- **Typing:** a `typing` op before each line's pause.
+- **Endings:** the ending's post carries `rewind` and `restart` buttons.
 - **The model:** a typed answer that isn't plain is read with
   `sampling/createMessage`, at most 10 tokens, temperature 0.

@@ -153,6 +153,10 @@ type frame struct {
 	taken bool // whether a branch of this if was taken already
 }
 
+// htmlTag is an HTML-like tag in a passage's text, such as <green> or
+// </green>, which marks text shown another way: it becomes italics.
+var htmlTag = regexp.MustCompile(`</?[A-Za-z][A-Za-z0-9-]*>`)
+
 // Render plays passage p with vars v, which its macros change, and returns
 // what it shows and what follows. An error is a malformed passage, which
 // the checker reports in full.
@@ -175,7 +179,8 @@ func (s *Story) Render(p *Passage, v Vars) (Result, error) {
 			if !active() || silent > 0 {
 				continue
 			}
-			text := varInText.ReplaceAllStringFunc(pc.text, func(m string) string {
+			text := htmlTag.ReplaceAllString(pc.text, "_") // <green>…</green>: italics
+			text = varInText.ReplaceAllStringFunc(text, func(m string) string {
 				if x, ok := v[m[1:]]; ok {
 					return Format(x)
 				}

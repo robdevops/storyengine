@@ -38,6 +38,17 @@ type play struct {
 	Starter string        `json:"starter"`
 	Active  time.Time     `json:"active"`            // the chat's last /story, /pick or press: the posting window runs from it
 	Buttons bool          `json:"buttons,omitempty"` // the chat shows buttons
+	Mark    *mark         `json:"mark,omitempty"`    // the last checkpoint reached
+	Watch   string        `json:"watch,omitempty"`   // the ID of the watch that takes typed answers
+}
+
+// mark is a checkpoint reached: the story, the passage and its label, and
+// the variables as they were on entering it.
+type mark struct {
+	Story   string     `json:"story"`
+	Passage string     `json:"passage"`
+	Label   string     `json:"label"`
+	Vars    story.Vars `json:"vars"`
 }
 
 // The engine's times. postWindow is how long after a chat's last use the
@@ -70,6 +81,9 @@ func (s *server) enterLocked(p *play, name string) error {
 	if ps == nil {
 		return fmt.Errorf("a link to a passage that isn't there")
 	}
+	if cp, ok := st.Checkpoint(name); ok {
+		p.Mark = &mark{Story: p.Story, Passage: name, Label: cp.Text, Vars: maps.Clone(p.Vars)}
+	}
 	r, err := st.Render(ps, p.Vars)
 	if err != nil {
 		return err
@@ -79,19 +93,32 @@ func (s *server) enterLocked(p *play, name string) error {
 	return nil
 }
 
-// startLocked begins story id in chat c afresh. s.mu is held.
-func (s *server) startLocked(c *addon.Context, ch *chat, id string) error {
+// startLocked begins story id in chat c afresh: from its start, or from
+// checkpoint at with its variables. The watch of a playthrough it
+// replaces is ended. s.mu is held.
+func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark) error {
 	st := s.stories[id]
-	p := &play{Story: id, Vars: story.Vars{}, Group: c.Group, Starter: c.Sender, Buttons: c.Buttons}
-	if st.Init != nil {
+	now := s.clock.Now()
+	p := &play{Story: id, Vars: story.Vars{}, Group: c.Group, Starter: c.Sender, Buttons: c.Buttons,
+		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36)}
+	start := st.Start
+	if at != nil && at.Story == id && st.Passages[at.Passage] != nil {
+		p.Vars, start = maps.Clone(at.Vars), at.Passage
+		if p.Vars == nil {
+			p.Vars = story.Vars{}
+		}
+	} else if st.Init != nil {
 		if _, err := st.Render(st.Init, p.Vars); err != nil {
 			return err
 		}
 	}
-	if err := s.enterLocked(p, st.Start); err != nil {
+	if err := s.enterLocked(p, start); err != nil {
 		return err
 	}
-	ch.Play = p
+	if old := ch.Play; old != nil {
+		s.unwatchLocked(c.Chat, old)
+	}
+	ch.Play, ch.Back = p, nil
 	return nil
 }
 
@@ -116,7 +143,6 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		s.mu.Unlock()
 		return addon.Text("The story engine is full. Try again later."), nil
 	}
-	now := s.clock.Now()
 	switch {
 	case arg == "" && ch.Play == nil:
 		s.mu.Unlock()
@@ -127,29 +153,25 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 			s.mu.Unlock()
 			return addon.Text("No story is on. /story lists them."), nil
 		}
-		ch.Play = nil
+		ch.Play, ch.Back = nil, nil
 		s.stopLocked(c.Chat)
 		s.markLocked(c.Chat, p, "■ Stopped")
-		s.unwatchLocked(c.Chat)
+		s.unwatchLocked(c.Chat, p)
 		s.mu.Unlock()
 		s.save()
 		s.log.Printf("story stopped")
 		return addon.Text("The story is stopped. /story lists them."), nil
-	case arg == "restart":
-		p := ch.Play
-		if p == nil {
+	case arg == "restart" || arg == "rewind":
+		text, why := s.againLocked(c, ch, arg == "rewind")
+		if why != "" {
 			s.mu.Unlock()
-			return addon.Text("No story is on. /story lists them."), nil
+			s.save()
+			return addon.Text(why), nil
 		}
-		s.markLocked(c.Chat, p, "■ Restarted")
-		if err := s.startLocked(c, ch, p.Story); err != nil {
-			ch.Play = nil
-			s.unwatchLocked(c.Chat)
-			s.mu.Unlock()
-			s.log.Printf("story %s can't start: %v", p.Story, err)
-			return addon.Text("That story can't be played: its file has a mistake."), nil
-		}
-		s.log.Printf("story %s restarted", p.Story)
+		s.goLocked(c, ch.Play)
+		s.mu.Unlock()
+		s.save()
+		return s.renew(c, addon.Text(text)), nil
 	case arg != "":
 		if s.stories[arg] == nil {
 			s.mu.Unlock()
@@ -159,9 +181,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 			if p := ch.Play; p != nil {
 				s.markLocked(c.Chat, p, "■ Stopped")
 			}
-			if err := s.startLocked(c, ch, arg); err != nil {
-				ch.Play = nil
-				s.unwatchLocked(c.Chat)
+			if err := s.startLocked(c, ch, arg, nil); err != nil {
 				s.mu.Unlock()
 				s.log.Printf("story %s can't start: %v", arg, err)
 				return addon.Text("That story can't be played: its file has a mistake."), nil
@@ -169,22 +189,66 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 			s.log.Printf("story %s started", arg)
 		}
 	}
-	// Start or resume ch.Play: the window renewed, and the next line due.
 	p := ch.Play
-	p.Active, p.Paused, p.Buttons = now, false, c.Buttons
-	if p.Open {
-		s.offerLocked(c.Chat, p) // asked again, as the question may be far up
-	} else {
-		// A step overdue, or none set yet, comes just after this answer;
-		// one still to come, such as a wait's end, keeps its time.
-		if first := now.Add(s.scale(firstLine)); p.Due.Before(first) {
-			p.Due = first
-		}
-		s.armLocked(c.Chat, p)
-	}
+	s.goLocked(c, p)
 	s.mu.Unlock()
 	s.save()
 	return s.renew(c, addon.Text("📖 "+s.stories[p.Story].Title)), nil
+}
+
+// goLocked starts or resumes p for c: the posting window renewed, an open
+// question asked again, as it may be far up, or the next step due, just
+// after the command's answer if it is overdue. s.mu is held.
+func (s *server) goLocked(c *addon.Context, p *play) {
+	now := s.clock.Now()
+	p.Active, p.Paused, p.Buttons = now, false, c.Buttons
+	if p.Open {
+		s.offerLocked(c.Chat, p)
+		return
+	}
+	if first := now.Add(s.scale(firstLine)); p.Due.Before(first) {
+		p.Due = first
+	}
+	s.armLocked(c.Chat, p)
+}
+
+// againLocked plays c's chat's story again: from its last checkpoint if
+// rewind, else from its start; the story on, or the one that last ended.
+// It is the answer, or why it can't. s.mu is held.
+func (s *server) againLocked(c *addon.Context, ch *chat, rewind bool) (text, why string) {
+	var id string
+	var at *mark
+	switch {
+	case ch.Play != nil:
+		id, at = ch.Play.Story, ch.Play.Mark
+	case ch.Back != nil:
+		id, at = ch.Back.Story, ch.Back
+	default:
+		return "", "No story is on. /story lists them."
+	}
+	if s.stories[id] == nil {
+		return "", "That story is gone. /story lists them."
+	}
+	if !rewind || at != nil && at.Passage == s.stories[id].Start {
+		at = nil // from the start, its variables afresh
+	}
+	if p := ch.Play; p != nil {
+		label := "■ Restarted"
+		if at != nil {
+			label = "■ Rewound"
+		}
+		s.markLocked(c.Chat, p, label)
+	}
+	if err := s.startLocked(c, ch, id, at); err != nil {
+		s.log.Printf("story %s can't start: %v", id, err)
+		return "", "That story can't be played: its file has a mistake."
+	}
+	if at != nil {
+		s.log.Printf("story %s rewound", id)
+		return "⏪ " + at.Label, ""
+	}
+	s.log.Printf("story %s restarted", id)
+	return "🔄 " + s.stories[id].Title, ""
 }
 
 // choiceLabels is each choice's button label: its text, or its number when
@@ -261,6 +325,10 @@ func (s *server) markLocked(chat string, p *play, label string) {
 	p.AskPost = ""
 }
 
+// maxTyping is the longest pause before a line that shows typing: the
+// bot shows it for 10 seconds at most.
+const maxTyping = 10 * time.Second
+
 // armLocked sets chat's timer for p's next line or step, if one is due.
 // s.mu is held.
 func (s *server) armLocked(chat string, p *play) {
@@ -269,6 +337,9 @@ func (s *server) armLocked(chat string, p *play) {
 		return
 	}
 	d := max(p.Due.Sub(s.clock.Now()), 0)
+	if len(p.Lines) > 0 && d <= maxTyping {
+		s.queue(addon.Op{Op: "typing", Chat: chat}) // as if the next line were being typed
+	}
 	s.timers[chat] = s.clock.AfterFunc(d, func() { s.tick(chat) })
 }
 
@@ -332,9 +403,7 @@ func (s *server) tick(chat string) {
 		s.offerLocked(chat, p)
 	case p.Delay > 0 && !p.Waiting:
 		p.Waiting, p.Due = true, now.Add(s.scale(p.Delay))
-		if busy := s.storyBusyLocked(p); busy != "" {
-			s.queue(addon.Op{Op: "post", Chat: chat, Text: busy})
-		}
+		s.queue(addon.Op{Op: "post", Chat: chat, Text: s.storyBusyLocked(p)})
 		if !p.Due.Before(p.Active.Add(postWindow)) {
 			s.queue(addon.Op{Op: "post", Chat: chat, Text: "(The story goes on in " + humanDuration(s.scale(p.Delay)) + ". If nobody here has used it since, send /story then to carry on.)"})
 		}
@@ -342,7 +411,7 @@ func (s *server) tick(chat string) {
 		if err := s.enterLocked(p, p.Next); err != nil {
 			s.log.Printf("story %s stopped: %v", p.Story, err)
 			ch.Play = nil
-			s.unwatchLocked(chat)
+			s.unwatchLocked(chat, p)
 			s.mu.Unlock()
 			s.save()
 			return
@@ -384,20 +453,38 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 			found++
 		}
 	}
-	text := fmt.Sprintf("— The End: %s —\n%d of %d endings found. /story %s to play again.", p.Passage, found, len(all), p.Story)
-	s.queue(addon.Op{Op: "post", Chat: chat, Text: text})
+	// Rewind to the last checkpoint past the start, or restart: buttons
+	// where the chat shows them, else commands.
+	text := fmt.Sprintf("— The End: %s —\n%d of %d endings found.", p.Passage, found, len(all))
+	back := p.Mark != nil && p.Mark.Passage != st.Start
+	op := addon.Op{Op: "post", Chat: chat}
+	switch {
+	case p.Buttons && back:
+		op.OnPress = pressTool
+		op.Buttons = [][]addon.Button{{{Label: clamp("⏪ "+p.Mark.Label, 30), Data: "rewind"}, {Label: "🔄 Restart", Data: "restart"}}}
+	case p.Buttons:
+		op.OnPress = pressTool
+		op.Buttons = [][]addon.Button{{{Label: "🔄 Restart", Data: "restart"}}}
+	case back:
+		text += "\n/story rewind (" + p.Mark.Label + ") · /story restart"
+	default:
+		text += "\n/story restart to play again."
+	}
+	op.Text = text
+	s.queue(op)
+	ch.Back = p.Mark
 	ch.Play = nil
-	s.unwatchLocked(chat)
+	s.unwatchLocked(chat, p)
 	s.stopLocked(chat)
 	s.log.Printf("story %s ended: %d of %d endings found", p.Story, found, len(all))
 }
 
-// watchID names the watch that takes a chat's typed answers; watchFor is
+// watchID begins the name of the watch that takes a chat's typed answers; watchFor is
 // how long it is asked for, which the bot cuts to its watch_max. Each
 // command, press and typed answer renews it.
 const (
 	watchID  = "story"
-	watchFor = 24 * time.Hour
+	watchFor = 48 * time.Hour
 )
 
 // renew is res with the watch that takes typed answers asked for, renewed,
@@ -405,25 +492,38 @@ const (
 func (s *server) renew(c *addon.Context, res addon.Result) addon.Result {
 	s.mu.Lock()
 	ch := s.chats[c.Chat]
-	on := ch != nil && ch.Play != nil
+	var id string
+	if ch != nil && ch.Play != nil {
+		id = ch.Play.watchName()
+	}
 	s.mu.Unlock()
-	if !on || !s.srv.WatchReplies() {
+	if id == "" || !s.srv.WatchReplies() {
 		return res
 	}
 	if res.Meta == nil {
 		res.Meta = &addon.ResultMeta{}
 	}
-	res.Meta.Watch = &addon.Watch{ID: watchID, Replies: true, Tool: replyTool,
+	res.Meta.Watch = &addon.Watch{ID: id, Replies: true, Tool: replyTool,
 		Until: s.clock.Now().Add(watchFor).Format(time.RFC3339)}
 	return res
 }
 
-// unwatchLocked ends chat's watch, so its messages go to the model again.
-// s.mu is held.
-func (s *server) unwatchLocked(chat string) {
+// unwatchLocked ends p's watch in chat, so its messages go to the model
+// again. s.mu is held.
+func (s *server) unwatchLocked(chat string, p *play) {
 	if s.srv.WatchReplies() {
-		s.queue(addon.Op{Op: "unwatch", Chat: chat, Watch: watchID})
+		s.queue(addon.Op{Op: "unwatch", Chat: chat, Watch: p.watchName()})
 	}
+}
+
+// watchName is the ID of p's watch: each playthrough has its own, so an
+// unwatch of an earlier one, which the bot keeps for a while if it had
+// already ended, never ends a later one before it begins.
+func (p *play) watchName() string {
+	if p.Watch == "" {
+		return watchID
+	}
+	return p.Watch
 }
 
 // reply is a typed answer: a message in a DM, or a reply to the story's
@@ -458,8 +558,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 			p.Due = first
 		}
 		s.armLocked(c.Chat, p)
-	case !p.Open:
-		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: s.busyLocked(p, now)})
+	case !p.Open: // the other side is busy: it sits there unread
 	case text == "":
 		s.offerLocked(c.Chat, p)
 	default:
@@ -477,31 +576,22 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	return s.renew(c, addon.Result{}), nil
 }
 
-// busyLocked is the answer to a message while p has no choice open: the
-// story's StoryBusy, rendered with p's variables, which it can't change;
-// else the engine's own, with how long a wait has left. s.mu is held.
-func (s *server) busyLocked(p *play, now time.Time) string {
-	if busy := s.storyBusyLocked(p); busy != "" {
-		return busy
-	}
-	if p.Waiting {
-		return "(The story goes on in " + humanDuration(p.Due.Sub(now)) + ".)"
-	}
-	return "(The story is going on: you'll choose soon.)"
-}
+// defaultBusy is posted at a delay in a story with no StoryBusy.
+const defaultBusy = "[user is away]"
 
-// storyBusyLocked is p's story's StoryBusy, rendered with p's variables,
-// which it can't change; "" if it has none. s.mu is held.
+// storyBusyLocked is what is posted as a delay starts: p's story's
+// StoryBusy, rendered with p's variables, which it can't change; else
+// defaultBusy. s.mu is held.
 func (s *server) storyBusyLocked(p *play) string {
 	st := s.stories[p.Story]
 	if st.Busy == nil {
-		return ""
+		return defaultBusy
 	}
 	r, err := st.Render(st.Busy, maps.Clone(p.Vars))
-	if err != nil {
-		return ""
+	if text := strings.TrimSpace(strings.Join(r.Lines, "\n")); err == nil && text != "" {
+		return text
 	}
-	return strings.TrimSpace(strings.Join(r.Lines, "\n"))
+	return defaultBusy
 }
 
 // plainPick is the choice text picks without the model, from 1: its number,
@@ -622,6 +712,21 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 	switch {
 	case a.Press == "done":
 		return toast("Already chosen.")
+	case a.Press == "rewind" || a.Press == "restart":
+		s.mu.Lock()
+		ch := s.chatLocked(c.Chat)
+		var text, why string
+		if ch == nil {
+			why = "The story engine is full. Try again later."
+		} else if text, why = s.againLocked(c, ch, a.Press == "rewind"); why == "" {
+			s.goLocked(c, ch.Play)
+		}
+		s.mu.Unlock()
+		s.save()
+		if why != "" {
+			return toast(why)
+		}
+		return s.renew(c, addon.Result{Meta: &addon.ResultMeta{Toast: text}}), nil
 	case strings.HasPrefix(a.Press, "p"):
 		stepStr, nStr, ok := strings.Cut(a.Press[1:], ".")
 		step, err1 := strconv.Atoi(stepStr)
@@ -676,7 +781,7 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 	if err := s.enterLocked(p, choice.Target); err != nil {
 		s.log.Printf("story %s stopped: %v", p.Story, err)
 		ch.Play = nil
-		s.unwatchLocked(c.Chat)
+		s.unwatchLocked(c.Chat, p)
 		return "", "That story has a mistake in it, so it stopped."
 	}
 	p.Due = now.Add(s.pauseFirst(p))

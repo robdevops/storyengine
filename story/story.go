@@ -15,18 +15,22 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 )
 
 // Story is a parsed story.
 type Story struct {
-	Title    string              // from the StoryTitle passage, or the caller's name
-	Start    string              // the passage played first: Start, else the first
-	Init     *Passage            // StoryInit, run once before Start, if there is one
-	Busy     *Passage            // StoryBusy: the answer to a message while no choice is open, if there is one
-	Passages map[string]*Passage // by name
-	Order    []string            // the passages' names in the file's order
-	Twice    []string            // names defined more than once: the last definition is kept
+	Title string   // from the StoryTitle passage, or the caller's name
+	Start string   // the passage played first: Start, else the first
+	Init  *Passage // StoryInit, run once before Start, if there is one
+	Busy  *Passage // StoryBusy: posted at each delay, if there is one
+	// Checkpoints are where a story can be rewound to, from StoryCheckpoints,
+	// in its order; Start is always the first, labelled "Start of Story".
+	Checkpoints []Link
+	Passages    map[string]*Passage // by name
+	Order       []string            // the passages' names in the file's order
+	Twice       []string            // names defined more than once: the last definition is kept
 }
 
 // Passage is one passage: its name and its raw body.
@@ -40,7 +44,7 @@ type Passage struct {
 var special = map[string]bool{
 	"StoryTitle": true, "StoryAuthor": true, "StorySubtitle": true, "StoryIncludes": true,
 	"StoryInit": true, "StoryMenu": true, "StorySettings": true, "StoryData": true,
-	"StoryBusy": true,
+	"StoryBusy": true, "StoryCheckpoints": true,
 }
 
 // maxPassages and maxBody bound what a story may hold, so a bad file
@@ -120,7 +124,50 @@ func Parse(r io.Reader, name string) (*Story, error) {
 	if s.Start == "" {
 		return nil, fmt.Errorf("no passages")
 	}
+	s.Checkpoints = []Link{{Text: "Start of Story", Target: s.Start}}
+	if cp := s.Passages["StoryCheckpoints"]; cp != nil {
+		for _, l := range scanLinks(cp.Body) {
+			if s.Passages[l.Target] != nil && !slices.ContainsFunc(s.Checkpoints, func(c Link) bool { return c.Target == l.Target }) {
+				s.Checkpoints = append(s.Checkpoints, Link{Text: strings.TrimSpace(l.Text), Target: l.Target})
+			}
+		}
+	}
 	return s, nil
+}
+
+// Checkpoint is the checkpoint named passage is, if it is one.
+func (s *Story) Checkpoint(passage string) (Link, bool) {
+	i := slices.IndexFunc(s.Checkpoints, func(c Link) bool { return c.Target == passage })
+	if i < 0 {
+		return Link{}, false
+	}
+	return s.Checkpoints[i], true
+}
+
+// Reachable is the passages a link leads to from Start or StoryInit,
+// whatever branches are taken, with those two.
+func (s *Story) Reachable() map[string]bool {
+	seen := map[string]bool{s.Start: true}
+	todo := []string{s.Start}
+	if s.Init != nil {
+		todo = append(todo, s.Init.Name)
+		seen[s.Init.Name] = true
+	}
+	for len(todo) > 0 {
+		name := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		p := s.Passages[name]
+		if p == nil {
+			continue
+		}
+		for _, l := range scanLinks(p.Body) {
+			if !seen[l.Target] {
+				seen[l.Target] = true
+				todo = append(todo, l.Target)
+			}
+		}
+	}
+	return seen
 }
 
 // passageName is a header's name: the text after "::", without the
@@ -134,11 +181,13 @@ func passageName(h string) string {
 }
 
 // Endings is the passages that end the story: those with no link, as
-// written, whatever a branch would take. Special passages are left out.
+// written, whatever a branch would take, that a player can reach.
+// Special passages are left out.
 func (s *Story) Endings() []string {
 	var out []string
+	reach := s.Reachable()
 	for _, name := range s.Order {
-		if special[name] {
+		if special[name] || !reach[name] {
 			continue
 		}
 		if len(scanLinks(s.Passages[name].Body)) == 0 {

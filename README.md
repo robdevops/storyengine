@@ -7,7 +7,9 @@ reader picks what happens next.
 
 ```
 /story               list the stories, or carry on with the one you're in
+/resume, /continue   carry on with the story you're in
 /story relay         start a story (or carry on with it)
+/story rewind        go back to the last checkpoint, such as the start of a day
 /story restart       start this story again
 /story stop          stop the story
 /pick 2              choose option 2
@@ -21,8 +23,15 @@ reader picks what happens next.
   reply to the story's messages in a group. "2" or a choice's words pick
   it at once; anything else, the bot's model reads and picks the choice
   you meant. If it isn't one of them, the question is asked again.
+- **Typing:** before each message, the bot shows "typing…" for its
+  pause, as if someone were writing it.
+- **Delays:** when the story waits, it posts the story's busy line, such
+  as "[Mara is busy]", or "[user is away]". Messages typed then get no
+  answer: the other side is busy.
 - **Endings:** a story can end in several ways. At each ending the bot
-  says how many of them this chat has found.
+  says how many of them this chat has found, and offers ⏪ to rewind to
+  the last checkpoint (such as the start of the day) or 🔄 to restart:
+  buttons, or `/story rewind` and `/story restart` on Signal.
 - **Long waits:** the bot can post in a chat only within a day of someone
   using the story there. When a wait runs past that, the story says so and
   pauses, and `/story` carries on from where it was.
@@ -33,7 +42,7 @@ Twine 1 and Tweego, with delays and choices added. A short sample,
 
 ## Quick start
 
-You need signalbot with buttons on addon posts and renewable watches (the `claude/addon-post-buttons` branch until it is merged) and Go 1.27 or newer.
+You need signalbot with buttons on addon posts, renewable watches, typing and 48-hour watches (the `claude/addon-post-buttons` branch until it is merged) and Go 1.27 or newer.
 
 1. **Build it:**
 
@@ -59,9 +68,11 @@ You need signalbot with buttons on addon posts and renewable watches (the `claud
      "command": "/opt/signalbot-addons/storyengine",
      "chat_commands": {
        "story": {"tool": "story", "direct": true},
+       "resume": {"tool": "story", "direct": true},
+       "continue": {"tool": "story", "direct": true},
        "pick": {"tool": "pick", "direct": true}
      },
-     "addon": {"chats": ["all"], "post": true, "watch": true, "watch_max": "24h",
+     "addon": {"chats": ["all"], "post": true, "watch": true, "watch_max": "48h",
                "model": {"per_hour": 60, "max_tokens": 20}}
    }
    ```
