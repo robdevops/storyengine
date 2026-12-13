@@ -44,6 +44,10 @@ root-owned files there too, so run that `chown` afterwards.
 - **At a delay:** the story's `StoryBusy` passage is posted as the wait
   starts ("[Mara is busy]"), or "[user is away]" without one, however
   short the wait.
+- **Notifications:** every post is silent (`silent` on the post op, where
+  the network can: Telegram, Discord), except the first after a wait
+  ends, a line, a question or an ending, which notifies. Answers to
+  commands follow the `story` block's own `"silent": true`, if set.
 - **At a choice:** the passage's last line asks the question, and the
   choices go on that same message (a passage with no line before its
   choices is asked with "What do you do?"). The story waits for a pick,

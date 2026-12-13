@@ -335,7 +335,15 @@ func fromChat(c *addon.Context) bool {
 }
 
 // queue adds op to the outbox, logging a refusal.
+// queue adds op to the outbox, a post silent: the reader's phone buzzes
+// only for the first post after a wait (queueLoud). It is the op's ID.
 func (s *server) queue(op addon.Op) string {
+	op.Silent = op.Op == "post"
+	return s.queueLoud(op)
+}
+
+// queueLoud adds op to the outbox as it is.
+func (s *server) queueLoud(op addon.Op) string {
 	ids, err := s.srv.QueueIDs(op)
 	if err != nil {
 		s.log.Printf("an op was refused: %v", err)

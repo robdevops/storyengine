@@ -29,6 +29,7 @@ type play struct {
 	AskPost string        `json:"askPost,omitempty"` // the post op that asked it, with its buttons
 	AskText string        `json:"askText,omitempty"` // that post's text, sent again when its buttons change
 	Said    []string      `json:"said,omitempty"`    // the last lines sent, for the model reading a typed answer
+	Loud    bool          `json:"loud,omitempty"`    // a wait just ended: the next post notifies
 	Delay   time.Duration `json:"delay,omitempty"`   // a wait after the lines, before Next
 	Waiting bool          `json:"waiting,omitempty"` // in that wait, until Due
 	Next    string        `json:"next,omitempty"`    // the passage after the lines (and Delay)
@@ -325,7 +326,7 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 			op.Buttons = append(op.Buttons, []addon.Button{{Label: l, Data: fmt.Sprintf("p%d.%d", p.Step, i+1)}})
 		}
 	}
-	p.AskPost = s.queue(op)
+	p.AskPost = s.postLocked(p, op)
 }
 
 // markLocked replaces the buttons of p's open question with one that
@@ -416,7 +417,7 @@ func (s *server) tick(chat string) {
 			s.offerLocked(chat, p, line)
 			break
 		}
-		s.queue(addon.Op{Op: "post", Chat: chat, Text: line})
+		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: line})
 		p.Said = append(p.Said, line)[max(len(p.Said)+1-maxSaid, 0):]
 		next := time.Second
 		if len(p.Lines) > 0 {
@@ -432,6 +433,9 @@ func (s *server) tick(chat string) {
 			s.queue(addon.Op{Op: "post", Chat: chat, Text: "(The story goes on in " + humanDuration(s.scale(p.Delay)) + ". If nobody here has used it since, send /story then to carry on.)"})
 		}
 	case p.Next != "":
+		if p.Waiting { // back from a wait: the next post notifies
+			p.Loud = true
+		}
 		if err := s.enterLocked(p, p.Next); err != nil {
 			s.log.Printf("story %s stopped: %v", p.Story, err)
 			ch.Play = nil
@@ -450,6 +454,16 @@ func (s *server) tick(chat string) {
 	s.armLocked(chat, p)
 	s.mu.Unlock()
 	s.save()
+}
+
+// postLocked queues post op of p's: silent, unless a wait has just ended,
+// when it notifies, once. It is the op's ID. s.mu is held.
+func (s *server) postLocked(p *play, op addon.Op) string {
+	if p.Loud {
+		p.Loud = false
+		return s.queueLoud(op)
+	}
+	return s.queue(op)
 }
 
 // pauseFirst is the pause before a passage's first line.
@@ -499,7 +513,7 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 		text += "\n/story restart to play again."
 	}
 	op.Text = text
-	s.queue(op)
+	s.postLocked(p, op)
 	ch.Back = p.Mark
 	ch.Play = nil
 	s.unwatchLocked(chat, p)

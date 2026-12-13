@@ -1188,3 +1188,48 @@ func TestOverlapPick(t *testing.T) {
 		}
 	}
 }
+
+// TestSilent: story posts are silent, but the first after a wait, a line
+// or a question alone, notifies.
+func TestSilent(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "quiet", `:: Start
+Hello.
+Still here.
+[[delay 1h|Later]]
+
+:: Later
+Back.
+Again.
+[[delay 1h|Ask]]
+
+:: Ask
+<<choice [[Stay|End]]>> <<choice [[Go|End]]>>
+
+:: End
+Bye.
+`)
+	r.restart(nil)
+	r.story("quiet", aliceDM, alice, true)
+	loud := func(want ...string) {
+		t.Helper()
+		var got []string
+		for _, o := range r.ops() {
+			if o.Op == "post" && !o.Silent {
+				got = append(got, o.Text)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("loud %q, want %q", got, want)
+		}
+	}
+	r.clock.advance(time.Minute)
+	loud() // Hello., Still here., the busy line
+	r.clock.advance(time.Hour + time.Minute)
+	loud("Back.") // not Again., nor the busy line
+	r.clock.advance(time.Hour + time.Minute)
+	loud("What do you do?") // a question alone after a wait
+	r.press("p1.1", aliceDM, alice)
+	r.clock.advance(time.Minute)
+	loud() // Bye. and the ending
+}

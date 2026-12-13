@@ -24,12 +24,16 @@ reader picks what happens next.
 - **Typed answers:** you can also just type your answer, in a DM, or as a
   reply to the story's messages in a group. "2" or a choice's words pick
   it at once; anything else, the bot's model reads and picks the choice
-  you meant. If it isn't one of them, the bot points you to the question above.
+  you meant. If it isn't one of them, the bot points you to the question
+  above.
 - **Typing:** before each message, the bot shows "typing…" for its
   pause, as if someone were writing it.
 - **Delays:** whenever the story waits, it posts the story's busy line,
   such as "[Mara is busy]", or "[user is away]". Messages typed then get
   no answer: the other side is busy.
+- **Notifications:** on Telegram and Discord, the story's messages come
+  silently, except the first one after a wait, so your phone buzzes when
+  the other side is back. Signal and Slack can't send silently.
 - **Endings:** a story can end in several ways. At each ending the bot
   says how many of them this chat has found, and offers ⏪ to rewind to
   the last checkpoint (such as the start of the day) or 🔄 to restart:

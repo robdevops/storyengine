@@ -4,4 +4,4 @@ go 1.27.0
 
 toolchain go1.27.3
 
-require github.com/robdevops/signalbot v0.0.0-20261213153116-64350d0f56e7
+require github.com/robdevops/signalbot v0.0.0-20261213230644-131fa3502337
