@@ -596,7 +596,11 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 			s.asking[c.Chat] = true
 			go s.ask(c, p.Step, slices.Clone(p.Said), p.Ask, slices.Clone(p.Choices), text)
 		} else if !s.asking[c.Chat] {
-			s.hintLocked(c.Chat, p)
+			if n := overlapPick(text, p.Choices); n > 0 {
+				s.typedLocked(c, p.Step, n)
+			} else {
+				s.hintLocked(c.Chat, p)
+			}
 		}
 	}
 	s.mu.Unlock()
@@ -666,6 +670,41 @@ func (s *server) hintLocked(chat string, p *play) {
 	s.queue(addon.Op{Op: "post", Chat: chat, Text: text})
 }
 
+// overlapPick is the one choice that shares the most of text's words, not
+// counting the few that say nothing; 0 if none shares any, or it's a tie.
+func overlapPick(text string, cs []story.Link) int {
+	mine := map[string]bool{}
+	for _, w := range strings.Fields(fold(text)) {
+		if !filler[w] {
+			mine[w] = true
+		}
+	}
+	best, bestN, tie := 0, 0, false
+	for i, c := range cs {
+		n, seen := 0, map[string]bool{}
+		for _, w := range strings.Fields(fold(c.Text)) {
+			if mine[w] && !seen[w] {
+				seen[w] = true
+				n++
+			}
+		}
+		switch {
+		case n > bestN:
+			best, bestN, tie = i+1, n, false
+		case n == bestN && n > 0:
+			tie = true
+		}
+	}
+	if bestN == 0 || tie {
+		return 0
+	}
+	return best
+}
+
+// filler are words too common to tell choices apart.
+var filler = map[string]bool{"a": true, "an": true, "the": true, "i": true, "to": true, "of": true, "and": true,
+	"or": true, "is": true, "it": true, "that": true, "this": true, "in": true, "on": true, "be": true, "s": true}
+
 // maxSaid is how many of the last lines sent the model reading a typed
 // answer sees.
 const maxSaid = 6
@@ -700,8 +739,10 @@ func (s *server) ask(c *addon.Context, step int, said []string, question string,
 	req := addon.SampleRequest{
 		SystemPrompt: "You read a reader's message to an interactive story that asked them a question with numbered options. " +
 			"Decide which option the message picks: by its number, its words, part of its words, or its meaning. " +
-			"The reader often types only part of an option, or says the same thing in their own words: that picks it. " +
-			"Answer with that option's number alone, no other words. Answer 0 only if the message matches none of them.",
+			"Be generous: the reader often types a word or two of an option, a short form of it, or the same idea in their own words, " +
+			"such as \"key\" or \"where's that key\" for \"Where is the key?\"; pick the option the message is closest to. " +
+			"Answer with that option's number alone, no other words. Answer 0 only if the message is unrelated to every option, " +
+			"such as a greeting or a remark about something else.",
 		Messages:    []addon.SampleMessage{{Role: "user", Content: addon.Content{Type: "text", Text: b.String()}}},
 		MaxTokens:   askTokens,
 		Temperature: &zero,
@@ -711,11 +752,13 @@ func (s *server) ask(c *addon.Context, step int, said []string, question string,
 	cancel()
 	n := 0
 	if err != nil {
-		s.log.Printf("the model couldn't read a typed answer: %v", err)
+		s.log.Printf("the model couldn't read a typed answer: %v (signalbot's log says why: \"a model request\")", err)
 	} else if f := strings.FieldsFunc(res.Content.Text, func(r rune) bool { return !unicode.IsDigit(r) }); len(f) > 0 {
 		n, _ = strconv.Atoi(f[0])
 		if n < 0 || n > len(choices) {
 			s.log.Printf("the model's answer to a typed answer was out of range")
+		} else if n == 0 {
+			s.log.Printf("the model saw no choice in a typed answer")
 		}
 	} else {
 		s.log.Printf("the model's answer to a typed answer had no number (%d characters)", len(res.Content.Text))
@@ -726,6 +769,9 @@ func (s *server) ask(c *addon.Context, step int, said []string, question string,
 	if ch == nil || ch.Play == nil || !ch.Play.Open || ch.Play.Step != step {
 		s.mu.Unlock()
 		return // chosen meanwhile, or stopped
+	}
+	if n < 1 || n > len(choices) {
+		n = overlapPick(text, choices) // the model saw none: the words may still
 	}
 	if n >= 1 && n <= len(choices) {
 		s.typedLocked(c, step, n)

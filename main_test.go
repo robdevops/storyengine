@@ -889,20 +889,20 @@ func TestTyped(t *testing.T) {
 	}
 }
 
-// TestTypedNoModel: where the bot offers no model, words that aren't a
-// choice's point to the question at once; a number still picks.
+// TestTypedNoModel: where the bot offers no model, words that share none
+// with a choice point to the question at once; a word of one picks it.
 func TestTypedNoModel(t *testing.T) {
 	r := newRig(t, nil)
 	r.story("test", aliceDM, alice, false)
 	r.clock.advance(time.Minute)
 	r.posts()
-	r.reply("the left one, I think", aliceDM, alice)
+	r.reply("no idea, honestly", aliceDM, alice)
 	if p := r.posts(); len(p) != 1 || p[0] != "↑ Send /pick and a choice's number, or type the choice." {
 		t.Fatalf("a pointer to the question %q", p)
 	}
-	r.reply("1", aliceDM, alice)
+	r.reply("the left one, I think", aliceDM, alice) // shares a word with one choice only
 	if p := r.posts(); len(p) != 1 || p[0] != "➜ Go left" {
-		t.Fatalf("by number %q", p)
+		t.Fatalf("by its words %q", p)
 	}
 }
 
@@ -1168,6 +1168,19 @@ func TestTypedButtons(t *testing.T) {
 	for _, o := range ops {
 		if strings.HasPrefix(o.Text, "➜") {
 			t.Errorf("the choice said in the chat %+v", o)
+		}
+	}
+}
+
+// TestOverlapPick: the choice sharing the most words picks; none, or a
+// tie, leaves it.
+func TestOverlapPick(t *testing.T) {
+	cs := []story.Link{{Text: "Where is the key?"}, {Text: "What time is it?"}}
+	for text, want := range map[string]int{
+		"key": 1, "where's that key": 1, "what time is it where you are": 2, "where what": 0, "time now": 2, "hello": 0, "the": 0, "is it the key": 1,
+	} {
+		if got := overlapPick(text, cs); got != want {
+			t.Errorf("%q: %d, want %d", text, got, want)
 		}
 	}
 }

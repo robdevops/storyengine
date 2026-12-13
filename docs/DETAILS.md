@@ -99,16 +99,19 @@ answers come to it rather than the bot's model.
   - anything else goes to the bot's model (MCP sampling, charged to the
     chat) with the story's last 6 lines, the question and the numbered
     choices, and the model answers with the number it means, or 0. A
-    number picks that choice; 0, or no answer within a minute, gets "↑
-    Pick one of the choices above, or type its number" (on Signal, "↑
-    Send /pick and a choice's number, or type the choice"), not the
-    question again. The engine asks for up to 300 tokens, for models that
+    number picks that choice. If the model sees none, or doesn't answer
+    within a minute, the choice sharing the most words with the message
+    picks (not counting words like "the" or "is"); with none, or a tie,
+    it gets "↑ Pick one of the choices above, or type its number" (on
+    Signal, "↑ Send /pick and a choice's number, or type the choice"),
+    not the question again. The engine asks for up to 300 tokens, for models that
     think first; the addon block's `max_tokens` caps it, and too low a
     cap leaves such a model with no answer (signalbot's log says "finish
     length").
   - Where the question has buttons, the one picked shows "✓ Go left",
     and nothing more is posted. Elsewhere the pick is said in the chat:
-    "➜ Go left", or "Alice ➜ Go left" in a group. One model request per chat runs at a time.
+    "➜ Go left", or "Alice ➜ Go left" in a group. One model request per
+    chat runs at a time.
 - **No choice open:** no answer: the other side is busy, so the message
   sits there unread. In a paused story, it carries on, as `/story` does.
 - **The watch:** each command, press and typed answer renews it, for up
@@ -117,8 +120,8 @@ answers come to it rather than the bot's model.
   Past it, or after a restart, `/story`, `/resume` or `/continue` carries
   on and starts it again.
 - **Without `model`** in the addon block, only numbers and a choice's
-  words, or part of them, pick; other words get the pointer to the
-  question.
+  words, or part of them, or the most words shared with one, pick; other
+  words get the pointer to the question.
 
 ## Long waits
 
