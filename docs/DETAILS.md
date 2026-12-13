@@ -94,11 +94,17 @@ answers come to it rather than the bot's model.
   the story's messages that ask the bot. Commands are never taken.
 - **At a choice:**
   - a choice's number, or its words (case and punctuation aside), picks
-    it at once;
+    it at once; so do words of 4 letters or more that start only one
+    choice or are found in only one, or text holding a choice's words;
   - anything else goes to the bot's model (MCP sampling, charged to the
-    chat) with the question and the numbered choices, and the model
-    answers with the number it means, or 0. A number picks that choice;
-    0, or no answer within a minute, asks the question again.
+    chat) with the story's last 6 lines, the question and the numbered
+    choices, and the model answers with the number it means, or 0. A
+    number picks that choice; 0, or no answer within a minute, asks the
+    question again, and the earlier question's buttons become "↓ Asked
+    again below". The engine asks for up to 300 tokens, for models that
+    think first; the addon block's `max_tokens` caps it, and too low a
+    cap leaves such a model with no answer (signalbot's log says "finish
+    length").
   - The pick is said in the chat: "➜ Go left", or "Alice ➜ Go left" in a
     group. One model request per chat runs at a time.
 - **No choice open:** no answer: the other side is busy, so the message
@@ -109,7 +115,7 @@ answers come to it rather than the bot's model.
   Past it, or after a restart, `/story`, `/resume` or `/continue` carries
   on and starts it again.
 - **Without `model`** in the addon block, only numbers and a choice's
-  words pick; other words ask the question again.
+  words, or part of them, pick; other words ask the question again.
 
 ## Long waits
 

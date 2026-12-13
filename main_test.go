@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/robdevops/signalbot/addon"
+	"github.com/robdevops/storyengine/story"
 )
 
 // The chats and people of the tests: Alice's DM with the bot, and a group
@@ -366,14 +367,19 @@ Done.
 		len(ops[0].Buttons) != 2 || ops[0].Buttons[0][0].Label != "1" || ops[0].Buttons[1][0].Label != "2" {
 		t.Fatalf("numbered %+v", ops)
 	}
-	// Asked again by /story, as a new message with fresh buttons; /pick
-	// marks the newest.
+	// Asked again by /story, as a new message with fresh buttons, the
+	// earlier one's pointing to it; /pick marks the newest.
+	first := ops[0].ID
 	r.story("", aliceDM, alice, true)
 	ops = r.ops()
-	if len(ops) != 1 || ops[0].Text != "What do you do?\n\n1. A choice whose words are far too long for a button\n2. Short" || len(ops[0].Buttons) != 2 {
+	if len(ops) != 2 || ops[0].Op != "buttons" || ops[0].Post != first || ops[0].Buttons[0][0] != (addon.Button{Label: "↓ Asked again below", Data: "again"}) ||
+		ops[1].Text != "What do you do?\n\n1. A choice whose words are far too long for a button\n2. Short" || len(ops[1].Buttons) != 2 {
 		t.Fatalf("asked again %+v", ops)
 	}
-	again := ops[0].ID
+	if got := r.press("again", aliceDM, alice); got != "Answer the question asked below." {
+		t.Errorf("an earlier asking's button: %q", got)
+	}
+	again := ops[1].ID
 	if got := r.pick("1", aliceDM, alice); got != "➜ A choice whose words are far too long for a button" {
 		t.Fatalf("pick %q", got)
 	}
@@ -810,6 +816,9 @@ func (r *rig) waitPosts(want string) []string {
 func TestTyped(t *testing.T) {
 	r := newRig(t, nil)
 	r.model = func(prompt string) string {
+		if !strings.Contains(prompt, "before the question:\nLine one.\n") {
+			return "no context"
+		}
 		if strings.Contains(prompt, "the other way") {
 			return "2"
 		}
@@ -1121,5 +1130,20 @@ func TestListButtons(t *testing.T) {
 	res = r.story("list", group, bob, true)
 	if res.Meta == nil || len(res.Meta.Buttons) != 5 || checkButtons(res.Meta.Buttons) != "" {
 		t.Fatalf("13 stories %+v", res.Meta)
+	}
+}
+
+// TestPlainPick: a number, the words, their start, words within one, or
+// the choice's words within the text pick it at once; several, or too
+// little, leave it to the model.
+func TestPlainPick(t *testing.T) {
+	cs := []story.Link{{Text: "Open the hatch. Carefully."}, {Text: `"Which hatch"?`}, {Text: "Open, what?"}}
+	for text, want := range map[string]int{
+		"2": 2, "which hatch": 2, "Open the hatch": 1, "the hatch carefully": 1, "carefully": 1,
+		"I said which hatch": 2, "open what": 3, "Open": 0, "op": 0, "hatch": 0, "carefull": 0, "the": 0, "nothing like it": 0, "4": 0,
+	} {
+		if got := plainPick(text, cs); got != want {
+			t.Errorf("%q: %d, want %d", text, got, want)
+		}
 	}
 }

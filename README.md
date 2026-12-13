@@ -83,7 +83,7 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
        "pick": {"tool": "pick", "direct": true}
      },
      "addon": {"chats": ["all"], "dms": true, "post": true, "watch": true, "watch_max": "48h",
-               "model": {"per_hour": 60, "max_tokens": 20}}
+               "model": {"per_hour": 60, "max_tokens": 300}}
    }
    ```
 

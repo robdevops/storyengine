@@ -28,6 +28,7 @@ type play struct {
 	Ask     string        `json:"ask,omitempty"`     // the text that asked the open choice
 	AskPost string        `json:"askPost,omitempty"` // the post op that asked it, with its buttons
 	AskText string        `json:"askText,omitempty"` // that post's text, sent again when its buttons change
+	Said    []string      `json:"said,omitempty"`    // the last lines sent, for the model reading a typed answer
 	Delay   time.Duration `json:"delay,omitempty"`   // a wait after the lines, before Next
 	Waiting bool          `json:"waiting,omitempty"` // in that wait, until Due
 	Next    string        `json:"next,omitempty"`    // the passage after the lines (and Delay)
@@ -287,6 +288,9 @@ func choiceLabels(cs []story.Link) (out []string, numbered bool) {
 // a button shows only a number, the choices numbered under it, with /pick.
 // s.mu is held.
 func (s *server) offerLocked(chat string, p *play, ask ...string) {
+	if p.Open { // asked again: the earlier asking's buttons point here
+		s.markDataLocked(chat, p, "↓ Asked again below", "again")
+	}
 	if !p.Open {
 		p.Step++
 		p.Open = true
@@ -327,6 +331,11 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 // markLocked replaces the buttons of p's open question with one that
 // shows what became of it, such as the choice made. s.mu is held.
 func (s *server) markLocked(chat string, p *play, label string) {
+	s.markDataLocked(chat, p, label, "done")
+}
+
+// markDataLocked is markLocked with the button's data. s.mu is held.
+func (s *server) markDataLocked(chat string, p *play, label, data string) {
 	if !p.Open || p.AskPost == "" || !p.Buttons {
 		return
 	}
@@ -335,7 +344,7 @@ func (s *server) markLocked(chat string, p *play, label string) {
 	}
 	// With its text: signalbot keeps a post's text in memory only, so
 	// after a restart it can edit the post only if the op brings it.
-	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: p.AskPost, Text: p.AskText, Buttons: [][]addon.Button{{{Label: label, Data: "done", Highlight: true}}}})
+	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: p.AskPost, Text: p.AskText, Buttons: [][]addon.Button{{{Label: label, Data: data, Highlight: data == "done"}}}})
 	p.AskPost, p.AskText = "", ""
 }
 
@@ -408,6 +417,7 @@ func (s *server) tick(chat string) {
 			break
 		}
 		s.queue(addon.Op{Op: "post", Chat: chat, Text: line})
+		p.Said = append(p.Said, line)[max(len(p.Said)+1-maxSaid, 0):]
 		next := time.Second
 		if len(p.Lines) > 0 {
 			next = s.pause(p.Lines[0])
@@ -584,7 +594,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 			s.typedLocked(c, p.Step, n)
 		} else if s.srv.CanSample() && !s.asking[c.Chat] {
 			s.asking[c.Chat] = true
-			go s.ask(c, p.Step, p.Ask, slices.Clone(p.Choices), text)
+			go s.ask(c, p.Step, slices.Clone(p.Said), p.Ask, slices.Clone(p.Choices), text)
 		} else if !s.asking[c.Chat] {
 			s.offerLocked(c.Chat, p)
 		}
@@ -612,24 +622,52 @@ func (s *server) storyBusyLocked(p *play) string {
 	return defaultBusy
 }
 
-// plainPick is the choice text picks without the model, from 1: its number,
-// or its words, case and punctuation aside; 0 if neither.
+// plainPick is the choice text picks without the model, from 1: its
+// number, or its words, case and punctuation aside; else the one choice
+// whose words start with or hold text's (of 4 letters or more), or whose
+// words text's hold; 0 if none, or several.
 func plainPick(text string, cs []story.Link) int {
 	if n, err := strconv.Atoi(strings.TrimSpace(text)); err == nil && n >= 1 && n <= len(cs) {
 		return n
 	}
+	t := fold(text)
+	if t == "" {
+		return 0
+	}
 	for i, c := range cs {
-		if fold(c.Text) == fold(text) && fold(text) != "" {
+		if fold(c.Text) == t {
 			return i + 1
 		}
 	}
-	return 0
+	if len([]rune(t)) < 4 {
+		return 0
+	}
+	found := 0
+	for i, c := range cs {
+		f := fold(c.Text)
+		if f != "" && (strings.Contains(" "+f+" ", " "+t+" ") || strings.HasPrefix(f, t) || strings.Contains(" "+t+" ", " "+f+" ")) {
+			if found != 0 {
+				return 0 // more than one: the model decides
+			}
+			found = i + 1
+		}
+	}
+	return found
 }
+
+// maxSaid is how many of the last lines sent the model reading a typed
+// answer sees.
+const maxSaid = 6
 
 // fold is s in lower case with only its letters, digits and single spaces.
 func fold(s string) string {
 	return strings.Join(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }), " ")
 }
+
+// askTokens is the most the model may write reading a typed answer: the
+// number is a token or two, but a model that thinks first spends more;
+// the addon block's max_tokens caps it.
+const askTokens = 300
 
 // askTimeout is how long the model has to read a typed answer.
 var askTimeout = 60 * time.Second
@@ -637,8 +675,11 @@ var askTimeout = 60 * time.Second
 // ask has the model read text, typed at choice step asked by question,
 // and picks the choice it means; if it means none, or the model can't
 // say, the question is asked again.
-func (s *server) ask(c *addon.Context, step int, question string, choices []story.Link, text string) {
+func (s *server) ask(c *addon.Context, step int, said []string, question string, choices []story.Link, text string) {
 	var b strings.Builder
+	if len(said) > 0 {
+		fmt.Fprintf(&b, "The story's last messages, before the question:\n%s\n\n", strings.Join(said, "\n"))
+	}
 	fmt.Fprintf(&b, "The question: %s\n\nThe options:\n", question)
 	for i, ch := range choices {
 		fmt.Fprintf(&b, "%d. %s\n", i+1, ch.Text)
@@ -647,10 +688,11 @@ func (s *server) ask(c *addon.Context, step int, question string, choices []stor
 	zero := 0.0
 	req := addon.SampleRequest{
 		SystemPrompt: "You read a reader's message to an interactive story that asked them a question with numbered options. " +
-			"Decide which option the message picks: by its words, its meaning, or its number. " +
-			"Answer with that option's number alone. If the message picks none of them, or isn't clearly an answer to the question, answer 0.",
+			"Decide which option the message picks: by its number, its words, part of its words, or its meaning. " +
+			"The reader often types only part of an option, or says the same thing in their own words: that picks it. " +
+			"Answer with that option's number alone, no other words. Answer 0 only if the message matches none of them.",
 		Messages:    []addon.SampleMessage{{Role: "user", Content: addon.Content{Type: "text", Text: b.String()}}},
-		MaxTokens:   10,
+		MaxTokens:   askTokens,
 		Temperature: &zero,
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), askTimeout)
@@ -661,6 +703,11 @@ func (s *server) ask(c *addon.Context, step int, question string, choices []stor
 		s.log.Printf("the model couldn't read a typed answer: %v", err)
 	} else if f := strings.FieldsFunc(res.Content.Text, func(r rune) bool { return !unicode.IsDigit(r) }); len(f) > 0 {
 		n, _ = strconv.Atoi(f[0])
+		if n < 0 || n > len(choices) {
+			s.log.Printf("the model's answer to a typed answer was out of range")
+		}
+	} else {
+		s.log.Printf("the model's answer to a typed answer had no number (%d characters)", len(res.Content.Text))
 	}
 	s.mu.Lock()
 	delete(s.asking, c.Chat)
@@ -730,6 +777,8 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 	switch {
 	case a.Press == "done":
 		return toast("Already chosen.")
+	case a.Press == "again":
+		return toast("Answer the question asked below.")
 	case strings.HasPrefix(a.Press, storyPress):
 		id := strings.TrimPrefix(a.Press, storyPress)
 		s.mu.Lock()
