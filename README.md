@@ -52,13 +52,21 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
    CGO_ENABLED=0 go build -ldflags='-s -w' -o /tmp/storyengine . && sudo install -D -m 755 /tmp/storyengine /opt/signalbot-addons/storyengine
    ```
 
-2. **Add stories.** Put `.twee` files in the stories folder,
-   `/var/lib/signalbot/addons/story/stories` by default, or set
-   `STORY_DIR`. To try the sample:
+2. **Add stories.** Put `.twee`, `.tw` or `.txt` files in the stories
+   folder, `addons/story/stories` in signalbot's state directory
+   (`/var/lib/private/signalbot` under systemd), or set `STORY_DIR`, with
+   any `NAME.add.twee` beside its story. The folders must belong to the
+   bot's user, or the engine can't start ("server exited" in signalbot's
+   log). To try the sample, under systemd:
 
    ```
-   sudo install -D -m 644 stories/relay.twee /var/lib/signalbot/addons/story/stories/relay.twee
+   sudo install -D -m 644 -t /var/lib/private/signalbot/addons/story/stories stories/relay.twee
+   sudo chown -R --reference=/var/lib/private/signalbot /var/lib/private/signalbot/addons
    ```
+
+   Under Docker, the state directory is the host's
+   `/var/lib/private/signalbot` too, owned by user 65532: use
+   `sudo chown -R 65532 /var/lib/private/signalbot/addons` instead.
 
 3. **Add it to the MCP servers file** (`MCP_CONFIG`). It must be called
    `story`, which gives it the `STORY_` settings:

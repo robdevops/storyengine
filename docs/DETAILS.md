@@ -19,6 +19,21 @@ A story's id is its file name without the extension, in lower case:
 `relay.twee` is `/story relay`. Stories are read when the engine starts,
 so restart signalbot after adding one.
 
+### If signalbot says "server exited"
+
+signalbot doesn't log an addon's errors, so run the engine by hand to
+see why, with the bot's settings, and press Ctrl-D to end it:
+
+```
+sudo env STORY_STATE_DIR=/var/lib/private/signalbot/addons/story /opt/signalbot-addons/storyengine
+```
+
+The usual cause is a folder in `STORY_STATE_DIR` that the bot's user
+can't write, such as one made with `sudo`: give it to the bot's user
+with `sudo chown -R --reference=/var/lib/private/signalbot
+/var/lib/private/signalbot/addons`. Running it by hand as root can make
+root-owned files there too, so run that `chown` afterwards.
+
 ## How a story plays
 
 - **Who plays:** each chat has its own playthrough: one story at a time,
