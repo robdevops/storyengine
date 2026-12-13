@@ -87,7 +87,8 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
        "pick": {"tool": "pick", "direct": true}
      },
      "addon": {"chats": ["all"], "dms": true, "post": true, "watch": true, "watch_max": "48h",
-               "model": {"per_hour": 60, "max_tokens": 300}}
+               "model": {"per_hour": 60, "max_tokens": 300},
+               "rate": {"per_minute": 40, "burst": 10}}
    }
    ```
 
@@ -97,7 +98,9 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
    DM's messages, and replies to the story in a group, go to it instead of
    the model. `model` lets the bot's model read answers that aren't a
    choice's number or words; without it, those just ask the question
-   again.
+   again. `rate` lets it post as fast as it plays: a short line follows
+   the one before in under 2 seconds, and signalbot's default of 20 posts
+   a minute drops any post over it.
 
    signalbot remembers which post has which buttons in memory only, so
    after signalbot restarts, buttons sent before it do nothing. `/pick`
