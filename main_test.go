@@ -505,6 +505,28 @@ func TestCheckCommand(t *testing.T) {
 	}
 }
 
+// TestAddOn: NAME.add.twee is merged into NAME.txt: it adds passages and
+// replaces those of the same name, and isn't a story of its own.
+func TestAddOn(t *testing.T) {
+	r := newRig(t, nil)
+	dir := filepath.Join(r.dir, "stories")
+	os.WriteFile(filepath.Join(dir, "base.txt"), []byte(":: StoryTitle\nBase\n:: Start\nHello.\n[[Saved]]\n:: Saved\nSafe.\n[[delay 2s|Over]]\n:: Over\nover\n"), 0o600)
+	os.WriteFile(filepath.Join(dir, "base.add.twee"), []byte(":: StoryEndings\n[[Rescued|Saved]]\n:: Start\nHi.\n[[Saved]]\n"), 0o600)
+	r.restart(nil)
+	if _, ok := r.s.stories["base.add"]; ok {
+		t.Error("the add-on is a story of its own")
+	}
+	r.story("base", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	if p := r.posts(); len(p) != 3 || p[0] != "Hi." || !strings.HasPrefix(p[2], "— The End: Rescued —\n1 of 1 endings found.") {
+		t.Fatalf("posts %q", p)
+	}
+	var out bytes.Buffer
+	if code := checkFiles([]string{filepath.Join(dir, "base.add.twee")}, &out); !strings.Contains(out.String(), "base.txt: ") || strings.Contains(out.String(), "more than once") {
+		t.Errorf("check: %d %s", code, out.String())
+	}
+}
+
 // checkButtons is why the bot would refuse a buttons grid, or "".
 func checkButtons(rows [][]addon.Button) string {
 	if len(rows) == 0 || len(rows) > 5 {

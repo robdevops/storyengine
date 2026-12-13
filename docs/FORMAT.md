@@ -115,6 +115,16 @@ way: it becomes italics, `_…_`.
   written.
 - **Other macros** are ignored.
 
+## Add-on files
+
+To add to a story without changing its file, put a file beside it with
+the same name ending `.add.twee`: `mystory.add.twee` for `mystory.twee`,
+`mystory.tw` or `mystory.txt`. Its passages are added to the story when
+it loads, and replace any of the same name, such as `StoryEndings`,
+`StoryBusy` or `StoryCheckpoints` for a story that has none, or a fixed
+passage. A `StoryTitle` in it is the title. It is not a story of its
+own, and `storyengine check` checks it with its story.
+
 ## Checking a story
 
 ```

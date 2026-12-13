@@ -40,7 +40,8 @@ type Story struct {
 type Passage struct {
 	Name string
 	Body string
-	Line int // the line its header is on, for messages
+	Line int    // the line its header is on, for messages
+	File string // AddFile if it came from an add-on, else ""
 }
 
 // special are Twine's passages that are not part of the story's text.
@@ -58,60 +59,19 @@ const (
 )
 
 // Parse reads a story from r. name is used as the title when the story has
-// no StoryTitle passage.
-func Parse(r io.Reader, name string) (*Story, error) {
+// no StoryTitle passage. adds are add-on files: their passages are added
+// to the story, replacing any of the same name.
+func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 	s := &Story{Title: name, Passages: map[string]*Passage{}}
-	sc := bufio.NewScanner(r)
-	sc.Buffer(nil, 1<<20)
-	var cur, title *Passage // title: the first StoryTitle
-	var body strings.Builder
-	flush := func() {
-		if cur != nil {
-			cur.Body = strings.TrimRight(body.String(), "\n")
-			body.Reset()
-		}
-	}
-	n := 0
-	for sc.Scan() {
-		n++
-		line := strings.TrimRight(sc.Text(), "\r")
-		if n == 1 {
-			line = strings.TrimPrefix(line, "\ufeff")
-		}
-		if strings.HasPrefix(line, "::") {
-			flush()
-			name := passageName(line[2:])
-			if name == "" {
-				return nil, fmt.Errorf("line %d: a passage with no name", n)
-			}
-			if len(s.Passages) >= maxPassages {
-				return nil, fmt.Errorf("line %d: more than %d passages", n, maxPassages)
-			}
-			cur = &Passage{Name: name, Line: n}
-			if name == "StoryTitle" && title == nil {
-				title = cur
-			}
-			if s.Passages[name] != nil { // as Tweego does: the later one replaces it
-				s.Twice = append(s.Twice, name)
-			} else {
-				s.Order = append(s.Order, name)
-			}
-			s.Passages[name] = cur
-			continue
-		}
-		if cur == nil {
-			continue // anything before the first passage is ignored
-		}
-		if body.Len()+len(line) > maxBody {
-			return nil, fmt.Errorf("line %d: passage %q is over %d KB", n, clip(cur.Name), maxBody>>10)
-		}
-		body.WriteString(line)
-		body.WriteByte('\n')
-	}
-	if err := sc.Err(); err != nil {
+	var title *Passage // the first StoryTitle, or an add-on's
+	if err := s.read(r, "", &title); err != nil {
 		return nil, err
 	}
-	flush()
+	for _, a := range adds {
+		if err := s.read(a, AddFile, &title); err != nil {
+			return nil, fmt.Errorf("add-on: %v", err)
+		}
+	}
 	if title != nil && strings.TrimSpace(title.Body) != "" {
 		s.Title = strings.TrimSpace(strings.SplitN(title.Body, "\n", 2)[0])
 	}
@@ -150,6 +110,71 @@ func Parse(r io.Reader, name string) (*Story, error) {
 		}
 	}
 	return s, nil
+}
+
+// AddFile is how an add-on file's passages are marked, for messages.
+const AddFile = "add-on"
+
+// read adds the passages in r to s. In one file, a later passage of the
+// same name replaces the earlier, as in Tweego, and is noted in Twice;
+// an add-on's replaces the story's own silently. title is the passage
+// giving the title: the story's first StoryTitle, or an add-on's.
+func (s *Story) read(r io.Reader, file string, title **Passage) error {
+	sc := bufio.NewScanner(r)
+	sc.Buffer(nil, 1<<20)
+	var cur *Passage
+	var body strings.Builder
+	mine := map[string]bool{}
+	flush := func() {
+		if cur != nil {
+			cur.Body = strings.TrimRight(body.String(), "\n")
+			body.Reset()
+		}
+	}
+	n := 0
+	for sc.Scan() {
+		n++
+		line := strings.TrimRight(sc.Text(), "\r")
+		if n == 1 {
+			line = strings.TrimPrefix(line, "\ufeff")
+		}
+		if strings.HasPrefix(line, "::") {
+			flush()
+			name := passageName(line[2:])
+			if name == "" {
+				return fmt.Errorf("line %d: a passage with no name", n)
+			}
+			if len(s.Passages) >= maxPassages {
+				return fmt.Errorf("line %d: more than %d passages", n, maxPassages)
+			}
+			cur = &Passage{Name: name, Line: n, File: file}
+			if name == "StoryTitle" && (*title == nil || file != "" && (*title).File == "") {
+				*title = cur
+			}
+			switch {
+			case mine[name]: // as Tweego does: the later one replaces it
+				s.Twice = append(s.Twice, name)
+			case s.Passages[name] == nil:
+				s.Order = append(s.Order, name)
+			}
+			mine[name] = true
+			s.Passages[name] = cur
+			continue
+		}
+		if cur == nil {
+			continue // anything before the first passage is ignored
+		}
+		if body.Len()+len(line) > maxBody {
+			return fmt.Errorf("line %d: passage %q is over %d KB", n, clip(cur.Name), maxBody>>10)
+		}
+		body.WriteString(line)
+		body.WriteByte('\n')
+	}
+	if err := sc.Err(); err != nil {
+		return err
+	}
+	flush()
+	return nil
 }
 
 // Ending is passage's entry in StoryEndings, if it is listed there.

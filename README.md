@@ -90,6 +90,8 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
 4. **Restart signalbot** and send `/story`.
 
 To check a story you wrote: `storyengine check mystory.twee`.
+To add passages to a story without changing its file, such as its
+endings, put them in `mystory.add.twee` beside it.
 
 Settings, the format in full, and how it works:
 [docs/FORMAT.md](docs/FORMAT.md) and [docs/DETAILS.md](docs/DETAILS.md).

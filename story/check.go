@@ -145,4 +145,9 @@ func unreachable(s *Story) []string {
 }
 
 // where names a passage and its line.
-func where(p *Passage) string { return fmt.Sprintf("line %d, %q", p.Line, clip(p.Name)) }
+func where(p *Passage) string {
+	if p.File != "" {
+		return fmt.Sprintf("%s line %d, %q", p.File, p.Line, clip(p.Name))
+	}
+	return fmt.Sprintf("line %d, %q", p.Line, clip(p.Name))
+}

@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -103,8 +105,9 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 	return s, nil
 }
 
-// loadStories reads every .twee and .txt file in the story directory,
-// logging each one's problems; a story that can't be parsed is left out.
+// loadStories reads every .twee, .tw and .txt file in the story
+// directory, with its add-on file if it has one, logging each one's
+// problems; a story that can't be parsed is left out.
 func (s *server) loadStories() {
 	entries, err := os.ReadDir(s.cfg.StoryDir)
 	if err != nil {
@@ -113,7 +116,7 @@ func (s *server) loadStories() {
 	}
 	for _, e := range entries {
 		ext := filepath.Ext(e.Name())
-		if e.IsDir() || ext != ".twee" && ext != ".txt" && ext != ".tw" {
+		if e.IsDir() || ext != ".twee" && ext != ".txt" && ext != ".tw" || isAddOn(e.Name()) {
 			continue
 		}
 		id := strings.ToLower(strings.TrimSuffix(e.Name(), ext))
@@ -134,14 +137,46 @@ func (s *server) loadStories() {
 	}
 }
 
-// readStory parses the story file at path.
+// addOnExt ends an add-on file's name: NAME.add.twee is merged into the
+// story in NAME.twee, NAME.tw or NAME.txt.
+const addOnExt = ".add.twee"
+
+// isAddOn reports whether a file's name is an add-on's.
+func isAddOn(name string) bool { return strings.HasSuffix(strings.ToLower(name), addOnExt) }
+
+// addOnOf is the path of the add-on file for the story at path.
+func addOnOf(path string) string {
+	return strings.TrimSuffix(path, filepath.Ext(path)) + addOnExt
+}
+
+// baseOf is the story file an add-on at path belongs to, if there is one.
+func baseOf(path string) (string, bool) {
+	stem := path[:len(path)-len(addOnExt)]
+	for _, ext := range []string{".twee", ".tw", ".txt"} {
+		if _, err := os.Stat(stem + ext); err == nil {
+			return stem + ext, true
+		}
+	}
+	return "", false
+}
+
+// readStory parses the story file at path, with its add-on file if there
+// is one.
 func readStory(path, id string) (*story.Story, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	return story.Parse(f, id)
+	a, err := os.Open(addOnOf(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return story.Parse(f, id)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer a.Close()
+	return story.Parse(f, id, a)
 }
 
 // validStoryID reports whether id can name a story in a command.
@@ -270,6 +305,15 @@ func checkFiles(paths []string, out io.Writer) int {
 	}
 	code := 0
 	for _, path := range paths {
+		if isAddOn(path) { // checked with its story
+			base, ok := baseOf(path)
+			if !ok {
+				fmt.Fprintf(out, "%s: an add-on with no story file beside it\n", path)
+				code = 1
+				continue
+			}
+			path = base
+		}
 		id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 		st, err := readStory(path, id)
 		if err != nil {
