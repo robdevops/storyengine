@@ -36,6 +36,11 @@ It caught! The lights are coming back on.
 - **Title:** `StoryTitle`'s text is the story's title. Without one, the
   file's name is used.
 - **`StoryInit`:** runs once before `Start`, for setting variables.
+- **`StoryBusy`:** the answer to a message typed while there's no choice
+  to make, such as `[Mara is busy]`, in place of the engine's "(The story
+  is going on: you'll choose soon.)". It may use `$variables` and
+  `<<if>>`, so it can change as the story goes; a `<<set>>` in it changes
+  nothing. Empty, or without one, the engine's own is used.
 - **A name defined twice:** the later passage replaces the earlier, as
   in Tweego. The checker says so.
 

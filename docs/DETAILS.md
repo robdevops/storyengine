@@ -72,8 +72,10 @@ answers come to it rather than the bot's model.
     0, or no answer within a minute, asks the question again.
   - The pick is said in the chat: "➜ Go left", or "Alice ➜ Go left" in a
     group. One model request per chat runs at a time.
-- **No choice open:** the answer is "(The story is going on: you'll
-  choose soon.)", or how long a wait has left. In a paused story, it
+- **No choice open:** the answer is the story's `StoryBusy` passage,
+  such as "[Mara is busy]" (see [FORMAT.md](FORMAT.md)); without one,
+  "(The story is going on: you'll choose soon.)", or how long a wait has
+  left. In a paused story, it
   carries on, as `/story` does.
 - **The watch:** each command, press and typed answer renews it, for up
   to the addon block's `watch_max` (24 hours is best). At the end, or on

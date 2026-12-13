@@ -482,7 +482,7 @@ func TestStopRestart(t *testing.T) {
 // TestCheckCommand checks the sample, and a file with problems.
 func TestCheckCommand(t *testing.T) {
 	var out bytes.Buffer
-	if code := checkFiles([]string{"stories/relay.twee"}, &out); code != 0 || !strings.Contains(out.String(), "ok, 11 passages, 2 endings") {
+	if code := checkFiles([]string{"stories/relay.twee"}, &out); code != 0 || !strings.Contains(out.String(), "ok, 12 passages, 2 endings") {
 		t.Errorf("sample: %d %s", code, out.String())
 	}
 	bad := filepath.Join(t.TempDir(), "bad.twee")
@@ -860,5 +860,35 @@ func TestTypedNoModel(t *testing.T) {
 	r.reply("1", aliceDM, alice)
 	if p := r.posts(); len(p) != 1 || p[0] != "➜ Go left" {
 		t.Fatalf("by number %q", p)
+	}
+}
+
+// TestStoryBusy: a story's StoryBusy answers a message while no choice is
+// open, with its variables, which it can't change.
+func TestStoryBusy(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "busy", `:: StoryInit
+<<set $name = "Mara">>
+
+:: StoryBusy
+<<if $name is "Mara">>[$name is busy]<<else>>[someone is busy]<<endif>>
+<<set $name = "Bob">>
+
+:: Start
+Hello.
+[[delay 1h|Later]]
+
+:: Later
+Bye.
+`)
+	r.restart(nil)
+	r.story("busy", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	r.posts()
+	for range 2 {
+		r.reply("are you there?", aliceDM, alice)
+		if p := r.posts(); len(p) != 1 || p[0] != "[Mara is busy]" {
+			t.Fatalf("busy %q", p)
+		}
 	}
 }

@@ -23,6 +23,7 @@ type Story struct {
 	Title    string              // from the StoryTitle passage, or the caller's name
 	Start    string              // the passage played first: Start, else the first
 	Init     *Passage            // StoryInit, run once before Start, if there is one
+	Busy     *Passage            // StoryBusy: the answer to a message while no choice is open, if there is one
 	Passages map[string]*Passage // by name
 	Order    []string            // the passages' names in the file's order
 	Twice    []string            // names defined more than once: the last definition is kept
@@ -39,6 +40,7 @@ type Passage struct {
 var special = map[string]bool{
 	"StoryTitle": true, "StoryAuthor": true, "StorySubtitle": true, "StoryIncludes": true,
 	"StoryInit": true, "StoryMenu": true, "StorySettings": true, "StoryData": true,
+	"StoryBusy": true,
 }
 
 // maxPassages and maxBody bound what a story may hold, so a bad file
@@ -104,6 +106,7 @@ func Parse(r io.Reader, name string) (*Story, error) {
 		s.Title = strings.TrimSpace(strings.SplitN(t.Body, "\n", 2)[0])
 	}
 	s.Init = s.Passages["StoryInit"]
+	s.Busy = s.Passages["StoryBusy"]
 	if s.Passages["Start"] != nil {
 		s.Start = "Start"
 	} else {

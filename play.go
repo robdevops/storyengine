@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -455,11 +456,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 		}
 		s.armLocked(c.Chat, p)
 	case !p.Open:
-		note := "(The story is going on: you'll choose soon.)"
-		if p.Waiting {
-			note = "(The story goes on in " + humanDuration(p.Due.Sub(now)) + ".)"
-		}
-		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: note})
+		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: s.busyLocked(p, now)})
 	case text == "":
 		s.offerLocked(c.Chat, p)
 	default:
@@ -475,6 +472,23 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	s.mu.Unlock()
 	s.save()
 	return s.renew(c, addon.Result{}), nil
+}
+
+// busyLocked is the answer to a message while p has no choice open: the
+// story's StoryBusy, rendered with p's variables, which it can't change;
+// else the engine's own, with how long a wait has left. s.mu is held.
+func (s *server) busyLocked(p *play, now time.Time) string {
+	if st := s.stories[p.Story]; st.Busy != nil {
+		if r, err := st.Render(st.Busy, maps.Clone(p.Vars)); err == nil {
+			if text := strings.TrimSpace(strings.Join(r.Lines, "\n")); text != "" {
+				return text
+			}
+		}
+	}
+	if p.Waiting {
+		return "(The story goes on in " + humanDuration(p.Due.Sub(now)) + ".)"
+	}
+	return "(The story is going on: you'll choose soon.)"
 }
 
 // plainPick is the choice text picks without the model, from 1: its number,
