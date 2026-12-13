@@ -863,8 +863,9 @@ func TestTypedNoModel(t *testing.T) {
 	}
 }
 
-// TestStoryBusy: a story's StoryBusy answers a message while no choice is
-// open, with its variables, which it can't change.
+// TestStoryBusy: a story's StoryBusy is posted as each delay starts, and
+// answers a message while no choice is open, with its variables, which it
+// can't change.
 func TestStoryBusy(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "busy", `:: StoryInit
@@ -884,7 +885,9 @@ Bye.
 	r.restart(nil)
 	r.story("busy", aliceDM, alice, false)
 	r.clock.advance(time.Minute)
-	r.posts()
+	if p := r.posts(); len(p) != 2 || p[0] != "Hello." || p[1] != "[Mara is busy]" {
+		t.Fatalf("at the delay %q", p)
+	}
 	for range 2 {
 		r.reply("are you there?", aliceDM, alice)
 		if p := r.posts(); len(p) != 1 || p[0] != "[Mara is busy]" {

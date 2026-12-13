@@ -25,6 +25,8 @@ so restart signalbot after adding one.
   with its own place and variables.
 - **Lines:** sent one at a time. Each waits a pause scaled to its length:
   1.5 seconds plus a little per character, at most 8 seconds.
+- **At a delay:** the story's `StoryBusy` passage, if it has one, is
+  posted as the wait starts ("[Mara is busy]").
 - **At a choice:** the passage's last line asks the question, and the
   choices go on that same message (a passage with no line before its
   choices is asked with "What do you do?"). The story waits for a pick,

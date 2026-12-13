@@ -332,6 +332,9 @@ func (s *server) tick(chat string) {
 		s.offerLocked(chat, p)
 	case p.Delay > 0 && !p.Waiting:
 		p.Waiting, p.Due = true, now.Add(s.scale(p.Delay))
+		if busy := s.storyBusyLocked(p); busy != "" {
+			s.queue(addon.Op{Op: "post", Chat: chat, Text: busy})
+		}
 		if !p.Due.Before(p.Active.Add(postWindow)) {
 			s.queue(addon.Op{Op: "post", Chat: chat, Text: "(The story goes on in " + humanDuration(s.scale(p.Delay)) + ". If nobody here has used it since, send /story then to carry on.)"})
 		}
@@ -478,17 +481,27 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 // story's StoryBusy, rendered with p's variables, which it can't change;
 // else the engine's own, with how long a wait has left. s.mu is held.
 func (s *server) busyLocked(p *play, now time.Time) string {
-	if st := s.stories[p.Story]; st.Busy != nil {
-		if r, err := st.Render(st.Busy, maps.Clone(p.Vars)); err == nil {
-			if text := strings.TrimSpace(strings.Join(r.Lines, "\n")); text != "" {
-				return text
-			}
-		}
+	if busy := s.storyBusyLocked(p); busy != "" {
+		return busy
 	}
 	if p.Waiting {
 		return "(The story goes on in " + humanDuration(p.Due.Sub(now)) + ".)"
 	}
 	return "(The story is going on: you'll choose soon.)"
+}
+
+// storyBusyLocked is p's story's StoryBusy, rendered with p's variables,
+// which it can't change; "" if it has none. s.mu is held.
+func (s *server) storyBusyLocked(p *play) string {
+	st := s.stories[p.Story]
+	if st.Busy == nil {
+		return ""
+	}
+	r, err := st.Render(st.Busy, maps.Clone(p.Vars))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(strings.Join(r.Lines, "\n"))
 }
 
 // plainPick is the choice text picks without the model, from 1: its number,
