@@ -1090,3 +1090,36 @@ func TestRewindNoCheckpoint(t *testing.T) {
 		t.Fatalf("rewind %q", got)
 	}
 }
+
+// TestListButtons: where the chat shows buttons, /story lists the stories
+// as buttons, and a press starts one.
+func TestListButtons(t *testing.T) {
+	r := newRig(t, nil)
+	res := r.story("", aliceDM, alice, true)
+	if words(res) != "📚 Pick a story:" || res.Meta == nil || res.Meta.OnPress != pressTool || len(res.Meta.Buttons) != 1 ||
+		res.Meta.Buttons[0][0] != (addon.Button{Label: "Test Run", Data: "s:test"}) {
+		t.Fatalf("list %+v", res)
+	}
+	if why := checkButtons(res.Meta.Buttons); why != "" {
+		t.Fatalf("buttons: %s", why)
+	}
+	if got := r.press("s:test", aliceDM, alice); got != "📖 Test Run" {
+		t.Fatalf("press %q", got)
+	}
+	r.clock.advance(time.Minute)
+	if len(r.posts()) == 0 {
+		t.Fatal("the story didn't start")
+	}
+	if got := r.press("s:gone", aliceDM, alice); !strings.Contains(got, "gone") {
+		t.Errorf("a gone story %q", got)
+	}
+	// Many stories pack into rows of at most 5.
+	for i := range 12 {
+		writeStory(t, filepath.Join(r.dir, "stories"), "more"+strconv.Itoa(i+10), ":: Start\nHi.\n")
+	}
+	r.restart(nil)
+	res = r.story("list", group, bob, true)
+	if res.Meta == nil || len(res.Meta.Buttons) != 5 || checkButtons(res.Meta.Buttons) != "" {
+		t.Fatalf("13 stories %+v", res.Meta)
+	}
+}

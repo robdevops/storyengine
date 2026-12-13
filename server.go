@@ -222,6 +222,54 @@ func (s *server) chatLocked(id string) *chat {
 	return c
 }
 
+// storyPress starts a story button's data, before the story's id.
+const storyPress = "s:"
+
+// listResult is the stories there are, after lead: where c's chat shows
+// buttons, and there are at most 25, a button for each, by its title,
+// that starts it; else each with its /story command.
+func (s *server) listResult(c *addon.Context, lead string) addon.Result {
+	s.mu.Lock()
+	ids := make([]string, 0, len(s.stories))
+	for id := range s.stories {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	var rows [][]addon.Button
+	if c.Buttons && len(ids) > 0 && len(ids) <= 25 {
+		for _, id := range ids {
+			rows = append(rows, []addon.Button{{Label: clamp(s.stories[id].Title, 31), Data: storyPress + id}})
+		}
+	}
+	s.mu.Unlock()
+	if rows == nil || len(rows) > 5 && len(rows) <= 25 && !packRows(&rows) {
+		return addon.Text(lead + s.storyList())
+	}
+	r := addon.Text(lead + "📚 Pick a story:")
+	r.Meta = &addon.ResultMeta{Buttons: rows, OnPress: pressTool}
+	return r
+}
+
+// packRows puts more than 5 one-button rows into at most 5 rows of at
+// most 5, in order; false if they don't fit.
+func packRows(rows *[][]addon.Button) bool {
+	in := *rows
+	per := (len(in) + 4) / 5
+	if per > 5 {
+		return false
+	}
+	var out [][]addon.Button
+	for i := 0; i < len(in); i += per {
+		var row []addon.Button
+		for _, r := range in[i:min(i+per, len(in))] {
+			row = append(row, r...)
+		}
+		out = append(out, row)
+	}
+	*rows = out
+	return true
+}
+
 // storyList is /story's answer with no story on: the stories there are.
 func (s *server) storyList() string {
 	s.mu.Lock()

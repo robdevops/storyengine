@@ -64,6 +64,11 @@ root-owned files there too, so run that `chown` afterwards.
 On networks with buttons (Telegram, Discord, Slack), the choices are
 buttons on the message that asks the question.
 
+- **The story list:** `/story` with no story on, or `/story list`, shows
+  each story as a button with its title, which starts it (up to 25,
+  packed into 5 rows; past that, and on Signal, a list of `/story`
+  commands).
+
 - **Labels:** each choice's text, or its number if a text is over 32
   characters or two are the same; the numbered choices are then listed
   in the message too. Past 5 choices, there are no buttons, only `/pick`.

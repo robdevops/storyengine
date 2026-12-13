@@ -15,6 +15,8 @@ reader picks what happens next.
 /pick 2              choose option 2
 ```
 
+- **Starting:** on Telegram, Discord and Slack, `/story` shows the
+  stories as buttons; tap one to start it.
 - **Choices:** on Telegram, Discord and Slack, the choices are buttons
   on the message that asks the question; after a tap, they show the
   choice made. On Signal, that message lists the choices with `/pick`.

@@ -136,7 +136,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	}
 	arg = strings.ToLower(arg)
 	if arg == "list" {
-		return addon.Text(s.storyList()), nil
+		return s.listResult(c, ""), nil
 	}
 	s.mu.Lock()
 	ch := s.chatLocked(c.Chat)
@@ -147,7 +147,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	switch {
 	case arg == "" && ch.Play == nil:
 		s.mu.Unlock()
-		return addon.Text(s.storyList()), nil
+		return s.listResult(c, ""), nil
 	case arg == "stop":
 		p := ch.Play
 		if p == nil {
@@ -176,18 +176,11 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	case arg != "":
 		if s.stories[arg] == nil {
 			s.mu.Unlock()
-			return addon.Text("There's no story called " + clamp(arg, 40) + ". " + s.storyList()), nil
+			return s.listResult(c, "There's no story called "+clamp(arg, 40)+". "), nil
 		}
-		if ch.Play == nil || ch.Play.Story != arg {
-			if p := ch.Play; p != nil {
-				s.markLocked(c.Chat, p, "■ Stopped")
-			}
-			if err := s.startLocked(c, ch, arg, nil); err != nil {
-				s.mu.Unlock()
-				s.log.Printf("story %s can't start: %v", arg, err)
-				return addon.Text("That story can't be played: its file has a mistake."), nil
-			}
-			s.log.Printf("story %s started", arg)
+		if why := s.openLocked(c, ch, arg); why != "" {
+			s.mu.Unlock()
+			return addon.Text(why), nil
 		}
 	}
 	p := ch.Play
@@ -195,6 +188,23 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	s.mu.Unlock()
 	s.save()
 	return s.renew(c, addon.Text("📖 "+s.stories[p.Story].Title)), nil
+}
+
+// openLocked starts story id in c's chat, unless it is the one on there,
+// stopping any other. It is why it can't, or "". s.mu is held.
+func (s *server) openLocked(c *addon.Context, ch *chat, id string) string {
+	if ch.Play != nil && ch.Play.Story == id {
+		return ""
+	}
+	if p := ch.Play; p != nil {
+		s.markLocked(c.Chat, p, "■ Stopped")
+	}
+	if err := s.startLocked(c, ch, id, nil); err != nil {
+		s.log.Printf("story %s can't start: %v", id, err)
+		return "That story can't be played: its file has a mistake."
+	}
+	s.log.Printf("story %s started", id)
+	return ""
 }
 
 // goLocked starts or resumes p for c: the posting window renewed, an open
@@ -720,6 +730,28 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 	switch {
 	case a.Press == "done":
 		return toast("Already chosen.")
+	case strings.HasPrefix(a.Press, storyPress):
+		id := strings.TrimPrefix(a.Press, storyPress)
+		s.mu.Lock()
+		ch := s.chatLocked(c.Chat)
+		var why string
+		switch {
+		case ch == nil:
+			why = "The story engine is full. Try again later."
+		case s.stories[id] == nil:
+			why = "That story is gone. Send /story to see them."
+		default:
+			why = s.openLocked(c, ch, id)
+		}
+		if why != "" {
+			s.mu.Unlock()
+			return toast(why)
+		}
+		s.goLocked(c, ch.Play)
+		title := s.stories[id].Title
+		s.mu.Unlock()
+		s.save()
+		return s.renew(c, addon.Result{Meta: &addon.ResultMeta{Toast: "📖 " + clamp(title, 150)}}), nil
 	case a.Press == "rewind" || a.Press == "restart":
 		s.mu.Lock()
 		ch := s.chatLocked(c.Chat)
