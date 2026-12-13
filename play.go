@@ -737,13 +737,18 @@ func (s *server) ask(c *addon.Context, step int, said []string, question string,
 }
 
 // typedLocked picks choice n of step for a typed answer, and says so in
-// the chat, or why it can't be. s.mu is held.
+// the chat where the question has no buttons to mark, or why it can't be.
+// s.mu is held.
 func (s *server) typedLocked(c *addon.Context, step, n int) {
-	group := s.chats[c.Chat].Play.Group
+	p := s.chats[c.Chat].Play
+	group := p.Group
+	// Where the question has buttons, the one chosen shows ✓: enough.
+	marked := p.Buttons && p.AskPost != "" && len(p.Choices) <= 5
 	text, why := s.chooseLocked(c, step, n, false)
 	switch {
 	case why != "":
 		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: why})
+	case marked:
 	case group:
 		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "{" + c.Sender + "} ➜ " + text})
 	default:

@@ -1147,3 +1147,27 @@ func TestPlainPick(t *testing.T) {
 		}
 	}
 }
+
+// TestTypedButtons: where the question has buttons, a typed answer marks
+// the one chosen, and posts nothing.
+func TestTypedButtons(t *testing.T) {
+	r := newRig(t, nil)
+	r.story("test", aliceDM, alice, true)
+	r.clock.advance(time.Minute)
+	var q outboxOp
+	for _, o := range r.ops() {
+		if len(o.Buttons) == 2 {
+			q = o
+		}
+	}
+	r.reply("go right", aliceDM, alice)
+	ops := r.ops()
+	if len(ops) == 0 || ops[0].Op != "buttons" || ops[0].Post != q.ID || ops[0].Buttons[0][0].Label != "✓ Go right" {
+		t.Fatalf("marked %+v", ops)
+	}
+	for _, o := range ops {
+		if strings.HasPrefix(o.Text, "➜") {
+			t.Errorf("the choice said in the chat %+v", o)
+		}
+	}
+}
