@@ -66,8 +66,8 @@ func TestHeaders(t *testing.T) {
 
 // <<$v>>, <<print e>> and <<= e>> show a value in the line.
 func TestPrint(t *testing.T) {
-	s := parse(t, ":: Start\n<<set $Pills = 2>>You have <<$Pills>> pill<<if $Pills gt 1>>s<<endif>>, <<print $Pills + 1>> or <<= $Pills * 2>>.\n<<silently>><<$Pills>><<endsilently>>")
-	if r := render(t, s, "Start", Vars{}); len(r.Lines) != 1 || r.Lines[0] != "You have 2 pills, 3 or 4." {
+	s := parse(t, ":: Start\n<<set $Coins = 2>>You have <<$Coins>> coin<<if $Coins gt 1>>s<<endif>>, <<print $Coins + 1>> or <<= $Coins * 2>>.\n<<silently>><<$Coins>><<endsilently>>")
+	if r := render(t, s, "Start", Vars{}); len(r.Lines) != 1 || r.Lines[0] != "You have 2 coins, 3 or 4." {
 		t.Errorf("render %q", r.Lines)
 	}
 	if got := strings.Join(Check(parse(t, ":: Start\n<<$nope>>")), "\n"); !strings.Contains(got, "$nope is read") {
