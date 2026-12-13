@@ -25,6 +25,7 @@ type Story struct {
 	Init     *Passage            // StoryInit, run once before Start, if there is one
 	Passages map[string]*Passage // by name
 	Order    []string            // the passages' names in the file's order
+	Twice    []string            // names defined more than once: the last definition is kept
 }
 
 // Passage is one passage: its name and its raw body.
@@ -74,15 +75,16 @@ func Parse(r io.Reader, name string) (*Story, error) {
 			if name == "" {
 				return nil, fmt.Errorf("line %d: a passage with no name", n)
 			}
-			if s.Passages[name] != nil {
-				return nil, fmt.Errorf("line %d: passage %q is defined twice", n, clip(name))
-			}
 			if len(s.Passages) >= maxPassages {
 				return nil, fmt.Errorf("line %d: more than %d passages", n, maxPassages)
 			}
 			cur = &Passage{Name: name, Line: n}
+			if s.Passages[name] != nil { // as Tweego does: the later one replaces it
+				s.Twice = append(s.Twice, name)
+			} else {
+				s.Order = append(s.Order, name)
+			}
 			s.Passages[name] = cur
-			s.Order = append(s.Order, name)
 			continue
 		}
 		if cur == nil {

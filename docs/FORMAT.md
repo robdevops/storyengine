@@ -36,6 +36,8 @@ It caught! The lights are coming back on.
 - **Title:** `StoryTitle`'s text is the story's title. Without one, the
   file's name is used.
 - **`StoryInit`:** runs once before `Start`, for setting variables.
+- **A name defined twice:** the later passage replaces the earlier, as
+  in Tweego. The checker says so.
 
 ## Text
 

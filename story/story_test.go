@@ -55,8 +55,12 @@ func TestHeaders(t *testing.T) {
 	if s.Start != "First" || s.Passages["Second"] == nil || s.Passages["First"].Body != "Hi\n[[Second]]" {
 		t.Errorf("%+v", s)
 	}
-	if _, err := Parse(strings.NewReader(":: A\nx\n:: A\ny\n"), "t"); err == nil {
-		t.Error("a passage defined twice was accepted")
+	d := parse(t, ":: A\nx\n:: B\nz\n:: A\ny\n")
+	if d.Passages["A"].Body != "y" || !slices.Equal(d.Order, []string{"A", "B"}) || !slices.Equal(d.Twice, []string{"A"}) {
+		t.Errorf("a passage defined twice: %+v", d)
+	}
+	if got := strings.Join(Check(d), "\n"); !strings.Contains(got, `"A": defined more than once; the last one is used`) {
+		t.Errorf("check: %s", got)
 	}
 }
 

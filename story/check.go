@@ -13,6 +13,9 @@ import (
 // set.
 func Check(s *Story) []string {
 	var out []string
+	for _, name := range s.Twice {
+		out = append(out, fmt.Sprintf("%s: defined more than once; the last one is used", where(s.Passages[name])))
+	}
 	set, read := map[string]bool{}, map[string]string{} // read: variable → first passage that reads it
 	note := func(vars []string, where string) {
 		for _, name := range vars {
