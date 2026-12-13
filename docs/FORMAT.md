@@ -52,6 +52,19 @@ It caught! The lights are coming back on.
   `Start` is always one, "Start of Story". Reaching a checkpoint saves
   the variables as they are on entering it; a rewind goes back to the
   last one reached with those variables.
+- **`StoryEndings`:** the story's endings, as links whose text, if any,
+  names the ending:
+
+  ```
+  :: StoryEndings
+  [[Rescued|saved]]
+  [[lost]]
+  ```
+
+  The story ends once a listed passage's lines are sent, without
+  following its links; useful where every ending leads on to one shared
+  last passage. "— The End: Rescued —" is posted for a named one. A
+  passage with no links is still an ending too.
 - **A name defined twice:** the later passage replaces the earlier, as
   in Tweego. The checker says so.
 
@@ -76,8 +89,9 @@ way: it becomes italics, `_…_`.
 - **Delays:** written like `30s`, `15m`, `2h`, `1h30m` or `1d`, from 1
   second to 30 days.
 - **Link forms:** `[[text->Target]]` and `[[Target<-text]]` work too.
-- **Endings:** a passage with no links is an ending. The story posts
-  "— The End —" and how many of its endings the chat has found.
+- **Endings:** a passage with no links, or one `StoryEndings` lists, is
+  an ending. The story posts "— The End —" (with its name, if it has
+  one) and how many of its endings the chat has found.
 - **A stray `>>`** just after a link, as in `[[text|Target]]>>`, is left
   out, and `storyengine check` warns of it.
 

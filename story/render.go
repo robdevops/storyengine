@@ -172,6 +172,16 @@ var htmlTag = regexp.MustCompile(`</?[A-Za-z][A-Za-z0-9-]*>`)
 // what it shows and what follows. An error is a malformed passage, which
 // the checker reports in full.
 func (s *Story) Render(p *Passage, v Vars) (Result, error) {
+	r, err := s.render(p, v)
+	if err == nil {
+		if _, ok := s.Ending(p.Name); ok { // listed in StoryEndings: its links are not followed
+			r = Result{Lines: r.Lines, End: true}
+		}
+	}
+	return r, err
+}
+
+func (s *Story) render(p *Passage, v Vars) (Result, error) {
 	var r Result
 	var line strings.Builder
 	var links []Link

@@ -28,9 +28,12 @@ type Story struct {
 	// Checkpoints are where a story can be rewound to, from StoryCheckpoints,
 	// in its order; Start is always the first, labelled "Start of Story".
 	Checkpoints []Link
-	Passages    map[string]*Passage // by name
-	Order       []string            // the passages' names in the file's order
-	Twice       []string            // names defined more than once: the last definition is kept
+	// Ends are the passages StoryEndings lists: the story ends at each,
+	// whatever links it has, and its link's text, if any, names it.
+	Ends     []Link
+	Passages map[string]*Passage // by name
+	Order    []string            // the passages' names in the file's order
+	Twice    []string            // names defined more than once: the last definition is kept
 }
 
 // Passage is one passage: its name and its raw body.
@@ -44,7 +47,7 @@ type Passage struct {
 var special = map[string]bool{
 	"StoryTitle": true, "StoryAuthor": true, "StorySubtitle": true, "StoryIncludes": true,
 	"StoryInit": true, "StoryMenu": true, "StorySettings": true, "StoryData": true,
-	"StoryBusy": true, "StoryCheckpoints": true,
+	"StoryBusy": true, "StoryCheckpoints": true, "StoryEndings": true,
 }
 
 // maxPassages and maxBody bound what a story may hold, so a bad file
@@ -135,7 +138,27 @@ func Parse(r io.Reader, name string) (*Story, error) {
 			}
 		}
 	}
+	if es := s.Passages["StoryEndings"]; es != nil {
+		for _, l := range scanLinks(es.Body) {
+			if s.Passages[l.Target] != nil && !slices.ContainsFunc(s.Ends, func(e Link) bool { return e.Target == l.Target }) {
+				name := strings.TrimSpace(l.Text)
+				if name == l.Target {
+					name = "" // [[passage]]: no name
+				}
+				s.Ends = append(s.Ends, Link{Text: name, Target: l.Target})
+			}
+		}
+	}
 	return s, nil
+}
+
+// Ending is passage's entry in StoryEndings, if it is listed there.
+func (s *Story) Ending(passage string) (Link, bool) {
+	i := slices.IndexFunc(s.Ends, func(e Link) bool { return e.Target == passage })
+	if i < 0 {
+		return Link{}, false
+	}
+	return s.Ends[i], true
 }
 
 // Checkpoint is the checkpoint named passage is, if it is one.
@@ -148,7 +171,8 @@ func (s *Story) Checkpoint(passage string) (Link, bool) {
 }
 
 // Reachable is the passages a link leads to from Start or StoryInit,
-// whatever branches are taken, with those two.
+// whatever branches are taken, with those two. Links out of an ending
+// StoryEndings lists are not followed.
 func (s *Story) Reachable() map[string]bool {
 	seen := map[string]bool{s.Start: true}
 	todo := []string{s.Start}
@@ -160,7 +184,7 @@ func (s *Story) Reachable() map[string]bool {
 		name := todo[len(todo)-1]
 		todo = todo[:len(todo)-1]
 		p := s.Passages[name]
-		if p == nil {
+		if _, end := s.Ending(name); p == nil || end {
 			continue
 		}
 		for _, l := range scanLinks(p.Body) {
@@ -183,9 +207,9 @@ func passageName(h string) string {
 	return strings.TrimSpace(h)
 }
 
-// Endings is the passages that end the story: those with no link, as
-// written, whatever a branch would take, that a player can reach.
-// Special passages are left out.
+// Endings is the passages that end the story that a player can reach:
+// those StoryEndings lists, and those with no link, as written,
+// whatever a branch would take. Special passages are left out.
 func (s *Story) Endings() []string {
 	var out []string
 	reach := s.Reachable()
@@ -193,7 +217,7 @@ func (s *Story) Endings() []string {
 		if special[name] || !reach[name] {
 			continue
 		}
-		if len(scanLinks(s.Passages[name].Body)) == 0 {
+		if _, end := s.Ending(name); end || len(scanLinks(s.Passages[name].Body)) == 0 {
 			out = append(out, name)
 		}
 	}

@@ -908,6 +908,19 @@ Bye.
 	}
 }
 
+// TestNamedEnding: an ending StoryEndings names says its name, and the
+// passage after it isn't played.
+func TestNamedEnding(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "named", ":: StoryEndings\n[[Rescued|Saved]]\n:: Start\nHello.\n[[Saved]]\n:: Saved\nSafe.\n[[delay 2s|Over]]\n:: Over\nover\n")
+	r.restart(nil)
+	r.story("named", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	if p := r.posts(); len(p) != 3 || p[1] != "Safe." || !strings.HasPrefix(p[2], "— The End: Rescued —\n1 of 1 endings found.") {
+		t.Fatalf("posts %q", p)
+	}
+}
+
 // TestShortDelay: a delay under a minute is a pause, with no busy line.
 func TestShortDelay(t *testing.T) {
 	r := newRig(t, nil)

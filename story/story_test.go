@@ -64,6 +64,41 @@ func TestHeaders(t *testing.T) {
 	}
 }
 
+// StoryEndings: a listed passage ends the story, whatever its links, and
+// the passage they led to is no longer an ending.
+func TestStoryEndings(t *testing.T) {
+	s := parse(t, `:: StoryEndings
+[[Rescued|Saved]]
+[[Lost]]
+[[Nowhere]]
+:: Start
+<<choice [[Go|Saved]]>> | <<choice [[Stay|Lost]]>>
+:: Saved
+Safe.
+[[delay 2s|Over]]
+:: Lost
+Gone.
+[[delay 2s|Over]]
+:: Over
+over
+`)
+	if e, ok := s.Ending("Saved"); !ok || e.Text != "Rescued" {
+		t.Errorf("Saved: %+v", e)
+	}
+	if e, ok := s.Ending("Lost"); !ok || e.Text != "" {
+		t.Errorf("Lost: %+v", e)
+	}
+	if got := s.Endings(); !slices.Equal(got, []string{"Saved", "Lost"}) {
+		t.Errorf("endings %q", got)
+	}
+	if r := render(t, s, "Saved", Vars{}); !r.End || r.Delay != 0 || r.Next != "" || len(r.Lines) != 1 {
+		t.Errorf("render %+v", r)
+	}
+	if got := strings.Join(Check(s), "\n"); !strings.Contains(got, `a link to "Nowhere"`) {
+		t.Errorf("check: %s", got)
+	}
+}
+
 // The first StoryTitle is the title, and the checker says so.
 func TestTitleTwice(t *testing.T) {
 	s := parse(t, ":: StoryTitle\nFirst\n:: StoryTitle\nSecond\n:: Start\nHi.\n")

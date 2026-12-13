@@ -457,7 +457,11 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 	}
 	// Rewind to the last checkpoint past the start, or restart: buttons
 	// where the chat shows them, else commands.
-	text := fmt.Sprintf("— The End —\n%d of %d endings found.", found, len(all))
+	title := "— The End —"
+	if e, ok := st.Ending(p.Passage); ok && e.Text != "" {
+		title = "— The End: " + e.Text + " —"
+	}
+	text := fmt.Sprintf("%s\n%d of %d endings found.", title, found, len(all))
 	back := p.Mark != nil && p.Mark.Passage != st.Start
 	op := addon.Op{Op: "post", Chat: chat}
 	switch {
