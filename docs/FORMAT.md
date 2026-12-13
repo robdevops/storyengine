@@ -1,0 +1,97 @@
+# The story format
+
+Stories are Twee: plain text, split into passages. It's the text form of
+[Twine](https://twinery.org) 1 and [Tweego](https://www.motoslave.net/tweego/)
+stories, so you can write in Twine and export, or write by hand.
+
+```
+:: StoryTitle
+The Relay Station
+
+:: Start
+Is this channel open?
+I'm Mara. I keep the relay station on the ridge running.
+<<choice [[Of course. What can you see?|Look]]>> | <<choice [[What do you need first?|Plan]]>>
+
+:: Look
+<<set $calm = 1>>
+Thanks. Deep breath.
+[[Plan]]
+
+:: Yard
+Heading out now. Back soon.
+[[delay 2m|Shed]]
+
+:: Shed
+<<if $calm is 1>>Slow and steady.<<else>>My hands are shaking.<<endif>>
+It caught! The lights are coming back on.
+```
+
+## Passages
+
+- **`:: Name`** starts a passage. Anything after the name in `[tags]` or
+  `{…}` is ignored.
+- **Where it starts:** the story starts at `Start`, or the first passage
+  if there's no `Start`.
+- **Title:** `StoryTitle`'s text is the story's title. Without one, the
+  file's name is used.
+- **`StoryInit`:** runs once before `Start`, for setting variables.
+
+## Text
+
+Each line of a passage is one message. It's sent after a pause that grows
+with its length, as if typed.
+
+## Links: what happens next
+
+| Link | What happens |
+|---|---|
+| `[[Target]]` or `[[text\|Target]]` | goes straight on to Target |
+| `[[delay 2h\|Target]]` | waits 2 hours, for real, then goes on |
+| `<<choice [[text\|Target]]>>`, two or more | the reader picks one; a `\|` between them is ignored |
+| two or more plain links | also a choice |
+| no link | the story ends here |
+
+- **Delays:** written like `30s`, `15m`, `2h`, `1h30m` or `1d`, from 1
+  second to 30 days.
+- **Link forms:** `[[text->Target]]` and `[[Target<-text]]` work too.
+- **Endings:** a passage with no links is an ending. Its name is shown in
+  "— The End: … —".
+
+## Variables
+
+- **`<<set $v = 1>>`** sets a variable. Also `<<set $v to "text">>`,
+  `<<set $v = $v - 1>>`, `+=`, `-=`, and several separated by `;`.
+- **Conditions:** `<<if $v is 1>> … <<elseif $v gt 2>> … <<else>> …
+  <<endif>>` (`<</if>>` works too). They can be on one line or across
+  lines, and can be nested.
+- **Operators:**
+  - `is`, `eq`, `==` and `=` (equal);
+  - `isnot`, `neq` and `!=` (not equal);
+  - `gt`, `gte`, `lt` and `lte`, also `>`, `>=`, `<` and `<=`;
+  - `and`, `or` and `not`;
+  - `+`, `-`, `*`, `/` and brackets.
+- **Unset variables:** a variable that was never set is 0.
+- **`<<silently>> … <<endsilently>>`:** runs the macros inside and shows
+  nothing.
+- **`$name` in text:** shows its value. A name never set is shown as
+  written.
+- **Other macros** are ignored.
+
+## Checking a story
+
+```
+storyengine check mystory.twee
+```
+
+It reports:
+
+- links to passages that don't exist;
+- passages nothing leads to;
+- an `<<if>>` or `<<silently>>` with no end;
+- bad delays and conditions;
+- variables read but never set;
+- a story with no ending.
+
+The bot also checks each story when it starts, and writes the problems
+to its log.

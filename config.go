@@ -1,0 +1,107 @@
+package main
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+// config is the story engine's settings, every one from a STORY_
+// variable, the only ones signalbot passes an addon server called story.
+type config struct {
+	StateDir    string  // STORY_STATE_DIR: where story.json and the log are kept
+	StoryDir    string  // STORY_DIR: the story files; default the stories folder in StateDir
+	Speed       float64 // STORY_SPEED: every wait and pause is multiplied by it
+	StarterOnly bool    // STORY_STARTER_ONLY: only whoever started a story may choose
+	MemLimit    int64   // STORY_MEMLIMIT, in bytes
+}
+
+// The defaults of the settings.
+const defaultMemLimit = "64MiB"
+
+// loadConfig reads the settings through getenv (os.Getenv), failing with a
+// message that names the setting.
+func loadConfig(getenv func(string) string) (config, error) {
+	c := config{
+		StateDir: strings.TrimSpace(getenv("STORY_STATE_DIR")),
+		StoryDir: strings.TrimSpace(getenv("STORY_DIR")),
+		Speed:    1,
+	}
+	var errs []error
+	if c.StateDir == "" {
+		errs = append(errs, errors.New("STORY_STATE_DIR is not set: signalbot sets it for an addon called story from its own state directory, or set it to a directory the story engine may create or write"))
+	} else if c.StoryDir == "" {
+		c.StoryDir = filepath.Join(c.StateDir, "stories")
+	}
+	if v := strings.TrimSpace(getenv("STORY_SPEED")); v != "" {
+		f, err := strconv.ParseFloat(v, 64)
+		if err != nil || f < 0.001 || f > 100 || math.IsNaN(f) {
+			errs = append(errs, fmt.Errorf("STORY_SPEED is %q: use a number from 0.001 to 100, such as 0.1 to test, 1 for the story's own times", v))
+		} else {
+			c.Speed = f
+		}
+	}
+	switch v := strings.ToLower(strings.TrimSpace(getenv("STORY_STARTER_ONLY"))); v {
+	case "", "false", "no", "off", "0":
+	case "true", "yes", "on", "1":
+		c.StarterOnly = true
+	default:
+		errs = append(errs, fmt.Errorf("STORY_STARTER_ONLY is %q: use true or false", v))
+	}
+	var err error
+	if c.MemLimit, err = parseSize(cmp.Or(strings.TrimSpace(getenv("STORY_MEMLIMIT")), defaultMemLimit)); err != nil {
+		errs = append(errs, fmt.Errorf("STORY_MEMLIMIT: %v", err))
+	}
+	return c, errors.Join(errs...)
+}
+
+// sizeUnits are the suffixes a size may have, longest first.
+var sizeUnits = []struct {
+	suffix string
+	mult   int64
+}{{"KiB", 1 << 10}, {"MiB", 1 << 20}, {"GiB", 1 << 30}, {"B", 1}}
+
+// parseSize reads a size such as 64MiB, as GOMEMLIMIT is written.
+func parseSize(s string) (int64, error) {
+	mult := int64(1)
+	num := s
+	for _, u := range sizeUnits {
+		if n, ok := strings.CutSuffix(s, u.suffix); ok {
+			num, mult = n, u.mult
+			break
+		}
+	}
+	n, err := strconv.ParseFloat(strings.TrimSpace(num), 64)
+	if err != nil || n < 0 || n*float64(mult) >= math.MaxInt64 {
+		return 0, fmt.Errorf("%q isn't a size: use a number of bytes with B, KiB, MiB or GiB, such as 64MiB", s)
+	}
+	if n*float64(mult) < 16<<20 {
+		return 0, fmt.Errorf("%q is too small: the story engine needs at least 16MiB", s)
+	}
+	return int64(n * float64(mult)), nil
+}
+
+// checkDir creates dir, for the engine's user alone, if it isn't there,
+// and fails unless it can be listed and written, leaving nothing.
+func checkDir(dir string) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("STORY_STATE_DIR %s can't be created (%v): create it, writable by the bot's user", dir, err)
+	}
+	if _, err := os.ReadDir(dir); err != nil {
+		return fmt.Errorf("STORY_STATE_DIR %s can't be read (%v): make it readable by the bot's user", dir, err)
+	}
+	f, err := os.CreateTemp(dir, ".check-*")
+	if err == nil {
+		f.Close()
+		err = os.Remove(f.Name())
+	}
+	if err != nil {
+		return fmt.Errorf("STORY_STATE_DIR %s can't be written (%v): make it writable by the bot's user", dir, err)
+	}
+	return nil
+}

@@ -1,0 +1,71 @@
+# Story engine
+
+Interactive stories for [signalbot](https://github.com/robdevops/signalbot).
+A story arrives in the chat a line at a time, with real pauses between
+lines, some of them minutes or hours long. When it reaches a choice, the
+reader picks what happens next.
+
+```
+/story               list the stories, or carry on with the one you're in
+/story relay         start a story (or carry on with it)
+/story restart       start this story again
+/story stop          stop the story
+/pick 2              choose option 2
+```
+
+- **Choices:** on Telegram, Discord and Slack, the choices also appear as
+  buttons under `/story`'s answer. Everywhere, `/pick` and the number
+  works.
+- **Endings:** a story can end in several ways. At each ending the bot
+  says how many of them this chat has found.
+- **Long waits:** the bot can post in a chat only within a day of someone
+  using the story there. When a wait runs past that, the story says so and
+  pauses, and `/story` carries on from where it was.
+
+Stories are plain text files in [Twee](docs/FORMAT.md), the format of
+Twine 1 and Tweego, with delays and choices added. A short sample,
+[`stories/relay.twee`](stories/relay.twee), comes with it.
+
+## Quick start
+
+You need signalbot (main) and Go 1.27 or newer.
+
+1. **Build it:**
+
+   ```
+   git clone https://github.com/robdevops/storyengine.git
+   cd storyengine
+   CGO_ENABLED=0 go build -ldflags='-s -w' -o /tmp/storyengine . && sudo install -D -m 755 /tmp/storyengine /opt/signalbot-addons/storyengine
+   ```
+
+2. **Add stories.** Put `.twee` files in the stories folder,
+   `/var/lib/signalbot/addons/story/stories` by default, or set
+   `STORY_DIR`. To try the sample:
+
+   ```
+   sudo install -D -m 644 stories/relay.twee /var/lib/signalbot/addons/story/stories/relay.twee
+   ```
+
+3. **Add it to the MCP servers file** (`MCP_CONFIG`). It must be called
+   `story`, which gives it the `STORY_` settings:
+
+   ```json
+   "story": {
+     "command": "/opt/signalbot-addons/storyengine",
+     "chat_commands": {
+       "story": {"tool": "story", "direct": true},
+       "pick": {"tool": "pick", "direct": true}
+     },
+     "addon": {"chats": ["all"], "post": true, "watch": true, "watch_max": "24h"}
+   }
+   ```
+
+   `watch` lets the buttons under `/story` change for each choice, for
+   up to `watch_max`. After that, `/pick` still works.
+
+4. **Restart signalbot** and send `/story`.
+
+To check a story you wrote: `storyengine check mystory.twee`.
+
+Settings, the format in full, and how it works:
+[docs/FORMAT.md](docs/FORMAT.md) and [docs/DETAILS.md](docs/DETAILS.md).

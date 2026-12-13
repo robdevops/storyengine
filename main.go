@@ -1,0 +1,111 @@
+// Command storyengine plays interactive stories in signalbot's chats: a
+// story's lines arrive one at a time, with real-time waits between them,
+// and the reader picks what happens next with buttons, where the chat
+// shows them, or /pick. Stories are Twee files (Twine 1, Tweego); see
+// docs/FORMAT.md.
+//
+// It is an MCP server on stdio (protocol 2025-06-18, newline-delimited
+// JSON-RPC) that speaks signalbot's addon extension: signalbot starts it
+// as a child process, calls its tools for /story, /pick and button
+// presses, and reads its outbox for its posts. Stdout carries nothing but
+// the protocol. It keeps its state and its own log in STORY_STATE_DIR; the
+// log never holds a story's text or a chat's messages.
+//
+// "storyengine check FILE…" checks story files and exits, for authors.
+//
+// Every setting is a STORY_ variable, which signalbot passes to an addon
+// server called story; see README.md.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"runtime/debug"
+	"syscall"
+	"time"
+)
+
+// maxLog is the size past which the log is moved aside at start, keeping
+// one old log.
+const maxLog = 4 << 20
+
+func main() {
+	if len(os.Args) > 1 && os.Args[1] == "check" {
+		os.Exit(checkFiles(os.Args[2:], os.Stdout))
+	}
+	os.Exit(run())
+}
+
+func run() int {
+	// Stdout is the protocol's: anything else printed by mistake goes to
+	// stderr, which signalbot counts but never logs.
+	stdout := os.Stdout
+	os.Stdout = os.Stderr
+	cfg, err := loadConfig(os.Getenv)
+	if err == nil {
+		err = checkDir(cfg.StateDir)
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "storyengine: %v\n", err)
+		return 1
+	}
+	debug.SetMemoryLimit(cfg.MemLimit)
+	logger, closeLog, err := openLog(cfg.StateDir)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "storyengine: %v\n", err)
+		return 1
+	}
+	defer closeLog()
+	s, err := newServer(cfg, realClock{}, logger)
+	if err != nil {
+		logger.Printf("can't start: %v", err)
+		fmt.Fprintf(os.Stderr, "storyengine: %v\n", err)
+		return 1
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	err = s.srv.Run(ctx, os.Stdin, stdout)
+	s.stopTimers()
+	s.save()
+	if err != nil && !errors.Is(err, context.Canceled) {
+		logger.Printf("stopped: %v", err)
+		return 1
+	}
+	logger.Printf("stopped")
+	return 0
+}
+
+// openLog opens the engine's own log, storyengine.log in dir, moving a
+// large one aside to storyengine.log.1 first.
+func openLog(dir string) (*log.Logger, func(), error) {
+	path := filepath.Join(dir, "storyengine.log")
+	if st, err := os.Stat(path); err == nil && st.Size() > maxLog {
+		os.Rename(path, path+".1")
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
+	if err != nil {
+		return nil, nil, fmt.Errorf("can't open its log in STORY_STATE_DIR: %v", err)
+	}
+	return log.New(f, "", log.LstdFlags), func() { f.Close() }, nil
+}
+
+// clock is the time and timers, real or a test's.
+type clock interface {
+	Now() time.Time
+	AfterFunc(d time.Duration, f func()) stopper
+}
+
+// stopper is a timer that can be stopped.
+type stopper interface{ Stop() bool }
+
+// realClock is the system's time.
+type realClock struct{}
+
+func (realClock) Now() time.Time { return time.Now() }
+
+func (realClock) AfterFunc(d time.Duration, f func()) stopper { return time.AfterFunc(d, f) }

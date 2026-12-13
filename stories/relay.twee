@@ -1,0 +1,56 @@
+:: StoryTitle
+The Relay Station
+
+:: Start
+Is this channel open? It says "operator" on the screen.
+I'm Mara. I keep the relay station on the ridge running.
+A storm took the main power an hour ago. The backup batteries are failing.
+I need someone to think with. Can you stay on the line?
+<<choice [[Of course. What can you see?|Look]]>> | <<choice [[What do you need first?|Plan]]>>
+
+:: Look
+<<set $calm = 1>>
+Thanks. Deep breath.
+The control room is dark except for this terminal.
+There's a cabinet by the door and the generator shed is outside, across the yard.
+[[Plan]]
+
+:: Plan
+Two options. I could crank the generator in the shed, or reroute what's left of the batteries to the transmitter.
+The generator could run all night. The batteries might last twenty minutes.
+<<choice [[Go for the generator.|Yard]]>> | <<choice [[Reroute the batteries.|Reroute]]>>
+
+:: Yard
+Okay. Coat on. Torch from the cabinet.
+Heading out now. Crossing the yard, back soon.
+[[delay 2m|Shed]]
+
+:: Shed
+I'm in the shed. Soaked, but in.
+<<if $calm is 1>>I remembered what you said. Slow and steady.<<else>>My hands are shaking. Fine. Focus.<<endif>>
+The pull cord is stiff. Third try...
+It caught! The lights are coming back on across the yard.
+[[Dawn]]
+
+:: Reroute
+Rerouting now. The transmitter's lit.
+Sending the storm warning to the valley...
+The batteries are dropping faster than I hoped.
+<<choice [[Keep sending.|Signal]]>> | <<choice [[Save what's left.|Dark]]>>
+
+:: Signal
+It went through. Every town in the valley has it.
+The screen's fading. Thank you for staying with me.
+[[Static]]
+
+:: Static
+Then the line goes quiet.
+
+:: Dark
+I've cut it. We're dark, but the batteries will hold till morning.
+I'll try the generator at first light.
+[[delay 30m|Dawn]]
+
+:: Dawn
+The storm's passing. The relay's humming again.
+Thank you, operator. I'll be on this channel if you ever need me.

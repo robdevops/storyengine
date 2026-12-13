@@ -1,0 +1,655 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"log"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+	"unicode/utf8"
+
+	"github.com/robdevops/signalbot/addon"
+)
+
+// The chats and people of the tests: Alice's DM with the bot, and a group
+// Alice and Bob are in.
+const (
+	aliceDM = "c_alice"
+	group   = "c_group"
+	alice   = "u_alice"
+	bob     = "u_bob"
+)
+
+// fakeClock is a clock that moves only when a test advances it, firing
+// the timers that come due, in order.
+type fakeClock struct {
+	mu     sync.Mutex
+	now    time.Time
+	timers []*fakeTimer
+}
+
+type fakeTimer struct {
+	c    *fakeClock
+	at   time.Time
+	f    func()
+	done bool
+}
+
+func (t *fakeTimer) Stop() bool {
+	t.c.mu.Lock()
+	defer t.c.mu.Unlock()
+	was := !t.done
+	t.done = true
+	return was
+}
+
+func (c *fakeClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *fakeClock) AfterFunc(d time.Duration, f func()) stopper {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	t := &fakeTimer{c: c, at: c.now.Add(d), f: f}
+	c.timers = append(c.timers, t)
+	return t
+}
+
+// advance moves the clock on by d, firing each timer as its time comes,
+// including those the fired ones set.
+func (c *fakeClock) advance(d time.Duration) {
+	c.mu.Lock()
+	end := c.now.Add(d)
+	c.mu.Unlock()
+	for {
+		c.mu.Lock()
+		sort.SliceStable(c.timers, func(i, j int) bool { return c.timers[i].at.Before(c.timers[j].at) })
+		var next *fakeTimer
+		for _, t := range c.timers {
+			if !t.done && !t.at.After(end) {
+				next = t
+				break
+			}
+		}
+		if next == nil {
+			c.now = end
+			c.mu.Unlock()
+			return
+		}
+		next.done = true
+		if next.at.After(c.now) {
+			c.now = next.at
+		}
+		c.mu.Unlock()
+		next.f()
+	}
+}
+
+// writeStory writes a story file id.twee in dir.
+func writeStory(t *testing.T, dir, id, src string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, id+".twee"), []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// testStory is the tests' story: a choice, a variable, a wait and two
+// endings.
+const testStory = `:: StoryTitle
+Test Run
+
+:: Start
+Line one.
+Line two.
+<<choice [[Go left|Left]]>> | <<choice [[Go right|Right]]>>
+
+:: Left
+<<set $seen = 1>>
+You went left.
+[[delay 10m|After]]
+
+:: Right
+You went right.
+
+:: After
+<<if $seen is 1>>You remember the left path.<<endif>>
+All done.
+`
+
+// rig is a server on a fake clock with its stories in a temp dir, and a
+// bot client connected to it.
+type rig struct {
+	t     *testing.T
+	clock *fakeClock
+	dir   string
+	logs  *syncBuffer
+	s     *server
+	c     *client
+	at    string // the outbox cursor read up to
+}
+
+func newRig(t *testing.T, vars map[string]string) *rig {
+	t.Helper()
+	dir := t.TempDir()
+	stories := filepath.Join(dir, "stories")
+	os.MkdirAll(stories, 0o700)
+	writeStory(t, stories, "test", testStory)
+	r := &rig{t: t, clock: &fakeClock{now: time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)}, dir: dir, logs: &syncBuffer{}, at: "0"}
+	r.start(vars)
+	return r
+}
+
+// start (re)starts the server on the rig's state dir, and connects.
+func (r *rig) start(vars map[string]string) {
+	r.t.Helper()
+	all := map[string]string{"STORY_STATE_DIR": r.dir}
+	for k, v := range vars {
+		all[k] = v
+	}
+	cfg, err := loadConfig(func(k string) string { return all[k] })
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	r.s, err = newServer(cfg, r.clock, log.New(r.logs, "", 0))
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	r.c = connect(r.t, r.s, true)
+	r.at = "0"
+}
+
+// restart stops the server, as a restart does, and starts it again.
+func (r *rig) restart(vars map[string]string) {
+	r.t.Helper()
+	r.c.outbox(r.at) // read past what was read, as the bot does, so it is let go
+	r.c.close()
+	r.s.stopTimers()
+	r.s.save()
+	r.start(vars)
+}
+
+// ops is the ops queued since the last call.
+func (r *rig) ops() []outboxOp {
+	r.t.Helper()
+	p := r.c.outbox(r.at)
+	r.at = p.Cursor
+	return p.Ops
+}
+
+// posts is the text of the posts queued since the last call.
+func (r *rig) posts() []string {
+	var out []string
+	for _, o := range r.ops() {
+		if o.Op == "post" {
+			out = append(out, o.Text)
+		}
+	}
+	return out
+}
+
+// story is /story args by user in chat, showing buttons where buttons.
+func (r *rig) story(args, chat, user string, buttons bool) toolResult {
+	r.t.Helper()
+	ctx := from(chat, user, r.clock.Now())
+	ctx.Buttons = buttons
+	return r.c.tool(storyTool, map[string]string{"args": args}, ctx)
+}
+
+// pick is /pick args.
+func (r *rig) pick(args, chat, user string) string {
+	r.t.Helper()
+	return words(r.c.tool(pickTool, map[string]string{"args": args}, from(chat, user, r.clock.Now())))
+}
+
+// press is a press of data on the panel: the toast.
+func (r *rig) press(data, chat, user string) string {
+	r.t.Helper()
+	var res toolResult
+	r.c.result("tools/call", map[string]any{
+		"name": pressTool, "arguments": map[string]string{"press": data},
+		"_meta": map[string]any{vendor + "context": from(chat, user, r.clock.Now())},
+	}, &res)
+	if len(res.Content) != 0 || res.Meta == nil {
+		r.t.Fatalf("a press answered with content: %+v", res)
+	}
+	return res.Meta.Toast
+}
+
+// TestPlayDM plays the test story in a DM with no buttons: lines in
+// order with pauses, the choice with /pick, a wait, a variable, and the
+// ending with its count.
+func TestPlayDM(t *testing.T) {
+	r := newRig(t, nil)
+	res := r.story("", aliceDM, alice, false)
+	if got := words(res); !strings.Contains(got, "/story test · Test Run") {
+		t.Fatalf("list %q", got)
+	}
+	res = r.story("test", aliceDM, alice, false)
+	if words(res) != "📖 Test Run" || res.Meta != nil {
+		t.Fatalf("start %+v", res)
+	}
+	if p := r.posts(); len(p) != 0 {
+		t.Fatalf("a line before its pause: %q", p)
+	}
+	r.clock.advance(2 * time.Second)
+	if p := r.posts(); len(p) != 1 || p[0] != "Line one." {
+		t.Fatalf("first line %q", p)
+	}
+	r.clock.advance(time.Minute)
+	p := r.posts()
+	if len(p) != 2 || p[0] != "Line two." || p[1] != "1. Go left\n2. Go right\n/pick 1 · /pick 2" {
+		t.Fatalf("second line and choice %q", p)
+	}
+	if got := r.pick("3", aliceDM, alice); got != "Pick 1 to 2." {
+		t.Errorf("a pick out of range: %q", got)
+	}
+	if got := r.pick("1", aliceDM, alice); got != "➜ Go left" {
+		t.Fatalf("pick %q", got)
+	}
+	if got := r.pick("1", aliceDM, alice); got != "There's no choice to make right now." {
+		t.Errorf("a second pick: %q", got)
+	}
+	r.clock.advance(time.Minute)
+	if p := r.posts(); len(p) != 1 || p[0] != "You went left." {
+		t.Fatalf("after the pick %q", p)
+	}
+	r.clock.advance(9 * time.Minute)
+	if p := r.posts(); len(p) != 0 {
+		t.Fatalf("a line during the wait: %q", p)
+	}
+	r.clock.advance(2 * time.Minute)
+	p = r.posts()
+	if len(p) != 3 || p[0] != "You remember the left path." || p[1] != "All done." ||
+		p[2] != "— The End: After —\n1 of 2 endings found. /story test to play again." {
+		t.Fatalf("after the wait %q", p)
+	}
+	if strings.Contains(r.logs.String(), "Line one") || strings.Contains(r.logs.String(), "Go left") {
+		t.Errorf("story text reached the log:\n%s", r.logs)
+	}
+}
+
+// TestPanel plays with buttons: /story's answer is the panel, with a
+// watch; each choice is put on its buttons with a buttons op; a press
+// continues; a stale press is refused.
+func TestPanel(t *testing.T) {
+	r := newRig(t, nil)
+	res := r.story("test", group, alice, true)
+	if res.Meta == nil || res.Meta.OnPress != pressTool || res.Meta.Watch == nil || !res.Meta.Watch.Replies ||
+		len(res.Meta.Buttons) != 1 || res.Meta.Buttons[0][0].Data != "where" {
+		t.Fatalf("panel %+v", res.Meta)
+	}
+	watch := res.Meta.Watch.ID
+	if got := r.press("where", group, bob); got != "The story is going on by itself." {
+		t.Errorf("where %q", got)
+	}
+	r.clock.advance(time.Minute)
+	var offer outboxOp
+	for _, o := range r.ops() {
+		if o.Op == "buttons" {
+			offer = o
+		}
+	}
+	if offer.Watch != watch || offer.Text != "📖 Test Run: choose what happens next." || len(offer.Buttons) != 2 ||
+		offer.Buttons[0][0].Label != "Go left" || offer.Buttons[1][0].Data != "p1.2" {
+		t.Fatalf("choice on the panel %+v", offer)
+	}
+	if why := checkButtons(offer.Buttons); why != "" {
+		t.Errorf("the bot would refuse the buttons: %s", why)
+	}
+	if got := r.press("p1.2", group, bob); got != "➜ Go right" {
+		t.Fatalf("press %q", got)
+	}
+	ops := r.ops()
+	if len(ops) != 2 || ops[0].Text != "{u_bob} ➜ Go right" || ops[1].Op != "buttons" || ops[1].Buttons[0][0].Data != "where" {
+		t.Fatalf("after the press %+v", ops)
+	}
+	if got := r.press("p1.1", group, alice); got != "There's no choice to make right now." {
+		t.Errorf("a stale press: %q", got)
+	}
+	r.clock.advance(time.Minute)
+	ops = r.ops()
+	var ended, unwatched bool
+	for _, o := range ops {
+		ended = ended || o.Op == "post" && strings.HasPrefix(o.Text, "— The End: Right —")
+		unwatched = unwatched || o.Op == "unwatch" && o.Watch == watch
+	}
+	if !ended || !unwatched {
+		t.Fatalf("the ending %+v", ops)
+	}
+}
+
+// TestStarterOnly refuses a choice by someone who didn't start the story.
+func TestStarterOnly(t *testing.T) {
+	r := newRig(t, map[string]string{"STORY_STARTER_ONLY": "true"})
+	r.story("test", group, alice, false)
+	r.clock.advance(time.Minute)
+	if got := r.pick("1", group, bob); got != "Only whoever started this story can choose." {
+		t.Errorf("bob: %q", got)
+	}
+	if got := r.pick("1", group, alice); got != "➜ Go left" {
+		t.Errorf("alice: %q", got)
+	}
+}
+
+// TestLongWaitPauses: a wait that ends past the posting window says so,
+// pauses, and /story carries on with what was due.
+func TestLongWaitPauses(t *testing.T) {
+	r := newRig(t, nil)
+	dir := filepath.Join(r.dir, "stories")
+	writeStory(t, dir, "long", ":: Start\nBefore.\n[[delay 2d|Later]]\n:: Later\nAfter two days.\n")
+	r.restart(nil)
+	r.story("long", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	p := r.posts()
+	if len(p) != 2 || p[0] != "Before." || !strings.Contains(p[1], "goes on in 2 days") || !strings.Contains(p[1], "/story") {
+		t.Fatalf("before the wait %q", p)
+	}
+	r.clock.advance(3 * 24 * time.Hour)
+	if p := r.posts(); len(p) != 0 {
+		t.Fatalf("a post past the window: %q", p)
+	}
+	if !strings.Contains(r.logs.String(), "paused") {
+		t.Errorf("no pause in the log")
+	}
+	r.story("", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	if p := r.posts(); len(p) < 1 || p[0] != "After two days." {
+		t.Fatalf("after /story %q", p)
+	}
+}
+
+// TestRestart: a playthrough mid-wait survives a restart, and goes on at
+// its time.
+func TestRestart(t *testing.T) {
+	r := newRig(t, nil)
+	r.story("test", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	r.pick("1", aliceDM, alice)
+	r.clock.advance(time.Minute)
+	r.posts()
+	r.restart(nil)
+	r.clock.advance(5 * time.Minute)
+	if p := r.posts(); len(p) != 0 {
+		t.Fatalf("early after a restart: %q", p)
+	}
+	r.clock.advance(5 * time.Minute)
+	if p := r.posts(); len(p) != 3 || p[0] != "You remember the left path." {
+		t.Fatalf("after a restart %q", p)
+	}
+}
+
+// TestStopRestart: /story stop ends it; /story restart begins again.
+func TestStopRestart(t *testing.T) {
+	r := newRig(t, nil)
+	r.story("test", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	if got := words(r.story("stop", aliceDM, alice, false)); got != "The story is stopped. /story lists them." {
+		t.Errorf("stop %q", got)
+	}
+	r.posts()
+	r.clock.advance(time.Hour)
+	if p := r.posts(); len(p) != 0 {
+		t.Fatalf("a post after stop: %q", p)
+	}
+	if got := words(r.story("restart", aliceDM, alice, false)); got != "No story is on. /story lists them." {
+		t.Errorf("restart with none %q", got)
+	}
+	r.story("test", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	r.pick("2", aliceDM, alice)
+	r.posts()
+	if got := words(r.story("restart", aliceDM, alice, false)); got != "📖 Test Run" {
+		t.Errorf("restart %q", got)
+	}
+	r.clock.advance(5 * time.Second)
+	if p := r.posts(); len(p) == 0 || p[0] != "Line one." {
+		t.Fatalf("after restart %q", p)
+	}
+	if got := words(r.story("nope", aliceDM, alice, false)); !strings.HasPrefix(got, "There's no story called nope.") {
+		t.Errorf("unknown story %q", got)
+	}
+}
+
+// TestCheckCommand checks the sample, and a file with problems.
+func TestCheckCommand(t *testing.T) {
+	var out bytes.Buffer
+	if code := checkFiles([]string{"stories/relay.twee"}, &out); code != 0 || !strings.Contains(out.String(), "ok, 11 passages, 2 endings") {
+		t.Errorf("sample: %d %s", code, out.String())
+	}
+	bad := filepath.Join(t.TempDir(), "bad.twee")
+	os.WriteFile(bad, []byte(":: Start\n[[Nowhere]]\n"), 0o600)
+	out.Reset()
+	if code := checkFiles([]string{bad}, &out); code != 1 || !strings.Contains(out.String(), "isn't a passage") {
+		t.Errorf("bad: %d %s", code, out.String())
+	}
+}
+
+// checkButtons is why the bot would refuse a buttons grid, or "".
+func checkButtons(rows [][]addon.Button) string {
+	if len(rows) == 0 || len(rows) > 5 {
+		return "rows"
+	}
+	seen := map[string]bool{}
+	for _, row := range rows {
+		if len(row) == 0 || len(row) > 5 {
+			return "columns"
+		}
+		for _, b := range row {
+			if b.Label == "" || strings.TrimSpace(b.Label) != b.Label || utf8.RuneCountInString(b.Label) > 32 || b.Data == "" || len(b.Data) > 64 || seen[b.Data] {
+				return "a button"
+			}
+			seen[b.Data] = true
+		}
+	}
+	return ""
+}
+
+// --- the bot's side of the protocol, as the tests play it ---
+
+// syncBuffer is a log a test can read while the server may write it.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+// client drives a server over pipes, as signalbot would, and checks that
+// every line the server writes is a valid JSON-RPC message.
+type client struct {
+	t      *testing.T
+	s      *server
+	in     *io.PipeWriter
+	served chan error
+	done   sync.WaitGroup
+	stop   context.CancelFunc
+
+	mu      sync.Mutex
+	id      int
+	waiting map[string]chan response
+}
+
+// rpcIn is a message as the client reads it.
+type rpcIn struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id"`
+	Method  string          `json:"method"`
+	Result  json.RawMessage `json:"result"`
+	Error   *rpcError       `json:"error"`
+}
+
+// connect serves s over pipes, and initializes the session as a bot that
+// takes reply watches and, if buttons, shows buttons.
+func connect(t *testing.T, s *server, buttons bool) *client {
+	t.Helper()
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	ctx, cancel := context.WithCancel(context.Background())
+	c := &client{t: t, s: s, in: inW, served: make(chan error, 1), stop: cancel, waiting: map[string]chan response{}}
+	go func() {
+		err := s.srv.Run(ctx, inR, outW)
+		outW.Close()
+		c.served <- err
+	}()
+	c.done.Add(1)
+	go func() {
+		defer c.done.Done()
+		c.read(outR)
+	}()
+	t.Cleanup(c.close)
+	var r initializeResult
+	c.result("initialize", map[string]any{
+		"protocolVersion": protocolVersion,
+		"capabilities": map[string]any{"experimental": map[string]any{
+			addon.KeyAddon: addon.Capability{Version: addon.Version, Network: "telegram", Buttons: buttons, WatchReplies: true},
+		}},
+	}, &r)
+	if r.ProtocolVersion != protocolVersion || r.ServerInfo.Name != "storyengine" {
+		t.Fatalf("initialize: %+v", r)
+	}
+	return c
+}
+
+// read checks and dispatches each line the server writes.
+func (c *client) read(r io.Reader) {
+	sc := bufio.NewScanner(r)
+	sc.Buffer(nil, 8<<20)
+	for sc.Scan() {
+		var m rpcIn
+		dec := json.NewDecoder(bytes.NewReader(sc.Bytes()))
+		if err := dec.Decode(&m); err != nil || dec.More() || m.JSONRPC != "2.0" {
+			c.t.Errorf("stdout has a line that isn't one JSON-RPC message: %.200s", sc.Bytes())
+			continue
+		}
+		if len(m.ID) > 0 && m.Method == "" {
+			c.mu.Lock()
+			ch := c.waiting[string(m.ID)]
+			delete(c.waiting, string(m.ID))
+			c.mu.Unlock()
+			if ch != nil {
+				ch <- response{ID: m.ID, Result: m.Result, Error: m.Error}
+			}
+		}
+	}
+}
+
+// close ends the session as signalbot does, by closing stdin, and waits
+// for the server to finish.
+func (c *client) close() {
+	if c.in == nil {
+		return
+	}
+	c.in.Close()
+	c.in = nil
+	select {
+	case err := <-c.served:
+		if err != nil {
+			c.t.Errorf("serve: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		c.t.Error("the server didn't stop")
+	}
+	c.stop()
+	c.done.Wait()
+}
+
+// request sends a request and waits for its response.
+func (c *client) request(method string, params any) response {
+	c.t.Helper()
+	c.mu.Lock()
+	c.id++
+	id := strconv.Itoa(c.id)
+	ch := make(chan response, 1)
+	c.waiting[id] = ch
+	c.mu.Unlock()
+	data, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": c.id, "method": method, "params": params})
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	if _, err := c.in.Write(append(data, '\n')); err != nil {
+		c.t.Fatal(err)
+	}
+	select {
+	case r := <-ch:
+		return r
+	case <-time.After(15 * time.Second):
+		c.t.Fatalf("no answer to %s", method)
+	}
+	return response{}
+}
+
+// result is a request's result, which must not be an error.
+func (c *client) result(method string, params any, v any) {
+	c.t.Helper()
+	r := c.request(method, params)
+	if r.Error != nil {
+		c.t.Fatalf("%s: error %d %s", method, r.Error.Code, r.Error.Message)
+	}
+	if err := json.Unmarshal(r.Result.(json.RawMessage), v); err != nil {
+		c.t.Fatalf("%s: %v", method, err)
+	}
+}
+
+// from is the context of a message sent at now by user in chat.
+func from(chat, user string, now time.Time) callContext {
+	return callContext{Chat: chat, Sender: user, Ref: "r_1", Addressed: true, Group: chat != aliceDM, Sent: now.Unix(),
+		Deadline: time.Now().Add(15 * time.Second).Unix()}
+}
+
+// tool calls a tool as the bot does, with the message's context in _meta.
+func (c *client) tool(name string, args map[string]string, ctx callContext) toolResult {
+	c.t.Helper()
+	var r toolResult
+	c.result("tools/call", map[string]any{
+		"name": name, "arguments": args,
+		"_meta": map[string]any{vendor + "context": ctx},
+	}, &r)
+	return r
+}
+
+// outbox is the outbox page after cursor.
+func (c *client) outbox(cursor string) outboxPage {
+	c.t.Helper()
+	var r readResult
+	c.result("resources/read", uriParams{outboxURI + "/" + cursor}, &r)
+	if len(r.Contents) != 1 {
+		c.t.Fatalf("read %+v", r)
+	}
+	var p outboxPage
+	if err := json.Unmarshal([]byte(r.Contents[0].Text), &p); err != nil {
+		c.t.Fatal(err)
+	}
+	return p
+}
+
+// words is a tool result's text.
+func words(r toolResult) string {
+	var parts []string
+	for _, c := range r.Content {
+		if c.Type == "text" {
+			parts = append(parts, c.Text)
+		}
+	}
+	return strings.Join(parts, "\n")
+}
