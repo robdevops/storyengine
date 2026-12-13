@@ -64,6 +64,29 @@ func TestHeaders(t *testing.T) {
 	}
 }
 
+// The first StoryTitle is the title, and the checker says so.
+func TestTitleTwice(t *testing.T) {
+	s := parse(t, ":: StoryTitle\nFirst\n:: StoryTitle\nSecond\n:: Start\nHi.\n")
+	if s.Title != "First" {
+		t.Errorf("title %q", s.Title)
+	}
+	if got := strings.Join(Check(s), "\n"); !strings.Contains(got, "defined more than once; the first one is the title") {
+		t.Errorf("check: %s", got)
+	}
+}
+
+// A stray ">>" after a link is dropped, and the checker warns of it.
+func TestStrayClose(t *testing.T) {
+	s := parse(t, ":: Start\nGo?\n[[Yes|A]]>>\n[[No|B]]>>\n:: A\na\n:: B\nb\n")
+	r := render(t, s, "Start", Vars{})
+	if strings.Contains(strings.Join(r.Lines, "|"), ">>") || len(r.Choices) != 2 {
+		t.Errorf("render %+v", r)
+	}
+	if got := strings.Join(Check(s), "\n"); !strings.Contains(got, `a stray ">>" after a link`) {
+		t.Errorf("check: %s", got)
+	}
+}
+
 // Links: a choice macro, plain links as choices, a delay, a single link,
 // none (an ending), and the -> and <- forms.
 func TestLinks(t *testing.T) {

@@ -25,9 +25,9 @@ reader picks what happens next.
   you meant. If it isn't one of them, the question is asked again.
 - **Typing:** before each message, the bot shows "typing…" for its
   pause, as if someone were writing it.
-- **Delays:** when the story waits, it posts the story's busy line, such
-  as "[Mara is busy]", or "[user is away]". Messages typed then get no
-  answer: the other side is busy.
+- **Delays:** when the story waits a minute or more, it posts the
+  story's busy line, such as "[Mara is busy]", or "[user is away]".
+  Messages typed then get no answer: the other side is busy.
 - **Endings:** a story can end in several ways. At each ending the bot
   says how many of them this chat has found, and offers ⏪ to rewind to
   the last checkpoint (such as the start of the day) or 🔄 to restart:

@@ -14,7 +14,11 @@ import (
 func Check(s *Story) []string {
 	var out []string
 	for _, name := range s.Twice {
-		out = append(out, fmt.Sprintf("%s: defined more than once; the last one is used", where(s.Passages[name])))
+		used := "the last one is used"
+		if name == "StoryTitle" {
+			used = "the first one is the title"
+		}
+		out = append(out, fmt.Sprintf("%s: defined more than once; %s", where(s.Passages[name]), used))
 	}
 	set, read := map[string]bool{}, map[string]string{} // read: variable → first passage that reads it
 	note := func(vars []string, where string) {
@@ -29,6 +33,10 @@ func Check(s *Story) []string {
 		depth, silent := 0, 0
 		for _, pc := range split(p.Body) {
 			switch pc.kind {
+			case "text":
+				if pc.stray {
+					out = append(out, fmt.Sprintf("%s: a stray \">>\" after a link, left out", where(p)))
+				}
 			case "link":
 				out = append(out, checkLink(s, p, parseLink(pc.text))...)
 			case "macro":

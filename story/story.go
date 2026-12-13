@@ -60,7 +60,7 @@ func Parse(r io.Reader, name string) (*Story, error) {
 	s := &Story{Title: name, Passages: map[string]*Passage{}}
 	sc := bufio.NewScanner(r)
 	sc.Buffer(nil, 1<<20)
-	var cur *Passage
+	var cur, title *Passage // title: the first StoryTitle
 	var body strings.Builder
 	flush := func() {
 		if cur != nil {
@@ -85,6 +85,9 @@ func Parse(r io.Reader, name string) (*Story, error) {
 				return nil, fmt.Errorf("line %d: more than %d passages", n, maxPassages)
 			}
 			cur = &Passage{Name: name, Line: n}
+			if name == "StoryTitle" && title == nil {
+				title = cur
+			}
 			if s.Passages[name] != nil { // as Tweego does: the later one replaces it
 				s.Twice = append(s.Twice, name)
 			} else {
@@ -106,8 +109,8 @@ func Parse(r io.Reader, name string) (*Story, error) {
 		return nil, err
 	}
 	flush()
-	if t := s.Passages["StoryTitle"]; t != nil && strings.TrimSpace(t.Body) != "" {
-		s.Title = strings.TrimSpace(strings.SplitN(t.Body, "\n", 2)[0])
+	if title != nil && strings.TrimSpace(title.Body) != "" {
+		s.Title = strings.TrimSpace(strings.SplitN(title.Body, "\n", 2)[0])
 	}
 	s.Init = s.Passages["StoryInit"]
 	s.Busy = s.Passages["StoryBusy"]

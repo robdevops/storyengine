@@ -27,31 +27,42 @@ type Result struct {
 
 // piece is one part of a passage's body: text, a macro or a link.
 type piece struct {
-	kind string // "text", "macro", "link"
-	text string // the text, the macro's inside, or the link's inside
+	kind  string // "text", "macro", "link"
+	text  string // the text, the macro's inside, or the link's inside
+	stray bool   // text that began with a stray ">>" after a link, dropped
 }
 
 // macroOrLink finds the next <<macro>> or [[link]].
 var macroOrLink = regexp.MustCompile(`<<(.*?)>>|\[\[(.*?)\]\]`)
 
 // split cuts body into pieces. A <<choice [[…]]>> macro keeps its link
-// inside it.
+// inside it. A ">>" just after a plain link, a typo for the end of a
+// <<choice>>, is dropped, and the text after it marked stray.
 func split(body string) []piece {
 	var out []piece
+	text := func(t string) {
+		var stray bool
+		if n := len(out); n > 0 && out[n-1].kind == "link" {
+			t, stray = strings.CutPrefix(t, ">>")
+		}
+		if t != "" || stray {
+			out = append(out, piece{kind: "text", text: t, stray: stray})
+		}
+	}
 	at := 0
 	for _, m := range macroOrLink.FindAllStringSubmatchIndex(body, -1) {
 		if m[0] > at {
-			out = append(out, piece{"text", body[at:m[0]]})
+			text(body[at:m[0]])
 		}
 		if m[2] >= 0 {
-			out = append(out, piece{"macro", body[m[2]:m[3]]})
+			out = append(out, piece{kind: "macro", text: body[m[2]:m[3]]})
 		} else {
-			out = append(out, piece{"link", body[m[4]:m[5]]})
+			out = append(out, piece{kind: "link", text: body[m[4]:m[5]]})
 		}
 		at = m[1]
 	}
 	if at < len(body) {
-		out = append(out, piece{"text", body[at:]})
+		text(body[at:])
 	}
 	return out
 }

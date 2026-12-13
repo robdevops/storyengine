@@ -285,7 +285,7 @@ func TestPlayDM(t *testing.T) {
 	r.clock.advance(2 * time.Minute)
 	p := r.posts()
 	if len(p) != 3 || p[0] != "You remember the left path." || p[1] != "All done." ||
-		p[2] != "— The End: After —\n1 of 2 endings found.\n/story restart to play again." {
+		p[2] != "— The End —\n1 of 2 endings found.\n/story restart to play again." {
 		t.Fatalf("after the wait %q", p)
 	}
 	if strings.Contains(r.logs.String(), "Line one") || strings.Contains(r.logs.String(), "Go left") {
@@ -339,7 +339,7 @@ func TestButtons(t *testing.T) {
 	r.clock.advance(time.Minute)
 	var ended bool
 	for _, o := range r.ops() {
-		ended = ended || o.Op == "post" && strings.HasPrefix(o.Text, "— The End: Right —")
+		ended = ended || o.Op == "post" && strings.HasPrefix(o.Text, "— The End —")
 	}
 	if !ended {
 		t.Fatal("no ending")
@@ -826,7 +826,7 @@ func TestTyped(t *testing.T) {
 	r.clock.advance(time.Minute)
 	var ended, unwatched bool
 	for _, o := range r.ops() {
-		ended = ended || strings.HasPrefix(o.Text, "— The End: Right —")
+		ended = ended || strings.HasPrefix(o.Text, "— The End —")
 		unwatched = unwatched || o.Op == "unwatch" && strings.HasPrefix(o.Watch, watchID+".")
 	}
 	if !ended || !unwatched {
@@ -908,6 +908,18 @@ Bye.
 	}
 }
 
+// TestShortDelay: a delay under a minute is a pause, with no busy line.
+func TestShortDelay(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "beat", ":: Start\nHello.\n[[delay 15s|Later]]\n:: Later\nBye.\n")
+	r.restart(nil)
+	r.story("beat", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	if p := r.posts(); len(p) != 3 || p[0] != "Hello." || p[1] != "Bye." {
+		t.Fatalf("across a short delay %q", p)
+	}
+}
+
 // rewindStory has a checkpoint at Day2, a variable set before it and one
 // set after, and a death on day 2.
 const rewindStory = `:: StoryCheckpoints
@@ -975,7 +987,7 @@ func TestRewind(t *testing.T) {
 	if q.Text != "_[signal lost]_" {
 		t.Errorf("no italics: %q", q.Text)
 	}
-	if end.Text != "— The End: Dead —\n1 of 2 endings found." || end.OnPress != pressTool || len(end.Buttons) != 1 ||
+	if end.Text != "— The End —\n1 of 2 endings found." || end.OnPress != pressTool || len(end.Buttons) != 1 ||
 		end.Buttons[0][0] != (addon.Button{Label: "⏪ Start of Day 2", Data: "rewind"}) || end.Buttons[0][1] != (addon.Button{Label: "🔄 Restart", Data: "restart"}) {
 		t.Fatalf("the ending %+v", end)
 	}
@@ -1002,7 +1014,7 @@ func TestRewind(t *testing.T) {
 			p = append(p, o.Text)
 		}
 	}
-	if len(p) == 0 || p[len(p)-1] != "— The End: Dead —\n1 of 2 endings found.\n/story rewind (Start of Day 2) · /story restart" {
+	if len(p) == 0 || p[len(p)-1] != "— The End —\n1 of 2 endings found.\n/story rewind (Start of Day 2) · /story restart" {
 		t.Fatalf("the ending without buttons %q", p)
 	}
 	if got := words(r.story("rewind", group, alice, false)); got != "⏪ Start of Day 2" {

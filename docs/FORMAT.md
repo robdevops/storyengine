@@ -33,13 +33,13 @@ It caught! The lights are coming back on.
   `{…}` is ignored.
 - **Where it starts:** the story starts at `Start`, or the first passage
   if there's no `Start`.
-- **Title:** `StoryTitle`'s text is the story's title. Without one, the
-  file's name is used.
+- **Title:** `StoryTitle`'s text is the story's title; if there are two,
+  the first. Without one, the file's name is used.
 - **`StoryInit`:** runs once before `Start`, for setting variables.
-- **`StoryBusy`:** posted as each `[[delay …]]` starts, such as `[Mara is
-  busy]`. It may use `$variables` and `<<if>>`, so it can change as the
-  story goes, such as for another character; a `<<set>>` in it changes
-  nothing. Empty, or without one, `[user is away]` is posted.
+- **`StoryBusy`:** posted as each `[[delay …]]` of a minute or more
+  starts, such as `[Mara is busy]`. It may use `$variables` and
+  `<<if>>`, so it can change as the story goes, such as for another
+  character; a `<<set>>` in it changes nothing. Empty, or without one, `[user is away]` is posted.
 - **`StoryCheckpoints`:** where a story can be rewound to, as links whose
   text is the button's label:
 
@@ -76,8 +76,10 @@ way: it becomes italics, `_…_`.
 - **Delays:** written like `30s`, `15m`, `2h`, `1h30m` or `1d`, from 1
   second to 30 days.
 - **Link forms:** `[[text->Target]]` and `[[Target<-text]]` work too.
-- **Endings:** a passage with no links is an ending. Its name is shown in
-  "— The End: … —".
+- **Endings:** a passage with no links is an ending. The story posts
+  "— The End —" and how many of its endings the chat has found.
+- **A stray `>>`** just after a link, as in `[[text|Target]]>>`, is left
+  out, and `storyengine check` warns of it.
 
 ## Variables
 
