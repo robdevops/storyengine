@@ -149,7 +149,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	case arg == "" && ch.Play == nil:
 		s.mu.Unlock()
 		return s.listResult(c, ""), nil
-	case arg == "stop":
+	case arg == "stop" || arg == "cancel" || arg == "quit" || arg == "end":
 		p := ch.Play
 		if p == nil {
 			s.mu.Unlock()

@@ -11,7 +11,7 @@ reader picks what happens next.
 /story relay         start a story (or carry on with it)
 /story rewind        go back to the last checkpoint, such as the start of a day
 /story restart       start this story again
-/story stop          stop the story
+/story stop          stop the story (or /story cancel)
 /pick 2              choose option 2
 ```
 

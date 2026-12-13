@@ -473,6 +473,10 @@ func TestStopRestart(t *testing.T) {
 	if got := words(r.story("stop", aliceDM, alice, false)); got != "The story is stopped. /story lists them." {
 		t.Errorf("stop %q", got)
 	}
+	r.story("test", aliceDM, alice, false)
+	if got := words(r.story("Cancel", aliceDM, alice, false)); got != "The story is stopped. /story lists them." {
+		t.Errorf("cancel %q", got)
+	}
 	r.posts()
 	r.clock.advance(time.Hour)
 	if p := r.posts(); len(p) != 0 {
