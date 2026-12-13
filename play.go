@@ -23,6 +23,8 @@ type play struct {
 	Lines   []string      `json:"lines,omitempty"`   // still to send, in order
 	Choices []story.Link  `json:"choices,omitempty"` // offered once the lines are sent
 	Open    bool          `json:"open,omitempty"`    // the choices are posted, waiting for a pick
+	Ask     string        `json:"ask,omitempty"`     // the text that asked the open choice
+	AskPost string        `json:"askPost,omitempty"` // the post op that asked it, with its buttons
 	Delay   time.Duration `json:"delay,omitempty"`   // a wait after the lines, before Next
 	Waiting bool          `json:"waiting,omitempty"` // in that wait, until Due
 	Next    string        `json:"next,omitempty"`    // the passage after the lines (and Delay)
@@ -32,20 +34,19 @@ type play struct {
 	Step    int           `json:"step"`              // counts the choices offered, so a stale press is ignored
 	Group   bool          `json:"group,omitempty"`
 	Starter string        `json:"starter"`
-	Panel   string        `json:"panel,omitempty"`   // the watch of /story's answer, whose buttons show the choices
-	Until   time.Time     `json:"until"`             // when the panel's watch ends, at the latest
 	Active  time.Time     `json:"active"`            // the chat's last /story, /pick or press: the posting window runs from it
 	Buttons bool          `json:"buttons,omitempty"` // the chat shows buttons
 }
 
 // The engine's times. postWindow is how long after a chat's last use the
-// bot lets an addon post there (24h), less a margin; panelFor is how long
-// the panel's watch is asked for, which the bot cuts to its watch_max.
+// bot lets an addon post there (24h), less a margin.
 const (
 	postWindow = 24*time.Hour - 5*time.Minute
-	panelFor   = 24 * time.Hour
 	firstLine  = 2 * time.Second // after /story's answer, so it goes first
 )
+
+// askAlone asks a choice whose passage has no line before it.
+const askAlone = "What do you do?"
 
 // pause is the wait before a line, scaled to its length, as if typed, by
 // STORY_SPEED.
@@ -71,7 +72,7 @@ func (s *server) enterLocked(p *play, name string) error {
 	if err != nil {
 		return err
 	}
-	p.Passage, p.Lines, p.Choices, p.Open = name, r.Lines, r.Choices, false
+	p.Passage, p.Lines, p.Choices, p.Open, p.Ask, p.AskPost = name, r.Lines, r.Choices, false, "", ""
 	p.Delay, p.Waiting, p.Next, p.End = r.Delay, false, r.Next, r.End
 	return nil
 }
@@ -126,7 +127,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		}
 		ch.Play = nil
 		s.stopLocked(c.Chat)
-		s.closePanelLocked(c.Chat, p)
+		s.markLocked(c.Chat, p, "■ Stopped")
 		s.mu.Unlock()
 		s.save()
 		s.log.Printf("story stopped")
@@ -137,7 +138,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 			s.mu.Unlock()
 			return addon.Text("No story is on. /story lists them."), nil
 		}
-		s.closePanelLocked(c.Chat, p)
+		s.markLocked(c.Chat, p, "■ Restarted")
 		if err := s.startLocked(c, ch, p.Story); err != nil {
 			ch.Play = nil
 			s.mu.Unlock()
@@ -150,10 +151,10 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 			s.mu.Unlock()
 			return addon.Text("There's no story called " + clamp(arg, 40) + ". " + s.storyList()), nil
 		}
-		if p := ch.Play; p != nil {
-			s.closePanelLocked(c.Chat, p)
-		}
 		if ch.Play == nil || ch.Play.Story != arg {
+			if p := ch.Play; p != nil {
+				s.markLocked(c.Chat, p, "■ Stopped")
+			}
 			if err := s.startLocked(c, ch, arg); err != nil {
 				ch.Play = nil
 				s.mu.Unlock()
@@ -163,12 +164,11 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 			s.log.Printf("story %s started", arg)
 		}
 	}
-	// Start or resume ch.Play: a fresh panel, the window renewed, and the
-	// next line due.
+	// Start or resume ch.Play: the window renewed, and the next line due.
 	p := ch.Play
 	p.Active, p.Paused, p.Buttons = now, false, c.Buttons
 	if p.Open {
-		s.offerLocked(c.Chat, p) // posted again, as the old ones may be far up
+		s.offerLocked(c.Chat, p) // asked again, as the question may be far up
 	} else {
 		// A step overdue, or none set yet, comes just after this answer;
 		// one still to come, such as a wait's end, keeps its time.
@@ -177,111 +177,83 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		}
 		s.armLocked(c.Chat, p)
 	}
-	res := addon.Text(s.panelText(p))
-	if c.Buttons && s.srv.WatchReplies() {
-		p.Panel, p.Until = "s"+strconv.FormatInt(now.UnixNano(), 36), now.Add(panelFor)
-		res.Meta = &addon.ResultMeta{
-			Buttons: s.panelButtons(p),
-			OnPress: pressTool,
-			Watch:   &addon.Watch{ID: p.Panel, Replies: true, Until: p.Until.Format(time.RFC3339), Tool: replyTool},
-		}
-	} else {
-		p.Panel = ""
-	}
 	s.mu.Unlock()
 	s.save()
-	return res, nil
-}
-
-// panelText is the panel's text: the story's title, and the open choice.
-func (s *server) panelText(p *play) string {
-	title := s.stories[p.Story].Title
-	if p.Open {
-		return "📖 " + title + ": choose what happens next."
-	}
-	return "📖 " + title
-}
-
-// panelButtons is the panel's buttons: the open choices, or one that says
-// where the story is.
-func (s *server) panelButtons(p *play) [][]addon.Button {
-	if !p.Open {
-		return [][]addon.Button{{{Label: "📍 Where am I?", Data: "where"}}}
-	}
-	labels := choiceLabels(p.Choices)
-	rows := make([][]addon.Button, 0, len(labels))
-	for i, l := range labels {
-		rows = append(rows, []addon.Button{{Label: l, Data: fmt.Sprintf("p%d.%d", p.Step, i+1)}})
-	}
-	return rows
+	return addon.Text("📖 " + s.stories[p.Story].Title), nil
 }
 
 // choiceLabels is each choice's button label: its text, or its number when
-// a text won't fit (32 characters) or two are the same. At most 5 choices
-// get buttons, each on its own row.
-func choiceLabels(cs []story.Link) []string {
-	var out []string
-	plain := true
+// a text won't fit (32 characters) or two are the same; numbered says
+// which. At most 5 choices get buttons, each on its own row.
+func choiceLabels(cs []story.Link) (out []string, numbered bool) {
 	for _, c := range cs[:min(len(cs), 5)] {
 		t := strings.TrimSpace(c.Text)
 		if t == "" || utf8.RuneCountInString(t) > 32 || slices.Contains(out, t) {
-			plain = false
+			numbered = true
 		}
 		out = append(out, t)
 	}
-	if !plain {
+	if numbered {
 		for i := range out {
 			out[i] = strconv.Itoa(i + 1)
 		}
 	}
-	return out
+	return out, numbered
 }
 
-// panelLiveLocked reports whether p's panel can still change its buttons.
-func (s *server) panelLiveLocked(p *play) bool {
-	return p.Panel != "" && p.Buttons && s.clock.Now().Before(p.Until)
-}
-
-// setPanelLocked puts the panel's text and buttons for p as it is now.
+// offerLocked opens p's choices, asked by ask, or by the text that asked
+// them before if ask is empty: one message, the question, with the
+// choices as its buttons where the chat shows buttons; elsewhere, or where
+// a button shows only a number, the choices numbered under it, with /pick.
 // s.mu is held.
-func (s *server) setPanelLocked(chat string, p *play) {
-	if s.panelLiveLocked(p) {
-		s.queue(addon.Op{Op: "buttons", Chat: chat, Watch: p.Panel, Text: s.panelText(p), Buttons: s.panelButtons(p)})
-	}
-}
-
-// closePanelLocked ends p's panel: its buttons say the story ended, and its
-// watch ends. s.mu is held.
-func (s *server) closePanelLocked(chat string, p *play) {
-	if !s.panelLiveLocked(p) {
-		return
-	}
-	s.queue(addon.Op{Op: "buttons", Chat: chat, Watch: p.Panel, Text: "📖 " + s.stories[p.Story].Title + " (ended)",
-		Buttons: [][]addon.Button{{{Label: "📚 Stories", Data: "list"}}}})
-	s.queue(addon.Op{Op: "unwatch", Chat: chat, Watch: p.Panel})
-	p.Panel = ""
-}
-
-// offerLocked posts p's choices, numbered with /pick, and puts them on the
-// panel's buttons where it can. s.mu is held.
-func (s *server) offerLocked(chat string, p *play) {
+func (s *server) offerLocked(chat string, p *play, ask ...string) {
 	if !p.Open {
 		p.Step++
 		p.Open = true
 	}
 	p.Due = time.Time{}
+	if len(ask) > 0 {
+		p.Ask = ask[0]
+	}
+	if p.Ask == "" {
+		p.Ask = askAlone
+	}
+	labels, numbered := choiceLabels(p.Choices)
+	buttons := p.Buttons && len(p.Choices) <= 5
 	var b strings.Builder
-	picks := make([]string, len(p.Choices))
-	for i, c := range p.Choices {
-		fmt.Fprintf(&b, "%d. %s\n", i+1, c.Text)
-		picks[i] = fmt.Sprintf("/pick %d", i+1)
+	b.WriteString(p.Ask)
+	if !buttons || numbered {
+		b.WriteString("\n")
+		picks := make([]string, len(p.Choices))
+		for i, c := range p.Choices {
+			fmt.Fprintf(&b, "\n%d. %s", i+1, c.Text)
+			picks[i] = fmt.Sprintf("/pick %d", i+1)
+		}
+		if !buttons {
+			b.WriteString("\n" + strings.Join(picks, " · "))
+		}
 	}
-	b.WriteString(strings.Join(picks, " · "))
-	if s.panelLiveLocked(p) {
-		b.WriteString("\n(or the buttons on the story's first message)")
+	op := addon.Op{Op: "post", Chat: chat, Text: b.String()}
+	if buttons {
+		op.OnPress = pressTool
+		for i, l := range labels {
+			op.Buttons = append(op.Buttons, []addon.Button{{Label: l, Data: fmt.Sprintf("p%d.%d", p.Step, i+1)}})
+		}
 	}
-	s.queue(addon.Op{Op: "post", Chat: chat, Text: b.String()})
-	s.setPanelLocked(chat, p)
+	p.AskPost = s.queue(op)
+}
+
+// markLocked replaces the buttons of p's open question with one that
+// shows what became of it, such as the choice made. s.mu is held.
+func (s *server) markLocked(chat string, p *play, label string) {
+	if !p.Open || p.AskPost == "" || !p.Buttons {
+		return
+	}
+	if r := []rune(label); len(r) > 32 {
+		label = string(r[:31]) + "…"
+	}
+	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: p.AskPost, Buttons: [][]addon.Button{{{Label: label, Data: "done", Highlight: true}}}})
+	p.AskPost = ""
 }
 
 // armLocked sets chat's timer for p's next line or step, if one is due.
@@ -341,6 +313,10 @@ func (s *server) tick(chat string) {
 	case len(p.Lines) > 0:
 		line := p.Lines[0]
 		p.Lines = p.Lines[1:]
+		if len(p.Lines) == 0 && len(p.Choices) > 0 { // the question: it carries the choices
+			s.offerLocked(chat, p, line)
+			break
+		}
 		s.queue(addon.Op{Op: "post", Chat: chat, Text: line})
 		next := time.Second
 		if len(p.Lines) > 0 {
@@ -401,7 +377,6 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 	}
 	text := fmt.Sprintf("— The End: %s —\n%d of %d endings found. /story %s to play again.", p.Passage, found, len(all), p.Story)
 	s.queue(addon.Op{Op: "post", Chat: chat, Text: text})
-	s.closePanelLocked(chat, p)
 	ch.Play = nil
 	s.stopLocked(chat)
 	s.log.Printf("story %s ended: %d of %d endings found", p.Story, found, len(all))
@@ -430,8 +405,8 @@ func (s *server) pickCommand(_ context.Context, c *addon.Context, raw json.RawMe
 	return addon.Text("➜ " + text), nil
 }
 
-// press is a press of the panel's buttons: a choice, "where", or "list".
-// Its answer is the toast the presser sees.
+// press is a press of a question's buttons: a choice, or "done" once it
+// is made. Its answer is the toast the presser sees.
 func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage) (addon.Result, error) {
 	var a addon.Press
 	if err := addon.DecodeArgs(raw, &a); err != nil {
@@ -442,10 +417,8 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 		return toast("That button works in a chat.")
 	}
 	switch {
-	case a.Press == "where":
-		return toast(s.where(c.Chat))
-	case a.Press == "list":
-		return toast("Send /story to see the stories.")
+	case a.Press == "done":
+		return toast("Already chosen.")
 	case strings.HasPrefix(a.Press, "p"):
 		stepStr, nStr, ok := strings.Cut(a.Press[1:], ".")
 		step, err1 := strconv.Atoi(stepStr)
@@ -463,26 +436,6 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 		return toast("➜ " + clamp(text, 150))
 	}
 	return toast("That button is out of date.")
-}
-
-// where is what the "Where am I?" button says.
-func (s *server) where(chat string) string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	ch := s.chats[chat]
-	if ch == nil || ch.Play == nil {
-		return "No story is on. Send /story to see them."
-	}
-	p := ch.Play
-	switch {
-	case p.Paused:
-		return "The story is paused: send /story to carry on."
-	case p.Open:
-		return "Your choice: the buttons, or /pick and a number."
-	case p.Waiting:
-		return "The story goes on in " + humanDuration(p.Due.Sub(s.clock.Now())) + "."
-	}
-	return "The story is going on by itself."
 }
 
 // chooseLocked picks choice n (from 1) for c's chat: from a press of step,
@@ -507,20 +460,21 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 	choice := p.Choices[n-1]
 	now := s.clock.Now()
 	p.Active = now
-	if pressed { // /pick's answer shows the choice; a press's toast is the presser's alone
-		text := "➜ " + choice.Text
-		if p.Group {
-			text = "{" + c.Sender + "} ➜ " + choice.Text
-		}
-		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: text})
+	// The question's buttons show the choice made; in a group, a press
+	// also says who made it, as /pick's answer does.
+	if labels, numbered := choiceLabels(p.Choices); n <= len(labels) && !numbered {
+		s.markLocked(c.Chat, p, "✓ "+labels[n-1])
+	} else {
+		s.markLocked(c.Chat, p, "✓ "+choice.Text)
+	}
+	if pressed && p.Group {
+		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "{" + c.Sender + "} ➜ " + choice.Text})
 	}
 	if err := s.enterLocked(p, choice.Target); err != nil {
 		s.log.Printf("story %s stopped: %v", p.Story, err)
-		s.closePanelLocked(c.Chat, p)
 		ch.Play = nil
 		return "", "That story has a mistake in it, so it stopped."
 	}
-	s.setPanelLocked(c.Chat, p)
 	p.Due = now.Add(s.pauseFirst(p))
 	s.armLocked(c.Chat, p)
 	return choice.Text, ""

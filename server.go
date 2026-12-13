@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -52,13 +51,11 @@ type saved struct {
 // maxChats caps the chats kept.
 const maxChats = 10000
 
-// The tools: the commands, a press of the panel's buttons, and the watch
-// that keeps the panel's buttons changeable.
+// The tools: the commands, and a press of a choice's buttons.
 const (
 	storyTool = "story"
 	pickTool  = "pick"
 	pressTool = "press"
-	replyTool = "reply"
 )
 
 // newServer loads the stories in cfg.StoryDir and the state saved in
@@ -214,8 +211,7 @@ func (s *server) tools() []addon.Tool {
 	return []addon.Tool{
 		{Name: storyTool, Description: "/story: list the stories, or start, resume, stop or restart one.", Schema: args, Visibility: bot, Call: s.storyCommand},
 		{Name: pickTool, Description: "/pick N: choose what happens next.", Schema: args, Visibility: bot, Call: s.pickCommand},
-		{Name: pressTool, Description: "A press of the story panel's buttons.", Schema: json.RawMessage(`{"type":"object","properties":{"press":{"type":"string"}},"required":["press"]}`), Visibility: bot, Call: s.press},
-		{Name: replyTool, Description: "A reply to the story's messages, which is ignored.", Schema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}}}`), Visibility: bot, Call: s.reply},
+		{Name: pressTool, Description: "A press of a choice's buttons.", Schema: json.RawMessage(`{"type":"object","properties":{"press":{"type":"string"}},"required":["press"]}`), Visibility: bot, Call: s.press},
 	}
 }
 
@@ -228,12 +224,6 @@ func commandArgs(raw json.RawMessage) (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(a.Args), nil
-}
-
-// reply is a reply to the story's messages: the panel's watch takes them,
-// so the buttons can change, and they are left unanswered.
-func (s *server) reply(context.Context, *addon.Context, json.RawMessage) (addon.Result, error) {
-	return addon.Result{}, nil
 }
 
 // validID reports whether id is one of signalbot's pseudonyms with prefix
@@ -257,10 +247,13 @@ func fromChat(c *addon.Context) bool {
 }
 
 // queue adds op to the outbox, logging a refusal.
-func (s *server) queue(op addon.Op) {
-	if err := s.srv.Queue(op); err != nil {
+func (s *server) queue(op addon.Op) string {
+	ids, err := s.srv.QueueIDs(op)
+	if err != nil {
 		s.log.Printf("an op was refused: %v", err)
+		return ""
 	}
+	return ids[0]
 }
 
 // checkFiles is "storyengine check FILE…": each file's problems, to out.

@@ -212,7 +212,7 @@ func (r *rig) pick(args, chat, user string) string {
 	return words(r.c.tool(pickTool, map[string]string{"args": args}, from(chat, user, r.clock.Now())))
 }
 
-// press is a press of data on the panel: the toast.
+// press is a press of data on a question's buttons: the toast.
 func (r *rig) press(data, chat, user string) string {
 	r.t.Helper()
 	var res toolResult
@@ -247,9 +247,9 @@ func TestPlayDM(t *testing.T) {
 		t.Fatalf("first line %q", p)
 	}
 	r.clock.advance(time.Minute)
-	p := r.posts()
-	if len(p) != 2 || p[0] != "Line two." || p[1] != "1. Go left\n2. Go right\n/pick 1 · /pick 2" {
-		t.Fatalf("second line and choice %q", p)
+	ops := r.ops()
+	if len(ops) != 1 || ops[0].Text != "Line two.\n\n1. Go left\n2. Go right\n/pick 1 · /pick 2" || ops[0].Buttons != nil || ops[0].OnPress != "" {
+		t.Fatalf("the question %+v", ops)
 	}
 	if got := r.pick("3", aliceDM, alice); got != "Pick 1 to 2." {
 		t.Errorf("a pick out of range: %q", got)
@@ -269,7 +269,7 @@ func TestPlayDM(t *testing.T) {
 		t.Fatalf("a line during the wait: %q", p)
 	}
 	r.clock.advance(2 * time.Minute)
-	p = r.posts()
+	p := r.posts()
 	if len(p) != 3 || p[0] != "You remember the left path." || p[1] != "All done." ||
 		p[2] != "— The End: After —\n1 of 2 endings found. /story test to play again." {
 		t.Fatalf("after the wait %q", p)
@@ -279,53 +279,105 @@ func TestPlayDM(t *testing.T) {
 	}
 }
 
-// TestPanel plays with buttons: /story's answer is the panel, with a
-// watch; each choice is put on its buttons with a buttons op; a press
-// continues; a stale press is refused.
-func TestPanel(t *testing.T) {
+// TestButtons plays with buttons: the question carries the choices as its
+// buttons; a press continues, marks the choice, and in a group says who
+// made it; a stale or repeated press is refused.
+func TestButtons(t *testing.T) {
 	r := newRig(t, nil)
 	res := r.story("test", group, alice, true)
-	if res.Meta == nil || res.Meta.OnPress != pressTool || res.Meta.Watch == nil || !res.Meta.Watch.Replies ||
-		len(res.Meta.Buttons) != 1 || res.Meta.Buttons[0][0].Data != "where" {
-		t.Fatalf("panel %+v", res.Meta)
-	}
-	watch := res.Meta.Watch.ID
-	if got := r.press("where", group, bob); got != "The story is going on by itself." {
-		t.Errorf("where %q", got)
+	if words(res) != "📖 Test Run" || res.Meta != nil {
+		t.Fatalf("start %+v", res)
 	}
 	r.clock.advance(time.Minute)
-	var offer outboxOp
-	for _, o := range r.ops() {
-		if o.Op == "buttons" {
-			offer = o
-		}
+	ops := r.ops()
+	if len(ops) != 2 || ops[0].Text != "Line one." || ops[0].Buttons != nil {
+		t.Fatalf("lines %+v", ops)
 	}
-	if offer.Watch != watch || offer.Text != "📖 Test Run: choose what happens next." || len(offer.Buttons) != 2 ||
-		offer.Buttons[0][0].Label != "Go left" || offer.Buttons[1][0].Data != "p1.2" {
-		t.Fatalf("choice on the panel %+v", offer)
+	q := ops[1]
+	if q.Op != "post" || q.Text != "Line two." || q.OnPress != pressTool || len(q.Buttons) != 2 ||
+		q.Buttons[0][0] != (addon.Button{Label: "Go left", Data: "p1.1"}) || q.Buttons[1][0] != (addon.Button{Label: "Go right", Data: "p1.2"}) {
+		t.Fatalf("the question %+v", q)
 	}
-	if why := checkButtons(offer.Buttons); why != "" {
+	if why := checkButtons(q.Buttons); why != "" {
 		t.Errorf("the bot would refuse the buttons: %s", why)
+	}
+	if got := r.press("p0.1", group, bob); got != "That choice has passed." {
+		t.Errorf("an old press: %q", got)
 	}
 	if got := r.press("p1.2", group, bob); got != "➜ Go right" {
 		t.Fatalf("press %q", got)
 	}
-	ops := r.ops()
-	if len(ops) != 2 || ops[0].Text != "{u_bob} ➜ Go right" || ops[1].Op != "buttons" || ops[1].Buttons[0][0].Data != "where" {
+	ops = r.ops()
+	if len(ops) != 2 || ops[0].Op != "buttons" || ops[0].Post != q.ID || ops[0].Chat != group ||
+		len(ops[0].Buttons) != 1 || ops[0].Buttons[0][0] != (addon.Button{Label: "✓ Go right", Data: "done", Highlight: true}) ||
+		ops[1].Text != "{u_bob} ➜ Go right" {
 		t.Fatalf("after the press %+v", ops)
+	}
+	if got := r.press("done", group, alice); got != "Already chosen." {
+		t.Errorf("the mark pressed: %q", got)
 	}
 	if got := r.press("p1.1", group, alice); got != "There's no choice to make right now." {
 		t.Errorf("a stale press: %q", got)
 	}
 	r.clock.advance(time.Minute)
-	ops = r.ops()
-	var ended, unwatched bool
-	for _, o := range ops {
+	var ended bool
+	for _, o := range r.ops() {
 		ended = ended || o.Op == "post" && strings.HasPrefix(o.Text, "— The End: Right —")
-		unwatched = unwatched || o.Op == "unwatch" && o.Watch == watch
 	}
-	if !ended || !unwatched {
-		t.Fatalf("the ending %+v", ops)
+	if !ended {
+		t.Fatal("no ending")
+	}
+}
+
+// TestAsk covers how a question is asked: /pick marks the buttons too;
+// a choice with no line before it is asked on its own; choices too long
+// for a button are numbered; /story asks an open choice again; and
+// stopping marks the question.
+func TestAsk(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "bare", `:: Start
+<<choice [[A choice whose words are far too long for a button|End]]>> <<choice [[Short|End]]>>
+
+:: End
+Done.
+`)
+	r.restart(nil)
+	r.story("bare", aliceDM, alice, true)
+	r.clock.advance(time.Minute)
+	ops := r.ops()
+	if len(ops) != 1 || ops[0].Text != "What do you do?\n\n1. A choice whose words are far too long for a button\n2. Short" ||
+		len(ops[0].Buttons) != 2 || ops[0].Buttons[0][0].Label != "1" || ops[0].Buttons[1][0].Label != "2" {
+		t.Fatalf("numbered %+v", ops)
+	}
+	// Asked again by /story, as a new message with fresh buttons; /pick
+	// marks the newest.
+	r.story("", aliceDM, alice, true)
+	ops = r.ops()
+	if len(ops) != 1 || ops[0].Text != "What do you do?\n\n1. A choice whose words are far too long for a button\n2. Short" || len(ops[0].Buttons) != 2 {
+		t.Fatalf("asked again %+v", ops)
+	}
+	again := ops[0].ID
+	if got := r.pick("1", aliceDM, alice); got != "➜ A choice whose words are far too long for a button" {
+		t.Fatalf("pick %q", got)
+	}
+	ops = r.ops()
+	if len(ops) != 1 || ops[0].Op != "buttons" || ops[0].Post != again || ops[0].Buttons[0][0].Label != "✓ A choice whose words are far …" {
+		t.Fatalf("marked %+v", ops)
+	}
+
+	// Stopping marks an open question.
+	r.story("test", aliceDM, alice, true)
+	r.clock.advance(time.Minute)
+	var q outboxOp
+	for _, o := range r.ops() {
+		if len(o.Buttons) > 0 {
+			q = o
+		}
+	}
+	r.story("stop", aliceDM, alice, true)
+	ops = r.ops()
+	if len(ops) != 1 || ops[0].Op != "buttons" || ops[0].Post != q.ID || ops[0].Buttons[0][0].Label != "■ Stopped" {
+		t.Fatalf("stopped %+v", ops)
 	}
 }
 
@@ -500,7 +552,7 @@ type rpcIn struct {
 }
 
 // connect serves s over pipes, and initializes the session as a bot that
-// takes reply watches and, if buttons, shows buttons.
+// shows buttons if buttons.
 func connect(t *testing.T, s *server, buttons bool) *client {
 	t.Helper()
 	inR, inW := io.Pipe()

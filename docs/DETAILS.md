@@ -25,8 +25,10 @@ so restart signalbot after adding one.
   with its own place and variables.
 - **Lines:** sent one at a time. Each waits a pause scaled to its length:
   1.5 seconds plus a little per character, at most 8 seconds.
-- **At a choice:** the choices are posted, numbered, with `/pick 1 ·
-  /pick 2`. The story waits for a pick, however long that takes.
+- **At a choice:** the passage's last line asks the question, and the
+  choices go on that same message (a passage with no line before its
+  choices is asked with "What do you do?"). The story waits for a pick,
+  however long that takes. `/story` asks an open choice again.
 - **In a group:** anyone may choose, first come, unless
   `STORY_STARTER_ONLY` is set. A press shows who chose:
   "Alice ➜ Go left".
@@ -35,24 +37,24 @@ so restart signalbot after adding one.
 
 ## Buttons
 
-On networks with buttons (Telegram, Discord, Slack), `/story`'s answer
-is the story's panel.
+On networks with buttons (Telegram, Discord, Slack), the choices are
+buttons on the message that asks the question.
 
-- **While the story runs:** the panel has a 📍 Where am I? button.
-- **At a choice:** its buttons become the choices. They're labelled with
-  the choices' text, or their numbers if a text is over 32 characters.
-- **After a choice:** the panel goes back to 📍.
-- **Why a watch:** signalbot only lets an addon change an answer's
-  buttons while that answer's watch is live. So `/story` starts a watch,
-  for up to the addon block's `watch_max` (24 hours is best).
-  - While it's live, replies to the story's messages go to the engine,
-    which ignores them, rather than to the model.
-  - Once it ends, or after a restart of signalbot, the buttons stay as
-    they were. `/pick` still works, and `/story` makes a new panel.
+- **Labels:** each choice's text, or its number if a text is over 32
+  characters or two are the same; the numbered choices are then listed
+  in the message too. Past 5 choices, there are no buttons, only `/pick`.
+- **After a choice:** by a press or `/pick`, the buttons become one
+  highlighted "✓ Go left". Pressing it says "Already chosen"; a button
+  from an earlier choice says "That choice has passed".
+- **Stopping:** `/story stop`, `/story restart` or another story marks an
+  open question "■ Stopped" or "■ Restarted".
+- **After a signalbot restart:** signalbot keeps which post has which
+  buttons in memory only, so buttons sent before it do nothing. `/pick`
+  still works, and later choices get fresh buttons.
 
 The engine decides by each chat's own context (`buttons`), never by
-network name. On Signal there are no buttons, so `/pick` is the way to
-choose.
+network name. On Signal there are no buttons: the question lists the
+choices, numbered, with `/pick 1 · /pick 2`.
 
 ## Long waits
 
@@ -79,8 +81,8 @@ was down plays at start, one line at a time with the usual pauses.
 
 - for each chat, by signalbot's pseudonym:
   - the playthrough: the story's id, the passage, its variables, the
-    lines still to send, the open choices, timings, the starter's
-    pseudonym and the panel's watch;
+    lines still to send, the open choices and the post that asked them,
+    timings, and the starter's pseudonym;
   - the endings found, by story;
 - outbox ops the bot hasn't read yet, for at most an hour.
 
@@ -97,13 +99,11 @@ extension. Its tools, all for the bot alone:
 |---|---|
 | `story` | `/story`, a direct command (`{args}`) |
 | `pick` | `/pick`, a direct command (`{args}`) |
-| `press` | the panel's buttons' `onPress` (`{press}`) |
-| `reply` | the panel watch's tool, which ignores what it's given |
+| `press` | the questions' buttons' `onPress` (`{press}`) |
 
-- **The panel:** `/story`'s result carries the panel's buttons and its
-  watch (`replies: true`).
-- **Changing the panel:** a `buttons` op on that watch changes its text
-  and buttons.
-- **Posts:** lines, choices and endings are outbox posts.
-- **Ending:** at an ending, `/story stop` or another story, the panel is
-  closed and its watch ended with `unwatch`.
+- **Posts:** lines, questions and endings are outbox posts. A question's
+  post carries its choices as `buttons`, data `p<step>.<n>`, with
+  `onPress: "press"`.
+- **Marking a choice:** a `buttons` op naming the question's post
+  (`post`) replaces its buttons with one, data `done`.
+- **No watch:** the addon block needs only `post`.

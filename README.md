@@ -13,9 +13,10 @@ reader picks what happens next.
 /pick 2              choose option 2
 ```
 
-- **Choices:** on Telegram, Discord and Slack, the choices also appear as
-  buttons under `/story`'s answer. Everywhere, `/pick` and the number
-  works.
+- **Choices:** on Telegram, Discord and Slack, the choices are buttons
+  on the message that asks the question; after a tap, they show the
+  choice made. On Signal, that message lists the choices with `/pick`.
+  Everywhere, `/pick` and the number works.
 - **Endings:** a story can end in several ways. At each ending the bot
   says how many of them this chat has found.
 - **Long waits:** the bot can post in a chat only within a day of someone
@@ -28,7 +29,7 @@ Twine 1 and Tweego, with delays and choices added. A short sample,
 
 ## Quick start
 
-You need signalbot (main) and Go 1.27 or newer.
+You need signalbot with buttons on addon posts (the `claude/addon-post-buttons` branch until it is merged) and Go 1.27 or newer.
 
 1. **Build it:**
 
@@ -56,12 +57,13 @@ You need signalbot (main) and Go 1.27 or newer.
        "story": {"tool": "story", "direct": true},
        "pick": {"tool": "pick", "direct": true}
      },
-     "addon": {"chats": ["all"], "post": true, "watch": true, "watch_max": "24h"}
+     "addon": {"chats": ["all"], "post": true}
    }
    ```
 
-   `watch` lets the buttons under `/story` change for each choice, for
-   up to `watch_max`. After that, `/pick` still works.
+   signalbot remembers which post has which buttons in memory only, so
+   after signalbot restarts, buttons sent before it do nothing. `/pick`
+   still works, and later choices get fresh buttons.
 
 4. **Restart signalbot** and send `/story`.
 
