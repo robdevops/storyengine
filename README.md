@@ -24,7 +24,7 @@ reader picks what happens next.
 - **Typed answers:** you can also just type your answer, in a DM, or as a
   reply to the story's messages in a group. "2" or a choice's words pick
   it at once; anything else, the bot's model reads and picks the choice
-  you meant. If it isn't one of them, the question is asked again.
+  you meant. If it isn't one of them, the bot points you to the question above.
 - **Typing:** before each message, the bot shows "typing…" for its
   pause, as if someone were writing it.
 - **Delays:** whenever the story waits, it posts the story's busy line,

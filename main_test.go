@@ -810,7 +810,7 @@ func (r *rig) waitPosts(want string) []string {
 }
 
 // TestTyped: a typed answer picks a choice by its number or words, or by
-// what the model reads in it; one that picks none asks the question again;
+// what the model reads in it; one that picks none points to the question;
 // one while no choice is open is told the story is going on; and each
 // renews the watch, which ends with the story.
 func TestTyped(t *testing.T) {
@@ -842,9 +842,9 @@ func TestTyped(t *testing.T) {
 		t.Fatalf("the question %q", p)
 	}
 
-	// Words the model reads as no choice: asked again.
+	// Words the model reads as no choice: a pointer to the question.
 	r.reply("hmm, what now", aliceDM, alice)
-	r.waitPosts(question)
+	r.waitPosts("↑ Send /pick and a choice's number, or type the choice.")
 	// Words it reads as choice 2.
 	r.reply("I'll go the other way", aliceDM, alice)
 	r.waitPosts("➜ Go right")
@@ -890,15 +890,15 @@ func TestTyped(t *testing.T) {
 }
 
 // TestTypedNoModel: where the bot offers no model, words that aren't a
-// choice's ask the question again at once; a number still picks.
+// choice's point to the question at once; a number still picks.
 func TestTypedNoModel(t *testing.T) {
 	r := newRig(t, nil)
 	r.story("test", aliceDM, alice, false)
 	r.clock.advance(time.Minute)
 	r.posts()
 	r.reply("the left one, I think", aliceDM, alice)
-	if p := r.posts(); len(p) != 1 || !strings.HasPrefix(p[0], "Line two.\n\n1. Go left") {
-		t.Fatalf("asked again %q", p)
+	if p := r.posts(); len(p) != 1 || p[0] != "↑ Send /pick and a choice's number, or type the choice." {
+		t.Fatalf("a pointer to the question %q", p)
 	}
 	r.reply("1", aliceDM, alice)
 	if p := r.posts(); len(p) != 1 || p[0] != "➜ Go left" {

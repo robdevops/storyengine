@@ -588,7 +588,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 		s.armLocked(c.Chat, p)
 	case !p.Open: // the other side is busy: it sits there unread
 	case text == "":
-		s.offerLocked(c.Chat, p)
+		s.hintLocked(c.Chat, p)
 	default:
 		if n := plainPick(text, p.Choices); n > 0 {
 			s.typedLocked(c, p.Step, n)
@@ -596,7 +596,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 			s.asking[c.Chat] = true
 			go s.ask(c, p.Step, slices.Clone(p.Said), p.Ask, slices.Clone(p.Choices), text)
 		} else if !s.asking[c.Chat] {
-			s.offerLocked(c.Chat, p)
+			s.hintLocked(c.Chat, p)
 		}
 	}
 	s.mu.Unlock()
@@ -653,6 +653,17 @@ func plainPick(text string, cs []story.Link) int {
 		}
 	}
 	return found
+}
+
+// hintLocked answers a typed answer that picks no choice: a short
+// pointer to the question above, not the question again, which would
+// leave two sets of buttons. s.mu is held.
+func (s *server) hintLocked(chat string, p *play) {
+	text := "↑ Pick one of the choices above, or type its number."
+	if !p.Buttons {
+		text = "↑ Send /pick and a choice's number, or type the choice."
+	}
+	s.queue(addon.Op{Op: "post", Chat: chat, Text: text})
 }
 
 // maxSaid is how many of the last lines sent the model reading a typed
@@ -719,7 +730,7 @@ func (s *server) ask(c *addon.Context, step int, said []string, question string,
 	if n >= 1 && n <= len(choices) {
 		s.typedLocked(c, step, n)
 	} else {
-		s.offerLocked(c.Chat, ch.Play)
+		s.hintLocked(c.Chat, ch.Play)
 	}
 	s.mu.Unlock()
 	s.save()

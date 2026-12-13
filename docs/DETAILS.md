@@ -99,9 +99,10 @@ answers come to it rather than the bot's model.
   - anything else goes to the bot's model (MCP sampling, charged to the
     chat) with the story's last 6 lines, the question and the numbered
     choices, and the model answers with the number it means, or 0. A
-    number picks that choice; 0, or no answer within a minute, asks the
-    question again, and the earlier question's buttons become "↓ Asked
-    again below". The engine asks for up to 300 tokens, for models that
+    number picks that choice; 0, or no answer within a minute, gets "↑
+    Pick one of the choices above, or type its number" (on Signal, "↑
+    Send /pick and a choice's number, or type the choice"), not the
+    question again. The engine asks for up to 300 tokens, for models that
     think first; the addon block's `max_tokens` caps it, and too low a
     cap leaves such a model with no answer (signalbot's log says "finish
     length").
@@ -115,7 +116,8 @@ answers come to it rather than the bot's model.
   Past it, or after a restart, `/story`, `/resume` or `/continue` carries
   on and starts it again.
 - **Without `model`** in the addon block, only numbers and a choice's
-  words, or part of them, pick; other words ask the question again.
+  words, or part of them, pick; other words get the pointer to the
+  question.
 
 ## Long waits
 
