@@ -80,12 +80,14 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
        "continue": {"tool": "story", "direct": true},
        "pick": {"tool": "pick", "direct": true}
      },
-     "addon": {"chats": ["all"], "post": true, "watch": true, "watch_max": "48h",
+     "addon": {"chats": ["all"], "dms": true, "post": true, "watch": true, "watch_max": "48h",
                "model": {"per_hour": 60, "max_tokens": 20}}
    }
    ```
 
-   `watch` lets typed answers reach the story: while a story is on, a
+   `chats` is the groups it plays in (`all`, or group IDs), and `dms`
+   lets it play in DMs; elsewhere `/story` gets "isn't available in this
+   chat". `watch` lets typed answers reach the story: while a story is on, a
    DM's messages, and replies to the story in a group, go to it instead of
    the model. `model` lets the bot's model read answers that aren't a
    choice's number or words; without it, those just ask the question
