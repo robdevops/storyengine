@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Story player</title>
+<!--
+  Story player: plays a chat-style story game in the browser from the game's
+  own files. Nothing game-specific is built in. Everything (the engine,
+  waypoints, choices, styles, strings, fonts, music, images) is read at run
+  time from the files the user drops in. See README.md next to this file.
+
+  File format this player expects (all names matched by base name, any folder):
+    engine.js              the story engine script, run unmodified as a classic script
+    waypoints_XX.json      story nodes per waypoint, for language XX
+    categories_XX.json     the choices (categories with actions), for language XX
+    strings_XX.json        interface strings, for language XX (optional)
+    styles.json            speaker styles keyed by style key (optional)
+    *.ttf / *.otf          fonts (optional)
+    *.mp3 / *.ogg / ...    music and sound effects (optional)
+    *.png / *.jpg / ...    splash/background, avatars, waiting cursor frames (optional)
+  An .apk / .zip / .xapk holding these is unpacked in the browser.
+-->
+<style>
+:root {
+  --bg: #0c0e13;
+  --panel: #151922;
+  --panel2: #1c2130;
+  --fg: #e7e9ef;
+  --muted: #8b92a3;
+  --accent: #5b8cff;
+  --accent-fg: #fff;
+  --danger: #e5484d;
+  --font: StoryFont, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --splash: none;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 16px; }
+body { overflow: hidden; -webkit-text-size-adjust: 100%; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+/* ---------- start screen ---------- */
+#start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; overflow: auto;
+  background: var(--bg) var(--splash) center / cover no-repeat; padding: 16px; }
+#start::before { content: ""; position: fixed; inset: 0; background: rgba(6, 8, 12, .74); }
+.card { position: relative; width: 100%; max-width: 540px; background: rgba(21, 25, 34, .94); border: 1px solid #262c3a;
+  border-radius: 18px; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.card h1 { margin: 0 0 6px; font-size: 22px; }
+.card p { margin: 6px 0; color: var(--muted); line-height: 1.45; font-size: 14px; }
+.drop { margin: 16px 0 12px; border: 2px dashed #39415a; border-radius: 14px; padding: 26px 14px; text-align: center; transition: .15s; }
+.drop.over { border-color: var(--accent); background: rgba(91, 140, 255, .09); }
+.drop strong { display: block; font-size: 17px; margin-bottom: 6px; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+.btn { border: 0; border-radius: 10px; padding: 9px 14px; background: var(--panel2); cursor: pointer; font-size: 14px; }
+.btn:hover { filter: brightness(1.2); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); }
+.btn.danger { background: var(--danger); color: #fff; }
+.card .btn.primary { background: #5b8cff; color: #fff; } /* the start screen keeps its own accent */
+#startMsg { min-height: 1.4em; white-space: pre-line; font-size: 14px; }
+#startMsg.err { color: #ff9a9e; }
+.fine { font-size: 12px !important; }
+
+/* ---------- player ---------- */
+#app { position: fixed; inset: 0; display: flex; justify-content: center; background: #07080b; }
+.phone { position: relative; width: 100%; max-width: 480px; height: 100%; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
+@media (min-width: 520px) { .phone { border-left: 1px solid #1d2230; border-right: 1px solid #1d2230; } }
+.phone::before { content: ""; position: absolute; inset: 0; background: var(--splash) center / cover no-repeat; opacity: .1; pointer-events: none; }
+header { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top));
+  background: rgba(21, 25, 34, .92); border-bottom: 1px solid #222838; backdrop-filter: blur(6px); }
+header .who { flex: 1; min-width: 0; }
+header .title { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+header .status { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iconbtn { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.iconbtn:hover { background: rgba(255,255,255,.07); }
+.iconbtn svg { width: 22px; height: 22px; fill: var(--fg); }
+#scroll { position: relative; z-index: 1; flex: 1; overflow-y: auto; padding: 10px 10px 6px; overscroll-behavior: contain; }
+#chat, #live { display: flex; flex-direction: column; }
+.node { display: block; }
+.row { display: flex; align-items: flex-end; gap: 8px; margin: 2px 0; }
+.row.left { justify-content: flex-start; }
+.row.right { flex-direction: row-reverse; justify-content: flex-start; }
+.row.center { justify-content: center; }
+.row:not(.cont) { margin-top: 10px; }
+.col { display: flex; flex-direction: column; max-width: 80%; min-width: 0; }
+.row.right .col { align-items: flex-end; }
+.row.center .col { align-items: center; max-width: 92%; }
+.name { font-size: 12px; margin: 0 6px 3px; font-weight: 600; }
+.row.cont .name { display: none; }
+.bubble { padding: 8px 12px; border-radius: 17px; line-height: 1.38; overflow-wrap: anywhere; background: #2a3040; color: #fff; }
+.row.left .bubble { border-bottom-left-radius: 5px; }
+.row.right .bubble { border-bottom-right-radius: 5px; }
+.row.center .bubble { border-radius: 10px; text-align: center; font-size: .92em; }
+.bubble.bold { font-weight: 700; }
+.bubble.upper { text-transform: uppercase; letter-spacing: .02em; }
+.bubble a { color: inherit; text-decoration: underline; }
+.bubble img.pic { display: block; max-width: 100%; border-radius: 10px; }
+.picked { cursor: pointer; }
+.picked:hover .bubble { filter: brightness(1.12); }
+.avatar { width: 32px; height: 32px; border-radius: 50%; flex: none; object-fit: cover; display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 14px; background: #3a4256; color: #fff; overflow: hidden; }
+.row.cont .avatar { visibility: hidden; }
+.typing .bubble { display: flex; align-items: center; gap: 5px; min-height: 36px; }
+.typing .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .35; animation: blink 1.2s infinite; }
+.typing .dot:nth-child(2) { animation-delay: .2s; } .typing .dot:nth-child(3) { animation-delay: .4s; }
+.typing img { width: 16px; height: 16px; image-rendering: pixelated; }
+@keyframes blink { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
+.wait { text-align: center; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+.end { margin: 18px auto 8px; width: 92%; border-radius: 14px; padding: 16px; text-align: center; background: #222a3a; }
+.end .txt { line-height: 1.45; margin-bottom: 12px; }
+.end .btns { flex-direction: column; align-items: stretch; }
+.end .btn { background: rgba(0,0,0,.25); color: inherit; border: 1px solid rgba(255,255,255,.18); }
+#dock { position: relative; z-index: 2; padding: 8px 10px calc(10px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+#dock:empty { padding: 0 0 env(safe-area-inset-bottom); }
+.choice { border: 0; border-radius: 22px; min-height: 44px; padding: 10px 16px; cursor: pointer; background: var(--accent); color: var(--accent-fg);
+  line-height: 1.3; box-shadow: 0 2px 10px rgba(0,0,0,.3); transition: transform .08s; }
+.choice:active { transform: scale(.98); }
+.choice.bold { font-weight: 700; }
+.choice.upper { text-transform: uppercase; }
+.choice.destructive { outline: 2px solid rgba(229, 72, 77, .7); outline-offset: -2px; }
+.inputrow { display: flex; gap: 8px; }
+.inputrow input { flex: 1; min-width: 0; font: inherit; padding: 10px 14px; border-radius: 22px; border: 1px solid #39415a; background: var(--panel); color: var(--fg); }
+.inputrow input:focus { outline: 2px solid var(--accent); }
+.inputlabel { font-size: 13px; color: var(--muted); padding: 0 6px; }
+
+/* ---------- menu sheet / modal / toasts ---------- */
+.overlay { position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { width: 100%; max-width: 480px; max-height: 88vh; overflow-y: auto; background: var(--panel); border-radius: 18px 18px 0 0; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); }
+@media (min-height: 640px) and (min-width: 520px) { .overlay { align-items: center; } .sheet { border-radius: 18px; } }
+.sheet h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 16px 0 8px; font-weight: 600; }
+.sheet h2:first-child { margin-top: 4px; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg .btn { flex: 1 1 auto; }
+.seg .btn.on { background: var(--accent); color: var(--accent-fg); box-shadow: inset 0 0 0 2px #fff; font-weight: 700; }
+.seg .btn.on::before { content: "\2713  "; }
+.list { display: flex; flex-direction: column; gap: 6px; }
+.list .btn { text-align: left; }
+.sheet .close { margin-top: 18px; width: 100%; }
+.modal { width: calc(100% - 32px); max-width: 400px; background: var(--panel); border-radius: 16px; padding: 18px; margin-bottom: 30vh; }
+.modal p { margin: 0 0 14px; line-height: 1.45; white-space: pre-line; }
+.modal .btns { justify-content: flex-end; }
+#toasts { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; flex-direction: column; gap: 6px; width: min(92vw, 460px); pointer-events: none; }
+.toast { background: #3a1d22; color: #ffd7d9; border: 1px solid #6b2a31; border-radius: 10px; padding: 9px 12px; font-size: 13px; line-height: 1.35; pointer-events: auto; word-break: break-word; }
+.toast.info { background: #1d2a3a; color: #d7e6ff; border-color: #2c4566; }
+</style>
+</head>
+<body>
+
+<div id="start" hidden>
+  <div class="card">
+    <h1>Story player</h1>
+    <p>Plays a chat-style story game from the game's own files. Drop in the game's Android package (<b>.apk</b>), a <b>.zip</b> of it, or a folder or files of its extracted assets.</p>
+    <div class="drop" id="drop">
+      <strong>Drop the game files here</strong>
+      <p>Needed: <code>engine.js</code>, <code>waypoints_XX.json</code> and <code>categories_XX.json</code> (per language). Used if present: <code>strings_XX.json</code>, <code>styles.json</code>, fonts, music, images.</p>
+      <div class="btns">
+        <label class="btn primary" for="pickArchive">Choose .apk / .zip</label>
+        <label class="btn" for="pickDir">Choose folder</label>
+        <label class="btn" for="pickFiles">Choose files</label>
+      </div>
+      <input type="file" id="pickArchive" accept=".apk,.zip,.xapk,.apks" hidden>
+      <input type="file" id="pickDir" webkitdirectory directory multiple hidden>
+      <input type="file" id="pickFiles" multiple hidden>
+    </div>
+    <div id="startMsg" role="status"></div>
+    <div class="btns" id="startBack" hidden><button class="btn" id="backToGame">Back to the story</button></div>
+    <p class="fine">Everything stays in this browser: the files are kept in its storage so the story reopens without dropping them again.</p>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <div class="phone">
+    <header>
+      <div class="avatar" id="hdrAvatar" hidden></div>
+      <div class="who"><div class="title" id="hdrTitle">Story</div><div class="status" id="hdrStatus"></div></div>
+      <button class="iconbtn" id="menuBtn" aria-label="Menu" title="Menu">
+        <svg viewBox="0 0 24 24"><path d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.3 7.3 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.4l-.4 2.7a7.6 7.6 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .3.2.5.5.5h4c.3 0 .5-.2.5-.4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
+      </button>
+    </header>
+    <div id="scroll"><div id="chat"></div><div id="live"></div></div>
+    <div id="dock"></div>
+  </div>
+</div>
+
+<div class="overlay" id="menu" hidden><div class="sheet" id="sheet" role="dialog" aria-label="Menu"></div></div>
+<div class="overlay" id="modalWrap" hidden><div class="modal" role="alertdialog"><p id="modalText"></p><div class="btns" id="modalBtns"></div></div></div>
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+(function () {
+'use strict';
+
+/* ======================================================================
+   Small helpers
+   ====================================================================== */
+const $ = (s) => document.querySelector(s);
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+const stripBom = (t) => (t.charCodeAt(0) === 0xFEFF ? t.slice(1) : t);
+const baseName = (p) => p.split(/[\\/]/).pop();
+const extOf = (n) => { const m = /\.([^./\\]+)$/.exec(n); return m ? m[1].toLowerCase() : ''; };
+const stemOf = (n) => baseName(n).replace(/\.[^.]+$/, '');
+function fnv(str, h) {
+  h = h == null ? 0x811c9dc5 : h;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h >>> 0;
+}
+function prettify(id) {
+  const s = String(id).replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : String(id);
+}
+const oneLine = (s) => String(s).replace(/\s*\n\s*/g, ' ');
+const MIME = { mp3: 'audio/mpeg', ogg: 'audio/ogg', oga: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav',
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif',
+  ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2', json: 'application/json', js: 'text/javascript' };
+const AUDIO = ['mp3', 'ogg', 'oga', 'm4a', 'aac', 'wav'];
+const IMAGE = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
+const FONT = ['ttf', 'otf', 'woff', 'woff2'];
+const ARCHIVE = ['apk', 'zip', 'xapk', 'apks', 'obb'];
+
+/* Native names of languages, for the language menu (codes as used in file names). */
+const LANG_NAMES = { en: 'English', de: 'Deutsch', fr: 'Français', es: 'Español', it: 'Italiano', pt: 'Português', br: 'Português (Brasil)',
+  nl: 'Nederlands', sv: 'Svenska', da: 'Dansk', no: 'Norsk', nb: 'Norsk', fi: 'Suomi', pl: 'Polski', cs: 'Čeština', sk: 'Slovenčina',
+  hu: 'Magyar', ro: 'Română', tr: 'Türkçe', el: 'Ελληνικά', ru: 'Русский', uk: 'Українська', ar: 'العربية', he: 'עברית',
+  hi: 'हिन्दी', th: 'ไทย', vi: 'Tiếng Việt', id: 'Bahasa Indonesia', ms: 'Bahasa Melayu', ja: '日本語', jp: '日本語',
+  ko: '한국어', kr: '한국어', zh: '中文', cn: '中文', tw: '中文 (繁體)', ca: 'Català', bg: 'Български', hr: 'Hrvatski' };
+const LANG_ALIAS = { cn: 'zh', jp: 'ja', kr: 'ko', tw: 'zh', br: 'pt', nb: 'no' };
+
+/* ======================================================================
+   Toasts and modal
+   ====================================================================== */
+function toast(msg, info) {
+  const t = el('div', 'toast' + (info ? ' info' : ''), msg);
+  $('#toasts').appendChild(t);
+  setTimeout(() => t.remove(), info ? 3500 : 7000);
+  t.addEventListener('click', () => t.remove());
+}
+function ask(text, buttons) {
+  // buttons: [{label, value, cls}]; resolves with the value of the button pressed
+  return new Promise((resolve) => {
+    $('#modalText').textContent = text;
+    const box = $('#modalBtns'); box.textContent = '';
+    for (const b of buttons) {
+      const btn = el('button', 'btn ' + (b.cls || ''), b.label);
+      btn.addEventListener('click', () => { $('#modalWrap').hidden = true; resolve(b.value); });
+      box.appendChild(btn);
+    }
+    $('#modalWrap').hidden = false;
+  });
+}
+function confirmBox(text, yes, no, danger) {
+  return ask(text, [{ label: no || S('dialog_no') || S('dialog_cancel') || 'Cancel', value: false },
+    { label: yes || S('dialog_yes') || S('dialog_ok') || 'OK', value: true, cls: danger ? 'danger' : 'primary' }]);
+}
+
+/* ======================================================================
+   ZIP reading (central directory; stored and deflated entries)
+   ====================================================================== */
+async function readBytes(blob, start, len) { return new Uint8Array(await blob.slice(start, start + len).arrayBuffer()); }
+
+async function listZip(blob) {
+  const size = blob.size;
+  const tailLen = Math.min(size, 65557);
+  const tail = await readBytes(blob, size - tailLen, tailLen);
+  const dv = new DataView(tail.buffer);
+  let p = -1;
+  for (let i = tailLen - 22; i >= 0; i--) { if (dv.getUint32(i, true) === 0x06054b50) { p = i; break; } }
+  if (p < 0) throw new Error('not a zip archive');
+  let count = dv.getUint16(p + 10, true), cdSize = dv.getUint32(p + 12, true), cdOff = dv.getUint32(p + 16, true);
+  if (cdOff === 0xFFFFFFFF || cdSize === 0xFFFFFFFF || count === 0xFFFF) {
+    const locAt = size - tailLen + p - 20;
+    if (locAt >= 0) {
+      const loc = new DataView((await readBytes(blob, locAt, 20)).buffer);
+      if (loc.getUint32(0, true) === 0x07064b50) {
+        const z64 = Number(loc.getBigUint64(8, true));
+        const z = new DataView((await readBytes(blob, z64, 56)).buffer);
+        if (z.getUint32(0, true) === 0x06064b50) {
+          cdSize = Number(z.getBigUint64(40, true)); cdOff = Number(z.getBigUint64(48, true));
+        }
+      }
+    }
+  }
+  const cd = await readBytes(blob, cdOff, cdSize);
+  const c = new DataView(cd.buffer);
+  const td = new TextDecoder('utf-8');
+  const out = [];
+  let q = 0;
+  while (q + 46 <= cd.length && c.getUint32(q, true) === 0x02014b50) {
+    const flags = c.getUint16(q + 8, true), method = c.getUint16(q + 10, true);
+    let comp = c.getUint32(q + 20, true), uncomp = c.getUint32(q + 24, true);
+    const nl = c.getUint16(q + 28, true), xl = c.getUint16(q + 30, true), cl = c.getUint16(q + 32, true);
+    let off = c.getUint32(q + 42, true);
+    const name = td.decode(cd.subarray(q + 46, q + 46 + nl));
+    let x = q + 46 + nl; const xe = x + xl;
+    while (x + 4 <= xe) {
+      const id = c.getUint16(x, true), sz = c.getUint16(x + 2, true);
+      if (id === 1) {
+        let y = x + 4;
+        if (uncomp === 0xFFFFFFFF) { uncomp = Number(c.getBigUint64(y, true)); y += 8; }
+        if (comp === 0xFFFFFFFF) { comp = Number(c.getBigUint64(y, true)); y += 8; }
+        if (off === 0xFFFFFFFF) { off = Number(c.getBigUint64(y, true)); y += 8; }
+      }
+      x += 4 + sz;
+    }
+    if (!name.endsWith('/') && !(flags & 1)) out.push({ name, method, comp, uncomp, off, zip: blob });
+    q = xe + cl;
+  }
+  return out;
+}
+
+async function extractZip(entry) {
+  const h = new DataView((await readBytes(entry.zip, entry.off, 30)).buffer);
+  if (h.getUint32(0, true) !== 0x04034b50) throw new Error('damaged archive entry: ' + entry.name);
+  const start = entry.off + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+  const raw = entry.zip.slice(start, start + entry.comp);
+  const type = MIME[extOf(entry.name)] || 'application/octet-stream';
+  if (entry.method === 0) return raw.slice(0, raw.size, type);
+  if (entry.method === 8) {
+    if (typeof DecompressionStream !== 'function') throw new Error('this browser cannot unzip (no DecompressionStream); extract the files and drop them instead');
+    const b = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+    return b.slice(0, b.size, type);
+  }
+  throw new Error('unsupported compression (' + entry.method + ') for ' + entry.name);
+}
+
+/* ======================================================================
+   Gathering the files the user dropped / picked
+   ====================================================================== */
+function classify(lname) {
+  const e = extOf(lname);
+  if (lname === 'engine.js') return 'engine';
+  if (lname === 'styles.json') return 'styles';
+  if (/^(waypoints|categories|strings)_[a-z0-9_\-]+\.json$/.test(lname)) return 'lang';
+  if (AUDIO.includes(e)) return 'audio';
+  if (FONT.includes(e)) return 'font';
+  if (IMAGE.includes(e)) return 'image';
+  if (ARCHIVE.includes(e)) return 'archive';
+  return null;
+}
+
+async function gather(list, progress) {
+  // list: [{file, path}] -> candidates [{name, path, size, cls, get()}]
+  const cands = [];
+  async function addArchive(blob, label, depth) {
+    progress('Reading ' + label + ' …');
+    const entries = await listZip(blob);
+    for (const en of entries) {
+      const bn = baseName(en.name), ln = bn.toLowerCase(), cls = classify(ln);
+      if (!cls) continue;
+      if (cls === 'archive') {
+        if (depth < 2) { try { await addArchive(await extractZip(en), bn, depth + 1); } catch (e) { /* not an archive we can read */ } }
+        continue;
+      }
+      cands.push({ name: ln, path: en.name, size: en.uncomp, cls, get: () => extractZip(en) });
+    }
+  }
+  for (const it of list) {
+    const bn = baseName(it.file.name), ln = bn.toLowerCase(), cls = classify(ln);
+    if (cls === 'archive') {
+      try { await addArchive(it.file, bn, 0); }
+      catch (e) { throw new Error(bn + ': ' + e.message); }
+    } else if (cls) {
+      const f = it.file;
+      cands.push({ name: ln, path: it.path || bn, size: f.size, cls, get: async () => f });
+    }
+  }
+  return cands;
+}
+
+async function selectFiles(cands, progress) {
+  // keep what the player uses; one file per base name (the larger, e.g. the highest-density image)
+  let avatarStems = new Set();
+  const stylesC = cands.filter((c) => c.cls === 'styles').sort((a, b) => b.size - a.size)[0];
+  if (stylesC) {
+    try {
+      const st = JSON.parse(stripBom(await (await stylesC.get()).text()));
+      for (const k in st) if (st[k] && st[k].avatar) avatarStems.add(stemOf(String(st[k].avatar)).toLowerCase());
+    } catch (e) { /* reported later */ }
+  }
+  const byName = new Map();
+  for (const c of cands) {
+    if (c.cls === 'image') {
+      const stem = stemOf(c.name);
+      const keep = /(^|\/)assets\//i.test(c.path) || avatarStems.has(stem) ||
+        /splash|background|^bg|loading|waiting|cursor|avatar|portrait/.test(stem);
+      if (!keep) continue;
+    }
+    const prev = byName.get(c.name);
+    if (!prev || c.size > prev.size) byName.set(c.name, c);
+  }
+  const files = new Map();
+  let n = 0;
+  for (const c of byName.values()) {
+    n++;
+    if (n % 10 === 0) progress('Unpacking ' + n + ' / ' + byName.size + ' …');
+    let blob = await c.get();
+    const type = MIME[extOf(c.name)];
+    if (type && blob.type !== type) blob = blob.slice(0, blob.size, type);
+    files.set(c.name, { name: c.name, path: c.path, blob });
+  }
+  return files;
+}
+
+function validate(files) {
+  const missing = [];
+  if (!files.has('engine.js')) missing.push('engine.js: the story engine script (in an Android package: assets/engine.js)');
+  const wl = [];
+  for (const n of files.keys()) { const m = /^waypoints_(.+)\.json$/.exec(n); if (m) wl.push(m[1]); }
+  wl.sort();
+  if (!wl.length) missing.push('waypoints_XX.json: the story itself, one file per language XX');
+  const langs = wl.filter((l) => files.has('categories_' + l + '.json'));
+  if (wl.length && !langs.length) missing.push('categories_XX.json: the choices, for ' + wl.map((l) => 'categories_' + l + '.json').join(', '));
+  const partial = wl.filter((l) => !langs.includes(l));
+  return { missing, langs, partial };
+}
+
+async function filesFromDataTransfer(dt) {
+  const out = [];
+  const items = Array.from(dt.items || []);
+  const entries = items.map((it) => (it.kind === 'file' && it.webkitGetAsEntry ? it.webkitGetAsEntry() : null)).filter(Boolean);
+  if (entries.length) {
+    const walk = async (entry, path) => {
+      if (entry.isFile) {
+        const f = await new Promise((res, rej) => entry.file(res, rej));
+        out.push({ file: f, path: path + f.name });
+      } else if (entry.isDirectory) {
+        const r = entry.createReader();
+        for (;;) {
+          const batch = await new Promise((res, rej) => r.readEntries(res, rej));
+          if (!batch.length) break;
+          for (const e of batch) await walk(e, path + entry.name + '/');
+        }
+      }
+    };
+    for (const e of entries) await walk(e, '');
+  } else {
+    for (const f of Array.from(dt.files || [])) out.push({ file: f, path: f.name });
+  }
+  return out;
+}
+
+/* ======================================================================
+   Storage: files in IndexedDB, progress and settings in localStorage
+   ====================================================================== */
+const DB_NAME = 'story-player', LS = 'story-player:';
+function openDb() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error('IndexedDB unavailable')); return; }
+    let r;
+    try { r = indexedDB.open(DB_NAME, 1); } catch (e) { reject(e); return; }
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      if (!db.objectStoreNames.contains('files')) db.createObjectStore('files');
+      if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+    };
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error || new Error('IndexedDB error'));
+    r.onblocked = () => reject(new Error('IndexedDB blocked'));
+  });
+}
+async function dbRun(store, mode, fn) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    let out;
+    const tx = db.transaction(store, mode);
+    const req = fn(tx.objectStore(store));
+    if (req) req.onsuccess = () => { out = req.result; };
+    tx.oncomplete = () => { db.close(); resolve(out); };
+    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error('IndexedDB transaction failed')); };
+  });
+}
+async function storeFiles(files) {
+  await dbRun('files', 'readwrite', (st) => {
+    st.clear();
+    for (const f of files.values()) st.put({ name: f.name, path: f.path, blob: f.blob }, f.name);
+  });
+}
+async function loadStoredFiles() {
+  const all = await dbRun('files', 'readonly', (st) => st.getAll());
+  const files = new Map();
+  for (const f of all || []) if (f && f.name && f.blob) files.set(f.name, f);
+  return files;
+}
+const kvGet = (k) => dbRun('kv', 'readonly', (st) => st.get(k));
+const kvSet = (k, v) => dbRun('kv', 'readwrite', (st) => { st.put(v, k); });
+const kvDel = (k) => dbRun('kv', 'readwrite', (st) => { st.delete(k); });
+
+function lsGet(k) { try { return localStorage.getItem(LS + k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(LS + k, v); return true; } catch (e) { return false; } }
+function lsDel(k) { try { localStorage.removeItem(LS + k); } catch (e) { /* ignore */ } }
+
+const prefs = Object.assign({ music: true, sound: true, lang: {} }, (() => { try { return JSON.parse(lsGet('prefs') || '{}'); } catch (e) { return {}; } })());
+const savePrefs = () => lsSet('prefs', JSON.stringify(prefs));
+
+/* ======================================================================
+   State
+   ====================================================================== */
+const G = {
+  files: null, langs: [], lang: null, gameId: null, engineHash: null,
+  styles: {}, roles: {}, strings: {},
+  urls: [], images: new Map(), audio: [], sfx: {}, cursorFrames: [],
+  shown: 0, timer: 0, busy: false, started: false, unlocked: false,
+  musicName: undefined, musicFile: null, warnings: [], saveWarned: false, typingTimer: 0,
+};
+let E = null; // the engine instance
+const S = (key) => {
+  const v = G.strings && Object.prototype.hasOwnProperty.call(G.strings, key) ? G.strings[key] : null;
+  return typeof v === 'string' && v.trim() ? v : null;
+};
+
+/* ======================================================================
+   Engine loading (the original engine.js, unmodified)
+   ====================================================================== */
+window.native_logger = {
+  info: function () {},
+  warn: function () { G.warnings.push(Array.prototype.map.call(arguments, String).join(' ').slice(0, 300)); if (G.warnings.length > 40) G.warnings.shift(); },
+  error: function () { G.warnings.push(Array.prototype.map.call(arguments, String).join(' ').slice(0, 300)); if (G.warnings.length > 40) G.warnings.shift(); },
+};
+window.native_requestWaypoint = function (id) {
+  setTimeout(() => toast('The story asked for a part that is not in the loaded files (' + id + '). Try loading the complete game files.'), 0);
+};
+
+function runClassicScript(text) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
+    const s = document.createElement('script');
+    s.src = url;
+    s.onload = () => { URL.revokeObjectURL(url); resolve(); };
+    s.onerror = () => {
+      URL.revokeObjectURL(url);
+      try { (0, eval)(text); resolve(); } catch (e) { reject(e); }
+    };
+    document.head.appendChild(s);
+  });
+}
+
+function newEngine() {
+  window.engine = undefined;
+  if (typeof window.createEngine === 'function') window.createEngine();
+  else if (typeof window.Engine === 'function') window.engine = new window.Engine();
+  if (!window.engine) throw new Error('engine.js did not create an engine (no createEngine() or Engine found)');
+  return window.engine;
+}
+
+function engineCall(what, fn) {
+  try { return fn(); }
+  catch (e) {
+    toast('Engine error while ' + what + ': ' + (e && e.message ? e.message : e));
+    return undefined;
+  }
+}
+const lastWarning = () => (G.warnings.length ? ' (' + G.warnings[G.warnings.length - 1] + ')' : '');
+
+async function readJson(name) {
+  const f = G.files.get(name);
+  if (!f) return null;
+  try { return JSON.parse(stripBom(await f.blob.text())); }
+  catch (e) { throw new Error(name + ' is not valid JSON: ' + e.message); }
+}
+async function loadLangData(lang) {
+  const [w, c, s] = await Promise.all([readJson('waypoints_' + lang + '.json'), readJson('categories_' + lang + '.json'), readJson('strings_' + lang + '.json')]);
+  return { w, c, s: s || {} };
+}
+
+/* ======================================================================
+   Assets: images, fonts, audio
+   ====================================================================== */
+function blobUrl(blob) { const u = URL.createObjectURL(blob); G.urls.push(u); return u; }
+
+async function setupAssets() {
+  for (const u of G.urls) URL.revokeObjectURL(u);
+  G.urls = []; G.images = new Map(); G.audio = []; G.sfx = {}; G.cursorFrames = [];
+  // The old music blob URL is gone: forget the current track so the next syncMusic() reloads it.
+  musicEl.pause(); musicEl.removeAttribute('src'); G.musicName = undefined; G.musicFile = null;
+  const imgs = [];
+  for (const f of G.files.values()) {
+    const e = extOf(f.name);
+    if (IMAGE.includes(e)) imgs.push(f);
+    else if (AUDIO.includes(e)) G.audio.push({ stem: stemOf(f.name), file: f, url: null });
+  }
+  for (const f of imgs) G.images.set(stemOf(f.name), f);
+  // splash / background
+  const bg = [...G.images.keys()].sort().find((k) => /splash/.test(k)) || [...G.images.keys()].sort().find((k) => /^(background|bg)/.test(k));
+  document.documentElement.style.setProperty('--splash', bg ? 'url("' + blobUrl(G.images.get(bg).blob) + '")' : 'none');
+  // waiting cursor frames
+  G.cursorFrames = [...G.images.keys()].filter((k) => /waiting_?cursor/.test(k)).sort().map((k) => blobUrl(G.images.get(k).blob));
+  // sound effects by base name
+  const SFX = {
+    incoming: /incoming|message_?in(?!g)|receive/,
+    outgoing: /outgoing|message_?out|message_?sent|send/,
+    tap: /button_?tap|^tap|tap$|click|button/,
+    menuopen: /menu_?open|open_?menu/,
+    menuclose: /menu_?close|close_?menu/,
+  };
+  for (const a of G.audio) {
+    for (const k in SFX) if (!G.sfx[k] && SFX[k].test(a.stem)) { G.sfx[k] = a; a.sfx = true; }
+  }
+  // fonts
+  await setupFonts();
+}
+
+async function setupFonts() {
+  if (!document.fonts || typeof FontFace !== 'function') return;
+  if (G.fontFaces) for (const f of G.fontFaces) document.fonts.delete(f);
+  G.fontFaces = [];
+  for (const f of G.files.values()) {
+    if (!FONT.includes(extOf(f.name))) continue;
+    const n = f.name;
+    const weight = /black|heavy/.test(n) ? '900' : /extra_?bold|ultra_?bold/.test(n) ? '800' : /semi_?bold|demi/.test(n) ? '600'
+      : /bold/.test(n) ? '700' : /medium/.test(n) ? '500' : /extra_?light|ultra_?light/.test(n) ? '200' : /light/.test(n) ? '300' : /thin|hairline/.test(n) ? '100' : '400';
+    const style = /italic|oblique/.test(n) ? 'italic' : 'normal';
+    try {
+      const ff = new FontFace('StoryFont', await f.blob.arrayBuffer(), { weight, style });
+      await ff.load();
+      document.fonts.add(ff);
+      G.fontFaces.push(ff);
+    } catch (e) { /* unusable font file: fall back to system fonts */ }
+  }
+}
+
+function imageUrl(name) {
+  if (name == null || name === '') return null;
+  const f = G.images.get(stemOf(String(name)).toLowerCase());
+  if (!f) return null;
+  if (!f.url) f.url = blobUrl(f.blob);
+  return f.url;
+}
+function audioUrl(a) { if (!a.url) a.url = blobUrl(a.file.blob); return a.url; }
+
+/* ---------- music & sound ---------- */
+const musicEl = new Audio();
+musicEl.loop = true;
+musicEl.preload = 'auto';
+
+function findMusic(value) {
+  if (value == null) return null;
+  const v = stemOf(String(value).trim()).toLowerCase();
+  if (!v) return null;
+  const cands = G.audio.filter((a) => !a.sfx);
+  const exact = cands.find((a) => a.stem === v) || G.audio.find((a) => a.stem === v);
+  if (exact) return exact;
+  const norm = (s) => s.replace(/^[\d_\-\s]+/, '').replace(/[^a-z0-9À-￿]/g, '');
+  const nv = norm(v);
+  if (!nv) return null;
+  let best = null, bestLen = 0;
+  for (const a of cands) {
+    const na = norm(a.stem);
+    if (!na) continue;
+    if (na.includes(nv) || nv.includes(na)) {
+      const l = Math.min(na.length, nv.length);
+      if (l > bestLen) { best = a; bestLen = l; }
+    }
+  }
+  return best;
+}
+function setMusic(name) {
+  G.musicName = name;
+  const a = name ? findMusic(name) : null;
+  if (!a) { musicEl.pause(); G.musicFile = null; return; }
+  if (G.musicFile !== a) { G.musicFile = a; musicEl.src = audioUrl(a); }
+  if (prefs.music && G.unlocked) { const p = musicEl.play(); if (p) p.catch(() => {}); } else musicEl.pause();
+}
+function playSfx(kind) {
+  const a = G.sfx[kind];
+  if (a) playAudio(a);
+}
+function playSoundByName(name) {
+  const v = stemOf(String(name || '')).toLowerCase();
+  const a = G.audio.find((x) => x.stem === v) || findMusic(name);
+  if (a) playAudio(a);
+}
+function playAudio(a) {
+  if (!prefs.sound || !G.unlocked) return;
+  try { const s = new Audio(audioUrl(a)); s.volume = 0.8; const p = s.play(); if (p) p.catch(() => {}); } catch (e) { /* ignore */ }
+}
+function unlockAudio() {
+  if (G.unlocked) return;
+  G.unlocked = true;
+  if (G.musicFile && prefs.music) { const p = musicEl.play(); if (p) p.catch(() => {}); }
+}
+['pointerdown', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, unlockAudio, { capture: true, passive: true }));
+
+/* ======================================================================
+   Styles (from styles.json, discovered generically)
+   ====================================================================== */
+function parseColor(c) {
+  if (c == null) return null;
+  let s = String(c).trim();
+  if (!/^#?[0-9a-f]{3,8}$/i.test(s)) return null;
+  s = s.replace('#', '');
+  if (s.length === 3 || s.length === 4) s = s.split('').map((x) => x + x).join('');
+  const h = (i) => parseInt(s.slice(i, i + 2), 16);
+  if (s.length === 6) return { r: h(0), g: h(2), b: h(4), a: 1 };
+  if (s.length === 8) return { a: h(0) / 255, r: h(2), g: h(4), b: h(6) }; // Android order: AARRGGBB
+  return null;
+}
+const css = (o) => (o ? 'rgba(' + o.r + ',' + o.g + ',' + o.b + ',' + (o.a == null ? 1 : +o.a.toFixed(3)) + ')' : '');
+function luminance(o) {
+  const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(o.r) + 0.7152 * f(o.g) + 0.0722 * f(o.b);
+}
+const textOn = (o) => (o && luminance(o) > 0.2 ? '#111418' : '#ffffff');
+const truthy = (v) => v === true || v === 1 || v === '1' || v === 'true';
+
+function setupStyles(st) {
+  G.styles = st && typeof st === 'object' && !Array.isArray(st) ? st : {};
+  const keys = Object.keys(G.styles);
+  const find = (...res) => { for (const re of res) { const k = keys.find((x) => re.test(x)); if (k) return k; } return null; };
+  const R = {};
+  R.def = keys.find((k) => G.styles[k] && truthy(G.styles[k].default)) || null;
+  R.choiceBefore = find(/choice.*before|before.*choice/i, /^choices?$/i, /option/i);
+  R.choiceAfter = find(/choice.*after|after.*choice/i, /^player$/i, /^(me|self|you)$/i);
+  R.input = find(/input/i) || R.choiceAfter;
+  R.ending = find(/game.?over/i, /^end(ing)?$/i);
+  R.system = find(/system/i, /narrat/i, /^info/i);
+  G.roles = R;
+  const cb = R.choiceBefore && G.styles[R.choiceBefore];
+  const ac = cb && parseColor(cb['phone-color']);
+  document.documentElement.style.setProperty('--accent', ac ? css(ac) : '#5b8cff');
+  document.documentElement.style.setProperty('--accent-fg', ac ? textOn(ac) : '#fff');
+}
+const styleOf = (k) => (k && G.styles[k]) || {};
+function alignOf(st) {
+  const a = String(st.alignment || st['watch-alignment'] || 'left').toLowerCase();
+  return a === 'right' || a === 'end' ? 'right' : a === 'center' || a === 'centre' || a === 'middle' ? 'center' : 'left';
+}
+function paint(elm, st) {
+  const c = parseColor(st['phone-color']);
+  if (c) { elm.style.background = css(c); elm.style.color = textOn(c); }
+  if (truthy(st.bold)) elm.classList.add('bold');
+  if (truthy(st['upper-case'])) elm.classList.add('upper');
+}
+function makeAvatar(key, st) {
+  const url = imageUrl(st.avatar);
+  if (url) { const img = el('img', 'avatar'); img.src = url; img.alt = ''; return img; }
+  const d = el('div', 'avatar', String(key || '?').charAt(0).toUpperCase());
+  const c = parseColor(st['watch-name-color']) || parseColor(st['phone-color']);
+  if (c) { d.style.background = css(c); d.style.color = textOn(c); }
+  return d;
+}
+
+/* ======================================================================
+   Safe rich text: everything escaped; only <i> <b> <em> <strong> <br> kept
+   ====================================================================== */
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', mdash: '—', ndash: '–' };
+function decodeEntities(s) {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, g) => {
+    if (g[0] === '#') {
+      const n = g[1] === 'x' || g[1] === 'X' ? parseInt(g.slice(2), 16) : parseInt(g.slice(1), 10);
+      try { return String.fromCodePoint(n); } catch (e) { return m; }
+    }
+    const v = ENT[g.toLowerCase()];
+    return v != null ? v : m;
+  });
+}
+function appendRich(parent, text) {
+  text = text == null ? '' : String(text);
+  const stack = [parent];
+  const top = () => stack[stack.length - 1];
+  const addText = (t) => {
+    if (!t) return;
+    const parts = decodeEntities(t).split(/\r?\n/);
+    parts.forEach((p, i) => {
+      if (i) top().appendChild(document.createElement('br'));
+      if (p) top().appendChild(document.createTextNode(p));
+    });
+  };
+  const re = /<\s*(\/?)\s*(i|b|em|strong|br)\s*\/?\s*>/gi;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    addText(text.slice(last, m.index));
+    last = re.lastIndex;
+    const tag = m[2].toLowerCase();
+    if (tag === 'br') top().appendChild(document.createElement('br'));
+    else if (m[1]) {
+      for (let i = stack.length - 1; i > 0; i--) if (stack[i].tagName.toLowerCase() === tag) { stack.length = i; break; }
+    } else {
+      const e = document.createElement(tag);
+      top().appendChild(e);
+      stack.push(e);
+    }
+  }
+  addText(text.slice(last));
+  return parent;
+}
+
+/* ======================================================================
+   Rendering the sequence
+   ====================================================================== */
+const chat = $('#chat'), live = $('#live'), dock = $('#dock'), scroller = $('#scroll');
+
+function typeName(t) { return typeof t === 'number' && window.NodeType ? window.NodeType[t] : t; }
+
+function speakerRow(key, prevKey, opts) {
+  // A chat row for style key `key` (or the default style), returns {row, bubble}
+  const st = styleOf(key);
+  const align = alignOf(st);
+  const row = el('div', 'row ' + align);
+  row.dataset.speaker = (key || '') + '|' + align;
+  if (prevKey === row.dataset.speaker && align !== 'center') row.classList.add('cont');
+  if (align !== 'center' && st.avatar != null && st.avatar !== '' && (imageUrl(st.avatar) || align === 'left')) row.appendChild(makeAvatar(key, st));
+  const col = el('div', 'col');
+  const nameColor = parseColor(st['watch-name-color']);
+  if (key && key !== G.roles.def && nameColor && align !== 'center' && !(opts && opts.noName)) {
+    const nm = el('div', 'name', prettify(key));
+    nm.style.color = css(nameColor);
+    col.appendChild(nm);
+  }
+  const b = el('div', 'bubble');
+  paint(b, st);
+  col.appendChild(b);
+  row.appendChild(col);
+  return { row, bubble: b };
+}
+
+function prevSpeaker(beforeEl) {
+  let p = beforeEl ? beforeEl.previousElementSibling : chat.lastElementChild;
+  while (p && !p.firstElementChild) p = p.previousElementSibling;
+  const r = p && p.firstElementChild;
+  return r && r.dataset ? r.dataset.speaker || '' : '';
+}
+
+function actionFor(node) {
+  const map = E && E.getCategoryMap ? E.getCategoryMap() : null;
+  const cat = map ? map[node.processedValue] : null;
+  if (!cat || !cat.actions) return { cat, action: null };
+  return { cat, action: cat.actions.find((a) => a.identifier === node.input_value) || null };
+}
+
+function makeNode(n, i, isLive, beforeEl) {
+  const w = el('div', 'node');
+  w.dataset.i = i;
+  const type = typeName(n.type);
+  const prev = prevSpeaker(beforeEl);
+  switch (type) {
+    case 'text': {
+      const key = n.styleKey || G.roles.def;
+      const { row, bubble } = speakerRow(key, prev);
+      appendRich(bubble, n.processedValue);
+      w.appendChild(row);
+      break;
+    }
+    case 'choice': {
+      if (n.input_value == null) return w;
+      const { action } = actionFor(n);
+      const text = action ? (action.full || action.title || action.short || action.identifier) : prettify(n.input_value);
+      const { row, bubble } = speakerRow(G.roles.choiceAfter, prev, { noName: true });
+      appendRich(bubble, text);
+      w.appendChild(row);
+      if (E && typeof E.rewindToChoice === 'function' && n.rewindKey) {
+        w.classList.add('picked');
+        w.title = 'Go back to this choice';
+        w.addEventListener('click', () => rewindToChoiceNode(n));
+      }
+      break;
+    }
+    case 'text_input': {
+      if (n.processedValue == null || n.processedValue === '') return w;
+      const { row, bubble } = speakerRow(G.roles.input, prev, { noName: true });
+      appendRich(bubble, n.processedValue);
+      w.appendChild(row);
+      break;
+    }
+    case 'game_over':
+      w.appendChild(makeEndPanel());
+      if (isLive) engineCall('marking the ending', () => E.setGameOver && E.setGameOver(true));
+      if (isLive) persist();
+      break;
+    case 'urllink': {
+      const raw = String(n.processedValue || '');
+      const bar = raw.lastIndexOf('|');
+      let label = bar >= 0 ? raw.slice(0, bar).trim() : raw.trim();
+      let url = bar >= 0 ? raw.slice(bar + 1).trim() : raw.trim();
+      if (!/^https?:\/\//i.test(url) && /^https?:\/\//i.test(label)) { const t = url; url = label; label = t; }
+      const { row, bubble } = speakerRow(G.roles.system, prev, { noName: true });
+      if (/^https?:\/\//i.test(url)) {
+        const a = el('a', null, label || url);
+        a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        bubble.appendChild(a);
+      } else appendRich(bubble, label);
+      w.appendChild(row);
+      break;
+    }
+    case 'image': {
+      const url = imageUrl(n.processedValue);
+      if (!url) return w;
+      const { row, bubble } = speakerRow(n.styleKey || G.roles.def, prev);
+      const img = el('img', 'pic'); img.src = url; img.alt = '';
+      img.addEventListener('load', () => stickToBottom());
+      bubble.style.padding = '4px';
+      bubble.appendChild(img);
+      w.appendChild(row);
+      break;
+    }
+    case 'sound':
+      if (isLive) playSoundByName(n.processedValue);
+      break;
+    default:
+      // delay, waypoint, music_start/music_end (handled by syncMusic), and node types the
+      // engine marks as handled natively (network checks, e-mail sending, placement, ...) show nothing.
+      break;
+  }
+  return w;
+}
+
+function makeEndPanel() {
+  const st = styleOf(G.roles.ending);
+  const box = el('div', 'end');
+  paint(box, st);
+  box.classList.remove('bold');
+  const txt = el('div', 'txt');
+  appendRich(txt, S('dialog_game_over') || 'The end.');
+  box.appendChild(txt);
+  const btns = el('div', 'btns');
+  for (const ch of chapterOptions()) {
+    const b = el('button', 'btn', ch.label);
+    b.addEventListener('click', () => doRewindChapter(ch));
+    btns.appendChild(b);
+  }
+  const r = el('button', 'btn', oneLine(S('story_restart_the_story') || 'Restart the story'));
+  r.addEventListener('click', () => doRestart(true));
+  btns.appendChild(r);
+  box.appendChild(btns);
+  return box;
+}
+
+let stickPending = false;
+function nearBottom() { return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 140; }
+function stickToBottom() { scroller.scrollTop = scroller.scrollHeight; }
+
+function refresh(opts) {
+  opts = opts || {};
+  clearTimeout(G.timer);
+  if (!E) return;
+  let seq;
+  try { seq = E.getSequence(); }
+  catch (e) { toast('Engine error while reading the story: ' + e.message); return; }
+  const wasNear = nearBottom();
+  const now = Date.now();
+  if (opts.full || seq.length < G.shown) { chat.textContent = ''; G.shown = 0; }
+  for (const i of opts.changed || []) {
+    if (i >= G.shown) continue;
+    const old = chat.children[i];
+    if (old) old.replaceWith(makeNode(seq[i], i, false, old));
+  }
+  let k = G.shown;
+  const isLive = G.started && !opts.full;
+  let incoming = false, outgoing = false;
+  while (k < seq.length && !(seq[k].availableTime > now)) {
+    const n = seq[k];
+    chat.appendChild(makeNode(n, k, isLive));
+    if (typeName(n.type) === 'text') {
+      if (alignOf(styleOf(n.styleKey || G.roles.def)) === 'right') outgoing = true; else incoming = true;
+    }
+    k++;
+  }
+  const added = k - G.shown;
+  G.shown = k;
+  if (isLive && added) { if (incoming) playSfx('incoming'); else if (outgoing) playSfx('outgoing'); }
+  syncMusic(seq, k);
+  updateDock(seq, k, now);
+  G.started = true;
+  if (opts.full || wasNear || added) stickToBottom();
+  if (k < seq.length) {
+    const wait = Math.max(30, Math.min(seq[k].availableTime - now + 15, 30000));
+    G.timer = setTimeout(() => refresh(), wait);
+  }
+}
+
+function syncMusic(seq, k) {
+  let found = false, name;
+  for (let i = k - 1; i >= 0; i--) {
+    const t = typeName(seq[i].type);
+    if (t === 'music_start') { name = seq[i].processedValue; found = true; break; }
+    if (t === 'music_end') { name = null; found = true; break; }
+  }
+  if (!found) {
+    const anyMusic = seq.some((n) => { const t = typeName(n.type); return t === 'music_start' || t === 'music_end'; });
+    if (!anyMusic) { try { name = E.getMusic ? E.getMusic() : null; } catch (e) { name = null; } }
+  }
+  name = name || null;
+  if (name !== G.musicName) setMusic(name);
+}
+
+function fmtTime(t) {
+  const d = new Date(t), now = new Date();
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return time;
+  return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ' ' + time;
+}
+
+function busyLine(long) {
+  const keys = Object.keys(G.strings || {});
+  const k = keys.find((x) => /^story_.+_is_busy$/.test(x));
+  if (!k) return null;
+  return (long && S(k + '_long')) || S(k);
+}
+
+function setStatus(text) { $('#hdrStatus').textContent = text || ''; }
+
+function showTyping(key) {
+  const { row, bubble } = speakerRow(key, null, { noName: true });
+  row.classList.add('typing');
+  row.classList.remove('cont');
+  bubble.classList.remove('bold', 'upper');
+  if (G.cursorFrames.length) {
+    const img = el('img'); img.alt = ''; img.src = G.cursorFrames[0];
+    bubble.appendChild(img);
+    let f = 0;
+    G.typingTimer = setInterval(() => { f = (f + 1) % G.cursorFrames.length; img.src = G.cursorFrames[f]; }, 450);
+  } else {
+    for (let i = 0; i < 3; i++) bubble.appendChild(el('span', 'dot'));
+  }
+  live.appendChild(row);
+}
+
+function updateDock(seq, k, now) {
+  clearInterval(G.typingTimer);
+  live.textContent = '';
+  dock.textContent = '';
+  if (k < seq.length) {
+    const next = seq[k];
+    const t = typeName(next.type);
+    const wait = next.availableTime - now;
+    const prevT = k > 0 && seq[k - 1].availableTime != null ? seq[k - 1].availableTime : now;
+    if (t === 'delay') {
+      const gap = next.availableTime - prevT;
+      const line = busyLine(gap >= 3600000);
+      if (line) {
+        const { row, bubble } = speakerRow(G.roles.system, null, { noName: true });
+        row.classList.remove('cont');
+        appendRich(bubble, line);
+        live.appendChild(row);
+      }
+      if (wait >= 60000) live.appendChild(el('div', 'wait', 'Next message at ' + fmtTime(next.availableTime)));
+      setStatus(wait >= 60000 ? (line ? oneLine(line) + ' · ' : 'Busy · ') + 'back at ' + fmtTime(next.availableTime) : (line ? oneLine(line) : 'Busy …'));
+    } else if (wait > 60000) {
+      live.appendChild(el('div', 'wait', 'Next message at ' + fmtTime(next.availableTime)));
+      setStatus('Next message at ' + fmtTime(next.availableTime));
+    } else if (t === 'text' && alignOf(styleOf(next.styleKey || G.roles.def)) !== 'right') {
+      showTyping(next.styleKey || G.roles.def);
+      setStatus('typing …');
+    } else {
+      setStatus('…');
+    }
+    return;
+  }
+  const last = seq[k - 1];
+  if (!last) { setStatus(''); return; }
+  const t = typeName(last.type);
+  if (t === 'choice' && last.input_value == null) { showChoices(last, k - 1); setStatus('waiting for you'); }
+  else if (t === 'text_input' && last.input_value == null) { showInput(last, k - 1); setStatus('waiting for you'); }
+  else if (t === 'game_over') setStatus('the end');
+  else setStatus('');
+}
+
+/* ---------- choices and text input ---------- */
+function showChoices(node, i) {
+  const map = engineCall('reading the choices', () => E.getCategoryMap());
+  const cat = map ? map[node.processedValue] : null;
+  if (!cat || !cat.actions || !cat.actions.length) {
+    dock.appendChild(el('div', 'inputlabel', 'The choices for this point are missing from the loaded files.'));
+    return;
+  }
+  const st = styleOf(G.roles.choiceBefore);
+  for (const a of cat.actions) {
+    const b = el('button', 'choice');
+    paint(b, st);
+    if (truthy(a.destructive)) b.classList.add('destructive');
+    appendRich(b, a.short || a.title || a.full || prettify(a.identifier));
+    b.addEventListener('click', () => pick(node, i, a));
+    dock.appendChild(b);
+  }
+}
+
+function pick(node, i, action) {
+  if (G.busy) return;
+  G.busy = true;
+  playSfx('tap');
+  const ok = engineCall('making the choice', () => E.triggerWaypoint(action.identifier));
+  G.busy = false;
+  if (!ok) { toast('The engine did not accept that choice' + lastWarning()); refresh(); return; }
+  playSfx('outgoing');
+  persist();
+  refresh({ changed: [i] });
+  stickToBottom();
+}
+
+function inputHint(node) {
+  // A prompt from the strings file when one obviously matches the input's target variable
+  const target = String(node.target || '').toLowerCase();
+  const syn = { year: ['year', 'age', 'birth'], email: ['mail'], mail: ['mail'], name: ['name'], age: ['age', 'birth'], number: ['number'], code: ['code'] };
+  let numeric = false, kind = 'text';
+  for (const k of Object.keys(G.strings || {})) {
+    const m = /^dialog_enter_(.+)$/.exec(k);
+    if (!m) continue;
+    const word = m[1].toLowerCase();
+    const words = syn[word] || [word];
+    if (words.some((w) => target.includes(w))) {
+      if (/year|age|number/.test(word)) numeric = true;
+      if (/mail/.test(word)) kind = 'email';
+      return { label: S(k), numeric, kind };
+    }
+  }
+  return { label: null, numeric: /year|age/.test(target), kind: /mail/.test(target) ? 'email' : 'text' };
+}
+
+function showInput(node, i) {
+  const hint = inputHint(node);
+  if (hint.label) dock.appendChild(el('div', 'inputlabel', oneLine(hint.label)));
+  const form = el('form', 'inputrow');
+  const inp = el('input');
+  inp.type = hint.kind === 'email' ? 'email' : 'text';
+  if (hint.numeric) inp.inputMode = 'numeric';
+  inp.placeholder = hint.label ? oneLine(hint.label) : 'Type your answer';
+  inp.autocomplete = 'off';
+  inp.maxLength = 200;
+  const b = el('button', 'choice', oneLine(S('dialog_ok') || 'Send'));
+  b.type = 'submit';
+  paint(b, styleOf(G.roles.choiceBefore));
+  form.appendChild(inp); form.appendChild(b);
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    // The engine stores the answer by evaluating it inside a double-quoted string literal,
+    // so drop characters that would break or alter that literal (quotes, backslashes, line breaks).
+    const v = inp.value.replace(/[\\"\r\n\u2028\u2029]/g, '').trim();
+    if (!v) { inp.focus(); return; }
+    if (!node.waypoint) { toast('This text input has no destination in the story data.'); return; }
+    playSfx('tap');
+    // The engine's triggerWaypoint runs TextInputNode.processInput on the waiting node itself.
+    const ok = engineCall('sending your answer', () => E.triggerWaypoint(node.waypoint, v));
+    if (!ok) { toast('The engine did not accept that answer' + lastWarning()); return; }
+    playSfx('outgoing');
+    persist();
+    refresh({ changed: [i] });
+    stickToBottom();
+  });
+  dock.appendChild(form);
+  setTimeout(() => { try { inp.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 50);
+}
+
+/* ======================================================================
+   Rewind, restart, speed, language
+   ====================================================================== */
+function chapterOptions() {
+  if (!E || typeof E.getChapters !== 'function') return [];
+  let all = [], reached = [];
+  try { all = E.getChapters(false) || []; reached = E.getChapters() || []; } catch (e) { return []; }
+  return reached.map((id) => {
+    const idx = all.indexOf(id);
+    return { id, label: oneLine((idx >= 0 && S('dialog_rewind_option_' + (idx + 1))) || prettify(id)) };
+  });
+}
+
+async function doRewindChapter(ch) {
+  closeMenu();
+  if (!(await confirmBox(S('dialog_rewind_confirmation') || ('Go back to "' + ch.label + '"? Later progress is lost.'), null, null, true))) return;
+  const ok = engineCall('rewinding', () => E.rewindToChapter(ch.id));
+  if (!ok) { toast('Could not rewind to that chapter' + lastWarning()); return; }
+  persist();
+  refresh({ full: true });
+}
+
+async function rewindToChoiceNode(n) {
+  if (!(await confirmBox('Go back to this choice and choose again? Later progress is lost.', null, null, true))) return;
+  const ok = engineCall('rewinding', () => E.rewindToChoice(String(n.input_value) + String(n.rewindKey)));
+  if (!ok) { toast('Could not go back to that choice' + lastWarning()); return; }
+  persist();
+  refresh({ full: true });
+}
+
+async function doRestart(ask) {
+  closeMenu();
+  const q = oneLine(S('story_restart_the_story') || 'Restart the story');
+  if (ask && !(await confirmBox(/[?？][\])]?$/.test(q) ? q : q + '?', null, null, true))) return;
+  const ok = engineCall('restarting', () => E.rewindToBeginning() && E.triggerWaypoint('Start'));
+  if (!ok) { toast('Could not restart the story' + lastWarning()); return; }
+  persist();
+  refresh({ full: true });
+}
+
+function speedNames() {
+  const GS = window.GameSpeed;
+  if (!GS) return [];
+  return Object.keys(GS).filter((k) => isNaN(Number(k))).sort((a, b) => GS[a] - GS[b]);
+}
+function speedLabel(name) {
+  const GS = window.GameSpeed;
+  if (GS && GS[name] === 0) return oneLine(S('hud_turn_fast_mode_off') || 'Normal');
+  if (GS && GS[name] === 1) return oneLine(S('hud_turn_fast_mode_on') || 'Fast');
+  return prettify(name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase());
+}
+function setSpeed(name) {
+  const ok = engineCall('changing speed', () => E.setGameSpeed(name));
+  if (ok === false) { toast('Unknown speed: ' + name); return; }
+  retimePending();
+  persist();
+  refresh();
+}
+// Messages already on their way are brought forward to the new speed (never delayed further).
+function retimePending() {
+  if (typeof E.delayForNode !== 'function' || !window.NodeType) return;
+  engineCall('changing speed', () => {
+    const pd = E.getPlayerData();
+    const seq = pd.sequence || [];
+    const now = Date.now();
+    const first = seq.findIndex((n) => n.availableTime > now);
+    if (first < 0) return;
+    const speed = window.GameSpeed[E.getGameSpeed()];
+    const lang = (pd.settings && pd.settings.language) || G.lang;
+    let t = first > 0 ? seq[first - 1].availableTime : now;
+    let changed = false;
+    for (let i = first; i < seq.length; i++) {
+      const n = seq[i];
+      const d = E.delayForNode({ type: window.NodeType[n.type], processedValue: n.processedValue }, speed, lang);
+      const cand = t + (typeof d === 'number' && isFinite(d) ? d : 0);
+      if (cand < n.availableTime) { n.availableTime = cand; changed = true; }
+      t = n.availableTime;
+    }
+    if (changed) E.setPlayerData(pd);
+  });
+}
+
+async function switchLanguage(code) {
+  if (code === G.lang) return;
+  closeMenu();
+  let d;
+  try { d = await loadLangData(code); } catch (e) { toast(e.message); return; }
+  const pd = engineCall('changing language', () => E.getPlayerData());
+  const hasProgress = pd && pd.simpleSequence && pd.simpleSequence.length;
+  const prevLang = G.lang;
+  G.lang = code;
+  prefs.lang[G.gameId] = code; savePrefs();
+  if (hasProgress) {
+    const ok = engineCall('changing language', () => {
+      E.loadCategories(d.c);
+      E.loadStrings(d.s);
+      return E.changeLanguage(code, d.w);
+    });
+    G.strings = d.s;
+    if (!ok) toast('The engine could not replay the story in the new language' + lastWarning());
+    persist();
+  } else {
+    await bootEngine();
+  }
+  document.documentElement.lang = LANG_ALIAS[code] || code;
+  updateHeader();
+  if (prevLang !== code) refresh({ full: true });
+}
+
+/* ======================================================================
+   Saving progress (engine player data + game data) per game and language
+   ====================================================================== */
+const saveKey = () => 'save:' + G.gameId + ':' + G.lang;
+async function persist() {
+  if (!E) return;
+  let data;
+  try { data = JSON.stringify({ v: 1, t: Date.now(), player: E.getPlayerData(), game: E.getGameData() }); }
+  catch (e) { toast('Could not save progress: ' + e.message); return; }
+  const key = saveKey();
+  if (lsSet(key, data)) return;
+  try { await kvSet(key, data); lsSet(key, '@idb'); }
+  catch (e) { if (!G.saveWarned) { G.saveWarned = true; toast('This browser would not store the progress; it will be lost when the page is closed.'); } }
+}
+async function loadSave() {
+  const key = saveKey();
+  let raw = lsGet(key);
+  if (!raw || raw === '@idb') { try { raw = await kvGet(key); } catch (e) { raw = null; } }
+  if (!raw || typeof raw !== 'string') return null;
+  try { return JSON.parse(raw); } catch (e) { return null; }
+}
+async function clearSaves() {
+  for (const l of G.langs) { lsDel('save:' + G.gameId + ':' + l); try { await kvDel('save:' + G.gameId + ':' + l); } catch (e) { /* ignore */ } }
+}
+
+/* ======================================================================
+   Starting a game
+   ====================================================================== */
+async function bootEngine() {
+  const d = await loadLangData(G.lang);
+  E = newEngine();
+  G.strings = d.s;
+  const ok = engineCall('loading the story', () => E.loadCategories(d.c) !== false && E.loadWaypoints(d.w) !== false && E.loadStrings(d.s) !== false);
+  if (!ok) throw new Error('The engine could not load the story files for language "' + G.lang + '"' + lastWarning());
+  E.setLanguage(G.lang);
+  const save = await loadSave();
+  if (save && save.player) {
+    try { E.setPlayerData(save.player); if (save.game) E.setGameData(save.game); }
+    catch (e) {
+      toast('The saved progress could not be restored and was reset.');
+      E = newEngine();
+      E.loadCategories(d.c); E.loadWaypoints(d.w); E.loadStrings(d.s); E.setLanguage(G.lang);
+    }
+  }
+  let empty = true;
+  try { empty = E.getSequence().length === 0; } catch (e) { empty = true; }
+  if (empty) {
+    const started = engineCall('starting the story', () => E.triggerWaypoint('Start'));
+    if (!started) toast('The story did not start' + lastWarning());
+    await persist();
+  }
+  G.shown = 0;
+  G.started = false;
+}
+
+function pickLanguage() {
+  const saved = prefs.lang[G.gameId];
+  if (saved && G.langs.includes(saved)) return saved;
+  const norm = (c) => (LANG_ALIAS[c] || c).toLowerCase();
+  for (const nl of navigator.languages || [navigator.language || 'en']) {
+    const want = String(nl).toLowerCase().split('-')[0];
+    const hit = G.langs.find((l) => norm(l) === want);
+    if (hit) return hit;
+  }
+  return G.langs.includes('en') ? 'en' : G.langs[0];
+}
+
+function updateHeader() {
+  const def = G.roles.def;
+  $('#hdrTitle').textContent = def ? prettify(def) : 'Story';
+  const av = $('#hdrAvatar');
+  av.textContent = '';
+  if (def) {
+    const a = makeAvatar(def, styleOf(def));
+    av.replaceWith(a);
+    a.id = 'hdrAvatar';
+  } else av.hidden = true;
+}
+
+async function startGame(files, stored) {
+  const { missing, langs, partial } = validate(files);
+  if (missing.length) throw new Error('Some required files are missing:\n• ' + missing.join('\n• '));
+  G.files = files;
+  G.langs = langs;
+  const engineText = stripBom(await files.get('engine.js').blob.text());
+  let stylesText = '';
+  if (files.has('styles.json')) stylesText = stripBom(await files.get('styles.json').blob.text());
+  let h = fnv(engineText); h = fnv(stylesText, h);
+  for (const l of langs) h = fnv(l + ':' + files.get('waypoints_' + l + '.json').blob.size, h);
+  G.gameId = h.toString(36);
+  let styles = {};
+  if (stylesText) { try { styles = JSON.parse(stylesText); } catch (e) { toast('styles.json is not valid JSON; using plain styles.'); } }
+  setupStyles(styles);
+  await setupAssets();
+  const eh = fnv(engineText).toString(36);
+  if (G.engineHash !== eh) {
+    window.createEngine = undefined;
+    await runClassicScript(engineText);
+    if (typeof window.createEngine !== 'function' && typeof window.Engine !== 'function') throw new Error('engine.js ran but did not define createEngine()');
+    G.engineHash = eh;
+  }
+  G.lang = pickLanguage();
+  document.documentElement.lang = LANG_ALIAS[G.lang] || G.lang;
+  clearTimeout(G.timer);
+  await bootEngine();
+  updateHeader();
+  $('#start').hidden = true;
+  $('#app').hidden = false;
+  refresh({ full: true });
+  if (partial.length) toast('Skipped languages without a categories file: ' + partial.join(', '), true);
+  if (!stored) {
+    try { await storeFiles(files); }
+    catch (e) {
+      // A failed put aborts the whole transaction (including clear()), so clear separately;
+      // otherwise the previous game's files would quietly come back on the next visit.
+      try { await dbRun('files', 'readwrite', (st) => { st.clear(); }); } catch (e2) { /* ignore */ }
+      toast('The files could not be kept in this browser\'s storage; you will need to drop them again next time.', true); }
+  }
+}
+
+/* ======================================================================
+   Start screen
+   ====================================================================== */
+function startMsg(text, err) { const m = $('#startMsg'); m.textContent = text || ''; m.classList.toggle('err', !!err); }
+function showStart(msg, err) {
+  closeMenu();
+  clearTimeout(G.timer); // pause the chat while the start screen is open; "Back to the story" resumes it
+  $('#app').hidden = true;
+  $('#start').hidden = false;
+  $('#startBack').hidden = !E;
+  startMsg(msg, err);
+}
+let loading = false;
+async function handleInput(list) {
+  if (loading) return;
+  if (!list.length) return;
+  loading = true;
+  startMsg('Reading files …');
+  try {
+    const cands = await gather(list, (t) => startMsg(t));
+    if (!cands.length) throw new Error('None of these files belong to a story game. Drop the .apk/.zip, or the folder with engine.js and the waypoints/categories JSON files.');
+    const files = await selectFiles(cands, (t) => startMsg(t));
+    const v = validate(files);
+    if (v.missing.length) throw new Error('Some required files are missing:\n• ' + v.missing.join('\n• '));
+    musicEl.pause();
+    startMsg('Starting …');
+    await startGame(files, false);
+    startMsg('');
+  } catch (e) {
+    startMsg(e && e.message ? e.message : String(e), true);
+  } finally {
+    loading = false;
+  }
+}
+
+function bindStart() {
+  const drop = $('#drop');
+  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    const list = await filesFromDataTransfer(e.dataTransfer);
+    handleInput(list);
+  });
+  // a drop anywhere else on the start screen should not navigate away
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => { if (!drop.contains(e.target)) e.preventDefault(); });
+  for (const id of ['pickArchive', 'pickDir', 'pickFiles']) {
+    const inp = $('#' + id);
+    inp.addEventListener('change', () => {
+      const list = Array.from(inp.files || []).map((f) => ({ file: f, path: f.webkitRelativePath || f.name }));
+      inp.value = '';
+      handleInput(list);
+    });
+  }
+  $('#backToGame').addEventListener('click', () => { if (E) { $('#start').hidden = true; $('#app').hidden = false; refresh(); } });
+}
+
+/* ======================================================================
+   Menu
+   ====================================================================== */
+function closeMenu() {
+  if (!$('#menu').hidden) { $('#menu').hidden = true; playSfx('menuclose'); }
+}
+function openMenu() {
+  const sh = $('#sheet');
+  sh.textContent = '';
+  const section = (title) => sh.appendChild(el('h2', null, oneLine(title)));
+
+  // speed
+  const speeds = speedNames();
+  if (speeds.length) {
+    section('Speed');
+    const seg = el('div', 'seg');
+    let cur = null;
+    try { cur = E.getGameSpeed(); } catch (e) { /* ignore */ }
+    for (const s of speeds) {
+      const b = el('button', 'btn' + (s === cur ? ' on' : ''), speedLabel(s));
+      b.dataset.speed = s;
+      b.addEventListener('click', () => { setSpeed(s); openMenu(); });
+      seg.appendChild(b);
+    }
+    sh.appendChild(seg);
+  }
+
+  // rewind
+  section(S('hud_chapter_rewind') || S('hud_rewind_story') || 'Rewind');
+  const list = el('div', 'list');
+  for (const ch of chapterOptions()) {
+    const b = el('button', 'btn', ch.label);
+    b.addEventListener('click', () => doRewindChapter(ch));
+    list.appendChild(b);
+  }
+  const beg = el('button', 'btn', oneLine(S('story_restart_the_story') || 'Back to the beginning'));
+  beg.addEventListener('click', () => doRestart(true));
+  list.appendChild(beg);
+  sh.appendChild(list);
+
+  // language
+  if (G.langs.length > 1) {
+    section(S('hud_change_language') || 'Language');
+    const seg = el('div', 'seg');
+    for (const l of G.langs) {
+      const b = el('button', 'btn' + (l === G.lang ? ' on' : ''), (LANG_NAMES[l] || l.toUpperCase()) + ' (' + l + ')');
+      b.dataset.lang = l;
+      b.addEventListener('click', () => switchLanguage(l));
+      seg.appendChild(b);
+    }
+    sh.appendChild(seg);
+  }
+
+  // audio
+  section('Audio');
+  const aud = el('div', 'seg');
+  const mus = el('button', 'btn' + (prefs.music ? ' on' : ''),
+    oneLine((prefs.music ? S('hud_turn_music_off') : S('hud_turn_music_on')) || ('Music: ' + (prefs.music ? 'on' : 'off'))));
+  mus.addEventListener('click', () => { prefs.music = !prefs.music; savePrefs(); setMusic(G.musicName); openMenu(); });
+  const snd = el('button', 'btn' + (prefs.sound ? ' on' : ''),
+    oneLine((prefs.sound ? S('hud_turn_sound_off') : S('hud_turn_sound_on')) || ('Sound: ' + (prefs.sound ? 'on' : 'off'))));
+  snd.addEventListener('click', () => { prefs.sound = !prefs.sound; savePrefs(); openMenu(); });
+  aud.appendChild(mus); aud.appendChild(snd);
+  sh.appendChild(aud);
+
+  // files and progress
+  section('Game files');
+  const fl = el('div', 'list');
+  const ld = el('button', 'btn', 'Load different files');
+  ld.addEventListener('click', () => showStart('Drop the new game files. The current ones stay until the new ones load.'));
+  const rs = el('button', 'btn danger', 'Reset progress');
+  rs.addEventListener('click', async () => {
+    closeMenu();
+    if (!(await confirmBox('Erase all progress in this story and start again?', 'Reset', null, true))) return;
+    await clearSaves();
+    try { await bootEngine(); } catch (e) { toast(e.message); return; }
+    refresh({ full: true });
+  });
+  fl.appendChild(ld); fl.appendChild(rs);
+  sh.appendChild(fl);
+
+  const close = el('button', 'btn close', oneLine(S('dialog_close') || 'Close'));
+  close.addEventListener('click', closeMenu);
+  sh.appendChild(close);
+  if ($('#menu').hidden) playSfx('menuopen');
+  $('#menu').hidden = false;
+}
+$('#menuBtn').addEventListener('click', openMenu);
+$('#menu').addEventListener('click', (e) => { if (e.target === $('#menu')) closeMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+
+/* ======================================================================
+   Errors, visibility, boot
+   ====================================================================== */
+window.addEventListener('error', (e) => {
+  if (e && e.message) toast('Error: ' + e.message);
+  if (e && e.preventDefault) e.preventDefault();
+});
+window.addEventListener('unhandledrejection', (e) => {
+  toast('Error: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)));
+  e.preventDefault();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && E && $('#start').hidden) refresh(); });
+
+async function boot() {
+  bindStart();
+  let files = null;
+  try { files = await loadStoredFiles(); } catch (e) { files = null; }
+  if (files && files.size) {
+    $('#start').hidden = false;
+    startMsg('Opening the stored game files …');
+    try { await startGame(files, true); return; }
+    catch (e) { showStart(e.message + '\n\nDrop the game files again.', true); return; }
+  }
+  showStart('');
+}
+boot();
+})();
+</script>
+</body>
+</html>

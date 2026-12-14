@@ -5,6 +5,8 @@ A story arrives in a DM with the bot a line at a time, with real pauses
 between lines, some of them minutes or hours long. When it reaches a choice, the
 reader picks what happens next.
 
+To play a game's own files (`engine.js` and its JSON) in a browser instead, open [`web/player.html`](web/player.html); see [`web/README.md`](web/README.md).
+
 ```
 /story               list the stories, or carry on with the one you're in
 /resume, /continue   carry on with the story you're in
