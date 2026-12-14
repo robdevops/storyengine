@@ -197,6 +197,33 @@ codes are `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `pl`, `sv`, `tr`,
 story with a flag for its language, and `/story mystory_de` still starts
 one. Each has its own add-on file, such as `mystory_de.add.twee`.
 
+A game's files can also go in a folder named after the game, with their
+own names, so two games whose files have the same names don't clash:
+
+```
+stories/mygame/
+  StoryData_en.txt
+  StoryData_en.add.twee
+  StoryData_de.txt
+```
+
+- **Ids:** each file is a story, its id the folder's name, `_` and the
+  language its name ends in, as above, in lower case: `mygame_en`,
+  `mygame_de`. A file whose name ends in no language is the story
+  `mygame`, listed apart. Two files with one id, like `a_en.txt` and
+  `b.en.twee`, are one too many: the second by name is left out. A file
+  in the stories folder itself keeps its id over a folder's.
+- **Title:** the `StoryTitle` most of the files have, or, on a tie, the
+  English one's, so they are listed as one story even if a translation
+  has its own; with none, the folder's name.
+- **Add-ons:** beside each file, named after it: `StoryData_en.add.twee`.
+- A `.txt` file with no `::` passage line, like notes or a licence, is
+  ignored.
+- A folder with `waypoints_XX.json` files is a story in that format
+  (below), and its Twee files are ignored.
+- `storyengine check stories/mygame` checks each file with its add-on,
+  and says what it left out.
+
 ## Add-on files
 
 To add to a story without changing its file, put a file beside it with

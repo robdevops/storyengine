@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -34,11 +35,15 @@ type server struct {
 
 	mu      sync.Mutex
 	stories map[string]*story.Story // by id: the file's name without its extension
-	chats   map[string]*chat        // by chat pseudonym
-	timers  map[string]stopper      // each chat's next line, by chat
-	stopped bool                    // no more timers once the session ends
-	asking  map[string]bool         // chats whose typed answer the model is reading
-	asks    sync.WaitGroup          // the model's readings of typed answers under way, their saves included
+	// formerly is the ids of a folder's Twee stories, by the id each
+	// would have as a file in the stories folder itself, for saves made
+	// before it was moved into the folder.
+	formerly map[string][]string
+	chats    map[string]*chat   // by chat pseudonym
+	timers   map[string]stopper // each chat's next line, by chat
+	stopped  bool               // no more timers once the session ends
+	asking   map[string]bool    // chats whose typed answer the model is reading
+	asks     sync.WaitGroup     // the model's readings of typed answers under way, their saves included
 
 	saveMu sync.Mutex // one save at a time, so the last one written is the newest
 }
@@ -106,6 +111,7 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 	}
 	s.srv.Restore(st.Outbox)
 	s.mu.Lock()
+	s.moveSavesLocked()
 	s.pruneAskedLocked()
 	n := 0
 	for id, c := range s.chats {
@@ -129,9 +135,10 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 }
 
 // loadStories reads every .twee, .tw and .txt file in the story
-// directory, and each folder story's variants, with its add-on file if it
-// has one, logging how many problems each has; a story that can't be
-// parsed is left out, as is a second one with the same id.
+// directory, and then each folder story's variants, with its add-on file
+// if it has one, logging how many problems each has; a story that can't
+// be parsed is left out, as is a second one with the same id, so a file
+// beside a folder keeps its id.
 func (s *server) loadStories() {
 	entries, err := os.ReadDir(s.cfg.StoryDir)
 	if err != nil {
@@ -140,12 +147,6 @@ func (s *server) loadStories() {
 	}
 	files := map[string]string{} // the file each id was taken from
 	for _, e := range entries {
-		if e.IsDir() {
-			for _, v := range folderVariants(filepath.Join(s.cfg.StoryDir, e.Name())) {
-				s.loadOne(files, e.Name(), v.id, func() (*story.Story, error) { return readVariant(v) })
-			}
-			continue
-		}
 		ext := filepath.Ext(e.Name())
 		if e.IsDir() || ext != ".twee" && ext != ".txt" && ext != ".tw" || isAddOn(e.Name()) {
 			continue
@@ -154,29 +155,54 @@ func (s *server) loadStories() {
 		path := filepath.Join(s.cfg.StoryDir, e.Name())
 		s.loadOne(files, e.Name(), id, func() (*story.Story, error) { return readStory(path, id) })
 	}
+	top := maps.Clone(files) // the ids of story files here, read or not
+	s.formerly = map[string][]string{}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		vs, notes := scanFolder(filepath.Join(s.cfg.StoryDir, e.Name()))
+		if len(notes) > 0 {
+			s.log.Printf("story folder %q: %d files left out; run storyengine check", e.Name(), len(notes))
+		}
+		var ids []string
+		var sts []*story.Story
+		for _, v := range vs {
+			file := e.Name() + "/" + filepath.Base(v.file())
+			if !s.loadOne(files, file, v.id, func() (*story.Story, error) { return readVariant(v) }) || v.twee == "" {
+				continue
+			}
+			ids, sts = append(ids, v.id), append(sts, s.stories[v.id])
+			if _, here := top[v.old]; v.old != v.id && !here { // a file still here keeps its saves, even if it can't be read
+				s.formerly[v.old] = append(s.formerly[v.old], v.id)
+			}
+		}
+		shareTitle(ids, sts)
+	}
 }
 
 // loadOne adds story id, from file, as read reads it, to s.stories,
-// unless its id is bad or files has it.
-func (s *server) loadOne(files map[string]string, file, id string, read func() (*story.Story, error)) {
+// unless its id is bad or files has it; it is true if it was added.
+func (s *server) loadOne(files map[string]string, file, id string, read func() (*story.Story, error)) bool {
 	if !validStoryID(id) {
 		s.log.Printf("story file %q left out: its name must be letters, digits, -, _ and .", file)
-		return
+		return false
 	}
 	if first, ok := files[id]; ok {
 		s.log.Printf("story file %q left out: %q has the same story id", file, first)
-		return
+		return false
 	}
 	files[id] = file
 	st, err := read()
 	if err != nil {
 		s.log.Printf("story %s left out: it can't be read; run storyengine check", id)
-		return
+		return false
 	}
 	if n := len(story.Check(st)); n > 0 {
 		s.log.Printf("story %s: %d problems; run storyengine check", id, n)
 	}
 	s.stories[id] = st
+	return true
 }
 
 // addOnExt ends an add-on file's name: NAME.add.twee is merged into the

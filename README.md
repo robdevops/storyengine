@@ -113,7 +113,7 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
 2. **Add stories.** Put `.twee`, `.tw` or `.txt` files in the stories
    folder, `addons/story/stories` in signalbot's state directory
    (`/var/lib/private/signalbot` under systemd), or set `STORY_DIR`, with
-   any `NAME.add.twee` beside its story. The folders must belong to the
+   any `NAME.add.twee` beside its story, or a folder for each game (below). The folders must belong to the
    bot's user, or the engine can't start ("server exited" in signalbot's
    log). To try the sample, under systemd:
 
@@ -161,6 +161,54 @@ For a story in several languages, name each file after its language,
 `mystory_en.twee`, `mystory_de.twee` or `mystory.de.twee`, each with the
 same `StoryTitle`: the list shows them as one story.
 
+### A folder for each game
+
+A game's files can keep their own names in a folder named after the
+game, so two games whose files have the same names don't clash. In
+`stories/mygame/`, `Story_en.txt` and `Story_de.txt` are the stories
+`/story mygame_en` and `/story mygame_de`, listed as one, titled with
+their `StoryTitle` (the one most of them have), or the folder's name if
+they have none. Each file's add-on goes beside it, `Story_en.add.twee`.
+The folder's name is the stories' id, so use letters, digits, `-` and
+`_`.
+
+For a game whose Android package keeps its story as Twee, one
+`assets/StoryData_XX.txt` for each language `XX`: copy those files
+unchanged into a folder of their own, and the game's add-ons beside them,
+each named after its file, `StoryData_XX.add.twee`. Under systemd, with
+the package unzipped in `pkg` and the add-ons in `addons`:
+
+```
+D=/var/lib/private/signalbot/addons/story/stories/mygame
+sudo install -D -m 644 -t $D pkg/assets/StoryData_*.txt
+for f in addons/*.add.twee; do sudo install -m 644 "$f" "$D/StoryData_${f##*_}"; done
+sudo chown -R --reference=/var/lib/private/signalbot /var/lib/private/signalbot/addons
+```
+
+(The loop renames an add-on like `addons/mygame_en.add.twee` to
+`StoryData_en.add.twee`; rename them by hand if yours are named
+otherwise.) A `StoryData.txt` with no language, where a package has one,
+is a story of its own, `/story mygame`, listed apart: copy it only if you
+want it. Copy only the story files and add-ons: a `.txt` file with no
+`::` passage line in it, like notes or a licence, is ignored, but any
+other `.txt` there is read as a story. Then `storyengine check
+stories/mygame` checks each language.
+
+**Moving a game into a folder.** If a game's `StoryData_XX.txt` files
+are in the stories folder itself, move them with their add-ons into a
+folder of their own, like `stories/mygame/`. Their ids change, from
+`storydata_en` to `mygame_en`, and saved progress moves with them: when
+the engine starts, each chat's playthrough, endings found and rewinds
+kept under `storydata_en` move to `mygame_en`. Move the files, don't
+copy them: while a `StoryData_en.txt` is still in the stories folder
+itself, its saves stay with it. When another game's
+folder also has a `StoryData_en.txt`, they go to the one whose story has
+every passage they name. Only if both do, or neither, are they left
+under the old id: such a playthrough is stopped, and its endings found
+are counted again only once the file is back where it was. A list of
+stories posted before the move still names the old ids: send `/story`
+for a new one.
+
 A story in the waypoints/categories JSON format is a folder: copy the
 folder, with its `waypoints_XX.json` and `categories_XX.json` for each
 language, and its `strings_XX.json` if it has them, into the stories
@@ -180,7 +228,7 @@ sudo chown -R --reference=/var/lib/private/signalbot /var/lib/private/signalbot/
 `storyengine check stories/garden` checks each language.
 
 To check a story you wrote: `storyengine check mystory.twee`, or a
-folder story's folder.
+folder story's folder, which also says what in it is left out.
 To add passages to a story without changing its file, such as its
 endings, put them in `mystory.add.twee` beside it.
 
