@@ -185,6 +185,9 @@ func (s *Story) read(r io.Reader, file string, title **Passage) error {
 		if cur == nil {
 			continue // anything before the first passage is ignored
 		}
+		if strings.HasPrefix(strings.TrimLeft(line, " \t"), "//") {
+			line = "" // a comment line, as apps reading Twee have it: shown as nothing
+		}
 		if body.Len()+len(line) > maxBody {
 			return fmt.Errorf("line %d: passage %q is over %d KB", n, clip(cur.Name), maxBody>>10)
 		}

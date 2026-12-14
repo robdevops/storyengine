@@ -40,7 +40,8 @@ this repo's Go interpreter (`story/render.go`, `story/expr.go`):
 | File | Needed | Used for |
 | --- | --- | --- |
 | `StoryData_XX.txt` | yes, per language `XX` (or `StoryData.txt` alone) | the story |
-| `strings_XX.xml` | no | interface lines, as Android string resources: busy line, ending text, menu labels |
+| `strings_XX.xml` | no | interface lines, as Android string resources: busy line, ending text, rewind labels, menu labels |
+| `classes.dex` (and `classes2.dex`, …), `resources.arsc` | no | what the app keeps in its code (see App code) |
 
 The audio, font and image files are used as above. When a package holds
 another package (a watch app, say), the outer package's copy of a
@@ -98,24 +99,93 @@ tracks (in an `.apk` they are in `res/raw/`):
 ## Twee games
 
 - The story plays as the Go engine plays it: lines, `<<choice>>` and
-  plain links, `[[delay 2h|…]]` waits, `<<set>>`, `<<if>>`,
-  `<<silently>>`, `visited()`, `either()`, `StoryInit`,
-  `StoryCheckpoints` (rewind points) and `StoryEndings`. Lines wholly in
-  `[brackets]` are shown as system lines in the middle.
+  plain links (two or more make a choice), `[[delay 2h|…]]` waits,
+  `[[either(A, B)]]` (one of them at random), `<<set>>`, `<<if>>` (one
+  left open ends with its passage), `<<silently>>`, `visited()`,
+  `either()`, `null` (read as 0), `StoryInit`, `StoryCheckpoints`
+  (rewind points) and `StoryEndings`. Lines wholly in `[brackets]` are
+  shown as system lines in the middle.
+- A `^` in a link's text splits it: the button shows the part before,
+  and once picked the reply shows the part after, `[[Yes^Yes, I'll
+  go.|Next]]`. In a delay, the part after is the busy line, shown in
+  brackets as a line of the story: `[[delay 2h^Bob is away|Next]]`.
+- Tags: `<br>` breaks the line, `<i>` (or `<em>`) the passage closes is
+  italics, and any other tag it closes is bold. Such a tag, other than
+  an HTML one, names the line's speaker, `<alice>…</alice>`: the line is
+  shown all bold, in the speaker's colour (see App code).
 - Speeds: Normal waits as written, with a short typing pause per line;
   Fast waits a second per minute written (30 seconds at most); Instant
   does not wait. A wait of 30 seconds or more shows the busy line
   (`StoryBusy`, else the strings file's "is busy" line).
-- Music: these games have no `music_start`, so the package's music file
-  (its only file of 500 KB or more that is not a sound effect) loops
-  from the start, under the same music setting and pausing rules.
+- Music: these games have no `music_start`. The app's music table, if
+  its code has one, picks the track (see App code); else the largest
+  music track loops from the start. The music setting and pausing rules
+  are as above.
 - Tap a past reply to choose again; the story is replayed to that point
   with the same random draws. A language change replays the choices made
   in the new language's story.
-- Rewind points the app keeps in its own code (not in `StoryCheckpoints`)
-  are not offered; "Back to the beginning" and tapping a past reply are.
+- An ending offers the rewind points reached, and a restart.
+
+## App code
+
+A Twee game's app keeps some of the game's rules in its compiled code.
+When the package has it (`classes*.dex` with its `resources.arsc`), the
+player reads it once, as the files are loaded, and keeps what it found
+(a small `app-code.json` among the stored files, not the code itself).
+Nothing is looked up by a game's names: each rule is found by the shape
+of the code that holds it, and used only where it fits the story.
+
+- **Music table.** A method that puts constant strings into a map, each
+  with a raw resource id (`const-string`, `const`, `Integer.valueOf`,
+  `put`). The resource table turns each id into its `res/raw` file. The
+  table used is the one most of whose keys are passages. Its first key
+  is the default track. As in the app:
+  - when a passage that is a key is played, its track starts. Playing
+    happens when a choice is made, for everything up to the next choice,
+    so the track changes then, before that passage's lines are due;
+  - the track fades out and the new one in, two seconds each, and loops;
+  - after a rewind, a reload or a language change, the track is the one
+    of the latest passage that is a key, among the lines so far (those
+    still on their way included), else the default.
+  Without a table the largest track loops throughout.
+- **Speakers.** A method whose `packed-switch` cases each return a
+  colour (`"#rrggbb"`), with the fall-through the default colour, and a
+  `String[]` of the same size filled in its class's static initialiser:
+  the speaker names, in case order. A line with a speaker's tag is all
+  bold in that colour, other story lines in the default colour; lines in
+  brackets keep the player's system style. A speaker the code doesn't
+  name gets a colour of the player's own. With speakers found, the
+  pacing is the app's too: a line follows the one before after 1 s, plus
+  4 s per 120 characters of it (three times that in Japanese), plus
+  1 s; a choice 1 s, plus 1 s per whole 30 characters of its question;
+  the first line 2.5 s after a choice; any wait without its own busy
+  line shows the strings file's one. Fast: a second each, waits 3 s.
+  Choice buttons are bold, except in Russian. An ending is a button
+  labelled with the strings file's `display_system_message`, which opens
+  `dialog_game_over`, with `dialog_rewind_story` leading to the rewind
+  points.
+- **Rewind points.** A `String[]` of constant strings filled in the
+  method that also loads `dialog_rewind_option_1`. Its passages are
+  offered once a line from them has been shown, labelled
+  `dialog_rewind_option_N` by their place in that list (`_1` the start,
+  `_2` the list's first). Rewinding keeps the lines up to the point's
+  first choice and asks it again.
+- **Sounds.** Only the `res/raw` sounds the code uses (by id, by an
+  `R.raw` field or by name): the first incoming-message sound by name
+  for a message (a made choice and an ending too), the last, if
+  another, for a new choice, the button tap for a tap, and a
+  sound named for a lost connection, if used, for the busy line. An outgoing sound
+  plays only if the code uses one.
 
 ## Limitations
+
+- App code: only the shapes above are recognised; a game whose app
+  keeps its rules another way gets the player's own rules. The colour of
+  lines in brackets, the header's lights and the app's notifications
+  are not read.
+- Twee: a line starting with `//` is a comment and shows nothing, as
+  in the apps that read Twee, so a line opening with `//italic//` markup
+  is dropped too.
 
 - No notifications: the page has to be open (or reopened) to see new
   messages; waits keep counting while it is closed.

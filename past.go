@@ -190,7 +190,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	// post, which the choice in it still explains.
 	back := "⏪ _Back to here:_ " + chosenLabel(a.Choices, n)
 	if p.Group {
-		back = "⏪ _Back to here:_ {" + c.Sender + "} ➜ " + choice.Text
+		back = "⏪ _Back to here:_ {" + c.Sender + "} ➜ " + choice.Said()
 	}
 	s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: back, ReplyTo: a.Post})
 	p.Due = now.Add(s.pauseFirst(p, s.fastLocked(c.Chat, p)))

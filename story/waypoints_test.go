@@ -386,6 +386,27 @@ func TestWaypointsEscapes(t *testing.T) {
 	}
 }
 
+// A "^" in a choice's text is kept whole, not read as a reply, and a line
+// starting with "//" is shown, not read as a comment.
+func TestWaypointsCaretAndSlashes(t *testing.T) {
+	w := wps{
+		wp("Start", text("// Alice waves."), text("  //Bob too"), choose("odd")),
+		wp("Bob", text("Hi.")),
+	}
+	s := parseWP(t, w, cats(map[string][]string{"odd": {"Yes ^^", "Bob", "^_^", "Bob"}}))
+	same(t, "lines", walk(t, s, Vars{}, 2), []string{
+		"// Alice waves.", "//Bob too", "? Yes \u02c6\u02c6 / \u02c6_\u02c6", "Hi.", "END"})
+	r, err := s.Render(s.Passages[s.Start], Vars{}, Visits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range r.Choices {
+		if c.Reply != "" {
+			t.Errorf("choice %q has reply %q", c.Text, c.Reply)
+		}
+	}
+}
+
 // game_over in a branch ends there; what can't be played is skipped and
 // counted.
 func TestWaypointsEndsAndSkips(t *testing.T) {

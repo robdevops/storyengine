@@ -1370,6 +1370,13 @@ func TestPlainPick(t *testing.T) {
 			t.Errorf("%q: %d, want %d", text, got, want)
 		}
 	}
+	// A choice's reply, the words said on picking it, picks it too.
+	rs := []story.Link{{Text: "Wave", Reply: "Hello, Bob!"}, {Text: "Leave", Reply: "Bye, Alice."}}
+	for text, want := range map[string]int{"hello bob": 1, "Bye, Alice": 2, "leave": 2, "bob": 0} {
+		if got := plainPick(text, rs); got != want {
+			t.Errorf("reply %q: %d, want %d", text, got, want)
+		}
+	}
 }
 
 // TestTypedButtons: where the question has buttons, a typed answer marks

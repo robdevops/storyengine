@@ -195,10 +195,11 @@ func Format(x any) string {
 	return ""
 }
 
-// words maps the word operators to the symbols the parser uses.
+// words maps the word operators to the symbols the parser uses. null
+// reads as 0, the value of a variable never set.
 var words = map[string]string{
 	"is": "==", "eq": "==", "isnot": "!=", "neq": "!=", "gt": ">", "gte": ">=", "lt": "<", "lte": "<=",
-	"and": "and", "or": "or", "not": "not", "true": "true", "false": "false", "to": "to",
+	"and": "and", "or": "or", "not": "not", "true": "true", "false": "false", "null": "false", "to": "to",
 }
 
 // token is one piece of an expression.

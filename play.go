@@ -33,6 +33,7 @@ type play struct {
 	Said    []string      `json:"said,omitempty"`    // the last lines sent, for the model reading a typed answer
 	Loud    bool          `json:"loud,omitempty"`    // a wait just ended: the next post notifies
 	Delay   time.Duration `json:"delay,omitempty"`   // a wait after the lines, before Next
+	OwnBusy bool          `json:"ownBusy,omitempty"` // the lines end with the delay's own busy line: no other is posted
 	Waiting bool          `json:"waiting,omitempty"` // in that wait, until Due
 	Next    string        `json:"next,omitempty"`    // the passage after the lines (and Delay)
 	End     bool          `json:"end,omitempty"`     // the story ends after the lines
@@ -188,7 +189,7 @@ func (s *server) enterLocked(p *play, name string) error {
 		return err
 	}
 	p.Passage, p.Lines, p.Choices, p.Open, p.Ask, p.AskPost = name, r.Lines, r.Choices, false, "", ""
-	p.Delay, p.Waiting, p.Next, p.End = r.Delay, false, r.Next, r.End
+	p.Delay, p.OwnBusy, p.Waiting, p.Next, p.End = r.Delay, r.OwnBusy, false, r.Next, r.End
 	return nil
 }
 
@@ -737,7 +738,7 @@ func (s *server) tick(chat string) {
 			wait = s.scale(min(p.Delay, fastDelay))
 		}
 		p.Waiting, p.Due = true, now.Add(wait)
-		if p.Delay >= minBusy { // the story's own delay, before STORY_SPEED
+		if p.Delay >= minBusy && !p.OwnBusy { // the story's own delay, before STORY_SPEED
 			s.queue(addon.Op{Op: "post", Chat: chat, Text: styled(s.storyBusyLocked(p))})
 		}
 		if !p.Due.Before(p.Active.Add(postWindow)) {
@@ -1153,7 +1154,7 @@ func (s *server) storyLineLocked(p *play, ps *story.Passage, def string) string 
 }
 
 // plainPick is the choice text picks without the model, from 1: its
-// number, or its words, case and punctuation aside; else the one choice
+// number, or its words or its reply's, case and punctuation aside; else the one choice
 // whose words start with or hold text's (of 4 letters or more), or whose
 // words text's hold; 0 if none, or several.
 func plainPick(text string, cs []story.Link) int {
@@ -1166,6 +1167,11 @@ func plainPick(text string, cs []story.Link) int {
 	}
 	for i, c := range cs {
 		if fold(c.Text) == t {
+			return i + 1
+		}
+	}
+	for i, c := range cs {
+		if c.Reply != "" && fold(c.Reply) == t {
 			return i + 1
 		}
 	}
@@ -1576,7 +1582,7 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 	// also says who made it, as /pick's answer does.
 	s.chosenLocked(c.Chat, p, n)
 	if pressed && p.Group {
-		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "{" + c.Sender + "} ➜ " + choice.Text})
+		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "{" + c.Sender + "} ➜ " + choice.Said()})
 	}
 	if err := s.enterLocked(p, choice.Target); err != nil {
 		s.log.Printf("story %s stopped: %s", p.Story, errKind(err))
@@ -1586,7 +1592,7 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 	}
 	p.Due = now.Add(s.pauseFirst(p, s.fastLocked(c.Chat, p)))
 	s.armLocked(c.Chat, p)
-	return choice.Text, ""
+	return choice.Said(), ""
 }
 
 // humanDuration is d in words: "45 seconds", "20 minutes", "3 hours", "2

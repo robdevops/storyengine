@@ -411,3 +411,109 @@ func TestCheckpointsStartLabel(t *testing.T) {
 		}
 	}
 }
+
+// A speaker's paired tag is bold and <i> paired is italics, as an app
+// showing the story as HTML shows them; <i> a passage doesn't close is
+// left as written.
+func TestSpeakerTagsAndItalics(t *testing.T) {
+	s := parse(t, ":: Start\n<alice>Hi, I'm <i>here</i>.</alice>\n<bob>Bob too.</bob>\n:: Other\nan <I>odd</I> one, <em>yes</em>\n:: Lone\nPlain <i> left.\n")
+	want := []string{"**Hi, I'm _here_.**", "**Bob too.**"}
+	if r := render(t, s, "Start", Vars{}); !slices.Equal(r.Lines, want) {
+		t.Errorf("lines %q\nwant %q", r.Lines, want)
+	}
+	if r := render(t, s, "Other", Vars{}); !slices.Equal(r.Lines, []string{"an _odd_ one, _yes_"}) {
+		t.Errorf("lines %q", r.Lines)
+	}
+	if r := render(t, s, "Lone", Vars{}); !slices.Equal(r.Lines, []string{"Plain <i> left."}) {
+		t.Errorf("lines %q", r.Lines)
+	}
+}
+
+// A "^" in a link's text ends what its button shows; the rest is the
+// reply said once it is picked. In a delay's link the rest is its busy
+// line, shown in brackets.
+func TestCaretLinks(t *testing.T) {
+	s := parse(t, `:: Start
+Alice asks.
+[[Yes^Yes, Alice, I will.|A]] | [[No|B]]
+:: A
+Alice is off.
+[[delay 2h^Alice is busy|B]]
+:: B
+Bob waits.
+[[delay 420s|C]]
+:: C
+[[a^b]]
+`)
+	r := render(t, s, "Start", Vars{})
+	if len(r.Choices) != 2 || r.Choices[0].Text != "Yes" || r.Choices[0].Reply != "Yes, Alice, I will." || r.Choices[0].Said() != "Yes, Alice, I will." ||
+		r.Choices[1].Text != "No" || r.Choices[1].Reply != "" || r.Choices[1].Said() != "No" || !slices.Equal(r.Lines, []string{"Alice asks."}) {
+		t.Errorf("choices: %+v", r)
+	}
+	if r := render(t, s, "A", Vars{}); r.Delay != 2*time.Hour || r.Next != "B" || !r.OwnBusy || !slices.Equal(r.Lines, []string{"Alice is off.", "[Alice is busy]"}) {
+		t.Errorf("labelled delay: %+v", r)
+	}
+	if r := render(t, s, "B", Vars{}); r.Delay != 7*time.Minute || r.OwnBusy || !slices.Equal(r.Lines, []string{"Bob waits."}) {
+		t.Errorf("delay: %+v", r)
+	}
+	if r := render(t, s, "C", Vars{}); r.Next != "a^b" {
+		t.Errorf("a link with no text of its own is not cut: %+v", r)
+	}
+	if got := strings.Join(Check(s), "\n"); !strings.Contains(got, `a link to "a^b"`) {
+		t.Errorf("check: %q", got)
+	}
+}
+
+// null is 0, as a variable never set is.
+func TestNull(t *testing.T) {
+	s := parse(t, ":: Start\n<<set $a = 1>><<set $a = null>>Alice has $a.\n<<if $b is null>>Bob has none.<<endif>>\n")
+	if r := render(t, s, "Start", Vars{}); !slices.Equal(r.Lines, []string{"Alice has 0.", "Bob has none."}) {
+		t.Errorf("lines %q", r.Lines)
+	}
+}
+
+// [[either(A, B)]] goes to one of them at random; the checker and
+// Reachable see each.
+func TestEitherLink(t *testing.T) {
+	s := parse(t, ":: Start\nAlice flips a coin.\n[[either(Heads, 'Tails')]]\n:: Heads\nBob wins.\n:: Tails\nAlice wins.\n")
+	got := map[string]bool{}
+	for range 200 {
+		r := render(t, s, "Start", Vars{})
+		got[r.Next] = true
+	}
+	if len(got) != 2 || !got["Heads"] || !got["Tails"] {
+		t.Errorf("went to %v", got)
+	}
+	if c := Check(s); len(c) != 0 {
+		t.Errorf("check: %q", c)
+	}
+	if r := s.Reachable(); !r["Heads"] || !r["Tails"] {
+		t.Errorf("reachable: %v", r)
+	}
+	if c := Check(parse(t, ":: Start\n[[either(Heads, Nowhere)]]\n:: Heads\nend\n")); len(c) != 1 || !strings.Contains(c[0], `"Nowhere"`) {
+		t.Errorf("check: %q", c)
+	}
+}
+
+// An <<if>> with no <<endif>> ends with its passage; the checker reports it.
+func TestOpenIf(t *testing.T) {
+	s := parse(t, ":: Start\n<<if $a is 1>>Alice.<<else>>Bob.\n[[End]]\n:: End\nbye\n")
+	if r := render(t, s, "Start", Vars{"a": 1.0}); !slices.Equal(r.Lines, []string{"Alice."}) || r.Next != "" || !r.End {
+		t.Errorf("a is 1: %+v", r)
+	}
+	if r := render(t, s, "Start", Vars{}); !slices.Equal(r.Lines, []string{"Bob."}) || r.Next != "End" {
+		t.Errorf("a unset: %+v", r)
+	}
+	if got := strings.Join(Check(s), "\n"); !strings.Contains(got, "an <<if>> with no <<endif>>") {
+		t.Errorf("check: %s", got)
+	}
+}
+
+// A line starting "//" is a comment: it shows nothing, and the lines
+// keep their numbers.
+func TestCommentLines(t *testing.T) {
+	s := parse(t, ":: Start\nAlice.\n  // a note for Bob <<set $x = 1>>\nBob, see http://example.com // not a comment\n<<if $x is 1>>set<<endif>>\n")
+	if r := render(t, s, "Start", Vars{}); !slices.Equal(r.Lines, []string{"Alice.", "Bob, see http://example.com // not a comment"}) {
+		t.Errorf("lines %q", r.Lines)
+	}
+}

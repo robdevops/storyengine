@@ -2,6 +2,7 @@ package story
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"regexp"
 	"strconv"
 	"strings"
@@ -13,6 +14,18 @@ type Link struct {
 	Text   string
 	Target string
 	Choice bool // written as <<choice [[…]]>>
+	// Reply is the text after a "^" in the link's text, which Text stops
+	// before: a choice's reply as said once picked, its button showing
+	// Text; or a delay's busy line, "[[delay 2h^Bob is away|Next]]".
+	Reply string `json:"Reply,omitempty"`
+}
+
+// Said is what the reader says on picking l: its Reply, else its Text.
+func (l Link) Said() string {
+	if l.Reply != "" {
+		return l.Reply
+	}
+	return l.Text
 }
 
 // Result is a passage rendered for a playthrough: its lines, in order, and
@@ -24,6 +37,9 @@ type Result struct {
 	Delay   time.Duration // wait this long, then go to Next
 	Next    string        // the passage that follows, at once or after Delay
 	End     bool          // the story ends here
+	// OwnBusy says the delay's link has its own busy line, shown in
+	// square brackets as the last of Lines, so no other is posted.
+	OwnBusy bool
 }
 
 // piece is one part of a passage's body: text, a macro, a link, or
@@ -82,19 +98,64 @@ func split(body string) []piece {
 }
 
 // parseLink reads a link's inside: Target, Text|Target, Text->Target or
-// Target<-Text.
+// Target<-Text. A "^" in a Text written apart from the Target ends it;
+// what follows is the Reply.
 func parseLink(s string) Link {
 	s = strings.TrimSpace(s)
 	if i := strings.LastIndex(s, "|"); i >= 0 {
-		return Link{Text: strings.TrimSpace(s[:i]), Target: strings.TrimSpace(s[i+1:])}
+		return withReply(s[:i], s[i+1:])
 	}
 	if i := strings.LastIndex(s, "->"); i >= 0 {
-		return Link{Text: strings.TrimSpace(s[:i]), Target: strings.TrimSpace(s[i+2:])}
+		return withReply(s[:i], s[i+2:])
 	}
 	if i := strings.Index(s, "<-"); i >= 0 {
-		return Link{Text: strings.TrimSpace(s[i+2:]), Target: strings.TrimSpace(s[:i])}
+		return withReply(s[i+2:], s[:i])
 	}
 	return Link{Text: s, Target: s}
+}
+
+// eitherLink is a link to one of several passages, at random:
+// [[either(Alice, Bob)]].
+var eitherLink = regexp.MustCompile(`^either\((.+)\)$`)
+
+// Targets is the passages l may go to: its Target, or each passage an
+// either( … ) names.
+func (l Link) Targets() []string {
+	m := eitherLink.FindStringSubmatch(l.Target)
+	if m == nil {
+		return []string{l.Target}
+	}
+	var out []string
+	for _, t := range strings.Split(m[1], ",") {
+		if t = strings.Trim(strings.TrimSpace(t), `"'`); t != "" {
+			out = append(out, t)
+		}
+	}
+	if len(out) == 0 {
+		return []string{l.Target}
+	}
+	return out
+}
+
+// chosen is l going to one of its Targets, at random; its Text too, where
+// it was the Target.
+func chosen(l Link) Link {
+	ts := l.Targets()
+	t := ts[rand.IntN(len(ts))]
+	if l.Text == l.Target {
+		l.Text = t
+	}
+	l.Target = t
+	return l
+}
+
+// withReply is the link to target with text, cut at its first "^".
+func withReply(text, target string) Link {
+	l := Link{Text: strings.TrimSpace(text), Target: strings.TrimSpace(target)}
+	if t, r, ok := strings.Cut(l.Text, "^"); ok {
+		l.Text, l.Reply = strings.TrimSpace(t), strings.TrimSpace(r)
+	}
+	return l
 }
 
 // printed is the expression a printing macro shows: <<print e>>, <<= e>>,
@@ -220,9 +281,10 @@ func pairedTags(body string) map[string]bool {
 	return open
 }
 
-// tags shows the tags in text: <br> is a line break, <hr> nothing, a tag
-// paired in the passage bold, "**", and any other is left as written,
-// such as <Bob>.
+// tags shows the tags in text: <br> is a line break, <hr> nothing, <i>
+// or <em> paired in the passage italics, "_", as an app's HTML text shows
+// them, any other tag paired in the passage bold, "**" (a speaker's
+// <alice>…</alice>, say), and any other is left as written: <Bob>.
 func tags(text string, paired map[string]bool) string {
 	return htmlTag.ReplaceAllStringFunc(text, func(t string) string {
 		m := htmlTag.FindStringSubmatch(t)
@@ -231,6 +293,8 @@ func tags(text string, paired map[string]bool) string {
 			return "\n"
 		case name == "hr":
 			return ""
+		case paired[name] && (name == "i" || name == "em"):
+			return "_"
 		case paired[name]:
 			return "**"
 		}
@@ -307,7 +371,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits) (Result, error) {
 			}
 		case "link":
 			if active() {
-				links = append(links, parseLink(pc.text))
+				links = append(links, chosen(parseLink(pc.text)))
 			}
 		case "macro":
 			name, rest := macroName(pc.text)
@@ -376,7 +440,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits) (Result, error) {
 				}
 				for _, m := range macroOrLink.FindAllStringSubmatch(rest, -1) {
 					if m[2] != "" {
-						l := parseLink(m[2])
+						l := chosen(parseLink(m[2]))
 						l.Choice = true
 						links = append(links, l)
 					}
@@ -385,10 +449,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits) (Result, error) {
 			// Other macros are left out: they show nothing here.
 		}
 	}
-	flush()
-	if len(stack) != 1 {
-		return r, malformed("an unbalanced <<if>>", "passage %q: an <<if>> with no <<endif>>", clip(p.Name))
-	}
+	flush() // an <<if>> with no <<endif>> ends with the passage, as an app reads it; the checker reports it
 	var choices, plain []Link
 	for _, l := range links {
 		if l.Choice {
@@ -404,6 +465,10 @@ func (s *Story) render(p *Passage, v Vars, seen Visits) (Result, error) {
 	for _, l := range plain {
 		if d, ok, _ := delayLink(l.Text); ok {
 			r.Delay, r.Next = d, l.Target
+			if l.Reply != "" { // the busy line it shows, in brackets like any
+				r.Lines = append(r.Lines, "["+l.Reply+"]")
+				r.OwnBusy = true
+			}
 			return r, nil
 		}
 	}
@@ -419,20 +484,28 @@ func (s *Story) render(p *Passage, v Vars, seen Visits) (Result, error) {
 }
 
 // scanLinks is every link in body, whatever branch it is in: for the
-// checker and for finding the endings. A <<choice>>'s links are marked.
+// checker and for finding the endings. A <<choice>>'s links are marked;
+// an either( … ) link is one link to each of its passages.
 func scanLinks(body string) []Link {
 	var out []Link
+	add := func(l Link) {
+		for _, t := range l.Targets() {
+			c := l
+			c.Target = t
+			out = append(out, c)
+		}
+	}
 	for _, pc := range split(body) {
 		switch pc.kind {
 		case "link":
-			out = append(out, parseLink(pc.text))
+			add(parseLink(pc.text))
 		case "macro":
 			if name, rest := macroName(pc.text); name == "choice" {
 				for _, m := range macroOrLink.FindAllStringSubmatch(rest, -1) {
 					if m[2] != "" {
 						l := parseLink(m[2])
 						l.Choice = true
-						out = append(out, l)
+						add(l)
 					}
 				}
 			}

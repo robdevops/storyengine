@@ -1087,14 +1087,17 @@ func noControls(t string) string {
 // needsVerbatim reports whether text has anything Twee would read as
 // other than text.
 func needsVerbatim(t string) bool {
-	return strings.ContainsAny(t, "<>[]$|") || strings.HasPrefix(t, "::")
+	return strings.ContainsAny(t, "<>[]$|") || strings.HasPrefix(t, "::") ||
+		strings.HasPrefix(strings.TrimLeft(t, " \t"), "//")
 }
 
 // linkText is a choice's text, safe in a <<choice [[…|…]]>>: its <i>
-// tags left out, and a "]]" or ">>", which would end the link or macro,
-// broken by a space.
+// tags left out, a "]]" or ">>", which would end the link or macro,
+// broken by a space, and a "^", which would cut the text short, made a
+// lookalike.
 func linkText(t string) string {
 	t = italic.ReplaceAllString(noControls(t), "")
+	t = strings.ReplaceAll(t, "^", "\u02c6")
 	for _, s := range []string{"]]", ">>", "[[", "<<"} {
 		t = strings.ReplaceAll(t, s, s[:1]+" "+s[1:])
 	}

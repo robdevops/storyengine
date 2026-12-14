@@ -167,8 +167,10 @@ func checkLink(s *Story, p *Passage, l Link) []string {
 	if l.Target == "" {
 		return []string{fmt.Sprintf("%s: a link with no passage", where(p))}
 	}
-	if s.Passages[l.Target] == nil {
-		out = append(out, fmt.Sprintf("%s: a link to %q, which isn't a passage", where(p), clip(l.Target)))
+	for _, t := range l.Targets() {
+		if s.Passages[t] == nil {
+			out = append(out, fmt.Sprintf("%s: a link to %q, which isn't a passage", where(p), clip(t)))
+		}
 	}
 	if _, _, err := delayLink(l.Text); err != nil {
 		out = append(out, fmt.Sprintf("%s: a link starting \"delay\" that isn't a delay (%v), so an ordinary link", where(p), err))

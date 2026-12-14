@@ -25,6 +25,9 @@
   this repo's Go interpreter (story/render.go, story/expr.go):
     StoryData_XX.txt       the story in Twee, for language XX (StoryData.txt alone: one language)
     strings_XX.xml         interface strings, Android resources format, for language XX (optional)
+    classes*.dex, resources.arsc   the app's compiled code and resource table (optional): read once, at
+                           load, for the music table, speaker colours, rewind points and sounds the
+                           app keeps in its code; kept as a small app-code.json, not as the files
   An .apk / .zip / .xapk holding these is unpacked in the browser.
 -->
 <style>
@@ -142,7 +145,7 @@ header .status { font-size: 12px; color: var(--muted); white-space: nowrap; over
 .list { display: flex; flex-direction: column; gap: 6px; }
 .list .btn { text-align: left; }
 .sheet .close { margin-top: 18px; width: 100%; }
-.modal { width: calc(100% - 32px); max-width: 400px; background: var(--panel); border-radius: 16px; padding: 18px; margin-bottom: 30vh; }
+.modal { width: calc(100% - 32px); max-width: 400px; max-height: 66vh; overflow-y: auto; background: var(--panel); border-radius: 16px; padding: 18px; margin-bottom: 30vh; }
 .modal p { margin: 0 0 14px; line-height: 1.45; white-space: pre-line; }
 .modal .btns { justify-content: flex-end; }
 #toasts { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; flex-direction: column; gap: 6px; width: min(92vw, 460px); pointer-events: none; }
@@ -342,6 +345,7 @@ function classify(lname) {
   if (lname === 'styles.json') return 'styles';
   if (/^(waypoints|categories|strings)_[a-z0-9_\-]+\.json$/.test(lname)) return 'lang';
   if (/^storydata(_[a-z0-9\-]+)?\.txt$/.test(lname) || /^strings_[a-z0-9_\-]+\.xml$/.test(lname)) return 'twee';
+  if (/^classes\d*\.dex$/.test(lname) || lname === 'resources.arsc') return 'code';
   if (AUDIO.includes(e)) return 'audio';
   if (FONT.includes(e)) return 'font';
   if (IMAGE.includes(e)) return 'image';
@@ -350,29 +354,29 @@ function classify(lname) {
 }
 
 async function gather(list, progress) {
-  // list: [{file, path}] -> candidates [{name, path, size, cls, get()}]
+  // list: [{file, path}] -> candidates [{name, path, size, cls, get(), pkg}], pkg naming the archive a file is in
   const cands = [];
-  async function addArchive(blob, label, depth) {
+  async function addArchive(blob, label, depth, pkg) {
     progress('Reading ' + label + ' …');
     const entries = await listZip(blob);
     for (const en of entries) {
       const bn = baseName(en.name), ln = bn.toLowerCase(), cls = classify(ln);
       if (!cls) continue;
       if (cls === 'archive') {
-        if (depth < 2) { try { await addArchive(await extractZip(en), bn, depth + 1); } catch (e) { /* not an archive we can read */ } }
+        if (depth < 2) { try { await addArchive(await extractZip(en), bn, depth + 1, pkg + "/" + en.name); } catch (e) { /* not an archive we can read */ } }
         continue;
       }
-      cands.push({ name: ln, path: en.name, size: en.uncomp, cls, depth: depth + 1, get: () => extractZip(en) });
+      cands.push({ name: ln, path: en.name, size: en.uncomp, cls, depth: depth + 1, pkg, get: () => extractZip(en) });
     }
   }
   for (const it of list) {
     const bn = baseName(it.file.name), ln = bn.toLowerCase(), cls = classify(ln);
     if (cls === 'archive') {
-      try { await addArchive(it.file, bn, 0); }
+      try { await addArchive(it.file, bn, 0, bn); }
       catch (e) { throw new Error(bn + ': ' + e.message); }
     } else if (cls) {
       const f = it.file;
-      cands.push({ name: ln, path: it.path || bn, size: f.size, cls, depth: 0, get: async () => f });
+      cands.push({ name: ln, path: it.path || bn, size: f.size, cls, depth: 0, pkg: '', get: async () => f });
     }
   }
   return cands;
@@ -390,6 +394,7 @@ async function selectFiles(cands, progress) {
   }
   const byName = new Map();
   for (const c of cands) {
+    if (c.cls === 'code') continue; // read below, not kept
     if (c.cls === 'image') {
       const stem = stemOf(c.name);
       const keep = /(^|\/)assets\//i.test(c.path) || avatarStems.has(stem) ||
@@ -410,7 +415,29 @@ async function selectFiles(cands, progress) {
     if (type && blob.type !== type) blob = blob.slice(0, blob.size, type);
     files.set(c.name, { name: c.name, path: c.path, blob });
   }
+  // A Twee game's app keeps some of its rules in its code: read them now, and keep only what was found.
+  if (!files.has('engine.js') && tweeLangs(files).length) {
+    const app = await appCodeOf(cands.filter((c) => c.cls === 'code'), progress);
+    if (app) files.set(APPCODE, { name: APPCODE, path: APPCODE, blob: new Blob([JSON.stringify(app)], { type: 'application/json' }) });
+  }
   return files;
+}
+
+// The app code of the shallowest package with compiled code (a package's own resources.arsc with it).
+const APPCODE = 'app-code.json'; // made here, never a game's own file (classify() keeps no such name)
+async function appCodeOf(code, progress) {
+  const dex = code.filter((c) => c.name !== 'resources.arsc');
+  if (!dex.length) return null;
+  const top = dex.reduce((a, c) => (c.depth < a.depth ? c : a));
+  const mine = code.filter((c) => c.pkg === top.pkg);
+  const arsc = mine.find((c) => c.name === 'resources.arsc');
+  progress('Reading the app\'s code …');
+  try {
+    const bufs = [];
+    for (const c of mine) if (c.name !== 'resources.arsc') bufs.push(await (await c.get()).arrayBuffer());
+    const app = readAppCode(bufs, arsc ? await (await arsc.get()).arrayBuffer() : null);
+    return app.music.length || app.speakers || app.checkpoints.length || app.rawUsed.length ? app : null;
+  } catch (e) { return null; } // unreadable code: the player's own rules apply
 }
 
 // Twee stories by language: storydata_XX.txt, or storydata.txt alone as "default".
@@ -521,7 +548,7 @@ const G = {
   styles: {}, roles: {}, strings: {},
   urls: [], images: new Map(), audio: [], sfx: {}, cursorFrames: [],
   shown: 0, timer: 0, busy: false, started: false, unlocked: false,
-  twee: false, title: null, defaultMusic: undefined,
+  twee: false, title: null, defaultMusic: undefined, app: null, appMusic: null, lostFor: new WeakSet(),
   musicKey: undefined, musicFile: null, musicValues: [], fade: null, warnings: [], saveWarned: false, typingTimer: 0,
 };
 let E = null; // the engine instance
@@ -583,7 +610,7 @@ async function loadLangData(lang) {
   if (G.twee) {
     const xml = G.files.get('strings_' + lang + '.xml') || G.files.get('strings_en.xml');
     const [text, x] = await Promise.all([G.files.get(tweeFile(lang)).blob.text(), xml ? xml.blob.text() : '']);
-    return { w: parseTwee(text), c: null, s: x ? parseStringsXml(x) : {} };
+    return { w: appStory(parseTwee(text), lang), c: null, s: x ? parseStringsXml(x) : {} };
   }
   const [w, c, s] = await Promise.all([readJson('waypoints_' + lang + '.json'), readJson('categories_' + lang + '.json'), readJson('strings_' + lang + '.json')]);
   return { w, c, s: s || {} };
@@ -617,6 +644,7 @@ function tweeCompare(a, b) {
 }
 
 const TWEE_WORDS = { is: '==', eq: '==', isnot: '!=', neq: '!=', gt: '>', gte: '>=', lt: '<', lte: '<=', and: 'and', or: 'or', not: 'not', true: 'true', false: 'false', to: 'to' };
+TWEE_WORDS.null = 'false'; // null reads as 0, the value of a variable never set
 const TWEE_OPS = ['===', '!==', '==', '!=', '>=', '<=', '&&', '||', '+=', '-=', '*=', '/=', '=', '<', '>', '!', '+', '-', '*', '/', '%'];
 const TWEE_OP_ALIAS = { '===': '==', '!==': '!=', '&&': 'and', '||': 'or', '!': 'not' };
 const isWordCh = (c) => /[A-Za-z0-9_]/.test(c);
@@ -848,15 +876,37 @@ function tweeSplit(body) {
   if (at < body.length) text(body.slice(at), false);
   return out;
 }
+// A "^" in a text written apart from the target ends it; what follows is the reply: a choice's
+// words once picked, or a delay's busy line.
 function tweeLink(s) {
   s = s.trim();
+  const withReply = (text, target) => {
+    const l = { text: text.trim(), target: target.trim() };
+    const k = l.text.search(/\^/);
+    if (k >= 0) { l.reply = l.text.slice(k + 1).trim(); l.text = l.text.slice(0, k).trim(); }
+    return l;
+  };
   let i = s.lastIndexOf('|');
-  if (i >= 0) return { text: s.slice(0, i).trim(), target: s.slice(i + 1).trim() };
+  if (i >= 0) return withReply(s.slice(0, i), s.slice(i + 1));
   i = s.lastIndexOf('->');
-  if (i >= 0) return { text: s.slice(0, i).trim(), target: s.slice(i + 2).trim() };
+  if (i >= 0) return withReply(s.slice(0, i), s.slice(i + 2));
   i = s.indexOf('<-');
-  if (i >= 0) return { text: s.slice(i + 2).trim(), target: s.slice(0, i).trim() };
+  if (i >= 0) return withReply(s.slice(i + 2), s.slice(0, i));
   return { text: s, target: s };
+}
+// A link's possible targets: its target, or each passage an either( … ) names, [[either(Alice, Bob)]].
+function tweeTargets(l) {
+  const m = /^either\((.+)\)$/.exec(l.target);
+  if (!m) return [l.target];
+  const out = m[1].split(/,/).map((t) => t.trim().replace(/^[\x22\x27]+|[\x22\x27]+$/g, "")).filter(Boolean);
+  return out.length ? out : [l.target];
+}
+// l going to one of its targets at random (its text too, where it was the target).
+function tweeChosen(l, rand) {
+  const ts = tweeTargets(l), t = ts.length > 1 ? ts[Math.floor(rand() * ts.length) % ts.length] : ts[0]; // no draw for one
+  if (l.text === l.target) l.text = t;
+  l.target = t;
+  return l;
 }
 function tweePrinted(m) {
   m = m.trim();
@@ -903,15 +953,21 @@ function tweePaired(body) {
   for (const m of body.matchAll(TWEE_TAG)) (m[1] ? shut : open).add(m[2].toLowerCase());
   return new Set([...open].filter((n) => shut.has(n)));
 }
-// A passage's tags as the player shows them: <br> a line break, <hr> nothing, a tag the passage
-// both opens and closes bold, any other left as written.
-function tweeTags(text, paired) {
+// A passage's tags as the player shows them: <br> a line break, <hr> nothing, <i> or <em> the
+// passage both opens and closes italics, any other tag it both opens and closes bold (a speaker's
+// <alice>…</alice>), any other left as written. With mark, a speaker tag also leaves \x01name\x02
+// (\x01/name\x02 closing it), which tweeRender takes out as the speaker of the lines it spans.
+const TWEE_HTML = new Set(['b', 'strong', 'i', 'em', 'u', 's', 'small', 'big', 'sub', 'sup', 'span', 'font', 'p', 'div', 'tt', 'code']);
+function tweeTags(text, paired, mark) {
   return text.replace(TWEE_TAG, (t, slash, name) => {
     name = name.toLowerCase();
     if (name === 'br') return '\n';
     if (name === 'hr') return '';
-    if (paired.has(name)) return slash ? '</b>' : '<b>';
-    return t;
+    if (paired.has(name) && (name === 'i' || name === 'em')) return "<" + (slash ? "/" : "") + "i>";
+    if (!paired.has(name)) return t;
+    const sl = slash ? "/" : ""; // a closing tag
+    const speaker = mark && !TWEE_HTML.has(name) ? "\x01" + sl + name + "\x02" : "";
+    return speaker + "<" + sl + "b>";
   });
 }
 function tweeBracketed(t) {
@@ -925,11 +981,12 @@ function tweeBracketed(t) {
 }
 function tweeScanLinks(body) {
   const out = [];
+  const add = (l) => { for (const t of tweeTargets(l)) out.push(Object.assign({}, l, { target: t })); };
   for (const pc of tweeSplit(body)) {
-    if (pc.kind === 'link') out.push(tweeLink(pc.text));
+    if (pc.kind === 'link') add(tweeLink(pc.text));
     else if (pc.kind === 'macro') {
       const [name, rest] = tweeMacroName(pc.text);
-      if (name === 'choice') for (const m of rest.matchAll(/\[\[(.*?)\]\]/g)) out.push(Object.assign(tweeLink(m[1]), { choice: true }));
+      if (name === 'choice') for (const m of rest.matchAll(/\[\[(.*?)\]\]/g)) add(Object.assign(tweeLink(m[1]), { choice: true }));
     }
   }
   return out;
@@ -955,7 +1012,7 @@ function parseTwee(text) {
       s.passages.set(name, cur);
       continue;
     }
-    if (cur) body.push(line);
+    if (cur) body.push(/^[ \t]*\/\//.test(line) ? '' : line); // a comment line, as apps reading Twee have it: shown as nothing
   }
   flush();
   if (titleP) { const l = titleP.body.split('\n').find((x) => x.trim()); if (l) s.title = l.trim(); }
@@ -973,10 +1030,11 @@ function parseTwee(text) {
   return s;
 }
 
-// Renders passage p: { lines, choices } or { lines, delay, next } or { lines, next } or { lines, end }.
+// Renders passage p: { lines, choices } or { lines, delay, next } or { lines, next } or { lines, end },
+// with speakers[i] the speaker tag of lines[i], if any, and ownBusy when the delay's link has its busy line.
 function tweeRender(story, p, e) {
-  const r = { lines: [] };
-  let line = '';
+  const r = { lines: [], speakers: [] };
+  let line = '', spk = null, open = null; // open: the speaker whose tag is open, across lines
   const links = [];
   e.temp = {};
   e.here = p.name;
@@ -985,17 +1043,23 @@ function tweeRender(story, p, e) {
   let silent = 0;
   const active = () => stack[stack.length - 1].on;
   const bad = (what, err) => new Error('Passage "' + p.name.slice(0, 60) + '": ' + what + ': ' + (err ? err.message : ''));
-  const flush = () => { const t = line.trim().replace(/[| \t]+$/, ''); if (t) r.lines.push(t); line = ''; };
+  const flush = () => { const t = line.trim().replace(/[| \t]+$/, ''); if (t) { r.lines.push(t); r.speakers.push(spk); } line = ''; spk = open; };
   for (const pc of tweeSplit(p.body)) {
     if (pc.kind === 'text') {
       if (!active() || silent > 0) continue;
-      let t = tweeTags(pc.text, paired);
+      let t = tweeTags(pc.text, paired, true);
       t = t.replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (m, nm) => (Object.prototype.hasOwnProperty.call(e.vars, nm) ? tweeFormat(e.vars[nm]) : m));
-      t.split('\n').forEach((part, i) => { if (i > 0) flush(); line += part; });
+      t.split('\n').forEach((part, i) => {
+        if (i > 0) flush();
+        line += part.replace(/\x01(\/?)([^\x02]*)\x02/g, (m, close, nm) => {
+          if (close) { if (open === nm) open = null; } else { open = nm; if (!spk) spk = nm; }
+          return '';
+        });
+      });
     } else if (pc.kind === 'verbatim') {
       if (active() && silent === 0) line += pc.text;
     } else if (pc.kind === 'link') {
-      if (active()) links.push(tweeLink(pc.text));
+      if (active()) links.push(tweeChosen(tweeLink(pc.text), e.rand));
     } else {
       const x = tweePrinted(pc.text);
       if (x != null) {
@@ -1044,20 +1108,23 @@ function tweeRender(story, p, e) {
         }
         case 'choice':
           if (!active()) break;
-          for (const m of rest.matchAll(/\[\[(.*?)\]\]/g)) links.push(Object.assign(tweeLink(m[1]), { choice: true }));
+          for (const m of rest.matchAll(/\[\[(.*?)\]\]/g)) links.push(Object.assign(tweeChosen(tweeLink(m[1]), e.rand), { choice: true }));
           break;
         default: break; // other macros show nothing
       }
     }
   }
-  flush();
-  if (stack.length !== 1) throw bad('an <<if>> with no <<endif>>');
+  flush(); // an <<if>> with no <<endif>> ends with the passage, as an app reads it
   if (story.ends.has(p.name)) { r.end = true; return r; }
   const choices = links.filter((l) => l.choice), plain = links.filter((l) => !l.choice);
   if (choices.length) { r.choices = choices; return r; }
   for (const l of plain) {
     const d = tweeDelayLink(l.text);
-    if (d != null) { r.delay = d; r.next = l.target; return r; }
+    if (d != null) {
+      r.delay = d; r.next = l.target;
+      if (l.reply) { r.lines.push("[" + l.reply + "]"); r.speakers.push(null); r.ownBusy = true; } // the busy line it shows
+      return r;
+    }
   }
   if (!plain.length) r.end = true;
   else if (plain.length === 1) r.next = plain[0].target;
@@ -1103,45 +1170,94 @@ function tweeGap(node, speed) {
   }
   return 0;
 }
+// The pacing of the app whose code a game's speakers were read from: node n's wait after the
+// node p before it (rewind markers aside), as the app times its lines. Normal: a line follows the
+// one before after 1 s + 4 s per 120 characters of it (three times that in Japanese) + 1 s; the
+// first line 2.5 s after a choice (1 s at the start); a choice 1 s + 1 s per whole 30 characters of
+// its question; a delay as written; a delay's next line at once. Fast: 1 s each, delays 3 s.
+function tweeAppGap(n, p, speed, lang) {
+  if (speed === 'instant') return 0;
+  const fast = speed === 'fast';
+  const len = (x) => String(x.processedValue || '').length;
+  if (n.type === 'delay') return fast ? 3000 : n.d;
+  if (n.type === 'choice') return fast || !p || p.type !== 'text' ? 1000 : 1000 * (1 + Math.floor(len(p) / 120 * 4));
+  if (!p) return 1000;
+  if (p.type === 'text') return fast ? 1000 : 2000 + len(p) / 120 * 4000 * (lang === 'ja' ? 3 : 1);
+  if (p.type === 'delay') return 0;
+  return fast ? 1000 : 2500;
+}
 
-function newTweeEngine(story) {
+// story: parseTwee's; opts: { musicKeys: passages that start a track (a Set), appPacing, lang }.
+function newTweeEngine(story, opts) {
+  opts = opts || {};
   // st: the saved state. seq: what the player shows; picks: the targets chosen, in order.
   let st = null;
-  const fresh = () => ({ v: 1, seed: (Math.random() * 4294967296) >>> 0, speed: (st && st.speed) || 'normal', picks: [], seq: [], vars: {}, seen: {}, rng: { r: 0 } });
+  const fresh = () => ({ v: 1, seed: (Math.random() * 4294967296) >>> 0, speed: (st && st.speed) || 'normal', picks: [], seq: [], vars: {}, seen: {}, rng: { r: 0 }, music: null });
   st = fresh();
   const env = () => ({ vars: st.vars, seen: st.seen, temp: {}, here: '', rand: tweeRng(st.rng) });
   const lastTime = () => (st.seq.length ? st.seq[st.seq.length - 1].availableTime : Date.now());
   const push = (n, t) => { n.availableTime = t; st.seq.push(n); return t; };
+  // The wait before node n, put at index i of the sequence.
+  const gapAt = (n, i) => {
+    if (!opts.appPacing) return tweeGap(n, st.speed);
+    let k = i - 1;
+    while (k >= 0 && st.seq[k].type === 'waypoint') k--;
+    return n.type === 'waypoint' ? 0 : tweeAppGap(n, k >= 0 ? st.seq[k] : null, st.speed, opts.lang);
+  };
+  // The music as the app picks it on a rewind or reload: the passage of the latest line, scheduled
+  // ones included, that starts a track (a passage's first line names it, and the first node pushed
+  // after it is played marks it too).
+  const scanMusic = () => {
+    if (!opts.musicKeys) return null;
+    for (let i = st.seq.length - 1; i >= 0; i--) {
+      const k = st.seq[i].music || st.seq[i].src;
+      if (k && opts.musicKeys.has(k)) return k;
+    }
+    return null;
+  };
 
   // Plays from passage `name` at time t until a choice or the end; `picks` (for a replay) choose on the way.
   function advance(name, t, picks, times) {
+    let over = false; // an ending shown on the way
+    // a passage that starts a track marks the next node pushed, so a rewind or reload finds it even
+    // when the passage shows no line
+    let mark = null;
+    const put = (n, tm) => { if (mark) { n.music = mark; mark = null; } return push(n, tm); };
     const timeAt = (n) => {
       const i = st.seq.length;
-      const own = t + tweeGap(n, st.speed);
+      const own = t + gapAt(n, i);
       return times && times[i] && times[i].type === n.type ? Math.min(times[i].availableTime, own) : own;
     };
     for (let hops = 0; hops < 5000; hops++) {
       const p = story.passages.get(name);
       if (!p) {
         setTimeout(() => toast('The story links to a passage that is not in the file; the story ends here.'), 0);
-        t = push({ type: 'game_over' }, t);
+        t = put({ type: 'game_over' }, t);
         return;
       }
       // a checkpoint keeps the state it was entered with, to rewind to
-      if (story.checkpoints.some((c) => c.target === name)) t = push({ type: 'waypoint', processedValue: name, picks: st.picks.length, snap: JSON.stringify({ vars: st.vars, seen: st.seen, rng: st.rng }) }, t);
+      if (story.checkpoints.some((c) => c.target === name)) t = put({ type: 'waypoint', processedValue: name, picks: st.picks.length, snap: JSON.stringify({ vars: st.vars, seen: st.seen, rng: st.rng }) }, t);
       st.seen[name] = (st.seen[name] || 0) + 1;
       const r = tweeRender(story, p, env());
-      const ends = !r.choices && r.delay == null && !r.next;
-      for (const l of r.lines) {
-        // a lone end-marker line (the word "game over", written as one word) in a passage that ends is not shown
-        if (ends && /^game_?over$/i.test(l.replace(/<\/?b>/g, '').trim())) continue;
-        const n = { type: 'text', processedValue: l, styleKey: tweeBracketed(l.replace(/<\/?b>/g, '').trim()) ? 'system' : 'story' };
-        t = push(n, timeAt(n));
-      }
+      // as in the app, a passage that starts a track starts it when it is played, before its lines are due
+      if (opts.musicKeys && opts.musicKeys.has(name)) st.music = mark = name;
+      let first = true;
+      r.lines.forEach((l, li) => {
+        // a lone end-marker line (the word "game over", written as one word) is the ending, shown where it
+        // is, as the app shows it; any lines after it follow
+        if (/^game_?over$/i.test(l.replace(/<\/?[bi]>/g, '').trim())) {
+          if (!over) { const g = { type: 'game_over' }; t = put(g, timeAt(g)); over = true; }
+          return;
+        }
+        const n = { type: 'text', processedValue: l, styleKey: tweeBracketed(l.replace(/<\/?[bi]>/g, '').trim()) ? 'system' : 'story' };
+        if (r.speakers[li]) n.speaker = r.speakers[li];
+        if (first) { n.src = name; first = false; } // the passage it comes from, on its first line
+        t = put(n, timeAt(n));
+      });
       if (r.choices) {
         const id = 'c' + st.seq.length;
-        const n = { type: 'choice', processedValue: id, links: r.choices.map((l) => ({ text: l.text, target: l.target })), rewindKey: '@' };
-        t = push(n, t);
+        const n = { type: 'choice', processedValue: id, links: r.choices.map((l) => ({ text: l.text, target: l.target, reply: l.reply })), rewindKey: "@" };
+        t = put(n, timeAt(n));
         if (picks && picks.length) {
           const want = picks.shift();
           let k = n.links.findIndex((l) => l.target === want);
@@ -1156,13 +1272,15 @@ function newTweeEngine(story) {
         return;
       }
       if (r.delay != null) {
-        const n = { type: 'delay', d: r.delay, busy: r.delay >= 30000 };
-        t = push(n, timeAt(n));
+        // the busy line: the link's own (one of the lines), else the story's or strings' one, for a long
+        // wait (with the app's pacing, any wait)
+        const n = { type: 'delay', d: r.delay, busy: !r.ownBusy && (!!opts.appPacing || r.delay >= 30000) };
+        t = put(n, timeAt(n));
         name = r.next;
         continue;
       }
       if (r.next) { name = r.next; continue; }
-      push({ type: 'game_over' }, t);
+      if (!over) { const n = { type: 'game_over' }; put(n, timeAt(n)); }
       return;
     }
     throw new Error('The story loops without stopping (from passage "' + name.slice(0, 60) + '")');
@@ -1182,9 +1300,10 @@ function newTweeEngine(story) {
     getSequence: () => st.seq,
     getCategoryMap() {
       const map = {};
-      for (const n of st.seq) if (n.type === 'choice') map[n.processedValue] = { actions: n.links.map((l, k) => ({ identifier: n.processedValue + ':' + k, short: l.text, full: l.text })) };
+      for (const n of st.seq) if (n.type === 'choice') map[n.processedValue] = { actions: n.links.map((l, k) => ({ identifier: n.processedValue + ":" + k, short: l.text, full: l.reply || l.text })) };
       return map;
     },
+    musicKey: () => st.music,
     triggerWaypoint(id) {
       if (id === 'Start') { if (!st.seq.length) begin([]); return true; }
       const m = /^c(\d+):(\d+)$/.exec(String(id));
@@ -1205,6 +1324,7 @@ function newTweeEngine(story) {
       if (!n || n.type !== 'choice') return false;
       const k = st.seq.slice(0, idx).filter((x) => x.type === 'choice').length;
       replay(st.picks.slice(0, k), st.seq.slice(0, idx + 1));
+      st.music = scanMusic();
       const last = st.seq[st.seq.length - 1];
       return !!last && last.type === 'choice' && last.input_value == null;
     },
@@ -1212,17 +1332,25 @@ function newTweeEngine(story) {
     getChapters(reachedOnly) {
       const all = story.checkpoints.map((c) => c.target);
       if (reachedOnly === false) return all;
+      const now = Date.now();
+      // the app's rewind points: the start, and each one with a line already shown
+      if (story.appCheckpoints) return all.filter((c) => c === story.start || st.seq.some((n) => n.src === c && n.availableTime <= now));
       return all.filter((c) => st.seq.some((n) => n.type === 'waypoint' && n.processedValue === c));
     },
-    chapterLabel(id) { const c = story.checkpoints.find((x) => x.target === id); return c && c.text ? c.text : null; },
+    chapterLabel(id) {
+      const c = story.checkpoints.find((x) => x.target === id);
+      return !c ? null : c.text ? c.text : c.no ? S('dialog_rewind_option_' + c.no) : null;
+    },
     rewindToChapter(id) {
       const i = st.seq.findIndex((n) => n.type === 'waypoint' && n.processedValue === id);
       if (i < 0) return false;
-      const w = st.seq[i], snap = JSON.parse(w.snap);
+      const w = st.seq[i], snap = JSON.parse(w.snap), old = st.seq;
       st.seq = st.seq.slice(0, i);
       st.picks = st.picks.slice(0, w.picks);
       st.vars = snap.vars; st.seen = snap.seen; st.rng = snap.rng;
-      advance(id, Date.now());
+      // the app keeps the lines up to the point's first choice, as they were
+      advance(id, Date.now(), null, story.appCheckpoints ? old : null);
+      st.music = scanMusic();
       return true;
     },
     speedNames: () => TWEE_SPEEDS.slice(),
@@ -1236,7 +1364,7 @@ function newTweeEngine(story) {
       let t = first > 0 ? st.seq[first - 1].availableTime : now;
       for (let i = first; i < st.seq.length; i++) {
         const n = st.seq[i];
-        n.availableTime = Math.min(n.availableTime, t + tweeGap(n, st.speed));
+        n.availableTime = Math.min(n.availableTime, t + gapAt(n, i));
         t = n.availableTime;
       }
     },
@@ -1249,13 +1377,17 @@ function newTweeEngine(story) {
     changeLanguage(code, newStory) {
       const picks = st.picks.slice(), times = st.seq.slice();
       story = newStory;
+      if (newStory.lang) opts.lang = newStory.lang;
       replay(picks, times);
+      st.music = scanMusic();
       return true;
     },
     getPlayerData: () => Object.assign({}, st, { simpleSequence: st.picks }),
     setPlayerData(pd) {
       if (!pd || pd.v !== 1 || !Array.isArray(pd.seq)) throw new Error('not a saved Twee story');
-      st = { v: 1, seed: pd.seed >>> 0, speed: TWEE_SPEEDS.includes(pd.speed) ? pd.speed : 'normal', picks: pd.picks || [], seq: pd.seq, vars: pd.vars || {}, seen: pd.seen || {}, rng: pd.rng || { r: pd.seed >>> 0 } };
+      st = { v: 1, seed: pd.seed >>> 0, speed: TWEE_SPEEDS.includes(pd.speed) ? pd.speed : 'normal', picks: pd.picks || [], seq: pd.seq, vars: pd.vars || {}, seen: pd.seen || {}, rng: pd.rng || { r: pd.seed >>> 0 }, music: null };
+      // a save from before passages marked their track falls back to the one it was playing
+      st.music = scanMusic() || (opts.musicKeys && opts.musicKeys.has(pd.music) ? pd.music : null);
     },
     getGameData: () => ({}),
     setGameData() {},
@@ -1264,6 +1396,327 @@ function newTweeEngine(story) {
     loadCategories() { return true; },
     loadStrings() { return true; },
   };
+}
+
+/* ======================================================================
+   App code: what an Android package's compiled code and resource table say
+   (classes*.dex, resources.arsc). Read only for Twee games, whose app keeps
+   some of the game's rules in its code: which music plays where, the
+   speakers' colours, the rewind points and which sounds it uses. Nothing is
+   looked up by name: each is found by the shape of the code that holds it,
+   and kept only if it fits the story (see appCodeFor).
+   ====================================================================== */
+function uleb(b, p) {
+  let r = 0, s = 0, x;
+  do { x = b[p.i++]; r |= (x & 0x7f) << s; s += 7; } while (x & 0x80 && s < 35);
+  return r >>> 0;
+}
+// Modified UTF-8 (dex strings): each 1-3 byte sequence is one UTF-16 unit.
+function mutf8(b, i) {
+  let out = '';
+  for (;;) {
+    const c = b[i++];
+    if (c === 0 || c === undefined) return out;
+    if (c < 0x80) out += String.fromCharCode(c);
+    else if ((c & 0xe0) === 0xc0) out += String.fromCharCode(((c & 0x1f) << 6) | (b[i++] & 0x3f));
+    else { const c2 = b[i++], c3 = b[i++]; out += String.fromCharCode(((c & 0x0f) << 12) | ((c2 & 0x3f) << 6) | (c3 & 0x3f)); }
+  }
+}
+// Code units per Dalvik instruction, by opcode (payload pseudo-instructions are sized apart).
+const DEX_WIDTH = (() => {
+  const w = new Uint8Array(256).fill(1);
+  const set = (a, b, n) => { for (let i = a; i <= b; i++) w[i] = n; };
+  set(0x02, 0x02, 2); set(0x03, 0x03, 3); set(0x05, 0x05, 2); set(0x06, 0x06, 3); set(0x08, 0x08, 2); set(0x09, 0x09, 3);
+  set(0x13, 0x13, 2); set(0x14, 0x14, 3); set(0x15, 0x16, 2); set(0x17, 0x17, 3); set(0x18, 0x18, 5); set(0x19, 0x1a, 2);
+  set(0x1b, 0x1b, 3); set(0x1c, 0x1c, 2); set(0x1f, 0x20, 2); set(0x22, 0x23, 2); set(0x24, 0x26, 3); set(0x29, 0x29, 2);
+  set(0x2a, 0x2c, 3); set(0x2d, 0x3d, 2); set(0x44, 0x6d, 2); set(0x6e, 0x72, 3); set(0x74, 0x78, 3); set(0x90, 0xaf, 2);
+  set(0xd0, 0xe2, 2); set(0xfa, 0xfb, 4); set(0xfc, 0xfd, 3); set(0xfe, 0xff, 2);
+  return w;
+})();
+
+function readDex(buf) {
+  const b = new Uint8Array(buf), dv = new DataView(buf);
+  if (b.length < 0x70 || String.fromCharCode(b[0], b[1], b[2]) !== 'dex') throw new Error('not a dex file');
+  const u32 = (o) => dv.getUint32(o, true), u16 = (o) => dv.getUint16(o, true);
+  const nStr = u32(0x38), oStr = u32(0x3c), oType = u32(0x44), oField = u32(0x54), nMeth = u32(0x58), oMeth = u32(0x5c);
+  const nClass = u32(0x60), oClass = u32(0x64);
+  const strCache = new Map();
+  const str = (i) => {
+    if (i >= nStr) return '';
+    let s = strCache.get(i);
+    if (s === undefined) { const p = { i: u32(oStr + 4 * i) }; uleb(b, p); s = mutf8(b, p.i); strCache.set(i, s); }
+    return s;
+  };
+  const type = (i) => str(u32(oType + 4 * i));
+  const method = (k) => (k < nMeth ? { cls: type(u16(oMeth + 8 * k)), name: str(u32(oMeth + 8 * k + 4)) } : { cls: '', name: '' });
+  const field = (i) => ({ cls: type(u16(oField + 8 * i)), type: type(u16(oField + 8 * i + 2)), name: str(u32(oField + 8 * i + 4)) });
+  // Each class with code: its methods in class order (direct, then virtual), with their instructions.
+  // (counts are bounded by the file's size, so a damaged one can't run on past its end)
+  function* classes() {
+    for (let c = 0; c < nClass && oClass + 32 * c + 32 <= b.length; c++) {
+      const base = oClass + 32 * c, dataOff = u32(base + 24);
+      if (!dataOff) continue;
+      const p = { i: dataOff };
+      const sf = uleb(b, p), inf = uleb(b, p), dm = uleb(b, p), vm = uleb(b, p);
+      for (let k = 0; k < sf + inf && p.i < b.length; k++) { uleb(b, p); uleb(b, p); }
+      const methods = [];
+      for (const n of [dm, vm]) {
+        let idx = 0;
+        for (let k = 0; k < n && p.i < b.length; k++) {
+          idx += uleb(b, p); uleb(b, p);
+          const code = uleb(b, p);
+          if (code) methods.push({ idx, code });
+        }
+      }
+      yield { name: type(u32(base)), methods };
+    }
+  }
+  // A method's instructions: [{at (code units), op, i (byte offset)}]
+  let spent = 0;
+  function insns(code) {
+    const start = code + 16, size = u32(code + 12), out = [];
+    if (code < 0x70 || start + 2 * size > b.length) throw new Error('a code item past the end of the file');
+    // all the code read, some of it twice, can't be more than the file holds: past that, it's damaged
+    spent += size;
+    if (spent > b.length) throw new Error('more code than the file holds');
+    let at = 0;
+    while (at < size) {
+      const i = start + 2 * at, op = b[i];
+      let n = DEX_WIDTH[op];
+      if (op === 0 && b[i + 1] !== 0) { // payloads
+        const kind = b[i + 1], cnt = u16(i + 2);
+        if (kind === 1) n = cnt * 2 + 4;
+        else if (kind === 2) n = cnt * 4 + 2;
+        else if (kind === 3) n = Math.ceil(cnt * u32(i + 4) / 2) + 4;
+        else n = 1;
+      } else out.push({ at, op, i });
+      at += n;
+    }
+    return { start, list: out };
+  }
+  return { b, dv, u16, u32, str, type, method, field, classes, insns, version: String.fromCharCode(b[4], b[5], b[6]) };
+}
+
+// The constant strings a method's code stores into one new String[] array, by index
+// (const/4|const/16 size; new-array; then const-string + const index + aput-object, in any order).
+function dexStringArrays(dx, code) {
+  const { list } = dx.insns(code);
+  const reg = {}, arrays = [], arrayOf = {};
+  for (const x of list) {
+    const op = x.op, a = dx.b[x.i + 1];
+    if (op === 0x12) reg[a & 15] = { n: (a >> 4) << 28 >> 28 };
+    else if (op === 0x13) reg[a] = { n: dx.dv.getInt16(x.i + 2, true) };
+    else if (op === 0x1a) reg[a] = { s: dx.str(dx.u16(x.i + 2)) };
+    else if (op === 0x1b) reg[a] = { s: dx.str(dx.u32(x.i + 2)) };
+    else if (op === 0x23) { // new-array vA, vB, type
+      const sz = reg[a >> 4];
+      if (dx.type(dx.u16(x.i + 2)) === '[Ljava/lang/String;' && sz && sz.n > 0) { const arr = { size: sz.n, items: [] }; arrays.push(arr); reg[a & 15] = { arr }; }
+      else reg[a & 15] = {};
+    } else if (op === 0x4d) { // aput-object vAA, vBB, vCC
+      const v = reg[a], arr = reg[dx.b[x.i + 2]], ix = reg[dx.b[x.i + 3]];
+      if (v && v.s != null && arr && arr.arr && ix && ix.n != null && ix.n < arr.arr.size) arr.arr.items[ix.n] = v.s;
+    }
+  }
+  return arrays.filter((a) => a.items.length === a.size && a.items.every((s) => typeof s === 'string'));
+}
+
+function readAppCode(dexBufs, arscBuf) {
+  let res = new Map();
+  if (arscBuf) try { res = readArsc(arscBuf); } catch (e) { /* a bad table: no ids resolve, the rest is still read */ }
+  const rawName = (id) => { const r = res.get(id >>> 0); return r && r.type === 'raw' ? r : null; };
+  const out = { v: 1, music: [], speakers: null, checkpoints: [], rawUsed: [] };
+  const used = new Set(), deadline = Date.now() + 5000;
+  const rawNames = new Set([...res.values()].filter((r) => r.type === 'raw').map((r) => r.name));
+  for (const buf of dexBufs) {
+    let dx;
+    try { dx = readDex(buf); } catch (e) { continue; }
+    try { // a bad dex stops where it goes wrong, keeping what was read; the others are still read
+      for (const cls of dx.classes()) {
+        let colourDone = false;
+        for (const m of cls.methods) try {
+          if (Date.now() > deadline) break; // a damaged file read for too long: keep what was found
+          const { start, list } = dx.insns(m.code);
+          let byAt = null; // instruction index by code-unit offset, for the switches
+          const reg = {};
+          let result = null;
+          const puts = [];
+          let hasRewindKey = false;
+          for (let k = 0; k < list.length; k++) {
+            const x = list[k], op = x.op, a = dx.b[x.i + 1];
+            if (op === 0x1a || op === 0x1b) {
+              const s = dx.str(op === 0x1a ? dx.u16(x.i + 2) : dx.u32(x.i + 2));
+              reg[a] = { s };
+              if (s === 'dialog_rewind_option_1') hasRewindKey = true;
+              if (rawNames.has(s)) used.add(s); // a sound looked up by its name
+            } else if (op === 0x14 || op === 0x15) {
+              const v = op === 0x14 ? dx.u32(x.i + 2) : (dx.u16(x.i + 2) << 16) >>> 0;
+              reg[a] = { n: v };
+              const r = (v >>> 24) === 0x7f && rawName(v);
+              if (r) used.add(r.name);
+            } else if (op >= 0x60 && op <= 0x66) { // sget: R.raw.name in a library's code
+              const f = dx.field(dx.u16(x.i + 2));
+              if (/\$raw;$/.test(f.cls) && rawNames.has(f.name)) used.add(f.name);
+              reg[a] = {};
+            } else if ((op >= 0x6e && op <= 0x78 && op !== 0x73) || (op >= 0xfa && op <= 0xfd)) { // an invoke
+              result = null;
+              if (op >= 0xfa) continue;
+              // the plain forms name up to 5 registers by nibbles, the range forms a run from a first one
+              const range = op >= 0x74, kind = range ? op - 6 : op; // 0x6e virtual, 0x71 static, 0x72 interface
+              const mt = dx.method(dx.u16(x.i + 2)), cnt = range ? a : a >> 4;
+              const regs = range ? [0, 1, 2].map((r) => dx.u16(x.i + 4) + r) : [dx.b[x.i + 4] & 15, dx.b[x.i + 4] >> 4, dx.b[x.i + 5] & 15, dx.b[x.i + 5] >> 4];
+              if (kind === 0x71 && cnt === 1 && mt.name === 'valueOf' && mt.cls === 'Ljava/lang/Integer;') {
+                const v = reg[regs[0]];
+                if (v && v.n != null) result = { boxed: v.n };
+              } else if ((kind === 0x6e || kind === 0x72) && cnt === 3 && mt.name === 'put') {
+                const key = reg[regs[1]], val = reg[regs[2]];
+                if (key && key.s != null && val && val.boxed != null && (val.boxed >>> 24) === 0x7f) puts.push({ key: key.s, id: val.boxed });
+              }
+            } else if (op === 0x0c) { reg[a] = result || {}; result = null; }
+            else if (op === 0x2b && !colourDone) { // packed-switch whose cases each return a colour: the speakers' colours
+              const pay = start + 2 * (x.at + dx.dv.getInt32(x.i + 2, true));
+              if (dx.u16(pay) !== 0x0100) continue;
+              const size = dx.u16(pay + 2), first = dx.dv.getInt32(pay + 4, true);
+              if (size > list.length) continue;
+              if (!byAt) { byAt = new Map(); list.forEach((z, zi) => byAt.set(z.at, zi)); }
+              const colourAt = (at) => {
+                const yi = byAt.get(at), y = list[yi];
+                if (!y || y.op !== 0x1a) return null;
+                const s = dx.str(dx.u16(y.i + 2)), nx = list[yi + 1];
+                return /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(s) && nx && nx.op === 0x11 ? s : null;
+              };
+              const cols = [];
+              for (let c = 0; c < size; c++) cols.push(colourAt(x.at + dx.dv.getInt32(pay + 8 + 4 * c, true)));
+              const def = list[k + 1] ? colourAt(list[k + 1].at) : null;
+              if (size >= 1 && first === 0 && cols.every(Boolean) && def) {
+                colourDone = true;
+                // the names, by the same index, are a String[] of that size filled in the class's static initialiser
+                for (const mm of cls.methods) {
+                  if (dx.method(mm.idx).name !== '<clinit>') continue;
+                  const arr = dexStringArrays(dx, mm.code).find((r) => r.size === size);
+                  if (arr && !out.speakers) out.speakers = { names: arr.items, colours: cols, def };
+                }
+              }
+            } else if (op === 0x0a || op === 0x0b) reg[a] = {};
+          }
+          if (puts.length) {
+            const t = puts.map((p) => ({ key: p.key, file: rawName(p.id) })).filter((p) => p.file);
+            if (t.length === puts.length && t.length >= 2) out.music.push(t.map((p) => ({ key: p.key, file: p.file.file })));
+          }
+          if (hasRewindKey) {
+            for (const arr of dexStringArrays(dx, m.code)) out.checkpoints.push(arr.items);
+          }
+        } catch (e) { /* a method that can't be read is skipped */ }
+      }
+    } catch (e) { /* the rest of this dex is skipped */ }
+  }
+  out.rawUsed = [...used];
+  return out;
+}
+
+// resources.arsc: resource id -> {type, name, file} for the base package's entries.
+function readArsc(buf) {
+  const dv = new DataView(buf), b = new Uint8Array(buf), out = new Map();
+  const u16 = (o) => dv.getUint16(o, true), u32 = (o) => dv.getUint32(o, true);
+  function pool(at) {
+    const n = u32(at + 8), flags = u32(at + 16), sStart = at + u32(at + 20), utf8 = !!(flags & 0x100);
+    const td = new TextDecoder(utf8 ? 'utf-8' : 'utf-16le');
+    return (i) => {
+      if (i >= n) return '';
+      let p = sStart + u32(at + u16(at + 2) + 4 * i);
+      if (utf8) {
+        p += b[p] & 0x80 ? 2 : 1;
+        let len = b[p++];
+        if (len & 0x80) len = ((len & 0x7f) << 8) | b[p++];
+        return td.decode(b.subarray(p, p + len));
+      }
+      let len = u16(p); p += 2;
+      if (len & 0x8000) { len = ((len & 0x7fff) << 16) | u16(p); p += 2; }
+      return td.decode(b.subarray(p, p + 2 * len));
+    };
+  }
+  if (u16(0) !== 0x0002) throw new Error('not a resource table');
+  let p = u16(2), globalStr = null;
+  while (p + 8 <= b.length) {
+    const t = u16(p), size = u32(p + 4);
+    if (size < 8) break;
+    if (t === 0x0001 && !globalStr) globalStr = pool(p);
+    else if (t === 0x0200) {
+      const id = u32(p + 8);
+      const typeStr = pool(p + u32(p + 268)), keyStr = pool(p + u32(p + 276));
+      let q = p + u16(p + 2);
+      const end = p + u32(p + 4);
+      while (q + 8 <= end) {
+        const ct = u16(q), chs = u16(q + 2), csz = u32(q + 4);
+        if (csz < 8) break;
+        if (ct === 0x0201) {
+          const tid = b[q + 8], flags = b[q + 9], cnt = u32(q + 12), eStart = q + u32(q + 16), tname = typeStr(tid - 1);
+          for (let e = 0; e < cnt; e++) {
+            let idx = e, off;
+            if (flags & 1) { // sparse
+              idx = u16(q + chs + 4 * e); off = u16(q + chs + 4 * e + 2) * 4;
+            } else if (flags & 2) { const o = u16(q + chs + 2 * e); off = o === 0xffff ? -1 : o * 4; }
+            else { off = u32(q + chs + 4 * e); if (off === 0xffffffff) off = -1; }
+            if (off < 0) continue;
+            const en = eStart + off, eflags = u16(en + 2);
+            const resId = ((id << 24) | (tid << 16) | idx) >>> 0;
+            if (out.has(resId)) continue;
+            let key, dtype, data;
+            if (eflags & 8) { key = u16(en); dtype = eflags >> 8; data = u32(en + 4); }
+            else if (eflags & 1) continue; // a bag (style, array…)
+            else { key = u32(en + 4); dtype = b[en + 8 + 3]; data = u32(en + 8 + 4); }
+            const name = keyStr(key);
+            const file = dtype === 0x03 && globalStr ? globalStr(data) : '';
+            out.set(resId, { type: tname, name, file: file ? file.split("/").pop().toLowerCase() : "" });
+          }
+        }
+        q += csz;
+      }
+    }
+    p += size;
+  }
+  return out;
+}
+
+// What the app's code says about a Twee story, applied to it: the rewind points the app keeps in
+// its code (the list most of whose names are passages), labelled as the app labels them, by their
+// place in that list: the start "dialog_rewind_option_1", the list's first "…_2", and so on.
+function appStory(story, lang) {
+  story.lang = lang === 'default' ? '' : lang;
+  const lists = (G.app && G.app.checkpoints) || [];
+  let best = null, bestN = 0;
+  for (const l of lists) { const n = l.filter((x) => story.passages.has(x)).length; if (n > bestN) { best = l; bestN = n; } }
+  if (best) {
+    story.checkpoints = [{ text: story.checkpoints[0].text, target: story.start, no: 1 }];
+    best.forEach((x, i) => {
+      if (story.passages.has(x) && x !== story.start && !story.checkpoints.some((c) => c.target === x)) story.checkpoints.push({ text: '', target: x, no: i + 2 });
+    });
+    story.appCheckpoints = true;
+  }
+  return story;
+}
+// The app's music table for this story: {keys, map (key -> audio), def}, from the table most of
+// whose keys are passages, all of its tracks in the files; its first key is the default, which
+// plays until a passage that is a key is played.
+function appMusicFor(story) {
+  const tables = (G.app && G.app.music) || [];
+  const audioOf = (f) => G.audio.find((a) => a.file.name === f) || null;
+  let best = null, bestN = 0;
+  for (const t of tables) {
+    const n = t.filter((p) => story.passages.has(p.key)).length;
+    if (n > bestN && t.every((p) => audioOf(p.file))) { best = t; bestN = n; }
+  }
+  if (!best) return null;
+  return { keys: new Set(best.map((p) => p.key).filter((k) => story.passages.has(k))), map: new Map(best.map((p) => [p.key, audioOf(p.file)])), def: best[0].key };
+}
+// A speaker's colour: the app's, where its code has one for that name, else one of our own.
+function speakerColour(name) {
+  const sp = G.app && G.app.speakers;
+  if (sp) {
+    const i = sp.names.findIndex((x) => x.toLowerCase() === String(name).toLowerCase());
+    const c = i >= 0 && parseColor(sp.colours[i]);
+    if (c) return css(c);
+  }
+  return 'hsl(' + (fnv(String(name).toLowerCase()) % 360) + ', 70%, 74%)';
 }
 
 /* ======================================================================
@@ -1296,8 +1749,19 @@ async function setupAssets() {
     menuopen: /menu_?open|open_?menu/,
     menuclose: /menu_?close|close_?menu/,
   };
-  for (const a of G.audio) {
+  // With a Twee game's app code: only the sounds its code uses, in name order; the first incoming
+  // sound for a message, the last (if another) for a choice, and a sound named for a lost connection,
+  // if used, for the busy line.
+  const used = G.twee && G.app && G.app.rawUsed && G.app.rawUsed.length ? new Set(G.app.rawUsed) : null;
+  const pool = used ? G.audio.filter((a) => used.has(a.stem)).sort((x, y) => (x.stem < y.stem ? -1 : x.stem > y.stem ? 1 : 0)) : G.audio;
+  for (const a of pool) {
     for (const k in SFX) if (!G.sfx[k] && SFX[k].test(a.stem)) { G.sfx[k] = a; a.sfx = true; }
+  }
+  if (used) {
+    const inc = pool.filter((a) => SFX.incoming.test(a.stem));
+    if (inc.length > 1) { G.sfx.choice = inc[inc.length - 1]; inc[inc.length - 1].sfx = true; }
+    const lost = pool.find((a) => /conn(ection)?_?lost|disconnect/.test(a.stem));
+    if (lost) { G.sfx.lost = lost; lost.sfx = true; }
   }
   // fonts
   await setupFonts();
@@ -1447,9 +1911,9 @@ function loadTrack(a) {
   if (a) musicEl.src = audioUrl(a);
   else { musicEl.pause(); musicEl.removeAttribute('src'); }
 }
-function setMusic(key) {
+function setMusic(key, a) {
   G.musicKey = key;
-  const a = key ? findMusic(key) : null;
+  if (a === undefined) a = key ? findMusic(key) : null;
   stopFade(true);
   if (a === G.musicFile) { playMusic(); return; }
   if (G.musicFile && !musicEl.paused && musicWanted()) {
@@ -1640,6 +2104,12 @@ function makeNode(n, i, isLive, beforeEl) {
       const key = n.styleKey || G.roles.def;
       const { row, bubble } = speakerRow(key, prev);
       appendRich(bubble, n.processedValue);
+      if (G.twee && n.styleKey !== 'system') {
+        // As the app: a speaker's line all bold, in the speaker's colour; others in its default colour.
+        const def = G.app && G.app.speakers ? parseColor(G.app.speakers.def) : null;
+        if (n.speaker) { bubble.classList.add('bold'); bubble.style.color = speakerColour(n.speaker); }
+        else if (def) bubble.style.color = css(def);
+      }
       w.appendChild(row);
       break;
     }
@@ -1665,7 +2135,7 @@ function makeNode(n, i, isLive, beforeEl) {
       break;
     }
     case 'game_over':
-      w.appendChild(makeEndPanel());
+      w.appendChild(G.twee && S('display_system_message') ? makeEndButton() : makeEndPanel());
       if (isLive) engineCall('marking the ending', () => E.setGameOver && E.setGameOver(true));
       if (isLive) persist();
       break;
@@ -1727,6 +2197,30 @@ function makeEndPanel() {
   return box;
 }
 
+// A Twee game's ending as its app shows it: a button, which opens the ending text with a way to
+// rewind to a point reached, or restart.
+function makeEndButton() {
+  const row = el('div', 'row center');
+  const b = el('button', 'btn primary', oneLine(S('display_system_message')));
+  b.addEventListener('click', () => { playSfx('tap'); showGameOver(); });
+  row.appendChild(b);
+  return row;
+}
+async function showGameOver() {
+  const v = await ask(S('dialog_game_over') || 'The end.', [
+    { label: oneLine(S('dialog_close') || 'Close'), value: null },
+    { label: oneLine(S('story_restart_the_story') || 'Restart the story').replace(/^\[(.*)\]$/, '$1'), value: 'restart' },
+    { label: oneLine(S('dialog_rewind_story') || 'Rewind'), value: 'rewind', cls: 'primary' }]);
+  if (v === 'restart') doRestart(true);
+  else if (v === 'rewind') pickCheckpoint();
+}
+async function pickCheckpoint() {
+  const chs = chapterOptions();
+  const v = await ask(S('dialog_rewind_confirmation') || 'Go back to:', chs.map((c, i) => ({ label: c.label, value: i }))
+    .concat([{ label: oneLine(S('dialog_cancel') || S('dialog_close') || 'Cancel'), value: null }]));
+  if (v != null && chs[v]) doRewindChapter(chs[v], true);
+}
+
 let stickPending = false;
 function nearBottom() { return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 140; }
 function stickToBottom() { scroller.scrollTop = scroller.scrollHeight; }
@@ -1748,18 +2242,23 @@ function refresh(opts) {
   }
   let k = G.shown;
   const isLive = G.started && !opts.full;
-  let incoming = false, outgoing = false;
+  let incoming = false, outgoing = false, asking = false;
   while (k < seq.length && !(seq[k].availableTime > now)) {
     const n = seq[k];
     chat.appendChild(makeNode(n, k, isLive));
-    if (typeName(n.type) === 'text') {
+    const t = typeName(n.type);
+    if (t === 'text') {
       if (alignOf(styleOf(n.styleKey || G.roles.def)) === 'right') outgoing = true; else incoming = true;
-    }
+    } else if (t === 'choice' && n.input_value == null) asking = true;
+    else if (t === 'game_over' && G.twee && G.app) incoming = true; // the app's ending row sounds as a message
     k++;
   }
   const added = k - G.shown;
   G.shown = k;
-  if (isLive && added) { if (incoming) playSfx('incoming'); else if (outgoing) playSfx('outgoing'); }
+  if (isLive && added) {
+    if (asking && G.sfx.choice) playSfx('choice');
+    else if (incoming) playSfx('incoming'); else if (outgoing) playSfx('outgoing');
+  }
   syncMusic(seq);
   updateDock(seq, k, now);
   G.started = true;
@@ -1770,7 +2269,21 @@ function refresh(opts) {
   }
 }
 
+// The largest music track: a Twee game's music when its app's table is not found.
+function largestTrack() { return musicCands().slice().sort((a, b) => b.file.blob.size - a.file.blob.size)[0] || null; }
+
 function syncMusic(seq) {
+  if (G.twee) {
+    // As the app: the latest passage played (scheduled lines included) that is a key of its table
+    // picks the track, else the table's default; with no table, the largest track throughout.
+    const m = G.appMusic;
+    const key = m ? (E && E.musicKey && E.musicKey()) || m.def : '';
+    const a = m ? m.map.get(key) || null : largestTrack();
+    // a game with no track at all is left silent, not set again on every refresh
+    if (key !== G.musicKey || (a && a !== G.musicFile)) setMusic(key, a);
+    else playMusic();
+    return;
+  }
   let key = null;
   for (let i = seq.length - 1; i > 0; i--) {
     if (typeName(seq[i].type) === 'music_start') { key = musicKey(seq[i].processedValue); break; }
@@ -1778,7 +2291,8 @@ function syncMusic(seq) {
   const stored = lsGet(musicKeyLS());
   if (key && findMusic(key)) { if (key !== stored) lsSet(musicKeyLS(), key); }
   else key = stored && findMusic(stored) ? stored : defaultMusicKey();
-  if (key !== G.musicKey || !G.musicFile) setMusic(key);
+  const a = key ? findMusic(key) : null;
+  if (key !== G.musicKey || (a && a !== G.musicFile)) setMusic(key, a);
   else playMusic();
 }
 
@@ -1828,6 +2342,7 @@ function updateDock(seq, k, now) {
     if (t === 'delay') {
       const gap = next.availableTime - prevT;
       const line = next.busy === false ? null : busyLine(gap >= 3600000); // a Twee delay under 30 s waits silently
+      if (line && G.sfx.lost && G.started && !G.lostFor.has(next)) { G.lostFor.add(next); playSfx('lost'); } // once per wait, a new one after a restart or rewind
       if (line) {
         const { row, bubble } = speakerRow(G.roles.system, null, { noName: true });
         row.classList.remove('cont');
@@ -1869,6 +2384,7 @@ function showChoices(node, i) {
     const b = el('button', 'choice');
     paint(b, st);
     if (truthy(a.destructive)) b.classList.add('destructive');
+    if (G.twee && G.app && G.app.speakers && !/^ru/.test(G.lang)) b.classList.add('bold'); // as the app
     appendRich(b, a.short || a.title || a.full || prettify(a.identifier));
     b.addEventListener('click', () => pick(node, i, a));
     dock.appendChild(b);
@@ -1882,7 +2398,12 @@ function pick(node, i, action) {
   const ok = engineCall('making the choice', () => E.triggerWaypoint(action.identifier));
   G.busy = false;
   if (!ok) { toast('The engine did not accept that choice' + lastWarning()); refresh(); return; }
-  playSfx('outgoing');
+  // a Twee game's app sounds its made-choice row as a message, unless it uses an outgoing sound
+  // (not when the next message is already due: refresh sounds that one, and twice would be one too many)
+  if (G.twee && G.app && !G.sfx.outgoing) {
+    const nx = E.getSequence()[i + 1];
+    if (!(nx && nx.availableTime <= Date.now())) setTimeout(() => playSfx('incoming'), 250);
+  } else playSfx('outgoing');
   persist();
   refresh({ changed: [i] });
   stickToBottom();
@@ -1955,9 +2476,9 @@ function chapterOptions() {
   });
 }
 
-async function doRewindChapter(ch) {
+async function doRewindChapter(ch, asked) {
   closeMenu();
-  if (!(await confirmBox(S('dialog_rewind_confirmation') || ('Go back to "' + ch.label + '"? Later progress is lost.'), null, null, true))) return;
+  if (!asked && !(await confirmBox(S('dialog_rewind_confirmation') || ('Go back to "' + ch.label + '"? Later progress is lost.'), null, null, true))) return;
   const ok = engineCall('rewinding', () => E.rewindToChapter(ch.id));
   if (!ok) { toast('Could not rewind to that chapter' + lastWarning()); return; }
   persist();
@@ -1965,7 +2486,7 @@ async function doRewindChapter(ch) {
 }
 
 async function rewindToChoiceNode(n) {
-  if (!(await confirmBox('Go back to this choice and choose again? Later progress is lost.', null, null, true))) return;
+  if (!(await confirmBox((G.twee && S('dialog_rewind_time')) || 'Go back to this choice and choose again? Later progress is lost.', null, null, true))) return;
   const ok = engineCall('rewinding', () => E.rewindToChoice(String(n.input_value) + String(n.rewindKey)));
   if (!ok) { toast('Could not go back to that choice' + lastWarning()); return; }
   persist();
@@ -2116,14 +2637,18 @@ async function bootEngine() {
 }
 
 async function bootTwee(d) {
-  E = newTweeEngine(d.w);
+  // no music_start: the app's music table, if its code has one, else the largest track throughout
+  G.appMusic = appMusicFor(d.w);
+  G.musicKey = undefined;
+  const opts = () => ({ musicKeys: G.appMusic ? G.appMusic.keys : null, appPacing: !!(G.app && G.app.speakers), lang: d.w.lang });
+  E = newTweeEngine(d.w, opts());
   G.strings = d.s;
-  G.musicValues = []; // no music_start: the package's music track plays throughout, as in the app
+  G.musicValues = [];
   G.title = d.w.title;
   const save = await loadSave();
   if (save && save.player) {
     try { E.setPlayerData(save.player); }
-    catch (e) { toast('The saved progress could not be restored and was reset.'); E = newTweeEngine(d.w); }
+    catch (e) { toast('The saved progress could not be restored and was reset.'); E = newTweeEngine(d.w, opts()); }
   }
   if (!E.getSequence().length) {
     if (!engineCall('starting the story', () => E.triggerWaypoint('Start'))) toast('The story did not start' + lastWarning());
@@ -2164,6 +2689,8 @@ async function startGame(files, stored) {
   G.langs = langs;
   G.twee = !!validate(files).twee;
   G.title = null;
+  G.app = null;
+  if (G.twee && files.has(APPCODE)) { try { G.app = JSON.parse(await files.get(APPCODE).blob.text()); } catch (e) { G.app = null; } }
   if (G.twee) return startTwee(files, stored);
   const engineText = stripBom(await files.get('engine.js').blob.text());
   let stylesText = '';
