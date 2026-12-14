@@ -25,8 +25,9 @@
   this repo's Go interpreter (story/render.go, story/expr.go):
     StoryData_XX.txt       the story in Twee, for language XX (StoryData.txt alone: one language)
     strings_XX.xml         interface strings, Android resources format, for language XX (optional)
+    StoryData_XX.add.twee  an add-on, as storyengine reads one: passages added to the story (optional)
     classes*.dex, resources.arsc   the app's compiled code and resource table (optional): read once, at
-                           load, for the music table, speaker colours, rewind points and sounds the
+                           load, for the music table, speaker colours, rewind points, choice rule and sounds the
                            app keeps in its code; kept as a small app-code.json, not as the files
     res/…, AndroidManifest.xml   in a package (and its split packages): the app's look, read once, at
                            load: its layouts, drawables, 9-patches, themes, font and colours; kept in
@@ -393,7 +394,7 @@ function classify(lname) {
   if (lname === 'engine.js') return 'engine';
   if (lname === 'styles.json') return 'styles';
   if (/^(waypoints|categories|strings)_[a-z0-9_\-]+\.json$/.test(lname)) return 'lang';
-  if (/^storydata(_[a-z0-9\-]+)?\.txt$/.test(lname) || /^strings_[a-z0-9_\-]+\.xml$/.test(lname)) return 'twee';
+  if (/^storydata(_[a-z0-9\-]+)?\.txt$/.test(lname) || /^strings_[a-z0-9_\-]+\.xml$/.test(lname) || /\.add\.twee$/.test(lname)) return 'twee';
   if (/^classes\d*\.dex$/.test(lname) || lname === 'resources.arsc') return 'code';
   if (AUDIO.includes(e)) return 'audio';
   if (FONT.includes(e)) return 'font';
@@ -500,7 +501,7 @@ async function appCodeOf(all, progress) {
       const sk = await readSkin(all, bufs, top.pkg, progress);
       if (sk) { app.skin = sk.skin; app.images = sk.images; }
     } catch (e) { /* no look read: the player's own */ }
-    return app.music.length || app.speakers || app.checkpoints.length || app.rawUsed.length || app.skin ? app : null;
+    return app.music.length || app.speakers || app.joined || app.checkpoints.length || app.rawUsed.length || app.skin ? app : null;
   } catch (e) { return null; } // unreadable code: the player's own rules apply
 }
 
@@ -512,6 +513,17 @@ function tweeLangs(files) {
   return out.sort();
 }
 const tweeFile = (lang) => (lang === 'default' ? 'storydata.txt' : 'storydata_' + lang + '.txt');
+// A story's add-on file, its passages added to the story's (replacing any of the same name), as
+// storyengine reads one: StoryData_XX.add.twee beside StoryData_XX.txt, else the only
+// NAME_XX.add.twee for that language (StoryData.add.twee, else the only NAME.add.twee without one,
+// for a story with no language).
+function tweeAddOn(files, lang) {
+  const own = lang === 'default' ? 'storydata.add.twee' : 'storydata_' + lang + '.add.twee';
+  if (files.has(own)) return files.get(own);
+  const langOf = (n) => { const m = /_([a-z0-9\-]+)\.add\.twee$/.exec(n); return m ? m[1] : 'default'; };
+  const any = [...files.keys()].filter((n) => /\.add\.twee$/.test(n) && langOf(n) === lang);
+  return any.length === 1 ? files.get(any[0]) : null;
+}
 function validate(files) {
   const missing = [];
   if (!files.has('engine.js') && tweeLangs(files).length) return { missing, langs: tweeLangs(files), partial: [], twee: true };
@@ -673,8 +685,9 @@ async function readJson(name) {
 async function loadLangData(lang) {
   if (G.twee) {
     const xml = G.files.get('strings_' + lang + '.xml') || G.files.get('strings_en.xml');
-    const [text, x] = await Promise.all([G.files.get(tweeFile(lang)).blob.text(), xml ? xml.blob.text() : '']);
-    return { w: appStory(parseTwee(text), lang), c: null, s: x ? parseStringsXml(x) : {} };
+    const add = tweeAddOn(G.files, lang);
+    const [text, x, a] = await Promise.all([G.files.get(tweeFile(lang)).blob.text(), xml ? xml.blob.text() : '', add ? add.blob.text() : null]);
+    return { w: appStory(parseTwee(text, a), lang), c: null, s: x ? parseStringsXml(x) : {} };
   }
   const [w, c, s] = await Promise.all([readJson('waypoints_' + lang + '.json'), readJson('categories_' + lang + '.json'), readJson('strings_' + lang + '.json')]);
   return { w, c, s: s || {} };
@@ -687,7 +700,7 @@ async function loadLangData(lang) {
    engine.js games. Text and choices come only from the dropped files.
    ====================================================================== */
 const TWEE_SPECIAL = new Set(['StoryTitle', 'StoryAuthor', 'StorySubtitle', 'StoryIncludes', 'StoryInit', 'StoryMenu', 'StorySettings',
-  'StoryData', 'StoryBusy', 'StoryWaiting', 'StoryCheckpoints', 'StoryEndings', 'StorySpeakers']);
+  'StoryData', 'StoryBusy', 'StoryWaiting', 'StoryCheckpoints', 'StoryEndings', 'StorySpeakers', 'StoryEndMarker']);
 
 function tweeFormat(x) {
   if (typeof x === 'string') return x;
@@ -933,8 +946,12 @@ function tweeSplit(body) {
     if (m[0] === '') { TWEE_PIECE.lastIndex++; continue; }
     if (m.index > at) text(body.slice(at, m.index), m[2] !== undefined);
     if (m[1] !== undefined) out.push({ kind: 'macro', text: m[1] });
-    else if (m[2] !== undefined) out.push({ kind: 'link', text: m[2] });
-    else out.push({ kind: 'verbatim', text: m[3] });
+    else if (m[2] !== undefined) {
+      // a "[[" in a link, "[[[[Go|A]]", is a broken link before it: the link starts at the last one
+      const i = m[2].lastIndexOf("[[");
+      if (i >= 0) out.push({ kind: "text", text: "[[" + m[2].slice(0, i), stray: false });
+      out.push({ kind: 'link', text: i >= 0 ? m[2].slice(i + 2) : m[2] });
+    } else out.push({ kind: 'verbatim', text: m[3] });
     at = m.index + m[0].length;
   }
   if (at < body.length) text(body.slice(at), false);
@@ -1021,12 +1038,16 @@ function tweePaired(body) {
 // passage both opens and closes italics, any other tag it both opens and closes bold (a speaker's
 // <alice>…</alice>), any other left as written. With mark, a speaker tag also leaves \x01name\x02
 // (\x01/name\x02 closing it), which tweeRender takes out as the speaker of the lines it spans.
+// With speakers (StorySpeakers' tags), only those are speakers' tags, opened or closed, and leave
+// only the mark; any other is shown as above.
 const TWEE_HTML = new Set(['b', 'strong', 'i', 'em', 'u', 's', 'small', 'big', 'sub', 'sup', 'span', 'font', 'p', 'div', 'tt', 'code']);
-function tweeTags(text, paired, mark) {
+function tweeTags(text, paired, mark, speakers) {
   return text.replace(TWEE_TAG, (t, slash, name) => {
     name = name.toLowerCase();
     if (name === 'br') return '\n';
     if (name === 'hr') return '';
+    if (speakers && speakers[name]) return mark ? "\x01" + (slash ? "/" : "") + name + "\x02" : "";
+    if (speakers && paired.has(name) && name !== 'i' && name !== 'em') return "<" + (slash ? "/" : "") + "b>";
     if (paired.has(name) && (name === 'i' || name === 'em')) return "<" + (slash ? "/" : "") + "i>";
     if (!paired.has(name)) return t;
     const sl = slash ? "/" : ""; // a closing tag
@@ -1056,30 +1077,51 @@ function tweeScanLinks(body) {
   return out;
 }
 
-function parseTwee(text) {
+// A Twee story from text, with the passages of add-on text `add`, if any, added to it: an add-on's
+// passage replaces the story's of the same name, and its StoryTitle names the story.
+function parseTwee(text, add) {
   const s = { title: '', passages: new Map(), order: [] };
-  let cur = null, body = [], titleP = null;
-  const flush = () => { if (cur) cur.body = body.join('\n').replace(/\n+$/, ''); body = []; };
-  const lines = text.split('\n');
-  for (let n = 0; n < lines.length; n++) {
-    let line = lines[n].replace(/\r$/, '');
-    if (n === 0) line = stripBom(line);
-    if (line.startsWith('::')) {
-      flush();
-      let name = line.slice(2).trim();
-      const k = name.search(/[\[{]/);
-      if (k >= 0) name = name.slice(0, k).trim();
-      if (!name) throw new Error('The story file has a passage with no name (line ' + (n + 1) + ')');
-      cur = { name, body: '' };
-      if (name === 'StoryTitle' && !titleP) titleP = cur;
-      if (!s.passages.has(name)) s.order.push(name);
-      s.passages.set(name, cur);
-      continue;
+  let titleP = null;
+  const read = (text, addOn) => {
+    let cur = null, body = [];
+    const flush = () => { if (cur) cur.body = body.join('\n').replace(/\n+$/, ''); body = []; };
+    const lines = text.split('\n');
+    for (let n = 0; n < lines.length; n++) {
+      let line = lines[n].replace(/\r$/, '');
+      if (n === 0) line = stripBom(line);
+      if (line.startsWith("::")) {
+        flush();
+        let name = line.slice(2).trim();
+        const k = name.search(/[\[{]/);
+        if (k >= 0) name = name.slice(0, k).trim();
+        if (!name) throw new Error((addOn ? "The add-on file" : "The story file") + " has a passage with no name (line " + (n + 1) + ")");
+        cur = { name, body: '', addOn };
+        if (name === 'StoryTitle' && (!titleP || addOn && !titleP.addOn)) titleP = cur;
+        if (!s.passages.has(name)) s.order.push(name);
+        s.passages.set(name, cur);
+        continue;
+      }
+      if (cur) body.push(/^[ \t]*\/\//.test(line) ? '' : line); // a comment line, as apps reading Twee have it: shown as nothing
     }
-    if (cur) body.push(/^[ \t]*\/\//.test(line) ? '' : line); // a comment line, as apps reading Twee have it: shown as nothing
-  }
-  flush();
+    flush();
+  };
+  read(text, false);
+  if (add) read(add, true);
   if (titleP) { const l = titleP.body.split('\n').find((x) => x.trim()); if (l) s.title = l.trim(); }
+  // StorySpeakers: "tag: Name" a line each, the tags that mark who speaks and the names shown for them.
+  // StoryEndMarker: lines that end the story where a line of a passage is one, case aside.
+  // StorySettings "choices: joined": only links joined by "|" on one line are a choice.
+  s.speakers = null; s.endMarks = []; s.joined = false;
+  const lines = (nm) => (s.passages.has(nm) ? s.passages.get(nm).body.split('\n') : []);
+  for (const l of lines('StorySpeakers')) {
+    const i = l.indexOf(":"), tag = i >= 0 ? l.slice(0, i).trim().toLowerCase() : "", who = i >= 0 ? l.slice(i + 1).trim() : "";
+    if (tag && who) (s.speakers = s.speakers || {})[tag] = who;
+  }
+  for (const l of lines('StoryEndMarker')) if (l.trim() && !s.endMarks.includes(l.trim())) s.endMarks.push(l.trim());
+  for (const l of lines('StorySettings')) {
+    const i = l.indexOf(":");
+    if (i >= 0 && l.slice(0, i).trim().toLowerCase() === 'choices') s.joined = l.slice(i + 1).trim().toLowerCase() === 'joined';
+  }
   s.start = s.passages.has('Start') ? 'Start' : s.order.find((nm) => !TWEE_SPECIAL.has(nm));
   if (!s.start) throw new Error('The story file has no passages');
   s.checkpoints = [{ text: '', target: s.start }];
@@ -1098,32 +1140,78 @@ function parseTwee(text) {
 // with speakers[i] the speaker tag of lines[i], if any, and ownBusy when the delay's link has its busy line.
 function tweeRender(story, p, e) {
   const r = { lines: [], speakers: [] };
-  let line = '', spk = null, open = null; // open: the speaker whose tag is open, across lines
-  const links = [];
+  let line = '', open = null; // open: the speaker whose tag is open, from a line before
+  const links = [], groups = []; // each link's group: links joined by "|" on one line share one
+  let between = []; // the text since the last link taken
+  let marked = -1; // the links taken before an end marker, once one is met
+  let cut = false; // after a "[[" with no "]]": the line's text is dropped till it ends
   e.temp = {};
   e.here = p.name;
-  const paired = tweePaired(p.body);
+  const paired = tweePaired(p.body), sp = story.speakers;
   const stack = [{ outer: true, on: true, taken: true }];
   let silent = 0;
   const active = () => stack[stack.length - 1].on;
   const bad = (what, err) => new Error('Passage "' + p.name.slice(0, 60) + '": ' + what + ': ' + (err ? err.message : ''));
-  const flush = () => { const t = line.trim().replace(/[| \t]+$/, ''); if (t) { r.lines.push(t); r.speakers.push(spk); } line = ''; spk = open; };
+  // The line's speaker: the first speaker's tag opened in it, else the one left open before it;
+  // closing a tag goes back to the one open before the line, if still open. An end marker's line
+  // is never shown: the links taken before it are the passage's.
+  const flush = () => {
+    let who = null;
+    const carried = open;
+    let before = open;
+    const t = line.replace(/\x01(\/?)([^\x02]*)\x02/g, (m, close, nm) => {
+      if (!close) { if (!who) who = nm; open = nm; }
+      else { if (before === nm) before = null; if (open === nm) open = before; }
+      return '';
+    }).trim().replace(/[| \t]+$/, ''); // a "|" between or after choices is no text
+    if (t) {
+      if (tweeEndMark(story, t)) { if (marked < 0) marked = links.length; }
+      else { r.lines.push(t); r.speakers.push(who || carried); }
+    }
+    line = '';
+  };
+  // a link's text and reply as shown: tags too, a speaker's dropped, as a passage's lines show them
+  const shown = (l) => {
+    const show = (t) => tweeTags(t, paired, true, sp).replace(/\x01[^\x02]*\x02/g, "").replace(/\n/g, " ").trim();
+    l.text = show(l.text);
+    if (l.reply) l.reply = show(l.reply);
+    return l;
+  };
   for (const pc of tweeSplit(p.body)) {
+    if ((pc.kind === 'text' || pc.kind === 'verbatim') && active()) between.push(pc.text);
     if (pc.kind === 'text') {
+      // a "[[" with no "]]" on its line, a link broken by a typo, is left out with the rest of its line
+      let text = pc.text;
+      if (cut) {
+        const i = text.indexOf('\n');
+        if (i < 0) continue;
+        text = text.slice(i); cut = false;
+      }
+      for (;;) {
+        const i = text.indexOf("[[");
+        if (i < 0) break;
+        const j = text.indexOf('\n', i);
+        if (j < 0) { text = text.slice(0, i); cut = true; break; }
+        text = text.slice(0, i) + text.slice(j);
+      }
       if (!active() || silent > 0) continue;
-      let t = tweeTags(pc.text, paired, true);
+      let t = tweeTags(text, paired, true, sp);
       t = t.replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (m, nm) => (Object.prototype.hasOwnProperty.call(e.vars, nm) ? tweeFormat(e.vars[nm]) : m));
       t.split('\n').forEach((part, i) => {
         if (i > 0) flush();
-        line += part.replace(/\x01(\/?)([^\x02]*)\x02/g, (m, close, nm) => {
-          if (close) { if (open === nm) open = null; } else { open = nm; if (!spk) spk = nm; }
-          return '';
-        });
+        line += part;
       });
     } else if (pc.kind === 'verbatim') {
       if (active() && silent === 0) line += pc.text;
     } else if (pc.kind === 'link') {
-      if (active()) links.push(tweeChosen(tweeLink(pc.text), e.rand));
+      if (active()) {
+        let g = links.length;
+        const t = between.join('');
+        if (g > 0 && t.includes("|") && /^[ \t|]*$/.test(t)) g = groups[g - 1]; // joined to the link before
+        links.push(shown(tweeChosen(tweeLink(pc.text), e.rand)));
+        groups.push(g);
+        between = [];
+      }
     } else {
       const x = tweePrinted(pc.text);
       if (x != null) {
@@ -1172,7 +1260,7 @@ function tweeRender(story, p, e) {
         }
         case 'choice':
           if (!active()) break;
-          for (const m of rest.matchAll(/\[\[(.*?)\]\]/g)) links.push(Object.assign(tweeChosen(tweeLink(m[1]), e.rand), { choice: true }));
+          for (const m of rest.matchAll(/\[\[(.*?)\]\]/g)) { links.push(Object.assign(shown(tweeChosen(tweeLink(m[1]), e.rand)), { choice: true })); groups.push(groups.length); }
           break;
         default: break; // other macros show nothing
       }
@@ -1180,7 +1268,15 @@ function tweeRender(story, p, e) {
   }
   flush(); // an <<if>> with no <<endif>> ends with the passage, as an app reads it
   if (story.ends.has(p.name)) { r.end = true; return r; }
-  const choices = links.filter((l) => l.choice), plain = links.filter((l) => !l.choice);
+  const taken = marked >= 0 ? links.slice(0, marked) : links; // an end marker: the links after it aren't taken
+  let choices = taken.filter((l) => l.choice), plain = taken.filter((l) => !l.choice);
+  if (story.joined && !choices.length && taken.length) {
+    // only links joined on one line are a choice: the first link taken, or the first joined ones, win
+    let n = 1;
+    while (n < taken.length && groups[n] === groups[0]) n++;
+    plain = taken.slice(0, 1);
+    if (n > 1) choices = taken.slice(0, n);
+  }
   if (choices.length) { r.choices = choices; return r; }
   for (const l of plain) {
     const d = tweeDelayLink(l.text);
@@ -1194,6 +1290,15 @@ function tweeRender(story, p, e) {
   else if (plain.length === 1) r.next = plain[0].target;
   else r.choices = plain;
   return r;
+}
+
+// Whether a line, as rendered, ends the story: one of StoryEndMarker's lines, or the end marker
+// the apps' code has (the word "game over", written as one word), alone, case, bold and italics aside.
+function tweeEndMark(story, t) {
+  const x = t.replace(/<\/?[bi]>/g, '').trim();
+  if (/^game_?over$/i.test(x)) return true;
+  const lx = x.toLowerCase();
+  return story.endMarks.some((m) => m.toLowerCase() === lx);
 }
 
 // A small seeded generator, so a replay (rewind, language change) takes the same random branches.
@@ -1283,7 +1388,6 @@ function newTweeEngine(story, opts) {
 
   // Plays from passage `name` at time t until a choice or the end; `picks` (for a replay) choose on the way.
   function advance(name, t, picks, times) {
-    let over = false; // an ending shown on the way
     // a passage that starts a track marks the next node pushed, so a rewind or reload finds it even
     // when the passage shows no line
     let mark = null;
@@ -1308,14 +1412,9 @@ function newTweeEngine(story, opts) {
       if (opts.musicKeys && opts.musicKeys.has(name)) st.music = mark = name;
       let first = true;
       r.lines.forEach((l, li) => {
-        // a lone end-marker line (the word "game over", written as one word) is the ending, shown where it
-        // is, as the app shows it; any lines after it follow
-        if (/^game_?over$/i.test(l.replace(/<\/?[bi]>/g, '').trim())) {
-          if (!over) { const g = { type: 'game_over' }; t = put(g, timeAt(g)); over = true; }
-          return;
-        }
+        // (an end marker's line is not among them: tweeRender ends the passage there, see tweeEndMark)
         const n = { type: 'text', processedValue: l, styleKey: tweeBracketed(l.replace(/<\/?[bi]>/g, '').trim()) ? 'system' : 'story' };
-        if (r.speakers[li]) n.speaker = r.speakers[li];
+        if (r.speakers[li]) { n.speaker = r.speakers[li]; if (story.speakers && story.speakers[n.speaker]) n.who = story.speakers[n.speaker]; }
         if (first) { n.src = name; first = false; } // the passage it comes from, on its first line
         t = put(n, timeAt(n));
       });
@@ -1345,7 +1444,8 @@ function newTweeEngine(story, opts) {
         continue;
       }
       if (r.next) { name = r.next; continue; }
-      if (!over) { const n = { type: 'game_over' }; put(n, timeAt(n)); }
+      const n = { type: 'game_over' };
+      put(n, timeAt(n));
       return;
     }
     throw new Error('The story loops without stopping (from passage "' + name.slice(0, 60) + '")');
@@ -1629,6 +1729,8 @@ function readAppCode(dexBufs, arscBuf) {
               const s = dx.str(op === 0x1a ? dx.u16(x.i + 2) : dx.u32(x.i + 2));
               reg[a] = { s };
               if (s === 'dialog_rewind_option_1') hasRewindKey = true;
+              // a regular expression of two links joined by "|": the app's choice, as StorySettings' "choices: joined"
+              if (/\\\[\\\[[^]*\\\]\\\][^]*\\\|[^]*\\\[\\\[[^]*\\\]\\\]/.test(s)) out.joined = true;
               if (rawNames.has(s)) used.add(s); // a sound looked up by its name
             } else if (op === 0x14 || op === 0x15) {
               const v = op === 0x14 ? dx.u32(x.i + 2) : (dx.u16(x.i + 2) << 16) >>> 0;
@@ -1764,6 +1866,10 @@ function readArsc(buf) {
 // place in that list: the start "dialog_rewind_option_1", the list's first "…_2", and so on.
 function appStory(story, lang) {
   story.lang = lang === 'default' ? '' : lang;
+  // the app's rules, where its code has them, over an add-on's: its speakers (any tag a passage
+  // pairs, coloured as its code says, no name shown) and its choices (only links joined by "|")
+  if (G.app && G.app.speakers) story.speakers = null;
+  if (G.app && G.app.joined) story.joined = true;
   const lists = (G.app && G.app.checkpoints) || [];
   let best = null, bestN = 0;
   for (const l of lists) { const n = l.filter((x) => story.passages.has(x)).length; if (n > bestN) { best = l; bestN = n; } }
@@ -3256,7 +3362,7 @@ function skButtons(kind, labels, look) {
 function skinNode(n, i, isLive, w) {
   const type = typeName(n.type);
   if (type === "text") {
-    w.appendChild(skLine(n.processedValue, n.styleKey === "system", n.speaker));
+    w.appendChild(skLine(lineText(n), n.styleKey === "system", n.speaker));
   } else if (type === "choice" && SK.choice) {
     const map = engineCall("reading the choices", () => E.getCategoryMap()), cat = map && map[n.processedValue], acts = (cat && cat.actions) || [];
     const C = SK.choice, picked = n.input_value != null, k = acts.findIndex((a) => a.identifier === n.input_value);
@@ -3380,6 +3486,12 @@ function appendRich(parent, text) {
    ====================================================================== */
 const chat = $('#chat'), live = $('#live'), dock = $('#dock'), scroller = $('#scroll');
 
+// A line's text as shown: a Twee story's line by a speaker StorySpeakers names starts with that name,
+// "Alice: …", unless the app's code has the speakers (it shows them by colour alone).
+function lineText(n) {
+  if (!n.who || (G.app && G.app.speakers)) return n.processedValue;
+  return "<b>" + String(n.who).replace(/&/g, "&amp;").replace(/</g, "&lt;") + ":</b> " + n.processedValue;
+}
 function typeName(t) { return typeof t === 'number' && window.NodeType ? window.NodeType[t] : t; }
 
 function speakerRow(key, prevKey, opts) {
@@ -3428,7 +3540,7 @@ function makeNode(n, i, isLive, beforeEl) {
     case 'text': {
       const key = n.styleKey || G.roles.def;
       const { row, bubble } = speakerRow(key, prev);
-      appendRich(bubble, n.processedValue);
+      appendRich(bubble, lineText(n));
       if (G.twee && n.styleKey !== 'system') {
         // As the app: a speaker's line all bold, in the speaker's colour; others in its default colour.
         const def = G.app && G.app.speakers ? parseColor(G.app.speakers.def) : null;
