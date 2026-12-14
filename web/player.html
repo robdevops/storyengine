@@ -21,6 +21,10 @@
     *.ttf / *.otf          fonts (optional)
     *.mp3 / *.ogg / ...    music and sound effects (optional)
     *.png / *.jpg / ...    splash/background, avatars, waiting cursor frames (optional)
+  Or, for older games with no engine.js, a Twee story read by a built-in port of
+  this repo's Go interpreter (story/render.go, story/expr.go):
+    StoryData_XX.txt       the story in Twee, for language XX (StoryData.txt alone: one language)
+    strings_XX.xml         interface strings, Android resources format, for language XX (optional)
   An .apk / .zip / .xapk holding these is unpacked in the browser.
 -->
 <style>
@@ -337,6 +341,7 @@ function classify(lname) {
   if (lname === 'engine.js') return 'engine';
   if (lname === 'styles.json') return 'styles';
   if (/^(waypoints|categories|strings)_[a-z0-9_\-]+\.json$/.test(lname)) return 'lang';
+  if (/^storydata(_[a-z0-9\-]+)?\.txt$/.test(lname) || /^strings_[a-z0-9_\-]+\.xml$/.test(lname)) return 'twee';
   if (AUDIO.includes(e)) return 'audio';
   if (FONT.includes(e)) return 'font';
   if (IMAGE.includes(e)) return 'image';
@@ -357,7 +362,7 @@ async function gather(list, progress) {
         if (depth < 2) { try { await addArchive(await extractZip(en), bn, depth + 1); } catch (e) { /* not an archive we can read */ } }
         continue;
       }
-      cands.push({ name: ln, path: en.name, size: en.uncomp, cls, get: () => extractZip(en) });
+      cands.push({ name: ln, path: en.name, size: en.uncomp, cls, depth: depth + 1, get: () => extractZip(en) });
     }
   }
   for (const it of list) {
@@ -367,7 +372,7 @@ async function gather(list, progress) {
       catch (e) { throw new Error(bn + ': ' + e.message); }
     } else if (cls) {
       const f = it.file;
-      cands.push({ name: ln, path: it.path || bn, size: f.size, cls, get: async () => f });
+      cands.push({ name: ln, path: it.path || bn, size: f.size, cls, depth: 0, get: async () => f });
     }
   }
   return cands;
@@ -391,8 +396,9 @@ async function selectFiles(cands, progress) {
         /splash|background|^bg|loading|waiting|cursor|avatar|portrait/.test(stem);
       if (!keep) continue;
     }
+    // the file nearest the top wins (a package nested in another may carry its own copies), then the larger
     const prev = byName.get(c.name);
-    if (!prev || c.size > prev.size) byName.set(c.name, c);
+    if (!prev || c.depth < prev.depth || (c.depth === prev.depth && c.size > prev.size)) byName.set(c.name, c);
   }
   const files = new Map();
   let n = 0;
@@ -407,13 +413,22 @@ async function selectFiles(cands, progress) {
   return files;
 }
 
+// Twee stories by language: storydata_XX.txt, or storydata.txt alone as "default".
+function tweeLangs(files) {
+  const out = [];
+  for (const n of files.keys()) { const m = /^storydata_(.+)\.txt$/.exec(n); if (m) out.push(m[1]); }
+  if (!out.length && files.has('storydata.txt')) out.push('default');
+  return out.sort();
+}
+const tweeFile = (lang) => (lang === 'default' ? 'storydata.txt' : 'storydata_' + lang + '.txt');
 function validate(files) {
   const missing = [];
+  if (!files.has('engine.js') && tweeLangs(files).length) return { missing, langs: tweeLangs(files), partial: [], twee: true };
   if (!files.has('engine.js')) missing.push('engine.js: the story engine script (in an Android package: assets/engine.js)');
   const wl = [];
   for (const n of files.keys()) { const m = /^waypoints_(.+)\.json$/.exec(n); if (m) wl.push(m[1]); }
   wl.sort();
-  if (!wl.length) missing.push('waypoints_XX.json: the story itself, one file per language XX');
+  if (!wl.length) missing.push('waypoints_XX.json: the story itself, one file per language XX (or, for older games, StoryData_XX.txt)');
   const langs = wl.filter((l) => files.has('categories_' + l + '.json'));
   if (wl.length && !langs.length) missing.push('categories_XX.json: the choices, for ' + wl.map((l) => 'categories_' + l + '.json').join(', '));
   const partial = wl.filter((l) => !langs.includes(l));
@@ -506,7 +521,8 @@ const G = {
   styles: {}, roles: {}, strings: {},
   urls: [], images: new Map(), audio: [], sfx: {}, cursorFrames: [],
   shown: 0, timer: 0, busy: false, started: false, unlocked: false,
-  musicName: undefined, musicFile: null, warnings: [], saveWarned: false, typingTimer: 0,
+  twee: false, title: null, defaultMusic: undefined,
+  musicKey: undefined, musicFile: null, musicValues: [], fade: null, warnings: [], saveWarned: false, typingTimer: 0,
 };
 let E = null; // the engine instance
 const S = (key) => {
@@ -564,8 +580,690 @@ async function readJson(name) {
   catch (e) { throw new Error(name + ' is not valid JSON: ' + e.message); }
 }
 async function loadLangData(lang) {
+  if (G.twee) {
+    const xml = G.files.get('strings_' + lang + '.xml') || G.files.get('strings_en.xml');
+    const [text, x] = await Promise.all([G.files.get(tweeFile(lang)).blob.text(), xml ? xml.blob.text() : '']);
+    return { w: parseTwee(text), c: null, s: x ? parseStringsXml(x) : {} };
+  }
   const [w, c, s] = await Promise.all([readJson('waypoints_' + lang + '.json'), readJson('categories_' + lang + '.json'), readJson('strings_' + lang + '.json')]);
   return { w, c, s: s || {} };
+}
+
+/* ======================================================================
+   Twee stories (older games: assets/StoryData_XX.txt read by native code)
+   A port of the Go interpreter in story/story.go, story/render.go and
+   story/expr.go, behind the same engine interface the player uses for
+   engine.js games. Text and choices come only from the dropped files.
+   ====================================================================== */
+const TWEE_SPECIAL = new Set(['StoryTitle', 'StoryAuthor', 'StorySubtitle', 'StoryIncludes', 'StoryInit', 'StoryMenu', 'StorySettings',
+  'StoryData', 'StoryBusy', 'StoryWaiting', 'StoryCheckpoints', 'StoryEndings', 'StorySpeakers']);
+
+function tweeFormat(x) {
+  if (typeof x === 'string') return x;
+  if (typeof x === 'number') return Number.isInteger(x) && Math.abs(x) < 1e15 ? String(x) : String(x);
+  return '';
+}
+function tweeTruthy(x) { return typeof x === 'string' ? x !== '' && x !== 'false' : typeof x === 'number' ? x !== 0 : false; }
+function tweeNum(x) {
+  if (typeof x === 'number') return x;
+  if (typeof x === 'string') { const t = x.trim(); if (!t) return 0; const n = Number(t); return isFinite(n) ? n : 0; }
+  return 0;
+}
+const tweeBool = (b) => (b ? 1 : 0);
+function tweeEqual(a, b) { return typeof a !== 'string' && typeof b !== 'string' ? tweeNum(a) === tweeNum(b) : tweeFormat(a) === tweeFormat(b); }
+function tweeCompare(a, b) {
+  if (typeof a !== 'string' && typeof b !== 'string') { const x = tweeNum(a), y = tweeNum(b); return x < y ? -1 : x > y ? 1 : 0; }
+  const x = tweeFormat(a), y = tweeFormat(b); return x < y ? -1 : x > y ? 1 : 0;
+}
+
+const TWEE_WORDS = { is: '==', eq: '==', isnot: '!=', neq: '!=', gt: '>', gte: '>=', lt: '<', lte: '<=', and: 'and', or: 'or', not: 'not', true: 'true', false: 'false', to: 'to' };
+const TWEE_OPS = ['===', '!==', '==', '!=', '>=', '<=', '&&', '||', '+=', '-=', '*=', '/=', '=', '<', '>', '!', '+', '-', '*', '/', '%'];
+const TWEE_OP_ALIAS = { '===': '==', '!==': '!=', '&&': 'and', '||': 'or', '!': 'not' };
+const isWordCh = (c) => /[A-Za-z0-9_]/.test(c);
+function tweeTokenize(s) {
+  const out = [];
+  let i = 0;
+  while (i < s.length) {
+    const c = s[i];
+    if (c === ' ' || c === '\t') { i++; continue; }
+    if (c === '"' || c === "'") {
+      const j = s.indexOf(c, i + 1);
+      if (j < 0) throw new Error('a string with no closing quote');
+      out.push({ kind: 'str', text: s.slice(i + 1, j) }); i = j + 1; continue;
+    }
+    if (c === '$' || c === '_') {
+      let j = i + 1;
+      while (j < s.length && isWordCh(s[j])) j++;
+      if (j === i + 1) throw new Error('a ' + c + ' with no name');
+      out.push({ kind: c === '_' ? 'temp' : 'var', text: s.slice(i + 1, j) }); i = j; continue;
+    }
+    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(s[i + 1] || ''))) {
+      let j = i;
+      while (j < s.length && /[0-9.]/.test(s[j])) j++;
+      const f = Number(s.slice(i, j));
+      if (!isFinite(f)) throw new Error('a bad number');
+      out.push({ kind: 'num', num: f }); i = j; continue;
+    }
+    if (c === '(' || c === ')' || c === ',') { out.push({ kind: c }); i++; continue; }
+    if (isWordCh(c)) {
+      let j = i;
+      while (j < s.length && isWordCh(s[j])) j++;
+      const w = s.slice(i, j).toLowerCase();
+      if (w === 'visited' || w === 'either') { out.push({ kind: w }); i = j; continue; }
+      let op = Object.prototype.hasOwnProperty.call(TWEE_WORDS, w) ? TWEE_WORDS[w] : null;
+      if (!op) throw new Error('an unknown word');
+      if (op === '==' && w === 'is') {
+        let k = i + w.length;
+        while (k < s.length && (s[k] === ' ' || s[k] === '\t')) k++;
+        const e = k + 3;
+        if (e <= s.length && s.slice(k, e).toLowerCase() === 'not' && (e === s.length || !isWordCh(s[e]))) { op = '!='; j = e; }
+      }
+      if (op === 'true') out.push({ kind: 'num', num: 1 });
+      else if (op === 'false') out.push({ kind: 'num', num: 0 });
+      else out.push({ kind: 'op', text: op });
+      i = j; continue;
+    }
+    const op = TWEE_OPS.find((o) => s.startsWith(o, i));
+    if (!op) throw new Error('an unexpected ' + JSON.stringify(c));
+    out.push({ kind: 'op', text: TWEE_OP_ALIAS[op] || op });
+    i += op.length;
+  }
+  return out;
+}
+const TWEE_PREC = { or: 1, and: 2, '==': 3, '!=': 3, '=': 3, '<': 4, '<=': 4, '>': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 };
+function tweeParser(toks, cond) {
+  const p = { i: 0 };
+  const peek = () => (p.i < toks.length ? toks[p.i] : null);
+  function expr(min) {
+    let l = primary();
+    for (;;) {
+      const t = peek();
+      if (!t || t.kind !== 'op') return l;
+      let op = t.text;
+      if (op === '=' && !cond) return l;
+      const prec = TWEE_PREC[op];
+      if (prec == null || prec < min) return l;
+      p.i++;
+      const r = expr(prec + 1);
+      if (op === '=') op = '==';
+      l = { t: 'bin', op, l, r };
+    }
+  }
+  function primary() {
+    const t = peek();
+    if (!t) throw new Error('an expression that ends too soon');
+    p.i++;
+    switch (t.kind) {
+      case 'num': return { t: 'lit', v: t.num };
+      case 'str': return { t: 'lit', v: t.text };
+      case 'var': return { t: 'var', name: t.text };
+      case 'temp': return { t: 'var', name: t.text, temp: true };
+      case 'visited': {
+        let c = peek();
+        if (!c || c.kind !== '(') throw new Error('visited with no ()');
+        p.i++;
+        const n = { t: 'visited', name: '' };
+        c = peek();
+        if (c && c.kind === 'str') { n.name = c.text.trim(); p.i++; }
+        c = peek();
+        if (!c || c.kind !== ')') throw new Error('visited( with no )');
+        p.i++;
+        return n;
+      }
+      case 'either': {
+        let c = peek();
+        if (!c || c.kind !== '(') throw new Error('either with no ()');
+        p.i++;
+        const n = { t: 'either', args: [] };
+        for (;;) {
+          n.args.push(expr(1));
+          c = peek();
+          if (c && c.kind === ',') { p.i++; continue; }
+          if (!c || c.kind !== ')') throw new Error('either( with no )');
+          p.i++;
+          return n;
+        }
+      }
+      case '(': {
+        const n = expr(1);
+        const c = peek();
+        if (!c || c.kind !== ')') throw new Error('a ( with no )');
+        p.i++;
+        return n;
+      }
+      case 'op':
+        if (t.text === 'not') return { t: 'un', op: 'not', x: primary() };
+        if (t.text === '-') return { t: 'un', op: '-', x: primary() };
+        break;
+    }
+    throw new Error('an unexpected ' + (t.kind === 'op' ? t.text : t.kind));
+  }
+  return { expr, done: () => p.i === toks.length };
+}
+function tweeEval(n, e) {
+  switch (n.t) {
+    case 'lit': return n.v;
+    case 'var': { const v = n.temp ? e.temp : e.vars; return Object.prototype.hasOwnProperty.call(v, n.name) ? v[n.name] : 0; }
+    case 'visited': return e.seen[n.name || e.here] || 0;
+    case 'either': return tweeEval(n.args[Math.floor(e.rand() * n.args.length) % n.args.length], e);
+    case 'un': { const x = tweeEval(n.x, e); return n.op === 'not' ? tweeBool(!tweeTruthy(x)) : -tweeNum(x); }
+    case 'bin': {
+      if (n.op === 'and') return tweeBool(tweeTruthy(tweeEval(n.l, e)) && tweeTruthy(tweeEval(n.r, e)));
+      if (n.op === 'or') return tweeBool(tweeTruthy(tweeEval(n.l, e)) || tweeTruthy(tweeEval(n.r, e)));
+      const l = tweeEval(n.l, e), r = tweeEval(n.r, e);
+      switch (n.op) {
+        case '==': return tweeBool(tweeEqual(l, r));
+        case '!=': return tweeBool(!tweeEqual(l, r));
+        case '<': return tweeBool(tweeCompare(l, r) < 0);
+        case '<=': return tweeBool(tweeCompare(l, r) <= 0);
+        case '>': return tweeBool(tweeCompare(l, r) > 0);
+        case '>=': return tweeBool(tweeCompare(l, r) >= 0);
+        case '+':
+          if (typeof l === 'string') return l + tweeFormat(r);
+          if (typeof r === 'string') return tweeFormat(l) + r;
+          return tweeNum(l) + tweeNum(r);
+        case '-': return tweeNum(l) - tweeNum(r);
+        case '*': return tweeNum(l) * tweeNum(r);
+        case '/': { const d = tweeNum(r); return d !== 0 ? tweeNum(l) / d : 0; }
+        case '%': { const d = tweeNum(r); return d !== 0 ? tweeNum(l) % d : 0; }
+      }
+      return 0;
+    }
+  }
+  return 0;
+}
+const tweeCondCache = new Map();
+function tweeCond(s) {
+  let c = tweeCondCache.get(s);
+  if (!c) {
+    const toks = tweeTokenize(s);
+    const p = tweeParser(toks, true);
+    c = p.expr(1);
+    if (!p.done()) throw new Error('more after the condition');
+    tweeCondCache.set(s, c);
+  }
+  return c;
+}
+function tweeSplitTop(s) {
+  const out = [];
+  let depth = 0, start = 0, quote = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quote) { if (c === quote) quote = ''; }
+    else if (c === '"' || c === "'") quote = c;
+    else if (c === '(') depth++;
+    else if (c === ')') depth--;
+    else if ((c === ';' || c === ',') && depth === 0) { out.push(s.slice(start, i)); start = i + 1; }
+  }
+  out.push(s.slice(start));
+  return out;
+}
+function tweeSets(s) {
+  const out = [];
+  for (let part of tweeSplitTop(s)) {
+    part = part.trim();
+    if (!part) continue;
+    const toks = tweeTokenize(part);
+    if (toks.length < 3 || (toks[0].kind !== 'var' && toks[0].kind !== 'temp') || toks[1].kind !== 'op') throw new Error("a set that isn't $name = value");
+    const op = toks[1].text;
+    if (!['=', 'to', '+=', '-=', '*=', '/='].includes(op)) throw new Error('a set with ' + op + ' in place of =');
+    const p = tweeParser(toks.slice(2), false);
+    const value = p.expr(1);
+    if (!p.done()) throw new Error('more after the value');
+    out.push({ name: toks[0].text, temp: toks[0].kind === 'temp', op, value });
+  }
+  if (!out.length) throw new Error('an empty set');
+  return out;
+}
+function tweeApply(a, e) {
+  let x = tweeEval(a.value, e);
+  const self = { t: 'var', name: a.name, temp: a.temp };
+  if (a.op === '+=') x = tweeEval({ t: 'bin', op: '+', l: self, r: { t: 'lit', v: x } }, e);
+  else if (a.op === '-=') x = tweeNum(tweeEval(self, e)) - tweeNum(x);
+  else if (a.op === '*=') x = tweeNum(tweeEval(self, e)) * tweeNum(x);
+  else if (a.op === '/=') x = tweeEval({ t: 'bin', op: '/', l: self, r: { t: 'lit', v: x } }, e);
+  (a.temp ? e.temp : e.vars)[a.name] = x;
+}
+
+const TWEE_PIECE = /<<(.*?)>>|\[\[(.*?)\]\]|\x02([^\x03]*)\x03/g;
+function tweeSplit(body) {
+  const out = [];
+  const text = (t, beforeLink) => {
+    let stray = false;
+    if (out.length && out[out.length - 1].kind === 'link' && t.startsWith('>>')) { t = t.slice(2); stray = true; }
+    const tr = t.replace(/[ \t]+$/, '');
+    if (beforeLink && tr.endsWith('<<choice')) t = tr.slice(0, -'<<choice'.length);
+    if (t !== '' || stray) out.push({ kind: 'text', text: t, stray });
+  };
+  let at = 0, m;
+  TWEE_PIECE.lastIndex = 0;
+  while ((m = TWEE_PIECE.exec(body))) {
+    if (m[0] === '') { TWEE_PIECE.lastIndex++; continue; }
+    if (m.index > at) text(body.slice(at, m.index), m[2] !== undefined);
+    if (m[1] !== undefined) out.push({ kind: 'macro', text: m[1] });
+    else if (m[2] !== undefined) out.push({ kind: 'link', text: m[2] });
+    else out.push({ kind: 'verbatim', text: m[3] });
+    at = m.index + m[0].length;
+  }
+  if (at < body.length) text(body.slice(at), false);
+  return out;
+}
+function tweeLink(s) {
+  s = s.trim();
+  let i = s.lastIndexOf('|');
+  if (i >= 0) return { text: s.slice(0, i).trim(), target: s.slice(i + 1).trim() };
+  i = s.lastIndexOf('->');
+  if (i >= 0) return { text: s.slice(0, i).trim(), target: s.slice(i + 2).trim() };
+  i = s.indexOf('<-');
+  if (i >= 0) return { text: s.slice(i + 2).trim(), target: s.slice(0, i).trim() };
+  return { text: s, target: s };
+}
+function tweePrinted(m) {
+  m = m.trim();
+  const sp = m.indexOf(' ');
+  const name = sp >= 0 ? m.slice(0, sp) : m, rest = sp >= 0 ? m.slice(sp + 1) : '';
+  if (m.startsWith('$')) return m;
+  if (name.toLowerCase() === 'print') return rest;
+  if (m.startsWith('=')) return m.slice(1);
+  return null;
+}
+function tweeMacroName(m) {
+  m = m.trim();
+  const sp = m.indexOf(' ');
+  let name = (sp >= 0 ? m.slice(0, sp) : m).toLowerCase(), rest = sp >= 0 ? m.slice(sp + 1) : '';
+  if (name.startsWith('/')) name = 'end' + name.slice(1);
+  if (name === 'else' && rest.trim().startsWith('if ')) { name = 'elseif'; rest = rest.trim().slice(3); }
+  return [name, rest.trim()];
+}
+function tweeParseDelay(s) {
+  s = s.trim().toLowerCase().replace(/ /g, '');
+  if (!s) return null;
+  if (/^[0-9]+$/.test(s)) s += 's';
+  let total = 0;
+  while (s) {
+    const m = /^([0-9.]+)([smhd])/.exec(s);
+    if (!m) return null;
+    const n = Number(m[1]);
+    if (!isFinite(n)) return null;
+    total += n * { s: 1e3, m: 6e4, h: 36e5, d: 864e5 }[m[2]];
+    s = s.slice(m[0].length);
+  }
+  return total < 1000 || total > 30 * 864e5 ? null : total;
+}
+function tweeDelayLink(text) {
+  const t = text.trim().toLowerCase();
+  if (!t.startsWith('delay')) return null;
+  const rest = t.slice(5);
+  if (rest !== '' && rest[0] !== ' ') return null;
+  return tweeParseDelay(rest);
+}
+const TWEE_TAG = /<(\/?)([A-Za-z][A-Za-z0-9-]*)\s*\/?>/g;
+function tweePaired(body) {
+  const open = new Set(), shut = new Set();
+  for (const m of body.matchAll(TWEE_TAG)) (m[1] ? shut : open).add(m[2].toLowerCase());
+  return new Set([...open].filter((n) => shut.has(n)));
+}
+// A passage's tags as the player shows them: <br> a line break, <hr> nothing, a tag the passage
+// both opens and closes bold, any other left as written.
+function tweeTags(text, paired) {
+  return text.replace(TWEE_TAG, (t, slash, name) => {
+    name = name.toLowerCase();
+    if (name === 'br') return '\n';
+    if (name === 'hr') return '';
+    if (paired.has(name)) return slash ? '</b>' : '<b>';
+    return t;
+  });
+}
+function tweeBracketed(t) {
+  if (t.length <= 2 || t[0] !== '[' || t.startsWith('[[')) return false;
+  let depth = 0;
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '[') depth++;
+    else if (t[i] === ']' && --depth === 0) return i === t.length - 1;
+  }
+  return false;
+}
+function tweeScanLinks(body) {
+  const out = [];
+  for (const pc of tweeSplit(body)) {
+    if (pc.kind === 'link') out.push(tweeLink(pc.text));
+    else if (pc.kind === 'macro') {
+      const [name, rest] = tweeMacroName(pc.text);
+      if (name === 'choice') for (const m of rest.matchAll(/\[\[(.*?)\]\]/g)) out.push(Object.assign(tweeLink(m[1]), { choice: true }));
+    }
+  }
+  return out;
+}
+
+function parseTwee(text) {
+  const s = { title: '', passages: new Map(), order: [] };
+  let cur = null, body = [], titleP = null;
+  const flush = () => { if (cur) cur.body = body.join('\n').replace(/\n+$/, ''); body = []; };
+  const lines = text.split('\n');
+  for (let n = 0; n < lines.length; n++) {
+    let line = lines[n].replace(/\r$/, '');
+    if (n === 0) line = stripBom(line);
+    if (line.startsWith('::')) {
+      flush();
+      let name = line.slice(2).trim();
+      const k = name.search(/[\[{]/);
+      if (k >= 0) name = name.slice(0, k).trim();
+      if (!name) throw new Error('The story file has a passage with no name (line ' + (n + 1) + ')');
+      cur = { name, body: '' };
+      if (name === 'StoryTitle' && !titleP) titleP = cur;
+      if (!s.passages.has(name)) s.order.push(name);
+      s.passages.set(name, cur);
+      continue;
+    }
+    if (cur) body.push(line);
+  }
+  flush();
+  if (titleP) { const l = titleP.body.split('\n').find((x) => x.trim()); if (l) s.title = l.trim(); }
+  s.start = s.passages.has('Start') ? 'Start' : s.order.find((nm) => !TWEE_SPECIAL.has(nm));
+  if (!s.start) throw new Error('The story file has no passages');
+  s.checkpoints = [{ text: '', target: s.start }];
+  const cp = s.passages.get('StoryCheckpoints');
+  if (cp) for (const l of tweeScanLinks(cp.body)) {
+    if (l.target === s.start) { if (!s.checkpoints[0].text && l.text && l.text !== l.target) s.checkpoints[0].text = l.text; continue; }
+    if (s.passages.has(l.target) && !s.checkpoints.some((c) => c.target === l.target)) s.checkpoints.push({ text: l.text, target: l.target });
+  }
+  s.ends = new Set();
+  const es = s.passages.get('StoryEndings');
+  if (es) for (const l of tweeScanLinks(es.body)) if (s.passages.has(l.target)) s.ends.add(l.target);
+  return s;
+}
+
+// Renders passage p: { lines, choices } or { lines, delay, next } or { lines, next } or { lines, end }.
+function tweeRender(story, p, e) {
+  const r = { lines: [] };
+  let line = '';
+  const links = [];
+  e.temp = {};
+  e.here = p.name;
+  const paired = tweePaired(p.body);
+  const stack = [{ outer: true, on: true, taken: true }];
+  let silent = 0;
+  const active = () => stack[stack.length - 1].on;
+  const bad = (what, err) => new Error('Passage "' + p.name.slice(0, 60) + '": ' + what + ': ' + (err ? err.message : ''));
+  const flush = () => { const t = line.trim().replace(/[| \t]+$/, ''); if (t) r.lines.push(t); line = ''; };
+  for (const pc of tweeSplit(p.body)) {
+    if (pc.kind === 'text') {
+      if (!active() || silent > 0) continue;
+      let t = tweeTags(pc.text, paired);
+      t = t.replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (m, nm) => (Object.prototype.hasOwnProperty.call(e.vars, nm) ? tweeFormat(e.vars[nm]) : m));
+      t.split('\n').forEach((part, i) => { if (i > 0) flush(); line += part; });
+    } else if (pc.kind === 'verbatim') {
+      if (active() && silent === 0) line += pc.text;
+    } else if (pc.kind === 'link') {
+      if (active()) links.push(tweeLink(pc.text));
+    } else {
+      const x = tweePrinted(pc.text);
+      if (x != null) {
+        if (!active() || silent > 0) continue;
+        let c;
+        try { c = tweeCond(x); } catch (err) { throw bad('a bad expression', err); }
+        line += tweeFormat(tweeEval(c, e));
+        continue;
+      }
+      const [name, rest] = tweeMacroName(pc.text);
+      switch (name) {
+        case 'if': {
+          let c;
+          try { c = tweeCond(rest); } catch (err) { throw bad('a bad <<if>>', err); }
+          const on = active() && tweeTruthy(tweeEval(c, e));
+          stack.push({ outer: active(), on, taken: on });
+          break;
+        }
+        case 'elseif': {
+          if (stack.length === 1) throw bad('<<elseif>> with no <<if>>');
+          const f = stack[stack.length - 1];
+          let c;
+          try { c = tweeCond(rest); } catch (err) { throw bad('a bad <<elseif>>', err); }
+          f.on = f.outer && !f.taken && tweeTruthy(tweeEval(c, e));
+          f.taken = f.taken || f.on;
+          break;
+        }
+        case 'else': {
+          if (stack.length === 1) throw bad('<<else>> with no <<if>>');
+          const f = stack[stack.length - 1];
+          f.on = f.outer && !f.taken; f.taken = true;
+          break;
+        }
+        case 'endif':
+          if (stack.length === 1) throw bad('<<endif>> with no <<if>>');
+          stack.pop();
+          break;
+        case 'silently': silent++; break;
+        case 'endsilently': if (silent > 0) silent--; break;
+        case 'set': {
+          if (!active()) break;
+          let sets;
+          try { sets = tweeSets(rest); } catch (err) { throw bad('a bad <<set>>', err); }
+          for (const a of sets) tweeApply(a, e);
+          break;
+        }
+        case 'choice':
+          if (!active()) break;
+          for (const m of rest.matchAll(/\[\[(.*?)\]\]/g)) links.push(Object.assign(tweeLink(m[1]), { choice: true }));
+          break;
+        default: break; // other macros show nothing
+      }
+    }
+  }
+  flush();
+  if (stack.length !== 1) throw bad('an <<if>> with no <<endif>>');
+  if (story.ends.has(p.name)) { r.end = true; return r; }
+  const choices = links.filter((l) => l.choice), plain = links.filter((l) => !l.choice);
+  if (choices.length) { r.choices = choices; return r; }
+  for (const l of plain) {
+    const d = tweeDelayLink(l.text);
+    if (d != null) { r.delay = d; r.next = l.target; return r; }
+  }
+  if (!plain.length) r.end = true;
+  else if (plain.length === 1) r.next = plain[0].target;
+  else r.choices = plain;
+  return r;
+}
+
+// A small seeded generator, so a replay (rewind, language change) takes the same random branches.
+function tweeRng(state) {
+  return () => {
+    state.r = (state.r + 0x6D2B79F5) >>> 0;
+    let t = state.r;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Android strings resources (assets/strings_XX.xml) as a key → text map.
+function parseStringsXml(text) {
+  const out = {};
+  let doc;
+  try { doc = new DOMParser().parseFromString(stripBom(text), 'application/xml'); } catch (e) { return out; }
+  if (!doc || doc.getElementsByTagName('parsererror').length) return out;
+  for (const s of Array.from(doc.getElementsByTagName('string'))) {
+    const k = s.getAttribute('name');
+    if (!k) continue;
+    let v = s.textContent.trim();
+    if (v.length >= 2 && v[0] === '"' && v[v.length - 1] === '"') v = v.slice(1, -1);
+    out[k] = v.replace(/\\(u[0-9a-fA-F]{4}|.)/g, (m, c) => (c[0] === 'u' && c.length === 5 ? String.fromCharCode(parseInt(c.slice(1), 16)) : c === 'n' ? '\n' : c === 't' ? '\t' : c));
+  }
+  return out;
+}
+
+// Speeds: real-time delays as written; fast, a minute of waiting a second; instant, no waits.
+const TWEE_SPEEDS = ['normal', 'fast', 'instant'];
+function tweeGap(node, speed) {
+  if (node.type === 'delay') return speed === 'normal' ? node.d : speed === 'fast' ? Math.min(node.d / 60, 30000) : 0;
+  if (node.type === 'text') {
+    if (speed === 'instant') return 0;
+    const len = String(node.processedValue || '').length;
+    return speed === 'fast' ? 400 : Math.max(1000, Math.min(4000, 700 + 30 * len));
+  }
+  return 0;
+}
+
+function newTweeEngine(story) {
+  // st: the saved state. seq: what the player shows; picks: the targets chosen, in order.
+  let st = null;
+  const fresh = () => ({ v: 1, seed: (Math.random() * 4294967296) >>> 0, speed: (st && st.speed) || 'normal', picks: [], seq: [], vars: {}, seen: {}, rng: { r: 0 } });
+  st = fresh();
+  const env = () => ({ vars: st.vars, seen: st.seen, temp: {}, here: '', rand: tweeRng(st.rng) });
+  const lastTime = () => (st.seq.length ? st.seq[st.seq.length - 1].availableTime : Date.now());
+  const push = (n, t) => { n.availableTime = t; st.seq.push(n); return t; };
+
+  // Plays from passage `name` at time t until a choice or the end; `picks` (for a replay) choose on the way.
+  function advance(name, t, picks, times) {
+    const timeAt = (n) => {
+      const i = st.seq.length;
+      const own = t + tweeGap(n, st.speed);
+      return times && times[i] && times[i].type === n.type ? Math.min(times[i].availableTime, own) : own;
+    };
+    for (let hops = 0; hops < 5000; hops++) {
+      const p = story.passages.get(name);
+      if (!p) {
+        setTimeout(() => toast('The story links to a passage that is not in the file; the story ends here.'), 0);
+        t = push({ type: 'game_over' }, t);
+        return;
+      }
+      // a checkpoint keeps the state it was entered with, to rewind to
+      if (story.checkpoints.some((c) => c.target === name)) t = push({ type: 'waypoint', processedValue: name, picks: st.picks.length, snap: JSON.stringify({ vars: st.vars, seen: st.seen, rng: st.rng }) }, t);
+      st.seen[name] = (st.seen[name] || 0) + 1;
+      const r = tweeRender(story, p, env());
+      const ends = !r.choices && r.delay == null && !r.next;
+      for (const l of r.lines) {
+        // a lone end-marker line (the word "game over", written as one word) in a passage that ends is not shown
+        if (ends && /^game_?over$/i.test(l.replace(/<\/?b>/g, '').trim())) continue;
+        const n = { type: 'text', processedValue: l, styleKey: tweeBracketed(l.replace(/<\/?b>/g, '').trim()) ? 'system' : 'story' };
+        t = push(n, timeAt(n));
+      }
+      if (r.choices) {
+        const id = 'c' + st.seq.length;
+        const n = { type: 'choice', processedValue: id, links: r.choices.map((l) => ({ text: l.text, target: l.target })), rewindKey: '@' };
+        t = push(n, t);
+        if (picks && picks.length) {
+          const want = picks.shift();
+          let k = n.links.findIndex((l) => l.target === want);
+          if (k < 0) { picks.length = 0; return; } // the replay no longer fits: stop at this choice
+          n.input_value = id + ':' + k;
+          st.picks.push(want);
+          name = want;
+          if (times && times[st.seq.length - 1]) t = Math.max(t, times[st.seq.length - 1].pickTime || t);
+          n.pickTime = t;
+          continue;
+        }
+        return;
+      }
+      if (r.delay != null) {
+        const n = { type: 'delay', d: r.delay, busy: r.delay >= 30000 };
+        t = push(n, timeAt(n));
+        name = r.next;
+        continue;
+      }
+      if (r.next) { name = r.next; continue; }
+      push({ type: 'game_over' }, t);
+      return;
+    }
+    throw new Error('The story loops without stopping (from passage "' + name.slice(0, 60) + '")');
+  }
+  function begin(picks, times) {
+    const speed = st.speed, seed = st.seed;
+    st = fresh(); st.speed = speed; st.seed = seed; st.rng.r = seed;
+    const init = story.passages.get('StoryInit');
+    if (init) tweeRender(story, init, env());
+    advance(story.start, times && times[0] ? Math.min(times[0].availableTime, Date.now()) : Date.now(), picks, times);
+  }
+  const replay = (picks, times) => begin(picks.slice(), times);
+
+  return {
+    twee: true,
+    title: story.title,
+    getSequence: () => st.seq,
+    getCategoryMap() {
+      const map = {};
+      for (const n of st.seq) if (n.type === 'choice') map[n.processedValue] = { actions: n.links.map((l, k) => ({ identifier: n.processedValue + ':' + k, short: l.text, full: l.text })) };
+      return map;
+    },
+    triggerWaypoint(id) {
+      if (id === 'Start') { if (!st.seq.length) begin([]); return true; }
+      const m = /^c(\d+):(\d+)$/.exec(String(id));
+      const n = m && st.seq[+m[1]];
+      if (!n || n.type !== 'choice' || n.input_value != null || +m[1] !== st.seq.length - 1) return false;
+      const l = n.links[+m[2]];
+      if (!l) return false;
+      n.input_value = id;
+      n.pickTime = Math.max(Date.now(), lastTime());
+      st.picks.push(l.target);
+      advance(l.target, n.pickTime);
+      return true;
+    },
+    rewindToChoice(key) {
+      const m = /^c(\d+):\d+@$/.exec(String(key));
+      const idx = m ? +m[1] : -1;
+      const n = st.seq[idx];
+      if (!n || n.type !== 'choice') return false;
+      const k = st.seq.slice(0, idx).filter((x) => x.type === 'choice').length;
+      replay(st.picks.slice(0, k), st.seq.slice(0, idx + 1));
+      const last = st.seq[st.seq.length - 1];
+      return !!last && last.type === 'choice' && last.input_value == null;
+    },
+    rewindToBeginning() { const speed = st.speed; st = fresh(); st.speed = speed; return true; },
+    getChapters(reachedOnly) {
+      const all = story.checkpoints.map((c) => c.target);
+      if (reachedOnly === false) return all;
+      return all.filter((c) => st.seq.some((n) => n.type === 'waypoint' && n.processedValue === c));
+    },
+    chapterLabel(id) { const c = story.checkpoints.find((x) => x.target === id); return c && c.text ? c.text : null; },
+    rewindToChapter(id) {
+      const i = st.seq.findIndex((n) => n.type === 'waypoint' && n.processedValue === id);
+      if (i < 0) return false;
+      const w = st.seq[i], snap = JSON.parse(w.snap);
+      st.seq = st.seq.slice(0, i);
+      st.picks = st.picks.slice(0, w.picks);
+      st.vars = snap.vars; st.seen = snap.seen; st.rng = snap.rng;
+      advance(id, Date.now());
+      return true;
+    },
+    speedNames: () => TWEE_SPEEDS.slice(),
+    getGameSpeed: () => st.speed,
+    setGameSpeed(name) { if (!TWEE_SPEEDS.includes(name)) return false; st.speed = name; return true; },
+    // Messages on their way are brought forward to the new speed, never delayed further.
+    retime() {
+      const now = Date.now();
+      const first = st.seq.findIndex((n) => n.availableTime > now);
+      if (first < 0) return;
+      let t = first > 0 ? st.seq[first - 1].availableTime : now;
+      for (let i = first; i < st.seq.length; i++) {
+        const n = st.seq[i];
+        n.availableTime = Math.min(n.availableTime, t + tweeGap(n, st.speed));
+        t = n.availableTime;
+      }
+    },
+    busyText() {
+      const b = story.passages.get('StoryBusy');
+      if (!b) return null;
+      try { const r = tweeRender(story, b, { vars: Object.assign({}, st.vars), seen: st.seen, temp: {}, here: '', rand: Math.random }); return r.lines.join('\n') || null; }
+      catch (e) { return null; }
+    },
+    changeLanguage(code, newStory) {
+      const picks = st.picks.slice(), times = st.seq.slice();
+      story = newStory;
+      replay(picks, times);
+      return true;
+    },
+    getPlayerData: () => Object.assign({}, st, { simpleSequence: st.picks }),
+    setPlayerData(pd) {
+      if (!pd || pd.v !== 1 || !Array.isArray(pd.seq)) throw new Error('not a saved Twee story');
+      st = { v: 1, seed: pd.seed >>> 0, speed: TWEE_SPEEDS.includes(pd.speed) ? pd.speed : 'normal', picks: pd.picks || [], seq: pd.seq, vars: pd.vars || {}, seen: pd.seen || {}, rng: pd.rng || { r: pd.seed >>> 0 } };
+    },
+    getGameData: () => ({}),
+    setGameData() {},
+    setGameOver() {},
+    setLanguage() {},
+    loadCategories() { return true; },
+    loadStrings() { return true; },
+  };
 }
 
 /* ======================================================================
@@ -575,9 +1273,9 @@ function blobUrl(blob) { const u = URL.createObjectURL(blob); G.urls.push(u); re
 
 async function setupAssets() {
   for (const u of G.urls) URL.revokeObjectURL(u);
-  G.urls = []; G.images = new Map(); G.audio = []; G.sfx = {}; G.cursorFrames = [];
+  G.urls = []; G.images = new Map(); G.audio = []; G.sfx = {}; G.cursorFrames = []; G.defaultMusic = undefined;
   // The old music blob URL is gone: forget the current track so the next syncMusic() reloads it.
-  musicEl.pause(); musicEl.removeAttribute('src'); G.musicName = undefined; G.musicFile = null;
+  stopFade(false); musicEl.pause(); musicEl.removeAttribute('src'); G.musicKey = undefined; G.musicFile = null;
   const imgs = [];
   for (const f of G.files.values()) {
     const e = extOf(f.name);
@@ -633,16 +1331,31 @@ function imageUrl(name) {
 }
 function audioUrl(a) { if (!a.url) a.url = blobUrl(a.file.blob); return a.url; }
 
-/* ---------- music & sound ---------- */
+/* ---------- music ----------
+   As in the game's Android app: one looping track at a time. The latest music_start in the
+   whole sequence (nodes still on their way included, the first node excepted, as in the app)
+   picks it, as soon as its waypoint is entered; music_end does nothing. With no music_start in
+   the sequence, the last track picked keeps playing (kept per game across reloads), or else the
+   default track. A change of track fades out and in, 2 s each, in steps of 0.05 every 100 ms.
+   Music plays while the story is on screen and the music setting is on (default on); it pauses,
+   keeping its place, when the page is hidden, and starts on the first tap or key press if the
+   browser blocks autoplay. */
 const musicEl = new Audio();
 musicEl.loop = true;
 musicEl.preload = 'auto';
+const MUSIC_MIN_BYTES = 500000; // sound effects are small; music tracks are large files
+const musicKeyLS = () => 'music:' + G.gameId;
 
+function musicCands() {
+  const nonSfx = G.audio.filter((a) => !a.sfx);
+  const big = nonSfx.filter((a) => a.file.blob.size >= MUSIC_MIN_BYTES);
+  return big.length ? big : nonSfx;
+}
 function findMusic(value) {
   if (value == null) return null;
   const v = stemOf(String(value).trim()).toLowerCase();
   if (!v) return null;
-  const cands = G.audio.filter((a) => !a.sfx);
+  const cands = musicCands();
   const exact = cands.find((a) => a.stem === v) || G.audio.find((a) => a.stem === v);
   if (exact) return exact;
   const norm = (s) => s.replace(/^[\d_\-\s]+/, '').replace(/[^a-z0-9À-￿]/g, '');
@@ -659,12 +1372,97 @@ function findMusic(value) {
   }
   return best;
 }
-function setMusic(name) {
-  G.musicName = name;
-  const a = name ? findMusic(name) : null;
-  if (!a) { musicEl.pause(); G.musicFile = null; return; }
-  if (G.musicFile !== a) { G.musicFile = a; musicEl.src = audioUrl(a); }
-  if (prefs.music && G.unlocked) { const p = musicEl.play(); if (p) p.catch(() => {}); } else musicEl.pause();
+// The app's key for a music_start value: '-' becomes '_', lower case.
+const musicKey = (v) => (v == null ? '' : String(v).trim().replace(/-/g, '_').toLowerCase());
+
+function collectMusicValues(w) {
+  // music_start values in story order, read from the waypoints file (values are JS literals)
+  const out = [];
+  const walk = (o) => {
+    if (Array.isArray(o)) { for (const x of o) walk(x); return; }
+    if (!o || typeof o !== 'object') return;
+    if (typeName(o.type) === 'music_start') {
+      let v = o.value != null ? o.value : o.js;
+      if (typeof v === 'string') {
+        const t = v.trim().replace(/;\s*$/, '');
+        if (/^(["']).*\1$/.test(t)) { try { v = t.charAt(0) === '"' ? JSON.parse(t) : t.slice(1, -1); } catch (e) { v = t.slice(1, -1); } }
+      }
+      if (v != null && v !== '') out.push(musicKey(v));
+    }
+    for (const k in o) if (o[k] && typeof o[k] === 'object') walk(o[k]);
+  };
+  walk(w);
+  return out;
+}
+function defaultMusicKey() {
+  if (G.defaultMusic === undefined) G.defaultMusic = findDefaultMusic();
+  return G.defaultMusic;
+}
+function findDefaultMusic() {
+  // The app's default track is set in its code; the generic rule: the track of the lowest
+  // numbered music_start value ("01…"), else of the most used one, else the only music file.
+  const vals = (G.musicValues || []).filter((v) => findMusic(v));
+  const numbered = vals.filter((v) => /^\d+/.test(v)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+  if (numbered.length) return numbered[0];
+  if (vals.length) {
+    const n = new Map();
+    for (const v of vals) n.set(v, (n.get(v) || 0) + 1);
+    let best = vals[0];
+    for (const v of n.keys()) if (n.get(v) > n.get(best)) best = v;
+    return best;
+  }
+  const c = musicCands();
+  return c.length === 1 ? c[0].stem : null;
+}
+
+function musicWanted() { return prefs.music && !document.hidden && !$('#app').hidden && !!G.musicFile; }
+function playMusic() {
+  if (!musicWanted()) { musicEl.pause(); return; }
+  if (!musicEl.paused) return;
+  const p = musicEl.play();
+  if (p) p.catch(() => {});
+}
+function stopFade(finish) {
+  if (!G.fade) return;
+  const f = G.fade; G.fade = null;
+  clearInterval(f.timer);
+  if (finish) { musicEl.volume = f.target; if (f.done) f.done(); }
+}
+function fadeTo(target, done) {
+  stopFade(false);
+  // The level is kept here, not read back from musicEl.volume: on iOS the volume is read-only
+  // (always 1), and a fade that waited for it would never end nor change the track.
+  const f = { target, done, timer: 0, level: musicEl.volume };
+  G.fade = f;
+  f.timer = setInterval(() => {
+    const v = f.level;
+    const nv = target > v ? Math.min(target, v + 0.05) : Math.max(target, v - 0.05);
+    f.level = nv;
+    try { musicEl.volume = nv; } catch (e) { /* ignore */ }
+    if (Math.abs(nv - target) < 1e-9) { G.fade = null; clearInterval(f.timer); if (done) done(); }
+  }, 100);
+}
+function loadTrack(a) {
+  G.musicFile = a;
+  if (a) musicEl.src = audioUrl(a);
+  else { musicEl.pause(); musicEl.removeAttribute('src'); }
+}
+function setMusic(key) {
+  G.musicKey = key;
+  const a = key ? findMusic(key) : null;
+  stopFade(true);
+  if (a === G.musicFile) { playMusic(); return; }
+  if (G.musicFile && !musicEl.paused && musicWanted()) {
+    fadeTo(0, () => { loadTrack(a); musicEl.volume = 0; playMusic(); fadeTo(1); });
+  } else {
+    loadTrack(a); musicEl.volume = 1; playMusic();
+  }
+}
+function toggleMusic() {
+  prefs.music = !prefs.music; savePrefs();
+  stopFade(true);
+  musicEl.volume = 1;
+  playMusic();
 }
 function playSfx(kind) {
   const a = G.sfx[kind];
@@ -680,9 +1478,8 @@ function playAudio(a) {
   try { const s = new Audio(audioUrl(a)); s.volume = 0.8; const p = s.play(); if (p) p.catch(() => {}); } catch (e) { /* ignore */ }
 }
 function unlockAudio() {
-  if (G.unlocked) return;
   G.unlocked = true;
-  if (G.musicFile && prefs.music) { const p = musicEl.play(); if (p) p.catch(() => {}); }
+  if (musicEl.paused && musicWanted()) playMusic(); // music blocked by autoplay rules starts here
 }
 ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, unlockAudio, { capture: true, passive: true }));
 
@@ -923,7 +1720,7 @@ function makeEndPanel() {
     b.addEventListener('click', () => doRewindChapter(ch));
     btns.appendChild(b);
   }
-  const r = el('button', 'btn', oneLine(S('story_restart_the_story') || 'Restart the story'));
+  const r = el('button', 'btn', 'Restart the story');
   r.addEventListener('click', () => doRestart(true));
   btns.appendChild(r);
   box.appendChild(btns);
@@ -963,7 +1760,7 @@ function refresh(opts) {
   const added = k - G.shown;
   G.shown = k;
   if (isLive && added) { if (incoming) playSfx('incoming'); else if (outgoing) playSfx('outgoing'); }
-  syncMusic(seq, k);
+  syncMusic(seq);
   updateDock(seq, k, now);
   G.started = true;
   if (opts.full || wasNear || added) stickToBottom();
@@ -973,19 +1770,16 @@ function refresh(opts) {
   }
 }
 
-function syncMusic(seq, k) {
-  let found = false, name;
-  for (let i = k - 1; i >= 0; i--) {
-    const t = typeName(seq[i].type);
-    if (t === 'music_start') { name = seq[i].processedValue; found = true; break; }
-    if (t === 'music_end') { name = null; found = true; break; }
+function syncMusic(seq) {
+  let key = null;
+  for (let i = seq.length - 1; i > 0; i--) {
+    if (typeName(seq[i].type) === 'music_start') { key = musicKey(seq[i].processedValue); break; }
   }
-  if (!found) {
-    const anyMusic = seq.some((n) => { const t = typeName(n.type); return t === 'music_start' || t === 'music_end'; });
-    if (!anyMusic) { try { name = E.getMusic ? E.getMusic() : null; } catch (e) { name = null; } }
-  }
-  name = name || null;
-  if (name !== G.musicName) setMusic(name);
+  const stored = lsGet(musicKeyLS());
+  if (key && findMusic(key)) { if (key !== stored) lsSet(musicKeyLS(), key); }
+  else key = stored && findMusic(stored) ? stored : defaultMusicKey();
+  if (key !== G.musicKey || !G.musicFile) setMusic(key);
+  else playMusic();
 }
 
 function fmtTime(t) {
@@ -996,6 +1790,8 @@ function fmtTime(t) {
 }
 
 function busyLine(long) {
+  const own = E && E.busyText ? E.busyText() : null;
+  if (own) return own;
   const keys = Object.keys(G.strings || {});
   const k = keys.find((x) => /^story_.+_is_busy$/.test(x));
   if (!k) return null;
@@ -1031,7 +1827,7 @@ function updateDock(seq, k, now) {
     const prevT = k > 0 && seq[k - 1].availableTime != null ? seq[k - 1].availableTime : now;
     if (t === 'delay') {
       const gap = next.availableTime - prevT;
-      const line = busyLine(gap >= 3600000);
+      const line = next.busy === false ? null : busyLine(gap >= 3600000); // a Twee delay under 30 s waits silently
       if (line) {
         const { row, bubble } = speakerRow(G.roles.system, null, { noName: true });
         row.classList.remove('cont');
@@ -1154,7 +1950,8 @@ function chapterOptions() {
   try { all = E.getChapters(false) || []; reached = E.getChapters() || []; } catch (e) { return []; }
   return reached.map((id) => {
     const idx = all.indexOf(id);
-    return { id, label: oneLine((idx >= 0 && S('dialog_rewind_option_' + (idx + 1))) || prettify(id)) };
+    const own = E.chapterLabel ? E.chapterLabel(id) : null;
+    return { id, label: oneLine(own || (idx >= 0 && S('dialog_rewind_option_' + (idx + 1))) || prettify(id)) };
   });
 }
 
@@ -1186,14 +1983,16 @@ async function doRestart(ask) {
 }
 
 function speedNames() {
+  if (E && E.speedNames) return E.speedNames();
   const GS = window.GameSpeed;
   if (!GS) return [];
   return Object.keys(GS).filter((k) => isNaN(Number(k))).sort((a, b) => GS[a] - GS[b]);
 }
 function speedLabel(name) {
-  const GS = window.GameSpeed;
-  if (GS && GS[name] === 0) return oneLine(S('hud_turn_fast_mode_off') || 'Normal');
-  if (GS && GS[name] === 1) return oneLine(S('hud_turn_fast_mode_on') || 'Fast');
+  // Plain names: the strings files only have phrases for switching fast mode on or off, not state labels.
+  const GS = E && E.speedNames ? null : window.GameSpeed;
+  if (GS && GS[name] === 0) return 'Normal';
+  if (GS && GS[name] === 1) return 'Fast';
   return prettify(name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase());
 }
 function setSpeed(name) {
@@ -1205,6 +2004,7 @@ function setSpeed(name) {
 }
 // Messages already on their way are brought forward to the new speed (never delayed further).
 function retimePending() {
+  if (typeof E.retime === 'function') { E.retime(); return; }
   if (typeof E.delayForNode !== 'function' || !window.NodeType) return;
   engineCall('changing speed', () => {
     const pd = E.getPlayerData();
@@ -1244,6 +2044,7 @@ async function switchLanguage(code) {
       return E.changeLanguage(code, d.w);
     });
     G.strings = d.s;
+    if (G.twee) G.title = d.w.title;
     if (!ok) toast('The engine could not replay the story in the new language' + lastWarning());
     persist();
   } else {
@@ -1276,6 +2077,8 @@ async function loadSave() {
   try { return JSON.parse(raw); } catch (e) { return null; }
 }
 async function clearSaves() {
+  lsDel(musicKeyLS());
+  G.musicKey = undefined;
   for (const l of G.langs) { lsDel('save:' + G.gameId + ':' + l); try { await kvDel('save:' + G.gameId + ':' + l); } catch (e) { /* ignore */ } }
 }
 
@@ -1284,8 +2087,11 @@ async function clearSaves() {
    ====================================================================== */
 async function bootEngine() {
   const d = await loadLangData(G.lang);
+  G.defaultMusic = undefined;
+  if (G.twee) return bootTwee(d);
   E = newEngine();
   G.strings = d.s;
+  G.musicValues = collectMusicValues(d.w);
   const ok = engineCall('loading the story', () => E.loadCategories(d.c) !== false && E.loadWaypoints(d.w) !== false && E.loadStrings(d.s) !== false);
   if (!ok) throw new Error('The engine could not load the story files for language "' + G.lang + '"' + lastWarning());
   E.setLanguage(G.lang);
@@ -1309,6 +2115,24 @@ async function bootEngine() {
   G.started = false;
 }
 
+async function bootTwee(d) {
+  E = newTweeEngine(d.w);
+  G.strings = d.s;
+  G.musicValues = []; // no music_start: the package's music track plays throughout, as in the app
+  G.title = d.w.title;
+  const save = await loadSave();
+  if (save && save.player) {
+    try { E.setPlayerData(save.player); }
+    catch (e) { toast('The saved progress could not be restored and was reset.'); E = newTweeEngine(d.w); }
+  }
+  if (!E.getSequence().length) {
+    if (!engineCall('starting the story', () => E.triggerWaypoint('Start'))) toast('The story did not start' + lastWarning());
+    await persist();
+  }
+  G.shown = 0;
+  G.started = false;
+}
+
 function pickLanguage() {
   const saved = prefs.lang[G.gameId];
   if (saved && G.langs.includes(saved)) return saved;
@@ -1323,11 +2147,11 @@ function pickLanguage() {
 
 function updateHeader() {
   const def = G.roles.def;
-  $('#hdrTitle').textContent = def ? prettify(def) : 'Story';
+  $('#hdrTitle').textContent = G.twee ? (G.title || 'Story') : def ? prettify(def) : 'Story';
   const av = $('#hdrAvatar');
   av.textContent = '';
   if (def) {
-    const a = makeAvatar(def, styleOf(def));
+    const a = makeAvatar(G.twee ? (G.title || def) : def, styleOf(def));
     av.replaceWith(a);
     a.id = 'hdrAvatar';
   } else av.hidden = true;
@@ -1338,6 +2162,9 @@ async function startGame(files, stored) {
   if (missing.length) throw new Error('Some required files are missing:\n• ' + missing.join('\n• '));
   G.files = files;
   G.langs = langs;
+  G.twee = !!validate(files).twee;
+  G.title = null;
+  if (G.twee) return startTwee(files, stored);
   const engineText = stripBom(await files.get('engine.js').blob.text());
   let stylesText = '';
   if (files.has('styles.json')) stylesText = stripBom(await files.get('styles.json').blob.text());
@@ -1374,6 +2201,31 @@ async function startGame(files, stored) {
   }
 }
 
+async function startTwee(files, stored) {
+  let h = fnv('twee');
+  for (const l of G.langs) h = fnv(l + ':' + files.get(tweeFile(l)).blob.size, h);
+  G.gameId = h.toString(36);
+  // No styles file: the story's lines on the left, the reader's replies on the right,
+  // lines wholly in [brackets] centred, as system messages.
+  setupStyles({ story: { default: true, alignment: 'left' }, choice: {}, player: { alignment: 'right' }, system: { alignment: 'center' } });
+  await setupAssets();
+  G.lang = pickLanguage();
+  document.documentElement.lang = LANG_ALIAS[G.lang] || G.lang;
+  clearTimeout(G.timer);
+  await bootEngine();
+  updateHeader();
+  $('#start').hidden = true;
+  $('#app').hidden = false;
+  refresh({ full: true });
+  if (!stored) {
+    try { await storeFiles(files); }
+    catch (e) {
+      try { await dbRun('files', 'readwrite', (st) => { st.clear(); }); } catch (e2) { /* ignore */ }
+      toast('The files could not be kept in this browser\'s storage; you will need to drop them again next time.', true);
+    }
+  }
+}
+
 /* ======================================================================
    Start screen
    ====================================================================== */
@@ -1384,6 +2236,7 @@ function showStart(msg, err) {
   $('#app').hidden = true;
   $('#start').hidden = false;
   $('#startBack').hidden = !E;
+  stopFade(true); musicEl.pause();
   startMsg(msg, err);
 }
 let loading = false;
@@ -1394,7 +2247,7 @@ async function handleInput(list) {
   startMsg('Reading files …');
   try {
     const cands = await gather(list, (t) => startMsg(t));
-    if (!cands.length) throw new Error('None of these files belong to a story game. Drop the .apk/.zip, or the folder with engine.js and the waypoints/categories JSON files.');
+    if (!cands.length) throw new Error('None of these files belong to a story game. Drop the .apk/.zip, or the folder with engine.js and the waypoints/categories JSON files (or, for older games, StoryData_XX.txt).');
     const files = await selectFiles(cands, (t) => startMsg(t));
     const v = validate(files);
     if (v.missing.length) throw new Error('Some required files are missing:\n• ' + v.missing.join('\n• '));
@@ -1429,7 +2282,7 @@ function bindStart() {
       handleInput(list);
     });
   }
-  $('#backToGame').addEventListener('click', () => { if (E) { $('#start').hidden = true; $('#app').hidden = false; refresh(); } });
+  $('#backToGame').addEventListener('click', () => { if (E) { $('#start').hidden = true; $('#app').hidden = false; refresh(); playMusic(); } });
 }
 
 /* ======================================================================
@@ -1453,7 +2306,7 @@ function openMenu() {
     for (const s of speeds) {
       const b = el('button', 'btn' + (s === cur ? ' on' : ''), speedLabel(s));
       b.dataset.speed = s;
-      b.addEventListener('click', () => { setSpeed(s); openMenu(); });
+      b.addEventListener('click', () => { playSfx('tap'); setSpeed(s); openMenu(); });
       seg.appendChild(b);
     }
     sh.appendChild(seg);
@@ -1467,7 +2320,7 @@ function openMenu() {
     b.addEventListener('click', () => doRewindChapter(ch));
     list.appendChild(b);
   }
-  const beg = el('button', 'btn', oneLine(S('story_restart_the_story') || 'Back to the beginning'));
+  const beg = el('button', 'btn', 'Back to the beginning');
   beg.addEventListener('click', () => doRestart(true));
   list.appendChild(beg);
   sh.appendChild(list);
@@ -1479,7 +2332,7 @@ function openMenu() {
     for (const l of G.langs) {
       const b = el('button', 'btn' + (l === G.lang ? ' on' : ''), (LANG_NAMES[l] || l.toUpperCase()) + ' (' + l + ')');
       b.dataset.lang = l;
-      b.addEventListener('click', () => switchLanguage(l));
+      b.addEventListener('click', () => { playSfx('tap'); switchLanguage(l); });
       seg.appendChild(b);
     }
     sh.appendChild(seg);
@@ -1490,10 +2343,10 @@ function openMenu() {
   const aud = el('div', 'seg');
   const mus = el('button', 'btn' + (prefs.music ? ' on' : ''),
     oneLine((prefs.music ? S('hud_turn_music_off') : S('hud_turn_music_on')) || ('Music: ' + (prefs.music ? 'on' : 'off'))));
-  mus.addEventListener('click', () => { prefs.music = !prefs.music; savePrefs(); setMusic(G.musicName); openMenu(); });
+  mus.addEventListener('click', () => { playSfx('tap'); toggleMusic(); openMenu(); });
   const snd = el('button', 'btn' + (prefs.sound ? ' on' : ''),
     oneLine((prefs.sound ? S('hud_turn_sound_off') : S('hud_turn_sound_on')) || ('Sound: ' + (prefs.sound ? 'on' : 'off'))));
-  snd.addEventListener('click', () => { prefs.sound = !prefs.sound; savePrefs(); openMenu(); });
+  snd.addEventListener('click', () => { prefs.sound = !prefs.sound; savePrefs(); playSfx('tap'); openMenu(); });
   aud.appendChild(mus); aud.appendChild(snd);
   sh.appendChild(aud);
 
@@ -1534,7 +2387,11 @@ window.addEventListener('unhandledrejection', (e) => {
   toast('Error: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)));
   e.preventDefault();
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && E && $('#start').hidden) refresh(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { stopFade(true); musicEl.pause(); return; } // keeps its place; the setting is unchanged
+  playMusic();
+  if (E && $('#start').hidden) refresh();
+});
 
 async function boot() {
   bindStart();
