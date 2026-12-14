@@ -1,10 +1,13 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/robdevops/signalbot/addon"
 )
 
 // TestReadReply: the model's reply is read by its last {"choice": N}
@@ -115,11 +118,18 @@ func (r *rig) waitAsked(chat string) {
 }
 
 // TestAskJSON: a {"choice": N} answer, in a code fence, picks N.
+// It asks for no reasoning.
 func TestAskJSON(t *testing.T) {
 	r := askRig(t, "```json\n{\"choice\": 2}\n```")
 	r.reply("whichever Bob took", aliceDM, alice)
 	r.waitPassage(aliceDM, "Right")
 	r.waitAsked(aliceDM)
+	r.c.mu.Lock()
+	effort := slices.Clone(r.c.effort)
+	r.c.mu.Unlock()
+	if len(effort) != 1 || effort[0] != addon.ReasoningNone {
+		t.Errorf("the model was asked for reasoning %q, want %q", effort, addon.ReasoningNone)
+	}
 }
 
 // TestAskProse: a reply in words with several numbers picks the last,

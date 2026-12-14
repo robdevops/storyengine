@@ -242,8 +242,10 @@ answers come to it rather than the bot's model.
     engine's log says of each reply only its length, how many numbers it
     held, whether the JSON parsed, whether it was cut off, which try it
     was, and whether it picked, meant none or was unreadable (an error is
-    unreadable too): never its text or the message. The engine asks for up
-    to 300 tokens, for models that think first; the addon block's
+    unreadable too): never its text or the message. It asks for no
+    reasoning, which signalbot grants where it can turn reasoning off (on
+    OpenRouter); elsewhere the bot's own setting stays. The engine asks
+    for up to 300 tokens, for models that think anyway; the addon block's
     `max_tokens` caps it, and too low a cap leaves such a model with no
     answer (signalbot's log says "finish length").
   - Where the question has buttons, the one picked shows "✓ Go left".
@@ -362,4 +364,5 @@ extension. Its tools, all for the bot alone:
   Both carry the post's text, which a restart loses.
 - **Reminders:** a post without `silent`, so it notifies.
 - **The model:** a typed answer that isn't plain is read with
-  `sampling/createMessage`, at most 300 tokens, temperature 0.
+  `sampling/createMessage`, at most 300 tokens, temperature 0, no
+  reasoning asked for.

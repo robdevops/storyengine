@@ -1434,6 +1434,9 @@ func (s *server) ask(c *addon.Context, run, step int, said []string, question st
 		Messages:     []addon.SampleMessage{{Role: "user", Content: addon.Content{Type: "text", Text: b.String()}}},
 		MaxTokens:    askTokens,
 		Temperature:  &zero,
+		// No reasoning: as accurate for this short reading, faster and far
+		// cheaper. A bot that can't turn it off ignores this.
+		Meta: addon.SampleMeta{Reasoning: addon.ReasoningNone},
 	}
 	var rd reading
 	for try := 1; try <= askTries && !rd.Readable; try++ {

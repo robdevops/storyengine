@@ -653,6 +653,7 @@ type client struct {
 	waiting map[string]chan response
 	model   func(prompt string) string // answers sampling requests; nil: none offered
 	asked   []string                   // the prompts the model was given
+	effort  []string                   // the reasoning each asked for, "" for the bot's
 	wmu     sync.Mutex                 // one write to the server at a time
 }
 
@@ -723,6 +724,7 @@ func (c *client) read(r io.Reader) {
 			prompt := req.Params.Messages[0].Content.Text
 			c.mu.Lock()
 			c.asked = append(c.asked, prompt)
+			c.effort = append(c.effort, req.Params.Meta.Reasoning)
 			model := c.model
 			c.mu.Unlock()
 			answer := model(prompt)
