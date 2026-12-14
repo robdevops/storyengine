@@ -17,8 +17,9 @@ import (
 
 // The ids the engine takes from a strings file.
 var (
-	busyKey    = regexp.MustCompile(`^story_.+_is_busy$`)
-	waitingKey = regexp.MustCompile(`^story_.+_is_waiting_for_you$`)
+	busyKey     = regexp.MustCompile(`^story_.+_is_busy$`)
+	busyLongKey = regexp.MustCompile(`^story_.+_is_busy_long$`)
+	waitingKey  = regexp.MustCompile(`^story_.+_is_waiting_for_you$`)
 )
 
 // rewindKey is the id of the label of rewind option i, from 1.
@@ -51,6 +52,7 @@ func readStrings(r io.Reader) (map[string]string, error) {
 // fromStrings is what a converted story takes from its strings file.
 type fromStrings struct {
 	busy, waiting string   // StoryBusy's and StoryWaiting's bodies, as Twee; "" for none
+	busyLong      string   // StoryBusyLong's
 	labels        []string // the checkpoints' labels, if they are made
 	waypoints     []string // the checkpoints' waypoints, in order, if they are made
 	keep          []int    // the indexes into waypoints of those written: none twice
@@ -62,6 +64,7 @@ type fromStrings struct {
 func (c *conv) plan(strs map[string]string, wps map[string][]wpEntry, order []string) {
 	f := &c.strs
 	f.busy = c.singleKey(strs, busyKey, "StoryBusy", "story_*_is_busy")
+	f.busyLong = c.singleKey(strs, busyLongKey, "StoryBusyLong", "story_*_is_busy_long")
 	f.waiting = c.singleKey(strs, waitingKey, "StoryWaiting", "story_*_is_waiting_for_you")
 	var labels []string
 	for i := 1; ; i++ {
@@ -234,6 +237,10 @@ func (c *conv) writeStrings(adds [][]byte) []string {
 	if f.busy != "" {
 		fmt.Fprintf(c.out, ":: StoryBusy\n%s\n\n", f.busy)
 		made("StoryBusy", "")
+	}
+	if f.busyLong != "" {
+		fmt.Fprintf(c.out, ":: StoryBusyLong\n%s\n\n", f.busyLong)
+		made("StoryBusyLong", "")
 	}
 	if f.waiting != "" {
 		fmt.Fprintf(c.out, ":: StoryWaiting\n%s\n\n", f.waiting)

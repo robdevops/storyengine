@@ -205,7 +205,8 @@ func TestFolderStrings(t *testing.T) {
 	for _, want := range []string{
 		"strings_fr.json: ignored, as there's no waypoints file in its language",
 		"waypoints_DE.json: strings: made StoryBusy\n",
-		"waypoints_DE.json: ok, 6 passages",
+		"waypoints_DE.json: strings: made StoryBusyLong\n",
+		"waypoints_DE.json: ok, 7 passages",
 		"waypoints_en.json: skipped: the strings file, as it isn't valid JSON",
 	} {
 		if !strings.Contains(out.String(), want) {

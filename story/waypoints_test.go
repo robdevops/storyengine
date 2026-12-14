@@ -205,9 +205,8 @@ func TestWaypointsDelays(t *testing.T) {
 			when("engine.visited() > 1"),
 			text("Back again, Bob."), jump("End"),
 			otherwise,
-			text("First time, Bob."), wait(20000),
-			endif,
-			jump("Loop")),
+			text("First time, Bob."), wait(20000), jump("Loop"),
+			endif),
 		wp("End", text("Bye.")),
 	}
 	s := parseWP(t, w, "[]")
@@ -554,9 +553,10 @@ func stringsStory(extra string) wps {
 	}
 }
 
-// The strings file makes StoryBusy, StoryWaiting and StoryCheckpoints:
-// the checkpoints from the one array of as many waypoint names as there
-// are labels, which is used, not skipped.
+// The strings file makes StoryBusy, StoryBusyLong, StoryWaiting and
+// StoryCheckpoints: the checkpoints from the one array of as many
+// waypoint names as there are labels, used, not skipped. A
+// waypoints story posts the busy line at every delay.
 func TestWaypointsStrings(t *testing.T) {
 	strs := `{"story_alice_is_busy": "[Alice is busy]", "story_alice_is_busy_long": "[Alice is very busy]",
 		"story_alice_is_waiting_for_you": "[Alice is waiting]", "dialog_rewind_option_1": "The garden",
@@ -564,6 +564,9 @@ func TestWaypointsStrings(t *testing.T) {
 	s := parseWPS(t, stringsStory(` gameData.story.tools = ["Garden"];`), "[]", strs)
 	if r := render(t, s, "StoryBusy", Vars{}); !slices.Equal(r.Lines, []string{"[Alice is busy]"}) || s.Busy == nil {
 		t.Errorf("busy %q", r.Lines)
+	}
+	if r := render(t, s, "StoryBusyLong", Vars{}); !slices.Equal(r.Lines, []string{"[Alice is very busy]"}) || s.BusyLong == nil || !s.BusyAlways {
+		t.Errorf("busy long %q", r.Lines)
 	}
 	if r := render(t, s, "StoryWaiting", Vars{}); !slices.Equal(r.Lines, []string{"[Alice is waiting]"}) || s.Wait == nil {
 		t.Errorf("waiting %q", r.Lines)
@@ -573,7 +576,7 @@ func TestWaypointsStrings(t *testing.T) {
 		t.Errorf("checkpoints %s", got)
 	}
 	same(t, "skipped", s.Skipped, []string{"skipped: 1 array assignments, as arrays aren't supported"})
-	same(t, "notes", s.Notes, []string{"strings: made StoryBusy", "strings: made StoryWaiting",
+	same(t, "notes", s.Notes, []string{"strings: made StoryBusy", "strings: made StoryBusyLong", "strings: made StoryWaiting",
 		"strings: made StoryCheckpoints, 2 checkpoints", "strings: used 1 array assignments as the checkpoints' waypoints"})
 	if p := Check(s); len(p) != 1 {
 		t.Errorf("check: %q", p)
@@ -718,4 +721,42 @@ func TestWaypointsBOM(t *testing.T) {
 	if s.Busy == nil || len(s.Skipped) > 1 {
 		t.Errorf("busy %v, skipped %q", s.Busy, s.Skipped)
 	}
+}
+
+// As the engine plays a waypoint, a jump is taken at its path's end, and
+// only if nothing shown follows it: shared lines after an if whose
+// branches jump cancel those jumps, the last jump met deciding, and what
+// only sets variables after a jump is played before it is taken.
+func TestWaypointsJumpAtEnd(t *testing.T) {
+	w := wps{
+		wp("Start",
+			when("gameData.story.x == true"), jump("Bob"), otherwise, jump("Carol"), endif,
+			text("After."), jump("Done")),
+		wp("Bob", text("Bob."), theEnd),
+		wp("Carol", text("Carol."), theEnd),
+		wp("Done", text("Alice is done."), when("gameData.story.x == true"), jump("Bob"), endif, void(`gameData.story.y = 1;`)),
+	}
+	s := parseWP(t, w, "[]")
+	same(t, "x unset", walk(t, s, Vars{}), []string{"After.", "Alice is done.", "END"})
+	v := Vars{"x": 1.0}
+	same(t, "x set", walk(t, s, v), []string{"After.", "Alice is done.", "Bob.", "END"})
+	if v["y"] != 1.0 {
+		t.Errorf("vars %v", v)
+	}
+	if got := strings.Join(Check(s), "\n"); !strings.Contains(got, `"Carol": no path`) || strings.Contains(got, `"Bob": no path`) {
+		t.Errorf("check:\n%s", got)
+	}
+}
+
+// A jump in an if's branch is cancelled by an entry the engine shows
+// after the if, though storyengine plays nothing of it: music, say.
+func TestWaypointsJumpThenMusic(t *testing.T) {
+	music := en{"type": "music", "js": strconv.Quote("tune")}
+	w := wps{
+		wp("Start", text("Alice."), when("gameData.story.x == true"), jump("Bob"), endif, music),
+		wp("Bob", text("Bob."), theEnd),
+	}
+	s := parseWP(t, w, "[]")
+	same(t, "x set", walk(t, s, Vars{"x": 1.0}), []string{"Alice.", "END"})
+	same(t, "x unset", walk(t, s, Vars{}), []string{"Alice.", "END"})
 }

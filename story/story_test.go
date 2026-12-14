@@ -290,7 +290,7 @@ func TestTempVars(t *testing.T) {
 	if len(v) != 1 || v["n"] != 5.0 {
 		t.Errorf("vars %v", v)
 	}
-	if r := render(t, s, "Next", v); !slices.Equal(r.Lines, []string{"Now 0 and 5."}) {
+	if r := render(t, s, "Next", v); !slices.Equal(r.Lines, []string{"Now  and 5."}) { // a variable never set prints as nothing
 		t.Errorf("next passage %q", r.Lines)
 	}
 	if got := strings.Join(Check(s), "\n"); strings.Contains(got, "never set") {
@@ -321,7 +321,7 @@ func TestNot(t *testing.T) {
 			t.Errorf("%q is %v", src, got)
 		}
 	}
-	if _, err := ParseCond("$b is notable"); err == nil {
+	if c, err := ParseCond("$b is notable"); err != nil || !c.True(Vars{"b": "notable"}) {
 		t.Error("a word starting not was read as not")
 	}
 }

@@ -46,9 +46,31 @@ type (
 	}
 	visited struct{ name string } // visited("name"), or visited(): the passage played
 	either  struct{ args []node } // either(a, b, …): one of them, at random
+	random  struct{ lo, hi node } // random(a, b): a whole number from a to b, at random
 )
 
+func (n random) eval(e env) any {
+	lo, hi := math.Round(num(n.lo.eval(e))), math.Round(num(n.hi.eval(e)))
+	if hi < lo {
+		lo, hi = hi, lo
+	}
+	if hi-lo > 1e9 {
+		return lo
+	}
+	return lo + float64(rand.IntN(int(hi-lo)+1))
+}
+
 func (n lit) eval(env) any { return n.val }
+
+// set reports whether the variable has been set.
+func (n varRef) set(e env) bool {
+	v := e.vars
+	if n.temp {
+		v = e.temp
+	}
+	_, ok := v[n.name]
+	return ok
+}
 
 func (n varRef) eval(e env) any {
 	v := e.vars
@@ -204,9 +226,10 @@ var words = map[string]string{
 
 // token is one piece of an expression.
 type token struct {
-	kind string // "num", "str", "var", "temp", "op", "("/")", ",", "visited", "either"
+	kind string // "num", "str", "var", "temp", "op", "("/")", ",", "visited", "either", "random"
 	text string
 	num  float64
+	bare bool // a "str" that was a word no expression knows, read as its text
 }
 
 // tokenize splits an expression. A lone "=" is kept as "=" for the caller
@@ -259,14 +282,25 @@ func tokenize(s string) ([]token, error) {
 				j++
 			}
 			w := strings.ToLower(s[i:j])
-			if w == "visited" || w == "either" {
+			if w == "visited" || w == "either" || w == "random" {
 				out = append(out, token{kind: w})
 				i = j
 				continue
 			}
 			op, ok := words[w]
 			if !ok {
-				return nil, fmt.Errorf("an unknown word %q", s[i:j])
+				k := j
+				for k < len(s) && strings.IndexByte(" \t", s[k]) >= 0 {
+					k++
+				}
+				if strings.HasPrefix(s[k:], "(") {
+					return nil, fmt.Errorf("an unknown function %q", s[i:j])
+				}
+				// A word no expression knows is its own text, as apps
+				// reading Twee have it: <<set $place to home>>.
+				out = append(out, token{kind: "str", text: s[i:j], bare: true})
+				i = j
+				continue
 			}
 			if op == "==" && w == "is" { // "is not" is !=
 				k := i + len(w)
@@ -402,6 +436,28 @@ func (p *parser) primary() (node, error) {
 		}
 		p.i++
 		return n, nil
+	case "random":
+		if c := p.peek(); c == nil || c.kind != "(" {
+			return nil, fmt.Errorf("random with no ()")
+		}
+		p.i++
+		lo, err := p.expr(1)
+		if err != nil {
+			return nil, err
+		}
+		if c := p.peek(); c == nil || c.kind != "," {
+			return nil, fmt.Errorf("random( with no second number")
+		}
+		p.i++
+		hi, err := p.expr(1)
+		if err != nil {
+			return nil, err
+		}
+		if c := p.peek(); c == nil || c.kind != ")" {
+			return nil, fmt.Errorf("random( with no )")
+		}
+		p.i++
+		return random{lo: lo, hi: hi}, nil
 	case "either":
 		if c := p.peek(); c == nil || c.kind != "(" {
 			return nil, fmt.Errorf("either with no ()")
@@ -456,6 +512,7 @@ type Cond struct {
 	n      node
 	vars   []string // the variables it reads
 	visits []string // the passages its visited("name") reads
+	bare   []string // the words it reads as their text, perhaps typos
 }
 
 // ParseCond parses a condition. A lone "=" is equality, as in many stories.
@@ -470,9 +527,9 @@ func ParseCond(s string) (Cond, error) {
 		return Cond{}, err
 	}
 	if p.i != len(toks) {
-		return Cond{}, fmt.Errorf("more after the condition")
+		return Cond{}, moreAfter("the condition", toks, p.i)
 	}
-	c := Cond{n: n, vars: readVars(toks)}
+	c := Cond{n: n, vars: readVars(toks), bare: bareWords(toks)}
 	for i, t := range toks {
 		if t.kind == "visited" && i+2 < len(toks) && toks[i+2].kind == "str" {
 			c.visits = append(c.visits, strings.TrimSpace(toks[i+2].text))
@@ -495,6 +552,8 @@ type Set struct {
 	op    string
 	value node
 	vars  []string
+	bare  []string // the words it reads as their text, perhaps typos
+	fixed string   // how it was read past a typo, as apps reading Twee do; "" for none
 }
 
 // ParseSet parses <<set>>'s arguments: one or more assignments, separated
@@ -510,12 +569,24 @@ func ParseSet(s string) ([]Set, error) {
 		if err != nil {
 			return nil, err
 		}
+		fixed := ""
+		if len(toks) >= 3 && toks[0].bare && toks[1].kind == "op" {
+			// name = value, the $ left out: as apps reading Twee have it,
+			// the variable $name.
+			toks[0] = token{kind: "var", text: toks[0].text}
+			fixed = fmt.Sprintf("a variable written without its $, read as $%s", toks[0].text)
+		}
 		if len(toks) < 3 || toks[0].kind != "var" && toks[0].kind != "temp" || toks[1].kind != "op" {
 			return nil, fmt.Errorf("a set that isn't $name = value")
 		}
 		op := toks[1].text
 		switch op {
 		case "=", "to", "+=", "-=", "*=", "/=":
+		case "==": // a typo apps reading Twee read past: assignment
+			op = "="
+			if fixed == "" {
+				fixed = `"==" read as "="`
+			}
 		default:
 			return nil, fmt.Errorf("a set with %q in place of =", op)
 		}
@@ -525,9 +596,9 @@ func ParseSet(s string) ([]Set, error) {
 			return nil, err
 		}
 		if p.i != len(toks)-2 {
-			return nil, fmt.Errorf("more after the value")
+			return nil, moreAfter("the value", toks[2:], p.i)
 		}
-		out = append(out, Set{Name: toks[0].text, Temp: toks[0].kind == "temp", op: op, value: n, vars: readVars(toks[2:])})
+		out = append(out, Set{Name: toks[0].text, Temp: toks[0].kind == "temp", op: op, value: n, vars: readVars(toks[2:]), bare: bareWords(toks[2:]), fixed: fixed})
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("an empty set")
@@ -582,6 +653,28 @@ func splitTop(s string) []string {
 		}
 	}
 	return append(out, s[start:])
+}
+
+// moreAfter is the error for tokens left over at i, after what: naming
+// the word read as text just before, most often the cause, as in
+// "def $x".
+func moreAfter(what string, toks []token, i int) error {
+	if i > 0 && i <= len(toks) && toks[i-1].bare {
+		return fmt.Errorf("more after %s: the word %q, read as text, is followed by more", what, toks[i-1].text)
+	}
+	return fmt.Errorf("more after %s", what)
+}
+
+// bareWords is the words toks read as their text; a passage visited()
+// names is not one.
+func bareWords(toks []token) []string {
+	var out []string
+	for i, t := range toks {
+		if t.bare && (i < 2 || toks[i-2].kind != "visited") {
+			out = append(out, t.text)
+		}
+	}
+	return out
 }
 
 // readVars is the $variables tokens read; temporary ones are left out.

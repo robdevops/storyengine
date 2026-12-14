@@ -102,6 +102,9 @@ type conv struct {
 	speakers  []string              // the dialog IDs, in order of first use; the variable holds index+1, or 0 for none
 	display   map[string]string     // speaker ID → display name, from StorySpeakers
 	spkVar    string                // the variable holding the speaker, for lines it isn't known at
+	jumpVar   string                // the variable holding a jump the rest of a path may cancel
+	jumps     []string              // the passages the waypoint being converted may jump to at its path's end
+	inline    int                   // how deep in an inlined if's branches the conversion is
 	entry     map[string]spkSet     // the speakers a waypoint may be entered in
 	grew      bool                  // entry grew in this pass
 	extra     map[string]int        // synthetic passages made, by waypoint passage
@@ -193,6 +196,10 @@ func ParseWaypointsStrings(waypoints, categories, strs io.Reader, name string, a
 	for vars[c.spkVar] {
 		c.spkVar += "_"
 	}
+	c.jumpVar = "__jump"
+	for vars[c.jumpVar] {
+		c.jumpVar += "_"
+	}
 	trees := map[string][]wpNode{}
 	for _, w := range order {
 		trees[w] = c.tree(wps[w])
@@ -232,6 +239,7 @@ func ParseWaypointsStrings(waypoints, categories, strs io.Reader, name string, a
 		s.Skipped = append(s.Skipped, fmt.Sprintf("skipped: the strings file, as %v", strErr))
 	}
 	s.Notes = append(counts("left out", c.notes), strNotes...)
+	s.BusyAlways = true // as its apps post the busy line at every delay
 	return s, nil
 }
 
@@ -375,13 +383,17 @@ func (c *conv) waypoint(w string, nodes []wpNode) {
 		}
 		spk = spkSet{"": true}
 	}
-	c.pending = nil
+	c.pending, c.jumps = nil, nil
 	var b strings.Builder
 	c.seq(home, nodes, "", spk, &b)
 	if c.out == nil {
 		return
 	}
-	c.passage(home, home, b.String())
+	body := b.String()
+	if len(c.jumps) > 0 { // no jump is pending as it starts
+		body = fmt.Sprintf("<<set $%s to \"\">>\n", c.jumpVar) + body
+	}
+	c.passage(home, home, body)
 	for _, p := range c.pending {
 		c.out.WriteString(p)
 	}
@@ -447,6 +459,26 @@ func live(nodes []wpNode) bool {
 	return slices.ContainsFunc(nodes, func(n wpNode) bool { return n.branches != nil || playedTypes[n.e.Type] })
 }
 
+// shownTypes are the entry types the engine shows, whether storyengine
+// plays them or not: one after a jump cancels it.
+var shownTypes = map[string]bool{"text": true, "choice": true, "delay": true, "game_over": true, "text_input": true,
+	"waypoint": true, "music": true, "placement": true, "urllink": true}
+
+// shown reports whether nodes, at any depth, show anything.
+func shown(nodes []wpNode) bool {
+	return slices.ContainsFunc(nodes, func(n wpNode) bool {
+		return shownTypes[n.e.Type] || slices.ContainsFunc(n.branches, func(b wpBranch) bool { return shown(b.body) })
+	})
+}
+
+// unjump cancels any jump pending, as an entry is shown, once in a row.
+func (c *conv) unjump(b *strings.Builder) {
+	reset := fmt.Sprintf("<<set $%s to \"\">>\n", c.jumpVar)
+	if len(c.jumps) > 0 && !strings.HasSuffix(b.String(), reset) {
+		b.WriteString(reset)
+	}
+}
+
 // stops reports whether nodes, at any depth, end their path or wait.
 func stops(nodes []wpNode) bool {
 	return slices.ContainsFunc(nodes, func(n wpNode) bool {
@@ -467,12 +499,15 @@ func (c *conv) seq(home string, nodes []wpNode, next string, spk spkSet, b *stri
 		rest := nodes[i+1:]
 		if n.branches != nil {
 			if !stops(slices.Concat(branchBodies(n.branches)...)) || !live(rest) && next == "" {
-				spk = c.inlineIf(home, n.branches, spk, b)
+				spk = c.inlineIf(home, n.branches, spk, live(rest) || shown(rest) || next != "", b)
 				continue
 			}
 			return c.splitIf(home, n.branches, rest, next, spk, b)
 		}
 		e := n.e
+		if shownTypes[e.Type] && e.Type != "waypoint" {
+			c.unjump(b)
+		}
 		switch e.Type {
 		case "text":
 			lines, ok := jsText(e.js())
@@ -515,9 +550,21 @@ func (c *conv) seq(home string, nodes []wpNode, next string, spk spkSet, b *stri
 			c.after(rest)
 			return spk, false
 		case "waypoint":
-			fmt.Fprintf(b, "[[%s]]\n", c.link(e.name(), spk))
-			c.after(rest)
-			return spk, false
+			// As the engine plays it, a jump is taken at the path's end,
+			// if nothing is shown after it: what follows is played first.
+			// In an inlined if's branch, what follows the if may be.
+			if next == "" && !shown(rest) && c.inline == 0 {
+				if live(rest) {
+					spk, _ = c.seq(home, rest, "", spk, b)
+				}
+				fmt.Fprintf(b, "[[%s]]\n", c.link(e.name(), spk))
+				return spk, false
+			}
+			t := c.link(e.name(), spk)
+			if !slices.Contains(c.jumps, t) {
+				c.jumps = append(c.jumps, t)
+			}
+			fmt.Fprintf(b, "<<set $%s to %s>>\n", c.jumpVar, strconv.Quote(t))
 		case "text_input":
 			// It asks for personal data: never asked, played as declined.
 			c.notes["requests for personal data, played as declined"]++
@@ -540,7 +587,7 @@ func (c *conv) seq(home string, nodes []wpNode, next string, spk spkSet, b *stri
 			}
 			k := slices.IndexFunc(rest, func(n wpNode) bool { return n.branches != nil || playedTypes[n.e.Type] })
 			switch {
-			case k >= 0 && rest[k].branches == nil && rest[k].e.Type == "waypoint": // a timed jump
+			case k >= 0 && rest[k].branches == nil && rest[k].e.Type == "waypoint" && next == "" && !shown(rest[k+1:]): // a timed jump
 				fmt.Fprintf(b, "[[%s|%s]]\n", delay, c.link(rest[k].e.name(), spk))
 				c.after(rest[k+1:])
 			case k < 0 && next != "":
@@ -560,8 +607,19 @@ func (c *conv) seq(home string, nodes []wpNode, next string, spk spkSet, b *stri
 			c.notes[e.Type+" entries"]++
 		}
 	}
-	if next != "" {
+	switch {
+	case next != "":
 		fmt.Fprintf(b, "[[%s]]\n", next)
+	case c.inline == 0 && len(c.jumps) > 0: // the path's end: the jump pending, if any, is taken
+		for i, t := range c.jumps {
+			c.edge(t, spk)
+			kw := "elseif"
+			if i == 0 {
+				kw = "if"
+			}
+			fmt.Fprintf(b, "<<%s $%s is %s>>\n[[%s]]\n", kw, c.jumpVar, strconv.Quote(t), t)
+		}
+		b.WriteString("<<endif>>\n")
 	}
 	return spk, true
 }
@@ -582,11 +640,16 @@ func branchBodies(bs []wpBranch) [][]wpNode {
 }
 
 // inlineIf converts an if whose branches all come to its end, or that
-// nothing follows: as an <<if>> in the passage. It is the speakers after
-// it.
-func (c *conv) inlineIf(home string, bs []wpBranch, spk spkSet, b *strings.Builder) spkSet {
+// nothing follows: as an <<if>> in the passage; followed says whether
+// anything does, so a branch's end is not its path's. It is the speakers
+// after it.
+func (c *conv) inlineIf(home string, bs []wpBranch, spk spkSet, followed bool, b *strings.Builder) spkSet {
 	var out spkSet
 	hasElse := false
+	if followed {
+		c.inline++
+		defer func() { c.inline-- }()
+	}
 	for i, br := range bs {
 		c.ifMacro(home, i, br.cond, b)
 		hasElse = hasElse || br.cond == ""

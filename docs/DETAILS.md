@@ -73,7 +73,12 @@ root-owned files there too, so run that `chown` afterwards.
 - **At a delay:** the story's `StoryBusy` passage is posted as a wait of
   30 seconds or more starts ("[Bob is busy]"), or "[user is away]"
   without one, as in the original app; a shorter wait is silent. The 30
-  seconds are the story's own, before `STORY_SPEED`.
+  seconds are the story's own, before `STORY_SPEED`. A story whose
+  `StorySettings` has `busy: every delay`, as a waypoints story has, posts
+  it at every delay; one with a `StoryBusyLong` posts that at a delay of
+  an hour or more. `StoryBusy` and `StoryWaiting` are rendered with
+  `_speaker`, the speaker of the last line posted, by its tag or `<<d>>`
+  ID in lower case, so they can name who is busy or waiting.
 - **Styles:** a line wholly in square brackets, such as "[signal
   lost]", busy lines included, is posted in italics (`_[signal lost]_`);
   a tag pair such as `<green>…</green>` becomes bold (`**…**`). The
@@ -89,6 +94,13 @@ root-owned files there too, so run that `chown` afterwards.
   choices go on that same message (a passage with no line before its
   choices is asked with "What do you do?"). The story waits for a pick,
   however long that takes. `/story` asks an open choice again.
+- **At a typed question** (`<<textinput>>`, docs/FORMAT.md): its asking
+  text is posted with "…" and "(Type your answer.)". The chat's next
+  message is the answer, kept without markup and cut to 40 characters,
+  and said back as the reader's reply ("➜ My name is Alice."; in a
+  group, who said it); a message with nothing left in it, a press or
+  `/pick` is pointed back to the question. Reminders come as for a
+  choice, and `/story` asks it again.
 - **Reminders:** as in the original app's "[… is waiting for you.]", a
   question left unanswered gets a reminder an hour after it was posted,
   and another 23 hours after it: the story's `StoryWaiting` passage,

@@ -27,6 +27,8 @@ type play struct {
 	Visits  story.Visits  `json:"visits,omitempty"`  // the times each passage has been entered
 	Lines   []string      `json:"lines,omitempty"`   // still to send, in order
 	Choices []story.Link  `json:"choices,omitempty"` // offered once the lines are sent
+	Input   *story.Input  `json:"input,omitempty"`   // or a typed answer asked for, once the lines are sent
+	Speaker string        `json:"speaker,omitempty"` // the speaker of the last line, by its tag: StoryBusy's and StoryWaiting's _speaker
 	Open    bool          `json:"open,omitempty"`    // the choices are posted, waiting for a pick
 	Ask     string        `json:"ask,omitempty"`     // the text that asked the open choice
 	AskPost string        `json:"askPost,omitempty"` // the post op that asked it, with its buttons
@@ -189,7 +191,10 @@ func (s *server) enterLocked(p *play, name string) error {
 	if err != nil {
 		return err
 	}
-	p.Passage, p.Lines, p.Choices, p.Open, p.Ask, p.AskPost = name, r.Lines, r.Choices, false, "", ""
+	p.Passage, p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost = name, r.Lines, r.Choices, r.Input, false, "", ""
+	if own := len(r.Lines); own > 1 || own == 1 && !r.OwnBusy { // the speaker of its last line, its own busy line aside
+		p.Speaker = r.Speaker
+	}
 	p.Delay, p.OwnBusy, p.Waiting, p.Next, p.End = r.Delay, r.OwnBusy, false, r.Next, r.End
 	return nil
 }
@@ -550,6 +555,10 @@ func choiceLabels(cs []story.Link) (out []string, numbered bool) {
 // number or answer picks one, and /pick still works, unlisted.
 // s.mu is held.
 func (s *server) offerLocked(chat string, p *play, ask ...string) {
+	if p.Input != nil {
+		s.inputLocked(chat, p)
+		return
+	}
 	if p.Open { // asked again: the earlier asking's buttons point here
 		s.markDataLocked(chat, p, "↓ Asked again below", "again")
 	}
@@ -589,6 +598,84 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 		}
 		s.rememberLocked(ch, p, post, p.AskText)
 	}
+}
+
+// typeHint is how an open typed question says it wants a typed answer.
+const typeHint = "_(Type your answer.)_"
+
+// inputLocked asks p's typed question, its Input: one message, the text
+// that asks it and a hint to type the answer; the next message the chat
+// sends is the answer. s.mu is held.
+func (s *server) inputLocked(chat string, p *play) {
+	if !p.Open {
+		p.Step++
+		p.Open = true
+	}
+	p.Due, p.Typing = time.Time{}, time.Time{}
+	p.AskedAt, p.Reminded = s.clock.Now(), 0 // its reminders count from now
+	p.Ask, p.AskPost, p.AskText = p.Input.Ask, "", ""
+	text := typeHint
+	if a := strings.TrimSpace(p.Input.Ask); a != "" {
+		text = styled(a) + " …\n" + text
+	}
+	s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: text})
+}
+
+// maxAnswer is the longest typed answer kept, in characters.
+const maxAnswer = 40
+
+// answerText is a typed answer as the story keeps it: one line, its
+// spaces single, without control characters or the marks a post or a
+// passage reads as markup, at most maxAnswer characters.
+func answerText(text string) string {
+	clean := strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsControl(r) && !unicode.IsSpace(r):
+			return -1
+		case strings.ContainsRune("*_~`<>[]{}|^$\\#", r):
+			return -1
+		}
+		return r
+	}, text)
+	r := []rune(strings.Join(strings.Fields(clean), " "))
+	if len(r) > maxAnswer {
+		r = r[:maxAnswer]
+	}
+	return strings.TrimSpace(string(r))
+}
+
+// answerLocked takes text, typed by c's sender, as the answer to p's
+// open typed question: kept in its variable and said as the reader's
+// reply, as the app shows it, the story going on to its passage. An
+// answer with nothing left in it is pointed back to the question. s.mu
+// is held.
+func (s *server) answerLocked(c *addon.Context, p *play, text string) {
+	ans := answerText(text)
+	if ans == "" {
+		s.hintLocked(c.Chat, p)
+		return
+	}
+	in := *p.Input
+	now := s.clock.Now()
+	p.Active = now
+	if p.Vars == nil {
+		p.Vars = story.Vars{}
+	}
+	p.Vars[in.Var] = ans
+	said := "➜ " + asReply(in.Said(ans))
+	if p.Group {
+		said = "{" + c.Sender + "} ➜ " + in.Said(ans)
+	}
+	s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: said})
+	if err := s.enterLocked(p, in.Target); err != nil {
+		s.log.Printf("story %s stopped: %s", p.Story, errKind(err))
+		s.chats[c.Chat].Play = nil
+		s.unwatchLocked(c.Chat, p)
+		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "That story has a mistake in it, so it stopped."})
+		return
+	}
+	p.Due = now.Add(s.pauseFirst(p, s.fastLocked(c.Chat, p)))
+	s.armLocked(c.Chat, p)
 }
 
 // chosenLocked marks choice n (from 1) of p's open question made: its
@@ -731,7 +818,7 @@ func (s *server) tick(chat string) {
 			next, typing = s.linePause(fast, line, p.Lines[0])
 		}
 		p.Due, p.Typing = now.Add(next), now.Add(next-typing)
-	case len(p.Choices) > 0:
+	case len(p.Choices) > 0 || p.Input != nil:
 		s.offerLocked(chat, p)
 	case p.Delay > 0 && !p.Waiting:
 		wait := s.scale(p.Delay)
@@ -739,7 +826,7 @@ func (s *server) tick(chat string) {
 			wait = s.scale(min(p.Delay, fastDelay))
 		}
 		p.Waiting, p.Due = true, now.Add(wait)
-		if p.Delay >= minBusy && !p.OwnBusy { // the story's own delay, before STORY_SPEED
+		if (p.Delay >= minBusy || s.stories[p.Story].BusyAlways) && !p.OwnBusy { // the story's own delay, before STORY_SPEED
 			s.queue(addon.Op{Op: "post", Chat: chat, Text: styled(s.storyBusyLocked(p))})
 		}
 		if !p.Due.Before(p.Active.Add(postWindow)) {
@@ -1081,6 +1168,8 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	case !p.Open: // the other side is busy: it sits there unread
 	case text == "":
 		s.hintLocked(c.Chat, p)
+	case p.Input != nil:
+		s.answerLocked(c, p, text)
 	default:
 		if n := plainPick(text, p.Choices); n > 0 {
 			s.typedLocked(c, p.Step, n)
@@ -1105,8 +1194,13 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 const defaultBusy = "[user is away]"
 
 // minBusy is the shortest delay that posts the busy line, as in the
-// original app: a shorter one waits silently.
-const minBusy = 30 * time.Second
+// original app: a shorter one waits silently, unless the story's
+// BusyAlways says otherwise. minBusyLong is the shortest that posts
+// StoryBusyLong in its place, if the story has one.
+const (
+	minBusy     = 30 * time.Second
+	minBusyLong = time.Hour
+)
 
 // styled is text as posted: each line wholly in square brackets, such as
 // "[Bob is away]", in italics. A link left as written, "[[…]]", is not,
@@ -1139,19 +1233,25 @@ func plain(line string) string {
 }
 
 // storyBusyLocked is what is posted as a delay starts: p's story's
-// StoryBusy, rendered with p's variables; else defaultBusy. s.mu is held.
+// StoryBusy, or StoryBusyLong for a long delay, rendered with p's
+// variables; else defaultBusy. s.mu is held.
 func (s *server) storyBusyLocked(p *play) string {
-	return s.storyLineLocked(p, s.stories[p.Story].Busy, defaultBusy)
+	st := s.stories[p.Story]
+	if st.BusyLong != nil && p.Delay >= minBusyLong {
+		return s.storyLineLocked(p, st.BusyLong, s.storyLineLocked(p, st.Busy, defaultBusy))
+	}
+	return s.storyLineLocked(p, st.Busy, defaultBusy)
 }
 
 // storyLineLocked is special passage ps of p's story, such as StoryBusy,
-// rendered with p's variables, which it can't change; else, if it is
-// missing, empty or has a mistake, def. s.mu is held.
+// rendered with p's variables, which it can't change, and _speaker, the
+// speaker of the last line; else, if it is missing, empty or has a
+// mistake, def. s.mu is held.
 func (s *server) storyLineLocked(p *play, ps *story.Passage, def string) string {
 	if ps == nil {
 		return def
 	}
-	r, err := s.stories[p.Story].Render(ps, maps.Clone(p.Vars), p.Visits)
+	r, err := s.stories[p.Story].RenderWith(ps, maps.Clone(p.Vars), p.Visits, story.Vars{"speaker": p.Speaker})
 	if text := strings.TrimSpace(strings.Join(r.Lines, "\n")); err == nil && text != "" {
 		return text
 	}
@@ -1202,7 +1302,10 @@ func plainPick(text string, cs []story.Link) int {
 // leave two sets of buttons. s.mu is held.
 func (s *server) hintLocked(chat string, p *play) {
 	text := "↑ Pick one of the choices above, or type its number."
-	if !p.Buttons {
+	switch {
+	case p.Input != nil:
+		text = "↑ Type your answer to the question above."
+	case !p.Buttons:
 		text = "↑ Type a choice's number, or what you'd do."
 	}
 	s.queue(addon.Op{Op: "post", Chat: chat, Text: text})
@@ -1745,6 +1848,8 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 	switch {
 	case !p.Open:
 		return "", "There's no choice to make right now."
+	case p.Input != nil:
+		return "", "Type your answer to the question above."
 	case step >= 0 && step != p.Step:
 		return "", "That choice has passed."
 	case n < 1 || n > len(p.Choices):

@@ -7,16 +7,21 @@
 // real-time wait, [[Target]] or [[text|Target]] at once, and choices
 // (<<choice [[text|Target]]>>, or two or more plain links) for the reader
 // to pick. Macros keep memory: <<set $v = 1>>, <<if …>>…<<elseif …>>…
-// <<else>>…<<endif>>, <<silently>>…<<endsilently>>. A passage with no
-// links ends the story. See docs/FORMAT.md.
+// <<else>>…<<endif>>, <<silently>>…<<endsilently>>; <<display>> shows
+// another passage, <<textinput>> asks for a typed answer and <<d id>>
+// names a line's speaker. A passage with no links ends the story. See
+// docs/FORMAT.md.
 package story
 
 import (
 	"bufio"
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode"
 )
 
 // Story is a parsed story.
@@ -25,7 +30,14 @@ type Story struct {
 	Start string   // the passage played first: Start, else the first
 	Init  *Passage // StoryInit, run once before Start, if there is one
 	Busy  *Passage // StoryBusy: posted at each delay of 30s or more, if there is one
-	Wait  *Passage // StoryWaiting: posted to remind a chat of a question unanswered, if there is one
+	// BusyLong is StoryBusyLong: posted in place of Busy at a delay of an
+	// hour or more, if there is one.
+	BusyLong *Passage
+	// BusyAlways is StorySettings' "busy: every delay": the busy line is
+	// posted at every delay, however short. A waypoints story has it, as
+	// its apps do.
+	BusyAlways bool
+	Wait       *Passage // StoryWaiting: posted to remind a chat of a question unanswered, if there is one
 	// Checkpoints are where a story can be rewound to, from StoryCheckpoints,
 	// in its order; Start is always the first, labelled "Start of Story"
 	// unless StoryCheckpoints gives it a label.
@@ -44,15 +56,27 @@ type Story struct {
 	// Joined is StorySettings' "choices: joined": only links joined by
 	// "|" on one line, or <<choice>> links, are a choice; any other link
 	// goes straight on, the first one taken winning.
-	Joined   bool
+	Joined bool
+	// DefaultSpeaker is StorySettings' "default speaker: ID": a line in no
+	// speaker's tag or <<d>> is that speaker's, unless it is wholly in
+	// square brackets.
+	DefaultSpeaker string
+	// NeverAsk is StorySettings' "never ask: $a, $b": the variables a
+	// <<textinput>> is never asked for, like personal data; such a
+	// <<textinput>> is left out, as if declined.
+	NeverAsk map[string]bool
 	Passages map[string]*Passage // by name
 	Order    []string            // the passages' names in the file's order
 	Twice    []string            // names defined more than once: the last definition is kept
 	// Skipped and Notes are what a story converted from another format
 	// left out, as counts, without its text: Skipped what it couldn't
-	// play, which Check reports, Notes what the engine ignores by design.
+	// play, or a Twee file's header it read another way, which Check
+	// reports, Notes what the engine ignores by design.
 	Skipped []string
 	Notes   []string
+	// cont is a passage split at a pause ([[delay 4m]] with no passage)
+	// to the passage made of what follows it.
+	cont map[string]string
 }
 
 // Passage is one passage: its name and its raw body.
@@ -68,7 +92,7 @@ var special = map[string]bool{
 	"StoryTitle": true, "StoryAuthor": true, "StorySubtitle": true, "StoryIncludes": true,
 	"StoryInit": true, "StoryMenu": true, "StorySettings": true, "StoryData": true,
 	"StoryBusy": true, "StoryWaiting": true, "StoryCheckpoints": true, "StoryEndings": true,
-	"StorySpeakers": true, "StoryEndMarker": true,
+	"StorySpeakers": true, "StoryEndMarker": true, "StoryBusyLong": true,
 }
 
 // maxPassages and maxBody bound what a story may hold, so a bad file
@@ -100,8 +124,12 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 			}
 		}
 	}
+	if err := s.splitPauses(); err != nil {
+		return nil, err
+	}
 	s.Init = s.Passages["StoryInit"]
 	s.Busy = s.Passages["StoryBusy"]
+	s.BusyLong = s.Passages["StoryBusyLong"]
 	s.Wait = s.Passages["StoryWaiting"]
 	if s.Passages["Start"] != nil {
 		s.Start = "Start"
@@ -138,7 +166,11 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 				if name == l.Target {
 					name = "" // [[passage]]: no name
 				}
-				s.Ends = append(s.Ends, Link{Text: name, Target: l.Target})
+				target := l.Target
+				for s.cont[target] != "" { // split at a pause: it ends after the last part
+					target = s.cont[target]
+				}
+				s.Ends = append(s.Ends, Link{Text: name, Target: target})
 			}
 		}
 	}
@@ -161,8 +193,25 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 	}
 	if ss := s.Passages["StorySettings"]; ss != nil {
 		for line := range strings.SplitSeq(ss.Body, "\n") {
-			if k, v, ok := strings.Cut(line, ":"); ok && strings.EqualFold(strings.TrimSpace(k), "choices") {
-				s.Joined = strings.EqualFold(strings.TrimSpace(v), "joined")
+			k, v, ok := strings.Cut(line, ":")
+			k, v = strings.ToLower(strings.Join(strings.Fields(k), " ")), strings.TrimSpace(v)
+			switch {
+			case !ok:
+			case k == "choices":
+				s.Joined = strings.EqualFold(v, "joined")
+			case k == "default speaker":
+				s.DefaultSpeaker = strings.ToLower(v)
+			case k == "never ask":
+				for _, f := range strings.FieldsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",", r) }) {
+					if f = strings.TrimPrefix(f, "$"); f != "" {
+						if s.NeverAsk == nil {
+							s.NeverAsk = map[string]bool{}
+						}
+						s.NeverAsk[f] = true
+					}
+				}
+			case k == "busy":
+				s.BusyAlways = strings.EqualFold(strings.Join(strings.Fields(v), " "), "every delay")
 			}
 		}
 	}
@@ -209,9 +258,19 @@ func (s *Story) read(r io.Reader, file string, title **Passage) error {
 		}
 		if strings.HasPrefix(line, "::") {
 			flush()
-			name := passageName(line[2:])
+			name, fixed := passageName(line[2:])
+			where := fmt.Sprintf("line %d", n)
+			if file != "" {
+				where = file + " " + where
+			}
 			if name == "" {
-				return fmt.Errorf("line %d: a passage with no name", n)
+				// As an app reading Twee has it: left out, with its text.
+				s.Skipped = append(s.Skipped, where+": a passage with no name, left out with its text")
+				cur = nil
+				continue
+			}
+			if fixed {
+				s.Skipped = append(s.Skipped, where+": a passage's name starts with \"[[\", read without it")
 			}
 			if len(s.Passages) >= maxPassages {
 				return fmt.Errorf("line %d: more than %d passages", n, maxPassages)
@@ -268,14 +327,24 @@ func (s *Story) Checkpoint(passage string) (Link, bool) {
 }
 
 // Reachable is the passages a link leads to from Start, whatever
-// branches are taken, with Start and StoryInit. Links out of StoryInit,
-// which is only run, and out of an ending StoryEndings lists are not
-// followed.
+// branches are taken, with Start and StoryInit, and those a reached
+// passage shows with <<display>>. Links out of StoryInit, only
+// run, and out of an ending StoryEndings lists are not followed.
 func (s *Story) Reachable() map[string]bool {
-	seen := map[string]bool{s.Start: true}
+	linked, shown := s.reach()
+	for name := range shown {
+		linked[name] = true
+	}
+	return linked
+}
+
+// reach is the passages a link leads to from Start, as Reachable, and
+// those only shown in another with <<display>>.
+func (s *Story) reach() (linked, shown map[string]bool) {
+	linked, shown = map[string]bool{s.Start: true}, map[string]bool{}
 	todo := []string{s.Start}
 	if s.Init != nil {
-		seen[s.Init.Name] = true
+		linked[s.Init.Name] = true
 	}
 	for len(todo) > 0 {
 		name := todo[len(todo)-1]
@@ -284,35 +353,175 @@ func (s *Story) Reachable() map[string]bool {
 		if _, end := s.Ending(name); p == nil || end {
 			continue
 		}
+		for _, d := range s.displayed(p.Body, 0) {
+			shown[d] = true
+		}
 		for _, l := range s.links(p.Body) {
-			if !seen[l.Target] {
-				seen[l.Target] = true
+			if !linked[l.Target] {
+				linked[l.Target] = true
 				todo = append(todo, l.Target)
 			}
 		}
 	}
-	return seen
+	for name := range linked {
+		delete(shown, name)
+	}
+	return linked, shown
+}
+
+// maxDisplay is how deep <<display>> nests: one deeper shows nothing,
+// so a passage that shows itself can't loop.
+const maxDisplay = 8
+
+// displayMacro is <<display Name>>, the name quoted or not.
+var displayMacro = regexp.MustCompile(`<<\s*display\s+([^>]*?)\s*>>`)
+
+// displayName is the passage a <<display>> macro's argument names.
+func displayName(arg string) string {
+	arg = strings.TrimSpace(arg)
+	if len(arg) >= 2 && strings.IndexByte(`"'`, arg[0]) >= 0 && arg[len(arg)-1] == arg[0] {
+		arg = arg[1 : len(arg)-1]
+	}
+	return strings.TrimSpace(arg)
+}
+
+// expand is body with each <<display Name>> replaced by passage Name's
+// body, itself expanded, as if written there; one naming no passage, or
+// nested past maxDisplay, by nothing.
+func (s *Story) expand(body string, depth int) string {
+	if !strings.Contains(body, "display") {
+		return body
+	}
+	return displayMacro.ReplaceAllStringFunc(body, func(m string) string {
+		p := s.Passages[displayName(displayMacro.FindStringSubmatch(m)[1])]
+		if p == nil || depth >= maxDisplay {
+			return ""
+		}
+		return s.expand(p.Body, depth+1)
+	})
+}
+
+// displayed is the passages body shows with <<display>>, at any depth.
+func (s *Story) displayed(body string, depth int) []string {
+	var out []string
+	if depth >= maxDisplay || !strings.Contains(body, "display") {
+		return nil
+	}
+	for _, m := range displayMacro.FindAllStringSubmatch(body, -1) {
+		if p := s.Passages[displayName(m[1])]; p != nil && !slices.Contains(out, p.Name) {
+			out = append(out, p.Name)
+			out = append(out, s.displayed(p.Body, depth+1)...)
+		}
+	}
+	return out
+}
+
+// splitPauses splits each passage at its pauses, outside any <<if>>:
+// a delay link with no passage, "[[delay 4m]]" or "[[delay 4m^Bob is
+// away]]", becomes a link to a new passage, "Name ~1", holding what
+// follows it, as an app reading Twee pauses there and goes on.
+func (s *Story) splitPauses() error {
+	origin := map[string]string{} // a passage made here → the one it came from
+	count := map[string]int{}
+	for i := 0; i < len(s.Order); i++ {
+		name := s.Order[i]
+		p := s.Passages[name]
+		if special[name] || p == nil {
+			continue
+		}
+		at, end, inside, ok := pauseAt(p.Body)
+		if !ok {
+			continue
+		}
+		if len(s.Passages) >= maxPassages {
+			return fmt.Errorf("more than %d passages", maxPassages)
+		}
+		base := name
+		if o := origin[name]; o != "" {
+			base = o
+		}
+		next := ""
+		for next == "" || s.Passages[next] != nil {
+			count[base]++
+			next = base + " ~" + strconv.Itoa(count[base])
+		}
+		rest := p.Body[end:]
+		line := p.Line + 1 + strings.Count(p.Body[:end], "\n")
+		if r, ok := strings.CutPrefix(rest, "\n"); ok {
+			rest, line = r, line+1
+		}
+		p.Body = p.Body[:at] + "[[" + inside + "|" + next + "]]"
+		s.Passages[next] = &Passage{Name: next, Body: rest, Line: line - 1, File: p.File} // as if its header were just before what follows
+		s.Order = slices.Insert(s.Order, i+1, next)
+		origin[next] = base
+		if s.cont == nil {
+			s.cont = map[string]string{}
+		}
+		s.cont[name] = next
+	}
+	return nil
+}
+
+// pauseAt finds body's first pause outside an <<if>> and <<silently>>:
+// a link whose text is a delay, with no passage. at and end are where
+// the link starts and ends, inside its inside.
+func pauseAt(body string) (at, end int, inside string, ok bool) {
+	depth, silent := 0, 0
+	for _, m := range macroOrLink.FindAllStringSubmatchIndex(body, -1) {
+		switch {
+		case m[2] >= 0:
+			switch name, _ := macroName(body[m[2]:m[3]]); name {
+			case "if":
+				depth++
+			case "endif":
+				depth = max(depth-1, 0)
+			case "silently":
+				silent++
+			case "endsilently":
+				silent = max(silent-1, 0)
+			}
+		case m[4] >= 0 && depth == 0 && silent == 0:
+			in := body[m[4]:m[5]]
+			if strings.Contains(in, "[[") || strings.Contains(in, "|") || strings.Contains(in, "->") || strings.Contains(in, "<-") {
+				continue
+			}
+			text, _, _ := strings.Cut(in, "^")
+			if _, delay, _ := delayLink(text); delay {
+				return m[0], m[1], in, true
+			}
+		}
+	}
+	return 0, 0, "", false
 }
 
 // passageName is a header's name: the text after "::", without the
-// [tags] and {metadata} Twee allows after it.
-func passageName(h string) string {
+// [tags] and {metadata} Twee allows after it. A name written as a link,
+// "[[Name", a typo an app reading Twee reads past, is read without the
+// "[[" (and a "]]" after it): fixed says so.
+func passageName(h string) (name string, fixed bool) {
 	h = strings.TrimSpace(h)
+	if rest, ok := strings.CutPrefix(h, "[["); ok {
+		h, fixed = strings.TrimSpace(rest), true
+		if i := strings.Index(h, "]]"); i >= 0 {
+			h = h[:i] + h[i+2:]
+		}
+	}
 	if i := strings.IndexAny(h, "[{"); i >= 0 {
 		h = h[:i]
 	}
-	return strings.TrimSpace(h)
+	return strings.TrimSpace(h), fixed
 }
 
 // Endings is the passages that end the story that a player can reach:
 // those StoryEndings lists, and those with no link, as written,
 // whatever a branch would take, or none before an end marker
-// (StoryEndMarker). Special passages are left out. A passage whose links
-// are all in branches can end the story too, when none is taken, but
-// only playing it shows whether it does; the play counts it once found.
+// (StoryEndMarker). Special passages are left out, and those only shown
+// in another with <<display>>. A passage whose links are all in branches
+// can end the story too, when none is taken, but only playing it shows
+// whether it does; the play counts it once found.
 func (s *Story) Endings() []string {
 	var out []string
-	reach := s.Reachable()
+	reach, _ := s.reach()
 	for _, name := range s.Order {
 		if special[name] || !reach[name] {
 			continue
@@ -344,20 +553,20 @@ func (s *Story) MayEnd(name string) bool {
 		return true
 	}
 	depth := 0
-	for _, pc := range s.upToMark(p.Body) {
+	for _, pc := range linksOut(s.played(p.Body)) {
 		switch pc.kind {
 		case "link":
 			if depth == 0 {
 				return false
 			}
 		case "macro":
-			switch name, rest := macroName(pc.text); name {
+			switch name, _ := macroName(pc.text); name {
 			case "if":
 				depth++
 			case "endif":
 				depth = max(depth-1, 0)
-			case "choice":
-				if depth == 0 && len(scanLinks("<<"+rest+">>")) > 0 {
+			case "choice", "textinput":
+				if depth == 0 && len(s.linksIn([]piece{pc}, true)) > 0 {
 					return false
 				}
 			}
@@ -367,26 +576,109 @@ func (s *Story) MayEnd(name string) bool {
 }
 
 // links is every link in body that play may take, whatever branch it is
-// in: those before an end marker (StoryEndMarker), if it has one.
+// in: those before an end marker (StoryEndMarker), if it has one, and,
+// with joined choices, those on its first line with a link outside any
+// <<if>>; with those of the passages it shows with <<display>>.
 func (s *Story) links(body string) []Link {
+	return s.linksIn(s.played(body), true)
+}
+
+// played is body's pieces as played: with the passages it shows with
+// <<display>>, up to its end marker, and, with joined choices, to the
+// end of its first line with a link outside any <<if>>.
+func (s *Story) played(body string) []piece {
+	pcs := s.upToMark(split(s.expand(body, 0)))
+	if s.Joined {
+		pcs, _ = joinedCut(pcs)
+	}
+	return pcs
+}
+
+// linksIn is the links pcs hold: links, <<choice>>'s and <<textinput>>'s;
+// asked, a <<textinput>> of a variable StorySettings says is never asked
+// for is left out, as play leaves it.
+func (s *Story) linksIn(pcs []piece, asked bool) []Link {
 	var b strings.Builder
-	for _, pc := range s.upToMark(body) {
+	for _, pc := range linksOut(pcs) {
 		switch pc.kind {
 		case "link":
 			b.WriteString("[[" + pc.text + "]]")
 		case "macro":
-			if name, _ := macroName(pc.text); name == "choice" {
+			switch name, rest := macroName(pc.text); name {
+			case "choice":
 				b.WriteString("<<" + pc.text + ">>")
+			case "textinput":
+				if in, ok := parseInput(rest); ok && (!asked || !s.NeverAsk[in.Var]) {
+					b.WriteString("[[" + in.Text + "|" + in.Target + "]]")
+				}
 			}
 		}
 	}
 	return scanLinks(b.String())
 }
 
-// upToMark is body's pieces up to its first end marker, a line that is
-// one as written, tags aside; all of them if it has none.
-func (s *Story) upToMark(body string) []piece {
-	pcs := split(body)
+// linksOut is pcs without the <<textinput>>s in a <<silently>>, which
+// play never asks.
+func linksOut(pcs []piece) []piece {
+	out := make([]piece, 0, len(pcs))
+	silent := 0
+	for _, pc := range pcs {
+		if pc.kind == "macro" {
+			switch name, _ := macroName(pc.text); name {
+			case "silently":
+				silent++
+			case "endsilently":
+				silent = max(silent-1, 0)
+			case "textinput":
+				if silent > 0 {
+					continue
+				}
+			}
+		}
+		out = append(out, pc)
+	}
+	return out
+}
+
+// joinedCut is pcs as a story with joined choices plays them, as its
+// apps do: up to and including the first line with a link outside any <<if>>,
+// a pair of joined links being on one line; cut says whether anything
+// after was cut.
+func joinedCut(pcs []piece) (out []piece, cut bool) {
+	depth, linked := 0, false
+	for i, pc := range pcs {
+		switch pc.kind {
+		case "macro":
+			switch name, _ := macroName(pc.text); name {
+			case "if":
+				depth++
+			case "endif":
+				depth = max(depth-1, 0)
+			}
+		case "link":
+			linked = linked || depth == 0
+		case "text", "verbatim":
+			j := strings.IndexByte(pc.text, '\n')
+			if !linked || j < 0 {
+				continue
+			}
+			rest := false
+			for _, after := range pcs[i+1:] {
+				rest = rest || after.kind != "text" || strings.TrimSpace(after.text) != ""
+			}
+			if strings.TrimSpace(pc.text[j:]) != "" {
+				rest = true
+			}
+			out = append(slices.Clip(pcs[:i]), piece{kind: pc.kind, text: pc.text[:j], stray: pc.stray})
+			return out, rest
+		}
+	}
+	return pcs, false
+}
+
+// upToMark is pcs up to the first end marker, a line that is one as
+// written, tags aside; all of them if there is none.
+func (s *Story) upToMark(pcs []piece) []piece {
 	if len(s.EndMarks) == 0 {
 		return pcs
 	}

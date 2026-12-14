@@ -31,6 +31,17 @@ func Check(s *Story) []string {
 			}
 		}
 	}
+	bare, bareAt := map[string]int{}, map[string]string{} // words read as their text: how often, and where first
+	var bareOrder []string
+	noteBare := func(words []string, p *Passage) {
+		for _, w := range words {
+			if bare[w] == 0 {
+				bareOrder = append(bareOrder, w)
+				bareAt[w] = where(p)
+			}
+			bare[w]++
+		}
+	}
 	for _, name := range s.Order {
 		p := s.Passages[name]
 		var ifs []bool // each open <<if>>: whether its <<else>> was met
@@ -54,6 +65,9 @@ func Check(s *Story) []string {
 					out = append(out, fmt.Sprintf("%s: a stray \">>\" after a link, left out", where(p)))
 				}
 			case "link":
+				if pc.fixed {
+					out = append(out, fmt.Sprintf("%s: a link's passage starts with \"[[\", read without it", where(p)))
+				}
 				out = append(out, checkLink(s, p, parseLink(pc.text))...)
 			case "macro":
 				mname, rest := macroName(pc.text)
@@ -64,6 +78,7 @@ func Check(s *Story) []string {
 						continue
 					}
 					note(c.vars, p.Name)
+					noteBare(c.bare, p)
 					out = append(out, checkVisits(s, p, c)...)
 					continue
 				}
@@ -83,6 +98,7 @@ func Check(s *Story) []string {
 						continue
 					}
 					note(c.vars, p.Name)
+					noteBare(c.bare, p)
 					out = append(out, checkVisits(s, p, c)...)
 				case "else":
 					switch {
@@ -118,10 +134,34 @@ func Check(s *Story) []string {
 							set[a.Name] = true
 						}
 						note(a.vars, p.Name)
+						noteBare(a.bare, p)
+						if a.fixed != "" {
+							out = append(out, fmt.Sprintf("%s: <<set %s>>: %s", where(p), clip(rest), a.fixed))
+						}
 					}
 				case "choice":
 					for _, l := range scanLinks("<<" + pc.text + ">>") {
 						out = append(out, checkLink(s, p, l)...)
+					}
+				case "textinput":
+					in, ok := parseInput(rest)
+					if !ok {
+						out = append(out, fmt.Sprintf("%s: a <<textinput>> that isn't <<textinput $name \"[[text|Passage]]\">>, left out", where(p)))
+						continue
+					}
+					if silent > 0 {
+						out = append(out, fmt.Sprintf("%s: a <<textinput>> in <<silently>>: never asked", where(p)))
+						continue
+					}
+					if !s.NeverAsk[in.Var] {
+						set[in.Var] = true
+					}
+					out = append(out, checkLink(s, p, Link{Text: in.Text, Target: in.Target})...)
+				case "display":
+					if s.Passages[displayName(rest)] == nil {
+						out = append(out, fmt.Sprintf("%s: <<display>> of %q, which isn't a passage: it shows nothing", where(p), clip(displayName(rest))))
+					} else if s.cont[displayName(rest)] != "" {
+						out = append(out, fmt.Sprintf("%s: <<display>> of %q, which has a pause: the pause, and its links, take over this passage", where(p), clip(displayName(rest))))
 					}
 				}
 			}
@@ -132,8 +172,12 @@ func Check(s *Story) []string {
 		if silent > 0 {
 			out = append(out, fmt.Sprintf("%s: a <<silently>> with no <<endsilently>>", where(p)))
 		}
-		if len(s.links(p.Body)) < len(scanLinks(p.Body)) {
+		pcs := split(p.Body)
+		if len(s.linksIn(s.upToMark(pcs), false)) < len(s.linksIn(pcs, false)) {
 			out = append(out, fmt.Sprintf("%s: a link after the end marker, which is never taken", where(p)))
+		}
+		if _, cut := joinedCut(pcs); s.Joined && cut && !special[p.Name] {
+			out = append(out, fmt.Sprintf("%s: text after its first line with a link, outside any <<if>>, which with joined choices is never shown", where(p)))
 		}
 		if loopsToItself(s, p) {
 			out = append(out, fmt.Sprintf("%s: its one link leads straight back to it, so it would loop forever", where(p)))
@@ -150,7 +194,14 @@ func Check(s *Story) []string {
 	}
 	sort.Strings(unset)
 	for _, name := range unset {
-		out = append(out, fmt.Sprintf("$%s is read (first in %q) but never set: it is always 0", name, clip(read[name])))
+		out = append(out, fmt.Sprintf("$%s is read (first in %q) but never set: it reads as 0, and prints as nothing", name, clip(read[name])))
+	}
+	for _, w := range bareOrder {
+		times := "times"
+		if bare[w] == 1 {
+			times = "time"
+		}
+		out = append(out, fmt.Sprintf("%s: the word %q is read as text (%d %s in all): if it was meant as a variable, write $%s", bareAt[w], clip(w), bare[w], times, clip(w)))
 	}
 	if len(s.Endings()) == 0 {
 		out = append(out, "no passage ends the story: every passage has a link")
@@ -174,6 +225,9 @@ func checkLink(s *Story, p *Passage, l Link) []string {
 	var out []string
 	if l.Target == "" {
 		return []string{fmt.Sprintf("%s: a link with no passage", where(p))}
+	}
+	if strings.TrimSpace(l.Text) == "" {
+		out = append(out, fmt.Sprintf("%s: a choice with no text: its button shows its passage's name", where(p)))
 	}
 	for _, t := range l.Targets() {
 		if s.Passages[t] == nil {

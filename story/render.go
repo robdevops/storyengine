@@ -29,17 +29,67 @@ func (l Link) Said() string {
 }
 
 // Result is a passage rendered for a playthrough: its lines, in order, and
-// what follows them. Exactly one of Choices, Delay with Next, Next alone,
-// or End describes what follows.
+// what follows them. Exactly one of Choices, Input, Delay with Next, Next
+// alone, or End describes what follows.
 type Result struct {
 	Lines   []string      // the messages to send, each one line
 	Choices []Link        // the reader picks one
+	Input   *Input        // the reader types an answer: <<textinput>>
 	Delay   time.Duration // wait this long, then go to Next
 	Next    string        // the passage that follows, at once or after Delay
 	End     bool          // the story ends here
 	// OwnBusy says the delay's link has its own busy line, shown in
 	// square brackets as the last of Lines, so no other is posted.
 	OwnBusy bool
+	// Speaker is the speaker of the last of the passage's own lines, its
+	// tag or <<d>> ID, lowercase: "" for none, or no line. StoryBusy and
+	// StoryWaiting read it as _speaker.
+	Speaker string
+}
+
+// Input is a question the reader answers by typing, as <<textinput $name
+// "[[text|Target]]">> asks it: the answer is stored in the variable, and
+// the story goes on to Target.
+type Input struct {
+	Var    string // the variable, without its $
+	Text   string // the link's text
+	Target string // where the story goes on
+	// Ask is the text before the macro on its line, which asks; After is
+	// the text after it there. They frame the answer as the reader's
+	// reply: Ask, the answer, then After, or "." if there is none.
+	Ask   string `json:",omitempty"`
+	After string `json:",omitempty"`
+}
+
+// Said is the reader's reply that answer gives.
+func (in Input) Said(answer string) string {
+	after := in.After
+	if after == "" {
+		after = "."
+	}
+	if in.Ask == "" {
+		return answer + after
+	}
+	return in.Ask + " " + answer + after
+}
+
+// parseInput reads <<textinput>>'s arguments: a variable, then a link,
+// quoted or not.
+func parseInput(rest string) (Input, bool) {
+	v, rest, _ := strings.Cut(strings.TrimSpace(rest), " ")
+	name, ok := strings.CutPrefix(v, "$")
+	if !ok || name == "" || strings.IndexFunc(name, func(r rune) bool { return r >= 128 || !isWordByte(byte(r)) }) >= 0 {
+		return Input{}, false
+	}
+	m := macroOrLink.FindStringSubmatch(rest)
+	if m == nil || m[2] == "" {
+		return Input{}, false
+	}
+	l := parseLink(m[2])
+	if l.Target == "" {
+		return Input{}, false
+	}
+	return Input{Var: name, Text: l.Text, Target: l.Target}, true
 }
 
 // piece is one part of a passage's body: text, a macro, a link, or
@@ -48,6 +98,7 @@ type piece struct {
 	kind  string // "text", "macro", "link", "verbatim"
 	text  string // the text, the macro's inside, the link's inside, or the verbatim text
 	stray bool   // text that began with a stray ">>" after a link, dropped
+	fixed bool   // a link whose passage was written "[[Name", read without the "[["
 }
 
 // verbatimMarks mark text a converted story shows as written: it starts
@@ -87,13 +138,20 @@ func split(body string) []piece {
 			out = append(out, piece{kind: "macro", text: body[m[2]:m[3]]})
 		case m[4] >= 0:
 			// A "[[" in a link, "[[[[Go|A]]", is a broken link before it:
-			// the link starts at the last one.
-			inside := body[m[4]:m[5]]
+			// the link starts at the last one; but one just after the
+			// link's "|" or "->", "[[Go|[[A]]", is a typo an app reading
+			// Twee reads past: it is dropped.
+			inside, fixed := body[m[4]:m[5]], false
 			if i := strings.LastIndex(inside, "[["); i >= 0 {
-				out = append(out, piece{kind: "text", text: "[[" + inside[:i]})
-				inside = inside[i+2:]
+				before := strings.TrimRight(inside[:i], " \t")
+				if strings.HasSuffix(before, "|") || strings.HasSuffix(before, "->") {
+					inside, fixed = before+inside[i+2:], true
+				} else {
+					out = append(out, piece{kind: "text", text: "[[" + inside[:i]})
+					inside = inside[i+2:]
+				}
 			}
-			out = append(out, piece{kind: "link", text: inside})
+			out = append(out, piece{kind: "link", text: inside, fixed: fixed})
 		default:
 			out = append(out, piece{kind: "verbatim", text: body[m[6]:m[7]]})
 		}
@@ -328,11 +386,10 @@ const (
 // speakerMark finds a speaker's mark.
 var speakerMark = regexp.MustCompile("([\x04\x05])([^\x06]*)\x06")
 
-// spoken is line as shown, its speaker's marks taken out: after the
-// speaker's name, "**Alice:** line", if it is in a speaker's tag, the
-// first opened in it, else open, the one left open by the lines before
-// it; and the speaker open after it.
-func spoken(line, open string, speakers map[string]string) (string, string) {
+// spoken is line as shown, its speaker's marks taken out, and its
+// speaker: the first tag opened in it, else open, the one left open by
+// the lines before it; and the speaker open after it.
+func spoken(line, open string) (string, string, string) {
 	who, carried, before := "", open, open
 	line = speakerMark.ReplaceAllStringFunc(line, func(m string) string {
 		name := m[1 : len(m)-1]
@@ -354,10 +411,16 @@ func spoken(line, open string, speakers map[string]string) (string, string) {
 	if who == "" {
 		who = carried
 	}
-	if t := strings.TrimSpace(line); who != "" && t != "" {
-		line = "**" + speakers[who] + ":** " + t
+	return line, who, open
+}
+
+// named is line after the name of its speaker who, "**Alice:** line", if
+// speakers names who; else as it is.
+func named(line, who string, speakers map[string]string) string {
+	if t := strings.TrimSpace(line); speakers[who] != "" && t != "" {
+		return "**" + speakers[who] + ":** " + t
 	}
-	return line, open
+	return line
 }
 
 // Error is a malformed passage met while rendering. Its text names the
@@ -380,7 +443,16 @@ func malformed(kind, format string, args ...any) error {
 // what follows. An error is a malformed passage, which the checker
 // reports in full.
 func (s *Story) Render(p *Passage, v Vars, seen Visits) (Result, error) {
-	r, err := s.render(p, v, seen)
+	return s.RenderWith(p, v, seen, nil)
+}
+
+// RenderWith is Render with the passage's temporary variables starting
+// as temp, like _speaker for StoryWaiting, which it may change.
+func (s *Story) RenderWith(p *Passage, v Vars, seen Visits, temp Vars) (Result, error) {
+	if temp == nil {
+		temp = Vars{}
+	}
+	r, err := s.render(p, v, seen, temp)
 	if err == nil {
 		if _, ok := s.Ending(p.Name); ok { // listed in StoryEndings: its links are not followed
 			r = Result{Lines: r.Lines, End: true}
@@ -389,12 +461,13 @@ func (s *Story) Render(p *Passage, v Vars, seen Visits) (Result, error) {
 	return r, err
 }
 
-func (s *Story) render(p *Passage, v Vars, seen Visits) (Result, error) {
+func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars) (Result, error) {
 	var r Result
 	var line strings.Builder
 	var links []Link
-	e := env{vars: v, temp: Vars{}, seen: seen, here: p.Name} // temporary variables start afresh in each passage
-	paired := pairedTags(p.Body)
+	e := env{vars: v, temp: temp, seen: seen, here: p.Name} // temporary variables start afresh in each passage
+	body := s.expand(p.Body, 0)                             // with the passages it shows with <<display>>
+	paired := pairedTags(body)
 	stack := []frame{{outer: true, on: true}}
 	silent := 0
 	active := func() bool { return stack[len(stack)-1].on }
@@ -403,32 +476,56 @@ func (s *Story) render(p *Passage, v Vars, seen Visits) (Result, error) {
 	cut := false         // after a "[[" with no "]]": the line's text is dropped till it ends
 	var groups []int     // each link's group: links joined by "|" on one line share one
 	var between []string // the text since the last link taken
+	said := ""           // the speaker <<d>> names for the line being rendered
+	var input *Input     // a <<textinput>> met
+	asking := false      // the line's text after a <<textinput>> is its After
 	// shown is l with its text and reply as shown: tags too, a speaker's
-	// dropped, as a passage's lines show them.
+	// dropped, as a passage's lines show them. A link with no text shows
+	// its passage's name, "_" as spaces.
 	shown := func(l Link) Link {
 		show := func(t string) string {
 			t = speakerMark.ReplaceAllString(tags(t, paired, s.Speakers), "")
 			return strings.TrimSpace(strings.ReplaceAll(t, "\n", " ")) // a <br> too
 		}
 		l.Text, l.Reply = show(l.Text), show(l.Reply)
+		if l.Text == "" {
+			l.Text = strings.TrimSpace(strings.ReplaceAll(l.Target, "_", " "))
+		}
 		return l
 	}
 	flush := func() {
-		bare := speakerMark.ReplaceAllString(line.String(), "") // an end marker is one before a speaker's name is added
-		t, after := spoken(line.String(), open, s.Speakers)
+		raw := line.String()
+		line.Reset()
+		bare := speakerMark.ReplaceAllString(raw, "") // an end marker is one before a speaker's name is added
+		t, who, after := spoken(raw, open)
 		open = after
+		if said != "" { // <<d id>>: the whole line is id's
+			t, who = bare, said
+		}
+		said = ""
+		if asking {
+			input.After, asking = strings.TrimSpace(bare), false
+			return
+		}
+		if who == "" && s.DefaultSpeaker != "" && !Bracketed(strings.TrimSpace(t)) {
+			who = s.DefaultSpeaker
+		}
 		if t = strings.TrimRight(strings.TrimSpace(t), "| \t"); t != "" { // a "|" between or after choices is no text
 			if s.endMark(bare) {
 				if marked < 0 {
 					marked = len(links)
 				}
 			} else {
-				r.Lines = append(r.Lines, t)
+				r.Lines = append(r.Lines, named(t, who, s.Speakers))
+				r.Speaker = who
 			}
 		}
-		line.Reset()
 	}
-	for _, pc := range split(p.Body) {
+	pcs := split(body)
+	if s.Joined { // as its apps play it: up to and including its first line with a link outside any <<if>>
+		pcs, _ = joinedCut(pcs)
+	}
+	for _, pc := range pcs {
 		if (pc.kind == "text" || pc.kind == "verbatim") && active() {
 			between = append(between, pc.text)
 		}
@@ -496,6 +593,9 @@ func (s *Story) render(p *Passage, v Vars, seen Visits) (Result, error) {
 				if err != nil {
 					return r, malformed("a bad expression", "passage %q: <<%s>>: %v", clip(p.Name), clip(strings.TrimSpace(pc.text)), err)
 				}
+				if ref, ok := c.n.(varRef); ok && !ref.set(e) {
+					continue // a variable never set prints as nothing, as an app has it
+				}
 				line.WriteString(Format(c.n.eval(e)))
 				continue
 			}
@@ -559,6 +659,21 @@ func (s *Story) render(p *Passage, v Vars, seen Visits) (Result, error) {
 						groups = append(groups, len(groups))
 					}
 				}
+			case "d": // <<d id>>…<<endd>>: the line is id's
+				if active() && silent == 0 {
+					said = strings.ToLower(strings.TrimSpace(rest))
+				}
+			case "textinput":
+				in, ok := parseInput(rest)
+				if !active() || silent > 0 || input != nil || !ok || s.NeverAsk[in.Var] {
+					continue // one never asked for, or in <<silently>>, is left out, as if declined
+				}
+				// The line's text so far asks; the rest of it frames the answer.
+				ask, _, _ := spoken(line.String(), open)
+				line.Reset()
+				in.Ask = strings.TrimSpace(ask)
+				in.Text = shown(Link{Text: in.Text, Target: in.Target}).Text
+				input, asking = &in, true
 			}
 			// Other macros are left out: they show nothing here.
 		}
@@ -566,6 +681,10 @@ func (s *Story) render(p *Passage, v Vars, seen Visits) (Result, error) {
 	flush()          // an <<if>> with no <<endif>> ends with the passage, as an app reads it; the checker reports it
 	if marked >= 0 { // an end marker: the links after it aren't taken
 		links, groups = links[:marked], groups[:marked]
+	}
+	if input != nil { // a typed answer is asked, whatever links the passage has
+		r.Input = input
+		return r, nil
 	}
 	var choices, plain []Link
 	for _, l := range links {
@@ -628,13 +747,18 @@ func scanLinks(body string) []Link {
 		case "link":
 			add(parseLink(pc.text))
 		case "macro":
-			if name, rest := macroName(pc.text); name == "choice" {
+			switch name, rest := macroName(pc.text); name {
+			case "choice":
 				for _, m := range macroOrLink.FindAllStringSubmatch(rest, -1) {
 					if m[2] != "" {
 						l := parseLink(m[2])
 						l.Choice = true
 						add(l)
 					}
+				}
+			case "textinput":
+				if in, ok := parseInput(rest); ok {
+					add(Link{Text: in.Text, Target: in.Target})
 				}
 			}
 		}

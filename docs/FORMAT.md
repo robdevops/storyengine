@@ -30,7 +30,9 @@ It caught! The lights are coming back on.
 ## Passages
 
 - **`:: Name`** starts a passage. Anything after the name in `[tags]` or
-  `{…}` is ignored.
+  `{…}` is ignored. A name written `[[Name`, a typo some apps read past,
+  is read as `Name`; a header with no name is left out with its text.
+  `storyengine check` reports both.
 - **Where it starts:** the story starts at `Start`, or the first passage
   if there's no `Start`.
 - **Title:** `StoryTitle`'s text is the story's title; if there are two,
@@ -40,12 +42,18 @@ It caught! The lights are coming back on.
 - **`StoryBusy`:** posted as each `[[delay …]]` of 30 seconds or more
   starts, such as `[Bob is busy]`, in italics; a shorter delay is
   silent. It may use `$variables` and `<<if>>`, so it can change as the
-  story goes, such as for another character; a `<<set>>` in it changes
+  story goes, like for another character, and `_speaker`, the
+  speaker of the last line posted (below); a `<<set>>` in it changes
   nothing. Empty, or without one, `[user is away]` is posted.
+- **`StoryBusyLong`:** if there is one, posted in place of `StoryBusy`
+  at a delay of an hour or more.
 - **`StoryWaiting`:** posted to remind the reader of a question left
   unanswered, an hour after it is asked and again a day later, such as
   `[Bob is waiting for you.]`, in italics. Like `StoryBusy`, it may use
-  `$variables` and `<<if>>`, and a `<<set>>` in it changes nothing.
+  `$variables`, `<<if>>` and `_speaker`, the speaker of the question's
+  last line, by its tag or `<<d>>` ID in lower case (`""` for none):
+  `<<if _speaker is "bob">>[Bob is waiting]<<else>>[Alice is
+  waiting]<<endif>>`. A `<<set>>` in it changes nothing.
   Empty, or without one, `[Waiting for your answer.]` is posted.
 - **`StoryCheckpoints`:** where a story can be rewound to, as links whose
   text is the button's label:
@@ -90,17 +98,34 @@ It caught! The lights are coming back on.
   closed, goes on to the lines after it; a speaker's tag opened in a
   line names that line's speaker over one left open before it. Tags it
   doesn't name are shown as below.
+
+  `<<d alice>>…<<endd>>` marks a line as Alice's too: wherever it is on
+  the line, the whole line is hers, and it goes on to no other line,
+  with or without its `<<endd>>`. An ID `StorySpeakers` doesn't name,
+  like `<<d system>>`, is shown plain.
 - **`StoryEndMarker`:** words, a line each, that mark an ending where
   a line of a passage is one of them alone, case aside, like
   `THE END`. The line is never posted, and the story ends at its
   passage, unless a link before it in the passage is taken, which goes
   on as usual; a link after it is not taken, and `check` reports it. A
   marker in a tag, `<alice>THE END</alice>`, is one too.
-- **`StorySettings`:** `choices: joined` makes only links joined by
-  `|` on one line, like `[[Yes|A]] | [[No|B]]`, a choice, as some
-  apps read Twee: any other link goes straight on, the first one taken
-  winning, even where other links follow it. Other settings in it are
-  ignored.
+- **`StorySettings`:** settings, a line each, `name: value`:
+  - `choices: joined` makes only links joined by `|` on one line, like
+    `[[Yes|A]] | [[No|B]]`, a choice, as some apps read Twee: any other
+    link goes straight on, the first one taken winning, even where
+    other links follow it. As those apps do, a passage is played only
+    to the end of its first line with a link outside any `<<if>>`:
+    the lines, macros and links after it are not, and `storyengine
+    check` reports them.
+  - `default speaker: alice` makes a line in no speaker's tag or
+    `<<d>>` Alice's, unless it is wholly in square brackets.
+  - `never ask: $age, $email` names variables a `<<textinput>>` never
+    asks for, like personal data: such a `<<textinput>>` is left
+    out, as if declined.
+  - `busy: every delay` posts the busy line at every delay, not only
+    from 30 seconds.
+
+  Other settings in it are ignored.
 - **A name defined twice:** the later passage replaces the earlier, as
   in Tweego. The checker says so.
 
@@ -119,8 +144,11 @@ closed in the passage, like `<Bob>`, is shown as written. A `[[` with
 no `]]` on its line, a link broken by a typo, is left out with the text
 after it on that line; a macro after it still runs. So is a second `[[`
 before a link's own, as in `[[[[Go|A]]`: the link starts at the last
-one. A link's text and
-its reply show tags the same way.
+one; but one just after a link's `|` or `->`, as in `[[Go|[[A]]`, a
+typo some apps read past, is dropped, and `storyengine check` notes it.
+A link's text and its reply show tags the same way; a link with no text,
+`[[|Bob_waits]]`, shows its passage's name, `_` as spaces, and
+`storyengine check` reports it.
 
 ## Links: what happens next
 
@@ -130,12 +158,31 @@ its reply show tags the same way.
 | `[[delay 2h\|Target]]` | waits 2 hours, for real, then goes on |
 | `<<choice [[text\|Target]]>>`, two or more | the reader picks one; a `\|` between or after them is ignored |
 | two or more plain links | also a choice, unless `StorySettings` has `choices: joined` |
+| `<<textinput $name "[[text\|Target]]">>` | the reader types an answer (below), kept in `$name`, then goes on to Target |
 | no link | the story ends here |
 
 - **Delays:** written like `30s`, `15m`, `2h`, `1h30m`, `1.5h` or `1d`,
   from 1 second to 30 days. A link is a delay only if its whole text is
   `delay` and a length: `[[Delay the launch|Target]]` is an ordinary
   link, and `storyengine check` notes it.
+- **Pauses:** a delay link with no passage, `[[delay 4m]]` or
+  `[[delay 4m^Bob is away]]`, outside any `<<if>>` and
+  `<<silently>>`, waits there, then the passage goes on: the engine
+  splits the passage at it, the rest becoming a passage named after it
+  and ` ~1`, ` ~2`…. In an `<<if>>` it is an ordinary link, and
+  `storyengine check` reports it. A `<<display>>` of a passage with a
+  pause brings the pause along, its link taking over the passage that
+  shows it; check warns of it.
+- **Typed answers:** `<<textinput $name "[[text|Target]]">>` asks the
+  reader to type an answer, the text before it on its line asking it:
+  `My name is <<textinput $name "[[OK|Greet]]">>.`. The next message
+  the reader sends is the answer: one line, without `*`, `_`, `<`, `>`,
+  `[`, `]` and other marks, at most 40 characters. It is kept in
+  `$name`, said as the reader's reply, the asking text, the answer and
+  the text after the macro (or `.`): "➜ My name is Alice.", and the
+  story goes on to Target. A passage with one asks it whatever links it
+  has. `never ask` in `StorySettings` leaves one out, as does
+  `<<silently>>` around it, which check notes.
 - **Link forms:** `[[text->Target]]` and `[[Target<-text]]` work too.
 - **Replies:** in `[[Yes^Loud and clear, Bob|Target]]`, the text after
   `^` is what the player says by the choice, its button showing `Yes`;
@@ -169,6 +216,12 @@ its reply show tags the same way.
     `!$a == 1` is `(!$a) == 1`;
   - `+`, `-`, `*`, `/`, `%` and brackets.
 - **Unset variables:** a variable that was never set is 0.
+- **Words:** a word no expression knows, like `garden` in `<<set
+  $place to garden>>` or `<<if $place is garden>>`, is its own text,
+  `"garden"`, as apps reading Twee have it; `storyengine check` notes
+  each such word, in case it is a typo for a variable. A `<<set $v ==
+  1>>` sets `$v`, and `<<set v = 1>>` sets `$v`, as they do too; check
+  notes both.
 - **`_name`:** a temporary variable, apart from `$name`. It lasts until
   the next passage is entered, and isn't saved. It's not shown in text:
   use `<<print _name>>`.
@@ -177,7 +230,8 @@ its reply show tags the same way.
 - **`$name` in text:** shows its value. A name never set is shown as
   written.
 - **`<<print $v + 1>>`, `<<= $v>>` and `<<$v>>`** show a value, worked
-  out like a condition; a variable never set shows 0.
+  out like a condition; a variable never set, printed alone, shows
+  nothing.
 - **`visited()`:** how many times the passage being played has been
   entered in this playthrough, this time included: `<<if visited() gt
   1>>Back again?<<endif>>`. `visited("Hall")` counts another passage's.
@@ -185,6 +239,15 @@ its reply show tags the same way.
   goes back to them as they were there.
 - **`either("a", "b", …)`:** one of its values, picked at random each
   time it is worked out: `<<set $pet to either("cat", "dog")>>`.
+- **`random(1, 6)`:** a whole number from the first to the second, at
+  random.
+- **`<<display "Name">>`** (or `<<display Name>>`) shows passage Name
+  there, as if its text were written in its place: its lines, macros
+  and links, with the same variables. A passage only shown so is not an
+  ending, nor reported as unreachable; one that isn't there shows
+  nothing, and `storyengine check` reports it. Nested more than 8 deep,
+  it shows nothing, so a passage that shows itself stops.
+- **A line starting `//`** is a comment, never shown.
 - **Other macros** are ignored.
 
 ## Languages
@@ -313,8 +376,8 @@ The entries:
 | `text` | a line: `js` is a JavaScript string, `"…";`, with its escapes; `<i>…</i>` is shown in italics. Strings and `gameData.story.v` joined with `+` work too |
 | `dialog` | who speaks the next `text` entry, by ID, even past a delay or into the next waypoint; the lines after that are the story's own |
 | `choice` | the category whose actions are the choices |
-| `waypoint` | goes on to that waypoint |
-| `delay` | waits that many milliseconds; then a `waypoint` is a timed jump, and text goes on after the wait |
+| `waypoint` | goes on to that waypoint once the waypoint's path is played, as the engine plays it: if anything shown follows it there (a line, a choice, a delay, another `waypoint`, an ending, music…), it is not taken, the last one with nothing shown after it deciding; what only sets variables after it runs first |
+| `delay` | waits that many milliseconds, with the busy line, however short; then a `waypoint` with nothing shown after it is a timed jump, and text goes on after the wait |
 | `if_block`, `else_if_block`, `else_block`, `endif_block` | conditions, which nest |
 | `void` | `gameData.story.v = true`, `false`, a string or a number; `v++`, `v--`, `+=` and the like |
 | `game_over` | an ending, there |
@@ -353,12 +416,14 @@ supported", without the story's text.
 
 **The strings file.** `strings_XX.json`, for the language of
 `waypoints_XX.json`, is a flat JSON object of ids and their text. The
-engine makes three special passages from it, as if the story had them,
+engine makes four special passages from it, as if the story had them,
 so an add-on's passage of the same name still replaces them:
 
 - **`StoryBusy`:** the text of the one id like `story_…_is_busy`,
   for instance `"story_bob_is_busy": "[Bob has gone fishing]"`; an id
   ending `_is_busy_long` doesn't count.
+- **`StoryBusyLong`:** the text of the one id like
+  `story_…_is_busy_long`, posted at a delay of an hour or more.
 - **`StoryWaiting`:** the text of the one id like
   `story_…_is_waiting_for_you`.
 - **`StoryCheckpoints`:** `dialog_rewind_option_1`,
@@ -412,6 +477,12 @@ It reports:
 - a link starting `delay` that isn't a delay, and bad conditions;
 - variables read but never set, and a `visited("name")` of a passage
   that isn't there;
+- typos it reads past: a `[[` in a header or a link's passage, `==` in
+  a `<<set>>`, a variable without its `$`, and each word read as text;
+- a link with no text, a `<<display>>` of a passage that isn't there or
+  that has a pause, and a malformed `<<textinput>>` or one in
+  `<<silently>>`;
+- with joined choices, what follows a passage's first line with a link;
 - a story with no ending;
 - for a folder story, what it skipped, and what it made from its
   strings file (above).

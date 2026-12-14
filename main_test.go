@@ -1707,7 +1707,7 @@ func TestDroppedUnwatched(t *testing.T) {
 }
 
 // TestLabels: a list button with no title shows the story's ID, and a
-// choice with no text is marked by its number.
+// choice with no text shows its passage's name.
 func TestLabels(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "blank", ":: Start\nAlice waits.\n<<choice [[ |End]]>> <<choice [[Wave|End]]>>\n:: End\nBob waves back.\n")
@@ -1724,7 +1724,7 @@ func TestLabels(t *testing.T) {
 	r.ops()
 	r.press("p1.1", aliceDM, alice)
 	ops := r.ops()
-	if len(ops) == 0 || ops[0].Op != "buttons" || ops[0].Buttons[0][0].Label != "✓ 1" {
+	if len(ops) == 0 || ops[0].Op != "buttons" || ops[0].Buttons[0][0].Label != "✓ End" {
 		t.Fatalf("marked %+v", ops)
 	}
 }
