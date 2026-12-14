@@ -42,10 +42,11 @@ type server struct {
 
 // chat is a chat's playthrough, if one is on, and the endings it found.
 type chat struct {
-	Play  *play               `json:"play,omitempty"`
-	Found map[string][]string `json:"found,omitempty"` // endings by story id
-	Back  *mark               `json:"back,omitempty"`  // after an ending: the last checkpoint reached, for a rewind
-	Run   int                 `json:"run,omitempty"`   // the plays started here, counted: the latest one's run
+	Play    *play               `json:"play,omitempty"`
+	Found   map[string][]string `json:"found,omitempty"`   // endings by story id
+	Back    *mark               `json:"back,omitempty"`    // after an ending: the last checkpoint reached, for a rewind
+	Reached []mark              `json:"reached,omitempty"` // after an ending: every checkpoint reached, as its buttons number them
+	Run     int                 `json:"run,omitempty"`     // the plays started here, counted: the latest one's run
 
 	EndPost string `json:"endPost,omitempty"` // the post op of the latest run's ending, if it has buttons
 	EndText string `json:"endText,omitempty"` // that post's text, sent again when its buttons change

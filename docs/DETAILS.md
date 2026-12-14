@@ -41,9 +41,14 @@ root-owned files there too, so run that `chown` afterwards.
 - **Lines:** sent one at a time. Each waits the time to read it: 2
   seconds plus 200 words a minute, at most 12 seconds, while the
   bot shows "typing…"; so does the first line after a delay or a choice.
-- **At a delay:** the story's `StoryBusy` passage is posted as the wait
-  starts ("[Mara is busy]"), or "[user is away]" without one, however
-  short the wait.
+- **At a delay:** the story's `StoryBusy` passage is posted as a wait of
+  30 seconds or more starts ("[Bob is busy]"), or "[user is away]"
+  without one, as in the original app; a shorter wait is silent. The 30
+  seconds are the story's own, before `STORY_SPEED`.
+- **Styles:** a line wholly in square brackets, such as "[signal
+  lost]", busy lines included, is posted in italics (`_[signal lost]_`);
+  a tag pair such as `<green>…</green>` becomes bold (`**…**`). The
+  model reading a typed answer gets the lines without that bold.
 - **Notifications:** every post is silent (`silent` on the post op, where
   the network can: Telegram, Discord), except the first after a wait
   ends, a line, a question or an ending, which notifies. Answers to
@@ -57,11 +62,17 @@ root-owned files there too, so run that `chown` afterwards.
   "Alice ➜ Go left".
 - **Endings:** at an ending, the chat is told how many of the story's
   endings it has found: only those a player can reach count.
-- **Rewinding:** each ending offers ⏪ (the last checkpoint reached, such
-  as "Start of Day 2") and 🔄 Restart, as buttons, or `/story rewind` and
-  `/story restart` where there are none. A rewind starts again at that
-  checkpoint with the variables as they were there; a story with no
-  checkpoint past the start restarts. Both also work during a story.
+- **Rewinding:** each ending offers 🔄 Restart and a ⏪ for each
+  checkpoint the playthrough reached, in the story's order, so reaching
+  Day 3 offers Restart, Day 2 and Day 3: as buttons, at most 5 to a row
+  and 5 rows (the start and the latest 24 checkpoints), or `/story
+  restart` and `/story rewind <label>` where there are none. A rewind
+  starts again at that checkpoint with the variables as they were there,
+  and keeps the checkpoints reached before it. `/story rewind` alone goes
+  to the last checkpoint reached; with a label, to the reached one it
+  names, case aside, or the one it is the start of; a label that names
+  none lists those reached. A story with no checkpoint past the start
+  restarts. Both also work during a story.
   Only the latest playthrough's ending buttons work: an older one's say
   "That button is out of date".
 
@@ -160,10 +171,11 @@ was down plays at start, one line at a time with the usual pauses.
 - for each chat, by signalbot's pseudonym:
   - the playthrough: the story's id, the passage, its variables, the
     lines still to send, the last 6 lines sent (for the model), the open
-    question's text and choices and the post that asked them, the last
-    checkpoint's label and variables, the watch's ID, and timings;
+    question's text and choices and the post that asked them, each
+    checkpoint reached with its label and variables, the watch's ID, and
+    timings;
   - the endings found, by story, the count of its plays, and the latest
-    ending's post;
+    ending's post and the checkpoints its playthrough reached;
 - outbox posts and ops the bot hasn't read yet, held for at most an hour.
 
 `storyengine.log` (moved aside past 4 MiB) records stories loaded, with
@@ -193,8 +205,10 @@ extension. Its tools, all for the bot alone:
   reply watch, `story.<n>`, one per playthrough, in their result, which
   renews it; `unwatch` ends it with the story.
 - **Typing:** a `typing` op before each line's pause.
-- **Endings:** the ending's post carries `rewind.<run>` and `restart.<run>`
-  buttons, the run being the chat's count of plays, so an older ending's
-  are refused.
+- **Endings:** the ending's post carries `restart.<run>` and
+  `back.<run>.<i>` buttons, the run being the chat's count of plays, so
+  an older ending's are refused, and `i` the checkpoint's place among
+  those reached. `rewind.<run>` (the last checkpoint), and `rewind` and
+  `restart` without a run, from older versions, still work.
 - **The model:** a typed answer that isn't plain is read with
   `sampling/createMessage`, at most 300 tokens, temperature 0.

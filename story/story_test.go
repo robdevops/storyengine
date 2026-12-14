@@ -330,11 +330,11 @@ func TestTrailingBar(t *testing.T) {
 	}
 }
 
-// <br> breaks the line, <hr> is dropped, a paired tag is italics and a
+// <br> breaks the line, <hr> is dropped, a paired tag is bold and a
 // tag alone is left as written.
 func TestTags(t *testing.T) {
 	s := parse(t, ":: Start\nAlice<br>Bob<BR/>and <green>quiet <<print 1>></green> <Bob>\n<hr>\nend\n")
-	want := []string{"Alice", "Bob", "and _quiet 1_ <Bob>", "end"}
+	want := []string{"Alice", "Bob", "and **quiet 1** <Bob>", "end"}
 	if r := render(t, s, "Start", Vars{}); !slices.Equal(r.Lines, want) {
 		t.Errorf("lines %q\nwant %q", r.Lines, want)
 	}

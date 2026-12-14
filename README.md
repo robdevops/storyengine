@@ -10,6 +10,7 @@ reader picks what happens next.
 /resume, /continue   carry on with the story you're in
 /story relay         start a story (or carry on with it)
 /story rewind        go back to the last checkpoint, such as the start of a day
+/story rewind Day 2  go back to a checkpoint reached, by its label
 /story restart       start this story again
 /story stop          stop the story (or /story cancel)
 /pick 2              choose option 2
@@ -27,17 +28,22 @@ reader picks what happens next.
   above.
 - **Typing:** before each message, the bot shows "typing…" for its
   pause, as if someone were writing it.
-- **Delays:** whenever the story waits, it posts the story's busy line,
-  such as "[Mara is busy]", or "[user is away]". Messages typed then get
-  no answer: the other side is busy.
+- **Delays:** whenever the story waits 30 seconds or more, it posts the
+  story's busy line, such as "[Bob is busy]", or "[user is away]"; a
+  shorter wait is silent. Messages typed then get no answer: the other
+  side is busy.
+- **Styles:** a line wholly in square brackets, such as "[signal lost]",
+  is shown in italics, and text the story marks with a tag pair, such as
+  `<green>…</green>`, in bold.
 - **Notifications:** on Telegram and Discord, the story's messages come
   silently, except the first one after a wait, so your phone buzzes when
   the other side is back. Signal and Slack can't send silently.
 - **Endings:** a story can end in several ways. At each ending the bot
-  says how many of them this chat has found, and offers ⏪ to rewind to
-  the last checkpoint (such as the start of the day) or 🔄 to restart:
-  buttons, or `/story rewind` and `/story restart` on Signal. Only the
-  latest ending's buttons work.
+  says how many of them this chat has found, and offers 🔄 to restart
+  and ⏪ to rewind to each checkpoint this playthrough reached, such as
+  the start of Day 2 and of Day 3: buttons, or `/story restart` and
+  `/story rewind <label>` on Signal. Only the latest ending's buttons
+  work.
 - **Buttons:** a press that can't be done, such as of a choice that has
   passed, says why for a moment, to whoever pressed it; one that works
   says nothing. Buttons keep working after signalbot restarts.

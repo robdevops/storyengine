@@ -24,7 +24,7 @@ type Story struct {
 	Title string   // from the StoryTitle passage, or the caller's name
 	Start string   // the passage played first: Start, else the first
 	Init  *Passage // StoryInit, run once before Start, if there is one
-	Busy  *Passage // StoryBusy: posted at each delay, if there is one
+	Busy  *Passage // StoryBusy: posted at each delay of 30s or more, if there is one
 	// Checkpoints are where a story can be rewound to, from StoryCheckpoints,
 	// in its order; Start is always the first, labelled "Start of Story".
 	Checkpoints []Link

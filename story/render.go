@@ -212,7 +212,7 @@ func pairedTags(body string) map[string]bool {
 }
 
 // tags shows the tags in text: <br> is a line break, <hr> nothing, a tag
-// paired in the passage italics, "_", and any other is left as written,
+// paired in the passage bold, "**", and any other is left as written,
 // such as <Bob>.
 func tags(text string, paired map[string]bool) string {
 	return htmlTag.ReplaceAllStringFunc(text, func(t string) string {
@@ -223,7 +223,7 @@ func tags(text string, paired map[string]bool) string {
 		case name == "hr":
 			return ""
 		case paired[name]:
-			return "_"
+			return "**"
 		}
 		return t
 	})

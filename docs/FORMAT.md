@@ -37,11 +37,11 @@ It caught! The lights are coming back on.
   the first. Without one, the file's name is used.
 - **`StoryInit`:** runs once before `Start`, for setting variables; its
   links are not followed.
-- **`StoryBusy`:** posted as each `[[delay …]]` starts, however short,
-  such as `[Mara is busy]`. It may use `$variables` and `<<if>>`, so it
-  can change as the story goes, such as for another character; a
-  `<<set>>` in it changes nothing. Empty, or without one, `[user is
-  away]` is posted.
+- **`StoryBusy`:** posted as each `[[delay …]]` of 30 seconds or more
+  starts, such as `[Bob is busy]`, in italics; a shorter delay is
+  silent. It may use `$variables` and `<<if>>`, so it can change as the
+  story goes, such as for another character; a `<<set>>` in it changes
+  nothing. Empty, or without one, `[user is away]` is posted.
 - **`StoryCheckpoints`:** where a story can be rewound to, as links whose
   text is the button's label:
 
@@ -52,8 +52,10 @@ It caught! The lights are coming back on.
   ```
 
   `Start` is always one, "Start of Story". Reaching a checkpoint saves
-  the variables as they are on entering it; a rewind goes back to the
-  last one reached with those variables.
+  the variables as they are on entering it. An ending offers a rewind to
+  each one reached, with those variables; `/story rewind` goes to the
+  last. A label is shown after "⏪ " on a button, so past 30
+  characters it is cut there; `/story rewind <label>` takes it whole.
 - **`StoryEndings`:** the story's endings, as links whose text, if any,
   names the ending:
 
@@ -76,9 +78,11 @@ Each line of a passage is one message. It's sent after a pause that grows
 with its length, the time to read it.
 
 An HTML-like tag pair, such as `<green>…</green>`, marks text shown
-another way: it becomes italics, `_…_`. `<br>` (or `<br/>`) starts a new
-line, `<hr>` is dropped, and a tag that isn't closed in the passage,
-such as `<Bob>`, is shown as written.
+another way: it becomes bold, `**…**`. A line wholly in square
+brackets, such as `[signal lost]` but not `[Alice] and [Bob]`, is shown
+in italics. `<br>` (or `<br/>`) starts a new line, `<hr>` is dropped,
+and a tag that isn't closed in the passage, such as `<Bob>`, is shown
+as written.
 
 ## Links: what happens next
 
