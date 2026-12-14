@@ -218,10 +218,12 @@ answers come to it rather than the bot's model.
     think first; the addon block's `max_tokens` caps it, and too low a
     cap leaves such a model with no answer (signalbot's log says "finish
     length").
-  - Where the question has buttons, the one picked shows "✓ Go left",
-    and nothing more is posted. Elsewhere the pick is said in the chat:
-    "➜ Go left". One model request per
-    chat runs at a time.
+  - Where the question has buttons, the one picked shows "✓ Go left".
+    Elsewhere, in a DM, nothing is posted: the player's own message
+    stands for what they said, so the story's voices stay the story's;
+    `/pick` answers nothing either. In a group the pick is said, with
+    who made it: "{Alice} ➜ Go left". One model request per chat runs at
+    a time.
 - **No choice open:** no answer: the other side is busy, so the message
   sits there unread. In a paused story, it carries on, as `/story` does.
 - **The watch:** each command, press and typed answer renews it, for up

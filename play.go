@@ -1322,9 +1322,9 @@ func (s *server) ask(c *addon.Context, run, step int, said []string, question st
 	s.save()
 }
 
-// typedLocked picks choice n of step for a typed answer, and says so in
-// the chat where the question has no buttons to mark, or why it can't be.
-// s.mu is held.
+// typedLocked picks choice n of step for a typed answer, or says why it
+// can't be. In a DM the player's own message says what they chose, so
+// nothing more is posted; in a group, who chose what. s.mu is held.
 func (s *server) typedLocked(c *addon.Context, step, n int) {
 	p := s.chats[c.Chat].Play
 	group := p.Group
@@ -1337,8 +1337,6 @@ func (s *server) typedLocked(c *addon.Context, step, n int) {
 	case marked:
 	case group:
 		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "{" + c.Sender + "} ➜ " + text})
-	default:
-		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "➜ " + text})
 	}
 }
 
@@ -1362,6 +1360,9 @@ func (s *server) pickCommand(_ context.Context, c *addon.Context, raw json.RawMe
 	s.save()
 	if why != "" {
 		return addon.Text(why), nil
+	}
+	if !c.Group { // in a DM the story going on is answer enough
+		return s.renew(watch, addon.Result{}), nil
 	}
 	return s.renew(watch, addon.Text("➜ "+text)), nil
 }

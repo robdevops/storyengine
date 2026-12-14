@@ -49,8 +49,9 @@ reader picks what happens next.
   number works everywhere too.
 - **Typed answers:** you can also just type your answer. "2" or a
   choice's words pick it at once; anything else, the bot's model reads
-  and picks the choice you meant. If it isn't one of them, the bot points you to the question
-  above.
+  and picks the choice you meant. Your own message stands for what you
+  said: the bot doesn't repeat the choice. If it isn't one of them, the
+  bot points you to the question above.
 - **Typing:** before each message, the bot shows "typing…" for its
   pause, as if someone were writing it. After a long message, the next
   waits until you've had time to read it, and "typing…" shows only at

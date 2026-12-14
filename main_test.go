@@ -278,7 +278,7 @@ func TestPlayDM(t *testing.T) {
 	if got := r.pick("3", aliceDM, alice); got != "Pick 1 to 2." {
 		t.Errorf("a pick out of range: %q", got)
 	}
-	if got := r.pick("1", aliceDM, alice); got != "➜ Go left" {
+	if got := r.pick("1", aliceDM, alice); got != "" { // the story going on is answer enough
 		t.Fatalf("pick %q", got)
 	}
 	if got := r.pick("1", aliceDM, alice); got != "There's no choice to make right now." {
@@ -454,7 +454,7 @@ Done.
 		t.Errorf("an earlier asking's button: %q", got)
 	}
 	again := ops[1].ID
-	if got := r.pick("1", aliceDM, alice); got != "➜ A choice whose words are far too long for a button" {
+	if got := r.pick("1", aliceDM, alice); got != "" {
 		t.Fatalf("pick %q", got)
 	}
 	ops = r.ops()
@@ -857,6 +857,23 @@ func (r *rig) reply(text, chat, user string) toolResult {
 	return r.c.tool(replyTool, map[string]string{"text": text}, from(chat, user, r.clock.Now()))
 }
 
+// waitPassage waits for chat's playthrough to reach passage, as a typed
+// answer the model reads picks a choice without a word in the chat.
+func (r *rig) waitPassage(chat, passage string) {
+	r.t.Helper()
+	for range 200 {
+		r.s.mu.Lock()
+		p := r.s.chats[chat].Play
+		at := p != nil && p.Passage == passage
+		r.s.mu.Unlock()
+		if at {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	r.t.Fatalf("never reached %q", passage)
+}
+
 // waitPosts gathers posts until one is want, or fails after a while.
 func (r *rig) waitPosts(want string) []string {
 	r.t.Helper()
@@ -912,7 +929,7 @@ func TestTyped(t *testing.T) {
 	r.waitPosts("↑ Type a choice's number, or what you'd do.")
 	// Words it reads as choice 2.
 	r.reply("I'll go the other way", aliceDM, alice)
-	r.waitPosts("➜ Go right")
+	r.waitPassage(aliceDM, "Right")
 	r.c.mu.Lock()
 	asked := slices.Clone(r.c.asked)
 	r.c.mu.Unlock()
@@ -966,7 +983,8 @@ func TestTypedNoModel(t *testing.T) {
 		t.Fatalf("a pointer to the question %q", p)
 	}
 	r.reply("the left one, I think", aliceDM, alice) // shares a word with one choice only
-	if p := r.posts(); len(p) != 1 || p[0] != "➜ Go left" {
+	r.waitPassage(aliceDM, "Left")
+	if p := r.posts(); len(p) != 0 { // the player's own words say what they chose
 		t.Fatalf("by its words %q", p)
 	}
 }
