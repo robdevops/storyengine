@@ -208,14 +208,34 @@ game's:
   `scaleType` `fitXY` or being a 9-patch) is the frame, drawn over the
   story. A panel after it at the bottom whose
   first part holds an image button is the menu: only that part shows,
-  at the bottom in the middle, and it opens the player's menu. Without
-  one, a small menu button sits in the top corner.
+  at the bottom in the middle, and it opens the player's menu.
+  Pictures after the list with an `onClick` (an `ImageView`, or the
+  only child of a box with one) are buttons on the frame, if they are
+  not `gone`, the code defines a method of that name taking a `View`,
+  and the code doesn't only ever hide them (`setVisibility` on their
+  id, or on the field it was stored in). Each is drawn at its view's
+  size, in its box's padding, in the corner its `layout_gravity`
+  names, over the frame. One whose method opens a dialog (makes a
+  `Dialog`, or inflates a layout) opens the player's menu, with the tap
+  sound; the others (opening screens the player doesn't have) are only
+  drawn. Without either, a small menu button sits in the top corner.
+- **Lights on the frame.** A group after the list made only of plain
+  pictures (no `onClick`) is laid out by its `RelativeLayout` rules
+  over the whole screen: margins (negative ones too), the parent's
+  right or bottom edge, its centre, and `layout_above` / `layout_below`
+  another picture (with both, a box spanning the gap, the picture
+  centred in it, as `fitCenter`), turned by `rotation`. The code's other
+  picture for them (the one it sets on the same ids with
+  `setImageDrawable` or `setImageResource`) is shown while a choice of
+  two or more waits, the layout's at all other times.
 - **The rows** are the layouts the list's adapter inflates (the method
   that inflates the most layouts, or that also loads a font), told
   apart by what they hold: a text view (a line of the story), two or
   more buttons (a choice), a single button (the ending; of two, the one
   whose button looks different when pressed, the other showing a choice
-  made), an animation (the typing row). Each is drawn with its
+  made), an animation (the typing row: its frames fitted into its
+  view's box by its `scaleType`, then scaled by `scaleX` and `scaleY`).
+  Each is drawn with its
   layout's height, margins, padding, gravity, text size and colour, its
   background (a 9-patch drawn by its stretch areas) and, for buttons,
   the pictures of its selector's states, with the pictures beside them
@@ -226,7 +246,16 @@ game's:
   for `wrap_content`), placed by its `scaleType`, and scroll with the
   story; the margins of the part holding the buttons are kept. Lines
   are spaced by the font's ascent and descent, as on Android (no line
-  gap).
+  gap). A button's label also has Android's font padding (the font's
+  bounding box past its ascent and descent, from its `head` and `hhea`
+  tables, unless the layout turns `includeFontPadding` off), and a
+  button whose row has no height of its own is at least 48 dp tall
+  (Android's, or the layout's `minHeight`) and as tall as its picture.
+- **The typing row** shows when the next line is due within the time
+  the code compares just before loading the marker string its adapter's
+  class tests rows for (15 s without one), whatever comes next. A look
+  stored by an older player (before it read corners, lights and this
+  limit) keeps the old rule until the package is loaded again.
 - **Choices** are a row of their buttons in the story. Once one is
   picked, the row stays, drawn with the selector the code sets after a
   pick: the chosen button selected, the others not. If the app shows
@@ -244,6 +273,11 @@ game's:
   from constants (`Color.rgb`): the one after a check for `[` or `]` for
   lines in brackets (centred), the one after a closing tag for lines
   with that tag, the last for other lines; else the text view's colour.
+  A text colour the adapter sets (`setTextColor` of a colour made from
+  constants, directly or through a field its class stored it in, or of
+  an opaque colour constant) is
+  that of the row it inflated last before it: so a choice made can have
+  a colour of its own, else it has the story's.
   The font is the one the adapter loads from the package's fonts (its
   bold too, if there is one), the text size the strings file's phone
   font size (a name ending `font_size`), else the layout's. A button's

@@ -1521,6 +1521,16 @@ function readDexOf(buf) {
   };
   const type = (i) => str(u32(oType + 4 * i));
   const method = (k) => (k < nMeth ? { cls: type(u16(oMeth + 8 * k)), name: str(u32(oMeth + 8 * k + 4)) } : { cls: '', name: '' });
+  // a method's descriptor, as "(Landroid/view/View;)V"
+  const nProto = u32(0x48), oProto = u32(0x4c);
+  const proto = (k) => {
+    const pi = k < nMeth ? u16(oMeth + 8 * k + 2) : nProto;
+    if (pi >= nProto || oProto + 12 * pi + 12 > b.length) return '';
+    const ret = type(u32(oProto + 12 * pi + 4)), po = u32(oProto + 12 * pi + 8);
+    const params = [];
+    if (po && po + 4 <= b.length) for (let j = 0, n = Math.min(u32(po), 255); j < n && po + 6 + 2 * j <= b.length; j++) params.push(type(u16(po + 4 + 2 * j)));
+    return "(" + params.join("") + ")" + ret;
+  };
   const field = (i) => ({ cls: type(u16(oField + 8 * i)), type: type(u16(oField + 8 * i + 2)), name: str(u32(oField + 8 * i + 4)) });
   // Each class with code: its methods in class order (direct, then virtual), with their instructions.
   // (counts are bounded by the file's size, so a damaged one can't run on past its end)
@@ -1566,7 +1576,7 @@ function readDexOf(buf) {
     }
     return { start, list: out };
   }
-  return { b, dv, u16, u32, str, type, method, field, classes, insns, version: String.fromCharCode(b[4], b[5], b[6]) };
+  return { b, dv, u16, u32, str, type, method, proto, field, classes, insns, version: String.fromCharCode(b[4], b[5], b[6]) };
 }
 
 // The constant strings a method's code stores into one new String[] array, by index
@@ -1809,6 +1819,9 @@ const A = { // Android's own attribute ids (android.R.attr), and colours (androi
   layout_marginLeft: 0x010100f7, layout_marginTop: 0x010100f8, layout_marginRight: 0x010100f9, layout_marginBottom: 0x010100fa,
   stackFromBottom: 0x010100fd, transcriptMode: 0x01010100, src: 0x01010119, scaleType: 0x0101011d, divider: 0x01010129,
   layout_weight: 0x01010181, includeFontPadding: 0x0101015f, oneshot: 0x01010197, duration: 0x01010198, drawable: 0x01010199, color: 0x010101a5, tileMode: 0x01010201,
+  minHeight: 0x01010140, layout_above: 0x01010184, layout_below: 0x01010185, layout_alignParentLeft: 0x0101018b, layout_alignParentTop: 0x0101018c,
+  layout_alignParentRight: 0x0101018d, layout_alignParentBottom: 0x0101018e, layout_centerInParent: 0x0101018f, layout_centerHorizontal: 0x01010190,
+  layout_centerVertical: 0x01010191, onClick: 0x0101026f, rotation: 0x01010326,
   scaleX: 0x01010324, scaleY: 0x01010325, paddingStart: 0x010103b3, paddingEnd: 0x010103b4, layout_marginStart: 0x010103b5, layout_marginEnd: 0x010103b6,
 };
 const ANDROID_COLOURS = { 0x0106000b: 0xffffffff, 0x0106000c: 0xff000000, 0x0106000d: 0 };
@@ -1980,45 +1993,129 @@ function imageInfoOf(buf) {
 }
 
 // What the app's code adds to its look: for each method, in order, the constant strings it loads, the
-// colours it makes (Color.rgb of constants), the fonts it loads, the layouts it inflates and the
-// backgrounds it sets by id.
+// colours it makes (Color.rgb of constants), the fonts it loads, the layouts it inflates, the views
+// (by id, or by the field holding one) it shows or hides, the pictures it sets on them, the text
+// colours it sets, the dialogs and screens it opens and the strings it tests; the backgrounds it sets
+// by id; the methods defined; and the time limits compared just before a string is loaded.
+// The register an instruction (other than moves, constants, field reads and calls) writes, as
+// [register, wide], or null when it writes none.
+function skWrites(op, a) {
+  const lo = a & 15;
+  if (op === 0x0d || op === 0x1c || (op >= 0x2d && op <= 0x31) || (op >= 0x44 && op <= 0x4a)) return [a, op === 0x45];
+  if (op === 0x20 || op === 0x21 || op === 0x23 || (op >= 0xd0 && op <= 0xd7)) return [lo, false];
+  if (op >= 0x7b && op <= 0x8f) return [lo, [0x7d, 0x7e, 0x80, 0x81, 0x83, 0x86, 0x88, 0x89, 0x8b].includes(op)];
+  if (op >= 0x90 && op <= 0xaf) return [a, (op >= 0x9b && op <= 0xa5) || op >= 0xab];
+  if (op >= 0xb0 && op <= 0xcf) return [lo, (op >= 0xbb && op <= 0xc5) || op >= 0xcb];
+  if (op >= 0xd8 && op <= 0xe2) return [a, false];
+  return null;
+}
+
 function skinCode(dexBufs) {
-  const out = { methods: [], setBg: [], fonts: [] };
+  const out = { methods: [], setBg: [], fonts: [], defined: new Set(), limits: [] };
+  const fieldVal = new Map(); // field -> what was stored in it: {rgb} or {view}
+  const res = (v) => v && (v.n >>> 24) === 0x7f ? v.n >>> 0 : null;
   let budget = 2e7; // instructions read at most, so that a damaged file can't keep it going (the same on any device)
+  const done = () => {
+    // a view or colour reached through a field: what the code stored in it
+    const via = (t, k) => (t && t.field != null ? (fieldVal.get(t.field) || []).find((x) => x[k] != null) || null : t);
+    for (const ev of out.methods) for (const e of ev) {
+      if (e.on) e.on = via(e.on, "view");
+      if (e.textColor) { const c = via(e.textColor, "rgb"); e.textColor = c && c.rgb ? c.rgb : null; }
+    }
+    return out;
+  };
   for (const buf of dexBufs) {
     let dx;
     try { dx = readDex(buf); } catch (e) { continue; }
     try {
       for (const cls of dx.classes()) {
         for (const m of cls.methods) try {
-          if (budget <= 0) return out;
+          if (budget <= 0) return done();
+          const mt0 = dx.method(m.idx), proto = dx.proto(m.idx);
+          out.defined.add(mt0.name + proto);
           const { list } = dx.insns(m.code);
           budget -= list.length + 1;
           const reg = {}, ev = [];
-          for (const x of list) {
-            const op = x.op, a = dx.b[x.i + 1];
+          let last = null, timed = false, limit = null;
+          const fieldKey = (k) => { const f = dx.field(k); return f.cls + "." + f.name + ":" + f.type; };
+          list.forEach((x, xi) => {
+            const op = x.op, a = dx.b[x.i + 1], result = last;
+            last = null;
             if (op === 0x12) reg[a & 15] = { n: (a >> 4) << 28 >> 28 };
             else if (op === 0x13) reg[a] = { n: dx.dv.getInt16(x.i + 2, true) };
             else if (op === 0x14) reg[a] = { n: dx.u32(x.i + 2) };
             else if (op === 0x15) reg[a] = { n: (dx.u16(x.i + 2) << 16) >>> 0 };
-            else if (op === 0x1a || op === 0x1b) { const s = dx.str(op === 0x1a ? dx.u16(x.i + 2) : dx.u32(x.i + 2)); reg[a] = { s }; ev.push({ s }); }
+            else if (op >= 0x16 && op <= 0x18) reg[a] = { wide: op === 0x16 ? dx.dv.getInt16(x.i + 2, true) : op === 0x17 ? dx.dv.getInt32(x.i + 2, true) : Number(dx.dv.getBigInt64(x.i + 2, true)) };
+            else if (op === 0x1a || op === 0x1b) {
+              const s = dx.str(op === 0x1a ? dx.u16(x.i + 2) : dx.u32(x.i + 2));
+              reg[a] = { s }; ev.push({ s });
+              if (limit && xi - limit.at <= 4) { out.limits.push({ n: limit.n, s }); limit = null; }
+            } else if (op === 0x01 || op === 0x07) reg[a & 15] = reg[a >> 4];
+            else if (op === 0x02 || op === 0x08) reg[a] = reg[dx.u16(x.i + 2)];
+            else if (op === 0x31) { // cmp-long against a constant, in code that reads the clock
+              const w = [dx.b[x.i + 2], dx.b[x.i + 3]].map((r) => reg[r]).find((v) => v && v.wide != null);
+              if (timed && w && w.wide > 0) limit = { n: w.wide, at: xi };
+              reg[a] = {};
+            } else if (op === 0x22) {
+              reg[a] = {};
+              if (/Dialog(\$Builder)?;$/.test(dx.type(dx.u16(x.i + 2)))) ev.push({ dialog: 1 });
+            } else if (op >= 0x52 && op <= 0x58) reg[a & 15] = { field: fieldKey(dx.u16(x.i + 2)) };
+            else if (op >= 0x59 && op <= 0x5f) {
+              const v = reg[a & 15];
+              if (v && (v.rgb || v.view != null)) { const k = fieldKey(dx.u16(x.i + 2)); if (!fieldVal.has(k)) fieldVal.set(k, []); fieldVal.get(k).push(v); }
+            } else if (op >= 0x60 && op <= 0x66) reg[a] = { field: fieldKey(dx.u16(x.i + 2)) };
             else if ((op >= 0x6e && op <= 0x72) || (op >= 0x74 && op <= 0x78)) {
               const range = op >= 0x74, mt = dx.method(dx.u16(x.i + 2)), cnt = range ? a : a >> 4;
               const regs = range ? [0, 1, 2, 3].map((r) => dx.u16(x.i + 4) + r) : [dx.b[x.i + 4] & 15, dx.b[x.i + 4] >> 4, dx.b[x.i + 5] & 15, dx.b[x.i + 5] >> 4, a & 15];
               const R = (i) => reg[regs[i]] || {};
-              if (mt.name === "rgb" && mt.cls === "Landroid/graphics/Color;" && cnt === 3 && [0, 1, 2].every((i) => R(i).n != null))
-                ev.push({ rgb: [0, 1, 2].map((i) => R(i).n & 255) });
-              else if (mt.name === "createFromAsset") { for (let i = 0; i < cnt; i++) if (R(i).s != null) { ev.push({ font: R(i).s }); out.fonts.push(R(i).s); } }
-              else if (mt.name === "inflate" && cnt >= 2 && R(1).n != null) ev.push({ inflate: R(1).n >>> 0 });
-              else if ((mt.name === "setBackgroundResource" || mt.name === "getDrawable") && cnt >= 1 && R(cnt - 1).n != null && (R(cnt - 1).n >>> 24) === 0x7f) out.setBg.push(R(cnt - 1).n >>> 0);
-            } else if (op === 0x0a || op === 0x0b || op === 0x0c) reg[a] = {};
+              const target = (v) => (v.view != null ? { view: v.view } : v.field != null ? { field: v.field } : null);
+              const n = mt.name;
+              if (n === "rgb" && mt.cls === "Landroid/graphics/Color;" && cnt === 3 && [0, 1, 2].every((i) => R(i).n != null)) {
+                const rgb = [0, 1, 2].map((i) => R(i).n & 255);
+                ev.push({ rgb }); last = { rgb };
+              } else if (n === "createFromAsset") { for (let i = 0; i < cnt; i++) if (R(i).s != null) { ev.push({ font: R(i).s }); out.fonts.push(R(i).s); } }
+              else if (n === "inflate" && cnt >= 2 && R(1).n != null) ev.push({ inflate: R(1).n >>> 0 });
+              else if (n === "currentTimeMillis") timed = true;
+              else if (n === "findViewById") { const id = res(R(cnt - 1)); if (id != null) last = { view: id }; }
+              else if (n === "startActivity" || n === "startActivityForResult") ev.push({ activity: 1 });
+              else if ((n === "equals" || n === "equalsIgnoreCase") && cnt === 2) { const t = [R(0), R(1)].find((v) => v.s != null); if (t) ev.push({ test: t.s }); }
+              else if (n === "setVisibility" && cnt === 2 && R(1).n != null) { const t = target(R(0)); if (t) ev.push({ vis: R(1).n, on: t }); }
+              else if (n === "setTextColor" && cnt === 2) {
+                const c = R(1);
+                if (c.rgb) ev.push({ textColor: { rgb: c.rgb } }); else if (c.field != null) ev.push({ textColor: { field: c.field } });
+                else if (c.n != null && (c.n >>> 24) === 0xff) ev.push({ textColor: { rgb: [(c.n >> 16) & 255, (c.n >> 8) & 255, c.n & 255] } });
+              } else if ((n === "setImageDrawable" || n === "setImageResource") && cnt === 2) {
+                const t = target(R(0)), d = n === "setImageResource" ? res(R(1)) : R(1).draw;
+                if (t && d != null) ev.push({ img: d, on: t });
+              }
+              if ((n === "setBackgroundResource" || n === "getDrawable") && cnt >= 1) {
+                const id = [cnt - 1, cnt - 2].map((at) => (at >= 0 ? res(R(at)) : null)).find((v) => v != null);
+                if (id != null) { if (n === "getDrawable") last = { draw: id }; if (res(R(cnt - 1)) != null) out.setBg.push(id); }
+              }
+            } else if (op === 0x0a || op === 0x0c) reg[a] = result || {};
+            else if (op === 0x03 || op === 0x09) reg[dx.u16(x.i + 2)] = reg[dx.u16(x.i + 4)];
+            else if (op >= 0x04 && op <= 0x06) { // move-wide: the pair moves together
+              const [d, s] = op === 0x04 ? [a & 15, a >> 4] : op === 0x05 ? [a, dx.u16(x.i + 2)] : [dx.u16(x.i + 2), dx.u16(x.i + 4)];
+              reg[d] = reg[s]; reg[d + 1] = {};
+            } else {
+              // any other instruction that writes a register leaves nothing known in it (the high half too, for wide results)
+              const w = skWrites(op, a);
+              if (w) { reg[w[0]] = {}; if (w[1]) reg[w[0] + 1] = {}; }
+            }
+            if ((op >= 0x16 && op <= 0x19) || op === 0x0b) reg[a + 1] = {};
+            if (op === 0x0b) reg[a] = {};
+            if (op === 0x53) reg[(a & 15) + 1] = {};
+            if (op === 0x61) reg[a + 1] = {};
+          });
+          if (ev.some((e) => e.rgb || e.inflate || e.font || e.vis != null || e.img != null || e.textColor || e.dialog || e.activity || e.test != null)) {
+            ev.cls = cls.name; ev.name = mt0.name; ev.proto = proto;
+            out.methods.push(ev);
           }
-          if (ev.some((e) => e.rgb || e.inflate || e.font)) out.methods.push(ev);
         } catch (e) { /* skipped */ }
       }
     } catch (e) { /* the rest of this dex is skipped */ }
   }
-  return out;
+  return done();
 }
 
 // The look, from the files of the packages (cands as gathered: {pkg, path, get()}), with the base
@@ -2175,13 +2272,63 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
     if (list) break;
   }
   if (!list) return null;
-  const skin = { v: 1, imgs };
+  const skin = { v: 2, imgs }; // 2: has the corner buttons, the lights and the typing limit
   skin.list = { m: marginOf(list), p: paddingOf(list) };
   // the parent of the list: what is drawn over it (a picture covering it all: the frame) and the menu
   let parent = null;
   each(screen, (n) => { if (n.kids.includes(list)) parent = n; });
+  // what the code does with views: those it hides and never shows; the pictures it sets on them
+  const hides = new Map(), setImg = new Map();
+  for (const ev of code.methods) for (const e of ev) {
+    if (e.vis != null && e.on && e.on.view != null) hides.set(e.on.view, (hides.get(e.on.view) !== false) && (e.vis === 8 || e.vis === 4));
+    if (e.img != null && e.on && e.on.view != null) { if (!setImg.has(e.on.view)) setImg.set(e.on.view, new Set()); setImg.get(e.on.view).add(e.img); }
+  }
+  const idOf = (n) => (n.a[A.id] && n.a[A.id].t === 0x01 ? n.a[A.id].d >>> 0 : null);
+  const onClick = (n) => (n.a[A.onClick] && n.a[A.onClick].s) || null;
+  const flag = (n, k) => !!(n.a[k] && n.a[k].d);
   if (parent) {
     for (const n of parent.kids.slice(parent.kids.indexOf(list) + 1)) {
+      // a picture with an onClick the code defines (itself, or the only child of a box with one): a
+      // button on the frame, placed by its gravity; one whose handler opens a dialog is the menu
+      const pic = is(n, "ImageView") && n.a[A.src] ? n : n.kids.length === 1 && is(n.kids[0], "ImageView") && n.kids[0].a[A.src] ? n.kids[0] : null;
+      const handler = pic && (onClick(pic) || onClick(n));
+      if (handler) {
+        const views = [n, pic], gone = views.some((v) => int(v.a[A.visibility]) === 2);
+        const hidden = views.some((v) => idOf(v) != null && hides.get(idOf(v)) === true);
+        if (gone || hidden || !code.defined.has(handler + "(Landroid/view/View;)V")) continue;
+        const p = picOf(await drawable(pic.a[A.src]));
+        if (p == null) continue;
+        const h = code.methods.filter((ev) => ev.name === handler && ev.proto === "(Landroid/view/View;)V");
+        const opens = h.some((ev) => ev.some((e) => e.dialog || e.inflate));
+        const pad = pic === n ? [0, 0, 0, 0] : paddingOf(n).map((v) => v || 0);
+        (skin.corners = skin.corners || []).push({ pic: p, w: size(pic, A.layout_width) || imgs[p].w, h: size(pic, A.layout_height) || imgs[p].h, pad,
+          gravity: int(n.a[A.layout_gravity]) || int(pic.a[A.layout_gravity]) || 0, menu: opens });
+        continue;
+      }
+      // a group of plain pictures laid out by RelativeLayout rules (lights on the frame), and the other
+      // picture the code sets on them
+      if (!is(n, "ImageView") && n.kids.length >= 2 && !skin.lights && n.kids.every((k) => is(k, "ImageView") && k.a[A.src] && !onClick(k) && !k.kids.length)) {
+        const items = [], ids = new Map();
+        for (const k of n.kids) {
+          const p = picOf(await drawable(k.a[A.src]));
+          if (p == null) continue;
+          const ref = (a) => (k.a[a] && k.a[a].t === 0x01 ? k.a[a].d >>> 0 : null);
+          const it = { pic: p, src: k.a[A.src].d >>> 0, w: size(k, A.layout_width) || imgs[p].w, h: size(k, A.layout_height) || imgs[p].h, m: marginOf(k).map((v) => v || 0),
+            right: flag(k, A.layout_alignParentRight), bottom: flag(k, A.layout_alignParentBottom), cv: flag(k, A.layout_centerVertical) || flag(k, A.layout_centerInParent),
+            ch: flag(k, A.layout_centerHorizontal) || flag(k, A.layout_centerInParent), above: ref(A.layout_above), below: ref(A.layout_below),
+            rot: float(k.a[A.rotation]) || 0, hidden: int(k.a[A.visibility]) > 0 };
+          if (idOf(k) != null) ids.set(idOf(k), items.length);
+          items.push(it);
+        }
+        for (const it of items) { it.above = ids.has(it.above) ? ids.get(it.above) : null; it.below = ids.has(it.below) ? ids.get(it.below) : null; }
+        let alt = null;
+        for (const [id, set] of setImg) if (ids.has(id)) for (const d of set) {
+          const p = picOf(await drawable({ t: 0x01, d }));
+          if (p != null && p !== items[ids.get(id)].pic && alt == null) alt = p;
+        }
+        if (items.length >= 2) skin.lights = { items, alt };
+        continue;
+      }
       if (is(n, "ImageView") && n.a[A.src] && dim(n.a[A.layout_width]) === -1 && dim(n.a[A.layout_height]) === -1 && skin.frame == null) {
         // stretched over the whole screen: scaleType fitXY, or a 9-patch (which stretches by its own areas)
         const d = await drawable(n.a[A.src]), p = picOf(d);
@@ -2213,9 +2360,18 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
   const fontPath = font ? font.font : code.fonts.find((f) => fontOk(f) && !/bold|black|heavy|italic|slant|oblique|light|thin/i.test(f)) || code.fonts.find(fontOk);
   if (fontPath) skin.font = baseName(fontPath).toLowerCase();
   skin.colours = {};
+  const hex = (c) => "#" + c.map((x) => x.toString(16).padStart(2, "0")).join("");
+  // text colours the adapter sets (from colours its class made): for the row it inflated last before
+  const rowFg = new Map();
+  if (adapter) {
+    let inflated = null;
+    for (const e of adapter) {
+      if (e.inflate) inflated = e.inflate;
+      else if (e.textColor && inflated != null && !rowFg.has(inflated)) rowFg.set(inflated, hex(e.textColor));
+    }
+  }
   if (adapter) {
     let after = null;
-    const hex = (c) => "#" + c.map((x) => x.toString(16).padStart(2, "0")).join("");
     for (const e of adapter) {
       if (e.s != null) { if (e.s === "]" || e.s === "[") after = "system"; else if (/^<\/[a-z][\w-]*>$/i.test(e.s)) { after = "tag"; skin.colours.tagName = e.s.slice(2, -1).toLowerCase(); } }
       else if (e.rgb) {
@@ -2241,7 +2397,18 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
     else if (buttons.length === 1) kind = "end";
     else if (texts.length) kind = "text";
     else if (pics.length) {
-      for (const p of pics) { const d = await drawable(p.a[A.src]); if (d && d.frames) { kind = "spin"; rows.spin = rows.spin || { h: size(x, A.layout_height), frames: d.frames, scale: float(p.a[A.scaleX]) || 1 }; } }
+      for (const p of pics) {
+        const d = await drawable(p.a[A.src]);
+        if (d && d.frames && !rows.spin) {
+          // the view's box (else the picture's), the picture fitted in it by its scaleType, then scaled
+          const f0 = imgs[d.frames[0].img], bw = size(p, A.layout_width) || f0.w, bh = size(p, A.layout_height) || f0.h, sc = p.a[A.scaleType] ? int(p.a[A.scaleType]) : 3;
+          const fit = Math.min(bw / f0.w, bh / f0.h);
+          // ImageView.ScaleType order: matrix, fitXY, fitStart, fitCenter, fitEnd, center, centerCrop, centerInside
+          const k = sc === 1 ? [bw / f0.w, bh / f0.h] : sc === 0 || sc === 5 ? [1, 1] : sc === 6 ? Array(2).fill(Math.max(bw / f0.w, bh / f0.h)) : sc === 7 ? Array(2).fill(Math.min(1, fit)) : Array(2).fill(fit);
+          const sx = p.a[A.scaleX] ? float(p.a[A.scaleX]) : 1, sy = p.a[A.scaleY] ? float(p.a[A.scaleY]) : 1;
+          rows.spin = { h: size(x, A.layout_height), frames: d.frames, w: Math.min(bw, f0.w * k[0]) * Math.abs(sx), ph: Math.min(bh, f0.h * k[1]) * Math.abs(sy) };
+        }
+      }
       continue;
     }
     if (!kind || rows[kind]) continue;
@@ -2267,7 +2434,9 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
     const b0 = buttons[0], sel = b0.a[A.background] ? await drawable(b0.a[A.background]) : null;
     const st = (s) => picOf(stateOf(sel, s));
     const row = { h: size(x, A.layout_height), m: marginOf(x), items, bm: marginOf(b0), bp: paddingOf(b0), size: b0.a[A.textSize] ? dim(b0.a[A.textSize]) : null,
-      colour: b0.a[A.textColor] ? await colour(b0.a[A.textColor]) : null, up: st({}), down: st({ pressed: true }), on: st({ selected: true }) };
+      colour: rowFg.get(id) || (b0.a[A.textColor] ? await colour(b0.a[A.textColor]) : null), up: st({}), down: st({ pressed: true }), on: st({ selected: true }),
+      minH: b0.a[A.minHeight] ? size(b0, A.minHeight) : null, fontPad: !(b0.a[A.includeFontPadding] && !b0.a[A.includeFontPadding].d) };
+    if (rowFg.has(id)) row.codeColour = true;
     // pictures stacked with the buttons' row in a vertical layout (rules above and below it, drawn at
     // their own size, centred: an ImageView's fitCenter), and the margins of the part holding the row
     const inside = (n, t) => n === t || n.kids.some((k) => inside(k, t));
@@ -2294,6 +2463,14 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
       }
     }
     if (kind === "end") ones.push(row); else rows[kind] = row;
+  }
+  // when the typing row shows: the time limit compared just before the code loads a string the
+  // adapter's class tests (the row's marker), the next line being due within it
+  if (rows.spin && adapter) {
+    const tests = new Set();
+    for (const ev of code.methods) if (ev.cls === adapter.cls) for (const e of ev) if (e.test != null) tests.add(e.test);
+    const l = code.limits.find((x) => tests.has(x.s) && x.n >= 1000 && x.n <= 3600000);
+    if (l) rows.spin.limit = l.n;
   }
   // single-button rows: not one dressed as the choices (another kind of question); the ending's button
   // looks pressed when tapped, and one that doesn't shows a choice made
@@ -2415,10 +2592,28 @@ async function setupAssets() {
   await setupFonts();
 }
 
+// A font's bounding box past its ascent (above) and descent (below), in em (head and hhea tables); null
+// when unreadable
+function fontPadding(buf) {
+  try {
+    const dv = new DataView(buf), n = dv.getUint16(4), at = {};
+    for (let i = 0; i < n && 12 + 16 * i + 16 <= buf.byteLength; i++) {
+      const p = 12 + 16 * i, tag = String.fromCharCode(dv.getUint8(p), dv.getUint8(p + 1), dv.getUint8(p + 2), dv.getUint8(p + 3));
+      at[tag] = dv.getUint32(p + 8);
+    }
+    if (at.head == null || at.hhea == null) return null;
+    const upm = dv.getUint16(at.head + 18), yMin = dv.getInt16(at.head + 38), yMax = dv.getInt16(at.head + 42);
+    const asc = dv.getInt16(at.hhea + 4), desc = dv.getInt16(at.hhea + 6);
+    if (!(upm >= 16)) return null;
+    const t = Math.max(0, yMax - asc) / upm, b = Math.max(0, -yMin + desc) / upm;
+    return t < 1 && b < 1 ? [t, b] : null;
+  } catch (e) { return null; }
+}
 async function setupFonts() {
   if (!document.fonts || typeof FontFace !== 'function') return;
   if (G.fontFaces) for (const f of G.fontFaces) document.fonts.delete(f);
   G.fontFaces = [];
+  for (const k of ['--sk-fpt', '--sk-fpb']) document.documentElement.style.removeProperty(k);
   for (const f of G.files.values()) {
     if (!FONT.includes(extOf(f.name))) continue;
     const n = f.name;
@@ -2429,6 +2624,11 @@ async function setupFonts() {
     const sk = G.twee && G.app && G.app.skin && G.app.skin.font, stem = sk ? stemOf(sk) : null;
     const fams = ["StoryFont"];
     if (sk && (n === sk || (n.startsWith(stem) && /^[-_ ]?bold\.[a-z0-9]+$/.test(n.slice(stem.length))))) fams.push("SkinFont");
+    if (sk && n === sk) {
+      // Android's font padding (a Button's includeFontPadding): the font's box past its ascent and descent
+      const fp = fontPadding(await f.blob.arrayBuffer());
+      if (fp) { document.documentElement.style.setProperty('--sk-fpt', fp[0].toFixed(4) + 'em'); document.documentElement.style.setProperty('--sk-fpb', fp[1].toFixed(4) + 'em'); }
+    }
     for (const fam of fams) {
       try {
         const ff = new FontFace(fam, await f.blob.arrayBuffer(), fam === "SkinFont" ? { weight: n === sk ? "400" : "700", style: "normal" } : { weight, style });
@@ -2679,9 +2879,11 @@ function skDraw(i) {
     + " border-width: " + [n.t, n.r, n.b, n.l].map((x) => dpx(x * s)).join(" ") + ";";
 }
 // the padding a view gets from its layout, else from its 9-patch background
-function skPad(p, i) {
+function skPad(p, i) { return skPads(p, i).map(dpx).join(" "); }
+// the same, in dp: [top, right, bottom, left]
+function skPads(p, i) {
   const np = i != null && SK.imgs[i] && SK.imgs[i].np, s = np ? SK.imgs[i].sc : 1;
-  return [1, 2, 3, 0].map((k) => dpx(nth(p, k, np ? np.pad[k] * s : 0))).join(" ");
+  return [1, 2, 3, 0].map((k) => nth(p, k, np ? np.pad[k] * s : 0));
 }
 const skMin = (i) => { const im = i != null && SK.imgs[i]; return im && im.np ? (im.np.t + im.np.b) * im.sc : 0; };
 const skJustify = (g) => ({ 1: "center", 5: "flex-end" }[g & 7] || "flex-start");
@@ -2760,10 +2962,10 @@ function skNine(e, up, down) {
 }
 
 function applySkin() {
-  SK = G.twee && G.app && G.app.skin && G.app.skin.v === 1 && G.app.skin.imgs ? G.app.skin : null;
+  SK = G.twee && G.app && G.app.skin && (G.app.skin.v === 1 || G.app.skin.v === 2) && G.app.skin.imgs ? G.app.skin : null;
   document.body.classList.toggle("skin", !!SK);
   skNineReset();
-  for (const e of document.querySelectorAll(".sk-frame, .sk-menu, .sk-gear")) e.remove();
+  for (const e of document.querySelectorAll(".sk-frame, .sk-menu, .sk-gear, .sk-corner, .sk-light")) e.remove();
   // (the header is hidden in the look: its status is still read out)
   const st = $("#hdrStatus");
   if (SK) st.setAttribute("role", "status"); else st.removeAttribute("role");
@@ -2798,14 +3000,20 @@ function applySkin() {
   for (const [k, r] of [["choice", SK.choice], ["end", SK.end], ["made", SK.made]]) {
     if (!r) continue;
     R.push(".sk-" + k + " { " + (r.h ? "height: " + dpx(r.h) + ";" : "") + " margin: " + [1, 2, 3, 0].map((x) => dpx(nth(r.m, x, 0))).join(" ") + "; }");
-    // (a choice made: its code sets its colour, the story's, over a dark box)
-    const fg = k === "made" ? skColour(cs.def) || skColour(T.colour) : skColour(r.colour);
+    // (a choice made: the colour its code sets, else the story's, over a dark box)
+    const fg = k === "made" && !r.codeColour ? skColour(cs.def) || skColour(T.colour) : skColour(r.colour);
     fgs[k] = fg || "#000";
-    R.push(".sk-" + k + " .sk-btn { margin: " + [1, 2, 3, 0].map((x) => dpx(nth(r.bm, x, 0))).join(" ") + "; min-height: " + dpx(skMin(r.up)) + "; color: " + fgs[k] + "; }");
-    R.push(".sk-" + k + " .sk-l { padding: " + skPad(r.bp, r.up) + "; }");
+    // a button of its own height is at least Android's (48 dp, or the layout's) and its picture's
+    const im = r.up != null ? SK.imgs[r.up] : null;
+    const minH = r.h ? skMin(r.up) : Math.max(r.minH != null ? r.minH : 48, im ? im.h : 0, skMin(r.up));
+    R.push(".sk-" + k + " .sk-btn { margin: " + [1, 2, 3, 0].map((x) => dpx(nth(r.bm, x, 0))).join(" ") + "; min-height: " + dpx(minH) + "; color: " + fgs[k] + "; }");
+    // the label's padding, and the font's own past its ascent and descent (includeFontPadding)
+    const pad = skPads(r.bp, r.up).map((x, j) => "calc(" + (Math.round((+x || 0) * 100) / 100) + " * var(--dp)" + (r.fontPad && j % 2 === 0 ? " + var(" + (j ? "--sk-fpb" : "--sk-fpt") + ", 0em)" : "") + ")");
+    R.push(".sk-" + k + " .sk-l { padding: " + pad.join(" ") + "; }");
     if (r.hm) R.push(".sk-" + k + " > .sk-row { margin: " + [1, 2, 3, 0].map((x) => dpx(nth(r.hm, x, 0))).join(" ") + "; }");
   }
   if (SK.spin) R.push(".sk-spin { height: " + dpx(SK.spin.h || 40) + "; }");
+  R.push(".sk-corner, .sk-light { position: absolute; z-index: 3; box-sizing: content-box; background: center / contain no-repeat; }");
   sheet.textContent = R.join("\n");
   skContrast(fgs);
   // the frame over the story, the menu button below it
@@ -2831,7 +3039,35 @@ function applySkin() {
     b.addEventListener("click", openMenu);
     box.appendChild(b);
     phone.appendChild(box);
-  } else {
+  }
+  // the buttons on the frame, each in its box (its padding around the picture) at its gravity's corner;
+  // one that opens a dialog in the app opens the menu, the others are only drawn
+  let corner = false;
+  for (const c of SK.corners || []) {
+    if (!skImg(c.pic)) continue;
+    const opens = c.menu && !(M && skImg(M.btn));
+    const b = el(opens ? "button" : "div", "sk-corner"), hz = c.gravity & 7, v = c.gravity & 0x70, [l, t, r, bt] = c.pad;
+    b.style.cssText = "width: " + dpx(c.w) + "; height: " + dpx(c.h) + "; padding: " + [t, r, bt, l].map(dpx).join(" ") + "; background-image: url(\"" + skImg(c.pic) + "\");"
+      + " background-origin: content-box; background-clip: content-box; border: 0;"
+      + (hz === 5 ? " right: 0;" : hz === 1 ? " left: 50%; translate: -50% 0;" : " left: 0;") + (v === 0x50 ? " bottom: 0;" : v === 0x10 ? " top: 50%; translate: " + (hz === 1 ? "-50%" : "0") + " -50%;" : " top: 0;");
+    if (opens) {
+      b.setAttribute("aria-label", "Menu"); b.title = "Menu"; b.style.cursor = "pointer";
+      b.addEventListener("click", () => { playSfx("tap"); openMenu(); });
+      corner = true;
+    } else b.setAttribute("aria-hidden", "true");
+    phone.appendChild(b);
+  }
+  // the lights on the frame: placed by sizeSkin, their picture by skLights
+  for (const it of (SK.lights && SK.lights.items) || []) {
+    if (it.hidden) continue;
+    const d = el("div", "sk-light");
+    d._sk = it;
+    d.setAttribute("aria-hidden", "true");
+    if (it.rot) d.style.transform = "rotate(" + it.rot + "deg)";
+    phone.appendChild(d);
+  }
+  skLights();
+  if (!(M && skImg(M.btn)) && !corner) {
     const g = $("#menuBtn").cloneNode(true);
     g.id = ""; g.className = "iconbtn sk-gear";
     g.addEventListener("click", openMenu);
@@ -2889,8 +3125,10 @@ function sizeSkin() {
   const lh = word.getBoundingClientRect().height / 100;
   probe.remove();
   if (lh > 0.5 && lh < 3) r.setProperty("--sk-lh", lh.toFixed(3)); else r.removeProperty("--sk-lh");
+  skPlaceLights();
 }
 window.addEventListener("resize", sizeSkin);
+if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (SK) skPlaceLights(); }).observe($(".phone"));
 // the story keeps clear of what the dock shows over it (a question, a field to type in)
 if (typeof ResizeObserver === "function") new ResizeObserver(() => {
   const chat = $("#chat"), dk = $("#dock"), sc = $("#scroll");
@@ -2901,6 +3139,44 @@ if (typeof ResizeObserver === "function") new ResizeObserver(() => {
   if (near) sc.scrollTop = sc.scrollHeight;
 }).observe($("#dock"));
 
+// The lights on the frame: the other picture the code sets on them while a choice waits, else the layout's
+function skLights(waiting) {
+  if (waiting === undefined) waiting = G.skWaiting; else G.skWaiting = waiting; // (kept for the look drawn again)
+  if (!SK || !SK.lights) return;
+  const alt = waiting && SK.lights.alt != null ? skImg(SK.lights.alt) : null;
+  for (const d of document.querySelectorAll(".sk-light")) {
+    const u = alt || skImg(d._sk.pic);
+    if (u && d._skUrl !== u) { d._skUrl = u; d.style.backgroundImage = "url(\"" + u + "\")"; }
+  }
+}
+// ... placed in the phone's box by their RelativeLayout rules: margins, the parent's edges and centre,
+// and above / below another (between two, a box spanning the gap, the picture centred in it)
+function skPlaceLights() {
+  const els = [...document.querySelectorAll(".sk-light")];
+  if (!els.length || !SK || !SK.lights) return;
+  const ph = $(".phone"), dp = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dp"));
+  if (!(dp > 0)) return;
+  const W = ph.clientWidth / dp, H = ph.clientHeight / dp, items = SK.lights.items, box = new Map();
+  const place = (i, depth) => {
+    if (box.has(i)) return box.get(i);
+    box.set(i, null); // (a loop of references: no anchor)
+    const it = items[i], m = it.m, ref = (j) => (j != null && depth < 32 ? place(j, depth + 1) : null);
+    const below = ref(it.below), above = ref(it.above);
+    let t = below ? below.b + m[1] : null, b = above ? above.t - m[3] : null;
+    if (t == null && b == null) { if (it.bottom) b = H - m[3]; else if (it.cv) t = (H - it.h) / 2; else t = m[1]; }
+    if (t == null) t = b - it.h;
+    if (b == null || b < t) b = t + it.h;
+    const l = it.right ? W - m[2] - it.w : it.ch ? (W - it.w) / 2 : m[0];
+    const r = { t, b, l, r: l + it.w };
+    box.set(i, r);
+    return r;
+  };
+  for (const d of els) {
+    const r = place(items.indexOf(d._sk), 0);
+    if (!r) { d.hidden = true; continue; }
+    d.style.left = dpx(r.l); d.style.top = dpx(r.t); d.style.width = dpx(r.r - r.l); d.style.height = dpx(r.b - r.t);
+  }
+}
 // A line of the story in the app's look
 function skLine(text, sys, speaker) {
   const d = el("div", "sk-text" + (sys ? " sys" : "") + (SK.text && SK.text.bg != null ? " ski-" + SK.text.bg : ""));
@@ -3041,7 +3317,7 @@ function skSpinner() {
   const S2 = SK.spin, look = SK, row = el("div", "sk-spin");
   const img = el("img"); img.alt = "";
   const f0 = SK.imgs[S2.frames[0].img];
-  img.style.width = dpx(f0.w * (S2.scale || 1)); img.style.height = dpx(f0.h * (S2.scale || 1));
+  img.style.width = dpx(S2.w || f0.w); img.style.height = dpx(S2.ph || f0.h);
   let f = 0;
   img.src = skImg(S2.frames[0].img);
   const timer = setInterval(() => {
@@ -3312,7 +3588,9 @@ function refresh(opts) {
   G.started = true;
   if (opts.full || wasNear || added) stickToBottom();
   if (k < seq.length) {
-    const wait = Math.max(30, Math.min(seq[k].availableTime - now + 15, 30000));
+    let wait = Math.max(30, Math.min(seq[k].availableTime - now + 15, 30000));
+    const lim = skTypingLimit(), left = seq[k].availableTime - now;
+    if (lim != null && left > lim) wait = Math.max(30, Math.min(wait, left - lim + 15)); // (the typing row shows from then)
     G.timer = setTimeout(() => refresh(), wait);
   }
 }
@@ -3379,14 +3657,28 @@ function showTyping(key) {
   live.appendChild(row);
 }
 
+// The app's look: how long before the next line its typing row shows (its code's limit)
+// a look stored before the limit was read (v 1) keeps the old typing rule
+const TYPING_STATUS = 'typing …';
+function skTypingLimit() { return SK && SK.v >= 2 && SK.spin ? SK.spin.limit || 15000 : null; }
+
 function updateDock(seq, k, now) {
   clearInterval(G.typingTimer);
   live.textContent = '';
   dock.textContent = '';
+  if (SK && SK.lights) { // (the app's lights: the other picture while a choice of two or more waits)
+    const last = k >= seq.length ? seq[k - 1] : null;
+    let waiting = false;
+    if (last && typeName(last.type) === 'choice' && last.input_value == null) {
+      const map = engineCall('reading the choices', () => E.getCategoryMap()), c = map && map[last.processedValue];
+      waiting = !!(c && c.actions && c.actions.length > 1);
+    }
+    skLights(waiting);
+  }
   if (k < seq.length) {
     const next = seq[k];
     const t = typeName(next.type);
-    const wait = next.availableTime - now;
+    const wait = next.availableTime - now, lim = skTypingLimit();
     const prevT = k > 0 && seq[k - 1].availableTime != null ? seq[k - 1].availableTime : now;
     if (t === 'delay') {
       const gap = next.availableTime - prevT;
@@ -3399,14 +3691,17 @@ function updateDock(seq, k, now) {
         appendRich(bubble, line);
         live.appendChild(row);
       }
+      const dots = !line && lim != null && wait < lim; // (the app's: whatever comes next, within its limit)
+      if (dots) showTyping(G.roles.def);
       if (wait >= 60000) live.appendChild(el('div', 'wait', 'Next message at ' + fmtTime(next.availableTime)));
       setStatus(wait >= 60000 ? (line ? oneLine(line) + ' · ' : 'Busy · ') + 'back at ' + fmtTime(next.availableTime) : (line ? oneLine(line) : 'Busy …'));
+      if (dots && wait < 60000) setStatus(TYPING_STATUS); // a silent wait the dots show
     } else if (wait > 60000) {
       live.appendChild(el('div', 'wait', 'Next message at ' + fmtTime(next.availableTime)));
       setStatus('Next message at ' + fmtTime(next.availableTime));
-    } else if (t === 'text' && alignOf(styleOf(next.styleKey || G.roles.def)) !== 'right') {
+    } else if ((lim != null ? wait < lim : t === 'text') && alignOf(styleOf(next.styleKey || G.roles.def)) !== 'right') {
       showTyping(next.styleKey || G.roles.def);
-      setStatus('typing …');
+      setStatus(TYPING_STATUS);
     } else {
       setStatus('…');
     }
