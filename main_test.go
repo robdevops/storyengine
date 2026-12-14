@@ -1758,8 +1758,27 @@ func TestPause(t *testing.T) {
 	}
 }
 
-// TestStyled: a line wholly in square brackets is posted in italics, once;
-// the model reading a typed answer gets lines without the bold of tags.
+// TestReadLength: a Chinese or Japanese character reads as three letters,
+// a Korean syllable as two, anything else, Cyrillic or punctuation, as one.
+func TestReadLength(t *testing.T) {
+	for in, want := range map[string]int{
+		"Bob":     3,
+		"Боб":     3,
+		"鲍勃":      6,
+		"ボブです。":   13,
+		"밥입니다.":   9,
+		"Hi, 鲍勃!": 11,
+	} {
+		if got := readLength(in); got != want {
+			t.Errorf("readLength(%q) = %d, want %d", in, got, want)
+		}
+	}
+	s := &server{cfg: config{Speed: 1}}
+	if got := s.pause("鲍勃"); got != 2360*time.Millisecond {
+		t.Errorf("pause of two Chinese characters: %v", got)
+	}
+}
+
 // TestAsReply: a listed choice is in italics, as the player's own reply,
 // unless it is empty or has a mark of its own.
 func TestAsReply(t *testing.T) {
@@ -1776,6 +1795,8 @@ func TestAsReply(t *testing.T) {
 	}
 }
 
+// TestStyled: a line wholly in square brackets is posted in italics, once;
+// the model reading a typed answer gets lines without the bold of tags.
 func TestStyled(t *testing.T) {
 	for in, want := range map[string]string{
 		"[Bob is busy]":           "_[Bob is busy]_",

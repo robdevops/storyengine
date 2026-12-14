@@ -74,7 +74,9 @@ const askAlone = "What do you do?"
 
 // A line's pause is the time to read it: readStart for the eye to move to
 // it, then perChar a character (200 words a minute, an average reading
-// speed), at most maxPause.
+// speed), at most maxPause. A Chinese or Japanese character counts as
+// three, as the original app's Japanese timing does, and a Korean
+// syllable as two: each holds more than a letter (readLength).
 const (
 	readStart = 2 * time.Second
 	perChar   = 60 * time.Millisecond
@@ -85,8 +87,25 @@ const (
 // is the longer of its pause and the pause of the line sent just before
 // it, so a long line is read before a short one follows (linePause).
 func (s *server) pause(line string) time.Duration {
-	d := readStart + time.Duration(utf8.RuneCountInString(line))*perChar
+	d := readStart + time.Duration(readLength(line))*perChar
 	return s.scale(min(d, maxPause))
+}
+
+// readLength is line's length for reading: a character each, a Chinese
+// character or Japanese kana three, a Korean syllable two.
+func readLength(line string) int {
+	n := 0
+	for _, r := range line {
+		switch {
+		case unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana):
+			n += 3
+		case unicode.Is(unicode.Hangul, r):
+			n += 2
+		default:
+			n++
+		}
+	}
+	return n
 }
 
 // In fast mode, every line comes fastLine after the one before, and every

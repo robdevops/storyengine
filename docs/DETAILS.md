@@ -39,7 +39,9 @@ root-owned files there too, so run that `chown` afterwards.
   its own playthrough: one story at a time, with its own place and
   variables.
 - **Lines:** sent one at a time. A line's pause is the time to read
-  it: 2 seconds plus 200 words a minute, at most 12 seconds. Each line
+  it: 2 seconds plus 200 words a minute, at most 12 seconds. A Chinese
+  or Japanese character counts as three letters (the original app paces
+  Japanese 3 times slower), and a Korean syllable as two. Each line
   waits for the longer of its own pause and the pause of the line sent
   just before it, so a long line is read before a short one follows;
   the first line after a delay or a choice waits its own pause. The
