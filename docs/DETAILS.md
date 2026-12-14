@@ -124,6 +124,24 @@ buttons on the message that asks the question.
   each story as a button with its title, which starts it (up to 25,
   packed into 5 rows; past that, and on Signal, a list of `/story`
   commands).
+- **Languages:** stories with one title whose ids end in a language
+  code, each a different one (FORMAT.md), are one entry: a button with
+  the title, which starts the one in the chat's language, else the
+  English one, else the first by id, and beside it that one's flag. The
+  list is then a post of its own. The flag turns its buttons, in place,
+  into a menu of the languages, each "🇩🇪 Deutsch", the current one
+  highlighted; a language picked sets the chat's language and turns
+  them back into the list, with its flag. Only the latest list's flag
+  and menu work; an older list's titles still start their stories.
+  Another story with that title, with no language code or one already
+  taken, is listed alone as "Title (id)"; `zh` is taken before its
+  alias `cn`. On Signal, the list has one
+  line for the entry, with each one's `/story` command, and a line
+  "Language: 🇬🇧 English · /story language de, en, fr", the language
+  stories start in.
+  `/story language <code>` sets the chat's language, and the latest
+  list's flag; an unknown code, or one no story has, gets that line.
+  A story already on keeps its language.
 
 - **Labels:** each choice's text, or its number if a text is over 32
   characters or two are the same; the numbered choices are then listed
@@ -243,7 +261,8 @@ was down plays at start, one line at a time with the usual pauses.
     have been posted;
   - the endings found, by story, the count of its plays, the latest
     ending's post and buttons and the checkpoints its playthrough
-    reached, and whether fast mode is on;
+    reached, whether fast mode is on, the chat's language, and the
+    latest list with a flag: its post and its number;
   - each question asked with buttons, the newest 300 in all chats, for
     7 days, for going back to a past choice: its playthrough and step, when it was asked, the
     passage, the variables, the checkpoints reached and the last of
@@ -253,8 +272,8 @@ was down plays at start, one line at a time with the usual pauses.
 
 `storyengine.log` (moved aside past 4 MiB) records stories loaded, with
 how many problems each has ("story mystory: 2 problems; run storyengine
-check"), starts, stops, pauses, reminders, fast mode turned on or off
-and endings found. It never holds a
+check"), starts, stops, pauses, reminders, fast mode turned on or off,
+a chat's language set, and endings found. It never holds a
 story's text, a passage's name or anything a chat said: `storyengine
 check` shows the problems.
 
@@ -293,6 +312,13 @@ extension. Its tools, all for the bot alone:
   `restart` without a run, from older versions, still work. Its pace
   button is `fast.<run>` or `normal.<run>`; a press sends the ending's
   buttons again with the other.
+- **The story list:** a story's button is `s:<id>`. With a story in
+  several languages, the list is a post, its title's button
+  `g:<first id>` and its flag `lf.<list>.<first id>`, the list being the
+  chat's count of such lists, so an older one's are refused. The flag's
+  press sends a `buttons` op naming the list's post with the menu, each
+  language `ll.<list>.<code>`; a language's press sends the list again.
+  Both carry the post's text, which a restart loses.
 - **Reminders:** a post without `silent`, so it notifies.
 - **The model:** a typed answer that isn't plain is read with
   `sampling/createMessage`, at most 300 tokens, temperature 0.

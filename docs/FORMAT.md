@@ -139,6 +139,16 @@ as written.
   out like a condition; a variable never set shows 0.
 - **Other macros** are ignored.
 
+## Languages
+
+A story in several languages is a file for each, named after its
+language: `mystory_en.twee`, `mystory_de.twee`, or `mystory.de.twee`,
+the code after the last `_` or `.`, each with the same `StoryTitle`. The
+codes are `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `pl`, `sv`, `tr`,
+`ru`, `uk`, `ja`, `ko` and `zh` (or `cn`). The list shows them as one
+story with a flag for its language, and `/story mystory_de` still starts
+one. Each has its own add-on file, such as `mystory_de.add.twee`.
+
 ## Add-on files
 
 To add to a story without changing its file, put a file beside it with

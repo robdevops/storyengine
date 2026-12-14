@@ -260,7 +260,7 @@ func TestPlayDM(t *testing.T) {
 		t.Fatalf("list %q", got)
 	}
 	res = r.story("test", aliceDM, alice, false)
-	if words(res) != "📖 Test Run" || res.Meta == nil || res.Meta.Watch == nil || res.Meta.Buttons != nil {
+	if words(res) != "Starting 📖 Test Run" || res.Meta == nil || res.Meta.Watch == nil || res.Meta.Buttons != nil {
 		t.Fatalf("start %+v", res)
 	}
 	if p := r.posts(); len(p) != 0 {
@@ -366,7 +366,7 @@ func TestReadingPause(t *testing.T) {
 func TestButtons(t *testing.T) {
 	r := newRig(t, nil)
 	res := r.story("test", group, alice, true)
-	if words(res) != "📖 Test Run" || res.Meta == nil || res.Meta.Buttons != nil {
+	if words(res) != "Starting 📖 Test Run" || res.Meta == nil || res.Meta.Buttons != nil {
 		t.Fatalf("start %+v", res)
 	}
 	if w := res.Meta.Watch; w == nil || !strings.HasPrefix(w.ID, watchID+".") || !w.Replies || w.Tool != replyTool || w.Pattern != "" {

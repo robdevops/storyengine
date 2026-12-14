@@ -13,12 +13,21 @@ reader picks what happens next.
 /story rewind Day 2  go back to a checkpoint reached, by its label
 /story restart       start this story again
 /story fast          fast mode, once you've reached an ending (/story normal ends it)
+/story language de   start stories in several languages in German
 /story stop          stop the story (or /story cancel)
 /pick 2              choose option 2
 ```
 
 - **Starting:** on Telegram, Discord and Slack, `/story` shows the
-  stories as buttons; tap one to start it.
+  stories as buttons; tap one to start it. `/story NAME` answers
+  "Starting 📖 Title"; `/story` with a story on picks it up again,
+  "Resuming 📖 Title".
+- **Languages:** a story in several languages is one button, with the
+  flag of the language it starts in beside it, 🇬🇧 for English unless
+  you've picked another. Tap the flag for a menu of the languages, each
+  with its flag and name; tap one to pick it. On Signal, the list has a
+  `/story` command for each, and `/story language de` picks one. A story
+  already on keeps its language.
 - **Choices:** on Telegram, Discord and Slack, the choices are buttons
   on the message that asks the question; after a tap, they stay, the
   choice made marked ✓. On Signal, that message lists the choices,
@@ -130,6 +139,10 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
    builds, whose default of 20 a minute drops posts over it.
 
 4. **Restart signalbot** and send `/story`.
+
+For a story in several languages, name each file after its language,
+`mystory_en.twee`, `mystory_de.twee` or `mystory.de.twee`, each with the
+same `StoryTitle`: the list shows them as one story.
 
 To check a story you wrote: `storyengine check mystory.twee`.
 To add passages to a story without changing its file, such as its

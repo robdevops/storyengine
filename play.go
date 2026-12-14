@@ -231,7 +231,8 @@ func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark, be
 // storyCommand is /story: with no story on, the list; else it resumes
 // the one on. /story <id> starts a story, /story stop ends the one on,
 // /story restart starts it again, /story rewind goes back to the last
-// checkpoint reached, and /story rewind <label> to the one so labelled.
+// checkpoint reached, /story rewind <label> to the one so labelled, and
+// /story language <code> sets the language a story in several starts in.
 func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawMessage) (addon.Result, error) {
 	arg, err := commandArgs(raw)
 	if err != nil {
@@ -250,6 +251,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		s.mu.Unlock()
 		return addon.Text("The story engine is full. Try again later."), nil
 	}
+	verb := "Resuming" // the story on, picked up again; "Starting" for a new one
 	switch {
 	case arg == "" && ch.Play == nil:
 		s.mu.Unlock()
@@ -288,6 +290,12 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		s.mu.Unlock()
 		s.save()
 		return s.renew(watch, addon.Text(text)), nil
+	case arg == "language" || strings.HasPrefix(arg, "language "):
+		text := s.langLocked(c.Chat, ch, strings.TrimSpace(strings.TrimPrefix(arg, "language")))
+		watch := s.watchLocked(c.Chat)
+		s.mu.Unlock()
+		s.save()
+		return s.renew(watch, addon.Text(text)), nil
 	case arg == "fast" || arg == "normal" || arg == "slow":
 		text := s.paceLocked(c.Chat, ch, arg == "fast")
 		watch := s.watchLocked(c.Chat)
@@ -299,6 +307,9 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 			s.mu.Unlock()
 			return s.listResult(c, "There's no story called "+clamp(arg, 40)+". "), nil
 		}
+		if ch.Play == nil || ch.Play.Story != arg {
+			verb = "Starting"
+		}
 		if why := s.openLocked(c, ch, arg); why != "" {
 			s.mu.Unlock()
 			return addon.Text(why), nil
@@ -309,7 +320,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	watch := s.watchLocked(c.Chat)
 	s.mu.Unlock()
 	s.save()
-	return s.renew(watch, addon.Text("📖 "+s.stories[p.Story].Title)), nil
+	return s.renew(watch, addon.Text(verb+" 📖 "+s.stories[p.Story].Title)), nil
 }
 
 // openLocked starts story id in c's chat, unless it is the one on there,
@@ -1350,7 +1361,8 @@ func (s *server) pickCommand(_ context.Context, c *addon.Context, raw json.RawMe
 	return s.renew(watch, addon.Text("➜ "+text)), nil
 }
 
-// press is a press of a button: a story in the list, an ending's rewind
+// press is a press of a button: a story in the list or its language
+// flag or menu, an ending's rewind
 // or restart, a question's choice, open or past, or "done" on a question
 // or ending marked. signalbot
 // shows the presser the answer's text: why a press does nothing, or no
@@ -1370,27 +1382,11 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 	case a.Press == "again":
 		return addon.Text("Answer the question asked below."), nil
 	case strings.HasPrefix(a.Press, storyPress):
-		id := strings.TrimPrefix(a.Press, storyPress)
-		s.mu.Lock()
-		ch := s.chatLocked(c.Chat)
-		var why string
-		switch {
-		case ch == nil:
-			why = "The story engine is full. Try again later."
-		case s.stories[id] == nil:
-			why = "That story is gone. Send /story to see them."
-		default:
-			why = s.openLocked(c, ch, id)
-		}
-		if why != "" {
-			s.mu.Unlock()
-			return addon.Text(why), nil
-		}
-		s.goLocked(c, ch.Play)
-		watch := s.watchLocked(c.Chat)
-		s.mu.Unlock()
-		s.save()
-		return s.renew(watch, addon.Result{}), nil
+		return s.startPress(c, strings.TrimPrefix(a.Press, storyPress), false), nil
+	case strings.HasPrefix(a.Press, groupPress):
+		return s.startPress(c, strings.TrimPrefix(a.Press, groupPress), true), nil
+	case kind == flagPress || kind == langPress:
+		return s.langPress(c, kind, runStr), nil
 	case kind == "rewind" || kind == "restart" || kind == "back":
 		// An ending's button, with its run; one with none, from before
 		// runs were counted, is taken as the latest's. back carries the
@@ -1494,6 +1490,93 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 		return s.renew(watch, addon.Result{}), nil
 	}
 	return addon.Text("That button is out of date."), nil
+}
+
+// startPress is a press of a story in the list: story id, or, for a
+// group, the variant of id's group in the chat's language.
+func (s *server) startPress(c *addon.Context, id string, group bool) addon.Result {
+	s.mu.Lock()
+	ch := s.chatLocked(c.Chat)
+	if e, ok := groupOf(s.entriesLocked(), id); group && ok {
+		id = variantOf(ch, e)
+	}
+	var why string
+	switch {
+	case ch == nil:
+		why = "The story engine is full. Try again later."
+	case s.stories[id] == nil:
+		why = "That story is gone. Send /story to see them."
+	default:
+		why = s.openLocked(c, ch, id)
+	}
+	if why != "" {
+		s.mu.Unlock()
+		return addon.Text(why)
+	}
+	s.goLocked(c, ch.Play)
+	watch := s.watchLocked(c.Chat)
+	s.mu.Unlock()
+	s.save()
+	return s.renew(watch, addon.Result{})
+}
+
+// langPress is a press of the latest list's language flag, lf.<list>.<id>,
+// which opens its menu for id's group in place, or of a language in it,
+// ll.<list>.<code>, which sets the chat's language and shows the list
+// again.
+func (s *server) langPress(c *addon.Context, kind, rest string) addon.Result {
+	nStr, arg, _ := strings.Cut(rest, ".")
+	n, err := strconv.Atoi(nStr)
+	s.mu.Lock()
+	ch := s.chats[c.Chat]
+	if err != nil || ch == nil || ch.ListPost == "" || n != ch.Lists {
+		s.mu.Unlock()
+		return addon.Text("That button is out of date.")
+	}
+	es := s.entriesLocked()
+	if kind == flagPress {
+		e, ok := groupOf(es, arg)
+		var rows [][]addon.Button
+		if ok {
+			rows = langMenu(ch, n, e)
+		}
+		if rows == nil {
+			s.mu.Unlock()
+			return addon.Text("That button is out of date.")
+		}
+		s.queue(addon.Op{Op: "buttons", Chat: c.Chat, Post: ch.ListPost, Text: menuText, Buttons: rows})
+	} else {
+		if !slices.Contains(codesOf(es), arg) {
+			s.mu.Unlock()
+			return addon.Text("That button is out of date.")
+		}
+		ch.Lang = arg
+		s.relistLocked(c.Chat, ch)
+		s.log.Printf("chat language set")
+	}
+	watch := s.watchLocked(c.Chat)
+	s.mu.Unlock()
+	s.save()
+	return s.renew(watch, addon.Result{})
+}
+
+// langLocked is /story language with code: the chat's language set to
+// it, the latest list's flag showing it, if some story is in it; else
+// the languages there are. It is the answer. s.mu is held.
+func (s *server) langLocked(chat string, ch *chat, code string) string {
+	es := s.entriesLocked()
+	codes := codesOf(es)
+	if len(codes) == 0 {
+		return "No story is in more than one language."
+	}
+	l, ok := findLang(code)
+	if !ok || !slices.Contains(codes, l.code) {
+		return s.langLineLocked(chat, es)
+	}
+	ch.Lang = l.code
+	s.relistLocked(chat, ch)
+	s.log.Printf("chat language set")
+	return "Language: " + langLabel(l.code) + ". Stories start in it from now on."
 }
 
 // chooseLocked picks choice n (from 1) for c's chat: from a press of step,
