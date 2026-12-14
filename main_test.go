@@ -656,6 +656,9 @@ type client struct {
 	wmu     sync.Mutex                 // one write to the server at a time
 }
 
+// modelFails, as the test model's answer, makes the sampling request fail.
+const modelFails = "\x00fails"
+
 // rpcIn is a message as the client reads it.
 type rpcIn struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -722,7 +725,12 @@ func (c *client) read(r io.Reader) {
 			c.asked = append(c.asked, prompt)
 			model := c.model
 			c.mu.Unlock()
-			res := addon.SampleResult{Role: "assistant", Content: addon.Content{Type: "text", Text: model(prompt)}, Model: "fake"}
+			answer := model(prompt)
+			if answer == modelFails {
+				c.send(map[string]any{"jsonrpc": "2.0", "id": m.ID, "error": map[string]any{"code": -32603, "message": "no model"}})
+				continue
+			}
+			res := addon.SampleResult{Role: "assistant", Content: addon.Content{Type: "text", Text: answer}, Model: "fake"}
 			c.send(map[string]any{"jsonrpc": "2.0", "id": m.ID, "result": res})
 			continue
 		}

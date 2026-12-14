@@ -38,6 +38,7 @@ type server struct {
 	timers  map[string]stopper      // each chat's next line, by chat
 	stopped bool                    // no more timers once the session ends
 	asking  map[string]bool         // chats whose typed answer the model is reading
+	asks    sync.WaitGroup          // the model's readings of typed answers under way, their saves included
 
 	saveMu sync.Mutex // one save at a time, so the last one written is the newest
 }
