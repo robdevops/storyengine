@@ -30,7 +30,7 @@ Files are matched by name, in any folder:
 | `styles.json` | no | bubble colours, alignment, bold, upper case, avatars, name labels |
 | `*.ttf`, `*.otf` | no | the story font |
 | `*.mp3` (also `.ogg`, `.m4a`, `.wav`) | no | music (the large files; see Music) and sound effects (incoming and outgoing message, button tap, menu open and close, matched by name) |
-| `splash.*`, `background.*` | no | start screen and a faint chat background |
+| `splash.*`, `background.*` | no | start screen and a faint chat background (with the app's look, its own; see below) |
 | `waiting_cursor*.png` | no | the typing indicator (else animated dots) |
 | images named by a style's `avatar` | no | avatars (else a coloured circle with an initial) |
 
@@ -42,6 +42,7 @@ this repo's Go interpreter (`story/render.go`, `story/expr.go`):
 | `StoryData_XX.txt` | yes, per language `XX` (or `StoryData.txt` alone) | the story |
 | `strings_XX.xml` | no | interface lines, as Android string resources: busy line, ending text, rewind labels, menu labels |
 | `classes.dex` (and `classes2.dex`, …), `resources.arsc` | no | what the app keeps in its code (see App code) |
+| `res/…`, `AndroidManifest.xml`, in the package and its split packages (`config.*.apk`) | no | the app's look (see The app's look) |
 
 The audio, font and image files are used as above. When a package holds
 another package (a watch app, say), the outer package's copy of a
@@ -177,12 +178,86 @@ of the code that holds it, and used only where it fits the story.
   sound named for a lost connection, if used, for the busy line. An outgoing sound
   plays only if the code uses one.
 
+## The app's look
+
+A Twee game's package also says how its story screen looks. When the
+dropped package has its compiled resources (an `.apk`, or a `.zip` or
+`.xapk` of it with its split packages), the player reads them once, as
+the files are loaded, and draws the story the app's way. It keeps what
+it found in `app-code.json`, and the pictures it uses as `skin~N` files.
+Without such resources, or for an `engine.js` game, the player's own
+chat look is used.
+
+Everything is found by structure and by Android's own names, never by a
+game's:
+
+- **Resources.** The resource tables of the package and of its split
+  packages (the same package name) are merged; for each resource the
+  entry a phone in portrait would use is taken (no tablet, landscape,
+  watch or TV variants; the density nearest a phone's, and its pictures
+  sized by their density). Where a language has resources of its own,
+  the default ones are taken (the look is read once for all languages).
+  Layouts, drawables and the manifest are compiled XML, read in the
+  browser; 9-patch pictures are drawn by the stretch areas and padding
+  in their `npTc` chunk, each at its box's size in device pixels, so
+  that no seams show where its parts meet. A picture that can't be read
+  is left out, and the rest of the look is still used.
+- **The story screen** is the layout with a `ListView` that stacks from
+  the bottom: its margins and padding place the story. A picture after
+  it covering the whole screen (both sizes `match_parent`, stretched by
+  `scaleType` `fitXY` or being a 9-patch) is the frame, drawn over the
+  story. A panel after it at the bottom whose
+  first part holds an image button is the menu: only that part shows,
+  at the bottom in the middle, and it opens the player's menu. Without
+  one, a small menu button sits in the top corner.
+- **The rows** are the layouts the list's adapter inflates (the method
+  that inflates the most layouts, or that also loads a font), told
+  apart by what they hold: a text view (a line of the story), two or
+  more buttons (a choice), a single button (the ending; of two, the one
+  whose button looks different when pressed, the other showing a choice
+  made), an animation (the typing row). Each is drawn with its
+  layout's height, margins, padding, gravity, text size and colour, its
+  background (a 9-patch drawn by its stretch areas) and, for buttons,
+  the pictures of its selector's states, with the pictures beside them
+  (`layout_weight`, mirrored by `scaleX`; as on Android, a button's
+  padding is inside its share of the row).
+- **Choices** are a row of their buttons in the story. Once one is
+  picked, the row stays, drawn with the selector the code sets after a
+  pick: the chosen button selected, the others not. If the app shows
+  only the choice made (a single-button row), that is drawn instead.
+  Tap a past choice to go back to it, as before. Choices missing from
+  the loaded files are reported, as without the look.
+- **Colours and font.** The adapter's colours are the ones its code makes
+  from constants (`Color.rgb`): the one after a check for `[` or `]` for
+  lines in brackets (centred), the one after a closing tag for lines
+  with that tag, the last for other lines; else the text view's colour.
+  The font is the one the adapter loads from the package's fonts (its
+  bold too, if there is one), the text size the strings file's phone
+  font size (a name ending `font_size`), else the layout's. A button's
+  text colour that would be hard to read on its picture gives way to
+  black or white.
+- **Background and splash.** The story's background is the bitmap of a
+  layer list the code sets as a background (stretched, tiled or
+  centred, as the bitmap says), else a drawable called `background`,
+  else the app theme's window background. The launcher's theme's window
+  background is the splash, shown on the start screen only.
+- **Size.** The look is laid out in dp for a phone 411 dp wide: the
+  story is a phone-shaped column as tall as the window (on a narrow
+  window, as wide as it), centred, and everything scales with it. New
+  rows fade in, as in the app.
+
 ## Limitations
 
 - App code: only the shapes above are recognised; a game whose app
-  keeps its rules another way gets the player's own rules. The colour of
-  lines in brackets, the header's lights and the app's notifications
-  are not read.
+  keeps its rules another way gets the player's own rules. The header's
+  lights and the app's notifications are not read.
+- The app's look: only from a package (not from a folder of extracted
+  files). Lights, separators, corner icons and other decorations outside
+  the story list and its rows are not drawn, nor the app's own menu
+  panel (its button opens the player's menu); a choice made is drawn in
+  the story's colour. The app's code is read up to a fixed number of
+  instructions; a look whose adapter lies beyond them has no font or
+  colours of its own.
 - Twee: a line starting with `//` is a comment and shows nothing, as
   in the apps that read Twee, so a line opening with `//italic//` markup
   is dropped too.
