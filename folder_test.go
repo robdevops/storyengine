@@ -99,7 +99,7 @@ func TestFolderStory(t *testing.T) {
 	r.story("garden_en", aliceDM, alice, false)
 	r.clock.advance(5 * time.Minute)
 	got := r.posts()
-	want := []string{"**Ally:** Hello from Alice.", "**Ally:** Bob is out.", "Back soon.", "_[user is away]_", "I'm back.\n\n1. _Stay_\n2. _Go_"}
+	want := []string{"**Ally:** Hello from Alice.", "Bob is out.", "**Bob:** Back soon.", "_[user is away]_", "I'm back.\n\n1. _Stay_\n2. _Go_"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("start:\n got %q\nwant %q", got, want)
 	}
@@ -127,11 +127,11 @@ func TestFolderStory(t *testing.T) {
 		t.Fatalf("the end %q", p)
 	}
 
-	// The German has no add-on: its speakers by their IDs. Bob, who has
-	// the most lines, posts plainly.
+	// The German has no add-on: its speakers by their IDs. A dialog names
+	// the next text entry's speaker only.
 	r.story("garden_de", aliceDM, alice, false)
 	r.clock.advance(5 * time.Minute)
-	if p := r.posts(); len(p) < 3 || p[0] != "**Alice:** Hallo von Alice." || p[2] != "Bin gleich da." {
+	if p := r.posts(); len(p) < 3 || p[0] != "**Alice:** Hallo von Alice." || p[1] != "Bob ist weg." || p[2] != "**Bob:** Bin gleich da." {
 		t.Fatalf("german %q", p)
 	}
 	for _, private := range []string{"Alice.", "Ally", "Stay", "garden_en.add"} {

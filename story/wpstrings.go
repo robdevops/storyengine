@@ -26,7 +26,7 @@ func rewindKey(i int) string { return "dialog_rewind_option_" + strconv.Itoa(i) 
 
 // readStrings decodes a strings file: a flat JSON object of strings.
 func readStrings(r io.Reader) (map[string]string, error) {
-	b, err := io.ReadAll(io.LimitReader(r, maxJSON))
+	b, err := io.ReadAll(noBOM(io.LimitReader(r, maxJSON)))
 	if err != nil {
 		return nil, fmt.Errorf("it can't be read")
 	}

@@ -1,6 +1,7 @@
 package story
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -78,7 +79,9 @@ type wpBranch struct {
 	body []wpNode
 }
 
-// spkSet is the speakers a line may be in, by ID; "" is none yet.
+// spkSet is the speakers the next text entry may be in, by ID; "" is
+// none: the story's own voice. A dialog names the speaker of the next
+// text entry only.
 type spkSet map[string]bool
 
 // union is the speakers of a and b.
@@ -96,13 +99,11 @@ type conv struct {
 	names     map[string]string     // waypoint → passage name
 	waypoints map[string]string     // passage name → waypoint
 	cats      map[string]wpCategory // by identifier
-	speakers  []string              // the dialog IDs, in order of first use; the variable holds index+1
-	main      string                // the speaker who posts plainly
+	speakers  []string              // the dialog IDs, in order of first use; the variable holds index+1, or 0 for none
 	display   map[string]string     // speaker ID → display name, from StorySpeakers
 	spkVar    string                // the variable holding the speaker, for lines it isn't known at
 	entry     map[string]spkSet     // the speakers a waypoint may be entered in
 	grew      bool                  // entry grew in this pass
-	lines     map[string]float64    // the lines each speaker has, while counting them
 	extra     map[string]int        // synthetic passages made, by waypoint passage
 	out       *strings.Builder      // the Twee, nil while working out the speakers
 	skipped   map[string]int        // what couldn't be played, by kind
@@ -143,7 +144,7 @@ func ParseWaypointsStrings(waypoints, categories, strs io.Reader, name string, a
 		return nil, fmt.Errorf("waypoints: no Start waypoint")
 	}
 	var cats []wpCategory
-	if err := json.NewDecoder(io.LimitReader(categories, maxJSON)).Decode(&cats); err != nil {
+	if err := json.NewDecoder(noBOM(io.LimitReader(categories, maxJSON))).Decode(&cats); err != nil {
 		return nil, fmt.Errorf("categories: %v", err)
 	}
 	c := &conv{names: map[string]string{}, cats: map[string]wpCategory{}, display: map[string]string{},
@@ -197,8 +198,9 @@ func ParseWaypointsStrings(waypoints, categories, strs io.Reader, name string, a
 		trees[w] = c.tree(wps[w])
 	}
 	unbalanced := maps.Clone(c.skipped)
-	// The speaker carries over from one waypoint to the next: work out
-	// who may be speaking as each is entered, till nothing changes.
+	// A dialog's speaker carries over to the next text entry, even in the
+	// next waypoint: work out who may be speaking as each is entered, till
+	// nothing changes.
 	c.entry = map[string]spkSet{"Start": {"": true}}
 	for c.grew = true; c.grew; {
 		c.grew = false
@@ -206,18 +208,6 @@ func ParseWaypointsStrings(waypoints, categories, strs io.Reader, name string, a
 			c.waypoint(w, trees[w])
 		}
 	}
-	// The main speaker has the most lines, a line where who speaks
-	// depends on the path shared among those who may.
-	c.lines = map[string]float64{}
-	for _, w := range order {
-		c.waypoint(w, trees[w])
-	}
-	for _, id := range c.speakers {
-		if id != "system" && (c.main == "" || c.lines[id] > c.lines[c.main]) {
-			c.main = id
-		}
-	}
-	c.lines = nil
 	var src strings.Builder
 	c.out = &src
 	c.skipped, c.notes, c.used = unbalanced, map[string]int{}, 0 // counted again in the last pass
@@ -254,9 +244,19 @@ func counts(what string, m map[string]int) []string {
 	return out
 }
 
+// noBOM is r without a UTF-8 byte order mark at its start, which some
+// tools write and JSON doesn't allow.
+func noBOM(r io.Reader) io.Reader {
+	br := bufio.NewReader(r)
+	if b, err := br.Peek(3); err == nil && bytes.Equal(b, []byte("\xef\xbb\xbf")) {
+		br.Discard(3)
+	}
+	return br
+}
+
 // readWaypoints decodes a waypoints file, keeping its order.
 func readWaypoints(r io.Reader) ([]string, map[string][]wpEntry, error) {
-	d := json.NewDecoder(io.LimitReader(r, maxJSON))
+	d := json.NewDecoder(noBOM(io.LimitReader(r, maxJSON)))
 	if t, err := d.Token(); err != nil || t != json.Delim('{') {
 		return nil, nil, fmt.Errorf("not a JSON object")
 	}
@@ -478,7 +478,6 @@ func (c *conv) seq(home string, nodes []wpNode, next string, spk spkSet, b *stri
 			lines, ok := jsText(e.js())
 			if !ok {
 				c.skipped["text lines of an expression it can't read"]++
-				continue
 			}
 			for _, l := range lines {
 				if slices.ContainsFunc(l, func(sg seg) bool { return c.personal[sg.v] }) {
@@ -486,13 +485,14 @@ func (c *conv) seq(home string, nodes []wpNode, next string, spk spkSet, b *stri
 					c.notes["lines showing personal data"]++
 					continue
 				}
-				if c.lines != nil {
-					for id := range spk {
-						c.lines[id] += 1 / float64(len(spk))
-					}
-				}
 				b.WriteString(c.line(l, spk))
 				b.WriteByte('\n')
+			}
+			// The entry has used the dialog's speaker, shown or not: what
+			// follows is in the story's own voice, till the next dialog.
+			if len(spk) != 1 || !spk[""] {
+				fmt.Fprintf(b, "<<set $%s to 0>>\n", c.spkVar)
+				spk = spkSet{"": true}
 			}
 		case "dialog":
 			id := e.name()
@@ -986,8 +986,8 @@ func jsText(js string) ([][]seg, bool) {
 // italic is the <i> tag, shown as italics.
 var italic = regexp.MustCompile(`(?i)</?i>`)
 
-// line is a text line as Twee, styled for its speaker: the main one
-// plain, "system" in italics, any other after their name in bold. Where
+// line is a text line as Twee, styled for its speaker: none plain,
+// "system" in italics, any other after their name in bold. Where
 // the speaker isn't known till it is played, an <<if>> on the speaker
 // variable picks the style.
 func (c *conv) line(l []seg, spk spkSet) string {
@@ -1024,7 +1024,7 @@ func (c *conv) line(l []seg, spk spkSet) string {
 // styled is line l as Twee for speaker id.
 func (c *conv) styled(id string, l []seg) string {
 	switch id {
-	case "", c.main:
+	case "":
 		return encode(l, "_")
 	case "system":
 		var flat strings.Builder

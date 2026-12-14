@@ -171,9 +171,9 @@ func TestWaypointsEntries(t *testing.T) {
 	}
 	s := parseWP(t, w, cats(map[string][]string{"door": {"Go left", "Left", "Go <i>right</i>", "Right"}}))
 	same(t, "left", walk(t, s, Vars{}, 1), []string{
-		"Hi, it's Alice.", `She said "run".`, "Now!", "It’s \\o/ 'ok'", "I _really_ mean it.",
-		"[Alice joined]", "_Bob is here._", "**Bob:** Hello.", "? Go left / Go right",
-		"Count is 2.", "Two.", "The end.", "END"})
+		"**Alice:** Hi, it's Alice.", `She said "run".`, "Now!", "It’s \\o/ 'ok'", "I _really_ mean it.",
+		"[Alice joined]", "Bob is _here_.", "**Bob:** Hello.", "? Go left / Go right",
+		"**Alice:** Count is 2.", "Two.", "The end.", "END"})
 	vars := Vars{}
 	walk(t, s, vars)
 	if vars["met"] != 1.0 || vars["count"] != 2.0 || vars["mood"] != "calm" {
@@ -266,23 +266,96 @@ func TestWaypointsConditions(t *testing.T) {
 	}
 }
 
-// The main speaker is plain, "system" in italics, others after their
-// name, from StorySpeakers if it names them; a speaker carried in from
-// more than one waypoint is picked as the line plays.
+// A dialog names the speaker of the next text entry only: "system" in
+// italics, others after their name, from StorySpeakers if it names them;
+// other lines are plain. A speaker carried in from more than one
+// waypoint is picked as the line plays.
 func TestWaypointsSpeakers(t *testing.T) {
 	w := wps{
-		wp("Start", dialog("bob"), text("Bob here."), choose("who")),
-		wp("A", dialog("alice"), text("Alice here."), text("Alice again."), jump("Join")),
-		wp("B", jump("Join")),
-		wp("Join", text("Who speaks?"), dialog("system"), text("[Bob left]"), text("Quiet.")),
+		wp("Start", dialog("bob"), text("Bob here."), text("Plain."), choose("who")),
+		wp("A", dialog("alice"), jump("Join")),
+		wp("B", dialog("bob"), jump("Join")),
+		wp("C", jump("Join")),
+		wp("Join", text("Who speaks?"), text("Then?"), dialog("system"), text("[Bob left]"), dialog("system"), text("Quiet."), text("Done.")),
 	}
-	c := cats(map[string][]string{"who": {"Alice", "A", "Bob", "B"}})
+	c := cats(map[string][]string{"who": {"Alice", "A", "Bob", "B", "No one", "C"}})
 	s := parseWP(t, w, c)
-	same(t, "alice", walk(t, s, Vars{}, 1), []string{"**Bob:** Bob here.", "? Alice / Bob", "Alice here.", "Alice again.", "Who speaks?", "[Bob left]", "_Quiet._", "END"})
-	same(t, "bob", walk(t, s, Vars{}, 2), []string{"**Bob:** Bob here.", "? Alice / Bob", "**Bob:** Who speaks?", "[Bob left]", "_Quiet._", "END"})
+	tail := []string{"Then?", "[Bob left]", "_Quiet._", "Done.", "END"}
+	same(t, "alice", walk(t, s, Vars{}, 1), slices.Concat([]string{"**Bob:** Bob here.", "Plain.", "? Alice / Bob / No one", "**Alice:** Who speaks?"}, tail))
+	same(t, "bob", walk(t, s, Vars{}, 2), slices.Concat([]string{"**Bob:** Bob here.", "Plain.", "? Alice / Bob / No one", "**Bob:** Who speaks?"}, tail))
+	same(t, "no one", walk(t, s, Vars{}, 3), slices.Concat([]string{"**Bob:** Bob here.", "Plain.", "? Alice / Bob / No one", "Who speaks?"}, tail))
 	named := parseWP(t, w, c, ":: StorySpeakers\nbob: Robert\n")
-	same(t, "named", walk(t, named, Vars{}, 2), []string{"**Robert:** Bob here.", "? Alice / Bob", "**Robert:** Who speaks?", "[Bob left]", "_Quiet._", "END"})
+	same(t, "named", walk(t, named, Vars{}, 2), slices.Concat([]string{"**Robert:** Bob here.", "Plain.", "? Alice / Bob / No one", "**Robert:** Who speaks?"}, tail))
 	if p := Check(named); len(p) > 0 {
+		t.Errorf("check: %q", p)
+	}
+}
+
+// A dialog styles the next text entry, all its lines, and no more; of two
+// dialogs the second wins; a delay or a void between a dialog and its
+// text doesn't end it.
+func TestWaypointsDialogNextText(t *testing.T) {
+	w := wps{
+		wp("Start",
+			dialog("alice"), rawText(`"One.\nTwo.";`), text("Three."),
+			dialog("alice"), dialog("bob"), text("Bob wins."), text("Four."),
+			dialog("alice"), wait(5000), void("gameData.story.n = 1;"), text("After the wait."), text("Five.")),
+	}
+	s := parseWP(t, w, "[]")
+	same(t, "lines", walk(t, s, Vars{}), []string{
+		"**Alice:** One.", "**Alice:** Two.", "Three.", "**Bob:** Bob wins.", "Four.",
+		"~5s", "**Alice:** After the wait.", "Five.", "END"})
+	if p := Check(s); len(p) > 0 {
+		t.Errorf("check: %q", p)
+	}
+}
+
+// A dialog that ends a waypoint styles the first text of the next.
+func TestWaypointsDialogAcrossWaypoints(t *testing.T) {
+	w := wps{
+		wp("Start", text("Hello."), dialog("bob"), jump("Next")),
+		wp("Next", text("Bob here."), text("Plain.")),
+	}
+	s := parseWP(t, w, "[]")
+	same(t, "lines", walk(t, s, Vars{}), []string{"Hello.", "**Bob:** Bob here.", "Plain.", "END"})
+}
+
+// Even one speaker with more lines than the story's own voice is named:
+// none posts plainly but the lines no dialog names.
+func TestWaypointsNoMainSpeaker(t *testing.T) {
+	w := wps{
+		wp("Start", dialog("alice"), text("Alice, one."), dialog("alice"), text("Alice, two."),
+			dialog("alice"), text("Alice, three."), text("Narration."), dialog("system"), text("[<i>Static</i>]")),
+	}
+	s := parseWP(t, w, "[]")
+	same(t, "lines", walk(t, s, Vars{}), []string{
+		"**Alice:** Alice, one.", "**Alice:** Alice, two.", "**Alice:** Alice, three.", "Narration.", "[Static]", "END"})
+}
+
+// A dialog in a branch with no text styles the first line after the
+// branch on that path only, picked as the line plays; the line after
+// that is plain on every path.
+func TestWaypointsDialogInBranch(t *testing.T) {
+	w := wps{
+		wp("Start", dialog("alice"), text("Alice, first."),
+			when("gameData.story.f"), dialog("bob"), endif,
+			text("Who speaks?"), text("Plain."),
+			when("gameData.story.g"), dialog("bob"), wait(20000), otherwise, text("No wait."), endif,
+			text("Again?"), text("Plain again.")),
+	}
+	s := parseWP(t, w, "[]")
+	same(t, "neither", walk(t, s, Vars{}), []string{
+		"**Alice:** Alice, first.", "Who speaks?", "Plain.", "No wait.", "Again?", "Plain again.", "END"})
+	same(t, "f", walk(t, s, Vars{"f": 1.0}), []string{
+		"**Alice:** Alice, first.", "**Bob:** Who speaks?", "Plain.", "No wait.", "Again?", "Plain again.", "END"})
+	same(t, "g", walk(t, s, Vars{"g": 1.0}), []string{
+		"**Alice:** Alice, first.", "Who speaks?", "Plain.", "~20s", "**Bob:** Again?", "Plain again.", "END"})
+	same(t, "f and g", walk(t, s, Vars{"f": 1.0, "g": 1.0}), []string{
+		"**Alice:** Alice, first.", "**Bob:** Who speaks?", "Plain.", "~20s", "**Bob:** Again?", "Plain again.", "END"})
+	if !strings.Contains(s.Passages["Start"].Body, "<<if $__speaker is ") {
+		t.Errorf("no speaker variable:\n%s", s.Passages["Start"].Body)
+	}
+	if p := Check(s); len(p) != 2 {
 		t.Errorf("check: %q", p)
 	}
 }
@@ -392,20 +465,6 @@ func TestVerbatim(t *testing.T) {
 	if r := render(t, s, "Start", Vars{}); fmt.Sprint(r.Lines) != `[Say [[no link]] $v <<no>> and """1""".]` || !r.End {
 		t.Errorf("render %q", r.Lines)
 	}
-}
-
-// The main speaker speaks the most lines as the story plays: a
-// line after a branch with a dialog in it may be either speaker's.
-func TestWaypointsMainSpeaker(t *testing.T) {
-	w := wps{
-		wp("Start", dialog("alice"), text("Alice, one."), text("Alice, two."),
-			when("gameData.story.f"), dialog("bob"), text("Bob, one."), wait(20000), text("Bob, two."), endif,
-			text("Who speaks?"), dialog("system"), text("[<i>Static</i>]")),
-	}
-	s := parseWP(t, w, "[]")
-	same(t, "alice", walk(t, s, Vars{}), []string{"Alice, one.", "Alice, two.", "Who speaks?", "[Static]", "END"})
-	same(t, "bob", walk(t, s, Vars{"f": 1.0}), []string{
-		"Alice, one.", "Alice, two.", "**Bob:** Bob, one.", "~20s", "**Bob:** Bob, two.", "**Bob:** Who speaks?", "[Static]", "END"})
 }
 
 // engine.either picks one of its values at random, so every branch it
@@ -624,4 +683,18 @@ func TestWaypointsStringsAddOnCheckpoints(t *testing.T) {
 	}
 	same(t, "notes", s.Notes, []string{"strings: made StoryCheckpoints, 2 checkpoints, replaced by the add-on's"})
 	same(t, "skipped", s.Skipped, []string{"skipped: 1 array assignments, as arrays aren't supported"})
+}
+
+// A byte order mark at the start of any of the three files is skipped.
+func TestWaypointsBOM(t *testing.T) {
+	const bom = "\xef\xbb\xbf"
+	w := stringsStory("")
+	strs := bom + `{"story_alice_is_busy": "[Alice is busy]"}`
+	s, err := ParseWaypointsStrings(strings.NewReader(bom+w.json()), strings.NewReader(bom+"[]"), strings.NewReader(strs), "Alice and Bob")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Busy == nil || len(s.Skipped) > 1 {
+		t.Errorf("busy %v, skipped %q", s.Busy, s.Skipped)
+	}
 }

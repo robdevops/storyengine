@@ -243,7 +243,7 @@ The entries:
 | Type | What it does |
 |---|---|
 | `text` | a line: `js` is a JavaScript string, `"…";`, with its escapes; `<i>…</i>` is shown in italics. Strings and `gameData.story.v` joined with `+` work too |
-| `dialog` | who speaks the lines that follow, by ID, until the next `dialog`, across waypoints |
+| `dialog` | who speaks the next `text` entry, by ID, even past a delay or into the next waypoint; the lines after that are the story's own |
 | `choice` | the category whose actions are the choices |
 | `waypoint` | goes on to that waypoint |
 | `delay` | waits that many milliseconds; then a `waypoint` is a timed jump, and text goes on after the wait |
@@ -259,11 +259,13 @@ Conditions take `gameData.story.v` (as `$v`), strings, numbers, `true`,
 `engine.either(…)`, the engine's `either(…)`: one of its values, at
 random.
 
-**Speakers.** The speaker with the most lines, `system` aside, posts
-plainly. `system`'s lines are in italics, as a line wholly in square
-brackets is. Anyone else's start with their name in bold: `**Bob:**
-line`. The name is the ID with its first letter in capitals, or as an
-add-on's `StorySpeakers` names it, a line each:
+**Speakers.** A `dialog` entry names the speaker of the next `text`
+entry only, all its lines. Every other line is the story's own voice,
+and posts plainly. `system`'s lines are in italics, as a line wholly in
+square brackets is. Anyone else's start with their name in bold,
+however many lines they have: `**Bob:** line`. The name is the ID
+with its first letter in capitals, or as an add-on's `StorySpeakers`
+names it, a line each:
 
 ```
 :: StorySpeakers
