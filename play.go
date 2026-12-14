@@ -36,6 +36,7 @@ type play struct {
 	Next    string        `json:"next,omitempty"`    // the passage after the lines (and Delay)
 	End     bool          `json:"end,omitempty"`     // the story ends after the lines
 	Due     time.Time     `json:"due"`               // when the next line or step is due; zero while a choice is open or paused
+	Typing  time.Time     `json:"typing,omitzero"`   // when "typing…" starts before that line, the line before read; zero: from the start
 	Paused  bool          `json:"paused,omitempty"`  // due past the posting window: waits for /story
 	Step    int           `json:"step"`              // counts the choices offered, so a stale press is ignored
 	Group   bool          `json:"group,omitempty"`
@@ -45,6 +46,11 @@ type play struct {
 	Reached []mark        `json:"reached,omitempty"` // every checkpoint reached, in the order first reached; none saved before it was kept
 	Watch   string        `json:"watch,omitempty"`   // the ID of the watch that takes typed answers
 	Run     int           `json:"run,omitempty"`     // the chat's count of plays, this one's
+	// AskedAt is when the open question was last posted, and Reminded how
+	// many reminders of it have been posted since: the reminders still to
+	// come follow from them (remindAt).
+	AskedAt  time.Time `json:"askedAt,omitzero"`
+	Reminded int       `json:"reminded,omitempty"`
 }
 
 // mark is a checkpoint reached: the story, the passage and its label, and
@@ -75,10 +81,42 @@ const (
 	maxPause  = 12 * time.Second
 )
 
-// pause is the wait before a line, the time to read it, by STORY_SPEED.
+// pause is the time to read line, by STORY_SPEED. The wait before a line
+// is the longer of its pause and the pause of the line sent just before
+// it, so a long line is read before a short one follows (linePause).
 func (s *server) pause(line string) time.Duration {
 	d := readStart + time.Duration(utf8.RuneCountInString(line))*perChar
 	return s.scale(min(d, maxPause))
+}
+
+// In fast mode, every line comes fastLine after the one before, and every
+// delay lasts fastDelay (a shorter one as written), by STORY_SPEED.
+const (
+	fastLine  = 1500 * time.Millisecond
+	fastDelay = 3 * time.Second
+)
+
+// linePause is the wait before line, and how long of its end shows
+// "typing…": in fast mode, fastLine, all of it; else the longer of the
+// time to read line and the time to read prev, the line sent just before
+// it ("" if none), with typing for the time to read line only, so a line
+// is typed for as long as it takes to read.
+func (s *server) linePause(fast bool, prev, line string) (wait, typing time.Duration) {
+	if fast {
+		return s.scale(fastLine), s.scale(fastLine)
+	}
+	typing = s.pause(line)
+	if prev == "" {
+		return typing, typing
+	}
+	return max(typing, s.pause(prev)), typing
+}
+
+// fastLocked reports whether chat plays p in fast mode: it is on there,
+// and the chat has reached an ending of p's story. s.mu is held.
+func (s *server) fastLocked(chat string, p *play) bool {
+	ch := s.chats[chat]
+	return ch != nil && ch.Fast && len(ch.Found[p.Story]) > 0
 }
 
 // scale is d by STORY_SPEED, at least a moment.
@@ -167,7 +205,7 @@ func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark, be
 	}
 	ch.Run++
 	p.Run = ch.Run
-	ch.Play, ch.Back, ch.Reached, ch.EndPost, ch.EndText = p, nil, nil, "", ""
+	ch.Play, ch.Back, ch.Reached, ch.EndPost, ch.EndText, ch.EndButtons = p, nil, nil, "", "", nil
 	return nil
 }
 
@@ -231,6 +269,12 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		s.mu.Unlock()
 		s.save()
 		return s.renew(watch, addon.Text(text)), nil
+	case arg == "fast" || arg == "normal" || arg == "slow":
+		text := s.paceLocked(c.Chat, ch, arg == "fast")
+		watch := s.watchLocked(c.Chat)
+		s.mu.Unlock()
+		s.save()
+		return s.renew(watch, addon.Text(text)), nil
 	case arg != "":
 		if s.stories[arg] == nil {
 			s.mu.Unlock()
@@ -276,6 +320,7 @@ func (s *server) goLocked(c *addon.Context, p *play) {
 	p.Active, p.Paused, p.Buttons = now, false, c.Buttons
 	if p.Open {
 		s.offerLocked(c.Chat, p)
+		s.armLocked(c.Chat, p) // its reminders
 		return
 	}
 	if first := now.Add(s.scale(firstLine)); p.Due.Before(first) {
@@ -468,14 +513,15 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 		p.Step++
 		p.Open = true
 	}
-	p.Due = time.Time{}
+	p.Due, p.Typing = time.Time{}, time.Time{}
+	p.AskedAt, p.Reminded = s.clock.Now(), 0 // its reminders count from now
 	if len(ask) > 0 {
 		p.Ask = ask[0]
 	}
 	if p.Ask == "" {
 		p.Ask = askAlone
 	}
-	labels, numbered := choiceLabels(p.Choices)
+	_, numbered := choiceLabels(p.Choices)
 	buttons := p.Buttons && len(p.Choices) <= 5
 	var b strings.Builder
 	b.WriteString(styled(p.Ask))
@@ -494,15 +540,41 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 	p.AskText = op.Text
 	if buttons {
 		op.OnPress = pressTool
-		for i, l := range labels {
-			op.Buttons = append(op.Buttons, []addon.Button{{Label: l, Data: fmt.Sprintf("p%d.%d", p.Step, i+1)}})
-		}
+		op.Buttons = choiceButtons(p.Run, p.Step, p.Choices, 0)
 	}
 	p.AskPost = s.postLocked(p, op)
+	if ch := s.chats[chat]; ch != nil {
+		post := ""
+		if buttons {
+			post = p.AskPost
+		}
+		s.rememberLocked(ch, p, post, p.AskText)
+	}
+}
+
+// chosenLocked marks choice n (from 1) of p's open question made: its
+// buttons stay, each still working as a past choice, the one chosen
+// showing "✓", highlighted. A question with no buttons for its choices
+// is marked with that one alone. s.mu is held.
+func (s *server) chosenLocked(chat string, p *play, n int) {
+	if ch := s.chats[chat]; ch != nil {
+		if i := ch.askedAt(p.Run, p.Step); i >= 0 {
+			ch.Asked[i].Chose = n
+		}
+	}
+	if len(p.Choices) > 5 {
+		s.markLocked(chat, p, chosenLabel(p.Choices, n))
+		return
+	}
+	if !p.Open || p.AskPost == "" || !p.Buttons {
+		return
+	}
+	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: p.AskPost, Text: p.AskText, Buttons: choiceButtons(p.Run, p.Step, p.Choices, n)})
+	p.AskPost, p.AskText = "", ""
 }
 
 // markLocked replaces the buttons of p's open question with one that
-// shows what became of it, such as the choice made. s.mu is held.
+// shows what became of it, such as the play stopped. s.mu is held.
 func (s *server) markLocked(chat string, p *play, label string) {
 	s.markDataLocked(chat, p, label, "done")
 }
@@ -519,22 +591,41 @@ func (s *server) markDataLocked(chat string, p *play, label, data string) {
 	p.AskPost, p.AskText = "", ""
 }
 
-// maxTyping is the longest pause before a line that shows typing: the
-// bot shows it for 10 seconds at most.
-const maxTyping = 10 * time.Second
+// renewTyping is how often "typing…" is shown again in a long pause: the
+// bot shows it for 10 seconds at most, until the addon's next post there.
+const renewTyping = 9 * time.Second
 
-// armLocked sets chat's timer for p's next line or step, if one is due.
-// s.mu is held.
+// armLocked sets chat's timer for p's next line or step, if one is due,
+// or, while a question is open, for its next reminder. Before a line,
+// from p.Typing on, it shows "typing…", as if the line were being typed,
+// and sets the timer to show it again if the line is more than
+// renewTyping away; before p.Typing, it sets the timer for then. A line
+// due past the posting window shows none. s.mu is held.
 func (s *server) armLocked(chat string, p *play) {
 	s.stopLocked(chat)
-	if s.stopped || p.Due.IsZero() || p.Open || p.Paused {
+	due := p.Due
+	if p.Open {
+		due = p.remindAt()
+	}
+	if s.stopped || due.IsZero() || p.Paused {
 		return
 	}
-	d := max(p.Due.Sub(s.clock.Now()), 0)
-	if len(p.Lines) > 0 && d <= maxTyping {
-		s.queue(addon.Op{Op: "typing", Chat: chat}) // as if the next line were being typed
+	now := s.clock.Now()
+	at := due
+	// No typing for a line due past the posting window: it waits for
+	// /story, and the bot would refuse it.
+	if !p.Open && len(p.Lines) > 0 && now.Before(due) && due.Before(p.Active.Add(postWindow)) {
+		switch {
+		case now.Before(p.Typing): // the line before is still being read
+			at = p.Typing
+		default:
+			s.queue(addon.Op{Op: "typing", Chat: chat})
+			if due.Sub(now) > renewTyping {
+				at = now.Add(renewTyping)
+			}
+		}
 	}
-	s.timers[chat] = s.clock.AfterFunc(d, func() { s.tick(chat) })
+	s.timers[chat] = s.clock.AfterFunc(max(at.Sub(now), 0), func() { s.tick(chat) })
 }
 
 // stopLocked stops chat's timer. s.mu is held.
@@ -560,25 +651,32 @@ func (s *server) stopTimers() {
 func (s *server) tick(chat string) {
 	s.mu.Lock()
 	ch := s.chats[chat]
-	if ch == nil || ch.Play == nil || ch.Play.Paused || ch.Play.Open {
+	if ch == nil || ch.Play == nil || ch.Play.Paused {
 		s.mu.Unlock()
 		return
 	}
 	p := ch.Play
 	now := s.clock.Now()
-	if now.Before(p.Due) { // re-armed meanwhile
+	if p.Open {
+		s.remindLocked(chat, p, now)
+		s.mu.Unlock()
+		s.save()
+		return
+	}
+	if now.Before(p.Due) { // re-armed meanwhile, or typing is due
 		s.armLocked(chat, p)
 		s.mu.Unlock()
 		return
 	}
 	delete(s.timers, chat)
 	if !now.Before(p.Active.Add(postWindow)) { // the bot would refuse a post now
-		p.Paused, p.Due = true, time.Time{}
+		p.Paused, p.Due, p.Typing = true, time.Time{}, time.Time{}
 		s.mu.Unlock()
 		s.save()
 		s.log.Printf("story %s paused: past the posting window", p.Story)
 		return
 	}
+	fast := s.fastLocked(chat, p)
 	switch {
 	case len(p.Lines) > 0:
 		line := p.Lines[0]
@@ -589,20 +687,24 @@ func (s *server) tick(chat string) {
 		}
 		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: styled(line)})
 		p.Said = append(p.Said, plain(line))[max(len(p.Said)+1-maxSaid, 0):]
-		next := time.Second
+		next, typing := time.Second, time.Second
 		if len(p.Lines) > 0 {
-			next = s.pause(p.Lines[0])
+			next, typing = s.linePause(fast, line, p.Lines[0])
 		}
-		p.Due = now.Add(next)
+		p.Due, p.Typing = now.Add(next), now.Add(next-typing)
 	case len(p.Choices) > 0:
 		s.offerLocked(chat, p)
 	case p.Delay > 0 && !p.Waiting:
-		p.Waiting, p.Due = true, now.Add(s.scale(p.Delay))
+		wait := s.scale(p.Delay)
+		if fast {
+			wait = s.scale(min(p.Delay, fastDelay))
+		}
+		p.Waiting, p.Due = true, now.Add(wait)
 		if p.Delay >= minBusy { // the story's own delay, before STORY_SPEED
 			s.queue(addon.Op{Op: "post", Chat: chat, Text: styled(s.storyBusyLocked(p))})
 		}
 		if !p.Due.Before(p.Active.Add(postWindow)) {
-			s.queue(addon.Op{Op: "post", Chat: chat, Text: "(The story goes on in " + humanDuration(s.scale(p.Delay)) + ". If nobody here has used it since, send /story then to carry on.)"})
+			s.queue(addon.Op{Op: "post", Chat: chat, Text: "(The story goes on in " + humanDuration(wait) + ". If nobody here has used it since, send /story then to carry on.)"})
 		}
 	case p.Next != "":
 		if p.Waiting { // back from a wait: the next post notifies
@@ -616,7 +718,7 @@ func (s *server) tick(chat string) {
 			s.save()
 			return
 		}
-		p.Due = now.Add(s.pauseFirst(p))
+		p.Due = now.Add(s.pauseFirst(p, fast))
 	default: // the end
 		s.endLocked(chat, ch, p)
 		s.mu.Unlock()
@@ -638,15 +740,85 @@ func (s *server) postLocked(p *play, op addon.Op) string {
 	return s.queue(op)
 }
 
-// pauseFirst is the pause before a passage's first line.
-func (s *server) pauseFirst(p *play) time.Duration {
+// pauseFirst is the pause before a passage's first line, in fast mode if
+// fast, all of it typing: no line came just before it. It clears
+// p.Typing.
+func (s *server) pauseFirst(p *play, fast bool) time.Duration {
+	p.Typing = time.Time{}
 	if len(p.Lines) > 0 {
-		return s.pause(p.Lines[0])
+		wait, _ := s.linePause(fast, "", p.Lines[0])
+		return wait
 	}
 	return s.scale(time.Second)
 }
 
-// maxBack is the most checkpoints an ending offers: 5 rows of 5 buttons.
+// Reminders of a question left unanswered, as the original app's "[… is
+// waiting for you.]": remindFirst after it is posted, and again
+// remindSecond after it. Neither is posted past the posting window: the
+// second is then posted remindMargin before the window's end instead, if
+// that is at least remindFirst after the first, else not at all.
+const (
+	remindFirst  = time.Hour
+	remindSecond = 23 * time.Hour
+	remindMargin = 10 * time.Minute
+	maxReminders = 2
+)
+
+// defaultWaiting is the reminder in a story with no StoryWaiting.
+const defaultWaiting = "[Waiting for your answer.]"
+
+// remindAt is when p's next reminder of its open question is due, or zero
+// if none is to come: none once it is answered or the play is paused.
+func (p *play) remindAt() time.Time {
+	if !p.Open || p.Paused || p.AskedAt.IsZero() || p.Reminded >= maxReminders {
+		return time.Time{}
+	}
+	end := p.Active.Add(postWindow)
+	first := p.AskedAt.Add(remindFirst)
+	at := first
+	if p.Reminded == 1 {
+		if at = p.AskedAt.Add(remindSecond); !at.Before(end) {
+			if at = end.Add(-remindMargin); at.Sub(first) < remindFirst {
+				return time.Time{}
+			}
+		}
+	}
+	if !at.Before(end) {
+		return time.Time{}
+	}
+	return at
+}
+
+// remindLocked posts p's next reminder of its open question, if it is
+// due by now, notifying, and arms the timer for the one after; past the
+// posting window, none is posted, nor any after it. s.mu is held.
+func (s *server) remindLocked(chat string, p *play, now time.Time) {
+	at := p.remindAt()
+	switch {
+	case at.IsZero():
+		return
+	case now.Before(at): // re-armed meanwhile
+		s.armLocked(chat, p)
+		return
+	}
+	delete(s.timers, chat)
+	if !now.Before(p.Active.Add(postWindow)) { // the bot would refuse a post now
+		p.Reminded = maxReminders
+	} else {
+		p.Reminded++
+		// Any other that came due meanwhile, such as while the engine was
+		// down, is skipped: one reminder, not two at once.
+		for at := p.remindAt(); !at.IsZero() && !now.Before(at); at = p.remindAt() {
+			p.Reminded++
+		}
+		s.queueLoud(addon.Op{Op: "post", Chat: chat, Text: styled(s.storyLineLocked(p, s.stories[p.Story].Wait, defaultWaiting))})
+		s.log.Printf("story %s: a question is waiting, reminder %d", p.Story, p.Reminded)
+	}
+	s.armLocked(chat, p)
+}
+
+// maxBack is the most buttons an ending has: 5 rows of 5, its restart,
+// its pace and its rewinds.
 const maxBack = 25
 
 // endLocked posts the ending, counts it for the chat, and ends the
@@ -678,43 +850,104 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 	op := addon.Op{Op: "post", Chat: chat}
 	switch {
 	case p.Buttons:
-		if len(menu) > maxBack { // the start, and the latest in story order
-			menu = append(menu[:1], menu[len(menu)-maxBack+1:]...)
+		// The start, the pace, and the latest checkpoints in story order.
+		if len(menu) > maxBack-1 {
+			menu = append(menu[:1], menu[len(menu)-maxBack+2:]...)
 		}
 		op.OnPress = pressTool
-		var row []addon.Button
-		for _, b := range menu {
+		var btns []addon.Button
+		for i, b := range menu {
 			// The buttons carry the run, so a press of an older ending's
 			// is refused.
 			btn := addon.Button{Label: "🔄 Restart", Data: fmt.Sprintf("restart.%d", p.Run)}
 			if b.at != againStart {
 				btn = addon.Button{Label: fitLabel("⏪ " + b.label), Data: fmt.Sprintf("back.%d.%d", p.Run, b.at)}
 			}
-			if row = append(row, btn); len(row) == 5 {
-				op.Buttons, row = append(op.Buttons, row), nil
+			if btns = append(btns, btn); i == 0 {
+				btns = append(btns, paceButton(p.Run, ch.Fast))
 			}
 		}
-		if row != nil {
-			op.Buttons = append(op.Buttons, row)
+		for len(btns) > 0 {
+			n := min(len(btns), 5)
+			op.Buttons, btns = append(op.Buttons, btns[:n]), btns[n:]
 		}
 	case len(menu) > 1:
 		cmds := []string{"/story restart"}
 		for _, b := range menu[1:] {
 			cmds = append(cmds, "/story rewind "+b.label)
 		}
-		text += "\n" + strings.Join(cmds, " · ")
+		text += "\n" + strings.Join(cmds, " · ") + "\n" + paceHint(ch.Fast)
 	default:
-		text += "\n/story restart to play again."
+		text += "\n/story restart to play again.\n" + paceHint(ch.Fast)
 	}
 	op.Text = text
 	if id := s.postLocked(p, op); op.Buttons != nil {
-		ch.EndPost, ch.EndText = id, op.Text
+		ch.EndPost, ch.EndText, ch.EndButtons = id, op.Text, op.Buttons
 	}
 	ch.Back, ch.Reached = p.Mark, reached
 	ch.Play = nil
 	s.unwatchLocked(chat, p)
 	s.stopLocked(chat)
 	s.log.Printf("story %s ended: %d of %d endings found", p.Story, found, len(all))
+}
+
+// paceButton is an ending's button that turns fast mode on, or, if fast,
+// off, for run.
+func paceButton(run int, fast bool) addon.Button {
+	if fast {
+		return addon.Button{Label: "▶️ Normal pace", Data: fmt.Sprintf("normal.%d", run)}
+	}
+	return addon.Button{Label: "⏩ Fast mode", Data: fmt.Sprintf("fast.%d", run)}
+}
+
+// paceHint is an ending's line, where it has no buttons, saying how to
+// turn fast mode on, or, if fast, off.
+func paceHint(fast bool) string {
+	if fast {
+		return "/story normal for the normal pace."
+	}
+	return "/story fast for fast mode."
+}
+
+// paceLocked turns fast mode on in chat, or off, as /story fast and
+// /story normal do, and as an ending's pace button does: once the chat
+// has reached an ending of the story on, or the one that last ended, or,
+// with neither, of any. A
+// wait on is cut to fast mode's. The latest ending's pace button shows
+// the change. It is the answer. s.mu is held.
+func (s *server) paceLocked(chat string, ch *chat, fast bool) string {
+	// The story on, or the one that last ended; with neither, any.
+	id, _, _, _ := playedLocked(ch)
+	if fast && (id != "" && len(ch.Found[id]) == 0 || id == "" && len(ch.Found) == 0) {
+		return "Fast mode opens once you've reached an ending."
+	}
+	ch.Fast = fast
+	if p := ch.Play; fast && p != nil && p.Waiting && !p.Paused && !p.Open && !p.Due.IsZero() {
+		if due := s.clock.Now().Add(s.scale(fastDelay)); due.Before(p.Due) {
+			p.Due = due
+			s.armLocked(chat, p)
+		}
+	}
+	if ch.EndPost != "" && ch.EndButtons != nil {
+		rows := make([][]addon.Button, len(ch.EndButtons))
+		for i, row := range ch.EndButtons {
+			rows[i] = slices.Clone(row)
+			for j, b := range row {
+				if kind, run, ok := strings.Cut(b.Data, "."); ok && (kind == "fast" || kind == "normal") {
+					n, _ := strconv.Atoi(run)
+					rows[i][j] = paceButton(n, fast)
+				}
+			}
+		}
+		ch.EndButtons = rows
+		s.queue(addon.Op{Op: "buttons", Chat: chat, Post: ch.EndPost, Text: ch.EndText, Buttons: rows})
+	}
+	if fast {
+		s.log.Printf("fast mode on")
+		return "⏩ Fast mode: a line every moment, and each delay a few seconds. /story normal to go back."
+	}
+	s.log.Printf("fast mode off")
+	return "▶️ Normal pace."
 }
 
 // watchID begins the name of the watch that takes a chat's typed answers; watchFor is
@@ -816,6 +1049,9 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 			}
 		}
 	}
+	if ch.Play == p && p.Open { // its reminders, by the window renewed
+		s.armLocked(c.Chat, p)
+	}
 	watch := s.watchLocked(c.Chat)
 	s.mu.Unlock()
 	s.save()
@@ -869,18 +1105,23 @@ func plain(line string) string {
 }
 
 // storyBusyLocked is what is posted as a delay starts: p's story's
-// StoryBusy, rendered with p's variables, which it can't change; else
-// defaultBusy. s.mu is held.
+// StoryBusy, rendered with p's variables; else defaultBusy. s.mu is held.
 func (s *server) storyBusyLocked(p *play) string {
-	st := s.stories[p.Story]
-	if st.Busy == nil {
-		return defaultBusy
+	return s.storyLineLocked(p, s.stories[p.Story].Busy, defaultBusy)
+}
+
+// storyLineLocked is special passage ps of p's story, such as StoryBusy,
+// rendered with p's variables, which it can't change; else, if it is
+// missing, empty or has a mistake, def. s.mu is held.
+func (s *server) storyLineLocked(p *play, ps *story.Passage, def string) string {
+	if ps == nil {
+		return def
 	}
-	r, err := st.Render(st.Busy, maps.Clone(p.Vars))
+	r, err := s.stories[p.Story].Render(ps, maps.Clone(p.Vars))
 	if text := strings.TrimSpace(strings.Join(r.Lines, "\n")); err == nil && text != "" {
 		return text
 	}
-	return defaultBusy
+	return def
 }
 
 // plainPick is the choice text picks without the model, from 1: its
@@ -1084,7 +1325,8 @@ func (s *server) pickCommand(_ context.Context, c *addon.Context, raw json.RawMe
 }
 
 // press is a press of a button: a story in the list, an ending's rewind
-// or restart, a question's choice, or "done" once it is made. signalbot
+// or restart, a question's choice, open or past, or "done" on a question
+// or ending marked. signalbot
 // shows the presser the answer's text: why a press does nothing, or no
 // text when it works.
 func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage) (addon.Result, error) {
@@ -1168,6 +1410,46 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 			return addon.Text(why), nil
 		}
 		return s.renew(watch, addon.Result{}), nil
+	case kind == "fast" || kind == "normal":
+		// An ending's pace button: the latest ending's alone.
+		s.mu.Lock()
+		ch := s.chats[c.Chat]
+		var why, watch string
+		if run, err := strconv.Atoi(runStr); ch == nil || !hasRun || err != nil || run != ch.Run || ch.EndPost == "" {
+			why = "That button is out of date."
+		} else if text := s.paceLocked(c.Chat, ch, kind == "fast"); kind == "fast" && !ch.Fast {
+			why = text
+		}
+		watch = s.watchLocked(c.Chat)
+		s.mu.Unlock()
+		s.save()
+		if why != "" {
+			return addon.Text(why), nil
+		}
+		return s.renew(watch, addon.Result{}), nil
+	case kind == pastPress:
+		// A question's choice: the open question's, or a past one's.
+		var run, step, n int
+		if k, err := fmt.Sscanf(a.Press, pastPress+".%d.%d.%d", &run, &step, &n); k != 3 || err != nil || a.Press != choiceData(run, step, n) {
+			return addon.Text("That button is out of date."), nil
+		}
+		s.mu.Lock()
+		var why string
+		switch ch := s.chats[c.Chat]; {
+		case ch == nil:
+			why = "That choice is too old to go back to."
+		case ch.Play != nil && ch.Play.Open && ch.Play.Run == run && ch.Play.Step == step:
+			_, why = s.chooseLocked(c, step, n, true)
+		default:
+			why = s.pastLocked(c, ch, run, step, n)
+		}
+		watch := s.watchLocked(c.Chat)
+		s.mu.Unlock()
+		s.save()
+		if why != "" {
+			return addon.Text(why), nil
+		}
+		return s.renew(watch, addon.Result{}), nil
 	case strings.HasPrefix(a.Press, "p"):
 		stepStr, nStr, ok := strings.Cut(a.Press[1:], ".")
 		step, err1 := strconv.Atoi(stepStr)
@@ -1210,13 +1492,7 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 	p.Active = now
 	// The question's buttons show the choice made; in a group, a press
 	// also says who made it, as /pick's answer does.
-	if labels, numbered := choiceLabels(p.Choices); n <= len(labels) && !numbered {
-		s.markLocked(c.Chat, p, "✓ "+labels[n-1])
-	} else if t := strings.TrimSpace(choice.Text); t != "" {
-		s.markLocked(c.Chat, p, "✓ "+t)
-	} else {
-		s.markLocked(c.Chat, p, "✓ "+strconv.Itoa(n))
-	}
+	s.chosenLocked(c.Chat, p, n)
 	if pressed && p.Group {
 		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "{" + c.Sender + "} ➜ " + choice.Text})
 	}
@@ -1226,7 +1502,7 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 		s.unwatchLocked(c.Chat, p)
 		return "", "That story has a mistake in it, so it stopped."
 	}
-	p.Due = now.Add(s.pauseFirst(p))
+	p.Due = now.Add(s.pauseFirst(p, s.fastLocked(c.Chat, p)))
 	s.armLocked(c.Chat, p)
 	return choice.Text, ""
 }

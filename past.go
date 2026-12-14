@@ -1,0 +1,199 @@
+package main
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/robdevops/signalbot/addon"
+	"github.com/robdevops/storyengine/story"
+)
+
+// asked is a question as it was asked: what a press of one of its choices
+// after it has passed needs to play on from it, as the original app's
+// "tap any past choice to change your response" does.
+type asked struct {
+	Run     int          `json:"run"`
+	Step    int          `json:"step"`
+	At      time.Time    `json:"at"` // when it was first asked
+	Story   string       `json:"story"`
+	Passage string       `json:"passage"`
+	Vars    story.Vars   `json:"vars"`              // as they were at the question
+	Mark    string       `json:"mark,omitempty"`    // the passage of the last checkpoint reached, among Reached
+	Reached []mark       `json:"reached,omitempty"` // every checkpoint reached
+	Said    []string     `json:"said,omitempty"`
+	Choices []story.Link `json:"choices"`
+	Ask     string       `json:"ask,omitempty"`
+	Post    string       `json:"post,omitempty"`  // the post that last asked it, with its buttons
+	Text    string       `json:"text,omitempty"`  // that post's text, sent again when its buttons change
+	Chose   int          `json:"chose,omitempty"` // the choice its buttons show made, from 1
+}
+
+// What is kept of the questions asked, as long as signalbot remembers a
+// post's buttons: the newest 300 posts with buttons of the addon, in all
+// its chats, each for 7 days.
+const (
+	maxAsked = 300
+	askedFor = 7 * 24 * time.Hour
+)
+
+// pastPress starts a question's button's data: c.<run>.<step>.<n>.
+const pastPress = "c"
+
+// choiceData is the data of choice n (from 1) of the question at step of
+// run.
+func choiceData(run, step, n int) string { return fmt.Sprintf("%s.%d.%d.%d", pastPress, run, step, n) }
+
+// choiceButtons are the buttons of the question at step of run: one for
+// each choice, on its own row, and, if chose is one, it as "✓ <choice>",
+// highlighted.
+func choiceButtons(run, step int, cs []story.Link, chose int) [][]addon.Button {
+	labels, _ := choiceLabels(cs)
+	var rows [][]addon.Button
+	for i, l := range labels {
+		b := addon.Button{Label: l, Data: choiceData(run, step, i+1)}
+		if i+1 == chose {
+			b.Label, b.Highlight = chosenLabel(cs, chose), true
+		}
+		rows = append(rows, []addon.Button{b})
+	}
+	return rows
+}
+
+// chosenLabel is the label of choice n (from 1) once it is chosen: "✓ "
+// and its button's label, or its text where the button shows a number.
+func chosenLabel(cs []story.Link, n int) string {
+	labels, numbered := choiceLabels(cs)
+	switch t := strings.TrimSpace(cs[n-1].Text); {
+	case n <= len(labels) && !numbered:
+		return fitLabel("✓ " + labels[n-1])
+	case t != "":
+		return fitLabel("✓ " + t)
+	}
+	return "✓ " + strconv.Itoa(n)
+}
+
+// rememberLocked keeps p's open question, just asked, in ch, as post
+// with text asked it, if post has its buttons: one without can't be
+// pressed. Those asked over askedFor ago, and the oldest past maxAsked in
+// all chats, are let go (pruneAskedLocked). s.mu is held.
+func (s *server) rememberLocked(ch *chat, p *play, post, text string) {
+	if i := ch.askedAt(p.Run, p.Step); i >= 0 { // asked again
+		ch.Asked[i].Post, ch.Asked[i].Text = post, text
+		return
+	}
+	if post == "" {
+		return
+	}
+	a := asked{Run: p.Run, Step: p.Step, At: s.clock.Now(), Story: p.Story, Passage: p.Passage, Vars: maps.Clone(p.Vars),
+		Reached: slices.Clone(reachedOf(p.Reached, p.Mark)), Said: slices.Clone(p.Said),
+		Choices: slices.Clone(p.Choices), Ask: p.Ask, Post: post, Text: text}
+	if p.Mark != nil {
+		a.Mark = p.Mark.Passage
+	}
+	ch.Asked = append(ch.Asked, a)
+	s.pruneAskedLocked()
+}
+
+// pruneAskedLocked lets go of the questions kept that signalbot no longer
+// has the buttons of: those asked over askedFor ago, and, past maxAsked
+// in all chats, the oldest. Each chat's are oldest first. s.mu is held.
+func (s *server) pruneAskedLocked() {
+	now := s.clock.Now()
+	n := 0
+	for _, ch := range s.chats {
+		ch.Asked = slices.DeleteFunc(ch.Asked, func(a asked) bool { return !now.Before(a.At.Add(askedFor)) })
+		if len(ch.Asked) == 0 {
+			ch.Asked = nil
+		}
+		n += len(ch.Asked)
+	}
+	for ; n > maxAsked; n-- {
+		var oldest *chat
+		for _, ch := range s.chats {
+			if len(ch.Asked) > 0 && (oldest == nil || ch.Asked[0].At.Before(oldest.Asked[0].At)) {
+				oldest = ch
+			}
+		}
+		oldest.Asked = slices.Delete(oldest.Asked, 0, 1)
+	}
+}
+
+// askedAt is the index of the question at step of run among those kept,
+// or -1.
+func (ch *chat) askedAt(run, step int) int {
+	return slices.IndexFunc(ch.Asked, func(a asked) bool { return a.Run == run && a.Step == step })
+}
+
+// pastLocked is a press of choice n of a question that has passed, at
+// step of run: once the chat has reached an ending of its story, the play
+// goes back to that question and takes the choice, as a new run, in place
+// of the play on; before, it is refused, as is the choice the play on
+// took there. It is why it can't be, or "".
+// s.mu is held.
+func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string {
+	const gone = "That choice is too old to go back to."
+	i := ch.askedAt(run, step)
+	if i < 0 {
+		return gone
+	}
+	a := &ch.Asked[i]
+	st := s.stories[a.Story]
+	now := s.clock.Now()
+	switch {
+	case !now.Before(a.At.Add(askedFor)) || st == nil || st.Passages[a.Passage] == nil:
+		return gone
+	case n < 1 || n > len(a.Choices):
+		return "That button is out of date."
+	case n == a.Chose && (len(ch.Found[a.Story]) == 0 || ch.Play != nil && ch.Play.Run == run):
+		// The play on took it: a second tap of a choice just made, say,
+		// would go back and play its path again.
+		return "Already chosen."
+	case len(ch.Found[a.Story]) == 0:
+		return "You can change a past choice once you've reached an ending."
+	case st.Passages[a.Choices[n-1].Target] == nil:
+		return gone
+	}
+	p := &play{Story: a.Story, Passage: a.Passage, Vars: maps.Clone(a.Vars), Choices: slices.Clone(a.Choices),
+		Open: true, Ask: a.Ask, Said: slices.Clone(a.Said), Step: a.Step, Group: c.Group, Buttons: c.Buttons,
+		Reached: slices.Clone(a.Reached), Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36), Active: now}
+	if p.Vars == nil {
+		p.Vars = story.Vars{}
+	}
+	if k := slices.IndexFunc(p.Reached, func(m mark) bool { return m.Passage == a.Mark }); a.Mark != "" && k >= 0 {
+		m := p.Reached[k]
+		p.Mark = &m
+	}
+	choice := p.Choices[n-1]
+	if err := s.enterLocked(p, choice.Target); err != nil {
+		s.log.Printf("story %s can't go back to a past choice: %s", a.Story, errKind(err))
+		return "That story has a mistake in it."
+	}
+	if old := ch.Play; old != nil {
+		s.markLocked(c.Chat, old, "■ Rewound")
+		s.unwatchLocked(c.Chat, old)
+	}
+	ch.Run++
+	p.Run = ch.Run
+	ch.Play, ch.Back, ch.Reached, ch.EndPost, ch.EndText, ch.EndButtons = p, nil, nil, "", "", nil
+	// The question pressed shows the choice now made.
+	if a.Post != "" && len(a.Choices) <= 5 {
+		a.Chose = n
+		s.queue(addon.Op{Op: "buttons", Chat: c.Chat, Post: a.Post, Text: a.Text, Buttons: choiceButtons(a.Run, a.Step, a.Choices, n)})
+	}
+	// "Back to here", as a reply to the question, so the chat app can jump
+	// to it. A question signalbot no longer remembers gets an ordinary
+	// post, which the choice in it still explains.
+	back := "⏪ _Back to here:_ " + chosenLabel(a.Choices, n)
+	if p.Group {
+		back = "⏪ _Back to here:_ {" + c.Sender + "} ➜ " + choice.Text
+	}
+	s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: back, ReplyTo: a.Post})
+	p.Due = now.Add(s.pauseFirst(p, s.fastLocked(c.Chat, p)))
+	s.armLocked(c.Chat, p)
+	s.log.Printf("story %s went back to a past choice", a.Story)
+	return ""
+}

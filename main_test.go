@@ -295,11 +295,68 @@ func TestPlayDM(t *testing.T) {
 	r.clock.advance(2 * time.Minute)
 	p := r.posts()
 	if len(p) != 3 || p[0] != "You remember the left path." || p[1] != "All done." ||
-		p[2] != "— The End —\n1 of 2 endings found.\n/story restart to play again." {
+		p[2] != "— The End —\n1 of 2 endings found.\n/story restart to play again.\n/story fast for fast mode." {
 		t.Fatalf("after the wait %q", p)
 	}
 	if strings.Contains(r.logs.String(), "Line one") || strings.Contains(r.logs.String(), "Go left") {
 		t.Errorf("story text reached the log:\n%s", r.logs)
+	}
+}
+
+// TestReadingPause: a line waits for the line before it to be read, the
+// longer of the two pauses, with "typing…" only for its own pause at the
+// end; a long typing part shows it again before the bot's 10 seconds
+// run out; and the start of typing survives a restart.
+func TestReadingPause(t *testing.T) {
+	r := newRig(t, nil)
+	long := "Alice " + strings.Repeat("waits and ", 9) + "goes"                                          // 100 characters: 8s to read
+	longer := "Bob " + strings.Repeat("reads and ", 15) + "sleeps"                                       // 160: 11.6s
+	writeStory(t, filepath.Join(r.dir, "stories"), "pace", ":: Start\n"+long+"\nHi, Bob.\n"+longer+"\n") // "Hi, Bob.": 2.48s
+	r.restart(nil)
+	r.story("pace", aliceDM, alice, false)
+	r.clock.advance(2 * time.Second)
+	if p := r.posts(); !slices.Equal(p, []string{long}) || r.typing == 0 {
+		t.Fatalf("the first line %q, %d typing", p, r.typing)
+	}
+	// Long then short: 8 seconds, typing only for the last 2.48.
+	r.typing = 0
+	r.restart(nil)
+	r.clock.advance(5519 * time.Millisecond)
+	if p := r.posts(); len(p) != 0 || r.typing != 0 {
+		t.Fatalf("while the long line is read: %q, %d typing", p, r.typing)
+	}
+	r.clock.advance(time.Millisecond)
+	if p := r.posts(); len(p) != 0 || r.typing != 1 {
+		t.Fatalf("typing the short line: %q, %d typing", p, r.typing)
+	}
+	r.clock.advance(2479 * time.Millisecond)
+	if p := r.posts(); len(p) != 0 {
+		t.Fatalf("the short line too soon %q", p)
+	}
+	r.clock.advance(time.Millisecond)
+	if p := r.posts(); !slices.Equal(p, []string{"Hi, Bob."}) {
+		t.Fatalf("the short line %q", p)
+	}
+	// Short then long: the long line's 11.6 seconds, typing throughout,
+	// shown again 9 seconds in.
+	if r.typing != 2 {
+		t.Fatalf("%d typing as the long line starts", r.typing)
+	}
+	r.clock.advance(9*time.Second - time.Millisecond)
+	if p := r.posts(); len(p) != 0 || r.typing != 2 {
+		t.Fatalf("typing the long line: %q, %d typing", p, r.typing)
+	}
+	r.clock.advance(time.Millisecond)
+	if p := r.posts(); len(p) != 0 || r.typing != 3 {
+		t.Fatalf("typing renewed: %q, %d typing", p, r.typing)
+	}
+	r.clock.advance(2599 * time.Millisecond)
+	if p := r.posts(); len(p) != 0 {
+		t.Fatalf("the long line too soon %q", p)
+	}
+	r.clock.advance(time.Millisecond)
+	if p := r.posts(); !slices.Equal(p, []string{longer}) || r.typing != 3 {
+		t.Fatalf("the long line %q, %d typing", p, r.typing)
 	}
 }
 
@@ -322,7 +379,7 @@ func TestButtons(t *testing.T) {
 	}
 	q := ops[1]
 	if q.Op != "post" || q.Text != "Line two." || q.OnPress != pressTool || len(q.Buttons) != 2 ||
-		q.Buttons[0][0] != (addon.Button{Label: "Go left", Data: "p1.1"}) || q.Buttons[1][0] != (addon.Button{Label: "Go right", Data: "p1.2"}) {
+		q.Buttons[0][0] != (addon.Button{Label: "Go left", Data: "c.1.1.1"}) || q.Buttons[1][0] != (addon.Button{Label: "Go right", Data: "c.1.1.2"}) {
 		t.Fatalf("the question %+v", q)
 	}
 	if why := checkButtons(q.Buttons); why != "" {
@@ -331,17 +388,25 @@ func TestButtons(t *testing.T) {
 	if got := r.press("p0.1", group, bob); got != "That choice has passed." {
 		t.Errorf("an old press: %q", got)
 	}
-	if got := r.press("p1.2", group, bob); got != "" {
+	if got := r.press("c.1.1.2", group, bob); got != "" {
 		t.Fatalf("press %q", got)
 	}
 	ops = r.ops()
 	if len(ops) != 2 || ops[0].Op != "buttons" || ops[0].Post != q.ID || ops[0].Chat != group || ops[0].Text != q.Text ||
-		len(ops[0].Buttons) != 1 || ops[0].Buttons[0][0] != (addon.Button{Label: "✓ Go right", Data: "done", Highlight: true}) ||
+		len(ops[0].Buttons) != 2 || ops[0].Buttons[0][0] != (addon.Button{Label: "Go left", Data: "c.1.1.1"}) ||
+		ops[0].Buttons[1][0] != (addon.Button{Label: "✓ Go right", Data: "c.1.1.2", Highlight: true}) ||
 		ops[1].Text != "{u_bob} ➜ Go right" {
 		t.Fatalf("after the press %+v", ops)
 	}
-	if got := r.press("done", group, alice); got != "Already chosen." {
+	if why := checkButtons(ops[0].Buttons); why != "" {
+		t.Errorf("the bot would refuse the marked buttons: %s", why)
+	}
+	if got := r.press("c.1.1.2", group, alice); got != "Already chosen." {
 		t.Errorf("the mark pressed: %q", got)
+	}
+	// Buttons of older versions: "done", and p<step>.<n>.
+	if got := r.press("done", group, alice); got != "Already chosen." {
+		t.Errorf("an old mark pressed: %q", got)
 	}
 	if got := r.press("p1.1", group, alice); got != "There's no choice to make right now." {
 		t.Errorf("a stale press: %q", got)
@@ -1048,8 +1113,9 @@ func TestRewind(t *testing.T) {
 		t.Errorf("no italics or bold: %q", texts)
 	}
 	end := endOf(ops)
-	if end.Text != "— The End —\n1 of 2 endings found." || end.OnPress != pressTool || len(end.Buttons) != 1 || len(end.Buttons[0]) != 2 ||
-		end.Buttons[0][0] != (addon.Button{Label: "🔄 Restart", Data: "restart.1"}) || end.Buttons[0][1] != (addon.Button{Label: "⏪ Start of Day 2", Data: "back.1.1"}) {
+	if end.Text != "— The End —\n1 of 2 endings found." || end.OnPress != pressTool || len(end.Buttons) != 1 || len(end.Buttons[0]) != 3 ||
+		end.Buttons[0][0] != (addon.Button{Label: "🔄 Restart", Data: "restart.1"}) || end.Buttons[0][1] != (addon.Button{Label: "⏩ Fast mode", Data: "fast.1"}) ||
+		end.Buttons[0][2] != (addon.Button{Label: "⏪ Start of Day 2", Data: "back.1.1"}) {
 		t.Fatalf("the ending %+v", end)
 	}
 	if why := checkButtons(end.Buttons); why != "" {
@@ -1078,7 +1144,7 @@ func TestRewind(t *testing.T) {
 			p = append(p, o.Text)
 		}
 	}
-	if len(p) == 0 || p[len(p)-1] != "— The End —\n1 of 2 endings found.\n/story restart · /story rewind Start of Day 2" {
+	if len(p) == 0 || p[len(p)-1] != "— The End —\n1 of 2 endings found.\n/story restart · /story rewind Start of Day 2\n/story fast for fast mode." {
 		t.Fatalf("the ending without buttons %q", p)
 	}
 	if got := words(r.story("rewind", group, alice, false)); got != "⏪ Start of Day 2" {
@@ -1111,7 +1177,7 @@ func TestRewindMenu(t *testing.T) {
 	r.clock.advance(time.Minute)
 	r.pick("1", group, alice) // and dead
 	r.clock.advance(time.Minute)
-	want := [][]addon.Button{{{Label: "🔄 Restart", Data: "restart.1"}, {Label: "⏪ Start of Day 2", Data: "back.1.1"}, {Label: "⏪ Start of Day 3", Data: "back.1.2"}}}
+	want := [][]addon.Button{{{Label: "🔄 Restart", Data: "restart.1"}, {Label: "⏩ Fast mode", Data: "fast.1"}, {Label: "⏪ Start of Day 2", Data: "back.1.1"}, {Label: "⏪ Start of Day 3", Data: "back.1.2"}}}
 	if end := endOf(r.ops()); !reflect.DeepEqual(end.Buttons, want) {
 		t.Fatalf("the ending %+v", end.Buttons)
 	}
@@ -1125,7 +1191,7 @@ func TestRewindMenu(t *testing.T) {
 	}
 	r.pick("1", group, alice)
 	r.clock.advance(time.Minute)
-	want = [][]addon.Button{{{Label: "🔄 Restart", Data: "restart.2"}, {Label: "⏪ Start of Day 2", Data: "back.2.1"}, {Label: "⏪ Start of Day 3", Data: "back.2.2"}}}
+	want = [][]addon.Button{{{Label: "🔄 Restart", Data: "restart.2"}, {Label: "⏩ Fast mode", Data: "fast.2"}, {Label: "⏪ Start of Day 2", Data: "back.2.1"}, {Label: "⏪ Start of Day 3", Data: "back.2.2"}}}
 	if end := endOf(r.ops()); !reflect.DeepEqual(end.Buttons, want) {
 		t.Fatalf("the ending after a rewind %+v", end.Buttons)
 	}
@@ -1153,7 +1219,7 @@ func TestRewindMenu(t *testing.T) {
 
 // TestBackLabels: an ending's labels fit the bot's rule, 1 to 32
 // characters with no space at either end, and many checkpoints take at
-// most 5 rows of 5 buttons: the start and the latest.
+// most 5 rows of 5 buttons: the start, the pace and the latest.
 func TestBackLabels(t *testing.T) {
 	r := newRig(t, nil)
 	var b strings.Builder
@@ -1174,7 +1240,8 @@ func TestBackLabels(t *testing.T) {
 	if why := checkButtons(end.Buttons); why != "" {
 		t.Fatalf("the bot would refuse the buttons: %s %+v", why, end.Buttons)
 	}
-	if len(end.Buttons) != 5 || end.Buttons[0][0].Data != "restart.1" || end.Buttons[0][1].Label != "⏪ Day 6" || end.Buttons[4][4].Label != "⏪ Day 29" {
+	if len(end.Buttons) != 5 || end.Buttons[0][0].Data != "restart.1" || end.Buttons[0][1].Data != "fast.1" ||
+		end.Buttons[0][2].Label != "⏪ Day 7" || end.Buttons[4][4].Label != "⏪ Day 29" {
 		t.Errorf("the ending %+v", end.Buttons)
 	}
 	if got, want := fitLabel("⏪ "+strings.Repeat("Bob ", 10)), "⏪ Bob Bob Bob Bob Bob Bob Bob B…"; got != want || utf8.RuneCountInString(got) != 32 {
@@ -1200,7 +1267,7 @@ func TestOldMark(t *testing.T) {
 	}
 	r.start(nil)
 	r.clock.advance(time.Minute)
-	want := [][]addon.Button{{{Label: "🔄 Restart", Data: "restart.0"}, {Label: "⏪ Start of Day 2", Data: "back.0.0"}}}
+	want := [][]addon.Button{{{Label: "🔄 Restart", Data: "restart.0"}, {Label: "⏩ Fast mode", Data: "fast.0"}, {Label: "⏪ Start of Day 2", Data: "back.0.0"}}}
 	if end := endOf(r.ops()); !reflect.DeepEqual(end.Buttons, want) {
 		t.Fatalf("the old play's ending %+v", end.Buttons)
 	}
@@ -1227,7 +1294,7 @@ func TestRewindNoCheckpoint(t *testing.T) {
 			end = o
 		}
 	}
-	if len(end.Buttons) != 1 || len(end.Buttons[0]) != 1 || end.Buttons[0][0].Data != "restart.1" {
+	if len(end.Buttons) != 1 || len(end.Buttons[0]) != 2 || end.Buttons[0][0].Data != "restart.1" || end.Buttons[0][1].Data != "fast.1" {
 		t.Fatalf("the ending %+v", end)
 	}
 	if got := r.press("rewind", group, bob); got != "" {
@@ -1301,7 +1368,9 @@ func TestTypedButtons(t *testing.T) {
 	}
 	r.reply("go right", aliceDM, alice)
 	ops := r.ops()
-	if len(ops) == 0 || ops[0].Op != "buttons" || ops[0].Post != q.ID || ops[0].Buttons[0][0].Label != "✓ Go right" {
+	if len(ops) == 0 || ops[0].Op != "buttons" || ops[0].Post != q.ID || len(ops[0].Buttons) != 2 ||
+		ops[0].Buttons[0][0] != (addon.Button{Label: "Go left", Data: "c.1.1.1"}) ||
+		ops[0].Buttons[1][0] != (addon.Button{Label: "✓ Go right", Data: "c.1.1.2", Highlight: true}) {
 		t.Fatalf("marked %+v", ops)
 	}
 	for _, o := range ops {

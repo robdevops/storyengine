@@ -12,6 +12,7 @@ reader picks what happens next.
 /story rewind        go back to the last checkpoint, such as the start of a day
 /story rewind Day 2  go back to a checkpoint reached, by its label
 /story restart       start this story again
+/story fast          fast mode, once you've reached an ending (/story normal ends it)
 /story stop          stop the story (or /story cancel)
 /pick 2              choose option 2
 ```
@@ -19,15 +20,17 @@ reader picks what happens next.
 - **Starting:** on Telegram, Discord and Slack, `/story` shows the
   stories as buttons; tap one to start it.
 - **Choices:** on Telegram, Discord and Slack, the choices are buttons
-  on the message that asks the question; after a tap, they show the
-  choice made. On Signal, that message lists the choices with `/pick`.
+  on the message that asks the question; after a tap, they stay, the
+  choice made marked ✓. On Signal, that message lists the choices with `/pick`.
   Everywhere, `/pick` and the number works.
 - **Typed answers:** you can also just type your answer. "2" or a
   choice's words pick it at once; anything else, the bot's model reads
   and picks the choice you meant. If it isn't one of them, the bot points you to the question
   above.
 - **Typing:** before each message, the bot shows "typing…" for its
-  pause, as if someone were writing it.
+  pause, as if someone were writing it. After a long message, the next
+  waits until you've had time to read it, and "typing…" shows only at
+  the end of that wait.
 - **Delays:** whenever the story waits 30 seconds or more, it posts the
   story's busy line, such as "[Bob is busy]", or "[user is away]"; a
   shorter wait is silent. Messages typed then get no answer: the other
@@ -37,13 +40,25 @@ reader picks what happens next.
   `<green>…</green>`, in bold.
 - **Notifications:** on Telegram and Discord, the story's messages come
   silently, except the first one after a wait, so your phone buzzes when
-  the other side is back. Signal and Slack can't send silently.
+  the other side is back, and reminders. Signal and Slack can't send silently.
 - **Endings:** a story can end in several ways. At each ending the bot
   says how many of them this chat has found, and offers 🔄 to restart
   and ⏪ to rewind to each checkpoint this playthrough reached, such as
   the start of Day 2 and of Day 3: buttons, or `/story restart` and
   `/story rewind <label>` on Signal. Only the latest ending's buttons
   work.
+- **Reminders:** a question left unanswered gets a reminder an hour
+  later, and another a day later, such as "[Bob is waiting for you.]",
+  which notifies.
+- **Fast mode:** once you've reached an ending of a story, `/story fast`
+  or the ending's ⏩ button plays it fast: a line every 1.5 seconds, each
+  delay 3 seconds. `/story normal` or ▶️ goes back.
+- **Changing a past choice:** a question's buttons stay after you
+  choose, the choice made marked ✓. Once you've reached an ending of the
+  story, tap any past choice, for up to a week, to go back to that
+  question and take it instead. The story first posts "⏪ Back to here: ✓
+  <your choice>" as a reply to that question, so tapping the quote jumps
+  back to it in the chat.
 - **Buttons:** a press that can't be done, such as of a choice that has
   passed, says why for a moment, to whoever pressed it; one that works
   says nothing. Buttons keep working after signalbot restarts.

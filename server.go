@@ -50,6 +50,12 @@ type chat struct {
 
 	EndPost string `json:"endPost,omitempty"` // the post op of the latest run's ending, if it has buttons
 	EndText string `json:"endText,omitempty"` // that post's text, sent again when its buttons change
+	// EndButtons are that post's buttons, sent again when its pace button changes.
+	EndButtons [][]addon.Button `json:"endButtons,omitempty"`
+
+	Fast bool `json:"fast,omitempty"` // fast mode: on once the chat has reached an ending of the story played
+
+	Asked []asked `json:"asked,omitempty"` // the questions asked, oldest first, for a press of a past choice
 }
 
 // saved is story.json.
@@ -93,6 +99,7 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 	}
 	s.srv.Restore(st.Outbox)
 	s.mu.Lock()
+	s.pruneAskedLocked()
 	n := 0
 	for id, c := range s.chats {
 		if p := c.Play; p != nil {

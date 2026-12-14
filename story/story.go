@@ -25,6 +25,7 @@ type Story struct {
 	Start string   // the passage played first: Start, else the first
 	Init  *Passage // StoryInit, run once before Start, if there is one
 	Busy  *Passage // StoryBusy: posted at each delay of 30s or more, if there is one
+	Wait  *Passage // StoryWaiting: posted to remind a chat of a question unanswered, if there is one
 	// Checkpoints are where a story can be rewound to, from StoryCheckpoints,
 	// in its order; Start is always the first, labelled "Start of Story".
 	Checkpoints []Link
@@ -48,7 +49,7 @@ type Passage struct {
 var special = map[string]bool{
 	"StoryTitle": true, "StoryAuthor": true, "StorySubtitle": true, "StoryIncludes": true,
 	"StoryInit": true, "StoryMenu": true, "StorySettings": true, "StoryData": true,
-	"StoryBusy": true, "StoryCheckpoints": true, "StoryEndings": true,
+	"StoryBusy": true, "StoryWaiting": true, "StoryCheckpoints": true, "StoryEndings": true,
 }
 
 // maxPassages and maxBody bound what a story may hold, so a bad file
@@ -82,6 +83,7 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 	}
 	s.Init = s.Passages["StoryInit"]
 	s.Busy = s.Passages["StoryBusy"]
+	s.Wait = s.Passages["StoryWaiting"]
 	if s.Passages["Start"] != nil {
 		s.Start = "Start"
 	} else {

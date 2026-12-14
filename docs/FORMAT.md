@@ -42,6 +42,11 @@ It caught! The lights are coming back on.
   silent. It may use `$variables` and `<<if>>`, so it can change as the
   story goes, such as for another character; a `<<set>>` in it changes
   nothing. Empty, or without one, `[user is away]` is posted.
+- **`StoryWaiting`:** posted to remind the reader of a question left
+  unanswered, an hour after it is asked and again a day later, such as
+  `[Bob is waiting for you.]`, in italics. Like `StoryBusy`, it may use
+  `$variables` and `<<if>>`, and a `<<set>>` in it changes nothing.
+  Empty, or without one, `[Waiting for your answer.]` is posted.
 - **`StoryCheckpoints`:** where a story can be rewound to, as links whose
   text is the button's label:
 
@@ -75,7 +80,8 @@ It caught! The lights are coming back on.
 ## Text
 
 Each line of a passage is one message. It's sent after a pause that grows
-with its length, the time to read it.
+with its length, the time to read it, or, if the line before it is
+longer, the time to read that one.
 
 An HTML-like tag pair, such as `<green>…</green>`, marks text shown
 another way: it becomes bold, `**…**`. A line wholly in square

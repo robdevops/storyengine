@@ -38,9 +38,16 @@ root-owned files there too, so run that `chown` afterwards.
 - **Who plays:** stories are played in a DM with the bot. Each chat has
   its own playthrough: one story at a time, with its own place and
   variables.
-- **Lines:** sent one at a time. Each waits the time to read it: 2
-  seconds plus 200 words a minute, at most 12 seconds, while the
-  bot shows "typing…"; so does the first line after a delay or a choice.
+- **Lines:** sent one at a time. A line's pause is the time to read
+  it: 2 seconds plus 200 words a minute, at most 12 seconds. Each line
+  waits for the longer of its own pause and the pause of the line sent
+  just before it, so a long line is read before a short one follows;
+  the first line after a delay or a choice waits its own pause. The
+  bot shows "typing…" only for the line's own pause, as the wait runs
+  out: after a long line, a short one is typed only once the long one
+  has been read. A typing part longer than 9 seconds shows "typing…"
+  again 9 seconds in, as the bot shows it for 10 at most. A line due
+  past the posting window shows none: it waits for `/story`.
 - **At a delay:** the story's `StoryBusy` passage is posted as a wait of
   30 seconds or more starts ("[Bob is busy]"), or "[user is away]"
   without one, as in the original app; a shorter wait is silent. The 30
@@ -51,12 +58,41 @@ root-owned files there too, so run that `chown` afterwards.
   model reading a typed answer gets the lines without that bold.
 - **Notifications:** every post is silent (`silent` on the post op, where
   the network can: Telegram, Discord), except the first after a wait
-  ends, a line, a question or an ending, which notifies. Answers to
+  ends, a line, a question or an ending, and reminders of a question,
+  which notify. Answers to
   commands follow the `story` block's own `"silent": true`, if set.
 - **At a choice:** the passage's last line asks the question, and the
   choices go on that same message (a passage with no line before its
   choices is asked with "What do you do?"). The story waits for a pick,
   however long that takes. `/story` asks an open choice again.
+- **Reminders:** as in the original app's "[… is waiting for you.]", a
+  question left unanswered gets a reminder an hour after it was posted,
+  and another 23 hours after it: the story's `StoryWaiting` passage,
+  rendered with the play's variables, or "[Waiting for your answer.]",
+  in italics, notifying. Neither is posted outside the posting window
+  (see Long waits): if the second would fall past its end, it comes 10
+  minutes before the window closes, provided that leaves an hour or more
+  since the first, else not at all; if the first would, neither comes. A typed
+  answer that picks nothing renews the window, which may let one come.
+  Asking the question again (`/story`) starts them afresh; an answer, a
+  stop, a restart or a rewind ends them. They are saved with the
+  playthrough, so they come after a restart too; if both came due while
+  the engine was down, only one is posted.
+- **Fast mode:** as in the original app. Once the chat has reached an
+  ending of the story on (or the one that last ended; with neither, of
+  any), `/story fast`
+  turns it on for the chat, and `/story normal` (or `/story slow`) off;
+  before any ending, `/story fast` says "Fast mode opens once you've
+  reached an ending". Each ending offers it too: a "⏩ Fast mode"
+  button, or "▶️ Normal pace" when it is on, after 🔄 Restart (on
+  Signal, a line saying the command). In fast mode every line comes 1.5
+  seconds after the one before, rather than the time to read it, and
+  every delay lasts 3 seconds (a shorter one as written); the busy line
+  is still posted for a delay of 30 seconds or more, by the story's own
+  delay, and "typing…" still shows. `STORY_SPEED` scales both. Turned
+  on during a delay, it cuts what is left of it to 3 seconds. It is
+  saved for the chat, and plays fast only a story whose ending the chat
+  has reached.
 - **In a group:** only if the addon block's `chats` lets one play. Anyone
   there may choose, first come. A press shows who chose:
   "Alice ➜ Go left".
@@ -65,7 +101,8 @@ root-owned files there too, so run that `chown` afterwards.
 - **Rewinding:** each ending offers 🔄 Restart and a ⏪ for each
   checkpoint the playthrough reached, in the story's order, so reaching
   Day 3 offers Restart, Day 2 and Day 3: as buttons, at most 5 to a row
-  and 5 rows (the start and the latest 24 checkpoints), or `/story
+  and 5 rows (Restart, the fast mode button, and the latest 23
+  checkpoints), or `/story
   restart` and `/story rewind <label>` where there are none. A rewind
   starts again at that checkpoint with the variables as they were there,
   and keeps the checkpoints reached before it. `/story rewind` alone goes
@@ -89,11 +126,34 @@ buttons on the message that asks the question.
 - **Labels:** each choice's text, or its number if a text is over 32
   characters or two are the same; the numbered choices are then listed
   in the message too. Past 5 choices, there are no buttons, only `/pick`.
-- **After a choice:** by a press or `/pick`, the buttons become one
-  highlighted "✓ Go left". Pressing it says "Already chosen"; a button
-  from an earlier choice says "That choice has passed".
+- **After a choice:** by a press, `/pick` or a typed answer, the
+  buttons stay, the one chosen highlighted as "✓ Go left". Pressing one
+  is changing a past choice (below). Past 5 choices, where there are no
+  buttons, the question gets one "✓" button instead.
 - **Stopping:** `/story stop`, `/story restart` or another story marks an
-  open question "■ Stopped" or "■ Restarted".
+  open question "■ Stopped" or "■ Restarted"; a rewind, or going back to
+  a past choice, "■ Rewound".
+- **Changing a past choice:** as in the original app's "tap any past
+  choice to change your response". Once the chat has reached an ending
+  of the story, a press of any choice of a question that has passed, of
+  this playthrough or an earlier one, goes back to that question, as it
+  was asked, with the variables and checkpoints reached as they were
+  there, and takes that choice: the ✓ one too, which plays its path
+  again. It starts a new playthrough, as a rewind does, in place of the
+  one on, whose open question shows "■ Rewound"; the question pressed
+  moves its ✓ to the new choice. Then "⏪ _Back to here:_ ✓ <choice>"
+  ("{Alice} ➜ <choice>" in a group) is posted as a reply to the question,
+  since signalbot can't take the later messages away: the chat app shows
+  it quoted, and a tap on the quote jumps back there. signalbot finds a
+  question with buttons for as long as its buttons work; one it no longer
+  remembers gets the line as an ordinary post. Before any ending, a press says "You can
+  change a past choice once you've reached an ending" ("Already chosen"
+  for the ✓ one); so does the ✓ one of the playthrough on, at any time,
+  so a double tap doesn't play its path twice. A question asked over 7
+  days ago, or past the newest 300 in all chats, or whose passage the
+  story file no longer has, says "That choice is too old to go back to",
+  as signalbot keeps the buttons of the addon's newest 300 posts, for 7
+  days. A question asked without buttons isn't kept.
 - **Answers to presses:** a press that can't be done answers with text
   that signalbot shows the presser for a moment, such as "That choice has
   passed"; one that works answers nothing.
@@ -174,13 +234,22 @@ was down plays at start, one line at a time with the usual pauses.
     question's text and choices and the post that asked them, each
     checkpoint reached with its label and variables, the watch's ID, and
     timings;
-  - the endings found, by story, the count of its plays, and the latest
-    ending's post and the checkpoints its playthrough reached;
+  - when the open question was posted and how many reminders of it
+    have been posted;
+  - the endings found, by story, the count of its plays, the latest
+    ending's post and buttons and the checkpoints its playthrough
+    reached, and whether fast mode is on;
+  - each question asked with buttons, the newest 300 in all chats, for
+    7 days, for going back to a past choice: its playthrough and step, when it was asked, the
+    passage, the variables, the checkpoints reached and the last of
+    them, the last 6 lines sent, the question's text and choices, the
+    post that asked it and the choice its buttons show made;
 - outbox posts and ops the bot hasn't read yet, held for at most an hour.
 
 `storyengine.log` (moved aside past 4 MiB) records stories loaded, with
 how many problems each has ("story mystory: 2 problems; run storyengine
-check"), starts, stops, pauses and endings found. It never holds a
+check"), starts, stops, pauses, reminders, fast mode turned on or off
+and endings found. It never holds a
 story's text, a passage's name or anything a chat said: `storyengine
 check` shows the problems.
 
@@ -197,18 +266,28 @@ extension. Its tools, all for the bot alone:
 | `reply` | the reply watch's tool (`{text}`): a typed answer |
 
 - **Posts:** lines, questions and endings are outbox posts. A question's
-  post carries its choices as `buttons`, data `p<step>.<n>`, with
-  `onPress: "press"`.
+  post carries its choices as `buttons`, data `c.<run>.<step>.<n>`, with
+  `onPress: "press"`: the run, the chat's count of plays, and the step,
+  the play's count of questions, name the question whatever play is on.
+  `p<step>.<n>`, from older versions, still picks at the open question.
 - **Marking a choice:** a `buttons` op naming the question's post
-  (`post`) replaces its buttons with one, data `done`.
+  (`post`) sends its buttons again, the chosen one's label "✓ …",
+  highlighted. A question stopped or rewound, or one past 5 choices, gets
+  one button, data `done`, as older versions marked a choice; `done`
+  still says "Already chosen".
 - **The watch:** `/story`, `/pick`, presses and typed answers carry a
   reply watch, `story.<n>`, one per playthrough, in their result, which
   renews it; `unwatch` ends it with the story.
-- **Typing:** a `typing` op before each line's pause.
+- **Typing:** a `typing` op as each line's own pause starts, and
+  another every 9 seconds of it; none in the reading time of a longer
+  line before it. The time it starts is saved, so a restart keeps it.
 - **Endings:** the ending's post carries `restart.<run>` and
   `back.<run>.<i>` buttons, the run being the chat's count of plays, so
   an older ending's are refused, and `i` the checkpoint's place among
   those reached. `rewind.<run>` (the last checkpoint), and `rewind` and
-  `restart` without a run, from older versions, still work.
+  `restart` without a run, from older versions, still work. Its pace
+  button is `fast.<run>` or `normal.<run>`; a press sends the ending's
+  buttons again with the other.
+- **Reminders:** a post without `silent`, so it notifies.
 - **The model:** a typed answer that isn't plain is read with
   `sampling/createMessage`, at most 300 tokens, temperature 0.
