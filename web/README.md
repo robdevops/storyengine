@@ -211,13 +211,17 @@ of the code that holds it, and used only where it fits the story.
 
 ## The app's look
 
-A Twee game's package also says how its story screen looks. When the
+A game's package also says how its story screen looks. When the
 dropped package has its compiled resources (an `.apk`, or a `.zip` or
 `.xapk` of it with its split packages), the player reads them once, as
 the files are loaded, and draws the story the app's way. It keeps what
 it found in `app-code.json`, and the pictures it uses as `skin~N` files.
-Without such resources, or for an `engine.js` game, the player's own
-chat look is used.
+A Twee game's look is of the first kind below (a Twee game's package
+is never read for the second kind); an `engine.js` game's is used only
+if it is of the second kind (see A look of the second
+kind). Without such resources, or when the pictures are not all there
+(a package without its density split, say), the player's own chat
+look is used.
 
 Everything is found by structure and by Android's own names, never by a
 game's:
@@ -324,14 +328,76 @@ game's:
   window, as wide as it), centred, and everything scales with it. New
   rows fade in, as in the app.
 
+### A look of the second kind
+
+Some `engine.js` apps draw the story natively, in a list that stacks
+from the top. The player reads such a look by the same rules where
+they apply (resources, pictures, 9-patches, the typing row and its
+limit, the choices' row, the ending's button, sizes in dp), and by
+these:
+
+- **The story screen** is the layout with a `RecyclerView` (or a
+  `ListView` without `stackFromBottom`) filling its screen, with a view
+  after it, or after a box holding it, that also fills the screen and
+  has a background picture: that view is the frame, drawn over the
+  story, and its image buttons (not invisible or gone) are buttons on
+  it, placed by their `RelativeLayout` rules; the first opens the
+  player's menu. The screen's own background is the page's. Rows stack
+  from the top, and the story keeps scrolled to its end.
+- **The adapter** is the method that inflates the most row layouts,
+  directly or through a view binding (a class's own static `inflate`,
+  which inflates the layout); the font is the one its class loads.
+  Views take the attributes of their `style` too.
+- **A story line's row** holds two or more panels (a box with a single
+  text view), with a box holding a picture before them and after them,
+  the avatars' places, drawn over the panels when raised
+  (`elevation`). As the app's code does, one panel shows: a line whose
+  row before is not a line, or a line of another style (the node's
+  `styleKey`), starts a group with the panel that has a top margin and
+  the avatar of its style; the panel with a left margin continues a
+  group of the default speaker (no style), the one with a right margin
+  one of a named speaker, and the one with no margin is for the system
+  style's lines, never with an avatar. The background the adapter's
+  class sets that is none of the panels' is the starting panel's for a
+  named speaker. A style's `avatar` names a drawable; it is drawn on the
+  left if the left box has that picture in the layout, else on the
+  right, as the app's code does. The text has its style's colour and alignment (`bold` is
+  not used: these apps don't); `<i>` is slanted.
+- **A panel** is at least as tall as its picture, as on Android, with
+  the picture's 9-patch padding where the layout sets none. Lines are
+  spaced by the font's ascent and descent.
+- **A choice made** (or an answer typed) is the row with one panel and,
+  after it, a box with the player's picture and, below it, a sign: the
+  text is the action's full text in the player's style. The sign shows,
+  and a tap goes back to the choice, once the story has reached an
+  ending (the engine's game-over state); until then the row is locked.
+- **The choices** are the row of two or more buttons, each with its own
+  picture; the text turns the colour its colour list gives while
+  pressed.
+- **The typing row** shows when the next line, choice, input or ending
+  (not a delay, music or style node) is due within the limit; its
+  picture sits at the top of its row, in its view's box scaled about the
+  box's centre.
+- **The ending's button** may have a `<shape>` background: its gradient
+  (by angle), fill, stroke and corners are drawn.
+  Its label is the strings file's `display_system_message`, or a key
+  ending in `_display_system_message` when the plain key is missing.
+- **The busy line** (the player's own addition) is drawn in the system
+  panel.
+
 ## Limitations
 
 - App code: only the shapes above are recognised; a game whose app
   keeps its rules another way gets the player's own rules. The header's
   lights and the app's notifications are not read.
 - The app's look: only from a package (not from a folder of extracted
-  files). Lights, corner icons and other decorations outside the story
-  list and its rows are not drawn, nor the app's own menu
+  files). The second kind: a speaker's starting panel and avatar side
+  are taken from the shapes above, which may not hold for every such
+  app; countdowns, images and other node types the player draws its own
+  way (a link is drawn in a line's panel), and the app's own sounds and
+  settings panel are not used. The text is at the system's font
+  scale 1. Lights, corner icons and other decorations outside the
+  story list and its rows are not drawn, nor the app's own menu
   panel (its button opens the player's menu); a choice made is drawn in
   the story's colour. The app's code is read up to a fixed number of
   instructions; a look whose adapter lies beyond them has no font or

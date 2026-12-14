@@ -470,8 +470,10 @@ async function selectFiles(cands, progress) {
     files.set(c.name, { name: c.name, path: c.path, blob });
   }
   // A Twee game's app keeps some of its rules in its code: read them now, and keep only what was found.
-  if (!files.has('engine.js') && tweeLangs(files).length) {
-    const app = await appCodeOf(cands, progress);
+  // (Of an engine.js game's app, only its look of the second kind: see readSkin.)
+  const eng = files.has('engine.js');
+  if (eng || tweeLangs(files).length) {
+    const app = await appCodeOf(cands, progress, eng);
     if (app) {
       // the pictures of the app's look, kept under names of their own (skin~N)
       for (const im of app.images || []) files.set(im.name, { name: im.name, path: im.name, blob: im.blob });
@@ -485,7 +487,7 @@ async function selectFiles(cands, progress) {
 // The app code of the shallowest package with compiled code (a package's own resources.arsc with it),
 // and the app's look, from its resources and those of its split packages.
 const APPCODE = 'app-code.json'; // made here, never a game's own file (classify() keeps no such name)
-async function appCodeOf(all, progress) {
+async function appCodeOf(all, progress, eng) {
   const code = all.filter((c) => c.cls === 'code');
   const dex = code.filter((c) => c.name !== 'resources.arsc');
   if (!dex.length) return null;
@@ -496,11 +498,12 @@ async function appCodeOf(all, progress) {
   try {
     const bufs = [];
     for (const c of mine) if (c.name !== 'resources.arsc') bufs.push(await (await c.get()).arrayBuffer());
-    const app = readAppCode(bufs, arsc ? await (await arsc.get()).arrayBuffer() : null);
+    const app = eng ? {} : readAppCode(bufs, arsc ? await (await arsc.get()).arrayBuffer() : null);
     try {
-      const sk = await readSkin(all, bufs, top.pkg, progress);
+      const sk = await readSkin(all, bufs, top.pkg, progress, eng);
       if (sk) { app.skin = sk.skin; app.images = sk.images; }
     } catch (e) { /* no look read: the player's own */ }
+    if (eng) return app.skin && app.skin.cell ? app : null;
     return app.music.length || app.speakers || app.joined || app.checkpoints.length || app.rawUsed.length || app.skin ? app : null;
   } catch (e) { return null; } // unreadable code: the player's own rules apply
 }
@@ -1927,7 +1930,9 @@ const A = { // Android's own attribute ids (android.R.attr), and colours (androi
   layout_weight: 0x01010181, includeFontPadding: 0x0101015f, oneshot: 0x01010197, duration: 0x01010198, drawable: 0x01010199, color: 0x010101a5, tileMode: 0x01010201,
   minHeight: 0x01010140, layout_above: 0x01010184, layout_below: 0x01010185, layout_alignParentLeft: 0x0101018b, layout_alignParentTop: 0x0101018c,
   layout_alignParentRight: 0x0101018d, layout_alignParentBottom: 0x0101018e, layout_centerInParent: 0x0101018f, layout_centerHorizontal: 0x01010190,
-  layout_centerVertical: 0x01010191, onClick: 0x0101026f, rotation: 0x01010326,
+  layout_centerVertical: 0x01010191, onClick: 0x0101026f, rotation: 0x01010326, layout_alignParentStart: 0x010103bb, layout_alignParentEnd: 0x010103bc,
+  elevation: 0x01010440, shape: 0x0101019a, radius: 0x010101a8, startColor: 0x0101019d, endColor: 0x0101019e, angle: 0x010101a0, centerColor: 0x0101020b,
+  width: 0x01010159,
   scaleX: 0x01010324, scaleY: 0x01010325, paddingStart: 0x010103b3, paddingEnd: 0x010103b4, layout_marginStart: 0x010103b5, layout_marginEnd: 0x010103b6,
 };
 const ANDROID_COLOURS = { 0x0106000b: 0xffffffff, 0x0106000c: 0xff000000, 0x0106000d: 0 };
@@ -2101,8 +2106,9 @@ function imageInfoOf(buf) {
 // What the app's code adds to its look: for each method, in order, the constant strings it loads, the
 // colours it makes (Color.rgb of constants), the fonts it loads, the layouts it inflates, the views
 // (by id, or by the field holding one) it shows or hides, the pictures it sets on them, the text
-// colours it sets, the dialogs and screens it opens and the strings it tests; the backgrounds it sets
-// by id; the methods defined; and the time limits compared just before a string is loaded.
+// colours it sets, the dialogs and screens it opens, the strings it tests, the backgrounds it sets and
+// the view bindings it inflates (a class's own static inflate); the backgrounds it sets by id; the
+// methods defined; and the time limits compared just before a string is loaded.
 // The register an instruction (other than moves, constants, field reads and calls) writes, as
 // [register, wide], or null when it writes none.
 function skWrites(op, a) {
@@ -2181,6 +2187,7 @@ function skinCode(dexBufs) {
                 ev.push({ rgb }); last = { rgb };
               } else if (n === "createFromAsset") { for (let i = 0; i < cnt; i++) if (R(i).s != null) { ev.push({ font: R(i).s }); out.fonts.push(R(i).s); } }
               else if (n === "inflate" && cnt >= 2 && R(1).n != null) ev.push({ inflate: R(1).n >>> 0 });
+              else if (n === "inflate" && (op === 0x71 || op === 0x77)) ev.push({ bind: mt.cls }); // a class's own static inflate (a view binding's)
               else if (n === "currentTimeMillis") timed = true;
               else if (n === "findViewById") { const id = res(R(cnt - 1)); if (id != null) last = { view: id }; }
               else if (n === "startActivity" || n === "startActivityForResult") ev.push({ activity: 1 });
@@ -2196,7 +2203,7 @@ function skinCode(dexBufs) {
               }
               if ((n === "setBackgroundResource" || n === "getDrawable") && cnt >= 1) {
                 const id = [cnt - 1, cnt - 2].map((at) => (at >= 0 ? res(R(at)) : null)).find((v) => v != null);
-                if (id != null) { if (n === "getDrawable") last = { draw: id }; if (res(R(cnt - 1)) != null) out.setBg.push(id); }
+                if (id != null) { if (n === "getDrawable") last = { draw: id }; if (res(R(cnt - 1)) != null) { out.setBg.push(id); if (n === "setBackgroundResource") ev.push({ bg: id }); } }
               }
             } else if (op === 0x0a || op === 0x0c) reg[a] = result || {};
             else if (op === 0x03 || op === 0x09) reg[dx.u16(x.i + 2)] = reg[dx.u16(x.i + 4)];
@@ -2213,7 +2220,7 @@ function skinCode(dexBufs) {
             if (op === 0x53) reg[(a & 15) + 1] = {};
             if (op === 0x61) reg[a + 1] = {};
           });
-          if (ev.some((e) => e.rgb || e.inflate || e.font || e.vis != null || e.img != null || e.textColor || e.dialog || e.activity || e.test != null)) {
+          if (ev.some((e) => e.rgb || e.inflate || e.font || e.vis != null || e.img != null || e.textColor || e.dialog || e.activity || e.test != null || e.bind || e.bg != null)) {
             ev.cls = cls.name; ev.name = mt0.name; ev.proto = proto;
             out.methods.push(ev);
           }
@@ -2226,7 +2233,7 @@ function skinCode(dexBufs) {
 
 // The look, from the files of the packages (cands as gathered: {pkg, path, get()}), with the base
 // package's code. Returns {skin, images: [{name, blob}]}, or null when there is no such look.
-async function readSkin(cands, dexBufs, basePkg, progress) {
+async function readSkin(cands, dexBufs, basePkg, progress, eng) {
   const byPath = new Map();
   for (const c of cands) byPath.set(c.pkg + "\n" + c.path, c);
   const fileOf = async (pkg, path) => { const c = byPath.get(pkg + "\n" + path); return c ? c.get() : null; };
@@ -2269,13 +2276,14 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
   const int = (v) => { v = value(v); return v && v.t >= 0x10 && v.t <= 0x12 ? v.d | 0 : null; };
   const float = (v) => { v = value(v); return v && v.t === 0x04 ? new DataView(new Uint32Array([v.d]).buffer).getFloat32(0, true) : v && v.t >= 0x10 && v.t <= 0x11 ? v.d | 0 : null; };
   const argb = (n) => "#" + (n >>> 0).toString(16).padStart(8, "0");
-  async function colour(v) {
+  async function colour(v, pressed) {
     v = value(v);
     if (!v) return null;
     if (v.t >= 0x1c && v.t <= 0x1f) return argb(v.d);
-    if (v.t === 0x03 && /\.xml$/.test(v.s || "")) { // a colour state list: its last (default) item
+    if (v.t === 0x03 && /\.xml$/.test(v.s || "")) { // a colour state list: its last (default) item (or its pressed one)
       const x = await xmlOf(v.pkg, v.s);
-      const it = x && x.kids.filter((k) => k.a[A.color]).pop();
+      const its = x ? x.kids.filter((k) => k.a[A.color]) : [];
+      const it = pressed ? its.find((k) => k.a[A.state_pressed] && k.a[A.state_pressed].d) : its.pop();
       return it ? colour(it.a[A.color]) : null;
     }
     return null;
@@ -2288,6 +2296,7 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
   }
   // images used, by package and path: kept as skin~N files
   const imgs = [], images = [], imgIdx = new Map();
+  let shapes = false; // <shape> drawables are read for a look of the second kind only (see below)
   async function image(pkg, path, dens) {
     const k = pkg + "\n" + path;
     if (imgIdx.has(k)) return imgIdx.get(k);
@@ -2345,6 +2354,18 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
         for (const it of x.kids) { const d = await own(it); if (d && d.img != null) frames.push({ img: d.img, ms: int(it.a[A.duration]) || 100 }); }
         return frames.length ? { frames } : null;
       }
+      case "shape": { // (read for a look of the second kind only: see cellsPre)
+        if (!shapes) return null;
+        const kid = (t) => x.kids.find((k) => k.tag === t);
+        const g = kid("gradient"), so = kid("solid"), co = kid("corners"), sk = kid("stroke");
+        const sh = { kind: int(x.a[A.shape]) || 0, r: co ? dim(co.a[A.radius]) || 0 : 0 };
+        if (g) sh.grad = { angle: float(g.a[A.angle]) || 0, cols: [await colour(g.a[A.startColor]), g.a[A.centerColor] ? await colour(g.a[A.centerColor]) : null, await colour(g.a[A.endColor])].filter((c) => c) };
+        if (so && so.a[A.color]) sh.fill = await colour(so.a[A.color]);
+        if (sk && sk.a[A.color]) sh.stroke = { w: dim(sk.a[A.width]) || 1, c: await colour(sk.a[A.color]) };
+        if (!sh.grad && !sh.fill && !sh.stroke) return null;
+        const i = imgs.length; imgs.push({ shape: sh, w: 0, h: 0 });
+        return { img: i };
+      }
       case "inset": case "clip": case "scale": case "rotate": return own(x);
       case "color": return x.a[A.color] ? { colour: await colour(x.a[A.color]) } : null;
     }
@@ -2365,6 +2386,140 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
   const paddingOf = (n) => edges(n, A.padding, A.paddingLeft, A.paddingTop, A.paddingRight, A.paddingBottom, A.paddingStart, A.paddingEnd);
   const size = (n, k) => { const v = n.a[k] ? dim(n.a[k]) : null; return v == null || v < 0 ? 0 : v; }; // 0: wrap or match
 
+  /* A look of the second kind (a list stacking from the top, see above). Before its rows: the page is the
+     screen's own background; the frame is the first view after the list (or after a box holding it) that
+     covers the screen with a picture, drawn over the story, and its image buttons (not invisible or gone)
+     are buttons on it, placed by their RelativeLayout rules, the first opening the menu. The adapter is the
+     method inflating the most row layouts, directly or through a view binding (a class's own static
+     inflate, which inflates the layout). Returns it, with .rows the layouts it inflates. */
+  async function cellsPre() {
+    shapes = true;
+    if (screen.a[A.background]) {
+      const d = await drawable(screen.a[A.background]);
+      if (d && d.bmp != null) skin.bg = { img: d.bmp, mode: d.tile > 0 ? "tile" : (d.gravity == null || (d.gravity & 0x77) === 0x77) ? "fill" : "center" };
+      else if (d && d.img != null) skin.bg = { img: d.img, mode: "fill" };
+    }
+    for (const n of overOf(screen, list)) {
+      const f = picOf(await drawable(n.a[A.background]));
+      if (f == null) continue;
+      skin.frame = f;
+      for (const k of n.kids) {
+        if (!is(k, "ImageButton") || !k.a[A.src] || int(k.a[A.visibility]) > 0) continue;
+        const up = picOf(stateOf(await drawable(k.a[A.src]), {}));
+        if (up == null) continue;
+        const end = flag(k, A.layout_alignParentRight) || flag(k, A.layout_alignParentEnd), bottom = flag(k, A.layout_alignParentBottom);
+        const ch = flag(k, A.layout_centerHorizontal) || flag(k, A.layout_centerInParent), cv = flag(k, A.layout_centerVertical) || flag(k, A.layout_centerInParent);
+        const cs = skin.corners = skin.corners || [];
+        cs.push({ pic: up, w: size(k, A.layout_width) || imgs[up].w, h: size(k, A.layout_height) || imgs[up].h, pad: paddingOf(k).map((v) => v || 0),
+          gravity: (end ? 5 : ch ? 1 : 3) | (bottom ? 0x50 : cv ? 0x10 : 0x30), menu: !cs.length });
+      }
+      break;
+    }
+    const bound = new Map(); // a class's static inflate: the layouts it inflates
+    for (const ev of code.methods) if (ev.name === "inflate") for (const e of ev) if (e.inflate) { if (!bound.has(ev.cls)) bound.set(ev.cls, new Set()); bound.get(ev.cls).add(e.inflate); }
+    let best = null;
+    for (const ev of code.methods) {
+      if (ev.name === "inflate") continue;
+      const rows = new Set();
+      for (const e of ev) { if (e.inflate) rows.add(e.inflate); else if (e.bind) for (const id of bound.get(e.bind) || []) rows.add(id); }
+      for (const id of [...rows]) { const e = entry(id); if (!e || e.type !== "layout") rows.delete(id); }
+      if (rows.size >= 3 && (!best || rows.size > best.rows.size)) { best = ev; ev.rows = rows; }
+    }
+    return best;
+  }
+  // a view with the attributes of its style (a style bag, and its parents'), its own winning
+  const styled = (n) => {
+    const a = {};
+    for (let k = 0, sid = n.a.style && n.a.style.t === 0x01 ? n.a.style.d : 0; sid && k < 12; k++) {
+      const e = entry(sid);
+      if (!e || !e.bag) break;
+      for (const it of e.bag.items) if (a[it.attr] == null) a[it.attr] = it.v.t === 0x01 ? it.v : Object.assign({ pkg: e.pkg, dens: e.cfg.dens }, it.v);
+      sid = e.bag.parent;
+    }
+    return { tag: n.tag, a: Object.assign(a, n.a), kids: n.kids.map(styled) };
+  };
+  /* ... and its rows. A story line's row holds two or more panels (a box with a single text view), with
+     a box holding a picture before them and after them (the avatars, left and right). The code shows one
+     panel: the one with a top margin starts a speaker's group (with an avatar), the one with a left
+     margin continues the left-hand speaker's, the one with a right margin a right-hand one's, the one
+     with no margin is the system's. The background the adapter's class sets that is none of the panels'
+     is the starting panel's for a speaker named by the line's style. A choice made is a row with one
+     panel and a box after it holding the player's picture and, below it, the sign that it can be gone back
+     to. A style's avatar names a drawable; one that is a holder's own picture is drawn on that side. */
+  async function cellsPost(rowIds, adapter) {
+    const cell = {};
+    const panelOf = async (k) => {
+      const t = k.kids[0];
+      return { bg: k.a[A.background] ? picOf(await drawable(k.a[A.background])) : null, m: marginOf(k).map((v) => v || 0), p: paddingOf(k), h: size(k, A.layout_height),
+        tm: marginOf(t).map((v) => v || 0), size: t.a[A.textSize] ? dim(t.a[A.textSize]) : null, fontPad: !(t.a[A.includeFontPadding] && !t.a[A.includeFontPadding].d) };
+    };
+    const picsIn = async (k) => {
+      const out = [];
+      for (const c of k.kids) if (is(c, "ImageView") && c.a[A.src]) {
+        const p = picOf(await drawable(c.a[A.src]));
+        if (p != null) out.push({ n: c, pic: p, src: c.a[A.src].d >>> 0, m: marginOf(c).map((v) => v || 0), ch: flag(c, A.layout_centerHorizontal) || flag(c, A.layout_centerInParent) });
+      }
+      return out;
+    };
+    const holderOf = (k, pics) => ({ m: marginOf(k).map((v) => v || 0), over: (dim(k.a[A.elevation]) || 0) > 0, pics: pics.map(({ n, ...r }) => r) });
+    for (const id of rowIds) {
+      const x0 = await layout(id);
+      if (!x0) continue;
+      const x = styled(x0);
+      let input = false;
+      each(x, (n) => { if (is(n, "EditText")) input = true; });
+      if (input) continue;
+      const panels = x.kids.filter((k) => !is(k, "TextView") && k.kids.length === 1 && is(k.kids[0], "TextView") && !is(k.kids[0], "Button"));
+      const holders = [];
+      for (const k of x.kids) if (!panels.includes(k)) { const ps = await picsIn(k); if (ps.length) holders.push({ k, ps }); }
+      const at = (k) => x.kids.indexOf(k);
+      if (panels.length >= 2 && !cell.text) {
+        const T = { p: paddingOf(x), panels: {} };
+        for (const k of panels) {
+          const P = await panelOf(k), [l, t, r] = P.m;
+          const kind = t > 0 ? "head" : l > 0 ? "left" : r > 0 ? "right" : "sys";
+          if (!T.panels[kind]) T.panels[kind] = P;
+        }
+        const first = at(panels[0]), last = at(panels[panels.length - 1]);
+        const L = holders.find((h) => at(h.k) < first), R = holders.find((h) => at(h.k) > last);
+        if (L) T.L = holderOf(L.k, L.ps.slice(0, 1));
+        if (R) T.R = holderOf(R.k, R.ps.slice(0, 1));
+        if (T.panels.head && T.panels.sys && T.panels.head.bg != null && T.panels.sys.bg != null) cell.text = T; // (without its pictures, no look)
+      } else if (panels.length === 1 && holders.length === 1 && at(holders[0].k) > at(panels[0]) && !cell.past) {
+        const ps = holders[0].ps, below = ps.find((q) => q.n.a[A.layout_below]), face = ps.find((q) => q !== below) || null;
+        cell.past = { p: paddingOf(x), panel: await panelOf(panels[0]), hold: holderOf(holders[0].k, face ? [face] : []) };
+        if (below && face) cell.past.badge = { pic: below.pic, m: below.m, ch: below.ch };
+      }
+    }
+    if (!cell.text) return;
+    // the starting panel for a named speaker: the background the adapter's class sets that no panel has
+    const own = new Set(Object.values(cell.text.panels).map((P) => P.bg));
+    for (const ev of code.methods) if (adapter && ev.cls === adapter.cls) for (const e of ev) {
+      if (e.bg == null || cell.text.headR != null) continue;
+      const p = picOf(await drawable({ t: 0x01, d: e.bg }));
+      if (p != null && !own.has(p)) cell.text.headR = p;
+    }
+    // the avatars: drawables named by the styles' avatar values
+    cell.avatars = {};
+    const sf = cands.find((c) => c.pkg === basePkg && /(^|\/)assets\/styles\.json$/i.test(c.path));
+    let styles = null;
+    try { styles = sf ? JSON.parse(stripBom(await (await sf.get()).text())) : null; } catch (e) { styles = null; }
+    const names = new Map();
+    for (const t of mine) for (const [id, l] of t.entries) if (l[0].type === "drawable" && !names.has(l[0].name)) names.set(l[0].name, id);
+    const sides = [["L", cell.text.L], ["R", cell.text.R]].filter(([, h]) => h && h.pics.length);
+    for (const k in (styles && typeof styles === "object" ? styles : {})) {
+      const a = styles[k] && styles[k].avatar;
+      if (typeof a !== "string" || !a || cell.avatars[a]) continue;
+      const id = names.get(a) != null ? names.get(a) : names.get(a.toLowerCase());
+      const p = id != null ? picOf(await drawable({ t: 0x01, d: id })) : null;
+      if (p == null) continue;
+      const side = sides.find(([, h]) => h.pics[0].src === id);
+      cell.avatars[a] = { pic: p, side: side ? side[0] : null };
+    }
+    skin.cell = cell;
+    skin.top = true;
+  }
+
   const code = skinCode(dexBufs);
   // all layouts the package has, by id
   const layoutIds = [];
@@ -2376,6 +2531,31 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
     if (!x) continue;
     each(x, (n) => { if (!list && is(n, "ListView") && (n.a[A.stackFromBottom] || n.a[A.transcriptMode])) { list = n; screen = x; } });
     if (list) break;
+  }
+  // else, a look of the second kind: a list filling its screen that stacks from the top (a
+  // RecyclerView, or a ListView without stackFromBottom), with a frame over it (see cellsPre)
+  const full = (n) => dim(n.a[A.layout_width]) === -1 && dim(n.a[A.layout_height]) === -1;
+  const parentOf = new Map();
+  const overOf = (x, l) => { // the views covering the screen after the list, or after a box holding it
+    const out = [];
+    parentOf.clear();
+    each(x, (n) => { for (const k of n.kids) parentOf.set(k, n); });
+    for (let node = l; parentOf.has(node); node = parentOf.get(node)) {
+      const p = parentOf.get(node);
+      for (const n of p.kids.slice(p.kids.indexOf(node) + 1)) if (full(n) && !(int(n.a[A.visibility]) > 0) && n.a[A.background]) out.push(n);
+    }
+    return out;
+  };
+  let top = false;
+  if (!list && eng) { // (an engine.js game's app only: a Twee game's look is of the first kind)
+    for (const id of layoutIds) {
+      const x = await layout(id);
+      if (!x) continue;
+      const found = [];
+      each(x, (n) => { if ((is(n, "RecyclerView") || is(n, "ListView")) && full(n)) found.push(n); });
+      list = found.find((n) => overOf(x, n).length) || null;
+      if (list) { screen = x; top = true; break; }
+    }
   }
   if (!list) return null;
   const skin = { v: 2, imgs }; // 2: has the corner buttons, the lights and the typing limit
@@ -2457,12 +2637,15 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
       }
     }
   }
+  // a look of the second kind: the page, the frame, and the adapter (through the view bindings it inflates)
+  const cellAdapter = top ? await cellsPre() : null;
   // the list's adapter: the method that loads a font and inflates rows; its colours, in order
   const score = (ev) => new Set(ev.filter((e) => e.inflate).map((e) => e.inflate)).size * 2 + (ev.some((e) => e.font) ? 3 : 0) + ev.filter((e) => e.rgb).length;
-  const adapter = code.methods.filter((ev) => ev.some((e) => e.inflate) && (ev.some((e) => e.font) || new Set(ev.filter((e) => e.inflate).map((e) => e.inflate)).size >= 3))
+  const adapter = top ? cellAdapter : code.methods.filter((ev) => ev.some((e) => e.inflate) && (ev.some((e) => e.font) || new Set(ev.filter((e) => e.inflate).map((e) => e.inflate)).size >= 3))
     .sort((x, y) => score(y) - score(x))[0] || null;
   const fontOk = (s) => /^fonts\/.+\.(otf|ttf)$/i.test(s) && cands.some((c) => c.path === "assets/" + s);
-  const font = (adapter && adapter.find((e) => e.font && fontOk(e.font))) || null;
+  // (a look of the second kind: the font its adapter's class loads, in its constructor, say)
+  const font = (adapter && (adapter.find((e) => e.font && fontOk(e.font)) || (top && code.methods.filter((ev) => ev.cls === adapter.cls).flat().find((e) => e.font && fontOk(e.font))))) || null;
   const fontPath = font ? font.font : code.fonts.find((f) => fontOk(f) && !/bold|black|heavy|italic|slant|oblique|light|thin/i.test(f)) || code.fonts.find(fontOk);
   if (fontPath) skin.font = baseName(fontPath).toLowerCase();
   skin.colours = {};
@@ -2487,7 +2670,7 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
     }
   }
   // the rows: the layouts the adapter inflates (else all), told apart by what they hold
-  const rowIds = adapter ? [...new Set(adapter.filter((e) => e.inflate).map((e) => e.inflate))] : layoutIds;
+  const rowIds = top ? (adapter ? [...adapter.rows] : []) : adapter ? [...new Set(adapter.filter((e) => e.inflate).map((e) => e.inflate))] : layoutIds;
   const rows = {}, ones = [];
   for (const id of rowIds) {
     const x = await layout(id);
@@ -2513,6 +2696,8 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
           const k = sc === 1 ? [bw / f0.w, bh / f0.h] : sc === 0 || sc === 5 ? [1, 1] : sc === 6 ? Array(2).fill(Math.max(bw / f0.w, bh / f0.h)) : sc === 7 ? Array(2).fill(Math.min(1, fit)) : Array(2).fill(fit);
           const sx = p.a[A.scaleX] ? float(p.a[A.scaleX]) : 1, sy = p.a[A.scaleY] ? float(p.a[A.scaleY]) : 1;
           rows.spin = { h: size(x, A.layout_height), frames: d.frames, w: Math.min(bw, f0.w * k[0]) * Math.abs(sx), ph: Math.min(bh, f0.h * k[1]) * Math.abs(sy) };
+          // (a look of the second kind: in a vertical row, the view's box at its top, scaled about its centre)
+          if (top && int(x.a[A.orientation]) === 1) rows.spin.box = bh;
         }
       }
       continue;
@@ -2543,6 +2728,15 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
       colour: rowFg.get(id) || (b0.a[A.textColor] ? await colour(b0.a[A.textColor]) : null), up: st({}), down: st({ pressed: true }), on: st({ selected: true }),
       minH: b0.a[A.minHeight] ? size(b0, A.minHeight) : null, fontPad: !(b0.a[A.includeFontPadding] && !b0.a[A.includeFontPadding].d) };
     if (rowFg.has(id)) row.codeColour = true;
+    if (top) { // a look of the second kind: each button's own picture, the text colour while pressed, the text size
+      row.ups = []; row.downs = [];
+      for (const b of buttons) {
+        const d = b.a[A.background] ? await drawable(b.a[A.background]) : null;
+        row.ups.push(picOf(stateOf(d, {}))); row.downs.push(picOf(stateOf(d, { pressed: true })));
+      }
+      if (b0.a[A.textColor]) row.colourDown = await colour(b0.a[A.textColor], true);
+      row.size = b0.a[A.textSize] ? dim(b0.a[A.textSize]) : null;
+    }
     // pictures stacked with the buttons' row in a vertical layout (rules above and below it, drawn at
     // their own size, centred: an ImageView's fitCenter), and the margins of the part holding the row
     const inside = (n, t) => n === t || n.kids.some((k) => inside(k, t));
@@ -2586,7 +2780,7 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
   const made = rest.find((r) => r !== rows.end && r.up === r.down);
   if (made) rows.made = made;
   // after a pick: another selector the code sets, of the same pictures as the choice's
-  if (rows.choice) {
+  if (rows.choice && !top) {
     const own = new Set([rows.choice.up, rows.choice.down, rows.choice.on]);
     for (const id of new Set(code.setBg)) {
       const d = await drawable({ t: 0x01, d: id });
@@ -2597,6 +2791,10 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
     if (!rows.choice.past) rows.choice.past = { on: rows.choice.on, off: rows.choice.down, down: rows.choice.up };
   }
   Object.assign(skin, rows);
+  if (top) {
+    await cellsPost(rowIds, adapter);
+    if (!skin.cell) return null;
+  }
   // the story's background: a layer list or bitmap the code sets as a background
   for (const id of new Set(code.setBg)) {
     const d = await drawable({ t: 0x01, d: id });
@@ -2623,7 +2821,7 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
   };
   let man = null;
   try { man = manifest ? readAxml(await (await manifest.get()).arrayBuffer()) : null; } catch (e) { man = null; }
-  if (man) {
+  if (man && !top) {
     const app = man.kids.find((k) => k.tag === "application");
     const appTheme = app && app.a[A.theme] ? app.a[A.theme].d : 0;
     for (const act of (app ? app.kids : [])) {
@@ -2715,6 +2913,19 @@ function fontPadding(buf) {
     return t < 1 && b < 1 ? [t, b] : null;
   } catch (e) { return null; }
 }
+// A font's ascent and descent (hhea), in em; null when unreadable
+function fontMetrics(buf) {
+  try {
+    const dv = new DataView(buf), n = dv.getUint16(4), at = {};
+    for (let i = 0; i < n && 12 + 16 * i + 16 <= buf.byteLength; i++) {
+      const p = 12 + 16 * i;
+      at[String.fromCharCode(dv.getUint8(p), dv.getUint8(p + 1), dv.getUint8(p + 2), dv.getUint8(p + 3))] = dv.getUint32(p + 8);
+    }
+    if (at.head == null || at.hhea == null) return null;
+    const upm = dv.getUint16(at.head + 18), asc = dv.getInt16(at.hhea + 4), desc = -dv.getInt16(at.hhea + 6);
+    return upm >= 16 && asc > 0 && desc >= 0 ? [asc / upm, desc / upm] : null;
+  } catch (e) { return null; }
+}
 async function setupFonts() {
   if (!document.fonts || typeof FontFace !== 'function') return;
   if (G.fontFaces) for (const f of G.fontFaces) document.fonts.delete(f);
@@ -2727,7 +2938,7 @@ async function setupFonts() {
       : /bold/.test(n) ? '700' : /medium/.test(n) ? '500' : /extra_?light|ultra_?light/.test(n) ? '200' : /light/.test(n) ? '300' : /thin|hairline/.test(n) ? '100' : '400';
     const style = /italic|oblique/.test(n) ? 'italic' : 'normal';
     // the font the app's look uses (its code names it), and its bold, as a family of their own
-    const sk = G.twee && G.app && G.app.skin && G.app.skin.font, stem = sk ? stemOf(sk) : null;
+    const sk = G.app && G.app.skin && G.app.skin.font, stem = sk ? stemOf(sk) : null;
     const fams = ["StoryFont"];
     if (sk && (n === sk || (n.startsWith(stem) && /^[-_ ]?bold\.[a-z0-9]+$/.test(n.slice(stem.length))))) fams.push("SkinFont");
     if (sk && n === sk) {
@@ -2735,9 +2946,13 @@ async function setupFonts() {
       const fp = fontPadding(await f.blob.arrayBuffer());
       if (fp) { document.documentElement.style.setProperty('--sk-fpt', fp[0].toFixed(4) + 'em'); document.documentElement.style.setProperty('--sk-fpb', fp[1].toFixed(4) + 'em'); }
     }
+    // (a look of the second kind: the font's own ascent and descent (hhea), with no line gap, as Android
+    // spaces and places its lines, whatever metrics the browser would take)
+    const hh = sk && n === sk && G.app.skin.cell ? fontMetrics(await f.blob.arrayBuffer()) : null;
     for (const fam of fams) {
       try {
-        const ff = new FontFace(fam, await f.blob.arrayBuffer(), fam === "SkinFont" ? { weight: n === sk ? "400" : "700", style: "normal" } : { weight, style });
+        const ff = new FontFace(fam, await f.blob.arrayBuffer(), fam === "SkinFont" ? Object.assign({ weight: n === sk ? "400" : "700", style: "normal" },
+          hh ? { ascentOverride: (hh[0] * 100).toFixed(3) + "%", descentOverride: (hh[1] * 100).toFixed(3) + "%", lineGapOverride: "0%" } : {}) : { weight, style });
         await ff.load();
         document.fonts.add(ff);
         G.fontFaces.push(ff);
@@ -2978,6 +3193,11 @@ const skImg = (i) => (SK && i != null && SK.imgs[i] ? imageUrl(SK.imgs[i].file) 
 // CSS drawing picture i over a whole box: a 9-patch by its stretch areas, else stretched
 function skDraw(i) {
   const im = SK.imgs[i], u = skImg(i);
+  if (im && im.shape) { // a <shape>: its gradient (Android's angle: 0 left to right, 90 bottom to top) or fill, stroke and corners
+    const h = im.shape, cols = h.grad ? h.grad.cols.map(skColour).filter((c) => c) : [];
+    const fill = cols.length > 1 ? "linear-gradient(" + (90 - h.grad.angle) + "deg, " + cols.join(", ") + ")" : cols[0] || skColour(h.fill) || "none";
+    return "background: " + fill + "; border: " + (h.stroke && skColour(h.stroke.c) ? dpx(h.stroke.w) + " solid " + skColour(h.stroke.c) : "0") + "; border-radius: " + dpx(h.r || 0) + ";";
+  }
   if (!u) return "";
   if (!im.np) return "background: url(\"" + u + "\") 0 0 / 100% 100% no-repeat; border: 0;";
   const n = im.np, s = im.sc;
@@ -3068,7 +3288,8 @@ function skNine(e, up, down) {
 }
 
 function applySkin() {
-  SK = G.twee && G.app && G.app.skin && (G.app.skin.v === 1 || G.app.skin.v === 2) && G.app.skin.imgs ? G.app.skin : null;
+  SK = G.app && G.app.skin && (G.app.skin.v === 1 || G.app.skin.v === 2) && G.app.skin.imgs && (G.twee ? !G.app.skin.cell : G.app.skin.cell) ? G.app.skin : null;
+  G.skLocked = false;
   document.body.classList.toggle("skin", !!SK);
   skNineReset();
   for (const e of document.querySelectorAll(".sk-frame, .sk-menu, .sk-gear, .sk-corner, .sk-light")) e.remove();
@@ -3119,6 +3340,7 @@ function applySkin() {
     if (r.hm) R.push(".sk-" + k + " > .sk-row { margin: " + [1, 2, 3, 0].map((x) => dpx(nth(r.hm, x, 0))).join(" ") + "; }");
   }
   if (SK.spin) R.push(".sk-spin { height: " + dpx(SK.spin.h || 40) + "; }");
+  if (SK.cell) skCellCss(R);
   R.push(".sk-corner, .sk-light { position: absolute; z-index: 3; box-sizing: content-box; background: center / contain no-repeat; }");
   sheet.textContent = R.join("\n");
   skContrast(fgs);
@@ -3181,6 +3403,38 @@ function applySkin() {
   }
   sizeSkin();
   if (document.fonts) document.fonts.ready.then(() => { if (SK) sizeSkin(); });
+}
+// A look of the second kind: rows stack from the top; the panels (their margins, padding, and at least
+// their picture's height, as on Android), the avatars' holders over them, the buttons' text sizes and
+// pressed colours, the typing row's picture at the top of its row (its box scaled about its centre)
+function skCellCss(R) {
+  const C = SK.cell, T = C.text, mrg = (m) => [1, 2, 3, 0].map((k) => dpx(nth(m, k, 0))).join(" ");
+  R.push("body.skin #chat { margin-top: 0; }");
+  R.push(".sk-cell { display: flex; align-items: flex-start; padding: " + skPad(T.p) + "; }");
+  R.push(".sk-past { display: flex; align-items: flex-start; justify-content: flex-end; padding: " + skPad(C.past ? C.past.p : null) + "; }");
+  R.push(".sk-cell > .sk-pan, .sk-past > .sk-pan { flex: 1 1 0; min-width: 0; }");
+  R.push(".sk-pan { position: relative; isolation: isolate; display: flex; align-items: flex-start; line-height: var(--sk-lh, normal); overflow-wrap: anywhere; }");
+  R.push(".sk-hold { position: relative; flex: none; } .sk-hold.over { z-index: 1; } .sk-hold img { display: block; }");
+  R.push(".sk-choice-past.picked .sk-past { cursor: pointer; }");
+  const panels = Object.entries(T.panels).concat(C.past ? [["past", C.past.panel]] : []);
+  for (const [k, P] of panels) {
+    const im = P.bg != null ? SK.imgs[P.bg] : null;
+    R.push(".sk-pan.k-" + k + " { margin: " + mrg(P.m) + "; min-height: " + dpx(Math.max(P.h || 0, im && !im.shape ? im.h : 0)) + "; font-size: " + dpx(P.size || 14) + "; }");
+    R.push(".sk-pan.k-" + k + " .sk-t { margin: " + mrg(P.tm) + ";" + (P.fontPad ? " padding: var(--sk-fpt, 0em) 0 var(--sk-fpb, 0em);" : "") + " }");
+  }
+  for (const k of ["choice", "end"]) {
+    const r = SK[k];
+    if (!r) continue;
+    if (r.size) R.push(".sk-" + k + " .sk-btn { font-size: " + dpx(r.size) + "; }");
+    if (r.colourDown && skColour(r.colourDown)) R.push(".sk-" + k + " .sk-btn:active { color: " + skColour(r.colourDown) + "; }");
+  }
+  if (SK.spin && SK.spin.box) R.push(".sk-spin { align-items: flex-start; } .sk-spin img { margin-top: " + dpx((SK.spin.box - (SK.spin.ph || 0)) / 2) + "; }");
+}
+// A look of the second kind: a line of the player's own (a busy line) in the system's panel
+function skCellSys(text) {
+  const T = SK.cell.text, row = el("div", "sk-cell");
+  row.appendChild(skPanel(T.panels.sys, T.panels.sys.bg, "sys", text, styleOf(G.roles.system)));
+  return row;
 }
 // A button's text colour that can't be read on its picture (the middle of it, on average) gives way
 // to black or white, whichever reads better.
@@ -3378,7 +3632,7 @@ function skinNode(n, i, isLive, w) {
       btns = row.btns; badge = row.badge; made = true;
     } else {
       const choice = skButtons("choice", acts.map((a) => a.short || a.title || a.full || prettify(a.identifier)),
-        (j) => (!picked ? { up: C.up, down: C.down } : j === k ? { up: C.past.on, down: C.past.down } : { up: C.past.off, down: C.past.down }));
+        (j) => (!picked ? (C.ups ? { up: C.ups[j % C.ups.length], down: C.downs[j % C.downs.length] } : { up: C.up, down: C.down }) : j === k ? { up: C.past.on, down: C.past.down } : { up: C.past.off, down: C.past.down }));
       w.appendChild(choice.row);
       btns = choice.btns;
       if (!picked) btns.forEach((b, j) => b.addEventListener("click", () => pick(n, i, acts[j])));
@@ -3399,14 +3653,20 @@ function skinNode(n, i, isLive, w) {
         else for (const b of btns) { b.setAttribute("aria-disabled", "true"); b.classList.add("locked"); b.title = w.title; } // (still pressable, as in the app: a tap does nothing)
       }
     }
-  } else if (type === "game_over" && SK.end && S("display_system_message")) {
-    const { row, btns } = skButtons("end", [oneLine(S("display_system_message"))], () => ({ up: SK.end.up, down: SK.end.down }));
+  } else if (type === "game_over" && SK.end && skEndLabel()) {
+    const { row, btns } = skButtons("end", [oneLine(skEndLabel())], () => ({ up: SK.end.up, down: SK.end.down }));
     btns[0].addEventListener("click", () => { playSfx("tap"); showGameOver(); });
     w.appendChild(row);
     markEnding(i, isLive);
   } else return undefined;
   if (isLive) w.classList.add("sk-in");
   return w;
+}
+// The ending button's label: the strings' display_system_message (an engine.js game's strings may prefix it)
+function skEndLabel() {
+  if (S("display_system_message") || !SK.cell) return S("display_system_message");
+  const k = Object.keys(G.strings || {}).find((x) => /_display_system_message$/.test(x));
+  return k ? S(k) : null;
 }
 // The story's ending row, drawn (i: its place). Reaching an ending lets past choices be gone back to
 // from now on, kept with the progress; a save from before this was kept is unlocked when it is drawn.
@@ -3415,6 +3675,12 @@ function markEnding(i, isLive) {
   if (!first && !isLive) return;
   engineCall("marking the ending", () => E.setGameOver && E.setGameOver(true));
   persist();
+  // (a look of the second kind: the choices made drawn locked before, drawn again)
+  if (SK && SK.cell && G.skLocked && skOpen()) {
+    G.skLocked = false;
+    setTimeout(() => refresh({ changed: (E.getSequence() || []).map((x, j) => (j < i && typeName(x.type) === "choice" && x.input_value != null ? j : -1)).filter((j) => j >= 0) }), 0);
+    return;
+  }
   // (the past choices above, drawn again unlocked)
   if (first && SK) setTimeout(() => refresh({ changed: (E.getSequence() || []).map((x, j) => (j < i && typeName(x.type) === "choice" && x.input_value != null ? j : -1)).filter((j) => j >= 0) }), 0);
 }
@@ -3434,6 +3700,138 @@ function skSpinner() {
   G.typingTimer = timer;
   row.appendChild(img);
   return row;
+}
+
+/* A look of the second kind (readSkin: cellsPre, cellsPost): an engine.js game's rows, each a story
+   line's panel (one of the layout's, by the line's style and the row before it), a choice made, the
+   choices, the typing row and the ending. */
+// the style a row is drawn in: the line's own, else the style named by the node's type, else the default
+// (lines) or the player's (choices made, answers)
+function skKey(n) {
+  const raw = n.styleKey ? String(n.styleKey) : '';
+  if (raw) return G.styles[raw] ? raw : G.styles[raw.toLowerCase()] ? raw.toLowerCase() : raw;
+  const type = typeName(n.type);
+  if (type !== 'text' && G.styles[type]) return type;
+  return type === 'text' ? G.roles.def : G.roles.choiceAfter;
+}
+// the row before (beforeEl: the node to be replaced, else the end), as {kind, raw}
+function skPrevRow(beforeEl) {
+  let p = beforeEl ? beforeEl.previousElementSibling : chat.lastElementChild;
+  while (p && !p.firstElementChild) p = p.previousElementSibling;
+  return p ? { kind: p.dataset.sk || '', raw: p.dataset.raw || '' } : null;
+}
+// past choices can be gone back to once the story has reached an ending (the engine's own state, if it keeps one)
+function skOpen() {
+  if (!E) return false;
+  if (E.rewindUnlocked) return rewindUnlocked();
+  if (typeof E.getGameOver === 'function') { try { return !!E.getGameOver(); } catch (e) { return false; } }
+  return true;
+}
+// a picture holder beside a panel: the picture placed in it as by its RelativeLayout rules
+function skHolder(H, pic, cls) {
+  const im = SK.imgs[pic], q = H.pics[0] || { m: [0, 0, 0, 0] }, m = q.m;
+  const d = el("div", `sk-hold${cls ? ` ${cls}` : ""}${H.over ? " over" : ""}`);
+  const w = im.w + m[0] + m[2], img = el('img');
+  img.alt = ''; img.src = skImg(pic);
+  d.style.cssText = `width: ${dpx(w)}; margin: ${[1, 2, 3, 0].map((k) => dpx(H.m[k])).join(" ")};`;
+  img.style.cssText = `width: ${dpx(im.w)}; height: ${dpx(im.h)}; margin: ${dpx(m[1])} 0 ${dpx(m[3])} ${dpx(q.ch ? (w - im.w) / 2 : m[0])};`;
+  d.appendChild(img);
+  return d;
+}
+// a panel with its text, in the style's colour and alignment
+function skPanel(P, bg, kind, text, st, link) {
+  const d = el('div', 'sk-pan k-' + kind + (bg != null ? ' ski-' + bg : ''));
+  d.style.padding = skPad(P.p, bg);
+  const al = alignOf(st);
+  d.style.justifyContent = al === 'right' ? 'flex-end' : al === 'center' ? 'center' : 'flex-start';
+  const t = el('div', 'sk-t');
+  t.style.textAlign = al;
+  const c = parseColor(st['phone-color']);
+  t.style.color = c ? css(c) : '#fff';
+  if (link) t.appendChild(link); else appendRich(t, text);
+  d.appendChild(t);
+  if (bg != null) skNine(d, bg);
+  return d;
+}
+// A story line: the first of a group (the row before is no line, or a line of another style) gets the
+// starting panel, with the avatar of its style, unless it is the system's
+function skCellLine(n, w, beforeEl, link) {
+  const C = SK.cell, T = C.text, raw = n.styleKey ? String(n.styleKey) : '', key = skKey(n), st = styleOf(key);
+  const prev = skPrevRow(beforeEl), first = !(prev && prev.kind === 'text' && prev.raw === raw);
+  const sys = !!raw && raw === G.roles.system;
+  const row = el('div', 'sk-cell');
+  let kind, bg;
+  if (sys) kind = 'sys';
+  else if (first) kind = 'head';
+  else kind = raw ? 'right' : 'left';
+  const P = T.panels[kind] || T.panels.sys;
+  bg = kind === 'head' && raw && T.headR != null ? T.headR : P.bg;
+  let side = null, av = null;
+  if (kind === 'head') {
+    av = st.avatar && C.avatars ? C.avatars[st.avatar] : null;
+    if (av) side = av.side === "L" ? "L" : "R"; // (as the app: left only for the left holder's own picture)
+    if (side && !T[side]) side = null;
+  }
+  if (side === 'L') row.appendChild(skHolder(T.L, av.pic, 'L'));
+  row.appendChild(skPanel(P, bg, kind, lineText(n), st, link));
+  if (side === 'R') row.appendChild(skHolder(T.R, av.pic, 'R'));
+  w.appendChild(row);
+  w.dataset.sk = 'text'; w.dataset.raw = raw;
+}
+// A choice made (or an answer typed): the player's panel with their picture, and the sign that it can be
+// gone back to once the story has reached an ending
+function skCellPast(text, w, n, i) {
+  const C = SK.cell, Pa = C.past, st = styleOf(skKey(n));
+  const row = el('div', 'sk-past');
+  row.appendChild(skPanel(Pa.panel, Pa.panel.bg, 'past', text, st));
+  const face = Pa.hold.pics[0];
+  if (face) {
+    const h = skHolder(Pa.hold, face.pic, 'P');
+    const canRewind = n.rewindKey && typeof E.rewindToChoice === 'function' && skOpen();
+    if (Pa.badge && canRewind) {
+      const b = el('img', 'sk-badge2'), im = SK.imgs[Pa.badge.pic];
+      b.alt = ''; b.src = skImg(Pa.badge.pic);
+      const W = Math.max(SK.imgs[face.pic].w, im.w);
+      b.style.cssText = `width: ${dpx(im.w)}; height: ${dpx(im.h)}; margin-left: ${dpx(Pa.badge.ch ? (W - im.w) / 2 : Pa.badge.m[0])};`;
+      h.appendChild(b);
+    }
+    row.appendChild(h);
+    if (typeName(n.type) === 'choice') {
+      if (canRewind) {
+        w.classList.add('picked');
+        w.title = 'Go back to this choice';
+        row.addEventListener('click', () => { playSfx('tap'); rewindToChoiceNode(n); });
+      } else {
+        w.title = 'Past choices can be gone back to once the story reaches an ending';
+        G.skLocked = true;
+      }
+    }
+  }
+  w.appendChild(row);
+  w.dataset.sk = 'past';
+}
+function skCellNode(n, i, isLive, w, beforeEl) {
+  const type = typeName(n.type), C = SK.cell;
+  if (type === 'text') skCellLine(n, w, beforeEl);
+  else if (type === 'urllink') {
+    const raw = String(n.processedValue || ""), bar = raw.lastIndexOf("|");
+    let label = bar >= 0 ? raw.slice(0, bar).trim() : raw.trim(), url = bar >= 0 ? raw.slice(bar + 1).trim() : raw.trim();
+    if (!/^https?:\/\//i.test(url) && /^https?:\/\//i.test(label)) { const t = url; url = label; label = t; }
+    let a = null;
+    if (/^https?:\/\//i.test(url)) { a = el('a', null, label || url); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.style.color = 'inherit'; }
+    skCellLine(Object.assign({}, n, { processedValue: label }), w, beforeEl, a);
+  } else if (type === 'choice' && n.input_value != null && C.past) {
+    const { action } = actionFor(n);
+    skCellPast(action ? (action.full || action.title || action.short || action.identifier) : prettify(n.input_value), w, n, i);
+    w.classList.add('sk-choice-past');
+  } else if (type === 'text_input' && n.processedValue != null && n.processedValue !== '' && C.past) skCellPast(n.processedValue, w, n, i);
+  else {
+    const r = skinNode(n, i, isLive, w, true);
+    if (r !== undefined && w.firstElementChild) w.dataset.sk = 'row';
+    return r;
+  }
+  if (isLive) w.classList.add('sk-in');
+  return w;
 }
 
 /* ======================================================================
@@ -3533,7 +3931,7 @@ function actionFor(node) {
 function makeNode(n, i, isLive, beforeEl) {
   const w = el('div', 'node');
   w.dataset.i = i;
-  if (SK) { const r = skinNode(n, i, isLive, w); if (r !== undefined) return r; }
+  if (SK) { const r = SK.cell ? skCellNode(n, i, isLive, w, beforeEl) : skinNode(n, i, isLive, w); if (r !== undefined) return r; }
   const type = typeName(n.type);
   const prev = prevSpeaker(beforeEl);
   switch (type) {
@@ -3701,7 +4099,7 @@ function refresh(opts) {
   if (opts.full || wasNear || added) stickToBottom();
   if (k < seq.length) {
     let wait = Math.max(30, Math.min(seq[k].availableTime - now + 15, 30000));
-    const lim = skTypingLimit(), left = seq[k].availableTime - now;
+    const lim = skTypingLimit(), left = SK && SK.cell ? skNextDue(seq, k) - now : seq[k].availableTime - now;
     if (lim != null && left > lim) wait = Math.max(30, Math.min(wait, left - lim + 15)); // (the typing row shows from then)
     G.timer = setTimeout(() => refresh(), wait);
   }
@@ -3773,6 +4171,13 @@ function showTyping(key) {
 // a look stored before the limit was read (v 1) keeps the old typing rule
 const TYPING_STATUS = 'typing …';
 function skTypingLimit() { return SK && SK.v >= 2 && SK.spin ? SK.spin.limit || 15000 : null; }
+// A look of the second kind: when the next row is due (a line, a choice, an input, an ending; the nodes
+// between, like delays, music and styles, don't count), from seq[k] on
+const SK_ROWS = new Set(['text', 'choice', 'text_input', 'game_over', 'urllink', 'countdown']);
+function skNextDue(seq, k) {
+  for (let j = k; j < seq.length; j++) if (SK_ROWS.has(typeName(seq[j].type))) return seq[j].availableTime;
+  return Number.MAX_VALUE; // (none)
+}
 
 function updateDock(seq, k, now) {
   clearInterval(G.typingTimer);
@@ -3790,20 +4195,20 @@ function updateDock(seq, k, now) {
   if (k < seq.length) {
     const next = seq[k];
     const t = typeName(next.type);
-    const wait = next.availableTime - now, lim = skTypingLimit();
+    const wait = next.availableTime - now, lim = skTypingLimit(), cell = !!(SK && SK.cell), due = cell ? skNextDue(seq, k) - now : wait;
     const prevT = k > 0 && seq[k - 1].availableTime != null ? seq[k - 1].availableTime : now;
     if (t === 'delay') {
       const gap = next.availableTime - prevT;
       const line = next.busy === false ? null : busyLine(gap >= 3600000); // a Twee delay under 30 s waits silently
       if (line && G.sfx.lost && G.started && !G.lostFor.has(next)) { G.lostFor.add(next); playSfx('lost'); } // once per wait, a new one after a restart or rewind
-      if (line && SK) live.appendChild(skLine(line, true));
+      if (line && SK) live.appendChild(SK.cell ? skCellSys(line) : skLine(line, true));
       else if (line) {
         const { row, bubble } = speakerRow(G.roles.system, null, { noName: true });
         row.classList.remove('cont');
         appendRich(bubble, line);
         live.appendChild(row);
       }
-      const dots = !line && lim != null && wait < lim; // (the app's: whatever comes next, within its limit)
+      const dots = !line && lim != null && due < lim; // (the app's: whatever comes next, within its limit)
       if (dots) showTyping(G.roles.def);
       if (wait >= 60000) live.appendChild(el('div', 'wait', 'Next message at ' + fmtTime(next.availableTime)));
       setStatus(wait >= 60000 ? (line ? oneLine(line) + ' · ' : 'Busy · ') + 'back at ' + fmtTime(next.availableTime) : (line ? oneLine(line) : 'Busy …'));
@@ -3811,7 +4216,7 @@ function updateDock(seq, k, now) {
     } else if (wait > 60000) {
       live.appendChild(el('div', 'wait', 'Next message at ' + fmtTime(next.availableTime)));
       setStatus('Next message at ' + fmtTime(next.availableTime));
-    } else if ((lim != null ? wait < lim : t === 'text') && alignOf(styleOf(next.styleKey || G.roles.def)) !== 'right') {
+    } else if (cell ? lim != null && due < lim : (lim != null ? wait < lim : t === 'text') && alignOf(styleOf(next.styleKey || G.roles.def)) !== 'right') {
       showTyping(next.styleKey || G.roles.def);
       setStatus(TYPING_STATUS);
     } else {
@@ -4154,7 +4559,8 @@ async function startGame(files, stored) {
   G.twee = !!validate(files).twee;
   G.title = null;
   G.app = null;
-  if (G.twee && files.has(APPCODE)) { try { G.app = JSON.parse(await files.get(APPCODE).blob.text()); } catch (e) { G.app = null; } }
+  if (files.has(APPCODE)) { try { G.app = JSON.parse(await files.get(APPCODE).blob.text()); } catch (e) { G.app = null; } }
+  if (!G.twee && G.app) G.app = G.app.skin && G.app.skin.cell ? { skin: G.app.skin } : null; // (an engine.js game: its app's look only)
   if (G.twee) return startTwee(files, stored);
   const engineText = stripBom(await files.get('engine.js').blob.text());
   let stylesText = '';
