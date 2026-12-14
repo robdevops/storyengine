@@ -272,7 +272,7 @@ func TestPlayDM(t *testing.T) {
 	}
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if len(ops) != 1 || ops[0].Text != "Line two.\n\n1. Go left\n2. Go right" || ops[0].Buttons != nil || ops[0].OnPress != "" {
+	if len(ops) != 1 || ops[0].Text != "Line two.\n\n1. _Go left_\n2. _Go right_" || ops[0].Buttons != nil || ops[0].OnPress != "" {
 		t.Fatalf("the question %+v", ops)
 	}
 	if got := r.pick("3", aliceDM, alice); got != "Pick 1 to 2." {
@@ -437,7 +437,7 @@ Done.
 	r.story("bare", aliceDM, alice, true)
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if len(ops) != 1 || ops[0].Text != "What do you do?\n\n1. A choice whose words are far too long for a button\n2. Short" ||
+	if len(ops) != 1 || ops[0].Text != "What do you do?\n\n1. _A choice whose words are far too long for a button_\n2. _Short_" ||
 		len(ops[0].Buttons) != 2 || ops[0].Buttons[0][0].Label != "1" || ops[0].Buttons[1][0].Label != "2" {
 		t.Fatalf("numbered %+v", ops)
 	}
@@ -447,7 +447,7 @@ Done.
 	r.story("", aliceDM, alice, true)
 	ops = r.ops()
 	if len(ops) != 2 || ops[0].Op != "buttons" || ops[0].Post != first || ops[0].Buttons[0][0] != (addon.Button{Label: "↓ Asked again below", Data: "again"}) ||
-		ops[1].Text != "What do you do?\n\n1. A choice whose words are far too long for a button\n2. Short" || len(ops[1].Buttons) != 2 {
+		ops[1].Text != "What do you do?\n\n1. _A choice whose words are far too long for a button_\n2. _Short_" || len(ops[1].Buttons) != 2 {
 		t.Fatalf("asked again %+v", ops)
 	}
 	if got := r.press("again", aliceDM, alice); got != "Answer the question asked below." {
@@ -890,7 +890,7 @@ func TestTyped(t *testing.T) {
 		return "0"
 	}
 	r.restart(nil)
-	const question = "Line two.\n\n1. Go left\n2. Go right"
+	const question = "Line two.\n\n1. _Go left_\n2. _Go right_"
 
 	r.story("test", aliceDM, alice, false)
 	r.clock.advance(2 * time.Second)
@@ -1760,6 +1760,22 @@ func TestPause(t *testing.T) {
 
 // TestStyled: a line wholly in square brackets is posted in italics, once;
 // the model reading a typed answer gets lines without the bold of tags.
+// TestAsReply: a listed choice is in italics, as the player's own reply,
+// unless it is empty or has a mark of its own.
+func TestAsReply(t *testing.T) {
+	for in, want := range map[string]string{
+		"Go left":        "_Go left_",
+		" Ask Bob ":      "_Ask Bob_",
+		"":               "",
+		"Take the_key":   "Take the_key",
+		"Shout *loudly*": "Shout *loudly*",
+	} {
+		if got := asReply(in); got != want {
+			t.Errorf("asReply(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestStyled(t *testing.T) {
 	for in, want := range map[string]string{
 		"[Bob is busy]":           "_[Bob is busy]_",

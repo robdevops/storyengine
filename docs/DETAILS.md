@@ -163,7 +163,8 @@ buttons on the message that asks the question.
 
 The engine decides by each chat's own context (`buttons`), never by
 network name. On Signal there are no buttons: the question lists the
-choices, numbered, and the player answers by typing a number or in their
+choices, numbered, each in italics as the player's own reply ("1. _Go
+left_"; plain if its text has `_` or `*`), and the player answers by typing a number or in their
 own words (see Typed answers). `/pick 1` works too, but isn't shown.
 
 ## Typed answers

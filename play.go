@@ -529,7 +529,7 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 	if !buttons || numbered {
 		b.WriteString("\n")
 		for i, c := range p.Choices {
-			fmt.Fprintf(&b, "\n%d. %s", i+1, c.Text)
+			fmt.Fprintf(&b, "\n%d. %s", i+1, asReply(c.Text))
 		}
 	}
 	op := addon.Op{Op: "post", Chat: chat, Text: b.String()}
@@ -1072,6 +1072,17 @@ func styled(text string) string {
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// asReply is a listed choice's text in italics, as the player's own reply;
+// plain where it is empty or has a mark of its own (_ or *), which the
+// italics would break.
+func asReply(text string) string {
+	t := strings.TrimSpace(text)
+	if t == "" || strings.ContainsAny(t, "_*") {
+		return text
+	}
+	return "_" + t + "_"
 }
 
 // bracketed is whether t is wholly in square brackets: the one it opens

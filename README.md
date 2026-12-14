@@ -22,7 +22,8 @@ reader picks what happens next.
 - **Choices:** on Telegram, Discord and Slack, the choices are buttons
   on the message that asks the question; after a tap, they stay, the
   choice made marked ✓. On Signal, that message lists the choices,
-  numbered: reply with a number, or in your own words. `/pick` and the
+  numbered and in italics, as your possible replies: reply with a
+  number, or in your own words. `/pick` and the
   number works everywhere too.
 - **Typed answers:** you can also just type your answer. "2" or a
   choice's words pick it at once; anything else, the bot's model reads
