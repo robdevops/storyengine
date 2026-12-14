@@ -125,7 +125,8 @@ buttons on the message that asks the question.
 
 - **Labels:** each choice's text, or its number if a text is over 32
   characters or two are the same; the numbered choices are then listed
-  in the message too. Past 5 choices, there are no buttons, only `/pick`.
+  in the message too. Past 5 choices, there are no buttons: the
+  choices are listed, numbered, to answer by typing.
 - **After a choice:** by a press, `/pick` or a typed answer, the
   buttons stay, the one chosen highlighted as "✓ Go left". Pressing one
   is changing a past choice (below). Past 5 choices, where there are no
@@ -162,7 +163,8 @@ buttons on the message that asks the question.
 
 The engine decides by each chat's own context (`buttons`), never by
 network name. On Signal there are no buttons: the question lists the
-choices, numbered, with `/pick 1 · /pick 2`.
+choices, numbered, and the player answers by typing a number or in their
+own words (see Typed answers). `/pick 1` works too, but isn't shown.
 
 ## Typed answers
 
@@ -182,7 +184,7 @@ answers come to it rather than the bot's model.
     within a minute, the choice sharing the most words with the message
     picks (not counting words like "the" or "is"); with none, or a tie,
     it gets "↑ Pick one of the choices above, or type its number" (on
-    Signal, "↑ Send /pick and a choice's number, or type the choice"),
+    Signal, "↑ Type a choice's number, or what you'd do"),
     not the question again. The engine asks for up to 300 tokens, for models that
     think first; the addon block's `max_tokens` caps it, and too low a
     cap leaves such a model with no answer (signalbot's log says "finish

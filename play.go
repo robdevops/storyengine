@@ -503,7 +503,8 @@ func choiceLabels(cs []story.Link) (out []string, numbered bool) {
 // offerLocked opens p's choices, asked by ask, or by the text that asked
 // them before if ask is empty: one message, the question, with the
 // choices as its buttons where the chat shows buttons; elsewhere, or where
-// a button shows only a number, the choices numbered under it, with /pick.
+// a button shows only a number, the choices numbered under it: a typed
+// number or answer picks one, and /pick still works, unlisted.
 // s.mu is held.
 func (s *server) offerLocked(chat string, p *play, ask ...string) {
 	if p.Open { // asked again: the earlier asking's buttons point here
@@ -527,13 +528,8 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 	b.WriteString(styled(p.Ask))
 	if !buttons || numbered {
 		b.WriteString("\n")
-		picks := make([]string, len(p.Choices))
 		for i, c := range p.Choices {
 			fmt.Fprintf(&b, "\n%d. %s", i+1, c.Text)
-			picks[i] = fmt.Sprintf("/pick %d", i+1)
-		}
-		if !buttons {
-			b.WriteString("\n" + strings.Join(picks, " · "))
 		}
 	}
 	op := addon.Op{Op: "post", Chat: chat, Text: b.String()}
@@ -1163,7 +1159,7 @@ func plainPick(text string, cs []story.Link) int {
 func (s *server) hintLocked(chat string, p *play) {
 	text := "↑ Pick one of the choices above, or type its number."
 	if !p.Buttons {
-		text = "↑ Send /pick and a choice's number, or type the choice."
+		text = "↑ Type a choice's number, or what you'd do."
 	}
 	s.queue(addon.Op{Op: "post", Chat: chat, Text: text})
 }

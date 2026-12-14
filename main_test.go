@@ -272,7 +272,7 @@ func TestPlayDM(t *testing.T) {
 	}
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if len(ops) != 1 || ops[0].Text != "Line two.\n\n1. Go left\n2. Go right\n/pick 1 · /pick 2" || ops[0].Buttons != nil || ops[0].OnPress != "" {
+	if len(ops) != 1 || ops[0].Text != "Line two.\n\n1. Go left\n2. Go right" || ops[0].Buttons != nil || ops[0].OnPress != "" {
 		t.Fatalf("the question %+v", ops)
 	}
 	if got := r.pick("3", aliceDM, alice); got != "Pick 1 to 2." {
@@ -890,7 +890,7 @@ func TestTyped(t *testing.T) {
 		return "0"
 	}
 	r.restart(nil)
-	const question = "Line two.\n\n1. Go left\n2. Go right\n/pick 1 · /pick 2"
+	const question = "Line two.\n\n1. Go left\n2. Go right"
 
 	r.story("test", aliceDM, alice, false)
 	r.clock.advance(2 * time.Second)
@@ -909,7 +909,7 @@ func TestTyped(t *testing.T) {
 
 	// Words the model reads as no choice: a pointer to the question.
 	r.reply("hmm, what now", aliceDM, alice)
-	r.waitPosts("↑ Send /pick and a choice's number, or type the choice.")
+	r.waitPosts("↑ Type a choice's number, or what you'd do.")
 	// Words it reads as choice 2.
 	r.reply("I'll go the other way", aliceDM, alice)
 	r.waitPosts("➜ Go right")
@@ -962,7 +962,7 @@ func TestTypedNoModel(t *testing.T) {
 	r.clock.advance(time.Minute)
 	r.posts()
 	r.reply("no idea, honestly", aliceDM, alice)
-	if p := r.posts(); len(p) != 1 || p[0] != "↑ Send /pick and a choice's number, or type the choice." {
+	if p := r.posts(); len(p) != 1 || p[0] != "↑ Type a choice's number, or what you'd do." {
 		t.Fatalf("a pointer to the question %q", p)
 	}
 	r.reply("the left one, I think", aliceDM, alice) // shares a word with one choice only
