@@ -209,35 +209,36 @@ answers come to it rather than the bot's model.
 - **At a choice:**
   - a choice's number, or its words (case and punctuation aside), picks
     it at once; so do words of 4 letters or more that start only one
-    choice or are found in only one, or text holding a choice's words;
+    choice or are found in only one. A message holding a choice's words
+    and more goes to the model, as the rest may say no to it;
   - anything else goes to the bot's model (MCP sampling, charged to the
     chat) with the story's last 6 lines, the question and the numbered
     choices. The model is told to be generous with short forms and
     paraphrases but to read the whole message's meaning: a refusal or
     deferral ("nah", "not now", "tomorrow") of what a choice does means
-    the choice that doesn't do it now, if exactly one doesn't. It
-    answers `{"choice": N}`: the number it means, or 0 where the message
-    could mean more than one choice, or none. The engine reads the last
-    such object in the reply (code fences aside; an object inside
-    another only if no outer one has a choice), else the last standalone
-    number from 0 to the number of choices, skipping a repeated list of
-    the choices ("1. …" and "2. …" starting lines); a negative or
-    out-of-range number is no answer, and so is a reply cut off at
-    `max_tokens` with no whole JSON object. A number picks that choice.
-    If the model means none (0), the message gets "↑ Pick one of the
-    choices above, or type its number" (on Signal, "↑ Type a choice's
-    number, or what you'd do"), not the question again. Only if the
-    model can't say (an error, no answer within a minute, or none to
-    read) does the choice sharing the most words with the message pick
-    (not counting words like "the" or "is"); with none, or a tie, the
-    same pointer. A message typed while the model reads is let be. The
-    engine's log says of each reply only its length, how many numbers
-    it held, whether the JSON parsed, whether it was cut off, and
-    whether it picked, meant none or was unreadable (an error is
-    unreadable too): never its text or the message. The engine asks for
-    up to 300 tokens, for models that think first; the addon block's
-    `max_tokens` caps it, and too low a cap leaves such a model with no
-    answer (signalbot's log says "finish length").
+    the choice that doesn't do it now, if exactly one doesn't. It answers
+    `{"choice": N}`: the number it means, or 0 where the message could
+    mean more than one choice, or none. The engine reads the last such
+    object in the reply (code fences aside; an object inside another only
+    if no outer one has a choice), else the last standalone number from 0
+    to the number of choices, skipping a repeated list of the choices ("1.
+    …" and "2. …" starting lines); a negative or out-of-range number is no
+    answer, and so is a reply cut off at `max_tokens` with no whole JSON
+    object. A number picks that choice. If the model means none (0), the
+    message gets "↑ Pick one of the choices above, or type its number" (on
+    Signal, "↑ Type a choice's number, or what you'd do"), not the
+    question again. If the model can't say (an error, no answer within a
+    minute, or none to read), it is asked once more, and then the message
+    gets the same pointer. Words a message shares with a choice never pick
+    it on their own, as the message may say no to it. A message typed
+    while the model reads is let be. The engine's log says of each reply
+    only its length, how many numbers it held, whether the JSON parsed,
+    whether it was cut off, which try it was, and whether it picked, meant
+    none or was unreadable (an error is unreadable too): never its text or
+    the message. The engine asks for up to 300 tokens, for models that
+    think first; the addon block's `max_tokens` caps it, and too low a cap
+    leaves such a model with no answer (signalbot's log says "finish
+    length").
   - Where the question has buttons, the one picked shows "✓ Go left".
     Elsewhere, in a DM, nothing is posted: the player's own message
     stands for what they said, so the story's voices stay the story's;
@@ -254,8 +255,8 @@ answers come to it rather than the bot's model.
   `story.json`. Past `watch_max`, `/story`, `/resume` or `/continue`
   carries on and starts it again.
 - **Without `model`** in the addon block, only numbers and a choice's
-  words, or part of them, or the most words shared with one, pick; other
-  words get the pointer to the question.
+  words, or part of them, pick; other words get the pointer to the
+  question.
 
 ## Long waits
 

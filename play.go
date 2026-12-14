@@ -1082,11 +1082,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 			s.asks.Add(1)
 			go s.ask(c, p.Run, p.Step, slices.Clone(p.Said), plain(p.Ask), slices.Clone(p.Choices), text)
 		} else if !s.asking[c.Chat] {
-			if n := overlapPick(text, p.Choices); n > 0 {
-				s.typedLocked(c, p.Step, n)
-			} else {
-				s.hintLocked(c.Chat, p)
-			}
+			s.hintLocked(c.Chat, p) // no model to read it
 		}
 	}
 	if ch.Play == p && p.Open { // its reminders, by the window renewed
@@ -1156,9 +1152,10 @@ func (s *server) storyLineLocked(p *play, ps *story.Passage, def string) string 
 }
 
 // plainPick is the choice text picks without the model, from 1: its
-// number, or its words or its reply's, case and punctuation aside; else the one choice
-// whose words start with or hold text's (of 4 letters or more), or whose
-// words text's hold; 0 if none, or several.
+// number, or its words or its reply's, case and punctuation aside; else the
+// one choice whose words start with or hold text's (of 4 letters or more);
+// 0 if none, or several. A message that holds a choice's words and more is
+// left to the model, as the rest of it may say no.
 func plainPick(text string, cs []story.Link) int {
 	if n, err := strconv.Atoi(strings.TrimSpace(text)); err == nil && n >= 1 && n <= len(cs) {
 		return n
@@ -1183,7 +1180,7 @@ func plainPick(text string, cs []story.Link) int {
 	found := 0
 	for i, c := range cs {
 		f := fold(c.Text)
-		if f != "" && (strings.Contains(" "+f+" ", " "+t+" ") || strings.HasPrefix(f, t) || strings.Contains(" "+t+" ", " "+f+" ")) {
+		if f != "" && (strings.Contains(" "+f+" ", " "+t+" ") || strings.HasPrefix(f, t)) {
 			if found != 0 {
 				return 0 // more than one: the model decides
 			}
@@ -1203,41 +1200,6 @@ func (s *server) hintLocked(chat string, p *play) {
 	}
 	s.queue(addon.Op{Op: "post", Chat: chat, Text: text})
 }
-
-// overlapPick is the one choice that shares the most of text's words, not
-// counting the few that say nothing; 0 if none shares any, or it's a tie.
-func overlapPick(text string, cs []story.Link) int {
-	mine := map[string]bool{}
-	for _, w := range strings.Fields(fold(text)) {
-		if !filler[w] {
-			mine[w] = true
-		}
-	}
-	best, bestN, tie := 0, 0, false
-	for i, c := range cs {
-		n, seen := 0, map[string]bool{}
-		for _, w := range strings.Fields(fold(c.Text)) {
-			if mine[w] && !seen[w] {
-				seen[w] = true
-				n++
-			}
-		}
-		switch {
-		case n > bestN:
-			best, bestN, tie = i+1, n, false
-		case n == bestN && n > 0:
-			tie = true
-		}
-	}
-	if bestN == 0 || tie {
-		return 0
-	}
-	return best
-}
-
-// filler are words too common to tell choices apart.
-var filler = map[string]bool{"a": true, "an": true, "the": true, "i": true, "to": true, "of": true, "and": true,
-	"or": true, "is": true, "it": true, "that": true, "this": true, "in": true, "on": true, "be": true, "s": true}
 
 // maxSaid is how many of the last lines sent the model reading a typed
 // answer sees.
@@ -1434,8 +1396,8 @@ func standaloneInts(s string) []standaloneInt {
 // ask has the model read text, typed at choice step of run asked by
 // question, and picks the choice it means. If the model means none, the
 // reader is pointed to the question; if it can't say (an error, no answer
-// in time, or none readable), the choice sharing the most words picks, else
-// the same pointer.
+// in time, or none readable), it is asked again, up to askTries times, and
+// then the reader is pointed to the question too.
 func (s *server) ask(c *addon.Context, run, step int, said []string, question string, choices []story.Link, text string) {
 	defer s.asks.Done()
 	var b strings.Builder
@@ -1454,26 +1416,9 @@ func (s *server) ask(c *addon.Context, run, step int, said []string, question st
 		MaxTokens:    askTokens,
 		Temperature:  &zero,
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), askTimeout)
-	res, err := s.srv.Sample(ctx, c.Chat, req)
-	cancel()
 	var rd reading
-	if err != nil {
-		s.log.Printf("the model couldn't read a typed answer: %v (signalbot's log says why: \"a model request\")", err)
-		s.log.Printf("the model read a typed answer: no reply: unreadable")
-	} else {
-		cut := res.StopReason == "maxTokens"
-		rd = readReply(res.Content.Text, len(choices), cut)
-		outcome := "unreadable"
-		switch {
-		case rd.Readable && rd.Choice > 0:
-			outcome = "picked"
-		case rd.Readable:
-			outcome = "none"
-		}
-		// Counts only: the reply may quote the reader's message.
-		s.log.Printf("the model read a typed answer: characters %d, integers %d, JSON %v, cut off %v: %s",
-			utf8.RuneCountInString(res.Content.Text), rd.Ints, rd.JSON, cut, outcome)
+	for try := 1; try <= askTries && !rd.Readable; try++ {
+		rd = s.askOnce(c.Chat, req, len(choices), try)
 	}
 	s.mu.Lock()
 	delete(s.asking, c.Chat)
@@ -1482,17 +1427,44 @@ func (s *server) ask(c *addon.Context, run, step int, said []string, question st
 		s.mu.Unlock()
 		return // chosen meanwhile, stopped, or another play
 	}
-	n := rd.Choice
-	if !rd.Readable {
-		n = overlapPick(text, choices) // the model couldn't say: the words may still
-	}
-	if n >= 1 && n <= len(choices) {
+	if n := rd.Choice; rd.Readable && n >= 1 && n <= len(choices) {
 		s.typedLocked(c, step, n)
 	} else {
 		s.hintLocked(c.Chat, ch.Play)
 	}
 	s.mu.Unlock()
 	s.save()
+}
+
+// askTries is how many times the model is asked to read a typed answer
+// before the reader is pointed to the question: a reply it can't read, or
+// none, is asked for again; an answer, 0 included, is not.
+const askTries = 2
+
+// askOnce sends req, the model's reading of a typed answer at a choice of
+// n options, and reads its reply; try is which time it is asked. The log
+// gets counts only, as the reply may quote the reader's message.
+func (s *server) askOnce(chat string, req addon.SampleRequest, n, try int) reading {
+	ctx, cancel := context.WithTimeout(context.Background(), askTimeout)
+	res, err := s.srv.Sample(ctx, chat, req)
+	cancel()
+	if err != nil {
+		s.log.Printf("the model couldn't read a typed answer: %v (signalbot's log says why: \"a model request\")", err)
+		s.log.Printf("the model read a typed answer (try %d): no reply: unreadable", try)
+		return reading{}
+	}
+	cut := res.StopReason == "maxTokens"
+	rd := readReply(res.Content.Text, n, cut)
+	outcome := "unreadable"
+	switch {
+	case rd.Readable && rd.Choice > 0:
+		outcome = "picked"
+	case rd.Readable:
+		outcome = "none"
+	}
+	s.log.Printf("the model read a typed answer (try %d): characters %d, integers %d, JSON %v, cut off %v: %s",
+		try, utf8.RuneCountInString(res.Content.Text), rd.Ints, rd.JSON, cut, outcome)
+	return rd
 }
 
 // typedLocked picks choice n of step for a typed answer, or says why it

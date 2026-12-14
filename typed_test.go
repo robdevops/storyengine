@@ -2,6 +2,7 @@ package main
 
 import (
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -76,8 +77,14 @@ func TestAskPrompt(t *testing.T) {
 // in Alice's DM, without buttons.
 func askRig(t *testing.T, answer string) *rig {
 	t.Helper()
+	return askRigFunc(t, func(string) string { return answer })
+}
+
+// askRigFunc is askRig with model answering each reading.
+func askRigFunc(t *testing.T, model func(string) string) *rig {
+	t.Helper()
 	r := newRig(t, nil)
-	r.model = func(string) string { return answer }
+	r.model = model
 	r.restart(nil)
 	r.story("test", aliceDM, alice, false)
 	r.clock.advance(time.Minute)
@@ -141,16 +148,55 @@ func TestAskZero(t *testing.T) {
 }
 
 // TestAskFails: where the model can't say, by an error or a reply with
-// nothing to read, the choice sharing the message's words picks.
+// nothing to read, it is asked once more, then the reader is pointed to
+// the question, even where the message shares words with a choice.
 func TestAskFails(t *testing.T) {
 	for name, answer := range map[string]string{"error": modelFails, "no number": "Alice can't tell", "out of range": `{"choice": 7}`} {
 		t.Run(name, func(t *testing.T) {
-			r := askRig(t, answer)
+			var mu sync.Mutex
+			asked := 0
+			r := askRigFunc(t, func(string) string {
+				mu.Lock()
+				defer mu.Unlock()
+				asked++
+				return answer
+			})
 			r.reply("left? hmm", aliceDM, alice)
-			r.waitPassage(aliceDM, "Left")
 			r.waitAsked(aliceDM)
+			r.waitPosts("↑ Type a choice's number, or what you'd do.")
+			mu.Lock()
+			n := asked
+			mu.Unlock()
+			if n != askTries {
+				t.Errorf("the model was asked %d times, want %d", n, askTries)
+			}
+			r.s.mu.Lock()
+			p := r.s.chats[aliceDM].Play
+			passage, open := p.Passage, p.Open
+			r.s.mu.Unlock()
+			if passage != "Start" || !open {
+				t.Fatalf("at %q, open %v: a choice was picked", passage, open)
+			}
 		})
 	}
+}
+
+// TestAskAgain: a reply the engine can't read is asked for again, and the
+// second answer picks.
+func TestAskAgain(t *testing.T) {
+	var mu sync.Mutex
+	asked := 0
+	r := askRigFunc(t, func(string) string {
+		mu.Lock()
+		defer mu.Unlock()
+		if asked++; asked == 1 {
+			return modelFails
+		}
+		return `{"choice": 2}`
+	})
+	r.reply("whichever Bob would take", aliceDM, alice)
+	r.waitPassage(aliceDM, "Right")
+	r.waitAsked(aliceDM)
 }
 
 // TestAskLog: the log says how the model's reply was read, in counts,
@@ -160,13 +206,13 @@ func TestAskLog(t *testing.T) {
 		name, answer, typed, line string
 	}{
 		{"picked", "Bob would wait for Alice, I think. {\"choice\": 2}", "not today, Alice says",
-			"the model read a typed answer: characters 48, integers 1, JSON true, cut off false: picked"},
+			"the model read a typed answer (try 1): characters 48, integers 1, JSON true, cut off false: picked"},
 		{"none", "Alice and Bob are both unclear. {\"choice\": 0}", "what about Bob",
-			"the model read a typed answer: characters 45, integers 1, JSON true, cut off false: none"},
+			"the model read a typed answer (try 1): characters 45, integers 1, JSON true, cut off false: none"},
 		{"unreadable", "Bob would ask Alice again", "hmm, Alice wonders",
-			"the model read a typed answer: characters 25, integers 0, JSON false, cut off false: unreadable"},
+			"the model read a typed answer (try 2): characters 25, integers 0, JSON false, cut off false: unreadable"},
 		{"error", modelFails, "hmm, Alice wonders",
-			"the model read a typed answer: no reply: unreadable"},
+			"the model read a typed answer (try 2): no reply: unreadable"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := askRig(t, c.answer)

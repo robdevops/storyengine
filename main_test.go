@@ -979,8 +979,9 @@ func TestTyped(t *testing.T) {
 	}
 }
 
-// TestTypedNoModel: where the bot offers no model, words that share none
-// with a choice point to the question at once; a word of one picks it.
+// TestTypedNoModel: where the bot offers no model, words that aren't part
+// of one choice point to the question at once, even where they share a
+// word with one (they may say no to it); a word of one choice picks it.
 func TestTypedNoModel(t *testing.T) {
 	r := newRig(t, nil)
 	r.story("test", aliceDM, alice, false)
@@ -990,7 +991,11 @@ func TestTypedNoModel(t *testing.T) {
 	if p := r.posts(); len(p) != 1 || p[0] != "↑ Type a choice's number, or what you'd do." {
 		t.Fatalf("a pointer to the question %q", p)
 	}
-	r.reply("the left one, I think", aliceDM, alice) // shares a word with one choice only
+	r.reply("not left, I think", aliceDM, alice) // shares a word with one choice, but says no
+	if p := r.posts(); len(p) != 1 || p[0] != "↑ Type a choice's number, or what you'd do." {
+		t.Fatalf("a no to a choice %q", p)
+	}
+	r.reply("left", aliceDM, alice) // a word of one choice only
 	r.waitPassage(aliceDM, "Left")
 	if p := r.posts(); len(p) != 0 { // the player's own words say what they chose
 		t.Fatalf("by its words %q", p)
@@ -1365,14 +1370,14 @@ func TestListButtons(t *testing.T) {
 	}
 }
 
-// TestPlainPick: a number, the words, their start, words within one, or
-// the choice's words within the text pick it at once; several, or too
-// little, leave it to the model.
+// TestPlainPick: a number, the words, their start, or words within one
+// pick it at once; several, too little, or the choice's words with more
+// (which may say no to it), leave it to the model.
 func TestPlainPick(t *testing.T) {
 	cs := []story.Link{{Text: "Open the hatch. Carefully."}, {Text: `"Which hatch"?`}, {Text: "Open, what?"}}
 	for text, want := range map[string]int{
 		"2": 2, "which hatch": 2, "Open the hatch": 1, "the hatch carefully": 1, "carefully": 1,
-		"I said which hatch": 2, "open what": 3, "Open": 0, "op": 0, "hatch": 0, "carefull": 0, "the": 0, "nothing like it": 0, "4": 0,
+		"I said which hatch": 0, "not the hatch carefully": 0, "open what": 3, "Open": 0, "op": 0, "hatch": 0, "carefull": 0, "the": 0, "nothing like it": 0, "4": 0,
 	} {
 		if got := plainPick(text, cs); got != want {
 			t.Errorf("%q: %d, want %d", text, got, want)
@@ -1409,19 +1414,6 @@ func TestTypedButtons(t *testing.T) {
 	for _, o := range ops {
 		if strings.HasPrefix(o.Text, "➜") {
 			t.Errorf("the choice said in the chat %+v", o)
-		}
-	}
-}
-
-// TestOverlapPick: the choice sharing the most words picks; none, or a
-// tie, leaves it.
-func TestOverlapPick(t *testing.T) {
-	cs := []story.Link{{Text: "Where is the key?"}, {Text: "What time is it?"}}
-	for text, want := range map[string]int{
-		"key": 1, "where's that key": 1, "what time is it where you are": 2, "where what": 0, "time now": 2, "hello": 0, "the": 0, "is it the key": 1,
-	} {
-		if got := overlapPick(text, cs); got != want {
-			t.Errorf("%q: %d, want %d", text, got, want)
 		}
 	}
 }
