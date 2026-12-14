@@ -231,8 +231,9 @@ func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark, be
 // storyCommand is /story: with no story on, the list; else it resumes
 // the one on. /story <id> starts a story, /story stop ends the one on,
 // /story restart starts it again, /story rewind goes back to the last
-// checkpoint reached, /story rewind <label> to the one so labelled, and
-// /story language <code> sets the language a story in several starts in.
+// checkpoint reached, and /story rewind <label> to the one so labelled. A
+// story is named by its id or its title, a language code after the title
+// starting it in that language, and setting the chat's.
 func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawMessage) (addon.Result, error) {
 	arg, err := commandArgs(raw)
 	if err != nil {
@@ -241,7 +242,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	if !fromChat(c) {
 		return addon.Text("/story works in a chat."), nil
 	}
-	arg = strings.ToLower(arg)
+	name, arg := arg, strings.ToLower(arg) // name keeps its case for a title
 	if arg == "list" {
 		return s.listResult(c, ""), nil
 	}
@@ -290,12 +291,6 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		s.mu.Unlock()
 		s.save()
 		return s.renew(watch, addon.Text(text)), nil
-	case arg == "language" || strings.HasPrefix(arg, "language "):
-		text := s.langLocked(c.Chat, ch, strings.TrimSpace(strings.TrimPrefix(arg, "language")))
-		watch := s.watchLocked(c.Chat)
-		s.mu.Unlock()
-		s.save()
-		return s.renew(watch, addon.Text(text)), nil
 	case arg == "fast" || arg == "normal" || arg == "slow":
 		text := s.paceLocked(c.Chat, ch, arg == "fast")
 		watch := s.watchLocked(c.Chat)
@@ -303,16 +298,26 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		s.save()
 		return s.renew(watch, addon.Text(text)), nil
 	case arg != "":
-		if s.stories[arg] == nil {
+		id, code, why := s.resolveLocked(ch, name)
+		if id == "" && why == "" {
 			s.mu.Unlock()
-			return s.listResult(c, "There's no story called "+clamp(arg, 40)+". "), nil
+			return s.listResult(c, "There's no story called "+clamp(unquote(name), 40)+". "), nil
 		}
-		if ch.Play == nil || ch.Play.Story != arg {
-			verb = "Starting"
-		}
-		if why := s.openLocked(c, ch, arg); why != "" {
+		if why != "" {
 			s.mu.Unlock()
 			return addon.Text(why), nil
+		}
+		if ch.Play == nil || ch.Play.Story != id {
+			verb = "Starting"
+		}
+		if why := s.openLocked(c, ch, id); why != "" {
+			s.mu.Unlock()
+			return addon.Text(why), nil
+		}
+		if code != "" && code != ch.Lang {
+			ch.Lang = code
+			s.relistLocked(c.Chat, ch)
+			s.log.Printf("chat language set")
 		}
 	}
 	p := ch.Play
@@ -1558,25 +1563,6 @@ func (s *server) langPress(c *addon.Context, kind, rest string) addon.Result {
 	s.mu.Unlock()
 	s.save()
 	return s.renew(watch, addon.Result{})
-}
-
-// langLocked is /story language with code: the chat's language set to
-// it, the latest list's flag showing it, if some story is in it; else
-// the languages there are. It is the answer. s.mu is held.
-func (s *server) langLocked(chat string, ch *chat, code string) string {
-	es := s.entriesLocked()
-	codes := codesOf(es)
-	if len(codes) == 0 {
-		return "No story is in more than one language."
-	}
-	l, ok := findLang(code)
-	if !ok || !slices.Contains(codes, l.code) {
-		return s.langLineLocked(chat, es)
-	}
-	ch.Lang = l.code
-	s.relistLocked(chat, ch)
-	s.log.Printf("chat language set")
-	return "Language: " + langLabel(l.code) + ". Stories start in it from now on."
 }
 
 // chooseLocked picks choice n (from 1) for c's chat: from a press of step,

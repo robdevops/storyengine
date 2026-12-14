@@ -14,6 +14,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/robdevops/signalbot/addon"
 	"github.com/robdevops/storyengine/internal/state"
@@ -298,6 +300,7 @@ type entry struct {
 	label string   // its button's label
 	ids   []string // its stories in id order: one, or the variants
 	codes []string // the variants' languages, as ids; nil for one story
+	alone bool     // one story whose title another has, labelled with its id
 }
 
 // entriesLocked is the story list, by each entry's first id. Stories with
@@ -363,7 +366,7 @@ func (s *server) entriesLocked() []entry {
 		if alone[id] {
 			label = labelWithID(title, id)
 		}
-		out = append(out, entry{title: title, label: label, ids: []string{id}})
+		out = append(out, entry{title: title, label: label, ids: []string{id}, alone: alone[id]})
 	}
 	return out
 }
@@ -412,6 +415,117 @@ func codesOf(es []entry) []string {
 	return slices.Compact(out)
 }
 
+// quotes are the marks a story's name may be typed between, a phone's
+// curly ones and guillemets among them.
+const quotes = "\"“”„«»‘’"
+
+// unquote is s without a pair of quotes around it.
+func unquote(s string) string {
+	r := []rune(s)
+	if len(r) >= 2 && strings.ContainsRune(quotes, r[0]) && strings.ContainsRune(quotes, r[len(r)-1]) {
+		return strings.TrimSpace(string(r[1 : len(r)-1]))
+	}
+	return s
+}
+
+// splitQuoted is arg as a quoted name and the word after it, if it is
+// one; else "" and "".
+func splitQuoted(arg string) (name, word string) {
+	first, n := utf8.DecodeRuneInString(arg)
+	j := strings.LastIndexFunc(arg, func(r rune) bool { return strings.ContainsRune(quotes, r) })
+	if !strings.ContainsRune(quotes, first) || j < n {
+		return "", ""
+	}
+	_, m := utf8.DecodeRuneInString(arg[j:])
+	if word = strings.TrimSpace(arg[j+m:]); strings.ContainsFunc(word, unicode.IsSpace) {
+		return "", ""
+	}
+	return strings.TrimSpace(arg[n:j]), word
+}
+
+// lastWord is arg split before its last word; "" and "" if it is one.
+func lastWord(arg string) (rest, word string) {
+	i := strings.LastIndexFunc(arg, unicode.IsSpace)
+	if i <= 0 {
+		return "", ""
+	}
+	_, n := utf8.DecodeRuneInString(arg[i:])
+	return strings.TrimSpace(arg[:i]), arg[i+n:]
+}
+
+// resolveLocked is the story /story arg names, for ch: one by its id; or
+// by its title, in any case and spacing, perhaps quoted, with a language
+// code after it, outside the quotes, else the one on or in ch's
+// language; or by its list name "Title (id)". code is the language
+// named, and why is why arg names none it can start; id and why are both
+// "" if arg names no story. s.mu is held.
+func (s *server) resolveLocked(ch *chat, arg string) (id, code, why string) {
+	name := unquote(arg)
+	if id := strings.ToLower(name); s.stories[id] != nil {
+		return id, "", ""
+	}
+	es := s.entriesLocked()
+	var found []entry
+	if title, word := splitQuoted(arg); word != "" {
+		if l, ok := findLang(word); ok {
+			found, code = titled(es, title), l.code
+		}
+		if len(found) == 0 {
+			found, code = titled(es, name), ""
+		}
+	} else if found = titled(es, name); len(found) == 0 {
+		if title, word := lastWord(arg); word != "" {
+			if l, ok := findLang(word); ok {
+				found, code = titled(es, unquote(title)), l.code
+			}
+		}
+	}
+	if len(found) == 0 {
+		for _, e := range es {
+			tail := " (" + e.ids[0] + ")"
+			if n := len(name) - len(tail); e.alone && n > 0 && strings.EqualFold(name[n:], tail) && fold(name[:n]) == fold(e.title) {
+				return e.ids[0], "", ""
+			}
+		}
+		return "", "", ""
+	}
+	g := slices.IndexFunc(found, func(e entry) bool { return e.codes != nil })
+	switch {
+	case g >= 0 && code == "":
+		if ch.Play != nil && slices.Contains(found[g].ids, ch.Play.Story) {
+			return ch.Play.Story, "", ""
+		}
+		return variantOf(ch, found[g]), "", ""
+	case g >= 0:
+		e := found[g]
+		if i := slices.Index(e.codes, code); i >= 0 {
+			return e.ids[i], code, ""
+		}
+		return "", "", e.title + " is in: " + strings.Join(slices.Sorted(slices.Values(e.codes)), ", ") + "."
+	case len(found) > 1:
+		var ids []string
+		for _, e := range found {
+			ids = append(ids, "/story "+e.ids[0])
+		}
+		return "", "", fmt.Sprintf("%d stories have that title: %s", len(found), strings.Join(ids, " · "))
+	}
+	if c, _ := langOf(found[0].ids[0]); code != "" && c != code {
+		return "", "", found[0].title + " is in one language only."
+	}
+	return found[0].ids[0], "", ""
+}
+
+// titled is the entries of es with title name, in any case and spacing.
+func titled(es []entry, name string) []entry {
+	var out []entry
+	for _, e := range es {
+		if f := fold(name); f != "" && fold(e.title) == f {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
 // listRows is the list's buttons, one row for each entry of es: its
 // title, which starts it, and for a story in several languages, the flag
 // of the one it starts, which opens list n's language menu.
@@ -447,9 +561,9 @@ func langMenu(ch *chat, n int, e entry) [][]addon.Button {
 
 // listResult is the stories there are, after lead: where c's chat shows
 // buttons, and there are at most 25, a button for each, by its title,
-// that starts it; else each with its /story command. A list with a story
-// in several languages is a post of its own, so its flag can open its
-// language menu in place, and the answer is lead alone.
+// that starts it; else storyList. A list with a story in several
+// languages is a post of its own, so its flag can open its language menu
+// in place, and the answer is lead alone.
 func (s *server) listResult(c *addon.Context, lead string) addon.Result {
 	s.mu.Lock()
 	es := s.entriesLocked()
@@ -482,7 +596,7 @@ func (s *server) listResult(c *addon.Context, lead string) addon.Result {
 	}
 	s.mu.Unlock()
 	if rows == nil {
-		return addon.Text(lead + s.storyList(c.Chat))
+		return addon.Text(lead + s.storyList())
 	}
 	r := addon.Text(lead + listText)
 	r.Meta = &addon.ResultMeta{Buttons: rows, OnPress: pressTool}
@@ -525,9 +639,9 @@ func packRows(rows *[][]addon.Button) bool {
 	return true
 }
 
-// storyList is /story's answer with no story on: the stories there are,
-// and, if any is in several languages, chat's language and the others.
-func (s *server) storyList(chat string) string {
+// storyList is /story's answer with no story on: a line for each story,
+// a story in several languages with its codes, and how to start one.
+func (s *server) storyList() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.stories) == 0 {
@@ -537,36 +651,25 @@ func (s *server) storyList(chat string) string {
 	var b strings.Builder
 	b.WriteString("📚 Stories:")
 	for _, e := range es {
-		b.WriteString("\n")
-		for _, id := range e.ids {
-			fmt.Fprintf(&b, "/story %s · ", id)
+		fmt.Fprintf(&b, "\n%s", listName(e))
+		if e.codes != nil {
+			fmt.Fprintf(&b, " (%s)", strings.Join(slices.Sorted(slices.Values(e.codes)), ", "))
 		}
-		b.WriteString(e.title)
 	}
+	b.WriteString("\n\nTo start, type:\n/story \"name\"")
 	if codesOf(es) != nil {
-		fmt.Fprintf(&b, "\n%s", s.langLineLocked(chat, es))
+		b.WriteString(" [language]")
 	}
 	return b.String()
 }
 
-// langLineLocked is the language chat's stories in es start in: its own
-// if some story is in it, else English if one is, else the first's
-// language; and the /story language command for es's languages. s.mu is
-// held.
-func (s *server) langLineLocked(chat string, es []entry) string {
-	ch, codes := s.chats[chat], codesOf(es)
-	code := "en"
-	if ch != nil && slices.Contains(codes, ch.Lang) {
-		code = ch.Lang
-	} else if !slices.Contains(codes, code) {
-		for _, e := range es {
-			if e.codes != nil {
-				code, _ = langOf(variantOf(ch, e))
-				break
-			}
-		}
+// listName is e's name in the list without buttons: its title, or its
+// id if it has none; one alone with a shared title, "Title (id)".
+func listName(e entry) string {
+	if e.alone {
+		return e.title + " (" + e.ids[0] + ")"
 	}
-	return fmt.Sprintf("Language: %s · /story language %s", langLabel(code), strings.Join(codes, ", "))
+	return cmp.Or(e.title, e.ids[0])
 }
 
 // tools are the engine's tools, all for the bot alone: none is offered to

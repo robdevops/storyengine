@@ -11,6 +11,9 @@ import (
 	"github.com/robdevops/signalbot/addon"
 )
 
+// bobChat is Bob's DM with the bot.
+const bobChat = "c_bob"
+
 // The variants of the language tests' story, by id: one title, a line in
 // each language.
 var taleVariants = map[string]string{
@@ -237,62 +240,118 @@ func TestLangAlone(t *testing.T) {
 	}
 }
 
-// TestLangSignal: with no buttons, a line for the group with each
-// variant's command, and the chat's language; /story language sets it,
-// updating the latest list's flag, and a story on keeps its own.
+// TestLangSignal: with no buttons, a line for each story, a story in
+// several languages with its codes, and how to start one; [language]
+// only with such a story.
 func TestLangSignal(t *testing.T) {
 	r := newRig(t, nil)
 	r.writeTales("tale_en", "tale_de", "tale.fr")
-	got := words(r.story("", aliceDM, alice, false))
-	for _, want := range []string{
-		"\n/story tale.fr · /story tale_de · /story tale_en · Alice and Bob\n/story test · Test Run\n",
-		"\nLanguage: 🇬🇧 English · /story language de, en, fr",
-	} {
-		if !strings.Contains(got+"\n", want) {
-			t.Errorf("no %q in %q", want, got)
-		}
-	}
-	for _, code := range []string{"", "xx", "ja"} {
-		if got := words(r.story("language "+code, aliceDM, alice, false)); got != "Language: 🇬🇧 English · /story language de, en, fr" {
-			t.Errorf("language %q: %q", code, got)
-		}
-	}
-	list := r.listPost(group, bob)
-	if got := words(r.story("language DE", group, bob, true)); got != "Language: 🇩🇪 Deutsch. Stories start in it from now on." {
-		t.Errorf("set: %q", got)
-	}
-	if b := r.buttonsOp(list.ID); b.Text != listText || b.Buttons[0][1].Label != "🇩🇪" {
-		t.Errorf("flag %+v", b)
-	}
-
-	r.story("tale_en", aliceDM, alice, false)
-	r.story("language de", aliceDM, alice, false)
-	if p := r.chatState(aliceDM).Play; p == nil || p.Story != "tale_en" {
-		t.Errorf("the story on %+v", p)
-	}
-	if got := words(r.story("", aliceDM, alice, false)); got != "Resuming 📖 Alice and Bob" {
-		t.Errorf("resume %q", got)
-	}
-	r.story("stop", aliceDM, alice, false)
-	if got := words(r.story("", aliceDM, alice, false)); !strings.Contains(got, "Language: 🇩🇪 Deutsch ·") {
+	want := "📚 Stories:\nAlice and Bob (de, en, fr)\nTest Run\n\nTo start, type:\n/story \"name\" [language]"
+	if got := words(r.story("", aliceDM, alice, false)); got != want {
 		t.Errorf("list %q", got)
-	}
-	r.story("tale.fr", aliceDM, alice, false)
-	if p := r.chatState(aliceDM).Play; p == nil || p.Story != "tale.fr" {
-		t.Errorf("by id %+v", p)
-	}
-	if got := words(r.story("tale_xx", aliceDM, alice, true)); got != "There's no story called tale_xx." {
-		t.Errorf("no such story %q", got)
 	}
 
 	r = newRig(t, nil)
-	if got := words(r.story("language de", aliceDM, alice, false)); got != "No story is in more than one language." {
-		t.Errorf("no groups %q", got)
+	r.writeTales("tale_en", "tale")
+	want = "📚 Stories:\nAlice and Bob (tale)\nAlice and Bob (tale_en)\nTest Run\n\nTo start, type:\n/story \"name\""
+	if got := words(r.story("", aliceDM, alice, false)); got != want {
+		t.Errorf("no group %q", got)
+	}
+	if got := words(r.story("alice AND bob (TALE_EN)", aliceDM, alice, false)); got != "Starting 📖 Alice and Bob" || r.chatState(aliceDM).Play.Story != "tale_en" {
+		t.Errorf("by list name %q", got)
+	}
+	if got := words(r.story(`"Alice and Bob"`, bobChat, bob, false)); got != "2 stories have that title: /story tale · /story tale_en" {
+		t.Errorf("two with a title %q", got)
+	}
+}
+
+// TestLangTitle: /story starts a story by its title, quoted or not, in
+// any case and spacing; a language code after it starts that variant and
+// sets the chat's language; else the chat's language, or English.
+func TestLangTitle(t *testing.T) {
+	r := newRig(t, nil)
+	r.writeTales("tale_en", "tale_de", "tale.fr")
+	started := func(chat, want string) {
+		t.Helper()
+		if p := r.chatState(chat).Play; p == nil || p.Story != want {
+			t.Fatalf("started %+v, want %s", p, want)
+		}
+	}
+	if got := words(r.story("alice  and BOB", aliceDM, alice, false)); got != "Starting 📖 Alice and Bob" {
+		t.Errorf("unquoted %q", got)
+	}
+	started(aliceDM, "tale_en")
+	if got := words(r.story(`"alice and bob"`, aliceDM, alice, false)); got != "Resuming 📖 Alice and Bob" {
+		t.Errorf("the one on %q", got)
+	}
+
+	list := r.listPost(group, bob)
+	if got := words(r.story(`"Alice and Bob" DE`, group, bob, true)); got != "Starting 📖 Alice and Bob" {
+		t.Errorf("in German %q", got)
+	}
+	started(group, "tale_de")
+	if st := r.chatState(group); st.Lang != "de" {
+		t.Errorf("language %q", st.Lang)
+	}
+	var flag outboxOp
+	for _, op := range r.ops() {
+		if op.Op == "buttons" {
+			flag = op
+		}
+	}
+	if flag.Post != list.ID || flag.Buttons[0][1].Label != "🇩🇪" {
+		t.Errorf("flag %+v", flag)
+	}
+	if !strings.Contains(r.logs.String(), "chat language set") || strings.Contains(r.logs.String(), "Alice") {
+		t.Errorf("log:\n%s", r.logs.String())
+	}
+	r.story("stop", group, bob, false)
+	r.story("Alice and Bob", group, bob, false)
+	started(group, "tale_de")
+
+	for _, arg := range []string{"“Alice and Bob” fr", "„Alice and Bob“ fr", "«Alice and Bob» fr", "‘Alice and Bob’ fr"} {
+		r.story("stop", bobChat, bob, false)
+		if got := words(r.story(arg, bobChat, bob, false)); got != "Starting 📖 Alice and Bob" {
+			t.Errorf("%s: %q", arg, got)
+		}
+		started(bobChat, "tale.fr")
+	}
+
+	for arg, want := range map[string]string{
+		`"Alice and Bob" ja`: "Alice and Bob is in: de, en, fr.",
+		"Test Run de":        "Test Run is in one language only.",
+	} {
+		if got := words(r.story(arg, aliceDM, alice, false)); got != want {
+			t.Errorf("%s: %q", arg, got)
+		}
+	}
+	started(aliceDM, "tale_en")
+	for arg, want := range map[string]string{
+		`"Alice and Bob" xx`: "There's no story called \"Alice and Bob\" xx.",
+		`"Alice and Bob de"`: "There's no story called Alice and Bob de.",
+		"language de":        "There's no story called language de.",
+		"tale_xx":            "There's no story called tale_xx.",
+		"\"\"":               "There's no story called .",
+	} {
+		if got := words(r.story(arg, aliceDM, alice, true)); got != want {
+			t.Errorf("%s: %q", arg, got)
+		}
+	}
+	if got := words(r.story("language de", bobChat, bob, false)); !strings.HasPrefix(got, "There's no story called language de. 📚 Stories:\n") {
+		t.Errorf("the list after %q", got)
+	}
+
+	r.story("TALE.FR", aliceDM, alice, false)
+	started(aliceDM, "tale.fr")
+	r.story(`"tale_de"`, aliceDM, alice, false)
+	started(aliceDM, "tale_de")
+	if st := r.chatState(aliceDM); st.Lang != "" {
+		t.Errorf("by id, language %q", st.Lang)
 	}
 }
 
 // TestLangEdges: a language's own code wins over its alias; 8 languages
-// pack into rows; with no English, the line shows the language started;
+// pack into rows; with no English, the list shows the codes there are;
 // a story ending in a code with no other in its language is alone.
 func TestLangEdges(t *testing.T) {
 	r := newRig(t, nil)
@@ -306,7 +365,11 @@ func TestLangEdges(t *testing.T) {
 	if !reflect.DeepEqual(list.Buttons, want) {
 		t.Fatalf("zh and cn %+v", list.Buttons)
 	}
-	r.story("language cn", aliceDM, alice, true)
+	r.story("Alice and Bob cn", aliceDM, alice, true)
+	if p := r.chatState(aliceDM).Play; p == nil || p.Story != "tale_zh" {
+		t.Errorf("by title %+v", p)
+	}
+	r.story("stop", aliceDM, alice, true)
 	r.ops()
 	r.press("g:tale_en", aliceDM, alice)
 	if p := r.chatState(aliceDM).Play; p == nil || p.Story != "tale_zh" {
@@ -333,7 +396,7 @@ func TestLangEdges(t *testing.T) {
 
 	r = newRig(t, nil)
 	r.writeTales("tale_de", "tale.fr")
-	if got := words(r.story("", aliceDM, alice, false)); !strings.HasSuffix(got, "\nLanguage: 🇫🇷 Français · /story language de, fr") {
+	if got := words(r.story("", aliceDM, alice, false)); !strings.Contains(got, "\nAlice and Bob (de, fr)\n") {
 		t.Errorf("no English %q", got)
 	}
 
@@ -345,5 +408,40 @@ func TestLangEdges(t *testing.T) {
 	}
 	if ops := r.ops(); len(ops) != 0 {
 		t.Errorf("ops %+v", ops)
+	}
+}
+
+// TestLangTitleCode: a title ending in a word that is a code is matched
+// whole, unless the code is outside quotes; a word after the quotes that
+// is no code is part of the name; a title names the variant on, not the
+// chat language's.
+func TestLangTitleCode(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "bobde", ":: StoryTitle\nAlice and Bob de\n\n:: Start\nBob waves.\n")
+	writeStory(t, filepath.Join(r.dir, "stories"), "two", ":: StoryTitle\n\"Alice\" Two\n\n:: Start\nBob waves.\n")
+	r.writeTales("tale_en", "tale_de")
+	for arg, want := range map[string]string{
+		"Alice and Bob de":   "bobde",
+		`"Alice and Bob de"`: "bobde",
+		`"Alice and Bob" de`: "tale_de",
+		"“Alice and Bob” de": "tale_de",
+		`"Alice" two`:        "two",
+	} {
+		r.story("stop", bobChat, bob, false)
+		if got := words(r.story(arg, bobChat, bob, false)); !strings.HasPrefix(got, "Starting 📖 ") {
+			t.Errorf("%s: %q", arg, got)
+		}
+		if p := r.chatState(bobChat).Play; p == nil || p.Story != want {
+			t.Errorf("%s: %+v, want %s", arg, p, want)
+		}
+	}
+
+	r.story("stop", aliceDM, alice, false)
+	r.story("tale_de", aliceDM, alice, false)
+	if got := words(r.story("alice and bob", aliceDM, alice, false)); got != "Resuming 📖 Alice and Bob" {
+		t.Errorf("the variant on %q", got)
+	}
+	if got := words(r.story(`"Alice and Bob" en`, aliceDM, alice, false)); got != "Starting 📖 Alice and Bob" || r.chatState(aliceDM).Play.Story != "tale_en" {
+		t.Errorf("another variant %q", got)
 	}
 }

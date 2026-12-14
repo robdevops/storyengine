@@ -256,7 +256,7 @@ func (r *rig) pressResult(data, chat, user string) toolResult {
 func TestPlayDM(t *testing.T) {
 	r := newRig(t, nil)
 	res := r.story("", aliceDM, alice, false)
-	if got := words(res); !strings.Contains(got, "/story test · Test Run") {
+	if got := words(res); !strings.Contains(got, "\nTest Run\n") {
 		t.Fatalf("list %q", got)
 	}
 	res = r.story("test", aliceDM, alice, false)

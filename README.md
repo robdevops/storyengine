@@ -8,26 +8,39 @@ reader picks what happens next.
 ```
 /story               list the stories, or carry on with the one you're in
 /resume, /continue   carry on with the story you're in
-/story relay         start a story (or carry on with it)
+/story relay         start a story by its id (or carry on with it)
+/story "name" [language]  start a story by its title, in a language it has
 /story rewind        go back to the last checkpoint, such as the start of a day
 /story rewind Day 2  go back to a checkpoint reached, by its label
 /story restart       start this story again
 /story fast          fast mode, once you've reached an ending (/story normal ends it)
-/story language de   start stories in several languages in German
 /story stop          stop the story (or /story cancel)
 /pick 2              choose option 2
 ```
 
 - **Starting:** on Telegram, Discord and Slack, `/story` shows the
-  stories as buttons; tap one to start it. `/story NAME` answers
+  stories as buttons; tap one to start it. `/story "The Relay Station"`
+  or `/story relay` answers
   "Starting 📖 Title"; `/story` with a story on picks it up again,
   "Resuming 📖 Title".
 - **Languages:** a story in several languages is one button, with the
   flag of the language it starts in beside it, 🇬🇧 for English unless
   you've picked another. Tap the flag for a menu of the languages, each
-  with its flag and name; tap one to pick it. On Signal, the list has a
-  `/story` command for each, and `/story language de` picks one. A story
-  already on keeps its language.
+  with its flag and name; tap one to pick it. On Signal, the list names
+  each story, with its languages:
+
+  ```
+  📚 Stories:
+  Alice and Bob (de, en, fr)
+  The Relay Station
+
+  To start, type:
+  /story "name" [language]
+  ```
+
+  `/story "Alice and Bob" de` starts it in German, and starts stories
+  in German from then on; without a language, in the one picked last,
+  else English. A story already on keeps its language.
 - **Choices:** on Telegram, Discord and Slack, the choices are buttons
   on the message that asks the question; after a tap, they stay, the
   choice made marked ✓. On Signal, that message lists the choices,

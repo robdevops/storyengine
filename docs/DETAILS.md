@@ -122,8 +122,19 @@ buttons on the message that asks the question.
 
 - **The story list:** `/story` with no story on, or `/story list`, shows
   each story as a button with its title, which starts it (up to 25,
-  packed into 5 rows; past that, and on Signal, a list of `/story`
-  commands).
+  packed into 5 rows; past that, and on Signal, a list of the titles,
+  then "To start, type:" and `/story "name" [language]`, ` [language]`
+  only if some story is in several).
+- **Starting by name:** `/story <name>` takes a story's id, else its
+  title in any case and spacing, in quotes or not (`"`, `“ ”`, `„`,
+  `« »`, `‘ ’`), else its list name "Title (id)". A language code after
+  the title, outside any quotes, starts that variant and sets the chat's
+  language; with none, the chat's language starts, else English, else
+  the first. A code the story lacks gets "Alice and Bob is in: de, en,
+  fr."; an unknown one is part of the name. A title two stories share
+  alone gets their `/story <id>` commands. A name that matches nothing
+  gets "There's no story called …" and the list. The story on is
+  resumed, not restarted, and so is a title's variant on, with no code.
 - **Languages:** stories with one title whose ids end in a language
   code, each a different one (FORMAT.md), are one entry: a button with
   the title, which starts the one in the chat's language, else the
@@ -135,13 +146,10 @@ buttons on the message that asks the question.
   and menu work; an older list's titles still start their stories.
   Another story with that title, with no language code or one already
   taken, is listed alone as "Title (id)"; `zh` is taken before its
-  alias `cn`. On Signal, the list has one
-  line for the entry, with each one's `/story` command, and a line
-  "Language: 🇬🇧 English · /story language de, en, fr", the language
-  stories start in.
-  `/story language <code>` sets the chat's language, and the latest
-  list's flag; an unknown code, or one no story has, gets that line.
-  A story already on keeps its language.
+  alias `cn`. On Signal, the list has one line for the entry, its title
+  and codes, "Alice and Bob (de, en, fr)"; `/story "Alice and Bob" de`
+  sets the chat's language, and the latest list's flag. A story already
+  on keeps its language.
 
 - **Labels:** each choice's text, or its number if a text is over 32
   characters or two are the same; the numbered choices are then listed
