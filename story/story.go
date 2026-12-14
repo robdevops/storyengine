@@ -35,6 +35,11 @@ type Story struct {
 	Passages map[string]*Passage // by name
 	Order    []string            // the passages' names in the file's order
 	Twice    []string            // names defined more than once: the last definition is kept
+	// Skipped and Notes are what a story converted from another format
+	// left out, as counts, without its text: Skipped what it couldn't
+	// play, which Check reports, Notes what the engine ignores by design.
+	Skipped []string
+	Notes   []string
 }
 
 // Passage is one passage: its name and its raw body.
@@ -50,6 +55,7 @@ var special = map[string]bool{
 	"StoryTitle": true, "StoryAuthor": true, "StorySubtitle": true, "StoryIncludes": true,
 	"StoryInit": true, "StoryMenu": true, "StorySettings": true, "StoryData": true,
 	"StoryBusy": true, "StoryWaiting": true, "StoryCheckpoints": true, "StoryEndings": true,
+	"StorySpeakers": true,
 }
 
 // maxPassages and maxBody bound what a story may hold, so a bad file
@@ -254,6 +260,27 @@ func (s *Story) Endings() []string {
 		}
 	}
 	return out
+}
+
+// Bracketed reports whether t is wholly in square brackets: the one it
+// opens with closes at its end, with something between. A link, "[[…]]",
+// is not, nor is "[Alice] and [Bob]".
+func Bracketed(t string) bool {
+	if len(t) <= 2 || t[0] != '[' || strings.HasPrefix(t, "[[") {
+		return false
+	}
+	depth := 0
+	for i := range len(t) {
+		switch t[i] {
+		case '[':
+			depth++
+		case ']':
+			if depth--; depth == 0 {
+				return i == len(t)-1
+			}
+		}
+	}
+	return false
 }
 
 // clip is s cut for a message.

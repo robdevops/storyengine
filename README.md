@@ -92,7 +92,8 @@ reader picks what happens next.
   wait runs past that, the story says so and pauses, and `/story` carries on from where it was.
 
 Stories are plain text files in [Twee](docs/FORMAT.md), the format of
-Twine 1 and Tweego, with delays and choices added. A short sample,
+Twine 1 and Tweego, with delays and choices added, or folders in a
+waypoints/categories JSON format. A short sample,
 [`stories/relay.twee`](stories/relay.twee), comes with it.
 
 ## Quick start
@@ -158,7 +159,23 @@ For a story in several languages, name each file after its language,
 `mystory_en.twee`, `mystory_de.twee` or `mystory.de.twee`, each with the
 same `StoryTitle`: the list shows them as one story.
 
-To check a story you wrote: `storyengine check mystory.twee`.
+A story in the waypoints/categories JSON format is a folder: copy the
+folder, with its `waypoints_XX.json` and `categories_XX.json` for each
+language, into the stories folder, for example `stories/garden/`. Each
+language is a story, `/story garden_en`, all listed as one, titled with
+the folder's name. Its add-on, for example `garden_en.add.twee`, goes in the
+folder, and can give it a title, endings, checkpoints and the speakers'
+names. Under systemd:
+
+```
+sudo cp -r garden /var/lib/private/signalbot/addons/story/stories/
+sudo chown -R --reference=/var/lib/private/signalbot /var/lib/private/signalbot/addons
+```
+
+`storyengine check stories/garden` checks each language.
+
+To check a story you wrote: `storyengine check mystory.twee`, or a
+folder story's folder.
 To add passages to a story without changing its file, such as its
 endings, put them in `mystory.add.twee` beside it.
 

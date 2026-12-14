@@ -23,6 +23,7 @@ type play struct {
 	Story   string        `json:"story"`
 	Passage string        `json:"passage"`
 	Vars    story.Vars    `json:"vars"`
+	Visits  story.Visits  `json:"visits,omitempty"`  // the times each passage has been entered
 	Lines   []string      `json:"lines,omitempty"`   // still to send, in order
 	Choices []story.Link  `json:"choices,omitempty"` // offered once the lines are sent
 	Open    bool          `json:"open,omitempty"`    // the choices are posted, waiting for a pick
@@ -54,12 +55,13 @@ type play struct {
 }
 
 // mark is a checkpoint reached: the story, the passage and its label, and
-// the variables as they were on entering it.
+// the variables and visits as they were on entering it.
 type mark struct {
-	Story   string     `json:"story"`
-	Passage string     `json:"passage"`
-	Label   string     `json:"label"`
-	Vars    story.Vars `json:"vars"`
+	Story   string       `json:"story"`
+	Passage string       `json:"passage"`
+	Label   string       `json:"label"`
+	Vars    story.Vars   `json:"vars"`
+	Visits  story.Visits `json:"visits,omitempty"`
 }
 
 // The engine's times. postWindow is how long after a chat's last use the
@@ -168,7 +170,7 @@ func (s *server) enterLocked(p *play, name string) error {
 		return errNoPassage
 	}
 	if cp, ok := st.Checkpoint(name); ok {
-		m := mark{Story: p.Story, Passage: name, Label: cp.Text, Vars: maps.Clone(p.Vars)}
+		m := mark{Story: p.Story, Passage: name, Label: cp.Text, Vars: maps.Clone(p.Vars), Visits: maps.Clone(p.Visits)}
 		p.Reached = reachedOf(p.Reached, p.Mark)
 		if i := slices.IndexFunc(p.Reached, func(r mark) bool { return r.Passage == name }); i >= 0 {
 			p.Reached[i] = m // entered again: its variables as they are now
@@ -177,7 +179,11 @@ func (s *server) enterLocked(p *play, name string) error {
 		}
 		p.Mark = &m
 	}
-	r, err := st.Render(ps, p.Vars)
+	if p.Visits == nil {
+		p.Visits = story.Visits{}
+	}
+	p.Visits[name]++
+	r, err := st.Render(ps, p.Vars, p.Visits)
 	if err != nil {
 		return err
 	}
@@ -207,12 +213,12 @@ func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark, be
 		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36)}
 	start := st.Start
 	if at != nil && at.Story == id && st.Passages[at.Passage] != nil {
-		p.Vars, start, p.Reached = maps.Clone(at.Vars), at.Passage, slices.Clone(before)
+		p.Vars, p.Visits, start, p.Reached = maps.Clone(at.Vars), maps.Clone(at.Visits), at.Passage, slices.Clone(before)
 		if p.Vars == nil {
 			p.Vars = story.Vars{}
 		}
 	} else if st.Init != nil {
-		if _, err := st.Render(st.Init, p.Vars); err != nil {
+		if _, err := st.Render(st.Init, p.Vars, p.Visits); err != nil {
 			return err
 		}
 	}
@@ -1102,7 +1108,7 @@ const minBusy = 30 * time.Second
 func styled(text string) string {
 	lines := strings.Split(text, "\n")
 	for i, l := range lines {
-		if t := strings.TrimSpace(l); bracketed(t) {
+		if t := strings.TrimSpace(l); story.Bracketed(t) {
 			lines[i] = "_" + t + "_"
 		}
 	}
@@ -1118,26 +1124,6 @@ func asReply(text string) string {
 		return text
 	}
 	return "_" + t + "_"
-}
-
-// bracketed is whether t is wholly in square brackets: the one it opens
-// with closes at its end, with something between.
-func bracketed(t string) bool {
-	if len(t) <= 2 || t[0] != '[' || strings.HasPrefix(t, "[[") {
-		return false
-	}
-	depth := 0
-	for i := range len(t) {
-		switch t[i] {
-		case '[':
-			depth++
-		case ']':
-			if depth--; depth == 0 {
-				return i == len(t)-1
-			}
-		}
-	}
-	return false
 }
 
 // plain is a line without the bold the story's paired tags became, for
@@ -1159,7 +1145,7 @@ func (s *server) storyLineLocked(p *play, ps *story.Passage, def string) string 
 	if ps == nil {
 		return def
 	}
-	r, err := s.stories[p.Story].Render(ps, maps.Clone(p.Vars))
+	r, err := s.stories[p.Story].Render(ps, maps.Clone(p.Vars), p.Visits)
 	if text := strings.TrimSpace(strings.Join(r.Lines, "\n")); err == nil && text != "" {
 		return text
 	}

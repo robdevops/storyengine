@@ -22,6 +22,7 @@ type asked struct {
 	Story   string       `json:"story"`
 	Passage string       `json:"passage"`
 	Vars    story.Vars   `json:"vars"`              // as they were at the question
+	Visits  story.Visits `json:"visits,omitempty"`  // likewise
 	Mark    string       `json:"mark,omitempty"`    // the passage of the last checkpoint reached, among Reached
 	Reached []mark       `json:"reached,omitempty"` // every checkpoint reached
 	Said    []string     `json:"said,omitempty"`
@@ -88,7 +89,7 @@ func (s *server) rememberLocked(ch *chat, p *play, post, text string) {
 	if post == "" {
 		return
 	}
-	a := asked{Run: p.Run, Step: p.Step, At: s.clock.Now(), Story: p.Story, Passage: p.Passage, Vars: maps.Clone(p.Vars),
+	a := asked{Run: p.Run, Step: p.Step, At: s.clock.Now(), Story: p.Story, Passage: p.Passage, Vars: maps.Clone(p.Vars), Visits: maps.Clone(p.Visits),
 		Reached: slices.Clone(reachedOf(p.Reached, p.Mark)), Said: slices.Clone(p.Said),
 		Choices: slices.Clone(p.Choices), Ask: p.Ask, Post: post, Text: text}
 	if p.Mark != nil {
@@ -157,7 +158,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	case st.Passages[a.Choices[n-1].Target] == nil:
 		return gone
 	}
-	p := &play{Story: a.Story, Passage: a.Passage, Vars: maps.Clone(a.Vars), Choices: slices.Clone(a.Choices),
+	p := &play{Story: a.Story, Passage: a.Passage, Vars: maps.Clone(a.Vars), Visits: maps.Clone(a.Visits), Choices: slices.Clone(a.Choices),
 		Open: true, Ask: a.Ask, Said: slices.Clone(a.Said), Step: a.Step, Group: c.Group, Buttons: c.Buttons,
 		Reached: slices.Clone(a.Reached), Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36), Active: now}
 	if p.Vars == nil {

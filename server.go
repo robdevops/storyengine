@@ -128,9 +128,9 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 }
 
 // loadStories reads every .twee, .tw and .txt file in the story
-// directory, with its add-on file if it has one, logging how many
-// problems each has; a story that can't be parsed is left out, as is a
-// second file with the same id.
+// directory, and each folder story's variants, with its add-on file if it
+// has one, logging how many problems each has; a story that can't be
+// parsed is left out, as is a second one with the same id.
 func (s *server) loadStories() {
 	entries, err := os.ReadDir(s.cfg.StoryDir)
 	if err != nil {
@@ -139,30 +139,43 @@ func (s *server) loadStories() {
 	}
 	files := map[string]string{} // the file each id was taken from
 	for _, e := range entries {
+		if e.IsDir() {
+			for _, v := range folderVariants(filepath.Join(s.cfg.StoryDir, e.Name())) {
+				s.loadOne(files, e.Name(), v.id, func() (*story.Story, error) { return readVariant(v) })
+			}
+			continue
+		}
 		ext := filepath.Ext(e.Name())
 		if e.IsDir() || ext != ".twee" && ext != ".txt" && ext != ".tw" || isAddOn(e.Name()) {
 			continue
 		}
 		id := strings.ToLower(strings.TrimSuffix(e.Name(), ext))
-		if !validStoryID(id) {
-			s.log.Printf("story file %q left out: its name must be letters, digits, -, _ and .", e.Name())
-			continue
-		}
-		if first, ok := files[id]; ok {
-			s.log.Printf("story file %q left out: %q has the same story id", e.Name(), first)
-			continue
-		}
-		files[id] = e.Name()
-		st, err := readStory(filepath.Join(s.cfg.StoryDir, e.Name()), id)
-		if err != nil {
-			s.log.Printf("story %s left out: it can't be read; run storyengine check", id)
-			continue
-		}
-		if n := len(story.Check(st)); n > 0 {
-			s.log.Printf("story %s: %d problems; run storyengine check", id, n)
-		}
-		s.stories[id] = st
+		path := filepath.Join(s.cfg.StoryDir, e.Name())
+		s.loadOne(files, e.Name(), id, func() (*story.Story, error) { return readStory(path, id) })
 	}
+}
+
+// loadOne adds story id, from file, as read reads it, to s.stories,
+// unless its id is bad or files has it.
+func (s *server) loadOne(files map[string]string, file, id string, read func() (*story.Story, error)) {
+	if !validStoryID(id) {
+		s.log.Printf("story file %q left out: its name must be letters, digits, -, _ and .", file)
+		return
+	}
+	if first, ok := files[id]; ok {
+		s.log.Printf("story file %q left out: %q has the same story id", file, first)
+		return
+	}
+	files[id] = file
+	st, err := read()
+	if err != nil {
+		s.log.Printf("story %s left out: it can't be read; run storyengine check", id)
+		return
+	}
+	if n := len(story.Check(st)); n > 0 {
+		s.log.Printf("story %s: %d problems; run storyengine check", id, n)
+	}
+	s.stories[id] = st
 }
 
 // addOnExt ends an add-on file's name: NAME.add.twee is merged into the
@@ -735,7 +748,8 @@ func (s *server) queueLoud(op addon.Op) string {
 }
 
 // checkFiles is "storyengine check FILE…": each file's problems, to out.
-// It exits 1 if any file has one.
+// A folder story, or a file of one, is checked in each language, or that
+// file's. It exits 1 if any file has one.
 func checkFiles(paths []string, out io.Writer) int {
 	if len(paths) == 0 {
 		fmt.Fprintln(out, "usage: storyengine check FILE…")
@@ -743,6 +757,16 @@ func checkFiles(paths []string, out io.Writer) int {
 	}
 	code := 0
 	for _, path := range paths {
+		if st, err := os.Stat(path); err == nil && st.IsDir() {
+			code = max(code, checkVariants(path, folderVariants(path), out))
+			continue
+		}
+		if strings.EqualFold(filepath.Ext(path), ".json") || isAddOn(path) {
+			if v, ok := variantOfFile(path); ok {
+				code = max(code, checkVariants(path, []variant{v}, out))
+				continue
+			}
+		}
 		if isAddOn(path) { // checked with its story
 			base, ok := baseOf(path)
 			if !ok {
@@ -754,20 +778,7 @@ func checkFiles(paths []string, out io.Writer) int {
 		}
 		id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 		st, err := readStory(path, id)
-		if err != nil {
-			fmt.Fprintf(out, "%s: %v\n", path, err)
-			code = 1
-			continue
-		}
-		problems := story.Check(st)
-		if len(problems) == 0 {
-			fmt.Fprintf(out, "%s: ok, %d passages, %d endings\n", path, len(st.Order), len(st.Endings()))
-			continue
-		}
-		code = 1
-		for _, p := range problems {
-			fmt.Fprintf(out, "%s: %s\n", path, p)
-		}
+		code = max(code, report(path, st, err, out))
 	}
 	return code
 }

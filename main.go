@@ -1,8 +1,8 @@
 // Command storyengine plays interactive stories in signalbot's chats: a
 // story's lines arrive one at a time, with real-time waits between them,
 // and the reader picks what happens next with buttons, where the chat
-// shows them, or /pick. Stories are Twee files (Twine 1, Tweego); see
-// docs/FORMAT.md.
+// shows them, or /pick. Stories are Twee files (Twine 1, Tweego), or
+// folders in a waypoints/categories JSON format; see docs/FORMAT.md.
 //
 // It is an MCP server on stdio (protocol 2025-06-18, newline-delimited
 // JSON-RPC) that speaks signalbot's addon extension: signalbot starts it
@@ -11,7 +11,8 @@
 // the protocol. It keeps its state and its own log in STORY_STATE_DIR; the
 // log never holds a story's text, a passage's name or a chat's messages.
 //
-// "storyengine check FILE…" checks story files and exits, for authors.
+// "storyengine check FILE…" checks story files and folder stories and
+// exits, for authors.
 //
 // Every setting is a STORY_ variable, which signalbot passes to an addon
 // server called story; see README.md.

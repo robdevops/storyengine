@@ -137,6 +137,13 @@ as written.
   written.
 - **`<<print $v + 1>>`, `<<= $v>>` and `<<$v>>`** show a value, worked
   out like a condition; a variable never set shows 0.
+- **`visited()`:** how many times the passage being played has been
+  entered in this playthrough, this time included: `<<if visited() gt
+  1>>Back again?<<endif>>`. `visited("Hall")` counts another passage's.
+  The counts are saved with the variables, and a rewind or a past choice
+  goes back to them as they were there.
+- **`either("a", "b", …)`:** one of its values, picked at random each
+  time it is worked out: `<<set $pet to either("cat", "dog")>>`.
 - **Other macros** are ignored.
 
 ## Languages
@@ -159,6 +166,115 @@ it loads, and replace any of the same name, such as `StoryEndings`,
 passage. A `StoryTitle` in it is the title. It is not a story of its
 own, and `storyengine check` checks it with its story.
 
+## Stories in the waypoints/categories JSON format
+
+A story can also be a folder of JSON files: for each language `XX`, a
+`waypoints_XX.json` and a `categories_XX.json`. Other files in the
+folder, like an app's UI strings, are ignored. The engine turns each
+language into a story as if written in Twee, so everything above, from
+endings to rewinds, works the same.
+
+```
+stories/garden/
+  waypoints_en.json
+  categories_en.json
+  waypoints_de.json
+  categories_de.json
+  garden_en.add.twee
+```
+
+- **Ids and title:** each language is a story, its id the folder's name,
+  `_` and the language, in lower case: `garden_en`, `garden_de`. They
+  are listed as one story, titled with the folder's name, unless an
+  add-on's `StoryTitle` names it.
+- **Add-ons:** `NAME_XX.add.twee`, in the folder, as for a Twee story:
+  `StoryTitle`, `StoryEndings`, `StoryCheckpoints`, `StoryBusy`,
+  `StoryWaiting`, and `StorySpeakers` (below). Its links name waypoints.
+
+`waypoints_XX.json` maps each waypoint's name to its entries, played in
+order. The story starts at `Start`.
+
+```json
+{
+  "Start": [
+    {"type": "dialog", "js": "\"alice\""},
+    {"type": "text", "js": "\"Hi, it's Alice. Can you hear me?\";"},
+    {"type": "delay", "js": "30000"},
+    {"type": "text", "js": "\"Still there?\";"},
+    {"type": "choice", "js": "\"hear\""}
+  ],
+  "Yes": [
+    {"type": "void", "js": "gameData.story.heard = true;"},
+    {"type": "if_block", "js": "engine.visited() > 1"},
+    {"type": "text", "js": "\"<i>Again</i>, Bob?\";"},
+    {"type": "else_block"},
+    {"type": "text", "js": "\"Great!\";"},
+    {"type": "endif_block"},
+    {"type": "waypoint", "js": "\"End\""}
+  ],
+  "End": [
+    {"type": "text", "js": "\"Bye.\";"},
+    {"type": "game_over", "js": ""}
+  ]
+}
+```
+
+`categories_XX.json` holds the choices: each category's actions are its
+buttons, `title` the text and `identifier` the waypoint it leads to.
+
+```json
+[{"identifier": "hear", "actions": [
+  {"identifier": "Yes", "title": "Loud and clear", "short": "Loud and clear", "full": "Loud and clear", "destructive": false},
+  {"identifier": "End", "title": "Not really", "short": "Not really", "full": "Not really", "destructive": false}]}]
+```
+
+The entries:
+
+| Type | What it does |
+|---|---|
+| `text` | a line: `js` is a JavaScript string, `"…";`, with its escapes; `<i>…</i>` is shown in italics. Strings and `gameData.story.v` joined with `+` work too |
+| `dialog` | who speaks the lines that follow, by ID, until the next `dialog`, across waypoints |
+| `choice` | the category whose actions are the choices |
+| `waypoint` | goes on to that waypoint |
+| `delay` | waits that many milliseconds; then a `waypoint` is a timed jump, and text goes on after the wait |
+| `if_block`, `else_if_block`, `else_block`, `endif_block` | conditions, which nest |
+| `void` | `gameData.story.v = true`, `false`, a string or a number; `v++`, `v--`, `+=` and the like |
+| `game_over` | an ending, there |
+| `text_input` | asks for personal data: never asked; the story goes on to its `waypoint`, as if declined, and a line that would show the answer is left out |
+| any other type, like music, layout, web links or network checks | left out, and counted by `storyengine check` |
+
+Conditions take `gameData.story.v` (as `$v`), strings, numbers, `true`,
+`false`, `==`, `!=`, `<`, `>`, `<=`, `>=`, `&&`, `||`, `!` and
+`engine.visited()`, the waypoint's `visited()`. Values may also be
+`engine.either(…)`, the engine's `either(…)`: one of its values, at
+random.
+
+**Speakers.** The speaker with the most lines, `system` aside, posts
+plainly. `system`'s lines are in italics, as a line wholly in square
+brackets is. Anyone else's start with their name in bold: `**Bob:**
+line`. The name is the ID with its first letter in capitals, or as an
+add-on's `StorySpeakers` names it, a line each:
+
+```
+:: StorySpeakers
+bob: Robert
+```
+
+Where who speaks depends on the path taken, the line picks its style as
+it is played.
+
+**What is skipped.** A statement or condition the engine can't run,
+like an array or a function other than `engine.visited()` and
+`engine.either()`, is
+skipped, and a condition taken as false. `storyengine check
+stories/garden` checks each language, and says what it skipped and left
+out as counts, like "skipped: 1 array assignments, as arrays aren't
+supported", without the story's text.
+
+Inside, a pause mid-waypoint becomes a passage of its own, named after
+the waypoint and ` ~1`, ` ~2`…; an ending inside a branch, ` ~end`. A
+waypoint whose name Twee can't take is named `~` and the name escaped.
+
 ## Checking a story
 
 ```
@@ -177,8 +293,10 @@ It reports:
 - a passage whose one link leads straight back to it;
 - a stray `>>` after a link;
 - a link starting `delay` that isn't a delay, and bad conditions;
-- variables read but never set;
-- a story with no ending.
+- variables read but never set, and a `visited("name")` of a passage
+  that isn't there;
+- a story with no ending;
+- for a folder story, what it skipped (below).
 
 The bot also checks each story when it starts, and writes how many
 problems it has to its log.

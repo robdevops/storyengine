@@ -3,6 +3,7 @@ package story
 import (
 	"fmt"
 	"math"
+	"math/rand/v2"
 	"strconv"
 	"strings"
 )
@@ -11,10 +12,17 @@ import (
 // float64 or a string, as JSON keeps them. A variable not set is 0.
 type Vars map[string]any
 
-// env is what an expression reads: the playthrough's variables, and the
-// passage's temporary ones (_name), which last until the next passage.
+// Visits are the times each passage has been entered in a playthrough,
+// by name, the passage being played included.
+type Visits map[string]int
+
+// env is what an expression reads: the playthrough's variables, the
+// passage's temporary ones (_name), which last until the next passage, and
+// the visits, with the passage visited() alone counts.
 type env struct {
 	vars, temp Vars
+	seen       Visits
+	here       string
 }
 
 // node is a parsed expression.
@@ -36,6 +44,8 @@ type (
 		op   string
 		l, r node
 	}
+	visited struct{ name string } // visited("name"), or visited(): the passage played
+	either  struct{ args []node } // either(a, b, …): one of them, at random
 )
 
 func (n lit) eval(env) any { return n.val }
@@ -50,6 +60,15 @@ func (n varRef) eval(e env) any {
 	}
 	return 0.0
 }
+
+func (n visited) eval(e env) any {
+	if n.name == "" {
+		return float64(e.seen[e.here])
+	}
+	return float64(e.seen[n.name])
+}
+
+func (n either) eval(e env) any { return n.args[rand.IntN(len(n.args))].eval(e) }
 
 func (n unary) eval(e env) any {
 	x := n.x.eval(e)
@@ -184,7 +203,7 @@ var words = map[string]string{
 
 // token is one piece of an expression.
 type token struct {
-	kind string // "num", "str", "var", "temp", "op", "("/")"
+	kind string // "num", "str", "var", "temp", "op", "("/")", ",", "visited", "either"
 	text string
 	num  float64
 }
@@ -230,7 +249,7 @@ func tokenize(s string) ([]token, error) {
 			}
 			out = append(out, token{kind: "num", num: f})
 			i = j
-		case c == '(' || c == ')':
+		case c == '(' || c == ')' || c == ',':
 			out = append(out, token{kind: string(c)})
 			i++
 		case isWordByte(c):
@@ -239,6 +258,11 @@ func tokenize(s string) ([]token, error) {
 				j++
 			}
 			w := strings.ToLower(s[i:j])
+			if w == "visited" || w == "either" {
+				out = append(out, token{kind: w})
+				i = j
+				continue
+			}
 			op, ok := words[w]
 			if !ok {
 				return nil, fmt.Errorf("an unknown word %q", s[i:j])
@@ -362,6 +386,44 @@ func (p *parser) primary() (node, error) {
 		return varRef{name: t.text}, nil
 	case "temp":
 		return varRef{name: t.text, temp: true}, nil
+	case "visited":
+		if c := p.peek(); c == nil || c.kind != "(" {
+			return nil, fmt.Errorf("visited with no ()")
+		}
+		p.i++
+		var n visited
+		if c := p.peek(); c != nil && c.kind == "str" {
+			n.name = strings.TrimSpace(c.text)
+			p.i++
+		}
+		if c := p.peek(); c == nil || c.kind != ")" {
+			return nil, fmt.Errorf("visited( with no )")
+		}
+		p.i++
+		return n, nil
+	case "either":
+		if c := p.peek(); c == nil || c.kind != "(" {
+			return nil, fmt.Errorf("either with no ()")
+		}
+		p.i++
+		var n either
+		for {
+			x, err := p.expr(1)
+			if err != nil {
+				return nil, err
+			}
+			n.args = append(n.args, x)
+			c := p.peek()
+			if c != nil && c.kind == "," {
+				p.i++
+				continue
+			}
+			if c == nil || c.kind != ")" {
+				return nil, fmt.Errorf("either( with no )")
+			}
+			p.i++
+			return n, nil
+		}
 	case "(":
 		n, err := p.expr(1)
 		if err != nil {
@@ -382,16 +444,17 @@ func (p *parser) primary() (node, error) {
 			return unary{op: "-", x: x}, err
 		}
 	}
-	if t.kind == ")" {
-		return nil, fmt.Errorf("an unexpected )")
+	if t.kind == ")" || t.kind == "," {
+		return nil, fmt.Errorf("an unexpected %s", t.kind)
 	}
 	return nil, fmt.Errorf("an unexpected %q", t.text)
 }
 
 // Cond is a parsed condition, as <<if>> and <<elseif>> take.
 type Cond struct {
-	n    node
-	vars []string // the variables it reads
+	n      node
+	vars   []string // the variables it reads
+	visits []string // the passages its visited("name") reads
 }
 
 // ParseCond parses a condition. A lone "=" is equality, as in many stories.
@@ -408,7 +471,13 @@ func ParseCond(s string) (Cond, error) {
 	if p.i != len(toks) {
 		return Cond{}, fmt.Errorf("more after the condition")
 	}
-	return Cond{n: n, vars: readVars(toks)}, nil
+	c := Cond{n: n, vars: readVars(toks)}
+	for i, t := range toks {
+		if t.kind == "visited" && i+2 < len(toks) && toks[i+2].kind == "str" {
+			c.visits = append(c.visits, strings.TrimSpace(toks[i+2].text))
+		}
+	}
+	return c, nil
 }
 
 // True reports whether the condition holds for v.

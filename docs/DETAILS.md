@@ -10,13 +10,16 @@ from its environment file.
 | Variable | Default | What it does |
 |---|---|---|
 | `STORY_STATE_DIR` | set by signalbot (`addons/story` in its state directory) | where `story.json` and the log are kept |
-| `STORY_DIR` | `stories` in `STORY_STATE_DIR` | the story files: `.twee`, `.tw` or `.txt`, one story each |
+| `STORY_DIR` | `stories` in `STORY_STATE_DIR` | the story files: `.twee`, `.tw` or `.txt`, one story each, and folder stories |
 | `STORY_SPEED` | `1` | every pause and wait is multiplied by it: `0.05` to test a story quickly |
 | `STORY_MEMLIMIT` | `64MiB` | the engine's memory limit |
 
 A story's id is its file name without the extension, in lower case:
-`relay.twee` is `/story relay`. Stories are read when the engine starts,
-so restart signalbot after adding one.
+`relay.twee` is `/story relay`. A folder story, in the waypoints/categories
+JSON format, is a story for each language, its id the folder's name, `_`
+and the language: `garden/waypoints_en.json` is `/story garden_en`
+(docs/FORMAT.md). Stories are read when the engine starts, so restart
+signalbot after adding one.
 
 ### If signalbot says "server exited"
 
@@ -106,8 +109,8 @@ root-owned files there too, so run that `chown` afterwards.
   and 5 rows (Restart, the fast mode button, and the latest 23
   checkpoints), or `/story
   restart` and `/story rewind <label>` where there are none. A rewind
-  starts again at that checkpoint with the variables as they were there,
-  and keeps the checkpoints reached before it. `/story rewind` alone goes
+  starts again at that checkpoint with the variables and visit counts
+  as they were there, and keeps the checkpoints reached before it. `/story rewind` alone goes
   to the last checkpoint reached; with a label, to the reached one it
   names, case aside, or the one it is the start of; a label that names
   none lists those reached. A story with no checkpoint past the start
@@ -166,7 +169,7 @@ buttons on the message that asks the question.
   choice to change your response". Once the chat has reached an ending
   of the story, a press of any choice of a question that has passed, of
   this playthrough or an earlier one, goes back to that question, as it
-  was asked, with the variables and checkpoints reached as they were
+  was asked, with the variables, visit counts and checkpoints reached as they were
   there, and takes that choice: the ✓ one too, which plays its path
   again. It starts a new playthrough, as a rewind does, in place of the
   one on, whose open question shows "■ Rewound"; the question pressed
@@ -262,10 +265,11 @@ was down plays at start, one line at a time with the usual pauses.
 `STORY_STATE_DIR/story.json`, rewritten whole on each change:
 
 - for each chat, by signalbot's pseudonym:
-  - the playthrough: the story's id, the passage, its variables, the
+  - the playthrough: the story's id, the passage, its variables, how
+    many times it has entered each passage (for `visited()`), the
     lines still to send, the last 6 lines sent (for the model), the open
     question's text and choices and the post that asked them, each
-    checkpoint reached with its label and variables, the watch's ID, and
+    checkpoint reached with its label, variables and visit counts, the watch's ID, and
     timings;
   - when the open question was posted and how many reminders of it
     have been posted;
@@ -275,7 +279,7 @@ was down plays at start, one line at a time with the usual pauses.
     latest list with a flag: its post and its number;
   - each question asked with buttons, the newest 300 in all chats, for
     7 days, for going back to a past choice: its playthrough and step, when it was asked, the
-    passage, the variables, the checkpoints reached and the last of
+    passage, the variables and visit counts, the checkpoints reached and the last of
     them, the last 6 lines sent, the question's text and choices, the
     post that asked it and the choice its buttons show made;
 - outbox posts and ops the bot hasn't read yet, held for at most an hour.

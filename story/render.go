@@ -26,15 +26,21 @@ type Result struct {
 	End     bool          // the story ends here
 }
 
-// piece is one part of a passage's body: text, a macro or a link.
+// piece is one part of a passage's body: text, a macro, a link, or
+// verbatim text, which only a converted story has (see verbatimMarks).
 type piece struct {
-	kind  string // "text", "macro", "link"
-	text  string // the text, the macro's inside, or the link's inside
+	kind  string // "text", "macro", "link", "verbatim"
+	text  string // the text, the macro's inside, the link's inside, or the verbatim text
 	stray bool   // text that began with a stray ">>" after a link, dropped
 }
 
-// macroOrLink finds the next <<macro>> or [[link]].
-var macroOrLink = regexp.MustCompile(`<<(.*?)>>|\[\[(.*?)\]\]`)
+// verbatimMarks mark text a converted story shows as written: it starts
+// with the first and ends with the second, control characters no Twee
+// file has, so a story written in Twee reads as before.
+const verbatimMarks = "\x02\x03"
+
+// macroOrLink finds the next <<macro>>, [[link]] or verbatim text.
+var macroOrLink = regexp.MustCompile(`<<(.*?)>>|\[\[(.*?)\]\]|\x02([^\x03]*)\x03`)
 
 // split cuts body into pieces. A <<choice [[…]]>> macro keeps its link
 // inside it. A ">>" just after a plain link, a typo for the end of a
@@ -59,10 +65,13 @@ func split(body string) []piece {
 		if m[0] > at {
 			text(body[at:m[0]], m[4] >= 0)
 		}
-		if m[2] >= 0 {
+		switch {
+		case m[2] >= 0:
 			out = append(out, piece{kind: "macro", text: body[m[2]:m[3]]})
-		} else {
+		case m[4] >= 0:
 			out = append(out, piece{kind: "link", text: body[m[4]:m[5]]})
+		default:
+			out = append(out, piece{kind: "verbatim", text: body[m[6]:m[7]]})
 		}
 		at = m[1]
 	}
@@ -244,11 +253,12 @@ func malformed(kind, format string, args ...any) error {
 	return &Error{Kind: kind, msg: fmt.Sprintf(format, args...)}
 }
 
-// Render plays passage p with vars v, which its macros change, and returns
-// what it shows and what follows. An error is a malformed passage, which
-// the checker reports in full.
-func (s *Story) Render(p *Passage, v Vars) (Result, error) {
-	r, err := s.render(p, v)
+// Render plays passage p with vars v, which its macros change, and seen,
+// the visits so far, p's this one included; it returns what p shows and
+// what follows. An error is a malformed passage, which the checker
+// reports in full.
+func (s *Story) Render(p *Passage, v Vars, seen Visits) (Result, error) {
+	r, err := s.render(p, v, seen)
 	if err == nil {
 		if _, ok := s.Ending(p.Name); ok { // listed in StoryEndings: its links are not followed
 			r = Result{Lines: r.Lines, End: true}
@@ -257,11 +267,11 @@ func (s *Story) Render(p *Passage, v Vars) (Result, error) {
 	return r, err
 }
 
-func (s *Story) render(p *Passage, v Vars) (Result, error) {
+func (s *Story) render(p *Passage, v Vars, seen Visits) (Result, error) {
 	var r Result
 	var line strings.Builder
 	var links []Link
-	e := env{vars: v, temp: Vars{}} // temporary variables start afresh in each passage
+	e := env{vars: v, temp: Vars{}, seen: seen, here: p.Name} // temporary variables start afresh in each passage
 	paired := pairedTags(p.Body)
 	stack := []frame{{outer: true, on: true}}
 	silent := 0
@@ -290,6 +300,10 @@ func (s *Story) render(p *Passage, v Vars) (Result, error) {
 					flush()
 				}
 				line.WriteString(part)
+			}
+		case "verbatim":
+			if active() && silent == 0 {
+				line.WriteString(pc.text)
 			}
 		case "link":
 			if active() {

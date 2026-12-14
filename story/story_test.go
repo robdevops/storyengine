@@ -20,7 +20,7 @@ func parse(t *testing.T, src string) *Story {
 
 func render(t *testing.T, s *Story, name string, v Vars) Result {
 	t.Helper()
-	r, err := s.Render(s.Passages[name], v)
+	r, err := s.Render(s.Passages[name], v, Visits{name: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +390,7 @@ func TestInitLinks(t *testing.T) {
 // A render error's Kind names neither the passage nor the macro.
 func TestErrorKind(t *testing.T) {
 	s := parse(t, ":: Alice's room\n<<if $x ++>>a<<endif>>\n")
-	_, err := s.Render(s.Passages["Alice's room"], Vars{})
+	_, err := s.Render(s.Passages["Alice's room"], Vars{}, nil)
 	var e *Error
 	if !errors.As(err, &e) || e.Kind != "a bad expression" || !strings.Contains(err.Error(), "Alice's room") {
 		t.Errorf("error %v", err)

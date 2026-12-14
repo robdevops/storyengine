@@ -11,10 +11,10 @@ import (
 // order; none means the story plays. It reports links to passages that
 // don't exist, passages no path reaches, unbalanced <<if>> and
 // <<silently>>, a second <<else>>, macros split across lines, bad delays
-// and expressions, passages that loop to themselves, and variables read
-// but never set.
+// and expressions, passages that loop to themselves, variables read but
+// never set, and, first, what a converted story skipped.
 func Check(s *Story) []string {
-	var out []string
+	out := slices.Clone(s.Skipped)
 	for _, name := range s.Twice {
 		used := "the last one is used"
 		if name == "StoryTitle" {
@@ -59,6 +59,7 @@ func Check(s *Story) []string {
 						continue
 					}
 					note(c.vars, p.Name)
+					out = append(out, checkVisits(s, p, c)...)
 					continue
 				}
 				switch mname {
@@ -77,6 +78,7 @@ func Check(s *Story) []string {
 						continue
 					}
 					note(c.vars, p.Name)
+					out = append(out, checkVisits(s, p, c)...)
 				case "else":
 					switch {
 					case len(ifs) == 0:
@@ -144,6 +146,17 @@ func Check(s *Story) []string {
 	}
 	if len(s.Endings()) == 0 {
 		out = append(out, "no passage ends the story: every passage has a link")
+	}
+	return out
+}
+
+// checkVisits is the problems in c's visited("name") in passage p.
+func checkVisits(s *Story, p *Passage, c Cond) []string {
+	var out []string
+	for _, name := range c.visits {
+		if s.Passages[name] == nil {
+			out = append(out, fmt.Sprintf("%s: visited(%q), which isn't a passage: it is always 0", where(p), clip(name)))
+		}
 	}
 	return out
 }
