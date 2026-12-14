@@ -73,7 +73,8 @@ It caught! The lights are coming back on.
   The story ends once a listed passage's lines are sent, without
   following its links; useful where every ending leads on to one shared
   last passage. "— The End: Rescued —" is posted for a named one. A
-  passage with no links is still an ending too.
+  passage with no links is still an ending too. `storyengine check`
+  doesn't report a passage only listed endings lead to as unreachable.
 - **A name defined twice:** the later passage replaces the earlier, as
   in Tweego. The checker says so.
 

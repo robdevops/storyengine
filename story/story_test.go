@@ -106,6 +106,9 @@ over
 	if r := render(t, s, "Saved", Vars{}); !r.End || r.Delay != 0 || r.Next != "" || len(r.Lines) != 1 {
 		t.Errorf("render %+v", r)
 	}
+	if got := strings.Join(Check(s), "\n"); strings.Contains(got, `"Over"`) {
+		t.Errorf("check reports the passage only endings lead to: %s", got)
+	}
 	if got := strings.Join(Check(s), "\n"); !strings.Contains(got, `a link to "Nowhere"`) {
 		t.Errorf("check: %s", got)
 	}

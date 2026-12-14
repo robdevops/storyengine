@@ -179,9 +179,31 @@ func loopsToItself(s *Story, p *Passage) bool {
 
 // unreachable is the passages no link leads to from Start,
 // whatever branches are taken, in the file's order; special passages are
-// left out.
+// left out. A passage that only an ending StoryEndings lists leads to,
+// such as a last passage the endings shared, is skipped on purpose, so
+// it isn't one.
 func unreachable(s *Story) []string {
 	seen := s.Reachable()
+	var todo []string
+	for name := range seen {
+		if _, end := s.Ending(name); end && s.Passages[name] != nil {
+			todo = append(todo, name)
+		}
+	}
+	for len(todo) > 0 {
+		name := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		p := s.Passages[name]
+		if p == nil {
+			continue
+		}
+		for _, l := range scanLinks(p.Body) {
+			if !seen[l.Target] {
+				seen[l.Target] = true
+				todo = append(todo, l.Target)
+			}
+		}
+	}
 	var out []string
 	for _, name := range s.Order {
 		if !seen[name] && !special[name] {
