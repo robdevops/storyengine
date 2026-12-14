@@ -1221,13 +1221,25 @@ var askTimeout = 60 * time.Second
 // askPrompt is the system prompt for the model reading a typed answer.
 const askPrompt = "You read a reader's message to an interactive story that asked them a question with numbered options. " +
 	"Decide which option the message picks: by its number, its words, part of its words, or its meaning. " +
-	"Be generous with short forms and paraphrases: the reader often types a word or two of an option, a short form of it, " +
-	"or the same idea in their own words, like \"key\" or \"where's that key\" for \"Where is the key?\". " +
+	"Be generous with short forms and paraphrases: the reader often types a word or two of an option, a short form of it, or the same idea in their own words, like \"key\" or \"where's that key\" for \"Where is the key?\". " +
 	"But read the whole message's meaning, not just the words it shares with an option. " +
-	"A refusal or deferral of what an option does, like \"no\", \"nah\", \"not now\", \"later\", \"tomorrow\" or \"maybe another time\", " +
-	"picks the option that doesn't do it now, if exactly one option doesn't, even where the message repeats the other option's words. " +
-	"For example, with the options \"1. Call Bob now.\" and \"2. Leave it for now.\", the message \"nah, Alice can call him tomorrow\" picks 2. " +
+	"A refusal or deferral of what an option does, like \"no\", \"nah\", \"not now\", \"later\", \"tomorrow\" or \"maybe another time\", picks the option that doesn't do it now, if exactly one option doesn't, even where the message repeats the other option's words. " +
+	"For example, with the options \"1. " +
+	"Call Bob now.\" and \"2. " +
+	"Leave it for now.\", the message \"nah, Alice can call him tomorrow\" picks 2. " +
 	"Answer 0 if the message could fairly mean more than one option, or none of them, like a greeting or a remark about something else. " +
+	"A bare acknowledgement, like \"ok\", \"sure\", \"k\", \"lol\", \"alright\" or an emoji alone, picks no option, so answer 0, unless the options are yes and no, or go on and stop, where it picks the yes or go-on option, or unless one option is itself a plain acknowledgement, which it then picks. " +
+	"A message that declines to engage, like \"not now\", \"can't talk\" or \"don't tell me\", answers 0, unless an option itself declines, waits or puts it off; then it picks that option, as above. " +
+	"Tone or feeling alone doesn't pick an option: a scared, excited, angry or joking message picks one only by what it says to do or choose. " +
+	"For example, with the options \"1. " +
+	"Yes, open the door.\" and \"2. " +
+	"No, leave it shut.\", the message \"ok\" picks 1; with \"1. " +
+	"Follow Alice.\" and \"2. " +
+	"Wait for Bob.\", the messages \"ok\" and \"👍\" answer 0, and so does \"can't talk now\"; with \"1. " +
+	"Tell Bob everything.\" and \"2. " +
+	"Say you'll explain later.\", \"can't talk now\" picks 2; with \"1. " +
+	"Run to Alice!\" and \"2. " +
+	"Hide behind the crates.\", \"omg I'm so scared\" answers 0, but \"hide!!\" picks 2. " +
 	"Answer with JSON alone, {\"choice\": N}, where N is the option's number, or 0; no other words."
 
 // reading is what the model's reply to a typed answer says, from 1 of n
