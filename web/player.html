@@ -703,7 +703,7 @@ async function loadLangData(lang) {
    engine.js games. Text and choices come only from the dropped files.
    ====================================================================== */
 const TWEE_SPECIAL = new Set(['StoryTitle', 'StoryAuthor', 'StorySubtitle', 'StoryIncludes', 'StoryInit', 'StoryMenu', 'StorySettings',
-  'StoryData', 'StoryBusy', 'StoryWaiting', 'StoryCheckpoints', 'StoryEndings', 'StorySpeakers', 'StoryEndMarker']);
+  'StoryData', 'StoryBusy', 'StoryWaiting', 'StoryCheckpoints', 'StoryEndings', 'StorySpeakers', 'StoryEndMarker', 'StoryBusyLong']);
 
 function tweeFormat(x) {
   if (typeof x === 'string') return x;
@@ -757,9 +757,13 @@ function tweeTokenize(s) {
       let j = i;
       while (j < s.length && isWordCh(s[j])) j++;
       const w = s.slice(i, j).toLowerCase();
-      if (w === 'visited' || w === 'either') { out.push({ kind: w }); i = j; continue; }
+      if (w === 'visited' || w === 'either' || w === 'random') { out.push({ kind: w }); i = j; continue; }
       let op = Object.prototype.hasOwnProperty.call(TWEE_WORDS, w) ? TWEE_WORDS[w] : null;
-      if (!op) throw new Error('an unknown word');
+      if (!op) {
+        // a word no expression knows is its own text, as apps reading Twee have it: <<set $place to home>>
+        if (/^[ \t]*\(/.test(s.slice(j))) throw new Error('an unknown function ' + JSON.stringify(s.slice(i, j)));
+        out.push({ kind: 'str', text: s.slice(i, j), bare: true }); i = j; continue;
+      }
       if (op === '==' && w === 'is') {
         let k = i + w.length;
         while (k < s.length && (s[k] === ' ' || s[k] === '\t')) k++;
@@ -818,6 +822,20 @@ function tweeParser(toks, cond) {
         p.i++;
         return n;
       }
+      case 'random': { // random(a, b): a whole number from a to b
+        let c = peek();
+        if (!c || c.kind !== "(") throw new Error('random with no ()');
+        p.i++;
+        const lo = expr(1);
+        c = peek();
+        if (!c || c.kind !== ",") throw new Error('random( with no second number');
+        p.i++;
+        const hi = expr(1);
+        c = peek();
+        if (!c || c.kind !== ")") throw new Error('random( with no )');
+        p.i++;
+        return { t: 'random', lo, hi };
+      }
       case 'either': {
         let c = peek();
         if (!c || c.kind !== '(') throw new Error('either with no ()');
@@ -846,7 +864,12 @@ function tweeParser(toks, cond) {
     }
     throw new Error('an unexpected ' + (t.kind === 'op' ? t.text : t.kind));
   }
-  return { expr, done: () => p.i === toks.length };
+  return { expr, done: () => p.i === toks.length, at: () => p.i };
+}
+// The error for tokens left over at i: naming the word read as text just before, most often the cause.
+function tweeMoreAfter(what, toks, i) {
+  if (i > 0 && i <= toks.length && toks[i - 1].bare) return new Error('more after ' + what + ': the word ' + JSON.stringify(toks[i - 1].text) + ', read as text, is followed by more');
+  return new Error('more after ' + what);
 }
 function tweeEval(n, e) {
   switch (n.t) {
@@ -854,6 +877,12 @@ function tweeEval(n, e) {
     case 'var': { const v = n.temp ? e.temp : e.vars; return Object.prototype.hasOwnProperty.call(v, n.name) ? v[n.name] : 0; }
     case 'visited': return e.seen[n.name || e.here] || 0;
     case 'either': return tweeEval(n.args[Math.floor(e.rand() * n.args.length) % n.args.length], e);
+    case 'random': {
+      let lo = Math.round(tweeNum(tweeEval(n.lo, e))), hi = Math.round(tweeNum(tweeEval(n.hi, e)));
+      if (hi < lo) { const x = lo; lo = hi; hi = x; }
+      if (hi - lo > 1e9) return lo;
+      return lo + Math.floor(e.rand() * (hi - lo + 1)) % (hi - lo + 1);
+    }
     case 'un': { const x = tweeEval(n.x, e); return n.op === 'not' ? tweeBool(!tweeTruthy(x)) : -tweeNum(x); }
     case 'bin': {
       if (n.op === 'and') return tweeBool(tweeTruthy(tweeEval(n.l, e)) && tweeTruthy(tweeEval(n.r, e)));
@@ -887,7 +916,7 @@ function tweeCond(s) {
     const toks = tweeTokenize(s);
     const p = tweeParser(toks, true);
     c = p.expr(1);
-    if (!p.done()) throw new Error('more after the condition');
+    if (!p.done()) throw tweeMoreAfter('the condition', toks, p.at());
     tweeCondCache.set(s, c);
   }
   return c;
@@ -912,12 +941,15 @@ function tweeSets(s) {
     part = part.trim();
     if (!part) continue;
     const toks = tweeTokenize(part);
+    // name = value, the $ left out: the variable $name, as apps reading Twee have it
+    if (toks.length >= 3 && toks[0].bare && toks[1].kind === 'op') toks[0] = { kind: 'var', text: toks[0].text };
     if (toks.length < 3 || (toks[0].kind !== 'var' && toks[0].kind !== 'temp') || toks[1].kind !== 'op') throw new Error("a set that isn't $name = value");
-    const op = toks[1].text;
+    let op = toks[1].text;
+    if (op === "==") op = "="; // a typo apps reading Twee read past: assignment
     if (!['=', 'to', '+=', '-=', '*=', '/='].includes(op)) throw new Error('a set with ' + op + ' in place of =');
     const p = tweeParser(toks.slice(2), false);
     const value = p.expr(1);
-    if (!p.done()) throw new Error('more after the value');
+    if (!p.done()) throw tweeMoreAfter('the value', toks.slice(2), p.at());
     out.push({ name: toks[0].text, temp: toks[0].kind === 'temp', op, value });
   }
   if (!out.length) throw new Error('an empty set');
@@ -950,10 +982,16 @@ function tweeSplit(body) {
     if (m.index > at) text(body.slice(at, m.index), m[2] !== undefined);
     if (m[1] !== undefined) out.push({ kind: 'macro', text: m[1] });
     else if (m[2] !== undefined) {
-      // a "[[" in a link, "[[[[Go|A]]", is a broken link before it: the link starts at the last one
-      const i = m[2].lastIndexOf("[[");
-      if (i >= 0) out.push({ kind: "text", text: "[[" + m[2].slice(0, i), stray: false });
-      out.push({ kind: 'link', text: i >= 0 ? m[2].slice(i + 2) : m[2] });
+      // a "[[" in a link, "[[[[Go|A]]", is a broken link before it: the link starts at the last one;
+      // but one just after the link's "|" or "->", "[[Go|[[A]]", is a typo apps reading Twee read past
+      let inside = m[2], fixed = false;
+      const i = inside.lastIndexOf("[[");
+      if (i >= 0) {
+        const before = inside.slice(0, i).replace(/[ \t]+$/, '');
+        if (before.endsWith("|") || before.endsWith("->")) { inside = before + inside.slice(i + 2); fixed = true; }
+        else { out.push({ kind: "text", text: "[[" + inside.slice(0, i), stray: false }); inside = inside.slice(i + 2); }
+      }
+      out.push({ kind: 'link', text: inside, fixed });
     } else out.push({ kind: 'verbatim', text: m[3] });
     at = m.index + m[0].length;
   }
@@ -1075,15 +1113,113 @@ function tweeScanLinks(body) {
     else if (pc.kind === 'macro') {
       const [name, rest] = tweeMacroName(pc.text);
       if (name === 'choice') for (const m of rest.matchAll(/\[\[(.*?)\]\]/g)) add(Object.assign(tweeLink(m[1]), { choice: true }));
+      else if (name === 'textinput') { const inp = tweeInput(rest); if (inp) add({ text: inp.text, target: inp.target }); }
     }
   }
   return out;
 }
 
+// A pause, a delay link with no passage ("[[delay 4m]]", "[[delay 4m^Bob is away]]"), outside any
+// <<if>> and <<silently>>: where it starts and ends in body, and its inside; null for none.
+function tweePauseAt(body) {
+  let depth = 0, silent = 0, m;
+  const re = new RegExp(TWEE_PIECE.source, 'g');
+  while ((m = re.exec(body))) {
+    if (m[0] === '') { re.lastIndex++; continue; }
+    if (m[1] !== undefined) {
+      const name = tweeMacroName(m[1])[0];
+      if (name === 'if') depth++;
+      else if (name === 'endif') depth = Math.max(depth - 1, 0);
+      else if (name === 'silently') silent++;
+      else if (name === 'endsilently') silent = Math.max(silent - 1, 0);
+    } else if (m[2] !== undefined && depth === 0 && silent === 0) {
+      const inside = m[2];
+      if (/\[\[|\||->|<-/.test(inside)) continue;
+      if (tweeDelayLink(inside.split("^")[0]) != null) return { at: m.index, end: m.index + m[0].length, inside };
+    }
+  }
+  return null;
+}
+// Splits each passage at its first pause, as apps reading Twee pause there and go on: the link goes
+// to a new passage, "Name ~1" (then ~2, …), holding what follows it, put right after it in order.
+function tweeSplitPauses(s) {
+  const origin = {}, count = {};
+  s.cont = {};
+  for (let i = 0; i < s.order.length; i++) {
+    const name = s.order[i], p = s.passages.get(name);
+    if (!p || TWEE_SPECIAL.has(name)) continue;
+    const at = tweePauseAt(p.body);
+    if (!at) continue;
+    const base = origin[name] || name;
+    let next = '';
+    while (!next || s.passages.has(next)) { count[base] = (count[base] || 0) + 1; next = base + " ~" + count[base]; }
+    let rest = p.body.slice(at.end);
+    if (rest.startsWith('\n')) rest = rest.slice(1);
+    p.body = p.body.slice(0, at.at) + "[[" + at.inside + "|" + next + "]]";
+    s.passages.set(next, { name: next, body: rest, addOn: p.addOn });
+    s.order.splice(i + 1, 0, next);
+    origin[next] = base;
+    s.cont[name] = next;
+  }
+}
+// <<display Name>>: body with each replaced by passage Name's body, itself expanded, as if written
+// there; one naming no passage, or nested more than 8 deep, by nothing.
+const TWEE_DISPLAY = /<<\s*display\s+([^>]*?)\s*>>/g;
+function tweeDisplayName(arg) {
+  arg = arg.trim();
+  if (arg.length >= 2 && (arg[0] === "\x22" || arg[0] === "\x27") && arg[arg.length - 1] === arg[0]) arg = arg.slice(1, -1);
+  return arg.trim();
+}
+function tweeExpand(story, body, depth) {
+  if (!body.includes('display')) return body;
+  return body.replace(TWEE_DISPLAY, (m, arg) => {
+    const p = story.passages.get(tweeDisplayName(arg));
+    return !p || depth >= 8 ? '' : tweeExpand(story, p.body, depth + 1);
+  });
+}
+// With joined choices, a passage is played up to the end of its first line with a link outside any
+// <<if>>, as its apps play it.
+function tweeJoinedCut(pcs) {
+  let depth = 0, linked = false;
+  for (let i = 0; i < pcs.length; i++) {
+    const pc = pcs[i];
+    if (pc.kind === 'macro') {
+      const name = tweeMacroName(pc.text)[0];
+      if (name === 'if') depth++;
+      else if (name === 'endif') depth = Math.max(depth - 1, 0);
+    } else if (pc.kind === 'link') linked = linked || depth === 0;
+    else {
+      const j = pc.text.indexOf('\n');
+      if (!linked || j < 0) continue;
+      return pcs.slice(0, i).concat([{ kind: pc.kind, text: pc.text.slice(0, j), stray: pc.stray }]);
+    }
+  }
+  return pcs;
+}
+// <<textinput $name "[[text|Target]]">>'s arguments: { v, text, target }, or null if malformed.
+function tweeInput(rest) {
+  rest = rest.trim();
+  const sp = rest.indexOf(" ");
+  const v = sp >= 0 ? rest.slice(0, sp) : rest;
+  if (!/^\$[A-Za-z0-9_]+$/.test(v)) return null;
+  const m = /\[\[(.*?)\]\]/.exec(sp >= 0 ? rest.slice(sp + 1) : '');
+  if (!m || !m[1]) return null;
+  const l = tweeLink(m[1]);
+  if (!l.target) return null;
+  return { v: v.slice(1), text: l.text, target: l.target };
+}
+// A typed answer as the story keeps it: one line, spaces single, no control characters or marks a
+// passage reads as markup, at most 40 characters.
+function tweeAnswer(text) {
+  // (a control character that is a space, a line break or tab, splits words; any other is dropped)
+  const clean = String(text).replace(/[\x00-\x08\x0e-\x1f\x7f-\x84\x86-\x9f]/g, '').replace(/[*_~`<>\[\]{}|^$\\#]/g, '');
+  return Array.from(clean.split(/[\s\x85]+/).filter(Boolean).join(" ")).slice(0, 40).join("").trim();
+}
+
 // A Twee story from text, with the passages of add-on text `add`, if any, added to it: an add-on's
 // passage replaces the story's of the same name, and its StoryTitle names the story.
 function parseTwee(text, add) {
-  const s = { title: '', passages: new Map(), order: [] };
+  const s = { title: '', passages: new Map(), order: [], skipped: [] };
   let titleP = null;
   const read = (text, addOn) => {
     let cur = null, body = [];
@@ -1094,10 +1230,19 @@ function parseTwee(text, add) {
       if (n === 0) line = stripBom(line);
       if (line.startsWith("::")) {
         flush();
-        let name = line.slice(2).trim();
+        let name = line.slice(2).trim(), fixed = false;
+        // a name written as a link, ":: [[Name", is read without the "[[" (and a "]]" after it)
+        if (name.startsWith("[[")) {
+          name = name.slice(2).trim(); fixed = true;
+          const j = name.indexOf("]]");
+          if (j >= 0) name = name.slice(0, j) + name.slice(j + 2);
+        }
         const k = name.search(/[\[{]/);
         if (k >= 0) name = name.slice(0, k).trim();
-        if (!name) throw new Error((addOn ? "The add-on file" : "The story file") + " has a passage with no name (line " + (n + 1) + ")");
+        const where = (addOn ? 'add-on ' : '') + 'line ' + (n + 1);
+        // a header with no name: left out with its text, as apps reading Twee have it
+        if (!name) { s.skipped.push(where + ': a passage with no name, left out with its text'); cur = null; continue; }
+        if (fixed) s.skipped.push(where + ': a passage\'s name starts with "[[", read without it');
         cur = { name, body: '', addOn };
         if (name === 'StoryTitle' && (!titleP || addOn && !titleP.addOn)) titleP = cur;
         if (!s.passages.has(name)) s.order.push(name);
@@ -1110,20 +1255,28 @@ function parseTwee(text, add) {
   };
   read(text, false);
   if (add) read(add, true);
+  tweeSplitPauses(s);
   if (titleP) { const l = titleP.body.split('\n').find((x) => x.trim()); if (l) s.title = l.trim(); }
   // StorySpeakers: "tag: Name" a line each, the tags that mark who speaks and the names shown for them.
   // StoryEndMarker: lines that end the story where a line of a passage is one, case aside.
   // StorySettings "choices: joined": only links joined by "|" on one line are a choice.
-  s.speakers = null; s.endMarks = []; s.joined = false;
+  s.speakers = null; s.endMarks = []; s.joined = false; s.defSpeaker = ''; s.neverAsk = {}; s.busyAlways = false;
   const lines = (nm) => (s.passages.has(nm) ? s.passages.get(nm).body.split('\n') : []);
   for (const l of lines('StorySpeakers')) {
     const i = l.indexOf(":"), tag = i >= 0 ? l.slice(0, i).trim().toLowerCase() : "", who = i >= 0 ? l.slice(i + 1).trim() : "";
     if (tag && who) (s.speakers = s.speakers || {})[tag] = who;
   }
   for (const l of lines('StoryEndMarker')) if (l.trim() && !s.endMarks.includes(l.trim())) s.endMarks.push(l.trim());
+  // StorySettings: "default speaker: id", the speaker of a line with none; "never ask: $a, $b", the
+  // variables a <<textinput>> never asks for; "busy: every delay", the busy line at every delay.
   for (const l of lines('StorySettings')) {
     const i = l.indexOf(":");
-    if (i >= 0 && l.slice(0, i).trim().toLowerCase() === 'choices') s.joined = l.slice(i + 1).trim().toLowerCase() === 'joined';
+    if (i < 0) continue;
+    const k = l.slice(0, i).trim().split(/\s+/).join(" ").toLowerCase(), v = l.slice(i + 1).trim();
+    if (k === 'choices') s.joined = v.toLowerCase() === 'joined';
+    else if (k === 'default speaker') s.defSpeaker = v.toLowerCase();
+    else if (k === 'never ask') for (let f of v.split(/[\s,]+/)) { f = f.replace(/^\$/, ''); if (f) s.neverAsk[f] = true; }
+    else if (k === 'busy') s.busyAlways = v.split(/\s+/).join(" ").toLowerCase() === 'every delay';
   }
   s.start = s.passages.has('Start') ? 'Start' : s.order.find((nm) => !TWEE_SPECIAL.has(nm));
   if (!s.start) throw new Error('The story file has no passages');
@@ -1135,22 +1288,31 @@ function parseTwee(text, add) {
   }
   s.ends = new Set();
   const es = s.passages.get('StoryEndings');
-  if (es) for (const l of tweeScanLinks(es.body)) if (s.passages.has(l.target)) s.ends.add(l.target);
+  if (es) for (const l of tweeScanLinks(es.body)) if (s.passages.has(l.target)) {
+    let t = l.target;
+    while (s.cont[t]) t = s.cont[t]; // split at a pause: it ends after its last part
+    s.ends.add(t);
+  }
   return s;
 }
 
-// Renders passage p: { lines, choices } or { lines, delay, next } or { lines, next } or { lines, end },
-// with speakers[i] the speaker tag of lines[i], if any, and ownBusy when the delay's link has its busy line.
+// Renders passage p: { lines, choices } or { lines, input } or { lines, delay, next } or { lines, next }
+// or { lines, end }, with speakers[i] the speaker of lines[i], if any (said[i] when it is by <<d>> or
+// the default speaker), speaker the last line's, and ownBusy when the delay's link has its busy line.
+// input, a <<textinput>>: { v, text, target, ask, after }.
 function tweeRender(story, p, e) {
-  const r = { lines: [], speakers: [] };
+  const r = { lines: [], speakers: [], said: [], speaker: '' };
+  let said = ''; // the speaker <<d>> names for the line being rendered
+  let input = null, asking = false; // a <<textinput>> met; the line's text after it is its After
   let line = '', open = null; // open: the speaker whose tag is open, from a line before
   const links = [], groups = []; // each link's group: links joined by "|" on one line share one
   let between = []; // the text since the last link taken
   let marked = -1; // the links taken before an end marker, once one is met
   let cut = false; // after a "[[" with no "]]": the line's text is dropped till it ends
-  e.temp = {};
+  e.temp = e.temp || {};
   e.here = p.name;
-  const paired = tweePaired(p.body), sp = story.speakers;
+  const body = tweeExpand(story, p.body, 0); // with the passages it shows with <<display>>
+  const paired = tweePaired(body), sp = story.speakers;
   const stack = [{ outer: true, on: true, taken: true }];
   let silent = 0;
   const active = () => stack[stack.length - 1].on;
@@ -1162,25 +1324,35 @@ function tweeRender(story, p, e) {
     let who = null;
     const carried = open;
     let before = open;
-    const t = line.replace(/\x01(\/?)([^\x02]*)\x02/g, (m, close, nm) => {
+    let t = line.replace(/\x01(\/?)([^\x02]*)\x02/g, (m, close, nm) => {
       if (!close) { if (!who) who = nm; open = nm; }
       else { if (before === nm) before = null; if (open === nm) open = before; }
       return '';
-    }).trim().replace(/[| \t]+$/, ''); // a "|" between or after choices is no text
+    }).trim();
+    line = '';
+    who = who || carried;
+    let by = false;
+    if (said) { who = said; by = true; } // <<d id>>: the whole line is id's
+    said = '';
+    if (asking) { input.after = t; asking = false; return; }
+    if (!who && story.defSpeaker && !tweeBracketed(t.replace(/<\/?[bi]>/g, '').trim())) { who = story.defSpeaker; by = true; }
+    t = t.replace(/[| \t]+$/, ''); // a "|" between or after choices is no text
     if (t) {
       if (tweeEndMark(story, t)) { if (marked < 0) marked = links.length; }
-      else { r.lines.push(t); r.speakers.push(who || carried); }
+      else { r.lines.push(t); r.speakers.push(who); r.said.push(by); r.speaker = who || ''; }
     }
-    line = '';
   };
   // a link's text and reply as shown: tags too, a speaker's dropped, as a passage's lines show them
   const shown = (l) => {
     const show = (t) => tweeTags(t, paired, true, sp).replace(/\x01[^\x02]*\x02/g, "").replace(/\n/g, " ").trim();
     l.text = show(l.text);
     if (l.reply) l.reply = show(l.reply);
+    if (!l.text) l.text = l.target.replace(/_/g, " ").trim(); // no text: its passage's name
     return l;
   };
-  for (const pc of tweeSplit(p.body)) {
+  let pcs = tweeSplit(body);
+  if (story.joined) pcs = tweeJoinedCut(pcs); // up to and including its first line with a link outside any <<if>>
+  for (const pc of pcs) {
     if ((pc.kind === 'text' || pc.kind === 'verbatim') && active()) between.push(pc.text);
     if (pc.kind === 'text') {
       // a "[[" with no "]]" on its line, a link broken by a typo, is left out with the rest of its line
@@ -1221,6 +1393,7 @@ function tweeRender(story, p, e) {
         if (!active() || silent > 0) continue;
         let c;
         try { c = tweeCond(x); } catch (err) { throw bad('a bad expression', err); }
+        if (c.t === 'var' && !Object.prototype.hasOwnProperty.call(c.temp ? e.temp : e.vars, c.name)) continue; // never set: prints as nothing
         line += tweeFormat(tweeEval(c, e));
         continue;
       }
@@ -1265,12 +1438,25 @@ function tweeRender(story, p, e) {
           if (!active()) break;
           for (const m of rest.matchAll(/\[\[(.*?)\]\]/g)) { links.push(Object.assign(shown(tweeChosen(tweeLink(m[1]), e.rand)), { choice: true })); groups.push(groups.length); }
           break;
+        case 'd': // <<d id>>…<<endd>>: the line is id's
+          if (active() && silent === 0) said = rest.trim().toLowerCase();
+          break;
+        case 'textinput': {
+          const inp = tweeInput(rest);
+          if (!active() || silent > 0 || input || !inp || story.neverAsk[inp.v]) break; // left out, as if declined
+          // the line's text so far asks; the rest of it frames the answer
+          input = Object.assign(inp, { ask: line.replace(/\x01[^\x02]*\x02/g, '').trim(), after: '' });
+          input.text = shown({ text: inp.text, target: inp.target }).text;
+          line = ''; asking = true;
+          break;
+        }
         default: break; // other macros show nothing
       }
     }
   }
   flush(); // an <<if>> with no <<endif>> ends with the passage, as an app reads it
   if (story.ends.has(p.name)) { r.end = true; return r; }
+  if (input) { r.input = input; return r; } // a typed answer is asked, whatever links the passage has
   const taken = marked >= 0 ? links.slice(0, marked) : links; // an end marker: the links after it aren't taken
   let choices = taken.filter((l) => l.choice), plain = taken.filter((l) => !l.choice);
   if (story.joined && !choices.length && taken.length) {
@@ -1352,7 +1538,7 @@ function tweeAppGap(n, p, speed, lang) {
   const fast = speed === 'fast';
   const len = (x) => String(x.processedValue || '').length;
   if (n.type === 'delay') return fast ? 3000 : n.d;
-  if (n.type === 'choice') return fast || !p || p.type !== 'text' ? 1000 : 1000 * (1 + Math.floor(len(p) / 120 * 4));
+  if (n.type === 'choice' || n.type === 'text_input') return fast || !p || p.type !== 'text' ? 1000 : 1000 * (1 + Math.floor(len(p) / 120 * 4));
   if (!p) return 1000;
   if (p.type === 'text') return fast ? 1000 : 2000 + len(p) / 120 * 4000 * (lang === 'ja' ? 3 : 1);
   if (p.type === 'delay') return 0;
@@ -1365,7 +1551,7 @@ function newTweeEngine(story, opts) {
   // st: the saved state. seq: what the player shows; picks: the targets chosen, in order.
   let st = null;
   // (a restart or rewind keeps the speed, and whether an ending has been reached)
-  const fresh = () => ({ v: 1, seed: (Math.random() * 4294967296) >>> 0, speed: (st && st.speed) || 'normal', picks: [], seq: [], vars: {}, seen: {}, rng: { r: 0 }, music: null, ended: !!(st && st.ended) });
+  const fresh = () => ({ v: 1, seed: (Math.random() * 4294967296) >>> 0, speed: (st && st.speed) || 'normal', picks: [], seq: [], vars: {}, seen: {}, rng: { r: 0 }, music: null, ended: !!(st && st.ended), speaker: '' });
   st = fresh();
   const env = () => ({ vars: st.vars, seen: st.seen, temp: {}, here: '', rand: tweeRng(st.rng) });
   const lastTime = () => (st.seq.length ? st.seq[st.seq.length - 1].availableTime : Date.now());
@@ -1408,7 +1594,7 @@ function newTweeEngine(story, opts) {
         return;
       }
       // a checkpoint keeps the state it was entered with, to rewind to
-      if (story.checkpoints.some((c) => c.target === name)) t = put({ type: 'waypoint', processedValue: name, picks: st.picks.length, snap: JSON.stringify({ vars: st.vars, seen: st.seen, rng: st.rng }) }, t);
+      if (story.checkpoints.some((c) => c.target === name)) t = put({ type: 'waypoint', processedValue: name, picks: st.picks.length, snap: JSON.stringify({ vars: st.vars, seen: st.seen, rng: st.rng, speaker: st.speaker }) }, t);
       st.seen[name] = (st.seen[name] || 0) + 1;
       const r = tweeRender(story, p, env());
       // as in the app, a passage that starts a track starts it when it is played, before its lines are due
@@ -1417,13 +1603,33 @@ function newTweeEngine(story, opts) {
       r.lines.forEach((l, li) => {
         // (an end marker's line is not among them: tweeRender ends the passage there, see tweeEndMark)
         const n = { type: 'text', processedValue: l, styleKey: tweeBracketed(l.replace(/<\/?[bi]>/g, '').trim()) ? 'system' : 'story' };
-        if (r.speakers[li]) { n.speaker = r.speakers[li]; if (story.speakers && story.speakers[n.speaker]) n.who = story.speakers[n.speaker]; }
+        const who = r.speakers[li], named = !!(who && story.speakers && story.speakers[who]);
+        if (who) n.sid = who; // (StoryBusy's and StoryWaiting's _speaker)
+        // a tag's speaker, or one <<d>> or the default speaker names that StorySpeakers (or the app's code) lists
+        if (who && (named || !r.said[li] || (story.appNames && story.appNames.includes(who)))) { n.speaker = who; if (named) n.who = story.speakers[who]; }
         if (first) { n.src = name; first = false; } // the passage it comes from, on its first line
         t = put(n, timeAt(n));
       });
+      // the speaker of its last line, its delay's own busy line aside: _speaker in busy and waiting lines
+      if (r.lines.length > 1 || (r.lines.length === 1 && !r.ownBusy)) st.speaker = r.speaker;
+      if (r.input) {
+        // a typed answer: the reply is the text that asks it, the answer, then the text after it, or "."
+        const n = { type: 'text_input', processedValue: '', waypoint: 'i' + st.seq.length, target: r.input.v, ask: r.input.ask, after: r.input.after, to: r.input.target, spk: st.speaker };
+        t = put(n, timeAt(n));
+        if (picks && picks.length) {
+          const want = picks.shift();
+          if (!want || typeof want !== 'object' || want.t !== n.to) { picks.length = 0; return; } // the replay no longer fits
+          answer(n, want.a);
+          name = n.to;
+          if (times && times[st.seq.length - 1]) t = Math.max(t, times[st.seq.length - 1].pickTime || t);
+          n.pickTime = t;
+          continue;
+        }
+        return;
+      }
       if (r.choices) {
         const id = 'c' + st.seq.length;
-        const n = { type: 'choice', processedValue: id, links: r.choices.map((l) => ({ text: l.text, target: l.target, reply: l.reply })), rewindKey: "@" };
+        const n = { type: 'choice', processedValue: id, links: r.choices.map((l) => ({ text: l.text, target: l.target, reply: l.reply })), rewindKey: "@", spk: st.speaker };
         t = put(n, timeAt(n));
         if (picks && picks.length) {
           const want = picks.shift();
@@ -1441,7 +1647,7 @@ function newTweeEngine(story, opts) {
       if (r.delay != null) {
         // the busy line: the link's own (one of the lines), else the story's or strings' one, for a long
         // wait (with the app's pacing, any wait)
-        const n = { type: 'delay', d: r.delay, busy: !r.ownBusy && (!!opts.appPacing || r.delay >= 30000) };
+        const n = { type: 'delay', d: r.delay, busy: !r.ownBusy && (!!opts.appPacing || !!story.busyAlways || r.delay >= 30000), spk: st.speaker };
         t = put(n, timeAt(n));
         name = r.next;
         continue;
@@ -1453,6 +1659,22 @@ function newTweeEngine(story, opts) {
     }
     throw new Error('The story loops without stopping (from passage "' + name.slice(0, 60) + '")');
   }
+  // Typed answer a (cleaned) to text_input node n: kept in its variable, said as the reader's reply.
+  function answer(n, a) {
+    st.vars[n.target] = a;
+    n.input_value = a;
+    const end = n.after || ".";
+    n.processedValue = (n.ask ? n.ask + "\x20" + a : a) + end;
+    st.picks.push({ t: n.to, a });
+  }
+  // Special passage ps (StoryBusy, StoryWaiting) rendered with the story's variables, which it can't
+  // change, and _speaker, the speaker of the last line before node n; null if empty or malformed.
+  const special = (ps, n) => {
+    const b = story.passages.get(ps);
+    if (!b) return null;
+    try { const r = tweeRender(story, b, { vars: Object.assign({}, st.vars), seen: st.seen, temp: { speaker: (n && n.spk) || '' }, here: '', rand: Math.random }); return r.lines.join('\n') || null; }
+    catch (e) { return null; }
+  };
   function begin(picks, times) {
     const speed = st.speed, seed = st.seed;
     st = fresh(); st.speed = speed; st.seed = seed; st.rng.r = seed;
@@ -1472,8 +1694,17 @@ function newTweeEngine(story, opts) {
       return map;
     },
     musicKey: () => st.music,
-    triggerWaypoint(id) {
+    triggerWaypoint(id, value) {
       if (id === 'Start') { if (!st.seq.length) begin([]); return true; }
+      const mi = /^i(\d+)$/.exec(String(id));
+      if (mi) { // a typed answer
+        const n = st.seq[+mi[1]], a = tweeAnswer(value == null ? '' : value);
+        if (!n || n.type !== 'text_input' || n.input_value != null || +mi[1] !== st.seq.length - 1 || !a) return false;
+        answer(n, a);
+        n.pickTime = Math.max(Date.now(), lastTime());
+        advance(n.to, n.pickTime);
+        return true;
+      }
       const m = /^c(\d+):(\d+)$/.exec(String(id));
       const n = m && st.seq[+m[1]];
       if (!n || n.type !== 'choice' || n.input_value != null || +m[1] !== st.seq.length - 1) return false;
@@ -1490,7 +1721,7 @@ function newTweeEngine(story, opts) {
       const idx = m ? +m[1] : -1;
       const n = st.seq[idx];
       if (!n || n.type !== 'choice') return false;
-      const k = st.seq.slice(0, idx).filter((x) => x.type === 'choice').length;
+      const k = st.seq.slice(0, idx).filter((x) => x.type === 'choice' || x.type === 'text_input').length;
       replay(st.picks.slice(0, k), st.seq.slice(0, idx + 1));
       st.music = scanMusic();
       const last = st.seq[st.seq.length - 1];
@@ -1515,7 +1746,7 @@ function newTweeEngine(story, opts) {
       const w = st.seq[i], snap = JSON.parse(w.snap), old = st.seq;
       st.seq = st.seq.slice(0, i);
       st.picks = st.picks.slice(0, w.picks);
-      st.vars = snap.vars; st.seen = snap.seen; st.rng = snap.rng;
+      st.vars = snap.vars; st.seen = snap.seen; st.rng = snap.rng; st.speaker = snap.speaker || ''; // (_speaker as it was there)
       // the app keeps the lines up to the point's first choice, as they were
       advance(id, Date.now(), null, story.appCheckpoints ? old : null);
       st.music = scanMusic();
@@ -1536,12 +1767,11 @@ function newTweeEngine(story, opts) {
         t = n.availableTime;
       }
     },
-    busyText() {
-      const b = story.passages.get('StoryBusy');
-      if (!b) return null;
-      try { const r = tweeRender(story, b, { vars: Object.assign({}, st.vars), seen: st.seen, temp: {}, here: '', rand: Math.random }); return r.lines.join('\n') || null; }
-      catch (e) { return null; }
-    },
+    // the busy line at delay node n: StoryBusyLong at a delay of an hour or more, if there is one, else StoryBusy
+    busyText(n) { return (n && n.d >= 3600000 && special('StoryBusyLong', n)) || special('StoryBusy', n); },
+    // the reminder of an open question n, StoryWaiting, if there is one
+    waitingText(n) { return special('StoryWaiting', n); },
+    cleanAnswer: (v) => tweeAnswer(v),
     changeLanguage(code, newStory) {
       const picks = st.picks.slice(), times = st.seq.slice();
       story = newStory;
@@ -1553,7 +1783,7 @@ function newTweeEngine(story, opts) {
     getPlayerData: () => Object.assign({}, st, { simpleSequence: st.picks }),
     setPlayerData(pd) {
       if (!pd || pd.v !== 1 || !Array.isArray(pd.seq)) throw new Error('not a saved Twee story');
-      st = { v: 1, seed: pd.seed >>> 0, speed: TWEE_SPEEDS.includes(pd.speed) ? pd.speed : 'normal', picks: pd.picks || [], seq: pd.seq, vars: pd.vars || {}, seen: pd.seen || {}, rng: pd.rng || { r: pd.seed >>> 0 }, music: null, ended: !!pd.ended };
+      st = { v: 1, seed: pd.seed >>> 0, speed: TWEE_SPEEDS.includes(pd.speed) ? pd.speed : 'normal', picks: pd.picks || [], seq: pd.seq, vars: pd.vars || {}, seen: pd.seen || {}, rng: pd.rng || { r: pd.seed >>> 0 }, music: null, ended: !!pd.ended, speaker: pd.speaker || '' };
       // a save from before passages marked their track falls back to the one it was playing
       st.music = scanMusic() || (opts.musicKeys && opts.musicKeys.has(pd.music) ? pd.music : null);
     },
@@ -1871,7 +2101,9 @@ function appStory(story, lang) {
   story.lang = lang === 'default' ? '' : lang;
   // the app's rules, where its code has them, over an add-on's: its speakers (any tag a passage
   // pairs, coloured as its code says, no name shown) and its choices (only links joined by "|")
-  if (G.app && G.app.speakers) story.speakers = null;
+  // (only if they fit the story: one of its names is a tag or a <<d>> speaker in it)
+  G.appSpeakers = !!(G.app && G.app.speakers && appSpeakersFit(story, G.app.speakers.names));
+  if (G.appSpeakers) { story.speakers = null; story.appNames = G.app.speakers.names.map((x) => String(x).toLowerCase()); }
   if (G.app && G.app.joined) story.joined = true;
   const lists = (G.app && G.app.checkpoints) || [];
   let best = null, bestN = 0;
@@ -1884,6 +2116,13 @@ function appStory(story, lang) {
     story.appCheckpoints = true;
   }
   return story;
+}
+function appSpeakersFit(story, names) {
+  const want = new Set((names || []).map((x) => String(x).toLowerCase()));
+  for (const p of story.passages.values()) {
+    for (const m of p.body.matchAll(/<<\s*d\s+([^>\s]+)\s*>>|<([A-Za-z][A-Za-z0-9-]*)>/g)) if (want.has((m[1] || m[2]).toLowerCase())) return true;
+  }
+  return false;
 }
 // The app's music table for this story: {keys, map (key -> audio), def}, from the table most of
 // whose keys are passages, all of its tracks in the files; its first key is the default, which
@@ -3547,7 +3786,7 @@ function skLine(text, sys, speaker) {
   if (speaker && !sys) {
     const cs = SK.colours || {};
     if (cs.tagName && cs.tag && String(speaker).toLowerCase() === cs.tagName) d.style.color = skColour(cs.tag);
-    else if (G.app.speakers) { d.classList.add("bold"); d.style.color = speakerColour(speaker); }
+    else if (G.appSpeakers) { d.classList.add("bold"); d.style.color = speakerColour(speaker); }
   }
   return d;
 }
@@ -3653,6 +3892,13 @@ function skinNode(n, i, isLive, w) {
         else for (const b of btns) { b.setAttribute("aria-disabled", "true"); b.classList.add("locked"); b.title = w.title; } // (still pressable, as in the app: a tap does nothing)
       }
     }
+  } else if (type === "text_input" && n.processedValue && (SK.made || SK.choice)) {
+    // a typed answer: drawn as the choice made, the reader's reply
+    const look = SK.made ? { up: SK.made.up, down: SK.made.down } : { up: SK.choice.past.on, down: SK.choice.past.down };
+    const { row, btns } = skButtons(SK.made ? "made" : "choice", [n.processedValue], () => look);
+    for (const b of btns) b.disabled = true;
+    w.appendChild(row);
+    w.classList.add("sk-choice-past");
   } else if (type === "game_over" && SK.end && skEndLabel()) {
     const { row, btns } = skButtons("end", [oneLine(skEndLabel())], () => ({ up: SK.end.up, down: SK.end.down }));
     btns[0].addEventListener("click", () => { playSfx("tap"); showGameOver(); });
@@ -3887,7 +4133,7 @@ const chat = $('#chat'), live = $('#live'), dock = $('#dock'), scroller = $('#sc
 // A line's text as shown: a Twee story's line by a speaker StorySpeakers names starts with that name,
 // "Alice: …", unless the app's code has the speakers (it shows them by colour alone).
 function lineText(n) {
-  if (!n.who || (G.app && G.app.speakers)) return n.processedValue;
+  if (!n.who || G.appSpeakers) return n.processedValue;
   return "<b>" + String(n.who).replace(/&/g, "&amp;").replace(/</g, "&lt;") + ":</b> " + n.processedValue;
 }
 function typeName(t) { return typeof t === 'number' && window.NodeType ? window.NodeType[t] : t; }
@@ -4139,13 +4385,13 @@ function fmtTime(t) {
   return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ' ' + time;
 }
 
-function busyLine(long) {
-  const own = E && E.busyText ? E.busyText() : null;
+// The busy line at delay node n: the story's own, else the strings' one, if only one character has one.
+function busyLine(long, n) {
+  const own = E && E.busyText ? E.busyText(n) : null;
   if (own) return own;
-  const keys = Object.keys(G.strings || {});
-  const k = keys.find((x) => /^story_.+_is_busy$/.test(x));
-  if (!k) return null;
-  return (long && S(k + '_long')) || S(k);
+  const keys = Object.keys(G.strings || {}).filter((x) => /^story_.+_is_busy$/.test(x));
+  if (keys.length !== 1) return null; // none, or two characters' (whose is it?)
+  return (long && S(keys[0] + '_long')) || S(keys[0]);
 }
 
 function setStatus(text) { $('#hdrStatus').textContent = text || ''; }
@@ -4199,7 +4445,7 @@ function updateDock(seq, k, now) {
     const prevT = k > 0 && seq[k - 1].availableTime != null ? seq[k - 1].availableTime : now;
     if (t === 'delay') {
       const gap = next.availableTime - prevT;
-      const line = next.busy === false ? null : busyLine(gap >= 3600000); // a Twee delay under 30 s waits silently
+      const line = next.busy === false ? null : busyLine((next.d != null ? next.d : gap) >= 3600000, next); // a Twee delay under 30 s waits silently; long by the story's own delay, as storyengine
       if (line && G.sfx.lost && G.started && !G.lostFor.has(next)) { G.lostFor.add(next); playSfx('lost'); } // once per wait, a new one after a restart or rewind
       if (line && SK) live.appendChild(SK.cell ? skCellSys(line) : skLine(line, true));
       else if (line) {
@@ -4229,8 +4475,28 @@ function updateDock(seq, k, now) {
   const t = typeName(last.type);
   if (t === 'choice' && last.input_value == null) { showChoices(last, k - 1); setStatus('waiting for you'); }
   else if (t === 'text_input' && last.input_value == null) { showInput(last, k - 1); setStatus('waiting for you'); }
+  if ((t === 'choice' || t === 'text_input') && last.input_value == null) remindLater(last, now);
   else if (t === 'game_over') setStatus('the end');
   else setStatus('');
+}
+
+// A Twee story's reminders of a question left open: its StoryWaiting, shown an hour after the
+// question and again 23 hours after it, as storyengine (play.go remindAt).
+const REMIND_AT = [3600000, 82800000];
+function remindLater(last, now) {
+  const text = E && E.waitingText && last.availableTime != null ? E.waitingText(last) : null;
+  if (!text) return;
+  for (const after of REMIND_AT) {
+    const left = last.availableTime + after - now;
+    if (left > 0) { G.timer = setTimeout(() => refresh(), Math.min(left + 15, 1800000)); return; }
+    if (SK) live.appendChild(SK.cell ? skCellSys(text) : skLine(text, true));
+    else {
+      const { row, bubble } = speakerRow(G.roles.system, null, { noName: true });
+      row.classList.remove('cont');
+      appendRich(bubble, text);
+      live.appendChild(row);
+    }
+  }
 }
 
 /* ---------- choices and text input ---------- */
@@ -4293,7 +4559,8 @@ function inputHint(node) {
 
 function showInput(node, i) {
   const hint = inputHint(node);
-  if (hint.label) dock.appendChild(el('div', 'inputlabel', oneLine(hint.label)));
+  if (node.ask) { const lb = el("div", "inputlabel"); appendRich(lb, node.ask + " …"); dock.appendChild(lb); } // a Twee question: the text that asks it
+  else if (hint.label) dock.appendChild(el('div', 'inputlabel', oneLine(hint.label)));
   const form = el('form', 'inputrow');
   const inp = el('input');
   inp.type = hint.kind === 'email' ? 'email' : 'text';
@@ -4309,7 +4576,8 @@ function showInput(node, i) {
     ev.preventDefault();
     // The engine stores the answer by evaluating it inside a double-quoted string literal,
     // so drop characters that would break or alter that literal (quotes, backslashes, line breaks).
-    const v = inp.value.replace(/[\\"\r\n\u2028\u2029]/g, '').trim();
+    // (a Twee story cleans the answer itself, as storyengine does)
+    const v = E && E.cleanAnswer ? E.cleanAnswer(inp.value) : inp.value.replace(/[\\"\r\n\u2028\u2029]/g, '').trim();
     if (!v) { inp.focus(); return; }
     if (!node.waypoint) { toast('This text input has no destination in the story data.'); return; }
     playSfx('tap');

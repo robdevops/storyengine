@@ -104,9 +104,38 @@ tracks (in an `.apk` they are in `res/raw/`):
   plain links (two or more make a choice), `[[delay 2h|…]]` waits,
   `[[either(A, B)]]` (one of them at random), `<<set>>`, `<<if>>` (one
   left open ends with its passage), `<<silently>>`, `visited()`,
-  `either()`, `null` (read as 0), `StoryInit`, `StoryCheckpoints`
-  (rewind points) and `StoryEndings`. Lines wholly in `[brackets]` are
-  shown as system lines in the middle.
+  `either()`, `random(1, 6)` (a whole number from one to the other),
+  `null` (read as 0), `StoryInit`, `StoryCheckpoints` (rewind points)
+  and `StoryEndings`. Lines wholly in `[brackets]` are shown as system
+  lines in the middle.
+- As the apps that read Twee have them: a word an expression doesn't
+  know is its own text (`<<set $place to garden>>`); in a set, `==`
+  assigns and a name without its `$` is the variable
+  (`<<set count = 2>>`); a variable never set prints as nothing
+  (`<<print $name>>`), though it still counts as 0.
+- `<<display Name>>` (the name quoted or not) shows passage Name in its
+  place, as if written there, up to 8 deep; one naming no passage shows
+  nothing.
+- `<<d alice>>…<<endd>>` makes its whole line alice's (that line only);
+  a speaker `StorySpeakers` names is shown as a tag's speaker is, any
+  other plain. `StorySettings`' `default speaker: alice` gives every
+  other line with no speaker that one, unless it is wholly in brackets.
+- `<<textinput $name "[[Done|Next]]">>` asks for a typed answer: the text
+  before it on its line asks (shown over the answer field), the text
+  after it ends the reply. The answer, cleaned (one line, no markup
+  characters, at most 40 characters; an empty one is asked again), is
+  kept in `$name`, shown as the reader's reply (the asking text, the
+  answer, then the text after or a full stop), and the story goes on to
+  Next. One in `<<silently>>`, or of a variable `StorySettings`'
+  `never ask: $name, $age` lists, is left out, as if declined.
+- A pause, a delay link with no passage after it (`^` and a busy line
+  allowed), outside any `<<if>>` and `<<silently>>`, splits its passage
+  there: what follows it plays after the wait.
+- A passage header written `:: [[Name` is read as `:: Name`; one with no
+  name is left out with its text. A link written `[[Go|[[Name]]` goes to
+  Name.
+- A link with no text, `[[|Bob_waits]]`, shows its passage's name, an
+  underscore as a space.
 - A `^` in a link's text splits it: the button shows the part before,
   and once picked the reply shows the part after, `[[Yes^Yes, I'll
   go.|Next]]`. In a delay, the part after is the busy line, shown in
@@ -133,7 +162,9 @@ tracks (in an `.apk` they are in `res/raw/`):
   the tags it names speakers', each line starting with its speaker's
   name ("Alice: …"); `StorySettings` with `choices: joined` makes only
   links joined by `|` on one line a choice, any other link going
-  straight on, the first one taken winning. Where the app's code has
+  straight on, the first one taken winning; the passage then plays
+  only up to the end of its first line with a link outside any `<<if>>`.
+  Where the app's code has
   its own rule for these two, speakers and joined choices (see App
   code), the app's is used. The add-on's other passages still apply
   beside a package: those it replaces, `StoryEndings` (a passage named
@@ -141,7 +172,11 @@ tracks (in an `.apk` they are in `res/raw/`):
 - Speeds: Normal waits as written, with a short typing pause per line;
   Fast waits a second per minute written (30 seconds at most); Instant
   does not wait. A wait of 30 seconds or more shows the busy line
-  (`StoryBusy`, else the strings file's "is busy" line).
+  (`StoryBusy`, or `StoryBusyLong` for a wait written as an hour or more if
+  there is one; else the strings file's "is busy" line, if it has one
+  character's only); `StorySettings`' `busy: every delay` shows it at
+  every wait. A question left open an hour shows `StoryWaiting` below
+  it, and again at 23 hours. In both, `_speaker` is the speaker of the last line before.
 - Music: these games have no `music_start`. The app's music table, if
   its code has one, picks the track (see App code); else the largest
   music track loops from the start. The music setting and pausing rules
@@ -178,7 +213,8 @@ of the code that holds it, and used only where it fits the story.
   `|`, as `StorySettings`' `choices: joined` (above). A look or code
   stored by an older player keeps the old rule (two or more plain links
   make a choice) until the package is loaded again.
-- **Speakers.** A method whose `packed-switch` cases each return a
+- **Speakers.** Used only if one of their names is a speaker's tag or
+  `<<d>>` speaker in the story. A method whose `packed-switch` cases each return a
   colour (`"#rrggbb"`), with the fall-through the default colour, and a
   `String[]` of the same size filled in its class's static initialiser:
   the speaker names, in case order. A line with a speaker's tag is all
