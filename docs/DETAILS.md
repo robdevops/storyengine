@@ -38,8 +38,8 @@ root-owned files there too, so run that `chown` afterwards.
 
 - **Who plays:** each chat has its own playthrough: one story at a time,
   with its own place and variables.
-- **Lines:** sent one at a time. Each waits a pause scaled to its length:
-  1.5 seconds plus a little per character, at most 8 seconds, while the
+- **Lines:** sent one at a time. Each waits the time to read it: 2
+  seconds plus 200 words a minute, at most 12 seconds, while the
   bot shows "typing…"; so does the first line after a delay or a choice.
 - **At a delay:** the story's `StoryBusy` passage is posted as the wait
   starts ("[Mara is busy]"), or "[user is away]" without one, however

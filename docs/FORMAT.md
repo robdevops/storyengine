@@ -72,7 +72,7 @@ It caught! The lights are coming back on.
 ## Text
 
 Each line of a passage is one message. It's sent after a pause that grows
-with its length, as if typed.
+with its length, the time to read it.
 
 An HTML-like tag, such as `<green>…</green>`, marks text shown another
 way: it becomes italics, `_…_`.

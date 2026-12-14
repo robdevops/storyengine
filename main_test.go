@@ -1233,3 +1233,21 @@ Bye.
 	r.clock.advance(time.Minute)
 	loud() // Bye. and the ending
 }
+
+// TestPause: a line waits the time to read it, at most maxPause, by
+// STORY_SPEED.
+func TestPause(t *testing.T) {
+	s := &server{cfg: config{Speed: 1}}
+	for _, c := range []struct {
+		n    int
+		want time.Duration
+	}{{0, 2 * time.Second}, {20, 3200 * time.Millisecond}, {60, 5600 * time.Millisecond}, {500, 12 * time.Second}} {
+		if got := s.pause(strings.Repeat("a", c.n)); got != c.want {
+			t.Errorf("pause of %d characters: %v, want %v", c.n, got, c.want)
+		}
+	}
+	s.cfg.Speed = 0.5
+	if got := s.pause(strings.Repeat("a", 60)); got != 2800*time.Millisecond {
+		t.Errorf("pause at speed 0.5: %v", got)
+	}
+}

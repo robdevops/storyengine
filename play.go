@@ -64,11 +64,19 @@ const (
 // askAlone asks a choice whose passage has no line before it.
 const askAlone = "What do you do?"
 
-// pause is the wait before a line, scaled to its length, as if typed, by
-// STORY_SPEED.
+// A line's pause is the time to read it: readStart for the eye to move to
+// it, then perChar a character (200 words a minute, an average reading
+// speed), at most maxPause.
+const (
+	readStart = 2 * time.Second
+	perChar   = 60 * time.Millisecond
+	maxPause  = 12 * time.Second
+)
+
+// pause is the wait before a line, the time to read it, by STORY_SPEED.
 func (s *server) pause(line string) time.Duration {
-	d := 1500*time.Millisecond + time.Duration(utf8.RuneCountInString(line))*40*time.Millisecond
-	return s.scale(min(d, 8*time.Second))
+	d := readStart + time.Duration(utf8.RuneCountInString(line))*perChar
+	return s.scale(min(d, maxPause))
 }
 
 // scale is d by STORY_SPEED, at least a moment.
