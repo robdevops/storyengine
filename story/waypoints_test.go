@@ -447,3 +447,181 @@ func TestEither(t *testing.T) {
 		}
 	}
 }
+
+// parseWPS is parseWP with strings file strs.
+func parseWPS(t *testing.T, w wps, c, strs string, adds ...string) *Story {
+	t.Helper()
+	var as []io.Reader
+	for _, a := range adds {
+		as = append(as, strings.NewReader(a))
+	}
+	s, err := ParseWaypointsStrings(strings.NewReader(w.json()), strings.NewReader(c), strings.NewReader(strs), "Alice and Bob", as...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// stringsStory is a story whose void assigns its checkpoints' waypoints,
+// with arrays, as extra statements, that aren't.
+func stringsStory(extra string) wps {
+	return wps{
+		wp("Start",
+			void(`gameData.story.marks = ["Garden", "Bob's shed"];`+extra),
+			text("Hello, Bob."), wait(60000), jump("Garden")),
+		wp("Garden", text("In the garden."), jump("Bob's shed")),
+		wp("Bob's shed", text("In the shed."), theEnd),
+	}
+}
+
+// The strings file makes StoryBusy, StoryWaiting and StoryCheckpoints:
+// the checkpoints from the one array of as many waypoint names as there
+// are labels, which is used, not skipped.
+func TestWaypointsStrings(t *testing.T) {
+	strs := `{"story_alice_is_busy": "[Alice is busy]", "story_alice_is_busy_long": "[Alice is very busy]",
+		"story_alice_is_waiting_for_you": "[Alice is waiting]", "dialog_rewind_option_1": "The garden",
+		"dialog_rewind_option_2": "The shed", "dialog_rewind_option_4": "Not counted", "ui_ok": "OK"}`
+	s := parseWPS(t, stringsStory(` gameData.story.tools = ["Garden"];`), "[]", strs)
+	if r := render(t, s, "StoryBusy", Vars{}); !slices.Equal(r.Lines, []string{"[Alice is busy]"}) || s.Busy == nil {
+		t.Errorf("busy %q", r.Lines)
+	}
+	if r := render(t, s, "StoryWaiting", Vars{}); !slices.Equal(r.Lines, []string{"[Alice is waiting]"}) || s.Wait == nil {
+		t.Errorf("waiting %q", r.Lines)
+	}
+	if got := fmt.Sprint(s.Checkpoints); got != fmt.Sprint([]Link{{Text: "Start of Story", Target: "Start"},
+		{Text: "The garden", Target: "Garden"}, {Text: "The shed", Target: safeName("Bob's shed")}}) {
+		t.Errorf("checkpoints %s", got)
+	}
+	same(t, "skipped", s.Skipped, []string{"skipped: 1 array assignments, as arrays aren't supported"})
+	same(t, "notes", s.Notes, []string{"strings: made StoryBusy", "strings: made StoryWaiting",
+		"strings: made StoryCheckpoints, 2 checkpoints", "strings: used 1 array assignments as the checkpoints' waypoints"})
+	if p := Check(s); len(p) != 1 {
+		t.Errorf("check: %q", p)
+	}
+	same(t, "played", walk(t, s, Vars{}), []string{"Hello, Bob.", "~1m0s", "In the garden.", "In the shed.", "END"})
+
+	// No strings file, or one with none of its ids: nothing changes.
+	w := stringsStory("")
+	plain := parseWP(t, w, "[]")
+	if plain.Busy != nil || plain.Wait != nil || len(plain.Checkpoints) != 1 || len(plain.Notes) != 0 ||
+		!slices.Equal(plain.Skipped, []string{"skipped: 1 array assignments, as arrays aren't supported"}) {
+		t.Errorf("no strings file: %+v", plain)
+	}
+	none := parseWPS(t, w, "[]", `{"ui_ok": "OK"}`)
+	if none.Busy != nil || len(none.Checkpoints) != 1 || !slices.Equal(none.Notes, []string{"strings: none of its ids used"}) ||
+		!slices.Equal(none.Order, plain.Order) {
+		t.Errorf("no ids: %q %q", none.Notes, none.Order)
+	}
+}
+
+// Two ids for the busy or waiting line, or no one array of waypoint
+// names for the labels, make none of them, and say why.
+func TestWaypointsStringsAmbiguous(t *testing.T) {
+	labels := `"dialog_rewind_option_1": "The garden", "dialog_rewind_option_2": "The shed"`
+	for _, c := range []struct {
+		extra, strs string
+		notes       []string
+		skipped     int
+	}{
+		{"", `{"story_alice_is_busy": "[Alice is busy]", "story_bob_is_busy": "[Bob is busy]",
+			"story_alice_is_waiting_for_you": "a", "story_bob_is_waiting_for_you": "b"}`,
+			[]string{"strings: no StoryBusy, as 2 ids match story_*_is_busy", "strings: no StoryWaiting, as 2 ids match story_*_is_waiting_for_you"}, 1},
+		{` gameData.story.other = ["Bob's shed", "Garden"];`, "{" + labels + "}",
+			[]string{"strings: no StoryCheckpoints, as 2 arrays of 2 waypoint names, one for each dialog_rewind_option, are assigned"}, 2},
+		{` gameData.story.again = ["Garden", "Bob's shed"];`, "{" + labels + "}", // the same array twice is one
+			[]string{"strings: made StoryCheckpoints, 2 checkpoints", "strings: used 2 array assignments as the checkpoints' waypoints"}, 0},
+		{` gameData.story.names = ["Garden", "Nowhere"];`, "{" + labels + `, "dialog_rewind_option_3": "Three"}`,
+			[]string{"strings: no StoryCheckpoints, as no array of 3 waypoint names, one for each dialog_rewind_option, is assigned (1 of another length)"}, 2},
+		{"", `{"dialog_rewind_option_1": " <i></i> ", "dialog_rewind_option_2": "The shed"}`,
+			[]string{"strings: no StoryCheckpoints, as a dialog_rewind_option label is empty"}, 1},
+	} {
+		s := parseWPS(t, stringsStory(c.extra), "[]", c.strs)
+		same(t, c.strs, s.Notes, c.notes)
+		if n := len(s.Skipped); n != min(c.skipped, 1) || c.skipped > 0 && s.Skipped[0] != fmt.Sprintf("skipped: %d array assignments, as arrays aren't supported", c.skipped) {
+			t.Errorf("%s: skipped %q", c.strs, s.Skipped)
+		}
+		if c.skipped > 0 && (s.Busy != nil || s.Wait != nil || len(s.Checkpoints) != 1) {
+			t.Errorf("%s: made %v %v %v", c.strs, s.Busy, s.Wait, s.Checkpoints)
+		}
+	}
+}
+
+// A value is shown as written: no link, macro, variable or passage comes
+// of it, and control characters are left out; a label can't end its link.
+func TestWaypointsStringsEscapes(t *testing.T) {
+	hostile := `[[Start]] <<set $x to 1>> $x\u0002\u0003 ]] >>\n:: Start\nBob [[Garden]]\u0000`
+	strs := `{"story_bob_is_busy": "` + hostile + `", "story_bob_is_waiting_for_you": "\u0003<<if true>>[[x|Garden]]",
+		"dialog_rewind_option_1": "a]] [[b|Start]] <<c>>|\u0002", "dialog_rewind_option_2": "-> <-"}`
+	s := parseWPS(t, stringsStory(""), "[]", strs)
+	if r := render(t, s, "StoryBusy", Vars{}); !slices.Equal(r.Lines, []string{"[[Start]] <<set $x to 1>> $x ]] >>", ":: Start", "Bob [[Garden]]"}) ||
+		len(r.Choices) > 0 || r.Next != "" {
+		t.Errorf("busy %q %+v", r.Lines, r)
+	}
+	if r := render(t, s, "StoryWaiting", Vars{}); !slices.Equal(r.Lines, []string{"<<if true>>[[x|Garden]]"}) || len(r.Choices) > 0 || r.Next != "" {
+		t.Errorf("waiting %q", r.Lines)
+	}
+	if s.Passages["Start"].File != "" || !strings.Contains(s.Passages["Start"].Body, "Hello, Bob.") {
+		t.Errorf("start %q", s.Passages["Start"].Body)
+	}
+	if got := fmt.Sprint(s.Checkpoints); got != fmt.Sprint([]Link{{Text: "Start of Story", Target: "Start"},
+		{Text: "a] ] [ [b|Start] ] < <c> >|", Target: "Garden"}, {Text: "-> <-", Target: safeName("Bob's shed")}}) {
+		t.Errorf("checkpoints %s", got)
+	}
+	if p := Check(s); len(p) != 0 {
+		t.Errorf("check: %q", p)
+	}
+}
+
+// An add-on's passage replaces one made from the strings file; a strings
+// file that can't be read is skipped, and the story played without it.
+func TestWaypointsStringsAddOnAndBad(t *testing.T) {
+	strs := `{"story_alice_is_busy": "[Alice is busy]", "story_alice_is_waiting_for_you": "[Alice is waiting]"}`
+	s := parseWPS(t, stringsStory(""), "[]", strs, ":: StoryBusy\n[Alice is out]\n")
+	if r := render(t, s, "StoryBusy", Vars{}); !slices.Equal(r.Lines, []string{"[Alice is out]"}) {
+		t.Errorf("busy %q", r.Lines)
+	}
+	if r := render(t, s, "StoryWaiting", Vars{}); !slices.Equal(r.Lines, []string{"[Alice is waiting]"}) {
+		t.Errorf("waiting %q", r.Lines)
+	}
+	same(t, "notes", s.Notes, []string{"strings: made StoryBusy, replaced by the add-on's", "strings: made StoryWaiting"})
+	for bad, why := range map[string]string{
+		`{"story_alice_is_busy": "[Alice`: "it isn't valid JSON",
+		`["story_alice_is_busy"]`:         "it isn't a JSON object",
+		`null`:                            "it isn't a JSON object",
+		`{"story_alice_is_busy": {"text": "[Alice is busy]"}}`: "it isn't a flat object of strings",
+		`{"story_alice_is_busy": 1}`:                           "it isn't a flat object of strings",
+		`{"story_alice_is_busy": null}`:                        "it isn't a flat object of strings",
+	} {
+		s := parseWPS(t, stringsStory(""), "[]", bad)
+		if s.Busy != nil || len(s.Notes) != 0 || !slices.Contains(s.Skipped, "skipped: the strings file, as "+why) {
+			t.Errorf("%s: %q %q", bad, s.Skipped, s.Notes)
+		}
+		same(t, bad, walk(t, s, Vars{}), []string{"Hello, Bob.", "~1m0s", "In the garden.", "In the shed.", "END"})
+	}
+}
+
+// Start's label replaces "Start of Story", and a waypoint listed twice
+// is one checkpoint: the second label is left out, and said to be.
+func TestWaypointsStringsStartAndTwice(t *testing.T) {
+	strs := `{"dialog_rewind_option_1": "The start", "dialog_rewind_option_2": "The garden", "dialog_rewind_option_3": "Again"}`
+	s := parseWPS(t, stringsStory(` gameData.story.trail = ["Start", "Garden", "Garden"];`), "[]", strs)
+	if got := fmt.Sprint(s.Checkpoints); got != fmt.Sprint([]Link{{Text: "The start", Target: "Start"}, {Text: "The garden", Target: "Garden"}}) {
+		t.Errorf("checkpoints %s", got)
+	}
+	same(t, "notes", s.Notes, []string{"strings: made StoryCheckpoints, 2 checkpoints",
+		"strings: used 1 array assignments as the checkpoints' waypoints",
+		"strings: label 3 left out, as its waypoint is already a checkpoint"})
+	same(t, "skipped", s.Skipped, []string{"skipped: 1 array assignments, as arrays aren't supported"})
+}
+
+// An add-on's StoryCheckpoints replaces those made, and the array they
+// came from is then skipped, as it would be without the strings file.
+func TestWaypointsStringsAddOnCheckpoints(t *testing.T) {
+	strs := `{"dialog_rewind_option_1": "The garden", "dialog_rewind_option_2": "The shed"}`
+	s := parseWPS(t, stringsStory(""), "[]", strs, ":: StoryCheckpoints\n[[Bob's garden|Garden]]\n")
+	if got := fmt.Sprint(s.Checkpoints); got != fmt.Sprint([]Link{{Text: "Start of Story", Target: "Start"}, {Text: "Bob's garden", Target: "Garden"}}) {
+		t.Errorf("checkpoints %s", got)
+	}
+	same(t, "notes", s.Notes, []string{"strings: made StoryCheckpoints, 2 checkpoints, replaced by the add-on's"})
+	same(t, "skipped", s.Skipped, []string{"skipped: 1 array assignments, as arrays aren't supported"})
+}

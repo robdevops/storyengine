@@ -766,6 +766,10 @@ func checkFiles(paths []string, out io.Writer) int {
 				code = max(code, checkVariants(path, []variant{v}, out))
 				continue
 			}
+			if lower := strings.ToLower(filepath.Base(path)); strings.HasPrefix(lower, "strings_") && strings.HasSuffix(lower, ".json") {
+				fmt.Fprintf(out, "%s: ignored, as there's no waypoints file in its language\n", path)
+				continue
+			}
 		}
 		if isAddOn(path) { // checked with its story
 			base, ok := baseOf(path)

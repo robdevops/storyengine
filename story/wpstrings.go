@@ -1,0 +1,261 @@
+package story
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// This file reads a folder story's strings file, strings_XX.json: a flat
+// JSON object of string ids and their text. The few ids the engine knows
+// become special passages of the converted story, which an add-on's
+// passage of the same name replaces. See docs/FORMAT.md.
+
+// The ids the engine takes from a strings file.
+var (
+	busyKey    = regexp.MustCompile(`^story_.+_is_busy$`)
+	waitingKey = regexp.MustCompile(`^story_.+_is_waiting_for_you$`)
+)
+
+// rewindKey is the id of the label of rewind option i, from 1.
+func rewindKey(i int) string { return "dialog_rewind_option_" + strconv.Itoa(i) }
+
+// readStrings decodes a strings file: a flat JSON object of strings.
+func readStrings(r io.Reader) (map[string]string, error) {
+	b, err := io.ReadAll(io.LimitReader(r, maxJSON))
+	if err != nil {
+		return nil, fmt.Errorf("it can't be read")
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(b, &raw); err != nil || raw == nil {
+		if json.Valid(b) {
+			return nil, fmt.Errorf("it isn't a JSON object")
+		}
+		return nil, fmt.Errorf("it isn't valid JSON")
+	}
+	out := make(map[string]string, len(raw))
+	for k, v := range raw {
+		var s *string // null leaves a string "", but isn't one
+		if json.Unmarshal(v, &s) != nil || s == nil {
+			return nil, fmt.Errorf("it isn't a flat object of strings")
+		}
+		out[k] = *s
+	}
+	return out, nil
+}
+
+// fromStrings is what a converted story takes from its strings file.
+type fromStrings struct {
+	busy, waiting string   // StoryBusy's and StoryWaiting's bodies, as Twee; "" for none
+	labels        []string // the checkpoints' labels, if they are made
+	waypoints     []string // the checkpoints' waypoints, in order, if they are made
+	keep          []int    // the indexes into waypoints of those written: none twice
+	notes         []string // what it took, or why it didn't
+}
+
+// plan works out what c's story takes from strings file strs, given its
+// waypoints wps.
+func (c *conv) plan(strs map[string]string, wps map[string][]wpEntry, order []string) {
+	f := &c.strs
+	f.busy = c.singleKey(strs, busyKey, "StoryBusy", "story_*_is_busy")
+	f.waiting = c.singleKey(strs, waitingKey, "StoryWaiting", "story_*_is_waiting_for_you")
+	var labels []string
+	for i := 1; ; i++ {
+		v, ok := strs[rewindKey(i)]
+		if !ok {
+			break
+		}
+		labels = append(labels, linkText(v))
+	}
+	n := len(labels)
+	if n == 0 {
+		return
+	}
+	if slices.Contains(labels, "") {
+		f.notes = append(f.notes, "strings: no StoryCheckpoints, as a dialog_rewind_option label is empty")
+		return
+	}
+	// The arrays of waypoint names a void assigns: those of n names are
+	// the candidates, the same list assigned twice one.
+	var match [][]string
+	other := 0
+	for _, w := range order {
+		for _, e := range wps[w] {
+			if e.Type != "void" {
+				continue
+			}
+			for _, st := range splitJS(e.js()) {
+				arr, ok := waypointArray(st, wps)
+				switch {
+				case !ok:
+				case len(arr) != n:
+					other++
+				case !slices.ContainsFunc(match, func(m []string) bool { return slices.Equal(m, arr) }):
+					match = append(match, arr)
+				}
+			}
+		}
+	}
+	switch len(match) {
+	case 1:
+		// A waypoint is one checkpoint however often it is listed: the
+		// labels after its first are left out. Start's label replaces
+		// "Start of Story".
+		var seen []string
+		for i, w := range match[0] {
+			switch {
+			case slices.Contains(seen, w):
+				f.notes = append(f.notes, fmt.Sprintf("strings: label %d left out, as its waypoint is already a checkpoint", i+1))
+			default:
+				seen = append(seen, w)
+				f.keep = append(f.keep, i)
+			}
+		}
+		f.labels, f.waypoints = labels, match[0]
+	case 0:
+		why := fmt.Sprintf("strings: no StoryCheckpoints, as no array of %d waypoint names, one for each dialog_rewind_option, is assigned", n)
+		if other > 0 {
+			why += fmt.Sprintf(" (%d of another length)", other)
+		}
+		f.notes = append(f.notes, why)
+	default:
+		f.notes = append(f.notes, fmt.Sprintf("strings: no StoryCheckpoints, as %d arrays of %d waypoint names, one for each dialog_rewind_option, are assigned", len(match), n))
+	}
+}
+
+// singleKey is the body of special passage name made from the value of
+// the one id in strs that re matches, written as pattern; "" if none or
+// more than one does, noting it.
+func (c *conv) singleKey(strs map[string]string, re *regexp.Regexp, name, pattern string) string {
+	var vals []string
+	for k, v := range strs {
+		if re.MatchString(k) {
+			vals = append(vals, v)
+		}
+	}
+	switch {
+	case len(vals) > 1:
+		c.strs.notes = append(c.strs.notes, fmt.Sprintf("strings: no %s, as %d ids match %s", name, len(vals), pattern))
+		return ""
+	case len(vals) == 0:
+		return ""
+	}
+	body := plainText(vals[0])
+	if body == "" {
+		c.strs.notes = append(c.strs.notes, fmt.Sprintf("strings: no %s, as its text is empty", name))
+	}
+	return body
+}
+
+// plainText is t as Twee shown as written, a line for each of its lines,
+// whatever it holds: no link, macro or passage can come of it.
+func plainText(t string) string {
+	var out []string
+	for line := range strings.SplitSeq(strings.ReplaceAll(t, "\r\n", "\n"), "\n") {
+		if e := encode([]seg{{text: line}}, ""); strings.TrimSpace(e) != "" {
+			out = append(out, e)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// waypointArray is the list statement st assigns to a story variable,
+// if it is an array of string literals each a waypoint's name.
+func waypointArray(st string, wps map[string][]wpEntry) ([]string, bool) {
+	m := assign.FindStringSubmatch(strings.TrimSpace(st))
+	if m == nil || m[2] != "=" {
+		return nil, false
+	}
+	arr, ok := jsArray(m[3])
+	if !ok || len(arr) == 0 || slices.ContainsFunc(arr, func(w string) bool { _, ok := wps[w]; return !ok }) {
+		return nil, false
+	}
+	return arr, true
+}
+
+// jsArray reads a JavaScript array of string literals, as all of js.
+func jsArray(js string) ([]string, bool) {
+	s := strings.TrimSpace(js)
+	if !strings.HasPrefix(s, "[") {
+		return nil, false
+	}
+	s = s[1:]
+	var out []string
+	for {
+		s = strings.TrimLeft(s, " \t\r\n")
+		if strings.HasPrefix(s, "]") {
+			return out, strings.TrimSpace(s[1:]) == ""
+		}
+		v, rest, ok := jsString(s)
+		if !ok {
+			return nil, false
+		}
+		out = append(out, v)
+		s = strings.TrimLeft(rest, " \t\r\n")
+		switch {
+		case strings.HasPrefix(s, ","):
+			s = s[1:]
+		case strings.HasPrefix(s, "]"):
+		default:
+			return nil, false
+		}
+	}
+}
+
+// usedArray reports whether statement st assigns the checkpoints' array.
+func (c *conv) usedArray(st string) bool {
+	if c.strs.waypoints == nil {
+		return false
+	}
+	arr, ok := waypointArray(st, c.wps)
+	return ok && slices.Equal(arr, c.strs.waypoints)
+}
+
+// writeStrings writes the special passages taken from the strings file
+// to the Twee, and is the notes on them; adds are the add-ons, whose
+// passages replace them.
+func (c *conv) writeStrings(adds [][]byte) []string {
+	f := c.strs
+	var notes []string
+	replaced := func(name string) bool {
+		return slices.ContainsFunc(adds, func(b []byte) bool { return addOnPassage(b, name) != nil })
+	}
+	made := func(name, what string) {
+		n := "strings: made " + name + what
+		if replaced(name) {
+			n += ", replaced by the add-on's"
+		}
+		notes = append(notes, n)
+	}
+	if f.busy != "" {
+		fmt.Fprintf(c.out, ":: StoryBusy\n%s\n\n", f.busy)
+		made("StoryBusy", "")
+	}
+	if f.waiting != "" {
+		fmt.Fprintf(c.out, ":: StoryWaiting\n%s\n\n", f.waiting)
+		made("StoryWaiting", "")
+	}
+	if f.waypoints != nil {
+		c.out.WriteString(":: StoryCheckpoints\n")
+		for _, i := range f.keep {
+			fmt.Fprintf(c.out, "[[%s|%s]]\n", f.labels[i], c.names[f.waypoints[i]])
+		}
+		c.out.WriteString("\n")
+		made("StoryCheckpoints", fmt.Sprintf(", %d checkpoints", len(f.keep)))
+	}
+	if c.used > 0 && replaced("StoryCheckpoints") {
+		// The add-on's checkpoints are played: the array is unused.
+		c.skipped["array assignments, as arrays aren't supported"] += c.used
+	} else if c.used > 0 {
+		notes = append(notes, fmt.Sprintf("strings: used %d array assignments as the checkpoints' waypoints", c.used))
+	}
+	notes = append(notes, f.notes...)
+	if len(notes) == 0 {
+		notes = append(notes, "strings: none of its ids used")
+	}
+	return notes
+}

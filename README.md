@@ -161,11 +161,14 @@ same `StoryTitle`: the list shows them as one story.
 
 A story in the waypoints/categories JSON format is a folder: copy the
 folder, with its `waypoints_XX.json` and `categories_XX.json` for each
-language, into the stories folder, for example `stories/garden/`. Each
-language is a story, `/story garden_en`, all listed as one, titled with
-the folder's name. Its add-on, for example `garden_en.add.twee`, goes in the
-folder, and can give it a title, endings, checkpoints and the speakers'
-names. Under systemd:
+language, and its `strings_XX.json` if it has them, into the stories
+folder, for example `stories/garden/`. Each language is a story,
+`/story garden_en`, all listed as one, titled with the folder's name.
+The strings file gives it its busy and waiting lines and its
+checkpoints, where it has them. Its add-on, for example
+`garden_en.add.twee`, goes in the folder, and can give it a title,
+endings, checkpoints and the speakers' names, in place of the strings
+file's. Under systemd:
 
 ```
 sudo cp -r garden /var/lib/private/signalbot/addons/story/stories/

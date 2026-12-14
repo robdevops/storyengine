@@ -56,7 +56,8 @@ It caught! The lights are coming back on.
   [[Start of Day 3|daythree]]
   ```
 
-  `Start` is always one, "Start of Story". Reaching a checkpoint saves
+  `Start` is always the first, labelled "Start of Story" unless a link
+  to it here gives another label. Reaching a checkpoint saves
   the variables as they are on entering it. An ending offers a rewind to
   each one reached, with those variables; `/story rewind` goes to the
   last. A label is shown after "⏪ " on a button, so past 30
@@ -169,19 +170,27 @@ own, and `storyengine check` checks it with its story.
 ## Stories in the waypoints/categories JSON format
 
 A story can also be a folder of JSON files: for each language `XX`, a
-`waypoints_XX.json` and a `categories_XX.json`. Other files in the
-folder, like an app's UI strings, are ignored. The engine turns each
-language into a story as if written in Twee, so everything above, from
-endings to rewinds, works the same.
+`waypoints_XX.json` and a `categories_XX.json`, and, if it has one, a
+`strings_XX.json`. Other files in the folder are ignored. The engine
+turns each language into a story as if written in Twee, so everything
+above, from endings to rewinds, works the same.
 
 ```
 stories/garden/
   waypoints_en.json
   categories_en.json
+  strings_en.json
   waypoints_de.json
   categories_de.json
   garden_en.add.twee
 ```
+
+| File | What it holds |
+|---|---|
+| `waypoints_XX.json` | the story: each waypoint's entries (below) |
+| `categories_XX.json` | the choices' buttons (below) |
+| `strings_XX.json` | optional: an app's strings, from which the story's busy and waiting lines and its checkpoints are made (below) |
+| `NAME_XX.add.twee` | optional: the language's add-on |
 
 - **Ids and title:** each language is a story, its id the folder's name,
   `_` and the language, in lower case: `garden_en`, `garden_de`. They
@@ -190,6 +199,7 @@ stories/garden/
 - **Add-ons:** `NAME_XX.add.twee`, in the folder, as for a Twee story:
   `StoryTitle`, `StoryEndings`, `StoryCheckpoints`, `StoryBusy`,
   `StoryWaiting`, and `StorySpeakers` (below). Its links name waypoints.
+  Its passages replace those made from the strings file.
 
 `waypoints_XX.json` maps each waypoint's name to its entries, played in
 order. The story starts at `Start`.
@@ -271,6 +281,41 @@ stories/garden` checks each language, and says what it skipped and left
 out as counts, like "skipped: 1 array assignments, as arrays aren't
 supported", without the story's text.
 
+**The strings file.** `strings_XX.json`, for the language of
+`waypoints_XX.json`, is a flat JSON object of ids and their text. The
+engine makes three special passages from it, as if the story had them,
+so an add-on's passage of the same name still replaces them:
+
+- **`StoryBusy`:** the text of the one id like `story_…_is_busy`,
+  for instance `"story_bob_is_busy": "[Bob has gone fishing]"`; an id
+  ending `_is_busy_long` doesn't count.
+- **`StoryWaiting`:** the text of the one id like
+  `story_…_is_waiting_for_you`.
+- **`StoryCheckpoints`:** `dialog_rewind_option_1`,
+  `dialog_rewind_option_2` and so on, from 1 till one is missing, are
+  the labels. Their waypoints come from the one array of waypoint
+  names, of the same length as the labels, set in a `void`, as in
+  `gameData.story.marks = ["Garden", "Shed"];`: label 1 is the first
+  waypoint's, and so on. The passage is written as links,
+  `[[label|waypoint]]`, as above; that array isn't counted as skipped,
+  unless an add-on's `StoryCheckpoints` replaces the one made. A label
+  for `Start` replaces "Start of Story", and a waypoint listed twice is
+  one checkpoint: its later labels are left out, and `storyengine
+  check` says so.
+
+Where two ids match for `StoryBusy` or `StoryWaiting`, as for two
+characters, or no array or more than one fits the labels, that passage
+isn't made, and `storyengine check` says why. Other ids are ignored. The
+text is shown as written: a `[[`, `<<`, `$` or `::` in it is text, and
+control characters are left out; a line wholly in square brackets is in
+italics, as usual. A label has its `<i>` tags left out, and a `]]` or
+`>>` broken by a space, as a choice's text has. A strings file that isn't
+a JSON object of strings is skipped, and reported by `storyengine
+check`; the story plays without it. One with no waypoints file in its
+language is ignored, and `storyengine check` of the folder says so.
+`storyengine check` lists what it made, as notes like "strings: made
+StoryCheckpoints, 3 checkpoints".
+
 Inside, a pause mid-waypoint becomes a passage of its own, named after
 the waypoint and ` ~1`, ` ~2`…; an ending inside a branch, ` ~end`. A
 waypoint whose name Twee can't take is named `~` and the name escaped.
@@ -296,7 +341,8 @@ It reports:
 - variables read but never set, and a `visited("name")` of a passage
   that isn't there;
 - a story with no ending;
-- for a folder story, what it skipped (below).
+- for a folder story, what it skipped, and what it made from its
+  strings file (above).
 
 The bot also checks each story when it starts, and writes how many
 problems it has to its log.

@@ -27,7 +27,8 @@ type Story struct {
 	Busy  *Passage // StoryBusy: posted at each delay of 30s or more, if there is one
 	Wait  *Passage // StoryWaiting: posted to remind a chat of a question unanswered, if there is one
 	// Checkpoints are where a story can be rewound to, from StoryCheckpoints,
-	// in its order; Start is always the first, labelled "Start of Story".
+	// in its order; Start is always the first, labelled "Start of Story"
+	// unless StoryCheckpoints gives it a label.
 	Checkpoints []Link
 	// Ends are the passages StoryEndings lists: the story ends at each,
 	// whatever links it has, and its link's text, if any, names it.
@@ -105,7 +106,14 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 	}
 	s.Checkpoints = []Link{{Text: "Start of Story", Target: s.Start}}
 	if cp := s.Passages["StoryCheckpoints"]; cp != nil {
+		named := false // whether Start has been given a label
 		for _, l := range scanLinks(cp.Body) {
+			if l.Target == s.Start {
+				if text := strings.TrimSpace(l.Text); !named && text != "" && text != l.Target {
+					s.Checkpoints[0].Text, named = text, true
+				}
+				continue
+			}
 			if s.Passages[l.Target] != nil && !slices.ContainsFunc(s.Checkpoints, func(c Link) bool { return c.Target == l.Target }) {
 				s.Checkpoints = append(s.Checkpoints, Link{Text: strings.TrimSpace(l.Text), Target: l.Target})
 			}

@@ -2,6 +2,7 @@ package story
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -394,5 +395,19 @@ func TestErrorKind(t *testing.T) {
 	var e *Error
 	if !errors.As(err, &e) || e.Kind != "a bad expression" || !strings.Contains(err.Error(), "Alice's room") {
 		t.Errorf("error %v", err)
+	}
+}
+
+// A StoryCheckpoints link to Start gives it its label, in place of
+// "Start of Story"; the first such link wins, and a bare one doesn't.
+func TestCheckpointsStartLabel(t *testing.T) {
+	for src, want := range map[string]string{
+		":: StoryCheckpoints\n[[Start]]\n[[Day two|Two]]\n":                         "Start of Story",
+		":: StoryCheckpoints\n[[Morning|Start]]\n[[Day two|Two]]\n[[Dawn|Start]]\n": "Morning",
+	} {
+		s := parse(t, ":: Start\nHello, Alice. [[Two]]\n:: Two\nBye, Bob.\n"+src)
+		if got := fmt.Sprint(s.Checkpoints); got != fmt.Sprint([]Link{{Text: want, Target: "Start"}, {Text: "Day two", Target: "Two"}}) {
+			t.Errorf("%q: %s", src, got)
+		}
 	}
 }

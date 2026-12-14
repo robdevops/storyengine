@@ -17,7 +17,8 @@ from its environment file.
 A story's id is its file name without the extension, in lower case:
 `relay.twee` is `/story relay`. A folder story, in the waypoints/categories
 JSON format, is a story for each language, its id the folder's name, `_`
-and the language: `garden/waypoints_en.json` is `/story garden_en`
+and the language: `garden/waypoints_en.json`, with `categories_en.json`
+and, if it has one, `strings_en.json`, is `/story garden_en`
 (docs/FORMAT.md). Stories are read when the engine starts, so restart
 signalbot after adding one.
 

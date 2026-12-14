@@ -175,3 +175,81 @@ func TestFolderCheck(t *testing.T) {
 		t.Errorf("an empty folder: %d\n%s", code, out.String())
 	}
 }
+
+// TestFolderStrings: a language's strings file makes its busy line, and
+// check says so; one with no waypoints file is noted, and a bad one is
+// reported while its story still plays.
+func TestFolderStrings(t *testing.T) {
+	r := newRig(t, nil)
+	g := writeGarden(t, filepath.Join(r.dir, "stories"))
+	os.WriteFile(filepath.Join(g, "strings_de.json"), []byte(`{"story_bob_is_busy": "[Bob ist beschäftigt]", "story_bob_is_busy_long": "[Lange weg]"}`), 0o600)
+	os.WriteFile(filepath.Join(g, "strings_fr.json"), []byte(`{"story_bob_is_busy": "[Bob est occupé]"}`), 0o600)
+	os.WriteFile(filepath.Join(g, "strings_en.json"), []byte(`{"story_bob_is_busy": "[Bob`), 0o600)
+	r.restart(nil)
+	if r.s.stories["garden_en"] == nil || r.s.stories["garden_de"] == nil {
+		t.Fatal("a story left out")
+	}
+	r.story("garden_de", aliceDM, alice, false)
+	r.clock.advance(5 * time.Minute)
+	if p := r.posts(); len(p) < 4 || p[3] != "_[Bob ist beschäftigt]_" {
+		t.Fatalf("german %q", p)
+	}
+	r.story("garden_en", group, bob, false)
+	r.clock.advance(5 * time.Minute)
+	if p := r.posts(); len(p) < 4 || p[3] != "_[user is away]_" {
+		t.Fatalf("english %q", p)
+	}
+
+	var out bytes.Buffer
+	code := checkFiles([]string{g}, &out)
+	for _, want := range []string{
+		"strings_fr.json: ignored, as there's no waypoints file in its language",
+		"waypoints_DE.json: strings: made StoryBusy\n",
+		"waypoints_DE.json: ok, 6 passages",
+		"waypoints_en.json: skipped: the strings file, as it isn't valid JSON",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("check: no %q in\n%s", want, out.String())
+		}
+	}
+	if code != 1 {
+		t.Errorf("check: %d", code)
+	}
+	out.Reset()
+	if code := checkFiles([]string{filepath.Join(g, "strings_de.json")}, &out); code != 0 || !strings.Contains(out.String(), "waypoints_DE.json: strings: made StoryBusy") {
+		t.Errorf("strings_de.json: %d\n%s", code, out.String())
+	}
+	out.Reset()
+	if code := checkFiles([]string{filepath.Join(g, "strings_fr.json")}, &out); code != 0 || !strings.Contains(out.String(), "strings_fr.json: ignored, as there's no waypoints file in its language") {
+		t.Errorf("strings_fr.json: %d\n%s", code, out.String())
+	}
+}
+
+// A strings file that can't be opened, here a link to itself, is
+// skipped and reported, and the story played without it; checking the
+// folder as "." still finds its add-on by the folder's name.
+func TestFolderStringsUnreadable(t *testing.T) {
+	g := writeGarden(t, t.TempDir())
+	os.Remove(filepath.Join(g, "strings_en.json"))
+	if err := os.Symlink("strings_en.json", filepath.Join(g, "strings_en.json")); err != nil {
+		t.Skip(err)
+	}
+	vs := folderVariants(g)
+	i := slices.IndexFunc(vs, func(v variant) bool { return v.id == "garden_en" })
+	if i < 0 || vs[i].strs == "" {
+		t.Fatalf("variants %+v", vs)
+	}
+	st, err := readVariant(vs[i])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(st.Skipped, func(s string) bool { return strings.HasPrefix(s, "skipped: the strings file, as ") }) || st.Busy != nil {
+		t.Errorf("skipped %q", st.Skipped)
+	}
+	t.Chdir(g)
+	for _, v := range folderVariants(".") {
+		if !strings.HasPrefix(v.id, "garden_") {
+			t.Errorf(`"." gave id %q`, v.id)
+		}
+	}
+}

@@ -110,12 +110,23 @@ type conv struct {
 	ends      map[string]bool       // passages a game_over in a branch ends at
 	pending   []string              // synthetic passages of the waypoint being converted, as Twee
 	personal  map[string]bool       // the variables a text_input stores personal data in, never set
+	strs      fromStrings           // what it takes from the strings file
+	used      int                   // the assignments of the checkpoints' array, counted as used
+	wps       map[string][]wpEntry  // the waypoints, by name
 }
 
 // ParseWaypoints reads a story in the waypoints/categories JSON format.
 // name is its title unless an add-on has a StoryTitle; adds are add-on
 // files, as Parse takes, whose StorySpeakers passage names the speakers.
 func ParseWaypoints(waypoints, categories io.Reader, name string, adds ...io.Reader) (*Story, error) {
+	return ParseWaypointsStrings(waypoints, categories, nil, name, adds...)
+}
+
+// ParseWaypointsStrings is ParseWaypoints with the story's strings file,
+// strs, if it isn't nil: StoryBusy, StoryWaiting and StoryCheckpoints are
+// made from it, unless an add-on has them. A strings file that can't be
+// read is skipped, and the story read without it.
+func ParseWaypointsStrings(waypoints, categories, strs io.Reader, name string, adds ...io.Reader) (*Story, error) {
 	var addBytes [][]byte
 	for _, a := range adds {
 		b, err := io.ReadAll(io.LimitReader(a, maxJSON))
@@ -136,7 +147,14 @@ func ParseWaypoints(waypoints, categories io.Reader, name string, adds ...io.Rea
 		return nil, fmt.Errorf("categories: %v", err)
 	}
 	c := &conv{names: map[string]string{}, cats: map[string]wpCategory{}, display: map[string]string{},
-		skipped: map[string]int{}, notes: map[string]int{}, personal: map[string]bool{}}
+		skipped: map[string]int{}, notes: map[string]int{}, personal: map[string]bool{}, wps: wps}
+	var strErr error
+	if strs != nil {
+		var m map[string]string
+		if m, strErr = readStrings(strs); strErr == nil {
+			c.plan(m, wps, order)
+		}
+	}
 	for _, ct := range cats {
 		c.cats[ct.Identifier] = ct
 	}
@@ -202,10 +220,14 @@ func ParseWaypoints(waypoints, categories io.Reader, name string, adds ...io.Rea
 	c.lines = nil
 	var src strings.Builder
 	c.out = &src
-	c.skipped, c.notes = unbalanced, map[string]int{} // counted again in the last pass
+	c.skipped, c.notes, c.used = unbalanced, map[string]int{}, 0 // counted again in the last pass
 	c.extra, c.ends = map[string]int{}, map[string]bool{}
 	for _, w := range order {
 		c.waypoint(w, trees[w])
+	}
+	var strNotes []string
+	if strs != nil && strErr == nil {
+		strNotes = c.writeStrings(addBytes)
 	}
 	readers := make([]io.Reader, len(addBytes))
 	for i, b := range addBytes {
@@ -216,7 +238,10 @@ func ParseWaypoints(waypoints, categories io.Reader, name string, adds ...io.Rea
 		return nil, err
 	}
 	s.Skipped = counts("skipped", c.skipped)
-	s.Notes = counts("left out", c.notes)
+	if strErr != nil {
+		s.Skipped = append(s.Skipped, fmt.Sprintf("skipped: the strings file, as %v", strErr))
+	}
+	s.Notes = append(counts("left out", c.notes), strNotes...)
 	return s, nil
 }
 
@@ -657,6 +682,10 @@ func (c *conv) statements(home, js string) []string {
 			continue
 		}
 		set, kind := setOf(st, home)
+		if kind != "" && c.usedArray(st) {
+			c.used++
+			continue
+		}
 		if kind != "" {
 			c.skipped[kind]++
 			continue
