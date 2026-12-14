@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -44,6 +45,10 @@ type chat struct {
 	Play  *play               `json:"play,omitempty"`
 	Found map[string][]string `json:"found,omitempty"` // endings by story id
 	Back  *mark               `json:"back,omitempty"`  // after an ending: the last checkpoint reached, for a rewind
+	Run   int                 `json:"run,omitempty"`   // the plays started here, counted: the latest one's run
+
+	EndPost string `json:"endPost,omitempty"` // the post op of the latest run's ending, if it has buttons
+	EndText string `json:"endText,omitempty"` // that post's text, sent again when its buttons change
 }
 
 // saved is story.json.
@@ -92,6 +97,9 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 		if p := c.Play; p != nil {
 			if s.stories[p.Story] == nil {
 				s.log.Printf("a playthrough's story is gone; dropped")
+				// As unwatchLocked does, but the bot hasn't said yet
+				// whether it takes reply watches.
+				s.queue(addon.Op{Op: "unwatch", Chat: id, Watch: p.watchName()})
 				c.Play = nil
 				continue
 			}
@@ -106,14 +114,16 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 }
 
 // loadStories reads every .twee, .tw and .txt file in the story
-// directory, with its add-on file if it has one, logging each one's
-// problems; a story that can't be parsed is left out.
+// directory, with its add-on file if it has one, logging how many
+// problems each has; a story that can't be parsed is left out, as is a
+// second file with the same id.
 func (s *server) loadStories() {
 	entries, err := os.ReadDir(s.cfg.StoryDir)
 	if err != nil {
 		s.log.Printf("no stories: STORY_DIR can't be read (%v)", err)
 		return
 	}
+	files := map[string]string{} // the file each id was taken from
 	for _, e := range entries {
 		ext := filepath.Ext(e.Name())
 		if e.IsDir() || ext != ".twee" && ext != ".txt" && ext != ".tw" || isAddOn(e.Name()) {
@@ -124,14 +134,18 @@ func (s *server) loadStories() {
 			s.log.Printf("story file %q left out: its name must be letters, digits, - and _", e.Name())
 			continue
 		}
-		st, err := readStory(filepath.Join(s.cfg.StoryDir, e.Name()), id)
-		if err != nil {
-			s.log.Printf("story %s left out: %v", id, err)
+		if first, ok := files[id]; ok {
+			s.log.Printf("story file %q left out: %q has the same story id", e.Name(), first)
 			continue
 		}
-		problems := story.Check(st)
-		for _, p := range problems {
-			s.log.Printf("story %s: %s", id, p)
+		files[id] = e.Name()
+		st, err := readStory(filepath.Join(s.cfg.StoryDir, e.Name()), id)
+		if err != nil {
+			s.log.Printf("story %s left out: it can't be read; run storyengine check", id)
+			continue
+		}
+		if n := len(story.Check(st)); n > 0 {
+			s.log.Printf("story %s: %d problems; run storyengine check", id, n)
 		}
 		s.stories[id] = st
 	}
@@ -144,17 +158,39 @@ const addOnExt = ".add.twee"
 // isAddOn reports whether a file's name is an add-on's.
 func isAddOn(name string) bool { return strings.HasSuffix(strings.ToLower(name), addOnExt) }
 
-// addOnOf is the path of the add-on file for the story at path.
+// addOnOf is the path of the add-on file for the story at path: one
+// beside it named as isAddOn matches, whatever its case.
 func addOnOf(path string) string {
-	return strings.TrimSuffix(path, filepath.Ext(path)) + addOnExt
+	want := strings.TrimSuffix(path, filepath.Ext(path)) + addOnExt
+	if _, err := os.Stat(want); err == nil {
+		return want
+	}
+	entries, _ := os.ReadDir(filepath.Dir(path))
+	for _, e := range entries {
+		if !e.IsDir() && strings.EqualFold(e.Name(), filepath.Base(want)) {
+			return filepath.Join(filepath.Dir(path), e.Name())
+		}
+	}
+	return want
 }
 
-// baseOf is the story file an add-on at path belongs to, if there is one.
+// baseOf is the story file an add-on at path belongs to, if there is one:
+// beside it, its name the add-on's stem, whatever its case, as addOnOf
+// finds it.
 func baseOf(path string) (string, bool) {
 	stem := path[:len(path)-len(addOnExt)]
-	for _, ext := range []string{".twee", ".tw", ".txt"} {
+	exts := []string{".twee", ".tw", ".txt"}
+	for _, ext := range exts {
 		if _, err := os.Stat(stem + ext); err == nil {
 			return stem + ext, true
+		}
+	}
+	entries, _ := os.ReadDir(filepath.Dir(path))
+	for _, ext := range exts {
+		for _, e := range entries {
+			if !e.IsDir() && strings.EqualFold(e.Name(), filepath.Base(stem)+ext) {
+				return filepath.Join(filepath.Dir(path), e.Name()), true
+			}
 		}
 	}
 	return "", false
@@ -238,7 +274,8 @@ func (s *server) listResult(c *addon.Context, lead string) addon.Result {
 	var rows [][]addon.Button
 	if c.Buttons && len(ids) > 0 && len(ids) <= 25 {
 		for _, id := range ids {
-			rows = append(rows, []addon.Button{{Label: clamp(s.stories[id].Title, 31), Data: storyPress + id}})
+			title := cmp.Or(s.stories[id].Title, id)
+			rows = append(rows, []addon.Button{{Label: clamp(title, 31), Data: storyPress + id}})
 		}
 	}
 	s.mu.Unlock()

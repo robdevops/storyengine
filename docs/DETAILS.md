@@ -12,7 +12,6 @@ from its environment file.
 | `STORY_STATE_DIR` | set by signalbot (`addons/story` in its state directory) | where `story.json` and the log are kept |
 | `STORY_DIR` | `stories` in `STORY_STATE_DIR` | the story files: `.twee`, `.tw` or `.txt`, one story each |
 | `STORY_SPEED` | `1` | every pause and wait is multiplied by it: `0.05` to test a story quickly |
-| `STORY_STARTER_ONLY` | `false` | `true`: in a group, only whoever started the story may choose |
 | `STORY_MEMLIMIT` | `64MiB` | the engine's memory limit |
 
 A story's id is its file name without the extension, in lower case:
@@ -36,8 +35,9 @@ root-owned files there too, so run that `chown` afterwards.
 
 ## How a story plays
 
-- **Who plays:** each chat has its own playthrough: one story at a time,
-  with its own place and variables.
+- **Who plays:** stories are played in a DM with the bot. Each chat has
+  its own playthrough: one story at a time, with its own place and
+  variables.
 - **Lines:** sent one at a time. Each waits the time to read it: 2
   seconds plus 200 words a minute, at most 12 seconds, while the
   bot shows "typing…"; so does the first line after a delay or a choice.
@@ -52,8 +52,8 @@ root-owned files there too, so run that `chown` afterwards.
   choices go on that same message (a passage with no line before its
   choices is asked with "What do you do?"). The story waits for a pick,
   however long that takes. `/story` asks an open choice again.
-- **In a group:** anyone may choose, first come, unless
-  `STORY_STARTER_ONLY` is set. A press shows who chose:
+- **In a group:** only if the addon block's `chats` lets one play. Anyone
+  there may choose, first come. A press shows who chose:
   "Alice ➜ Go left".
 - **Endings:** at an ending, the chat is told how many of the story's
   endings it has found: only those a player can reach count.
@@ -62,6 +62,8 @@ root-owned files there too, so run that `chown` afterwards.
   `/story restart` where there are none. A rewind starts again at that
   checkpoint with the variables as they were there; a story with no
   checkpoint past the start restarts. Both also work during a story.
+  Only the latest playthrough's ending buttons work: an older one's say
+  "That button is out of date".
 
 ## Buttons
 
@@ -81,9 +83,11 @@ buttons on the message that asks the question.
   from an earlier choice says "That choice has passed".
 - **Stopping:** `/story stop`, `/story restart` or another story marks an
   open question "■ Stopped" or "■ Restarted".
-- **After a signalbot restart:** signalbot keeps which post has which
-  buttons in memory only, so buttons sent before it do nothing. `/pick`
-  still works, and later choices get fresh buttons.
+- **Answers to presses:** a press that can't be done answers with text
+  that signalbot shows the presser for a moment, such as "That choice has
+  passed"; one that works answers nothing.
+- **After a signalbot restart:** buttons keep working: signalbot saves
+  which post has which buttons.
 
 The engine decides by each chat's own context (`buttons`), never by
 network name. On Signal there are no buttons: the question lists the
@@ -94,8 +98,8 @@ choices, numbered, with `/pick 1 · /pick 2`.
 While a story is on, the engine keeps a reply watch on the chat, so typed
 answers come to it rather than the bot's model.
 
-- **What it takes:** in a DM, every message; in a group, only replies to
-  the story's messages that ask the bot. Commands are never taken.
+- **What it takes:** in a DM, every message (in a group, only replies to
+  the story's messages that ask the bot). Commands are never taken.
 - **At a choice:**
   - a choice's number, or its words (case and punctuation aside), picks
     it at once; so do words of 4 letters or more that start only one
@@ -114,15 +118,17 @@ answers come to it rather than the bot's model.
     length").
   - Where the question has buttons, the one picked shows "✓ Go left",
     and nothing more is posted. Elsewhere the pick is said in the chat:
-    "➜ Go left", or "Alice ➜ Go left" in a group. One model request per
+    "➜ Go left". One model request per
     chat runs at a time.
 - **No choice open:** no answer: the other side is busy, so the message
   sits there unread. In a paused story, it carries on, as `/story` does.
 - **The watch:** each command, press and typed answer renews it, for up
   to the addon block's `watch_max` (48 hours is best). At the end, or on
   `/story stop`, it ends, and the chat's messages go to the model again.
-  Past it, or after a restart, `/story`, `/resume` or `/continue` carries
-  on and starts it again.
+  It survives a restart of signalbot or the engine: signalbot saves live
+  watches in `mcp.json`, and the engine keeps the watch's ID in
+  `story.json`. Past `watch_max`, `/story`, `/resume` or `/continue`
+  carries on and starts it again.
 - **Without `model`** in the addon block, only numbers and a choice's
   words, or part of them, or the most words shared with one, pick; other
   words get the pointer to the question.
@@ -130,7 +136,8 @@ answers come to it rather than the bot's model.
 ## Long waits
 
 The bot lets an addon post in a chat only within 24 hours of the chat
-last using it: a command or a button press.
+last using it: a command, a button press, or a typed answer to the
+story.
 
 - **Within that window:** a wait that ends in time plays as written.
 - **Past it:** before a wait that would end later, the story posts a
@@ -152,14 +159,18 @@ was down plays at start, one line at a time with the usual pauses.
 
 - for each chat, by signalbot's pseudonym:
   - the playthrough: the story's id, the passage, its variables, the
-    lines still to send, the open choices and the post that asked them,
-    timings, and the starter's pseudonym;
-  - the endings found, by story;
-- outbox ops the bot hasn't read yet, for at most an hour.
+    lines still to send, the last 6 lines sent (for the model), the open
+    question's text and choices and the post that asked them, the last
+    checkpoint's label and variables, the watch's ID, and timings;
+  - the endings found, by story, the count of its plays, and the latest
+    ending's post;
+- outbox posts and ops the bot hasn't read yet, held for at most an hour.
 
-`storyengine.log` (moved aside past 4 MiB) records stories loaded and
-their problems, starts, stops, pauses and endings found. It never holds
-a story's text or anything a chat said.
+`storyengine.log` (moved aside past 4 MiB) records stories loaded, with
+how many problems each has ("story mystory: 2 problems; run storyengine
+check"), starts, stops, pauses and endings found. It never holds a
+story's text, a passage's name or anything a chat said: `storyengine
+check` shows the problems.
 
 ## The protocol
 
@@ -170,7 +181,7 @@ extension. Its tools, all for the bot alone:
 |---|---|
 | `story` | `/story`, a direct command (`{args}`) |
 | `pick` | `/pick`, a direct command (`{args}`) |
-| `press` | the questions' buttons' `onPress` (`{press}`) |
+| `press` | the buttons' `onPress` (`{press}`): its text, if any, is shown to the presser |
 | `reply` | the reply watch's tool (`{text}`): a typed answer |
 
 - **Posts:** lines, questions and endings are outbox posts. A question's
@@ -182,6 +193,8 @@ extension. Its tools, all for the bot alone:
   reply watch, `story.<n>`, one per playthrough, in their result, which
   renews it; `unwatch` ends it with the story.
 - **Typing:** a `typing` op before each line's pause.
-- **Endings:** the ending's post carries `rewind` and `restart` buttons.
+- **Endings:** the ending's post carries `rewind.<run>` and `restart.<run>`
+  buttons, the run being the chat's count of plays, so an older ending's
+  are refused.
 - **The model:** a typed answer that isn't plain is read with
-  `sampling/createMessage`, at most 10 tokens, temperature 0.
+  `sampling/createMessage`, at most 300 tokens, temperature 0.

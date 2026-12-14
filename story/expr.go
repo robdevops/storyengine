@@ -11,15 +11,24 @@ import (
 // float64 or a string, as JSON keeps them. A variable not set is 0.
 type Vars map[string]any
 
+// env is what an expression reads: the playthrough's variables, and the
+// passage's temporary ones (_name), which last until the next passage.
+type env struct {
+	vars, temp Vars
+}
+
 // node is a parsed expression.
 type node interface {
-	eval(v Vars) any
+	eval(e env) any
 }
 
 type (
 	lit    struct{ val any }
-	varRef struct{ name string }
-	unary  struct {
+	varRef struct {
+		name string
+		temp bool // _name, not $name
+	}
+	unary struct {
 		op string
 		x  node
 	}
@@ -29,17 +38,21 @@ type (
 	}
 )
 
-func (n lit) eval(Vars) any { return n.val }
+func (n lit) eval(env) any { return n.val }
 
-func (n varRef) eval(v Vars) any {
+func (n varRef) eval(e env) any {
+	v := e.vars
+	if n.temp {
+		v = e.temp
+	}
 	if x, ok := v[n.name]; ok {
 		return x
 	}
 	return 0.0
 }
 
-func (n unary) eval(v Vars) any {
-	x := n.x.eval(v)
+func (n unary) eval(e env) any {
+	x := n.x.eval(e)
 	switch n.op {
 	case "not":
 		return boolVal(!truthy(x))
@@ -49,14 +62,14 @@ func (n unary) eval(v Vars) any {
 	return x
 }
 
-func (n binary) eval(v Vars) any {
+func (n binary) eval(e env) any {
 	switch n.op {
 	case "and":
-		return boolVal(truthy(n.l.eval(v)) && truthy(n.r.eval(v)))
+		return boolVal(truthy(n.l.eval(e)) && truthy(n.r.eval(e)))
 	case "or":
-		return boolVal(truthy(n.l.eval(v)) || truthy(n.r.eval(v)))
+		return boolVal(truthy(n.l.eval(e)) || truthy(n.r.eval(e)))
 	}
-	l, r := n.l.eval(v), n.r.eval(v)
+	l, r := n.l.eval(e), n.r.eval(e)
 	switch n.op {
 	case "==":
 		return boolVal(equal(l, r))
@@ -171,7 +184,7 @@ var words = map[string]string{
 
 // token is one piece of an expression.
 type token struct {
-	kind string // "num", "str", "var", "op", "("/")"
+	kind string // "num", "str", "var", "temp", "op", "("/")"
 	text string
 	num  float64
 }
@@ -198,9 +211,13 @@ func tokenize(s string) ([]token, error) {
 				j++
 			}
 			if j == i+1 {
-				return nil, fmt.Errorf("a $ with no name")
+				return nil, fmt.Errorf("a %c with no name", c)
 			}
-			out = append(out, token{kind: "var", text: s[i+1 : j]})
+			kind := "var"
+			if c == '_' {
+				kind = "temp" // a temporary variable, as SugarCube's _name
+			}
+			out = append(out, token{kind: kind, text: s[i+1 : j]})
 			i = j
 		case c >= '0' && c <= '9' || c == '.' && i+1 < len(s) && s[i+1] >= '0' && s[i+1] <= '9':
 			j := i
@@ -225,6 +242,15 @@ func tokenize(s string) ([]token, error) {
 			op, ok := words[w]
 			if !ok {
 				return nil, fmt.Errorf("an unknown word %q", s[i:j])
+			}
+			if op == "==" && w == "is" { // "is not" is !=
+				k := i + len(w)
+				for k < len(s) && (s[k] == ' ' || s[k] == '\t') {
+					k++
+				}
+				if e := k + 3; e <= len(s) && strings.EqualFold(s[k:e], "not") && (e == len(s) || !isWordByte(s[e])) {
+					op, j = "!=", e
+				}
 			}
 			switch op {
 			case "true":
@@ -333,7 +359,9 @@ func (p *parser) primary() (node, error) {
 	case "str":
 		return lit{t.text}, nil
 	case "var":
-		return varRef{t.text}, nil
+		return varRef{name: t.text}, nil
+	case "temp":
+		return varRef{name: t.text, temp: true}, nil
 	case "(":
 		n, err := p.expr(1)
 		if err != nil {
@@ -346,8 +374,8 @@ func (p *parser) primary() (node, error) {
 		return n, nil
 	case "op":
 		switch t.text {
-		case "not":
-			x, err := p.expr(3)
+		case "not": // binds tighter than any binary operator, as in JavaScript
+			x, err := p.primary()
 			return unary{op: "not", x: x}, err
 		case "-":
 			x, err := p.primary()
@@ -384,15 +412,16 @@ func ParseCond(s string) (Cond, error) {
 }
 
 // True reports whether the condition holds for v.
-func (c Cond) True(v Vars) bool { return truthy(c.n.eval(v)) }
+func (c Cond) True(v Vars) bool { return truthy(c.n.eval(env{vars: v, temp: Vars{}})) }
 
 // Text is the expression's value for v, as text shows it.
-func (c Cond) Text(v Vars) string { return Format(c.n.eval(v)) }
+func (c Cond) Text(v Vars) string { return Format(c.n.eval(env{vars: v, temp: Vars{}})) }
 
 // Set is one parsed assignment, as <<set>> takes: $name = expr, $name to
 // expr, or $name += -= *= /= expr.
 type Set struct {
 	Name  string
+	Temp  bool // _name: a temporary variable
 	op    string
 	value node
 	vars  []string
@@ -411,7 +440,7 @@ func ParseSet(s string) ([]Set, error) {
 		if err != nil {
 			return nil, err
 		}
-		if len(toks) < 3 || toks[0].kind != "var" || toks[1].kind != "op" {
+		if len(toks) < 3 || toks[0].kind != "var" && toks[0].kind != "temp" || toks[1].kind != "op" {
 			return nil, fmt.Errorf("a set that isn't $name = value")
 		}
 		op := toks[1].text
@@ -428,7 +457,7 @@ func ParseSet(s string) ([]Set, error) {
 		if p.i != len(toks)-2 {
 			return nil, fmt.Errorf("more after the value")
 		}
-		out = append(out, Set{Name: toks[0].text, op: op, value: n, vars: readVars(toks[2:])})
+		out = append(out, Set{Name: toks[0].text, Temp: toks[0].kind == "temp", op: op, value: n, vars: readVars(toks[2:])})
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("an empty set")
@@ -436,20 +465,27 @@ func ParseSet(s string) ([]Set, error) {
 	return out, nil
 }
 
-// Apply does the assignment in v.
-func (a Set) Apply(v Vars) {
-	x := a.value.eval(v)
+// Apply does the assignment in v; a temporary variable's is forgotten.
+func (a Set) Apply(v Vars) { a.apply(env{vars: v, temp: Vars{}}) }
+
+func (a Set) apply(e env) {
+	x := a.value.eval(e)
+	self := varRef{name: a.Name, temp: a.Temp}
 	switch a.op {
 	case "+=":
-		x = binary{op: "+", l: varRef{a.Name}, r: lit{x}}.eval(v)
+		x = binary{op: "+", l: self, r: lit{x}}.eval(e)
 	case "-=":
-		x = num(varRef{a.Name}.eval(v)) - num(x)
+		x = num(self.eval(e)) - num(x)
 	case "*=":
-		x = num(varRef{a.Name}.eval(v)) * num(x)
+		x = num(self.eval(e)) * num(x)
 	case "/=":
-		x = binary{op: "/", l: varRef{a.Name}, r: lit{x}}.eval(v)
+		x = binary{op: "/", l: self, r: lit{x}}.eval(e)
 	}
-	v[a.Name] = x
+	if a.Temp {
+		e.temp[a.Name] = x
+	} else {
+		e.vars[a.Name] = x
+	}
 }
 
 // splitTop splits s at ";" and "," outside quotes and parentheses.
@@ -478,7 +514,7 @@ func splitTop(s string) []string {
 	return append(out, s[start:])
 }
 
-// readVars is the variables tokens read.
+// readVars is the $variables tokens read; temporary ones are left out.
 func readVars(toks []token) []string {
 	var out []string
 	for _, t := range toks {

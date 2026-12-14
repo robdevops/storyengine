@@ -1,6 +1,7 @@
 package story
 
 import (
+	"errors"
 	"os"
 	"slices"
 	"strings"
@@ -131,6 +132,14 @@ func TestStrayClose(t *testing.T) {
 	if got := strings.Join(Check(s), "\n"); !strings.Contains(got, `a stray ">>" after a link`) {
 		t.Errorf("check: %s", got)
 	}
+	// A "<<choice" whose ">>" went astray before it: no text either.
+	s = parse(t, ":: Start\nAlice waits.\n[[Open it|A]]>> | <<choice [[Knock twice|B]]\n:: A\na\n:: B\nb\n")
+	if r := render(t, s, "Start", Vars{}); len(r.Lines) != 1 || r.Lines[0] != "Alice waits." || len(r.Choices) != 2 {
+		t.Errorf("render %+v", r)
+	}
+	if got := strings.Join(Check(s), "\n"); strings.Contains(got, "shown as text") {
+		t.Errorf("check: %s", got)
+	}
 }
 
 // Links: a choice macro, plain links as choices, a delay, a single link,
@@ -204,7 +213,7 @@ func TestParseDelay(t *testing.T) {
 			t.Errorf("%q: %v %v", in, d, err)
 		}
 	}
-	for _, bad := range []string{"", "soon", "5x", "0s", "40d", "m"} {
+	for _, bad := range []string{"", "soon", "5x", "0s", "40d", "m", "1.5.5", "0.5s", "1..5m"} {
 		if _, err := ParseDelay(bad); err == nil {
 			t.Errorf("%q accepted", bad)
 		}
@@ -240,5 +249,147 @@ lost
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
 		}
+	}
+}
+
+// The title is StoryTitle's first line with words, trimmed.
+func TestTitleBlankLines(t *testing.T) {
+	s := parse(t, ":: StoryTitle\n\n   \n  Alice and Bob  \nmore\n:: Start\nHi.\n")
+	if s.Title != "Alice and Bob" {
+		t.Errorf("title %q", s.Title)
+	}
+}
+
+// A link whose text starts with the word "delay" but isn't one is an
+// ordinary link, and the checker notes it.
+func TestDelayWordLink(t *testing.T) {
+	s := parse(t, ":: Start\nAlice waits.\n[[Delay the launch|Wait]]\n:: Wait\nBob waits too.\n")
+	if r := render(t, s, "Start", Vars{}); r.Next != "Wait" || r.Delay != 0 {
+		t.Errorf("render %+v", r)
+	}
+	if got := strings.Join(Check(s), "\n"); !strings.Contains(got, `a link starting "delay" that isn't a delay`) {
+		t.Errorf("check: %s", got)
+	}
+	if got := Check(parse(t, ":: Start\n[[Delayed|Wait]]\n:: Wait\nok\n")); len(got) != 0 {
+		t.Errorf("a word that only starts with delay: %q", got)
+	}
+}
+
+// _name is a temporary variable, apart from $name, forgotten when the
+// next passage is entered and never kept in Vars.
+func TestTempVars(t *testing.T) {
+	s := parse(t, ":: Start\n<<set _n = 2; $n = 5>><<set _n += 1>>Alice has _n: <<print _n>>, Bob $n.\n<<if _n is 3>>temp<<endif>>\n[[Next]]\n:: Next\nNow <<= _n>> and $n.\n")
+	v := Vars{}
+	if r := render(t, s, "Start", v); !slices.Equal(r.Lines, []string{"Alice has _n: 3, Bob 5.", "temp"}) {
+		t.Errorf("lines %q", r.Lines)
+	}
+	if len(v) != 1 || v["n"] != 5.0 {
+		t.Errorf("vars %v", v)
+	}
+	if r := render(t, s, "Next", v); !slices.Equal(r.Lines, []string{"Now 0 and 5."}) {
+		t.Errorf("next passage %q", r.Lines)
+	}
+	if got := strings.Join(Check(s), "\n"); strings.Contains(got, "never set") {
+		t.Errorf("check: %s", got)
+	}
+}
+
+// "!" and "not" bind tighter than comparisons, as in JavaScript; "is
+// not" is still "!=".
+func TestNot(t *testing.T) {
+	for src, want := range map[string]bool{
+		"!$a == 1":      true, // (!0) == 1
+		"not $b == 1":   false,
+		"!($a == 1)":    true,
+		"not $a and $b": true,
+		"$b is not 1":   false,
+		"$b is not 2":   true,
+		"$b isnot 2":    true,
+		"!$a + 1 == 2":  true,
+		"not not $b":    true,
+	} {
+		c, err := ParseCond(src)
+		if err != nil {
+			t.Errorf("%q: %v", src, err)
+			continue
+		}
+		if got := c.True(Vars{"a": 0.0, "b": 1.0}); got != want {
+			t.Errorf("%q is %v", src, got)
+		}
+	}
+	if _, err := ParseCond("$b is notable"); err == nil {
+		t.Error("a word starting not was read as not")
+	}
+}
+
+// A "|" after the last choice on a line is dropped, as is one alone.
+func TestTrailingBar(t *testing.T) {
+	s := parse(t, ":: Start\nPick one: <<choice [[Alice|A]]>> | <<choice [[Bob|B]]>> |\n:: A\na\n:: B\nb\n")
+	if r := render(t, s, "Start", Vars{}); !slices.Equal(r.Lines, []string{"Pick one:"}) || len(r.Choices) != 2 {
+		t.Errorf("render %+v", r)
+	}
+}
+
+// <br> breaks the line, <hr> is dropped, a paired tag is italics and a
+// tag alone is left as written.
+func TestTags(t *testing.T) {
+	s := parse(t, ":: Start\nAlice<br>Bob<BR/>and <green>quiet <<print 1>></green> <Bob>\n<hr>\nend\n")
+	want := []string{"Alice", "Bob", "and _quiet 1_ <Bob>", "end"}
+	if r := render(t, s, "Start", Vars{}); !slices.Equal(r.Lines, want) {
+		t.Errorf("lines %q\nwant %q", r.Lines, want)
+	}
+}
+
+// The checker reports a macro split across lines, a second <<else>>, an
+// <<elseif>> after <<else>>, and a passage looping straight to itself.
+func TestCheckMore(t *testing.T) {
+	s := parse(t, `:: Start
+<<if $x is 1>>a<<else>>b<<else>>c<<endif>>
+<<if $x is 2>>a<<else>>b<<elseif $x is 3>>c<<endif>>
+<<if $x is 4>>a<<elseif $x is 5>>b<<else>>c<<endif>>
+<<set $x =
+1>>
+[[Loop]]
+:: Loop
+Alice again.
+[[Loop]]
+:: Wait
+[[delay 1m|Wait]]
+`)
+	got := strings.Join(Check(s), "\n")
+	for _, want := range []string{
+		`line 5 has a "<<" with no ">>"`,
+		`a second <<else>> in one <<if>>`,
+		`an <<elseif>> after <<else>>`,
+		`"Loop": its one link leads straight back to it`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Count(got, "<<else>>") != 2 || strings.Contains(got, `"Wait": its one link`) {
+		t.Errorf("too many:\n%s", got)
+	}
+}
+
+// Links out of StoryInit are not followed: a passage only it links to is
+// unreachable.
+func TestInitLinks(t *testing.T) {
+	s := parse(t, ":: StoryInit\n<<set $n = 1>>[[Hidden]]\n:: Start\nHi, Alice.\n:: Hidden\nBob.\n")
+	if r := s.Reachable(); r["Hidden"] || !r["StoryInit"] || !r["Start"] {
+		t.Errorf("reachable %v", r)
+	}
+	if got := strings.Join(Check(s), "\n"); !strings.Contains(got, `"Hidden": no path from Start`) {
+		t.Errorf("check: %s", got)
+	}
+}
+
+// A render error's Kind names neither the passage nor the macro.
+func TestErrorKind(t *testing.T) {
+	s := parse(t, ":: Alice's room\n<<if $x ++>>a<<endif>>\n")
+	_, err := s.Render(s.Passages["Alice's room"], Vars{})
+	var e *Error
+	if !errors.As(err, &e) || e.Kind != "a bad expression" || !strings.Contains(err.Error(), "Alice's room") {
+		t.Errorf("error %v", err)
 	}
 }

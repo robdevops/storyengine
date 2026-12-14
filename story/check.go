@@ -10,8 +10,9 @@ import (
 // Check is what's wrong with s, each problem one line, in the file's
 // order; none means the story plays. It reports links to passages that
 // don't exist, passages no path reaches, unbalanced <<if>> and
-// <<silently>>, bad delays and expressions, and variables read but never
-// set.
+// <<silently>>, a second <<else>>, macros split across lines, bad delays
+// and expressions, passages that loop to themselves, and variables read
+// but never set.
 func Check(s *Story) []string {
 	var out []string
 	for _, name := range s.Twice {
@@ -31,7 +32,16 @@ func Check(s *Story) []string {
 	}
 	for _, name := range s.Order {
 		p := s.Passages[name]
-		depth, silent := 0, 0
+		var ifs []bool // each open <<if>>: whether its <<else>> was met
+		silent := 0
+		for i, line := range strings.Split(p.Body, "\n") {
+			for _, pc := range split(line) { // as played: a "<<choice" just before its link is dropped
+				if pc.kind == "text" && strings.Contains(pc.text, "<<") {
+					out = append(out, fmt.Sprintf("%s: line %d has a \"<<\" with no \">>\": a macro must be on one line, else it is shown as text", where(p), p.Line+1+i))
+					break
+				}
+			}
+		}
 		for _, pc := range split(p.Body) {
 			switch pc.kind {
 			case "text":
@@ -53,10 +63,13 @@ func Check(s *Story) []string {
 				}
 				switch mname {
 				case "if", "elseif":
-					if mname == "if" {
-						depth++
-					} else if depth == 0 {
+					switch {
+					case mname == "if":
+						ifs = append(ifs, false)
+					case len(ifs) == 0:
 						out = append(out, fmt.Sprintf("%s: <<elseif>> with no <<if>>", where(p)))
+					case ifs[len(ifs)-1]:
+						out = append(out, fmt.Sprintf("%s: an <<elseif>> after <<else>>, never taken", where(p)))
 					}
 					c, err := ParseCond(rest)
 					if err != nil {
@@ -65,14 +78,19 @@ func Check(s *Story) []string {
 					}
 					note(c.vars, p.Name)
 				case "else":
-					if depth == 0 {
+					switch {
+					case len(ifs) == 0:
 						out = append(out, fmt.Sprintf("%s: <<else>> with no <<if>>", where(p)))
+					case ifs[len(ifs)-1]:
+						out = append(out, fmt.Sprintf("%s: a second <<else>> in one <<if>>, never taken", where(p)))
+					default:
+						ifs[len(ifs)-1] = true
 					}
 				case "endif":
-					if depth == 0 {
+					if len(ifs) == 0 {
 						out = append(out, fmt.Sprintf("%s: <<endif>> with no <<if>>", where(p)))
 					} else {
-						depth--
+						ifs = ifs[:len(ifs)-1]
 					}
 				case "silently":
 					silent++
@@ -89,7 +107,9 @@ func Check(s *Story) []string {
 						continue
 					}
 					for _, a := range sets {
-						set[a.Name] = true
+						if !a.Temp {
+							set[a.Name] = true
+						}
 						note(a.vars, p.Name)
 					}
 				case "choice":
@@ -99,11 +119,14 @@ func Check(s *Story) []string {
 				}
 			}
 		}
-		if depth > 0 {
+		if len(ifs) > 0 {
 			out = append(out, fmt.Sprintf("%s: an <<if>> with no <<endif>>", where(p)))
 		}
 		if silent > 0 {
 			out = append(out, fmt.Sprintf("%s: a <<silently>> with no <<endsilently>>", where(p)))
+		}
+		if loopsToItself(s, p) {
+			out = append(out, fmt.Sprintf("%s: its one link leads straight back to it, so it would loop forever", where(p)))
 		}
 	}
 	for _, name := range unreachable(s) {
@@ -135,12 +158,26 @@ func checkLink(s *Story, p *Passage, l Link) []string {
 		out = append(out, fmt.Sprintf("%s: a link to %q, which isn't a passage", where(p), clip(l.Target)))
 	}
 	if _, _, err := delayLink(l.Text); err != nil {
-		out = append(out, fmt.Sprintf("%s: %v", where(p), err))
+		out = append(out, fmt.Sprintf("%s: a link starting \"delay\" that isn't a delay (%v), so an ordinary link", where(p), err))
 	}
 	return out
 }
 
-// unreachable is the passages no link leads to from Start or StoryInit,
+// loopsToItself reports whether p's only link is a plain one back to p,
+// with no delay: it would be played again and again at once.
+func loopsToItself(s *Story, p *Passage) bool {
+	if _, end := s.Ending(p.Name); end || special[p.Name] {
+		return false
+	}
+	links := scanLinks(p.Body)
+	if len(links) != 1 || links[0].Choice || links[0].Target != p.Name {
+		return false
+	}
+	_, delay, _ := delayLink(links[0].Text)
+	return !delay
+}
+
+// unreachable is the passages no link leads to from Start,
 // whatever branches are taken, in the file's order; special passages are
 // left out.
 func unreachable(s *Story) []string {

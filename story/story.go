@@ -72,8 +72,13 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 			return nil, fmt.Errorf("add-on: %v", err)
 		}
 	}
-	if title != nil && strings.TrimSpace(title.Body) != "" {
-		s.Title = strings.TrimSpace(strings.SplitN(title.Body, "\n", 2)[0])
+	if title != nil {
+		for line := range strings.SplitSeq(title.Body, "\n") { // its first line with words
+			if t := strings.TrimSpace(line); t != "" {
+				s.Title = t
+				break
+			}
+		}
 	}
 	s.Init = s.Passages["StoryInit"]
 	s.Busy = s.Passages["StoryBusy"]
@@ -195,14 +200,14 @@ func (s *Story) Checkpoint(passage string) (Link, bool) {
 	return s.Checkpoints[i], true
 }
 
-// Reachable is the passages a link leads to from Start or StoryInit,
-// whatever branches are taken, with those two. Links out of an ending
-// StoryEndings lists are not followed.
+// Reachable is the passages a link leads to from Start, whatever
+// branches are taken, with Start and StoryInit. Links out of StoryInit,
+// which is only run, and out of an ending StoryEndings lists are not
+// followed.
 func (s *Story) Reachable() map[string]bool {
 	seen := map[string]bool{s.Start: true}
 	todo := []string{s.Start}
 	if s.Init != nil {
-		todo = append(todo, s.Init.Name)
 		seen[s.Init.Name] = true
 	}
 	for len(todo) > 0 {

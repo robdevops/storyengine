@@ -1,8 +1,8 @@
 # Story engine
 
 Interactive stories for [signalbot](https://github.com/robdevops/signalbot).
-A story arrives in the chat a line at a time, with real pauses between
-lines, some of them minutes or hours long. When it reaches a choice, the
+A story arrives in a DM with the bot a line at a time, with real pauses
+between lines, some of them minutes or hours long. When it reaches a choice, the
 reader picks what happens next.
 
 ```
@@ -21,10 +21,9 @@ reader picks what happens next.
   on the message that asks the question; after a tap, they show the
   choice made. On Signal, that message lists the choices with `/pick`.
   Everywhere, `/pick` and the number works.
-- **Typed answers:** you can also just type your answer, in a DM, or as a
-  reply to the story's messages in a group. "2" or a choice's words pick
-  it at once; anything else, the bot's model reads and picks the choice
-  you meant. If it isn't one of them, the bot points you to the question
+- **Typed answers:** you can also just type your answer. "2" or a
+  choice's words pick it at once; anything else, the bot's model reads
+  and picks the choice you meant. If it isn't one of them, the bot points you to the question
   above.
 - **Typing:** before each message, the bot shows "typing…" for its
   pause, as if someone were writing it.
@@ -37,10 +36,14 @@ reader picks what happens next.
 - **Endings:** a story can end in several ways. At each ending the bot
   says how many of them this chat has found, and offers ⏪ to rewind to
   the last checkpoint (such as the start of the day) or 🔄 to restart:
-  buttons, or `/story rewind` and `/story restart` on Signal.
+  buttons, or `/story rewind` and `/story restart` on Signal. Only the
+  latest ending's buttons work.
+- **Buttons:** a press that can't be done, such as of a choice that has
+  passed, says why for a moment, to whoever pressed it; one that works
+  says nothing. Buttons keep working after signalbot restarts.
 - **Long waits:** the bot can post in a chat only within a day of someone
-  using the story there. When a wait runs past that, the story says so and
-  pauses, and `/story` carries on from where it was.
+  using the story there: a command, a press or a typed answer. When a
+  wait runs past that, the story says so and pauses, and `/story` carries on from where it was.
 
 Stories are plain text files in [Twee](docs/FORMAT.md), the format of
 Twine 1 and Tweego, with delays and choices added. A short sample,
@@ -86,25 +89,22 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
        "continue": {"tool": "story", "direct": true},
        "pick": {"tool": "pick", "direct": true}
      },
-     "addon": {"chats": ["all"], "dms": true, "post": true, "watch": true, "watch_max": "48h",
+     "addon": {"chats": [], "dms": true, "post": true, "watch": true, "watch_max": "48h",
                "model": {"per_hour": 60, "max_tokens": 300},
                "rate": {"per_minute": 40, "burst": 10}}
    }
    ```
 
-   `chats` is the groups it plays in (`all`, or group IDs), and `dms`
-   lets it play in DMs; elsewhere `/story` gets "isn't available in this
-   chat". `watch` lets typed answers reach the story: while a story is on, a
-   DM's messages, and replies to the story in a group, go to it instead of
-   the model. `model` lets the bot's model read answers that aren't a
-   choice's number or words; without it, those just ask the question
-   again. `rate` lets it post as fast as it plays: a short line follows
-   the one before in under 2 seconds, and signalbot's default of 20 posts
-   a minute drops any post over it.
-
-   signalbot remembers which post has which buttons in memory only, so
-   after signalbot restarts, buttons sent before it do nothing. `/pick`
-   still works, and later choices get fresh buttons.
+   Stories are played in a DM with the bot: `dms` lets it play there, and
+   elsewhere `/story` gets "isn't available in this chat". Group IDs (or
+   `all`) in `chats` would let a group play too, but anyone there could
+   choose. `watch` lets typed answers reach the story: while a story is
+   on, the DM's messages go to it instead of the model. `model` lets the
+   bot's model read answers that aren't a choice's number or words;
+   without it, those get a pointer to the question. `rate` lets it post
+   as fast as it plays; signalbot's defaults, 40 posts a minute with
+   bursts of 10, now fit, and the line is kept for older signalbot
+   builds, whose default of 20 a minute drops posts over it.
 
 4. **Restart signalbot** and send `/story`.
 

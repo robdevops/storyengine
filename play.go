@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -38,11 +39,11 @@ type play struct {
 	Paused  bool          `json:"paused,omitempty"`  // due past the posting window: waits for /story
 	Step    int           `json:"step"`              // counts the choices offered, so a stale press is ignored
 	Group   bool          `json:"group,omitempty"`
-	Starter string        `json:"starter"`
 	Active  time.Time     `json:"active"`            // the chat's last /story, /pick or press: the posting window runs from it
 	Buttons bool          `json:"buttons,omitempty"` // the chat shows buttons
 	Mark    *mark         `json:"mark,omitempty"`    // the last checkpoint reached
 	Watch   string        `json:"watch,omitempty"`   // the ID of the watch that takes typed answers
+	Run     int           `json:"run,omitempty"`     // the chat's count of plays, this one's
 }
 
 // mark is a checkpoint reached: the story, the passage and its label, and
@@ -84,13 +85,29 @@ func (s *server) scale(d time.Duration) time.Duration {
 	return max(time.Duration(float64(d)*s.cfg.Speed), 50*time.Millisecond)
 }
 
+// errNoPassage is a link to a passage the story doesn't have.
+var errNoPassage = errors.New("a link to a passage that isn't there")
+
+// errKind is what kind of error err is, for the log: never the story's
+// text, so not a passage's name or a macro.
+func errKind(err error) string {
+	var e *story.Error
+	switch {
+	case errors.As(err, &e):
+		return e.Kind
+	case errors.Is(err, errNoPassage):
+		return err.Error()
+	}
+	return "a mistake in the story"
+}
+
 // enterLocked moves p to passage name: it runs the passage, and its
 // lines and what follows them become p's. s.mu is held.
 func (s *server) enterLocked(p *play, name string) error {
 	st := s.stories[p.Story]
 	ps := st.Passages[name]
 	if ps == nil {
-		return fmt.Errorf("a link to a passage that isn't there")
+		return errNoPassage
 	}
 	if cp, ok := st.Checkpoint(name); ok {
 		p.Mark = &mark{Story: p.Story, Passage: name, Label: cp.Text, Vars: maps.Clone(p.Vars)}
@@ -104,13 +121,14 @@ func (s *server) enterLocked(p *play, name string) error {
 	return nil
 }
 
-// startLocked begins story id in chat c afresh: from its start, or from
-// checkpoint at with its variables. The watch of a playthrough it
-// replaces is ended. s.mu is held.
+// startLocked begins story id in chat c afresh, as the chat's next run:
+// from its start, or from checkpoint at with its variables. The watch of
+// a playthrough it replaces is ended; if it fails, that one is left as it
+// was. s.mu is held.
 func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark) error {
 	st := s.stories[id]
 	now := s.clock.Now()
-	p := &play{Story: id, Vars: story.Vars{}, Group: c.Group, Starter: c.Sender, Buttons: c.Buttons,
+	p := &play{Story: id, Vars: story.Vars{}, Group: c.Group, Buttons: c.Buttons,
 		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36)}
 	start := st.Start
 	if at != nil && at.Story == id && st.Passages[at.Passage] != nil {
@@ -129,7 +147,9 @@ func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark) er
 	if old := ch.Play; old != nil {
 		s.unwatchLocked(c.Chat, old)
 	}
-	ch.Play, ch.Back = p, nil
+	ch.Run++
+	p.Run = ch.Run
+	ch.Play, ch.Back, ch.EndPost, ch.EndText = p, nil, "", ""
 	return nil
 }
 
@@ -173,16 +193,17 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		s.log.Printf("story stopped")
 		return addon.Text("The story is stopped. /story lists them."), nil
 	case arg == "restart" || arg == "rewind":
-		text, why := s.againLocked(c, ch, arg == "rewind")
+		text, _, why := s.againLocked(c, ch, arg == "rewind")
 		if why != "" {
 			s.mu.Unlock()
 			s.save()
 			return addon.Text(why), nil
 		}
 		s.goLocked(c, ch.Play)
+		watch := s.watchLocked(c.Chat)
 		s.mu.Unlock()
 		s.save()
-		return s.renew(c, addon.Text(text)), nil
+		return s.renew(watch, addon.Text(text)), nil
 	case arg != "":
 		if s.stories[arg] == nil {
 			s.mu.Unlock()
@@ -195,23 +216,26 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	}
 	p := ch.Play
 	s.goLocked(c, p)
+	watch := s.watchLocked(c.Chat)
 	s.mu.Unlock()
 	s.save()
-	return s.renew(c, addon.Text("📖 "+s.stories[p.Story].Title)), nil
+	return s.renew(watch, addon.Text("📖 "+s.stories[p.Story].Title)), nil
 }
 
 // openLocked starts story id in c's chat, unless it is the one on there,
-// stopping any other. It is why it can't, or "". s.mu is held.
+// stopping any other once it has started. It is why it can't, or "". s.mu
+// is held.
 func (s *server) openLocked(c *addon.Context, ch *chat, id string) string {
 	if ch.Play != nil && ch.Play.Story == id {
 		return ""
 	}
-	if p := ch.Play; p != nil {
-		s.markLocked(c.Chat, p, "■ Stopped")
-	}
+	old := ch.Play
 	if err := s.startLocked(c, ch, id, nil); err != nil {
-		s.log.Printf("story %s can't start: %v", id, err)
+		s.log.Printf("story %s can't start: %s", id, errKind(err))
 		return "That story can't be played: its file has a mistake."
+	}
+	if old != nil {
+		s.markLocked(c.Chat, old, "■ Stopped")
 	}
 	s.log.Printf("story %s started", id)
 	return ""
@@ -235,8 +259,10 @@ func (s *server) goLocked(c *addon.Context, p *play) {
 
 // againLocked plays c's chat's story again: from its last checkpoint if
 // rewind, else from its start; the story on, or the one that last ended.
-// It is the answer, or why it can't. s.mu is held.
-func (s *server) againLocked(c *addon.Context, ch *chat, rewind bool) (text, why string) {
+// It is the answer and whether it rewound to a checkpoint, or why it
+// can't. The story on is left as it was if the new start fails. s.mu is
+// held.
+func (s *server) againLocked(c *addon.Context, ch *chat, rewind bool) (text string, rewound bool, why string) {
 	var id string
 	var at *mark
 	switch {
@@ -245,31 +271,41 @@ func (s *server) againLocked(c *addon.Context, ch *chat, rewind bool) (text, why
 	case ch.Back != nil:
 		id, at = ch.Back.Story, ch.Back
 	default:
-		return "", "No story is on. /story lists them."
+		return "", false, "No story is on. /story lists them."
 	}
-	if s.stories[id] == nil {
-		return "", "That story is gone. /story lists them."
+	st := s.stories[id]
+	if st == nil {
+		return "", false, "That story is gone. /story lists them."
 	}
-	if !rewind || at != nil && at.Passage == s.stories[id].Start {
+	if !rewind || at != nil && at.Passage == st.Start {
 		at = nil // from the start, its variables afresh
 	}
-	if p := ch.Play; p != nil {
+	gone := at != nil && st.Passages[at.Passage] == nil
+	if gone {
+		at = nil
+	}
+	old := ch.Play
+	if err := s.startLocked(c, ch, id, at); err != nil {
+		s.log.Printf("story %s can't start: %s", id, errKind(err))
+		return "", false, "That story can't be played: its file has a mistake."
+	}
+	if old != nil {
 		label := "■ Restarted"
 		if at != nil {
 			label = "■ Rewound"
 		}
-		s.markLocked(c.Chat, p, label)
+		s.markLocked(c.Chat, old, label)
 	}
-	if err := s.startLocked(c, ch, id, at); err != nil {
-		s.log.Printf("story %s can't start: %v", id, err)
-		return "", "That story can't be played: its file has a mistake."
-	}
-	if at != nil {
+	switch {
+	case gone:
+		s.log.Printf("story %s restarted: its checkpoint is gone", id)
+		return "That checkpoint is gone; restarted from the start.", false, ""
+	case at != nil:
 		s.log.Printf("story %s rewound", id)
-		return "⏪ " + at.Label, ""
+		return "⏪ " + at.Label, true, ""
 	}
 	s.log.Printf("story %s restarted", id)
-	return "🔄 " + s.stories[id].Title, ""
+	return "🔄 " + st.Title, false, ""
 }
 
 // choiceLabels is each choice's button label: its text, or its number when
@@ -445,7 +481,7 @@ func (s *server) tick(chat string) {
 			p.Loud = true
 		}
 		if err := s.enterLocked(p, p.Next); err != nil {
-			s.log.Printf("story %s stopped: %v", p.Story, err)
+			s.log.Printf("story %s stopped: %s", p.Story, errKind(err))
 			ch.Play = nil
 			s.unwatchLocked(chat, p)
 			s.mu.Unlock()
@@ -507,21 +543,25 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 	}
 	text := fmt.Sprintf("%s\n%d of %d endings found.", title, found, len(all))
 	back := p.Mark != nil && p.Mark.Passage != st.Start
+	// The buttons carry the run, so a press of an older ending's is refused.
 	op := addon.Op{Op: "post", Chat: chat}
+	rewind, restart := fmt.Sprintf("rewind.%d", p.Run), fmt.Sprintf("restart.%d", p.Run)
 	switch {
 	case p.Buttons && back:
 		op.OnPress = pressTool
-		op.Buttons = [][]addon.Button{{{Label: clamp("⏪ "+p.Mark.Label, 30), Data: "rewind"}, {Label: "🔄 Restart", Data: "restart"}}}
+		op.Buttons = [][]addon.Button{{{Label: clamp("⏪ "+p.Mark.Label, 30), Data: rewind}, {Label: "🔄 Restart", Data: restart}}}
 	case p.Buttons:
 		op.OnPress = pressTool
-		op.Buttons = [][]addon.Button{{{Label: "🔄 Restart", Data: "restart"}}}
+		op.Buttons = [][]addon.Button{{{Label: "🔄 Restart", Data: restart}}}
 	case back:
 		text += "\n/story rewind (" + p.Mark.Label + ") · /story restart"
 	default:
 		text += "\n/story restart to play again."
 	}
 	op.Text = text
-	s.postLocked(p, op)
+	if id := s.postLocked(p, op); op.Buttons != nil {
+		ch.EndPost, ch.EndText = id, op.Text
+	}
 	ch.Back = p.Mark
 	ch.Play = nil
 	s.unwatchLocked(chat, p)
@@ -537,16 +577,19 @@ const (
 	watchFor = 48 * time.Hour
 )
 
-// renew is res with the watch that takes typed answers asked for, renewed,
-// if a story is on in c's chat and the bot takes reply watches.
-func (s *server) renew(c *addon.Context, res addon.Result) addon.Result {
-	s.mu.Lock()
-	ch := s.chats[c.Chat]
-	var id string
-	if ch != nil && ch.Play != nil {
-		id = ch.Play.watchName()
+// watchLocked is the ID of the watch of the story on in chat, or "" if
+// none is on. s.mu is held.
+func (s *server) watchLocked(chat string) string {
+	if ch := s.chats[chat]; ch != nil && ch.Play != nil {
+		return ch.Play.watchName()
 	}
-	s.mu.Unlock()
+	return ""
+}
+
+// renew is res with watch id, from watchLocked as the action that answers
+// with res left it, asked for, renewed, if a story is on and the bot
+// takes reply watches.
+func (s *server) renew(id string, res addon.Result) addon.Result {
 	if id == "" || !s.srv.WatchReplies() {
 		return res
 	}
@@ -616,7 +659,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 			s.typedLocked(c, p.Step, n)
 		} else if s.srv.CanSample() && !s.asking[c.Chat] {
 			s.asking[c.Chat] = true
-			go s.ask(c, p.Step, slices.Clone(p.Said), p.Ask, slices.Clone(p.Choices), text)
+			go s.ask(c, p.Run, p.Step, slices.Clone(p.Said), p.Ask, slices.Clone(p.Choices), text)
 		} else if !s.asking[c.Chat] {
 			if n := overlapPick(text, p.Choices); n > 0 {
 				s.typedLocked(c, p.Step, n)
@@ -625,9 +668,10 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 			}
 		}
 	}
+	watch := s.watchLocked(c.Chat)
 	s.mu.Unlock()
 	s.save()
-	return s.renew(c, addon.Result{}), nil
+	return s.renew(watch, addon.Result{}), nil
 }
 
 // defaultBusy is posted at a delay in a story with no StoryBusy.
@@ -744,10 +788,10 @@ const askTokens = 300
 // askTimeout is how long the model has to read a typed answer.
 var askTimeout = 60 * time.Second
 
-// ask has the model read text, typed at choice step asked by question,
-// and picks the choice it means; if it means none, or the model can't
-// say, the question is asked again.
-func (s *server) ask(c *addon.Context, step int, said []string, question string, choices []story.Link, text string) {
+// ask has the model read text, typed at choice step of run asked by
+// question, and picks the choice it means; if it means none, or the model
+// can't say, the question is asked again.
+func (s *server) ask(c *addon.Context, run, step int, said []string, question string, choices []story.Link, text string) {
 	var b strings.Builder
 	if len(said) > 0 {
 		fmt.Fprintf(&b, "The story's last messages, before the question:\n%s\n\n", strings.Join(said, "\n"))
@@ -788,9 +832,9 @@ func (s *server) ask(c *addon.Context, step int, said []string, question string,
 	s.mu.Lock()
 	delete(s.asking, c.Chat)
 	ch := s.chats[c.Chat]
-	if ch == nil || ch.Play == nil || !ch.Play.Open || ch.Play.Step != step {
+	if ch == nil || ch.Play == nil || !ch.Play.Open || ch.Play.Run != run || ch.Play.Step != step {
 		s.mu.Unlock()
-		return // chosen meanwhile, or stopped
+		return // chosen meanwhile, stopped, or another play
 	}
 	if n < 1 || n > len(choices) {
 		n = overlapPick(text, choices) // the model saw none: the words may still
@@ -839,30 +883,33 @@ func (s *server) pickCommand(_ context.Context, c *addon.Context, raw json.RawMe
 	}
 	s.mu.Lock()
 	text, why := s.chooseLocked(c, -1, n, false)
+	watch := s.watchLocked(c.Chat)
 	s.mu.Unlock()
 	s.save()
 	if why != "" {
 		return addon.Text(why), nil
 	}
-	return s.renew(c, addon.Text("➜ "+text)), nil
+	return s.renew(watch, addon.Text("➜ "+text)), nil
 }
 
-// press is a press of a question's buttons: a choice, or "done" once it
-// is made. Its answer is the toast the presser sees.
+// press is a press of a button: a story in the list, an ending's rewind
+// or restart, a question's choice, or "done" once it is made. signalbot
+// shows the presser the answer's text: why a press does nothing, or no
+// text when it works.
 func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage) (addon.Result, error) {
 	var a addon.Press
 	if err := addon.DecodeArgs(raw, &a); err != nil {
 		return addon.Result{}, err
 	}
-	toast := func(t string) (addon.Result, error) { return addon.Result{Meta: &addon.ResultMeta{Toast: t}}, nil }
 	if !fromChat(c) {
-		return toast("That button works in a chat.")
+		return addon.Text("That button works in a chat."), nil
 	}
+	kind, runStr, hasRun := strings.Cut(a.Press, ".")
 	switch {
 	case a.Press == "done":
-		return toast("Already chosen.")
+		return addon.Text("Already chosen."), nil
 	case a.Press == "again":
-		return toast("Answer the question asked below.")
+		return addon.Text("Answer the question asked below."), nil
 	case strings.HasPrefix(a.Press, storyPress):
 		id := strings.TrimPrefix(a.Press, storyPress)
 		s.mu.Lock()
@@ -878,45 +925,62 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 		}
 		if why != "" {
 			s.mu.Unlock()
-			return toast(why)
+			return addon.Text(why), nil
 		}
 		s.goLocked(c, ch.Play)
-		title := s.stories[id].Title
+		watch := s.watchLocked(c.Chat)
 		s.mu.Unlock()
 		s.save()
-		return s.renew(c, addon.Result{Meta: &addon.ResultMeta{Toast: "📖 " + clamp(title, 150)}}), nil
-	case a.Press == "rewind" || a.Press == "restart":
+		return s.renew(watch, addon.Result{}), nil
+	case kind == "rewind" || kind == "restart":
+		// An ending's button, with its run; one with none, from before
+		// runs were counted, is taken as the latest's.
 		s.mu.Lock()
 		ch := s.chatLocked(c.Chat)
-		var text, why string
+		var why, watch string
 		if ch == nil {
 			why = "The story engine is full. Try again later."
-		} else if text, why = s.againLocked(c, ch, a.Press == "rewind"); why == "" {
-			s.goLocked(c, ch.Play)
+		} else if run, err := strconv.Atoi(runStr); hasRun && (err != nil || run != ch.Run) {
+			why = "That button is out of date."
+		} else {
+			post, text := ch.EndPost, ch.EndText
+			var rewound bool
+			if _, rewound, why = s.againLocked(c, ch, kind == "rewind"); why == "" {
+				s.goLocked(c, ch.Play)
+				label := "🔄 Restarted"
+				if rewound {
+					label = "⏪ Rewound"
+				}
+				if post != "" { // the ending's buttons show they were used
+					s.queue(addon.Op{Op: "buttons", Chat: c.Chat, Post: post, Text: text, Buttons: [][]addon.Button{{{Label: label, Data: "done", Highlight: true}}}})
+				}
+			}
+			watch = s.watchLocked(c.Chat)
 		}
 		s.mu.Unlock()
 		s.save()
 		if why != "" {
-			return toast(why)
+			return addon.Text(why), nil
 		}
-		return s.renew(c, addon.Result{Meta: &addon.ResultMeta{Toast: text}}), nil
+		return s.renew(watch, addon.Result{}), nil
 	case strings.HasPrefix(a.Press, "p"):
 		stepStr, nStr, ok := strings.Cut(a.Press[1:], ".")
 		step, err1 := strconv.Atoi(stepStr)
 		n, err2 := strconv.Atoi(nStr)
 		if !ok || err1 != nil || err2 != nil {
-			return toast("That button is out of date.")
+			return addon.Text("That button is out of date."), nil
 		}
 		s.mu.Lock()
-		text, why := s.chooseLocked(c, step, n, true)
+		_, why := s.chooseLocked(c, step, n, true)
+		watch := s.watchLocked(c.Chat)
 		s.mu.Unlock()
 		s.save()
 		if why != "" {
-			return toast(why)
+			return addon.Text(why), nil
 		}
-		return s.renew(c, addon.Result{Meta: &addon.ResultMeta{Toast: "➜ " + clamp(text, 150)}}), nil
+		return s.renew(watch, addon.Result{}), nil
 	}
-	return toast("That button is out of date.")
+	return addon.Text("That button is out of date."), nil
 }
 
 // chooseLocked picks choice n (from 1) for c's chat: from a press of step,
@@ -935,8 +999,6 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 		return "", "That choice has passed."
 	case n < 1 || n > len(p.Choices):
 		return "", fmt.Sprintf("Pick 1 to %d.", len(p.Choices))
-	case s.cfg.StarterOnly && c.Sender != p.Starter:
-		return "", "Only whoever started this story can choose."
 	}
 	choice := p.Choices[n-1]
 	now := s.clock.Now()
@@ -945,14 +1007,16 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 	// also says who made it, as /pick's answer does.
 	if labels, numbered := choiceLabels(p.Choices); n <= len(labels) && !numbered {
 		s.markLocked(c.Chat, p, "✓ "+labels[n-1])
+	} else if t := strings.TrimSpace(choice.Text); t != "" {
+		s.markLocked(c.Chat, p, "✓ "+t)
 	} else {
-		s.markLocked(c.Chat, p, "✓ "+choice.Text)
+		s.markLocked(c.Chat, p, "✓ "+strconv.Itoa(n))
 	}
 	if pressed && p.Group {
 		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "{" + c.Sender + "} ➜ " + choice.Text})
 	}
 	if err := s.enterLocked(p, choice.Target); err != nil {
-		s.log.Printf("story %s stopped: %v", p.Story, err)
+		s.log.Printf("story %s stopped: %s", p.Story, errKind(err))
 		ch.Play = nil
 		s.unwatchLocked(c.Chat, p)
 		return "", "That story has a mistake in it, so it stopped."

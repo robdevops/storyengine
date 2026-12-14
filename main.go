@@ -9,7 +9,7 @@
 // as a child process, calls its tools for /story, /pick and button
 // presses, and reads its outbox for its posts. Stdout carries nothing but
 // the protocol. It keeps its state and its own log in STORY_STATE_DIR; the
-// log never holds a story's text or a chat's messages.
+// log never holds a story's text, a passage's name or a chat's messages.
 //
 // "storyengine check FILE…" checks story files and exits, for authors.
 //

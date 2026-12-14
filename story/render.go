@@ -3,6 +3,7 @@ package story
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -37,13 +38,17 @@ var macroOrLink = regexp.MustCompile(`<<(.*?)>>|\[\[(.*?)\]\]`)
 
 // split cuts body into pieces. A <<choice [[…]]>> macro keeps its link
 // inside it. A ">>" just after a plain link, a typo for the end of a
-// <<choice>>, is dropped, and the text after it marked stray.
+// <<choice>>, is dropped, and the text after it marked stray; so is a
+// "<<choice" just before a link whose ">>" is missing.
 func split(body string) []piece {
 	var out []piece
-	text := func(t string) {
+	text := func(t string, beforeLink bool) {
 		var stray bool
 		if n := len(out); n > 0 && out[n-1].kind == "link" {
 			t, stray = strings.CutPrefix(t, ">>")
+		}
+		if open, ok := strings.CutSuffix(strings.TrimRight(t, " \t"), "<<choice"); beforeLink && ok {
+			t = open
 		}
 		if t != "" || stray {
 			out = append(out, piece{kind: "text", text: t, stray: stray})
@@ -52,7 +57,7 @@ func split(body string) []piece {
 	at := 0
 	for _, m := range macroOrLink.FindAllStringSubmatchIndex(body, -1) {
 		if m[0] > at {
-			text(body[at:m[0]])
+			text(body[at:m[0]], m[4] >= 0)
 		}
 		if m[2] >= 0 {
 			out = append(out, piece{kind: "macro", text: body[m[2]:m[3]]})
@@ -62,7 +67,7 @@ func split(body string) []piece {
 		at = m[1]
 	}
 	if at < len(body) {
-		text(body[at:])
+		text(body[at:], false)
 	}
 	return out
 }
@@ -114,14 +119,19 @@ func macroName(m string) (string, string) {
 }
 
 // delayLink reads a link's text as a delay, "delay 2h30m": its length, and
-// whether it is one.
+// whether it is one. Text that starts with the word "delay" but isn't one,
+// such as "Delay the launch", is an ordinary link; err says why, for the
+// checker.
 func delayLink(text string) (time.Duration, bool, error) {
 	rest, ok := strings.CutPrefix(strings.ToLower(strings.TrimSpace(text)), "delay")
 	if !ok || rest != "" && rest[0] != ' ' {
 		return 0, false, nil
 	}
 	d, err := ParseDelay(strings.TrimSpace(rest))
-	return d, true, err
+	if err != nil {
+		return 0, false, err
+	}
+	return d, true, nil
 }
 
 // ParseDelay reads a delay such as 30s, 15m, 2h, 1h30m or 1d, a number
@@ -143,8 +153,8 @@ func ParseDelay(s string) (time.Duration, error) {
 		if i == 0 || i == len(s) {
 			return 0, fmt.Errorf("a delay %q that isn't like 30s, 15m, 2h or 1d", s)
 		}
-		var n float64
-		if _, err := fmt.Sscan(s[:i], &n); err != nil {
+		n, err := strconv.ParseFloat(s[:i], 64)
+		if err != nil {
 			return 0, fmt.Errorf("a bad delay %q", s)
 		}
 		unit := time.Second
@@ -163,7 +173,7 @@ func ParseDelay(s string) (time.Duration, error) {
 		total += time.Duration(n * float64(unit))
 		s = s[j:]
 	}
-	if total <= 0 || total > 30*24*time.Hour {
+	if total < time.Second || total > 30*24*time.Hour {
 		return 0, fmt.Errorf("a delay that isn't from 1s to 30d")
 	}
 	return total, nil
@@ -180,8 +190,59 @@ type frame struct {
 }
 
 // htmlTag is an HTML-like tag in a passage's text, such as <green> or
-// </green>, which marks text shown another way: it becomes italics.
-var htmlTag = regexp.MustCompile(`</?[A-Za-z][A-Za-z0-9-]*>`)
+// </green>, which marks text shown another way, or <br>.
+var htmlTag = regexp.MustCompile(`<(/?)([A-Za-z][A-Za-z0-9-]*)\s*/?>`)
+
+// pairedTags is the tags body both opens and closes, by lowercase name.
+func pairedTags(body string) map[string]bool {
+	open, shut := map[string]bool{}, map[string]bool{}
+	for _, m := range htmlTag.FindAllStringSubmatch(body, -1) {
+		if name := strings.ToLower(m[2]); m[1] == "" {
+			open[name] = true
+		} else {
+			shut[name] = true
+		}
+	}
+	for name := range open {
+		if !shut[name] {
+			delete(open, name)
+		}
+	}
+	return open
+}
+
+// tags shows the tags in text: <br> is a line break, <hr> nothing, a tag
+// paired in the passage italics, "_", and any other is left as written,
+// such as <Bob>.
+func tags(text string, paired map[string]bool) string {
+	return htmlTag.ReplaceAllStringFunc(text, func(t string) string {
+		m := htmlTag.FindStringSubmatch(t)
+		switch name := strings.ToLower(m[2]); {
+		case name == "br":
+			return "\n"
+		case name == "hr":
+			return ""
+		case paired[name]:
+			return "_"
+		}
+		return t
+	})
+}
+
+// Error is a malformed passage met while rendering. Its text names the
+// passage and quotes the macro; Kind says what is wrong without either,
+// for a log.
+type Error struct {
+	Kind string
+	msg  string
+}
+
+func (e *Error) Error() string { return e.msg }
+
+// malformed is an *Error of kind, with the message format and args make.
+func malformed(kind, format string, args ...any) error {
+	return &Error{Kind: kind, msg: fmt.Sprintf(format, args...)}
+}
 
 // Render plays passage p with vars v, which its macros change, and returns
 // what it shows and what follows. An error is a malformed passage, which
@@ -200,11 +261,13 @@ func (s *Story) render(p *Passage, v Vars) (Result, error) {
 	var r Result
 	var line strings.Builder
 	var links []Link
+	e := env{vars: v, temp: Vars{}} // temporary variables start afresh in each passage
+	paired := pairedTags(p.Body)
 	stack := []frame{{outer: true, on: true}}
 	silent := 0
 	active := func() bool { return stack[len(stack)-1].on }
 	flush := func() {
-		if t := strings.TrimSpace(line.String()); strings.Trim(t, "| \t") != "" { // a "|" between choices is no line
+		if t := strings.TrimRight(strings.TrimSpace(line.String()), "| \t"); t != "" { // a "|" between or after choices is no text
 			r.Lines = append(r.Lines, t)
 		}
 		line.Reset()
@@ -215,7 +278,7 @@ func (s *Story) render(p *Passage, v Vars) (Result, error) {
 			if !active() || silent > 0 {
 				continue
 			}
-			text := htmlTag.ReplaceAllString(pc.text, "_") // <green>…</green>: italics
+			text := tags(pc.text, paired)
 			text = varInText.ReplaceAllStringFunc(text, func(m string) string {
 				if x, ok := v[m[1:]]; ok {
 					return Format(x)
@@ -234,46 +297,46 @@ func (s *Story) render(p *Passage, v Vars) (Result, error) {
 			}
 		case "macro":
 			name, rest := macroName(pc.text)
-			if e, ok := printed(pc.text); ok {
+			if x, ok := printed(pc.text); ok {
 				if !active() || silent > 0 {
 					continue
 				}
-				c, err := ParseCond(e)
+				c, err := ParseCond(x)
 				if err != nil {
-					return r, fmt.Errorf("passage %q: <<%s>>: %v", clip(p.Name), clip(strings.TrimSpace(pc.text)), err)
+					return r, malformed("a bad expression", "passage %q: <<%s>>: %v", clip(p.Name), clip(strings.TrimSpace(pc.text)), err)
 				}
-				line.WriteString(c.Text(v))
+				line.WriteString(Format(c.n.eval(e)))
 				continue
 			}
 			switch name {
 			case "if":
 				c, err := ParseCond(rest)
 				if err != nil {
-					return r, fmt.Errorf("passage %q: <<if %s>>: %v", clip(p.Name), clip(rest), err)
+					return r, malformed("a bad expression", "passage %q: <<if %s>>: %v", clip(p.Name), clip(rest), err)
 				}
-				on := active() && c.True(v)
+				on := active() && truthy(c.n.eval(e))
 				stack = append(stack, frame{outer: active(), on: on, taken: on})
 			case "elseif":
 				if len(stack) == 1 {
-					return r, fmt.Errorf("passage %q: <<elseif>> with no <<if>>", clip(p.Name))
+					return r, malformed("an unbalanced <<if>>", "passage %q: <<elseif>> with no <<if>>", clip(p.Name))
 				}
 				f := &stack[len(stack)-1]
 				c, err := ParseCond(rest)
 				if err != nil {
-					return r, fmt.Errorf("passage %q: <<elseif %s>>: %v", clip(p.Name), clip(rest), err)
+					return r, malformed("a bad expression", "passage %q: <<elseif %s>>: %v", clip(p.Name), clip(rest), err)
 				}
-				f.on = f.outer && !f.taken && c.True(v)
+				f.on = f.outer && !f.taken && truthy(c.n.eval(e))
 				f.taken = f.taken || f.on
 			case "else":
 				if len(stack) == 1 {
-					return r, fmt.Errorf("passage %q: <<else>> with no <<if>>", clip(p.Name))
+					return r, malformed("an unbalanced <<if>>", "passage %q: <<else>> with no <<if>>", clip(p.Name))
 				}
 				f := &stack[len(stack)-1]
 				f.on = f.outer && !f.taken
 				f.taken = true
 			case "endif":
 				if len(stack) == 1 {
-					return r, fmt.Errorf("passage %q: <<endif>> with no <<if>>", clip(p.Name))
+					return r, malformed("an unbalanced <<if>>", "passage %q: <<endif>> with no <<if>>", clip(p.Name))
 				}
 				stack = stack[:len(stack)-1]
 			case "silently":
@@ -288,10 +351,10 @@ func (s *Story) render(p *Passage, v Vars) (Result, error) {
 				}
 				sets, err := ParseSet(rest)
 				if err != nil {
-					return r, fmt.Errorf("passage %q: <<set %s>>: %v", clip(p.Name), clip(rest), err)
+					return r, malformed("a bad expression", "passage %q: <<set %s>>: %v", clip(p.Name), clip(rest), err)
 				}
 				for _, a := range sets {
-					a.Apply(v)
+					a.apply(e)
 				}
 			case "choice":
 				if !active() {
@@ -310,7 +373,7 @@ func (s *Story) render(p *Passage, v Vars) (Result, error) {
 	}
 	flush()
 	if len(stack) != 1 {
-		return r, fmt.Errorf("passage %q: an <<if>> with no <<endif>>", clip(p.Name))
+		return r, malformed("an unbalanced <<if>>", "passage %q: an <<if>> with no <<endif>>", clip(p.Name))
 	}
 	var choices, plain []Link
 	for _, l := range links {
@@ -325,11 +388,7 @@ func (s *Story) render(p *Passage, v Vars) (Result, error) {
 		return r, nil
 	}
 	for _, l := range plain {
-		d, ok, err := delayLink(l.Text)
-		if err != nil {
-			return r, fmt.Errorf("passage %q: %v", clip(p.Name), err)
-		}
-		if ok {
+		if d, ok, _ := delayLink(l.Text); ok {
 			r.Delay, r.Next = d, l.Target
 			return r, nil
 		}
@@ -346,7 +405,7 @@ func (s *Story) render(p *Passage, v Vars) (Result, error) {
 }
 
 // scanLinks is every link in body, whatever branch it is in: for the
-// checker and for finding the endings.
+// checker and for finding the endings. A <<choice>>'s links are marked.
 func scanLinks(body string) []Link {
 	var out []Link
 	for _, pc := range split(body) {
@@ -357,7 +416,9 @@ func scanLinks(body string) []Link {
 			if name, rest := macroName(pc.text); name == "choice" {
 				for _, m := range macroOrLink.FindAllStringSubmatch(rest, -1) {
 					if m[2] != "" {
-						out = append(out, parseLink(m[2]))
+						l := parseLink(m[2])
+						l.Choice = true
+						out = append(out, l)
 					}
 				}
 			}

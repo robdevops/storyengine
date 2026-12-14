@@ -14,11 +14,10 @@ import (
 // config is the story engine's settings, every one from a STORY_
 // variable, the only ones signalbot passes an addon server called story.
 type config struct {
-	StateDir    string  // STORY_STATE_DIR: where story.json and the log are kept
-	StoryDir    string  // STORY_DIR: the story files; default the stories folder in StateDir
-	Speed       float64 // STORY_SPEED: every wait and pause is multiplied by it
-	StarterOnly bool    // STORY_STARTER_ONLY: only whoever started a story may choose
-	MemLimit    int64   // STORY_MEMLIMIT, in bytes
+	StateDir string  // STORY_STATE_DIR: where story.json and the log are kept
+	StoryDir string  // STORY_DIR: the story files; default the stories folder in StateDir
+	Speed    float64 // STORY_SPEED: every wait and pause is multiplied by it
+	MemLimit int64   // STORY_MEMLIMIT, in bytes
 }
 
 // The defaults of the settings.
@@ -45,13 +44,6 @@ func loadConfig(getenv func(string) string) (config, error) {
 		} else {
 			c.Speed = f
 		}
-	}
-	switch v := strings.ToLower(strings.TrimSpace(getenv("STORY_STARTER_ONLY"))); v {
-	case "", "false", "no", "off", "0":
-	case "true", "yes", "on", "1":
-		c.StarterOnly = true
-	default:
-		errs = append(errs, fmt.Errorf("STORY_STARTER_ONLY is %q: use true or false", v))
 	}
 	var err error
 	if c.MemLimit, err = parseSize(cmp.Or(strings.TrimSpace(getenv("STORY_MEMLIMIT")), defaultMemLimit)); err != nil {

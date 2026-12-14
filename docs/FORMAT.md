@@ -35,7 +35,8 @@ It caught! The lights are coming back on.
   if there's no `Start`.
 - **Title:** `StoryTitle`'s text is the story's title; if there are two,
   the first. Without one, the file's name is used.
-- **`StoryInit`:** runs once before `Start`, for setting variables.
+- **`StoryInit`:** runs once before `Start`, for setting variables; its
+  links are not followed.
 - **`StoryBusy`:** posted as each `[[delay …]]` starts, however short,
   such as `[Mara is busy]`. It may use `$variables` and `<<if>>`, so it
   can change as the story goes, such as for another character; a
@@ -74,8 +75,10 @@ It caught! The lights are coming back on.
 Each line of a passage is one message. It's sent after a pause that grows
 with its length, the time to read it.
 
-An HTML-like tag, such as `<green>…</green>`, marks text shown another
-way: it becomes italics, `_…_`.
+An HTML-like tag pair, such as `<green>…</green>`, marks text shown
+another way: it becomes italics, `_…_`. `<br>` (or `<br/>`) starts a new
+line, `<hr>` is dropped, and a tag that isn't closed in the passage,
+such as `<Bob>`, is shown as written.
 
 ## Links: what happens next
 
@@ -83,12 +86,14 @@ way: it becomes italics, `_…_`.
 |---|---|
 | `[[Target]]` or `[[text\|Target]]` | goes straight on to Target |
 | `[[delay 2h\|Target]]` | waits 2 hours, for real, then goes on |
-| `<<choice [[text\|Target]]>>`, two or more | the reader picks one; a `\|` between them is ignored |
+| `<<choice [[text\|Target]]>>`, two or more | the reader picks one; a `\|` between or after them is ignored |
 | two or more plain links | also a choice |
 | no link | the story ends here |
 
-- **Delays:** written like `30s`, `15m`, `2h`, `1h30m` or `1d`, from 1
-  second to 30 days.
+- **Delays:** written like `30s`, `15m`, `2h`, `1h30m`, `1.5h` or `1d`,
+  from 1 second to 30 days. A link is a delay only if its whole text is
+  `delay` and a length: `[[Delay the launch|Target]]` is an ordinary
+  link, and `storyengine check` notes it.
 - **Link forms:** `[[text->Target]]` and `[[Target<-text]]` work too.
 - **Endings:** a passage with no links, or one `StoryEndings` lists, is
   an ending. The story posts "— The End —" (with its name, if it has
@@ -104,12 +109,17 @@ way: it becomes italics, `_…_`.
   <<endif>>` (`<</if>>` works too). They can be on one line or across
   lines, and can be nested.
 - **Operators:**
-  - `is`, `eq`, `==` and `=` (equal);
-  - `isnot`, `neq` and `!=` (not equal);
+  - `is`, `eq`, `==`, `===` and `=` (equal);
+  - `is not`, `isnot`, `neq`, `!=` and `!==` (not equal);
   - `gt`, `gte`, `lt` and `lte`, also `>`, `>=`, `<` and `<=`;
-  - `and`, `or` and `not`;
-  - `+`, `-`, `*`, `/` and brackets.
+  - `and` and `&&`, `or` and `||`;
+  - `not` and `!`, which bind tighter than the rest, as in JavaScript:
+    `!$a == 1` is `(!$a) == 1`;
+  - `+`, `-`, `*`, `/`, `%` and brackets.
 - **Unset variables:** a variable that was never set is 0.
+- **`_name`:** a temporary variable, apart from `$name`. It lasts until
+  the next passage is entered, and isn't saved. It's not shown in text:
+  use `<<print _name>>`.
 - **`<<silently>> … <<endsilently>>`:** runs the macros inside and shows
   nothing.
 - **`$name` in text:** shows its value. A name never set is shown as
@@ -137,11 +147,17 @@ storyengine check mystory.twee
 It reports:
 
 - links to passages that don't exist;
+- a passage name defined twice;
 - passages nothing leads to;
 - an `<<if>>` or `<<silently>>` with no end;
-- bad delays and conditions;
+- a second `<<else>>`, or an `<<elseif>>` after `<<else>>`, in one
+  `<<if>>`, which are never taken;
+- a `<<` with no `>>` on its line: a macro must be on one line;
+- a passage whose one link leads straight back to it;
+- a stray `>>` after a link;
+- a link starting `delay` that isn't a delay, and bad conditions;
 - variables read but never set;
 - a story with no ending.
 
-The bot also checks each story when it starts, and writes the problems
-to its log.
+The bot also checks each story when it starts, and writes how many
+problems it has to its log.
