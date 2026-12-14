@@ -404,6 +404,7 @@ func TestCheckpointsStartLabel(t *testing.T) {
 	for src, want := range map[string]string{
 		":: StoryCheckpoints\n[[Start]]\n[[Day two|Two]]\n":                         "Start of Story",
 		":: StoryCheckpoints\n[[Morning|Start]]\n[[Day two|Two]]\n[[Dawn|Start]]\n": "Morning",
+		":: StoryCheckpoints\n[[Start|Start]]\n[[Day two|Two]]\n":                   "Start", // its text written apart: kept
 	} {
 		s := parse(t, ":: Start\nHello, Alice. [[Two]]\n:: Two\nBye, Bob.\n"+src)
 		if got := fmt.Sprint(s.Checkpoints); got != fmt.Sprint([]Link{{Text: want, Target: "Start"}, {Text: "Day two", Target: "Two"}}) {
@@ -581,6 +582,18 @@ Years later.
 	last := parse(t, ":: StoryEndMarker\nTHE END\n\n:: Start\nBye.\nThe End\n[[Start]]\n")
 	if e := last.Endings(); !slices.Equal(e, []string{"Start"}) {
 		t.Errorf("a link after the marker: endings %q", e)
+	}
+	// The apps' own marker needs no StoryEndMarker: a line that is only
+	// those two words as one, or joined by an underscore, case, bold and
+	// italics aside.
+	for _, line := range []string{"GAME" + "OVER", "**Game" + "Over**", "_game_" + "over_"} {
+		g := parse(t, ":: Start\nBye, Bob.\n"+line+"\n[[Start]]\n")
+		if r := render(t, g, "Start", Vars{}); !slices.Equal(r.Lines, []string{"Bye, Bob."}) || !r.End {
+			t.Errorf("%q: %+v", line, r)
+		}
+	}
+	if r := render(t, parse(t, ":: Start\nIt is game over, Bob.\n"), "Start", Vars{}); len(r.Lines) != 1 {
+		t.Errorf("in a sentence: %+v", r)
 	}
 	// Without StoryEndMarker, the line is a line.
 	s = parse(t, strings.SplitN(src, "\n\n", 2)[1])

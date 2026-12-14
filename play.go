@@ -66,6 +66,7 @@ type mark struct {
 	Label   string       `json:"label"`
 	Vars    story.Vars   `json:"vars"`
 	Visits  story.Visits `json:"visits,omitempty"`
+	Speaker string       `json:"speaker,omitempty"` // _speaker on reaching it
 }
 
 // The engine's times. postWindow is how long after a chat's last use the
@@ -174,7 +175,7 @@ func (s *server) enterLocked(p *play, name string) error {
 		return errNoPassage
 	}
 	if cp, ok := st.Checkpoint(name); ok {
-		m := mark{Story: p.Story, Passage: name, Label: cp.Text, Vars: maps.Clone(p.Vars), Visits: maps.Clone(p.Visits)}
+		m := mark{Story: p.Story, Passage: name, Label: cp.Text, Vars: maps.Clone(p.Vars), Visits: maps.Clone(p.Visits), Speaker: p.Speaker}
 		p.Reached = reachedOf(p.Reached, p.Mark)
 		if i := slices.IndexFunc(p.Reached, func(r mark) bool { return r.Passage == name }); i >= 0 {
 			p.Reached[i] = m // entered again: its variables as they are now
@@ -220,7 +221,7 @@ func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark, be
 		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36)}
 	start := st.Start
 	if at != nil && at.Story == id && st.Passages[at.Passage] != nil {
-		p.Vars, p.Visits, start, p.Reached = maps.Clone(at.Vars), maps.Clone(at.Visits), at.Passage, slices.Clone(before)
+		p.Vars, p.Visits, start, p.Reached, p.Speaker = maps.Clone(at.Vars), maps.Clone(at.Visits), at.Passage, slices.Clone(before), at.Speaker
 		if p.Vars == nil {
 			p.Vars = story.Vars{}
 		}

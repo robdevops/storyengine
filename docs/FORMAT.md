@@ -65,7 +65,9 @@ It caught! The lights are coming back on.
   ```
 
   `Start` is always the first, labelled "Start of Story" unless a link
-  to it here gives another label. Reaching a checkpoint saves
+  to it here gives another label; `[[Start]]` gives none, but
+  `[[Start|Start]]`, its text written apart, is labelled "Start". A
+  rewind restores `_speaker` as it was on reaching the checkpoint. Reaching a checkpoint saves
   the variables as they are on entering it. An ending offers a rewind to
   each one reached, with those variables; `/story rewind` goes to the
   last. A label is shown after "⏪ " on a button, so past 30
@@ -108,7 +110,10 @@ It caught! The lights are coming back on.
   `THE END`. The line is never posted, and the story ends at its
   passage, unless a link before it in the passage is taken, which goes
   on as usual; a link after it is not taken, and `check` reports it. A
-  marker in a tag, `<alice>THE END</alice>`, is one too.
+  marker in a tag, `<alice>THE END</alice>`, is one too. A line that
+  is only the words game over, written as one word or joined by an
+  underscore, case, bold and italics aside, is a marker in any story,
+  as the apps' own engine has it.
 - **`StorySettings`:** settings, a line each, `name: value`:
   - `choices: joined` makes only links joined by `|` on one line, like
     `[[Yes|A]] | [[No|B]]`, a choice, as some apps read Twee: any other

@@ -1282,8 +1282,10 @@ function parseTwee(text, add) {
   if (!s.start) throw new Error('The story file has no passages');
   s.checkpoints = [{ text: '', target: s.start }];
   const cp = s.passages.get('StoryCheckpoints');
+  // A link written with its text apart ([[Start|Start]]) keeps that text even where it is the name.
+  const labelled = new Set(cp ? tweeSplit(cp.body).filter((pc) => pc.kind === 'link' && /\||->|<-/.test(pc.text)).map((pc) => tweeLink(pc.text).target) : []);
   if (cp) for (const l of tweeScanLinks(cp.body)) {
-    if (l.target === s.start) { if (!s.checkpoints[0].text && l.text && l.text !== l.target) s.checkpoints[0].text = l.text; continue; }
+    if (l.target === s.start) { if (!s.checkpoints[0].text && l.text && (l.text !== l.target || labelled.has(l.target))) s.checkpoints[0].text = l.text; continue; }
     if (s.passages.has(l.target) && !s.checkpoints.some((c) => c.target === l.target)) s.checkpoints.push({ text: l.text, target: l.target });
   }
   s.ends = new Set();

@@ -147,9 +147,10 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 	s.Checkpoints = []Link{{Text: "Start of Story", Target: s.Start}}
 	if cp := s.Passages["StoryCheckpoints"]; cp != nil {
 		named := false // whether Start has been given a label
+		labelled := labelledLinks(cp.Body)
 		for _, l := range scanLinks(cp.Body) {
 			if l.Target == s.Start {
-				if text := strings.TrimSpace(l.Text); !named && text != "" && text != l.Target {
+				if text := strings.TrimSpace(l.Text); !named && text != "" && (text != l.Target || labelled[l.Target]) {
 					s.Checkpoints[0].Text, named = text, true
 				}
 				continue
@@ -218,10 +219,30 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 	return s, nil
 }
 
-// endMark reports whether line, as rendered, is one of s's EndMarks: the
-// whole line, case, bold and italics aside.
+// labelledLinks is the targets of body's links written with their text
+// apart, [[Start|Start]], unlike [[Start]], whose text is only its name.
+func labelledLinks(body string) map[string]bool {
+	out := map[string]bool{}
+	for _, pc := range split(body) {
+		if pc.kind == "link" && (strings.Contains(pc.text, "|") || strings.Contains(pc.text, "->") || strings.Contains(pc.text, "<-")) {
+			out[parseLink(pc.text).Target] = true
+		}
+	}
+	return out
+}
+
+// appEndMark is the end marker the apps' own engine has.
+var appEndMark = regexp.MustCompile(`(?i)^game_?over$`)
+
+// endMark reports whether line, as rendered, is one of s's EndMarks, or
+// the end marker the apps' own engine has (the words game over, written
+// as one word, with or without an underscore between): the whole line,
+// case, bold and italics aside.
 func (s *Story) endMark(line string) bool {
 	t := strings.TrimSpace(strings.Trim(strings.TrimSpace(line), "*_"))
+	if appEndMark.MatchString(t) {
+		return true
+	}
 	for _, m := range s.EndMarks {
 		if strings.EqualFold(t, m) {
 			return true

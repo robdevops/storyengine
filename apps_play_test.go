@@ -90,3 +90,45 @@ Bye.
 		t.Fatalf("reminder %q", p)
 	}
 }
+
+// TestRewindSpeaker: a rewind to a checkpoint restores _speaker as it was
+// on reaching it, so its reminder names the speaker of the line before.
+func TestRewindSpeaker(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "voices", `:: StoryCheckpoints
+[[Ask|Ask]]
+
+:: StorySpeakers
+alice: Alice
+bob: Bob
+
+:: StoryWaiting
+<<if _speaker is "bob">>[Bob is waiting]<<else>>[Someone is waiting]<<endif>>
+
+:: Start
+<<d bob>>Hi.<<endd>>
+[[Ask]]
+
+:: Ask
+[[Left|End]] | [[Right|End]]
+
+:: End
+Bye.
+`)
+	r.restart(nil)
+	r.story("voices", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	r.posts()
+	r.pick("1", aliceDM, alice)
+	r.clock.advance(time.Minute)
+	r.posts()
+	if got := words(r.story("rewind", aliceDM, alice, false)); !strings.HasPrefix(got, "⏪") {
+		t.Fatalf("/story rewind %q", got)
+	}
+	r.clock.advance(time.Minute)
+	r.ops()
+	q := r.askedAt(aliceDM)
+	if p, _ := r.until(q.Add(time.Hour)); !slices.Equal(p, []string{"_[Bob is waiting]_"}) {
+		t.Fatalf("reminder after the rewind %q", p)
+	}
+}
