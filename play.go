@@ -871,6 +871,13 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 		ch.Found[p.Story] = append(ch.Found[p.Story], p.Passage)
 	}
 	all := endingsOf(st)
+	// An ending only play reveals, like a passage whose links are all
+	// in branches, counts once found, while the story can still end there.
+	for _, e := range ch.Found[p.Story] {
+		if !slices.Contains(all, e) && st.MayEnd(e) {
+			all = append(all, e)
+		}
+	}
 	found := 0
 	for _, e := range ch.Found[p.Story] {
 		if slices.Contains(all, e) {
@@ -1746,8 +1753,13 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 	// The question's buttons show the choice made; in a group, a press
 	// also says who made it, as /pick's answer does.
 	s.chosenLocked(c.Chat, p, n)
-	if pressed && p.Group {
+	switch {
+	case pressed && p.Group:
 		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "{" + c.Sender + "} ➜ " + choice.Said()})
+	case pressed && choice.Reply != "" && fold(choice.Reply) != fold(choice.Text):
+		// In a DM, a button says only the choice's text: what the player
+		// says by it, its reply, is posted as theirs, as the app shows it.
+		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "➜ " + asReply(choice.Reply)})
 	}
 	if err := s.enterLocked(p, choice.Target); err != nil {
 		s.log.Printf("story %s stopped: %s", p.Story, errKind(err))

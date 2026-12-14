@@ -517,3 +517,254 @@ func TestCommentLines(t *testing.T) {
 		t.Errorf("lines %q", r.Lines)
 	}
 }
+
+// Tags StorySpeakers names are speakers: a line in one, or in one left
+// open by a line before, is shown after the speaker's name. Other tags
+// paired in the passage stay bold, and without StorySpeakers every tag
+// is.
+func TestSpeakerTags(t *testing.T) {
+	s := parse(t, `:: StorySpeakers
+alice: Alice
+Bob : Bobby
+nobody:
+
+:: Start
+<alice>Hi, Bob.</alice>
+<red>All quiet.</red>
+Plain words.
+<BOB>Two
+lines</BOB>
+After.
+<alice>Left open
+`)
+	r := render(t, s, "Start", Vars{})
+	want := []string{"**Alice:** Hi, Bob.", "**All quiet.**", "Plain words.", "**Bobby:** Two", "**Bobby:** lines", "After.", "**Alice:** Left open"}
+	if !slices.Equal(r.Lines, want) || !r.End {
+		t.Errorf("%q", r.Lines)
+	}
+	if s.Speakers["nobody"] != "" || len(s.Speakers) != 2 {
+		t.Errorf("speakers %q", s.Speakers)
+	}
+	plain := parse(t, ":: Start\n<alice>Hi, Bob.</alice>\n")
+	if r := render(t, plain, "Start", Vars{}); !slices.Equal(r.Lines, []string{"**Hi, Bob.**"}) {
+		t.Errorf("no speakers: %q", r.Lines)
+	}
+}
+
+// A line StoryEndMarker names is never shown: the story ends at its
+// passage, unless a link taken before it goes on, and a link after it is
+// not taken. A passage with no link before it is an ending.
+func TestEndMarker(t *testing.T) {
+	src := `:: StoryEndMarker
+THE END
+
+:: Start
+<<if $bonus is 1>>[[Epilogue]]<<else>>Bye, Bob.<<endif>>
+See you, Alice.
+<i>the end</i>
+[[Start]]
+
+:: Epilogue
+Years later.
+`
+	s := parse(t, src)
+	if r := render(t, s, "Start", Vars{}); !slices.Equal(r.Lines, []string{"Bye, Bob.", "See you, Alice."}) || !r.End {
+		t.Errorf("no bonus: %+v", r)
+	}
+	if r := render(t, s, "Start", Vars{"bonus": 1.0}); !slices.Equal(r.Lines, []string{"See you, Alice."}) || r.Next != "Epilogue" || r.End {
+		t.Errorf("bonus: %+v", r)
+	}
+	// Start ends only where its branch takes no link: playing shows that.
+	if e := s.Endings(); !slices.Equal(e, []string{"Epilogue"}) {
+		t.Errorf("endings %q", e)
+	}
+	last := parse(t, ":: StoryEndMarker\nTHE END\n\n:: Start\nBye.\nThe End\n[[Start]]\n")
+	if e := last.Endings(); !slices.Equal(e, []string{"Start"}) {
+		t.Errorf("a link after the marker: endings %q", e)
+	}
+	// Without StoryEndMarker, the line is a line.
+	s = parse(t, strings.SplitN(src, "\n\n", 2)[1])
+	if r := render(t, s, "Start", Vars{}); len(r.Lines) != 3 || r.Next != "Start" {
+		t.Errorf("no marker: %+v", r)
+	}
+}
+
+// A passage whose links are all in an <<if>> with no <<else>> ends the
+// story when none is taken, but isn't one of the endings found by
+// reading, as its conditions may never all be false.
+func TestEndingsInBranches(t *testing.T) {
+	s := parse(t, `:: Start
+[[Maybe]] | [[End]]
+
+:: Maybe
+<<if $a is 1>>[[Go on|End]] | [[Stay|End]]
+<<elseif $a is 2>>[[End]]
+<<endif>>
+
+:: End
+Bye.
+`)
+	if e := s.Endings(); !slices.Equal(e, []string{"End"}) {
+		t.Errorf("endings %q", e)
+	}
+	if r := render(t, s, "Maybe", Vars{}); !r.End {
+		t.Errorf("Maybe: %+v", r)
+	}
+}
+
+// A "[[" with no "]]" on its line is dropped, and what follows it on that
+// line; the checker says so.
+func TestBrokenLink(t *testing.T) {
+	s := parse(t, ":: Start\nReady, Alice?\n[[Yes|A]] | [[No^Not yet|B\nMore.\n\n:: A\nGo.\n\n:: B\nWait.\n")
+	r := render(t, s, "Start", Vars{})
+	if !slices.Equal(r.Lines, []string{"Ready, Alice?", "More."}) || r.Next != "A" {
+		t.Errorf("%+v", r)
+	}
+	if p := Check(s); !slices.ContainsFunc(p, func(x string) bool { return strings.Contains(x, `line 3 has a "[[" with no "]]"`) }) {
+		t.Errorf("problems %q", p)
+	}
+}
+
+// With StorySettings' "choices: joined", only links joined by "|" on one
+// line are a choice: a link alone goes straight on, the first one taken
+// winning.
+func TestJoinedChoices(t *testing.T) {
+	src := `:: StorySettings
+undo: off
+choices: joined
+
+:: Start
+<<if $a is 1>>[[Alice]]<<endif>>
+Who's there?
+[[Bob]]
+
+:: Ask
+Left or right?
+[[Go left|Alice]] | [[Go right^Right it is|Bob]]
+
+:: Jump
+[[Alice]]
+[[Go left|Alice]] | [[Go right|Bob]]
+
+:: Alice
+Hi.
+
+:: Bob
+Hey.
+`
+	s := parse(t, src)
+	if !s.Joined {
+		t.Fatal("not joined")
+	}
+	if r := render(t, s, "Start", Vars{"a": 1.0}); r.Next != "Alice" || r.Choices != nil || !slices.Equal(r.Lines, []string{"Who's there?"}) {
+		t.Errorf("a=1: %+v", r)
+	}
+	if r := render(t, s, "Start", Vars{}); r.Next != "Bob" || r.Choices != nil {
+		t.Errorf("a=0: %+v", r)
+	}
+	if r := render(t, s, "Ask", Vars{}); len(r.Choices) != 2 || r.Choices[1].Reply != "Right it is" || !slices.Equal(r.Lines, []string{"Left or right?"}) {
+		t.Errorf("joined: %+v", r)
+	}
+	if r := render(t, s, "Jump", Vars{}); r.Next != "Alice" || r.Choices != nil {
+		t.Errorf("a jump first: %+v", r)
+	}
+	// Without the setting, two plain links are a choice.
+	s = parse(t, strings.Replace(src, "choices: joined", "", 1))
+	if r := render(t, s, "Start", Vars{"a": 1.0}); len(r.Choices) != 2 || s.Joined {
+		t.Errorf("not joined: %+v", r)
+	}
+}
+
+// A link's text and reply show tags as a line does: <i> is italics, a
+// speaker's tag is dropped.
+func TestLinkTags(t *testing.T) {
+	s := parse(t, ":: StorySpeakers\nalice: Alice\n\n:: Start\n[[Nod^Nods <i>quietly</i> to Bob|A]] | [[<alice>Morning, Bob</alice>|A]]\n\n:: A\nBye.\n")
+	r := render(t, s, "Start", Vars{})
+	if len(r.Choices) != 2 || r.Choices[0].Reply != "Nods _quietly_ to Bob" || r.Choices[1].Text != "Morning, Bob" {
+		t.Errorf("%+v", r.Choices)
+	}
+}
+
+// A speaker's tag opened in a line names its speaker, over one left open
+// by a line before; with none opened, the open one does.
+func TestSpeakerOpenedWins(t *testing.T) {
+	s := parse(t, ":: StorySpeakers\nalice: Alice\nbob: Bob\n\n:: Start\n<alice>Hello\n<bob>Hi</bob> there\nAgain.\n")
+	r := render(t, s, "Start", Vars{})
+	if want := []string{"**Alice:** Hello", "**Bob:** Hi there", "**Alice:** Again."}; !slices.Equal(r.Lines, want) {
+		t.Errorf("%q", r.Lines)
+	}
+}
+
+// An end marker in a speaker's tag is one, when played as when the
+// endings are counted.
+func TestEndMarkerSpoken(t *testing.T) {
+	s := parse(t, ":: StorySpeakers\nalice: Alice\n\n:: StoryEndMarker\nFIN\n\n:: Start\n<alice>Bye, Bob.</alice>\n<alice>FIN</alice>\n")
+	r := render(t, s, "Start", Vars{})
+	if !slices.Equal(r.Lines, []string{"**Alice:** Bye, Bob."}) || !r.End {
+		t.Errorf("%+v", r)
+	}
+	if e := s.Endings(); !slices.Equal(e, []string{"Start"}) {
+		t.Errorf("endings %q", e)
+	}
+}
+
+// A link after an end marker is never taken: the checker says so, and a
+// passage only it leads to is one no path reaches.
+func TestLinkAfterEndMarker(t *testing.T) {
+	s := parse(t, ":: StoryEndMarker\nFIN\n\n:: Start\nBye, Bob.\nFIN\n[[Later]]\n\n:: Later\nAlice waits.\n")
+	p := Check(s)
+	has := func(sub string) bool {
+		return slices.ContainsFunc(p, func(x string) bool { return strings.Contains(x, sub) })
+	}
+	if !has("a link after the end marker") || !has(`"Later": no path`) {
+		t.Errorf("problems %q", p)
+	}
+	if e := s.Endings(); !slices.Equal(e, []string{"Start"}) {
+		t.Errorf("endings %q", e)
+	}
+}
+
+// MayEnd: an ending, or a passage whose links are all in branches; not
+// one with a link outside them. A <<choice>> with no link is no link.
+func TestMayEnd(t *testing.T) {
+	s := parse(t, ":: Start\n<<if $a is 1>>[[B]]<<endif>>\n\n:: B\n[[C]]\n\n:: C\n<<choice>>Bye.\n")
+	for name, want := range map[string]bool{"Start": true, "B": false, "C": true, "Nowhere": false} {
+		if got := s.MayEnd(name); got != want {
+			t.Errorf("MayEnd(%s) = %v", name, got)
+		}
+	}
+	if e := s.Endings(); !slices.Equal(e, []string{"C"}) {
+		t.Errorf("endings %q", e)
+	}
+}
+
+// A speaker closed in a line is no longer open after it.
+func TestSpeakerClosed(t *testing.T) {
+	s := parse(t, ":: StorySpeakers\nalice: Alice\nbob: Bob\n\n:: Start\n<alice>Hello\nyou</alice> <bob>Hi</bob>\nAgain.\n")
+	r := render(t, s, "Start", Vars{})
+	if want := []string{"**Alice:** Hello", "**Bob:** you Hi", "Again."}; !slices.Equal(r.Lines, want) {
+		t.Errorf("%q", r.Lines)
+	}
+}
+
+// A "[[" inside a link is a broken link before it: the link starts at
+// the last "[[", and the checker reports the other.
+func TestDoubledLinkStart(t *testing.T) {
+	s := parse(t, ":: Start\n[[[[Go|A]] | [[Stay|B]]\n\n:: Two\n[[Hi [[Wave|A]]\n[[Start]]\n\n:: A\nGo.\n\n:: B\nWait.\n")
+	r := render(t, s, "Start", Vars{})
+	if len(r.Choices) != 2 || r.Choices[0].Text != "Go" || r.Choices[1].Text != "Stay" || len(r.Lines) != 0 {
+		t.Errorf("%+v", r)
+	}
+	if r := render(t, s, "Two", Vars{}); len(r.Choices) != 2 || r.Choices[0].Text != "Wave" || len(r.Lines) != 0 {
+		t.Errorf("two: %+v", r)
+	}
+	n := 0
+	for _, x := range Check(s) {
+		if strings.Contains(x, `has a "[[" with no "]]"`) {
+			n++
+		}
+	}
+	if n != 2 {
+		t.Errorf("problems %q", Check(s))
+	}
+}

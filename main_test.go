@@ -1845,3 +1845,69 @@ func TestStyled(t *testing.T) {
 		t.Errorf("plain %q", got)
 	}
 }
+
+// TestAppRules plays a story whose add-on names speakers and an end
+// marker and joins its choices: a speaker's lines carry the name, a
+// choice's reply is posted on a press in a DM, a lone link goes straight
+// on, and the marker ends the story without being posted.
+func TestAppRules(t *testing.T) {
+	r := newRig(t, nil)
+	stories := filepath.Join(r.dir, "stories")
+	writeStory(t, stories, "app", `:: Start
+<alice>Bob, are you there?</alice>
+[[Yes^Loud and <i>clear</i>, Alice|Yard]] | [[No|Yard]]
+
+:: Yard
+<<if $x is 0>>[[Gate]]<<endif>>
+[[Yard]]
+
+:: Gate
+<bob>I'm at the gate.</bob>
+fin
+`)
+	if err := os.WriteFile(filepath.Join(stories, "app.add.twee"), []byte(":: StorySpeakers\nalice: Alice\nbob: Bob\n\n:: StoryEndMarker\nFIN\n\n:: StorySettings\nchoices: joined\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.restart(nil)
+	r.story("app", aliceDM, alice, true)
+	r.clock.advance(time.Minute)
+	ops := r.ops()
+	if len(ops) != 1 || ops[0].Text != "**Alice:** Bob, are you there?" || len(ops[0].Buttons) != 2 || ops[0].Buttons[0][0].Label != "Yes" {
+		t.Fatalf("question %+v", ops)
+	}
+	if got := r.press("c.1.1.1", aliceDM, alice); got != "" {
+		t.Fatalf("press %q", got)
+	}
+	if ops := r.ops(); len(ops) != 2 || ops[0].Op != "buttons" || ops[1].Text != "➜ Loud and _clear_, Alice" {
+		t.Fatalf("after the press %+v", ops)
+	}
+	r.clock.advance(time.Minute)
+	posts := r.posts()
+	if len(posts) != 2 || posts[0] != "**Bob:** I'm at the gate." || !strings.HasPrefix(posts[1], "— The End —\n1 of 1 endings found.") {
+		t.Fatalf("the end %q", posts)
+	}
+}
+
+// TestEndingFoundInPlay: a passage whose links are all in branches, which
+// ends the story only where none is taken, counts once a chat ends there.
+func TestEndingFoundInPlay(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "branch", ":: Start\nHi, Alice.\n<<if $met is 1>>[[Bob]]<<endif>>\n\n:: Bob\nHi, Bob.\n")
+	r.restart(nil)
+	r.story("branch", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	posts := r.posts()
+	if len(posts) != 2 || posts[0] != "Hi, Alice." || !strings.HasPrefix(posts[1], "— The End —\n1 of 2 endings found.") {
+		t.Fatalf("posts %q", posts)
+	}
+	// A newer story gives Start a link: the ending found there no longer
+	// counts.
+	writeStory(t, filepath.Join(r.dir, "stories"), "branch", ":: Start\nHi, Alice.\n[[Bob]]\n\n:: Bob\nHi, Bob.\n")
+	r.restart(nil)
+	r.story("branch", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	posts = r.posts()
+	if len(posts) != 3 || !strings.HasPrefix(posts[2], "— The End —\n1 of 1 endings found.") {
+		t.Fatalf("newer story %q", posts)
+	}
+}

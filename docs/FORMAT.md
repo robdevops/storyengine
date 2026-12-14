@@ -76,6 +76,31 @@ It caught! The lights are coming back on.
   last passage. "— The End: Rescued —" is posted for a named one. A
   passage with no links is still an ending too. `storyengine check`
   doesn't report a passage only listed endings lead to as unreachable.
+- **`StorySpeakers`:** the tags that mark who speaks, a line each, the
+  tag's name, `:` and the speaker's name:
+
+  ```
+  :: StorySpeakers
+  alice: Alice
+  bob: Bob
+  ```
+
+  A line in `<alice>…</alice>` is then shown after the speaker's name,
+  in bold: `**Alice:** line`. A tag open at the end of a line, or never
+  closed, goes on to the lines after it; a speaker's tag opened in a
+  line names that line's speaker over one left open before it. Tags it
+  doesn't name are shown as below.
+- **`StoryEndMarker`:** words, a line each, that mark an ending where
+  a line of a passage is one of them alone, case aside, like
+  `THE END`. The line is never posted, and the story ends at its
+  passage, unless a link before it in the passage is taken, which goes
+  on as usual; a link after it is not taken, and `check` reports it. A
+  marker in a tag, `<alice>THE END</alice>`, is one too.
+- **`StorySettings`:** `choices: joined` makes only links joined by
+  `|` on one line, like `[[Yes|A]] | [[No|B]]`, a choice, as some
+  apps read Twee: any other link goes straight on, the first one taken
+  winning, even where other links follow it. Other settings in it are
+  ignored.
 - **A name defined twice:** the later passage replaces the earlier, as
   in Tweego. The checker says so.
 
@@ -86,11 +111,16 @@ with its length, the time to read it, or, if the line before it is
 longer, the time to read that one.
 
 An HTML-like tag pair, such as `<green>…</green>`, marks text shown
-another way: it becomes bold, `**…**`. A line wholly in square
-brackets, such as `[signal lost]` but not `[Alice] and [Bob]`, is shown
-in italics. `<br>` (or `<br/>`) starts a new line, `<hr>` is dropped,
-and a tag that isn't closed in the passage, such as `<Bob>`, is shown
-as written.
+another way: it becomes bold, `**…**`, unless `StorySpeakers` names it
+as a speaker's. A line wholly in square brackets, like `[signal
+lost]` but not `[Alice] and [Bob]`, is shown in italics. `<br>` (or
+`<br/>`) starts a new line, `<hr>` is dropped, and a tag that isn't
+closed in the passage, like `<Bob>`, is shown as written. A `[[` with
+no `]]` on its line, a link broken by a typo, is left out with the text
+after it on that line; a macro after it still runs. So is a second `[[`
+before a link's own, as in `[[[[Go|A]]`: the link starts at the last
+one. A link's text and
+its reply show tags the same way.
 
 ## Links: what happens next
 
@@ -99,7 +129,7 @@ as written.
 | `[[Target]]` or `[[text\|Target]]` | goes straight on to Target |
 | `[[delay 2h\|Target]]` | waits 2 hours, for real, then goes on |
 | `<<choice [[text\|Target]]>>`, two or more | the reader picks one; a `\|` between or after them is ignored |
-| two or more plain links | also a choice |
+| two or more plain links | also a choice, unless `StorySettings` has `choices: joined` |
 | no link | the story ends here |
 
 - **Delays:** written like `30s`, `15m`, `2h`, `1h30m`, `1.5h` or `1d`,
@@ -107,9 +137,19 @@ as written.
   `delay` and a length: `[[Delay the launch|Target]]` is an ordinary
   link, and `storyengine check` notes it.
 - **Link forms:** `[[text->Target]]` and `[[Target<-text]]` work too.
+- **Replies:** in `[[Yes^Loud and clear, Bob|Target]]`, the text after
+  `^` is what the player says by the choice, its button showing `Yes`;
+  a delay's, `[[delay 2h^Bob is out|Target]]`, is its busy line, posted
+  in brackets as the delay starts.
 - **Endings:** a passage with no links, or one `StoryEndings` lists, is
-  an ending. The story posts "— The End —" (with its name, if it has
-  one) and how many of its endings the chat has found.
+  an ending; so is one with no link before an end marker
+  (`StoryEndMarker`). One whose links are all in branches, as in an
+  `<<if>>` with no `<<else>>`, ends the story where none is taken; it
+  counts as an ending for a chat once it has ended there, so the total in
+  "N of M endings found" can grow as a chat finds one. It stops counting
+  if a newer version of the story gives it a link outside a branch. The story
+  posts "— The End —" (with its name, if it has one) and how many of its
+  endings the chat has found.
 - **A stray `>>`** just after a link, as in `[[text|Target]]>>`, is left
   out, and `storyengine check` warns of it.
 
@@ -163,9 +203,10 @@ To add to a story without changing its file, put a file beside it with
 the same name ending `.add.twee`: `mystory.add.twee` for `mystory.twee`,
 `mystory.tw` or `mystory.txt`. Its passages are added to the story when
 it loads, and replace any of the same name, such as `StoryEndings`,
-`StoryBusy` or `StoryCheckpoints` for a story that has none, or a fixed
-passage. A `StoryTitle` in it is the title. It is not a story of its
-own, and `storyengine check` checks it with its story.
+`StoryBusy`, `StoryCheckpoints`, `StorySpeakers`, `StoryEndMarker` or
+`StorySettings` for a story that has none, or a fixed passage. A
+`StoryTitle` in it is the title. It is not a story of its own, and
+`storyengine check` checks it with its story.
 
 ## Stories in the waypoints/categories JSON format
 
@@ -337,6 +378,8 @@ It reports:
 - a second `<<else>>`, or an `<<elseif>>` after `<<else>>`, in one
   `<<if>>`, which are never taken;
 - a `<<` with no `>>` on its line: a macro must be on one line;
+- a `[[` with no `]]` on its line: a link must be on one line;
+- a link after an end marker, which is never taken;
 - a passage whose one link leads straight back to it;
 - a stray `>>` after a link;
 - a link starting `delay` that isn't a delay, and bad conditions;

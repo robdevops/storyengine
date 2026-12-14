@@ -61,7 +61,9 @@ root-owned files there too, so run that `chown` afterwards.
 - **Styles:** a line wholly in square brackets, such as "[signal
   lost]", busy lines included, is posted in italics (`_[signal lost]_`);
   a tag pair such as `<green>…</green>` becomes bold (`**…**`). The
-  model reading a typed answer gets the lines without that bold.
+  model reading a typed answer gets the lines without that bold. A line
+  in a speaker's tag, one `StorySpeakers` names, starts with the name in
+  bold (`**Alice:** line`), and the model gets it as "Alice: line".
 - **Notifications:** every post is silent (`silent` on the post op, where
   the network can: Telegram, Discord), except the first after a wait
   ends, a line, a question or an ending, and reminders of a question,
@@ -103,7 +105,9 @@ root-owned files there too, so run that `chown` afterwards.
   there may choose, first come. A press shows who chose:
   "Alice ➜ Go left".
 - **Endings:** at an ending, the chat is told how many of the story's
-  endings it has found: only those a player can reach count.
+  endings it has found: only those a player can reach count, and any
+  other passage the chat has ended at, like one whose links are all
+  in branches, while it still can end the story (docs/FORMAT.md).
 - **Rewinding:** each ending offers 🔄 Restart and a ⏪ for each
   checkpoint the playthrough reached, in the story's order, so reaching
   Day 3 offers Restart, Day 2 and Day 3: as buttons, at most 5 to a row
@@ -245,7 +249,9 @@ answers come to it rather than the bot's model.
   - Where the question has buttons, the one picked shows "✓ Go left".
     Elsewhere, in a DM, nothing is posted: the player's own message
     stands for what they said, so the story's voices stay the story's;
-    `/pick` answers nothing either. In a group the pick is said, with
+    `/pick` answers nothing either. A press in a DM of a choice whose
+    reply (`[[Yes^Loud and clear|Next]]`) differs from its text posts the
+    reply, as the player's: "➜ _Loud and clear_". In a group the pick is said, with
     who made it: "{Alice} ➜ Go left". One model request per chat runs at
     a time.
 - **No choice open:** no answer: the other side is busy, so the message

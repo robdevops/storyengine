@@ -61,7 +61,8 @@ var macroOrLink = regexp.MustCompile(`<<(.*?)>>|\[\[(.*?)\]\]|\x02([^\x03]*)\x03
 // split cuts body into pieces. A <<choice [[…]]>> macro keeps its link
 // inside it. A ">>" just after a plain link, a typo for the end of a
 // <<choice>>, is dropped, and the text after it marked stray; so is a
-// "<<choice" just before a link whose ">>" is missing.
+// "<<choice" just before a link whose ">>" is missing. A link starts at
+// the last "[[" before its "]]".
 func split(body string) []piece {
 	var out []piece
 	text := func(t string, beforeLink bool) {
@@ -85,7 +86,14 @@ func split(body string) []piece {
 		case m[2] >= 0:
 			out = append(out, piece{kind: "macro", text: body[m[2]:m[3]]})
 		case m[4] >= 0:
-			out = append(out, piece{kind: "link", text: body[m[4]:m[5]]})
+			// A "[[" in a link, "[[[[Go|A]]", is a broken link before it:
+			// the link starts at the last one.
+			inside := body[m[4]:m[5]]
+			if i := strings.LastIndex(inside, "[["); i >= 0 {
+				out = append(out, piece{kind: "text", text: "[[" + inside[:i]})
+				inside = inside[i+2:]
+			}
+			out = append(out, piece{kind: "link", text: inside})
 		default:
 			out = append(out, piece{kind: "verbatim", text: body[m[6]:m[7]]})
 		}
@@ -283,9 +291,11 @@ func pairedTags(body string) map[string]bool {
 
 // tags shows the tags in text: <br> is a line break, <hr> nothing, <i>
 // or <em> paired in the passage italics, "_", as an app's HTML text shows
-// them, any other tag paired in the passage bold, "**" (a speaker's
-// <alice>…</alice>, say), and any other is left as written: <Bob>.
-func tags(text string, paired map[string]bool) string {
+// them, a speaker's tag, one in speakers, a mark for flush to find (see
+// speakerMarks), any other tag paired in the passage bold, "**" (a
+// colour's <red>…</red>, say), and any other is left as written:
+// <Bob>.
+func tags(text string, paired map[string]bool, speakers map[string]string) string {
 	return htmlTag.ReplaceAllStringFunc(text, func(t string) string {
 		m := htmlTag.FindStringSubmatch(t)
 		switch name := strings.ToLower(m[2]); {
@@ -293,6 +303,10 @@ func tags(text string, paired map[string]bool) string {
 			return "\n"
 		case name == "hr":
 			return ""
+		case speakers[name] != "" && m[1] == "":
+			return speakerOpen + name + speakerEnd
+		case speakers[name] != "":
+			return speakerClose + name + speakerEnd
 		case paired[name] && (name == "i" || name == "em"):
 			return "_"
 		case paired[name]:
@@ -300,6 +314,50 @@ func tags(text string, paired map[string]bool) string {
 		}
 		return t
 	})
+}
+
+// speakerOpen and speakerClose, then the tag's name and speakerEnd, mark
+// where a speaker's tag opens and closes in a line being rendered:
+// control characters no Twee text has (see verbatimMarks).
+const (
+	speakerOpen  = "\x04"
+	speakerClose = "\x05"
+	speakerEnd   = "\x06"
+)
+
+// speakerMark finds a speaker's mark.
+var speakerMark = regexp.MustCompile("([\x04\x05])([^\x06]*)\x06")
+
+// spoken is line as shown, its speaker's marks taken out: after the
+// speaker's name, "**Alice:** line", if it is in a speaker's tag, the
+// first opened in it, else open, the one left open by the lines before
+// it; and the speaker open after it.
+func spoken(line, open string, speakers map[string]string) (string, string) {
+	who, carried, before := "", open, open
+	line = speakerMark.ReplaceAllStringFunc(line, func(m string) string {
+		name := m[1 : len(m)-1]
+		if m[0] == speakerOpen[0] {
+			if who == "" {
+				who = name
+			}
+			open = name
+		} else {
+			if before == name {
+				before = ""
+			}
+			if open == name { // back to the one open before the line, if still open
+				open = before
+			}
+		}
+		return ""
+	})
+	if who == "" {
+		who = carried
+	}
+	if t := strings.TrimSpace(line); who != "" && t != "" {
+		line = "**" + speakers[who] + ":** " + t
+	}
+	return line, open
 }
 
 // Error is a malformed passage met while rendering. Its text names the
@@ -340,19 +398,68 @@ func (s *Story) render(p *Passage, v Vars, seen Visits) (Result, error) {
 	stack := []frame{{outer: true, on: true}}
 	silent := 0
 	active := func() bool { return stack[len(stack)-1].on }
+	open := ""           // the speaker whose tag is open, from a line before
+	marked := -1         // the links taken before an end marker, once one is met
+	cut := false         // after a "[[" with no "]]": the line's text is dropped till it ends
+	var groups []int     // each link's group: links joined by "|" on one line share one
+	var between []string // the text since the last link taken
+	// shown is l with its text and reply as shown: tags too, a speaker's
+	// dropped, as a passage's lines show them.
+	shown := func(l Link) Link {
+		show := func(t string) string {
+			t = speakerMark.ReplaceAllString(tags(t, paired, s.Speakers), "")
+			return strings.TrimSpace(strings.ReplaceAll(t, "\n", " ")) // a <br> too
+		}
+		l.Text, l.Reply = show(l.Text), show(l.Reply)
+		return l
+	}
 	flush := func() {
-		if t := strings.TrimRight(strings.TrimSpace(line.String()), "| \t"); t != "" { // a "|" between or after choices is no text
-			r.Lines = append(r.Lines, t)
+		bare := speakerMark.ReplaceAllString(line.String(), "") // an end marker is one before a speaker's name is added
+		t, after := spoken(line.String(), open, s.Speakers)
+		open = after
+		if t = strings.TrimRight(strings.TrimSpace(t), "| \t"); t != "" { // a "|" between or after choices is no text
+			if s.endMark(bare) {
+				if marked < 0 {
+					marked = len(links)
+				}
+			} else {
+				r.Lines = append(r.Lines, t)
+			}
 		}
 		line.Reset()
 	}
 	for _, pc := range split(p.Body) {
+		if (pc.kind == "text" || pc.kind == "verbatim") && active() {
+			between = append(between, pc.text)
+		}
 		switch pc.kind {
 		case "text":
+			// A "[[" with no "]]" on its line, a link broken by a typo,
+			// is left out with the rest of its line.
+			text := pc.text
+			if cut {
+				i := strings.IndexByte(text, '\n')
+				if i < 0 {
+					continue
+				}
+				text, cut = text[i:], false
+			}
+			for {
+				i := strings.Index(text, "[[")
+				if i < 0 {
+					break
+				}
+				j := strings.IndexByte(text[i:], '\n')
+				if j < 0 {
+					text, cut = text[:i], true
+					break
+				}
+				text = text[:i] + text[i+j:]
+			}
 			if !active() || silent > 0 {
 				continue
 			}
-			text := tags(pc.text, paired)
+			text = tags(text, paired, s.Speakers)
 			text = varInText.ReplaceAllStringFunc(text, func(m string) string {
 				if x, ok := v[m[1:]]; ok {
 					return Format(x)
@@ -371,7 +478,13 @@ func (s *Story) render(p *Passage, v Vars, seen Visits) (Result, error) {
 			}
 		case "link":
 			if active() {
-				links = append(links, chosen(parseLink(pc.text)))
+				g := len(links)
+				if t := strings.Join(between, ""); g > 0 && strings.Contains(t, "|") && strings.Trim(t, " \t|") == "" {
+					g = groups[g-1] // joined to the link before
+				}
+				links = append(links, shown(chosen(parseLink(pc.text))))
+				groups = append(groups, g)
+				between = between[:0]
 			}
 		case "macro":
 			name, rest := macroName(pc.text)
@@ -440,22 +553,37 @@ func (s *Story) render(p *Passage, v Vars, seen Visits) (Result, error) {
 				}
 				for _, m := range macroOrLink.FindAllStringSubmatch(rest, -1) {
 					if m[2] != "" {
-						l := chosen(parseLink(m[2]))
+						l := shown(chosen(parseLink(m[2])))
 						l.Choice = true
 						links = append(links, l)
+						groups = append(groups, len(groups))
 					}
 				}
 			}
 			// Other macros are left out: they show nothing here.
 		}
 	}
-	flush() // an <<if>> with no <<endif>> ends with the passage, as an app reads it; the checker reports it
+	flush()          // an <<if>> with no <<endif>> ends with the passage, as an app reads it; the checker reports it
+	if marked >= 0 { // an end marker: the links after it aren't taken
+		links, groups = links[:marked], groups[:marked]
+	}
 	var choices, plain []Link
 	for _, l := range links {
 		if l.Choice {
 			choices = append(choices, l)
 		} else {
 			plain = append(plain, l)
+		}
+	}
+	if s.Joined && len(choices) == 0 && len(links) > 0 {
+		// Only links joined on one line are a choice: the first link
+		// taken, or the first joined ones, win.
+		n := 1
+		for n < len(links) && groups[n] == groups[0] {
+			n++
+		}
+		if plain = links[:1]; n > 1 {
+			choices = links[:n]
 		}
 	}
 	if len(choices) > 0 {

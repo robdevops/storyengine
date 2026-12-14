@@ -32,7 +32,19 @@ type Story struct {
 	Checkpoints []Link
 	// Ends are the passages StoryEndings lists: the story ends at each,
 	// whatever links it has, and its link's text, if any, names it.
-	Ends     []Link
+	Ends []Link
+	// Speakers are the tags StorySpeakers names, by lowercase tag, and
+	// the name each line in one is shown after: <alice>…</alice> is
+	// "**Alice:** …".
+	Speakers map[string]string
+	// EndMarks are StoryEndMarker's lines: a line that is one, case
+	// aside, is never shown, and the story ends at its passage, unless a
+	// link before it is taken.
+	EndMarks []string
+	// Joined is StorySettings' "choices: joined": only links joined by
+	// "|" on one line, or <<choice>> links, are a choice; any other link
+	// goes straight on, the first one taken winning.
+	Joined   bool
 	Passages map[string]*Passage // by name
 	Order    []string            // the passages' names in the file's order
 	Twice    []string            // names defined more than once: the last definition is kept
@@ -56,7 +68,7 @@ var special = map[string]bool{
 	"StoryTitle": true, "StoryAuthor": true, "StorySubtitle": true, "StoryIncludes": true,
 	"StoryInit": true, "StoryMenu": true, "StorySettings": true, "StoryData": true,
 	"StoryBusy": true, "StoryWaiting": true, "StoryCheckpoints": true, "StoryEndings": true,
-	"StorySpeakers": true,
+	"StorySpeakers": true, "StoryEndMarker": true,
 }
 
 // maxPassages and maxBody bound what a story may hold, so a bad file
@@ -130,7 +142,43 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 			}
 		}
 	}
+	if sp := s.Passages["StorySpeakers"]; sp != nil {
+		for line := range strings.SplitSeq(sp.Body, "\n") {
+			if tag, name, ok := strings.Cut(line, ":"); ok && strings.TrimSpace(tag) != "" && strings.TrimSpace(name) != "" {
+				if s.Speakers == nil {
+					s.Speakers = map[string]string{}
+				}
+				s.Speakers[strings.ToLower(strings.TrimSpace(tag))] = strings.TrimSpace(name)
+			}
+		}
+	}
+	if em := s.Passages["StoryEndMarker"]; em != nil {
+		for line := range strings.SplitSeq(em.Body, "\n") {
+			if t := strings.TrimSpace(line); t != "" && !slices.Contains(s.EndMarks, t) {
+				s.EndMarks = append(s.EndMarks, t)
+			}
+		}
+	}
+	if ss := s.Passages["StorySettings"]; ss != nil {
+		for line := range strings.SplitSeq(ss.Body, "\n") {
+			if k, v, ok := strings.Cut(line, ":"); ok && strings.EqualFold(strings.TrimSpace(k), "choices") {
+				s.Joined = strings.EqualFold(strings.TrimSpace(v), "joined")
+			}
+		}
+	}
 	return s, nil
+}
+
+// endMark reports whether line, as rendered, is one of s's EndMarks: the
+// whole line, case, bold and italics aside.
+func (s *Story) endMark(line string) bool {
+	t := strings.TrimSpace(strings.Trim(strings.TrimSpace(line), "*_"))
+	for _, m := range s.EndMarks {
+		if strings.EqualFold(t, m) {
+			return true
+		}
+	}
+	return false
 }
 
 // AddFile is how an add-on file's passages are marked, for messages.
@@ -236,7 +284,7 @@ func (s *Story) Reachable() map[string]bool {
 		if _, end := s.Ending(name); p == nil || end {
 			continue
 		}
-		for _, l := range scanLinks(p.Body) {
+		for _, l := range s.links(p.Body) {
 			if !seen[l.Target] {
 				seen[l.Target] = true
 				todo = append(todo, l.Target)
@@ -258,7 +306,10 @@ func passageName(h string) string {
 
 // Endings is the passages that end the story that a player can reach:
 // those StoryEndings lists, and those with no link, as written,
-// whatever a branch would take. Special passages are left out.
+// whatever a branch would take, or none before an end marker
+// (StoryEndMarker). Special passages are left out. A passage whose links
+// are all in branches can end the story too, when none is taken, but
+// only playing it shows whether it does; the play counts it once found.
 func (s *Story) Endings() []string {
 	var out []string
 	reach := s.Reachable()
@@ -266,11 +317,85 @@ func (s *Story) Endings() []string {
 		if special[name] || !reach[name] {
 			continue
 		}
-		if _, end := s.Ending(name); end || len(scanLinks(s.Passages[name].Body)) == 0 {
+		if _, end := s.Ending(name); end || s.ends(s.Passages[name].Body) {
 			out = append(out, name)
 		}
 	}
 	return out
+}
+
+// ends reports whether body, as written, has no link before an end
+// marker, or none at all.
+func (s *Story) ends(body string) bool {
+	return len(s.links(body)) == 0
+}
+
+// MayEnd reports whether the story can end at the passage name: one
+// Endings counts, or one whose links before an end marker are all in an
+// <<if>>'s branches, which only playing shows. A play counts an ending
+// it reached only while MayEnd holds, so one a newer story gave a link
+// no longer counts.
+func (s *Story) MayEnd(name string) bool {
+	p := s.Passages[name]
+	if p == nil || special[name] {
+		return false
+	}
+	if _, end := s.Ending(name); end {
+		return true
+	}
+	depth := 0
+	for _, pc := range s.upToMark(p.Body) {
+		switch pc.kind {
+		case "link":
+			if depth == 0 {
+				return false
+			}
+		case "macro":
+			switch name, rest := macroName(pc.text); name {
+			case "if":
+				depth++
+			case "endif":
+				depth = max(depth-1, 0)
+			case "choice":
+				if depth == 0 && len(scanLinks("<<"+rest+">>")) > 0 {
+					return false
+				}
+			}
+		}
+	}
+	return true
+}
+
+// links is every link in body that play may take, whatever branch it is
+// in: those before an end marker (StoryEndMarker), if it has one.
+func (s *Story) links(body string) []Link {
+	var b strings.Builder
+	for _, pc := range s.upToMark(body) {
+		switch pc.kind {
+		case "link":
+			b.WriteString("[[" + pc.text + "]]")
+		case "macro":
+			if name, _ := macroName(pc.text); name == "choice" {
+				b.WriteString("<<" + pc.text + ">>")
+			}
+		}
+	}
+	return scanLinks(b.String())
+}
+
+// upToMark is body's pieces up to its first end marker, a line that is
+// one as written, tags aside; all of them if it has none.
+func (s *Story) upToMark(body string) []piece {
+	pcs := split(body)
+	if len(s.EndMarks) == 0 {
+		return pcs
+	}
+	for i, pc := range pcs {
+		if pc.kind == "text" && slices.ContainsFunc(strings.Split(htmlTag.ReplaceAllString(pc.text, ""), "\n"), s.endMark) {
+			return pcs[:i]
+		}
+	}
+	return pcs
 }
 
 // Bracketed reports whether t is wholly in square brackets: the one it

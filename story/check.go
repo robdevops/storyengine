@@ -10,9 +10,10 @@ import (
 // Check is what's wrong with s, each problem one line, in the file's
 // order; none means the story plays. It reports links to passages that
 // don't exist, passages no path reaches, unbalanced <<if>> and
-// <<silently>>, a second <<else>>, macros split across lines, bad delays
-// and expressions, passages that loop to themselves, variables read but
-// never set, and, first, what a converted story skipped.
+// <<silently>>, a second <<else>>, macros and links split across lines,
+// links after an end marker, bad delays and expressions, passages that
+// loop to themselves, variables read but never set, and, first, what a
+// converted story skipped.
 func Check(s *Story) []string {
 	out := slices.Clone(s.Skipped)
 	for _, name := range s.Twice {
@@ -38,6 +39,10 @@ func Check(s *Story) []string {
 			for _, pc := range split(line) { // as played: a "<<choice" just before its link is dropped
 				if pc.kind == "text" && strings.Contains(pc.text, "<<") {
 					out = append(out, fmt.Sprintf("%s: line %d has a \"<<\" with no \">>\": a macro must be on one line, else it is shown as text", where(p), p.Line+1+i))
+					break
+				}
+				if pc.kind == "text" && strings.Contains(pc.text, "[[") {
+					out = append(out, fmt.Sprintf("%s: line %d has a \"[[\" with no \"]]\": a link must be on one line; its text to the line's end is left out", where(p), p.Line+1+i))
 					break
 				}
 			}
@@ -127,6 +132,9 @@ func Check(s *Story) []string {
 		if silent > 0 {
 			out = append(out, fmt.Sprintf("%s: a <<silently>> with no <<endsilently>>", where(p)))
 		}
+		if len(s.links(p.Body)) < len(scanLinks(p.Body)) {
+			out = append(out, fmt.Sprintf("%s: a link after the end marker, which is never taken", where(p)))
+		}
 		if loopsToItself(s, p) {
 			out = append(out, fmt.Sprintf("%s: its one link leads straight back to it, so it would loop forever", where(p)))
 		}
@@ -212,7 +220,7 @@ func unreachable(s *Story) []string {
 		if p == nil {
 			continue
 		}
-		for _, l := range scanLinks(p.Body) {
+		for _, l := range s.links(p.Body) {
 			if !seen[l.Target] {
 				seen[l.Target] = true
 				todo = append(todo, l.Target)
