@@ -220,13 +220,26 @@ game's:
   background (a 9-patch drawn by its stretch areas) and, for buttons,
   the pictures of its selector's states, with the pictures beside them
   (`layout_weight`, mirrored by `scaleX`; as on Android, a button's
-  padding is inside its share of the row).
+  padding is inside its share of the row). Pictures stacked above or
+  below a row of buttons in its layout (an `ImageView`'s `src`, not
+  `gone`) are drawn there as rules, at their view's size (the picture's
+  for `wrap_content`), placed by its `scaleType`, and scroll with the
+  story; the margins of the part holding the buttons are kept. Lines
+  are spaced by the font's ascent and descent, as on Android (no line
+  gap).
 - **Choices** are a row of their buttons in the story. Once one is
   picked, the row stays, drawn with the selector the code sets after a
   pick: the chosen button selected, the others not. If the app shows
   only the choice made (a single-button row), that is drawn instead.
-  Tap a past choice to go back to it, as before. Choices missing from
-  the loaded files are reported, as without the look.
+  As in these apps, past choices are locked until the story first
+  reaches an ending: their buttons still look pressed when tapped, but
+  do nothing (a choice made is disabled; a tooltip says why). From then
+  on, kept with the progress (through reloads, rewinds, restarts and
+  language changes), tapping one plays the tap sound and asks `dialog_rewind_time` (`dialog_no`,
+  `dialog_yes`) before going back to it; a picture laid over the
+  choice-made row and hidden in its layout (in a `FrameLayout` with the
+  button) is shown on it then. Choices missing from the loaded files
+  are reported, as without the look.
 - **Colours and font.** The adapter's colours are the ones its code makes
   from constants (`Color.rgb`): the one after a check for `[` or `]` for
   lines in brackets (centred), the one after a closing tag for lines
@@ -252,8 +265,8 @@ game's:
   keeps its rules another way gets the player's own rules. The header's
   lights and the app's notifications are not read.
 - The app's look: only from a package (not from a folder of extracted
-  files). Lights, separators, corner icons and other decorations outside
-  the story list and its rows are not drawn, nor the app's own menu
+  files). Lights, corner icons and other decorations outside the story
+  list and its rows are not drawn, nor the app's own menu
   panel (its button opens the player's menu); a choice made is drawn in
   the story's colour. The app's code is read up to a fixed number of
   instructions; a look whose adapter lies beyond them has no font or

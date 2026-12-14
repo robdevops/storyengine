@@ -172,15 +172,19 @@ body.skin #dock:empty { display: none; }
 .sk-frame::before, [class*="ski-"]::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; box-sizing: border-box; }
 .sk-frame::before { z-index: 0; }
 .sk-text, .sk-btn { position: relative; isolation: isolate; }
-.sk-text { display: flex; line-height: normal; overflow-wrap: anywhere; }
+.sk-text { display: flex; line-height: var(--sk-lh, normal); overflow-wrap: anywhere; }
 .sk-text .sk-t { min-width: 0; }
 .sk-text.bold { font-weight: 700; }
 .sk-row { display: flex; align-items: stretch; }
 .sk-rail { background: center / contain no-repeat; }
+.sk-stack { display: flex; flex-direction: column; }
+.sk-stack > .sk-row { flex: 1 1 auto; position: relative; }
+.sk-rule { flex: none; background: center / 100% 100% no-repeat; }
+.sk-badge { position: absolute; z-index: 1; pointer-events: none; }
 .sk-rail.flip { transform: scaleX(-1); }
 .sk-btn { display: flex; align-items: center; justify-content: center; text-align: center; border: 0; background: none; cursor: pointer; min-width: 0;
-  padding: 0; font: inherit; line-height: 1.2; overflow-wrap: anywhere; -webkit-tap-highlight-color: transparent; }
-.sk-btn:disabled { cursor: default; }
+  padding: 0; font: inherit; line-height: var(--sk-lh, normal); overflow-wrap: anywhere; -webkit-tap-highlight-color: transparent; }
+.sk-btn:disabled, .sk-btn.locked { cursor: default; }
 .sk-l { min-width: 0; }
 .np::before { border: 0 !important; border-image: none !important; background: var(--np-up) 0 0 / 100% 100% no-repeat !important; }
 .np:active::before { background-image: var(--np-down, var(--np-up)) !important; }
@@ -1252,7 +1256,8 @@ function newTweeEngine(story, opts) {
   opts = opts || {};
   // st: the saved state. seq: what the player shows; picks: the targets chosen, in order.
   let st = null;
-  const fresh = () => ({ v: 1, seed: (Math.random() * 4294967296) >>> 0, speed: (st && st.speed) || 'normal', picks: [], seq: [], vars: {}, seen: {}, rng: { r: 0 }, music: null });
+  // (a restart or rewind keeps the speed, and whether an ending has been reached)
+  const fresh = () => ({ v: 1, seed: (Math.random() * 4294967296) >>> 0, speed: (st && st.speed) || 'normal', picks: [], seq: [], vars: {}, seen: {}, rng: { r: 0 }, music: null, ended: !!(st && st.ended) });
   st = fresh();
   const env = () => ({ vars: st.vars, seen: st.seen, temp: {}, here: '', rand: tweeRng(st.rng) });
   const lastTime = () => (st.seq.length ? st.seq[st.seq.length - 1].availableTime : Date.now());
@@ -1445,13 +1450,14 @@ function newTweeEngine(story, opts) {
     getPlayerData: () => Object.assign({}, st, { simpleSequence: st.picks }),
     setPlayerData(pd) {
       if (!pd || pd.v !== 1 || !Array.isArray(pd.seq)) throw new Error('not a saved Twee story');
-      st = { v: 1, seed: pd.seed >>> 0, speed: TWEE_SPEEDS.includes(pd.speed) ? pd.speed : 'normal', picks: pd.picks || [], seq: pd.seq, vars: pd.vars || {}, seen: pd.seen || {}, rng: pd.rng || { r: pd.seed >>> 0 }, music: null };
+      st = { v: 1, seed: pd.seed >>> 0, speed: TWEE_SPEEDS.includes(pd.speed) ? pd.speed : 'normal', picks: pd.picks || [], seq: pd.seq, vars: pd.vars || {}, seen: pd.seen || {}, rng: pd.rng || { r: pd.seed >>> 0 }, music: null, ended: !!pd.ended };
       // a save from before passages marked their track falls back to the one it was playing
       st.music = scanMusic() || (opts.musicKeys && opts.musicKeys.has(pd.music) ? pd.music : null);
     },
     getGameData: () => ({}),
     setGameData() {},
-    setGameOver() {},
+    setGameOver(on) { if (on) st.ended = true; },
+    rewindUnlocked: () => !!st.ended,
     setLanguage() {},
     loadCategories() { return true; },
     loadStrings() { return true; },
@@ -2244,7 +2250,7 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
       const bgN = [tv, x].find((n) => n.a[A.background]);
       const bg = bgN ? await drawable(bgN.a[A.background]) : null;
       rows.text = { h: Math.max(size(x, A.layout_height), size(tv, A.layout_height)), m: marginOf(x), p: paddingOf(x), tp: paddingOf(tv), tm: tv === x ? [] : marginOf(tv), bg: picOf(bg),
-        size: tv.a[A.textSize] ? dim(tv.a[A.textSize]) : null, gravity: int(tv.a[A.gravity]), tight: int(tv.a[A.includeFontPadding]) === 0, colour: tv.a[A.textColor] ? await colour(tv.a[A.textColor]) : null };
+        size: tv.a[A.textSize] ? dim(tv.a[A.textSize]) : null, gravity: int(tv.a[A.gravity]), colour: tv.a[A.textColor] ? await colour(tv.a[A.textColor]) : null };
       if (bgN === tv) rows.text.bgOnText = true;
       continue;
     }
@@ -2262,6 +2268,31 @@ async function readSkin(cands, dexBufs, basePkg, progress) {
     const st = (s) => picOf(stateOf(sel, s));
     const row = { h: size(x, A.layout_height), m: marginOf(x), items, bm: marginOf(b0), bp: paddingOf(b0), size: b0.a[A.textSize] ? dim(b0.a[A.textSize]) : null,
       colour: b0.a[A.textColor] ? await colour(b0.a[A.textColor]) : null, up: st({}), down: st({ pressed: true }), on: st({ selected: true }) };
+    // pictures stacked with the buttons' row in a vertical layout (rules above and below it, drawn at
+    // their own size, centred: an ImageView's fitCenter), and the margins of the part holding the row
+    const inside = (n, t) => n === t || n.kids.some((k) => inside(k, t));
+    if (holder && holder !== x && int(x.a[A.orientation]) === 1) {
+      const part = x.kids.find((k) => inside(k, holder));
+      const rules = [];
+      let after = false;
+      for (const k of x.kids) {
+        if (k === part) { after = true; row.hm = marginOf(k); continue; }
+        const vis = int(k.a[A.visibility]) || 0;
+        if (!is(k, "ImageView") || !k.a[A.src] || vis === 2) continue;
+        const p = picOf(await drawable(k.a[A.src]));
+        if (p != null) rules.push({ pic: p, after, m: marginOf(k), hidden: vis === 1, w: size(k, A.layout_width), h: size(k, A.layout_height),
+          scale: k.a[A.scaleType] ? int(k.a[A.scaleType]) : 3, gravity: int(k.a[A.layout_gravity]) || 0 });
+      }
+      if (rules.length) row.rules = rules;
+      // a picture laid over the row, hidden until the code shows it: the sign a past choice can be
+      // gone back to (its size, margins and gravity in the frame it shares with the row)
+      const frame = part && part !== holder && is(part, "FrameLayout") ? part : null;
+      const over = frame && frame.kids.find((k) => k !== holder && !inside(k, holder) && is(k, "ImageView") && k.a[A.src] && int(k.a[A.visibility]) === 2);
+      if (over) {
+        const p = picOf(await drawable(over.a[A.src]));
+        if (p != null) row.badge = { pic: p, w: size(over, A.layout_width), h: size(over, A.layout_height), m: marginOf(over), gravity: int(over.a[A.layout_gravity]) || 0 };
+      }
+    }
     if (kind === "end") ones.push(row); else rows[kind] = row;
   }
   // single-button rows: not one dressed as the choices (another kind of question); the ending's button
@@ -2757,7 +2788,7 @@ function applySkin() {
   const textFg = skColour(cs.def) || skColour(T.colour) || "#e7e9ef";
   R.push(".sk-text { margin: " + [1, 2, 3, 0].map((k) => dpx(tm[k])).join(" ") + "; min-height: " + dpx(Math.max(T.h || 0, skMin(T.bg))) + "; padding: " + skPad(T.bgOnText ? T.tp : T.p, T.bg)
     + "; justify-content: " + skJustify(T.gravity) + "; align-items: " + skAlign(T.gravity) + "; text-align: " + skText(T.gravity)
-    + "; color: " + textFg + (T.tight ? "; line-height: 1" : "") + "; }");
+    + "; color: " + textFg + "; }");
   if (!T.bgOnText && T.tp) R.push(".sk-text .sk-t { padding: " + skPad(T.tp) + "; }");
   R.push(".sk-text.sys { justify-content: center; text-align: center; color: " + (skColour(cs.system) || "var(--muted)") + "; }");
   R.push("body.skin .wait { color: " + textFg + "; }");
@@ -2772,6 +2803,7 @@ function applySkin() {
     fgs[k] = fg || "#000";
     R.push(".sk-" + k + " .sk-btn { margin: " + [1, 2, 3, 0].map((x) => dpx(nth(r.bm, x, 0))).join(" ") + "; min-height: " + dpx(skMin(r.up)) + "; color: " + fgs[k] + "; }");
     R.push(".sk-" + k + " .sk-l { padding: " + skPad(r.bp, r.up) + "; }");
+    if (r.hm) R.push(".sk-" + k + " > .sk-row { margin: " + [1, 2, 3, 0].map((x) => dpx(nth(r.hm, x, 0))).join(" ") + "; }");
   }
   if (SK.spin) R.push(".sk-spin { height: " + dpx(SK.spin.h || 40) + "; }");
   sheet.textContent = R.join("\n");
@@ -2806,6 +2838,7 @@ function applySkin() {
     phone.appendChild(g);
   }
   sizeSkin();
+  if (document.fonts) document.fonts.ready.then(() => { if (SK) sizeSkin(); });
 }
 // A button's text colour that can't be read on its picture (the middle of it, on average) gives way
 // to black or white, whichever reads better.
@@ -2846,6 +2879,16 @@ function sizeSkin() {
   const k = keys.find((x) => /phone/i.test(x)) || keys.sort((a, b) => parseFloat(G.strings[a]) - parseFloat(G.strings[b]))[0];
   const size = k ? parseFloat(G.strings[k]) : (SK.text && SK.text.size) || 14;
   r.setProperty("--sk-fs", String(size));
+  // Android spaces a text's lines by the font's ascent and descent alone (no line gap): the height
+  // of an inline box of the font, as a line height
+  const probe = el("div"), word = el("span");
+  word.textContent = "Ag";
+  probe.style.cssText = "position: absolute; visibility: hidden; font: 100px SkinFont, " + getComputedStyle(document.body).fontFamily + "; line-height: normal;";
+  probe.appendChild(word);
+  document.body.appendChild(probe);
+  const lh = word.getBoundingClientRect().height / 100;
+  probe.remove();
+  if (lh > 0.5 && lh < 3) r.setProperty("--sk-lh", lh.toFixed(3)); else r.removeProperty("--sk-lh");
 }
 window.addEventListener("resize", sizeSkin);
 // the story keeps clear of what the dock shows over it (a question, a field to type in)
@@ -2874,7 +2917,7 @@ function skLine(text, sys, speaker) {
 }
 // A row of buttons (with the pictures beside them): kind 'choice', 'end' or 'made'
 function skButtons(kind, labels, look) {
-  const r = SK[kind], row = el("div", "sk-row sk-" + kind);
+  const r = SK[kind], stack = !!(r.rules || r.badge || r.hm), row = el("div", "sk-row" + (stack ? "" : " sk-" + kind));
   const btns = [];
   let li = 0;
   const items = r.items;
@@ -2901,7 +2944,36 @@ function skButtons(kind, labels, look) {
       btns.push(b);
     }
   }
-  return { row, btns };
+  if (!stack) return { row, btns };
+  // the layout's rules above and below the row, and the sign over it (shown by the caller)
+  const box = el("div", "sk-stack sk-" + kind);
+  // an ImageView: its own size (or the picture's, for wrap_content), the picture placed by its scaleType
+  // (fitXY 1, fitStart 2, fitEnd 4, center 5, centerCrop 6; else fitCenter)
+  const rule = (u) => {
+    const im = SK.imgs[u.pic], d = el("div", "sk-rule"), sc = u.scale, hz = u.gravity & 7;
+    const fit = sc === 1 ? "100% 100%" : sc === 5 ? dpx(im.w) + " " + dpx(im.h) : sc === 6 ? "cover" : "contain";
+    const at = sc === 2 ? "left center" : sc === 4 ? "right center" : "center";
+    d.style.cssText = "height: " + dpx(u.h || im.h) + "; margin: " + [1, 2, 3, 0].map((x) => dpx(nth(u.m, x, 0))).join(" ") + ";"
+      + (u.w ? " width: " + dpx(u.w) + "; max-width: 100%; align-self: " + (hz === 1 ? "center" : hz === 5 ? "flex-end" : "flex-start") + ";" : "")
+      + (u.hidden ? "" : " background-image: url(\"" + skImg(u.pic) + "\"); background-size: " + fit + "; background-position: " + at + ";");
+    return d;
+  };
+  for (const u of r.rules || []) if (!u.after) box.appendChild(rule(u));
+  box.appendChild(row);
+  for (const u of r.rules || []) if (u.after) box.appendChild(rule(u));
+  let badge = null;
+  if (r.badge && skImg(r.badge.pic)) {
+    const B = r.badge, im = SK.imgs[B.pic], g = B.gravity;
+    badge = el("img", "sk-badge");
+    badge.alt = ""; badge.src = skImg(B.pic); badge.hidden = true;
+    const v = g & 0x70, hz = g & 7;
+    badge.style.cssText = "width: " + dpx(B.w || im.w) + "; height: " + dpx(B.h || im.h) + ";"
+      + (hz === 5 ? " right: " + dpx(nth(B.m, 2, 0)) : hz === 1 ? " left: 50%" : " left: " + dpx(nth(B.m, 0, 0))) + ";"
+      + (v === 0x50 ? " bottom: " + dpx(nth(B.m, 3, 0)) : v === 0x10 ? " top: 50%" : " top: " + dpx(nth(B.m, 1, 0))) + ";" // (a FrameLayout's default: top left)
+      + " translate: " + (hz === 1 ? "-50%" : "0") + " " + (v === 0x10 ? "-50%" : "0") + ";";
+    row.appendChild(badge);
+  }
+  return { row: box, btns, badge };
 }
 
 // The rows the app's look draws its own way (undefined: the player's own)
@@ -2912,15 +2984,16 @@ function skinNode(n, i, isLive, w) {
   } else if (type === "choice" && SK.choice) {
     const map = engineCall("reading the choices", () => E.getCategoryMap()), cat = map && map[n.processedValue], acts = (cat && cat.actions) || [];
     const C = SK.choice, picked = n.input_value != null, k = acts.findIndex((a) => a.identifier === n.input_value);
-    const canRewind = picked && typeof E.rewindToChoice === "function" && !!n.rewindKey;
+    // the app's rule: past choices can be gone back to once the story has reached an ending (kept with the progress)
+    const canRewind = picked && typeof E.rewindToChoice === "function" && !!n.rewindKey && rewindUnlocked();
     if (!picked && !acts.length) return undefined; // (the dock says they are missing)
-    let btns;
+    let btns, badge = null, made = false;
     if (picked && (SK.made || k < 0)) { // the app keeps only the choice made (and so does the player, for one it doesn't know)
       if (!SK.made) return undefined;
       const a = acts[k], text = a ? a.full || a.title || a.short || a.identifier : prettify(n.input_value);
-      const made = skButtons("made", [text], () => ({ up: SK.made.up, down: SK.made.down }));
-      w.appendChild(made.row);
-      btns = made.btns;
+      const row = skButtons("made", [text], () => ({ up: SK.made.up, down: SK.made.down }));
+      w.appendChild(row.row);
+      btns = row.btns; badge = row.badge; made = true;
     } else {
       const choice = skButtons("choice", acts.map((a) => a.short || a.title || a.full || prettify(a.identifier)),
         (j) => (!picked ? { up: C.up, down: C.down } : j === k ? { up: C.past.on, down: C.past.down } : { up: C.past.off, down: C.past.down }));
@@ -2935,18 +3008,33 @@ function skinNode(n, i, isLive, w) {
         w.classList.add("picked");
         w.title = "Go back to this choice";
         for (const b of btns) b.title = w.title;
-        w.addEventListener("click", () => rewindToChoiceNode(n));
-      } else for (const b of btns) b.disabled = true; // (nothing to do on a tap)
+        if (badge) badge.hidden = false;
+        w.addEventListener("click", () => { playSfx("tap"); rewindToChoiceNode(n); });
+      } else {
+        // locked until an ending: said, as the app says nothing
+        w.title = "Past choices can be gone back to once the story reaches an ending";
+        if (made) for (const b of btns) b.disabled = true; // (the app's choice made is enabled only when it can go back)
+        else for (const b of btns) { b.setAttribute("aria-disabled", "true"); b.classList.add("locked"); b.title = w.title; } // (still pressable, as in the app: a tap does nothing)
+      }
     }
   } else if (type === "game_over" && SK.end && S("display_system_message")) {
     const { row, btns } = skButtons("end", [oneLine(S("display_system_message"))], () => ({ up: SK.end.up, down: SK.end.down }));
     btns[0].addEventListener("click", () => { playSfx("tap"); showGameOver(); });
     w.appendChild(row);
-    if (isLive) engineCall("marking the ending", () => E.setGameOver && E.setGameOver(true));
-    if (isLive) persist();
+    markEnding(i, isLive);
   } else return undefined;
   if (isLive) w.classList.add("sk-in");
   return w;
+}
+// The story's ending row, drawn (i: its place). Reaching an ending lets past choices be gone back to
+// from now on, kept with the progress; a save from before this was kept is unlocked when it is drawn.
+function markEnding(i, isLive) {
+  const first = !!(E.rewindUnlocked && !E.rewindUnlocked());
+  if (!first && !isLive) return;
+  engineCall("marking the ending", () => E.setGameOver && E.setGameOver(true));
+  persist();
+  // (the past choices above, drawn again unlocked)
+  if (first && SK) setTimeout(() => refresh({ changed: (E.getSequence() || []).map((x, j) => (j < i && typeName(x.type) === "choice" && x.input_value != null ? j : -1)).filter((j) => j >= 0) }), 0);
 }
 // The typing row: the app's animation
 function skSpinner() {
@@ -3097,8 +3185,7 @@ function makeNode(n, i, isLive, beforeEl) {
     }
     case 'game_over':
       w.appendChild(G.twee && S('display_system_message') ? makeEndButton() : makeEndPanel());
-      if (isLive) engineCall('marking the ending', () => E.setGameOver && E.setGameOver(true));
-      if (isLive) persist();
+      markEnding(i, isLive);
       break;
     case 'urllink': {
       const raw = String(n.processedValue || '');
@@ -3449,6 +3536,8 @@ async function doRewindChapter(ch, asked) {
   refresh({ full: true });
 }
 
+// past choices can be gone back to (a Twee game's app allows it once the story has reached an ending)
+function rewindUnlocked() { return !!(E && (!E.rewindUnlocked || E.rewindUnlocked())); }
 async function rewindToChoiceNode(n) {
   if (!(await confirmBox((G.twee && S('dialog_rewind_time')) || 'Go back to this choice and choose again? Later progress is lost.', null, null, true))) return;
   const ok = engineCall('rewinding', () => E.rewindToChoice(String(n.input_value) + String(n.rewindKey)));
@@ -3533,7 +3622,10 @@ async function switchLanguage(code) {
     if (!ok) toast('The engine could not replay the story in the new language' + lastWarning());
     persist();
   } else {
+    // (a story with no progress, after a restart, keeps whether an ending was reached in the other language)
+    const ended = !!(E && E.rewindUnlocked && E.rewindUnlocked());
     await bootEngine();
+    if (ended && E.rewindUnlocked && !E.rewindUnlocked()) { engineCall('marking the ending', () => E.setGameOver(true)); persist(); }
   }
   document.documentElement.lang = LANG_ALIAS[code] || code;
   updateHeader();
