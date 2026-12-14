@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -1078,6 +1079,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 			s.typedLocked(c, p.Step, n)
 		} else if s.srv.CanSample() && !s.asking[c.Chat] {
 			s.asking[c.Chat] = true
+			s.asks.Add(1)
 			go s.ask(c, p.Run, p.Step, slices.Clone(p.Said), plain(p.Ask), slices.Clone(p.Choices), text)
 		} else if !s.asking[c.Chat] {
 			if n := overlapPick(text, p.Choices); n > 0 {
@@ -1254,10 +1256,188 @@ const askTokens = 300
 // askTimeout is how long the model has to read a typed answer.
 var askTimeout = 60 * time.Second
 
+// askPrompt is the system prompt for the model reading a typed answer.
+const askPrompt = "You read a reader's message to an interactive story that asked them a question with numbered options. " +
+	"Decide which option the message picks: by its number, its words, part of its words, or its meaning. " +
+	"Be generous with short forms and paraphrases: the reader often types a word or two of an option, a short form of it, " +
+	"or the same idea in their own words, like \"key\" or \"where's that key\" for \"Where is the key?\". " +
+	"But read the whole message's meaning, not just the words it shares with an option. " +
+	"A refusal or deferral of what an option does, like \"no\", \"nah\", \"not now\", \"later\", \"tomorrow\" or \"maybe another time\", " +
+	"picks the option that doesn't do it now, if exactly one option doesn't, even where the message repeats the other option's words. " +
+	"For example, with the options \"1. Call Bob now.\" and \"2. Leave it for now.\", the message \"nah, Alice can call him tomorrow\" picks 2. " +
+	"Answer 0 if the message could fairly mean more than one option, or none of them, like a greeting or a remark about something else. " +
+	"Answer with JSON alone, {\"choice\": N}, where N is the option's number, or 0; no other words."
+
+// reading is what the model's reply to a typed answer says, from 1 of n
+// options: Choice, or 0 for none; Readable is false where it names no
+// option readably, out of range included. Ints and JSON say how it was read,
+// for the log, which never gets the reply's text.
+type reading struct {
+	Choice   int
+	Readable bool
+	Ints     int  // standalone integers in the reply
+	JSON     bool // a {"choice": N} object parsed
+}
+
+// readReply reads the model's reply to a typed answer with n options: the
+// last {"choice": N} object in it, code fences and spaces aside, one not
+// inside another first; failing that, the last standalone integer from 0
+// to n, but for the numbers of a list of options repeated, and none at all
+// if the reply was cut off, where the last may be mid-thought. Out of
+// range is no answer.
+func readReply(reply string, n int, cut bool) reading {
+	var r reading
+	ints := standaloneInts(reply)
+	r.Ints = len(ints)
+	if raw, ok := lastChoice(reply); ok {
+		r.JSON = true
+		if c, ok := jsonInt(raw); ok && c >= 0 && c <= n {
+			r.Choice, r.Readable = c, true
+		}
+		return r
+	}
+	if cut {
+		return r
+	}
+	items := 0
+	for _, v := range ints {
+		if v.item {
+			items++
+		}
+	}
+	for i := len(ints) - 1; i >= 0; i-- {
+		v := ints[i]
+		if v.item && items > 1 {
+			continue // "1. Call Bob now.\n2. …": the options, not an answer
+		}
+		if v.n >= 0 && v.n <= n {
+			r.Choice, r.Readable = v.n, true
+			break
+		}
+	}
+	return r
+}
+
+// lastChoice is the "choice" value of the last JSON object in s that has
+// one and isn't inside another object; failing that, of the last inside
+// another. So {"choice": 2, "alt": {"choice": 1}} is 2.
+func lastChoice(s string) (json.RawMessage, bool) {
+	type span struct{ start, end int }
+	var objs []span
+	for i := 0; i < len(s); i++ {
+		if !strings.HasPrefix(s[i:], "{") {
+			continue
+		}
+		d := json.NewDecoder(strings.NewReader(s[i:]))
+		var v json.RawMessage
+		if d.Decode(&v) == nil {
+			objs = append(objs, span{start: i, end: i + int(d.InputOffset())})
+		}
+	}
+	inside := func(j int) bool {
+		for _, o := range objs {
+			if o.start < objs[j].start && objs[j].end <= o.end {
+				return true
+			}
+		}
+		return false
+	}
+	for _, nested := range []bool{false, true} {
+		for j := len(objs) - 1; j >= 0; j-- {
+			if inside(j) != nested {
+				continue
+			}
+			var v struct {
+				Choice json.RawMessage `json:"choice"`
+			}
+			if json.Unmarshal([]byte(s[objs[j].start:objs[j].end]), &v) == nil && v.Choice != nil {
+				return v.Choice, true
+			}
+		}
+	}
+	return nil, false
+}
+
+// jsonInt is a JSON value as a whole number: 2, 2.0 or "2".
+func jsonInt(raw json.RawMessage) (int, bool) {
+	var str string
+	if json.Unmarshal(raw, &str) == nil {
+		raw = json.RawMessage(strings.TrimSpace(str))
+	}
+	var f float64
+	if json.Unmarshal(raw, &f) != nil || f != math.Trunc(f) || math.Abs(f) > 1e9 {
+		return 0, false
+	}
+	return int(f), true
+}
+
+// standaloneInt is an integer standing alone in a reply: n, and whether it
+// numbers a list item, starting a line before ". " or ") ".
+type standaloneInt struct {
+	n    int
+	item bool
+}
+
+// standaloneInts are the integers in s not part of a word or a decimal,
+// like 2 in "option 2." but not in "2nd", "b2" or "2.5", with a minus
+// sign before them that isn't a hyphen, as in "-1" but not "1-2"; those
+// too long to hold are -1.
+func standaloneInts(s string) []standaloneInt {
+	var out []standaloneInt
+	rs := []rune(s)
+	at := func(k int) rune {
+		if k < 0 || k >= len(rs) {
+			return 0
+		}
+		return rs[k]
+	}
+	digit := func(k int) bool { return unicode.IsDigit(at(k)) }
+	is := func(k int, set string) bool { return at(k) != 0 && strings.ContainsRune(set, at(k)) }
+	joined := func(k, beyond int) bool { // rs[k] joins digits to the run, as in "2.5"
+		return is(k, ".") && digit(beyond)
+	}
+	word := func(k int) bool { return unicode.IsLetter(at(k)) || is(k, "_") }
+	lineStart := func(k int) bool { // only spaces between rs[k] and the line's start
+		for k--; is(k, " \t"); k-- {
+		}
+		return k < 0 || is(k, "\n")
+	}
+	for i := 0; i < len(rs); {
+		if !digit(i) {
+			i++
+			continue
+		}
+		j := i
+		for digit(j) {
+			j++
+		}
+		if !word(i-1) && !word(j) && !joined(i-1, i-2) && !joined(j, j+1) {
+			v, err := strconv.Atoi(string(rs[i:j]))
+			if err != nil {
+				v = -1
+			}
+			start := i
+			if is(i-1, "-−") && !word(i-2) && !digit(i-2) {
+				v, start = -v, i-1
+				if err != nil {
+					v = -1
+				}
+			}
+			item := lineStart(start) && is(j, ".)") && is(j+1, " \t")
+			out = append(out, standaloneInt{v, item})
+		}
+		i = j
+	}
+	return out
+}
+
 // ask has the model read text, typed at choice step of run asked by
-// question, and picks the choice it means; if it means none, or the model
-// can't say, the question is asked again.
+// question, and picks the choice it means. If the model means none, the
+// reader is pointed to the question; if it can't say (an error, no answer
+// in time, or none readable), the choice sharing the most words picks, else
+// the same pointer.
 func (s *server) ask(c *addon.Context, run, step int, said []string, question string, choices []story.Link, text string) {
+	defer s.asks.Done()
 	var b strings.Builder
 	if len(said) > 0 {
 		fmt.Fprintf(&b, "The story's last messages, before the question:\n%s\n\n", strings.Join(said, "\n"))
@@ -1269,31 +1449,31 @@ func (s *server) ask(c *addon.Context, run, step int, said []string, question st
 	fmt.Fprintf(&b, "\nThe reader's message: %s", clamp(text, 500))
 	zero := 0.0
 	req := addon.SampleRequest{
-		SystemPrompt: "You read a reader's message to an interactive story that asked them a question with numbered options. " +
-			"Decide which option the message picks: by its number, its words, part of its words, or its meaning. " +
-			"Be generous: the reader often types a word or two of an option, a short form of it, or the same idea in their own words, " +
-			"such as \"key\" or \"where's that key\" for \"Where is the key?\"; pick the option the message is closest to. " +
-			"Answer with that option's number alone, no other words. Answer 0 only if the message is unrelated to every option, " +
-			"such as a greeting or a remark about something else.",
-		Messages:    []addon.SampleMessage{{Role: "user", Content: addon.Content{Type: "text", Text: b.String()}}},
-		MaxTokens:   askTokens,
-		Temperature: &zero,
+		SystemPrompt: askPrompt,
+		Messages:     []addon.SampleMessage{{Role: "user", Content: addon.Content{Type: "text", Text: b.String()}}},
+		MaxTokens:    askTokens,
+		Temperature:  &zero,
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), askTimeout)
 	res, err := s.srv.Sample(ctx, c.Chat, req)
 	cancel()
-	n := 0
+	var rd reading
 	if err != nil {
 		s.log.Printf("the model couldn't read a typed answer: %v (signalbot's log says why: \"a model request\")", err)
-	} else if f := strings.FieldsFunc(res.Content.Text, func(r rune) bool { return !unicode.IsDigit(r) }); len(f) > 0 {
-		n, _ = strconv.Atoi(f[0])
-		if n < 0 || n > len(choices) {
-			s.log.Printf("the model's answer to a typed answer was out of range")
-		} else if n == 0 {
-			s.log.Printf("the model saw no choice in a typed answer")
-		}
+		s.log.Printf("the model read a typed answer: no reply: unreadable")
 	} else {
-		s.log.Printf("the model's answer to a typed answer had no number (%d characters)", len(res.Content.Text))
+		cut := res.StopReason == "maxTokens"
+		rd = readReply(res.Content.Text, len(choices), cut)
+		outcome := "unreadable"
+		switch {
+		case rd.Readable && rd.Choice > 0:
+			outcome = "picked"
+		case rd.Readable:
+			outcome = "none"
+		}
+		// Counts only: the reply may quote the reader's message.
+		s.log.Printf("the model read a typed answer: characters %d, integers %d, JSON %v, cut off %v: %s",
+			utf8.RuneCountInString(res.Content.Text), rd.Ints, rd.JSON, cut, outcome)
 	}
 	s.mu.Lock()
 	delete(s.asking, c.Chat)
@@ -1302,8 +1482,9 @@ func (s *server) ask(c *addon.Context, run, step int, said []string, question st
 		s.mu.Unlock()
 		return // chosen meanwhile, stopped, or another play
 	}
-	if n < 1 || n > len(choices) {
-		n = overlapPick(text, choices) // the model saw none: the words may still
+	n := rd.Choice
+	if !rd.Readable {
+		n = overlapPick(text, choices) // the model couldn't say: the words may still
 	}
 	if n >= 1 && n <= len(choices) {
 		s.typedLocked(c, step, n)
