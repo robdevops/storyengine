@@ -304,9 +304,10 @@ game's:
   apart by what they hold: a text view (a line of the story), two or
   more buttons (a choice), a single button (the ending; of two, the one
   whose button looks different when pressed, the other showing a choice
-  made), an animation (the typing row: its frames fitted into its
-  view's box by its `scaleType`, then scaled by `scaleX` and `scaleY`).
-  Each is drawn with its
+  made; for three such rows, see Lines the code styles itself), an
+  animation (the typing row: its frames fitted into its view's box by
+  its `scaleType`, then scaled by `scaleX` and `scaleY`). Each is drawn
+  with its
   layout's height, margins, padding, gravity, text size and colour, its
   background (a 9-patch drawn by its stretch areas) and, for buttons,
   the pictures of its selector's states, with the pictures beside them
@@ -363,6 +364,85 @@ game's:
   story is a phone-shaped column as tall as the window (on a narrow
   window, as wide as it), centred, and everything scales with it. New
   rows fade in, as in the app.
+
+### Lines the code styles itself
+
+In some Twee apps the adapter styles each line by its own tests. When
+its code has that shape, the player reads it, and these rules apply on
+top of the ones above:
+
+- **The tests.** After the adapter tests that a line starts with `[`
+  and ends with `]`, the branch it runs for such a line gives the
+  bracketed lines' style. Then comes a chain of branches, each opened by
+  comparing the line's speaker (case aside) with a constant name, each
+  ending at a jump. A branch gives that speaker's text colour (a
+  `Color.parseColor` of a constant, set with `setTextColor`), its font
+  (`setTypeface` of a field the adapter's class fills, in its
+  constructor, with `Typeface.createFromAsset` of a font in the
+  package), its gravity (`setGravity`) and its margins (a `setMargins`
+  call with constant arguments, in device pixels, laid out here at 3.5
+  device pixels per dp, the phone the look is drawn for). The branch
+  after the chain gives every other speaker's style. What the code sets
+  before the tests (font, margins, gravity) holds where a branch sets
+  nothing. No speaker's name is shown, and nothing is made bold.
+- **Runs.** A line is the last of its speaker's run unless the next row
+  is a line of the same speaker (rows that show nothing aside; the
+  typing row counts as another row). A branch's picture and margin set
+  only under a test are those of the run's last line; the other lines
+  get the picture the chain loads with no test, and that margin as 0.
+  A line is redrawn when the next one arrives. A line's speaker here is
+  the one the story names for it; a line with none, a bracketed one
+  too, is in the run of the story's default speaker (`StorySettings`),
+  as the app's code gives every line its default speaker unless one is
+  named.
+- **Text as Android lays it out.** Each font the code sets on lines is
+  spaced by its ascent and descent (`hhea`) alone, each rounded to whole
+  pixels of that phone at the text size; and on lines and the rows'
+  buttons, each character's advance (`hmtx`, through `cmap`) is rounded
+  to whole pixels the same way, the difference over a text spread as
+  letter spacing, so lines fill and break about as in the app.
+- **The picture behind a line** is the one the branch sets on the
+  `ImageView` aligned to the text view's top and bottom (a 9-patch drawn
+  over the whole text view, padding included); a branch that sets an
+  Android colour (transparent) has none.
+- **The rows.** The rows also include the layouts the adapter loads as
+  constants. A single button with a picture aligned to its top and
+  bottom in the same `RelativeLayout` has that picture as its own (and
+  its gravity), never a rail. The row asking for a typed answer is the
+  layout inflated just before the code loads a pattern containing
+  `<<textinput`: it shows the text that asks, then the last string the
+  code loads after the pattern (the one before that when nothing asks).
+  A tap on it asks for the answer, without a sound. Of the other
+  single-button rows, the ending's is the one whose button has its own
+  `android:background`, not a picture aligned behind it; the other is
+  the choice made, shown as soon as the choice is made, with no fade or
+  sound. A row whose layout the code loads as a constant just before it
+  inflates the lines' layout (one inflated through the same register)
+  takes the colour the code sets after the speakers' chain, before the
+  next layout is inflated; other rows keep their layout's colour unless
+  the code sets one after inflating them.
+- **The choices.** A box aligned to the buttons' box by `layout_alignTop`
+  and `layout_alignBottom` holds pictures drawn behind the buttons: each
+  takes its weight's share of the width, from the box's top margin down
+  to the bottom, stretched as a 9-patch. The buttons' box keeps its
+  margins, and each button its own margins and padding. The text colour
+  is the one the code sets with `Color.parseColor` after inflating the
+  row.
+- **A choice tapped.** When one of the adapter's own listener classes
+  fades a view out (`ViewPropertyAnimator.alpha(0)`) for a time it sets
+  (a constant, or a field the class sets to one constant or another: the
+  longest, the shortest at the fastest speed), a tap plays only the raw
+  sound that listener loads, the choices fade out for that time, and
+  then the choice is made. At the fastest speed, as the app's fast mode,
+  new rows also come with no fade-in and no sound. Rows fade in, and the
+  choices out, on an ease-in-out curve, as Android's default one.
+- **Stacking.** If the app's own code (the adapter's package) calls
+  `setStackFromBottom(false)`, rows stack from the list's top while
+  there are fewer than fit; once they overflow, the newest stays in
+  view.
+- **Buttons on the frame** that the code hides (`gone`) and shows again
+  by a test just after loading a constant string, one naming a passage
+  of the story, stay hidden until the story has played that passage.
 
 ### A look of the second kind
 

@@ -191,6 +191,9 @@ body.skin #dock:empty { display: none; }
 .np:active::before { background-image: var(--np-down, var(--np-up)) !important; }
 .sk-choice-past.picked .sk-btn:hover { filter: brightness(1.08); }
 .sk-spin { display: flex; align-items: center; justify-content: center; }
+.sk-under { position: absolute; left: 0; right: 0; bottom: 0; display: flex; pointer-events: none; }
+.sk-under > div { position: relative; isolation: isolate; }
+.sk-going { transition: opacity var(--sk-going, .8s) ease-in-out; opacity: 0 !important; pointer-events: none; }
 body.skin .wait { width: fit-content; margin: 4px auto; padding: 2px 8px; border-radius: 6px; background: rgba(0, 0, 0, .7); }
 .sk-in { animation: sk-in .5s ease-out; }
 @keyframes sk-in { from { opacity: 0; } to { opacity: 1; } }
@@ -2169,7 +2172,7 @@ const A = { // Android's own attribute ids (android.R.attr), and colours (androi
   layout_marginLeft: 0x010100f7, layout_marginTop: 0x010100f8, layout_marginRight: 0x010100f9, layout_marginBottom: 0x010100fa,
   stackFromBottom: 0x010100fd, transcriptMode: 0x01010100, src: 0x01010119, scaleType: 0x0101011d, divider: 0x01010129,
   layout_weight: 0x01010181, includeFontPadding: 0x0101015f, oneshot: 0x01010197, duration: 0x01010198, drawable: 0x01010199, color: 0x010101a5, tileMode: 0x01010201,
-  minHeight: 0x01010140, layout_above: 0x01010184, layout_below: 0x01010185, layout_alignParentLeft: 0x0101018b, layout_alignParentTop: 0x0101018c,
+  minHeight: 0x01010140, layout_above: 0x01010184, layout_below: 0x01010185, layout_alignTop: 0x01010188, layout_alignBottom: 0x0101018a, layout_alignParentLeft: 0x0101018b, layout_alignParentTop: 0x0101018c,
   layout_alignParentRight: 0x0101018d, layout_alignParentBottom: 0x0101018e, layout_centerInParent: 0x0101018f, layout_centerHorizontal: 0x01010190,
   layout_centerVertical: 0x01010191, onClick: 0x0101026f, rotation: 0x01010326, layout_alignParentStart: 0x010103bb, layout_alignParentEnd: 0x010103bc,
   elevation: 0x01010440, shape: 0x0101019a, radius: 0x010101a8, startColor: 0x0101019d, endColor: 0x0101019e, angle: 0x010101a0, centerColor: 0x0101020b,
@@ -2366,12 +2369,15 @@ function skWrites(op, a) {
 function skinCode(dexBufs) {
   const out = { methods: [], setBg: [], fonts: [], defined: new Set(), limits: [] };
   const fieldVal = new Map(); // field -> what was stored in it: {rgb} or {view}
+  const fieldFont = new Map(), fieldInt = new Map(); // field -> the fonts (createFromAsset) and the int constants stored in it
   const res = (v) => v && (v.n >>> 24) === 0x7f ? v.n >>> 0 : null;
   let budget = 2e7; // instructions read at most, so that a damaged file can't keep it going (the same on any device)
   const done = () => {
     // a view or colour reached through a field: what the code stored in it
     const via = (t, k) => (t && t.field != null ? (fieldVal.get(t.field) || []).find((x) => x[k] != null) || null : t);
     for (const ev of out.methods) for (const e of ev) {
+      if (e.tf) e.tf = (fieldFont.get(e.tf.field) || [])[0] || null;
+      if (e.dur && e.dur.field != null) { const ns = fieldInt.get(e.dur.field) || []; e.dur = ns.length ? Math.max(...ns) : null; if (ns.length > 1) e.durMin = Math.min(...ns); }
       if (e.on) e.on = via(e.on, "view");
       if (e.textColor) { const c = via(e.textColor, "rgb"); e.textColor = c && c.rgb ? c.rgb : null; }
     }
@@ -2394,10 +2400,19 @@ function skinCode(dexBufs) {
           list.forEach((x, xi) => {
             const op = x.op, a = dx.b[x.i + 1], result = last;
             last = null;
+            // (a constant loaded just after a test: the value the code takes only when the test fails, cond)
+            const cond = xi > 0 && list[xi - 1].op >= 0x32 && list[xi - 1].op <= 0x3d;
             if (op === 0x12) reg[a & 15] = { n: (a >> 4) << 28 >> 28 };
             else if (op === 0x13) reg[a] = { n: dx.dv.getInt16(x.i + 2, true) };
             else if (op === 0x14) reg[a] = { n: dx.u32(x.i + 2) };
             else if (op === 0x15) reg[a] = { n: (dx.u16(x.i + 2) << 16) >>> 0 };
+            if (op >= 0x12 && op <= 0x15) {
+              const r = reg[op === 0x12 ? a & 15 : a];
+              if (cond) r.cond = true;
+              if ((op === 0x14 || op === 0x15) && res(r) != null) ev.push({ res: res(r), cond }); // a resource the code loads (const/high16: one whose entry is 0)
+            }
+            if (op >= 0x28 && op <= 0x2a) ev.push({ jump: 1 });
+            if (op === 0x81) { reg[a & 15] = reg[a >> 4] && reg[a >> 4].field != null ? { field: reg[a >> 4].field } : {}; reg[(a & 15) + 1] = {}; } // int-to-long of a field
             else if (op >= 0x16 && op <= 0x18) reg[a] = { wide: op === 0x16 ? dx.dv.getInt16(x.i + 2, true) : op === 0x17 ? dx.dv.getInt32(x.i + 2, true) : Number(dx.dv.getBigInt64(x.i + 2, true)) };
             else if (op === 0x1a || op === 0x1b) {
               const s = dx.str(op === 0x1a ? dx.u16(x.i + 2) : dx.u32(x.i + 2));
@@ -2416,6 +2431,9 @@ function skinCode(dexBufs) {
             else if (op >= 0x59 && op <= 0x5f) {
               const v = reg[a & 15];
               if (v && (v.rgb || v.view != null)) { const k = fieldKey(dx.u16(x.i + 2)); if (!fieldVal.has(k)) fieldVal.set(k, []); fieldVal.get(k).push(v); }
+              const store = (m, val) => { const k = fieldKey(dx.u16(x.i + 2)); if (!m.has(k)) m.set(k, []); m.get(k).push(val); };
+              if (v && v.font) store(fieldFont, v.font);
+              if (v && op === 0x59 && v.n != null && v.wide == null) store(fieldInt, v.n | 0);
             } else if (op >= 0x60 && op <= 0x66) reg[a] = { field: fieldKey(dx.u16(x.i + 2)) };
             else if ((op >= 0x6e && op <= 0x72) || (op >= 0x74 && op <= 0x78)) {
               const range = op >= 0x74, mt = dx.method(dx.u16(x.i + 2)), cnt = range ? a : a >> 4;
@@ -2426,7 +2444,17 @@ function skinCode(dexBufs) {
               if (n === "rgb" && mt.cls === "Landroid/graphics/Color;" && cnt === 3 && [0, 1, 2].every((i) => R(i).n != null)) {
                 const rgb = [0, 1, 2].map((i) => R(i).n & 255);
                 ev.push({ rgb }); last = { rgb };
-              } else if (n === "createFromAsset") { for (let i = 0; i < cnt; i++) if (R(i).s != null) { ev.push({ font: R(i).s }); out.fonts.push(R(i).s); } }
+              } else if (n === "createFromAsset") { for (let i = 0; i < cnt; i++) if (R(i).s != null) { ev.push({ font: R(i).s }); out.fonts.push(R(i).s); last = { font: R(i).s }; } }
+              else if (n === "parseColor" && mt.cls === "Landroid/graphics/Color;" && cnt === 1 && R(0).s != null && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(R(0).s)) { ev.push({ pc: R(0).s.toLowerCase() }); last = { pc: R(0).s.toLowerCase() }; }
+              else if (n === "setTypeface" && cnt >= 2 && R(1).field != null) ev.push({ tf: { field: R(1).field } });
+              else if (n === "setGravity" && cnt === 2 && R(1).n != null) ev.push({ grav: R(1).n });
+              else if (n === "setStackFromBottom" && cnt === 2 && R(1).n != null) ev.push({ stack: R(1).n });
+              else if (n === "alpha" && mt.cls === "Landroid/view/ViewPropertyAnimator;" && cnt === 2 && R(1).n === 0) ev.push({ fade: 1 });
+              else if (n === "setDuration" && mt.cls === "Landroid/view/ViewPropertyAnimator;" && cnt >= 2 && (R(1).field != null || R(1).wide != null)) ev.push({ dur: R(1).wide != null ? R(1).wide : { field: R(1).field } });
+              else if (n === "setMargins" && cnt >= 4) { // (margins as the code sets them, in device pixels)
+                const all = range ? Array.from({ length: cnt }, (_, r) => dx.u16(x.i + 4) + r) : regs.slice(0, cnt), m = all.slice(-4).map((r) => reg[r] || {});
+                if (m.every((v) => v.n != null)) ev.push({ margins: m.map((v) => v.n | 0), cond: m.map((v) => !!v.cond) });
+              }
               else if (n === "inflate" && cnt >= 2 && R(1).n != null) ev.push({ inflate: R(1).n >>> 0 });
               else if (n === "inflate" && (op === 0x71 || op === 0x77)) ev.push({ bind: mt.cls }); // a class's own static inflate (a view binding's)
               else if (n === "currentTimeMillis") timed = true;
@@ -2438,9 +2466,10 @@ function skinCode(dexBufs) {
                 const c = R(1);
                 if (c.rgb) ev.push({ textColor: { rgb: c.rgb } }); else if (c.field != null) ev.push({ textColor: { field: c.field } });
                 else if (c.n != null && (c.n >>> 24) === 0xff) ev.push({ textColor: { rgb: [(c.n >> 16) & 255, (c.n >> 8) & 255, c.n & 255] } });
+                else if (c.pc) ev.push({ tc: c.pc });
               } else if ((n === "setImageDrawable" || n === "setImageResource") && cnt === 2) {
                 const t = target(R(0)), d = n === "setImageResource" ? res(R(1)) : R(1).draw;
-                if (t && d != null) ev.push({ img: d, on: t });
+                if (t && d != null) ev.push(R(1).cond ? { img: d, on: t, cond: true } : { img: d, on: t });
               }
               if ((n === "setBackgroundResource" || n === "getDrawable") && cnt >= 1) {
                 const id = [cnt - 1, cnt - 2].map((at) => (at >= 0 ? res(R(at)) : null)).find((v) => v != null);
@@ -2461,7 +2490,7 @@ function skinCode(dexBufs) {
             if (op === 0x53) reg[(a & 15) + 1] = {};
             if (op === 0x61) reg[a + 1] = {};
           });
-          if (ev.some((e) => e.rgb || e.inflate || e.font || e.vis != null || e.img != null || e.textColor || e.dialog || e.activity || e.test != null || e.bind || e.bg != null)) {
+          if (ev.some((e) => e.rgb || e.inflate || e.font || e.vis != null || e.img != null || e.textColor || e.dialog || e.activity || e.test != null || e.bind || e.bg != null || e.fade || e.stack != null)) {
             ev.cls = cls.name; ev.name = mt0.name; ev.proto = proto;
             out.methods.push(ev);
           }
@@ -2762,6 +2791,62 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
   }
 
   const code = skinCode(dexBufs);
+  /* Lines the adapter styles by its own tests (a look whose adapter styles each line itself, read by shape): after
+     the tests that a line starts with "[" and ends with "]", the branch for bracketed lines; then a chain
+     of branches, each opened by comparing the line's speaker with a constant name, each setting a text
+     colour (Color.parseColor), maybe a font (a field holding one the class loads) and a picture behind
+     the line, the one it sets only under a test (the line being the last of its speaker's run) and the
+     one loaded for the others; the branch after the chain, the other speakers'. Before the tests, what
+     every line gets. Margins are the code's, in device pixels. Null unless a speaker's branch is found. */
+  function lineStyles(evs) {
+    const at = (k) => evs.findIndex((e) => e.test === k);
+    const open = at("["), close = at("]");
+    if (open < 0 || close < open) return null;
+    const upTo = (i) => { const out = []; for (; i < evs.length && !evs[i].jump && !evs[i].inflate; i++) out.push(evs[i]); return { evs: out, end: i }; };
+    const isDrawable = (id) => (entry(id) || {}).type === "drawable";
+    const style = (b) => {
+      const st = {};
+      for (const e of b) {
+        if (e.tc && st.colour == null) st.colour = e.tc;
+        else if (e.tf && fontOk(e.tf)) st.font = e.tf;
+        else if (e.grav != null) st.grav = e.grav;
+        else if (e.margins) { st.m = e.margins; if (e.cond.some((c) => c)) st.mIn = e.margins.map((v, k) => (e.cond[k] ? 0 : v)); }
+        else if (e.img != null && isDrawable(e.img) && st.pic == null) { st.pic = e.img; if (e.cond) st.cond = true; }
+      }
+      return st;
+    };
+    let from = open;
+    while (from > 0 && !evs[from - 1].inflate) from--;
+    const gen = style(evs.slice(from, open)); // (the last font, margins and gravity before the tests)
+    const br = upTo(close + 1), out = { gen, br: style(br.evs), sp: Object.create(null), def: null };
+    let i = br.end + 1, chainEnd = i;
+    for (let n = 0; n < 64 && i < evs.length; n++) {
+      while (i < evs.length && evs[i].s != null) i++;
+      if (i >= evs.length || evs[i].inflate) break;
+      const named = evs[i].test != null && evs[i].test !== "", b = upTo(named ? i + 1 : i), st = style(b.evs);
+      if (!st.colour) break;
+      chainEnd = b.end;
+      if (!named) { out.def = st; break; }
+      const k = evs[i].test.toLowerCase();
+      if (!out.sp[k]) out.sp[k] = st;
+      i = b.end + 1;
+    }
+    if (!Object.keys(out.sp).length) return null;
+    // the picture of a line within its speaker's run: the one the chain loads with no test, none of the branches'
+    const own = new Set([...Object.values(out.sp), out.def || {}].map((st) => st.pic));
+    const inRun = evs.slice(br.end, chainEnd).find((e) => e.res != null && !e.cond && isDrawable(e.res) && !own.has(e.res));
+    if (inRun) out.inRun = inRun.res;
+    // the colour set after the chain, before the next layout is inflated: that of the other rows the
+    // lines' layout stands in for (layouts loaded as constants before it is inflated, through one register)
+    let k = chainEnd;
+    for (; k < evs.length && !evs[k].inflate && !evs[k].tc; k++);
+    if (k < evs.length && evs[k].tc) out.tail = evs[k].tc;
+    let inf = from - 1, before = inf - 1;
+    while (before >= 0 && !evs[before].inflate) before--;
+    out.co = [];
+    for (let j = before + 1; j < inf; j++) if (evs[j].res != null && evs[j].res !== (evs[inf] || {}).inflate && (entry(evs[j].res) || {}).type === "layout") out.co.push(evs[j].res);
+    return out;
+  }
   // all layouts the package has, by id
   const layoutIds = [];
   for (const t of mine) for (const [id, l] of t.entries) if (l[0].type === "layout" && !layoutIds.includes(id)) layoutIds.push(id);
@@ -2811,6 +2896,16 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
     if (e.img != null && e.on && e.on.view != null) { if (!setImg.has(e.on.view)) setImg.set(e.on.view, new Set()); setImg.get(e.on.view).add(e.img); }
   }
   const idOf = (n) => (n.a[A.id] && n.a[A.id].t === 0x01 ? n.a[A.id].d >>> 0 : null);
+  // a view the code hides (GONE) and shows again by a test of a constant string it loads just before
+  // (a passage's name, the story checks at play): those strings
+  const untilOf = (ids) => {
+    const out = [];
+    for (const ev of code.methods) ev.forEach((e, k) => {
+      if (e.vis !== 8 || !e.on || !ids.includes(e.on.view) || !ev.some((o) => o.vis === 0 && o.on && o.on.view === e.on.view)) return;
+      for (let j = k - 1; j >= 0 && j >= k - 8 && (ev[j].vis == null || (ev[j].on && ev[j].on.view === e.on.view)); j--) if (ev[j].s) { if (!out.includes(ev[j].s)) out.push(ev[j].s); break; }
+    });
+    return out;
+  };
   const onClick = (n) => (n.a[A.onClick] && n.a[A.onClick].s) || null;
   const flag = (n, k) => !!(n.a[k] && n.a[k].d);
   if (parent) {
@@ -2828,8 +2923,11 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
         const h = code.methods.filter((ev) => ev.name === handler && ev.proto === "(Landroid/view/View;)V");
         const opens = h.some((ev) => ev.some((e) => e.dialog || e.inflate));
         const pad = pic === n ? [0, 0, 0, 0] : paddingOf(n).map((v) => v || 0);
-        (skin.corners = skin.corners || []).push({ pic: p, w: size(pic, A.layout_width) || imgs[p].w, h: size(pic, A.layout_height) || imgs[p].h, pad,
-          gravity: int(n.a[A.layout_gravity]) || int(pic.a[A.layout_gravity]) || 0, menu: opens });
+        const corner = { pic: p, w: size(pic, A.layout_width) || imgs[p].w, h: size(pic, A.layout_height) || imgs[p].h, pad,
+          gravity: int(n.a[A.layout_gravity]) || int(pic.a[A.layout_gravity]) || 0, menu: opens };
+        const until = untilOf(views.map(idOf).filter((v) => v != null));
+        if (until.length) corner.until = until;
+        (skin.corners = skin.corners || []).push(corner);
         continue;
       }
       // a group of plain pictures laid out by RelativeLayout rules (lights on the frame), and the other
@@ -2900,6 +2998,15 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
       else if (e.textColor && inflated != null && !rowFg.has(inflated)) rowFg.set(inflated, hex(e.textColor));
     }
   }
+  // ... and those it sets by Color.parseColor
+  const rowPc = new Map();
+  if (adapter) {
+    let inflated = null;
+    for (const e of adapter) {
+      if (e.inflate) inflated = e.inflate;
+      else if (e.tc && inflated != null && !rowPc.has(inflated)) rowPc.set(inflated, e.tc);
+    }
+  }
   if (adapter) {
     let after = null;
     for (const e of adapter) {
@@ -2910,8 +3017,26 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
       }
     }
   }
-  // the rows: the layouts the adapter inflates (else all), told apart by what they hold
+  // a look whose adapter styles each line by the code's own tests (see lineStyles)
+  const lines = !top && adapter ? lineStyles(adapter) : null;
+  // the rows: the layouts the adapter inflates (else all), told apart by what they hold (with such lines,
+  // the layouts it loads as well, for one it inflates through a register the code reuses)
   const rowIds = top ? (adapter ? [...adapter.rows] : []) : adapter ? [...new Set(adapter.filter((e) => e.inflate).map((e) => e.inflate))] : layoutIds;
+  if (lines) for (const e of adapter) if (e.res != null && !rowIds.includes(e.res) && (entry(e.res) || {}).type === "layout") rowIds.push(e.res);
+  // the row asking for a typed answer: the layout inflated just before the code loads a pattern for the
+  // story's <<textinput>>; its label, the text before it and the last string the code loads after it
+  let nameId = null, nameEnd = null;
+  if (lines) {
+    const r = adapter.findIndex((e) => e.s != null && e.s.includes("<<textinput"));
+    let k = r;
+    while (k >= 0 && !adapter[k].inflate) k--;
+    if (r >= 0 && k >= 0) {
+      nameId = adapter[k].inflate;
+      const after = [];
+      for (let j = r + 1; j < adapter.length && !adapter[j].inflate && !adapter[j].jump; j++) if (adapter[j].s != null) after.push(adapter[j].s);
+      if (after.length) nameEnd = { add: after[after.length - 1], none: after.length > 1 ? after[after.length - 2] : "" };
+    }
+  }
   const rows = {}, ones = [];
   for (const id of rowIds) {
     const x = await layout(id);
@@ -2943,7 +3068,14 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
       }
       continue;
     }
-    if (!kind || rows[kind]) continue;
+    if (!kind || (rows[kind] && id !== nameId)) continue;
+    // a picture behind a view: an ImageView in the same RelativeLayout aligned to its top and bottom
+    const ref = (n, k) => (n.a[k] && n.a[k].t === 0x01 ? n.a[k].d >>> 0 : null);
+    const behind = async (v) => {
+      const id = idOf(v), par = id != null ? views.find((n) => n.kids.includes(v)) : null;
+      const iv = par && par.kids.find((k) => k !== v && is(k, "ImageView") && k.a[A.src] && ref(k, A.layout_alignTop) === id && ref(k, A.layout_alignBottom) === id);
+      return iv ? { n: iv, pic: picOf(await drawable(iv.a[A.src])) } : null;
+    };
     if (kind === "text") {
       const tv = texts[0];
       const bgN = [tv, x].find((n) => n.a[A.background]);
@@ -2951,12 +3083,16 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
       rows.text = { h: Math.max(size(x, A.layout_height), size(tv, A.layout_height)), m: marginOf(x), p: paddingOf(x), tp: paddingOf(tv), tm: tv === x ? [] : marginOf(tv), bg: picOf(bg),
         size: tv.a[A.textSize] ? dim(tv.a[A.textSize]) : null, gravity: int(tv.a[A.gravity]), colour: tv.a[A.textColor] ? await colour(tv.a[A.textColor]) : null };
       if (bgN === tv) rows.text.bgOnText = true;
+      if (lines) { const bh = await behind(tv); if (bh) rows.text.behind = bh.pic; }
       continue;
     }
     // a row of buttons, with pictures beside them in the same parent (the rails)
     const holder = views.find((n) => n.kids.includes(buttons[0]));
     const items = [];
+    // (with lines styled by the code: a single button's picture behind it, as its own; it is no rail)
+    const back = lines && kind === "end" ? await behind(buttons[0]) : null;
     for (const n of holder ? holder.kids : [buttons[0]]) {
+      if (back && n === back.n) continue;
       if (buttons.includes(n)) items.push({ btn: 1, w: float(n.a[A.layout_weight]) || 1 });
       else if (is(n, "ImageView") && n.a[A.src]) {
         const p = picOf(await drawable(n.a[A.src]));
@@ -2969,6 +3105,25 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
       colour: rowFg.get(id) || (b0.a[A.textColor] ? await colour(b0.a[A.textColor]) : null), up: st({}), down: st({ pressed: true }), on: st({ selected: true }),
       minH: b0.a[A.minHeight] ? size(b0, A.minHeight) : null, fontPad: !(b0.a[A.includeFontPadding] && !b0.a[A.includeFontPadding].d) };
     if (rowFg.has(id)) row.codeColour = true;
+    if (back && back.pic != null) { row.up = row.down = row.on = back.pic; row.behind = true; row.gravity = int(b0.a[A.gravity]); }
+    if (lines && rowPc.has(id)) { row.colour = rowPc.get(id); row.codeColour = true; }
+    // (a row standing in through the lines' layout: the colour the code sets after the lines' chain)
+    if (lines && !row.codeColour && lines.tail && lines.co.includes(id)) { row.colour = lines.tail; row.codeColour = true; }
+    // with lines styled by the code: the pictures behind the buttons' box (a box aligned to its top and
+    // bottom, its pictures sharing its width by weight), and the box's own margins
+    if (lines && kind === "choice" && holder) {
+      const hid = idOf(holder), u = hid != null ? x.kids.find((k) => k !== holder && ref(k, A.layout_alignTop) === hid && ref(k, A.layout_alignBottom) === hid) : null;
+      if (u) {
+        const pics = [];
+        for (const k of u.kids) if (is(k, "ImageView") && k.a[A.src]) { const p = picOf(await drawable(k.a[A.src])); if (p != null) pics.push({ pic: p, w: float(k.a[A.layout_weight]) || 1 }); }
+        if (pics.length) {
+          row.under = { m: marginOf(u).map((v) => v || 0), pics }; row.hm = marginOf(holder);
+          // (each button's own margins and padding, where they differ)
+          row.bms = buttons.map(marginOf); row.bps = buttons.map(paddingOf);
+        }
+      }
+    }
+    if (id === nameId) { if (row.up != null) { row.label = nameEnd; rows.name = row; } continue; }
     if (top) { // a look of the second kind: each button's own picture, the text colour while pressed, the text size
       row.ups = []; row.downs = [];
       for (const b of buttons) {
@@ -3017,7 +3172,7 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
   // looks pressed when tapped, and one that doesn't shows a choice made
   const cpics = rows.choice ? [rows.choice.up, rows.choice.down, rows.choice.on] : [];
   const rest = ones.filter((r) => !cpics.includes(r.up));
-  rows.end = rest.find((r) => r.up !== r.down) || rest[0];
+  rows.end = rest.find((r) => r.up !== r.down) || rest.find((r) => !r.behind) || rest[0];
   const made = rest.find((r) => r !== rows.end && r.up === r.down);
   if (made) rows.made = made;
   // after a pick: another selector the code sets, of the same pictures as the choice's
@@ -3032,6 +3187,35 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
     if (!rows.choice.past) rows.choice.past = { on: rows.choice.on, off: rows.choice.down, down: rows.choice.up };
   }
   Object.assign(skin, rows);
+  if (lines) {
+    const fonts = [];
+    const conv = async (st) => {
+      if (!st) return null;
+      const o = { colour: st.colour || null, grav: st.grav != null ? st.grav : null, m: st.m || null, mIn: st.mIn || null };
+      if (st.font) { if (!fonts.includes(st.font)) fonts.push(st.font); o.font = fonts.indexOf(st.font); }
+      if (st.pic != null) o.pic = picOf(await drawable({ t: 0x01, d: st.pic }));
+      if (st.cond) o.cond = true;
+      return o;
+    };
+    const L = { gen: await conv(lines.gen), br: await conv(lines.br), def: await conv(lines.def), sp: Object.create(null) };
+    for (const k in lines.sp) L.sp[k] = await conv(lines.sp[k]);
+    if (lines.inRun != null) L.inRun = picOf(await drawable({ t: 0x01, d: lines.inRun }));
+    L.fonts = fonts.map((f) => baseName(f).toLowerCase());
+    skin.lines = L;
+    // the list stacks from the top while its rows don't fill it: the app's own code (the adapter's package)
+    // turns stacking from the bottom off
+    const pkg = adapter.cls.replace(/[^/]*$/, "");
+    if (code.methods.some((ev) => ev.cls.startsWith(pkg) && ev.some((e) => e.stack === 0))) skin.stackTop = true;
+    // a choice tapped: the sound its button's listener plays (a class of the adapter's own), and the
+    // choices fading out over the time it sets before the choice is made
+    const inner = adapter.cls.replace(/;$/, "$");
+    for (const ev of code.methods) {
+      if (!ev.cls.startsWith(inner) || ev.name !== "onClick" || !ev.some((e) => e.fade)) continue;
+      const d = ev.find((e) => e.dur != null && typeof e.dur === "number"), snd = ev.find((e) => e.res != null && (entry(e.res) || {}).type === "raw");
+      // (its time: a constant, or a field the class sets to one or another: the longest, the shortest at the fastest speed)
+      if (d && d.dur > 0 && d.dur <= 5000) { skin.pick = { ms: d.dur, fast: d.durMin > 0 ? d.durMin : d.dur }; if (snd) skin.pick.sound = entry(snd.res).name; break; }
+    }
+  }
   if (top) {
     await cellsPost(rowIds, adapter);
     if (!skin.cell) return null;
@@ -3167,8 +3351,56 @@ function fontMetrics(buf) {
     return upm >= 16 && asc > 0 && desc >= 0 ? [asc / upm, desc / upm] : null;
   } catch (e) { return null; }
 }
+// A font's ascent, descent and units per em (head, hhea), and each character's advance in units (cmap
+// formats 4 and 12, hmtx); null when unreadable
+function fontAdvances(buf) {
+  try {
+    const dv = new DataView(buf), n = dv.getUint16(4), at = {};
+    for (let i = 0; i < n && 12 + 16 * i + 16 <= buf.byteLength; i++) {
+      const p = 12 + 16 * i;
+      at[String.fromCharCode(dv.getUint8(p), dv.getUint8(p + 1), dv.getUint8(p + 2), dv.getUint8(p + 3))] = dv.getUint32(p + 8);
+    }
+    if (at.head == null || at.hhea == null || at.hmtx == null || at.cmap == null) return null;
+    const upm = dv.getUint16(at.head + 18), asc = dv.getInt16(at.hhea + 4), desc = -dv.getInt16(at.hhea + 6), nh = dv.getUint16(at.hhea + 34);
+    if (!(upm >= 16 && asc > 0 && desc >= 0 && nh > 0)) return null;
+    const advOf = (g) => dv.getUint16(at.hmtx + 4 * Math.min(g, nh - 1));
+    // the Unicode subtable: format 12 if there is one, else format 4
+    let sub = null;
+    for (let i = 0, nt = dv.getUint16(at.cmap + 2); i < nt; i++) {
+      const pid = dv.getUint16(at.cmap + 4 + 8 * i), eid = dv.getUint16(at.cmap + 6 + 8 * i), o = at.cmap + dv.getUint32(at.cmap + 8 + 8 * i), f = dv.getUint16(o);
+      if (!(pid === 0 || (pid === 3 && (eid === 1 || eid === 10)))) continue;
+      if (f === 12 || (f === 4 && !sub)) sub = { f, o };
+    }
+    if (!sub) return null;
+    const glyph = (c) => {
+      const o = sub.o;
+      if (sub.f === 12) {
+        for (let i = 0, k = dv.getUint32(o + 12); i < k; i++) {
+          const g = o + 16 + 12 * i, a = dv.getUint32(g), b = dv.getUint32(g + 4);
+          if (c >= a && c <= b) return dv.getUint32(g + 8) + c - a;
+        }
+        return 0;
+      }
+      if (c > 0xffff) return 0;
+      const seg = dv.getUint16(o + 6) / 2, ends = o + 14, starts = ends + 2 * seg + 2, deltas = starts + 2 * seg, offs = deltas + 2 * seg;
+      for (let i = 0; i < seg; i++) {
+        if (c > dv.getUint16(ends + 2 * i)) continue;
+        const a = dv.getUint16(starts + 2 * i);
+        if (c < a) return 0;
+        const ro = dv.getUint16(offs + 2 * i), d = dv.getInt16(deltas + 2 * i);
+        if (!ro) return (c + d) & 0xffff;
+        const g = dv.getUint16(offs + 2 * i + ro + 2 * (c - a));
+        return g ? (g + d) & 0xffff : 0;
+      }
+      return 0;
+    };
+    const memo = new Map();
+    return { upm, asc, desc, adv: (c) => { if (!memo.has(c)) { const g = glyph(c); memo.set(c, g ? advOf(g) : null); } return memo.get(c); } };
+  } catch (e) { return null; }
+}
 async function setupFonts() {
   if (!document.fonts || typeof FontFace !== 'function') return;
+  G.skMetrics = {}; // (a look whose code styles its lines: its fonts' metrics, by file name: skTrack)
   if (G.fontFaces) for (const f of G.fontFaces) document.fonts.delete(f);
   G.fontFaces = [];
   for (const k of ['--sk-fpt', '--sk-fpb']) document.documentElement.style.removeProperty(k);
@@ -3182,6 +3414,8 @@ async function setupFonts() {
     const sk = G.app && G.app.skin && G.app.skin.font, stem = sk ? stemOf(sk) : null;
     const fams = ["StoryFont"];
     if (sk && (n === sk || (n.startsWith(stem) && /^[-_ ]?bold\.[a-z0-9]+$/.test(n.slice(stem.length))))) fams.push("SkinFont");
+    // (the fonts the code sets on lines of one kind or another, each as a family of its own)
+    ((G.app && G.app.skin && G.app.skin.lines && G.app.skin.lines.fonts) || []).forEach((x, i) => { if (n === x) fams.push("SkinLine" + i); });
     if (sk && n === sk) {
       // Android's font padding (a Button's includeFontPadding): the font's box past its ascent and descent
       const fp = fontPadding(await f.blob.arrayBuffer());
@@ -3190,9 +3424,14 @@ async function setupFonts() {
     // (a look of the second kind: the font's own ascent and descent (hhea), with no line gap, as Android
     // spaces and places its lines, whatever metrics the browser would take)
     const hh = sk && n === sk && G.app.skin.cell ? fontMetrics(await f.blob.arrayBuffer()) : null;
+    // (a look whose code styles its lines: its fonts' ascent, descent and advances, and for the lines'
+    // own families, the ascent and descent alone placing the text, as Android does)
+    const lm = G.app && G.app.skin && G.app.skin.lines && (fams.length > 1) ? fontAdvances(await f.blob.arrayBuffer()) : null;
+    if (lm) G.skMetrics[n] = lm;
+    const lineFace = lm ? { ascentOverride: (lm.asc / lm.upm * 100).toFixed(3) + "%", descentOverride: (lm.desc / lm.upm * 100).toFixed(3) + "%", lineGapOverride: "0%" } : {};
     for (const fam of fams) {
       try {
-        const ff = new FontFace(fam, await f.blob.arrayBuffer(), fam === "SkinFont" ? Object.assign({ weight: n === sk ? "400" : "700", style: "normal" },
+        const ff = new FontFace(fam, await f.blob.arrayBuffer(), fam.startsWith("SkinLine") ? Object.assign({ weight: "400", style: "normal" }, lineFace) : fam === "SkinFont" ? Object.assign({ weight: n === sk ? "400" : "700", style: "normal" },
           hh ? { ascentOverride: (hh[0] * 100).toFixed(3) + "%", descentOverride: (hh[1] * 100).toFixed(3) + "%", lineGapOverride: "0%" } : {}) : { weight, style });
         await ff.load();
         document.fonts.add(ff);
@@ -3565,7 +3804,7 @@ function applySkin() {
   // rows of buttons: the choices, the ending's button, a choice made. (The padding is the label's: the
   // buttons share the row by weight as on Android, where padding is inside a view's share.)
   const fgs = {};
-  for (const [k, r] of [["choice", SK.choice], ["end", SK.end], ["made", SK.made]]) {
+  for (const [k, r] of [["choice", SK.choice], ["end", SK.end], ["made", SK.made], ["name", SK.name]]) {
     if (!r) continue;
     R.push(".sk-" + k + " { " + (r.h ? "height: " + dpx(r.h) + ";" : "") + " margin: " + [1, 2, 3, 0].map((x) => dpx(nth(r.m, x, 0))).join(" ") + "; }");
     // (a choice made: the colour its code sets, else the story's, over a dark box)
@@ -3573,7 +3812,8 @@ function applySkin() {
     fgs[k] = fg || "#000";
     // a button of its own height is at least Android's (48 dp, or the layout's) and its picture's
     const im = r.up != null ? SK.imgs[r.up] : null;
-    const minH = r.h ? skMin(r.up) : Math.max(r.minH != null ? r.minH : 48, im ? im.h : 0, skMin(r.up));
+    // (a picture behind the button, aligned to it, takes the button's size)
+    const minH = r.h ? skMin(r.up) : Math.max(r.minH != null ? r.minH : 48, im && !r.behind ? im.h : 0, skMin(r.up));
     R.push(".sk-" + k + " .sk-btn { margin: " + [1, 2, 3, 0].map((x) => dpx(nth(r.bm, x, 0))).join(" ") + "; min-height: " + dpx(minH) + "; color: " + fgs[k] + "; }");
     // the label's padding, and the font's own past its ascent and descent (includeFontPadding)
     const pad = skPads(r.bp, r.up).map((x, j) => "calc(" + (Math.round((+x || 0) * 100) / 100) + " * var(--dp)" + (r.fontPad && j % 2 === 0 ? " + var(" + (j ? "--sk-fpb" : "--sk-fpt") + ", 0em)" : "") + ")");
@@ -3582,6 +3822,7 @@ function applySkin() {
   }
   if (SK.spin) R.push(".sk-spin { height: " + dpx(SK.spin.h || 40) + "; }");
   if (SK.cell) skCellCss(R);
+  if (SK.lines) skLinesCss(R);
   R.push(".sk-corner, .sk-light { position: absolute; z-index: 3; box-sizing: content-box; background: center / contain no-repeat; }");
   sheet.textContent = R.join("\n");
   skContrast(fgs);
@@ -3616,6 +3857,7 @@ function applySkin() {
     if (!skImg(c.pic)) continue;
     const opens = c.menu && !(M && skImg(M.btn));
     const b = el(opens ? "button" : "div", "sk-corner"), hz = c.gravity & 7, v = c.gravity & 0x70, [l, t, r, bt] = c.pad;
+    if (c.until) b._skUntil = c.until; // (hidden until the story has played one of these passages: skCorners)
     b.style.cssText = "width: " + dpx(c.w) + "; height: " + dpx(c.h) + "; padding: " + [t, r, bt, l].map(dpx).join(" ") + "; background-image: url(\"" + skImg(c.pic) + "\");"
       + " background-origin: content-box; background-clip: content-box; border: 0;"
       + (hz === 5 ? " right: 0;" : hz === 1 ? " left: 50%; translate: -50% 0;" : " left: 0;") + (v === 0x50 ? " bottom: 0;" : v === 0x10 ? " top: 50%; translate: " + (hz === 1 ? "-50%" : "0") + " -50%;" : " top: 0;");
@@ -3636,6 +3878,7 @@ function applySkin() {
     phone.appendChild(d);
   }
   skLights();
+  skCorners();
   if (!(M && skImg(M.btn)) && !corner) {
     const g = $("#menuBtn").cloneNode(true);
     g.id = ""; g.className = "iconbtn sk-gear";
@@ -3726,6 +3969,17 @@ function sizeSkin() {
   const lh = word.getBoundingClientRect().height / 100;
   probe.remove();
   if (lh > 0.5 && lh < 3) r.setProperty("--sk-lh", lh.toFixed(3)); else r.removeProperty("--sk-lh");
+  // (the same for each font the code sets on lines: as Android spaces them, its ascent and descent each
+  // rounded to whole pixels of the phone the look is laid out for)
+  ((SK.lines && SK.lines.fonts) || []).forEach((f, i) => {
+    const fm = G.skMetrics && G.skMetrics[f], px = size * PHONE_PX;
+    if (fm) { r.setProperty("--sk-lh" + i, ((Math.round(fm.asc * px / fm.upm) + Math.round(fm.desc * px / fm.upm)) / px).toFixed(5)); return; }
+    probe.style.fontFamily = "SkinLine" + i + ", SkinFont, " + getComputedStyle(document.body).fontFamily;
+    document.body.appendChild(probe);
+    const h = word.getBoundingClientRect().height / 100;
+    probe.remove();
+    if (h > 0.5 && h < 3) r.setProperty("--sk-lh" + i, h.toFixed(3)); else r.removeProperty("--sk-lh" + i);
+  });
   skPlaceLights();
 }
 window.addEventListener("resize", sizeSkin);
@@ -3778,8 +4032,128 @@ function skPlaceLights() {
     d.style.left = dpx(r.l); d.style.top = dpx(r.t); d.style.width = dpx(r.r - r.l); d.style.height = dpx(r.b - r.t);
   }
 }
+/* Lines the app's code styles itself (readSkin: lineStyles): each line's box is its text view, with its
+   padding; the picture behind the text view drawn over the whole box; the colour, font, gravity and
+   margins of the line's branch: bracketed lines', its speaker's, or the other speakers'. The code sets
+   margins in device pixels: here, those of the phone the look is laid out for. */
+const PHONE_PX = 3.5; // device pixels per dp of that phone (1440 px across PHONE_DP[0])
+function skLinesCss(R) {
+  const T = SK.text || {};
+  R.push("body.skin .sk-text.sk-ln { margin: 0; min-height: 0; padding: " + skPad(T.tp) + "; }");
+  R.push("body.skin .sk-text.sk-ln .sk-t { padding: 0; }");
+  if (SK.stackTop) R.push("body.skin #chat { margin-top: 0; }");
+  // (rows fade in on Android's default curve, accelerating then decelerating)
+  R.push("body.skin .sk-in { animation-timing-function: ease-in-out; }");
+  for (const k of ["made", "name"]) {
+    const r = SK[k];
+    if (r && r.gravity != null) R.push(".sk-" + k + " .sk-btn { justify-content: " + skJustify(r.gravity) + "; align-items: " + skAlign(r.gravity) + "; text-align: " + skText(r.gravity) + "; }");
+  }
+  (SK.lines.fonts || []).forEach((f, i) => R.push(".sk-lf" + i + " { font-family: SkinLine" + i + ", SkinFont, var(--font); line-height: var(--sk-lh" + i + ", var(--sk-lh, normal)); }"));
+}
+function skLineCoded(text, speaker, sid) {
+  const L = SK.lines, d = el("div", "sk-text sk-ln"), t = el("div", "sk-t");
+  appendRich(t, text);
+  d.appendChild(t);
+  const br = /^\[[\s\S]*\]$/.test(String(text).trim()), key = String(speaker || "").toLowerCase();
+  const st = br ? L.br : (Object.prototype.hasOwnProperty.call(L.sp, key) && L.sp[key]) || L.def || {}, gen = L.gen || {};
+  // (a run: lines of one speaker in a row, the speaker the story names for the line. As in the app,
+  // whose code gives a line the default speaker unless one is named, a line with none, a bracketed one
+  // too, is in the default speaker's run)
+  d.dataset.ln = String(sid || speaker || G.tweeDefSpeaker || "").toLowerCase();
+  d._sk = st;
+  const g = st.grav != null ? st.grav : gen.grav != null ? gen.grav : 0x13, font = st.font != null ? st.font : gen.font;
+  const fg = skColour(st.colour) || skColour(SK.text && SK.text.colour);
+  if (fg) d.style.color = fg;
+  if (font != null) d.classList.add("sk-lf" + font);
+  d.style.justifyContent = skJustify(g); d.style.alignItems = skAlign(g); d.style.textAlign = skText(g);
+  skRun(d, true);
+  return d;
+}
+// a line drawn as the last of its speaker's run, or not: its margins and picture
+function skRun(d, last) {
+  if (d._skLast === last) return;
+  d._skLast = last;
+  const L = SK.lines, st = d._sk, m = (!last && st.mIn) || st.m || (L.gen && L.gen.m) || [0, 0, 0, 0];
+  d.style.margin = [1, 2, 3, 0].map((k) => dpx(m[k] / PHONE_PX)).join(" ");
+  const pic = st.pic == null ? null : !last && st.cond ? (L.inRun != null ? L.inRun : null) : st.pic;
+  if (pic === d._skPic) return;
+  if (d._skPic != null) d.classList.remove("ski-" + d._skPic);
+  d._skPic = pic;
+  d.classList.remove("np"); d.style.removeProperty("--np-up"); d._skDrawn = null;
+  if (pic == null) { d._skUp = null; return; }
+  d.classList.add("ski-" + pic);
+  if (d._skUp != null) { d._skUp = d._skDown = pic; if (d.isConnected) skNineDraw(d); } else skNine(d, pic, pic);
+}
+// the lines from row index `from` on (and the one before), each the last of its run unless the next row
+// is a line of the same speaker (rows that show nothing aside)
+function skRuns(from) {
+  if (!SK || !SK.lines) return;
+  const kids = chat.children;
+  let i = Math.min(Math.max(0, (from || 0) - 1), kids.length - 1);
+  while (i > 0 && !kids[i].firstElementChild) i--;
+  const i0 = i;
+  let prev = null;
+  for (; i >= 0 && i < kids.length; i++) {
+    const r = kids[i].firstElementChild;
+    if (!r) continue;
+    const ln = r.classList.contains("sk-ln") ? r : null;
+    if (prev) skRun(prev, !(ln && ln.dataset.ln && ln.dataset.ln === prev.dataset.ln));
+    prev = ln;
+  }
+  if (prev) skRun(prev, true);
+  const ts = [];
+  for (let j = Math.max(0, i0); j < kids.length; j++) ts.push(...kids[j].querySelectorAll(".sk-ln .sk-t, .sk-btn .sk-l"));
+  skTrack(ts);
+}
+/* Android lays text out in whole pixels: each character's advance is rounded to the device's pixels.
+   Over a text, the difference from the font's exact advances, spread as letter spacing (on the phone
+   the look is laid out for), so that lines fill and break as in the app. (All read first, then set.) */
+function skTrack(ts) {
+  if (!G.skMetrics) return;
+  const dp = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dp"));
+  if (!(dp > 0)) return;
+  const todo = ts.filter((t) => t._skTr !== t.textContent).map((t) => {
+    const cs = getComputedStyle(t), fam = cs.fontFamily.split(",")[0].trim().replace(/["']/g, ""), m = /^SkinLine(\d+)$/.exec(fam);
+    return { t, fm: G.skMetrics[m ? SK.lines.fonts[+m[1]] : fam === "SkinFont" ? SK.font : ""], size: parseFloat(cs.fontSize) / dp };
+  });
+  for (const { t, fm, size } of todo) {
+    t._skTr = t.textContent;
+    if (!fm || !(size > 0)) continue;
+    const px = size * PHONE_PX;
+    let n = 0, d = 0;
+    for (const ch of t.textContent) { const a = fm.adv(ch.codePointAt(0)); if (a == null) continue; const x = a * px / fm.upm; d += Math.round(x) - x; n++; }
+    t.style.letterSpacing = n ? "calc(" + (d / n / PHONE_PX).toFixed(4) + " * var(--dp))" : "";
+  }
+}
+// the buttons on the frame the code hides until the story has played a passage (one it names)
+function skCorners() {
+  if (!SK || ![...document.querySelectorAll(".sk-corner")].some((b) => b._skUntil)) return;
+  const pd = E && E.getPlayerData ? engineCall("reading the progress", () => E.getPlayerData()) : null, seen = (pd && pd.seen) || {};
+  for (const b of document.querySelectorAll(".sk-corner")) {
+    const ps = (b._skUntil || []).filter((p) => G.tweePassages && G.tweePassages.has(p));
+    b.hidden = ps.length > 0 && !ps.some((p) => seen[p]);
+  }
+}
+// the app's fastest speed (a look whose code times the choices' fade by it): its rows come with no
+// fade and no sound, and the choices fade out faster
+function skFast() {
+  if (!SK || !SK.pick || !SK.lines || !E || !E.getPlayerData) return false;
+  const pd = engineCall("reading the progress", () => E.getPlayerData());
+  return !!pd && pd.speed === TWEE_SPEEDS[TWEE_SPEEDS.length - 1];
+}
+// A choice tapped, as the app: its sound alone, the choices fading out, then the choice made
+function skPick(w, n, i, a) {
+  if (w._skGoing || G.busy) return;
+  w._skGoing = true;
+  const P = SK.pick, ms = skFast() ? P.fast || P.ms : P.ms;
+  if (P.sound) playSoundByName(P.sound);
+  w.style.setProperty("--sk-going", ms / 1000 + "s");
+  w.classList.add("sk-going");
+  setTimeout(() => { if (w.isConnected) pick(n, i, a, true); }, ms);
+}
 // A line of the story in the app's look
-function skLine(text, sys, speaker) {
+function skLine(text, sys, speaker, sid) {
+  if (SK.lines) return skLineCoded(text, speaker, sid);
   const d = el("div", "sk-text" + (sys ? " sys" : "") + (SK.text && SK.text.bg != null ? " ski-" + SK.text.bg : ""));
   const t = el("div", "sk-t");
   appendRich(t, text);
@@ -3798,6 +4172,12 @@ function skButtons(kind, labels, look) {
   const btns = [];
   let li = 0;
   const items = r.items;
+  if (r.under) { // the pictures behind the buttons' box, from its top margin down, sharing its width
+    const u = el("div", "sk-under");
+    u.style.top = dpx(nth(r.under.m, 1, 0));
+    for (const p of r.under.pics) { const d = el("div", "ski-" + p.pic); d.style.flex = p.w + " 1 0"; skNine(d, p.pic, p.pic); u.appendChild(d); }
+    row.appendChild(u);
+  }
   const nBtn = items.filter((x) => x.btn).length;
   for (const it of items) {
     if (it.rail != null) {
@@ -3814,6 +4194,8 @@ function skButtons(kind, labels, look) {
       const b = el("button", "sk-btn ski-" + st.up + (st.down != null ? " skp-" + st.down : ""));
       b.style.flex = it.w + " 1 0";
       const lab = el("span", "sk-l");
+      if (r.bms && r.bms[li]) b.style.margin = [1, 2, 3, 0].map((x) => dpx(nth(r.bms[li], x, 0))).join(" ");
+      if (r.bps && r.bps[li]) lab.style.padding = skPads(r.bps[li], st.up).map((x, j) => "calc(" + (Math.round((+x || 0) * 100) / 100) + " * var(--dp)" + (r.fontPad && j % 2 === 0 ? " + var(" + (j ? "--sk-fpb" : "--sk-fpt") + ", 0em)" : "") + ")").join(" ");
       appendRich(lab, labels[li]);
       b.appendChild(lab);
       skNine(b, st.up, st.down);
@@ -3857,7 +4239,7 @@ function skButtons(kind, labels, look) {
 function skinNode(n, i, isLive, w) {
   const type = typeName(n.type);
   if (type === "text") {
-    w.appendChild(skLine(lineText(n), n.styleKey === "system", n.speaker));
+    w.appendChild(skLine(lineText(n), n.styleKey === "system", n.speaker, n.sid));
   } else if (type === "choice" && SK.choice) {
     const map = engineCall("reading the choices", () => E.getCategoryMap()), cat = map && map[n.processedValue], acts = (cat && cat.actions) || [];
     const C = SK.choice, picked = n.input_value != null, k = acts.findIndex((a) => a.identifier === n.input_value);
@@ -3876,7 +4258,7 @@ function skinNode(n, i, isLive, w) {
         (j) => (!picked ? (C.ups ? { up: C.ups[j % C.ups.length], down: C.downs[j % C.downs.length] } : { up: C.up, down: C.down }) : j === k ? { up: C.past.on, down: C.past.down } : { up: C.past.off, down: C.past.down }));
       w.appendChild(choice.row);
       btns = choice.btns;
-      if (!picked) btns.forEach((b, j) => b.addEventListener("click", () => pick(n, i, acts[j])));
+      if (!picked) btns.forEach((b, j) => b.addEventListener("click", () => (SK.pick ? skPick(w, n, i, acts[j]) : pick(n, i, acts[j]))));
       else btns.forEach((b, j) => b.setAttribute("aria-pressed", j === k ? "true" : "false"));
     }
     if (picked) {
@@ -3894,6 +4276,12 @@ function skinNode(n, i, isLive, w) {
         else for (const b of btns) { b.setAttribute("aria-disabled", "true"); b.classList.add("locked"); b.title = w.title; } // (still pressable, as in the app: a tap does nothing)
       }
     }
+  } else if (type === "text_input" && n.input_value == null && SK.name) {
+    // the question for a typed answer: a row whose tap asks for it (the text that asks it, and the code's own ending)
+    const lab = SK.name.label || {}, ask = n.ask ? String(n.ask).trim() : "";
+    const { row, btns } = skButtons("name", [ask ? ask + (lab.add || "") : lab.none || "…"], () => ({ up: SK.name.up, down: SK.name.down }));
+    btns[0].addEventListener("click", () => { G.skAsk = n.waypoint; dock.textContent = ""; showInput(n, i); });
+    w.appendChild(row);
   } else if (type === "text_input" && n.processedValue && (SK.made || SK.choice)) {
     // a typed answer: drawn as the choice made, the reader's reply
     const look = SK.made ? { up: SK.made.up, down: SK.made.down } : { up: SK.choice.past.on, down: SK.choice.past.down };
@@ -3907,7 +4295,7 @@ function skinNode(n, i, isLive, w) {
     w.appendChild(row);
     markEnding(i, isLive);
   } else return undefined;
-  if (isLive) w.classList.add("sk-in");
+  if (isLive && !G.skQuiet) w.classList.add("sk-in");
   return w;
 }
 // The ending button's label: the strings' display_system_message (an engine.js game's strings may prefix it)
@@ -4135,7 +4523,7 @@ const chat = $('#chat'), live = $('#live'), dock = $('#dock'), scroller = $('#sc
 // A line's text as shown: a Twee story's line by a speaker StorySpeakers names starts with that name,
 // "Alice: …", unless the app's code has the speakers (it shows them by colour alone).
 function lineText(n) {
-  if (!n.who || G.appSpeakers) return n.processedValue;
+  if (!n.who || G.appSpeakers || (SK && SK.lines)) return n.processedValue; // (nor where the code styles the lines itself)
   return "<b>" + String(n.who).replace(/&/g, "&amp;").replace(/</g, "&lt;") + ":</b> " + n.processedValue;
 }
 function typeName(t) { return typeof t === 'number' && window.NodeType ? window.NodeType[t] : t; }
@@ -4316,14 +4704,17 @@ function refresh(opts) {
   catch (e) { toast('Engine error while reading the story: ' + e.message); return; }
   const wasNear = nearBottom();
   const now = Date.now();
-  if (opts.full || seq.length < G.shown) { chat.textContent = ''; G.shown = 0; }
+  if (opts.full || seq.length < G.shown) { chat.textContent = ''; G.shown = 0; G.skAsk = null; }
   for (const i of opts.changed || []) {
     if (i >= G.shown) continue;
     const old = chat.children[i];
     if (old) old.replaceWith(makeNode(seq[i], i, false, old));
   }
+  let from = G.shown; // (the first row drawn again or added: runs of lines are redrawn from there)
+  for (const j of opts.changed || []) if (j < from) from = j;
   let k = G.shown;
   const isLive = G.started && !opts.full;
+  G.skQuiet = isLive && skFast(); // (the app's fastest speed: rows with no fade and no sound)
   let incoming = false, outgoing = false, asking = false;
   while (k < seq.length && !(seq[k].availableTime > now)) {
     const n = seq[k];
@@ -4337,12 +4728,14 @@ function refresh(opts) {
   }
   const added = k - G.shown;
   G.shown = k;
-  if (isLive && added) {
+  if (isLive && added && !G.skQuiet) {
     if (asking && G.sfx.choice) playSfx('choice');
     else if (incoming) playSfx('incoming'); else if (outgoing) playSfx('outgoing');
   }
+  skRuns(from);
   syncMusic(seq);
   updateDock(seq, k, now);
+  skCorners();
   G.started = true;
   if (opts.full || wasNear || added) stickToBottom();
   if (k < seq.length) {
@@ -4522,16 +4915,17 @@ function showChoices(node, i) {
   }
 }
 
-function pick(node, i, action) {
+function pick(node, i, action, quiet) {
   if (G.busy) return;
   G.busy = true;
-  playSfx('tap');
+  if (!quiet) playSfx('tap'); // (quiet: the app's look has sounded the choice, skPick)
   const ok = engineCall('making the choice', () => E.triggerWaypoint(action.identifier));
   G.busy = false;
   if (!ok) { toast('The engine did not accept that choice' + lastWarning()); refresh(); return; }
   // a Twee game's app sounds its made-choice row as a message, unless it uses an outgoing sound
   // (not when the next message is already due: refresh sounds that one, and twice would be one too many)
-  if (G.twee && G.app && !G.sfx.outgoing) {
+  if (quiet) { /* sounded */ }
+  else if (G.twee && G.app && !G.sfx.outgoing) {
     const nx = E.getSequence()[i + 1];
     if (!(nx && nx.availableTime <= Date.now())) setTimeout(() => playSfx('incoming'), 250);
   } else playSfx('outgoing');
@@ -4560,6 +4954,7 @@ function inputHint(node) {
 }
 
 function showInput(node, i) {
+  if (SK && SK.name && G.skAsk !== node.waypoint) return; // (the app's look: asked once its row is tapped)
   const hint = inputHint(node);
   if (node.ask) { const lb = el("div", "inputlabel"); appendRich(lb, node.ask + " …"); dock.appendChild(lb); } // a Twee question: the text that asks it
   else if (hint.label) dock.appendChild(el('div', 'inputlabel', oneLine(hint.label)));
@@ -4586,6 +4981,7 @@ function showInput(node, i) {
     // The engine's triggerWaypoint runs TextInputNode.processInput on the waiting node itself.
     const ok = engineCall('sending your answer', () => E.triggerWaypoint(node.waypoint, v));
     if (!ok) { toast('The engine did not accept that answer' + lastWarning()); return; }
+    G.skAsk = null;
     playSfx('outgoing');
     persist();
     refresh({ changed: [i] });
@@ -4748,6 +5144,7 @@ async function clearSaves() {
 async function bootEngine() {
   const d = await loadLangData(G.lang);
   G.defaultMusic = undefined;
+  G.tweePassages = null; G.tweeDefSpeaker = ""; G.skAsk = null;
   if (G.twee) return bootTwee(d);
   E = newEngine();
   G.strings = d.s;
@@ -4778,6 +5175,7 @@ async function bootEngine() {
 async function bootTwee(d) {
   // no music_start: the app's music table, if its code has one, else the largest track throughout
   G.appMusic = appMusicFor(d.w);
+  G.tweePassages = d.w.passages; G.tweeDefSpeaker = d.w.defSpeaker || "";
   G.musicKey = undefined;
   const opts = () => ({ musicKeys: G.appMusic ? G.appMusic.keys : null, appPacing: !!(G.app && G.app.speakers), lang: d.w.lang });
   E = newTweeEngine(d.w, opts());
