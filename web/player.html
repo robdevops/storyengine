@@ -3699,8 +3699,9 @@ const skColour = (c) => { const o = parseColor(c); return o ? css(o) : null; };
 
 /* A 9-patch drawn as the box's own picture, at its size in device pixels: drawn in pieces by the
    browser (border-image), the pieces of a scaled 9-patch leave seams between them. Until it is
-   drawn, and for big boxes (the frame), the border-image is shown. */
+   drawn, the border-image is shown. */
 const NP = { imgs: new Map(), pics: new Map(), ro: null, gen: 0 };
+const NP_MAX = 16e6; // the most device pixels a 9-patch is drawn at (a 4K screen's frame and more)
 function skNineReset() {
   NP.gen++;
   if (NP.ro) NP.ro.disconnect();
@@ -3743,9 +3744,11 @@ function skNinePic(i, W, H, dp) {
 function skNineDraw(e) {
   const up = e._skUp, down = e._skDown;
   if (!SK || !SK.imgs[up]) return;
-  const r = e.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const r = e.getBoundingClientRect(), d0 = window.devicePixelRatio || 1;
+  // a box bigger than NP_MAX device pixels is drawn smaller and stretched over it: softer, but seamless
+  const dpr = d0 * Math.min(1, Math.sqrt(NP_MAX / Math.max(1, r.width * r.height * d0 * d0)));
   const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
-  if (!W || !H || W * H > 4e6) return;
+  if (!W || !H) return;
   const dp = Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dp")) * dpr * 1000) / 1000;
   if (!(dp > 0)) return;
   const want = W + " " + H + " " + dp;
@@ -3827,7 +3830,7 @@ function applySkin() {
   sheet.textContent = R.join("\n");
   skContrast(fgs);
   // the frame over the story, the menu button below it
-  if (SK.frame != null) { const f = el("div", "sk-frame ski-" + SK.frame); phone.appendChild(f); }
+  if (SK.frame != null) { const f = el("div", "sk-frame ski-" + SK.frame); phone.appendChild(f); skNine(f, SK.frame, SK.frame); }
   const M = SK.menu;
   if (M && skImg(M.btn)) {
     const bi = SK.imgs[M.btn];

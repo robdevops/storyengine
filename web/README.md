@@ -271,7 +271,8 @@ game's:
   Layouts, drawables and the manifest are compiled XML, read in the
   browser; 9-patch pictures are drawn by the stretch areas and padding
   in their `npTc` chunk, each at its box's size in device pixels, so
-  that no seams show where its parts meet. A picture that can't be read
+  that no seams show where its parts meet; the frame too. A box over 16
+  megapixels (past a 5K screen) is drawn smaller and stretched to fit. A picture that can't be read
   is left out, and the rest of the look is still used.
 - **The story screen** is the layout with a `ListView` that stacks from
   the bottom: its margins and padding place the story. A picture after
