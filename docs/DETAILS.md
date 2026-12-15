@@ -58,8 +58,12 @@ the id of a game's file in no language that is left out as an older
 copy of a language's (`mygame` to `mygame_en`, and its id before it
 was in a folder), and each id a story's `formerly:` setting names, each
 with its extra stories' ids (`mygame.extra1` to `mygame.extra1_en`). If several stories could take a saved id,
-the saves go to the one whose story has every passage they
-name, and stay as they are if that isn't one alone.
+the saves go to the one whose story has every passage they are at;
+if that isn't one alone, to the one of those whose `formerly:` names
+the id; else to the one that also has every passage they visited or
+offer as a choice; and they stay as they are if that isn't one alone
+either. So when two games each had a `StoryData_en.txt`, a `formerly:
+storydata_en` in one game's add-on gives it the saves both could take.
 
 ### If signalbot says "server exited"
 

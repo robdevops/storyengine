@@ -44,6 +44,10 @@ type server struct {
 	// story's, by each id its "formerly:" setting names, and each of
 	// their extra stories', by the extra story's id under that one.
 	formerly map[string][]string
+	// named is each pair of an old id and a story's in formerly that
+	// the story's "formerly:" names, or its story's for an extra story:
+	// those take the saves when other stories could too.
+	named map[[2]string]bool
 	// extras is the ids of each story's extra stories (StoryExtras), in
 	// its order, by its id; extraOf is each extra story's story, and
 	// extraAt its place in that story's Extras, by its id.
@@ -181,7 +185,7 @@ func (s *server) loadStories() {
 		s.loadOne(files, e.Name(), id, func() (*story.Story, error) { return readStory(path, id) })
 	}
 	top := maps.Clone(files) // the ids of story files here, read or not
-	s.formerly = map[string][]string{}
+	s.formerly, s.named = map[string][]string{}, map[[2]string]bool{}
 	load := func(label, in string, vs []variant, notes []string) { // in: the folder or package file a file's name is shown in
 		if len(notes) > 0 {
 			s.log.Printf("%s: %d files left out; run storyengine check", label, len(notes))
@@ -228,6 +232,7 @@ func (s *server) loadStories() {
 		for _, old := range s.stories[id].Formerly {
 			if _, here := files[old]; !here && validStoryID(old) {
 				s.formerly[old] = append(s.formerly[old], id)
+				s.named[[2]string{old, id}] = true
 			}
 		}
 	}
@@ -238,6 +243,9 @@ func (s *server) loadStories() {
 				x := extraID(old, s.stories[id].Extras[s.extraAt[xid]].Place)
 				if _, here := files[x]; !here && validStoryID(x) {
 					s.formerly[x] = append(s.formerly[x], xid)
+					if s.named[[2]string{old, id}] {
+						s.named[[2]string{x, xid}] = true
+					}
 				}
 			}
 		}
