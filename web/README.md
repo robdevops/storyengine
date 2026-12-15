@@ -7,6 +7,10 @@ the game's own files. It is one self-contained file: no server, no
 network, no libraries. Open it from disk (`file://`) in a current Chrome,
 Firefox or Safari.
 
+A third kind, games built on a native scene engine, keep their story as
+a node graph and their screens as scenes and scripts; the player reads
+those too (see Scene-engine games).
+
 Nothing from any game is built in. The engine, story, choices, styles,
 strings, fonts, music and images all come from the files you drop in.
 
@@ -147,6 +151,11 @@ tracks (in an `.apk` they are in `res/raw/`):
   while the page is hidden or the start screen is open, and resumes
   there. Like the app, a reload starts the track from the beginning.
 - "Reset progress" forgets the picked track, as a fresh install would.
+- An `engine.js` game with a look of the third kind whose app's code
+  has a single table of tracks (keys and the tracks they play, read as
+  for a Twee game's app): a `music_start` value plays the track its key
+  names (compared lower case, `-` read as `_`), and a value that is not
+  a key leaves the music as it was.
 
 ## Twee games
 
@@ -228,6 +237,27 @@ tracks (in an `.apk` they are in `res/raw/`):
   character's only); `StorySettings`' `busy: every delay` shows it at
   every wait. A question left open an hour shows `StoryWaiting` below
   it, and again at 23 hours. In both, `_speaker` is the speaker of the last line before.
+- Lists: `<<set $seen to []>>`, `[1, 2]`, `$seen[0]` (0 when out of
+  range), and in a set `$seen.unshift($x)` or `$seen.push($x)` (a new
+  list each time). A list prints as `[a, b]`, is true when it has items,
+  and equals only a list with the same items. `$name.toLowerCase()` and
+  `.toUpperCase()` work on text.
+- `previous()` is the passage played before the current one (the parts
+  of a passage split at a pause count as that passage); it is kept with
+  the progress and its rewind points.
+- A word opened with a typographic quote mark is read, as the apps read
+  it, up to the next space, `>` or `)`, quote marks and all, as text.
+  An `either(…)` the reader can't parse as an expression picks one of
+  its items split at commas (plain quotes taken off, empty items at its
+  end left out).
+- An expression the player can't read never stops the story: a `<<set>>`
+  with one is skipped, an `<<if>>` or `<<elseif>>` is false, and a
+  `<<print>>` shows nothing. Each is noted once as a warning in the
+  browser's console.
+- `<<slow>>` and `<<fast>>`, each on a line of its own, until
+  `<<endslow>>` or `<<endfast>>`: the lines between take three times, or
+  a third of, their own time (the gap before each line, not the waits
+  written in links). At Fast and Instant they change nothing.
 - Music: these games have no `music_start`. The app's music table, if
   its code has one, picks the track (see App code); else the largest
   music track loops from the start. The music setting and pausing rules
@@ -250,7 +280,9 @@ of the code that holds it, and used only where it fits the story.
   with a raw resource id (`const-string`, `const`, `Integer.valueOf`,
   `put`). The resource table turns each id into its `res/raw` file. The
   table used is the one most of whose keys are passages. Its first key
-  is the default track. As in the app:
+  is the default track, unless the class's static initialiser stores a
+  constant string that is one of its keys in a static field: that key's
+  track is then the default. As in the app:
   - when a passage that is a key is played, its track starts. Playing
     happens when a choice is made, for everything up to the next choice,
     so the track changes then, before that passage's lines are due;
@@ -268,7 +300,11 @@ of the code that holds it, and used only where it fits the story.
   `<<d>>` speaker in the story. A method whose `packed-switch` cases each return a
   colour (`"#rrggbb"`), with the fall-through the default colour, and a
   `String[]` of the same size filled in its class's static initialiser:
-  the speaker names, in case order. A line with a speaker's tag is all
+  the speaker names, in case order. A case may also load its colour
+  string and jump to a return shared by the cases. With more than one
+  such method (one for each kind of device, say), the one used is the
+  one reached, within four calls, from a method that lays out rows
+  (one calling `LayoutInflater.inflate`), else the first. A line with a speaker's tag is all
   bold in that colour, other story lines in the default colour; lines in
   brackets keep the player's system style. A speaker the code doesn't
   name gets a colour of the player's own. These speakers are used over
@@ -289,12 +325,38 @@ of the code that holds it, and used only where it fits the story.
   `dialog_rewind_option_N` by their place in that list (`_1` the start,
   `_2` the list's first). Rewinding keeps the lines up to the point's
   first choice and asks it again.
+- **Macros in code.** A field holding a `Pattern` of `<<word (.+?)>>`,
+  read by a method that takes its group through `Integer.parseInt` and
+  gives it to a method of its own class taking an `int`: the story's
+  `<<word 5>>` runs that method (an argument that is not a whole number
+  is read as an expression). It runs in a small interpreter of the
+  code: whole and floating-point numbers, wide ones included, `Math`,
+  `Integer` and `String` calls, and the story's variables, read through
+  a call given one `"$name"` string and written through the map the
+  code gets them from. It stops after 10,000 steps; what it writes is
+  kept only when it runs to its end. A macro the code doesn't define is
+  still left out, as before.
+- **Picture rows.** A method that lays out a row, takes a constant
+  marker out of the line (`String.replace` with `""`), calls a method of
+  its class returning an `Integer` and gives that to
+  `setImageResource`, in a class that tests lines for the marker with
+  `contains`: a line with the marker shows, as that row's layout has
+  it (size, gravity, margins, the text's style), the picture the method
+  returns for the story's variables (run in the same interpreter), then
+  the rest of the line. A line with no picture shows its text alone; a
+  line with nothing else shows the picture alone and sends no
+  notification. The row sounds with the first sound the method names
+  after the picture, if the code plays it.
+- **Text alignment.** When a row's text layout is inflated and a
+  `setGravity` constant follows before the next inflate or jump, story
+  lines take that alignment (17: centred).
 - **Sounds.** (Also for an `engine.js` game read with its look.) Only
   the `res/raw` sounds the code plays: each one whose id, `R.raw` field
   or name reaches the call that plays sounds (the settings' sound call,
   see *The app's settings*, else the call most methods give a sound),
   followed forward through each method's registers and joined where
-  its branches meet. A sound the code only loads, or never names, is
+  its branches meet (a jump back included: a tail the branches share
+  hears each branch's sound). A sound the code only loads, or never names, is
   never played. The tap is the played sound that the most click
   listeners play (an `onClick`, or a handler taking one `View`). The
   first incoming-message sound by name is for a message (a Twee game's
@@ -348,8 +410,8 @@ the files are loaded, and draws the story the app's way. It keeps what
 it found in `app-code.json`, and the pictures it uses as `skin~N` files.
 A Twee game's look is of the first kind below (a Twee game's package
 is never read for the second kind); an `engine.js` game's is used only
-if it is of the second kind (see A look of the second
-kind). Without such resources, or when the pictures are not all there
+if it is of the second or third kind (see A look of the second
+kind, A look of the third kind). Without such resources, or when the pictures are not all there
 (a package without its density split, say), the player's own chat
 look is used.
 
@@ -800,6 +862,20 @@ the texts (the credits among them) are the package's own, in full.
   that keeps the bar to steps of its own is moved on to its next), telling
   the code of the progress as it moves and when let go (a key held and
   let go is one drag).
+- **First run.** When the story screen's `onCreate` reads a flag kept on
+  the device whose default is true and, when it is set, starts an alpha
+  animation on a view (with its length, repeat count and repeat mode)
+  whose listener moves the screen's `ViewAnimator` on: on a game's first
+  opening the first panel of that animator covers the story, its
+  pictures centred and fitted to the screen, and the view fades as the
+  code has it (each repeat reversing, for the reverse mode). Then its
+  pictures fade out and the story fades in, for the lengths of the
+  listener's own fades. A tap skips it. After it, if the listener calls
+  one of the screen's methods (taking a flag or a number) after testing
+  the story's size, and nothing has been answered yet, that method runs
+  in the settings interpreter: its dialog opens as the app's. Whether
+  the opening was shown is kept per game in the browser; *Reset
+  progress* makes the next opening a first run again.
 - **Not drawn or not possible here:** links of a scheme with no web page,
   the app's sync of its settings to other devices, Android's exact
   dialog frame, the status and navigation bars, and tablet layouts. A
@@ -863,8 +939,133 @@ these:
 - **The busy line** (the player's own addition) is drawn in the system
   panel.
 
+### A look of the third kind
+
+Other `engine.js` apps draw the story in a list below a header: a bar
+of the app's own views (values its code keeps up to date, animations)
+over the list, with, in some, a layer of pictures the code fades in
+and out behind it. The player reads such a look by the rules above
+(rows, pictures, 9-patches, the choices' row, sizes in dp), and runs the
+app's own code that goes with it:
+
+- **The story screen** is the layout whose list (a `RecyclerView`, or a
+  `ListView` without `stackFromBottom`) has, before it, a view with a
+  background, no taller than the list's top margin (its own or that of
+  a box it is in). That view is the header; a view of the screen that
+  fills it, is invisible and holds only pictures is the layer behind
+  the list. Both are drawn from their layouts (`RelativeLayout` rules,
+  `LinearLayout` rows and weights, text views, image buttons with their
+  pressed picture). The header's image button whose handler opens a
+  dialog opens the app's settings, as above; the header's other buttons
+  are drawn but do nothing.
+- **The code** is found by shape, from the screen's class (the one that
+  sets the screen's layout) and the list's adapter: the adapter's
+  binder and the two methods it calls for a text row (the row's text,
+  given the cell and the node, and its colour, given the node), the
+  method that makes the app's node of the engine's object (one that
+  reads three or more of its keys), the engine object's method taking
+  the saved game (it reads a JSON object and posts messages), its method
+  taking the new nodes and an index, its method run before a rewind,
+  the maps it fills from the package's `.json` files, the screen's test
+  of a node (a row it leaves out) and its methods taking a message of
+  one of the app's classes. The code they call is kept with the look,
+  up to a budget, with the frame animations and pictures it names.
+- **Running it** follows the app: at load the screen object, the engine
+  object and the adapter are made, the saved game is given to the
+  engine object's method, and the screen's resume method and its
+  handlers of messages with no data run. Each time the story moves, the
+  new nodes go to the engine object's method and the saved game to its
+  other one; a rewind or restart first runs its rewind method; a change
+  of speed runs the screen's message handlers with no data again (they
+  read the speed). A message posted on the app's bus goes to the
+  screen's handler for its class. Views are those of the header and the
+  layer (by id), handlers' delayed posts are timers, an animation list
+  is its frames, a fade is a fade of the view, a link opens in a new
+  tab. The engine object's own bridge to the engine is answered by the
+  player's engine, by the call's name (the game speed, say); a map of
+  the game's words it fills elsewhere reads the strings file. Calls
+  into other classes answer nothing. A run that fails stops there.
+- **A row** is the app's: a node its test leaves out has none; a node
+  the adapter draws in its text cell (by running its view type and its
+  cell maker) gets the text its code gives (typed out character by
+  character when its code does it, at the normal speed only), in the
+  colour its code gives, upper case where its binder makes it so. A
+  choice made, or an answer typed, is drawn in the layout's past-choice
+  row (its gravity, margins, picture and text colour; a choice made in
+  the colour the colour method gives, where the binder's part for that
+  row calls it). The choices, typing row and ending are drawn as for
+  the other kinds, but where the binder's part for the choice row gives
+  a flagged node's buttons the colour method's colour and capitals
+  (the flag it reads before upper-casing a line), a flagged choice's
+  buttons get them too. A null reference counts as zero in the code's
+  tests, as on the device. A view the code shows again keeps its own
+  layout (a row of views stays a row).
+
+## Scene-engine games
+
+Some apps are a native engine's: no `engine.js` and no Twee, but a data
+folder (`assets/data/…`) with the story as a node graph, its strings as
+spreadsheets, and its screens as scenes with scripts. Such a game is
+recognised by a `narrative.nge` file; it is read only from a package or
+a folder (the scenes name their files by path, which loose files lose).
+
+| File | Used for |
+| --- | --- |
+| `data/game.cfg` | the startup scene, the languages and their folders |
+| `data/narrative/[XX/]narrative.nge` | the story, per language (an XML node graph; a bare `&` is tolerated) |
+| `data/texts/[XX/]Localization.xml` | interface strings (Excel 2003 XML), the root file under each language's |
+| `data/texts/[XX/]fonts.cfg`, `*.ttf` | the font and its size, per language |
+| `*.scene`, `*.script` | the screens and what they do |
+| `*.pkm` with `*_alpha.pkm` and `.map` indexes, `*.png` | pictures (ETC1 atlases, decoded in the browser) |
+| `*.particles` | particle effects |
+| `*.ogg` | music and sounds, named by the scripts |
+| `credits.xml` beside the credits scene | the credits |
+| `game.xml` | the game's name |
+
+- **The story** is walked as the engine walks it: a connection's input
+  is its source and its output the target; a condition takes its second
+  output when it holds, else its first; a node with several outputs
+  takes one at random; a variable node sets, subtracts or adds; a wait
+  node waits its own delay (seconds), a text line its delay (half
+  seconds) plus a little for each byte. The default nodes give the
+  start, end and wait lines and the notifications' times. Checkpoints
+  are the chapters. A question is its line, then its answers. Fast mode
+  skips waits, and it and rewinding open once an ending is reached, as
+  in the app.
+- **The screens** are the scenes, drawn in their design box (768
+  wide, 1280 high, made taller up to 16:9 on a taller screen, and
+  centred: a screen taller than 16:9 has bars above and below; the
+  scripts are told it is a wide screen when it is at least 16:9):
+  objects with their pictures,
+  texts, parents (a child is placed in its parent's space, y up),
+  depth (the lower Z, the nearer), keyframed tracks, groups and
+  particle effects. The startup scene is the story screen; the story
+  list sits at the depth of its row templates, which give the line
+  font, the dividers, the two answer buttons, the past answer, the end
+  button and the scroll mark. Other scenes open over it as dialogs, the
+  scene under them darkened by the configuration's background fade
+  (`scenes.background_fade` in `game.cfg`, an opacity of black; a
+  scene's own `#background_fade` before it).
+- **The scripts** run in a small interpreter: events, functions,
+  actions bound to objects (and to numbered arrays of them), variables
+  of the scene, the game and the call, timers, fades and animations,
+  pictures and texts set by the script, sounds and music. The calls the
+  engine makes into the story screen's script (a node shown, a wait
+  done, an answer given, an ending, a rewind) are made at the same
+  points, and the script's calls into the story (run, answer, language,
+  checkpoints) are answered by the player's walker. Reporting calls do
+  nothing.
+- **A label's characters** the language's font lacks are not drawn
+  (the engine draws nothing for them), so where the app lays a picture
+  of a label over its text, the picture shows alone.
+
 ## Limitations
 
+- A look of the third kind: the app's code runs without its error
+  handlers (a call that fails ends that run of it), its other screens
+  (debug buttons, dialogs it opens from rows) are not shown, the
+  ending is the player's own panel, and the settings dialog is laid
+  out by the rules above, not at Android's minimum dialog width.
 - App code: only the shapes above are recognised; a game whose app
   keeps its rules another way gets the player's own rules. The header's
   lights are not read.
@@ -881,6 +1082,18 @@ these:
   the story's colour. The app's code is read up to a fixed number of
   instructions; a look whose adapter lies beyond them has no font or
   colours of its own.
+- Scene-engine games: a video plays only where the browser plays its
+  format (Chromium has no Theora, so the start video is skipped); a
+  language whose font is not among the files is drawn in the system
+  font; the e-mail form is never opened and links with no address do
+  nothing; the row and divider layout and the credits' columns are
+  read from the templates and may differ a little from the app. How
+  the engine fits its design box to a screen taller than 16:9 is not
+  in its files, so such a screen shows bars; whether the background
+  fade is the dialogs' darkening is read from its name, not seen in
+  the app. Where a credits script leaves its limits, gap or speed
+  unset, the player uses the design box's bottom and top, the text's
+  own height and one unit a tick.
 - Twee: a line starting with `//` is a comment and shows nothing, as
   in the apps that read Twee, so a line opening with `//italic//` markup
   is dropped too.
@@ -903,3 +1116,20 @@ these:
   dropped files, in which case drop them again on each visit.
 - Audio starts after the first tap or key press if the browser blocks
   autoplay.
+
+## Checking the player
+
+There are no automated tests in this folder. A change is checked by
+hand, in a headless Chromium (Playwright) at a phone's size: each game
+is loaded through the file picker, played at the fastest speed with
+choices picked at random (a typed answer gets `Alice`) to several
+choices and, where it can be reached, to an ending, with no error in
+the console or the page; screenshots of the games played before the
+change are compared with ones taken after it. Reaching an ending with
+no error does not show that a branch went the right way or that a rule
+read from code was used, so a rule is also checked on its own: on a
+made-up story, with Alice and Bob and invented text, where it can be
+built (a node graph's conditions, the Twee language), and otherwise by
+running the code read from a package on chosen values and comparing
+what it gives with what the app's rule gives (a code macro's numbers,
+a row's colour). Such checks live outside this folder.
