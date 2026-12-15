@@ -291,8 +291,16 @@ of the code that holds it, and used only where it fits the story.
   `R.raw` field or by name): the first incoming-message sound by name
   for a message (a made choice and an ending too), the last, if
   another, for a new choice, the button tap for a tap, and a
-  sound named for a lost connection, if used, for the busy line. An outgoing sound
-  plays only if the code uses one.
+  sound named for a lost connection, if used, for its own line: a
+  line whose text, trimmed and in any case, equals the strings-file
+  value of a string the code loads just before naming that sound, in
+  a method that also compares strings (of the four nearest strings,
+  the first with a value). Other rows shown with it still sound as
+  they would. When the code names such a line, a busy line sounds as
+  a message, in every language; when it names none, the
+  lost-connection sound marks the busy line. At the fastest reading
+  speed a busy line is silent too. An outgoing sound plays only if
+  the code uses one.
 
 ## The app's look
 

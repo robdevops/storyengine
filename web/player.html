@@ -523,6 +523,7 @@ async function selectFiles(cands, progress) {
 
 // The app code of the shallowest package with compiled code (a package's own resources.arsc with it),
 // and the app's look, from its resources and those of its split packages.
+const LOST_SFX = /conn(ection)?_?lost|disconnect/; // a sound named for a lost connection
 const APPCODE = 'app-code.json'; // made here, never a game's own file (classify() keeps no such name)
 async function appCodeOf(all, progress, eng) {
   const code = all.filter((c) => c.cls === 'code');
@@ -2041,8 +2042,13 @@ function readAppCode(dexBufs, arscBuf) {
   let res = new Map();
   if (arscBuf) try { res = readArsc(arscBuf); } catch (e) { /* a bad table: no ids resolve, the rest is still read */ }
   const rawName = (id) => { const r = res.get(id >>> 0); return r && r.type === 'raw' ? r : null; };
-  const out = { v: 1, music: [], speakers: null, checkpoints: [], rawUsed: [] };
+  const out = { v: 1, music: [], speakers: null, checkpoints: [], rawUsed: [], lostKeys: [] };
   const used = new Set(), deadline = Date.now() + 5000;
+  // (a sound named for a lost connection: the strings loaded before it in a method that also compares
+  // strings, nearest first, kept once the method is read; a method that only loads the sound adds none)
+  const lostKeep = (cands) => {
+    for (const ks of cands) if (!out.lostKeys.some((x) => x.join('\n') === ks.join('\n'))) out.lostKeys.push(ks);
+  };
   const rawNames = new Set([...res.values()].filter((r) => r.type === 'raw').map((r) => r.name));
   for (const buf of dexBufs) {
     let dx;
@@ -2058,23 +2064,27 @@ function readAppCode(dexBufs, arscBuf) {
           let result = null;
           const puts = [];
           let hasRewindKey = false;
+          const strs = [], lostCands = [];
+          let compares = false;
+          const lostAt = (ss) => { const ks = ss.slice(-4).reverse(); if (ks.length) lostCands.push(ks); };
           for (let k = 0; k < list.length; k++) {
             const x = list[k], op = x.op, a = dx.b[x.i + 1];
             if (op === 0x1a || op === 0x1b) {
               const s = dx.str(op === 0x1a ? dx.u16(x.i + 2) : dx.u32(x.i + 2));
               reg[a] = { s };
+              strs.push(s);
               if (s === 'dialog_rewind_option_1') hasRewindKey = true;
               // a regular expression of two links joined by "|": the app's choice, as StorySettings' "choices: joined"
               if (/\\\[\\\[[^]*\\\]\\\][^]*\\\|[^]*\\\[\\\[[^]*\\\]\\\]/.test(s)) out.joined = true;
-              if (rawNames.has(s)) used.add(s); // a sound looked up by its name
+              if (rawNames.has(s)) { used.add(s); if (LOST_SFX.test(s)) lostAt(strs.slice(0, -1)); } // a sound looked up by its name
             } else if (op === 0x14 || op === 0x15) {
               const v = op === 0x14 ? dx.u32(x.i + 2) : (dx.u16(x.i + 2) << 16) >>> 0;
               reg[a] = { n: v };
               const r = (v >>> 24) === 0x7f && rawName(v);
-              if (r) used.add(r.name);
+              if (r) { used.add(r.name); if (LOST_SFX.test(r.name)) lostAt(strs); }
             } else if (op >= 0x60 && op <= 0x66) { // sget: R.raw.name in a library's code
               const f = dx.field(dx.u16(x.i + 2));
-              if (/\$raw;$/.test(f.cls) && rawNames.has(f.name)) used.add(f.name);
+              if (/\$raw;$/.test(f.cls) && rawNames.has(f.name)) { used.add(f.name); if (LOST_SFX.test(f.name)) lostAt(strs); }
               reg[a] = {};
             } else if ((op >= 0x6e && op <= 0x78 && op !== 0x73) || (op >= 0xfa && op <= 0xfd)) { // an invoke
               result = null;
@@ -2082,6 +2092,7 @@ function readAppCode(dexBufs, arscBuf) {
               // the plain forms name up to 5 registers by nibbles, the range forms a run from a first one
               const range = op >= 0x74, kind = range ? op - 6 : op; // 0x6e virtual, 0x71 static, 0x72 interface
               const mt = dx.method(dx.u16(x.i + 2)), cnt = range ? a : a >> 4;
+              if (mt.cls === 'Ljava/lang/String;' && /^(equals|equalsIgnoreCase|contentEquals)$/.test(mt.name)) compares = true;
               const regs = range ? [0, 1, 2].map((r) => dx.u16(x.i + 4) + r) : [dx.b[x.i + 4] & 15, dx.b[x.i + 4] >> 4, dx.b[x.i + 5] & 15, dx.b[x.i + 5] >> 4];
               if (kind === 0x71 && cnt === 1 && mt.name === 'valueOf' && mt.cls === 'Ljava/lang/Integer;') {
                 const v = reg[regs[0]];
@@ -2117,6 +2128,7 @@ function readAppCode(dexBufs, arscBuf) {
               }
             } else if (op === 0x0a || op === 0x0b) reg[a] = {};
           }
+          if (compares) lostKeep(lostCands);
           if (puts.length) {
             const t = puts.map((p) => ({ key: p.key, file: rawName(p.id) })).filter((p) => p.file);
             if (t.length === puts.length && t.length >= 2) out.music.push(t.map((p) => ({ key: p.key, file: p.file.file })));
@@ -3967,7 +3979,7 @@ async function setupAssets() {
   };
   // With a Twee game's app code: only the sounds its code uses, in name order; the first incoming
   // sound for a message, the last (if another) for a choice, and a sound named for a lost connection,
-  // if used, for the busy line.
+  // if used, for its own line (lostLineText), or for the busy line when the code names no such line.
   const used = G.twee && G.app && G.app.rawUsed && G.app.rawUsed.length ? new Set(G.app.rawUsed) : null;
   const pool = used ? G.audio.filter((a) => used.has(a.stem)).sort((x, y) => (x.stem < y.stem ? -1 : x.stem > y.stem ? 1 : 0)) : G.audio;
   for (const a of pool) {
@@ -3976,7 +3988,7 @@ async function setupAssets() {
   if (used) {
     const inc = pool.filter((a) => SFX.incoming.test(a.stem));
     if (inc.length > 1) { G.sfx.choice = inc[inc.length - 1]; inc[inc.length - 1].sfx = true; }
-    const lost = pool.find((a) => /conn(ection)?_?lost|disconnect/.test(a.stem));
+    const lost = pool.find((a) => LOST_SFX.test(a.stem));
     if (lost) { G.sfx.lost = lost; lost.sfx = true; }
   }
   // fonts
@@ -4245,6 +4257,15 @@ function toggleMusic() {
   stopFade(true);
   musicEl.volume = 1;
   playMusic();
+}
+// The line the lost-connection sound is for: the strings-file value of a string the app's code loads,
+// before naming that sound, in a method that compares strings (of the 4 nearest, the first with a
+// value), trimmed, any case; null without one. lostHasLine(): the code names such a line at all (in
+// any language: the busy line then sounds as a message, else it takes the lost-connection sound)
+function lostHasLine() { return !!(G.app && G.app.lostKeys && G.app.lostKeys.length); }
+function lostLineText() {
+  for (const ks of (G.app && G.app.lostKeys) || []) for (const k of ks) { const v = S(k); if (v) return v.trim().toLowerCase(); }
+  return null;
 }
 function playSfx(kind) {
   const a = G.sfx[kind];
@@ -6707,13 +6728,15 @@ function refresh(opts) {
   let k = G.shown;
   const isLive = G.started && !opts.full;
   G.skQuiet = isLive && skFast(); // (the app's fastest speed: rows with no fade and no sound)
-  let incoming = false, outgoing = false, asking = false;
+  let incoming = false, outgoing = false, asking = false, lost = false; // (the lost line sounds its own sound, the rest as they would)
+  const lostText = G.sfx.lost ? lostLineText() : null;
   while (k < seq.length && !(seq[k].availableTime > now)) {
     const n = seq[k];
     chat.appendChild(makeNode(n, k, isLive));
     const t = typeName(n.type);
     if (t === 'text') {
-      if (alignOf(styleOf(n.styleKey || G.roles.def)) === 'right') outgoing = true; else incoming = true;
+      if (lostText && String(n.processedValue == null ? '' : n.processedValue).trim().toLowerCase() === lostText) lost = true;
+      else if (alignOf(styleOf(n.styleKey || G.roles.def)) === 'right') outgoing = true; else incoming = true;
     } else if (t === 'choice' && n.input_value == null) asking = true;
     else if (t === 'game_over' && G.twee && G.app) incoming = true; // the app's ending row sounds as a message
     k++;
@@ -6730,7 +6753,10 @@ function refresh(opts) {
   G.shown = k;
   if (isLive && added && !G.skQuiet) {
     if (asking && G.sfx.choice) playSfx('choice');
-    else if (incoming) playSfx('incoming'); else if (outgoing) playSfx('outgoing');
+    else {
+      if (lost) playSfx('lost'); // (and with it any other row's sound, as the app sounds each row)
+      if (incoming) playSfx('incoming'); else if (outgoing) playSfx('outgoing');
+    }
   }
   skRuns(from);
   syncMusic(seq);
@@ -6841,7 +6867,7 @@ function updateDock(seq, k, now) {
     if (t === 'delay') {
       const gap = next.availableTime - prevT;
       const line = next.busy === false ? null : busyLine((next.d != null ? next.d : gap) >= 3600000, next); // a Twee delay under 30 s waits silently; long by the story's own delay, as storyengine
-      if (line && G.sfx.lost && G.started && !G.lostFor.has(next)) { G.lostFor.add(next); playSfx('lost'); } // once per wait, a new one after a restart or rewind
+      if (line && G.sfx.lost && G.started && !G.skQuiet && !G.lostFor.has(next)) { G.lostFor.add(next); playSfx(lostHasLine() ? 'incoming' : 'lost'); } // once per wait, a new one after a restart or rewind; a message when the sound has its own line
       if (line && SK) live.appendChild(SK.cell ? skCellSys(line) : skLine(line, true));
       else if (line) {
         const { row, bubble } = speakerRow(G.roles.system, null, { noName: true });
