@@ -10,7 +10,7 @@ from its environment file.
 | Variable | Default | What it does |
 |---|---|---|
 | `STORY_STATE_DIR` | set by signalbot (`addons/story` in its state directory) | where `story.json` and the log are kept |
-| `STORY_DIR` | `stories` in `STORY_STATE_DIR` | the story files: `.twee`, `.tw` or `.txt`, one story each, and folder stories: a folder for each game |
+| `STORY_DIR` | `stories` in `STORY_STATE_DIR` | the story files: `.twee`, `.tw` or `.txt`, one story each, and folder stories: a folder for each game, of its files or its game package |
 | `STORY_SPEED` | `1` | every pause and wait is multiplied by it: `0.05` to test a story quickly |
 | `STORY_MEMLIMIT` | `64MiB` | the engine's memory limit |
 | `STORY_RATE` | `40` | the posts a minute signalbot lets the engine make in a chat: no higher than the addon block's `rate` `per_minute` |
@@ -25,6 +25,8 @@ and, if it has one, `strings_en.json`, is `/story garden_en`
 it, its id likewise the folder's name, `_` and the language its file's
 name ends in: `mygame/StoryData_de.txt` is `/story mygame_de`, and a
 file with no language, `mygame/StoryData.txt`, is `/story mygame`. A
+folder with a game package in place of story files (docs/FORMAT.md) has
+the ids the package's story files would have copied into it. A
 story file in the stories folder itself keeps its id when a folder's
 story would have it too: the folder's story is left out, and
 `storyengine check` of the folder says so. A story's extra stories

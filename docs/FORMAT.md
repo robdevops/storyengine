@@ -335,6 +335,36 @@ stories/mygame/
 - `storyengine check stories/mygame` checks each file with its add-on,
   and says what it left out.
 
+### Game packages
+
+A game folder can hold the game's Android package in place of its story
+files: a zip of split APKs (`base.apk` and `config.*.apk`), an `.xapk`,
+`.apks` or `.apkm`, one `.apk`, the unzipped `base.apk`, or the app
+unpacked, with `assets/` in it. Its story files are read from the top of
+`assets/`: of the zip, else of its `base.apk` or
+`splits/base-master.apk`, else of its only other `.apk` but a config's.
+
+- **Ids, titles and saves:** as if those files had been copied into the
+  folder: `stories/mygame/game.zip` is `mygame_en` if its
+  `assets/` has `StoryData_en.txt`, or `waypoints_en.json`.
+- **Add-ons:** in the folder, named after the file,
+  `StoryData_en.add.twee`, or after the id, `mygame_en.add.twee`; the
+  first wins if both are there. (This goes for a folder of Twee files
+  too.)
+- Only story files are read: Twee files with a `::` line, and the
+  waypoints, categories and strings JSON files. Others are left out,
+  without a note.
+- A folder with story files of its own is read from those, and its
+  package left out, with a note. Of two packages, the first with story
+  files is read: `assets/`, then `base.apk`, then the others by name.
+  Hidden files, like `._game.zip`, are not packages.
+- A package file in the stories folder itself is not read: the log says
+  to put it in a folder of its own.
+- A nested APK may hold up to 256 MB, a story file 64 MB, and a
+  package's story files 256 MB in all.
+- `storyengine check stories/mygame`, or `stories/mygame/game.zip`,
+  says why a package is not read, or can't be.
+
 ## Add-on files
 
 To add to a story without changing its file, put a file beside it with

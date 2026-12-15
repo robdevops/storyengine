@@ -179,6 +179,9 @@ func (s *server) loadStories() {
 	top := maps.Clone(files) // the ids of story files here, read or not
 	s.formerly = map[string][]string{}
 	for _, e := range entries {
+		if !e.IsDir() && isPackage(e.Name()) {
+			s.log.Printf("story package %q ignored: put it in a folder of its own, named after the game", e.Name())
+		}
 		if !e.IsDir() {
 			continue
 		}
@@ -983,13 +986,14 @@ func checkFiles(args []string, out io.Writer) int {
 	}
 	code := 0
 	for _, path := range paths {
-		if st, err := os.Stat(path); err == nil && st.IsDir() {
-			code = max(code, checkVariants(path, folderVariants(path), each, out))
+		if st, err := os.Stat(path); err == nil && (st.IsDir() || isPackage(path)) {
+			vs, notes := packageVariants(path)
+			code = max(code, checkVariants(path, vs, notes, each, out))
 			continue
 		}
 		if strings.EqualFold(filepath.Ext(path), ".json") || isAddOn(path) {
 			if v, ok := variantOfFile(path); ok {
-				code = max(code, checkVariants(path, []variant{v}, each, out))
+				code = max(code, checkVariants(path, []variant{v}, nil, each, out))
 				continue
 			}
 			if lower := strings.ToLower(filepath.Base(path)); strings.HasPrefix(lower, "strings_") && strings.HasSuffix(lower, ".json") {

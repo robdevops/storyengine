@@ -184,27 +184,28 @@ they have none. Each file's add-on goes beside it, `Story_en.add.twee`.
 The folder's name is the stories' id, so use letters, digits, `-` and
 `_`.
 
-For a game whose Android package keeps its story as Twee, one
-`assets/StoryData_XX.txt` for each language `XX`: copy those files
-unchanged into a folder of their own, and the game's add-ons beside them,
-each named after its file, `StoryData_XX.add.twee`. Under systemd, with
-the package unzipped in `pkg` and the add-ons in `addons`:
+For a game whose Android package keeps its story in `assets/`, as
+`StoryData_XX.txt` for each language `XX` or as waypoints files, put
+the package itself in a folder of its own, with the game's add-ons: a
+zip of split APKs, an `.apk`, `.xapk`, `.apks` or `.apkm`, or the
+package unpacked. Each add-on is named after its story file,
+`StoryData_XX.add.twee`, or after its id, `mygame_XX.add.twee`. Under
+systemd, with the package in `game.zip` and the add-ons in `addons`:
 
 ```
 D=/var/lib/private/signalbot/addons/story/stories/mygame
-sudo install -D -m 644 -t $D pkg/assets/StoryData_*.txt
-for f in addons/*.add.twee; do sudo install -m 644 "$f" "$D/StoryData_${f##*_}"; done
+sudo install -D -m 644 -t $D game.zip addons/*.add.twee
 sudo chown -R --reference=/var/lib/private/signalbot /var/lib/private/signalbot/addons
 ```
 
-(The loop renames an add-on like `addons/mygame_en.add.twee` to
-`StoryData_en.add.twee`; rename them by hand if yours are named
-otherwise.) A `StoryData.txt` with no language, where a package has one,
-is a story of its own, `/story mygame`, listed apart: copy it only if you
-want it. Copy only the story files and add-ons: a `.txt` file with no
-`::` passage line in it, like notes or a licence, is ignored, but any
-other `.txt` there is read as a story. Then `storyengine check
-stories/mygame` checks each language.
+The stories are those of the files in its `assets/`, as if copied into
+the folder (docs/FORMAT.md, Game packages). A `StoryData.txt` with no
+language, where a package has one, is a story of its own, `/story
+mygame`, listed apart. To leave it out, copy the story files you want
+from `assets/` into the folder in place of the package: a `.txt` file
+with no `::` passage line in it, like notes or a licence, is ignored,
+but any other `.txt` there is read as a story. Then `storyengine check
+stories/mygame` checks each language, from the package or the files.
 
 **Moving a game into a folder.** If a game's `StoryData_XX.txt` files
 are in the stories folder itself, move them with their add-ons into a

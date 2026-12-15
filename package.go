@@ -1,0 +1,214 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// A game package is an Android app as its store ships it: a zip of split
+// APKs (base.apk and config.*.apk, also as .xapk, .apks or .apkm), one
+// .apk, or the app unpacked, a folder with assets/ in it. Its story files
+// are in assets/, and are read as if they had been copied into the
+// folder: see scanFolder.
+
+// The most a package's entries may hold, uncompressed: a nested APK, or
+// its story files in all, and a story file.
+var maxNested, maxEntry uint64 = 256 << 20, 64 << 20
+
+// isPackage reports whether a file's name is a game package's, not a
+// split APK's config or a hidden file's, like a macOS ._game.zip.
+func isPackage(name string) bool {
+	lower := strings.ToLower(filepath.Base(name))
+	if strings.HasPrefix(lower, ".") {
+		return false
+	}
+	switch filepath.Ext(lower) {
+	case ".zip", ".xapk", ".apks", ".apkm":
+		return true
+	case ".apk":
+		return !isSplitConfig(lower)
+	}
+	return false
+}
+
+// isSplitConfig reports whether an .apk's name is a split APK's config,
+// config.XX.apk, one with no assets of the game's.
+func isSplitConfig(name string) bool {
+	lower := strings.ToLower(filepath.Base(name))
+	return (strings.HasPrefix(lower, "config.") || strings.HasPrefix(lower, "split_config.")) && strings.Count(lower, ".") > 1
+}
+
+// isStoryAsset reports whether a file of a package's assets/ may be a
+// story's: a Twee file, or a waypoints, categories or strings file.
+func isStoryAsset(name string) bool {
+	lower := strings.ToLower(name)
+	for _, pre := range []string{"waypoints_", "categories_", "strings_"} {
+		if strings.HasPrefix(lower, pre) && strings.HasSuffix(lower, ".json") {
+			return true
+		}
+	}
+	return isTwee(name)
+}
+
+// packagesIn is the game packages in a folder, in the order they are
+// tried: its assets/ folder, its base.apk, then its package files by name.
+func packagesIn(dir string, entries []os.DirEntry) []string {
+	var pkgs []string
+	for _, e := range entries {
+		if !e.IsDir() && isPackage(e.Name()) {
+			pkgs = append(pkgs, filepath.Join(dir, e.Name()))
+		}
+	}
+	if i := slices.IndexFunc(pkgs, func(p string) bool { return strings.EqualFold(filepath.Base(p), "base.apk") }); i > 0 {
+		pkgs[0], pkgs[i] = pkgs[i], pkgs[0]
+	}
+	if st, err := os.Stat(filepath.Join(dir, "assets")); err == nil && st.IsDir() {
+		pkgs = slices.Insert(pkgs, 0, filepath.Join(dir, "assets"))
+	}
+	return pkgs
+}
+
+// scanPackage is the variants of the story in the package at pkg, named
+// name, as scanFolder gives them, with addOn finding each one's add-on,
+// and notes on what it leaves out. A .txt file in it with no passage line
+// is left out without a note: packages ship such files.
+func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]variant, []string) {
+	dir, byPath := pkg, map[string][]byte{} // an unpacked app's assets/ is read from disk
+	var names []string
+	if st, err := os.Stat(pkg); err == nil && st.IsDir() {
+		entries, _ := os.ReadDir(pkg)
+		for _, e := range entries {
+			if !e.IsDir() && isStoryAsset(e.Name()) {
+				names = append(names, e.Name())
+			}
+		}
+	} else {
+		files, err := readPackage(pkg)
+		if err != nil {
+			return nil, []string{fmt.Sprintf("%s: %v", pkg, err)}
+		}
+		dir = filepath.Join(pkg, "assets")
+		for n, b := range files {
+			byPath[filepath.Join(dir, n)] = b
+		}
+		names = slices.Sorted(maps.Keys(files))
+	}
+	vs, notes := scanFiles(dir, name, names, byPath, addOn)
+	if len(vs) == 0 {
+		notes = append(notes, pkg+": no story files in its assets/")
+	}
+	return vs, notes
+}
+
+// readPackage reads, by name, each story file directly in assets/ of the
+// zip at path, or, if it has no assets/, of the APK in it: base.apk, a
+// bundle's splits/base-master.apk, or its only other .apk but a config's.
+func readPackage(path string) (map[string][]byte, error) {
+	zr, err := zip.OpenReader(path)
+	if err != nil {
+		return nil, fmt.Errorf("can't be read as a package: %w", err)
+	}
+	defer zr.Close()
+	z, in := &zr.Reader, ""
+	if !slices.ContainsFunc(z.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, "assets/") }) {
+		apk := mainAPK(z)
+		if apk == nil {
+			return nil, errors.New("no assets/ in it, and no base.apk or other .apk with one")
+		}
+		b, err := readEntry(apk, maxNested)
+		if err != nil {
+			return nil, err
+		}
+		in = apk.Name + ": "
+		if z, err = zip.NewReader(bytes.NewReader(b), int64(len(b))); err != nil {
+			return nil, fmt.Errorf("%scan't be read as a package: %w", in, err)
+		}
+	}
+	out := map[string][]byte{}
+	var total uint64
+	for _, f := range z.File {
+		name, ok := strings.CutPrefix(f.Name, "assets/")
+		if !ok || name == "" || strings.Contains(name, "/") || !isStoryAsset(name) {
+			continue
+		}
+		if total += f.UncompressedSize64; total > maxNested {
+			return nil, fmt.Errorf("%sits story files are over %d MB in all", in, maxNested>>20)
+		}
+		if out[name], err = readEntry(f, maxEntry); err != nil {
+			return nil, fmt.Errorf("%s%w", in, err)
+		}
+	}
+	return out, nil
+}
+
+// mainAPK is the APK in a zip of split APKs with the game's assets:
+// base.apk or splits/base-master.apk, else its only .apk at the top but a
+// config's.
+func mainAPK(z *zip.Reader) *zip.File {
+	var apks []*zip.File
+	for _, f := range z.File {
+		if strings.EqualFold(f.Name, "base.apk") || strings.EqualFold(f.Name, "splits/base-master.apk") {
+			return f
+		}
+		if !strings.Contains(f.Name, "/") && strings.EqualFold(filepath.Ext(f.Name), ".apk") && !isSplitConfig(f.Name) {
+			apks = append(apks, f)
+		}
+	}
+	if len(apks) != 1 {
+		return nil
+	}
+	return apks[0]
+}
+
+// readEntry is the zip entry f, if it holds at most limit bytes. Reading
+// it to the end checks its size and checksum.
+func readEntry(f *zip.File, limit uint64) ([]byte, error) {
+	if f.UncompressedSize64 > limit {
+		return nil, fmt.Errorf("%s is %d MB, over the %d MB limit", f.Name, (f.UncompressedSize64+1<<20-1)>>20, limit>>20)
+	}
+	r, err := f.Open()
+	if errors.Is(err, zip.ErrAlgorithm) {
+		return nil, fmt.Errorf("%s: unsupported compression method %d", f.Name, f.Method)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", f.Name, err)
+	}
+	defer r.Close()
+	b, err := io.ReadAll(r)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", f.Name, err)
+	}
+	return b, nil
+}
+
+// open opens the file at path of a variant: from its package if it is
+// one of the package's, else from the folder.
+func (v variant) open(path string) (io.ReadCloser, error) {
+	if b, ok := v.pkg[path]; ok {
+		return io.NopCloser(bytes.NewReader(b)), nil
+	}
+	return os.Open(path)
+}
+
+// packageVariants is the variants of the folder story at path, and notes
+// on what it leaves out; for a package file, those of the folder it is
+// in that are read from it, or the note on why it is not read.
+func packageVariants(path string) ([]variant, []string) {
+	path = filepath.Clean(path)
+	if st, err := os.Stat(path); err != nil || st.IsDir() {
+		return scanFolder(path)
+	}
+	vs, notes := scanFolder(filepath.Dir(path))
+	in := filepath.Join(path, "assets") + string(filepath.Separator)
+	vs = slices.DeleteFunc(vs, func(v variant) bool { return !strings.HasPrefix(v.file(), in) })
+	notes = slices.DeleteFunc(notes, func(n string) bool { return !strings.HasPrefix(n, path+": ") && !strings.HasPrefix(n, in) })
+	return vs, notes
+}
