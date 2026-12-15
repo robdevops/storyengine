@@ -1615,22 +1615,51 @@ function newTweeEngine(story, opts) {
   };
 
   // Plays from passage `name` at time t until a choice or the end; `picks` (for a replay) choose on the way.
-  function advance(name, t, picks, times) {
+  // Each node put is marked with the picks made before it (pk) and the passage it is in, counted from
+  // the last pick (hp; `hop0` for the first one played here). A pick {go, hop, off} in a replay is a jump
+  // to a passage (goTo): made when the replay reaches the same point after the same picks, the `off`th
+  // node of passage `hop` (so a language whose lines differ jumps at the same passage), or sooner at a
+  // choice, an answer to type or an ending, which the jump leaves out; a pick saved without hop jumps
+  // at `keep` nodes.
+  function advance(name, t, picks, times, hop0) {
     // a passage that starts a track marks the next node pushed, so a rewind or reload finds it even
     // when the passage shows no line
-    let mark = null;
-    const put = (n, tm) => { if (mark) { n.music = mark; mark = null; } return push(n, tm); };
+    let mark = null, hop = (hop0 || 0) - 1, segOff = 0;
+    const JUMP = {};
+    const jumpAt = (g, n) => {
+      if (n.type === 'game_over' || n.type === 'choice' || n.type === 'text_input') return true;
+      if (g.hop == null) return st.seq.length >= g.keep;
+      return hop > g.hop || (hop === g.hop && segOff >= g.off);
+    };
+    const put = (n, tm) => {
+      if (picks && picks[0] && picks[0].go && jumpAt(picks[0], n)) throw JUMP;
+      if (mark) { n.music = mark; mark = null; }
+      n.pk = st.picks.length; n.hp = hop; segOff++;
+      return push(n, tm);
+    };
     const timeAt = (n) => {
       const i = st.seq.length;
       const own = t + gapAt(n, i);
       return times && times[i] && times[i].type === n.type ? Math.min(times[i].availableTime, own) : own;
     };
     for (let hops = 0; hops < 5000; hops++) {
+      try { if (play()) return; } catch (e) {
+        if (e !== JUMP) throw e;
+        const g = picks.shift();
+        st.picks.push(Object.assign({}, g, { keep: st.seq.length }));
+        name = g.go; mark = null; hop = -1;
+        if (times) t = Math.max(t, g.at || t);
+      }
+    }
+    throw new Error(`The story loops without stopping (from passage "${name.slice(0, 60)}")`);
+    // one passage played: true when the sequence stops (a choice, an answer to type, an ending)
+    function play() {
+      hop++; segOff = 0;
       const p = story.passages.get(name);
       if (!p) {
         setTimeout(() => toast('The story links to a passage that is not in the file; the story ends here.'), 0);
         t = put({ type: 'game_over' }, t);
-        return;
+        return true;
       }
       // a checkpoint keeps the state it was entered with, to rewind to
       if (story.checkpoints.some((c) => c.target === name)) t = put({ type: 'waypoint', processedValue: name, picks: st.picks.length, snap: JSON.stringify({ vars: st.vars, seen: st.seen, rng: st.rng, speaker: st.speaker }) }, t);
@@ -1657,14 +1686,14 @@ function newTweeEngine(story, opts) {
         t = put(n, timeAt(n));
         if (picks && picks.length) {
           const want = picks.shift();
-          if (!want || typeof want !== 'object' || want.t !== n.to) { picks.length = 0; return; } // the replay no longer fits
+          if (!want || typeof want !== 'object' || want.t !== n.to) { picks.length = 0; return true; } // the replay no longer fits
           answer(n, want.a);
-          name = n.to;
+          name = n.to; hop = -1;
           if (times && times[st.seq.length - 1]) t = Math.max(t, times[st.seq.length - 1].pickTime || t);
           n.pickTime = t;
-          continue;
+          return false;
         }
-        return;
+        return true;
       }
       if (r.choices) {
         const id = 'c' + st.seq.length;
@@ -1673,15 +1702,15 @@ function newTweeEngine(story, opts) {
         if (picks && picks.length) {
           const want = picks.shift();
           let k = n.links.findIndex((l) => l.target === want);
-          if (k < 0) { picks.length = 0; return; } // the replay no longer fits: stop at this choice
+          if (k < 0) { picks.length = 0; return true; } // the replay no longer fits: stop at this choice
           n.input_value = id + ':' + k;
           st.picks.push(want);
-          name = want;
+          name = want; hop = -1;
           if (times && times[st.seq.length - 1]) t = Math.max(t, times[st.seq.length - 1].pickTime || t);
           n.pickTime = t;
-          continue;
+          return false;
         }
-        return;
+        return true;
       }
       if (r.delay != null) {
         // the busy line: the link's own (one of the lines), else the story's or strings' one, for a long
@@ -1689,14 +1718,13 @@ function newTweeEngine(story, opts) {
         const n = { type: 'delay', d: r.delay, busy: !r.ownBusy && (!!opts.appPacing || !!story.busyAlways || r.delay >= 30000), spk: st.speaker };
         t = put(n, timeAt(n));
         name = r.next;
-        continue;
+        return false;
       }
-      if (r.next) { name = r.next; continue; }
+      if (r.next) { name = r.next; return false; }
       const n = { type: 'game_over' };
       put(n, timeAt(n));
-      return;
+      return true;
     }
-    throw new Error('The story loops without stopping (from passage "' + name.slice(0, 60) + '")');
   }
   // Typed answer a (cleaned) to text_input node n: kept in its variable, said as the reader's reply.
   function answer(n, a) {
@@ -1760,13 +1788,47 @@ function newTweeEngine(story, opts) {
       const idx = m ? +m[1] : -1;
       const n = st.seq[idx];
       if (!n || n.type !== 'choice') return false;
-      const k = st.seq.slice(0, idx).filter((x) => x.type === 'choice' || x.type === 'text_input').length;
-      replay(st.picks.slice(0, k), st.seq.slice(0, idx + 1));
+      // the picks before it: its k choices and answers, and the jumps made before it
+      const k = st.seq.slice(0, idx).filter((x) => x.type === 'choice' || x.type === 'text_input').length, ps = [];
+      for (const p of st.picks) {
+        if (p && p.go) { if (p.keep <= idx) ps.push(p); else break; }
+        else if (ps.filter((x) => !(x && x.go)).length < k) ps.push(p);
+        else break;
+      }
+      replay(ps, st.seq.slice(0, idx + 1));
       st.music = scanMusic();
       const last = st.seq[st.seq.length - 1];
       return !!last && last.type === 'choice' && last.input_value == null;
     },
     rewindToBeginning() { const speed = st.speed; st = fresh(); st.speed = speed; return true; },
+    startName: () => story.start,
+    // Goes to passage `name`, as an app's code tells its story to: the lines not yet due are dropped,
+    // then an ending's row last, or a choice or question left open there, and the story goes on from
+    // there. The jump is kept in the picks and played as a replay plays it, so what the dropped lines'
+    // passages set is the same now as after a reload, rewind or change of language.
+    goTo(name) {
+      if (!story.passages.has(name)) return false;
+      const now = Date.now(), seq = st.seq, P = st.picks.length;
+      let keep = seq.length;
+      while (keep > 1 && seq[keep - 1].availableTime > now) keep--;
+      if (keep && seq[keep - 1].type === 'game_over') keep--;
+      const open = keep ? seq[keep - 1] : null;
+      if (open && (open.type === 'choice' || open.type === 'text_input') && open.input_value == null) keep--;
+      const g = { go: name, keep, at: now }, L = keep ? seq[keep - 1] : null;
+      if (!L || L.pk != null) {
+        if (L && L.pk === P) { g.hop = L.hp; g.off = seq.slice(0, keep).filter((x) => x.pk === P && x.hp === L.hp).length; }
+        else { g.hop = -1; g.off = 0; }
+      }
+      const old = st;
+      try { replay(old.picks.concat([g]), seq.slice(0, keep)); } catch (e) { st = old; throw e; }
+      const lp = st.picks[st.picks.length - 1];
+      if (st.picks.length !== P + 1 || !lp || lp.go !== name) { // (the replay did not come back here: from what is shown)
+        st = old; st.seq = seq.slice(0, keep); st.picks.push(g);
+        advance(name, now);
+      }
+      st.music = scanMusic();
+      return true;
+    },
     getChapters(reachedOnly) {
       const all = story.checkpoints.map((c) => c.target);
       if (reachedOnly === false) return all;
@@ -1787,7 +1849,7 @@ function newTweeEngine(story, opts) {
       st.picks = st.picks.slice(0, w.picks);
       st.vars = snap.vars; st.seen = snap.seen; st.rng = snap.rng; st.speaker = snap.speaker || ''; // (_speaker as it was there)
       // the app keeps the lines up to the point's first choice, as they were
-      advance(id, Date.now(), null, story.appCheckpoints ? old : null);
+      advance(id, Date.now(), null, story.appCheckpoints ? old : null, w.hp);
       st.music = scanMusic();
       return true;
     },
@@ -2200,7 +2262,7 @@ function speakerColour(name) {
    ====================================================================== */
 const PHONE_DP = [411, 820]; // the phone the look is laid out for, in dp (width, height)
 const A = { // Android's own attribute ids (android.R.attr), and colours (android.R.color)
-  theme: 0x01010000, name: 0x01010003, windowBackground: 0x01010054, textSize: 0x01010095, textColor: 0x01010098,
+  theme: 0x01010000, label: 0x01010001, icon: 0x01010002, name: 0x01010003, windowBackground: 0x01010054, textSize: 0x01010095, textColor: 0x01010098,
   state_selected: 0x010100a1, state_pressed: 0x010100a7, gravity: 0x010100af, layout_gravity: 0x010100b3, orientation: 0x010100c4,
   id: 0x010100d0, background: 0x010100d4, padding: 0x010100d5, paddingLeft: 0x010100d6, paddingTop: 0x010100d7, paddingRight: 0x010100d8,
   paddingBottom: 0x010100d9, visibility: 0x010100dc, layout_width: 0x010100f4, layout_height: 0x010100f5, layout_margin: 0x010100f6,
@@ -3505,10 +3567,23 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
   for (const c of cands) { const m = /^storydata_([a-z0-9]+)\.txt$/.exec(c.name); if (m) { storyLangs.add(m[1]); if (LANG_ALIAS[m[1]]) storyLangs.add(LANG_ALIAS[m[1]]); } }
   const declared = new Set();
   const pkgName = man && man.a.package && man.a.package.s ? man.a.package.s : ""; // (the app's own id: getPackageName)
+  /* The app's launcher icon (the application's icon in its manifest): of that resource's entries, the
+     picture of the highest density (an adaptive icon's XML is passed over), kept as a skin~N file for
+     the browser's notifications; its label too, their title when a line names no speaker. */
+  const appEl = man && man.kids.find((k) => k.tag === "application");
+  if (appEl && appEl.a[A.icon] && appEl.a[A.icon].t === 0x01) {
+    let best = null;
+    for (const t of mine) for (const e of t.entries.get(appEl.a[A.icon].d >>> 0) || []) {
+      if (e.v && e.v.t === 0x03 && /\.(png|webp|jpe?g)$/i.test(e.v.s || "") && (!best || densScore(e.cfg.dens) > densScore(best.e.cfg.dens))) best = { e, pkg: t.pkg };
+    }
+    const i = best ? await image(best.pkg, best.e.v.s, best.e.cfg.dens) : null;
+    if (i != null) skin.icon = i;
+  }
   if (man) {
     each(man, (n) => { if (n.tag === "activity" && n.a[A.name] && n.a[A.name].s) { const v = n.a[A.name].s; declared.add(v.startsWith(".") ? pkgName + v : v.includes(".") ? v : pkgName + "." + v); } });
   }
   const textOf = (v) => { if (!v) return null; if (v.t === 0x03 && v.s != null) return v.s; const x = value(v); return x && x.t === 0x03 && x.s != null ? x.s : null; };
+  if (appEl && appEl.a[A.label]) { const l = textOf(appEl.a[A.label]); if (l) skin.label = l; }
   // the transition a method asks for: overridePendingTransition of two constants, as [enter, exit]
   const pendingOf = (m) => {
     const k = {};
@@ -3672,6 +3747,25 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
     if (how.handler) want(root, how.handler + "(Landroid/view/View;)V");
     else { want(root, "<init>()V"); want(root, "onCreate(Landroid/os/Bundle;)V"); }
     const sup = {};
+    /* (a method of the app's other code the kept code calls, that names a string: kept on its own, its
+       callees not followed, so that a call telling the story to go to a passage is found; see skdExt) */
+    const ext = {};
+    const keepExt = (cls, mk) => {
+      if (ext[cls] && ext[cls][mk] !== undefined) return;
+      (ext[cls] = ext[cls] || {})[mk] = null;
+      for (let c = cls, k = 0; c && k < 8; k++) {
+        const e = idx.get(c);
+        if (!e) return;
+        const m = e.c.methods.find((x) => mkOf(e, x) === mk);
+        if (m) {
+          let d = null;
+          try { d = dexDecode(e.dx, m.code); } catch (er) { d = null; }
+          if (d && d.list.some((o) => o.op === 0x1a || o.op === 0x1b)) ext[cls][mk] = d;
+          return;
+        }
+        c = e.c.sup;
+      }
+    };
     let n = 0;
     while (queue.length && n++ < 4000) {
       const [cls, mk] = queue.shift(), e = idx.get(cls), m = e.c.methods.find((x) => mkOf(e, x) === mk);
@@ -3683,13 +3777,15 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
       for (const o of d.list) {
         if (o.op === 0x22 && follows(o.ref) && o.ref !== root) wantAll(o.ref);
         else if (o.r && follows(o.ref.cls)) { if (o.ref.cls !== root) wantAll(o.ref.cls); else want(root, o.ref.name + o.ref.proto); }
+        else if (o.r && idx.has(o.ref.cls) && !/^L(android|androidx|java|javax|kotlin|kotlinx)\//.test(o.ref.cls)) keepExt(o.ref.cls, o.ref.name + o.ref.proto);
       }
     }
     for (const c in code) for (const k in code[c]) if (!code[c][k]) delete code[c][k];
     // what the code names: layouts, pictures, strings, colours, sounds, styles
     const consts = new Set();
     for (const c in code) for (const k in code[c]) for (const o of code[c][k].list) if (o.op >= 0x12 && o.op <= 0x15 && (o.l >>> 24) === 0x7f) consts.add(o.l >>> 0);
-    const out = { root, code, sup, layouts: {}, pics: {}, str: {}, col: {}, raw: {}, styles: {}, pkg: pkgName };
+    for (const c in ext) { for (const k in ext[c]) if (!ext[c][k]) delete ext[c][k]; if (!Object.keys(ext[c]).length) delete ext[c]; }
+    const out = { root, code, sup, ext, layouts: {}, pics: {}, str: {}, col: {}, raw: {}, styles: {}, pkg: pkgName };
     if (how.handler) out.open = [root, how.handler + "(Landroid/view/View;)V"];
     const langOf = (l) => l || "";
     // a drawable, kept: {img: {lang: picture}} (a picture per language), {sel: [{p, s, d}]}, {c: colour}
@@ -4918,8 +5014,12 @@ function skdGet(ctx, key) {
   if (role === "fast") return skdFast() ? 1 : 0;
   if (role === "ended") return skOpen() ? 1 : 0;
   if (role === "size") return skdSize();
+  if (role === "notify") { const m = notifyMode(), k = skdNotifyKey(key); return +(k === "sep" ? m === "separate" : k === "on" ? m !== "off" : m !== "separate"); }
   return SKD.store[key] != null ? SKD.store[key] : 0;
 }
+/* (what the app's setting of its notifications picks, by its name: "sep", 1 for one notification per
+   message; "on", 1 for notifications at all (grouped) and 0 for none; else 1 for grouped, 0 separate) */
+const skdNotifyKey = (key) => /separ|single|individ/i.test(key) ? "sep" : !/inbox|group|stack|bundl|summar/i.test(key) && /enabl|allow|show|(^|[^a-z])on($|[^a-z])|On($|[A-Z_])/.test(key) ? "on" : "grouped";
 function skdSetVal(ctx, key, v) {
   ctx.sets.push({ key, v });
   if (ctx.dry) { ctx.over[key] = v; return; }
@@ -4928,6 +5028,7 @@ function skdSetVal(ctx, key, v) {
   else if (role === "sound") { prefs.sound = !!v; savePrefs(); }
   else if (role === "fast") { const sp = speedNames(); if (sp.length > 1 && !!v !== skdFast()) setSpeed(v ? sp[1] : sp[0]); }
   else if (role === "size") { prefs.fs = prefs.fs || {}; prefs.fs[G.gameId] = v; savePrefs(); sizeSkin(); }
+  else if (role === "notify") { const k = skdNotifyKey(key); setNotifyMode(k === "on" ? (v ? "grouped" : "off") : !!v === (k === "sep") ? "separate" : "grouped", !!ctx.tap); }
   else { SKD.store[key] = v; lsSet("dlg:" + G.gameId, JSON.stringify(SKD.store)); }
 }
 function skdCtx(o) { return Object.assign({ dry: false, fx: [], sets: [], reads: [], over: {}, fov: new Map(), vo: new Map(), audioCalls: [], steps: 0, depth: 0, calls: null, audio: 0, unknown: 0 }, o || {}); }
@@ -4938,6 +5039,12 @@ function skdF(ctx, o) {
   return ctx.fov.get(o);
 }
 function skdView(root, id) { return { k: "view", id: id >>> 0, root }; }
+const SKD_NOTIFY_PERM = "android.permission.POST_NOTIFICATIONS";
+// a passage of the loaded story a call names (but its start, where the app's code may send a story not yet begun)
+function skdPassage(s) {
+  if (typeof s !== "string" || !G.tweePassages || !G.tweePassages.has(s)) return false;
+  return !(E && E.startName && s === E.startName());
+}
 function skdProps(ctx, v) {
   if (!v || v.k !== "view" || !v.root) return null;
   if (ctx.dry && v.root.ctx !== ctx) { // (a dry run leaves what is drawn alone: what it sets is kept apart)
@@ -5070,6 +5177,7 @@ const skdChaps = () => ({ k: "arr", items: chapterOptions().map((c, i) => ({ k: 
 function skdInvoke(ctx, ref, vals, st, sweep, virt) {
   const n = ref.name, c = ref.cls, mk = n + ref.proto, self = st ? undefined : vals[0], A = st ? vals : vals.slice(1);
   const ret = ref.proto.slice(ref.proto.indexOf(")") + 1);
+  if (A.includes(SKD_NOTIFY_PERM)) ctx.fx.push({ perm: true }); // (asking for Android's notification permission)
   // the app's own code (a virtual call by the object's class, a direct or super one by the class named)
   const own = (virt && self && self.k === "obj" ? skdImpl(self.cls, mk) : null) || skdImpl(c, mk);
   if (own) {
@@ -5206,7 +5314,21 @@ function skdInvoke(ctx, ref, vals, st, sweep, virt) {
     if (A[0] && A[0].k === "chap") { const ch = chapterOptions()[A[0].i]; return ch ? ch.label : undefined; }
   }
   if (/^L(android|androidx|java|javax|kotlin)\//.test(c)) return /^[L[]/.test(ret) ? { k: "opq", cls: ret } : undefined;
-  // the app's other code
+  /* the app's other code: telling the story to go to a passage of it, from a choice of a dialog the
+     settings show (not a rewind's): a call with no result that names the passage, directly or in a
+     method of its kept on its own (see readSkin's ext), where the call naming it may answer whether it went */
+  if (ctx.dlg && !ctx.rewind && ctx.pick == null && (ret === "V" || (ret === "Z" && ctx.inExt))) {
+    const to = A.find(skdPassage);
+    if (to) { ctx.fx.push({ go: to }); return ret === "Z" ? 1 : undefined; }
+    const x = ret === "V" && SKD.set.ext && SKD.set.ext[c] && SKD.set.ext[c][mk];
+    if (x && ctx.depth <= 14) {
+      const sub = skdCtx({ dry: true, over: Object.assign({}, ctx.over), depth: ctx.depth + 1, dlg: true, inExt: true });
+      try { skdFrame(sub, x, mk, vals); } catch (e) { /* a way it can't run */ }
+      const g = sub.fx.find((f) => f.go);
+      if (g) { ctx.fx.push({ go: g.go }); return undefined; }
+    }
+  }
+  if (ret === "V" && ctx.dlg && !SKD.set.ext) ctx.extMiss = true; // (app's files read by an older player: their ext not kept)
   if (ret === "V") {
     const lang = A.map(skdLang).find((x) => x);
     if (lang && A.length === 1) { ctx.fx.push({ lang }); if (!ctx.after) ctx.after = { depth: ctx.depth, calls: [] }; return undefined; }
@@ -5306,7 +5428,7 @@ function skdRoles(D) {
   const click = (id, o, over, extra, r) => run(o, "onClick(Landroid/view/View;)V", [skdView(r || root, +id)], over, extra);
   // a run's effects with those of the dialogs it shows (each choice of theirs, by its tag)
   const deep = (ctx, depth) => {
-    const out = { fx: ctx.fx.slice(), sets: ctx.sets.slice(), unknown: ctx.unknown, audio: ctx.audio, ac: ctx.audioCalls.slice() };
+    const out = { fx: ctx.fx.slice(), sets: ctx.sets.slice(), unknown: ctx.unknown, audio: ctx.audio, ac: ctx.audioCalls.slice(), extMiss: !!ctx.extMiss };
     if (depth > 2) return out;
     for (const f of ctx.fx) {
       if (!f.show || !f.show.root) continue;
@@ -5314,8 +5436,8 @@ function skdRoles(D) {
         if (!o || o.k !== "obj") continue;
         const p = f.show.root.views[id] || {};
         if (p.vis === 8) continue;
-        const d = deep(click(id, o, ctx.over, { rewind: ctx.rewind, pick: ctx.rewind ? (p.tag != null ? p.tag : 0) : null }, f.show.root), depth + 1);
-        out.fx.push(...d.fx); out.sets.push(...d.sets); out.unknown += d.unknown; out.audio += d.audio; out.ac.push(...d.ac);
+        const d = deep(click(id, o, ctx.over, { rewind: ctx.rewind, pick: ctx.rewind ? (p.tag != null ? p.tag : 0) : null, dlg: true }, f.show.root), depth + 1);
+        out.fx.push(...d.fx); out.sets.push(...d.sets); out.unknown += d.unknown; out.audio += d.audio; out.ac.push(...d.ac); out.extMiss = out.extMiss || d.extMiss;
       }
     }
     return out;
@@ -5341,6 +5463,14 @@ function skdRoles(D) {
   const sound = toggles.find(([id, x]) => (!music || id !== music[0]) && (!speedRow || id !== speedRow[0]) && !x.shows);
   if (sound) R[sound[1].key] = "sound";
   SKD.rowOf = { music: music && +music[0], sound: sound && +sound[0], fast: speedRow && +speedRow[0] };
+  // the notifications: a setting the choices of a row's chain write with two values, in a chain that asks
+  // for Android's notification permission (else one named for notifications)
+  for (const [, x] of Object.entries(rows)) {
+    const ys = [x.a, x.b].filter((y) => y), perm = ys.some((y) => y.fx.some((f) => f.perm));
+    const vals = new Map();
+    for (const y of ys) for (const st of y.sets) if (typeof st.v === "number") (vals.get(st.key) || vals.set(st.key, new Set()).get(st.key)).add(st.v ? 1 : 0);
+    for (const [k, v] of vals) if (!R[k] && v.size === 2 && (perm || /notif/i.test(k))) R[k] = "notify";
+  }
   // the slider: the setting its listener writes when let go
   for (const [id, o] of Object.entries(root.seek)) {
     if (!o || o.k !== "obj") continue;
@@ -5367,10 +5497,10 @@ function skdRoles(D) {
   const inGated = under(tree, false, new Set());
   SKD.rewindRows = new Set(Object.keys(rows).map(Number).filter((id) => inGated.has(id) && (!speedRow || id !== +speedRow[0])));
   // rows a browser can't do
-  SKD.off = new Set();
+  SKD.off = new Set(); SKD.offOld = new Set();
   for (const [id, o] of lis) {
     const x = SKD.rewindRows.has(+id) ? deep(click(id, o, {}, { rewind: true }), 1) : deep(click(id, o), 1);
-    if (skdCant(x)) SKD.off.add(+id);
+    if (skdCant(x)) { SKD.off.add(+id); if (x.extMiss) SKD.offOld.add(+id); }
   }
   SKD.done = true;
 }
@@ -5382,7 +5512,7 @@ function skdPath(v, id) {
 }
 // effects with a call into the app's other code and nothing a browser does
 function skdCant(x) {
-  const known = x.fx.some((f) => f.lang || f.speed || f.rewind != null || f.link !== undefined) || x.sets.some((s) => SKD.roles[s.key]);
+  const known = x.fx.some((f) => f.lang || f.speed || f.rewind != null || f.link !== undefined || f.go) || x.sets.some((s) => SKD.roles[s.key]);
   const unk = x.unknown > 0 || x.sets.some((s) => !SKD.roles[s.key]);
   return unk && !known;
 }
@@ -5391,7 +5521,7 @@ function skdDry(D, id) {
   const o = D.root.lis[id];
   if (!o || o.k !== "obj") return null;
   const p = D.root.views[id] || {};
-  const ctx = skdCtx({ dry: true, rewind: !!D.rewind, pick: D.pick != null ? D.pick : D.rewind ? (p.tag != null ? p.tag : 0) : null });
+  const ctx = skdCtx({ dry: true, rewind: !!D.rewind, pick: D.pick != null ? D.pick : D.rewind ? (p.tag != null ? p.tag : 0) : null, dlg: !(D.settings || D.panel) });
   try { const impl = skdImpl(o.cls, "onClick(Landroid/view/View;)V"); if (impl) skdExec(ctx, impl, "onClick(Landroid/view/View;)V", [o, skdView(D.root, id)]); } catch (e) { /* */ }
   return ctx;
 }
@@ -5445,18 +5575,28 @@ async function skdApply(ctx) {
     const ch = chapterOptions()[rw.rewind];
     if (ch && skOpen()) doRewindChapter(ch, true);
   }
+  // the story sent to a passage of it (only once it has reached an ending, as the app offers it)
+  const go = ctx.fx.find((f) => f.go);
+  if (go && !ctx.dry && ctx.dlg && skOpen()) {
+    if (!E.goTo) { toast("Needs the phone app: not in the web player", true); return; }
+    const ok = engineCall("going to a passage", () => E.goTo(go.go));
+    if (!ok) { toast("Could not go there" + lastWarning()); return; }
+    persist();
+    refresh({ full: true });
+  }
 }
 function skdTap(D, id) {
   if (D.closing) return;
-  if (SKD.off && SKD.off.has(id) && (D.settings || D.panel)) { toast("Needs the phone app: not in the web player", true); return; }
-  if (D.offs && D.offs.has(id)) { toast("Needs the phone app: not in the web player", true); return; }
+  const old = "Load the app's files again to do this"; // (read by an older player, they lack the code it calls)
+  if (SKD.off && SKD.off.has(id) && (D.settings || D.panel)) { toast(SKD.offOld && SKD.offOld.has(id) ? old : "Needs the phone app: not in the web player", true); return; }
+  if (D.offs && D.offs.has(id)) { toast(D.offsOld && D.offsOld.has(id) ? old : "Needs the phone app: not in the web player", true); return; }
   const o = D.root.lis[id];
   if (!o || o.k !== "obj") return;
   const p = D.root.views[id] || {};
   const rewind = !!D.rewind || (SKD.rewindRows && SKD.rewindRows.has(id) && (D.settings || D.panel));
   if (rewind && !skOpen()) return; // (the lock: rewind points only once the story has reached an ending)
   skdRun((ctx) => { const impl = skdImpl(o.cls, "onClick(Landroid/view/View;)V"); if (impl) skdExec(ctx, impl, "onClick(Landroid/view/View;)V", [o, skdView(D.root, id)]); },
-    { rewind, pick: D.pick != null ? D.pick : D.rewind ? (p.tag != null ? p.tag : 0) : null });
+    { rewind, pick: D.pick != null ? D.pick : D.rewind ? (p.tag != null ? p.tag : 0) : null, tap: true, dlg: !(D.settings || D.panel) });
 }
 
 /* The dialogs, drawn over the phone as Android draws a dialog window: a floating one centred over a dim,
@@ -5492,7 +5632,7 @@ function skdShow(d) {
     if (x.fx.some((f) => f.dismiss) && x.fx.every((f) => f.dismiss || f.sound) && !x.sets.length) (d.closers = d.closers || new Set()).add(id);
     const lang = x.fx.find((f) => f.lang);
     if (lang && !skdHasLang(lang.lang)) (d.root.views[id] = d.root.views[id] || {}).vis = 8;
-    else if (!d.settings && skdCant({ fx: x.fx, sets: x.sets, unknown: x.unknown })) d.offs.add(id);
+    else if (!d.settings && skdCant({ fx: x.fx, sets: x.sets, unknown: x.unknown })) { d.offs.add(id); if (x.extMiss) (d.offsOld = d.offsOld || new Set()).add(id); }
   }
   if (!SKD.dlgs.length) {
     win._from = document.activeElement;
@@ -5850,7 +5990,7 @@ function skdSeek(e, D, v) {
 function skdLoad() {
   SKD.set = SK && SK.settings && (SK.settings.open || SK.settings.panel) ? SK.settings : null;
   SKD.act = SKD.set ? { k: "obj", cls: SKD.set.root, f: {} } : null;
-  SKD.statics = {}; SKD.roles = {}; SKD.done = false; SKD.panel = null; SKD.off = null; SKD.rewindRows = null; SKD.grip0 = SKD.gripH = null; SKD.upd = [];
+  SKD.statics = {}; SKD.roles = {}; SKD.done = false; SKD.ntRow = null; SKD.panel = null; SKD.off = null; SKD.rewindRows = null; SKD.grip0 = SKD.gripH = null; SKD.upd = [];
   try { SKD.store = JSON.parse(lsGet("dlg:" + G.gameId) || "{}") || {}; } catch (e) { SKD.store = {}; }
 }
 function skdOpen() {
@@ -6159,7 +6299,7 @@ function skEndLabel() {
 // The story's ending row, drawn (i: its place). Reaching an ending lets past choices be gone back to
 // from now on, kept with the progress; a save from before this was kept is unlocked when it is drawn.
 function markEnding(i, isLive) {
-  const first = !!(E.rewindUnlocked && !E.rewindUnlocked());
+  const first = !rewindUnlocked(); // (locked until now)
   if (!first && !isLive) return;
   engineCall("marking the ending", () => E.setGameOver && E.setGameOver(true));
   persist();
@@ -6579,6 +6719,14 @@ function refresh(opts) {
     k++;
   }
   const added = k - G.shown;
+  if (isLive && added && document.hidden) {
+    const got = [];
+    for (let i = G.shown; i < k; i++) {
+      const n = seq[i];
+      if (typeName(n.type) === 'text' && alignOf(styleOf(n.styleKey || G.roles.def)) !== 'right') got.push({ who: n.who || (G.appSpeakers && n.speaker) || null, text: n.processedValue });
+    }
+    notifyLines(got);
+  }
   G.shown = k;
   if (isLive && added && !G.skQuiet) {
     if (asking && G.sfx.choice) playSfx('choice');
@@ -6727,6 +6875,94 @@ function updateDock(seq, k, now) {
   else setStatus('');
 }
 
+/* ---------- the browser's notifications ----------
+   As the apps notify: new lines the story delivers after a wait while the page is hidden (another tab,
+   or the window minimised), each its own notification (separate) or one replaced in place that lists
+   the last four and counts them, up to five (grouped, the apps' default); a click comes back to the page,
+   and coming back closes them all. The setting is the app's own (its notification settings, see
+   skdRoles), else the player's menu's, per game. Only while the page is open: no service worker, no buttons. */
+const NT = { list: [], count: 0, open: [], n: 0, warned: false, seen: new Set(), icon: null, iconOf: null };
+// whether the app's settings have a row for its notifications: once they are read (skdRoles), the
+// "notify" role; before, whether their code names notifications at all
+function appNotifyRow() {
+  if (!SKD.set) return false;
+  if (SKD.done) return Object.values(SKD.roles).includes('notify');
+  if (SKD.ntRow == null) {
+    SKD.ntRow = false;
+    for (const tb of [SKD.set.code, SKD.set.ext || {}]) for (const c in tb) for (const k in tb[c]) {
+      if (/notif/i.test(k) || tb[c][k].list.some((o) => (o.op === 0x1a || o.op === 0x1b) && typeof o.ref === 'string' && (o.ref === SKD_NOTIFY_PERM || /notif/i.test(o.ref)))) { SKD.ntRow = true; break; }
+    }
+  }
+  return SKD.ntRow;
+}
+// 'grouped', 'separate' or 'off' (an app with that row: grouped, as the apps; else off until asked)
+function notifyMode() {
+  const v = prefs.notify && prefs.notify[G.gameId];
+  if (v === 'grouped' || v === 'separate' || v === 'off') return v;
+  return appNotifyRow() ? 'grouped' : 'off';
+}
+// (asking the browser's permission only from a tap that chose it)
+function setNotifyMode(v, ask) {
+  prefs.notify = prefs.notify || {};
+  const was = prefs.notify[G.gameId];
+  prefs.notify[G.gameId] = v;
+  if (was !== v) savePrefs();
+  if (ask && v !== 'off') notifyAsk();
+}
+// the browser's permission, asked from the tap that chose it
+function notifyAsk() {
+  if (!('Notification' in window)) { toast('This browser has no notifications', true); return; }
+  if (Notification.permission === 'denied') { toast('Notifications are blocked for this page in the browser\'s settings', true); return; }
+  if (Notification.permission === 'granted') return;
+  let p;
+  try { p = Notification.requestPermission(); } catch (e) { p = null; }
+  if (p && p.then) p.then((r) => { if (r !== 'granted') toast('Notifications were not allowed: the story goes on without them', true); }, () => {});
+}
+// the app's launcher icon, as a data address (kept while the same game's files are loaded)
+function notifyIcon() {
+  const sk = G.app && G.app.skin, im = sk && sk.icon != null && sk.imgs ? sk.imgs[sk.icon] : null;
+  const f = im ? G.images.get(stemOf(im.file)) : null;
+  if (!f) return undefined;
+  if (NT.iconOf !== f) {
+    NT.iconOf = f; NT.icon = null;
+    const r = new FileReader();
+    r.onload = () => { if (NT.iconOf === f) NT.icon = r.result; };
+    r.readAsDataURL(f.blob);
+  }
+  return NT.icon || undefined;
+}
+const notifyText = (s) => decodeEntities(String(s || "").replace(/<[^>]*>/g, "")).replace(/[\x01-\x08]/g, "").replace(/\s+/g, " ").trim();
+function notifyShow(title, o) {
+  try {
+    const n = new Notification(title, o);
+    n.onclick = () => { try { window.focus(); } catch (e) { /* */ } n.close(); };
+    NT.open.push(n);
+  } catch (e) { // (Chrome on Android shows them only from a service worker)
+    if (!NT.warned) { NT.warned = true; toast('This browser shows no notifications from this page', true); }
+  }
+}
+// lines just delivered while the page is hidden: [{who, text}]
+function notifyLines(items) {
+  if (!items.length || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const mode = notifyMode();
+  if (mode === 'off') return;
+  items = items.map((x) => ({ title: oneLine(x.who || (G.app && G.app.skin && G.app.skin.label) || G.title || 'Story'), body: notifyText(x.text) })).filter((x) => x.body);
+  if (!items.length) return;
+  const icon = notifyIcon(), tag = 'story-' + G.gameId;
+  if (mode === 'separate') { // (a tag of its own, apart from those of an earlier visit still shown)
+    for (const x of items.slice(-4)) notifyShow(x.title, { body: x.body, icon, tag: tag + "-" + Date.now().toString(36) + "-" + (++NT.n) });
+    return;
+  }
+  NT.count += items.length;
+  NT.list = NT.list.concat(items).slice(-4);
+  const last = NT.list[NT.list.length - 1], num = Math.min(NT.count, 5); // (the apps count the four it lists and the new one)
+  notifyShow(last.title + (num > 1 ? " (" + num + ")" : ""), { body: NT.list.map((x) => x.body).join('\n'), icon, tag, renotify: true });
+}
+function notifyClear() {
+  for (const n of NT.open) { try { n.close(); } catch (e) { /* */ } }
+  NT.open = []; NT.list = []; NT.count = 0;
+}
+
 // A Twee story's reminders of a question left open: its StoryWaiting, shown an hour after the
 // question and again 23 hours after it, as storyengine (play.go remindAt).
 const REMIND_AT = [3600000, 82800000];
@@ -6736,6 +6972,8 @@ function remindLater(last, now) {
   for (const after of REMIND_AT) {
     const left = last.availableTime + after - now;
     if (left > 0) { G.timer = setTimeout(() => refresh(), Math.min(left + 15, 1800000)); return; }
+    const key = G.gameId + ":" + last.availableTime + ":" + after; // (notified once, when it comes due while hidden)
+    if (!NT.seen.has(key)) { NT.seen.add(key); if (G.started) notifyLines([{ text }]); }
     if (SK) live.appendChild(SK.cell ? skCellSys(text) : skLine(text, true));
     else {
       const { row, bubble } = speakerRow(G.roles.system, null, { noName: true });
@@ -6868,7 +7106,13 @@ async function doRewindChapter(ch, asked) {
 }
 
 // past choices can be gone back to (a Twee game's app allows it once the story has reached an ending)
-function rewindUnlocked() { return !!(E && (!E.rewindUnlocked || E.rewindUnlocked())); }
+// locked until an ending: by the engine's own test, else by its ended flag, else always open
+function rewindUnlocked() {
+  if (!E) return false;
+  if (E.rewindUnlocked) return !!E.rewindUnlocked();
+  if (typeof E.getGameOver === 'function') { try { return !!E.getGameOver(); } catch (e) { return false; } }
+  return true;
+}
 // going back to a chapter: with an app's look by its rule (skOpen), else by the same lock as past choices
 function rewindOpen() { return SK ? skOpen() : rewindUnlocked(); }
 async function rewindToChoiceNode(n) {
@@ -7273,6 +7517,13 @@ function openMenu() {
     oneLine((prefs.sound ? S('hud_turn_sound_off') : S('hud_turn_sound_on')) || ('Sound: ' + (prefs.sound ? 'on' : 'off'))));
   snd.addEventListener('click', () => { prefs.sound = !prefs.sound; savePrefs(); playSfx('tap'); openMenu(); });
   aud.appendChild(mus); aud.appendChild(snd);
+  // the browser's notifications, for a story with no app's setting of its own
+  if (!appNotifyRow()) {
+    const on = notifyMode() !== 'off';
+    const nb = el('button', 'btn' + (on ? ' on' : ''), 'Notifications: ' + (on ? 'on' : 'off'));
+    nb.addEventListener('click', () => { playSfx('tap'); setNotifyMode(on ? 'off' : 'grouped', true); openMenu(); });
+    aud.appendChild(nb);
+  }
   sh.appendChild(aud);
 
   // files and progress
@@ -7313,7 +7564,8 @@ window.addEventListener('unhandledrejection', (e) => {
   e.preventDefault();
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { stopFade(true); musicEl.pause(); return; } // keeps its place; the setting is unchanged
+  if (document.hidden) { stopFade(true); musicEl.pause(); notifyIcon(); return; } // keeps its place; the setting is unchanged
+  notifyClear(); // (as the apps clear theirs when they come back)
   playMusic();
   if (E && $('#start').hidden) refresh();
 });

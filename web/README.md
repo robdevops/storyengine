@@ -70,17 +70,56 @@ waits carry on across reloads.
   reached, or restart.
 - The menu (gear) has speed (the engine's speeds; faster speeds also
   bring forward messages already on their way), rewind, language, music
-  and sound, load different files, and reset progress. Going back to a
+  and sound (and, for a story with no app's settings, notifications),
+  load different files, and reset progress. Going back to a
   chapter is locked as going back to a past choice is: for a game with
   an app's look, by the app's rule (once the story has reached an
   ending); for any other story, by its engine's own lock (a Twee story:
-  once it has reached an ending; an engine with no lock: at any time).
+  once it has reached an ending; an engine that says when its game is
+  over: once it is; an engine with neither: at any time).
   While locked, the chapter list is empty, past choices are not
   buttons, and the player refuses to go back. "Back to the beginning"
   and "Reset progress" stay. With the app's own settings (see *The
   app's settings*), the gear opens those, and the player's menu is a
   long press (or right click) on the gear away, or F2, or the button
   beside the phone's column when the window has room for it.
+
+## Notifications
+
+As the apps notify, while the page is open but hidden (another tab, or
+the window minimised), each incoming line the story delivers after a
+wait is shown by the browser's notifications (the Web Notifications
+API); the player's own lines and an ending's row are not, nor anything
+shown while the page is in view, nor the lines that came due while the
+page was closed (on loading or restoring). A Twee story's reminder of a
+question left open is notified too.
+
+- **Separate**: a notification per line (the last four, when the
+  browser's slowed timers bring more at once).
+- **Grouped** (the apps' default): one notification, replaced in place,
+  listing the last four lines, its title counting the lines since the
+  page was hidden up to five (the four listed and the new one, as the
+  apps count).
+- The title is the line's speaker (a StorySpeakers name, or the speaker
+  an app's code names), else the app's label, else the story's title
+  (an app whose notifications carry a name from its own strings is
+  titled with its label: that name is not read); the text is the line
+  without its markup; the icon is the app's launcher icon (the picture
+  of the manifest's icon Android would pick for a phone). No sound of
+  the player's own: the browser's, if any.
+- A click on one comes back to the page; coming back closes them all,
+  as the apps clear theirs.
+- The setting is the app's own when its settings have a notifications
+  row (see *The app's settings*): grouped until another choice, as the
+  apps start. The apps' dialogs choose between separate and grouped and
+  have no "off": the browser's own setting for the page turns them off.
+  A story with no such row (with an app's settings or not) has the
+  player's menu's "Notifications" instead, off until turned on. Kept
+  per game.
+- Choosing asks for the browser's permission, from that tap (the app's
+  code writing the setting when its settings open asks nothing);
+  refused, or with no notifications in the browser, a toast says so and
+  the story goes on.
 
 ## Music
 
@@ -622,10 +661,40 @@ the texts (the credits among them) are the package's own, in full.
     for a screen reader by what it was found to do: music, sound
     effects, fast mode, or close (a listener that only dismisses its dialog, with a sound or not);
   - a language button for a language the story lacks is hidden;
+  - a setting the choices of a row's chain write with two values, in a
+    chain that asks for Android's notification permission (else one
+    named for notifications), is the app's **notifications**. Its value
+    picks grouped (1) or separate (0); named for separate ones, 1 picks
+    separate; named for turning them on (enabled, allow, show or on, and
+    not for a grouped style), 1 turns them on (grouped) and 0 off. The
+    row runs the app's own dialog; the choice is kept per game, and the
+    tap that makes it asks the browser's permission when it has not
+    been given (a toast says so when the browser refuses it or has no
+    notifications). Unset, it is grouped, as each app starts. See
+    "Notifications" above;
+  - a call with no result of the app's other code, from a choice of a
+    dialog the settings show (not a rewind's), given a string that
+    names a passage of the loaded story (but its start), directly or in
+    a method of the app's that the kept code calls (kept on its own for
+    this: its own callees are not followed; there the call naming the
+    passage may answer whether it went), **goes to that passage**, once
+    the story has reached an ending (before, the app's own code shows
+    something else from the row). As the apps do, the lines not yet due
+    are dropped, then an ending's row last, or a choice or question
+    left open there (the ending's flag stays through a restart or a
+    rewind, so the jump can be made from the middle of the story too),
+    and the story goes on from that passage, saved. The jump is kept
+    with the choices: a reload keeps it, and a rewind to a choice after
+    it or a change of language makes it again after the same choices,
+    at the same line of the same passage (or sooner, at a choice or an
+    ending, so a language whose lines differ keeps its ending's lines);
+    a rewind to a choice or chapter before it, or a restart, leaves it
+    out. Settings kept by an older player lack those methods: a choice
+    of theirs that calls the app's other code asks for the files to be
+    loaded again;
   - a row (or a choice of a dialog it shows) whose code does none of
-    this but calls the app's other code (notification settings, for
-    one) is drawn as the app draws it, marked disabled, and tapping it
-    says it needs the phone app;
+    this but calls the app's other code is drawn as the app draws it,
+    marked disabled, and tapping it says it needs the phone app;
   - a row (or a choice of a dialog it shows) that opens a link opens it
     in a new tab, the address as the app's code builds it (its own
     helpers run, strings joined, its own id put in): a web address as
@@ -682,8 +751,7 @@ the texts (the credits among them) are the package's own, in full.
   that keeps the bar to steps of its own is moved on to its next), telling
   the code of the progress as it moves and when let go (a key held and
   let go is one drag).
-- **Not drawn or not possible here:** notification settings (and the
-  permission the app asks for), links of a scheme with no web page,
+- **Not drawn or not possible here:** links of a scheme with no web page,
   the app's sync of its settings to other devices, Android's exact
   dialog frame, the status and navigation bars, and tablet layouts. A
   package whose settings were not found keeps the player's menu behind
@@ -750,7 +818,7 @@ these:
 
 - App code: only the shapes above are recognised; a game whose app
   keeps its rules another way gets the player's own rules. The header's
-  lights and the app's notifications are not read.
+  lights are not read.
 - The app's look: only from a package (not from a folder of extracted
   files). The second kind: a speaker's starting panel and avatar side
   are taken from the shapes above, which may not hold for every such
@@ -767,8 +835,13 @@ these:
   in the apps that read Twee, so a line opening with `//italic//` markup
   is dropped too.
 
-- No notifications: the page has to be open (or reopened) to see new
-  messages; waits keep counting while it is closed.
+- Notifications only while the page is open: a closed page shows none
+  (waits keep counting, and the lines are there when it is reopened).
+  A hidden tab's timers are slowed by the browser (Chrome runs them at
+  most once a minute after a while), so a notification can come late.
+  There are no buttons to answer from a notification, and no service
+  worker: a browser that shows notifications only through one (Chrome
+  on Android) shows none, and says so once.
 - Avatars need image files whose names match the style's `avatar` value;
   Android packages often keep them in compiled resources, which are not
   read.

@@ -1,10 +1,12 @@
 package story
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -30,16 +32,21 @@ func check(s *Story, each bool) []string {
 	if s.BadReleased != "" {
 		out = append(out, fmt.Sprintf("%s: released: %q isn't a date, like 2019-03-07 or 7 March 2019; the story is listed as undated", where(s.Passages["StorySettings"]), clip(s.BadReleased)))
 	}
-	for _, name := range s.Twice {
-		used := "the last one is used"
+	for i, name := range s.Twice {
+		used, at := "the last one is used", s.Passages[name]
+		if i < len(s.twiceAt) {
+			at = s.twiceAt[i] // (where it was defined again, not what replaced it later)
+		}
 		if name == "StoryTitle" {
 			used = "the first one is the title"
+			if s.titleAt != nil && s.titleAt.File != at.File {
+				used = "the title is the " + cmp.Or(s.titleAt.File, "story") + "'s, from its line " + strconv.Itoa(s.titleAt.Line)
+				if s.titleAt.File == DerivedFile {
+					used = "the title is the one made from the package"
+				}
+			}
 		}
-		at := where(s.Passages[name])
-		if s.Passages[name].File != "" { // a later layer's replaces them
-			at = fmt.Sprintf("%q", clip(name))
-		}
-		out = append(out, fmt.Sprintf("%s: defined more than once; %s", at, used))
+		out = append(out, fmt.Sprintf("%s: defined more than once; %s", where(at), used))
 	}
 	set, read := map[string]bool{}, map[string]string{} // read: variable → first passage that reads it
 	note := func(vars []string, where string) {
