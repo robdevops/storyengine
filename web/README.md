@@ -289,8 +289,9 @@ game's:
   size, in its box's padding, in the corner its `layout_gravity`
   names, over the frame. One whose method opens a dialog (makes a
   `Dialog`, or inflates a layout) opens the player's menu, with the tap
-  sound; the others (opening screens the player doesn't have) are only
-  drawn. Without either, a small menu button sits in the top corner.
+  sound; one whose method starts an `Activity` of the app's own (see
+  *Screens a button opens*, below) opens that screen; the others are
+  only drawn. Without either, a small menu button sits in the top corner.
 - **Lights on the frame.** A group after the list made only of plain
   pictures (no `onClick`) is laid out by its `RelativeLayout` rules
   over the whole screen: margins (negative ones too), the parent's
@@ -445,6 +446,89 @@ top of the ones above:
   by a test just after loading a constant string, one naming a passage
   of the story, stay hidden until the story has played that passage.
 
+### Screens a button opens
+
+A button on the frame whose method makes an `Intent` naming a class
+(`const-class` passed to `Intent(Context, Class)`) and then starts it
+opens that screen, when the class is an `<activity>` the manifest
+declares and its `onCreate` calls `setContentView` with a constant
+layout. Only the class the button's own method names counts: one the
+screen itself starts (an app's way back to its start screen when its
+data isn't loaded) does not. The button is a real button, labelled by
+its `contentDescription`, and keeps its hiding until a passage.
+
+- **What is kept, at load.** The screen's layout (the phone one, as for
+  the rest of the look) as a tree of views, and its class's code,
+  decoded. Its pictures: those of its image views, the drawables its
+  code names by id, and, when its code looks pictures up by name
+  (`Resources.getIdentifier`), the drawables whose names start with a
+  string its code loads. Each picture is kept for every language the
+  story has (the language's own resource, else the one with no
+  language). A picture that is the same file in two languages is kept
+  once. The pictures are read when the game loads and shown only when
+  the screen first opens.
+- **Drawn.** Over the whole phone, above everything, on black. A
+  `FrameLayout` stacks its children in one cell, each placed by its
+  `layout_gravity` (`match_parent` filling it), and so does any other
+  view group (a `RelativeLayout` or `ConstraintLayout` loses its
+  relative rules); a `LinearLayout` puts
+  them in a row or a column, sharing what is left by `layout_weight`;
+  margins (negative ones too) and padding as written. An `ImageView`'s
+  picture is fitted by its `scaleType` (`fitCenter` when it has none);
+  a `TextView` has its size, colour and gravity; a background is a
+  colour, a picture, or a bitmap with `tileMode` repeated pixel for
+  pixel. Text uses the font the code sets on it, else the system's.
+- **What the code sets, as it opens.** The class's `onCreate` and then
+  its `onResume` are run by a small interpreter of their instructions,
+  on the story's variables at that moment, from each method's start
+  (so a value a register keeps from an earlier, unrelated use is still
+  there, as on the phone). Calls are modelled by their names and
+  shapes, never by the app's own names. A call taking one `"$name"`
+  string reads that story variable as text, as the app's engine keeps a
+  bare word. The player keeps the bare words `null` and `false`, and the
+  number 0, all as 0: each reads as the text `null` here, and `true` as
+  `1`. A variable never set is Java's null. Then:
+  `String.hashCode` and `equals` as Java's, so a `switch` on a string
+  works; `HashMap` `put` and `get`; `StringBuilder` `append` and
+  `toString`; `findViewById`; `getIdentifier` (the resource of that
+  name and type, else 0); any call returning a `Bitmap` or a `Drawable`
+  given a resource id is that picture; `setImageResource`,
+  `setImageBitmap`, `setImageDrawable` (0, null or one of Android's own
+  colours: no picture), `setText`, `setTypeface` of a font made by
+  `createFromAsset`, and `setVisibility` on a view; a call taking one
+  string that is a key of the story's strings file, and returning a
+  string, is that string. Any other call gives a value not known; a
+  test or switch on one is followed both ways, and a way that calls
+  `finish` or starts another screen is left. The first way through
+  both methods is what is drawn; when none is found within its limits
+  (64 ways, 20,000 instructions), the layout is drawn as written.
+  Instructions not modelled (arithmetic, array reads, comparisons) leave
+  the register they write not known; a `throw` ends its way. Calls into
+  the screen's own other methods are not followed, so a screen that does
+  its work in a helper method is drawn as its layout.
+- **Taps.** As on Android, only views with a click listener take a tap:
+  one whose listener (an inner class of the screen that it makes, whose
+  `onClick` calls `finish`) closes the screen, as do Escape and the
+  browser's Back. Such a view is a button for the keyboard, labelled by
+  its `contentDescription` (else "Back"). When no such view is found (a
+  listener that is the screen itself, or a lambda, is not recognised), a
+  tap anywhere closes it, and a hidden "Back" button serves the
+  keyboard. Focus goes back to the button that opened it. Opening and
+  closing play the player's tap sound (the app's button tap, which these
+  apps play there); the music plays on.
+- **Transition.** When the button's method asks for Android's own fade
+  (`overridePendingTransition` with `android.R.anim.fade_in` and
+  `fade_out`), the screen fades in, and fades out when the screen's
+  `onBackPressed` or closing listener asks for it, with Android's
+  durations and curves for those (500 ms decelerating in, 400 ms
+  accelerating out). Other transitions are not drawn, and none when the
+  browser asks for reduced motion.
+- **Not drawn:** the phone's status bar and display cutout (the app
+  hides the status bar; the player's screen starts at the top of its
+  frame), transitions other than the fade, and a tablet's layout. A button the
+  code hides keeps the box around it tappable in some apps; the player's
+  hidden button is not.
+
 ### A look of the second kind
 
 Some `engine.js` apps draw the story natively, in a list that stacks
@@ -514,7 +598,8 @@ these:
   way (a link is drawn in a line's panel), and the app's own sounds and
   settings panel are not used. The text is at the system's font
   scale 1. Lights, corner icons and other decorations outside the
-  story list and its rows are not drawn, nor the app's own menu
+  story list and its rows are not drawn (a screen a button opens is,
+  as above), nor the app's own menu
   panel (its button opens the player's menu); a choice made is drawn in
   the story's colour. The app's code is read up to a fixed number of
   instructions; a look whose adapter lies beyond them has no font or

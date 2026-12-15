@@ -170,6 +170,12 @@ body.skin #chat { margin-top: auto; }
 body.skin #dock { position: absolute; z-index: 4; left: 12%; right: 12%; bottom: calc(60 * var(--dp)); }
 body.skin #dock:empty { display: none; }
 .sk-frame { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.sk-screen { position: absolute; inset: 0; z-index: 10; background: #000; overflow: hidden; outline: 0; font-family: Roboto, "Noto Sans", sans-serif; color: #fff; }
+.sk-screen.frame, .sk-screen .frame { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.sk-sv { position: relative; box-sizing: border-box; min-width: 0; min-height: 0; pointer-events: none; line-height: normal; white-space: pre-wrap; isolation: isolate; }
+.sk-sp { position: absolute; background-repeat: no-repeat; pointer-events: none; }
+.sk-screen .tap { pointer-events: auto; cursor: pointer; }
+.sk-screen-x { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); border: 0; white-space: nowrap; }
 .sk-frame::before, [class*="ski-"]::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; box-sizing: border-box; }
 .sk-frame::before { z-index: 0; }
 .sk-text, .sk-btn { position: relative; isolation: isolate; }
@@ -2176,7 +2182,7 @@ const A = { // Android's own attribute ids (android.R.attr), and colours (androi
   layout_alignParentRight: 0x0101018d, layout_alignParentBottom: 0x0101018e, layout_centerInParent: 0x0101018f, layout_centerHorizontal: 0x01010190,
   layout_centerVertical: 0x01010191, onClick: 0x0101026f, rotation: 0x01010326, layout_alignParentStart: 0x010103bb, layout_alignParentEnd: 0x010103bc,
   elevation: 0x01010440, shape: 0x0101019a, radius: 0x010101a8, startColor: 0x0101019d, endColor: 0x0101019e, angle: 0x010101a0, centerColor: 0x0101020b,
-  width: 0x01010159,
+  width: 0x01010159, text: 0x0101014f, contentDescription: 0x01010273,
   scaleX: 0x01010324, scaleY: 0x01010325, paddingStart: 0x010103b3, paddingEnd: 0x010103b4, layout_marginStart: 0x010103b5, layout_marginEnd: 0x010103b6,
 };
 const ANDROID_COLOURS = { 0x0106000b: 0xffffffff, 0x0106000c: 0xff000000, 0x0106000d: 0 };
@@ -2424,7 +2430,8 @@ function skinCode(dexBufs) {
               const w = [dx.b[x.i + 2], dx.b[x.i + 3]].map((r) => reg[r]).find((v) => v && v.wide != null);
               if (timed && w && w.wide > 0) limit = { n: w.wide, at: xi };
               reg[a] = {};
-            } else if (op === 0x22) {
+            } else if (op === 0x1c) reg[a] = { cls: dx.type(dx.u16(x.i + 2)) }; // const-class
+            else if (op === 0x22) {
               reg[a] = {};
               if (/Dialog(\$Builder)?;$/.test(dx.type(dx.u16(x.i + 2)))) ev.push({ dialog: 1 });
             } else if (op >= 0x52 && op <= 0x58) reg[a & 15] = { field: fieldKey(dx.u16(x.i + 2)) };
@@ -2459,7 +2466,8 @@ function skinCode(dexBufs) {
               else if (n === "inflate" && (op === 0x71 || op === 0x77)) ev.push({ bind: mt.cls }); // a class's own static inflate (a view binding's)
               else if (n === "currentTimeMillis") timed = true;
               else if (n === "findViewById") { const id = res(R(cnt - 1)); if (id != null) last = { view: id }; }
-              else if (n === "startActivity" || n === "startActivityForResult") ev.push({ activity: 1 });
+              else if (n === "<init>" && mt.cls === "Landroid/content/Intent;" && cnt === 3 && R(2).cls && regs[0] in reg) reg[regs[0]] = { intent: R(2).cls };
+              else if (n === "startActivity" || n === "startActivityForResult") ev.push({ activity: (R(1).intent) || 1 }); // (the class it opens, when the method names it)
               else if ((n === "equals" || n === "equalsIgnoreCase") && cnt === 2) { const t = [R(0), R(1)].find((v) => v.s != null); if (t) ev.push({ test: t.s }); }
               else if (n === "setVisibility" && cnt === 2 && R(1).n != null) { const t = target(R(0)); if (t) ev.push({ vis: R(1).n, on: t }); }
               else if (n === "setTextColor" && cnt === 2) {
@@ -2499,6 +2507,191 @@ function skinCode(dexBufs) {
     } catch (e) { /* the rest of this dex is skipped */ }
   }
   return done();
+}
+
+/* A screen the app opens from a button (an Activity of its own): its code is kept, decoded, and run
+   when the screen opens (skScreenRun), on the story's variables as they are then. */
+// A method's instructions as {at, op, a, b, c, l (a literal), r (an invoke's registers), ref (the
+// string, type, field or method it names), t (a branch's target), sw ([key, target] of a switch),
+// w (the register an instruction writes, as skWrites, for those the run does not model)}; null when unreadable.
+function dexDecode(dx, code) {
+  const b = dx.b, dv = dx.dv, { start, list } = dx.insns(code), out = [];
+  const meth = (k) => { const m = dx.method(k); return { cls: m.cls, name: m.name, proto: dx.proto(k) }; };
+  const fld = (k) => { const f = dx.field(k); return f.cls + "." + f.name + ":" + f.type; };
+  for (const x of list) {
+    const op = x.op, i = x.i, b1 = b[i + 1], o = { at: x.at, op };
+    const s16 = () => dv.getInt16(i + 2, true), s32 = () => dv.getInt32(i + 2, true), u16 = () => dx.u16(i + 2);
+    const in1 = (lo, hi) => op >= lo && op <= hi;
+    if ([0x01, 0x04, 0x07, 0x21].includes(op) || in1(0x7b, 0x8f) || in1(0xb0, 0xcf)) { o.a = b1 & 15; o.b = b1 >> 4; }
+    else if ([0x02, 0x05, 0x08].includes(op)) { o.a = b1; o.b = u16(); }
+    else if ([0x03, 0x06, 0x09].includes(op)) { o.a = u16(); o.b = dx.u16(i + 4); }
+    else if (in1(0x0a, 0x11) || [0x1d, 0x1e, 0x27, 0x18, 0x19].includes(op)) o.a = b1;
+    else if (op === 0x12) { o.a = b1 & 15; o.l = (b1 >> 4) << 28 >> 28; }
+    else if (op === 0x13 || op === 0x16) { o.a = b1; o.l = s16(); }
+    else if (op === 0x14 || op === 0x17) { o.a = b1; o.l = s32(); }
+    else if (op === 0x15) { o.a = b1; o.l = (u16() << 16) | 0; }
+    else if (op === 0x1a) { o.a = b1; o.ref = dx.str(u16()); }
+    else if (op === 0x1b) { o.a = b1; o.ref = dx.str(dx.u32(i + 2)); }
+    else if ([0x1c, 0x1f, 0x22].includes(op)) { o.a = b1; o.ref = dx.type(u16()); }
+    else if (op === 0x20 || op === 0x23) { o.a = b1 & 15; o.b = b1 >> 4; o.ref = dx.type(u16()); }
+    else if (in1(0x52, 0x5f)) { o.a = b1 & 15; o.b = b1 >> 4; o.ref = fld(u16()); }
+    else if (in1(0x60, 0x6d)) { o.a = b1; o.ref = fld(u16()); }
+    else if (in1(0x2d, 0x31) || in1(0x44, 0x51) || in1(0x90, 0xaf)) { o.a = b1; o.b = b[i + 2]; o.c = b[i + 3]; }
+    else if (op === 0x28) o.t = x.at + ((b1 << 24) >> 24);
+    else if (op === 0x29) o.t = x.at + s16();
+    else if (op === 0x2a) o.t = x.at + s32();
+    else if (op === 0x2b || op === 0x2c) {
+      o.a = b1; o.sw = [];
+      const p = start + 2 * (x.at + s32());
+      if (p >= start && p + 4 <= b.length) {
+        const n = dx.u16(p + 2), packed = dx.u16(p) === 0x100;
+        if (p + 8 + 8 * n <= b.length) for (let k = 0; k < n; k++) {
+          o.sw.push(packed ? [(dv.getInt32(p + 4, true) + k) | 0, x.at + dv.getInt32(p + 8 + 4 * k, true)]
+            : [dv.getInt32(p + 4 + 4 * k, true), x.at + dv.getInt32(p + 4 + 4 * n + 4 * k, true)]);
+        }
+      }
+    } else if (in1(0x32, 0x37)) { o.a = b1 & 15; o.b = b1 >> 4; o.t = x.at + s16(); }
+    else if (in1(0x38, 0x3d)) { o.a = b1; o.t = x.at + s16(); }
+    else if (in1(0x6e, 0x72)) { const n = b1 >> 4, w = dx.u16(i + 4); o.r = [w & 15, (w >> 4) & 15, (w >> 8) & 15, (w >> 12) & 15, b1 & 15].slice(0, n); o.ref = meth(u16()); }
+    else if (in1(0x74, 0x78)) { const f = dx.u16(i + 4); o.r = Array.from({ length: b1 }, (_, k) => f + k); o.ref = meth(u16()); }
+    else if (in1(0xd0, 0xd7)) { o.a = b1 & 15; o.b = b1 >> 4; o.l = s16(); }
+    else if (in1(0xd8, 0xe2)) { o.a = b1; o.b = b[i + 2]; o.l = (b[i + 3] << 24) >> 24; }
+    const w = skWrites(op, b1);
+    if (w) o.w = w;
+    out.push(o);
+  }
+  return { regs: dx.u16(code), ins: dx.u16(code + 2), list: out };
+}
+// A class's methods, decoded, by name and descriptor (null when no dex defines it)
+function dexClass(dexBufs, name) {
+  for (const buf of dexBufs) {
+    let dx;
+    try { dx = readDex(buf); } catch (e) { continue; }
+    try {
+      for (const cls of dx.classes()) {
+        if (cls.name !== name) continue;
+        const out = {};
+        for (const m of cls.methods) { try { out[dx.method(m.idx).name + dx.proto(m.idx)] = dexDecode(dx, m.code); } catch (e) { /* skipped */ } }
+        return out;
+      }
+    } catch (e) { /* the rest of this dex is skipped */ }
+  }
+  return null;
+}
+
+// Java's String.hashCode
+function javaHash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0; return h; }
+/* Runs a screen's onCreate and then its onResume, as the app does on opening it: a small interpreter of
+   the instructions kept for it, with what the calls it makes do modelled by their names and shapes
+   (Android's and Java's own, and the app's own calls by what they take and return):
+   - a call taking one "$name" string reads the story's variable, as text (as the app's engine keeps a
+     bare word). The player keeps the bare words null and false, and 0, all as the number 0: each reads
+     here as the text "null", and true as "1". A variable never set is Java's null;
+   - String hashCode and equals, HashMap put and get, StringBuilder append and toString, as Java's;
+   - findViewById: the view; Resources.getIdentifier: the resource of that name and type, else 0;
+   - a call returning a Bitmap or a Drawable, given a resource id: that picture;
+   - setImageResource / setImageBitmap / setImageDrawable, setText, setTypeface (of a font made by
+     createFromAsset) and setVisibility on a view; a call taking one string that is a key of the
+     story's strings and returning a string: that string;
+   - setOnClickListener on a view, of a class whose onClick calls finish: that view closes the screen;
+   - any other call: a value not known. A test or switch on a value not known is followed both ways;
+     a way that calls finish or starts another screen (the app's way back to its start) is left.
+   Returns {views: {id: {img (a resource id, or null: none), text, font, vis}}, close: [ids]}, the first
+   way through both methods; null when it can't be run within its limits. */
+function skScreenRun(scr, vars, strings) {
+  let steps = 0, F = null; // (F: the effects of the way being run)
+  const known = (v) => v !== undefined;
+  const view = (v) => (v && v.k === "view" ? (F.views[v.id] = F.views[v.id] || {}) : null);
+  const strOf = (v, t) => (typeof v === "string" ? v : v === 0 && /^L/.test(t) ? "null" : typeof v === "number" ? (t === "C" ? String.fromCharCode(v) : t === "Z" ? String(!!v) : String(v)) : undefined);
+  const fromVar = (name) => {
+    const v = vars && Object.prototype.hasOwnProperty.call(vars, name) ? vars[name] : undefined;
+    return v === undefined ? 0 : v === 0 || v === false || v === null ? "null" : String(v);
+  };
+  function run(m, fx) {
+    const idx = new Map(m.list.map((o, i) => [o.at, i]));
+    const r0 = new Array(m.regs).fill(undefined);
+    if (m.ins > 0) r0[m.regs - m.ins] = { k: "this" };
+    const stack = [{ pc: 0, r: r0, last: undefined, fx }];
+    let paths = 1;
+    while (stack.length) {
+      const s = stack.pop();
+      let alive = true;
+      F = s.fx;
+      const fork = (at) => { if (++paths > 64) throw new Error("too many ways"); const c = structuredClone(s); c.pc = idx.get(at); stack.push(c); };
+      const jump = (at) => { s.pc = idx.get(at); };
+      while (alive) {
+        if (++steps > 20000) throw new Error("too long");
+        const o = m.list[s.pc], r = s.r;
+        if (!o) { alive = false; break; }
+        s.pc++;
+        const op = o.op, last = s.last;
+        s.last = undefined;
+        if (op === 0x00 || op === 0x1f) continue;
+        if ([0x01, 0x02, 0x03, 0x07, 0x08, 0x09].includes(op)) r[o.a] = r[o.b];
+        else if (op >= 0x04 && op <= 0x06) { r[o.a] = r[o.b]; r[o.a + 1] = r[o.b + 1]; }
+        else if (op >= 0x0a && op <= 0x0c) r[o.a] = last;
+        else if (op >= 0x0e && op <= 0x11) return s.fx;
+        else if (op === 0x27) { alive = false; break; } // (a throw: that way ends)
+        else if (op >= 0x12 && op <= 0x15) r[o.a] = o.l;
+        else if (op >= 0x16 && op <= 0x19) { r[o.a] = undefined; r[o.a + 1] = undefined; }
+        else if (op === 0x1a || op === 0x1b) r[o.a] = o.ref;
+        else if (op === 0x1c) r[o.a] = { k: "cls", name: o.ref };
+        else if (op === 0x22) r[o.a] = /StringBuilder;$/.test(o.ref) ? { k: "sb", parts: [] } : /Map;$/.test(o.ref) ? { k: "map", m: new Map() } : { k: "obj", cls: o.ref };
+        else if (op >= 0x28 && op <= 0x2a) jump(o.t);
+        else if (op === 0x2b || op === 0x2c) {
+          const v = r[o.a];
+          if (typeof v === "number") { const c = o.sw.find((x) => x[0] === v); if (c) jump(c[1]); }
+          else if (!known(v)) for (const c of o.sw) fork(c[1]);
+        } else if (op >= 0x32 && op <= 0x3d) {
+          const x = r[o.a], y = op <= 0x37 ? r[o.b] : 0, k = (op - 0x32) % 6;
+          let res;
+          if (!known(x) || !known(y)) res = undefined;
+          else if (typeof x === "number" && typeof y === "number") res = [x === y, x !== y, x < y, x >= y, x > y, x <= y][k];
+          else if (k < 2) res = (x === y) === (k === 0);
+          if (res === undefined) fork(o.t); else if (res) jump(o.t);
+        } else if ((op >= 0x52 && op <= 0x58) || (op >= 0x60 && op <= 0x66)) { r[o.a] = undefined; if (op === 0x53 || op === 0x61) r[o.a + 1] = undefined; }
+        else if ((op >= 0x6e && op <= 0x72) || (op >= 0x74 && op <= 0x78)) {
+          const ref = o.ref, n = ref.name, st = op === 0x71 || op === 0x77, args = o.r.map((k) => r[k]);
+          const self = st ? undefined : args[0], A = st ? args : args.slice(1);
+          const ret = ref.proto.slice(ref.proto.indexOf(")") + 1), pt = (ref.proto.match(/\[*(?:L[^;]*;|.)/g) || []).slice(1);
+          let out;
+          if (n === "finish" || n === "startActivity" || n === "startActivityForResult") { alive = false; break; }
+          if (A.length === 1 && typeof A[0] === "string" && /^\$\w+$/.test(A[0]) && ret !== "V") out = fromVar(A[0].slice(1));
+          else if (n === "hashCode" && typeof self === "string") out = javaHash(self);
+          else if ((n === "equals" || n === "equalsIgnoreCase") && typeof self === "string") {
+            const y = A[0];
+            out = typeof y === "string" ? +(n === "equals" ? self === y : self.toLowerCase() === y.toLowerCase()) : y === 0 ? 0 : undefined;
+          } else if (self && self.k === "map") {
+            const key = A[0], ok = typeof key === "string" || typeof key === "number";
+            if (n === "put") { out = ok && self.m.has(key) ? self.m.get(key) : 0; if (ok) self.m.set(key, A[1]); else self.bad = true; }
+            else if (n === "get") out = ok && !self.bad ? (self.m.has(key) ? self.m.get(key) : 0) : undefined;
+          } else if (self && self.k === "sb") {
+            if (n === "<init>" || n === "append") { if (A.length) self.parts.push(strOf(A[0], pt[0])); out = self; }
+            else if (n === "toString") out = self.parts.every(known) ? self.parts.join("") : undefined;
+          } else if (n === "findViewById" && typeof A[0] === "number") out = { k: "view", id: A[0] >>> 0 };
+          else if (n === "getIdentifier" && typeof A[0] === "string" && typeof A[1] === "string") out = (scr.names || {})[A[1] + "/" + A[0]] || 0;
+          else if ((ret === "Landroid/graphics/Bitmap;" || ret === "Landroid/graphics/drawable/Drawable;") && A.some((v) => typeof v === "number" && (v >>> 24) === 0x7f)) out = { k: "img", id: A.find((v) => typeof v === "number" && (v >>> 24) === 0x7f) >>> 0 };
+          else if (n === "createFromAsset" && typeof A[1] === "string") out = { k: "font", path: A[1] };
+          else if (view(self) && A.length === 1) {
+            const V = view(self), v = A[0];
+            if (n === "setImageResource" && typeof v === "number") V.img = (v >>> 24) === 0x7f ? v >>> 0 : null;
+            else if ((n === "setImageBitmap" || n === "setImageDrawable") && (v === 0 || (v && v.k === "img"))) V.img = v ? v.id : null;
+            else if (n === "setText" && typeof v === "string") V.text = v;
+            else if (n === "setTypeface" && v && v.k === "font") V.font = v.path;
+            else if (n === "setVisibility" && typeof v === "number") V.vis = v;
+            else if (n === "setOnClickListener" && v && v.k === "obj" && (scr.closers || []).includes(v.cls) && !F.close.includes(self.id)) F.close.push(self.id);
+          } else if (ret === "Ljava/lang/String;" && A.length === 1 && typeof A[0] === "string" && strings && Object.prototype.hasOwnProperty.call(strings, A[0])) out = strings[A[0]];
+          s.last = out;
+        } else if (o.w) { r[o.w[0]] = undefined; if (o.w[1]) r[o.w[0] + 1] = undefined; }
+      }
+    }
+    return null;
+  }
+  let fx = { views: {}, close: [] };
+  try {
+    for (const k of ["onCreate(Landroid/os/Bundle;)V", "onResume()V"]) if (scr.code[k] && !(fx = run(scr.code[k], fx))) return null;
+  } catch (e) { return null; }
+  return fx;
 }
 
 // The look, from the files of the packages (cands as gathered: {pkg, path, get()}), with the base
@@ -2927,6 +3120,9 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
           gravity: int(n.a[A.layout_gravity]) || int(pic.a[A.layout_gravity]) || 0, menu: opens };
         const until = untilOf(views.map(idOf).filter((v) => v != null));
         if (until.length) corner.until = until;
+        // (a handler that opens a screen of the app's own, by its class: read below, screenOf)
+        const act = h.flat().find((e) => typeof e.activity === "string");
+        if (!opens && act) { corner.act = act.activity; corner.opener = [h.find((ev) => ev.includes(act)).cls, handler + "(Landroid/view/View;)V"]; const d = [pic, n].map((v) => v.a[A.contentDescription]).find((v) => v); if (d) corner.desc = d; }
         (skin.corners = skin.corners || []).push(corner);
         continue;
       }
@@ -3265,6 +3461,142 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
       if (p != null) skin.bg = { img: p, mode: "fill" };
     }
   }
+  /* The screens the frame's buttons open (an Activity of the app's own, named by the button's handler
+     and declared in the manifest): the layout its onCreate sets (setContentView of a constant), as a
+     tree of views, and its code, kept to run when it opens (skScreenRun). Its pictures: those of the
+     layout's image views, the drawables its code names by id, and those it can look up by name (with
+     getIdentifier: the drawables whose names start with a string its code loads), each in every
+     language the story has (a language's own, else the one without one), kept as skin~m files. */
+  const storyLangs = new Set([""]);
+  for (const c of cands) { const m = /^storydata_([a-z0-9]+)\.txt$/.exec(c.name); if (m) { storyLangs.add(m[1]); if (LANG_ALIAS[m[1]]) storyLangs.add(LANG_ALIAS[m[1]]); } }
+  const declared = new Set();
+  if (man) {
+    const pkgName = man.a.package && man.a.package.s ? man.a.package.s : "";
+    each(man, (n) => { if (n.tag === "activity" && n.a[A.name] && n.a[A.name].s) { const v = n.a[A.name].s; declared.add(v.startsWith(".") ? pkgName + v : v.includes(".") ? v : pkgName + "." + v); } });
+  }
+  const textOf = (v) => { if (!v) return null; if (v.t === 0x03 && v.s != null) return v.s; const x = value(v); return x && x.t === 0x03 && x.s != null ? x.s : null; };
+  // the transition a method asks for: overridePendingTransition of two constants, as [enter, exit]
+  const pendingOf = (m) => {
+    const k = {};
+    for (const o of (m && m.list) || []) {
+      if (o.op >= 0x12 && o.op <= 0x15) k[o.a] = o.l;
+      else if (o.r && o.ref.name === "overridePendingTransition" && o.r.length === 3) return [k[o.r[1]], k[o.r[2]]].map((x) => (typeof x === "number" ? x >>> 0 : null));
+      else if (o.w) delete k[o.w[0]];
+      else if (o.a != null && o.op <= 0x1c) delete k[o.a];
+    }
+    return null;
+  };
+  async function screenOf(cls, opener) {
+    if (!declared.has(cls.slice(1, -1).replace(/\//g, "."))) return null;
+    const code = dexClass(dexBufs, cls), create = code && code["onCreate(Landroid/os/Bundle;)V"];
+    if (!create) return null;
+    let lid = null;
+    const consts = {};
+    for (const o of create.list) {
+      if (o.op >= 0x12 && o.op <= 0x15) consts[o.a] = o.l;
+      else if (o.r && o.ref.name === "setContentView" && o.r.length === 2 && typeof consts[o.r[1]] === "number") { lid = consts[o.r[1]] >>> 0; break; }
+    }
+    const x0 = lid != null ? await layout(lid) : null;
+    if (!x0) return null;
+    // what its code loads: strings and resource ids; the classes it makes (its click listeners)
+    const strs = new Set(), ids = new Set(), made = new Set();
+    let byName = false;
+    for (const k in code) for (const o of code[k].list) {
+      if (o.op === 0x1a || o.op === 0x1b) strs.add(o.ref);
+      else if (o.op >= 0x12 && o.op <= 0x15 && (o.l >>> 24) === 0x7f) ids.add(o.l >>> 0);
+      else if (o.op === 0x22) made.add(o.ref);
+      else if (o.r && o.ref.name === "getIdentifier") byName = true;
+    }
+    const closers = [], fades = [];
+    for (const k of made) {
+      const c = k.startsWith(cls.slice(0, -1) + "$") ? dexClass(dexBufs, k) : null, oc = c && c["onClick(Landroid/view/View;)V"];
+      if (oc && oc.list.some((o) => o.r && o.ref.name === "finish")) { closers.push(k); fades.push(pendingOf(oc)); }
+    }
+    const scr = { code, closers, pics: {}, imgs: [], names: {} };
+    // the transitions opening it (the button's method) and closing it (its Back, its closing listeners)
+    let om = null;
+    try { om = opener && opener[0] ? (dexClass(dexBufs, opener[0]) || {})[opener[1]] : null; } catch (e) { om = null; }
+    const tr = { open: pendingOf(om), close: [pendingOf(code["onBackPressed()V"]), ...fades].find((x) => x) || null };
+    if (tr.open || tr.close) scr.trans = tr;
+    // the drawables it can look up by name
+    if (byName) for (const t of mine) for (const [id, l] of t.entries) {
+      const nm = l[0].name;
+      if (l[0].type === "drawable" && [...strs].some((p) => p.length >= 2 && nm.length > p.length && nm.startsWith(p))) { scr.names["drawable/" + nm] = id >>> 0; ids.add(id >>> 0); }
+    }
+    const seen = new Map(); // (a language's picture that is the same file as another's is kept once)
+    async function pics(id) {
+      if (scr.pics[id] || (entry(id) || {}).type !== "drawable") return;
+      const out = {};
+      for (const lang of storyLangs) {
+        let best = null, bs = -1;
+        for (const t of mine) for (const e of t.entries.get(id) || []) {
+          if (e.cfg.lang !== lang || !fits(e.cfg) || !e.v || e.v.t !== 0x03 || !/\.(png|jpe?g|webp)$/i.test(e.v.s || "")) continue;
+          const sc = (e.cfg.sw || e.cfg.wdp ? 1e6 : 0) + densScore(e.cfg.dens) * 100 + e.cfg.sdk;
+          if (sc > bs) { bs = sc; best = Object.assign({ pkg: t.pkg }, e); }
+        }
+        if (!best) continue;
+        const f = await fileOf(best.pkg, best.v.s);
+        if (!f) continue;
+        const buf = await f.arrayBuffer(), info = imageInfo(buf);
+        if (!info) continue;
+        const b = new Uint8Array(buf);
+        let h = 0x811c9dc5;
+        for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619);
+        const key = b.length + ":" + (h >>> 0);
+        if (!seen.has(key)) {
+          const d = best.cfg.dens, sc = 160 / (!d || d >= 0xfffe ? 160 : d), ext = extOf(best.v.s) || "png";
+          const file = "skin~m" + images.length + "." + ext;
+          seen.set(key, scr.imgs.length);
+          scr.imgs.push({ file, w: info.w * sc, h: info.h * sc });
+          images.push({ name: file, blob: f.slice(0, f.size, MIME[ext] || "image/png") });
+        }
+        out[lang] = seen.get(key);
+      }
+      if (Object.keys(out).length) scr.pics[id] = out;
+    }
+    // the layout as a tree: {t: kind, id, w, h (dp; -1: match_parent, -2: wrap_content), lg, g, o, wt, m, p,
+    // vis, bg, src, st (scaleType), text, ts, tc, desc (its contentDescription)}
+    async function tree(n) {
+      const v = { t: is(n, "ImageView") || is(n, "ImageButton") ? "image" : is(n, "TextView") || is(n, "Button") ? "text" : is(n, "LinearLayout") ? "linear" : n.kids.length ? "frame" : "view" };
+      const id = idOf(n);
+      if (id != null) v.id = id;
+      v.w = n.a[A.layout_width] ? dim(n.a[A.layout_width]) : -2;
+      v.h = n.a[A.layout_height] ? dim(n.a[A.layout_height]) : -2;
+      for (const [k, a] of [["lg", A.layout_gravity], ["g", A.gravity], ["o", A.orientation], ["vis", A.visibility], ["st", A.scaleType]]) if (n.a[a]) v[k] = int(n.a[a]);
+      if (n.a[A.layout_weight]) v.wt = float(n.a[A.layout_weight]) || 0;
+      const desc = textOf(n.a[A.contentDescription]);
+      if (desc) v.desc = desc;
+      v.m = marginOf(n).map((x) => x || 0); v.p = paddingOf(n).map((x) => x || 0);
+      if (n.a[A.background]) {
+        const d = await drawable(n.a[A.background]), top = d && (d.layers ? d.layers[d.layers.length - 1] : d);
+        if (top && top.colour) v.bg = { colour: top.colour };
+        else if (top && (top.bmp != null || top.img != null)) v.bg = { img: top.bmp != null ? top.bmp : top.img, tile: top.tile > 0 };
+      }
+      if (v.t === "image" && n.a[A.src] && n.a[A.src].t === 0x01) { v.src = n.a[A.src].d >>> 0; ids.add(v.src); }
+      if (v.t === "text") {
+        const t = textOf(n.a[A.text]);
+        if (t != null) v.text = t;
+        if (n.a[A.textSize]) v.ts = dim(n.a[A.textSize]);
+        if (n.a[A.textColor]) v.tc = await colour(n.a[A.textColor]);
+      }
+      if (n.kids.length) { v.kids = []; for (const k of n.kids) v.kids.push(await tree(k)); }
+      return v;
+    }
+    scr.layout = await tree(styled(x0));
+    for (const id of ids) await pics(id);
+    return scr;
+  }
+  for (const c of skin.corners || []) {
+    if (c.act) {
+      const cls = c.act;
+      delete c.act;
+      if (c.desc) { const d = textOf(c.desc); if (d) c.desc = d; else delete c.desc; }
+      let scr = null;
+      try { scr = await screenOf(cls, c.opener); } catch (e) { scr = null; }
+      delete c.opener;
+      if (scr) { const S = skin.screens = skin.screens || []; c.screen = S.length; S.push(scr); } else delete c.desc;
+    }
+  }
   return skin.text || skin.choice ? { skin, images } : null;
 }
 
@@ -3403,6 +3735,7 @@ async function setupFonts() {
   G.skMetrics = {}; // (a look whose code styles its lines: its fonts' metrics, by file name: skTrack)
   if (G.fontFaces) for (const f of G.fontFaces) document.fonts.delete(f);
   G.fontFaces = [];
+  G.skScreenFonts = new Map(); // (the screens' fonts were among those faces: made again when next used)
   for (const k of ['--sk-fpt', '--sk-fpb']) document.documentElement.style.removeProperty(k);
   for (const f of G.files.values()) {
     if (!FONT.includes(extOf(f.name))) continue;
@@ -3775,6 +4108,8 @@ function applySkin() {
   G.skLocked = false;
   document.body.classList.toggle("skin", !!SK);
   skNineReset();
+  if (skScreenEl && history.state && history.state.skScreen) try { history.back(); } catch (e) { /* no history here */ }
+  skScreenClose(true);
   for (const e of document.querySelectorAll(".sk-frame, .sk-menu, .sk-gear, .sk-corner, .sk-light")) e.remove();
   // (the header is hidden in the look: its status is still read out)
   const st = $("#hdrStatus");
@@ -3859,15 +4194,19 @@ function applySkin() {
   for (const c of SK.corners || []) {
     if (!skImg(c.pic)) continue;
     const opens = c.menu && !(M && skImg(M.btn));
-    const b = el(opens ? "button" : "div", "sk-corner"), hz = c.gravity & 7, v = c.gravity & 0x70, [l, t, r, bt] = c.pad;
+    const b = el(opens || (c.screen != null && SK.screens) ? "button" : "div", "sk-corner"), hz = c.gravity & 7, v = c.gravity & 0x70, [l, t, r, bt] = c.pad;
     if (c.until) b._skUntil = c.until; // (hidden until the story has played one of these passages: skCorners)
     b.style.cssText = "width: " + dpx(c.w) + "; height: " + dpx(c.h) + "; padding: " + [t, r, bt, l].map(dpx).join(" ") + "; background-image: url(\"" + skImg(c.pic) + "\");"
       + " background-origin: content-box; background-clip: content-box; border: 0;"
       + (hz === 5 ? " right: 0;" : hz === 1 ? " left: 50%; translate: -50% 0;" : " left: 0;") + (v === 0x50 ? " bottom: 0;" : v === 0x10 ? " top: 50%; translate: " + (hz === 1 ? "-50%" : "0") + " -50%;" : " top: 0;");
+    const scr = c.screen != null && SK.screens ? SK.screens[c.screen] : null;
     if (opens) {
       b.setAttribute("aria-label", "Menu"); b.title = "Menu"; b.style.cursor = "pointer";
       b.addEventListener("click", () => { playSfx("tap"); openMenu(); });
       corner = true;
+    } else if (scr && scr.layout) { // (one that opens a screen of the app's own: skScreenOpen)
+      b.setAttribute("aria-label", c.desc || "Open"); b.title = c.desc || ""; b.style.cursor = "pointer";
+      b.addEventListener("click", () => { playSfx("tap"); skScreenOpen(scr, c.desc); });
     } else b.setAttribute("aria-hidden", "true");
     phone.appendChild(b);
   }
@@ -4137,6 +4476,149 @@ function skCorners() {
     b.hidden = ps.length > 0 && !ps.some((p) => seen[p]);
   }
 }
+/* A screen of the app's own that a button on the frame opens (readSkin: screenOf), over the whole phone:
+   its layout drawn as Android lays it out (a FrameLayout's children stacked in one cell, a LinearLayout's
+   in a row or a column sharing what is left by weight, an ImageView's picture fitted by its scaleType, a
+   TextView's text), with what its code sets as it opens (skScreenRun, on the story's variables now). As
+   on Android, only the views with a click listener take a tap: one whose listener calls finish closes
+   it, as do Escape and the browser's Back. It plays the tap sound opening and closing; the music plays on. */
+let skScreenEl = null;
+function skScreenPic(scr, id) {
+  const p = id != null && scr.pics[id];
+  if (!p) return null;
+  const k = [G.lang, LANG_ALIAS[G.lang], ""].find((l) => l != null && p[l] != null);
+  const im = scr.imgs[k != null ? p[k] : p[Object.keys(p)[0]]];
+  const u = im && imageUrl(im.file);
+  return u ? { u, w: im.w, h: im.h } : null;
+}
+// a font the screen's code sets (an asset of the game's), as a family of its own
+function skScreenFont(path) {
+  G.skScreenFonts = G.skScreenFonts || new Map();
+  if (G.skScreenFonts.has(path)) return G.skScreenFonts.get(path);
+  const f = G.files.get(baseName(path).toLowerCase());
+  let fam = null;
+  if (f && document.fonts && typeof FontFace === "function") {
+    fam = "SkScreen" + G.skScreenFonts.size;
+    f.blob.arrayBuffer().then((b) => new FontFace(fam, b).load()).then((ff) => { document.fonts.add(ff); (G.fontFaces = G.fontFaces || []).push(ff); }).catch(() => {});
+  }
+  G.skScreenFonts.set(path, fam);
+  return fam;
+}
+function skScreenView(v, scr, fx, parent, close) {
+  const e = el("div", "sk-sv"), s = e.style, c = (v.id != null && fx.views[v.id]) || {};
+  const vis = c.vis != null ? c.vis : [0, 4, 8][v.vis || 0];
+  if (vis === 8) s.display = "none"; else if (vis === 4) s.visibility = "hidden";
+  const m = v.m || [0, 0, 0, 0], p = v.p || [0, 0, 0, 0];
+  s.margin = [m[1], m[2], m[3], m[0]].map(dpx).join(" ");
+  s.padding = [p[1], p[2], p[3], p[0]].map(dpx).join(" ");
+  const pic = v.t === "image" ? skScreenPic(scr, c.img !== undefined ? c.img : v.src) : null;
+  const size = (k) => { const x = k ? v.h : v.w; return x >= 0 ? x : x === -2 && pic ? (k ? pic.h + p[1] + p[3] : pic.w + p[0] + p[2]) : null; };
+  const w = size(0), h = size(1), hz = { 1: "center", 5: "end", 3: "start" }[(v.lg || 0) & 7], vt = { 0x10: "center", 0x50: "end", 0x30: "start" }[(v.lg || 0) & 0x70];
+  if (w != null) s.width = dpx(w);
+  if (h != null) s.height = dpx(h);
+  if (!parent || parent.t !== "linear") { // (in a FrameLayout: placed by its layout_gravity in the parent's one cell)
+    s.gridArea = "1 / 1";
+    s.justifySelf = v.w === -1 ? "stretch" : hz || "start";
+    s.alignSelf = v.h === -1 ? "stretch" : vt || "start";
+  } else {
+    const row = parent.o !== 1, main = row ? v.w : v.h, cross = row ? v.h : v.w;
+    s.flexGrow = v.wt > 0 ? String(v.wt) : main === -1 ? "1" : "0";
+    s.flexBasis = main >= 0 ? dpx(main) : v.wt > 0 && main === -1 ? "0" : "auto";
+    s.flexShrink = v.t === "text" ? "1" : "0";
+    if (cross === -1) s.alignSelf = "stretch"; else if (row ? vt : hz) s.alignSelf = row ? vt : hz;
+  }
+  if (v.t === "frame" || (v.t !== "linear" && !parent)) e.classList.add("frame");
+  if (v.t === "linear") {
+    const row = v.o !== 1, g = v.g || 0, hg = { 1: "center", 5: "flex-end" }[g & 7] || "flex-start", vg = { 0x10: "center", 0x50: "flex-end" }[g & 0x70] || "flex-start";
+    s.display = vis === 8 ? "none" : "flex"; s.flexDirection = row ? "row" : "column";
+    s.justifyContent = row ? hg : vg; s.alignItems = row ? vg : hg;
+  }
+  // its background: a colour, a picture (tiled, as a bitmap with tileMode, pixel for pixel), or a 9-patch
+  const bg = v.bg;
+  if (bg && bg.colour) s.backgroundColor = skColour(bg.colour) || "";
+  else if (bg && bg.img != null && skImg(bg.img)) {
+    const im = SK.imgs[bg.img];
+    if (bg.tile) { s.background = "url(\"" + skImg(bg.img) + "\") 0 0 / " + dpx(im.w) + " " + dpx(im.h) + " repeat"; s.imageRendering = "pixelated"; }
+    else e.classList.add("ski-" + bg.img);
+  }
+  if (pic) {
+    const st = v.st == null ? 3 : v.st, q = el("div", "sk-sp");
+    q.style.cssText = "inset: " + [p[1], p[2], p[3], p[0]].map(dpx).join(" ") + "; background-image: url(\"" + pic.u + "\"); background-size: "
+      + (st === 1 ? "100% 100%" : st === 6 ? "cover" : st === 5 || st === 0 ? dpx(pic.w) + " " + dpx(pic.h) : "contain")
+      + "; background-position: " + (st === 2 || st === 0 ? "left top" : st === 4 ? "right bottom" : "center") + ";";
+    e.appendChild(q);
+  }
+  if (v.t === "text") {
+    const t = c.text != null ? c.text : v.text;
+    e.textContent = t != null ? t : "";
+    s.fontSize = dpx(v.ts || 14);
+    s.color = (v.tc && skColour(v.tc)) || "";
+    s.textAlign = { 1: "center", 5: "right" }[(v.g || 0) & 7] || "left";
+    const fam = c.font ? skScreenFont(c.font) : null;
+    if (fam) s.fontFamily = fam + ", sans-serif";
+  }
+  if (v.id != null && fx.close.includes(v.id)) {
+    e.classList.add("tap");
+    e.setAttribute("role", "button"); e.tabIndex = 0;
+    if (v.desc || !e.textContent) e.setAttribute("aria-label", v.desc || "Back");
+    e.addEventListener("click", close);
+    e.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); close(); } });
+  }
+  for (const k of v.kids || []) e.appendChild(skScreenView(k, scr, fx, v, close));
+  return e;
+}
+// Android's own transitions the app may ask for (overridePendingTransition), as Android draws them:
+// android.R.anim.fade_in and fade_out, with their durations (config_longAnimTime, config_mediumAnimTime)
+// and their interpolators (decelerate_quad, accelerate_quad)
+const ANDROID_FADES = { 0x010a0000: { from: 0, ms: 500, ease: "cubic-bezier(0.25, 0.46, 0.45, 0.94)" }, 0x010a0001: { from: 1, ms: 400, ease: "cubic-bezier(0.55, 0.085, 0.68, 0.53)" } };
+function skScreenFade(box, f) {
+  if (!f || !box.animate || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return null;
+  try { return box.animate([{ opacity: f.from }, { opacity: 1 - f.from }], { duration: f.ms, easing: f.ease }); } catch (e) { return null; }
+}
+function skScreenOpen(scr, label) {
+  if (skScreenEl || !SK) return;
+  const pd = E && E.getPlayerData ? engineCall("reading the progress", () => E.getPlayerData()) : null;
+  const fx = skScreenRun(scr, pd && pd.vars, G.strings) || { views: {}, close: [] };
+  const box = el("div", "sk-screen frame"), phone = $(".phone");
+  box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.tabIndex = -1;
+  if (label) box.setAttribute("aria-label", label);
+  box.appendChild(skScreenView(scr.layout, scr, fx, null, skScreenBack));
+  if (!fx.close.length) { // (no view that closes it found: a tap anywhere, and a control for the keyboard)
+    box.classList.add("tap"); box.addEventListener("click", skScreenBack);
+    const b = el("button", "sk-screen-x");
+    b.type = "button"; b.textContent = "Back";
+    box.appendChild(b);
+  }
+  box._from = document.activeElement;
+  box._scr = scr;
+  box._inert = [...phone.children].filter((k) => !k.inert);
+  for (const k of box._inert) k.inert = true;
+  phone.appendChild(box);
+  skScreenEl = box;
+  try { history.pushState({ skScreen: true }, ""); } catch (e) { /* no history here: Escape and its own views close it */ }
+  const t = scr.trans && scr.trans.open;
+  skScreenFade(box, t && ANDROID_FADES[t[0]]);
+  box.focus();
+}
+// closing it: back through the history entry its opening added (popstate closes it), else at once
+function skScreenBack() {
+  if (!skScreenEl) return;
+  if (history.state && history.state.skScreen) history.back();
+  else { playSfx("tap"); skScreenClose(); }
+}
+function skScreenClose(now) {
+  const box = skScreenEl;
+  if (!box) return;
+  skScreenEl = null;
+  for (const k of box._inert || []) k.inert = false;
+  box.inert = true;
+  const t = box._scr.trans && box._scr.trans.close, a = now ? null : skScreenFade(box, t && ANDROID_FADES[t[1]]);
+  if (a) a.finished.then(() => box.remove(), () => box.remove()); else box.remove();
+  const from = box._from;
+  if (from && from.isConnected && !now) try { from.focus(); } catch (e) { /* not focusable */ }
+}
+window.addEventListener("popstate", () => { if (skScreenEl) { playSfx("tap"); skScreenClose(); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && skScreenEl) { e.stopPropagation(); skScreenBack(); } }, true);
 // the app's fastest speed (a look whose code times the choices' fade by it): its rows come with no
 // fade and no sound, and the choices fade out faster
 function skFast() {
@@ -5465,6 +5947,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 async function boot() {
+  // (reloaded with a screen of the app's open: back past the history entry its opening added)
+  try { if (history.state && history.state.skScreen) history.back(); } catch (e) { /* no history here */ }
   bindStart();
   let files = null;
   try { files = await loadStoredFiles(); } catch (e) { files = null; }
