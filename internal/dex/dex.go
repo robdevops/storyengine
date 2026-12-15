@@ -172,7 +172,8 @@ type Op struct {
 	// holds none.
 	Call  string
 	Args  []string
-	Known int // how many of Args are strings
+	Known int    // how many of Args are strings
+	To    uint32 // an if-test's branch target, in code units
 }
 
 // Code is a method's code: its instructions, and the String[] arrays it
@@ -275,6 +276,8 @@ func (f *File) Code(m Method) (Code, error) {
 			if v != nil && v.isStr && arr != nil && arr.arr != nil && ix != nil && ix.isNum && ix.n >= 0 && ix.n < int64(len(arr.arr)) {
 				arr.arr[ix.n], arr.set[ix.n] = v.s, true
 			}
+		case op >= 0x32 && op <= 0x3d: // if-test: its target, the second code unit, relative
+			o.To = at + uint32(int32(int16(f.u16(i+2))))
 		case op >= 0x6e && op <= 0x78 && op != 0x73: // invoke
 			o.Call = f.method(f.u16(i + 2))
 			var regs []uint32

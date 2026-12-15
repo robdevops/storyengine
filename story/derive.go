@@ -32,8 +32,9 @@ type Derived struct {
 }
 
 // Said is a line of StoryBusy or StoryWaiting, for one speaker, by tag or
-// <<d>> ID, or "" for any.
-type Said struct{ Speaker, Text string }
+// <<d>> ID, or "" for any; or, with If, an <<if>>'s condition, when it
+// holds.
+type Said struct{ Speaker, Text, If string }
 
 // Settings is d's StorySettings lines.
 func (d Derived) Settings() []string {
@@ -89,20 +90,21 @@ func (d Derived) Twee() string {
 }
 
 // bySpeaker is ss as one passage's body: the one line, or an <<if>> on
-// _speaker, the line for any speaker last.
+// _speaker, or on each one's If, the line for any speaker last.
 func bySpeaker(ss []Said) string {
 	if len(ss) == 1 && ss[0].Speaker == "" {
 		return plainText(ss[0].Text)
 	}
 	var b strings.Builder
 	for i, s := range ss {
+		cond := cmp.Or(s.If, fmt.Sprintf("_speaker is %q", s.Speaker))
 		switch {
-		case s.Speaker == "":
+		case s.Speaker == "" && s.If == "":
 			b.WriteString("<<else>>")
 		case i == 0:
-			fmt.Fprintf(&b, "<<if _speaker is %q>>", s.Speaker)
+			b.WriteString("<<if " + cond + ">>")
 		default:
-			fmt.Fprintf(&b, "<<elseif _speaker is %q>>", s.Speaker)
+			b.WriteString("<<elseif " + cond + ">>")
 		}
 		b.WriteString(strings.ReplaceAll(plainText(s.Text), "\n", " "))
 	}
@@ -272,11 +274,33 @@ func (s *Story) SpeakerIDs() map[string]int {
 	return out
 }
 
+// SetsSo reports whether one of s's <<set>>s of $name, done alone,
+// leaves c holding.
+func (s *Story) SetsSo(name string, c Cond) bool {
+	for _, p := range s.Passages {
+		for _, pc := range split(p.Body) {
+			if m, rest := macroName(pc.text); pc.kind == "macro" && m == "set" {
+				sets, _ := ParseSet(rest)
+				for _, a := range sets {
+					if v := (Vars{}); a.Name == name && !a.Temp {
+						if a.Apply(v); c.True(v) {
+							return true
+						}
+					}
+				}
+			}
+		}
+	}
+	return false
+}
+
 // SamePassage reports whether special passage name's bodies a and b mean
-// the same: the same checkpoints, in order, by label and passage; the
+// the same: the same checkpoints, in order, by label and passage, Start
+// labelled startLabel the same as not at all; the
 // same endings, extra stories, speakers or settings, in any order; the
 // same title, or lines, spaces aside.
 func SamePassage(name, a, b string) bool {
+	marks := strings.NewReplacer(verbatimMarks[:1], "", verbatimMarks[1:], "")
 	norm := func(body string) []string {
 		var out []string
 		switch name {
@@ -285,11 +309,14 @@ func SamePassage(name, a, b string) bool {
 				out = append(out, strings.TrimSpace(l.Text)+"|"+l.Target+"^"+strings.TrimSpace(l.Reply))
 			}
 			if name == "StoryCheckpoints" {
+				if len(out) > 0 && strings.HasPrefix(out[0], startLabel+"|") {
+					out = out[1:] // as Start is labelled with none
+				}
 				return out
 			}
 		default:
 			for line := range strings.SplitSeq(body, "\n") {
-				if f := strings.Fields(strings.Trim(line, verbatimMarks)); len(f) > 0 {
+				if f := strings.Fields(marks.Replace(line)); len(f) > 0 {
 					out = append(out, strings.Join(f, " "))
 				}
 			}

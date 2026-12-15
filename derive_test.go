@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -273,7 +274,7 @@ func TestDeriveRules(t *testing.T) {
 	keys := map[string]string{"al": "alice", "bo": "bob", "bb": "bob"}
 	want := []story.Said{{Speaker: "bb", Text: "[Bob's busy]"}, {Text: "[Alice is busy]"}}
 	for range 50 {
-		if got := said(strs, story.BusyKey, keys, map[string]int{"al": 2}, "StoryBusy", func(string, bool, string, ...any) {}); !slices.Equal(got, want) {
+		if got := said(strs, story.BusyKey, keys, map[string]int{"al": 2}, nil, "StoryBusy", func(string, bool, string, ...any) {}); !slices.Equal(got, want) {
 			t.Fatalf("busy %+v", got)
 		}
 	}
@@ -282,5 +283,232 @@ func TestDeriveRules(t *testing.T) {
 // FuzzAppCode: no code, however damaged, makes reading it panic.
 func FuzzAppCode(f *testing.F) {
 	f.Add([]byte(gardenDex()))
+	var g dextest.File
+	g.Code("Lgarden/Busy;", "run", choiceCode(&g, "$met", "1", "story_alice_is_busy", "story_bob_is_busy", true, false)...)
+	g.Code("Lgarden/Rewind;", "run", dialogCode(&g, "dialog_rewind_start", "dialog_rewind_gate_day2")...)
+	g.Code("Lgarden/Reset;", "run", resetCode(&g, "", "", "Gate")...)
+	f.Add(g.Bytes())
 	f.Fuzz(func(t *testing.T, b []byte) { readAppCode([][]byte{b}) })
+}
+
+// meetGame is a Twee story that sets $met, as a number.
+const meetGame = ":: Start\n<<set $met to 0>>Hello, Bob.\n[[Gate]]\n\n:: Gate\n<<set $met to 1>>Hi, Alice.\n[[Hill]]\n\n:: Hill\nUp.\n[[Wood]]\n\n:: Wood\nDark.\n"
+
+// meetStrings is its strings file, as ids and texts.
+var meetStrings = map[string]string{"story_alice_is_busy": "[Alice is busy]", "story_bob_is_busy": "[Bob is busy]",
+	"dialog_rewind_start": "Back to the start", "dialog_rewind_gate_day2": "At the gate", "dialog_rewind_wood_day3": "In the wood",
+	"dialog_rewind_sure": "Sure?", "dialog_rewind_option_gate": "By the gate", "alice_upsell_note": "Alice says hi", "bob_upsell_note": "Bob says hi"}
+
+// choiceCode is a method that gets variable name, and if it is not null
+// and equals value, if-eqz, or doesn't, if-nez, looks up a, and logs,
+// else b; if wrong, null goes where a is looked up.
+func choiceCode(f *dextest.File, name, value, a, b string, nez, wrong bool) []uint16 {
+	get, eq := f.Method("Ljava/util/HashMap;", "get"), f.Method("Ljava/lang/String;", "equalsIgnoreCase")
+	look, log := f.Method("Lgarden/Words;", "lookUp"), f.Method("Lgarden/Log;", "note")
+	branch := dextest.IfEqz
+	if nez {
+		branch = dextest.IfNez
+	}
+	other := dextest.Join(dextest.ConstString(4, f.Str(b)), dextest.Invoke(look, 0, 4))
+	then := dextest.Join(dextest.ConstString(4, f.Str(a)), dextest.Invoke(look, 0, 4), dextest.ConstString(5, f.Str("tapped")),
+		dextest.Invoke(log, 5), dextest.Goto(int8(len(other)+1)))
+	test := dextest.Join(dextest.ConstString(3, f.Str(value)), dextest.Invoke(eq, 2, 3), dextest.MoveResultValue(2))
+	null := 2 + len(test) + 2 + len(then) // to the line if not equal
+	if nez != wrong {
+		null = 2 + len(test) + 2
+	}
+	return dextest.Join(dextest.ConstString(1, f.Str(name)), dextest.Invoke(get, 0, 1), dextest.MoveResult(2),
+		dextest.IfEqz(2, int16(null)), test, branch(2, int16(2+len(then))), then, other, dextest.ReturnVoid())
+}
+
+// dialogCode is a method that looks up each id given and puts it under
+// "slot0", "slot1"…, after a rewind id put under "title1".
+func dialogCode(f *dextest.File, ids ...string) []uint16 {
+	look, put := f.Method("Lgarden/Words;", "lookUp"), f.Method("Ljava/util/HashMap;", "put")
+	code := dextest.Join(dextest.ConstString(1, f.Str("dialog_rewind_sure")), dextest.Invoke(look, 0, 1), dextest.MoveResult(1),
+		dextest.ConstString(2, f.Str("title1")), dextest.Invoke(put, 3, 2, 1))
+	for i, id := range ids {
+		code = append(code, dextest.Join(dextest.ConstString(1, f.Str(id)), dextest.Invoke(look, 0, 1), dextest.MoveResult(1),
+			dextest.ConstString(2, f.Str(fmt.Sprintf("slot%d", i))), dextest.Invoke(put, 3, 2, 1))...)
+	}
+	return append(code, dextest.ReturnVoid()...)
+}
+
+// resetCode is a method that resets to the index of each passage given,
+// in order, to 0 for "", passing tag too if not "".
+func resetCode(f *dextest.File, tag string, names ...string) []uint16 {
+	reset, index := f.Method("Lgarden/Story;", "resetTo"), f.Method("Lgarden/Story;", "indexOf")
+	call := dextest.Invoke(reset, 0, 1)
+	if tag != "" {
+		call = dextest.Join(dextest.ConstString(3, f.Str(tag)), dextest.Invoke(reset, 0, 1, 3))
+	}
+	var code []uint16
+	for _, n := range names {
+		if n == "" {
+			code = append(code, dextest.Join(dextest.Const4(1, 0), call)...)
+		} else {
+			code = append(code, dextest.Join(dextest.ConstString(2, f.Str(n)), dextest.Invoke(index, 0, 2), dextest.MoveResultValue(1), call)...)
+		}
+	}
+	return append(code, dextest.ReturnVoid()...)
+}
+
+// meetDerived is what derive makes of meetGame with the strings given
+// and the code of the methods given.
+func meetDerived(t *testing.T, strs map[string]string, methods ...func(*dextest.File) []uint16) (story.Derived, []item) {
+	t.Helper()
+	var f dextest.File
+	for i, m := range methods {
+		f.Code(fmt.Sprintf("Lgarden/M%d;", i), "run", m(&f)...)
+	}
+	xml := "<resources>"
+	for _, id := range slices.Sorted(maps.Keys(strs)) {
+		xml += fmt.Sprintf(`<string name="%s">%s</string>`, id, strs[id])
+	}
+	st, err := story.Parse(strings.NewReader(meetGame), "garden")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return derive(variant{strs: "strings_en.xml", pkg: map[string][]byte{"strings_en.xml": []byte(xml + "</resources>")}, app: &pkgApp{dex: [][]byte{f.Bytes()}}}, st)
+}
+
+// TestDeriveChoice: two busy ids the code chooses between, comparing a
+// variable the story sets equal to a number with it, give a busy line
+// chosen by it, either way round the code branches, the string where it
+// branches to, not the next, the other; a list's ids chosen the same way
+// are passed over. A word compared, a variable the story never sets, nor
+// to the number, a null going to the line if equal, a branch back, a
+// third id or two methods choosing differently make nothing, and check
+// -v says so.
+func TestDeriveChoice(t *testing.T) {
+	type method = func(*dextest.File) []uint16
+	choice := func(name, value, a, b string, nez, wrong bool) method {
+		return func(f *dextest.File) []uint16 { return choiceCode(f, name, value, a, b, nez, wrong) }
+	}
+	back := func(f *dextest.File) []uint16 { // Bob's, then a test of $met branching back to it, then Alice's
+		get, eq, look := f.Method("Ljava/util/HashMap;", "get"), f.Method("Ljava/lang/String;", "equalsIgnoreCase"), f.Method("Lgarden/Words;", "lookUp")
+		code := dextest.Join(dextest.ConstString(4, f.Str("story_bob_is_busy")), dextest.Invoke(look, 0, 4),
+			dextest.ConstString(1, f.Str("$met")), dextest.Invoke(get, 0, 1), dextest.MoveResult(2),
+			dextest.ConstString(3, f.Str("1")), dextest.Invoke(eq, 2, 3), dextest.MoveResultValue(2))
+		return dextest.Join(code, dextest.IfEqz(2, int16(-len(code))), dextest.ConstString(4, f.Str("story_alice_is_busy")), dextest.Invoke(look, 0, 4), dextest.ReturnVoid())
+	}
+	ab := []string{"story_alice_is_busy", "story_bob_is_busy"}
+	alice := []story.Said{{If: "$met is 1", Text: "[Alice is busy]"}, {Text: "[Bob is busy]"}}
+	bob := []story.Said{{If: "$met is 1", Text: "[Bob is busy]"}, {Text: "[Alice is busy]"}}
+	carol := maps.Clone(meetStrings)
+	carol["story_carol_is_busy"] = "[Carol is busy]"
+	none, ways := "2 ids match, not each a speaker's, nor chosen by a variable the story sets", "2 ids match, and the code chooses between them 2 ways"
+	for _, c := range []struct {
+		name    string
+		strs    map[string]string
+		methods []method
+		want    []story.Said
+		how     string
+	}{
+		{"if-eqz", meetStrings, []method{choice("$met", "1", "alice_upsell_note", "bob_upsell_note", false, false),
+			choice("$met", "1", ab[0], ab[1], false, false), choice("$met", "1", ab[0], ab[1], false, false)}, alice, ""},
+		{"if-nez", meetStrings, []method{choice("$met", "1", ab[0], ab[1], true, false)}, bob, ""},
+		{"a word", meetStrings, []method{choice("$met", "yes", ab[0], ab[1], false, false)}, nil, none},
+		{"never set", meetStrings, []method{choice("$gone", "1", ab[0], ab[1], false, false)}, nil, none},
+		{"never set to it", meetStrings, []method{choice("$met", "2", ab[0], ab[1], false, false)}, nil, none},
+		{"null if equal", meetStrings, []method{choice("$met", "1", ab[0], ab[1], false, true)}, nil, none},
+		{"null if equal, if-nez", meetStrings, []method{choice("$met", "1", ab[0], ab[1], true, true)}, nil, none},
+		{"a branch back", meetStrings, []method{back}, nil, none},
+		{"a third id", carol, []method{choice("$met", "1", ab[0], ab[1], false, false)}, nil, "3 ids match, not each a speaker's, nor chosen by a variable the story sets"},
+		{"two ways", meetStrings, []method{choice("$met", "1", ab[0], ab[1], false, false), choice("$met", "1", ab[1], ab[0], false, false)}, nil, ways},
+	} {
+		d, items := meetDerived(t, c.strs, c.methods...)
+		if !slices.Equal(d.Busy, c.want) || c.how != "" && !slices.Contains(items, item{"StoryBusy", c.how, false}) {
+			t.Errorf("%s: busy %+v, items %+v", c.name, d.Busy, items)
+		}
+	}
+
+	var f dextest.File
+	f.Code("Lgarden/Busy;", "run", choiceCode(&f, "$met", "1", "story_alice_is_busy", "story_bob_is_busy", false, false)...)
+	xml := `<resources><string name="story_alice_is_busy">[Alice is busy]</string><string name="story_bob_is_busy">[Bob is busy]</string></resources>`
+	dir := filepath.Join(t.TempDir(), "garden")
+	writeFiles(t, dir, map[string]string{"classes.dex": string(f.Bytes()),
+		"StoryData_en.add.twee": ":: StoryTitle\nGarden\n\n:: StoryBusy\n<<if $met is 1>>[Alice is busy]<<else>>[Bob is busy]<<endif>>\n"})
+	writeFiles(t, filepath.Join(dir, "assets"), map[string]string{"StoryData_en.txt": meetGame, "strings_en.xml": xml})
+	st := readOnly(t, dir)
+	for at, want := range map[string]string{"Start": "[Bob is busy]", "Gate": "[Alice is busy]"} {
+		vars := story.Vars{}
+		if _, err := st.Render(st.Passages[at], vars, story.Visits{}); err != nil {
+			t.Fatal(err)
+		}
+		if r, err := st.Render(st.Busy, vars, story.Visits{}); err != nil || strings.Join(r.Lines, "\n") != want {
+			t.Errorf("busy after %s: %q, %v", at, r.Lines, err)
+		}
+	}
+	var out bytes.Buffer
+	vs, notes := packageVariants(dir)
+	checkVariants(dir, vs, notes, true, &out)
+	if want := "derived StoryBusy: 2 ids, chosen by a variable the story sets, as the code compares it; the add-on's, played, is the same"; !strings.Contains(out.String(), want) {
+		t.Errorf("check -v lacks %q:\n%s", want, out.String())
+	}
+}
+
+// TestDeriveDialog: a rewind dialog's labels, by key and number, go in
+// order with the passages a method resets to, Start first when it names
+// none, a passage when it names one; a method naming them in another
+// order, but resetting to none, a dialog mixing other ids, one with one
+// label, and the dialog again are passed over. Labels as many as no
+// method's resets, or two methods', a reset to no passage, to none but
+// first, or passed a string, a label with no text, two dialogs, or
+// checkpoints found both this way and the other, unless alike, make
+// none, and check -v says so.
+func TestDeriveDialog(t *testing.T) {
+	type method = func(*dextest.File) []uint16
+	dialog := func(ids ...string) method {
+		return func(f *dextest.File) []uint16 { return dialogCode(f, ids...) }
+	}
+	reset := func(tag string, names ...string) method {
+		return func(f *dextest.File) []uint16 { return resetCode(f, tag, names...) }
+	}
+	days := func(f *dextest.File) []uint16 { // the passages, in the other order, with no reset
+		index := f.Method("Lgarden/Story;", "indexOf")
+		return dextest.Join(dextest.ConstString(2, f.Str("Wood")), dextest.Invoke(index, 0, 2), dextest.MoveResultValue(1),
+			dextest.ConstString(2, f.Str("Gate")), dextest.Invoke(index, 0, 2), dextest.MoveResultValue(1), dextest.ReturnVoid())
+	}
+	options := func(f *dextest.File) []uint16 { // the other rule's: Start's label alone, the gate's with Gate
+		pair := f.Method("Landroid/util/Pair;", "<init>")
+		return dextest.Join(dextest.ConstString(3, f.Str("dialog_rewind_option_start")), dextest.ConstString(1, f.Str("dialog_rewind_option_gate")),
+			dextest.ConstString(2, f.Str("Gate")), dextest.Invoke(pair, 0, 1, 2), dextest.ReturnVoid())
+	}
+	ids := []string{"dialog_rewind_start", "dialog_rewind_gate_day2", "dialog_rewind_wood_day3"}
+	want := []story.Link{{Text: "Back to the start", Target: "Start"}, {Text: "At the gate", Target: "Gate"}, {Text: "In the wood", Target: "Wood"}}
+	hill := slices.Clone(want)
+	hill[0].Target = "Hill"
+	blank, opts := maps.Clone(meetStrings), maps.Clone(meetStrings)
+	blank[ids[1]] = " "
+	opts["dialog_rewind_option_start"] = "Back to the start"
+	made := "3, from the code's rewind dialog, labelled by the strings file, by order with the passages it resets to"
+	noReset := "the rewind dialog's %d labels go with %d methods resetting to as many passages, not one"
+	for _, c := range []struct {
+		name    string
+		strs    map[string]string
+		methods []method
+		want    []story.Link
+		how     string // "" for no item
+	}{
+		{"in order", meetStrings, []method{days, dialog(ids...), dialog(ids[0], "alice_upsell_note"), dialog(ids[0]), reset("", "", "Gate", "Wood"), days, dialog(ids...)}, want, made},
+		{"a passage first", meetStrings, []method{dialog(ids...), reset("", "Hill", "Gate", "Wood")}, hill, made},
+		{"one label", meetStrings, []method{dialog(ids[0]), reset("", "", "Gate")}, nil, ""},
+		{"too few labels", meetStrings, []method{dialog(ids[:2]...), reset("", "", "Gate", "Wood")}, nil, fmt.Sprintf(noReset, 2, 0)},
+		{"two resets", meetStrings, []method{dialog(ids...), reset("", "", "Gate", "Wood"), reset("", "", "Wood", "Gate")}, nil, fmt.Sprintf(noReset, 3, 2)},
+		{"no passage", meetStrings, []method{dialog(ids...), reset("", "", "Gate", "Nowhere")}, nil, fmt.Sprintf(noReset, 3, 0)},
+		{"none but first", meetStrings, []method{dialog(ids...), reset("", "", "Gate", "")}, nil, fmt.Sprintf(noReset, 3, 0)},
+		{"a string passed", meetStrings, []method{dialog(ids...), reset("now", "", "Gate", "Wood")}, nil, fmt.Sprintf(noReset, 3, 0)},
+		{"no text", blank, []method{dialog(ids...), reset("", "", "Gate", "Wood")}, nil, "the rewind dialog's labels are not each in the strings file"},
+		{"two dialogs", meetStrings, []method{dialog(ids...), dialog(ids[0], ids[2], ids[1]), reset("", "", "Gate", "Wood")}, nil, "the code has 2 rewind dialogs"},
+		{"both ways", opts, []method{dialog(ids...), reset("", "", "Gate", "Wood"), options}, nil, "2 methods of the code list checkpoints"},
+		{"both ways alike", opts, []method{dialog("dialog_rewind_option_start", "dialog_rewind_option_gate"), reset("", "", "Gate"), options},
+			[]story.Link{{Text: "Back to the start", Target: "Start"}, {Text: "By the gate", Target: "Gate"}}, "2, from the code's rewind dialog, labelled by the strings file, by order with the passages it resets to"},
+	} {
+		d, items := meetDerived(t, c.strs, c.methods...)
+		has := slices.ContainsFunc(items, func(it item) bool { return it.name == "StoryCheckpoints" })
+		if !slices.Equal(d.Checkpoints, c.want) || c.how == "" && has || c.how != "" && !slices.Contains(items, item{"StoryCheckpoints", c.how, c.want != nil}) {
+			t.Errorf("%s: checkpoints %+v, items %+v", c.name, d.Checkpoints, items)
+		}
+	}
 }

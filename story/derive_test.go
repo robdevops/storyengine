@@ -63,3 +63,23 @@ func TestWaypointsTitle(t *testing.T) {
 		t.Errorf("with an add-on: %q", s.Title)
 	}
 }
+
+// TestSamePassage: lines are the same with their verbatim marks, at
+// either end or within, or without; checkpoints the same with Start
+// labelled as with no label, or not at all, but not labelled otherwise.
+func TestSamePassage(t *testing.T) {
+	for _, c := range []struct {
+		name, a, b string
+		same       bool
+	}{
+		{"StoryBusy", "<<if $met is 1>>" + verbatimMarks[:1] + "[Alice is busy]" + verbatimMarks[1:] + "<<else>>[Bob is busy]<<endif>>",
+			"<<if $met is 1>>[Alice is busy]<<else>>[Bob is busy]<<endif>>", true},
+		{"StoryBusy", "[Alice is busy]", "[Bob is busy]", false},
+		{"StoryCheckpoints", "[[" + startLabel + "|Start]]\n[[At the gate|Gate]]", "[[At the gate|Gate]]", true},
+		{"StoryCheckpoints", "[[Back home|Start]]\n[[At the gate|Gate]]", "[[At the gate|Gate]]", false},
+	} {
+		if got := SamePassage(c.name, c.a, c.b); got != c.same {
+			t.Errorf("%s %q, %q: %v", c.name, c.a, c.b, got)
+		}
+	}
+}
