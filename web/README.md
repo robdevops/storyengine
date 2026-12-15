@@ -75,7 +75,8 @@ waits carry on across reloads.
   chapter is locked as going back to a past choice is: for a game with
   an app's look, by the app's rule (once the story has reached an
   ending); for any other story, by its engine's own lock (a Twee story:
-  once it has reached an ending; an engine with no lock: at any time).
+  once it has reached an ending; an engine that says when its game is
+  over: once it is; an engine with neither: at any time).
   While locked, the chapter list is empty, past choices are not
   buttons, and the player refuses to go back. "Back to the beginning"
   and "Reset progress" stay. With the app's own settings (see *The

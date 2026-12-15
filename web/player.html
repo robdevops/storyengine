@@ -6299,7 +6299,7 @@ function skEndLabel() {
 // The story's ending row, drawn (i: its place). Reaching an ending lets past choices be gone back to
 // from now on, kept with the progress; a save from before this was kept is unlocked when it is drawn.
 function markEnding(i, isLive) {
-  const first = !!(E.rewindUnlocked && !E.rewindUnlocked());
+  const first = !rewindUnlocked(); // (locked until now)
   if (!first && !isLive) return;
   engineCall("marking the ending", () => E.setGameOver && E.setGameOver(true));
   persist();
@@ -7106,7 +7106,13 @@ async function doRewindChapter(ch, asked) {
 }
 
 // past choices can be gone back to (a Twee game's app allows it once the story has reached an ending)
-function rewindUnlocked() { return !!(E && (!E.rewindUnlocked || E.rewindUnlocked())); }
+// locked until an ending: by the engine's own test, else by its ended flag, else always open
+function rewindUnlocked() {
+  if (!E) return false;
+  if (E.rewindUnlocked) return !!E.rewindUnlocked();
+  if (typeof E.getGameOver === 'function') { try { return !!E.getGameOver(); } catch (e) { return false; } }
+  return true;
+}
 // going back to a chapter: with an app's look by its rule (skOpen), else by the same lock as past choices
 function rewindOpen() { return SK ? skOpen() : rewindUnlocked(); }
 async function rewindToChoiceNode(n) {
