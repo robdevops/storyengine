@@ -341,6 +341,9 @@ stories/mygame/
   English one's, so they are listed as one story even if a translation
   has its own; with none, the folder's name.
 - **Add-ons:** beside each file, named after it: `StoryData_en.add.twee`.
+  Failing that, the one add-on in the folder whose name ends in the
+  file's language code is its add-on, whatever the rest of its name:
+  `notes_en.add.twee`. Two that end in the same code give neither.
 - A `.txt` file with no `::` passage line, like notes or a licence, is
   ignored.
 - A folder with `waypoints_XX.json` files is a story in that format
@@ -512,7 +515,8 @@ stories/garden/
   are listed as one story, titled with the folder's name, unless an
   add-on's `StoryTitle`, or the story's own, names it: then by the title
   most of them have, on a tie the English one's.
-- **Add-ons:** `NAME_XX.add.twee`, in the folder, as for a Twee story:
+- **Add-ons:** `NAME_XX.add.twee`, in the folder, as for a Twee story
+  (any name, as long as it is the only one ending in that language):
   `StoryTitle`, `StoryEndings`, `StoryCheckpoints`, `StoryBusy`,
   `StoryWaiting`, `StorySpeakers` (below), and `StorySettings`, for
   `released:`. Its links name waypoints. Its passages replace those made

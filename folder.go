@@ -106,8 +106,8 @@ func scanFolder(dir string) ([]variant, []string) {
 		}
 		return ""
 	}
-	addOn := func(stem, id string) string { // the file's own add-on, else the id's
-		return cmp.Or(find(cmp.Or(stem, id)+addOnExt), find(id+addOnExt))
+	addOn := func(stem, id string) string { // the file's own add-on, else the id's, else the only one for its language
+		return cmp.Or(find(cmp.Or(stem, id)+addOnExt), find(id+addOnExt), onlyAddOn(dir, names, id))
 	}
 	out, notes := scanFiles(dir, name, names, nil, addOn)
 	used := ""
@@ -125,6 +125,29 @@ func scanFolder(dir string) ([]variant, []string) {
 		}
 	}
 	return out, notes
+}
+
+// onlyAddOn is the one add-on among names in dir for id's language,
+// whatever the rest of its name: one whose name ends in the same
+// language code as id, or, for an id with no language, the one with
+// none. Two or more such files give nothing, as does none.
+func onlyAddOn(dir string, names []string, id string) string {
+	code, _ := langOf(id)
+	found := ""
+	for _, n := range names {
+		stem, ok := strings.CutSuffix(strings.ToLower(n), addOnExt)
+		if !ok {
+			continue
+		}
+		if c, _ := langOf(stem); c != code {
+			continue
+		}
+		if found != "" {
+			return ""
+		}
+		found = filepath.Join(dir, n)
+	}
+	return found
 }
 
 // scanFiles is the variants of the story name of the files in dir with

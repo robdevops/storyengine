@@ -254,3 +254,31 @@ func TestFolderStringsUnreadable(t *testing.T) {
 		}
 	}
 }
+
+// TestFolderAddOnAnyName: in a game folder, the one add-on whose name
+// ends in a language's code is that language's, whatever the rest of its
+// name; with two such, neither is taken.
+func TestFolderAddOnAnyName(t *testing.T) {
+	dir := t.TempDir()
+	g := writeGarden(t, dir)
+	if err := os.Rename(filepath.Join(g, "garden_en.add.twee"), filepath.Join(g, "alices-notes_EN.add.twee")); err != nil {
+		t.Fatal(err)
+	}
+	vs, _ := scanFolder(g)
+	var en, de variant
+	for _, v := range vs {
+		switch v.id {
+		case "garden_en":
+			en = v
+		case "garden_de":
+			de = v
+		}
+	}
+	if filepath.Base(en.addOn) != "alices-notes_EN.add.twee" || de.addOn != "" {
+		t.Fatalf("add-ons: en %q, de %q", en.addOn, de.addOn)
+	}
+	os.WriteFile(filepath.Join(g, "bobs_en.add.twee"), []byte(":: StoryTitle\nBob's\n"), 0o600)
+	if vs, _ = scanFolder(g); slices.ContainsFunc(vs, func(v variant) bool { return v.addOn != "" }) {
+		t.Errorf("two for en, yet one was taken: %+v", vs)
+	}
+}

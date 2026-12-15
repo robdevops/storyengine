@@ -254,7 +254,7 @@ folder, for example `stories/garden/`. Each language is a story,
 `/story garden_en`, all listed as one, titled with the folder's name.
 The strings file gives it its busy and waiting lines and its
 checkpoints, where it has them. Its add-on, for example
-`garden_en.add.twee`, goes in the folder, and can give it a title,
+`garden_en.add.twee` (or any name ending `_en.add.twee`), goes in the folder, and can give it a title,
 endings, checkpoints and the speakers' names, in place of the strings
 file's. Under systemd:
 
