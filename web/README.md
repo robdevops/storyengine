@@ -580,7 +580,10 @@ the texts (the credits among them) are the package's own, in full.
     (its `onCreateDialog`, its `onCancel` and `onDismiss`);
   - Java's strings, number boxes, `Math`, `StringBuilder`, maps, lists
     and their iterators, the first value of a `Pair`, `Color`,
-    `Typeface.createFromAsset`, `currentTimeMillis`; `Intent` with
+    `Typeface.createFromAsset`, `currentTimeMillis`; `getPackageName`
+    is the app's own id, from its manifest; an `Intent` to view an
+    address (its action `ACTION_VIEW`, or none given; the address from
+    `setData` or what it was made with, after `Uri.parse`) with
     `startActivity` is a link;
   - a call taking one string that is a key of the story's strings, and
     returning a string, is that string (else the phone one of the keys
@@ -622,8 +625,18 @@ the texts (the credits among them) are the package's own, in full.
   - a row (or a choice of a dialog it shows) whose code does none of
     this but calls the app's other code (notification settings, for
     one) is drawn as the app draws it, marked disabled, and tapping it
-    says it needs the phone app. A link to an app store says it needs
-    the store; a web link opens in a new tab.
+    says it needs the phone app;
+  - a row (or a choice of a dialog it shows) that opens a link opens it
+    in a new tab, the address as the app's code builds it (its own
+    helpers run, strings joined, its own id put in): a web address as
+    it is, a store link as the same page of the store's web site
+    (`market://details?id=…` as
+    `https://play.google.com/store/apps/details?id=…`, `market://search?q=…`
+    as `https://play.google.com/store/search?q=…`). Any other store link
+    says it needs the store, and any other link or screen of the app
+    says it needs the phone app. Settings kept by an older player
+    (before it read the app's id) have no id to put in a link, so a link
+    built with it asks for the files to be loaded again.
 - **Drawn.** A dialog is drawn over the phone as Android draws a dialog
   window: a floating one centred over a dim (0.6), in Android's own frame
   (approximated by a thin grey line) unless its style or code gives it a
@@ -670,7 +683,7 @@ the texts (the credits among them) are the package's own, in full.
   the code of the progress as it moves and when let go (a key held and
   let go is one drag).
 - **Not drawn or not possible here:** notification settings (and the
-  permission the app asks for), rating the game and other store links,
+  permission the app asks for), links of a scheme with no web page,
   the app's sync of its settings to other devices, Android's exact
   dialog frame, the status and navigation bars, and tablet layouts. A
   package whose settings were not found keeps the player's menu behind

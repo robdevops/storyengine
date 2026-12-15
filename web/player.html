@@ -3504,8 +3504,8 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
   const storyLangs = new Set([""]);
   for (const c of cands) { const m = /^storydata_([a-z0-9]+)\.txt$/.exec(c.name); if (m) { storyLangs.add(m[1]); if (LANG_ALIAS[m[1]]) storyLangs.add(LANG_ALIAS[m[1]]); } }
   const declared = new Set();
+  const pkgName = man && man.a.package && man.a.package.s ? man.a.package.s : ""; // (the app's own id: getPackageName)
   if (man) {
-    const pkgName = man.a.package && man.a.package.s ? man.a.package.s : "";
     each(man, (n) => { if (n.tag === "activity" && n.a[A.name] && n.a[A.name].s) { const v = n.a[A.name].s; declared.add(v.startsWith(".") ? pkgName + v : v.includes(".") ? v : pkgName + "." + v); } });
   }
   const textOf = (v) => { if (!v) return null; if (v.t === 0x03 && v.s != null) return v.s; const x = value(v); return x && x.t === 0x03 && x.s != null ? x.s : null; };
@@ -3689,7 +3689,7 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
     // what the code names: layouts, pictures, strings, colours, sounds, styles
     const consts = new Set();
     for (const c in code) for (const k in code[c]) for (const o of code[c][k].list) if (o.op >= 0x12 && o.op <= 0x15 && (o.l >>> 24) === 0x7f) consts.add(o.l >>> 0);
-    const out = { root, code, sup, layouts: {}, pics: {}, str: {}, col: {}, raw: {}, styles: {} };
+    const out = { root, code, sup, layouts: {}, pics: {}, str: {}, col: {}, raw: {}, styles: {}, pkg: pkgName };
     if (how.handler) out.open = [root, how.handler + "(Landroid/view/View;)V"];
     const langOf = (l) => l || "";
     // a drawable, kept: {img: {lang: picture}} (a picture per language), {sel: [{p, s, d}]}, {c: colour}
@@ -5109,7 +5109,7 @@ function skdInvoke(ctx, ref, vals, st, sweep, virt) {
     if (/Value$/.test(n)) return self && self.k === "chap" ? self : typeof self === "number" ? self : 0;
     if (n === "toString") return self == null ? (A[0] != null ? String(A[0]) : undefined) : String(self);
   }
-  if (c === "Ljava/lang/String;" && n === "valueOf" && st) return A[0] == null ? "null" : typeof A[0] === "string" || typeof A[0] === "number" ? String(A[0]) : undefined;
+  if (c === "Ljava/lang/String;" && n === "valueOf" && st) return A[0] === null ? "null" : typeof A[0] === "string" || typeof A[0] === "number" ? String(A[0]) : undefined;
   if (c === "Ljava/lang/Math;") { if (n === "abs" && typeof A[0] === "number") return Math.abs(A[0]); if ((n === "max" || n === "min") && A.every((x) => typeof x === "number")) return Math[n](...A); return undefined; }
   if (c === "Ljava/lang/System;" && n === "currentTimeMillis") return Date.now();
   if (self && self.k === "sb") {
@@ -5148,9 +5148,20 @@ function skdInvoke(ctx, ref, vals, st, sweep, virt) {
     return undefined;
   }
   if (c === "Landroid/net/Uri;" && n === "parse") return A[0];
+  if (n === "getPackageName" && !A.length) return SKD.set.pkg || undefined; // (the app's id, from its manifest)
+  if (c === "Landroid/content/Intent;" && /^(setData|setDataAndType|setAction)$/.test(n)) { // (what an Intent opens: its action and its address)
+    if (self && self.k === "opq" && (!ctx.dry || self.ctx === ctx)) self[n === "setAction" ? "action" : "data"] = A[0];
+    return self;
+  }
   if (/^Landroid\/util\/Log;$/.test(c)) return 0;
   if (n === "<init>") { if (self && skdIsObj(self) && (!ctx.dry || self.ctx === ctx)) { self.args = A; if (self.k === "dlg" && typeof A[1] === "number") self.style = A[1] >>> 0; if (self.k === "sb" && typeof A[0] === "string") self.parts.push(A[0]); } return undefined; }
-  if (n === "startActivity" || n === "startActivityForResult") { const it = A[0], u = it && it.args && it.args.find((x) => typeof x === "string" && /^[a-z]+:/i.test(x)); ctx.fx.push({ link: u || null }); return undefined; }
+  if (n === "startActivity" || n === "startActivityForResult") { // (an Intent to view an address: a link; its address from setData, else what it was made with)
+    const it = A[0], args = (it && it.args) || [];
+    const act = it && it.action !== undefined ? it.action : typeof args[0] === "string" && !/:/.test(args[0]) ? args[0] : null;
+    const u = it && typeof it.data === "string" ? it.data : args.find((x) => typeof x === "string" && /^[a-z]+:/i.test(x));
+    ctx.fx.push({ link: u && (act == null || act === "android.intent.action.VIEW") ? u : null });
+    return undefined;
+  }
   if (n === "getString" && skdRes(A[0]) != null && SKD.set.str[skdRes(A[0])]) return skdStr(skdRes(A[0]));
   if (n === "getColor" && A.map(skdRes).some((x) => x != null && SKD.set.col[x])) { const o = parseColor(SKD.set.col[A.map(skdRes).find((x) => x != null && SKD.set.col[x])]); return o ? ((Math.round((o.a == null ? 1 : o.a) * 255) << 24) | (o.r << 16) | (o.g << 8) | o.b) | 0 : undefined; }
   // layouts and views
@@ -5398,6 +5409,15 @@ function skdRun(fn, o) {
   skdApply(ctx);
   return ctx;
 }
+// a link the app opens, as a browser can open it: a web address as it is; the store's own scheme
+// (market://details?id=…, market://search?q=…) as the same page of the store's web site; else null
+function skdWebLink(u) {
+  if (typeof u !== "string") return null;
+  if (/^https?:\/\/\S+$/i.test(u)) return u;
+  const m = /^market:\/\/(details|search)\?(\S+)$/i.exec(u);
+  if (m) return "https://play.google.com/store/" + (m[1].toLowerCase() === "details" ? "apps/details" : "search") + "?" + m[2];
+  return null;
+}
 async function skdApply(ctx) {
   for (const f of ctx.fx) {
     if (f.sound) playSoundByName(f.sound);
@@ -5405,9 +5425,9 @@ async function skdApply(ctx) {
     else if (f.dismiss) skdClose(f.dismiss);
     else if (f.tr != null && f.view && SKD.panel && f.view.root === SKD.panel) skdGripTo(f.tr, f.now);
     else if (f.link !== undefined) {
-      const u = f.link || "";
-      if (/^https?:\/\//i.test(u)) window.open(u, "_blank", "noopener");
-      else toast("Needs the app store: not in the web player", true);
+      const u = skdWebLink(f.link);
+      if (u) window.open(u, "_blank", "noopener");
+      else toast(typeof f.link === "string" && /^market:/i.test(f.link) ? "Needs the app store: not in the web player" : !f.link && !SKD.set.pkg ? "Load the app's files again to open this link" : "Needs the phone app: not in the web player", true);
     }
   }
   skdRefresh();
