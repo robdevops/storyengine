@@ -162,6 +162,18 @@ func Invoke(m uint16, regs ...uint8) []uint16 {
 // MoveResult is move-result-object vA.
 func MoveResult(a uint8) []uint16 { return []uint16{0x0c | uint16(a)<<8} }
 
+// IfEqz is if-eqz vA, by off code units; IfNez the same, if-nez.
+func IfEqz(a uint8, off int16) []uint16 { return []uint16{0x38 | uint16(a)<<8, uint16(off)} }
+
+// IfNez is if-nez vA, by off code units.
+func IfNez(a uint8, off int16) []uint16 { return []uint16{0x39 | uint16(a)<<8, uint16(off)} }
+
+// Goto is goto, by off code units.
+func Goto(off int8) []uint16 { return []uint16{0x28 | uint16(uint8(off))<<8} }
+
+// MoveResultValue is move-result vA.
+func MoveResultValue(a uint8) []uint16 { return []uint16{0x0a | uint16(a)<<8} }
+
 // ReturnObject is return-object vA.
 func ReturnObject(a uint8) []uint16 { return []uint16{0x11 | uint16(a)<<8} }
 

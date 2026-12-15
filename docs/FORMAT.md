@@ -442,7 +442,12 @@ makes nothing:
   id `story_NAME_is_busy`, `story_NAME_is_busy_long` or
   `story_NAME_is_waiting_for_you`; or, with one for each speaker, NAME
   each speaker's name id, an `<<if _speaker>>` with a line for each,
-  that of the speaker the story tags most for any.
+  that of the speaker the story tags most for any; or, with two ids the
+  code chooses between, getting a `$variable` the story `<<set>>`s to a
+  value equal to a number, comparing it with that number and loading
+  one id next, the other where it branches to, and where it goes if
+  the variable is null, `<<if $variable is N>>` with the line if equal,
+  else the other.
 - **`StorySpeakers`:** the tags the code compares, each before passing
   on the id of a speaker's name, in the strings file, in the method
   naming the most tags the story has: those it tags, and the one it
@@ -450,7 +455,12 @@ makes nothing:
 - **`StoryCheckpoints`:** in the one method of the code that loads a
   `dialog_rewind_option_` id and either passes each with a passage's
   name, or fills one list of passages, labelled `…_2`, `…_3`… by its
-  place; an id it loads alone (`…_1` for a list) labels `Start`.
+  place; an id it loads alone (`…_1` for a list) labels `Start`. Or
+  the labels of the one method putting a `dialog_rewind_` id under
+  each of one key numbered 0, 1…, in order, each with the passage that
+  the one method calling one callee as many times, with no string,
+  names before that call, in order: `Start` for none first. Nothing in
+  the code ties the two methods but this order.
 - **`StoryEndings`:** each passage whose one way on is a passage with no
   links whose every line is an end marker, unnamed.
 - **`StoryExtras`:** the one passage the code names that no path from

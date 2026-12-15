@@ -55,9 +55,15 @@ func derive(v variant, st *story.Story) (story.Derived, []item) {
 	}
 	ids := st.SpeakerIDs()
 	names := speakers(app, strs, ids, &d, add)
-	d.Busy = said(strs, story.BusyKey, names, ids, "StoryBusy", add)
-	d.BusyLong = said(strs, story.BusyLongKey, names, ids, "StoryBusyLong", add)
-	d.Waiting = said(strs, story.WaitingKey, names, ids, "StoryWaiting", add)
+	var choices []varChoice // those of a variable the story sets equal to their number
+	for _, c := range app.choices {
+		if is, err := story.ParseCond(c.name + " is " + c.value); err == nil && st.SetsSo(c.name[1:], is) && !slices.Contains(choices, c) {
+			choices = append(choices, c)
+		}
+	}
+	d.Busy = said(strs, story.BusyKey, names, ids, choices, "StoryBusy", add)
+	d.BusyLong = said(strs, story.BusyLongKey, names, ids, choices, "StoryBusyLong", add)
+	d.Waiting = said(strs, story.WaitingKey, names, ids, choices, "StoryWaiting", add)
 	checkpoints(app, strs, st, &d, add)
 	if d.Endings = st.MarkedEndings(); len(d.Endings) > 0 {
 		add("StoryEndings", true, "%d, each the passage before an end marker's", len(d.Endings))
@@ -154,8 +160,11 @@ func speakers(app *appCode, strs map[string]string, ids map[string]int, d *story
 // said is StoryBusy's, StoryBusyLong's or StoryWaiting's lines, name, from
 // the ids in strs that re matches: the one's text, or, if each id's middle
 // is a speaker's name id, keys having them by tag, one for each speaker,
-// that of the speaker the story tags most, by ids, for any.
-func said(strs map[string]string, re *regexp.Regexp, keys map[string]string, tagged map[string]int, name string, add func(string, bool, string, ...any)) []story.Said {
+// that of the speaker the story tags most, by ids, for any; or, if the
+// code chooses between two of them by a variable the story sets equal to
+// the number it compares, one of choices, the line it chooses if equal,
+// else the other.
+func said(strs map[string]string, re *regexp.Regexp, keys map[string]string, tagged map[string]int, choices []varChoice, name string, add func(string, bool, string, ...any)) []story.Said {
 	ids := story.Keyed(strs, re)
 	if len(ids) == 1 && strings.TrimSpace(strs[ids[0]]) != "" {
 		add(name, true, "its one id in the strings file")
@@ -174,8 +183,7 @@ func said(strs map[string]string, re *regexp.Regexp, keys map[string]string, tag
 	for _, id := range ids {
 		tag, ok := tagOf[re.FindStringSubmatch(id)[1]]
 		if !ok || strings.TrimSpace(strs[id]) == "" {
-			add(name, false, "%d ids match, not each a speaker's", len(ids))
-			return nil
+			return chosen(strs, ids, choices, name, add)
 		}
 		out = append(out, story.Said{Speaker: tag, Text: strs[id]})
 	}
@@ -185,10 +193,35 @@ func said(strs map[string]string, re *regexp.Regexp, keys map[string]string, tag
 	return out
 }
 
+// chosen is name's lines, from the one of choices between ids, two with
+// text, in strs.
+func chosen(strs map[string]string, ids []string, choices []varChoice, name string, add func(string, bool, string, ...any)) []story.Said {
+	var found []varChoice
+	for _, c := range choices {
+		if len(ids) == 2 && slices.Contains(ids, c.equal) && slices.Contains(ids, c.other) && c.equal != c.other &&
+			strings.TrimSpace(strs[c.equal]) != "" && strings.TrimSpace(strs[c.other]) != "" {
+			found = append(found, c)
+		}
+	}
+	switch len(found) {
+	case 1:
+		c := found[0]
+		add(name, true, "2 ids, chosen by a variable the story sets, as the code compares it")
+		return []story.Said{{If: c.name + " is " + c.value, Text: strs[c.equal]}, {Text: strs[c.other]}}
+	case 0:
+		add(name, false, "%d ids match, not each a speaker's, nor chosen by a variable the story sets", len(ids))
+	default:
+		add(name, false, "%d ids match, and the code chooses between them %d ways", len(ids), len(found))
+	}
+	return nil
+}
+
 // checkpoints sets d's checkpoints, from the one method of the code that
 // loads rewind labels' ids and either passes each with a passage's name,
-// or fills one array of passages, labelled by its place, from the second.
-// A label id loaded alone is Start's.
+// or fills one array of passages, labelled by its place, from the second;
+// a label id loaded alone is Start's. Or from the one rewind dialog's
+// labels, in order, each with the passage the one method resetting to
+// as many passed, in order, Start for none first: paired by order alone.
 func checkpoints(app *appCode, strs map[string]string, st *story.Story, d *story.Derived, add func(string, bool, string, ...any)) {
 	var found [][]story.Link
 	for _, rw := range app.rewinds {
@@ -225,12 +258,43 @@ func checkpoints(app *appCode, strs map[string]string, st *story.Story, d *story
 			found = append(found, cps)
 		}
 	}
+	var labels, targets [][]string // the rewind dialogs, and the resets to as many passages as the one's labels
+	for _, l := range app.dialogs {
+		if !slices.ContainsFunc(labels, func(x []string) bool { return slices.Equal(x, l) }) {
+			labels = append(labels, l)
+		}
+	}
+	blank := len(labels) == 1 && slices.ContainsFunc(labels[0], func(id string) bool { return strings.TrimSpace(strs[id]) == "" })
+	for _, r := range app.resets {
+		if len(labels) == 1 && !blank && len(r) == len(labels[0]) && !slices.ContainsFunc(targets, func(x []string) bool { return slices.Equal(x, r) }) &&
+			!slices.ContainsFunc(r, func(p string) bool { return st.Passages[cmp.Or(p, st.Start)] == nil }) {
+			targets = append(targets, r)
+		}
+	}
+	var paired []story.Link // the one dialog's labels, with the passages reset to
+	if len(targets) == 1 {
+		for i, id := range labels[0] {
+			paired = append(paired, story.Link{Text: strs[id], Target: cmp.Or(targets[0][i], st.Start)})
+		}
+		if !slices.ContainsFunc(found, func(x []story.Link) bool { return slices.Equal(x, paired) }) {
+			found = append(found, paired)
+		}
+	}
 	switch {
+	case len(found) == 1 && slices.Equal(found[0], paired):
+		d.Checkpoints = found[0]
+		add("StoryCheckpoints", true, "%d, from the code's rewind dialog, labelled by the strings file, by order with the passages it resets to", len(found[0]))
 	case len(found) == 1:
 		d.Checkpoints = found[0]
 		add("StoryCheckpoints", true, "%d, from the code, labelled by the strings file", len(found[0]))
 	case len(found) > 1:
 		add("StoryCheckpoints", false, "%d methods of the code list checkpoints", len(found))
+	case len(labels) > 1:
+		add("StoryCheckpoints", false, "the code has %d rewind dialogs", len(labels))
+	case blank:
+		add("StoryCheckpoints", false, "the rewind dialog's labels are not each in the strings file")
+	case len(labels) == 1:
+		add("StoryCheckpoints", false, "the rewind dialog's %d labels go with %d methods resetting to as many passages, not one", len(labels[0]), len(targets))
 	case len(app.rewinds) > 0:
 		add("StoryCheckpoints", false, "the code's rewind labels go with no list of passages")
 	}

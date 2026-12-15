@@ -25,6 +25,9 @@ import (
 	"unicode"
 )
 
+// startLabel is Start's checkpoint label when StoryCheckpoints gives none.
+const startLabel = "Start of Story"
+
 // Story is a parsed story.
 type Story struct {
 	Title string   // from the StoryTitle passage, or the caller's name
@@ -40,7 +43,7 @@ type Story struct {
 	BusyAlways bool
 	Wait       *Passage // StoryWaiting: posted to remind a chat of a question unanswered, if there is one
 	// Checkpoints are where a story can be rewound to, from StoryCheckpoints,
-	// in its order; Start is always the first, labelled "Start of Story"
+	// in its order; Start is always the first, labelled startLabel
 	// unless StoryCheckpoints gives it a label.
 	Checkpoints []Link
 	// Ends are the passages StoryEndings lists: the story ends at each,
@@ -176,7 +179,7 @@ func ParseLayered(r io.Reader, name string, derived io.Reader, adds ...io.Reader
 	if s.Start == "" {
 		return nil, fmt.Errorf("no passages")
 	}
-	s.Checkpoints = []Link{{Text: "Start of Story", Target: s.Start}}
+	s.Checkpoints = []Link{{Text: startLabel, Target: s.Start}}
 	if cp := s.Passages["StoryCheckpoints"]; cp != nil {
 		named := false // whether Start has been given a label
 		labelled := labelledLinks(cp.Body)
@@ -450,7 +453,7 @@ func (s *Story) Extra(i int) *Story {
 	x := *s
 	e := s.Extras[i]
 	x.Title, x.Start, x.Extras = e.Text, e.Target, nil
-	x.Checkpoints = []Link{{Text: "Start of Story", Target: e.Target}}
+	x.Checkpoints = []Link{{Text: startLabel, Target: e.Target}}
 	reach, _ := x.reach()
 	for _, cp := range s.Checkpoints {
 		switch {
