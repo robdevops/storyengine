@@ -342,7 +342,7 @@ function ask(text, buttons) {
     const box = $('#modalBtns'); box.textContent = '';
     for (const b of buttons) {
       const btn = el('button', 'btn ' + (b.cls || ''), b.label);
-      btn.addEventListener('click', () => { $('#modalWrap').hidden = true; resolve(b.value); });
+      btn.addEventListener('click', () => { if (b.value == null ? G.dlgCloseTap : G.dlgTap) playSfx('tap'); $('#modalWrap').hidden = true; resolve(b.value); }); // (a button tapping as the app's dialogs' do; one that only closes, as the app's close)
       box.appendChild(btn);
     }
     $('#modalWrap').hidden = false;
@@ -536,11 +536,13 @@ async function appCodeOf(all, progress, eng) {
   try {
     const bufs = [];
     for (const c of mine) if (c.name !== 'resources.arsc') bufs.push(await (await c.get()).arrayBuffer());
-    const app = eng ? {} : readAppCode(bufs, arsc ? await (await arsc.get()).arrayBuffer() : null);
+    const arscBuf = arsc ? await (await arsc.get()).arrayBuffer() : null;
+    const app = eng ? {} : readAppCode(bufs, arscBuf);
     try {
       const sk = await readSkin(all, bufs, top.pkg, progress, eng);
       if (sk) { app.skin = sk.skin; app.images = sk.images; }
     } catch (e) { /* no look read: the player's own */ }
+    try { const p = soundsPlayed(bufs, arscBuf, app.skin && app.skin.settings && app.skin.settings.sfx); if (p) app.played = p; } catch (e) { /* the sounds by name */ }
     if (eng) return app.skin && app.skin.cell ? app : null;
     return app.music.length || app.speakers || app.joined || app.checkpoints.length || app.rawUsed.length || app.skin ? app : null;
   } catch (e) { return null; } // unreadable code: the player's own rules apply
@@ -2142,6 +2144,114 @@ function readAppCode(dexBufs, arscBuf) {
   }
   out.rawUsed = [...used];
   return out;
+}
+
+// The sounds the app's code plays (not those it only loads): each raw resource that reaches its play call
+// (the call named, else the one most methods give a raw resource), by name: how many call sites pass it,
+// how many of them are in a click listener (an onClick, or a handler taking one View), and whether such a
+// listener also dismisses a dialog; the volume the code gives the sound pool's play, if a constant; and the
+// sounds of a dialog's own close (close): a click listener that dismisses and calls none of the app's
+// interfaces, made in the same method as one that plays a sound, calls such an interface (the dialog's
+// answer) and dismisses. A register's sounds follow the code forward, joined where branches meet; a write
+// replaces them. Null when unread, or when the reading took too long (the sounds by name then).
+function soundsPlayed(dexBufs, arscBuf, call) {
+  let res = new Map();
+  if (arscBuf) try { res = readArsc(arscBuf); } catch (e) { return null; }
+  const rawName = (id) => { const r = res.get(id >>> 0); return r && r.type === 'raw' ? r.name : null; };
+  const rawNames = new Set([...res.values()].filter((r) => r.type === 'raw').map((r) => r.name));
+  if (!rawNames.size) return null;
+  const own = (c) => !/^L(android|androidx|java|javax|kotlin|kotlinx|dalvik)\//.test(c);
+  const join = (x, y) => {
+    if (!x) return y;
+    if (!y) return x;
+    const o = {};
+    for (const r of new Set([...Object.keys(x), ...Object.keys(y)])) {
+      const p = x[r], q = y[r], s = p && p.s && q && q.s ? new Set([...p.s, ...q.s]) : (p && p.s) || (q && q.s);
+      const k = p && q && p.k === q.k ? p.k : undefined;
+      if (s || k !== undefined) o[r] = { s, k };
+    }
+    return o;
+  };
+  const writes = (op) => (op >= 0x0a && op <= 0x0d) || op === 0x1c || (op >= 0x20 && op <= 0x23 && op !== 0x22) || (op >= 0x2d && op <= 0x31) || (op >= 0x44 && op <= 0x4a) || (op >= 0x52 && op <= 0x58) || (op >= 0x7b && op <= 0xe2);
+  const meths = [], made = [], deadline = Date.now() + 5000;
+  let late = false;
+  for (const buf of dexBufs) {
+    let dx;
+    try { dx = readDex(buf); } catch (e) { continue; }
+    try {
+      for (const cls of dx.classes()) {
+        if (!own(cls.name)) continue;
+        for (const m of cls.methods) try {
+          if (Date.now() > deadline) { late = true; break; }
+          const { list } = dexDecode(dx, m.code), mt = dx.method(m.idx), proto = dx.proto(m.idx);
+          const sites = [], news = new Set(), at = new Map();
+          let cur = {}, live = true, dismiss = false, iface = false, vol;
+          for (const o of list) {
+            const op = o.op;
+            if (at.has(o.at)) { cur = live ? join(cur, at.get(o.at)) : at.get(o.at); at.delete(o.at); }
+            else if (!live) cur = {}; // (reached only backwards, or by an exception)
+            live = true;
+            if (op >= 0x12 && op <= 0x15) { const n = op >= 0x14 ? rawName(o.l) : null; cur[o.a] = n ? { s: new Set([n]), k: o.l } : { k: o.l }; }
+            else if (op >= 0x16 && op <= 0x19) { delete cur[o.a]; delete cur[o.a + 1]; }
+            else if (op === 0x1a || op === 0x1b) { if (rawNames.has(o.ref)) cur[o.a] = { s: new Set([o.ref]) }; else delete cur[o.a]; }
+            else if (op >= 0x60 && op <= 0x66) { const f = /\$raw;\.([^.:]+):/.exec(o.ref); if (f && rawNames.has(f[1])) cur[o.a] = { s: new Set([f[1]]) }; else delete cur[o.a]; }
+            else if (op >= 0x01 && op <= 0x09) { if (cur[o.b]) cur[o.a] = cur[o.b]; else delete cur[o.a]; }
+            else if (o.r) {
+              const callee = o.ref, regs = o.r;
+              if (callee.name === 'dismiss' || (callee.name === 'cancel' && /Dialog(Interface)?;$/.test(callee.cls))) dismiss = true;
+              if ((op === 0x72 || op === 0x78) && own(callee.cls)) iface = true;
+              if (callee.cls === 'Landroid/media/SoundPool;' && callee.name === 'play' && regs.length >= 3) {
+                const v = cur[regs[2]];
+                if (v && v.k != null) { const f = new DataView(new ArrayBuffer(4)); f.setUint32(0, v.k >>> 0); vol = f.getFloat32(0); }
+              }
+              const got = new Set();
+              for (const r of regs) if (cur[r] && cur[r].s) for (const n of cur[r].s) got.add(n);
+              if (got.size) sites.push({ to: callee.cls + "." + callee.name, got });
+            } else if (op === 0x22) { if (own(o.ref)) news.add(o.ref); delete cur[o.a]; }
+            else if (writes(op) && o.a != null) { delete cur[o.a]; if (o.w && o.w[1]) delete cur[o.a + 1]; }
+            const jumps = o.sw ? o.sw.map((x) => x[1]) : o.t != null ? [o.t] : [];
+            for (const t of jumps) if (t > o.at) at.set(t, join(at.get(t), { ...cur }));
+            if ((op >= 0x28 && op <= 0x2a) || (op >= 0x0e && op <= 0x11) || op === 0x27) live = false;
+          }
+          const click = /^on(Long)?Click$/.test(mt.name) || proto === '(Landroid/view/View;)V';
+          if (sites.length || vol != null || (click && dismiss)) meths.push({ cls: cls.name, name: mt.name, sites, click, dismiss, iface, vol });
+          if (news.size) made.push(news);
+        } catch (e) { /* a method that can't be read is skipped */ }
+        if (late) break;
+      }
+    } catch (e) { /* the rest of this dex is skipped */ }
+    if (late) break;
+  }
+  if (late) return null;
+  if (!call) { // (the call most methods give a raw resource)
+    const by = new Map();
+    for (const m of meths) for (const r of new Set(m.sites.map((s) => s.to))) by.set(r, (by.get(r) || 0) + 1);
+    call = [...by].sort((x, y) => y[1] - x[1]).map((x) => x[0])[0];
+  }
+  if (!call) return null;
+  const sounds = {}, listener = new Map();
+  let vol = null;
+  for (const m of meths) {
+    if (m.vol != null && vol == null) vol = m.vol;
+    const plays = new Set();
+    for (const s of m.sites) {
+      if (s.to !== call) continue;
+      for (const n of s.got) {
+        plays.add(n);
+        const o = sounds[n] = sounds[n] || { n: 0, click: 0, dlg: 0 };
+        o.n++; if (m.click) o.click++; if (m.click && m.dismiss) o.dlg++;
+      }
+    }
+    if (m.name === 'onClick' && m.dismiss) listener.set(m.cls, { plays, iface: m.iface });
+  }
+  // a dialog's close: made beside a dialog's answering button
+  const close = new Set();
+  for (const news of made) {
+    const kinds = [...news].map((c) => listener.get(c)).filter(Boolean);
+    if (!kinds.some((l) => l.iface && l.plays.size)) continue;
+    for (const l of kinds) if (!l.iface) for (const n of l.plays) close.add(n);
+  }
+  return Object.keys(sounds).length ? { call, sounds, vol, close: [...close] } : null;
 }
 
 // resources.arsc: resource id -> {type, name, file} for the base package's entries.
@@ -3952,7 +4062,7 @@ async function setupAssets() {
   // it, and the player doesn't go on reading a revoked URL).
   stopFade(false); musicEl.pause(); musicEl.removeAttribute('src'); musicEl.load(); G.musicKey = undefined; G.musicFile = null;
   for (const u of G.urls) URL.revokeObjectURL(u);
-  G.urls = []; G.images = new Map(); G.audio = []; G.sfx = {}; G.cursorFrames = []; G.defaultMusic = undefined;
+  G.urls = []; G.images = new Map(); G.audio = []; G.sfx = {}; G.held = null; G.cursorFrames = []; G.defaultMusic = undefined;
   const imgs = [];
   for (const f of G.files.values()) {
     const e = extOf(f.name);
@@ -3977,11 +4087,22 @@ async function setupAssets() {
     menuopen: /menu_?open|open_?menu/,
     menuclose: /menu_?close|close_?menu/,
   };
-  // With a Twee game's app code: only the sounds its code uses, in name order; the first incoming
-  // sound for a message, the last (if another) for a choice, and a sound named for a lost connection,
-  // if used, for its own line (lostLineText), or for the busy line when the code names no such line.
-  const used = G.twee && G.app && G.app.rawUsed && G.app.rawUsed.length ? new Set(G.app.rawUsed) : null;
+  // With the app's code: only the sounds its code plays (soundsPlayed; a Twee game's app code read before
+  // that was kept, the sounds it uses), in name order. The tap is the one played from the most click
+  // listeners; the first incoming sound is for a message, the last (if another) for a choice, and a sound
+  // named for a lost connection for its own line (lostLineText), or for the busy line when the code names
+  // no such line. A sound the code never plays is never played.
+  const P = G.app && G.app.played && G.app.played.sounds ? G.app.played.sounds : null;
+  G.sfxCode = !!P;
+  G.sfxVol = P && G.app.played.vol > 0 && G.app.played.vol <= 1 ? G.app.played.vol : 0.8;
+  const used = P ? new Set(Object.keys(P)) : G.twee && G.app && G.app.rawUsed && G.app.rawUsed.length ? new Set(G.app.rawUsed) : null;
   const pool = used ? G.audio.filter((a) => used.has(a.stem)).sort((x, y) => (x.stem < y.stem ? -1 : x.stem > y.stem ? 1 : 0)) : G.audio;
+  if (P) {
+    const t = pool.filter((a) => P[a.stem].click).sort((x, y) => P[y.stem].click - P[x.stem].click)[0];
+    if (t) { G.sfx.tap = t; t.sfx = true; }
+    G.dlgTap = !!t && P[t.stem].dlg > 0; // (the code taps as a listener dismisses a dialog: the player's own dialogs' buttons tap)
+    G.dlgCloseTap = G.dlgTap && (G.app.played.close || []).includes(t.stem); // (and a dialog's own close taps only if the app's does)
+  } else G.dlgTap = G.dlgCloseTap = false;
   for (const a of pool) {
     for (const k in SFX) if (!G.sfx[k] && SFX[k].test(a.stem)) { G.sfx[k] = a; a.sfx = true; }
   }
@@ -4271,14 +4392,15 @@ function playSfx(kind) {
   const a = G.sfx[kind];
   if (a) playAudio(a);
 }
-function playSoundByName(name) {
+function playSoundByName(name, on) {
   const v = stemOf(String(name || '')).toLowerCase();
   const a = G.audio.find((x) => x.stem === v) || findMusic(name);
-  if (a) playAudio(a);
+  if (a) playAudio(a, on);
 }
-function playAudio(a) {
-  if (!prefs.sound || !G.unlocked) return;
-  try { const s = new Audio(audioUrl(a)); s.volume = 0.8; const p = s.play(); if (p) p.catch(() => {}); } catch (e) { /* ignore */ }
+// (on: the sound setting as the app's code held it when it played the sound, skdApply; else the setting now)
+function playAudio(a, on) {
+  if (!(on != null ? on : prefs.sound) || !G.unlocked) return;
+  try { const s = new Audio(audioUrl(a)); s.volume = G.sfxVol || 0.8; const p = s.play(); if (p) p.catch(() => {}); } catch (e) { /* ignore */ }
 }
 function unlockAudio() {
   G.unlocked = true;
@@ -4977,6 +5099,7 @@ function skScreenClose(now) {
   if (a) a.finished.then(() => box.remove(), () => box.remove()); else box.remove();
   const from = box._from;
   if (from && from.isConnected && !now) try { from.focus(); } catch (e) { /* not focusable */ }
+  rowSounds(null); // (the rows that came while it was open)
 }
 window.addEventListener("popstate", () => { if (skScreenEl && !SKD.skipPop) { playSfx("tap"); skScreenClose(); } });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && skScreenEl) { e.stopPropagation(); skScreenBack(); } }, true);
@@ -5209,7 +5332,7 @@ function skdInvoke(ctx, ref, vals, st, sweep, virt) {
   // the sound the code plays
   if (SKD.set.sfx === c + "." + n) {
     const id = A.map(skdRes).find((x) => x != null && SKD.set.raw[x]);
-    if (id != null) ctx.fx.push({ sound: SKD.set.raw[id] });
+    if (id != null) ctx.fx.push({ sound: SKD.set.raw[id], on: prefs.sound }); // (played or not by the sound setting at this point of the run, as the code reads it)
     return undefined;
   }
   const str = typeof self === "string";
@@ -5571,7 +5694,7 @@ function skdWebLink(u) {
 }
 async function skdApply(ctx) {
   for (const f of ctx.fx) {
-    if (f.sound) playSoundByName(f.sound);
+    if (f.sound) playSoundByName(f.sound, f.on);
     else if (f.show) skdShow(f.show);
     else if (f.dismiss) skdClose(f.dismiss);
     else if (f.tr != null && f.view && SKD.panel && f.view.root === SKD.panel) skdGripTo(f.tr, f.now);
@@ -6704,6 +6827,24 @@ async function pickCheckpoint() {
   if (v != null && chs[v]) doRewindChapter(chs[v], true);
 }
 
+/* The sound of the rows a refresh shows (r: what kinds came), one for them all: a choice's own sound if
+   it has one, else the lost-connection line's (with any other row's, as the app sounds each row), and a
+   line's. With the app's code, every line and a choice with no sound of its own sound as a message (the
+   apps sound a row by its kind, not by its side). While the story is hidden or a screen of the app covers
+   it, rows sound nothing; they sound once it is back (as the app lays them out then), one sound for all. */
+function appSounds() { return G.sfxCode || !!(G.twee && G.app); } // (rows and answers sound by the app's rules: its code was read)
+function storyCovered() { return document.hidden || !!skScreenEl; }
+function rowSounds(r) {
+  if (r && (r.asking || r.incoming || r.outgoing || r.lost)) G.held = G.held ? { asking: G.held.asking || r.asking, incoming: G.held.incoming || r.incoming, outgoing: G.held.outgoing || r.outgoing, lost: G.held.lost || r.lost } : r;
+  if (!G.held || storyCovered()) return;
+  const h = G.held;
+  G.held = null;
+  if (h.lost) playSfx('lost'); // (with any other row's, as the app sounds each row)
+  if (h.asking && G.sfx.choice) { playSfx('choice'); return; }
+  if (G.sfxCode) { if (h.incoming || h.outgoing || h.asking) playSfx('incoming'); }
+  else if (h.incoming) playSfx('incoming'); else if (h.outgoing) playSfx('outgoing');
+}
+
 let stickPending = false;
 function nearBottom() { return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 140; }
 function stickToBottom() { scroller.scrollTop = scroller.scrollHeight; }
@@ -6717,7 +6858,7 @@ function refresh(opts) {
   catch (e) { toast('Engine error while reading the story: ' + e.message); return; }
   const wasNear = nearBottom();
   const now = Date.now();
-  if (opts.full || seq.length < G.shown) { chat.textContent = ''; G.shown = 0; G.skAsk = null; }
+  if (opts.full || seq.length < G.shown) { chat.textContent = ''; G.shown = 0; G.skAsk = null; G.held = null; }
   for (const i of opts.changed || []) {
     if (i >= G.shown) continue;
     const old = chat.children[i];
@@ -6751,13 +6892,7 @@ function refresh(opts) {
     notifyLines(got);
   }
   G.shown = k;
-  if (isLive && added && !G.skQuiet) {
-    if (asking && G.sfx.choice) playSfx('choice');
-    else {
-      if (lost) playSfx('lost'); // (and with it any other row's sound, as the app sounds each row)
-      if (incoming) playSfx('incoming'); else if (outgoing) playSfx('outgoing');
-    }
-  }
+  rowSounds(isLive && added && !G.skQuiet ? { asking, incoming, outgoing, lost } : null);
   skRuns(from);
   syncMusic(seq);
   updateDock(seq, k, now);
@@ -6867,7 +7002,11 @@ function updateDock(seq, k, now) {
     if (t === 'delay') {
       const gap = next.availableTime - prevT;
       const line = next.busy === false ? null : busyLine((next.d != null ? next.d : gap) >= 3600000, next); // a Twee delay under 30 s waits silently; long by the story's own delay, as storyengine
-      if (line && G.sfx.lost && G.started && !G.skQuiet && !G.lostFor.has(next)) { G.lostFor.add(next); playSfx(lostHasLine() ? 'incoming' : 'lost'); } // once per wait, a new one after a restart or rewind; a message when the sound has its own line
+      // (the busy line sounds once per wait, a new one after a restart or rewind: as a message where the
+      // code names a line of its own for the lost-connection sound or, with no such sound, where a Twee
+      // game's app code was read (its app adds the busy line as a row); else the lost-connection sound)
+      const busy = !line || !G.started || G.skQuiet || G.lostFor.has(next) ? null : G.sfx.lost ? (lostHasLine() ? 'incoming' : 'lost') : G.twee && G.sfxCode ? 'incoming' : null;
+      if (busy) { G.lostFor.add(next); rowSounds({ [busy]: true }); }
       if (line && SK) live.appendChild(SK.cell ? skCellSys(line) : skLine(line, true));
       else if (line) {
         const { row, bubble } = speakerRow(G.roles.system, null, { noName: true });
@@ -7038,13 +7177,9 @@ function pick(node, i, action, quiet) {
   const ok = engineCall('making the choice', () => E.triggerWaypoint(action.identifier));
   G.busy = false;
   if (!ok) { toast('The engine did not accept that choice' + lastWarning()); refresh(); return; }
-  // a Twee game's app sounds its made-choice row as a message, unless it uses an outgoing sound
-  // (not when the next message is already due: refresh sounds that one, and twice would be one too many)
-  if (quiet) { /* sounded */ }
-  else if (G.twee && G.app && !G.sfx.outgoing) {
-    const nx = E.getSequence()[i + 1];
-    if (!(nx && nx.availableTime <= Date.now())) setTimeout(() => playSfx('incoming'), 250);
-  } else playSfx('outgoing');
+  // the made choice is silent with an app's code (the app sounds a row only when its place is first laid
+  // out, and the choice made takes the place of one shown); else an outgoing sound
+  if (!quiet && !appSounds()) playSfx('outgoing');
   persist();
   refresh({ changed: [i] });
   stickToBottom();
@@ -7093,12 +7228,12 @@ function showInput(node, i) {
     const v = E && E.cleanAnswer ? E.cleanAnswer(inp.value) : inp.value.replace(/[\\"\r\n\u2028\u2029]/g, '').trim();
     if (!v) { inp.focus(); return; }
     if (!node.waypoint) { toast('This text input has no destination in the story data.'); return; }
-    playSfx('tap');
+    if (!appSounds()) playSfx('tap'); // (with the app's code: what its answer's listeners play, none)
     // The engine's triggerWaypoint runs TextInputNode.processInput on the waiting node itself.
     const ok = engineCall('sending your answer', () => E.triggerWaypoint(node.waypoint, v));
     if (!ok) { toast('The engine did not accept that answer' + lastWarning()); return; }
     G.skAsk = null;
-    playSfx('outgoing');
+    if (!appSounds()) playSfx('outgoing');
     persist();
     refresh({ changed: [i] });
     stickToBottom();
@@ -7354,7 +7489,7 @@ async function startGame(files, stored) {
   G.title = null;
   G.app = null;
   if (files.has(APPCODE)) { try { G.app = JSON.parse(await files.get(APPCODE).blob.text()); } catch (e) { G.app = null; } }
-  if (!G.twee && G.app) G.app = G.app.skin && G.app.skin.cell ? { skin: G.app.skin } : null; // (an engine.js game: its app's look only)
+  if (!G.twee && G.app) G.app = G.app.skin && G.app.skin.cell ? { skin: G.app.skin, played: G.app.played } : null; // (an engine.js game: its app's look and sounds only)
   if (G.twee) return startTwee(files, stored);
   const engineText = stripBom(await files.get('engine.js').blob.text());
   let stylesText = '';
@@ -7541,7 +7676,7 @@ function openMenu() {
   mus.addEventListener('click', () => { playSfx('tap'); toggleMusic(); openMenu(); });
   const snd = el('button', 'btn' + (prefs.sound ? ' on' : ''),
     oneLine((prefs.sound ? S('hud_turn_sound_off') : S('hud_turn_sound_on')) || ('Sound: ' + (prefs.sound ? 'on' : 'off'))));
-  snd.addEventListener('click', () => { prefs.sound = !prefs.sound; savePrefs(); playSfx('tap'); openMenu(); });
+  snd.addEventListener('click', () => { playSfx('tap'); prefs.sound = !prefs.sound; savePrefs(); openMenu(); }); // (the tap first, as the apps: heard turning sound off, not on)
   aud.appendChild(mus); aud.appendChild(snd);
   // the browser's notifications, for a story with no app's setting of its own
   if (!appNotifyRow()) {

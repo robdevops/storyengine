@@ -29,7 +29,7 @@ Files are matched by name, in any folder:
 | `strings_XX.json` | no | interface lines: busy lines, ending text, rewind labels, menu labels, input prompts |
 | `styles.json` | no | bubble colours, alignment, bold, upper case, avatars, name labels |
 | `*.ttf`, `*.otf` | no | the story font |
-| `*.mp3` (also `.ogg`, `.m4a`, `.wav`) | no | music (the large files; see Music) and sound effects (incoming and outgoing message, button tap, menu open and close, matched by name) |
+| `*.mp3` (also `.ogg`, `.m4a`, `.wav`) | no | music (the large files; see Music) and sound effects (incoming and outgoing message, button tap, menu open and close, matched by name; with the app's code, only those it plays, see Sounds under App code) |
 | `splash.*`, `background.*` | no | start screen and a faint chat background (with the app's look, its own; see below) |
 | `waiting_cursor*.png` | no | the typing indicator (else animated dots) |
 | images named by a style's `avatar` | no | avatars (else a coloured circle with an initial) |
@@ -287,20 +287,55 @@ of the code that holds it, and used only where it fits the story.
   `dialog_rewind_option_N` by their place in that list (`_1` the start,
   `_2` the list's first). Rewinding keeps the lines up to the point's
   first choice and asks it again.
-- **Sounds.** Only the `res/raw` sounds the code uses (by id, by an
-  `R.raw` field or by name): the first incoming-message sound by name
-  for a message (a made choice and an ending too), the last, if
-  another, for a new choice, the button tap for a tap, and a
-  sound named for a lost connection, if used, for its own line: a
-  line whose text, trimmed and in any case, equals the strings-file
-  value of a string the code loads just before naming that sound, in
-  a method that also compares strings (of the four nearest strings,
-  the first with a value). Other rows shown with it still sound as
-  they would. When the code names such a line, a busy line sounds as
-  a message, in every language; when it names none, the
-  lost-connection sound marks the busy line. At the fastest reading
-  speed a busy line is silent too. An outgoing sound plays only if
-  the code uses one.
+- **Sounds.** (Also for an `engine.js` game read with its look.) Only
+  the `res/raw` sounds the code plays: each one whose id, `R.raw` field
+  or name reaches the call that plays sounds (the settings' sound call,
+  see *The app's settings*, else the call most methods give a sound),
+  followed forward through each method's registers and joined where
+  its branches meet. A sound the code only loads, or never names, is
+  never played. The tap is the played sound that the most click
+  listeners play (an `onClick`, or a handler taking one `View`). The
+  first incoming-message sound by name is for a message (a Twee game's
+  ending too), the last, if another, for a new choice; with none of
+  its own, a choice sounds as a message, and so does every line,
+  whichever side it is on. A sound named for a lost connection, if
+  played, is for its own line: a line whose text, trimmed and in any
+  case, equals the strings-file value of a string the code loads just
+  before naming that sound, in a method that also compares strings (of
+  the four nearest strings, the first with a value). Other rows shown
+  with it still sound as they would, a choice among them. With a Twee
+  game's app code, a busy line sounds as a message, once per wait (the
+  app adds it as a row); only when the code plays a lost-connection
+  sound but names no line for it does that sound mark the busy line.
+  An `engine.js` game's busy line is silent. At the fastest reading
+  speed a busy line is silent too.
+  - A choice made plays only what its listener plays (the tap, in most
+    apps): the app sounds a row only when its place is first laid out,
+    and the choice made takes the place of the choices already shown.
+    A typed answer plays nothing, as the code's listeners for it play
+    nothing.
+  - Sounds play at the volume the code gives the sound pool's `play`
+    (1.0 in the apps seen), else 0.8.
+  - When a click listener that plays the tap also dismisses a dialog,
+    the buttons of the player's own dialogs (the ending, the rewind
+    points, going back to a choice, starting again) play the tap too.
+    A button that only closes one (*Close*, *Cancel*) taps only when
+    the app's own close does: a click listener that dismisses and
+    calls none of the app's interfaces, made in the same method as a
+    listener that plays a sound, calls one of them (the dialog's
+    answer) and dismisses, and that plays the tap.
+  - While the page is hidden, or a screen of the app covers the story
+    (see *Screens a button opens*), rows that come play no sound; when
+    the story shows again, they sound once, as the app lays them out
+    then: a choice's own sound if a choice came, else a message's. The
+    settings and dialogs do not cover it. The music follows its own
+    rules (see *Music*).
+  - Game files stored by an older player keep its choice of sounds
+    (by name, among those the code names for a Twee game) until the
+    package is loaded again; a choice made and a typed answer are
+    silent for them too. A package whose code takes more than 5
+    seconds to read for its sounds is treated the same way: the
+    reading stops, and nothing of it is kept.
 
 ## The app's look
 
@@ -573,7 +608,8 @@ its `contentDescription`, and keeps its hiding until a passage.
   tap anywhere closes it, and a hidden "Back" button serves the
   keyboard. Focus goes back to the button that opened it. Opening and
   closing play the player's tap sound (the app's button tap, which these
-  apps play there); the music plays on.
+  apps play there); the music plays on, and the story's rows that come
+  meanwhile sound when it closes (see *Sounds*, under *App code*).
 - **Transition.** When the button's method asks for Android's own fade
   (`overridePendingTransition` with `android.R.anim.fade_in` and
   `fade_out`), the screen fades in, and fades out when the screen's
@@ -643,7 +679,10 @@ the texts (the credits among them) are the package's own, in full.
     a value writes it (kept per game in this browser). A call given a
     language the story has changes the language; one given the name of
     one of the engine's speeds changes the speed; other calls on the
-    object that plays the sounds are skipped.
+    object that plays the sounds are skipped. A sound the run plays is
+    heard only if the sound setting is on at that point of the run: a
+    listener that taps and then turns sound off is heard, one that taps
+    and then turns it on is not.
 - **What the settings mean**, found when they first open, by running
   the rows' listeners (and the choices of the dialogs they show) without
   drawing or changing anything:
@@ -831,9 +870,10 @@ these:
   files). The second kind: a speaker's starting panel and avatar side
   are taken from the shapes above, which may not hold for every such
   app; countdowns, images and other node types the player draws its own
-  way (a link is drawn in a line's panel), and the app's own sounds
-  are not used. The text is at the system's font
-  scale 1. Lights, corner icons and other decorations outside the
+  way (a link is drawn in a line's panel), and its sounds are the ones
+  its code plays, given to rows as for a Twee game's app, a busy line
+  apart (*Sounds*, under *App code*), not by the app's own rule for
+  each row. The text is at the system's font scale 1. Lights, corner icons and other decorations outside the
   story list and its rows are not drawn (a screen a button opens is,
   as above, and so are the app's settings); a choice made is drawn in
   the story's colour. The app's code is read up to a fixed number of
