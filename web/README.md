@@ -201,10 +201,9 @@ tracks (in an `.apk` they are in `res/raw/`):
   with the text after it on that line (a macro after it still runs);
   with a doubled opener, `[[[[Go|A]]`, the link starts at the last one.
 - End markers: a line that is only the words game over (written as one
-  word, or joined by an underscore), or the same words as Korean,
-  Japanese, Chinese, Russian, German, French or Spanish write them, case,
-  tags, bold, italics and the number of spaces between words aside, as
-  the apps' code has it, or one of the story's `StoryEndMarker`
+  word, or joined by an underscore), or as Korean writes them, case,
+  tags, bold, italics and the spaces between words aside, as the apps'
+  code has it, or one of the story's `StoryEndMarker`
   lines, is never shown. The story ends at its passage, unless a link
   before it there is taken, which plays on; a link after it is never
   taken.
