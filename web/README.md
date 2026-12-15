@@ -70,7 +70,17 @@ waits carry on across reloads.
   reached, or restart.
 - The menu (gear) has speed (the engine's speeds; faster speeds also
   bring forward messages already on their way), rewind, language, music
-  and sound, load different files, and reset progress.
+  and sound, load different files, and reset progress. Going back to a
+  chapter is locked as going back to a past choice is: for a game with
+  an app's look, by the app's rule (once the story has reached an
+  ending); for any other story, by its engine's own lock (a Twee story:
+  once it has reached an ending; an engine with no lock: at any time).
+  While locked, the chapter list is empty, past choices are not
+  buttons, and the player refuses to go back. "Back to the beginning"
+  and "Reset progress" stay. With the app's own settings (see *The
+  app's settings*), the gear opens those, and the player's menu is a
+  long press (or right click) on the gear away, or F2, or the button
+  beside the phone's column when the window has room for it.
 
 ## Music
 
@@ -280,7 +290,8 @@ game's:
   `scaleType` `fitXY` or being a 9-patch) is the frame, drawn over the
   story. A panel after it at the bottom whose
   first part holds an image button is the menu: only that part shows,
-  at the bottom in the middle, and it opens the player's menu.
+  at the bottom in the middle, and it opens the app's panel (see *The
+  app's settings*), else the player's menu.
   Pictures after the list with an `onClick` (an `ImageView`, or the
   only child of a box with one) are buttons on the frame, if they are
   not `gone`, the code defines a method of that name taking a `View`,
@@ -288,10 +299,10 @@ game's:
   id, or on the field it was stored in). Each is drawn at its view's
   size, in its box's padding, in the corner its `layout_gravity`
   names, over the frame. One whose method opens a dialog (makes a
-  `Dialog`, or inflates a layout) opens the player's menu, with the tap
-  sound; one whose method starts an `Activity` of the app's own (see
-  *Screens a button opens*, below) opens that screen; the others are
-  only drawn. Without either, a small menu button sits in the top corner.
+  `Dialog`, or inflates a layout) opens the app's settings (see *The
+  app's settings*), else the player's menu, with the tap sound; one
+  whose method starts an `Activity` of the app's own (see *Screens a
+  button opens*, below) opens that screen; the others are only drawn. Without either, a small menu button sits in the top corner.
 - **Lights on the frame.** A group after the list made only of plain
   pictures (no `onClick`) is laid out by its `RelativeLayout` rules
   over the whole screen: margins (negative ones too), the parent's
@@ -529,6 +540,142 @@ its `contentDescription`, and keeps its hiding until a passage.
   code hides keeps the box around it tappable in some apps; the player's
   hidden button is not.
 
+### The app's settings
+
+The app's own settings are drawn and run from its package, as it has
+them: the dialog the menu button (or gear) opens, or the panel the grip
+at the bottom slides up. All of it is found by the rules below and read
+when the game loads; nothing of a game is written into the player, and
+the texts (the credits among them) are the package's own, in full.
+
+- **Where they are.** For a button on the frame whose method opens a
+  dialog, that method (of the activity with it; if several have it, the
+  one whose `onCreate` sets the story's layout). For the grip, the panel's layout (the menu, as
+  above) and the activity whose `onCreate` sets the story's layout as
+  its content: its constructor, `onCreate`, and the listener `onCreate`
+  sets on the grip. From there the code is followed into the class's
+  other methods, its inner classes, the dialog classes it shows (a
+  class with `onCreateDialog`) and their view bindings (a class's own
+  static `inflate`), but not into Android's, Java's or other libraries'.
+  Kept with it: the layouts, pictures (for each language), strings (for
+  each language), colours and sounds its code names by id, the
+  window style each dialog is made with (its background, whether it
+  floats, is full screen, dims what is behind it, or has no
+  animation), and the call that plays a sound (the one most often given
+  a sound's id).
+- **Running it.** A small interpreter runs the kept methods, taking a
+  single path through each: a value it can't know (a phone service's
+  answer, say) reads as Java's default (0, false or null), and a branch
+  goes the way that default sends it. Calls are modelled by their names and shapes:
+  - views: `findViewById` (and a binding's lookup) on an inflated
+    layout, and what the code sets on a view (text, a string resource,
+    text size, typeface and bold, colour, background, picture,
+    visibility, selected, enabled, tag, progress, its listeners);
+    `getTop` and `getHeight` as drawn; `animate().translationY`;
+    pre-draw listeners;
+  - dialogs: a `Dialog` with a layout as its content and its style,
+    `setCanceledOnTouchOutside`, `setCancelable`, its window's
+    background and `setLayout`, `show`, `dismiss` and `cancel`, its
+    cancel and dismiss listeners; a dialog class shown with `show`
+    (its `onCreateDialog`, its `onCancel` and `onDismiss`);
+  - Java's strings, number boxes, `Math`, `StringBuilder`, maps, lists
+    and their iterators, the first value of a `Pair`, `Color`,
+    `Typeface.createFromAsset`, `currentTimeMillis`; `Intent` with
+    `startActivity` is a link;
+  - a call taking one string that is a key of the story's strings, and
+    returning a string, is that string (else the phone one of the keys
+    ending in it); a call taking one `"$name"` string reads the story's
+    variable;
+  - the app's other code, by what it takes and returns: a call returning
+    a boolean or a number reads a setting, named by the call's name
+    without its `get`, `set`, `read`, `write`, `is`, `has`, `load`,
+    `save` or `put` and the strings it is given; the matching call given
+    a value writes it (kept per game in this browser). A call given a
+    language the story has changes the language; one given the name of
+    one of the engine's speeds changes the speed; other calls on the
+    object that plays the sounds are skipped.
+- **What the settings mean**, found when they first open, by running
+  the rows' listeners (and the choices of the dialogs they show) without
+  drawing or changing anything:
+  - a row whose listener reads a setting and writes the other value is a
+    toggle. Of the toggles shown, the one that calls the sound object
+    by a name of music (else the first that calls it) is **music**,
+    another that shows no dialog is **sound**: they are the player's
+    music and sound settings;
+  - the row whose listener, or a confirmation it shows, changes the
+    speed, or a toggle that shows a confirmation, is **fast mode**: on
+    is the engine's second speed, off its first;
+  - the setting the slider's listener writes when let go is the
+    **text size** of the story, in sp: the story's text takes it at
+    once and keeps it over a reload (a value outside 6 to 48 sp is not
+    taken as a size, and the story keeps its own);
+  - a setting the dialog reads that no row writes, and that shows or
+    hides rows, is whether the story has **reached an ending** (the
+    player's own test). The rows it hides, but fast mode, go back to a
+    rewind point: the app's list of points is the story's chapters
+    reached, and the choice in the app's dialog rewinds to that chapter.
+    A tap on such a row before an ending does nothing;
+  - a button drawn with no words of its own (only a picture) is named
+    for a screen reader by what it was found to do: music, sound
+    effects, fast mode, or close (a listener that only dismisses its dialog, with a sound or not);
+  - a language button for a language the story lacks is hidden;
+  - a row (or a choice of a dialog it shows) whose code does none of
+    this but calls the app's other code (notification settings, for
+    one) is drawn as the app draws it, marked disabled, and tapping it
+    says it needs the phone app. A link to an app store says it needs
+    the store; a web link opens in a new tab.
+- **Drawn.** A dialog is drawn over the phone as Android draws a dialog
+  window: a floating one centred over a dim (0.6), in Android's own frame
+  (approximated by a thin grey line) unless its style or code gives it a
+  background, at most the screen less 16 dp each side (past that, the
+  first scroll view tall enough gives up the difference and scrolls, as
+  Android fits a dialog's scroll view); one whose style is full screen, or that the code
+  sizes to the whole screen, over all of it. It opens with Android's
+  dialog animation (200 ms, a fade and a scale from 0.9) unless its style
+  has none, and the browser doesn't ask for reduced motion. Views are
+  laid out as Android lays them out: a `FrameLayout` (or any other
+  group) stacks its children by `layout_gravity`; a `LinearLayout`
+  shares what its views leave by weight, padding inside the share, and
+  one inside a box as wide as its content is as wide as its views at
+  their own size; a `RelativeLayout` places its children by their rules
+  (the parent's edges and centre, `layout_below`, aligned to a
+  sibling's edges); a view of fixed size clips its children; a
+  `wrap_content` view is at least its background picture (a `Button`
+  also at least 88 dp wide and 48 dp tall, its text in capitals unless the layout says
+  not); padding comes from a 9-patch background where the layout gives
+  none; a selector by the view's state (pressed, selected); an
+  `ImageView` with a 9-patch fitted to it (`fitXY`) stretches it as a
+  9-patch; a `SeekBar` is its thumb on a 2 dp track, inset 16 dp each
+  side.
+- **The grip's panel** is drawn in the menu's box, under the grip as
+  drawn before: the box shows as much of the panel as the code's
+  translation leaves on the screen (the first one, as the activity sets
+  it before drawing, being the box as drawn before), and the code's
+  animation (300 ms, ease in and out) slides it. Moved up past its whole
+  height, the panel leaves the screen's bottom. The grip shows the
+  picture of its box the code leaves shown. Its rows take taps only
+  while shown. What the panel shows is set up again from `onCreate`'s
+  own calls that only set its views, each time it opens.
+- **Taps and keys.** Only views with a click listener take a tap, and
+  are buttons for the keyboard; a tap on a view with none (a picture or
+  label drawn over a button) goes on to the view under it, as on
+  Android. A tap outside a floating dialog cancels it unless the code
+  says not. Escape and the browser's Back cancel the top dialog, one at
+  a time, unless the code makes it not cancelable (Back then leaves it
+  open); with no dialog open, Escape slides the grip's panel down. Tab
+  stays among the top dialog's controls. The slider takes a drag and
+  the keys (the arrows by a twentieth of the bar, as Android steps it,
+  Page Up and Page Down by a fifth, Home and End to its ends; a code
+  that keeps the bar to steps of its own is moved on to its next), telling
+  the code of the progress as it moves and when let go (a key held and
+  let go is one drag).
+- **Not drawn or not possible here:** notification settings (and the
+  permission the app asks for), rating the game and other store links,
+  the app's sync of its settings to other devices, Android's exact
+  dialog frame, the status and navigation bars, and tablet layouts. A
+  package whose settings were not found keeps the player's menu behind
+  its button.
+
 ### A look of the second kind
 
 Some `engine.js` apps draw the story natively, in a list that stacks
@@ -543,7 +690,7 @@ these:
   has a background picture: that view is the frame, drawn over the
   story, and its image buttons (not invisible or gone) are buttons on
   it, placed by their `RelativeLayout` rules; the first opens the
-  player's menu. The screen's own background is the page's. Rows stack
+  app's settings, as above. The screen's own background is the page's. Rows stack
   from the top, and the story keeps scrolled to its end.
 - **The adapter** is the method that inflates the most row layouts,
   directly or through a view binding (a class's own static `inflate`,
@@ -595,12 +742,11 @@ these:
   files). The second kind: a speaker's starting panel and avatar side
   are taken from the shapes above, which may not hold for every such
   app; countdowns, images and other node types the player draws its own
-  way (a link is drawn in a line's panel), and the app's own sounds and
-  settings panel are not used. The text is at the system's font
+  way (a link is drawn in a line's panel), and the app's own sounds
+  are not used. The text is at the system's font
   scale 1. Lights, corner icons and other decorations outside the
   story list and its rows are not drawn (a screen a button opens is,
-  as above), nor the app's own menu
-  panel (its button opens the player's menu); a choice made is drawn in
+  as above, and so are the app's settings); a choice made is drawn in
   the story's colour. The app's code is read up to a fixed number of
   instructions; a look whose adapter lies beyond them has no font or
   colours of its own.

@@ -209,6 +209,34 @@ body.skin .wait { width: fit-content; margin: 4px auto; padding: 2px 8px; border
   background: var(--up) 0 0 / 100% 100% no-repeat; display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
 .sk-menubtn:active { background-image: var(--down); }
 .sk-gear { position: absolute; z-index: 3; top: max(8px, env(safe-area-inset-top)); right: 8px; background: rgba(0, 0, 0, .45); }
+.skd-win { position: absolute; inset: 0; z-index: 12; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; outline: 0; overflow: hidden;
+  font-family: Roboto, "Noto Sans", sans-serif; color: #fff; line-height: normal; }
+.skd-win.dim { background: rgba(0, 0, 0, .6); }
+.skd-win.going { pointer-events: none; }
+.skd-box { position: relative; display: grid; grid-template: auto / minmax(0, auto); max-width: calc(100% - 32 * var(--dp)); max-height: calc(100% - 32 * var(--dp)); box-sizing: border-box; }
+.skd-win.full .skd-box { width: 100%; height: 100%; max-width: none; max-height: none; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.skd-box.frame { box-shadow: 0 0 0 1px rgba(160, 160, 160, .5), 0 calc(8 * var(--dp)) calc(24 * var(--dp)) rgba(0, 0, 0, .5); }
+.skd-v { position: relative; box-sizing: border-box; min-width: 0; min-height: 0; isolation: isolate; white-space: pre-wrap; }
+.skd-v.cell, .skd-v.rel { display: grid; grid-template: auto / minmax(0, 1fr); }
+.skd-v.scroll { overflow-y: auto; overscroll-behavior: contain; grid-template: max-content / minmax(0, 1fr); scrollbar-width: thin; }
+.skd-v.k-text, .skd-v.k-button { display: flex; overflow-wrap: anywhere; }
+.skd-v.clip { overflow: hidden; }
+.skd-v.k-button { user-select: none; }
+.skd-t { min-width: 0; }
+.skd-src { position: absolute; isolation: isolate; background-repeat: no-repeat; pointer-events: none; }
+.skd-v.k-seek { touch-action: none; cursor: pointer; }
+.skd-track { position: absolute; left: calc(16 * var(--dp)); right: calc(16 * var(--dp)); top: 50%; height: calc(2 * var(--dp)); margin-top: calc(-1 * var(--dp)); background: rgba(255, 255, 255, .21); pointer-events: none; }
+.skd-thumb { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.skd-v.tap { cursor: pointer; }
+/* (as Android: a touch on a view with no listener goes on to the one under it, a picture or label drawn over a button included) */
+.skd-win .skd-v:not(.tap):not(.k-seek):not(.scroll) { pointer-events: none; }
+.skd-win .skd-v.tap, .skd-win .skd-v.k-seek, .skd-win .skd-v.scroll { pointer-events: auto; }
+.skd-v.tap[aria-disabled="true"] { cursor: default; }
+.skd-v:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.skd-panel { position: absolute; left: 0; top: 0; width: 100%; display: grid; grid-template: auto / minmax(0, 1fr); }
+.skd-panel .tap { pointer-events: auto; }
+.skd-panel .skd-hole { visibility: hidden; }
+.skd-own { position: fixed; z-index: 5; top: 8px; left: 8px; }
 </style>
 <style id="skinCss"></style>
 </head>
@@ -1894,7 +1922,8 @@ function readDexOf(buf) {
           if (code) methods.push({ idx, code });
         }
       }
-      yield { name: type(u32(base)), methods };
+      const si = u32(base + 8);
+      yield { name: type(u32(base)), methods, sup: si !== 0xffffffff ? type(si) : null };
     }
   }
   // A method's instructions: [{at (code units), op, i (byte offset)}]
@@ -2184,6 +2213,8 @@ const A = { // Android's own attribute ids (android.R.attr), and colours (androi
   elevation: 0x01010440, shape: 0x0101019a, radius: 0x010101a8, startColor: 0x0101019d, endColor: 0x0101019e, angle: 0x010101a0, centerColor: 0x0101020b,
   width: 0x01010159, text: 0x0101014f, contentDescription: 0x01010273,
   scaleX: 0x01010324, scaleY: 0x01010325, paddingStart: 0x010103b3, paddingEnd: 0x010103b4, layout_marginStart: 0x010103b5, layout_marginEnd: 0x010103b6,
+  layout_alignLeft: 0x01010187, layout_alignRight: 0x01010189, thumb: 0x01010142, tint: 0x01010121, textAllCaps: 0x0101038c, textAlignment: 0x010103b1,
+  windowIsFloating: 0x01010057, windowFullscreen: 0x0101020d, windowAnimationStyle: 0x010100ae, backgroundDimEnabled: 0x0101021f,
 };
 const ANDROID_COLOURS = { 0x0106000b: 0xffffffff, 0x0106000c: 0xff000000, 0x0106000d: 0 };
 
@@ -2875,6 +2906,7 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
         const cs = skin.corners = skin.corners || [];
         cs.push({ pic: up, w: size(k, A.layout_width) || imgs[up].w, h: size(k, A.layout_height) || imgs[up].h, pad: paddingOf(k).map((v) => v || 0),
           gravity: (end ? 5 : ch ? 1 : 3) | (bottom ? 0x50 : cv ? 0x10 : 0x30), menu: !cs.length });
+        if (cs.length === 1 && onClick(k)) cs[0].hand = onClick(k);
       }
       break;
     }
@@ -3044,11 +3076,11 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
   const layoutIds = [];
   for (const t of mine) for (const [id, l] of t.entries) if (l[0].type === "layout" && !layoutIds.includes(id)) layoutIds.push(id);
   // the story screen: the layout with a ListView that stacks from the bottom
-  let screen = null, list = null;
+  let screen = null, list = null, screenId = null, menuNode = null;
   for (const id of layoutIds) {
     const x = await layout(id);
     if (!x) continue;
-    each(x, (n) => { if (!list && is(n, "ListView") && (n.a[A.stackFromBottom] || n.a[A.transcriptMode])) { list = n; screen = x; } });
+    each(x, (n) => { if (!list && is(n, "ListView") && (n.a[A.stackFromBottom] || n.a[A.transcriptMode])) { list = n; screen = x; screenId = id >>> 0; } });
     if (list) break;
   }
   // else, a look of the second kind: a list filling its screen that stacks from the top (a
@@ -3122,6 +3154,7 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
         if (until.length) corner.until = until;
         // (a handler that opens a screen of the app's own, by its class: read below, screenOf)
         const act = h.flat().find((e) => typeof e.activity === "string");
+        if (opens && h.length) corner.setOpen = [h[0].cls, handler];
         if (!opens && act) { corner.act = act.activity; corner.opener = [h.find((ev) => ev.includes(act)).cls, handler + "(Landroid/view/View;)V"]; const d = [pic, n].map((v) => v.a[A.contentDescription]).find((v) => v); if (d) corner.desc = d; }
         (skin.corners = skin.corners || []).push(corner);
         continue;
@@ -3169,6 +3202,7 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
         }
         const bg = n.a[A.background] ? picOf(await drawable(n.a[A.background])) : null;
         skin.menu = { w: size(n, A.layout_width), h: size(n, A.layout_height), bg, top: paddingOf(first)[1] || 0, btn: up, press: down, icon };
+        menuNode = n;
       }
     }
   }
@@ -3597,6 +3631,206 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng) {
       if (scr) { const S = skin.screens = skin.screens || []; c.screen = S.length; S.push(scr); } else delete c.desc;
     }
   }
+  /* The app's settings (read by structure from the code behind the menu): the dialog the menu button's
+     handler opens, or the panel the menu grip slides up. Kept: the code that builds it and reacts to its
+     views (the handler's class, method by method from the handler, and whole: its inner classes, the
+     dialog classes it makes (those with an onCreateDialog) and theirs, and view-binding classes (a
+     static inflate returning its own class)), run when it opens (skdRun); the layouts that code inflates,
+     as trees; the pictures, strings (in each language), colours, sounds and dialog styles it names. */
+  async function settingsOf(how) {
+    const idx = new Map(); // class -> {dx, c}
+    for (const buf of dexBufs) {
+      let dx;
+      try { dx = readDexOf(buf); } catch (e) { continue; } // (a reader of its own: what it decodes here doesn't count against the look's)
+      try { for (const c of dx.classes()) if (!idx.has(c.name)) idx.set(c.name, { dx, c }); } catch (e) { /* the rest of this dex is skipped */ }
+    }
+    const mkOf = (e, m) => e.dx.method(m.idx).name + e.dx.proto(m.idx);
+    const has = (cls, mk) => { const e = idx.get(cls); return !!e && e.c.methods.some((m) => mkOf(e, m) === mk); };
+    // (an activity whose onCreate shows the story's layout)
+    const shows = (e) => {
+      const m = e.c.methods.find((x) => mkOf(e, x) === "onCreate(Landroid/os/Bundle;)V");
+      let d = null;
+      try { d = m ? dexDecode(e.dx, m.code) : null; } catch (er) { d = null; }
+      return !!d && d.list.some((o) => o.op >= 0x12 && o.op <= 0x15 && (o.l >>> 0) === how.layout) && d.list.some((o) => o.r && o.ref.name === "setContentView");
+    };
+    const acts = [...idx].filter(([n]) => declared.has(n.slice(1, -1).replace(/\//g, ".")));
+    let root = how.cls;
+    if (!root && how.handler) { // (the activities with the button's handler: the one showing the story's layout, if more than one)
+      const hs = acts.filter(([n]) => has(n, how.handler + "(Landroid/view/View;)V"));
+      root = ((hs.length > 1 && how.layout != null && hs.find(([, e]) => shows(e))) || hs[0] || [])[0];
+    }
+    if (!root && how.layout != null && !how.handler) { const a = acts.find(([, e]) => shows(e)); root = a && a[0]; } // (the grip)
+    if (!root) return null;
+    const outer = (n) => n.replace(/\$.*$/, "").replace(/;?$/, ";");
+    const isDialogCls = (n) => has(outer(n), "onCreateDialog(Landroid/os/Bundle;)Landroid/app/Dialog;");
+    const isBinding = (n) => { const e = idx.get(n); return !!e && e.c.methods.some((m) => { const k = mkOf(e, m); return k.startsWith("inflate(") && k.endsWith(")" + n); }); };
+    const follows = (n) => idx.has(n) && !/^L(android|androidx|java|javax|kotlin|kotlinx)\//.test(n) && (outer(n) === outer(root) || isDialogCls(n) || isBinding(n));
+    const code = {}, whole = new Set(), queue = [];
+    const want = (cls, mk) => { if (!follows(cls) || (code[cls] && code[cls][mk] !== undefined)) return; (code[cls] = code[cls] || {})[mk] = null; queue.push([cls, mk]); };
+    const wantAll = (cls) => { if (!follows(cls) || whole.has(cls)) return; whole.add(cls); const e = idx.get(cls); for (const m of e.c.methods) want(cls, mkOf(e, m)); };
+    // (the class that holds the menu's code: method by method from its entry points, else whole)
+    if (how.handler) want(root, how.handler + "(Landroid/view/View;)V");
+    else { want(root, "<init>()V"); want(root, "onCreate(Landroid/os/Bundle;)V"); }
+    const sup = {};
+    let n = 0;
+    while (queue.length && n++ < 4000) {
+      const [cls, mk] = queue.shift(), e = idx.get(cls), m = e.c.methods.find((x) => mkOf(e, x) === mk);
+      let d = null;
+      try { d = m ? dexDecode(e.dx, m.code) : null; } catch (er) { d = null; }
+      code[cls][mk] = d;
+      if (!d) continue;
+      if (e.c.sup) sup[cls] = e.c.sup;
+      for (const o of d.list) {
+        if (o.op === 0x22 && follows(o.ref) && o.ref !== root) wantAll(o.ref);
+        else if (o.r && follows(o.ref.cls)) { if (o.ref.cls !== root) wantAll(o.ref.cls); else want(root, o.ref.name + o.ref.proto); }
+      }
+    }
+    for (const c in code) for (const k in code[c]) if (!code[c][k]) delete code[c][k];
+    // what the code names: layouts, pictures, strings, colours, sounds, styles
+    const consts = new Set();
+    for (const c in code) for (const k in code[c]) for (const o of code[c][k].list) if (o.op >= 0x12 && o.op <= 0x15 && (o.l >>> 24) === 0x7f) consts.add(o.l >>> 0);
+    const out = { root, code, sup, layouts: {}, pics: {}, str: {}, col: {}, raw: {}, styles: {} };
+    if (how.handler) out.open = [root, how.handler + "(Landroid/view/View;)V"];
+    const langOf = (l) => l || "";
+    // a drawable, kept: {img: {lang: picture}} (a picture per language), {sel: [{p, s, d}]}, {c: colour}
+    const kept = new Map();
+    async function dres(v, depth) {
+      if (!v || (depth = (depth || 0) + 1) > 6) return null;
+      if (v.t >= 0x1c && v.t <= 0x1f) return { c: argb(v.d) };
+      if (v.t !== 0x01) return null;
+      const id = v.d >>> 0;
+      if ((id >>> 24) === 0x01) return ANDROID_COLOURS[id] != null ? { c: argb(ANDROID_COLOURS[id]) } : null;
+      if (kept.has(id)) return kept.get(id);
+      kept.set(id, null);
+      let r = null;
+      const e = entry(id), val = e && e.v;
+      if (val && val.t >= 0x1c && val.t <= 0x1f) r = { c: argb(val.d) };
+      else if (val && val.t === 0x01) r = await dres(val, depth);
+      else if (val && val.t === 0x03 && /\.(png|jpe?g|webp)$/i.test(val.s || "")) {
+        const img = {};
+        for (const lang of storyLangs) {
+          let best = null, bs = -1;
+          for (const t of mine) for (const x of t.entries.get(id) || []) {
+            if (langOf(x.cfg.lang) !== lang || !fits(x.cfg) || !x.v || x.v.t !== 0x03 || !/\.(png|jpe?g|webp)$/i.test(x.v.s || "")) continue;
+            const sc = (x.cfg.sw || x.cfg.wdp ? 1e6 : 0) + densScore(x.cfg.dens) * 100 + x.cfg.sdk;
+            if (sc > bs) { bs = sc; best = Object.assign({ pkg: t.pkg }, x); }
+          }
+          if (!best) continue;
+          const i = await image(best.pkg, best.v.s, best.cfg.dens);
+          if (i != null) img[lang] = i;
+        }
+        if (Object.keys(img).length) r = { img };
+      } else if (val && val.t === 0x03 && /\.xml$/i.test(val.s || "")) {
+        const x = await xmlOf(e.pkg, val.s);
+        if (x && x.tag === "selector") {
+          const sel = [];
+          for (const it of x.kids) {
+            const d = it.a[A.drawable] ? await dres(it.a[A.drawable], depth) : null;
+            if (d) sel.push({ p: !!(it.a[A.state_pressed] && it.a[A.state_pressed].d), s: !!(it.a[A.state_selected] && it.a[A.state_selected].d), d });
+          }
+          if (sel.length) r = { sel };
+        } else if (x && (x.tag === "bitmap" || x.tag === "nine-patch") && x.a[A.src]) r = await dres(x.a[A.src], depth);
+        else if (x && x.tag === "layer-list" && x.kids.length) { const it = x.kids[x.kids.length - 1]; r = it.a[A.drawable] ? await dres(it.a[A.drawable], depth) : null; }
+        else if (x && x.tag === "color" && x.a[A.color]) { const c = await colour(x.a[A.color]); if (c) r = { c }; }
+        else if (x) { const d = await drawableXml(x, depth); const p = picOf(d); if (p != null) r = { img: { "": p } }; else if (d && d.colour) r = { c: d.colour }; }
+      }
+      kept.set(id, r);
+      return r;
+    }
+    const ref = (n, k) => (n.a[k] && n.a[k].t === 0x01 ? n.a[k].d >>> 0 : null);
+    const strs = new Set(); // (strings the layouts name: kept in every language)
+    async function txt(v) {
+      if (!v) return null;
+      if (v.t === 0x01 && (entry(v.d) || {}).type === "string") { strs.add(v.d >>> 0); return { res: v.d >>> 0 }; }
+      const s = textOf(v);
+      return s != null ? { s } : null;
+    }
+    // a layout as a tree: {t: kind, id, w, h, lg, g, o, wt, m, p, vis, bg, src, tint, text, ts, tc, caps, ta, thumb, r (RelativeLayout rules), desc}
+    async function dtree(n) {
+      const t = is(n, "SeekBar") ? "seek" : is(n, "ImageView") || is(n, "ImageButton") ? "image" : is(n, "Button") ? "button" : is(n, "TextView") ? "text"
+        : is(n, "LinearLayout") ? "linear" : is(n, "RelativeLayout") ? "rel" : is(n, "ScrollView") ? "scroll" : n.kids.length ? "frame" : "view";
+      const v = { t };
+      const id = idOf(n);
+      if (id != null) v.id = id;
+      v.w = n.a[A.layout_width] ? dim(n.a[A.layout_width]) : -2;
+      v.h = n.a[A.layout_height] ? dim(n.a[A.layout_height]) : -2;
+      for (const [k, a] of [["lg", A.layout_gravity], ["g", A.gravity], ["o", A.orientation], ["vis", A.visibility], ["st", A.scaleType], ["ta", A.textAlignment]]) if (n.a[a]) v[k] = int(n.a[a]);
+      if (n.a[A.layout_weight]) v.wt = float(n.a[A.layout_weight]) || 0;
+      if (n.a[A.textAllCaps]) v.caps = !!n.a[A.textAllCaps].d;
+      const desc = textOf(n.a[A.contentDescription]);
+      if (desc) v.desc = desc;
+      v.m = marginOf(n).map((x) => x || 0); v.p = paddingOf(n);
+      const r = {};
+      for (const [k, a] of [["below", A.layout_below], ["above", A.layout_above], ["aL", A.layout_alignLeft], ["aT", A.layout_alignTop], ["aR", A.layout_alignRight], ["aB", A.layout_alignBottom]]) { const x = ref(n, a); if (x != null) r[k] = x; }
+      for (const [k, a] of [["pL", A.layout_alignParentLeft], ["pT", A.layout_alignParentTop], ["pR", A.layout_alignParentRight], ["pB", A.layout_alignParentBottom], ["pS", A.layout_alignParentStart], ["pE", A.layout_alignParentEnd],
+        ["cH", A.layout_centerHorizontal], ["cV", A.layout_centerVertical], ["cP", A.layout_centerInParent]]) if (flag(n, a)) r[k] = 1;
+      if (Object.keys(r).length) v.r = r;
+      if (n.a[A.background]) v.bg = await dres(n.a[A.background]);
+      if (n.a[A.src]) v.src = await dres(n.a[A.src]);
+      if (n.a[A.tint]) v.tint = await colour(n.a[A.tint]);
+      if (n.a[A.thumb]) v.thumb = await dres(n.a[A.thumb]);
+      if (t === "text" || t === "button") {
+        const s = await txt(n.a[A.text]);
+        if (s) v.text = s;
+        if (n.a[A.textSize]) v.ts = dim(n.a[A.textSize]);
+        if (n.a[A.textColor]) v.tc = await colour(n.a[A.textColor]);
+      }
+      if (n.kids.length) { v.kids = []; for (const k of n.kids) v.kids.push(await dtree(k)); }
+      return v;
+    }
+    for (const id of consts) {
+      const e = entry(id), ty = e && e.type;
+      if (ty === "layout") { const x = await layout(id); if (x) out.layouts[id] = await dtree(styled(x)); }
+      else if (ty === "drawable" || ty === "mipmap") { const d = await dres({ t: 0x01, d: id }); if (d) out.pics[id] = d; }
+      else if (ty === "string") strs.add(id);
+      else if (ty === "color") { const c = await colour({ t: 0x01, d: id }); if (c) out.col[id] = c; }
+      else if (ty === "raw" && e.name) out.raw[id] = e.name;
+      else if (ty === "style" && e.bag) { // a dialog's style: its own window attributes and its parents' in the app
+        const st = {};
+        for (let sid = id, k = 0; sid && (sid >>> 24) === 0x7f && k < 12; k++) {
+          const x = entry(sid);
+          if (!x || !x.bag) break;
+          for (const it of x.bag.items) {
+            const key = { [A.windowBackground]: "bg", [A.windowIsFloating]: "float", [A.windowFullscreen]: "full", [A.windowAnimationStyle]: "anim", [A.backgroundDimEnabled]: "dim" }[it.attr];
+            if (!key || key in st) continue;
+            if (key === "bg") { const d = await dres(it.v.t === 0x01 ? it.v : Object.assign({}, it.v)); st.bg = d && d.c ? d.c : d ? "img" : null; }
+            else st[key] = it.v.t === 0x12 ? !!it.v.d : it.v.t === 0x01 ? it.v.d >>> 0 : it.v.d;
+          }
+          sid = x.bag.parent;
+        }
+        out.styles[id] = st;
+      }
+    }
+    if (how.panel) out.panel = await dtree(styled(how.panel));
+    // the strings, in each language the package has them
+    for (const id of strs) {
+      const s = {};
+      for (const t of mine) for (const x of t.entries.get(id) || []) if (x.v && x.v.t === 0x03 && x.v.s != null && !(langOf(x.cfg.lang) in s)) s[langOf(x.cfg.lang)] = x.v.s;
+      if (Object.keys(s).length) out.str[id] = s;
+    }
+    // the sound the code plays: the call that most often takes a sound (a raw resource) as it is given
+    const plays = new Map();
+    for (const c in code) for (const k in code[c]) {
+      const L = code[c][k].list, kr = {};
+      for (const o of L) {
+        if (o.op >= 0x12 && o.op <= 0x15) kr[o.a] = o.l >>> 0;
+        else if (o.r) { if (o.r.some((x) => out.raw[kr[x]] != null)) { const key = o.ref.cls + "." + o.ref.name; plays.set(key, (plays.get(key) || 0) + 1); } }
+        else if (o.w) delete kr[o.w[0]];
+        else if (o.a != null && !(o.op >= 0x32 && o.op <= 0x3d) && !(o.op >= 0x4b && o.op <= 0x51) && !(o.op >= 0x59 && o.op <= 0x5f) && !(o.op >= 0x67 && o.op <= 0x6d) && !(o.op >= 0x0e && o.op <= 0x11) && o.op !== 0x27 && o.op !== 0x2b && o.op !== 0x2c) delete kr[o.a];
+      }
+    }
+    out.sfx = [...plays].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || null;
+    return out;
+  }
+  // (the menu: the frame's button that opens a dialog, else the grip)
+  const mc = (skin.corners || []).find((c) => c.menu && (c.setOpen || c.hand));
+  let setp = null;
+  try {
+    if (mc) setp = await settingsOf(mc.setOpen ? { cls: mc.setOpen[0], handler: mc.setOpen[1] } : { handler: mc.hand, layout: screenId });
+    else if (skin.menu && menuNode && screenId != null) setp = await settingsOf({ layout: screenId, panel: menuNode });
+  } catch (e) { setp = null; }
+  for (const c of skin.corners || []) { delete c.setOpen; delete c.hand; }
+  if (setp && (setp.open || setp.panel)) skin.settings = setp;
   return skin.text || skin.choice ? { skin, images } : null;
 }
 
@@ -4106,6 +4340,8 @@ function skNine(e, up, down) {
 function applySkin() {
   SK = G.app && G.app.skin && (G.app.skin.v === 1 || G.app.skin.v === 2) && G.app.skin.imgs && (G.twee ? !G.app.skin.cell : G.app.skin.cell) ? G.app.skin : null;
   G.skLocked = false;
+  skdCloseAll();
+  skdLoad();
   document.body.classList.toggle("skin", !!SK);
   skNineReset();
   if (skScreenEl && history.state && history.state.skScreen) try { history.back(); } catch (e) { /* no history here */ }
@@ -4117,7 +4353,7 @@ function applySkin() {
   $("#chat").style.marginBottom = "";
   const sheet = $("#skinCss");
   sheet.textContent = "";
-  if (!SK) return;
+  if (!SK) { skdOwn(); return; }
   const R = [], phone = $(".phone");
   // a class per picture: drawn over the box (.ski-N), and drawn while pressed (.skp-N)
   SK.imgs.forEach((im, i) => {
@@ -4184,7 +4420,9 @@ function applySkin() {
       ic.style.cssText = "width: " + dpx(SK.imgs[M.icon].w) + "; height: " + dpx(SK.imgs[M.icon].h) + ";";
       b.appendChild(ic);
     }
-    b.addEventListener("click", openMenu);
+    // (the app's settings, when read: the grip's panel, or the dialog the button opens; else the player's menu)
+    b.addEventListener("click", () => { if (!(SKD.set && (SKD.set.panel ? skdGripTap() : skdOpen()))) openMenu(); });
+    if (SKD.set) skdHold(b, openMenu);
     box.appendChild(b);
     phone.appendChild(box);
   }
@@ -4202,7 +4440,8 @@ function applySkin() {
     const scr = c.screen != null && SK.screens ? SK.screens[c.screen] : null;
     if (opens) {
       b.setAttribute("aria-label", "Menu"); b.title = "Menu"; b.style.cursor = "pointer";
-      b.addEventListener("click", () => { playSfx("tap"); openMenu(); });
+      b.addEventListener("click", () => { if (SKD.set && skdOpen()) return; playSfx("tap"); openMenu(); });
+      if (SKD.set) skdHold(b, openMenu);
       corner = true;
     } else if (scr && scr.layout) { // (one that opens a screen of the app's own: skScreenOpen)
       b.setAttribute("aria-label", c.desc || "Open"); b.title = c.desc || ""; b.style.cursor = "pointer";
@@ -4224,10 +4463,12 @@ function applySkin() {
   if (!(M && skImg(M.btn)) && !corner) {
     const g = $("#menuBtn").cloneNode(true);
     g.id = ""; g.className = "iconbtn sk-gear";
-    g.addEventListener("click", openMenu);
+    g.addEventListener("click", () => { if (!(SKD.set && skdOpen())) openMenu(); });
+    if (SKD.set) skdHold(g, openMenu);
     phone.appendChild(g);
   }
   sizeSkin();
+  skdOwn();
   if (document.fonts) document.fonts.ready.then(() => { if (SK) sizeSkin(); });
 }
 // A look of the second kind: rows stack from the top; the panels (their margins, padding, and at least
@@ -4299,7 +4540,10 @@ function sizeSkin() {
   // the text size: the strings' phone size, as the app sets it in its code, else the layout's
   const keys = Object.keys(G.strings || {}).filter((k) => /font_size$/i.test(k) && isFinite(parseFloat(G.strings[k])));
   const k = keys.find((x) => /phone/i.test(x)) || keys.sort((a, b) => parseFloat(G.strings[a]) - parseFloat(G.strings[b]))[0];
-  const size = k ? parseFloat(G.strings[k]) : (SK.text && SK.text.size) || 14;
+  G.skBaseFs = k ? parseFloat(G.strings[k]) : (SK.text && SK.text.size) || 14;
+  // (the size chosen in the app's settings, if one was: skdSetVal)
+  // (taken as sp only if it reads as a text size, 6 to 48 sp: a code storing something else keeps the base size)
+  const fs = prefs.fs && prefs.fs[G.gameId], size = fs >= 6 && fs <= 48 ? fs : G.skBaseFs;
   r.setProperty("--sk-fs", String(size));
   // Android spaces a text's lines by the font's ascent and descent alone (no line gap): the height
   // of an inline box of the font, as a line height
@@ -4617,8 +4861,1111 @@ function skScreenClose(now) {
   const from = box._from;
   if (from && from.isConnected && !now) try { from.focus(); } catch (e) { /* not focusable */ }
 }
-window.addEventListener("popstate", () => { if (skScreenEl) { playSfx("tap"); skScreenClose(); } });
+window.addEventListener("popstate", () => { if (skScreenEl && !SKD.skipPop) { playSfx("tap"); skScreenClose(); } });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && skScreenEl) { e.stopPropagation(); skScreenBack(); } }, true);
+/* The app's own settings (readSkin: settingsOf), behind the menu button or the grip, drawn from the
+   app's layouts and run from its own code: a small interpreter of the kept methods (skdExec), on one
+   way through each (a value not known reads as Java's default: 0, false or null), with the calls into
+   Android, Java and the app's other code modelled by their names and shapes:
+   - views: findViewById (and a view binding's own lookup) on an inflated layout, and what the code sets
+     on them (text, a string resource, text size, typeface, colour, background, picture, visibility,
+     selected, tag, progress, listeners); getTop and getHeight as drawn, animate().translationY;
+   - dialogs: a Dialog with the layout set as its content, its style, setCanceledOnTouchOutside, its
+     window's background and size, show, dismiss; a dialog class of the app's (one with onCreateDialog)
+     shown with show; Intent and startActivity (a link);
+   - Java's strings, boxes, StringBuilder, maps, lists, Pair's fields, Color, Typeface.createFromAsset;
+   - a call taking one string that is a key of the story's strings, returning a string: that string; a
+     call taking one "$name" string: the story's variable;
+   - the app's other code, by what it takes and returns: a call returning a boolean or a number reads a
+     setting, named by the call's name without its get/set/read/write/load/save prefix and the strings it
+     is given (the matching call that is given a value writes it); a call given a language the story has,
+     or a speed's name, changes it; the sound call (readSkin: the call most often given a sound) plays it.
+   What each setting means is read from the rows' listeners when it first opens (skdRoles). */
+const SKD = { set: null, act: null, store: {}, statics: {}, dlgs: [], roles: {}, done: false, panel: null, gen: 0, idx: new WeakMap(), hist: false, skipPop: 0 };
+const skdIsObj = (v) => v !== null && typeof v === "object";
+const skdTypes = (proto) => (proto.slice(1, proto.indexOf(")")).match(/\[*(?:L[^;]*;|.)/g) || []);
+const skdRes = (v) => (typeof v === "number" && (v >>> 24) === 0x7f ? v >>> 0 : null);
+function skdKey(name, A) {
+  return name.replace(/^(get|set|read|write|is|has|load|save|put)(?=[A-Z])/, "") + "|" + A.filter((v) => typeof v === "string").join("|");
+}
+// a string resource in the story's language (else the package's default)
+function skdStr(id) {
+  const s = SKD.set && SKD.set.str[id];
+  if (!s) return undefined;
+  const k = [G.lang, LANG_ALIAS[G.lang], ""].find((l) => l != null && s[l] != null);
+  return k != null ? s[k] : s[Object.keys(s)[0]];
+}
+// a key of the story's strings, else (as the app reads its phone size) the phone one of those ending in it
+function skdLookUp(k) {
+  if (G.strings && Object.prototype.hasOwnProperty.call(G.strings, k)) return G.strings[k];
+  const ks = Object.keys(G.strings || {}).filter((x) => x.length > k.length && x.endsWith("_" + k));
+  const p = ks.find((x) => /phone/i.test(x)) || ks[0];
+  return p ? G.strings[p] : undefined;
+}
+const skdLang = (s) => (typeof s === "string" && /^[a-z]{2,3}$/.test(s) ? s : null);
+const skdHasLang = (c) => G.langs.includes(c) || G.langs.some((l) => (LANG_ALIAS[l] || l) === (LANG_ALIAS[c] || c));
+const skdLangOf = (c) => (G.langs.includes(c) ? c : G.langs.find((l) => (LANG_ALIAS[l] || l) === (LANG_ALIAS[c] || c)));
+function skdSpeedOf(s) { return typeof s === "string" ? speedNames().find((x) => x.toLowerCase() === s.toLowerCase()) || null : null; }
+function skdFast() { const sp = speedNames(); let cur = null; try { cur = E.getGameSpeed(); } catch (e) { cur = null; } return sp.length > 1 && cur != null && cur !== sp[0]; }
+function skdSize() { const v = prefs.fs && prefs.fs[G.gameId]; return v != null ? v : G.skBaseFs || 14; }
+// a setting's value: the player's own, for the settings the rows show to be music, sound, fast, the
+// text size and whether the story has reached an ending; else the one the code wrote (kept per game)
+function skdGet(ctx, key) {
+  if (ctx.over && key in ctx.over) return ctx.over[key];
+  const role = SKD.roles[key];
+  if (role === "music") return prefs.music ? 1 : 0;
+  if (role === "sound") return prefs.sound ? 1 : 0;
+  if (role === "fast") return skdFast() ? 1 : 0;
+  if (role === "ended") return skOpen() ? 1 : 0;
+  if (role === "size") return skdSize();
+  return SKD.store[key] != null ? SKD.store[key] : 0;
+}
+function skdSetVal(ctx, key, v) {
+  ctx.sets.push({ key, v });
+  if (ctx.dry) { ctx.over[key] = v; return; }
+  const role = SKD.roles[key];
+  if (role === "music") { if (!!v !== prefs.music) toggleMusic(); }
+  else if (role === "sound") { prefs.sound = !!v; savePrefs(); }
+  else if (role === "fast") { const sp = speedNames(); if (sp.length > 1 && !!v !== skdFast()) setSpeed(v ? sp[1] : sp[0]); }
+  else if (role === "size") { prefs.fs = prefs.fs || {}; prefs.fs[G.gameId] = v; savePrefs(); sizeSkin(); }
+  else { SKD.store[key] = v; lsSet("dlg:" + G.gameId, JSON.stringify(SKD.store)); }
+}
+function skdCtx(o) { return Object.assign({ dry: false, fx: [], sets: [], reads: [], over: {}, fov: new Map(), vo: new Map(), audioCalls: [], steps: 0, depth: 0, calls: null, audio: 0, unknown: 0 }, o || {}); }
+// an object's fields (in a dry run, what it writes to objects made before it is kept apart)
+function skdF(ctx, o) {
+  if (!ctx.dry || o.ctx === ctx) return o.f;
+  if (!ctx.fov.has(o)) ctx.fov.set(o, Object.create(o.f));
+  return ctx.fov.get(o);
+}
+function skdView(root, id) { return { k: "view", id: id >>> 0, root }; }
+function skdProps(ctx, v) {
+  if (!v || v.k !== "view" || !v.root) return null;
+  if (ctx.dry && v.root.ctx !== ctx) { // (a dry run leaves what is drawn alone: what it sets is kept apart)
+    if (!ctx.vo.has(v.root)) ctx.vo.set(v.root, {});
+    const o = ctx.vo.get(v.root);
+    return (o[v.id] = o[v.id] || Object.assign({}, v.root.views[v.id]));
+  }
+  return (v.root.views[v.id] = v.root.views[v.id] || {});
+}
+function skdRoot(lid, ctx) { return { k: "root", lid, views: {}, lis: {}, seek: {}, ctx }; }
+const skdRootOf = (v) => (v && v.k === "root" ? v : v && v.k === "view" ? v.root : v && v.k === "dlg" ? v.root : null);
+
+function skdExec(ctx, cls, mk, args) {
+  const m = SKD.set.code[cls] && SKD.set.code[cls][mk];
+  if (!m || ctx.depth > 14) return undefined;
+  ctx.depth++;
+  try { return skdFrame(ctx, m, mk, args); } finally { ctx.depth--; }
+}
+// the class (the object's own, else one it extends among those kept) defining a method
+function skdImpl(cls, mk) {
+  for (let c = cls, k = 0; c && k < 8; c = SKD.set.sup[c], k++) if (SKD.set.code[c] && SKD.set.code[c][mk]) return c;
+  return null;
+}
+function skdFrame(ctx, m, mk, args) {
+  let idx = SKD.idx.get(m);
+  if (!idx) { idx = new Map(m.list.map((o, i) => [o.at, i])); SKD.idx.set(m, idx); }
+  const r = new Array(m.regs).fill(undefined), raw = new Set(), sweep = ctx.sweep && ctx.depth === 1;
+  const pt = skdTypes(mk), off = args.length - pt.length;
+  let p = m.regs - m.ins;
+  args.forEach((v, i) => { r[p++] = v; if (i >= off && (pt[i - off] === "J" || pt[i - off] === "D")) p++; });
+  const set = (a, v, isRaw) => { r[a] = v; if (isRaw) raw.add(a); else raw.delete(a); };
+  const fl = (a) => (raw.has(a) && typeof r[a] === "number" ? new Float32Array(new Int32Array([r[a]]).buffer)[0] : r[a]);
+  const n0 = (v) => (v === undefined || v === null ? 0 : v);
+  const eq = (x, y) => (skdIsObj(x) || skdIsObj(y) || typeof x === "string" || typeof y === "string" ? n0(x) === n0(y) : (+n0(x) || 0) === (+n0(y) || 0));
+  let pc = 0, last;
+  for (;;) {
+    if (++ctx.steps > 300000) throw new Error("too long");
+    const o = m.list[pc++];
+    if (!o) return undefined;
+    const op = o.op, res = last;
+    last = undefined;
+    const go = (t) => { if (!sweep) pc = idx.get(t); };
+    if (op === 0x00 || op === 0x1f || op === 0x1d || op === 0x1e) continue;
+    if ([0x01, 0x02, 0x03, 0x07, 0x08, 0x09].includes(op)) set(o.a, r[o.b], raw.has(o.b));
+    else if (op >= 0x04 && op <= 0x06) { r[o.a] = r[o.b]; r[o.a + 1] = r[o.b + 1]; }
+    else if (op >= 0x0a && op <= 0x0c) set(o.a, res);
+    else if (op === 0x0d) set(o.a, undefined);
+    else if (op >= 0x0e && op <= 0x11) { if (!sweep) return op === 0x0e ? undefined : r[o.a]; }
+    else if (op >= 0x12 && op <= 0x15) set(o.a, o.l, true);
+    else if (op >= 0x16 && op <= 0x19) { r[o.a] = op === 0x16 || op === 0x17 ? o.l : undefined; r[o.a + 1] = undefined; raw.delete(o.a); }
+    else if (op === 0x1a || op === 0x1b) set(o.a, o.ref);
+    else if (op === 0x1c) set(o.a, { k: "cls", name: o.ref });
+    else if (op === 0x20) set(o.a, undefined);
+    else if (op === 0x21) { const a = r[o.b]; set(o.a, a && a.k === "arr" ? a.items.length : undefined); }
+    else if (op === 0x22) set(o.a, skdNew(ctx, o.ref));
+    else if (op === 0x23) { const n = r[o.b]; set(o.a, { k: "arr", items: new Array(typeof n === "number" && n >= 0 && n < 1e4 ? n : 0).fill(undefined), ctx }); }
+    else if (op === 0x27) { if (!sweep) return undefined; }
+    else if (op >= 0x28 && op <= 0x2a) go(o.t);
+    else if (op === 0x2b || op === 0x2c) { const v = n0(r[o.a]); const c = (o.sw || []).find((x) => x[0] === v); if (c) go(c[1]); }
+    else if (op >= 0x2d && op <= 0x31) {
+      const x = op >= 0x2d && op <= 0x30 ? fl(o.b) : r[o.b], y = op >= 0x2d && op <= 0x30 ? fl(o.c) : r[o.c];
+      const a = +n0(x) || 0, b = +n0(y) || 0;
+      set(o.a, a < b ? -1 : a > b ? 1 : 0);
+    } else if (op >= 0x32 && op <= 0x3d) {
+      const x = r[o.a], y = op <= 0x37 ? r[o.b] : 0, k = (op - 0x32) % 6;
+      let t;
+      if (k < 2) t = eq(x, y) === (k === 0);
+      else { const a = +n0(x) || 0, b = +n0(y) || 0; t = [a < b, a >= b, a > b, a <= b][k - 2]; }
+      if (t) go(o.t);
+    } else if (op >= 0x44 && op <= 0x4a) { const a = r[o.b], i = r[o.c]; set(o.a, a && a.k === "arr" && typeof i === "number" ? a.items[i] : undefined); }
+    else if (op >= 0x4b && op <= 0x51) { const a = r[o.b], i = r[o.c]; if (a && a.k === "arr" && typeof i === "number" && (!ctx.dry || a.ctx === ctx)) a.items[i] = r[o.a]; }
+    else if (op >= 0x52 && op <= 0x58) set(o.a, skdGetField(ctx, r[o.b], o.ref));
+    else if (op >= 0x59 && op <= 0x5f) { const ob = r[o.b]; if (ob && ob.k === "obj") skdF(ctx, ob)[o.ref.slice(o.ref.lastIndexOf(".") + 1)] = r[o.a]; }
+    else if (op >= 0x60 && op <= 0x66) { const st = ctx.dry ? ctx.over : null; set(o.a, st && ("S:" + o.ref) in st ? st["S:" + o.ref] : o.ref in SKD.statics ? SKD.statics[o.ref] : undefined); }
+    else if (op >= 0x67 && op <= 0x6d) { if (ctx.dry) ctx.over["S:" + o.ref] = r[o.a]; else SKD.statics[o.ref] = r[o.a]; }
+    else if ((op >= 0x6e && op <= 0x72) || (op >= 0x74 && op <= 0x78)) {
+      const st = op === 0x71 || op === 0x77, ts = skdTypes(o.ref.proto), vals = [];
+      let k = 0;
+      if (!st) vals.push(r[o.r[k++]]);
+      for (const t of ts) { vals.push(t === "F" ? fl(o.r[k]) : r[o.r[k]]); k += t === "J" || t === "D" ? 2 : 1; }
+      last = skdInvoke(ctx, o.ref, vals, st, sweep, op === 0x6e || op === 0x72 || op === 0x74 || op === 0x78);
+    } else if (op >= 0x7b && op <= 0x8f) {
+      const v = op >= 0x87 && op <= 0x89 ? fl(o.b) : r[o.b];
+      let out;
+      if (typeof v === "number") {
+        if (op === 0x7b || op === 0x7d || op === 0x7f || op === 0x80) out = -v;
+        else if (op === 0x7c || op === 0x7e) out = ~v;
+        else if ([0x84, 0x87, 0x8a, 0x8d, 0x8e, 0x8f].includes(op)) out = Math.trunc(v) | 0;
+        else out = v;
+      }
+      set(o.a, out);
+      if ([0x81, 0x83, 0x86, 0x88, 0x89, 0x8b].includes(op)) r[o.a + 1] = undefined;
+    } else if ((op >= 0x90 && op <= 0xcf) || (op >= 0xd0 && op <= 0xe2)) {
+      let kind, x, y, grp = 0;
+      if (op >= 0xd0) { kind = op >= 0xd8 ? op - 0xd8 : op - 0xd0; x = r[o.b]; y = o.l; if (kind === 1) { x = o.l; y = r[o.b]; kind = 1; } }
+      else {
+        const two = op >= 0xb0, base = two ? op - 0xb0 : op - 0x90;
+        [grp, kind] = base < 11 ? [0, base] : base < 22 ? [1, base - 11] : base < 27 ? [2, base - 22] : [3, base - 27];
+        const f = grp >= 2;
+        if (two) { x = f ? fl(o.a) : r[o.a]; y = f ? fl(o.b) : r[o.b]; } else { x = f ? fl(o.b) : r[o.b]; y = f ? fl(o.c) : r[o.c]; }
+      }
+      let out;
+      if (typeof x === "number" && typeof y === "number" && !((kind === 3 || kind === 4) && y === 0 && grp < 2)) {
+        out = [x + y, x - y, x * y, x / y, x % y, x & y, x | y, x ^ y, x << y, x >> y, x >>> y][kind];
+        if (grp === 0) out = (kind === 3 ? Math.trunc(x / y) : out) | 0;
+        else if (grp === 1 && kind === 3) out = Math.trunc(out);
+        else if (grp === 2) out = Math.fround(out);
+      }
+      set(o.a, out);
+      if (grp === 1 || grp === 3) r[o.a + 1] = undefined;
+    } else if (o.w) { r[o.w[0]] = undefined; if (o.w[1]) r[o.w[0] + 1] = undefined; }
+  }
+}
+function skdGetField(ctx, ob, ref) {
+  const fk = ref.slice(ref.lastIndexOf(".") + 1), type = fk.slice(fk.indexOf(":") + 1);
+  if (ob && ob.k === "obj") { const f = skdF(ctx, ob); if (f[fk] !== undefined) return f[fk]; }
+  if (ob && ob.k === "chap") return /^first:/.test(fk) ? { k: "chapLabel", i: ob.i } : ob;
+  return /^[L[]/.test(type) ? { k: "opq", cls: type } : undefined;
+}
+function skdNew(ctx, t) {
+  if (/StringBuilder;$/.test(t)) return { k: "sb", parts: [] };
+  if (/Map;$/.test(t)) return { k: "map", m: new Map(), ctx };
+  if (/List;$/.test(t)) return { k: "arr", items: [], ctx };
+  if (/^Landroid\/.*Dialog;$/.test(t)) return { k: "dlg", style: null, root: null, ctx, cancelOut: null, id: ++SKD.gen };
+  if (SKD.set.code[t]) return { k: "obj", cls: t, f: {}, ctx };
+  return { k: "opq", cls: t, ctx };
+}
+// the story's rewind points, as the app's code gets them in the rewind row's chain
+const skdChaps = () => ({ k: "arr", items: chapterOptions().map((c, i) => ({ k: "chap", i })) });
+function skdInvoke(ctx, ref, vals, st, sweep, virt) {
+  const n = ref.name, c = ref.cls, mk = n + ref.proto, self = st ? undefined : vals[0], A = st ? vals : vals.slice(1);
+  const ret = ref.proto.slice(ref.proto.indexOf(")") + 1);
+  // the app's own code (a virtual call by the object's class, a direct or super one by the class named)
+  const own = (virt && self && self.k === "obj" ? skdImpl(self.cls, mk) : null) || skdImpl(c, mk);
+  if (own) {
+    if (sweep && n !== "<init>") { if (ctx.calls) ctx.calls.push({ cls: own, mk, vals }); return undefined; }
+    if (ctx.after && ctx.depth <= ctx.after.depth) ctx.after.calls.push({ cls: own, mk, vals });
+    return skdExec(ctx, own, mk, vals);
+  }
+  // the sound the code plays
+  if (SKD.set.sfx === c + "." + n) {
+    const id = A.map(skdRes).find((x) => x != null && SKD.set.raw[x]);
+    if (id != null) ctx.fx.push({ sound: SKD.set.raw[id] });
+    return undefined;
+  }
+  const str = typeof self === "string";
+  // Java's own
+  if (str) {
+    if (n === "equals" || n === "equalsIgnoreCase") return typeof A[0] === "string" ? +(n === "equals" ? self === A[0] : self.toLowerCase() === A[0].toLowerCase()) : 0;
+    if (n === "toUpperCase") return self.toUpperCase();
+    if (n === "toLowerCase") return self.toLowerCase();
+    if (n === "trim") return self.trim();
+    if (n === "length") return self.length;
+    if (n === "isEmpty") return +!self.length;
+    if (n === "hashCode") return javaHash(self);
+    if (n === "concat") return typeof A[0] === "string" ? self + A[0] : undefined;
+    if (n === "contains" || n === "startsWith" || n === "endsWith") return typeof A[0] === "string" ? +self[n === "contains" ? "includes" : n](A[0]) : 0;
+    if (n === "toString") return self;
+  }
+  if (self && self.k === "ostr" && (n === "equals" || n === "equalsIgnoreCase")) { // (an opaque string compared with a speed's name: the speed now)
+    const sp = skdSpeedOf(A[0]);
+    if (sp) { let cur = null; try { cur = E.getGameSpeed(); } catch (e) { cur = null; } return +(cur != null && String(cur).toLowerCase() === sp.toLowerCase()); }
+    return 0;
+  }
+  if (/^Ljava\/lang\/(Boolean|Integer|Float|Long|Double|Short|Byte|Character);$/.test(c)) {
+    if (n === "valueOf" && st) return typeof A[0] === "string" ? (isNaN(+A[0]) ? undefined : +A[0]) : A[0];
+    if (/^(parseInt|parseLong)$/.test(n)) { const v = parseInt(A[0], 10); return isNaN(v) ? undefined : v; }
+    if (/^(parseFloat|parseDouble)$/.test(n)) { const v = parseFloat(A[0]); return isNaN(v) ? undefined : v; }
+    if (/Value$/.test(n)) return self && self.k === "chap" ? self : typeof self === "number" ? self : 0;
+    if (n === "toString") return self == null ? (A[0] != null ? String(A[0]) : undefined) : String(self);
+  }
+  if (c === "Ljava/lang/String;" && n === "valueOf" && st) return A[0] == null ? "null" : typeof A[0] === "string" || typeof A[0] === "number" ? String(A[0]) : undefined;
+  if (c === "Ljava/lang/Math;") { if (n === "abs" && typeof A[0] === "number") return Math.abs(A[0]); if ((n === "max" || n === "min") && A.every((x) => typeof x === "number")) return Math[n](...A); return undefined; }
+  if (c === "Ljava/lang/System;" && n === "currentTimeMillis") return Date.now();
+  if (self && self.k === "sb") {
+    if (n === "<init>" || n === "append") { if (A.length) self.parts.push(typeof A[0] === "string" ? A[0] : typeof A[0] === "number" ? String(A[0]) : A[0] === undefined ? undefined : A[0] && A[0].k === "chapLabel" ? undefined : "null"); return self; }
+    if (n === "toString") return self.parts.every((x) => x !== undefined) ? self.parts.join("") : undefined;
+    return undefined;
+  }
+  if (self && self.k === "map") {
+    const key = A[0], ok = typeof key === "string" || typeof key === "number", w = !ctx.dry || self.ctx === ctx;
+    if (n === "put") { const old = ok && self.m.has(key) ? self.m.get(key) : 0; if (ok && w) self.m.set(key, A[1]); return old; }
+    if (n === "get") return ok && self.m.has(key) ? self.m.get(key) : 0;
+    if (n === "remove") { const old = ok && self.m.has(key) ? self.m.get(key) : 0; if (ok && w) self.m.delete(key); return old; }
+    if (n === "containsKey") return +(ok && self.m.has(key));
+    if (n === "size") return self.m.size;
+    return undefined;
+  }
+  if (self && self.k === "arr") {
+    if (n === "add") { if (!ctx.dry || self.ctx === ctx) self.items.push(A[A.length - 1]); return 1; }
+    if (n === "get") return typeof A[0] === "number" ? self.items[A[0]] : undefined;
+    if (n === "size") return self.items.length;
+    if (n === "isEmpty") return +!self.items.length;
+    if (n === "iterator") return { k: "it", arr: self, i: 0 };
+    return undefined;
+  }
+  if (self && self.k === "it") { if (n === "hasNext") return +(self.i < self.arr.items.length); if (n === "next") return self.arr.items[self.i++]; return undefined; }
+  if (self && self.k === "chap" && n === "toString") return self;
+  if (c === "Landroid/graphics/Color;") {
+    if (n === "rgb" && A.length === 3 && A.every((x) => typeof x === "number")) return ((255 << 24) | ((A[0] & 255) << 16) | ((A[1] & 255) << 8) | (A[2] & 255)) | 0;
+    if (n === "argb" && A.length === 4 && A.every((x) => typeof x === "number")) return (((A[0] & 255) << 24) | ((A[1] & 255) << 16) | ((A[2] & 255) << 8) | (A[3] & 255)) | 0;
+    if (n === "parseColor" && typeof A[0] === "string") { const o = parseColor(A[0]); return o ? ((Math.round((o.a == null ? 1 : o.a) * 255) << 24) | (o.r << 16) | (o.g << 8) | o.b) | 0 : undefined; }
+    return undefined;
+  }
+  if (c === "Landroid/graphics/Typeface;") {
+    if (n === "createFromAsset") { const p = A.find((x) => typeof x === "string"); return p ? { k: "font", path: p, style: 0 } : undefined; }
+    if (n === "create" && A[0] && A[0].k === "font") return Object.assign({}, A[0], { style: typeof A[1] === "number" ? A[1] : 0 });
+    return undefined;
+  }
+  if (c === "Landroid/net/Uri;" && n === "parse") return A[0];
+  if (/^Landroid\/util\/Log;$/.test(c)) return 0;
+  if (n === "<init>") { if (self && skdIsObj(self) && (!ctx.dry || self.ctx === ctx)) { self.args = A; if (self.k === "dlg" && typeof A[1] === "number") self.style = A[1] >>> 0; if (self.k === "sb" && typeof A[0] === "string") self.parts.push(A[0]); } return undefined; }
+  if (n === "startActivity" || n === "startActivityForResult") { const it = A[0], u = it && it.args && it.args.find((x) => typeof x === "string" && /^[a-z]+:/i.test(x)); ctx.fx.push({ link: u || null }); return undefined; }
+  if (n === "getString" && skdRes(A[0]) != null && SKD.set.str[skdRes(A[0])]) return skdStr(skdRes(A[0]));
+  if (n === "getColor" && A.map(skdRes).some((x) => x != null && SKD.set.col[x])) { const o = parseColor(SKD.set.col[A.map(skdRes).find((x) => x != null && SKD.set.col[x])]); return o ? ((Math.round((o.a == null ? 1 : o.a) * 255) << 24) | (o.r << 16) | (o.g << 8) | o.b) | 0 : undefined; }
+  // layouts and views
+  if (n === "inflate" && skdRes(A[0]) != null && SKD.set.layouts[skdRes(A[0])]) return skdRoot(skdRes(A[0]), ctx);
+  if (/^(findViewById|findChildViewById|requireViewById)$/.test(n)) {
+    const id = A.map(skdRes).find((x) => x != null), root = skdRootOf(self) || skdRootOf(A[0]) || (self && self === SKD.act ? SKD.panel : null);
+    return id != null && root ? skdView(root, id) : undefined;
+  }
+  if (self && self.k === "view") return skdViewCall(ctx, self, n, A);
+  if (self && self.k === "vto") { if (/^add(OnPreDraw|OnGlobalLayout)Listener$/.test(n) && A[0] && A[0].k === "obj") (ctx.pre = ctx.pre || []).push(A[0]); return undefined; }
+  if (self && self.k === "anim") {
+    if (n === "translationY" && typeof A[0] === "number") ctx.fx.push({ tr: A[0], view: self.view });
+    return self;
+  }
+  if (self && self.k === "dlg") return skdDlgCall(ctx, self, n, A);
+  if (self && self.k === "win") {
+    const d = self.dlg, w = !ctx.dry || d.ctx === ctx;
+    if (n === "setBackgroundDrawable" && w) d.winBg = A[0] && A[0].args && typeof A[0].args[0] === "number" ? A[0].args[0] : A[0] && A[0].k === "opq" ? "img" : null;
+    if (n === "setLayout" && w) d.full = A[0] === -1 && A[1] === -1;
+    return undefined;
+  }
+  if (self && self.k === "obj") { // (a method of Android's a class of the app's inherits)
+    if (n === "show" && SKD.set.code[self.cls] && skdImpl(self.cls, "onCreateDialog(Landroid/os/Bundle;)Landroid/app/Dialog;")) {
+      const d = skdExec(ctx, skdImpl(self.cls, "onCreateDialog(Landroid/os/Bundle;)Landroid/app/Dialog;"), "onCreateDialog(Landroid/os/Bundle;)Landroid/app/Dialog;", [self, undefined]);
+      if (d && d.k === "dlg") { d.frag = self; skdF(ctx, self)["\u0000dlg"] = d; ctx.fx.push({ show: d }); if (ctx.rewind) d.rewind = true; if (ctx.pick != null) d.pick = ctx.pick; }
+      return undefined;
+    }
+    const d = skdF(ctx, self)["\u0000dlg"];
+    if ((n === "dismiss" || n === "dismissAllowingStateLoss") && d) { ctx.fx.push({ dismiss: d }); return undefined; }
+    if (n === "getDialog") return d || undefined;
+    return /^[L[]/.test(ret) ? { k: "opq", cls: ret } : undefined; // (Android's, inherited)
+  }
+  // the story's variables and strings
+  if (A.length === 1 && typeof A[0] === "string" && /^\$\w+$/.test(A[0]) && ret !== "V") {
+    const pd = E && E.getPlayerData ? engineCall("reading the progress", () => E.getPlayerData()) : null, vars = pd && pd.vars, k = A[0].slice(1);
+    const v = vars && Object.prototype.hasOwnProperty.call(vars, k) ? vars[k] : undefined;
+    return v === undefined ? 0 : v === 0 || v === false || v === null ? "null" : String(v);
+  }
+  if (ret === "Ljava/lang/String;" && A.length === 1) {
+    if (typeof A[0] === "string") { const s = skdLookUp(A[0]); if (s !== undefined) return s; }
+    if (A[0] && A[0].k === "chapLabel") { const ch = chapterOptions()[A[0].i]; return ch ? ch.label : undefined; }
+    if (A[0] && A[0].k === "chap") { const ch = chapterOptions()[A[0].i]; return ch ? ch.label : undefined; }
+  }
+  if (/^L(android|androidx|java|javax|kotlin)\//.test(c)) return /^[L[]/.test(ret) ? { k: "opq", cls: ret } : undefined;
+  // the app's other code
+  if (ret === "V") {
+    const lang = A.map(skdLang).find((x) => x);
+    if (lang && A.length === 1) { ctx.fx.push({ lang }); if (!ctx.after) ctx.after = { depth: ctx.depth, calls: [] }; return undefined; }
+    const sp = A.length === 1 ? skdSpeedOf(A[0]) : null;
+    if (sp) { ctx.fx.push({ speed: sp }); if (!ctx.dry) setSpeed(sp); return undefined; }
+    if (ctx.pick != null && A.some((x) => typeof x === "number" || (x && x.k === "chap"))) { const ch = A.find((x) => x && x.k === "chap"); ctx.fx.push({ rewind: ch ? ch.i : ctx.pick }); return undefined; }
+    const num = [...A].reverse().find((x) => typeof x === "number");
+    if (SKD.set.sfx && c === SKD.set.sfx.slice(0, SKD.set.sfx.lastIndexOf("."))) { ctx.audio++; ctx.audioCalls.push(n); return undefined; }
+    if (/^(set|write|save|put)[A-Z]/.test(n) && num !== undefined) { skdSetVal(ctx, skdKey(n, A), num); return undefined; }
+    ctx.unknown++;
+    ctx.fx.push({ call: n });
+    return undefined;
+  }
+  if (["Z", "I", "F", "J", "S", "B", "D"].includes(ret)) {
+    if (ctx.rewind && ret === "I" && !A.length) return chapterOptions().length;
+    const ch = ctx.pick != null ? A.find((x) => x && x.k === "chap") : null; // (going back to a rewind point, saying whether it could)
+    if (ch) { ctx.fx.push({ rewind: ch.i }); return 1; }
+    const key = skdKey(n, A);
+    ctx.reads.push(key);
+    return skdGet(ctx, key);
+  }
+  if (ctx.rewind && (ret[0] === "[" || /List;$/.test(ret))) return skdChaps();
+  if (ret === "Ljava/lang/String;") return { k: "ostr", key: skdKey(n, A) };
+  return { k: "opq", cls: ret };
+}
+function skdViewCall(ctx, v, n, A) {
+  const P = skdProps(ctx, v), a = A[0];
+  const w = (k, x) => { if (P) P[k] = x; };
+  switch (n) {
+    case "setText": w("text", typeof a === "string" ? a : skdRes(a) != null ? skdStr(skdRes(a)) : a && a.k === "chapLabel" ? (chapterOptions()[a.i] || {}).label : undefined); return undefined;
+    case "setTextSize": { const s = A.length === 2 ? A[1] : a; if (typeof s === "number" && (A.length === 1 || A[0] === 1 || A[0] === 2)) w("ts", s); return undefined; }
+    case "setTypeface": if (a && a.k === "font") { w("font", a.path); w("bold", ((typeof A[1] === "number" ? A[1] : a.style) & 1) === 1); } return undefined;
+    case "setTextColor": if (typeof a === "number") w("tc", a); return undefined;
+    case "setBackgroundResource": w("bg", skdRes(a)); return undefined;
+    case "setBackgroundColor": if (typeof a === "number") w("bgc", a); return undefined;
+    case "setImageResource": w("img", skdRes(a)); return undefined;
+    case "setVisibility": if (typeof a === "number") w("vis", a); return undefined;
+    case "setSelected": w("sel", !!a); return undefined;
+    case "setEnabled": w("off", !a); return undefined;
+    case "setTag": w("tag", a); return undefined;
+    case "getTag": { const p = (ctx.vo.get(v.root) || {})[v.id] || v.root.views[v.id]; return p ? p.tag : undefined; }
+    case "setProgress": if (typeof a === "number") w("prog", a); return undefined;
+    case "getProgress": { const p = (ctx.vo.get(v.root) || {})[v.id] || v.root.views[v.id]; return p && p.prog != null ? p.prog : 0; }
+    case "setOnClickListener": if (!ctx.dry || v.root.ctx === ctx) v.root.lis[v.id] = a || null; return undefined;
+    case "setOnSeekBarChangeListener": if (!ctx.dry || v.root.ctx === ctx) v.root.seek[v.id] = a || null; return undefined;
+    case "animate": return { k: "anim", view: v };
+    case "setTranslationY": if (typeof a === "number") ctx.fx.push({ tr: a, view: v, now: true }); return undefined;
+    case "getHeight": case "getTop": case "getWidth": case "getLeft": case "getBottom": case "getMeasuredHeight": return skdMeasure(v, n);
+    case "getViewTreeObserver": return { k: "vto" };
+    case "getRoot": return v;
+  }
+  if (/^(addOnPreDrawListener|addOnGlobalLayoutListener)$/.test(n) && a && a.k === "obj") (ctx.pre = ctx.pre || []).push(a);
+  return undefined;
+}
+function skdDlgCall(ctx, d, n, A) {
+  const w = !ctx.dry || d.ctx === ctx;
+  switch (n) {
+    case "setContentView": if (w) { const r = skdRootOf(A[0]); if (r) d.root = r; } return undefined;
+    case "setCanceledOnTouchOutside": if (w) d.cancelOut = !!A[0]; return undefined;
+    case "setCancelable": if (w) d.cancelable = !!A[0]; return undefined;
+    case "getWindow": return { k: "win", dlg: d };
+    case "show": ctx.fx.push({ show: d }); if (ctx.rewind) d.rewind = true; if (ctx.pick != null) d.pick = ctx.pick; return undefined;
+    case "dismiss": case "cancel": ctx.fx.push({ dismiss: d }); return undefined;
+    case "setOnCancelListener": if (w) d.onCancel = A[0]; return undefined;
+    case "setOnDismissListener": if (w) d.onDismiss = A[0]; return undefined;
+    case "findViewById": return d.root && skdRes(A[0]) != null ? skdView(d.root, skdRes(A[0])) : undefined;
+  }
+  return undefined;
+}
+// a view's place or size as drawn, in dp (getTop: from its parent's top)
+function skdMeasure(v, n) {
+  const e = v.root && v.root.els && v.root.els[v.id];
+  if (!e || !e.isConnected) return undefined;
+  const dp = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dp")) || 1, r = e.getBoundingClientRect();
+  const p = e.parentElement ? e.parentElement.getBoundingClientRect() : { top: 0, left: 0 };
+  const x = { getHeight: r.height, getMeasuredHeight: r.height, getWidth: r.width, getTop: r.top - p.top, getLeft: r.left - p.left, getBottom: r.bottom - p.top }[n];
+  return Math.round(x / dp);
+}
+
+/* What the settings mean (on first opening, by dry runs of the code: nothing is drawn or changed):
+   - a row whose listener reads a setting and writes the other value toggles it; of those, the one that
+     also calls the object the sound call is made on (its music) is music, another with no dialog sound;
+   - the one whose chain changes the speed, or shows a confirmation whose yes writes its setting, is fast;
+   - the setting the slider's listener writes when let go is the story's text size;
+   - a setting the dialog reads that no row writes, that shows or hides views, is whether the story has
+     reached an ending; the rows it hides (other than fast) go back to a rewind point;
+   - a row (or a dialog's button) whose chain does none of this but calls the app's other code is one a
+     browser can't do: it is drawn as the app draws it and says so when tapped. */
+function skdRoles(D) {
+  const R = {}, root = D.root;
+  const lis = Object.entries(root.lis).filter(([, o]) => o && o.k === "obj");
+  const run = (o, mk, args, over, extra) => {
+    const ctx = skdCtx(Object.assign({ dry: true, over: Object.assign({}, over || {}) }, extra || {}));
+    try { const impl = skdImpl(o.cls, mk); if (impl) skdExec(ctx, impl, mk, [o, ...args]); } catch (e) { /* a way it can't run */ }
+    return ctx;
+  };
+  const click = (id, o, over, extra, r) => run(o, "onClick(Landroid/view/View;)V", [skdView(r || root, +id)], over, extra);
+  // a run's effects with those of the dialogs it shows (each choice of theirs, by its tag)
+  const deep = (ctx, depth) => {
+    const out = { fx: ctx.fx.slice(), sets: ctx.sets.slice(), unknown: ctx.unknown, audio: ctx.audio, ac: ctx.audioCalls.slice() };
+    if (depth > 2) return out;
+    for (const f of ctx.fx) {
+      if (!f.show || !f.show.root) continue;
+      for (const [id, o] of Object.entries(f.show.root.lis)) {
+        if (!o || o.k !== "obj") continue;
+        const p = f.show.root.views[id] || {};
+        if (p.vis === 8) continue;
+        const d = deep(click(id, o, ctx.over, { rewind: ctx.rewind, pick: ctx.rewind ? (p.tag != null ? p.tag : 0) : null }, f.show.root), depth + 1);
+        out.fx.push(...d.fx); out.sets.push(...d.sets); out.unknown += d.unknown; out.audio += d.audio; out.ac.push(...d.ac);
+      }
+    }
+    return out;
+  };
+  const rows = {};
+  for (const [id, o] of lis) {
+    const a = click(id, o), k = a.reads[0];
+    const b = k != null ? click(id, o, { [k]: 1 }) : null;
+    rows[id] = { a: deep(a, 1), b: b ? deep(b, 1) : null, key: k, shows: a.fx.some((f) => f.show) };
+  }
+  // (rows shown: of a dialog, as its opening leaves them; of the grip's panel, as onCreate does)
+  const shown = (id) => { const path = skdPath(D.tree, +id); return !!path && path.every((v) => { const P = (v.id != null && root.views[v.id]) || {}; return (P.vis != null ? P.vis : [0, 4, 8][v.vis || 0]) !== 8; }); };
+  const togAll = Object.entries(rows).filter(([, x]) => x.key != null && [x.a, x.b].some((y) => y && y.sets.some((s) => s.key === x.key))), toggles = togAll.filter(([id]) => shown(id));
+  const keysOf = (x) => [...new Set([x.a, x.b].filter((y) => y).flatMap((y) => y.sets.map((s) => s.key)))];
+  const speedRow = Object.entries(rows).find(([, x]) => [x.a, x.b].some((y) => y && y.fx.some((f) => f.speed)))
+    || togAll.find(([, x]) => x.shows);
+  if (speedRow) { for (const k of keysOf(speedRow[1])) R[k] = "fast"; if (speedRow[1].key != null) R[speedRow[1].key] = "fast"; }
+  // (music: the toggle calling the sound's object by a name of music, else the first calling it at all)
+  const rest = toggles.filter(([id]) => !speedRow || id !== speedRow[0]);
+  const music = rest.find(([, x]) => [x.a, x.b].some((y) => y && y.ac.some((n) => /music|bgm/i.test(n)))) || rest.find(([, x]) => /music/i.test(x.key))
+    || rest.find(([, x]) => [x.a, x.b].some((y) => y && y.audio > 0));
+  if (music) R[music[1].key] = "music";
+  const sound = toggles.find(([id, x]) => (!music || id !== music[0]) && (!speedRow || id !== speedRow[0]) && !x.shows);
+  if (sound) R[sound[1].key] = "sound";
+  SKD.rowOf = { music: music && +music[0], sound: sound && +sound[0], fast: speedRow && +speedRow[0] };
+  // the slider: the setting its listener writes when let go
+  for (const [id, o] of Object.entries(root.seek)) {
+    if (!o || o.k !== "obj") continue;
+    const c = run(o, "onStopTrackingTouch(Landroid/widget/SeekBar;)V", [skdView(root, +id)]);
+    const s = c.sets[c.sets.length - 1];
+    if (s && typeof s.v === "number") R[s.key] = "size";
+  }
+  // the ending: a setting the dialog reads that no row writes and that shows or hides views
+  SKD.roles = R;
+  const open = (over) => { const c = skdCtx({ dry: true, over }); try { skdOpenRun(c); } catch (e) { /* */ } const d = c.fx.map((f) => f.show).filter((x) => x)[0]; return { c, root: d && d.root ? d.root : SKD.panel }; };
+  const vis = (o) => { const r = o.root; if (!r) return {}; const vs = Object.assign({}, r.views, o.c.vo.get(r) || {}); return Object.fromEntries(Object.entries(vs).map(([k, v]) => [k, v.vis])); };
+  const base = open({});
+  const v0 = vis(base), gated = new Set();
+  for (const k of new Set(base.c.reads)) {
+    if (R[k]) continue;
+    const v1 = vis(open({ [k]: 1 }));
+    const changed = Object.keys(v1).filter((id) => (v0[id] === 8) !== (v1[id] === 8));
+    if (changed.length) { R[k] = "ended"; for (const id of changed) gated.add(+id); }
+  }
+  SKD.roles = R;
+  // the rows those hide, but fast: rewind
+  const tree = D.tree || {};
+  const under = (v, inG, out) => { const g = inG || gated.has(v.id); if (g && v.id != null) out.add(v.id); for (const k of v.kids || []) under(k, g, out); return out; };
+  const inGated = under(tree, false, new Set());
+  SKD.rewindRows = new Set(Object.keys(rows).map(Number).filter((id) => inGated.has(id) && (!speedRow || id !== +speedRow[0])));
+  // rows a browser can't do
+  SKD.off = new Set();
+  for (const [id, o] of lis) {
+    const x = SKD.rewindRows.has(+id) ? deep(click(id, o, {}, { rewind: true }), 1) : deep(click(id, o), 1);
+    if (skdCant(x)) SKD.off.add(+id);
+  }
+  SKD.done = true;
+}
+// the views from the layout's top to the view with this id
+function skdPath(v, id) {
+  if (v.id === id) return [v];
+  for (const k of v.kids || []) { const p = skdPath(k, id); if (p) return [v, ...p]; }
+  return null;
+}
+// effects with a call into the app's other code and nothing a browser does
+function skdCant(x) {
+  const known = x.fx.some((f) => f.lang || f.speed || f.rewind != null || f.link !== undefined) || x.sets.some((s) => SKD.roles[s.key]);
+  const unk = x.unknown > 0 || x.sets.some((s) => !SKD.roles[s.key]);
+  return unk && !known;
+}
+// a choice's run, dry: its effects (for a dialog's buttons before it is shown)
+function skdDry(D, id) {
+  const o = D.root.lis[id];
+  if (!o || o.k !== "obj") return null;
+  const p = D.root.views[id] || {};
+  const ctx = skdCtx({ dry: true, rewind: !!D.rewind, pick: D.pick != null ? D.pick : D.rewind ? (p.tag != null ? p.tag : 0) : null });
+  try { const impl = skdImpl(o.cls, "onClick(Landroid/view/View;)V"); if (impl) skdExec(ctx, impl, "onClick(Landroid/view/View;)V", [o, skdView(D.root, id)]); } catch (e) { /* */ }
+  return ctx;
+}
+
+/* Running the code: the opener (the menu button's handler, or for the grip what its activity sets up),
+   a tap on a view (its click listener), the slider; then what the run did, in order. */
+function skdOpenRun(ctx) {
+  const S = SKD.set;
+  if (S.open) { skdExec(ctx, S.open[0], S.open[1], [SKD.act, { k: "opq", cls: "Landroid/view/View;" }]); return; }
+  for (const k of SKD.upd || []) skdExec(ctx, k.cls, k.mk, k.vals); // (the grip's panel: what onCreate shows on it, see skdGripInit)
+}
+function skdRun(fn, o) {
+  const ctx = skdCtx(o);
+  try { fn(ctx); } catch (e) { /* a way it can't run: what it did so far stands */ }
+  skdApply(ctx);
+  return ctx;
+}
+async function skdApply(ctx) {
+  for (const f of ctx.fx) {
+    if (f.sound) playSoundByName(f.sound);
+    else if (f.show) skdShow(f.show);
+    else if (f.dismiss) skdClose(f.dismiss);
+    else if (f.tr != null && f.view && SKD.panel && f.view.root === SKD.panel) skdGripTo(f.tr, f.now);
+    else if (f.link !== undefined) {
+      const u = f.link || "";
+      if (/^https?:\/\//i.test(u)) window.open(u, "_blank", "noopener");
+      else toast("Needs the app store: not in the web player", true);
+    }
+  }
+  skdRefresh();
+  const lang = ctx.fx.find((f) => f.lang);
+  if (lang) {
+    const c = skdLangOf(lang.lang);
+    if (c && c !== G.lang) {
+      await switchLanguage(c);
+      // (the app's code after its language call, again in the new language)
+      skdRun((x) => { for (const k of (ctx.after && ctx.after.calls) || []) skdExec(x, k.cls, k.mk, k.vals); });
+    }
+  }
+  const rw = ctx.fx.find((f) => f.rewind != null);
+  if (rw) {
+    const ch = chapterOptions()[rw.rewind];
+    if (ch && skOpen()) doRewindChapter(ch, true);
+  }
+}
+function skdTap(D, id) {
+  if (D.closing) return;
+  if (SKD.off && SKD.off.has(id) && (D.settings || D.panel)) { toast("Needs the phone app: not in the web player", true); return; }
+  if (D.offs && D.offs.has(id)) { toast("Needs the phone app: not in the web player", true); return; }
+  const o = D.root.lis[id];
+  if (!o || o.k !== "obj") return;
+  const p = D.root.views[id] || {};
+  const rewind = !!D.rewind || (SKD.rewindRows && SKD.rewindRows.has(id) && (D.settings || D.panel));
+  if (rewind && !skOpen()) return; // (the lock: rewind points only once the story has reached an ending)
+  skdRun((ctx) => { const impl = skdImpl(o.cls, "onClick(Landroid/view/View;)V"); if (impl) skdExec(ctx, impl, "onClick(Landroid/view/View;)V", [o, skdView(D.root, id)]); },
+    { rewind, pick: D.pick != null ? D.pick : D.rewind ? (p.tag != null ? p.tag : 0) : null });
+}
+
+/* The dialogs, drawn over the phone as Android draws a dialog window: a floating one centred over a dim,
+   its frame Android's own (approximated by a thin grey line) unless the code sets a background; one the
+   code sizes to the whole screen (setLayout(-1, -1)) over it all; Android's dialog animation (a short fade
+   and scale) unless its style turns animations off. A tap outside it cancels it when the code allows,
+   as do Escape and the browser's Back. */
+function skdStyle(d) { return (d.style != null && SKD.set.styles[d.style]) || {}; }
+function skdShow(d) {
+  if (!d.root || !SKD.set.layouts[d.root.lid] || SKD.dlgs.includes(d)) return;
+  const st = skdStyle(d), full = d.full || (st.full && st.float === false);
+  const phone = $(".phone"), win = el("div", "skd-win" + (full ? " full" : ""));
+  win.setAttribute("role", "dialog"); win.setAttribute("aria-modal", "true"); win.tabIndex = -1;
+  const box = el("div", "skd-box");
+  const bg = d.winBg != null ? d.winBg : st.bg;
+  if (typeof bg === "number") box.style.backgroundColor = css({ r: (bg >> 16) & 255, g: (bg >> 8) & 255, b: bg & 255, a: ((bg >>> 24) & 255) / 255 });
+  else if (typeof bg === "string" && bg[0] === "#") box.style.backgroundColor = skColour(bg) || "";
+  else if (bg == null && !full) box.classList.add("frame"); // (Android's own dialog frame)
+  d.tree = SKD.set.layouts[d.root.lid];
+  d.root.els = {};
+  box.appendChild(skdBuild(d.tree, d, null, true));
+  win.appendChild(box);
+  if (!full && st.dim !== false) win.classList.add("dim");
+  const outside = d.cancelOut != null ? d.cancelOut : !full;
+  win.addEventListener("click", (e) => { if (e.target === win && outside && SKD.dlgs[SKD.dlgs.length - 1] === d) skdCancel(d); });
+  d.win = win;
+  d.settings = !SKD.dlgs.length && !SKD.panel;
+  // a choice that changes to a language the story lacks is left out; one a browser can't do says so
+  d.offs = new Set();
+  for (const id of Object.keys(d.root.lis).map(Number)) {
+    const x = skdDry(d, id);
+    if (!x) continue;
+    if (x.fx.some((f) => f.dismiss) && x.fx.every((f) => f.dismiss || f.sound) && !x.sets.length) (d.closers = d.closers || new Set()).add(id);
+    const lang = x.fx.find((f) => f.lang);
+    if (lang && !skdHasLang(lang.lang)) (d.root.views[id] = d.root.views[id] || {}).vis = 8;
+    else if (!d.settings && skdCant({ fx: x.fx, sets: x.sets, unknown: x.unknown })) d.offs.add(id);
+  }
+  if (!SKD.dlgs.length) {
+    win._from = document.activeElement;
+    win._inert = [...phone.children].filter((k) => !k.inert);
+    for (const k of win._inert) k.inert = true;
+    if (!SKD.hist && !SKD.skipPop) skdPush(); // (one going back is still on its way: its popstate adds it again)
+  } else { const prev = SKD.dlgs[SKD.dlgs.length - 1].win; prev.inert = true; }
+  SKD.dlgs.push(d);
+  phone.appendChild(win);
+  skdUpdate(d);
+  skdPlace(d);
+  // (its name for a screen reader: its first words, the settings' own name for the first)
+  const words = [...box.querySelectorAll(".skd-t")].filter((t) => t.offsetParent).map((t) => t.textContent.trim()).find((t) => t && t.length < 80);
+  win.setAttribute("aria-label", d.settings ? "Settings" : words || "Dialog");
+  if (st.anim !== 0 && !skdReduced()) box.animate([{ opacity: 0, transform: "scale(.9)" }, { opacity: 1, transform: "none" }], { duration: 200, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+  win.focus();
+}
+const skdReduced = () => !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+function skdCancel(d) {
+  if (d.closing) return;
+  skdRun((ctx) => {
+    if (d.onCancel && d.onCancel.k === "obj") { const i = skdImpl(d.onCancel.cls, "onCancel(Landroid/content/DialogInterface;)V"); if (i) skdExec(ctx, i, "onCancel(Landroid/content/DialogInterface;)V", [d.onCancel, d]); }
+    if (d.frag) { const i = skdImpl(d.frag.cls, "onCancel(Landroid/content/DialogInterface;)V"); if (i) skdExec(ctx, i, "onCancel(Landroid/content/DialogInterface;)V", [d.frag, d]); }
+    ctx.fx.push({ dismiss: d });
+  });
+}
+function skdClose(d, now) {
+  const i = SKD.dlgs.indexOf(d);
+  if (i < 0 || d.closing) return;
+  d.closing = true;
+  SKD.dlgs.splice(i, 1);
+  // (its own dismissing code: the dialog class's onDismiss, a dismiss listener)
+  if (!now) skdRun((ctx) => {
+    if (d.onDismiss && d.onDismiss.k === "obj") { const k = skdImpl(d.onDismiss.cls, "onDismiss(Landroid/content/DialogInterface;)V"); if (k) skdExec(ctx, k, "onDismiss(Landroid/content/DialogInterface;)V", [d.onDismiss, d]); }
+    if (d.frag) { const k = skdImpl(d.frag.cls, "onDismiss(Landroid/content/DialogInterface;)V"); if (k) skdExec(ctx, k, "onDismiss(Landroid/content/DialogInterface;)V", [d.frag, d]); }
+  });
+  const win = d.win, st = skdStyle(d);
+  win.inert = true;
+  const top = SKD.dlgs[SKD.dlgs.length - 1];
+  if (top) top.win.inert = false;
+  else {
+    for (const k of win._inert || []) k.inert = false;
+    skdPop();
+    const from = win._from;
+    if (from && from.isConnected && !now) try { from.focus(); } catch (e) { /* */ }
+  }
+  const a = !now && st.anim !== 0 && !skdReduced() ? win.firstChild.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.9)" }], { duration: 200, easing: "cubic-bezier(0.755, 0.05, 0.855, 0.06)" }) : null;
+  if (a) { win.classList.add("going"); a.finished.then(() => win.remove(), () => win.remove()); } else win.remove();
+}
+function skdCloseAll() { for (const d of SKD.dlgs.slice().reverse()) skdClose(d, true); }
+/* The browser's Back: one history entry while any dialog is open (added when the first opens, taken
+   back when the last closes). Back cancels the top dialog, as Android's does, unless the code makes it
+   not cancelable; while dialogs are left the entry is added again. A going back of our own (the last
+   dialog closed by its code) is told apart by a count, so a dialog shown just after is not cancelled by it. */
+function skdPush() { try { history.pushState({ skDlg: true }, ""); SKD.hist = true; } catch (e) { /* no history here */ } }
+function skdPop() { if (!SKD.hist) return; SKD.hist = false; try { SKD.skipPop++; history.back(); } catch (e) { SKD.skipPop = Math.max(0, SKD.skipPop - 1); } }
+window.addEventListener("popstate", () => {
+  if (SKD.skipPop) { SKD.skipPop--; if (!SKD.skipPop && SKD.dlgs.length && !SKD.hist) skdPush(); return; }
+  if (!SKD.hist) return;
+  SKD.hist = false;
+  const d = SKD.dlgs[SKD.dlgs.length - 1];
+  if (d && d.cancelable !== false) skdCancel(d);
+  if (SKD.dlgs.length && !SKD.hist && !SKD.skipPop) skdPush();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !SKD.dlgs.length && SKD.panel && SKD.panel.D && SKD.panel.D.open && $("#menu").hidden && !skScreenEl) { e.stopPropagation(); skdGripTap(); return; } // (the grip's panel: Back slides it down)
+  if (!SKD.dlgs.length) return;
+  const d = SKD.dlgs[SKD.dlgs.length - 1];
+  if (e.key === "Tab") { // (a modal dialog: Tab goes round its own controls)
+    const f = [...d.win.querySelectorAll("[tabindex]:not([tabindex='-1']), button, a[href], input")].filter((x) => x.offsetParent && !x.closest("[inert]"));
+    if (!f.length) { e.preventDefault(); d.win.focus(); return; }
+    const i = f.indexOf(document.activeElement);
+    if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0 && document.activeElement !== d.win) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+    return;
+  }
+  if (e.key !== "Escape") return;
+  e.stopPropagation();
+  if (d.cancelable === false) return;
+  skdCancel(d);
+}, true);
+
+/* A view drawn as Android lays it out: a FrameLayout's (and ScrollView's) children in one cell by their
+   layout_gravity; a LinearLayout's in a row or column sharing what is left by weight; a RelativeLayout's
+   by their rules (to the parent's edges or centre, below a sibling, aligned to a sibling's edges: placed
+   once drawn, skdPlace); a view of wrap_content size at least its background's picture (and a Button at
+   least Android's 48 by 88 dp); padding from a 9-patch background where the layout gives none; a
+   selector background by the view's state (pressed, selected); a SeekBar as its thumb on Android's thin
+   track; text in the code's font, size and colour. */
+function skdPic(d, state) {
+  for (let k = 0, x = d; x && k < 6; k++) {
+    if (x.img) { const im = x.img, l = [G.lang, LANG_ALIAS[G.lang], ""].find((q) => q != null && im[q] != null); return l != null ? im[l] : im[Object.keys(im)[0]]; }
+    if (x.sel) { const it = x.sel.find((s) => (!s.p || state.p) && (!s.s || state.s)); x = it ? it.d : null; continue; }
+    return null;
+  }
+  return null;
+}
+const skdColourOf = (d) => { for (let k = 0, x = d; x && k < 6; k++) { if (x.c) return x.c; if (x.sel) { const it = x.sel.find((s) => !s.p && !s.s); x = it ? it.d : null; } else return null; } return null; };
+function skdBuild(v, D, parent, top) {
+  const isText = v.t === "text" || v.t === "button";
+  const e = el(isText ? "div" : "div", "skd-v k-" + v.t);
+  e._v = v; e._parent = parent;
+  if (v.id != null) D.root.els[v.id] = e;
+  const s = e.style, m = v.m || [0, 0, 0, 0];
+  s.margin = [m[1], m[2], m[3], m[0]].map(dpx).join(" ");
+  const fixed = (x) => x >= 0;
+  if (fixed(v.w)) s.width = dpx(v.w);
+  if (fixed(v.h)) s.height = dpx(v.h);
+  const pk = parent ? parent.t : top ? "top" : "frame";
+  const hz = { 1: "center", 5: "end", 3: "start" }[(v.lg || 0) & 7], vt = { 0x10: "center", 0x50: "end", 0x30: "start" }[(v.lg || 0) & 0x70];
+  if (pk === "linear") {
+    const row = parent.o !== 1, main = row ? v.w : v.h, cross = row ? v.h : v.w;
+    if (v.wt > 0) { s.flex = v.wt + " 1 " + (main >= 0 ? dpx(main) : "0px"); if (row) s.minWidth = "0"; else s.minHeight = "0"; }
+    else if (main === -1) s.flex = "1 1 auto"; // (in a box of its content's size: as wrap_content)
+    else s.flex = "0 0 auto";
+    if (cross === -1) s.alignSelf = "stretch"; else if (row ? vt : hz) s.alignSelf = row ? vt : hz;
+  } else if (pk === "rel") {
+    const r = v.r || {};
+    s.gridArea = "1 / 1";
+    s.justifySelf = r.pR || r.pE ? "end" : r.cH || r.cP ? "center" : v.w === -1 ? "stretch" : "start";
+    s.alignSelf = r.pB ? "end" : r.cV || r.cP ? "center" : v.h === -1 ? "stretch" : "start";
+    if (r.aL != null || r.aT != null || r.aR != null || r.aB != null) e.classList.add("abs");
+  } else if (pk === "top") {
+    s.justifySelf = v.w === -1 ? "stretch" : "center"; s.alignSelf = v.h === -1 ? "stretch" : "center";
+  } else {
+    s.gridArea = "1 / 1";
+    s.justifySelf = v.w === -1 ? "stretch" : hz || "start";
+    s.alignSelf = v.h === -1 ? (parent && parent.t === "scroll" ? "start" : "stretch") : vt || "start";
+  }
+  if (v.t === "linear") { s.display = "flex"; s.flexDirection = v.o === 1 ? "column" : "row"; const g = v.g || 0; const hg = { 1: "center", 5: "flex-end" }[g & 7] || "flex-start", vg = { 0x10: "center", 0x50: "flex-end" }[g & 0x70] || "flex-start"; s.justifyContent = v.o === 1 ? vg : hg; s.alignItems = v.o === 1 ? hg : vg; }
+  else if (!isText && v.t !== "image" && v.t !== "seek") e.classList.add("cell");
+  if (v.t === "scroll") e.classList.add("scroll");
+  else if ((v.kids || []).length && (v.w >= 0 || v.h >= 0)) e.classList.add("clip"); // (Android clips a view's children to it)
+  if (v.t === "rel") e.classList.add("rel");
+  if (v.t === "image") { const q = el("div", "skd-src"); e.appendChild(q); e._src = q; }
+  if (v.t === "seek") {
+    const tr = el("div", "skd-track"), th = el("div", "skd-thumb");
+    e.appendChild(tr); e.appendChild(th); e._thumb = th;
+    skdSeek(e, D, v);
+  }
+  if (isText) { const t = el("span", "skd-t"); e.appendChild(t); e._tx = t; }
+  for (const k of v.kids || []) e.appendChild(skdBuild(k, D, v, false));
+  // a view with a click listener takes a tap
+  if (v.id != null) {
+    e.addEventListener("click", (ev) => { if (!D.root.lis[v.id]) return; ev.stopPropagation(); skdTap(D, v.id); });
+    e.addEventListener("keydown", (ev) => { if ((ev.key === "Enter" || ev.key === " ") && D.root.lis[v.id]) { ev.preventDefault(); ev.stopPropagation(); skdTap(D, v.id); } });
+  }
+  return e;
+}
+// what the code set on each view, drawn (again after each run)
+function skdUpdate(D) {
+  const walk = (e) => {
+    const v = e._v;
+    if (!v) return;
+    const P = (v.id != null && D.root.views[v.id]) || {}, s = e.style;
+    const vis = P.vis != null ? P.vis : [0, 4, 8][v.vis || 0];
+    s.display = vis === 8 ? "none" : v.t === "linear" ? "flex" : "";
+    s.visibility = vis === 4 ? "hidden" : "";
+    // background: the code's, else the layout's, by state
+    const bgD = D.panel && v === D.tree ? null : P.bg !== undefined ? (P.bg != null ? SKD.set.pics[P.bg] || null : null) : v.bg;
+    const up = bgD ? skdPic(bgD, { s: !!P.sel }) : null, down = bgD ? skdPic(bgD, { s: !!P.sel, p: true }) : null;
+    const col = P.bgc != null ? P.bgc : null, c0 = bgD && up == null ? skdColourOf(bgD) : null;
+    if (e._up !== up || e._down !== down) {
+      if (e._up != null) e.classList.remove("ski-" + e._up);
+      if (e._down != null) e.classList.remove("skp-" + e._down);
+      e.classList.remove("np"); e._skDrawn = null;
+      if (up != null && SK.imgs[up]) { e.classList.add("ski-" + up); if (down != null && down !== up) e.classList.add("skp-" + down); skNine(e, up, down != null ? down : up); }
+      e._up = up; e._down = down;
+    }
+    s.backgroundColor = col != null ? css({ r: (col >> 16) & 255, g: (col >> 8) & 255, b: col & 255, a: ((col >>> 24) & 255) / 255 }) : c0 ? skColour(c0) || "" : "";
+    // padding: the layout's, else the 9-patch's
+    const im = up != null ? SK.imgs[up] : null, np = im && im.np;
+    const pad = [0, 1, 2, 3].map((k) => (v.p && v.p[k] != null ? v.p[k] : np ? np.pad[k] * im.sc : 0));
+    s.padding = [pad[1], pad[2], pad[3], pad[0]].map(dpx).join(" ");
+    // at least the background's size when wrapping (a Button: Android's minimum too)
+    const btn = v.t === "button";
+    if (v.w === -2) s.minWidth = dpx(Math.max(im ? im.w : 0, btn ? 88 : 0));
+    if (v.h === -2) s.minHeight = dpx(Math.max(im ? im.h : 0, btn ? 48 : 0));
+    if (v.t === "image") {
+      const d = P.img !== undefined ? (P.img != null ? SKD.set.pics[P.img] : null) : v.src;
+      const pi = d ? skdPic(d, { s: !!P.sel }) : null, pc = d && pi == null ? skdColourOf(d) : null, pim = pi != null ? SK.imgs[pi] : null;
+      const q = e._src, st = v.st == null ? 3 : v.st;
+      if (q._p != null && q._p !== pi) { q.classList.remove("ski-" + q._p, "np"); q._skDrawn = null; }
+      q._p = pi;
+      if (pim && pim.np && st === 1) { // (a 9-patch fitted to the view: stretched as a 9-patch)
+        q.style.cssText = "inset: " + [pad[1], pad[2], pad[3], pad[0]].map(dpx).join(" ") + ";";
+        q.classList.add("ski-" + pi); skNine(q, pi, pi);
+      } else if (pim) {
+        const u = skImg(pi);
+        q.style.cssText = "inset: " + [pad[1], pad[2], pad[3], pad[0]].map(dpx).join(" ") + ";";
+        const size = st === 1 ? "100% 100%" : st === 6 ? "cover" : st === 5 || st === 0 ? dpx(pim.w) + " " + dpx(pim.h) : "contain", pos = st === 2 || st === 0 ? "left top" : st === 4 ? "right bottom" : "center";
+        if (v.tint) { q.style.backgroundColor = skColour(v.tint) || ""; q.style.maskImage = q.style.webkitMaskImage = "url(\"" + u + "\")"; q.style.maskSize = q.style.webkitMaskSize = size; q.style.maskPosition = q.style.webkitMaskPosition = pos; q.style.maskRepeat = q.style.webkitMaskRepeat = "no-repeat"; }
+        else { q.style.backgroundImage = "url(\"" + u + "\")"; q.style.backgroundSize = size; q.style.backgroundPosition = pos; }
+        if (v.w === -2) s.width = dpx(pim.w + pad[0] + pad[2]);
+        if (v.h === -2) s.height = dpx(pim.h + pad[1] + pad[3]);
+      } else { q.style.cssText = "inset: 0;" + (pc ? " background: " + (skColour(pc) || "none") + ";" : ""); }
+    }
+    if (v.t === "text" || v.t === "button") {
+      let t = P.text !== undefined ? P.text : v.text ? (v.text.res != null ? skdStr(v.text.res) : v.text.s) : "";
+      if (t && typeof t === "object") t = "";
+      t = t == null ? "" : String(t);
+      if (v.caps === true || (v.caps == null && btn)) t = t.toUpperCase();
+      e._tx.textContent = t;
+      s.fontSize = dpx(P.ts != null ? P.ts : v.ts || 14);
+      const tc = P.tc != null ? css({ r: (P.tc >> 16) & 255, g: (P.tc >> 8) & 255, b: P.tc & 255, a: ((P.tc >>> 24) & 255) / 255 }) : v.tc ? skColour(v.tc) : null;
+      s.color = tc || (btn ? "#000" : "#fff");
+      const fam = P.font ? skScreenFont(P.font) : null;
+      s.fontFamily = fam ? fam + ", Roboto, sans-serif" : "";
+      s.fontWeight = P.bold ? "700" : "";
+      const g = v.g != null ? v.g : btn ? 0x11 : 0x33;
+      s.textAlign = v.ta === 4 ? "center" : { 1: "center", 5: "right" }[g & 7] || "left";
+      s.justifyContent = v.ta === 4 || (g & 7) === 1 ? "center" : (g & 7) === 5 ? "flex-end" : "flex-start";
+      s.alignItems = { 0x10: "center", 0x50: "flex-end" }[g & 0x70] || "flex-start";
+    }
+    if (v.t === "seek") {
+      const th = v.thumb ? skdPic(v.thumb, { p: !!e._drag }) : null, ti = th != null ? SK.imgs[th] : null;
+      const tw = ti ? ti.w : 20, thh = ti ? ti.h : 20;
+      s.minHeight = dpx(Math.max(thh, 2)); // (a SeekBar is as tall as its thumb, its track 2 dp)
+      e._thumb.style.cssText = "width: " + dpx(tw) + "; height: " + dpx(thh) + "; left: calc(" + dpx(16) + " + (100% - " + dpx(32) + ") * " + ((P.prog || 0) / 100) + " - " + dpx(tw / 2) + ");"
+        + (ti ? " background: url(\"" + skImg(th) + "\") 0 0 / 100% 100% no-repeat;" : "");
+      e.setAttribute("aria-valuenow", String(P.prog || 0));
+    }
+    const tap = v.id != null && !!D.root.lis[v.id];
+    e.classList.toggle("tap", tap);
+    if (tap) { e.tabIndex = vis === 0 ? 0 : -1; e.setAttribute("role", "button"); const lbl = v.desc || (e._tx && e._tx.textContent) || e.textContent.trim() || skdName(D, v.id); if (lbl) e.setAttribute("aria-label", lbl); else e.removeAttribute("aria-label"); }
+    if (tap && ((SKD.off && SKD.off.has(v.id) && (D.settings || D.panel)) || (D.offs && D.offs.has(v.id)))) e.setAttribute("aria-disabled", "true"); else e.removeAttribute("aria-disabled");
+    for (const k of e.children) walk(k);
+  };
+  for (const k of (D.win ? D.win.firstChild.children : D.el ? [D.el] : [])) walk(k);
+}
+// a button with no words of its own (a picture): named by what it was found to do
+function skdName(D, id) {
+  const r = SKD.rowOf || {};
+  if (D.settings || D.panel) { if (id === r.music) return "Music"; if (id === r.sound) return "Sound effects"; if (id === r.fast) return "Fast mode"; }
+  return D.closers && D.closers.has(id) ? "Close" : "";
+}
+// a RelativeLayout's children placed by their rules, once drawn; a dialog taller than the screen scrolls
+function skdPlace(D) {
+  const host = D.win ? D.win : D.el;
+  if (!host) return;
+  const dp = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dp")) || 1;
+  // a row sharing its width by weight, in a box as wide as its content (wrap_content): Android makes the
+  // box as wide as the row's views at their own size, then shares that out by weight
+  for (const row of host.querySelectorAll(".skd-v.k-linear")) {
+    const v = row._v, kids = [...row.children].filter((k) => k._v && k._v.wt > 0 && k._v.w === 0);
+    if (v.o === 1 || !kids.length) continue;
+    let wrap = false;
+    for (let x = row, k = 0; x && x._v && k < 12; x = x.parentElement, k++) { if (x._v.w === -2 && x !== row) { wrap = true; break; } if (x._v.w >= 0 && x !== row) break; }
+    row.style.minWidth = "";
+    if (!wrap) continue;
+    const all = [...row.children].filter((k) => k._v), keep = all.map((k) => [k.style.flex, k.style.width]);
+    for (const k of all) { k.style.flex = "0 0 auto"; k.style.width = "max-content"; }
+    const sum = all.reduce((a, k) => { const c = getComputedStyle(k); return a + k.offsetWidth + (parseFloat(c.marginLeft) || 0) + (parseFloat(c.marginRight) || 0); }, 0);
+    all.forEach((k, i) => { k.style.flex = keep[i][0]; k.style.width = keep[i][1]; });
+    row.style.minWidth = Math.ceil(sum) + "px";
+  }
+  // a row's weighted views: each its share of what the others leave (Android's measure: padding inside the share)
+  for (const row of host.querySelectorAll(".skd-v.k-linear")) {
+    const v = row._v;
+    if (v.o === 1) continue;
+    const kids = [...row.children].filter((k) => k._v && getComputedStyle(k).display !== "none"), wk = kids.filter((k) => k._v.wt > 0);
+    if (!wk.length) continue;
+    // (each from its own size: its layout's, its content's when it wraps, the row's when it fills it)
+    for (const k of wk) { k.style.flex = "0 0 auto"; k.style.width = k._v.w === -2 ? "max-content" : "0px"; }
+    const cs = getComputedStyle(row), inner = row.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    const outer = (k) => { const c = getComputedStyle(k); return (parseFloat(c.marginLeft) || 0) + (parseFloat(c.marginRight) || 0); };
+    const base = new Map(wk.map((k) => [k, k._v.w >= 0 ? k._v.w * dp : k._v.w === -2 ? k.offsetWidth : inner]));
+    const used = kids.reduce((a, k) => a + outer(k) + (base.has(k) ? base.get(k) : k.offsetWidth), 0);
+    const sum = v.ws > 0 ? v.ws : wk.reduce((a, k) => a + k._v.wt, 0), free = inner - used;
+    for (const k of wk) k.style.width = Math.max(0, base.get(k) + free * k._v.wt / sum) + "px";
+  }
+  for (let pass = 0; pass < 2; pass++) for (const rl of host.querySelectorAll(".skd-v.rel")) {
+    const kids = [...rl.children], byId = new Map(kids.filter((k) => k._v && k._v.id != null).map((k) => [k._v.id, k]));
+    for (const k of kids) {
+      const v = k._v, r = (v && v.r) || {};
+      if (r.below != null && byId.has(r.below)) { const x = byId.get(r.below), mb = parseFloat(getComputedStyle(x).marginBottom) || 0; k.style.marginTop = (x.offsetTop + x.offsetHeight + mb + (v.m[1] || 0) * dp) + "px"; }
+      if (!k.classList.contains("abs")) continue;
+      const box = (id) => { const x = byId.get(id); return x ? { l: x.offsetLeft, t: x.offsetTop, r: x.offsetLeft + x.offsetWidth, b: x.offsetTop + x.offsetHeight } : null; };
+      const L = r.aL != null ? box(r.aL) : null, T = r.aT != null ? box(r.aT) : null, Rr = r.aR != null ? box(r.aR) : null, B = r.aB != null ? box(r.aB) : null;
+      const m = v.m.map((x) => (x || 0) * dp), s = k.style;
+      s.position = "absolute"; s.margin = "0";
+      if (L && Rr) { s.left = (L.l + m[0]) + "px"; s.width = (Rr.r - L.l - m[0] - m[2]) + "px"; }
+      else if (L) s.left = (L.l + m[0]) + "px";
+      else if (Rr) { s.left = ""; s.right = (rl.clientWidth - Rr.r + m[2]) + "px"; }
+      else if (r.pR || r.pE) s.right = m[2] + "px"; else s.left = m[0] + "px";
+      if (T && B) { s.top = (T.t + m[1]) + "px"; s.height = (B.b - T.t - m[1] - m[3]) + "px"; }
+      else if (T) s.top = (T.t + m[1]) + "px";
+      else if (B) { s.top = ""; s.bottom = (rl.clientHeight - B.b + m[3]) + "px"; }
+      else if (r.pB) s.bottom = m[3] + "px"; else s.top = m[1] + "px";
+    }
+  }
+  if (D.win) { // (the window: at most the screen less Android's dialog insets; past that, its scroll view scrolls)
+    // (the box is held to the screen by its max-height: what it holds past that comes off the first scroll view tall enough to give it)
+    const box = D.win.firstChild, scs = [...box.querySelectorAll(".skd-v.scroll")];
+    for (const sc of scs) sc.style.maxHeight = "";
+    const over = box.scrollHeight - box.clientHeight;
+    if (over > 1) for (const sc of scs) { const h = sc.getBoundingClientRect().height; if (h > over) { sc.style.maxHeight = Math.max(40, h - over) + "px"; break; } }
+  }
+}
+function skdRefresh() {
+  for (const d of SKD.dlgs) { skdUpdate(d); skdPlace(d); }
+  if (SKD.panel && SKD.panel.D) { skdUpdate(SKD.panel.D); skdPlace(SKD.panel.D); skdGripIcon(); }
+}
+window.addEventListener("resize", () => { if (SKD.set) for (const d of SKD.dlgs) skdPlace(d); });
+// the slider: its listener told of the progress as it moves (by the user), and when let go
+function skdSeek(e, D, v) {
+  const at = (ev) => { const r = e.getBoundingClientRect(), dp = r.width ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dp")) : 1; return Math.round(Math.max(0, Math.min(1, (ev.clientX - r.left - 16 * dp) / (r.width - 32 * dp))) * 100); };
+  const call = (mk, args) => { const o = D.root.seek[v.id]; if (!o || o.k !== "obj") return; const i = skdImpl(o.cls, mk); if (i) skdRun((ctx) => skdExec(ctx, i, mk, [o, skdView(D.root, v.id), ...args])); };
+  const move = (ev) => {
+    const p = at(ev), P = (D.root.views[v.id] = D.root.views[v.id] || {});
+    if (P.prog === p) return;
+    P.prog = p; e.setAttribute("aria-valuenow", String(p));
+    call("onProgressChanged(Landroid/widget/SeekBar;IZ)V", [p, 1]);
+  };
+  e.addEventListener("pointerdown", (ev) => {
+    if (!D.root.seek[v.id]) return;
+    ev.preventDefault(); e.setPointerCapture(ev.pointerId); e._drag = true;
+    call("onStartTrackingTouch(Landroid/widget/SeekBar;)V", []);
+    move(ev);
+  });
+  e.addEventListener("pointermove", (ev) => { if (e._drag) move(ev); });
+  const up = () => { if (!e._drag) return; e._drag = false; call("onStopTrackingTouch(Landroid/widget/SeekBar;)V", []); };
+  e.addEventListener("pointerup", up); e.addEventListener("pointercancel", up);
+  e.tabIndex = 0; e.setAttribute("role", "slider"); e.setAttribute("aria-valuemin", "0"); e.setAttribute("aria-valuemax", "100");
+  if (v.desc) e.setAttribute("aria-label", v.desc);
+  // keys: Android's step (a twentieth of the bar) for the arrows, a fifth for Page Up and Down, the ends
+  // for Home and End; held keys are one drag, let go when the key is. A code that puts the bar back
+  // where it was when let go (it keeps to steps of its own) is given the next step on, until it moves.
+  e.addEventListener("keydown", (ev) => {
+    const P = (D.root.views[v.id] = D.root.views[v.id] || {}), was = P.prog || 0;
+    const to = { ArrowRight: was + 5, ArrowUp: was + 5, ArrowLeft: was - 5, ArrowDown: was - 5, PageUp: was + 20, PageDown: was - 20, Home: 0, End: 100 }[ev.key];
+    if (to == null || !D.root.seek[v.id]) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const p = Math.max(0, Math.min(100, to));
+    if (!e._kb) { e._kb = { from: was }; call("onStartTrackingTouch(Landroid/widget/SeekBar;)V", []); }
+    if (p === was) return;
+    P.prog = p; e.setAttribute("aria-valuenow", String(p));
+    call("onProgressChanged(Landroid/widget/SeekBar;IZ)V", [p, 1]);
+  });
+  const kbUp = () => {
+    if (!e._kb) return;
+    const from = e._kb.from, P = (D.root.views[v.id] = D.root.views[v.id] || {}), to = P.prog || 0, dir = Math.sign(to - from);
+    e._kb = null;
+    call("onStopTrackingTouch(Landroid/widget/SeekBar;)V", []);
+    for (let p = to + dir * 5; dir && (P.prog || 0) === from && p >= 0 && p <= 100; p += dir * 5) {
+      P.prog = p;
+      call("onStartTrackingTouch(Landroid/widget/SeekBar;)V", []); call("onProgressChanged(Landroid/widget/SeekBar;IZ)V", [p, 1]); call("onStopTrackingTouch(Landroid/widget/SeekBar;)V", []);
+    }
+    e.setAttribute("aria-valuenow", String(P.prog || 0));
+  };
+  e.addEventListener("keyup", kbUp); e.addEventListener("blur", kbUp);
+}
+
+/* Opening it: the menu button runs its handler (which shows the dialog); the grip runs the listener
+   the activity sets on it (sliding its panel up or down, as the code animates it). */
+function skdLoad() {
+  SKD.set = SK && SK.settings && (SK.settings.open || SK.settings.panel) ? SK.settings : null;
+  SKD.act = SKD.set ? { k: "obj", cls: SKD.set.root, f: {} } : null;
+  SKD.statics = {}; SKD.roles = {}; SKD.done = false; SKD.panel = null; SKD.off = null; SKD.rewindRows = null; SKD.grip0 = SKD.gripH = null; SKD.upd = [];
+  try { SKD.store = JSON.parse(lsGet("dlg:" + G.gameId) || "{}") || {}; } catch (e) { SKD.store = {}; }
+}
+function skdOpen() {
+  if (!SKD.set || SKD.dlgs.length) return false;
+  if (!SKD.done && SKD.set.open) { // (what the rows mean: from a dry opening)
+    const c = skdCtx({ dry: true });
+    try { skdOpenRun(c); } catch (e) { /* */ }
+    const d = c.fx.map((f) => f.show).find((x) => x && x.root);
+    if (!d) return false;
+    d.tree = SKD.set.layouts[d.root.lid];
+    try { skdRoles(d); } catch (e) { SKD.done = true; }
+  }
+  skdRun((ctx) => skdOpenRun(ctx));
+  return true;
+}
+
+/* The grip: a panel of the story's own screen (readSkin: the menu's layout), its rows below the grip,
+   which the activity's code slides up and down (animate().translationY). It is set up as the activity
+   sets it up, at the first tap: its constructor, then onCreate (each statement once, in order: the views
+   it finds and the listeners it sets), its pre-draw listeners, and the calls onCreate makes that only set
+   the panel's views (what it shows). The panel is drawn in the menu's box, under the grip as drawn
+   before; the box shows the part of it the code's translation leaves on the screen. */
+function skdGripInit() {
+  if (SKD.panel) return true;
+  const S = SKD.set, box = $(".sk-menu");
+  if (!S || !S.panel || !box) return false;
+  const root = skdRoot(null, null);
+  root.els = {};
+  SKD.panel = root;
+  const D = { root, tree: S.panel, panel: true };
+  root.D = D;
+  const host = el("div", "skd-panel"); host.id = "skdPanel";
+  host.appendChild(skdBuild(S.panel, D, null, false));
+  D.el = host.firstChild;
+  box.insertBefore(host, box.querySelector(".sk-menubtn"));
+  const ctx = skdCtx({ sweep: true, calls: [] });
+  try {
+    const ini = skdImpl(S.root, "<init>()V");
+    if (ini) skdExec(ctx, ini, "<init>()V", [SKD.act]);
+    const oc = skdImpl(S.root, "onCreate(Landroid/os/Bundle;)V");
+    if (oc) skdExec(ctx, oc, "onCreate(Landroid/os/Bundle;)V", [SKD.act, undefined]);
+  } catch (e) { /* what it set up so far stands */ }
+  // (the calls that only set what the panel shows: run again after each change)
+  SKD.upd = (ctx.calls || []).filter((k) => {
+    const c = skdCtx({ dry: true });
+    try { skdExec(c, k.cls, k.mk, k.vals); } catch (e) { return false; }
+    return c.vo.has(root) && !c.fx.length && !c.sets.length && !c.unknown;
+  });
+  skdUpdate(D);
+  skdPlace(D);
+  // the grip: the view with a listener over the menu button's picture
+  const M = SK.menu;
+  for (const id of Object.keys(root.lis).map(Number)) {
+    const e = root.els[id];
+    if (e && [e, ...e.querySelectorAll(".skd-v")].some((x) => x._v && x._v.src && skdPic(x._v.src, {}) === M.btn)) { D.grip = id; break; }
+  }
+  // the grip's own box is the button drawn before: kept in its place, not drawn again
+  if (D.grip != null) { const g = root.els[D.grip], f = g.parentElement && g.parentElement._v && g.parentElement._parent === S.panel ? g.parentElement : g; f.classList.add("skd-hole"); D.hole = f; }
+  skdRun((x) => { for (const o of ctx.pre || []) { const i = skdImpl(o.cls, "onPreDraw()Z"); if (i) skdExec(x, i, "onPreDraw()Z", [o]); } skdOpenRun(x); });
+  try { skdRoles(D); } catch (e) { SKD.done = true; }
+  skdRun((x) => skdOpenRun(x)); // (again, now the settings it shows are known)
+  skdGripShut();
+  return true;
+}
+// the box's height for the code's translation (from where the panel's bottom sits: the screen's)
+function skdGripTo(F, now) {
+  const D = SKD.panel && SKD.panel.D, box = $(".sk-menu");
+  if (!D || !box) return;
+  const dp = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dp")) || 1;
+  // (the first, as the panel is first drawn, is the box as drawn before: the rest move it from there;
+  // moved up past its whole height, the panel leaves the screen's bottom)
+  if (SKD.grip0 == null) { SKD.grip0 = F; SKD.gripH = box.offsetHeight / dp; return; }
+  const H = D.el.offsetHeight / dp, want = Math.max(SKD.gripH, SKD.gripH + SKD.grip0 - F);
+  box.style.transition = now || skdReduced() ? "none" : "height 300ms cubic-bezier(.42, 0, .58, 1), bottom 300ms cubic-bezier(.42, 0, .58, 1)";
+  box.style.height = dpx(Math.min(H, want));
+  box.style.bottom = dpx(Math.max(0, want - H));
+  D.open = want > SKD.gripH + 1;
+  box.classList.toggle("open", D.open);
+  skdGripShut();
+}
+// the rows take a tap or a key only while shown
+function skdGripShut() {
+  const D = SKD.panel && SKD.panel.D;
+  if (!D) return;
+  for (const k of D.el.children) if (k !== D.hole) k.inert = !D.open;
+  const b = $(".sk-menubtn");
+  if (b) { b.setAttribute("aria-expanded", D.open ? "true" : "false"); b.setAttribute("aria-controls", "skdPanel"); }
+}
+// the grip's picture: the one of the grip's box the code leaves shown (but the button's own)
+function skdGripIcon() {
+  const D = SKD.panel && SKD.panel.D, M = SK && SK.menu, ic = $(".sk-menubtn img");
+  if (!D || !D.hole || !ic) return;
+  for (const e of D.hole.querySelectorAll(".skd-v.k-image")) {
+    const v = e._v, P = (v.id != null && SKD.panel.views[v.id]) || {}, vis = P.vis != null ? P.vis : [0, 4, 8][v.vis || 0];
+    const d = P.img !== undefined ? (P.img != null ? S_pic(P.img) : null) : v.src, p = d ? skdPic(d, {}) : null;
+    if (vis !== 0 || p == null || p === M.btn || p === M.press || !skImg(p)) continue;
+    if (ic._p !== p) { ic._p = p; ic.src = skImg(p); ic.style.width = dpx(SK.imgs[p].w); ic.style.height = dpx(SK.imgs[p].h); }
+    return;
+  }
+}
+const S_pic = (id) => SKD.set.pics[id] || null;
+function skdGripTap() {
+  if (!skdGripInit()) return false;
+  const D = SKD.panel.D;
+  if (D.grip == null) return false;
+  if (!D.open) skdRun((x) => skdOpenRun(x)); // (what the panel shows, as the app keeps it up to date with the story)
+  skdTap(D, D.grip);
+  return true;
+}
+
+/* The player's own menu stays a long press (or a right click) on the button away, F2, and a button
+   beside the phone's column when there is room for it. */
+function skdOwn() {
+  let b = document.querySelector(".skd-own");
+  if (!SK || !SKD.set) { if (b) b.remove(); return; }
+  if (!b) {
+    b = $("#menuBtn").cloneNode(true);
+    b.id = ""; b.className = "iconbtn skd-own";
+    b.title = "Player menu"; b.setAttribute("aria-label", "Player menu");
+    b.addEventListener("click", openMenu);
+    $("#app").appendChild(b);
+  }
+  const w = parseFloat(document.documentElement.style.getPropertyValue("--colw")) || window.innerWidth;
+  b.hidden = (window.innerWidth - w) / 2 < 56;
+}
+window.addEventListener("resize", skdOwn);
+function skdHold(b, fn) {
+  let t = null;
+  const stop = () => { clearTimeout(t); t = null; };
+  b.addEventListener("pointerdown", () => { stop(); b._held = false; t = setTimeout(() => { t = null; b._held = true; fn(); }, 600); });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, stop);
+  b.addEventListener("contextmenu", (e) => { e.preventDefault(); const fired = b._held && !t; stop(); if (!fired) fn(); });
+  b.addEventListener("click", (e) => { if (b._held) { b._held = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+}
+document.addEventListener("keydown", (e) => { if (e.key === "F2" && SK && SKD.set && !e.repeat) { e.preventDefault(); skdCloseAll(); openMenu(); } });
 // the app's fastest speed (a look whose code times the choices' fade by it): its rows come with no
 // fade and no sound, and the choices fade out faster
 function skFast() {
@@ -4803,7 +6150,7 @@ function markEnding(i, isLive) {
     return;
   }
   // (the past choices above, drawn again unlocked)
-  if (first && SK) setTimeout(() => refresh({ changed: (E.getSequence() || []).map((x, j) => (j < i && typeName(x.type) === "choice" && x.input_value != null ? j : -1)).filter((j) => j >= 0) }), 0);
+  if (first) setTimeout(() => refresh({ changed: (E.getSequence() || []).map((x, j) => (j < i && typeName(x.type) === "choice" && x.input_value != null ? j : -1)).filter((j) => j >= 0) }), 0);
 }
 // The typing row: the app's animation
 function skSpinner() {
@@ -5076,7 +6423,7 @@ function makeNode(n, i, isLive, beforeEl) {
       const { row, bubble } = speakerRow(G.roles.choiceAfter, prev, { noName: true });
       appendRich(bubble, text);
       w.appendChild(row);
-      if (E && typeof E.rewindToChoice === 'function' && n.rewindKey) {
+      if (E && typeof E.rewindToChoice === 'function' && n.rewindKey && rewindUnlocked()) {
         w.classList.add('picked');
         w.title = 'Go back to this choice';
         w.addEventListener('click', () => rewindToChoiceNode(n));
@@ -5492,6 +6839,7 @@ function chapterOptions() {
 
 async function doRewindChapter(ch, asked) {
   closeMenu();
+  if (!rewindOpen()) return; // (as the app: only once the story has reached an ending)
   if (!asked && !(await confirmBox(S('dialog_rewind_confirmation') || ('Go back to "' + ch.label + '"? Later progress is lost.'), null, null, true))) return;
   const ok = engineCall('rewinding', () => E.rewindToChapter(ch.id));
   if (!ok) { toast('Could not rewind to that chapter' + lastWarning()); return; }
@@ -5501,7 +6849,10 @@ async function doRewindChapter(ch, asked) {
 
 // past choices can be gone back to (a Twee game's app allows it once the story has reached an ending)
 function rewindUnlocked() { return !!(E && (!E.rewindUnlocked || E.rewindUnlocked())); }
+// going back to a chapter: with an app's look by its rule (skOpen), else by the same lock as past choices
+function rewindOpen() { return SK ? skOpen() : rewindUnlocked(); }
 async function rewindToChoiceNode(n) {
+  if (!rewindUnlocked()) return;
   if (!(await confirmBox((G.twee && S('dialog_rewind_time')) || 'Go back to this choice and choose again? Later progress is lost.', null, null, true))) return;
   const ok = engineCall('rewinding', () => E.rewindToChoice(String(n.input_value) + String(n.rewindKey)));
   if (!ok) { toast('Could not go back to that choice' + lastWarning()); return; }
@@ -5845,6 +7196,7 @@ function closeMenu() {
   if (!$('#menu').hidden) { $('#menu').hidden = true; playSfx('menuclose'); }
 }
 function openMenu() {
+  skdCloseAll();
   const sh = $('#sheet');
   sh.textContent = '';
   const section = (title) => sh.appendChild(el('h2', null, oneLine(title)));
@@ -5865,10 +7217,10 @@ function openMenu() {
     sh.appendChild(seg);
   }
 
-  // rewind
+  // rewind (to a chapter only once the story has reached an ending, as the app allows it)
   section(S('hud_chapter_rewind') || S('hud_rewind_story') || 'Rewind');
   const list = el('div', 'list');
-  for (const ch of chapterOptions()) {
+  for (const ch of rewindOpen() ? chapterOptions() : []) {
     const b = el('button', 'btn', ch.label);
     b.addEventListener('click', () => doRewindChapter(ch));
     list.appendChild(b);
