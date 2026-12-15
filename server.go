@@ -37,9 +37,12 @@ type server struct {
 
 	mu      sync.Mutex
 	stories map[string]*story.Story // by id: the file's name without its extension
-	// formerly is the ids of a folder's Twee stories, by the id each
-	// would have as a file in the stories folder itself, for saves made
-	// before it was moved into the folder.
+	// formerly is the ids of stories that take the saves of an id no
+	// story has, by that id (moveSavesLocked): a folder's Twee stories,
+	// by the id each would have as a file in the stories folder itself,
+	// a language's, by the ids of its older copy in no language, a
+	// story's, by each id its "formerly:" setting names, and each of
+	// their extra stories', by the extra story's id under that one.
 	formerly map[string][]string
 	// extras is the ids of each story's extra stories (StoryExtras), in
 	// its order, by its id; extraOf is each extra story's story, and
@@ -154,10 +157,11 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 }
 
 // loadStories reads every .twee, .tw and .txt file in the story
-// directory, and then each folder story's variants, with its add-on file
-// if it has one, logging how many problems each has; a story that can't
-// be parsed is left out, as is a second one with the same id, so a file
-// beside a folder keeps its id. Each story's extra stories are stories
+// directory, then each folder story's variants, then those of each
+// package file there (droppedIn), with its add-on file if it has one,
+// logging how many problems each has; a story that can't be parsed is
+// left out, as is a second one with the same id, so a file beside a
+// folder or package keeps its id. Each story's extra stories are stories
 // too, those of a story's languages sharing a title.
 func (s *server) loadStories() {
 	s.extras, s.extraOf, s.extraAt = map[string][]string{}, map[string]string{}, map[string]int{}
@@ -178,32 +182,66 @@ func (s *server) loadStories() {
 	}
 	top := maps.Clone(files) // the ids of story files here, read or not
 	s.formerly = map[string][]string{}
-	for _, e := range entries {
-		if !e.IsDir() && isPackage(e.Name()) {
-			s.log.Printf("story package %q ignored: put it in a folder of its own, named after the game", e.Name())
-		}
-		if !e.IsDir() {
-			continue
-		}
-		vs, notes := scanFolder(filepath.Join(s.cfg.StoryDir, e.Name()))
+	load := func(label, in string, vs []variant, notes []string) { // in: the folder or package file a file's name is shown in
 		if len(notes) > 0 {
-			s.log.Printf("story folder %q: %d files left out; run storyengine check", e.Name(), len(notes))
+			s.log.Printf("%s: %d files left out; run storyengine check", label, len(notes))
 		}
 		var ids []string
 		var sts []*story.Story
 		for _, v := range vs {
-			file := e.Name() + "/" + filepath.Base(v.file())
-			if !s.loadOne(files, file, v.id, func() (*story.Story, error) { return readVariant(v) }) || v.twee == "" {
+			file := in + "/" + filepath.Base(v.file())
+			if !s.loadOne(files, file, v.id, func() (*story.Story, error) { return readVariant(v) }) {
 				continue
 			}
 			ids, sts = append(ids, v.id), append(sts, s.stories[v.id])
-			if _, here := top[v.old]; v.old != v.id && !here { // a file still here keeps its saves, even if it can't be read
-				s.formerly[v.old] = append(s.formerly[v.old], v.id)
+			for _, old := range append([]string{v.old}, v.older...) { // a file still here keeps its saves, even if it can't be read
+				if _, here := top[old]; old != "" && old != v.id && !here {
+					s.formerly[old] = append(s.formerly[old], v.id)
+				}
 			}
 		}
 		shareTitle(ids, sts)
 	}
+	apps := map[string]string{} // the game folder whose package each app is
+	for _, e := range entries {
+		if e.IsDir() {
+			vs, notes := scanFolder(filepath.Join(s.cfg.StoryDir, e.Name()))
+			load(fmt.Sprintf("story folder %q", e.Name()), e.Name(), vs, notes)
+			if len(vs) > 0 && vs[0].app != nil && vs[0].app.id != "" {
+				apps[vs[0].app.id] = e.Name()
+			}
+		}
+	}
+	ds, notes := droppedIn(s.cfg.StoryDir, apps)
+	if len(notes) > 0 {
+		s.log.Printf("story packages in the stories folder: %d files left out; run storyengine check", len(notes))
+	}
+	for _, d := range ds { // one at a time, so each package's files can go before the next is read
+		name := filepath.Base(d.path)
+		if d.why != "" {
+			s.log.Printf("story package %q: %s", name, d.why)
+		}
+		vs, notes := scanPackage(d.path, d.id, d.addOn)
+		load(fmt.Sprintf("story package %q", name), name, vs, notes)
+	}
+	for _, id := range slices.Sorted(maps.Keys(s.stories)) { // StorySettings' "formerly:"
+		for _, old := range s.stories[id].Formerly {
+			if _, here := files[old]; !here && validStoryID(old) {
+				s.formerly[old] = append(s.formerly[old], id)
+			}
+		}
+	}
 	s.addExtras(files)
+	for _, old := range slices.Sorted(maps.Keys(s.formerly)) { // an old id's extra stories' saves go to the new one's
+		for _, id := range s.formerly[old] {
+			for _, xid := range s.extras[id] {
+				x := extraID(old, s.stories[id].Extras[s.extraAt[xid]].Place)
+				if _, here := files[x]; !here && validStoryID(x) {
+					s.formerly[x] = append(s.formerly[x], xid)
+				}
+			}
+		}
+	}
 	s.shareExtraTitles()
 	s.logReleased()
 }
@@ -1011,6 +1049,16 @@ func checkFiles(args []string, out io.Writer) int {
 			path = base
 		}
 		id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+		if dir := filepath.Dir(path); !isStoriesFolder(dir) {
+			if _, lang := langOf(id); !lang { // a game folder's file in no language may be an older copy
+				_, notes := scanFolder(dir)
+				for _, n := range notes {
+					if strings.HasPrefix(n, filepath.Join(dir, filepath.Base(path))+": an older copy") {
+						fmt.Fprintln(out, n)
+					}
+				}
+			}
+		}
 		st, err := readStory(path, id)
 		code = max(code, report(path, st, err, each, out))
 	}

@@ -123,7 +123,7 @@ func TestTweeFolderCheck(t *testing.T) {
 		t.Errorf("add-on: %d\n%s", code, out.String())
 	}
 
-	writeFiles(t, g, map[string]string{"Other.en.twee": gameStory("The Orchard", "Hi."), "Story.txt": gameStory("The Orchard", "Hi.")})
+	writeFiles(t, g, map[string]string{"Other.en.twee": gameStory("The Orchard", "Hi."), "Story.txt": gameStory("The Orchard", "Hi there.")})
 	writeFiles(t, dir, map[string]string{"orchard_de.twee": gameStory("Elsewhere", "Hi.")})
 	vs, notes := scanFolder(g)
 	var ids []string

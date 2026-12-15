@@ -38,8 +38,10 @@ var (
 	tagRE    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]*$`)
 )
 
-// pkgApp is a package's code, read when first asked for.
+// pkgApp is a package's code, read when first asked for, and its app's
+// package id.
 type pkgApp struct {
+	id   string // the app's package id, "" if it has none
 	once sync.Once
 	dex  [][]byte
 	code appCode

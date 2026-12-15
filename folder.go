@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"cmp"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -41,6 +42,7 @@ type variant struct {
 	addOn      string            // "" if it has none
 	twee       string            // its Twee file, "" for waypoints
 	old        string            // a Twee file's id were it in the stories folder itself
+	older      []string          // the ids of the Twee file in no language that is an older copy of this one, if any (dropOlderCopy)
 	pkg        map[string][]byte // its files, by path, if they are a package's
 	app        *pkgApp           // its package's code, if it is a package's
 }
@@ -188,6 +190,7 @@ func scanFiles(dir, name string, names []string, pkg map[string][]byte, addOn fu
 		}
 	}
 	slices.SortFunc(out, func(a, b variant) int { return strings.Compare(a.id, b.id) })
+	out, notes = dropOlderCopy(out, notes)
 	return out, notes
 }
 
@@ -322,11 +325,27 @@ func unpairedStrings(dir string, vs []variant) []string {
 }
 
 // variantOfFile is the variant of a folder story that path, its
-// waypoints file or its add-on, belongs to.
+// waypoints file or its add-on, belongs to, or, in the stories folder,
+// of a package there that path is the add-on of.
 func variantOfFile(path string) (variant, bool) {
-	for _, v := range folderVariants(filepath.Dir(path)) {
-		for _, f := range []string{v.waypoints, v.categories, v.strs, v.addOn, v.twee} {
-			if f != "" && strings.EqualFold(filepath.Base(f), filepath.Base(path)) {
+	dir := filepath.Dir(path)
+	of := func(vs []variant) (variant, bool) {
+		for _, v := range vs {
+			for _, f := range []string{v.waypoints, v.categories, v.strs, v.addOn, v.twee} {
+				if f != "" && strings.EqualFold(filepath.Base(f), filepath.Base(path)) {
+					return v, true
+				}
+			}
+		}
+		return variant{}, false
+	}
+	if !isStoriesFolder(dir) {
+		return of(folderVariants(dir))
+	}
+	ds, _ := droppedIn(dir, nil) // an add-on of a package there
+	for _, d := range ds {
+		if vs, _ := scanPackage(d.path, d.id, d.addOn); len(vs) > 0 {
+			if v, ok := of(vs); ok {
 				return v, true
 			}
 		}
@@ -350,7 +369,7 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 	for _, n := range notes {
 		fmt.Fprintln(out, n)
 	}
-	if dir != "" {
+	if dir != "" && !(isPackage(label) && isStoriesFolder(dir)) { // a package there takes no story file's id
 		for _, n := range clashes(dir, vs) {
 			fmt.Fprintln(out, n)
 		}
@@ -369,7 +388,7 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 		if _, lang := langOf(v.id); st != nil && lang { // one with no language is listed apart
 			read[v.id] = st
 		}
-		if st != nil && v.twee != "" {
+		if st != nil {
 			ids, sts = append(ids, v.id), append(sts, st)
 		}
 	}
@@ -404,7 +423,7 @@ func clashes(dir string, vs []variant) []string {
 	return out
 }
 
-// shareTitle gives a folder story's Twee variants, sts with their ids,
+// shareTitle gives a folder story's variants, sts with their ids,
 // one title, so they are listed as one: the title most of them have, on
 // a tie the English one's, else the first one's. It is true if they had
 // more than one.
@@ -468,4 +487,75 @@ func report(path string, st *story.Story, err error, each bool, out io.Writer) i
 		fmt.Fprintf(out, "%s: %s\n", path, p)
 	}
 	return 1
+}
+
+// dropOlderCopy leaves out of a folder story's variants, vs, its Twee
+// file in no language if it is an older copy of one language's: if, of
+// that one alone, it has 90% or more of its passages, each a passage of
+// the same name and text, line endings, trailing spaces and a byte order
+// mark aside. The language's variant takes its saves, by its id and its
+// old one (older), and a note says so, and that its add-on is not used.
+func dropOlderCopy(vs []variant, notes []string) ([]variant, []string) {
+	nolang := slices.IndexFunc(vs, func(v variant) bool { _, lang := langOf(v.id); return v.twee != "" && !lang })
+	if nolang < 0 || len(vs) < 2 {
+		return vs, notes
+	}
+	mine := passageHashes(vs[nolang])
+	if len(mine) == 0 {
+		return vs, notes
+	}
+	match, same := -1, 0
+	for j, v := range vs {
+		if _, lang := langOf(v.id); !lang || v.twee == "" {
+			continue
+		}
+		theirs, n := passageHashes(v), 0
+		for h := range mine {
+			if theirs[h] {
+				n++
+			}
+		}
+		if n*10 >= len(mine)*9 {
+			if match >= 0 {
+				return vs, notes // a copy of two languages' is no one's
+			}
+			match, same = j, n
+		}
+	}
+	if match < 0 {
+		return vs, notes
+	}
+	code, _ := langOf(vs[match].id)
+	note := fmt.Sprintf("%s: an older copy of the _%s story (%d of %d passages the same); not listed", vs[nolang].twee, code, same, len(mine))
+	if a := vs[nolang].addOn; a != "" {
+		note += fmt.Sprintf(", nor its add-on, %s", filepath.Base(a))
+	}
+	notes = append(notes, note)
+	vs[match].older = []string{vs[nolang].id, vs[nolang].old}
+	return slices.Delete(vs, nolang, nolang+1), notes
+}
+
+// passageHashes is a hash of each passage of a Twee variant's file, of
+// its name and its text, line endings, trailing spaces and a byte order
+// mark aside; none if it can't be read.
+func passageHashes(v variant) map[[sha256.Size]byte]bool {
+	f, err := v.open(v.twee)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	st, err := story.Parse(io.LimitReader(f, int64(maxEntry)), v.id)
+	if err != nil {
+		return nil
+	}
+	out := map[[sha256.Size]byte]bool{}
+	for name, p := range st.Passages {
+		body := strings.ReplaceAll(strings.ReplaceAll(strings.TrimPrefix(p.Body, "\ufeff"), "\r\n", "\n"), "\r", "\n")
+		lines := strings.Split(body, "\n")
+		for k, l := range lines {
+			lines[k] = strings.TrimRight(l, " \t")
+		}
+		out[sha256.Sum256([]byte(name+"\x00"+strings.TrimRight(strings.Join(lines, "\n"), "\n")))] = true
+	}
+	return out
 }

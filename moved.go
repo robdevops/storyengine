@@ -5,14 +5,17 @@ import (
 	"slices"
 )
 
-// moveSavesLocked moves the saves of a story whose file was moved from
-// the stories folder into a folder of its own, so its id changed (from
-// FILE_XX to FOLDER_XX): every saved id that no story has now, but a
-// folder's Twee file would have had in the stories folder itself, is
-// changed to that file's id. When files of several folders would have
-// had it, as when two games each have a StoryData_XX file, it is the one
-// whose story has every passage the saves name, if only one does; else
-// the saves are left as they are. s.mu is held.
+// moveSavesLocked moves the saves of a story whose id changed: every
+// saved id that no story has now, but that s.formerly gives stories for,
+// is changed to that story's id. Those are a folder's Twee file's, by the
+// id it would have had in the stories folder itself (moved from there
+// into a folder, FILE_XX is now FOLDER_XX); a language's, by the id of
+// the file in no language that is an older copy of it (dropOlderCopy);
+// and a story's, by each id its StorySettings' "formerly:" names. When
+// several stories could take them, as when two games each have a
+// StoryData_XX file, it is the one whose story has every passage the
+// saves name, if only one does; else the saves are left as they are.
+// s.mu is held.
 func (s *server) moveSavesLocked() {
 	used := map[string]map[string]bool{} // the passages saved, by story id
 	note := func(id, passage string) {
@@ -70,9 +73,9 @@ func (s *server) moveSavesLocked() {
 		}
 		if len(fits) == 1 {
 			to[old] = fits[0]
-			s.log.Printf("story %s: saves moved from %s, its id before it was in a folder", fits[0], old)
+			s.log.Printf("story %s: saves moved from %s, an id it had before", fits[0], old)
 		} else {
-			s.log.Printf("story id %s: saved, but %d stories in folders had it before; saves left as they are", old, len(fits))
+			s.log.Printf("story id %s: saved, but %d stories could have had it before; saves left as they are", old, len(fits))
 		}
 	}
 	if len(to) == 0 {

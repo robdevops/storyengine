@@ -186,9 +186,20 @@ The folder's name is the stories' id, so use letters, digits, `-` and
 
 For a game whose Android package keeps its story in `assets/`, as
 `StoryData_XX.txt` for each language `XX` or as waypoints files, put
-the package itself in a folder of its own, with the game's add-ons: a
-zip of split APKs, an `.apk`, `.xapk`, `.apks` or `.apkm`, or the
-package unpacked. Each add-on is named after its story file,
+the package itself in the stories folder: a zip of split APKs, an
+`.apk`, `.xapk`, `.apks` or `.apkm`. Its id is made from the app's own
+package id, so the file's name doesn't matter: `org.example.alice.google`
+is `/story alice_en`, `alice_de` (docs/FORMAT.md, A package in the
+stories folder itself, has the rule); `storyengine check
+stories/game.zip` and the log show it. Its add-ons go beside it, named
+after that id, `alice_en.add.twee`, or after the package file,
+`game_en.add.twee` for `game.zip`. Of two packages of one app, only
+the first by file name is read: remove the old one when you add a new
+one.
+
+Or put the package, or the package unpacked, in a folder of its own,
+with the game's add-ons: the folder's name is then its id, as for any
+game folder. Each add-on is named after its story file,
 `StoryData_XX.add.twee`, or after its id, `mygame_XX.add.twee`. Under
 systemd, with the package in `game.zip` and the add-ons in `addons`:
 
@@ -205,11 +216,21 @@ choices, is derived from the package itself, and an add-on's passages
 replace those; `storyengine check -v stories/mygame` says which, and
 which add-on passages say the same and can go. A release date never is. A `StoryData.txt` with no
 language, where a package has one, is a story of its own, `/story
-mygame`, listed apart. To leave it out, copy the story files you want
+mygame`, listed apart, unless it is an older copy of one language's
+file, 90% or more of its passages the same: then it is not listed,
+nor its add-on, `storyengine check` says so, and its saves move to
+that language's story. To leave out another, copy the story files you want
 from `assets/` into the folder in place of the package: a `.txt` file
 with no `::` passage line in it, like notes or a licence, is ignored,
 but any other `.txt` there is read as a story. Then `storyengine check
 stories/mygame` checks each language, from the package or the files.
+
+**Moving a game's package out of its folder.** A game folder's stories
+take the folder's name as their id; the same package in the stories
+folder itself takes its app's. To keep their saves, add `formerly:
+mygame_en` to the `StorySettings` of each language's add-on, with that
+language's old id (docs/FORMAT.md): the engine moves them, and its
+extra stories', when it starts.
 
 **Moving a game into a folder.** If a game's `StoryData_XX.txt` files
 are in the stories folder itself, move them with their add-ons into a

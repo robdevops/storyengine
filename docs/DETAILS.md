@@ -10,7 +10,7 @@ from its environment file.
 | Variable | Default | What it does |
 |---|---|---|
 | `STORY_STATE_DIR` | set by signalbot (`addons/story` in its state directory) | where `story.json` and the log are kept |
-| `STORY_DIR` | `stories` in `STORY_STATE_DIR` | the story files: `.twee`, `.tw` or `.txt`, one story each, and folder stories: a folder for each game, of its files or its game package |
+| `STORY_DIR` | `stories` in `STORY_STATE_DIR` | the story files: `.twee`, `.tw` or `.txt`, one story each, game packages, and folder stories: a folder for each game, of its files or its game package |
 | `STORY_SPEED` | `1` | every pause and wait is multiplied by it: `0.05` to test a story quickly |
 | `STORY_MEMLIMIT` | `64MiB` | the engine's memory limit |
 | `STORY_RATE` | `40` | the posts a minute signalbot lets the engine make in a chat: no higher than the addon block's `rate` `per_minute` |
@@ -26,7 +26,10 @@ it, its id likewise the folder's name, `_` and the language its file's
 name ends in: `mygame/StoryData_de.txt` is `/story mygame_de`, and a
 file with no language, `mygame/StoryData.txt`, is `/story mygame`. A
 folder with a game package in place of story files (docs/FORMAT.md) has
-the ids the package's story files would have copied into it, and its
+the ids the package's story files would have copied into it, and a
+package in the stories folder itself those its app's package id gives,
+from its `AndroidManifest.xml` (read only for that attribute, its
+offsets checked against its size), and its
 Twee stories the passages derived from it: its code, read only for a
 Twee story and limited apart from its story files (code past the limit
 is left out), is read once for all its languages when the stories are
@@ -50,9 +53,12 @@ stories folder into a folder of its own, a saved id no story has any
 more, but that a folder's Twee file would have had in the stories folder
 itself (`storydata_en` for `mygame/StoryData_en.txt`), is changed to the
 file's new id when the engine starts, unless a file with that id is
-still in the stories folder itself, even one that can't be read. If
-files in several folders would
-have had it, the saves go to the one whose story has every passage they
+still in the stories folder itself, even one that can't be read. So is
+the id of a game's file in no language that is left out as an older
+copy of a language's (`mygame` to `mygame_en`, and its id before it
+was in a folder), and each id a story's `formerly:` setting names, each
+with its extra stories' ids (`mygame.extra1` to `mygame.extra1_en`). If several stories could take a saved id,
+the saves go to the one whose story has every passage they
 name, and stay as they are if that isn't one alone.
 
 ### If signalbot says "server exited"

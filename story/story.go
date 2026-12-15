@@ -73,6 +73,9 @@ type Story struct {
 	// BadReleased is a "released:" value that isn't a date Released
 	// takes, for Check to report; "" if there is none.
 	BadReleased string
+	// Formerly is StorySettings' "formerly: ID, ID": ids the story had
+	// before, in lower case, whose saves it takes when no story has them.
+	Formerly []string
 	// Extras are the stories StoryExtras names that start at one of this
 	// story's passages. Extra makes each a story.
 	Extras   []ExtraStory
@@ -249,6 +252,11 @@ func ParseLayered(r io.Reader, name string, derived io.Reader, adds ...io.Reader
 						}
 						s.NeverAsk[f] = true
 					}
+				}
+			case k == "formerly":
+				s.Formerly = nil
+				for _, f := range strings.FieldsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",", r) }) {
+					s.Formerly = append(s.Formerly, strings.ToLower(f))
 				}
 			case k == "busy":
 				s.BusyAlways = strings.EqualFold(strings.Join(strings.Fields(v), " "), "every delay")

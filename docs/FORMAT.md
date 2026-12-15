@@ -172,6 +172,12 @@ It caught! The lights are coming back on.
     they differ. A date it can't read leaves the story undated, and
     `storyengine check` reports it. An extra story (`StoryExtras`) has
     its story's date, and is listed just after it whatever its date.
+  - `formerly: mygame_en` names ids the story had before, a comma or
+    space between two: when the engine starts, saves kept under one of
+    them that no story has now move to this story, as when a game's
+    folder is replaced by its package in the stories folder itself
+    (Game packages, below). Put it in each language's add-on, with that
+    language's old id; its extra stories' saves move with it.
 
   Other settings in it are ignored.
 - **A name defined twice:** the later passage replaces the earlier, as
@@ -321,7 +327,14 @@ stories/mygame/
 - **Ids:** each file is a story, its id the folder's name, `_` and the
   language its name ends in, as above, in lower case: `mygame_en`,
   `mygame_de`. A file whose name ends in no language is the story
-  `mygame`, listed apart. Two files with one id, like `a_en.txt` and
+  `mygame`, listed apart, unless it is an older copy of one language's
+  file: if 90% or more of its passages, of that language's alone, are
+  each a passage of the same name and text there (line endings,
+  trailing spaces and a byte order mark aside, in any order), it is
+  not listed, nor is its add-on, `storyengine check` says so ("an
+  older copy of the _en story (19 of 20 passages the same); not
+  listed"), and its saves, and its extra stories', move to that
+  language's. Two files with one id, like `a_en.txt` and
   `b.en.twee`, are one too many: the second by name is left out. A file
   in the stories folder itself keeps its id over a folder's.
 - **Title:** the `StoryTitle` most of the files have, or, on a tie, the
@@ -359,12 +372,56 @@ unpacked, with `assets/` in it. Its story files are read from the top of
   package left out, with a note. Of two packages, the first with story
   files is read: `assets/`, then `base.apk`, then the others by name.
   Hidden files, like `._game.zip`, are not packages.
-- A package file in the stories folder itself is not read: the log says
-  to put it in a folder of its own.
+- A package file can also go in the stories folder itself, with no
+  folder of its own (below).
 - A nested APK may hold up to 256 MB, a story file 64 MB, and a
   package's story files 256 MB in all.
 - `storyengine check stories/mygame`, or `stories/mygame/game.zip`,
   says why a package is not read, or can't be.
+
+#### A package in the stories folder itself
+
+A package file put straight in the stories folder, `stories/game.zip`,
+is read as a game folder's is, but its id is made from the app's
+package id, in the `AndroidManifest.xml` beside its `assets/`, so it
+stays the same when the file is renamed:
+
+- **Id:** the package id's last part, in lower case: `org.example.alice`
+  is `alice`, its stories `alice_en`, `alice_de`. Last parts that only
+  name a store, `google`, `goog`, `android`, `amazon`, `play`, `gp` or
+  `app`, are dropped first, and the last part loses a `google`, `goog`,
+  `android` or `amazon` it ends in, if 3 letters are left:
+  `org.example.alice.google` and `org.example.alicegoog` are `alice`
+  too. A character other than a letter or digit is `-`, and an id is
+  cut to 28 characters.
+- If a folder or a story file in any language in the stories folder has
+  that id (`alice`, `alice_fr.twee`), or another package's app wants it
+  too, it takes the last two parts joined by `-`, `example-alice`, then
+  three, and so on; both packages do, so an id depends on the apps
+  there, not on the files' names. A package with no id left is left
+  out. The log and `storyengine check` of the package say why. A folder
+  or story file added later takes the id from a package that had it, and
+  that package's saves stay under it: give the new one another name.
+- A second package of the same app is left out: the first by file name,
+  in any case, is read, so to replace a game's package, remove the old
+  one. So is a package of an app a game folder's package is.
+- A package with no manifest, or one that can't be read, takes its
+  file's name: `Alice Game.zip` is `alice-game`.
+- **Add-ons:** beside it, named after its id, `alice_en.add.twee`, or
+  after the package file, `Alice Game_en.add.twee` for `Alice Game.zip`,
+  unless that name is a story file's or another package's by its id;
+  the first wins if both are there. `StoryData_en.add.twee` is not one:
+  in the stories folder that name is a story file's add-on. To keep a
+  game's add-ons in a folder, put its package in that folder too: it is
+  a game folder, named as you like.
+- **Saves:** a game folder's stories moved here get new ids, so their
+  saves stay under the old ones, unless each language's add-on names
+  its old id: `formerly: mygame_en` in its `StorySettings`. Its extra
+  stories' saves move with it.
+- `storyengine check stories/game.zip` reads it this way when its folder
+  is `STORY_DIR`, or, with `STORY_DIR` not set, is named `stories`;
+  else as its folder's game package. Checking it reads every package in
+  the folder, and each game folder's, to give each its id.
 
 #### Passages derived from a package
 
@@ -453,7 +510,8 @@ stories/garden/
 - **Ids and title:** each language is a story, its id the folder's name,
   `_` and the language, in lower case: `garden_en`, `garden_de`. They
   are listed as one story, titled with the folder's name, unless an
-  add-on's `StoryTitle` names it.
+  add-on's `StoryTitle`, or the story's own, names it: then by the title
+  most of them have, on a tie the English one's.
 - **Add-ons:** `NAME_XX.add.twee`, in the folder, as for a Twee story:
   `StoryTitle`, `StoryEndings`, `StoryCheckpoints`, `StoryBusy`,
   `StoryWaiting`, `StorySpeakers` (below), and `StorySettings`, for

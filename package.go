@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/robdevops/storyengine/internal/axml"
 )
 
 // A game package is an Android app as its store ships it: a zip of split
@@ -22,6 +24,9 @@ import (
 // The most a package's entries may hold, uncompressed: a nested APK, or
 // its story files in all, and a story file.
 var maxNested, maxEntry uint64 = 256 << 20, 64 << 20
+
+// maxManifest is the most a package's AndroidManifest.xml may hold.
+const maxManifest = 4 << 20
 
 // isPackage reports whether a file's name is a game package's, not a
 // split APK's config or a hidden file's, like a macOS ._game.zip.
@@ -86,8 +91,9 @@ func packagesIn(dir string, entries []os.DirEntry) []string {
 
 // scanPackage is the variants of the story in the package at pkg, named
 // name, as scanFolder gives them, with addOn finding each one's add-on,
-// and notes on what it leaves out. A .txt file in it with no passage line
-// is left out without a note: packages ship such files.
+// and notes on what it leaves out; their app has its package id. A .txt
+// file in it with no passage line is left out without a note: packages
+// ship such files.
 func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]variant, []string) {
 	dir, byPath := pkg, map[string][]byte{} // an unpacked app's assets/ is read from disk
 	var names []string
@@ -114,7 +120,7 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 			}
 		}
 	} else {
-		files, dexes, err := readPackage(pkg)
+		files, dexes, id, err := readPackage(pkg)
 		if err != nil {
 			return nil, []string{fmt.Sprintf("%s: %v", pkg, err)}
 		}
@@ -122,7 +128,7 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 		for n, b := range files {
 			byPath[filepath.Join(dir, n)] = b
 		}
-		names, app.dex = slices.Sorted(maps.Keys(files)), dexes
+		names, app.dex, app.id = slices.Sorted(maps.Keys(files)), dexes, id
 	}
 	vs, notes := scanFiles(dir, name, names, byPath, addOn)
 	for i := range vs {
@@ -138,27 +144,18 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 // zip at path, or, if it has no assets/, of the APK in it: base.apk, a
 // bundle's splits/base-master.apk, or its only other .apk but a config's;
 // and, if it has a Twee story, that zip's or APK's code, its classes*.dex
-// files, as many as are within the limits, apart from the story's.
-func readPackage(path string) (map[string][]byte, [][]byte, error) {
+// files, as many as are within the limits, apart from the story's; and
+// the app's package id, from that zip's or APK's AndroidManifest.xml,
+// "" if it has none that can be read.
+func readPackage(path string) (map[string][]byte, [][]byte, string, error) {
 	zr, err := zip.OpenReader(path)
 	if err != nil {
-		return nil, nil, fmt.Errorf("can't be read as a package: %w", err)
+		return nil, nil, "", fmt.Errorf("can't be read as a package: %w", err)
 	}
 	defer zr.Close()
-	z, in := &zr.Reader, ""
-	if !slices.ContainsFunc(z.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, "assets/") }) {
-		apk := mainAPK(z)
-		if apk == nil {
-			return nil, nil, errors.New("no assets/ in it, and no base.apk or other .apk with one")
-		}
-		b, err := readEntry(apk, maxNested)
-		if err != nil {
-			return nil, nil, err
-		}
-		in = apk.Name + ": "
-		if z, err = zip.NewReader(bytes.NewReader(b), int64(len(b))); err != nil {
-			return nil, nil, fmt.Errorf("%scan't be read as a package: %w", in, err)
-		}
+	z, in, err := assetZip(&zr.Reader)
+	if err != nil {
+		return nil, nil, "", err
 	}
 	out := map[string][]byte{}
 	var dexes [][]byte
@@ -169,14 +166,15 @@ func readPackage(path string) (map[string][]byte, [][]byte, error) {
 			continue
 		}
 		if total += f.UncompressedSize64; total > maxNested {
-			return nil, nil, fmt.Errorf("%sits story files are over %d MB in all", in, maxNested>>20)
+			return nil, nil, "", fmt.Errorf("%sits story files are over %d MB in all", in, maxNested>>20)
 		}
 		if out[name], err = readEntry(f, maxEntry); err != nil {
-			return nil, nil, fmt.Errorf("%s%w", in, err)
+			return nil, nil, "", fmt.Errorf("%s%w", in, err)
 		}
 	}
+	app := manifestApp(z)
 	if !slices.ContainsFunc(slices.Collect(maps.Keys(out)), isTwee) {
-		return out, nil, nil
+		return out, nil, app, nil
 	}
 	total = 0
 	for _, f := range z.File {
@@ -190,7 +188,58 @@ func readPackage(path string) (map[string][]byte, [][]byte, error) {
 			dexes = append(dexes, b)
 		}
 	}
-	return out, dexes, nil
+	return out, dexes, app, nil
+}
+
+// assetZip is z, or, if it has no assets/, the APK in it (mainAPK),
+// read, and what an error about that APK starts with.
+func assetZip(z *zip.Reader) (*zip.Reader, string, error) {
+	if slices.ContainsFunc(z.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, "assets/") }) {
+		return z, "", nil
+	}
+	apk := mainAPK(z)
+	if apk == nil {
+		return nil, "", errors.New("no assets/ in it, and no base.apk or other .apk with one")
+	}
+	b, err := readEntry(apk, maxNested)
+	if err != nil {
+		return nil, "", err
+	}
+	in := apk.Name + ": "
+	if z, err = zip.NewReader(bytes.NewReader(b), int64(len(b))); err != nil {
+		return nil, "", fmt.Errorf("%scan't be read as a package: %w", in, err)
+	}
+	return z, in, nil
+}
+
+// manifestApp is the app's package id in z's AndroidManifest.xml, ""
+// if it has none that can be read.
+func manifestApp(z *zip.Reader) string {
+	i := slices.IndexFunc(z.File, func(f *zip.File) bool { return f.Name == "AndroidManifest.xml" })
+	if i < 0 {
+		return ""
+	}
+	b, err := readEntry(z.File[i], maxManifest)
+	if err != nil {
+		return ""
+	}
+	app, _ := axml.Package(b)
+	return app
+}
+
+// readApp is the app's package id of the package file at path, as
+// readPackage gives it, without reading its story files.
+func readApp(path string) string {
+	zr, err := zip.OpenReader(path)
+	if err != nil {
+		return ""
+	}
+	defer zr.Close()
+	z, _, err := assetZip(&zr.Reader)
+	if err != nil {
+		return ""
+	}
+	return manifestApp(z)
 }
 
 // mainAPK is the APK in a zip of split APKs with the game's assets:
@@ -244,11 +293,15 @@ func (v variant) open(path string) (io.ReadCloser, error) {
 
 // packageVariants is the variants of the folder story at path, and notes
 // on what it leaves out; for a package file, those of the folder it is
-// in that are read from it, or the note on why it is not read.
+// in that are read from it, or the note on why it is not read; in the
+// stories folder itself, its own (droppedVariants).
 func packageVariants(path string) ([]variant, []string) {
 	path = filepath.Clean(path)
 	if st, err := os.Stat(path); err != nil || st.IsDir() {
 		return scanFolder(path)
+	}
+	if dir := filepath.Dir(path); isStoriesFolder(dir) {
+		return droppedVariants(dir, path)
 	}
 	vs, notes := scanFolder(filepath.Dir(path))
 	in := filepath.Join(path, "assets") + string(filepath.Separator)

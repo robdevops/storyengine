@@ -270,18 +270,6 @@ func TestPackageMovedSaves(t *testing.T) {
 	}
 }
 
-// TestPackageTopLevel: a package file in the stories folder itself is
-// not read: the log says to put it in a folder of its own.
-func TestPackageTopLevel(t *testing.T) {
-	r := newRig(t, nil)
-	writeFiles(t, filepath.Join(r.dir, "stories"), map[string]string{"alice.zip": splitZip(t, aliceAssets()), "._bob.zip": "AppleDouble"})
-	r.restart(nil)
-	if got := storyIDs(r); len(got) != 0 || !strings.Contains(r.logs.String(), `story package "alice.zip" ignored: put it in a folder of its own`) ||
-		strings.Contains(r.logs.String(), "bob") {
-		t.Errorf("ids %q\n%s", got, r.logs)
-	}
-}
-
 // TestPackageCheckIgnored: check of a package the folder's story is not
 // read from says why, and check of one it is read from names clashes
 // beside the folder.
@@ -385,17 +373,17 @@ func TestPackageLimits(t *testing.T) {
 	})
 	defer func(n, e uint64) { maxNested, maxEntry = n, e }(maxNested, maxEntry)
 	maxNested, maxEntry = 2<<20, 1<<20
-	if _, _, err := readPackage(filepath.Join(root, "nested.zip")); err == nil || err.Error() != "base.apk: assets/StoryData_en.txt is 2 MB, over the 1 MB limit" {
+	if _, _, _, err := readPackage(filepath.Join(root, "nested.zip")); err == nil || err.Error() != "base.apk: assets/StoryData_en.txt is 2 MB, over the 1 MB limit" {
 		t.Errorf("nested: %v", err)
 	}
 	maxEntry = 2 << 20
-	if _, _, err := readPackage(filepath.Join(root, "two.apk")); err == nil || err.Error() != "its story files are over 2 MB in all" {
+	if _, _, _, err := readPackage(filepath.Join(root, "two.apk")); err == nil || err.Error() != "its story files are over 2 MB in all" {
 		t.Errorf("in all: %v", err)
 	}
-	if _, code, err := readPackage(filepath.Join(root, "code.apk")); err != nil || len(code) != 1 {
+	if _, code, _, err := readPackage(filepath.Join(root, "code.apk")); err != nil || len(code) != 1 {
 		t.Errorf("code: %d files, %v", len(code), err)
 	}
-	if _, code, err := readPackage(filepath.Join(root, "wp.apk")); err != nil || code != nil {
+	if _, code, _, err := readPackage(filepath.Join(root, "wp.apk")); err != nil || code != nil {
 		t.Errorf("a waypoints story's code: %d files, %v", len(code), err)
 	}
 
@@ -410,7 +398,7 @@ func TestPackageLimits(t *testing.T) {
 	w.Write([]byte(gameStory("Alice", "Hi.")))
 	z.Close()
 	writeFiles(t, root, map[string]string{"odd.apk": b.String()})
-	if _, _, err := readPackage(filepath.Join(root, "odd.apk")); err == nil || err.Error() != fmt.Sprintf("assets/StoryData_en.txt: unsupported compression method %d", method) {
+	if _, _, _, err := readPackage(filepath.Join(root, "odd.apk")); err == nil || err.Error() != fmt.Sprintf("assets/StoryData_en.txt: unsupported compression method %d", method) {
 		t.Errorf("method: %v", err)
 	}
 }
