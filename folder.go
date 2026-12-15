@@ -45,6 +45,7 @@ type variant struct {
 	older      []string          // the ids of the Twee file in no language that is an older copy of this one, if any (dropOlderCopy)
 	pkg        map[string][]byte // its files, by path, if they are a package's
 	app        *pkgApp           // its package's code, if it is a package's
+	ref        *pkgRef           // its package's story other languages' speaker names follow, if it is a package's
 }
 
 // file is the variant's story file: its waypoints or Twee file.
