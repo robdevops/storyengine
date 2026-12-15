@@ -1,8 +1,10 @@
-// Package axmltest writes binary AndroidManifest.xml files for tests.
+// Package axmltest writes binary XML files for tests: manifests and
+// layouts.
 package axmltest
 
 import (
 	"encoding/binary"
+	"slices"
 	"unicode/utf16"
 )
 
@@ -77,6 +79,100 @@ func Manifest(pkg string, utf8, typed bool) []byte {
 	attr(0xffffffff, 1, raw, 0x03, 5)
 
 	body := append(append(pool, ns...), el...)
+	out := le.AppendUint16(nil, 3)
+	out = le.AppendUint16(out, 8)
+	out = le.AppendUint32(out, uint32(8+len(body)))
+	return append(out, body...)
+}
+
+// Attr is an attribute of an Element: the resource id of its name, as
+// android:id's 0x010100d0, and its typed value.
+type Attr struct {
+	Res  uint32
+	Type byte // 0x01 a reference, 0x10 a number
+	Data uint32
+}
+
+// Element is an element of a Tree, by its name.
+type Element struct {
+	Name  string
+	Attrs []Attr
+}
+
+// Tree is a binary XML file of elements es, in turn, each closed before
+// the next, with UTF-8 strings and a resource map naming each
+// attribute's name.
+func Tree(es ...Element) []byte {
+	le := binary.LittleEndian
+	var strs []string
+	var res []uint32
+	index := func(s string) uint32 {
+		if i := slices.Index(strs, s); i >= 0 {
+			return uint32(i)
+		}
+		strs = append(strs, s)
+		return uint32(len(strs) - 1)
+	}
+	for _, e := range es { // attributes' names first, as the resource map indexes them
+		for _, a := range e.Attrs {
+			if !slices.Contains(res, a.Res) {
+				res = append(res, a.Res)
+				strs = append(strs, "a"+string(rune('a'+len(res))))
+			}
+		}
+	}
+	var els []byte
+	for _, e := range es {
+		el := le.AppendUint16(nil, 0x0102)
+		el = le.AppendUint16(el, 16)
+		for _, v := range []uint32{uint32(36 + 20*len(e.Attrs)), 1, 0xffffffff, 0xffffffff, index(e.Name)} {
+			el = le.AppendUint32(el, v)
+		}
+		for _, v := range []uint16{20, 20, uint16(len(e.Attrs)), 0, 0, 0} {
+			el = le.AppendUint16(el, v)
+		}
+		for _, a := range e.Attrs {
+			for _, v := range []uint32{0xffffffff, uint32(slices.Index(res, a.Res)), 0xffffffff} {
+				el = le.AppendUint32(el, v)
+			}
+			el = append(le.AppendUint16(el, 8), 0, a.Type)
+			el = le.AppendUint32(el, a.Data)
+		}
+		end := le.AppendUint16(nil, 0x0103)
+		end = le.AppendUint16(end, 16)
+		for _, v := range []uint32{24, 1, 0xffffffff, 0xffffffff, index(e.Name)} {
+			end = le.AppendUint32(end, v)
+		}
+		els = append(append(els, el...), end...)
+	}
+	var data []byte
+	var offs []uint32
+	for _, s := range strs {
+		offs = append(offs, uint32(len(data)))
+		data = append(data, byte(len(utf16.Encode([]rune(s)))), byte(len(s)))
+		data = append(append(data, s...), 0)
+	}
+	for len(data)%4 != 0 {
+		data = append(data, 0)
+	}
+	start := uint32(28 + 4*len(strs))
+	pool := le.AppendUint16(nil, 1)
+	pool = le.AppendUint16(pool, 28)
+	pool = le.AppendUint32(pool, start+uint32(len(data)))
+	for _, v := range []uint32{uint32(len(strs)), 0, 1 << 8, start, 0} {
+		pool = le.AppendUint32(pool, v)
+	}
+	for _, o := range offs {
+		pool = le.AppendUint32(pool, o)
+	}
+	pool = append(pool, data...)
+	rm := le.AppendUint16(nil, 0x0180)
+	rm = le.AppendUint16(rm, 8)
+	rm = le.AppendUint32(rm, uint32(8+4*len(res)))
+	for _, r := range res {
+		rm = le.AppendUint32(rm, r)
+	}
+	body := append(append(pool, rm...), els...)
 	out := le.AppendUint16(nil, 3)
 	out = le.AppendUint16(out, 8)
 	out = le.AppendUint32(out, uint32(8+len(body)))

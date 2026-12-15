@@ -146,3 +146,86 @@ func FuzzDex(f *testing.F) {
 		}
 	})
 }
+
+// TestRefs: a method's descriptor, an invoke's, the field an op reads,
+// and a method's code as it is, its registers and arguments with it.
+func TestRefs(t *testing.T) {
+	var f dextest.File
+	x := f.Field("Lgarden/Talk;", "name", "Ljava/lang/String;")
+	say := f.MethodSig("Lgarden/Talk;", "say", "V", "I", "Ljava/lang/String;")
+	m := f.MethodSig("Lgarden/Talk;", "run", "Z", "I")
+	code := dextest.Join(dextest.IgetObject(0, 2, x), dextest.Invoke(say, 2, 3, 0), dextest.ReturnVoid())
+	f.CodeOf(m, 4, 2, code...)
+	d, err := dex.Read(f.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ms := d.Methods()
+	if len(ms) != 1 || ms[0].Sig != "(I)Z" {
+		t.Fatalf("methods %+v", ms)
+	}
+	c, err := d.Code(ms[0])
+	if err != nil || c.Ops[0].Field != "Lgarden/Talk;->name:Ljava/lang/String;" || c.Ops[1].Call != "Lgarden/Talk;->say" || c.Ops[1].Sig != "(ILjava/lang/String;)V" {
+		t.Errorf("ops %+v, %v", c.Ops, err)
+	}
+	regs, ins, units, err := d.Units(ms[0])
+	if err != nil || regs != 4 || ins != 2 || !slices.Equal(units, code) {
+		t.Errorf("units %d %d %x, %v", regs, ins, units, err)
+	}
+	if name, sig := d.MethodRef(uint32(say)); name != "Lgarden/Talk;->say" || sig != "(ILjava/lang/String;)V" {
+		t.Errorf("ref %q %q", name, sig)
+	}
+	if d.FieldRef(99) != "" || d.Type(99) != "" {
+		t.Error("a reference past the file's")
+	}
+}
+
+// TestNumbers: the numbers consts load and moves move, a /lit8 or
+// /lit16 op's literal, the number an if-test compares with, and a
+// packed and a sparse switch's cases are read.
+func TestNumbers(t *testing.T) {
+	var f dextest.File
+	f.Code("Lgarden/Count;", "run", dextest.Join(
+		dextest.Const16(1, 300),                  // 0
+		dextest.Const4(2, -2),                    // 2
+		[]uint16{0x01 | 0x23<<8},                 // 3: move v3, v2
+		[]uint16{0xda | 4<<8, 1 | 14<<8},         // 4: mul-int/lit8 v4, v1, 14
+		[]uint16{0xd0 | 0x15<<8, 60},             // 6: add-int/lit16 v5, v1, 60
+		[]uint16{0x32 | 0x15<<8, 4},              // 8: if-eq v5, v1, +4
+		[]uint16{0x2b | 1<<8, 7, 0},              // 10: packed-switch v1, +7
+		[]uint16{0x2c | 2<<8, 12, 0},             // 13: sparse-switch v2, +12
+		dextest.ReturnVoid(),                     // 16
+		[]uint16{0x100, 2, 7, 0, 2, 0, 5, 0},     // 17: packed: 7 → 12, 8 → 15
+		[]uint16{0x200, 1, 0xffff, 0xffff, 2, 0}, // 25: sparse: -1 → 15
+	)...)
+	file, err := dex.Read(f.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := file.Code(file.Methods()[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lits []int64
+	for _, o := range c.Ops {
+		if o.HasLit {
+			lits = append(lits, o.Lit)
+		}
+	}
+	if want := []int64{300, -2, -2, 14, 60, 300}; !slices.Equal(lits, want) {
+		t.Errorf("numbers %v, want %v", lits, want)
+	}
+	byAt := map[uint32]dex.Op{}
+	for _, o := range c.Ops {
+		byAt[o.At] = o
+	}
+	if o := byAt[8]; o.A != 5 || o.To != 12 {
+		t.Errorf("if-eq: A %d, to %d", o.A, o.To)
+	}
+	if o := byAt[10]; o.A != 1 || o.Cases[7] != 12 || o.Cases[8] != 15 || len(o.Cases) != 2 {
+		t.Errorf("packed-switch: A %d, cases %v", o.A, o.Cases)
+	}
+	if o := byAt[13]; o.A != 2 || o.Cases[-1] != 15 || len(o.Cases) != 1 {
+		t.Errorf("sparse-switch: A %d, cases %v", o.A, o.Cases)
+	}
+}

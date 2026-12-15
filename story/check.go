@@ -67,6 +67,25 @@ func check(s *Story, each bool) []string {
 			bare[w]++
 		}
 	}
+	// words in typographic quotes, and methods no expression knows: how
+	// often, where first
+	curly, odd := map[string]int{}, map[string]int{}
+	curlyAt, oddAt := map[string]string{}, map[string]string{}
+	var curlyOrder, oddOrder []string
+	noteRead := func(words, methods []string, p *Passage) {
+		for _, w := range words {
+			if curly[w] == 0 {
+				curlyOrder, curlyAt[w] = append(curlyOrder, w), where(p)
+			}
+			curly[w]++
+		}
+		for _, m := range methods {
+			if odd[m] == 0 {
+				oddOrder, oddAt[m] = append(oddOrder, m), where(p)
+			}
+			odd[m]++
+		}
+	}
 	for _, name := range s.Order {
 		p := s.Passages[name]
 		var ifs []bool // each open <<if>>: whether its <<else>> was met
@@ -104,6 +123,7 @@ func check(s *Story, each bool) []string {
 					}
 					note(c.vars, p.Name)
 					noteBare(c.bare, p)
+					noteRead(c.curly, c.odd, p)
 					out = append(out, checkVisits(s, p, c)...)
 					continue
 				}
@@ -124,6 +144,7 @@ func check(s *Story, each bool) []string {
 					}
 					note(c.vars, p.Name)
 					noteBare(c.bare, p)
+					noteRead(c.curly, c.odd, p)
 					out = append(out, checkVisits(s, p, c)...)
 				case "else":
 					switch {
@@ -160,6 +181,7 @@ func check(s *Story, each bool) []string {
 						}
 						note(a.vars, p.Name)
 						noteBare(a.bare, p)
+						noteRead(a.curly, a.odd, p)
 						if a.fixed != "" {
 							out = append(out, fmt.Sprintf("%s: <<set %s>>: %s", where(p), clip(rest), a.fixed))
 						}
@@ -171,7 +193,7 @@ func check(s *Story, each bool) []string {
 				case "textinput":
 					in, ok := parseInput(rest)
 					if !ok {
-						out = append(out, fmt.Sprintf("%s: a <<textinput>> that isn't <<textinput $name \"[[text|Passage]]\">>, left out", where(p)))
+						out = append(out, fmt.Sprintf("%s: a <<textinput>> that isn't <<textinput $name \"[[text|Passage]]\">>, perhaps with a reply in double quotes after the link, left out", where(p)))
 						continue
 					}
 					if silent > 0 {
@@ -182,6 +204,14 @@ func check(s *Story, each bool) []string {
 						set[in.Var] = true
 					}
 					out = append(out, checkLink(s, p, Link{Text: in.Text, Target: in.Target})...)
+				case "countdown":
+					if ms, err := strconv.Atoi(strings.TrimSpace(rest)); err != nil || ms < 0 || ms > maxCountdown {
+						out = append(out, fmt.Sprintf("%s: a <<countdown>> that isn't a number of milliseconds up to an hour, left out", where(p)))
+					}
+				case "beat":
+					if _, ok := beatOf(rest); !ok {
+						out = append(out, fmt.Sprintf("%s: a <<beat>> that isn't a delay of a second to an hour, left out", where(p)))
+					}
 				case "display":
 					if s.Passages[displayName(rest)] == nil {
 						out = append(out, fmt.Sprintf("%s: <<display>> of %q, which isn't a passage: it shows nothing", where(p), clip(displayName(rest))))
@@ -234,10 +264,24 @@ func check(s *Story, each bool) []string {
 		}
 		out = append(out, fmt.Sprintf("%s: the word %q is read as text (%d %s in all): if it was meant as a variable, write $%s", bareAt[w], clip(w), bare[w], times, clip(w)))
 	}
+	for _, w := range curlyOrder {
+		out = append(out, fmt.Sprintf("%s: the word %s, in typographic quotes, is read with its quotes, as the apps' engine reads it (%s in all): only the same word in the same quotes equals it", curlyAt[w], clip(w), times(curly[w])))
+	}
+	for _, m := range oddOrder {
+		out = append(out, fmt.Sprintf("%s: .%s() is no method an expression knows: it reads as the value, as text (%s in all)", oddAt[m], clip(m), times(odd[m])))
+	}
 	if len(s.Endings()) == 0 {
 		out = append(out, "no passage ends the story: every passage has a link")
 	}
 	return out
+}
+
+// times is n times, in words.
+func times(n int) string {
+	if n == 1 {
+		return "1 time"
+	}
+	return fmt.Sprintf("%d times", n)
 }
 
 // checkVisits is the problems in c's visited("name") in passage p.

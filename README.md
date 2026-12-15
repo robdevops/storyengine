@@ -103,7 +103,8 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
 
 Stories are plain text files in [Twee](docs/FORMAT.md), the format of
 Twine 1 and Tweego, with delays and choices added, or folders in a
-waypoints/categories JSON format. A short sample,
+waypoints/categories JSON format, or a game package's node-graph XML
+files. A short sample,
 [`stories/relay.twee`](stories/relay.twee), comes with it.
 
 ## Quick start
@@ -185,7 +186,9 @@ The folder's name is the stories' id, so use letters, digits, `-` and
 `_`.
 
 For a game whose Android package keeps its story in `assets/`, as
-`StoryData_XX.txt` for each language `XX` or as waypoints files, put
+`StoryData_XX.txt` for each language `XX`, as waypoints files, or as
+node-graph files in folders of `assets/` (docs/FORMAT.md, Stories in
+the node-graph format), put
 the package itself in the stories folder: a zip of split APKs, an
 `.apk`, `.xapk`, `.apks` or `.apkm`. Its id is made from the app's own
 package id, so the file's name doesn't matter: `org.example.alice.google`

@@ -4,12 +4,17 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
 
 // Vars are a playthrough's variables, by name without the $: each value a
-// float64 or a string, as JSON keeps them. A variable not set is 0.
+// float64, a string, or a list, a []any of them, as JSON keeps them. A
+// variable not set is 0. A list is never changed in place: each change
+// makes a new one, so copies of Vars made with maps.Clone, a checkpoint's
+// say, keep theirs.
 type Vars map[string]any
 
 // Visits are the times each passage has been entered in a playthrough,
@@ -23,6 +28,7 @@ type env struct {
 	vars, temp Vars
 	seen       Visits
 	here       string
+	prev       string // the passage played before this one, as previous() reads it
 }
 
 // node is a parsed expression.
@@ -44,10 +50,61 @@ type (
 		op   string
 		l, r node
 	}
-	visited struct{ name string } // visited("name"), or visited(): the passage played
-	either  struct{ args []node } // either(a, b, …): one of them, at random
-	random  struct{ lo, hi node } // random(a, b): a whole number from a to b, at random
+	visited  struct{ name string }  // visited("name"), or visited(): the passage played
+	either   struct{ args []node }  // either(a, b, …): one of them, at random
+	random   struct{ lo, hi node }  // random(a, b): a whole number from a to b, at random
+	previous struct{}               // previous(): the passage played before this one
+	list     struct{ items []node } // [a, b, …]: a list
+	index    struct{ x, i node }    // x[i]: a list's item, from 0
+	method   struct {               // x.name(): x as text, in lower or upper case
+		x    node
+		name string // lowercase
+	}
 )
+
+func (previous) eval(e env) any { return e.prev }
+
+func (n list) eval(e env) any {
+	out := make([]any, 0, len(n.items))
+	for _, x := range n.items {
+		out = append(out, n.item(x.eval(e)))
+	}
+	return out
+}
+
+// item is x as a list holds it: a value, or a list's copy.
+func (list) item(x any) any {
+	if l, ok := x.([]any); ok {
+		return slices.Clone(l)
+	}
+	return x
+}
+
+// eval is the list's item at the index, nil (read as not set) if x is
+// not a list or has none there.
+func (n index) eval(e env) any {
+	l, ok := n.x.eval(e).([]any)
+	k := num(n.i.eval(e))
+	if !ok || k != math.Trunc(k) || k < 0 || k >= float64(len(l)) {
+		return nil
+	}
+	return l[int(k)]
+}
+
+func (n method) eval(e env) any {
+	switch t := Format(n.x.eval(e)); n.name {
+	case "tolowercase":
+		return strings.ToLower(t)
+	case "touppercase":
+		return strings.ToUpper(t)
+	default: // as the apps' engine reads any other: the value as text
+		return t
+	}
+}
+
+// methods are the methods on a value an expression knows, by lowercase
+// name; any other reads as the value, as text.
+var methods = map[string]bool{"tolowercase": true, "touppercase": true}
 
 func (n random) eval(e env) any {
 	lo, hi := math.Round(num(n.lo.eval(e))), math.Round(num(n.hi.eval(e)))
@@ -153,13 +210,16 @@ func boolVal(b bool) any {
 	return 0.0
 }
 
-// truthy reports whether x counts as true: a number not 0, a string not "".
+// truthy reports whether x counts as true: a number not 0, a string not
+// "", a list not empty.
 func truthy(x any) bool {
 	switch x := x.(type) {
 	case string:
 		return x != "" && x != "false"
 	case float64:
 		return x != 0
+	case []any:
+		return len(x) > 0
 	}
 	return false
 }
@@ -176,8 +236,14 @@ func num(x any) float64 {
 	return 0
 }
 
-// equal compares as numbers when both are, else as text.
+// equal compares as numbers when both are, else as text; two lists item
+// by item, and a list never equals a value of another kind.
 func equal(a, b any) bool {
+	al, alist := a.([]any)
+	bl, blist := b.([]any)
+	if alist || blist {
+		return alist && blist && slices.EqualFunc(al, bl, equal)
+	}
 	_, as := a.(string)
 	_, bs := b.(string)
 	if !as && !bs {
@@ -203,11 +269,18 @@ func compare(a, b any) int {
 	return strings.Compare(Format(a), Format(b))
 }
 
-// Format is a value as text shows it: a whole number without decimals.
+// Format is a value as text shows it: a whole number without decimals; a
+// list as "[a, b]", as the apps' engine prints one.
 func Format(x any) string {
 	switch x := x.(type) {
 	case string:
 		return x
+	case []any:
+		items := make([]string, len(x))
+		for i, v := range x {
+			items[i] = Format(v)
+		}
+		return "[" + strings.Join(items, ", ") + "]"
 	case float64:
 		if x == math.Trunc(x) && math.Abs(x) < 1e15 {
 			return strconv.FormatInt(int64(x), 10)
@@ -226,18 +299,44 @@ var words = map[string]string{
 
 // token is one piece of an expression.
 type token struct {
-	kind string // "num", "str", "var", "temp", "op", "("/")", ",", "visited", "either", "random"
+	kind string // "num", "str", "var", "temp", "op", "("/")", "["/"]", ",", "visited", "either", "random", "previous", "method"
 	text string
 	num  float64
 	bare bool // a "str" that was a word no expression knows, read as its text
+	// curly is a "str" that was a word in typographic quotes, “Bob”,
+	// read with its quotes, as the apps' engine has it.
+	curly bool
+	at    int // where it starts in the expression
 }
+
+// curlyQuotes are the typographic quotes a word may start with.
+var curlyQuotes = []string{"“", "”", "„", "«", "‘", "’", "‚"}
 
 // tokenize splits an expression. A lone "=" is kept as "=" for the caller
 // to read as assignment or, in a condition, equality.
 func tokenize(s string) ([]token, error) {
 	var out []token
+	mark, start := 0, 0 // the tokens the last step made start at start
+	placed := func() {
+		for k := mark; k < len(out); k++ {
+			out[k].at = start
+		}
+	}
 	for i := 0; i < len(s); {
+		placed()
+		mark, start = len(out), i
 		c := s[i]
+		if q := curlyAt(s[i:]); q > 0 {
+			// A word in typographic quotes, to a space, ">" or ")": its
+			// own text, quotes and all, as the apps' engine compares it.
+			j := i + q
+			for j < len(s) && strings.IndexByte(" \t>)", s[j]) < 0 {
+				j++
+			}
+			out = append(out, token{kind: "str", text: s[i:j], curly: true})
+			i = j
+			continue
+		}
 		switch {
 		case c == ' ' || c == '\t':
 			i++
@@ -273,16 +372,24 @@ func tokenize(s string) ([]token, error) {
 			}
 			out = append(out, token{kind: "num", num: f})
 			i = j
-		case c == '(' || c == ')' || c == ',':
+		case strings.IndexByte("(),[]", c) >= 0:
 			out = append(out, token{kind: string(c)})
 			i++
+		case c == "."[0] && i+1 < len(s) && isWordByte(s[i+1]):
+			// .name(), a method on the value before it.
+			j := i + 1
+			for j < len(s) && isWordByte(s[j]) {
+				j++
+			}
+			out = append(out, token{kind: "method", text: strings.ToLower(s[i+1 : j])})
+			i = j
 		case isWordByte(c):
 			j := i
 			for j < len(s) && isWordByte(s[j]) {
 				j++
 			}
 			w := strings.ToLower(s[i:j])
-			if w == "visited" || w == "either" || w == "random" {
+			if w == "visited" || w == "either" || w == "random" || w == "previous" && strings.HasPrefix(strings.TrimLeft(s[j:], " \t"), "(") {
 				out = append(out, token{kind: w})
 				i = j
 				continue
@@ -345,7 +452,19 @@ func tokenize(s string) ([]token, error) {
 		next:
 		}
 	}
+	placed()
 	return out, nil
+}
+
+// curlyAt is the length of the typographic quote s starts with, 0 if it
+// starts with none.
+func curlyAt(s string) int {
+	for _, q := range curlyQuotes {
+		if strings.HasPrefix(s, q) {
+			return len(q)
+		}
+	}
+	return 0
 }
 
 // isWordByte reports whether c can be part of a name or word.
@@ -357,7 +476,8 @@ func isWordByte(c byte) bool {
 type parser struct {
 	toks []token
 	i    int
-	cond bool // in a condition, a lone "=" is equality
+	cond bool   // in a condition, a lone "=" is equality
+	src  string // the expression the tokens are of
 }
 
 // precedence of the binary operators; higher binds tighter.
@@ -406,7 +526,41 @@ func (p *parser) expr(min int) (node, error) {
 	}
 }
 
+// primary is a value, with any index or method after it: $bag[0],
+// $name.toLowerCase().
 func (p *parser) primary() (node, error) {
+	n, err := p.operand()
+	for err == nil {
+		t := p.peek()
+		switch {
+		case t != nil && t.kind == "[":
+			p.i++
+			var k node
+			if k, err = p.expr(1); err != nil {
+				return nil, err
+			}
+			if c := p.peek(); c == nil || c.kind != "]" {
+				return nil, fmt.Errorf("a [ with no ]")
+			}
+			p.i++
+			n = index{x: n, i: k}
+		case t != nil && t.kind == "method":
+			p.i++
+			if c := p.peek(); c == nil || c.kind != "(" || p.i+1 >= len(p.toks) || p.toks[p.i+1].kind != ")" {
+				return nil, fmt.Errorf("a method .%s that isn't .%s()", t.text, t.text)
+			}
+			p.i += 2
+			n = method{x: n, name: t.text}
+		default:
+			return n, nil
+		}
+	}
+	return nil, err
+}
+
+// operand is a value, a bracketed expression, or one with an operator
+// before it.
+func (p *parser) operand() (node, error) {
 	t := p.peek()
 	if t == nil {
 		return nil, fmt.Errorf("an expression that ends too soon")
@@ -458,25 +612,44 @@ func (p *parser) primary() (node, error) {
 		}
 		p.i++
 		return random{lo: lo, hi: hi}, nil
+	case "previous":
+		if c := p.peek(); c == nil || c.kind != "(" || p.i+1 >= len(p.toks) || p.toks[p.i+1].kind != ")" {
+			return nil, fmt.Errorf("previous that isn't previous()")
+		}
+		p.i += 2
+		return previous{}, nil
 	case "either":
 		if c := p.peek(); c == nil || c.kind != "(" {
 			return nil, fmt.Errorf("either with no ()")
 		}
 		p.i++
-		var n either
+		open := p.i
+		n, err := p.eitherArgs()
+		if err != nil {
+			if raw, ok := p.rawArgs(open); ok {
+				return raw, nil
+			}
+		}
+		return n, err
+	case "[": // a list: [], [a, b]
+		var n list
+		if c := p.peek(); c != nil && c.kind == "]" {
+			p.i++
+			return n, nil
+		}
 		for {
 			x, err := p.expr(1)
 			if err != nil {
 				return nil, err
 			}
-			n.args = append(n.args, x)
+			n.items = append(n.items, x)
 			c := p.peek()
 			if c != nil && c.kind == "," {
 				p.i++
 				continue
 			}
-			if c == nil || c.kind != ")" {
-				return nil, fmt.Errorf("either( with no )")
+			if c == nil || c.kind != "]" {
+				return nil, fmt.Errorf("a [ with no ]")
 			}
 			p.i++
 			return n, nil
@@ -501,11 +674,93 @@ func (p *parser) primary() (node, error) {
 			return unary{op: "-", x: x}, err
 		}
 	}
-	if t.kind == ")" || t.kind == "," {
+	if t.kind == ")" || t.kind == "," || t.kind == "]" {
 		return nil, fmt.Errorf("an unexpected %s", t.kind)
+	}
+	if t.kind == "method" {
+		return nil, fmt.Errorf("an unexpected \".\"")
 	}
 	return nil, fmt.Errorf("an unexpected %q", t.text)
 }
+
+// eitherArgs is either( … )'s arguments, after its "(", to its ")": a
+// comma before the ")" ends them.
+func (p *parser) eitherArgs() (node, error) {
+	var n either
+	for {
+		x, err := p.expr(1)
+		if err != nil {
+			return nil, err
+		}
+		n.args = append(n.args, x)
+		c := p.peek()
+		if c != nil && c.kind == "," {
+			p.i++
+			if c := p.peek(); c != nil && c.kind == ")" && len(n.args) > 0 {
+				p.i++
+				return n, nil
+			}
+			continue
+		}
+		if c == nil || c.kind != ")" {
+			return nil, fmt.Errorf("either( with no )")
+		}
+		p.i++
+		return n, nil
+	}
+}
+
+// rawArgs reads either( … )'s arguments, from token open, after its "(",
+// as the apps' engine does where they aren't expressions, "either(Alice
+// Smith, Bob)": the text to its ")" cut at each comma, each item trimmed
+// and its quotes dropped, empty ones at the end left out.
+func (p *parser) rawArgs(open int) (node, bool) {
+	depth := 0
+	for k := open; k < len(p.toks); k++ {
+		switch p.toks[k].kind {
+		case "(":
+			depth++
+		case ")":
+			if depth > 0 {
+				depth--
+				continue
+			}
+			from, to := p.toks[open-1].at+1, p.toks[k].at
+			if open == k {
+				from = to
+			}
+			if from > to || to > len(p.src) {
+				return nil, false
+			}
+			n, ok := rawEither(p.src[from:to])
+			if ok {
+				p.i = k + 1
+				for j := open; j < k; j++ { // its words are items, not words read as text by mistake
+					p.toks[j].bare = false
+				}
+			}
+			return n, ok
+		}
+	}
+	return nil, false
+}
+
+// rawEither is either( … ) of inside, the text between its brackets, read
+// as rawArgs says.
+func rawEither(inside string) (node, bool) {
+	items := strings.Split(inside, ",")
+	for len(items) > 0 && strings.TrimSpace(items[len(items)-1]) == "" {
+		items = items[:len(items)-1]
+	}
+	var n either
+	for _, it := range items {
+		n.args = append(n.args, lit{strings.NewReplacer(`"`, "", "'", "").Replace(strings.TrimSpace(it))})
+	}
+	return n, len(n.args) > 0
+}
+
+// eitherCall is a whole expression that is either( … ), its inside.
+var eitherCall = regexp.MustCompile(`(?i)^\s*either\s*\((.*)\)\s*$`)
 
 // Cond is a parsed condition, as <<if>> and <<elseif>> take.
 type Cond struct {
@@ -513,23 +768,30 @@ type Cond struct {
 	vars   []string // the variables it reads
 	visits []string // the passages its visited("name") reads
 	bare   []string // the words it reads as their text, perhaps typos
+	curly  []string // the words in typographic quotes it reads with their quotes
+	odd    []string // the methods it reads as the value, as text: none it knows
 }
 
 // ParseCond parses a condition. A lone "=" is equality, as in many stories.
 func ParseCond(s string) (Cond, error) {
 	toks, err := tokenize(s)
+	var n node
+	if err == nil {
+		p := &parser{toks: toks, cond: true, src: s}
+		if n, err = p.expr(1); err == nil && p.i != len(toks) {
+			err = moreAfter("the condition", toks, p.i)
+		}
+	}
 	if err != nil {
+		// either( … ) of items that aren't expressions, as the apps' engine reads them
+		if m := eitherCall.FindStringSubmatch(s); m != nil && !strings.Contains(m[1], ")") {
+			if raw, ok := rawEither(m[1]); ok {
+				return Cond{n: raw}, nil
+			}
+		}
 		return Cond{}, err
 	}
-	p := &parser{toks: toks, cond: true}
-	n, err := p.expr(1)
-	if err != nil {
-		return Cond{}, err
-	}
-	if p.i != len(toks) {
-		return Cond{}, moreAfter("the condition", toks, p.i)
-	}
-	c := Cond{n: n, vars: readVars(toks), bare: bareWords(toks)}
+	c := Cond{n: n, vars: readVars(toks), bare: bareWords(toks), curly: curlyWords(toks), odd: oddMethods(toks)}
 	for i, t := range toks {
 		if t.kind == "visited" && i+2 < len(toks) && toks[i+2].kind == "str" {
 			c.visits = append(c.visits, strings.TrimSpace(toks[i+2].text))
@@ -548,11 +810,13 @@ func (c Cond) Text(v Vars) string { return Format(c.n.eval(env{vars: v, temp: Va
 // expr, or $name += -= *= /= expr.
 type Set struct {
 	Name  string
-	Temp  bool // _name: a temporary variable
-	op    string
+	Temp  bool   // _name: a temporary variable
+	op    string // "=", "to", "+=", "-=", "*=", "/=", or "unshift" or "push": $list.unshift(value)
 	value node
 	vars  []string
 	bare  []string // the words it reads as their text, perhaps typos
+	curly []string // the words in typographic quotes it reads with their quotes
+	odd   []string // the methods it reads as the value, as text
 	fixed string   // how it was read past a typo, as apps reading Twee do; "" for none
 }
 
@@ -568,6 +832,14 @@ func ParseSet(s string) ([]Set, error) {
 		toks, err := tokenize(part)
 		if err != nil {
 			return nil, err
+		}
+		if len(toks) >= 2 && (toks[0].kind == "var" || toks[0].kind == "temp") && toks[1].kind == "method" {
+			a, err := listSet(part, toks)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, a)
+			continue
 		}
 		fixed := ""
 		if len(toks) >= 3 && toks[0].bare && toks[1].kind == "op" {
@@ -590,7 +862,7 @@ func ParseSet(s string) ([]Set, error) {
 		default:
 			return nil, fmt.Errorf("a set with %q in place of =", op)
 		}
-		p := &parser{toks: toks[2:]}
+		p := &parser{toks: toks[2:], src: part}
 		n, err := p.expr(1)
 		if err != nil {
 			return nil, err
@@ -598,12 +870,36 @@ func ParseSet(s string) ([]Set, error) {
 		if p.i != len(toks)-2 {
 			return nil, moreAfter("the value", toks[2:], p.i)
 		}
-		out = append(out, Set{Name: toks[0].text, Temp: toks[0].kind == "temp", op: op, value: n, vars: readVars(toks[2:]), bare: bareWords(toks[2:]), fixed: fixed})
+		out = append(out, Set{Name: toks[0].text, Temp: toks[0].kind == "temp", op: op, value: n, vars: readVars(toks[2:]),
+			bare: bareWords(toks[2:]), curly: curlyWords(toks[2:]), odd: oddMethods(toks[2:]), fixed: fixed})
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("an empty set")
 	}
 	return out, nil
+}
+
+// listSet is $list.unshift(value) or $list.push(value), part, tokens
+// toks: a list with value added first, or last. A variable that isn't a
+// list becomes one, as the apps' engine has it.
+func listSet(part string, toks []token) (Set, error) {
+	op := toks[1].text
+	if op != "unshift" && op != "push" {
+		return Set{}, fmt.Errorf("a set with .%s, which isn't .unshift() or .push()", op)
+	}
+	if len(toks) < 4 || toks[2].kind != "(" || toks[len(toks)-1].kind != ")" {
+		return Set{}, fmt.Errorf("a .%s that isn't .%s(value)", op, op)
+	}
+	in := toks[3 : len(toks)-1]
+	p := &parser{toks: in, src: part}
+	n, err := p.expr(1)
+	if err != nil {
+		return Set{}, err
+	}
+	if p.i != len(in) {
+		return Set{}, moreAfter("the value", in, p.i)
+	}
+	return Set{Name: toks[0].text, Temp: toks[0].kind == "temp", op: op, value: n, vars: readVars(in), bare: bareWords(in), curly: curlyWords(in), odd: oddMethods(in)}, nil
 }
 
 // Apply does the assignment in v; a temporary variable's is forgotten.
@@ -621,6 +917,14 @@ func (a Set) apply(e env) {
 		x = num(self.eval(e)) * num(x)
 	case "/=":
 		x = binary{op: "/", l: self, r: lit{x}}.eval(e)
+	case "unshift", "push":
+		l, _ := self.eval(e).([]any)
+		x = list{}.item(x)
+		if a.op == "unshift" {
+			x = append([]any{x}, l...)
+		} else {
+			x = append(slices.Clone(l), x)
+		}
 	}
 	if a.Temp {
 		e.temp[a.Name] = x
@@ -643,9 +947,9 @@ func splitTop(s string) []string {
 			}
 		case c == '"' || c == '\'':
 			quote = c
-		case c == '(':
+		case strings.IndexByte("([", c) >= 0:
 			depth++
-		case c == ')':
+		case strings.IndexByte(")]", c) >= 0:
 			depth--
 		case (c == ';' || c == ',') && depth == 0:
 			out = append(out, s[start:i])
@@ -671,6 +975,29 @@ func bareWords(toks []token) []string {
 	var out []string
 	for i, t := range toks {
 		if t.bare && (i < 2 || toks[i-2].kind != "visited") {
+			out = append(out, t.text)
+		}
+	}
+	return out
+}
+
+// curlyWords is the words in typographic quotes toks read.
+func curlyWords(toks []token) []string {
+	var out []string
+	for _, t := range toks {
+		if t.curly {
+			out = append(out, t.text)
+		}
+	}
+	return out
+}
+
+// oddMethods is the methods toks call that an expression doesn't know,
+// read as the value, as text.
+func oddMethods(toks []token) []string {
+	var out []string
+	for _, t := range toks {
+		if t.kind == "method" && !methods[t.text] {
 			out = append(out, t.text)
 		}
 	}

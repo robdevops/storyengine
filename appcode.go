@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"maps"
 	"regexp"
 	"slices"
@@ -8,7 +9,9 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/robdevops/storyengine/internal/arsc"
 	"github.com/robdevops/storyengine/internal/dex"
+	"github.com/robdevops/storyengine/internal/dexvm"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -27,6 +30,29 @@ type appCode struct {
 	dialogs [][]string    // each method's rewind dialog's label ids, by number
 	resets  [][]string    // in each method, the one string passed before each call of a callee given none, "" for none first
 	tags    [][]string    // each method's strings it compares another with, two or more
+	macros  []codeMacro   // each macro the code runs, <<name n>>
+	pics    []codePicture // each rule by which the list shows a picture
+	status  statusCode    // the header above the story
+}
+
+// codeMacro is a macro the app's code runs: a line <<name n>> matches a
+// regular expression of the code's, whose group is read as a whole
+// number and passed to a method of the story's class, prog, or, if err
+// isn't nil, one that can't be run.
+type codeMacro struct {
+	name string
+	prog *dexvm.Program
+	err  error
+}
+
+// codePicture is a rule by which the app's list shows a picture: a line
+// with marker in it, its text with the marker replaced by nothing, and
+// the picture whose resource id the method prog returns, or, if err
+// isn't nil, one that can't be run.
+type codePicture struct {
+	marker string
+	prog   *dexvm.Program
+	err    error
 }
 
 // varChoice is code that reads a story variable, name, compares it with
@@ -59,6 +85,32 @@ type pkgApp struct {
 	once sync.Once
 	dex  [][]byte
 	code appCode
+	// open reads a file of the app beside its assets/, by its path in
+	// the app, "res/…", at most limit bytes; nil if it can't.
+	open  func(name string, limit uint64) ([]byte, error)
+	tOnce sync.Once
+	table *arsc.Table // its resources.arsc, read when first asked for; nil if it has none that can be read
+	// list reads the files of the app whose paths start with prefix, at
+	// most limit bytes in all; nil if it can't.
+	list   func(prefix string, limit uint64) [][]byte
+	lOnce  sync.Once
+	layout [][]byte // its layouts, read when first asked for
+}
+
+// maxTable is the most an app's resources.arsc may hold.
+const maxTable = 16 << 20
+
+// resources is p's resource table; nil if it has none that can be read.
+func (p *pkgApp) resources() *arsc.Table {
+	if p == nil || p.open == nil {
+		return nil
+	}
+	p.tOnce.Do(func() {
+		if b, err := p.open("resources.arsc", maxTable); err == nil {
+			p.table, _ = arsc.Read(b)
+		}
+	})
+	return p.table
 }
 
 // get is p's appCode; nil if p is.
@@ -97,6 +149,7 @@ func (r *pkgRef) get() *story.Story {
 // it can be.
 func readAppCode(files [][]byte) appCode {
 	var out appCode
+	var ss statusShapes
 	seen := map[string]bool{}
 	for _, b := range files {
 		f, err := dex.Read(b)
@@ -104,11 +157,14 @@ func readAppCode(files [][]byte) appCode {
 			continue
 		}
 		out.joined = out.joined || slices.ContainsFunc(f.Strings(), joinedRE.MatchString)
+		var sh shapes
 		for _, m := range f.Methods() {
 			c, err := f.Code(m)
 			if err != nil {
 				continue
 			}
+			sh.read(m, c.Ops)
+			ss.read(f, m, c.Ops)
 			rw := rewindCode{arrays: c.Arrays}
 			var named [][2]string
 			var tags []string
@@ -156,6 +212,156 @@ func readAppCode(files [][]byte) appCode {
 				out.tags = append(out.tags, tags)
 			}
 		}
+		out.macros = append(out.macros, sh.macros(f)...)
+		out.pics = append(out.pics, sh.pictures(f)...)
+	}
+	out.status = ss.finish()
+	return out
+}
+
+// shapes is what readAppCode finds of the shapes of code macros and
+// picture rows in one dex file's methods, read one at a time.
+type shapes struct {
+	methods map[string]dex.Method // each method, by class, name and descriptor
+	// macroField is the macro, by name, whose regular expression each
+	// field holds, by field; reads, each method that reads a field of
+	// regular expressions, and its code.
+	macroField map[string]string
+	reads      []methodOps
+	// rows are the picture rows found, contains each class and string it
+	// tests a line for.
+	rows     []pictureRow
+	contains map[[2]string]bool
+}
+
+type methodOps struct {
+	m   dex.Method
+	ops []dex.Op
+}
+
+// pictureRow is a picture row's shape: in class cls, a line's text with
+// marker replaced by nothing, and an image set to the number of the
+// Integer the method of cls chooser returns.
+type pictureRow struct{ cls, marker, chooser string }
+
+const (
+	patternType  = ":Ljava/util/regex/Pattern;"
+	integerSig   = "()Ljava/lang/Integer;"
+	replaceCall  = "Ljava/lang/String;->replace"
+	containsCall = "Ljava/lang/String;->contains"
+)
+
+// macroRE is a code macro's regular expression: <<name (.+?)>>.
+var macroRE = regexp.MustCompile(`^<<([A-Za-z]\w*) \(\.\+\?\)>>$`)
+
+func (sh *shapes) read(m dex.Method, ops []dex.Op) {
+	if sh.methods == nil {
+		sh.methods, sh.macroField, sh.contains = map[string]dex.Method{}, map[string]string{}, map[[2]string]bool{}
+	}
+	sh.methods[m.Class+"->"+m.Name+m.Sig] = m
+	pattern := false
+	for i, o := range ops {
+		if mm := macroRE.FindStringSubmatch(o.Str); mm != nil { // compiled, then kept in a field
+			for k := i + 1; k < min(i+6, len(ops)); k++ {
+				if ops[k].Op == 0x5b && strings.HasSuffix(ops[k].Field, patternType) {
+					sh.macroField[ops[k].Field] = mm[1]
+					break
+				}
+			}
+		}
+		if o.Op == 0x54 && strings.HasSuffix(o.Field, patternType) {
+			pattern = true
+		}
+		if o.Call == containsCall && len(o.Args) == 2 && o.Args[1] != "" {
+			sh.contains[[2]string{m.Class, o.Args[1]}] = true
+		}
+		if o.Call == replaceCall && len(o.Args) == 3 && o.Known == 2 && o.Args[1] != "" && o.Args[2] == "" {
+			// the marker replaced by nothing, then an image set to the
+			// number of an Integer a method of the class gives
+			for k := i + 1; k < min(i+16, len(ops)); k++ {
+				if c := ops[k]; strings.HasPrefix(c.Call, m.Class+"->") && c.Sig == integerSig {
+					j := past(ops, k+1)
+					if l := past(ops, j+1); l < len(ops) && ops[j].Call == "Ljava/lang/Integer;->intValue" && ops[l].Call == "Landroid/widget/ImageView;->setImageResource" {
+						sh.rows = append(sh.rows, pictureRow{m.Class, o.Args[1], strings.TrimPrefix(c.Call, m.Class+"->")})
+					}
+					break
+				}
+			}
+		}
+	}
+	if pattern {
+		sh.reads = append(sh.reads, methodOps{m, ops})
+	}
+}
+
+// macros is the code macros found: each field a macro's regular
+// expression is kept in, read where, after it, a whole number is read
+// (Integer.parseInt) and passed to a method of the class, of one int,
+// returning nothing, before any other field of regular expressions is
+// read. A name found twice, with two methods, is none.
+func (sh *shapes) macros(f *dex.File) []codeMacro {
+	found := map[string]string{} // name → method
+	var names []string
+	for _, r := range sh.reads {
+		for i, o := range r.ops {
+			name := sh.macroField[o.Field]
+			if o.Op != 0x54 || name == "" {
+				continue
+			}
+			parsed := false
+		scan:
+			for _, c := range r.ops[i+1:] {
+				switch {
+				case c.Op == 0x54 && strings.HasSuffix(c.Field, patternType) && c.Field != o.Field:
+					break scan
+				case c.Call == "Ljava/lang/Integer;->parseInt":
+					parsed = true
+				case parsed && strings.HasPrefix(c.Call, r.m.Class+"->") && c.Sig == "(I)V":
+					if prev, ok := found[name]; ok && prev != c.Call {
+						found[name] = "" // two methods: none
+					} else if !ok {
+						found[name] = c.Call
+						names = append(names, name)
+					}
+					break scan
+				}
+			}
+		}
+	}
+	var out []codeMacro
+	for _, name := range names {
+		if found[name] == "" {
+			continue
+		}
+		cm := codeMacro{name: strings.ToLower(name)}
+		if m, ok := sh.methods[found[name]+"(I)V"]; ok {
+			cm.prog, cm.err = dexvm.Load(f, m)
+		} else {
+			cm.err = errNoCode
+		}
+		out = append(out, cm)
+	}
+	return out
+}
+
+// errNoCode is a method found in the code's shapes that has no code.
+var errNoCode = errors.New("its method has no code")
+
+// pictures is the picture rules found: each picture row whose class also
+// tests a line for its marker.
+func (sh *shapes) pictures(f *dex.File) []codePicture {
+	var out []codePicture
+	for _, r := range sh.rows {
+		if !sh.contains[[2]string{r.cls, r.marker}] || slices.ContainsFunc(out, func(p codePicture) bool { return p.marker == r.marker }) {
+			continue
+		}
+		cp := codePicture{marker: r.marker}
+		if m, ok := sh.methods[r.cls+"->"+r.chooser+integerSig]; ok {
+			cp.prog, cp.err = dexvm.Load(f, m)
+		} else {
+			cp.err = errNoCode
+		}
+		out = append(out, cp)
 	}
 	return out
 }

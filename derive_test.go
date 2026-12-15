@@ -289,6 +289,7 @@ func FuzzAppCode(f *testing.F) {
 	g.Code("Lgarden/Rewind;", "run", dialogCode(&g, "dialog_rewind_start", "dialog_rewind_gate_day2")...)
 	g.Code("Lgarden/Reset;", "run", resetCode(&g, "", "", "Gate")...)
 	f.Add(g.Bytes())
+	f.Add(headerDex(true))
 	f.Fuzz(func(t *testing.T, b []byte) { readAppCode([][]byte{b}) })
 }
 

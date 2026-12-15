@@ -3,11 +3,13 @@ package main
 import (
 	"cmp"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"math"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -57,6 +59,11 @@ type play struct {
 	// come follow from them (remindAt).
 	AskedAt  time.Time `json:"askedAt,omitzero"`
 	Reminded int       `json:"reminded,omitempty"`
+	// Previous is the passage played before this one, as previous()
+	// reads it; a part made at a pause counts as its passage.
+	Previous string `json:"previous,omitempty"`
+	// Status is the story's StoryStatus as last posted, "" for none yet.
+	Status string `json:"status,omitempty"`
 }
 
 // mark is a checkpoint reached: the story, the passage and its label, and
@@ -68,6 +75,8 @@ type mark struct {
 	Vars    story.Vars   `json:"vars"`
 	Visits  story.Visits `json:"visits,omitempty"`
 	Speaker string       `json:"speaker,omitempty"` // _speaker on reaching it
+	// Previous is previous() on reaching it.
+	Previous string `json:"previous,omitempty"`
 }
 
 // The engine's times. postWindow is how long after a chat's last use the
@@ -95,8 +104,97 @@ const (
 // is the longer of its pause and the pause of the line sent just before
 // it, so a long line is read before a short one follows (linePause).
 func (s *server) pause(line string) time.Duration {
-	d := readStart + time.Duration(readLength(line))*perChar
-	return s.scale(min(d, maxPause))
+	text, pace, _ := lineParts(line)
+	d := readStart + time.Duration(readLength(text))*perChar
+	return s.scale(time.Duration(float64(min(d, maxPause)) * pace))
+}
+
+// A line as a play keeps it may start with its pace, if it isn't 1,
+// between two paceMarks, and the picture it shows, if any, between two
+// pictureMarks: control characters no story's line has.
+const (
+	paceMark    = "\x0e"
+	pictureMark = "\x0f"
+)
+
+// tickMark starts a line of a countdown (story.Result's Ticks): it comes
+// a second after the line before it, with no "typing…".
+const tickMark = "\x10"
+
+// beatMark starts a line with a beat (story.Result's Beats), the least
+// time it comes after the line before it, in milliseconds, between two
+// beatMarks, before any other mark.
+const beatMark = "\x11"
+
+// playLines is r's lines as a play keeps them, each with its pace and
+// picture (lineParts).
+func playLines(r story.Result) []string {
+	if r.Pace == nil && r.Pictures == nil && r.Ticks == nil && r.Beats == nil {
+		return r.Lines
+	}
+	out := slices.Clone(r.Lines)
+	tick := map[int]bool{}
+	for _, i := range r.Ticks {
+		tick[i] = true
+	}
+	for i := range out {
+		if pic, ok := r.Pictures[i]; ok {
+			out[i] = pictureMark + pic + pictureMark + out[i]
+		}
+		if i < len(r.Pace) && r.Pace[i] != 1 {
+			out[i] = paceMark + strconv.FormatFloat(r.Pace[i], 'g', -1, 64) + paceMark + out[i]
+		}
+		if tick[i] { // outside the pace, as lineParts reads them
+			out[i] = tickMark + out[i]
+		}
+		if i < len(r.Beats) && r.Beats[i] > 0 {
+			out[i] = beatMark + strconv.FormatInt(r.Beats[i].Milliseconds(), 10) + beatMark + out[i]
+		}
+	}
+	return out
+}
+
+// lineBeat is a line as a play keeps it without its beat, and its beat,
+// 0 for none: at most maxBeat.
+func lineBeat(line string) (string, time.Duration) {
+	rest, ok := strings.CutPrefix(line, beatMark)
+	if !ok {
+		return line, 0
+	}
+	ms, after, ok := strings.Cut(rest, beatMark)
+	if !ok {
+		return line, 0
+	}
+	n, err := strconv.ParseInt(ms, 10, 64)
+	if err != nil || n < 0 {
+		return after, 0
+	}
+	return after, min(time.Duration(n)*time.Millisecond, maxBeat)
+}
+
+// maxBeat is the longest beat: an hour, as a <<beat>> may be.
+const maxBeat = time.Hour
+
+// lineParts is a line as a play keeps it (playLines): its text, its pace
+// and its picture, "" for none.
+func lineParts(line string) (text string, pace float64, picture string) {
+	pace = 1
+	line, _ = lineBeat(line)
+	line = strings.TrimPrefix(line, tickMark)
+	if rest, ok := strings.CutPrefix(line, paceMark); ok {
+		if p, after, ok := strings.Cut(rest, paceMark); ok {
+			if f, err := strconv.ParseFloat(p, 64); err == nil && f > 0 && f <= 10 {
+				pace = f
+			}
+			line = after
+		}
+	}
+	if rest, ok := strings.CutPrefix(line, pictureMark); ok {
+		if p, after, ok := strings.Cut(rest, pictureMark); ok {
+			picture, line = p, after
+		}
+	}
+	return line, pace, picture
 }
 
 // readLength is line's length for reading: a character each, a Chinese
@@ -127,8 +225,20 @@ const (
 // "typing…": in fast mode, fastLine, all of it; else the longer of the
 // time to read line and the time to read prev, the line sent just before
 // it ("" if none), with typing for the time to read line only, so a line
-// is typed for as long as it takes to read.
+// is typed for as long as it takes to read. A line's beat makes the wait
+// at least as long, in fast mode at most fastDelay, as a delay is.
 func (s *server) linePause(fast bool, prev, line string) (wait, typing time.Duration) {
+	line, beat := lineBeat(line)
+	if beat > 0 {
+		if fast {
+			beat = min(beat, fastDelay)
+		}
+		wait, typing = s.linePause(fast, prev, line)
+		return max(wait, s.scale(beat)), typing
+	}
+	if strings.HasPrefix(line, tickMark) { // a countdown's: a second, as the app's counts
+		return s.scale(time.Second), 0
+	}
 	if fast {
 		return s.scale(fastLine), s.scale(fastLine)
 	}
@@ -175,8 +285,12 @@ func (s *server) enterLocked(p *play, name string) error {
 	if ps == nil {
 		return errNoPassage
 	}
+	prev := p.Previous // the passage before name: the one played now, unless name is what follows its pause
+	if p.Passage != "" && !st.Continues(p.Passage, name) {
+		prev = st.Origin(p.Passage)
+	}
 	if cp, ok := st.Checkpoint(name); ok {
-		m := mark{Story: p.Story, Passage: name, Label: cp.Text, Vars: maps.Clone(p.Vars), Visits: maps.Clone(p.Visits), Speaker: p.Speaker}
+		m := mark{Story: p.Story, Passage: name, Label: cp.Text, Vars: maps.Clone(p.Vars), Visits: maps.Clone(p.Visits), Speaker: p.Speaker, Previous: prev}
 		p.Reached = reachedOf(p.Reached, p.Mark)
 		if i := slices.IndexFunc(p.Reached, func(r mark) bool { return r.Passage == name }); i >= 0 {
 			p.Reached[i] = m // entered again: its variables as they are now
@@ -189,11 +303,12 @@ func (s *server) enterLocked(p *play, name string) error {
 		p.Visits = story.Visits{}
 	}
 	p.Visits[name]++
-	r, err := st.Render(ps, p.Vars, p.Visits)
+	r, err := st.RenderAfter(ps, p.Vars, p.Visits, nil, prev)
 	if err != nil {
 		return err
 	}
-	p.Passage, p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost = name, r.Lines, r.Choices, r.Input, false, "", ""
+	p.Passage, p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost = name, playLines(r), r.Choices, r.Input, false, "", ""
+	p.Previous = prev
 	if own := len(r.Lines); own > 1 || own == 1 && !r.OwnBusy { // the speaker of its last line, its own busy line aside
 		p.Speaker = r.Speaker
 	}
@@ -222,7 +337,7 @@ func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark, be
 		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36)}
 	start := st.Start
 	if at != nil && at.Story == id && st.Passages[at.Passage] != nil {
-		p.Vars, p.Visits, start, p.Reached, p.Speaker = maps.Clone(at.Vars), maps.Clone(at.Visits), at.Passage, slices.Clone(before), at.Speaker
+		p.Vars, p.Visits, start, p.Reached, p.Speaker, p.Previous = maps.Clone(at.Vars), maps.Clone(at.Visits), at.Passage, slices.Clone(before), at.Speaker, at.Previous
 		if p.Vars == nil {
 			p.Vars = story.Vars{}
 		}
@@ -559,6 +674,9 @@ func choiceLabels(cs []story.Link) (out []string, numbered bool) {
 // number or answer picks one, and /pick still works, unlisted.
 // s.mu is held.
 func (s *server) offerLocked(chat string, p *play, ask ...string) {
+	if !p.Open {
+		s.statusLocked(chat, p)
+	}
 	if p.Input != nil {
 		s.inputLocked(chat, p)
 		return
@@ -666,9 +784,10 @@ func (s *server) answerLocked(c *addon.Context, p *play, text string) {
 		p.Vars = story.Vars{}
 	}
 	p.Vars[in.Var] = ans
-	said := "➜ " + asReply(in.Said(ans))
+	reply := in.SaidWith(ans, p.Vars)
+	said := "➜ " + asReply(reply)
 	if p.Group {
-		said = "{" + c.Sender + "} ➜ " + in.Said(ans)
+		said = "{" + c.Sender + "} ➜ " + reply
 	}
 	s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: said})
 	if err := s.enterLocked(p, in.Target); err != nil {
@@ -826,12 +945,23 @@ func (s *server) tick(chat string) {
 	case len(p.Lines) > 0:
 		line := p.Lines[0]
 		p.Lines = p.Lines[1:]
-		if len(p.Lines) == 0 && len(p.Choices) > 0 { // the question: it carries the choices
-			s.offerLocked(chat, p, line)
+		text, _, pic := lineParts(line)
+		if len(p.Lines) == 0 && len(p.Choices) > 0 && pic == "" { // the question: it carries the choices
+			s.offerLocked(chat, p, text)
 			break
 		}
-		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: styled(line)})
-		p.Said = append(p.Said, plain(line))[max(len(p.Said)+1-maxSaid, 0):]
+		op := addon.Op{Op: "post", Chat: chat, Text: styled(text)}
+		if pic != "" {
+			if img, ok := s.pictureLocked(p.Story, pic); ok {
+				op.Images = []addon.Image{img}
+			}
+		}
+		if op.Text != "" || op.Images != nil {
+			s.postLocked(p, op)
+		}
+		if text != "" {
+			p.Said = append(p.Said, plain(text))[max(len(p.Said)+1-maxSaid, 0):]
+		}
 		next, typing := time.Second, time.Second
 		if len(p.Lines) > 0 {
 			next, typing = s.linePause(fast, line, p.Lines[0])
@@ -890,6 +1020,50 @@ func (s *server) postLocked(p *play, op addon.Op) string {
 		return s.queueLoud(op)
 	}
 	return s.queue(op)
+}
+
+// maxPicture is the most a picture posted may hold: the bot's cap.
+const maxPicture = 2 << 20
+
+// pictureLocked is the picture file of story id's package, as a post's
+// image: read once, then kept; false if it can't be read, or is over
+// maxPicture, and logs why. s.mu is held.
+func (s *server) pictureLocked(id, file string) (addon.Image, bool) {
+	key := id + "\x00" + file
+	if img, ok := s.pictures[key]; ok {
+		return img, img.Data != ""
+	}
+	var img addon.Image
+	st := s.stories[id]
+	if st != nil && st.Picture != nil && st.Picture.Open != nil {
+		b, err := st.Picture.Open(file)
+		switch {
+		case err != nil:
+			s.log.Printf("story %s: a picture can't be read: %v", id, err)
+		case len(b) > maxPicture:
+			s.log.Printf("story %s: a picture is over %d MB: its line is posted without it", id, maxPicture>>20)
+		default:
+			img = addon.Image{Data: base64.StdEncoding.EncodeToString(b), MimeType: imageType(file), Name: path.Base(file)}
+		}
+	}
+	if s.pictures == nil {
+		s.pictures = map[string]addon.Image{}
+	}
+	s.pictures[key] = img
+	return img, img.Data != ""
+}
+
+// imageType is a picture file's MIME type, by its name.
+func imageType(file string) string {
+	switch strings.ToLower(path.Ext(file)) {
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".webp":
+		return "image/webp"
+	case ".gif":
+		return "image/gif"
+	}
+	return "image/png"
 }
 
 // pauseFirst is the pause before a passage's first line, in fast mode if
@@ -982,6 +1156,7 @@ const (
 // endLocked posts the ending, counts it for the chat, and ends the
 // playthrough. s.mu is held.
 func (s *server) endLocked(chat string, ch *chat, p *play) {
+	s.statusLocked(chat, p)
 	st := s.stories[p.Story]
 	if ch.Found == nil {
 		ch.Found = map[string][]string{}
@@ -1297,6 +1472,22 @@ func asReply(text string) string {
 // the model reading a typed answer.
 func plain(line string) string {
 	return strings.ReplaceAll(line, "**", "")
+}
+
+// statusLocked posts p's story's StoryStatus, rendered with p's
+// variables, in square brackets, if it isn't what was last posted: as
+// the app's header changes when a question is asked. s.mu is held.
+func (s *server) statusLocked(chat string, p *play) {
+	st := s.stories[p.Story]
+	if st == nil || st.Status == nil {
+		return
+	}
+	text := strings.Join(strings.Fields(s.storyLineLocked(p, st.Status, "")), " ")
+	if text == "" || text == p.Status {
+		return
+	}
+	p.Status = text
+	s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: styled("[" + text + "]")})
 }
 
 // storyBusyLocked is what is posted as a delay starts: p's story's

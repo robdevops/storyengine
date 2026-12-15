@@ -54,12 +54,13 @@ type server struct {
 	extras   map[string][]string
 	extraOf  map[string]string
 	extraAt  map[string]int
-	chats    map[string]*chat   // by chat pseudonym
-	timers   map[string]stopper // each chat's next line, by chat
-	flushers map[string]stopper // each chat's next held post, by chat
-	stopped  bool               // no more timers once the session ends
-	asking   map[string]bool    // chats whose typed answer the model is reading
-	asks     sync.WaitGroup     // the model's readings of typed answers under way, their saves included
+	chats    map[string]*chat       // by chat pseudonym
+	timers   map[string]stopper     // each chat's next line, by chat
+	flushers map[string]stopper     // each chat's next held post, by chat
+	stopped  bool                   // no more timers once the session ends
+	asking   map[string]bool        // chats whose typed answer the model is reading
+	asks     sync.WaitGroup         // the model's readings of typed answers under way, their saves included
+	pictures map[string]addon.Image // pictures read for posts, by story id and file: Data "" if it can't be posted
 
 	saveMu sync.Mutex // one save at a time, so the last one written is the newest
 }

@@ -1,7 +1,8 @@
 // Package dex reads what the story engine needs of an Android app's
 // compiled code, a classes.dex file: its methods, and in each the
 // constants its code loads and passes on, in order. It runs nothing, and
-// follows no branch: a register holds the last constant put in it.
+// follows no branch: a register holds the last constant put in it. Units
+// gives a method's code as it is, for package dexvm to run.
 package dex
 
 import (
@@ -18,7 +19,7 @@ var ErrFormat = errors.New("not a dex file, or a damaged one")
 type File struct {
 	b                                              []byte
 	nStr, oStr, oType, nType, oMeth, nMeth, oClass uint32
-	nClass                                         uint32
+	nClass, nProto, oProto, nField, oField         uint32
 	spent, read                                    int // code units, and class data numbers, read: each bounded by the file's size
 	strs                                           map[uint32]string
 	decoded                                        int // bytes of strings decoded, bounded likewise
@@ -32,7 +33,9 @@ func Read(b []byte) (*File, error) {
 	f := &File{b: b, strs: map[uint32]string{}}
 	f.nStr, f.oStr, f.nType, f.oType = f.u32(0x38), f.u32(0x3c), f.u32(0x40), f.u32(0x44)
 	f.nMeth, f.oMeth, f.nClass, f.oClass = f.u32(0x58), f.u32(0x5c), f.u32(0x60), f.u32(0x64)
-	for _, t := range [][3]uint32{{f.nStr, f.oStr, 4}, {f.nType, f.oType, 4}, {f.nMeth, f.oMeth, 8}, {f.nClass, f.oClass, 32}} {
+	f.nProto, f.oProto, f.nField, f.oField = f.u32(0x48), f.u32(0x4c), f.u32(0x50), f.u32(0x54)
+	for _, t := range [][3]uint32{{f.nStr, f.oStr, 4}, {f.nType, f.oType, 4}, {f.nMeth, f.oMeth, 8}, {f.nClass, f.oClass, 32},
+		{f.nProto, f.oProto, 12}, {f.nField, f.oField, 8}} {
 		if uint64(t[0])*uint64(t[2])+uint64(t[1]) > uint64(len(b)) {
 			return nil, ErrFormat
 		}
@@ -116,6 +119,10 @@ func (f *File) typ(i uint32) string {
 	return f.String(f.u32(f.oType + 4*i))
 }
 
+// Type is type i's descriptor, as "Lpkg/Class;" or "I"; "" if there is
+// none.
+func (f *File) Type(i uint32) string { return f.typ(i) }
+
 // method is method i's class and name, as "Lpkg/Class;->name".
 func (f *File) method(i uint32) string {
 	if i >= f.nMeth {
@@ -124,9 +131,50 @@ func (f *File) method(i uint32) string {
 	return f.typ(f.u16(f.oMeth+8*i)) + "->" + f.String(f.u32(f.oMeth+8*i+4))
 }
 
+// MethodRef is method i's class and name, as "Lpkg/Class;->name", and
+// its descriptor, as "(ILjava/lang/String;)V"; "" if there is none.
+func (f *File) MethodRef(i uint32) (name, sig string) {
+	if i >= f.nMeth {
+		return "", ""
+	}
+	return f.method(i), f.proto(f.u16(f.oMeth + 8*i + 2))
+}
+
+// maxParams is the most parameters a method may have, as Java allows.
+const maxParams = 255
+
+// proto is prototype i's descriptor, as "(I)V"; "" if there is none.
+func (f *File) proto(i uint32) string {
+	if i >= f.nProto {
+		return ""
+	}
+	base := f.oProto + 12*i
+	sig := "("
+	if p := f.u32(base + 8); p != 0 {
+		n := f.u32(p)
+		if n > maxParams {
+			return ""
+		}
+		for k := range n {
+			sig += f.typ(f.u16(p + 4 + 2*k))
+		}
+	}
+	return sig + ")" + f.typ(f.u32(base+4))
+}
+
+// FieldRef is field i, as "Lpkg/Class;->name:Type"; "" if there is none.
+func (f *File) FieldRef(i uint32) string {
+	if i >= f.nField {
+		return ""
+	}
+	base := f.oField + 8*i
+	return f.typ(f.u16(base)) + "->" + f.String(f.u32(base+4)) + ":" + f.typ(f.u16(base+2))
+}
+
 // Method is a method with code.
 type Method struct {
 	Class, Name string
+	Sig         string // its descriptor, as "(I)V"
 	code        uint32
 }
 
@@ -154,7 +202,8 @@ func (f *File) Methods() []Method {
 				idx += f.uleb(&p)
 				f.uleb(&p)
 				if code := f.uleb(&p); code != 0 {
-					out = append(out, Method{Class: cls, Name: f.String(f.u32(f.oMeth + 8*idx + 4)), code: code})
+					_, sig := f.MethodRef(idx)
+					out = append(out, Method{Class: cls, Name: f.String(f.u32(f.oMeth + 8*idx + 4)), Sig: sig, code: code})
 				}
 			}
 		}
@@ -174,6 +223,19 @@ type Op struct {
 	Args  []string
 	Known int    // how many of Args are strings
 	To    uint32 // an if-test's branch target, in code units
+	// Sig is an invoke's method's descriptor, as "(I)V"; Field is the
+	// field an instance or static field op reads or writes, as
+	// "Lpkg/Class;->name:Type".
+	Sig, Field string
+	// Lit is the number a const loads, a move moves or a /lit8 or /lit16
+	// op's literal, or, for an if-test of two registers, the number the
+	// second holds; HasLit says it has one. A is the register a const
+	// loads, or an if-test tests first; B the register it tests second.
+	Lit    int64
+	HasLit bool
+	A, B   uint32
+	// Cases are a switch's keys, each with where it goes, in code units.
+	Cases map[int32]uint32
 }
 
 // Code is a method's code: its instructions, and the String[] arrays it
@@ -246,10 +308,24 @@ func (f *File) Code(m Method) (Code, error) {
 		switch {
 		case op == 0x12: // const/4
 			reg[a&15] = &value{n: int64(int8(a) >> 4), isNum: true}
+			o.Lit, o.HasLit, o.A = reg[a&15].n, true, a&15
 		case op == 0x13: // const/16
 			reg[a] = &value{n: int64(int16(f.u16(i + 2))), isNum: true}
+			o.Lit, o.HasLit, o.A = reg[a].n, true, a
 		case op == 0x14: // const
 			reg[a] = &value{n: int64(int32(f.u32(i + 2))), isNum: true}
+			o.Lit, o.HasLit, o.A = reg[a].n, true, a
+		case op == 0x01 || op == 0x02: // move
+			from, to := a>>4, a&15
+			if op == 0x02 {
+				from, to = f.u16(i+2), a
+			}
+			reg[to] = nil
+			if v := reg[from]; v != nil && v.isNum {
+				reg[to], o.Lit, o.HasLit = v, v.n, true
+			}
+		case op == 0x2b || op == 0x2c: // packed-switch, sparse-switch
+			o.A, o.Cases = a, f.cases(op, at, int32(f.u32(i+2)), size, start)
 		case op == 0x1a || op == 0x1b: // const-string
 			idx := f.u16(i + 2)
 			if op == 0x1b {
@@ -278,8 +354,15 @@ func (f *File) Code(m Method) (Code, error) {
 			}
 		case op >= 0x32 && op <= 0x3d: // if-test: its target, the second code unit, relative
 			o.To = at + uint32(int32(int16(f.u16(i+2))))
+			o.A = a
+			if op <= 0x37 {
+				o.A, o.B = a&15, a>>4
+				if v := reg[a>>4]; v != nil && v.isNum {
+					o.Lit, o.HasLit = v.n, true
+				}
+			}
 		case op >= 0x6e && op <= 0x78 && op != 0x73: // invoke
-			o.Call = f.method(f.u16(i + 2))
+			o.Call, o.Sig = f.MethodRef(f.u16(i + 2))
 			var regs []uint32
 			if op >= 0x74 {
 				for r := range min(a, 5) {
@@ -298,8 +381,17 @@ func (f *File) Code(m Method) (Code, error) {
 				o.Args = append(o.Args, s)
 			}
 		default:
+			switch {
+			case op >= 0xd0 && op <= 0xd7: // binop/lit16
+				o.Lit, o.HasLit = int64(int16(f.u16(i+2))), true
+			case op >= 0xd8 && op <= 0xe2: // binop/lit8
+				o.Lit, o.HasLit = int64(int8(f.at(i+3))), true
+			}
 			if r, ok := dest(op, a, f.u16(i+2)); ok {
 				reg[r] = nil
+			}
+			if op >= 0x52 && op <= 0x6d { // iget, iput, sget, sput
+				o.Field = f.FieldRef(f.u16(i + 2))
 			}
 		}
 		c.Ops = append(c.Ops, o)
@@ -311,6 +403,58 @@ func (f *File) Code(m Method) (Code, error) {
 		}
 	}
 	return c, nil
+}
+
+// maxCases is the most cases a switch is read of.
+const maxCases = 1 << 12
+
+// cases is the keys and targets of the switch op at code unit at, whose
+// payload is off code units from it, in code of size units from byte
+// start; nil if its payload can't be read.
+func (f *File) cases(op byte, at uint32, off int32, size uint32, start uint64) map[int32]uint32 {
+	p := int64(at) + int64(off)
+	if p < 0 || p+2 > int64(size) {
+		return nil
+	}
+	b := uint32(start) + 2*uint32(p)
+	n := f.u16(b + 2)
+	want, w := uint32(0x100), int64(4+2*n) // the payload's ident and code units
+	if op == 0x2c {
+		want, w = 0x200, int64(2+4*n)
+	}
+	if f.u16(b) != want || n > maxCases || p+w > int64(size) {
+		return nil
+	}
+	out := map[int32]uint32{}
+	for k := range n {
+		key, t := int32(f.u32(b+4))+int32(k), f.u32(b+8+4*k)
+		if op == 0x2c {
+			key, t = int32(f.u32(b+4+4*k)), f.u32(b+4+4*n+4*k)
+		}
+		out[key] = at + uint32(int32(t))
+	}
+	return out
+}
+
+// Units is method m's code as it is: the registers it uses, how many of
+// them, the last, hold its arguments, its "this" first, and its code
+// units. Like Code, all the code read can't be more than the file holds.
+func (f *File) Units(m Method) (regs, ins int, units []uint16, err error) {
+	size := f.u32(m.code + 12)
+	start := uint64(m.code) + 16
+	f.spent += int(min(size, maxCode+1))
+	if m.code < 0x70 || start+2*uint64(size) > uint64(len(f.b)) || f.spent > len(f.b) || size > maxCode {
+		return 0, 0, nil, ErrFormat
+	}
+	regs, ins = int(f.u16(m.code)), int(f.u16(m.code+2))
+	if ins > regs {
+		return 0, 0, nil, ErrFormat
+	}
+	units = make([]uint16, size)
+	for k := range units {
+		units[k] = uint16(f.u16(uint32(start) + 2*uint32(k)))
+	}
+	return regs, ins, units, nil
 }
 
 // dest is the register an instruction writes, if any, as Code tracks

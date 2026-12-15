@@ -61,7 +61,20 @@ func isStoryAsset(name string) bool {
 			return true
 		}
 	}
-	return strings.HasPrefix(lower, "strings_") && strings.HasSuffix(lower, ".xml") || isTwee(name)
+	return strings.HasPrefix(lower, "strings_") && strings.HasSuffix(lower, ".xml") || isTwee(name) || lower == engineFile || lower == stylesFile
+}
+
+// isGraphAsset reports whether a file at path in a package's assets/,
+// in a folder of it, may be a node-graph story's (story/nge.go): a .nge
+// file, an interface strings table, Localization.xml, or the engine's
+// settings, game.cfg, which name the folders of its languages; at most
+// four folders deep.
+func isGraphAsset(path string) bool {
+	if !strings.Contains(path, "/") || strings.Count(path, "/") > 4 || strings.HasSuffix(path, "/") {
+		return false
+	}
+	base := strings.ToLower(path[strings.LastIndex(path, "/")+1:])
+	return strings.HasSuffix(base, graphExt) && len(base) > len(graphExt) || base == sheetFile || base == graphConfig
 }
 
 // isDex reports whether a file at the top of an APK is its code,
@@ -105,8 +118,28 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 				names = append(names, e.Name())
 			}
 		}
-		var total uint64 // its code, beside assets/, for a Twee story only
-		if entries, _ = os.ReadDir(filepath.Dir(pkg)); !slices.ContainsFunc(names, isTwee) {
+		filepath.WalkDir(pkg, func(p string, d os.DirEntry, err error) error { // a node-graph story's, in folders
+			rel, rerr := filepath.Rel(pkg, p)
+			rel = filepath.ToSlash(rel)
+			switch {
+			case err != nil || rerr != nil:
+			case d.IsDir() && rel != "." && strings.Count(rel, "/") >= 4:
+				return filepath.SkipDir
+			case d.Type().IsRegular() && isGraphAsset(rel):
+				names = append(names, rel)
+			}
+			return nil
+		})
+		app.open = func(name string, limit uint64) ([]byte, error) { // beside assets/
+			p := filepath.Join(filepath.Dir(pkg), filepath.FromSlash(name))
+			if st, err := os.Stat(p); err != nil || !st.Mode().IsRegular() || uint64(st.Size()) > limit {
+				return nil, fmt.Errorf("%s: no file within the limit", name)
+			}
+			return os.ReadFile(p)
+		}
+		app.list = func(prefix string, limit uint64) [][]byte { return readDirFiles(filepath.Dir(pkg), prefix, limit) }
+		var total uint64 // its code, beside assets/, for a Twee story or an engine.js app's only
+		if entries, _ = os.ReadDir(filepath.Dir(pkg)); !hasCode(names) {
 			entries = nil
 		}
 		for _, e := range entries {
@@ -129,6 +162,8 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 			byPath[filepath.Join(dir, n)] = b
 		}
 		names, app.dex, app.id = slices.Sorted(maps.Keys(files)), dexes, id
+		app.open = func(name string, limit uint64) ([]byte, error) { return readAppFile(pkg, name, limit) }
+		app.list = func(prefix string, limit uint64) [][]byte { return readAppFiles(pkg, prefix, limit) }
 	}
 	vs, notes := scanFiles(dir, name, names, byPath, addOn)
 	ref := &pkgRef{} // the English variant, else the first with a language: a no-language one is a story of its own
@@ -147,7 +182,7 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 // readPackage reads, by name, each story file directly in assets/ of the
 // zip at path, or, if it has no assets/, of the APK in it: base.apk, a
 // bundle's splits/base-master.apk, or its only other .apk but a config's;
-// and, if it has a Twee story, that zip's or APK's code, its classes*.dex
+// and, if it has a Twee story or an engine.js (hasCode), that zip's or APK's code, its classes*.dex
 // files, as many as are within the limits, apart from the story's; and
 // the app's package id, from that zip's or APK's AndroidManifest.xml,
 // "" if it has none that can be read.
@@ -166,7 +201,7 @@ func readPackage(path string) (map[string][]byte, [][]byte, string, error) {
 	var total uint64
 	for _, f := range z.File {
 		name, ok := strings.CutPrefix(f.Name, "assets/")
-		if !ok || name == "" || strings.Contains(name, "/") || !isStoryAsset(name) {
+		if !ok || name == "" || (strings.Contains(name, "/") || !isStoryAsset(name)) && !isGraphAsset(name) {
 			continue
 		}
 		if total += f.UncompressedSize64; total > maxNested {
@@ -177,7 +212,7 @@ func readPackage(path string) (map[string][]byte, [][]byte, string, error) {
 		}
 	}
 	app := manifestApp(z)
-	if !slices.ContainsFunc(slices.Collect(maps.Keys(out)), isTwee) {
+	if !hasCode(slices.Collect(maps.Keys(out))) {
 		return out, nil, app, nil
 	}
 	total = 0
@@ -193,6 +228,93 @@ func readPackage(path string) (map[string][]byte, [][]byte, string, error) {
 		}
 	}
 	return out, dexes, app, nil
+}
+
+// hasCode reports whether a package's story files, names, are those of
+// a story whose app's code is read: a Twee story's, or a waypoints
+// story's with an engine.js, whose app may show a header (statusrule.go).
+func hasCode(names []string) bool {
+	return slices.ContainsFunc(names, isTwee) || slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, engineFile) })
+}
+
+// readAppFiles reads each file of the app in the package at path whose
+// path in it starts with prefix, as readPackage reads its assets, in the
+// zip's order: no more than limit bytes in all.
+func readAppFiles(path, prefix string, limit uint64) [][]byte {
+	zr, err := zip.OpenReader(path)
+	if err != nil {
+		return nil
+	}
+	defer zr.Close()
+	z, _, err := assetZip(&zr.Reader)
+	if err != nil {
+		return nil
+	}
+	var out [][]byte
+	var total uint64
+	for _, f := range z.File {
+		if !strings.HasPrefix(f.Name, prefix) || strings.HasSuffix(f.Name, "/") {
+			continue
+		}
+		if total += f.UncompressedSize64; total > limit {
+			break
+		}
+		if b, err := readEntry(f, limit); err == nil {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
+// readDirFiles is readAppFiles for an app unpacked in dir.
+func readDirFiles(dir, prefix string, limit uint64) [][]byte {
+	var out [][]byte
+	var total uint64
+	filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		rel, rerr := filepath.Rel(dir, p)
+		if err != nil || rerr != nil || d.IsDir() || !strings.HasPrefix(filepath.ToSlash(rel), prefix) {
+			if d != nil && d.IsDir() && p != dir && !strings.HasPrefix(prefix, filepath.ToSlash(rel)) && !strings.HasPrefix(filepath.ToSlash(rel), prefix) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		st, err := d.Info()
+		if err != nil || !st.Mode().IsRegular() {
+			return nil
+		}
+		if total += uint64(st.Size()); total > limit {
+			return filepath.SkipAll
+		}
+		if b, err := os.ReadFile(p); err == nil {
+			out = append(out, b)
+		}
+		return nil
+	})
+	return out
+}
+
+// readAppFile reads the file name of the app in the package at path, as
+// readPackage reads its assets: at most limit bytes.
+func readAppFile(path, name string, limit uint64) ([]byte, error) {
+	zr, err := zip.OpenReader(path)
+	if err != nil {
+		return nil, err
+	}
+	defer zr.Close()
+	z, in, err := assetZip(&zr.Reader)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range z.File {
+		if f.Name == name {
+			b, err := readEntry(f, limit)
+			if err != nil {
+				return nil, fmt.Errorf("%s%w", in, err)
+			}
+			return b, nil
+		}
+	}
+	return nil, fmt.Errorf("%sno %s in it", in, name)
 }
 
 // assetZip is z, or, if it has no assets/, the APK in it (mainAPK),

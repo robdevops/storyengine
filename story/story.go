@@ -42,6 +42,9 @@ type Story struct {
 	// its apps do.
 	BusyAlways bool
 	Wait       *Passage // StoryWaiting: posted to remind a chat of a question unanswered, if there is one
+	// Status is StoryStatus: what the story's app shows in a header,
+	// posted with a question when it has changed, if there is one.
+	Status *Passage
 	// Checkpoints are where a story can be rewound to, from StoryCheckpoints,
 	// in its order; Start is always the first, labelled startLabel
 	// unless StoryCheckpoints gives it a label.
@@ -96,10 +99,99 @@ type Story struct {
 	// Derived is a line for each passage or setting made from the
 	// story's game package, or not, and why, for storyengine check -v.
 	Derived []string
+	// Macros are the macros the story's app runs from its code, by
+	// lowercase name: <<name n>> runs Macros[name] with the variables
+	// and n, a whole number, where it is played. Set by the caller, from
+	// the game package; nil for none.
+	Macros map[string]Macro
+	// Picture is the rule by which the story's app shows a picture in
+	// place of a line, set by the caller, from the game package; nil for
+	// none.
+	Picture *Picture
 	// cont is a passage split at a pause ([[delay 4m]] with no passage)
 	// to the passage made of what follows it.
 	cont map[string]string
 }
+
+// Macro is a macro the story's app runs from its code: it changes v as
+// the app's code does with n; an error leaves v as it was.
+type Macro func(v Vars, n int) error
+
+// Picture is the rule by which the story's app shows a picture: a line
+// with Marker in it shows the picture Choose chooses for the variables
+// as its passage ends, with the line's text, Marker left out. Open reads
+// a picture's file.
+type Picture struct {
+	Marker string
+	Choose func(v Vars) (string, error)
+	Open   func(name string) ([]byte, error)
+}
+
+// Origin is the passage the passage name was split from at a pause, or
+// name itself if it is no such part.
+func (s *Story) Origin(name string) string {
+	for range len(s.cont) {
+		from := ""
+		for k, v := range s.cont {
+			if v == name {
+				from = k
+				break
+			}
+		}
+		if from == "" {
+			return name
+		}
+		name = from
+	}
+	return name
+}
+
+// MacroUses is how many times the story's passages hold macro name,
+// <<name …>>, its name in lowercase.
+func (s *Story) MacroUses(name string) int {
+	n := 0
+	for _, p := range s.Passages {
+		for _, pc := range split(p.Body) {
+			if m, _ := macroName(pc.text); pc.kind == "macro" && m == name {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// MarkerLines is how many of the story's lines hold marker.
+func (s *Story) MarkerLines(marker string) int {
+	n := 0
+	for _, p := range s.Passages {
+		if !special[p.Name] {
+			for line := range strings.SplitSeq(p.Body, "\n") {
+				if strings.Contains(line, marker) {
+					n++
+				}
+			}
+		}
+	}
+	return n
+}
+
+// Value is text as a variable keeps it: a number if it is one, written
+// plainly, else the text.
+func Value(text string) any {
+	if decimal.MatchString(text) {
+		if f, err := strconv.ParseFloat(text, 64); err == nil {
+			return f
+		}
+	}
+	return text
+}
+
+// decimal is a number written plainly.
+var decimal = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?$`)
+
+// Continues reports whether passage to is what follows passage from's
+// pause: from goes on in it.
+func (s *Story) Continues(from, to string) bool { return from != "" && s.cont[from] == to }
 
 // Passage is one passage: its name and its raw body.
 type Passage struct {
@@ -115,6 +207,7 @@ var special = map[string]bool{
 	"StoryInit": true, "StoryMenu": true, "StorySettings": true, "StoryData": true,
 	"StoryBusy": true, "StoryWaiting": true, "StoryCheckpoints": true, "StoryEndings": true,
 	"StorySpeakers": true, "StoryEndMarker": true, "StoryBusyLong": true, "StoryExtras": true,
+	"StoryStatus": true,
 }
 
 // maxPassages and maxBody bound what a story may hold, so a bad file
@@ -167,6 +260,7 @@ func ParseLayered(r io.Reader, name string, derived io.Reader, adds ...io.Reader
 	s.Busy = s.Passages["StoryBusy"]
 	s.BusyLong = s.Passages["StoryBusyLong"]
 	s.Wait = s.Passages["StoryWaiting"]
+	s.Status = s.Passages["StoryStatus"]
 	if s.Passages["Start"] != nil {
 		s.Start = "Start"
 	} else {

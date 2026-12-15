@@ -57,6 +57,12 @@ It caught! The lights are coming back on.
   `<<if _speaker is "bob">>[Bob is waiting]<<else>>[Alice is
   waiting]<<endif>>`. A `<<set>>` in it changes nothing.
   Empty, or without one, `[Waiting for your answer.]` is posted.
+- **`StoryStatus`:** a header the story's app shows above it, like
+  `BEAT <<print $beat * 5 + 50>>`: posted in brackets, in italics,
+  with a question, before it, when its text has changed since it was
+  last posted, and before the ending. Like `StoryBusy`, it may use
+  `$variables` and `<<if>>`; a `<<set>>` in it changes nothing; its
+  lines are joined into one, and empty, it isn't posted.
 - **`StoryCheckpoints`:** where a story can be rewound to, as links whose
   text is the button's label:
 
@@ -207,6 +213,33 @@ A link's text and its reply show tags the same way; a link with no text,
 `[[|Bob_waits]]`, shows its passage's name, `_` as spaces, and
 `storyengine check` reports it.
 
+Character references are shown as their characters: `&amp;`, `&lt;`,
+`&gt;`, `&quot;`, `&apos;`, `&nbsp;` and numbered ones like `&#233;`
+or `&#xE9;`, in lines, link texts, replies and typed answers' text; one
+the engine doesn't know is shown as written.
+
+`<<countdown 3000>>` posts the seconds left of that many milliseconds,
+rounded as an app's countdown shows them, a line each, one a second,
+down to `0`: `3`, `2`, `1`, `0`. A delay link after it in the passage
+runs meanwhile, as the app's own countdown runs during its wait: it is
+shortened by the seconds the countdown takes, and the busy line is
+posted as usual. A countdown that isn't a whole number of milliseconds
+up to an hour is left out, and check reports it.
+
+`<<beat 6s>>` makes the next line of the passage come no sooner than
+that after the line before it, "typing…" showing as usual: a pause
+within the passage, with no busy line and no new passage, unlike a
+delay link. Its length is written as a delay's, from a second to an
+hour; two before one line, the longer counts, and one with no line
+after it in the passage does nothing. In fast mode it lasts at most as
+long as a delay does. One that isn't such a length is left out, and
+check reports it.
+
+`<<slow>>` and `<<endslow>>`, each alone on its line, make the lines
+between them wait three times as long before they are sent;
+`<<fast>>` and `<<endfast>>` a third as long. Played as an add-on
+reads them, they change only the pace.
+
 ## Links: what happens next
 
 | Link | What happens |
@@ -216,6 +249,7 @@ A link's text and its reply show tags the same way; a link with no text,
 | `<<choice [[text\|Target]]>>`, two or more | the reader picks one; a `\|` between or after them is ignored |
 | two or more plain links | also a choice, unless `StorySettings` has `choices: joined` |
 | `<<textinput $name "[[text\|Target]]">>` | the reader types an answer (below), kept in `$name`, then goes on to Target |
+| `<<textinput $name "[[text\|Target]]" "It is $name.">>` | the same, with the reader's reply as given (below) |
 | no link | the story ends here |
 
 - **Delays:** written like `30s`, `15m`, `2h`, `1h30m`, `1.5h` or `1d`,
@@ -237,8 +271,12 @@ A link's text and its reply show tags the same way; a link with no text,
   `[`, `]` and other marks, at most 40 characters. It is kept in
   `$name`, said as the reader's reply, the asking text, the answer and
   the text after the macro (or `.`): "➜ My name is Alice.", and the
-  story goes on to Target. A passage with one asks it whatever links it
-  has. `never ask` in `StorySettings` leaves one out, as does
+  story goes on to Target. A third argument, in double quotes, is the
+  reply in place of those, its `$name` the answer and any other
+  `$variable` its value: `<<textinput $pet "[[OK|Named]]" "It is
+  called $pet.">>` says "➜ It is called Rex.". One that isn't in double
+  quotes, or has one inside, leaves the macro out, and check reports
+  it. A passage with one asks it whatever links it has. `never ask` in `StorySettings` leaves one out, as does
   `<<silently>>` around it, which check notes.
 - **Link forms:** `[[text->Target]]` and `[[Target<-text]]` work too.
 - **Replies:** in `[[Yes^Loud and clear, Bob|Target]]`, the text after
@@ -296,6 +334,24 @@ A link's text and its reply show tags the same way; a link with no text,
   goes back to them as they were there.
 - **`either("a", "b", …)`:** one of its values, picked at random each
   time it is worked out: `<<set $pet to either("cat", "dog")>>`.
+  If its values can't be read as an expression, as in `either(a b,
+  c)`, the text between the commas is taken as written, quotes and
+  spaces at either side dropped, as the apps do.
+- **Lists:** `[1, "two", $v]` is a list, and `$list[0]` its first item
+  (nothing, if it has none there). `<<set $list.push(4)>>` adds an item
+  last and `<<set $list.unshift(4)>>` first; a variable not holding a
+  list becomes a list of the item. A list is true if it has items, and
+  equals another with the same items in the same order. Printed, it
+  shows `[1, two]`.
+- **`.toLowerCase()` and `.toUpperCase()`:** a value's text in lower or
+  upper case: `<<if $name.toLowerCase() is "alice">>`. Another method,
+  `.trim()` say, is the value, as text; `storyengine check` notes it.
+- **`previous()`:** the name of the passage the story came from to the
+  one being played: the one whose link led here, the part of a passage
+  split at a pause counting as its passage. It is saved with the chat.
+- **Typographic quotes:** a word in curly quotes, `“yes”`, is read
+  with its quotes, as the apps' engine reads it: it equals only the
+  same word in the same quotes. `storyengine check` notes each.
 - **`random(1, 6)`:** a whole number from the first to the second, at
   random.
 - **`<<display "Name">>`** (or `<<display Name>>`) shows passage Name
@@ -305,7 +361,8 @@ A link's text and its reply show tags the same way; a link with no text,
   nothing, and `storyengine check` reports it. Nested more than 8 deep,
   it shows nothing, so a passage that shows itself stops.
 - **A line starting `//`** is a comment, never shown.
-- **Other macros** are ignored.
+- **Other macros** are ignored, unless one is derived from a package
+  (below).
 
 ## Languages
 
@@ -372,8 +429,11 @@ unpacked, with `assets/` in it. Its story files are read from the top of
   too.) A Twee story gets passages derived from the package (below),
   which an add-on's replace.
 - Only story files are read: Twee files with a `::` line, and the
-  waypoints, categories and strings files, JSON or Android XML; and the
-  APK's code (below). Others are left out, without a note.
+  waypoints, categories and strings files, JSON or Android XML, and a
+  waypoints app's `engine.js` and `styles.json`; a node-graph story's
+  `.nge`, `Localization.xml` and `game.cfg` files, in folders of
+  `assets/` (below); and the APK's code, manifest, resource table and
+  layouts (below). Others are left out, without a note.
 - A folder with story files of its own is read from those, and its
   package left out, with a note. Of two packages, the first with story
   files is read: `assets/`, then `base.apk`, then the others by name.
@@ -487,6 +547,20 @@ makes nothing:
   the one method calling one callee as many times, with no string,
   names before that call, in order: `Start` for none first. Nothing in
   the code ties the two methods but this order.
+- **Macros:** a macro the story uses, `<<NAME 3>>`, that the code
+  matches with a regular expression `<<NAME (.+?)>>`, passing the whole
+  number it reads to one method of its own, runs that method's
+  bytecode with the story's variables, on the passage's line: what it
+  reads and sets of them, the story reads and sets. The bytecode is
+  run by a small interpreter of plain arithmetic, text and map calls,
+  at most 10,000 steps; a method it can't run makes no macro, and
+  `storyengine check` says why.
+- **Picture rows:** a line holding a marker the code tests for, and
+  then shows an image whose id one method of its own returns, from the
+  story's variables, is that image: the method runs as a macro does,
+  when the passage is played, and the image is the one the resources
+  table names for the id, in its densest plain folder. The row is
+  posted as a picture, with the line's text, the marker left out.
 - **`StoryEndings`:** each passage whose one way on is a passage with no
   links whose every line is an end marker, unnamed.
 - **`StoryExtras`:** the one passage the code names that no path from
@@ -508,7 +582,27 @@ in a folder of its own files gets none.
 
 A waypoints story's `StoryTitle` waypoint, one text entry of a string
 that nothing leads to, is its title, in a package or a folder, without
-a build stamp, in title case as above.
+a build stamp, in title case as above. In a package, the app's own
+name is its title in place of that: its manifest's
+`<application android:label>`, from its `resources.arsc` in the story's
+language where it has one, else with no language, in title case.
+
+A waypoints story in a package whose code shows a header above the
+story gets **`StoryStatus`** made of it, as the code shows it: a
+number, a story variable clamped to a range, shown times one number
+plus another, or a fixed number while a second variable is 1 or where
+it is below 0; then a flag that entries of one type turn on and the
+others of its case in the code turn off, each after a title from the
+strings file, in capitals. The code is found by its shapes: a method
+reading whole numbers of the save's `story` object and clamping one; one
+formatting the level with `%d`; one setting two views' texts to
+strings in capitals and showing a flag of a boolean field; the method
+that numbers the entry types, run on their names; and the one that
+sets the field in a switch on an entry's type. The views it fills must
+be in the app's layouts, and not gone: an app with the code but not
+the views shows no header, and gets none. The flag is the variable
+`$__flag` (another name if the story has that one), and its entry types
+are played as setting it. `storyengine check` notes why none was made.
 
 ## Add-on files
 
@@ -526,7 +620,8 @@ passage. A
 
 A story can also be a folder of JSON files: for each language `XX`, a
 `waypoints_XX.json` and a `categories_XX.json`, and, if it has one, a
-`strings_XX.json`. Other files in the folder are ignored. The engine
+`strings_XX.json`; and, for all languages, the app's `engine.js` and
+`styles.json`, if it has them. Other files in the folder are ignored. The engine
 turns each language into a story as if written in Twee, so everything
 above, from endings to rewinds, works the same.
 
@@ -545,6 +640,8 @@ stories/garden/
 | `waypoints_XX.json` | the story: each waypoint's entries (below) |
 | `categories_XX.json` | the choices' buttons (below) |
 | `strings_XX.json` | optional: an app's strings, from which the story's busy and waiting lines and its checkpoints are made (below) |
+| `engine.js` | optional: the app's engine, which says which typed answers are personal data (below) |
+| `styles.json` | optional: the app's styles, whose keys are its speakers (below) |
 | `NAME_XX.add.twee` | optional: the language's add-on |
 
 - **Ids and title:** each language is a story, its id the folder's name,
@@ -600,7 +697,7 @@ The entries:
 
 | Type | What it does |
 |---|---|
-| `text` | a line: `js` is a JavaScript string, `"…";`, with its escapes; `<i>…</i>` is shown in italics. Strings and `gameData.story.v` joined with `+` work too |
+| `text` | a line: `js` is a JavaScript string, `"…";`, with its escapes; text in italic tags is shown in italics, in bold tags in bold, and other tags are left out (a `<<` or `>>` is text). Strings and `gameData.story.v` joined with `+` work too |
 | `dialog` | who speaks the next `text` entry, by ID, even past a delay or into the next waypoint; the lines after that are the story's own |
 | `choice` | the category whose actions are the choices |
 | `waypoint` | goes on to that waypoint once the waypoint's path is played, as the engine plays it: if anything shown follows it there (a line, a choice, a delay, another `waypoint`, an ending, music…), it is not taken, the last one with nothing shown after it deciding; what only sets variables after it runs first |
@@ -608,12 +705,20 @@ The entries:
 | `if_block`, `else_if_block`, `else_block`, `endif_block` | conditions, which nest |
 | `void` | `gameData.story.v = true`, `false`, a string or a number; `v++`, `v--`, `+=` and the like |
 | `game_over` | an ending, there |
-| `text_input` | asks for personal data: never asked; the story goes on to its `waypoint`, as if declined, and a line that would show the answer is left out |
-| any other type, like music, layout, web links or network checks | left out, and counted by `storyengine check` |
+| `text_input` | asks for a typed answer, kept in its `target`, `gameData.story.v`, then goes on to its `waypoint`: what its `js_unset` shows asks, its last line with the question, the lines before it posted first, and what its `js_set` shows is the reply (`<<textinput>>` above). One that stores personal data is never asked: the story goes on as if declined, and a line that would show the answer is left out. Personal data is a variable `engine.js` reads, as the engine reads what it sends on; with no `engine.js`, every answer is taken as personal. This is a rule of thumb, not the app's own: a name its engine only shows would be declined too, and an address sent without the engine reading it would be asked; an add-on's `never ask` setting can decline more |
+| `countdown` | a countdown of `js` milliseconds (`<<countdown>>` above) |
+| `urllink` | a web link, `js` its label, `\|`, then its address: posted as `label: address`, with `http://` before an address with no scheme, as the app opens it |
+| `interface`, `endinterface` | the app's system interface, on and off: the choices between them are in capitals, as the app shows them; a waypoint reached both ways tests which, with `$__system` |
+| `music`, `music_start`, `music_end` | music: left out, as chat plays none, and counted by `storyengine check` |
+| `placement`, `netcheck` | the app's own services, not story: left out, and counted |
+| any other type, like layout | left out, and counted by `storyengine check` |
 
 Conditions take `gameData.story.v` (as `$v`), strings, numbers, `true`,
 `false`, `==`, `!=`, `<`, `>`, `<=`, `>=`, `&&`, `||`, `!` and
-`engine.visited()`, the waypoint's `visited()`. Values may also be
+`engine.visited()`, the waypoint's `visited()`, and
+`engine.visited("Garden")`, that waypoint's (`0` for a name that isn't
+one, which check reports). A comparison standing as a statement, in a
+`void`, changes nothing, as in the app, and is noted. Values may also be
 `engine.either(…)`, the engine's `either(…)`: one of its values, at
 random.
 
@@ -632,6 +737,12 @@ bob: Robert
 
 Where who speaks depends on the path taken, the line picks its style as
 it is played.
+
+With a `styles.json`, a JSON object whose keys are the speakers' IDs
+with a style, a `dialog` ID is matched as the app matches it: `system`
+in any case is the system's voice, in italics; a key, as written, is
+that speaker; and any other ID, which the app shows in no speaker's
+style, is the story's own voice.
 
 **What is skipped.** A statement or condition the engine can't run,
 like an array or a function other than `engine.visited()` and
@@ -682,6 +793,114 @@ Inside, a pause mid-waypoint becomes a passage of its own, named after
 the waypoint and ` ~1`, ` ~2`…; an ending inside a branch, ` ~end`. A
 waypoint whose name Twee can't take is named `~` and the name escaped.
 
+## Stories in the node-graph format
+
+Some game packages keep their story as a graph of nodes in XML, in
+folders of `assets/`, a file for each language, with the interface's
+strings and the engine's settings beside them:
+
+```
+assets/x/plot/story.nge             the root language's story
+assets/x/plot/de/story.nge          German
+assets/x/plot/fr/story.nge          French
+assets/x/words/Localization.xml     the default strings
+assets/x/words/de/Localization.xml
+assets/x/game.cfg                   the engine's settings
+```
+
+The engine reads such a package as it reads one of Twee files, turning
+each language into a story as if written in Twee, so endings, rewinds
+and add-ons work the same.
+
+- **Files:** the `.nge` files, up to four folders deep, of the name most
+  of them have; another, like a test graph, is left out with a note. The
+  one in the folder nearest the top is the root language's, the others
+  are in its folders, one for each language.
+- **Languages:** `game.cfg`'s lines
+  `localization.language.CODE.path=x/words/FOLDER` name each
+  language's strings folder, the last line for a language winning; the
+  root strings folder is the `default` language's, else the one most
+  folders are in. A story folder is in the language whose strings folder
+  has its name, the first line naming it deciding, and the root file in
+  the first language whose strings folder is the root one, with no
+  folder of its own (the `default` aside). Without a `game.cfg`, a
+  folder's name is its language, `jp` being `ja` and `cn` `zh`, and the
+  root file is English, unless a folder is; then it has no language.
+- **Ids and title:** as for a game's other files: the folder's name, or
+  the package's id, `_` and the language, `bob_de`. The title is the
+  app's name, from its manifest, as for a waypoints story.
+- **Add-ons:** `NAME_XX.add.twee`, as for a waypoints story.
+
+The file is `<narrative>` with `<settings>`, `<nodes>` and
+`<connections>`. Each node is an element named after its kind, with an
+`id`, and its own children: `<text value="…" color="N">` lines, a
+question's `<answer1 value="…">` and `<answer2 …>`, a variable's
+`<variable name="…" value="N">` and `<operator value="…">`. A
+`<connection inputID="A" inputSocket="S" outputID="B">` leads from node
+A's output socket S to node B: the format names the node a connection
+leaves its "input". The XML is read leniently, a bare `&` being text,
+as the apps' own reader takes it.
+
+| Node | What it does |
+|---|---|
+| `startNode` | where the story starts, `Start` |
+| `narrativeNode` (also spelt with one r) | its texts, a line each; an empty one shows nothing |
+| `questionNode` | its text, a line, then a choice of its answers: the first goes on by socket 0, the second by socket 1 |
+| `waitNode` | a delay of its `delay`, in seconds, rounded up, at least a second; a text of its own is its busy line; with several ways on, one at random after it |
+| `variableNode` | `=` sets the variable to the value, `<` takes the value away, and any other operator adds it, as the apps' engine does |
+| `conditionNode` | compares the variable with the value, by `=`, `!=`, `<`, `<=`, `>` or `>=`: true goes on by socket 1, false by socket 0; an unknown operator is false, and check reports it |
+| `checkpointNode` | goes on; a checkpoint (below) |
+| `endNode` | an ending |
+| `defaultTextNode` | lines shown for other nodes (below) |
+| `defaultNotificationNode` | the app's reminders (below) |
+| any other node | goes on |
+
+A node with several ways on, other than a question or a condition,
+takes one at random, as the apps' engine does, and one with none ends
+the story there. Variables are whole numbers, 0 until set. A line in
+a colour of the `<mapColors>` other than its kind's own, from
+`<nodeTextColors>`, is in a tag of its colour, `<c3>…</c3>`, so shown
+in bold, unless `StorySpeakers` names `c3`. A text's `delay` counts
+half-seconds, 1 s if it has none: one of five seconds or more is a
+`<<beat>>` before its line (an empty text's before the next line of
+the passage), the designer's pause; a shorter one is about the
+engine's own pause to read a line, and left to it. A text's
+`alignment` is left out, and a node's `title`
+and the texts of variable and condition nodes, the editor's notes, are
+never shown: check counts the notes.
+
+A variable, condition or wait node, or one with no lines, is played in
+the passage that leads to it, up to 256 such nodes in a passage: past
+that, one is reached by a link to a passage of its own, so nodes that
+many branches share are not copied for each. Another node is a passage
+named `n` and its id, `n42`.
+
+**Default nodes.** Output socket S of a `defaultTextNode` leads to the
+lines shown for nodes of the kind the apps' engine numbers S + 1: 1 the
+start, 2 an ending, 3 a narrative, 4 a checkpoint, 5 a question, 6 a
+wait, and so on. Its nodes are no passages of their own, nor reported
+as unreachable. The start's lines are posted as the story starts, an
+ending's at each ending, and a checkpoint's at each checkpoint, their
+conditions and variables as in the story; the wait's lines are
+`StoryBusy`, and, as the app shows them at every wait, the busy line is
+posted at every delay (`busy: every delay`). A `defaultNotificationNode`'s
+socket for a question leads to the reminders of a question left
+unanswered: the first is `StoryWaiting`. Its others, like the
+reminders after an ending, are left out, as chat posts none, and check
+counts them.
+
+**Checkpoints.** The checkpoint nodes, in the order a walk from the
+start first reaches them, are `StoryCheckpoints`, labelled from the
+strings tables (`Localization.xml`, a spreadsheet's XML, each row's
+first cell a key and its second the text): by the keys of the one
+prefix that, followed by a node's id, names more checkpoints than any
+other, and half of them or more, as in `mark_42`. The language's table
+is read first, then the default one. `Start` is labelled by the key of
+its own id, or else of the first node of the start's default lines,
+if there is one. A checkpoint with no label is left out, and check
+says so. An add-on's `StoryCheckpoints`, `StoryBusy` or
+`StoryWaiting` replaces the one made.
+
 ## Checking a story
 
 ```
@@ -711,8 +930,10 @@ It reports:
 - typos it reads past: a `[[` in a header or a link's passage, `==` in
   a `<<set>>`, a variable without its `$`, and each word read as text;
 - a link with no text, a `<<display>>` of a passage that isn't there or
-  that has a pause, and a malformed `<<textinput>>` or one in
-  `<<silently>>`;
+  that has a pause, a malformed `<<textinput>>` or one in
+  `<<silently>>`, a `<<countdown>>` that isn't a number of
+  milliseconds up to an hour, and a `<<beat>>` that isn't a delay of a
+  second to an hour;
 - with joined choices, what follows a passage's first line with a link;
 - a story with no ending;
 - for a folder story, what it skipped, and what it made from its

@@ -130,3 +130,114 @@ func u32(b []byte, o uint64) uint32 {
 	}
 	return binary.LittleEndian.Uint32(b[o:])
 }
+
+// resMapType is the chunk that gives each attribute name in the string
+// pool its resource id.
+const resMapType = 0x0180
+
+// The attributes read of a layout and a manifest, by resource id:
+// android:id, android:visibility, android:label.
+const (
+	attrID         = 0x010100d0
+	attrVisibility = 0x010100dc
+	attrLabel      = 0x01010001
+)
+
+// typeReference is an attribute's typed value: a resource id.
+const typeReference = 0x01
+
+// attr is one attribute of an element: its name's resource id, if it
+// has one, its name, and its typed value's type and data.
+type attr struct {
+	res       uint32
+	name      string
+	typ       byte
+	data, raw uint32
+}
+
+// elements calls each with the name and attributes of every element of
+// the binary XML file b, in order, till each returns false.
+func elements(b []byte, each func(name string, attrs []attr) bool) error {
+	if u16(b, 0) != xmlType || u16(b, 2) < 8 {
+		return ErrFormat
+	}
+	var pool []byte
+	var resMap []uint32
+	for o := uint64(u16(b, 2)); o+8 <= uint64(len(b)); {
+		typ, size := u16(b, o), uint64(u32(b, o+4))
+		if size < 8 || o+size > uint64(len(b)) {
+			return ErrFormat
+		}
+		c := b[o : o+size]
+		switch typ {
+		case poolType:
+			pool = c
+		case resMapType:
+			resMap = resMap[:0]
+			for k := uint64(u16(c, 2)); k+4 <= size; k += 4 {
+				resMap = append(resMap, u32(c, k))
+			}
+		case elementType:
+			hdr := uint64(u16(c, 2))
+			start, asize, n := uint64(u16(c, hdr+8)), uint64(u16(c, hdr+10)), uint64(u16(c, hdr+12))
+			var as []attr
+			for i := range n {
+				a := hdr + start + i*asize
+				if asize < 20 || a+20 > uint64(len(c)) {
+					break
+				}
+				x := attr{name: str(pool, u32(c, a+4)), typ: c[a+15], data: u32(c, a+16), raw: u32(c, a+8)}
+				if k := u32(c, a+4); uint64(k) < uint64(len(resMap)) {
+					x.res = resMap[k]
+				}
+				as = append(as, x)
+			}
+			if !each(str(pool, u32(c, hdr+4)), as) {
+				return nil
+			}
+		}
+		o += size
+	}
+	return nil
+}
+
+// ViewIDs is the resource id of each view of the binary layout b that
+// has one and isn't gone itself, in order.
+func ViewIDs(b []byte) ([]uint32, error) {
+	var out []uint32
+	err := elements(b, func(_ string, as []attr) bool {
+		id, gone := uint32(0), false
+		for _, a := range as {
+			switch {
+			case a.res == attrID && a.typ == typeReference:
+				id = a.data
+			case a.res == attrVisibility && a.data == 2:
+				gone = true
+			}
+		}
+		if id != 0 && !gone {
+			out = append(out, id)
+		}
+		return true
+	})
+	return out, err
+}
+
+// Label is the resource id of the app's name in the binary manifest b,
+// its <application> element's android:label; 0 if it has none, or names
+// it as a string, not a resource.
+func Label(b []byte) (uint32, error) {
+	id := uint32(0)
+	err := elements(b, func(name string, as []attr) bool {
+		if name != "application" {
+			return true
+		}
+		for _, a := range as {
+			if a.res == attrLabel && a.typ == typeReference {
+				id = a.data
+			}
+		}
+		return false
+	})
+	return id, err
+}
