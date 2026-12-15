@@ -1523,11 +1523,17 @@ function tweeRender(story, p, e) {
   return r;
 }
 
+// The end marker the apps' code has: "game over" written as one word, with or without an
+// underscore, or as its translations write it (Korean, Japanese, Chinese, Russian, German, French,
+// Spanish); the same list as storyengine's.
+const APP_END_MARK = /^(game_?over|게임 ?오버|ゲーム[ ・]?オーバー|游戏结束|遊戲結束|игра окончена|конец игры|spiel vorbei|partie terminée|jeu terminé|fin del juego|juego terminado)$/iu;
+
 // Whether a line, as rendered, ends the story: one of StoryEndMarker's lines, or the end marker
-// the apps' code has (the word "game over", written as one word), alone, case, bold and italics aside.
+// the apps' code has (APP_END_MARK), alone, case, bold and italics aside.
 function tweeEndMark(story, t) {
   const x = t.replace(/<\/?[bi]>/g, '').trim();
-  if (/^game_?over$/i.test(x)) return true;
+  const words = x.replace(/\s+/g, " ");
+  if (APP_END_MARK.test(words)) return true;
   const lx = x.toLowerCase();
   return story.endMarks.some((m) => m.toLowerCase() === lx);
 }
