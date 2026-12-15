@@ -45,9 +45,11 @@ func derive(v variant, st *story.Story) (story.Derived, []item) {
 	if app == nil {
 		app = &appCode{}
 	}
-	if t, ok := story.Unstamped(st.Title); ok {
-		d.Title = t
-		add("StoryTitle", true, "the story's own, without its build stamp")
+	if p := st.Passages["StoryTitle"]; p != nil {
+		if raw, _, _ := strings.Cut(strings.TrimSpace(p.Body), "\n"); story.TitleCase(st.Title) != strings.TrimSpace(raw) {
+			d.Title = story.TitleCase(st.Title)
+			add("StoryTitle", true, "the story's own, without a build stamp, in title case")
+		}
 	}
 	if app.joined {
 		d.Joined, st.Joined = true, true
@@ -55,6 +57,15 @@ func derive(v variant, st *story.Story) (story.Derived, []item) {
 	}
 	ids := st.SpeakerIDs()
 	names := speakers(app, strs, ids, &d, add)
+	if !slices.ContainsFunc(items, func(it item) bool { return it.name == "StorySpeakers" }) { // the code names none
+		// The story in another language, whose speakers' names st's
+		// follow; a no-language story is one of its own.
+		var ref *story.Story
+		if _, ok := langOf(v.id); ok && v.ref != nil && v.ref.v.id != v.id {
+			ref = v.ref.get()
+		}
+		textSpeakers(app, st, ref, ids, &d, add)
+	}
 	var choices []varChoice // those of a variable the story sets equal to their number
 	for _, c := range app.choices {
 		if is, err := story.ParseCond(c.name + " is " + c.value); err == nil && st.SetsSo(c.name[1:], is) && !slices.Contains(choices, c) {
@@ -155,6 +166,56 @@ func speakers(app *appCode, strs map[string]string, ids map[string]int, d *story
 		add("default speaker", true, "the one speaker the code names who has no tag in the story, but a busy or waiting line")
 	}
 	return keys
+}
+
+// textSpeakers sets d's speakers where the code names none but compares
+// two or more of the story's tags, ids, in one method, the most of them,
+// st's speakers: each the text of st names (story.SpeakerNames); or, ref
+// being the package's story in another language, the strings of st
+// written where those of ref are (story.SameNames).
+func textSpeakers(app *appCode, st, ref *story.Story, ids map[string]int, d *story.Derived, add func(string, bool, string, ...any)) {
+	var found [][]string
+	for _, tags := range app.tags {
+		var have []string
+		for _, t := range tags {
+			if t = strings.ToLower(t); ids[t] > 0 && !slices.Contains(have, t) {
+				have = append(have, t)
+			}
+		}
+		slices.Sort(have)
+		switch {
+		case len(have) < 2 || len(found) > 0 && len(have) < len(found[0]):
+		case len(found) > 0 && len(have) > len(found[0]):
+			found = [][]string{have}
+		case !slices.ContainsFunc(found, func(f []string) bool { return slices.Equal(f, have) }):
+			found = append(found, have)
+		}
+	}
+	if len(found) != 1 {
+		if len(found) > 1 {
+			add("StorySpeakers", false, "%d methods of the code compare as many of the story's tags", len(found))
+		}
+		return
+	}
+	names := cmp.Or(ref, st).SpeakerNames(found[0])
+	how := "the story's text names"
+	if ref != nil {
+		without := make([]string, len(names)) // a name found after its tag's word: its lines without it
+		for i, t := range found[0] {
+			if !strings.HasPrefix(strings.ToLower(names[i]), t) {
+				without[i] = t
+			}
+		}
+		names, how = st.SameNames(ref, names, without), "written where the names its story in another language has are"
+	}
+	for i, t := range found[0] {
+		if names[i] != "" {
+			d.Speakers = append(d.Speakers, [2]string{t, names[i]})
+		}
+	}
+	if len(d.Speakers) > 0 {
+		add("StorySpeakers", true, "%d of the %d tags the code compares that the story has, named as %s", len(d.Speakers), len(found[0]), how)
+	}
 }
 
 // said is StoryBusy's, StoryBusyLong's or StoryWaiting's lines, name, from

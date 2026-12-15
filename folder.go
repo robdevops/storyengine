@@ -43,6 +43,7 @@ type variant struct {
 	old        string            // a Twee file's id were it in the stories folder itself
 	pkg        map[string][]byte // its files, by path, if they are a package's
 	app        *pkgApp           // its package's code, if it is a package's
+	ref        *pkgRef           // its package's story other languages' speaker names follow, if it is a package's
 }
 
 // file is the variant's story file: its waypoints or Twee file.

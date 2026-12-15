@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // This file holds what a game package's own files say of its story that
@@ -210,6 +212,58 @@ func Unstamped(title string) (string, bool) {
 	return t, t != strings.TrimSpace(title) && t != ""
 }
 
+// minorWords are those TitleCase writes in lower case inside a title.
+var minorWords = map[string]bool{"a": true, "an": true, "the": true, "and": true, "or": true, "of": true, "in": true,
+	"to": true, "on": true, "at": true, "for": true, "by": true, "with": true, "but": true, "nor": true}
+
+// TitleCase is title, a game's, in title case: each word of Latin
+// letters in capitals, longer than three letters (of any length if the
+// title has no lower-case Latin letter, as then none can be told from
+// the rest), with only its first a capital, and each minor word
+// (minorWords), capitals or lower case or with only its first a capital,
+// in lower case, but for the first and last word and one after a colon,
+// which get only a first capital if in capitals. Other words, in mixed
+// case or another script, are left as they are.
+func TitleCase(title string) string {
+	words := strings.Split(title, " ")
+	shortest := 4 // the fewest letters a word in capitals given one capital has
+	if !strings.ContainsFunc(title, func(r rune) bool { return unicode.IsLower(r) && unicode.Is(unicode.Latin, r) }) {
+		shortest = 1
+	}
+	for i, w := range words {
+		lead := strings.IndexFunc(w, unicode.IsLetter)
+		if lead < 0 {
+			continue
+		}
+		end := strings.LastIndexFunc(w, unicode.IsLetter)
+		_, size := utf8.DecodeRuneInString(w[end:])
+		core := w[lead : end+size]
+		if strings.ContainsFunc(core, func(r rune) bool { return unicode.IsLetter(r) && !unicode.Is(unicode.Latin, r) }) {
+			continue
+		}
+		lower, upper := strings.ToLower(core), strings.ToUpper(core)
+		first, _ := utf8.DecodeRuneInString(core)
+		capital := string(unicode.ToUpper(first)) + lower[len(string(unicode.ToLower(first))):]
+		edge := i == 0 || i == len(words)-1 || strings.HasSuffix(strings.TrimRightFunc(strings.Join(words[:i], " "), unicode.IsSpace), ":")
+		switch {
+		case minorWords[lower] && !edge && (core == lower || core == upper || core == capital):
+			core = lower
+		case core == upper && (minorWords[lower] || utf8.RuneCountInString(strings.Map(keepLetters, core)) >= shortest):
+			core = capital
+		}
+		words[i] = w[:lead] + core + w[end+size:]
+	}
+	return strings.Join(words, " ")
+}
+
+// keepLetters is r if it is a letter, else nothing, for strings.Map.
+func keepLetters(r rune) rune {
+	if unicode.IsLetter(r) {
+		return r
+	}
+	return -1
+}
+
 // MarkedEndings is the passages whose one way on leads to a passage
 // with no links, all of whose lines are end markers: each an ending,
 // before a last line it may share with others.
@@ -272,6 +326,242 @@ func (s *Story) SpeakerIDs() map[string]int {
 		}
 	}
 	return out
+}
+
+// texts is the text of each line of each of s's passages, but the
+// special ones and their blank lines, without its macros, links and tags.
+func (s *Story) texts() map[string][]string {
+	out := map[string][]string{}
+	for name, p := range s.Passages {
+		if special[name] {
+			continue
+		}
+		for line := range strings.SplitSeq(p.Body, "\n") {
+			if strings.TrimSpace(line) == "" {
+				continue
+			}
+			var b strings.Builder
+			for _, pc := range split(line) {
+				if pc.kind == "text" || pc.kind == "verbatim" {
+					b.WriteString(htmlTag.ReplaceAllString(pc.text, " ") + " ")
+				}
+			}
+			out[name] = append(out[name], b.String())
+		}
+	}
+	return out
+}
+
+// apostrophe writes a typographic apostrophe as a plain one.
+var apostrophe = strings.NewReplacer("\u2019", "'")
+
+// wordRE is a word: letters, perhaps joined by apostrophes.
+var wordRE = regexp.MustCompile(`\p{L}+(?:['’]\p{L}+)*`)
+
+// SpeakerNames is the name s's text gives each speaker it tags with one
+// of tags: the name (a word of letters, a capital and then lower case,
+// the text never writes in lower case, nor is the plural, with an s, of
+// one it does) that starts with the tag, case aside, the one written
+// most, unless that is a title, written before a name more often than
+// not, and a name is written after it; else the name most often written
+// after a word starting with the tag, with only spaces between; "" if
+// none is written twice.
+func (s *Story) SpeakerNames(tags []string) []string {
+	used, lower := map[string]int{}, map[string]bool{}
+	var pairs [][2]string // each word, and the capitalised one after it with only spaces between
+	for _, text := range s.texts() {
+		text := strings.Join(text, "\n")
+		at := wordRE.FindAllStringIndex(text, -1)
+		for i, m := range at {
+			w := text[m[0]:m[1]]
+			if first, _ := utf8.DecodeRuneInString(w); unicode.IsLower(first) {
+				lower[w] = true
+			} else if !strings.ContainsAny(w, "'’") {
+				used[w]++
+				if i > 0 && strings.Trim(text[at[i-1][1]:m[0]], " \t") == "" {
+					pairs = append(pairs, [2]string{text[at[i-1][0]:at[i-1][1]], w})
+				}
+			}
+		}
+	}
+	isName := func(w string) bool {
+		first, size := utf8.DecodeRuneInString(w)
+		return unicode.IsUpper(first) && size < len(w) && strings.ToLower(w[size:]) == w[size:] &&
+			!lower[strings.ToLower(w)] && !lower[strings.ToLower(strings.TrimSuffix(w, "s"))]
+	}
+	most := func(n map[string]int, ok func(string) bool) string {
+		best := ""
+		for _, w := range slices.Sorted(maps.Keys(n)) {
+			if n[w] >= 2 && isName(w) && ok(w) && n[w] > n[best] {
+				best = w
+			}
+		}
+		return best
+	}
+	out := make([]string, len(tags))
+	for i, tag := range tags {
+		tag = strings.ToLower(tag)
+		after := map[string]int{} // names after a word starting with tag
+		for _, p := range pairs {
+			if strings.HasPrefix(strings.ToLower(p[0]), tag) {
+				after[p[1]]++
+			}
+		}
+		named := most(used, func(w string) bool { return strings.HasPrefix(strings.ToLower(w), tag) })
+		later := most(after, func(w string) bool { return w != named })
+		titled := 0 // how often named is written before a name
+		for _, p := range pairs {
+			if p[0] == named && isName(p[1]) {
+				titled++
+			}
+		}
+		if named == "" || later != "" && 2*titled > used[named] {
+			named = later
+		}
+		out[i] = named
+	}
+	return out
+}
+
+// scripts are those a word ends where its letters change from one to
+// another of: a word may be written with no space before or after it.
+var scripts = []*unicode.RangeTable{unicode.Latin, unicode.Cyrillic, unicode.Greek, unicode.Han, unicode.Hiragana,
+	unicode.Katakana, unicode.Hangul, unicode.Arabic, unicode.Hebrew, unicode.Thai, unicode.Devanagari}
+
+// SameNames is, for each of names, each a name written in ref, the same
+// story in another language, the string of s's text written where it is,
+// "" if none. A name's lines are those of ref with it, each matched with
+// the line of s's passage of the same name, or its whole text if it
+// hasn't as many lines; with without[i] not "", no line with a word
+// starting with that counts for the name, in its lines or out. Of the
+// strings of letters in at least a third of the name's lines, the best
+// is the one whose lines match them best, by F1 (twice those with both,
+// over those with either, counted each), the longest on a tie. The name
+// is the best, or, if one of those that start it or start with it,
+// matching at least three quarters as well, is written as a word (all
+// of a run of letters, or of one script's in it, with no Chinese
+// character, as nothing marks where a word of them ends), the one
+// written most so.
+func (s *Story) SameNames(ref *Story, names, without []string) []string {
+	const longest = 12                                       // the most letters a string may have
+	theirs, mine := map[string]string{}, map[string]string{} // the text of each line, or passage
+	ours := s.texts()
+	for p, lines := range ref.texts() {
+		switch {
+		case len(ours[p]) == 0:
+		case len(ours[p]) != len(lines):
+			theirs[p], mine[p] = strings.Join(lines, "\n"), strings.Join(ours[p], "\n")
+		default:
+			for i := range lines {
+				at := fmt.Sprintf("%s\x00%d", p, i)
+				theirs[at], mine[at] = lines[i], ours[p][i]
+			}
+		}
+	}
+	for p, lines := range ours {
+		if _, ok := ref.Passages[p]; !ok {
+			mine[p] = strings.Join(lines, "\n")
+		}
+	}
+	has, skip := make([][]string, len(names)), make([][]string, len(names)) // for each name, its lines, and those left out
+	for _, p := range slices.Sorted(maps.Keys(theirs)) {
+		ws := wordRE.FindAllString(apostrophe.Replace(theirs[p]), -1)
+		for i, n := range names {
+			switch {
+			case slices.ContainsFunc(ws, func(w string) bool { return without[i] != "" && strings.HasPrefix(strings.ToLower(w), without[i]) }):
+				skip[i] = append(skip[i], p)
+			case n != "" && slices.ContainsFunc(ws, func(w string) bool { return w == n || strings.HasPrefix(w, n+"'") }):
+				has[i] = append(has[i], p)
+			}
+		}
+	}
+	count := func(lines []string, keep func(string) bool) map[string]int { // the strings in lines, in how many of them
+		out := map[string]int{}
+		for _, p := range lines {
+			seen := map[string]bool{}
+			grams(mine[p], longest, func(g string, _ bool) {
+				if !seen[g] && keep(g) {
+					seen[g] = true
+					out[g]++
+				}
+			})
+		}
+		return out
+	}
+	in, left := make([]map[string]int, len(names)), make([]map[string]int, len(names)) // each name's strings, in how many of its lines, and of those left out
+	all := map[string]int{}                                                            // those strings, in how many of s's lines
+	for i, ps := range has {
+		in[i] = count(ps, func(string) bool { return true })
+		maps.DeleteFunc(in[i], func(g string, n int) bool { return 3*n < len(ps) })
+		left[i] = count(skip[i], func(g string) bool { _, ok := in[i][g]; return ok })
+		for g := range in[i] {
+			all[g] = 0
+		}
+	}
+	words := map[string]int{} // how many times each is written as a word
+	for _, text := range mine {
+		seen := map[string]bool{}
+		grams(text, longest, func(g string, word bool) {
+			if _, ok := all[g]; ok && !seen[g] {
+				seen[g] = true
+				all[g]++
+			}
+			if _, ok := all[g]; ok && word && !strings.ContainsFunc(g, func(r rune) bool { return unicode.Is(unicode.Han, r) }) {
+				words[g]++
+			}
+		})
+	}
+	out := make([]string, len(names))
+	for i, ps := range has {
+		f1 := func(g string) float64 { return float64(2*in[i][g]) / float64(len(ps)+all[g]-left[i][g]) }
+		top := 0.0
+		for g := range in[i] {
+			top = max(top, f1(g))
+		}
+		best, word := "", ""
+		for _, g := range slices.Sorted(maps.Keys(in[i])) {
+			if f1(g) == top && utf8.RuneCountInString(g) > utf8.RuneCountInString(best) {
+				best = g
+			}
+		}
+		for _, g := range slices.Sorted(maps.Keys(in[i])) {
+			if f1(g) >= 0.75*top && (strings.HasPrefix(g, best) || strings.HasPrefix(best, g)) && words[g] > words[word] {
+				word = g
+			}
+		}
+		out[i] = cmp.Or(word, best)
+	}
+	return out
+}
+
+// grams calls each with each string of letters in text, of two to most,
+// and whether it is a word: all of a run of letters, or of a script in
+// one (scripts).
+func grams(text string, most int, each func(g string, word bool)) {
+	var at, script []int // where each letter of a run starts, and its script
+	flush := func(end int) {
+		at = append(at, end)
+		edge := func(k int) bool { // whether a word may start or end at letter k
+			return k == 0 || k == len(script) || script[k-1] != script[k] && script[k-1] > 0 && script[k] > 0
+		}
+		for i := 0; i+2 < len(at); i++ {
+			for j := i + 2; j < len(at) && j-i <= most; j++ {
+				each(text[at[i]:at[j]], edge(i) && edge(j))
+			}
+		}
+		at, script = at[:0], script[:0]
+	}
+	for k, r := range text {
+		if unicode.IsLetter(r) || unicode.IsMark(r) {
+			at = append(at, k)
+			script = append(script, 1+slices.IndexFunc(scripts, func(t *unicode.RangeTable) bool { return unicode.Is(t, r) }))
+		} else if len(at) > 0 {
+			flush(k)
+		}
+	}
+	if len(at) > 0 {
+		flush(len(text))
+	}
 }
 
 // SetsSo reports whether one of s's <<set>>s of $name, done alone,

@@ -152,11 +152,15 @@ func ParseWaypointsStrings(waypoints, categories, strs io.Reader, name string, a
 		return nil, fmt.Errorf("categories: %v", err)
 	}
 	// A StoryTitle waypoint, one text entry of a string, that nothing
-	// leads to is the title.
+	// leads to is the title, without a build stamp, in title case.
 	if es := wps["StoryTitle"]; len(es) == 1 && es[0].Type == "text" && !ledTo("StoryTitle", wps, cats) {
 		js := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(es[0].js()), ";"))
 		if t, rest, ok := jsString(js); ok && strings.TrimSpace(rest) == "" && strings.TrimSpace(noControls(t)) != "" {
 			name = strings.TrimSpace(noControls(t))
+			if u, ok := Unstamped(name); ok { // before title case, which treats the last word as an edge
+				name = u
+			}
+			name = TitleCase(name)
 		}
 	}
 	c := &conv{names: map[string]string{}, cats: map[string]wpCategory{}, display: map[string]string{},

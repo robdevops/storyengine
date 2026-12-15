@@ -30,7 +30,7 @@ const startLabel = "Start of Story"
 
 // Story is a parsed story.
 type Story struct {
-	Title string   // from the StoryTitle passage, or the caller's name
+	Title string   // from the StoryTitle passage, or the caller's name, without a build stamp (Unstamped)
 	Start string   // the passage played first: Start, else the first
 	Init  *Passage // StoryInit, run once before Start, if there is one
 	Busy  *Passage // StoryBusy: posted at each delay of 30s or more, if there is one
@@ -156,6 +156,7 @@ func ParseLayered(r io.Reader, name string, derived io.Reader, adds ...io.Reader
 			}
 		}
 	}
+	s.Title, _ = Unstamped(s.Title)
 	if err := s.splitPauses(); err != nil {
 		return nil, err
 	}
@@ -302,16 +303,18 @@ func labelledLinks(body string) map[string]bool {
 	return out
 }
 
-// appEndMark is the end marker the apps' own engine has.
-var appEndMark = regexp.MustCompile(`(?i)^game_?over$`)
+// appEndMark is the end marker the apps' own engine has, game over
+// written as one word, with or without an underscore between, or as its
+// translations write it: Korean, Japanese, Chinese, Russian, German,
+// French and Spanish.
+var appEndMark = regexp.MustCompile(`(?i)^(game_?over|게임 ?오버|ゲーム[ ・]?オーバー|游戏结束|遊戲結束|игра окончена|конец игры|spiel vorbei|partie terminée|jeu terminé|fin del juego|juego terminado)$`)
 
 // endMark reports whether line, as rendered, is one of s's EndMarks, or
-// the end marker the apps' own engine has (the words game over, written
-// as one word, with or without an underscore between): the whole line,
+// the end marker the apps' own engine has (appEndMark): the whole line,
 // case, bold and italics aside.
 func (s *Story) endMark(line string) bool {
 	t := strings.TrimSpace(strings.Trim(strings.TrimSpace(line), "*_"))
-	if appEndMark.MatchString(t) {
+	if appEndMark.MatchString(strings.Join(strings.Fields(t), " ")) {
 		return true
 	}
 	for _, m := range s.EndMarks {

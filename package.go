@@ -125,8 +125,12 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 		names, app.dex = slices.Sorted(maps.Keys(files)), dexes
 	}
 	vs, notes := scanFiles(dir, name, names, byPath, addOn)
+	ref := &pkgRef{} // the English variant, else the first with a language: a no-language one is a story of its own
 	for i := range vs {
-		vs[i].app = app
+		vs[i].app, vs[i].ref = app, ref
+		if code, ok := langOf(vs[i].id); ok && (ref.v.id == "" || code == "en") {
+			ref.v = vs[i]
+		}
 	}
 	if len(vs) == 0 {
 		notes = append(notes, pkg+": no story files in its assets/")

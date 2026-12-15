@@ -13,11 +13,12 @@ import (
 	"github.com/robdevops/storyengine/story"
 )
 
-// gardenGame is a Twee story with a build stamp in its title, Alice's
+// gardenGame is a Twee story with a build stamp in its title, in
+// capitals in part, Alice's
 // tag, Bob's <<d>> ID, two endings before a shared last line, and a
 // passage no path reaches, which leads to a third.
 const gardenGame = `:: StoryTitle
-Alice at the Gate 240101
+ALICE At The Gate 240101
 
 :: StoryEndMarker
 THE END
@@ -144,14 +145,14 @@ func rendered(t *testing.T, st *story.Story, p *story.Passage, speaker string) s
 
 // TestDerive: a Twee story read from its game package gets the passages
 // an add-on would give it, from its strings file, its code and its own
-// text: its title without its build stamp, its speakers by the code's
+// text: its title without its build stamp, in title case, its speakers by the code's
 // tags and names, but for one with no tag or line, the one it doesn't
 // tag who has a waiting line the default, the busy line, a waiting line for each speaker, the one the
 // story tags most's for any, the checkpoints the code pairs with
 // labels, the endings before a last line, shared or not, the extra
 // story the code names, not the passage it leads to, and joined choices. Two busy-long ids that aren't the
 // speakers' make nothing, and check -v says so. The same story in a
-// folder of its own gets none.
+// folder of its own gets none, but its title still loses its build stamp.
 func TestDerive(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "garden")
 	writeFiles(t, dir, map[string]string{"game.zip": gardenPackage(t)})
@@ -197,7 +198,7 @@ func TestDerive(t *testing.T) {
 	}
 	plain := filepath.Join(t.TempDir(), "garden")
 	writeFiles(t, plain, map[string]string{"StoryData_en.txt": gardenGame})
-	if st := readOnly(t, plain); st.Title != "Alice at the Gate 240101" || st.Speakers != nil || st.Busy != nil {
+	if st := readOnly(t, plain); st.Title != "ALICE At The Gate" || st.Speakers != nil || st.Busy != nil {
 		t.Errorf("a folder of its own's story: title %q, speakers %q", st.Title, st.Speakers)
 	}
 }
@@ -224,7 +225,7 @@ func TestDeriveAddOn(t *testing.T) {
 	for _, want := range []string{"; the add-on's StoryTitle, default speaker, StoryBusy, StoryCheckpoints played instead (",
 		"derived StoryBusy: its one id in the strings file; the add-on's, played, is the same",
 		"derived default speaker: the one speaker the code names who has no tag in the story, but a busy or waiting line; the add-on's, played, differs",
-		"derived StoryTitle: the story's own, without its build stamp; the add-on's, played, differs"} {
+		"derived StoryTitle: the story's own, without a build stamp, in title case; the add-on's, played, differs"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("check -v lacks %q:\n%s", want, out.String())
 		}
@@ -509,6 +510,172 @@ func TestDeriveDialog(t *testing.T) {
 		has := slices.ContainsFunc(items, func(it item) bool { return it.name == "StoryCheckpoints" })
 		if !slices.Equal(d.Checkpoints, c.want) || c.how == "" && has || c.how != "" && !slices.Contains(items, item{"StoryCheckpoints", c.how, c.want != nil}) {
 			t.Errorf("%s: checkpoints %+v, items %+v", c.name, d.Checkpoints, items)
+		}
+	}
+}
+
+// tideGame is a story in English whose code compares its speakers' tags,
+// a colour's too, but names none of them, as Alice's start of her name
+// and the professor's the word before his.
+// TestDeriveTextSpeakersFirst: with no English story, the others follow
+// the first with a language, not one with none, a story of its own,
+// which follows none.
+func TestDeriveTextSpeakersFirst(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "tide")
+	de := strings.ReplaceAll(tideGameDe, "Doktor", "Professor")
+	apk := zipOf(t, map[string]string{"classes.dex": tideDex(), "assets/StoryData.txt": tideGameOther, "assets/StoryData_de.txt": de, "assets/StoryData_fr.txt": tideGameFr})
+	writeFiles(t, dir, map[string]string{"game.zip": apk})
+	vs, _ := scanFolder(dir)
+	want := map[string]map[string]string{"tide": {"al": "Alma", "prof": "Dave"}, "tide_de": {"al": "Alicia", "prof": "Bernd"}, "tide_fr": {"al": "Alix", "prof": "Bernard"}}
+	if len(vs) != len(want) {
+		t.Fatalf("variants %+v", vs)
+	}
+	for _, v := range vs {
+		st, err := readVariant(v)
+		if err != nil || !maps.Equal(st.Speakers, want[v.id]) {
+			t.Errorf("%s: speakers %q, %v", v.id, st.Speakers, err)
+		}
+	}
+}
+
+// TestDeriveTextSpeakersTwo: two methods that each compare as many of
+// the story's tags, but not the same, name no one.
+func TestDeriveTextSpeakersTwo(t *testing.T) {
+	var f dextest.File
+	eq := f.Method("Ljava/lang/String;", "equals")
+	for i, tags := range [][]string{{"al", "prof"}, {"al", "red"}} {
+		var code []uint16
+		for _, tag := range tags {
+			code = append(code, dextest.Join(dextest.ConstString(1, f.Str(tag)), dextest.Invoke(eq, 0, 1))...)
+		}
+		f.Code("Ltide/Colours;", fmt.Sprint("of", i), append(code, dextest.ReturnVoid()...)...)
+	}
+	dir := filepath.Join(t.TempDir(), "tide")
+	writeFiles(t, dir, map[string]string{"game.zip": zipOf(t, map[string]string{"classes.dex": string(f.Bytes()), "assets/StoryData_en.txt": tideGame})})
+	vs, notes := packageVariants(dir)
+	if len(vs) != 1 {
+		t.Fatalf("variants %+v", vs)
+	}
+	if st, err := readVariant(vs[0]); err != nil || len(st.Speakers) != 0 {
+		t.Errorf("speakers %q, %v", st.Speakers, err)
+	}
+	var out bytes.Buffer
+	checkVariants(dir, vs, notes, true, &out)
+	if want := "2 methods of the code compare as many of the story's tags"; !strings.Contains(out.String(), want) {
+		t.Errorf("check -v lacks %q:\n%s", want, out.String())
+	}
+}
+
+// tideGameOther is another story, with no language.
+const tideGameOther = `:: Dock
+<al>Alma here.</al>
+<prof>Prof Dave here.</prof>
+<al>Alma again.</al>
+<prof>Prof Dave again.</prof>
+`
+
+// tideGameFr is the story in French, the doctor's title not starting
+// with his tag.
+const tideGameFr = `:: StoryTitle
+Bassin
+
+:: Start
+<al>Allô ? Le docteur est là ? Ici Alix.</al>
+<prof>Docteur Bernard ici. Entre, Alix.</prof>
+<red>Alerte rouge</red>
+[[Hall]]
+
+:: Hall
+<al>La salle est rouge et froide.</al>
+<prof>Bernard salue. Alix salue aussi.</prof>
+<prof>Docteur Bernard s'assoit.</prof>
+[[Shed]]
+
+:: Shed
+<prof>Bernard ouvre la remise.</prof>
+<al>Alix regarde dedans. Bernard rit.</al>
+`
+
+const tideGame = `:: StoryTitle
+Tide Pool
+
+:: Start
+<al>Hello? Is the prof in? It is Alice.</al>
+<prof>Prof Bob here. Come in, Alice.</prof>
+<red>Red alert</red>
+[[Hall]]
+
+:: Hall
+<al>The hall is red and cold.</al>
+<prof>Bob waves. Alice waves back.</prof>
+<prof>Prof Bob sits down.</prof>
+[[Shed]]
+
+:: Shed
+<prof>Bob opens the shed.</prof>
+<al>Alice looks in. Bob laughs.</al>
+`
+
+// tideGameDe is the story in German.
+const tideGameDe = `:: StoryTitle
+Gezeitenbecken
+
+:: Start
+<al>Hallo? Ist der Doktor da? Hier ist Alicia.</al>
+<prof>Doktor Bernd hier. Komm rein, Alicia.</prof>
+<red>Alarmstufe Rot</red>
+[[Hall]]
+
+:: Hall
+<al>Die Halle ist rot und kalt.</al>
+<prof>Bernd winkt. Alicia winkt zurück.</prof>
+<prof>Doktor Bernd setzt sich.</prof>
+[[Shed]]
+
+:: Shed
+<prof>Bernd öffnet den Schuppen.</prof>
+<al>Alicia schaut hinein. Bernd lacht.</al>
+`
+
+// tideDex is the code: it compares each of the tags, and another, with
+// one string, and loads a colour after each, but no name.
+func tideDex() string {
+	var f dextest.File
+	eq := f.Method("Ljava/lang/String;", "equals")
+	var code []uint16
+	for _, tag := range []string{"al", "prof", "red", "zed"} {
+		code = append(code, dextest.Join(dextest.ConstString(1, f.Str(tag)), dextest.Invoke(eq, 0, 1), dextest.ConstString(2, f.Str("#"+tag+"0000")))...)
+	}
+	f.Code("Ltide/Colours;", "of", append(code, dextest.ReturnVoid()...)...)
+	return string(f.Bytes())
+}
+
+// TestDeriveTextSpeakers: where the code compares the story's tags but
+// names no one, each speaker is named as the story's text names them,
+// one it never names, the colour, left out; in another language, by
+// the strings written where the English story's names are.
+func TestDeriveTextSpeakers(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "tide")
+	apk := zipOf(t, map[string]string{"classes.dex": tideDex(), "assets/StoryData_en.txt": tideGame, "assets/StoryData_de.txt": tideGameDe})
+	writeFiles(t, dir, map[string]string{"game.zip": apk})
+	vs, _ := scanFolder(dir)
+	want := map[string]map[string]string{"tide_de": {"al": "Alicia", "prof": "Bernd"}, "tide_en": {"al": "Alice", "prof": "Bob"}}
+	if len(vs) != len(want) {
+		t.Fatalf("variants %+v", vs)
+	}
+	for _, v := range vs {
+		st, err := readVariant(v)
+		if err != nil || !maps.Equal(st.Speakers, want[v.id]) {
+			t.Errorf("%s: speakers %q, %v", v.id, st.Speakers, err)
+		}
+	}
+	var out bytes.Buffer
+	vs, notes := packageVariants(dir)
+	checkVariants(dir, vs, notes, true, &out)
+	for _, want := range []string{"derived StorySpeakers: 2 of the 3 tags the code compares that the story has, named as the story's text names",
+		"derived StorySpeakers: 2 of the 3 tags the code compares that the story has, named as written where the names its story in another language has are"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("check -v lacks %q:\n%s", want, out.String())
 		}
 	}
 }

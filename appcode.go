@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/robdevops/storyengine/internal/dex"
+	"github.com/robdevops/storyengine/story"
 )
 
 // A Twee game's app keeps some of the rules an add-on would give in its
@@ -25,6 +26,7 @@ type appCode struct {
 	choices []varChoice   // each choice of two strings by a story variable
 	dialogs [][]string    // each method's rewind dialog's label ids, by number
 	resets  [][]string    // in each method, the one string passed before each call of a callee given none, "" for none first
+	tags    [][]string    // each method's strings it compares another with, two or more
 }
 
 // varChoice is code that reads a story variable, name, compares it with
@@ -66,6 +68,29 @@ func (p *pkgApp) get() *appCode {
 	return &p.code
 }
 
+// pkgRef is the Twee story of a package's English variant, else its
+// first with a language: the one the names of the speakers derived for its others follow
+// (textSpeakers). Read when first asked for.
+type pkgRef struct {
+	once sync.Once
+	v    variant
+	st   *story.Story
+}
+
+// get is r's story; nil if r is, or it can't be read.
+func (r *pkgRef) get() *story.Story {
+	if r == nil || r.v.twee == "" {
+		return nil
+	}
+	r.once.Do(func() {
+		if f, err := r.v.open(r.v.twee); err == nil {
+			r.st, _ = story.Parse(f, r.v.title)
+			f.Close()
+		}
+	})
+	return r.st
+}
+
 // readAppCode reads the dex files given. A damaged one is read as far as
 // it can be.
 func readAppCode(files [][]byte) appCode {
@@ -84,6 +109,7 @@ func readAppCode(files [][]byte) appCode {
 			}
 			rw := rewindCode{arrays: c.Arrays}
 			var named [][2]string
+			var tags []string
 			tag := "" // the string last compared
 			for _, o := range c.Ops {
 				if o.Str != "" && !seen[o.Str] {
@@ -103,6 +129,7 @@ func readAppCode(files [][]byte) appCode {
 					tag = ""
 					if o.Known == 1 {
 						tag = longest(o.Args)
+						tags = append(tags, tag)
 					}
 				case o.Call != "" && o.Known == 1 && tag != "": // a name's id, or a call between
 					named = append(named, [2]string{tag, longest(o.Args)})
@@ -122,6 +149,9 @@ func readAppCode(files [][]byte) appCode {
 			}
 			if len(named) > 0 {
 				out.named = append(out.named, named)
+			}
+			if len(tags) > 1 {
+				out.tags = append(out.tags, tags)
 			}
 		}
 	}

@@ -36,7 +36,9 @@ It caught! The lights are coming back on.
 - **Where it starts:** the story starts at `Start`, or the first passage
   if there's no `Start`.
 - **Title:** `StoryTitle`'s text is the story's title; if there are two,
-  the first. Without one, the file's name is used.
+  the first. Without one, the file's name is used. A build stamp at its
+  end, a last word of six or more digits, is left out: `Alice 240101`
+  is `Alice`.
 - **`StoryInit`:** runs once before `Start`, for setting variables; its
   links are not followed.
 - **`StoryBusy`:** posted as each `[[delay …]]` of 30 seconds or more
@@ -112,8 +114,11 @@ It caught! The lights are coming back on.
   on as usual; a link after it is not taken, and `check` reports it. A
   marker in a tag, `<alice>THE END</alice>`, is one too. A line that
   is only the words game over, written as one word or joined by an
-  underscore, case, bold and italics aside, is a marker in any story,
-  as the apps' own engine has it.
+  underscore (not as two words), or as Korean (with a space between or
+  none), Japanese, Chinese, Russian, German, French or Spanish write
+  them, case, bold, italics and the number of spaces between their words
+  aside, is a marker in any story, as the apps' own engine has it. The
+  web player takes only the English one.
 - **`StoryExtras`:** other stories that start at one of the story's
   passages, each with a title of its own, as links whose text is the
   title, and, after `^`, if any, the line that offers it:
@@ -376,8 +381,15 @@ itself. Each is found by the shape of what holds it, never by a
 game's names, and a rule that finds nothing, or more than one answer,
 makes nothing:
 
-- **`StoryTitle`:** the story's own, without a build stamp at its end,
-  a last word of six or more digits.
+- **`StoryTitle`:** the story's own, without a build stamp at its end
+  (as any story's), in title case: a word of Latin letters in capitals,
+  longer than three letters (of any length in a title with no Latin
+  letter in lower case), gets only a first capital, and `a`, `an`,
+  `the`, `and`, `or`, `of`, `in`, `to`, `on`, `at`, `for`, `by`, `with`,
+  `but` and `nor` are lower case inside the title, but not first, last
+  or after a colon; a word in mixed case or another script is left as
+  it is. Made only if that changes it. An add-on's `StoryTitle` is
+  taken as written.
 - **`StoryBusy`, `StoryBusyLong`, `StoryWaiting`:** the text of the one
   id `story_NAME_is_busy`, `story_NAME_is_busy_long` or
   `story_NAME_is_waiting_for_you`; or, with one for each speaker, NAME
@@ -392,6 +404,22 @@ makes nothing:
   on the id of a speaker's name, in the strings file, in the method
   naming the most tags the story has: those it tags, and the one it
   never tags but with a busy or waiting line, the `default speaker:`.
+  Where the code names no one, but one method of it compares two or
+  more of the story's tags, the most, each of those its text names: in
+  the package's English story (else its first with a language; one
+  with none follows its own text), the name, a word with a capital the
+  text never writes in lower case, nor in lower case without a last
+  `s`, starting with the tag, the one written most, unless it is
+  written before a name more often than not, a title, and a name is
+  written after it; else the name written most after a word starting
+  with the tag; a
+  tag, a colour's say, with neither written twice is no speaker's. In
+  another language, the string of letters written in the lines (or
+  passages, if their lines don't pair) of the same name as those the
+  English name is in, matching them best; or the word starting it, or
+  that it starts, the one written most as a word, if it matches them
+  three quarters as well. A name found after its tag's word is matched
+  without the lines that word is in.
 - **`StoryCheckpoints`:** in the one method of the code that loads a
   `dialog_rewind_option_` id and either passes each with a passage's
   name, or fills one list of passages, labelled `…_2`, `…_3`… by its
@@ -421,7 +449,8 @@ passage, played in its place, is the same: one that is can go. A story
 in a folder of its own files gets none.
 
 A waypoints story's `StoryTitle` waypoint, one text entry of a string
-that nothing leads to, is its title, in a package or a folder.
+that nothing leads to, is its title, in a package or a folder, without
+a build stamp, in title case as above.
 
 ## Add-on files
 
