@@ -79,6 +79,8 @@ type Story struct {
 	Passages map[string]*Passage // by name
 	Order    []string            // the passages' names in the file's order
 	Twice    []string            // names defined more than once: the last definition is kept
+	twiceAt  []*Passage          // for each of Twice, the later definition, where it is
+	titleAt  *Passage            // the StoryTitle the title came from, if any
 	// Skipped and Notes are what a story converted from another format
 	// left out, as counts, without its text: Skipped what it couldn't
 	// play, or a Twee file's header it read another way, which Check
@@ -127,6 +129,7 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 			return nil, fmt.Errorf("add-on: %v", err)
 		}
 	}
+	s.titleAt = title
 	if title != nil {
 		for line := range strings.SplitSeq(title.Body, "\n") { // its first line with words
 			if t := strings.TrimSpace(line); t != "" {
@@ -353,6 +356,7 @@ func (s *Story) read(r io.Reader, file string, title **Passage) error {
 			switch {
 			case mine[name]: // as Tweego does: the later one replaces it
 				s.Twice = append(s.Twice, name)
+				s.twiceAt = append(s.twiceAt, cur)
 			case s.Passages[name] == nil:
 				s.Order = append(s.Order, name)
 			}

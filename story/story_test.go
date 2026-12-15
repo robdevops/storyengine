@@ -126,6 +126,23 @@ func TestTitleTwice(t *testing.T) {
 	}
 }
 
+// An add-on's StoryTitle is the title, and the checker says so where the
+// story itself defines its title twice, pointing at its second one.
+func TestTitleTwiceAddOn(t *testing.T) {
+	s, err := Parse(strings.NewReader(":: StoryTitle\nFirst\n:: Start\nHi.\n:: StoryTitle\nSecond\n"), "x",
+		strings.NewReader(":: StoryTitle\nAlice's Own\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Title != "Alice's Own" {
+		t.Errorf("title %q", s.Title)
+	}
+	got := strings.Join(Check(s), "\n")
+	if !strings.Contains(got, `line 5, "StoryTitle": defined more than once; the title is the add-on's, from its line 1`) {
+		t.Errorf("check: %s", got)
+	}
+}
+
 // A stray ">>" after a link is dropped, and the checker warns of it.
 func TestStrayClose(t *testing.T) {
 	s := parse(t, ":: Start\nGo?\n[[Yes|A]]>>\n[[No|B]]>>\n:: A\na\n:: B\nb\n")
