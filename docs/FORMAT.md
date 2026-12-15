@@ -117,8 +117,8 @@ It caught! The lights are coming back on.
   underscore (not as two words), or as Korean (with a space between or
   none), Japanese, Chinese, Russian, German, French or Spanish write
   them, case, bold, italics and the number of spaces between their words
-  aside, is a marker in any story, as the apps' own engine has it. The
-  web player takes only the English one.
+  aside, is a marker in any story, as the apps' own engine has it, and so
+  does the web player.
 - **`StoryExtras`:** other stories that start at one of the story's
   passages, each with a title of its own, as links whose text is the
   title, and, after `^`, if any, the line that offers it:
