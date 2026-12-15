@@ -13,8 +13,18 @@ import (
 // <<silently>>, a second <<else>>, macros and links split across lines,
 // links after an end marker, bad delays and expressions, passages that
 // loop to themselves, variables read but never set, and, first, what a
-// converted story skipped.
-func Check(s *Story) []string {
+// converted story skipped. Passages no path reaches are reported a block
+// at a time, a line for each group linked among themselves, by the
+// passages the group starts at and how many it holds.
+func Check(s *Story) []string { return check(s, false) }
+
+// CheckEach is Check with a line for each passage no path reaches, in
+// place of one for each block of them.
+func CheckEach(s *Story) []string { return check(s, true) }
+
+// check is Check, with each passage no path reaches on a line of its own
+// if each is set.
+func check(s *Story, each bool) []string {
 	out := slices.Clone(s.Skipped)
 	for _, name := range s.Twice {
 		used := "the last one is used"
@@ -183,8 +193,14 @@ func Check(s *Story) []string {
 			out = append(out, fmt.Sprintf("%s: its one link leads straight back to it, so it would loop forever", where(p)))
 		}
 	}
-	for _, name := range unreachable(s) {
-		out = append(out, fmt.Sprintf("%s: no path from %s reaches it", where(s.Passages[name]), clip(s.Start)))
+	if each {
+		for _, name := range unreachable(s) {
+			out = append(out, fmt.Sprintf("%s: no path from %s reaches it", where(s.Passages[name]), clip(s.Start)))
+		}
+	} else {
+		for _, b := range blocks(s, unreachable(s)) {
+			out = append(out, b.line(s))
+		}
 	}
 	var unset []string
 	for name := range read {
@@ -288,6 +304,117 @@ func unreachable(s *Story) []string {
 		}
 	}
 	return slices.Clip(out)
+}
+
+// A block is passages no path reaches that are linked among themselves,
+// by a link or a <<display>> either way, in the file's order. Its roots
+// are those no other passage of the block leads to: where it starts. A
+// block whose passages lead to each other in a loop has none.
+type block struct {
+	names, roots []string
+	parts        int // of names, how many are parts made at a pause
+}
+
+// blocks groups names, passages no path reaches, into blocks, in the
+// order of the passage each block's line names.
+func blocks(s *Story, names []string) []block {
+	at := make(map[string]int, len(names))
+	for i, n := range names {
+		at[n] = i
+	}
+	up := make([]int, len(names)) // a passage whose group this one joined, or itself
+	for k := range up {
+		up[k] = k
+	}
+	find := func(k int) int { // the passage that stands for k's group
+		for up[k] != k {
+			up[k], k = up[up[k]], up[k]
+		}
+		return k
+	}
+	led := make([]bool, len(names)) // led to from another passage of the block
+	for i, n := range names {
+		p := s.Passages[n]
+		var to []string
+		for _, l := range s.links(p.Body) {
+			to = append(to, l.Target)
+		}
+		to = append(to, s.displayed(p.Body, 0)...)
+		for _, t := range to {
+			if j, ok := at[t]; ok && j != i {
+				led[j] = true
+				up[find(j)] = find(i)
+			}
+		}
+	}
+	part := map[string]bool{}
+	for _, next := range s.cont {
+		part[next] = true
+	}
+	var out []block
+	index := map[int]int{} // a group → its block in out
+	for i, n := range names {
+		g := find(i)
+		k, ok := index[g]
+		if !ok {
+			k = len(out)
+			index[g] = k
+			out = append(out, block{})
+		}
+		out[k].names = append(out[k].names, n)
+		if part[n] {
+			out[k].parts++
+		}
+		if !led[i] {
+			out[k].roots = append(out[k].roots, n)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b block) int { return at[a.first()] - at[b.first()] })
+	return out
+}
+
+// first is the passage b's line names: where it starts, or its first
+// passage if it loops.
+func (b block) first() string {
+	if len(b.roots) > 0 {
+		return b.roots[0]
+	}
+	return b.names[0]
+}
+
+// maxRoots is how many more of a block's roots its line names.
+const maxRoots = 5
+
+// line is b's line in Check: where it starts, or its first passage if
+// it loops, and how many passages it holds.
+// A part made by splitting a passage at a pause is not counted: it is
+// not a passage of the file.
+func (b block) line(s *Story) string {
+	out := fmt.Sprintf("%s: no path from %s reaches it", where(s.Passages[b.first()]), clip(s.Start))
+	switch others := len(b.names) - 1 - b.parts; others {
+	case 0:
+		return out
+	case 1:
+		out += ", nor the 1 other passage linked with it"
+	default:
+		out += fmt.Sprintf(", nor the %d other passages linked with it", others)
+	}
+	if len(b.roots) == 0 {
+		return out + "; each is led to by another of them, in a loop"
+	}
+	more := b.roots[1:]
+	if len(more) == 0 {
+		return out
+	}
+	var names []string
+	for _, n := range more[:min(len(more), maxRoots)] {
+		names = append(names, fmt.Sprintf("%q", clip(n)))
+	}
+	list := strings.Join(names, ", ")
+	if len(more) > maxRoots {
+		list += fmt.Sprintf(" and %d more", len(more)-maxRoots)
+	}
+	return out + fmt.Sprintf("; nothing leads to %d more of them either: %s", len(more), list)
 }
 
 // where names a passage and its line.

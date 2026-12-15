@@ -788,23 +788,28 @@ func (s *server) send(op addon.Op) string {
 	return ids[0]
 }
 
-// checkFiles is "storyengine check FILE…": each file's problems, to out.
-// A folder story, or a file of one, is checked in each language, or that
-// file's. It exits 1 if any file has one.
-func checkFiles(paths []string, out io.Writer) int {
+// checkFiles is "storyengine check [-v] FILE…": each file's problems, to
+// out. A folder story, or a file of one, is checked in each language, or
+// that file's. Passages no path reaches are reported a block at a time,
+// or, with -v, each on a line of its own; -v may come anywhere among
+// the files ("./-v" names a file of that name). It exits 1 if any file
+// has one.
+func checkFiles(args []string, out io.Writer) int {
+	each := slices.Contains(args, "-v")
+	paths := slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "-v" })
 	if len(paths) == 0 {
-		fmt.Fprintln(out, "usage: storyengine check FILE…")
+		fmt.Fprintln(out, "usage: storyengine check [-v] FILE…")
 		return 2
 	}
 	code := 0
 	for _, path := range paths {
 		if st, err := os.Stat(path); err == nil && st.IsDir() {
-			code = max(code, checkVariants(path, folderVariants(path), out))
+			code = max(code, checkVariants(path, folderVariants(path), each, out))
 			continue
 		}
 		if strings.EqualFold(filepath.Ext(path), ".json") || isAddOn(path) {
 			if v, ok := variantOfFile(path); ok {
-				code = max(code, checkVariants(path, []variant{v}, out))
+				code = max(code, checkVariants(path, []variant{v}, each, out))
 				continue
 			}
 			if lower := strings.ToLower(filepath.Base(path)); strings.HasPrefix(lower, "strings_") && strings.HasSuffix(lower, ".json") {
@@ -823,7 +828,7 @@ func checkFiles(paths []string, out io.Writer) int {
 		}
 		id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 		st, err := readStory(path, id)
-		code = max(code, report(path, st, err, out))
+		code = max(code, report(path, st, err, each, out))
 	}
 	return code
 }

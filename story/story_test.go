@@ -256,6 +256,82 @@ lost
 	}
 }
 
+// Passages no path reaches are reported a block at a time: one line for
+// each group linked among themselves, by where it starts and its size;
+// CheckEach lists each passage.
+func TestCheckBlocks(t *testing.T) {
+	s := parse(t, `:: Start
+Alice waits.
+:: Lonely
+Bob is alone.
+:: Front door
+[[Hall]]
+:: Hall
+[[Kitchen]] [[Garden]]
+:: Kitchen
+Bob cooks.
+:: Back door
+[[Garden]]
+:: Garden
+<<display "Shed">>
+:: Shed
+A shed.
+:: Ping
+[[Pong]]
+:: Pong
+[[Ping]]
+`)
+	got := Check(s)
+	want := []string{
+		`line 3, "Lonely": no path from Start reaches it`,
+		`line 5, "Front door": no path from Start reaches it, nor the 5 other passages linked with it; nothing leads to 1 more of them either: "Back door"`,
+		`line 17, "Ping": no path from Start reaches it, nor the 1 other passage linked with it; each is led to by another of them, in a loop`,
+	}
+	var lines []string
+	for _, l := range got {
+		if strings.Contains(l, "no path from") {
+			lines = append(lines, l)
+		}
+	}
+	if !slices.Equal(lines, want) {
+		t.Errorf("blocks:\n%s\nwant:\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
+	}
+	each := strings.Join(CheckEach(s), "\n")
+	if n := strings.Count(each, "no path from"); n != 9 || strings.Contains(each, "linked with it") {
+		t.Errorf("each: %d lines:\n%s", n, each)
+	}
+	// One root leading to the rest; more roots than a line names.
+	s = parse(t, ":: Start\nHi.\n:: Alice\n[[Bob]] [[Carol]]\n:: Bob\n[[Carol]]\n:: Carol\nEnd.\n")
+	if got := strings.Join(Check(s), "\n"); got != `line 3, "Alice": no path from Start reaches it, nor the 2 other passages linked with it` {
+		t.Errorf("one root: %s", got)
+	}
+	var b strings.Builder
+	b.WriteString(":: Start\nHi.\n")
+	for i := range 8 {
+		fmt.Fprintf(&b, ":: Bob %d\n[[Hub]]\n", i)
+	}
+	b.WriteString(":: Hub\nAlice.\n")
+	s = parse(t, b.String())
+	if got := strings.Join(Check(s), "\n"); !strings.HasSuffix(got, `"Bob 0": no path from Start reaches it, nor the 8 other passages linked with it; nothing leads to 7 more of them either: "Bob 1", "Bob 2", "Bob 3", "Bob 4", "Bob 5" and 2 more`) {
+		t.Errorf("many roots: %s", got)
+	}
+	// Blocks come in the order of the passage each line names, so a block
+	// whose root is late in the file comes after one that starts earlier.
+	s = parse(t, ":: Start\nHi.\n:: Cellar\nDark.\n:: Attic\nBob.\n:: Stairs\n[[Cellar]]\n")
+	want = []string{
+		`line 5, "Attic": no path from Start reaches it`,
+		`line 7, "Stairs": no path from Start reaches it, nor the 1 other passage linked with it`,
+	}
+	if got := Check(s); !slices.Equal(got, want) {
+		t.Errorf("order:\n%s", strings.Join(got, "\n"))
+	}
+	// A part made at a pause is not counted as a passage of its own.
+	s = parse(t, ":: Start\nHi.\n:: Bob\nBob waits.\n[[delay 4m]]\n[[Carol]]\n:: Carol\nAlice.\n")
+	if got := strings.Join(Check(s), "\n"); got != `line 3, "Bob": no path from Start reaches it, nor the 1 other passage linked with it` {
+		t.Errorf("pause: %s", got)
+	}
+}
+
 // The title is StoryTitle's first line with words, trimmed.
 func TestTitleBlankLines(t *testing.T) {
 	s := parse(t, ":: StoryTitle\n\n   \n  Alice and Bob  \nmore\n:: Start\nHi.\n")

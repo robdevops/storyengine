@@ -11,8 +11,9 @@
 // the protocol. It keeps its state and its own log in STORY_STATE_DIR; the
 // log never holds a story's text, a passage's name or a chat's messages.
 //
-// "storyengine check FILE…" checks story files and folder stories and
-// exits, for authors.
+// "storyengine check [-v] FILE…" checks story files and folder stories
+// and exits, for authors; -v lists each passage no path reaches, not
+// only each block of them.
 //
 // Every setting is a STORY_ variable, which signalbot passes to an addon
 // server called story; see README.md.

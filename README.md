@@ -232,7 +232,9 @@ sudo chown -R --reference=/var/lib/private/signalbot /var/lib/private/signalbot/
 `storyengine check stories/garden` checks each language.
 
 To check a story you wrote: `storyengine check mystory.twee`, or a
-folder story's folder, which also says what in it is left out.
+folder story's folder, which also says what in it is left out. Passages
+nothing leads to are reported by block, a line for each group linked
+among themselves; `storyengine check -v` lists each passage.
 To add passages to a story without changing its file, such as its
 endings, put them in `mystory.add.twee` beside it.
 

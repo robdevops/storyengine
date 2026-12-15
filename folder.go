@@ -246,8 +246,9 @@ func variantOfFile(path string) (variant, bool) {
 }
 
 // checkVariants checks each variant of a folder story, as checkFiles does
-// a file; it is 1 if any has a problem.
-func checkVariants(label string, vs []variant, out io.Writer) int {
+// a file, each passage no path reaches on a line of its own if each is
+// set; it is 1 if any has a problem.
+func checkVariants(label string, vs []variant, each bool, out io.Writer) int {
 	if len(vs) == 0 {
 		fmt.Fprintf(out, "%s: no waypoints_XX.json or Twee story file in it\n", label)
 		return 1
@@ -269,7 +270,7 @@ func checkVariants(label string, vs []variant, out io.Writer) int {
 	var sts []*story.Story
 	for _, v := range vs {
 		st, err := readVariant(v)
-		code = max(code, report(v.file(), st, err, out))
+		code = max(code, report(v.file(), st, err, each, out))
 		if st != nil && v.twee != "" {
 			ids, sts = append(ids, v.id), append(sts, st)
 		}
@@ -335,9 +336,10 @@ func shareTitle(ids []string, sts []*story.Story) bool {
 }
 
 // report writes the problems in st, read from path, to out: err, or
-// its problems, after what it left out by design; it is 1 if it has a
+// its problems, after what it left out by design, with each passage no
+// path reaches on a line of its own if each is set; it is 1 if it has a
 // problem.
-func report(path string, st *story.Story, err error, out io.Writer) int {
+func report(path string, st *story.Story, err error, each bool, out io.Writer) int {
 	if err != nil {
 		fmt.Fprintf(out, "%s: %v\n", path, err)
 		return 1
@@ -346,6 +348,9 @@ func report(path string, st *story.Story, err error, out io.Writer) int {
 		fmt.Fprintf(out, "%s: %s\n", path, n)
 	}
 	problems := story.Check(st)
+	if each {
+		problems = story.CheckEach(st)
+	}
 	if len(problems) == 0 {
 		fmt.Fprintf(out, "%s: ok, %d passages, %d endings\n", path, len(st.Order), len(st.Endings()))
 		return 0

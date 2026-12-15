@@ -574,6 +574,25 @@ func TestCheckCommand(t *testing.T) {
 	if code := checkFiles([]string{bad}, &out); code != 1 || !strings.Contains(out.String(), "isn't a passage") {
 		t.Errorf("bad: %d %s", code, out.String())
 	}
+	// Passages no path reaches: a line for the block, or, with -v, each.
+	lost := filepath.Join(t.TempDir(), "lost.twee")
+	os.WriteFile(lost, []byte(":: Start\nHi, Alice.\n:: Bob\n[[Carol]]\n:: Carol\nBye.\n"), 0o600)
+	out.Reset()
+	if code := checkFiles([]string{lost}, &out); code != 1 || strings.Count(out.String(), "\n") != 1 || !strings.Contains(out.String(), `"Bob": no path from Start reaches it, nor the 1 other passage linked with it`) {
+		t.Errorf("block: %d %s", code, out.String())
+	}
+	out.Reset()
+	if code := checkFiles([]string{"-v", lost}, &out); code != 1 || strings.Count(out.String(), "no path from Start reaches it\n") != 2 {
+		t.Errorf("-v: %d %s", code, out.String())
+	}
+	out.Reset()
+	if code := checkFiles([]string{lost, "-v"}, &out); code != 1 || strings.Count(out.String(), "no path from Start reaches it\n") != 2 {
+		t.Errorf("-v last: %d %s", code, out.String())
+	}
+	out.Reset()
+	if code := checkFiles([]string{"-v"}, &out); code != 2 || !strings.Contains(out.String(), "usage: storyengine check [-v] FILE…") {
+		t.Errorf("-v alone: %d %s", code, out.String())
+	}
 }
 
 // TestAddOn: NAME.add.twee is merged into NAME.txt: it adds passages and

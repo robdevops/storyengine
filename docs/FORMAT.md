@@ -470,7 +470,11 @@ It reports:
 
 - links to passages that don't exist;
 - a passage name defined twice;
-- passages nothing leads to;
+- passages nothing leads to, a line for each block of them linked
+  among themselves: the passage it starts at, how many others it holds,
+  and its other starts, if any, or that it only loops; a block of one
+  passage reads `"Name": no path from Start reaches it`, and
+  `storyengine check -v` lists each passage on a line of its own;
 - an `<<if>>` or `<<silently>>` with no end;
 - a second `<<else>>`, or an `<<elseif>>` after `<<else>>`, in one
   `<<if>>`, which are never taken;
