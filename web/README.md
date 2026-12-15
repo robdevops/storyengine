@@ -14,8 +14,9 @@ strings, fonts, music and images all come from the files you drop in.
 
 Any of these, onto the drop area or through the buttons:
 
-- the game's Android package (`.apk`), a `.zip` of it, or an `.xapk`
-  holding it (it is unpacked in the browser);
+- the game's Android package: an `.apk`, or an `.xapk`, `.apks` or
+  `.apkm` holding its split APKs (it is unpacked in the browser);
+- a `.zip` of the split APKs, or of its extracted files;
 - a folder of its extracted files;
 - the files themselves.
 

@@ -245,16 +245,16 @@ body.skin .wait { width: fit-content; margin: 4px auto; padding: 2px 8px; border
 <div id="start" hidden>
   <div class="card">
     <h1>Story player</h1>
-    <p>Plays a chat-style story game from the game's own files. Drop in the game's Android package (<b>.apk</b>), a <b>.zip</b> of it, or a folder or files of its extracted assets.</p>
+    <p>Plays a chat-style story game from the game's own files. Drop in the game's Android package (<b>.apk</b>, <b>.xapk</b>, <b>.apks</b> or <b>.apkm</b>), a <b>.zip</b> of its split APKs or of its extracted files, or a folder or files of its extracted assets.</p>
     <div class="drop" id="drop">
       <strong>Drop the game files here</strong>
-      <p>Needed: <code>engine.js</code>, <code>waypoints_XX.json</code> and <code>categories_XX.json</code> (per language). Used if present: <code>strings_XX.json</code>, <code>styles.json</code>, fonts, music, images.</p>
+      <p>Needed, for each language <code>XX</code>: a Twee story, <code>StoryData_XX.txt</code>, or <code>engine.js</code> with <code>waypoints_XX.json</code> and <code>categories_XX.json</code>. Used if present: the strings files, <code>styles.json</code>, fonts, music, images, and the app's own code and resources, for its look.</p>
       <div class="btns">
         <label class="btn primary" for="pickArchive">Choose .apk / .zip</label>
         <label class="btn" for="pickDir">Choose folder</label>
         <label class="btn" for="pickFiles">Choose files</label>
       </div>
-      <input type="file" id="pickArchive" accept=".apk,.zip,.xapk,.apks" hidden>
+      <input type="file" id="pickArchive" accept=".apk,.zip,.xapk,.apks,.apkm" hidden>
       <input type="file" id="pickDir" webkitdirectory directory multiple hidden>
       <input type="file" id="pickFiles" multiple hidden>
     </div>
@@ -316,7 +316,7 @@ const MIME = { mp3: 'audio/mpeg', ogg: 'audio/ogg', oga: 'audio/ogg', m4a: 'audi
 const AUDIO = ['mp3', 'ogg', 'oga', 'm4a', 'aac', 'wav'];
 const IMAGE = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
 const FONT = ['ttf', 'otf', 'woff', 'woff2'];
-const ARCHIVE = ['apk', 'zip', 'xapk', 'apks', 'obb'];
+const ARCHIVE = ['apk', 'zip', 'xapk', 'apks', 'apkm', 'obb'];
 
 /* Native names of languages, for the language menu (codes as used in file names). */
 const LANG_NAMES = { en: 'English', de: 'Deutsch', fr: 'Français', es: 'Español', it: 'Italiano', pt: 'Português', br: 'Português (Brasil)',
