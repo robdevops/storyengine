@@ -174,6 +174,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 		return "That story has a mistake in it."
 	}
 	if old := ch.Play; old != nil {
+		s.dropRunLocked(c.Chat, old.Run)
 		s.markLocked(c.Chat, old, "■ Rewound")
 		s.unwatchLocked(c.Chat, old)
 	}

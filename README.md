@@ -150,10 +150,14 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
    choose. `watch` lets typed answers reach the story: while a story is
    on, the DM's messages go to it instead of the model. `model` lets the
    bot's model read answers that aren't a choice's number or words;
-   without it, those get a pointer to the question. `rate` lets it post
-   as fast as it plays; signalbot's defaults, 40 posts a minute with
-   bursts of 10, now fit, and the line is kept for older signalbot
-   builds, whose default of 20 a minute drops posts over it.
+   without it, those get a pointer to the question. `rate` is how many
+   posts a minute signalbot lets it make in a chat, and how many at
+   once: a post over it is dropped, so the engine keeps its own count
+   and waits for room instead of posting into the limit. Its count is
+   `STORY_RATE` and `STORY_BURST`, 40 and 10 by default, as signalbot's
+   are; keep them no higher than `rate` here. The line is kept for older
+   signalbot builds, whose default of 20 a minute is under the engine's:
+   with one of those, either keep the line or set `STORY_RATE=20`.
 
 4. **Restart signalbot** and send `/story`.
 

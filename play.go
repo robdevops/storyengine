@@ -234,6 +234,7 @@ func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark, be
 		return err
 	}
 	if old := ch.Play; old != nil {
+		s.dropRunLocked(c.Chat, old.Run)
 		s.unwatchLocked(c.Chat, old)
 	}
 	ch.Run++
@@ -277,6 +278,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 			s.mu.Unlock()
 			return addon.Text("No story is on. /story lists them."), nil
 		}
+		s.dropRunLocked(c.Chat, p.Run)
 		ch.Play, ch.Back, ch.Reached = nil, nil, nil
 		s.stopLocked(c.Chat)
 		s.markLocked(c.Chat, p, "■ Stopped")
@@ -771,6 +773,10 @@ func (s *server) stopTimers() {
 	for chat := range s.timers {
 		s.stopLocked(chat)
 	}
+	for chat, t := range s.flushers {
+		t.Stop()
+		delete(s.flushers, chat)
+	}
 }
 
 // tick does chat's next step: a line, the choices, the start or end of a
@@ -802,6 +808,17 @@ func (s *server) tick(chat string) {
 		s.save()
 		s.log.Printf("story %s paused: past the posting window", p.Story)
 		return
+	}
+	if p.posts() {
+		// signalbot would drop a post now: the step waits for a token, its
+		// line typed meanwhile, as long as it takes (rate.go).
+		if wait := s.roomLocked(chat, now); wait > 0 {
+			p.Due = now.Add(wait)
+			s.armLocked(chat, p)
+			s.mu.Unlock()
+			s.save()
+			return
+		}
 	}
 	fast := s.fastLocked(chat, p)
 	switch {
@@ -855,6 +872,13 @@ func (s *server) tick(chat string) {
 	s.armLocked(chat, p)
 	s.mu.Unlock()
 	s.save()
+}
+
+// posts reports whether p's next step, as tick takes it, posts: all but
+// going on to the next passage. A delay may post nothing, but waits for a
+// token all the same.
+func (p *play) posts() bool {
+	return len(p.Lines) > 0 || len(p.Choices) > 0 || p.Input != nil || p.Delay > 0 && !p.Waiting || p.Next == ""
 }
 
 // postLocked queues post op of p's: silent, unless a wait has just ended,
@@ -1300,8 +1324,13 @@ func plainPick(text string, cs []story.Link) int {
 
 // hintLocked answers a typed answer that picks no choice: a short
 // pointer to the question above, not the question again, which would
-// leave two sets of buttons. s.mu is held.
+// leave two sets of buttons. With signalbot's count near its limit there
+// is none: held, a pile of them would hold the story back (rate.go). s.mu
+// is held.
 func (s *server) hintLocked(chat string, p *play) {
+	if !s.spareLocked(chat) {
+		return
+	}
 	text := "↑ Pick one of the choices above, or type its number."
 	switch {
 	case p.Input != nil:

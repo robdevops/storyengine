@@ -41,6 +41,7 @@ type server struct {
 	formerly map[string][]string
 	chats    map[string]*chat   // by chat pseudonym
 	timers   map[string]stopper // each chat's next line, by chat
+	flushers map[string]stopper // each chat's next held post, by chat
 	stopped  bool               // no more timers once the session ends
 	asking   map[string]bool    // chats whose typed answer the model is reading
 	asks     sync.WaitGroup     // the model's readings of typed answers under way, their saves included
@@ -64,6 +65,13 @@ type chat struct {
 	Fast bool `json:"fast,omitempty"` // fast mode: on once the chat has reached an ending of the story played
 
 	Asked []asked `json:"asked,omitempty"` // the questions asked, oldest first, for a press of a past choice
+
+	// Bucket is the chat's posts as signalbot counts them, and Held the
+	// posts waiting for its tokens, in order; Holds counts those held, for
+	// their IDs until they are queued (rate.go).
+	Bucket *bucket  `json:"bucket,omitempty"`
+	Held   []heldOp `json:"held,omitempty"`
+	Holds  int      `json:"holds,omitempty"`
 
 	Lang     string `json:"lang,omitempty"`     // the chat's language, for a story in several: its code
 	ListPost string `json:"listPost,omitempty"` // the post op of the latest story list with a language flag
@@ -96,7 +104,7 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 		doc:     state.Open(cfg.StateDir, "story"),
 		stories: map[string]*story.Story{}, asking: map[string]bool{},
 		chats:  map[string]*chat{},
-		timers: map[string]stopper{},
+		timers: map[string]stopper{}, flushers: map[string]stopper{},
 	}
 	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Version: "1", Tools: s.tools(), Now: clk.Now, Changed: s.save})
 	s.loadStories()
@@ -126,6 +134,9 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 			}
 			n++
 			s.armLocked(id, p)
+		}
+		if len(c.Held) > 0 {
+			s.armFlushLocked(id, c, s.clock.Now())
 		}
 	}
 	s.mu.Unlock()
@@ -756,7 +767,6 @@ func fromChat(c *addon.Context) bool {
 	return c != nil && validID(c.Chat, "c_") && validID(c.Sender, "u_")
 }
 
-// queue adds op to the outbox, logging a refusal.
 // queue adds op to the outbox, a post silent: the reader's phone buzzes
 // only for the first post after a wait (queueLoud). It is the op's ID.
 func (s *server) queue(op addon.Op) string {
@@ -764,8 +774,12 @@ func (s *server) queue(op addon.Op) string {
 	return s.queueLoud(op)
 }
 
-// queueLoud adds op to the outbox as it is.
-func (s *server) queueLoud(op addon.Op) string {
+// queueLoud adds op to the outbox as it is, once the chat may post it
+// (gateLocked). s.mu is held.
+func (s *server) queueLoud(op addon.Op) string { return s.gateLocked(op) }
+
+// send adds op to the outbox now.
+func (s *server) send(op addon.Op) string {
 	ids, err := s.srv.QueueIDs(op)
 	if err != nil {
 		s.log.Printf("an op was refused: %v", err)

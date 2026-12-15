@@ -18,6 +18,8 @@ type config struct {
 	StoryDir string  // STORY_DIR: the story files; default the stories folder in StateDir
 	Speed    float64 // STORY_SPEED: every wait and pause is multiplied by it
 	MemLimit int64   // STORY_MEMLIMIT, in bytes
+	Rate     int     // STORY_RATE: the posts a minute signalbot lets the addon make in a chat
+	Burst    int     // STORY_BURST: and how many at once
 }
 
 // The defaults of the settings.
@@ -30,6 +32,8 @@ func loadConfig(getenv func(string) string) (config, error) {
 		StateDir: strings.TrimSpace(getenv("STORY_STATE_DIR")),
 		StoryDir: strings.TrimSpace(getenv("STORY_DIR")),
 		Speed:    1,
+		Rate:     40,
+		Burst:    10,
 	}
 	var errs []error
 	if c.StateDir == "" {
@@ -43,6 +47,19 @@ func loadConfig(getenv func(string) string) (config, error) {
 			errs = append(errs, fmt.Errorf("STORY_SPEED is %q: use a number from 0.001 to 100, such as 0.1 to test, 1 for the story's own times", v))
 		} else {
 			c.Speed = f
+		}
+	}
+	for _, n := range []struct {
+		name string
+		v    *int
+	}{{"STORY_RATE", &c.Rate}, {"STORY_BURST", &c.Burst}} {
+		if v := strings.TrimSpace(getenv(n.name)); v != "" {
+			i, err := strconv.Atoi(v)
+			if err != nil || i < 1 || i > 6000 {
+				errs = append(errs, fmt.Errorf("%s is %q: use a whole number from 1 to 6000, at most the addon block's rate", n.name, v))
+			} else {
+				*n.v = i
+			}
 		}
 	}
 	var err error

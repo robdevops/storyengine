@@ -13,6 +13,8 @@ from its environment file.
 | `STORY_DIR` | `stories` in `STORY_STATE_DIR` | the story files: `.twee`, `.tw` or `.txt`, one story each, and folder stories: a folder for each game |
 | `STORY_SPEED` | `1` | every pause and wait is multiplied by it: `0.05` to test a story quickly |
 | `STORY_MEMLIMIT` | `64MiB` | the engine's memory limit |
+| `STORY_RATE` | `40` | the posts a minute signalbot lets the engine make in a chat: no higher than the addon block's `rate` `per_minute` |
+| `STORY_BURST` | `10` | how many of them at once: no higher than its `burst` |
 
 A story's id is its file name without the extension, in lower case:
 `relay.twee` is `/story relay`. A folder story, in the waypoints/categories
@@ -309,13 +311,44 @@ story.
   send /story then to carry on."
 - **When the wait ends outside the window:** the story pauses. `/story`
   carries on at once, posting what was due.
+- **Keeping to signalbot's rate:** signalbot takes a token from a
+  chat's bucket for each post it reads from the outbox, `per_minute`
+  of them a minute and at most `burst` saved, and drops a post that
+  finds none without telling the engine. Typing, button changes and the
+  answers to commands and presses take none. The engine keeps the same
+  count for each chat, by `STORY_RATE` and `STORY_BURST`, and never
+  queues a post without a token for it, with a second's refill to
+  spare in case the bot reads one post late; with a `burst` smaller
+  than that, the bucket must also have been full for the rest of that
+  second. When there is none, the story's next line, question, busy
+  line or ending waits until there is, its line typed meanwhile; at
+  the posting window's end it pauses
+  as any wait does. A post made at once, the reply said after a press,
+  a reminder or a question asked again, is held, and the held posts go
+  out in order, one a token, before the story's next. A pointer to the
+  question goes only with room left for one more post, and is left out
+  otherwise: it points at what is there already, and a pile of them,
+  held, would hold the story back. When the story stops, restarts or
+  goes back, what its play still held is dropped, so nothing of it comes
+  after. Nothing else is dropped and nothing changes order; at the
+  normal pace in a DM there is always room, so nothing waits. It shows
+  in fast mode in a group with picks made at once, with `STORY_SPEED`
+  under 1, or with signalbot set to a lower rate. A post held over an
+  hour, as the outbox would drop it unread, is dropped. The engine
+  counts a post when it queues it, not when the bot reads it: if the bot
+  stops reading for a while and then reads many posts of one chat at
+  once, it can still drop some.
 
 ## Restarts
 
 A playthrough, with its place, its variables, the lines still to send
 and when the next is due, is saved in `story.json`. After a restart,
 each one carries on at its time. A step that came due while the engine
-was down plays at start, one line at a time with the usual pauses.
+was down plays at start, one line at a time with the usual pauses. The
+count of posts for signalbot's rate and the posts held for it are
+saved too, as signalbot's count outlives the engine: after a restart the
+engine waits as signalbot would have it, and the held posts go out in
+order.
 
 ## What it keeps
 
@@ -334,6 +367,9 @@ was down plays at start, one line at a time with the usual pauses.
     ending's post and buttons and the checkpoints its playthrough
     reached, whether fast mode is on, the chat's language, and the
     latest list with a flag: its post and its number;
+  - its tokens for signalbot's rate, as of when they were counted and
+    when they last filled up, and the posts held for them, each with
+    when it was held and the playthrough on then;
   - each question asked with buttons, the newest 300 in all chats, for
     7 days, for going back to a past choice: its playthrough and step, when it was asked, the
     passage, the variables and visit counts, the checkpoints reached and the last of
