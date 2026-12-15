@@ -336,9 +336,9 @@ func shareTitle(ids []string, sts []*story.Story) bool {
 }
 
 // report writes the problems in st, read from path, to out: err, or
-// its problems, after what it left out by design, with each passage no
-// path reaches on a line of its own if each is set; it is 1 if it has a
-// problem.
+// its problems, after what it left out by design and its extra stories,
+// with each passage no path reaches on a line of its own if each is set;
+// it is 1 if it has a problem.
 func report(path string, st *story.Story, err error, each bool, out io.Writer) int {
 	if err != nil {
 		fmt.Fprintf(out, "%s: %v\n", path, err)
@@ -346,6 +346,9 @@ func report(path string, st *story.Story, err error, each bool, out io.Writer) i
 	}
 	for _, n := range st.Notes {
 		fmt.Fprintf(out, "%s: %s\n", path, n)
+	}
+	for i, x := range st.Extras {
+		fmt.Fprintf(out, "%s: extra story %q, from %q: %d endings\n", path, x.Text, x.Target, len(st.Extra(i).Endings()))
 	}
 	problems := story.Check(st)
 	if each {

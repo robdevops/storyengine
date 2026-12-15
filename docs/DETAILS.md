@@ -27,7 +27,15 @@ name ends in: `mygame/StoryData_de.txt` is `/story mygame_de`, and a
 file with no language, `mygame/StoryData.txt`, is `/story mygame`. A
 story file in the stories folder itself keeps its id when a folder's
 story would have it too: the folder's story is left out, and
-`storyengine check` of the folder says so. Stories are read when the
+`storyengine check` of the folder says so. A story's extra stories
+(`StoryExtras`, docs/FORMAT.md) are stories too, their ids the story's
+with `.extra` and its link's place in `StoryExtras` before its language
+code: `mygame.extra1_en`. They are added after every story is read, so a
+story file or folder with one of those ids keeps it, and that extra
+story is left out, as the log says. Each extra story is one more entry
+in the story list, so near the list's limit of buttons (below) extras
+can cost it its buttons.
+Stories are read when the
 engine starts, so restart signalbot after adding one.
 
 Saves are kept by story id. When a story's file is moved from the
@@ -152,6 +160,19 @@ root-owned files there too, so run that `chown` afterwards.
   restarts. Both also work during a story.
   Only the latest playthrough's ending buttons work: an older one's say
   "That button is out of date".
+- **Extra stories:** each ending of a story with extra stories
+  (`StoryExtras`) offers each, at most 5, after its rewinds: a "▶️
+  Title" button, with fewer rewinds to keep to 5 rows of 5, or, without
+  buttons, the line that offers it, else "▶️ Title", and the command
+  that starts it: `/story "Title"`, with the language code of the
+  ending's story where the title alone would start another language's,
+  else `/story <id>`. Like the ending's other buttons, only the latest
+  ending's works, and only while no playthrough has started since. An
+  extra story plays as a story of its own: it starts afresh, with none
+  of the story's variables, its endings found and its fast mode are its
+  own, and its rewinds go back only within it. The chat still has one
+  playthrough at a time: starting it, like starting any story, ends the
+  one on, and the story's ending's rewinds with it.
 
 ## Buttons
 
@@ -418,7 +439,8 @@ extension. Its tools, all for the bot alone:
   those reached. `rewind.<run>` (the last checkpoint), and `rewind` and
   `restart` without a run, from older versions, still work. Its pace
   button is `fast.<run>` or `normal.<run>`; a press sends the ending's
-  buttons again with the other.
+  buttons again with the other. An extra story's button is
+  `x.<run>.<id>`.
 - **The story list:** a story's button is `s:<id>`. With a story in
   several languages, the list is a post, its title's button
   `g:<first id>` and its flag `lf.<list>.<first id>`, the list being the

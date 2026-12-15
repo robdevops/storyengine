@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -969,8 +970,14 @@ func (s *server) remindLocked(chat string, p *play, now time.Time) {
 }
 
 // maxBack is the most buttons an ending has: 5 rows of 5, its restart,
-// its pace and its rewinds.
-const maxBack = 25
+// its pace, its rewinds and its extra stories; maxExtras is the most of
+// those it offers. extraPress starts an ending's button that starts an
+// extra story: extraPress.<run>.<id>.
+const (
+	maxBack    = 25
+	maxExtras  = 5
+	extraPress = "x"
+)
 
 // endLocked posts the ending, counts it for the chat, and ends the
 // playthrough. s.mu is held.
@@ -1005,12 +1012,15 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 	text := fmt.Sprintf("%s\n%d of %d endings found.", title, found, len(all))
 	reached := reachedOf(p.Reached, p.Mark)
 	menu := backMenu(st, reached)
+	extras := s.extras[p.Story]
+	extras = extras[:min(len(extras), maxExtras)]
 	op := addon.Op{Op: "post", Chat: chat}
 	switch {
 	case p.Buttons:
-		// The start, the pace, and the latest checkpoints in story order.
-		if len(menu) > maxBack-1 {
-			menu = append(menu[:1], menu[len(menu)-maxBack+2:]...)
+		// The start, the pace, the latest checkpoints in story order, and
+		// the extra stories.
+		if room := maxBack - 1 - len(extras); len(menu) > room {
+			menu = append(menu[:1], menu[len(menu)-room+1:]...)
 		}
 		op.OnPress = pressTool
 		var btns []addon.Button
@@ -1025,6 +1035,15 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 				btns = append(btns, paceButton(p.Run, ch.Fast))
 			}
 		}
+		for _, xid := range extras {
+			x := st.Extras[s.extraAt[xid]]
+			if x.Reply != "" {
+				text += "\n" + x.Reply
+			}
+			// With the run, so a press of an older ending's is refused,
+			// not stopping a play since.
+			btns = append(btns, addon.Button{Label: fitLabel("▶️ " + x.Text), Data: fmt.Sprintf("%s.%d.%s", extraPress, p.Run, xid)})
+		}
 		for len(btns) > 0 {
 			n := min(len(btns), 5)
 			op.Buttons, btns = append(op.Buttons, btns[:n]), btns[n:]
@@ -1038,15 +1057,38 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 	default:
 		text += "\n/story restart to play again.\n" + paceHint(ch.Fast)
 	}
+	ch.Play = nil // so the commands below are resolved with no play on
+	if !p.Buttons {
+		for _, xid := range extras {
+			x := st.Extras[s.extraAt[xid]]
+			text += "\n" + cmp.Or(x.Reply, "▶️ "+x.Text) + "\n" + s.startCommandLocked(ch, xid)
+		}
+	}
 	op.Text = text
 	if id := s.postLocked(p, op); op.Buttons != nil {
 		ch.EndPost, ch.EndText, ch.EndButtons = id, op.Text, op.Buttons
 	}
 	ch.Back, ch.Reached = p.Mark, reached
-	ch.Play = nil
 	s.unwatchLocked(chat, p)
 	s.stopLocked(chat)
 	s.log.Printf("story %s ended: %d of %d endings found", p.Story, found, len(all))
+}
+
+// startCommandLocked is the command that starts story id in ch: by its
+// title, with its language code if the title alone starts another, else
+// by its id. s.mu is held.
+func (s *server) startCommandLocked(ch *chat, id string) string {
+	title := s.stories[id].Title
+	cmds := []string{`/story "` + title + `"`}
+	if code, ok := langOf(id); ok {
+		cmds = append(cmds, cmds[0]+" "+code)
+	}
+	for _, c := range cmds {
+		if got, _, why := s.resolveLocked(ch, strings.TrimPrefix(c, "/story ")); got == id && why == "" {
+			return c
+		}
+	}
+	return "/story " + id
 }
 
 // paceButton is an ending's button that turns fast mode on, or, if fast,
@@ -1691,6 +1733,15 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 		return s.startPress(c, strings.TrimPrefix(a.Press, storyPress), false), nil
 	case strings.HasPrefix(a.Press, groupPress):
 		return s.startPress(c, strings.TrimPrefix(a.Press, groupPress), true), nil
+	case kind == extraPress:
+		// An ending's extra story: the latest ending's alone, so it
+		// never stops a play started since.
+		run, id, _ := strings.Cut(runStr, ".")
+		n, err := strconv.Atoi(run)
+		if err != nil || s.extraOf[id] == "" {
+			return addon.Text("That button is out of date."), nil
+		}
+		return s.startPressAt(c, id, false, n), nil
 	case kind == flagPress || kind == langPress:
 		return s.langPress(c, kind, runStr), nil
 	case kind == "rewind" || kind == "restart" || kind == "back":
@@ -1801,6 +1852,13 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 // startPress is a press of a story in the list: story id, or, for a
 // group, the variant of id's group in the chat's language.
 func (s *server) startPress(c *addon.Context, id string, group bool) addon.Result {
+	return s.startPressAt(c, id, group, -1)
+}
+
+// startPressAt is startPress, for an ending's button of run, if run isn't
+// -1: refused unless that ending is the chat's latest, with no play on
+// since.
+func (s *server) startPressAt(c *addon.Context, id string, group bool, run int) addon.Result {
 	s.mu.Lock()
 	ch := s.chatLocked(c.Chat)
 	if e, ok := groupOf(s.entriesLocked(), id); group && ok {
@@ -1810,6 +1868,8 @@ func (s *server) startPress(c *addon.Context, id string, group bool) addon.Resul
 	switch {
 	case ch == nil:
 		why = "The story engine is full. Try again later."
+	case run != -1 && (ch.Play != nil || ch.Run != run):
+		why = "That button is out of date."
 	case s.stories[id] == nil:
 		why = "That story is gone. Send /story to see them."
 	default:

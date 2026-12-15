@@ -74,6 +74,11 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
   the start of Day 2 and of Day 3: buttons, or `/story restart` and
   `/story rewind <label>` on Signal. Only the latest ending's buttons
   work.
+- **Extra stories:** a story can name other stories that start at one
+  of its passages, like a bonus episode: each is listed as a story of
+  its own, just after it, started afresh, with its own endings found.
+  Each ending of the story offers them: a ▶️ button, or the command that
+  starts one.
 - **Reminders:** a question left unanswered gets a reminder an hour
   later, and another a day later, such as "[Bob is waiting for you.]",
   which notifies.
@@ -236,7 +241,10 @@ folder story's folder, which also says what in it is left out. Passages
 nothing leads to are reported by block, a line for each group linked
 among themselves; `storyengine check -v` lists each passage.
 To add passages to a story without changing its file, such as its
-endings, put them in `mystory.add.twee` beside it.
+endings, put them in `mystory.add.twee` beside it. A `StoryExtras`
+passage there can name a part nothing leads to, like a bonus episode,
+as a story of its own (docs/FORMAT.md); `storyengine check` then
+doesn't report that part.
 
 Settings, the format in full, and how it works:
 [docs/FORMAT.md](docs/FORMAT.md) and [docs/DETAILS.md](docs/DETAILS.md).

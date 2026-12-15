@@ -114,6 +114,38 @@ It caught! The lights are coming back on.
   is only the words game over, written as one word or joined by an
   underscore, case, bold and italics aside, is a marker in any story,
   as the apps' own engine has it.
+- **`StoryExtras`:** other stories that start at one of the story's
+  passages, each with a title of its own, as links whose text is the
+  title, and, after `^`, if any, the line that offers it:
+
+  ```
+  :: StoryExtras
+  [[Bob's Night^Bob has a story of his own too.|Night]]
+  ```
+
+  Each is listed as a story of its own, just after the story, in the
+  same languages. It starts afresh at its passage, after `StoryInit`,
+  none of the story's variables kept, with its own endings found, and
+  rewinds within it: its checkpoints are the
+  story's it can reach, its passage first, labelled "Start of Story"
+  unless `StoryCheckpoints` gives it a label. Each ending of the story
+  offers it, after its rewinds: a "▶️ Bob's Night" button, or, where
+  there are no buttons, the command that starts it, `/story "Bob's
+  Night"`; the line after `^` is posted with the ending. An ending
+  offers at most 5. Its id is the story's with `.extra` and its link's
+  place in `StoryExtras` added before its language code:
+  `mygame.extra1_en` for `mygame_en`, `relay.extra2` for `relay`'s
+  second. The languages of an extra story are those with its place in
+  their `StoryExtras`, so keep the links in one order in each; like a
+  story's languages, they are listed with one title, the one most of
+  them have, or else the English one; an ending's button shows its own.
+  Give each a title no other story has, its own story's included, or
+  `/story "Title"` can't tell them apart. `storyengine check` names
+  each, with its count of endings, and doesn't report the passages one
+  reaches as unreachable. A link with no title, to a passage that isn't
+  there or to a special passage, or to a passage an earlier link names,
+  is left out, and check says so, as it does of an extra story with its
+  story's title.
 - **`StorySettings`:** settings, a line each, `name: value`:
   - `choices: joined` makes only links joined by `|` on one line, like
     `[[Yes|A]] | [[No|B]]`, a choice, as some apps read Twee: any other
@@ -298,8 +330,9 @@ To add to a story without changing its file, put a file beside it with
 the same name ending `.add.twee`: `mystory.add.twee` for `mystory.twee`,
 `mystory.tw` or `mystory.txt`. Its passages are added to the story when
 it loads, and replace any of the same name, such as `StoryEndings`,
-`StoryBusy`, `StoryCheckpoints`, `StorySpeakers`, `StoryEndMarker` or
-`StorySettings` for a story that has none, or a fixed passage. A
+`StoryBusy`, `StoryCheckpoints`, `StorySpeakers`, `StoryEndMarker`,
+`StoryExtras` or `StorySettings` for a story that has none, or a fixed
+passage. A
 `StoryTitle` in it is the title. It is not a story of its own, and
 `storyengine check` checks it with its story.
 

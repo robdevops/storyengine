@@ -65,6 +65,9 @@ type Story struct {
 	// <<textinput>> is never asked for, like personal data; such a
 	// <<textinput>> is left out, as if declined.
 	NeverAsk map[string]bool
+	// Extras are the stories StoryExtras names that start at one of this
+	// story's passages. Extra makes each a story.
+	Extras   []ExtraStory
 	Passages map[string]*Passage // by name
 	Order    []string            // the passages' names in the file's order
 	Twice    []string            // names defined more than once: the last definition is kept
@@ -92,7 +95,7 @@ var special = map[string]bool{
 	"StoryTitle": true, "StoryAuthor": true, "StorySubtitle": true, "StoryIncludes": true,
 	"StoryInit": true, "StoryMenu": true, "StorySettings": true, "StoryData": true,
 	"StoryBusy": true, "StoryWaiting": true, "StoryCheckpoints": true, "StoryEndings": true,
-	"StorySpeakers": true, "StoryEndMarker": true, "StoryBusyLong": true,
+	"StorySpeakers": true, "StoryEndMarker": true, "StoryBusyLong": true, "StoryExtras": true,
 }
 
 // maxPassages and maxBody bound what a story may hold, so a bad file
@@ -173,6 +176,16 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 				}
 				s.Ends = append(s.Ends, Link{Text: name, Target: target})
 			}
+		}
+	}
+	if xs := s.Passages["StoryExtras"]; xs != nil {
+		for i, l := range scanLinks(xs.Body) {
+			title := strings.TrimSpace(l.Text)
+			if s.Passages[l.Target] == nil || special[l.Target] || title == "" ||
+				slices.ContainsFunc(s.Extras, func(x ExtraStory) bool { return x.Target == l.Target }) {
+				continue
+			}
+			s.Extras = append(s.Extras, ExtraStory{Link{Text: title, Target: l.Target, Reply: strings.TrimSpace(l.Reply)}, i + 1})
 		}
 	}
 	if sp := s.Passages["StorySpeakers"]; sp != nil {
@@ -345,6 +358,37 @@ func (s *Story) Checkpoint(passage string) (Link, bool) {
 		return Link{}, false
 	}
 	return s.Checkpoints[i], true
+}
+
+// ExtraStory is a story StoryExtras names, a link: its text the story's
+// title, its target the passage it starts at, and its Reply, after a
+// "^", the line the naming story's endings offer it with. Place is its
+// link's place in StoryExtras, from 1, those left out counted, so a
+// story's languages' extras keep their places if one leaves a link out.
+type ExtraStory struct {
+	Link
+	Place int
+}
+
+// Extra is s's extra story i (Extras) as a story of its own: s's
+// passages, started at its passage, after StoryInit, titled with its
+// title, its checkpoints those of s it can reach, its start first. It
+// has no extras of its own.
+func (s *Story) Extra(i int) *Story {
+	x := *s
+	e := s.Extras[i]
+	x.Title, x.Start, x.Extras = e.Text, e.Target, nil
+	x.Checkpoints = []Link{{Text: "Start of Story", Target: e.Target}}
+	reach, _ := x.reach()
+	for _, cp := range s.Checkpoints {
+		switch {
+		case cp.Target == e.Target && cp.Text != "" && cp.Target != s.Start:
+			x.Checkpoints[0].Text = cp.Text
+		case cp.Target != e.Target && reach[cp.Target]:
+			x.Checkpoints = append(x.Checkpoints, cp)
+		}
+	}
+	return &x
 }
 
 // Reachable is the passages a link leads to from Start, whatever

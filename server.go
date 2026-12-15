@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"unicode"
@@ -39,6 +40,12 @@ type server struct {
 	// would have as a file in the stories folder itself, for saves made
 	// before it was moved into the folder.
 	formerly map[string][]string
+	// extras is the ids of each story's extra stories (StoryExtras), in
+	// its order, by its id; extraOf is each extra story's story, and
+	// extraAt its place in that story's Extras, by its id.
+	extras   map[string][]string
+	extraOf  map[string]string
+	extraAt  map[string]int
 	chats    map[string]*chat   // by chat pseudonym
 	timers   map[string]stopper // each chat's next line, by chat
 	flushers map[string]stopper // each chat's next held post, by chat
@@ -149,8 +156,10 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 // directory, and then each folder story's variants, with its add-on file
 // if it has one, logging how many problems each has; a story that can't
 // be parsed is left out, as is a second one with the same id, so a file
-// beside a folder keeps its id.
+// beside a folder keeps its id. Each story's extra stories are stories
+// too, those of a story's languages sharing a title.
 func (s *server) loadStories() {
+	s.extras, s.extraOf, s.extraAt = map[string][]string{}, map[string]string{}, map[string]int{}
 	entries, err := os.ReadDir(s.cfg.StoryDir)
 	if err != nil {
 		s.log.Printf("no stories: STORY_DIR can't be read (%v)", err)
@@ -190,6 +199,8 @@ func (s *server) loadStories() {
 		}
 		shareTitle(ids, sts)
 	}
+	s.addExtras(files)
+	s.shareExtraTitles()
 }
 
 // loadOne adds story id, from file, as read reads it, to s.stories,
@@ -214,6 +225,73 @@ func (s *server) loadOne(files map[string]string, file, id string, read func() (
 	}
 	s.stories[id] = st
 	return true
+}
+
+// addExtras adds each story's extra stories to s.stories, after every
+// story is read, so a story file or folder keeps its id from an extra
+// story that would have it; files is the file each id was taken from.
+func (s *server) addExtras(files map[string]string) {
+	for _, id := range slices.Sorted(maps.Keys(s.stories)) {
+		st := s.stories[id]
+		for i, x := range st.Extras {
+			xid := extraID(id, x.Place)
+			switch first, taken := files[xid]; {
+			case !validStoryID(xid):
+				s.log.Printf("story %s: its extra story %d left out: the story's id is too long for it", id, x.Place)
+			case taken:
+				s.log.Printf("story %s: its extra story %d left out: %q has its id, %s", id, x.Place, first, xid)
+			default:
+				files[xid] = files[id]
+				s.stories[xid] = st.Extra(i)
+				s.extras[id] = append(s.extras[id], xid)
+				s.extraOf[xid] = id
+				s.extraAt[xid] = i
+			}
+		}
+	}
+}
+
+// extraID is the id of story id's extra story n (from 1): id with
+// ".extra" and n before its language code, if it ends in one, as
+// mygame.extra1_en for mygame_en, else after it, relay.extra1.
+func extraID(id string, n int) string {
+	tail := ".extra" + strconv.Itoa(n)
+	if _, ok := langOf(id); ok {
+		i := strings.LastIndexAny(id, "_.")
+		return id[:i] + tail + id[i:]
+	}
+	return id + tail
+}
+
+// shareExtraTitles gives the extra stories of a story's languages, those
+// with one title and in one place in their StoryExtras, one title, as
+// shareTitle does, so they are listed as one, as their stories are; it
+// logs an extra story titled like another story.
+func (s *server) shareExtraTitles() {
+	same := map[string][]string{} // by the story's title and the place
+	for _, xid := range slices.Sorted(maps.Keys(s.extraOf)) {
+		id := s.extraOf[xid]
+		k := s.stories[id].Title + "\x00" + strconv.Itoa(s.stories[id].Extras[s.extraAt[xid]].Place)
+		same[k] = append(same[k], xid)
+	}
+	for _, ids := range same {
+		sts := make([]*story.Story, len(ids))
+		for i, id := range ids {
+			sts[i] = s.stories[id]
+		}
+		shareTitle(ids, sts)
+	}
+	// An extra story titled like a story not of its own languages makes
+	// both hard to start by title: say so.
+	for _, xid := range slices.Sorted(maps.Keys(s.extraOf)) {
+		for _, id := range slices.Sorted(maps.Keys(s.stories)) {
+			if st := s.stories[id]; st.Title == s.stories[xid].Title && s.extraOf[id] != s.extraOf[xid] &&
+				(s.extraOf[id] == "" || s.stories[s.extraOf[id]].Title != s.stories[s.extraOf[xid]].Title) {
+				s.log.Printf("story %s: its title, %q, is story %s's too: /story with it asks which", xid, s.stories[xid].Title, id)
+				break
+			}
+		}
+	}
 }
 
 // addOnExt ends an add-on file's name: NAME.add.twee is merged into the
@@ -364,7 +442,14 @@ func (s *server) entriesLocked() []entry {
 	for id := range s.stories {
 		ids = append(ids, id)
 	}
-	sort.Strings(ids)
+	// By id, but each extra story just after its story.
+	key := func(id string) string {
+		if of, ok := s.extraOf[id]; ok {
+			return of + "\x00" + id
+		}
+		return id
+	}
+	sort.Slice(ids, func(i, j int) bool { return key(ids[i]) < key(ids[j]) })
 	for _, id := range ids {
 		if t := s.stories[id].Title; t != "" {
 			byTitle[t] = append(byTitle[t], id)

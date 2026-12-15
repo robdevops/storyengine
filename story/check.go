@@ -2,6 +2,7 @@ package story
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -242,7 +243,10 @@ func checkLink(s *Story, p *Passage, l Link) []string {
 	if l.Target == "" {
 		return []string{fmt.Sprintf("%s: a link with no passage", where(p))}
 	}
-	if strings.TrimSpace(l.Text) == "" {
+	switch {
+	case p.Name == "StoryExtras":
+		out = append(out, checkExtra(s, p, l)...)
+	case strings.TrimSpace(l.Text) == "":
 		out = append(out, fmt.Sprintf("%s: a choice with no text: its button shows its passage's name", where(p)))
 	}
 	for _, t := range l.Targets() {
@@ -254,6 +258,27 @@ func checkLink(s *Story, p *Passage, l Link) []string {
 		out = append(out, fmt.Sprintf("%s: a link starting \"delay\" that isn't a delay (%v), so an ordinary link", where(p), err))
 	}
 	return out
+}
+
+// checkExtra lists the problems of link l in StoryExtras (p) besides a
+// missing passage: a link dropped for want of a title, for a special
+// target or for a repeated target, and a title equal to the story's.
+func checkExtra(s *Story, p *Passage, l Link) []string {
+	title := strings.TrimSpace(l.Text)
+	switch {
+	case title == "":
+		return []string{fmt.Sprintf("%s: a link with no title: no extra story is made of it", where(p))}
+	case special[l.Target]:
+		return []string{fmt.Sprintf("%s: a link to %q, a special passage: no extra story is made of it", where(p), clip(l.Target))}
+	case title == s.Title:
+		return []string{fmt.Sprintf("%s: the extra story %q has its story's title: neither can be started by it", where(p), clip(title))}
+	}
+	for _, x := range s.Extras {
+		if x.Target == l.Target && x.Text != title {
+			return []string{fmt.Sprintf("%s: a second link to %q: only the first is an extra story", where(p), clip(l.Target))}
+		}
+	}
+	return nil
 }
 
 // loopsToItself reports whether p's only link is a plain one back to p,
@@ -270,13 +295,16 @@ func loopsToItself(s *Story, p *Passage) bool {
 	return !delay
 }
 
-// unreachable is the passages no link leads to from Start,
-// whatever branches are taken, in the file's order; special passages are
-// left out. A passage that only an ending StoryEndings lists leads to,
-// such as a last passage the endings shared, is skipped on purpose, so
-// it isn't one.
+// unreachable is the passages no link leads to from Start, nor from
+// an extra story's start (StoryExtras), whatever branches are taken, in
+// the file's order; special passages are left out. A passage that only
+// an ending StoryEndings lists leads to, like a last passage the
+// endings shared, is skipped on purpose, so it isn't one.
 func unreachable(s *Story) []string {
 	seen := s.Reachable()
+	for i := range s.Extras {
+		maps.Copy(seen, s.Extra(i).Reachable())
+	}
 	var todo []string
 	for name := range seen {
 		if _, end := s.Ending(name); end && s.Passages[name] != nil {
