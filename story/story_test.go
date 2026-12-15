@@ -677,12 +677,9 @@ Years later.
 		t.Errorf("a link after the marker: endings %q", e)
 	}
 	// The apps' own marker needs no StoryEndMarker: a line that is only
-	// those two words as one, or joined by an underscore, or as Korean,
-	// Japanese, Chinese, Russian, German, French and Spanish write them,
-	// case, spaces, bold and italics aside.
-	for _, line := range []string{"GAME" + "OVER", "**Game" + "Over**", "_game_" + "over_", "게임" + "오버", "게임 오버", "ゲーム" + "オーバー",
-		"ゲーム・オーバー", "ゲーム オーバー", "游戏" + "结束", "遊戲" + "結束", "Игра  окончена", "Конец игры", "Spiel vorbei",
-		"**Partie terminée**", "Jeu terminé", "Fin del juego", "_Juego terminado_"} {
+	// those two words as one, or joined by an underscore, or as Korean
+	// writes them, case, spaces, bold and italics aside.
+	for _, line := range []string{"GAME" + "OVER", "**Game" + "Over**", "_game_" + "over_", "게임" + "오버", "게임  오버"} {
 		g := parse(t, ":: Start\nBye, Bob.\n"+line+"\n[[Start]]\n")
 		if r := render(t, g, "Start", Vars{}); !slices.Equal(r.Lines, []string{"Bye, Bob."}) || !r.End {
 			t.Errorf("%q: %+v", line, r)

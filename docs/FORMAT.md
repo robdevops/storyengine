@@ -114,10 +114,8 @@ It caught! The lights are coming back on.
   on as usual; a link after it is not taken, and `check` reports it. A
   marker in a tag, `<alice>THE END</alice>`, is one too. A line that
   is only the words game over, written as one word or joined by an
-  underscore (not as two words), or as Korean (with a space between or
-  none), Japanese, Chinese, Russian, German, French or Spanish write
-  them, case, bold, italics and the number of spaces between their words
-  aside, is a marker in any story, as the apps' own engine has it, and so
+  underscore (not as two words), or as Korean writes them (with spaces
+  between or none), case, bold and italics aside, is a marker in any story, as the apps' own engine has it, and so
   does the web player.
 - **`StoryExtras`:** other stories that start at one of the story's
   passages, each with a title of its own, as links whose text is the

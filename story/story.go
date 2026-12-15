@@ -312,10 +312,9 @@ func labelledLinks(body string) map[string]bool {
 }
 
 // appEndMark is the end marker the apps' own engine has, game over
-// written as one word, with or without an underscore between, or as its
-// translations write it: Korean, Japanese, Chinese, Russian, German,
-// French and Spanish.
-var appEndMark = regexp.MustCompile(`(?i)^(game_?over|게임 ?오버|ゲーム[ ・]?オーバー|游戏结束|遊戲結束|игра окончена|конец игры|spiel vorbei|partie terminée|jeu terminé|fin del juego|juego terminado)$`)
+// written as one word, with or without an underscore between, or as the
+// one translation that writes it, Korean, with a space between or none.
+var appEndMark = regexp.MustCompile(`(?i)^(game_?over|게임 ?오버)$`)
 
 // endMark reports whether line, as rendered, is one of s's EndMarks, or
 // the end marker the apps' own engine has (appEndMark): the whole line,
