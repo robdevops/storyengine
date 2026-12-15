@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -201,6 +202,7 @@ func (s *server) loadStories() {
 	}
 	s.addExtras(files)
 	s.shareExtraTitles()
+	s.logReleased()
 }
 
 // loadOne adds story id, from file, as read reads it, to s.stories,
@@ -504,7 +506,100 @@ func (s *server) entriesLocked() []entry {
 		}
 		out = append(out, entry{title: title, label: label, ids: []string{id}, alone: alone[id]})
 	}
+	return s.byReleaseLocked(out)
+}
+
+// byReleaseLocked is es ordered by release date, oldest first, each
+// story with its extra stories just after it; stories with no date come
+// after those with one, in es's order. An entry's date is its earliest
+// variant's (releasedLocked). s.mu is held.
+func (s *server) byReleaseLocked(es []entry) []entry {
+	type block struct {
+		es   []entry
+		date time.Time
+	}
+	var blocks []*block
+	of := map[string]*block{} // by story id, for its extra stories to join
+	var extras []entry
+	for _, e := range es {
+		if _, ok := s.extraOf[e.ids[0]]; ok {
+			extras = append(extras, e)
+			continue
+		}
+		b := &block{es: []entry{e}, date: s.releasedLocked(e)}
+		blocks = append(blocks, b)
+		for _, id := range e.ids {
+			of[id] = b
+		}
+	}
+	for _, e := range extras { // an extra story with its story, else on its own, undated
+		if b := of[s.extraOf[e.ids[0]]]; b != nil {
+			b.es = append(b.es, e)
+		} else {
+			blocks = append(blocks, &block{es: []entry{e}})
+		}
+	}
+	slices.SortStableFunc(blocks, func(a, b *block) int {
+		if a.date.IsZero() || b.date.IsZero() {
+			return cmp.Compare(boolInt(a.date.IsZero()), boolInt(b.date.IsZero()))
+		}
+		return a.date.Compare(b.date)
+	})
+	out := make([]entry, 0, len(es))
+	for _, b := range blocks {
+		out = append(out, b.es...)
+	}
 	return out
+}
+
+// releasedLocked is e's release date: its earliest variant's that has
+// one, zero if none has. s.mu is held.
+func (s *server) releasedLocked(e entry) time.Time {
+	var t time.Time
+	for _, id := range e.ids {
+		if r := s.stories[id].Released; !r.IsZero() && (t.IsZero() || r.Before(t)) {
+			t = r
+		}
+	}
+	return t
+}
+
+// boolInt is 1 for true, 0 for false.
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// logReleased logs each entry of the story list whose stories, a
+// story's languages, have release dates that differ: it is listed by
+// the earliest. An extra story, which has its story's dates, isn't
+// logged again.
+func (s *server) logReleased() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, e := range s.entriesLocked() {
+		if _, extra := s.extraOf[e.ids[0]]; extra {
+			continue
+		}
+		if d := releaseDates(s.stories, e.ids); len(d) > 1 {
+			s.log.Printf("story %s: its languages' release dates differ (%s): listed by the earliest", e.ids[0], strings.Join(d, ", "))
+		}
+	}
+}
+
+// releaseDates is the release dates of stories ids, as 2006-01-02,
+// sorted, each once.
+func releaseDates(stories map[string]*story.Story, ids []string) []string {
+	var out []string
+	for _, id := range ids {
+		if st := stories[id]; st != nil && !st.Released.IsZero() {
+			out = append(out, st.Released.Format(time.DateOnly))
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // labelWithID is a button's label for title with id after it, the title

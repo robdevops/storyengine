@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -268,15 +269,22 @@ func checkVariants(label string, vs []variant, each bool, out io.Writer) int {
 	code := 0
 	var ids []string
 	var sts []*story.Story
+	read := map[string]*story.Story{}
 	for _, v := range vs {
 		st, err := readVariant(v)
 		code = max(code, report(v.file(), st, err, each, out))
+		if _, lang := langOf(v.id); st != nil && lang { // one with no language is listed apart
+			read[v.id] = st
+		}
 		if st != nil && v.twee != "" {
 			ids, sts = append(ids, v.id), append(sts, st)
 		}
 	}
 	if shareTitle(ids, sts) {
 		fmt.Fprintf(out, "%s: its languages' titles differ: each is listed with the title most of them have\n", label)
+	}
+	if d := releaseDates(read, slices.Sorted(maps.Keys(read))); len(d) > 1 {
+		fmt.Fprintf(out, "%s: its languages' release dates differ (%s): it is listed by the earliest\n", label, strings.Join(d, ", "))
 	}
 	return code
 }

@@ -183,7 +183,12 @@ buttons on the message that asks the question.
   each story as a button with its title, which starts it (up to 25,
   packed into 5 rows; past that, and on Signal, a list of the titles,
   then "To start, type:" and `/story "name" [language]`, ` [language]`
-  only if some story is in several).
+  only if some story is in several). Both are in order of release
+  (`released:` in `StorySettings`, FORMAT.md), oldest first, a story in
+  several languages dated by the earliest of theirs, with each extra
+  story just after its story; stories with no date follow, by id. When
+  a story's languages give different dates, the log says so, as
+  `storyengine check` of its folder does.
 - **Starting by name:** `/story <name>` takes a story's id, else its
   title in any case and spacing, in quotes or not (`"`, `“ ”`, `„`,
   `« »`, `‘ ’`), else its list name "Title (id)". A language code after

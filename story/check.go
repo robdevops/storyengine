@@ -27,6 +27,9 @@ func CheckEach(s *Story) []string { return check(s, true) }
 // if each is set.
 func check(s *Story, each bool) []string {
 	out := slices.Clone(s.Skipped)
+	if s.BadReleased != "" {
+		out = append(out, fmt.Sprintf("%s: released: %q isn't a date, like 2019-03-07 or 7 March 2019; the story is listed as undated", where(s.Passages["StorySettings"]), clip(s.BadReleased)))
+	}
 	for _, name := range s.Twice {
 		used := "the last one is used"
 		if name == "StoryTitle" {

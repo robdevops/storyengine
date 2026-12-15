@@ -21,6 +21,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -65,6 +66,13 @@ type Story struct {
 	// <<textinput>> is never asked for, like personal data; such a
 	// <<textinput>> is left out, as if declined.
 	NeverAsk map[string]bool
+	// Released is StorySettings' "released: DATE": when the story came
+	// out, which orders the story list, oldest first; zero if it has
+	// none, or its date can't be read, as BadReleased then says.
+	Released time.Time
+	// BadReleased is a "released:" value that isn't a date Released
+	// takes, for Check to report; "" if there is none.
+	BadReleased string
 	// Extras are the stories StoryExtras names that start at one of this
 	// story's passages. Extra makes each a story.
 	Extras   []ExtraStory
@@ -226,10 +234,39 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 				}
 			case k == "busy":
 				s.BusyAlways = strings.EqualFold(strings.Join(strings.Fields(v), " "), "every delay")
+			case k == "released":
+				s.Released, s.BadReleased = time.Time{}, ""
+				if t, ok := ParseDate(v); ok {
+					s.Released = t
+				} else if v != "" {
+					s.BadReleased = v
+				}
 			}
 		}
 	}
 	return s, nil
+}
+
+// dateLayouts are the forms a "released:" date may take: ISO, the day
+// before or after the month's name, in full or cut to three letters,
+// and a year and month or a year alone, which stand for their first
+// day.
+var dateLayouts = []string{
+	"2006-1-2", "2 January 2006", "2 Jan 2006", "January 2, 2006", "Jan 2, 2006",
+	"January 2 2006", "Jan 2 2006", "2006-1", "January 2006", "Jan 2006", "2006",
+}
+
+// ParseDate reads a date as StorySettings' "released:" takes it, as in
+// 2019-03-07, 7 March 2019, March 7, 2019, 2019-03 or 2019, case
+// aside; a year before 1, or 0001-01-01, the zero time, isn't one.
+func ParseDate(v string) (time.Time, bool) {
+	v = strings.Join(strings.Fields(v), " ")
+	for _, l := range dateLayouts {
+		if t, err := time.Parse(l, v); err == nil && t.Year() >= 1 && !t.IsZero() { // the zero time is no date
+			return t, true
+		}
+	}
+	return time.Time{}, false
 }
 
 // labelledLinks is the targets of body's links written with their text

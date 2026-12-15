@@ -124,8 +124,9 @@ It caught! The lights are coming back on.
   ```
 
   Each is listed as a story of its own, just after the story, in the
-  same languages. It starts afresh at its passage, after `StoryInit`,
-  none of the story's variables kept, with its own endings found, and
+  same languages, and has the story's `released:` date. It starts
+  afresh at its passage, after `StoryInit`, none of the story's
+  variables kept, with its own endings found, and
   rewinds within it: its checkpoints are the
   story's it can reach, its passage first, labelled "Start of Story"
   unless `StoryCheckpoints` gives it a label. Each ending of the story
@@ -161,6 +162,16 @@ It caught! The lights are coming back on.
     out, as if declined.
   - `busy: every delay` posts the busy line at every delay, not only
     from 30 seconds.
+  - `released: 2019-03-07` is when the story came out: `/story` lists
+    the stories oldest first, and those with no date after them. The
+    date may also be written `7 March 2019`, `March 7, 2019`, with the
+    month cut to three letters or not, or as `2019-03`, `March 2019` or
+    `2019`, which count as their first day. Give each language's file
+    the date: a story in several is listed by the earliest of theirs,
+    and the bot's log and `storyengine check` of its folder say when
+    they differ. A date it can't read leaves the story undated, and
+    `storyengine check` reports it. An extra story (`StoryExtras`) has
+    its story's date, and is listed just after it whatever its date.
 
   Other settings in it are ignored.
 - **A name defined twice:** the later passage replaces the earlier, as
@@ -367,8 +378,9 @@ stories/garden/
   add-on's `StoryTitle` names it.
 - **Add-ons:** `NAME_XX.add.twee`, in the folder, as for a Twee story:
   `StoryTitle`, `StoryEndings`, `StoryCheckpoints`, `StoryBusy`,
-  `StoryWaiting`, and `StorySpeakers` (below). Its links name waypoints.
-  Its passages replace those made from the strings file.
+  `StoryWaiting`, `StorySpeakers` (below), and `StorySettings`, for
+  `released:`. Its links name waypoints. Its passages replace those made
+  from the strings file.
 
 `waypoints_XX.json` maps each waypoint's name to its entries, played in
 order. The story starts at `Start`.

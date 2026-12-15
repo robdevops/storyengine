@@ -74,6 +74,9 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
   the start of Day 2 and of Day 3: buttons, or `/story restart` and
   `/story rewind <label>` on Signal. Only the latest ending's buttons
   work.
+- **Order:** the list is in order of release, oldest first, where a
+  story's `StorySettings` gives its date, `released: 2019-03-07`
+  ([docs/FORMAT.md](docs/FORMAT.md)); stories with no date come after.
 - **Extra stories:** a story can name other stories that start at one
   of its passages, like a bonus episode: each is listed as a story of
   its own, just after it, started afresh, with its own endings found.
