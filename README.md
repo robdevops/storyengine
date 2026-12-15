@@ -199,7 +199,11 @@ sudo chown -R --reference=/var/lib/private/signalbot /var/lib/private/signalbot/
 ```
 
 The stories are those of the files in its `assets/`, as if copied into
-the folder (docs/FORMAT.md, Game packages). A `StoryData.txt` with no
+the folder (docs/FORMAT.md, Game packages). Much of what an add-on says, its
+busy and waiting lines, speakers, checkpoints, endings and joined
+choices, is derived from the package itself, and an add-on's passages
+replace those; `storyengine check -v stories/mygame` says which, and
+which add-on passages say the same and can go. A release date never is. A `StoryData.txt` with no
 language, where a package has one, is a story of its own, `/story
 mygame`, listed apart. To leave it out, copy the story files you want
 from `assets/` into the folder in place of the package: a `.txt` file

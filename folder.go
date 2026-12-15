@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"cmp"
 	"errors"
 	"fmt"
@@ -41,6 +42,7 @@ type variant struct {
 	twee       string            // its Twee file, "" for waypoints
 	old        string            // a Twee file's id were it in the stories folder itself
 	pkg        map[string][]byte // its files, by path, if they are a package's
+	app        *pkgApp           // its package's code, if it is a package's
 }
 
 // file is the variant's story file: its waypoints or Twee file.
@@ -174,7 +176,15 @@ func scanFiles(dir, name string, names []string, pkg map[string][]byte, addOn fu
 				notes = append(notes, fmt.Sprintf("%s: left out: %s is story %s too", path, filepath.Base(out[i].twee), id))
 				continue
 			}
-			out = append(out, variant{id: id, title: name, twee: path, pkg: pkg, addOn: addOn(stem, id), old: strings.ToLower(stem)})
+			code := "en" // a file in no language takes the English strings
+			if _, ok := langOf(stem); ok {
+				code = strings.ToLower(stem[strings.LastIndexAny(stem, "_.")+1:])
+			}
+			v := variant{id: id, title: name, twee: path, pkg: pkg, addOn: addOn(stem, id), old: strings.ToLower(stem)}
+			if pkg != nil {
+				v.strs = find("strings_" + code + ".xml")
+			}
+			out = append(out, v)
 		}
 	}
 	slices.SortFunc(out, func(a, b variant) int { return strings.Compare(a.id, b.id) })
@@ -238,25 +248,55 @@ func readVariant(v variant) (*story.Story, error) {
 }
 
 // readTwee parses a folder story's Twee file, with its add-on if it
-// has one.
+// has one, and, if it is a package's, the passages derived from it.
 func readTwee(v variant) (*story.Story, error) {
 	f, err := v.open(v.twee)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	if v.addOn == "" {
-		return story.Parse(f, v.title)
+	var add []byte
+	var adds []io.Reader
+	if v.addOn != "" {
+		if add, err = os.ReadFile(v.addOn); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
+		if err == nil {
+			adds = append(adds, bytes.NewReader(add))
+		}
 	}
-	a, err := os.Open(v.addOn)
-	if errors.Is(err, fs.ErrNotExist) {
-		return story.Parse(f, v.title)
+	if v.pkg == nil {
+		return story.Parse(f, v.title, adds...)
 	}
+	src, err := io.ReadAll(io.LimitReader(f, int64(maxEntry)+1)) // read twice: alone, to derive, then layered
+	if err != nil {
+		return nil, err
+	} else if uint64(len(src)) > maxEntry {
+		return nil, fmt.Errorf("it is over the %d MB limit", maxEntry>>20)
+	}
+	base, err := story.Parse(bytes.NewReader(src), v.title)
 	if err != nil {
 		return nil, err
 	}
-	defer a.Close()
-	return story.Parse(f, v.title, a)
+	d, items := derive(v, base)
+	if story.AddOnPassage(add, "StorySpeakers") != nil { // the add-on's speakers replace those derived, and their default
+		d.DefaultSpeaker = ""
+		items = slices.DeleteFunc(items, func(it item) bool { return it.name == "default speaker" })
+	}
+	layer := d.Twee()
+	if sp := story.AddOnPassage(add, "StorySettings"); sp != nil && len(d.Settings()) > 0 {
+		adds = append(adds, strings.NewReader(mergeSettings(sp.Body, d.Settings())))
+	}
+	st, err := story.ParseLayered(bytes.NewReader(src), v.title, strings.NewReader(layer), adds...)
+	if err != nil {
+		return nil, err
+	}
+	note, detail := deriveNotes(items, layer, add)
+	if note != "" {
+		st.Notes = append(st.Notes, note)
+	}
+	st.Derived = detail
+	return st, nil
 }
 
 // errReader is a file that can't be read: each read is its error.
@@ -407,6 +447,11 @@ func report(path string, st *story.Story, err error, each bool, out io.Writer) i
 	}
 	for _, n := range st.Notes {
 		fmt.Fprintf(out, "%s: %s\n", path, n)
+	}
+	if each {
+		for _, n := range st.Derived {
+			fmt.Fprintf(out, "%s: %s\n", path, n)
+		}
 	}
 	for i, x := range st.Extras {
 		fmt.Fprintf(out, "%s: extra story %q, from %q: %d endings\n", path, x.Text, x.Target, len(st.Extra(i).Endings()))

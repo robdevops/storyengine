@@ -120,7 +120,8 @@ type conv struct {
 }
 
 // ParseWaypoints reads a story in the waypoints/categories JSON format.
-// name is its title unless an add-on has a StoryTitle; adds are add-on
+// name is its title unless it has a StoryTitle waypoint, one text entry
+// of a string, or an add-on has a StoryTitle passage; adds are add-on
 // files, as Parse takes, whose StorySpeakers passage names the speakers.
 func ParseWaypoints(waypoints, categories io.Reader, name string, adds ...io.Reader) (*Story, error) {
 	return ParseWaypointsStrings(waypoints, categories, nil, name, adds...)
@@ -149,6 +150,14 @@ func ParseWaypointsStrings(waypoints, categories, strs io.Reader, name string, a
 	var cats []wpCategory
 	if err := json.NewDecoder(noBOM(io.LimitReader(categories, maxJSON))).Decode(&cats); err != nil {
 		return nil, fmt.Errorf("categories: %v", err)
+	}
+	// A StoryTitle waypoint, one text entry of a string, that nothing
+	// leads to is the title.
+	if es := wps["StoryTitle"]; len(es) == 1 && es[0].Type == "text" && !ledTo("StoryTitle", wps, cats) {
+		js := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(es[0].js()), ";"))
+		if t, rest, ok := jsString(js); ok && strings.TrimSpace(rest) == "" && strings.TrimSpace(noControls(t)) != "" {
+			name = strings.TrimSpace(noControls(t))
+		}
 	}
 	c := &conv{names: map[string]string{}, cats: map[string]wpCategory{}, display: map[string]string{},
 		skipped: map[string]int{}, notes: map[string]int{}, personal: map[string]bool{}, wps: wps}
@@ -184,7 +193,7 @@ func ParseWaypointsStrings(waypoints, categories, strs io.Reader, name string, a
 		}
 	}
 	for _, b := range addBytes {
-		if sp := addOnPassage(b, "StorySpeakers"); sp != nil {
+		if sp := AddOnPassage(b, "StorySpeakers"); sp != nil {
 			for line := range strings.SplitSeq(sp.Body, "\n") {
 				if id, nm, ok := strings.Cut(line, ":"); ok && strings.TrimSpace(id) != "" && strings.TrimSpace(nm) != "" {
 					c.display[strings.TrimSpace(id)] = strings.TrimSpace(nm)
@@ -243,6 +252,24 @@ func ParseWaypointsStrings(waypoints, categories, strs io.Reader, name string, a
 	return s, nil
 }
 
+// ledTo reports whether a choice or an entry of a waypoint names
+// waypoint w, which may then be led to.
+func ledTo(w string, wps map[string][]wpEntry, cats []wpCategory) bool {
+	for _, ct := range cats {
+		for _, a := range ct.Actions {
+			if a.Identifier == w {
+				return true
+			}
+		}
+	}
+	for name, es := range wps {
+		if name != w && slices.ContainsFunc(es, func(e wpEntry) bool { return e.name() == w || e.Waypoint == w || e.Target == w }) {
+			return true
+		}
+	}
+	return false
+}
+
 // counts is a line for each kind counted, in order of kind, after what.
 func counts(what string, m map[string]int) []string {
 	var out []string
@@ -291,8 +318,8 @@ func readWaypoints(r io.Reader) ([]string, map[string][]wpEntry, error) {
 	return order, out, nil
 }
 
-// addOnPassage is passage name in add-on b, if it has one.
-func addOnPassage(b []byte, name string) *Passage {
+// AddOnPassage is passage name in add-on b, if it has one.
+func AddOnPassage(b []byte, name string) *Passage {
 	s := &Story{Passages: map[string]*Passage{}}
 	var title *Passage
 	if s.read(bytes.NewReader(b), AddFile, &title) != nil {

@@ -350,10 +350,11 @@ unpacked, with `assets/` in it. Its story files are read from the top of
 - **Add-ons:** in the folder, named after the file,
   `StoryData_en.add.twee`, or after the id, `mygame_en.add.twee`; the
   first wins if both are there. (This goes for a folder of Twee files
-  too.)
+  too.) A Twee story gets passages derived from the package (below),
+  which an add-on's replace.
 - Only story files are read: Twee files with a `::` line, and the
-  waypoints, categories and strings JSON files. Others are left out,
-  without a note.
+  waypoints, categories and strings files, JSON or Android XML; and the
+  APK's code (below). Others are left out, without a note.
 - A folder with story files of its own is read from those, and its
   package left out, with a note. Of two packages, the first with story
   files is read: `assets/`, then `base.apk`, then the others by name.
@@ -364,6 +365,53 @@ unpacked, with `assets/` in it. Its story files are read from the top of
   package's story files 256 MB in all.
 - `storyengine check stories/mygame`, or `stories/mygame/game.zip`,
   says why a package is not read, or can't be.
+
+#### Passages derived from a package
+
+A Twee story read from a package gets the special passages an add-on
+would give it, as far as the package's own files say: its Android
+strings file, `assets/strings_XX.xml` of its language (English for a
+file in none), its code, the APK's `classes*.dex` files, and the story
+itself. Each is found by the shape of what holds it, never by a
+game's names, and a rule that finds nothing, or more than one answer,
+makes nothing:
+
+- **`StoryTitle`:** the story's own, without a build stamp at its end,
+  a last word of six or more digits.
+- **`StoryBusy`, `StoryBusyLong`, `StoryWaiting`:** the text of the one
+  id `story_NAME_is_busy`, `story_NAME_is_busy_long` or
+  `story_NAME_is_waiting_for_you`; or, with one for each speaker, NAME
+  each speaker's name id, an `<<if _speaker>>` with a line for each,
+  that of the speaker the story tags most for any.
+- **`StorySpeakers`:** the tags the code compares, each before passing
+  on the id of a speaker's name, in the strings file, in the method
+  naming the most tags the story has: those it tags, and the one it
+  never tags but with a busy or waiting line, the `default speaker:`.
+- **`StoryCheckpoints`:** in the one method of the code that loads a
+  `dialog_rewind_option_` id and either passes each with a passage's
+  name, or fills one list of passages, labelled `…_2`, `…_3`… by its
+  place; an id it loads alone (`…_1` for a list) labels `Start`.
+- **`StoryEndings`:** each passage whose one way on is a passage with no
+  links whose every line is an end marker, unnamed.
+- **`StoryExtras`:** the one passage the code names that no path from
+  `Start` reaches, nor another so named that it doesn't reach back,
+  titled by the strings file's `…_upsell_button` and offered by its
+  `…_upsell`.
+- **`StorySettings`:** `choices: joined` if the code has a regular
+  expression of two links joined by `|`, and the `default speaker:`
+  above.
+
+They are a layer between the story and its add-on: an add-on's passage
+replaces one derived, and an add-on's `StorySettings` line one of the
+same setting, so an add-on of `released: 2019` alone keeps the rest; an
+add-on's `StorySpeakers` replaces the `default speaker:` derived too.
+`released:` is never derived: a package holds no date. `storyengine
+check` lists what was derived, and `-v` how, and whether the add-on's
+passage, played in its place, is the same: one that is can go. A story
+in a folder of its own files gets none.
+
+A waypoints story's `StoryTitle` waypoint, one text entry of a string
+that nothing leads to, is its title, in a package or a folder.
 
 ## Add-on files
 
@@ -569,7 +617,8 @@ It reports:
 - with joined choices, what follows a passage's first line with a link;
 - a story with no ending;
 - for a folder story, what it skipped, and what it made from its
-  strings file (above).
+  strings file (above), or derived from its game package, with `-v`
+  how, and how it compares with the add-on's.
 
 The bot also checks each story when it starts, and writes how many
 problems it has to its log.

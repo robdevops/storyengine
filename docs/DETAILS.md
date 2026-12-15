@@ -26,7 +26,12 @@ it, its id likewise the folder's name, `_` and the language its file's
 name ends in: `mygame/StoryData_de.txt` is `/story mygame_de`, and a
 file with no language, `mygame/StoryData.txt`, is `/story mygame`. A
 folder with a game package in place of story files (docs/FORMAT.md) has
-the ids the package's story files would have copied into it. A
+the ids the package's story files would have copied into it, and its
+Twee stories the passages derived from it: its code, read only for a
+Twee story and limited apart from its story files (code past the limit
+is left out), is read once for all its languages when the stories are
+read, in time and memory bounded by its size, a damaged file as far as
+it can be, and nothing in it is run. A
 story file in the stories folder itself keeps its id when a folder's
 story would have it too: the folder's story is left out, and
 `storyengine check` of the folder says so. A story's extra stories

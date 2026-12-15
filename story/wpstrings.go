@@ -15,11 +15,12 @@ import (
 // become special passages of the converted story, which an add-on's
 // passage of the same name replaces. See docs/FORMAT.md.
 
-// The ids the engine takes from a strings file.
+// The ids the engine takes from a strings file: those of StoryBusy,
+// StoryBusyLong and StoryWaiting, the speaker's name key the middle.
 var (
-	busyKey     = regexp.MustCompile(`^story_.+_is_busy$`)
-	busyLongKey = regexp.MustCompile(`^story_.+_is_busy_long$`)
-	waitingKey  = regexp.MustCompile(`^story_.+_is_waiting_for_you$`)
+	BusyKey     = regexp.MustCompile(`^story_(.+)_is_busy$`)
+	BusyLongKey = regexp.MustCompile(`^story_(.+)_is_busy_long$`)
+	WaitingKey  = regexp.MustCompile(`^story_(.+)_is_waiting_for_you$`)
 )
 
 // rewindKey is the id of the label of rewind option i, from 1.
@@ -63,9 +64,9 @@ type fromStrings struct {
 // waypoints wps.
 func (c *conv) plan(strs map[string]string, wps map[string][]wpEntry, order []string) {
 	f := &c.strs
-	f.busy = c.singleKey(strs, busyKey, "StoryBusy", "story_*_is_busy")
-	f.busyLong = c.singleKey(strs, busyLongKey, "StoryBusyLong", "story_*_is_busy_long")
-	f.waiting = c.singleKey(strs, waitingKey, "StoryWaiting", "story_*_is_waiting_for_you")
+	f.busy = c.singleKey(strs, BusyKey, "StoryBusy", "story_*_is_busy")
+	f.busyLong = c.singleKey(strs, BusyLongKey, "StoryBusyLong", "story_*_is_busy_long")
+	f.waiting = c.singleKey(strs, WaitingKey, "StoryWaiting", "story_*_is_waiting_for_you")
 	var labels []string
 	for i := 1; ; i++ {
 		v, ok := strs[rewindKey(i)]
@@ -225,7 +226,7 @@ func (c *conv) writeStrings(adds [][]byte) []string {
 	f := c.strs
 	var notes []string
 	replaced := func(name string) bool {
-		return slices.ContainsFunc(adds, func(b []byte) bool { return addOnPassage(b, name) != nil })
+		return slices.ContainsFunc(adds, func(b []byte) bool { return AddOnPassage(b, name) != nil })
 	}
 	made := func(name, what string) {
 		n := "strings: made " + name + what

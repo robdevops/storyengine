@@ -35,7 +35,11 @@ func check(s *Story, each bool) []string {
 		if name == "StoryTitle" {
 			used = "the first one is the title"
 		}
-		out = append(out, fmt.Sprintf("%s: defined more than once; %s", where(s.Passages[name]), used))
+		at := where(s.Passages[name])
+		if s.Passages[name].File != "" { // a later layer's replaces them
+			at = fmt.Sprintf("%q", clip(name))
+		}
+		out = append(out, fmt.Sprintf("%s: defined more than once; %s", at, used))
 	}
 	set, read := map[string]bool{}, map[string]string{} // read: variable → first passage that reads it
 	note := func(vars []string, where string) {

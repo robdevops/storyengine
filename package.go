@@ -47,7 +47,8 @@ func isSplitConfig(name string) bool {
 }
 
 // isStoryAsset reports whether a file of a package's assets/ may be a
-// story's: a Twee file, or a waypoints, categories or strings file.
+// story's: a Twee file, a waypoints, categories or strings file, or an
+// Android strings file, strings_XX.xml.
 func isStoryAsset(name string) bool {
 	lower := strings.ToLower(name)
 	for _, pre := range []string{"waypoints_", "categories_", "strings_"} {
@@ -55,7 +56,14 @@ func isStoryAsset(name string) bool {
 			return true
 		}
 	}
-	return isTwee(name)
+	return strings.HasPrefix(lower, "strings_") && strings.HasSuffix(lower, ".xml") || isTwee(name)
+}
+
+// isDex reports whether a file at the top of an APK is its code,
+// classes.dex, classes2.dex….
+func isDex(name string) bool {
+	lower := strings.ToLower(name)
+	return strings.HasPrefix(lower, "classes") && strings.HasSuffix(lower, ".dex") && !strings.Contains(lower, "/")
 }
 
 // packagesIn is the game packages in a folder, in the order they are
@@ -83,6 +91,7 @@ func packagesIn(dir string, entries []os.DirEntry) []string {
 func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]variant, []string) {
 	dir, byPath := pkg, map[string][]byte{} // an unpacked app's assets/ is read from disk
 	var names []string
+	app := &pkgApp{}
 	if st, err := os.Stat(pkg); err == nil && st.IsDir() {
 		entries, _ := os.ReadDir(pkg)
 		for _, e := range entries {
@@ -90,8 +99,22 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 				names = append(names, e.Name())
 			}
 		}
+		var total uint64 // its code, beside assets/, for a Twee story only
+		if entries, _ = os.ReadDir(filepath.Dir(pkg)); !slices.ContainsFunc(names, isTwee) {
+			entries = nil
+		}
+		for _, e := range entries {
+			if st, err := e.Info(); err == nil && isDex(e.Name()) && st.Mode().IsRegular() && uint64(st.Size()) <= maxEntry {
+				if total += uint64(st.Size()); total > maxNested {
+					break
+				}
+				if b, err := os.ReadFile(filepath.Join(filepath.Dir(pkg), e.Name())); err == nil {
+					app.dex = append(app.dex, b)
+				}
+			}
+		}
 	} else {
-		files, err := readPackage(pkg)
+		files, dexes, err := readPackage(pkg)
 		if err != nil {
 			return nil, []string{fmt.Sprintf("%s: %v", pkg, err)}
 		}
@@ -99,9 +122,12 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 		for n, b := range files {
 			byPath[filepath.Join(dir, n)] = b
 		}
-		names = slices.Sorted(maps.Keys(files))
+		names, app.dex = slices.Sorted(maps.Keys(files)), dexes
 	}
 	vs, notes := scanFiles(dir, name, names, byPath, addOn)
+	for i := range vs {
+		vs[i].app = app
+	}
 	if len(vs) == 0 {
 		notes = append(notes, pkg+": no story files in its assets/")
 	}
@@ -110,29 +136,32 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 
 // readPackage reads, by name, each story file directly in assets/ of the
 // zip at path, or, if it has no assets/, of the APK in it: base.apk, a
-// bundle's splits/base-master.apk, or its only other .apk but a config's.
-func readPackage(path string) (map[string][]byte, error) {
+// bundle's splits/base-master.apk, or its only other .apk but a config's;
+// and, if it has a Twee story, that zip's or APK's code, its classes*.dex
+// files, as many as are within the limits, apart from the story's.
+func readPackage(path string) (map[string][]byte, [][]byte, error) {
 	zr, err := zip.OpenReader(path)
 	if err != nil {
-		return nil, fmt.Errorf("can't be read as a package: %w", err)
+		return nil, nil, fmt.Errorf("can't be read as a package: %w", err)
 	}
 	defer zr.Close()
 	z, in := &zr.Reader, ""
 	if !slices.ContainsFunc(z.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, "assets/") }) {
 		apk := mainAPK(z)
 		if apk == nil {
-			return nil, errors.New("no assets/ in it, and no base.apk or other .apk with one")
+			return nil, nil, errors.New("no assets/ in it, and no base.apk or other .apk with one")
 		}
 		b, err := readEntry(apk, maxNested)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		in = apk.Name + ": "
 		if z, err = zip.NewReader(bytes.NewReader(b), int64(len(b))); err != nil {
-			return nil, fmt.Errorf("%scan't be read as a package: %w", in, err)
+			return nil, nil, fmt.Errorf("%scan't be read as a package: %w", in, err)
 		}
 	}
 	out := map[string][]byte{}
+	var dexes [][]byte
 	var total uint64
 	for _, f := range z.File {
 		name, ok := strings.CutPrefix(f.Name, "assets/")
@@ -140,13 +169,28 @@ func readPackage(path string) (map[string][]byte, error) {
 			continue
 		}
 		if total += f.UncompressedSize64; total > maxNested {
-			return nil, fmt.Errorf("%sits story files are over %d MB in all", in, maxNested>>20)
+			return nil, nil, fmt.Errorf("%sits story files are over %d MB in all", in, maxNested>>20)
 		}
 		if out[name], err = readEntry(f, maxEntry); err != nil {
-			return nil, fmt.Errorf("%s%w", in, err)
+			return nil, nil, fmt.Errorf("%s%w", in, err)
 		}
 	}
-	return out, nil
+	if !slices.ContainsFunc(slices.Collect(maps.Keys(out)), isTwee) {
+		return out, nil, nil
+	}
+	total = 0
+	for _, f := range z.File {
+		if !isDex(f.Name) || f.UncompressedSize64 > maxEntry {
+			continue
+		}
+		if total += f.UncompressedSize64; total > maxNested {
+			break
+		}
+		if b, err := readEntry(f, maxEntry); err == nil { // code that can't be read is left out
+			dexes = append(dexes, b)
+		}
+	}
+	return out, dexes, nil
 }
 
 // mainAPK is the APK in a zip of split APKs with the game's assets:

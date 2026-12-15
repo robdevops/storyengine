@@ -13,7 +13,8 @@
 //
 // "storyengine check [-v] FILE…" checks story files and folder stories
 // and exits, for authors; -v lists each passage no path reaches, not
-// only each block of them.
+// only each block of them, and how each passage derived from a game
+// package was found.
 //
 // Every setting is a STORY_ variable, which signalbot passes to an addon
 // server called story; see README.md.
