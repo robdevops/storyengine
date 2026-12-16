@@ -112,7 +112,12 @@ func gardenDex() string {
 
 // gardenPackage is the game's package: a zip of split APKs.
 func gardenPackage(t *testing.T) string {
-	apk := zipOf(t, map[string]string{"classes.dex": gardenDex(), "assets/StoryData_en.txt": gardenGame, "assets/strings_en.xml": gardenStrings})
+	return gardenPackageOf(t, gardenGame)
+}
+
+// gardenPackageOf is the game's package with story game.
+func gardenPackageOf(t *testing.T, game string) string {
+	apk := zipOf(t, map[string]string{"classes.dex": gardenDex(), "assets/StoryData_en.txt": game, "assets/strings_en.xml": gardenStrings})
 	return zipOf(t, map[string]string{"base.apk": apk, "config.en.apk": zipOf(t, map[string]string{"res/values/x.xml": "x"})})
 }
 
@@ -200,6 +205,44 @@ func TestDerive(t *testing.T) {
 	writeFiles(t, plain, map[string]string{"StoryData_en.txt": gardenGame})
 	if st := readOnly(t, plain); st.Title != "ALICE At The Gate" || st.Speakers != nil || st.Busy != nil {
 		t.Errorf("a folder of its own's story: title %q, speakers %q", st.Title, st.Speakers)
+	}
+}
+
+// TestDeriveEndingsExtra: a passage before an end marker's that no play
+// reaches, from Start or from a passage the code names, is no ending; an
+// extra story is titled by a StoryTitle the story defines again among
+// its own passages, without its build stamp, in title case; and check
+// takes an add-on that also lists, unnamed, a passage with no link as
+// the same, as it ends the story listed or not, but not one whose links
+// are all in branches.
+func TestDeriveEndingsExtra(t *testing.T) {
+	game := strings.Replace(gardenGame, ":: Wake\n", ":: StoryTitle\nBOB'S DREAM OF THE SEA 240101\n\n:: Wake\n", 1) +
+		"\n:: Letter\nNo one reads this.\n[[Over]]\n\n:: Note\n<<if $met is 1>>[[Hill]]<<endif>>\n"
+	dir := filepath.Join(t.TempDir(), "garden")
+	writeFiles(t, dir, map[string]string{"game.zip": gardenPackageOf(t, game)})
+	st := readOnly(t, dir)
+	var ends []string
+	for _, e := range st.Ends {
+		ends = append(ends, e.Target)
+	}
+	if !slices.Equal(ends, []string{"Hill", "Wood", "Wake"}) {
+		t.Errorf("endings %q", ends)
+	}
+	if st.Title != "Alice at the Gate" || len(st.Extras) != 1 || st.Extras[0].Link != (story.Link{Text: "Bob's Dream of the Sea", Target: "Dream", Reply: "Bob dreams too."}) {
+		t.Errorf("title %q, extras %+v", st.Title, st.Extras)
+	}
+	for add, want := range map[string]string{
+		"[[Wake]]\n[[Hill]]\n[[Over]]\n[[Wood]]\n":         "is the same",
+		"[[Hill]]\n[[Wood]]\n[[Wake]]\n[[Note]]\n":         "differs",
+		"[[Hill]]\n[[Wood]]\n[[Wake]]\n[[The sea|Over]]\n": "differs",
+	} {
+		writeFiles(t, dir, map[string]string{"StoryData_en.add.twee": ":: StoryEndings\n" + add})
+		var out bytes.Buffer
+		vs, notes := packageVariants(dir)
+		checkVariants(dir, vs, notes, true, &out)
+		if line := "derived StoryEndings: 3, each the passage before an end marker's that a play reaches; the add-on's, played, " + want; !strings.Contains(out.String(), line) {
+			t.Errorf("add-on %q: check -v lacks %q:\n%s", add, line, out.String())
+		}
 	}
 }
 

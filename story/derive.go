@@ -651,3 +651,24 @@ func SamePassage(name, a, b string) bool {
 	}
 	return slices.Equal(norm(a), norm(b))
 }
+
+// SameEndings reports whether StoryEndings bodies a and b mean the same
+// for s, as SamePassage says, but for an entry with no name whose
+// passage has no link, which ends the story listed or not, and one
+// whose passage s lacks, which play ignores: both are set aside.
+func (s *Story) SameEndings(a, b string) bool {
+	kept := func(body string) []string {
+		var out []string
+		for _, l := range scanLinks(body) {
+			p := s.Passages[l.Target]
+			name, reply := strings.TrimSpace(l.Text), strings.TrimSpace(l.Reply)
+			if p == nil || (name == "" || name == l.Target) && reply == "" && s.cont[l.Target] == "" && s.ends(p.Body) {
+				continue
+			}
+			out = append(out, name+"|"+l.Target+"^"+reply)
+		}
+		slices.Sort(out)
+		return out
+	}
+	return slices.Equal(kept(a), kept(b))
+}

@@ -76,9 +76,6 @@ func derive(v variant, st *story.Story) (story.Derived, []item) {
 	d.BusyLong = said(strs, story.BusyLongKey, names, ids, choices, "StoryBusyLong", add)
 	d.Waiting = said(strs, story.WaitingKey, names, ids, choices, "StoryWaiting", add)
 	checkpoints(app, strs, st, &d, add)
-	if d.Endings = st.MarkedEndings(); len(d.Endings) > 0 {
-		add("StoryEndings", true, "%d, each the passage before an end marker's", len(d.Endings))
-	}
 	reach := st.Reachable()
 	var extra []string // the passages no path reaches the code names, but from another of them
 	for _, c := range app.consts {
@@ -86,11 +83,16 @@ func derive(v variant, st *story.Story) (story.Derived, []item) {
 			extra = append(extra, c)
 		}
 	}
+	played := maps.Clone(reach) // the passages a play reaches: from Start, or from a passage the code names
 	from := map[string]map[string]bool{}
 	for _, c := range extra {
 		s := *st
 		s.Start = c
 		from[c] = s.Reachable()
+		maps.Copy(played, from[c])
+	}
+	if d.Endings = slices.DeleteFunc(st.MarkedEndings(), func(n string) bool { return !played[n] }); len(d.Endings) > 0 {
+		add("StoryEndings", true, "%d, each the passage before an end marker's that a play reaches", len(d.Endings))
 	}
 	extra = slices.DeleteFunc(extra, func(x string) bool { // one another reaches, but not it them
 		return slices.ContainsFunc(extra, func(c string) bool { return c != x && from[c][x] && !from[x][c] })
@@ -98,12 +100,42 @@ func derive(v variant, st *story.Story) (story.Derived, []item) {
 	title, offer := story.Keyed(strs, upsellButton), story.Keyed(strs, upsell)
 	switch {
 	case len(extra) == 1 && len(title) == 1 && len(offer) == 1 && strs[title[0]] != "":
-		d.Extras = []story.Link{{Text: strs[title[0]], Target: extra[0], Reply: strs[offer[0]]}}
-		add("StoryExtras", true, "the one passage no path reaches the code names, offered as %s says", filepath.Base(v.strs))
+		name, how := strs[title[0]], "titled and offered as "+filepath.Base(v.strs)+" says"
+		if t := extraTitle(st, reach, from[extra[0]]); t != "" {
+			name, how = t, "titled by the story's later StoryTitle, offered as "+filepath.Base(v.strs)+" says"
+		}
+		d.Extras = []story.Link{{Text: name, Target: extra[0], Reply: strs[offer[0]]}}
+		add("StoryExtras", true, "the one passage no path reaches the code names, %s", how)
 	case len(extra) > 1:
 		add("StoryExtras", false, "the code names %d passages no path reaches", len(extra))
 	}
 	return d, items
+}
+
+// extraTitle is the title of the extra story whose passages are from,
+// those of them reach doesn't have: st's later StoryTitle, without a
+// build stamp, in title case, where the story defines StoryTitle again
+// within those passages, in the file's order; "" if not.
+func extraTitle(st *story.Story, reach, from map[string]bool) string {
+	t := st.Passages["StoryTitle"] // the later definition
+	if t == nil || !slices.Contains(st.Twice, "StoryTitle") {
+		return ""
+	}
+	first, last := -1, -1
+	for n := range from {
+		if p := st.Passages[n]; p != nil && !reach[n] && p.File == t.File {
+			if first < 0 || p.Line < first {
+				first = p.Line
+			}
+			last = max(last, p.Line)
+		}
+	}
+	raw, _, _ := strings.Cut(strings.TrimSpace(t.Body), "\n")
+	if first < 0 || t.Line < first || t.Line > last || strings.TrimSpace(raw) == "" {
+		return ""
+	}
+	u, _ := story.Unstamped(raw)
+	return story.TitleCase(u)
 }
 
 // The ids of an extra story's button and the line offering it.
@@ -384,8 +416,9 @@ func mergeSettings(body string, derived []string) string {
 
 // deriveNotes is the note check prints of what derive made, items, as
 // layer, and a line for each item, for check -v, with how it compares
-// with the add-on, add, whose passages are played over them.
-func deriveNotes(items []item, layer string, add []byte) (string, []string) {
+// with the add-on, add, whose passages are played over them, in st, the
+// story as played.
+func deriveNotes(items []item, layer string, add []byte, st *story.Story) (string, []string) {
 	var made, settings, replaced, detail []string
 	for _, it := range items {
 		if !it.made {
@@ -407,7 +440,7 @@ func deriveNotes(items []item, layer string, add []byte) (string, []string) {
 		case !ok:
 			detail = append(detail, fmt.Sprintf("derived %s: %s; the add-on has none", it.name, it.how))
 			continue
-		case story.SamePassage(kind, mine, theirs):
+		case kind == "StoryEndings" && st.SameEndings(mine, theirs), kind != "StoryEndings" && story.SamePassage(kind, mine, theirs):
 			detail = append(detail, fmt.Sprintf("derived %s: %s; the add-on's, played, is the same", it.name, it.how))
 		default:
 			detail = append(detail, fmt.Sprintf("derived %s: %s; the add-on's, played, differs", it.name, it.how))

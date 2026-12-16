@@ -633,11 +633,15 @@ makes nothing:
   posted as a picture, with the line's text, the marker left out. A line's
   own `<<img NAME>>` (Text, above) shows a picture too.
 - **`StoryEndings`:** each passage whose one way on is a passage with no
-  links whose every line is an end marker, unnamed.
+  links whose every line is an end marker, unnamed, that a path reaches
+  from `Start` or from a passage the code names that no path from
+  `Start` reaches.
 - **`StoryExtras`:** the one passage the code names that no path from
   `Start` reaches, nor another so named that it doesn't reach back,
-  titled by the strings file's `…_upsell_button` and offered by its
-  `…_upsell`.
+  offered by the strings file's `…_upsell`, and titled by its
+  `…_upsell_button`, unless the story defines `StoryTitle` again
+  among the passages only that passage reaches, in the file's order:
+  then by that later title, without a build stamp, in title case.
 - **`StorySettings`:** `choices: joined` if the code has a regular
   expression of two links joined by `|`, and the `default speaker:`
   above.
@@ -649,7 +653,9 @@ add-on's `StorySpeakers` replaces the `default speaker:` derived too.
 `released:` and `category:` are never derived: a package holds no date
 or heading. `storyengine
 check` lists what was derived, and `-v` how, and whether the add-on's
-passage, played in its place, is the same: one that is can go. A story
+passage, played in its place, is the same: one that is can go. An
+add-on's `StoryEndings` that also lists, unnamed, a passage with no
+links is the same, as that passage ends the story listed or not. A story
 in a folder of its own files gets none.
 
 A story's map, where its app has one, comes from the package's code

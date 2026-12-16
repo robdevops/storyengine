@@ -412,7 +412,7 @@ func readTwee(v variant) (*story.Story, error) {
 	if err != nil {
 		return nil, err
 	}
-	note, detail := deriveNotes(items, layer, add)
+	note, detail := deriveNotes(items, layer, add, st)
 	made, more := codeRules(v, st)
 	switch {
 	case len(made) > 0 && note != "":
