@@ -72,7 +72,9 @@ waits carry on across reloads.
   the action's full text. Tap a past reply to go back and choose again.
 - Text input asks for an answer and hands it to the engine.
 - An ending shows the ending text with buttons to rewind to each chapter
-  reached, or restart.
+  reached, or restart. A chapter is labelled by the strings file's value
+  keyed by its own name, where there is one (as some apps look it up),
+  else by `dialog_rewind_option_N` for its place in the list.
 - The menu (gear) has speed (the engine's speeds; faster speeds also
   bring forward messages already on their way), rewind, language, music
   and sound (and, for a story with no app's settings, notifications),
@@ -166,7 +168,8 @@ tracks (in an `.apk` they are in `res/raw/`):
   has a single table of tracks (keys and the tracks they play, read as
   for a Twee game's app): a `music_start` value plays the track its key
   names (compared lower case, `-` read as `_`), and a value that is not
-  a key leaves the music as it was.
+  a key leaves the music as it was. Where the table has a key named
+  `default`, its track is the default track, as in the app.
 
 ## Twee games
 
@@ -1009,7 +1012,14 @@ app's own code that goes with it:
 - **The story screen** is the layout whose list (a `RecyclerView`, or a
   `ListView` without `stackFromBottom`) has, before it, a view with a
   background, no taller than the list's top margin (its own or that of
-  a box it is in). That view is the header; a view of the screen that
+  a box it is in). That view is the header. Failing that, a view of
+  `wrap_content` height counts by its background picture's height, as
+  Android measures it: alone, or as the first of a column whose other
+  views (a shadow, say) lie over the list's top; the whole column is
+  then the header. In such a header a picture of `wrap_content` size has
+  its own size, a box is at least as tall as its background picture,
+  and a `RelativeLayout` centres a view without its margins on that
+  axis, and not on an axis where it is aligned to an edge; a view of the screen that
   fills it, is invisible and holds only pictures is the layer behind
   the list. Both are drawn from their layouts (`RelativeLayout` rules,
   `LinearLayout` rows and weights, text views, image buttons with their
@@ -1059,6 +1069,52 @@ app's own code that goes with it:
   the app's own dialogs (see *Rows that open the app's windows*). A null reference counts as zero in the code's
   tests, as on the device. A view the code shows again keeps its own
   layout (a row of views stays a row).
+- **A binder that does everything itself.** Some adapters call no
+  methods of their own for a line's text and colour: their binder
+  tests which holder a row has and sets each view itself (colours,
+  backgrounds, pictures, padding, gravity, visibility, text). Then the
+  binder itself is run for every row:
+  - the holders are the classes the binder tests for, each one's views
+    found by id as its view binder class (`Holder$$ViewBinder`) stores
+    them in its fields; the node is the class the binder casts the
+    list's items to; the engine object is the class of the app's own
+    whose instance, got by its static method given a `Context`, the
+    binder calls;
+  - for a row, the adapter's `onCreateViewHolder` is run for the row's
+    view type: its `inflate` makes views from the layouts it names
+    (drawn as Android lays them out: rows and columns, frames stacking
+    their views, a picture of `wrap_content` size at its own size and
+    not shrunk, the text taking what is left, `<shape>` pictures read
+    as for the second kind), and the holder's view binding fills its
+    fields; then `onBindViewHolder` is run on it for the row's place.
+    What it sets on the views is the row: `setTextColor` (also of
+    `Color.rgb`), `setBackground` of a resource's drawable (a 9-patch
+    giving the view its padding, as on Android), `setImageDrawable`,
+    `setPadding` (in device pixels, at 3.5 to a dp), `setGravity`,
+    `setVisibility` and `setText`;
+  - a map the engine object fills with what its bridge returns, given
+    nothing, is filled by running that code when first read; the
+    bridge's JavaScript text calling the engine (`engine.f()`) is
+    answered by the player's engine, its objects and arrays read as
+    they are; the engine object's game-over state is the player's (its
+    getter the binder calls that only reads the boolean field that a
+    setter of its own, also called by the binder, writes);
+  - the rows the list leaves out: as the screen's test of a node, or,
+    where the screen has no such method, the node types the method
+    building the list tests (its node's int getter equal to a constant,
+    or zero) to go back to its loop without adding the node; a node of
+    a type it tests before the node's time is passed over when the
+    typing row looks for the next node due;
+  - the player's rules answer taps: a choice's buttons, in the layout's
+    order, are its actions; a choice made the binder gives a click
+    listener goes back to it once the story has reached an ending; a
+    visible text field asks for the typed answer in the row (Enter
+    sends it; an empty one shows, in a toast, the strings file's value
+    of the key the app's key listener looks up for its toast), in place
+    of the player's own; the ending's button opens the ending;
+  - the app's settings and other dialogs are read with their `<shape>`
+    pictures too (a layer list's item drawn inline included);
+  - when the code can't run for a row, the player's own row is drawn.
 
 ## Scene-engine games
 

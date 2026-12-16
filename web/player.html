@@ -5501,6 +5501,7 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
   // images used, by package and path: kept as skin~N files
   const imgs = [], images = [], imgIdx = new Map();
   let shapes = false; // <shape> drawables are read for a look of the second kind only (see below)
+  let inlineItems = false; // a layer list's item drawn inline: read for the dialogs of a look whose rows a binder draws
   async function image(pkg, path, dens) {
     const k = pkg + "\n" + path;
     if (imgIdx.has(k)) return imgIdx.get(k);
@@ -5824,16 +5825,27 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
      little more). The header is drawn as its layout has it (hdrTree); a view covering the screen before
      the list's boxes that the layout keeps hidden, holding pictures, is an overlay the code may show. */
   let hdrNode = null, overNode = null;
-  const headerOf = (x, l) => {
+  // (a box of wrap_content height with a background picture is as tall as the picture, as on Android)
+  const bgHeight = async (v) => { const p = picOf(await drawable(v.a[A.background])); return p != null ? imgs[p].h : 0; };
+  const headerOf = async (x, l) => {
     const par = new Map();
     each(x, (n) => { for (const k of n.kids) par.set(k, n); });
     const topM = marginOf(l)[1] || 0;
-    for (let node = l; par.has(node); node = par.get(node)) {
-      const p = par.get(node);
-      for (const s of p.kids.slice(0, p.kids.indexOf(node))) {
-        for (let v = s, k = 0; v && k < 4; v = v.kids.length === 1 ? v.kids[0] : null, k++) {
-          const h = size(v, A.layout_height);
-          if (v.a[A.background] && h > 0 && h <= topM + 8 && !(int(v.a[A.visibility]) > 0)) return v;
+    for (const wrap of [false, true]) {
+      for (let node = l; par.has(node); node = par.get(node)) {
+        const p = par.get(node);
+        for (const s of p.kids.slice(0, p.kids.indexOf(node))) {
+          for (let v = s, k = 0; v && k < 4; v = v.kids.length === 1 ? v.kids[0] : null, k++) {
+            if (int(v.a[A.visibility]) > 0) break;
+            const h = size(v, A.layout_height);
+            if (!wrap) { if (v.a[A.background] && h > 0 && h <= topM + 8) return v; continue; }
+            // (else: a box of wrap_content height measured by its background picture, alone or the first of a
+            // column whose other views lie over the list's top, as on Android: the whole column is the header)
+            const first = is(v, "LinearLayout") && int(v.a[A.orientation]) === 1 && v.kids.length > 1 && !v.a[A.background] ? v.kids[0] : v;
+            if (dim(v.a[A.layout_height]) !== -2 || (first !== v && dim(first.a[A.layout_height]) !== -2) || !first.a[A.background] || int(first.a[A.visibility]) > 0) continue;
+            const bh = await bgHeight(first);
+            if (bh > 0 && bh <= topM + 8) return v;
+          }
         }
       }
     }
@@ -5845,7 +5857,7 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
       if (!x) continue;
       const found = [];
       each(x, (n) => { if ((is(n, "RecyclerView") || is(n, "ListView")) && full(n)) found.push(n); });
-      for (const l of found) { const h = headerOf(x, l); if (h) { list = l; screen = x; screenId = id >>> 0; hdrNode = h; break; } }
+      for (const l of found) { const h = await headerOf(x, l); if (h) { list = l; screen = x; screenId = id >>> 0; hdrNode = h; break; } }
       if (list) {
         const par = new Map();
         each(x, (n) => { for (const k of n.kids) par.set(k, n); });
@@ -6664,7 +6676,11 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
           }
           if (sel.length) r = { sel };
         } else if (x && (x.tag === "bitmap" || x.tag === "nine-patch") && x.a[A.src]) r = await dres(x.a[A.src], depth);
-        else if (x && x.tag === "layer-list" && x.kids.length) { const it = x.kids[x.kids.length - 1]; r = it.a[A.drawable] ? await dres(it.a[A.drawable], depth) : null; }
+        else if (x && x.tag === "layer-list" && x.kids.length) {
+          const it = x.kids[x.kids.length - 1];
+          r = it.a[A.drawable] ? await dres(it.a[A.drawable], depth) : null;
+          if (!r && inlineItems && it.kids[0]) { const d = await drawableXml(it.kids[0], depth), p = picOf(d); r = p != null ? { img: { "": p } } : d && d.colour ? { c: d.colour } : null; } // (an item drawn inline: read with the look's shapes)
+        }
         else if (x && x.tag === "color" && x.a[A.color]) { const c = await colour(x.a[A.color]); if (c) r = { c }; }
         else if (x) { const d = await drawableXml(x, depth); const p = picOf(d); if (p != null) r = { img: { "": p } }; else if (d && d.colour) r = { c: d.colour }; }
       }
@@ -6836,13 +6852,45 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
       if (!colourMk && ret === "I" && p.length === 1 && own(p[0])) { colourMk = o.ref.name + o.ref.proto; node = p[0]; }
       else if (!textMk && ret === "Ljava/lang/String;" && p.length === 2 && own(p[0]) && own(p[1])) { textMk = o.ref.name + o.ref.proto; cell = p[0]; if (!node) node = p[1]; }
     }
-    if (!textMk || !node) return null;
+    // (else, an adapter whose binder does everything itself: its holders by their instance tests, each one's
+    // views by id as its view binder class (Holder$$ViewBinder) stores them, the node the class it casts the
+    // list's items to; the binder is run on each row's own views, see hudBindRow)
+    let rowBind = null;
+    if (!textMk) {
+      const holders = [...new Set(bind.list.filter((o) => o.op === 0x20 && typeof o.ref === "string" && o.ref.startsWith(ad.slice(0, -1) + "$")).map((o) => o.ref))];
+      const casts = bind.list.filter((o, k) => o.op === 0x1f && own(o.ref) && !holders.includes(o.ref) && bind.list.slice(Math.max(0, k - 3), k).some((x) => x.r && x.ref.name === "get" && /List;$/.test(x.ref.cls)));
+      node = casts.length ? casts[0].ref : null;
+      const views = {};
+      for (const h of holders) {
+        const vb = h.slice(0, -1) + "$$ViewBinder;", f = {};
+        for (const mk of mks(vb)) {
+          if (!mk.startsWith("bind(")) continue;
+          // (each id loaded into a register; a call given one, its result that view; the view stored in a field)
+          const kr = {}, vr = {};
+          let last = null;
+          for (const o of (decode(vb, mk) || { list: [] }).list) {
+            if (o.op >= 0x12 && o.op <= 0x15) { kr[o.a] = (o.l >>> 24) === 0x7f ? o.l >>> 0 : null; delete vr[o.a]; }
+            else if (o.r) { const r = o.r.find((x) => kr[x] != null); last = r != null ? kr[r] : null; }
+            else if (o.op === 0x0c) { vr[o.a] = last; delete kr[o.a]; last = null; }
+            else if (o.op === 0x5b && vr[o.a] != null && o.ref.startsWith(h + ".")) f[o.ref.slice(o.ref.lastIndexOf(".") + 1)] = vr[o.a];
+            else if (o.op === 0x1a || o.op === 0x1b) { delete kr[o.a]; delete vr[o.a]; }
+          }
+        }
+        if (Object.keys(f).length) views[h] = f;
+      }
+      const create = mks(ad).find((k) => k.startsWith("onCreateViewHolder(")), cd = create && decode(ad, create), lays = [];
+      // (the layouts it inflates: each a constant in the register the call is given, on any of its paths)
+      if (cd) { const kr = {}; for (const o of cd.list) { if (o.op >= 0x12 && o.op <= 0x15 && (o.l >>> 24) === 0x7f) kr[o.a] = o.l >>> 0; else if (o.r && o.ref.name === "inflate") { const id = o.r.map((x) => kr[x]).find((x) => x != null); if (id != null && !lays.includes(id)) lays.push(id); } } }
+      if (!node || !Object.keys(views).length || !lays.length) return null;
+      rowBind = { views, lays };
+    }
+    if (!(textMk || rowBind) || !node) return null;
     let textField = null, capsField = null;
     bind.list.forEach((o, k) => {
       if (!textField && o.op === 0x54 && o.ref.startsWith(cell + ".") && /:Landroid\/widget\/TextView;$/.test(o.ref)) textField = o.ref.slice(o.ref.lastIndexOf(".") + 1);
       if (!capsField && o.op === 0x55 && o.ref.startsWith(node + ".") && bind.list.slice(k + 1, k + 5).some((x) => x.r && x.ref.name === "toUpperCase")) capsField = o.ref.slice(o.ref.lastIndexOf(".") + 1);
     });
-    if (!textField) return null;
+    if (!textField && !rowBind) return null;
     // each holder's part of the binder (from its cast to the holder): whether it colours its text by the colour method,
     // and whether a flagged node's buttons take that colour and capitals
     const secs = {};
@@ -6880,6 +6928,12 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
       }
     }
     if (!H.maker) return null;
+    // (a binder that does everything itself: the engine object is the class of the app's own whose instance,
+    // got by its static method given a Context, the binder calls)
+    if (rowBind && !H.mgr) {
+      const g = bind.list.find((o) => (o.op === 0x71 || o.op === 0x77) && own(o.ref.cls) && /^\(Landroid\/content\/Context;\)/.test(o.ref.proto) && o.ref.proto.endsWith(")" + o.ref.cls));
+      if (g) H.mgr = g.ref.cls;
+    }
     const mgr = H.mgr || (H.nodes && H.nodes[0]) || null;
     if (mgr) {
       H.mgr = mgr;
@@ -6891,6 +6945,18 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
           const rd = d.list.find((o) => o.op === 0x55 && o.ref.startsWith(mgr + ".")), wr = rd && d.list.find((o) => o.op === 0x5c && o.ref === rd.ref);
           if (wr) H.rewind = [mgr, mk];
         }
+        // a map the code fills with what a call of its own returns, given nothing (its bridge's map of the
+        // engine's, say): run when the field is first read (hudField), by the class the engine object makes
+        // that has that method
+        if (rowBind) d.list.forEach((o, k) => {
+          if (!o.r || !/^\(\)Ljava\/util\/(Hash)?Map;$/.test(o.ref.proto) || !(own(o.ref.cls) || idx.has(o.ref.cls))) return;
+          const mr = d.list[k + 1], put = mr && mr.op === 0x0c && d.list.slice(k + 2, k + 5).find((x) => x.op === 0x5b && x.a === mr.a && x.ref.startsWith(mgr + "."));
+          if (!put || (H.fetch && H.fetch[put.ref])) return;
+          const fk = o.ref.name + o.ref.proto, made = new Set();
+          for (const k2 of mks(mgr)) for (const x of (decode(mgr, k2) || { list: [] }).list) if (x.op === 0x22) made.add(x.ref);
+          const cs = [...idx.keys()].filter((c) => own(c) && mks(c).includes(fk)), c = (own(o.ref.cls) && mks(o.ref.cls).includes(fk) ? o.ref.cls : null) || cs.find((x) => made.has(x)) || (cs.length === 1 ? cs[0] : null);
+          if (c) (H.fetch = H.fetch || {})[put.ref] = [c, fk];
+        });
         // a map filled with Gson from its argument: what the code passes it, an asset named by a constant
         if (/^\w+\(Ljava\/lang\/String;\)V$/.test(mk) && d.list.some((o) => o.r && o.ref.name === "fromJson")) {
           const at = d.list.findIndex((o) => o.r && o.ref.name === "fromJson"), put = d.list.slice(at).find((o) => o.op === 0x5b && o.ref.startsWith(mgr + "."));
@@ -6913,6 +6979,17 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
         }
       }
     }
+    // (a binder that does everything itself: the engine object's game-over state is the boolean field a setter
+    // of its own that the binder calls writes; the getter the binder calls that only reads that field is
+    // answered by the player, see hudInvoke)
+    if (rowBind && H.mgr) {
+      const fields = new Set(), calls = new Set();
+      for (const o of bind.list) if (o.r && o.ref.cls === H.mgr) {
+        calls.add(o.ref.name + o.ref.proto);
+        if (o.ref.proto === "(Z)V") for (const x of (decode(H.mgr, o.ref.name + o.ref.proto) || { list: [] }).list) if (x.op === 0x5c && x.ref.startsWith(H.mgr + ".")) fields.add(x.ref);
+      }
+      H.ended = [...calls].find((k) => { if (!/^\w+\(\)Z$/.test(k)) return false; const L = (decode(H.mgr, k) || { list: [] }).list; return L.length === 2 && L[0].op === 0x55 && fields.has(L[0].ref) && L[1].op === 0x0f; }) || null;
+    }
     // the activity's methods taking a message (an object of a class of the app's own): by that class
     const topics = new Set();
     for (const mk of mks(act)) {
@@ -6925,6 +7002,37 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
     }
     // the activity's test of a node (a row it leaves out)
     H.ignore = mks(act).find((k) => k.endsWith("(" + node + ")Z")) || null;
+    // failing that, the test written in the activity's method that builds the list: the node types it
+    // leaves out, read from the node's int getter whose value it tests (equal to a constant, or zero) to
+    // jump back to the loop, past the add of that node to the list
+    if (!H.ignore) for (const mk of mks(act)) {
+      const d = decode(act, mk), L = (d && d.list) || [];
+      const at = new Map(L.map((o, k) => [o.at, k]));
+      for (let k = 0; k < L.length && !H.skip; k++) {
+        const o = L[k], g = L[k + 1];
+        if (!(o.r && o.ref.name === "add" && o.ref.proto === "(Ljava/lang/Object;)Z" && /^Ljava\/util\/(Array)?List;$/.test(o.ref.cls) && g && g.op >= 0x28 && g.op <= 0x2a)) continue;
+        const item = o.r[1], loop = g.t, types = new Set(), pre = new Set();
+        // (the node's time, a long its code reads, is tested after some of these: a node of a type tested
+        // before it is passed over even when it is not yet due, see hudDue)
+        const timed = L.findIndex((c, j) => j < k && c.r && c.ref.cls === node && c.ref.proto === "()J" && c.r[0] === item);
+        let getter = null;
+        for (let j = 0; j < k; j++) {
+          const c = L[j], mv = L[j + 1];
+          if (!(c.r && c.ref.cls === node && /^\(\)I$/.test(c.ref.proto) && c.r[0] === item && mv && mv.op === 0x0a)) continue;
+          const mk2 = c.ref.name + c.ref.proto;
+          if (getter && getter !== mk2) continue;
+          const reg = mv.a, nx = L[j + 2], cmp = L[j + 3];
+          let x = null;
+          if (nx && nx.op === 0x38 && nx.a === reg && nx.t === loop) x = 0; // (if-eqz)
+          else if (nx && nx.op >= 0x12 && nx.op <= 0x14 && cmp && cmp.op === 0x32 && cmp.t === loop && [cmp.a, cmp.b].includes(reg) && [cmp.a, cmp.b].includes(nx.a)) x = nx.l; // (a constant, if-eq)
+          if (x === null) continue;
+          types.add(x); getter = mk2;
+          if (timed >= 0 && j < timed) pre.add(x);
+        }
+        if (getter && types.size && at.has(loop)) H.skip = { mk: getter, types: [...types], pre: [...pre] };
+      }
+      if (H.skip) break;
+    }
     // the code kept, from these entry points
     const code = {}, sup = {}, queue = [];
     const family = new Set([outer(act), outer(ad), outer(node), ...[...topics].map(outer)]);
@@ -6944,6 +7052,7 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
     for (const k of ["onResume()V", H.ignore, ...Object.values(H.handlers)]) if (k) want(act, k);
     if (H.maker) want(...H.maker);
     for (const x of [H.state, H.nodes, H.rewind]) if (x) want(...x);
+    for (const f of Object.values(H.fetch || {})) { family.add(outer(f[0])); want(...f); }
     let n = 0;
     while (queue.length && n++ < 4000) {
       const [cls, mk] = queue.shift(), d = decode(cls, mk);
@@ -6980,6 +7089,25 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
     }
     // the header and the overlay, as trees of views
     H.header = await hdrTree(styled(hdrNode));
+    if (rowBind) { // (with their <shape> pictures, as for the second kind)
+      H.rows = { views: rowBind.views, lays: {} };
+      // the message an empty typed answer shows: in the class of the key listener the binder gives a view, a
+      // constant looked up (by a call returning a string) and shown in a toast; read from the strings file
+      const lr = bind.list.find((o) => o.r && o.ref.name === "setOnKeyListener" && o.r.length === 2);
+      const made = lr && [...bind.list.slice(0, bind.list.indexOf(lr))].reverse().find((o) => o.op === 0x22 && o.a === lr.r[1]);
+      if (made && own(made.ref)) for (const mk of mks(made.ref)) {
+        const L = (decode(made.ref, mk) || { list: [] }).list;
+        L.forEach((o, k) => {
+          if (H.rows.empty || !(o.op === 0x1a || o.op === 0x1b)) return;
+          const c = L.slice(k + 1, k + 4).find((x) => x.r && x.r.includes(o.a) && /\)Ljava\/lang\/String;$/.test(x.ref.proto)), mv = c && L[L.indexOf(c) + 1];
+          const t = mv && mv.op === 0x0c && L.slice(L.indexOf(mv) + 1, L.indexOf(mv) + 4).find((x) => x.r && x.r.includes(mv.a) && /Toast;$/.test(x.ref.cls));
+          if (t) H.rows.empty = o.ref;
+        });
+      }
+      const keep = shapes;
+      shapes = true;
+      try { for (const id of rowBind.lays) { const x = await layout(id); if (x) H.rows.lays[id] = await rowTree(styled(x)); } } finally { shapes = keep; }
+    }
     if (overNode) H.over = await hdrTree(styled(overNode));
     if (screen.a[A.background]) {
       const d = await drawable(screen.a[A.background]), p = picOf(d);
@@ -7020,6 +7148,39 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
     if (n.kids.length) { v.kids = []; for (const k of n.kids) v.kids.push(await hdrTree(k)); }
     return v;
   }
+  // a row's layout, for a binder that does everything itself: as hdrTree, with buttons ("btn", their pictures
+  // {up, down}), text fields ("edit"), a text's size, colour, capitals and font padding, and no text (the
+  // binder sets it); padding left null where the layout leaves it to the background's 9-patch
+  async function rowTree(n) {
+    const t = is(n, "ImageButton") ? "button" : is(n, "ImageView") ? "image" : is(n, "EditText") ? "edit" : is(n, "Button") ? "btn" : is(n, "TextView") ? "text"
+      : is(n, "LinearLayout") ? "linear" : is(n, "RelativeLayout") ? "rel" : n.kids.length ? "frame" : "view";
+    const v = { t };
+    if (idOf(n) != null) v.id = idOf(n);
+    v.w = n.a[A.layout_width] ? dim(n.a[A.layout_width]) : -2;
+    v.h = n.a[A.layout_height] ? dim(n.a[A.layout_height]) : -2;
+    for (const [k, a] of [["o", A.orientation], ["g", A.gravity], ["lg", A.layout_gravity], ["vis", A.visibility], ["st", A.scaleType]]) if (n.a[a]) v[k] = int(n.a[a]);
+    if (n.a[A.layout_weight]) v.wt = float(n.a[A.layout_weight]) || 0;
+    v.m = marginOf(n).map((x) => x || 0); v.p = paddingOf(n);
+    for (const [k, a] of [["sx", A.scaleX], ["sy", A.scaleY]]) if (n.a[a]) v[k] = float(n.a[a]);
+    if (n.a[A.background]) {
+      const d = await drawable(n.a[A.background]), up = picOf(stateOf(d, {})), down = picOf(stateOf(d, { pressed: true }));
+      if (up != null) v.bg = { pic: up, down }; else if (d && d.colour) v.bg = { c: d.colour };
+    }
+    if (n.a[A.src]) {
+      const d = await drawable(n.a[A.src]);
+      if (d && d.frames) v.anim = d.frames;
+      else { const up = picOf(stateOf(d, {})); if (up != null) v.src = { up }; }
+    }
+    if (t === "text" || t === "btn" || t === "edit") {
+      if (n.a[A.textSize]) v.ts = dim(n.a[A.textSize]);
+      if (n.a[A.textColor]) v.tc = await colour(n.a[A.textColor]);
+      if (n.a[A.textAllCaps]) v.caps = !!n.a[A.textAllCaps].d;
+      else if (t === "btn") v.caps = true; // (Android's buttons are in capitals unless the layout says not)
+      if (n.a[A.includeFontPadding] && !n.a[A.includeFontPadding].d) v.nofp = 1;
+    }
+    if (n.kids.length) { v.kids = []; for (const k of n.kids) v.kids.push(await rowTree(k)); }
+    return v;
+  }
   // (a look of the third kind: the header's image button with a handler the code defines, as a corner button
   // drawn in the header; the menu when its handler opens a dialog)
   if (hdrNode) each(hdrNode, (k) => {
@@ -7034,9 +7195,12 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
   let setp = null;
   try {
     const rows = skin.hdr && skin.hdr.ad ? { ad: skin.hdr.ad, node: skin.hdr.node } : adapter && adapter.cls ? { ad: adapter.cls } : null;
+    // (a look whose rows a binder draws: its dialogs' <shape> pictures too, as its rows')
+    if (skin.hdr && skin.hdr.rows) shapes = inlineItems = true;
     if (mc) setp = await settingsOf(mc.setOpen ? { cls: mc.setOpen[0], handler: mc.setOpen[1], rows } : { handler: mc.hand, layout: screenId, rows });
     else if (skin.menu && menuNode && screenId != null) setp = await settingsOf({ layout: screenId, panel: menuNode, rows });
   } catch (e) { setp = null; }
+  if (skin.hdr && skin.hdr.rows) shapes = inlineItems = false;
   for (const c of skin.corners || []) { delete c.setOpen; delete c.hand; }
   if (setp && (setp.open || setp.panel)) skin.settings = setp;
   // the picture row (see appCodeShapes): the pictures its chooser can give, and its layout's picture and text views
@@ -7323,6 +7487,9 @@ function defaultMusicKey() {
 function findDefaultMusic() {
   // The app's default track is set in its code; the generic rule: the track of the lowest
   // numbered music_start value ("01…"), else of the most used one, else the only music file.
+  // (An engine.js game whose app's table of tracks has a key "default": that key's track, as the app plays it.)
+  const tb = !G.twee && G.app && G.app.music && G.app.music.length === 1 ? G.app.music[0] : null;
+  if (tb && tb.some((p) => p.key === 'default') && findMusic('default')) return 'default';
   const vals = (G.musicValues || []).filter((v) => findMusic(v));
   const numbered = vals.filter((v) => /^\d+/.test(v)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
   if (numbered.length) return numbered[0];
@@ -9568,6 +9735,9 @@ function hudNew(cls) {
 function hudField(ob, ref) {
   const fk = hudKey(ref), type = fk.slice(fk.indexOf(":") + 1);
   if (ob && ob.k === "o" && fk in ob.f) return ob.f[fk];
+  // (a map the engine object fills from its bridge: that code run once, when first read)
+  const F = ob && ob === HUD.mgr && SK.hdr.fetch && SK.hdr.fetch[ref];
+  if (F) { const br = { k: "o", cls: F[0], f: {} }; const v = hudExec(F[0], F[1], [br]); ob.f[fk] = v == null ? null : v; return ob.f[fk]; }
   // (the engine object's map of the game's words, when the code that fills it is not kept: the strings)
   if (ob && ob === HUD.mgr && /Map;$/.test(type)) return { k: "words" };
   // (an object of the app's own whose code is not kept, the engine's bridge: answered by the player's engine)
@@ -9747,6 +9917,7 @@ function hudLib(ref, self, A, ret) {
       case "contains": return +a.includes(A[0]);
       case "indexOf": return a.indexOf(A[0]);
       case "iterator": return { k: "it", a, i: 0 };
+      case "toArray": return { k: "a", a: a.slice() };
     }
   }
   if (self && self.k === "it") { if (n === "hasNext") return +(self.i < self.a.length); if (n === "next") return self.a[self.i++]; }
@@ -9782,8 +9953,31 @@ function hudLib(ref, self, A, ret) {
     }
   }
   if (self && self.k === "js") { // (an engine node as the engine's code has it)
-    if (n === "get") { const x = self.v[A[0]]; return x === undefined || x === null ? null : typeof x === "boolean" ? +x : typeof x === "object" ? { k: "x", cls: "Ljava/lang/Object;" } : x; }
+    if (n === "get") { const x = self.v[A[0]]; return x === undefined || x === null ? null : typeof x === "boolean" ? +x : typeof x === "object" ? (SK.hdr.rows ? hudJs(x) : { k: "x", cls: "Ljava/lang/Object;" }) : x; }
+    if (SK.hdr.rows) { // (its objects and arrays, read by the app's bridge: keys, items)
+      if (n === "keySet" || n === "values") return { k: "l", a: Array.isArray(self.v) ? [] : n === "keySet" ? Object.keys(self.v) : Object.values(self.v).map(hudJs) };
+      if (n === "iterator") return { k: "it", a: (Array.isArray(self.v) ? self.v : Object.values(self.v)).map(hudJs), i: 0 };
+      if (n === "size" || n === "getLength") return Array.isArray(self.v) ? self.v.length : Object.keys(self.v).length;
+      if (n === "containsKey" || n === "has") return +(A[0] in self.v);
+      if (n === "toString") return JSON.stringify(self.v);
+    }
     return dflt;
+  }
+  if (self && self.k === "v" && self.row) { // (a row's view, see hudInflate)
+    const v = self;
+    switch (n) {
+      case "setText": if (v.input) v.input.value = hudStr(A[0]) === "null" ? "" : hudStr(A[0]); else hudSetText(v, A[0]); return undefined;
+      case "getText": return v.input ? v.input.value : v.text ? v.text.textContent : "";
+      case "setBackground": case "setBackgroundDrawable": hudRowBg(v, A[0] && A[0].k === "dr" ? A[0].id : 0); return undefined;
+      case "setBackgroundResource": hudRowBg(v, A[0]); return undefined;
+      case "setImageDrawable": hudRowSrc(v, A[0] && A[0].k === "dr" ? A[0].id : 0); return undefined;
+      case "setImageResource": hudRowSrc(v, A[0]); return undefined;
+      case "setPadding": v.el.style.padding = [A[1], A[2], A[3], A[0]].map((x) => dpx((+x || 0) / PHONE_PX)).join(" "); return undefined;
+      case "setGravity": hudGravity(v, A[0] | 0); return undefined;
+      case "setOnClickListener": v.lis = A[0] && A[0].k === "o" ? A[0] : null; return undefined;
+      case "setOnKeyListener": case "setTypeface": case "setLayoutParams": case "requestFocus": return dflt;
+      case "getDrawable": return { k: "d", v };
+    }
   }
   if (self && self.k === "v") {
     const v = self;
@@ -9828,6 +10022,13 @@ function hudLib(ref, self, A, ret) {
     return dflt;
   }
   if (self && self.k === "in") { if (n === "<init>") { self.url = typeof A[1] === "string" ? A[1] : null; return undefined; } if (n === "setData") { self.url = A[0]; return self; } return dflt; }
+  if (H.rows) switch (n) { // (a binder that does everything itself: its colours, pictures and rows)
+    case "rgb": if (A.length === 3) return (0xff000000 | ((A[0] & 255) << 16) | ((A[1] & 255) << 8) | (A[2] & 255)) | 0; break;
+    case "argb": if (A.length === 4) return (((A[0] & 255) << 24) | ((A[1] & 255) << 16) | ((A[2] & 255) << 8) | (A[3] & 255)) | 0; break;
+    case "getDrawable": { const id = A.find((x) => typeof x === "number" && (x >>> 24) === 0x7f); if (id != null) return { k: "dr", id: id >>> 0 }; break; }
+    case "inflate": { const t = typeof A[0] === "number" && H.rows.lays[A[0] >>> 0]; if (t) return hudInflate(t, null); break; }
+    case "bind": if (/ButterKnife;$/.test(c) && A[0] && A[0].k === "o" && A[1] && A[1].k === "v") { hudBindViews(A[0], A[1]); return undefined; } break;
+  }
   switch (n) { // (calls named alike in Java, Android and the app: by name and arguments)
     case "valueOf": return typeof A[0] === "number" ? A[0] : typeof A[0] === "string" ? A[0] : hudStr(A[0]);
     case "intValue": case "longValue": case "shortValue": return typeof self === "number" ? Math.trunc(self) : 0;
@@ -9836,7 +10037,7 @@ function hudLib(ref, self, A, ret) {
     case "parseColor": return hudParseColour(A[0]);
     case "currentTimeMillis": return Date.now();
     case "format": if (typeof A[0] === "string") return hudFormat(A[0], A[1] && A[1].a ? A[1].a : A.slice(1)); if (typeof A[1] === "string") return hudFormat(A[1], A[2] && A[2].a ? A[2].a : []); return dflt;
-    case "isEmpty": if (c === "Landroid/text/TextUtils;") return +!hudStr(A[0]).length; break;
+    case "isEmpty": if (c === "Landroid/text/TextUtils;") return +(A[0] == null || !hudStr(A[0]).length); break;
     case "fromHtml": return hudHtml(A[0]);
     case "toString": return self == null ? null : hudStr(self);
     case "getLayoutPosition": case "getAdapterPosition": case "getPosition": return self && typeof self.pos === "number" ? self.pos : 0;
@@ -9860,6 +10061,13 @@ function hudInvoke(ref, vals, st, virt) {
   const H = SK.hdr, mk = ref.name + ref.proto, self = st ? undefined : vals[0], A = st ? vals : vals.slice(1);
   const ret = ref.proto.slice(ref.proto.indexOf(")") + 1);
   if (ref.cls === H.mgr && mk === H.single) return HUD.mgr;
+  if (H.rows) {
+    // (a binder that does everything itself: JavaScript text calling the engine, given to the app's bridge, is
+    // answered by the player's engine; the engine object's game-over state is the player's)
+    const js = A.length === 1 && typeof A[0] === "string" && ret === "Ljava/lang/Object;" && /^\s*engine\.(\w+)\(\)\s*;?\s*$/.exec(A[0]);
+    if (js && E && typeof E[js[1]] === "function") { let v; try { v = E[js[1]](); } catch (e) { v = null; } return hudJs(v); }
+    if (ref.cls === H.mgr && mk === H.ended) return +rewindUnlocked();
+  }
   const own = (virt && self && self.k === "o" ? hudImpl(self.cls, mk) : null) || hudImpl(ref.cls, mk);
   if (own) {
     if (!st && self == null) throw new Error("null");
@@ -9867,6 +10075,7 @@ function hudInvoke(ref, vals, st, virt) {
   }
   if (ref.name === "<init>" && self && self.k === "o" && !hudOwn(ref.cls)) {
     if (/Intent;$/.test(ref.cls)) { self.k = "in"; self.url = typeof A[1] === "string" ? A[1] : null; }
+    if (A[0] && A[0].k === "v" && /ViewHolder;$/.test(ref.cls)) self.view = A[0]; // (a row's holder: its view)
     return undefined;
   }
   return hudLib(ref, self, A, ret);
@@ -9901,7 +10110,15 @@ function hudExec(cls, mk, args) {
     else if (op >= 0x16 && op <= 0x19) { r[o.a] = op === 0x16 || op === 0x17 ? o.l : op === 0x18 && o.wl != null ? Number(o.wl) : 0; r[o.a + 1] = undefined; raw.delete(o.a); }
     else if (op === 0x1a || op === 0x1b) set(o.a, o.ref);
     else if (op === 0x1c) set(o.a, { k: "x", cls: "Ljava/lang/Class;" });
-    else if (op === 0x20) { const v = r[o.b]; let t = 0; if (v && v.k === "o") for (let c = v.cls, k = 0; c && k < 10; k++, c = SK.hdr.sup[c]) if (c === o.ref) t = 1; set(o.a, t); }
+    else if (op === 0x20) {
+      const v = r[o.b];
+      let t = 0;
+      if (v && v.k === "o") for (let c = v.cls, k = 0; c && k < 10; k++, c = SK.hdr.sup[c]) if (c === o.ref) t = 1;
+      if (SK.hdr.rows && typeof v === "string") t = +/^Ljava\/lang\/(String|CharSequence|Object);$/.test(o.ref); // (Java's own values)
+      if (SK.hdr.rows && typeof v === "number") t = +/^Ljava\/lang\/(Number|Double|Integer|Long|Float|Object);$/.test(o.ref);
+      if (v && v.k === "js" && SK.hdr.rows) t = +(/Array;$/.test(o.ref) ? Array.isArray(v.v) : /Object;$/.test(o.ref) || /Scriptable;$/.test(o.ref)); // (the engine's objects: arrays, others)
+      set(o.a, t);
+    }
     else if (op === 0x21) { const a = r[o.b]; set(o.a, a && a.a ? a.a.length : 0); }
     else if (op === 0x22) set(o.a, hudNew(o.ref));
     else if (op === 0x23) { const n = r[o.b]; set(o.a, { k: "a", a: new Array(typeof n === "number" && n >= 0 && n < 1e5 ? n : 0).fill(hudDef(String(o.ref).slice(1))) }); }
@@ -9987,11 +10204,20 @@ function hudBuild(phone) {
     s.padding = [1, 2, 3, 0].map((k) => dpx(v.p[k] || 0)).join(" ");
     if (v.w >= 0) s.width = dpx(v.w); else if (v.w === -1) s[pt === "linear" && parent.o !== 1 ? "flexGrow" : "width"] = pt === "linear" && parent.o !== 1 ? "1" : "calc(100% - " + dpx(ml + mr) + ")";
     if (v.h >= 0) s.height = dpx(v.h); else if (v.h === -1) { if (pt === "linear" && parent.o !== 1) s.alignSelf = "stretch"; else s.height = "calc(100% - " + dpx(mt + mb) + ")"; }
+    // (wrap_content: a picture's own size, a box at least its background's, as on Android)
+    const pic = (x) => (x != null && SK.imgs[x] ? SK.imgs[x] : null), sp = v.src && pic(v.src.up), bp = v.bg && pic(v.bg.pic);
+    if (v.h === -2 && v.t === "image" && sp) s.height = dpx(sp.h + (v.p[1] || 0) + (v.p[3] || 0));
+    if (v.w === -2 && v.t === "image" && sp) s.width = dpx(sp.w + (v.p[0] || 0) + (v.p[2] || 0));
+    if (v.h === -2 && bp) s.minHeight = dpx(bp.h);
     if (pt !== "linear") {
       s.position = "absolute";
       const R = v.r || {}, g = v.lg || 0;
       const right = R.pR || R.pE || (pt === "frame" && (g & 7) === 5), bottom = R.pB || (pt === "frame" && (g & 0x70) === 0x50);
-      const ch = R.cH || R.cP || (pt === "frame" && (g & 7) === 1), cv = R.cV || R.cP || (pt === "frame" && (g & 0x70) === 0x10);
+      // (in a box of wrap_content height, as Android's RelativeLayout: a view aligned to an edge isn't centred on that axis)
+      const wr = pt === "rel" && parent && parent.h === -2, xEdge = wr && (R.pL || R.pR || R.pS || R.pE), yEdge = wr && (R.pT || R.pB);
+      const ch = !xEdge && (R.cH || R.cP || (pt === "frame" && (g & 7) === 1)), cv = !yEdge && (R.cV || R.cP || (pt === "frame" && (g & 0x70) === 0x10));
+      // (a RelativeLayout centres a view without its margins on that axis, once its own size is known)
+      if (pt === "rel" && parent && parent.h === -2) { if (cv) { s.marginTop = "0"; s.marginBottom = "0"; } if (ch) { s.marginLeft = "0"; s.marginRight = "0"; } }
       if (ch) { s.left = "50%"; s.translate = "-50% " + (cv ? "-50%" : "0"); } else if (right) s.right = "0"; else s.left = "0";
       if (cv) { s.top = "50%"; if (!ch) s.translate = "0 -50%"; } else if (bottom) s.bottom = "0"; else s.top = "0";
     } else if (v.wt) s.flex = v.wt + " 1 0";
@@ -10041,6 +10267,12 @@ function hudCss(R) {
   R.push(".hud-over > .hud-v { background-size: 100% 100% !important; }");
   R.push("body.skin #scroll { z-index: 1; }");
   R.push(".hud-row { display: flex; }");
+  if (SK.hdr.rows) { // (rows a binder that does everything itself draws: see hudInflate)
+    R.push(".hud-r { box-sizing: border-box; position: relative; isolation: isolate; flex: 0 1 auto; }");
+    R.push(".hud-r.hud-btn { -webkit-tap-highlight-color: transparent; } .hud-r.hud-btn:disabled { cursor: default; }");
+    R.push(".hud-field { width: 100%; min-width: 0; border: 0; background: none; color: inherit; font: inherit; padding: 0; outline: 0; }");
+    R.push(".sk-choice-past.picked .hud-bound { cursor: pointer; }");
+  }
   const P = SK.past;
   if (P) {
     const mrg = (m) => [1, 2, 3, 0].map((k) => dpx(nth(m, k, 0))).join(" ");
@@ -10074,6 +10306,8 @@ function hudStart() {
   hudRun(HUD.act, "onResume()V", []);
   for (const mk of H.bare) { const p = skdTypes(mk.slice(mk.indexOf("(")))[0]; hudRun(HUD.act, mk, [{ k: "o", cls: p, f: {} }]); }
 }
+// a value of the engine's (JavaScript), as the app's bridge sees it: objects and arrays as they are
+function hudJs(v) { return v && typeof v === "object" ? { k: "js", v } : typeof v === "boolean" ? +v : v === undefined ? null : v; }
 // a Gson map: nested maps of strings and numbers
 function hudJava(v) {
   if (Array.isArray(v)) return { k: "l", a: v.map(hudJava) };
@@ -10120,6 +10354,14 @@ function hudRewind() {
   HUD.timers = []; HUD.gen++;
   HUD.seen = 0; HUD.nodes = [];
 }
+// when the typing row's next node is due, from seq[k] on: seq[k]'s time, or, where the list building leaves
+// out nodes of some types before it tests their time (see readSkin's hudOf), the first node of another type
+function hudDueAt(seq, k) {
+  const H = SK && SK.hdr, P = H && H.skip && H.skip.pre;
+  if (!P || !P.length || !HUD.act) return seq[k].availableTime;
+  for (let j = k; j < seq.length; j++) { const x = hudNodeOf(seq, j); if (!x || !P.includes(hudRun(x, H.skip.mk, []))) return seq[j].availableTime; }
+  return Number.MAX_VALUE; // (none)
+}
 // a row of the third kind: the app's own text cell for the nodes its adapter draws as text
 function hudRowNode(n, i, isLive, w) {
   const H = SK.hdr;
@@ -10129,13 +10371,19 @@ function hudRowNode(n, i, isLive, w) {
   const o = hudNodeOf(seq, i);
   if (!o) return undefined;
   // the screen's test that leaves a node out: run once a node (kept with the node until it changes)
-  const ignored = (j) => { const x = hudNodeOf(seq, j), e = HUD.nodes[j]; if (!x || !H.ignore) return !x; if (e.ign === undefined) e.ign = !!hudRun(HUD.act, H.ignore, [x]); return e.ign; };
+  const ignored = (j) => {
+    const x = hudNodeOf(seq, j), e = HUD.nodes[j];
+    if (!x || !(H.ignore || H.skip)) return !x;
+    if (e.ign === undefined) e.ign = H.ignore ? !!hudRun(HUD.act, H.ignore, [x]) : H.skip.types.includes(hudRun(x, H.skip.mk, []));
+    return e.ign;
+  };
   if (ignored(i)) return w;
   // the adapter's list: the nodes shown so far (as the screen keeps them)
   const shown = [];
   for (let j = 0; j <= i; j++) if (!ignored(j)) shown.push(HUD.nodes[j].o);
   HUD.list.a.length = 0; HUD.list.a.push(...shown);
   const pos = shown.length - 1;
+  if (H.rows) return hudBindRow(n, i, isLive, w, pos);
   const vt = H.view ? hudRun(HUD.ad, H.view, [pos]) : 0;
   if (!(vt in HUD.vt)) {
     const mk = Object.keys(H.code[H.ad] || {}).find((k) => k.startsWith("onCreateViewHolder("));
@@ -10170,6 +10418,163 @@ function hudRowNode(n, i, isLive, w) {
   w.appendChild(d);
   if (isLive && !G.skQuiet) w.classList.add("sk-in");
   return w;
+}
+// A row of an adapter whose binder does everything itself (see readSkin's hudOf): the holder its
+// onCreateViewHolder makes for the row's view type, on views made from the row's layout (hudInflate, bound
+// to the holder's fields by its view binder), then the binder run on it for the row's place: the colours,
+// pictures, backgrounds, padding, gravity, visibility and text it sets are the row's. The player's own
+// rules answer taps: a choice's buttons, in the layout's order, are its actions; a choice made goes back to
+// it once the story has reached an ending; a text field sends the typed answer; the ending's button opens
+// the ending. Undefined (the player's own row) when the code can't run.
+function hudBindRow(n, i, isLive, w, pos) {
+  const H = SK.hdr, ad = H.code[H.ad] || {};
+  const vt = H.view ? hudRun(HUD.ad, H.view, [pos]) : 0;
+  const create = Object.keys(ad).find((k) => k.startsWith("onCreateViewHolder(")), bind = Object.keys(ad).find((k) => k.startsWith("onBindViewHolder("));
+  if (!create || !bind) return undefined;
+  HUD.steps = 0;
+  let holder;
+  try { holder = hudExec(H.ad, create, [HUD.ad, { k: "x", cls: "Landroid/view/ViewGroup;" }, vt]); } catch (e) { return undefined; }
+  const root = holder && holder.k === "o" && holder.view;
+  if (!root || root.k !== "v") return undefined;
+  holder.pos = pos;
+  HUD.steps = 0;
+  try { hudExec(H.ad, bind, [HUD.ad, holder, pos]); } catch (e) { return undefined; }
+  const type = typeName(n.type), all = [];
+  const walk = (v) => { all.push(v); for (const k of v.kids || []) walk(k); };
+  walk(root);
+  const shown = (v) => v.vis !== 8 && v.vis !== 4;
+  root.el.classList.add("hud-bound");
+  w.appendChild(root.el);
+  if (type === "choice" && n.input_value == null) {
+    const map = engineCall("reading the choices", () => E.getCategoryMap()), cat = map && map[n.processedValue], acts = (cat && cat.actions) || [];
+    const btns = all.filter((v) => v.t === "btn" && v.vis !== 8);
+    root.el.classList.add("sk-row");
+    btns.forEach((v, j) => { if (acts[j]) v.el.addEventListener("click", () => (SK.pick ? skPick(w, n, i, acts[j]) : pick(n, i, acts[j]))); else v.el.disabled = true; });
+  } else if (type === "choice") {
+    w.classList.add("sk-choice-past");
+    for (const v of all) if (v.t === "btn") v.el.disabled = true;
+    if (n.rewindKey && typeof E.rewindToChoice === "function" && rewindUnlocked() && all.some((v) => v.lis)) {
+      w.classList.add("picked"); w.title = "Go back to this choice";
+      w.addEventListener("click", () => { if (skdRowTap("past", n)) return; playSfx("tap"); rewindToChoiceNode(n); });
+    } else w.title = "Past choices can be gone back to once the story reaches an ending";
+  } else if (type === "text_input") {
+    const ed = all.find((v) => v.t === "edit" && shown(v));
+    if (ed && n.input_value == null) {
+      const inp = ed.input;
+      inp.disabled = false;
+      inp.setAttribute("aria-label", oneLine(hudHtml(n.processedValue || "").t) || "Type your answer");
+      G.hudAsk = n.waypoint; // (asked here: not in the dock, see showInput)
+      if (dock.querySelector("form.inputrow")) dock.textContent = "";
+      inp.addEventListener("keydown", (ev) => {
+        if (ev.key !== "Enter") return;
+        ev.preventDefault();
+        const r = sendAnswer(n, i, inp.value);
+        if (r === null) { const m = H.rows.empty ? S(H.rows.empty) : null; if (m) toast(oneLine(m)); }
+      });
+      if (isLive) setTimeout(() => { try { if (inp.isConnected) inp.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 50);
+    } else for (const v of all) if (v.t === "edit") v.input.disabled = true;
+    if (n.input_value != null) w.classList.add("sk-choice-past");
+  } else if (type === "game_over") {
+    const b = all.find((v) => v.t === "btn" && shown(v));
+    if (b) b.el.addEventListener("click", () => { if (skdRowTap("end")) return; playSfx("tap"); showGameOver(); });
+    markEnding(i, isLive);
+  }
+  if (isLive && !G.skQuiet) w.classList.add("sk-in");
+  return w;
+}
+// a row's layout made into views (see rowTree): {k: "v", el, t, id, kids, input (a text field's)}
+function hudInflate(t, parent) {
+  const tag = t.t === "btn" ? "button" : "div", d = el(tag, "hud-r hud-" + t.t);
+  const s = d.style, pdir = !parent ? "col" : parent.t === "linear" ? (parent.o === 1 ? "col" : "row") : parent.t === "frame" ? "grid" : "abs";
+  const v = { k: "v", el: d, t: t.t, id: t.id, row: true, tree: t, kids: [] };
+  const im = t.src && SK.imgs[t.src.up], bgp = t.bg && t.bg.pic != null ? t.bg.pic : null;
+  const pad = skPads(t.p, bgp);
+  s.margin = [1, 2, 3, 0].map((k) => dpx(nth(t.m, k, 0))).join(" ");
+  s.padding = pad.map(dpx).join(" ");
+  // sizes: fixed, matching the parent (along a row: the rest of it; across: stretched), or the content's
+  // (a picture's own size and its padding)
+  const along = (k) => (k ? pdir === "col" : pdir === "row");
+  for (const k of [0, 1]) {
+    const x = k ? t.h : t.w, prop = k ? "height" : "width";
+    if (x >= 0 && !(x === 0 && t.wt && along(k))) s[prop] = dpx(x);
+    else if (x === -1) { if (along(k)) s.flexGrow = "1"; else if (pdir === "grid" || pdir === "abs") s[prop] = "100%"; else s.alignSelf = "stretch"; }
+    else if (x === -2 && im) s[prop] = dpx((k ? im.h : im.w) + (k ? pad[0] + pad[2] : pad[1] + pad[3]));
+  }
+  if (t.wt && (pdir === "row" || pdir === "col")) { s.flex = t.wt + " 1 0"; s[pdir === "row" ? "minWidth" : "minHeight"] = "0"; }
+  else s.flexShrink = t.t === "image" || t.t === "button" ? "0" : "1"; // (as Android lays a row out: a picture keeps its size, the text takes what is left)
+  s.minWidth = s.minWidth || "0";
+  // where it sits in its parent: its layout_gravity across a row, in a frame both ways
+  const lg = t.lg || 0, hz = { 1: "center", 5: "end", 3: "start" }[lg & 7], vt = { 0x10: "center", 0x50: "end", 0x30: "start" }[lg & 0x70];
+  if (pdir === "row" && vt && t.h !== -1) s.alignSelf = vt === "end" ? "flex-end" : vt === "start" ? "flex-start" : "center";
+  if (pdir === "col" && hz && t.w !== -1) s.alignSelf = hz === "end" ? "flex-end" : hz === "start" ? "flex-start" : "center";
+  if (pdir === "grid") { s.gridArea = "1 / 1"; s.justifySelf = hz || "start"; s.alignSelf = vt || "start"; }
+  if (bgp != null && SK.imgs[bgp] && (skImg(bgp) || SK.imgs[bgp].shape)) { d.classList.add("ski-" + bgp); if (t.bg.down != null && t.bg.down !== bgp) d.classList.add("skp-" + t.bg.down); skNine(d, bgp, t.bg.down); v.bg = bgp; }
+  else if (t.bg && t.bg.c) s.backgroundColor = skColour(t.bg.c);
+  if (t.src && skImg(t.src.up)) hudRowSrc(v, null, t.src.up);
+  if (t.t === "linear" || t.t === "frame" || t.t === "rel") {
+    if (t.t === "linear") { s.display = "flex"; s.flexDirection = t.o === 1 ? "column" : "row"; s.alignItems = "flex-start"; }
+    else if (t.t === "frame") s.display = "grid";
+    else s.position = "relative";
+    if (t.g != null) hudGravity(v, t.g);
+  }
+  if (t.t === "text" || t.t === "btn" || t.t === "edit") {
+    s.display = "flex"; s.flexDirection = "column"; s.justifyContent = "flex-start"; s.textAlign = "left";
+    if (t.ts) s.fontSize = dpx(t.ts);
+    if (t.tc) s.color = skColour(t.tc);
+    if (t.caps) s.textTransform = "uppercase";
+    s.lineHeight = "var(--sk-lh, normal)"; s.overflowWrap = "anywhere";
+    if (t.t === "edit") {
+      v.input = el("input", "hud-field");
+      v.input.type = "text"; v.input.autocomplete = "off"; v.input.maxLength = 200; v.input.disabled = true;
+      d.appendChild(v.input);
+    } else { v.text = el("span", "hud-tx"); d.appendChild(v.text); }
+    if (t.g != null) hudGravity(v, t.g);
+  }
+  if (t.t === "btn") { s.border = "0"; s.background = s.background || "none"; s.font = "inherit"; s.fontSize = t.ts ? dpx(t.ts) : ""; s.cursor = "pointer"; s.textAlign = "center"; s.justifyContent = "center"; s.alignItems = "center"; }
+  hudVis(v, t.vis === 1 ? 4 : t.vis === 2 ? 8 : 0);
+  for (const k of t.kids || []) { const c = hudInflate(k, t); v.kids.push(c); d.appendChild(c.el); }
+  return v;
+}
+// a row's holder: its fields, the views its view binder finds in the row by id
+function hudBindViews(h, root) {
+  const F = SK.hdr.rows.views[h.cls];
+  if (!F) return;
+  const find = (v, id) => { if (v.id === id) return v; for (const k of v.kids || []) { const x = find(k, id); if (x) return x; } return null; };
+  for (const f in F) { const x = find(root, F[f]); if (x) h.f[f] = x; }
+}
+// a row view's gravity (Android's setGravity): its content's place, a text's alignment
+function hudGravity(v, g) {
+  const s = v.el.style, hz = g & 7, vt = g & 0x70;
+  const j = (x) => ({ 1: "center", 5: "flex-end", 0x10: "center", 0x50: "flex-end" }[x] || "flex-start");
+  if (v.t === "linear") {
+    const row = v.tree.o !== 1;
+    s.justifyContent = j(row ? hz : vt);
+    if (row ? vt : hz) s.alignItems = j(row ? vt : hz);
+  } else if (v.t === "frame") { s.justifyItems = j(hz).replace("flex-", ""); s.alignItems = j(vt).replace("flex-", ""); }
+  else if (v.t === "text" || v.t === "btn" || v.t === "edit") { s.textAlign = hz === 1 ? "center" : hz === 5 ? "right" : "left"; s.justifyContent = j(vt); s.alignItems = j(hz); }
+}
+// a row view's background: a picture (a 9-patch, which gives the view its padding, as on Android), or none
+function hudRowBg(v, id) {
+  const e = v.el;
+  if (v.bg != null) { e.classList.remove("ski-" + v.bg, "np"); e._skUp = null; v.bg = null; }
+  const pic = id ? SK.hdr.pics[id] : null;
+  if (pic == null || !SK.imgs[pic] || !(skImg(pic) || SK.imgs[pic].shape)) return;
+  e.classList.add("ski-" + pic);
+  v.bg = pic;
+  const im = SK.imgs[pic];
+  if (im.np) { e.style.padding = skPads([null, null, null, null], pic).map(dpx).join(" "); e._skDrawn = null; skNine(e, pic, pic); }
+}
+// an image view's picture (by resource id, or the picture itself): drawn in its box by its scaleType
+function hudRowSrc(v, id, pic) {
+  if (pic == null) pic = id ? SK.hdr.pics[id] : null;
+  const s = v.el.style, t = v.tree || {}, st = t.st;
+  if (pic == null || !skImg(pic)) { s.backgroundImage = ""; return; }
+  const im = SK.imgs[pic], pad = skPads(t.p);
+  if (t.w === -2) s.width = dpx(im.w + pad[1] + pad[3]);
+  if (t.h === -2) s.height = dpx(im.h + pad[0] + pad[2]);
+  s.backgroundImage = "url(\"" + skImg(pic) + "\")";
+  s.backgroundRepeat = "no-repeat"; s.backgroundOrigin = "content-box"; s.backgroundClip = "content-box";
+  s.backgroundSize = st === 1 ? "100% 100%" : st === 6 ? "cover" : "contain"; s.backgroundPosition = "center";
 }
 function hudPast(n, w, col) {
   let text = n.text;
@@ -10753,7 +11158,7 @@ function refresh(opts) {
   if (opts.full || wasNear || added) stickToBottom();
   if (k < seq.length) {
     let wait = Math.max(30, Math.min(seq[k].availableTime - now + 15, 30000));
-    const lim = skTypingLimit(), left = SK && SK.cell ? skNextDue(seq, k) - now : seq[k].availableTime - now;
+    const lim = skTypingLimit(), left = SK && SK.cell ? skNextDue(seq, k) - now : hudDueAt(seq, k) - now;
     if (lim != null && left > lim) wait = Math.max(30, Math.min(wait, left - lim + 15)); // (the typing row shows from then)
     G.timer = setTimeout(() => refresh(), wait);
   }
@@ -10852,7 +11257,7 @@ function updateDock(seq, k, now) {
   if (k < seq.length) {
     const next = seq[k];
     const t = typeName(next.type);
-    const wait = next.availableTime - now, lim = skTypingLimit(), cell = !!(SK && SK.cell), due = cell ? skNextDue(seq, k) - now : wait;
+    const wait = next.availableTime - now, lim = skTypingLimit(), cell = !!(SK && SK.cell), due = cell ? skNextDue(seq, k) - now : hudDueAt(seq, k) - now;
     const prevT = k > 0 && seq[k - 1].availableTime != null ? seq[k - 1].availableTime : now;
     if (t === 'delay') {
       const gap = next.availableTime - prevT;
@@ -11092,7 +11497,7 @@ function sendAnswer(node, i, raw) {
   // The engine's triggerWaypoint runs TextInputNode.processInput on the waiting node itself.
   const ok = engineCall('sending your answer', () => E.triggerWaypoint(node.waypoint, v));
   if (!ok) { toast('The engine did not accept that answer' + lastWarning()); return false; }
-  G.skAsk = null;
+  G.skAsk = null; G.hudAsk = null;
   if (!appSounds()) playSfx('outgoing');
   persist();
   refresh({ changed: [i] });
@@ -11102,6 +11507,7 @@ function sendAnswer(node, i, raw) {
 function showInput(node, i) {
   if (SK && SK.name && G.skAsk !== node.waypoint) return; // (the app's look: asked once its row is tapped)
   if (SK && !SK.name && skdNameLabel() != null) return; // (the app's own row asks, with its dialog: see skdNameRow)
+  if (SK && SK.hdr && SK.hdr.rows && G.hudAsk === node.waypoint && chat.querySelector(".hud-field:not(:disabled)")) return; // (the row's own text field asks: see hudBindRow)
   const hint = inputHint(node);
   if (node.ask) { const lb = el("div", "inputlabel"); appendRich(lb, node.ask + " …"); dock.appendChild(lb); } // a Twee question: the text that asks it
   else if (hint.label) dock.appendChild(el('div', 'inputlabel', oneLine(hint.label)));
@@ -11134,7 +11540,8 @@ function chapterOptions() {
   return reached.map((id) => {
     const idx = all.indexOf(id);
     const own = E.chapterLabel ? E.chapterLabel(id) : null;
-    return { id, label: oneLine(own || (idx >= 0 && S('dialog_rewind_option_' + (idx + 1))) || prettify(id)) };
+    // (the strings' value keyed by the point's own name, as some apps look it up, else its numbered label)
+    return { id, label: oneLine(own || S(id) || (idx >= 0 && S('dialog_rewind_option_' + (idx + 1))) || prettify(id)) };
   });
 }
 
