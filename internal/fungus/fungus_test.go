@@ -167,13 +167,19 @@ func TestVariables(t *testing.T) {
 }
 
 // TestHotspots: clicks that send Fungus messages, straight to a
-// flowchart or through the garden's own methods, and those that don't.
+// flowchart or through the garden's own methods, and those that don't:
+// a command's event, the pointer entering, a flowchart that can't be
+// read.
 func TestHotspots(t *testing.T) {
+	const on, str, void = 2, 5, 1
 	s := &fungustest.Scene{Path: "Assets/Porch.unity"}
 	fc := s.Object("Porch", true)
 	flow := s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart())
 	b := s.Add(fc, "Fungus", "Block", nil)
-	s.Replace(b, fungustest.Block(1, "Ring", s.Add(fc, "Fungus", "MessageReceived", fungustest.Message(b, "ring"))))
+	invoke := s.Add(fc, "Fungus", "InvokeEvent", append(fungustest.Command(1, 0),
+		fungustest.Event(fungustest.Call{Target: flow, Method: "SendFungusMessage", Mode: str, Arg: "invoked", State: on})...))
+	s.Replace(b, fungustest.Block(1, "Ring", s.Add(fc, "Fungus", "MessageReceived", fungustest.Message(b, "ring")), invoke))
+	lost := s.Add(s.Object("Lost", true), "Fungus", "Flowchart", []byte{1})
 	bellObj := s.Object("Bell", true)
 	bell := s.Add(bellObj, "Garden", "Bell", fungustest.Bell(2))
 	knocker := s.Add(s.Object("Knocker", true), "Garden", "Knocker", fungustest.Knocker("knock", 1))
@@ -181,7 +187,6 @@ func TestHotspots(t *testing.T) {
 	button := func(name string, active bool, calls ...fungustest.Call) {
 		s.AddTo(s.Object(name, active), fungustest.UI, "UnityEngine.UI", "Button", true, fungustest.Event(calls...))
 	}
-	const on, str, void = 2, 5, 1
 	button("Door", true, fungustest.Call{Target: flow, Method: "SendFungusMessage", Mode: str, Arg: "door", State: on},
 		fungustest.Call{Target: flow, Method: "SendFungusMessage", Mode: str, Arg: "unheard", State: 0})
 	button("Window", false, fungustest.Call{Target: flow, Method: "BroadcastFungusMessage", Mode: str, Arg: "window", State: on})
@@ -192,7 +197,11 @@ func TestHotspots(t *testing.T) {
 		fungustest.Call{Target: brass, Method: "Knock", Mode: void, State: on})
 	button("Odd", true, fungustest.Call{Target: flow, Method: "Stop", Mode: void, State: on},
 		fungustest.Call{Target: flow, Method: "SendFungusMessage", Mode: str, State: on},
-		fungustest.Call{Target: 0, Method: "Ring", Mode: str, Arg: "nobody", State: on})
+		fungustest.Call{Target: 0, Method: "Ring", Mode: str, Arg: "nobody", State: on},
+		fungustest.Call{Target: lost, Method: "SendFungusMessage", Mode: str, Arg: "lost", State: on})
+	s.AddTo(s.Object("Gate", true), fungustest.UI, "UnityEngine.EventSystems", "EventTrigger", true, fungustest.Trigger(
+		fungustest.Entry{ID: 0, Calls: []fungustest.Call{{Target: flow, Method: "BroadcastFungusMessage", Mode: str, Arg: "peek", State: on}}},
+		fungustest.Entry{ID: 4, Calls: []fungustest.Call{{Target: flow, Method: "BroadcastFungusMessage", Mode: str, Arg: "gate", State: on}}}))
 
 	show := func(g *fungus.Game) string {
 		var hs []string
@@ -206,10 +215,10 @@ func TestHotspots(t *testing.T) {
 		return strings.Join(hs, " ")
 	}
 	if got, want := show(read(t, true, s)), "door=door>Porch/true window=window>all/false ring=ring>all/true "+
-		"knock=knock>all/true brass knock=brass knock>all/true"; got != want {
+		"knock=knock>all/true brass knock=brass knock>all/true gate=gate>all/true"; got != want {
 		t.Errorf("with code:\n got %s\nwant %s", got, want)
 	}
-	if got, want := show(read(t, false, s)), "door=door>Porch/true window=window>all/false"; got != want {
+	if got, want := show(read(t, false, s)), "door=door>Porch/true window=window>all/false gate=gate>all/true"; got != want {
 		t.Errorf("without code:\n got %s\nwant %s", got, want)
 	}
 }
@@ -242,6 +251,20 @@ func TestOrphans(t *testing.T) {
 	}
 	if want := map[string]int{"Fungus.Say": 1, "Garden.Broken": 1}; !maps.Equal(g.Unread, want) {
 		t.Errorf("unread %v", g.Unread)
+	}
+}
+
+// TestUnreadOnce: a variable that can't be read is counted once, as
+// unread, however many flowcharts list it.
+func TestUnreadOnce(t *testing.T) {
+	s := &fungustest.Scene{Path: "Assets/Shed.unity"}
+	fc := s.Object("Shed", true)
+	bad := s.Add(fc, "Fungus", "IntegerVariable", []byte{1})
+	s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart(bad, bad))
+	s.Add(s.Object("Loft", true), "Fungus", "Flowchart", fungustest.Flowchart(bad))
+	g := read(t, false, s)
+	if len(g.Orphans) != 0 || !maps.Equal(g.Unread, map[string]int{"Fungus.IntegerVariable": 1}) {
+		t.Errorf("orphans %v, unread %v", g.Orphans, g.Unread)
 	}
 }
 

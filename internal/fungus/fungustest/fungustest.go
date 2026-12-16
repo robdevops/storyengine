@@ -39,6 +39,7 @@ var (
 	ueObject  = ext(Core, "UnityEngine", "Object")
 	mono      = clrtest.Class(ext(Core, "UnityEngine", "MonoBehaviour"))
 	event0    = ext(Core, "UnityEngine.Events", "UnityEvent")
+	event1    = ext(Core, "UnityEngine.Events", "UnityEvent`1")
 )
 
 // Assemblies are the game's assemblies, by name: the runtime's, the
@@ -120,18 +121,29 @@ func core() []byte {
 	eventBase := cls("UnityEngine.Events", "UnityEventBase", clr.TypeAbstract|ser, sysObject,
 		field("m_PersistentCalls", clrtest.Class(group), sf...))
 	event := cls("UnityEngine.Events", "UnityEvent", ser, eventBase)
-	a := clrtest.Asm{Name: Core, Types: []*clrtest.Type{obj, comp, behav, mb, sprite, attr, mode, state, args, call, group, eventBase, event}}
+	event1 := cls("UnityEngine.Events", "UnityEvent`1", clr.TypeAbstract|ser, eventBase)
+	event1.Generics = []string{"T0"}
+	a := clrtest.Asm{Name: Core, Types: []*clrtest.Type{obj, comp, behav, mb, sprite, attr, mode, state, args, call, group, eventBase, event, event1}}
 	return a.Bytes()
 }
 
-// ui is the engine's button, whose click is an event.
+// ui is the engine's button, whose click is an event, and its event
+// trigger, with an event for each kind of pointer event it is given.
 func ui() []byte {
 	clicked := cls("UnityEngine.UI", "ButtonClickedEvent", ser, event0)
 	button := &clrtest.Type{Namespace: "UnityEngine.UI", Name: "Button", Base: base(mono),
 		Fields: []*clrtest.Field{field("m_OnClick", clrtest.Class(clicked), serialize)}}
 	clicked.Outer = button
 	clicked.Namespace = ""
-	a := clrtest.Asm{Name: UI, Types: []*clrtest.Type{button, clicked}}
+	const ns = "UnityEngine.EventSystems"
+	data := cls(ns, "BaseEventData", 0, sysObject)
+	kind := enum(ns, "EventTriggerType")
+	triggerEvent := &clrtest.Type{Name: "TriggerEvent", Flags: ser, Base: base(clrtest.Generic(event1, clrtest.Class(data)))}
+	entry := cls("", "Entry", ser, sysObject, field("eventID", clrtest.ValueType(kind)), field("callback", clrtest.Class(triggerEvent)))
+	trigger := &clrtest.Type{Namespace: ns, Name: "EventTrigger", Base: base(mono),
+		Fields: []*clrtest.Field{field("m_Delegates", clrtest.Generic(sysList, clrtest.Class(entry)), serialize)}}
+	triggerEvent.Outer, entry.Outer = trigger, trigger
+	a := clrtest.Asm{Name: UI, Types: []*clrtest.Type{button, clicked, data, kind, trigger, triggerEvent, entry}}
 	return a.Bytes()
 }
 
@@ -176,6 +188,7 @@ func game() []byte {
 	fungus("If", 0, clrtest.Class(command), field("compareOperator", clrtest.I4, sf...),
 		field("variable", clrtest.Class(variable), sf...), field("integerData", clrtest.ValueType(intData), sf...))
 	fungus("End", 0, clrtest.Class(command))
+	fungus("InvokeEvent", 0, clrtest.Class(command), field("staticEvent", clrtest.Class(event0), sf...))
 
 	flowT := clrtest.Class(flowchart)
 	flowchart.Methods = []*clrtest.Method{
@@ -186,9 +199,12 @@ func game() []byte {
 
 	typ("Garden", "AliceSays", 0, clrtest.Class(say))
 	typ("Garden", "BobThinks", 0, clrtest.Class(say))
-	// A bell passes the message it is given on; Hover only shows it.
+	// A bell passes the message it is given on; Hover only shows it,
+	// and Ring with a number only counts.
 	bell := typ("Garden", "Bell", 0, mono, field("rings", clrtest.I4))
 	bell.Methods = []*clrtest.Method{
+		{Name: "Ring", Ret: clrtest.Void, Args: []clrtest.T{clrtest.I4}, Params: []string{"times"},
+			Code: []clrtest.Ins{clrtest.Op(0x03), clrtest.Op(0x26), clrtest.Ret}},
 		{Name: "Ring", Ret: clrtest.Void, Args: []clrtest.T{clrtest.String}, Params: []string{"message"},
 			Code: []clrtest.Ins{clrtest.Op(0x03), broadcast, clrtest.Ret}},
 		{Name: "Hover", Ret: clrtest.Void, Args: []clrtest.T{clrtest.String}, Params: []string{"label"},
@@ -453,6 +469,23 @@ func Event(calls ...Call) []byte {
 		w.PPtr(Ref(c.Target)).Str(c.Method).I32(c.Mode)
 		w.PPtr(unitytest.Ref{}).Str("").I32(0).F32(0).Str(c.Arg).U8(0).Align()
 		w.I32(c.State)
+	}
+	return w.Out()
+}
+
+// Entry is an event trigger's entry: the kind of pointer event, as
+// Unity numbers them (0 entering, 4 a click), and its calls.
+type Entry struct {
+	ID    int32
+	Calls []Call
+}
+
+// Trigger is an event trigger's, of entries.
+func Trigger(entries ...Entry) []byte {
+	var w unitytest.W
+	w.I32(int32(len(entries)))
+	for _, e := range entries {
+		w.I32(e.ID).Raw(Event(e.Calls...))
 	}
 	return w.Out()
 }

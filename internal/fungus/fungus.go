@@ -176,6 +176,10 @@ type object struct {
 	mb     unity.MonoBehaviour
 	script unity.MonoScript
 	class  *class
+	// Its saved fields, once decoded: read is 1 if they were, -1 if
+	// they can't be.
+	val  layout.Value
+	read int8
 }
 
 // class is a script class: its full name, assembly and ancestry, and
@@ -289,17 +293,27 @@ func holdsCalls(n *layout.Node, seen map[*layout.Node]bool) bool {
 }
 
 // decode is o's saved fields; false if they can't be read, counting o
-// as unread if its class has a layout.
+// as unread, once, if its class has a layout.
 func (r *reader) decode(o *object) (layout.Value, bool) {
-	if o.class.err != nil {
-		return layout.Value{}, false
+	if o.read == 0 {
+		o.read = -1
+		if o.class.err == nil {
+			v, err := layout.Decode(o.class.node, o.mb.Body)
+			if err != nil {
+				r.g.Unread[o.class.name]++
+			} else {
+				o.val, o.read = v, 1
+			}
+		}
 	}
-	v, err := layout.Decode(o.class.node, o.mb.Body)
-	if err != nil {
-		r.g.Unread[o.class.name]++
-		return layout.Value{}, false
-	}
-	return v, true
+	return o.val, o.read > 0
+}
+
+// fungusObject reports whether c is one of the Fungus classes a
+// flowchart runs or holds, rather than something of the scene.
+func (c *class) fungusObject() bool {
+	return c.is(ClassFlowchart) || c.is(ClassBlock) || c.is(ClassCommand) ||
+		c.is(ClassEventHandler) || c.is(ClassVariable)
 }
 
 func str(v layout.Value, name string) string {
@@ -510,13 +524,19 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 	for _, o := range objs {
 		switch c := o.class; {
 		case c.is(ClassCommand) && cmds[o.id] != nil && !usedCmd[o.id],
-			c.is(ClassVariable) && !used[o.id] && c.err == nil,
+			c.is(ClassVariable) && !used[o.id] && r.decoded(o),
 			c.is(ClassEventHandler) && handlers[o.id].Kind != "" && !usedHandler[o.id]:
 			r.g.Orphans[c.name]++
 		}
 	}
 	r.hotspots(s, objs, byID, gameObject)
 	return s, nil
+}
+
+// decoded reports whether o's saved fields can be read.
+func (r *reader) decoded(o *object) bool {
+	_, ok := r.decode(o)
+	return ok
 }
 
 // variable reads a variable.
