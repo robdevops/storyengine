@@ -5,16 +5,19 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"image/png"
 	"io"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/robdevops/storyengine/internal/clr"
+	"github.com/robdevops/storyengine/internal/crunch"
 	"github.com/robdevops/storyengine/internal/fungus"
 	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/layout"
@@ -39,9 +42,6 @@ const (
 	unityManager = "globalgamemanagers"
 	unityCode    = "managed"
 )
-
-// errUnityPictures is why a Unity build's pictures aren't shown.
-var errUnityPictures = errors.New("a Unity build's pictures aren't read yet")
 
 // isUnityData reports whether dir is a Unity build's data folder: named
 // NAME_Data, with data.unity3d in it, or globalgamemanagers and Managed/.
@@ -210,8 +210,9 @@ type unityBuild struct {
 	closer io.Closer
 }
 
-// openUnity opens the build whose data folder v.unity names.
-func openUnity(data string) (*unityBuild, error) {
+// openUnity opens the build whose data folder v.unity names, and reads
+// its code if code is set.
+func openUnity(data string, code bool) (*unityBuild, error) {
 	if zipPath, dir, ok := strings.Cut(data, "!"); ok {
 		f, err := os.Open(zipPath)
 		if err != nil {
@@ -231,6 +232,9 @@ func openUnity(data string) (*unityBuild, error) {
 		b := &unityBuild{fs: u, closer: f}
 		prefix := strings.ToLower(dir + "/" + unityCode + "/")
 		for _, e := range z.File {
+			if !code {
+				break
+			}
 			lower := strings.ToLower(e.Name)
 			rest, ok := strings.CutPrefix(lower, prefix)
 			if !ok || strings.Contains(rest, "/") || !strings.HasSuffix(rest, ".dll") || len(b.dlls) >= clr.MaxAssemblies {
@@ -245,7 +249,7 @@ func openUnity(data string) (*unityBuild, error) {
 	b := &unityBuild{fs: unity.DirFS(data)}
 	entries, _ := os.ReadDir(data)
 	for _, e := range entries {
-		if !e.IsDir() || !strings.EqualFold(e.Name(), unityCode) {
+		if !code || !e.IsDir() || !strings.EqualFold(e.Name(), unityCode) {
 			continue
 		}
 		code := filepath.Join(data, e.Name())
@@ -277,7 +281,7 @@ func (b *unityBuild) Close() {
 // readUnity reads a Unity build's Fungus game as a story, with its
 // add-on if it has one.
 func readUnity(v variant) (*story.Story, error) {
-	ub, err := openUnity(v.unity)
+	ub, err := openUnity(v.unity, true)
 	if err != nil {
 		return nil, err
 	}
@@ -307,6 +311,7 @@ func readUnity(v variant) (*story.Story, error) {
 		return nil, err
 	}
 	opts, derived := unityRules(&d, g)
+	opts.PictureName = unityPictureName
 	var adds []io.Reader
 	if v.addOn != "" {
 		add, err := os.ReadFile(v.addOn)
@@ -331,11 +336,87 @@ func readUnity(v variant) (*story.Story, error) {
 		st.Notes = append(st.Notes, fmt.Sprintf("left out: %d commands and variables in no block or flowchart", n))
 	}
 	if n := st.MacroUses("img"); n > 0 {
-		st.Picture = &story.Picture{Open: func(string) ([]byte, error) { return nil, errUnityPictures }}
-		st.Notes = append(st.Notes, fmt.Sprintf("left out: %d pictures, as %v: their lines are posted without them", n, errUnityPictures))
+		data := v.unity
+		st.Picture = &story.Picture{Open: func(name string) ([]byte, error) { return unityPicture(data, name) }}
 	}
 	st.Derived = append(st.Derived, derived...)
 	return st, nil
+}
+
+// unityPictureName names the picture of the sprite p refers to from
+// scene s: FILE/FILEID/PATHID.png, FILE the scene's file.
+func unityPictureName(s *fungus.Scene, p unity.PPtr) string {
+	return fmt.Sprintf("%s/%d/%d.png", s.File, p.FileID, p.PathID)
+}
+
+// unityPicture is the picture, a PNG, that name (as unityPictureName
+// gives it) names in the build whose data folder is data: the sprite's
+// part of its texture.
+func unityPicture(data, name string) ([]byte, error) {
+	parts := strings.Split(strings.TrimSuffix(name, ".png"), "/")
+	if len(parts) < 3 {
+		return nil, fmt.Errorf("no picture %q in a Unity build", name)
+	}
+	file := strings.Join(parts[:len(parts)-2], "/")
+	fileID, err1 := strconv.ParseInt(parts[len(parts)-2], 10, 32)
+	pathID, err2 := strconv.ParseInt(parts[len(parts)-1], 10, 64)
+	if err1 != nil || err2 != nil {
+		return nil, fmt.Errorf("no picture %q in a Unity build", name)
+	}
+	ub, err := openUnity(data, false)
+	if err != nil {
+		return nil, err
+	}
+	defer ub.Close()
+	b, err := unity.OpenBuild(ub.fs)
+	if err != nil {
+		return nil, err
+	}
+	defer b.Close()
+	from, err := b.File(file)
+	if err != nil {
+		return nil, err
+	}
+	sf, o, err := b.Resolve(from, unity.PPtr{FileID: int32(fileID), PathID: pathID})
+	if err != nil {
+		return nil, err
+	}
+	sp, err := sf.Sprite(o)
+	if err != nil {
+		return nil, err
+	}
+	tf, o, err := b.Resolve(sf, sp.Texture)
+	if err != nil {
+		return nil, err
+	}
+	t, err := tf.Texture2D(o)
+	if err != nil {
+		return nil, err
+	}
+	pix := t.Data
+	if t.Stream != "" && t.StreamSize > 0 {
+		r, n, err := b.Resource(t.Stream)
+		if err != nil {
+			return nil, err
+		}
+		if t.StreamOffset > n || t.StreamSize > n-t.StreamOffset || uint64(t.StreamSize) > maxEntry {
+			return nil, fmt.Errorf("%w: a texture past the end of %q", unity.ErrFormat, t.Stream)
+		}
+		pix = make([]byte, t.StreamSize)
+		if _, err := r.ReadAt(pix, t.StreamOffset); err != nil && !errors.Is(err, io.EOF) {
+			return nil, err
+		}
+	}
+	m, err := crunch.Texture(int(t.Format), int(t.Width), int(t.Height), pix)
+	if err != nil {
+		return nil, fmt.Errorf("texture of format %d: %w", t.Format, err)
+	}
+	r := sp.TextureRect
+	var out bytes.Buffer
+	if err := png.Encode(&out, crunch.Cut(m, r.X, r.Y, r.W, r.H)); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
 }
 
 func sum(m map[string]int) int {

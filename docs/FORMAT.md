@@ -1164,8 +1164,12 @@ by its shape, never by its name:
 - **A picture and a line:** a command whose saved fields are a sprite,
   a string and perhaps a bool. Its line is posted with its picture,
   `<<img>>`; one with the bool is the other's, accepted at once, and
-  one without it the reader's own. Pictures of Unity builds aren't
-  read yet: their lines are posted without them.
+  one without it the reader's own. The picture is the sprite's part of
+  its texture, read from the build when its line is first posted and
+  sent as a PNG: Unity's crunched DXT1 and DXT5 textures, plain DXT1
+  and DXT5, and 8-, 16-, 24- and 32-bit pixels are read, in the
+  texture or streamed from a `.resS` file. A picture that can't be
+  read is logged, and its line posted without it.
 - **A scene load:** code that loads the scene a string field names.
 - **A wipe of the saves:** code that deletes every saved value; the
   keys it reads before and saves again after are `kept:`.

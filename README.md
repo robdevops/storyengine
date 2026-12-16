@@ -294,7 +294,8 @@ stories/mygame` checks each language, from the package or the files.
 from its build: put its data folder, `NAME_Data` with `Managed/` in it,
 or the zip of the build, in a folder of its own, `/story mygame_en`, or
 drop the zip into the stories folder, where its id is its product
-name's (docs/FORMAT.md, Stories in Unity builds with Fungus).
+name's (docs/FORMAT.md, Stories in Unity builds with Fungus). Its
+pictures are read from its textures, crunched or not.
 
 **Moving a game's package out of its folder.** A game folder's stories
 take the folder's name as their id; the same package in the stories
