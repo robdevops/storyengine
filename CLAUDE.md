@@ -38,3 +38,15 @@ layouts, pictures, fonts, colours, sounds and code.
   density split, say), use the player's own plain look instead.
 - Screenshots may be used only to check that what is read from the
   game's files is drawn right.
+
+## Never commit a game's own files
+
+None of a game's own files, or any part of them, may be committed:
+no package, story file, picture, sound, music, video, font, layout,
+string table or code from a game, whether whole, cut down, converted
+or re-encoded.
+
+- Tests use fixtures made by hand or generated in the test, with
+  invented content only.
+- The owner supplies the game's files at run time; they stay outside
+  the repo, with any add-ons and fix files made for them.
