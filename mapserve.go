@@ -16,8 +16,9 @@ import (
 // map, as a picture alone, each time the playthrough comes to a place
 // it hasn't been shown at.
 
-// mapState is what a playthrough's map has posted: kept across rewinds
-// and past choices, cleared by a fresh start of a story.
+// mapState is what a playthrough's map has posted: cleared by a start,
+// a rewind or a past choice changed, as speakers' pictures are, so the
+// map is posted again on coming to each place after one.
 type mapState struct {
 	Story string   `json:"story"`
 	Open  bool     `json:"open,omitempty"` // the line saying /story map is open has been posted

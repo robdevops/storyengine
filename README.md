@@ -121,10 +121,12 @@ in a DM; other story commands get no answer there.
   chat, drawn as the app shows it. When the map opens, the line
   "[command unlocked: /story map]" comes, and the map with it; after
   that, the map is posted, a picture alone, each time the playthrough
-  reaches a place it hasn't been shown at. A rewind or a past choice
-  keeps what has been shown; a restart starts afresh. `/story map`
-  shows it at any time once it is open; before, it says "The map isn't
-  available yet.", and in a story with none, "This story has no map."
+  reaches a place it hasn't been shown at. A restart, a rewind or a
+  past choice starts it afresh, as it does speakers' pictures: the
+  map comes again at each place, and the line again as it opens.
+  `/story map` shows it at any time once it is open; before, it says
+  "The map isn't available yet.", and in a story with none, "This story
+  has no map."
 - **Buttons:** a press that can't be done, such as of a choice that has
   passed, says why for a moment, to whoever pressed it; one that works
   says nothing. Buttons keep working after signalbot restarts.

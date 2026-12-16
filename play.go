@@ -355,26 +355,22 @@ func reachedOf(list []mark, last *mark) []mark {
 // startLocked begins story id in chat c afresh, as the chat's next run:
 // from its start, or from checkpoint at with its variables, with before
 // as the checkpoints reached on the way there. The watch of a playthrough
-// it replaces is ended; if it fails, that one is left as it was. A fresh
-// start is a new playthrough, its map's afresh; else the map's posts so
-// far are kept (mapState). s.mu is held.
-func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark, before []mark, fresh bool) error {
-	var m *mapState
-	if !fresh {
-		m = ch.mapOfChat(id)
-	}
-	p, err := s.newPlayLocked(c, id, at, before, m)
+// it replaces is ended; if it fails, that one is left as it was. Its map
+// starts afresh, a rewind's too, as its speakers' pictures do. s.mu is
+// held.
+func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark, before []mark) error {
+	p, err := s.newPlayLocked(c, id, at, before)
 	if err != nil {
 		return err
 	}
-	s.installLocked(c, ch, p, fresh)
+	s.installLocked(c, ch, p)
 	return nil
 }
 
 // newPlayLocked is story id's playthrough as startLocked begins it, not
-// yet c's chat's: making it changes nothing else. m is the chat's map
-// state for it, read only. s.mu is held.
-func (s *server) newPlayLocked(c *addon.Context, id string, at *mark, before []mark, m *mapState) (*play, error) {
+// yet c's chat's: making it changes nothing else. Its map starts
+// afresh. s.mu is held.
+func (s *server) newPlayLocked(c *addon.Context, id string, at *mark, before []mark) (*play, error) {
 	st := s.stories[id]
 	now := s.clock.Now()
 	p := &play{Story: id, Vars: story.Vars{}, Buttons: c.Buttons,
@@ -390,19 +386,17 @@ func (s *server) newPlayLocked(c *addon.Context, id string, at *mark, before []m
 			return nil, err
 		}
 	}
-	if err := s.enterLocked(p, start, m); err != nil {
+	if err := s.enterLocked(p, start, nil); err != nil {
 		return nil, err
 	}
 	return p, nil
 }
 
 // installLocked makes p, from newPlayLocked, c's chat's playthrough, as
-// its next run, ending the one it replaces; fresh, as a new playthrough,
-// whose map starts afresh, as does another story's. s.mu is held.
-func (s *server) installLocked(c *addon.Context, ch *chat, p *play, fresh bool) {
-	if fresh || ch.mapOfChat(p.Story) == nil {
-		ch.Map = nil
-	}
+// its next run, ending the one it replaces, with its map afresh. s.mu
+// is held.
+func (s *server) installLocked(c *addon.Context, ch *chat, p *play) {
+	ch.Map = nil
 	if old := ch.Play; old != nil {
 		s.dropRunLocked(c.Chat, old.Run)
 		s.unwatchLocked(c.Chat, old)
@@ -489,11 +483,11 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		switch label := strings.TrimSpace(strings.TrimPrefix(arg, "rewind")); {
 		case why != "":
 		case arg == "restart":
-			text, _, why = s.againLocked(c, ch, againStart, true)
+			text, _, why = s.againLocked(c, ch, againStart)
 		case label != "":
 			text, _, why = s.backLabelLocked(c, ch, label)
 		default:
-			text, _, why = s.againLocked(c, ch, againLatest, false)
+			text, _, why = s.againLocked(c, ch, againLatest)
 		}
 		if why != "" {
 			s.mu.Unlock()
@@ -590,7 +584,7 @@ func (s *server) openLocked(c *addon.Context, ch *chat, id string) string {
 		return ""
 	}
 	old := ch.Play
-	if err := s.startLocked(c, ch, id, nil, nil, true); err != nil {
+	if err := s.startLocked(c, ch, id, nil, nil); err != nil {
 		s.log.Printf("story %s can't start: %s", id, errKind(err))
 		return cantPlay
 	}
@@ -685,10 +679,8 @@ func (s *server) lockLine(id string, line func(*story.Story) string, fallback st
 // its last checkpoint, or a checkpoint it reached; the story on, or the
 // one that last ended. It is the answer and whether it rewound to a
 // checkpoint, or why it can't. The story on is left as it was if the new
-// start fails. fresh is a restart, a new playthrough; else a rewind,
-// which keeps what its map has posted, even back to the start. s.mu is
-// held.
-func (s *server) againLocked(c *addon.Context, ch *chat, where int, fresh bool) (text string, rewound bool, why string) {
+// start fails. Either way its map starts afresh. s.mu is held.
+func (s *server) againLocked(c *addon.Context, ch *chat, where int) (text string, rewound bool, why string) {
 	id, at, reached, why := playedLocked(ch)
 	if why != "" {
 		return "", false, why
@@ -719,7 +711,7 @@ func (s *server) againLocked(c *addon.Context, ch *chat, where int, fresh bool) 
 		}
 	}
 	old := ch.Play
-	if err := s.startLocked(c, ch, id, at, before, fresh); err != nil {
+	if err := s.startLocked(c, ch, id, at, before); err != nil {
 		s.log.Printf("story %s can't start: %s", id, errKind(err))
 		return "", false, "That story can't be played: its file has a mistake."
 	}
@@ -777,7 +769,7 @@ func (s *server) backLabelLocked(c *addon.Context, ch *chat, label string) (text
 		}
 		return "", false, why + " Reached: " + strings.Join(names, ", ") + "."
 	}
-	return s.againLocked(c, ch, menu[found].at, false)
+	return s.againLocked(c, ch, menu[found].at)
 }
 
 // backItem is a checkpoint an ending offers: its label, and where
@@ -2191,7 +2183,7 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 				why = s.rewindLocked(ch) // the story on carries on
 			}
 			if why == "" {
-				_, rewound, why = s.againLocked(c, ch, where, kind == "restart")
+				_, rewound, why = s.againLocked(c, ch, where)
 			}
 			if why == "" {
 				s.goLocked(c, ch.Play)

@@ -99,7 +99,8 @@ type chat struct {
 	Fast bool `json:"fast,omitempty"` // fast mode: on once the chat has reached an ending of the story played
 
 	// Map is what the map of the story on, or that last ended, has
-	// posted in its playthrough, rewinds included; nil for none.
+	// posted in its playthrough since it began or was last rewound; nil
+	// for none.
 	Map *mapState `json:"map,omitempty"`
 
 	// After is what the latest ending's story has still to post after

@@ -291,11 +291,15 @@ by the shape of the app's code and layouts, never by a game's names:
   opens; and the map, a picture alone, after a passage that leaves a
   place not yet posted in the playthrough. Both go just before the
   passage's question, if its last line asks it, else after its lines,
-  the line first. A rewind, ⏪ or a past choice keeps what was posted;
-  a line still to come when one replaces the play is posted by the new
-  one. A rewind to before the map opened shuts `/story map` again, and
-  its line isn't posted again. `/story restart`, 🔄 Restart and
-  starting a story afresh start over; so does another story.
+  the line first. Every new playthrough starts over, as speakers'
+  pictures do: `/story restart`, 🔄 Restart, starting a story afresh,
+  another story, and a rewind too (`/story rewind`, with a label or
+  without, to the start or to a checkpoint that is gone, ⏪, or a past
+  choice changed). So after one, the map is posted again on coming to
+  each place, the first passage played included, and the line again as
+  the map opens, once more. A line still to come when one replaces the
+  play is posted by the new one. A rewind to before the map opened
+  shuts `/story map` again.
 - **`/story map`:** the map of the story on as it is now, a picture
   alone, once it is open; "The map isn't available yet." before, "This
   story has no map." in a story without one, and "No story is on.
@@ -554,7 +558,8 @@ order.
     latest list with a flag: its post and its number;
   - for a story with a map, what its playthrough has posted of it:
     whether the line that it is open has gone, and the places posted,
-    each a variable and its value;
+    each a variable and its value, since the playthrough began or was
+    last rewound;
   - its tokens for signalbot's rate, as of when they were counted and
     when they last filled up, and the posts held for them, each with
     when it was held and the playthrough on then;
