@@ -344,6 +344,10 @@ func planFix(fx fix, target, en wpDocs, seen map[string]bool, hit map[fixTarget]
 	if why != fixApplied {
 		return jf, e, why
 	}
+	if e.start == e.end { // a string the language lacks, added: one per key, by seen
+		seen[fx.ID] = true
+		return jf, e, why
+	}
 	if hit[fixTarget{jf, e.start}] {
 		return nil, fixEdit{}, fixOther
 	}
@@ -376,6 +380,9 @@ func planOne(fx fix, target, en wpDocs, seen map[string]bool) (*jfile, fixEdit, 
 	}
 	jf, n := target.find(id, en)
 	if n == nil {
+		if e, ok := target.addString(id, fx); ok {
+			return target.s, e, fixApplied
+		}
 		return nil, fixEdit{}, fixUnknown
 	}
 	if id.kind == idW && textEntries(target.w, id.key) != textEntries(en.w, id.key) {
@@ -562,6 +569,19 @@ func (d wpDocs) source(id fixID, en wpDocs) (string, bool) {
 		return "", false
 	}
 	return jf.str(n)
+}
+
+// addString is the edit that adds string id, which English has and the
+// language's strings file lacks, with fx's text: put first in the file's
+// object, so no other value moves. Only a "text" fix adds one, and only
+// to a file whose object has a key already, so a comma can follow it.
+func (d wpDocs) addString(id fixID, fx fix) (fixEdit, bool) {
+	if id.kind != idS || fx.Text == nil || d.s == nil || d.s.root.kind != chObject || len(d.s.root.keys) == 0 || d.s.get(d.s.root, id.key) != nil {
+		return fixEdit{}, false
+	}
+	at := d.s.root.start + 1
+	v := slices.Concat(jsonString(id.key), []byte{chColon}, jsonString(*fx.Text), []byte{chComma})
+	return fixEdit{at, at, v}, true
 }
 
 // textEntries is how many "text" entries waypoint key of waypoints

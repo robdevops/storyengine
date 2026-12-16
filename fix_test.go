@@ -386,3 +386,39 @@ func TestFixNotString(t *testing.T) {
 		t.Errorf("why %d", why)
 	}
 }
+
+// TestFixAddString: a "text" fix of a string English has and the
+// language lacks adds it, two of them too; a "js" one, or one for a key
+// neither has, is skipped as unknown.
+func TestFixAddString(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "alice")
+	writeFiles(t, dir, map[string]string{"game.apk": apkOf(t, map[string]string{
+		"waypoints_en.json":  fixWaypoints("Hello, Bob.", "Hi ", ", Bob here.", "At the gate.", "Bye"),
+		"categories_en.json": fixCategoriesEn,
+		"strings_en.json":    `{"ui_ok": "OK", "ui_back": "Back", "ui_menu": "Menu"}`,
+		"waypoints_cn.json":  fixWaypoints("Halo Bob.", "Hai ", ", hier Bob.", "Am Tor.", "Tschau"),
+		"categories_cn.json": fixCategoriesCn,
+		"strings_cn.json":    `{"ui_ok": "Gut"}`,
+	})})
+	pkg := filepath.Join(dir, "game.apk")
+	writeFix(t, pkg, `[
+	{"id": "S:ui_back", "en": "`+fp("Back")+`", "text": "Zurück"},
+	{"id": "S:ui_menu", "en": "`+fp("Menu")+`", "text": "Menü"},
+	{"id": "S:ui_menu", "en": "`+fp("Menu")+`", "text": "Liste"},
+	{"id": "S:ui_none", "en": "`+fp("None")+`", "text": "Nichts"}
+]`)
+	files, _ := cnFiles(t, dir)
+	var got map[string]string
+	if err := json.Unmarshal([]byte(files["strings"]), &got); err != nil || got["ui_back"] != "Zurück" || got["ui_menu"] != "Menü" || got["ui_ok"] != "Gut" || len(got) != 3 {
+		t.Errorf("strings %v %v:\n%s", got, err, files["strings"])
+	}
+	if out, _ := checkOut("-v", dir); !strings.Contains(out, ": fixes cn: 2 applied, 2 skipped (0 changed source, 1 unknown id, 0 code mismatch, 1 other)\n") {
+		t.Errorf("check:\n%s", out)
+	}
+	s, _ := parseDoc([]byte(`{"ui_ok": "Gut"}`))
+	e, _ := parseDoc([]byte(`{"ui_ok": "OK", "ui_back": "Back"}`))
+	js := `"Zurück"`
+	if _, _, why := planFix(fix{ID: "S:ui_back", En: fp("Back"), JS: &js}, wpDocs{s: s}, wpDocs{s: e}, map[string]bool{}, map[fixTarget]bool{}); why != fixUnknown {
+		t.Errorf("js on a string to add: why %d", why)
+	}
+}

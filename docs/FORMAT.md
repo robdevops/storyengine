@@ -683,7 +683,8 @@ left out.
     *English* categories file. The language's action is the one with
     the same `identifier` in its category of that `identifier`, as a
     language's file may order its categories and actions otherwise;
-  - `S:KEY`, the strings file's `KEY`.
+  - `S:KEY`, the strings file's `KEY`. A `text` fix of a key the
+    English has and the language's strings file lacks adds it.
 - **`en`** is the fingerprint of the English text the fix was made
   against: the first 16 hex digits of the SHA-256 of its UTF-8 (of
   `Hello`, `185f8db32271fe25`). For a
