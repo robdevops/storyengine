@@ -281,17 +281,21 @@ func TestGameEndings(t *testing.T) {
 	}
 }
 
-// TestLockLines: a rewind or fast mode asked for before an ending gets
-// storyengine's own line, in every story: settings that once worded
-// them, from an add-on, load and are ignored, as any unknown setting.
+// TestLockLines: a rewind, fast mode or a past choice asked for before an
+// ending gets storyengine's own line, in every story: settings that once
+// worded them, from an add-on, load and are ignored, as any unknown
+// setting.
 func TestLockLines(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "own", ":: StorySettings\nrewind locked: Bob says: finish first.\nchoice locked: Later, Bob.\nfast locked:   Not   yet, Alice.\n\n"+
-		":: Start\nAlice waits.\n<<choice [[Go|End]]>> <<choice [[Stay|End]]>>\n\n:: End\nBye.\n")
+		":: Start\nAlice waits.\n<<choice [[Go|Mid]]>> <<choice [[Stay|Mid]]>>\n\n:: Mid\nBob waits.\n<<choice [[On|End]]>> <<choice [[Off|End]]>>\n\n:: End\nBye.\n")
 	r.restart(nil)
-	r.story("own", aliceDM, alice, false)
+	r.story("own", aliceDM, alice, true)
 	r.clock.advance(time.Minute)
-	r.ops()
+	q := question(r.ops())
+	if len(q.Buttons) != 2 || q.Buttons[1][0].Data != "c.1.1.2" {
+		t.Fatalf("the first question %+v", q)
+	}
 	if r.s.stories["own"] == nil {
 		t.Fatal("a story with the old lock-line settings didn't load")
 	}
@@ -300,5 +304,13 @@ func TestLockLines(t *testing.T) {
 	}
 	if got := words(r.story("fast", aliceDM, alice, false)); got != "Fast mode opens once you've reached an ending." {
 		t.Errorf("fast %q", got)
+	}
+	if got := r.press("c.1.1.1", aliceDM, alice); got != "" {
+		t.Fatalf("press %q", got)
+	}
+	r.clock.advance(time.Minute)
+	r.ops()
+	if got := r.press("c.1.1.2", aliceDM, alice); got != "You can change a past choice once you've reached an ending." {
+		t.Errorf("past choice %q", got)
 	}
 }

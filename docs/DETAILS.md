@@ -604,8 +604,11 @@ extension. Its tools, all for the bot alone:
   without it. Passes come from groups and channels the add-on's `chats`
   lists by ID, on all four networks (Discord and Slack channels as
   `discord:<channel ID>` and `slack:<channel ID>`, a thread counting as
-  its channel), and end when the person leaves the group or channel
-  (Slack: the channel; Discord: the server, with Server Members Intent),
+  its channel: a Slack thread always, a Discord thread once Discord has
+  told the bot whose thread it is), and end when the person leaves the
+  group or channel (Telegram: only where the bot is a group admin;
+  Slack: the channel; Discord: the server, with Server Members Intent;
+  an archived Discord thread from before startup keeps its passes),
   else 24 hours after their last use; signalbot keeps them.
 
 - **Posts:** lines, questions and endings are outbox posts. A question's
