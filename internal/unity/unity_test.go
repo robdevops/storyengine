@@ -254,6 +254,15 @@ func FuzzSerialized(f *testing.F) {
 		s.Add(2, 1, []byte("Bob"))
 		f.Add(s.Bytes())
 	}
+	var s unitytest.File
+	s.Add(1, 1, unitytest.GameObject("Alice", unitytest.Ref{Path: 2}))
+	s.Add(2, 114, unitytest.MonoBehaviour(unitytest.Ref{Path: 1}, unitytest.Ref{Path: 3}, "", []byte("Bob")))
+	s.Add(3, 115, unitytest.MonoScript("BobSays", "BobSays", "Garden", "Assembly-CSharp"))
+	s.Add(4, 49, unitytest.TextAsset("letter", []byte("Dear Bob")))
+	s.Add(5, 141, unitytest.BuildSettings("Assets/Gate.unity"))
+	s.Add(6, 28, unitytest.Texture{Name: "gate", Data: []byte{1, 2}}.Bytes())
+	s.Add(7, 213, unitytest.Sprite{Name: "gate", Texture: unitytest.Ref{Path: 6}}.Bytes())
+	f.Add(s.Bytes())
 	f.Fuzz(func(t *testing.T, data []byte) {
 		s, err := unity.ReadSerialized(bytes.NewReader(data), int64(len(data)))
 		if err != nil {
@@ -262,6 +271,22 @@ func FuzzSerialized(f *testing.F) {
 		for _, o := range s.Objects() {
 			if _, err := s.Read(o); err != nil {
 				t.Fatalf("object %d: %v", o.PathID, err)
+			}
+			switch o.ClassID {
+			case unity.ClassGameObject:
+				s.GameObject(o)
+			case unity.ClassMonoBehaviour:
+				s.MonoBehaviour(o)
+			case unity.ClassMonoScript:
+				s.MonoScript(o)
+			case unity.ClassTextAsset:
+				s.TextAsset(o)
+			case unity.ClassBuildSettings:
+				s.BuildSettings(o)
+			case unity.ClassTexture2D:
+				s.Texture2D(o)
+			case unity.ClassSprite:
+				s.Sprite(o)
 			}
 		}
 		s.Externals()

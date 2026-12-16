@@ -1,8 +1,10 @@
 // Package unity reads what the story engine needs of a game built with
-// Unity: the UnityFS bundle a build packs its files in, and the
-// serialized files inside it or beside it with their objects. It reads
-// lazily: a bundle's blocks are decompressed as they are read, a few at
-// a time, and no file is read whole.
+// Unity: the UnityFS bundle a build packs its files in, the serialized
+// files inside it or beside it with their objects, the few native
+// objects a story needs (scripts, game objects, scenes, text, sprites
+// and textures), and the references between objects across files. It
+// reads lazily: a bundle's blocks are decompressed as they are read, a
+// few at a time, and no file is read whole.
 package unity
 
 import (
