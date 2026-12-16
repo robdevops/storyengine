@@ -261,6 +261,9 @@ func (s *server) linePause(fast bool, prev, line string) (wait, typing time.Dura
 		wait, typing = s.linePause(fast, prev, line)
 		return max(wait, s.scale(beat)), typing
 	}
+	if _, _, pic := lineParts(line); systemLine(line) || pic == unlockPicture {
+		return s.scale(systemGap), 0 // the app's own, typed by nobody
+	}
 	if strings.HasPrefix(line, tickMark) { // a countdown's: a second, as the app's counts
 		return s.scale(time.Second), 0
 	}
@@ -272,6 +275,26 @@ func (s *server) linePause(fast bool, prev, line string) (wait, typing time.Dura
 		return typing, typing
 	}
 	return max(typing, s.pause(prev)), typing
+}
+
+// systemGap is the wait before a line that shows no "typing…": a system
+// line, or the map's unlock line.
+const systemGap = 2 * time.Second
+
+// systemLine is whether line, as a play keeps it, is the app's own
+// rather than anyone's message: text wholly in square brackets, as
+// "[Bob is away]", in italics or not, with no picture.
+func systemLine(line string) bool {
+	text, _, pic := lineParts(line)
+	if pic != "" {
+		return false
+	}
+	text, _ = lineVoice(text)
+	t := strings.TrimSpace(text)
+	if len(t) > 2 && t[0] == chUnder && t[len(t)-1] == chUnder {
+		t = strings.TrimSpace(t[1 : len(t)-1])
+	}
+	return story.Bracketed(t)
 }
 
 // fastLocked reports whether chat plays p in fast mode: it is on there,

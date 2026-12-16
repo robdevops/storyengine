@@ -309,6 +309,39 @@ func TestPlayDM(t *testing.T) {
 	}
 }
 
+// TestSystemLineTyping: a line wholly in square brackets, the app's own,
+// shows no "typing…" before it, in italics or not, and comes 2 seconds
+// after the line before; the line after it is typed.
+func TestSystemLineTyping(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "sys", ":: Start\nHi, Bob.\n[Bob is away]\n_[Alice waits]_\nBack now.\n")
+	r.restart(nil)
+	r.story("sys", aliceDM, alice, false)
+	var posts []string
+	var at []int // tenths of a second
+	for i := 0; i < 300 && len(posts) < 4; i++ {
+		before := r.typing
+		r.clock.advance(100 * time.Millisecond)
+		p := r.posts()
+		for _, x := range p {
+			if (x == "_[Bob is away]_" || x == "_[Alice waits]_") && r.typing != before {
+				t.Errorf("typing before %q", x)
+			}
+			at = append(at, i+1)
+		}
+		posts = append(posts, p...)
+	}
+	if len(at) == 4 && (at[1]-at[0] != 20 || at[2]-at[1] != 20) {
+		t.Errorf("system lines not 2 seconds apart: %v", at)
+	}
+	if !slices.Equal(posts, []string{"Hi, Bob.", "_[Bob is away]_", "_[Alice waits]_", "Back now."}) {
+		t.Fatalf("posted %q", posts)
+	}
+	if r.typing == 0 {
+		t.Errorf("no typing at all")
+	}
+}
+
 // TestReadingPause: a line waits for the line before it to be read, the
 // longer of the two pauses, with "typing…" only for its own pause at the
 // end; a long typing part shows it again before the bot's 10 seconds

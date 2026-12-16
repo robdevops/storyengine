@@ -114,7 +114,9 @@ reports. Neither prints any of the text.
   out: after a long line, a short one is typed only once the long one
   has been read. A typing part longer than 9 seconds shows "typing…"
   again 9 seconds in, as the bot shows it for 10 at most. A line due
-  past the posting window shows none: it waits for `/story`.
+  past the posting window shows none: it waits for `/story`. Nor does a
+  system line, wholly in square brackets ("[Bob is away]"), which
+  nobody types: it comes 2 seconds after the line before.
 - **At a delay:** the story's `StoryBusy` passage is posted as a wait of
   30 seconds or more starts ("[Bob is busy]"), or "[user is away]"
   without one, as in the original app; a shorter wait is silent. The 30
@@ -302,8 +304,8 @@ by the shape of the app's code and layouts, never by a game's names:
 - **Places:** a playthrough's places are its variables that a marker
   the screen shows depends on, with their values. A value whose marker
   is no picture is no place.
-- **Posts:** the line "[command unlocked: /story map]" is posted, a
-  second after the line before it, with no "typing…", when the map
+- **Posts:** the line "[command unlocked: /story map]" is posted, 2
+  seconds after the line before it, with no "typing…", when the map
   opens; and the map, a picture alone, after a passage that leaves a
   place not yet posted in the playthrough. Both go just before the
   passage's question, if its last line asks it, else after its lines,
