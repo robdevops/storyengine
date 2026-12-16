@@ -67,6 +67,9 @@ type server struct {
 	asks     sync.WaitGroup         // the model's readings of typed answers under way, their saves included
 	pictures map[string]addon.Image // pictures read for posts, by story id and file: Data "" if it can't be posted
 	loc      *time.Location         // the bot's time zone, for the night (dayTime)
+	// handoffs are the groups' /story gone on to the sender's DM, by
+	// their DM post's ID, until its report comes (group.go).
+	handoffs map[string]*handoff
 
 	saveMu sync.Mutex // one save at a time, so the last one written is the newest
 }
@@ -113,13 +116,14 @@ type saved struct {
 // maxChats caps the chats kept.
 const maxChats = 10000
 
-// The tools: the commands, a press of a choice's buttons, and the watch
-// that takes typed answers.
+// The tools: the commands, a press of a choice's buttons, the watch
+// that takes typed answers, and the report of a post to a DM.
 const (
 	storyTool = "story"
 	pickTool  = "pick"
 	pressTool = "press"
 	replyTool = "reply"
+	dmTool    = "dm_sent"
 )
 
 // newServer loads the stories in cfg.StoryDir and the state saved in
@@ -131,7 +135,8 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 		stories: map[string]*story.Story{}, asking: map[string]bool{},
 		chats:  map[string]*chat{},
 		timers: map[string]stopper{}, flushers: map[string]stopper{},
-		loc: time.Local,
+		handoffs: map[string]*handoff{},
+		loc:      time.Local,
 	}
 	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Version: "1", Tools: s.tools(), Now: clk.Now, Changed: s.save})
 	s.loadStories()
@@ -139,14 +144,24 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 	if _, err := s.doc.Load(&st); err != nil {
 		return nil, err
 	}
+	groups := map[string]bool{} // the chats of group playthroughs, saved before stories left groups
 	for id, c := range st.Chats {
 		if c != nil && validID(id, "c_") {
 			s.chats[id] = c
+			if c.Play != nil && c.Play.Group {
+				groups[id] = true
+			}
 		}
 	}
-	s.srv.Restore(st.Outbox)
+	// Their posts still in the outbox are not posted: Restore comes
+	// before any op is queued, so they are left out of it.
+	outbox := slices.DeleteFunc(st.Outbox, func(h addon.Held) bool {
+		return groups[h.Op.Chat] && (h.Op.Op == "post" || h.Op.Op == "typing")
+	})
+	s.srv.Restore(outbox)
 	s.mu.Lock()
 	s.moveSavesLocked()
+	s.stopGroupsLocked()
 	s.pruneAskedLocked()
 	n := 0
 	for id, c := range s.chats {
@@ -173,7 +188,7 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 		}
 	}
 	s.mu.Unlock()
-	s.log.Printf("started: %d stories, %d playthroughs, %d ops held", len(s.stories), n, len(st.Outbox))
+	s.log.Printf("started: %d stories, %d playthroughs, %d ops held", len(s.stories), n, len(outbox))
 	s.save()
 	return s, nil
 }
@@ -979,16 +994,50 @@ func langMenu(ch *chat, n int, e entry) [][]addon.Button {
 
 // listResult is the stories there are, after lead: where c's chat shows
 // buttons, and there are at most 25, a button for each, by its title,
-// that starts it; else storyList. A list with a story in several
+// that starts it; else storyListLocked. A list with a story in several
 // languages is a post of its own, so its flag can open its language menu
 // in place, and the answer is lead alone.
 func (s *server) listResult(c *addon.Context, lead string) addon.Result {
 	s.mu.Lock()
-	es := s.entriesLocked()
 	var ch *chat
-	if len(codesOf(es)) > 0 {
+	if len(codesOf(s.entriesLocked())) > 0 {
 		ch = s.chatLocked(c.Chat)
 	}
+	op, flags := s.listOpLocked(c, ch, "")
+	if flags {
+		op.Chat = c.Chat
+		id := s.queueLoud(op)
+		if id != "" {
+			ch.ListPost, ch.Lists = id, ch.Lists+1
+		}
+		text := s.storyListLocked()
+		s.mu.Unlock()
+		if id == "" {
+			return addon.Text(lead + text)
+		}
+		s.save()
+		if lead = strings.TrimSpace(lead); lead == "" {
+			return addon.Result{}
+		}
+		return addon.Text(lead)
+	}
+	s.mu.Unlock()
+	r := addon.Text(lead + op.Text)
+	if op.Buttons != nil {
+		r.Meta = &addon.ResultMeta{Buttons: op.Buttons, OnPress: pressTool}
+	}
+	return r
+}
+
+// listOpLocked is the list as a post op for c's chat, after lead: with a
+// button for each story, as listResult has them, where the chat shows
+// buttons and they fit (OnPress press), else storyListLocked's text. flags is
+// whether its buttons have a language flag, for list ch.Lists+1: the
+// post's ID then goes in ch's ListPost, and ch.Lists counts it, once it
+// is queued. ch may be nil where no story is in several languages. s.mu
+// is held.
+func (s *server) listOpLocked(c *addon.Context, ch *chat, lead string) (op addon.Op, flags bool) {
+	es := s.entriesLocked()
 	var rows [][]addon.Button
 	if c.Buttons && len(es) > 0 && len(es) <= 25 {
 		n := 0
@@ -1000,25 +1049,10 @@ func (s *server) listResult(c *addon.Context, lead string) addon.Result {
 			rows = nil
 		}
 	}
-	if rows != nil && ch != nil {
-		if id := s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: listTextOf(es), Buttons: rows, OnPress: pressTool}); id != "" {
-			ch.ListPost, ch.Lists = id, ch.Lists+1
-			s.mu.Unlock()
-			s.save()
-			if lead = strings.TrimSpace(lead); lead == "" {
-				return addon.Result{}
-			}
-			return addon.Text(lead)
-		}
-		rows = nil
-	}
-	s.mu.Unlock()
 	if rows == nil {
-		return addon.Text(lead + s.storyList())
+		return addon.Op{Op: "post", Chat: c.Chat, Text: lead + s.storyListLocked()}, false
 	}
-	r := addon.Text(lead + listTextOf(es))
-	r.Meta = &addon.ResultMeta{Buttons: rows, OnPress: pressTool}
-	return r
+	return addon.Op{Op: "post", Chat: c.Chat, Text: lead + listTextOf(es), Buttons: rows, OnPress: pressTool}, ch != nil && len(codesOf(es)) > 0
 }
 
 // listTextOf is the text of a list post of es's buttons: listText, then,
@@ -1115,12 +1149,11 @@ func packRows(rows *[][]addon.Button) bool {
 	return true
 }
 
-// storyList is /story's answer with no story on: a line for each story,
+// storyListLocked is /story's answer with no story on: a line for each story,
 // a story in several languages with its codes, under its heading, in
-// bold, if the stories have categories, and how to start one.
-func (s *server) storyList() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+// bold, if the stories have categories, and how to start one. s.mu is
+// held.
+func (s *server) storyListLocked() string {
 	if len(s.stories) == 0 {
 		return "There are no stories yet: the bot's owner adds them to its stories folder."
 	}
@@ -1162,6 +1195,7 @@ func (s *server) tools() []addon.Tool {
 		{Name: pickTool, Description: "/pick N: choose what happens next.", Schema: args, Visibility: bot, Call: s.pickCommand},
 		{Name: pressTool, Description: "A press of a choice's buttons.", Schema: json.RawMessage(`{"type":"object","properties":{"press":{"type":"string"}},"required":["press"]}`), Visibility: bot, Call: s.press},
 		{Name: replyTool, Description: "A typed answer to the story: the model decides which choice it picks.", Schema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}}}`), Visibility: bot, Call: s.reply},
+		{Name: dmTool, Description: "A report of a post to a DM: whether it went.", Schema: json.RawMessage(`{"type":"object","properties":{"op":{"type":"string"},"chat":{"type":"string"},"sent":{"type":"boolean"},"reason":{"type":"string"}},"required":["op","sent"]}`), Visibility: bot, Call: s.dmReport},
 	}
 }
 

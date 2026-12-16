@@ -24,10 +24,11 @@ import (
 	"github.com/robdevops/storyengine/story"
 )
 
-// The chats and people of the tests: Alice's DM with the bot, and a group
-// Alice and Bob are in.
+// The chats and people of the tests: Alice's and Bob's DMs with the bot,
+// and a group Alice and Bob are in.
 const (
 	aliceDM = "c_alice"
+	bobChat = "c_bob"
 	group   = "c_group"
 	alice   = "u_alice"
 	bob     = "u_bob"
@@ -143,6 +144,9 @@ type rig struct {
 	at     string                     // the outbox cursor read up to
 	model  func(prompt string) string // the bot's model, if it offers one
 	typing int                        // typing ops read
+	// caps is what the bot offers beyond buttons and reply watches: its
+	// network ("telegram" if none) and DMs from groups with reports.
+	caps addon.Capability
 }
 
 func newRig(t *testing.T, vars map[string]string) *rig {
@@ -171,7 +175,9 @@ func (r *rig) start(vars map[string]string) {
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	r.c = connect(r.t, r.s, true, r.model)
+	caps := r.caps
+	caps.Buttons, caps.WatchReplies = true, true
+	r.c = connectCaps(r.t, r.s, caps, r.model)
 	r.at = "0"
 }
 
@@ -361,11 +367,11 @@ func TestReadingPause(t *testing.T) {
 }
 
 // TestButtons plays with buttons: the question carries the choices as its
-// buttons; a press continues, marks the choice, and in a group says who
-// made it; a stale or repeated press is refused.
+// buttons; a press continues and marks the choice, posting nothing more;
+// a stale or repeated press is refused.
 func TestButtons(t *testing.T) {
 	r := newRig(t, nil)
-	res := r.story("test", group, alice, true)
+	res := r.story("test", bobChat, alice, true)
 	if words(res) != "Starting 📖 Test Run" || res.Meta == nil || res.Meta.Buttons != nil {
 		t.Fatalf("start %+v", res)
 	}
@@ -385,30 +391,29 @@ func TestButtons(t *testing.T) {
 	if why := checkButtons(q.Buttons); why != "" {
 		t.Errorf("the bot would refuse the buttons: %s", why)
 	}
-	if got := r.press("p0.1", group, bob); got != "That choice has passed." {
+	if got := r.press("p0.1", bobChat, bob); got != "That choice has passed." {
 		t.Errorf("an old press: %q", got)
 	}
-	if got := r.press("c.1.1.2", group, bob); got != "" {
+	if got := r.press("c.1.1.2", bobChat, bob); got != "" {
 		t.Fatalf("press %q", got)
 	}
 	ops = r.ops()
-	if len(ops) != 2 || ops[0].Op != "buttons" || ops[0].Post != q.ID || ops[0].Chat != group || ops[0].Text != q.Text ||
+	if len(ops) != 1 || ops[0].Op != "buttons" || ops[0].Post != q.ID || ops[0].Chat != bobChat || ops[0].Text != q.Text ||
 		len(ops[0].Buttons) != 2 || ops[0].Buttons[0][0] != (addon.Button{Label: "Go left", Data: "c.1.1.1"}) ||
-		ops[0].Buttons[1][0] != (addon.Button{Label: "✓ Go right", Data: "c.1.1.2", Highlight: true}) ||
-		ops[1].Text != "{u_bob} ➜ Go right" {
+		ops[0].Buttons[1][0] != (addon.Button{Label: "✓ Go right", Data: "c.1.1.2", Highlight: true}) {
 		t.Fatalf("after the press %+v", ops)
 	}
 	if why := checkButtons(ops[0].Buttons); why != "" {
 		t.Errorf("the bot would refuse the marked buttons: %s", why)
 	}
-	if got := r.press("c.1.1.2", group, alice); got != "Already chosen." {
+	if got := r.press("c.1.1.2", bobChat, alice); got != "Already chosen." {
 		t.Errorf("the mark pressed: %q", got)
 	}
 	// Buttons of older versions: "done", and p<step>.<n>.
-	if got := r.press("done", group, alice); got != "Already chosen." {
+	if got := r.press("done", bobChat, alice); got != "Already chosen." {
 		t.Errorf("an old mark pressed: %q", got)
 	}
-	if got := r.press("p1.1", group, alice); got != "There's no choice to make right now." {
+	if got := r.press("p1.1", bobChat, alice); got != "There's no choice to make right now." {
 		t.Errorf("a stale press: %q", got)
 	}
 	r.clock.advance(time.Minute)
@@ -692,6 +697,13 @@ type rpcIn struct {
 // shows buttons if buttons.
 func connect(t *testing.T, s *server, buttons bool, model func(string) string) *client {
 	t.Helper()
+	return connectCaps(t, s, addon.Capability{Buttons: buttons, WatchReplies: true}, model)
+}
+
+// connectCaps is connect, as a bot that offers caps, on Telegram if they
+// name no network.
+func connectCaps(t *testing.T, s *server, caps addon.Capability, model func(string) string) *client {
+	t.Helper()
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -707,16 +719,18 @@ func connect(t *testing.T, s *server, buttons bool, model func(string) string) *
 		c.read(outR)
 	}()
 	t.Cleanup(c.close)
-	caps := map[string]any{"experimental": map[string]any{
-		addon.KeyAddon: addon.Capability{Version: addon.Version, Network: "telegram", Buttons: buttons, WatchReplies: true},
-	}}
+	caps.Version = addon.Version
+	if caps.Network == "" {
+		caps.Network = "telegram"
+	}
+	all := map[string]any{"experimental": map[string]any{addon.KeyAddon: caps}}
 	if model != nil {
-		caps["sampling"] = map[string]any{}
+		all["sampling"] = map[string]any{}
 	}
 	var r initializeResult
 	c.result("initialize", map[string]any{
 		"protocolVersion": protocolVersion,
-		"capabilities":    caps,
+		"capabilities":    all,
 	}, &r)
 	if r.ProtocolVersion != protocolVersion || r.ServerInfo.Name != "storyengine" {
 		t.Fatalf("initialize: %+v", r)
@@ -839,7 +853,7 @@ func (c *client) result(method string, params any, v any) {
 
 // from is the context of a message sent at now by user in chat.
 func from(chat, user string, now time.Time) callContext {
-	return callContext{Chat: chat, Sender: user, Ref: "r_1", Addressed: true, Group: chat != aliceDM, Sent: now.Unix(),
+	return callContext{Chat: chat, Sender: user, Ref: "r_1", Addressed: true, Group: strings.HasPrefix(chat, "c_group"), Sent: now.Unix(),
 		Deadline: time.Now().Add(15 * time.Second).Unix()}
 }
 
@@ -975,17 +989,18 @@ func TestTyped(t *testing.T) {
 		t.Fatal("no ending, or the watch not ended")
 	}
 
-	// A choice's words or number: no model needed. In a group, who chose.
-	r.story("test", group, alice, false)
+	// A choice's words or number: no model needed, and nothing posted:
+	// the player's message says what they chose.
+	r.story("test", bobChat, bob, false)
 	r.clock.advance(time.Minute)
 	r.posts()
-	r.reply("go LEFT!", group, bob)
-	if p := r.posts(); len(p) != 1 || p[0] != "{u_bob} ➜ Go left" {
+	r.reply("go LEFT!", bobChat, bob)
+	if p := r.posts(); len(p) != 0 || r.chatState(bobChat).Play.Passage != "Left" {
 		t.Fatalf("by words %q", p)
 	}
 	r.clock.advance(time.Minute)
 	r.posts()
-	r.reply("ok", group, alice)
+	r.reply("ok", bobChat, bob)
 	if p := r.posts(); len(p) != 0 {
 		t.Fatalf("an answer during a wait %q", p)
 	}
@@ -1135,7 +1150,7 @@ func TestRewind(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "days", rewindStory)
 	r.restart(nil)
-	r.story("days", group, alice, true)
+	r.story("days", bobChat, alice, true)
 	r.clock.advance(time.Minute)
 	if p := r.posts(); len(p) != 2 || p[0] != "Day one." || p[1] != "_[user is away]_" {
 		t.Fatalf("day one %q", p)
@@ -1152,7 +1167,7 @@ func TestRewind(t *testing.T) {
 	if q.Text != "Day two, before: 1." || len(q.Buttons) != 2 || r.typing != 1 {
 		t.Fatalf("day two %+v, %d typing", q, r.typing)
 	}
-	if got := r.press("p1.1", group, bob); got != "" {
+	if got := r.press("p1.1", bobChat, bob); got != "" {
 		t.Fatalf("press %q", got)
 	}
 	r.clock.advance(time.Minute)
@@ -1175,20 +1190,20 @@ func TestRewind(t *testing.T) {
 	}
 
 	// Rewound: day two again, $before kept, $after as it was at dawn.
-	if got := r.press("back.1.1", group, bob); got != "" {
+	if got := r.press("back.1.1", bobChat, bob); got != "" {
 		t.Fatalf("rewind %q", got)
 	}
 	r.clock.advance(time.Minute)
 	if p := r.posts(); len(p) != 1 || p[0] != "Day two, before: 1." {
 		t.Fatalf("after the rewind %q", p)
 	}
-	if got := r.press("back.1.1", group, bob); got != "That button is out of date." {
+	if got := r.press("back.1.1", bobChat, bob); got != "That button is out of date." {
 		t.Errorf("a second rewind %q", got)
 	}
 
 	// Where the chat shows no buttons: commands, and /story rewind.
-	r.pick("1", group, alice)
-	r.story("", group, alice, false) // the chat's buttons, as /story sees them
+	r.pick("1", bobChat, alice)
+	r.story("", bobChat, alice, false) // the chat's buttons, as /story sees them
 	r.clock.advance(time.Minute)
 	var p []string
 	for _, o := range r.ops() {
@@ -1199,7 +1214,7 @@ func TestRewind(t *testing.T) {
 	if len(p) == 0 || p[len(p)-1] != "— The End —\n1 of 2 endings found.\n/story restart · /story rewind Start of Day 2\n/story fast for fast mode." {
 		t.Fatalf("the ending without buttons %q", p)
 	}
-	if got := words(r.story("rewind", group, alice, false)); got != "⏪ Start of Day 2" {
+	if got := words(r.story("rewind", bobChat, alice, false)); got != "⏪ Start of Day 2" {
 		t.Fatalf("/story rewind %q", got)
 	}
 	r.clock.advance(time.Minute)
@@ -1207,7 +1222,7 @@ func TestRewind(t *testing.T) {
 		t.Fatalf("after /story rewind %q", p)
 	}
 	// Restart: from the start, its variables afresh.
-	if got := words(r.story("restart", group, alice, false)); got != "🔄 Days" && got != "🔄 days" {
+	if got := words(r.story("restart", bobChat, alice, false)); got != "🔄 Days" && got != "🔄 days" {
 		t.Fatalf("/story restart %q", got)
 	}
 	r.clock.advance(time.Minute)
@@ -1223,48 +1238,48 @@ func TestRewindMenu(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "days", rewindStory)
 	r.restart(nil)
-	r.story("days", group, alice, true)
+	r.story("days", bobChat, alice, true)
 	r.clock.advance(time.Hour + time.Minute)
-	r.pick("2", group, alice) // on to day three
+	r.pick("2", bobChat, alice) // on to day three
 	r.clock.advance(time.Minute)
-	r.pick("1", group, alice) // and dead
+	r.pick("1", bobChat, alice) // and dead
 	r.clock.advance(time.Minute)
 	want := [][]addon.Button{{{Label: "🔄 Restart", Data: "restart.1"}, {Label: "⏩ Fast mode", Data: "fast.1"}, {Label: "⏪ Start of Day 2", Data: "back.1.1"}, {Label: "⏪ Start of Day 3", Data: "back.1.2"}}}
 	if end := endOf(r.ops()); !reflect.DeepEqual(end.Buttons, want) {
 		t.Fatalf("the ending %+v", end.Buttons)
 	}
 	// Back to day three, with $after as it was there.
-	if got := r.press("back.1.2", group, bob); got != "" {
+	if got := r.press("back.1.2", bobChat, bob); got != "" {
 		t.Fatalf("rewind %q", got)
 	}
 	r.clock.advance(time.Minute)
 	if p := r.posts(); len(p) != 1 || p[0] != "Day three, after: 1." {
 		t.Fatalf("day three again %q", p)
 	}
-	r.pick("1", group, alice)
+	r.pick("1", bobChat, alice)
 	r.clock.advance(time.Minute)
 	want = [][]addon.Button{{{Label: "🔄 Restart", Data: "restart.2"}, {Label: "⏩ Fast mode", Data: "fast.2"}, {Label: "⏪ Start of Day 2", Data: "back.2.1"}, {Label: "⏪ Start of Day 3", Data: "back.2.2"}}}
 	if end := endOf(r.ops()); !reflect.DeepEqual(end.Buttons, want) {
 		t.Fatalf("the ending after a rewind %+v", end.Buttons)
 	}
 	// By label.
-	if got := words(r.story("rewind start", group, alice, true)); got != "Which checkpoint? Reached: Start of Story, Start of Day 2, Start of Day 3." {
+	if got := words(r.story("rewind start", bobChat, alice, true)); got != "Which checkpoint? Reached: Start of Story, Start of Day 2, Start of Day 3." {
 		t.Errorf("an ambiguous label %q", got)
 	}
-	if got := words(r.story("rewind Bob", group, alice, true)); !strings.HasPrefix(got, "No checkpoint reached is called bob.") {
+	if got := words(r.story("rewind Bob", bobChat, alice, true)); !strings.HasPrefix(got, "No checkpoint reached is called bob.") {
 		t.Errorf("an unknown label %q", got)
 	}
-	if got := words(r.story("rewind START OF DAY 3", group, alice, true)); got != "⏪ Start of Day 3" {
+	if got := words(r.story("rewind START OF DAY 3", bobChat, alice, true)); got != "⏪ Start of Day 3" {
 		t.Fatalf("/story rewind by label %q", got)
 	}
 	r.clock.advance(time.Minute)
 	if p := r.posts(); len(p) != 1 || p[0] != "Day three, after: 1." {
 		t.Fatalf("after /story rewind by label %q", p)
 	}
-	if got := words(r.story("rewind start of day 2", group, alice, true)); got != "⏪ Start of Day 2" {
+	if got := words(r.story("rewind start of day 2", bobChat, alice, true)); got != "⏪ Start of Day 2" {
 		t.Fatalf("/story rewind by an earlier label %q", got)
 	}
-	if got := words(r.story("rewind start of s", group, alice, true)); got != "🔄 Days" && got != "🔄 days" {
+	if got := words(r.story("rewind start of s", bobChat, alice, true)); got != "🔄 Days" && got != "🔄 days" {
 		t.Fatalf("/story rewind to the start %q", got)
 	}
 }
@@ -1278,17 +1293,17 @@ func TestRewindLocked(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "days", rewindStory)
 	r.restart(nil)
-	r.story("days", group, alice, true)
+	r.story("days", bobChat, alice, true)
 	r.clock.advance(time.Hour + time.Minute)
 	r.ops()
 	const locked = "Rewind opens once the story reaches an ending."
 	for _, args := range []string{"rewind", "rewind start of day 2", "rewind Bob", "rewind start", "rewind start of s"} {
-		if got := words(r.story(args, group, alice, true)); got != locked {
+		if got := words(r.story(args, bobChat, alice, true)); got != locked {
 			t.Errorf("/story %s before an ending %q", args, got)
 		}
 	}
 	for _, data := range []string{"rewind", "rewind.1", "back.1.0"} {
-		if got := r.press(data, group, bob); got != locked {
+		if got := r.press(data, bobChat, bob); got != locked {
 			t.Errorf("a %s press before an ending %q", data, got)
 		}
 	}
@@ -1297,7 +1312,7 @@ func TestRewindLocked(t *testing.T) {
 		t.Fatalf("the refusals played %q", p)
 	}
 	// The story carries on.
-	r.pick("1", group, alice)
+	r.pick("1", bobChat, alice)
 	r.clock.advance(time.Minute)
 	if end := endOf(r.ops()); !strings.HasPrefix(end.Text, "— The End —\n1 of 2 endings found.") {
 		t.Fatalf("the ending %+v", end)
@@ -1305,15 +1320,15 @@ func TestRewindLocked(t *testing.T) {
 
 	// Another playthrough, after the engine restarts: open from the start.
 	r.restart(nil)
-	if got := words(r.story("restart", group, alice, true)); got != "🔄 Days" && got != "🔄 days" {
+	if got := words(r.story("restart", bobChat, alice, true)); got != "🔄 Days" && got != "🔄 days" {
 		t.Fatalf("/story restart %q", got)
 	}
 	r.clock.advance(time.Hour + time.Minute)
 	r.ops()
-	if got := words(r.story("rewind Bob", group, alice, true)); got != "No checkpoint reached is called bob. Reached: Start of Story, Start of Day 2." {
+	if got := words(r.story("rewind Bob", bobChat, alice, true)); got != "No checkpoint reached is called bob. Reached: Start of Story, Start of Day 2." {
 		t.Errorf("an unknown label after an ending %q", got)
 	}
-	if got := words(r.story("rewind", group, alice, true)); got != "⏪ Start of Day 2" {
+	if got := words(r.story("rewind", bobChat, alice, true)); got != "⏪ Start of Day 2" {
 		t.Fatalf("/story rewind after an ending %q", got)
 	}
 	r.clock.advance(time.Minute)
@@ -1324,9 +1339,9 @@ func TestRewindLocked(t *testing.T) {
 	// Another story's ending opens no rewind in this one, nor in another chat.
 	writeStory(t, filepath.Join(r.dir, "stories"), "nights", rewindStory)
 	r.restart(nil)
-	r.story("nights", group, alice, true)
+	r.story("nights", bobChat, alice, true)
 	r.clock.advance(time.Hour + time.Minute)
-	if got := words(r.story("rewind", group, alice, true)); got != locked {
+	if got := words(r.story("rewind", bobChat, alice, true)); got != locked {
 		t.Errorf("/story rewind in another story %q", got)
 	}
 	r.story("days", aliceDM, alice, true)
@@ -1355,12 +1370,12 @@ func TestRewindLockedOldSave(t *testing.T) {
 		r.restart(nil)
 		r.c.close()
 		r.s.stopTimers()
-		old := `{"chats":{"c_group":{"play":{"story":"days","passage":"Day3","vars":{"before":1,"after":1},"lines":["Later."],"due":"2026-12-13T10:00:00Z","step":0,"group":true,"active":"2026-12-13T09:00:00Z","buttons":true,"mark":{"story":"days","passage":"Day2","label":"Start of Day 2","vars":{"before":1}}}` + tc.found + `}},"outbox":[]}`
+		old := `{"chats":{"c_bob":{"play":{"story":"days","passage":"Day3","vars":{"before":1,"after":1},"lines":["Later."],"due":"2026-12-13T10:00:00Z","step":0,"active":"2026-12-13T09:00:00Z","buttons":true,"mark":{"story":"days","passage":"Day2","label":"Start of Day 2","vars":{"before":1}}}` + tc.found + `}},"outbox":[]}`
 		if err := os.WriteFile(filepath.Join(r.dir, "story.json"), []byte(old), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		r.start(nil)
-		if got := words(r.story("rewind", group, alice, true)); got != tc.want {
+		if got := words(r.story("rewind", bobChat, alice, true)); got != tc.want {
 			t.Errorf("found %q: /story rewind %q", tc.found, got)
 		}
 	}
@@ -1410,7 +1425,7 @@ func TestOldMark(t *testing.T) {
 	r.restart(nil)
 	r.c.close()
 	r.s.stopTimers()
-	old := `{"chats":{"c_group":{"play":{"story":"days","passage":"Dead","vars":{"before":1,"after":1},"lines":["Gone."],"due":"2026-12-13T09:00:01Z","step":1,"group":true,"active":"2026-12-13T09:00:00Z","buttons":true,"mark":{"story":"days","passage":"Day2","label":"Start of Day 2","vars":{"before":1}}}}},"outbox":[]}`
+	old := `{"chats":{"c_bob":{"play":{"story":"days","passage":"Dead","vars":{"before":1,"after":1},"lines":["Gone."],"due":"2026-12-13T09:00:01Z","step":1,"active":"2026-12-13T09:00:00Z","buttons":true,"mark":{"story":"days","passage":"Day2","label":"Start of Day 2","vars":{"before":1}}}}},"outbox":[]}`
 	if err := os.WriteFile(filepath.Join(r.dir, "story.json"), []byte(old), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1420,7 +1435,7 @@ func TestOldMark(t *testing.T) {
 	if end := endOf(r.ops()); !reflect.DeepEqual(end.Buttons, want) {
 		t.Fatalf("the old play's ending %+v", end.Buttons)
 	}
-	if got := r.press("rewind.0", group, bob); got != "" {
+	if got := r.press("rewind.0", bobChat, bob); got != "" {
 		t.Fatalf("an old rewind button %q", got)
 	}
 	r.clock.advance(time.Minute)
@@ -1433,9 +1448,9 @@ func TestOldMark(t *testing.T) {
 // restart, and the ending offers only a restart.
 func TestRewindNoCheckpoint(t *testing.T) {
 	r := newRig(t, nil)
-	r.story("test", group, alice, true)
+	r.story("test", bobChat, alice, true)
 	r.clock.advance(time.Minute)
-	r.press("p1.2", group, bob)
+	r.press("p1.2", bobChat, bob)
 	r.clock.advance(time.Minute)
 	var end outboxOp
 	for _, o := range r.ops() {
@@ -1446,7 +1461,7 @@ func TestRewindNoCheckpoint(t *testing.T) {
 	if len(end.Buttons) != 1 || len(end.Buttons[0]) != 2 || end.Buttons[0][0].Data != "restart.1" || end.Buttons[0][1].Data != "fast.1" {
 		t.Fatalf("the ending %+v", end)
 	}
-	if got := r.press("rewind", group, bob); got != "" {
+	if got := r.press("rewind", bobChat, bob); got != "" {
 		t.Fatalf("rewind %q", got)
 	}
 	r.clock.advance(time.Minute)
@@ -1482,7 +1497,7 @@ func TestListButtons(t *testing.T) {
 		writeStory(t, filepath.Join(r.dir, "stories"), "more"+strconv.Itoa(i+10), ":: Start\nHi.\n")
 	}
 	r.restart(nil)
-	res = r.story("list", group, bob, true)
+	res = r.story("list", bobChat, bob, true)
 	if res.Meta == nil || len(res.Meta.Buttons) != 5 || checkButtons(res.Meta.Buttons) != "" {
 		t.Fatalf("13 stories %+v", res.Meta)
 	}
@@ -1581,12 +1596,12 @@ Bye.
 	loud() // Bye. and the ending
 }
 
-// endOf plays the test story in group to its ending, by Bob's press of
+// endOf plays the test story in Bob's DM to its ending, by Bob's press of
 // choice 2: the ending's post.
 func (r *rig) endOf() outboxOp {
 	r.t.Helper()
 	r.clock.advance(time.Minute)
-	r.press("p1.2", group, bob)
+	r.press("p1.2", bobChat, bob)
 	r.clock.advance(time.Minute)
 	var end outboxOp
 	for _, o := range r.ops() {
@@ -1605,12 +1620,12 @@ func (r *rig) endOf() outboxOp {
 // older run's is out of date.
 func TestEndingRun(t *testing.T) {
 	r := newRig(t, nil)
-	r.story("test", group, alice, true)
+	r.story("test", bobChat, alice, true)
 	end := r.endOf()
 	if end.Buttons[0][0].Data != "restart.1" {
 		t.Fatalf("run 1's ending %+v", end.Buttons)
 	}
-	if got := r.press("restart.1", group, bob); got != "" {
+	if got := r.press("restart.1", bobChat, bob); got != "" {
 		t.Fatalf("restart %q", got)
 	}
 	ops := r.ops()
@@ -1618,7 +1633,7 @@ func TestEndingRun(t *testing.T) {
 		ops[0].Buttons[0][0] != (addon.Button{Label: "🔄 Restarted", Data: "done", Highlight: true}) {
 		t.Fatalf("the ending not marked %+v", ops)
 	}
-	if got := r.press("restart.1", group, bob); got != "That button is out of date." {
+	if got := r.press("restart.1", bobChat, bob); got != "That button is out of date." {
 		t.Errorf("run 1's button again: %q", got)
 	}
 	r.restart(nil)
@@ -1627,15 +1642,15 @@ func TestEndingRun(t *testing.T) {
 	if end.Buttons[0][0].Data != "restart.2" {
 		t.Fatalf("run 2's ending, after a restart %+v", end.Buttons)
 	}
-	if got := r.press("restart.1", group, alice); got != "That button is out of date." {
+	if got := r.press("restart.1", bobChat, alice); got != "That button is out of date." {
 		t.Errorf("run 1's button: %q", got)
 	}
 	// One from before runs were counted acts on the latest.
-	if got := r.press("restart", group, alice); got != "" {
+	if got := r.press("restart", bobChat, alice); got != "" {
 		t.Fatalf("a button with no run %q", got)
 	}
 	r.s.mu.Lock()
-	run := r.s.chats[group].Play.Run
+	run := r.s.chats[bobChat].Play.Run
 	r.s.mu.Unlock()
 	if run != 3 {
 		t.Errorf("run %d, want 3", run)
@@ -1648,7 +1663,7 @@ func TestOldState(t *testing.T) {
 	r := newRig(t, nil)
 	r.c.close()
 	r.s.stopTimers()
-	old := `{"chats":{"c_group":{"play":{"story":"test","passage":"Right","vars":{},"due":"2026-12-13T09:00:01Z","step":1,"group":true,"active":"2026-12-13T09:00:00Z","buttons":true,"mark":{"story":"test","passage":"Start","label":"Start of Story","vars":{}}}}},"outbox":[]}`
+	old := `{"chats":{"c_bob":{"play":{"story":"test","passage":"Right","vars":{},"due":"2026-12-13T09:00:01Z","step":1,"active":"2026-12-13T09:00:00Z","buttons":true,"mark":{"story":"test","passage":"Start","label":"Start of Story","vars":{}}}}},"outbox":[]}`
 	if err := os.WriteFile(filepath.Join(r.dir, "story.json"), []byte(old), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1663,7 +1678,7 @@ func TestOldState(t *testing.T) {
 	if len(end.Buttons) != 1 || end.Buttons[0][0].Data != "restart.0" {
 		t.Fatalf("the old play's ending %+v", end)
 	}
-	if got := r.press("restart.0", group, bob); got != "" {
+	if got := r.press("restart.0", bobChat, bob); got != "" {
 		t.Fatalf("restart %q", got)
 	}
 }
@@ -1761,14 +1776,14 @@ func TestCheckpointGone(t *testing.T) {
 	dir := filepath.Join(r.dir, "stories")
 	writeStory(t, dir, "days", rewindStory)
 	r.restart(nil)
-	r.story("days", group, alice, false)
+	r.story("days", bobChat, alice, false)
 	r.clock.advance(2 * time.Hour)
-	r.pick("1", group, alice)
+	r.pick("1", bobChat, alice)
 	r.clock.advance(time.Minute)
 	r.posts()
 	writeStory(t, dir, "days", strings.Replace(rewindStory, ":: Day2", ":: Morning", 1))
 	r.restart(nil)
-	if got := words(r.story("rewind", group, alice, false)); got != "That checkpoint is gone; restarted from the start." {
+	if got := words(r.story("rewind", bobChat, alice, false)); got != "That checkpoint is gone; restarted from the start." {
 		t.Fatalf("rewind %q", got)
 	}
 	r.clock.advance(time.Minute)

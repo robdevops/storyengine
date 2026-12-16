@@ -297,22 +297,22 @@ func TestAfterEndPastChoice(t *testing.T) {
 	writeStory(t, filepath.Join(r.dir, "stories"), "late", afterStory)
 	r.restart(nil)
 	r.utc()
-	r.story("late", group, alice, true)
+	r.story("late", bobChat, alice, true)
 	r.clock.advance(time.Minute)
 	q := question(r.ops())
 	if len(q.Buttons) != 2 {
 		t.Fatalf("question %+v", q)
 	}
-	r.press(q.Buttons[0][0].Data, group, bob)
+	r.press(q.Buttons[0][0].Data, bobChat, bob)
 	r.clock.advance(time.Minute)
 	r.ops()
-	if c := r.chatState(group); c.Play != nil || c.After == nil {
+	if c := r.chatState(bobChat); c.Play != nil || c.After == nil {
 		t.Fatalf("not ended, or no posts after it: %+v", c)
 	}
-	if got := r.press(q.Buttons[1][0].Data, group, bob); got != "" {
+	if got := r.press(q.Buttons[1][0].Data, bobChat, bob); got != "" {
 		t.Fatalf("a past press %q", got)
 	}
-	if c := r.chatState(group); c.After != nil {
+	if c := r.chatState(bobChat); c.After != nil {
 		t.Fatalf("posts after a past choice %+v", c.After)
 	}
 }

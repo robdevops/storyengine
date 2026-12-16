@@ -203,7 +203,7 @@ func TestFolderStrings(t *testing.T) {
 	if p := r.posts(); len(p) < 4 || p[3] != "_[Bob ist beschäftigt]_" {
 		t.Fatalf("german %q", p)
 	}
-	r.story("garden_en", group, bob, false)
+	r.story("garden_en", bobChat, bob, false)
 	r.clock.advance(5 * time.Minute)
 	if p := r.posts(); len(p) < 4 || p[3] != "_[user is away]_" {
 		t.Fatalf("english %q", p)

@@ -11,9 +11,6 @@ import (
 	"github.com/robdevops/signalbot/addon"
 )
 
-// bobChat is Bob's DM with the bot.
-const bobChat = "c_bob"
-
 // The variants of the language tests' story, by id: one title, a line in
 // each language.
 var taleVariants = map[string]string{
@@ -285,12 +282,12 @@ func TestLangTitle(t *testing.T) {
 		t.Errorf("the one on %q", got)
 	}
 
-	list := r.listPost(group, bob)
-	if got := words(r.story(`"Alice and Bob" DE`, group, bob, true)); got != "Starting 📖 Alice and Bob" {
+	list := r.listPost(bobChat, bob)
+	if got := words(r.story(`"Alice and Bob" DE`, bobChat, bob, true)); got != "Starting 📖 Alice and Bob" {
 		t.Errorf("in German %q", got)
 	}
-	started(group, "tale_de")
-	if st := r.chatState(group); st.Lang != "de" {
+	started(bobChat, "tale_de")
+	if st := r.chatState(bobChat); st.Lang != "de" {
 		t.Errorf("language %q", st.Lang)
 	}
 	var flag outboxOp
@@ -305,9 +302,9 @@ func TestLangTitle(t *testing.T) {
 	if !strings.Contains(r.logs.String(), "chat language set") || strings.Contains(r.logs.String(), "Alice") {
 		t.Errorf("log:\n%s", r.logs.String())
 	}
-	r.story("stop", group, bob, false)
-	r.story("Alice and Bob", group, bob, false)
-	started(group, "tale_de")
+	r.story("stop", bobChat, bob, false)
+	r.story("Alice and Bob", bobChat, bob, false)
+	started(bobChat, "tale_de")
 
 	for _, arg := range []string{"“Alice and Bob” fr", "„Alice and Bob“ fr", "«Alice and Bob» fr", "‘Alice and Bob’ fr"} {
 		r.story("stop", bobChat, bob, false)

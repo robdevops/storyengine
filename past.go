@@ -159,7 +159,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 		return gone
 	}
 	p := &play{Story: a.Story, Passage: a.Passage, Vars: maps.Clone(a.Vars), Visits: maps.Clone(a.Visits), Choices: slices.Clone(a.Choices),
-		Open: true, Ask: a.Ask, Said: slices.Clone(a.Said), Step: a.Step, Group: c.Group, Buttons: c.Buttons,
+		Open: true, Ask: a.Ask, Said: slices.Clone(a.Said), Step: a.Step, Buttons: c.Buttons,
 		Reached: slices.Clone(a.Reached), Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36), Active: now}
 	if p.Vars == nil {
 		p.Vars = story.Vars{}
@@ -191,9 +191,6 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	// to it. A question signalbot no longer remembers gets an ordinary
 	// post, which the choice in it still explains.
 	back := "⏪ _Back to here:_ " + chosenLabel(a.Choices, n)
-	if p.Group {
-		back = "⏪ _Back to here:_ {" + c.Sender + "} ➜ " + choice.Said()
-	}
 	s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: back, ReplyTo: a.Post})
 	p.Due = now.Add(s.pauseFirst(p, s.fastLocked(c.Chat, p)))
 	s.armLocked(c.Chat, p)

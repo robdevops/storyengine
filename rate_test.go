@@ -136,17 +136,17 @@ func paceRig(t *testing.T, vars map[string]string, id string, steps, lines int, 
 	return r
 }
 
-// TestRateGroupFast: in a group in fast mode, with every choice pressed
+// TestRateFastPicks: in a DM in fast mode, with every choice pressed
 // the moment it is asked, the story keeps under signalbot's rate, at
 // its defaults and at 20 a minute: no post dropped, every line in order.
-func TestRateGroupFast(t *testing.T) {
+func TestRateFastPicks(t *testing.T) {
 	for _, rate := range []int{40, 20} {
 		vars := map[string]string{"STORY_RATE": fmt.Sprint(rate)}
-		r := paceRig(t, vars, group, 12, 3, true)
-		r.story("pace", group, alice, true)
+		r := paceRig(t, vars, bobChat, 12, 3, true)
+		r.story("pace", bobChat, alice, true)
 		b := &botBucket{every: time.Minute / time.Duration(rate), burst: 10}
 		var got paced
-		r.drive(group, bob, b, 100*time.Millisecond, time.Hour, true, &got)
+		r.drive(bobChat, bob, b, 100*time.Millisecond, time.Hour, true, &got)
 		checkOrder(t, &got, 36)
 		// 12 questions answered, so 12 said posts, the last line and the
 		// ending.
@@ -160,10 +160,10 @@ func TestRateGroupFast(t *testing.T) {
 	}
 	// The same, with the engine told a rate far over the bot's: posts
 	// are dropped.
-	r := paceRig(t, map[string]string{"STORY_RATE": "6000"}, group, 12, 3, true)
-	r.story("pace", group, alice, true)
+	r := paceRig(t, map[string]string{"STORY_RATE": "6000"}, bobChat, 12, 3, true)
+	r.story("pace", bobChat, alice, true)
 	var got paced
-	r.drive(group, bob, &botBucket{every: 1500 * time.Millisecond, burst: 10}, 100*time.Millisecond, 5*time.Minute, true, &got)
+	r.drive(bobChat, bob, &botBucket{every: 1500 * time.Millisecond, burst: 10}, 100*time.Millisecond, 5*time.Minute, true, &got)
 	if len(got.dropped) == 0 {
 		t.Errorf("no post dropped over the rate")
 	}
@@ -213,26 +213,26 @@ func TestRateBurst(t *testing.T) {
 // order, each one's ID passed on, so a press marks the choice on the
 // last.
 func TestRateHeld(t *testing.T) {
-	r := paceRig(t, nil, group, 2, 2, false)
-	r.story("pace", group, alice, true)
+	r := paceRig(t, nil, bobChat, 2, 2, false)
+	r.story("pace", bobChat, alice, true)
 	b := &botBucket{every: 1500 * time.Millisecond, burst: 10}
 	var got paced
-	r.drive(group, bob, b, 100*time.Millisecond, time.Minute, false, &got)
+	r.drive(bobChat, bob, b, 100*time.Millisecond, time.Minute, false, &got)
 	if len(got.posts) != 2 || len(got.dropped) > 0 {
 		t.Fatalf("before the question %q", got.posts)
 	}
 	for range 14 {
-		r.reply("hmm", group, bob)
+		r.reply("hmm", bobChat, bob)
 	}
-	r.drive(group, bob, b, 100*time.Millisecond, 100*time.Millisecond, false, &got)
+	r.drive(bobChat, bob, b, 100*time.Millisecond, 100*time.Millisecond, false, &got)
 	pointers := len(got.posts) - 2
 	if pointers < 1 || pointers > 8 || len(got.dropped) > 0 {
 		t.Fatalf("pointers %d of 14, dropped %q", pointers, got.dropped)
 	}
 	for range 8 {
-		r.story("", group, alice, true) // asked again
+		r.story("", bobChat, alice, true) // asked again
 	}
-	if n := heldCount(r, group); n < 5 {
+	if n := heldCount(r, bobChat); n < 5 {
 		t.Fatalf("%d held", n)
 	}
 	var question addon.Op
@@ -251,16 +251,16 @@ func TestRateHeld(t *testing.T) {
 			}
 		}
 	}
-	if asked != 8 || question.ID == "" || question.ID != askPost(r, group) {
-		t.Fatalf("asked %d, question %+v, ask %s", asked, question, askPost(r, group))
+	if asked != 8 || question.ID == "" || question.ID != askPost(r, bobChat) {
+		t.Fatalf("asked %d, question %+v, ask %s", asked, question, askPost(r, bobChat))
 	}
-	r.press(question.Buttons[0][0].Data, group, bob)
+	r.press(question.Buttons[0][0].Data, bobChat, bob)
 	ops := r.ops()
 	if len(ops) == 0 || ops[0].Op != "buttons" || ops[0].Post != question.ID {
 		t.Fatalf("the press marked %+v, want post %s", ops, question.ID)
 	}
 	r.s.mu.Lock()
-	ch := r.s.chats[group]
+	ch := r.s.chats[bobChat]
 	held, ask := len(ch.Held), ch.Play.AskPost
 	r.s.mu.Unlock()
 	if held != 0 || strings.HasPrefix(ask, heldPrefix) {
@@ -330,18 +330,18 @@ func TestRateConfig(t *testing.T) {
 func TestRateHeldRestart(t *testing.T) {
 	const q = "Alice says line 001." // the question
 	for _, down := range []time.Duration{10 * time.Second, 2 * time.Hour} {
-		r := paceRig(t, nil, group, 2, 2, false)
-		r.story("pace", group, alice, true)
+		r := paceRig(t, nil, bobChat, 2, 2, false)
+		r.story("pace", bobChat, alice, true)
 		b := &botBucket{every: 1500 * time.Millisecond, burst: 10}
 		var got paced
-		r.drive(group, bob, b, 100*time.Millisecond, time.Minute, false, &got)
+		r.drive(bobChat, bob, b, 100*time.Millisecond, time.Minute, false, &got)
 		for range 12 {
-			r.story("", group, alice, true) // asked again
+			r.story("", bobChat, alice, true) // asked again
 		}
-		r.drive(group, bob, b, 100*time.Millisecond, time.Second, false, &got)
+		r.drive(bobChat, bob, b, 100*time.Millisecond, time.Second, false, &got)
 		sent := slices.Index(got.posts, q)
 		sent = len(got.posts) - sent - 1 // asked again before the restart
-		if sent >= 12 || heldCount(r, group) == 0 {
+		if sent >= 12 || heldCount(r, bobChat) == 0 {
 			t.Fatalf("down %s: none held", down)
 		}
 		r.c.outbox(r.at) // down for a while, as a restart is
@@ -350,7 +350,7 @@ func TestRateHeldRestart(t *testing.T) {
 		r.s.save()
 		r.clock.advance(down)
 		r.start(nil)
-		r.drive(group, bob, b, 100*time.Millisecond, time.Minute, false, &got)
+		r.drive(bobChat, bob, b, 100*time.Millisecond, time.Minute, false, &got)
 		asked := -1 // the first
 		for _, p := range got.posts {
 			if p == q {
@@ -376,13 +376,13 @@ func TestRateHeldRestart(t *testing.T) {
 func TestRateSmallBurst(t *testing.T) {
 	for _, c := range []struct{ rate, burst int }{{40, 1}, {40, 2}, {20, 1}, {600, 3}} {
 		vars := map[string]string{"STORY_RATE": fmt.Sprint(c.rate), "STORY_BURST": fmt.Sprint(c.burst)}
-		r := paceRig(t, vars, group, 6, 3, true)
-		r.story("pace", group, alice, true)
+		r := paceRig(t, vars, bobChat, 6, 3, true)
+		r.story("pace", bobChat, alice, true)
 		b := &botBucket{every: time.Minute / time.Duration(c.rate), burst: float64(c.burst)}
 		rnd := rand.New(rand.NewPCG(1, uint64(c.rate*100+c.burst)))
 		late := func() time.Duration { return time.Millisecond + rnd.N(readSlack) }
 		var got paced
-		r.driveBy(group, bob, b, late, 2*time.Hour, true, &got)
+		r.driveBy(bobChat, bob, b, late, 2*time.Hour, true, &got)
 		checkOrder(t, &got, 18)
 	}
 }
@@ -391,20 +391,20 @@ func TestRateSmallBurst(t *testing.T) {
 // hold the story back: pointers go only with a token to spare, and the
 // line after a press comes at once.
 func TestRateChatter(t *testing.T) {
-	r := paceRig(t, nil, group, 2, 2, true)
-	r.story("pace", group, alice, true)
+	r := paceRig(t, nil, bobChat, 2, 2, true)
+	r.story("pace", bobChat, alice, true)
 	b := &botBucket{every: 1500 * time.Millisecond, burst: 10}
 	var got paced
-	r.drive(group, bob, b, 100*time.Millisecond, time.Minute, false, &got)
+	r.drive(bobChat, bob, b, 100*time.Millisecond, time.Minute, false, &got)
 	for range 300 {
-		r.reply("hmm", group, bob)
-		r.drive(group, bob, b, 100*time.Millisecond, 100*time.Millisecond, false, &got)
+		r.reply("hmm", bobChat, bob)
+		r.drive(bobChat, bob, b, 100*time.Millisecond, 100*time.Millisecond, false, &got)
 	}
 	pointers := len(got.posts) - 2
-	r.press(choiceButtons(r.s.chats[group].Play.Run, 1, r.s.chats[group].Play.Choices, 0)[0][0].Data, group, bob)
+	r.press(choiceButtons(r.s.chats[bobChat].Play.Run, 1, r.s.chats[bobChat].Play.Choices, 0)[0][0].Data, bobChat, bob)
 	pressed := r.clock.Now()
 	n := len(got.posts)
-	r.drive(group, bob, b, 100*time.Millisecond, time.Hour, true, &got)
+	r.drive(bobChat, bob, b, 100*time.Millisecond, time.Hour, true, &got)
 	checkOrder(t, &got, 4)
 	// After the press: its reply, then the next line, soon.
 	i := slices.IndexFunc(got.posts[n:], func(p string) bool { return strings.HasPrefix(p, "Alice says line 002.") })
@@ -419,24 +419,24 @@ func TestRateChatter(t *testing.T) {
 func TestRateStopHeld(t *testing.T) {
 	const q = "Alice says line 001." // the question
 	for _, cmd := range []string{"restart", "stop"} {
-		r := paceRig(t, nil, group, 2, 2, false)
-		r.story("pace", group, alice, true)
+		r := paceRig(t, nil, bobChat, 2, 2, false)
+		r.story("pace", bobChat, alice, true)
 		b := &botBucket{every: 1500 * time.Millisecond, burst: 10}
 		var got paced
-		r.drive(group, bob, b, 100*time.Millisecond, time.Minute, false, &got)
+		r.drive(bobChat, bob, b, 100*time.Millisecond, time.Minute, false, &got)
 		for range 12 {
-			r.story("", group, alice, true) // asked again
+			r.story("", bobChat, alice, true) // asked again
 		}
-		r.drive(group, bob, b, 100*time.Millisecond, 100*time.Millisecond, false, &got)
-		if heldCount(r, group) == 0 {
+		r.drive(bobChat, bob, b, 100*time.Millisecond, 100*time.Millisecond, false, &got)
+		if heldCount(r, bobChat) == 0 {
 			t.Fatalf("%s: none held", cmd)
 		}
-		r.story(cmd, group, alice, true)
-		if n := heldCount(r, group); n != 0 {
+		r.story(cmd, bobChat, alice, true)
+		if n := heldCount(r, bobChat); n != 0 {
 			t.Errorf("%s: %d still held", cmd, n)
 		}
 		n := len(got.posts)
-		r.drive(group, bob, b, 100*time.Millisecond, time.Minute, false, &got)
+		r.drive(bobChat, bob, b, 100*time.Millisecond, time.Minute, false, &got)
 		after := got.posts[n:]
 		if len(got.dropped) > 0 {
 			t.Errorf("%s: dropped %q", cmd, got.dropped)

@@ -12,6 +12,7 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
 /resume, /continue   carry on with the story you're in
 /story relay         start a story by its id (or carry on with it)
 /story "name" [language]  start a story by its title, in a language it has
+/story start "name" [language]  the same as /story "name"
 /story rewind        go back to the last checkpoint, such as the start of a day
 /story rewind Day 2  go back to a checkpoint reached, by its label
                      (both open once you've reached an ending of the story)
@@ -21,11 +22,17 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
 /pick 2              choose option 2
 ```
 
+In a group, only `/story` (or `/story list`) and starting a story work:
+the bot reacts 📩 (👌 on Telegram) and the list or the story comes to you
+in a DM; other story commands get no answer there.
+
 - **Starting:** on Telegram, Discord and Slack, `/story` shows the
   stories as buttons; tap one to start it. `/story "The Relay Station"`
   or `/story relay` answers
   "Starting 📖 Title"; `/story` with a story on picks it up again,
-  "Resuming 📖 Title".
+  "Resuming 📖 Title". Sent in a group, it goes on in your DM with the
+  bot; on Telegram, if you've never started the bot, the group gets a
+  link instead that opens it, and its Start button runs `/story`.
 - **Languages:** a story in several languages is one button, with the
   flag of the language it starts in beside it, 🇬🇧 for English unless
   you've picked another. Tap the flag for a menu of the languages, each
@@ -162,26 +169,36 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
        "continue": {"tool": "story", "direct": true},
        "pick": {"tool": "pick", "direct": true}
      },
-     "addon": {"chats": [], "dms": true, "post": true, "watch": true, "watch_max": "48h",
+     "addon": {"chats": ["<group ID>"], "dms": true, "post": true, "react": true,
+               "watch": true, "watch_max": "48h", "dm_from_groups": true,
                "model": {"per_hour": 60, "max_tokens": 300},
                "rate": {"per_minute": 40, "burst": 10}}
    }
    ```
 
-   Stories are played in a DM with the bot: `dms` lets it play there, and
-   elsewhere `/story` gets "isn't available in this chat". Group IDs (or
-   `all`) in `chats` would let a group play too, but anyone there could
-   choose. `watch` lets typed answers reach the story: while a story is
-   on, the DM's messages go to it instead of the model. `model` lets the
-   bot's model read answers that aren't a choice's number or words;
-   without it, those get a pointer to the question. `rate` is how many
-   posts a minute signalbot lets it make in a chat, and how many at
-   once: a post over it is dropped, so the engine keeps its own count
-   and waits for room instead of posting into the limit. Its count is
-   `STORY_RATE` and `STORY_BURST`, 40 and 10 by default, as signalbot's
-   are; keep them no higher than `rate` here. The line is kept for older
-   signalbot builds, whose default of 20 a minute is under the engine's:
-   with one of those, either keep the line or set `STORY_RATE=20`.
+   Stories are played in a DM with the bot: `dms` lets it play there.
+   Groups listed by ID in `chats` (as Signal or Telegram shows them) can
+   start stories, which always play in the sender's DM: `dm_from_groups`
+   gives the engine that DM, as a DM pass for this add-on alone to people
+   `<NETWORK>_DM_USERS` doesn't let DM the bot, so that setting needn't
+   change; `react` lets it put 📩 on the command. `"all"` gives no passes,
+   and Discord and Slack channels can't be listed by ID, so there only
+   people allowed to DM the bot get the DM; the others are told to ask
+   the bot's admin. Elsewhere `/story` gets "isn't available in this
+   chat". This needs a signalbot build that offers `dmFromGroups` (branch
+   `claude/addon-dm-from-group`); with an older one, a group's `/story`
+   is told to send `/story` in a DM. `watch` lets typed answers reach the
+   story: while a story is on, the DM's messages go to it instead of the
+   model. `model` lets the bot's model read answers that aren't a
+   choice's number or words; without it, those get a pointer to the
+   question. `rate` is how many posts a minute signalbot lets it make in
+   a chat, and how many at once: a post over it is dropped, so the engine
+   keeps its own count and waits for room instead of posting into the
+   limit. Its count is `STORY_RATE` and `STORY_BURST`, 40 and 10 by
+   default, as signalbot's are; keep them no higher than `rate` here. The
+   line is kept for older signalbot builds, whose default of 20 a minute
+   is under the engine's: with one of those, either keep the line or set
+   `STORY_RATE=20`.
 
 4. **Restart signalbot** and send `/story`.
 

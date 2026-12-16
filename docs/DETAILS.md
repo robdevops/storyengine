@@ -82,9 +82,9 @@ root-owned files there too, so run that `chown` afterwards.
 
 ## How a story plays
 
-- **Who plays:** stories are played in a DM with the bot. Each chat has
-  its own playthrough: one story at a time, with its own place and
-  variables.
+- **Who plays:** stories are played only in a DM with the bot; a group
+  can start one there (**From a group**, below). Each DM has its own
+  playthrough: one story at a time, with its own place and variables.
 - **Lines:** sent one at a time. A line's pause is the time to read
   it: 2 seconds plus 200 words a minute, at most 12 seconds. A Chinese
   or Japanese character counts as three letters (the original app paces
@@ -124,10 +124,9 @@ root-owned files there too, so run that `chown` afterwards.
 - **At a typed question** (`<<textinput>>`, docs/FORMAT.md): its asking
   text is posted with "…" and "(Type your answer.)". The chat's next
   message is the answer, kept without markup and cut to 40 characters,
-  and said back as the reader's reply ("➜ My name is Alice."; in a
-  group, who said it); a message with nothing left in it, a press or
-  `/pick` is pointed back to the question. Reminders come as for a
-  choice, and `/story` asks it again.
+  and said back as the reader's reply ("➜ My name is Alice."); a message
+  with nothing left in it, a press or `/pick` is pointed back to the
+  question. Reminders come as for a choice, and `/story` asks it again.
 - **Reminders:** as in the original app's "[… is waiting for you.]", a
   question left unanswered gets a reminder an hour after it was posted,
   and another 23 hours after it: the story's `StoryWaiting` passage,
@@ -168,9 +167,38 @@ root-owned files there too, so run that `chown` afterwards.
   on during a delay, it cuts what is left of it to 3 seconds. It is
   saved for the chat, and plays fast only a story whose ending the chat
   has reached.
-- **In a group:** only if the addon block's `chats` lets one play. Anyone
-  there may choose, first come. A press shows who chose:
-  "Alice ➜ Go left".
+- **From a group:** a story never plays in a group. There, `/story`
+  (`/resume`, `/continue`, `/story list`) and starting a story (`/story
+  <name>`, `/story start <name>`, a button of an old list there) go on
+  in the sender's DM: the answer in the group is empty, and the list, or
+  "Starting 📖 Title" / "Resuming 📖 Title", is posted in the DM, with a
+  report. A name that is no story's, or more than one's, sends the list
+  there, led by why. Once the report says the post went, the command
+  gets 📩 (👌 on Telegram, whose reactions lack it; none for a button),
+  and a story started waits for that: nothing else goes to the DM before
+  it, then the story starts there as `/story` would. When the DM post
+  fails (Telegram: a bot never started by that user; Discord: server
+  members' DMs switched off), the group gets how to open the DM:
+  "{Alice}, I can't message you first: open
+  https://t.me/<bot>?start=story and press Start." (its Start button
+  sends `/story`), on Discord the bot's profile link, "press Message and
+  send /story", on Signal and Slack "send me /story in a DM"; the story
+  waits in the DM for `/story` there, and a list leaves nothing kept.
+  Without signalbot's DMs from groups, the group gets "Stories play in a
+  DM: send me /story there."; for someone the bot can't DM at all (no DM
+  for them in the call: on Discord and Slack, anyone not allowed to DM
+  the bot; a Telegram anonymous admin), "Stories play in a DM, and I
+  can't open one with you: ask the bot's admin." The same asked again
+  within a minute is one post. Every other story command, `/pick`, and a
+  typed reply in a group get no answer, and any other button there "That
+  button is out of date.". A report lost to a restart leaves a story
+  started this way waiting for `/story` in the DM. A DM post the outbox
+  refuses leaves the DM as it was, and the group gets "That couldn't be
+  sent. Try again later."; one held for the DM's rate and dropped before
+  it went (held over an hour, or its story stopped first) is as a lost
+  report. A group's playthrough from an older version is stopped at
+  start: its question shows "■ Stopped", its watch ends, its posts not
+  yet sent are dropped, and nothing is posted there.
 - **Endings:** at an ending, the chat is told how many of the story's
   endings it has found: only those a player can reach count, and any
   other passage the chat has ended at, like one whose links are all
@@ -249,7 +277,9 @@ buttons on the message that asks the question.
   on a tie the English one's; when they differ, the log says so, as
   `storyengine check` of its folder does. With no category anywhere, or
   only `Other`, the list has no headings, as before.
-- **Starting by name:** `/story <name>` takes a story's id, else its
+- **Starting by name:** `/story <name>`, or `/story start <name>`
+  (`/story start` alone is `/story`; a title that itself starts with
+  "Start" is still taken whole), takes a story's id, else its
   title in any case and spacing, in quotes or not (`"`, `“ ”`, `„`,
   `« »`, `‘ ’`), else its list name "Title (id)". A language code after
   the title, outside any quotes, starts that variant and sets the chat's
@@ -295,7 +325,7 @@ buttons on the message that asks the question.
   again. It starts a new playthrough, as a rewind does, in place of the
   one on, whose open question shows "■ Rewound"; the question pressed
   moves its ✓ to the new choice. Then "⏪ _Back to here:_ ✓ <choice>"
-  ("{Alice} ➜ <choice>" in a group) is posted as a reply to the question,
+  is posted as a reply to the question,
   since signalbot can't take the later messages away: the chat app shows
   it quoted, and a tap on the quote jumps back there. signalbot finds a
   question with buttons for as long as its buttons work; one it no longer
@@ -324,8 +354,7 @@ own words (see Typed answers). `/pick 1` works too, but isn't shown.
 While a story is on, the engine keeps a reply watch on the chat, so typed
 answers come to it rather than the bot's model.
 
-- **What it takes:** in a DM, every message (in a group, only replies to
-  the story's messages that ask the bot). Commands are never taken.
+- **What it takes:** in the DM, every message. Commands are never taken.
 - **At a choice:**
   - a choice's number, or its words (case and punctuation aside), picks
     it at once; so do words of 4 letters or more that start only one
@@ -369,9 +398,8 @@ answers come to it rather than the bot's model.
     stands for what they said, so the story's voices stay the story's;
     `/pick` answers nothing either. A press in a DM of a choice whose
     reply (`[[Yes^Loud and clear|Next]]`) differs from its text posts the
-    reply, as the player's: "➜ _Loud and clear_". In a group the pick is said, with
-    who made it: "{Alice} ➜ Go left". One model request per chat runs at
-    a time.
+    reply, as the player's: "➜ _Loud and clear_". One model request per
+    chat runs at a time.
 - **No choice open:** no answer: the other side is busy, so the message
   sits there unread. In a paused story, it carries on, as `/story` does.
 - **The watch:** each command, press and typed answer renews it, for up
@@ -418,7 +446,7 @@ story.
   goes back, what its play still held is dropped, so nothing of it comes
   after. Nothing else is dropped and nothing changes order; at the
   normal pace in a DM there is always room, so nothing waits. It shows
-  in fast mode in a group with picks made at once, with `STORY_SPEED`
+  in fast mode with picks made at once, with `STORY_SPEED`
   under 1, or with signalbot set to a lower rate. A post held over an
   hour, as the outbox would drop it unread, is dropped. The engine
   counts a post when it queues it, not when the bot reads it: if the bot
@@ -466,10 +494,15 @@ order.
     post that asked it and the choice its buttons show made;
 - outbox posts and ops the bot hasn't read yet, held for at most an hour.
 
+A group's playthrough saved by an older version is dropped at start
+(**From a group**). A group's `/story` waiting for its DM post's report
+is kept in memory only.
+
 `storyengine.log` (moved aside past 4 MiB) records stories loaded, with
 how many problems each has ("story mystory: 2 problems; run storyengine
 check"), starts, stops, pauses, reminders, fast mode turned on or off,
-a chat's language set, and endings found. It never holds a
+a chat's language set, endings found, and a group's `/story` gone on
+to a DM or its post failed. It never holds a
 story's text, a passage's name or anything a chat said: `storyengine
 check` shows the problems.
 
@@ -484,6 +517,17 @@ extension. Its tools, all for the bot alone:
 | `pick` | `/pick`, a direct command (`{args}`) |
 | `press` | the buttons' `onPress` (`{press}`): its text, if any, is shown to the presser |
 | `reply` | the reply watch's tool (`{text}`): a typed answer |
+| `dm_sent` | a post's report (`{op, chat, sent, reason}`): whether a group's `/story` went on in the DM |
+
+- **From a group:** the engine reads the bot's `dmFromGroups` and
+  `reports` capabilities and a group context's `dm` and `dmLink`. The
+  DM's post carries `report: "dm_sent"`, queued during the command's
+  call. When the report says it was sent, a `react` op names the
+  command's `ref`, and the report's result carries the story's reply
+  watch, which the bot makes in the DM; when a DM post `failed`, the
+  how-to is posted in the group and the result says `linkOffered`, which
+  gives the person their DM pass. A `refused` post gets the how-to
+  without it.
 
 - **Posts:** lines, questions and endings are outbox posts. A question's
   post carries its choices as `buttons`, data `c.<run>.<step>.<n>`, with
