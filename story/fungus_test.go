@@ -606,6 +606,26 @@ func TestFungusSpeakersFound(t *testing.T) {
 	}
 }
 
+// TestFungusOneSpeaker: with no speakers given, a story whose lines are
+// all of one class, as one with stock Say alone is, has them plain, even
+// where they start the blocks the choices lead to: the reader talks with
+// someone.
+func TestFungusOneSpeaker(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	gate := g.block("Gate", none)
+	start.Commands = []*fungus.Cmd{g.say("Fungus.Say", 0, "Hi, Bob."), g.menu("The gate", gate, false)}
+	gate.Commands = []*fungus.Cmd{g.say("Fungus.Say", 0, "The gate, then.")}
+	s := parseFungus(t, gateGame(g.flowchart(nil, start, gate)), FungusOptions{})
+	got := playFungus(t, s, nil, "The gate")
+	if want := []string{"Hi, Bob.", "> The gate", "The gate, then."}; !slices.Equal(got.lines, want) {
+		t.Errorf("lines %q, want %q", got.lines, want)
+	}
+	if s.Player != "" {
+		t.Errorf("player %q", s.Player)
+	}
+}
+
 // invoke is an InvokeMethod of the game's Garden.Keeper method, given
 // args: a flowchart's id or a string each.
 func (g *fgame) invoke(method string, args ...any) *fungus.Cmd {

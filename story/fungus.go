@@ -30,8 +30,8 @@ type FungusOptions struct {
 	// no tag, or of a key not here, is plain. With none, they are worked
 	// out from the story: the reader's own, tagged Player or "me", is the
 	// key whose lines start more than half of the blocks a choice leads
-	// to that start with a line, else stock Say; of the others, the one
-	// with the most lines is plain; and any other has a tag of its own,
+	// to that start with a line, else stock Say, if another key has
+	// lines too; of the others, the one with the most lines is plain; and any other has a tag of its own,
 	// named by its dialog (Dialogs), else after its class. A picture
 	// with a Final field is plain, and one without it the reader's own.
 	Speakers map[string]FungusSpeaker
@@ -669,6 +669,11 @@ func (c *fConv) speakers() {
 	reader, hasReader := c.reader()
 	if !hasReader {
 		_, hasReader = lines[""]
+	}
+	// The reader talks with someone: a story with lines of one key only
+	// has them plain.
+	if hasReader && !slices.ContainsFunc(keys, func(k string) bool { return k != reader }) {
+		hasReader = false
 	}
 	if hasReader && c.o.Player == "" {
 		c.o.Player = plainKey
