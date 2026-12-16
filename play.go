@@ -24,6 +24,7 @@ import (
 // play is a chat's playthrough of a story: where it is, its variables,
 // the lines still to send and what follows them.
 type play struct {
+	mapAt   *mapState     // the map state a playthrough starts with, from newPlayLocked: not kept
 	Story   string        `json:"story"`
 	Passage string        `json:"passage"`
 	Vars    story.Vars    `json:"vars"`
@@ -386,7 +387,8 @@ func (s *server) newPlayLocked(c *addon.Context, id string, at *mark, before []m
 			return nil, err
 		}
 	}
-	if err := s.enterLocked(p, start, nil); err != nil {
+	p.mapAt = s.mapFromLocked(st, p, start)
+	if err := s.enterLocked(p, start, p.mapAt); err != nil {
 		return nil, err
 	}
 	return p, nil
@@ -396,7 +398,7 @@ func (s *server) newPlayLocked(c *addon.Context, id string, at *mark, before []m
 // its next run, ending the one it replaces, with its map afresh. s.mu
 // is held.
 func (s *server) installLocked(c *addon.Context, ch *chat, p *play) {
-	ch.Map = nil
+	ch.Map, p.mapAt = p.mapAt, nil
 	if old := ch.Play; old != nil {
 		s.dropRunLocked(c.Chat, old.Run)
 		s.unwatchLocked(c.Chat, old)

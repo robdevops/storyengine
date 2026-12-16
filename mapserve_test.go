@@ -336,9 +336,32 @@ func TestMapRewind(t *testing.T) {
 	}
 }
 
+// TestMapOpenRewind: with a map open from the start, a rewind posts the
+// map again but not the unlock line, as the map was open where it goes
+// back to; a rewind to the start, where the map opens, posts both.
+func TestMapOpenRewind(t *testing.T) {
+	f := &fakeMap{vars: []string{"alice", "bob"}, marks: gardenMarks}
+	r := mapRig(t, f)
+	if got := r.playGarden(); !slices.Contains(got, "Bye.") {
+		t.Fatalf("the first play %q", got)
+	}
+	if got := words(r.story("rewind through the gate", aliceDM, alice, false)); got != "⏪ Through the Gate" {
+		t.Fatalf("rewind %q", got)
+	}
+	if got := r.mapStep(""); !slices.Equal(got, []string{"Alice opens the gate.", "🗺 alice=gate,bob=path", "Which way?\n\n1. _Shed_\n2. _Pond_"}) {
+		t.Errorf("the gate again %q", got)
+	}
+	if got := words(r.story("rewind start of story", aliceDM, alice, false)); got != "🔄 Garden Map" {
+		t.Fatalf("rewind to the start %q", got)
+	}
+	if got := r.mapStep(""); !slices.Contains(got, unlocked) || !slices.ContainsFunc(got, func(s string) bool { return strings.HasPrefix(s, "🗺") }) {
+		t.Errorf("the start again %q", got)
+	}
+}
+
 // TestMapPastChoice: changing a past choice starts the map afresh, as a
-// rewind does: a map with no unlock passage posts the unlock line and the
-// map again with the passage chosen.
+// rewind does: the map is posted again with the passage chosen, but not
+// the unlock line, as the map was open there already.
 func TestMapPastChoice(t *testing.T) {
 	f := &fakeMap{vars: []string{"alice", "bob"}, marks: gardenMarks}
 	r := mapRig(t, f)
@@ -354,7 +377,7 @@ func TestMapPastChoice(t *testing.T) {
 	if got := r.press(choiceData(a.Run, a.Step, 2), aliceDM, alice); got != "" {
 		t.Fatalf("a past choice %q", got)
 	}
-	if got := r.mapStep(""); !slices.Equal(got, []string{"⏪ _Back to here:_ ✓ Pond", unlocked, "🗺 alice=pond,bob=path", "Alice sits by the pond."}) {
+	if got := r.mapStep(""); !slices.Equal(got, []string{"⏪ _Back to here:_ ✓ Pond", "🗺 alice=pond,bob=path", "Alice sits by the pond."}) {
 		t.Errorf("after a past choice %q", got)
 	}
 }

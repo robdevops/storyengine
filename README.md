@@ -123,7 +123,8 @@ in a DM; other story commands get no answer there.
   that, the map is posted, a picture alone, each time the playthrough
   reaches a place it hasn't been shown at. A restart, a rewind or a
   past choice starts it afresh, as it does speakers' pictures: the
-  map comes again at each place, and the line again as it opens.
+  map comes again at each place, and the line again only where the
+  map opens, not after a rewind to where it was already open.
   `/story map` shows it at any time once it is open; before, it says
   "The map isn't available yet.", and in a story with none, "This story
   has no map."

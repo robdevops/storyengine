@@ -294,8 +294,10 @@ by the shape of the app's code and layouts, never by a game's names:
   another story, and a rewind too (`/story rewind`, with a label or
   without, to the start or to a checkpoint that is gone, ⏪, or a past
   choice changed). So after one, the map is posted again on coming to
-  each place, the first passage played included, and the line again as
-  the map opens, once more. A line still to come when one replaces the
+  each place, the first passage played included. The line comes again
+  only on reaching the point where the map opens again (for a map open
+  from the start, the start), not after a rewind to where it was
+  already open. A line still to come when one replaces the
   play is posted by the new one. A rewind to before the map opened
   shuts `/story map` again.
 - **`/story map`:** the map of the story on as it is now, a picture

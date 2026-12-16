@@ -169,7 +169,8 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 		p.Mark = &m
 	}
 	choice := p.Choices[n-1]
-	if err := s.enterLocked(p, choice.Target, nil); err != nil { // its map afresh, as a rewind's
+	m := s.mapFromLocked(st, p, choice.Target)
+	if err := s.enterLocked(p, choice.Target, m); err != nil { // its map afresh, as a rewind's
 		s.log.Printf("story %s can't go back to a past choice: %s", a.Story, errKind(err))
 		return "That story has a mistake in it."
 	}
@@ -180,7 +181,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	}
 	ch.Run++
 	p.Run = ch.Run
-	ch.Map = nil
+	ch.Map = m
 	ch.Play, ch.Back, ch.Reached, ch.EndPost, ch.EndText, ch.EndButtons = p, nil, nil, "", "", nil
 	ch.After = nil // playing again: no more posts after the last ending, as in the app
 	// The question pressed shows the choice now made.

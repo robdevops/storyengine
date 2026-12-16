@@ -90,6 +90,24 @@ func (ch *chat) mapOfChat(id string) *mapState {
 	return nil
 }
 
+// mapFromLocked is the map state a playthrough starts with, before it
+// enters passage name as p is now: nothing posted, so each place's map
+// is posted again, as speakers' pictures are; but the unlock line counts
+// as posted if the map was already open there, so it comes again only
+// on reaching the point where the map opens. Entering the story's start
+// is that point for a map open from the start. Nil if there is nothing
+// to note. s.mu is held.
+func (s *server) mapFromLocked(st *story.Story, p *play, name string) *mapState {
+	mp := mapOf(st)
+	if mp == nil || name == st.Start {
+		return nil
+	}
+	if avail, _ := mp.look(p.Vars, p.Visits); !avail {
+		return nil
+	}
+	return &mapState{Story: p.Story, Open: true}
+}
+
 // mapLinesLocked is p's lines, as enterLocked has just made them, with
 // its story's map's lines added: the unlock line, if the map is now
 // available and m hasn't posted it, and the map, if it shows a place m
