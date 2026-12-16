@@ -564,6 +564,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) 
 	var beats []time.Duration  // each line's least wait, a <<beat>>'s
 	var beat time.Duration     // a <<beat>>'s, for the next line
 	var pictured []int         // the lines that show a picture
+	img := ""                  // the package's picture an <<img>> shows on the line being rendered
 	var ticks []int            // the lines of a countdown
 	add := func(t string) {
 		r.Lines = append(r.Lines, t)
@@ -604,11 +605,13 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) 
 			t, who = bare, said
 		}
 		said = ""
+		pic := img
+		img = ""
 		if asking {
 			input.After, asking = entities(strings.TrimSpace(bare)), false
 			return
 		}
-		if s.Picture != nil && strings.Contains(bare, s.Picture.Marker) {
+		if s.Picture != nil && s.Picture.Marker != "" && strings.Contains(bare, s.Picture.Marker) {
 			// A picture, and the line's text without its marker, in no
 			// speaker's name, as the app's row for it shows them.
 			pictured = append(pictured, len(r.Lines))
@@ -618,8 +621,14 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) 
 		if who == "" && s.DefaultSpeaker != "" && !Bracketed(strings.TrimSpace(t)) {
 			who = s.DefaultSpeaker
 		}
-		if t = strings.TrimRight(strings.TrimSpace(t), "| \t"); t != "" { // a "|" between or after choices is no text
-			if s.endMark(bare) {
+		if t = strings.TrimRight(strings.TrimSpace(t), "| \t"); t != "" || pic != "" { // a "|" between or after choices is no text
+			if pic != "" { // <<img>>: the line, perhaps empty, shows the picture
+				if r.Pictures == nil {
+					r.Pictures = map[int]string{}
+				}
+				r.Pictures[len(r.Lines)] = pic
+			}
+			if pic == "" && s.endMark(bare) {
 				if marked < 0 {
 					marked = len(links)
 				}
@@ -801,6 +810,10 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) 
 					ticks = append(ticks, len(r.Lines))
 					add(strconv.Itoa(n))
 				}
+			case "img": // <<img NAME>>: the line shows the package's picture NAME
+				if name := imgName(rest); name != "" && active() && silent == 0 && s.Picture != nil && s.Picture.Open != nil {
+					img = name
+				}
 			case "d": // <<d id>>…<<endd>>: the line is id's
 				if active() && silent == 0 {
 					said = strings.ToLower(strings.TrimSpace(rest))
@@ -939,12 +952,16 @@ func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, at 
 	if len(at) == 0 {
 		return
 	}
-	if file, err := s.Picture.Choose(v); err == nil && file != "" {
-		r.Pictures = map[int]string{}
-		for _, i := range at {
-			r.Pictures[i] = file
+	if s.Picture.Choose != nil {
+		if file, err := s.Picture.Choose(v); err == nil && file != "" {
+			if r.Pictures == nil {
+				r.Pictures = map[int]string{}
+			}
+			for _, i := range at {
+				r.Pictures[i] = file
+			}
+			return
 		}
-		return
 	}
 	for _, k := range slices.Backward(at) {
 		if r.Lines[k] == "" {
@@ -953,9 +970,47 @@ func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, at 
 				(*beats)[k+1] = max((*beats)[k+1], (*beats)[k])
 			}
 			*beats = slices.Delete(*beats, k, k+1)
+			r.Pictures = shifted(r.Pictures, k)
 		}
 	}
 }
+
+// shifted is m, a map by place in a passage's lines, with line k left
+// out: the lines after it one place earlier.
+func shifted[T any](m map[int]T, k int) map[int]T {
+	if len(m) == 0 {
+		return m
+	}
+	out := make(map[int]T, len(m))
+	for i, x := range m {
+		switch {
+		case i < k:
+			out[i] = x
+		case i > k:
+			out[i-1] = x
+		}
+	}
+	return out
+}
+
+// imgName is the picture an <<img>>'s argument names: a name with no
+// space, or one in double quotes; "" if it names none.
+func imgName(arg string) string {
+	arg = strings.TrimSpace(arg)
+	if q, ok := strings.CutPrefix(arg, dquote); ok {
+		if name, ok := strings.CutSuffix(q, dquote); ok {
+			return strings.TrimSpace(name)
+		}
+		return ""
+	}
+	if strings.ContainsFunc(arg, unicode.IsSpace) {
+		return ""
+	}
+	return arg
+}
+
+// dquote is a double quote, which may wrap an <<img>>'s name.
+const dquote = "\""
 
 // entities is t with its HTML entities, as an app's HTML text shows
 // them: &amp; &lt; &gt; &quot; &apos; &nbsp; and numbered ones, &#39; or

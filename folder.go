@@ -589,6 +589,9 @@ func report(path string, st *story.Story, err error, each bool, out io.Writer) i
 	for _, n := range st.Notes {
 		fmt.Fprintf(out, "%s: %s\n", path, n)
 	}
+	if n := st.MacroUses("img"); n > 0 && (st.Picture == nil || st.Picture.Open == nil) {
+		fmt.Fprintf(out, "%s: %d <<img>> pictures left out, as no game package has them\n", path, n)
+	}
 	if each {
 		for _, n := range st.Derived {
 			fmt.Fprintf(out, "%s: %s\n", path, n)

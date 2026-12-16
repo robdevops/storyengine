@@ -274,6 +274,17 @@ after it in the passage does nothing. In fast mode it lasts at most as
 long as a delay does. One that isn't such a length is left out, and
 check reports it.
 
+`<<img gate.png>>` shows a picture of the story's game package on its
+line, the rest of the line, perhaps none, its caption, said by the
+line's speaker: `<alice><<img gate.png>>Look!</alice>` is posted as
+Alice's picture with "**Alice:** Look!". The name is one with no
+space, or any in double quotes, `<<img "far field.png">>`, as the
+package names its pictures. A story with no package, or whose package
+shows no pictures, leaves the macro out, its line plain text, and
+`storyengine check` counts them; one that names no picture is left out,
+and check reports it. A picture that can't be read is left out, the
+caption posted alone.
+
 `<<slow>>` and `<<endslow>>`, each alone on its line, make the lines
 between them wait three times as long before they are sent;
 `<<fast>>` and `<<endfast>>` a third as long. Played as an add-on
@@ -599,7 +610,8 @@ makes nothing:
   story's variables, is that image: the method runs as a macro does,
   when the passage is played, and the image is the one the resources
   table names for the id, in its densest plain folder. The row is
-  posted as a picture, with the line's text, the marker left out.
+  posted as a picture, with the line's text, the marker left out. A line's
+  own `<<img NAME>>` (Text, above) shows a picture too.
 - **`StoryEndings`:** each passage whose one way on is a passage with no
   links whose every line is an end marker, unnamed.
 - **`StoryExtras`:** the one passage the code names that no path from
