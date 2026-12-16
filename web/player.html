@@ -4922,8 +4922,11 @@ const A = { // Android's own attribute ids (android.R.attr), and colours (androi
   width: 0x01010159, text: 0x0101014f, contentDescription: 0x01010273, textStyle: 0x01010097,
   scaleX: 0x01010324, scaleY: 0x01010325, paddingStart: 0x010103b3, paddingEnd: 0x010103b4, layout_marginStart: 0x010103b5, layout_marginEnd: 0x010103b6,
   layout_alignLeft: 0x01010187, layout_alignRight: 0x01010189, thumb: 0x01010142, tint: 0x01010121, textAllCaps: 0x0101038c, textAlignment: 0x010103b1,
-  inputType: 0x01010220, maxLength: 0x01010160, windowIsFloating: 0x01010057, windowFullscreen: 0x0101020d, windowAnimationStyle: 0x010100ae, backgroundDimEnabled: 0x0101021f,
+  inputType: 0x01010220, maxLength: 0x01010160, typeface: 0x01010096, fontFamily: 0x010103ac, windowIsFloating: 0x01010057, windowFullscreen: 0x0101020d, windowAnimationStyle: 0x010100ae, backgroundDimEnabled: 0x0101021f,
 };
+// Android's default font (sans-serif, Roboto on the phones), and its other system families, for CSS
+const ANDROID_SANS = 'Roboto, "Noto Sans", sans-serif';
+const ANDROID_FAMILIES = { "sans-serif": ANDROID_SANS, serif: '"Noto Serif", serif', monospace: '"Droid Sans Mono", monospace', "serif-monospace": '"Cutive Mono", monospace', casual: "cursive", cursive: "cursive" };
 const ANDROID_COLOURS = { 0x0106000b: 0xffffffff, 0x0106000c: 0xff000000, 0x0106000d: 0 };
 
 // resources.arsc, all of it: entries by id, each with its configuration; bags (styles) too.
@@ -6306,6 +6309,16 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
   }
   const textOf = (v) => { if (!v) return null; if (v.t === 0x03 && v.s != null) return v.s; const x = value(v); return x && x.t === 0x03 && x.s != null ? x.s : null; };
   if (appEl && appEl.a[A.label]) { const l = textOf(appEl.a[A.label]); if (l) skin.label = l; }
+  // a view's typeface from its layout: android:fontFamily (one of Android's system fonts; a variant
+  // like sans-serif-light counts as its base, the longest family that fits: serif-monospace is not serif),
+  // else android:typeface (1 sans, 2 serif, 3 monospace); else null
+  const fontKeys = Object.keys(ANDROID_FAMILIES).sort((x, y) => y.length - x.length);
+  const fontOf = (n) => {
+    const f = textOf(n.a[A.fontFamily]);
+    if (f) { const k = fontKeys.find((x) => f === x || f.startsWith(x + "-")); if (k) return ANDROID_FAMILIES[k]; }
+    const t = n.a[A.typeface] ? int(n.a[A.typeface]) : null;
+    return { 1: ANDROID_FAMILIES["sans-serif"], 2: ANDROID_FAMILIES.serif, 3: ANDROID_FAMILIES.monospace }[t] || null;
+  };
   // the transition a method asks for: overridePendingTransition of two constants, as [enter, exit]
   const pendingOf = (m) => {
     const k = {};
@@ -6721,6 +6734,7 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
       if (n.a[A.thumb]) v.thumb = await dres(n.a[A.thumb]);
       if (t === "edit" && n.a[A.inputType]) v.it = int(n.a[A.inputType]);
       if (t === "edit" && n.a[A.maxLength]) v.ml = int(n.a[A.maxLength]);
+      if (t === "edit" && fontOf(n)) v.ff = fontOf(n);
       if (t === "text" || t === "button") {
         const s = await txt(n.a[A.text]);
         if (s) v.text = s;
@@ -7177,6 +7191,7 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
       if (n.a[A.textAllCaps]) v.caps = !!n.a[A.textAllCaps].d;
       else if (t === "btn") v.caps = true; // (Android's buttons are in capitals unless the layout says not)
       if (n.a[A.includeFontPadding] && !n.a[A.includeFontPadding].d) v.nofp = 1;
+      if (t === "edit" && fontOf(n)) v.ff = fontOf(n);
     }
     if (n.kids.length) { v.kids = []; for (const k of n.kids) v.kids.push(await rowTree(k)); }
     return v;
@@ -9200,6 +9215,7 @@ function skdBuild(v, D, parent, top) {
     f.autocapitalize = v.it & 0x1000 ? "characters" : v.it & 0x2000 ? "words" : v.it & 0x4000 ? "sentences" : "off";
     f.autocomplete = "off";
     if (v.ml > 0) f.maxLength = v.ml; // (no limit unless the layout sets one, as Android)
+    if (v.ff) f.style.fontFamily = v.ff; // (the font its layout sets; else the window's, Android's default sans-serif)
     e.appendChild(f); e._in = f;
   }
   for (const k of v.kids || []) e.appendChild(skdBuild(k, D, v, false));
@@ -10526,6 +10542,7 @@ function hudInflate(t, parent) {
     if (t.t === "edit") {
       v.input = el("input", "hud-field");
       v.input.type = "text"; v.input.autocomplete = "off"; v.input.maxLength = 200; v.input.disabled = true;
+      v.input.style.fontFamily = t.ff || ANDROID_SANS; // (the font its layout sets, else Android's default: not the lines' typeface)
       d.appendChild(v.input);
     } else { v.text = el("span", "hud-tx"); d.appendChild(v.text); }
     if (t.g != null) hudGravity(v, t.g);

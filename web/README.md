@@ -920,7 +920,9 @@ drawn as the settings' are:
   sets on it (a constant, or `Color.rgb` of constants, kept in one of
   the adapter's fields) and the size a story's string gives when the
   code reads that string as a number for the text size. A tap runs the
-  listener: its dialog, its text field typed in, its buttons. The call
+  listener: its dialog, its text field typed in (in the font the
+  field's layout sets, `android:fontFamily` or `android:typeface`, else
+  Android's default sans-serif, as the window's text), its buttons. The call
   with no result given the typed text and the question's node (or a
   field of it) sends the answer, as the player's own input does. A
   typeface the adapter keeps is the font the look's lines are in. The
@@ -1111,7 +1113,10 @@ app's own code that goes with it:
     visible text field asks for the typed answer in the row (Enter
     sends it; an empty one shows, in a toast, the strings file's value
     of the key the app's key listener looks up for its toast), in place
-    of the player's own; the ending's button opens the ending;
+    of the player's own; the ending's button opens the ending; the
+    field is in the font its layout sets (`android:fontFamily`, else
+    `android:typeface`), else Android's default sans-serif, not the
+    lines' typeface;
   - the app's settings and other dialogs are read with their `<shape>`
     pictures too (a layer list's item drawn inline included);
   - when the code can't run for a row, the player's own row is drawn.
