@@ -874,3 +874,25 @@ func TestDoubledLinkStart(t *testing.T) {
 		t.Errorf("problems %q", Check(s))
 	}
 }
+
+// TestAfterEndPassage: StoryAfterEnd's lines between two delays are a
+// post, after the delays before it added up; a delay that isn't one, or
+// another link, is reported, and it is no passage of the story's.
+func TestAfterEndPassage(t *testing.T) {
+	s, err := Parse(strings.NewReader(":: Start\nHi.\n\n:: StoryAfterEnd\nNow.\n[[delay 0.5h]]\n[Bob waits.]\nStill.\n[[delay 2h]]\n[[delay 3h]]\n[Alice too.]\n[[delay soon]]\n[[Start]]\n"), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, l := range s.AfterEnd {
+		got = append(got, l.After.String()+" "+strings.ReplaceAll(l.Passage.Body, "\n", "|"))
+	}
+	want := []string{"0s Now.", "30m0s [Bob waits.]|Still.", "5h30m0s [Alice too.]|[[Start]]"}
+	if !slices.Equal(got, want) {
+		t.Errorf("posts %q, want %q", got, want)
+	}
+	ps := Check(s)
+	if len(ps) != 2 || !strings.Contains(ps[0], "a delay") || !strings.Contains(ps[1], "a link that isn't a delay") {
+		t.Errorf("check %q", ps)
+	}
+}

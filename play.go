@@ -356,6 +356,7 @@ func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark, be
 	ch.Run++
 	p.Run = ch.Run
 	ch.Play, ch.Back, ch.Reached, ch.EndPost, ch.EndText, ch.EndButtons = p, nil, nil, "", "", nil
+	ch.After = nil // playing again: no more posts after the last ending, as in the app
 	return nil
 }
 
@@ -383,6 +384,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		s.mu.Unlock()
 		return addon.Text("The story engine is full. Try again later."), nil
 	}
+	s.usedLocked(c.Chat, ch)
 	verb := "Resuming" // the story on, picked up again; "Starting" for a new one
 	switch {
 	case arg == "" && ch.Play == nil:
@@ -390,6 +392,13 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		return s.listResult(c, ""), nil
 	case arg == "stop" || arg == "cancel" || arg == "quit" || arg == "end":
 		p := ch.Play
+		if p == nil && ch.After != nil { // what the last ending posts after it: no more
+			ch.After = nil
+			s.stopLocked(c.Chat)
+			s.mu.Unlock()
+			s.save()
+			return addon.Text("No story is on, and no more reminders to play again will come. /story lists the stories."), nil
+		}
 		if p == nil {
 			s.mu.Unlock()
 			return addon.Text("No story is on. /story lists them."), nil
@@ -405,7 +414,11 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		return addon.Text("The story is stopped. /story lists them."), nil
 	case arg == "restart" || arg == "rewind" || strings.HasPrefix(arg, "rewind "):
 		var text, why string
+		if arg != "restart" {
+			why = rewindLocked(ch) // the story on carries on
+		}
 		switch label := strings.TrimSpace(strings.TrimPrefix(arg, "rewind")); {
+		case why != "":
 		case arg == "restart":
 			text, _, why = s.againLocked(c, ch, againStart)
 		case label != "":
@@ -514,6 +527,18 @@ func playedLocked(ch *chat) (id string, last *mark, reached []mark, why string) 
 		return ch.Back.Story, ch.Back, reachedOf(ch.Reached, ch.Back), ""
 	}
 	return "", nil, nil, "No story is on. /story lists them."
+}
+
+// rewindLocked is why c's chat can't rewind the story on to a checkpoint,
+// or "": as in the apps, rewinding opens once the chat has reached an
+// ending of the story, in any playthrough, and stays open. A story that
+// has ended has. Starting it over, /story restart, is always open.
+// s.mu is held.
+func rewindLocked(ch *chat) string {
+	if ch.Play != nil && len(ch.Found[ch.Play.Story]) == 0 {
+		return "Rewind opens once the story reaches an ending."
+	}
+	return ""
 }
 
 // againLocked plays c's chat's story again, from where says: its start,
@@ -1246,6 +1271,7 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 	ch.Back, ch.Reached = p.Mark, reached
 	s.unwatchLocked(chat, p)
 	s.stopLocked(chat)
+	s.afterEndLocked(chat, ch, p)
 	s.log.Printf("story %s ended: %d of %d endings found", p.Story, found, len(all))
 }
 
@@ -1962,7 +1988,13 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 		} else {
 			post, text := ch.EndPost, ch.EndText
 			var rewound bool
-			if _, rewound, why = s.againLocked(c, ch, where); why == "" {
+			if kind != "restart" {
+				why = rewindLocked(ch) // the story on carries on
+			}
+			if why == "" {
+				_, rewound, why = s.againLocked(c, ch, where)
+			}
+			if why == "" {
 				s.goLocked(c, ch.Play)
 				label := "🔄 Restarted"
 				if rewound {
@@ -1990,6 +2022,7 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 		} else if text := s.paceLocked(c.Chat, ch, kind == "fast"); kind == "fast" && !ch.Fast {
 			why = text
 		}
+		s.usedLocked(c.Chat, ch)
 		watch = s.watchLocked(c.Chat)
 		s.mu.Unlock()
 		s.save()

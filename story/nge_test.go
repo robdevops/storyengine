@@ -305,7 +305,8 @@ func defaultsGraph() *graph {
 	g.node("narrativeNode", 104, gtext("Signal lost."))
 	g.node("narrativeNode", 105, gtext("[Alice is busy]")) // wait's
 	g.node("narrativeNode", 201, gtext("Alice needs you."), gtext("Alice needs you."))
-	g.node("narrativeNode", 202, gtext("Come back, Bob."))
+	g.node("narrativeNode", 202, gtext("Come back, Bob.", `delay="3600"`), gtext("", `delay="2"`), gtext("Bob? Alice again.", `delay="86400"`))
+	g.node("narrativeNode", 203, gtext("Alice is typing."))
 	g.link(100, 0, 101)
 	g.link(100, 1, 102)
 	g.link(102, 1, 103)
@@ -313,6 +314,7 @@ func defaultsGraph() *graph {
 	g.link(100, 5, 105)
 	g.link(200, 4, 201)
 	g.link(200, 1, 202)
+	g.link(200, 5, 203)
 	g.node("checkpointNode", 10, gtext(""))
 	g.node("questionNode", 11, gtext("Help?"), `<answer1 value="Yes"/>`, `<answer2 value="No"/>`)
 	g.node("variableNode", 12, varOf("won", "1", "="))
@@ -336,7 +338,8 @@ func defaultsGraph() *graph {
 // node kind s+1: the start's lines play before the story, the end's,
 // with their conditions, at each ending, and the wait's are StoryBusy,
 // posted at every wait; a question's default notification is
-// StoryWaiting. Their nodes are no passages, nor unreachable.
+// StoryWaiting, and an ending's are StoryAfterEnd. Their nodes are no
+// passages, nor unreachable.
 func TestGraphDefaults(t *testing.T) {
 	s := parseGraph(t, defaultsGraph(), NGEOptions{})
 	lines, end := gwalk(t, s, Vars{}, 0)
@@ -362,10 +365,36 @@ func TestGraphDefaults(t *testing.T) {
 	if ps := CheckEach(s); len(ps) != 0 || len(s.Endings()) != 2 {
 		t.Errorf("check %q, endings %v", ps, s.Endings())
 	}
-	if !slices.Contains(s.Notes, "left out: 1 default notifications of a kind other than a question, as chat posts no reminder but a question's") {
+	// The ending's default notifications are StoryAfterEnd: each text after
+	// its delay, counted in half-seconds, and those before it added up.
+	if len(s.AfterEnd) != 2 || s.AfterEnd[0].After != 30*time.Minute || s.AfterEnd[1].After != 30*time.Minute+time.Second+12*time.Hour {
+		t.Fatalf("after the end %+v", s.AfterEnd)
+	}
+	for i, want := range []string{"Come back, Bob.", "Bob? Alice again."} {
+		if r, err := s.Render(s.AfterEnd[i].Passage, Vars{}, nil); err != nil || !slices.Equal(r.Lines, []string{want}) {
+			t.Errorf("after the end %d: %q %v", i, r.Lines, err)
+		}
+	}
+	if !slices.Contains(s.Notes, "left out: 1 default notifications of a kind other than a question or an ending, as chat posts no reminder but theirs") ||
+		!slices.Contains(s.Notes, "made StoryAfterEnd, the ending kind's default notifications, 2 posts") {
 		t.Errorf("notes %q", s.Notes)
 	}
-	g := defaultsGraph() // the busy line shown plain, whatever its colour
+	// A text due with the one before, no delay between, joins its post,
+	// and the note counts the posts made.
+	g := defaultsGraph()
+	g.nodes = slices.DeleteFunc(g.nodes, func(n string) bool { return strings.Contains(n, `id="202"`) })
+	g.node("narrativeNode", 202, gtext("Come back, Bob.", `delay="3600"`), gtext("Alice waits.", `delay="0"`), gtext("Bob? Alice again.", `delay="86400"`))
+	js := parseGraph(t, g, NGEOptions{})
+	if len(js.AfterEnd) != 2 || js.AfterEnd[0].After != 30*time.Minute || js.AfterEnd[1].After != 30*time.Minute+12*time.Hour {
+		t.Fatalf("joined, after the end %+v", js.AfterEnd)
+	}
+	if r, err := js.Render(js.AfterEnd[0].Passage, Vars{}, nil); err != nil || !slices.Equal(r.Lines, []string{"Come back, Bob.", "Alice waits."}) {
+		t.Errorf("joined post %q %v", r.Lines, err)
+	}
+	if !slices.Contains(js.Notes, "made StoryAfterEnd, the ending kind's default notifications, 2 posts") {
+		t.Errorf("joined, notes %q", js.Notes)
+	}
+	g = defaultsGraph() // the busy line shown plain, whatever its colour
 	g.nodes = slices.DeleteFunc(g.nodes, func(n string) bool { return strings.Contains(n, `id="105"`) })
 	g.node("narrativeNode", 105, gtext("[Alice is busy]", `color="3"`))
 	if r := render(t, parseGraph(t, g, NGEOptions{}), "StoryBusy", Vars{}); !slices.Equal(r.Lines, []string{"[Alice is busy]"}) {

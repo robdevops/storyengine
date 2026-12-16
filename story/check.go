@@ -32,6 +32,9 @@ func check(s *Story, each bool) []string {
 	if s.BadReleased != "" {
 		out = append(out, fmt.Sprintf("%s: released: %q isn't a date, like 2019-03-07 or 7 March 2019; the story is listed as undated", where(s.Passages["StorySettings"]), clip(s.BadReleased)))
 	}
+	for _, why := range s.badAfterEnd {
+		out = append(out, fmt.Sprintf("%s: %s, left out", where(s.Passages["StoryAfterEnd"]), why))
+	}
 	for i, name := range s.Twice {
 		used, at := "the last one is used", s.Passages[name]
 		if i < len(s.twiceAt) {
@@ -112,7 +115,9 @@ func check(s *Story, each bool) []string {
 				if pc.fixed {
 					out = append(out, fmt.Sprintf("%s: a link's passage starts with \"[[\", read without it", where(p)))
 				}
-				out = append(out, checkLink(s, p, parseLink(pc.text))...)
+				if p.Name != "StoryAfterEnd" { // its delays, and its links' faults (badAfterEnd)
+					out = append(out, checkLink(s, p, parseLink(pc.text))...)
+				}
 			case "macro":
 				mname, rest := macroName(pc.text)
 				if e, ok := printed(pc.text); ok {

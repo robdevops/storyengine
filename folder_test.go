@@ -114,6 +114,15 @@ func TestFolderStory(t *testing.T) {
 	if p := r.posts(); len(p) != 2 || !strings.HasPrefix(p[1], "Still here.\n") {
 		t.Fatalf("stay again %q", p)
 	}
+	// No ending yet: a rewind is refused, and the story carries on.
+	if got := words(r.story("rewind", aliceDM, alice, false)); got != "Rewind opens once the story reaches an ending." {
+		t.Fatalf("rewind before an ending %q", got)
+	}
+	r.pick("2", aliceDM, alice)
+	r.clock.advance(time.Minute)
+	if p := r.posts(); len(p) != 2 || p[0] != "Bye." || !strings.HasPrefix(p[1], "— The End: Home —\n1 of 1 endings found.") {
+		t.Fatalf("the end %q", p)
+	}
 	if got := words(r.story("rewind", aliceDM, alice, false)); got != "⏪ The garden" {
 		t.Fatalf("rewind %q", got)
 	}
@@ -123,8 +132,8 @@ func TestFolderStory(t *testing.T) {
 	}
 	r.pick("2", aliceDM, alice)
 	r.clock.advance(time.Minute)
-	if p := r.posts(); len(p) != 2 || p[0] != "Bye." || !strings.HasPrefix(p[1], "— The End: Home —\n1 of 1 endings found.") {
-		t.Fatalf("the end %q", p)
+	if p := r.posts(); len(p) != 2 || p[0] != "Bye." {
+		t.Fatalf("the end again %q", p)
 	}
 
 	// The German has no add-on: its speakers by their IDs. A dialog names

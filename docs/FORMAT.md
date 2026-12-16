@@ -57,6 +57,27 @@ It caught! The lights are coming back on.
   `<<if _speaker is "bob">>[Bob is waiting]<<else>>[Alice is
   waiting]<<endif>>`. A `<<set>>` in it changes nothing.
   Empty, or without one, `[Waiting for your answer.]` is posted.
+- **`StoryAfterEnd`:** posted after an ending, as an app's reminders to
+  play again: a line that is only a delay link with no passage,
+  `[[delay 0.5h]]`, waits that long, counted from the one before, and
+  the lines between two such delays are one post, in italics if
+  bracketed, notifying:
+
+  ```
+  :: StoryAfterEnd
+  [[delay 0.5h]]
+  [Play again?]
+  [[delay 12h]]
+  [Bob is still waiting.]
+  ```
+
+  They are rendered as the story ends, so they may use its `$variables`,
+  `<<if>>` and `_speaker`, like `StoryWaiting`. One due at night (22:00
+  to 08:00, the bot's time) waits till morning, and one past the posting
+  window comes before it closes, or not at all (docs/DETAILS.md).
+  Playing again, or `/story stop`, ends them. A line that looks like a
+  delay but isn't one, or has another link, is left out, and `storyengine
+  check` reports it.
 - **`StoryStatus`:** a header the story's app shows above it, like
   `BEAT <<print $beat * 5 + 50>>`: posted in brackets, in italics,
   with a question, before it, when its text has changed since it was
@@ -78,8 +99,10 @@ It caught! The lights are coming back on.
   rewind restores `_speaker` as it was on reaching the checkpoint. Reaching a checkpoint saves
   the variables as they are on entering it. An ending offers a rewind to
   each one reached, with those variables; `/story rewind` goes to the
-  last. A label is shown after "⏪ " on a button, so past 30
-  characters it is cut there; `/story rewind <label>` takes it whole.
+  last, during a story too once the chat has reached an ending of it
+  (as in the apps; docs/DETAILS.md). A label is shown after "⏪ " on a
+  button, so past 30 characters it is cut there; `/story rewind <label>`
+  takes it whole.
 - **`StoryEndings`:** the story's endings, as links whose text, if any,
   names the ending:
 
@@ -885,9 +908,11 @@ conditions and variables as in the story; the wait's lines are
 `StoryBusy`, and, as the app shows them at every wait, the busy line is
 posted at every delay (`busy: every delay`). A `defaultNotificationNode`'s
 socket for a question leads to the reminders of a question left
-unanswered: the first is `StoryWaiting`. Its others, like the
-reminders after an ending, are left out, as chat posts none, and check
-counts them.
+unanswered: the first is `StoryWaiting`. Its socket for an ending leads
+to the reminders the app schedules as an ending is reached: they are
+`StoryAfterEnd`, each text with words a post, after its own `delay` and
+those of the texts before it, added up, following each node's first way
+on; one due with the one before, no delay between, joins its post. Its others are left out, as chat posts none, and check counts them.
 
 **Checkpoints.** The checkpoint nodes, in the order a walk from the
 start first reaches them, are `StoryCheckpoints`, labelled from the
@@ -898,8 +923,8 @@ other, and half of them or more, as in `mark_42`. The language's table
 is read first, then the default one. `Start` is labelled by the key of
 its own id, or else of the first node of the start's default lines,
 if there is one. A checkpoint with no label is left out, and check
-says so. An add-on's `StoryCheckpoints`, `StoryBusy` or
-`StoryWaiting` replaces the one made.
+says so. An add-on's `StoryCheckpoints`, `StoryBusy`,
+`StoryWaiting` or `StoryAfterEnd` replaces the one made.
 
 ## Checking a story
 

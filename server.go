@@ -61,6 +61,7 @@ type server struct {
 	asking   map[string]bool        // chats whose typed answer the model is reading
 	asks     sync.WaitGroup         // the model's readings of typed answers under way, their saves included
 	pictures map[string]addon.Image // pictures read for posts, by story id and file: Data "" if it can't be posted
+	loc      *time.Location         // the bot's time zone, for the night (dayTime)
 
 	saveMu sync.Mutex // one save at a time, so the last one written is the newest
 }
@@ -79,6 +80,10 @@ type chat struct {
 	EndButtons [][]addon.Button `json:"endButtons,omitempty"`
 
 	Fast bool `json:"fast,omitempty"` // fast mode: on once the chat has reached an ending of the story played
+
+	// After is what the latest ending's story has still to post after
+	// it (StoryAfterEnd), while no story is on; nil for none.
+	After *afterEnd `json:"after,omitempty"`
 
 	Asked []asked `json:"asked,omitempty"` // the questions asked, oldest first, for a press of a past choice
 
@@ -121,6 +126,7 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 		stories: map[string]*story.Story{}, asking: map[string]bool{},
 		chats:  map[string]*chat{},
 		timers: map[string]stopper{}, flushers: map[string]stopper{},
+		loc: time.Local,
 	}
 	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Version: "1", Tools: s.tools(), Now: clk.Now, Changed: s.save})
 	s.loadStories()
@@ -150,6 +156,12 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 			}
 			n++
 			s.armLocked(id, p)
+		} else if a := c.After; a != nil {
+			if s.stories[a.Story] == nil {
+				c.After = nil
+			} else {
+				s.armAfterLocked(id, c)
+			}
 		}
 		if len(c.Held) > 0 {
 			s.armFlushLocked(id, c, s.clock.Now())

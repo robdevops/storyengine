@@ -146,6 +146,9 @@ func (s *server) moveSavesLocked() {
 		if c.Back != nil {
 			move(&c.Back.Story)
 		}
+		if c.After != nil {
+			move(&c.After.Story)
+		}
 		moveMarks(c.Reached)
 		for i := range c.Asked {
 			move(&c.Asked[i].Story)

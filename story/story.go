@@ -45,6 +45,12 @@ type Story struct {
 	// Status is StoryStatus: what the story's app shows in a header,
 	// posted with a question when it has changed, if there is one.
 	Status *Passage
+	// AfterEnd is StoryAfterEnd: what is posted after an ending, in
+	// order, each so long after it, as an app's reminders to play again.
+	AfterEnd []Later
+	// badAfterEnd is why each line of StoryAfterEnd that looks like a
+	// delay but isn't one, or has another link, is wrong, for Check.
+	badAfterEnd []string
 	// Checkpoints are where a story can be rewound to, from StoryCheckpoints,
 	// in its order; Start is always the first, labelled startLabel
 	// unless StoryCheckpoints gives it a label.
@@ -111,6 +117,56 @@ type Story struct {
 	// cont is a passage split at a pause ([[delay 4m]] with no passage)
 	// to the passage made of what follows it.
 	cont map[string]string
+}
+
+// Later is a post StoryAfterEnd makes: Passage, made of its lines
+// between two delays, is rendered as the story ends, and posted After the
+// ending, the delays before it added up.
+type Later struct {
+	After   time.Duration
+	Passage *Passage
+}
+
+// afterEnd reads StoryAfterEnd: a line that is only a delay link with no
+// passage, "[[delay 2h]]", adds its length, and the lines between two
+// such delays are a post. It is the posts, and why each of its lines that
+// looks like a delay but isn't one, or has another link, is wrong.
+func afterEnd(p *Passage) ([]Later, []string) {
+	var out []Later
+	var bad []string
+	var total time.Duration
+	var part []string
+	flush := func() {
+		if body := strings.Join(part, "\n"); strings.TrimSpace(body) != "" {
+			out = append(out, Later{After: total, Passage: &Passage{Name: p.Name, Body: body, Line: p.Line, File: p.File}})
+		}
+		part = nil
+	}
+	for line := range strings.SplitSeq(p.Body, "\n") {
+		t := strings.TrimSpace(line)
+		if inner, ok := strings.CutPrefix(t, "[["); ok && strings.HasSuffix(inner, "]]") {
+			inner = strings.TrimSuffix(inner, "]]")
+			d, isDelay, err := delayLink(inner)
+			if strings.ContainsAny(inner, "|^[]") || strings.Contains(inner, "->") || strings.Contains(inner, "<-") {
+				d, isDelay, err = 0, false, nil
+			}
+			switch {
+			case err != nil:
+				bad = append(bad, err.Error())
+				continue
+			case isDelay:
+				flush()
+				total += d
+				continue
+			}
+		}
+		if len(scanLinks(line)) > 0 {
+			bad = append(bad, "a link that isn't a delay, never followed")
+		}
+		part = append(part, line)
+	}
+	flush()
+	return out, bad
 }
 
 // Macro is a macro the story's app runs from its code: it changes v as
@@ -207,7 +263,7 @@ var special = map[string]bool{
 	"StoryInit": true, "StoryMenu": true, "StorySettings": true, "StoryData": true,
 	"StoryBusy": true, "StoryWaiting": true, "StoryCheckpoints": true, "StoryEndings": true,
 	"StorySpeakers": true, "StoryEndMarker": true, "StoryBusyLong": true, "StoryExtras": true,
-	"StoryStatus": true,
+	"StoryStatus": true, "StoryAfterEnd": true,
 }
 
 // maxPassages and maxBody bound what a story may hold, so a bad file
@@ -261,6 +317,9 @@ func ParseLayered(r io.Reader, name string, derived io.Reader, adds ...io.Reader
 	s.BusyLong = s.Passages["StoryBusyLong"]
 	s.Wait = s.Passages["StoryWaiting"]
 	s.Status = s.Passages["StoryStatus"]
+	if ae := s.Passages["StoryAfterEnd"]; ae != nil {
+		s.AfterEnd, s.badAfterEnd = afterEnd(ae)
+	}
 	if s.Passages["Start"] != nil {
 		s.Start = "Start"
 	} else {

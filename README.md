@@ -14,7 +14,8 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
 /story "name" [language]  start a story by its title, in a language it has
 /story rewind        go back to the last checkpoint, such as the start of a day
 /story rewind Day 2  go back to a checkpoint reached, by its label
-/story restart       start this story again
+                     (both open once you've reached an ending of the story)
+/story restart       start this story again, at any time
 /story fast          fast mode, once you've reached an ending (/story normal ends it)
 /story stop          stop the story (or /story cancel)
 /pick 2              choose option 2
@@ -73,7 +74,11 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
   and ⏪ to rewind to each checkpoint this playthrough reached, such as
   the start of Day 2 and of Day 3: buttons, or `/story restart` and
   `/story rewind <label>` on Signal. Only the latest ending's buttons
-  work.
+  work. As in the apps, rewinding opens once you've reached an ending
+  of the story, a death or the finish, and then stays open, in this
+  chat, for every later playthrough; before, `/story rewind` says
+  "Rewind opens once the story reaches an ending." and the story
+  carries on. `/story restart` works at any time.
 - **Order:** the list is in order of release, oldest first, where a
   story's `StorySettings` gives its date, `released: 2019-03-07`
   ([docs/FORMAT.md](docs/FORMAT.md)); stories with no date come after.
@@ -84,7 +89,9 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
   starts one.
 - **Reminders:** a question left unanswered gets a reminder an hour
   later, and another a day later, such as "[Bob is waiting for you.]",
-  which notifies.
+  which notifies. A story may also remind you to play again after an
+  ending, as its app did (`StoryAfterEnd`), never at night (22:00 to
+  08:00, the bot's time); playing again or `/story stop` ends that.
 - **Fast mode:** once you've reached an ending of a story, `/story fast`
   or the ending's ⏩ button plays it fast: a line every 1.5 seconds, each
   delay 3 seconds. `/story normal` or ▶️ goes back.

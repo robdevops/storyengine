@@ -141,6 +141,21 @@ root-owned files there too, so run that `chown` afterwards.
   stop, a restart or a rewind ends them. They are saved with the
   playthrough, so they come after a restart too; if both came due while
   the engine was down, only one is posted.
+- **After an ending:** a story's `StoryAfterEnd` posts, as its app's
+  reminders to play again, each so long after the ending, rendered with
+  the play's variables as it ended, in italics if bracketed, notifying.
+  One due at night, from 22:00 to 08:00 in the bot's time zone (`TZ`),
+  waits till 08:00. None is posted outside the posting window, which
+  runs from the play's last use, or the chat's last `/story` or pace
+  button since: one that would fall past its end comes 10 minutes before
+  the window closes (or, if that is at night, 10 minutes before the
+  night begins) instead, provided that leaves an hour or more since the
+  one before (for the first, since the ending), else neither it nor any
+  after it comes. Starting a story,
+  a restart, a rewind or a past choice taken again ends them, as playing
+  again cancels the app's, as does `/story stop` with no story on. They
+  are saved with the chat, so they come after a restart too; if several
+  came due while the engine was down, only one is posted.
 - **Fast mode:** as in the original app. Once the chat has reached an
   ending of the story on (or the one that last ended; with neither, of
   any), `/story fast`
@@ -174,7 +189,16 @@ root-owned files there too, so run that `chown` afterwards.
   to the last checkpoint reached; with a label, to the reached one it
   names, case aside, or the one it is the start of; a label that names
   none lists those reached. A story with no checkpoint past the start
-  restarts. Both also work during a story.
+  restarts. During a story, both work once the chat has reached an
+  ending of it, like past choices and fast mode. This follows the
+  original apps, whose rewind list opens with their first ending. Before,
+  `/story rewind`, with a label or without, says "Rewind opens once the
+  story reaches an ending." (naming no checkpoint), and so does a
+  `rewind` or `back` button press, and the story carries on as it was.
+  The endings found are saved with the chat, so the rewind stays open
+  for the story there, in later playthroughs and after a restart of the
+  engine; there is no setting to change this. `/story restart` and the
+  🔄 Restart button work at any time.
   Only the latest playthrough's ending buttons work: an older one's say
   "That button is out of date".
 - **Extra stories:** each ending of a story with extra stories
@@ -406,6 +430,9 @@ order.
     timings;
   - when the open question was posted and how many reminders of it
     have been posted;
+  - after an ending, the story's posts still to come after it
+    (`StoryAfterEnd`), each with its text and when it is due, the
+    chat's last use, when the story ended and when the last was posted;
   - the endings found, by story, the count of its plays, the latest
     ending's post and buttons and the checkpoints its playthrough
     reached, whether fast mode is on, the chat's language, and the

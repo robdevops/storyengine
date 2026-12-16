@@ -1269,6 +1269,103 @@ func TestRewindMenu(t *testing.T) {
 	}
 }
 
+// TestRewindLocked: as in the apps, a rewind to a checkpoint opens once
+// the chat has reached an ending of the story, and stays open, in later
+// playthroughs and across a restart of the engine; before, it is refused
+// with why, naming no checkpoint, and the story carries on. A restart is
+// always open.
+func TestRewindLocked(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "days", rewindStory)
+	r.restart(nil)
+	r.story("days", group, alice, true)
+	r.clock.advance(time.Hour + time.Minute)
+	r.ops()
+	const locked = "Rewind opens once the story reaches an ending."
+	for _, args := range []string{"rewind", "rewind start of day 2", "rewind Bob", "rewind start", "rewind start of s"} {
+		if got := words(r.story(args, group, alice, true)); got != locked {
+			t.Errorf("/story %s before an ending %q", args, got)
+		}
+	}
+	for _, data := range []string{"rewind", "rewind.1", "back.1.0"} {
+		if got := r.press(data, group, bob); got != locked {
+			t.Errorf("a %s press before an ending %q", data, got)
+		}
+	}
+	r.clock.advance(time.Minute)
+	if p := r.posts(); len(p) != 0 {
+		t.Fatalf("the refusals played %q", p)
+	}
+	// The story carries on.
+	r.pick("1", group, alice)
+	r.clock.advance(time.Minute)
+	if end := endOf(r.ops()); !strings.HasPrefix(end.Text, "— The End —\n1 of 2 endings found.") {
+		t.Fatalf("the ending %+v", end)
+	}
+
+	// Another playthrough, after the engine restarts: open from the start.
+	r.restart(nil)
+	if got := words(r.story("restart", group, alice, true)); got != "🔄 Days" && got != "🔄 days" {
+		t.Fatalf("/story restart %q", got)
+	}
+	r.clock.advance(time.Hour + time.Minute)
+	r.ops()
+	if got := words(r.story("rewind Bob", group, alice, true)); got != "No checkpoint reached is called bob. Reached: Start of Story, Start of Day 2." {
+		t.Errorf("an unknown label after an ending %q", got)
+	}
+	if got := words(r.story("rewind", group, alice, true)); got != "⏪ Start of Day 2" {
+		t.Fatalf("/story rewind after an ending %q", got)
+	}
+	r.clock.advance(time.Minute)
+	if p := r.posts(); len(p) != 1 || !strings.HasPrefix(p[0], "Day two, before: 1.") {
+		t.Fatalf("after /story rewind %q", p)
+	}
+
+	// Another story's ending opens no rewind in this one, nor in another chat.
+	writeStory(t, filepath.Join(r.dir, "stories"), "nights", rewindStory)
+	r.restart(nil)
+	r.story("nights", group, alice, true)
+	r.clock.advance(time.Hour + time.Minute)
+	if got := words(r.story("rewind", group, alice, true)); got != locked {
+		t.Errorf("/story rewind in another story %q", got)
+	}
+	r.story("days", aliceDM, alice, true)
+	r.clock.advance(time.Hour + time.Minute)
+	if got := words(r.story("rewind", aliceDM, alice, true)); got != locked {
+		t.Errorf("/story rewind in another chat %q", got)
+	}
+	// A restart is open before an ending.
+	if got := words(r.story("restart", aliceDM, alice, true)); got != "🔄 Days" && got != "🔄 days" {
+		t.Errorf("/story restart before an ending %q", got)
+	}
+}
+
+// TestRewindLockedOldSave: a chat saved mid-play, with an ending of the
+// story already found, rewinds during the story with no migration; one
+// saved with none found is refused.
+func TestRewindLockedOldSave(t *testing.T) {
+	for _, tc := range []struct {
+		found, want string
+	}{
+		{`,"found":{"days":["Safe"]}`, "⏪ Start of Day 2"},
+		{``, "Rewind opens once the story reaches an ending."},
+	} {
+		r := newRig(t, nil)
+		writeStory(t, filepath.Join(r.dir, "stories"), "days", rewindStory)
+		r.restart(nil)
+		r.c.close()
+		r.s.stopTimers()
+		old := `{"chats":{"c_group":{"play":{"story":"days","passage":"Day3","vars":{"before":1,"after":1},"lines":["Later."],"due":"2026-12-13T10:00:00Z","step":0,"group":true,"active":"2026-12-13T09:00:00Z","buttons":true,"mark":{"story":"days","passage":"Day2","label":"Start of Day 2","vars":{"before":1}}}` + tc.found + `}},"outbox":[]}`
+		if err := os.WriteFile(filepath.Join(r.dir, "story.json"), []byte(old), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		r.start(nil)
+		if got := words(r.story("rewind", group, alice, true)); got != tc.want {
+			t.Errorf("found %q: /story rewind %q", tc.found, got)
+		}
+	}
+}
+
 // TestBackLabels: an ending's labels fit the bot's rule, 1 to 32
 // characters with no space at either end, and many checkpoints take at
 // most 5 rows of 5 buttons: the start, the pace and the latest.

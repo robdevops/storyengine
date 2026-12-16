@@ -738,6 +738,46 @@ func (c *ngeConv) inline(b *strings.Builder, id int, seen map[int]bool, colored 
 	}
 }
 
+// writeAfterEnd writes StoryAfterEnd from the chain of nodes from node
+// to, the ending kind's default notifications: as the apps' engine
+// schedules them once an ending is reached, each text with words is
+// posted after its own delay and those of the texts before it, added up;
+// one due under a second after the one before joins its post. It is the
+// count of posts.
+func (c *ngeConv) writeAfterEnd(b *strings.Builder, to int) int {
+	var body strings.Builder
+	posts := 0
+	var wait float64 // seconds since the last post
+	seen := map[int]bool{}
+	for n := c.nodes[to]; n != nil && !seen[n.id] && len(seen) < maxInlineNodes; {
+		seen[n.id] = true
+		for _, t := range n.texts {
+			wait += t.delay
+			line := plainText(t.value)
+			if line == "" {
+				continue
+			}
+			if secs := int(math.Ceil(wait)); secs >= 1 || posts == 0 {
+				if secs >= 1 {
+					fmt.Fprintf(&body, "[[delay %ds]]\n", min(secs, 30*24*3600))
+				}
+				wait = 0
+				posts++ // a new post; a text due with the one before joins it
+			}
+			body.WriteString(strings.ReplaceAll(line, "\n", " ") + "\n")
+		}
+		outs := n.out()
+		if len(outs) == 0 {
+			break
+		}
+		n = c.nodes[outs[0]]
+	}
+	if posts > 0 {
+		fmt.Fprintf(b, ":: StoryAfterEnd\n%s\n", body.String())
+	}
+	return posts
+}
+
 // keyID is a key ending in "_" and a whole number: its prefix and number.
 var keyID = regexp.MustCompile(`^(.*_)([0-9]+)$`)
 
@@ -753,7 +793,7 @@ func (c *ngeConv) writeSpecial(b *strings.Builder, sheets []map[string]string, a
 		}
 		notes = append(notes, n)
 	}
-	waitKind, askKind := slices.Index(ngeKindOrder, ngeWait), slices.Index(ngeKindOrder, ngeQuestion)
+	waitKind, askKind, endKind := slices.Index(ngeKindOrder, ngeWait), slices.Index(ngeKindOrder, ngeQuestion), slices.Index(ngeKindOrder, ngeEnd)
 	if to, ok := c.defaults[ngeDefaultText][waitKind]; ok {
 		var busy strings.Builder
 		c.budget = maxInlineNodes
@@ -763,9 +803,19 @@ func (c *ngeConv) writeSpecial(b *strings.Builder, sheets []map[string]string, a
 			made("StoryBusy", ", the wait kind's default line, shown at every wait")
 		}
 	}
-	for s, to := range c.defaults[ngeDefaultAlert] {
+	alerts := c.defaults[ngeDefaultAlert]
+	for _, s := range slices.Sorted(maps.Keys(alerts)) {
+		to := alerts[s]
+		if s == endKind {
+			if n := c.writeAfterEnd(b, to); n == 1 {
+				made("StoryAfterEnd", ", the ending kind's default notification, 1 post")
+			} else if n > 1 {
+				made("StoryAfterEnd", fmt.Sprintf(", the ending kind's default notifications, %d posts", n))
+			}
+			continue
+		}
 		if s != askKind {
-			c.notes["default notifications of a kind other than a question, as chat posts no reminder but a question's"]++
+			c.notes["default notifications of a kind other than a question or an ending, as chat posts no reminder but theirs"]++
 			continue
 		}
 		var first string

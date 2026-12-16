@@ -760,3 +760,18 @@ func TestWaypointsJumpThenMusic(t *testing.T) {
 	same(t, "x set", walk(t, s, Vars{"x": 1.0}), []string{"Alice.", "END"})
 	same(t, "x unset", walk(t, s, Vars{}), []string{"Alice.", "END"})
 }
+
+// TestRawJS: an entry's js reads as json.Unmarshal reads it, the quick
+// way for a plain string included.
+func TestRawJS(t *testing.T) {
+	for _, raw := range []string{`"Hello, Bob."`, `"Alice \"waits\""`, `"tab\there"`, "\"bad \xff byte\"", `"é ü"`, `"é"`, `42`, ` 7 `, `null`, `""`, "\"line\nbreak\""} {
+		want := strings.TrimSpace(raw)
+		var s string
+		if json.Unmarshal([]byte(raw), &s) == nil {
+			want = s
+		}
+		if got := rawJS(json.RawMessage(raw)); got != want {
+			t.Errorf("rawJS(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}

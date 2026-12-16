@@ -181,6 +181,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	ch.Run++
 	p.Run = ch.Run
 	ch.Play, ch.Back, ch.Reached, ch.EndPost, ch.EndText, ch.EndButtons = p, nil, nil, "", "", nil
+	ch.After = nil // playing again: no more posts after the last ending, as in the app
 	// The question pressed shows the choice now made.
 	if a.Post != "" && len(a.Choices) <= 5 {
 		a.Chose = n

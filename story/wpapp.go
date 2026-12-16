@@ -102,8 +102,19 @@ func inputVar(e wpEntry) string {
 // between an interface entry and an endinterface one.
 const sysBit = "\x01"
 
-// ids is s without the interface marks.
+// ids is s without the interface marks: s itself if it has none, so it
+// is only read.
 func (s spkSet) ids() spkSet {
+	marked := false
+	for k := range s {
+		if strings.HasSuffix(k, sysBit) {
+			marked = true
+			break
+		}
+	}
+	if !marked {
+		return s
+	}
 	out := spkSet{}
 	for k := range s {
 		out[strings.TrimSuffix(k, sysBit)] = true
@@ -160,7 +171,7 @@ func upper(t string) string { return strings.ReplaceAll(strings.ToUpper(t), "ß"
 func (c *conv) choices(ct wpCategory, spk spkSet, b *strings.Builder) {
 	write := func(caps bool) {
 		for _, a := range ct.Actions {
-			t := linkText(a.Title)
+			t := c.title(a.Title)
 			if caps {
 				t = upper(t)
 			}
