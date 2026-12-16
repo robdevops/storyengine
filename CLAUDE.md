@@ -24,3 +24,17 @@ chat log of one, in code, tests, docs, samples or commit messages.
   only with the owner's agreement.
 - Read a private story in memory only: print counts and names, never its
   text, and keep no copy of it.
+
+## A game's look: its own files only, never hand-drawn copies
+
+A game's look, in the web player or anywhere else, is drawn only from
+the game's own files in the owner's copy, read when it is played: its
+layouts, pictures, fonts, colours, sounds and code.
+
+- Never hand-draw, hand-code or trace a copy of a game's art, screens
+  or styling, and never write colours, sizes or positions measured
+  from a screenshot into the code.
+- Where a copy lacks the files a look needs (a package without its
+  density split, say), use the player's own plain look instead.
+- Screenshots may be used only to check that what is read from the
+  game's files is drawn right.
