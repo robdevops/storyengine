@@ -205,7 +205,9 @@ func TestUnityRules(t *testing.T) {
 	for what, ok := range map[string]bool{
 		"pictures": maps.Equal(o.Pictures, map[string]story.FungusPicture{
 			"Garden.Postcard": {Sprite: "card", Text: "note", Final: "last"}, "Garden.Photo": {Sprite: "photo", Text: "caption"}}),
-		"chains":       maps.Equal(o.Chains, map[string]story.FungusChain{"Garden.Doorbell": chain, "Garden.Postcard": taken}),
+		"chains": maps.Equal(o.Chains, map[string]story.FungusChain{"Garden.Doorbell": chain, "Garden.Postcard": taken}),
+		"takes": len(o.Takes) == 1 && slices.Equal(o.Takes["Garden.Postcard"],
+			[]story.FungusSave{{Key: fungustest.TakenKey, From: fungustest.HourKey}}),
 		"wipes":        len(o.Wipes) == 1 && slices.Equal(o.Wipes["Garden.Sweep"], []string{fungustest.MedalKey}),
 		"scene loads":  maps.Equal(o.SceneLoads, map[string]string{"Garden.Path": "scene"}),
 		"achievements": maps.Equal(o.Achievements, map[string]string{"Garden.Medal": "kind"}),
@@ -219,7 +221,8 @@ func TestUnityRules(t *testing.T) {
 		}
 	}
 	if want := "derived from its commands' code: 2 picture commands, 1 scene load, 1 save wipe, 1 saved key a wipe keeps, " +
-		"kept across playthroughs, 1 message chain, 1 picture whose taking sends a chain's next message, 1 achievement command, each id an ending"; !slices.Contains(notes, want) {
+		"kept across playthroughs, 1 message chain, 1 picture whose taking sends a chain's next message, " +
+		"1 number saved as a taken picture's chain goes on, 1 achievement command, each id an ending"; !slices.Contains(notes, want) {
 		t.Errorf("notes %q", notes)
 	}
 

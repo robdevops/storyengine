@@ -507,7 +507,9 @@ func TestFungusSwitches(t *testing.T) {
 // TestFungusChain: a picture command's chain sends the next message
 // once its block ends, to the block that sets the number it expects
 // when two start on it; a final one sends none; and a command that sends
-// the message again reaches the one under the saved number.
+// the message again reaches the one under the saved number. What the
+// game's code saves as a picture is taken is saved with it, but for the
+// final one.
 func TestFungusChain(t *testing.T) {
 	g := &fgame{}
 	notes := g.intVar("n", 0)
@@ -530,8 +532,14 @@ func TestFungusChain(t *testing.T) {
 	gm.Scenes[1].Hotspots = []fungus.Hotspot{{Message: "again", Label: "Read again", Active: true}}
 	o := gardenOptions()
 	o.PictureName = func(s *fungus.Scene, p unity.PPtr) string { return "note.png" }
+	o.Takes = map[string][]FungusSave{aliceSends: {{Key: "lastNote", From: "notes"}, {Key: "read", From: "notes", Add: -1}, {Key: "got", Add: 3}}}
 	s := parseFungus(t, gm, o)
 	got := playFungus(t, s, nil)
+	for k, want := range map[string]string{"pp_lastNote": "1", "pp_read": "0", "pp_got": "3"} {
+		if v := Format(got.vars[k]); v != want {
+			t.Errorf("$%s is %s, want %s", k, v, want)
+		}
+	}
 	// With no package to show them, the pictures are left out.
 	want := []string{"I'll send you notes.", "The first.", "Did you get it?", "The last."}
 	if !slices.Equal(got.lines, want) || !slices.Equal(got.choices, []string{"Read again"}) {

@@ -43,6 +43,10 @@ type FungusOptions struct {
 	// Chains are the game's commands that send the message a prefix and
 	// a saved number name, by full class name.
 	Chains map[string]FungusChain
+	// Takes are what the game's code saves once a picture command's
+	// picture is taken, by full class name, as its chain's next message
+	// is sent: nothing if the command's Final field is set.
+	Takes map[string][]FungusSave
 	// Achievements are the game's commands that unlock an achievement,
 	// by full class name: the field of its id. The id names the ending
 	// a later return to the title scene is.
@@ -74,6 +78,13 @@ type FungusChain struct {
 	Add         int
 	AtEnd       bool
 	Final       string
+}
+
+// FungusSave is a number the game's code saves under Key: the one saved
+// under From, plus Add; Add alone if From is "".
+type FungusSave struct {
+	Key, From string
+	Add       int
 }
 
 // The Fungus classes the converter plays.
@@ -401,6 +412,12 @@ func (c *fConv) plan() error {
 			}
 			if ch, ok := c.o.Chains[cm.Class]; ok {
 				c.pref(ch.Key)
+			}
+			for _, sv := range c.o.Takes[cm.Class] {
+				c.pref(sv.Key)
+				if sv.From != "" {
+					c.pref(sv.From)
+				}
 			}
 			if keys, ok := c.o.Wipes[cm.Class]; ok {
 				for _, k := range keys {
@@ -1216,6 +1233,22 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 			bs = []fBubble{{text: img}}
 		}
 		w.say(c.tagOf(cm), bs, st)
+		if !(pic.Final != "" && fBool(f, pic.Final)) {
+			for _, sv := range c.o.Takes[cm.Class] {
+				v := strconv.Itoa(sv.Add)
+				if sv.From != "" {
+					v = c.pref(sv.From)
+					switch {
+					case sv.Add > 0:
+						v += fmt.Sprintf(" + %d", sv.Add)
+					case sv.Add < 0:
+						v += fmt.Sprintf(" - %d", -sv.Add)
+					}
+				}
+				p.line(fmt.Sprintf("<<set %s to %s>>", c.pref(sv.Key), v))
+				delete(st.saved, sv.Key)
+			}
+		}
 		if ch, ok := c.o.Chains[cm.Class]; ok && ch.AtEnd && !(pic.Final != "" && fBool(f, pic.Final)) && !(ch.Final != "" && fBool(f, ch.Final)) {
 			at := int64(-1)
 			if n, ok := st.saved[ch.Key]; ok {
@@ -2032,6 +2065,9 @@ func (c *fConv) writesOf(fb *fBlock) *fWrites {
 		}
 		if ch, ok := c.o.Chains[cm.Class]; ok && !ch.AtEnd {
 			out.all = true
+		}
+		for _, sv := range c.o.Takes[cm.Class] {
+			out.keys[sv.Key] = true
 		}
 		if _, ok := c.o.Achievements[cm.Class]; ok {
 			out.ach = true

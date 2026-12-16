@@ -1178,7 +1178,9 @@ by its shape, never by its name:
   sent where the command is; sent by the game's own code with 1 or
   more added, it goes on from each picture with a bool once its block
   ends, unless the bool is set: the chain of messages the game sends
-  as each picture is taken.
+  as each picture is taken. Any other number that code saves, a
+  constant or a saved number plus a constant, is saved too, where the
+  picture is: `$pp_taken` gets `$pp_hour` in the example game.
 - **An achievement:** a command whose code unlocks an achievement, its
   id the command's whole number or enum field.
 - **LoadVariable:** a key never saved leaves its variable as it is

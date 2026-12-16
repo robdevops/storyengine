@@ -106,6 +106,7 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 	// A chain sent once a picture is taken: by the game's own code, not a
 	// command's, given the number saved under its key plus one or more.
 	var after []story.FungusChain
+	var saves []story.FungusSave
 	for _, a := range d.Assemblies() {
 		if !slices.ContainsFunc(slices.Collect(maps.Values(used)), func(t *clr.Type) bool { return t != nil && t.Assembly == a }) {
 			continue
@@ -114,9 +115,11 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 			if t.Outer != nil || d.Derives(t, "Fungus", "Command") {
 				continue
 			}
-			for _, ch := range codeOf(t).chains() {
+			code := codeOf(t)
+			for _, ch := range code.chains() {
 				if ch.Add != 0 && !slices.Contains(after, ch) {
 					after = append(after, ch)
+					saves = append(saves, code.saves(ch)...)
 				}
 			}
 		}
@@ -131,6 +134,10 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 			ch.AtEnd, ch.Final = true, p.Final
 			o.Chains = setIn(o.Chains, name, ch)
 			n["taken"]++
+			if len(saves) > 0 {
+				o.Takes = setIn(o.Takes, name, saves)
+				n["saves"] += len(saves)
+			}
 		}
 	} else if len(after) > 1 {
 		notes = append(notes, fmt.Sprintf("derived picture chains: none, as the code sends %d chains a picture could start", len(after)))
@@ -148,6 +155,7 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 		{"kept", "saved key a wipe keeps, kept across playthroughs", "saved keys a wipe keeps, kept across playthroughs"},
 		{"chain", "message chain", "message chains"},
 		{"taken", "picture whose taking sends a chain's next message", "pictures whose taking sends a chain's next message"},
+		{"saves", "number saved as a taken picture's chain goes on", "numbers saved as a taken picture's chain goes on"},
 		{"achievement", "achievement command, each id an ending", "achievement commands, each id an ending"},
 	} {
 		switch n[k.key] {
@@ -436,6 +444,38 @@ func (c classCode) chains() []story.FungusChain {
 	return out
 }
 
+// saves are the numbers a method that sends chain saves, besides the
+// chain's own: each a constant, or a number saved under another key,
+// plus a constant.
+func (c classCode) saves(chain story.FungusChain) []story.FungusSave {
+	var out []story.FungusSave
+	for _, evs := range c {
+		if !slices.ContainsFunc(evs, func(e ilEvent) bool {
+			return e.kind == evSend && e.arg.kind == ilJoined && e.arg.s == chain.Prefix && e.arg.key == chain.Key && int(e.arg.n) == chain.Add
+		}) {
+			continue
+		}
+		for _, e := range evs {
+			if e.kind != evSet || e.key == "" || e.key == chain.Key {
+				continue
+			}
+			var sv story.FungusSave
+			switch e.arg.kind {
+			case ilInt:
+				sv = story.FungusSave{Key: e.key, Add: int(e.arg.n)}
+			case ilSaved:
+				sv = story.FungusSave{Key: e.key, From: e.arg.key, Add: int(e.arg.n)}
+			default:
+				continue
+			}
+			if !slices.Contains(out, sv) {
+				out = append(out, sv)
+			}
+		}
+	}
+	return out
+}
+
 // chain is the one chain a command's own code sends; false if none, or
 // more than one.
 func (c classCode) chain() (story.FungusChain, bool) {
@@ -594,7 +634,11 @@ func callResult(mem *clr.Member, args []ilValue) (ilValue, ilEvent) {
 			}
 			return v, ilEvent{kind: evGet, key: key()}
 		case strings.HasPrefix(mem.Name, "Set"):
-			return ilValue{}, ilEvent{kind: evSet, key: key()}
+			e := ilEvent{kind: evSet, key: key()}
+			if len(args) > 1 {
+				e.arg = args[1]
+			}
+			return ilValue{}, e
 		}
 	case t.Is("System", "String") && mem.Name == "Concat" && len(args) == 2:
 		if args[0].kind == ilString && args[1].kind == ilSaved {

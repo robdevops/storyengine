@@ -239,11 +239,13 @@ func game() []byte {
 	}
 	spriteT := clrtest.Class(ext(Core, "UnityEngine", "Sprite"))
 	// A postcard Alice sends shows its picture and line; taken, the
-	// mailbox sends the chain's next message, unless it is the last.
+	// mailbox sends the chain's next message, unless it is the last,
+	// and saves the hour it was taken at.
 	typ("Garden", "Postcard", 0, cmdT, field("card", spriteT), field("note", clrtest.String), field("last", clrtest.Bool))
 	mailbox := typ("Garden", "Mailbox", 0, mono)
 	mailbox.Methods = []*clrtest.Method{{Name: "Take", Ret: clrtest.Void, Code: []clrtest.Ins{
-		clrtest.Ldstr(ChainKey), getInt, stloc0, clrtest.Ldstr(ChainPrefix), ldloc0, clrtest.LdcI4(1), add, box, concat, broadcast, clrtest.Ret}}}
+		clrtest.Ldstr(ChainKey), getInt, stloc0, clrtest.Ldstr(ChainPrefix), ldloc0, clrtest.LdcI4(1), add, box, concat, broadcast,
+		clrtest.Ldstr(TakenKey), clrtest.Ldstr(HourKey), getInt, setInt, clrtest.Ret}}}
 	// A photo Bob sends: a picture and a line, with no flag.
 	typ("Garden", "Photo", 0, cmdT, field("photo", spriteT), field("caption", clrtest.String))
 	// A doorbell sends the chain's message again, as it stands.
@@ -424,6 +426,8 @@ const (
 	ChainKey    = "cards"
 	ChainPrefix = "card"
 	MedalKey    = "medals"
+	TakenKey    = "taken"
+	HourKey     = "hour"
 )
 
 // The saved fields of the classes, as Unity writes them.
