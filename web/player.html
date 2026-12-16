@@ -233,7 +233,10 @@ body.skin .wait { width: fit-content; margin: 4px auto; padding: 2px 8px; border
 .skd-v.tap { cursor: pointer; }
 /* (as Android: a touch on a view with no listener goes on to the one under it, a picture or label drawn over a button included) */
 .skd-win .skd-v:not(.tap):not(.k-seek):not(.scroll) { pointer-events: none; }
-.skd-win .skd-v.tap, .skd-win .skd-v.k-seek, .skd-win .skd-v.scroll { pointer-events: auto; }
+.skd-win .skd-v.tap, .skd-win .skd-v.k-seek, .skd-win .skd-v.scroll, .skd-win .skd-in { pointer-events: auto; }
+.skd-in { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: calc(18 * var(--dp)); color: #000; background: transparent; border: 0; border-bottom: calc(2 * var(--dp)) solid rgba(0, 0, 0, .54); padding: calc(6 * var(--dp)) calc(4 * var(--dp)); outline: 0; }
+.skd-in:focus { border-bottom-color: currentColor; }
+.skd-row { margin: 0; cursor: pointer; }
 .skd-v.tap[aria-disabled="true"] { cursor: default; }
 .skd-v:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 .skd-panel { position: absolute; left: 0; top: 0; width: 100%; display: grid; grid-template: auto / minmax(0, 1fr); }
@@ -2453,6 +2456,18 @@ function newNgeEngine(g, opts) {
     waitingText: () => (waiting.length ? waiting[0].v : null),
     // the reminders of an open question: after the default notifications' delays, added up
     remindAt: (() => { let s = 0; const a = waiting.map((x) => (s += x.d * 500)).filter((x) => x > 0); return a.length ? a : null; })(),
+    // the reminders after an ending: the end kind's default notifications, each its text's delay after the
+    // one before (with the time the engine gives a text's bytes), in the language shown
+    endReminders() {
+      const out = [];
+      let n = g.defNote[1] != null ? g.nodes.get(g.defNote[1]) : null, s = 0;
+      for (let k = 0; n && k < 50; k++) {
+        for (const x of n.texts) { s += x.d * 500; if (x.v.trim()) out.push({ after: s, text: x.v }); s += ngeUtf8.encode(x.v).length * 10; }
+        const nx = n.k === 8 ? null : n.outs.find((o) => o != null);
+        n = nx != null ? g.nodes.get(nx) : null;
+      }
+      return out;
+    },
     cleanAnswer: (v) => String(v || '').trim(),
     changeLanguage(code, ng) { g = ng; replay(st.picks, st.seq.slice()); return true; },
     getPlayerData: () => Object.assign({}, st, { simpleSequence: st.picks }),
@@ -2802,7 +2817,10 @@ async function scnLoad(key) {
       if (pf) o.part = await scnEmitter(o, scnParticles(await scnText(pf)), d.dir.toLowerCase());
       sc.objs.set(def.name.toLowerCase().replace(/\.particles$/, ""), o);
     }
-    if (/\.ogv$/i.test(def.name)) o.video = [...G.files.keys()].find((n) => n.endsWith("/" + def.name.toLowerCase())) || null;
+    if (/\.ogv$/i.test(def.name)) { // (a video, named for its file: the scripts call it by the name alone, as a particle effect)
+      o.video = [...G.files.keys()].find((n) => n.endsWith("/" + def.name.toLowerCase())) || null;
+      sc.objs.set(def.name.toLowerCase().replace(/\.ogv$/, ""), o);
+    }
     // a track over times after 0 plays over and over (a button's pulse)
     const ks = Object.values(def.tr).flat();
     if (ks.length && Math.min(...ks.map((x) => x[0])) >= 0 && Math.max(...ks.map((x) => x[0])) > 0) o.loop = Math.max(...ks.map((x) => x[0]));
@@ -3216,7 +3234,7 @@ function hsStmt(s, cx) {
     case "set_input_text": break;
     case "video_play": scnVideo(hsTargets(A[0], cx)[0]); break;
     case "sound": scnSound(V(0) != null ? V(0) : A[0], A.slice(1).map((x) => hsNum(hsVal(x, cx)))); break;
-    case "music": scnMusic(V(0) != null ? V(0) : A[0]); break;
+    case "music": scnMusic(V(0) != null ? V(0) : A[0], A.slice(1).map((x) => hsNum(hsVal(x, cx)))); break;
     case "open": { const v = A[0] === "#scene" ? cx.sc.name : A[0][0] === "#" ? V(0) : A[0]; scnOpen(String(v || "")); break; }
     case "close": scnClose(cx.sc); break;
     case "open_link": { const u = SC.links[A[0]]; if (u && /^https?:\/\//i.test(u)) window.open(u, "_blank", "noopener"); break; }
@@ -3276,25 +3294,470 @@ function scnSound(name, args) {
     const p = s.play(); if (p) p.catch(() => {});
   } catch (e) { /* ignore */ }
 }
-function scnMusic(name) {
+// a scene's own music (args unset: its #background_music, from a random place if the scene says so), or the
+// script's music command (args: volume, loop, the new track's fade in and the old one's fade out in seconds,
+// at once: the engine's changeMusic; the new track starts from its beginning and fades up to full volume, the
+// call's volume and overlap values not read)
+function scnMusic(name, args) {
   const stem = String(name || "").replace(/^[sm]'/, "").replace(/@$/, "").toLowerCase();
   const a = G.audio.find((x) => x.stem === stem);
   if (!a) return;
   if (!SC.stack.length || !SC.stack.some((s) => s.vars.background_music)) SC.music = stem;
-  const seek = hsNum(scnTop().vars.background_music_random_seek) || hsNum(SC.main.vars.background_music_random_seek);
-  setMusic(stem, a);
+  const seek = !args && (hsNum(scnTop().vars.background_music_random_seek) || hsNum(SC.main.vars.background_music_random_seek));
+  const fade = args && (args[2] > 0 || args[3] > 0) ? { in: args[2] > 0 ? args[2] : 0, out: args[3] > 0 ? args[3] : 0 } : null;
+  setMusic(stem, a, fade);
   if (seek) musicEl.addEventListener("loadedmetadata", () => { if (musicEl.duration > 0) musicEl.currentTime = Math.random() * musicEl.duration * 0.9; }, { once: true });
 }
+// a scene's video: the browser's own player where it plays Theora, else the player's decoder drawing each
+// frame on a canvas at the clip's rate (a clip it cannot read is left out, and the script goes on)
 function scnVideo(o) {
   if (!o || !o.video || !o.el) return;
   const v = document.createElement("video");
-  if (!v.canPlayType || !v.canPlayType("video/ogg; codecs=\"theora\"")) return; // (no Theora here: the clip is left out, the script goes on)
+  if (!v.canPlayType || !v.canPlayType("video/ogg; codecs=\"theora\"")) { scnVideoDecoded(o); return; }
   v.src = blobUrl(scnFile(o.video).blob); v.playsInline = true; v.muted = !prefs.sound;
   v.className = "scn-video";
   o.el.appendChild(v);
   v.addEventListener("ended", () => v.remove());
   const p = v.play(); if (p) p.catch(() => v.remove());
 }
+async function scnVideoDecoded(o) {
+  const f = scnFile(o.video);
+  if (!f) return;
+  const cv = document.createElement("canvas");
+  cv.className = "scn-video";
+  o.el.appendChild(cv);
+  let d, img, ctx;
+  try {
+    d = theoraOpen(new Uint8Array(await f.blob.arrayBuffer()));
+    cv.width = d.w; cv.height = d.h;
+    ctx = cv.getContext("2d"); img = ctx.createImageData(d.w, d.h);
+  } catch (e) { cv.remove(); return; }
+  const t0 = performance.now(), step = 1000 / (d.fps > 0 ? d.fps : 25);
+  let n = 0;
+  const tick = () => {
+    if (!cv.isConnected) return;
+    try {
+      let drew = false;
+      while (n * step <= performance.now() - t0) { if (!d.next()) { cv.remove(); return; } n++; drew = true; } // (late frames decoded, the latest drawn)
+      if (drew) { d.rgba(img.data); ctx.putImageData(img, 0, 0); }
+    } catch (e) { cv.remove(); return; }
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+/* ---------- a Theora video decoder (Ogg Theora, as the Theora I specification decodes it) ----------
+   For a package's video in a browser with no Theora of its own. theoraOpen(bytes) gives {w, h, fps, next()}:
+   next() decodes the following frame into its planes (y up, as Theora keeps them) and returns true, or false
+   at the end; rgba(out) draws the picture region into an RGBA array (top row first). */
+function theoraOpen(bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  // the Ogg pages: the packets of the stream whose first packet is Theora's identification header
+  const streams = new Map();
+  for (let p = 0; p + 27 <= u8.length;) {
+    if (u8[p] !== 0x4f || u8[p + 1] !== 0x67 || u8[p + 2] !== 0x67 || u8[p + 3] !== 0x53) { p++; continue; }
+    const serial = (u8[p + 14] | u8[p + 15] << 8 | u8[p + 16] << 16 | u8[p + 17] << 24) >>> 0, nseg = u8[p + 26];
+    let q = p + 27 + nseg;
+    let s = streams.get(serial);
+    if (!s) streams.set(serial, (s = { packets: [], cur: [] }));
+    for (let i = 0; i < nseg; i++) {
+      const len = u8[p + 27 + i];
+      s.cur.push(u8.subarray(q, q + len)); q += len;
+      if (len < 255) {
+        let n = 0; for (const c of s.cur) n += c.length;
+        const pk = new Uint8Array(n); let o = 0; for (const c of s.cur) { pk.set(c, o); o += c.length; }
+        s.packets.push(pk); s.cur = [];
+      }
+    }
+    p = q;
+  }
+  const isHdr = (pk, t) => pk && pk.length > 7 && pk[0] === t && String.fromCharCode(...pk.subarray(1, 7)) === "theora";
+  const st = [...streams.values()].find((s) => isHdr(s.packets[0], 0x80));
+  if (!st || !isHdr(st.packets[1], 0x81) || !isHdr(st.packets[2], 0x82)) throw new Error("no Theora stream");
+  // a bit reader, most significant bit first
+  let B = null, bp = 0;
+  const rd = (n) => { let v = 0; for (let i = 0; i < n; i++) { const by = B[bp >> 3]; v = v * 2 + (by === undefined ? 0 : (by >> (7 - (bp & 7))) & 1); bp++; } return v; };
+  const ilog = (x) => { let n = 0; while (x > 0) { n++; x = Math.floor(x / 2); } return n; };
+  // identification
+  B = st.packets[0]; bp = 56;
+  const vmaj = rd(8), vmin = rd(8); rd(8);
+  if (vmaj !== 3 || vmin > 2) throw new Error("an unknown Theora version");
+  const FMBW = rd(16), FMBH = rd(16), PICW = rd(24), PICH = rd(24), PICX = rd(8), PICY = rd(8);
+  const FRN = rd(32), FRD = rd(32); rd(24); rd(24); rd(8); rd(24); rd(6); rd(5);
+  const PF = rd(2);
+  if (PF === 1) throw new Error("a reserved pixel format");
+  // setup: loop filter limits, quantisation, Huffman tables
+  B = st.packets[2]; bp = 56;
+  const LFLIMS = []; { const nb = rd(3); for (let i = 0; i < 64; i++) LFLIMS.push(rd(nb)); }
+  const ACSCALE = [], DCSCALE = [];
+  { const nb = rd(4) + 1; for (let i = 0; i < 64; i++) ACSCALE.push(rd(nb)); }
+  { const nb = rd(4) + 1; for (let i = 0; i < 64; i++) DCSCALE.push(rd(nb)); }
+  const NBMS = rd(9) + 1, BMS = [];
+  for (let b = 0; b < NBMS; b++) { const m = []; for (let i = 0; i < 64; i++) m.push(rd(8)); BMS.push(m); }
+  const QR = [[], []];
+  for (let qti = 0; qti < 2; qti++) for (let pli = 0; pli < 3; pli++) {
+    const fresh = qti > 0 || pli > 0 ? rd(1) : 1;
+    if (!fresh) {
+      const rpqr = qti > 0 ? rd(1) : 0;
+      let qtj, plj;
+      if (rpqr) { qtj = qti - 1; plj = pli; } else { qtj = Math.floor((3 * qti + pli - 1) / 3); plj = (pli + 2) % 3; }
+      QR[qti][pli] = QR[qtj][plj];
+      continue;
+    }
+    const sizes = [], bmis = [rd(ilog(NBMS - 1))];
+    let qi = 0;
+    while (qi < 63) { const sz = rd(ilog(62 - qi)) + 1; sizes.push(sz); qi += sz; bmis.push(rd(ilog(NBMS - 1))); }
+    if (qi > 63) throw new Error("bad quantisation ranges");
+    QR[qti][pli] = { sizes, bmis };
+  }
+  const HT = [];
+  for (let t = 0; t < 80; t++) {
+    const tree = [];
+    const node = (depth) => {
+      if (depth > 32) throw new Error("bad Huffman table");
+      const i = tree.length; tree.push(0, 0);
+      if (rd(1)) { tree[i] = -1 - rd(5); return i; } // (a leaf: its token)
+      tree[i] = node(depth + 1); tree[i + 1] = node(depth + 1); return i;
+    };
+    node(0);
+    HT.push(tree);
+  }
+  const tok = (t) => { const tr = HT[t]; let i = 0; while (tr[i] >= 0) i = tr[i + rd(1)]; return -1 - tr[i]; };
+  // the quantisation matrices, made when a qi is first used: [qti][pli][qi] -> 64 values in natural order
+  const QM = [[[], [], []], [[], [], []]];
+  const qmat = (qti, pli, qi) => {
+    let m = QM[qti][pli][qi];
+    if (m) return m;
+    const { sizes, bmis } = QR[qti][pli];
+    let qri = 0, qs = 0;
+    while (qri < sizes.length - 1 && qi > qs + sizes[qri]) { qs += sizes[qri]; qri++; }
+    const qe = qs + sizes[qri], b0 = BMS[bmis[qri]], b1 = BMS[bmis[qri + 1]];
+    m = new Int32Array(64);
+    for (let ci = 0; ci < 64; ci++) {
+      const bm = Math.floor((2 * (qe - qi) * b0[ci] + 2 * (qi - qs) * b1[ci] + sizes[qri]) / (2 * sizes[qri]));
+      const qmin = ci === 0 ? (qti ? 32 : 16) : (qti ? 16 : 8);
+      const sc = ci === 0 ? DCSCALE[qi] : ACSCALE[qi];
+      m[ci] = Math.max(qmin, Math.min(Math.floor(sc * bm / 100) * 4, 4096));
+    }
+    return (QM[qti][pli][qi] = m);
+  };
+  // the planes, their blocks in coded order (superblocks in raster order, blocks in a superblock in
+  // Hilbert order), and the macroblocks
+  const planes = [];
+  for (let pli = 0; pli < 3; pli++) {
+    const nbw = pli ? (PF === 0 ? FMBW : PF === 2 ? FMBW : FMBW * 2) : FMBW * 2;
+    const nbh = pli ? (PF === 0 ? FMBH : FMBH * 2) : FMBH * 2;
+    planes.push({ nbw, nbh, w: nbw * 8, h: nbh * 8, first: 0 });
+  }
+  const HIL = [[0, 0], [1, 0], [1, 1], [0, 1], [0, 2], [0, 3], [1, 3], [1, 2], [2, 2], [2, 3], [3, 3], [3, 2], [3, 1], [2, 1], [2, 0], [3, 0]];
+  const blocks = []; // {pli, x, y (block units), sb}
+  const sbBlocks = []; // per superblock: [block index]
+  for (let pli = 0; pli < 3; pli++) {
+    const P = planes[pli];
+    P.first = blocks.length;
+    P.raster = new Int32Array(P.nbw * P.nbh);
+    const nsw = Math.ceil(P.nbw / 4), nsh = Math.ceil(P.nbh / 4);
+    for (let sy = 0; sy < nsh; sy++) for (let sxi = 0; sxi < nsw; sxi++) {
+      const list = [];
+      for (const [hx, hy] of HIL) {
+        const x = sxi * 4 + hx, y = sy * 4 + hy;
+        if (x >= P.nbw || y >= P.nbh) continue;
+        P.raster[y * P.nbw + x] = blocks.length;
+        list.push(blocks.length);
+        blocks.push({ pli, x, y, sb: sbBlocks.length });
+      }
+      sbBlocks.push(list);
+    }
+  }
+  const NB = blocks.length;
+  // macroblocks in coded order: luma superblocks in raster order, the four in each in Hilbert order;
+  // a macroblock's luma blocks in raster order, and its chroma blocks
+  const mbs = [];
+  {
+    const P = planes[0], nsw = Math.ceil(FMBW / 2), nsh = Math.ceil(FMBH / 2);
+    for (let sy = 0; sy < nsh; sy++) for (let sxi = 0; sxi < nsw; sxi++) for (const [hx, hy] of [[0, 0], [0, 1], [1, 1], [1, 0]]) {
+      const mx = sxi * 2 + hx, my = sy * 2 + hy;
+      if (mx >= FMBW || my >= FMBH) continue;
+      const y = [];
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) y.push(P.raster[(my * 2 + i) * P.nbw + mx * 2 + j]);
+      const c = [];
+      for (let pli = 1; pli < 3; pli++) {
+        const C = planes[pli], fx = C.nbw / FMBW, fy = C.nbh / FMBH;
+        for (let i = 0; i < fy; i++) for (let j = 0; j < fx; j++) c.push(C.raster[(my * fy + i) * C.nbw + mx * fx + j]);
+      }
+      mbs.push({ y, c });
+    }
+  }
+  const mbOf = new Int32Array(NB);
+  mbs.forEach((m, i) => { for (const b of m.y.concat(m.c)) mbOf[b] = i; });
+  // frames: [Y, Cb, Cr] planes, y up
+  const newFrame = () => planes.map((P) => new Uint8Array(P.w * P.h));
+  let cur = newFrame(), prev = newFrame(), gold = newFrame(), got = false;
+  const coded = new Uint8Array(NB), qii = new Uint8Array(NB), mode = new Uint8Array(mbs.length);
+  const mvx = new Int32Array(NB), mvy = new Int32Array(NB);
+  const coef = new Int32Array(NB * 64), tis = new Uint8Array(NB), ncoef = new Uint8Array(NB);
+  const ZZ = [0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63];
+  const ALPHA = [[3, 4, 2, 0, 1, 5, 6, 7], [3, 4, 0, 2, 1, 5, 6, 7], [3, 2, 4, 0, 1, 5, 6, 7], [3, 2, 0, 4, 1, 5, 6, 7], [0, 3, 4, 2, 1, 5, 6, 7], [0, 5, 3, 4, 2, 1, 6, 7], [0, 1, 2, 3, 4, 5, 6, 7]];
+  const runLong = (n, put) => { // the long run-length code: n bits
+    if (n <= 0) return;
+    let bit = rd(1), len = 0;
+    for (;;) {
+      let rs, rb;
+      if (!rd(1)) { rs = 1; rb = 0; } else if (!rd(1)) { rs = 2; rb = 1; } else if (!rd(1)) { rs = 4; rb = 1; } else if (!rd(1)) { rs = 6; rb = 2; } else if (!rd(1)) { rs = 10; rb = 3; } else if (!rd(1)) { rs = 18; rb = 4; } else { rs = 34; rb = 12; }
+      const r = rs + rd(rb);
+      for (let i = 0; i < r && len < n; i++) put(len++, bit);
+      if (len >= n) return;
+      bit = r === 4129 ? rd(1) : bit ^ 1;
+    }
+  };
+  const runShort = (n, put) => {
+    if (n <= 0) return;
+    let bit = rd(1), len = 0;
+    for (;;) {
+      let rs, rb;
+      if (!rd(1)) { rs = 1; rb = 1; } else if (!rd(1)) { rs = 3; rb = 1; } else if (!rd(1)) { rs = 5; rb = 1; } else if (!rd(1)) { rs = 7; rb = 2; } else if (!rd(1)) { rs = 11; rb = 2; } else { rs = 15; rb = 4; }
+      const r = rs + rd(rb);
+      for (let i = 0; i < r && len < n; i++) put(len++, bit);
+      if (len >= n) return;
+      bit ^= 1;
+    }
+  };
+  const mvComp = (fixed) => {
+    if (fixed) { const m = rd(5); return rd(1) ? -m : m; }
+    const v = rd(3);
+    switch (v) {
+      case 0: return 0; case 1: return 1; case 2: return -1;
+      case 3: case 4: { const m = v - 1; return rd(1) ? -m : m; }
+      case 5: { const m = 4 + rd(2); return rd(1) ? -m : m; }
+      default: { const m = (1 << (v - 3)) + rd(v - 3); return rd(1) ? -m : m; } // (6: 8 to 15, 7: 16 to 31)
+    }
+  };
+  const i16 = (v) => (v << 16) >> 16;
+  const C1 = 64277, C2 = 60547, C3 = 54491, C4 = 46341, C5 = 36410, C6 = 25080, C7 = 12785;
+  const idct8 = (x, xo, xs, y, yo, ys) => {
+    const x0 = x[xo], x1 = x[xo + xs], x2 = x[xo + 2 * xs], x3 = x[xo + 3 * xs], x4 = x[xo + 4 * xs], x5 = x[xo + 5 * xs], x6 = x[xo + 6 * xs], x7 = x[xo + 7 * xs];
+    let e0 = (C4 * i16(x0 + x4)) >> 16, e1 = (C4 * i16(x0 - x4)) >> 16;
+    let e2 = ((C6 * x2) >> 16) - ((C2 * x6) >> 16), e3 = ((C2 * x2) >> 16) + ((C6 * x6) >> 16);
+    let e4 = ((C7 * x1) >> 16) - ((C1 * x7) >> 16), e5 = ((C3 * x5) >> 16) - ((C5 * x3) >> 16);
+    let e6 = ((C5 * x5) >> 16) + ((C3 * x3) >> 16), e7 = ((C1 * x1) >> 16) + ((C7 * x7) >> 16);
+    let r = e4 + e5; e5 = (C4 * i16(e4 - e5)) >> 16; e4 = r;
+    r = e7 + e6; e6 = (C4 * i16(e7 - e6)) >> 16; e7 = r;
+    r = e0 + e3; e3 = e0 - e3; e0 = r;
+    r = e1 + e2; e2 = e1 - e2; e1 = r;
+    r = e6 + e5; e5 = e6 - e5; e6 = r;
+    y[yo] = i16(e0 + e7); y[yo + ys] = i16(e1 + e6); y[yo + 2 * ys] = i16(e2 + e5); y[yo + 3 * ys] = i16(e3 + e4);
+    y[yo + 4 * ys] = i16(e3 - e4); y[yo + 5 * ys] = i16(e2 - e5); y[yo + 6 * ys] = i16(e1 - e6); y[yo + 7 * ys] = i16(e0 - e7);
+  };
+  const dq = new Int32Array(64), tmp = new Int32Array(64), res = new Int32Array(64);
+  const clamp255 = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
+  // the prediction of a block from a reference plane, at its motion vector (half or quarter pixels)
+  const pred = new Int32Array(64);
+  const predict = (ref, P, bx, by, dx, dy, pli) => {
+    const xq = pli && planes[pli].nbw < planes[0].nbw ? 2 : 1, yq = pli && planes[pli].nbh < planes[0].nbh ? 2 : 1;
+    const ix = Math.trunc(dx / (2 * xq)), iy = Math.trunc(dy / (2 * yq));
+    const fx = dx % (2 * xq) ? Math.sign(dx) : 0, fy = dy % (2 * yq) ? Math.sign(dy) : 0;
+    const W = P.w, H = P.h, x0 = bx * 8 + ix, y0 = by * 8 + iy;
+    const at = (x, y) => ref[(y < 0 ? 0 : y >= H ? H - 1 : y) * W + (x < 0 ? 0 : x >= W ? W - 1 : x)];
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+      const a = at(x0 + c, y0 + r);
+      pred[r * 8 + c] = fx || fy ? (a + at(x0 + c + fx, y0 + r + fy)) >> 1 : a;
+    }
+  };
+  const filt = (pl, W, i0, step, L) => { // the loop filter across one edge of 8 pixels (i0: P[0] of the first)
+    for (let k = 0; k < 8; k++) {
+      const o = i0 + k * (step === 1 ? W : 1);
+      const p0 = pl[o], p1 = pl[o + step], p2 = pl[o + 2 * step], p3 = pl[o + 3 * step];
+      let R = (p0 - 3 * p1 + 3 * p2 - p3 + 4) >> 3;
+      if (R <= -2 * L || R >= 2 * L) R = 0; else if (R <= -L) R = -R - 2 * L; else if (R >= L) R = -R + 2 * L;
+      pl[o + step] = clamp255(p1 + R); pl[o + 2 * step] = clamp255(p2 - R);
+    }
+  };
+  let pk = 3;
+  function next() {
+    if (pk >= st.packets.length) return false;
+    B = st.packets[pk++]; bp = 0;
+    if (!B.length) return got; // (an empty packet: the frame before, again)
+    if (rd(1)) return next(); // (a header packet)
+    const ftype = rd(1);
+    const QIS = [rd(6)];
+    if (rd(1)) { QIS.push(rd(6)); if (rd(1)) QIS.push(rd(6)); }
+    if (ftype === 0) rd(3);
+    if (ftype === 1 && !got) return next();
+    // coded blocks
+    if (ftype === 0) coded.fill(1);
+    else {
+      const nsb = sbBlocks.length, part = new Uint8Array(nsb), full = new Uint8Array(nsb);
+      runLong(nsb, (i, b) => { part[i] = b; });
+      const notPart = []; for (let i = 0; i < nsb; i++) if (!part[i]) notPart.push(i);
+      runLong(notPart.length, (i, b) => { full[notPart[i]] = b; });
+      const inPart = []; for (let i = 0; i < nsb; i++) if (part[i]) for (const b of sbBlocks[i]) inPart.push(b);
+      coded.fill(0);
+      for (let i = 0; i < nsb; i++) if (full[i]) for (const b of sbBlocks[i]) coded[b] = 1;
+      runShort(inPart.length, (i, b) => { coded[inPart[i]] = b; });
+    }
+    // macroblock modes
+    if (ftype === 0) mode.fill(1);
+    else {
+      const scheme = rd(3);
+      let alpha;
+      if (scheme === 0) { alpha = new Array(8); for (let mi = 0; mi < 8; mi++) alpha[rd(3)] = mi; } else alpha = ALPHA[scheme - 1];
+      for (let i = 0; i < mbs.length; i++) {
+        if (!mbs[i].y.some((b) => coded[b])) { mode[i] = 0; continue; }
+        let r;
+        if (scheme === 7) r = rd(3); else { r = 0; while (r < 7 && rd(1)) r++; }
+        mode[i] = alpha[r];
+      }
+    }
+    // motion vectors
+    mvx.fill(0); mvy.fill(0);
+    if (ftype === 1) {
+      const fixed = rd(1);
+      let l1x = 0, l1y = 0, l2x = 0, l2y = 0;
+      for (let i = 0; i < mbs.length; i++) {
+        const m = mode[i], mb = mbs[i];
+        let x = 0, y = 0;
+        if (m === 7) {
+          const lx = [0, 0, 0, 0], ly = [0, 0, 0, 0];
+          let last = -1;
+          for (let k = 0; k < 4; k++) if (coded[mb.y[k]]) { lx[k] = mvComp(fixed); ly[k] = mvComp(fixed); last = k; }
+          for (let k = 0; k < 4; k++) { mvx[mb.y[k]] = lx[k]; mvy[mb.y[k]] = ly[k]; }
+          const sx = lx[0] + lx[1] + lx[2] + lx[3], sy = ly[0] + ly[1] + ly[2] + ly[3];
+          const avg = (s, n) => (s + (s < 0 ? -1 : 0) + (n >> 1)) >> (n === 4 ? 2 : 1);
+          const C = planes[1];
+          if (C.nbw < planes[0].nbw && C.nbh < planes[0].nbh) { // 4:2:0: one chroma block, the four averaged
+            for (const b of mb.c) { mvx[b] = avg(sx, 4); mvy[b] = avg(sy, 4); }
+          } else if (C.nbw < planes[0].nbw) { // 4:2:2: two rows, each its pair averaged
+            mb.c.forEach((b, j) => { const r = j % 2; mvx[b] = avg(lx[r * 2] + lx[r * 2 + 1], 2); mvy[b] = avg(ly[r * 2] + ly[r * 2 + 1], 2); });
+          } else mb.c.forEach((b, j) => { mvx[b] = lx[j % 4]; mvy[b] = ly[j % 4]; });
+          if (last >= 0) { l2x = l1x; l2y = l1y; l1x = lx[last]; l1y = ly[last]; }
+          continue;
+        }
+        if (m === 2) { x = mvComp(fixed); y = mvComp(fixed); l2x = l1x; l2y = l1y; l1x = x; l1y = y; }
+        else if (m === 6) { x = mvComp(fixed); y = mvComp(fixed); }
+        else if (m === 3) { x = l1x; y = l1y; }
+        else if (m === 4) { x = l2x; y = l2y; l2x = l1x; l2y = l1y; l1x = x; l1y = y; }
+        for (const b of mb.y.concat(mb.c)) { mvx[b] = x; mvy[b] = y; }
+      }
+    }
+    // block qi indices
+    qii.fill(0);
+    for (let q = 0; q < QIS.length - 1; q++) {
+      const list = []; for (let b = 0; b < NB; b++) if (coded[b] && qii[b] === q) list.push(b);
+      runLong(list.length, (i, bit) => { qii[list[i]] += bit; });
+    }
+    // the DCT tokens
+    const codedList = []; for (let b = 0; b < NB; b++) if (coded[b]) codedList.push(b);
+    for (const b of codedList) { tis[b] = 0; ncoef[b] = 0; coef.fill(0, b * 64, b * 64 + 64); }
+    let eobs = 0, htl = 0, htc = 0;
+    for (let ti = 0; ti < 64; ti++) {
+      if (ti <= 1) { htl = rd(4); htc = rd(4); }
+      const grp = ti === 0 ? 0 : ti <= 5 ? 1 : ti <= 14 ? 2 : ti <= 27 ? 3 : 4;
+      for (const b of codedList) {
+        if (tis[b] !== ti) continue;
+        ncoef[b] = ti;
+        if (eobs > 0) { tis[b] = 64; eobs--; continue; }
+        const t = tok(16 * grp + (blocks[b].pli ? htc : htl)), o = b * 64;
+        if (t <= 6) {
+          eobs = t <= 2 ? t + 1 : t === 3 ? 4 + rd(2) : t === 4 ? 8 + rd(3) : t === 5 ? 16 + rd(4) : rd(12);
+          if (t === 6 && eobs === 0) eobs = Infinity;
+          tis[b] = 64; eobs--;
+          continue;
+        }
+        if (t === 7 || t === 8) { tis[b] += t === 7 ? rd(3) + 1 : rd(6) + 1; continue; }
+        let run = 0, v;
+        if (t <= 12) v = [1, -1, 2, -2][t - 9];
+        else if (t <= 16) { const s = rd(1); v = s ? -(t - 10) : t - 10; }
+        else if (t <= 22) { const nb = [1, 2, 3, 4, 5, 9][t - 17], base = [7, 9, 13, 21, 37, 69][t - 17]; const s = rd(1); const m = base + rd(nb); v = s ? -m : m; }
+        else if (t <= 27) { run = t - 22; v = rd(1) ? -1 : 1; }
+        else if (t === 28) { const s = rd(1); run = 6 + rd(2); v = s ? -1 : 1; }
+        else if (t === 29) { const s = rd(1); run = 10 + rd(3); v = s ? -1 : 1; }
+        else if (t === 30) { const s = rd(1); const m = 2 + rd(1); v = s ? -m : m; run = 1; }
+        else { const s = rd(1); const m = 2 + rd(1); v = s ? -m : m; run = 2 + rd(1); }
+        const at = tis[b] + run;
+        if (at < 64) coef[o + at] = v;
+        tis[b] = Math.min(64, at + 1);
+      }
+    }
+    // DC prediction, plane by plane in raster order
+    const rfiOf = (m) => (m === 1 ? 0 : m === 5 || m === 6 ? 2 : 1);
+    const W = [[0, 0, 0, 0, 1], [1, 0, 0, 0, 1], [0, 1, 0, 0, 1], [1, 0, 0, 0, 1], [0, 0, 1, 0, 1], [1, 0, 1, 0, 2], [0, 0, 1, 0, 1], [29, -26, 29, 0, 32], [0, 0, 0, 1, 1], [75, 0, 0, 53, 128], [0, 1, 0, 1, 2], [75, 0, 0, 53, 128], [0, 0, 1, 0, 1], [75, 0, 0, 53, 128], [0, 3, 10, 3, 16], [29, -26, 29, 0, 32]];
+    for (let pli = 0; pli < 3; pli++) {
+      const P = planes[pli], last = [0, 0, 0];
+      for (let y = 0; y < P.nbh; y++) for (let x = 0; x < P.nbw; x++) {
+        const b = P.raster[y * P.nbw + x];
+        if (!coded[b]) continue;
+        const rfi = rfiOf(mode[mbOf[b]]);
+        const nb = (xx, yy) => { if (xx < 0 || yy < 0 || xx >= P.nbw) return null; const n = P.raster[yy * P.nbw + xx]; return coded[n] && rfiOf(mode[mbOf[n]]) === rfi ? coef[n * 64] : null; };
+        const L = nb(x - 1, y), DL = nb(x - 1, y - 1), D = nb(x, y - 1), DR = nb(x + 1, y - 1);
+        const pi = (L != null ? 1 : 0) | (DL != null ? 2 : 0) | (D != null ? 4 : 0) | (DR != null ? 8 : 0);
+        let p;
+        if (!pi) p = last[rfi];
+        else {
+          const w = W[pi];
+          p = Math.trunc((w[0] * (L || 0) + w[1] * (DL || 0) + w[2] * (D || 0) + w[3] * (DR || 0)) / w[4]);
+          if (pi === 7 || pi === 15) { if (Math.abs(p - D) > 128) p = D; else if (Math.abs(p - L) > 128) p = L; else if (Math.abs(p - DL) > 128) p = DL; }
+        }
+        coef[b * 64] = i16(coef[b * 64] + p);
+        last[rfi] = coef[b * 64];
+      }
+    }
+    // reconstruction
+    for (let b = 0; b < NB; b++) {
+      const { pli, x, y } = blocks[b], P = planes[pli], pl = cur[pli], Wd = P.w;
+      if (!coded[b]) { const src = prev[pli]; for (let r = 0; r < 8; r++) { const o = (y * 8 + r) * Wd + x * 8; pl.set(src.subarray(o, o + 8), o); } continue; }
+      const m = mode[mbOf[b]], qti = m === 1 ? 0 : 1, o = b * 64;
+      const qa = qmat(qti, pli, QIS[qii[b]]), q0 = qmat(qti, pli, QIS[0]);
+      dq.fill(0);
+      dq[0] = i16(coef[o] * q0[0]);
+      for (let zi = 1; zi < 64; zi++) if (coef[o + zi]) dq[ZZ[zi]] = i16(coef[o + zi] * qa[ZZ[zi]]);
+      for (let r = 0; r < 8; r++) idct8(dq, r * 8, 1, tmp, r, 8);
+      for (let r = 0; r < 8; r++) idct8(tmp, r * 8, 1, res, r, 8);
+      for (let i = 0; i < 64; i++) res[i] = i16((res[i] + 8) >> 4);
+      if (m === 1) { for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) pl[(y * 8 + r) * Wd + x * 8 + c] = clamp255(res[r * 8 + c] + 128); continue; }
+      predict(m === 5 || m === 6 ? gold[pli] : prev[pli], P, x, y, mvx[b], mvy[b], pli);
+      for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) pl[(y * 8 + r) * Wd + x * 8 + c] = clamp255(pred[r * 8 + c] + res[r * 8 + c]);
+    }
+    // the loop filter
+    const Lf = LFLIMS[QIS[0]];
+    if (Lf) for (let pli = 0; pli < 3; pli++) {
+      const P = planes[pli], pl = cur[pli], Wd = P.w;
+      for (let y = 0; y < P.nbh; y++) for (let x = 0; x < P.nbw; x++) {
+        const b = P.raster[y * P.nbw + x];
+        if (!coded[b]) continue;
+        const px = x * 8, py = y * 8;
+        if (x > 0) filt(pl, Wd, py * Wd + px - 2, 1, Lf);
+        if (y > 0) filt(pl, Wd, (py - 2) * Wd + px, Wd, Lf);
+        if (x + 1 < P.nbw && !coded[P.raster[y * P.nbw + x + 1]]) filt(pl, Wd, py * Wd + px + 6, 1, Lf);
+        if (y + 1 < P.nbh && !coded[P.raster[(y + 1) * P.nbw + x]]) filt(pl, Wd, (py + 6) * Wd + px, Wd, Lf);
+      }
+    }
+    // the references
+    const t = prev; prev = cur; cur = t;
+    if (ftype === 0) for (let pli = 0; pli < 3; pli++) gold[pli].set(prev[pli]);
+    got = true;
+    return true;
+  }
+  // the picture region of the frame last decoded, as RGBA, top row first (BT.601, video range)
+  function rgba(out) {
+    const Y = prev[0], Cb = prev[1], Cr = prev[2], yw = planes[0].w, cw = planes[1].w;
+    const hs = planes[1].nbw < planes[0].nbw ? 1 : 0, vs = planes[1].nbh < planes[0].nbh ? 1 : 0;
+    const top = PICY + PICH - 1;
+    for (let r = 0; r < PICH; r++) {
+      const fy = top - r;
+      for (let c = 0; c < PICW; c++) {
+        const fx = PICX + c, yv = 1.164 * (Y[fy * yw + fx] - 16), ci = (fy >> vs) * cw + (fx >> hs);
+        const u = Cb[ci] - 128, v = Cr[ci] - 128, o = (r * PICW + c) * 4;
+        out[o] = clamp255(Math.round(yv + 1.596 * v));
+        out[o + 1] = clamp255(Math.round(yv - 0.392 * u - 0.813 * v));
+        out[o + 2] = clamp255(Math.round(yv + 2.017 * u));
+        out[o + 3] = 255;
+      }
+    }
+    return out;
+  }
+  return { w: PICW, h: PICH, fps: FRD ? FRN / FRD : 25, next, rgba };
+}
+
 function scnClick(o) {
   hsRun(o.act.click, { sc: o.sc, loc: {}, idx: o.idx, steps: 0, self: o });
 }
@@ -4459,7 +4922,7 @@ const A = { // Android's own attribute ids (android.R.attr), and colours (androi
   width: 0x01010159, text: 0x0101014f, contentDescription: 0x01010273, textStyle: 0x01010097,
   scaleX: 0x01010324, scaleY: 0x01010325, paddingStart: 0x010103b3, paddingEnd: 0x010103b4, layout_marginStart: 0x010103b5, layout_marginEnd: 0x010103b6,
   layout_alignLeft: 0x01010187, layout_alignRight: 0x01010189, thumb: 0x01010142, tint: 0x01010121, textAllCaps: 0x0101038c, textAlignment: 0x010103b1,
-  windowIsFloating: 0x01010057, windowFullscreen: 0x0101020d, windowAnimationStyle: 0x010100ae, backgroundDimEnabled: 0x0101021f,
+  inputType: 0x01010220, maxLength: 0x01010160, windowIsFloating: 0x01010057, windowFullscreen: 0x0101020d, windowAnimationStyle: 0x010100ae, backgroundDimEnabled: 0x0101021f,
 };
 const ANDROID_COLOURS = { 0x0106000b: 0xffffffff, 0x0106000c: 0xff000000, 0x0106000d: 0 };
 
@@ -5553,7 +6016,7 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
       if (after.length) nameEnd = { add: after[after.length - 1], none: after.length > 1 ? after[after.length - 2] : "" };
     }
   }
-  const rows = {}, ones = [];
+  const rows = {}, ones = [], bgOf = new Map();
   let textId = null;
   for (const id of rowIds) {
     const x = await layout(id);
@@ -5592,6 +6055,9 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
       const tv = texts[0], inner = views.find((n) => n.kids.includes(tv)) || x;
       rows.past = { m: marginOf(x), p: paddingOf(x), im: inner === x ? [] : marginOf(inner), ip: inner === x ? [] : paddingOf(inner), bg: picOf(await drawable(x.a[A.background])),
         gravity: int(x.a[A.gravity]), size: tv.a[A.textSize] ? dim(tv.a[A.textSize]) : null, colour: tv.a[A.textColor] ? await colour(tv.a[A.textColor]) : null };
+      // (a picture beside its text: shown by the code once the choice can be gone back to)
+      const iv = inner.kids.find((n) => is(n, "ImageView") && n.a[A.src]), ip = iv ? picOf(await drawable(iv.a[A.src])) : null;
+      if (ip != null) rows.past.icon = { pic: ip, w: size(iv, A.layout_width), h: size(iv, A.layout_height), m: marginOf(iv).map((v) => v || 0), before: inner.kids.indexOf(iv) < inner.kids.indexOf(tv) };
       continue;
     }
     // a picture behind a view: an ImageView in the same RelativeLayout aligned to its top and bottom
@@ -5684,7 +6150,7 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
         if (p != null) row.badge = { pic: p, w: size(over, A.layout_width), h: size(over, A.layout_height), m: marginOf(over), gravity: int(over.a[A.layout_gravity]) || 0 };
       }
     }
-    if (kind === "end") ones.push(row); else rows[kind] = row;
+    if (kind === "end") { ones.push(row); if (b0.a[A.background]) bgOf.set(row, b0.a[A.background]); } else rows[kind] = row;
   }
   // the lines' gravity as the code sets it: a setGravity of a constant after the adapter inflates the lines'
   // row and before it inflates another or jumps on (every line's, whatever its speaker), over the layout's
@@ -5983,13 +6449,79 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
     const outer = (n) => n.replace(/\$.*$/, "").replace(/;?$/, ";");
     const isDialogCls = (n) => has(outer(n), "onCreateDialog(Landroid/os/Bundle;)Landroid/app/Dialog;");
     const isBinding = (n) => { const e = idx.get(n); return !!e && e.c.methods.some((m) => { const k = mkOf(e, m); return k.startsWith("inflate(") && k.endsWith(")" + n); }); };
-    const follows = (n) => idx.has(n) && !/^L(android|androidx|java|javax|kotlin|kotlinx)\//.test(n) && (outer(n) === outer(root) || isDialogCls(n) || isBinding(n));
+    /* (the story's list's rows that open windows: the listener the adapter gives its ending row, made with the
+       adapter alone, and the one it gives a choice made, made with the adapter and the row's node; each with
+       the classes inside it) */
+    const rowLis = {};
+    if (how.rows && how.rows.ad) {
+      const ad = how.rows.ad, ctor = (n) => { const e = idx.get(n), m = e.c.methods.find((x) => e.dx.method(x.idx).name === "<init>"); return m ? e.dx.proto(m.idx) : null; };
+      const inner = [...idx.keys()].filter((n) => n.startsWith(ad.slice(0, -1) + "$") && has(n, "onClick(Landroid/view/View;)V"));
+      rowLis.end = how.rows.node ? inner.find((n) => ctor(n) === "(" + ad + ")V") || null : null; // (with the list's nodes known: a look of the third kind)
+      rowLis.past = how.rows.node ? inner.find((n) => ctor(n) === "(" + ad + how.rows.node + ")V") || null : null;
+      /* the typed answer's row: the listener whose tap inflates a layout with a text field; the row, the layout
+         the adapter inflates last before it makes that listener, and its label, the strings the code loads
+         after it up to the text they make */
+      const dec = (cls, mk) => { const e = idx.get(cls), m = e && e.c.methods.find((x) => mkOf(e, x) === mk); try { return m ? dexDecode(e.dx, m.code) : null; } catch (er) { return null; } };
+      // (the layouts a method inflates, in its order: a constant followed through moves to the call)
+      const layoutsIn = (L, upto) => {
+        const out = [], k = {};
+        for (let j = 0; j < Math.min(L.length, upto); j++) {
+          const o = L[j];
+          if (o.op >= 0x12 && o.op <= 0x15) k[o.a] = o.l >>> 0;
+          else if (o.op >= 0x01 && o.op <= 0x09 && o.b != null) k[o.a] = k[o.b];
+          else if (o.r && o.ref.name === "inflate") { const id = o.r.map((r) => k[r]).find((v) => v != null && (v >>> 24) === 0x7f); if (id != null) out.push({ id, at: j }); }
+          else if (o.a != null && !(o.r)) delete k[o.a];
+        }
+        return out;
+      };
+      const inflated = (d) => layoutsIn((d && d.list) || [], Infinity).map((x) => x.id);
+      for (const n of inner) {
+        if (n === rowLis.end || n === rowLis.past) continue;
+        let field = false;
+        for (const id of inflated(dec(n, "onClick(Landroid/view/View;)V"))) { const x = await layout(id); if (x) each(x, (v) => { if (is(v, "EditText")) field = true; }); }
+        if (!field) continue;
+        const e = idx.get(ad);
+        for (const m of (e && e.c.methods) || []) {
+          const d = dec(ad, mkOf(e, m)), L = (d && d.list) || [], at = L.findIndex((o) => o.op === 0x22 && o.ref === n);
+          if (at < 0) continue;
+          const last = layoutsIn(L, at).pop();
+          if (!last) continue;
+          const lid = last.id, from = last.at;
+          const label = [], seg = L.slice(from, at);
+          let j = 0;
+          for (; j < seg.length; j++) { const o = seg[j]; if (o.op === 0x1a || o.op === 0x1b) label.push(o.ref); else if (label.length && o.r && o.ref.name === "toString") break; } // (up to the text it makes)
+          rowLis.name = n; rowLis.nameRow = { layout: lid, label };
+          // (its text colour: the one the code sets, a constant or Color.rgb of constants, through an adapter's field)
+          const writer = (L2, at2, r) => { for (let q = at2 - 1; q >= 0; q--) { const o = L2[q]; if (o.a === r && !o.r && !(o.op >= 0x59 && o.op <= 0x5f) && !(o.op >= 0x67 && o.op <= 0x6d) && !(o.op >= 0x32 && o.op <= 0x3d) && !(o.op >= 0x27 && o.op <= 0x2c)) return [o, q]; } return [null, -1]; };
+          const valueOf = (L2, at2, r, depth) => {
+            const [o, q] = writer(L2, at2, r);
+            if (!o || depth > 3) return null;
+            if (o.op >= 0x12 && o.op <= 0x15) return o.l | 0;
+            if (o.op >= 0x01 && o.op <= 0x09 && o.b != null) return valueOf(L2, q, o.b, depth + 1);
+            if (o.op === 0x0a && q > 0 && L2[q - 1].r && L2[q - 1].ref.name === "rgb") { const v = L2[q - 1].r.map((x) => valueOf(L2, q - 1, x, depth + 1)); return v.length === 3 && v.every((x) => x != null) ? ((255 << 24) | ((v[0] & 255) << 16) | ((v[1] & 255) << 8) | (v[2] & 255)) | 0 : null; }
+            if (o.op >= 0x52 && o.op <= 0x58) {
+              for (const m2 of e.c.methods) { const d2 = dec(ad, mkOf(e, m2)), L3 = (d2 && d2.list) || []; for (let z = 0; z < L3.length; z++) if (L3[z].op >= 0x59 && L3[z].op <= 0x5f && L3[z].ref === o.ref) { const v = valueOf(L3, z, L3[z].a, depth + 1); if (v != null) return v; } }
+            }
+            return null;
+          };
+          const tcAt = seg.findIndex((o) => o.r && o.ref.name === "setTextColor" && o.r.length === 2);
+          if (tcAt >= 0) { const v = valueOf(L, from + tcAt, seg[tcAt].r[1], 0); if (v != null) rowLis.nameRow.tc = v; }
+          // (its text size: a string of the story's the code reads as a number for setTextSize)
+          for (let q = j; q < seg.length; q++) if ((seg[q].op === 0x1a || seg[q].op === 0x1b) && seg.slice(q + 1, q + 8).some((o) => o.r && /^parse(Float|Int|Double)$/.test(o.ref.name)) && seg.slice(q + 1, q + 10).some((o) => o.r && o.ref.name === "setTextSize")) { rowLis.nameRow.size = seg[q].ref; break; }
+          break;
+        }
+        if (rowLis.name) break;
+      }
+    }
+    const inRow = (n) => [rowLis.end, rowLis.past, rowLis.name].some((r) => r && (n === r || n.startsWith(r.slice(0, -1) + "$")));
+    const follows = (n) => idx.has(n) && !/^L(android|androidx|java|javax|kotlin|kotlinx)\//.test(n) && (outer(n) === outer(root) || isDialogCls(n) || isBinding(n) || inRow(n));
     const code = {}, whole = new Set(), queue = [];
     const want = (cls, mk) => { if (!follows(cls) || (code[cls] && code[cls][mk] !== undefined)) return; (code[cls] = code[cls] || {})[mk] = null; queue.push([cls, mk]); };
     const wantAll = (cls) => { if (!follows(cls) || whole.has(cls)) return; whole.add(cls); const e = idx.get(cls); for (const m of e.c.methods) want(cls, mkOf(e, m)); };
     // (the class that holds the menu's code: method by method from its entry points, else whole)
     if (how.handler) want(root, how.handler + "(Landroid/view/View;)V");
     else { want(root, "<init>()V"); want(root, "onCreate(Landroid/os/Bundle;)V"); }
+    for (const r of [rowLis.end, rowLis.past, rowLis.name]) if (r) wantAll(r);
     const sup = {};
     /* (a method of the app's other code the kept code calls, that names a string: kept on its own, its
        callees not followed, so that a call telling the story to go to a passage is found; see skdExt) */
@@ -6085,9 +6617,14 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
     // what the code names: layouts, pictures, strings, colours, sounds, styles
     const consts = new Set();
     for (const c in code) for (const k in code[c]) for (const o of code[c][k].list) if (o.op >= 0x12 && o.op <= 0x15 && (o.l >>> 24) === 0x7f) consts.add(o.l >>> 0);
+    if (rowLis.nameRow && code[rowLis.name]) consts.add(rowLis.nameRow.layout);
     for (const c in ext) { for (const k in ext[c]) if (!ext[c][k]) delete ext[c][k]; if (!Object.keys(ext[c]).length) delete ext[c]; }
     const out = { root, code, sup, ext, layouts: {}, pics: {}, str: {}, col: {}, raw: {}, styles: {}, pkg: pkgName };
     if (how.handler) out.open = [root, how.handler + "(Landroid/view/View;)V"];
+    if ([rowLis.end, rowLis.past, rowLis.name].some((r) => r && code[r])) {
+      out.rows = { ad: how.rows.ad, end: code[rowLis.end] ? rowLis.end : null, past: code[rowLis.past] ? rowLis.past : null, name: code[rowLis.name] ? rowLis.name : null };
+      if (out.rows.name) out.rows.nameRow = rowLis.nameRow;
+    }
     const langOf = (l) => l || "";
     // a drawable, kept: {img: {lang: picture}} (a picture per language), {sel: [{p, s, d}]}, {c: colour}
     const kept = new Map();
@@ -6144,7 +6681,7 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
     }
     // a layout as a tree: {t: kind, id, w, h, lg, g, o, wt, m, p, vis, bg, src, tint, text, ts, tc, caps, ta, thumb, r (RelativeLayout rules), desc}
     async function dtree(n) {
-      const t = is(n, "SeekBar") ? "seek" : is(n, "ImageView") || is(n, "ImageButton") ? "image" : is(n, "Button") ? "button" : is(n, "TextView") ? "text"
+      const t = is(n, "SeekBar") ? "seek" : is(n, "EditText") ? "edit" : is(n, "ImageView") || is(n, "ImageButton") ? "image" : is(n, "Button") ? "button" : is(n, "TextView") ? "text"
         : is(n, "LinearLayout") ? "linear" : is(n, "RelativeLayout") ? "rel" : is(n, "ScrollView") ? "scroll" : n.kids.length ? "frame" : "view";
       const v = { t };
       const id = idOf(n);
@@ -6166,6 +6703,8 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
       if (n.a[A.src]) v.src = await dres(n.a[A.src]);
       if (n.a[A.tint]) v.tint = await colour(n.a[A.tint]);
       if (n.a[A.thumb]) v.thumb = await dres(n.a[A.thumb]);
+      if (t === "edit" && n.a[A.inputType]) v.it = int(n.a[A.inputType]);
+      if (t === "edit" && n.a[A.maxLength]) v.ml = int(n.a[A.maxLength]);
       if (t === "text" || t === "button") {
         const s = await txt(n.a[A.text]);
         if (s) v.text = s;
@@ -6223,6 +6762,14 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
   if (hdrNode) {
     try { const H = await hudOf(); if (H) skin.hdr = H; } catch (e) { skin.hdr = null; }
     if (!skin.hdr) return null;
+    // (the ending's button drawn by a <shape>, as for the second kind: read again with shapes now)
+    const keep = shapes;
+    shapes = true;
+    for (const r of ones) if (r.up == null && bgOf.has(r)) {
+      const sel = await drawable(bgOf.get(r)), st = (x) => picOf(stateOf(sel, x));
+      r.up = st({}); r.down = st({ pressed: true }); r.on = st({ selected: true });
+    }
+    shapes = keep;
   }
   /* A look of the third kind (see headerOf): the header and the overlay as trees of views (hdrTree), the
      header's image button whose handler the code defines (the menu, when it opens a dialog), the page
@@ -6486,8 +7033,9 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
   const mc = (skin.corners || []).find((c) => c.menu && (c.setOpen || c.hand));
   let setp = null;
   try {
-    if (mc) setp = await settingsOf(mc.setOpen ? { cls: mc.setOpen[0], handler: mc.setOpen[1] } : { handler: mc.hand, layout: screenId });
-    else if (skin.menu && menuNode && screenId != null) setp = await settingsOf({ layout: screenId, panel: menuNode });
+    const rows = skin.hdr && skin.hdr.ad ? { ad: skin.hdr.ad, node: skin.hdr.node } : adapter && adapter.cls ? { ad: adapter.cls } : null;
+    if (mc) setp = await settingsOf(mc.setOpen ? { cls: mc.setOpen[0], handler: mc.setOpen[1], rows } : { handler: mc.hand, layout: screenId, rows });
+    else if (skin.menu && menuNode && screenId != null) setp = await settingsOf({ layout: screenId, panel: menuNode, rows });
   } catch (e) { setp = null; }
   for (const c of skin.corners || []) { delete c.setOpen; delete c.hand; }
   if (setp && (setp.open || setp.panel)) skin.settings = setp;
@@ -6802,15 +7350,17 @@ function stopFade(finish) {
   clearInterval(f.timer);
   if (finish) { musicEl.volume = f.target; if (f.done) f.done(); }
 }
-function fadeTo(target, done) {
+// (secs: the time a whole fade takes; unset, two seconds)
+function fadeTo(target, done, secs) {
   stopFade(false);
+  const step = secs > 0 ? 0.1 / secs : 0.05;
   // The level is kept here, not read back from musicEl.volume: on iOS the volume is read-only
   // (always 1), and a fade that waited for it would never end nor change the track.
   const f = { target, done, timer: 0, level: musicEl.volume };
   G.fade = f;
   f.timer = setInterval(() => {
     const v = f.level;
-    const nv = target > v ? Math.min(target, v + 0.05) : Math.max(target, v - 0.05);
+    const nv = target > v ? Math.min(target, v + step) : Math.max(target, v - step);
     f.level = nv;
     try { musicEl.volume = nv; } catch (e) { /* ignore */ }
     if (Math.abs(nv - target) < 1e-9) { G.fade = null; clearInterval(f.timer); if (done) done(); }
@@ -6821,13 +7371,19 @@ function loadTrack(a) {
   if (a) musicEl.src = audioUrl(a);
   else { musicEl.pause(); musicEl.removeAttribute('src'); }
 }
-function setMusic(key, a) {
+// (fade: {out, in} in seconds, the old track's fade out and the new one's fade in, 0 for none; unset, two
+// seconds each way between tracks and none for a first one)
+function setMusic(key, a, fade) {
   G.musicKey = key;
   if (a === undefined) a = key ? findMusic(key) : null;
   stopFade(true);
   if (a === G.musicFile) { playMusic(); return; }
-  if (G.musicFile && !musicEl.paused && musicWanted()) {
-    fadeTo(0, () => { loadTrack(a); musicEl.volume = 0; playMusic(); fadeTo(1); });
+  const fadeIn = () => { if (fade && fade.in > 0) { musicEl.volume = 0; playMusic(); fadeTo(1, null, fade.in); } else { musicEl.volume = 1; playMusic(); } };
+  if (G.musicFile && !musicEl.paused && musicWanted() && !(fade && !(fade.out > 0))) {
+    if (fade) fadeTo(0, () => { loadTrack(a); fadeIn(); }, fade.out);
+    else fadeTo(0, () => { loadTrack(a); musicEl.volume = 0; playMusic(); fadeTo(1); });
+  } else if (fade) {
+    loadTrack(a); fadeIn();
   } else {
     loadTrack(a); musicEl.volume = 1; playMusic();
   }
@@ -7768,6 +8324,9 @@ function skdGetField(ctx, ob, ref) {
   const fk = ref.slice(ref.lastIndexOf(".") + 1), type = fk.slice(fk.indexOf(":") + 1);
   if (ob && ob.k === "obj") { const f = skdF(ctx, ob); if (f[fk] !== undefined) return f[fk]; }
   if (ob && ob.k === "chap") return /^first:/.test(fk) ? { k: "chapLabel", i: ob.i } : ob;
+  if (ob && ob.k === "node") return { k: "nodeval", n: ob.n }; // (a field of a row's node: known as the node's)
+  // (a typeface the story's list's adapter keeps: the font the look's lines are in, read from the same code)
+  if (ob && ob.k === "opq" && type === "Landroid/graphics/Typeface;" && SKD.set.rows && ob.cls === SKD.set.rows.ad && SK && SK.font) return { k: "font", path: SK.font, style: 0 };
   return /^[L[]/.test(type) ? { k: "opq", cls: type } : undefined;
 }
 function skdNew(ctx, t) {
@@ -7777,6 +8336,12 @@ function skdNew(ctx, t) {
   if (/^Landroid\/.*Dialog;$/.test(t)) return { k: "dlg", style: null, root: null, ctx, cancelOut: null, id: ++SKD.gen };
   if (SKD.set.code[t]) return { k: "obj", cls: t, f: {}, ctx };
   return { k: "opq", cls: t, ctx };
+}
+// a choice made the story can go back to, named by its value and rewind key
+function skdBack(s) {
+  let seq = [];
+  try { seq = (E && E.getSequence && E.getSequence()) || []; } catch (e) { seq = []; }
+  return seq.find((x) => typeName(x.type) === "choice" && x.input_value != null && x.rewindKey != null && String(x.input_value) + String(x.rewindKey) === s) || null;
 }
 // the story's rewind points, as the app's code gets them in the rewind row's chain
 const skdChaps = () => ({ k: "arr", items: chapterOptions().map((c, i) => ({ k: "chap", i })) });
@@ -7900,13 +8465,37 @@ function skdInvoke(ctx, ref, vals, st, sweep, virt) {
   if (self && self.k === "obj") { // (a method of Android's a class of the app's inherits)
     if (n === "show" && SKD.set.code[self.cls] && skdImpl(self.cls, "onCreateDialog(Landroid/os/Bundle;)Landroid/app/Dialog;")) {
       const d = skdExec(ctx, skdImpl(self.cls, "onCreateDialog(Landroid/os/Bundle;)Landroid/app/Dialog;"), "onCreateDialog(Landroid/os/Bundle;)Landroid/app/Dialog;", [self, undefined]);
-      if (d && d.k === "dlg") { d.frag = self; skdF(ctx, self)["\u0000dlg"] = d; ctx.fx.push({ show: d }); if (ctx.rewind) d.rewind = true; if (ctx.pick != null) d.pick = ctx.pick; }
+      if (d && d.k === "dlg") { d.frag = self; skdF(ctx, self)["\u0000dlg"] = d; ctx.fx.push({ show: d }); if (ctx.rewind) d.rewind = true; if (ctx.pick != null) d.pick = ctx.pick; if (ctx.row) d.row = true; }
       return undefined;
     }
     const d = skdF(ctx, self)["\u0000dlg"];
     if ((n === "dismiss" || n === "dismissAllowingStateLoss") && d) { ctx.fx.push({ dismiss: d }); return undefined; }
     if (n === "getDialog") return d || undefined;
     return /^[L[]/.test(ret) ? { k: "opq", cls: ret } : undefined; // (Android's, inherited)
+  }
+  // a text field's text: what is typed in it
+  if (self && self.k === "etext") {
+    const f = self.view.root.els && self.view.root.els[self.view.id], val = f && f._in ? f._in.value : "";
+    if (n === "toString") return val;
+    if (n === "length") return val.length;
+    return undefined;
+  }
+  // the answer to a typed answer's question: a call with no result given text and the question's node (or a field of it)
+  const nodeArg = A.find((x) => x && (x.k === "node" || x.k === "nodeval"));
+  if (ret === "V" && A.length === 2 && nodeArg && A.some((x) => typeof x === "string")) {
+    ctx.fx.push({ input: A.find((x) => typeof x === "string"), node: nodeArg.n });
+    return undefined;
+  }
+  // a row's node of the story's list (see skdRowTap): what its getters read
+  if (self && self.k === "node") {
+    const f = n.replace(/^(get|is)/, ""), k = f.charAt(0).toLowerCase() + f.slice(1), snake = k.replace(/[A-Z]/g, (x) => "_" + x.toLowerCase());
+    const v = [k, snake].map((x) => self.n[x]).find((x) => x !== undefined);
+    return ret === "Ljava/lang/String;" ? (v == null ? undefined : String(v)) : typeof v === "number" || typeof v === "boolean" ? +v : /^[L[]/.test(ret) ? { k: "opq", cls: ret } : undefined;
+  }
+  // going back to a choice made: a call naming it as the story keeps it (its value and rewind key)
+  if (A.length === 1 && typeof A[0] === "string" && (ret === "Z" || ret === "V")) {
+    const bn = skdBack(A[0]);
+    if (bn) { ctx.fx.push({ back: bn }); ctx.back = true; return ret === "Z" ? 1 : undefined; }
   }
   // the story's variables and strings
   if (A.length === 1 && typeof A[0] === "string" && /^\$\w+$/.test(A[0]) && ret !== "V") {
@@ -7923,7 +8512,7 @@ function skdInvoke(ctx, ref, vals, st, sweep, virt) {
   /* the app's other code: telling the story to go to a passage of it, from a choice of a dialog the
      settings show (not a rewind's): a call with no result that names the passage, directly or in a
      method of its kept on its own (see readSkin's ext), where the call naming it may answer whether it went */
-  if (ctx.dlg && !ctx.rewind && ctx.pick == null && (ret === "V" || (ret === "Z" && ctx.inExt))) {
+  if (ctx.dlg && !ctx.rewind && ctx.pick == null && !ctx.back && (ret === "V" || (ret === "Z" && ctx.inExt))) {
     const to = A.find(skdPassage);
     if (to) { ctx.fx.push({ go: to }); return ret === "Z" ? 1 : undefined; }
     const x = ret === "V" && SKD.set.ext && SKD.set.ext[c] && SKD.set.ext[c][mk];
@@ -7985,6 +8574,7 @@ function skdViewCall(ctx, v, n, A) {
     case "getHeight": case "getTop": case "getWidth": case "getLeft": case "getBottom": case "getMeasuredHeight": return skdMeasure(v, n);
     case "getViewTreeObserver": return { k: "vto" };
     case "getRoot": return v;
+    case "getText": return { k: "etext", view: v };
   }
   if (/^(addOnPreDrawListener|addOnGlobalLayoutListener)$/.test(n) && a && a.k === "obj") (ctx.pre = ctx.pre || []).push(a);
   return undefined;
@@ -7996,7 +8586,7 @@ function skdDlgCall(ctx, d, n, A) {
     case "setCanceledOnTouchOutside": if (w) d.cancelOut = !!A[0]; return undefined;
     case "setCancelable": if (w) d.cancelable = !!A[0]; return undefined;
     case "getWindow": return { k: "win", dlg: d };
-    case "show": ctx.fx.push({ show: d }); if (ctx.rewind) d.rewind = true; if (ctx.pick != null) d.pick = ctx.pick; return undefined;
+    case "show": ctx.fx.push({ show: d }); if (ctx.rewind) d.rewind = true; if (ctx.pick != null) d.pick = ctx.pick; if (ctx.row) d.row = true; return undefined;
     case "dismiss": case "cancel": ctx.fx.push({ dismiss: d }); return undefined;
     case "setOnCancelListener": if (w) d.onCancel = A[0]; return undefined;
     case "setOnDismissListener": if (w) d.onDismiss = A[0]; return undefined;
@@ -8117,8 +8707,8 @@ function skdPath(v, id) {
   return null;
 }
 // effects with a call into the app's other code and nothing a browser does
-function skdCant(x) {
-  const known = x.fx.some((f) => f.lang || f.speed || f.rewind != null || f.link !== undefined || f.go) || x.sets.some((s) => SKD.roles[s.key]);
+function skdCant(x, row) {
+  const known = x.fx.some((f) => f.lang || f.speed || f.rewind != null || f.link !== undefined || f.go || f.back || f.input != null || (row && f.show)) || x.sets.some((s) => SKD.roles[s.key]);
   const unk = x.unknown > 0 || x.sets.some((s) => !SKD.roles[s.key]);
   return unk && !known;
 }
@@ -8127,7 +8717,7 @@ function skdDry(D, id) {
   const o = D.root.lis[id];
   if (!o || o.k !== "obj") return null;
   const p = D.root.views[id] || {};
-  const ctx = skdCtx({ dry: true, rewind: !!D.rewind, pick: D.pick != null ? D.pick : D.rewind ? (p.tag != null ? p.tag : 0) : null, dlg: !(D.settings || D.panel) });
+  const ctx = skdCtx({ dry: true, rewind: !!D.rewind, pick: D.pick != null ? D.pick : D.rewind ? (p.tag != null ? p.tag : 0) : null, dlg: !(D.settings || D.panel), row: !!D.row });
   try { const impl = skdImpl(o.cls, "onClick(Landroid/view/View;)V"); if (impl) skdExec(ctx, impl, "onClick(Landroid/view/View;)V", [o, skdView(D.root, id)]); } catch (e) { /* */ }
   return ctx;
 }
@@ -8176,6 +8766,10 @@ async function skdApply(ctx) {
       skdRun((x) => { for (const k of (ctx.after && ctx.after.calls) || []) skdExec(x, k.cls, k.mk, k.vals); });
     }
   }
+  const inp = ctx.fx.find((f) => f.input != null);
+  if (inp && !ctx.dry) sendAnswer(inp.node, (E.getSequence() || []).indexOf(inp.node), inp.input);
+  const bk = ctx.fx.find((f) => f.back);
+  if (bk && !ctx.dry && skOpen()) { backToChoice(bk.back); return; }
   const rw = ctx.fx.find((f) => f.rewind != null);
   if (rw) {
     const ch = chapterOptions()[rw.rewind];
@@ -8192,6 +8786,53 @@ async function skdApply(ctx) {
     refresh({ full: true });
   }
 }
+/* The typed answer's row as the app draws it (readSkin: settingsOf's rows): its layout, its first text view
+   showing the label the code makes (its strings, each the story's when it names one), in the colour the code
+   sets and the size a string of the story's gives when the code sets it so; a tap runs the row's listener, which opens the app's
+   dialog with its text field. Only when every string of the label is the story's or has no letters. */
+function skdNameLabel() {
+  const R = SKD.set && SKD.set.rows, NR = R && R.name && R.nameRow;
+  if (!NR || !SKD.set.layouts[NR.layout] || !NR.label.length) return null;
+  const parts = NR.label.map((x) => (S(x) ? S(x) : /[\p{L}\p{N}]/u.test(x) ? null : x));
+  return parts.some((x) => x == null) ? null : parts.join("");
+}
+function skdNameRow(n) {
+  const NR = SKD.set.rows.nameRow, tree = SKD.set.layouts[NR.layout], root = skdRoot(NR.layout, null);
+  root.els = {};
+  const D = { root, tree, row: true };
+  const host = el("div", "skd-row");
+  host.appendChild(skdBuild(tree, D, null, false));
+  D.el = host.firstChild;
+  const first = (v) => (v.t === "text" ? v : (v.kids || []).map(first).find((x) => x) || null), tv = first(tree);
+  if (tv && tv.id != null) {
+    const P = (root.views[tv.id] = root.views[tv.id] || {});
+    P.text = skdNameLabel();
+    const sz = NR.size && parseFloat(S(NR.size));
+    if (sz > 0) P.ts = sz;
+    if (NR.tc != null) P.tc = NR.tc;
+  }
+  skdUpdate(D);
+  requestAnimationFrame(() => skdPlace(D));
+  host.addEventListener("click", () => skdRowTap("name", n));
+  host.tabIndex = 0; host.setAttribute("role", "button");
+  host.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); skdRowTap("name", n); } });
+  return host;
+}
+/* A row of the story's list that opens a window (readSkin: settingsOf's rows): its click listener as the
+   adapter makes it (with the row's node for a choice made), run on a tap. The ending's chain may offer the
+   rewind points (as the settings' rewind row does), once the story has reached an ending. */
+function skdRowTap(kind, n) {
+  const R = SKD.set && SKD.set.rows, cls = R && R[kind];
+  if (!cls || !SKD.set.code[cls] || SKD.dlgs.length) return false;
+  const init = Object.keys(SKD.set.code[cls]).find((k) => k.startsWith("<init>(")), impl = skdImpl(cls, "onClick(Landroid/view/View;)V");
+  if (!impl) return false;
+  skdRun((ctx) => {
+    const o = { k: "obj", cls, f: {}, ctx }, pt = init ? skdTypes(init.slice(6)) : [];
+    if (init) skdExec(ctx, cls, init, [o, ...pt.map((t, j) => (j === 1 && n ? { k: "node", n } : { k: "opq", cls: t }))]);
+    skdExec(ctx, impl, "onClick(Landroid/view/View;)V", [o, { k: "opq", cls: "Landroid/view/View;" }]);
+  }, { tap: true, dlg: true, row: true, rewind: kind === "end" && skOpen() });
+  return true;
+}
 function skdTap(D, id) {
   if (D.closing) return;
   const old = "Load the app's files again to do this"; // (read by an older player, they lack the code it calls)
@@ -8203,7 +8844,7 @@ function skdTap(D, id) {
   const rewind = !!D.rewind || (SKD.rewindRows && SKD.rewindRows.has(id) && (D.settings || D.panel));
   if (rewind && !skOpen()) return; // (the lock: rewind points only once the story has reached an ending)
   skdRun((ctx) => { const impl = skdImpl(o.cls, "onClick(Landroid/view/View;)V"); if (impl) skdExec(ctx, impl, "onClick(Landroid/view/View;)V", [o, skdView(D.root, id)]); },
-    { rewind, pick: D.pick != null ? D.pick : D.rewind ? (p.tag != null ? p.tag : 0) : null, tap: true, dlg: !(D.settings || D.panel) });
+    { rewind, pick: D.pick != null ? D.pick : D.rewind ? (p.tag != null ? p.tag : 0) : null, tap: true, dlg: !(D.settings || D.panel), row: !!D.row });
 }
 
 /* The dialogs, drawn over the phone as Android draws a dialog window: a floating one centred over a dim,
@@ -8211,6 +8852,7 @@ function skdTap(D, id) {
    code sizes to the whole screen (setLayout(-1, -1)) over it all; Android's dialog animation (a short fade
    and scale) unless its style turns animations off. A tap outside it cancels it when the code allows,
    as do Escape and the browser's Back. */
+const skdWide = (v) => !!v && v.w === -1 && (v.t === "rel" ? (v.kids || []).some((k) => k.w === -1) : v.t !== "linear" && (v.kids || []).some(skdWide));
 function skdStyle(d) { return (d.style != null && SKD.set.styles[d.style]) || {}; }
 function skdShow(d) {
   if (!d.root || !SKD.set.layouts[d.root.lid] || SKD.dlgs.includes(d)) return;
@@ -8225,12 +8867,15 @@ function skdShow(d) {
   d.tree = SKD.set.layouts[d.root.lid];
   d.root.els = {};
   box.appendChild(skdBuild(d.tree, d, null, true));
+  // (a floating window is as wide as its content, at most the screen's: a RelativeLayout with a view that fills it
+  // takes all it may, and so does a window around it; a plain colour as its background leaves no inset)
+  if (!full && skdWide(d.tree)) { box.style.width = "100%"; if (typeof bg === "number" || (typeof bg === "string" && bg[0] === "#")) box.style.maxWidth = "none"; }
   win.appendChild(box);
   if (!full && st.dim !== false) win.classList.add("dim");
   const outside = d.cancelOut != null ? d.cancelOut : !full;
   win.addEventListener("click", (e) => { if (e.target === win && outside && SKD.dlgs[SKD.dlgs.length - 1] === d) skdCancel(d); });
   d.win = win;
-  d.settings = !SKD.dlgs.length && !SKD.panel;
+  d.settings = !SKD.dlgs.length && !SKD.panel && !d.row;
   // a choice that changes to a language the story lacks is left out; one a browser can't do says so
   d.offs = new Set();
   for (const id of Object.keys(d.root.lis).map(Number)) {
@@ -8239,7 +8884,7 @@ function skdShow(d) {
     if (x.fx.some((f) => f.dismiss) && x.fx.every((f) => f.dismiss || f.sound) && !x.sets.length) (d.closers = d.closers || new Set()).add(id);
     const lang = x.fx.find((f) => f.lang);
     if (lang && !skdHasLang(lang.lang)) (d.root.views[id] = d.root.views[id] || {}).vis = 8;
-    else if (!d.settings && skdCant({ fx: x.fx, sets: x.sets, unknown: x.unknown })) { d.offs.add(id); if (x.extMiss) (d.offsOld = d.offsOld || new Set()).add(id); }
+    else if (!d.settings && skdCant({ fx: x.fx, sets: x.sets, unknown: x.unknown }, d.row)) { d.offs.add(id); if (x.extMiss) (d.offsOld = d.offsOld || new Set()).add(id); }
   }
   if (!SKD.dlgs.length) {
     win._from = document.activeElement;
@@ -8358,8 +9003,9 @@ function skdBuild(v, D, parent, top) {
   } else if (pk === "rel") {
     const r = v.r || {};
     s.gridArea = "1 / 1";
-    s.justifySelf = r.pR || r.pE ? "end" : r.cH || r.cP ? "center" : v.w === -1 ? "stretch" : "start";
-    s.alignSelf = r.pB ? "end" : r.cV || r.cP ? "center" : v.h === -1 ? "stretch" : "start";
+    // (Android: an edge rule sets a side, and a centre rule holds only where neither side is set)
+    s.justifySelf = r.pR || r.pE ? (r.pL || r.pS ? "stretch" : "end") : r.pL || r.pS ? (v.w === -1 ? "stretch" : "start") : r.cH || r.cP ? "center" : v.w === -1 ? "stretch" : "start";
+    s.alignSelf = r.pB ? (r.pT ? "stretch" : "end") : r.pT ? (v.h === -1 ? "stretch" : "start") : r.cV || r.cP ? "center" : v.h === -1 ? "stretch" : "start";
     if (r.aL != null || r.aT != null || r.aR != null || r.aB != null) e.classList.add("abs");
   } else if (pk === "top") {
     s.justifySelf = v.w === -1 ? "stretch" : "center"; s.alignSelf = v.h === -1 ? "stretch" : "center";
@@ -8369,7 +9015,7 @@ function skdBuild(v, D, parent, top) {
     s.alignSelf = v.h === -1 ? (parent && parent.t === "scroll" ? "start" : "stretch") : vt || "start";
   }
   if (v.t === "linear") { s.display = "flex"; s.flexDirection = v.o === 1 ? "column" : "row"; const g = v.g || 0; const hg = { 1: "center", 5: "flex-end" }[g & 7] || "flex-start", vg = { 0x10: "center", 0x50: "flex-end" }[g & 0x70] || "flex-start"; s.justifyContent = v.o === 1 ? vg : hg; s.alignItems = v.o === 1 ? hg : vg; }
-  else if (!isText && v.t !== "image" && v.t !== "seek") e.classList.add("cell");
+  else if (!isText && v.t !== "image" && v.t !== "seek" && v.t !== "edit") e.classList.add("cell");
   if (v.t === "scroll") e.classList.add("scroll");
   else if ((v.kids || []).length && (v.w >= 0 || v.h >= 0)) e.classList.add("clip"); // (Android clips a view's children to it)
   if (v.t === "rel") e.classList.add("rel");
@@ -8380,6 +9026,15 @@ function skdBuild(v, D, parent, top) {
     skdSeek(e, D, v);
   }
   if (isText) { const t = el("span", "skd-t"); e.appendChild(t); e._tx = t; }
+  if (v.t === "edit") { // (a text field: Android's, its text 18 sp over a line; its input type's capitals)
+    const f = el("input", "skd-in");
+    f.type = (v.it & 0xfff) === 0x21 ? "email" : "text";
+    if ((v.it & 15) === 2) f.inputMode = "numeric";
+    f.autocapitalize = v.it & 0x1000 ? "characters" : v.it & 0x2000 ? "words" : v.it & 0x4000 ? "sentences" : "off";
+    f.autocomplete = "off";
+    if (v.ml > 0) f.maxLength = v.ml; // (no limit unless the layout sets one, as Android)
+    e.appendChild(f); e._in = f;
+  }
   for (const k of v.kids || []) e.appendChild(skdBuild(k, D, v, false));
   // a view with a click listener takes a tap
   if (v.id != null) {
@@ -9531,8 +10186,16 @@ function hudPast(n, w, col) {
   w.appendChild(d);
   w.classList.add("sk-choice-past");
   if (n.rewindKey && typeof E.rewindToChoice === "function" && rewindUnlocked()) {
+    if (P.icon && skImg(P.icon.pic)) { // (the row's picture, beside its text)
+      const I = P.icon, im = el("img", "hud-icon"), lab = el("span");
+      im.alt = ""; im.src = skImg(I.pic);
+      im.style.cssText = "width: " + dpx(I.w || SK.imgs[I.pic].w) + "; height: " + dpx(I.h || SK.imgs[I.pic].h) + "; margin: " + [1, 2, 3, 0].map((k) => dpx(nth(I.m, k, 0))).join(" ") + "; flex: none;";
+      while (t.firstChild) lab.appendChild(t.firstChild);
+      t.style.display = "flex"; t.style.alignItems = "center";
+      if (I.before) t.append(im, lab); else t.append(lab, im);
+    }
     w.classList.add("picked"); w.title = "Go back to this choice";
-    w.addEventListener("click", () => { playSfx("tap"); rewindToChoiceNode(n); });
+    w.addEventListener("click", () => { if (skdRowTap("past", n)) return; playSfx("tap"); rewindToChoiceNode(n); });
   }
   return w;
 }
@@ -9599,6 +10262,8 @@ function skinNode(n, i, isLive, w) {
     const { row, btns } = skButtons("name", [ask ? ask + (lab.add || "") : lab.none || "…"], () => ({ up: SK.name.up, down: SK.name.down }));
     btns[0].addEventListener("click", () => { G.skAsk = n.waypoint; dock.textContent = ""; showInput(n, i); });
     w.appendChild(row);
+  } else if (type === "text_input" && n.input_value == null && !SK.name && skdNameLabel() != null) {
+    w.appendChild(skdNameRow(n));
   } else if (type === "text_input" && n.processedValue && (SK.made || SK.choice)) {
     // a typed answer: drawn as the choice made, the reader's reply
     const look = SK.made ? { up: SK.made.up, down: SK.made.down } : { up: SK.choice.past.on, down: SK.choice.past.down };
@@ -9608,16 +10273,16 @@ function skinNode(n, i, isLive, w) {
     w.classList.add("sk-choice-past");
   } else if (type === "game_over" && SK.end && skEndLabel()) {
     const { row, btns } = skButtons("end", [oneLine(skEndLabel())], () => ({ up: SK.end.up, down: SK.end.down }));
-    btns[0].addEventListener("click", () => { playSfx("tap"); showGameOver(); });
+    btns[0].addEventListener("click", () => { if (skdRowTap("end")) return; playSfx("tap"); showGameOver(); });
     w.appendChild(row);
     markEnding(i, isLive);
   } else return undefined;
   if (isLive && !G.skQuiet) w.classList.add("sk-in");
   return w;
 }
-// The ending button's label: the strings' display_system_message (an engine.js game's strings may prefix it)
+// The ending button's label: the strings' display_system_message (an engine.js game's strings, or a look of the second or third kind's, may prefix it)
 function skEndLabel() {
-  if (S("display_system_message") || !SK.cell) return S("display_system_message");
+  if (S("display_system_message") || (!SK.cell && !SK.hdr)) return S("display_system_message");
   const k = Object.keys(G.strings || {}).find((x) => /_display_system_message$/.test(x));
   return k ? S(k) : null;
 }
@@ -10237,7 +10902,7 @@ function updateDock(seq, k, now) {
    the last four and counts them, up to five (grouped, the apps' default); a click comes back to the page,
    and coming back closes them all. The setting is the app's own (its notification settings, see
    skdRoles), else the player's menu's, per game. Only while the page is open: no service worker, no buttons. */
-const NT = { list: [], count: 0, open: [], n: 0, warned: false, seen: new Set(), icon: null, iconOf: null };
+const NT = { list: [], count: 0, open: [], n: 0, warned: false, seen: new Set(), icon: null, iconOf: null, endTimer: 0 };
 // whether the app's settings have a row for its notifications: once they are read (skdRoles), the
 // "notify" role; before, whether their code names notifications at all
 function appNotifyRow() {
@@ -10318,6 +10983,24 @@ function notifyClear() {
   for (const n of NT.open) { try { n.close(); } catch (e) { /* */ } }
   NT.open = []; NT.list = []; NT.count = 0;
 }
+// An engine's reminders after an ending (a scene-engine game's: its end notifications), as its app
+// schedules them when it goes to the background: from the moment the page is hidden (or the ending, if
+// it is still to come), two seconds and then each reminder's delay; coming back cancels them.
+function notifyEndArm() {
+  clearTimeout(NT.endTimer);
+  if (!E || typeof E.endReminders !== 'function' || !G.started || !$('#start').hidden) return;
+  const seq = E.getSequence() || [], last = seq[seq.length - 1];
+  if (!last || typeName(last.type) !== 'game_over') return;
+  const list = E.endReminders();
+  if (!list || !list.length) return;
+  const base = Math.max(Date.now(), last.availableTime || 0) + 2000;
+  const tick = () => {
+    const now = Date.now();
+    while (list.length && base + list[0].after <= now) notifyLines([{ text: list.shift().text }]);
+    if (list.length) NT.endTimer = setTimeout(tick, Math.min(base + list[0].after - now + 15, 1800000));
+  };
+  tick();
+}
 
 // A Twee story's reminders of a question left open: its StoryWaiting, shown an hour after the
 // question and again 23 hours after it, as storyengine (play.go remindAt).
@@ -10397,8 +11080,28 @@ function inputHint(node) {
   return { label: null, numeric: /year|age/.test(target), kind: /mail/.test(target) ? 'email' : 'text' };
 }
 
+// A typed answer sent to the story (i: its row's place): true when taken, null when empty, false when refused
+function sendAnswer(node, i, raw) {
+  // The engine stores the answer by evaluating it inside a double-quoted string literal,
+  // so drop characters that would break or alter that literal (quotes, backslashes, line breaks).
+  // (a Twee story cleans the answer itself, as storyengine does)
+  const v = E && E.cleanAnswer ? E.cleanAnswer(String(raw)) : String(raw).replace(/[\\"\r\n\u2028\u2029]/g, '').trim();
+  if (!v) return null;
+  if (!node.waypoint) { toast('This text input has no destination in the story data.'); return false; }
+  if (!appSounds()) playSfx('tap'); // (with the app's code: what its answer's listeners play, none)
+  // The engine's triggerWaypoint runs TextInputNode.processInput on the waiting node itself.
+  const ok = engineCall('sending your answer', () => E.triggerWaypoint(node.waypoint, v));
+  if (!ok) { toast('The engine did not accept that answer' + lastWarning()); return false; }
+  G.skAsk = null;
+  if (!appSounds()) playSfx('outgoing');
+  persist();
+  refresh({ changed: [i] });
+  stickToBottom();
+  return true;
+}
 function showInput(node, i) {
   if (SK && SK.name && G.skAsk !== node.waypoint) return; // (the app's look: asked once its row is tapped)
+  if (SK && !SK.name && skdNameLabel() != null) return; // (the app's own row asks, with its dialog: see skdNameRow)
   const hint = inputHint(node);
   if (node.ask) { const lb = el("div", "inputlabel"); appendRich(lb, node.ask + " …"); dock.appendChild(lb); } // a Twee question: the text that asks it
   else if (hint.label) dock.appendChild(el('div', 'inputlabel', oneLine(hint.label)));
@@ -10415,21 +11118,7 @@ function showInput(node, i) {
   form.appendChild(inp); form.appendChild(b);
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
-    // The engine stores the answer by evaluating it inside a double-quoted string literal,
-    // so drop characters that would break or alter that literal (quotes, backslashes, line breaks).
-    // (a Twee story cleans the answer itself, as storyengine does)
-    const v = E && E.cleanAnswer ? E.cleanAnswer(inp.value) : inp.value.replace(/[\\"\r\n\u2028\u2029]/g, '').trim();
-    if (!v) { inp.focus(); return; }
-    if (!node.waypoint) { toast('This text input has no destination in the story data.'); return; }
-    if (!appSounds()) playSfx('tap'); // (with the app's code: what its answer's listeners play, none)
-    // The engine's triggerWaypoint runs TextInputNode.processInput on the waiting node itself.
-    const ok = engineCall('sending your answer', () => E.triggerWaypoint(node.waypoint, v));
-    if (!ok) { toast('The engine did not accept that answer' + lastWarning()); return; }
-    G.skAsk = null;
-    if (!appSounds()) playSfx('outgoing');
-    persist();
-    refresh({ changed: [i] });
-    stickToBottom();
+    if (sendAnswer(node, i, inp.value) === null) inp.focus();
   });
   dock.appendChild(form);
   setTimeout(() => { try { inp.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 50);
@@ -10473,6 +11162,10 @@ function rewindOpen() { return SK ? skOpen() : rewindUnlocked(); }
 async function rewindToChoiceNode(n) {
   if (!rewindUnlocked()) return;
   if (!(await confirmBox((G.twee && S('dialog_rewind_time')) || 'Go back to this choice and choose again? Later progress is lost.', null, null, true))) return;
+  backToChoice(n);
+}
+function backToChoice(n) {
+  if (!rewindUnlocked()) return;
   const ok = engineCall('rewinding', () => E.rewindToChoice(String(n.input_value) + String(n.rewindKey)));
   if (!ok) { toast('Could not go back to that choice' + lastWarning()); return; }
   if (SK && SK.hdr) hudRewind();
@@ -10936,7 +11629,8 @@ window.addEventListener('unhandledrejection', (e) => {
   e.preventDefault();
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { stopFade(true); musicEl.pause(); notifyIcon(); return; } // keeps its place; the setting is unchanged
+  if (document.hidden) { stopFade(true); musicEl.pause(); notifyIcon(); notifyEndArm(); return; } // keeps its place; the setting is unchanged
+  clearTimeout(NT.endTimer);
   notifyClear(); // (as the apps clear theirs when they come back)
   playMusic();
   if (E && $('#start').hidden) refresh();

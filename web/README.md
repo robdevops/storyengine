@@ -99,6 +99,17 @@ shown while the page is in view, nor the lines that came due while the
 page was closed (on loading or restoring). A Twee story's reminder of a
 question left open is notified too.
 
+A scene-engine game's reminders after an ending are notified as its app
+schedules them when it goes to the background: from the ending's line
+(or from the moment the page is hidden, if later) plus two seconds, the
+texts of the story's default end node and the nodes after it, each at
+its own delay added to those before it (a text's delay in half seconds,
+as for a line). They are armed each time the page is hidden at an
+ending and dropped when it comes back into view, so a reminder already
+shown comes again only after the page has been in view; with the page
+closed there are none (see *Limitations*). The browser shows them at
+the app's times, day or night.
+
 - **Separate**: a notification per line (the last four, when the
   browser's slowed timers bring more at once).
 - **Grouped** (the apps' default): one notification, replaced in place,
@@ -832,14 +843,22 @@ the texts (the credits among them) are the package's own, in full.
   one inside a box as wide as its content is as wide as its views at
   their own size; a `RelativeLayout` places its children by their rules
   (the parent's edges and centre, `layout_below`, aligned to a
-  sibling's edges); a view of fixed size clips its children; a
+  sibling's edges; a side set by an edge rule holds over a centre
+  rule, which places a view only where neither side is set); a view of
+  fixed size clips its children; a
   `wrap_content` view is at least its background picture (a `Button`
   also at least 88 dp wide and 48 dp tall, its text in capitals unless the layout says
   not); padding comes from a 9-patch background where the layout gives
   none; a selector by the view's state (pressed, selected); an
   `ImageView` with a 9-patch fitted to it (`fitXY`) stretches it as a
   9-patch; a `SeekBar` is its thumb on a 2 dp track, inset 16 dp each
-  side.
+  side; an `EditText` is a text field, its text 18 sp over a line, its
+  input type's capitals and keyboard. A floating window is as wide as
+  its content, and a `RelativeLayout` with a child that fills its width
+  takes all the width it may, so a dialog whose layout's boxes fill
+  their parents down to such a `RelativeLayout` is the width of the
+  screen (less the 16 dp each side only where its window has Android's
+  frame rather than a plain colour).
 - **The grip's panel** is drawn in the menu's box, under the grip as
   drawn before: the box shows as much of the panel as the code's
   translation leaves on the screen (the first one, as the activity sets
@@ -881,6 +900,45 @@ the texts (the credits among them) are the package's own, in full.
   dialog frame, the status and navigation bars, and tablet layouts. A
   package whose settings were not found keeps the player's menu behind
   its button.
+
+### Rows that open the app's windows
+
+Some rows of the story's list open the app's own dialogs when tapped.
+Their listeners are found in the list's adapter (its inner classes with
+a click method), kept with the settings' code (the same rules) and run
+by the same interpreter when the row is tapped, the dialogs they show
+drawn as the settings' are:
+
+- **The typed answer's row**: the listener whose tap inflates a layout
+  with a text field. The row is the layout the adapter inflates last
+  before it makes that listener, drawn from the layout; its first text
+  view shows the text the code makes there (the strings it loads, each
+  the story's string when it names one, joined), in the colour the code
+  sets on it (a constant, or `Color.rgb` of constants, kept in one of
+  the adapter's fields) and the size a story's string gives when the
+  code reads that string as a number for the text size. A tap runs the
+  listener: its dialog, its text field typed in, its buttons. The call
+  with no result given the typed text and the question's node (or a
+  field of it) sends the answer, as the player's own input does. A
+  typeface the adapter keeps is the font the look's lines are in. The
+  row is used only where the player has no row of its own for the
+  question and every string of its text is the story's or has no
+  letters; the player's input stays otherwise.
+- **A look of the third kind's ending and choices made** (where the
+  list's nodes are known): the listener made with the adapter alone is
+  the ending row's, the one made with the adapter and a node is a choice
+  made's. The ending's button is drawn as the layout's single-button
+  row (a `<shape>` of the button's selector read as for the second
+  kind), its label the strings' display system message (the phone one
+  of the keys ending in it); a tap runs the listener, whose dialog
+  offers the app's choices (its links, and the rewind points as the
+  settings' rewind row offers them). A choice made, once the story has
+  reached an ending, shows the layout's picture beside its text (the
+  code shows it then), and a tap runs its listener with the row's node
+  (its getters read the node's values by name): its confirmation's yes
+  goes back to that choice, a call naming the choice's value and rewind
+  key being the engine's going back. Without such listeners the
+  player's own panel and confirmation stay.
 
 ### A look of the second kind
 
@@ -997,7 +1055,8 @@ app's own code that goes with it:
   the other kinds, but where the binder's part for the choice row gives
   a flagged node's buttons the colour method's colour and capitals
   (the flag it reads before upper-casing a line), a flagged choice's
-  buttons get them too. A null reference counts as zero in the code's
+  buttons get them too. The ending's row and a choice made's taps open
+  the app's own dialogs (see *Rows that open the app's windows*). A null reference counts as zero in the code's
   tests, as on the device. A view the code shows again keeps its own
   layout (a row of views stays a row).
 
@@ -1049,7 +1108,7 @@ a folder (the scenes name their files by path, which loose files lose).
 - **The scripts** run in a small interpreter: events, functions,
   actions bound to objects (and to numbered arrays of them), variables
   of the scene, the game and the call, timers, fades and animations,
-  pictures and texts set by the script, sounds and music. The calls the
+  pictures and texts set by the script, sounds and music (see below). The calls the
   engine makes into the story screen's script (a node shown, a wait
   done, an answer given, an ending, a rewind) are made at the same
   points, and the script's calls into the story (run, answer, language,
@@ -1058,14 +1117,34 @@ a folder (the scenes name their files by path, which loose files lose).
 - **A label's characters** the language's font lacks are not drawn
   (the engine draws nothing for them), so where the app lays a picture
   of a label over its text, the picture shows alone.
+- **Music** is the scripts': a scene's background music starts at the
+  beginning of its track, or at a random point of it where the scene
+  sets its random-seek variable, as the engine starts it; a script's
+  `music` call starts its track from the beginning, and where the call
+  gives a fade-in or fade-out time (its fourth and fifth values, in
+  seconds), the track playing fades out over the fade-out time and the
+  new one then fades in from silence over the fade-in time, one after
+  the other, the new one fading up to full volume (the call's first
+  value, its volume, and its last value, with which the engine would
+  overlap the two, are not read). Without them it changes as any other track
+  change. The music setting turns it all off.
+- **A video** is a scene object named for its file (`name.ogv`), which
+  the scripts may also name without the extension. A browser that plays
+  Ogg Theora plays it in its own video element; one that does not
+  (Chromium) has it decoded by the player itself, frame by frame, as the
+  Theora I specification decodes it (a packet's Huffman-coded tokens,
+  its blocks' prediction and motion, the inverse transform and the loop
+  filter), and drawn at the clip's own frame rate on a canvas in the
+  object's place, a late frame being decoded and skipped, the latest
+  one drawn. The decoder draws the pictures only: a clip's sound track,
+  if it has one, is not played on that path. A clip that cannot
+  be decoded is left out, and the scene goes on as it would after it.
 
 ## Limitations
 
 - A look of the third kind: the app's code runs without its error
-  handlers (a call that fails ends that run of it), its other screens
-  (debug buttons, dialogs it opens from rows) are not shown, the
-  ending is the player's own panel, and the settings dialog is laid
-  out by the rules above, not at Android's minimum dialog width.
+  handlers (a call that fails ends that run of it), and its debug
+  buttons are not shown.
 - App code: only the shapes above are recognised; a game whose app
   keeps its rules another way gets the player's own rules. The header's
   lights are not read.
@@ -1082,8 +1161,8 @@ a folder (the scenes name their files by path, which loose files lose).
   the story's colour. The app's code is read up to a fixed number of
   instructions; a look whose adapter lies beyond them has no font or
   colours of its own.
-- Scene-engine games: a video plays only where the browser plays its
-  format (Chromium has no Theora, so the start video is skipped); a
+- Scene-engine games: a video the browser cannot play is decoded by the
+  player, which takes time on a slow phone (frames are then skipped); a
   language whose font is not among the files is drawn in the system
   font; the e-mail form is never opened and links with no address do
   nothing; the row and divider layout and the credits' columns are
@@ -1099,7 +1178,9 @@ a folder (the scenes name their files by path, which loose files lose).
   is dropped too.
 
 - Notifications only while the page is open: a closed page shows none
-  (waits keep counting, and the lines are there when it is reopened).
+  (waits keep counting, and the lines are there when it is reopened),
+  so a scene-engine game's reminders after an ending, days apart in the
+  app, come only while the page stays open in the background.
   A hidden tab's timers are slowed by the browser (Chrome runs them at
   most once a minute after a while), so a notification can come late.
   There are no buttons to answer from a notification, and no service
