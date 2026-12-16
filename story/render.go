@@ -620,7 +620,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) 
 		open = after
 		voice := ""
 		switch {
-		case said != "" && s.Voices != nil: // <<d id>>: the line is id's, named by the chat
+		case said != "" && s.Voices != nil && said != s.Player: // <<d id>>: the line is id's, named by the chat
 			voice = said
 		case said != "": // <<d id>>: the whole line is id's
 			t, who = bare, said
@@ -869,8 +869,8 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) 
 		}
 	}
 	flush() // an <<if>> with no <<endif>> ends with the passage, as an app reads it; the checker reports it
-	s.picture(&r, &paces, &beats, pictured, v)
 	r.Ticks = ticks
+	s.picture(&r, &paces, &beats, pictured, v)
 	defer func() { // each line's pace and least wait, the delay's own busy line's 1 and none
 		if err == nil && slices.ContainsFunc(paces, func(x float64) bool { return x != 1 }) {
 			res.Pace = append(paces, slices.Repeat([]float64{1}, max(len(res.Lines)-len(paces), 0))...)[:len(res.Lines)]
@@ -975,7 +975,9 @@ func macroArg(rest string, e env) (int, bool) {
 
 // picture gives r's lines at, each one that shows a picture, the
 // picture Picture chooses for v, as the passage ends; if it chooses
-// none, each is its text alone, or, with none, left out, with its pace.
+// none, each is its text alone, or, with none, left out, with its pace,
+// the places of the lines after it in r's pictures, voices, player's
+// lines and ticks moved up to match.
 func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, at []int, v Vars) {
 	if len(at) == 0 {
 		return
@@ -1000,6 +1002,12 @@ func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, at 
 			*beats = slices.Delete(*beats, k, k+1)
 			r.Pictures = shifted(r.Pictures, k)
 			r.Player = shifted(r.Player, k)
+			r.Voices = shifted(r.Voices, k)
+			for i, n := range r.Ticks {
+				if n > k {
+					r.Ticks[i] = n - 1
+				}
+			}
 		}
 	}
 }

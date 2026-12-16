@@ -2,6 +2,7 @@ package story
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -74,4 +75,25 @@ func TestImgName(t *testing.T) {
 	if got := strings.Join(Check(s), "\n"); !strings.Contains(got, "an <<img>> that names no picture") {
 		t.Errorf("check: %s", got)
 	}
+}
+
+// TestMarkerShift: a marker's picture line left out moves the voices
+// and countdown ticks after it up with their lines.
+func TestMarkerShift(t *testing.T) {
+	s := parse(t, ":: Start\nshowpic\n<<countdown 1000>>\n<<d bob>>Hello.<<endd>>\n")
+	s.Voices = &Voices{}
+	s.Picture = &Picture{Marker: "showpic"}
+	r := render(t, s, "Start", Vars{})
+	if n := len(r.Lines); n == 0 || !slices.Equal(r.Ticks, seq(n-1)) || !maps.Equal(r.Voices, map[int]string{n - 1: "bob"}) {
+		t.Errorf("lines %q, ticks %v, voices %v", r.Lines, r.Ticks, r.Voices)
+	}
+}
+
+// seq is 0 to n-1.
+func seq(n int) []int {
+	var out []int
+	for k := range n {
+		out = append(out, k)
+	}
+	return out
 }

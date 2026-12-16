@@ -100,3 +100,47 @@ func TestKeptMoved(t *testing.T) {
 		t.Errorf("posts %q", p)
 	}
 }
+
+// TestKeptPastChoice: a past choice, pressed after an ending, plays on
+// with the kept variables as last saved, not as they were at the
+// question, and saves them again as it goes.
+func TestKeptPastChoice(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "steps", `:: StorySettings
+kept: $k
+
+:: Start
+<<set $k += 1>><<set $n += 1>>
+Hello: $k, $n.
+<<choice [[Up|Up]]>> | <<choice [[Down|Down]]>>
+
+:: Up
+<<set $k += 1>><<set $n += 1>>
+Up: $k, $n.
+
+:: Down
+<<set $k += 1>><<set $n += 1>>
+Down: $k, $n.
+`)
+	r.restart(nil)
+	r.story("steps", bobChat, alice, true)
+	r.clock.advance(time.Minute)
+	if q := question(r.ops()); q.Text != "Hello: 1, 1." {
+		t.Fatalf("the question %+v", q)
+	}
+	r.press("c.1.1.1", bobChat, bob)
+	r.clock.advance(time.Minute)
+	if p := postTexts(r.ops()); !slices.Contains(p, "Up: 2, 2.") {
+		t.Fatalf("up %q", p)
+	}
+	if got := r.press("c.1.1.2", bobChat, bob); got != "" {
+		t.Fatalf("a past press after an ending: %q", got)
+	}
+	r.clock.advance(time.Minute)
+	if p := postTexts(r.ops()); !slices.Contains(p, "Down: 3, 2.") {
+		t.Errorf("down %q", p)
+	}
+	if k := r.chatState(bobChat).Kept["steps"]; story.Format(k["k"]) != "3" {
+		t.Errorf("kept %v", k)
+	}
+}

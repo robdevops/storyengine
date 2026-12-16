@@ -44,3 +44,15 @@ Plain words.
 		t.Errorf("no setting: lines %q, player %v", r.Lines, r.Player)
 	}
 }
+
+// TestPlayerVoiced: in a story whose chat names each line's speaker
+// (Voices), <<d>> naming the player speaker still makes the line the
+// reader's own, not a voice's.
+func TestPlayerVoiced(t *testing.T) {
+	s := parse(t, ":: StorySettings\nplayer speaker: me\n\n:: Start\n<<d me>>Hi.<<endd>>\n<<d bob>>Hello.<<endd>>\n")
+	s.Voices = &Voices{}
+	r := render(t, s, "Start", Vars{})
+	if !slices.Equal(r.Lines, []string{"Hi.", "Hello."}) || !maps.Equal(r.Player, map[int]bool{0: true}) || !maps.Equal(r.Voices, map[int]string{1: "bob"}) {
+		t.Errorf("lines %q, player %v, voices %v", r.Lines, r.Player, r.Voices)
+	}
+}
