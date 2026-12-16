@@ -178,6 +178,7 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 	if len(vs) == 0 {
 		notes = append(notes, pkg+": no story files in its assets/")
 	}
+	notes = append(notes, fixNotes(pkg, vs)...)
 	return vs, notes
 }
 
@@ -413,6 +414,9 @@ func readEntry(f *zip.File, limit uint64) ([]byte, error) {
 // open opens the file at path of a variant: from its package if it is
 // one of the package's, else from the folder.
 func (v variant) open(path string) (io.ReadCloser, error) {
+	if b, ok := v.fix.file(path); ok { // with its fix file's fixes in it (fix.go)
+		return io.NopCloser(bytes.NewReader(b)), nil
+	}
 	if b, ok := v.pkg[path]; ok {
 		return io.NopCloser(bytes.NewReader(b)), nil
 	}

@@ -51,6 +51,7 @@ type variant struct {
 	pkg        map[string][]byte // its files, by path, if they are a package's
 	app        *pkgApp           // its package's code, if it is a package's
 	ref        *pkgRef           // its package's story other languages' speaker names follow, if it is a package's
+	fix        *fixSet           // its fix file's fixes, if it is a package's and has one (fix.go)
 }
 
 // file is the variant's story file: its waypoints or Twee file.
@@ -318,6 +319,13 @@ func readVariant(v variant) (*story.Story, error) {
 		derived = append(derived, "derived title: the app's name, from its manifest, in the story's language where it has one")
 	}
 	st.Derived = append(st.Derived, derived...)
+	if v.fix != nil {
+		if line, warn := v.fix.report(); warn {
+			st.Notes = append(st.Notes, line)
+		} else {
+			st.Derived = append(st.Derived, line)
+		}
+	}
 	return st, nil
 }
 

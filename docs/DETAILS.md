@@ -80,6 +80,22 @@ with `sudo chown -R --reference=/var/lib/private/signalbot
 /var/lib/private/signalbot/addons`. Running it by hand as root can make
 root-owned files there too, so run that `chown` afterwards.
 
+## Fix files
+
+A game package's text can be corrected, a language at a time, with a
+fix file beside it, `game.apk.fix.cn.json` (docs/FORMAT.md). It holds
+the owner's own text, and stays out of this repo, as packages do. It is
+read when the stories are read, at start, and its fixes applied to the
+language's story files before its story is made from them, so restart
+signalbot after changing one. A fix made against English that has
+changed since is skipped. `storyengine check -v` gives a line for each
+language with a fix file: how many fixes were applied, and how many
+skipped, by why; without `-v`, the line comes only when some were
+skipped. A fix file that isn't valid JSON is a warning, and the story is
+read without it. `storyengine fixstamp PACKAGE FIXFILE` fills in each
+fix's fingerprint of the English; `storyengine fixstamp -check` only
+reports. Neither prints any of the text.
+
 ## How a story plays
 
 - **Who plays:** stories are played only in a DM with the bot; a group

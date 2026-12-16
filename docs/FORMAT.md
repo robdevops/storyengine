@@ -647,6 +647,67 @@ the views shows no header, and gets none. The flag is the variable
 `$__flag` (another name if the story has that one), and its entry types
 are played as setting it. `storyengine check` notes why none was made.
 
+#### Fix files: corrections to a package's text
+
+A fix file holds corrections to a package's text in one language, made
+by the package's owner: a better translation of a line, say. It holds
+the owner's own text, and, like the package, stays out of this repo.
+It goes where the package is found, beside it, named after the
+package's file and the language's code as the package's story files
+have it: `stories/mygame/game.apk.fix.cn.json` for the language of
+`waypoints_cn.json`, or `stories/game.apk.fix.cn.json` beside a package
+in the stories folder itself, or `assets.fix.cn.json` beside an app
+unpacked into a folder. Each language may have one.
+
+```json
+{"lang": "cn", "fixes": [
+  {"id": "W:Start#0", "en": "185f8db32271fe25", "text": "Hello again, Bob."},
+  {"id": "C:next#1.title", "en": "…", "text": "Leave"},
+  {"id": "S:ui_ok", "en": "…", "text": "Fine"},
+  {"id": "W:Gate#2", "en": "…", "js": "\"Hi \" + gameData.story.name + \", Alice here.\";", "note": "why"}
+]}
+```
+
+Only a waypoints story's package has these ids; a fix file beside any
+other package is noted by `storyengine check` as not supported, and
+left out.
+
+- **`id`** names a piece of text, the same in every language:
+  - `W:WAYPOINT#N`, the Nth `text` entry of that waypoint, from 0,
+    counting only its `text` entries;
+  - `C:CATEGORY#I.FIELD`, the field, `title`, `short` or `full`, of the
+    action at index I, from 0, of that category's `actions` in the
+    *English* categories file. The language's action is the one with
+    the same `identifier` in its category of that `identifier`, as a
+    language's file may order its categories and actions otherwise;
+  - `S:KEY`, the strings file's `KEY`.
+- **`en`** is the fingerprint of the English text the fix was made
+  against: the first 16 hex digits of the SHA-256 of its UTF-8. For a
+  `W` id that is the text entry's `js`, with a trailing `;` and spaces
+  taken off, decoded if it is then a single JSON string literal, and
+  else the `js` itself, trimmed; for `C` and `S`, the English value. A
+  fix whose English has changed since is skipped.
+  `storyengine fixstamp PACKAGE FIXFILE` fills in or refreshes each
+  fix's `en` from the package's English, rewriting the file in its own
+  order, its letters left unescaped, and prints counts only;
+  `storyengine fixstamp -check PACKAGE FIXFILE` only reports.
+- **`text`** is the corrected text, a plain string. For a `W` id its
+  `js` must be a single string literal, which it replaces (keeping the
+  `;`). For a line whose `js` is an expression, give **`js`** in its
+  place: the new expression, taken only if its code outside its string
+  literals is the same, token for token, as the language's, so that
+  only what the literals say changes.
+- **`note`** is for the owner, and not read.
+
+The fixes are applied as the package's story files are read, before
+the language's story is made from them, by replacing those strings and
+nothing else, so its lines, choices, buttons and strings are the fixed
+ones. A fix is skipped, and counted, if its English has changed, its id
+is not in the package, its `text` is empty, it changes an expression's
+code or gives `text` for one, or another of the same id was applied
+before it. The format names nothing of the engine's, so another player
+of the same packages, a web player say, could use them too.
+
 ## Add-on files
 
 To add to a story without changing its file, put a file beside it with
@@ -1036,7 +1097,12 @@ It reports:
 - a story with no ending;
 - for a folder story, what it skipped, and what it made from its
   strings file (above), or derived from its game package, with `-v`
-  how, and how it compares with the add-on's.
+  how, and how it compares with the add-on's;
+- for a package with a fix file (above), with `-v` a line for each
+  language, `fixes cn: 3 applied, 1 skipped (0 changed source, 1 unknown
+  id, 0 code mismatch, 0 other)`, and without it the same line only if
+  fixes were skipped; a fix file that can't be read is a warning, and
+  the story is read without it. It prints no text of the fixes.
 
 The bot also checks each story when it starts, and writes how many
 problems it has to its log.

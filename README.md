@@ -134,6 +134,11 @@ in a DM; other story commands get no answer there.
 - **Long waits:** the bot can post in a chat only within a day of someone
   using the story there: a command, a press or a typed answer. When a
   wait runs past that, the story says so and pauses, and `/story` carries on from where it was.
+- **Corrections:** a fix file beside a game package corrects its text in
+  one language, a line, a button or a string at a time, and
+  `storyengine check -v` counts what it applied
+  ([details](docs/FORMAT.md#fix-files-corrections-to-a-packages-text)).
+  It holds your own text, and stays out of this repo, as packages do.
 
 Stories are plain text files in [Twee](docs/FORMAT.md), the format of
 Twine 1 and Tweego, with delays and choices added, or folders in a

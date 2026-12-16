@@ -16,6 +16,9 @@
 // only each block of them, and how each passage derived from a game
 // package was found.
 //
+// "storyengine fixstamp [-check] PACKAGE FIXFILE" fills in the English
+// fingerprints of a fix file's corrections (fix.go), printing counts only.
+//
 // Every setting is a STORY_ variable, which signalbot passes to an addon
 // server called story; see README.md.
 package main
@@ -40,6 +43,9 @@ const maxLog = 4 << 20
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "check" {
 		os.Exit(checkFiles(os.Args[2:], os.Stdout))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "fixstamp" {
+		os.Exit(fixStamp(os.Args[2:], os.Stdout))
 	}
 	os.Exit(run())
 }
