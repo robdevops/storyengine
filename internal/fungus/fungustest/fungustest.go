@@ -242,7 +242,8 @@ func game() []byte {
 
 	// A keeper closes the gate, stopping the flowchart's blocks and
 	// starting its Gate block, or opens the block it is told; Count
-	// starts two blocks, and Wave none.
+	// starts two blocks, Wave none, and Rename one it no longer has as
+	// it was told.
 	execute := clrtest.Callvirt(flowT, "ExecuteBlock", clrtest.Bool, clrtest.String)
 	ldarg1, ldarg2 := clrtest.Op(0x03), clrtest.Op(0x04)
 	keeper := typ("Garden", "Keeper", 0, mono)
@@ -254,6 +255,8 @@ func game() []byte {
 		{Name: "Count", Ret: clrtest.Void, Args: []clrtest.T{flowT}, Params: []string{"flowchart"}, Code: []clrtest.Ins{
 			ldarg1, clrtest.Ldstr("Gate"), execute, clrtest.Op(0x26), ldarg1, clrtest.Ldstr("Path"), execute, clrtest.Op(0x26), clrtest.Ret}},
 		{Name: "Wave", Ret: clrtest.Void, Code: []clrtest.Ins{clrtest.Ret}},
+		{Name: "Rename", Ret: clrtest.Void, Args: []clrtest.T{flowT, clrtest.String}, Params: []string{"flowchart", "block"}, Code: []clrtest.Ins{
+			clrtest.Ldstr("Path"), clrtest.Op(0x10, 2), ldarg1, ldarg2, execute, clrtest.Op(0x26), clrtest.Ret}},
 	}
 
 	// Saving: stock Fungus's commands, which save under the key as it is.

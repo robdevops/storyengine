@@ -650,6 +650,7 @@ func methodEvents(m *clr.Method) []ilEvent {
 	a := m.Type.Assembly
 	var stack []ilValue
 	locals := map[int64]ilValue{}
+	stored := map[int64]bool{} // the arguments the code sets: no longer what it was given
 	var out []ilEvent
 	pop := func() ilValue {
 		if len(stack) == 0 {
@@ -673,8 +674,11 @@ func methodEvents(m *clr.Method) []ilEvent {
 			push(locals[localIndex(name, in)])
 		case strings.HasPrefix(name, "stloc"):
 			locals[localIndex(name, in)] = pop()
-		case strings.HasPrefix(name, "ldarg") && !strings.HasPrefix(name, "ldarga"):
+		case strings.HasPrefix(name, "ldarg") && !strings.HasPrefix(name, "ldarga") && !stored[localIndex(name, in)]:
 			push(ilValue{kind: ilArg, n: localIndex(name, in)})
+		case strings.HasPrefix(name, "starg"):
+			stored[localIndex(name, in)] = true
+			pop()
 		case strings.HasPrefix(name, "ldarg"), strings.HasPrefix(name, "ldloca"), strings.HasPrefix(name, "ldc."),
 			name == "ldnull", name == "ldsfld", name == "ldsflda", name == "ldtoken", name == "ldftn":
 			push(ilValue{})
@@ -691,7 +695,7 @@ func methodEvents(m *clr.Method) []ilEvent {
 			v := pop()
 			push(v)
 			push(v)
-		case name == "pop", name == "stsfld", strings.HasPrefix(name, "brtrue"), strings.HasPrefix(name, "brfalse"), name == "switch", strings.HasPrefix(name, "starg"):
+		case name == "pop", name == "stsfld", strings.HasPrefix(name, "brtrue"), strings.HasPrefix(name, "brfalse"), name == "switch":
 			pop()
 		case name == "stfld":
 			pop()
