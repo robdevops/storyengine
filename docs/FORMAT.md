@@ -1167,7 +1167,7 @@ rewinds and add-ons work the same.
 | `SaveVariable`, `LoadVariable` | `$pp_KEY`, the value saved under `KEY` |
 | `Wait` | `<<beat>>`, if a second or more |
 | a message a block starts on | plays the blocks that start on it |
-| a hotspot (something clicked that sends a message) | its label is a choice offered when no other is, the scene's actions |
+| a hotspot (something clicked that sends a message) | its label is a choice offered when no other is, the scene's actions, while it and every game object above it are active, as in Unity: a `SetActive` of its own object or of one above it takes it away or gives it back (one above it that starts inactive waits for a `SetActive` to turn it on, if one does; else it is taken as active until one turns it off, as a game shows such objects by other means too) |
 | other commands, like moving, fading and sounds | left out, and counted |
 | a command turned off | skipped, as Fungus skips it |
 

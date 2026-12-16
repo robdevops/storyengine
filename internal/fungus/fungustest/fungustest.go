@@ -403,6 +403,16 @@ func (s *Scene) Raw(class int32, data []byte) int64 {
 	return id
 }
 
+// ReplaceRaw replaces the data of native object id, for objects that
+// refer to each other.
+func (s *Scene) ReplaceRaw(id int64, data []byte) {
+	for i := range s.items {
+		if it := &s.items[i]; it.id == id && it.obj < 0 && it.class != 114 {
+			it.data = data
+		}
+	}
+}
+
 // Move puts component c of game object obj at index i of its
 // components.
 func (s *Scene) Move(obj, c int64, i int) {

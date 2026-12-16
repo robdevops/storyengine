@@ -226,6 +226,36 @@ func TestHotspots(t *testing.T) {
 	}
 }
 
+// TestHotspotParents: a hotspot has the game objects above it, nearest
+// first, with whether each starts active, found by each transform's
+// father or, failing that, by the transform that has it as a child.
+func TestHotspotParents(t *testing.T) {
+	const on, str = 2, 5
+	s := &fungustest.Scene{Path: "Assets/Shed.unity"}
+	fc := s.Object("Shed", true)
+	flow := s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart())
+	shed := s.Object("Walls", false)
+	shelf := s.Object("Shelf", true)
+	box := s.Object("Box", true)
+	s.AddTo(box, fungustest.UI, "UnityEngine.UI", "Button", true,
+		fungustest.Event(fungustest.Call{Target: flow, Method: "SendFungusMessage", Mode: str, Arg: "open", State: on}))
+	tBox := s.Raw(224, nil)
+	tShelf := s.Raw(224, nil)
+	s.Raw(4, unitytest.Transform{GameObject: fungustest.Ref(shed), Children: []unitytest.Ref{fungustest.Ref(tShelf)}}.Bytes())
+	// The shelf names no father: the shed's children say where it is.
+	s.ReplaceRaw(tShelf, unitytest.Transform{GameObject: fungustest.Ref(shelf), Children: []unitytest.Ref{fungustest.Ref(tBox)}, Rect: true}.Bytes())
+	s.ReplaceRaw(tBox, unitytest.Transform{GameObject: fungustest.Ref(box), Father: fungustest.Ref(tShelf), Rect: true}.Bytes())
+	g := read(t, false, s)
+	hs := g.Scenes[0].Hotspots
+	if len(hs) != 1 {
+		t.Fatalf("%d hotspots", len(hs))
+	}
+	want := []fungus.Parent{{GameObject: unity.PPtr{PathID: shelf}, Active: true}, {GameObject: unity.PPtr{PathID: shed}, Active: false}}
+	if !slices.Equal(hs[0].Parents, want) || !hs[0].Active || hs[0].GameObject.PathID != box {
+		t.Errorf("hotspot %+v, want parents %+v", hs[0], want)
+	}
+}
+
 // TestOrphans: commands in no block, a block with no flowchart, a
 // handler no block uses and objects that can't be read are left out
 // and counted.

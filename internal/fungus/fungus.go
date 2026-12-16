@@ -187,13 +187,22 @@ type Var struct {
 
 // Hotspot is something in a scene that sends a Fungus message when
 // clicked: the message, a label for it, the flowchart it goes to (nil
-// for every flowchart), its game object, and whether that and its
-// component start active.
+// for every flowchart), its game object, whether that and its
+// component start active, and the game objects above it, nearest first:
+// it can be clicked only while they are all active too.
 type Hotspot struct {
 	Message, Label string
 	Flowchart      *Flowchart
 	GameObject     unity.PPtr
 	Active         bool
+	Parents        []Parent
+}
+
+// Parent is a game object above a hotspot's, and whether it starts
+// active.
+type Parent struct {
+	GameObject unity.PPtr
+	Active     bool
 }
 
 // object is a script object of a scene file.
@@ -555,8 +564,9 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 			r.g.Orphans[c.name]++
 		}
 	}
-	r.hotspots(s, objs, byID, gameObject)
-	r.dialogs(s, f, objs, byID)
+	tr := readTree(f)
+	r.hotspots(s, tr, objs, byID, gameObject)
+	r.dialogs(s, tr, objs, byID)
 	return s, nil
 }
 

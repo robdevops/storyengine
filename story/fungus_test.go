@@ -693,3 +693,68 @@ func TestFungusOldMenu(t *testing.T) {
 		t.Errorf("lines %q, choices %q", got.lines, got.choices)
 	}
 }
+
+func (g *fgame) setActive(obj int64, on bool) *fungus.Cmd {
+	return g.cmd("Fungus.SetActive", 0, ent("_targetGameObject", vObj(ent("gameObjectRef", vRef(0)), ent("gameObjectVal", vRef(obj)))),
+		ent("activeState", vObj(ent("booleanRef", vRef(0)), ent("booleanVal", vBool(on)))))
+}
+
+// TestFungusParents: a hotspot is offered only while the game objects
+// above it are active, as in Unity: a SetActive of one above it takes
+// it away and gives it back, but only if its own object is on; one
+// under an object that starts inactive waits for a SetActive to turn it
+// on, or, if none does, is offered all the same, as the game may show
+// that by other means; and a message two hotspots send is offered while
+// either can be clicked.
+func TestFungusParents(t *testing.T) {
+	const bellObj, porch, knocker, shed, gong, gate, sign = 500, 600, 501, 601, 502, 503, 602
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	hide := g.block("Hide", none)
+	flicker := g.block("Flicker", none)
+	mute := g.block("Mute", none)
+	lit := g.block("Light", none)
+	leave := g.block("Leave", message("leave"))
+	bell := g.block("Bell", message("bell"))
+	knock := g.block("Knock", message("knock"))
+	start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Hello."), g.menu("Hide", hide, false), g.menu("Flicker", flicker, false),
+		g.menu("Mute", mute, false), g.menu("Light", lit, false)}
+	lit.Commands = []*fungus.Cmd{g.setActive(sign, true), g.say(aliceSays, 0, "The sign is lit.")}
+	leave.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Bye.")}
+	hide.Commands = []*fungus.Cmd{g.setActive(porch, false), g.say(aliceSays, 0, "The porch is dark.")}
+	flicker.Commands = []*fungus.Cmd{g.setActive(porch, false), g.setActive(porch, true), g.say(aliceSays, 0, "The porch is lit.")}
+	mute.Commands = []*fungus.Cmd{g.setActive(bellObj, false), g.setActive(porch, false), g.setActive(porch, true),
+		g.say(aliceSays, 0, "The bell is gone.")}
+	bell.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Ding.")}
+	knock.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Knock.")}
+	gm := gateGame(g.flowchart(nil, start, hide, flicker, mute, lit, bell, knock, leave))
+	ref := func(id int64) unity.PPtr { return unity.PPtr{PathID: id} }
+	gm.Scenes[1].Hotspots = []fungus.Hotspot{
+		{Message: "bell", Label: "Ring the bell", GameObject: ref(bellObj), Active: true,
+			Parents: []fungus.Parent{{GameObject: ref(porch), Active: true}}},
+		{Message: "knock", Label: "Knock", GameObject: ref(knocker), Active: true,
+			Parents: []fungus.Parent{{GameObject: ref(shed), Active: false}}},
+		{Message: "bell", Label: "Ring the bell", GameObject: ref(gong), Active: false},
+		{Message: "leave", Label: "Leave", GameObject: ref(gate), Active: true,
+			Parents: []fungus.Parent{{GameObject: ref(sign), Active: false}}},
+	}
+	s := parseFungus(t, gm, gardenOptions())
+	for _, c := range []struct {
+		picks []string
+		want  []string
+	}{
+		{[]string{"Hide"}, []string{"Knock"}},
+		{[]string{"Flicker"}, []string{"Ring the bell", "Knock"}},
+		{[]string{"Mute"}, []string{"Knock"}},
+		{[]string{"Light"}, []string{"Ring the bell", "Knock", "Leave"}},
+	} {
+		got := playFungus(t, s, nil, c.picks...)
+		if !slices.Equal(got.choices, c.want) {
+			t.Errorf("after %q: choices %q, want %q", c.picks, got.choices, c.want)
+		}
+	}
+	got := playFungus(t, s, nil, "Flicker", "Ring")
+	if n := len(got.lines); got.lines[n-1] != "Ding." {
+		t.Errorf("after the bell: lines %q", got.lines)
+	}
+}

@@ -30,7 +30,7 @@ const (
 // SendFungusMessage or BroadcastFungusMessage with a string; or, given
 // the game's code, a method of the game's own that passes its string on
 // to one of them, or that sends a string field of its object.
-func (r *reader) hotspots(s *Scene, objs []*object, byID map[int64]*object,
+func (r *reader) hotspots(s *Scene, tr *tree, objs []*object, byID map[int64]*object,
 	gameObject func(unity.PPtr) (unity.GameObject, bool)) {
 	for _, o := range objs {
 		// A Fungus command's or handler's events are the flowchart's
@@ -44,6 +44,15 @@ func (r *reader) hotspots(s *Scene, objs []*object, byID map[int64]*object,
 		}
 		g, _ := gameObject(o.mb.GameObject)
 		active := o.mb.Enabled && g.Active
+		var parents []Parent
+		if o.mb.GameObject.FileID == 0 {
+			for _, id := range tr.parents(o.mb.GameObject.PathID) {
+				p := unity.PPtr{PathID: id}
+				pg, ok := gameObject(p)
+				// One that can't be read is taken as active.
+				parents = append(parents, Parent{GameObject: p, Active: !ok || pg.Active})
+			}
+		}
 		calls(v, 0, noTrigger, func(c layout.Value) {
 			if num(c, "m_CallState") == callOff {
 				return
@@ -56,7 +65,7 @@ func (r *reader) hotspots(s *Scene, objs []*object, byID map[int64]*object,
 			method := str(c, "m_MethodName")
 			mode := num(c, "m_Mode")
 			arg, _ := c.Get("m_Arguments", "m_StringArgument")
-			h := Hotspot{GameObject: o.mb.GameObject, Active: active}
+			h := Hotspot{GameObject: o.mb.GameObject, Active: active, Parents: parents}
 			switch {
 			case t.class.is(ClassFlowchart) && mode == modeString &&
 				(method == sendMessage || method == broadcastMessage):

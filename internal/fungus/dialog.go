@@ -36,7 +36,7 @@ type Dialog struct {
 
 // dialogs finds the scene's dialog boxes, in the order the file has
 // them.
-func (r *reader) dialogs(s *Scene, f *unity.SFile, objs []*object, byID map[int64]*object) {
+func (r *reader) dialogs(s *Scene, tr *tree, objs []*object, byID map[int64]*object) {
 	byGO := map[int64][]*object{}
 	var says []*object
 	for _, o := range objs {
@@ -50,18 +50,6 @@ func (r *reader) dialogs(s *Scene, f *unity.SFile, objs []*object, byID map[int6
 	}
 	if len(says) == 0 {
 		return
-	}
-	// Each game object's place in the tree, by its transform.
-	trees := map[int64]unity.Transform{}
-	trOf := map[int64]int64{} // a game object's transform
-	for _, ob := range f.Objects() {
-		if ob.ClassID != unity.ClassTransform && ob.ClassID != unity.ClassRectTransform {
-			continue
-		}
-		if t, err := f.Transform(ob); err == nil && t.GameObject.FileID == 0 {
-			trees[ob.PathID] = t
-			trOf[t.GameObject.PathID] = ob.PathID
-		}
 	}
 	for _, o := range says {
 		d := Dialog{}
@@ -109,15 +97,7 @@ func (r *reader) dialogs(s *Scene, f *unity.SFile, objs []*object, byID map[int6
 					label = g
 					break
 				}
-				tr, ok := trOf[g]
-				if !ok {
-					continue
-				}
-				for _, c := range trees[tr].Children {
-					if t, ok := trees[c.PathID]; ok && c.FileID == 0 {
-						queue = append(queue, t.GameObject.PathID)
-					}
-				}
+				queue = append(queue, tr.children(g)...)
 			}
 		}
 		if label >= 0 {
