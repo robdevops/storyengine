@@ -131,6 +131,9 @@ func gardenAsm() []byte {
 	holder.Generics = []string{"T"}
 	tree := typ("Tree", ser, clrtest.Class(sysObject), f("leaves", public, clrtest.I4))
 	oak := typ("Oak", ser, clrtest.Class(tree), f("acorns", public, clrtest.I4))
+	nest := typ("Nest", ser, clrtest.Class(sysObject))
+	nest.Fields = []*clrtest.Field{f("kids", public, clrtest.Generic(sysList, clrtest.Class(nest))),
+		f("curves", public, clrtest.Array(clrtest.Class(ue("AnimationCurve"))))}
 
 	typ("Prims", 0, mono,
 		f("open", public, clrtest.Bool), f("b", public, clrtest.U1), f("sb", public, clrtest.I1),
@@ -155,6 +158,7 @@ func gardenAsm() []byte {
 		f("thing", public, clrtest.Class(iface)), f("callback", public, clrtest.Class(callback)),
 		f("version", public, clrtest.Class(sys("Version"))), f("oak", public, clrtest.Class(oak)))
 	typ("Deep", 0, mono, f("link", public, clrtest.Class(link)))
+	typ("Nests", 0, mono, f("kids", public, clrtest.Generic(sysList, clrtest.Class(nest))))
 	typ("Refs", 0, mono,
 		f("pic", public, clrtest.Class(ue("Sprite"))), f("gate", public, clrtest.Class(gate)),
 		f("gates", public, clrtest.Generic(sysList, clrtest.Class(gate))))
@@ -166,7 +170,10 @@ func gardenAsm() []byte {
 	typ("Curves", 0, mono, f("curve", public, clrtest.Class(ue("AnimationCurve"))), f("grad", public, clrtest.Class(ue("Gradient"))))
 	typ("Events", 0, mono, f("onOpen", public, clrtest.Class(aliceEvent)))
 	typ("Styled", 0, mono, f("style", public, clrtest.Class(ue("GUIStyle"))))
-	typ("Missing", 0, mono, f("lost", public, clrtest.Class(&clrtest.Ext{Asm: "Elsewhere", Namespace: "Garden", Name: "Lost"})))
+	lost := &clrtest.Ext{Asm: "Elsewhere", Namespace: "Garden", Name: "Lost"}
+	typ("Missing", 0, mono, f("lost", public, clrtest.Class(lost)))
+	stray := typ("Stray", 0, clrtest.Class(lost))
+	typ("Strays", 0, mono, f("stray", public, clrtest.Class(stray)))
 	a := clrtest.Asm{Name: game, Types: ts}
 	return a.Bytes()
 }
@@ -322,6 +329,26 @@ func TestDepth(t *testing.T) {
 	check(t, "Deep", w.Out(), want)
 }
 
+// TestDeepLists: lists at every depth, down to an engine struct's list
+// of keys inside the deepest saved class.
+func TestDeepLists(t *testing.T) {
+	var w unitytest.W
+	want := ""
+	w.I32(1)
+	for range layout.MaxDepth - 1 {
+		w.I32(1)
+		want += "{kids:["
+	}
+	w.I32(1).I32(1).F32(1).F32(2).F32(0).F32(0).I32(0).F32(0).F32(0).I32(2).I32(2).I32(4)
+	want += "{curves:[{m_Curve:[{time:1 value:2 inSlope:0 outSlope:0 weightedMode:0 inWeight:0 outWeight:0}] " +
+		"m_PreInfinity:2 m_PostInfinity:2 m_RotationOrder:4}]}"
+	for range layout.MaxDepth - 1 {
+		w.I32(0)
+		want += "] curves:[]}"
+	}
+	check(t, "Nests", w.Out(), "{kids:["+want+"]}")
+}
+
 func TestRefs(t *testing.T) {
 	var w unitytest.W
 	w.PPtr(unitytest.Ref{File: 1, Path: 42}).PPtr(unitytest.Ref{Path: -3})
@@ -400,7 +427,7 @@ func TestUnityEvent(t *testing.T) {
 
 func TestNotFound(t *testing.T) {
 	l := layout.New(layout.CLR(domain(t)))
-	for _, name := range []string{"Missing", "Styled", "Nobody"} {
+	for _, name := range []string{"Missing", "Strays", "Styled", "Nobody"} {
 		if _, err := l.Script(game, "Garden", name); !errors.Is(err, layout.ErrFormat) {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -428,13 +455,29 @@ func TestExact(t *testing.T) {
 	}
 }
 
-// TestBounded: a list of values that take no bytes is held to MaxValues.
+// TestBounded: a list of values that take no bytes is held to 65,536
+// items, and all values to MaxValues.
 func TestBounded(t *testing.T) {
 	empty := &layout.Node{Kind: layout.KindStruct}
 	n := &layout.Node{Kind: layout.KindList, Elem: empty}
-	var w unitytest.W
-	w.I32(layout.MaxValues + 1)
-	if _, err := layout.Decode(n, w.Out()); !errors.Is(err, layout.ErrFormat) {
+	for _, c := range []int32{1<<16 + 1, layout.MaxValues + 1} {
+		var w unitytest.W
+		w.I32(c)
+		if _, err := layout.Decode(n, w.Out()); !errors.Is(err, layout.ErrFormat) {
+			t.Errorf("%d empty values: %v", c, err)
+		}
+	}
+	outer := &layout.Node{Kind: layout.KindList, Elem: n}
+	var lists unitytest.W
+	lists.I32(3).I32(1 << 15).I32(1 << 15).I32(1)
+	if _, err := layout.Decode(outer, lists.Out()); !errors.Is(err, layout.ErrFormat) {
+		t.Errorf("empty values in lists: %v", err)
+	}
+	var bools unitytest.W
+	bools.I32(layout.MaxValues)
+	bools.Raw(make([]byte, layout.MaxValues))
+	flags := &layout.Node{Kind: layout.KindList, Elem: &layout.Node{Kind: layout.KindBool, Prim: layout.Bool}}
+	if _, err := layout.Decode(flags, bools.Out()); !errors.Is(err, layout.ErrFormat) {
 		t.Errorf("too many values: %v", err)
 	}
 	var ok unitytest.W

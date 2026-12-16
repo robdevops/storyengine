@@ -279,15 +279,22 @@ func (l *Layouts) named(e *TypeExpr, depth int) (*Node, error) {
 	if !ok {
 		return nil, errorf("%s not found", e)
 	}
-	if l.derives(t, "UnityEngine", "Object") {
+	obj, err := l.derives(t, "UnityEngine", "Object")
+	if err != nil {
+		return nil, err
+	}
+	if obj {
 		return l.node(Node{Kind: KindPPtr, Type: typeName(t), min: 12})
 	}
 	if p, ok := t.Enum(); ok {
 		return l.prim(p, typeName(t))
 	}
 	ns, _ := t.Name()
+	del, err := l.derives(t, "System", "Delegate")
 	switch {
-	case l.derives(t, "System", "Delegate"), !t.Serializable(), t.Abstract(), t.Interface(),
+	case err != nil:
+		return nil, err
+	case del, !t.Serializable(), t.Abstract(), t.Interface(),
 		ns == "System", len(ns) > 7 && ns[:7] == "System.", depth >= MaxDepth:
 		return nil, nil
 	}
@@ -295,24 +302,30 @@ func (l *Layouts) named(e *TypeExpr, depth int) (*Node, error) {
 }
 
 // derives reports whether t is or derives from type name of namespace
-// ns. A base that names it counts even if the Source hasn't it.
-func (l *Layouts) derives(t Type, ns, name string) bool {
+// ns. A base that names it counts even if the Source hasn't it; any
+// other base the Source hasn't is ErrFormat, but for the runtime's own.
+func (l *Layouts) derives(t Type, ns, name string) (bool, error) {
 	for range maxBases {
 		if a, b := t.Name(); a == ns && b == name {
-			return true
+			return true, nil
 		}
 		e, ok := t.Base()
 		if !ok {
-			return false
+			return false, nil
 		}
 		if e.Is(ns, name) {
-			return true
+			return true, nil
 		}
-		if t, ok = l.src.Lookup(e.Asm, e.Namespace, e.Name); !ok {
-			return false
+		next, ok := l.src.Lookup(e.Asm, e.Namespace, e.Name)
+		if !ok {
+			if e.Namespace == "System" {
+				return false, nil
+			}
+			return false, errorf("base %s of %s not found", e, typeName(t))
 		}
+		t = next
 	}
-	return false
+	return false, errorf("%s has more than %d base types", typeName(t), maxBases)
 }
 
 // field is a builtin's field: its name and stored type, a nested

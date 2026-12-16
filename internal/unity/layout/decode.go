@@ -71,6 +71,7 @@ type decoder struct {
 	b      []byte
 	p      int
 	budget int
+	empty  int // items read of lists of types that take no bytes
 	err    error
 }
 
@@ -113,9 +114,16 @@ func (d *decoder) count(each int) int {
 	return int(n)
 }
 
-// depthLimit bounds nesting beyond what Layouts makes: structs within
-// MaxDepth, a list in each, and the script's own fields.
-const depthLimit = 2*MaxDepth + 4
+// maxEmpty is the most items of types that take no bytes that lists in
+// one decode may hold, so that a few lengths can't make a great many
+// values.
+const maxEmpty = 1 << 16
+
+// depthLimit bounds nesting beyond what Layouts makes: a list and a
+// struct for each of MaxDepth levels below the script's own fields, then
+// in the deepest a list of an engine struct that holds a list of structs
+// of numbers (an AnimationCurve's keys), five more.
+const depthLimit = 2*MaxDepth + 5
 
 func (d *decoder) value(n *Node, depth int) Value {
 	if d.budget--; d.budget < 0 {
@@ -139,9 +147,22 @@ func (d *decoder) value(n *Node, depth int) Value {
 			v.PPtr = unity.PPtr{FileID: int32(binary.LittleEndian.Uint32(b)), PathID: int64(binary.LittleEndian.Uint64(b[4:]))}
 		}
 	case KindList:
-		c := d.count(n.Elem.min)
-		if c > d.budget {
+		if n.Elem == nil {
+			d.fail("a list of nothing")
+			break
+		}
+		least := n.Elem.least()
+		c := d.count(least)
+		switch {
+		case c > d.budget:
 			d.fail("more than %d values", MaxValues)
+		case least == 0 && c > maxEmpty-d.empty:
+			d.fail("more than %d items that take no bytes", maxEmpty)
+		case d.err == nil && c > 0:
+			if least == 0 {
+				d.empty += c
+			}
+			v.Items = make([]Value, 0, c)
 		}
 		for i := 0; i < c && d.err == nil; i++ {
 			v.Items = append(v.Items, d.value(n.Elem, depth+1))
@@ -159,6 +180,20 @@ func (d *decoder) value(n *Node, depth int) Value {
 		d.fail("node of kind %d", n.Kind)
 	}
 	return v
+}
+
+// least is the fewest bytes n's data can take. A struct's is worked out
+// by Layouts; one made otherwise counts as taking none.
+func (n *Node) least() int {
+	switch n.Kind {
+	case KindBool, KindInt, KindUint, KindFloat:
+		return n.Prim.Size()
+	case KindString, KindList:
+		return 4
+	case KindPPtr:
+		return 12
+	}
+	return n.min
 }
 
 func (d *decoder) prim(p Prim, v *Value) {
