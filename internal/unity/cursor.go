@@ -3,6 +3,7 @@ package unity
 import (
 	"bytes"
 	"encoding/binary"
+	"io"
 	"math"
 )
 
@@ -100,3 +101,12 @@ func (c *cursor) bytes() []byte {
 }
 
 func (c *cursor) str() string { return string(c.bytes()) }
+
+// readFull fills p from r at off. A reader may report io.EOF along with
+// the last bytes it was asked for, and that is no error.
+func readFull(r io.ReaderAt, p []byte, off int64) error {
+	if n, _ := r.ReadAt(p, off); n != len(p) {
+		return ErrFormat
+	}
+	return nil
+}

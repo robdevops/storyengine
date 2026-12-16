@@ -292,3 +292,49 @@ func FuzzSerialized(f *testing.F) {
 		s.Externals()
 	})
 }
+
+// eofReader reports io.EOF along with the last bytes of its data, as
+// io.ReaderAt allows.
+type eofReader struct{ r *bytes.Reader }
+
+func (e eofReader) ReadAt(p []byte, off int64) (int, error) {
+	n, err := e.r.ReadAt(p, off)
+	if err == nil && off+int64(n) == e.r.Size() {
+		err = io.EOF
+	}
+	return n, err
+}
+
+// TestReaderEOF: a file read to its last byte through a reader that says
+// io.EOF there still reads, and a negative size is refused.
+func TestReaderEOF(t *testing.T) {
+	var f unitytest.File
+	f.Add(1, 49, unitytest.TextAsset("letter", []byte("Dear Bob")))
+	sb := f.Bytes()
+	s, err := unity.ReadSerialized(eofReader{bytes.NewReader(sb)}, int64(len(sb)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ta, err := s.TextAsset(s.Objects()[0]); err != nil || string(ta.Data) != "Dear Bob" {
+		t.Fatalf("%+v %v", ta, err)
+	}
+	for _, b := range []unitytest.Bundle{{Modes: []uint16{0}}, {Modes: []uint16{3}, InfoAtEnd: true}} {
+		b.Add("alice.assets", sb, true)
+		data := b.Bytes()
+		bn, err := unity.OpenBundle(eofReader{bytes.NewReader(data)}, int64(len(data)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, n, _ := bn.Open("alice.assets")
+		got := make([]byte, n)
+		if _, err := r.ReadAt(got, 0); err != nil || !bytes.Equal(got, sb) {
+			t.Fatalf("%+v: %v", b, err)
+		}
+	}
+	if _, err := unity.OpenBundle(bytes.NewReader(nil), -1); !errors.Is(err, unity.ErrFormat) {
+		t.Fatalf("bundle of size -1: %v", err)
+	}
+	if _, err := unity.ReadSerialized(bytes.NewReader(nil), -1); !errors.Is(err, unity.ErrFormat) {
+		t.Fatalf("serialized file of size -1: %v", err)
+	}
+}

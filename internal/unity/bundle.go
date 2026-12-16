@@ -67,6 +67,9 @@ type cached struct {
 // OpenBundle reads the header and file list of the UnityFS bundle r,
 // of size bytes.
 func OpenBundle(r io.ReaderAt, size int64) (*Bundle, error) {
+	if size < 0 {
+		return nil, ErrFormat
+	}
 	head := make([]byte, min(size, 512))
 	if _, err := r.ReadAt(head, 0); err != nil && err != io.EOF {
 		return nil, err
@@ -103,7 +106,7 @@ func OpenBundle(r io.ReaderAt, size int64) (*Bundle, error) {
 		return nil, ErrFormat
 	}
 	raw := make([]byte, csize)
-	if _, err := r.ReadAt(raw, infoAt); err != nil {
+	if err := readFull(r, raw, infoAt); err != nil {
 		return nil, ErrFormat
 	}
 	info, err := decompress(raw, int(usize), uint16(flags))
@@ -195,8 +198,8 @@ func (s stream) ReadAt(p []byte, off int64) (int, error) {
 		in := at - bl.uoff
 		want := min(int64(len(p)-n), int64(bl.usize)-in)
 		if bl.flags&0x3f == 0 { // stored: read it in place
-			if _, err := b.r.ReadAt(p[n:n+int(want)], bl.coff+in); err != nil {
-				return n, ErrFormat
+			if err := readFull(b.r, p[n:n+int(want)], bl.coff+in); err != nil {
+				return n, err
 			}
 		} else {
 			data, err := b.block(i)
@@ -223,8 +226,8 @@ func (b *Bundle) block(i int) ([]byte, error) {
 	}
 	bl := b.blocks[i]
 	raw := make([]byte, bl.csize)
-	if _, err := b.r.ReadAt(raw, bl.coff); err != nil {
-		return nil, ErrFormat
+	if err := readFull(b.r, raw, bl.coff); err != nil {
+		return nil, err
 	}
 	data, err := decompress(raw, int(bl.usize), bl.flags)
 	if err != nil {

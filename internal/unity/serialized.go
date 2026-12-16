@@ -49,6 +49,9 @@ const (
 // r, of size bytes. Versions 17 to 22 of the format are read: Unity 2017
 // to 2022.
 func ReadSerialized(r io.ReaderAt, size int64) (*SFile, error) {
+	if size < 0 {
+		return nil, ErrFormat
+	}
 	head := make([]byte, min(size, 48))
 	if _, err := r.ReadAt(head, 0); err != nil && err != io.EOF {
 		return nil, ErrFormat
@@ -73,8 +76,8 @@ func ReadSerialized(r io.ReaderAt, size int64) (*SFile, error) {
 		f.order = binary.BigEndian
 	}
 	b := make([]byte, start+metaSize)
-	if _, err := r.ReadAt(b, 0); err != nil {
-		return nil, ErrFormat
+	if err := readFull(r, b, 0); err != nil {
+		return nil, err
 	}
 	c = &cursor{b: b, p: int(start), order: f.order}
 	f.Unity = c.cstr()
@@ -182,8 +185,8 @@ func (f *SFile) Read(o Object) ([]byte, error) {
 		return nil, ErrFormat
 	}
 	b := make([]byte, o.Size)
-	if _, err := f.r.ReadAt(b, f.data+o.Start); err != nil {
-		return nil, ErrFormat
+	if err := readFull(f.r, b, f.data+o.Start); err != nil {
+		return nil, err
 	}
 	return b, nil
 }
