@@ -117,15 +117,18 @@ func zipData(z *zip.Reader) string {
 }
 
 // unityProduct is the product name a data folder's name gives: NAME of
-// NAME_Data.
+// NAME_Data; "" for any other name.
 func unityProduct(data string) string {
 	base := path.Base(filepath.ToSlash(data))
+	if !strings.HasSuffix(strings.ToLower(base), unityDataSuffix) {
+		return ""
+	}
 	return strings.TrimSpace(base[:len(base)-len(unityDataSuffix)])
 }
 
 // unityID is the story id the product name of the data folder data
 // gives a build dropped into the stories folder: as for an app's
-// package id (cleanID); "" if none can be made.
+// package id (cleanID); "" if none can be made, or data is "".
 func unityID(data string) string { return cutID(cleanID(unityProduct(data))) }
 
 // unityVariant is the variant of the story name of the Unity build whose
@@ -136,15 +139,20 @@ func unityVariant(data, name string, addOn func(stem, id string) string) variant
 		dir = in
 	}
 	id := strings.ToLower(name) + "_en"
-	return variant{id: id, title: story.TitleCase(unityProduct(dir)), unity: data, addOn: addOn("", id)}
+	title := story.TitleCase(unityProduct(dir))
+	if title == "" { // a data folder named _Data alone
+		title = story.TitleCase(name)
+	}
+	return variant{id: id, title: title, unity: data, addOn: addOn("", id)}
 }
 
 // unityZipFS is a data folder in a zip: a stored file is read where it
 // is, any other into memory, within maxEntry each and maxNested in all.
 type unityZipFS struct {
-	f   *os.File
-	z   *zip.Reader
-	dir string
+	f    *os.File
+	size int64 // the zip's
+	z    *zip.Reader
+	dir  string
 
 	mu    sync.Mutex
 	total uint64
@@ -169,6 +177,9 @@ func (u *unityZipFS) Open(name string) (io.ReaderAt, int64, error) {
 		off, err := f.DataOffset()
 		if err != nil {
 			return nil, 0, err
+		}
+		if off < 0 || off > u.size || f.UncompressedSize64 > uint64(u.size-off) { // its size as the zip says, not past its end
+			return nil, 0, fmt.Errorf("%w: %q runs past the end of the zip", unity.ErrFormat, name)
 		}
 		return io.NewSectionReader(u.f, off, int64(f.UncompressedSize64)), int64(f.UncompressedSize64), nil
 	}
@@ -216,7 +227,7 @@ func openUnity(data string) (*unityBuild, error) {
 			f.Close()
 			return nil, fmt.Errorf("can't be read as a package: %w", err)
 		}
-		u := &unityZipFS{f: f, z: z, dir: dir}
+		u := &unityZipFS{f: f, size: st.Size(), z: z, dir: dir}
 		b := &unityBuild{fs: u, closer: f}
 		prefix := strings.ToLower(dir + "/" + unityCode + "/")
 		for _, e := range z.File {

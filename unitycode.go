@@ -261,7 +261,7 @@ func achievementField(d *clr.Domain, t *clr.Type) string {
 	seen := map[*clr.Method]bool{}
 	var walk func(m *clr.Method, depth int)
 	walk = func(m *clr.Method, depth int) {
-		if found || depth > achieveDepth || seen[m] {
+		if found || depth >= achieveDepth || seen[m] { // depth 0 makes the first call
 			return
 		}
 		seen[m] = true

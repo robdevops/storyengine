@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -273,6 +274,13 @@ func TestUnityCheck(t *testing.T) {
 			t.Errorf("%s -v:\n%s", c.arg, out.String())
 		}
 	}
+	// A fix file has nothing to correct in a build, and check says so.
+	writeTree(t, root, map[string][]byte{"zipped/game.zip.fix.en.json": []byte(`{"lang": "en", "fixes": []}`)})
+	var fixOut bytes.Buffer
+	checkFiles([]string{zipped}, &fixOut)
+	if !strings.Contains(fixOut.String(), "game.zip.fix.en.json: fix file not supported for this package type, ignored") {
+		t.Errorf("fix file beside a build:\n%s", fixOut.String())
+	}
 	writeTree(t, root, map[string][]byte{"other/game.zip": zipTree(t, "Game", map[string][]byte{"readme.md": []byte("Alice")}, false)})
 	var out bytes.Buffer
 	other := filepath.Join(root, "other", "game.zip")
@@ -311,5 +319,55 @@ func TestUnityBounded(t *testing.T) {
 		if deflate != (err != nil) || !deflate && len(st.Passages) < 5 {
 			t.Errorf("compressed %v: %v", deflate, err)
 		}
+	}
+}
+
+// TestUnityZipSizes: a stored file whose size, as the zip has it, runs
+// past the zip's end is refused, not read; a data folder named _Data
+// alone gives no product name, so the story takes its folder's name.
+func TestUnityZipSizes(t *testing.T) {
+	files := gardenFiles()
+	zb := zipTree(t, "Garden", files, false)
+	name := "Garden/" + gardenData + "/" + unityManager
+	// Its central directory entry: the sizes are 20 and 24 bytes in.
+	at := -1
+	for i := bytes.Index(zb, []byte("PK\x01\x02")); i >= 0 && at < 0; {
+		if bytes.HasPrefix(zb[i+46:], []byte(name)) {
+			at = i
+		}
+		next := bytes.Index(zb[i+4:], []byte("PK\x01\x02"))
+		if next < 0 {
+			break
+		}
+		i += 4 + next
+	}
+	if at < 0 {
+		t.Fatal("no central directory entry")
+	}
+	for _, off := range []int{20, 24} {
+		copy(zb[at+off:], []byte{0xf0, 0xff, 0xff, 0x7f})
+	}
+	dir := t.TempDir()
+	p := filepath.Join(dir, "game.zip")
+	if err := os.WriteFile(p, zb, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ub, err := openUnity(p + "!Garden/" + gardenData)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ub.Close()
+	if _, _, err := ub.fs.Open(unityManager); !errors.Is(err, unity.ErrFormat) {
+		t.Errorf("a size past the end: %v", err)
+	}
+	if _, _, err := ub.fs.Open("level1"); err != nil {
+		t.Errorf("a file of the right size: %v", err)
+	}
+
+	if unityProduct("Garden") != "" || unityID("") != "" || unityID("Alice_Data") != "alice" {
+		t.Errorf("product %q, ids %q %q", unityProduct("Garden"), unityID(""), unityID("Alice_Data"))
+	}
+	if v := unityVariant("/stories/garden/_Data", "garden", func(string, string) string { return "" }); v.title != "garden" {
+		t.Errorf("title %q", v.title)
 	}
 }

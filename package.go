@@ -111,7 +111,8 @@ func packagesIn(dir string, entries []os.DirEntry) []string {
 func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]variant, []string) {
 	if st, err := os.Stat(pkg); err == nil && !st.IsDir() {
 		if data := unityZipData(pkg); data != "" { // a Unity build (unity.go)
-			return []variant{unityVariant(pkg+"!"+data, name, addOn)}, nil
+			vs := []variant{unityVariant(pkg+"!"+data, name, addOn)}
+			return vs, fixNotes(pkg, vs) // a fix file has nothing to correct in it
 		}
 	}
 	dir, byPath := pkg, map[string][]byte{} // an unpacked app's assets/ is read from disk

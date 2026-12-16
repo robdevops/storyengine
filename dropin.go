@@ -162,8 +162,8 @@ func droppedIn(dir string, apps map[string]string) ([]dropped, []string) {
 			read[app] = e.Name()
 		}
 		mine := appStoryIDs(app)
-		if data := unityZipData(path); app == "" && data != "" { // a Unity build: its product name's
-			if id := unityID(data); id != "" {
+		if app == "" { // a Unity build: its product name's
+			if id := unityID(unityZipData(path)); id != "" {
 				mine = []string{id}
 			}
 		}
