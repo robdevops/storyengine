@@ -332,3 +332,28 @@ func FuzzRead(f *testing.F) {
 		fungus.Read(b, layout.CLR(d), d)
 	})
 }
+
+// TestDialogs: each dialog box is read with the scripts beside it and
+// the name it shows: Alice's from the text beside the one her lines are
+// written in; Bob's thoughts' box shows none.
+func TestDialogs(t *testing.T) {
+	s := garden()
+	s.Dialog("AliceBox", "Alice")
+	s.Dialog("ThoughtBox", "")
+	g := read(t, false, gate(), s)
+	ds := g.Scenes[1].Dialogs
+	if len(ds) != 2 {
+		t.Fatalf("dialogs %+v", ds)
+	}
+	for i, want := range []fungus.Dialog{
+		{Scripts: []string{"Garden.AliceBox", "Fungus.Writer"}, Name: "Alice", Named: true},
+		{Scripts: []string{"Garden.ThoughtBox", "Fungus.Writer"}},
+	} {
+		if d := ds[i]; !slices.Equal(d.Scripts, want.Scripts) || d.Name != want.Name || d.Named != want.Named {
+			t.Errorf("dialog %d: %+v, want %+v", i, d, want)
+		}
+	}
+	if len(g.Scenes[0].Dialogs) != 0 {
+		t.Errorf("gate dialogs %+v", g.Scenes[0].Dialogs)
+	}
+}

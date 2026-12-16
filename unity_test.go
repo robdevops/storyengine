@@ -71,6 +71,8 @@ func gardenScenes() []*fungustest.Scene {
 	s.Replace(ring, fungustest.Block(21, "Ring", onRing, think, menu))
 	s.Replace(gate, fungustest.Block(22, "Gate", 0, open, post))
 	s.Replace(card, fungustest.Block(23, "Card", onCard, thanks, save, sweep, medal, home))
+	s.Dialog("AliceBox", "Alice")
+	s.Dialog("ThoughtBox", "")
 	bell := s.Add(s.Object("Bell", true), "Garden", "Bell", fungustest.Bell(0))
 	s.AddTo(s.Object("Bell button", true), fungustest.UI, "UnityEngine.UI", "Button", true,
 		fungustest.Event(fungustest.Call{Target: bell, Method: "Ring", Mode: str, Arg: "ring", State: on}))
@@ -165,21 +167,11 @@ func zipTree(t *testing.T, top string, files map[string][]byte, deflate bool) []
 	return b.Bytes()
 }
 
-// withSpeakers has the garden's Say commands say whose lines they are, as
-// unitySpeakers does for a game of the engine's knowing, until the test
-// ends.
-func withSpeakers(t *testing.T) {
-	old := unitySpeakers
-	unitySpeakers = map[string]story.FungusSpeaker{"Garden.AliceSays": {}, "Garden.BobThinks": {Tag: "thought", Name: "Thought"}}
-	t.Cleanup(func() { unitySpeakers = old })
-}
-
 // TestUnityRules: what the garden's own commands do is found from their
 // code alone: the pictures, which of them start a chain once taken, the
 // chain sent again, the wipe and what it keeps, the scene load, the
-// achievement, and the speakers.
+// achievement, and the dialog boxes the Say commands show lines in.
 func TestUnityRules(t *testing.T) {
-	withSpeakers(t)
 	b, err := unity.OpenBuild(fungustest.Build(gardenScenes()...))
 	if err != nil {
 		t.Fatal(err)
@@ -211,9 +203,11 @@ func TestUnityRules(t *testing.T) {
 		"wipes":        len(o.Wipes) == 1 && slices.Equal(o.Wipes["Garden.Sweep"], []string{fungustest.MedalKey}),
 		"scene loads":  maps.Equal(o.SceneLoads, map[string]string{"Garden.Path": "scene"}),
 		"achievements": maps.Equal(o.Achievements, map[string]string{"Garden.Medal": "kind"}),
-		"speakers": o.Player == unityPlayer && maps.Equal(o.Speakers, map[string]story.FungusSpeaker{
-			"": {Tag: unityPlayer}, "Garden.AliceSays": {}, "Garden.BobThinks": {Tag: "thought", Name: "Thought"},
-			"Garden.Photo": {Tag: unityPlayer}}),
+		"dialogs": o.Speakers == nil && o.Player == "" && maps.Equal(o.Dialogs, map[string]story.FungusDialog{
+			"Garden.AliceSays": {Named: true, Name: "Alice"}, "Garden.BobThinks": {}}),
+		"runs": maps.Equal(o.Runs, map[string]story.FungusRun{
+			"Garden.Keeper::Close": {Params: 1, Block: "Gate", BlockArg: -1, Stops: true},
+			"Garden.Keeper::Open":  {Params: 2, BlockArg: 1}}),
 		"no HasKey": !o.LoadHasKey,
 	} {
 		if !ok {
@@ -222,15 +216,21 @@ func TestUnityRules(t *testing.T) {
 	}
 	if want := "derived from its commands' code: 2 picture commands, 1 scene load, 1 save wipe, 1 saved key a wipe keeps, " +
 		"kept across playthroughs, 1 message chain, 1 picture whose taking sends a chain's next message, " +
-		"1 number saved as a taken picture's chain goes on, 1 achievement command, each id an ending"; !slices.Contains(notes, want) {
+		"1 number saved as a taken picture's chain goes on, 1 achievement command, each id an ending, " +
+		"2 methods that start a block, played as a Call where InvokeMethod calls them"; !slices.Contains(notes, want) {
 		t.Errorf("notes %q", notes)
 	}
 
-	// With none of the Say commands it knows, the speakers are left to
-	// the story's defaults.
-	unitySpeakers = nil
-	if o, _ := unityRules(d, g); o.Speakers != nil || o.Player != "" {
-		t.Errorf("speakers with none known: %+v %q", o.Speakers, o.Player)
+	if want := "derived speakers' dialogs: 2 of 3 Say commands, by their code, 1 showing a name"; !slices.Contains(notes, want) {
+		t.Errorf("notes %q", notes)
+	}
+
+	// With no dialog box in its scenes, none is known.
+	for _, s := range g.Scenes {
+		s.Dialogs = nil
+	}
+	if o, _ := unityRules(d, g); o.Dialogs != nil {
+		t.Errorf("dialogs with no box: %+v", o.Dialogs)
 	}
 }
 
@@ -241,7 +241,6 @@ func TestUnityRules(t *testing.T) {
 // picture and its chain goes on, and the medal's ending is reached. The medals,
 // which the sweep keeps, are remembered across playthroughs.
 func TestUnityFolder(t *testing.T) {
-	withSpeakers(t)
 	r := newRig(t, nil)
 	writeTree(t, filepath.Join(r.dir, "stories", "garden", "build"), gardenFiles())
 	r.restart(nil)
@@ -292,7 +291,6 @@ func TestUnityFolder(t *testing.T) {
 // the stories folder itself, is read from the zip, its stored files
 // where they are; dropped in, its id is its product name's.
 func TestUnityZip(t *testing.T) {
-	withSpeakers(t)
 	r := newRig(t, nil)
 	stories := filepath.Join(r.dir, "stories")
 	writeTree(t, stories, map[string][]byte{
@@ -329,7 +327,6 @@ func TestUnityZip(t *testing.T) {
 // zip, and tells what it derived and left out in counts; a zip that is
 // neither an app nor a build is still no story.
 func TestUnityCheck(t *testing.T) {
-	withSpeakers(t)
 	root := t.TempDir()
 	dir := filepath.Join(root, "garden")
 	writeTree(t, dir, gardenFiles())
@@ -433,7 +430,6 @@ func TestUnityPicture(t *testing.T) {
 // not into memory, so one over the limit of what is read whole still
 // plays; a compressed one over it doesn't.
 func TestUnityBounded(t *testing.T) {
-	withSpeakers(t)
 	fs := fungustest.Build(gardenScenes()...)
 	var bundle unitytest.Bundle
 	bundle.Modes = []uint16{0}

@@ -1,10 +1,11 @@
 // Package fungus reads what the story engine needs of a Unity game made
 // with Fungus, the visual scripting kit: each scene's flowcharts, their
-// blocks and commands in order, their variables, and the clickable
-// things in the scene that send Fungus messages. What is what follows
-// from each script's class and the Fungus classes it derives from, never
-// from a game's own names. The commands are kept as their saved fields;
-// what they mean is for the reader of the model.
+// blocks and commands in order, their variables, the clickable things
+// in the scene that send Fungus messages, and the dialog boxes lines are
+// said in. What is what follows from each script's class and the Fungus
+// classes it derives from, never from a game's own names. The commands
+// are kept as their saved fields; what they mean is for the reader of
+// the model.
 package fungus
 
 import (
@@ -65,12 +66,14 @@ type Game struct {
 
 // Scene is a scene of the build: where it is in the build's order, its
 // path in the game's project, the serialized file that holds it, and
-// its flowcharts and hotspots in the order the file has them.
+// its flowcharts, hotspots and dialog boxes in the order the file has
+// them.
 type Scene struct {
 	Index      int
 	Path, File string
 	Flowcharts []*Flowchart
 	Hotspots   []Hotspot
+	Dialogs    []Dialog
 
 	blocks     map[int64]*Block
 	vars       map[int64]*Var
@@ -553,6 +556,7 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 		}
 	}
 	r.hotspots(s, objs, byID, gameObject)
+	r.dialogs(s, f, objs, byID)
 	return s, nil
 }
 

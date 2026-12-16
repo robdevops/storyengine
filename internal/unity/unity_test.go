@@ -262,6 +262,7 @@ func FuzzSerialized(f *testing.F) {
 	s.Add(5, 141, unitytest.BuildSettings("Assets/Gate.unity"))
 	s.Add(6, 28, unitytest.Texture{Name: "gate", Data: []byte{1, 2}}.Bytes())
 	s.Add(7, 213, unitytest.Sprite{Name: "gate", Texture: unitytest.Ref{Path: 6}}.Bytes())
+	s.Add(8, 224, unitytest.Transform{GameObject: unitytest.Ref{Path: 1}, Children: []unitytest.Ref{{Path: 9}}, Rect: true}.Bytes())
 	f.Add(s.Bytes())
 	f.Fuzz(func(t *testing.T, data []byte) {
 		s, err := unity.ReadSerialized(bytes.NewReader(data), int64(len(data)))
@@ -287,6 +288,8 @@ func FuzzSerialized(f *testing.F) {
 				s.Texture2D(o)
 			case unity.ClassSprite:
 				s.Sprite(o)
+			case unity.ClassTransform, unity.ClassRectTransform:
+				s.Transform(o)
 			}
 		}
 		s.Externals()

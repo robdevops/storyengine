@@ -13,6 +13,7 @@ import (
 // The invented game's own classes.
 const (
 	aliceSays  = "Garden.AliceSays"
+	bobSays    = "Garden.BobSays"
 	bobThinks  = "Garden.BobThinks"
 	aliceSends = "Garden.AliceSends"
 	goTo       = "Garden.GoTo"
@@ -59,7 +60,7 @@ func vObj(es ...layout.Entry) layout.Value {
 
 func (g *fgame) cmd(class string, indent int, es ...layout.Entry) *fungus.Cmd {
 	base := []string{"Fungus.Command"}
-	if class == aliceSays || class == bobThinks {
+	if class == aliceSays || class == bobThinks || class == bobSays {
 		base = []string{"Fungus.Say", "Fungus.Command"}
 	}
 	return &fungus.Cmd{ID: g.next(), Class: class, Base: base, Indent: indent, F: vObj(es...)}
@@ -570,6 +571,104 @@ func TestFungusDefaults(t *testing.T) {
 	got := playFungus(t, s, nil)
 	if want := []string{"One.", "Two.", "> Mine.", "**BobThinks:** Hmm."}; !slices.Equal(got.lines, want) {
 		t.Errorf("lines %q, want %q", got.lines, want)
+	}
+}
+
+// TestFungusSpeakersFound: with no speakers given, the reader's own
+// lines are those that start the blocks the choices lead to, even of a
+// class of the game's; the most of the rest are plain; a dialog box
+// that shows no name is a thought's, and one that shows a name names
+// its lines. A picture with no flag is the reader's.
+func TestFungusSpeakersFound(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	gate := g.block("Gate", none)
+	path := g.block("Path", none)
+	start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Hi, Bob."), g.say(aliceSays, 0, "The gate or the path?"),
+		g.say(bobThinks, 0, "Both look nice."), g.say("Fungus.Say", 0, "The gate creaks."),
+		g.menu("The gate", gate, false), g.menu("The path", path, false)}
+	gate.Commands = []*fungus.Cmd{g.say(bobSays, 0, "The gate, then."), g.say(aliceSays, 0, "Good."),
+		g.cmd(aliceSends, 0, ent("picture", vRef(0)), ent("message", vStr("Look!")))}
+	path.Commands = []*fungus.Cmd{g.say(bobSays, 0, "The path.")}
+	o := FungusOptions{
+		Pictures: map[string]FungusPicture{aliceSends: {Sprite: "picture", Text: "message"}},
+		Dialogs:  map[string]FungusDialog{bobThinks: {}, "": {Named: true, Name: "Narrator"}, aliceSays: {Named: true, Name: "Alice"}},
+	}
+	s := parseFungus(t, gateGame(g.flowchart(nil, start, gate, path)), o)
+	got := playFungus(t, s, nil, "The gate")
+	want := []string{"Hi, Bob.", "The gate or the path?", "**Thought:** Both look nice.", "**Narrator:** The gate creaks.",
+		"> The gate, then.", "Good.", "> Look!"}
+	if !slices.Equal(got.lines, want) {
+		t.Errorf("lines %q, want %q", got.lines, want)
+	}
+	if s.Player != "me" {
+		t.Errorf("player %q", s.Player)
+	}
+}
+
+// TestFungusOneSpeaker: with no speakers given, a story whose lines are
+// all of one class, as one with stock Say alone is, has them plain, even
+// where they start the blocks the choices lead to: the reader talks with
+// someone.
+func TestFungusOneSpeaker(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	gate := g.block("Gate", none)
+	start.Commands = []*fungus.Cmd{g.say("Fungus.Say", 0, "Hi, Bob."), g.menu("The gate", gate, false)}
+	gate.Commands = []*fungus.Cmd{g.say("Fungus.Say", 0, "The gate, then.")}
+	s := parseFungus(t, gateGame(g.flowchart(nil, start, gate)), FungusOptions{})
+	got := playFungus(t, s, nil, "The gate")
+	if want := []string{"Hi, Bob.", "> The gate", "The gate, then."}; !slices.Equal(got.lines, want) {
+		t.Errorf("lines %q, want %q", got.lines, want)
+	}
+	if s.Player != "" {
+		t.Errorf("player %q", s.Player)
+	}
+}
+
+// invoke is an InvokeMethod of the game's Garden.Keeper method, given
+// args: a flowchart's id or a string each.
+func (g *fgame) invoke(method string, args ...any) *fungus.Cmd {
+	var ps []layout.Value
+	for _, a := range args {
+		v := vObj(ent("stringValue", vStr("")), ent("objectValue", vRef(0)))
+		switch a := a.(type) {
+		case int64:
+			v.Fields[1].Value = vRef(a)
+		case string:
+			v.Fields[0].Value = vStr(a)
+		}
+		ps = append(ps, vObj(ent("objValue", v)))
+	}
+	return g.cmd(fcInvoke, 0, ent("targetComponentAssemblyName", vStr("Garden.Keeper, Assembly-CSharp, Version=0.0.0.0")),
+		ent("targetComponentFullname", vStr("UnityEngine.Component[]")), ent("targetMethod", vStr(method)),
+		ent("methodParameters", layout.Value{Kind: layout.KindList, Items: ps}), ent("callMode", vInt(0)))
+}
+
+// TestFungusRuns: an InvokeMethod of a method that starts a block plays
+// as a Call: one that stops the flowchart's blocks first plays nothing
+// after it, and one that doesn't goes on after the block; one of any
+// other method is left out.
+func TestFungusRuns(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	gate := g.block("Gate", none)
+	fc := g.flowchart(nil, start, gate)
+	start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Bob?"), g.invoke("Wave"), g.invoke("Open", fc.ID, "Gate"),
+		g.say(aliceSays, 0, "Alice hums a tune."), g.invoke("Close", fc.ID), g.say(aliceSays, 0, "Never said.")}
+	gate.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "The gate moves.")}
+	o := gardenOptions()
+	o.Runs = map[string]FungusRun{
+		"Garden.Keeper::Close": {Params: 1, Flowchart: 0, Block: "Gate", BlockArg: -1, Stops: true},
+		"Garden.Keeper::Open":  {Params: 2, Flowchart: 0, BlockArg: 1},
+	}
+	s := parseFungus(t, gateGame(fc), o)
+	got := playFungus(t, s, nil)
+	if want := []string{"Bob?", "The gate moves.", "Alice hums a tune.", "The gate moves."}; !slices.Equal(got.lines, want) {
+		t.Errorf("lines %q, want %q", got.lines, want)
+	}
+	if !slices.Contains(s.Notes, "left out: 1 Fungus.InvokeMethod commands") {
+		t.Errorf("notes %q", s.Notes)
 	}
 }
 

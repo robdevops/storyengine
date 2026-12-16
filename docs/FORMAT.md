@@ -1137,13 +1137,20 @@ rewinds and add-ons work the same.
   product name, the data folder's name, in title case, unless its
   add-on, `garden_en.add.twee` beside it, gives one.
 - **Speakers:** whose a line is follows from the class of the command
-  that says it, a class of the game's own deriving from `Say`. For a
-  game whose classes the engine knows, stock `Say` and a picture the
-  reader sends are the reader's own (`player speaker: me`), its
-  thoughts are posted as `**Thought:** …`, and the other's lines are
-  plain. Otherwise the class with the most lines is plain, stock `Say`
-  is the reader's own, and any other has a tag of its own, named after
-  its class.
+  that says it, stock `Say` or a class of the game's own deriving from
+  it, and from the story's shape. The reader's own lines (`player
+  speaker: me`) are those of the class that starts more than half of the
+  blocks a choice leads to that start with a line, else stock `Say`'s,
+  if another class has lines too; of the rest, the class with the most
+  lines is plain, so a story of one class alone is all plain. Any other
+  has a tag of its own, named by the dialog box its lines are shown in,
+  where the class's code says which: one whose own `OnEnter` stores a
+  dialog box into `setSayDialog` from a static property or field of a
+  script that sits on the box. A box that shows no name beside its
+  lines, no text but the one they are written in, is a voice with no
+  name, as thoughts are: its lines are posted as `**Thought:** …`. One
+  that shows a name, a short text of its own, is named by it; any other
+  class is named after itself.
 - **Endings:** loading a scene with no flowchart, as the title is,
   ends the story: at `ending N` for the achievement `N` the game last
   unlocked, else at `ending`.
@@ -1189,6 +1196,13 @@ by its shape, never by its name:
   picture is: `$pp_taken` gets `$pp_hour` in the example game.
 - **An achievement:** a command whose code unlocks an achievement, its
   id the command's whole number or enum field.
+- **A block started by code:** an `InvokeMethod` of a method of the
+  game's that calls a flowchart's `ExecuteBlock` once, on a flowchart
+  it is given, with a constant or a string it is given, plays as a
+  `Call` of that block. If the method first stops every block of that
+  flowchart (`StopAllBlocks`) and it is the command's own, nothing
+  after the command is played; else the block is played in turn and
+  the rest goes on after it. Any other `InvokeMethod` is left out.
 - **LoadVariable:** a key never saved leaves its variable as it is
   only if its code asks whether the key is saved, as stock Fungus's
   does; else it loads 0.

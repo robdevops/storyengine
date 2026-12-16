@@ -42,6 +42,15 @@ type GameObject struct {
 	Active     bool
 }
 
+// Transform is where a game object is in its scene's tree: its game
+// object, its children's transforms and its parent's, null at the top.
+// A RectTransform, a UI object's, starts the same way.
+type Transform struct {
+	GameObject PPtr
+	Children   []PPtr
+	Father     PPtr
+}
+
 // TextAsset is a text or binary asset.
 type TextAsset struct {
 	Name string
@@ -135,6 +144,28 @@ func (f *SFile) GameObject(o Object) (GameObject, error) {
 		whole(c)
 	})
 	return g, err
+}
+
+// Transform reads a Transform's or a RectTransform's place in the tree;
+// the rest of a RectTransform is left unread.
+func (f *SFile) Transform(o Object) (Transform, error) {
+	class := int32(ClassTransform)
+	if o.ClassID == ClassRectTransform {
+		class = ClassRectTransform
+	}
+	var t Transform
+	err := f.read(o, class, func(c *cursor) {
+		t.GameObject = c.pptr()
+		c.skip(16 + 12 + 12) // local rotation, position and scale
+		for range c.count(12) {
+			t.Children = append(t.Children, c.pptr())
+		}
+		t.Father = c.pptr()
+		if class == ClassTransform {
+			whole(c)
+		}
+	})
+	return t, err
 }
 
 // TextAsset reads a text asset.

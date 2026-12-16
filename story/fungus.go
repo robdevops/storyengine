@@ -27,10 +27,17 @@ type FungusOptions struct {
 	// Speakers are the tag and name of each speaker, by key: the full
 	// class name of a command that derives from Fungus.Say or is a
 	// picture command, "" for Fungus.Say itself. A line of a speaker with
-	// no tag, or of a key not here, is plain. With none, each key gets a
-	// tag of its own, named after its class, but the one with the most
-	// lines, whose are plain, and stock Say, the reader's own, "me".
+	// no tag, or of a key not here, is plain. With none, they are worked
+	// out from the story: the reader's own, tagged Player or "me", is the
+	// key whose lines start more than half of the blocks a choice leads
+	// to that start with a line, else stock Say, if another key has
+	// lines too; of the others, the one with the most lines is plain; and any other has a tag of its own,
+	// named by its dialog (Dialogs), else after its class. A picture
+	// with a Final field is plain, and one without it the reader's own.
 	Speakers map[string]FungusSpeaker
+	// Dialogs are the dialog boxes the lines of each speaker key are
+	// shown in, where the game's code tells them.
+	Dialogs map[string]FungusDialog
 	// Pictures are the game's commands that show a picture and a line,
 	// by full class name.
 	Pictures map[string]FungusPicture
@@ -51,6 +58,11 @@ type FungusOptions struct {
 	// by full class name: the field of its id. The id names the ending
 	// a later return to the title scene is.
 	Achievements map[string]string
+	// Runs are the game's methods that start a block of a flowchart, by
+	// the full class name of the script that has them and their name,
+	// "Class::Method": an InvokeMethod command that calls one is played
+	// as a Call of that block.
+	Runs map[string]FungusRun
 	// LoadHasKey is whether LoadVariable leaves its variable as it is
 	// when nothing is saved under its key, as stock Fungus does; without
 	// it, an unsaved key loads 0.
@@ -63,6 +75,15 @@ type FungusOptions struct {
 // FungusSpeaker is a speaker's tag and the name StorySpeakers gives it,
 // "" for none.
 type FungusSpeaker struct{ Tag, Name string }
+
+// FungusDialog is a dialog box lines are shown in: whether it shows a
+// name beside them, and the name, if it can be read. Lines in one that
+// shows none are a voice with no name, as thoughts are: they are posted
+// as a thought's, "**Thought:** …".
+type FungusDialog struct {
+	Named bool
+	Name  string
+}
 
 // FungusPicture is a picture command's fields: the picture, the line,
 // and, if any, the bool that, set, ends its chain.
@@ -78,6 +99,17 @@ type FungusChain struct {
 	Add         int
 	AtEnd       bool
 	Final       string
+}
+
+// FungusRun is a method that starts a block: with Params parameters,
+// it starts the block named Block, or by its string parameter BlockArg
+// if Block is "", of the flowchart its parameter Flowchart gives,
+// counted from 0. Stops says it stops every block of that flowchart
+// first, as a Call that stops its own block does.
+type FungusRun struct {
+	Params, Flowchart, BlockArg int
+	Block                       string
+	Stops                       bool
 }
 
 // FungusSave is a number the game's code saves under Key: the one saved
@@ -108,6 +140,7 @@ const (
 	fcSendMessage  = "Fungus.SendMessage"
 	fcComment      = "Fungus.Comment"
 	fcLabel        = "Fungus.Label"
+	fcInvoke       = "Fungus.InvokeMethod"
 )
 
 // Fungus's CallMode, SetOperator and CompareOperator, as it numbers them.
@@ -138,6 +171,9 @@ const (
 	maxDepth = 7        // the deepest a block is shown before it is reached by a link
 	endVar   = "$end_id"
 	plainKey = "me" // the reader's tag when the caller gives none
+
+	thoughtTag  = "thought" // the tag of lines in a dialog that shows no name
+	thoughtName = "Thought"
 
 	underscore  = 0x5f   // the one mark a variable's name may have
 	singleQuote = "\x27" // quotes a Twee string that has a double quote
@@ -620,8 +656,7 @@ func (c *fConv) speakers() {
 	var keys []string
 	for _, fb := range c.order {
 		for _, cm := range fb.cmds {
-			_, pic := c.o.Pictures[cm.Class]
-			if !cm.Is(fcSay) && !pic {
+			if _, pic := c.o.Pictures[cm.Class]; pic || !cm.Is(fcSay) {
 				continue
 			}
 			k := c.key(cm)
@@ -631,26 +666,92 @@ func (c *fConv) speakers() {
 			lines[k]++
 		}
 	}
+	reader, hasReader := c.reader()
+	if !hasReader {
+		_, hasReader = lines[""]
+	}
+	// The reader talks with someone: a story with lines of one key only
+	// has them plain.
+	if hasReader && !slices.ContainsFunc(keys, func(k string) bool { return k != reader }) {
+		hasReader = false
+	}
+	if hasReader && c.o.Player == "" {
+		c.o.Player = plainKey
+	}
 	most := ""
-	for i, k := range keys {
-		if i == 0 || lines[k] > lines[most] {
-			most = k
+	first := true
+	for _, k := range keys {
+		if !(hasReader && k == reader) && (first || lines[k] > lines[most]) {
+			most, first = k, false
 		}
 	}
+	thought := false
 	for i, k := range keys {
-		switch {
+		switch d, ok := c.o.Dialogs[k]; {
+		case hasReader && k == reader:
+			c.tags[k] = FungusSpeaker{Tag: c.o.Player}
 		case k == most:
 			c.tags[k] = FungusSpeaker{}
-		case k == "":
-			if c.o.Player == "" {
-				c.o.Player = plainKey
-			}
-			c.tags[k] = FungusSpeaker{Tag: c.o.Player}
+		case ok && !d.Named && !thought:
+			c.tags[k] = FungusSpeaker{Tag: thoughtTag, Name: thoughtName}
+			thought = true
 		default:
 			name := k[strings.LastIndex(k, ".")+1:]
+			switch {
+			case ok && !d.Named:
+				name = thoughtName
+			case ok && d.Name != "":
+				name = d.Name
+			case k == "":
+				name = "Say"
+			}
 			c.tags[k] = FungusSpeaker{Tag: "k" + strconv.Itoa(i+1), Name: name}
 		}
 	}
+	for name, p := range c.o.Pictures {
+		if p.Final == "" && hasReader {
+			c.tags[name] = FungusSpeaker{Tag: c.o.Player}
+		} else {
+			c.tags[name] = FungusSpeaker{}
+		}
+	}
+}
+
+// reader is the key of the reader's own lines, as the choices show it:
+// the one whose lines start more than half of the blocks a choice leads
+// to that start with a line; false if none does.
+func (c *fConv) reader() (string, bool) {
+	opens := map[string]int{}
+	total := 0
+	done := map[*fBlock]bool{}
+	for _, fb := range c.order {
+		for _, cm := range fb.cmds {
+			if cm.Class != fcMenu {
+				continue
+			}
+			t := c.blocks[fb.scene.Block(fRef(cm.F, "targetBlock"))]
+			if t == nil || done[t] {
+				continue
+			}
+			done[t] = true
+			for _, first := range t.cmds {
+				if _, pic := c.o.Pictures[first.Class]; pic || first.Class == fcMenu {
+					break
+				}
+				if first.Is(fcSay) {
+					opens[c.key(first)]++
+					total++
+					break
+				}
+			}
+		}
+	}
+	for k, n := range opens {
+		if 2*n > total {
+			return k, true
+		}
+	}
+	return "", false
 }
 
 // key is a line's speaker key: its class if it isn't stock Say.
@@ -1382,6 +1483,26 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 		}
 	case fcCall:
 		return w.call(cm, st)
+	case fcInvoke:
+		t, run, ok := c.runOf(w.fb, cm)
+		if !ok {
+			c.notes[cm.Class+" commands"]++
+			return
+		}
+		if t == nil {
+			c.skipped["InvokeMethods that start no block"]++
+			return
+		}
+		c.forget(st, t)
+		if run.Stops && t.fc == w.fb.fc {
+			c.site(w.p, t.name, true, true)
+			w.stop()
+			return true, true, ""
+		}
+		c.notes["InvokeMethods that start a block at once, played in turn"]++
+		site := c.site(w.p, t.name, false, false)
+		w.p.line(phMark + phGuard + strconv.Itoa(site.id) + phMark)
+		return false, false, phMark + phClose + strconv.Itoa(site.id) + phMark
 	case fcStop, fcStopFlow:
 		w.stop()
 		return true, true, ""
@@ -1511,6 +1632,37 @@ func (w *fWriter) call(cm *fungus.Cmd, st *fState) (may, all bool, closer string
 	site := c.site(w.p, t.name, false, false)
 	w.p.line(phMark + phGuard + strconv.Itoa(site.id) + phMark)
 	return false, false, phMark + phClose + strconv.Itoa(site.id) + phMark
+}
+
+// runOf is the block an InvokeMethod command of block fb starts, by a
+// method of Runs, and the method; nil if it names a block that isn't
+// there, and false if the method isn't one of Runs.
+func (c *fConv) runOf(fb *fBlock, cm *fungus.Cmd) (*fBlock, FungusRun, bool) {
+	// Its class is named first in its assembly-qualified name, "Class,
+	// Assembly, Version=…".
+	class, _, _ := strings.Cut(fStr(cm.F, "targetComponentAssemblyName"), ",")
+	run, ok := c.o.Runs[strings.TrimSpace(class)+"::"+fStr(cm.F, "targetMethod")]
+	params, _ := cm.F.Field("methodParameters")
+	if !ok || len(params.Items) != run.Params || run.Flowchart < 0 || run.Flowchart >= run.Params {
+		return nil, run, false
+	}
+	name := run.Block
+	if name == "" {
+		if run.BlockArg < 0 || run.BlockArg >= run.Params {
+			return nil, run, false
+		}
+		name = fStr(params.Items[run.BlockArg], "objValue", "stringValue")
+	}
+	fc := fb.scene.Flowchart(fRef(params.Items[run.Flowchart], "objValue", "objectValue"))
+	if fc == nil {
+		return nil, run, true
+	}
+	for _, b := range fc.Blocks {
+		if b.Name == name {
+			return c.blocks[b], run, true
+		}
+	}
+	return nil, run, true
 }
 
 // load writes the loading of scene name: its start, or, for a scene
@@ -2081,8 +2233,12 @@ func (c *fConv) writesOf(fb *fBlock) *fWrites {
 			out.keys[fStr(cm.F, "key")] = true
 		case fcSendMessage:
 			out.all = true
-		case fcCall:
-			if t := c.blocks[fb.scene.Block(fRef(cm.F, "targetBlock"))]; t != nil {
+		case fcCall, fcInvoke:
+			t := c.blocks[fb.scene.Block(fRef(cm.F, "targetBlock"))]
+			if cm.Class == fcInvoke {
+				t, _, _ = c.runOf(fb, cm)
+			}
+			if t != nil {
 				tw := c.writesOf(t)
 				out.all = out.all || tw.all
 				out.ach = out.ach || tw.ach

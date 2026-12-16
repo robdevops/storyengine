@@ -111,3 +111,30 @@ func (s Sprite) Bytes() []byte {
 	w.I32(1).Str("root").Raw(make([]byte, 28)).F32(1).I32(-1)
 	return w.Out()
 }
+
+// Transform is a Transform's data: its game object, its children's
+// transforms and its parent's. Rect adds the rest of a RectTransform,
+// whose class is 224.
+type Transform struct {
+	GameObject Ref
+	Children   []Ref
+	Father     Ref
+	Rect       bool
+}
+
+// Bytes is the transform's data.
+func (t Transform) Bytes() []byte {
+	var w W
+	w.PPtr(t.GameObject).F32(0).F32(0).F32(0).F32(1).F32(0).F32(0).F32(0).F32(1).F32(1).F32(1)
+	w.I32(int32(len(t.Children)))
+	for _, c := range t.Children {
+		w.PPtr(c)
+	}
+	w.PPtr(t.Father)
+	if t.Rect {
+		for range 10 { // anchors, position, size and pivot
+			w.F32(0.5)
+		}
+	}
+	return w.Out()
+}

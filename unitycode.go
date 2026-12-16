@@ -15,22 +15,7 @@ import (
 // A Fungus game in a Unity build does some of what its story needs in
 // its own commands' C# code: unityRules is what story.ParseFungus is told
 // of them, each found by the shape of the code that holds it, never by a
-// name of the game's, as appcode.go does for an app's code. The one
-// exception is unitySpeakers.
-
-// unitySpeakers are Say commands of games' own that say whose lines they
-// are only by their class, by full class name: their tag and the name
-// StorySpeakers gives it, an empty tag for the plain lines of the one the
-// reader talks with. A game with one of them has stock Say as the
-// reader's own lines.
-var unitySpeakers = map[string]story.FungusSpeaker{
-	"Fungus.SheSays": {},
-	"Fungus.IThink":  {Tag: "thought", Name: "Thought"},
-}
-
-// unityPlayer is the tag of the reader's own lines in a game whose
-// speakers unitySpeakers gives.
-const unityPlayer = "me"
+// name of the game's, as appcode.go does for an app's code.
 
 // The engine's and runtime's types and members the rules look for.
 const (
@@ -142,10 +127,20 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 	} else if len(after) > 1 {
 		notes = append(notes, fmt.Sprintf("derived picture chains: none, as the code sends %d chains a picture could start", len(after)))
 	}
-	o.Speakers = speakersOf(says, o.Pictures)
-	if o.Speakers != nil {
-		o.Player = unityPlayer
-		notes = append(notes, "derived speakers: the game's own Say commands, by class: the reader's own lines, the other's, and thoughts")
+	o.Runs = runsOf(d, used)
+	if len(o.Runs) > 0 {
+		n["run"] = len(o.Runs)
+	}
+	o.Dialogs = dialogsOf(d, g, used, says)
+	if len(o.Dialogs) > 0 {
+		named := 0
+		for _, dl := range o.Dialogs {
+			if dl.Named {
+				named++
+			}
+		}
+		notes = append(notes, fmt.Sprintf("derived speakers' dialogs: %d of %d Say commands, by their code, %d showing a name",
+			len(o.Dialogs), len(says), named))
 	}
 	var found []string
 	for _, k := range []struct{ key, one, many string }{
@@ -157,6 +152,7 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 		{"taken", "picture whose taking sends a chain's next message", "pictures whose taking sends a chain's next message"},
 		{"saves", "number saved as a taken picture's chain goes on", "numbers saved as a taken picture's chain goes on"},
 		{"achievement", "achievement command, each id an ending", "achievement commands, each id an ending"},
+		{"run", "method that starts a block, played as a Call where InvokeMethod calls it", "methods that start a block, played as a Call where InvokeMethod calls them"},
 	} {
 		switch n[k.key] {
 		case 0:
@@ -200,27 +196,178 @@ func commandType(d *clr.Domain, cm *fungus.Cmd) *clr.Type {
 	return nil
 }
 
-// speakersOf is the speakers of a game with one of unitySpeakers' Say
-// commands, says: stock Say and each picture that is the reader's (one
-// with no flag, as a picture the reader sends has) the reader's, the
-// rest as unitySpeakers has them, else plain; nil for any other game.
-func speakersOf(says map[string]bool, pics map[string]story.FungusPicture) map[string]story.FungusSpeaker {
-	var out map[string]story.FungusSpeaker
-	for name := range says {
-		if sp, ok := unitySpeakers[name]; ok {
-			out = setIn(out, name, sp)
+// runsOf is the methods of the assemblies of the classes used that
+// start a block of a flowchart, by "Class::Method": each calls
+// ExecuteBlock once, on a flowchart it is given, with a constant or a
+// string it is given, perhaps after StopAllBlocks on the same
+// flowchart. A name two such methods share is left out.
+func runsOf(d *clr.Domain, used map[string]*clr.Type) map[string]story.FungusRun {
+	var out map[string]story.FungusRun
+	shared := map[string]bool{}
+	for _, a := range d.Assemblies() {
+		if !slices.ContainsFunc(slices.Collect(maps.Values(used)), func(t *clr.Type) bool { return t != nil && t.Assembly == a }) {
+			continue
 		}
-	}
-	if out == nil {
-		return nil
-	}
-	out[""] = story.FungusSpeaker{Tag: unityPlayer}
-	for name, p := range pics {
-		if p.Final == "" {
-			out[name] = story.FungusSpeaker{Tag: unityPlayer}
+		for _, t := range a.Types {
+			for _, m := range t.Methods {
+				run, ok := runOf(m)
+				if !ok {
+					continue
+				}
+				ns, name := t.Full()
+				key := fullNameOf(ns, name) + "::" + m.Name
+				if _, dup := out[key]; dup || shared[key] {
+					shared[key] = true
+					delete(out, key)
+					continue
+				}
+				out = setIn(out, key, run)
+			}
 		}
 	}
 	return out
+}
+
+// runOf is what method m does if it starts a block, as runsOf finds it.
+func runOf(m *clr.Method) (story.FungusRun, bool) {
+	run := story.FungusRun{BlockArg: -1}
+	if m.Sig == nil {
+		return run, false
+	}
+	param := func(v ilValue) int { // the parameter v is, or -1
+		if v.kind != ilArg {
+			return -1
+		}
+		i := int(v.n)
+		if !m.Static() {
+			i--
+		}
+		if i < 0 || i >= len(m.Sig.Params) {
+			return -1
+		}
+		return i
+	}
+	var exec *ilEvent
+	evs := methodEvents(m)
+	for i, e := range evs {
+		if e.kind != evExecute {
+			continue
+		}
+		if exec != nil {
+			return run, false
+		}
+		exec = &evs[i]
+		for _, s := range evs[:i] {
+			if s.kind == evStopAll && s.on.kind == ilArg && s.on.n == e.on.n {
+				run.Stops = true
+			}
+		}
+	}
+	if exec == nil {
+		return run, false
+	}
+	ps := m.Sig.Params
+	run.Params = len(ps)
+	run.Flowchart = param(exec.on)
+	if run.Flowchart < 0 || ps[run.Flowchart].Elem != clr.ElemClass || !ps[run.Flowchart].Type.Is("Fungus", "Flowchart") {
+		return run, false
+	}
+	switch exec.arg.kind {
+	case ilString:
+		run.Block = exec.arg.s
+	case ilArg:
+		run.BlockArg = param(exec.arg)
+		if run.BlockArg < 0 || ps[run.BlockArg].Elem != clr.ElemString {
+			return run, false
+		}
+	default:
+		return run, false
+	}
+	return run, run.Block != "" || run.BlockArg >= 0
+}
+
+// dialogsOf is the dialog box each Say command of says, of the classes
+// used, shows its lines in, by speaker key ("" for stock Say), where
+// its own code tells it: the code stores a dialog into its
+// setSayDialog field from a static property or field of a class whose
+// script sits on the dialog box's game object, in one of g's scenes.
+// It shows a name if it does so in any scene.
+func dialogsOf(d *clr.Domain, g *fungus.Game, used map[string]*clr.Type, says map[string]bool) map[string]story.FungusDialog {
+	var out map[string]story.FungusDialog
+	for _, name := range slices.Sorted(maps.Keys(says)) {
+		holder := dialogHolder(d, used[name])
+		if holder == "" {
+			continue
+		}
+		var dl story.FungusDialog
+		found := false
+		for _, s := range g.Scenes {
+			for _, sd := range s.Dialogs {
+				if !slices.Contains(sd.Scripts, holder) {
+					continue
+				}
+				found = true
+				if sd.Named && !dl.Named || sd.Named && dl.Name == "" {
+					dl = story.FungusDialog{Named: true, Name: sd.Name}
+				}
+			}
+		}
+		if !found {
+			continue
+		}
+		key := name
+		if name == fungusSay {
+			key = ""
+		}
+		out = setIn(out, key, dl)
+	}
+	return out
+}
+
+// dialogHolder is the full name of the class whose static property or
+// field Say command t's own OnEnter stores into Say's setSayDialog; ""
+// if its code stores none.
+func dialogHolder(d *clr.Domain, t *clr.Type) string {
+	if t == nil {
+		return ""
+	}
+	m := t.Method("OnEnter")
+	if m == nil || m.Type != t {
+		return ""
+	}
+	ins, err := m.Instructions()
+	if err != nil {
+		return ""
+	}
+	a := t.Assembly
+	for i := 1; i < len(ins); i++ {
+		if ins[i].Op.String() != "stfld" {
+			continue
+		}
+		f, ok := a.Member(ins[i].Token())
+		if !ok || f.Name != "setSayDialog" || f.Owner == nil || f.Owner.Type == nil || !f.Owner.Type.Is("Fungus", "Say") {
+			continue
+		}
+		prev := ins[i-1]
+		src, ok := a.Member(prev.Token())
+		if !ok || src.Owner == nil || src.Owner.Type == nil {
+			continue
+		}
+		switch {
+		case prev.Op == clr.OpCall && src.Method != nil && !src.Method.HasThis && len(src.Method.Params) == 0,
+			prev.Op.String() == "ldsfld" && src.Field != nil:
+			ns, name := src.Owner.Type.Full()
+			return fullNameOf(ns, name)
+		}
+	}
+	return ""
+}
+
+func fullNameOf(ns, name string) string {
+	if ns == "" {
+		return name
+	}
+	return ns + "." + name
 }
 
 // savedFields are the fields of t that Unity saves.
@@ -332,12 +479,15 @@ const (
 	evHasKey                      // PlayerPrefs.HasKey(key)
 	evSend                        // Flowchart.SendFungusMessage or BroadcastFungusMessage(arg)
 	evLoad                        // SceneManager.LoadScene(arg), by name
+	evExecute                     // flowchart.ExecuteBlock(arg)
+	evStopAll                     // flowchart.StopAllBlocks()
 )
 
 type ilEvent struct {
 	kind evKind
 	key  string
 	arg  ilValue
+	on   ilValue // the object a method is called on
 }
 
 // ilValue is what is known of a value on IL's stack.
@@ -358,6 +508,7 @@ const (
 	ilSaved  // PlayerPrefs.GetInt(key) + n
 	ilJoined // s + (PlayerPrefs.GetInt(key) + n)
 	ilField
+	ilArg // the method's argument n, 0 the object it is called on if it has one
 )
 
 // classCode is the events of each method of a class.
@@ -499,6 +650,7 @@ func methodEvents(m *clr.Method) []ilEvent {
 	a := m.Type.Assembly
 	var stack []ilValue
 	locals := map[int64]ilValue{}
+	stored := map[int64]bool{} // the arguments the code sets: no longer what it was given
 	var out []ilEvent
 	pop := func() ilValue {
 		if len(stack) == 0 {
@@ -522,6 +674,11 @@ func methodEvents(m *clr.Method) []ilEvent {
 			push(locals[localIndex(name, in)])
 		case strings.HasPrefix(name, "stloc"):
 			locals[localIndex(name, in)] = pop()
+		case strings.HasPrefix(name, "ldarg") && !strings.HasPrefix(name, "ldarga") && !stored[localIndex(name, in)]:
+			push(ilValue{kind: ilArg, n: localIndex(name, in)})
+		case strings.HasPrefix(name, "starg"):
+			stored[localIndex(name, in)] = true
+			pop()
 		case strings.HasPrefix(name, "ldarg"), strings.HasPrefix(name, "ldloca"), strings.HasPrefix(name, "ldc."),
 			name == "ldnull", name == "ldsfld", name == "ldsflda", name == "ldtoken", name == "ldftn":
 			push(ilValue{})
@@ -538,7 +695,7 @@ func methodEvents(m *clr.Method) []ilEvent {
 			v := pop()
 			push(v)
 			push(v)
-		case name == "pop", name == "stsfld", strings.HasPrefix(name, "brtrue"), strings.HasPrefix(name, "brfalse"), name == "switch", strings.HasPrefix(name, "starg"):
+		case name == "pop", name == "stsfld", strings.HasPrefix(name, "brtrue"), strings.HasPrefix(name, "brfalse"), name == "switch":
 			pop()
 		case name == "stfld":
 			pop()
@@ -577,10 +734,12 @@ func methodEvents(m *clr.Method) []ilEvent {
 			for i := len(args) - 1; i >= 0; i-- {
 				args[i] = pop()
 			}
+			var on ilValue
 			if mem.Method.HasThis && in.Op != clr.OpNewobj {
-				pop()
+				on = pop()
 			}
 			r, ev := callResult(mem, args)
+			ev.on = on
 			if ev.kind != 0 {
 				out = append(out, ev)
 			}
@@ -646,6 +805,10 @@ func callResult(mem *clr.Member, args []ilValue) (ilValue, ilEvent) {
 		}
 	case t.Is("Fungus", "Flowchart") && (mem.Name == "SendFungusMessage" || mem.Name == "BroadcastFungusMessage") && len(args) == 1:
 		return ilValue{}, ilEvent{kind: evSend, arg: args[0]}
+	case t.Is("Fungus", "Flowchart") && mem.Name == "ExecuteBlock" && len(args) == 1 && mem.Method.Params[0].Elem == clr.ElemString:
+		return ilValue{}, ilEvent{kind: evExecute, arg: args[0]}
+	case t.Is("Fungus", "Flowchart") && mem.Name == "StopAllBlocks" && len(args) == 0:
+		return ilValue{}, ilEvent{kind: evStopAll}
 	case t.Is(nsScenes, "SceneManager") && mem.Name == "LoadScene" && len(args) >= 1 && mem.Method.Params[0].Elem == clr.ElemString:
 		return ilValue{}, ilEvent{kind: evLoad, arg: args[0]}
 	}
