@@ -2,6 +2,7 @@ package story
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"math/rand/v2"
 	"regexp"
@@ -63,6 +64,10 @@ type Result struct {
 	// Voices, by their place in Lines: the speaker's id, lowercase. Such a
 	// line is shown without the speaker's name, which a chat adds.
 	Voices map[int]string `json:",omitempty"`
+	// Player are the lines of the story's player speaker (Story's
+	// Player), by their place in Lines: the reader's own, shown without
+	// a speaker's name.
+	Player map[int]bool `json:",omitempty"`
 	// Ticks are the lines of a <<countdown>>, by their place in Lines:
 	// each comes a second after the line before it.
 	Ticks []int `json:",omitempty"`
@@ -488,6 +493,21 @@ func spoken(line, open string) (string, string, string) {
 	return line, who, open
 }
 
+// speakerTags are the tags that mark a line's speaker, by lowercase tag,
+// each with a name: StorySpeakers', and the player speaker's, whose
+// lines are never shown after one.
+func (s *Story) speakerTags() map[string]string {
+	if s.Player == "" || s.Speakers[s.Player] != "" {
+		return s.Speakers
+	}
+	m := maps.Clone(s.Speakers)
+	if m == nil {
+		m = map[string]string{}
+	}
+	m[s.Player] = s.Player
+	return m
+}
+
 // named is line after the name of its speaker who, "**Alice:** line", if
 // speakers names who; else as it is.
 func named(line, who string, speakers map[string]string) string {
@@ -535,7 +555,7 @@ func (s *Story) RenderAfter(p *Passage, v Vars, seen Visits, temp Vars, prev str
 	r, err := s.render(p, v, seen, temp, prev)
 	if err == nil {
 		if _, ok := s.Ending(p.Name); ok { // listed in StoryEndings: its links are not followed
-			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, Voices: r.Voices, Ticks: r.Ticks}
+			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, Voices: r.Voices, Player: r.Player, Ticks: r.Ticks}
 		}
 	}
 	return r, err
@@ -548,6 +568,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) 
 	e := env{vars: v, temp: temp, seen: seen, here: p.Name, prev: prev} // temporary variables start afresh in each passage
 	body := s.expand(p.Body, 0)                                         // with the passages it shows with <<display>>
 	paired := pairedTags(body)
+	tagged := s.speakerTags()
 	stack := []frame{{outer: true, on: true}}
 	silent := 0
 	active := func() bool { return stack[len(stack)-1].on }
@@ -582,7 +603,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) 
 	// its passage's name, "_" as spaces.
 	shown := func(l Link) Link {
 		show := func(t string) string {
-			t = speakerMark.ReplaceAllString(tags(t, paired, s.Speakers), "")
+			t = speakerMark.ReplaceAllString(tags(t, paired, tagged), "")
 			return strings.TrimSpace(strings.ReplaceAll(t, "\n", " ")) // a <br> too
 		}
 		l.Text, l.Reply = entities(show(l.Text)), entities(show(l.Reply))
@@ -633,13 +654,20 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) 
 					marked = len(links)
 				}
 			} else {
-				if voice != "" {
+				switch {
+				case s.Player != "" && who == s.Player && voice == "": // the reader's own line, in no one's name
+					if r.Player == nil {
+						r.Player = map[int]bool{}
+					}
+					r.Player[len(r.Lines)] = true
+					add(entities(t))
+				case voice != "":
 					if r.Voices == nil {
 						r.Voices = map[int]string{}
 					}
 					r.Voices[len(r.Lines)] = voice
 					add(entities(t))
-				} else {
+				default:
 					add(named(entities(t), who, s.Speakers))
 				}
 				r.Speaker = who
@@ -681,7 +709,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) 
 			if !active() || silent > 0 {
 				continue
 			}
-			text = tags(text, paired, s.Speakers)
+			text = tags(text, paired, tagged)
 			text = varInText.ReplaceAllStringFunc(text, func(m string) string {
 				if x, ok := v[m[1:]]; ok {
 					return Format(x)
@@ -971,6 +999,7 @@ func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, at 
 			}
 			*beats = slices.Delete(*beats, k, k+1)
 			r.Pictures = shifted(r.Pictures, k)
+			r.Player = shifted(r.Player, k)
 		}
 	}
 }

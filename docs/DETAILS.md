@@ -116,7 +116,12 @@ reports. Neither prints any of the text.
   again 9 seconds in, as the bot shows it for 10 at most. A line due
   past the posting window shows none: it waits for `/story`. Nor does a
   system line, wholly in square brackets ("[Bob is away]"), which
-  nobody types: it comes 2 seconds after the line before.
+  nobody types: it comes 2 seconds after the line before. A line of the
+  story's player speaker (`player speaker:` in `StorySettings`) is the
+  reader's own: posted as a chosen reply is, "➜ _Hello, Bob._", with no
+  "typing…", 2 seconds after the line before, and the line after it
+  waits only its own pause. One just before a choice is posted on its
+  own, and the choice is asked as one with no line before it.
 - **At a delay:** the story's `StoryBusy` passage is posted as a wait of
   30 seconds or more starts ("[Bob is busy]"), or "[user is away]"
   without one, as in the original app; a shorter wait is silent. The 30

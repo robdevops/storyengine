@@ -112,6 +112,7 @@ const (
 func (s *server) pause(line string) time.Duration {
 	text, pace, _ := lineParts(line)
 	text, _ = lineVoice(text)
+	text, _ = linePlayer(text)
 	d := readStart + time.Duration(readLength(text))*perChar
 	return s.scale(time.Duration(float64(min(d, maxPause)) * pace))
 }
@@ -132,6 +133,10 @@ const tickMark = "\x10"
 // (story.Result's Voices), just before its text, after any other mark.
 const voiceMark = "\x12"
 
+// playerMark starts the text of a line of the story's player speaker
+// (story.Result's Player), the reader's own, after any other mark.
+const playerMark = "\x13"
+
 // beatMark starts a line with a beat (story.Result's Beats), the least
 // time it comes after the line before it, in milliseconds, between two
 // beatMarks, before any other mark.
@@ -140,7 +145,7 @@ const beatMark = "\x11"
 // playLines is r's lines as a play keeps them, each with its pace and
 // picture (lineParts).
 func playLines(r story.Result) []string {
-	if r.Pace == nil && r.Pictures == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil {
+	if r.Pace == nil && r.Pictures == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil {
 		return r.Lines
 	}
 	out := slices.Clone(r.Lines)
@@ -149,6 +154,9 @@ func playLines(r story.Result) []string {
 		tick[i] = true
 	}
 	for i := range out {
+		if r.Player[i] {
+			out[i] = playerMark + out[i]
+		}
 		if id, ok := r.Voices[i]; ok {
 			out[i] = voiceMark + id + voiceMark + out[i]
 		}
@@ -222,6 +230,19 @@ func lineVoice(text string) (string, string) {
 	return text, ""
 }
 
+// linePlayer is a line's text, as lineParts gives it, without its
+// player's mark, and whether it is the reader's own (playerMark).
+func linePlayer(text string) (string, bool) {
+	return strings.CutPrefix(text, playerMark)
+}
+
+// playerLine is whether line, as a play keeps it, is the reader's own.
+func playerLine(line string) bool {
+	text, _, _ := lineParts(line)
+	_, ok := linePlayer(text)
+	return ok
+}
+
 // readLength is line's length for reading: a character each, a Chinese
 // character or Japanese kana three, a Korean syllable two.
 func readLength(line string) int {
@@ -261,8 +282,8 @@ func (s *server) linePause(fast bool, prev, line string) (wait, typing time.Dura
 		wait, typing = s.linePause(fast, prev, line)
 		return max(wait, s.scale(beat)), typing
 	}
-	if _, _, pic := lineParts(line); systemLine(line) || pic == unlockPicture {
-		return s.scale(systemGap), 0 // the app's own, typed by nobody
+	if _, _, pic := lineParts(line); systemLine(line) || pic == unlockPicture || playerLine(line) {
+		return s.scale(systemGap), 0 // the app's own, or the reader's, typed by nobody
 	}
 	if strings.HasPrefix(line, tickMark) { // a countdown's: a second, as the app's counts
 		return s.scale(time.Second), 0
@@ -271,7 +292,7 @@ func (s *server) linePause(fast bool, prev, line string) (wait, typing time.Dura
 		return s.scale(fastLine), s.scale(fastLine)
 	}
 	typing = s.pause(line)
-	if prev == "" {
+	if prev == "" || playerLine(prev) { // the reader's own line needs no reading
 		return typing, typing
 	}
 	return max(typing, s.pause(prev)), typing
@@ -1135,12 +1156,17 @@ func (s *server) tick(chat string) {
 		}
 		p.Lines = p.Lines[1:]
 		if !mapped {
+			text, mine := linePlayer(text)
 			text = s.voicedLocked(chat, p, text)
-			if len(p.Lines) == 0 && len(p.Choices) > 0 && pic == "" { // the question: it carries the choices
+			if len(p.Lines) == 0 && len(p.Choices) > 0 && pic == "" && !mine { // the question: it carries the choices
 				s.offerLocked(chat, p, text)
 				break
 			}
 			op := addon.Op{Op: "post", Chat: chat, Text: styled(text)}
+			if mine && strings.TrimSpace(text) != "" { // the reader's own, as a chosen reply is posted
+				text = "➜ " + asReply(text)
+				op.Text = text
+			}
 			if pic != "" {
 				if img, ok := s.pictureLocked(p.Story, pic); ok {
 					op.Images = []addon.Image{img}

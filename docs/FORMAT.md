@@ -189,6 +189,11 @@ It caught! The lights are coming back on.
     check` reports them.
   - `default speaker: alice` makes a line in no speaker's tag or
     `<<d>>` Alice's, unless it is wholly in square brackets.
+  - `player speaker: me` makes the lines of the speaker `me`, by tag
+    (`<me>…</me>`, named in `StorySpeakers` or not), `<<d me>>` or
+    `default speaker:`, the reader's own: each is posted as a chosen
+    reply is, "➜ _line_", with no name and no "typing…"
+    (docs/DETAILS.md). `_speaker` is `me` after one.
   - `never ask: $age, $email` names variables a `<<textinput>>` never
     asks for, like personal data: such a `<<textinput>>` is left
     out, as if declined.

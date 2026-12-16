@@ -74,6 +74,10 @@ type Story struct {
 	// speaker's tag or <<d>> is that speaker's, unless it is wholly in
 	// square brackets.
 	DefaultSpeaker string
+	// Player is StorySettings' "player speaker: ID": a line of that
+	// speaker's, by tag, <<d>> or default speaker, is the reader's own,
+	// posted as a chosen reply is; "" for none.
+	Player string
 	// NeverAsk is StorySettings' "never ask: $a, $b": the variables a
 	// <<textinput>> is never asked for, like personal data; such a
 	// <<textinput>> is left out, as if declined.
@@ -413,6 +417,8 @@ func ParseLayered(r io.Reader, name string, derived io.Reader, adds ...io.Reader
 				s.Joined = strings.EqualFold(v, "joined")
 			case k == "default speaker":
 				s.DefaultSpeaker = strings.ToLower(v)
+			case k == "player speaker":
+				s.Player = strings.ToLower(v)
 			case k == "never ask":
 				for _, f := range strings.FieldsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",", r) }) {
 					if f = strings.TrimPrefix(f, "$"); f != "" {
