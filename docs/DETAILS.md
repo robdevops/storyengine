@@ -230,6 +230,20 @@ buttons on the message that asks the question.
   story just after its story; stories with no date follow, by id. When
   a story's languages give different dates, the log says so, as
   `storyengine check` of its folder does.
+- **Headings:** where some story has a `category:` (FORMAT.md), the
+  list is grouped under one heading for each, as written: the text list
+  has the heading in bold on a line of its own before its stories, and
+  the list with buttons has, after "📚 Pick a story:", a line for each
+  heading naming its stories' buttons, which follow in the same order,
+  a row of them never holding two headings' stories where they fit in 5
+  rows so. Under a heading the stories are in order of release, as
+  above, an extra story just after its story, whatever its own
+  category; the headings are in order of their oldest story, and
+  "Other", the stories with none or with `category: Other`, comes last.
+  A story's languages are listed under the category most of them have,
+  on a tie the English one's; when they differ, the log says so, as
+  `storyengine check` of its folder does. With no category anywhere, or
+  only `Other`, the list has no headings, as before.
 - **Starting by name:** `/story <name>` takes a story's id, else its
   title in any case and spacing, in quotes or not (`"`, `“ ”`, `„`,
   `« »`, `‘ ’`), else its list name "Title (id)". A language code after

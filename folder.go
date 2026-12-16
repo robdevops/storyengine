@@ -497,6 +497,9 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 	if d := releaseDates(read, slices.Sorted(maps.Keys(read))); len(d) > 1 {
 		fmt.Fprintf(out, "%s: its languages' release dates differ (%s): it is listed by the earliest\n", label, strings.Join(d, ", "))
 	}
+	if h, all := categoryOf(read, slices.Sorted(maps.Keys(read))); len(all) > 1 {
+		fmt.Fprintf(out, "%s: its languages' categories differ (%s): it is listed under %q\n", label, quoteAll(all), h)
+	}
 	return code
 }
 

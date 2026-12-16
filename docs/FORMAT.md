@@ -204,6 +204,22 @@ It caught! The lights are coming back on.
     they differ. A date it can't read leaves the story undated, and
     `storyengine check` reports it. An extra story (`StoryExtras`) has
     its story's date, and is listed just after it whatever its date.
+  - `category: Garden tales` is the heading `/story` lists the story
+    under, as written, never translated: each heading's stories are in
+    order of release, the headings by their oldest story, and a story
+    with none, or `category: Other`, is under "Other", the last. With
+    no category in any story, the list has no headings. Give each
+    language's file the same one: a story in several is listed under
+    the one most of them have, on a tie the English one's, and the
+    bot's log and `storyengine check` of its folder say when they
+    differ. Headings are compared as written, case and all, so
+    `Garden tales` and `Garden Tales` are two (only spaces are made
+    single). An extra story (`StoryExtras`) is listed just after its
+    story, under its heading. A heading is in bold, unless it has a
+    `*`, `_`, `~`, `|` or backquote, which would undo the bold. With
+    buttons, a row holds one heading's stories, where they fit in 5
+    rows, else the rows are packed as without headings; the post's
+    text names each heading's stories.
   - `formerly: mygame_en` names ids the story had before, a comma or
     space between two: when the engine starts, saves kept under one of
     them that no story has now move to this story, as when a game's
@@ -598,7 +614,8 @@ They are a layer between the story and its add-on: an add-on's passage
 replaces one derived, and an add-on's `StorySettings` line one of the
 same setting, so an add-on of `released: 2019` alone keeps the rest; an
 add-on's `StorySpeakers` replaces the `default speaker:` derived too.
-`released:` is never derived: a package holds no date. `storyengine
+`released:` and `category:` are never derived: a package holds no date
+or heading. `storyengine
 check` lists what was derived, and `-v` how, and whether the add-on's
 passage, played in its place, is the same: one that is can go. A story
 in a folder of its own files gets none.
@@ -726,7 +743,7 @@ The entries:
 | `waypoint` | goes on to that waypoint once the waypoint's path is played, as the engine plays it: if anything shown follows it there (a line, a choice, a delay, another `waypoint`, an ending, music…), it is not taken, the last one with nothing shown after it deciding; what only sets variables after it runs first |
 | `delay` | waits that many milliseconds, with the busy line, however short; then a `waypoint` with nothing shown after it is a timed jump, and text goes on after the wait |
 | `if_block`, `else_if_block`, `else_block`, `endif_block` | conditions, which nest |
-| `void` | `gameData.story.v = true`, `false`, a string or a number; `v++`, `v--`, `+=` and the like |
+| `void` | `gameData.story.v = true`, `false`, `null` (not set), a string or a number; `v++`, `v--`, `+=` and the like |
 | `game_over` | an ending, there |
 | `text_input` | asks for a typed answer, kept in its `target`, `gameData.story.v`, then goes on to its `waypoint`: what its `js_unset` shows asks, its last line with the question, the lines before it posted first, and what its `js_set` shows is the reply (`<<textinput>>` above). One that stores personal data is never asked: the story goes on as if declined, and a line that would show the answer is left out. Personal data is a variable `engine.js` reads, as the engine reads what it sends on; with no `engine.js`, every answer is taken as personal. This is a rule of thumb, not the app's own: a name its engine only shows would be declined too, and an address sent without the engine reading it would be asked; an add-on's `never ask` setting can decline more |
 | `countdown` | a countdown of `js` milliseconds (`<<countdown>>` above) |
@@ -737,13 +754,26 @@ The entries:
 | any other type, like layout | left out, and counted by `storyengine check` |
 
 Conditions take `gameData.story.v` (as `$v`), strings, numbers, `true`,
-`false`, `==`, `!=`, `<`, `>`, `<=`, `>=`, `&&`, `||`, `!` and
+`false`, `null`, `==`, `!=`, `<`, `>`, `<=`, `>=`, `&&`, `||`, `!` and
 `engine.visited()`, the waypoint's `visited()`, and
 `engine.visited("Garden")`, that waypoint's (`0` for a name that isn't
 one, which check reports). A comparison standing as a statement, in a
 `void`, changes nothing, as in the app, and is noted. Values may also be
 `engine.either(…)`, the engine's `either(…)`: one of its values, at
-random.
+random, and `gameData.story.v.toLowerCase()` or `.toUpperCase()`, the
+variable's text in lower or upper case. A single `&` between two tests,
+each a comparison or a `!`, is `&&`, as JavaScript's result is true
+where both are. `typeof gameData.story.v == 'undefined'` (or `===`,
+`!=`, `!==`, with either quote) tests whether `v` is set, read as
+`$v is 0`, where the story never gives `v` a value that would read so:
+only strings that are neither blank nor `"0"` (which equals `0` here),
+numbers that aren't 0 and `true`, never `false`, `null`, `""`, a value
+it works out, `v++`, a typed answer (which may be `0`), a write it
+can't read (as one in an `if`), one by an entry other than a `void`, or
+one by `engine.js`; `storyengine check` notes how many variables are
+read so. A
+`text` entry that is only `;`, an empty statement, shows nothing, as in
+the app.
 
 **Speakers.** A `dialog` entry names the speaker of the next `text`
 entry only, all its lines. Every other line is the story's own voice,
@@ -787,9 +817,12 @@ so an add-on's passage of the same name still replaces them:
   `story_…_is_busy_long`, posted at a delay of an hour or more.
 - **`StoryWaiting`:** the text of the one id like
   `story_…_is_waiting_for_you`.
-- **`StoryCheckpoints`:** `dialog_rewind_option_1`,
-  `dialog_rewind_option_2` and so on, from 1 till one is missing, are
-  the labels. Their waypoints come from the one array of waypoint
+- **`StoryCheckpoints`:** where the one array of waypoint names set in
+  a `void` (below) whose every waypoint's name is an id of the file has
+  one, as `"Garden": "Morning"`, those are the labels, as the app looks
+  them up, and `storyengine check` says so. Else
+  `dialog_rewind_option_1`, `dialog_rewind_option_2` and so on, from 1
+  till one is missing, are the labels. Their waypoints come from the one array of waypoint
   names, of the same length as the labels, set in a `void`, as in
   `gameData.story.marks = ["Garden", "Shed"];`: label 1 is the first
   waypoint's, and so on. The passage is written as links,

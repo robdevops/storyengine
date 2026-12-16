@@ -59,6 +59,10 @@ func (c *conv) options(opt WaypointsOptions) {
 		for _, m := range storyVar.FindAllStringSubmatch(string(opt.Engine), -1) {
 			c.engine[m[1]] = true
 		}
+		c.engineSets = map[string]bool{}
+		for _, v := range jsWrites(string(opt.Engine)) {
+			c.engineSets[v] = true
+		}
 	}
 	if opt.Styles != nil {
 		var m map[string]json.RawMessage

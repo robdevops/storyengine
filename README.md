@@ -82,6 +82,10 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
 - **Order:** the list is in order of release, oldest first, where a
   story's `StorySettings` gives its date, `released: 2019-03-07`
   ([docs/FORMAT.md](docs/FORMAT.md)); stories with no date come after.
+  Where stories name a heading, `category: Garden tales`, the list is
+  grouped under them, each in order of release, the headings by their
+  oldest story, and stories with none under "Other", last; with no
+  category anywhere, there are no headings.
 - **Extra stories:** a story can name other stories that start at one
   of its passages, like a bonus episode: each is listed as a story of
   its own, just after it, started afresh, with its own endings found.

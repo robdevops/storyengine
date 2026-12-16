@@ -168,7 +168,11 @@ type conv struct {
 	personal  map[string]bool       // the variables a text_input stores personal data in, never set
 	strs      fromStrings           // what it takes from the strings file
 	used      int                   // the assignments of the checkpoints' array, counted as used
-	wps       map[string][]wpEntry  // the waypoints, by name
+	// setOnly is the story variables the story never gives a value that
+	// reads as not set (setsOnly), whose typeof reads as whether they are
+	// set; unsetRead those read so; engineSets those engine.js writes.
+	setOnly, unsetRead, engineSets map[string]bool
+	wps                            map[string][]wpEntry // the waypoints, by name
 	// engine is the story variables the app's engine.js reads, nil
 	// without one; styles the speaker ids its styles.json has, nil
 	// without one.
@@ -300,8 +304,25 @@ func ParseWaypointsWith(waypoints, categories io.Reader, opt WaypointsOptions, n
 		c.waypoints[c.names[w]] = w
 	}
 	vars := map[string]bool{}
+	c.setOnly, c.unsetRead = map[string]bool{}, map[string]bool{}
+	given := map[string]bool{} // given a value that may read as not set
 	for _, w := range order {
 		for _, e := range wps[w] {
+			switch e.Type {
+			case "void":
+				for v, ok := range setsOnly(e.js()) {
+					given[v] = given[v] || !ok
+				}
+			case "text_input": // an answer may be "0", which reads as 0
+				if v := inputVar(e); v != "" {
+					given[v] = true
+				}
+				fallthrough
+			default: // any other that writes one, which it doesn't run
+				for _, v := range jsWrites(e.js()) {
+					given[v] = true
+				}
+			}
 			if id := c.speaker(e.name()); e.Type == "dialog" && id != "" && !slices.Contains(c.speakers, id) {
 				c.speakers = append(c.speakers, id)
 			}
@@ -315,6 +336,9 @@ func ParseWaypointsWith(waypoints, categories io.Reader, opt WaypointsOptions, n
 				}
 			}
 		}
+	}
+	for v := range vars {
+		c.setOnly[v] = !given[v] && !c.engineSets[v]
 	}
 	for _, b := range addBytes {
 		if sp := AddOnPassage(b, "StorySpeakers"); sp != nil {
@@ -389,6 +413,9 @@ func ParseWaypointsWith(waypoints, categories io.Reader, opt WaypointsOptions, n
 		s.Skipped = append(s.Skipped, fmt.Sprintf("skipped: the strings file, as %v", strErr))
 	}
 	s.Notes = append(counts("left out", c.notes), c.played()...)
+	if len(c.unsetRead) > 0 {
+		s.Notes = append(s.Notes, fmt.Sprintf("read typeof of %d variables as whether they are set, as the story never gives them 0, false, \"\", null or a value it works out", len(c.unsetRead)))
+	}
 	s.Notes = append(s.Notes, strNotes...)
 	s.BusyAlways = true // as its apps post the busy line at every delay
 	return s, nil
@@ -681,6 +708,9 @@ func (c *conv) seq(home string, nodes []wpNode, next string, spk spkSet, b *stri
 		}
 		switch e.Type {
 		case "text":
+			if strings.Trim(e.js(), "; \t\r\n") == "" { // an empty statement: the app shows nothing
+				continue
+			}
 			t := c.text(e.js())
 			if !t.ok {
 				c.skipped["text lines of an expression it can't read"]++
@@ -892,11 +922,14 @@ func (c *conv) ifMacro(home string, i int, cond string, b *strings.Builder) {
 		b.WriteString("<<else>>\n")
 		return
 	}
-	x, ok := c.jsExpr(cond, home)
+	x, read, ok := c.jsExpr(bitAnd(cond), home)
 	if ok {
 		if _, err := ParseCond(x); err != nil {
 			ok = false
 		}
+	}
+	if ok {
+		c.typeofRead(read)
 	}
 	if !ok {
 		c.skipped["conditions it can't read, taken as false"]++
@@ -997,7 +1030,7 @@ func (c *conv) setOf(st, home string) (string, string) {
 	if v := strings.TrimSpace(m[3]); strings.HasPrefix(v, "[") {
 		return "", "array assignments, as arrays aren't supported"
 	}
-	x, ok := c.jsExpr(m[3], home)
+	x, read, ok := c.jsExpr(m[3], home)
 	set := fmt.Sprintf("$%s %s %s", m[1], m[2], x)
 	if ok {
 		if _, err := ParseSet(set); err != nil {
@@ -1007,6 +1040,7 @@ func (c *conv) setOf(st, home string) (string, string) {
 	if !ok {
 		return "", "assignments of an expression it can't read"
 	}
+	c.typeofRead(read)
 	return set, ""
 }
 
@@ -1041,8 +1075,11 @@ var jsOps = []string{"===", "!==", "==", "!=", ">=", "<=", "&&", "||", ">", "<",
 // variables as $name, engine.visited() as visited("home"),
 // engine.visited("W") as visited of waypoint W's passage; false if it
 // has anything else. engine.either(…) is either(…).
-func (c *conv) jsExpr(js, home string) (string, bool) {
-	names := c.names
+// A typeof test against "undefined" reads as whether the variable is
+// set, where setOnly says it can; read lists those variables, noted by
+// the caller with typeofRead once the whole is read.
+func (c *conv) jsExpr(js, home string) (x string, read []string, ok bool) {
+	names, setOnly := c.names, c.setOnly
 	var out []string
 	s := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(js), ";"))
 	for s != "" {
@@ -1053,11 +1090,11 @@ func (c *conv) jsExpr(js, home string) (string, bool) {
 		case c == '"' || c == '\'':
 			v, rest, ok := jsString(s)
 			if !ok {
-				return "", false
+				return "", nil, false
 			}
 			q, ok := quoted(v)
 			if !ok {
-				return "", false
+				return "", nil, false
 			}
 			out, s = append(out, q), rest
 			continue
@@ -1076,12 +1113,23 @@ func (c *conv) jsExpr(js, home string) (string, bool) {
 			word := s[:j]
 			s = s[j:]
 			switch {
-			case word == "true" || word == "false":
+			case word == "true" || word == "false" || word == "null":
 				out = append(out, word)
+			case word == "typeof":
+				m := typeofUnset.FindStringSubmatch(s)
+				if m == nil || !setOnly[m[1]] {
+					return "", nil, false
+				}
+				read = append(read, m[1])
+				op := "=="
+				if strings.HasPrefix(m[2], "!") {
+					op = "!="
+				}
+				out, s = append(out, "$"+m[1], op, "0"), s[len(m[0]):]
 			case word == "engine.visited":
 				r := strings.TrimLeft(s, " \t")
 				if !strings.HasPrefix(r, "(") {
-					return "", false
+					return "", nil, false
 				}
 				r = strings.TrimLeft(r[1:], " \t")
 				target := home
@@ -1092,17 +1140,24 @@ func (c *conv) jsExpr(js, home string) (string, bool) {
 					r = strings.TrimLeft(after, " \t")
 				}
 				if !strings.HasPrefix(r, ")") || strings.ContainsAny(target, `"\`) {
-					return "", false
+					return "", nil, false
 				}
 				out, s = append(out, fmt.Sprintf("visited(%q)", target)), r[1:]
 			case word == "engine.either" && strings.HasPrefix(strings.TrimLeft(s, " \t"), "("):
 				out = append(out, "either")
 			default:
 				m := storyVar.FindStringSubmatch(word)
-				if m == nil || m[0] != word {
-					return "", false
+				if m == nil || !strings.HasPrefix(word, m[0]) {
+					return "", nil, false
 				}
-				out = append(out, "$"+m[1])
+				switch rest := word[len(m[0]):]; {
+				case rest == "":
+					out = append(out, "$"+m[1])
+				case (rest == ".toLowerCase" || rest == ".toUpperCase") && strings.HasPrefix(strings.TrimLeft(s, " \t"), "()"):
+					out, s = append(out, "$"+m[1]+rest+"()"), strings.TrimLeft(s, " \t")[2:]
+				default:
+					return "", nil, false
+				}
 			}
 			continue
 		}
@@ -1114,13 +1169,141 @@ func (c *conv) jsExpr(js, home string) (string, bool) {
 			}
 		}
 		if !found {
-			return "", false
+			return "", nil, false
 		}
 	}
 	if len(out) == 0 {
-		return "", false
+		return "", nil, false
 	}
-	return strings.Join(out, " "), true
+	return strings.Join(out, " "), read, true
+}
+
+// typeofUnset is the rest of a test of whether a story variable is
+// undefined after typeof: its name, and the operator.
+var typeofUnset = regexp.MustCompile(`^\s*gameData\.story\.(\w+)\s*(===?|!==?)\s*(?:"undefined"|'undefined')`)
+
+// setsOnly is, for each story variable void js writes, whether every
+// value it gives it reads as set: a string that is neither blank nor a
+// number that is 0, as "0" equals 0 here, a number that isn't 0, or
+// true, as JavaScript's typeof can then tell whether it was ever given
+// one by the variable's value alone. A variable written any other way,
+// as by a statement it can't run, may be given anything.
+func setsOnly(js string) map[string]bool {
+	out := map[string]bool{}
+	give := func(v string, ok bool) {
+		if _, seen := out[v]; !seen || !ok {
+			out[v] = ok
+		}
+	}
+	for _, st := range splitJS(js) {
+		st = strings.TrimSpace(st)
+		top, ok := "", false // the variable the statement as a whole assigns, and whether it reads as set
+		if m := incDec.FindStringSubmatch(st); m != nil {
+			top = m[2] + m[3]
+		} else if m := assign.FindStringSubmatch(st); m != nil {
+			top = m[1]
+			if v := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(m[3]), ";")); m[2] == "=" {
+				if t, rest, isStr := jsString(v); isStr {
+					f, err := strconv.ParseFloat(strings.TrimSpace(t), 64)
+					ok = strings.TrimSpace(t) != "" && (err != nil || f != 0) && strings.TrimSpace(rest) == ""
+				} else if f, err := strconv.ParseFloat(v, 64); err == nil {
+					ok = f != 0
+				} else {
+					ok = v == "true"
+				}
+			}
+		}
+		for i, v := range jsWrites(st) {
+			if i == 0 && v == top {
+				give(v, ok)
+				continue
+			}
+			give(v, false)
+		}
+	}
+	return out
+}
+
+// storyWrite is a write of a story variable in JavaScript: an
+// assignment of any kind, ++, -- or delete.
+var storyWrite = regexp.MustCompile(`(?:\+\+|--|\bdelete)\s*gameData\.story\.(\w+)|gameData\.story\.(\w+)\s*(?:\+\+|--|(?:\*\*|<<|>>>?|&&|\|\||\?\?|[-+*/%&|^])?=(?:[^=]|$))`)
+
+// jsWrites is the story variables js writes, in order, as often as it
+// does.
+func jsWrites(js string) []string {
+	var out []string
+	for _, m := range storyWrite.FindAllStringSubmatch(js, -1) {
+		out = append(out, m[1]+m[2])
+	}
+	return out
+}
+
+// bitAnd is condition js with each single & between two tests, a
+// comparison or a negation, which JavaScript reads as a whole number
+// that is true where both are, as &&; js itself if it has another.
+func bitAnd(js string) string {
+	var parts []string // js split at its && and || and & outside strings and brackets
+	var b strings.Builder
+	quote := ""
+	depth, single := 0, false
+	for k := 0; k < len(js); k++ {
+		ch, rest := js[k:k+1], js[k:]
+		switch {
+		case quote != "":
+			if ch == `\` && len(rest) > 1 {
+				b.WriteString(ch)
+				k++
+				ch = js[k : k+1]
+			} else if ch == quote {
+				quote = ""
+			}
+		case ch == `"` || ch == "\x27":
+			quote = ch
+		case ch == "(":
+			depth++
+		case ch == ")":
+			depth--
+		case depth == 0 && (strings.HasPrefix(rest, "&&") || strings.HasPrefix(rest, "||")):
+			parts = append(parts, b.String())
+			b.Reset()
+			b.WriteString("\x00" + rest[:2])
+			k++
+			continue
+		case depth == 0 && ch == "&":
+			parts = append(parts, b.String())
+			b.Reset()
+			b.WriteString("\x00&&")
+			single = true
+			continue
+		case ch == "&" || ch == "|" && !strings.HasPrefix(rest, "||") && !strings.HasSuffix(js[:k], "|"):
+			return js
+		}
+		b.WriteString(ch)
+	}
+	parts = append(parts, b.String())
+	if !single {
+		return js
+	}
+	var out strings.Builder
+	for _, p := range parts {
+		t := strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(p, "\x00&&"), "\x00||"))
+		if !strings.HasPrefix(t, "!") && !jsCompare.MatchString(t) {
+			return js
+		}
+		out.WriteString(strings.ReplaceAll(p, "\x00", " "))
+	}
+	return out.String()
+}
+
+// jsCompare is a comparison of a story variable with a value.
+var jsCompare = regexp.MustCompile(`^gameData\.story\.\w+\s*(?:===?|!==?|[<>]=?)\s*(?:"[^"]*"|\x27[^\x27]*\x27|-?[0-9.]+|true|false)$`)
+
+// typeofRead notes read, the variables whose typeof a condition or an
+// assignment read as whether they are set (jsExpr).
+func (c *conv) typeofRead(read []string) {
+	for _, v := range read {
+		c.unsetRead[v] = true
+	}
 }
 
 // quoted is v as a string in an engine expression, if it can be one.

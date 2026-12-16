@@ -82,6 +82,10 @@ type Story struct {
 	// out, which orders the story list, oldest first; zero if it has
 	// none, or its date can't be read, as BadReleased then says.
 	Released time.Time
+	// Category is StorySettings' "category: HEADING": the heading the
+	// story is listed under, as written, its spaces made single; "" if
+	// it has none.
+	Category string
 	// BadReleased is a "released:" value that isn't a date Released
 	// takes, for Check to report; "" if there is none.
 	BadReleased string
@@ -417,6 +421,8 @@ func ParseLayered(r io.Reader, name string, derived io.Reader, adds ...io.Reader
 				}
 			case k == "busy":
 				s.BusyAlways = strings.EqualFold(strings.Join(strings.Fields(v), " "), "every delay")
+			case k == "category":
+				s.Category = strings.Join(strings.Fields(v), " ")
 			case k == "released":
 				s.Released, s.BadReleased = time.Time{}, ""
 				if t, ok := ParseDate(v); ok {

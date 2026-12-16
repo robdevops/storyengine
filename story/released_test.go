@@ -47,3 +47,17 @@ func TestReleased(t *testing.T) {
 		}
 	}
 }
+
+// TestCategory: StorySettings' "category:" is the heading as written, its
+// spaces made single, the last one kept; an extra story has its story's.
+func TestCategory(t *testing.T) {
+	src := ":: Start\nAlice waves.\n[[Bob]]\n\n:: Bob\nBob waves back.\n\n:: StorySettings\ncategory: Old\nCategory :  Garden   Tales \n\n" +
+		":: StoryExtras\n[[Bob's Day|Bob]]\n"
+	s, err := Parse(strings.NewReader(src), "walk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Category != "Garden Tales" || s.Extra(0).Category != "Garden Tales" {
+		t.Errorf("category %q, the extra story's %q", s.Category, s.Extra(0).Category)
+	}
+}

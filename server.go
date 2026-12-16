@@ -494,6 +494,46 @@ type entry struct {
 	ids   []string // its stories in id order: one, or the variants
 	codes []string // the variants' languages, as ids; nil for one story
 	alone bool     // one story whose title another has, labelled with its id
+	cat   string   // the heading it is listed under; "" for all when no story has a category
+}
+
+// otherHeading is the heading of the stories with no category, always
+// the last; a category written so, case aside, is none.
+const otherHeading = "Other"
+
+// heading is category c as a heading: otherHeading for none.
+func heading(c string) string {
+	if c == "" || strings.EqualFold(c, otherHeading) {
+		return otherHeading
+	}
+	return c
+}
+
+// categoryOf is the heading stories ids, a story's languages, are listed
+// under, the one most of them have, on a tie the English one's, else the
+// first one's, and all of theirs, sorted, each once.
+func categoryOf(stories map[string]*story.Story, ids []string) (string, []string) {
+	n := map[string]int{}
+	var hs []string // the stories' headings, as ids has them
+	best := ""
+	for _, id := range ids {
+		st := stories[id]
+		if st == nil {
+			continue
+		}
+		h := heading(st.Category)
+		n[h]++
+		hs = append(hs, h)
+		if code, _ := langOf(id); best == "" || code == "en" {
+			best = h
+		}
+	}
+	for _, h := range hs {
+		if n[h] > n[best] {
+			best = h
+		}
+	}
+	return best, slices.Sorted(maps.Keys(n))
 }
 
 // entriesLocked is the story list, by each entry's first id. Stories with
@@ -571,15 +611,19 @@ func (s *server) entriesLocked() []entry {
 	return s.byReleaseLocked(out)
 }
 
+// block is a story's entry in the list, with its extra stories', and its
+// release date.
+type block struct {
+	es   []entry
+	date time.Time
+}
+
 // byReleaseLocked is es ordered by release date, oldest first, each
 // story with its extra stories just after it; stories with no date come
 // after those with one, in es's order. An entry's date is its earliest
-// variant's (releasedLocked). s.mu is held.
+// variant's (releasedLocked). Then, if stories have categories, they are
+// grouped under their headings (byCategoryLocked). s.mu is held.
 func (s *server) byReleaseLocked(es []entry) []entry {
-	type block struct {
-		es   []entry
-		date time.Time
-	}
 	var blocks []*block
 	of := map[string]*block{} // by story id, for its extra stories to join
 	var extras []entry
@@ -607,11 +651,34 @@ func (s *server) byReleaseLocked(es []entry) []entry {
 		}
 		return a.date.Compare(b.date)
 	})
+	s.byCategoryLocked(blocks)
 	out := make([]entry, 0, len(es))
 	for _, b := range blocks {
 		out = append(out, b.es...)
 	}
 	return out
+}
+
+// byCategoryLocked groups blocks, each a story and its extra stories in
+// order of release, by their story's heading (categoryOf), each entry's
+// cat set to it: the headings by their first story, otherHeading last,
+// each one's stories in blocks' order. If no story has a category, it
+// leaves them as they are. s.mu is held.
+func (s *server) byCategoryLocked(blocks []*block) {
+	if !slices.ContainsFunc(slices.Collect(maps.Values(s.stories)), func(st *story.Story) bool { return heading(st.Category) != otherHeading }) {
+		return
+	}
+	rank := map[string]int{otherHeading: len(blocks)}
+	for _, b := range blocks {
+		h, _ := categoryOf(s.stories, b.es[0].ids)
+		if _, ok := rank[h]; !ok {
+			rank[h] = len(rank) - 1
+		}
+		for i := range b.es {
+			b.es[i].cat = h
+		}
+	}
+	slices.SortStableFunc(blocks, func(a, b *block) int { return cmp.Compare(rank[a.es[0].cat], rank[b.es[0].cat]) })
 }
 
 // releasedLocked is e's release date: its earliest variant's that has
@@ -635,8 +702,9 @@ func boolInt(b bool) int {
 }
 
 // logReleased logs each entry of the story list whose stories, a
-// story's languages, have release dates that differ: it is listed by
-// the earliest. An extra story, which has its story's dates, isn't
+// story's languages, have release dates that differ, as it is listed by
+// the earliest, or categories that differ, as it is listed under the one
+// most have (categoryOf). An extra story, which has its story's dates, isn't
 // logged again.
 func (s *server) logReleased() {
 	s.mu.Lock()
@@ -648,7 +716,19 @@ func (s *server) logReleased() {
 		if d := releaseDates(s.stories, e.ids); len(d) > 1 {
 			s.log.Printf("story %s: its languages' release dates differ (%s): listed by the earliest", e.ids[0], strings.Join(d, ", "))
 		}
+		if h, all := categoryOf(s.stories, e.ids); len(all) > 1 {
+			s.log.Printf("story %s: its languages' categories differ (%s): listed under %q", e.ids[0], quoteAll(all), h)
+		}
 	}
+}
+
+// quoteAll is ss quoted, a comma between two.
+func quoteAll(ss []string) string {
+	q := make([]string, len(ss))
+	for i, v := range ss {
+		q[i] = strconv.Quote(v)
+	}
+	return strings.Join(q, ", ")
 }
 
 // releaseDates is the release dates of stories ids, as 2006-01-02,
@@ -871,12 +951,12 @@ func (s *server) listResult(c *addon.Context, lead string) addon.Result {
 			n = ch.Lists + 1
 		}
 		rows = listRows(ch, n, es)
-		if len(rows) > 5 && !packRows(&rows) {
+		if len(rows) > 5 && !packList(&rows, es) {
 			rows = nil
 		}
 	}
 	if rows != nil && ch != nil {
-		if id := s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: listText, Buttons: rows, OnPress: pressTool}); id != "" {
+		if id := s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: listTextOf(es), Buttons: rows, OnPress: pressTool}); id != "" {
 			ch.ListPost, ch.Lists = id, ch.Lists+1
 			s.mu.Unlock()
 			s.save()
@@ -891,9 +971,37 @@ func (s *server) listResult(c *addon.Context, lead string) addon.Result {
 	if rows == nil {
 		return addon.Text(lead + s.storyList())
 	}
-	r := addon.Text(lead + listText)
+	r := addon.Text(lead + listTextOf(es))
 	r.Meta = &addon.ResultMeta{Buttons: rows, OnPress: pressTool}
 	return r
+}
+
+// listTextOf is the text of a list post of es's buttons: listText, then,
+// if the stories have categories, a line for each heading, in bold, with
+// the labels of the buttons under it.
+func listTextOf(es []entry) string {
+	var b strings.Builder
+	b.WriteString(listText)
+	for i, e := range es {
+		switch {
+		case e.cat == "":
+			return listText
+		case i == 0 || es[i-1].cat != e.cat:
+			fmt.Fprintf(&b, "\n%s %s", bold(e.cat+":"), e.label)
+		default:
+			fmt.Fprintf(&b, " · %s", e.label)
+		}
+	}
+	return b.String()
+}
+
+// bold is h in bold, or as it is if it has a mark a post reads as
+// markup, which would undo the bold.
+func bold(h string) string {
+	if strings.ContainsAny(h, "*_~`|") {
+		return h
+	}
+	return "**" + h + "**"
 }
 
 // relistLocked sends chat's latest list post its list again, as ch's
@@ -902,11 +1010,41 @@ func (s *server) relistLocked(chat string, ch *chat) {
 	if ch.ListPost == "" {
 		return
 	}
-	rows := listRows(ch, ch.Lists, s.entriesLocked())
-	if len(rows) == 0 || len(rows) > 5 && !packRows(&rows) {
+	es := s.entriesLocked()
+	rows := listRows(ch, ch.Lists, es)
+	if len(rows) == 0 || len(rows) > 5 && !packList(&rows, es) {
 		return
 	}
-	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: ch.ListPost, Text: listText, Buttons: rows})
+	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: ch.ListPost, Text: listTextOf(es), Buttons: rows})
+}
+
+// packList is packRows for the list's rows, one for each entry of es:
+// if the stories have categories, a row holds only entries of one
+// heading, at most per of them and 5 buttons, the fewest per for which
+// they fit in 5 rows, else as packRows has them.
+func packList(rows *[][]addon.Button, es []entry) bool {
+	if len(es) == 0 || es[0].cat == "" {
+		return packRows(rows)
+	}
+	in := *rows
+	for per := 1; per <= 5; per++ {
+		var out [][]addon.Button
+		fits := true
+		for i := 0; i < len(in) && fits; {
+			row := in[i]
+			j := i + 1
+			for ; j < len(in) && j-i < per && es[j].cat == es[i].cat && len(row)+len(in[j]) <= 5; j++ {
+				row = append(slices.Clip(row), in[j]...)
+			}
+			out, i = append(out, row), j
+			fits = len(row) <= 5 && len(out) <= 5
+		}
+		if fits {
+			*rows = out
+			return true
+		}
+	}
+	return packRows(rows)
 }
 
 // packRows puts more than 5 rows into at most 5 rows of at most 5
@@ -933,7 +1071,8 @@ func packRows(rows *[][]addon.Button) bool {
 }
 
 // storyList is /story's answer with no story on: a line for each story,
-// a story in several languages with its codes, and how to start one.
+// a story in several languages with its codes, under its heading, in
+// bold, if the stories have categories, and how to start one.
 func (s *server) storyList() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -943,7 +1082,10 @@ func (s *server) storyList() string {
 	es := s.entriesLocked()
 	var b strings.Builder
 	b.WriteString("📚 Stories:")
-	for _, e := range es {
+	for i, e := range es {
+		if e.cat != "" && (i == 0 || es[i-1].cat != e.cat) {
+			fmt.Fprintf(&b, "\n\n%s", bold(e.cat))
+		}
 		fmt.Fprintf(&b, "\n%s", listName(e))
 		if e.codes != nil {
 			fmt.Fprintf(&b, " (%s)", strings.Join(slices.Sorted(slices.Values(e.codes)), ", "))
