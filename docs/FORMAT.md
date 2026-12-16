@@ -899,7 +899,9 @@ story's service. Then, in chat:
   a rewind, and lasts till the next wait. As it starts, the default
   speaker's own picture is posted, captioned "incoming call", and each
   line of it after 🔊: `🔊 **BO:** _Bob answers._`. The service's lines
-  and the system's are never on a call.
+  and the system's are never on a call. Nobody types on a call: no
+  "typing…" shows before its first line or any line while it lasts,
+  though each waits as long as ever.
 - Outside a call, a speaker's picture is posted, captioned with their
   mark's name or initials, the first time they speak in a playthrough;
   never on a call. A restart, a rewind or a past choice taken again

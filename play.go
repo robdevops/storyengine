@@ -635,6 +635,22 @@ func (s *server) goLocked(c *addon.Context, p *play) {
 	s.armLocked(c.Chat, p)
 }
 
+// onCallLocked is whether p is on a call, or its next line starts one:
+// nobody is typing then, so no "typing…" shows, though each line keeps
+// its wait. s.mu is held.
+func (s *server) onCallLocked(p *play) bool {
+	if p.Call {
+		return true
+	}
+	st := s.stories[p.Story]
+	if st == nil || st.Voices == nil || len(p.Lines) == 0 {
+		return false
+	}
+	text, _, _ := lineParts(p.Lines[0])
+	_, id := lineVoice(text)
+	return id != "" && id != st.Voices.Service
+}
+
 // notBeforeLocked puts p's next line or step off to first, if it is due
 // before then; a line that shows no "typing…" still shows none. s.mu is
 // held.
@@ -1030,7 +1046,7 @@ func (s *server) armLocked(chat string, p *play) {
 	at := due
 	// No typing for a line due past the posting window: it waits for
 	// /story, and the bot would refuse it.
-	if !p.Open && len(p.Lines) > 0 && now.Before(due) && due.Before(p.Active.Add(postWindow)) {
+	if !p.Open && len(p.Lines) > 0 && now.Before(due) && due.Before(p.Active.Add(postWindow)) && !s.onCallLocked(p) {
 		switch {
 		case now.Before(p.Typing): // the line before is still being read
 			at = p.Typing

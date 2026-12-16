@@ -196,3 +196,45 @@ func TestVoicedPlay(t *testing.T) {
 		t.Fatalf("posts:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// TestCallTyping: nobody types on a call: no "typing…" shows before the
+// line that starts one or any line while it lasts, though each keeps its
+// wait; the line before the first call is typed.
+func TestCallTyping(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "calls", callStory)
+	r.restart(nil)
+	r.s.mu.Lock()
+	r.s.stories["calls"].Voices = &story.Voices{Default: "alice", Service: "robot", Call: "call.png",
+		Speakers: map[string]story.Voice{"alice": {Mark: "**Alice:**"}, "bob": {Mark: "**BO:**"}, "robot": {Mark: "🤖"}},
+		Open: func(name string) ([]byte, error) { return []byte("\x89PNG " + name), nil }}
+	r.s.mu.Unlock()
+	r.story("calls", aliceDM, alice, false)
+	typed := -1 // typing ops seen once the first line is posted
+	var gaps []time.Duration
+	last := time.Duration(0)
+	for i := range 20000 {
+		r.clock.advance(100 * time.Millisecond)
+		for _, o := range r.ops() {
+			if o.Op != "post" || o.Text == "" || o.Images != nil || strings.Contains(o.Text, "busy") || strings.HasPrefix(o.Text, "— The End") {
+				continue
+			}
+			now := time.Duration(i+1) * 100 * time.Millisecond
+			if o.Text == "Alice types." {
+				typed = r.typing
+			} else if strings.HasPrefix(o.Text, "🔊") || strings.HasPrefix(o.Text, "🤖") {
+				gaps = append(gaps, now-last)
+			}
+			last = now
+		}
+	}
+	if typed <= 0 {
+		t.Fatalf("no typing before the first line: %d", typed)
+	}
+	if r.typing != typed {
+		t.Errorf("typing on a call: %d after the first line, %d at the end", typed, r.typing)
+	}
+	if len(gaps) < 5 || slices.Contains(gaps, 0) {
+		t.Errorf("call lines' waits %v", gaps)
+	}
+}
