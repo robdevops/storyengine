@@ -56,7 +56,7 @@ func (r *reader) hotspots(s *Scene, objs []*object, byID map[int64]*object,
 			method := str(c, "m_MethodName")
 			mode := num(c, "m_Mode")
 			arg, _ := c.Get("m_Arguments", "m_StringArgument")
-			h := Hotspot{Active: active}
+			h := Hotspot{GameObject: o.mb.GameObject, Active: active}
 			switch {
 			case t.class.is(ClassFlowchart) && mode == modeString &&
 				(method == sendMessage || method == broadcastMessage):

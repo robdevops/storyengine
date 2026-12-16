@@ -1097,6 +1097,48 @@ if there is one. A checkpoint with no label is left out, and check
 says so. An add-on's `StoryCheckpoints`, `StoryBusy`,
 `StoryWaiting` or `StoryAfterEnd` replaces the one made.
 
+## Stories in Unity builds with Fungus
+
+Some games are made in Unity with Fungus, a kit of flowcharts whose
+blocks of commands say lines, offer choices and set variables. The
+engine reads such a game as a story as if written in Twee, so endings,
+rewinds and add-ons work the same.
+
+- **Passages:** each block is a passage, `s1 Garden gate` for block
+  `Garden gate` of the scene with build index 1. `s1` is the scene's
+  start: it sets the scene's variables to their saved values, marks its
+  blocks unplayed, and plays the blocks that start with their
+  flowchart. Each scene's start is a checkpoint, `Part 1`, and `Start`
+  plays the first scene that has a flowchart.
+- **Speakers:** whose a line is follows from the class of the command
+  that says it, a class of the game's own deriving from `Say`. Without
+  word from the game's code, the class with the most lines is plain,
+  stock `Say` is the reader's own (`player speaker: me`), and any other
+  has a tag of its own, named after its class.
+- **Endings:** loading a scene with no flowchart, as the title is,
+  ends the story: at `ending N` for the achievement `N` the game last
+  unlocked, else at `ending`.
+- **Kept:** the saved values a reset of the game's saves keeps, and
+  those saved after one, are `kept:` (Variables, above).
+
+| Fungus | In the story |
+|---|---|
+| `Say` | its lines, one a post: `{wc}`, `{wi}`, `{wp}`, `{c}` and `{x}` start a new one; `{w=2}` is `<<beat 2s>>` before the next, `{i}` to `{/i}` italics, `{b}` to `{/b}` bold, `{$rings}` the variable; other tags are left out; one that extends the line before it joins it |
+| `Menu` | `<<choice [[Open the gate\|s1 Gate]]>>`, offered once the game is idle, hidden once its block has played if Fungus hides it; a block that starts with the reader's own line has it as the choice's reply, said once |
+| `Call` | `<<display "s1 Bell">>`; one that stops its block plays nothing after it; one that starts its block again, or would show blocks too deep, goes on by a link where no choice is offered |
+| `If`, `ElseIf`, `Else`, `End` | `<<if>>`, `<<elseif>>`, `<<else>>`, `<<endif>>` |
+| `SetVariable`, `RandomInteger` | `<<set>>`; a bool is 1 or 0, and a random number never reaches its maximum, as in Unity |
+| `SaveVariable`, `LoadVariable` | `$pp_KEY`, the value saved under `KEY` |
+| `Wait` | `<<beat>>`, if a second or more |
+| a message a block starts on | plays the blocks that start on it |
+| a hotspot (something clicked that sends a message) | its label is a choice offered when no other is, the scene's actions |
+| other commands, like moving, fading and sounds | left out, and counted |
+
+A game's own commands that show a picture, load a scene, reset the
+saves, send a numbered message or unlock an achievement are played as
+its code shows them. `storyengine check` counts what was left out, by
+class, and the Ifs, calls and waits it played another way.
+
 ## Checking a story
 
 ```

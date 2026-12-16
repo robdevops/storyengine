@@ -1,0 +1,508 @@
+package story
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/robdevops/storyengine/internal/fungus"
+	"github.com/robdevops/storyengine/internal/unity"
+	"github.com/robdevops/storyengine/internal/unity/layout"
+)
+
+// The invented game's own classes.
+const (
+	aliceSays  = "Garden.AliceSays"
+	bobThinks  = "Garden.BobThinks"
+	aliceSends = "Garden.AliceSends"
+	goTo       = "Garden.GoTo"
+	forget     = "Garden.Forget"
+	ringAgain  = "Garden.RingAgain"
+	award      = "Garden.Award"
+)
+
+// gardenOptions are the options the caller works out for the invented
+// game: Alice's lines plain, the stock Say Bob's own, Bob's thoughts
+// named.
+func gardenOptions() FungusOptions {
+	chain := FungusChain{Prefix: "note", Key: "notes", Add: 1, AtEnd: true}
+	return FungusOptions{
+		Player: "bob",
+		Speakers: map[string]FungusSpeaker{
+			aliceSays: {}, aliceSends: {}, "": {Tag: "bob"}, bobThinks: {Tag: "thought", Name: "Thought"},
+		},
+		Pictures:     map[string]FungusPicture{aliceSends: {Sprite: "picture", Text: "message", Final: "final"}},
+		SceneLoads:   map[string]string{goTo: "sceneName"},
+		Wipes:        map[string][]string{forget: {"visits"}},
+		Chains:       map[string]FungusChain{aliceSends: chain, ringAgain: {Prefix: "note", Key: "notes"}},
+		Achievements: map[string]string{award: "id"},
+	}
+}
+
+// A builder of hand-made Fungus games.
+type fgame struct{ id int64 }
+
+func (g *fgame) next() int64 { g.id++; return g.id }
+
+func ent(name string, v layout.Value) layout.Entry { return layout.Entry{Name: name, Value: v} }
+
+func vStr(s string) layout.Value  { return layout.Value{Kind: layout.KindString, String: s} }
+func vInt(n int64) layout.Value   { return layout.Value{Kind: layout.KindInt, Int: n} }
+func vBool(b bool) layout.Value   { return layout.Value{Kind: layout.KindBool, Bool: b} }
+func vNum(f float64) layout.Value { return layout.Value{Kind: layout.KindFloat, Float: f} }
+func vRef(id int64) layout.Value {
+	return layout.Value{Kind: layout.KindPPtr, PPtr: unity.PPtr{PathID: id}}
+}
+func vObj(es ...layout.Entry) layout.Value {
+	return layout.Value{Kind: layout.KindStruct, Fields: es}
+}
+
+func (g *fgame) cmd(class string, indent int, es ...layout.Entry) *fungus.Cmd {
+	base := []string{"Fungus.Command"}
+	if class == aliceSays || class == bobThinks {
+		base = []string{"Fungus.Say", "Fungus.Command"}
+	}
+	return &fungus.Cmd{ID: g.next(), Class: class, Base: base, Indent: indent, F: vObj(es...)}
+}
+
+func (g *fgame) say(class string, indent int, text string) *fungus.Cmd {
+	return g.cmd(class, indent, ent("storyText", vStr(text)), ent("extendPrevious", vBool(false)))
+}
+
+func (g *fgame) menu(text string, to *fungus.Block, hide bool) *fungus.Cmd {
+	return g.cmd("Fungus.Menu", 0, ent("text", vStr(text)), ent("targetBlock", vRef(to.ID)), ent("hideIfVisited", vBool(hide)),
+		ent("interactable", vObj(ent("booleanRef", vRef(0)), ent("booleanVal", vBool(true)))),
+		ent("hideThisOption", vObj(ent("booleanRef", vRef(0)), ent("booleanVal", vBool(false)))))
+}
+
+func (g *fgame) call(to *fungus.Block, mode int64, indent int) *fungus.Cmd {
+	return g.cmd("Fungus.Call", indent, ent("targetBlock", vRef(to.ID)), ent("callMode", vInt(mode)), ent("startIndex", vInt(0)))
+}
+
+func (g *fgame) intData(n int64) layout.Value {
+	return vObj(ent("integerRef", vRef(0)), ent("integerVal", vInt(n)))
+}
+
+func (g *fgame) ifInt(class string, indent int, v *fungus.Var, op, n int64) *fungus.Cmd {
+	return g.cmd(class, indent, ent("variable", vRef(v.ID)), ent("compareOperator", vInt(op)), ent("integerData", g.intData(n)))
+}
+
+func (g *fgame) set(indent int, v *fungus.Var, op, n int64) *fungus.Cmd {
+	return g.cmd("Fungus.SetVariable", indent, ent("variable", vRef(v.ID)), ent("setOperator", vInt(op)), ent("integerData", g.intData(n)))
+}
+
+func (g *fgame) wait(d float64) *fungus.Cmd {
+	return g.cmd("Fungus.Wait", 0, ent("_duration", vObj(ent("floatRef", vRef(0)), ent("floatVal", vNum(d)))))
+}
+
+func (g *fgame) block(name string, h fungus.Handler) *fungus.Block {
+	return &fungus.Block{ID: g.next(), Name: name, Handler: h}
+}
+
+func (g *fgame) intVar(key string, n int64) *fungus.Var {
+	return &fungus.Var{ID: g.next(), Key: key, Kind: "Integer", Class: "Fungus.IntegerVariable", Init: n}
+}
+
+func (g *fgame) flowchart(vars []*fungus.Var, blocks ...*fungus.Block) *fungus.Flowchart {
+	for i, b := range blocks {
+		b.Index = i
+	}
+	return &fungus.Flowchart{ID: g.next(), Name: "Flowchart", Enabled: true, Blocks: blocks, Vars: vars}
+}
+
+var (
+	enabled = fungus.Handler{Kind: fungus.HandlerEnabled}
+	none    = fungus.Handler{}
+)
+
+func message(m string) fungus.Handler { return fungus.Handler{Kind: fungus.HandlerMessage, Message: m} }
+
+// gateGame is a title scene with no flowchart, then the garden.
+func gateGame(fcs ...*fungus.Flowchart) *fungus.Game {
+	return &fungus.Game{Scenes: []*fungus.Scene{
+		{Index: 0, Path: "Assets/Gate.unity", File: "level0"},
+		{Index: 1, Path: "Assets/Garden.unity", File: "level1", Flowcharts: fcs},
+	}}
+}
+
+func parseFungus(t *testing.T, g *fungus.Game, o FungusOptions) *Story {
+	t.Helper()
+	s, err := ParseFungus(g, "Alice at the Gate", o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// played is a playthrough of s from Start, picking choices whose text
+// starts with each of picks in turn: its lines, those that are the
+// reader's marked "> ", and the choices offered last.
+type played struct {
+	lines   []string
+	choices []string
+	end     string
+	vars    Vars
+}
+
+func playFungus(t *testing.T, s *Story, v Vars, picks ...string) played {
+	t.Helper()
+	if v == nil {
+		v = Vars{}
+	}
+	seen := Visits{}
+	cur := s.Start
+	var out played
+	for range 200 {
+		p := s.Passages[cur]
+		if p == nil {
+			t.Fatalf("no passage %q", cur)
+		}
+		seen[cur]++
+		r, err := s.Render(p, v, seen)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, l := range r.Lines {
+			if r.Player[i] {
+				l = "> " + l
+			}
+			if r.Beats != nil && r.Beats[i] > 0 {
+				l = "(" + r.Beats[i].String() + ") " + l
+			}
+			out.lines = append(out.lines, l)
+		}
+		switch {
+		case len(r.Choices) > 0:
+			out.choices = nil
+			for _, c := range r.Choices {
+				out.choices = append(out.choices, c.Text)
+			}
+			if len(picks) == 0 {
+				out.vars = v
+				return out
+			}
+			i := slices.IndexFunc(r.Choices, func(c Link) bool { return strings.HasPrefix(c.Text, picks[0]) })
+			if i < 0 {
+				t.Fatalf("no choice %q in %q", picks[0], out.choices)
+			}
+			picks = picks[1:]
+			if r.Choices[i].Reply != "" {
+				out.lines = append(out.lines, "> "+r.Choices[i].Reply)
+			} else {
+				out.lines = append(out.lines, "> "+r.Choices[i].Text)
+			}
+			cur = r.Choices[i].Target
+		case r.Next != "":
+			cur = r.Next
+		default:
+			out.end, out.choices, out.vars = cur, nil, v
+			return out
+		}
+	}
+	t.Fatal("no end")
+	return out
+}
+
+// TestFungusLines: Say lines split at {wc}, a {w} and a Wait as beats,
+// italics and bold, speakers by class, a line that extends the one
+// before it, and text Twee would read as its own shown as written.
+func TestFungusLines(t *testing.T) {
+	g := &fgame{}
+	n := g.intVar("rings", 3)
+	start := g.block("Start", enabled)
+	ext := g.say(aliceSays, 0, "and smiles.")
+	ext.F = withField(ext.F, "storyText", "and smiles.")
+	ext.F.Fields[1].Value.Bool = true
+	start.Commands = []*fungus.Cmd{
+		g.say(aliceSays, 0, "Hello, Bob.{wc}Are you {i}there{/i}?{w=2}"),
+		g.say("Fungus.Say", 0, "Hi, {b}Alice{/b}. The bell rang {$rings} times."),
+		g.wait(3),
+		g.wait(0.5),
+		g.say(bobThinks, 0, "{s=10}She waves"),
+		ext,
+		g.say(aliceSays, 0, ":: [[Gate]] <<set $x to 1>> {unknown}"),
+		g.say(aliceSays, 0, "{wc}"),
+		g.say(aliceSays, 0, "First{wc}{w=0.5}Second\nline"),
+	}
+	s := parseFungus(t, gateGame(g.flowchart([]*fungus.Var{n}, start)), gardenOptions())
+	got := playFungus(t, s, nil)
+	want := []string{
+		"Hello, Bob.",
+		"Are you _there_?",
+		"(2s) > Hi, **Alice**. The bell rang 3 times.",
+		"(3s) **Thought:** She waves and smiles.",
+		":: [[Gate]] <<set $x to 1>> {unknown}",
+		"First",
+		"Second",
+		"line",
+	}
+	if !slices.Equal(got.lines, want) || got.end != "Start" {
+		t.Errorf("lines %q\nwant  %q\nend %q", got.lines, want, got.end)
+	}
+	if !slices.ContainsFunc(s.Notes, func(n string) bool { return strings.Contains(n, "Waits under a second") }) {
+		t.Errorf("notes %q", s.Notes)
+	}
+}
+
+// TestFungusChoices: a Menu's options are offered once the block ends;
+// one hidden once visited stays hidden until the scene starts again; a
+// block that starts with the reader's line has it as the choice's
+// reply, said once; and the hotspots' actions are offered only when no
+// choice is.
+func TestFungusChoices(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	gate := g.block("Gate", none)
+	bell := g.block("Bell", message("bell"))
+	back := g.block("Back", none)
+	start.Commands = []*fungus.Cmd{
+		g.say(aliceSays, 0, "Bob?"),
+		g.menu("Open the gate", gate, true),
+		g.menu("Wait", back, false),
+	}
+	gate.Commands = []*fungus.Cmd{
+		g.say("Fungus.Say", 0, "I open the gate.{wc}It creaks."),
+		g.say(aliceSays, 0, "Thanks!"),
+		g.call(start, callStop, 0),
+	}
+	back.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Still there?")}
+	bell.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Ding."), g.call(start, callWait, 0)}
+	fc := g.flowchart(nil, start, gate, bell, back)
+	gm := gateGame(fc)
+	gm.Scenes[1].Hotspots = []fungus.Hotspot{
+		{Message: "bell", Label: "Ring the bell", Active: true},
+		{Message: "nothing", Label: "Nothing", Active: true},
+	}
+	s := parseFungus(t, gm, gardenOptions())
+	got := playFungus(t, s, nil, "Open")
+	want := []string{"Bob?", "> I open the gate.", "> It creaks.", "Thanks!", "Bob?"}
+	if !slices.Equal(got.lines, want) || !slices.Equal(got.choices, []string{"Wait"}) {
+		t.Errorf("lines %q, choices %q", got.lines, got.choices)
+	}
+	// With no choice left, the actions are offered; the bell's block
+	// plays, then the gate's option is still hidden.
+	got = playFungus(t, s, nil, "Wait")
+	if !slices.Equal(got.choices, []string{"Ring the bell"}) {
+		t.Fatalf("lines %q, choices %q", got.lines, got.choices)
+	}
+	got = playFungus(t, s, nil, "Open", "Wait", "Ring")
+	if want := []string{"Ding.", "Bob?"}; !slices.Equal(got.lines[len(got.lines)-2:], want) || !slices.Equal(got.choices, []string{"Wait"}) {
+		t.Errorf("after the bell: lines %q, choices %q", got.lines, got.choices)
+	}
+	// A new start of the scene shows it again.
+	if !strings.Contains(s.Passages["s1"].Body, "$seen_s1_1 to 0") {
+		t.Errorf("scene start doesn't reset the seen flag:\n%s", s.Passages["s1"].Body)
+	}
+}
+
+// TestFungusFlow: Ifs and their branches, an If left open at the end of
+// its block, an Else with no If, a call that comes back, and one that
+// ends its block on one branch only, so the commands after the If play
+// only on the other.
+func TestFungusFlow(t *testing.T) {
+	g := &fgame{}
+	n := g.intVar("rings", 0)
+	start := g.block("Start", enabled)
+	sub := g.block("Sub", none)
+	far := g.block("Far", none)
+	start.Commands = []*fungus.Cmd{
+		g.set(0, n, setAdd, 2),
+		g.call(sub, callWait, 0),
+		g.ifInt("Fungus.If", 0, n, 3, 1), // rings > 1
+		g.say(aliceSays, 1, "Many rings."),
+		g.call(far, callStop, 1),
+		g.cmd("Fungus.Else", 0),
+		g.say(aliceSays, 1, "Few rings."),
+		g.cmd("Fungus.End", 0),
+		g.say(aliceSays, 0, "After the If."),
+		g.cmd("Fungus.Else", 0),
+		g.ifInt("Fungus.If", 0, n, 0, 5),
+		g.say(aliceSays, 1, "Five."),
+	}
+	sub.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "In the sub.")}
+	far.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Far away.")}
+	s := parseFungus(t, gateGame(g.flowchart([]*fungus.Var{n}, start, sub, far)), gardenOptions())
+	got := playFungus(t, s, nil)
+	if want := []string{"In the sub.", "Many rings.", "Far away."}; !slices.Equal(got.lines, want) {
+		t.Errorf("lines %q, want %q", got.lines, want)
+	}
+	// With fewer rings, the rest of the block plays.
+	start.Commands[0] = g.set(0, n, setSubtract, 2)
+	s = parseFungus(t, gateGame(g.flowchart([]*fungus.Var{n}, start, sub, far)), gardenOptions())
+	got = playFungus(t, s, nil)
+	if want := []string{"In the sub.", "Few rings.", "After the If."}; !slices.Equal(got.lines, want) {
+		t.Errorf("lines %q, want %q", got.lines, want)
+	}
+	if !slices.ContainsFunc(s.Skipped, func(n string) bool { return strings.Contains(n, "1 Else, ElseIf or End commands with no If") }) ||
+		!slices.ContainsFunc(s.Notes, func(n string) bool { return strings.Contains(n, "1 Ifs left open") }) {
+		t.Errorf("skipped %q, notes %q", s.Skipped, s.Notes)
+	}
+}
+
+// TestFungusDeep: a chain of blocks each calling the next, too long to
+// be shown one inside another, goes on by links; a block calling
+// itself goes on by a link too.
+func TestFungusDeep(t *testing.T) {
+	g := &fgame{}
+	var blocks []*fungus.Block
+	for i := range 12 {
+		h := none
+		if i == 0 {
+			h = enabled
+		}
+		blocks = append(blocks, g.block("Step "+string(rune('A'+i)), h))
+	}
+	for i, b := range blocks {
+		b.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Step "+string(rune('A'+i))+".")}
+		if i < len(blocks)-1 {
+			b.Commands = append(b.Commands, g.call(blocks[i+1], callStop, 0))
+		}
+	}
+	rounds := g.intVar("rounds", 0)
+	loop := g.block("Loop", none)
+	blocks[len(blocks)-1].Commands = append(blocks[len(blocks)-1].Commands, g.menu("Again", loop, false))
+	loop.Commands = []*fungus.Cmd{
+		g.say(aliceSays, 0, "Round we go."),
+		g.ifInt("Fungus.If", 0, rounds, 2, 2), // rounds < 2
+		g.set(1, rounds, setAdd, 1),
+		g.call(loop, callStop, 1),
+		g.cmd("Fungus.End", 0),
+	}
+	s := parseFungus(t, gateGame(g.flowchart([]*fungus.Var{rounds}, append(blocks, loop)...)), gardenOptions())
+	got := playFungus(t, s, nil)
+	if len(got.lines) != 12 || got.lines[11] != "Step L." || !slices.Equal(got.choices, []string{"Again"}) {
+		t.Errorf("lines %q, choices %q", got.lines, got.choices)
+	}
+	for _, sk := range s.Skipped {
+		t.Errorf("skipped %q", sk)
+	}
+	if !strings.Contains(s.Passages["s1 Loop"].Body, "[[s1 Loop]]") {
+		t.Errorf("loop:\n%s", s.Passages["s1 Loop"].Body)
+	}
+	// Played on, it goes round three times.
+	got = playFungus(t, s, nil, "Again")
+	if n := len(got.lines); n != 16 || got.lines[n-1] != "Round we go." || got.lines[n-3] != "Round we go." {
+		t.Errorf("lines %q", got.lines)
+	}
+}
+
+// TestFungusSaved: saved values, a wipe that keeps one key, the keys
+// saved after it kept across playthroughs, a random number in Unity's
+// range, and returns to the title scene as endings by achievement.
+func TestFungusSaved(t *testing.T) {
+	g := &fgame{}
+	visits := g.intVar("visits", 0)
+	roll := g.intVar("roll", 0)
+	start := g.block("Start", enabled)
+	start.Commands = []*fungus.Cmd{
+		g.cmd("Fungus.LoadVariable", 0, ent("key", vStr("visits")), ent("variable", vRef(visits.ID))),
+		g.set(0, visits, setAdd, 1),
+		g.cmd("Fungus.SaveVariable", 0, ent("key", vStr("visits")), ent("variable", vRef(visits.ID))),
+		g.cmd("Fungus.SaveVariable", 0, ent("key", vStr("roses")), ent("variable", vRef(visits.ID))),
+		g.cmd("Fungus.RandomInteger", 0, ent("variable", vRef(roll.ID)), ent("minValue", g.intData(1)), ent("maxValue", g.intData(4))),
+		g.cmd(forget, 0),
+		g.cmd("Fungus.SaveVariable", 0, ent("key", vStr("won")), ent("variable", vRef(visits.ID))),
+		g.ifInt("Fungus.If", 0, visits, 0, 1),
+		g.cmd(award, 1, ent("id", vInt(0))),
+		g.cmd("Fungus.Else", 0),
+		g.cmd(award, 1, ent("id", vInt(1))),
+		g.cmd("Fungus.End", 0),
+		g.say(aliceSays, 0, "Goodbye."),
+		g.cmd(goTo, 0, ent("sceneName", vStr("Gate"))),
+	}
+	s := parseFungus(t, gateGame(g.flowchart([]*fungus.Var{visits, roll}, start)), gardenOptions())
+	body := s.Passages["s1 Start"].Body
+	for _, want := range []string{"random(1, 4 - 1)", "$pp_roses to 0", "$s1_visits to $pp_visits"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %q in\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, "$pp_visits to 0") {
+		t.Errorf("the kept key is wiped:\n%s", body)
+	}
+	if !slices.Equal(s.Kept, []string{"pp_won"}) {
+		t.Errorf("kept %q", s.Kept)
+	}
+	got := playFungus(t, s, nil)
+	if got.end != "ending 0" || !slices.Equal(got.lines, []string{"Goodbye."}) {
+		t.Errorf("end %q, lines %q", got.end, got.lines)
+	}
+	got = playFungus(t, s, Vars{"pp_visits": 1.0})
+	if got.end != "ending 1" {
+		t.Errorf("second time: end %q", got.end)
+	}
+	if ends := s.Endings(); !slices.Equal(ends, []string{"ending 0", "ending 1"}) || strings.Contains(body, "[[ending]]") {
+		t.Errorf("endings %q", ends)
+	}
+	if r, ok := got.vars["s1_roll"].(float64); !ok || r < 1 || r > 3 {
+		t.Errorf("roll %v", got.vars["s1_roll"])
+	}
+}
+
+// TestFungusChain: a picture command's chain sends the next message
+// once its block ends, to the block that sets the number it expects
+// when two start on it; a final one sends none; and a command that sends
+// the message again reaches the one under the saved number.
+func TestFungusChain(t *testing.T) {
+	g := &fgame{}
+	notes := g.intVar("n", 0)
+	start := g.block("Start", enabled)
+	first := g.block("Note 1", message("note1"))
+	stale := g.block("Old note 2", message("note2"))
+	second := g.block("Note 2", message("note2"))
+	again := g.block("Again", message("again"))
+	send := func(text string, final bool) *fungus.Cmd {
+		return g.cmd(aliceSends, 0, ent("picture", vRef(77)), ent("message", vStr(text)), ent("final", vBool(final)))
+	}
+	save := g.cmd("Fungus.SaveVariable", 0, ent("key", vStr("notes")), ent("variable", vRef(notes.ID)))
+	start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "I'll send you notes."), g.set(0, notes, setAssign, 0), save, send("The first.", false),
+		g.say(aliceSays, 0, "Did you get it?")}
+	first.Commands = []*fungus.Cmd{g.set(0, notes, setAssign, 1), save, send("", false)}
+	stale.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Never played.")}
+	second.Commands = []*fungus.Cmd{g.set(0, notes, setAssign, 2), save, send("The last.", true)}
+	again.Commands = []*fungus.Cmd{g.cmd(ringAgain, 0)}
+	gm := gateGame(g.flowchart([]*fungus.Var{notes}, start, first, stale, second, again))
+	gm.Scenes[1].Hotspots = []fungus.Hotspot{{Message: "again", Label: "Read again", Active: true}}
+	o := gardenOptions()
+	o.PictureName = func(s *fungus.Scene, p unity.PPtr) string { return "note.png" }
+	s := parseFungus(t, gm, o)
+	got := playFungus(t, s, nil)
+	// With no package to show them, the pictures are left out.
+	want := []string{"I'll send you notes.", "The first.", "Did you get it?", "The last."}
+	if !slices.Equal(got.lines, want) || !slices.Equal(got.choices, []string{"Read again"}) {
+		t.Errorf("lines %q\nwant  %q\nchoices %q", got.lines, want, got.choices)
+	}
+	got = playFungus(t, s, nil, "Read")
+	if n := len(got.lines); got.lines[n-1] != "The last." {
+		t.Errorf("again: lines %q", got.lines)
+	}
+	if b := s.Passages["s1 Start"].Body; !strings.Contains(b, "<<img note.png>>The first.") {
+		t.Errorf("no picture in\n%s", b)
+	}
+	if b := s.Passages["s1 Note 1"].Body; strings.Contains(b, "Old note") || !strings.Contains(b, `<<display "s1 Note 2">>`) {
+		t.Errorf("the duplicate handler is played:\n%s", b)
+	}
+}
+
+// TestFungusDefaults: with no speakers given, the one with the most
+// lines is plain, stock Say the reader's, and another named after its
+// class.
+func TestFungusDefaults(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	start.Commands = []*fungus.Cmd{
+		g.say(aliceSays, 0, "One."), g.say(aliceSays, 0, "Two."), g.say("Fungus.Say", 0, "Mine."), g.say(bobThinks, 0, "Hmm."),
+	}
+	s := parseFungus(t, gateGame(g.flowchart(nil, start)), FungusOptions{})
+	got := playFungus(t, s, nil)
+	if want := []string{"One.", "Two.", "> Mine.", "**BobThinks:** Hmm."}; !slices.Equal(got.lines, want) {
+		t.Errorf("lines %q, want %q", got.lines, want)
+	}
+}
+
+// TestFungusNoFlowchart: a game with no flowchart is an error.
+func TestFungusNoFlowchart(t *testing.T) {
+	if _, err := ParseFungus(&fungus.Game{Scenes: []*fungus.Scene{{Index: 0}}}, "x", FungusOptions{}); err == nil {
+		t.Error("no error")
+	}
+}

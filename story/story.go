@@ -10,7 +10,8 @@
 // <<else>>…<<endif>>, <<silently>>…<<endsilently>>; <<display>> shows
 // another passage, <<textinput>> asks for a typed answer and <<d id>>
 // names a line's speaker. A passage with no links ends the story. See
-// docs/FORMAT.md.
+// docs/FORMAT.md. Stories in other formats, like a Unity game's
+// Fungus flowcharts (ParseFungus), are read as Twee.
 package story
 
 import (

@@ -77,11 +77,29 @@ type Scene struct {
 	flowcharts map[int64]*Flowchart
 }
 
+// index makes the maps of a scene built by hand, from its flowcharts.
+func (s *Scene) index() {
+	if s.blocks != nil {
+		return
+	}
+	s.blocks, s.vars, s.flowcharts = map[int64]*Block{}, map[int64]*Var{}, map[int64]*Flowchart{}
+	for _, fc := range s.Flowcharts {
+		s.flowcharts[fc.ID] = fc
+		for _, b := range fc.Blocks {
+			s.blocks[b.ID] = b
+		}
+		for _, v := range fc.Vars {
+			s.vars[v.ID] = v
+		}
+	}
+}
+
 // Block is the block a reference in the scene's file names, or nil.
 func (s *Scene) Block(p unity.PPtr) *Block {
 	if p.FileID != 0 {
 		return nil
 	}
+	s.index()
 	return s.blocks[p.PathID]
 }
 
@@ -90,6 +108,7 @@ func (s *Scene) Var(p unity.PPtr) *Var {
 	if p.FileID != 0 {
 		return nil
 	}
+	s.index()
 	return s.vars[p.PathID]
 }
 
@@ -99,6 +118,7 @@ func (s *Scene) Flowchart(p unity.PPtr) *Flowchart {
 	if p.FileID != 0 {
 		return nil
 	}
+	s.index()
 	return s.flowcharts[p.PathID]
 }
 
@@ -162,11 +182,12 @@ type Var struct {
 
 // Hotspot is something in a scene that sends a Fungus message when
 // clicked: the message, a label for it, the flowchart it goes to (nil
-// for every flowchart), and whether its game object and component start
-// active.
+// for every flowchart), its game object, and whether that and its
+// component start active.
 type Hotspot struct {
 	Message, Label string
 	Flowchart      *Flowchart
+	GameObject     unity.PPtr
 	Active         bool
 }
 
