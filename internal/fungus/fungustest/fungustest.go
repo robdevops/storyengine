@@ -1,0 +1,470 @@
+// Package fungustest writes small Fungus games for tests: the .NET
+// assemblies with a cut-down Fungus of the same class shapes, a garden
+// game's own classes, and Unity scenes of flowcharts, blocks, commands,
+// variables and clickable things, as package fungus reads them.
+package fungustest
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/robdevops/storyengine/internal/clr"
+	"github.com/robdevops/storyengine/internal/clr/clrtest"
+	"github.com/robdevops/storyengine/internal/unity/unitytest"
+)
+
+// The assemblies' names.
+const (
+	Corlib = "mscorlib"
+	Core   = "UnityEngine.CoreModule"
+	UI     = "UnityEngine.UI"
+	Game   = "Assembly-CSharp"
+)
+
+const (
+	public    = clr.FieldPublic
+	private   = 0x1
+	enumValue = 0x606
+	ser       = clr.TypeSerializable
+)
+
+func ext(asm, ns, name string) *clrtest.Ext { return &clrtest.Ext{Asm: asm, Namespace: ns, Name: name} }
+func base(t clrtest.T) *clrtest.T           { return clrtest.Ptr(t) }
+
+var (
+	sysObject = ext(Corlib, "System", "Object")
+	sysEnum   = ext(Corlib, "System", "Enum")
+	sysList   = ext(Corlib, "System.Collections.Generic", "List`1")
+	serialize = ext(Core, "UnityEngine", "SerializeField")
+	ueObject  = ext(Core, "UnityEngine", "Object")
+	mono      = clrtest.Class(ext(Core, "UnityEngine", "MonoBehaviour"))
+	event0    = ext(Core, "UnityEngine.Events", "UnityEvent")
+)
+
+// Assemblies are the game's assemblies, by name: the runtime's, the
+// engine's, its UI's and the game's own, which holds Fungus as Fungus
+// games do.
+func Assemblies() map[string][]byte {
+	return map[string][]byte{Corlib: corlib(), Core: core(), UI: ui(), Game: game()}
+}
+
+// Domain is the assemblies, read.
+func Domain() (*clr.Domain, error) {
+	var d clr.Domain
+	as := Assemblies()
+	for _, name := range []string{Corlib, Core, UI, Game} {
+		a, err := clr.Read(as[name])
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		if err := d.Add(a); err != nil {
+			return nil, err
+		}
+	}
+	return &d, nil
+}
+
+func cls(ns, name string, flags uint32, b clrtest.Ref, fs ...*clrtest.Field) *clrtest.Type {
+	return &clrtest.Type{Namespace: ns, Name: name, Flags: flags, Base: base(clrtest.Class(b)), Fields: fs}
+}
+
+func field(name string, t clrtest.T, attrs ...clrtest.Ref) *clrtest.Field {
+	flags := uint16(public)
+	if len(attrs) > 0 {
+		flags = private
+	}
+	return &clrtest.Field{Name: name, Flags: flags, Type: t, Attrs: attrs}
+}
+
+func corlib() []byte {
+	obj := &clrtest.Type{Namespace: "System", Name: "Object"}
+	value := cls("System", "ValueType", clr.TypeAbstract|ser, obj)
+	enum := cls("System", "Enum", clr.TypeAbstract|ser, value)
+	attr := cls("System", "Attribute", clr.TypeAbstract, obj)
+	list := cls("System.Collections.Generic", "List`1", ser, obj)
+	list.Generics = []string{"T"}
+	a := clrtest.Asm{Name: Corlib, Types: []*clrtest.Type{obj, value, enum, attr, list}}
+	return a.Bytes()
+}
+
+func enum(ns, name string) *clrtest.Type {
+	return cls(ns, name, clr.TypeSealed, sysEnum, &clrtest.Field{Name: "value__", Flags: enumValue, Type: clrtest.I4})
+}
+
+// core is the engine's object classes and events, as Unity 2019 has
+// them.
+func core() []byte {
+	obj := cls("UnityEngine", "Object", 0, sysObject)
+	comp := cls("UnityEngine", "Component", 0, obj)
+	behav := cls("UnityEngine", "Behaviour", 0, comp)
+	mb := cls("UnityEngine", "MonoBehaviour", 0, behav)
+	sprite := cls("UnityEngine", "Sprite", 0, obj)
+	attr := cls("UnityEngine", "SerializeField", clr.TypeSealed, ext(Corlib, "System", "Attribute"))
+	mode, state := enum("UnityEngine.Events", "PersistentListenerMode"), enum("UnityEngine.Events", "UnityEventCallState")
+	sf := []clrtest.Ref{serialize}
+	args := cls("UnityEngine.Events", "ArgumentCache", ser, sysObject,
+		field("m_ObjectArgument", clrtest.Class(obj), sf...),
+		field("m_ObjectArgumentAssemblyTypeName", clrtest.String, sf...),
+		field("m_IntArgument", clrtest.I4, sf...),
+		field("m_FloatArgument", clrtest.R4, sf...),
+		field("m_StringArgument", clrtest.String, sf...),
+		field("m_BoolArgument", clrtest.Bool, sf...))
+	call := cls("UnityEngine.Events", "PersistentCall", ser, sysObject,
+		field("m_Target", clrtest.Class(obj), sf...),
+		field("m_MethodName", clrtest.String, sf...),
+		field("m_Mode", clrtest.ValueType(mode), sf...),
+		field("m_Arguments", clrtest.Class(args), sf...),
+		field("m_CallState", clrtest.ValueType(state), sf...))
+	group := cls("UnityEngine.Events", "PersistentCallGroup", ser, sysObject,
+		field("m_Calls", clrtest.Generic(sysList, clrtest.Class(call)), sf...))
+	eventBase := cls("UnityEngine.Events", "UnityEventBase", clr.TypeAbstract|ser, sysObject,
+		field("m_PersistentCalls", clrtest.Class(group), sf...))
+	event := cls("UnityEngine.Events", "UnityEvent", ser, eventBase)
+	a := clrtest.Asm{Name: Core, Types: []*clrtest.Type{obj, comp, behav, mb, sprite, attr, mode, state, args, call, group, eventBase, event}}
+	return a.Bytes()
+}
+
+// ui is the engine's button, whose click is an event.
+func ui() []byte {
+	clicked := cls("UnityEngine.UI", "ButtonClickedEvent", ser, event0)
+	button := &clrtest.Type{Namespace: "UnityEngine.UI", Name: "Button", Base: base(mono),
+		Fields: []*clrtest.Field{field("m_OnClick", clrtest.Class(clicked), serialize)}}
+	clicked.Outer = button
+	clicked.Namespace = ""
+	a := clrtest.Asm{Name: UI, Types: []*clrtest.Type{button, clicked}}
+	return a.Bytes()
+}
+
+// game is the game's own assembly: Fungus, cut down to the fields the
+// tests use, and the garden's classes.
+func game() []byte {
+	var ts []*clrtest.Type
+	typ := func(ns, name string, flags uint32, b clrtest.T, fs ...*clrtest.Field) *clrtest.Type {
+		t := &clrtest.Type{Namespace: ns, Name: name, Flags: flags, Base: base(b), Fields: fs}
+		ts = append(ts, t)
+		return t
+	}
+	fungus := func(name string, flags uint32, b clrtest.T, fs ...*clrtest.Field) *clrtest.Type {
+		return typ("Fungus", name, flags, b, fs...)
+	}
+	sf := []clrtest.Ref{serialize}
+	variable := fungus("Variable", clr.TypeAbstract, mono)
+	scope := fungus("VariableScope", clr.TypeSealed, clrtest.Class(sysEnum), &clrtest.Field{Name: "value__", Flags: enumValue, Type: clrtest.I4})
+	variable.Fields = []*clrtest.Field{field("scope", clrtest.ValueType(scope), sf...), field("key", clrtest.String, sf...)}
+	vbase := fungus("VariableBase`1", clr.TypeAbstract, clrtest.Class(variable), field("value", clrtest.Var(0), sf...))
+	vbase.Generics = []string{"T"}
+	intVar := fungus("IntegerVariable", 0, clrtest.Generic(vbase, clrtest.I4))
+	fungus("BooleanVariable", 0, clrtest.Generic(vbase, clrtest.Bool))
+	fungus("StringVariable", 0, clrtest.Generic(vbase, clrtest.String))
+	intData := fungus("IntegerData", clr.TypeSealed|ser, clrtest.Class(ext(Corlib, "System", "ValueType")),
+		field("integerRef", clrtest.Class(intVar)), field("integerVal", clrtest.I4))
+
+	flowchart := fungus("Flowchart", 0, mono)
+	block := fungus("Block", 0, mono)
+	command := fungus("Command", clr.TypeAbstract, mono, field("itemId", clrtest.I4, sf...), field("indentLevel", clrtest.I4, sf...))
+	handler := fungus("EventHandler", clr.TypeAbstract, mono, field("parentBlock", clrtest.Class(block), sf...))
+	flowchart.Fields = []*clrtest.Field{field("variables", clrtest.Generic(sysList, clrtest.Class(variable)), sf...),
+		field("description", clrtest.String, sf...)}
+	block.Fields = []*clrtest.Field{field("itemId", clrtest.I4, sf...), field("blockName", clrtest.String, sf...),
+		field("eventHandler", clrtest.Class(handler), sf...), field("commandList", clrtest.Generic(sysList, clrtest.Class(command)), sf...)}
+	fungus("FlowchartEnabled", 0, clrtest.Class(handler))
+	fungus("MessageReceived", 0, clrtest.Class(handler), field("message", clrtest.String, sf...))
+	fungus("KeyPressed", 0, clrtest.Class(handler))
+	say := fungus("Say", 0, clrtest.Class(command), field("storyText", clrtest.String, sf...), field("extendPrevious", clrtest.Bool, sf...))
+	fungus("Menu", 0, clrtest.Class(command), field("text", clrtest.String, sf...),
+		field("targetBlock", clrtest.Class(block), sf...), field("hideIfVisited", clrtest.Bool, sf...))
+	fungus("If", 0, clrtest.Class(command), field("compareOperator", clrtest.I4, sf...),
+		field("variable", clrtest.Class(variable), sf...), field("integerData", clrtest.ValueType(intData), sf...))
+	fungus("End", 0, clrtest.Class(command))
+
+	flowT := clrtest.Class(flowchart)
+	flowchart.Methods = []*clrtest.Method{
+		{Name: "SendFungusMessage", Ret: clrtest.Void, Args: []clrtest.T{clrtest.String}, Params: []string{"message"}, Code: []clrtest.Ins{clrtest.Ret}},
+		{Name: "BroadcastFungusMessage", Flags: clr.MethodStatic, Ret: clrtest.Void, Args: []clrtest.T{clrtest.String}, Params: []string{"message"}, Code: []clrtest.Ins{clrtest.Ret}},
+	}
+	broadcast := clrtest.Call(flowT, "BroadcastFungusMessage", true, clrtest.Void, clrtest.String)
+
+	typ("Garden", "AliceSays", 0, clrtest.Class(say))
+	typ("Garden", "BobThinks", 0, clrtest.Class(say))
+	// A bell passes the message it is given on; Hover only shows it.
+	bell := typ("Garden", "Bell", 0, mono, field("rings", clrtest.I4))
+	bell.Methods = []*clrtest.Method{
+		{Name: "Ring", Ret: clrtest.Void, Args: []clrtest.T{clrtest.String}, Params: []string{"message"},
+			Code: []clrtest.Ins{clrtest.Op(0x03), broadcast, clrtest.Ret}},
+		{Name: "Hover", Ret: clrtest.Void, Args: []clrtest.T{clrtest.String}, Params: []string{"label"},
+			Code: []clrtest.Ins{clrtest.Op(0x03), clrtest.Op(0x26), clrtest.Ret}},
+	}
+	// A knocker sends its own message field; a mute knocker the same,
+	// but by a method of a base class.
+	knocker := typ("Garden", "Knocker", 0, mono, field("note", clrtest.String), field("count", clrtest.I4))
+	knocker.Methods = []*clrtest.Method{
+		{Name: "Knock", Ret: clrtest.Void, Code: []clrtest.Ins{clrtest.Op(0x02),
+			clrtest.Ldfld(clrtest.Class(knocker), "note", clrtest.String), broadcast, clrtest.Ret}},
+		{Name: "Count", Ret: clrtest.Void, Code: []clrtest.Ins{clrtest.Op(0x02),
+			clrtest.Ldfld(clrtest.Class(knocker), "count", clrtest.I4), clrtest.Op(0x26), clrtest.Ret}},
+	}
+	typ("Garden", "BrassKnocker", 0, clrtest.Class(knocker))
+	typ("Garden", "Broken", 0, mono, field("lost", clrtest.Class(ext("Elsewhere", "Garden", "Lost"))))
+	a := clrtest.Asm{Name: Game, Types: ts}
+	return a.Bytes()
+}
+
+// Scene is a scene being written: its game objects and their script
+// objects, given path ids in the order they are added.
+type Scene struct {
+	Path    string
+	objects []gameObject
+	scripts map[string]int64
+	items   []item
+	next    int64
+}
+
+type item struct {
+	id    int64
+	class int32
+	data  []byte
+	obj   int // index in objects of a game object, or -1
+	head  int // a script object's header's length
+}
+
+type gameObject struct {
+	id         int64
+	name       string
+	active     bool
+	components []int64
+}
+
+// Ref is a reference to an object of the scene.
+func Ref(id int64) unitytest.Ref { return unitytest.Ref{Path: id} }
+
+func (s *Scene) id() int64 {
+	s.next++
+	return s.next
+}
+
+// Object adds a game object and is its path id.
+func (s *Scene) Object(name string, active bool) int64 {
+	id := s.id()
+	s.items = append(s.items, item{id: id, class: 1, obj: len(s.objects)})
+	s.objects = append(s.objects, gameObject{id: id, name: name, active: active})
+	return id
+}
+
+// Add adds a script object of class ns.class of the game's assembly to
+// game object obj, with its saved fields body, and is its path id.
+func (s *Scene) Add(obj int64, ns, class string, body []byte) int64 {
+	return s.AddTo(obj, Game, ns, class, true, body)
+}
+
+// AddTo is Add with the class's assembly, and whether the object is
+// enabled.
+func (s *Scene) AddTo(obj int64, asm, ns, class string, enabled bool, body []byte) int64 {
+	if s.scripts == nil {
+		s.scripts = map[string]int64{}
+	}
+	key := asm + "/" + ns + "/" + class
+	script, ok := s.scripts[key]
+	if !ok {
+		script = s.id()
+		s.scripts[key] = script
+		s.items = append(s.items, item{id: script, class: 115, data: unitytest.MonoScript(class, class, ns, asm+".dll"), obj: -1})
+	}
+	id := s.id()
+	var w unitytest.W
+	w.PPtr(Ref(obj)).U8(b2u(enabled)).Align().PPtr(Ref(script)).Str("")
+	head := w.Len()
+	w.Raw(body)
+	s.items = append(s.items, item{id: id, class: 114, data: w.Out(), obj: -1, head: head})
+	for i := range s.objects {
+		if s.objects[i].id == obj {
+			s.objects[i].components = append(s.objects[i].components, id)
+		}
+	}
+	return id
+}
+
+// Replace replaces the saved fields of script object id with body, for
+// objects that refer to each other.
+func (s *Scene) Replace(id int64, body []byte) {
+	for i := range s.items {
+		if it := &s.items[i]; it.id == id && it.class == 114 {
+			it.data = append(it.data[:it.head:it.head], body...)
+		}
+	}
+}
+
+// Raw adds an object of a native class as it is.
+func (s *Scene) Raw(class int32, data []byte) int64 {
+	id := s.id()
+	s.items = append(s.items, item{id: id, class: class, data: data, obj: -1})
+	return id
+}
+
+// Move puts component c of game object obj at index i of its
+// components.
+func (s *Scene) Move(obj, c int64, i int) {
+	for k := range s.objects {
+		o := &s.objects[k]
+		if o.id != obj {
+			continue
+		}
+		if j := slices.Index(o.components, c); j >= 0 {
+			o.components = slices.Insert(slices.Delete(o.components, j, j+1), i, c)
+		}
+	}
+}
+
+func b2u(b bool) uint8 {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// Bytes is the scene's file.
+func (s *Scene) Bytes() []byte {
+	var f unitytest.File
+	for _, it := range s.items {
+		if it.obj < 0 {
+			f.Add(it.id, it.class, it.data)
+			continue
+		}
+		o := s.objects[it.obj]
+		var w unitytest.W
+		w.I32(int32(len(o.components)))
+		for _, c := range o.components {
+			w.PPtr(Ref(c))
+		}
+		w.I32(0).Str(o.name).U16(0).U8(b2u(o.active)).Align()
+		f.Add(it.id, 1, w.Out())
+	}
+	return f.Bytes()
+}
+
+// Build is a build's data folder of scenes, in build order.
+func Build(scenes ...*Scene) unitytest.FS {
+	var gm unitytest.File
+	paths := make([]string, len(scenes))
+	for i, s := range scenes {
+		paths[i] = s.Path
+	}
+	gm.Add(1, 141, unitytest.BuildSettings(paths...))
+	fs := unitytest.FS{"globalgamemanagers": gm.Bytes()}
+	for i, s := range scenes {
+		fs[fmt.Sprintf("level%d", i)] = s.Bytes()
+	}
+	return fs
+}
+
+// The saved fields of the classes, as Unity writes them.
+
+// Flowchart is a flowchart's, with its variables.
+func Flowchart(vars ...int64) []byte {
+	var w unitytest.W
+	refs(&w, vars)
+	return w.Str("").Out()
+}
+
+func refs(w *unitytest.W, ids []int64) {
+	w.I32(int32(len(ids)))
+	for _, id := range ids {
+		w.PPtr(Ref(id))
+	}
+}
+
+// Block is a block's: its name, handler (0 for none) and commands.
+func Block(item int32, name string, handler int64, cmds ...int64) []byte {
+	var w unitytest.W
+	w.I32(item).Str(name).PPtr(Ref(handler))
+	refs(&w, cmds)
+	return w.Out()
+}
+
+// Command is the fields every command has.
+func Command(item, indent int32) []byte {
+	var w unitytest.W
+	return w.I32(item).I32(indent).Out()
+}
+
+// Say is a Say's, or a class derived from it.
+func Say(item, indent int32, text string, extend bool) []byte {
+	var w unitytest.W
+	return w.Raw(Command(item, indent)).Str(text).U8(b2u(extend)).Out()
+}
+
+// Menu is a Menu's.
+func Menu(item, indent int32, text string, target int64, hide bool) []byte {
+	var w unitytest.W
+	return w.Raw(Command(item, indent)).Str(text).PPtr(Ref(target)).U8(b2u(hide)).Out()
+}
+
+// If is an If's, comparing variable v with n.
+func If(item, indent, op int32, v int64, n int32) []byte {
+	var w unitytest.W
+	return w.Raw(Command(item, indent)).I32(op).PPtr(Ref(v)).PPtr(unitytest.Ref{}).I32(n).Out()
+}
+
+// Handler is the fields every handler has.
+func Handler(block int64) []byte {
+	var w unitytest.W
+	return w.PPtr(Ref(block)).Out()
+}
+
+// Message is a MessageReceived's.
+func Message(block int64, message string) []byte {
+	var w unitytest.W
+	return w.Raw(Handler(block)).Str(message).Out()
+}
+
+// IntVar is an IntegerVariable's.
+func IntVar(scope int32, key string, v int32) []byte {
+	var w unitytest.W
+	return w.I32(scope).Str(key).I32(v).Out()
+}
+
+// BoolVar is a BooleanVariable's.
+func BoolVar(scope int32, key string, v bool) []byte {
+	var w unitytest.W
+	return w.I32(scope).Str(key).U8(b2u(v)).Out()
+}
+
+// StringVar is a StringVariable's.
+func StringVar(scope int32, key, v string) []byte {
+	var w unitytest.W
+	return w.I32(scope).Str(key).Str(v).Out()
+}
+
+// Call is a persistent call of an event: to method of object target,
+// with mode (1 for none, 5 for a string) and string argument, on (2)
+// or off (0).
+type Call struct {
+	Target int64
+	Method string
+	Mode   int32
+	Arg    string
+	State  int32
+}
+
+// Event is an event's, of calls.
+func Event(calls ...Call) []byte {
+	var w unitytest.W
+	w.I32(int32(len(calls)))
+	for _, c := range calls {
+		w.PPtr(Ref(c.Target)).Str(c.Method).I32(c.Mode)
+		w.PPtr(unitytest.Ref{}).Str("").I32(0).F32(0).Str(c.Arg).U8(0).Align()
+		w.I32(c.State)
+	}
+	return w.Out()
+}
+
+// Bell is a garden bell's: how often it rang.
+func Bell(rings int32) []byte {
+	var w unitytest.W
+	return w.I32(rings).Out()
+}
+
+// Knocker is a garden knocker's: its note and count.
+func Knocker(note string, count int32) []byte {
+	var w unitytest.W
+	return w.Str(note).I32(count).Out()
+}

@@ -1,0 +1,308 @@
+package fungus_test
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/robdevops/storyengine/internal/clr"
+	"github.com/robdevops/storyengine/internal/fungus"
+	"github.com/robdevops/storyengine/internal/fungus/fungustest"
+	"github.com/robdevops/storyengine/internal/unity"
+	"github.com/robdevops/storyengine/internal/unity/layout"
+	"github.com/robdevops/storyengine/internal/unity/unitytest"
+)
+
+func domain(t testing.TB) *clr.Domain {
+	t.Helper()
+	d, err := fungustest.Domain()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func read(t testing.TB, code bool, scenes ...*fungustest.Scene) *fungus.Game {
+	t.Helper()
+	b, err := unity.OpenBuild(fungustest.Build(scenes...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := domain(t)
+	var c *clr.Domain
+	if code {
+		c = d
+	}
+	g, err := fungus.Read(b, layout.CLR(d), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g
+}
+
+// gate is a scene with no flowchart, as a title scene is.
+func gate() *fungustest.Scene {
+	s := &fungustest.Scene{Path: "Assets/Gate.unity"}
+	s.Object("Title", true)
+	return s
+}
+
+// garden is the scene of the garden: a flowchart whose blocks start on
+// the flowchart starting, on a message and on nothing, with lines,
+// a choice and an If.
+func garden() *fungustest.Scene {
+	s := &fungustest.Scene{Path: "Assets/Garden.unity"}
+	fc := s.Object("Garden", true)
+	// Path ids follow the order things are added; the blocks' order is
+	// the game object's.
+	s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart())
+	start := s.Add(fc, "Fungus", "Block", nil)
+	gateBlock := s.Add(fc, "Fungus", "Block", nil)
+	bell := s.Add(fc, "Fungus", "Block", nil)
+	enabled := s.Add(fc, "Fungus", "FlowchartEnabled", fungustest.Handler(start))
+	message := s.Add(fc, "Fungus", "MessageReceived", fungustest.Message(bell, "bell"))
+	hello := s.Add(fc, "Garden", "AliceSays", fungustest.Say(1, 0, "Hello, Bob.{wc}Are you there?", false))
+	hi := s.Add(fc, "Fungus", "Say", fungustest.Say(2, 0, "Hi, Alice.", false))
+	menu := s.Add(fc, "Fungus", "Menu", fungustest.Menu(3, 0, "Open the gate", gateBlock, true))
+	think := s.Add(fc, "Garden", "BobThinks", fungustest.Say(4, 1, "It creaks.", true))
+	end := s.Add(fc, "Fungus", "End", fungustest.Command(5, 0))
+	s.Replace(start, fungustest.Block(10, "Start", enabled, hello, hi, menu))
+	s.Replace(gateBlock, fungustest.Block(11, "Gate", 0, think, end))
+	s.Replace(bell, fungustest.Block(12, "Bell", message))
+	s.Move(fc, bell, 2) // after the flowchart and Start, before Gate
+	return s
+}
+
+func TestFlowchart(t *testing.T) {
+	g := read(t, true, gate(), garden())
+	if len(g.Scenes) != 2 || len(g.Scenes[0].Flowcharts) != 0 || len(g.Scenes[1].Flowcharts) != 1 {
+		t.Fatalf("%+v", g.Scenes)
+	}
+	s := g.Scenes[1]
+	if s.Index != 1 || s.Path != "Assets/Garden.unity" || s.File != "level1" {
+		t.Errorf("scene %d %q %q", s.Index, s.Path, s.File)
+	}
+	fc := s.Flowcharts[0]
+	if fc.Name != "Garden" || !fc.Enabled || s.Flowchart(unity.PPtr{PathID: fc.ID}) != fc {
+		t.Errorf("flowchart %+v", fc)
+	}
+	var got []string
+	for i, b := range fc.Blocks {
+		if b.Index != i || s.Block(unity.PPtr{PathID: b.ID}) != b {
+			t.Errorf("block %d: index %d", i, b.Index)
+		}
+		line := fmt.Sprintf("%s(%s%s):", b.Name, b.Handler.Kind, b.Handler.Message)
+		for _, c := range b.Commands {
+			line += fmt.Sprintf(" %s/%d", c.Class, c.Indent)
+		}
+		got = append(got, line)
+	}
+	want := []string{
+		"Start(enabled): Garden.AliceSays/0 Fungus.Say/0 Fungus.Menu/0",
+		"Bell(messagebell):",
+		"Gate(): Garden.BobThinks/1 Fungus.End/0",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("blocks:\n got %q\nwant %q", got, want)
+	}
+	alice := fc.Blocks[0].Commands[0]
+	if !alice.Is("Fungus.Say") || !alice.Is(fungus.ClassCommand) || alice.Is("Fungus.Menu") || alice.Asm != fungustest.Game ||
+		!slices.Equal(alice.Base, []string{"Fungus.Say", "Fungus.Command", "UnityEngine.MonoBehaviour",
+			"UnityEngine.Behaviour", "UnityEngine.Component", "UnityEngine.Object", "System.Object"}) {
+		t.Errorf("%s: %q", alice.Class, alice.Base)
+	}
+	if v, _ := alice.F.Field("storyText"); v.String != "Hello, Bob.{wc}Are you there?" {
+		t.Errorf("text %q", v.String)
+	}
+	menu := fc.Blocks[0].Commands[2]
+	if target, _ := menu.F.Field("targetBlock"); s.Block(target.PPtr) != fc.Blocks[2] {
+		t.Errorf("menu target %+v", target)
+	}
+	if s.Block(unity.PPtr{FileID: 1, PathID: fc.Blocks[0].ID}) != nil {
+		t.Error("a block of another file")
+	}
+	if len(g.Orphans) != 0 || len(g.Unread) != 0 {
+		t.Errorf("orphans %v, unread %v", g.Orphans, g.Unread)
+	}
+}
+
+func TestVariables(t *testing.T) {
+	s := &fungustest.Scene{Path: "Assets/Shed.unity"}
+	fc := s.Object("Shed", false)
+	apples := s.Add(fc, "Fungus", "IntegerVariable", fungustest.IntVar(0, "apples", 3))
+	open := s.Add(fc, "Fungus", "BooleanVariable", fungustest.BoolVar(1, "open", true))
+	name := s.Add(fc, "Fungus", "StringVariable", fungustest.StringVar(2, "name", "Bob"))
+	s.Add(fc, "Fungus", "IntegerVariable", fungustest.IntVar(0, "stray", 1)) // in no list
+	s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart(open, apples, name, apples))
+	b := s.Add(fc, "Fungus", "Block", nil)
+	check := s.Add(fc, "Fungus", "If", fungustest.If(1, 0, 2, apples, 5))
+	s.Replace(b, fungustest.Block(1, "Count", 0, check))
+	g := read(t, false, s)
+	f := g.Scenes[0].Flowcharts[0]
+	if f.Enabled {
+		t.Error("an inactive flowchart enabled")
+	}
+	var got []string
+	for _, v := range f.Vars {
+		got = append(got, fmt.Sprintf("%s %s %s %v(%T) %d", v.Key, v.Kind, v.Class, v.Init, v.Init, v.Scope))
+	}
+	want := []string{"open Boolean Fungus.BooleanVariable true(bool) 1", "apples Integer Fungus.IntegerVariable 3(int64) 0",
+		"name String Fungus.StringVariable Bob(string) 2"}
+	if !slices.Equal(got, want) {
+		t.Errorf("vars:\n got %q\nwant %q", got, want)
+	}
+	cmd := f.Blocks[0].Commands[0]
+	if v, _ := cmd.F.Field("variable"); g.Scenes[0].Var(v.PPtr) != f.Vars[1] {
+		t.Errorf("If's variable %+v", v)
+	}
+	if n, _ := cmd.F.Get("integerData", "integerVal"); n.Int != 5 {
+		t.Errorf("If's value %+v", n)
+	}
+	if !maps.Equal(g.Orphans, map[string]int{"Fungus.IntegerVariable": 1}) {
+		t.Errorf("orphans %v", g.Orphans)
+	}
+}
+
+// TestHotspots: clicks that send Fungus messages, straight to a
+// flowchart or through the garden's own methods, and those that don't.
+func TestHotspots(t *testing.T) {
+	s := &fungustest.Scene{Path: "Assets/Porch.unity"}
+	fc := s.Object("Porch", true)
+	flow := s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart())
+	b := s.Add(fc, "Fungus", "Block", nil)
+	s.Replace(b, fungustest.Block(1, "Ring", s.Add(fc, "Fungus", "MessageReceived", fungustest.Message(b, "ring"))))
+	bellObj := s.Object("Bell", true)
+	bell := s.Add(bellObj, "Garden", "Bell", fungustest.Bell(2))
+	knocker := s.Add(s.Object("Knocker", true), "Garden", "Knocker", fungustest.Knocker("knock", 1))
+	brass := s.Add(s.Object("Brass", true), "Garden", "BrassKnocker", fungustest.Knocker("brass knock", 1))
+	button := func(name string, active bool, calls ...fungustest.Call) {
+		s.AddTo(s.Object(name, active), fungustest.UI, "UnityEngine.UI", "Button", true, fungustest.Event(calls...))
+	}
+	const on, str, void = 2, 5, 1
+	button("Door", true, fungustest.Call{Target: flow, Method: "SendFungusMessage", Mode: str, Arg: "door", State: on},
+		fungustest.Call{Target: flow, Method: "SendFungusMessage", Mode: str, Arg: "unheard", State: 0})
+	button("Window", false, fungustest.Call{Target: flow, Method: "BroadcastFungusMessage", Mode: str, Arg: "window", State: on})
+	button("Bell", true, fungustest.Call{Target: bell, Method: "Hover", Mode: str, Arg: "hover", State: on},
+		fungustest.Call{Target: bell, Method: "Ring", Mode: str, Arg: "ring", State: on})
+	button("Knocker", true, fungustest.Call{Target: knocker, Method: "Count", Mode: void, State: on},
+		fungustest.Call{Target: knocker, Method: "Knock", Mode: void, State: on},
+		fungustest.Call{Target: brass, Method: "Knock", Mode: void, State: on})
+	button("Odd", true, fungustest.Call{Target: flow, Method: "Stop", Mode: void, State: on},
+		fungustest.Call{Target: flow, Method: "SendFungusMessage", Mode: str, State: on},
+		fungustest.Call{Target: 0, Method: "Ring", Mode: str, Arg: "nobody", State: on})
+
+	show := func(g *fungus.Game) string {
+		var hs []string
+		for _, h := range g.Scenes[0].Hotspots {
+			to := "all"
+			if h.Flowchart != nil {
+				to = h.Flowchart.Name
+			}
+			hs = append(hs, fmt.Sprintf("%s=%s>%s/%v", h.Message, h.Label, to, h.Active))
+		}
+		return strings.Join(hs, " ")
+	}
+	if got, want := show(read(t, true, s)), "door=door>Porch/true window=window>all/false ring=ring>all/true "+
+		"knock=knock>all/true brass knock=brass knock>all/true"; got != want {
+		t.Errorf("with code:\n got %s\nwant %s", got, want)
+	}
+	if got, want := show(read(t, false, s)), "door=door>Porch/true window=window>all/false"; got != want {
+		t.Errorf("without code:\n got %s\nwant %s", got, want)
+	}
+}
+
+// TestOrphans: commands in no block, a block with no flowchart, a
+// handler no block uses and objects that can't be read are left out
+// and counted.
+func TestOrphans(t *testing.T) {
+	s := &fungustest.Scene{Path: "Assets/Shed.unity"}
+	fc := s.Object("Shed", true)
+	s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart())
+	b := s.Add(fc, "Fungus", "Block", nil)
+	said := s.Add(fc, "Fungus", "Say", fungustest.Say(1, 0, "Bob?", false))
+	s.Add(fc, "Fungus", "Say", fungustest.Say(2, 0, "Alice?", false))
+	s.Add(fc, "Fungus", "Say", []byte{1, 2, 3}) // damaged
+	s.Add(fc, "Fungus", "KeyPressed", fungustest.Handler(b))
+	s.Add(fc, "Garden", "Broken", nil)
+	s.Replace(b, fungustest.Block(1, "Shed", 0, said, said, 999))
+	lone := s.Object("Lone", true)
+	lb := s.Add(lone, "Fungus", "Block", nil)
+	s.Replace(lb, fungustest.Block(2, "Lone", 0))
+	s.Raw(unity.ClassMonoBehaviour, unitytest.MonoBehaviour(unitytest.Ref{Path: lone}, unitytest.Ref{}, "", nil))
+	g := read(t, true, s)
+	f := g.Scenes[0].Flowcharts[0]
+	if len(f.Blocks) != 1 || len(f.Blocks[0].Commands) != 1 {
+		t.Fatalf("%+v", f.Blocks)
+	}
+	if want := map[string]int{"Fungus.Say": 1, "Fungus.KeyPressed": 1, "Fungus.Block": 1}; !maps.Equal(g.Orphans, want) {
+		t.Errorf("orphans %v", g.Orphans)
+	}
+	if want := map[string]int{"Fungus.Say": 1, "Garden.Broken": 1}; !maps.Equal(g.Unread, want) {
+		t.Errorf("unread %v", g.Unread)
+	}
+}
+
+// TestHandlerKinds: a handler of another kind keeps its class.
+func TestHandlerKinds(t *testing.T) {
+	s := &fungustest.Scene{Path: "Assets/Shed.unity"}
+	fc := s.Object("Shed", true)
+	s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart())
+	b := s.Add(fc, "Fungus", "Block", nil)
+	s.Replace(b, fungustest.Block(1, "Key", s.Add(fc, "Fungus", "KeyPressed", fungustest.Handler(b))))
+	g := read(t, false, s)
+	if h := g.Scenes[0].Flowcharts[0].Blocks[0].Handler; h.Kind != "Fungus.KeyPressed" {
+		t.Errorf("%+v", h)
+	}
+}
+
+func TestBounded(t *testing.T) {
+	s := &fungustest.Scene{Path: "Assets/Maze.unity"}
+	fc := s.Object("Maze", true)
+	s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart())
+	body := fungustest.Block(1, "Room", 0)
+	for range fungus.MaxBlocks + 1 {
+		s.Add(fc, "Fungus", "Block", body)
+	}
+	b, err := unity.OpenBuild(fungustest.Build(s))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := domain(t)
+	if _, err := fungus.Read(b, layout.CLR(d), d); !errors.Is(err, fungus.ErrFormat) {
+		t.Errorf("%d blocks: %v", fungus.MaxBlocks+1, err)
+	}
+}
+
+func TestNoScenes(t *testing.T) {
+	b, err := unity.OpenBuild(unitytest.FS{"globalgamemanagers": (&unitytest.File{}).Bytes()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := domain(t)
+	if _, err := fungus.Read(b, layout.CLR(d), d); !errors.Is(err, unity.ErrMissing) {
+		t.Errorf("no build settings: %v", err)
+	}
+	fs := fungustest.Build(gate())
+	delete(fs, "level0")
+	b, _ = unity.OpenBuild(fs)
+	if _, err := fungus.Read(b, layout.CLR(d), d); !errors.Is(err, unity.ErrMissing) {
+		t.Errorf("a missing scene: %v", err)
+	}
+}
+
+func FuzzRead(f *testing.F) {
+	d := domain(f)
+	f.Add(fungustest.Build(gate(), garden())["level1"])
+	f.Fuzz(func(t *testing.T, level []byte) {
+		fs := fungustest.Build(gate())
+		fs["level0"] = level
+		b, err := unity.OpenBuild(fs)
+		if err != nil {
+			return
+		}
+		fungus.Read(b, layout.CLR(d), d)
+	})
+}
