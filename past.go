@@ -169,7 +169,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 		p.Mark = &m
 	}
 	choice := p.Choices[n-1]
-	if err := s.enterLocked(p, choice.Target); err != nil {
+	if err := s.enterLocked(p, choice.Target, ch.mapOfChat(a.Story)); err != nil {
 		s.log.Printf("story %s can't go back to a past choice: %s", a.Story, errKind(err))
 		return "That story has a mistake in it."
 	}
@@ -180,6 +180,9 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	}
 	ch.Run++
 	p.Run = ch.Run
+	if ch.mapOfChat(p.Story) == nil { // another story's
+		ch.Map = nil
+	}
 	ch.Play, ch.Back, ch.Reached, ch.EndPost, ch.EndText, ch.EndButtons = p, nil, nil, "", "", nil
 	ch.After = nil // playing again: no more posts after the last ending, as in the app
 	// The question pressed shows the choice now made.
@@ -192,7 +195,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	// post, which the choice in it still explains.
 	back := "⏪ _Back to here:_ " + chosenLabel(a.Choices, n)
 	s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: back, ReplyTo: a.Post})
-	p.Due = now.Add(s.pauseFirst(p, s.fastLocked(c.Chat, p)))
+	s.dueFirst(p, s.fastLocked(c.Chat, p), now)
 	s.armLocked(c.Chat, p)
 	s.log.Printf("story %s went back to a past choice", a.Story)
 	return ""

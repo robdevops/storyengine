@@ -7,6 +7,7 @@ package arsc
 import (
 	"encoding/binary"
 	"errors"
+	"strings"
 	"unicode/utf16"
 )
 
@@ -25,7 +26,27 @@ const (
 // the files it may be, one for each configuration.
 type Table struct {
 	files map[uint32][]entry
-	types map[uint32]string // each type's name, "drawable", by its package and type id: 0xPPTT0000
+	types map[uint32]string  // each type's name, "drawable", by its package and type id: 0xPPTT0000
+	vals  map[uint32][]value // each resource's simple values, one for each configuration
+	names map[uint32]string  // each resource's name, its key, by its id
+	ids   map[string]uint32  // each resource's id, by its type's name and key, "drawable/alice"
+}
+
+// value is one configuration's simple value of a resource.
+type value struct {
+	v       Value
+	lang    string // its configuration's language, "" for none
+	density int    // dots per inch it is for: 0 for any
+	phone   bool   // its configuration fits a phone in portrait: no qualifier but language, region, density, version and portrait
+}
+
+// Value is a resource's simple value: its type, as a binary XML
+// attribute's (axml.TypeReference…), its data, and its string, for a
+// string or a file's path.
+type Value struct {
+	Type byte
+	Data uint32
+	Str  string
 }
 
 // entry is one configuration's file for a resource.
@@ -106,7 +127,7 @@ func Read(b []byte) (*Table, error) {
 	if u16(b, 0) != tableType || u16(b, 2) < 12 || u32(b, 4) > len(b) {
 		return nil, ErrFormat
 	}
-	t := &Table{files: map[uint32][]entry{}, types: map[uint32]string{}}
+	t := &Table{files: map[uint32][]entry{}, types: map[uint32]string{}, vals: map[uint32][]value{}, names: map[uint32]string{}, ids: map[string]uint32{}}
 	var values []string
 	for o := u16(b, 2); o+8 <= len(b); {
 		size := u32(b, o+4)
@@ -128,9 +149,12 @@ func Read(b []byte) (*Table, error) {
 // pkg reads a package chunk c, its values' strings values.
 func (t *Table) pkg(c []byte, values []string) {
 	id := uint32(u32(c, 8)) & 0xff
-	var typeNames []string
+	var typeNames, keys []string
 	if o := u32(c, 0x10c); o > 0 && o < len(c) && u16(c, o) == stringPool {
 		typeNames = pool(c[o:min(o+u32(c, o+4), len(c))])
+	}
+	if o := u32(c, 0x114); o > 0 && o < len(c) && u16(c, o) == stringPool {
+		keys = pool(c[o:min(o+u32(c, o+4), len(c))])
 	}
 	for o := u16(c, 2); o+8 <= len(c); {
 		size := u32(c, o+4)
@@ -138,7 +162,7 @@ func (t *Table) pkg(c []byte, values []string) {
 			return
 		}
 		if u16(c, o) == typeType {
-			t.typeChunk(id, c[o:o+size], values, typeNames)
+			t.typeChunk(id, c[o:o+size], values, typeNames, keys)
 		}
 		o += size
 	}
@@ -146,7 +170,7 @@ func (t *Table) pkg(c []byte, values []string) {
 
 // typeChunk reads one configuration's entries of a type, chunk c, of
 // package id.
-func (t *Table) typeChunk(id uint32, c []byte, values, typeNames []string) {
+func (t *Table) typeChunk(id uint32, c []byte, values, typeNames, keys []string) {
 	hdr := u16(c, 2)
 	if hdr < 24 || hdr > len(c) {
 		return
@@ -175,6 +199,12 @@ func (t *Table) typeChunk(id uint32, c []byte, values, typeNames []string) {
 			worded = false
 		}
 	}
+	phone := true
+	for k := 4; k < len(cfg); k++ { // any qualifier but language and region, density, version, and portrait (12: 1)
+		if (k < 8 || k > 11) && (k < 14 || k > 15) && (k < 24 || k > 27) && cfg[k] != 0 && !(k == 12 && cfg[k] == 1) {
+			phone = false
+		}
+	}
 	sparse := flags&0x01 != 0
 	for i := range n {
 		var e, off int
@@ -194,18 +224,37 @@ func (t *Table) typeChunk(id uint32, c []byte, values, typeNames []string) {
 			}
 		}
 		at := start + off
-		if at+16 > len(c) || u16(c, at+2)&0x0001 != 0 { // a complex entry: no file
+		if at+16 > len(c) {
+			continue
+		}
+		rid := id<<24 | tid<<16 | uint32(e)
+		if k := u32(c, at+4); k < len(keys) && int(tid)-1 < len(typeNames) && tid > 0 {
+			if _, ok := t.names[rid]; !ok && len(t.names) < maxNames {
+				t.names[rid] = keys[k]
+				t.ids[typeNames[tid-1]+"/"+keys[k]] = rid
+			}
+		}
+		if u16(c, at+2)&0x0001 != 0 { // a complex entry: no file
 			continue
 		}
 		v := at + u16(c, at)
-		if v+8 > len(c) || c[v+3] != 0x03 { // a value that isn't a string
+		if v+8 > len(c) {
+			continue
+		}
+		if len(t.vals[rid]) < maxConfigs {
+			x := Value{Type: c[v+3], Data: uint32(u32(c, v+4))}
+			if x.Type == 0x03 && int(x.Data) < len(values) {
+				x.Str = values[x.Data]
+			}
+			t.vals[rid] = append(t.vals[rid], value{v: x, lang: lang, density: density, phone: phone})
+		}
+		if c[v+3] != 0x03 { // a value that isn't a string
 			continue
 		}
 		s := u32(c, v+4)
 		if s >= len(values) {
 			continue
 		}
-		rid := id<<24 | tid<<16 | uint32(e)
 		t.files[rid] = append(t.files[rid], entry{path: values[s], density: density, plain: plain, lang: lang, worded: worded})
 	}
 }
@@ -267,4 +316,139 @@ func (t *Table) String(id uint32, lang string) (string, bool) {
 		}
 	}
 	return def, found
+}
+
+// maxNames is the most resources a table names, and maxConfigs the most
+// configurations a resource's values are kept for.
+const (
+	maxNames   = 1 << 20
+	maxConfigs = 256
+)
+
+// Name is resource id's type and key, "drawable" and "alice"; "" if the
+// table has none.
+func (t *Table) Name(id uint32) (typ, key string) {
+	if k, ok := t.names[id]; ok {
+		return t.Type(id), k
+	}
+	return "", ""
+}
+
+// ID is the id of the resource of type typ named key, as
+// Resources.getIdentifier gives it; 0 if the table has none.
+func (t *Table) ID(typ, key string) uint32 { return t.ids[typ+"/"+key] }
+
+// Keys is the key of each resource of type typ, in no order.
+func (t *Table) Keys(typ string) []string {
+	var out []string
+	for k := range t.ids {
+		if ty, key, ok := cutType(k); ok && ty == typ {
+			out = append(out, key)
+		}
+	}
+	return out
+}
+
+func cutType(k string) (string, string, bool) {
+	before, after, ok := strings.Cut(k, "/")
+	return before, after, ok
+}
+
+// Merge adds o's resources to t's, as a split APK's table adds to its
+// base's: the configurations of a resource both have are kept, t's first.
+func (t *Table) Merge(o *Table) {
+	if o == nil {
+		return
+	}
+	for id, es := range o.files {
+		t.files[id] = append(t.files[id], es...)
+	}
+	for id, n := range o.types {
+		if _, ok := t.types[id]; !ok {
+			t.types[id] = n
+		}
+	}
+	for id, vs := range o.vals {
+		t.vals[id] = append(t.vals[id], vs...)
+	}
+	for id, k := range o.names {
+		if _, ok := t.names[id]; !ok {
+			t.names[id] = k
+		}
+	}
+	for k, id := range o.ids {
+		if _, ok := t.ids[k]; !ok {
+			t.ids[k] = id
+		}
+	}
+}
+
+// langAlias is the language a story's code may name by another, as the
+// web player has them: cn is Chinese, zh, jp Japanese, ja.
+var langAlias = map[string]string{"cn": "zh", "jp": "ja", "kr": "ko", "tw": "zh", "br": "pt", "nb": "no"}
+
+// SameLang reports whether the language codes a and b name the same
+// language, either perhaps by its alias.
+func SameLang(a, b string) bool {
+	canon := func(s string) string {
+		if c, ok := langAlias[s]; ok {
+			return c
+		}
+		return s
+	}
+	return canon(a) == canon(b)
+}
+
+// Pick is resource id's value as a phone in portrait takes it in
+// language lang: of the configurations that fit such a phone, the
+// language's own, else one in no language; of those, the density nearest
+// xxhdpi from above, else the densest below. It is the value and the
+// density it is for: 160 for any; false if it has none.
+func (t *Table) Pick(id uint32, lang string) (Value, int, bool) {
+	best, bs := -1, 0
+	for i, v := range t.vals[id] {
+		if !v.phone {
+			continue
+		}
+		var s int
+		switch {
+		case v.lang == "":
+		case lang != "" && SameLang(v.lang, lang):
+			s += 1 << 20
+		default:
+			continue
+		}
+		s += densityScore(v.density)
+		if best < 0 || s > bs {
+			best, bs = i, s
+		}
+	}
+	if best < 0 {
+		return Value{}, 0, false
+	}
+	v := t.vals[id][best]
+	return v.v, densityOf(v.density), true
+}
+
+// densityOf is a configuration's density in dots per inch: 160 for
+// any, and a phone's, maxDensity, for one with none (nodpi) or for all
+// (anydpi).
+func densityOf(d int) int {
+	switch {
+	case d == 0:
+		return 160
+	case d >= 0xfffe:
+		return maxDensity
+	}
+	return d
+}
+
+// densityScore ranks a density for a phone of maxDensity: the nearest
+// from above best, else the densest below.
+func densityScore(d int) int {
+	d = densityOf(d)
+	if d >= maxDensity {
+		return 1<<16 - (d - maxDensity)
+	}
+	return d
 }

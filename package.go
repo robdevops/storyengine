@@ -138,6 +138,7 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 			return os.ReadFile(p)
 		}
 		app.list = func(prefix string, limit uint64) [][]byte { return readDirFiles(filepath.Dir(pkg), prefix, limit) }
+		app.files = func() *appFiles { return openAppFiles("", filepath.Dir(pkg)) }
 		var total uint64 // its code, beside assets/, for a Twee story or an engine.js app's only
 		if entries, _ = os.ReadDir(filepath.Dir(pkg)); !hasCode(names) {
 			entries = nil
@@ -164,6 +165,7 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 		names, app.dex, app.id = slices.Sorted(maps.Keys(files)), dexes, id
 		app.open = func(name string, limit uint64) ([]byte, error) { return readAppFile(pkg, name, limit) }
 		app.list = func(prefix string, limit uint64) [][]byte { return readAppFiles(pkg, prefix, limit) }
+		app.files = func() *appFiles { return openAppFiles(pkg, "") }
 	}
 	vs, notes := scanFiles(dir, name, names, byPath, addOn)
 	ref := &pkgRef{} // the English variant, else the first with a language: a no-language one is a story of its own
@@ -434,4 +436,106 @@ func packageVariants(path string) ([]variant, []string) {
 	vs = slices.DeleteFunc(vs, func(v variant) bool { return !strings.HasPrefix(v.file(), in) })
 	notes = slices.DeleteFunc(notes, func(n string) bool { return !strings.HasPrefix(n, path+": ") && !strings.HasPrefix(n, in) })
 	return vs, notes
+}
+
+// appFiles is an app's files, open: those of its APK and, for a zip of
+// split APKs, of each of its other APKs after it (a split's config of a
+// language or a density, whose pictures its resources.arsc names), each
+// read once; or those of an app unpacked in a folder.
+type appFiles struct {
+	dir    string
+	zips   []*zip.Reader
+	closer io.Closer
+}
+
+// openAppFiles opens the files of the app in the package at path, or
+// unpacked in folder dir if dir isn't "".
+func openAppFiles(path, dir string) *appFiles {
+	if dir != "" {
+		return &appFiles{dir: dir}
+	}
+	zr, err := zip.OpenReader(path)
+	if err != nil {
+		return &appFiles{}
+	}
+	a := &appFiles{closer: zr}
+	if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, "assets/") }) {
+		a.zips = []*zip.Reader{&zr.Reader} // an APK itself
+		return a
+	}
+	main := mainAPK(&zr.Reader)
+	apks := []*zip.File{}
+	if main != nil {
+		apks = append(apks, main)
+	}
+	for _, f := range zr.File {
+		if f != main && !strings.Contains(f.Name, "/") && strings.EqualFold(filepath.Ext(f.Name), ".apk") {
+			apks = append(apks, f)
+		}
+	}
+	var total uint64
+	for _, f := range apks {
+		if total += f.UncompressedSize64; total > maxNested {
+			break
+		}
+		b, err := readEntry(f, maxNested)
+		if err != nil {
+			continue
+		}
+		if z, err := zip.NewReader(bytes.NewReader(b), int64(len(b))); err == nil {
+			a.zips = append(a.zips, z)
+		}
+	}
+	return a
+}
+
+// read reads the app's file name, from the first APK that has it: at
+// most limit bytes.
+func (a *appFiles) read(name string, limit uint64) ([]byte, error) {
+	if a.dir != "" {
+		p := filepath.Join(a.dir, filepath.FromSlash(name))
+		if !filepath.IsLocal(filepath.FromSlash(name)) {
+			return nil, fmt.Errorf("%s: not a file of the app", name)
+		}
+		if st, err := os.Stat(p); err != nil || !st.Mode().IsRegular() || uint64(st.Size()) > limit {
+			return nil, fmt.Errorf("%s: no file within the limit", name)
+		}
+		return os.ReadFile(p)
+	}
+	for _, z := range a.zips {
+		for _, f := range z.File {
+			if f.Name == name {
+				return readEntry(f, limit)
+			}
+		}
+	}
+	return nil, fmt.Errorf("no %s in it", name)
+}
+
+// tables is the resources.arsc of each of the app's APKs, its own first.
+func (a *appFiles) tables() [][]byte {
+	if a.dir != "" {
+		if b, err := a.read("resources.arsc", maxTable); err == nil {
+			return [][]byte{b}
+		}
+		return nil
+	}
+	var out [][]byte
+	for _, z := range a.zips {
+		for _, f := range z.File {
+			if f.Name == "resources.arsc" {
+				if b, err := readEntry(f, maxTable); err == nil {
+					out = append(out, b)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// Close closes the package's file.
+func (a *appFiles) Close() {
+	if a.closer != nil {
+		a.closer.Close()
+	}
 }

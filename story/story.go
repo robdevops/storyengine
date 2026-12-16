@@ -128,6 +128,10 @@ type Story struct {
 	// picture beside it, for a chat to show in its own way; nil for none,
 	// when each line shows as the story has it.
 	Voices *Voices
+	// Map is the screen the story's app shows a map on, for the caller's
+	// own use, set by the caller from the game package; nil for none.
+	// Extra keeps it.
+	Map any
 	// cont is a passage split at a pause ([[delay 4m]] with no passage)
 	// to the passage made of what follows it.
 	cont map[string]string

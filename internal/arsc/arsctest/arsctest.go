@@ -9,13 +9,17 @@ import (
 
 // Entry is a resource: its id, 0xPPTTEEEE, its type's name, and, in one
 // configuration, the file it is: for a density, 0 for any, and a
-// language, "" for any.
+// language, "" for any. Name is its name, if it has one; a value of
+// another type than a string is Value's, if it is set, with its Data.
 type Entry struct {
 	ID      uint32
 	Type    string
 	Path    string
 	Density uint16
 	Lang    string
+	Name    string
+	Value   byte
+	Data    uint32
 }
 
 var le = binary.LittleEndian
@@ -49,8 +53,11 @@ func pool(strs []string) []byte {
 
 // Table is a resource table of entries, all of one package, the first's.
 func Table(entries ...Entry) []byte {
-	var paths, types []string
+	var paths, types, names []string
 	for _, e := range entries {
+		if e.Name != "" && !slices.Contains(names, e.Name) {
+			names = append(names, e.Name)
+		}
 		paths = append(paths, e.Path)
 		if t := int(e.ID >> 16 & 0xff); len(types) < t {
 			types = append(types, make([]string, t-len(types))...)
@@ -91,10 +98,15 @@ func Table(entries ...Entry) []byte {
 				le.PutUint32(offs[4*k:], uint32(len(data)))
 				data = le.AppendUint16(data, 8)
 				data = le.AppendUint16(data, 0)
-				data = le.AppendUint32(data, 0)
+				data = le.AppendUint32(data, uint32(max(slices.Index(names, e.Name), 0)))
 				data = le.AppendUint16(data, 8)
-				data = append(data, 0, 0x03)
-				data = le.AppendUint32(data, uint32(i))
+				if e.Value != 0 {
+					data = append(data, 0, e.Value)
+					data = le.AppendUint32(data, e.Data)
+				} else {
+					data = append(data, 0, 0x03)
+					data = le.AppendUint32(data, uint32(i))
+				}
 			}
 		}
 		hdr := []byte{byte(c.typ), 0, 0, 0}
@@ -108,6 +120,6 @@ func Table(entries ...Entry) []byte {
 	le.PutUint32(pkgHdr, entries[0].ID>>24)
 	le.PutUint32(pkgHdr[260:], 288) // the type strings, after the header
 	le.PutUint32(pkgHdr[268:], uint32(288+len(typePool)))
-	pkg := chunk(0x0200, pkgHdr, append(append(typePool, pool(nil)...), body...))
+	pkg := chunk(0x0200, pkgHdr, append(append(typePool, pool(names)...), body...))
 	return chunk(0x0002, le.AppendUint32(nil, 1), append(pool(paths), pkg...))
 }

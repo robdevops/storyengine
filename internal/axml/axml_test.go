@@ -86,3 +86,64 @@ func TestLabel(t *testing.T) {
 		}
 	}
 }
+
+// TestTree: a layout as a tree, its elements nested, with references,
+// strings, and dimensions negative and in sp; and a manifest's
+// activities, with its package.
+func TestTree(t *testing.T) {
+	const id, click, margin, size, width = 0x010100d0, 0x0101026f, 0x010100f6, 0x01010095, 0x010100f4
+	b := axmltest.Tree(axmltest.Element{Name: "FrameLayout", Attrs: []axmltest.Attr{{Res: width, Type: 0x10, Data: 0xffffffff}},
+		Kids: []axmltest.Element{
+			{Name: "ImageView", Attrs: []axmltest.Attr{{Res: id, Type: 0x01, Data: 0x7f0a0001}, {Res: click, Type: 0x03, Str: "openPlan"}}},
+			{Name: "LinearLayout", Kids: []axmltest.Element{
+				{Name: "TextView", Attrs: []axmltest.Attr{{Res: margin, Type: 0x05, Data: 0xfffff801} /* -8dp */, {Res: size, Type: 0x05, Data: 14<<8 | 2}}},
+			}},
+		}})
+	root, err := axml.Tree(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root.Name != "FrameLayout" || len(root.Kids) != 2 || root.Kids[1].Name != "LinearLayout" || len(root.Kids[1].Kids) != 1 {
+		t.Fatalf("tree %+v", root)
+	}
+	if a, ok := root.Attr(width); !ok || int32(a.Data) != -1 {
+		t.Errorf("match_parent %+v", a)
+	}
+	if a, ok := root.Kids[0].Attr(click); !ok || a.Type != axml.TypeString || a.Str != "openPlan" {
+		t.Errorf("onClick %+v", a)
+	}
+	if a, ok := root.Kids[0].Attr(id); !ok || a.Type != axml.TypeReference || a.Data != 0x7f0a0001 {
+		t.Errorf("id %+v", a)
+	}
+	text := root.Kids[1].Kids[0]
+	a, _ := text.Attr(margin)
+	if v, unit := axml.Dimension(a.Data); v != -8 || unit != 1 {
+		t.Errorf("a negative margin %v %d", v, unit)
+	}
+	a, _ = text.Attr(size)
+	if v, unit := axml.Dimension(a.Data); v != 14 || unit != 2 {
+		t.Errorf("a text size %v %d", v, unit)
+	}
+	if _, err := axml.Tree([]byte("<a/>")); err != axml.ErrFormat {
+		t.Errorf("text XML: %v", err)
+	}
+	const name = 0x01010003
+	man := axmltest.Tree(axmltest.Element{Name: "manifest", Attrs: []axmltest.Attr{{Name: "package", Type: 0x03, Str: "com.example.garden"}},
+		Kids: []axmltest.Element{{Name: "application", Kids: []axmltest.Element{
+			{Name: "activity", Attrs: []axmltest.Attr{{Res: name, Type: 0x03, Str: ".Story"}}},
+			{Name: "activity", Attrs: []axmltest.Attr{{Res: name, Type: 0x03, Str: "com.example.garden.Plan"}}},
+		}}}})
+	acts, pkg, err := axml.Activities(man)
+	if err != nil || pkg != "com.example.garden" || len(acts) != 2 || acts[0] != ".Story" || acts[1] != "com.example.garden.Plan" {
+		t.Errorf("activities %q %q %v", acts, pkg, err)
+	}
+}
+
+// FuzzTree: no file, however damaged, makes the tree's reader panic.
+func FuzzTree(f *testing.F) {
+	f.Add(axmltest.Tree(axmltest.Element{Name: "FrameLayout", Kids: []axmltest.Element{{Name: "ImageView", Attrs: []axmltest.Attr{{Res: 0x010100d0, Type: 0x01, Data: 0x7f0a0001}}}}}))
+	f.Fuzz(func(t *testing.T, b []byte) {
+		axml.Tree(b)
+		axml.Activities(b)
+	})
+}

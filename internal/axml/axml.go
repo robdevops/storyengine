@@ -241,3 +241,169 @@ func Label(b []byte) (uint32, error) {
 	})
 	return id, err
 }
+
+// Element is an element of a binary XML file, a layout's view or a
+// drawable's part: its name, its attributes and the elements in it.
+type Element struct {
+	Name  string
+	Attrs []Attr
+	Kids  []*Element
+}
+
+// Attr is an attribute: its name's resource id, if it has one, as
+// android:id's 0x010100d0, its name, and its typed value: its type, as
+// Android's Res_value has them (TypeReference, TypeString…), its data,
+// and its string, for a string.
+type Attr struct {
+	Res  uint32
+	Name string
+	Type byte
+	Data uint32
+	Str  string
+}
+
+// The types of a typed value read.
+const (
+	TypeReference = 0x01
+	TypeString    = 0x03
+	TypeFloat     = 0x04
+	TypeDimension = 0x05
+	TypeFraction  = 0x06
+	TypeIntDec    = 0x10
+	TypeIntHex    = 0x11
+	TypeBool      = 0x12
+	TypeColorLo   = 0x1c // the colours, #aarrggbb to #rgb, are 0x1c to 0x1f
+	TypeColorHi   = 0x1f
+)
+
+// maxDepth is the deepest a Tree's elements are read; deeper ones are
+// left out.
+const maxDepth = 64
+
+// Tree is the binary XML file b as a tree: its first element, with
+// those in it. Every offset is checked against the file's size.
+func Tree(b []byte) (*Element, error) {
+	if u16(b, 0) != xmlType || u16(b, 2) < 8 {
+		return nil, ErrFormat
+	}
+	var pool []byte
+	var resMap []uint32
+	var root *Element
+	var stack []*Element
+	skipped := 0 // elements open below maxDepth
+	for o := uint64(u16(b, 2)); o+8 <= uint64(len(b)); {
+		typ, size := u16(b, o), uint64(u32(b, o+4))
+		if size < 8 || o+size > uint64(len(b)) {
+			return nil, ErrFormat
+		}
+		c := b[o : o+size]
+		switch typ {
+		case poolType:
+			pool = c
+		case resMapType:
+			resMap = resMap[:0]
+			for k := uint64(u16(c, 2)); k+4 <= size; k += 4 {
+				resMap = append(resMap, u32(c, k))
+			}
+		case elementType:
+			if len(stack) >= maxDepth || skipped > 0 {
+				skipped++
+				break
+			}
+			e := &Element{Name: str(pool, u32(c, 16+4))}
+			hdr := uint64(u16(c, 2))
+			start, asize, n := uint64(u16(c, hdr+8)), uint64(u16(c, hdr+10)), uint64(u16(c, hdr+12))
+			for i := range n {
+				a := hdr + start + i*asize
+				if asize < 20 || a+20 > uint64(len(c)) {
+					break
+				}
+				x := Attr{Name: str(pool, u32(c, a+4)), Type: c[a+15], Data: u32(c, a+16)}
+				if k := u32(c, a+4); uint64(k) < uint64(len(resMap)) {
+					x.Res = resMap[k]
+				}
+				if raw := u32(c, a+8); raw != 0xffffffff {
+					x.Str = str(pool, raw)
+				} else if x.Type == TypeString {
+					x.Str = str(pool, x.Data)
+				}
+				e.Attrs = append(e.Attrs, x)
+			}
+			if len(stack) == 0 {
+				if root != nil { // a second root: the file is read no further
+					return root, nil
+				}
+				root = e
+			} else {
+				p := stack[len(stack)-1]
+				p.Kids = append(p.Kids, e)
+			}
+			stack = append(stack, e)
+		case endElementType:
+			switch {
+			case skipped > 0:
+				skipped--
+			case len(stack) > 0:
+				stack = stack[:len(stack)-1]
+			}
+		}
+		o += size
+	}
+	if root == nil {
+		return nil, ErrFormat
+	}
+	return root, nil
+}
+
+// endElementType closes an element.
+const endElementType = 0x0103
+
+// Attr is e's attribute whose name has resource id res; false if it has
+// none.
+func (e *Element) Attr(res uint32) (Attr, bool) {
+	for _, a := range e.Attrs {
+		if a.Res == res {
+			return a, true
+		}
+	}
+	return Attr{}, false
+}
+
+// Dimension is the size a dimension's data, d, gives, and its unit:
+// 0 px, 1 dp, 2 sp, 3 pt, 4 in, 5 mm.
+func Dimension(d uint32) (float64, int) {
+	mult := [4]float64{1, 1.0 / (1 << 7), 1.0 / (1 << 15), 1.0 / (1 << 23)}
+	return float64(int32(d)>>8) * mult[d>>4&3], int(d & 15)
+}
+
+// Activities is the class names of the <activity> elements of the binary
+// manifest b, as written there, and its package id.
+func Activities(b []byte) ([]string, string, error) {
+	root, err := Tree(b)
+	if err != nil {
+		return nil, "", err
+	}
+	pkg := ""
+	for _, a := range root.Attrs {
+		if a.Name == "package" && a.Res == 0 {
+			pkg = a.Str
+		}
+	}
+	var out []string
+	var walk func(e *Element)
+	walk = func(e *Element) {
+		if e.Name == "activity" {
+			if a, ok := e.Attr(attrName); ok && a.Str != "" {
+				out = append(out, a.Str)
+			}
+		}
+		for _, k := range e.Kids {
+			walk(k)
+		}
+	}
+	walk(root)
+	return out, pkg, nil
+}
+
+// attrName is android:name.
+const attrName = 0x01010003

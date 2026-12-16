@@ -584,6 +584,35 @@ func (s *Story) SetsSo(name string, c Cond) bool {
 	return false
 }
 
+// SetValues is the values s's <<set>>s of $name leave it holding, each
+// done alone, in the file's order, each once.
+func (s *Story) SetValues(name string) []any {
+	var out []any
+	for _, pn := range s.Order {
+		p := s.Passages[pn]
+		if p == nil {
+			continue
+		}
+		for _, pc := range split(p.Body) {
+			if m, rest := macroName(pc.text); pc.kind == "macro" && m == "set" {
+				sets, _ := ParseSet(rest)
+				for _, a := range sets {
+					if v := (Vars{}); a.Name == name && !a.Temp {
+						a.Apply(v)
+						if x, ok := v[name]; ok && !slices.Contains(out, x) && len(out) < maxSetValues {
+							out = append(out, x)
+						}
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+// maxSetValues is the most values SetValues gives.
+const maxSetValues = 256
+
 // SamePassage reports whether special passage name's bodies a and b mean
 // the same: the same checkpoints, in order, by label and passage, Start
 // labelled startLabel the same as not at all; the

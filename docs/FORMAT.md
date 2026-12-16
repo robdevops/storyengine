@@ -629,6 +629,9 @@ check` lists what was derived, and `-v` how, and whether the add-on's
 passage, played in its place, is the same: one that is can go. A story
 in a folder of its own files gets none.
 
+A story's map, where its app has one, comes from the package's code
+too (see DETAILS.md, Maps); an add-on can't set or change it.
+
 A waypoints story's `StoryTitle` waypoint, one text entry of a string
 that nothing leads to, is its title, in a package or a folder, without
 a build stamp, in title case as above. In a package, the app's own

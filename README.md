@@ -18,6 +18,7 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
                      (both open once you've reached an ending of the story)
 /story restart       start this story again, at any time
 /story fast          fast mode, once you've reached an ending (/story normal ends it)
+/story map           show the story's map, once it opens (stories whose app has one)
 /story stop          stop the story (or /story cancel)
 /pick 2              choose option 2
 ```
@@ -116,6 +117,14 @@ in a DM; other story commands get no answer there.
   question and take it instead. The story first posts "⏪ Back to here: ✓
   <your choice>" as a reply to that question, so tapping the quote jumps
   back to it in the chat.
+- **Maps:** a story whose app has a map screen gets the map in the
+  chat, drawn as the app shows it. When the map opens, the line
+  "[command unlocked: /story map]" comes, and the map with it; after
+  that, the map is posted, a picture alone, each time the playthrough
+  reaches a place it hasn't been shown at. A rewind or a past choice
+  keeps what has been shown; a restart starts afresh. `/story map`
+  shows it at any time once it is open; before, it says "The map isn't
+  available yet.", and in a story with none, "This story has no map."
 - **Buttons:** a press that can't be done, such as of a choice that has
   passed, says why for a moment, to whoever pressed it; one that works
   says nothing. Buttons keep working after signalbot restarts.

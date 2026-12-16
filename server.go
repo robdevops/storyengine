@@ -70,6 +70,15 @@ type server struct {
 	// handoffs are the groups' /story gone on to the sender's DM, by
 	// their DM post's ID, until its report comes (group.go).
 	handoffs map[string]*handoff
+	// The maps drawn for posts and /story map (mapserve.go): the latest,
+	// those being drawn, by story and key, and when each chat's tick
+	// started waiting for one. mapTurn lets one be drawn at a time, and
+	// mapRenders counts those under way.
+	mapImages  mapCache
+	mapDrawing map[string]bool
+	mapWaits   map[string]mapWait
+	mapTurn    chan struct{}
+	mapRenders sync.WaitGroup
 
 	saveMu sync.Mutex // one save at a time, so the last one written is the newest
 }
@@ -88,6 +97,10 @@ type chat struct {
 	EndButtons [][]addon.Button `json:"endButtons,omitempty"`
 
 	Fast bool `json:"fast,omitempty"` // fast mode: on once the chat has reached an ending of the story played
+
+	// Map is what the map of the story on, or that last ended, has
+	// posted in its playthrough, rewinds included; nil for none.
+	Map *mapState `json:"map,omitempty"`
 
 	// After is what the latest ending's story has still to post after
 	// it (StoryAfterEnd), while no story is on; nil for none.
@@ -135,8 +148,9 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 		stories: map[string]*story.Story{}, asking: map[string]bool{},
 		chats:  map[string]*chat{},
 		timers: map[string]stopper{}, flushers: map[string]stopper{},
-		handoffs: map[string]*handoff{},
-		loc:      time.Local,
+		handoffs:   map[string]*handoff{},
+		loc:        time.Local,
+		mapDrawing: map[string]bool{}, mapWaits: map[string]mapWait{}, mapTurn: make(chan struct{}, 1),
 	}
 	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Version: "1", Tools: s.tools(), Now: clk.Now, Changed: s.save})
 	s.loadStories()
@@ -1191,7 +1205,7 @@ func (s *server) tools() []addon.Tool {
 	bot := []string{"bot"}
 	args := json.RawMessage(`{"type":"object","properties":{"args":{"type":"string"}}}`)
 	return []addon.Tool{
-		{Name: storyTool, Description: "/story: list the stories, or start, resume, stop or restart one.", Schema: args, Visibility: bot, Call: s.storyCommand},
+		{Name: storyTool, Description: "/story: list the stories, or start, resume, stop or restart one, or show its map.", Schema: args, Visibility: bot, Call: s.storyCommand},
 		{Name: pickTool, Description: "/pick N: choose what happens next.", Schema: args, Visibility: bot, Call: s.pickCommand},
 		{Name: pressTool, Description: "A press of a choice's buttons.", Schema: json.RawMessage(`{"type":"object","properties":{"press":{"type":"string"}},"required":["press"]}`), Visibility: bot, Call: s.press},
 		{Name: replyTool, Description: "A typed answer to the story: the model decides which choice it picks.", Schema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}}}`), Visibility: bot, Call: s.reply},

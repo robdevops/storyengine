@@ -1691,7 +1691,7 @@ func TestAskStaleRun(t *testing.T) {
 		// Meanwhile, Alice restarts, and the new play asks at step 1 too.
 		r.s.mu.Lock()
 		ch := r.s.chats[aliceDM]
-		r.s.againLocked(&addon.Context{Chat: aliceDM, Sender: alice}, ch, againStart)
+		r.s.againLocked(&addon.Context{Chat: aliceDM, Sender: alice}, ch, againStart, true)
 		ch.Play.Lines = nil
 		r.s.offerLocked(aliceDM, ch.Play, "Again?")
 		r.s.mu.Unlock()

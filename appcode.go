@@ -98,6 +98,15 @@ type pkgApp struct {
 	list   func(prefix string, limit uint64) [][]byte
 	lOnce  sync.Once
 	layout [][]byte // its layouts, read when first asked for
+	// files opens the app's files, its split APKs' too; nil if it can't.
+	files func() *appFiles
+	// screens is its code's buttons that open a screen of its own, and
+	// that code, kept for mapScreen; nil if it has none.
+	screens *screenCode
+	mOnce   sync.Once
+	mapped  *mapScreen // its map screen, read when first asked for; nil if it has none
+	rOnce   sync.Once
+	rTable  *arsc.Table // its resource table with its split APKs', read when first asked for
 }
 
 // maxTable is the most an app's resources.arsc may hold.
@@ -121,7 +130,7 @@ func (p *pkgApp) get() *appCode {
 	if p == nil {
 		return nil
 	}
-	p.once.Do(func() { p.code, p.dex = readAppCode(p.dex), nil })
+	p.once.Do(func() { p.code, p.screens, p.dex = readAppCode(p.dex), readScreenCode(p.dex), nil })
 	return &p.code
 }
 

@@ -86,17 +86,22 @@ func Manifest(pkg string, utf8, typed bool) []byte {
 }
 
 // Attr is an attribute of an Element: the resource id of its name, as
-// android:id's 0x010100d0, and its typed value.
+// android:id's 0x010100d0, and its typed value; a string's, Type 0x03,
+// is Str. An attribute with no resource id, as a manifest's package,
+// is named Name.
 type Attr struct {
 	Res  uint32
-	Type byte // 0x01 a reference, 0x10 a number
+	Name string
+	Type byte // 0x01 a reference, 0x03 a string, 0x10 a number
 	Data uint32
+	Str  string
 }
 
-// Element is an element of a Tree, by its name.
+// Element is an element of a Tree, by its name, with the elements in it.
 type Element struct {
 	Name  string
 	Attrs []Attr
+	Kids  []Element
 }
 
 // Tree is a binary XML file of elements es, in turn, each closed before
@@ -113,38 +118,59 @@ func Tree(es ...Element) []byte {
 		strs = append(strs, s)
 		return uint32(len(strs) - 1)
 	}
-	for _, e := range es { // attributes' names first, as the resource map indexes them
-		for _, a := range e.Attrs {
-			if !slices.Contains(res, a.Res) {
-				res = append(res, a.Res)
-				strs = append(strs, "a"+string(rune('a'+len(res))))
+	var names func(es []Element)
+	names = func(es []Element) { // attributes' names first, as the resource map indexes them
+		for _, e := range es {
+			for _, a := range e.Attrs {
+				if a.Res != 0 && !slices.Contains(res, a.Res) {
+					res = append(res, a.Res)
+					strs = append(strs, "a"+string(rune('a'+len(res))))
+				}
 			}
+			names(e.Kids)
 		}
 	}
+	names(es)
+	strs = append(strs, "") // past the resource map's names: a name no resource's
 	var els []byte
-	for _, e := range es {
-		el := le.AppendUint16(nil, 0x0102)
-		el = le.AppendUint16(el, 16)
-		for _, v := range []uint32{uint32(36 + 20*len(e.Attrs)), 1, 0xffffffff, 0xffffffff, index(e.Name)} {
-			el = le.AppendUint32(el, v)
-		}
-		for _, v := range []uint16{20, 20, uint16(len(e.Attrs)), 0, 0, 0} {
-			el = le.AppendUint16(el, v)
-		}
-		for _, a := range e.Attrs {
-			for _, v := range []uint32{0xffffffff, uint32(slices.Index(res, a.Res)), 0xffffffff} {
+	var write func(es []Element)
+	write = func(es []Element) {
+		for _, e := range es {
+			el := le.AppendUint16(nil, 0x0102)
+			el = le.AppendUint16(el, 16)
+			for _, v := range []uint32{uint32(36 + 20*len(e.Attrs)), 1, 0xffffffff, 0xffffffff, index(e.Name)} {
 				el = le.AppendUint32(el, v)
 			}
-			el = append(le.AppendUint16(el, 8), 0, a.Type)
-			el = le.AppendUint32(el, a.Data)
+			for _, v := range []uint16{20, 20, uint16(len(e.Attrs)), 0, 0, 0} {
+				el = le.AppendUint16(el, v)
+			}
+			for _, a := range e.Attrs {
+				raw, data := uint32(0xffffffff), a.Data
+				if a.Type == 0x03 {
+					raw = index(a.Str)
+					data = raw
+				}
+				n := uint32(slices.Index(res, a.Res))
+				if a.Res == 0 {
+					n = index(a.Name)
+				}
+				for _, v := range []uint32{0xffffffff, n, raw} {
+					el = le.AppendUint32(el, v)
+				}
+				el = append(le.AppendUint16(el, 8), 0, a.Type)
+				el = le.AppendUint32(el, data)
+			}
+			els = append(els, el...)
+			write(e.Kids)
+			end := le.AppendUint16(nil, 0x0103)
+			end = le.AppendUint16(end, 16)
+			for _, v := range []uint32{24, 1, 0xffffffff, 0xffffffff, index(e.Name)} {
+				end = le.AppendUint32(end, v)
+			}
+			els = append(els, end...)
 		}
-		end := le.AppendUint16(nil, 0x0103)
-		end = le.AppendUint16(end, 16)
-		for _, v := range []uint32{24, 1, 0xffffffff, 0xffffffff, index(e.Name)} {
-			end = le.AppendUint32(end, v)
-		}
-		els = append(append(els, el...), end...)
 	}
+	write(es)
 	var data []byte
 	var offs []uint32
 	for _, s := range strs {

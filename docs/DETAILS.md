@@ -248,6 +248,74 @@ root-owned files there too, so run that `chown` afterwards.
   playthrough at a time: starting it, like starting any story, ends the
   one on, and the story's ending's rewinds with it.
 
+## Maps
+
+A story read from a package whose app has a map screen gets its map in
+the chat. Like the passages derived from a package, the screen is found
+by the shape of the app's code and layouts, never by a game's names:
+
+- **Which screen:** a method of the app taking a `View` that makes an
+  `Intent` of a class it names (`const-class`) and starts it; a view of
+  a layout naming that method as its `android:onClick`, neither it nor
+  its parent `gone`; the class an activity of the manifest, whose
+  `onCreate` sets a layout (`setContentView` of a constant), and whose
+  `onCreate` or `onResume` reads a story variable (a call given the
+  string `"$name"` alone, returning a value). The first such screen in
+  the code is the map; `storyengine check -v` counts any others left.
+- **When it opens:** if the code hides the button (`setVisibility(8)`
+  on the view, or a field it was kept in) with a constant string loaded
+  at most 12 instructions before, the map opens once a passage of that
+  name has been played in the playthrough, and the code must show it
+  again somewhere (`setVisibility(0)`), else the story has no map. A
+  constant that is no passage of the story keeps it shut. With no such
+  code, it is open from the start. An extra story has its story's map.
+- **A map at all:** the story's `<<set>>`s of the screen's variables
+  must give a value that shows a marker on it.
+- **The screen's run:** its `onCreate`, then its `onResume`, run on the
+  story's variables with a small model of what they call: strings,
+  `StringBuilder`, `HashMap`, `hashCode` and `equals` (a null's ends the
+  way, as its exception would), `findViewById`, `getIdentifier` by the
+  app's resources' names, the pictures set on views
+  (`setImageResource`, `setImageBitmap`, `setImageDrawable`),
+  `setText`, `setTypeface` of an asset's font, `setVisibility`, and
+  the app's strings file. A test it can't decide is followed both ways,
+  and a way that finishes the screen or starts another is dropped; the
+  first way through is the screen as it opens. At most 64 ways and
+  20,000 instructions; past those, the map isn't available. Nor is it
+  while the way through sets no picture.
+- **Places:** a playthrough's places are its variables that a marker
+  the screen shows depends on, with their values. A value whose marker
+  is no picture is no place.
+- **Posts:** the line "[command unlocked: /story map]" is posted, a
+  second after the line before it, with no "typing…", when the map
+  opens; and the map, a picture alone, after a passage that leaves a
+  place not yet posted in the playthrough. Both go just before the
+  passage's question, if its last line asks it, else after its lines,
+  the line first. A rewind, ⏪ or a past choice keeps what was posted;
+  a line still to come when one replaces the play is posted by the new
+  one. A rewind to before the map opened shuts `/story map` again, and
+  its line isn't posted again. `/story restart`, 🔄 Restart and
+  starting a story afresh start over; so does another story.
+- **`/story map`:** the map of the story on as it is now, a picture
+  alone, once it is open; "The map isn't available yet." before, "This
+  story has no map." in a story without one, and "No story is on.
+  /story lists them." after an ending. It changes nothing in the play.
+- **Drawing:** the screen's layout as a phone in portrait shows it, 411
+  by 820 dp, 1080 pixels across: `FrameLayout`s stacked in one cell,
+  `LinearLayout`s in a row or a column by weight, margins, padding,
+  gravity, `ImageView` scale types, backgrounds (a colour, a picture,
+  a tiled bitmap, a `layer-list`, a 9-patch), and text in the app's
+  font where the code sets one, else Android's system font, Roboto
+  (embedded, Apache-2.0). Each resource is the one a phone takes: its
+  value in the story's language, else in none, at the density nearest
+  xxhdpi, from the app's split APKs too. Not drawn: WebP pictures,
+  `RelativeLayout`'s rules, other views' own drawing, and characters
+  no font has (Chinese, Japanese or Korean text in a font without
+  them). A PNG, or a JPEG if that is over 2 MB, drawn smaller till it
+  fits. At most one is drawn at a time, and the last 6 are kept; a map
+  not drawn within 15 seconds of its turn is left out, and the log says
+  so.
+
 ## Buttons
 
 On networks with buttons (Telegram, Discord, Slack), the choices are
@@ -484,6 +552,9 @@ order.
     ending's post and buttons and the checkpoints its playthrough
     reached, whether fast mode is on, the chat's language, and the
     latest list with a flag: its post and its number;
+  - for a story with a map, what its playthrough has posted of it:
+    whether the line that it is open has gone, and the places posted,
+    each a variable and its value;
   - its tokens for signalbot's rate, as of when they were counted and
     when they last filled up, and the posts held for them, each with
     when it was held and the playthrough on then;
@@ -496,13 +567,13 @@ order.
 
 A group's playthrough saved by an older version is dropped at start
 (**From a group**). A group's `/story` waiting for its DM post's report
-is kept in memory only.
+is kept in memory only. So are the maps drawn, the latest 6.
 
 `storyengine.log` (moved aside past 4 MiB) records stories loaded, with
 how many problems each has ("story mystory: 2 problems; run storyengine
 check"), starts, stops, pauses, reminders, fast mode turned on or off,
-a chat's language set, endings found, and a group's `/story` gone on
-to a DM or its post failed. It never holds a
+a chat's language set, endings found, a group's `/story` gone on
+to a DM or its post failed, and a map that can't be drawn. It never holds a
 story's text, a passage's name or anything a chat said: `storyengine
 check` shows the problems.
 

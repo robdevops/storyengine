@@ -316,7 +316,7 @@ func TestPreviousPlay(t *testing.T) {
 	s := &server{stories: map[string]*story.Story{"prev": st}}
 	p := &play{Story: "prev", Vars: story.Vars{}}
 	for _, name := range []string{"Start", "Hall", "Hall ~1", "Yard"} {
-		if err := s.enterLocked(p, name); err != nil {
+		if err := s.enterLocked(p, name, nil); err != nil {
 			t.Fatal(err)
 		}
 		if name == "Hall ~1" && !slices.Equal(p.Lines, []string{"Bob left Start."}) { // after its pause, a passage is still the one it was
@@ -327,7 +327,7 @@ func TestPreviousPlay(t *testing.T) {
 		t.Fatalf("lines %q, mark %+v", p.Lines, p.Mark)
 	}
 	back := &play{Story: "prev", Vars: story.Vars{}, Previous: p.Mark.Previous} // a rewind, as startLocked makes it
-	if err := s.enterLocked(back, p.Mark.Passage); err != nil || !slices.Equal(back.Lines, []string{"From Hall."}) {
+	if err := s.enterLocked(back, p.Mark.Passage, nil); err != nil || !slices.Equal(back.Lines, []string{"From Hall."}) {
 		t.Errorf("rewound: %q, %v", back.Lines, err)
 	}
 }

@@ -406,6 +406,10 @@ func readTwee(v variant) (*story.Story, error) {
 		st.Notes = append(st.Notes, note)
 	}
 	st.Derived = append(detail, more...)
+	if m := mapFor(v, st); m != nil {
+		st.Map = m
+		st.Derived = append(st.Derived, m.summary())
+	}
 	return st, nil
 }
 
