@@ -22,6 +22,9 @@ type WaypointsOptions struct {
 	Engine  []byte    // the app's engine.js
 	Styles  []byte    // the app's styles.json
 	Status  *StatusRule
+	// Faces is the pictures the app's list shows beside its lines, by
+	// speaker: the story then has Voices. nil for none.
+	Faces *Faces
 }
 
 // StatusRule is what the app shows in a header above its story, as its
@@ -54,6 +57,9 @@ func (r *StatusRule) shows(n int) int {
 
 // options takes what opt gives c.
 func (c *conv) options(opt WaypointsOptions) {
+	if f := opt.Faces; f != nil && f.Default != "" {
+		c.faces = f
+	}
 	if opt.Engine != nil {
 		c.engine = map[string]bool{}
 		for _, m := range storyVar.FindAllStringSubmatch(string(opt.Engine), -1) {

@@ -51,9 +51,14 @@ type server struct {
 	// extras is the ids of each story's extra stories (StoryExtras), in
 	// its order, by its id; extraOf is each extra story's story, and
 	// extraAt its place in that story's Extras, by its id.
-	extras   map[string][]string
-	extraOf  map[string]string
-	extraAt  map[string]int
+	extras  map[string][]string
+	extraOf map[string]string
+	extraAt map[string]int
+	// game is each story's game, by its id: the first id of its entry in
+	// the list (its languages share it), or, for an extra story, its
+	// story's. A game's stories share the endings that open rewinds,
+	// past choices and fast mode (foundLocked).
+	game     map[string]string
 	chats    map[string]*chat       // by chat pseudonym
 	timers   map[string]stopper     // each chat's next line, by chat
 	flushers map[string]stopper     // each chat's next held post, by chat
@@ -265,6 +270,46 @@ func (s *server) loadStories() {
 	}
 	s.shareExtraTitles()
 	s.logReleased()
+	s.gamesLocked()
+}
+
+// gamesLocked works out s.game, from the list's entries and the extra
+// stories. s.mu is held.
+func (s *server) gamesLocked() {
+	s.game = map[string]string{}
+	for _, e := range s.entriesLocked() {
+		for _, id := range e.ids {
+			if _, extra := s.extraOf[id]; !extra {
+				s.game[id] = e.ids[0]
+			}
+		}
+	}
+	for xid, id := range s.extraOf {
+		s.game[xid] = cmp.Or(s.game[id], id)
+	}
+}
+
+// foundLocked reports whether ch has reached an ending of story id's
+// game: of the story, another language of it, its story if it is an
+// extra story, or another of its extra stories, as an app's one flag
+// counts an ending of any of them. s.mu is held.
+func (s *server) foundLocked(ch *chat, id string) bool {
+	if ch == nil {
+		return false
+	}
+	if len(ch.Found[id]) > 0 {
+		return true
+	}
+	g, ok := s.game[id]
+	if !ok {
+		return false
+	}
+	for other, ends := range ch.Found {
+		if len(ends) > 0 && s.game[other] == g {
+			return true
+		}
+	}
+	return false
 }
 
 // loadOne adds story id, from file, as read reads it, to s.stories,

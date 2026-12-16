@@ -76,7 +76,9 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
   `/story rewind <label>` on Signal. Only the latest ending's buttons
   work. As in the apps, rewinding opens once you've reached an ending
   of the story, a death or the finish, and then stays open, in this
-  chat, for every later playthrough; before, `/story rewind` says
+  chat, for every later playthrough. An ending of any of a game's
+  stories counts for all of them, its other languages and its extra
+  stories, as these locks do for past choices and fast mode; before, `/story rewind` says
   "Rewind opens once the story reaches an ending." and the story
   carries on. `/story restart` works at any time.
 - **Order:** the list is in order of release, oldest first, where a
@@ -95,7 +97,9 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
   later, and another a day later, such as "[Bob is waiting for you.]",
   which notifies. A story may also remind you to play again after an
   ending, as its app did (`StoryAfterEnd`), never at night (22:00 to
-  08:00, the bot's time); playing again or `/story stop` ends that.
+  08:00, the bot's time). A reminder of either kind that would come
+  after the bot may post (a day from your last use) is dropped, never
+  moved. Playing again or `/story stop` ends them.
 - **Fast mode:** once you've reached an ending of a story, `/story fast`
   or the ending's ⏩ button plays it fast: a line every 1.5 seconds, each
   delay 3 seconds. `/story normal` or ▶️ goes back.
@@ -227,7 +231,9 @@ The stories are those of the files in its `assets/`, as if copied into
 the folder (docs/FORMAT.md, Game packages). Much of what an add-on says, its
 busy and waiting lines, speakers, checkpoints, endings and joined
 choices, is derived from the package itself (its title in title case,
-speakers' names from the story's text where the code has none), and
+speakers' names from the story's text where the code has none; for an
+app that shows a picture beside each line, the speakers' marks, their
+pictures and calls, docs/FORMAT.md, Speakers' pictures), and
 an add-on's passages
 replace those; `storyengine check -v stories/mygame` says which, and
 which add-on passages say the same and can go. A release date never is. A `StoryData.txt` with no

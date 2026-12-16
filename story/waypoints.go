@@ -178,6 +178,7 @@ type conv struct {
 	// without one.
 	engine, styles map[string]bool
 	status         *StatusRule       // the app's header, as its code shows it; nil for none
+	faces          *Faces            // the pictures beside its lines, by speaker; nil for none
 	strMap         map[string]string // the strings file, nil if none can be read
 	ifaceVar       string            // the variable holding whether the app's system interface is on, where it isn't known
 	flagVar        string            // the variable holding the status flag
@@ -417,6 +418,9 @@ func ParseWaypointsWith(waypoints, categories io.Reader, opt WaypointsOptions, n
 		s.Notes = append(s.Notes, fmt.Sprintf("read typeof of %d variables as whether they are set, as the story never gives them 0, false, \"\", null or a value it works out", len(c.unsetRead)))
 	}
 	s.Notes = append(s.Notes, strNotes...)
+	if c.faces != nil {
+		s.Voices = c.voices()
+	}
 	s.BusyAlways = true // as its apps post the busy line at every delay
 	return s, nil
 }
@@ -1473,6 +1477,11 @@ func (c *conv) line(t *wpText, i int, spk spkSet) string {
 	}
 	styles := map[string]string{} // by speaker
 	for id := range spk {
+		switch {
+		case c.faces != nil:
+			styles[id] = c.voiced(id, t.lines[i])
+			continue
+		}
 		switch id {
 		case "":
 			styles[id] = plain

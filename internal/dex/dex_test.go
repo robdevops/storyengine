@@ -229,3 +229,42 @@ func TestNumbers(t *testing.T) {
 		t.Errorf("sparse-switch: A %d, cases %v", o.A, o.Cases)
 	}
 }
+
+// TestBoxed: an invoke's arguments carry the numbers they hold, a
+// const's and an Integer.valueOf's of one, as a map's put is given them.
+func TestBoxed(t *testing.T) {
+	var f dextest.File
+	valueOf := f.MethodSig("Ljava/lang/Integer;", "valueOf", "Ljava/lang/Integer;", "I")
+	put := f.MethodSig("Ljava/util/HashMap;", "put", "Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/lang/Object;")
+	f.Code("Lgarden/Faces;", "<init>", dextest.Join(
+		dextest.ConstString(1, f.Str("alice")),
+		dextest.Const(2, 0x7f020001),
+		dextest.InvokeStatic(valueOf, 2),
+		dextest.MoveResult(3),
+		dextest.Invoke(put, 0, 1, 3),
+		dextest.Const4(4, -1),
+		dextest.Invoke(put, 0, 1, 4),
+		[]uint16{0x15 | 5<<8, 0x7f03}, // const/high16 v5, 0x7f030000
+		dextest.InvokeStatic(valueOf, 5),
+		dextest.MoveResult(6),
+		dextest.Invoke(put, 0, 1, 6),
+		dextest.ReturnVoid(),
+	)...)
+	file, err := dex.Read(f.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := file.Code(file.Methods()[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got [][3]any
+	for _, o := range c.Ops {
+		if o.Call == "Ljava/util/HashMap;->put" {
+			got = append(got, [3]any{o.Args[1], o.Nums[2], o.HasNum[2]})
+		}
+	}
+	if want := [][3]any{{"alice", int64(0x7f020001), true}, {"alice", int64(-1), true}, {"alice", int64(0x7f030000), true}}; !slices.Equal(got, want) {
+		t.Errorf("puts %v, want %v", got, want)
+	}
+}

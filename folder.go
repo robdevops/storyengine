@@ -296,6 +296,14 @@ func readVariant(v variant) (*story.Story, error) {
 		} else {
 			derived = append(derived, "derived StoryStatus: the header the code shows above the story, its views in the app's layouts")
 		}
+		if opt.Styles != nil {
+			if f, why := v.app.facesOf(opt.Styles); f != nil {
+				opt.Faces = f
+				derived = append(derived, fmt.Sprintf("derived speakers' pictures: %d styles' pictures, as the code maps them, a line in no style shown as one style's", len(f.Pictures)))
+			} else if len(v.app.get().faces) > 0 && !strings.Contains(why, "maps no styles") {
+				derived = append(derived, "derived speakers' pictures: not made, as "+why)
+			}
+		}
 	}
 	name := v.title
 	label := v.app.label(v.id)

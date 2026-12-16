@@ -59,6 +59,10 @@ type Result struct {
 	// place in Lines: the picture's file in the game package. Such a
 	// line's text, perhaps "", goes with the picture.
 	Pictures map[int]string `json:",omitempty"`
+	// Voices are the lines a <<d>> names the speaker of, in a story with
+	// Voices, by their place in Lines: the speaker's id, lowercase. Such a
+	// line is shown without the speaker's name, which a chat adds.
+	Voices map[int]string `json:",omitempty"`
 	// Ticks are the lines of a <<countdown>>, by their place in Lines:
 	// each comes a second after the line before it.
 	Ticks []int `json:",omitempty"`
@@ -531,7 +535,7 @@ func (s *Story) RenderAfter(p *Passage, v Vars, seen Visits, temp Vars, prev str
 	r, err := s.render(p, v, seen, temp, prev)
 	if err == nil {
 		if _, ok := s.Ending(p.Name); ok { // listed in StoryEndings: its links are not followed
-			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, Ticks: r.Ticks}
+			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, Voices: r.Voices, Ticks: r.Ticks}
 		}
 	}
 	return r, err
@@ -592,7 +596,11 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) 
 		bare := speakerMark.ReplaceAllString(raw, "") // an end marker is one before a speaker's name is added
 		t, who, after := spoken(raw, open)
 		open = after
-		if said != "" { // <<d id>>: the whole line is id's
+		voice := ""
+		switch {
+		case said != "" && s.Voices != nil: // <<d id>>: the line is id's, named by the chat
+			voice = said
+		case said != "": // <<d id>>: the whole line is id's
 			t, who = bare, said
 		}
 		said = ""
@@ -616,7 +624,15 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) 
 					marked = len(links)
 				}
 			} else {
-				add(named(entities(t), who, s.Speakers))
+				if voice != "" {
+					if r.Voices == nil {
+						r.Voices = map[int]string{}
+					}
+					r.Voices[len(r.Lines)] = voice
+					add(entities(t))
+				} else {
+					add(named(entities(t), who, s.Speakers))
+				}
 				r.Speaker = who
 			}
 		}

@@ -133,9 +133,8 @@ root-owned files there too, so run that `chown` afterwards.
   and another 23 hours after it: the story's `StoryWaiting` passage,
   rendered with the play's variables, or "[Waiting for your answer.]",
   in italics, notifying. Neither is posted outside the posting window
-  (see Long waits): if the second would fall past its end, it comes 10
-  minutes before the window closes, provided that leaves an hour or more
-  since the first, else not at all; if the first would, neither comes. A typed
+  (see Long waits): one that would fall past its end is dropped, never
+  moved; if the first would, neither comes. A typed
   answer that picks nothing renews the window, which may let one come.
   Asking the question again (`/story`) starts them afresh; an answer, a
   stop, a restart or a rewind ends them. They are saved with the
@@ -147,11 +146,9 @@ root-owned files there too, so run that `chown` afterwards.
   One due at night, from 22:00 to 08:00 in the bot's time zone (`TZ`),
   waits till 08:00. None is posted outside the posting window, which
   runs from the play's last use, or the chat's last `/story` or pace
-  button since: one that would fall past its end comes 10 minutes before
-  the window closes (or, if that is at night, 10 minutes before the
-  night begins) instead, provided that leaves an hour or more since the
-  one before (for the first, since the ending), else neither it nor any
-  after it comes. Starting a story,
+  button since: one that would fall past its end (after any wait for
+  the morning) is dropped, never moved, and so is every one after it.
+  Starting a story,
   a restart, a rewind or a past choice taken again ends them, as playing
   again cancels the app's, as does `/story stop` with no story on. They
   are saved with the chat, so they come after a restart too; if several
@@ -195,9 +192,17 @@ root-owned files there too, so run that `chown` afterwards.
   `/story rewind`, with a label or without, says "Rewind opens once the
   story reaches an ending." (naming no checkpoint), and so does a
   `rewind` or `back` button press, and the story carries on as it was.
+  A story's add-on may word these three lines in its app's own way
+  (`rewind locked:`, `choice locked:` and `fast locked:` in
+  `StorySettings`, docs/FORMAT.md).
   The endings found are saved with the chat, so the rewind stays open
   for the story there, in later playthroughs and after a restart of the
-  engine; there is no setting to change this. `/story restart` and the
+  engine; there is no setting to change this. An ending counts for the
+  whole game: one reached in any of its languages (the stories listed as
+  one entry) or extra stories, or the story an extra story belongs to,
+  opens rewinds, past choices and fast mode in all of them, as an app
+  keeps one flag for its story whatever the language or episode.
+  `/story restart` and the
   🔄 Restart button work at any time.
   Only the latest playthrough's ending buttons work: an older one's say
   "That button is out of date".

@@ -22,17 +22,20 @@ import (
 
 // appCode is what a package's code says of its story.
 type appCode struct {
-	joined  bool          // a regular expression of two links joined by "|": choices: joined
-	consts  []string      // the strings its code loads, each once
-	rewinds []rewindCode  // each method that loads a rewind label's id
-	named   [][][2]string // each method's speaker tags, each with the strings passed on after it is compared
-	choices []varChoice   // each choice of two strings by a story variable
-	dialogs [][]string    // each method's rewind dialog's label ids, by number
-	resets  [][]string    // in each method, the one string passed before each call of a callee given none, "" for none first
-	tags    [][]string    // each method's strings it compares another with, two or more
-	macros  []codeMacro   // each macro the code runs, <<name n>>
-	pics    []codePicture // each rule by which the list shows a picture
-	status  statusCode    // the header above the story
+	joined  bool               // a regular expression of two links joined by "|": choices: joined
+	consts  []string           // the strings its code loads, each once
+	rewinds []rewindCode       // each method that loads a rewind label's id
+	named   [][][2]string      // each method's speaker tags, each with the strings passed on after it is compared
+	choices []varChoice        // each choice of two strings by a story variable
+	dialogs [][]string         // each method's rewind dialog's label ids, by number
+	resets  [][]string         // in each method, the one string passed before each call of a callee given none, "" for none first
+	tags    [][]string         // each method's strings it compares another with, two or more
+	macros  []codeMacro        // each macro the code runs, <<name n>>
+	pics    []codePicture      // each rule by which the list shows a picture
+	status  statusCode         // the header above the story
+	faces   []map[string]int64 // in each method that puts two or more, the numbers it puts in a map, by their string keys
+	gets    map[string]bool    // the strings the code gets from a map by
+	titled  map[string]bool    // the strings the code looks up, alone, where it titles a notification
 }
 
 // codeMacro is a macro the app's code runs: a line <<name n>> matches a
@@ -165,6 +168,7 @@ func readAppCode(files [][]byte) appCode {
 			}
 			sh.read(m, c.Ops)
 			ss.read(f, m, c.Ops)
+			out.readFaces(c.Ops)
 			rw := rewindCode{arrays: c.Arrays}
 			var named [][2]string
 			var tags []string

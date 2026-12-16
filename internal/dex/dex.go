@@ -221,8 +221,12 @@ type Op struct {
 	// holds none.
 	Call  string
 	Args  []string
-	Known int    // how many of Args are strings
-	To    uint32 // an if-test's branch target, in code units
+	Known int // how many of Args are strings
+	// Nums are the numbers those arguments hold, where HasNum says one
+	// does: a const's, or an Integer.valueOf's of one, boxed.
+	Nums   []int64
+	HasNum []bool
+	To     uint32 // an if-test's branch target, in code units
 	// Sig is an invoke's method's descriptor, as "(I)V"; Field is the
 	// field an instance or static field op reads or writes, as
 	// "Lpkg/Class;->name:Type".
@@ -267,6 +271,7 @@ type value struct {
 	isStr bool
 	n     int64
 	isNum bool
+	boxed bool // n, as an Integer.valueOf made it
 	arr   []string
 	set   []bool
 }
@@ -288,6 +293,7 @@ func (f *File) Code(m Method) (Code, error) {
 	reg := map[uint32]*value{}
 	var arrays []*value
 	elems := int64(0) // the arrays' places, no more than the code can fill
+	var boxed *value  // the Integer the op before made, for a move-result-object
 	for at := uint32(0); at < size; {
 		i := uint32(start) + 2*at
 		op, a := f.at(i), uint32(f.at(i+1))
@@ -305,7 +311,11 @@ func (f *File) Code(m Method) (Code, error) {
 			continue
 		}
 		o := Op{At: at, Op: op}
+		made := boxed
+		boxed = nil
 		switch {
+		case op == 0x0c && made != nil: // move-result-object of an Integer.valueOf
+			reg[a] = made
 		case op == 0x12: // const/4
 			reg[a&15] = &value{n: int64(int8(a) >> 4), isNum: true}
 			o.Lit, o.HasLit, o.A = reg[a&15].n, true, a&15
@@ -315,6 +325,8 @@ func (f *File) Code(m Method) (Code, error) {
 		case op == 0x14: // const
 			reg[a] = &value{n: int64(int32(f.u32(i + 2))), isNum: true}
 			o.Lit, o.HasLit, o.A = reg[a].n, true, a
+		case op == 0x15: // const/high16: a resource id, say, whose low half is 0
+			reg[a] = &value{n: int64(int32(f.u16(i+2)) << 16), isNum: true}
 		case op == 0x01 || op == 0x02: // move
 			from, to := a>>4, a&15
 			if op == 0x02 {
@@ -373,12 +385,21 @@ func (f *File) Code(m Method) (Code, error) {
 				regs = all[:min(a>>4, 5)]
 			}
 			for _, r := range regs {
-				s := ""
-				if v := reg[r]; v != nil && v.isStr {
+				s, n, num := "", int64(0), false
+				v := reg[r]
+				if v != nil && v.isStr {
 					s = v.s
 					o.Known++
 				}
-				o.Args = append(o.Args, s)
+				if v != nil && (v.isNum || v.boxed) {
+					n, num = v.n, true
+				}
+				o.Args, o.Nums, o.HasNum = append(o.Args, s), append(o.Nums, n), append(o.HasNum, num)
+			}
+			if o.Call == "Ljava/lang/Integer;->valueOf" && o.Sig == "(I)Ljava/lang/Integer;" && len(regs) == 1 {
+				if v := reg[regs[0]]; v != nil && v.isNum {
+					boxed = &value{n: v.n, boxed: true}
+				}
 			}
 		default:
 			switch {

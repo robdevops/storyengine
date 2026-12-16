@@ -74,7 +74,7 @@ It caught! The lights are coming back on.
   They are rendered as the story ends, so they may use its `$variables`,
   `<<if>>` and `_speaker`, like `StoryWaiting`. One due at night (22:00
   to 08:00, the bot's time) waits till morning, and one past the posting
-  window comes before it closes, or not at all (docs/DETAILS.md).
+  window is dropped, never moved (docs/DETAILS.md).
   Playing again, or `/story stop`, ends them. A line that looks like a
   delay but isn't one, or has another link, is left out, and `storyengine
   check` reports it.
@@ -220,6 +220,15 @@ It caught! The lights are coming back on.
     buttons, a row holds one heading's stories, where they fit in 5
     rows, else the rows are packed as without headings; the post's
     text names each heading's stories.
+  - `rewind locked: …`, `choice locked: …` and `fast locked: …` are
+    the lines a chat is answered with when it asks for a rewind to a
+    checkpoint, a past choice or fast mode before it has reached an
+    ending of the game, in place of storyengine's own ("Rewind opens
+    once the story reaches an ending." and the like): a game's own
+    wording, from its app, cut short where a chat line needs it. Put
+    them in each language's add-on, in that language. An app hides
+    these controls till then, so it has no such line of its own to
+    derive.
   - `formerly: mygame_en` names ids the story had before, a comma or
     space between two: when the engine starts, saves kept under one of
     them that no story has now move to this story, as when a game's
@@ -796,6 +805,43 @@ with a style, a `dialog` ID is matched as the app matches it: `system`
 in any case is the system's voice, in italics; a key, as written, is
 that speaker; and any other ID, which the app shows in no speaker's
 style, is the story's own voice.
+
+**Speakers' pictures.** A waypoints story in a package whose app shows
+a picture beside each line, by its speaker, is shown in chat in another
+way. The app's code is found by its shapes: a method putting numbers in
+a map by string keys, at least half of them `styles.json` keys, each a
+picture of the package (`resources.arsc`) or a number for none; and a
+key `ID_typing` of a style's that the code gets from the map by name,
+for a line in no style, which makes `ID` the default speaker. The style
+the app looks up by name where it titles its notifications is the
+story's service. Then, in chat:
+
+- A line in no style is the default speaker's, posted plainly: the only
+  lines not in italics.
+- A line of a style with no picture, as `system`'s, is in square
+  brackets and italics, `_[Line lost.]_`, as the earlier games' system
+  lines are.
+- Any other speaker's line is in italics after their mark: the default
+  speaker's name in bold, `**Alice:**`, from the strings file's value
+  keyed by their ID, else the ID with its first letter in capitals;
+  another's initials in bold, `**BO:**`, their picture's file name upper-cased
+  where it has two or three letters (after any `_talking` or
+  `_typing`), else the ID. An add-on's `StorySpeakers` names any of them
+  instead; a name with no letter or digit, like an emoji (`robot:
+  🤖`), is put as it is, with no bold or colon.
+- These lines are heard as on a phone's speaker, a **call**: a call
+  starts with such a line after a wait (a `delay` entry), the start or
+  a rewind, and lasts till the next wait. As it starts, the default
+  speaker's own picture is posted, captioned "incoming call", and each
+  line of it after 🔊: `🔊 **BO:** _Bob answers._`. The service's lines
+  and the system's are never on a call.
+- Outside a call, a speaker's picture is posted, captioned with their
+  mark's name or initials, the first time they speak in a playthrough;
+  never on a call. A restart, a rewind or a past choice taken again
+  starts a playthrough afresh.
+
+`storyengine check -v` says when it is derived. A story with no such
+code is shown as above.
 
 **What is skipped.** A statement or condition the engine can't run,
 like an array or a function other than `engine.visited()` and

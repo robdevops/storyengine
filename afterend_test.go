@@ -89,43 +89,46 @@ func (r *rig) afterPosts(start time.Time, d time.Duration) (at []time.Duration, 
 
 // TestAfterEnd: StoryAfterEnd's posts come after the ending, each after
 // its delay and those before it, notifying, rendered as the story ended;
-// past the posting window, the last comes 10 minutes before its end.
+// one due past the posting window is dropped, never moved.
 func TestAfterEnd(t *testing.T) {
 	start := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	r := afterRig(t, start)
 	r.play()
 	at, texts := r.afterPosts(start, 3*24*time.Hour)
-	want := []time.Duration{30 * time.Minute, 12*time.Hour + 30*time.Minute, (10*time.Second + postWindow - remindMargin).Round(time.Minute)}
-	if !slices.Equal(at, want) || !slices.Equal(texts, []string{"_[Play again, Bob?]_", "_[Still there?]_", "_[Last call.]_"}) {
+	want := []time.Duration{30 * time.Minute, 12*time.Hour + 30*time.Minute}
+	if !slices.Equal(at, want) || !slices.Equal(texts, []string{"_[Play again, Bob?]_", "_[Still there?]_"}) {
 		t.Fatalf("posts at %v %q, want %v", at, texts, want)
 	}
 	if strings.Contains(r.logs.String(), "Play again") {
 		t.Errorf("story text reached the log:\n%s", r.logs)
 	}
+	if c := r.chatState(aliceDM); c.After != nil {
+		t.Errorf("the post past the window kept: %+v", c.After)
+	}
 }
 
-// TestAfterEndNight: a post due at night waits till 08:00; one moved
-// before the window's end at night comes before the night instead.
+// TestAfterEndNight: a post due at night waits till 08:00, unless that
+// is past the posting window, when it is dropped.
 func TestAfterEndNight(t *testing.T) {
 	start := time.Date(2026, 12, 13, 21, 45, 0, 0, time.UTC)
 	r := afterRig(t, start)
 	r.play()
 	at, _ := r.afterPosts(start, 3*24*time.Hour)
-	// 22:15 → 08:00; 10:15; the window ends at 21:40 the next day, the
-	// last then at 21:30.
-	want := []time.Duration{10*time.Hour + 15*time.Minute, 12*time.Hour + 30*time.Minute, 23*time.Hour + 45*time.Minute}
+	// 22:15 → 08:00; 10:15; the window ends at 21:40 the next day, so
+	// the last, due the day after, is dropped.
+	want := []time.Duration{10*time.Hour + 15*time.Minute, 12*time.Hour + 30*time.Minute}
 	if !slices.Equal(at, want) {
 		t.Fatalf("posts at %v, want %v", at, want)
 	}
 
-	// The window ending at night: the last comes before the night, at
-	// 21:50.
-	start = time.Date(2026, 12, 13, 2, 0, 0, 0, time.UTC)
-	r = afterRig(t, start)
-	r.play()
+	// A post due at night, held till 08:00, past the window:
+	// dropped.
+	start = time.Date(2026, 12, 13, 23, 30, 0, 0, time.UTC)
+	r = waitRig(t, start, afterSrc("1m", "20h", "10h"), time.Minute)
 	at, _ = r.afterPosts(start, 3*24*time.Hour)
-	// 02:30 → 08:00; 14:30; the window ends at 01:55 the next day.
-	want = []time.Duration{6 * time.Hour, 12*time.Hour + 30*time.Minute, 19*time.Hour + 50*time.Minute}
+	// Ends 23:31; the first due 19:31 the next day; the window ends
+	// 23:25 then; the second, due 05:31 after it, would wait till 08:00.
+	want = []time.Duration{20*time.Hour + time.Minute}
 	if !slices.Equal(at, want) {
 		t.Fatalf("posts at %v, want %v", at, want)
 	}
@@ -161,7 +164,7 @@ func TestAfterEndCancelled(t *testing.T) {
 	r.story("", aliceDM, alice, true)
 	r.ops()
 	at, _ := r.afterPosts(start, 3*24*time.Hour)
-	if want := []time.Duration{30 * time.Minute, 12*time.Hour + 30*time.Minute, 21*time.Minute + postWindow - remindMargin}; !slices.Equal(at, want) {
+	if want := []time.Duration{30 * time.Minute, 12*time.Hour + 30*time.Minute}; !slices.Equal(at, want) {
 		t.Fatalf("posts after a restart at %v, want %v", at, want)
 	}
 }
@@ -221,12 +224,12 @@ func TestAfterEndLateEnding(t *testing.T) {
 	}
 }
 
-// TestAfterEndMovedTooSoon: one past the window, moved to before its
-// end, under an hour after the one before, is not posted, nor any after.
-func TestAfterEndMovedTooSoon(t *testing.T) {
+// TestAfterEndPastWindow: one due past the window is not posted, nor any
+// after it, though one before it was.
+func TestAfterEndPastWindow(t *testing.T) {
 	start := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	// Ends at 09:01; posts due 08:01 and 10:01 the next day; the window
-	// ends at 08:55, the second moved to 08:45, 44 minutes after the first.
+	// ends at 08:55.
 	r := waitRig(t, start, afterSrc("1m", "23h", "2h", "1h"), time.Minute)
 	if _, texts := r.afterPosts(start, 3*24*time.Hour); !slices.Equal(texts, []string{"_[Alice waits.]_"}) {
 		t.Fatalf("posts %q", texts)
@@ -246,8 +249,8 @@ func TestAfterEndDown(t *testing.T) {
 	r.clock.now = r.clock.now.Add(12*time.Hour + 40*time.Minute) // 20:40, both due
 	r.start(nil)
 	r.utc()
-	// The last moved to 21:50, before the night before the window ends.
-	if _, texts := r.afterPosts(start, 2*24*time.Hour); !slices.Equal(texts, []string{"_[Play again, Bob?]_", "_[Last call.]_"}) {
+	// Only one of the two due; the last, past the window, dropped.
+	if _, texts := r.afterPosts(start, 2*24*time.Hour); !slices.Equal(texts, []string{"_[Play again, Bob?]_"}) {
 		t.Fatalf("posts %q", texts)
 	}
 }

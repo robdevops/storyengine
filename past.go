@@ -149,12 +149,12 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 		return gone
 	case n < 1 || n > len(a.Choices):
 		return "That button is out of date."
-	case n == a.Chose && (len(ch.Found[a.Story]) == 0 || ch.Play != nil && ch.Play.Run == run):
+	case n == a.Chose && (!s.foundLocked(ch, a.Story) || ch.Play != nil && ch.Play.Run == run):
 		// The play on took it: a second tap of a choice just made, say,
 		// would go back and play its path again.
 		return "Already chosen."
-	case len(ch.Found[a.Story]) == 0:
-		return "You can change a past choice once you've reached an ending."
+	case !s.foundLocked(ch, a.Story):
+		return s.lockLine(a.Story, func(st *story.Story) string { return st.ChoiceLocked }, "You can change a past choice once you've reached an ending.")
 	case st.Passages[a.Choices[n-1].Target] == nil:
 		return gone
 	}

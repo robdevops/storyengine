@@ -52,44 +52,18 @@ func (s *server) dayTime(t time.Time) time.Time {
 	return time.Date(lt.Year(), lt.Month(), lt.Day(), nightEnd, 0, 0, 0, s.loc)
 }
 
-// dayBefore is t, or, at night, remindMargin before it began.
-func (s *server) dayBefore(t time.Time) time.Time {
-	lt := t.In(s.loc)
-	switch h := lt.Hour(); {
-	case h < nightEnd:
-		lt = lt.AddDate(0, 0, -1)
-	case h < nightStart:
-		return t
-	}
-	return time.Date(lt.Year(), lt.Month(), lt.Day(), nightStart, 0, 0, 0, s.loc).Add(-remindMargin)
-}
-
 // laterAt is when a's next post is to be posted, or zero if none is to
-// come: when it is due, or at night the morning after. Past the posting
-// window, it is posted remindMargin before the window's end instead, or
-// before the night if that is at night, if that is at least remindFirst
-// after the one before, or after the ending for the first; else neither
-// it nor any after it is posted, as for the reminders of a question.
+// come: when it is due, or at night the morning after. One that would
+// then fall past the posting window is dropped, never moved, and so is
+// every one after it, due later still.
 func (s *server) laterAt(a *afterEnd) time.Time {
 	if a == nil || len(a.Posts) == 0 {
 		return time.Time{}
 	}
-	end := a.Active.Add(postWindow)
-	at := s.dayTime(a.Posts[0].At)
-	if !at.Before(end) {
-		at = s.dayBefore(end.Add(-remindMargin))
-		prev := a.Last
-		if prev.IsZero() {
-			prev = a.Ended // the ending's own post
-		}
-		if !prev.IsZero() && at.Sub(prev) < remindFirst {
-			return time.Time{}
-		}
+	if at := s.dayTime(a.Posts[0].At); at.Before(a.Active.Add(postWindow)) {
+		return at
 	}
-	if !at.Before(end) {
-		return time.Time{}
-	}
-	return at
+	return time.Time{}
 }
 
 // afterEndLocked keeps p's story's posts after its ending, which p has

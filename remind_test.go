@@ -84,15 +84,14 @@ func TestReminders(t *testing.T) {
 	}
 }
 
-// TestReminderWindow: no reminder is posted past the posting window: the
-// second comes 10 minutes before its end instead, if that is an hour or
-// more after the first; else it, or both, are skipped.
+// TestReminderWindow: no reminder is posted past the posting window: one
+// that would be is dropped, never moved, and so is any after it.
 func TestReminderWindow(t *testing.T) {
 	for _, c := range []struct {
 		delay string
 		want  []time.Duration // after the start, the last use
 	}{
-		{"20h", []time.Duration{21 * time.Hour, postWindow - remindMargin}},
+		{"20h", []time.Duration{21 * time.Hour}},
 		{"22h", []time.Duration{23 * time.Hour}},
 		{"23h", nil},
 	} {

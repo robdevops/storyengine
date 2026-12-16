@@ -227,3 +227,81 @@ func TestExtraPlaces(t *testing.T) {
 		t.Fatalf("the ending without buttons %q", p)
 	}
 }
+
+// TestGameEndings: an ending of one of a game's stories opens rewinds,
+// past choices and fast mode in all of them, its other languages and its
+// extra stories, as an app's one flag does; another game's stays shut.
+func TestGameEndings(t *testing.T) {
+	r := newRig(t, nil)
+	writePorch(t, filepath.Join(r.dir, "stories"))
+	r.restart(nil)
+	found := func(id string) bool {
+		r.s.mu.Lock()
+		defer r.s.mu.Unlock()
+		return r.s.foundLocked(r.s.chats[aliceDM], id)
+	}
+	game := []string{"porch_en", "porch_de", "porch.extra1_en", "porch.extra1_de"}
+	if found("porch_en") {
+		t.Fatal("open before any ending")
+	}
+	const closed = "Fast mode opens once you've reached an ending."
+	r.story(`"Bob's Night" de`, aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	r.ops()
+	if got := words(r.story("fast", aliceDM, alice, false)); got != closed {
+		t.Fatalf("fast before an ending %q", got)
+	}
+	r.pick("2", aliceDM, alice) // the German extra story's ending
+	r.clock.advance(time.Minute)
+	r.ops()
+	for _, id := range game {
+		if !found(id) {
+			t.Errorf("%s shut after an ending of the German extra story", id)
+		}
+	}
+	if found("test") {
+		t.Error("another game opened")
+	}
+	// The English story, never played, opens fast mode and rewinds.
+	r.story(`"The Porch" en`, aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	r.ops()
+	if got := words(r.story("fast", aliceDM, alice, false)); !strings.HasPrefix(got, "⏩ Fast mode") {
+		t.Fatalf("fast in the English story %q", got)
+	}
+	if got := words(r.story("rewind", aliceDM, alice, false)); strings.Contains(got, "Rewind opens") {
+		t.Fatalf("rewind in the English story %q", got)
+	}
+	r.story("stop", aliceDM, alice, false)
+	r.story("test", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	r.ops()
+	if got := words(r.story("rewind", aliceDM, alice, false)); got != "Rewind opens once the story reaches an ending." {
+		t.Fatalf("rewind in another game %q", got)
+	}
+}
+
+// TestLockLines: a story's own lines for a rewind, a past choice or fast
+// mode asked for before an ending replace storyengine's.
+func TestLockLines(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "own", ":: StorySettings\nrewind locked: Bob says: finish first.\nfast locked:   Not   yet, Alice.\n\n"+
+		":: Start\nAlice waits.\n<<choice [[Go|End]]>> <<choice [[Stay|End]]>>\n\n:: End\nBye.\n")
+	r.restart(nil)
+	r.story("own", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	r.ops()
+	if got := words(r.story("rewind", aliceDM, alice, false)); got != "Bob says: finish first." {
+		t.Errorf("rewind %q", got)
+	}
+	if got := words(r.story("fast", aliceDM, alice, false)); got != "Not yet, Alice." {
+		t.Errorf("fast %q", got)
+	}
+	r.story("stop", aliceDM, alice, false)
+	r.story("test", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	r.ops()
+	if got := words(r.story("rewind", aliceDM, alice, false)); got != "Rewind opens once the story reaches an ending." {
+		t.Errorf("rewind in a story with none of its own %q", got)
+	}
+}
