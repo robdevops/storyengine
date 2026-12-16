@@ -316,4 +316,73 @@ func TestFixParts(t *testing.T) {
 	if _, ok := codeTokens(`"Hi`); ok {
 		t.Error("unterminated")
 	}
+	for _, js := range []string{"\"Hi\nBob\"", "'Hi\r'"} {
+		if _, ok := codeTokens(js); ok {
+			t.Errorf("line break in %q", js)
+		}
+	}
+	if _, ok := codeTokens("`Hi\nBob`"); !ok {
+		t.Error("line break in a template literal")
+	}
+}
+
+// TestFixMisaligned: a line's fix is skipped where the language's
+// waypoint has another number of lines than the English's, as its Nth
+// may be another's; two fixes of one action, by two English actions of
+// one identifier, apply the first only, the second skipped.
+func TestFixMisaligned(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "alice")
+	cnWaypoints := strings.Replace(fixWaypoints("Halo Bob.", "Hai ", ", hier Bob.", "Am Tor.", "Tschau"),
+		`"Gate": [`, `"Gate": [
+	{"type": "text", "js": "\"Vor dem Tor.\";"},`, 1)
+	enCategories := strings.Replace(fixCategoriesEn, `{"identifier": "Bye", "title": "Leave"`, `{"identifier": "Bye", "title": "Out"}, {"identifier": "Bye", "title": "Leave"`, 1)
+	writeFiles(t, dir, map[string]string{"game.apk": apkOf(t, map[string]string{
+		"waypoints_en.json":  fixWaypoints("Hello, Bob.", "Hi ", ", Bob here.", "At the gate.", "Bye"),
+		"categories_en.json": enCategories,
+		"strings_en.json":    `{"ui_ok": "OK"}`,
+		"waypoints_cn.json":  cnWaypoints,
+		"categories_cn.json": fixCategoriesCn,
+		"strings_cn.json":    `{"ui_ok": "Gut"}`,
+	})})
+	pkg := filepath.Join(dir, "game.apk")
+	writeFix(t, pkg, `[
+	{"id": "W:Gate#0", "en": "`+fp("At the gate.")+`", "text": "Am alten Tor."},
+	{"id": "W:Start#0", "en": "`+fp("Hello, Bob.")+`", "text": "Hallo again."},
+	{"id": "C:again#0.title", "en": "`+fp("Out")+`", "text": "Raus"},
+	{"id": "C:again#1.title", "en": "`+fp("Leave")+`", "text": "Fort"}
+]`)
+	files, _ := cnFiles(t, dir)
+	if strings.Contains(files["waypoints"], "Am alten Tor") || !strings.Contains(files["waypoints"], "Hallo again.") {
+		t.Errorf("waypoints:\n%s", files["waypoints"])
+	}
+	if !strings.Contains(files["categories"], `"title": "Raus"`) || strings.Contains(files["categories"], "Fort") {
+		t.Errorf("categories:\n%s", files["categories"])
+	}
+	if out, _ := checkOut("-v", dir); !strings.Contains(out, ": fixes cn: 2 applied, 2 skipped (0 changed source, 0 unknown id, 0 code mismatch, 2 other)\n") {
+		t.Errorf("check:\n%s", out)
+	}
+}
+
+// TestFixTwoFiles: of two fix files of one language, by its two codes,
+// the one named as its story files are is used, and the other noted.
+func TestFixTwoFiles(t *testing.T) {
+	dir, pkg := fixGame(t, t.TempDir())
+	writeFix(t, pkg, `[]`)
+	os.WriteFile(pkg+".fix.zh.json", []byte(`{"lang": "zh", "fixes": []}`), 0o600)
+	out, _ := checkOut("-v", dir)
+	if !strings.Contains(out, pkg+": game.apk.fix.zh.json: ignored, as game.apk.fix.cn.json is used for that language\n") || strings.Contains(out, "no story in that language") {
+		t.Errorf("check:\n%s", out)
+	}
+}
+
+// TestFixNotString: a "js" fix of a text entry whose js isn't a string
+// is refused, its code tokens the same or not.
+func TestFixNotString(t *testing.T) {
+	w, _ := parseDoc([]byte(`{"A": [{"type": "text", "js": 12}]}`))
+	docs := wpDocs{w: w}
+	js := "12"
+	_, _, why := planFix(fix{ID: "W:A#0", En: fp("12"), JS: &js}, docs, docs, map[string]bool{}, map[fixTarget]bool{})
+	if why != fixCode {
+		t.Errorf("why %d", why)
+	}
 }

@@ -661,7 +661,7 @@ unpacked into a folder. Each language may have one.
 
 ```json
 {"lang": "cn", "fixes": [
-  {"id": "W:Start#0", "en": "185f8db32271fe25", "text": "Hello again, Bob."},
+  {"id": "W:Start#0", "en": "…", "text": "Hello again, Bob."},
   {"id": "C:next#1.title", "en": "…", "text": "Leave"},
   {"id": "S:ui_ok", "en": "…", "text": "Fine"},
   {"id": "W:Gate#2", "en": "…", "js": "\"Hi \" + gameData.story.name + \", Alice here.\";", "note": "why"}
@@ -674,7 +674,10 @@ left out.
 
 - **`id`** names a piece of text, the same in every language:
   - `W:WAYPOINT#N`, the Nth `text` entry of that waypoint, from 0,
-    counting only its `text` entries;
+    counting only its `text` entries. N counts in the English, and the
+    fix goes to the language's Nth; where the language's waypoint has
+    another number of `text` entries than the English's, its lines may
+    not line up, and the fix is skipped;
   - `C:CATEGORY#I.FIELD`, the field, `title`, `short` or `full`, of the
     action at index I, from 0, of that category's `actions` in the
     *English* categories file. The language's action is the one with
@@ -682,7 +685,8 @@ left out.
     language's file may order its categories and actions otherwise;
   - `S:KEY`, the strings file's `KEY`.
 - **`en`** is the fingerprint of the English text the fix was made
-  against: the first 16 hex digits of the SHA-256 of its UTF-8. For a
+  against: the first 16 hex digits of the SHA-256 of its UTF-8 (of
+  `Hello`, `185f8db32271fe25`). For a
   `W` id that is the text entry's `js`, with a trailing `;` and spaces
   taken off, decoded if it is then a single JSON string literal, and
   else the `js` itself, trimmed; for `C` and `S`, the English value. A
@@ -696,16 +700,21 @@ left out.
   `;`). For a line whose `js` is an expression, give **`js`** in its
   place: the new expression, taken only if its code outside its string
   literals is the same, token for token, as the language's, so that
-  only what the literals say changes.
+  only what the literals say changes. The language's `js` must be a
+  string. The check is of tokens only: a literal the code tests or
+  looks up by (`x == "yes"`, `a["key"]`) can be changed too, so change
+  only literals that are text. A double- or single-quoted literal may
+  not span two lines; use `\n`.
 - **`note`** is for the owner, and not read.
 
 The fixes are applied as the package's story files are read, before
 the language's story is made from them, by replacing those strings and
 nothing else, so its lines, choices, buttons and strings are the fixed
 ones. A fix is skipped, and counted, if its English has changed, its id
-is not in the package, its `text` is empty, it changes an expression's
-code or gives `text` for one, or another of the same id was applied
-before it. The format names nothing of the engine's, so another player
+is not in the package, its `text` is empty or only spaces, it changes
+an expression's code or gives `text` for one, its waypoint's lines don't
+line up with the English's, or another of the same id, or of the same
+text (two English actions of one identifier), was applied before it. The format names nothing of the engine's, so another player
 of the same packages, a web player say, could use them too.
 
 ## Add-on files

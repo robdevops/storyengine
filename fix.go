@@ -88,17 +88,32 @@ func fixNotes(pkg string, vs []variant) []string {
 	en := slices.IndexFunc(vs, func(v variant) bool { code, _ := langOf(v.id); return code == "en" && v.waypoints != "" })
 	var notes []string
 	used := map[string]bool{}
+	shadowed := map[string]string{} // a file not used, as another of its language is: that one's name
 	for i := range vs {
 		code, path := "", ""
-		for c, p := range files {
-			if sameLang(vs[i].id, c) && (path == "" || c == ownCode(vs[i].id)) {
-				code, path = c, p
+		var also []string
+		for _, c := range slices.Sorted(maps.Keys(files)) {
+			if !sameLang(vs[i].id, c) {
+				continue
+			}
+			if path == "" || c == ownCode(vs[i].id) {
+				if path != "" {
+					also = append(also, code)
+				}
+				code, path = c, files[c]
+			} else {
+				also = append(also, c)
 			}
 		}
 		if path == "" {
 			continue
 		}
 		used[code] = true
+		for _, c := range also {
+			if !used[c] {
+				shadowed[c] = filepath.Base(path)
+			}
+		}
 		if vs[i].waypoints == "" {
 			notes = append(notes, fmt.Sprintf("%s: %s: fix file not supported for this package type, ignored", pkg, filepath.Base(path)))
 			continue
@@ -110,7 +125,12 @@ func fixNotes(pkg string, vs []variant) []string {
 		vs[i].fix = f
 	}
 	for _, code := range slices.Sorted(maps.Keys(files)) {
-		if !used[code] {
+		if used[code] {
+			continue
+		}
+		if other, ok := shadowed[code]; ok {
+			notes = append(notes, fmt.Sprintf("%s: %s: ignored, as %s is used for that language", pkg, filepath.Base(files[code]), other))
+		} else {
 			notes = append(notes, fmt.Sprintf("%s: %s: ignored, as the package has no story in that language", pkg, filepath.Base(files[code])))
 		}
 	}
@@ -227,8 +247,9 @@ func (f *fixSet) apply() {
 		}
 		edits := map[*jfile][]fixEdit{}
 		seen := map[string]bool{}
+		hit := map[fixTarget]bool{}
 		for _, fx := range fixes {
-			jf, e, why := planFix(fx, target, en, seen)
+			jf, e, why := planFix(fx, target, en, seen, hit)
 			switch why {
 			case fixApplied:
 				edits[jf] = append(edits[jf], e)
@@ -308,14 +329,26 @@ type fixEdit struct {
 	value      []byte
 }
 
+// fixTarget is a value a fix edits: its document and where it starts.
+type fixTarget struct {
+	jf    *jfile
+	start int
+}
+
 // planFix is the edit fx makes to the target's documents, and the
-// document, or why it is skipped. seen is the ids already applied: a
-// second fix of one id is skipped.
-func planFix(fx fix, target, en wpDocs, seen map[string]bool) (*jfile, fixEdit, int) {
+// document, or why it is skipped. seen is the ids already applied, and
+// hit the values: a second fix of one id, or of one value by another id
+// (two English actions of one identifier), is skipped.
+func planFix(fx fix, target, en wpDocs, seen map[string]bool, hit map[fixTarget]bool) (*jfile, fixEdit, int) {
 	jf, e, why := planOne(fx, target, en, seen)
-	if why == fixApplied {
-		seen[fx.ID] = true
+	if why != fixApplied {
+		return jf, e, why
 	}
+	if hit[fixTarget{jf, e.start}] {
+		return nil, fixEdit{}, fixOther
+	}
+	seen[fx.ID] = true
+	hit[fixTarget{jf, e.start}] = true
 	return jf, e, why
 }
 
@@ -345,6 +378,11 @@ func planOne(fx fix, target, en wpDocs, seen map[string]bool) (*jfile, fixEdit, 
 	if n == nil {
 		return nil, fixEdit{}, fixUnknown
 	}
+	if id.kind == idW && textEntries(target.w, id.key) != textEntries(en.w, id.key) {
+		// The language's lines don't line up with the English's in this
+		// waypoint: its Nth may be another line's.
+		return nil, fixEdit{}, fixOther
+	}
 	if id.kind != idW {
 		if fx.JS != nil || n.kind != chQuote {
 			return nil, fixEdit{}, fixOther
@@ -362,6 +400,9 @@ func planOne(fx fix, target, en wpDocs, seen map[string]bool) (*jfile, fixEdit, 
 			code += ";"
 		}
 		return jf, fixEdit{n.start, n.end, jsonString(code)}, fixApplied
+	}
+	if n.kind != chQuote {
+		return nil, fixEdit{}, fixCode
 	}
 	was, ok1 := codeTokens(js)
 	now, ok2 := codeTokens(*fx.JS)
@@ -445,7 +486,8 @@ func jsSource(js string) string {
 // codeTokens is js's code: its tokens outside its string literals, each
 // literal one token, so two with the same tokens differ only in what
 // their literals say. A template literal with ${} in it is a token as it
-// is. It is false if a literal is unterminated.
+// is. It is false if a literal is unterminated, or a "" or ” one has a
+// line break in it.
 func codeTokens(js string) ([]string, bool) {
 	var out []string
 	for i := 0; i < len(js); {
@@ -456,6 +498,9 @@ func codeTokens(js string) ([]string, bool) {
 		case r == chQuote || r == chApos || r == chBacktick:
 			j := i + 1
 			for j < len(js) && js[j] != byte(r) {
+				if r != chBacktick && (js[j] == chNL || js[j] == chCR) {
+					return nil, false // a line break ends no "" or '' literal in JavaScript
+				}
 				if js[j] == chBackslash {
 					j++
 				}
@@ -517,6 +562,25 @@ func (d wpDocs) source(id fixID, en wpDocs) (string, bool) {
 		return "", false
 	}
 	return jf.str(n)
+}
+
+// textEntries is how many "text" entries waypoint key of waypoints
+// file d has, -1 if d has no such waypoint.
+func textEntries(d *jfile, key string) int {
+	if d == nil {
+		return -1
+	}
+	es := d.get(d.root, key)
+	if es == nil || es.kind != chArray {
+		return -1
+	}
+	n := 0
+	for _, e := range es.kids {
+		if s, ok := d.str(d.get(e, "type")); ok && s == "text" {
+			n++
+		}
+	}
+	return n
 }
 
 // find is the node of id's value in d: a text entry's js, an action's
@@ -756,7 +820,7 @@ func (d *jfile) actions(cat string) []*jnode {
 
 // edit is d's bytes with edits made.
 func (d *jfile) edit(edits []fixEdit) []byte {
-	slices.SortFunc(edits, func(a, b fixEdit) int { return a.start - b.start })
+	slices.SortStableFunc(edits, func(a, b fixEdit) int { return a.start - b.start })
 	var out bytes.Buffer
 	at := 0
 	for _, e := range edits {

@@ -92,7 +92,9 @@ changed since is skipped. `storyengine check -v` gives a line for each
 language with a fix file: how many fixes were applied, and how many
 skipped, by why; without `-v`, the line comes only when some were
 skipped. A fix file that isn't valid JSON is a warning, and the story is
-read without it. `storyengine fixstamp PACKAGE FIXFILE` fills in each
+read without it. A line's fix is skipped where the language's waypoint
+has another number of lines than the English's, counted as other.
+`storyengine fixstamp PACKAGE FIXFILE` fills in each
 fix's fingerprint of the English; `storyengine fixstamp -check` only
 reports. Neither prints any of the text.
 
