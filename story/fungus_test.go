@@ -13,6 +13,7 @@ import (
 // The invented game's own classes.
 const (
 	aliceSays  = "Garden.AliceSays"
+	bobSays    = "Garden.BobSays"
 	bobThinks  = "Garden.BobThinks"
 	aliceSends = "Garden.AliceSends"
 	goTo       = "Garden.GoTo"
@@ -59,7 +60,7 @@ func vObj(es ...layout.Entry) layout.Value {
 
 func (g *fgame) cmd(class string, indent int, es ...layout.Entry) *fungus.Cmd {
 	base := []string{"Fungus.Command"}
-	if class == aliceSays || class == bobThinks {
+	if class == aliceSays || class == bobThinks || class == bobSays {
 		base = []string{"Fungus.Say", "Fungus.Command"}
 	}
 	return &fungus.Cmd{ID: g.next(), Class: class, Base: base, Indent: indent, F: vObj(es...)}
@@ -570,6 +571,38 @@ func TestFungusDefaults(t *testing.T) {
 	got := playFungus(t, s, nil)
 	if want := []string{"One.", "Two.", "> Mine.", "**BobThinks:** Hmm."}; !slices.Equal(got.lines, want) {
 		t.Errorf("lines %q, want %q", got.lines, want)
+	}
+}
+
+// TestFungusSpeakersFound: with no speakers given, the reader's own
+// lines are those that start the blocks the choices lead to, even of a
+// class of the game's; the most of the rest are plain; a dialog box
+// that shows no name is a thought's, and one that shows a name names
+// its lines. A picture with no flag is the reader's.
+func TestFungusSpeakersFound(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	gate := g.block("Gate", none)
+	path := g.block("Path", none)
+	start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Hi, Bob."), g.say(aliceSays, 0, "The gate or the path?"),
+		g.say(bobThinks, 0, "Both look nice."), g.say("Fungus.Say", 0, "The gate creaks."),
+		g.menu("The gate", gate, false), g.menu("The path", path, false)}
+	gate.Commands = []*fungus.Cmd{g.say(bobSays, 0, "The gate, then."), g.say(aliceSays, 0, "Good."),
+		g.cmd(aliceSends, 0, ent("picture", vRef(0)), ent("message", vStr("Look!")))}
+	path.Commands = []*fungus.Cmd{g.say(bobSays, 0, "The path.")}
+	o := FungusOptions{
+		Pictures: map[string]FungusPicture{aliceSends: {Sprite: "picture", Text: "message"}},
+		Dialogs:  map[string]FungusDialog{bobThinks: {}, "": {Named: true, Name: "Narrator"}, aliceSays: {Named: true, Name: "Alice"}},
+	}
+	s := parseFungus(t, gateGame(g.flowchart(nil, start, gate, path)), o)
+	got := playFungus(t, s, nil, "The gate")
+	want := []string{"Hi, Bob.", "The gate or the path?", "**Thought:** Both look nice.", "**Narrator:** The gate creaks.",
+		"> The gate, then.", "Good.", "> Look!"}
+	if !slices.Equal(got.lines, want) {
+		t.Errorf("lines %q, want %q", got.lines, want)
+	}
+	if s.Player != "me" {
+		t.Errorf("player %q", s.Player)
 	}
 }
 

@@ -27,10 +27,17 @@ type FungusOptions struct {
 	// Speakers are the tag and name of each speaker, by key: the full
 	// class name of a command that derives from Fungus.Say or is a
 	// picture command, "" for Fungus.Say itself. A line of a speaker with
-	// no tag, or of a key not here, is plain. With none, each key gets a
-	// tag of its own, named after its class, but the one with the most
-	// lines, whose are plain, and stock Say, the reader's own, "me".
+	// no tag, or of a key not here, is plain. With none, they are worked
+	// out from the story: the reader's own, tagged Player or "me", is the
+	// key whose lines start more than half of the blocks a choice leads
+	// to that start with a line, else stock Say; of the others, the one
+	// with the most lines is plain; and any other has a tag of its own,
+	// named by its dialog (Dialogs), else after its class. A picture
+	// with a Final field is plain, and one without it the reader's own.
 	Speakers map[string]FungusSpeaker
+	// Dialogs are the dialog boxes the lines of each speaker key are
+	// shown in, where the game's code tells them.
+	Dialogs map[string]FungusDialog
 	// Pictures are the game's commands that show a picture and a line,
 	// by full class name.
 	Pictures map[string]FungusPicture
@@ -63,6 +70,15 @@ type FungusOptions struct {
 // FungusSpeaker is a speaker's tag and the name StorySpeakers gives it,
 // "" for none.
 type FungusSpeaker struct{ Tag, Name string }
+
+// FungusDialog is a dialog box lines are shown in: whether it shows a
+// name beside them, and the name, if it can be read. Lines in one that
+// shows none are a voice with no name, as thoughts are: they are posted
+// as a thought's, "**Thought:** …".
+type FungusDialog struct {
+	Named bool
+	Name  string
+}
 
 // FungusPicture is a picture command's fields: the picture, the line,
 // and, if any, the bool that, set, ends its chain.
@@ -138,6 +154,9 @@ const (
 	maxDepth = 7        // the deepest a block is shown before it is reached by a link
 	endVar   = "$end_id"
 	plainKey = "me" // the reader's tag when the caller gives none
+
+	thoughtTag  = "thought" // the tag of lines in a dialog that shows no name
+	thoughtName = "Thought"
 
 	underscore  = 0x5f   // the one mark a variable's name may have
 	singleQuote = "\x27" // quotes a Twee string that has a double quote
@@ -620,8 +639,7 @@ func (c *fConv) speakers() {
 	var keys []string
 	for _, fb := range c.order {
 		for _, cm := range fb.cmds {
-			_, pic := c.o.Pictures[cm.Class]
-			if !cm.Is(fcSay) && !pic {
+			if _, pic := c.o.Pictures[cm.Class]; pic || !cm.Is(fcSay) {
 				continue
 			}
 			k := c.key(cm)
@@ -631,26 +649,87 @@ func (c *fConv) speakers() {
 			lines[k]++
 		}
 	}
+	reader, hasReader := c.reader()
+	if !hasReader {
+		_, hasReader = lines[""]
+	}
+	if hasReader && c.o.Player == "" {
+		c.o.Player = plainKey
+	}
 	most := ""
-	for i, k := range keys {
-		if i == 0 || lines[k] > lines[most] {
-			most = k
+	first := true
+	for _, k := range keys {
+		if !(hasReader && k == reader) && (first || lines[k] > lines[most]) {
+			most, first = k, false
 		}
 	}
+	thought := false
 	for i, k := range keys {
-		switch {
+		switch d, ok := c.o.Dialogs[k]; {
+		case hasReader && k == reader:
+			c.tags[k] = FungusSpeaker{Tag: c.o.Player}
 		case k == most:
 			c.tags[k] = FungusSpeaker{}
-		case k == "":
-			if c.o.Player == "" {
-				c.o.Player = plainKey
-			}
-			c.tags[k] = FungusSpeaker{Tag: c.o.Player}
+		case ok && !d.Named && !thought:
+			c.tags[k] = FungusSpeaker{Tag: thoughtTag, Name: thoughtName}
+			thought = true
 		default:
 			name := k[strings.LastIndex(k, ".")+1:]
+			switch {
+			case ok && !d.Named:
+				name = thoughtName
+			case ok && d.Name != "":
+				name = d.Name
+			case k == "":
+				name = "Say"
+			}
 			c.tags[k] = FungusSpeaker{Tag: "k" + strconv.Itoa(i+1), Name: name}
 		}
 	}
+	for name, p := range c.o.Pictures {
+		if p.Final == "" && hasReader {
+			c.tags[name] = FungusSpeaker{Tag: c.o.Player}
+		} else {
+			c.tags[name] = FungusSpeaker{}
+		}
+	}
+}
+
+// reader is the key of the reader's own lines, as the choices show it:
+// the one whose lines start more than half of the blocks a choice leads
+// to that start with a line; false if none does.
+func (c *fConv) reader() (string, bool) {
+	opens := map[string]int{}
+	total := 0
+	done := map[*fBlock]bool{}
+	for _, fb := range c.order {
+		for _, cm := range fb.cmds {
+			if cm.Class != fcMenu {
+				continue
+			}
+			t := c.blocks[fb.scene.Block(fRef(cm.F, "targetBlock"))]
+			if t == nil || done[t] {
+				continue
+			}
+			done[t] = true
+			for _, first := range t.cmds {
+				if _, pic := c.o.Pictures[first.Class]; pic || first.Class == fcMenu {
+					break
+				}
+				if first.Is(fcSay) {
+					opens[c.key(first)]++
+					total++
+					break
+				}
+			}
+		}
+	}
+	for k, n := range opens {
+		if 2*n > total {
+			return k, true
+		}
+	}
+	return "", false
 }
 
 // key is a line's speaker key: its class if it isn't stock Say.

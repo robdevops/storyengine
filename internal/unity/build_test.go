@@ -43,6 +43,8 @@ func TestNative(t *testing.T) {
 	f.Add(6, 28, unitytest.Texture{Name: "gate", Width: 64, Height: 32, Format: 4, Data: []byte{9, 8, 7}}.Bytes())
 	f.Add(7, 28, unitytest.Texture{Name: "garden", Width: 8, Height: 8, Format: 28, Stream: "sharedassets0.assets.resS", Offset: 16, Size: 32}.Bytes())
 	f.Add(8, 213, unitytest.Sprite{Name: "gate", Rect: [4]float32{0, 0, 64, 32}, TextureRect: [4]float32{1, 2, 3, 4}, Texture: unitytest.Ref{Path: 6}}.Bytes())
+	f.Add(9, 4, unitytest.Transform{GameObject: unitytest.Ref{Path: 1}, Children: []unitytest.Ref{{Path: 10}}}.Bytes())
+	f.Add(10, 224, unitytest.Transform{GameObject: unitytest.Ref{Path: 11}, Father: unitytest.Ref{Path: 9}, Rect: true}.Bytes())
 	s := readFile(t, f.Bytes())
 
 	g, err := s.GameObject(find(t, s, 1))
@@ -76,6 +78,15 @@ func TestNative(t *testing.T) {
 	sp, err := s.Sprite(find(t, s, 8))
 	if err != nil || sp.Name != "gate" || sp.Rect != (unity.Rect{0, 0, 64, 32}) || sp.TextureRect != (unity.Rect{1, 2, 3, 4}) || sp.Texture != (unity.PPtr{PathID: 6}) {
 		t.Fatalf("%+v %v", sp, err)
+	}
+
+	tr, err := s.Transform(find(t, s, 9))
+	if err != nil || tr.GameObject.PathID != 1 || !slices.Equal(tr.Children, []unity.PPtr{{PathID: 10}}) || !tr.Father.Null() {
+		t.Fatalf("%+v %v", tr, err)
+	}
+	tr, err = s.Transform(find(t, s, 10))
+	if err != nil || tr.GameObject.PathID != 11 || len(tr.Children) != 0 || tr.Father.PathID != 9 {
+		t.Fatalf("rect: %+v %v", tr, err)
 	}
 
 	// The wrong class, data left over, and textures of another version.

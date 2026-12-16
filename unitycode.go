@@ -15,22 +15,7 @@ import (
 // A Fungus game in a Unity build does some of what its story needs in
 // its own commands' C# code: unityRules is what story.ParseFungus is told
 // of them, each found by the shape of the code that holds it, never by a
-// name of the game's, as appcode.go does for an app's code. The one
-// exception is unitySpeakers.
-
-// unitySpeakers are Say commands of games' own that say whose lines they
-// are only by their class, by full class name: their tag and the name
-// StorySpeakers gives it, an empty tag for the plain lines of the one the
-// reader talks with. A game with one of them has stock Say as the
-// reader's own lines.
-var unitySpeakers = map[string]story.FungusSpeaker{
-	"Fungus.SheSays": {},
-	"Fungus.IThink":  {Tag: "thought", Name: "Thought"},
-}
-
-// unityPlayer is the tag of the reader's own lines in a game whose
-// speakers unitySpeakers gives.
-const unityPlayer = "me"
+// name of the game's, as appcode.go does for an app's code.
 
 // The engine's and runtime's types and members the rules look for.
 const (
@@ -142,10 +127,16 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 	} else if len(after) > 1 {
 		notes = append(notes, fmt.Sprintf("derived picture chains: none, as the code sends %d chains a picture could start", len(after)))
 	}
-	o.Speakers = speakersOf(says, o.Pictures)
-	if o.Speakers != nil {
-		o.Player = unityPlayer
-		notes = append(notes, "derived speakers: the game's own Say commands, by class: the reader's own lines, the other's, and thoughts")
+	o.Dialogs = dialogsOf(d, g, used, says)
+	if len(o.Dialogs) > 0 {
+		named := 0
+		for _, dl := range o.Dialogs {
+			if dl.Named {
+				named++
+			}
+		}
+		notes = append(notes, fmt.Sprintf("derived speakers' dialogs: %d of %d Say commands, by their code, %d showing a name",
+			len(o.Dialogs), len(says), named))
 	}
 	var found []string
 	for _, k := range []struct{ key, one, many string }{
@@ -200,27 +191,88 @@ func commandType(d *clr.Domain, cm *fungus.Cmd) *clr.Type {
 	return nil
 }
 
-// speakersOf is the speakers of a game with one of unitySpeakers' Say
-// commands, says: stock Say and each picture that is the reader's (one
-// with no flag, as a picture the reader sends has) the reader's, the
-// rest as unitySpeakers has them, else plain; nil for any other game.
-func speakersOf(says map[string]bool, pics map[string]story.FungusPicture) map[string]story.FungusSpeaker {
-	var out map[string]story.FungusSpeaker
-	for name := range says {
-		if sp, ok := unitySpeakers[name]; ok {
-			out = setIn(out, name, sp)
+// dialogsOf is the dialog box each Say command of says, of the classes
+// used, shows its lines in, by speaker key ("" for stock Say), where
+// its own code tells it: the code stores a dialog into its
+// setSayDialog field from a static property or field of a class whose
+// script sits on the dialog box's game object, in one of g's scenes.
+// It shows a name if it does so in any scene.
+func dialogsOf(d *clr.Domain, g *fungus.Game, used map[string]*clr.Type, says map[string]bool) map[string]story.FungusDialog {
+	var out map[string]story.FungusDialog
+	for _, name := range slices.Sorted(maps.Keys(says)) {
+		holder := dialogHolder(d, used[name])
+		if holder == "" {
+			continue
 		}
-	}
-	if out == nil {
-		return nil
-	}
-	out[""] = story.FungusSpeaker{Tag: unityPlayer}
-	for name, p := range pics {
-		if p.Final == "" {
-			out[name] = story.FungusSpeaker{Tag: unityPlayer}
+		var dl story.FungusDialog
+		found := false
+		for _, s := range g.Scenes {
+			for _, sd := range s.Dialogs {
+				if !slices.Contains(sd.Scripts, holder) {
+					continue
+				}
+				found = true
+				if sd.Named && !dl.Named || sd.Named && dl.Name == "" {
+					dl = story.FungusDialog{Named: true, Name: sd.Name}
+				}
+			}
 		}
+		if !found {
+			continue
+		}
+		key := name
+		if name == fungusSay {
+			key = ""
+		}
+		out = setIn(out, key, dl)
 	}
 	return out
+}
+
+// dialogHolder is the full name of the class whose static property or
+// field Say command t's own OnEnter stores into Say's setSayDialog; ""
+// if its code stores none.
+func dialogHolder(d *clr.Domain, t *clr.Type) string {
+	if t == nil {
+		return ""
+	}
+	m := t.Method("OnEnter")
+	if m == nil || m.Type != t {
+		return ""
+	}
+	ins, err := m.Instructions()
+	if err != nil {
+		return ""
+	}
+	a := t.Assembly
+	for i := 1; i < len(ins); i++ {
+		if ins[i].Op.String() != "stfld" {
+			continue
+		}
+		f, ok := a.Member(ins[i].Token())
+		if !ok || f.Name != "setSayDialog" || f.Owner == nil || f.Owner.Type == nil || !f.Owner.Type.Is("Fungus", "Say") {
+			continue
+		}
+		prev := ins[i-1]
+		src, ok := a.Member(prev.Token())
+		if !ok || src.Owner == nil || src.Owner.Type == nil {
+			continue
+		}
+		switch {
+		case prev.Op == clr.OpCall && src.Method != nil && !src.Method.HasThis && len(src.Method.Params) == 0,
+			prev.Op.String() == "ldsfld" && src.Field != nil:
+			ns, name := src.Owner.Type.Full()
+			return fullNameOf(ns, name)
+		}
+	}
+	return ""
+}
+
+func fullNameOf(ns, name string) string {
+	if ns == "" {
+		return name
+	}
+	return ns + "." + name
 }
 
 // savedFields are the fields of t that Unity saves.

@@ -100,6 +100,7 @@ func core() []byte {
 	behav := cls("UnityEngine", "Behaviour", 0, comp)
 	mb := cls("UnityEngine", "MonoBehaviour", 0, behav)
 	sprite := cls("UnityEngine", "Sprite", 0, obj)
+	gobj := cls("UnityEngine", "GameObject", clr.TypeSealed, obj)
 	attr := cls("UnityEngine", "SerializeField", clr.TypeSealed, ext(Corlib, "System", "Attribute"))
 	mode, state := enum("UnityEngine.Events", "PersistentListenerMode"), enum("UnityEngine.Events", "UnityEventCallState")
 	sf := []clrtest.Ref{serialize}
@@ -123,7 +124,7 @@ func core() []byte {
 	event := cls("UnityEngine.Events", "UnityEvent", ser, eventBase)
 	event1 := cls("UnityEngine.Events", "UnityEvent`1", clr.TypeAbstract|ser, eventBase)
 	event1.Generics = []string{"T0"}
-	a := clrtest.Asm{Name: Core, Types: []*clrtest.Type{obj, comp, behav, mb, sprite, attr, mode, state, args, call, group, eventBase, event, event1}}
+	a := clrtest.Asm{Name: Core, Types: []*clrtest.Type{obj, comp, behav, mb, sprite, gobj, attr, mode, state, args, call, group, eventBase, event, event1}}
 	return a.Bytes()
 }
 
@@ -143,7 +144,9 @@ func ui() []byte {
 	trigger := &clrtest.Type{Namespace: ns, Name: "EventTrigger", Base: base(mono),
 		Fields: []*clrtest.Field{field("m_Delegates", clrtest.Generic(sysList, clrtest.Class(entry)), serialize)}}
 	triggerEvent.Outer, entry.Outer = trigger, trigger
-	a := clrtest.Asm{Name: UI, Types: []*clrtest.Type{button, clicked, data, kind, trigger, triggerEvent, entry}}
+	text := &clrtest.Type{Namespace: "UnityEngine.UI", Name: "Text", Base: base(mono),
+		Fields: []*clrtest.Field{field("m_Text", clrtest.String, serialize)}}
+	a := clrtest.Asm{Name: UI, Types: []*clrtest.Type{button, clicked, data, kind, trigger, triggerEvent, entry, text}}
 	return a.Bytes()
 }
 
@@ -183,6 +186,12 @@ func game() []byte {
 	fungus("MessageReceived", 0, clrtest.Class(handler), field("message", clrtest.String, sf...))
 	fungus("KeyPressed", 0, clrtest.Class(handler))
 	say := fungus("Say", 0, clrtest.Class(command), field("storyText", clrtest.String, sf...), field("extendPrevious", clrtest.Bool, sf...))
+	// A dialog box lines are shown in, and the writer that writes them
+	// into its text; the Say a line is shown in, unsaved here.
+	textT := clrtest.Class(ext(UI, "UnityEngine.UI", "Text"))
+	sayDialog := fungus("SayDialog", 0, mono, field("nameText", textT, sf...), field("storyText", textT, sf...))
+	fungus("Writer", 0, mono, field("targetTextObject", clrtest.Class(ext(Core, "UnityEngine", "GameObject")), sf...))
+	say.Fields = append(say.Fields, &clrtest.Field{Name: "setSayDialog", Flags: private, Type: clrtest.Class(sayDialog)})
 	fungus("Menu", 0, clrtest.Class(command), field("text", clrtest.String, sf...),
 		field("targetBlock", clrtest.Class(block), sf...), field("hideIfVisited", clrtest.Bool, sf...))
 	fungus("If", 0, clrtest.Class(command), field("compareOperator", clrtest.I4, sf...),
@@ -197,8 +206,16 @@ func game() []byte {
 	}
 	broadcast := clrtest.Call(flowT, "BroadcastFungusMessage", true, clrtest.Void, clrtest.String)
 
-	typ("Garden", "AliceSays", 0, clrtest.Class(say))
-	typ("Garden", "BobThinks", 0, clrtest.Class(say))
+	// Alice's lines and Bob's thoughts are each shown in the dialog box
+	// a script of its own sits on, as its OnEnter says.
+	dialogT := clrtest.Class(sayDialog)
+	for _, n := range [][2]string{{"AliceSays", "AliceBox"}, {"BobThinks", "ThoughtBox"}} {
+		box := typ("Garden", n[1], 0, mono)
+		box.Methods = []*clrtest.Method{{Name: "get_Instance", Flags: clr.MethodStatic, Ret: dialogT, Code: []clrtest.Ins{clrtest.Op(0x14), clrtest.Ret}}}
+		sayer := typ("Garden", n[0], 0, clrtest.Class(say))
+		sayer.Methods = []*clrtest.Method{{Name: "OnEnter", Ret: clrtest.Void, Code: []clrtest.Ins{clrtest.Op(0x02),
+			clrtest.Call(clrtest.Class(box), "get_Instance", true, dialogT), clrtest.Stfld(clrtest.Class(say), "setSayDialog", dialogT), clrtest.Ret}}}
+	}
 	// A bell passes the message it is given on; Hover only shows it,
 	// and Ring with a number only counts.
 	bell := typ("Garden", "Bell", 0, mono, field("rings", clrtest.I4))
@@ -588,4 +605,33 @@ func Path(item, indent int32, scene string) []byte {
 func Medal(item, indent, kind int32) []byte {
 	var w unitytest.W
 	return w.Raw(Command(item, indent)).I32(kind).Out()
+}
+
+// Dialog adds a dialog box to the scene and is its game object: a
+// SayDialog, its writer and the garden's script holder on one game
+// object, a child that holds the text its writer writes lines into,
+// and, if label isn't "", another child with a text that shows label.
+func (s *Scene) Dialog(holder, label string) int64 {
+	box := s.Object(holder, true)
+	kids := []int64{s.Object("Story text", true)}
+	if label != "" {
+		kids = append(kids, s.Object("Name", true))
+	}
+	var refs []unitytest.Ref
+	for i, k := range kids {
+		text := ""
+		if i == 1 {
+			text = label
+		}
+		var w unitytest.W
+		s.AddTo(k, UI, "UnityEngine.UI", "Text", true, w.Str(text).Out())
+		refs = append(refs, Ref(s.Raw(224, unitytest.Transform{GameObject: Ref(k), Rect: true}.Bytes())))
+	}
+	s.Raw(224, unitytest.Transform{GameObject: Ref(box), Children: refs, Rect: true}.Bytes())
+	s.Add(box, "Garden", holder, nil)
+	var w unitytest.W
+	s.Add(box, "Fungus", "Writer", w.PPtr(Ref(kids[0])).Out())
+	var d unitytest.W
+	s.Add(box, "Fungus", "SayDialog", d.PPtr(Ref(0)).PPtr(Ref(0)).Out())
+	return box
 }
