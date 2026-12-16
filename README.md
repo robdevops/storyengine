@@ -188,16 +188,21 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
    ```
 
    Stories are played in a DM with the bot: `dms` lets it play there.
-   Groups listed by ID in `chats` (as Signal or Telegram shows them) can
-   start stories, which always play in the sender's DM: `dm_from_groups`
-   gives the engine that DM, as a DM pass for this add-on alone to people
-   `<NETWORK>_DM_USERS` doesn't let DM the bot, so that setting needn't
-   change; `react` lets it put 📩 on the command. `"all"` gives no passes,
-   and Discord and Slack channels can't be listed by ID, so there only
-   people allowed to DM the bot get the DM; the others are told to ask
-   the bot's admin. Elsewhere `/story` gets "isn't available in this
-   chat". This needs a signalbot build that offers `dmFromGroups` (branch
-   `claude/addon-dm-from-group`); with an older one, a group's `/story`
+   Groups and channels listed by ID in `chats` can start stories, which
+   always play in the sender's DM: a Signal or Telegram group's ID as the
+   app shows it, a Discord channel's as `discord:<channel ID>`, a Slack
+   channel's as `slack:<channel ID>`; a thread counts as its channel.
+   `dm_from_groups` gives the engine that DM, as a DM pass for this
+   add-on alone to people `<NETWORK>_DM_USERS` doesn't let DM the bot, so
+   that setting needn't change; `react` lets it put 📩 on the command. A
+   pass ends when the person leaves the group or channel (on Slack, the
+   channel; on Discord, the server, and only with Server Members Intent
+   on), else 24 hours after their last use of the story. `"all"` gives
+   no passes, so there only people allowed to DM the bot get the DM; the
+   others are told to ask the bot's admin. Elsewhere `/story` gets "isn't
+   available in this chat". This needs a signalbot build that offers
+   `dmFromGroups` (branch `claude/addon-dm-from-group`; Discord and Slack
+   channels in `chats` from its 5b6edf2); with an older one, a group's `/story`
    is told to send `/story` in a DM. `watch` lets typed answers reach the
    story: while a story is on, the DM's messages go to it instead of the
    model. `model` lets the bot's model read answers that aren't a

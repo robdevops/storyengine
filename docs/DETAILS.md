@@ -186,8 +186,9 @@ root-owned files there too, so run that `chown` afterwards.
   waits in the DM for `/story` there, and a list leaves nothing kept.
   Without signalbot's DMs from groups, the group gets "Stories play in a
   DM: send me /story there."; for someone the bot can't DM at all (no DM
-  for them in the call: on Discord and Slack, anyone not allowed to DM
-  the bot; a Telegram anonymous admin), "Stories play in a DM, and I
+  for them in the call: anyone not allowed to DM the bot, in a group or
+  channel `chats` doesn't list by ID; a Telegram anonymous admin),
+  "Stories play in a DM, and I
   can't open one with you: ask the bot's admin." The same asked again
   within a minute is one post. Every other story command, `/pick`, and a
   typed reply in a group get no answer, and any other button there "That
@@ -600,7 +601,12 @@ extension. Its tools, all for the bot alone:
   watch, which the bot makes in the DM; when a DM post `failed`, the
   how-to is posted in the group and the result says `linkOffered`, which
   gives the person their DM pass. A `refused` post gets the how-to
-  without it.
+  without it. Passes come from groups and channels the add-on's `chats`
+  lists by ID, on all four networks (Discord and Slack channels as
+  `discord:<channel ID>` and `slack:<channel ID>`, a thread counting as
+  its channel), and end when the person leaves the group or channel
+  (Slack: the channel; Discord: the server, with Server Members Intent),
+  else 24 hours after their last use; signalbot keeps them.
 
 - **Posts:** lines, questions and endings are outbox posts. A question's
   post carries its choices as `buttons`, data `c.<run>.<step>.<n>`, with
