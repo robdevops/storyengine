@@ -143,7 +143,7 @@ in a DM; other story commands get no answer there.
 Stories are plain text files in [Twee](docs/FORMAT.md), the format of
 Twine 1 and Tweego, with delays and choices added, or folders in a
 waypoints/categories JSON format, or a game package's node-graph XML
-files. A short sample,
+files, or a Unity game made with Fungus, read from its build. A short sample,
 [`stories/relay.twee`](stories/relay.twee), comes with it.
 
 ## Quick start
@@ -289,6 +289,12 @@ from `assets/` into the folder in place of the package: a `.txt` file
 with no `::` passage line in it, like notes or a licence, is ignored,
 but any other `.txt` there is read as a story. Then `storyengine check
 stories/mygame` checks each language, from the package or the files.
+
+**A Unity game.** A computer game made in Unity with Fungus is read
+from its build: put its data folder, `NAME_Data` with `Managed/` in it,
+or the zip of the build, in a folder of its own, `/story mygame_en`, or
+drop the zip into the stories folder, where its id is its product
+name's (docs/FORMAT.md, Stories in Unity builds with Fungus).
 
 **Moving a game's package out of its folder.** A game folder's stories
 take the folder's name as their id; the same package in the stories

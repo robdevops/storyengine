@@ -1,0 +1,609 @@
+package main
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/robdevops/storyengine/internal/clr"
+	"github.com/robdevops/storyengine/internal/fungus"
+	"github.com/robdevops/storyengine/story"
+)
+
+// A Fungus game in a Unity build does some of what its story needs in
+// its own commands' C# code: unityRules is what story.ParseFungus is told
+// of them, each found by the shape of the code that holds it, never by a
+// name of the game's, as appcode.go does for an app's code. The one
+// exception is unitySpeakers.
+
+// unitySpeakers are Say commands of games' own that say whose lines they
+// are only by their class, by full class name: their tag and the name
+// StorySpeakers gives it, an empty tag for the plain lines of the one the
+// reader talks with. A game with one of them has stock Say as the
+// reader's own lines.
+var unitySpeakers = map[string]story.FungusSpeaker{
+	"Fungus.SheSays": {},
+	"Fungus.IThink":  {Tag: "thought", Name: "Thought"},
+}
+
+// unityPlayer is the tag of the reader's own lines in a game whose
+// speakers unitySpeakers gives.
+const unityPlayer = "me"
+
+// The engine's and runtime's types and members the rules look for.
+const (
+	nsUnity       = "UnityEngine"
+	nsScenes      = "UnityEngine.SceneManagement"
+	prefsType     = "PlayerPrefs"
+	fungusCommand = "Fungus.Command"
+	fungusSay     = "Fungus.Say"
+	fungusLoad    = "Fungus.LoadVariable"
+)
+
+// Code walked from a command for an achievement: calls this deep.
+const achieveDepth = 3
+
+// unityRules is what the code of the game's Fungus commands, in d, says
+// they do, as story.ParseFungus takes it, and a line on each kind of
+// rule found, with counts only.
+func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
+	var o story.FungusOptions
+	used := map[string]*clr.Type{} // the classes of the commands the game uses
+	says := map[string]bool{}
+	for _, s := range g.Scenes {
+		for _, fc := range s.Flowcharts {
+			for _, b := range fc.Blocks {
+				for _, cm := range b.Commands {
+					if _, ok := used[cm.Class]; ok {
+						continue
+					}
+					used[cm.Class] = commandType(d, cm)
+					if cm.Is(fungusSay) {
+						says[cm.Class] = true
+					}
+				}
+			}
+		}
+	}
+	var notes []string
+	n := map[string]int{}
+	for _, name := range slices.Sorted(maps.Keys(used)) {
+		t := used[name]
+		if t == nil || says[name] {
+			continue
+		}
+		if name == fungusLoad {
+			o.LoadHasKey = codeOf(t).has(func(e ilEvent) bool { return e.kind == evHasKey })
+		}
+		if !d.Derives(t, "Fungus", "Command") {
+			continue
+		}
+		if p, ok := pictureFields(d, t); ok {
+			o.Pictures = setIn(o.Pictures, name, p)
+			n["picture"]++
+		}
+		code := codeOf(t)
+		if f := code.sceneLoad(t); f != "" {
+			o.SceneLoads = setIn(o.SceneLoads, name, f)
+			n["scene"]++
+		}
+		if keys, ok := code.wipe(); ok {
+			o.Wipes = setIn(o.Wipes, name, keys)
+			n["wipe"]++
+			n["kept"] += len(keys)
+		}
+		if ch, ok := code.chain(); ok {
+			o.Chains = setIn(o.Chains, name, ch)
+			n["chain"]++
+		}
+		if f := achievementField(d, t); f != "" {
+			o.Achievements = setIn(o.Achievements, name, f)
+			n["achievement"]++
+		}
+	}
+	// A chain sent once a picture is taken: by the game's own code, not a
+	// command's, given the number saved under its key plus one or more.
+	var after []story.FungusChain
+	for _, a := range d.Assemblies() {
+		if !slices.ContainsFunc(slices.Collect(maps.Values(used)), func(t *clr.Type) bool { return t != nil && t.Assembly == a }) {
+			continue
+		}
+		for _, t := range a.Types {
+			if t.Outer != nil || d.Derives(t, "Fungus", "Command") {
+				continue
+			}
+			for _, ch := range codeOf(t).chains() {
+				if ch.Add != 0 && !slices.Contains(after, ch) {
+					after = append(after, ch)
+				}
+			}
+		}
+	}
+	if len(after) == 1 {
+		for _, name := range slices.Sorted(maps.Keys(o.Pictures)) {
+			p := o.Pictures[name]
+			if _, ok := o.Chains[name]; ok || p.Final == "" {
+				continue
+			}
+			ch := after[0]
+			ch.AtEnd, ch.Final = true, p.Final
+			o.Chains = setIn(o.Chains, name, ch)
+			n["taken"]++
+		}
+	} else if len(after) > 1 {
+		notes = append(notes, fmt.Sprintf("derived picture chains: none, as the code sends %d chains a picture could start", len(after)))
+	}
+	o.Speakers = speakersOf(says, o.Pictures)
+	if o.Speakers != nil {
+		o.Player = unityPlayer
+		notes = append(notes, "derived speakers: the game's own Say commands, by class: the reader's own lines, the other's, and thoughts")
+	}
+	var found []string
+	for _, k := range []struct{ key, one, many string }{
+		{"picture", "picture command", "picture commands"},
+		{"scene", "scene load", "scene loads"},
+		{"wipe", "save wipe", "save wipes"},
+		{"kept", "saved key a wipe keeps, kept across playthroughs", "saved keys a wipe keeps, kept across playthroughs"},
+		{"chain", "message chain", "message chains"},
+		{"taken", "picture whose taking sends a chain's next message", "pictures whose taking sends a chain's next message"},
+		{"achievement", "achievement command, each id an ending", "achievement commands, each id an ending"},
+	} {
+		switch n[k.key] {
+		case 0:
+		case 1:
+			found = append(found, "1 "+k.one)
+		default:
+			found = append(found, fmt.Sprintf("%d %s", n[k.key], k.many))
+		}
+	}
+	if len(found) > 0 {
+		notes = append(notes, "derived from its commands' code: "+strings.Join(found, ", "))
+	}
+	if o.LoadHasKey {
+		notes = append(notes, "derived LoadVariable: a key never saved leaves its variable as it is")
+	}
+	return o, notes
+}
+
+func setIn[V any](m map[string]V, k string, v V) map[string]V {
+	if m == nil {
+		m = map[string]V{}
+	}
+	m[k] = v
+	return m
+}
+
+// commandType is the class of command cm, from its assembly; nil if it
+// isn't loaded.
+func commandType(d *clr.Domain, cm *fungus.Cmd) *clr.Type {
+	ns, name := "", cm.Class
+	if i := strings.LastIndex(name, "."); i >= 0 {
+		ns, name = name[:i], name[i+1:]
+	}
+	asm := strings.TrimSuffix(strings.TrimSuffix(cm.Asm, ".dll"), ".DLL")
+	if t, ok := d.Lookup(asm, ns, name); ok {
+		return t
+	}
+	if t, ok := d.Lookup("", ns, name); ok {
+		return t
+	}
+	return nil
+}
+
+// speakersOf is the speakers of a game with one of unitySpeakers' Say
+// commands, says: stock Say and each picture that is the reader's (one
+// with no flag, as a picture the reader sends has) the reader's, the
+// rest as unitySpeakers has them, else plain; nil for any other game.
+func speakersOf(says map[string]bool, pics map[string]story.FungusPicture) map[string]story.FungusSpeaker {
+	var out map[string]story.FungusSpeaker
+	for name := range says {
+		if sp, ok := unitySpeakers[name]; ok {
+			out = setIn(out, name, sp)
+		}
+	}
+	if out == nil {
+		return nil
+	}
+	out[""] = story.FungusSpeaker{Tag: unityPlayer}
+	for name, p := range pics {
+		if p.Final == "" {
+			out[name] = story.FungusSpeaker{Tag: unityPlayer}
+		}
+	}
+	return out
+}
+
+// savedFields are the fields of t that Unity saves.
+func savedFields(t *clr.Type) []*clr.Field {
+	var out []*clr.Field
+	for _, f := range t.Fields {
+		if f.Static() || f.Flags&(clr.FieldLiteral|clr.FieldInitOnly|clr.FieldNotSerialized) != 0 {
+			continue
+		}
+		if f.Public() || f.Has(nsUnity, "SerializeField") {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// pictureFields are the fields of a command t that shows a picture with
+// a line: one that derives from Fungus.Command itself and saves a
+// Sprite, a string and, if any, a bool, and nothing else.
+func pictureFields(d *clr.Domain, t *clr.Type) (story.FungusPicture, bool) {
+	var p story.FungusPicture
+	if t.Extends == nil || t.Extends.Type == nil || !t.Extends.Type.Is("Fungus", "Command") {
+		return p, false
+	}
+	for _, f := range savedFields(t) {
+		switch s := f.Sig; {
+		case s.Elem == clr.ElemString && p.Text == "":
+			p.Text = f.Name
+		case s.Elem == clr.ElemBool && p.Final == "":
+			p.Final = f.Name
+		case s.Elem == clr.ElemClass && s.Type.Is(nsUnity, "Sprite") && p.Sprite == "":
+			p.Sprite = f.Name
+		default:
+			return p, false
+		}
+	}
+	return p, p.Sprite != "" && p.Text != ""
+}
+
+// achievementField is the field of command t that names an achievement
+// its code unlocks, through calls up to achieveDepth deep: its one saved
+// whole number or enum field; "" if it unlocks none, or has no one such
+// field.
+func achievementField(d *clr.Domain, t *clr.Type) string {
+	found := false
+	seen := map[*clr.Method]bool{}
+	var walk func(m *clr.Method, depth int)
+	walk = func(m *clr.Method, depth int) {
+		if found || depth > achieveDepth || seen[m] {
+			return
+		}
+		seen[m] = true
+		ins, err := m.Instructions()
+		if err != nil {
+			return
+		}
+		for _, in := range ins {
+			if in.Op != clr.OpCall && in.Op != clr.OpCallvirt {
+				continue
+			}
+			mem, ok := m.Type.Assembly.Member(in.Token())
+			if !ok || mem.Method == nil {
+				continue
+			}
+			if strings.HasSuffix(mem.Name, "Achievement") && (strings.HasPrefix(mem.Name, "Set") || strings.HasPrefix(mem.Name, "Unlock")) {
+				found = true
+				return
+			}
+			if def, ok := mem.Def.(*clr.Method); ok {
+				walk(def, depth+1)
+			}
+		}
+	}
+	for _, m := range t.Methods {
+		if m.Name == "OnEnter" {
+			walk(m, 0)
+		}
+	}
+	if !found {
+		return ""
+	}
+	field := ""
+	for _, f := range savedFields(t) {
+		ok := f.Sig.Elem == clr.ElemI4
+		if f.Sig.Elem == clr.ElemValueType {
+			if et, found := d.Resolve(f.Sig.Type); found && d.Derives(et, "System", "Enum") {
+				ok = true
+			}
+		}
+		if ok {
+			if field != "" {
+				return ""
+			}
+			field = f.Name
+		}
+	}
+	return field
+}
+
+// The code of a class, its nested classes' with it (lambdas and
+// coroutines), as events in each method's order.
+
+type evKind uint8
+
+const (
+	evGet       evKind = iota + 1 // PlayerPrefs.Get…(key)
+	evSet                         // PlayerPrefs.Set…(key, …)
+	evDeleteAll                   // PlayerPrefs.DeleteAll()
+	evHasKey                      // PlayerPrefs.HasKey(key)
+	evSend                        // Flowchart.SendFungusMessage or BroadcastFungusMessage(arg)
+	evLoad                        // SceneManager.LoadScene(arg), by name
+)
+
+type ilEvent struct {
+	kind evKind
+	key  string
+	arg  ilValue
+}
+
+// ilValue is what is known of a value on IL's stack.
+type ilValue struct {
+	kind  ilKind
+	s     string     // a string's
+	n     int64      // a number's, or what is added to a saved number
+	key   string     // a saved number's key
+	field *clr.Field // a field's
+}
+
+type ilKind uint8
+
+const (
+	ilUnknown ilKind = iota
+	ilString
+	ilInt
+	ilSaved  // PlayerPrefs.GetInt(key) + n
+	ilJoined // s + (PlayerPrefs.GetInt(key) + n)
+	ilField
+)
+
+// classCode is the events of each method of a class.
+type classCode [][]ilEvent
+
+// codeOf is t's code, with its nested classes'.
+func codeOf(t *clr.Type) classCode {
+	var out classCode
+	var add func(t *clr.Type, depth int)
+	add = func(t *clr.Type, depth int) {
+		for _, m := range t.Methods {
+			if evs := methodEvents(m); len(evs) > 0 {
+				out = append(out, evs)
+			}
+		}
+		if depth < 4 {
+			for _, n := range t.Nested {
+				add(n, depth+1)
+			}
+		}
+	}
+	add(t, 0)
+	return out
+}
+
+func (c classCode) has(fn func(ilEvent) bool) bool {
+	for _, evs := range c {
+		if slices.ContainsFunc(evs, fn) {
+			return true
+		}
+	}
+	return false
+}
+
+// sceneLoad is the string field of t whose value the code loads as a
+// scene; "" if none.
+func (c classCode) sceneLoad(t *clr.Type) string {
+	for _, evs := range c {
+		for _, e := range evs {
+			if e.kind == evLoad && e.arg.kind == ilField && e.arg.field.Type == t && e.arg.field.Sig.Elem == clr.ElemString {
+				return e.arg.field.Name
+			}
+		}
+	}
+	return ""
+}
+
+// wipe is the saved keys a method that deletes every saved value keeps:
+// each it reads before and saves again after; false if none deletes them.
+func (c classCode) wipe() ([]string, bool) {
+	for _, evs := range c {
+		at := slices.IndexFunc(evs, func(e ilEvent) bool { return e.kind == evDeleteAll })
+		if at < 0 {
+			continue
+		}
+		keys := []string{}
+		for _, e := range evs[at+1:] {
+			if e.kind != evSet || e.key == "" || slices.Contains(keys, e.key) {
+				continue
+			}
+			if slices.ContainsFunc(evs[:at], func(g ilEvent) bool { return g.kind == evGet && g.key == e.key }) {
+				keys = append(keys, e.key)
+			}
+		}
+		return keys, true
+	}
+	return nil, false
+}
+
+// chains are the messages the code sends that are a prefix and a saved
+// number, with what is added to it.
+func (c classCode) chains() []story.FungusChain {
+	var out []story.FungusChain
+	for _, evs := range c {
+		for _, e := range evs {
+			if e.kind == evSend && e.arg.kind == ilJoined {
+				ch := story.FungusChain{Prefix: e.arg.s, Key: e.arg.key, Add: int(e.arg.n)}
+				if !slices.Contains(out, ch) {
+					out = append(out, ch)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// chain is the one chain a command's own code sends; false if none, or
+// more than one.
+func (c classCode) chain() (story.FungusChain, bool) {
+	chs := c.chains()
+	if len(chs) != 1 {
+		return story.FungusChain{}, false
+	}
+	return chs[0], true
+}
+
+// methodEvents is the events of m's code, read in order, as if it ran
+// straight through: what each call is given is known where it is a
+// constant, a saved number, a field of the method's class, or made of
+// those, else unknown. The stack is forgotten wherever its depth can't be
+// told.
+func methodEvents(m *clr.Method) []ilEvent {
+	ins, err := m.Instructions()
+	if err != nil {
+		return nil
+	}
+	a := m.Type.Assembly
+	var stack []ilValue
+	locals := map[int64]ilValue{}
+	var out []ilEvent
+	pop := func() ilValue {
+		if len(stack) == 0 {
+			return ilValue{}
+		}
+		v := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		return v
+	}
+	push := func(v ilValue) { stack = append(stack, v) }
+	for _, in := range ins {
+		name := in.Op.String()
+		switch {
+		case in.Op == clr.OpLdstr:
+			s, _ := a.UserString(in.Token())
+			push(ilValue{kind: ilString, s: s})
+		case strings.HasPrefix(name, "ldc.i4"):
+			n, _ := in.Int()
+			push(ilValue{kind: ilInt, n: int64(n)})
+		case strings.HasPrefix(name, "ldloc") && !strings.HasPrefix(name, "ldloca"):
+			push(locals[localIndex(name, in)])
+		case strings.HasPrefix(name, "stloc"):
+			locals[localIndex(name, in)] = pop()
+		case strings.HasPrefix(name, "ldarg"), strings.HasPrefix(name, "ldloca"), strings.HasPrefix(name, "ldc."),
+			name == "ldnull", name == "ldsfld", name == "ldsflda", name == "ldtoken", name == "ldftn":
+			push(ilValue{})
+		case name == "ldfld" || name == "ldflda":
+			pop()
+			v := ilValue{}
+			if mem, ok := a.Member(in.Token()); ok {
+				if f, ok := mem.Def.(*clr.Field); ok {
+					v = ilValue{kind: ilField, field: f}
+				}
+			}
+			push(v)
+		case name == "dup":
+			v := pop()
+			push(v)
+			push(v)
+		case name == "pop", name == "stsfld", strings.HasPrefix(name, "brtrue"), strings.HasPrefix(name, "brfalse"), name == "switch", strings.HasPrefix(name, "starg"):
+			pop()
+		case name == "stfld":
+			pop()
+			pop()
+		case name == "box", name == "castclass", strings.HasPrefix(name, "conv."):
+			push(pop())
+		case name == "isinst", strings.HasPrefix(name, "unbox"), strings.HasPrefix(name, "ldind"), name == "ldlen", name == "neg", name == "not", name == "newarr":
+			pop()
+			push(ilValue{})
+		case name == "add":
+			b, x := pop(), pop()
+			switch {
+			case x.kind == ilSaved && b.kind == ilInt:
+				x.n += b.n
+				push(x)
+			case b.kind == ilSaved && x.kind == ilInt:
+				b.n += x.n
+				push(b)
+			default:
+				push(ilValue{})
+			}
+		case slices.Contains([]string{"sub", "mul", "div", "div.un", "rem", "rem.un", "and", "or", "xor", "shl", "shr", "shr.un", "ceq", "cgt", "cgt.un", "clt", "clt.un"}, name):
+			pop()
+			pop()
+			push(ilValue{})
+		case strings.HasPrefix(name, "b") && !strings.HasPrefix(name, "br") && name != "box" && name != "break":
+			pop()
+			pop()
+		case in.Op == clr.OpCall || in.Op == clr.OpCallvirt || in.Op == clr.OpNewobj:
+			mem, ok := a.Member(in.Token())
+			if !ok || mem.Method == nil {
+				stack = stack[:0]
+				continue
+			}
+			args := make([]ilValue, len(mem.Method.Params))
+			for i := len(args) - 1; i >= 0; i-- {
+				args[i] = pop()
+			}
+			if mem.Method.HasThis && in.Op != clr.OpNewobj {
+				pop()
+			}
+			r, ev := callResult(mem, args)
+			if ev.kind != 0 {
+				out = append(out, ev)
+			}
+			if in.Op == clr.OpNewobj || mem.Method.Ret != nil && mem.Method.Ret.Elem != clr.ElemVoid {
+				push(r)
+			}
+		default: // br, leave, ret, throw and the rest: the stack's depth is lost
+			stack = stack[:0]
+		}
+		if len(stack) > 64 {
+			stack = stack[len(stack)-64:]
+		}
+	}
+	return out
+}
+
+// localIndex is the local an ldloc or stloc instruction names.
+func localIndex(name string, in clr.Instr) int64 {
+	if i := strings.LastIndex(name, "."); i >= 0 {
+		if n, err := strconv.Atoi(name[i+1:]); err == nil {
+			return int64(n)
+		}
+	}
+	return in.Arg
+}
+
+// callResult is what a call of mem with args returns, and the event it
+// is, if any.
+func callResult(mem *clr.Member, args []ilValue) (ilValue, ilEvent) {
+	key := func() string {
+		if len(args) > 0 && args[0].kind == ilString {
+			return args[0].s
+		}
+		return ""
+	}
+	owner := mem.Owner
+	if owner == nil || owner.Type == nil {
+		return ilValue{}, ilEvent{}
+	}
+	switch t := owner.Type; {
+	case t.Is(nsUnity, prefsType):
+		switch {
+		case mem.Name == "DeleteAll":
+			return ilValue{}, ilEvent{kind: evDeleteAll}
+		case mem.Name == "HasKey":
+			return ilValue{}, ilEvent{kind: evHasKey, key: key()}
+		case strings.HasPrefix(mem.Name, "Get"):
+			v := ilValue{}
+			if mem.Name == "GetInt" && key() != "" {
+				v = ilValue{kind: ilSaved, key: key()}
+			}
+			return v, ilEvent{kind: evGet, key: key()}
+		case strings.HasPrefix(mem.Name, "Set"):
+			return ilValue{}, ilEvent{kind: evSet, key: key()}
+		}
+	case t.Is("System", "String") && mem.Name == "Concat" && len(args) == 2:
+		if args[0].kind == ilString && args[1].kind == ilSaved {
+			return ilValue{kind: ilJoined, s: args[0].s, key: args[1].key, n: args[1].n}, ilEvent{}
+		}
+	case t.Is("Fungus", "Flowchart") && (mem.Name == "SendFungusMessage" || mem.Name == "BroadcastFungusMessage") && len(args) == 1:
+		return ilValue{}, ilEvent{kind: evSend, arg: args[0]}
+	case t.Is(nsScenes, "SceneManager") && mem.Name == "LoadScene" && len(args) >= 1 && mem.Method.Params[0].Elem == clr.ElemString:
+		return ilValue{}, ilEvent{kind: evLoad, arg: args[0]}
+	}
+	return ilValue{}, ilEvent{}
+}

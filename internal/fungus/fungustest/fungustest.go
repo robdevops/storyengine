@@ -220,6 +220,53 @@ func game() []byte {
 			clrtest.Ldfld(clrtest.Class(knocker), "count", clrtest.I4), clrtest.Op(0x26), clrtest.Ret}},
 	}
 	typ("Garden", "BrassKnocker", 0, clrtest.Class(knocker))
+
+	// Saving: stock Fungus's commands, which save under the key as it is.
+	cmdT := clrtest.Class(command)
+	fungus("SaveVariable", 0, cmdT, field("key", clrtest.String, sf...), field("variable", clrtest.Class(variable), sf...))
+	fungus("LoadVariable", 0, cmdT, field("key", clrtest.String, sf...), field("variable", clrtest.Class(variable), sf...))
+
+	// The garden's own commands, whose code alone says what they do.
+	prefsT := clrtest.Class(ext(Core, "UnityEngine", "PlayerPrefs"))
+	getInt := clrtest.Call(prefsT, "GetInt", true, clrtest.I4, clrtest.String)
+	getIntOr := clrtest.Call(prefsT, "GetInt", true, clrtest.I4, clrtest.String, clrtest.I4)
+	setInt := clrtest.Call(prefsT, "SetInt", true, clrtest.Void, clrtest.String, clrtest.I4)
+	concat := clrtest.Call(clrtest.Class(ext(Corlib, "System", "String")), "Concat", true, clrtest.String, clrtest.Object, clrtest.Object)
+	box := clrtest.Op(0x8c, 0, 0, 0, 0)
+	ldarg0, ldloc0, stloc0, add, pop := clrtest.Op(0x02), clrtest.Op(0x06), clrtest.Op(0x0a), clrtest.Op(0x58), clrtest.Op(0x26)
+	enter := func(code ...clrtest.Ins) []*clrtest.Method {
+		return []*clrtest.Method{{Name: "OnEnter", Ret: clrtest.Void, Code: append(code, clrtest.Ret)}}
+	}
+	spriteT := clrtest.Class(ext(Core, "UnityEngine", "Sprite"))
+	// A postcard Alice sends shows its picture and line; taken, the
+	// mailbox sends the chain's next message, unless it is the last.
+	typ("Garden", "Postcard", 0, cmdT, field("card", spriteT), field("note", clrtest.String), field("last", clrtest.Bool))
+	mailbox := typ("Garden", "Mailbox", 0, mono)
+	mailbox.Methods = []*clrtest.Method{{Name: "Take", Ret: clrtest.Void, Code: []clrtest.Ins{
+		clrtest.Ldstr(ChainKey), getInt, stloc0, clrtest.Ldstr(ChainPrefix), ldloc0, clrtest.LdcI4(1), add, box, concat, broadcast, clrtest.Ret}}}
+	// A photo Bob sends: a picture and a line, with no flag.
+	typ("Garden", "Photo", 0, cmdT, field("photo", spriteT), field("caption", clrtest.String))
+	// A doorbell sends the chain's message again, as it stands.
+	bellCmd := typ("Garden", "Doorbell", 0, cmdT)
+	bellCmd.Methods = enter(clrtest.Ldstr(ChainPrefix), clrtest.Ldstr(ChainKey), getInt, box, concat, broadcast)
+	// A sweep deletes every saved value but the medals.
+	sweep := typ("Garden", "Sweep", 0, cmdT)
+	sweep.Methods = enter(clrtest.Ldstr(MedalKey), clrtest.LdcI4(0), getIntOr, stloc0,
+		clrtest.Call(prefsT, "DeleteAll", true, clrtest.Void), clrtest.Ldstr(MedalKey), ldloc0, setInt)
+	// A path loads the scene its field names.
+	path := typ("Garden", "Path", 0, cmdT, field("scene", clrtest.String))
+	path.Methods = enter(ldarg0, clrtest.Ldfld(clrtest.Class(path), "scene", clrtest.String),
+		clrtest.Call(clrtest.Class(ext(Core, "UnityEngine.SceneManagement", "SceneManager")), "LoadScene", true, clrtest.Void, clrtest.String))
+	// A medal unlocks the achievement its kind names, through a trophy
+	// case.
+	kind := typ("Garden", "MedalKind", clr.TypeSealed, clrtest.Class(sysEnum), &clrtest.Field{Name: "value__", Flags: enumValue, Type: clrtest.I4})
+	trophy := typ("Garden", "Trophies", 0, mono)
+	unlock := &clrtest.Method{Name: "Unlock", Flags: clr.MethodStatic, Ret: clrtest.Void, Args: []clrtest.T{clrtest.String}, Params: []string{"id"},
+		Code: []clrtest.Ins{clrtest.Op(0x02), clrtest.Call(clrtest.Class(ext("Cabinet", "Cabinet", "Shelf")), "SetAchievement", true, clrtest.Bool, clrtest.String), pop, clrtest.Ret}}
+	trophy.Methods = []*clrtest.Method{unlock}
+	medal := typ("Garden", "Medal", 0, cmdT, field("kind", clrtest.ValueType(kind)))
+	medal.Methods = enter(ldarg0, clrtest.Ldfld(clrtest.Class(medal), "kind", clrtest.ValueType(kind)), box,
+		clrtest.Callvirt(clrtest.Class(sysObject), "ToString", clrtest.String), clrtest.Call(clrtest.Class(trophy), "Unlock", true, clrtest.Void, clrtest.String))
 	typ("Garden", "Broken", 0, mono, field("lost", clrtest.Class(ext("Elsewhere", "Garden", "Lost"))))
 	a := clrtest.Asm{Name: Game, Types: ts}
 	return a.Bytes()
@@ -372,6 +419,13 @@ func Build(scenes ...*Scene) unitytest.FS {
 	return fs
 }
 
+// The saved keys and the message prefix of the garden's own commands.
+const (
+	ChainKey    = "cards"
+	ChainPrefix = "card"
+	MedalKey    = "medals"
+)
+
 // The saved fields of the classes, as Unity writes them.
 
 // Flowchart is a flowchart's, with its variables.
@@ -500,4 +554,34 @@ func Bell(rings int32) []byte {
 func Knocker(note string, count int32) []byte {
 	var w unitytest.W
 	return w.Str(note).I32(count).Out()
+}
+
+// SaveVariable is a SaveVariable's, or a LoadVariable's: the key and the
+// variable.
+func SaveVariable(item, indent int32, key string, v int64) []byte {
+	var w unitytest.W
+	return w.Raw(Command(item, indent)).Str(key).PPtr(Ref(v)).Out()
+}
+
+// Picture is a postcard's (with its flag) or a photo's: a sprite, which
+// may be 0 for none, and a line.
+func Picture(item, indent int32, sprite int64, text string, last ...bool) []byte {
+	var w unitytest.W
+	w.Raw(Command(item, indent)).PPtr(Ref(sprite)).Str(text)
+	for _, b := range last {
+		w.U8(b2u(b)).Align()
+	}
+	return w.Out()
+}
+
+// Path is a path's: the scene it loads.
+func Path(item, indent int32, scene string) []byte {
+	var w unitytest.W
+	return w.Raw(Command(item, indent)).Str(scene).Out()
+}
+
+// Medal is a medal's: its kind.
+func Medal(item, indent, kind int32) []byte {
+	var w unitytest.W
+	return w.Raw(Command(item, indent)).I32(kind).Out()
 }

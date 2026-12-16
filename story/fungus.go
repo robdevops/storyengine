@@ -1566,6 +1566,9 @@ func (w *fWriter) menu(cm *fungus.Cmd, st *fState) {
 		field string
 		show  bool
 	}{{"interactable", true}, {"hideThisOption", false}} {
+		if _, ok := f.Field(o.field); !ok { // an older Fungus's Menu has neither
+			continue
+		}
 		if r := fRef(f, o.field, "booleanRef"); !r.Null() {
 			n, _ := w.varOf(r)
 			if n == "" {

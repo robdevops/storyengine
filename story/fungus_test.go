@@ -571,3 +571,18 @@ func TestFungusNoFlowchart(t *testing.T) {
 		t.Error("no error")
 	}
 }
+
+// TestFungusOldMenu: a Menu of an older Fungus, with no interactable or
+// hideThisOption fields, is shown.
+func TestFungusOldMenu(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	gate := g.block("Gate", none)
+	start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Bob?"),
+		g.cmd("Fungus.Menu", 0, ent("text", vStr("Open the gate")), ent("targetBlock", vRef(gate.ID)), ent("hideIfVisited", vBool(false)))}
+	gate.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Thanks!")}
+	s := parseFungus(t, gateGame(g.flowchart(nil, start, gate)), gardenOptions())
+	if got := playFungus(t, s, nil, "Open"); !slices.Equal(got.lines, []string{"Bob?", "> Open the gate", "Thanks!"}) {
+		t.Errorf("lines %q, choices %q", got.lines, got.choices)
+	}
+}

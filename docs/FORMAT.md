@@ -503,6 +503,10 @@ unpacked, with `assets/` in it. Its story files are read from the top of
   Hidden files, like `._game.zip`, are not packages.
 - A package file can also go in the stories folder itself, with no
   folder of its own (below).
+- A game for a computer made in Unity with Fungus is a package too: its
+  build's data folder, `NAME_Data`, in the game folder or a folder of
+  it, or a zip of the build (Stories in Unity builds with Fungus,
+  below).
 - A nested APK may hold up to 256 MB, a story file 64 MB, and a
   package's story files 256 MB in all.
 - `storyengine check stories/mygame`, or `stories/mygame/game.zip`,
@@ -536,6 +540,9 @@ stays the same when the file is renamed:
   one. So is a package of an app a game folder's package is.
 - A package with no manifest, or one that can't be read, takes its
   file's name: `Alice Game.zip` is `alice-game`.
+- A zipped Unity build takes its product name, which its data folder is
+  named after: `Alice at the Gate_Data` is `alice-at-the-gate`, its
+  story `alice-at-the-gate_en`.
 - **Add-ons:** beside it, named after its id, `alice_en.add.twee`, or
   after the package file, `Alice Game_en.add.twee` for `Alice Game.zip`,
   unless that name is a story file's or another package's by its id;
@@ -1110,11 +1117,27 @@ rewinds and add-ons work the same.
   blocks unplayed, and plays the blocks that start with their
   flowchart. Each scene's start is a checkpoint, `Part 1`, and `Start`
   plays the first scene that has a flowchart.
+- **The build:** its data folder, `Alice at the Gate_Data`, in a game
+  folder (`stories/garden/Alice at the Gate_Data/`, or one folder
+  deeper, as a build unzipped is), or a zip of it, in a game folder or
+  dropped into the stories folder itself. Its scenes, in
+  `data.unity3d` or loose, and its code, `Managed/*.dll`, are read in
+  memory; a zip's stored files where they are, others within the
+  package limits (Game packages, above); macOS's `__MACOSX` copies are
+  no build's. Sound is never read.
+- **Id and title:** in a game folder, the folder's name in English,
+  `garden_en`; dropped into the stories folder, its product name's
+  (A package in the stories folder itself, above). Its title is the
+  product name, the data folder's name, in title case, unless its
+  add-on, `garden_en.add.twee` beside it, gives one.
 - **Speakers:** whose a line is follows from the class of the command
-  that says it, a class of the game's own deriving from `Say`. Without
-  word from the game's code, the class with the most lines is plain,
-  stock `Say` is the reader's own (`player speaker: me`), and any other
-  has a tag of its own, named after its class.
+  that says it, a class of the game's own deriving from `Say`. For a
+  game whose classes the engine knows, stock `Say` and a picture the
+  reader sends are the reader's own (`player speaker: me`), its
+  thoughts are posted as `**Thought:** …`, and the other's lines are
+  plain. Otherwise the class with the most lines is plain, stock `Say`
+  is the reader's own, and any other has a tag of its own, named after
+  its class.
 - **Endings:** loading a scene with no flowchart, as the title is,
   ends the story: at `ending N` for the achievement `N` the game last
   unlocked, else at `ending`.
@@ -1135,10 +1158,33 @@ rewinds and add-ons work the same.
 | other commands, like moving, fading and sounds | left out, and counted |
 | a command turned off | skipped, as Fungus skips it |
 
-A game's own commands that show a picture, load a scene, reset the
-saves, send a numbered message or unlock an achievement are played as
-its code shows them. `storyengine check` counts what was left out, by
-class, and the Ifs, calls and waits it played another way.
+A game's own commands are played as their code shows them, each found
+by its shape, never by its name:
+
+- **A picture and a line:** a command whose saved fields are a sprite,
+  a string and perhaps a bool. Its line is posted with its picture,
+  `<<img>>`; one with the bool is the other's, accepted at once, and
+  one without it the reader's own. Pictures of Unity builds aren't
+  read yet: their lines are posted without them.
+- **A scene load:** code that loads the scene a string field names.
+- **A wipe of the saves:** code that deletes every saved value; the
+  keys it reads before and saves again after are `kept:`.
+- **A numbered message:** code that sends a message made of a prefix
+  and a saved number, `card` and `$pp_cards`. Sent by a command, it is
+  sent where the command is; sent by the game's own code with 1 or
+  more added, it goes on from each picture with a bool once its block
+  ends, unless the bool is set: the chain of messages the game sends
+  as each picture is taken.
+- **An achievement:** a command whose code unlocks an achievement, its
+  id the command's whole number or enum field.
+- **LoadVariable:** a key never saved leaves its variable as it is
+  only if its code asks whether the key is saved, as stock Fungus's
+  does; else it loads 0.
+
+`storyengine check` counts what was left out, by class, and the Ifs,
+calls and waits it played another way; `storyengine check -v` counts
+what was derived from the code, by kind. Neither shows any of the
+game's text.
 
 ## Checking a story
 

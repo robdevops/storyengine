@@ -31,7 +31,8 @@ import (
 // beside it, FILE_XX.add.twee, as for a story file, else NAME_XX.add.twee.
 // A .txt file with no "::" passage line (notes, a licence) is left out. A
 // folder with waypoints files is read as those alone. A folder with no
-// story files is read from its game package, if it has one (package.go).
+// story files is read from the Unity build in it (unity.go), else from its
+// game package, if it has one (package.go).
 
 // variant is one language of a folder story: its id, and its files.
 type variant struct {
@@ -52,10 +53,11 @@ type variant struct {
 	app        *pkgApp           // its package's code, if it is a package's
 	ref        *pkgRef           // its package's story other languages' speaker names follow, if it is a package's
 	fix        *fixSet           // its fix file's fixes, if it is a package's and has one (fix.go)
+	unity      string            // its Unity build's data folder, or ZIP!DIR for one in a zip (unity.go); "" for others
 }
 
 // file is the variant's story file: its waypoints or Twee file.
-func (v variant) file() string { return cmp.Or(v.twee, v.waypoints, v.nge) }
+func (v variant) file() string { return cmp.Or(v.twee, v.waypoints, v.nge, v.unity) }
 
 // folderVariants is the variants of the folder story in dir, by id.
 func folderVariants(dir string) []variant {
@@ -118,6 +120,11 @@ func scanFolder(dir string) ([]variant, []string) {
 	}
 	out, notes := scanFiles(dir, name, names, nil, addOn)
 	used := ""
+	if len(out) == 0 { // a Unity build, unpacked here (unity.go)
+		if data := unityDir(dir); data != "" {
+			out, used = []variant{unityVariant(data, name, addOn)}, data
+		}
+	}
 	for _, p := range packagesIn(dir, entries) {
 		switch {
 		case len(out) > 0 && used == "":
@@ -246,6 +253,9 @@ func passageIn(pkg map[string][]byte, path string) bool {
 // its add-on if it has them. A strings file that can't be read is
 // reported by the story's check, and left out.
 func readVariant(v variant) (*story.Story, error) {
+	if v.unity != "" {
+		return readUnity(v)
+	}
 	if v.twee != "" {
 		return readTwee(v)
 	}

@@ -12,7 +12,8 @@ import (
 // A game package can also go in the stories folder itself, with no
 // folder of its own: its story id is then made from the app's package id
 // in its AndroidManifest.xml, so it doesn't change when the file is
-// renamed (appStoryIDs), else from the file's name. Its add-ons go beside
+// renamed (appStoryIDs), a Unity build's from its product name (unityID),
+// else from the file's name. Its add-ons go beside
 // it, named after the story's id, ID_XX.add.twee, or after the package
 // file, FILE_XX.add.twee.
 
@@ -161,6 +162,11 @@ func droppedIn(dir string, apps map[string]string) ([]dropped, []string) {
 			read[app] = e.Name()
 		}
 		mine := appStoryIDs(app)
+		if data := unityZipData(path); app == "" && data != "" { // a Unity build: its product name's
+			if id := unityID(data); id != "" {
+				mine = []string{id}
+			}
+		}
 		if len(mine) == 0 {
 			if id := cutID(cleanID(strings.TrimSuffix(e.Name(), filepath.Ext(e.Name())))); id != "" {
 				mine = []string{id}

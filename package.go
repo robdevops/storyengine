@@ -19,7 +19,8 @@ import (
 // APKs (base.apk and config.*.apk, also as .xapk, .apks or .apkm), one
 // .apk, or the app unpacked, a folder with assets/ in it. Its story files
 // are in assets/, and are read as if they had been copied into the
-// folder: see scanFolder.
+// folder: see scanFolder. A zip of a Unity build is a package too, read
+// as unity.go says.
 
 // The most a package's entries may hold, uncompressed: a nested APK, or
 // its story files in all, and a story file.
@@ -108,6 +109,11 @@ func packagesIn(dir string, entries []os.DirEntry) []string {
 // file in it with no passage line is left out without a note: packages
 // ship such files.
 func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]variant, []string) {
+	if st, err := os.Stat(pkg); err == nil && !st.IsDir() {
+		if data := unityZipData(pkg); data != "" { // a Unity build (unity.go)
+			return []variant{unityVariant(pkg+"!"+data, name, addOn)}, nil
+		}
+	}
 	dir, byPath := pkg, map[string][]byte{} // an unpacked app's assets/ is read from disk
 	var names []string
 	app := &pkgApp{}
@@ -437,7 +443,7 @@ func packageVariants(path string) ([]variant, []string) {
 	}
 	vs, notes := scanFolder(filepath.Dir(path))
 	in := filepath.Join(path, "assets") + string(filepath.Separator)
-	vs = slices.DeleteFunc(vs, func(v variant) bool { return !strings.HasPrefix(v.file(), in) })
+	vs = slices.DeleteFunc(vs, func(v variant) bool { return !strings.HasPrefix(v.file(), in) && !strings.HasPrefix(v.unity, path+"!") })
 	notes = slices.DeleteFunc(notes, func(n string) bool { return !strings.HasPrefix(n, path+": ") && !strings.HasPrefix(n, in) })
 	return vs, notes
 }

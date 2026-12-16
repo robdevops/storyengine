@@ -26,7 +26,10 @@ it, its id likewise the folder's name, `_` and the language its file's
 name ends in: `mygame/StoryData_de.txt` is `/story mygame_de`, and a
 file with no language, `mygame/StoryData.txt`, is `/story mygame`. A
 folder with a game package in place of story files (docs/FORMAT.md) has
-the ids the package's story files would have copied into it, and a
+the ids the package's story files would have copied into it; a Unity
+build, in a folder or zipped, is the folder's name and `_en`, or,
+dropped into the stories folder, its product name's, and is read in
+memory, the zip's stored files where they are; and a
 package in the stories folder itself those its app's package id gives,
 from its `AndroidManifest.xml` (read only for that attribute, its
 offsets checked against its size), and its
