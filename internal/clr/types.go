@@ -12,7 +12,9 @@ type TypeName struct {
 	Namespace, Name string
 	Outer           *TypeName
 
-	def *Type // when defined in the assembly that refers to it
+	def      *Type // when defined in the assembly that refers to it
+	ns, path string
+	fixed    bool // ns and path are Full's
 }
 
 // Full is the namespace of the outermost type, and the names from it in,
@@ -21,13 +23,47 @@ func (n *TypeName) Full() (ns, name string) {
 	if n == nil {
 		return "", ""
 	}
-	path := n.Name
+	if n.fixed {
+		return n.ns, n.path
+	}
+	ns, name, _ = n.full()
+	return ns, name
+}
+
+// full is Full, and false if the name is longer than maxName.
+func (n *TypeName) full() (ns, path string, ok bool) {
+	if n.Outer == nil {
+		return n.Namespace, n.Name, len(n.Namespace)+len(n.Name) <= maxName
+	}
+	if o := n.Outer; o.fixed {
+		ok = len(o.ns)+len(o.path)+1+len(n.Name) <= maxName
+		if !ok {
+			return o.ns, n.Name, false
+		}
+		return o.ns, o.path + "/" + n.Name, true
+	}
+	path = n.Name
 	o := n
 	for i := 0; o.Outer != nil && i < maxDepth; i++ {
 		o = o.Outer
+		if len(o.Name)+len(path) >= maxName {
+			return o.Namespace, path, false
+		}
 		path = o.Name + "/" + path
 	}
-	return o.Namespace, path
+	return o.Namespace, path, len(o.Namespace)+len(path) <= maxName
+}
+
+// fix keeps n's full name, once its outer types are known, so that it is
+// worked out only once; false if it is too long.
+func (n *TypeName) fix() bool {
+	n.fixed = false
+	ns, path, ok := n.full()
+	if !ok {
+		return false
+	}
+	n.ns, n.path, n.fixed = ns, path, true
+	return true
 }
 
 // Is reports whether n is type name of namespace ns, nested ones written
@@ -205,18 +241,22 @@ func (a *Assembly) list(ptr, t int, i uint32) uint32 {
 
 // ranges gives, for row r of table owner, the range of rows of a list
 // column c: from its value to the next row's, or the end of the table.
-func (a *Assembly) ranges(owner int, r uint32, c int, t int) (from, to uint32) {
+// The lists of a sound file follow one another; next is where the last
+// one ended, and no range starts before it, so that a damaged file's
+// lists can't overlap and the work stays within the table's size.
+func (a *Assembly) ranges(owner int, r uint32, c int, t int, next *uint32) (from, to uint32) {
 	n := a.rows(t)
 	from = a.tabs.cell(owner, r, c)
 	to = n + 1
 	if r < a.rows(owner) {
 		to = a.tabs.cell(owner, r+1, c)
 	}
-	from = max(from, 1)
+	from = max(from, 1, *next)
 	to = min(to, n+1)
 	if to < from {
 		to = from
 	}
+	*next = max(*next, to)
 	return from, to
 }
 
@@ -237,11 +277,18 @@ func (a *Assembly) build() error {
 	a.fields = make([]*Field, a.rows(tField))
 	a.methods = make([]*Method, a.rows(tMethod))
 	a.Types = make([]*Type, nt)
+	// Each method's parameters, by method row.
+	params := make([][2]uint32, a.rows(tMethod))
+	next := uint32(1)
+	for r := range params {
+		params[r][0], params[r][1] = a.ranges(tMethod, uint32(r+1), 5, tParam, &next)
+	}
+	nextField, nextMethod := uint32(1), uint32(1)
 	for r := uint32(1); r <= nt; r++ {
 		t := &Type{Assembly: a, Flags: ts.cell(tTypeDef, r, 0), Name: a.str(ts.cell(tTypeDef, r, 1)), Namespace: a.str(ts.cell(tTypeDef, r, 2))}
 		t.Ref = &TypeName{Assembly: a.Name, Namespace: t.Namespace, Name: t.Name, def: t}
 		a.Types[r-1] = t
-		from, to := a.ranges(tTypeDef, r, 4, tField)
+		from, to := a.ranges(tTypeDef, r, 4, tField, &nextField)
 		for i := from; i < to; i++ {
 			row := a.list(tFieldPtr, tField, i)
 			if row == 0 || row > a.rows(tField) || a.fields[row-1] != nil {
@@ -251,7 +298,7 @@ func (a *Assembly) build() error {
 			a.fields[row-1] = f
 			t.Fields = append(t.Fields, f)
 		}
-		from, to = a.ranges(tTypeDef, r, 5, tMethod)
+		from, to = a.ranges(tTypeDef, r, 5, tMethod, &nextMethod)
 		for i := from; i < to; i++ {
 			row := a.list(tMethodPtr, tMethod, i)
 			if row == 0 || row > a.rows(tMethod) || a.methods[row-1] != nil {
@@ -261,7 +308,7 @@ func (a *Assembly) build() error {
 				Flags: uint16(ts.cell(tMethod, row, 2)), Name: a.str(ts.cell(tMethod, row, 3))}
 			a.methods[row-1] = m
 			t.Methods = append(t.Methods, m)
-			pf, pt := a.ranges(tMethod, row, 5, tParam)
+			pf, pt := params[row-1][0], params[row-1][1]
 			for j := pf; j < pt; j++ {
 				p := a.list(tParamPtr, tParam, j)
 				if seq := ts.cell(tParam, p, 1); seq > 0 && seq <= 1<<16 && p != 0 {
@@ -302,6 +349,9 @@ func (a *Assembly) build() error {
 	}
 	a.byName = map[string]*Type{}
 	for _, t := range a.Types {
+		if !t.Ref.fix() {
+			return ErrFormat // a name longer than .NET allows
+		}
 		k := key(t.Full())
 		if _, ok := a.byName[k]; !ok {
 			a.byName[k] = t
@@ -389,8 +439,9 @@ func (a *Assembly) build() error {
 	a.forwards = map[string]string{}
 	for r := uint32(1); r <= a.rows(tExportedType); r++ {
 		t, row := decode(cImplementation, ts.cell(tExportedType, r, 4))
-		if t == tAssemblyRef && row != 0 && row <= a.rows(tAssemblyRef) {
-			a.forwards[key(a.str(ts.cell(tExportedType, r, 3)), a.str(ts.cell(tExportedType, r, 2)))] = a.Refs[row-1]
+		ns, name := a.str(ts.cell(tExportedType, r, 3)), a.str(ts.cell(tExportedType, r, 2))
+		if t == tAssemblyRef && row != 0 && row <= a.rows(tAssemblyRef) && len(ns)+len(name) <= maxName {
+			a.forwards[key(ns, name)] = a.Refs[row-1]
 		}
 	}
 	return nil
@@ -448,48 +499,52 @@ func (a *Assembly) typeName(t int, row uint32) *TypeName {
 			return a.Types[row-1].Ref
 		}
 	case tTypeRef:
-		if row == 0 || row > uint32(len(a.typeRefs)) {
-			return nil
-		}
-		if n := a.typeRefs[row-1]; n != nil {
-			return n
-		}
-		if a.making[row-1] { // a reference nested in itself
-			return nil
-		}
-		a.making[row-1] = true
-		ts := &a.tabs
-		n := &TypeName{Name: a.str(ts.cell(tTypeRef, row, 1)), Namespace: a.str(ts.cell(tTypeRef, row, 2))}
-		switch st, sr := decode(cResolutionScope, ts.cell(tTypeRef, row, 0)); st {
-		case tAssemblyRef:
-			if sr == 0 || sr > uint32(len(a.Refs)) {
-				return nil
-			}
-			n.Assembly = a.Refs[sr-1]
-		case tTypeRef:
-			n.Outer = a.typeName(tTypeRef, sr)
-			if n.Outer == nil {
-				return nil
-			}
-			n.Assembly = n.Outer.Assembly
-			n.def = nil
-		default: // this module, or another of this assembly
-			n.Assembly = a.Name
-			if o, ok := a.byName[key(n.Namespace, n.Name)]; ok {
-				n.def = o
-			}
-		}
-		if n.Outer != nil && n.Outer.def != nil {
-			for _, x := range n.Outer.def.Nested {
-				if x.Name == n.Name {
-					n.def = x
-				}
-			}
-		}
-		a.typeRefs[row-1] = n
-		return n
+		return a.typeRef(row, 0)
 	}
 	return nil
+}
+
+// typeRef is the name of TypeRef row, depth references in from the first
+// one asked for; nil if none, or nested too deep or in itself. Names that
+// fail are not kept, as a row may fail at a depth only.
+func (a *Assembly) typeRef(row uint32, depth int) *TypeName {
+	if row == 0 || row > uint32(len(a.typeRefs)) {
+		return nil
+	}
+	if n := a.typeRefs[row-1]; n != nil {
+		return n
+	}
+	if a.making[row-1] || depth > maxDepth { // a reference nested in itself
+		return nil
+	}
+	a.making[row-1] = true
+	defer func() { a.making[row-1] = false }()
+	ts := &a.tabs
+	n := &TypeName{Name: a.str(ts.cell(tTypeRef, row, 1)), Namespace: a.str(ts.cell(tTypeRef, row, 2))}
+	switch st, sr := decode(cResolutionScope, ts.cell(tTypeRef, row, 0)); st {
+	case tAssemblyRef:
+		if sr == 0 || sr > uint32(len(a.Refs)) {
+			return nil
+		}
+		n.Assembly = a.Refs[sr-1]
+	case tTypeRef:
+		if n.Outer = a.typeRef(sr, depth+1); n.Outer == nil {
+			return nil
+		}
+		n.Assembly = n.Outer.Assembly
+	default: // this module, or another of this assembly
+		n.Assembly = a.Name
+	}
+	if !n.fix() {
+		return nil
+	}
+	if n.Outer == nil && n.Assembly == a.Name || n.Outer != nil && n.Outer.def != nil {
+		if d, ok := a.byName[key(n.Full())]; ok && (n.Outer == nil || d.Outer == n.Outer.def) {
+			n.def = d
+		}
+	}
+	a.typeRefs[row-1] = n
+	return n
 }
 
 // Lookup is the type name of namespace ns, nested ones written

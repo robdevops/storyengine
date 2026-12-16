@@ -29,7 +29,8 @@ const (
 	MaxAssemblies = 64
 	// MaxCode is the most bytes of code a method may have.
 	MaxCode  = 1 << 20
-	maxDepth = 32 // nesting of signatures, types and references
+	maxDepth = 32   // nesting of signatures, types and references
+	maxName  = 1024 // bytes of a full type name, as .NET allows
 )
 
 type section struct{ va, vsize, raw, rawSize uint32 }
