@@ -220,15 +220,6 @@ It caught! The lights are coming back on.
     buttons, a row holds one heading's stories, where they fit in 5
     rows, else the rows are packed as without headings; the post's
     text names each heading's stories.
-  - `rewind locked: …`, `choice locked: …` and `fast locked: …` are
-    the lines a chat is answered with when it asks for a rewind to a
-    checkpoint, a past choice or fast mode before it has reached an
-    ending of the game, in place of storyengine's own ("Rewind opens
-    once the story reaches an ending." and the like): a game's own
-    wording, from its app, cut short where a chat line needs it. Put
-    them in each language's add-on, in that language. An app hides
-    these controls till then, so it has no such line of its own to
-    derive.
   - `formerly: mygame_en` names ids the story had before, a comma or
     space between two: when the engine starts, saves kept under one of
     them that no story has now move to this story, as when a game's

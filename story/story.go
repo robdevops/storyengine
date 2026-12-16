@@ -86,12 +86,6 @@ type Story struct {
 	// story is listed under, as written, its spaces made single; "" if
 	// it has none.
 	Category string
-	// RewindLocked, ChoiceLocked and FastLocked are StorySettings'
-	// "rewind locked:", "choice locked:" and "fast locked:": the line a
-	// chat is answered with when it asks for a rewind to a checkpoint, a
-	// past choice or fast mode before the game has reached an ending, in
-	// the app's own words; "" for storyengine's own.
-	RewindLocked, ChoiceLocked, FastLocked string
 	// BadReleased is a "released:" value that isn't a date Released
 	// takes, for Check to report; "" if there is none.
 	BadReleased string
@@ -435,12 +429,6 @@ func ParseLayered(r io.Reader, name string, derived io.Reader, adds ...io.Reader
 				}
 			case k == "busy":
 				s.BusyAlways = strings.EqualFold(strings.Join(strings.Fields(v), " "), "every delay")
-			case k == "rewind locked":
-				s.RewindLocked = strings.Join(strings.Fields(v), " ")
-			case k == "choice locked":
-				s.ChoiceLocked = strings.Join(strings.Fields(v), " ")
-			case k == "fast locked":
-				s.FastLocked = strings.Join(strings.Fields(v), " ")
 			case k == "category":
 				s.Category = strings.Join(strings.Fields(v), " ")
 			case k == "released":

@@ -657,22 +657,9 @@ func playedLocked(ch *chat) (id string, last *mark, reached []mark, why string) 
 // s.mu is held.
 func (s *server) rewindLocked(ch *chat) string {
 	if ch.Play != nil && !s.foundLocked(ch, ch.Play.Story) {
-		return s.lockLine(ch.Play.Story, func(st *story.Story) string { return st.RewindLocked }, "Rewind opens once the story reaches an ending.")
+		return "Rewind opens once the story reaches an ending."
 	}
 	return ""
-}
-
-// lockLine is the line a chat is answered with when story id's feature
-// is still shut: the story's own, as line gives it from its settings
-// (the app's words, from its add-on), else fallback, storyengine's.
-// s.mu is held.
-func (s *server) lockLine(id string, line func(*story.Story) string, fallback string) string {
-	if st := s.stories[id]; st != nil {
-		if l := line(st); l != "" {
-			return l
-		}
-	}
-	return fallback
 }
 
 // againLocked plays c's chat's story again, from where says: its start,
@@ -1520,7 +1507,7 @@ func (s *server) paceLocked(chat string, ch *chat, fast bool) string {
 	// The story on, or the one that last ended; with neither, any.
 	id, _, _, _ := playedLocked(ch)
 	if fast && (id != "" && !s.foundLocked(ch, id) || id == "" && len(ch.Found) == 0) {
-		return s.lockLine(id, func(st *story.Story) string { return st.FastLocked }, "Fast mode opens once you've reached an ending.")
+		return "Fast mode opens once you've reached an ending."
 	}
 	ch.Fast = fast
 	if p := ch.Play; fast && p != nil && p.Waiting && !p.Paused && !p.Open && !p.Due.IsZero() {

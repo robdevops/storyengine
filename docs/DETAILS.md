@@ -220,9 +220,6 @@ root-owned files there too, so run that `chown` afterwards.
   `/story rewind`, with a label or without, says "Rewind opens once the
   story reaches an ending." (naming no checkpoint), and so does a
   `rewind` or `back` button press, and the story carries on as it was.
-  A story's add-on may word these three lines in its app's own way
-  (`rewind locked:`, `choice locked:` and `fast locked:` in
-  `StorySettings`, docs/FORMAT.md).
   The endings found are saved with the chat, so the rewind stays open
   for the story there, in later playthroughs and after a restart of the
   engine; there is no setting to change this. An ending counts for the

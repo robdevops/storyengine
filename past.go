@@ -154,7 +154,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 		// would go back and play its path again.
 		return "Already chosen."
 	case !s.foundLocked(ch, a.Story):
-		return s.lockLine(a.Story, func(st *story.Story) string { return st.ChoiceLocked }, "You can change a past choice once you've reached an ending.")
+		return "You can change a past choice once you've reached an ending."
 	case st.Passages[a.Choices[n-1].Target] == nil:
 		return gone
 	}

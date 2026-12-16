@@ -281,27 +281,24 @@ func TestGameEndings(t *testing.T) {
 	}
 }
 
-// TestLockLines: a story's own lines for a rewind, a past choice or fast
-// mode asked for before an ending replace storyengine's.
+// TestLockLines: a rewind or fast mode asked for before an ending gets
+// storyengine's own line, in every story: settings that once worded
+// them, from an add-on, load and are ignored, as any unknown setting.
 func TestLockLines(t *testing.T) {
 	r := newRig(t, nil)
-	writeStory(t, filepath.Join(r.dir, "stories"), "own", ":: StorySettings\nrewind locked: Bob says: finish first.\nfast locked:   Not   yet, Alice.\n\n"+
+	writeStory(t, filepath.Join(r.dir, "stories"), "own", ":: StorySettings\nrewind locked: Bob says: finish first.\nchoice locked: Later, Bob.\nfast locked:   Not   yet, Alice.\n\n"+
 		":: Start\nAlice waits.\n<<choice [[Go|End]]>> <<choice [[Stay|End]]>>\n\n:: End\nBye.\n")
 	r.restart(nil)
 	r.story("own", aliceDM, alice, false)
 	r.clock.advance(time.Minute)
 	r.ops()
-	if got := words(r.story("rewind", aliceDM, alice, false)); got != "Bob says: finish first." {
+	if r.s.stories["own"] == nil {
+		t.Fatal("a story with the old lock-line settings didn't load")
+	}
+	if got := words(r.story("rewind", aliceDM, alice, false)); got != "Rewind opens once the story reaches an ending." {
 		t.Errorf("rewind %q", got)
 	}
-	if got := words(r.story("fast", aliceDM, alice, false)); got != "Not yet, Alice." {
+	if got := words(r.story("fast", aliceDM, alice, false)); got != "Fast mode opens once you've reached an ending." {
 		t.Errorf("fast %q", got)
-	}
-	r.story("stop", aliceDM, alice, false)
-	r.story("test", aliceDM, alice, false)
-	r.clock.advance(time.Minute)
-	r.ops()
-	if got := words(r.story("rewind", aliceDM, alice, false)); got != "Rewind opens once the story reaches an ending." {
-		t.Errorf("rewind in a story with none of its own %q", got)
 	}
 }
