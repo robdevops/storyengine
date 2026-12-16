@@ -205,6 +205,9 @@ func TestUnityRules(t *testing.T) {
 		"achievements": maps.Equal(o.Achievements, map[string]string{"Garden.Medal": "kind"}),
 		"dialogs": o.Speakers == nil && o.Player == "" && maps.Equal(o.Dialogs, map[string]story.FungusDialog{
 			"Garden.AliceSays": {Named: true, Name: "Alice"}, "Garden.BobThinks": {}}),
+		"runs": maps.Equal(o.Runs, map[string]story.FungusRun{
+			"Garden.Keeper::Close": {Params: 1, Block: "Gate", BlockArg: -1, Stops: true},
+			"Garden.Keeper::Open":  {Params: 2, BlockArg: 1}}),
 		"no HasKey": !o.LoadHasKey,
 	} {
 		if !ok {
@@ -213,7 +216,8 @@ func TestUnityRules(t *testing.T) {
 	}
 	if want := "derived from its commands' code: 2 picture commands, 1 scene load, 1 save wipe, 1 saved key a wipe keeps, " +
 		"kept across playthroughs, 1 message chain, 1 picture whose taking sends a chain's next message, " +
-		"1 number saved as a taken picture's chain goes on, 1 achievement command, each id an ending"; !slices.Contains(notes, want) {
+		"1 number saved as a taken picture's chain goes on, 1 achievement command, each id an ending, " +
+		"2 methods that start a block, played as a Call where InvokeMethod calls them"; !slices.Contains(notes, want) {
 		t.Errorf("notes %q", notes)
 	}
 

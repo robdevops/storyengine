@@ -203,6 +203,8 @@ func game() []byte {
 	flowchart.Methods = []*clrtest.Method{
 		{Name: "SendFungusMessage", Ret: clrtest.Void, Args: []clrtest.T{clrtest.String}, Params: []string{"message"}, Code: []clrtest.Ins{clrtest.Ret}},
 		{Name: "BroadcastFungusMessage", Flags: clr.MethodStatic, Ret: clrtest.Void, Args: []clrtest.T{clrtest.String}, Params: []string{"message"}, Code: []clrtest.Ins{clrtest.Ret}},
+		{Name: "ExecuteBlock", Ret: clrtest.Bool, Args: []clrtest.T{clrtest.String}, Params: []string{"blockName"}, Code: []clrtest.Ins{clrtest.LdcI4(1), clrtest.Ret}},
+		{Name: "StopAllBlocks", Ret: clrtest.Void, Code: []clrtest.Ins{clrtest.Ret}},
 	}
 	broadcast := clrtest.Call(flowT, "BroadcastFungusMessage", true, clrtest.Void, clrtest.String)
 
@@ -237,6 +239,22 @@ func game() []byte {
 			clrtest.Ldfld(clrtest.Class(knocker), "count", clrtest.I4), clrtest.Op(0x26), clrtest.Ret}},
 	}
 	typ("Garden", "BrassKnocker", 0, clrtest.Class(knocker))
+
+	// A keeper closes the gate, stopping the flowchart's blocks and
+	// starting its Gate block, or opens the block it is told; Count
+	// starts two blocks, and Wave none.
+	execute := clrtest.Callvirt(flowT, "ExecuteBlock", clrtest.Bool, clrtest.String)
+	ldarg1, ldarg2 := clrtest.Op(0x03), clrtest.Op(0x04)
+	keeper := typ("Garden", "Keeper", 0, mono)
+	keeper.Methods = []*clrtest.Method{
+		{Name: "Close", Ret: clrtest.Void, Args: []clrtest.T{flowT}, Params: []string{"flowchart"}, Code: []clrtest.Ins{
+			ldarg1, clrtest.Callvirt(flowT, "StopAllBlocks", clrtest.Void), ldarg1, clrtest.Ldstr("Gate"), execute, clrtest.Op(0x26), clrtest.Ret}},
+		{Name: "Open", Ret: clrtest.Void, Args: []clrtest.T{flowT, clrtest.String}, Params: []string{"flowchart", "block"}, Code: []clrtest.Ins{
+			ldarg1, ldarg2, execute, clrtest.Op(0x26), clrtest.Ret}},
+		{Name: "Count", Ret: clrtest.Void, Args: []clrtest.T{flowT}, Params: []string{"flowchart"}, Code: []clrtest.Ins{
+			ldarg1, clrtest.Ldstr("Gate"), execute, clrtest.Op(0x26), ldarg1, clrtest.Ldstr("Path"), execute, clrtest.Op(0x26), clrtest.Ret}},
+		{Name: "Wave", Ret: clrtest.Void, Code: []clrtest.Ins{clrtest.Ret}},
+	}
 
 	// Saving: stock Fungus's commands, which save under the key as it is.
 	cmdT := clrtest.Class(command)

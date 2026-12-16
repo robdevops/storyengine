@@ -606,6 +606,52 @@ func TestFungusSpeakersFound(t *testing.T) {
 	}
 }
 
+// invoke is an InvokeMethod of the game's Garden.Keeper method, given
+// args: a flowchart's id or a string each.
+func (g *fgame) invoke(method string, args ...any) *fungus.Cmd {
+	var ps []layout.Value
+	for _, a := range args {
+		v := vObj(ent("stringValue", vStr("")), ent("objectValue", vRef(0)))
+		switch a := a.(type) {
+		case int64:
+			v.Fields[1].Value = vRef(a)
+		case string:
+			v.Fields[0].Value = vStr(a)
+		}
+		ps = append(ps, vObj(ent("objValue", v)))
+	}
+	return g.cmd(fcInvoke, 0, ent("targetComponentAssemblyName", vStr("Garden.Keeper, Assembly-CSharp, Version=0.0.0.0")),
+		ent("targetComponentFullname", vStr("UnityEngine.Component[]")), ent("targetMethod", vStr(method)),
+		ent("methodParameters", layout.Value{Kind: layout.KindList, Items: ps}), ent("callMode", vInt(0)))
+}
+
+// TestFungusRuns: an InvokeMethod of a method that starts a block plays
+// as a Call: one that stops the flowchart's blocks first plays nothing
+// after it, and one that doesn't goes on after the block; one of any
+// other method is left out.
+func TestFungusRuns(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	gate := g.block("Gate", none)
+	fc := g.flowchart(nil, start, gate)
+	start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Bob?"), g.invoke("Wave"), g.invoke("Open", fc.ID, "Gate"),
+		g.say(aliceSays, 0, "Alice hums a tune."), g.invoke("Close", fc.ID), g.say(aliceSays, 0, "Never said.")}
+	gate.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "The gate moves.")}
+	o := gardenOptions()
+	o.Runs = map[string]FungusRun{
+		"Garden.Keeper::Close": {Params: 1, Flowchart: 0, Block: "Gate", BlockArg: -1, Stops: true},
+		"Garden.Keeper::Open":  {Params: 2, Flowchart: 0, BlockArg: 1},
+	}
+	s := parseFungus(t, gateGame(fc), o)
+	got := playFungus(t, s, nil)
+	if want := []string{"Bob?", "The gate moves.", "Alice hums a tune.", "The gate moves."}; !slices.Equal(got.lines, want) {
+		t.Errorf("lines %q, want %q", got.lines, want)
+	}
+	if !slices.Contains(s.Notes, "left out: 1 Fungus.InvokeMethod commands") {
+		t.Errorf("notes %q", s.Notes)
+	}
+}
+
 // TestFungusNoFlowchart: a game with no flowchart is an error.
 func TestFungusNoFlowchart(t *testing.T) {
 	if _, err := ParseFungus(&fungus.Game{Scenes: []*fungus.Scene{{Index: 0}}}, "x", FungusOptions{}); err == nil {

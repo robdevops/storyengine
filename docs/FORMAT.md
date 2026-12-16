@@ -1189,6 +1189,13 @@ by its shape, never by its name:
   picture is: `$pp_taken` gets `$pp_hour` in the example game.
 - **An achievement:** a command whose code unlocks an achievement, its
   id the command's whole number or enum field.
+- **A block started by code:** an `InvokeMethod` of a method of the
+  game's that calls a flowchart's `ExecuteBlock` once, on a flowchart
+  it is given, with a constant or a string it is given, plays as a
+  `Call` of that block. If the method first stops every block of that
+  flowchart (`StopAllBlocks`) and it is the command's own, nothing
+  after the command is played; else the block is played in turn and
+  the rest goes on after it. Any other `InvokeMethod` is left out.
 - **LoadVariable:** a key never saved leaves its variable as it is
   only if its code asks whether the key is saved, as stock Fungus's
   does; else it loads 0.

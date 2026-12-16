@@ -58,6 +58,11 @@ type FungusOptions struct {
 	// by full class name: the field of its id. The id names the ending
 	// a later return to the title scene is.
 	Achievements map[string]string
+	// Runs are the game's methods that start a block of a flowchart, by
+	// the full class name of the script that has them and their name,
+	// "Class::Method": an InvokeMethod command that calls one is played
+	// as a Call of that block.
+	Runs map[string]FungusRun
 	// LoadHasKey is whether LoadVariable leaves its variable as it is
 	// when nothing is saved under its key, as stock Fungus does; without
 	// it, an unsaved key loads 0.
@@ -96,6 +101,17 @@ type FungusChain struct {
 	Final       string
 }
 
+// FungusRun is a method that starts a block: with Params parameters,
+// it starts the block named Block, or by its string parameter BlockArg
+// if Block is "", of the flowchart its parameter Flowchart gives,
+// counted from 0. Stops says it stops every block of that flowchart
+// first, as a Call that stops its own block does.
+type FungusRun struct {
+	Params, Flowchart, BlockArg int
+	Block                       string
+	Stops                       bool
+}
+
 // FungusSave is a number the game's code saves under Key: the one saved
 // under From, plus Add; Add alone if From is "".
 type FungusSave struct {
@@ -124,6 +140,7 @@ const (
 	fcSendMessage  = "Fungus.SendMessage"
 	fcComment      = "Fungus.Comment"
 	fcLabel        = "Fungus.Label"
+	fcInvoke       = "Fungus.InvokeMethod"
 )
 
 // Fungus's CallMode, SetOperator and CompareOperator, as it numbers them.
@@ -1461,6 +1478,26 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 		}
 	case fcCall:
 		return w.call(cm, st)
+	case fcInvoke:
+		t, run, ok := c.runOf(w.fb, cm)
+		if !ok {
+			c.notes[cm.Class+" commands"]++
+			return
+		}
+		if t == nil {
+			c.skipped["InvokeMethods that start no block"]++
+			return
+		}
+		c.forget(st, t)
+		if run.Stops && t.fc == w.fb.fc {
+			c.site(w.p, t.name, true, true)
+			w.stop()
+			return true, true, ""
+		}
+		c.notes["InvokeMethods that start a block at once, played in turn"]++
+		site := c.site(w.p, t.name, false, false)
+		w.p.line(phMark + phGuard + strconv.Itoa(site.id) + phMark)
+		return false, false, phMark + phClose + strconv.Itoa(site.id) + phMark
 	case fcStop, fcStopFlow:
 		w.stop()
 		return true, true, ""
@@ -1590,6 +1627,37 @@ func (w *fWriter) call(cm *fungus.Cmd, st *fState) (may, all bool, closer string
 	site := c.site(w.p, t.name, false, false)
 	w.p.line(phMark + phGuard + strconv.Itoa(site.id) + phMark)
 	return false, false, phMark + phClose + strconv.Itoa(site.id) + phMark
+}
+
+// runOf is the block an InvokeMethod command of block fb starts, by a
+// method of Runs, and the method; nil if it names a block that isn't
+// there, and false if the method isn't one of Runs.
+func (c *fConv) runOf(fb *fBlock, cm *fungus.Cmd) (*fBlock, FungusRun, bool) {
+	// Its class is named first in its assembly-qualified name, "Class,
+	// Assembly, Version=…".
+	class, _, _ := strings.Cut(fStr(cm.F, "targetComponentAssemblyName"), ",")
+	run, ok := c.o.Runs[strings.TrimSpace(class)+"::"+fStr(cm.F, "targetMethod")]
+	params, _ := cm.F.Field("methodParameters")
+	if !ok || len(params.Items) != run.Params || run.Flowchart < 0 || run.Flowchart >= run.Params {
+		return nil, run, false
+	}
+	name := run.Block
+	if name == "" {
+		if run.BlockArg < 0 || run.BlockArg >= run.Params {
+			return nil, run, false
+		}
+		name = fStr(params.Items[run.BlockArg], "objValue", "stringValue")
+	}
+	fc := fb.scene.Flowchart(fRef(params.Items[run.Flowchart], "objValue", "objectValue"))
+	if fc == nil {
+		return nil, run, true
+	}
+	for _, b := range fc.Blocks {
+		if b.Name == name {
+			return c.blocks[b], run, true
+		}
+	}
+	return nil, run, true
 }
 
 // load writes the loading of scene name: its start, or, for a scene
@@ -2160,8 +2228,12 @@ func (c *fConv) writesOf(fb *fBlock) *fWrites {
 			out.keys[fStr(cm.F, "key")] = true
 		case fcSendMessage:
 			out.all = true
-		case fcCall:
-			if t := c.blocks[fb.scene.Block(fRef(cm.F, "targetBlock"))]; t != nil {
+		case fcCall, fcInvoke:
+			t := c.blocks[fb.scene.Block(fRef(cm.F, "targetBlock"))]
+			if cm.Class == fcInvoke {
+				t, _, _ = c.runOf(fb, cm)
+			}
+			if t != nil {
 				tw := c.writesOf(t)
 				out.all = out.all || tw.all
 				out.ach = out.ach || tw.ach

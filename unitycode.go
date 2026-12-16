@@ -127,6 +127,10 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 	} else if len(after) > 1 {
 		notes = append(notes, fmt.Sprintf("derived picture chains: none, as the code sends %d chains a picture could start", len(after)))
 	}
+	o.Runs = runsOf(d, used)
+	if len(o.Runs) > 0 {
+		n["run"] = len(o.Runs)
+	}
 	o.Dialogs = dialogsOf(d, g, used, says)
 	if len(o.Dialogs) > 0 {
 		named := 0
@@ -148,6 +152,7 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 		{"taken", "picture whose taking sends a chain's next message", "pictures whose taking sends a chain's next message"},
 		{"saves", "number saved as a taken picture's chain goes on", "numbers saved as a taken picture's chain goes on"},
 		{"achievement", "achievement command, each id an ending", "achievement commands, each id an ending"},
+		{"run", "method that starts a block, played as a Call where InvokeMethod calls it", "methods that start a block, played as a Call where InvokeMethod calls them"},
 	} {
 		switch n[k.key] {
 		case 0:
@@ -189,6 +194,96 @@ func commandType(d *clr.Domain, cm *fungus.Cmd) *clr.Type {
 		return t
 	}
 	return nil
+}
+
+// runsOf is the methods of the assemblies of the classes used that
+// start a block of a flowchart, by "Class::Method": each calls
+// ExecuteBlock once, on a flowchart it is given, with a constant or a
+// string it is given, perhaps after StopAllBlocks on the same
+// flowchart. A name two such methods share is left out.
+func runsOf(d *clr.Domain, used map[string]*clr.Type) map[string]story.FungusRun {
+	var out map[string]story.FungusRun
+	shared := map[string]bool{}
+	for _, a := range d.Assemblies() {
+		if !slices.ContainsFunc(slices.Collect(maps.Values(used)), func(t *clr.Type) bool { return t != nil && t.Assembly == a }) {
+			continue
+		}
+		for _, t := range a.Types {
+			for _, m := range t.Methods {
+				run, ok := runOf(m)
+				if !ok {
+					continue
+				}
+				ns, name := t.Full()
+				key := fullNameOf(ns, name) + "::" + m.Name
+				if _, dup := out[key]; dup || shared[key] {
+					shared[key] = true
+					delete(out, key)
+					continue
+				}
+				out = setIn(out, key, run)
+			}
+		}
+	}
+	return out
+}
+
+// runOf is what method m does if it starts a block, as runsOf finds it.
+func runOf(m *clr.Method) (story.FungusRun, bool) {
+	run := story.FungusRun{BlockArg: -1}
+	if m.Sig == nil {
+		return run, false
+	}
+	param := func(v ilValue) int { // the parameter v is, or -1
+		if v.kind != ilArg {
+			return -1
+		}
+		i := int(v.n)
+		if !m.Static() {
+			i--
+		}
+		if i < 0 || i >= len(m.Sig.Params) {
+			return -1
+		}
+		return i
+	}
+	var exec *ilEvent
+	evs := methodEvents(m)
+	for i, e := range evs {
+		if e.kind != evExecute {
+			continue
+		}
+		if exec != nil {
+			return run, false
+		}
+		exec = &evs[i]
+		for _, s := range evs[:i] {
+			if s.kind == evStopAll && s.on.kind == ilArg && s.on.n == e.on.n {
+				run.Stops = true
+			}
+		}
+	}
+	if exec == nil {
+		return run, false
+	}
+	ps := m.Sig.Params
+	run.Params = len(ps)
+	run.Flowchart = param(exec.on)
+	if run.Flowchart < 0 || ps[run.Flowchart].Elem != clr.ElemClass || !ps[run.Flowchart].Type.Is("Fungus", "Flowchart") {
+		return run, false
+	}
+	switch exec.arg.kind {
+	case ilString:
+		run.Block = exec.arg.s
+	case ilArg:
+		run.BlockArg = param(exec.arg)
+		if run.BlockArg < 0 || ps[run.BlockArg].Elem != clr.ElemString {
+			return run, false
+		}
+	default:
+		return run, false
+	}
+	return run, run.Block != "" || run.BlockArg >= 0
 }
 
 // dialogsOf is the dialog box each Say command of says, of the classes
@@ -384,12 +479,15 @@ const (
 	evHasKey                      // PlayerPrefs.HasKey(key)
 	evSend                        // Flowchart.SendFungusMessage or BroadcastFungusMessage(arg)
 	evLoad                        // SceneManager.LoadScene(arg), by name
+	evExecute                     // flowchart.ExecuteBlock(arg)
+	evStopAll                     // flowchart.StopAllBlocks()
 )
 
 type ilEvent struct {
 	kind evKind
 	key  string
 	arg  ilValue
+	on   ilValue // the object a method is called on
 }
 
 // ilValue is what is known of a value on IL's stack.
@@ -410,6 +508,7 @@ const (
 	ilSaved  // PlayerPrefs.GetInt(key) + n
 	ilJoined // s + (PlayerPrefs.GetInt(key) + n)
 	ilField
+	ilArg // the method's argument n, 0 the object it is called on if it has one
 )
 
 // classCode is the events of each method of a class.
@@ -574,6 +673,8 @@ func methodEvents(m *clr.Method) []ilEvent {
 			push(locals[localIndex(name, in)])
 		case strings.HasPrefix(name, "stloc"):
 			locals[localIndex(name, in)] = pop()
+		case strings.HasPrefix(name, "ldarg") && !strings.HasPrefix(name, "ldarga"):
+			push(ilValue{kind: ilArg, n: localIndex(name, in)})
 		case strings.HasPrefix(name, "ldarg"), strings.HasPrefix(name, "ldloca"), strings.HasPrefix(name, "ldc."),
 			name == "ldnull", name == "ldsfld", name == "ldsflda", name == "ldtoken", name == "ldftn":
 			push(ilValue{})
@@ -629,10 +730,12 @@ func methodEvents(m *clr.Method) []ilEvent {
 			for i := len(args) - 1; i >= 0; i-- {
 				args[i] = pop()
 			}
+			var on ilValue
 			if mem.Method.HasThis && in.Op != clr.OpNewobj {
-				pop()
+				on = pop()
 			}
 			r, ev := callResult(mem, args)
+			ev.on = on
 			if ev.kind != 0 {
 				out = append(out, ev)
 			}
@@ -698,6 +801,10 @@ func callResult(mem *clr.Member, args []ilValue) (ilValue, ilEvent) {
 		}
 	case t.Is("Fungus", "Flowchart") && (mem.Name == "SendFungusMessage" || mem.Name == "BroadcastFungusMessage") && len(args) == 1:
 		return ilValue{}, ilEvent{kind: evSend, arg: args[0]}
+	case t.Is("Fungus", "Flowchart") && mem.Name == "ExecuteBlock" && len(args) == 1 && mem.Method.Params[0].Elem == clr.ElemString:
+		return ilValue{}, ilEvent{kind: evExecute, arg: args[0]}
+	case t.Is("Fungus", "Flowchart") && mem.Name == "StopAllBlocks" && len(args) == 0:
+		return ilValue{}, ilEvent{kind: evStopAll}
 	case t.Is(nsScenes, "SceneManager") && mem.Name == "LoadScene" && len(args) >= 1 && mem.Method.Params[0].Elem == clr.ElemString:
 		return ilValue{}, ilEvent{kind: evLoad, arg: args[0]}
 	}
