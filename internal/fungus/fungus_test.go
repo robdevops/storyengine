@@ -65,7 +65,7 @@ func garden() *fungustest.Scene {
 	enabled := s.Add(fc, "Fungus", "FlowchartEnabled", fungustest.Handler(start))
 	message := s.Add(fc, "Fungus", "MessageReceived", fungustest.Message(bell, "bell"))
 	hello := s.Add(fc, "Garden", "AliceSays", fungustest.Say(1, 0, "Hello, Bob.{wc}Are you there?", false))
-	hi := s.Add(fc, "Fungus", "Say", fungustest.Say(2, 0, "Hi, Alice.", false))
+	hi := s.AddTo(fc, fungustest.Game, "Fungus", "Say", false, fungustest.Say(2, 0, "Hi, Alice.", false)) // turned off
 	menu := s.Add(fc, "Fungus", "Menu", fungustest.Menu(3, 0, "Open the gate", gateBlock, true))
 	think := s.Add(fc, "Garden", "BobThinks", fungustest.Say(4, 1, "It creaks.", true))
 	end := s.Add(fc, "Fungus", "End", fungustest.Command(5, 0))
@@ -113,6 +113,9 @@ func TestFlowchart(t *testing.T) {
 		!slices.Equal(alice.Base, []string{"Fungus.Say", "Fungus.Command", "UnityEngine.MonoBehaviour",
 			"UnityEngine.Behaviour", "UnityEngine.Component", "UnityEngine.Object", "System.Object"}) {
 		t.Errorf("%s: %q", alice.Class, alice.Base)
+	}
+	if alice.Off || !fc.Blocks[0].Commands[1].Off {
+		t.Error("which commands are turned off")
 	}
 	if v, _ := alice.F.Field("storyText"); v.String != "Hello, Bob.{wc}Are you there?" {
 		t.Errorf("text %q", v.String)

@@ -1133,6 +1133,7 @@ rewinds and add-ons work the same.
 | a message a block starts on | plays the blocks that start on it |
 | a hotspot (something clicked that sends a message) | its label is a choice offered when no other is, the scene's actions |
 | other commands, like moving, fading and sounds | left out, and counted |
+| a command turned off | skipped, as Fungus skips it |
 
 A game's own commands that show a picture, load a scene, reset the
 saves, send a numbered message or unlock an achievement are played as

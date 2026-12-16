@@ -152,7 +152,8 @@ type Handler struct {
 
 // Cmd is a command: its class and the classes it derives from, nearest
 // first, as full names ("Fungus.Say"); the assembly that defines it; its
-// indent in its block; and its saved fields.
+// indent in its block; its saved fields; and whether it is turned off,
+// so that the game skips it.
 type Cmd struct {
 	ID     int64
 	Class  string
@@ -160,6 +161,7 @@ type Cmd struct {
 	Asm    string
 	Indent int
 	F      layout.Value
+	Off    bool
 }
 
 // Is reports whether the command is of class name, or derives from it.
@@ -443,7 +445,7 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 			if r.cmds++; r.cmds > MaxCommands {
 				return nil, fmt.Errorf("%w: more than %d commands", ErrFormat, MaxCommands)
 			}
-			cmds[o.id] = &Cmd{ID: o.id, Class: c.name, Base: c.base, Asm: c.asm, Indent: int(num(v, "indentLevel")), F: v}
+			cmds[o.id] = &Cmd{ID: o.id, Class: c.name, Base: c.base, Asm: c.asm, Indent: int(num(v, "indentLevel")), F: v, Off: !o.mb.Enabled}
 		case c.is(ClassEventHandler):
 			v, ok := r.decode(o)
 			if !ok {

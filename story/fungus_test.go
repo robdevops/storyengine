@@ -420,7 +420,7 @@ func TestFungusSaved(t *testing.T) {
 	if strings.Contains(body, "$pp_visits to 0") {
 		t.Errorf("the kept key is wiped:\n%s", body)
 	}
-	if !slices.Equal(s.Kept, []string{"pp_won"}) {
+	if !slices.Equal(s.Kept, []string{"pp_visits", "pp_won"}) {
 		t.Errorf("kept %q", s.Kept)
 	}
 	got := playFungus(t, s, nil)
@@ -436,6 +436,71 @@ func TestFungusSaved(t *testing.T) {
 	}
 	if r, ok := got.vars["s1_roll"].(float64); !ok || r < 1 || r > 3 {
 		t.Errorf("roll %v", got.vars["s1_roll"])
+	}
+	// Where a load leaves a variable as it is when nothing is saved,
+	// whether a key is saved is kept too, and a wipe clears it.
+	o := gardenOptions()
+	o.LoadHasKey = true
+	s = parseFungus(t, gateGame(g.flowchart([]*fungus.Var{visits, roll}, start)), o)
+	body = s.Passages["s1 Start"].Body
+	for _, want := range []string{"<<if $pph_visits is 1>><<set $s1_visits to $pp_visits>><<endif>>", "$pph_visits to 1", "$pph_roses to 0"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %q in\n%s", want, body)
+		}
+	}
+	if !slices.Equal(s.Kept, []string{"pp_visits", "pph_visits", "pp_won", "pph_won"}) {
+		t.Errorf("kept %q", s.Kept)
+	}
+}
+
+// TestFungusSwitches: a command turned off is skipped; a message two
+// blocks start on plays both; a SetActive of a hotspot's game object
+// hides and shows its action; and a command that sends a message whose
+// block leaves the scene plays nothing more.
+func TestFungusSwitches(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	knock1 := g.block("Knock 1", message("knock"))
+	knock2 := g.block("Knock 2", message("knock"))
+	wait := g.block("Wait", none)
+	sit := g.block("Sit", none)
+	bell := g.block("Bell", message("bell"))
+	leave := g.block("Leave", message("note0"))
+	off := g.say(aliceSays, 0, "Never said.")
+	off.Off = true
+	active := func(on bool) *fungus.Cmd {
+		return g.cmd("Fungus.SetActive", 0, ent("_targetGameObject", vObj(ent("gameObjectRef", vRef(0)), ent("gameObjectVal", vRef(500)))),
+			ent("activeState", vObj(ent("booleanRef", vRef(0)), ent("booleanVal", vBool(on)))))
+	}
+	start.Commands = []*fungus.Cmd{
+		off,
+		active(false),
+		g.cmd("Fungus.SendMessage", 0, ent("messageTarget", vInt(0)), ent("_message", vObj(ent("stringRef", vRef(0)), ent("stringVal", vStr("knock"))))),
+		g.say(aliceSays, 0, "After the knocks."),
+		g.menu("Wait", wait, false),
+		g.menu("Sit", sit, false),
+	}
+	knock1.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Knock one.")}
+	knock2.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Knock two.")}
+	wait.Commands = []*fungus.Cmd{active(true), g.say(aliceSays, 0, "Waited.")}
+	sit.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Sitting.")}
+	bell.Commands = []*fungus.Cmd{g.cmd(ringAgain, 0), g.say(aliceSays, 0, "Not after leaving.")}
+	leave.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Bye."), g.cmd(goTo, 0, ent("sceneName", vStr("Gate")))}
+	gm := gateGame(g.flowchart(nil, start, knock1, knock2, wait, sit, bell, leave))
+	gm.Scenes[1].Hotspots = []fungus.Hotspot{{Message: "bell", Label: "Ring the bell", GameObject: unity.PPtr{PathID: 500}, Active: true}}
+	s := parseFungus(t, gm, gardenOptions())
+	got := playFungus(t, s, nil, "Sit")
+	want := []string{"Knock one.", "Knock two.", "After the knocks.", "> Sit", "Sitting."}
+	if !slices.Equal(got.lines, want) || got.end != "s1 Sit" {
+		t.Errorf("lines %q\nwant  %q\nend %q, choices %q", got.lines, want, got.end, got.choices)
+	}
+	got = playFungus(t, s, nil, "Wait")
+	if !slices.Equal(got.choices, []string{"Ring the bell"}) {
+		t.Errorf("after waiting: lines %q, choices %q", got.lines, got.choices)
+	}
+	got = playFungus(t, s, nil, "Wait", "Ring")
+	if n := len(got.lines); got.lines[n-1] != "Bye." || got.end != "ending" {
+		t.Errorf("after the bell: lines %q, end %q", got.lines, got.end)
 	}
 }
 

@@ -230,6 +230,7 @@ type fBlock struct {
 	n     int // its number in the story, for its temporary variables
 	si    int // its index in the scene
 	name  string
+	cmds  []*fungus.Cmd // its commands that are on
 	tree  []fNode
 	seen  bool // a choice to it is hidden once it has been played
 }
@@ -371,7 +372,12 @@ func (c *fConv) plan() error {
 					name: c.unique(fmt.Sprintf("s%d %s", s.Index, name))}
 				n++
 				si++
-				fb.tree = c.tree(fb, mergeExtends(b.Commands))
+				for _, cm := range b.Commands {
+					if !cm.Off { // Fungus skips a command turned off
+						fb.cmds = append(fb.cmds, cm)
+					}
+				}
+				fb.tree = c.tree(fb, mergeExtends(fb.cmds))
 				c.blocks[b] = fb
 				c.order = append(c.order, fb)
 			}
@@ -382,7 +388,7 @@ func (c *fConv) plan() error {
 	}
 	// The blocks a choice to is hidden once played, and the saved keys.
 	for _, fb := range c.order {
-		for _, cm := range fb.b.Commands {
+		for _, cm := range fb.cmds {
 			switch {
 			case cm.Class == fcMenu:
 				if fBool(cm.F, "hideIfVisited") {
@@ -398,7 +404,7 @@ func (c *fConv) plan() error {
 			}
 			if keys, ok := c.o.Wipes[cm.Class]; ok {
 				for _, k := range keys {
-					c.pref(k)
+					c.keep(k) // what a reset of the saves keeps, a new playthrough does
 				}
 			}
 			if f, ok := c.o.Achievements[cm.Class]; ok {
@@ -445,6 +451,19 @@ func (c *fConv) pref(key string) string {
 	c.prefs[key] = v
 	c.prefKeys = append(c.prefKeys, key)
 	return v
+}
+
+// keep makes the variables of saved key kept across playthroughs.
+func (c *fConv) keep(key string) {
+	vs := []string{c.pref(key)}
+	if c.o.LoadHasKey {
+		vs = append(vs, c.hasVar(key))
+	}
+	for _, v := range vs {
+		if !slices.Contains(c.kept, v[1:]) {
+			c.kept = append(c.kept, v[1:])
+		}
+	}
 }
 
 // mergeExtends joins a Say that extends the one before it, its previous
@@ -583,7 +602,7 @@ func (c *fConv) speakers() {
 	lines := map[string]int{}
 	var keys []string
 	for _, fb := range c.order {
-		for _, cm := range fb.b.Commands {
+		for _, cm := range fb.cmds {
 			_, pic := c.o.Pictures[cm.Class]
 			if !cm.Is(fcSay) && !pic {
 				continue
@@ -821,7 +840,7 @@ func (c *fConv) listeners(s *fungus.Scene, fc *fungus.Flowchart, msg string, exp
 	if len(out) > 1 && expect >= 0 {
 		var pick []*fBlock
 		for _, fb := range out {
-			for _, cm := range fb.b.Commands {
+			for _, cm := range fb.cmds {
 				if cm.Class == fcSetVariable {
 					if fInt(cm.F, "setOperator") == setAssign && fInt(cm.F, "integerData", "integerVal") == expect &&
 						fRef(cm.F, "integerData", "integerRef").Null() {
@@ -886,20 +905,35 @@ func (c *fConv) writeBlock(fb *fBlock, said bool) {
 	if fb.seen {
 		p.line(fmt.Sprintf("<<set %s to 1>>", c.seenVar(fb)))
 	}
-	p.line(fmt.Sprintf("<<set %s to 0; %s to 0>>", c.stopVar(fb), c.chainVar(fb)))
+	p.line(fmt.Sprintf("<<set %s to 0; %s to 0>>", c.stopVar(fb, said), c.chainVar(fb, said)))
 	st := fState{vals: map[*fungus.Var]int64{}, saved: map[string]int64{}}
-	w := &fWriter{c: c, p: p, fb: fb, skip: said}
+	w := &fWriter{c: c, p: p, fb: fb, skip: said, said: said}
 	w.seq(fb.tree, &st)
 	for i, d := range w.dispatches {
-		p.line(fmt.Sprintf("<<if %s is %d and %s is 0>>", c.chainVar(fb), i+1, tmpGone))
+		p.line(fmt.Sprintf("<<if %s is %d and %s is 0>>", c.chainVar(fb, said), i+1, tmpGone))
 		c.dispatch(p, fb.scene, d.ch, d.at, false)
 		p.line("<<endif>>")
 	}
 	c.epilogue(p, fb.k)
 }
 
-func (c *fConv) stopVar(fb *fBlock) string  { return fmt.Sprintf("_stop%d", fb.n) }
-func (c *fConv) chainVar(fb *fBlock) string { return fmt.Sprintf("_chain%d", fb.n) }
+// stopVar and chainVar are the temporary variables of a block's
+// passage, or of its passage without its first line, which may show the
+// other: whether its path has stopped, and which chain it sends at its
+// end.
+func (c *fConv) stopVar(fb *fBlock, said bool) string {
+	return fmt.Sprintf("_stop%d%s", fb.n, saidMark(said))
+}
+func (c *fConv) chainVar(fb *fBlock, said bool) string {
+	return fmt.Sprintf("_chain%d%s", fb.n, saidMark(said))
+}
+
+func saidMark(said bool) string {
+	if said {
+		return "s"
+	}
+	return ""
+}
 
 // numbered are the numbers n for which a message prefix+n reaches a
 // block of scene s, in order.
@@ -963,6 +997,7 @@ type fWriter struct {
 	p          *fPass
 	fb         *fBlock
 	skip       bool // the first line is left out: it is the choice's reply
+	said       bool // the passage is the block without its first line
 	dispatches []fDispatch
 }
 
@@ -1041,7 +1076,7 @@ func (w *fWriter) seq(nodes []fNode, st *fState) (may, all bool) {
 		}
 		*st = *after
 		if bMay && i < len(nodes)-1 {
-			w.p.line(fmt.Sprintf("<<if %s is 0>>", w.c.stopVar(w.fb)))
+			w.p.line(fmt.Sprintf("<<if %s is 0>>", w.c.stopVar(w.fb, w.said)))
 			closers = append(closers, "<<endif>>")
 		}
 	}
@@ -1050,7 +1085,7 @@ func (w *fWriter) seq(nodes []fNode, st *fState) (may, all bool) {
 
 // stop writes the end of the block's path.
 func (w *fWriter) stop() {
-	w.p.line(fmt.Sprintf("<<set %s to 1>>", w.c.stopVar(w.fb)))
+	w.p.line(fmt.Sprintf("<<set %s to 1>>", w.c.stopVar(w.fb, w.said)))
 }
 
 // varOf is the Twee variable a reference names, "" if none.
@@ -1187,7 +1222,7 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 				at = n
 			}
 			w.dispatches = append(w.dispatches, fDispatch{ch, at})
-			p.line(fmt.Sprintf("<<set %s to %d>>", c.chainVar(w.fb), len(w.dispatches)))
+			p.line(fmt.Sprintf("<<set %s to %d>>", c.chainVar(w.fb, w.said), len(w.dispatches)))
 		}
 		return
 	}
@@ -1204,6 +1239,9 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 		for _, k := range c.prefKeys {
 			if !slices.Contains(keys, k) {
 				sets = append(sets, c.prefs[k]+" to 0")
+				if c.o.LoadHasKey {
+					sets = append(sets, c.hasVar(k)+" to 0")
+				}
 				delete(st.saved, k)
 			}
 		}
@@ -1223,12 +1261,14 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 		}
 		if ch.AtEnd {
 			w.dispatches = append(w.dispatches, fDispatch{ch, at})
-			p.line(fmt.Sprintf("<<set %s to %d>>", c.chainVar(w.fb), len(w.dispatches)))
+			p.line(fmt.Sprintf("<<set %s to %d>>", c.chainVar(w.fb, w.said), len(w.dispatches)))
 			return
 		}
 		c.dispatch(p, w.fb.scene, ch, at, true)
 		st.forgetAll()
-		return
+		// The rest is played only if the block reached hasn't gone on.
+		p.line(fmt.Sprintf("<<if %s is 0>>", tmpGone))
+		return false, false, "<<endif>>"
 	}
 	if field, ok := c.o.Achievements[cm.Class]; ok {
 		id := fInt(f, field)
@@ -1283,8 +1323,8 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 		} else {
 			delete(st.saved, key)
 		}
-		if st.wiped && !slices.Contains(c.kept, pv[1:]) {
-			c.kept = append(c.kept, pv[1:])
+		if st.wiped {
+			c.keep(key)
 		}
 	case fcLoadVariable:
 		n, v := w.varOf(fRef(f, "variable"))
@@ -1981,7 +2021,7 @@ func (c *fConv) writesOf(fb *fBlock) *fWrites {
 	w := &fWrites{vars: map[*fungus.Var]bool{}, keys: map[string]bool{}, all: true} // till worked out, as for a call back into it
 	c.writes[fb] = w
 	out := &fWrites{vars: map[*fungus.Var]bool{}, keys: map[string]bool{}}
-	for _, cm := range fb.b.Commands {
+	for _, cm := range fb.cmds {
 		if _, ok := c.o.Wipes[cm.Class]; ok {
 			for _, k := range c.prefKeys {
 				out.keys[k] = true
