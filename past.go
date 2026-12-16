@@ -164,6 +164,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	if p.Vars == nil {
 		p.Vars = story.Vars{}
 	}
+	keptInto(ch, st, a.Story, p.Vars)
 	if k := slices.IndexFunc(p.Reached, func(m mark) bool { return m.Passage == a.Mark }); a.Mark != "" && k >= 0 {
 		m := p.Reached[k]
 		p.Mark = &m
@@ -174,6 +175,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 		s.log.Printf("story %s can't go back to a past choice: %s", a.Story, errKind(err))
 		return "That story has a mistake in it."
 	}
+	keep(ch, st, p)
 	if old := ch.Play; old != nil {
 		s.dropRunLocked(c.Chat, old.Run)
 		s.markLocked(c.Chat, old, "■ Rewound")

@@ -388,6 +388,47 @@ func (s *server) enterLocked(p *play, name string, m *mapState) error {
 	return nil
 }
 
+// keptInto sets in v the variables story st, of id, remembers across
+// playthroughs, as ch last kept them: a playthrough starting, from the
+// start, a checkpoint or a past choice, has them as they are now.
+func keptInto(ch *chat, st *story.Story, id string, v story.Vars) {
+	if ch == nil || st == nil {
+		return
+	}
+	for _, name := range st.Kept {
+		if x, ok := ch.Kept[id][name]; ok {
+			v[name] = x
+		}
+	}
+}
+
+// keep makes ch's kept variables of p's story, st, p's: called after
+// each passage p enters. One p has unset is no longer kept.
+func keep(ch *chat, st *story.Story, p *play) {
+	if ch == nil || st == nil || len(st.Kept) == 0 {
+		return
+	}
+	k := ch.Kept[p.Story]
+	for _, name := range st.Kept {
+		if x, ok := p.Vars[name]; ok {
+			if k == nil {
+				k = story.Vars{}
+			}
+			k[name] = x
+		} else {
+			delete(k, name)
+		}
+	}
+	if len(k) == 0 {
+		delete(ch.Kept, p.Story)
+		return
+	}
+	if ch.Kept == nil {
+		ch.Kept = map[string]story.Vars{}
+	}
+	ch.Kept[p.Story] = k
+}
+
 // reachedOf is the checkpoints reached, from list, or from last alone in
 // a state saved before the list was kept.
 func reachedOf(list []mark, last *mark) []mark {
@@ -431,6 +472,7 @@ func (s *server) newPlayLocked(c *addon.Context, id string, at *mark, before []m
 			return nil, err
 		}
 	}
+	keptInto(s.chats[c.Chat], st, id, p.Vars)
 	p.mapAt = s.mapFromLocked(st, p, start)
 	if err := s.enterLocked(p, start, p.mapAt); err != nil {
 		return nil, err
@@ -442,6 +484,7 @@ func (s *server) newPlayLocked(c *addon.Context, id string, at *mark, before []m
 // its next run, ending the one it replaces, with its map afresh. s.mu
 // is held.
 func (s *server) installLocked(c *addon.Context, ch *chat, p *play) {
+	keep(ch, s.stories[p.Story], p)
 	ch.Map, p.mapAt = p.mapAt, nil
 	if old := ch.Play; old != nil {
 		s.dropRunLocked(c.Chat, old.Run)
@@ -1001,6 +1044,7 @@ func (s *server) answerLocked(c *addon.Context, p *play, text string) {
 		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "That story has a mistake in it, so it stopped."})
 		return
 	}
+	keep(s.chats[c.Chat], s.stories[p.Story], p)
 	s.dueFirst(p, s.fastLocked(c.Chat, p), now)
 	s.armLocked(c.Chat, p)
 }
@@ -1211,6 +1255,7 @@ func (s *server) tick(chat string) {
 			s.save()
 			return
 		}
+		keep(ch, s.stories[p.Story], p)
 		s.dueFirst(p, fast, now)
 	default: // the end
 		s.endLocked(chat, ch, p)
@@ -2430,6 +2475,7 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 		s.unwatchLocked(c.Chat, p)
 		return "", "That story has a mistake in it, so it stopped."
 	}
+	keep(ch, s.stories[p.Story], p)
 	s.dueFirst(p, s.fastLocked(c.Chat, p), now)
 	s.armLocked(c.Chat, p)
 	return choice.Said(), ""

@@ -65,6 +65,9 @@ func (s *server) moveSavesLocked() {
 				note(id, e)
 			}
 		}
+		for id := range c.Kept {
+			note(id, "")
+		}
 		if c.Back != nil {
 			marks([]mark{*c.Back})
 		}
@@ -139,6 +142,17 @@ func (s *server) moveSavesLocked() {
 				for _, e := range ends {
 					if !slices.Contains(c.Found[n], e) {
 						c.Found[n] = append(c.Found[n], e)
+					}
+				}
+			}
+			if k, ok := c.Kept[old]; ok { // the new id's own, if any, win
+				delete(c.Kept, old)
+				if c.Kept[n] == nil {
+					c.Kept[n] = story.Vars{}
+				}
+				for name, x := range k {
+					if _, here := c.Kept[n][name]; !here {
+						c.Kept[n][name] = x
 					}
 				}
 			}

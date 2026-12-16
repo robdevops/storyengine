@@ -116,6 +116,11 @@ type chat struct {
 	Held   []heldOp `json:"held,omitempty"`
 	Holds  int      `json:"holds,omitempty"`
 
+	// Kept are the variables each story remembers across its
+	// playthroughs (StorySettings' "kept:"), by story id, as its
+	// latest playthrough here last set them.
+	Kept map[string]story.Vars `json:"kept,omitempty"`
+
 	Lang     string `json:"lang,omitempty"`     // the chat's language, for a story in several: its code
 	ListPost string `json:"listPost,omitempty"` // the post op of the latest story list with a language flag
 	Lists    int    `json:"lists,omitempty"`    // that list's number, in its flag's and languages' data

@@ -255,6 +255,11 @@ reports. Neither prints any of the text.
   keeps one flag for its story whatever the language or episode.
   `/story restart` and the
   🔄 Restart button work at any time.
+  Variables a story keeps across playthroughs (`kept:` in
+  `StorySettings`) are not rewound: a restart, a rewind or a past
+  choice starts with them as the chat's latest playthrough of the story
+  last set them, as a game remembers its endings whatever save is
+  loaded. Nothing resets them.
   Only the latest playthrough's ending buttons work: an older one's say
   "That button is out of date".
 - **Extra stories:** each ending of a story with extra stories
@@ -559,7 +564,8 @@ was down plays at start, one line at a time with the usual pauses. The
 count of posts for signalbot's rate and the posts held for it are
 saved too, as signalbot's count outlives the engine: after a restart the
 engine waits as signalbot would have it, and the held posts go out in
-order.
+order. Variables a story keeps across playthroughs (`kept:`) are
+saved with the chat, so they outlast a restart too.
 
 ## What it keeps
 
@@ -581,6 +587,9 @@ order.
     ending's post and buttons and the checkpoints its playthrough
     reached, whether fast mode is on, the chat's language, and the
     latest list with a flag: its post and its number;
+  - by story, the variables it keeps across playthroughs (`kept:` in
+    `StorySettings`), as the latest playthrough last set them; a
+    story's new id (`formerly:`) takes them with its other saves;
   - for a story with a map, what its playthrough has posted of it:
     whether the line that it is open has gone, and the places posted,
     each a variable and its value, since the playthrough began or was

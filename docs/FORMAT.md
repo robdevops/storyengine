@@ -194,6 +194,8 @@ It caught! The lights are coming back on.
     `default speaker:`, the reader's own: each is posted as a chosen
     reply is, "➜ _line_", with no name and no "typing…"
     (docs/DETAILS.md). `_speaker` is `me` after one.
+  - `kept: $count, $won` names variables the story remembers across
+    playthroughs, a comma or space between two (Variables, above).
   - `never ask: $age, $email` names variables a `<<textinput>>` never
     asks for, like personal data: such a `<<textinput>>` is left
     out, as if declined.
@@ -366,6 +368,12 @@ reads them, they change only the pace.
     `!$a == 1` is `(!$a) == 1`;
   - `+`, `-`, `*`, `/`, `%` and brackets.
 - **Unset variables:** a variable that was never set is 0.
+- **Kept variables:** `kept: $count` in `StorySettings` (below) makes
+  `$count` remembered across playthroughs, like a game's count of
+  endings: each passage entered saves it for the chat, and a restart, a
+  rewind or a past choice starts with it as last saved, after
+  `StoryInit`, while every other variable starts afresh or rewinds as
+  usual. One unset again is no longer kept.
 - **Words:** a word no expression knows, like `garden` in `<<set
   $place to garden>>` or `<<if $place is garden>>`, is its own text,
   `"garden"`, as apps reading Twee have it; `storyengine check` notes

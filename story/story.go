@@ -82,6 +82,10 @@ type Story struct {
 	// <<textinput>> is never asked for, like personal data; such a
 	// <<textinput>> is left out, as if declined.
 	NeverAsk map[string]bool
+	// Kept is StorySettings' "kept: $a, $b": the variables the story
+	// remembers across playthroughs, without their $, in order; a
+	// chat keeps them through restarts and rewinds.
+	Kept []string
 	// Released is StorySettings' "released: DATE": when the story came
 	// out, which orders the story list, oldest first; zero if it has
 	// none, or its date can't be read, as BadReleased then says.
@@ -426,6 +430,12 @@ func ParseLayered(r io.Reader, name string, derived io.Reader, adds ...io.Reader
 							s.NeverAsk = map[string]bool{}
 						}
 						s.NeverAsk[f] = true
+					}
+				}
+			case k == "kept":
+				for _, f := range strings.FieldsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",", r) }) {
+					if f = strings.TrimPrefix(f, "$"); f != "" && !slices.Contains(s.Kept, f) {
+						s.Kept = append(s.Kept, f)
 					}
 				}
 			case k == "formerly":
