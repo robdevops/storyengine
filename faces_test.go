@@ -207,7 +207,7 @@ func TestCallTyping(t *testing.T) {
 	r.s.mu.Lock()
 	r.s.stories["calls"].Voices = &story.Voices{Default: "alice", Service: "robot", Call: "call.png",
 		Speakers: map[string]story.Voice{"alice": {Mark: "**Alice:**"}, "bob": {Mark: "**BO:**"}, "robot": {Mark: "🤖"}},
-		Open: func(name string) ([]byte, error) { return []byte("\x89PNG " + name), nil }}
+		Open:     func(name string) ([]byte, error) { return []byte("\x89PNG " + name), nil }}
 	r.s.mu.Unlock()
 	r.story("calls", aliceDM, alice, false)
 	typed := -1 // typing ops seen once the first line is posted
