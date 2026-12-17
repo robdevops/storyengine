@@ -130,9 +130,13 @@ reports. Neither prints any of the text.
   post it; "typing…" shows in the delay's last 15 seconds (none in fast
   mode, or in a story with voices, whose next line may start a call).
   `storyengine check -v` says the pace in use. Before any other line
-  the bot shows "typing…" for the whole wait. A wait longer than 9 seconds
-  shows "typing…" again 9 seconds in, as the bot shows it for 10 at
-  most. A line due past the posting window shows none: it waits for
+  the bot shows "typing…" for the wait's last part only, as long as
+  that line takes to type, timed as reading it would be (the same
+  pace): after a long line and before a short one, the wait is idle at
+  first and "typing…" starts near its end; before a line as long or
+  longer, it shows for the whole wait. The wait itself is unchanged.
+  Typing longer than 9 seconds shows "typing…" again 9 seconds in, as
+  the bot shows it for 10 at most. A line due past the posting window shows none: it waits for
   `/story`. Nor does a system line, wholly in square brackets ("[Bob is
   away]"), which nobody types: it comes 2 seconds after the line
   before. A line of the story's player speaker (`player speaker:` in
@@ -679,8 +683,9 @@ extension. Its tools, all for the bot alone:
 - **The watch:** `/story`, `/pick`, presses and typed answers carry a
   reply watch, `story.<n>`, one per playthrough, in their result, which
   renews it; `unwatch` ends it with the story.
-- **Typing:** a `typing` op as each line's wait starts, and another
-  every 9 seconds of it. The time it starts is saved, so a restart
+- **Typing:** a `typing` op as each line's typing starts (the wait's
+  last part, as long as the line takes to type), and another every 9
+  seconds of it. The time it starts is saved, so a restart
   sends it again.
 - **Endings:** the ending's post carries `restart.<run>` and
   `back.<run>.<i>` buttons, the run being the chat's count of plays, so

@@ -280,12 +280,17 @@ const (
 
 // linePause is the wait before line, in story id, and how long of its
 // end shows "typing…": in fast mode, fastLine, all of it; else the time
-// to read prev, the line on screen before it, all of it typing, as the
-// apps time it: line's own length counts for nothing. With no line
-// before it, "" (a passage's first line after the reader's pick or at
-// the start), or after the reader's own line, it waits the pace's First
-// (readWait); after a delay, afterDelay, none. A line's beat makes the wait at least as long, in
-// fast mode at most fastDelay, as a delay is.
+// to read prev, the line on screen before it, as the apps time it:
+// line's own length counts for nothing in the wait. Only the wait's last
+// part shows "typing…", as long as line takes to type, timed as reading
+// it would be (pause): after a long line, a short one's typing starts
+// only near the wait's end, the time before it idle; a line as long or
+// longer is typed the whole wait. With no line before it, "" (a
+// passage's first line after the reader's pick or at the start), or
+// after the reader's own line, it waits the pace's First (readWait),
+// typed the same way; after a delay, afterDelay, none. A line's beat
+// makes the wait at least as long, in fast mode at most fastDelay, as a
+// delay is; its typing stays at the end.
 func (s *server) linePause(id string, fast bool, prev, line string) (wait, typing time.Duration) {
 	line, beat := lineBeat(line)
 	if beat > 0 {
@@ -307,8 +312,9 @@ func (s *server) linePause(id string, fast bool, prev, line string) (wait, typin
 	if prev == afterDelay { // its "typing…" was the delay's end
 		return 0, 0
 	}
-	wait = s.readWait(s.timingOf(id), prev)
-	return wait, wait
+	t := s.timingOf(id)
+	wait = s.readWait(t, prev)
+	return wait, min(wait, s.pause(t, line))
 }
 
 // readWait is the wait after prev, the line on screen, by pace t, before
