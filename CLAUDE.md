@@ -24,10 +24,10 @@ chat log of one, in code, tests, docs, samples or commit messages.
   only with the owner's agreement.
 - Read a private story in memory only: print counts and names, never its
   text, and keep no copy of it.
-- One exception: a game's title may appear in the list of supported
-  games, the root `README.md` and `GAMES.md`, and in no other file or
-  commit message. Only the title: never a character's, ship's or
-  place's name, nor any other text from the game. Let each title through with
+- One exception: a game's title may appear in `GAMES.md` at the top of
+  the repo, the list of supported games, and in no other file or commit
+  message. Only the title: never a character's, ship's or place's name,
+  nor any other text from the game. Let each title through with
   `scripts/textguard.py title TITLE…`; the hooks still refuse it in
   every other file.
 
