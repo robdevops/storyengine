@@ -302,7 +302,8 @@ type fConv struct {
 	hasHot   map[int]bool
 	gates    map[int]map[unity.PPtr]int // the game objects above a scene's hotspots that a SetActive switches, numbered
 	upStart  map[int][]bool             // whether each starts active
-	marks    map[int]bool               // scenes with a command that unlocks an achievement
+	marks    map[int]bool               // scenes with a block that closes, below
+	closes   map[*fBlock]bool           // blocks that unlock an achievement, then set a hotspot active
 	msgs     map[string]string          // a message's passage, by scene and message
 	globals  map[string]string          // the global variables, by key
 	first    int
@@ -330,7 +331,7 @@ type fWrites struct {
 // StoryTitle passage; adds are add-on files, as Parse takes.
 func ParseFungus(g *fungus.Game, name string, o FungusOptions, adds ...io.Reader) (*Story, error) {
 	c := &fConv{g: g, o: o, blocks: map[*fungus.Block]*fBlock{}, names: map[string]bool{}, byName: map[string]*fPass{},
-		vars: map[*fungus.Var]string{}, prefs: map[string]string{}, endings: map[string]bool{}, hasHot: map[int]bool{}, gates: map[int]map[unity.PPtr]int{}, upStart: map[int][]bool{}, marks: map[int]bool{},
+		vars: map[*fungus.Var]string{}, prefs: map[string]string{}, endings: map[string]bool{}, hasHot: map[int]bool{}, gates: map[int]map[unity.PPtr]int{}, upStart: map[int][]bool{}, marks: map[int]bool{}, closes: map[*fBlock]bool{},
 		msgs: map[string]string{}, linked: map[string]bool{}, said: map[*fBlock]string{}, has: map[string]string{}, writes: map[*fBlock]*fWrites{}, globals: map[string]string{}, skipped: map[string]int{}, notes: map[string]int{}, first: -1}
 	if err := c.plan(); err != nil {
 		return nil, err
@@ -468,7 +469,6 @@ func (c *fConv) plan() error {
 				if id := fInt(cm.F, f); !slices.Contains(c.achs, id) {
 					c.achs = append(c.achs, id)
 				}
-				c.marks[fb.k] = true
 			}
 		}
 	}
@@ -477,6 +477,22 @@ func (c *fConv) plan() error {
 		for _, h := range s.Hotspots {
 			if len(c.listeners(s, h.Flowchart, h.Message, -1)) > 0 {
 				c.hasHot[s.Index] = true
+			}
+		}
+	}
+	// A block that unlocks an achievement and then sets a hotspot active,
+	// or a game object above one, shows an end card over the scene. One
+	// that sets none active, an achievement won along the way, hides
+	// nothing.
+	for _, fb := range c.order {
+		marked := false
+		for _, cm := range fb.cmds {
+			if _, ok := c.o.Achievements[cm.Class]; ok {
+				marked = true
+			} else if g, on, ok := setActive(cm); marked && ok && on && underHot(fb.scene, g) {
+				c.closes[fb] = true
+				c.marks[fb.k] = true
+				break
 			}
 		}
 	}
@@ -515,6 +531,14 @@ func (c *fConv) plan() error {
 		}
 	}
 	return nil
+}
+
+// underHot reports whether game object g is a hotspot's of scene s, or
+// one above a hotspot's.
+func underHot(s *fungus.Scene, g unity.PPtr) bool {
+	return slices.ContainsFunc(s.Hotspots, func(h fungus.Hotspot) bool {
+		return h.GameObject == g || slices.ContainsFunc(h.Parents, func(p fungus.Parent) bool { return p.GameObject == g })
+	})
 }
 
 // setActive is the game object a SetActive sets active or inactive,
@@ -968,14 +992,14 @@ func hotVar(k, i int) string { return fmt.Sprintf("$hot_s%d_%d", k, i) }
 func upVar(k, n int) string { return fmt.Sprintf("$up_s%d_%d", k, n) }
 
 // openVar is whether hotspot i of scene k may be offered after a block
-// of the scene marks an ending: 1 until one does, then only once it is
-// set active again, or one above it is.
+// of the scene that shows an end card marks an ending: 1 until one does,
+// then only once it is set active again, or one above it is.
 func openVar(k, i int) string { return fmt.Sprintf("$open_s%d_%d", k, i) }
 
 // hotCond is when hotspot i of scene s can be clicked: while it and
 // every game object above it that a SetActive switches are active, as
-// in Unity. Once a block of the scene marks an ending, it is offered
-// only if set active after that.
+// in Unity. Once a block of the scene that shows an end card marks an
+// ending, it is offered only if set active after that.
 func (c *fConv) hotCond(s *fungus.Scene, i int) string {
 	k := s.Index
 	terms := []string{hotVar(k, i) + " is 1"}
@@ -1506,12 +1530,14 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 		id := fInt(f, field)
 		p.line(fmt.Sprintf("<<set %s to %d>>", endVar, id+1))
 		st.ach, st.achKnown, st.achSet = id, true, true
-		// Once an ending is marked, the scene's hotspots are offered
-		// only as they are set active again: the game's closing scene
-		// covers the rest.
+		// Once a block that shows an end card marks an ending, the
+		// scene's hotspots are offered only as they are set active
+		// again: the card covers the rest.
 		var sets []string
 		for i := range w.fb.scene.Hotspots {
-			sets = append(sets, openVar(w.fb.k, i)+" to 0")
+			if c.closes[w.fb] {
+				sets = append(sets, openVar(w.fb.k, i)+" to 0")
+			}
 		}
 		for chunk := range slices.Chunk(sets, 16) {
 			p.line("<<set " + strings.Join(chunk, "; ") + ">>")

@@ -797,3 +797,59 @@ func TestFungusEndingShown(t *testing.T) {
 		t.Errorf("at the start: choices %q", got.choices)
 	}
 }
+
+// TestFungusAwardOnTheWay: an achievement won along the way, by a block
+// that sets no hotspot active after it, hides none of the scene's.
+func TestFungusAwardOnTheWay(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	prize := g.block("Prize", none)
+	bell := g.block("Bell", message("bell"))
+	start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Hello."), g.menu("Prize", prize, false)}
+	prize.Commands = []*fungus.Cmd{g.cmd(award, 0, ent("id", vInt(1))), g.say(aliceSays, 0, "A prize.")}
+	bell.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Ding.")}
+	gm := gateGame(g.flowchart(nil, start, prize, bell))
+	gm.Scenes[1].Hotspots = []fungus.Hotspot{{Message: "bell", Label: "Ring the bell", GameObject: unity.PPtr{PathID: 500}, Active: true}}
+	s := parseFungus(t, gm, gardenOptions())
+	if got := playFungus(t, s, nil, "Prize"); !slices.Equal(got.choices, []string{"Ring the bell"}) {
+		t.Errorf("after the prize: choices %q", got.choices)
+	}
+}
+
+// TestFungusNestedParents: a hotspot under two game objects a SetActive
+// switches is offered only while both are on, and one whose own object
+// is above another hotspot's switches both with it.
+func TestFungusNestedParents(t *testing.T) {
+	const lamp, room, house = 510, 610, 611
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	out := g.block("Out", none)
+	outIn := g.block("Gone", none)
+	back := g.block("Back", none)
+	l := g.block("Lamp", message("lamp"))
+	e := g.block("Enter", message("enter"))
+	start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Hello."), g.menu("Out", out, false), g.menu("Gone", outIn, false), g.menu("Back", back, false)}
+	out.Commands = []*fungus.Cmd{g.setActive(house, false), g.say(aliceSays, 0, "Hm.")}
+	outIn.Commands = []*fungus.Cmd{g.setActive(house, false), g.setActive(room, false), g.setActive(house, true), g.say(aliceSays, 0, "Hm.")}
+	back.Commands = []*fungus.Cmd{g.setActive(room, false), g.setActive(house, false), g.setActive(room, true), g.setActive(house, true), g.say(aliceSays, 0, "Hm.")}
+	l.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Lit.")}
+	e.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "In.")}
+	gm := gateGame(g.flowchart(nil, start, out, outIn, back, l, e))
+	ref := func(id int64) unity.PPtr { return unity.PPtr{PathID: id} }
+	gm.Scenes[1].Hotspots = []fungus.Hotspot{
+		{Message: "lamp", Label: "Light the lamp", GameObject: ref(lamp), Active: true,
+			Parents: []fungus.Parent{{GameObject: ref(room), Active: true}, {GameObject: ref(house), Active: true}}},
+		{Message: "enter", Label: "Enter", GameObject: ref(room), Active: true,
+			Parents: []fungus.Parent{{GameObject: ref(house), Active: true}}},
+	}
+	s := parseFungus(t, gm, gardenOptions())
+	for _, c := range []struct {
+		pick string
+		want []string
+	}{{"Out", nil}, {"Gone", nil}, {"Back", []string{"Light the lamp", "Enter"}}} {
+		got := playFungus(t, s, nil, c.pick)
+		if !slices.Equal(got.choices, c.want) {
+			t.Errorf("after %s: choices %q, want %q", c.pick, got.choices, c.want)
+		}
+	}
+}
