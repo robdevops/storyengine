@@ -1277,7 +1277,8 @@ func (s *server) send(op addon.Op) string {
 }
 
 // checkFiles is "storyengine check [-v] FILE…": each file's problems, to
-// out. A folder story, or a file of one, is checked in each language, or
+// out. The stories folder itself is checked as the bot reads it, each
+// story, folder and package in it on its own. A folder story, or a file of one, is checked in each language, or
 // that file's. Passages no path reaches are reported a block at a time,
 // or, with -v, each on a line of its own; -v may come anywhere among
 // the files ("./-v" names a file of that name). It exits 1 if any file
@@ -1285,6 +1286,11 @@ func (s *server) send(op addon.Op) string {
 func checkFiles(args []string, out io.Writer) int {
 	each := slices.Contains(args, "-v")
 	paths := slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "-v" })
+	var expanded []string
+	for _, p := range paths {
+		expanded = append(expanded, inStoriesFolder(p)...)
+	}
+	paths = expanded
 	if len(paths) == 0 {
 		fmt.Fprintln(out, "usage: storyengine check [-v] FILE…")
 		return 2
@@ -1331,3 +1337,24 @@ func checkFiles(args []string, out io.Writer) int {
 
 // endingsOf is the endings of st, for the count shown at an ending.
 func endingsOf(st *story.Story) []string { return slices.Clip(st.Endings()) }
+
+// inStoriesFolder is path, or, when path is the stories folder itself,
+// each story file, game folder and package in it, as the bot reads each
+// on its own; add-ons are checked with their story.
+func inStoriesFolder(path string) []string {
+	st, err := os.Stat(path)
+	if err != nil || !st.IsDir() || !isStoriesFolder(path) {
+		return []string{path}
+	}
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return []string{path}
+	}
+	var paths []string
+	for _, e := range entries {
+		if e.IsDir() || isPackage(e.Name()) || isTwee(e.Name()) {
+			paths = append(paths, filepath.Join(path, e.Name()))
+		}
+	}
+	return paths
+}

@@ -627,6 +627,18 @@ func TestCheckCommand(t *testing.T) {
 	if code := checkFiles([]string{"-v"}, &out); code != 2 || !strings.Contains(out.String(), "usage: storyengine check [-v] FILE…") {
 		t.Errorf("-v alone: %d %s", code, out.String())
 	}
+	// The stories folder itself: each story in it on its own, add-ons
+	// with their story.
+	t.Setenv("STORY_DIR", "")
+	dir := filepath.Join(t.TempDir(), "stories")
+	os.Mkdir(dir, 0o700)
+	os.WriteFile(filepath.Join(dir, "alice.twee"), []byte(":: Start\nHi, Bob.\n"), 0o600)
+	os.WriteFile(filepath.Join(dir, "bob.twee"), []byte(":: Start\nHi, Alice.\n"), 0o600)
+	os.WriteFile(filepath.Join(dir, "bob.add.twee"), []byte(":: Start\nHello, Alice.\n"), 0o600)
+	out.Reset()
+	if code := checkFiles([]string{dir}, &out); code != 0 || strings.Count(out.String(), ": ok, ") != 2 || strings.Contains(out.String(), "bob.add") {
+		t.Errorf("stories folder: %d %s", code, out.String())
+	}
 }
 
 // TestAddOn: NAME.add.twee is merged into NAME.txt: it adds passages and
