@@ -395,8 +395,87 @@ func game() []byte {
 	toggleOn := []clrtest.Ins{ldarg0, clrtest.Ldfld(toggleT, "light", goT), ldc1, setActive}
 	toggle.Methods = enter(slices.Concat([]clrtest.Ins{ldarg0, clrtest.Ldfld(toggleT, "on", clrtest.Bool), brfalse(14)},
 		toggleOn, []clrtest.Ins{br(12)}, toggleOn, []clrtest.Ins{ldarg0, goOn})...)
+	titleScreen(typ)
 	a := clrtest.Asm{Name: Game, Types: ts}
 	return a.Bytes()
+}
+
+// The saved keys the title's code saves and deletes, none the garden's
+// story has, and the scene it may start besides the garden.
+const (
+	VisitKey  = "lastVisit"
+	VolumeKey = "volume"
+	MusicKey  = "music"
+	PorchPath = "Assets/Porch.unity"
+	porch     = "Porch"
+)
+
+// titleScreen adds the title's class, whose methods its buttons call.
+// Begin saves the day, deletes the volume and music, as a loop over an
+// array of them does, and fades out, starting the porch, by name, once
+// the medals saved are 2, else scene 1, by its index, by a lambda run
+// once the fade ends. Plain starts scene 1; Back loads the title again.
+// Odd starts the porch if the medals saved are the cards saved, Wipe
+// deletes the taken picture's hour, then starts the porch, by its
+// path, once a medal is saved, else scene 1, by LoadSceneAsync; Save
+// saves no medals and starts scene 1.
+func titleScreen(typ func(ns, name string, flags uint32, b clrtest.T, fs ...*clrtest.Field) *clrtest.Type) {
+	const static = clr.FieldPublic | 0x10
+	prefsT := clrtest.Class(ext(Core, "UnityEngine", "PlayerPrefs"))
+	scenesT := clrtest.Class(ext(Core, "UnityEngine.SceneManagement", "SceneManager"))
+	actionT := clrtest.Class(ext(Corlib, "System", "Action"))
+	getInt := clrtest.Call(prefsT, "GetInt", true, clrtest.I4, clrtest.String)
+	loadName := clrtest.Call(scenesT, "LoadScene", true, clrtest.Void, clrtest.String)
+	loadIndex := clrtest.Call(scenesT, "LoadScene", true, clrtest.Void, clrtest.I4)
+	loadAsync := clrtest.Call(scenesT, "LoadSceneAsync", true, clrtest.Class(ext(Core, "UnityEngine", "AsyncOperation")), clrtest.I4)
+	deleteKey := clrtest.Call(prefsT, "DeleteKey", true, clrtest.Void, clrtest.String)
+	op := clrtest.Op
+	dup, pop, ldarg0 := op(0x25), op(0x26), op(0x02)
+	ldloc0, ldloc1, stloc0, stloc1, add := op(0x06), op(0x07), op(0x0a), op(0x0b), op(0x58)
+	newarr, stelem, ldelem, ldlen, convI4 := op(0x8d, 0, 0, 0, 0), op(0xa2), op(0x9a), op(0x8e), op(0x69)
+	ret := clrtest.Ret
+
+	title := typ("Garden", "TitleScreen", 0, mono)
+	titleT := clrtest.Class(title)
+	lambdas := typ("", "<>c", 0, clrtest.Class(sysObject))
+	lambdas.Outer = title
+	lambdasT := clrtest.Class(lambdas)
+	lambdas.Fields = []*clrtest.Field{{Name: "<>9", Flags: static, Type: lambdasT}, {Name: "<>9__1_0", Flags: static, Type: actionT}}
+	lambdas.Methods = []*clrtest.Method{{Name: "<Fade>b__1_0", Ret: clrtest.Void, Code: []clrtest.Ins{
+		clrtest.Ldstr(MedalKey), getInt, clrtest.LdcI4(2), op(0x33, 11), // bne.un.s: not 2
+		clrtest.Ldstr(porch), loadName, ret,
+		clrtest.LdcI4(1), loadIndex, ret}}}
+	title.Methods = []*clrtest.Method{
+		{Name: "Begin", Ret: clrtest.Void, Code: []clrtest.Ins{
+			clrtest.Ldstr(VisitKey), clrtest.Ldstr("today"), clrtest.Call(prefsT, "SetString", true, clrtest.Void, clrtest.String, clrtest.String),
+			clrtest.LdcI4(2), newarr,
+			dup, clrtest.LdcI4(0), clrtest.Ldstr(VolumeKey), stelem,
+			dup, clrtest.LdcI4(1), clrtest.Ldstr(MusicKey), stelem,
+			stloc0, clrtest.LdcI4(0), stloc1, op(0x2b, 12), // br.s to the test
+			ldloc0, ldloc1, ldelem, deleteKey,
+			ldloc1, clrtest.LdcI4(1), add, stloc1,
+			ldloc1, ldloc0, ldlen, convI4, op(0x32, 0xee), // blt.s back
+			ldarg0, clrtest.Call(titleT, "Fade", false, clrtest.Void), ret}},
+		{Name: "Fade", Ret: clrtest.Void, Code: []clrtest.Ins{
+			clrtest.Ldsfld(lambdasT, "<>9__1_0", actionT), dup, op(0x2d, 23), // brtrue.s: made before
+			pop, clrtest.Ldsfld(lambdasT, "<>9", lambdasT), clrtest.Ldftn(lambdasT, "<Fade>b__1_0", false, clrtest.Void),
+			clrtest.Newobj(actionT, clrtest.Object, clrtest.IntPtr), dup, clrtest.Stsfld(lambdasT, "<>9__1_0", actionT),
+			clrtest.Call(clrtest.Class(ext("Tweens", "Tweens", "Tween")), "Then", true, clrtest.Void, actionT), ret}},
+		{Name: "Plain", Ret: clrtest.Void, Code: []clrtest.Ins{clrtest.LdcI4(1), loadIndex, ret}},
+		{Name: "Back", Ret: clrtest.Void, Code: []clrtest.Ins{clrtest.Ldstr("Title"), loadName, ret}},
+		{Name: "Odd", Ret: clrtest.Void, Code: []clrtest.Ins{
+			clrtest.Ldstr(MedalKey), getInt, clrtest.Ldstr(ChainKey), getInt, op(0x33, 11),
+			clrtest.Ldstr(porch), loadName, ret,
+			clrtest.LdcI4(1), loadIndex, ret}},
+		{Name: "Wipe", Ret: clrtest.Void, Code: []clrtest.Ins{
+			clrtest.Ldstr(HourKey), deleteKey,
+			clrtest.Ldstr(MedalKey), getInt, clrtest.LdcI4(1), op(0x3c, 8, 0, 0, 0), // bge: one or more
+			clrtest.LdcI4(1), loadAsync, pop, ret,
+			clrtest.Ldstr(PorchPath), loadName, ret}},
+		{Name: "Save", Ret: clrtest.Void, Code: []clrtest.Ins{
+			clrtest.Ldstr(MedalKey), clrtest.LdcI4(0), clrtest.Call(prefsT, "SetInt", true, clrtest.Void, clrtest.String, clrtest.I4),
+			clrtest.LdcI4(1), loadIndex, ret}},
+	}
 }
 
 // Scene is a scene being written: its game objects and their script

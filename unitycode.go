@@ -176,6 +176,10 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 	if o.LoadHasKey {
 		notes = append(notes, "derived LoadVariable: a key never saved leaves its variable as it is")
 	}
+	var line string
+	if o.Start, line = startOf(d, g); line != "" {
+		notes = append(notes, line)
+	}
 	return o, notes
 }
 
@@ -496,6 +500,7 @@ const (
 	evStore                       // field set to arg
 	evBranch                      // a jump to target; null if on a null test
 	evReturn                      // ret
+	evDeleteKey                   // PlayerPrefs.DeleteKey(key)
 )
 
 type ilEvent struct {
@@ -509,6 +514,16 @@ type ilEvent struct {
 	field  *clr.Field
 	target int  // where an evBranch goes, or -1 for a switch
 	null   bool // whether an evBranch tests a reference for null
+	// op is an evBranch's opcode, and x and y what it tests: x alone for
+	// brtrue and brfalse, none for a jump that tests nothing.
+	op   string
+	x, y ilValue
+	// extra marks an evLoad by build index, or LoadSceneAsync: only
+	// startOf reads them, as it does evDeleteKey.
+	extra bool
+	// keys are the keys an evDeleteKey of an element of an array of them
+	// deletes, as a loop over the array does.
+	keys []string
 }
 
 // ilValue is what is known of a value on IL's stack.
@@ -522,6 +537,14 @@ type ilValue struct {
 	// of the method's own object it was read from, if it was.
 	own bool
 	via *clr.Field
+	arr *ilArray // an array's, or the array an element is of
+}
+
+// ilArray is what is known of an array the code makes: the strings
+// stored in it, in order; bad once a value of another kind is stored.
+type ilArray struct {
+	s   []string
+	bad bool
 }
 
 type ilKind uint8
@@ -536,6 +559,8 @@ const (
 	ilArg // the method's argument n, 0 the object it is called on if it has one
 	ilNull
 	ilNullTest // whether a reference is null, or isn't
+	ilArr      // an array the code makes
+	ilElem     // an element of one
 )
 
 // classCode is the events of each method of a class.
@@ -575,7 +600,7 @@ func (c classCode) has(fn func(ilEvent) bool) bool {
 func (c classCode) sceneLoad(t *clr.Type) string {
 	for _, evs := range c {
 		for _, e := range evs {
-			if e.kind == evLoad && e.arg.kind == ilField && e.arg.field.Type == t && e.arg.field.Sig.Elem == clr.ElemString {
+			if e.kind == evLoad && !e.extra && e.arg.kind == ilField && e.arg.field.Type == t && e.arg.field.Sig.Elem == clr.ElemString {
 				return e.arg.field.Name
 			}
 		}
@@ -742,7 +767,7 @@ func methodEvents(m *clr.Method) []ilEvent {
 		case strings.HasPrefix(name, "brtrue"), strings.HasPrefix(name, "brfalse"):
 			v := pop()
 			null := v.kind == ilNullTest || v.kind == ilField && v.field.Sig != nil && refElem(v.field.Sig.Elem)
-			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: int(in.Arg), null: null})
+			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: int(in.Arg), null: null, op: name, x: v})
 		case name == "switch":
 			pop()
 			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: -1})
@@ -756,9 +781,28 @@ func methodEvents(m *clr.Method) []ilEvent {
 			}
 		case name == "box", name == "castclass", strings.HasPrefix(name, "conv."):
 			push(pop())
-		case name == "isinst", strings.HasPrefix(name, "unbox"), strings.HasPrefix(name, "ldind"), name == "ldlen", name == "neg", name == "not", name == "newarr":
+		case name == "isinst", strings.HasPrefix(name, "unbox"), strings.HasPrefix(name, "ldind"), name == "ldlen", name == "neg", name == "not":
 			pop()
 			push(ilValue{})
+		case name == "newarr":
+			pop()
+			push(ilValue{kind: ilArr, arr: &ilArray{}})
+		case name == "stelem.ref":
+			v, i, arr := pop(), pop(), pop()
+			if arr.kind == ilArr {
+				if v.kind == ilString && i.kind == ilInt && i.n == int64(len(arr.arr.s)) {
+					arr.arr.s = append(arr.arr.s, v.s)
+				} else {
+					arr.arr.bad = true
+				}
+			}
+		case name == "ldelem.ref":
+			pop()
+			v := ilValue{}
+			if arr := pop(); arr.kind == ilArr {
+				v = ilValue{kind: ilElem, arr: arr.arr}
+			}
+			push(v)
 		case name == "add":
 			b, x := pop(), pop()
 			switch {
@@ -778,10 +822,10 @@ func methodEvents(m *clr.Method) []ilEvent {
 		case strings.HasPrefix(name, "b") && !strings.HasPrefix(name, "br") && name != "box" && name != "break":
 			y, x := pop(), pop()
 			null := (name == "beq" || name == "beq.s" || name == "bne.un" || name == "bne.un.s") && (x.kind == ilNull || y.kind == ilNull)
-			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: int(in.Arg), null: null})
+			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: int(in.Arg), null: null, op: name, x: x, y: y})
 		case name == "br", name == "br.s", name == "leave", name == "leave.s":
 			stack = stack[:0]
-			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: int(in.Arg)})
+			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: int(in.Arg), op: name})
 		case name == "ret":
 			stack = stack[:0]
 			out = append(out, ilEvent{kind: evReturn, at: in.Offset})
@@ -856,6 +900,11 @@ func callResult(mem *clr.Member, args []ilValue, on ilValue) (ilValue, ilEvent) 
 			return ilValue{}, ilEvent{kind: evDeleteAll}
 		case mem.Name == "HasKey":
 			return ilValue{}, ilEvent{kind: evHasKey, key: key()}
+		case mem.Name == "DeleteKey" && len(args) == 1 && args[0].kind == ilElem && !args[0].arr.bad:
+			// One of an array's keys, as a loop over them deletes each.
+			return ilValue{}, ilEvent{kind: evDeleteKey, keys: args[0].arr.s}
+		case mem.Name == "DeleteKey":
+			return ilValue{}, ilEvent{kind: evDeleteKey, key: key()}
 		case strings.HasPrefix(mem.Name, "Get"):
 			v := ilValue{}
 			if mem.Name == "GetInt" && key() != "" {
@@ -881,6 +930,9 @@ func callResult(mem *clr.Member, args []ilValue, on ilValue) (ilValue, ilEvent) 
 		return ilValue{}, ilEvent{kind: evStopAll}
 	case t.Is(nsScenes, "SceneManager") && mem.Name == "LoadScene" && len(args) >= 1 && mem.Method.Params[0].Elem == clr.ElemString:
 		return ilValue{}, ilEvent{kind: evLoad, arg: args[0]}
+	case t.Is(nsScenes, "SceneManager") && (mem.Name == "LoadScene" || mem.Name == "LoadSceneAsync") && len(args) >= 1 &&
+		(mem.Method.Params[0].Elem == clr.ElemString || mem.Method.Params[0].Elem == clr.ElemI4):
+		return ilValue{}, ilEvent{kind: evLoad, arg: args[0], extra: true}
 	case t.Is(nsUnity, "GameObject") && mem.Name == "SetActive" && len(args) == 1:
 		return ilValue{}, ilEvent{kind: evSetActive, arg: args[0]}
 	case t.Is("Fungus", "Command") && mem.Name == "Continue":
@@ -944,7 +996,8 @@ func activesOf(d *clr.Domain, t *clr.Type) []story.FungusActive {
 		if e, ok := events[m]; ok {
 			return e
 		}
-		e := methodEvents(m)
+		// What only startOf reads leaves the rest as it was.
+		e := slices.DeleteFunc(methodEvents(m), func(e ilEvent) bool { return e.extra || e.kind == evDeleteKey })
 		events[m] = e
 		return e
 	}
@@ -1130,4 +1183,311 @@ func activesOf(d *clr.Domain, t *clr.Type) []story.FungusActive {
 	}
 	visit(enter, true, false, false, 0, map[*clr.Method]bool{})
 	return out
+}
+
+// How deep startOf follows the code a title click calls or leaves to
+// run.
+const startDepth = 6
+
+// startOf is how the game's title, its first scene, with no flowchart,
+// starts a new game, where its code tells it, and a line on it for
+// storyengine check -v; nil, and "" if the game has no such title.
+//
+// Of the calls the title's clicks set off, exactly one may load a scene
+// with a flowchart, by code of the click's own class: the method called,
+// what it calls of its class, and the delegates it makes, a lambda's or
+// a closure's, followed startDepth deep. One method of those may load
+// scenes: by name or build index, with each way through it loading one
+// scene, chosen by at most one test of a saved number against a
+// constant. The saved keys the code deletes are reset, and those it
+// saves are named, so that a story that saves one of them plays its
+// first scene instead. Code of any other shape leaves Start as it was.
+func startOf(d *clr.Domain, g *fungus.Game) (*story.FungusStart, string) {
+	if len(g.Scenes) < 2 || len(g.Scenes[0].Flowcharts) > 0 || len(g.Scenes[0].Clicks) == 0 {
+		return nil, ""
+	}
+	none := func(why string) (*story.FungusStart, string) { return nil, "derived New Game: none, as " + why }
+	var found []*clr.Method
+	var start *story.FungusStart
+	seen := map[*clr.Method]bool{}
+	for _, ck := range g.Scenes[0].Clicks {
+		m := clickMethod(d, ck)
+		if m == nil || seen[m] {
+			continue
+		}
+		seen[m] = true
+		ms := reached(m)
+		loads := 0
+		for _, rm := range ms {
+			for _, e := range methodEvents(rm) {
+				if e.kind != evLoad {
+					continue
+				}
+				s := loadedScene(g, e.arg)
+				switch {
+				case s == nil && e.arg.kind != ilString && e.arg.kind != ilInt:
+					return none("a title click loads a scene its code doesn't name")
+				case s != nil && len(s.Flowcharts) > 0:
+					loads++
+				}
+			}
+		}
+		if loads == 0 {
+			continue
+		}
+		found = append(found, m)
+		if len(found) > 1 {
+			return none(fmt.Sprintf("%d of the title's clicks load a scene with a flowchart", len(found)))
+		}
+		st, why := newGameOf(g, ms)
+		if st == nil {
+			return none(why)
+		}
+		start = st
+	}
+	if start == nil {
+		return none("no title click loads a scene with a flowchart")
+	}
+	return start, ""
+}
+
+// clickMethod is the method a title click calls: of its class, or the
+// nearest it derives from that has one, taking nothing, or a string as
+// the click gives one; nil if there is none.
+func clickMethod(d *clr.Domain, ck fungus.Click) *clr.Method {
+	ns, name := "", ck.Class
+	if i := strings.LastIndex(name, "."); i >= 0 {
+		ns, name = name[:i], name[i+1:]
+	}
+	t, ok := d.Lookup(ck.Asm, ns, name)
+	for i := 0; ok && i < 32; i++ {
+		for _, m := range t.Methods {
+			if m.Name != ck.Method || m.Sig == nil {
+				continue
+			}
+			if p := m.Sig.Params; !ck.String && len(p) == 0 || ck.String && len(p) == 1 && p[0].Elem == clr.ElemString {
+				return m
+			}
+		}
+		t, _, ok = d.Base(t)
+	}
+	return nil
+}
+
+// reached is m and the methods its code calls of its own class, or a
+// class nested in it, and the delegates it makes of them, startDepth
+// deep, each once, in the order they are reached.
+func reached(m *clr.Method) []*clr.Method {
+	own := func(x *clr.Type) bool {
+		for i := 0; x != nil && i < 8; i++ {
+			if x == m.Type {
+				return true
+			}
+			x = x.Outer
+		}
+		return false
+	}
+	var out []*clr.Method
+	seen := map[*clr.Method]bool{}
+	var walk func(fn *clr.Method, depth int)
+	walk = func(fn *clr.Method, depth int) {
+		if depth > startDepth || seen[fn] {
+			return
+		}
+		seen[fn] = true
+		out = append(out, fn)
+		for _, e := range methodEvents(fn) {
+			if (e.kind == evCall || e.kind == evFunc) && e.fn != nil && own(e.fn.Type) && e.fn.Name != ".ctor" {
+				walk(e.fn, depth+1)
+			}
+		}
+	}
+	walk(m, 0)
+	return out
+}
+
+// loadedScene is the scene a load of v loads, by its path or name, or
+// its index in the build; nil if v names none.
+func loadedScene(g *fungus.Game, v ilValue) *fungus.Scene {
+	for _, s := range g.Scenes {
+		switch v.kind {
+		case ilInt:
+			if int64(s.Index) == v.n {
+				return s
+			}
+		case ilString:
+			base := s.Path[strings.LastIndexAny(s.Path, "/\\")+1:]
+			if strings.EqualFold(s.Path, v.s) || strings.EqualFold(strings.TrimSuffix(base, ".unity"), v.s) {
+				return s
+			}
+		}
+	}
+	return nil
+}
+
+// The comparisons a jump makes, as Fungus's CompareOperator numbers
+// them, by the opcode, short or long; and the opposite of each.
+var (
+	jumpCmp = map[string]int{"beq": 0, "bne.un": 1, "blt": 2, "bgt": 3, "ble": 4, "bge": 5}
+	notCmp  = []int{1, 0, 5, 4, 3, 2}
+	swapCmp = []int{0, 1, 3, 2, 5, 4} // the comparison with its sides swapped
+)
+
+// newGameOf is what the title's New Game does, by the methods ms its
+// click reaches; nil, and why, if its code is not of the shape startOf
+// takes.
+func newGameOf(g *fungus.Game, ms []*clr.Method) (*story.FungusStart, string) {
+	var st story.FungusStart
+	var rm *clr.Method
+	for _, m := range ms {
+		for _, e := range methodEvents(m) {
+			switch e.kind {
+			case evDeleteAll:
+				return nil, "New Game deletes every saved value"
+			case evDeleteKey, evSet:
+				keys := e.keys
+				if e.key != "" {
+					keys = []string{e.key}
+				}
+				if len(keys) == 0 {
+					return nil, "New Game saves or deletes a key its code doesn't name"
+				}
+				for _, k := range keys {
+					if e.kind == evDeleteKey && !slices.Contains(st.Resets, k) {
+						st.Resets = append(st.Resets, k)
+					}
+				}
+				if e.kind == evSet && !slices.Contains(st.Saves, e.key) {
+					st.Saves = append(st.Saves, e.key)
+				}
+			case evLoad:
+				if rm != nil && rm != m {
+					return nil, "New Game loads scenes in more than one method"
+				}
+				rm = m
+			}
+		}
+	}
+	evs := methodEvents(rm)
+	at := func(off int) int { // the first event at or after offset off
+		return slices.IndexFunc(evs, func(e ilEvent) bool { return e.at >= off })
+	}
+	type end struct {
+		taken int // -1 on no test, 0 if the test fails, 1 if it holds
+		scene *fungus.Scene
+	}
+	var ends []end
+	var test *ilEvent
+	var walk func(i, taken int) bool
+	walk = func(i, taken int) bool {
+		var load *ilEvent
+		for ; i >= 0 && i < len(evs); i++ {
+			e := &evs[i]
+			switch {
+			case e.kind == evGet:
+			case e.kind == evDeleteKey || e.kind == evSet:
+				if taken >= 0 { // only on one way through
+					return false
+				}
+			case e.kind == evLoad:
+				if load != nil {
+					return false
+				}
+				load = e
+			case e.kind == evReturn:
+				if load == nil {
+					return false
+				}
+				s := loadedScene(g, load.arg)
+				if s == nil || len(s.Flowcharts) == 0 {
+					return false
+				}
+				ends = append(ends, end{taken, s})
+				return true
+			case e.kind == evBranch && slices.Contains([]string{"br", "br.s", "leave", "leave.s"}, e.op):
+				j := at(e.target)
+				if j <= i { // only forward: no loop
+					return false
+				}
+				i = j - 1
+			case e.kind == evBranch:
+				if test != nil || taken >= 0 || e.target < 0 {
+					return false
+				}
+				test = e
+				return walk(at(e.target), 1) && walk(i+1, 0)
+			default:
+				return false
+			}
+		}
+		return false
+	}
+	if !walk(0, -1) {
+		return nil, "New Game's scene loads are not each chosen by one test of a saved number"
+	}
+	if test == nil {
+		st.Scene = ends[0].scene.Index
+		return &st, ""
+	}
+	r, ok := routeTest(test)
+	if !ok {
+		return nil, "New Game tests something other than a saved number against a constant"
+	}
+	var held, failed *fungus.Scene
+	for _, e := range ends {
+		if e.taken == 1 {
+			held = e.scene
+		} else {
+			failed = e.scene
+		}
+	}
+	first := 0
+	for _, s := range g.Scenes {
+		if len(s.Flowcharts) > 0 {
+			first = s.Index
+			break
+		}
+	}
+	// The scene played when the test fails stays the plain start, the
+	// first with a flowchart where it can be.
+	if held.Index == first && failed.Index != first {
+		held, failed = failed, held
+		r.Cmp = notCmp[r.Cmp]
+	}
+	st.Scene = failed.Index
+	if held != failed {
+		r.Scene = held.Index
+		st.Routes = []story.FungusRoute{r}
+	}
+	return &st, ""
+}
+
+// routeTest is the test a conditional jump makes, as a route taken
+// where the jump is: a number saved under a key compared with a
+// constant; false for any other.
+func routeTest(e *ilEvent) (story.FungusRoute, bool) {
+	op := strings.TrimSuffix(e.op, ".s")
+	if op == "brtrue" || op == "brfalse" {
+		cmp := 1 // not 0
+		if op == "brfalse" {
+			cmp = 0
+		}
+		if e.x.kind != ilSaved || e.x.n != 0 || e.x.key == "" {
+			return story.FungusRoute{}, false
+		}
+		return story.FungusRoute{Key: e.x.key, Cmp: cmp}, true
+	}
+	cmp, ok := jumpCmp[op]
+	if !ok {
+		return story.FungusRoute{}, false
+	}
+	x, y := e.x, e.y
+	if x.kind == ilInt && y.kind == ilSaved {
+		x, y = y, x
+		cmp = swapCmp[cmp]
+	}
+	if x.kind != ilSaved || x.n != 0 || x.key == "" || y.kind != ilInt {
+		return story.FungusRoute{}, false
+	}
+	return story.FungusRoute{Key: x.key, Cmp: cmp, Value: y.n}, true
 }

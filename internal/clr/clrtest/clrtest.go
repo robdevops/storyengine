@@ -190,6 +190,16 @@ func Stfld(owner T, name string, typ T) Ins {
 	return Ins{op: 0x7d, member: &member{owner: owner, name: name, field: true, typ: typ}}
 }
 
+// Ldsfld loads static field name, of type typ, of owner.
+func Ldsfld(owner T, name string, typ T) Ins {
+	return Ins{op: 0x7e, member: &member{owner: owner, name: name, field: true, typ: typ}}
+}
+
+// Stsfld stores static field name, of type typ, of owner.
+func Stsfld(owner T, name string, typ T) Ins {
+	return Ins{op: 0x80, member: &member{owner: owner, name: name, field: true, typ: typ}}
+}
+
 // Switch jumps by the value on the stack to each target, counted from
 // the end of the instruction.
 func Switch(targets ...int32) Ins { return Ins{op: 0x45, targets: targets} }

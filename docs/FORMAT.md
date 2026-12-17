@@ -1126,7 +1126,8 @@ rewinds and add-ons work the same.
   start: it sets the scene's variables to their saved values, marks its
   blocks unplayed, and plays the blocks that start with their
   flowchart. Each scene's start is a checkpoint, `Part 1`, and `Start`
-  plays the first scene that has a flowchart.
+  plays the first scene that has a flowchart, unless the title's New
+  Game says otherwise (below).
 - **The build:** its data folder, `Alice at the Gate_Data`, in a game
   folder (`stories/garden/Alice at the Gate_Data/`, or one folder
   deeper, as a build unzipped is), or a zip of it, in a game folder or
@@ -1162,7 +1163,10 @@ rewinds and add-ons work the same.
   one above it, as an end card's button is, the scene's hotspots are
   offered only if set active after that point: the card covers the
   rest. An achievement won by a block that sets no hotspot active after
-  it hides none.
+  it hides none. Where New Game is read from the title's code (below)
+  and the game marks its endings by achievement, the title loaded with
+  no achievement unlocked is no ending: `ending` plays New Game again,
+  by links, and `StoryEndings` leaves it out.
 - **Kept:** the saved values a reset of the game's saves keeps, and
   those saved after one, are `kept:` (Variables, above).
 
@@ -1228,11 +1232,29 @@ by its shape, never by its name:
 - **LoadVariable:** a key never saved leaves its variable as it is
   only if its code asks whether the key is saved, as stock Fungus's
   does; else it loads 0.
+- **New Game:** where the build's first scene is a title with no
+  flowchart, the calls its buttons' clicks set off, of methods of its
+  scripts, are read, with the methods of the same class they call and
+  the lambdas and closures they leave to run, as a tween's end does, a
+  few calls deep. If exactly one of them loads a scene with a flowchart,
+  by `LoadScene` or `LoadSceneAsync`, by name, path or build index,
+  from one method, each way through which loads one scene, chosen by
+  at most one test of a saved number against a constant (`==`, `!=`,
+  `<`, `<=`, `>`, `>=`), `Start` plays it:
+  `<<if $pp_visits is 2>>[[s2]]<<else>><<display "s1">><<endif>>`.
+  The keys it deletes first, by name or as a loop over an array of
+  them, that the story saves too are set to 0 before. A title where
+  none of the clicks loads such a scene, or two do, another kind of
+  test, a scene it can't tell or with no flowchart, a key it deletes or saves
+  without naming it, a wipe of every saved value, or a test or save of
+  a key the story's commands don't save or load, leaves `Start` as
+  above.
 
 `storyengine check` counts what was left out, by class, and the Ifs,
 calls and waits it played another way; `storyengine check -v` counts
-what was derived from the code, by kind. Neither shows any of the
-game's text.
+what was derived from the code, by kind, and says how New Game starts
+the story, or why it is not read. Neither shows any of the game's
+text.
 
 ## Checking a story
 
