@@ -228,7 +228,8 @@ It caught! The lights are coming back on.
   - `category: Garden tales` is the heading `/story` lists the story
     under, as written, never translated: each heading's stories are in
     order of release, the headings by their oldest story, and a story
-    with none, or `category: Other`, is under "Other", the last. With
+    with none, or `category: Other`, is under "Other", the last, by
+    title. With
     no category in any story, the list has no headings. Give each
     language's file the same one: a story in several is listed under
     the one most of them have, on a tie the English one's, and the

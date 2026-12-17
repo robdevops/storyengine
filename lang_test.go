@@ -442,3 +442,18 @@ func TestLangTitleCode(t *testing.T) {
 		t.Errorf("another variant %q", got)
 	}
 }
+
+// TestLangOfOne: a story in one language is listed as any other game,
+// with its flag, which opens a menu of that language alone.
+func TestLangOfOne(t *testing.T) {
+	r := newRig(t, nil)
+	r.writeTales("tale_en")
+	list := r.listPost(aliceDM, alice)
+	want := [][]addon.Button{
+		{{Label: "Alice and Bob", Data: "g:tale_en"}, {Label: "🇬🇧", Data: "lf.1.tale_en"}},
+		{{Label: "Test Run", Data: "s:test"}},
+	}
+	if !reflect.DeepEqual(list.Buttons, want) {
+		t.Fatalf("list %+v", list.Buttons)
+	}
+}

@@ -779,7 +779,11 @@ func (s *server) entriesLocked() []entry {
 		if alone[id] {
 			label = labelWithID(title, id)
 		}
-		out = append(out, entry{title: title, label: label, ids: []string{id}, alone: alone[id]})
+		e := entry{title: title, label: label, ids: []string{id}, alone: alone[id]}
+		if code, ok := langOf(id); ok && !e.alone { // a group of one: its flag's menu has its language
+			e.codes = []string{code}
+		}
+		out = append(out, e)
 	}
 	return s.byReleaseLocked(out)
 }

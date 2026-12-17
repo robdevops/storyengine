@@ -34,8 +34,8 @@ in a DM; other story commands get no answer there.
   "Resuming 📖 Title". Sent in a group, it goes on in your DM with the
   bot; on Telegram, if you've never started the bot, the group gets a
   link instead that opens it, and its Start button runs `/story`.
-- **Languages:** a story in several languages is one button, with the
-  flag of the language it starts in beside it, 🇬🇧 for English unless
+- **Languages:** a story is one button, however many languages it is
+  in, with the flag of the language it starts in beside it, 🇬🇧 for English unless
   you've picked another. Tap the flag for a menu of the languages, each
   with its flag and name; tap one to pick it. On Signal, the list names
   each story, with its languages:
@@ -96,8 +96,10 @@ in a DM; other story commands get no answer there.
   ([docs/FORMAT.md](docs/FORMAT.md)); stories with no date come after.
   Where stories name a heading, `category: Garden tales`, the list is
   grouped under them, each in order of release, the headings by their
-  oldest story, and stories with none under "Other", last; with no
-  category anywhere, there are no headings.
+  oldest story, and stories with none under "Other", last, by title;
+  with no category anywhere, there are no headings. Some commercial
+  games that carry no date or heading have them built in
+  ([series.go](series.go)); a story's own settings win.
 - **Extra stories:** a story can name other stories that start at one
   of its passages, like a bonus episode: each is listed as a story of
   its own, just after it, started afresh, with its own endings found.
