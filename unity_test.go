@@ -170,7 +170,11 @@ func zipTree(t *testing.T, top string, files map[string][]byte, deflate bool) []
 // TestUnityRules: what the garden's own commands do is found from their
 // code alone: the pictures, which of them start a chain once taken, the
 // chain sent again, the wipe and what it keeps, the scene load, the
-// achievement, and the dialog boxes the Say commands show lines in.
+// achievement, the dialog boxes the Say commands show lines in, and the
+// game objects commands set active: a lamp's own, behind a null test,
+// and a curtain's, by a closure once its tween ends; not a torch's,
+// found by name, a switch's, by a bool it has, a beacon's, set after it
+// goes on, nor a flare's, set only if its bool is.
 func TestUnityRules(t *testing.T) {
 	b, err := unity.OpenBuild(fungustest.Build(gardenScenes()...))
 	if err != nil {
@@ -185,7 +189,8 @@ func TestUnityRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Use every command class once, so each rule is looked for.
-	extra := []string{"Garden.Photo", "Garden.Doorbell", "Fungus.LoadVariable"}
+	extra := []string{"Garden.Photo", "Garden.Doorbell", "Fungus.LoadVariable",
+		"Garden.Lamp", "Garden.Curtain", "Garden.Torch", "Garden.Switch", "Garden.Beacon", "Garden.Flare"}
 	blk := g.Scenes[1].Flowcharts[0].Blocks[0]
 	for _, c := range extra {
 		blk.Commands = append(blk.Commands, &fungus.Cmd{Class: c, Asm: fungustest.Game, Base: []string{"Fungus.Command"}})
@@ -208,6 +213,8 @@ func TestUnityRules(t *testing.T) {
 		"runs": maps.Equal(o.Runs, map[string]story.FungusRun{
 			"Garden.Keeper::Close": {Params: 1, Block: "Gate", BlockArg: -1, Stops: true},
 			"Garden.Keeper::Open":  {Params: 2, BlockArg: 1}}),
+		"actives": len(o.Actives) == 2 && slices.Equal(o.Actives["Garden.Lamp"], []story.FungusActive{{Field: "light", On: true}}) &&
+			slices.Equal(o.Actives["Garden.Curtain"], []story.FungusActive{{Field: "shut"}, {Field: "show", On: true}}),
 		"no HasKey": !o.LoadHasKey,
 	} {
 		if !ok {
@@ -217,6 +224,7 @@ func TestUnityRules(t *testing.T) {
 	if want := "derived from its commands' code: 2 picture commands, 1 scene load, 1 save wipe, 1 saved key a wipe keeps, " +
 		"kept across playthroughs, 1 message chain, 1 picture whose taking sends a chain's next message, " +
 		"1 number saved as a taken picture's chain goes on, 1 achievement command, each id an ending, " +
+		"2 commands that set their own fields' game objects active or inactive, played as SetActive, " +
 		"2 methods that start a block, played as a Call where InvokeMethod calls them"; !slices.Contains(notes, want) {
 		t.Errorf("notes %q", notes)
 	}

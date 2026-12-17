@@ -25,6 +25,7 @@ const (
 	fungusCommand = "Fungus.Command"
 	fungusSay     = "Fungus.Say"
 	fungusLoad    = "Fungus.LoadVariable"
+	fungusActive  = "Fungus.SetActive"
 )
 
 // Code walked from a command for an achievement: calls this deep.
@@ -86,6 +87,12 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 		if f := achievementField(d, t); f != "" {
 			o.Achievements = setIn(o.Achievements, name, f)
 			n["achievement"]++
+		}
+		if name != fungusActive {
+			if as := activesOf(d, t); len(as) > 0 {
+				o.Actives = setIn(o.Actives, name, as)
+				n["active"]++
+			}
 		}
 	}
 	// A chain sent once a picture is taken: by the game's own code, not a
@@ -152,6 +159,7 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 		{"taken", "picture whose taking sends a chain's next message", "pictures whose taking sends a chain's next message"},
 		{"saves", "number saved as a taken picture's chain goes on", "numbers saved as a taken picture's chain goes on"},
 		{"achievement", "achievement command, each id an ending", "achievement commands, each id an ending"},
+		{"active", "command that sets its own fields' game objects active or inactive, played as SetActive", "commands that set their own fields' game objects active or inactive, played as SetActive"},
 		{"run", "method that starts a block, played as a Call where InvokeMethod calls it", "methods that start a block, played as a Call where InvokeMethod calls them"},
 	} {
 		switch n[k.key] {
@@ -481,6 +489,13 @@ const (
 	evLoad                        // SceneManager.LoadScene(arg), by name
 	evExecute                     // flowchart.ExecuteBlock(arg)
 	evStopAll                     // flowchart.StopAllBlocks()
+	evSetActive                   // gameObject.SetActive(arg)
+	evContinue                    // Command.Continue(…): the block goes on
+	evFunc                        // a delegate of fn made: code run later
+	evCall                        // fn, of the same assembly, called
+	evStore                       // field set to arg
+	evBranch                      // a jump to target; null if on a null test
+	evReturn                      // ret
 )
 
 type ilEvent struct {
@@ -488,6 +503,12 @@ type ilEvent struct {
 	key  string
 	arg  ilValue
 	on   ilValue // the object a method is called on
+	at   int     // the instruction's offset
+	// fn is the method of an evFunc or evCall; field an evStore's.
+	fn     *clr.Method
+	field  *clr.Field
+	target int  // where an evBranch goes, or -1 for a switch
+	null   bool // whether an evBranch tests a reference for null
 }
 
 // ilValue is what is known of a value on IL's stack.
@@ -497,6 +518,10 @@ type ilValue struct {
 	n     int64      // a number's, or what is added to a saved number
 	key   string     // a saved number's key
 	field *clr.Field // a field's
+	// own says a field is the method's own object's; via is the field
+	// of the method's own object it was read from, if it was.
+	own bool
+	via *clr.Field
 }
 
 type ilKind uint8
@@ -509,6 +534,8 @@ const (
 	ilJoined // s + (PlayerPrefs.GetInt(key) + n)
 	ilField
 	ilArg // the method's argument n, 0 the object it is called on if it has one
+	ilNull
+	ilNullTest // whether a reference is null, or isn't
 )
 
 // classCode is the events of each method of a class.
@@ -680,14 +707,29 @@ func methodEvents(m *clr.Method) []ilEvent {
 			stored[localIndex(name, in)] = true
 			pop()
 		case strings.HasPrefix(name, "ldarg"), strings.HasPrefix(name, "ldloca"), strings.HasPrefix(name, "ldc."),
-			name == "ldnull", name == "ldsfld", name == "ldsflda", name == "ldtoken", name == "ldftn":
+			name == "ldsfld", name == "ldsflda", name == "ldtoken":
 			push(ilValue{})
+		case name == "ldnull":
+			push(ilValue{kind: ilNull})
+		case in.Op == clr.OpLdftn:
+			push(ilValue{})
+			if mem, ok := a.Member(in.Token()); ok {
+				if fn, ok := mem.Def.(*clr.Method); ok {
+					out = append(out, ilEvent{kind: evFunc, fn: fn, at: in.Offset})
+				}
+			}
 		case name == "ldfld" || name == "ldflda":
-			pop()
+			o := pop()
 			v := ilValue{}
 			if mem, ok := a.Member(in.Token()); ok {
 				if f, ok := mem.Def.(*clr.Field); ok {
 					v = ilValue{kind: ilField, field: f}
+					switch {
+					case o.kind == ilArg && o.n == 0 && !m.Static():
+						v.own = true
+					case o.kind == ilField && o.own:
+						v.via = o.field
+					}
 				}
 			}
 			push(v)
@@ -695,11 +737,23 @@ func methodEvents(m *clr.Method) []ilEvent {
 			v := pop()
 			push(v)
 			push(v)
-		case name == "pop", name == "stsfld", strings.HasPrefix(name, "brtrue"), strings.HasPrefix(name, "brfalse"), name == "switch":
+		case name == "pop", name == "stsfld":
 			pop()
+		case strings.HasPrefix(name, "brtrue"), strings.HasPrefix(name, "brfalse"):
+			v := pop()
+			null := v.kind == ilNullTest || v.kind == ilField && v.field.Sig != nil && refElem(v.field.Sig.Elem)
+			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: int(in.Arg), null: null})
+		case name == "switch":
+			pop()
+			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: -1})
 		case name == "stfld":
+			v := pop()
 			pop()
-			pop()
+			if mem, ok := a.Member(in.Token()); ok {
+				if f, ok := mem.Def.(*clr.Field); ok {
+					out = append(out, ilEvent{kind: evStore, field: f, arg: v, at: in.Offset})
+				}
+			}
 		case name == "box", name == "castclass", strings.HasPrefix(name, "conv."):
 			push(pop())
 		case name == "isinst", strings.HasPrefix(name, "unbox"), strings.HasPrefix(name, "ldind"), name == "ldlen", name == "neg", name == "not", name == "newarr":
@@ -722,8 +776,15 @@ func methodEvents(m *clr.Method) []ilEvent {
 			pop()
 			push(ilValue{})
 		case strings.HasPrefix(name, "b") && !strings.HasPrefix(name, "br") && name != "box" && name != "break":
-			pop()
-			pop()
+			y, x := pop(), pop()
+			null := (name == "beq" || name == "beq.s" || name == "bne.un" || name == "bne.un.s") && (x.kind == ilNull || y.kind == ilNull)
+			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: int(in.Arg), null: null})
+		case name == "br", name == "br.s", name == "leave", name == "leave.s":
+			stack = stack[:0]
+			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: int(in.Arg)})
+		case name == "ret":
+			stack = stack[:0]
+			out = append(out, ilEvent{kind: evReturn, at: in.Offset})
 		case in.Op == clr.OpCall || in.Op == clr.OpCallvirt || in.Op == clr.OpNewobj:
 			mem, ok := a.Member(in.Token())
 			if !ok || mem.Method == nil {
@@ -738,8 +799,11 @@ func methodEvents(m *clr.Method) []ilEvent {
 			if mem.Method.HasThis && in.Op != clr.OpNewobj {
 				on = pop()
 			}
-			r, ev := callResult(mem, args)
-			ev.on = on
+			r, ev := callResult(mem, args, on)
+			ev.on, ev.at = on, in.Offset
+			if fn, ok := mem.Def.(*clr.Method); ok && ev.kind == 0 && in.Op != clr.OpNewobj {
+				ev.kind, ev.fn = evCall, fn
+			}
 			if ev.kind != 0 {
 				out = append(out, ev)
 			}
@@ -766,9 +830,15 @@ func localIndex(name string, in clr.Instr) int64 {
 	return in.Arg
 }
 
-// callResult is what a call of mem with args returns, and the event it
-// is, if any.
-func callResult(mem *clr.Member, args []ilValue) (ilValue, ilEvent) {
+// refElem reports whether a value of type elem is a reference, which
+// may be null.
+func refElem(elem clr.Elem) bool {
+	return elem == clr.ElemClass || elem == clr.ElemObject || elem == clr.ElemString || elem == clr.ElemGenericInst || elem == clr.ElemSZArray
+}
+
+// callResult is what a call of mem with args, on the object on, returns,
+// and the event it is, if any.
+func callResult(mem *clr.Member, args []ilValue, on ilValue) (ilValue, ilEvent) {
 	key := func() string {
 		if len(args) > 0 && args[0].kind == ilString {
 			return args[0].s
@@ -811,6 +881,217 @@ func callResult(mem *clr.Member, args []ilValue) (ilValue, ilEvent) {
 		return ilValue{}, ilEvent{kind: evStopAll}
 	case t.Is(nsScenes, "SceneManager") && mem.Name == "LoadScene" && len(args) >= 1 && mem.Method.Params[0].Elem == clr.ElemString:
 		return ilValue{}, ilEvent{kind: evLoad, arg: args[0]}
+	case t.Is(nsUnity, "GameObject") && mem.Name == "SetActive" && len(args) == 1:
+		return ilValue{}, ilEvent{kind: evSetActive, arg: args[0]}
+	case t.Is("Fungus", "Command") && mem.Name == "Continue":
+		return ilValue{}, ilEvent{kind: evContinue}
+	case (t.Is(nsUnity, "Component") || t.Is(nsUnity, "GameObject") || t.Is(nsUnity, "Transform")) &&
+		(mem.Name == "get_gameObject" || mem.Name == "get_transform" || mem.Name == "GetComponent" && len(args) == 0):
+		// The same game object, or a component of it.
+		return on, ilEvent{}
+	case t.Is(nsUnity, "Object") && (mem.Name == "op_Equality" || mem.Name == "op_Inequality") && len(args) == 2 &&
+		(args[0].kind == ilNull || args[1].kind == ilNull),
+		t.Is(nsUnity, "Object") && mem.Name == "op_Implicit" && len(args) == 1:
+		return ilValue{kind: ilNullTest}, ilEvent{}
 	}
 	return ilValue{}, ilEvent{}
+}
+
+// How deep activesOf follows the code a command's OnEnter calls or
+// leaves to run later.
+const activeDepth = 6
+
+// activesOf is the game objects command t's own code sets active or
+// inactive before it lets its block go on, each named by a saved field
+// of t's that holds the game object or a component on it, as
+// GameObject.SetActive with a constant is called on it, in order.
+//
+// The code is read from OnEnter: what it calls of its own class, and the
+// delegates it makes, a lambda's or a closure's, which run later, as a
+// tween's end does; a closure's copy of a field, and its reference to
+// the command, are followed back to the field. Only what happens before
+// the block can go on is counted: before OnEnter, or code it calls,
+// calls Continue, and in a delegate only if the block goes on from that
+// delegate alone, after what it sets. A SetActive skipped by a jump, as
+// in an if or a loop, is not counted, unless the jump only tests a
+// reference for null; nor is one in a coroutine, nor in a delegate that
+// never lets the block go on, which runs at a time that can't be told.
+func activesOf(d *clr.Domain, t *clr.Type) []story.FungusActive {
+	cmd := t
+	enter := t.Method("OnEnter")
+	for enter == nil {
+		b, _, ok := d.Base(cmd)
+		if !ok || b.Is("Fungus", "Command") || b.Assembly != t.Assembly {
+			return nil
+		}
+		cmd, enter = b, b.Method("OnEnter")
+	}
+	inCmd := func(x *clr.Type) bool { // cmd or a class nested in it
+		for i := 0; x != nil && i < 8; i++ {
+			if x == cmd {
+				return true
+			}
+			x = x.Outer
+		}
+		return false
+	}
+	events := map[*clr.Method][]ilEvent{}
+	evs := func(m *clr.Method) []ilEvent {
+		if e, ok := events[m]; ok {
+			return e
+		}
+		e := methodEvents(m)
+		events[m] = e
+		return e
+	}
+	saved := map[*clr.Field]bool{}
+	for x := t; x != nil && x.Assembly == t.Assembly; {
+		for _, f := range savedFields(x) {
+			if f.Sig == nil || f.Sig.Elem != clr.ElemClass {
+				continue
+			}
+			if ft, ok := d.Resolve(f.Sig.Type); ok && (ft.Is(nsUnity, "GameObject") || d.Derives(ft, nsUnity, "Component")) {
+				saved[f] = true
+			}
+		}
+		if x == cmd {
+			break
+		}
+		b, _, ok := d.Base(x)
+		if !ok {
+			break
+		}
+		x = b
+	}
+	// A closure's copies of the command's fields.
+	copies := map[*clr.Field]*clr.Field{}
+	var field func(v ilValue, m *clr.Method) *clr.Field
+	field = func(v ilValue, m *clr.Method) *clr.Field {
+		if v.kind != ilField {
+			return nil
+		}
+		switch {
+		case v.own && m.Type == cmd:
+			if saved[v.field] {
+				return v.field
+			}
+		case v.own && inCmd(m.Type):
+			return copies[v.field]
+		case v.via != nil && inCmd(m.Type) && v.via.Type == m.Type && v.via.Sig != nil && v.via.Sig.Type != nil:
+			if ns, name := cmd.Full(); v.via.Sig.Type.Is(ns, name) && saved[v.field] {
+				return v.field
+			}
+		}
+		return nil
+	}
+	var all []*clr.Method
+	var gather func(x *clr.Type, depth int)
+	gather = func(x *clr.Type, depth int) {
+		all = append(all, x.Methods...)
+		if depth < 4 {
+			for _, n := range x.Nested {
+				gather(n, depth+1)
+			}
+		}
+	}
+	gather(cmd, 0)
+	for _, m := range all {
+		for _, e := range evs(m) {
+			if e.kind == evStore && e.field.Type != cmd && inCmd(e.field.Type) {
+				if f := field(e.arg, m); f != nil {
+					copies[e.field] = f
+				}
+			}
+		}
+	}
+	isContinue := func(fn *clr.Method) bool { return fn.Name == "Continue" && fn.Type.Is("Fungus", "Command") }
+	ours := func(fn *clr.Method) bool { return fn != nil && inCmd(fn.Type) && fn.Name != ".ctor" }
+	// goesOn reports whether m lets the block go on, itself or by code
+	// it calls or leaves to run.
+	var goesOn func(m *clr.Method, depth int, seen map[*clr.Method]bool) bool
+	goesOn = func(m *clr.Method, depth int, seen map[*clr.Method]bool) bool {
+		if depth > activeDepth || seen[m] {
+			return false
+		}
+		seen[m] = true
+		defer delete(seen, m)
+		for _, e := range evs(m) {
+			switch {
+			case e.kind == evContinue:
+				return true
+			case (e.kind == evFunc || e.kind == evCall) && isContinue(e.fn):
+				return true
+			case (e.kind == evFunc || e.kind == evCall) && ours(e.fn) && goesOn(e.fn, depth+1, seen):
+				return true
+			}
+		}
+		return false
+	}
+	// lets reports whether event e of m lets the block go on, and so
+	// leaves the rest to run after the next command may have.
+	lets := func(m *clr.Method, i int, depth int) bool {
+		es := evs(m)
+		e := es[i]
+		switch {
+		case e.kind == evContinue, (e.kind == evFunc || e.kind == evCall) && isContinue(e.fn):
+		case (e.kind == evFunc || e.kind == evCall) && ours(e.fn) && goesOn(e.fn, depth+1, map[*clr.Method]bool{m: true}):
+		default:
+			return false
+		}
+		// One just before a return ends its own path: the code after it
+		// is reached another way.
+		return e.kind == evFunc || i+1 >= len(es) || es[i+1].kind != evReturn
+	}
+	skipped := func(es []ilEvent, at int) bool { // jumped over, other than by a null test
+		for _, b := range es {
+			if b.kind != evBranch {
+				continue
+			}
+			if b.target < 0 && b.at < at || b.target > at && b.at < at && !b.null || b.target <= at && at < b.at {
+				return true
+			}
+		}
+		return false
+	}
+	var out []story.FungusActive
+	var visit func(m *clr.Method, ok, cond bool, depth int, seen map[*clr.Method]bool) bool
+	visit = func(m *clr.Method, ok, cond bool, depth int, seen map[*clr.Method]bool) bool {
+		if depth > activeDepth || seen[m] {
+			return false
+		}
+		seen[m] = true
+		defer delete(seen, m)
+		es := evs(m)
+		for i, e := range es {
+			c := cond || skipped(es, e.at)
+			switch {
+			case e.kind == evSetActive:
+				if f := field(e.on, m); ok && !c && f != nil && e.arg.kind == ilInt {
+					a := story.FungusActive{Field: f.Name, On: e.arg.n != 0}
+					if len(out) == 0 || out[len(out)-1] != a {
+						out = append(out, a)
+					}
+				}
+			case e.kind == evCall && ours(e.fn):
+				after := visit(e.fn, ok, c, depth+1, seen)
+				ok = ok && after
+			case e.kind == evFunc && ours(e.fn):
+				// Run later: counted only if the block goes on from it
+				// alone.
+				alone := ok && goesOn(e.fn, depth+1, map[*clr.Method]bool{})
+				for j := range es {
+					if j != i && alone && lets(m, j, depth) {
+						alone = false
+					}
+				}
+				visit(e.fn, alone, c, depth+1, seen)
+			}
+			if lets(m, i, depth) {
+				ok = false
+			}
+		}
+		return ok
+	}
+	visit(enter, true, false, 0, map[*clr.Method]bool{})
+	return out
 }

@@ -308,6 +308,62 @@ func game() []byte {
 	medal.Methods = enter(ldarg0, clrtest.Ldfld(clrtest.Class(medal), "kind", clrtest.ValueType(kind)), box,
 		clrtest.Callvirt(clrtest.Class(sysObject), "ToString", clrtest.String), clrtest.Call(clrtest.Class(trophy), "Unlock", true, clrtest.Void, clrtest.String))
 	typ("Garden", "Broken", 0, mono, field("lost", clrtest.Class(ext("Elsewhere", "Garden", "Lost"))))
+
+	// Commands that set game objects active by their own code. A lamp
+	// turns on the one its field names, if it has one, then goes on.
+	goT := clrtest.Class(ext(Core, "UnityEngine", "GameObject"))
+	behavT := clrtest.Class(ext(Core, "UnityEngine", "Behaviour"))
+	compT := clrtest.Class(ext(Core, "UnityEngine", "Component"))
+	setActive := clrtest.Callvirt(goT, "SetActive", clrtest.Void, clrtest.Bool)
+	getGO := clrtest.Callvirt(compT, "get_gameObject", goT)
+	goOn := clrtest.Callvirt(cmdT, "Continue", clrtest.Void)
+	actionT := clrtest.Class(ext(Corlib, "System", "Action"))
+	newAction := clrtest.Newobj(actionT, clrtest.Object, clrtest.IntPtr)
+	notNull := clrtest.Call(clrtest.Class(ueObject), "op_Inequality", true, clrtest.Bool, clrtest.Class(ueObject), clrtest.Class(ueObject))
+	ldnull, ldc0, ldc1 := clrtest.Op(0x14), clrtest.LdcI4(0), clrtest.LdcI4(1)
+	brfalse := func(n byte) clrtest.Ins { return clrtest.Op(0x2c, n) }
+	lamp := typ("Garden", "Lamp", 0, cmdT, field("light", goT))
+	lampF := clrtest.Ldfld(clrtest.Class(lamp), "light", goT)
+	lamp.Methods = enter(ldarg0, lampF, ldnull, notNull, brfalse(12), ldarg0, lampF, ldc1, setActive, ldarg0, goOn)
+	// A curtain fades: once its tween ends, a closure turns off the game
+	// object the component it shuts is on, and on the one it shows, a
+	// copy of its field, and then goes on.
+	curtain := typ("Garden", "Curtain", 0, cmdT, field("shut", behavT), field("show", behavT), field("time", clrtest.R4))
+	curtainT := clrtest.Class(curtain)
+	closure := &clrtest.Type{Name: "<>c__DisplayClass0_0", Outer: curtain, Base: base(clrtest.Class(sysObject)),
+		Fields: []*clrtest.Field{field("<>4__this", curtainT), field("show", behavT)}}
+	ts = append(ts, closure)
+	closureT := clrtest.Class(closure)
+	this := clrtest.Ldfld(closureT, "<>4__this", curtainT)
+	closure.Methods = []*clrtest.Method{
+		{Name: ".ctor", Flags: 0x1886, Ret: clrtest.Void, Code: []clrtest.Ins{clrtest.Ret}},
+		{Name: "<OnEnter>b__0", Ret: clrtest.Void, Code: []clrtest.Ins{
+			ldarg0, this, clrtest.Ldfld(curtainT, "shut", behavT), getGO, ldc0, setActive,
+			ldarg0, clrtest.Ldfld(closureT, "show", behavT), getGO, ldc1, setActive,
+			ldarg0, ldarg0, clrtest.Ldftn(closureT, "<OnEnter>b__1", false, clrtest.Void), newAction, pop, clrtest.Ret}},
+		{Name: "<OnEnter>b__1", Ret: clrtest.Void, Code: []clrtest.Ins{ldarg0, this, goOn, clrtest.Ret}},
+	}
+	curtain.Methods = enter(clrtest.Newobj(closureT), stloc0, ldloc0, ldarg0, clrtest.Stfld(closureT, "<>4__this", curtainT),
+		ldloc0, ldarg0, clrtest.Ldfld(curtainT, "show", behavT), clrtest.Stfld(closureT, "show", behavT),
+		ldloc0, clrtest.Ldftn(closureT, "<OnEnter>b__0", false, clrtest.Void), newAction, pop)
+	// None of these counts: a torch turns on a game object it finds by
+	// name, a switch its own by a bool it has, a beacon its own only
+	// after it has gone on, by a lambda run later, and a flare only if
+	// its bool is set.
+	torch := typ("Garden", "Torch", 0, cmdT, field("light", goT))
+	torch.Methods = enter(clrtest.Ldstr("Torch"), clrtest.Call(goT, "Find", true, goT, clrtest.String), ldc1, setActive, ldarg0, goOn)
+	sw := typ("Garden", "Switch", 0, cmdT, field("light", goT), field("on", clrtest.Bool))
+	swT := clrtest.Class(sw)
+	sw.Methods = enter(ldarg0, clrtest.Ldfld(swT, "light", goT), ldarg0, clrtest.Ldfld(swT, "on", clrtest.Bool), setActive, ldarg0, goOn)
+	beacon := typ("Garden", "Beacon", 0, cmdT, field("light", goT))
+	beaconT := clrtest.Class(beacon)
+	beacon.Methods = append(enter(ldarg0, clrtest.Ldftn(beaconT, "<OnEnter>b__0_0", false, clrtest.Void), newAction, pop, ldarg0, goOn),
+		&clrtest.Method{Name: "<OnEnter>b__0_0", Ret: clrtest.Void, Code: []clrtest.Ins{
+			ldarg0, clrtest.Ldfld(beaconT, "light", goT), ldc1, setActive, clrtest.Ret}})
+	flare := typ("Garden", "Flare", 0, cmdT, field("light", goT), field("lit", clrtest.Bool))
+	flareT := clrtest.Class(flare)
+	flare.Methods = enter(ldarg0, clrtest.Ldfld(flareT, "lit", clrtest.Bool), brfalse(12),
+		ldarg0, clrtest.Ldfld(flareT, "light", goT), ldc1, setActive, ldarg0, goOn)
 	a := clrtest.Asm{Name: Game, Types: ts}
 	return a.Bytes()
 }

@@ -88,6 +88,7 @@ var (
 	R8     = T{elem: 0x0d}
 	String = T{elem: 0x0e}
 	Object = T{elem: 0x1c}
+	IntPtr = T{elem: 0x18}
 )
 
 // Class is a reference type.
@@ -166,6 +167,17 @@ func Call(owner T, name string, static bool, ret T, args ...T) Ins {
 // Callvirt calls instance method name of owner.
 func Callvirt(owner T, name string, ret T, args ...T) Ins {
 	return Ins{op: 0x6f, member: &member{owner: owner, name: name, ret: ret, args: args}}
+}
+
+// Newobj makes an object of owner by its constructor of args.
+func Newobj(owner T, args ...T) Ins {
+	return Ins{op: 0x73, member: &member{owner: owner, name: ".ctor", ret: Void, args: args}}
+}
+
+// Ldftn loads a pointer to method name of owner, as a delegate is made
+// from; static if static is set.
+func Ldftn(owner T, name string, static bool, ret T, args ...T) Ins {
+	return Ins{op: 0xfe06, member: &member{owner: owner, name: name, ret: ret, args: args, static: static}}
 }
 
 // Ldfld loads field name, of type typ, of owner.
