@@ -148,7 +148,7 @@ in a DM; other story commands get no answer there.
 | Android game packages (`.apk`, `.xapk`, `.apks`, `.apkm`, or a zip of split APKs) that keep their story in `assets/` in one of the formats below | Supported, read as they are | [Game packages](docs/FORMAT.md#game-packages) |
 | Twee story files in a package, `StoryData_XX.txt` for each language | Supported | [Game packages](docs/FORMAT.md#game-packages) |
 | Waypoints/categories JSON, with the app's `engine.js` | Supported, also in the [web player](web/README.md) | [Waypoints/categories JSON](docs/FORMAT.md#stories-in-the-waypointscategories-json-format) |
-| Node-graph XML (`.nge`) | Supported | [Node-graph format](docs/FORMAT.md#stories-in-the-node-graph-format) |
+| The `.nge` node-graph XML format | Supported | [The `.nge` format](docs/FORMAT.md#stories-in-the-nge-node-graph-xml-format) |
 | Unity builds made with [Fungus](https://github.com/snozbot/fungus) (Mono builds, whose code is .NET IL) | Supported, read from the build | [Unity builds with Fungus](docs/FORMAT.md#stories-in-unity-builds-with-fungus) |
 | [ink](https://www.inklestudios.com/ink/), compiled `.ink.json` | Pending | |
 
@@ -259,8 +259,8 @@ The folder's name is the stories' id, so use letters, digits, `-` and
 
 For a game whose Android package keeps its story in `assets/`, as
 `StoryData_XX.txt` for each language `XX`, as waypoints files, or as
-node-graph files in folders of `assets/` (docs/FORMAT.md, Stories in
-the node-graph format), put
+`.nge` files in folders of `assets/` (docs/FORMAT.md, Stories in
+the `.nge` node-graph XML format), put
 the package itself in the stories folder: a zip of split APKs, an
 `.apk`, `.xapk`, `.apks` or `.apkm`. Its id is made from the app's own
 package id, so the file's name doesn't matter: `org.example.alice.google`

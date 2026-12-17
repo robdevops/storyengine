@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-// This file reads stories in a node-graph XML format some apps ship: a
+// This file reads stories in the .nge node-graph XML format some apps ship: a
 // <narrative> of <settings>, <nodes> and <connections>, each node of a
 // kind its element names, joined by numbered output sockets. Like a
 // waypoints story, the graph is turned into Twee and read by Parse. See
@@ -230,7 +230,7 @@ func (c *ngeConv) read(r io.Reader) error {
 			break
 		}
 		if err != nil {
-			return fmt.Errorf("it isn't node-graph XML: %v", err)
+			return fmt.Errorf("it isn't .nge node-graph XML: %v", err)
 		}
 		switch t := t.(type) {
 		case xml.StartElement:
@@ -313,7 +313,7 @@ func (c *ngeConv) read(r io.Reader) error {
 		}
 	}
 	if !root {
-		return errors.New("it isn't node-graph XML: no <narrative> root")
+		return errors.New("it isn't .nge node-graph XML: no <narrative> root")
 	}
 	for _, n := range c.nodes {
 		n.kindColor = -1

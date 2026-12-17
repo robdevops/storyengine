@@ -493,7 +493,7 @@ unpacked, with `assets/` in it. Its story files are read from the top of
   which an add-on's replace.
 - Only story files are read: Twee files with a `::` line, and the
   waypoints, categories and strings files, JSON or Android XML, and a
-  waypoints app's `engine.js` and `styles.json`; a node-graph story's
+  waypoints app's `engine.js` and `styles.json`; an `.nge` story's
   `.nge`, `Localization.xml` and `game.cfg` files, in folders of
   `assets/` (below); and the APK's code, manifest, resource table and
   layouts (below). Others are left out, without a note.
@@ -1000,11 +1000,15 @@ Inside, a pause mid-waypoint becomes a passage of its own, named after
 the waypoint and ` ~1`, ` ~2`…; an ending inside a branch, ` ~end`. A
 waypoint whose name Twee can't take is named `~` and the name escaped.
 
-## Stories in the node-graph format
+## Stories in the `.nge` node-graph XML format
 
 Some game packages keep their story as a graph of nodes in XML, in
-folders of `assets/`, a file for each language, with the interface's
-strings and the engine's settings beside them:
+`.nge` files in folders of `assets/`, a file for each language, with
+the interface's strings and the engine's settings beside them. The
+format is one app engine's own and has no public name; "node graph"
+alone is a general term for any story stored as nodes and the
+connections between them, and other games use other node graphs. A
+package's files:
 
 ```
 assets/x/plot/story.nge             the root language's story
