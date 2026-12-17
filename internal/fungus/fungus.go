@@ -74,6 +74,9 @@ type Scene struct {
 	Flowcharts []*Flowchart
 	Hotspots   []Hotspot
 	Dialogs    []Dialog
+	// Owners are the game object each game object of the scene's file
+	// is, and each component is on, by path id.
+	Owners map[int64]int64
 
 	blocks     map[int64]*Block
 	vars       map[int64]*Var
@@ -104,6 +107,16 @@ func (s *Scene) Block(p unity.PPtr) *Block {
 	}
 	s.index()
 	return s.blocks[p.PathID]
+}
+
+// GameObject is the game object a reference in the scene's file names,
+// or the one the component it names is on; false if neither.
+func (s *Scene) GameObject(p unity.PPtr) (unity.PPtr, bool) {
+	if p.FileID != 0 || p.Null() {
+		return unity.PPtr{}, false
+	}
+	g, ok := s.Owners[p.PathID]
+	return unity.PPtr{PathID: g}, ok
 }
 
 // Var is the variable a reference in the scene's file names, or nil.
@@ -562,6 +575,22 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 			c.is(ClassVariable) && !used[o.id] && r.decoded(o),
 			c.is(ClassEventHandler) && handlers[o.id].Kind != "" && !usedHandler[o.id]:
 			r.g.Orphans[c.name]++
+		}
+	}
+	s.Owners = map[int64]int64{}
+	for _, o := range f.Objects() {
+		if o.ClassID != unity.ClassGameObject {
+			continue
+		}
+		g, ok := gameObject(unity.PPtr{PathID: o.PathID})
+		if !ok {
+			continue
+		}
+		s.Owners[o.PathID] = o.PathID
+		for _, c := range g.Components {
+			if c.FileID == 0 && !c.Null() {
+				s.Owners[c.PathID] = o.PathID
+			}
 		}
 	}
 	tr := readTree(f)

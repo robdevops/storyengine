@@ -254,6 +254,16 @@ func TestHotspotParents(t *testing.T) {
 	if !slices.Equal(hs[0].Parents, want) || !hs[0].Active || hs[0].GameObject.PathID != box {
 		t.Errorf("hotspot %+v, want parents %+v", hs[0], want)
 	}
+	// A game object is its own; a component is its game object's.
+	sc := g.Scenes[0]
+	for id, wantGO := range map[int64]int64{shed: shed, box: box, flow: fc} {
+		if got, ok := sc.GameObject(unity.PPtr{PathID: id}); !ok || got.PathID != wantGO {
+			t.Errorf("game object of %d: %v %v, want %d", id, got, ok, wantGO)
+		}
+	}
+	if _, ok := sc.GameObject(unity.PPtr{PathID: tBox}); ok {
+		t.Errorf("a transform not on a game object's list has one")
+	}
 }
 
 // TestOrphans: commands in no block, a block with no flowchart, a
