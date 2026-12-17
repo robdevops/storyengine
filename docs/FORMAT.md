@@ -1153,7 +1153,10 @@ rewinds and add-ons work the same.
   class is named after itself.
 - **Endings:** loading a scene with no flowchart, as the title is,
   ends the story: at `ending N` for the achievement `N` the game last
-  unlocked, else at `ending`.
+  unlocked, else at `ending`. Once a block marks an ending, unlocking
+  an achievement, the scene's hotspots are offered only if set active
+  after that point, by their own object or one above them, as the end
+  card's button is: the game's closing scene covers the rest.
 - **Kept:** the saved values a reset of the game's saves keeps, and
   those saved after one, are `kept:` (Variables, above).
 

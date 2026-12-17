@@ -758,3 +758,42 @@ func TestFungusParents(t *testing.T) {
 		t.Errorf("after the bell: lines %q", got.lines)
 	}
 }
+
+// TestFungusEndingShown: once a block marks an ending, only the
+// hotspots it sets active after that are offered, by their own object
+// or one above it; the scene's others are not, even one set active
+// just before.
+func TestFungusEndingShown(t *testing.T) {
+	const bellObj, door, button, card = 500, 501, 502, 600
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	win := g.block("Win", none)
+	bell := g.block("Bell", message("bell"))
+	open := g.block("Door", message("door"))
+	menu := g.block("Menu", message("menu"))
+	start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Hello."), g.menu("Win", win, false)}
+	win.Commands = []*fungus.Cmd{g.setActive(door, true), g.say(aliceSays, 0, "You did it."), g.cmd(award, 0, ent("id", vInt(2))),
+		g.setActive(card, true)}
+	bell.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Ding.")}
+	open.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Creak.")}
+	menu.Commands = []*fungus.Cmd{g.cmd(goTo, 0, ent("sceneName", vStr("Gate")))}
+	gm := gateGame(g.flowchart(nil, start, win, bell, open, menu))
+	ref := func(id int64) unity.PPtr { return unity.PPtr{PathID: id} }
+	gm.Scenes[1].Hotspots = []fungus.Hotspot{
+		{Message: "bell", Label: "Ring the bell", GameObject: ref(bellObj), Active: true},
+		{Message: "door", Label: "Open the door", GameObject: ref(door), Active: false},
+		{Message: "menu", Label: "Back to the title", GameObject: ref(button), Active: true,
+			Parents: []fungus.Parent{{GameObject: ref(card), Active: false}}},
+	}
+	s := parseFungus(t, gm, gardenOptions())
+	got := playFungus(t, s, nil, "Win")
+	if want := []string{"Back to the title"}; !slices.Equal(got.choices, want) {
+		t.Errorf("after the ending: choices %q, want %q", got.choices, want)
+	}
+	if got := playFungus(t, s, nil, "Win", "Back"); got.end != "ending 2" {
+		t.Errorf("end %q, want ending 2", got.end)
+	}
+	if got := playFungus(t, s, nil); !slices.Equal(got.choices, []string{"Win"}) {
+		t.Errorf("at the start: choices %q", got.choices)
+	}
+}
