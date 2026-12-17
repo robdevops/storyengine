@@ -53,6 +53,7 @@ type variant struct {
 	app        *pkgApp           // its package's code, if it is a package's
 	ref        *pkgRef           // its package's story other languages' speaker names follow, if it is a package's
 	fix        *fixSet           // its fix file's fixes, if it is a package's and has one (fix.go)
+	fetched    []string          // lines on the fix files downloaded for it (remote.go), for check -v
 	unity      string            // its Unity build's data folder, or ZIP!DIR for one in a zip (unity.go); "" for others
 }
 
@@ -329,6 +330,7 @@ func readVariant(v variant) (*story.Story, error) {
 		derived = append(derived, "derived title: the app's name, from its manifest, in the story's language where it has one")
 	}
 	st.Derived = append(st.Derived, derived...)
+	st.Derived = append(st.Derived, v.fetched...)
 	if v.fix != nil {
 		if line, warn := v.fix.report(); warn {
 			st.Notes = append(st.Notes, line)

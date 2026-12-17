@@ -139,6 +139,11 @@ in a DM; other story commands get no answer there.
   `storyengine check -v` counts what it applied
   ([details](docs/FORMAT.md#fix-files-corrections-to-a-packages-text)).
   It holds your own text, and stays out of this repo, as packages do.
+  With `STORY_TRANSLATIONS` set to an address to fetch translation and
+  corrections files from, the engine downloads the ones listed there
+  for the packages you have, keeps them beside each package and works
+  offline from then on; a fix file of your own wins
+  ([details](docs/FORMAT.md#downloaded-fix-files)).
 
 ## Supported formats
 

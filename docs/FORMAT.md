@@ -756,6 +756,75 @@ line up with the English's, or another of the same id, or of the same
 text (two English actions of one identifier), was applied before it. The format names nothing of the engine's, so another player
 of the same packages, a web player say, could use them too.
 
+#### Downloaded fix files
+
+`STORY_TRANSLATIONS` is an address to fetch translation and
+corrections files from: an `https` URL, as in
+`STORY_TRANSLATIONS=https://example.org/fixes`. Empty, as it is by
+default, nothing is fetched and nothing downloaded before is used; an
+address that isn't `https` is refused, with a line in the log (or
+from `storyengine check`), and nothing is fetched.
+
+At `ADDRESS/index.json` is an index of the files there:
+
+```json
+{"format": 1, "files": [
+  {"path": "alice-and-bob/corrections.cn.json", "game": "…", "kind": "corrections",
+   "lang": "cn", "sha256": "…", "fixes": 12,
+   "packages": [
+     {"platform": "android", "id": "org.example.alicebob", "version": "1.2",
+      "build": "7", "applied": 12, "made_against": true},
+     {"platform": "android", "id": "org.example.alicebob", "version": "1.1", "applied": 10}]}
+]}
+```
+
+- **`path`** is the file's, under the address: plain names of letters,
+  digits, `-`, `_` and `.` between `/`, none starting with `.`, ending
+  `.json`; any other entry is left out.
+- **`kind`** is `corrections`, a fix file (above) for a language the
+  game has, or `translation`, a whole language the game lacks, which
+  is not read yet: such an entry is skipped, and `check -v` says so.
+- **`lang`** is the language's code as the game's story files have it.
+- **`sha256`** is the SHA-256 of the file's bytes, in hex: a download
+  that doesn't match it isn't used or kept.
+- **`packages`** are the packages the file is meant for: the platform,
+  the app id and version (`versionName`, and `versionCode` as `build`)
+  from the package's manifest, how many of its fixes apply to that
+  package, and whether the file was made against it. `game` and
+  `fixes` are for people.
+
+The index is read strictly: a field it doesn't know, another format,
+or an index over 1 MiB, and it isn't read at all.
+
+For each game package read, in the stories folder, in a game's folder
+or unpacked, its app id and version are read from its manifest. For
+each language its waypoints story has, but English, with no fix file
+of the owner's beside the package, the corrections file is picked of
+those listing that app id: the one listed for its version (its build
+too, if it can be), else the one made against another version, else
+the one most of whose fixes apply to another. A file made for another
+version does no harm: each fix checks its English, and those that
+differ are skipped. The file is downloaded, checked against its hash,
+and kept beside the package as `PACKAGE.fix.XX.fetched.json`
+(`game.apk.fix.cn.fetched.json`), then used as a fix file is, with
+all of a fix file's checks. A fix file put beside the package by hand,
+`game.apk.fix.cn.json`, always wins: nothing is fetched for its
+language. The index is kept beside the package too, in
+`.storyengine-fixes-index.json` with the time it was fetched, and is
+fetched again at most once a day; a file is fetched again only when
+the index gives it another hash.
+
+Downloads happen while the packages are read, when the engine starts
+or `storyengine check` runs, so a story is never read with fixes
+missing that were there before: each request waits at most 10
+seconds, all of a run's at most 30, and a file may hold at most
+16 MiB. Usually nothing is fetched at all: the index is fresh and the
+files kept. When the address can't be reached, or answers with
+something that isn't valid, what was kept from before is used, else
+nothing, and the engine's log says why; nothing fetched is ever run.
+`storyengine check -v` gives a `downloads:` line for what was fetched,
+used from before or skipped, and why.
+
 ## Add-on files
 
 To add to a story without changing its file, put a file beside it with

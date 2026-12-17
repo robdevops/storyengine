@@ -15,6 +15,7 @@ from its environment file.
 | `STORY_MEMLIMIT` | `64MiB` | the engine's memory limit |
 | `STORY_RATE` | `40` | the posts a minute signalbot lets the engine make in a chat: no higher than the addon block's `rate` `per_minute` |
 | `STORY_BURST` | `10` | how many of them at once: no higher than its `burst` |
+| `STORY_TRANSLATIONS` | none | an `https` address to fetch translation and corrections files from, for the game packages read ([details](FORMAT.md#downloaded-fix-files)); empty, nothing is fetched |
 
 A story's id is its file name without the extension, in lower case:
 `relay.twee` is `/story relay`. A folder story, in the waypoints/categories

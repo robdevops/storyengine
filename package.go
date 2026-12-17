@@ -112,12 +112,13 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 	if st, err := os.Stat(pkg); err == nil && !st.IsDir() {
 		if data := unityZipData(pkg); data != "" { // a Unity build (unity.go)
 			vs := []variant{unityVariant(pkg+"!"+data, name, addOn)}
-			return vs, fixNotes(pkg, vs) // a fix file has nothing to correct in it
+			return vs, fixNotes(pkg, appMeta{}, vs) // a fix file has nothing to correct in it
 		}
 	}
 	dir, byPath := pkg, map[string][]byte{} // an unpacked app's assets/ is read from disk
 	var names []string
 	app := &pkgApp{}
+	var meta appMeta // the app's id and version, to look its fixes up by (remote.go)
 	if st, err := os.Stat(pkg); err == nil && st.IsDir() {
 		entries, _ := os.ReadDir(pkg)
 		for _, e := range entries {
@@ -146,6 +147,11 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 		}
 		app.list = func(prefix string, limit uint64) [][]byte { return readDirFiles(filepath.Dir(pkg), prefix, limit) }
 		app.files = func() *appFiles { return openAppFiles("", filepath.Dir(pkg)) }
+		if remote != nil { // its manifest, beside assets/, read only to look its fixes up
+			if b, err := app.open("AndroidManifest.xml", maxManifest); err == nil {
+				meta = manifestMeta(b)
+			}
+		}
 		var total uint64 // its code, beside assets/, for a Twee story or an engine.js app's only
 		if entries, _ = os.ReadDir(filepath.Dir(pkg)); !hasCode(names) {
 			entries = nil
@@ -161,15 +167,16 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 			}
 		}
 	} else {
-		files, dexes, id, err := readPackage(pkg)
+		files, dexes, m, err := readPackage(pkg)
 		if err != nil {
 			return nil, []string{fmt.Sprintf("%s: %v", pkg, err)}
 		}
+		meta = m
 		dir = filepath.Join(pkg, "assets")
 		for n, b := range files {
 			byPath[filepath.Join(dir, n)] = b
 		}
-		names, app.dex, app.id = slices.Sorted(maps.Keys(files)), dexes, id
+		names, app.dex, app.id = slices.Sorted(maps.Keys(files)), dexes, m.id
 		app.open = func(name string, limit uint64) ([]byte, error) { return readAppFile(pkg, name, limit) }
 		app.list = func(prefix string, limit uint64) [][]byte { return readAppFiles(pkg, prefix, limit) }
 		app.files = func() *appFiles { return openAppFiles(pkg, "") }
@@ -185,7 +192,7 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 	if len(vs) == 0 {
 		notes = append(notes, pkg+": no story files in its assets/")
 	}
-	notes = append(notes, fixNotes(pkg, vs)...)
+	notes = append(notes, fixNotes(pkg, meta, vs)...)
 	return vs, notes
 }
 
@@ -194,17 +201,17 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 // bundle's splits/base-master.apk, or its only other .apk but a config's;
 // and, if it has a Twee story or an engine.js (hasCode), that zip's or APK's code, its classes*.dex
 // files, as many as are within the limits, apart from the story's; and
-// the app's package id, from that zip's or APK's AndroidManifest.xml,
-// "" if it has none that can be read.
-func readPackage(path string) (map[string][]byte, [][]byte, string, error) {
+// the app's package id and version, from that zip's or APK's
+// AndroidManifest.xml, none if it has none that can be read.
+func readPackage(path string) (map[string][]byte, [][]byte, appMeta, error) {
 	zr, err := zip.OpenReader(path)
 	if err != nil {
-		return nil, nil, "", fmt.Errorf("can't be read as a package: %w", err)
+		return nil, nil, appMeta{}, fmt.Errorf("can't be read as a package: %w", err)
 	}
 	defer zr.Close()
 	z, in, err := assetZip(&zr.Reader)
 	if err != nil {
-		return nil, nil, "", err
+		return nil, nil, appMeta{}, err
 	}
 	out := map[string][]byte{}
 	var dexes [][]byte
@@ -215,13 +222,16 @@ func readPackage(path string) (map[string][]byte, [][]byte, string, error) {
 			continue
 		}
 		if total += f.UncompressedSize64; total > maxNested {
-			return nil, nil, "", fmt.Errorf("%sits story files are over %d MB in all", in, maxNested>>20)
+			return nil, nil, appMeta{}, fmt.Errorf("%sits story files are over %d MB in all", in, maxNested>>20)
 		}
 		if out[name], err = readEntry(f, maxEntry); err != nil {
-			return nil, nil, "", fmt.Errorf("%s%w", in, err)
+			return nil, nil, appMeta{}, fmt.Errorf("%s%w", in, err)
 		}
 	}
-	app := manifestApp(z)
+	var app appMeta
+	if b := manifestOf(z); b != nil {
+		app = manifestMeta(b)
+	}
 	if !hasCode(slices.Collect(maps.Keys(out))) {
 		return out, nil, app, nil
 	}
@@ -351,16 +361,37 @@ func assetZip(z *zip.Reader) (*zip.Reader, string, error) {
 // manifestApp is the app's package id in z's AndroidManifest.xml, ""
 // if it has none that can be read.
 func manifestApp(z *zip.Reader) string {
+	app, _ := axml.Package(manifestOf(z))
+	return app
+}
+
+// manifestOf is z's AndroidManifest.xml, nil if it has none that can be
+// read.
+func manifestOf(z *zip.Reader) []byte {
 	i := slices.IndexFunc(z.File, func(f *zip.File) bool { return f.Name == "AndroidManifest.xml" })
 	if i < 0 {
-		return ""
+		return nil
 	}
 	b, err := readEntry(z.File[i], maxManifest)
 	if err != nil {
-		return ""
+		return nil
 	}
-	app, _ := axml.Package(b)
-	return app
+	return b
+}
+
+// appMeta is an app's package id and version, as its manifest gives
+// them: its versionName and its versionCode, the build.
+type appMeta struct{ id, version, build string }
+
+// manifestMeta is the app's id and version in the binary manifest b,
+// none if it has no id.
+func manifestMeta(b []byte) appMeta {
+	id, err := axml.Package(b)
+	if err != nil {
+		return appMeta{}
+	}
+	name, code, _ := axml.Version(b)
+	return appMeta{id: id, version: name, build: code}
 }
 
 // readApp is the app's package id of the package file at path, as

@@ -79,9 +79,14 @@ func fixFilesOf(pkg string) map[string]string {
 }
 
 // fixNotes sets the fix set of each variant of vs, the package at pkg's,
-// that has a fix file, and is notes on the fix files it can't use.
-func fixNotes(pkg string, vs []variant) []string {
+// that has a fix file, and is notes on the fix files it can't use. With
+// an address to fetch them from (remote.go), a language with no fix
+// file beside the package takes the one downloaded for meta, its app.
+func fixNotes(pkg string, meta appMeta, vs []variant) []string {
 	files := fixFilesOf(pkg)
+	if remote != nil {
+		maps.Copy(files, remote.fixesFor(pkg, meta, vs, files))
+	}
 	if len(files) == 0 {
 		return nil
 	}

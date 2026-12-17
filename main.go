@@ -42,6 +42,11 @@ const maxLog = 4 << 20
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "check" {
+		r, err := newRemote(os.Getenv("STORY_TRANSLATIONS"), nil)
+		if err != nil {
+			fmt.Println(err)
+		}
+		remote = r
 		os.Exit(checkFiles(os.Args[2:], os.Stdout))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "fixstamp" {
@@ -70,6 +75,9 @@ func run() int {
 		return 1
 	}
 	defer closeLog()
+	if remote, err = newRemote(cfg.Translations, logger.Printf); err != nil {
+		logger.Printf("%v", err)
+	}
 	s, err := newServer(cfg, realClock{}, logger)
 	if err != nil {
 		logger.Printf("can't start: %v", err)
