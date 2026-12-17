@@ -331,6 +331,7 @@ func readVariant(v variant) (*story.Story, error) {
 	}
 	st.Derived = append(st.Derived, derived...)
 	st.Derived = append(st.Derived, v.fetched...)
+	setPace(v, st, opt.Engine)
 	if v.fix != nil {
 		if line, warn := v.fix.report(); warn {
 			st.Notes = append(st.Notes, line)
@@ -426,6 +427,7 @@ func readTwee(v variant) (*story.Story, error) {
 		st.Notes = append(st.Notes, note)
 	}
 	st.Derived = append(detail, more...)
+	setPace(v, st, nil)
 	if m := mapFor(v, st); m != nil {
 		st.Map = m
 		st.Derived = append(st.Derived, m.summary())
@@ -608,6 +610,7 @@ func report(path string, st *story.Story, err error, each bool, out io.Writer) i
 		for _, n := range st.Derived {
 			fmt.Fprintf(out, "%s: %s\n", path, n)
 		}
+		fmt.Fprintf(out, "%s: pace: %s\n", path, paceNote(st))
 	}
 	for i, x := range st.Extras {
 		fmt.Fprintf(out, "%s: extra story %q, from %q: %d endings\n", path, x.Text, x.Target, len(st.Extra(i).Endings()))

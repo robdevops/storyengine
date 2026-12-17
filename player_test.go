@@ -5,12 +5,14 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/robdevops/storyengine/story"
 )
 
 // TestPlayerLines: a line of StorySettings' player speaker is posted as
 // the reader's own, "➜ " and in italics, with no "typing…" before it,
-// 2 seconds after the line before; the line after it waits only for its
-// own typing. One just before a choice is posted on its own, not as the
+// 2 seconds after the line before; the line after it waits only the
+// pace's First, as after a pick. One just before a choice is posted on its own, not as the
 // question.
 func TestPlayerLines(t *testing.T) {
 	r := newRig(t, nil)
@@ -60,9 +62,9 @@ Done.
 	if at[1]-at[0] != 20 || at[3]-at[2] != 20 {
 		t.Errorf("player lines not 2 seconds after the line before: %v", at)
 	}
-	// "**Bob:** Ready?" after the reader's line: its own typing only,
-	// 2s + 60ms a character.
-	if want := int((readStart + time.Duration(len("**Bob:** Ready?"))*perChar) / (100 * time.Millisecond)); at[2]-at[1] > want+1 {
+	// "**Bob:** Ready?" after the reader's line: the pace's First, as
+	// after a pick.
+	if want := int(story.DefaultTiming.First / (100 * time.Millisecond)); at[2]-at[1] > want+1 {
 		t.Errorf("the line after a player line waits %d tenths, want at most %d", at[2]-at[1], want+1)
 	}
 	if posts[4] != askAlone+"\n\n1. _Go_\n2. _Wait_" {

@@ -196,7 +196,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	// post, which the choice in it still explains.
 	back := "⏪ _Back to here:_ " + chosenLabel(a.Choices, n)
 	s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: back, ReplyTo: a.Post})
-	s.dueFirst(p, s.fastLocked(c.Chat, p), now)
+	s.dueFirst(p, s.fastLocked(c.Chat, p), now, "")
 	s.armLocked(c.Chat, p)
 	s.log.Printf("story %s went back to a past choice", a.Story)
 	return ""

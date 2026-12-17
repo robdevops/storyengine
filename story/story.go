@@ -95,6 +95,13 @@ type Story struct {
 	// story is listed under, as written, its spaces made single; "" if
 	// it has none.
 	Category string
+	// Timing is StorySettings' "pace: READ + TIME a character, …", or
+	// the pace of the story's app, as read from its files: how long a
+	// line takes to read. Nil for the engine's DefaultTiming.
+	Timing *Timing
+	// BadPace is a "pace:" value ParseTiming can't read, and why, for
+	// Check to report; "" if there is none.
+	BadPace string
 	// BadReleased is a "released:" value that isn't a date Released
 	// takes, for Check to report; "" if there is none.
 	BadReleased string
@@ -446,6 +453,14 @@ func ParseLayered(r io.Reader, name string, derived io.Reader, adds ...io.Reader
 				}
 			case k == "busy":
 				s.BusyAlways = strings.EqualFold(strings.Join(strings.Fields(v), " "), "every delay")
+			case k == "pace":
+				s.Timing, s.BadPace = nil, ""
+				if t, err := ParseTiming(v); err == nil {
+					t.From = "StorySettings"
+					s.Timing = &t
+				} else {
+					s.BadPace = strconv.Quote(clip(v)) + ": " + err.Error()
+				}
 			case k == "category":
 				s.Category = strings.Join(strings.Fields(v), " ")
 			case k == "released":

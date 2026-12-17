@@ -63,10 +63,10 @@ in a DM; other story commands get no answer there.
   and picks the choice you meant. Your own message stands for what you
   said: the bot doesn't repeat the choice. If it isn't one of them, the
   bot points you to the question above.
-- **Typing:** before each message, the bot shows "typing…" for its
-  pause, as if someone were writing it. After a long message, the next
-  waits until you've had time to read it, and "typing…" shows only at
-  the end of that wait.
+- **Typing:** after each message, the next waits until you've had time
+  to read it, at the pace of the game's own app where it can be read
+  from its files, and the bot shows "typing…" meanwhile, as if someone
+  were writing the reply.
 - **Delays:** whenever the story waits 30 seconds or more, it posts the
   story's busy line, such as "[Bob is busy]", or "[user is away]"; a
   shorter wait is silent. Messages typed then get no answer: the other

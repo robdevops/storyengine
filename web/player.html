@@ -704,7 +704,30 @@ function newEngine() {
   if (typeof window.createEngine === 'function') window.createEngine();
   else if (typeof window.Engine === 'function') window.engine = new window.Engine();
   if (!window.engine) throw new Error('engine.js did not create an engine (no createEngine() or Engine found)');
+  paceByLineOnScreen(window.engine);
   return window.engine;
+}
+
+// The engine times each node by its own length; at normal speed this times it, at the engine's
+// own rate (its delayForNode for a line), by the node p before it, the line on screen, as the bot
+// does: a line waits for p to be read, the engine's wait for a line of no characters if p is no
+// line (after a choice, or at the start), none after a delay; a delay starts once p is read. Other
+// speeds, and choices, keep the engine's own.
+function paceByLineOnScreen(e) {
+  const own = e.delayForNode;
+  if (typeof own !== 'function' || !window.NodeType || !window.GameSpeed) return;
+  let prev = null;
+  const T = window.NodeType;
+  e.delayForNode = function (node, speed, lang) {
+    const d = own.call(this, node, speed, lang), p = prev;
+    prev = node;
+    if (speed !== window.GameSpeed.Normal || !node) return d;
+    const read = (x) => own.call(this, { type: T.text, processedValue: x && x.type === T.text ? String(x.processedValue || '') : '' }, speed, lang);
+    if (node.type === T.text) return p && p.type === T.delay ? 0 : read(p);
+    if (node.type === T.delay) return d + (p && p.type === T.text ? read(p) : 0);
+    return d;
+  };
+  e.paceAfter = (n) => { prev = n || null; }; // the node before the next one timed
 }
 
 function engineCall(what, fn) {
@@ -1297,7 +1320,7 @@ function parseTwee(text, add) {
   // StorySpeakers: "tag: Name" a line each, the tags that mark who speaks and the names shown for them.
   // StoryEndMarker: lines that end the story where a line of a passage is one, case aside.
   // StorySettings "choices: joined": only links joined by "|" on one line are a choice.
-  s.speakers = null; s.endMarks = []; s.joined = false; s.defSpeaker = ''; s.neverAsk = {}; s.busyAlways = false;
+  s.speakers = null; s.endMarks = []; s.joined = false; s.defSpeaker = ''; s.neverAsk = {}; s.busyAlways = false; s.pace = null;
   const lines = (nm) => (s.passages.has(nm) ? s.passages.get(nm).body.split('\n') : []);
   for (const l of lines('StorySpeakers')) {
     const i = l.indexOf(":"), tag = i >= 0 ? l.slice(0, i).trim().toLowerCase() : "", who = i >= 0 ? l.slice(i + 1).trim() : "";
@@ -1305,7 +1328,8 @@ function parseTwee(text, add) {
   }
   for (const l of lines('StoryEndMarker')) if (l.trim() && !s.endMarks.includes(l.trim())) s.endMarks.push(l.trim());
   // StorySettings: "default speaker: id", the speaker of a line with none; "never ask: $a, $b", the
-  // variables a <<textinput>> never asks for; "busy: every delay", the busy line at every delay.
+  // variables a <<textinput>> never asks for; "busy: every delay", the busy line at every delay;
+  // "pace: …", the story's own pace (tweePace).
   for (const l of lines('StorySettings')) {
     const i = l.indexOf(":");
     if (i < 0) continue;
@@ -1314,6 +1338,7 @@ function parseTwee(text, add) {
     else if (k === 'default speaker') s.defSpeaker = v.toLowerCase();
     else if (k === 'never ask') for (let f of v.split(/[\s,]+/)) { f = f.replace(/^\$/, ''); if (f) s.neverAsk[f] = true; }
     else if (k === 'busy') s.busyAlways = v.split(/\s+/).join(" ").toLowerCase() === 'every delay';
+    else if (k === 'pace') s.pace = tweePace(v);
   }
   s.start = s.passages.has('Start') ? 'Start' : s.order.find((nm) => !TWEE_SPECIAL.has(nm));
   if (!s.start) throw new Error('The story file has no passages');
@@ -1557,13 +1582,48 @@ function parseStringsXml(text) {
 }
 
 // Speeds: real-time delays as written; fast, a minute of waiting a second; instant, no waits.
+// Normal: a line follows the line p before it once p is read, its own length aside, as the apps
+// time it: by the story's "pace:" setting, else 1.5 s + 40 ms a character (a Chinese or Japanese
+// character three, a Korean syllable two), at most 8 s; with no line before it (after a choice),
+// the pace's first wait, 1.5 s by default; after a delay, at once. A delay starts once the line
+// before it is read. (As the bot times them.)
 const TWEE_SPEEDS = ['normal', 'fast', 'instant'];
-function tweeGap(node, speed) {
-  if (node.type === 'delay') return speed === 'normal' ? node.d : speed === 'fast' ? Math.min(node.d / 60, 30000) : 0;
+const TWEE_PACE_UNIT = 'a character'; // after the time of each character
+const TWEE_PACE = { read: 1500, perChar: 40, most: 8000, first: 1500, weighted: true };
+function tweeReadLength(t) {
+  let n = 0;
+  for (const c of t) n += /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(c) ? 3 : /\p{Script=Hangul}/u.test(c) ? 2 : 1;
+  return n;
+}
+// A "pace:" setting, "1s + 40ms a character, at most 8s, first 2s", in milliseconds; null if unread.
+function tweePace(v) {
+  const ms = (x) => { const m = /^\s*([\d.]+)(ms|s|m)\s*$/.exec(x); return m ? parseFloat(m[1]) * (m[2] === 'ms' ? 1 : m[2] === 's' ? 1000 : 60000) : NaN; };
+  const parts = v.split(/,/), plus = parts[0].search(/\+/), unit = parts[0].trim().endsWith(TWEE_PACE_UNIT);
+  if (plus < 0 || !unit) return null;
+  const tail = parts[0].trim().slice(0, -TWEE_PACE_UNIT.length);
+  const p = { read: ms(tail.slice(0, plus)), perChar: ms(tail.slice(plus + 1)), most: 0, weighted: false };
+  p.first = p.read;
+  for (const x of parts.slice(1)) {
+    const t = x.trim();
+    if (t.startsWith('at most')) p.most = ms(t.slice(7));
+    else if (t.startsWith('first')) p.first = ms(t.slice(5));
+    else return null;
+  }
+  return [p.read, p.perChar, p.most, p.first].every((n) => n >= 0 && n <= 60000) ? p : null;
+}
+function tweeRead(p, pace) {
+  const t = String(p.processedValue || ''), d = pace.read + pace.perChar * (pace.weighted ? tweeReadLength(t) : [...t].length);
+  return pace.most ? Math.min(pace.most, d) : d;
+}
+function tweeGap(node, p, speed, pace) {
+  pace = pace || TWEE_PACE;
+  if (node.type === 'delay') return speed === 'normal' ? node.d + (p && p.type === 'text' ? tweeRead(p, pace) : 0) : speed === 'fast' ? Math.min(node.d / 60, 30000) : 0;
   if (node.type === 'text') {
     if (speed === 'instant') return 0;
-    const len = String(node.processedValue || '').length;
-    return speed === 'fast' ? 400 : Math.max(1000, Math.min(4000, 700 + 30 * len));
+    if (speed === 'fast') return 400;
+    if (p && p.type === 'delay') return 0;
+    if (!p || p.type !== 'text') return pace.first;
+    return tweeRead(p, pace);
   }
   return 0;
 }
@@ -1571,15 +1631,19 @@ function tweeGap(node, speed) {
 // node p before it (rewind markers aside), as the app times its lines. Normal: a line follows the
 // one before after 1 s + 4 s per 120 characters of it (three times that in Japanese) + 1 s; the
 // first line 2.5 s after a choice (1 s at the start); a choice 1 s + 1 s per whole 30 characters of
-// its question; a delay as written; a delay's next line at once. Fast: 1 s each, delays 3 s.
+// its question; a delay as written, once the line before it is read; a delay's next line at once.
+// Fast: 1 s each, delays 3 s. (This is the pace of the apps whose code waits 2 s + 33.3 ms a
+// character; the bot reads each app's own from its code, and an app of the other form, 1 s + 33.3 ms
+// a character, first 1.5 s, plays here 1 s slower a line than there.)
 function tweeAppGap(n, p, speed, lang) {
   if (speed === 'instant') return 0;
   const fast = speed === 'fast';
   const len = (x) => String(x.processedValue || '').length;
-  if (n.type === 'delay') return fast ? 3000 : n.d;
+  const read = (x) => 2000 + len(x) / 120 * 4000 * (lang === 'ja' ? 3 : 1);
+  if (n.type === 'delay') return fast ? 3000 : n.d + (p && p.type === 'text' ? read(p) : 0);
   if (n.type === 'choice' || n.type === 'text_input') return fast || !p || p.type !== 'text' ? 1000 : 1000 * (1 + Math.floor(len(p) / 120 * 4));
   if (!p) return 1000;
-  if (p.type === 'text') return fast ? 1000 : 2000 + len(p) / 120 * 4000 * (lang === 'ja' ? 3 : 1);
+  if (p.type === 'text') return fast ? 1000 : read(p);
   if (p.type === 'delay') return 0;
   return fast ? 1000 : 2500;
 }
@@ -1597,9 +1661,9 @@ function newTweeEngine(story, opts) {
   const push = (n, t) => { n.availableTime = t; st.seq.push(n); return t; };
   // The wait before node n, put at index i of the sequence.
   const gapAt = (n, i) => {
-    if (!opts.appPacing) return tweeGap(n, st.speed);
     let k = i - 1;
     while (k >= 0 && st.seq[k].type === 'waypoint') k--;
+    if (!opts.appPacing || story.pace) return tweeGap(n, k >= 0 ? st.seq[k] : null, st.speed, story.pace);
     return n.type === 'waypoint' ? 0 : tweeAppGap(n, k >= 0 ? st.seq[k] : null, st.speed, opts.lang);
   };
   // The music as the app picks it on a rewind or reload: the passage of the latest line, scheduled
@@ -7168,9 +7232,11 @@ function retimePending() {
     const lang = (pd.settings && pd.settings.language) || G.lang;
     let t = first > 0 ? seq[first - 1].availableTime : now;
     let changed = false;
+    const ui = (n) => ({ type: window.NodeType[n.type], processedValue: n.processedValue });
+    if (E.paceAfter) E.paceAfter(first > 0 ? ui(seq[first - 1]) : null);
     for (let i = first; i < seq.length; i++) {
       const n = seq[i];
-      const d = E.delayForNode({ type: window.NodeType[n.type], processedValue: n.processedValue }, speed, lang);
+      const d = E.delayForNode(ui(n), speed, lang);
       const cand = t + (typeof d === 'number' && isFinite(d) ? d : 0);
       if (cand < n.availableTime) { n.availableTime = cand; changed = true; }
       t = n.availableTime;

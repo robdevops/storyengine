@@ -319,15 +319,19 @@ func TestSystemLineTyping(t *testing.T) {
 	r.story("sys", aliceDM, alice, false)
 	var posts []string
 	var at []int // tenths of a second
+	since := 0   // the typing ops as the last line was posted, the next's typing starting at once
 	for i := 0; i < 300 && len(posts) < 4; i++ {
 		before := r.typing
 		r.clock.advance(100 * time.Millisecond)
 		p := r.posts()
 		for _, x := range p {
-			if (x == "_[Bob is away]_" || x == "_[Alice waits]_") && r.typing != before {
+			if (x == "_[Bob is away]_" || x == "_[Alice waits]_") && before != since {
 				t.Errorf("typing before %q", x)
 			}
 			at = append(at, i+1)
+		}
+		if len(p) > 0 {
+			since = r.typing
 		}
 		posts = append(posts, p...)
 	}
@@ -342,33 +346,38 @@ func TestSystemLineTyping(t *testing.T) {
 	}
 }
 
-// TestReadingPause: a line waits for the line before it to be read, the
-// longer of the two pauses, with "typing…" only for its own pause at the
-// end; a long typing part shows it again before the bot's 10 seconds
-// run out; and the start of typing survives a restart.
+// TestReadingPause: a line waits for the line before it to be read,
+// whatever its own length, "typing…" showing all the while; a long
+// typing part shows it again before the bot's 10 seconds run out; and
+// typing survives a restart.
 func TestReadingPause(t *testing.T) {
 	r := newRig(t, nil)
-	long := "Alice " + strings.Repeat("waits and ", 9) + "goes"                                          // 100 characters: 8s to read
-	longer := "Bob " + strings.Repeat("reads and ", 15) + "sleeps"                                       // 160: 11.6s
-	writeStory(t, filepath.Join(r.dir, "stories"), "pace", ":: Start\n"+long+"\nHi, Bob.\n"+longer+"\n") // "Hi, Bob.": 2.48s
+	long := "Alice " + strings.Repeat("waits and ", 9) + "goes"                                                                                            // 100 characters: 11s to read
+	longer := "Bob " + strings.Repeat("reads and ", 15) + "sleeps"                                                                                         // 160
+	writeStory(t, filepath.Join(r.dir, "stories"), "pace", ":: StorySettings\npace: 1s + 100ms a character\n\n:: Start\n"+long+"\nHi, Bob.\n"+longer+"\n") // "Hi, Bob.": 1.8s
 	r.restart(nil)
 	r.story("pace", aliceDM, alice, false)
 	r.clock.advance(2 * time.Second)
 	if p := r.posts(); !slices.Equal(p, []string{long}) || r.typing == 0 {
 		t.Fatalf("the first line %q, %d typing", p, r.typing)
 	}
-	// Long then short: 8 seconds, typing only for the last 2.48.
+	// Long then short: 11 seconds, typing throughout, shown again on a
+	// restart and 9 seconds after that.
 	r.typing = 0
 	r.restart(nil)
-	r.clock.advance(5519 * time.Millisecond)
-	if p := r.posts(); len(p) != 0 || r.typing != 0 {
+	r.clock.advance(time.Millisecond)
+	if p := r.posts(); len(p) != 0 || r.typing != 1 {
+		t.Fatalf("after a restart: %q, %d typing", p, r.typing)
+	}
+	r.clock.advance(9*time.Second - 2*time.Millisecond)
+	if p := r.posts(); len(p) != 0 || r.typing != 1 {
 		t.Fatalf("while the long line is read: %q, %d typing", p, r.typing)
 	}
 	r.clock.advance(time.Millisecond)
-	if p := r.posts(); len(p) != 0 || r.typing != 1 {
-		t.Fatalf("typing the short line: %q, %d typing", p, r.typing)
+	if p := r.posts(); len(p) != 0 || r.typing != 2 {
+		t.Fatalf("typing renewed: %q, %d typing", p, r.typing)
 	}
-	r.clock.advance(2479 * time.Millisecond)
+	r.clock.advance(2*time.Second - time.Millisecond)
 	if p := r.posts(); len(p) != 0 {
 		t.Fatalf("the short line too soon %q", p)
 	}
@@ -376,26 +385,15 @@ func TestReadingPause(t *testing.T) {
 	if p := r.posts(); !slices.Equal(p, []string{"Hi, Bob."}) {
 		t.Fatalf("the short line %q", p)
 	}
-	// Short then long: the long line's 11.6 seconds, typing throughout,
-	// shown again 9 seconds in.
-	if r.typing != 2 {
-		t.Fatalf("%d typing as the long line starts", r.typing)
-	}
-	r.clock.advance(9*time.Second - time.Millisecond)
-	if p := r.posts(); len(p) != 0 || r.typing != 2 {
-		t.Fatalf("typing the long line: %q, %d typing", p, r.typing)
-	}
-	r.clock.advance(time.Millisecond)
-	if p := r.posts(); len(p) != 0 || r.typing != 3 {
-		t.Fatalf("typing renewed: %q, %d typing", p, r.typing)
-	}
-	r.clock.advance(2599 * time.Millisecond)
+	// Short then long: the short line's 1.8 seconds, the long line's
+	// length aside.
+	r.clock.advance(1800*time.Millisecond - time.Millisecond)
 	if p := r.posts(); len(p) != 0 {
 		t.Fatalf("the long line too soon %q", p)
 	}
 	r.clock.advance(time.Millisecond)
-	if p := r.posts(); !slices.Equal(p, []string{longer}) || r.typing != 3 {
-		t.Fatalf("the long line %q, %d typing", p, r.typing)
+	if p := r.posts(); !slices.Equal(p, []string{longer}) {
+		t.Fatalf("the long line %q", p)
 	}
 }
 
@@ -1197,7 +1195,7 @@ func TestRewind(t *testing.T) {
 	for _, o := range r.ops() {
 		q = o
 	}
-	if q.Text != "Day two, before: 1." || len(q.Buttons) != 2 || r.typing != 1 {
+	if q.Text != "Day two, before: 1." || len(q.Buttons) != 2 || r.typing != 2 { // in the delay's last 15 s, shown again after 9
 		t.Fatalf("day two %+v, %d typing", q, r.typing)
 	}
 	if got := r.press("p1.1", bobChat, bob); got != "" {
@@ -1943,21 +1941,58 @@ func TestLoadFiles(t *testing.T) {
 	}
 }
 
-// TestPause: a line waits the time to read it, at most maxPause, by
-// STORY_SPEED.
+// TestPause: a line is read in the default pace's 1.5s and 40ms a
+// character, at most 8s, by STORY_SPEED; a story's own pace counts each
+// character one, with no most unless it gives one.
 func TestPause(t *testing.T) {
 	s := &server{cfg: config{Speed: 1}}
 	for _, c := range []struct {
 		n    int
 		want time.Duration
-	}{{0, 2 * time.Second}, {20, 3200 * time.Millisecond}, {60, 5600 * time.Millisecond}, {500, 12 * time.Second}} {
-		if got := s.pause(strings.Repeat("a", c.n)); got != c.want {
+	}{{0, 1500 * time.Millisecond}, {20, 2300 * time.Millisecond}, {60, 3900 * time.Millisecond}, {500, 8 * time.Second}} {
+		if got := s.pause(story.DefaultTiming, strings.Repeat("a", c.n)); got != c.want {
 			t.Errorf("pause of %d characters: %v, want %v", c.n, got, c.want)
 		}
 	}
+	own := story.Timing{Read: time.Second, PerChar: 50 * time.Millisecond}
+	if got := s.pause(own, strings.Repeat("鲍", 400)); got != 21*time.Second {
+		t.Errorf("pause in the story's own pace: %v", got)
+	}
 	s.cfg.Speed = 0.5
-	if got := s.pause(strings.Repeat("a", 60)); got != 2800*time.Millisecond {
+	if got := s.pause(story.DefaultTiming, strings.Repeat("a", 60)); got != 1950*time.Millisecond {
 		t.Errorf("pause at speed 0.5: %v", got)
+	}
+}
+
+// TestLinePause: the wait before a line is the time to read the line
+// before it, whatever its own length, all of it "typing…"; with none
+// before it, or after the reader's own, the pace's First; after a delay,
+// none.
+func TestLinePause(t *testing.T) {
+	s := &server{cfg: config{Speed: 1}, stories: map[string]*story.Story{
+		"own": {Timing: &story.Timing{Read: time.Second, PerChar: 100 * time.Millisecond, First: 3 * time.Second}},
+	}}
+	short, long := "Hi.", strings.Repeat("a", 50)
+	for _, c := range []struct {
+		id, prev, line string
+		want           time.Duration
+	}{
+		{"", short, long, 1620 * time.Millisecond},
+		{"", long, short, 3500 * time.Millisecond},
+		{"", "", long, 1500 * time.Millisecond},
+		{"", playerMark + long, long, 1500 * time.Millisecond},
+		{"own", short, long, 1300 * time.Millisecond},
+		{"own", long, short, 6 * time.Second},
+		{"own", "", short, 3 * time.Second},
+		{"own", afterDelay, long, 0},
+	} {
+		wait, typing := s.linePause(c.id, false, c.prev, c.line)
+		if wait != c.want || typing != wait {
+			t.Errorf("%s: after %d characters, before %d: wait %v, typing %v, want %v", c.id, len(c.prev), len(c.line), wait, typing, c.want)
+		}
+	}
+	if wait, typing := s.linePause("", true, long, short); wait != fastLine || typing != fastLine {
+		t.Errorf("fast: %v, %v", wait, typing)
 	}
 }
 
@@ -1977,7 +2012,7 @@ func TestReadLength(t *testing.T) {
 		}
 	}
 	s := &server{cfg: config{Speed: 1}}
-	if got := s.pause("鲍勃"); got != 2360*time.Millisecond {
+	if got := s.pause(story.DefaultTiming, "鲍勃"); got != 1740*time.Millisecond {
 		t.Errorf("pause of two Chinese characters: %v", got)
 	}
 }
