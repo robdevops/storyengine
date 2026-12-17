@@ -28,7 +28,7 @@ Files are matched by name, in any folder:
 
 | File | Needed | Used for |
 | --- | --- | --- |
-| `engine.js` | yes | the story engine, run unmodified (its Normal-speed timing by the line on screen: see How it plays) |
+| `engine.js` | yes | the story engine, run unmodified, its timing too (see How it plays) |
 | `waypoints_XX.json` | yes, per language `XX` | the story |
 | `categories_XX.json` | yes, per language | the choices (button and reply text) |
 | `strings_XX.json` | no | interface lines: busy lines, ending text, rewind labels, menu labels, input prompts |
@@ -65,13 +65,12 @@ waits carry on across reloads.
 
 ## How it plays
 
-- Messages appear when the engine says they are available. At Normal
-  speed the player times them as the bot does, by the line on screen:
-  a line waits, at the engine's own rate (its `delayForNode` for a
-  line), for the line before it to be read, the wait for a line of no
-  characters after a choice or at the start, none after a delay; a
-  delay starts once the line before it is read. The other speeds, and
-  choices, keep the engine's own timing. Short gaps
+- Messages appear when the engine says they are available, as the
+  app's own engine times them, at every speed: its `delayForNode`
+  times each node by the node itself (a line by its own length, at
+  the engine's characters a second for the language), unmodified, so
+  a game plays as in its app (the bot has one pace of its own for
+  every story instead). Short gaps
   show a typing indicator; a scripted pause shows the strings file's
   "is busy" line and, for long waits, the time of the next message.
 - Choices are buttons from the choice's category; the reply bubble shows
@@ -249,20 +248,32 @@ tracks (in an `.apk` they are in `res/raw/`):
   code), the app's is used. The add-on's other passages still apply
   beside a package: those it replaces, `StoryEndings` (a passage named
   there ends the story, its links not taken) and `StoryCheckpoints`.
-- Speeds: Normal waits as written; a line comes once the line before it
-  is read, its own length aside: at `StorySettings`' `pace:` if it gives
-  one; else, for an app's Twee (speakers read from its code, see App
-  code), at a fixed app pace, 2 s + 33.3 ms a character of the line
-  before (three times that in Japanese), the first after a choice 2.5 s,
-  the pace of one form of app code. The other form's pace, 1 s + 33.3 ms
-  a character, first 1.5 s, is not read here, so such a game plays 1 s
-  slower a line than in its app or the bot, which reads each app's pace
-  from its code; else 1.5 s + 40 ms a character of the line before (a Chinese or
-  Japanese character three, a Korean syllable two), at most 8 s, the
-  first after a choice 1.5 s. A delay starts once the line before it is
-  read, and the line after it comes as it ends;
-  Fast waits a second per minute written (30 seconds at most); Instant
-  does not wait. A wait of 30 seconds or more shows the busy line
+- Speeds, for an app's Twee (its pace or speakers read from its code,
+  see App code): as the app. The app adds, after each line, a time
+  worked from that line's length (UTF-16 units) to the time it posts
+  the next at, of one of two forms its code tells apart (App code,
+  Pace): 1 s + 4 s per 120 characters, 1.5 s after a pick and none at
+  the start; or 2 s + 4 s per 120 characters, 2.5 s after a pick and
+  1 s at the start. The per-character part is three times that in
+  Japanese where the code tests for it. A delay starts when the app
+  has reached its time (its busy line posted then) and the line after
+  it comes as it ends; a choice's row comes 1 s + 1 s per whole 30
+  characters of the line before. In the second form `<<slow>>` and
+  `<<fast>>` make the time after their line three times or a third as
+  long. Fast is 1 s a line and 3 s a delay; the second form also has
+  Superfast, 0.1 s each. The story's `pace:` changes nothing here: the
+  app's own pace wins. The typing row shows for a line due within 15
+  s, as the app's spinner.
+- Speeds, for a Twee story with no app: Normal waits as the bot does,
+  so an author sees the same timing in both: a line comes once the
+  line before it is read, its own length aside, at `StorySettings`'
+  `pace:` if it gives one, else 2 s + 1/30 s (33.3 ms) a character of
+  the line before (a Chinese or Japanese character 100 ms, a Korean
+  syllable two characters' time), with no most, the first after a
+  choice 2 s; `<<slow>>` and `<<fast>>` scale it by 3 and 1/3. A delay
+  starts once the line before it is read, and the line after it comes
+  as it ends; Fast waits a second per minute written (30 seconds at
+  most); Instant does not wait. A wait of 30 seconds or more shows the busy line
   (`StoryBusy`, or `StoryBusyLong` for a wait written as an hour or more if
   there is one; else the strings file's "is busy" line, if it has one
   character's only); `StorySettings`' `busy: every delay` shows it at
@@ -381,6 +392,17 @@ of the code that holds it, and used only where it fits the story.
 - **Text alignment.** When a row's text layout is inflated and a
   `setGravity` constant follows before the next inflate or jump, story
   lines take that alignment (17: centred).
+- **Pace.** A method that takes a `String`'s length as a double and
+  divides by a constant 120 (a time per 120 characters). Its first
+  double constant of more than 1 and less than 10, other than the 4
+  s per 120 characters, is the wait after a pick it starts from: 1.5
+  s in the apps of the first form, 2.5 s in those of the second (see
+  Speeds, How it plays). A `"ja"` it loads makes the per-character part
+  three times as long in Japanese, a 0.1 s constant gives the app its
+  Superfast speed, and a `<<slow>>` it loads its `<<slow>>` and
+  `<<fast>>`. Where two methods give different paces none is kept; a
+  game whose speakers were read but not its pace plays at the second
+  form's.
 - **Sounds.** (Also for an `engine.js` game read with its look.) Only
   the `res/raw` sounds the code plays: each one whose id, `R.raw` field
   or name reaches the call that plays sounds (the settings' sound call,
@@ -1164,7 +1186,9 @@ a folder (the scenes name their files by path, which loose files lose).
   output when it holds, else its first; a node with several outputs
   takes one at random; a variable node sets, subtracts or adds; a wait
   node waits its own delay (seconds), a text line its delay (half
-  seconds) plus a little for each byte. The default nodes give the
+  seconds; 500 ms minimum). Either delay begins after the previous
+  text's typewriter run, 10 ms per UTF-8 byte (the player draws text
+  whole, with no typewriter effect or sound). The default nodes give the
   start, end and wait lines and the notifications' times. Checkpoints
   are the chapters. A question is its line, then its answers. Fast mode
   skips waits, and it and rewinding open once an ending is reached, as
