@@ -144,6 +144,15 @@ in a DM; other story commands get no answer there.
   for the packages you have, keeps them beside each package and works
   offline from then on; a fix file of your own wins
   ([details](docs/FORMAT.md#downloaded-fix-files)).
+- **Slim packages:** `storyengine slim PACKAGE` writes a copy of an
+  Android game package holding only what storyengine reads of it,
+  a few MB in place of tens: its story files, code and the pictures its
+  story shows, without its sounds and music. It is written only if
+  every story plays the same from it, and storyengine reads it as any
+  package. It is for storyengine's own engine: the
+  [web player](web/README.md) needs the full package for the app's
+  look, music, sounds and fonts
+  ([details](docs/FORMAT.md#slim-packages)).
 
 ## Supported formats
 
@@ -156,6 +165,10 @@ in a DM; other story commands get no answer there.
 | The `.nge` node-graph XML format | Supported | [The `.nge` format](docs/FORMAT.md#stories-in-the-nge-node-graph-xml-format) |
 | Unity builds made with [Fungus](https://github.com/snozbot/fungus) (Mono builds, whose code is .NET IL) | Supported, read from the build | [Unity builds with Fungus](docs/FORMAT.md#stories-in-unity-builds-with-fungus) |
 | [ink](https://www.inklestudios.com/ink/), compiled `.ink.json` | Pending | |
+
+Any of the Android packages above can be made slim with `storyengine
+slim` ([Slim packages](docs/FORMAT.md#slim-packages)); Unity builds
+not yet.
 
 Being looked at, not started: games built with XNA (`.xnb` content),
 parser games, and Unity games that keep their story in a node graph of

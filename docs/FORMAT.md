@@ -858,6 +858,70 @@ nothing, and the engine's log says why; nothing fetched is ever run.
 `storyengine check -v` gives a `downloads:` line for what was fetched,
 used from before or skipped, and why.
 
+#### Slim packages
+
+`storyengine slim PACKAGE [-o OUT]` writes a slim copy of an Android
+game package: a package of the same layout, the same APKs by the same
+names, holding only what storyengine reads of it, so that it takes a
+few MB in place of tens. It keeps:
+
+- the app's `AndroidManifest.xml` and `resources.arsc`, whole;
+- the story files in `assets/` the package is read from, as above,
+  and its string tables;
+- where the story's code is read (a Twee story, or a waypoints story
+  with an `engine.js`), all of its `classes*.dex` and its layouts
+  (`res/layout*`);
+- each picture the story may show: its speakers' pictures, each picture
+  the code may choose for a picture row, and each an `<<img>>` names;
+- for a story with a map, each file the map screen draws with, for
+  every way to give each of the screen's variables no value or one the
+  story's `<<set>>`s give it, up to 512 ways: its layout,
+  its pictures in the story's language and a phone's density and those
+  they name, and its fonts, in the APK each is in. Past 512 ways, each
+  value of one variable is tried with the first of the others', and
+  every resource the screen's code holds as a number is kept too, and
+  every drawable if the code looks pictures up by name. Without a map,
+  the split APKs after the main one are left out.
+
+Everything else is left out: sounds, music, videos, native libraries,
+signatures, other densities' and other unused pictures, fonts, and an
+APK within the APK. The files kept are the package's own bytes, and the
+same package always gives the same copy. Nothing in the copy points
+back to the full package: storyengine reads it as it reads any package,
+deriving everything from it as before.
+
+The copy is for storyengine's own engine. The
+[web player](../web/README.md) reads more of a package: its `res/`
+pictures and split APKs for the app's look, its music and sounds, its
+fonts, splash and launcher icon. Given a slim copy, it plays the story
+in its own plain look, without music, sounds or the app's icon; give it
+the full package for those.
+
+The copy is checked before it is written: each story read from it must
+be what the full package gives, as `storyengine check -v` reports it and
+in every field, with each picture it may show the same bytes, and its
+map drawn the same, as pixels, for the first values tried, with each
+file the map draws with for any of them, or kept for values not tried, the same bytes. If anything
+differs, nothing is written, and slim says which story differs.
+
+By default the copy is written to `slim/` beside the package, by the
+package's own name; `-o OUT` names its file, or, for a folder (an
+existing one, or a name ending in `/`), the folder to write it in by
+the package's name. A folder that isn't there is made. For a package
+in the stories folder itself, `-o` must be given, as a `slim/` folder
+there would be read as a game folder of its own. Its name must be a
+package's (`.apk`, `.zip`, `.xapk`, `.apks`, `.apkm`), and it is never
+written over the package. Keeping the package's name keeps its fix
+files' names: slim copies each fix file of the package
+(`PACKAGE.fix.XX.json`) beside the copy, named for the copy's name
+(`OUT.fix.XX.json`), so the same fixes apply to it; one already there
+with other fixes is left as it is. Put the copy in place of the full
+package, with its fix files: the two in one stories folder are the same
+app, and one is left out.
+
+A Unity build, for a desktop or for Android (`assets/bin/Data/`), is not
+supported yet: slim says so, and writes nothing.
+
 ## Add-on files
 
 To add to a story without changing its file, put a file beside it with

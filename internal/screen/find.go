@@ -262,3 +262,29 @@ func (c *Code) Until(cls string, ids []uint32) (consts []string, shown bool) {
 	}
 	return consts, shown
 }
+
+// resPackage is the top byte of an app's own resource ids.
+const resPackage = 0x7f
+
+// Resources is each resource id of the app's own that screen s's code
+// loads as a constant, in onCreate and onResume, once each, in order;
+// and whether it looks a resource up by its name (getIdentifier), so
+// that it may show one it names nowhere as a number.
+func (s *Screen) Resources() (ids []uint32, byName bool) {
+	for _, m := range []*method{s.create, s.resume} {
+		if m == nil {
+			continue
+		}
+		for _, o := range m.ops {
+			switch {
+			case o.op == 0x14 || o.op == 0x15:
+				if id := uint32(o.lit); id>>24 == resPackage && !slices.Contains(ids, id) {
+					ids = append(ids, id)
+				}
+			case name(o.call) == "getIdentifier":
+				byName = true
+			}
+		}
+	}
+	return ids, byName
+}

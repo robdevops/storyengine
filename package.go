@@ -78,6 +78,12 @@ func isGraphAsset(path string) bool {
 	return strings.HasSuffix(base, graphExt) && len(base) > len(graphExt) || base == sheetFile || base == graphConfig
 }
 
+// readsAsset reports whether readPackage reads the file at path in a
+// package's assets/: a story file at its top, or a node-graph story's.
+func readsAsset(path string) bool {
+	return path != "" && (!strings.Contains(path, "/") && isStoryAsset(path) || isGraphAsset(path))
+}
+
 // isDex reports whether a file at the top of an APK is its code,
 // classes.dex, classes2.dex….
 func isDex(name string) bool {
@@ -109,10 +115,16 @@ func packagesIn(dir string, entries []os.DirEntry) []string {
 // file in it with no passage line is left out without a note: packages
 // ship such files.
 func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]variant, []string) {
+	vs, notes, meta := packageStories(pkg, name, addOn)
+	return vs, append(notes, fixNotes(pkg, meta, vs)...) // a Unity build's fix file has nothing to correct in it
+}
+
+// packageStories is scanPackage without the package's fix files, and
+// the app's id and version (none for a Unity build).
+func packageStories(pkg, name string, addOn func(stem, id string) string) ([]variant, []string, appMeta) {
 	if st, err := os.Stat(pkg); err == nil && !st.IsDir() {
 		if data := unityZipData(pkg); data != "" { // a Unity build (unity.go)
-			vs := []variant{unityVariant(pkg+"!"+data, name, addOn)}
-			return vs, fixNotes(pkg, appMeta{}, vs) // a fix file has nothing to correct in it
+			return []variant{unityVariant(pkg+"!"+data, name, addOn)}, nil, appMeta{}
 		}
 	}
 	dir, byPath := pkg, map[string][]byte{} // an unpacked app's assets/ is read from disk
@@ -169,7 +181,7 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 	} else {
 		files, dexes, m, err := readPackage(pkg)
 		if err != nil {
-			return nil, []string{fmt.Sprintf("%s: %v", pkg, err)}
+			return nil, []string{fmt.Sprintf("%s: %v", pkg, err)}, appMeta{}
 		}
 		meta = m
 		dir = filepath.Join(pkg, "assets")
@@ -192,8 +204,7 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 	if len(vs) == 0 {
 		notes = append(notes, pkg+": no story files in its assets/")
 	}
-	notes = append(notes, fixNotes(pkg, meta, vs)...)
-	return vs, notes
+	return vs, notes, meta
 }
 
 // readPackage reads, by name, each story file directly in assets/ of the
@@ -218,7 +229,7 @@ func readPackage(path string) (map[string][]byte, [][]byte, appMeta, error) {
 	var total uint64
 	for _, f := range z.File {
 		name, ok := strings.CutPrefix(f.Name, "assets/")
-		if !ok || name == "" || (strings.Contains(name, "/") || !isStoryAsset(name)) && !isGraphAsset(name) {
+		if !ok || !readsAsset(name) {
 			continue
 		}
 		if total += f.UncompressedSize64; total > maxNested {

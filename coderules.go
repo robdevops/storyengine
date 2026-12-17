@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/robdevops/storyengine/internal/arsc"
 	"github.com/robdevops/storyengine/internal/dexvm"
 	"github.com/robdevops/storyengine/story"
 )
@@ -48,14 +49,7 @@ func codeRules(v variant, st *story.Story) (made []string, detail []string) {
 			continue
 		}
 		table := v.app.resources()
-		var files []string
-		if cp.err == nil && table != nil {
-			for _, id := range cp.prog.Consts() {
-				if f, ok := table.File(uint32(id)); ok && table.Type(uint32(id)) == "drawable" {
-					files = append(files, f)
-				}
-			}
-		}
+		files := cp.files(table)
 		switch {
 		case cp.err != nil:
 			detail = append(detail, fmt.Sprintf("derived picture rows: not made, as the code choosing the picture can't be run (%v); %d lines are shown as text", cp.err, n))
@@ -89,6 +83,21 @@ func codeRules(v variant, st *story.Story) (made []string, detail []string) {
 		break
 	}
 	return made, detail
+}
+
+// files is the pictures cp's code may choose, as table has them: each
+// picture whose resource id its code holds; none if it can't be run.
+func (cp codePicture) files(table *arsc.Table) []string {
+	var out []string
+	if cp.err != nil || table == nil {
+		return nil
+	}
+	for _, id := range cp.prog.Consts() {
+		if f, ok := table.File(uint32(id)); ok && table.Type(uint32(id)) == drawableType {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // host is vars as a run of the app's code sees them: each by its name

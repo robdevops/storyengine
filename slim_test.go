@@ -1,0 +1,355 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"io"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/robdevops/storyengine/story"
+)
+
+// slimOut is slim's output for args, and its exit code.
+func slimOut(args ...string) (string, int) {
+	var out bytes.Buffer
+	code := slimPackage(args, &out)
+	return out.String(), code
+}
+
+// zipFiles is the files of the zip b, by name.
+func zipFiles(t *testing.T, b []byte) map[string][]byte {
+	t.Helper()
+	z, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string][]byte{}
+	for _, f := range z.File {
+		r, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[f.Name], _ = io.ReadAll(r)
+		r.Close()
+	}
+	return out
+}
+
+// zipNamesOf is the names of the files in the zip at path, in order.
+func zipNamesOf(t *testing.T, path string) []string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return slices.Sorted(maps.Keys(zipFiles(t, b)))
+}
+
+// withJunk is the zip z with the files an app has that no story reads
+// added: sounds, a native library, its signature, a picture nothing
+// shows, a font and a watch's APK.
+func withJunk(t *testing.T, z string) string {
+	files := map[string]string{}
+	for name, b := range zipFiles(t, []byte(z)) {
+		files[name] = string(b)
+	}
+	maps.Copy(files, map[string]string{
+		"res/raw/tune.ogg":         "ogg",
+		"assets/music/theme.mp3":   "mp3",
+		"lib/arm64-v8a/libgame.so": "so",
+		"META-INF/CERT.SF":         "sig",
+		"res/drawable/unused.png":  "\x89PNG unused",
+		"assets/fonts/a.ttf":       "ttf",
+		"res/raw/wear.apk":         zipOf(t, map[string]string{"assets/watch": "watch"}),
+	})
+	return zipOf(t, files)
+}
+
+// junk are the files withJunk adds.
+var junk = []string{"res/raw/tune.ogg", "assets/music/theme.mp3", "lib/arm64-v8a/libgame.so", "META-INF/CERT.SF",
+	"res/drawable/unused.png", "assets/fonts/a.ttf", "res/raw/wear.apk"}
+
+// sameCheck fails t unless check -v gives the same for the package at
+// full and its slim copy at slim, each by its own path.
+func sameCheck(t *testing.T, full, slim string) {
+	t.Helper()
+	a, ca := checkOut("-v", full)
+	b, cb := checkOut("-v", slim)
+	if ca != cb || strings.ReplaceAll(a, full, "PKG") != strings.ReplaceAll(b, slim, "PKG") {
+		t.Errorf("check differs: %d %d\n%s\n---\n%s", ca, cb, a, b)
+	}
+}
+
+// TestSlimFaces: a waypoints game's slim copy keeps its manifest, story
+// and string files, code, layouts and the speakers' pictures, and none
+// of its sounds, libraries, other pictures or fonts; it is the same
+// app, as check -v reads it, and plays the same.
+func TestSlimFaces(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "faces")
+	writeFiles(t, dir, map[string]string{"g.apk": withJunk(t, facesApp(t))})
+	pkg := filepath.Join(dir, "g.apk")
+	out, code := slimOut(pkg)
+	if code != 0 || !strings.Contains(out, "plays the same: 1 stories") || !strings.Contains(out, "3 pictures") {
+		t.Fatalf("slim: %d\n%s", code, out)
+	}
+	slim := filepath.Join(dir, slimFolder, "g.apk")
+	names := zipNamesOf(t, slim)
+	want := []string{"assets/categories_en.json", "assets/engine.js", "assets/strings_en.json", "assets/styles.json", "assets/waypoints_en.json",
+		"classes.dex", "res/drawable/ab_talking.png", "res/drawable/bo.png", "res/drawable/robot.png", "resources.arsc"}
+	if !slices.Equal(names, want) {
+		t.Errorf("kept %q", names)
+	}
+	sameCheck(t, pkg, slim)
+	st := readOnly(t, filepath.Join(dir, slimFolder))
+	if st.Voices == nil || len(st.Voices.Speakers) != 3 {
+		t.Fatalf("slim voices %+v", st.Voices)
+	}
+	for _, id := range []string{"bob", "robot"} {
+		if b, err := st.Voices.Open(st.Voices.Speakers[id].Picture); err != nil || string(b) != facePNG {
+			t.Errorf("%s's picture: %q %v", id, b, err)
+		}
+	}
+}
+
+// TestSlimPictureRows: a Twee game's slim copy of a zip of split APKs is
+// a zip of its base.apk alone, with its code and each picture its code
+// may choose for a line; it plays the same.
+func TestSlimPictureRows(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "light")
+	writeFiles(t, dir, map[string]string{"game.zip": lightPackage(t)})
+	pkg := filepath.Join(dir, "game.zip")
+	slim := filepath.Join(t.TempDir(), "light.apks")
+	if out, code := slimOut(pkg, "-o", slim); code != 0 {
+		t.Fatalf("slim: %d\n%s", code, out)
+	}
+	if names := zipNamesOf(t, slim); !slices.Equal(names, []string{"base.apk"}) {
+		t.Fatalf("slim zip %q", names)
+	}
+	b, _ := os.ReadFile(slim)
+	base := zipFiles(t, zipFiles(t, b)["base.apk"])
+	if names := slices.Sorted(maps.Keys(base)); !slices.Equal(names, []string{"assets/StoryData_en.txt", "classes.dex", "res/drawable/a.png", "res/drawable/b.png", "resources.arsc"}) {
+		t.Errorf("base.apk %q", names)
+	}
+	sameCheck(t, pkg, slim)
+}
+
+// TestSlimMap: a game with a map keeps the files its map screen draws
+// with in the story's language, its layout and markers, but not
+// another language's picture nor one the map never shows; its map is
+// drawn the same.
+func TestSlimMap(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "garden")
+	writeFiles(t, dir, map[string]string{"garden.apk": withJunk(t, planPackage(t, planApp{}))})
+	pkg := filepath.Join(dir, "garden.apk")
+	out, code := slimOut(pkg)
+	if code != 0 || !strings.Contains(out, "1 maps") {
+		t.Fatalf("slim: %d\n%s", code, out)
+	}
+	slim := filepath.Join(dir, slimFolder, "garden.apk")
+	names := zipNamesOf(t, slim)
+	for _, f := range []string{"res/drawable/plan.png", "res/drawable/alice_garden.png", "res/drawable/alice_pond.png", "res/drawable/bob_pond.png", "res/layout/plan.xml", "AndroidManifest.xml"} {
+		if !slices.Contains(names, f) {
+			t.Errorf("%s left out: %q", f, names)
+		}
+	}
+	for _, f := range append([]string{"res/drawable-de/alice_pond.png"}, junk...) {
+		if slices.Contains(names, f) {
+			t.Errorf("%s kept", f)
+		}
+	}
+	full := readOnly(t, dir)
+	st := readOnly(t, filepath.Join(dir, slimFolder))
+	fm, sm := full.Map.(*storyMap), st.Map.(*storyMap)
+	if fm == nil || sm == nil {
+		t.Fatal("no map")
+	}
+	vars := map[string]any{"alice": "pond", "bob": "pond"}
+	a, _, err := fm.render(vars)
+	b, _, err2 := sm.render(vars)
+	if err != nil || err2 != nil || !bytes.Equal(a, b) {
+		t.Errorf("map drawn differently: %v %v", err, err2)
+	}
+}
+
+// TestSlimMapBoth: a map marker the screen's code chooses by two
+// variables together, only for Alice at the pond once Bob is away, is
+// kept: each way to set both is tried, so its map is drawn the same for
+// those values. With too many ways to try, the copy keeps every drawable
+// the code may look up by name.
+func TestSlimMapBoth(t *testing.T) {
+	const both = "res/drawable/both.png"
+	vars := map[string]any{"alice": "pond", "bob": "nowhere"}
+	for _, g := range []planApp{{both: true}, {both: true, bobAway: maxProbes}} {
+		dir := filepath.Join(t.TempDir(), "garden")
+		writeFiles(t, dir, map[string]string{"garden.apk": planPackage(t, g)})
+		into := filepath.Join(t.TempDir(), "not", "there") + string(filepath.Separator)
+		out, code := slimOut(filepath.Join(dir, "garden.apk"), "-o", into)
+		if code != 0 || !strings.Contains(out, "1 maps") {
+			t.Fatalf("%d away: slim: %d\n%s", g.bobAway, code, out)
+		}
+		if names := zipNamesOf(t, filepath.Join(into, "garden.apk")); !slices.Contains(names, both) {
+			t.Errorf("%d away: %s left out: %q", g.bobAway, both, names)
+		}
+		fm := readOnly(t, dir).Map.(*storyMap)
+		sm := readOnly(t, into).Map.(*storyMap)
+		if probes, all := mapProbes(fm, readOnly(t, dir)); all != (g.bobAway == 0) || len(probes) == 0 {
+			t.Errorf("%d away: %d probes, all %t", g.bobAway, len(probes), all)
+		}
+		a, _, err := fm.render(vars)
+		b, _, err2 := sm.render(vars)
+		if err != nil || err2 != nil || !bytes.Equal(a, b) {
+			t.Errorf("%d away: map drawn differently: %v %v", g.bobAway, err, err2)
+		}
+	}
+	_, m := planMap(t, planApp{both: true})
+	if avail, places := m.look(vars, story.Visits{"Start": 1}); !avail || !slices.Contains(places, "bob=nowhere") {
+		t.Errorf("the marker of both not shown: %v %q", avail, places)
+	}
+}
+
+// TestSlimStoriesFolder: a package in the stories folder itself needs
+// -o, as slim/ there would be a game folder.
+func TestSlimStoriesFolder(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "stories")
+	writeFiles(t, root, map[string]string{"g.apk": facesApp(t)})
+	t.Setenv("STORY_DIR", "")
+	if out, code := slimOut(filepath.Join(root, "g.apk")); code != 1 || !strings.Contains(out, "name where to write the copy with -o OUT") {
+		t.Errorf("%d\n%s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(root, slimFolder)); err == nil {
+		t.Error("a slim folder was made")
+	}
+	into := filepath.Join(t.TempDir(), "elsewhere", "g.apk")
+	if out, code := slimOut(filepath.Join(root, "g.apk"), "-o", into); code != 0 {
+		t.Errorf("-o: %d\n%s", code, out)
+	}
+}
+
+// TestSlimGraph: a node-graph game's slim copy keeps its story files;
+// its code, unread for such a game, is dropped.
+func TestSlimGraph(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "graph")
+	writeFiles(t, dir, map[string]string{"g.apk": withJunk(t, apkOf(t, graphAssets(true)))})
+	pkg := filepath.Join(dir, "g.apk")
+	into := t.TempDir()
+	if out, code := slimOut(pkg, "-o", into+string(filepath.Separator)); code != 0 {
+		t.Fatalf("slim: %d\n%s", code, out)
+	}
+	slim := filepath.Join(into, "g.apk")
+	names := zipNamesOf(t, slim)
+	want := []string{"assets/x/game.cfg", "assets/x/plot/de/story.nge", "assets/x/plot/fr/story.nge", "assets/x/plot/jp/story.nge",
+		"assets/x/plot/sample.nge", "assets/x/plot/story.nge", "assets/x/words/Localization.xml", "assets/x/words/de/Localization.xml", "assets/x/words/jp/Localization.xml"}
+	if !slices.Equal(names, want) {
+		t.Errorf("kept %q", names)
+	}
+	sameCheck(t, pkg, slim)
+}
+
+// TestSlimSame: the same package always gives the same bytes; a copy
+// that doesn't play the same is not written, and leaves nothing behind.
+func TestSlimSame(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "faces")
+	writeFiles(t, dir, map[string]string{"g.apk": withJunk(t, facesApp(t))})
+	pkg := filepath.Join(dir, "g.apk")
+	one, two := t.TempDir(), t.TempDir()
+	for _, o := range []string{one, two} {
+		if out, code := slimOut(pkg, "-o", o); code != 0 {
+			t.Fatalf("slim: %d\n%s", code, out)
+		}
+	}
+	a, _ := os.ReadFile(filepath.Join(one, "g.apk"))
+	b, _ := os.ReadFile(filepath.Join(two, "g.apk"))
+	if len(a) == 0 || !bytes.Equal(a, b) {
+		t.Errorf("two slim copies differ: %d and %d bytes", len(a), len(b))
+	}
+
+	// Bob's picture spoilt in the copy written: not written.
+	slimWritten = func(path string) {
+		b, _ := os.ReadFile(path)
+		files := map[string]string{}
+		for name, data := range zipFiles(t, b) {
+			files[name] = string(data)
+		}
+		files["res/drawable/bo.png"] = "\x89PNG another"
+		os.WriteFile(path, []byte(zipOf(t, files)), 0o600)
+	}
+	defer func() { slimWritten = nil }()
+	three := t.TempDir()
+	out, code := slimOut(pkg, "-o", three)
+	if code != 1 || !strings.Contains(out, "not written, as the slim copy would not play the same: 3 pictures of the story g_en") {
+		t.Errorf("spoilt: %d\n%s", code, out)
+	}
+	if entries, _ := os.ReadDir(three); len(entries) != 0 {
+		t.Errorf("left behind: %v", entries)
+	}
+}
+
+// TestSlimFixFile: a package's fix files are copied beside its slim
+// copy, by its name, in a folder made for it, and apply to it as to the
+// package.
+func TestSlimFixFile(t *testing.T) {
+	dir, pkg := fixGame(t, t.TempDir())
+	writeFix(t, pkg, `[{"id": "W:Start#0", "en": "`+fp("Hello, Bob.")+`", "text": "Hallo again, Bob."}]`)
+	other := filepath.Join(t.TempDir(), "alice") // not there: made
+	out, code := slimOut(pkg, "-o", filepath.Join(other, "copy.apk"))
+	if code != 0 || !strings.Contains(out, "1 fix files copied beside it") {
+		t.Fatalf("slim: %d\n%s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(other, "copy.apk.fix.cn.json")); err != nil {
+		t.Fatal(err)
+	}
+	full, _ := checkOut("-v", dir)
+	slim, _ := checkOut("-v", other)
+	line := ": fixes cn: 1 applied, 0 skipped"
+	if !strings.Contains(full, line) || !strings.Contains(slim, line) {
+		t.Errorf("fixes:\n%s\n---\n%s", full, slim)
+	}
+	// Once more: the fix file there is the same, so left as it is.
+	if out, code = slimOut(pkg, "-o", filepath.Join(other, "copy.apk")); code != 0 || strings.Contains(out, "fix files copied") {
+		t.Errorf("again: %d\n%s", code, out)
+	}
+}
+
+// TestSlimRefused: slim needs one package and at most one -o; it writes
+// no copy over the package itself, nor by a name storyengine wouldn't
+// read, of a package with no story, or of a Unity build.
+func TestSlimRefused(t *testing.T) {
+	root := t.TempDir()
+	writeFiles(t, root, map[string]string{
+		"g.apk":       facesApp(t),
+		"none.zip":    zipOf(t, map[string]string{"assets/readme.md": "Alice"}),
+		"garden.zip":  string(zipTree(t, "Garden", gardenFiles(), false)),
+		"android.zip": zipOf(t, map[string]string{"base.apk": zipOf(t, map[string]string{"assets/bin/Data/data.unity3d": "data", "classes.dex": "dex"})}),
+	})
+	pkg := filepath.Join(root, "g.apk")
+	for _, args := range [][]string{nil, {pkg, pkg}, {pkg, "-x"}, {"-o", root}, {pkg, "-o"}, {pkg, "-o", "a.apk", "-o", "b.apk"}} {
+		if out, code := slimOut(args...); code != 2 || !strings.HasPrefix(out, "usage: storyengine slim") {
+			t.Errorf("%q: %d\n%s", args, code, out)
+		}
+	}
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{pkg, "-o", pkg}, "not written, as it is the package itself"},
+		{[]string{pkg, "-o", root}, "not written, as it is the package itself"},
+		{[]string{pkg, "-o", filepath.Join(root, "g.txt")}, "not a package's name"},
+		{[]string{root}, "not a game package file"},
+		{[]string{filepath.Join(root, "none.zip")}, "nothing to slim, as storyengine reads no story in it"},
+		{[]string{filepath.Join(root, "garden.zip")}, "slim is not supported yet for this kind of package: a Unity build\n"},
+		{[]string{filepath.Join(root, "android.zip")}, "slim is not supported yet for this kind of package: a Unity build for Android\n"},
+	} {
+		if out, code := slimOut(c.args...); code != 1 || !strings.Contains(out, c.want) {
+			t.Errorf("%q: %d\n%s", c.args, code, out)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, slimFolder)); err == nil {
+		t.Error("a slim folder was made")
+	}
+}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -30,6 +31,8 @@ const (
 	gpAliceG  = 0x7f020002 // Alice in the garden
 	gpAliceP  = 0x7f020003 // at the pond
 	gpBobP    = 0x7f020004 // Bob at the pond
+	gvBoth    = 0x7f0a0004
+	gpBoth    = 0x7f020005 // Alice at the pond once Bob is away
 )
 
 // planApp is the shape of the invented garden app's code: how its
@@ -41,6 +44,8 @@ type planApp struct {
 	gone     bool   // the button is gone in the layout
 	noReads  bool   // the plan's code reads no variable
 	language string // the story's language, "en" unless set
+	both     bool   // a marker chosen by both variables together
+	bobAway  int    // how many more places the story sends Bob to
 }
 
 // planDex is the app's code: the story's screen has a button whose
@@ -105,6 +110,16 @@ func planDex(g planApp) []byte {
 			dextest.Invoke(res, 6), dextest.MoveResult(2), dextest.ConstString(3, f.Str("drawable")), dextest.ConstString(4, f.Str("garden")),
 			[]uint16{0x6e | 4<<12, ident, 2 | 1<<4 | 3<<8 | 4<<12}, dextest.MoveResultValue(1),
 			dextest.Const(2, who.view), dextest.Invoke(pfind, 6, 2), dextest.MoveResult(2), dextest.Invoke(setImg, 2, 1))
+	}
+	if g.both { // "plan_both_" + alice + "_at_" + bob
+		resume = dextest.Join(resume, dextest.ConstString(0, f.Str("$alice")), dextest.InvokeStatic(get, 0), dextest.MoveResult(0),
+			dextest.ConstString(5, f.Str("$bob")), dextest.InvokeStatic(get, 5), dextest.MoveResult(5),
+			dextest.Op2(0x22, 1, f.Type("Ljava/lang/StringBuilder;")), dextest.ConstString(2, f.Str("plan_both_")),
+			dextest.Invoke(sbInit, 1, 2), dextest.Invoke(app, 1, 0), dextest.ConstString(2, f.Str("_at_")), dextest.Invoke(app, 1, 2),
+			dextest.Invoke(app, 1, 5), dextest.Invoke(toStr, 1), dextest.MoveResult(1),
+			dextest.Invoke(res, 6), dextest.MoveResult(2), dextest.ConstString(3, f.Str("drawable")), dextest.ConstString(4, f.Str("garden")),
+			[]uint16{0x6e | 4<<12, ident, 2 | 1<<4 | 3<<8 | 4<<12}, dextest.MoveResultValue(1),
+			dextest.Const(2, gvBoth), dextest.Invoke(pfind, 6, 2), dextest.MoveResult(2), dextest.Invoke(setImg, 2, 1))
 	}
 	f.CodeOf(f.Method(plan, "onResume"), 7, 1, dextest.Join(resume, dextest.ReturnVoid())...)
 	ccontent := f.MethodSig(credits, "setContentView", "V", "I")
@@ -180,24 +195,48 @@ func planPackage(t *testing.T, g planApp) string {
 			full(gvAlice, axmltest.Attr{Res: 0x0101011d, Type: 0x10, Data: 1}),
 			full(gvBob, axmltest.Attr{Res: 0x0101011d, Type: 0x10, Data: 1}),
 		}})),
-		"res/drawable/plan.png":          pngFill(41, 82, image.Rect(0, 0, 41, 82), color.NRGBA{0, 128, 0, 255}),
-		"res/drawable/alice_garden.png":  pngFill(41, 82, image.Rect(0, 0, 10, 10), color.NRGBA{255, 0, 0, 255}),
-		"res/drawable/alice_pond.png":    pngFill(41, 82, image.Rect(30, 70, 41, 82), color.NRGBA{255, 0, 0, 255}),
-		"res/drawable-de/alice_pond.png": pngFill(41, 82, image.Rect(30, 70, 41, 82), color.NRGBA{255, 255, 0, 255}),
-		"res/drawable/bob_pond.png":      pngFill(41, 82, image.Rect(0, 70, 10, 82), color.NRGBA{0, 0, 255, 255}),
-		"resources.arsc": string(arsctest.Table(
-			arsctest.Entry{ID: gpPlan, Type: "drawable", Path: "res/drawable/plan.png", Name: "plan"},
-			arsctest.Entry{ID: gpAliceG, Type: "drawable", Path: "res/drawable/alice_garden.png", Name: "plan_alice_garden"},
-			arsctest.Entry{ID: gpAliceP, Type: "drawable", Path: "res/drawable/alice_pond.png", Name: "plan_alice_pond"},
-			arsctest.Entry{ID: gpAliceP, Type: "drawable", Path: "res/drawable-de/alice_pond.png", Name: "plan_alice_pond", Lang: "de"},
-			arsctest.Entry{ID: gpBobP, Type: "drawable", Path: "res/drawable/bob_pond.png", Name: "plan_bob_pond"},
-			arsctest.Entry{ID: glPlan, Type: "layout", Path: "res/layout/plan.xml", Name: "plan"},
-			arsctest.Entry{ID: glStory, Type: "layout", Path: "res/layout/story.xml", Name: "story"},
-			arsctest.Entry{ID: glCredits, Type: "layout", Path: "res/layout/credits.xml", Name: "credits"},
-		)),
+		"res/drawable/plan.png":             pngFill(41, 82, image.Rect(0, 0, 41, 82), color.NRGBA{0, 128, 0, 255}),
+		"res/drawable/alice_garden.png":     pngFill(41, 82, image.Rect(0, 0, 10, 10), color.NRGBA{255, 0, 0, 255}),
+		"res/drawable/alice_pond.png":       pngFill(41, 82, image.Rect(30, 70, 41, 82), color.NRGBA{255, 0, 0, 255}),
+		"res/drawable-de/alice_pond.png":    pngFill(41, 82, image.Rect(30, 70, 41, 82), color.NRGBA{255, 255, 0, 255}),
+		"res/drawable/bob_pond.png":         pngFill(41, 82, image.Rect(0, 70, 10, 82), color.NRGBA{0, 0, 255, 255}),
+		"resources.arsc":                    string(arsctest.Table(planEntries()...)),
 		"assets/StoryData_" + lang + ".txt": planStoryFile,
 	}
+	if g.both {
+		files["res/layout/plan.xml"] = string(axmltest.Tree(axmltest.Element{Name: "FrameLayout", Attrs: match, Kids: []axmltest.Element{
+			full(gvBase, axmltest.Attr{Res: 0x01010119, Type: 0x01, Data: gpPlan}, axmltest.Attr{Res: 0x0101011d, Type: 0x10, Data: 1}),
+			full(gvAlice, axmltest.Attr{Res: 0x0101011d, Type: 0x10, Data: 1}),
+			full(gvBob, axmltest.Attr{Res: 0x0101011d, Type: 0x10, Data: 1}),
+			full(gvBoth, axmltest.Attr{Res: 0x0101011d, Type: 0x10, Data: 1}),
+		}}))
+		files["res/drawable/both.png"] = pngFill(41, 82, image.Rect(15, 30, 26, 50), color.NRGBA{255, 0, 255, 255})
+		files["resources.arsc"] = string(arsctest.Table(append(planEntries(),
+			arsctest.Entry{ID: gpBoth, Type: "drawable", Path: "res/drawable/both.png", Name: "plan_both_pond_at_nowhere"})...))
+	}
+	if g.bobAway > 0 {
+		var b strings.Builder
+		b.WriteString(planStoryFile + "\n:: Wander\n")
+		for i := range g.bobAway {
+			fmt.Fprintf(&b, "<<set $bob to \"away%d\">>", i)
+		}
+		files["assets/StoryData_"+lang+".txt"] = b.String() + "\nOn.\n"
+	}
 	return zipOf(t, files)
+}
+
+// planEntries are the garden app's resources.
+func planEntries() []arsctest.Entry {
+	return []arsctest.Entry{
+		{ID: gpPlan, Type: "drawable", Path: "res/drawable/plan.png", Name: "plan"},
+		{ID: gpAliceG, Type: "drawable", Path: "res/drawable/alice_garden.png", Name: "plan_alice_garden"},
+		{ID: gpAliceP, Type: "drawable", Path: "res/drawable/alice_pond.png", Name: "plan_alice_pond"},
+		{ID: gpAliceP, Type: "drawable", Path: "res/drawable-de/alice_pond.png", Name: "plan_alice_pond", Lang: "de"},
+		{ID: gpBobP, Type: "drawable", Path: "res/drawable/bob_pond.png", Name: "plan_bob_pond"},
+		{ID: glPlan, Type: "layout", Path: "res/layout/plan.xml", Name: "plan"},
+		{ID: glStory, Type: "layout", Path: "res/layout/story.xml", Name: "story"},
+		{ID: glCredits, Type: "layout", Path: "res/layout/credits.xml", Name: "credits"},
+	}
 }
 
 func cmpOr(a, b string) string {

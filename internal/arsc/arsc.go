@@ -7,6 +7,7 @@ package arsc
 import (
 	"encoding/binary"
 	"errors"
+	"slices"
 	"strings"
 	"unicode/utf16"
 )
@@ -346,6 +347,17 @@ func (t *Table) Keys(typ string) []string {
 			out = append(out, key)
 		}
 	}
+	return out
+}
+
+// IDs is the id of each resource the table has a value of, as Pick takes
+// them, in order.
+func (t *Table) IDs() []uint32 {
+	out := make([]uint32, 0, len(t.vals))
+	for id := range t.vals {
+		out = append(out, id)
+	}
+	slices.Sort(out)
 	return out
 }
 
