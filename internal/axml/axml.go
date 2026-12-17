@@ -8,6 +8,7 @@ package axml
 import (
 	"encoding/binary"
 	"errors"
+	"strconv"
 	"unicode/utf16"
 	"unicode/utf8"
 )
@@ -407,3 +408,28 @@ func Activities(b []byte) ([]string, string, error) {
 
 // attrName is android:name.
 const attrName = 0x01010003
+
+// The manifest's version attributes: android:versionCode, a whole
+// number, and android:versionName, the version people see.
+const (
+	attrVersionCode = 0x0101021b
+	attrVersionName = 0x0101021c
+)
+
+// Version is the app's version in the binary manifest b, as its
+// <manifest> element gives it: its versionName, "" if it has none or
+// names a resource for it, and its versionCode, in decimal, "" if it
+// has none.
+func Version(b []byte) (name, code string, err error) {
+	root, err := Tree(b)
+	if err != nil {
+		return "", "", err
+	}
+	if a, ok := root.Attr(attrVersionName); ok && a.Type == TypeString {
+		name = a.Str
+	}
+	if a, ok := root.Attr(attrVersionCode); ok && (a.Type == TypeIntDec || a.Type == TypeIntHex) {
+		code = strconv.FormatUint(uint64(a.Data), 10)
+	}
+	return name, code, nil
+}

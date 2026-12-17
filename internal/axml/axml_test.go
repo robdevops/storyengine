@@ -147,3 +147,22 @@ func FuzzTree(f *testing.F) {
 		axml.Activities(b)
 	})
 }
+
+// TestVersion: a manifest's versionName and versionCode are read; a
+// versionName that names a resource, or none, gives "".
+func TestVersion(t *testing.T) {
+	manifest := func(attrs ...axmltest.Attr) []byte {
+		return axmltest.Tree(axmltest.Element{Name: "manifest", Attrs: append([]axmltest.Attr{{Name: "package", Type: axml.TypeString, Str: "org.example.alice"}}, attrs...)})
+	}
+	name, code, err := axml.Version(manifest(axmltest.Attr{Res: 0x0101021b, Type: axml.TypeIntDec, Data: 12}, axmltest.Attr{Res: 0x0101021c, Type: axml.TypeString, Str: "2.1"}))
+	if err != nil || name != "2.1" || code != "12" {
+		t.Errorf("both: %q %q %v", name, code, err)
+	}
+	name, code, err = axml.Version(manifest(axmltest.Attr{Res: 0x0101021c, Type: axml.TypeReference, Data: 0x7f0e0001}))
+	if err != nil || name != "" || code != "" {
+		t.Errorf("a resource: %q %q %v", name, code, err)
+	}
+	if _, _, err := axml.Version([]byte("<manifest/>")); err == nil {
+		t.Error("text XML read")
+	}
+}
