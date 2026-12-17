@@ -20,7 +20,7 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
 /story fast          fast mode, once you've reached an ending (/story normal ends it)
 /story map           show the story's map, once it opens (stories whose app has one)
 /story stop          stop the story (or /story cancel)
-/pick 2              choose option 2
+/pick b              choose option b
 ```
 
 In a group, only `/story` (or `/story list`) and starting a story work:
@@ -55,9 +55,9 @@ in a DM; other story commands get no answer there.
 - **Choices:** on Telegram, Discord and Slack, the choices are buttons
   on the message that asks the question; after a tap, they stay, the
   choice made marked ✓. On Signal, that message lists the choices,
-  numbered and in italics, as your possible replies: reply with a
-  number, or in your own words. `/pick` and the
-  number works everywhere too.
+  lettered and in italics, as your possible replies: reply with a
+  letter, or in your own words. `/pick` and the
+  letter works everywhere too.
 - **Typed answers:** you can also just type your answer. "2" or a
   choice's words pick it at once; anything else, the bot's model reads
   and picks the choice you meant. Your own message stands for what you
@@ -253,7 +253,7 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
    an older one, a group's `/story` is told to send `/story` in a DM. `watch` lets typed answers reach the
    story: while a story is on, the DM's messages go to it instead of the
    model. `model` lets the bot's model read answers that aren't a
-   choice's number or words; without it, those get a pointer to the
+   choice's letter or words; without it, those get a pointer to the
    question. `rate` is how many posts a minute signalbot lets it make in
    a chat, and how many at once: a post over it is dropped, so the engine
    keeps its own count and waits for room instead of posting into the

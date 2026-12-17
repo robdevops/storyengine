@@ -196,24 +196,24 @@ func TestMapPosts(t *testing.T) {
 		t.Errorf("/story map in a story with none: %q", got)
 	}
 	r.story("garden", aliceDM, alice, false)
-	if got := r.mapStep(""); !slices.Equal(got, []string{"Alice wakes up.\n\n1. _Walk out_"}) {
+	if got := r.mapStep(""); !slices.Equal(got, []string{"Alice wakes up.\n\na. _Walk out_"}) {
 		t.Fatalf("start %q", got)
 	}
 	if got := r.mapAnswer(); got != "The map isn't available yet." {
 		t.Errorf("/story map before it opens: %q", got)
 	}
-	if got := r.mapStep("1"); !slices.Equal(got, []string{"Alice is in the garden.", "Bob waves.\n\n1. _Open the gate_"}) {
+	if got := r.mapStep("1"); !slices.Equal(got, []string{"Alice is in the garden.", "Bob waves.\n\na. _Open the gate_"}) {
 		t.Fatalf("the garden %q", got)
 	}
 	steps := []struct {
 		pick string
 		want []string
 	}{
-		{"1", []string{"Alice opens the gate.", unlocked, "🗺 alice=gate,bob=path", "Which way?\n\n1. _Shed_\n2. _Pond_"}},
-		{"1", []string{"🗺 alice=shed,bob=shed", "They meet at the shed.\n\n1. _Pond_\n2. _Bob goes on_"}},
-		{"1", []string{"🗺 alice=pond,bob=shed", "Alice sits by the pond.\n\n1. _Shed_\n2. _Home_"}},
-		{"1", []string{"They meet at the shed.\n\n1. _Pond_\n2. _Bob goes on_"}}, // both at places posted
-		{"2", []string{"🗺 alice=shed,bob=pond", "Bob walks to the pond.\n\n1. _Home_"}},
+		{"1", []string{"Alice opens the gate.", unlocked, "🗺 alice=gate,bob=path", "Which way?\n\na. _Shed_\nb. _Pond_"}},
+		{"1", []string{"🗺 alice=shed,bob=shed", "They meet at the shed.\n\na. _Pond_\nb. _Bob goes on_"}},
+		{"1", []string{"🗺 alice=pond,bob=shed", "Alice sits by the pond.\n\na. _Shed_\nb. _Home_"}},
+		{"1", []string{"They meet at the shed.\n\na. _Pond_\nb. _Bob goes on_"}}, // both at places posted
+		{"2", []string{"🗺 alice=shed,bob=pond", "Bob walks to the pond.\n\na. _Home_"}},
 	}
 	for i, s := range steps {
 		if got := r.mapStep(s.pick); !slices.Equal(got, s.want) {
@@ -260,7 +260,7 @@ func TestMapRewind(t *testing.T) {
 		t.Fatalf("the first play %q", got)
 	}
 	// Back to the gate: the unlock line and the map again.
-	gate := []string{"Alice opens the gate.", unlocked, "🗺 alice=gate,bob=path", "Which way?\n\n1. _Shed_\n2. _Pond_"}
+	gate := []string{"Alice opens the gate.", unlocked, "🗺 alice=gate,bob=path", "Which way?\n\na. _Shed_\nb. _Pond_"}
 	if got := words(r.story("rewind through the gate", aliceDM, alice, false)); got != "⏪ Through the Gate" {
 		t.Fatalf("rewind %q", got)
 	}
@@ -348,7 +348,7 @@ func TestMapOpenRewind(t *testing.T) {
 	if got := words(r.story("rewind through the gate", aliceDM, alice, false)); got != "⏪ Through the Gate" {
 		t.Fatalf("rewind %q", got)
 	}
-	if got := r.mapStep(""); !slices.Equal(got, []string{"Alice opens the gate.", "🗺 alice=gate,bob=path", "Which way?\n\n1. _Shed_\n2. _Pond_"}) {
+	if got := r.mapStep(""); !slices.Equal(got, []string{"Alice opens the gate.", "🗺 alice=gate,bob=path", "Which way?\n\na. _Shed_\nb. _Pond_"}) {
 		t.Errorf("the gate again %q", got)
 	}
 	if got := words(r.story("rewind start of story", aliceDM, alice, false)); got != "🔄 Garden Map" {
@@ -394,14 +394,14 @@ func TestMapDrawing(t *testing.T) {
 		t.Fatalf("posts before the map is drawn: %q", got)
 	}
 	close(f.gate)
-	if got := r.mapStep(""); !slices.Equal(got, []string{"🗺 alice=home", "Alice wakes up.\n\n1. _Walk out_"}) {
+	if got := r.mapStep(""); !slices.Equal(got, []string{"🗺 alice=home", "Alice wakes up.\n\na. _Walk out_"}) {
 		t.Fatalf("a slow map %q", got)
 	}
 	// Too long: the story goes on without it.
 	f.gate = make(chan struct{})
 	r.pick("1", aliceDM, alice)
 	r.clock.advance(time.Minute)
-	if got := r.posts(); !slices.Equal(got, []string{"Alice is in the garden.", "Bob waves.\n\n1. _Open the gate_"}) {
+	if got := r.posts(); !slices.Equal(got, []string{"Alice is in the garden.", "Bob waves.\n\na. _Open the gate_"}) {
 		t.Errorf("a map that takes too long %q", got)
 	}
 	close(f.gate)
@@ -411,7 +411,7 @@ func TestMapDrawing(t *testing.T) {
 	}
 	// Failing.
 	f.gate, f.fail = nil, true
-	if got := r.mapStep("1"); !slices.Equal(got, []string{"Alice opens the gate.", "Which way?\n\n1. _Shed_\n2. _Pond_"}) {
+	if got := r.mapStep("1"); !slices.Equal(got, []string{"Alice opens the gate.", "Which way?\n\na. _Shed_\nb. _Pond_"}) {
 		t.Errorf("a map that can't be drawn %q", got)
 	}
 	if got := r.mapAnswer(); got != "The map can't be drawn right now." {
@@ -427,7 +427,7 @@ func TestMapDrawing(t *testing.T) {
 	}
 	r.story("fast", aliceDM, alice, false)
 	r.story("restart", aliceDM, alice, false)
-	if got := r.mapStep(""); !slices.Equal(got, []string{unlocked, "🗺 alice=home", "Alice wakes up.\n\n1. _Walk out_"}) {
+	if got := r.mapStep(""); !slices.Equal(got, []string{unlocked, "🗺 alice=home", "Alice wakes up.\n\na. _Walk out_"}) {
 		t.Errorf("fast mode %q", got)
 	}
 }
@@ -453,7 +453,7 @@ func TestMapUnlockFirst(t *testing.T) {
 	if !slices.Equal(posts, []string{unlocked}) {
 		t.Fatalf("posted %q", posts)
 	}
-	if got := r.mapStep(""); !slices.Equal(got, []string{"🗺 alice=home", "Alice wakes up.\n\n1. _Walk out_"}) {
+	if got := r.mapStep(""); !slices.Equal(got, []string{"🗺 alice=home", "Alice wakes up.\n\na. _Walk out_"}) {
 		t.Errorf("then %q", got)
 	}
 }

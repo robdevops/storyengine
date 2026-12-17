@@ -941,7 +941,31 @@ func fitLabel(s string) string {
 	return s
 }
 
-// choiceLabels is each choice's button label: its text, or its number when
+// choiceLetter is the letter choice i (from 0) is shown and picked by: a
+// to z, then its number.
+func choiceLetter(i int) string {
+	if i < 26 {
+		return string(rune('a' + i))
+	}
+	return strconv.Itoa(i + 1)
+}
+
+// choiceOf is the choice, from 1, that text names of n: its letter, in
+// either case, or its number; 0 if none.
+func choiceOf(text string, n int) int {
+	t := strings.ToLower(strings.TrimSpace(text))
+	for i := range n {
+		if t == choiceLetter(i) {
+			return i + 1
+		}
+	}
+	if v, err := strconv.Atoi(t); err == nil && v >= 1 && v <= n {
+		return v
+	}
+	return 0
+}
+
+// choiceLabels is each choice's button label: its text, or its letter when
 // a text won't fit (maxLabel characters) or two are the same; numbered says
 // which. At most 5 choices get buttons, each on its own row.
 func choiceLabels(cs []story.Link) (out []string, numbered bool) {
@@ -954,7 +978,7 @@ func choiceLabels(cs []story.Link) (out []string, numbered bool) {
 	}
 	if numbered {
 		for i := range out {
-			out[i] = strconv.Itoa(i + 1)
+			out[i] = choiceLetter(i)
 		}
 	}
 	return out, numbered
@@ -996,7 +1020,7 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 	if !buttons || numbered {
 		b.WriteString("\n")
 		for i, c := range p.Choices {
-			fmt.Fprintf(&b, "\n%d. %s", i+1, asReply(c.Text))
+			fmt.Fprintf(&b, "\n%s. %s", choiceLetter(i), asReply(c.Text))
 		}
 	}
 	op := addon.Op{Op: "post", Chat: chat, Text: b.String()}
@@ -1897,7 +1921,7 @@ func (s *server) storyLineLocked(p *play, ps *story.Passage, def string) string 
 // 0 if none, or several. A message that holds a choice's words and more is
 // left to the model, as the rest of it may say no.
 func plainPick(text string, cs []story.Link) int {
-	if n, err := strconv.Atoi(strings.TrimSpace(text)); err == nil && n >= 1 && n <= len(cs) {
+	if n := choiceOf(text, len(cs)); n > 0 {
 		return n
 	}
 	t := fold(text)
@@ -1939,12 +1963,12 @@ func (s *server) hintLocked(chat string, p *play) {
 	if !s.spareLocked(chat) {
 		return
 	}
-	text := "↑ Pick one of the choices above, or type its number."
+	text := "↑ Pick one of the choices above, or type its letter."
 	switch {
 	case p.Input != nil:
 		text = "↑ Type your answer to the question above."
 	case !p.Buttons:
-		text = "↑ Type a choice's number, or what you'd do."
+		text = "↑ Type a choice's letter, or what you'd do."
 	}
 	s.queue(addon.Op{Op: "post", Chat: chat, Text: text})
 }
@@ -2251,11 +2275,15 @@ func (s *server) pickCommand(_ context.Context, c *addon.Context, raw json.RawMe
 	if c.Group { // stories play in DMs only
 		return addon.Result{}, nil
 	}
-	n, err := strconv.Atoi(strings.TrimSpace(arg))
-	if err != nil {
-		return addon.Text("Which one? Send /pick and its number, such as /pick 1."), nil
-	}
 	s.mu.Lock()
+	n := -1 // not a choice: chooseLocked says which there are
+	if ch := s.chats[c.Chat]; ch != nil && ch.Play != nil {
+		n = choiceOf(arg, len(ch.Play.Choices))
+	}
+	if strings.TrimSpace(arg) == "" {
+		s.mu.Unlock()
+		return addon.Text("Send /pick with a choice's letter, e.g. /pick a."), nil
+	}
 	_, why := s.chooseLocked(c, -1, n, false)
 	watch := s.watchLocked(c.Chat)
 	s.mu.Unlock()
@@ -2510,7 +2538,7 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 	case step >= 0 && step != p.Step:
 		return "", "That choice has passed."
 	case n < 1 || n > len(p.Choices):
-		return "", fmt.Sprintf("Pick 1 to %d.", len(p.Choices))
+		return "", fmt.Sprintf("Pick a to %s.", choiceLetter(len(p.Choices)-1))
 	}
 	choice := p.Choices[n-1]
 	now := s.clock.Now()

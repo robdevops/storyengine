@@ -147,7 +147,7 @@ func TestAskZero(t *testing.T) {
 	r := askRig(t, `{"choice": 0}`)
 	r.reply("left? hmm", aliceDM, alice) // shares "left" with choice 1
 	r.waitAsked(aliceDM)
-	r.waitPosts("↑ Type a choice's number, or what you'd do.")
+	r.waitPosts("↑ Type a choice's letter, or what you'd do.")
 	r.s.mu.Lock()
 	p := r.s.chats[aliceDM].Play
 	passage, open := p.Passage, p.Open
@@ -173,7 +173,7 @@ func TestAskFails(t *testing.T) {
 			})
 			r.reply("left? hmm", aliceDM, alice)
 			r.waitAsked(aliceDM)
-			r.waitPosts("↑ Type a choice's number, or what you'd do.")
+			r.waitPosts("↑ Type a choice's letter, or what you'd do.")
 			mu.Lock()
 			n := asked
 			mu.Unlock()

@@ -1339,7 +1339,7 @@ func (s *server) toolList() []addon.Tool {
 	args := json.RawMessage(`{"type":"object","properties":{"args":{"type":"string"}}}`)
 	return []addon.Tool{
 		{Name: storyTool, Description: "/story: list the stories, or start, resume, stop or restart one, or show its map.", Schema: args, Visibility: bot, Call: s.storyCommand},
-		{Name: pickTool, Description: "/pick N: choose what happens next.", Schema: args, Visibility: bot, Call: s.pickCommand},
+		{Name: pickTool, Description: "/pick a: choose what happens next.", Schema: args, Visibility: bot, Call: s.pickCommand},
 		{Name: pressTool, Description: "A press of a choice's buttons.", Schema: json.RawMessage(`{"type":"object","properties":{"press":{"type":"string"}},"required":["press"]}`), Visibility: bot, Call: s.press},
 		{Name: replyTool, Description: "A typed answer to the story: the model decides which choice it picks.", Schema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}}}`), Visibility: bot, Call: s.reply},
 		{Name: dmTool, Description: "A report of a post to a DM: whether it went.", Schema: json.RawMessage(`{"type":"object","properties":{"op":{"type":"string"},"chat":{"type":"string"},"sent":{"type":"boolean"},"reason":{"type":"string"}},"required":["op","sent"]}`), Visibility: bot, Call: s.dmReport},

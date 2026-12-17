@@ -473,9 +473,9 @@ buttons on the message that asks the question.
 
 The engine decides by each chat's own context (`buttons`), never by
 network name. On Signal there are no buttons: the question lists the
-choices, numbered, each in italics as the player's own reply ("1. _Go
-left_"; plain if its text has `_` or `*`), and the player answers by typing a number or in their
-own words (see Typed answers). `/pick 1` works too, but isn't shown.
+choices, lettered, each in italics as the player's own reply ("a. _Go
+left_"; plain if its text has `_` or `*`), and the player answers by typing a letter or in their
+own words (see Typed answers). `/pick a` works too (a number still works), but isn't shown.
 
 ## Typed answers
 
@@ -484,7 +484,7 @@ answers come to it rather than the bot's model.
 
 - **What it takes:** in the DM, every message. Commands are never taken.
 - **At a choice:**
-  - a choice's number, or its words (case and punctuation aside), picks
+  - a choice's letter (or number), or its words (case and punctuation aside), picks
     it at once; so do words of 4 letters or more that start only one
     choice or are found in only one. A message holding a choice's words
     and more goes to the model, as the rest may say no to it;
@@ -506,7 +506,7 @@ answers come to it rather than the bot's model.
     out-of-range number is no answer, and so is a reply cut off at
     `max_tokens` with no whole JSON object. A number picks that choice. If
     the model means none (0), the message gets "↑ Pick one of the choices
-    above, or type its number" (on Signal, "↑ Type a choice's number, or
+    above, or type its letter" (on Signal, "↑ Type a choice's letter, or
     what you'd do"), not the question again. If the model can't say (an
     error, no answer within a minute, or none to read), it is asked once
     more, and then the message gets the same pointer. Words a message

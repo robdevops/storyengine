@@ -278,10 +278,10 @@ func TestPlayDM(t *testing.T) {
 	}
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if len(ops) != 1 || ops[0].Text != "Line two.\n\n1. _Go left_\n2. _Go right_" || ops[0].Buttons != nil || ops[0].OnPress != "" {
+	if len(ops) != 1 || ops[0].Text != "Line two.\n\na. _Go left_\nb. _Go right_" || ops[0].Buttons != nil || ops[0].OnPress != "" {
 		t.Fatalf("the question %+v", ops)
 	}
-	if got := r.pick("3", aliceDM, alice); got != "Pick 1 to 2." {
+	if got := r.pick("3", aliceDM, alice); got != "Pick a to b." {
 		t.Errorf("a pick out of range: %q", got)
 	}
 	if got := r.pick("1", aliceDM, alice); got != "" { // the story going on is answer enough
@@ -471,8 +471,8 @@ Done.
 	r.story("bare", aliceDM, alice, true)
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if len(ops) != 1 || ops[0].Text != "What do you do?\n\n1. _A choice whose words are far too long for a button_\n2. _Short_" ||
-		len(ops[0].Buttons) != 2 || ops[0].Buttons[0][0].Label != "1" || ops[0].Buttons[1][0].Label != "2" {
+	if len(ops) != 1 || ops[0].Text != "What do you do?\n\na. _A choice whose words are far too long for a button_\nb. _Short_" ||
+		len(ops[0].Buttons) != 2 || ops[0].Buttons[0][0].Label != "a" || ops[0].Buttons[1][0].Label != "b" {
 		t.Fatalf("numbered %+v", ops)
 	}
 	// Asked again by /story, as a new message with fresh buttons, the
@@ -481,7 +481,7 @@ Done.
 	r.story("", aliceDM, alice, true)
 	ops = r.ops()
 	if len(ops) != 2 || ops[0].Op != "buttons" || ops[0].Post != first || ops[0].Buttons[0][0] != (addon.Button{Label: "↓ Asked again below", Data: "again"}) ||
-		ops[1].Text != "What do you do?\n\n1. _A choice whose words are far too long for a button_\n2. _Short_" || len(ops[1].Buttons) != 2 {
+		ops[1].Text != "What do you do?\n\na. _A choice whose words are far too long for a button_\nb. _Short_" || len(ops[1].Buttons) != 2 {
 		t.Fatalf("asked again %+v", ops)
 	}
 	if got := r.press("again", aliceDM, alice); got != "Answer the question asked below." {
@@ -991,7 +991,7 @@ func TestTyped(t *testing.T) {
 		return "0"
 	}
 	r.restart(nil)
-	const question = "Line two.\n\n1. _Go left_\n2. _Go right_"
+	const question = "Line two.\n\na. _Go left_\nb. _Go right_"
 
 	r.story("test", aliceDM, alice, false)
 	r.clock.advance(2 * time.Second)
@@ -1010,7 +1010,7 @@ func TestTyped(t *testing.T) {
 
 	// Words the model reads as no choice: a pointer to the question.
 	r.reply("hmm, what now", aliceDM, alice)
-	r.waitPosts("↑ Type a choice's number, or what you'd do.")
+	r.waitPosts("↑ Type a choice's letter, or what you'd do.")
 	// Words it reads as choice 2.
 	r.reply("I'll go the other way", aliceDM, alice)
 	r.waitPassage(aliceDM, "Right")
@@ -1065,11 +1065,11 @@ func TestTypedNoModel(t *testing.T) {
 	r.clock.advance(time.Minute)
 	r.posts()
 	r.reply("no idea, honestly", aliceDM, alice)
-	if p := r.posts(); len(p) != 1 || p[0] != "↑ Type a choice's number, or what you'd do." {
+	if p := r.posts(); len(p) != 1 || p[0] != "↑ Type a choice's letter, or what you'd do." {
 		t.Fatalf("a pointer to the question %q", p)
 	}
 	r.reply("not left, I think", aliceDM, alice) // shares a word with one choice, but says no
-	if p := r.posts(); len(p) != 1 || p[0] != "↑ Type a choice's number, or what you'd do." {
+	if p := r.posts(); len(p) != 1 || p[0] != "↑ Type a choice's letter, or what you'd do." {
 		t.Fatalf("a no to a choice %q", p)
 	}
 	r.reply("left", aliceDM, alice) // a word of one choice only
@@ -1458,13 +1458,13 @@ func TestBackLabels(t *testing.T) {
 }
 
 // TestChoiceLabels: a choice's text is its button's label up to maxLabel
-// characters; one longer numbers every button.
+// characters; one longer letters every button.
 func TestChoiceLabels(t *testing.T) {
 	fits := strings.Repeat("a", maxLabel)
 	if got, numbered := choiceLabels([]story.Link{{Text: "Alice waits."}, {Text: fits}}); numbered || got[1] != fits {
 		t.Errorf("%d characters: %q, numbered %v", maxLabel, got, numbered)
 	}
-	if got, numbered := choiceLabels([]story.Link{{Text: "Alice waits."}, {Text: fits + "a"}}); !numbered || got[0] != "1" || got[1] != "2" {
+	if got, numbered := choiceLabels([]story.Link{{Text: "Alice waits."}, {Text: fits + "a"}}); !numbered || got[0] != "a" || got[1] != "b" {
 		t.Errorf("%d characters: %q, numbered %v", maxLabel+1, got, numbered)
 	}
 }
@@ -2162,5 +2162,18 @@ func TestLoading(t *testing.T) {
 	s.finish(st)
 	if !s.isLoaded() {
 		t.Error("not loaded")
+	}
+}
+
+// TestChoiceOf: a letter, upper or lower case, or a number picks a
+// choice; other text picks nothing.
+func TestChoiceOf(t *testing.T) {
+	for text, want := range map[string]int{"a": 1, " B ": 2, "c": 3, "2": 2, "d": 0, "4": 0, "ab": 0, "": 0} {
+		if got := choiceOf(text, 3); got != want {
+			t.Errorf("%q: %d, want %d", text, got, want)
+		}
+	}
+	if choiceLetter(25) != "z" || choiceLetter(26) != "27" {
+		t.Errorf("past z: %q %q", choiceLetter(25), choiceLetter(26))
 	}
 }

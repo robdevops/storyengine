@@ -67,7 +67,7 @@ Done.
 	if want := int(story.DefaultTiming.First / (100 * time.Millisecond)); at[2]-at[1] > want+1 {
 		t.Errorf("the line after a player line waits %d tenths, want at most %d", at[2]-at[1], want+1)
 	}
-	if posts[4] != askAlone+"\n\n1. _Go_\n2. _Wait_" {
+	if posts[4] != askAlone+"\n\na. _Go_\nb. _Wait_" {
 		t.Errorf("question %q", posts[4])
 	}
 }
