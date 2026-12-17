@@ -195,3 +195,38 @@ func TestCategoryOf(t *testing.T) {
 		}
 	}
 }
+
+// TestOtherByTitle: Other's stories are listed by title, not by date.
+func TestOtherByTitle(t *testing.T) {
+	r := newRig(t, nil)
+	stories := filepath.Join(r.dir, "stories")
+	writeStory(t, stories, "raft", walkStory("Bob's Raft", "released: 2018\ncategory: Sea tales"))
+	writeStory(t, stories, "zoo", walkStory("Zed's Zoo", "released: 2015"))
+	writeStory(t, stories, "ark", walkStory("Alice's Ark", "released: 2022"))
+	r.restart(nil)
+	want := "**Other**\nAlice's Ark\nTest Run\nZed's Zoo\n"
+	if got := words(r.story("list", aliceDM, alice, false)); !strings.Contains(got, want) {
+		t.Fatalf("the list %q", got)
+	}
+}
+
+// TestAddKnown: a built-in game's heading and date go to each of its
+// stories, found by id or English title, unless its own settings give
+// them.
+func TestAddKnown(t *testing.T) {
+	games := []known{{"Sea tales", "2019-03-07", []string{"Alice's Ark", "aliceark"}}}
+	own, _ := story.ParseDate("2001")
+	sts := map[string]*story.Story{
+		"aliceark_de": {Title: "Alices Arche"},
+		"ark_en":      {Title: "Alice's Ark"},
+		"ark_fr":      {Title: "Alice's Ark"},
+		"aliceark_en": {Title: "Ark", Category: "Mine", Released: own},
+		"bob_en":      {Title: "Bob"},
+	}
+	addKnown(sts, games)
+	for id, want := range map[string]string{"aliceark_de": "Sea tales 2019", "ark_en": "Sea tales 2019", "ark_fr": " 1", "aliceark_en": "Mine 2001", "bob_en": " 1"} {
+		if got := fmt.Sprintf("%s %d", sts[id].Category, sts[id].Released.Year()); got != want {
+			t.Errorf("%s: %q, want %q", id, got, want)
+		}
+	}
+}

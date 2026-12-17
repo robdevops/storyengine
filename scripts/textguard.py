@@ -13,7 +13,8 @@ that adds any of it.
       kept.
   scripts/textguard.py title TITLE...
       Let these game titles appear in GAMES.md, the list of supported
-      games, and nowhere else. Each is still refused in every other file
+      games, and series.go, their built-in headings and dates, and
+      nowhere else. Each is still refused in every other file
       and in commit messages, and nothing else from a game is let through.
   scripts/textguard.py check [MESSAGE_FILE]
       Check what is staged (or a commit message file). Exits 1, naming
@@ -26,7 +27,7 @@ Turn the hooks on with: git config core.hooksPath .githooks
 import hashlib, json, os, re, subprocess, sys
 
 RUN = 5  # words in a run of story text that may not be repeated
-TITLE_FILES = {"GAMES.md"}  # the only file a game's title may appear in
+TITLE_FILES = {"GAMES.md", "series.go"}  # the only files a game's title may appear in: the list of games, and the built-in headings and dates (the owner's exception)
 KINDS = ("single", "phrases", "runs", "titles")
 
 

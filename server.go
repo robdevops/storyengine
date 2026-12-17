@@ -346,6 +346,7 @@ func (s *server) loadStories() {
 			}
 		}
 	}
+	addKnown(s.stories, knownGames)
 	s.addExtras(files)
 	for _, old := range slices.Sorted(maps.Keys(s.formerly)) { // an old id's extra stories' saves go to the new one's
 		for _, id := range s.formerly[old] {
@@ -834,7 +835,7 @@ func (s *server) byReleaseLocked(es []entry) []entry {
 // byCategoryLocked groups blocks, each a story and its extra stories in
 // order of release, by their story's heading (categoryOf), each entry's
 // cat set to it: the headings by their first story, otherHeading last,
-// each one's stories in blocks' order. If no story has a category, it
+// each one's stories in blocks' order, but otherHeading's by title. If no story has a category, it
 // leaves them as they are. s.mu is held.
 func (s *server) byCategoryLocked(blocks []*block) {
 	if !slices.ContainsFunc(slices.Collect(maps.Values(s.stories)), func(st *story.Story) bool { return heading(st.Category) != otherHeading }) {
@@ -850,7 +851,12 @@ func (s *server) byCategoryLocked(blocks []*block) {
 			b.es[i].cat = h
 		}
 	}
-	slices.SortStableFunc(blocks, func(a, b *block) int { return cmp.Compare(rank[a.es[0].cat], rank[b.es[0].cat]) })
+	slices.SortStableFunc(blocks, func(a, b *block) int {
+		if c := cmp.Compare(rank[a.es[0].cat], rank[b.es[0].cat]); c != 0 || a.es[0].cat != otherHeading {
+			return c
+		}
+		return cmp.Compare(strings.ToLower(cmp.Or(a.es[0].title, a.es[0].ids[0])), strings.ToLower(cmp.Or(b.es[0].title, b.es[0].ids[0])))
+	})
 }
 
 // releasedLocked is e's release date: its earliest variant's that has
