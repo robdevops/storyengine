@@ -496,7 +496,7 @@ Done.
 		t.Fatalf("pick %q", got)
 	}
 	ops = r.ops()
-	if len(ops) != 1 || ops[0].Op != "buttons" || ops[0].Post != again || ops[0].Buttons[0][0].Label != "✓ A choice whose words are far …" {
+	if len(ops) != 1 || ops[0].Op != "buttons" || ops[0].Post != again || ops[0].Buttons[0][0].Label != "✓ A choice whose words are far too long…" {
 		t.Fatalf("marked %+v", ops)
 	}
 
@@ -666,7 +666,7 @@ func checkButtons(rows [][]addon.Button) string {
 			return "columns"
 		}
 		for _, b := range row {
-			if b.Label == "" || strings.TrimSpace(b.Label) != b.Label || utf8.RuneCountInString(b.Label) > 32 || b.Data == "" || len(b.Data) > 64 || seen[b.Data] {
+			if b.Label == "" || strings.TrimSpace(b.Label) != b.Label || utf8.RuneCountInString(b.Label) > maxLabel || b.Data == "" || len(b.Data) > 64 || seen[b.Data] {
 				return "a button"
 			}
 			seen[b.Data] = true
@@ -1414,7 +1414,7 @@ func TestRewindLockedOldSave(t *testing.T) {
 	}
 }
 
-// TestBackLabels: an ending's labels fit the bot's rule, 1 to 32
+// TestBackLabels: an ending's labels fit the bot's rule, 1 to maxLabel
 // characters with no space at either end, and many checkpoints take at
 // most 5 rows of 5 buttons: the start, the pace and the latest.
 func TestBackLabels(t *testing.T) {
@@ -1441,11 +1441,23 @@ func TestBackLabels(t *testing.T) {
 		end.Buttons[0][2].Label != "⏪ Day 7" || end.Buttons[4][4].Label != "⏪ Day 29" {
 		t.Errorf("the ending %+v", end.Buttons)
 	}
-	if got, want := fitLabel("⏪ "+strings.Repeat("Bob ", 10)), "⏪ Bob Bob Bob Bob Bob Bob Bob B…"; got != want || utf8.RuneCountInString(got) != 32 {
+	if got, want := fitLabel("⏪ "+strings.Repeat("Bob ", 10)), "⏪ Bob Bob Bob Bob Bob Bob Bob Bob Bob B…"; got != want || utf8.RuneCountInString(got) != maxLabel {
 		t.Errorf("fitLabel %q, want %q", got, want)
 	}
 	if got := fitLabel(" Alice "); got != "Alice" {
 		t.Errorf("fitLabel %q", got)
+	}
+}
+
+// TestChoiceLabels: a choice's text is its button's label up to maxLabel
+// characters; one longer numbers every button.
+func TestChoiceLabels(t *testing.T) {
+	fits := strings.Repeat("a", maxLabel)
+	if got, numbered := choiceLabels([]story.Link{{Text: "Alice waits."}, {Text: fits}}); numbered || got[1] != fits {
+		t.Errorf("%d characters: %q, numbered %v", maxLabel, got, numbered)
+	}
+	if got, numbered := choiceLabels([]story.Link{{Text: "Alice waits."}, {Text: fits + "a"}}); !numbered || got[0] != "1" || got[1] != "2" {
+		t.Errorf("%d characters: %q, numbered %v", maxLabel+1, got, numbered)
 	}
 }
 
