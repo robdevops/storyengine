@@ -48,7 +48,7 @@ func TestExtraStories(t *testing.T) {
 			t.Fatalf("story %s: %+v\n%s", id, st, r.logs)
 		}
 	}
-	if got := words(r.story("list", aliceDM, alice, false)); !strings.Contains(got, "\nThe Porch (de, en)\nBob's Night (de, en)\nTest Run\n") {
+	if got := words(r.story("list", aliceDM, alice, false)); !strings.Contains(got, "\nThe Porch\nBob's Night\nTest Run\n") {
 		t.Fatalf("the list %q", got)
 	}
 	list := r.listPost(aliceDM, alice)

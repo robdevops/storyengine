@@ -50,7 +50,7 @@ func TestListByRelease(t *testing.T) {
 	stories := filepath.Join(r.dir, "stories")
 	writeReleased(t, stories)
 	r.restart(nil)
-	want := "\nThe Porch (de, en)\nBob's Night (de, en)\nBob's Zoo (de, en)\nBob's Nap (de, en)\nAlice's Bye (en)\nAlice's Ark\nMidway\nTest Run\n"
+	want := "\nThe Porch\nBob's Night\nBob's Zoo\nBob's Nap\nAlice's Bye\nAlice's Ark\nMidway\nTest Run\n"
 	if got := words(r.story("list", aliceDM, alice, false)); !strings.Contains(got, want) {
 		t.Fatalf("the list %q", got)
 	}

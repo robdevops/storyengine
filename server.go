@@ -960,6 +960,17 @@ func variantOf(ch *chat, e entry) string {
 	return e.ids[0]
 }
 
+// langChoice is the entry of es that id is a language of, when that
+// entry has more than one language; ok is false otherwise.
+func langChoice(es []entry, id string) (entry, bool) {
+	for _, e := range es {
+		if len(e.codes) > 1 && slices.Contains(e.ids, id) {
+			return e, true
+		}
+	}
+	return entry{}, false
+}
+
 // codesOf is the languages of es's variants, sorted, each once.
 func codesOf(es []entry) []string {
 	var out []string
@@ -1287,14 +1298,8 @@ func (s *server) storyListLocked() string {
 			fmt.Fprintf(&b, "\n\n%s", bold(e.cat))
 		}
 		fmt.Fprintf(&b, "\n%s", listName(e))
-		if e.codes != nil {
-			fmt.Fprintf(&b, " (%s)", strings.Join(slices.Sorted(slices.Values(e.codes)), ", "))
-		}
 	}
-	b.WriteString("\n\nTo start, type:\n/story \"name\"")
-	if codesOf(es) != nil {
-		b.WriteString(" [language]")
-	}
+	b.WriteString("\n\nTo start, type:\n/story name")
 	return b.String()
 }
 

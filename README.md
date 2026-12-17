@@ -11,8 +11,8 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
 /story               list the stories, or carry on with the one you're in
 /resume, /continue   carry on with the story you're in
 /story relay         start a story by its id (or carry on with it)
-/story "name" [language]  start a story by its title, in a language it has
-/story start "name" [language]  the same as /story "name"
+/story name [language]  start a story by its title (quotes optional), in a language it has
+/story start name [language]  the same as /story name
 /story rewind        go back to the last checkpoint, such as the start of a day
 /story rewind Day 2  go back to a checkpoint reached, by its label
                      (both open once you've reached an ending of the story)
@@ -38,20 +38,22 @@ in a DM; other story commands get no answer there.
   in, with the flag of the language it starts in beside it, 🇬🇧 for English unless
   you've picked another. Tap the flag for a menu of the languages, each
   with its flag and name; tap one to pick it. On Signal, the list names
-  each story, with its languages:
+  each story by title:
 
   ```
   📚 Stories:
-  Alice and Bob (de, en, fr)
+  Alice and Bob
   The Relay Station
 
   To start, type:
-  /story "name" [language]
+  /story name
   ```
 
   `/story "Alice and Bob" de` starts it in German, and starts stories
-  in German from then on; without a language, in the one picked last,
-  else English. A story already on keeps its language.
+  in German from then on; without a language, in the one picked last.
+  On Signal, a story in several languages named without one asks which,
+  until you've picked one it has. From a group, `/story name` starts it
+  in English in your DM. A story already on keeps its language.
 - **Choices:** on Telegram, Discord and Slack, the choices are buttons
   on the message that asks the question; after a tap, they stay, the
   choice made marked ✓. On Signal, that message lists the choices,

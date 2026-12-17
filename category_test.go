@@ -52,7 +52,7 @@ func TestListByCategory(t *testing.T) {
 	stories := filepath.Join(r.dir, "stories")
 	writeCategories(t, stories)
 	r.restart(nil)
-	want := "📚 Stories:\n\n**Sea tales**\nBob's Raft\nBob's Zoo (de, en)\n\n**Garden tales**\nThe Porch (de, en)\nBob's Night (de, en)\nAlice's Ark\nAlice's Den\n\n**Other**\nMidway\nTest Run\n\n"
+	want := "📚 Stories:\n\n**Sea tales**\nBob's Raft\nBob's Zoo\n\n**Garden tales**\nThe Porch\nBob's Night\nAlice's Ark\nAlice's Den\n\n**Other**\nMidway\nTest Run\n\n"
 	if got := words(r.story("list", aliceDM, alice, false)); !strings.Contains(got, want) {
 		t.Fatalf("the list %q", got)
 	}

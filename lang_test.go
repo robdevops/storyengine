@@ -243,14 +243,14 @@ func TestLangAlone(t *testing.T) {
 func TestLangSignal(t *testing.T) {
 	r := newRig(t, nil)
 	r.writeTales("tale_en", "tale_de", "tale.fr")
-	want := "📚 Stories:\nAlice and Bob (de, en, fr)\nTest Run\n\nTo start, type:\n/story \"name\" [language]"
+	want := "📚 Stories:\nAlice and Bob\nTest Run\n\nTo start, type:\n/story name"
 	if got := words(r.story("", aliceDM, alice, false)); got != want {
 		t.Errorf("list %q", got)
 	}
 
 	r = newRig(t, nil)
 	r.writeTales("tale_en", "tale")
-	want = "📚 Stories:\nAlice and Bob (tale)\nAlice and Bob (tale_en)\nTest Run\n\nTo start, type:\n/story \"name\""
+	want = "📚 Stories:\nAlice and Bob (tale)\nAlice and Bob (tale_en)\nTest Run\n\nTo start, type:\n/story name"
 	if got := words(r.story("", aliceDM, alice, false)); got != want {
 		t.Errorf("no group %q", got)
 	}
@@ -264,7 +264,8 @@ func TestLangSignal(t *testing.T) {
 
 // TestLangTitle: /story starts a story by its title, quoted or not, in
 // any case and spacing; a language code after it starts that variant and
-// sets the chat's language; else the chat's language, or English.
+// sets the chat's language; else the chat's language, or, without
+// buttons, a question which.
 func TestLangTitle(t *testing.T) {
 	r := newRig(t, nil)
 	r.writeTales("tale_en", "tale_de", "tale.fr")
@@ -274,7 +275,13 @@ func TestLangTitle(t *testing.T) {
 			t.Fatalf("started %+v, want %s", p, want)
 		}
 	}
-	if got := words(r.story("alice  and BOB", aliceDM, alice, false)); got != "Starting 📖 Alice and Bob" {
+	if got := words(r.story("alice  and BOB", aliceDM, alice, false)); got != "Alice and Bob is in: de, en, fr. Add one: /story Alice and Bob de" {
+		t.Errorf("no language asked %q", got)
+	}
+	if p := r.chatState(aliceDM).Play; p != nil {
+		t.Fatalf("started %+v before a language", p)
+	}
+	if got := words(r.story("alice  and BOB en", aliceDM, alice, false)); got != "Starting 📖 Alice and Bob" {
 		t.Errorf("unquoted %q", got)
 	}
 	started(aliceDM, "tale_en")
@@ -342,7 +349,7 @@ func TestLangTitle(t *testing.T) {
 	started(aliceDM, "tale.fr")
 	r.story(`"tale_de"`, aliceDM, alice, false)
 	started(aliceDM, "tale_de")
-	if st := r.chatState(aliceDM); st.Lang != "" {
+	if st := r.chatState(aliceDM); st.Lang != "en" {
 		t.Errorf("by id, language %q", st.Lang)
 	}
 }
@@ -393,7 +400,7 @@ func TestLangEdges(t *testing.T) {
 
 	r = newRig(t, nil)
 	r.writeTales("tale_de", "tale.fr")
-	if got := words(r.story("", aliceDM, alice, false)); !strings.Contains(got, "\nAlice and Bob (de, fr)\n") {
+	if got := words(r.story("", aliceDM, alice, false)); !strings.Contains(got, "\nAlice and Bob\n") {
 		t.Errorf("no English %q", got)
 	}
 

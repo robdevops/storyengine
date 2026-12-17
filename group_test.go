@@ -333,7 +333,8 @@ func TestStartAlias(t *testing.T) {
 }
 
 // TestGroupStoryLanguage: a story started from a group in a language
-// sets the DM's language, not the group's.
+// sets the DM's language, not the group's; one named without a language
+// starts in English.
 func TestGroupStoryLanguage(t *testing.T) {
 	r := groupRig(t, "discord", nil)
 	r.writeTales("tale_en", "tale_de")
@@ -357,6 +358,11 @@ func TestGroupStoryLanguage(t *testing.T) {
 	r.report(h.ID, bobChat, false, addon.ReportFailed)
 	if r.hasChat(bobChat) {
 		t.Error("a failed list left Bob's DM state")
+	} // Named without a language, one not on there starts in English.
+	r.story("stop", aliceDM, alice, false)
+	r.groupStory("alice and bob", alice, aliceDM, "")
+	if st := r.chatState(aliceDM); st.Play == nil || st.Play.Story != "tale_en" {
+		t.Errorf("without a language %+v", st.Play)
 	}
 }
 

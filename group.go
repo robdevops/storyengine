@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 
@@ -94,6 +95,14 @@ func (s *server) groupStory(c *addon.Context, name, arg string) addon.Result {
 		}
 		if why != "" {
 			return "", "", why + " "
+		}
+		// Named in a group without a language, a story not on in the DM
+		// starts in English there.
+		if e, ok := langChoice(s.entriesLocked(), id); ok && code == "" && (ch.Play == nil || ch.Play.Story != id) &&
+			s.stories[strings.ToLower(unquote(name))] == nil {
+			if i := slices.Index(e.codes, "en"); i >= 0 {
+				id = e.ids[i]
+			}
 		}
 		return id, code, ""
 	})

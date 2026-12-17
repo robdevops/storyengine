@@ -646,6 +646,13 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		}
 		if ch.Play == nil || ch.Play.Story != id {
 			verb = "Starting"
+			// Without buttons, a story in several languages named without
+			// one asks which, unless the chat's language is one of them.
+			if e, ok := langChoice(s.entriesLocked(), id); ok && !c.Buttons && code == "" &&
+				s.stories[strings.ToLower(unquote(name))] == nil && !slices.Contains(e.codes, ch.Lang) {
+				s.mu.Unlock()
+				return addon.Text(langPrompt(e)), nil
+			}
 		}
 		if why := s.openLocked(c, ch, id); why != "" {
 			s.mu.Unlock()
@@ -663,6 +670,13 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	s.mu.Unlock()
 	s.save()
 	return s.renew(watch, addon.Text(verb+" 📖 "+s.stories[p.Story].Title)), nil
+}
+
+// langPrompt asks which of e's languages to start it in.
+func langPrompt(e entry) string {
+	codes := slices.Sorted(slices.Values(e.codes))
+	return fmt.Sprintf("%s is in: %s. Add one: /story %s %s",
+		e.title, strings.Join(codes, ", "), e.title, codes[0])
 }
 
 // stopWords are /story's words that stop the story on.

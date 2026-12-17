@@ -384,8 +384,10 @@ buttons on the message that asks the question.
 - **The story list:** `/story` with no story on, or `/story list`, shows
   each story as a button with its title, which starts it (up to 25,
   packed into 5 rows; past that, and on Signal, a list of the titles,
-  then "To start, type:" and `/story "name" [language]`, ` [language]`
-  only if some story is in several). Both are in order of release
+  then "To start, type:" and `/story name`; no languages are listed:
+  a story in several, named without one where the chat has none of
+  them, is answered with its languages and how to pick one, and from a
+  group starts in English in the DM). Both are in order of release
   (`released:` in `StorySettings`, FORMAT.md), oldest first, a story in
   several languages dated by the earliest of theirs, with each extra
   story just after its story; stories with no date follow, by id. When
