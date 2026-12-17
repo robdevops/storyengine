@@ -204,8 +204,11 @@ func (s *server) saveLoaded() {
 }
 
 // finish reads the stories and restores the saves st, then lets the
-// calls waiting on it through.
+// calls waiting on it through. The bot's log says when it starts and
+// ends, and how long each folder and package took.
 func (s *server) finish(st saved) {
+	began := time.Now()
+	s.srv.Log("info", "reading the stories")
 	s.loadStories()
 	groups := map[string]bool{} // the chats of group playthroughs, saved before stories left groups
 	for id, c := range st.Chats {
@@ -252,6 +255,7 @@ func (s *server) finish(st saved) {
 	}
 	s.mu.Unlock()
 	s.log.Printf("started: %d stories, %d playthroughs, %d ops held", len(s.stories), n, len(outbox))
+	s.srv.Log("notice", fmt.Sprintf("ready: %d stories, %d playthroughs, in %s", len(s.stories), n, time.Since(began).Round(100*time.Millisecond)))
 	close(s.loaded)
 	s.save()
 }
@@ -311,8 +315,10 @@ func (s *server) loadStories() {
 	apps := map[string]string{} // the game folder whose package each app is
 	for _, e := range entries {
 		if e.IsDir() {
+			began := time.Now()
 			vs, notes := scanFolder(filepath.Join(s.cfg.StoryDir, e.Name()))
 			load(fmt.Sprintf("story folder %q", e.Name()), e.Name(), vs, notes)
+			s.readIn(e.Name(), len(vs), began)
 			if len(vs) > 0 && vs[0].app != nil && vs[0].app.id != "" {
 				apps[vs[0].app.id] = e.Name()
 			}
@@ -327,8 +333,10 @@ func (s *server) loadStories() {
 		if d.why != "" {
 			s.log.Printf("story package %q: %s", name, d.why)
 		}
+		began := time.Now()
 		vs, notes := scanPackage(d.path, d.id, d.addOn)
 		load(fmt.Sprintf("story package %q", name), name, vs, notes)
+		s.readIn(name, len(vs), began)
 	}
 	for _, id := range slices.Sorted(maps.Keys(s.stories)) { // StorySettings' "formerly:"
 		for _, old := range s.stories[id].Formerly {
@@ -1461,4 +1469,12 @@ func inStoriesFolder(path string) []string {
 		}
 	}
 	return paths
+}
+
+// readIn tells the bot's log how long a folder or package took to read,
+// with how many stories it has; in its own log too.
+func (s *server) readIn(name string, n int, began time.Time) {
+	line := fmt.Sprintf("%s: %d stories read in %s", name, n, time.Since(began).Round(100*time.Millisecond))
+	s.log.Print(line)
+	s.srv.Log("info", line)
 }
