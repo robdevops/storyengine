@@ -224,6 +224,23 @@ func TestHotspots(t *testing.T) {
 	if got, want := show(read(t, false, s)), "door=door>Porch/true window=window>all/false gate=gate>all/true"; got != want {
 		t.Errorf("without code:\n got %s\nwant %s", got, want)
 	}
+	// Every call a click sets off of a script's method, given nothing or
+	// a string, is kept as a click, whatever it does, code or none.
+	var cs []string
+	for _, c := range read(t, false, s).Scenes[0].Clicks {
+		arg := ""
+		if c.String {
+			arg = c.Arg
+		}
+		cs = append(cs, fmt.Sprintf("%s/%s.%s(%s)", c.Asm, c.Class, c.Method, arg))
+	}
+	const g = fungustest.Game + "/"
+	if got, want := strings.Join(cs, " "), g+"Fungus.Flowchart.SendFungusMessage(door) "+g+"Fungus.Flowchart.BroadcastFungusMessage(window) "+
+		g+"Garden.Bell.Hover(hover) "+g+"Garden.Bell.Ring(ring) "+g+"Garden.Knocker.Count() "+g+"Garden.Knocker.Knock() "+
+		g+"Garden.BrassKnocker.Knock() "+g+"Fungus.Flowchart.Stop() "+g+"Fungus.Flowchart.SendFungusMessage() "+
+		g+"Fungus.Flowchart.SendFungusMessage(lost) "+g+"Fungus.Flowchart.BroadcastFungusMessage(gate)"; got != want {
+		t.Errorf("clicks:\n got %s\nwant %s", got, want)
+	}
 }
 
 // TestHotspotParents: a hotspot has the game objects above it, nearest

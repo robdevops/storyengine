@@ -65,6 +65,9 @@ func (r *reader) hotspots(s *Scene, tr *tree, objs []*object, byID map[int64]*ob
 			method := str(c, "m_MethodName")
 			mode := num(c, "m_Mode")
 			arg, _ := c.Get("m_Arguments", "m_StringArgument")
+			if (mode == modeVoid || mode == modeString) && method != "" {
+				s.Clicks = append(s.Clicks, Click{Class: t.class.name, Asm: t.class.asm, Method: method, String: mode == modeString, Arg: arg.String})
+			}
 			h := Hotspot{GameObject: o.mb.GameObject, Active: active, Parents: parents}
 			switch {
 			case t.class.is(ClassFlowchart) && mode == modeString &&

@@ -74,6 +74,10 @@ type Scene struct {
 	Flowcharts []*Flowchart
 	Hotspots   []Hotspot
 	Dialogs    []Dialog
+	// Clicks are the calls a click sets off of methods of the scene's
+	// scripts, given nothing or a string, whatever they do, in the order
+	// the file has them.
+	Clicks []Click
 	// Owners are the game object each game object of the scene's file
 	// is, and each component is on, by path id.
 	Owners map[int64]int64
@@ -209,6 +213,15 @@ type Hotspot struct {
 	GameObject     unity.PPtr
 	Active         bool
 	Parents        []Parent
+}
+
+// Click is a persistent call a click sets off: of method Method of a
+// script's class, Class, a full name, of assembly Asm, given Arg if
+// String, else nothing.
+type Click struct {
+	Class, Asm, Method string
+	String             bool
+	Arg                string
 }
 
 // Parent is a game object above a hotspot's, and whether it starts
