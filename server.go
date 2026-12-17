@@ -11,6 +11,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strconv"
@@ -235,7 +236,7 @@ func (s *server) loadStories() {
 		}
 		id := strings.ToLower(strings.TrimSuffix(e.Name(), ext))
 		path := filepath.Join(s.cfg.StoryDir, e.Name())
-		s.loadOne(files, e.Name(), id, func() (*story.Story, error) { return readStory(path, id) })
+		s.loadOne(files, e.Name(), id, func() read { return checked(readStory(path, id)) })
 	}
 	top := maps.Clone(files) // the ids of story files here, read or not
 	s.formerly, s.named = map[string][]string{}, map[[2]string]bool{}
@@ -250,9 +251,10 @@ func (s *server) loadStories() {
 		}
 		var ids []string
 		var sts []*story.Story
-		for _, v := range vs {
+		reads := readVariants(vs)
+		for i, v := range vs {
 			file := in + "/" + filepath.Base(v.file())
-			if !s.loadOne(files, file, v.id, func() (*story.Story, error) { return readVariant(v) }) {
+			if !s.loadOne(files, file, v.id, func() read { return reads[i] }) {
 				continue
 			}
 			ids, sts = append(ids, v.id), append(sts, s.stories[v.id])
@@ -354,7 +356,7 @@ func (s *server) foundLocked(ch *chat, id string) bool {
 
 // loadOne adds story id, from file, as read reads it, to s.stories,
 // unless its id is bad or files has it; it is true if it was added.
-func (s *server) loadOne(files map[string]string, file, id string, read func() (*story.Story, error)) bool {
+func (s *server) loadOne(files map[string]string, file, id string, readIt func() read) bool {
 	if !validStoryID(id) {
 		s.log.Printf("story file %q left out: its name must be letters, digits, -, _ and .", file)
 		return false
@@ -364,16 +366,51 @@ func (s *server) loadOne(files map[string]string, file, id string, read func() (
 		return false
 	}
 	files[id] = file
-	st, err := read()
-	if err != nil {
+	r := readIt()
+	if r.err != nil {
 		s.log.Printf("story %s left out: it can't be read; run storyengine check", id)
 		return false
 	}
-	if n := len(story.Check(st)); n > 0 {
-		s.log.Printf("story %s: %d problems; run storyengine check", id, n)
+	if r.problems > 0 {
+		s.log.Printf("story %s: %d problems; run storyengine check", id, r.problems)
 	}
-	s.stories[id] = st
+	s.stories[id] = r.st
 	return true
+}
+
+// read is a story file read and checked: the story, its number of
+// problems, or why it can't be read.
+type read struct {
+	st       *story.Story
+	problems int
+	err      error
+}
+
+// checked is st read and checked.
+func checked(st *story.Story, err error) read {
+	if err != nil {
+		return read{err: err}
+	}
+	return read{st: st, problems: len(story.Check(st))}
+}
+
+// readVariants reads and checks each of a folder's or package's
+// variants, as many at once as there are CPUs: each language is read on
+// its own, and reading them one by one can outlast the bot's wait for
+// the engine to start.
+func readVariants(vs []variant) []read {
+	reads := make([]read, len(vs))
+	sem := make(chan struct{}, runtime.GOMAXPROCS(0))
+	var wg sync.WaitGroup
+	for i, v := range vs {
+		wg.Go(func() {
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			reads[i] = checked(readVariant(v))
+		})
+	}
+	wg.Wait()
+	return reads
 }
 
 // addExtras adds each story's extra stories to s.stories, after every
