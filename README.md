@@ -140,10 +140,24 @@ in a DM; other story commands get no answer there.
   ([details](docs/FORMAT.md#fix-files-corrections-to-a-packages-text)).
   It holds your own text, and stays out of this repo, as packages do.
 
-Stories are plain text files in [Twee](docs/FORMAT.md), the format of
-Twine 1 and Tweego, with delays and choices added, or folders in a
-waypoints/categories JSON format, or a game package's node-graph XML
-files, or a Unity game made with Fungus, read from its build. A short sample,
+## Supported formats
+
+| Format | Status | Details |
+|---|---|---|
+| [Twee](docs/FORMAT.md), the text format of Twine 1 and Tweego, with delays, choices and the rest added | Supported | [The story format](docs/FORMAT.md) |
+| Android game packages (`.apk`, `.xapk`, `.apks`, `.apkm`, or a zip of split APKs) that keep their story in `assets/` in one of the formats below | Supported, read as they are | [Game packages](docs/FORMAT.md#game-packages) |
+| Twee story files in a package, `StoryData_XX.txt` for each language | Supported | [Game packages](docs/FORMAT.md#game-packages) |
+| Waypoints/categories JSON, with the app's `engine.js` | Supported, also in the [web player](web/README.md) | [Waypoints/categories JSON](docs/FORMAT.md#stories-in-the-waypointscategories-json-format) |
+| Node-graph XML (`.nge`) | Supported | [Node-graph format](docs/FORMAT.md#stories-in-the-node-graph-format) |
+| Unity builds made with [Fungus](https://github.com/snozbot/fungus) (Mono builds, whose code is .NET IL) | Supported, read from the build | [Unity builds with Fungus](docs/FORMAT.md#stories-in-unity-builds-with-fungus) |
+| [ink](https://www.inklestudios.com/ink/), compiled `.ink.json` | Pending | |
+
+Being looked at, not started: games built with XNA (`.xnb` content),
+parser games, and Unity games that keep their story in a node graph of
+their own.
+
+A story in any format plays the same way: as if written in Twee, so
+endings, rewinds, checkpoints and add-ons work alike. A short sample,
 [`stories/relay.twee`](stories/relay.twee), comes with it.
 
 ## Quick start
