@@ -7,6 +7,13 @@ import (
 	"time"
 )
 
+// A "pace:" setting's parts: READ pacePlus CHAR, then paceSep before
+// each further part.
+const (
+	pacePlus = "+"
+	paceSep  = ","
+)
+
 // Timing is how long a story's lines take to read, the wait after each:
 // Read, and PerChar for each of its characters, at most Most if that
 // isn't 0. The line after it waits for that, whatever its own length,
@@ -51,8 +58,8 @@ const maxTiming = time.Minute
 // duration (1.5s, 40ms); First is Read if it gives none. Each character
 // counts one.
 func ParseTiming(v string) (Timing, error) {
-	parts := strings.Split(v, ",")
-	read, char, ok := strings.Cut(parts[0], "+")
+	parts := strings.Split(v, paceSep)
+	read, char, ok := strings.Cut(parts[0], pacePlus)
 	char, ok2 := strings.CutSuffix(strings.TrimSpace(char), paceChar)
 	if !ok || !ok2 {
 		return Timing{}, errors.New(`not "READ + TIME a character"`)

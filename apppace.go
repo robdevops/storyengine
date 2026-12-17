@@ -13,6 +13,14 @@ import (
 	"github.com/robdevops/storyengine/story"
 )
 
+// A class's name in dex code, Lcom/example/Story;, starts with classStart
+// and splits its package by classSep; an app's id splits by idSep.
+const (
+	classStart = "L"
+	classSep   = "/"
+	idSep      = "."
+)
+
 // An app's pace, the time it gives a line to be read before the next
 // comes, read from its own files where they say it plainly; a story
 // whose app's can't be read keeps story.DefaultTiming.
@@ -103,9 +111,9 @@ func timing(paces []paceCode, id, lang string) (story.Timing, bool) {
 		if !ok {
 			continue
 		}
-		cls := strings.ReplaceAll(strings.TrimPrefix(pc.class, "L"), "/", ".")
+		cls := strings.ReplaceAll(strings.TrimPrefix(pc.class, classStart), classSep, idSep)
 		n := 0 // the dotted parts it shares with id
-		for a, b := range zipParts(strings.Split(cls, "."), strings.Split(id, ".")) {
+		for a, b := range zipParts(strings.Split(cls, idSep), strings.Split(id, idSep)) {
 			if a != b {
 				break
 			}
