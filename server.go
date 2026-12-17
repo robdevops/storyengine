@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -35,6 +36,10 @@ type server struct {
 	log   *log.Logger
 	doc   *state.Doc
 	srv   *addon.Server
+	// loaded is closed once the stories are read and the saves restored
+	// (finish): until then a command says the stories are loading, and
+	// other calls wait.
+	loaded chan struct{}
 
 	mu      sync.Mutex
 	stories map[string]*story.Story // by id: the file's name without its extension
@@ -149,8 +154,21 @@ const (
 // newServer loads the stories in cfg.StoryDir and the state saved in
 // cfg.StateDir, and arms each playthrough's timer.
 func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
+	s, st, err := openServer(cfg, clk, logger)
+	if err != nil {
+		return nil, err
+	}
+	s.finish(st)
+	return s, nil
+}
+
+// openServer is the server before its stories are read: its saves are
+// read, for finish to restore. The bot is answered from then on, so
+// start-up stays within its wait however many packages there are.
+func openServer(cfg config, clk clock, logger *log.Logger) (*server, saved, error) {
 	s := &server{
-		cfg: cfg, clock: clk, log: logger,
+		loaded: make(chan struct{}),
+		cfg:    cfg, clock: clk, log: logger,
 		doc:     state.Open(cfg.StateDir, "story"),
 		stories: map[string]*story.Story{}, asking: map[string]bool{},
 		chats:  map[string]*chat{},
@@ -159,12 +177,36 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 		loc:        time.Local,
 		mapDrawing: map[string]bool{}, mapWaits: map[string]mapWait{}, mapTurn: make(chan struct{}, 1),
 	}
-	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Version: "1", Tools: s.tools(), Now: clk.Now, Changed: s.save})
-	s.loadStories()
+	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Version: "1", Tools: s.tools(), Now: clk.Now, Changed: s.saveLoaded})
 	var st saved
 	if _, err := s.doc.Load(&st); err != nil {
-		return nil, err
+		return nil, saved{}, err
 	}
+	return s, st, nil
+}
+
+// isLoaded reports whether finish is done.
+func (s *server) isLoaded() bool {
+	select {
+	case <-s.loaded:
+		return true
+	default:
+		return false
+	}
+}
+
+// saveLoaded saves, once finish is done: before then there is nothing
+// new, and the playthroughs aren't restored yet.
+func (s *server) saveLoaded() {
+	if s.isLoaded() {
+		s.save()
+	}
+}
+
+// finish reads the stories and restores the saves st, then lets the
+// calls waiting on it through.
+func (s *server) finish(st saved) {
+	s.loadStories()
 	groups := map[string]bool{} // the chats of group playthroughs, saved before stories left groups
 	for id, c := range st.Chats {
 		if c != nil && validID(id, "c_") {
@@ -210,8 +252,8 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 	}
 	s.mu.Unlock()
 	s.log.Printf("started: %d stories, %d playthroughs, %d ops held", len(s.stories), n, len(outbox))
+	close(s.loaded)
 	s.save()
-	return s, nil
 }
 
 // loadStories reads every .twee, .tw and .txt file in the story
@@ -1250,6 +1292,31 @@ func listName(e entry) string {
 // tools are the engine's tools, all for the bot alone: none is offered to
 // the model.
 func (s *server) tools() []addon.Tool {
+	ts := s.toolList()
+	for i, t := range ts {
+		call := t.Call
+		ts[i].Call = func(ctx context.Context, c *addon.Context, args json.RawMessage) (addon.Result, error) {
+			if t.Name == storyTool || t.Name == pickTool {
+				if !s.isLoaded() {
+					return addon.Text(loadingText), nil
+				}
+			}
+			select {
+			case <-s.loaded:
+				return call(ctx, c, args)
+			case <-ctx.Done():
+				return addon.Result{}, ctx.Err()
+			}
+		}
+	}
+	return ts
+}
+
+// loadingText answers a command before the stories are read.
+const loadingText = "The stories are still loading; try again in a minute."
+
+// toolList is the engine's tools as they run once the stories are read.
+func (s *server) toolList() []addon.Tool {
 	bot := []string{"bot"}
 	args := json.RawMessage(`{"type":"object","properties":{"args":{"type":"string"}}}`)
 	return []addon.Tool{

@@ -2138,3 +2138,29 @@ func TestEndingFoundInPlay(t *testing.T) {
 		t.Fatalf("newer story %q", posts)
 	}
 }
+
+// TestLoading: before the stories are read, a command says so, and
+// nothing is saved over the saves not yet restored.
+func TestLoading(t *testing.T) {
+	dir := t.TempDir()
+	cfg, err := loadConfig(func(k string) string { return map[string]string{"STORY_STATE_DIR": dir}[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, st, err := openServer(cfg, realClock{}, log.New(io.Discard, "", 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := s.tools()[0].Call(context.Background(), nil, json.RawMessage(`{}`))
+	if err != nil || !strings.Contains(fmt.Sprint(res), loadingText) {
+		t.Errorf("before: %v %v", res, err)
+	}
+	s.saveLoaded()
+	if _, err := os.Stat(filepath.Join(dir, "story.json")); err == nil {
+		t.Error("saved before loading")
+	}
+	s.finish(st)
+	if !s.isLoaded() {
+		t.Error("not loaded")
+	}
+}

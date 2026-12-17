@@ -85,7 +85,7 @@ func run() int {
 	if remote, err = newRemote(cfg.Translations, logger.Printf); err != nil {
 		logger.Printf("%v", err)
 	}
-	s, err := newServer(cfg, realClock{}, logger)
+	s, st, err := openServer(cfg, realClock{}, logger)
 	if err != nil {
 		logger.Printf("can't start: %v", err)
 		fmt.Fprintf(os.Stderr, "storyengine: %v\n", err)
@@ -93,9 +93,12 @@ func run() int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
+	go s.finish(st)
 	err = s.srv.Run(ctx, os.Stdin, stdout)
-	s.stopTimers()
-	s.save()
+	if s.isLoaded() { // else nothing has changed, and finish may still be restoring
+		s.stopTimers()
+		s.save()
+	}
 	if err != nil && !errors.Is(err, context.Canceled) {
 		logger.Printf("stopped: %v", err)
 		return 1
