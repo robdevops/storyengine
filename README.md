@@ -193,7 +193,7 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
 2. **Add stories.** Put `.twee`, `.tw` or `.txt` files in the stories
    folder, `addons/story/stories` in signalbot's state directory
    (`/var/lib/private/signalbot` under systemd), or set `STORY_DIR`, with
-   any `NAME.add.twee` beside its story, or a folder for each game (below). The folders must belong to the
+   any `NAME.add.twee` beside its story, or a folder for each story or game (below). The folders must belong to the
    bot's user, or the engine can't start ("server exited" in signalbot's
    log). To try the sample, under systemd:
 
@@ -264,23 +264,42 @@ For a story in several languages, name each file after its language,
 `mystory_en.twee`, `mystory_de.twee` or `mystory.de.twee`, each with the
 same `StoryTitle`: the list shows them as one story.
 
-### A folder for each game
+### A folder for each story
 
-A game's files can keep their own names in a folder named after the
-game, so two games whose files have the same names don't clash. In
-`stories/mygame/`, `Story_en.txt` and `Story_de.txt` are the stories
-`/story mygame_en` and `/story mygame_de`, listed as one, titled with
-their `StoryTitle` (the one most of them have), or the folder's name if
-they have none. Each file's add-on goes beside it, `Story_en.add.twee`.
-The folder's name is the stories' id, so use letters, digits, `-` and
-`_`.
+An author's story files can keep their own names in a folder named
+after the story, so two stories whose files have the same names don't
+clash. In `stories/mystory/`, `Story_en.txt` and `Story_de.txt` are the
+stories `/story mystory_en` and `/story mystory_de`, listed as one,
+titled with their `StoryTitle` (the one most of them have), or the
+folder's name if they have none. Each file's add-on goes beside it,
+`Story_en.add.twee`. A `.txt` file with no `::` passage line in it,
+like notes or a licence, is ignored, but any other `.txt` there is read
+as a story. The folder's name is the stories' id, so use letters,
+digits, `-` and `_`.
+
+**Moving story files into a folder.** If a story's files, say
+`Story_en.txt`, are in the stories folder itself, move them with their
+add-ons into a folder of their own, like `stories/mystory/`. Their ids
+change, from `story_en` to `mystory_en`, and saved progress moves with
+them: when the engine starts, each chat's playthrough, endings found and
+rewinds kept under `story_en` move to `mystory_en`. Move the files,
+don't copy them: while a `Story_en.txt` is still in the stories folder
+itself, its saves stay with it. When another folder also has a
+`Story_en.txt`, they go to the one whose story has every passage they
+name. Only if both do, or neither, are they left under the old id: such
+a playthrough is stopped, and its endings found are counted again only
+once the file is back where it was. A list of stories posted before the
+move still names the old ids: send `/story` for a new one.
+
+### A game's package
 
 For a game whose Android package keeps its story in `assets/`, as
 `StoryData_XX.txt` for each language `XX`, as waypoints files, or as
 `.nge` files in folders of `assets/` (docs/FORMAT.md, Stories in
 the `.nge` node-graph XML format), put
 the package itself in the stories folder: a zip of split APKs, an
-`.apk`, `.xapk`, `.apks` or `.apkm`. Its id is made from the app's own
+`.apk`, `.xapk`, `.apks` or `.apkm`, or a slim copy of one. Its id is
+made from the app's own
 package id, so the file's name doesn't matter: `org.example.alice.google`
 is `/story alice_en`, `alice_de` (docs/FORMAT.md, A package in the
 stories folder itself, has the rule); `storyengine check
@@ -290,11 +309,14 @@ after that id, `alice_en.add.twee`, or after the package file,
 the first by file name is read: remove the old one when you add a new
 one.
 
-Or put the package, or the package unpacked, in a folder of its own,
-with the game's add-ons: the folder's name is then its id, as for any
-game folder. Each add-on is named after its story file,
-`StoryData_XX.add.twee`, or after its id, `mygame_XX.add.twee`. Under
-systemd, with the package in `game.zip` and the add-ons in `addons`:
+Or put the package in a folder of its own, with the game's add-ons: the
+folder's name is then its id, `/story mygame_en`. Each add-on is named
+after its story file in the package, `StoryData_XX.add.twee`, or after
+its id, `mygame_XX.add.twee`. A game's folder holds the game and its
+add-ons only: story files beside the package are ignored, and
+`storyengine check` says so; put a story of your own in a folder of its
+own. Under systemd, with the package in `game.zip` and the add-ons in
+`addons`:
 
 ```
 D=/var/lib/private/signalbot/addons/story/stories/mygame
@@ -302,8 +324,8 @@ sudo install -D -m 644 -t $D game.zip addons/*.add.twee
 sudo chown -R --reference=/var/lib/private/signalbot /var/lib/private/signalbot/addons
 ```
 
-The stories are those of the files in its `assets/`, as if copied into
-the folder (docs/FORMAT.md, Game packages). Much of what an add-on says, its
+The stories are those of the files in its `assets/` (docs/FORMAT.md,
+Game packages). Much of what an add-on says, its
 busy and waiting lines, speakers, checkpoints, endings and joined
 choices, is derived from the package itself (its title in title case,
 speakers' names from the story's text where the code has none; for an
@@ -316,11 +338,17 @@ language, where a package has one, is a story of its own, `/story
 mygame`, listed apart, unless it is an older copy of one language's
 file, 90% or more of its passages the same: then it is not listed,
 nor its add-on, `storyengine check` says so, and its saves move to
-that language's story. To leave out another, copy the story files you want
-from `assets/` into the folder in place of the package: a `.txt` file
-with no `::` passage line in it, like notes or a licence, is ignored,
-but any other `.txt` there is read as a story. Then `storyengine check
-stories/mygame` checks each language, from the package or the files.
+that language's story. To leave a language out, or keep a package
+small, make a slim copy of it (Slim packages, above). `storyengine
+check stories/mygame` checks each language.
+
+**A game's files taken out of its package** are not read: a folder of
+its waypoints, categories and strings files, or the app unpacked into a
+folder, with `assets/` in it. The log and `storyengine check` say so.
+Put the package in their place, or a slim copy of it, `storyengine
+slim PACKAGE -o stories/mygame/`, and remove the loose files; a game's
+own `StoryData_XX.txt` files in the stories folder go the same way, and
+their saves move to the package's stories when the engine starts.
 
 **A Unity game.** A computer game made in Unity with Fungus is read
 from its build: put its data folder, `NAME_Data` with `Managed/` in it,
@@ -335,39 +363,6 @@ folder itself takes its app's. To keep their saves, add `formerly:
 mygame_en` to the `StorySettings` of each language's add-on, with that
 language's old id (docs/FORMAT.md): the engine moves them, and its
 extra stories', when it starts.
-
-**Moving a game into a folder.** If a game's `StoryData_XX.txt` files
-are in the stories folder itself, move them with their add-ons into a
-folder of their own, like `stories/mygame/`. Their ids change, from
-`storydata_en` to `mygame_en`, and saved progress moves with them: when
-the engine starts, each chat's playthrough, endings found and rewinds
-kept under `storydata_en` move to `mygame_en`. Move the files, don't
-copy them: while a `StoryData_en.txt` is still in the stories folder
-itself, its saves stay with it. When another game's
-folder also has a `StoryData_en.txt`, they go to the one whose story has
-every passage they name. Only if both do, or neither, are they left
-under the old id: such a playthrough is stopped, and its endings found
-are counted again only once the file is back where it was. A list of
-stories posted before the move still names the old ids: send `/story`
-for a new one.
-
-A story in the waypoints/categories JSON format is a folder: copy the
-folder, with its `waypoints_XX.json` and `categories_XX.json` for each
-language, and its `strings_XX.json` if it has them, into the stories
-folder, for example `stories/garden/`. Each language is a story,
-`/story garden_en`, all listed as one, titled with the folder's name.
-The strings file gives it its busy and waiting lines and its
-checkpoints, where it has them. Its add-on, for example
-`garden_en.add.twee` (or any name ending `_en.add.twee`), goes in the folder, and can give it a title,
-endings, checkpoints and the speakers' names, in place of the strings
-file's. Under systemd:
-
-```
-sudo cp -r garden /var/lib/private/signalbot/addons/story/stories/
-sudo chown -R --reference=/var/lib/private/signalbot /var/lib/private/signalbot/addons
-```
-
-`storyengine check stories/garden` checks each language.
 
 To check a story you wrote: `storyengine check mystory.twee`, or a
 folder story's folder, which also says what in it is left out. Passages

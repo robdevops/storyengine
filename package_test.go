@@ -100,42 +100,6 @@ func TestPackageSplitZip(t *testing.T) {
 	}
 }
 
-// TestPackageSameAsCopied: a package gives the stories its assets give
-// copied into a folder by hand.
-func TestPackageSameAsCopied(t *testing.T) {
-	root := t.TempDir()
-	assets := aliceAssets()
-	delete(assets, "licence.txt") // copied by hand, only the story files
-	delete(assets, "strings_en.xml")
-	writeFiles(t, filepath.Join(root, "copied", "alice"), assets)
-	writeFiles(t, filepath.Join(root, "package", "alice"), map[string]string{"alice.apk": apkOf(t, aliceAssets())})
-	for _, dir := range []string{"copied", "package"} {
-		writeFiles(t, filepath.Join(root, dir, "alice"), map[string]string{"StoryData_en.add.twee": ":: StoryEndings\n[[Home|Bye]]\n"})
-	}
-	copied, notes := scanFolder(filepath.Join(root, "copied", "alice"))
-	pkg, pnotes := scanFolder(filepath.Join(root, "package", "alice"))
-	if len(copied) != 3 || len(pkg) != len(copied) || len(notes)+len(pnotes) != 0 {
-		t.Fatalf("variants %d and %d, notes %q %q", len(copied), len(pkg), notes, pnotes)
-	}
-	for i, v := range copied {
-		p := pkg[i]
-		a, err := readVariant(v)
-		if err != nil {
-			t.Fatal(err)
-		}
-		b, err := readVariant(p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if v.id != p.id || v.old != p.old || a.Title != b.Title || !slices.Equal(a.Order, b.Order) || !slices.Equal(a.Endings(), b.Endings()) {
-			t.Errorf("%s: %+v\nand %+v", v.id, v, p)
-		}
-		if want := filepath.Join(root, "package", "alice", "alice.apk", "assets", filepath.Base(v.twee)); p.twee != want {
-			t.Errorf("%s: label %q", p.id, p.twee)
-		}
-	}
-}
-
 // TestPackageWaypoints: an .apk of a waypoints game gives a story in each
 // language, with its strings file and its add-on, named after its id.
 func TestPackageWaypoints(t *testing.T) {
@@ -162,8 +126,7 @@ func TestPackageWaypoints(t *testing.T) {
 }
 
 // TestPackageForms: a package is also an .xapk whose app is not named
-// base.apk, the unzipped base.apk with its configs, or the app unpacked,
-// a folder with assets/.
+// base.apk, or the unzipped base.apk with its configs.
 func TestPackageForms(t *testing.T) {
 	root := t.TempDir()
 	assets := map[string]string{"StoryData_en.txt": gameStory("Alice", "Hi, Bob.")}
@@ -171,9 +134,7 @@ func TestPackageForms(t *testing.T) {
 		"manifest.json": "{}", "config.en.apk": zipOf(t, nil), "com.example.alice.apk": apkOf(t, assets), "icon.png": "png",
 	})})
 	writeFiles(t, filepath.Join(root, "split"), map[string]string{"base.apk": apkOf(t, assets), "config.de.apk": zipOf(t, nil)})
-	writeFiles(t, filepath.Join(root, "unpacked", "assets"), assets)
-	writeFiles(t, filepath.Join(root, "unpacked", "res"), map[string]string{"x.xml": "x"})
-	for _, form := range []string{"xapk", "split", "unpacked"} {
+	for _, form := range []string{"xapk", "split"} {
 		vs, notes := scanFolder(filepath.Join(root, form))
 		if len(vs) != 1 || vs[0].id != form+"_en" || len(notes) != 0 {
 			t.Errorf("%s: %+v, notes %q", form, vs, notes)
@@ -185,16 +146,17 @@ func TestPackageForms(t *testing.T) {
 	}
 }
 
-// TestPackageOwnFiles: a folder's own story files are its story, and its
-// package is left out, with a note; of two packages, the first by name is
-// read, but a base.apk first.
+// TestPackageOwnFiles: a game's folder is read from its package, and
+// story files beside it are left out, with a note; of two packages, the
+// first by name is read, but a base.apk first.
 func TestPackageOwnFiles(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "alice")
 	writeFiles(t, dir, map[string]string{"Story_fr.txt": gameStory("Alice", "Salut."), "game.zip": splitZip(t, aliceAssets())})
 	vs, notes := scanFolder(dir)
-	if len(vs) != 1 || vs[0].id != "alice_fr" || len(notes) != 1 || notes[0] != filepath.Join(dir, "game.zip")+": ignored, as the folder has story files of its own" {
-		t.Errorf("%+v, notes %q", vs, notes)
+	if len(vs) != 3 || slices.ContainsFunc(vs, func(v variant) bool { return v.id == "alice_fr" }) || len(notes) != 1 ||
+		notes[0] != filepath.Join(dir, "Story_fr.txt")+": ignored, as the folder's story is its game, game.zip; put a story of your own in a folder of its own" {
+		t.Errorf("%d variants, notes %q", len(vs), notes)
 	}
 	os.Remove(filepath.Join(dir, "Story_fr.txt"))
 	writeFiles(t, dir, map[string]string{"other.apk": apkOf(t, nil)})
@@ -243,7 +205,7 @@ func TestPackageCheck(t *testing.T) {
 	} {
 		out.Reset()
 		path := filepath.Join(root, name)
-		if code := checkFiles([]string{path}, &out); code != 1 || out.String() != filepath.Join(root, want)+path+": no waypoints_XX.json or Twee story file in it\n" {
+		if code := checkFiles([]string{path}, &out); code != 1 || out.String() != filepath.Join(root, want)+path+": no story in it\n" {
 			t.Errorf("%s: %d\n%s", name, code, out.String())
 		}
 	}
@@ -280,7 +242,7 @@ func TestPackageCheckIgnored(t *testing.T) {
 	writeFiles(t, dir, map[string]string{"game.zip": splitZip(t, aliceAssets()), "zz.zip": splitZip(t, aliceAssets())})
 	var out bytes.Buffer
 	zz := filepath.Join(dir, "zz.zip")
-	if code := checkFiles([]string{zz}, &out); code != 1 || out.String() != zz+": ignored, as the folder's package is game.zip\n"+zz+": no waypoints_XX.json or Twee story file in it\n" {
+	if code := checkFiles([]string{zz}, &out); code != 1 || out.String() != zz+": ignored, as the folder's package is game.zip\n"+zz+": no story in it\n" {
 		t.Errorf("zz.zip: %d\n%s", code, out.String())
 	}
 	out.Reset()
@@ -290,15 +252,15 @@ func TestPackageCheckIgnored(t *testing.T) {
 	}
 	writeFiles(t, dir, map[string]string{"Story_fr.txt": gameStory("Alice", "Salut.")})
 	out.Reset()
-	game := filepath.Join(dir, "game.zip")
-	if code := checkFiles([]string{game}, &out); code != 1 || out.String() != game+": ignored, as the folder has story files of its own\n"+game+": no waypoints_XX.json or Twee story file in it\n" {
-		t.Errorf("own files: %d\n%s", code, out.String())
+	fr := filepath.Join(dir, "Story_fr.txt")
+	if code := checkFiles([]string{fr}, &out); code != 0 || !strings.HasPrefix(out.String(), fr+": ignored, as the folder's story is its game, game.zip; put a story of your own in a folder of its own\n"+fr+": ok,") {
+		t.Errorf("a story file beside the game: %d\n%s", code, out.String())
 	}
 }
 
 // TestPackageChoice: a folder's packages are tried in turn until one has
-// a story, hidden files are none, an assets/ that is a link is one, and
-// config.apk is an app's name, not a split's.
+// a story, hidden files are none, and config.apk is an app's name, not a
+// split's.
 func TestPackageChoice(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "alice")
@@ -314,16 +276,6 @@ func TestPackageChoice(t *testing.T) {
 		filepath.Join(dir, "zz.apk") + ": ignored, as the folder's package is game.zip",
 	}; len(vs) != 3 || !slices.Equal(notes, want) {
 		t.Errorf("%d variants, notes %q", len(vs), notes)
-	}
-	writeFiles(t, filepath.Join(root, "unpacked"), map[string]string{"StoryData_en.txt": gameStory("Alice", "Hi.")})
-	dir = filepath.Join(root, "bob")
-	writeFiles(t, dir, map[string]string{"a.zip": splitZip(t, aliceAssets())})
-	if err := os.Symlink(filepath.Join(root, "unpacked"), filepath.Join(dir, "assets")); err != nil {
-		t.Fatal(err)
-	}
-	vs, notes = scanFolder(dir)
-	if len(vs) != 1 || vs[0].id != "bob_en" || !slices.Equal(notes, []string{filepath.Join(dir, "a.zip") + ": ignored, as the folder's package is assets"}) {
-		t.Errorf("linked assets/: %+v, notes %q", vs, notes)
 	}
 	if !isPackage("config.apk") || isPackage("config.en.apk") || isPackage("split_config.arm64_v8a.apk") {
 		t.Error("isPackage")

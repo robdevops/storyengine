@@ -506,25 +506,6 @@ func TestRemoteTimes(t *testing.T) {
 	}
 }
 
-// TestRemoteUnpacked: an unpacked app's id and version are read from the
-// manifest beside its assets/, and its fixes downloaded beside assets/.
-func TestRemoteUnpacked(t *testing.T) {
-	files := map[string]string{"a/one.json": remoteFix("Hallo, entpackt.")}
-	dir := filepath.Join(t.TempDir(), "alice")
-	for name, src := range remoteApk(remoteApp, "1.0") {
-		writeFiles(t, filepath.Join(dir, filepath.Dir(name)), map[string]string{filepath.Base(name): src})
-	}
-	site := remoteSite(t, files, cnEntry("a/one.json", pkgFor("1.0", 1, true)))
-	site.use(t, nil)
-	out, _ := checkOut("-v", dir)
-	if !strings.Contains(out, "fixes cn: 1 applied") || !strings.Contains(out, "listed for version 1.0") {
-		t.Errorf("%s", out)
-	}
-	if b, err := os.ReadFile(filepath.Join(dir, "assets.fix.cn.fetched.json")); err != nil || !strings.Contains(string(b), "entpackt") {
-		t.Errorf("kept %q, %v", b, err)
-	}
-}
-
 // TestRemoteCantKeep: where nothing can be written beside the package,
 // the index and file can't be kept, and each says so; nothing is used.
 func TestRemoteCantKeep(t *testing.T) {

@@ -17,10 +17,10 @@ import (
 
 // A game package is an Android app as its store ships it: a zip of split
 // APKs (base.apk and config.*.apk, also as .xapk, .apks or .apkm), one
-// .apk, or the app unpacked, a folder with assets/ in it. Its story files
-// are in assets/, and are read as if they had been copied into the
-// folder: see scanFolder. A zip of a Unity build is a package too, read
-// as unity.go says.
+// .apk, or a slim copy of one (slim.go). Its story files are in assets/,
+// and are read from there: see scanFolder. A zip of a Unity build is a
+// package too, read as unity.go says. An app unpacked into a folder, with
+// assets/ in it, is not read: see unpackedNote.
 
 // The most a package's entries may hold, uncompressed: a nested APK, or
 // its story files in all, and a story file.
@@ -92,7 +92,7 @@ func isDex(name string) bool {
 }
 
 // packagesIn is the game packages in a folder, in the order they are
-// tried: its assets/ folder, its base.apk, then its package files by name.
+// tried: its base.apk, then its package files by name.
 func packagesIn(dir string, entries []os.DirEntry) []string {
 	var pkgs []string
 	for _, e := range entries {
@@ -103,10 +103,34 @@ func packagesIn(dir string, entries []os.DirEntry) []string {
 	if i := slices.IndexFunc(pkgs, func(p string) bool { return strings.EqualFold(filepath.Base(p), "base.apk") }); i > 0 {
 		pkgs[0], pkgs[i] = pkgs[i], pkgs[0]
 	}
-	if st, err := os.Stat(filepath.Join(dir, "assets")); err == nil && st.IsDir() {
-		pkgs = slices.Insert(pkgs, 0, filepath.Join(dir, "assets"))
-	}
 	return pkgs
+}
+
+// unpackedNote is the note on a folder, dir, holding an app unpacked,
+// an assets/ folder with the app's manifest, code or res/ beside it: it
+// is not read, and a package, or a slim copy of one, takes its place; ""
+// if dir holds none.
+func unpackedNote(dir string) string {
+	if st, err := os.Stat(filepath.Join(dir, "assets")); err != nil || !st.IsDir() {
+		return ""
+	}
+	entries, _ := os.ReadDir(dir)
+	if !slices.ContainsFunc(entries, func(e os.DirEntry) bool {
+		return e.Name() == "AndroidManifest.xml" || isDex(e.Name()) || e.IsDir() && e.Name() == "res"
+	}) {
+		return "" // an author's folder of pictures, say
+	}
+	return fmt.Sprintf("%s: %s: put the game's package in the folder in its place, or a slim copy of it (%s)",
+		filepath.Join(dir, "assets"), unpackedApp, slimHint(dir))
+}
+
+// unpackedApp begins the note on an unpacked app's assets/.
+const unpackedApp = "ignored, as an app unpacked into a folder is no longer read"
+
+// slimHint is the command that makes a slim copy of a game's package
+// in the folder dir.
+func slimHint(dir string) string {
+	return "storyengine slim PACKAGE -o " + filepath.Join(dir, "") + string(filepath.Separator)
 }
 
 // scanPackage is the variants of the story in the package at pkg, named
@@ -122,77 +146,23 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 // packageStories is scanPackage without the package's fix files, and
 // the app's id and version (none for a Unity build).
 func packageStories(pkg, name string, addOn func(stem, id string) string) ([]variant, []string, appMeta) {
-	if st, err := os.Stat(pkg); err == nil && !st.IsDir() {
-		if data := unityZipData(pkg); data != "" { // a Unity build (unity.go)
-			return []variant{unityVariant(pkg+"!"+data, name, addOn)}, nil, appMeta{}
-		}
+	if data := unityZipData(pkg); data != "" { // a Unity build (unity.go)
+		return []variant{unityVariant(pkg+"!"+data, name, addOn)}, nil, appMeta{}
 	}
-	dir, byPath := pkg, map[string][]byte{} // an unpacked app's assets/ is read from disk
-	var names []string
-	app := &pkgApp{}
-	var meta appMeta // the app's id and version, to look its fixes up by (remote.go)
-	if st, err := os.Stat(pkg); err == nil && st.IsDir() {
-		entries, _ := os.ReadDir(pkg)
-		for _, e := range entries {
-			if !e.IsDir() && isStoryAsset(e.Name()) {
-				names = append(names, e.Name())
-			}
-		}
-		filepath.WalkDir(pkg, func(p string, d os.DirEntry, err error) error { // a node-graph story's, in folders
-			rel, rerr := filepath.Rel(pkg, p)
-			rel = filepath.ToSlash(rel)
-			switch {
-			case err != nil || rerr != nil:
-			case d.IsDir() && rel != "." && strings.Count(rel, "/") >= 4:
-				return filepath.SkipDir
-			case d.Type().IsRegular() && isGraphAsset(rel):
-				names = append(names, rel)
-			}
-			return nil
-		})
-		app.open = func(name string, limit uint64) ([]byte, error) { // beside assets/
-			p := filepath.Join(filepath.Dir(pkg), filepath.FromSlash(name))
-			if st, err := os.Stat(p); err != nil || !st.Mode().IsRegular() || uint64(st.Size()) > limit {
-				return nil, fmt.Errorf("%s: no file within the limit", name)
-			}
-			return os.ReadFile(p)
-		}
-		app.list = func(prefix string, limit uint64) [][]byte { return readDirFiles(filepath.Dir(pkg), prefix, limit) }
-		app.files = func() *appFiles { return openAppFiles("", filepath.Dir(pkg)) }
-		if remote != nil { // its manifest, beside assets/, read only to look its fixes up
-			if b, err := app.open("AndroidManifest.xml", maxManifest); err == nil {
-				meta = manifestMeta(b)
-			}
-		}
-		var total uint64 // its code, beside assets/, for a Twee story or an engine.js app's only
-		if entries, _ = os.ReadDir(filepath.Dir(pkg)); !hasCode(names) {
-			entries = nil
-		}
-		for _, e := range entries {
-			if st, err := e.Info(); err == nil && isDex(e.Name()) && st.Mode().IsRegular() && uint64(st.Size()) <= maxEntry {
-				if total += uint64(st.Size()); total > maxNested {
-					break
-				}
-				if b, err := os.ReadFile(filepath.Join(filepath.Dir(pkg), e.Name())); err == nil {
-					app.dex = append(app.dex, b)
-				}
-			}
-		}
-	} else {
-		files, dexes, m, err := readPackage(pkg)
-		if err != nil {
-			return nil, []string{fmt.Sprintf("%s: %v", pkg, err)}, appMeta{}
-		}
-		meta = m
-		dir = filepath.Join(pkg, "assets")
-		for n, b := range files {
-			byPath[filepath.Join(dir, n)] = b
-		}
-		names, app.dex, app.id = slices.Sorted(maps.Keys(files)), dexes, m.id
-		app.open = func(name string, limit uint64) ([]byte, error) { return readAppFile(pkg, name, limit) }
-		app.list = func(prefix string, limit uint64) [][]byte { return readAppFiles(pkg, prefix, limit) }
-		app.files = func() *appFiles { return openAppFiles(pkg, "") }
+	byPath, app := map[string][]byte{}, &pkgApp{}
+	files, dexes, meta, err := readPackage(pkg)
+	if err != nil {
+		return nil, []string{fmt.Sprintf("%s: %v", pkg, err)}, appMeta{}
 	}
+	dir := filepath.Join(pkg, "assets")
+	for n, b := range files {
+		byPath[filepath.Join(dir, n)] = b
+	}
+	names := slices.Sorted(maps.Keys(files))
+	app.dex, app.id = dexes, meta.id
+	app.open = func(name string, limit uint64) ([]byte, error) { return readAppFile(pkg, name, limit) }
+	app.list = func(prefix string, limit uint64) [][]byte { return readAppFiles(pkg, prefix, limit) }
+	app.files = func() *appFiles { return openAppFiles(pkg) }
 	vs, notes := scanFiles(dir, name, names, byPath, addOn)
 	ref := &pkgRef{} // the English variant, else the first with a language: a no-language one is a story of its own
 	for i := range vs {
@@ -294,33 +264,6 @@ func readAppFiles(path, prefix string, limit uint64) [][]byte {
 			out = append(out, b)
 		}
 	}
-	return out
-}
-
-// readDirFiles is readAppFiles for an app unpacked in dir.
-func readDirFiles(dir, prefix string, limit uint64) [][]byte {
-	var out [][]byte
-	var total uint64
-	filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-		rel, rerr := filepath.Rel(dir, p)
-		if err != nil || rerr != nil || d.IsDir() || !strings.HasPrefix(filepath.ToSlash(rel), prefix) {
-			if d != nil && d.IsDir() && p != dir && !strings.HasPrefix(prefix, filepath.ToSlash(rel)) && !strings.HasPrefix(filepath.ToSlash(rel), prefix) {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		st, err := d.Info()
-		if err != nil || !st.Mode().IsRegular() {
-			return nil
-		}
-		if total += uint64(st.Size()); total > limit {
-			return filepath.SkipAll
-		}
-		if b, err := os.ReadFile(p); err == nil {
-			out = append(out, b)
-		}
-		return nil
-	})
 	return out
 }
 
@@ -494,19 +437,14 @@ func packageVariants(path string) ([]variant, []string) {
 // appFiles is an app's files, open: those of its APK and, for a zip of
 // split APKs, of each of its other APKs after it (a split's config of a
 // language or a density, whose pictures its resources.arsc names), each
-// read once; or those of an app unpacked in a folder.
+// read once.
 type appFiles struct {
-	dir    string
 	zips   []*zip.Reader
 	closer io.Closer
 }
 
-// openAppFiles opens the files of the app in the package at path, or
-// unpacked in folder dir if dir isn't "".
-func openAppFiles(path, dir string) *appFiles {
-	if dir != "" {
-		return &appFiles{dir: dir}
-	}
+// openAppFiles opens the files of the app in the package at path.
+func openAppFiles(path string) *appFiles {
 	zr, err := zip.OpenReader(path)
 	if err != nil {
 		return &appFiles{}
@@ -545,16 +483,6 @@ func openAppFiles(path, dir string) *appFiles {
 // read reads the app's file name, from the first APK that has it: at
 // most limit bytes.
 func (a *appFiles) read(name string, limit uint64) ([]byte, error) {
-	if a.dir != "" {
-		p := filepath.Join(a.dir, filepath.FromSlash(name))
-		if !filepath.IsLocal(filepath.FromSlash(name)) {
-			return nil, fmt.Errorf("%s: not a file of the app", name)
-		}
-		if st, err := os.Stat(p); err != nil || !st.Mode().IsRegular() || uint64(st.Size()) > limit {
-			return nil, fmt.Errorf("%s: no file within the limit", name)
-		}
-		return os.ReadFile(p)
-	}
 	for _, z := range a.zips {
 		for _, f := range z.File {
 			if f.Name == name {
@@ -567,12 +495,6 @@ func (a *appFiles) read(name string, limit uint64) ([]byte, error) {
 
 // tables is the resources.arsc of each of the app's APKs, its own first.
 func (a *appFiles) tables() [][]byte {
-	if a.dir != "" {
-		if b, err := a.read("resources.arsc", maxTable); err == nil {
-			return [][]byte{b}
-		}
-		return nil
-	}
 	var out [][]byte
 	for _, z := range a.zips {
 		for _, f := range z.File {

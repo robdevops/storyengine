@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -55,25 +56,32 @@ const gardenCategories = `[
 	{"identifier": "Bye", "title": "Leave", "short": "Leave", "full": "Leave", "destructive": false}]}
 ]`
 
-// writeGarden writes the folder story garden, in English and German, with
-// an add-on for the English, in dir.
-func writeGarden(t *testing.T, dir string) string {
-	t.Helper()
-	g := filepath.Join(dir, "garden")
-	os.MkdirAll(g, 0o700)
-	files := map[string]string{
+// gardenAssets is the assets of the game garden's package: its story in
+// the waypoints/categories JSON format, in English and German.
+func gardenAssets() map[string]string {
+	return map[string]string{
 		"waypoints_en.json":  gardenWaypoints("Hello from Alice.", "Bob is out.", "Back soon.", "I'm back.", "Staying.", "Still here.", "Third time.", "Bye."),
 		"categories_en.json": gardenCategories,
 		"waypoints_DE.json":  gardenWaypoints("Hallo von Alice.", "Bob ist weg.", "Bin gleich da.", "Wieder da.", "Ich bleibe.", "Immer noch da.", "Zum dritten Mal.", "Tschüss."),
 		"categories_de.json": gardenCategories,
-		"garden_en.add.twee": ":: StoryEndings\n[[Home|Bye]]\n\n:: StorySpeakers\nalice: Ally\n\n:: StoryCheckpoints\n[[The garden|Gate]]\n",
 		"strings_en.json":    `{"ui": "ignored"}`,
 	}
-	for name, src := range files {
-		if err := os.WriteFile(filepath.Join(g, name), []byte(src), 0o600); err != nil {
-			t.Fatal(err)
-		}
+}
+
+// writeGarden writes the game folder garden in dir: its package, of
+// gardenAssets with any assets given in their place, and an add-on for
+// the English beside it.
+func writeGarden(t *testing.T, dir string, assets ...map[string]string) string {
+	t.Helper()
+	g := filepath.Join(dir, "garden")
+	files := gardenAssets()
+	for _, more := range assets {
+		maps.Copy(files, more)
 	}
+	writeFiles(t, g, map[string]string{
+		"garden.apk":         apkOf(t, files),
+		"garden_en.add.twee": ":: StoryEndings\n[[Home|Bye]]\n\n:: StorySpeakers\nalice: Ally\n\n:: StoryCheckpoints\n[[The garden|Gate]]\n",
+	})
 	return g
 }
 
@@ -150,8 +158,8 @@ func TestFolderStory(t *testing.T) {
 	}
 }
 
-// TestFolderCheck: storyengine check takes a folder story, a file of
-// one, or its add-on, and checks each language, saying what it left out.
+// TestFolderCheck: storyengine check takes a game's folder, its package
+// or its add-on, and checks each language, saying what it left out.
 func TestFolderCheck(t *testing.T) {
 	g := writeGarden(t, t.TempDir())
 	var out bytes.Buffer
@@ -161,39 +169,40 @@ func TestFolderCheck(t *testing.T) {
 		!strings.Contains(out.String(), "waypoints_en.json: left out: 1 music_start entries") {
 		t.Errorf("folder: %d\n%s", code, out.String())
 	}
-	for _, f := range []string{"garden_en.add.twee", "waypoints_en.json"} {
-		out.Reset()
-		if code := checkFiles([]string{filepath.Join(g, f)}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 1 || !strings.Contains(out.String(), "waypoints_en.json: ok") {
-			t.Errorf("%s: %d\n%s", f, code, out.String())
-		}
+	out.Reset()
+	if code := checkFiles([]string{filepath.Join(g, "garden_en.add.twee")}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 1 || !strings.Contains(out.String(), "waypoints_en.json: ok") {
+		t.Errorf("the add-on: %d\n%s", code, out.String())
 	}
-	os.WriteFile(filepath.Join(g, "waypoints_fr.json"), []byte(`{"Start": [{"type": "void", "js": "gameData.story.list = [\"a\"];"}, {"type": "waypoint", "js": "\"Nowhere\""}]}`), 0o600)
-	os.WriteFile(filepath.Join(g, "categories_fr.json"), []byte(`[]`), 0o600)
+	g = writeGarden(t, t.TempDir(), map[string]string{
+		"waypoints_fr.json":  `{"Start": [{"type": "void", "js": "gameData.story.list = [\"a\"];"}, {"type": "waypoint", "js": "\"Nowhere\""}]}`,
+		"categories_fr.json": `[]`,
+	})
 	out.Reset()
 	if code := checkFiles([]string{g}, &out); code != 1 || !strings.Contains(out.String(), "isn't a passage") ||
 		!strings.Contains(out.String(), "waypoints_fr.json: skipped: 1 array assignments, as arrays aren't supported") {
 		t.Errorf("a bad language: %d\n%s", code, out.String())
 	}
-	os.Remove(filepath.Join(g, "categories_fr.json"))
+	g = writeGarden(t, t.TempDir(), map[string]string{"waypoints_fr.json": `{"Start": []}`})
 	out.Reset()
 	if code := checkFiles([]string{g}, &out); code != 1 || !strings.Contains(out.String(), "waypoints_fr.json: no categories file") {
 		t.Errorf("no categories: %d\n%s", code, out.String())
 	}
 	out.Reset()
-	if code := checkFiles([]string{t.TempDir()}, &out); code != 1 || !strings.Contains(out.String(), "no waypoints_XX.json") {
+	if code := checkFiles([]string{t.TempDir()}, &out); code != 1 || !strings.Contains(out.String(), "no game package, Unity build or Twee story file in it") {
 		t.Errorf("an empty folder: %d\n%s", code, out.String())
 	}
 }
 
-// TestFolderStrings: a language's strings file makes its busy line, and
-// check says so; one with no waypoints file is noted, and a bad one is
-// reported while its story still plays.
+// TestFolderStrings: a language's strings file in a package makes its
+// busy line, and check says so; a bad one is reported while its story
+// still plays.
 func TestFolderStrings(t *testing.T) {
 	r := newRig(t, nil)
-	g := writeGarden(t, filepath.Join(r.dir, "stories"))
-	os.WriteFile(filepath.Join(g, "strings_de.json"), []byte(`{"story_bob_is_busy": "[Bob ist beschäftigt]", "story_bob_is_busy_long": "[Lange weg]"}`), 0o600)
-	os.WriteFile(filepath.Join(g, "strings_fr.json"), []byte(`{"story_bob_is_busy": "[Bob est occupé]"}`), 0o600)
-	os.WriteFile(filepath.Join(g, "strings_en.json"), []byte(`{"story_bob_is_busy": "[Bob`), 0o600)
+	g := writeGarden(t, filepath.Join(r.dir, "stories"), map[string]string{
+		"strings_de.json": `{"story_bob_is_busy": "[Bob ist beschäftigt]", "story_bob_is_busy_long": "[Lange weg]"}`,
+		"strings_fr.json": `{"story_bob_is_busy": "[Bob est occupé]"}`,
+		"strings_en.json": `{"story_bob_is_busy": "[Bob`,
+	})
 	r.restart(nil)
 	if r.s.stories["garden_en"] == nil || r.s.stories["garden_de"] == nil {
 		t.Fatal("a story left out")
@@ -212,7 +221,6 @@ func TestFolderStrings(t *testing.T) {
 	var out bytes.Buffer
 	code := checkFiles([]string{g}, &out)
 	for _, want := range []string{
-		"strings_fr.json: ignored, as there's no waypoints file in its language",
 		"waypoints_DE.json: strings: made StoryBusy\n",
 		"waypoints_DE.json: strings: made StoryBusyLong\n",
 		"waypoints_DE.json: ok, 7 passages",
@@ -225,42 +233,70 @@ func TestFolderStrings(t *testing.T) {
 	if code != 1 {
 		t.Errorf("check: %d", code)
 	}
-	out.Reset()
-	if code := checkFiles([]string{filepath.Join(g, "strings_de.json")}, &out); code != 0 || !strings.Contains(out.String(), "waypoints_DE.json: strings: made StoryBusy") {
-		t.Errorf("strings_de.json: %d\n%s", code, out.String())
-	}
-	out.Reset()
-	if code := checkFiles([]string{filepath.Join(g, "strings_fr.json")}, &out); code != 0 || !strings.Contains(out.String(), "strings_fr.json: ignored, as there's no waypoints file in its language") {
-		t.Errorf("strings_fr.json: %d\n%s", code, out.String())
-	}
-}
-
-// A strings file that can't be opened, here a link to itself, is
-// skipped and reported, and the story played without it; checking the
-// folder as "." still finds its add-on by the folder's name.
-func TestFolderStringsUnreadable(t *testing.T) {
-	g := writeGarden(t, t.TempDir())
-	os.Remove(filepath.Join(g, "strings_en.json"))
-	if err := os.Symlink("strings_en.json", filepath.Join(g, "strings_en.json")); err != nil {
-		t.Skip(err)
-	}
-	vs := folderVariants(g)
-	i := slices.IndexFunc(vs, func(v variant) bool { return v.id == "garden_en" })
-	if i < 0 || vs[i].strs == "" {
-		t.Fatalf("variants %+v", vs)
-	}
-	st, err := readVariant(vs[i])
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.ContainsFunc(st.Skipped, func(s string) bool { return strings.HasPrefix(s, "skipped: the strings file, as ") }) || st.Busy != nil {
-		t.Errorf("skipped %q", st.Skipped)
-	}
-	t.Chdir(g)
+	t.Chdir(g) // checking the folder as "." still names its story after the folder
 	for _, v := range folderVariants(".") {
 		if !strings.HasPrefix(v.id, "garden_") {
 			t.Errorf(`"." gave id %q`, v.id)
 		}
+	}
+}
+
+// TestLooseCopies: a game's files copied out of its package, a folder of
+// waypoints files or an app unpacked into a folder, are no longer read:
+// the log and check say so, and point to a slim copy of the package; a
+// package put in their place is read, and the loose files are still
+// named.
+func TestLooseCopies(t *testing.T) {
+	r := newRig(t, nil)
+	stories := filepath.Join(r.dir, "stories")
+	loose := filepath.Join(stories, "garden")
+	writeFiles(t, loose, gardenAssets())
+	unpacked := filepath.Join(stories, "orchard")
+	writeFiles(t, filepath.Join(unpacked, "assets"), map[string]string{"StoryData_en.txt": gameStory("Alice", "Hi.")})
+	writeFiles(t, unpacked, map[string]string{"classes.dex": "dex"})
+	r.restart(nil)
+	if ids := storyIDs(r); len(ids) != 0 {
+		t.Fatalf("stories %v", ids)
+	}
+	for _, want := range []string{
+		loose + ": its waypoints_XX.json files are ignored, as a folder of waypoints files is no longer read: put the game's package in the folder in their place, or a slim copy of it (storyengine slim PACKAGE -o " + loose + string(filepath.Separator) + ")",
+		filepath.Join(unpacked, "assets") + ": ignored, as an app unpacked into a folder is no longer read: put the game's package in the folder in its place, or a slim copy of it (storyengine slim PACKAGE -o " + unpacked + string(filepath.Separator) + ")",
+	} {
+		if !strings.Contains(r.logs.String(), want) {
+			t.Errorf("no %q in the log:\n%s", want, r.logs)
+		}
+	}
+
+	var out bytes.Buffer
+	for _, dir := range []string{loose, unpacked} {
+		out.Reset()
+		if code := checkFiles([]string{dir}, &out); code != 1 || !strings.Contains(out.String(), "is no longer read") ||
+			!strings.Contains(out.String(), "storyengine slim PACKAGE -o "+dir+string(filepath.Separator)) ||
+			!strings.Contains(out.String(), dir+": no game package, Unity build or Twee story file in it") {
+			t.Errorf("check %s: %d\n%s", dir, code, out.String())
+		}
+	}
+	for _, f := range []string{"waypoints_en.json", "strings_en.json"} {
+		out.Reset()
+		if code := checkFiles([]string{filepath.Join(loose, f)}, &out); code != 1 || out.String() != loose+": "+looseWaypoints+": put the game's package in the folder in their place, or a slim copy of it (storyengine slim PACKAGE -o "+loose+string(filepath.Separator)+")\n" {
+			t.Errorf("check %s: %d\n%s", f, code, out.String())
+		}
+	}
+
+	writeGarden(t, stories) // the package beside them is read
+	r.restart(nil)
+	if r.s.stories["garden_en"] == nil || r.s.stories["garden_de"] == nil {
+		t.Fatalf("stories %v", storyIDs(r))
+	}
+	if !strings.Contains(r.logs.String(), loose+": "+looseWaypoints) {
+		t.Errorf("the loose files went unnamed:\n%s", r.logs)
+	}
+
+	meadow := filepath.Join(t.TempDir(), "meadow") // an author's folder with an assets/ of pictures is no unpacked app
+	writeFiles(t, meadow, map[string]string{"Story_en.txt": gameStory("Meadow", "Hi, Bob.")})
+	writeFiles(t, filepath.Join(meadow, "assets"), map[string]string{"bob.png": "png"})
+	if vs, notes := scanFolder(meadow); len(vs) != 1 || vs[0].id != "meadow_en" || len(notes) != 0 {
+		t.Errorf("an author's folder: %d variants, notes %q", len(vs), notes)
 	}
 }
 

@@ -18,21 +18,26 @@ import (
 	"github.com/robdevops/storyengine/story"
 )
 
-// A folder story is a folder, NAME, of waypoints_XX.json and
-// categories_XX.json for each language XX, in the waypoints/categories
-// JSON format, with strings_XX.json if it has one: each language is a
-// story, NAME_XX, titled NAME. Its add-on is NAME_XX.add.twee in the
-// folder.
+// A folder story is a folder, NAME, of one of two kinds.
 //
-// A folder of Twee files (.twee, .tw or .txt) is a folder story too: a
-// file whose name ends in a language, FILE_XX.txt or FILE.XX.txt, is the
-// story NAME_XX, and one with none is the story NAME, so a game's files
-// keep their own names in a folder named after the game. Its add-on is
-// beside it, FILE_XX.add.twee, as for a story file, else NAME_XX.add.twee.
-// A .txt file with no "::" passage line (notes, a licence) is left out. A
-// folder with waypoints files is read as those alone. A folder with no
-// story files is read from the Unity build in it (unity.go), else from its
-// game package, if it has one (package.go).
+// A game's folder holds the game, a package (package.go) or a Unity build
+// (unity.go), with its add-ons beside it. Each language XX of its story
+// is the story NAME_XX, its add-on FILE_XX.add.twee, named after the
+// story file in the package, else NAME_XX.add.twee. A package's story is
+// Twee files in its assets/, or the waypoints/categories JSON format,
+// waypoints_XX.json and categories_XX.json for each language XX with
+// strings_XX.json if it has one, or a node-graph story (graph.go). Story
+// files beside the game are left out, as are waypoints files and an
+// app's assets/ copied out of a package (looseWaypointsNote,
+// unpackedNote): a slim copy of the package takes their place.
+//
+// An author's folder holds Twee files (.twee, .tw or .txt) and no game:
+// a file whose name ends in a language, FILE_XX.txt or FILE.XX.txt, is
+// the story NAME_XX, and one with none is the story NAME, so an author's
+// files keep their own names in a folder named after the story. Its
+// add-on is beside it, FILE_XX.add.twee, as for a story file, else
+// NAME_XX.add.twee. A .txt file with no "::" passage line (notes, a
+// licence) is left out.
 
 // variant is one language of a folder story: its id, and its files.
 type variant struct {
@@ -91,8 +96,10 @@ func hasPassage(r io.Reader) bool {
 }
 
 // scanFolder is the variants of the folder story in dir, by id, and
-// notes on the files in it that it leaves out. A folder whose own files
-// hold no story is read from the first of its game packages that has one.
+// notes on the files in it that it leaves out. A folder with a game in
+// it is read from the game: the first of its game packages that has a
+// story, else its Unity build; story files beside the game are left out.
+// A folder with no game is read from its own story files.
 func scanFolder(dir string) ([]variant, []string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -119,25 +126,32 @@ func scanFolder(dir string) ([]variant, []string) {
 	addOn := func(stem, id string) string { // the file's own add-on, else the id's, else the only one for its language
 		return cmp.Or(find(cmp.Or(stem, id)+addOnExt), find(id+addOnExt), onlyAddOn(dir, names, id))
 	}
-	out, notes := scanFiles(dir, name, names, nil, addOn)
-	used := ""
-	if len(out) == 0 { // a Unity build, unpacked here (unity.go)
+	own, notes := scanFiles(dir, name, names, nil, addOn) // an author's story files
+	if n := unpackedNote(dir); n != "" {
+		notes = append(notes, n)
+	}
+	var out []variant
+	used := "" // the game the story is read from: a package, else a Unity build
+	for _, p := range packagesIn(dir, entries) {
+		if used != "" {
+			notes = append(notes, fmt.Sprintf("%s: ignored, as the folder's package is %s", p, filepath.Base(used)))
+			continue
+		}
+		vs, more := scanPackage(p, name, addOn)
+		if notes = append(notes, more...); len(vs) > 0 {
+			out, used = vs, p
+		}
+	}
+	if used == "" { // a Unity build, unpacked here (unity.go)
 		if data := unityDir(dir); data != "" {
 			out, used = []variant{unityVariant(data, name, addOn)}, data
 		}
 	}
-	for _, p := range packagesIn(dir, entries) {
-		switch {
-		case len(out) > 0 && used == "":
-			notes = append(notes, p+": ignored, as the folder has story files of its own")
-		case used != "":
-			notes = append(notes, fmt.Sprintf("%s: ignored, as the folder's package is %s", p, filepath.Base(used)))
-		default:
-			vs, more := scanPackage(p, name, addOn)
-			if notes = append(notes, more...); len(vs) > 0 {
-				out, used = vs, p
-			}
-		}
+	if used == "" {
+		return own, notes
+	}
+	for _, v := range own { // a game's folder holds the game and its add-ons alone
+		notes = append(notes, fmt.Sprintf("%s: ignored, as the folder's story is its game, %s; put a story of your own in a folder of its own", v.twee, filepath.Base(used)))
 	}
 	return out, notes
 }
@@ -165,6 +179,25 @@ func onlyAddOn(dir string, names []string, id string) string {
 	return found
 }
 
+// waypointsCode is the language of a waypoints file, waypoints_XX.json,
+// from its name, and whether name is one.
+func waypointsCode(name string) (string, bool) {
+	code, pre := strings.CutPrefix(strings.ToLower(name), "waypoints_")
+	code, suf := strings.CutSuffix(code, ".json")
+	return code, pre && suf && code != ""
+}
+
+// looseWaypointsNote is the note on a folder, dir, holding waypoints
+// files of its own, copied out of a package: they are not read, and a
+// package, or a slim copy of one, takes their place.
+func looseWaypointsNote(dir string) string {
+	return fmt.Sprintf("%s: %s: put the game's package in the folder in their place, or a slim copy of it (%s)",
+		dir, looseWaypoints, slimHint(dir))
+}
+
+// looseWaypoints begins the note on a folder of waypoints files.
+const looseWaypoints = "its waypoints_XX.json files are ignored, as a folder of waypoints files is no longer read"
+
 // scanFiles is the variants of the story name of the files in dir with
 // the names given, from pkg if they are a package's, with addOn finding
 // each one's add-on by its file's stem and its id, and notes on the files
@@ -177,11 +210,16 @@ func scanFiles(dir, name string, names []string, pkg map[string][]byte, addOn fu
 		return ""
 	}
 	var out []variant
+	var notes []string
 	for _, n := range names {
-		lower := strings.ToLower(n)
-		code, pre := strings.CutPrefix(lower, "waypoints_")
-		code, suf := strings.CutSuffix(code, ".json")
-		if !pre || !suf || code == "" {
+		code, ok := waypointsCode(n)
+		if !ok {
+			continue
+		}
+		if pkg == nil { // copied out of a package: no longer read
+			if len(notes) == 0 {
+				notes = append(notes, looseWaypointsNote(dir))
+			}
 			continue
 		}
 		id := strings.ToLower(name + "_" + code)
@@ -189,20 +227,14 @@ func scanFiles(dir, name string, names []string, pkg map[string][]byte, addOn fu
 			categories: find("categories_" + code + ".json"), strs: find("strings_" + code + ".json"), addOn: addOn("", id),
 			engine: find(engineFile), styles: find(stylesFile)})
 	}
-	var notes []string
 	if len(out) == 0 {
-		if out, notes = graphVariants(dir, name, names, pkg, addOn); len(out) > 0 {
-			slices.SortFunc(out, func(a, b variant) int { return strings.Compare(a.id, b.id) })
-			return out, notes
+		gs, more := graphVariants(dir, name, names, pkg, addOn)
+		if notes = append(notes, more...); len(gs) > 0 {
+			slices.SortFunc(gs, func(a, b variant) int { return strings.Compare(a.id, b.id) })
+			return gs, notes
 		}
 	}
-	if len(out) > 0 {
-		for _, n := range names {
-			if isTwee(n) && pkg == nil {
-				notes = append(notes, filepath.Join(dir, n)+": ignored, as the folder's story is its waypoints files")
-			}
-		}
-	} else {
+	if len(out) == 0 {
 		for _, n := range names { // in order of name
 			if !isTwee(n) {
 				continue
@@ -438,34 +470,15 @@ type errReader struct{ err error }
 
 func (r errReader) Read([]byte) (int, error) { return 0, r.err }
 
-// unpairedStrings is the strings files in dir with no waypoints file of
-// their language, which are ignored.
-func unpairedStrings(dir string, vs []variant) []string {
-	entries, _ := os.ReadDir(dir)
-	var out []string
-	for _, e := range entries {
-		lower := strings.ToLower(e.Name())
-		if e.IsDir() || !strings.HasPrefix(lower, "strings_") || !strings.HasSuffix(lower, ".json") {
-			continue
-		}
-		if !slices.ContainsFunc(vs, func(v variant) bool { return strings.EqualFold(filepath.Base(v.strs), e.Name()) }) {
-			out = append(out, filepath.Join(dir, e.Name()))
-		}
-	}
-	return out
-}
-
-// variantOfFile is the variant of a folder story that path, its
-// waypoints file or its add-on, belongs to, or, in the stories folder,
-// of a package there that path is the add-on of.
+// variantOfFile is the variant of a folder story that path, its add-on,
+// belongs to, or, in the stories folder, of a package there that path is
+// the add-on of.
 func variantOfFile(path string) (variant, bool) {
 	dir := filepath.Dir(path)
 	of := func(vs []variant) (variant, bool) {
 		for _, v := range vs {
-			for _, f := range []string{v.waypoints, v.categories, v.strs, v.addOn, v.twee, v.nge} {
-				if f != "" && strings.EqualFold(filepath.Base(f), filepath.Base(path)) {
-					return v, true
-				}
+			if v.addOn != "" && strings.EqualFold(filepath.Base(v.addOn), filepath.Base(path)) {
+				return v, true
 			}
 		}
 		return variant{}, false
@@ -491,9 +504,6 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 	dir := "" // the folder whose story vs is
 	if st, err := os.Stat(label); err == nil && st.IsDir() {
 		dir = label
-		for _, f := range unpairedStrings(label, vs) {
-			fmt.Fprintf(out, "%s: ignored, as there's no waypoints file in its language\n", f)
-		}
 	} else if err == nil && isPackage(label) {
 		dir = filepath.Dir(label)
 	}
@@ -506,7 +516,11 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 		}
 	}
 	if len(vs) == 0 {
-		fmt.Fprintf(out, "%s: no waypoints_XX.json or Twee story file in it\n", label)
+		if isPackage(label) && dir != "" {
+			fmt.Fprintf(out, "%s: no story in it\n", label)
+		} else {
+			fmt.Fprintf(out, "%s: no game package, Unity build or Twee story file in it\n", label)
+		}
 		return 1
 	}
 	code := 0

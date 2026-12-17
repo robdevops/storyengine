@@ -154,8 +154,8 @@ func TestTweeFolderCheck(t *testing.T) {
 
 	writeFiles(t, filepath.Join(dir, "garden"), map[string]string{"waypoints_en.json": `{"Start": [{"type": "text", "js": "\"Hi.\";"}]}`, "categories_en.json": "[]", "Story_en.txt": gameStory("Garden", "Hi.")})
 	out.Reset()
-	if code := checkFiles([]string{filepath.Join(dir, "garden")}, &out); code != 0 || !strings.Contains(out.String(), "Story_en.txt: ignored, as the folder's story is its waypoints files") || !strings.Contains(out.String(), "waypoints_en.json: ok") {
-		t.Errorf("waypoints and Twee: %d\n%s", code, out.String())
+	if code := checkFiles([]string{filepath.Join(dir, "garden")}, &out); code != 0 || !strings.Contains(out.String(), "garden: "+looseWaypoints) || !strings.Contains(out.String(), "Story_en.txt: ok") {
+		t.Errorf("waypoints and Twee: %d\n%s", code, out.String()) // the waypoints files, copied out of a package, are not read
 	}
 }
 

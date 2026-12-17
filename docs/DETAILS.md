@@ -10,7 +10,7 @@ from its environment file.
 | Variable | Default | What it does |
 |---|---|---|
 | `STORY_STATE_DIR` | set by signalbot (`addons/story` in its state directory) | where `story.json` and the log are kept |
-| `STORY_DIR` | `stories` in `STORY_STATE_DIR` | the story files: `.twee`, `.tw` or `.txt`, one story each, game packages, and folder stories: a folder for each game, of its files or its game package |
+| `STORY_DIR` | `stories` in `STORY_STATE_DIR` | the story files: `.twee`, `.tw` or `.txt`, one story each, game packages, and folder stories: a folder for each story, of an author's Twee files, or of a game's package or Unity build with its add-ons |
 | `STORY_SPEED` | `1` | every pause and wait is multiplied by it: `0.05` to test a story quickly |
 | `STORY_MEMLIMIT` | `64MiB` | the engine's memory limit |
 | `STORY_RATE` | `40` | the posts a minute signalbot lets the engine make in a chat: no higher than the addon block's `rate` `per_minute` |
@@ -18,16 +18,17 @@ from its environment file.
 | `STORY_TRANSLATIONS` | none | an `https` address to fetch translation and corrections files from, for the game packages read ([details](FORMAT.md#downloaded-fix-files)); empty, nothing is fetched |
 
 A story's id is its file name without the extension, in lower case:
-`relay.twee` is `/story relay`. A folder story, in the waypoints/categories
-JSON format, is a story for each language, its id the folder's name, `_`
-and the language: `garden/waypoints_en.json`, with `categories_en.json`
-and, if it has one, `strings_en.json`, is `/story garden_en`
-(docs/FORMAT.md). A folder of Twee files is a story for each file in
-it, its id likewise the folder's name, `_` and the language its file's
-name ends in: `mygame/StoryData_de.txt` is `/story mygame_de`, and a
-file with no language, `mygame/StoryData.txt`, is `/story mygame`. A
-folder with a game package in place of story files (docs/FORMAT.md) has
-the ids the package's story files would have copied into it; a Unity
+`relay.twee` is `/story relay`. A folder of an author's Twee files is a
+story for each file in it, its id the folder's name, `_` and the
+language its file's name ends in: `mystory/Story_de.txt` is `/story
+mystory_de`, and a file with no language, `mystory/Story.txt`, is
+`/story mystory`. A folder with a game package in it (docs/FORMAT.md)
+is a story for each of the package's story files likewise, its id the
+folder's name, `_` and the language: `mygame/game.zip` with
+`assets/StoryData_de.txt` or `assets/waypoints_de.json` in it is
+`/story mygame_de`; story files beside the package are left out, and a
+game's files taken out of its package, a folder of its waypoints files
+or the app unpacked, are not read, as the log says; a Unity
 build, in a folder or zipped, is the folder's name and `_en`, or,
 dropped into the stories folder, its product name's, and is read in
 memory, the zip's stored files where they are; and a
@@ -54,8 +55,10 @@ engine starts, so restart signalbot after adding one.
 
 Saves are kept by story id. When a story's file is moved from the
 stories folder into a folder of its own, a saved id no story has any
-more, but that a folder's Twee file would have had in the stories folder
-itself (`storydata_en` for `mygame/StoryData_en.txt`), is changed to the
+more, but that a folder's Twee file, or a story file in a folder's
+package, would have had in the stories folder itself (`story_en` for
+`mystory/Story_en.txt`, `storydata_en` for `StoryData_en.txt` in
+`mygame/game.zip`), is changed to the
 file's new id when the engine starts, unless a file with that id is
 still in the stories folder itself, even one that can't be read. So is
 the id of a game's file in no language that is left out as an older

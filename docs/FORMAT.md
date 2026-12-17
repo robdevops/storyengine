@@ -454,20 +454,21 @@ codes are `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `pl`, `sv`, `tr`,
 story with a flag for its language, and `/story mystory_de` still starts
 one. Each has its own add-on file, such as `mystory_de.add.twee`.
 
-A game's files can also go in a folder named after the game, with their
-own names, so two games whose files have the same names don't clash:
+An author's files can also go in a folder named after the story, with
+their own names, so two stories whose files have the same names don't
+clash:
 
 ```
-stories/mygame/
-  StoryData_en.txt
-  StoryData_en.add.twee
-  StoryData_de.txt
+stories/mystory/
+  Story_en.txt
+  Story_en.add.twee
+  Story_de.txt
 ```
 
 - **Ids:** each file is a story, its id the folder's name, `_` and the
-  language its name ends in, as above, in lower case: `mygame_en`,
-  `mygame_de`. A file whose name ends in no language is the story
-  `mygame`, listed apart, unless it is an older copy of one language's
+  language its name ends in, as above, in lower case: `mystory_en`,
+  `mystory_de`. A file whose name ends in no language is the story
+  `mystory`, listed apart, unless it is an older copy of one language's
   file: if 90% or more of its passages, of that language's alone, are
   each a passage of the same name and text there (line endings,
   trailing spaces and a byte order mark aside, in any order), it is
@@ -480,30 +481,33 @@ stories/mygame/
 - **Title:** the `StoryTitle` most of the files have, or, on a tie, the
   English one's, so they are listed as one story even if a translation
   has its own; with none, the folder's name.
-- **Add-ons:** beside each file, named after it: `StoryData_en.add.twee`.
+- **Add-ons:** beside each file, named after it: `Story_en.add.twee`.
   Failing that, the one add-on in the folder whose name ends in the
   file's language code is its add-on, whatever the rest of its name:
   `notes_en.add.twee`. Two that end in the same code give neither.
 - A `.txt` file with no `::` passage line, like notes or a licence, is
   ignored.
-- A folder with `waypoints_XX.json` files is a story in that format
-  (below), and its Twee files are ignored.
-- `storyengine check stories/mygame` checks each file with its add-on,
+- A folder with a game in it, a package or a Unity build, is that
+  game's folder (below), and its Twee files are ignored.
+- `storyengine check stories/mystory` checks each file with its add-on,
   and says what it left out.
 
 ### Game packages
 
-A game folder can hold the game's Android package in place of its story
-files: a zip of split APKs (`base.apk` and `config.*.apk`), an `.xapk`,
-`.apks` or `.apkm`, one `.apk`, the unzipped `base.apk`, or the app
-unpacked, with `assets/` in it. Its story files are read from the top of
+A game folder holds the game's Android package, with its add-ons: a zip
+of split APKs (`base.apk` and `config.*.apk`), an `.xapk`, `.apks` or
+`.apkm`, one `.apk`, the unzipped `base.apk`, or a slim copy of any of
+them (Slim packages, below). Its story files are read from the top of
 `assets/`: of the zip, else of its `base.apk` or
 `splits/base-master.apk`, else of its only other `.apk` but a config's.
 
-- **Ids, titles and saves:** as if those files had been copied into the
-  folder: `stories/mygame/game.zip` is `mygame_en` if its
-  `assets/` has `StoryData_en.txt`, or `waypoints_en.json`.
-- **Add-ons:** in the folder, named after the file,
+- **Ids, titles and saves:** each language is a story, its id the
+  folder's name, `_` and the language its story file's name ends in, as
+  for a folder of Twee files: `stories/mygame/game.zip` is `mygame_en`
+  if its `assets/` has `StoryData_en.txt`, or `waypoints_en.json`. Its
+  title and an older copy in no language are as for a folder of Twee
+  files (above).
+- **Add-ons:** in the folder, named after the story file in `assets/`,
   `StoryData_en.add.twee`, or after the id, `mygame_en.add.twee`; the
   first wins if both are there. (This goes for a folder of Twee files
   too.) A Twee story gets passages derived from the package (below),
@@ -514,10 +518,20 @@ unpacked, with `assets/` in it. Its story files are read from the top of
   `.nge`, `Localization.xml` and `game.cfg` files, in folders of
   `assets/` (below); and the APK's code, manifest, resource table and
   layouts (below). Others are left out, without a note.
-- A folder with story files of its own is read from those, and its
-  package left out, with a note. Of two packages, the first with story
-  files is read: `assets/`, then `base.apk`, then the others by name.
-  Hidden files, like `._game.zip`, are not packages.
+- A game folder holds the game and its add-ons only: a Twee file beside
+  the package is left out, with a note; put a story of your own in a
+  folder of its own. Of two packages, the first with story files is
+  read: `base.apk`, then the others by name. Hidden files, like
+  `._game.zip`, are not packages.
+- A game's files taken out of its package are not read: a folder of
+  its `waypoints_XX.json`, `categories_XX.json` and `strings_XX.json`
+  files, or the app unpacked into a folder, with `assets/` and its
+  manifest, code or `res/` beside it. The log and `storyengine check`
+  say so, and point to `storyengine slim PACKAGE -o FOLDER/`: put the
+  package, or a slim copy of it, in their place. Saves move with them:
+  a game's `StoryData_en.txt` played from the stories folder itself, as
+  `storydata_en`, moves to the package's `mygame_en` when the file is
+  gone.
 - A package file can also go in the stories folder itself, with no
   folder of its own (below).
 - A game for a computer made in Unity with Fungus is a package too: its
@@ -711,8 +725,7 @@ It goes where the package is found, beside it, named after the
 package's file and the language's code as the package's story files
 have it: `stories/mygame/game.apk.fix.cn.json` for the language of
 `waypoints_cn.json`, or `stories/game.apk.fix.cn.json` beside a package
-in the stories folder itself, or `assets.fix.cn.json` beside an app
-unpacked into a folder. Each language may have one.
+in the stories folder itself. Each language may have one.
 
 ```json
 {"lang": "cn", "fixes": [
@@ -814,8 +827,8 @@ The index is read strictly: a field it doesn't know, a key written
 in another letter case or twice in one object, another format, or an
 index over 1 MiB, and it isn't read at all.
 
-For each game package read, in the stories folder, in a game's folder
-or unpacked, its app id and version are read from its manifest. For
+For each game package read, in the stories folder or in a game's
+folder, its app id and version are read from its manifest. For
 each language its waypoints story has, but English, with no fix file
 of the owner's beside the package, the corrections file is picked of
 those listing that app id: the one listed for its version (its build
@@ -921,20 +934,19 @@ passage. A
 
 ## Stories in the waypoints/categories JSON format
 
-A story can also be a folder of JSON files: for each language `XX`, a
+A game package (Game packages, above) can hold its story as JSON files
+at the top of its `assets/`: for each language `XX`, a
 `waypoints_XX.json` and a `categories_XX.json`, and, if it has one, a
 `strings_XX.json`; and, for all languages, the app's `engine.js` and
-`styles.json`, if it has them. Other files in the folder are ignored. The engine
-turns each language into a story as if written in Twee, so everything
-above, from endings to rewinds, works the same.
+`styles.json`, if it has them. The engine turns each language into a
+story as if written in Twee, so everything above, from endings to
+rewinds, works the same. The files are read from the package, or a
+slim copy of it, as it is: copied out into a folder, they are not read.
 
 ```
 stories/garden/
-  waypoints_en.json
-  categories_en.json
-  strings_en.json
-  waypoints_de.json
-  categories_de.json
+  garden.apk            (assets/waypoints_en.json, categories_en.json,
+                         strings_en.json, waypoints_de.json, …)
   garden_en.add.twee
 ```
 
@@ -945,14 +957,15 @@ stories/garden/
 | `strings_XX.json` | optional: an app's strings, from which the story's busy and waiting lines and its checkpoints are made (below) |
 | `engine.js` | optional: the app's engine, which says which typed answers are personal data (below) (the web player also runs its pace, web/README.md) |
 | `styles.json` | optional: the app's styles, whose keys are its speakers (below) |
-| `NAME_XX.add.twee` | optional: the language's add-on |
+| `NAME_XX.add.twee` | optional: the language's add-on, beside the package |
 
-- **Ids and title:** each language is a story, its id the folder's name,
+- **Ids and title:** each language is a story, its id the game folder's
+  name (for a package in the stories folder itself, its app's, below),
   `_` and the language, in lower case: `garden_en`, `garden_de`. They
   are listed as one story, titled with the folder's name, unless an
   add-on's `StoryTitle`, or the story's own, names it: then by the title
   most of them have, on a tie the English one's.
-- **Add-ons:** `NAME_XX.add.twee`, in the folder, as for a Twee story
+- **Add-ons:** `NAME_XX.add.twee`, beside the package, as for a Twee story
   (any name, as long as it is the only one ending in that language):
   `StoryTitle`, `StoryEndings`, `StoryCheckpoints`, `StoryBusy`,
   `StoryWaiting`, `StorySpeakers` (below), and `StorySettings`, for
