@@ -209,7 +209,7 @@ reports. Neither prints any of the text.
   turns it on for the chat, and `/story normal` (or `/story slow`) off;
   before any ending, `/story fast` says "Fast mode opens once you've
   reached an ending". Each ending offers it too: a "⏩ Fast mode"
-  button, or "▶️ Normal pace" when it is on, after 🔄 Restart (on
+  button, or "▶️ Normal pace" when it is on, after 📚 Library (on
   Signal, a line saying the command). In fast mode every line comes 1.5
   seconds after the one before, rather than the time to read it, and
   every delay lasts 3 seconds (a shorter one as written); the busy line
@@ -255,12 +255,13 @@ reports. Neither prints any of the text.
   endings it has found: only those a player can reach count, and any
   other passage the chat has ended at, like one whose links are all
   in branches, while it still can end the story (docs/FORMAT.md).
-- **Rewinding:** each ending offers 🔄 Restart and a ⏪ for each
-  checkpoint the playthrough reached, in the story's order, so reaching
-  Day 3 offers Restart, Day 2 and Day 3: as buttons, at most 5 to a row
-  and 5 rows (Restart, the fast mode button, and the latest 23
-  checkpoints), or `/story
-  restart` and `/story rewind <label>` where there are none. A rewind
+- **Rewinding:** each ending offers 📚 Library, which posts the story
+  list again, and a ⏪ for each checkpoint the playthrough reached, in
+  the story's order, so reaching Day 3 offers Library, Day 2 and Day 3:
+  as buttons, at most 5 to a row and 5 rows (Library, the fast mode
+  button, and the latest 23 checkpoints), or `/story
+  restart` and `/story rewind <label>` where there are none. A 🔄
+  Restart button on an older ending still restarts. A rewind
   starts again at that checkpoint with the variables and visit counts
   as they were there, and keeps the checkpoints reached before it. `/story rewind` alone goes
   to the last checkpoint reached; with a label, to the reached one it
@@ -279,8 +280,7 @@ reports. Neither prints any of the text.
   one entry) or extra stories, or the story an extra story belongs to,
   opens rewinds, past choices and fast mode in all of them, as an app
   keeps one flag for its story whatever the language or episode.
-  `/story restart` and the
-  🔄 Restart button work at any time.
+  `/story restart` works at any time.
   Variables a story keeps across playthroughs (`kept:` in
   `StorySettings`) are not rewound: a restart, a rewind or a past
   choice starts with them as the chat's latest playthrough of the story
@@ -346,7 +346,7 @@ by the shape of the app's code and layouts, never by a game's names:
   place not yet posted in the playthrough. Both go just before the
   passage's question, if its last line asks it, else after its lines,
   the line first. Every new playthrough starts over, as speakers'
-  pictures do: `/story restart`, 🔄 Restart, starting a story afresh,
+  pictures do: `/story restart`, starting a story afresh,
   another story, and a rewind too (`/story rewind`, with a label or
   without, to the start or to a checkpoint that is gone, ⏪, or a past
   choice changed). So after one, the map is posted again on coming to

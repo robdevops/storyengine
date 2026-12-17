@@ -1222,7 +1222,7 @@ func TestRewind(t *testing.T) {
 	}
 	end := endOf(ops)
 	if end.Text != "— The End —\n1 of 2 endings found." || end.OnPress != pressTool || len(end.Buttons) != 1 || len(end.Buttons[0]) != 3 ||
-		end.Buttons[0][0] != (addon.Button{Label: "🔄 Restart", Data: "restart.1"}) || end.Buttons[0][1] != (addon.Button{Label: "⏩ Fast mode", Data: "fast.1"}) ||
+		end.Buttons[0][0] != (addon.Button{Label: "📚 Library", Data: "library"}) || end.Buttons[0][1] != (addon.Button{Label: "⏩ Fast mode", Data: "fast.1"}) ||
 		end.Buttons[0][2] != (addon.Button{Label: "⏪ Start of Day 2", Data: "back.1.1"}) {
 		t.Fatalf("the ending %+v", end)
 	}
@@ -1285,7 +1285,7 @@ func TestRewindMenu(t *testing.T) {
 	r.clock.advance(time.Minute)
 	r.pick("1", bobChat, alice) // and dead
 	r.clock.advance(time.Minute)
-	want := [][]addon.Button{{{Label: "🔄 Restart", Data: "restart.1"}, {Label: "⏩ Fast mode", Data: "fast.1"}, {Label: "⏪ Start of Day 2", Data: "back.1.1"}, {Label: "⏪ Start of Day 3", Data: "back.1.2"}}}
+	want := [][]addon.Button{{{Label: "📚 Library", Data: "library"}, {Label: "⏩ Fast mode", Data: "fast.1"}, {Label: "⏪ Start of Day 2", Data: "back.1.1"}, {Label: "⏪ Start of Day 3", Data: "back.1.2"}}}
 	if end := endOf(r.ops()); !reflect.DeepEqual(end.Buttons, want) {
 		t.Fatalf("the ending %+v", end.Buttons)
 	}
@@ -1299,7 +1299,7 @@ func TestRewindMenu(t *testing.T) {
 	}
 	r.pick("1", bobChat, alice)
 	r.clock.advance(time.Minute)
-	want = [][]addon.Button{{{Label: "🔄 Restart", Data: "restart.2"}, {Label: "⏩ Fast mode", Data: "fast.2"}, {Label: "⏪ Start of Day 2", Data: "back.2.1"}, {Label: "⏪ Start of Day 3", Data: "back.2.2"}}}
+	want = [][]addon.Button{{{Label: "📚 Library", Data: "library"}, {Label: "⏩ Fast mode", Data: "fast.2"}, {Label: "⏪ Start of Day 2", Data: "back.2.1"}, {Label: "⏪ Start of Day 3", Data: "back.2.2"}}}
 	if end := endOf(r.ops()); !reflect.DeepEqual(end.Buttons, want) {
 		t.Fatalf("the ending after a rewind %+v", end.Buttons)
 	}
@@ -1445,7 +1445,7 @@ func TestBackLabels(t *testing.T) {
 	if why := checkButtons(end.Buttons); why != "" {
 		t.Fatalf("the bot would refuse the buttons: %s %+v", why, end.Buttons)
 	}
-	if len(end.Buttons) != 5 || end.Buttons[0][0].Data != "restart.1" || end.Buttons[0][1].Data != "fast.1" ||
+	if len(end.Buttons) != 5 || end.Buttons[0][0].Data != "library" || end.Buttons[0][1].Data != "fast.1" ||
 		end.Buttons[0][2].Label != "⏪ Day 7" || end.Buttons[4][4].Label != "⏪ Day 29" {
 		t.Errorf("the ending %+v", end.Buttons)
 	}
@@ -1484,7 +1484,7 @@ func TestOldMark(t *testing.T) {
 	}
 	r.start(nil)
 	r.clock.advance(time.Minute)
-	want := [][]addon.Button{{{Label: "🔄 Restart", Data: "restart.0"}, {Label: "⏩ Fast mode", Data: "fast.0"}, {Label: "⏪ Start of Day 2", Data: "back.0.0"}}}
+	want := [][]addon.Button{{{Label: "📚 Library", Data: "library"}, {Label: "⏩ Fast mode", Data: "fast.0"}, {Label: "⏪ Start of Day 2", Data: "back.0.0"}}}
 	if end := endOf(r.ops()); !reflect.DeepEqual(end.Buttons, want) {
 		t.Fatalf("the old play's ending %+v", end.Buttons)
 	}
@@ -1511,8 +1511,11 @@ func TestRewindNoCheckpoint(t *testing.T) {
 			end = o
 		}
 	}
-	if len(end.Buttons) != 1 || len(end.Buttons[0]) != 2 || end.Buttons[0][0].Data != "restart.1" || end.Buttons[0][1].Data != "fast.1" {
+	if len(end.Buttons) != 1 || len(end.Buttons[0]) != 2 || end.Buttons[0][0].Data != "library" || end.Buttons[0][1].Data != "fast.1" {
 		t.Fatalf("the ending %+v", end)
+	}
+	if got := r.press("library", bobChat, bob); !strings.HasPrefix(got, listText) {
+		t.Errorf("the library button %q", got)
 	}
 	if got := r.press("rewind", bobChat, bob); got != "" {
 		t.Fatalf("rewind %q", got)
@@ -1675,7 +1678,7 @@ func TestEndingRun(t *testing.T) {
 	r := newRig(t, nil)
 	r.story("test", bobChat, alice, true)
 	end := r.endOf()
-	if end.Buttons[0][0].Data != "restart.1" {
+	if end.Buttons[0][0].Data != "library" {
 		t.Fatalf("run 1's ending %+v", end.Buttons)
 	}
 	if got := r.press("restart.1", bobChat, bob); got != "" {
@@ -1692,7 +1695,7 @@ func TestEndingRun(t *testing.T) {
 	r.restart(nil)
 	r.ops()
 	end = r.endOf()
-	if end.Buttons[0][0].Data != "restart.2" {
+	if end.Buttons[0][0].Data != "library" {
 		t.Fatalf("run 2's ending, after a restart %+v", end.Buttons)
 	}
 	if got := r.press("restart.1", bobChat, alice); got != "That button is out of date." {
@@ -1728,7 +1731,7 @@ func TestOldState(t *testing.T) {
 			end = o
 		}
 	}
-	if len(end.Buttons) != 1 || end.Buttons[0][0].Data != "restart.0" {
+	if len(end.Buttons) != 1 || end.Buttons[0][0].Data != "library" {
 		t.Fatalf("the old play's ending %+v", end)
 	}
 	if got := r.press("restart.0", bobChat, bob); got != "" {

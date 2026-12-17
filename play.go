@@ -679,6 +679,9 @@ func langPrompt(e entry) string {
 		e.title, strings.Join(codes, ", "), e.title, codes[0])
 }
 
+// libraryPress is an ending's button that shows the story list again.
+const libraryPress = "library"
+
 // stopWords are /story's words that stop the story on.
 var stopWords = map[string]bool{"stop": true, "cancel": true, "quit": true, "end": true}
 
@@ -1593,8 +1596,9 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 			found++
 		}
 	}
-	// Restart, or rewind to each checkpoint reached past the start:
-	// buttons where the chat shows them, else commands.
+	// The list again, or rewind to each checkpoint reached past the
+	// start, as buttons where the chat shows them; else restart or
+	// rewind, as commands.
 	title := "— The End —"
 	if e, ok := st.Ending(p.Passage); ok && e.Text != "" {
 		title = "— The End: " + e.Text + " —"
@@ -1617,7 +1621,7 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 		for i, b := range menu {
 			// The buttons carry the run, so a press of an older ending's
 			// is refused.
-			btn := addon.Button{Label: "🔄 Restart", Data: fmt.Sprintf("restart.%d", p.Run)}
+			btn := addon.Button{Label: "📚 Library", Data: libraryPress}
 			if b.at != againStart {
 				btn = addon.Button{Label: fitLabel("⏪ " + b.label), Data: fmt.Sprintf("back.%d.%d", p.Run, b.at)}
 			}
@@ -2344,6 +2348,9 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 			return addon.Text("That button is out of date."), nil
 		}
 		return s.startPressAt(c, id, false, n), nil
+	case a.Press == libraryPress:
+		// An ending's button: the story list again.
+		return s.listResult(c, ""), nil
 	case kind == flagPress || kind == langPress:
 		return s.langPress(c, kind, runStr), nil
 	case kind == "rewind" || kind == "restart" || kind == "back":
