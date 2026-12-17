@@ -52,6 +52,9 @@ func TestString(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if ids := tb.IDs(); len(ids) != 2 || ids[0] != 0x7f080001 || ids[1] != 0x7f080002 {
+		t.Errorf("ids %#x", ids)
+	}
 	for _, c := range []struct {
 		id         uint32
 		lang, want string

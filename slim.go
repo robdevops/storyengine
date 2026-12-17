@@ -1,0 +1,797 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/robdevops/storyengine/internal/axml"
+	"github.com/robdevops/storyengine/internal/droid"
+	"github.com/robdevops/storyengine/story"
+)
+
+// "storyengine slim PACKAGE" writes a slim copy of an Android game
+// package: a package of the same layout, the same APKs by the same
+// names, holding only what storyengine reads of it: its manifest and
+// resource table, its story files and string tables, its code where the
+// story's is read, its layouts, and the pictures its story shows. Its
+// sounds, music, videos, native libraries, fonts and every other
+// picture are left out. storyengine reads the slim copy as it reads any
+// package, deriving everything from it as before; nothing in it points
+// back to the full package.
+//
+// The copy is written only if it plays the same: each story read from
+// it, as storyengine check -v reports it and in every field, each
+// picture its story may show, and its map drawn for each value its
+// story gives the map's variables, must be what the full package gives.
+// Else nothing is written. A Unity build is not supported yet.
+
+// The files of an APK that storyengine always reads.
+const (
+	manifestFile = "AndroidManifest.xml"
+	tableFile    = "resources.arsc"
+)
+
+// The paths in an APK slim keeps by their start: its assets, its
+// layouts; and a Unity build's data, for which slim is not supported.
+const (
+	assetsPrefix    = "assets/"
+	layoutPrefix    = "res/layout"
+	resPrefix       = "res/"
+	unityAndroid    = "assets/bin/Data/"
+	zipSep          = "/"
+	slimOutFlag     = "-o"
+	flagPrefix      = "-"
+	slimFolder      = "slim"
+	slimTemp        = ".slim-*"
+	normPath        = "\x00package"
+	normBase        = "\x00name"
+	slimFileMode    = 0o600
+	slimDirMode     = 0o755
+	bytesPerMB      = 1 << 20
+	maxMapRenders   = 8
+	maxMapResources = 1 << 16
+	xmlExt          = ".xml"
+	maxDumpDepth    = 64
+)
+
+// storedExts are files already compressed, stored in the slim copy as
+// they are.
+var storedExts = []string{".png", ".jpg", ".jpeg", ".webp", ".gif"}
+
+// slimPackage is "storyengine slim": it writes the slim copy of the
+// package in args, and prints what it kept, in counts and sizes only.
+func slimPackage(args []string, out io.Writer) int {
+	pkg, dest, ok := slimArgs(args)
+	if !ok {
+		fmt.Fprint(out, `usage: storyengine slim PACKAGE [-o OUT]
+
+Writes a slim copy of PACKAGE, an Android game package (.apk, .zip,
+.xapk, .apks or .apkm): the same layout, holding only what storyengine
+reads of it, its story files, code and the pictures its story shows,
+without its sounds, music and other pictures. storyengine reads it as
+it reads any package. It is written only if every story read from it
+plays the same as from PACKAGE; else nothing is written, and it exits 1.
+
+OUT is the copy's file, or a folder to write it in by PACKAGE's own
+name; by default slim/ beside PACKAGE. Its fix files (PACKAGE.fix.XX.json)
+are copied beside the copy, by its name, so they apply to it. Put the
+copy in place of the full package: the two in one stories folder are
+the same app, and one is left out. A Unity build is not supported yet. See docs/FORMAT.md.
+`)
+		return 2
+	}
+	info, err := os.Stat(pkg)
+	if err != nil || !info.Mode().IsRegular() || !isPackage(pkg) {
+		fmt.Fprintf(out, "%s: not a game package file (.apk, .zip, .xapk, .apks or .apkm)\n", pkg)
+		return 1
+	}
+	if kind := slimUnsupported(pkg); kind != "" {
+		fmt.Fprintf(out, "%s: slim is not supported yet for this kind of package: %s\n", pkg, kind)
+		return 1
+	}
+	dest = slimDest(pkg, dest)
+	if !isPackage(dest) {
+		fmt.Fprintf(out, "%s: not a package's name: storyengine reads .apk, .zip, .xapk, .apks or .apkm, but no config.*.apk\n", dest)
+		return 1
+	}
+	if same, err := sameFile(pkg, info, dest); err != nil || same {
+		fmt.Fprintf(out, "%s: not written, as it is the package itself\n", dest)
+		return 1
+	}
+	name := strings.TrimSuffix(filepath.Base(pkg), filepath.Ext(pkg))
+	full, notes := slimVariants(pkg, pkg, name)
+	if len(full) == 0 {
+		for _, n := range notes {
+			fmt.Fprintln(out, n)
+		}
+		fmt.Fprintf(out, "%s: nothing to slim, as storyengine reads no story in it\n", pkg)
+		return 1
+	}
+	want, uses := playPrint(full, notes, pkg)
+	if dest == filepath.Join(filepath.Dir(pkg), slimFolder, filepath.Base(pkg)) {
+		if err := os.MkdirAll(filepath.Dir(dest), slimDirMode); err != nil {
+			fmt.Fprintf(out, "%s: can't be made\n", filepath.Dir(dest))
+			return 1
+		}
+	}
+	tmp, kept, err := writeSlimTemp(pkg, dest, uses)
+	if err != nil {
+		fmt.Fprintf(out, "%s: not written: %v\n", dest, err)
+		return 1
+	}
+	if slimWritten != nil {
+		slimWritten(tmp)
+	}
+	slim, slimNotes := slimVariants(tmp, pkg, name)
+	got, _ := playPrint(slim, slimNotes, tmp, pkg)
+	if diff := printDiff(want, got); diff != "" {
+		os.Remove(tmp)
+		fmt.Fprintf(out, "%s: not written, as the slim copy would not play the same: %s\n", dest, diff)
+		return 1
+	}
+	if err := os.Rename(tmp, dest); err != nil {
+		os.Remove(tmp)
+		fmt.Fprintf(out, "%s: can't be written\n", dest)
+		return 1
+	}
+	fixed, fixNote := copyFixFiles(pkg, dest)
+	outInfo, _ := os.Stat(dest)
+	var outSize int64
+	if outInfo != nil {
+		outSize = outInfo.Size()
+	}
+	passages := 0
+	for _, c := range want {
+		passages += c.passages
+	}
+	fmt.Fprintf(out, "%s: %s MB, slim copy %s: %s MB, %d of its %d files kept (%d story, %d code and layouts, %d pictures, %d of a map)\n",
+		pkg, megabytes(info.Size()), dest, megabytes(outSize), kept.kept, kept.total, kept.story, kept.code, kept.pictures, kept.mapped)
+	fmt.Fprintf(out, "%s: plays the same: %d stories, %d passages, %d pictures, %d maps\n", dest, len(full), passages, len(uses.pics), uses.maps)
+	if fixed > 0 {
+		fmt.Fprintf(out, "%s: %d fix files copied beside it\n", dest, fixed)
+	}
+	for _, n := range fixNote {
+		fmt.Fprintln(out, n)
+	}
+	return 0
+}
+
+// slimWritten, if set, is called with the slim copy's file once it is
+// written, before it is compared: for tests, to spoil it.
+var slimWritten func(path string)
+
+// slimArgs is the package and output slim is given, "" for none; false
+// if args are not one package and at most one -o OUT.
+func slimArgs(args []string) (pkg, dest string, ok bool) {
+	gotDest := false
+	for i := 0; i < len(args); i++ {
+		switch a := args[i]; {
+		case a == slimOutFlag && i+1 < len(args) && !gotDest:
+			dest, gotDest = args[i+1], true
+			i++
+		case strings.HasPrefix(a, flagPrefix) || pkg != "":
+			return "", "", false
+		default:
+			pkg = a
+		}
+	}
+	return pkg, dest, pkg != "" && (!gotDest || dest != "")
+}
+
+// slimDest is where the slim copy of pkg is written for an OUT of dest:
+// slim/ beside pkg by its name if dest is "", a folder's file by pkg's
+// name if dest is a folder, else dest.
+func slimDest(pkg, dest string) string {
+	if dest == "" {
+		return filepath.Join(filepath.Dir(pkg), slimFolder, filepath.Base(pkg))
+	}
+	if st, err := os.Stat(dest); err == nil && st.IsDir() || strings.HasSuffix(dest, string(filepath.Separator)) || strings.HasSuffix(dest, zipSep) {
+		return filepath.Join(dest, filepath.Base(pkg))
+	}
+	return dest
+}
+
+// sameFile reports whether dest is the file pkg, of info.
+func sameFile(pkg string, info os.FileInfo, dest string) (bool, error) {
+	a, err := filepath.Abs(pkg)
+	if err != nil {
+		return false, err
+	}
+	b, err := filepath.Abs(dest)
+	if err != nil {
+		return false, err
+	}
+	if a == b {
+		return true, nil
+	}
+	if st, err := os.Stat(dest); err == nil {
+		return os.SameFile(info, st), nil
+	}
+	return false, nil
+}
+
+// slimUnsupported is the kind of package pkg is, if slim doesn't
+// support it yet: a Unity build, for a desktop or Android; "" else.
+func slimUnsupported(pkg string) string {
+	if unityZipData(pkg) != "" {
+		return "a Unity build"
+	}
+	zr, err := zip.OpenReader(pkg)
+	if err != nil {
+		return ""
+	}
+	defer zr.Close()
+	z, _, err := assetZip(&zr.Reader)
+	if err != nil {
+		return ""
+	}
+	if slices.ContainsFunc(z.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, unityAndroid) }) {
+		return "a Unity build for Android"
+	}
+	return ""
+}
+
+// slimVariants is the variants of the package at path, named name, and
+// the notes on them, with the fix files of the package at fixesOf: the
+// same fixes for a package and its slim copy.
+func slimVariants(path, fixesOf, name string) ([]variant, []string) {
+	vs, notes := packageStories(path, name, func(string, string) string { return "" })
+	return vs, append(notes, fixNotes(fixesOf, vs)...)
+}
+
+// megabytes is n bytes in MB, to a tenth.
+func megabytes(n int64) string {
+	return fmt.Sprintf("%.1f", float64(n)/bytesPerMB)
+}
+
+// slimCheck is one thing slim compares of a package and its copy: what
+// it is, for a message, and the hash of all it is.
+type slimCheck struct {
+	label    string
+	sum      [sha256.Size]byte
+	passages int
+}
+
+// slimUses is what a package's stories read of it, beyond their story
+// files and code: the pictures they show, the files their maps may draw
+// with, and how many maps they have.
+type slimUses struct {
+	pics     map[string]bool
+	mapFiles map[string]bool
+	maps     int
+}
+
+// playPrint is what slim compares of the stories vs, read from the
+// package at paths[0], with notes on them: each story as check -v
+// reports it and in all its fields, each picture it may show, and its
+// map's pictures; any of paths, the package's own or another's in a
+// note, is read as the same. It is also what the stories read of the
+// package (slimUses).
+func playPrint(vs []variant, notes []string, paths ...string) ([]slimCheck, slimUses) {
+	var pairs []string
+	for _, p := range paths {
+		pairs = append(pairs, p, normPath)
+	}
+	for _, p := range paths {
+		pairs = append(pairs, filepath.Base(p), normBase)
+	}
+	norm := strings.NewReplacer(pairs...).Replace
+	uses := slimUses{pics: map[string]bool{}, mapFiles: map[string]bool{}}
+	var out []slimCheck
+	var b bytes.Buffer
+	for _, n := range notes {
+		fmt.Fprintln(&b, n)
+	}
+	for _, v := range vs {
+		fmt.Fprintf(&b, "%q %q %t %t\n", v.id, v.title, v.app != nil, v.fix != nil)
+		for _, f := range []string{v.waypoints, v.categories, v.strs, v.engine, v.styles, v.addOn, v.twee, v.nge, v.loc, v.locDefault, v.old, v.unity} {
+			fmt.Fprintf(&b, "%q ", f)
+		}
+		fmt.Fprintf(&b, "%q\n", v.older)
+		for _, k := range slices.Sorted(maps.Keys(v.pkg)) {
+			fmt.Fprintf(&b, "%q %x\n", k, sha256.Sum256(v.pkg[k]))
+		}
+	}
+	out = append(out, slimCheck{label: "its stories' files", sum: sha256.Sum256([]byte(norm(b.String())))})
+	for _, v := range vs {
+		st, err := readVariant(v)
+		b.Reset()
+		report(v.file(), st, err, true, &b)
+		c := slimCheck{label: "the story " + v.id}
+		if st != nil {
+			x := *st
+			x.Map = nil
+			dumpValue(&b, reflect.ValueOf(x), 0, map[uintptr]bool{})
+			c.passages = len(st.Order)
+		}
+		c.sum = sha256.Sum256([]byte(norm(b.String())))
+		out = append(out, c)
+		if st == nil {
+			continue
+		}
+		b.Reset()
+		n := pictureCheck(&b, v, st, uses.pics)
+		out = append(out, slimCheck{label: fmt.Sprintf("%d pictures of the story %s", n, v.id), sum: sha256.Sum256(b.Bytes())})
+		if m, ok := st.Map.(*storyMap); ok && m != nil {
+			uses.maps++
+			b.Reset()
+			mapCheck(&b, m, st, uses.mapFiles)
+			out = append(out, slimCheck{label: "the map of the story " + v.id, sum: sha256.Sum256([]byte(norm(b.String())))})
+		}
+	}
+	return out, uses
+}
+
+// pictureCheck writes to b each picture story st, of variant v, may
+// show, by its file, and its bytes' hash, or that it can't be read, and
+// adds each file to pics; it is how many it wrote.
+func pictureCheck(b *bytes.Buffer, v variant, st *story.Story, pics map[string]bool) int {
+	n := 0
+	check := func(file string, open func(string) ([]byte, error)) {
+		pics[file] = true
+		n++
+		if data, err := open(file); err != nil {
+			fmt.Fprintf(b, "%q: can't be read\n", file)
+		} else {
+			fmt.Fprintf(b, "%q: %x\n", file, sha256.Sum256(data))
+		}
+	}
+	if vc := st.Voices; vc != nil && vc.Open != nil {
+		files := []string{vc.Call}
+		for _, id := range slices.Sorted(maps.Keys(vc.Speakers)) {
+			files = append(files, vc.Speakers[id].Picture)
+		}
+		for _, f := range files {
+			if f != "" {
+				check(f, vc.Open)
+			}
+		}
+	}
+	if p := st.Picture; p != nil && p.Open != nil {
+		files := st.Imgs()
+		if code := v.app.get(); code != nil {
+			for _, cp := range code.pics {
+				if cp.marker == p.Marker {
+					files = append(files, cp.files(v.app.resources())...)
+				}
+			}
+		}
+		for _, f := range files {
+			check(f, p.Open)
+		}
+	}
+	return n
+}
+
+// mapCheck writes to b what story st's map m is: its summary, the
+// variables it reads, its picture drawn, as pixels, for the first
+// maxMapRenders of its probes (mapProbes), and each file of the app its
+// screen draws with for any of them (mapFiles), by its bytes' hash; and
+// adds those files to files.
+func mapCheck(b *bytes.Buffer, m *storyMap, st *story.Story, files map[string]bool) {
+	fmt.Fprintf(b, "%s\n%q %q %t %q\n", m.summary(), m.ms.vars, m.unlock, m.never, m.lang)
+	probes := mapProbes(m, st)
+	for _, vars := range probes[:min(len(probes), maxMapRenders)] {
+		fmt.Fprintf(b, "%q ", m.key(vars))
+		scr, done, err := m.screen(vars)
+		if err != nil {
+			fmt.Fprintf(b, "%v\n", err)
+			continue
+		}
+		img := droid.Draw(scr, mapWidth)
+		done()
+		fmt.Fprintf(b, "%v %x\n", img.Bounds(), sha256.Sum256(img.Pix))
+	}
+	used := mapFiles(m, probes)
+	if m.ms.app.files != nil {
+		app := m.ms.app.files()
+		for _, f := range slices.Sorted(maps.Keys(used)) {
+			data, err := app.read(f, maxEntry)
+			fmt.Fprintf(b, "%q %x %t\n", f, sha256.Sum256(data), err == nil)
+		}
+		app.Close()
+	}
+	maps.Copy(files, used)
+}
+
+// mapProbes are the values of st's variables slim tries map m with: as
+// a play starts, and, as mapFor tries them, each value st's <<set>>s
+// give each of m's variables, with the first of each other's; each
+// once, at most maxProbes.
+func mapProbes(m *storyMap, st *story.Story) []story.Vars {
+	out := []story.Vars{{}}
+	seen := map[string]bool{m.key(story.Vars{}): true}
+	values := map[string][]any{}
+	for _, n := range m.ms.vars {
+		values[n] = st.SetValues(n)
+	}
+	for _, n := range m.ms.vars {
+		for _, x := range values[n] {
+			vars := story.Vars{}
+			for _, o := range m.ms.vars {
+				if vs := values[o]; len(vs) > 0 {
+					vars[o] = vs[0]
+				}
+			}
+			vars[n] = x
+			if k := m.key(vars); !seen[k] && len(out) < maxProbes {
+				seen[k] = true
+				out = append(out, vars)
+			}
+		}
+	}
+	return out
+}
+
+// mapFiles is each file of the app map m's screen draws with on any of
+// probes: its layout, each picture its code sets, as a phone in m's
+// language takes them, each file those name in turn, and each font of
+// its assets the code sets.
+func mapFiles(m *storyMap, probes []story.Vars) map[string]bool {
+	out := map[string]bool{}
+	t := m.tables()
+	if t == nil || m.ms.app.files == nil {
+		return out
+	}
+	app := m.ms.app.files()
+	defer app.Close()
+	seen := map[uint32]bool{}
+	var walk func(id uint32)
+	walk = func(id uint32) {
+		if seen[id] || len(seen) > maxMapResources {
+			return
+		}
+		seen[id] = true
+		v, _, ok := t.Pick(id, m.lang)
+		switch {
+		case !ok:
+		case v.Type == axml.TypeReference:
+			walk(v.Data)
+		case v.Type == axml.TypeString && strings.HasPrefix(v.Str, resPrefix):
+			out[v.Str] = true
+			if !strings.EqualFold(filepath.Ext(v.Str), xmlExt) {
+				return
+			}
+			b, err := app.read(v.Str, maxEntry)
+			if err != nil {
+				return
+			}
+			if x, err := axml.Tree(b); err == nil {
+				walkRefs(x, walk, 0)
+			}
+		}
+	}
+	walk(m.ms.layout)
+	for _, vars := range probes {
+		fx := m.run(vars)
+		if fx == nil {
+			continue
+		}
+		for _, id := range slices.Sorted(maps.Keys(fx.Views)) {
+			v := fx.Views[id]
+			if v.Img && v.Pic != 0 {
+				walk(v.Pic)
+			}
+			if v.Font != "" {
+				out[assetsPrefix+strings.TrimPrefix(v.Font, zipSep)] = true
+			}
+		}
+	}
+	return out
+}
+
+// walkRefs calls walk with each resource an attribute of x, or of an
+// element in it, refers to.
+func walkRefs(x *axml.Element, walk func(uint32), depth int) {
+	if x == nil || depth > maxDumpDepth {
+		return
+	}
+	for _, a := range x.Attrs {
+		if a.Type == axml.TypeReference {
+			walk(a.Data)
+		}
+	}
+	for _, k := range x.Kids {
+		walkRefs(k, walk, depth+1)
+	}
+}
+
+// printDiff is what differs between want and got, each a playPrint:
+// "" if nothing does.
+func printDiff(want, got []slimCheck) string {
+	if len(want) != len(got) {
+		return fmt.Sprintf("it has %d things to compare, not %d", len(got), len(want))
+	}
+	var diff []string
+	for i := range want {
+		if want[i] != got[i] {
+			diff = append(diff, want[i].label)
+		}
+	}
+	return strings.Join(diff, "; ")
+}
+
+// dumpValue writes all of v to b, for a hash, its maps in order, its
+// functions as whether they are set, and a value of this package's
+// types, a package's app, by its type alone; pointers on the way are
+// those it is within, to stop at a cycle.
+func dumpValue(b *bytes.Buffer, v reflect.Value, depth int, on map[uintptr]bool) {
+	if depth > maxDumpDepth {
+		b.WriteString("deep")
+		return
+	}
+	switch v.Kind() {
+	case reflect.Invalid:
+		b.WriteString("nil")
+	case reflect.Func, reflect.Chan, reflect.UnsafePointer:
+		fmt.Fprintf(b, "%s %t", v.Kind(), v.IsNil())
+	case reflect.Pointer:
+		if v.IsNil() {
+			b.WriteString("nil")
+			return
+		}
+		if on[v.Pointer()] {
+			b.WriteString("cycle")
+			return
+		}
+		on[v.Pointer()] = true
+		dumpValue(b, v.Elem(), depth+1, on)
+		delete(on, v.Pointer())
+	case reflect.Interface:
+		if v.IsNil() {
+			b.WriteString("nil")
+			return
+		}
+		b.WriteString(v.Elem().Type().String())
+		dumpValue(b, v.Elem(), depth+1, on)
+	case reflect.Struct:
+		t := v.Type()
+		switch {
+		case t == reflect.TypeFor[time.Time]():
+			if v.CanInterface() {
+				b.WriteString(v.Interface().(time.Time).UTC().Format(time.RFC3339Nano))
+			}
+			return
+		case t.PkgPath() == "main":
+			b.WriteString(t.String())
+			return
+		}
+		b.WriteByte(chObject)
+		for i := range t.NumField() {
+			b.WriteString(t.Field(i).Name)
+			b.WriteByte(chColon)
+			dumpValue(b, v.Field(i), depth+1, on)
+			b.WriteByte(chComma)
+		}
+		b.WriteByte(chObjectEnd)
+	case reflect.Map:
+		if v.IsNil() {
+			b.WriteString("nil")
+			return
+		}
+		type kv struct{ k, v string }
+		var all []kv
+		for it := v.MapRange(); it.Next(); {
+			var kb, vb bytes.Buffer
+			dumpValue(&kb, it.Key(), depth+1, on)
+			dumpValue(&vb, it.Value(), depth+1, on)
+			all = append(all, kv{kb.String(), vb.String()})
+		}
+		slices.SortFunc(all, func(a, b kv) int { return strings.Compare(a.k, b.k) })
+		fmt.Fprintf(b, "map%d[", len(all))
+		for _, e := range all {
+			fmt.Fprintf(b, "%q:%q,", e.k, e.v)
+		}
+		b.WriteByte(chArrayEnd)
+	case reflect.Slice, reflect.Array:
+		if v.Kind() == reflect.Slice && v.IsNil() {
+			b.WriteString("nil")
+			return
+		}
+		fmt.Fprintf(b, "list%d[", v.Len())
+		for i := range v.Len() {
+			dumpValue(b, v.Index(i), depth+1, on)
+			b.WriteByte(chComma)
+		}
+		b.WriteByte(chArrayEnd)
+	case reflect.String:
+		b.WriteString(strconv.Quote(v.String()))
+	default:
+		fmt.Fprintf(b, "%v", v)
+	}
+}
+
+// slimKept is what a slim copy holds of its package's main APK: its
+// files, of how many, and of them its story files, its code and
+// layouts, its pictures and the files of its maps.
+type slimKept struct {
+	kept, total                   int
+	story, code, pictures, mapped int
+}
+
+// writeSlimTemp writes the slim copy of pkg, for stories that read uses
+// of it, to a new file in dest's folder, and is that file's path.
+func writeSlimTemp(pkg, dest string, uses slimUses) (string, slimKept, error) {
+	f, err := os.CreateTemp(filepath.Dir(dest), slimTemp+filepath.Ext(dest))
+	if err != nil {
+		return "", slimKept{}, errors.New("its folder can't be written in")
+	}
+	kept, err := writeSlim(pkg, f, uses)
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(f.Name())
+		return "", slimKept{}, err
+	}
+	return f.Name(), kept, nil
+}
+
+// writeSlim writes the slim copy of the package at pkg to w, keeping of
+// it what its stories read, uses: if the package is an APK, the files of
+// it they read; else, in the same zip, its main APK, so cut down, and,
+// if a story has a map, the split APKs after it, cut down to what the
+// map may draw with.
+func writeSlim(pkg string, w io.Writer, uses slimUses) (slimKept, error) {
+	zr, err := zip.OpenReader(pkg)
+	if err != nil {
+		return slimKept{}, err
+	}
+	defer zr.Close()
+	zw := zip.NewWriter(w)
+	var kept slimKept
+	if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, assetsPrefix) }) {
+		kept, err = slimAPK(&zr.Reader, zw, uses, true)
+	} else {
+		kept, err = slimSplits(&zr.Reader, zw, uses)
+	}
+	if err != nil {
+		return slimKept{}, err
+	}
+	return kept, zw.Close()
+}
+
+// slimSplits writes to zw the cut-down copy of z, a zip of split APKs.
+func slimSplits(z *zip.Reader, zw *zip.Writer, uses slimUses) (slimKept, error) {
+	main := mainAPK(z)
+	if main == nil {
+		return slimKept{}, errors.New("no base.apk or other .apk with assets/ in it")
+	}
+	var kept slimKept
+	for _, f := range z.File {
+		split := f != main && !strings.Contains(f.Name, zipSep) && strings.EqualFold(filepath.Ext(f.Name), ".apk")
+		if f != main && (!split || uses.maps == 0) {
+			continue
+		}
+		b, err := readEntry(f, maxNested)
+		if err != nil {
+			return slimKept{}, err
+		}
+		in, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+		if err != nil {
+			return slimKept{}, fmt.Errorf("%s: can't be read as a package: %w", f.Name, err)
+		}
+		var apk bytes.Buffer
+		aw := zip.NewWriter(&apk)
+		k, err := slimAPK(in, aw, uses, f == main)
+		if err != nil {
+			return slimKept{}, fmt.Errorf("%s: %w", f.Name, err)
+		}
+		if err := aw.Close(); err != nil {
+			return slimKept{}, err
+		}
+		if f == main {
+			kept = k
+		}
+		if err := copyEntry(zw, f.Name, bytes.NewReader(apk.Bytes())); err != nil {
+			return slimKept{}, err
+		}
+	}
+	return kept, nil
+}
+
+// slimAPK writes to zw the files of the APK z that its stories read,
+// uses, in its order: if it is the main APK, its manifest, resource
+// table, story files, code and layouts if its story's code is read, and
+// pictures; and of any, the files a map may draw with.
+func slimAPK(z *zip.Reader, zw *zip.Writer, uses slimUses, main bool) (slimKept, error) {
+	var names []string
+	for _, f := range z.File {
+		if a, ok := strings.CutPrefix(f.Name, assetsPrefix); ok && readsAsset(a) {
+			names = append(names, a)
+		}
+	}
+	code := main && hasCode(names)
+	var kept slimKept
+	for _, f := range z.File {
+		if strings.HasSuffix(f.Name, zipSep) {
+			continue
+		}
+		kept.total++
+		asset, isAsset := strings.CutPrefix(f.Name, assetsPrefix)
+		mapped := uses.maps > 0 && uses.mapFiles[f.Name]
+		switch {
+		case f.Name == manifestFile || f.Name == tableFile:
+		case main && isAsset && readsAsset(asset):
+			kept.story++
+		case code && (isDex(f.Name) || strings.HasPrefix(f.Name, layoutPrefix)):
+			kept.code++
+		case main && uses.pics[f.Name]:
+			kept.pictures++
+		case mapped:
+			kept.mapped++
+		default:
+			continue
+		}
+		kept.kept++
+		r, err := f.Open()
+		if err != nil {
+			return slimKept{}, fmt.Errorf("%s: %w", f.Name, err)
+		}
+		err = copyEntry(zw, f.Name, r)
+		r.Close()
+		if err != nil {
+			return slimKept{}, fmt.Errorf("%s: %w", f.Name, err)
+		}
+	}
+	return kept, nil
+}
+
+// copyEntry writes the file name, read from r, to zw: deflated, but a
+// PNG or JPEG stored; with no time, for a deterministic copy.
+func copyEntry(zw *zip.Writer, name string, r io.Reader) error {
+	method := zip.Deflate
+	if slices.Contains(storedExts, strings.ToLower(filepath.Ext(name))) {
+		method = zip.Store
+	}
+	w, err := zw.CreateHeader(&zip.FileHeader{Name: name, Method: method})
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(w, r)
+	return err
+}
+
+// copyFixFiles copies the fix files of the package at pkg beside its
+// slim copy at dest, named for it; it is how many it copied, and a note
+// on each it left, as a file of that name is there with other fixes.
+func copyFixFiles(pkg, dest string) (int, []string) {
+	files := fixFilesOf(pkg)
+	n := 0
+	var notes []string
+	for _, code := range slices.Sorted(maps.Keys(files)) {
+		to := filepath.Join(filepath.Dir(dest), filepath.Base(dest)+fixInfix+code+".json")
+		b, err := os.ReadFile(files[code])
+		if err != nil {
+			notes = append(notes, fmt.Sprintf("%s: can't be read, not copied", files[code]))
+			continue
+		}
+		if old, err := os.ReadFile(to); err == nil {
+			if !bytes.Equal(old, b) {
+				notes = append(notes, fmt.Sprintf("%s: left as it is, as it differs from %s", to, filepath.Base(files[code])))
+			}
+			continue
+		}
+		if err := os.WriteFile(to, b, slimFileMode); err != nil {
+			notes = append(notes, fmt.Sprintf("%s: can't be written", to))
+			continue
+		}
+		n++
+	}
+	return n, notes
+}

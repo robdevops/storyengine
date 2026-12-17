@@ -24,6 +24,9 @@ Hi.
 Bye.
 `
 	s := parse(t, src)
+	if got := s.Imgs(); !slices.Equal(got, []string{"far field.png", "gate.png", "hidden.png"}) {
+		t.Errorf("imgs %q", got)
+	}
 	open := func(name string) ([]byte, error) { return nil, errors.New("not read here") }
 	s.Picture = &Picture{Open: open}
 	r := render(t, s, "Start", Vars{})

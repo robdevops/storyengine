@@ -237,6 +237,23 @@ func (s *Story) MacroUses(name string) int {
 	return n
 }
 
+// Imgs is the name of each picture the story's <<img>> macros show, once
+// each, in order.
+func (s *Story) Imgs() []string {
+	var out []string
+	for _, p := range s.Passages {
+		for _, pc := range split(p.Body) {
+			if m, rest := macroName(pc.text); pc.kind == "macro" && m == "img" {
+				if name := imgName(rest); name != "" && !slices.Contains(out, name) {
+					out = append(out, name)
+				}
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // MarkerLines is how many of the story's lines hold marker.
 func (s *Story) MarkerLines(marker string) int {
 	n := 0
