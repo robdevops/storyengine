@@ -347,9 +347,10 @@ func TestSystemLineTyping(t *testing.T) {
 }
 
 // TestReadingPause: a line waits for the line before it to be read,
-// whatever its own length, "typing…" showing all the while; a long
-// typing part shows it again before the bot's 10 seconds run out; and
-// typing survives a restart.
+// whatever its own length; only the wait's last part, as long as the
+// line takes to type (its own reading time), shows "typing…": after a
+// long line and before a short one, the wait is idle first; before a
+// longer one, it is typing throughout. Typing survives a restart.
 func TestReadingPause(t *testing.T) {
 	r := newRig(t, nil)
 	long := "Alice " + strings.Repeat("waits and ", 9) + "goes"                                                                                            // 100 characters: 11s to read
@@ -361,32 +362,29 @@ func TestReadingPause(t *testing.T) {
 	if p := r.posts(); !slices.Equal(p, []string{long}) || r.typing == 0 {
 		t.Fatalf("the first line %q, %d typing", p, r.typing)
 	}
-	// Long then short: 11 seconds, typing throughout, shown again on a
-	// restart and 9 seconds after that.
+	// Long then short: 11 seconds, idle for 9.2, then the short line's
+	// 1.8 typing, kept across a restart.
 	r.typing = 0
 	r.restart(nil)
 	r.clock.advance(time.Millisecond)
-	if p := r.posts(); len(p) != 0 || r.typing != 1 {
-		t.Fatalf("after a restart: %q, %d typing", p, r.typing)
-	}
-	r.clock.advance(9*time.Second - 2*time.Millisecond)
-	if p := r.posts(); len(p) != 0 || r.typing != 1 {
+	r.clock.advance(9200*time.Millisecond - 2*time.Millisecond)
+	if p := r.posts(); len(p) != 0 || r.typing != 0 {
 		t.Fatalf("while the long line is read: %q, %d typing", p, r.typing)
 	}
 	r.clock.advance(time.Millisecond)
-	if p := r.posts(); len(p) != 0 || r.typing != 2 {
-		t.Fatalf("typing renewed: %q, %d typing", p, r.typing)
+	if p := r.posts(); len(p) != 0 || r.typing != 1 {
+		t.Fatalf("typing the short line: %q, %d typing", p, r.typing)
 	}
-	r.clock.advance(2*time.Second - time.Millisecond)
+	r.clock.advance(1800*time.Millisecond - time.Millisecond)
 	if p := r.posts(); len(p) != 0 {
 		t.Fatalf("the short line too soon %q", p)
 	}
 	r.clock.advance(time.Millisecond)
-	if p := r.posts(); !slices.Equal(p, []string{"Hi, Bob."}) {
-		t.Fatalf("the short line %q", p)
+	if p := r.posts(); !slices.Equal(p, []string{"Hi, Bob."}) || r.typing != 2 {
+		t.Fatalf("the short line %q, %d typing", p, r.typing)
 	}
 	// Short then long: the short line's 1.8 seconds, the long line's
-	// length aside.
+	// length aside, typing throughout.
 	r.clock.advance(1800*time.Millisecond - time.Millisecond)
 	if p := r.posts(); len(p) != 0 {
 		t.Fatalf("the long line too soon %q", p)
@@ -1965,7 +1963,8 @@ func TestPause(t *testing.T) {
 }
 
 // TestLinePause: the wait before a line is the time to read the line
-// before it, whatever its own length, all of it "typing…"; with none
+// before it, whatever its own length, its last part, as long as the
+// line takes to type, "typing…"; with none
 // before it, or after the reader's own, the pace's First; after a delay,
 // none.
 func TestLinePause(t *testing.T) {
@@ -1987,7 +1986,7 @@ func TestLinePause(t *testing.T) {
 		{"own", afterDelay, long, 0},
 	} {
 		wait, typing := s.linePause(c.id, false, c.prev, c.line)
-		if wait != c.want || typing != wait {
+		if wait != c.want || typing != min(wait, s.pause(s.timingOf(c.id), c.line)) {
 			t.Errorf("%s: after %d characters, before %d: wait %v, typing %v, want %v", c.id, len(c.prev), len(c.line), wait, typing, c.want)
 		}
 	}

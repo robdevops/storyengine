@@ -289,7 +289,8 @@ posted as usual. A countdown that isn't a whole number of milliseconds
 up to an hour is left out, and check reports it.
 
 `<<beat 6s>>` makes the next line of the passage come no sooner than
-that after the line before it, "typing…" showing as usual: a pause
+that after the line before it, "typing…" showing as usual, in the
+wait's last part, as long as the line takes to type: a pause
 within the passage, with no busy line and no new passage, unlike a
 delay link. Its length is written as a delay's, from a second to an
 hour; two before one line, the longer counts, and one with no line
