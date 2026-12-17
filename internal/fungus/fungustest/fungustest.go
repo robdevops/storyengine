@@ -408,6 +408,8 @@ const (
 	MusicKey  = "music"
 	PorchPath = "Assets/Porch.unity"
 	porch     = "Porch"
+	// gardenScene is the garden's scene, by name.
+	gardenScene = "Garden"
 )
 
 // titleScreen adds the title's class, whose methods its buttons call.
@@ -418,13 +420,20 @@ const (
 // Odd starts the porch if the medals saved are the cards saved, Wipe
 // deletes the taken picture's hour, then starts the porch, by its
 // path, once a medal is saved, else scene 1, by LoadSceneAsync; Save
-// saves no medals and starts scene 1.
+// saves no medals and starts scene 1. Pick and PickName load one scene
+// both ways, which a ?: chooses, the porch where the medals saved are
+// 2, else scene 1, by index and by name; Default starts the porch where
+// the medals saved, 2 if none are, are 2; Unset starts the porch, by
+// name and LoadSceneAsync, unless no medal is saved (brfalse), and Zero
+// the same by brtrue, the medals read with a default of 0.
 func titleScreen(typ func(ns, name string, flags uint32, b clrtest.T, fs ...*clrtest.Field) *clrtest.Type) {
 	const static = clr.FieldPublic | 0x10
 	prefsT := clrtest.Class(ext(Core, "UnityEngine", "PlayerPrefs"))
 	scenesT := clrtest.Class(ext(Core, "UnityEngine.SceneManagement", "SceneManager"))
 	actionT := clrtest.Class(ext(Corlib, "System", "Action"))
 	getInt := clrtest.Call(prefsT, "GetInt", true, clrtest.I4, clrtest.String)
+	getIntOr := clrtest.Call(prefsT, "GetInt", true, clrtest.I4, clrtest.String, clrtest.I4)
+	loadAsyncName := clrtest.Call(scenesT, "LoadSceneAsync", true, clrtest.Class(ext(Core, "UnityEngine", "AsyncOperation")), clrtest.String)
 	loadName := clrtest.Call(scenesT, "LoadScene", true, clrtest.Void, clrtest.String)
 	loadIndex := clrtest.Call(scenesT, "LoadScene", true, clrtest.Void, clrtest.I4)
 	loadAsync := clrtest.Call(scenesT, "LoadSceneAsync", true, clrtest.Class(ext(Core, "UnityEngine", "AsyncOperation")), clrtest.I4)
@@ -475,6 +484,26 @@ func titleScreen(typ func(ns, name string, flags uint32, b clrtest.T, fs ...*clr
 		{Name: "Save", Ret: clrtest.Void, Code: []clrtest.Ins{
 			clrtest.Ldstr(MedalKey), clrtest.LdcI4(0), clrtest.Call(prefsT, "SetInt", true, clrtest.Void, clrtest.String, clrtest.I4),
 			clrtest.LdcI4(1), loadIndex, ret}},
+		{Name: "Pick", Ret: clrtest.Void, Code: []clrtest.Ins{
+			clrtest.Ldstr(MedalKey), getInt, clrtest.LdcI4(2), op(0x2e, 3), // beq.s: 2
+			clrtest.LdcI4(1), op(0x2b, 1), // br.s to the load
+			clrtest.LdcI4(2), loadIndex, ret}},
+		{Name: "PickName", Ret: clrtest.Void, Code: []clrtest.Ins{
+			clrtest.Ldstr(MedalKey), getInt, clrtest.LdcI4(2), op(0x2e, 7), // beq.s: 2
+			clrtest.Ldstr(gardenScene), op(0x2b, 5), // br.s to the load
+			clrtest.Ldstr(porch), loadName, ret}},
+		{Name: "Default", Ret: clrtest.Void, Code: []clrtest.Ins{
+			clrtest.Ldstr(MedalKey), clrtest.LdcI4(2), getIntOr, clrtest.LdcI4(2), op(0x33, 11), // bne.un.s: not 2
+			clrtest.Ldstr(porch), loadName, ret,
+			clrtest.LdcI4(1), loadIndex, ret}},
+		{Name: "Unset", Ret: clrtest.Void, Code: []clrtest.Ins{
+			clrtest.Ldstr(MedalKey), getInt, op(0x2c, 12), // brfalse.s: none
+			clrtest.Ldstr(porch), loadAsyncName, pop, ret,
+			clrtest.LdcI4(1), loadIndex, ret}},
+		{Name: "Zero", Ret: clrtest.Void, Code: []clrtest.Ins{
+			clrtest.Ldstr(MedalKey), clrtest.LdcI4(0), getIntOr, op(0x2d, 7), // brtrue.s: some
+			clrtest.LdcI4(1), loadIndex, ret,
+			clrtest.Ldstr(porch), loadName, ret}},
 	}
 }
 

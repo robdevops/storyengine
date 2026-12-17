@@ -1165,8 +1165,15 @@ rewinds and add-ons work the same.
   rest. An achievement won by a block that sets no hotspot active after
   it hides none. Where New Game is read from the title's code (below)
   and the game marks its endings by achievement, the title loaded with
-  no achievement unlocked is no ending: `ending` plays New Game again,
-  by links, and `StoryEndings` leaves it out.
+  no achievement unlocked is no ending if play can't reach it before
+  an ending is marked: from `Start` or a checkpoint, every way to it is
+  through a hotspot offered only under a game object, or as one, that
+  starts inactive and that only a block sets active once it marks an
+  ending, or just before, with only SetActives, SetVariables and Ifs
+  whose every branch, an Else among them, marks one between, and with
+  no SetActive of a variable's in its scene. Then
+  `ending` plays New Game again, by links, and `StoryEndings` leaves it
+  out; else it stays an ending, as above.
 - **Kept:** the saved values a reset of the game's saves keeps, and
   those saved after one, are `kept:` (Variables, above).
 
@@ -1238,22 +1245,26 @@ by its shape, never by its name:
   the lambdas and closures they leave to run, as a tween's end does, a
   few calls deep. If exactly one of them loads a scene with a flowchart,
   by `LoadScene` or `LoadSceneAsync`, by name, path or build index,
-  from one method, each way through which loads one scene, chosen by
-  at most one test of a saved number against a constant (`==`, `!=`,
-  `<`, `<=`, `>`, `>=`), `Start` plays it:
+  from one method, each way through which loads one scene of its own,
+  chosen by at most one test of a saved number against a constant
+  (`==`, `!=`, `<`, `<=`, `>`, `>=`, or `brtrue` and `brfalse` as a
+  test against 0), the number read with no default or one of 0,
+  `Start` plays it:
   `<<if $pp_visits is 2>>[[s2]]<<else>><<display "s1">><<endif>>`.
   The keys it deletes first, by name or as a loop over an array of
   them, that the story saves too are set to 0 before. A title where
   none of the clicks loads such a scene, or two do, another kind of
-  test, a scene it can't tell or with no flowchart, a key it deletes or saves
-  without naming it, a wipe of every saved value, or a test or save of
-  a key the story's commands don't save or load, leaves `Start` as
-  above.
+  test, a number read with a default other than 0, one load both ways
+  through reach (as a `?:` of scenes is), a scene it can't tell or with
+  no flowchart, a key it deletes or saves without naming it, a wipe of
+  every saved value, a test of a key the story's commands don't save
+  or load, or a save of a key they do, leaves `Start` as above.
 
 `storyengine check` counts what was left out, by class, and the Ifs,
 calls and waits it played another way; `storyengine check -v` counts
 what was derived from the code, by kind, and says how New Game starts
-the story, or why it is not read. Neither shows any of the game's
+the story, or why it is not read, and whether the title shown with no
+ending marked is played as New Game or stays an ending. Neither shows any of the game's
 text.
 
 ## Checking a story

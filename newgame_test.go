@@ -65,13 +65,18 @@ func newGame(t *testing.T, title *fungustest.Scene) (story.FungusOptions, []stri
 
 // TestUnityNewGame: the title's New Game, read from its code, starts
 // the story: its route by a saved number, through a method of its class
-// and a lambda run once a fade ends, loading by name or by index; and
-// the title loaded with no ending marked plays New Game again, no
-// longer listed as an ending. A title the rule doesn't fit starts the
-// first scene as before, the title so loaded an ending.
+// and a lambda run once a fade ends, loading by name or by index, and
+// by brtrue and brfalse. The porch loads the title with no ending
+// marked as it starts, so that stays an ending. A title the rule
+// doesn't fit starts the first scene as before: one load of a scene a
+// ?: chooses, or a test of a number read with a default other than 0.
 func TestUnityNewGame(t *testing.T) {
 	const plain = `<<display "s1">>`
+	const stays = "; the title shown with no ending marked stays an ending, as play may reach it before an ending is marked"
+	const loads = "derived New Game: none, as New Game's scene loads are not each chosen by one test of a saved number"
+	const other = "derived New Game: none, as New Game tests something other than a saved number against a constant"
 	unmarked := []string{"ending", "ending 2"}
+	some := &story.FungusStart{Scene: 1, Routes: []story.FungusRoute{{Key: fungustest.MedalKey, Cmp: 1, Value: 0, Scene: 2}}}
 	for _, c := range []struct {
 		name    string
 		title   *fungustest.Scene
@@ -85,29 +90,31 @@ func TestUnityNewGame(t *testing.T) {
 		{name: "routed, by a lambda", title: titleScene("Back", "Begin"),
 			start: &story.FungusStart{Scene: 1, Routes: []story.FungusRoute{{Key: fungustest.MedalKey, Cmp: 0, Value: 2, Scene: 2}},
 				Resets: []string{fungustest.VolumeKey, fungustest.MusicKey}, Saves: []string{fungustest.VisitKey}},
-			note: "derived New Game: the title's code starts part 1, or part 2 where a saved number is 2; " +
-				"the title shown with no ending marked is played as New Game, not listed as an ending",
+			note:    "derived New Game: the title's code starts part 1, or part 2 where a saved number is 2" + stays,
 			body:    `<<if $pp_medals is 2>>[[s2]]<<else>><<display "s1">><<endif>>`,
-			ending:  `<<if $pp_medals is 2>>[[s2]]<<else>>[[s1]]<<endif>>`,
-			endings: []string{"ending 2"}},
+			endings: unmarked},
 		{name: "plain", title: titleScene("Plain", "Back"), start: &story.FungusStart{Scene: 1},
-			note: "derived New Game: the title's code starts part 1; " +
-				"the title shown with no ending marked is played as New Game, not listed as an ending",
-			body: plain, ending: "[[s1]]", endings: []string{"ending 2"}},
+			note: "derived New Game: the title's code starts part 1" + stays, body: plain, endings: unmarked},
 		{name: "a story key deleted", title: titleScene("Wipe"),
 			start: &story.FungusStart{Scene: 1, Routes: []story.FungusRoute{{Key: fungustest.MedalKey, Cmp: 5, Value: 1, Scene: 2}},
 				Resets: []string{fungustest.HourKey}},
-			note: "derived New Game: the title's code starts part 1, or part 2 where a saved number gte 1, 1 saved keys of the story's deleted first; " +
-				"the title shown with no ending marked is played as New Game, not listed as an ending",
+			note:    "derived New Game: the title's code starts part 1, or part 2 where a saved number gte 1, 1 saved keys of the story's deleted first" + stays,
 			body:    "<<set $pp_hour to 0>>\n" + `<<if $pp_medals gte 1>>[[s2]]<<else>><<display "s1">><<endif>>`,
-			ending:  "<<set $pp_hour to 0>>\n<<if $pp_medals gte 1>>[[s2]]<<else>>[[s1]]<<endif>>",
-			endings: []string{"ending 2"}},
+			endings: unmarked},
+		{name: "unset, by brfalse", title: titleScene("Unset"), start: some,
+			note: "derived New Game: the title's code starts part 1, or part 2 where a saved number is not 0" + stays,
+			body: `<<if $pp_medals is not 0>>[[s2]]<<else>><<display "s1">><<endif>>`, endings: unmarked},
+		{name: "some, by brtrue, with a default of 0", title: titleScene("Zero"), start: some,
+			note: "derived New Game: the title's code starts part 1, or part 2 where a saved number is not 0" + stays,
+			body: `<<if $pp_medals is not 0>>[[s2]]<<else>><<display "s1">><<endif>>`, endings: unmarked},
+		{name: "a ?: of indexes", title: titleScene("Pick"), note: loads, body: plain, endings: unmarked},
+		{name: "a ?: of names", title: titleScene("PickName"), note: loads, body: plain, endings: unmarked},
+		{name: "a default other than 0", title: titleScene("Default"), note: other, body: plain, endings: unmarked},
 		{name: "two clicks start a game", title: titleScene("Begin", "Plain"),
 			note: "derived New Game: none, as 2 of the title's clicks load a scene with a flowchart", body: plain, endings: unmarked},
-		{name: "a test of two saved numbers", title: titleScene("Odd"),
-			note: "derived New Game: none, as New Game tests something other than a saved number against a constant", body: plain, endings: unmarked},
+		{name: "a test of two saved numbers", title: titleScene("Odd"), note: other, body: plain, endings: unmarked},
 		{name: "a story key saved", title: titleScene("Save"), start: &story.FungusStart{Scene: 1, Saves: []string{fungustest.MedalKey}},
-			note: "derived New Game: none, as the title's code tests or saves a key the story doesn't, or starts a scene with no flowchart",
+			note: "derived New Game: none, as the title's code saves a key the story saves or loads too",
 			body: plain, endings: unmarked},
 	} {
 		o, notes, st := newGame(t, c.title)
@@ -138,7 +145,8 @@ func TestUnityNewGame(t *testing.T) {
 
 // TestRouteTest: a jump's test, as a route: each comparison of a saved
 // number with a constant, short or long, either way round, and brtrue
-// and brfalse as tests against 0; nothing else.
+// and brfalse as tests against 0; nothing else, nor a number read with
+// a default other than 0.
 func TestRouteTest(t *testing.T) {
 	saved := ilValue{kind: ilSaved, key: "visits"}
 	two := ilValue{kind: ilInt, n: 2}
@@ -154,6 +162,7 @@ func TestRouteTest(t *testing.T) {
 		{"brtrue.s", saved, ilValue{}, 1, 0}, {"brfalse", saved, ilValue{}, 0, 0},
 		{"blt.un", saved, two, -1, 0}, {"beq", saved, saved, -1, 0}, {"beq", ilValue{kind: ilSaved}, two, -1, 0},
 		{"beq", ilValue{kind: ilSaved, key: "visits", n: 1}, two, -1, 0}, {"brtrue", ilValue{kind: ilField}, ilValue{}, -1, 0},
+		{"beq", ilValue{kind: ilSaved, key: "visits", dflt: true}, two, -1, 0}, {"brfalse", ilValue{kind: ilSaved, key: "visits", dflt: true}, ilValue{}, -1, 0},
 	} {
 		r, ok := routeTest(&ilEvent{kind: evBranch, op: c.op, x: c.x, y: c.y})
 		if c.cmp < 0 && ok || c.cmp >= 0 && (!ok || r.Key != "visits" || r.Cmp != c.cmp || r.Value != c.n) {

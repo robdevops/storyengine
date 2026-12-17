@@ -70,8 +70,8 @@ type FungusOptions struct {
 	Actives map[string][]FungusActive
 	// Start is how the game's title starts a new game, where the game's
 	// code tells it: nil starts the first scene with a flowchart, as it
-	// does too if Start tests or saves a key the story's own commands
-	// don't save or load.
+	// does too if Start tests a key the story's own commands don't save
+	// or load, saves one they do, or starts a scene with no flowchart.
 	Start *FungusStart
 	// LoadHasKey is whether LoadVariable leaves its variable as it is
 	// when nothing is saved under its key, as stock Fungus does; without
@@ -358,8 +358,29 @@ type fConv struct {
 	// restart is New Game's passage body, made of links, where the
 	// title's code is followed: the title loaded with no ending marked
 	// plays it, once endings are marked by achievement.
-	restart string
-	started bool // Start is written as c.o.Start has it
+	restart  string
+	started  bool   // Start is written as c.o.Start has it
+	startWhy string // why not, if it isn't
+	// closed says the title loaded with no ending marked is played as
+	// New Game, c.restart, and not listed as an ending: no play reaches
+	// it but through hotspots offered only once an ending is marked.
+	closed bool
+	// early are the variables of hotspots and of the game objects above
+	// them that may be set to 1 before an ending is marked; byVar the
+	// scenes where a SetActive of a variable's may set any active.
+	early map[string]bool
+	byVar map[int]bool
+	// acts are the scenes' actions: each line offering a hotspot's
+	// message, and the hotspots that send it.
+	acts []fAct
+}
+
+// fAct is a line of scene k's actions, offering a message the hotspots
+// hots send.
+type fAct struct {
+	k    int
+	line string
+	hots []int
 }
 
 // fWrites are the variables and saved keys a block may set, with the
@@ -378,7 +399,7 @@ type fWrites struct {
 func ParseFungus(g *fungus.Game, name string, o FungusOptions, adds ...io.Reader) (*Story, error) {
 	c := &fConv{g: g, o: o, blocks: map[*fungus.Block]*fBlock{}, names: map[string]bool{}, byName: map[string]*fPass{},
 		vars: map[*fungus.Var]string{}, prefs: map[string]string{}, endings: map[string]bool{}, hasHot: map[int]bool{}, gates: map[int]map[unity.PPtr]int{}, upStart: map[int][]bool{}, marks: map[int]bool{}, closes: map[*fBlock]bool{},
-		msgs: map[string]string{}, linked: map[string]bool{}, said: map[*fBlock]string{}, has: map[string]string{}, writes: map[*fBlock]*fWrites{}, globals: map[string]string{}, skipped: map[string]int{}, notes: map[string]int{}, first: -1}
+		msgs: map[string]string{}, linked: map[string]bool{}, early: map[string]bool{}, byVar: map[int]bool{}, said: map[*fBlock]string{}, has: map[string]string{}, writes: map[*fBlock]*fWrites{}, globals: map[string]string{}, skipped: map[string]int{}, notes: map[string]int{}, first: -1}
 	if err := c.plan(); err != nil {
 		return nil, err
 	}
@@ -386,6 +407,10 @@ func ParseFungus(g *fungus.Game, name string, o FungusOptions, adds ...io.Reader
 	c.writeAll()
 	c.decide()
 	src := c.source()
+	if c.restart != "" && c.endings[noMark] && c.unmarkedClosed(src, name) {
+		c.closed = true
+		src = c.source()
+	}
 	s, err := Parse(strings.NewReader(src), name, adds...)
 	if err != nil {
 		return nil, err
@@ -574,6 +599,12 @@ func (c *fConv) plan() error {
 				switched[fb.k][a.g] = true
 			}
 		}
+	}
+	for k := range anyVar {
+		c.byVar[k] = true
+	}
+	for k := range byVar {
+		c.byVar[k] = true
 	}
 	for _, s := range c.g.Scenes {
 		k := s.Index
@@ -1013,7 +1044,9 @@ func (c *fConv) writeAll() {
 // deletes that are the story's set to 0, then the scene of the first
 // route whose test holds, else its own scene's start shown. Once
 // endings are marked by achievement, c.restart is the same with links:
-// the title loaded with no ending marked plays it.
+// the title loaded with no ending marked plays it, if no play reaches
+// it before an ending is marked (c.closed). If it doesn't write Start,
+// c.startWhy says why.
 func (c *fConv) newGame(start *fPass) bool {
 	n := c.o.Start
 	if n == nil {
@@ -1028,17 +1061,28 @@ func (c *fConv) newGame(start *fPass) bool {
 		return false
 	}
 	if !flow(n.Scene) {
+		c.startWhy = "the title's code starts a scene with no flowchart"
 		return false
 	}
 	for _, k := range n.Saves {
 		if _, ok := c.prefs[k]; ok {
+			c.startWhy = "the title's code saves a key the story saves or loads too"
 			return false
 		}
 	}
 	for _, r := range n.Routes {
-		if _, ok := c.prefs[r.Key]; !ok || r.Cmp < 0 || r.Cmp >= len(compareOps) || !flow(r.Scene) {
-			return false
+		_, ok := c.prefs[r.Key]
+		switch {
+		case !ok:
+			c.startWhy = "the title's code tests a key the story doesn't save or load"
+		case r.Cmp < 0 || r.Cmp >= len(compareOps):
+			c.startWhy = "the title's code makes a comparison Fungus has none for"
+		case !flow(r.Scene):
+			c.startWhy = "the title's code starts a scene with no flowchart"
+		default:
+			continue
 		}
+		return false
 	}
 	var sets []string
 	for _, k := range n.Resets {
@@ -1089,7 +1133,7 @@ func (c *fConv) startLine() string {
 	case n == nil:
 		return ""
 	case !c.started:
-		return "derived New Game: none, as the title's code tests or saves a key the story doesn't, or starts a scene with no flowchart"
+		return "derived New Game: none, as " + c.startWhy
 	}
 	line := fmt.Sprintf("derived New Game: the title's code starts part %d", n.Scene)
 	for _, r := range n.Routes {
@@ -1098,10 +1142,132 @@ func (c *fConv) startLine() string {
 	if k := len(slices.DeleteFunc(slices.Clone(n.Resets), func(k string) bool { _, ok := c.prefs[k]; return !ok })); k > 0 {
 		line += fmt.Sprintf(", %d saved keys of the story's deleted first", k)
 	}
-	if c.restart != "" && c.endings[noMark] {
+	switch {
+	case c.closed:
 		line += "; the title shown with no ending marked is played as New Game, not listed as an ending"
+	case c.restart != "" && c.endings[noMark]:
+		line += "; the title shown with no ending marked stays an ending, as play may reach it before an ending is marked"
 	}
 	return line
+}
+
+// markedNext reports whether every way on from command cm of block fb
+// marks an ending before the reader can act: past only SetActives,
+// commands whose code sets game objects active, SetVariables and Ifs,
+// to an achievement, in cm's own branch or after it, an If counted as
+// marking one only if every branch of it does, an Else among them.
+func (c *fConv) markedNext(fb *fBlock, cm *fungus.Cmd) bool {
+	const (
+		fail = iota // the reader may act first
+		fall        // the end reached, no ending marked on some way
+		mark
+	)
+	var marks func(ns []fNode) int
+	marks = func(ns []fNode) int {
+		for _, n := range ns {
+			switch {
+			case n.cmd == nil:
+				all := n.branches[len(n.branches)-1].cond == nil // an Else
+				for _, b := range n.branches {
+					switch marks(b.body) {
+					case fail:
+						return fail
+					case fall:
+						all = false
+					}
+				}
+				if all {
+					return mark
+				}
+			case c.achieves(n.cmd):
+				return mark
+			case n.cmd.Class != fcSetActive && n.cmd.Class != fcSetVariable && c.o.Actives[n.cmd.Class] == nil:
+				return fail
+			}
+		}
+		return fall
+	}
+	var find func(ns []fNode) (bool, int)
+	find = func(ns []fNode) (bool, int) {
+		for i, n := range ns {
+			if n.cmd == cm {
+				return true, marks(ns[i+1:])
+			}
+			for _, b := range n.branches {
+				if ok, r := find(b.body); ok {
+					if r == fall {
+						r = marks(ns[i+1:])
+					}
+					return true, r
+				}
+			}
+		}
+		return false, fail
+	}
+	_, r := find(fb.tree)
+	return r == mark
+}
+
+// achieves reports whether cm unlocks an achievement.
+func (c *fConv) achieves(cm *fungus.Cmd) bool {
+	_, ok := c.o.Achievements[cm.Class]
+	return ok
+}
+
+// unmarkedClosed reports whether no play of src, the story as written,
+// named name, reaches the title loaded with no ending marked, from
+// Start or a checkpoint, but by choosing a hotspot that is offered only
+// once an ending is marked. Such a hotspot is under a game object, or
+// is one, that starts inactive and that only a block sets active, after
+// it marks an ending on every way there, or just before, with nothing
+// the reader can act on between (markedNext), and that no SetActive of
+// a variable's may set active. Once marked, an ending's mark stays.
+func (c *fConv) unmarkedClosed(src, name string) bool {
+	if len(c.achs) == 0 || c.achs[0] < 0 { // a mark of -1 is no mark
+		return false
+	}
+	late := func(v string, on bool) bool { return !on && !c.early[v] }
+	gated := func(k, i int) bool {
+		s := c.g.Scenes[slices.IndexFunc(c.g.Scenes, func(s *fungus.Scene) bool { return s.Index == k })]
+		if c.byVar[k] {
+			return false
+		}
+		h := s.Hotspots[i]
+		if late(hotVar(k, i), h.Active) {
+			return true
+		}
+		for _, up := range h.Parents {
+			if n, ok := c.gates[k][up.GameObject]; ok && late(upVar(k, n), c.upStart[k][n]) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, a := range c.acts {
+		if !slices.ContainsFunc(a.hots, func(i int) bool { return !gated(a.k, i) }) {
+			src = strings.ReplaceAll(src, a.line+"\n", "")
+		}
+	}
+	s, err := Parse(strings.NewReader(src), name)
+	if err != nil {
+		return false
+	}
+	roots := []string{s.Start}
+	for _, cp := range s.Checkpoints {
+		roots = append(roots, cp.Target)
+	}
+	for _, r := range roots {
+		s.Start = r
+		if s.Reachable()[noMark] {
+			return false
+		}
+	}
+	for i := range s.Extras {
+		if s.Extra(i).Reachable()[noMark] {
+			return false
+		}
+	}
+	return true
 }
 
 // writeScene writes a scene's start: its variables as saved, its blocks
@@ -1155,6 +1321,7 @@ func (c *fConv) writeScene(s *fungus.Scene) {
 		var keys []string
 		first := map[string]int{}
 		conds := map[string][]string{}
+		hots := map[string][]int{}
 		for i, h := range s.Hotspots {
 			key := fmt.Sprintf("%p\x00%s", h.Flowchart, h.Message)
 			if _, ok := first[key]; !ok {
@@ -1162,6 +1329,7 @@ func (c *fConv) writeScene(s *fungus.Scene) {
 				keys = append(keys, key)
 			}
 			conds[key] = append(conds[key], c.hotCond(s, i))
+			hots[key] = append(hots[key], i)
 		}
 		for _, key := range keys {
 			h := s.Hotspots[first[key]]
@@ -1173,7 +1341,9 @@ func (c *fConv) writeScene(s *fungus.Scene) {
 			if label == "" {
 				label = linkText(h.Message)
 			}
-			a.line(fmt.Sprintf("<<if %s>><<choice [[%s|%s]]>><<endif>>", strings.Join(conds[key], " or "), label, to))
+			line := fmt.Sprintf("<<if %s>><<choice [[%s|%s]]>><<endif>>", strings.Join(conds[key], " or "), label, to)
+			a.line(line)
+			c.acts = append(c.acts, fAct{k, line, hots[key]})
 			c.linked[to] = true
 		}
 	}
@@ -1848,7 +2018,7 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 		p.line(phMark + phGuard + strconv.Itoa(s.id) + phMark)
 		return false, false, phMark + phClose + strconv.Itoa(s.id) + phMark
 	default:
-		if (cm.Class == fcSetActive || c.o.Actives[cm.Class] != nil) && w.hotspot(cm) {
+		if (cm.Class == fcSetActive || c.o.Actives[cm.Class] != nil) && w.hotspot(cm, st) {
 			return
 		}
 		c.notes[cm.Class+" commands"]++
@@ -1858,8 +2028,10 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 
 // hotspot writes the SetActives of a command, a SetActive or one whose
 // code sets game objects active, of hotspots' game objects or of ones
-// above them; false if it sets none.
-func (w *fWriter) hotspot(cm *fungus.Cmd) bool {
+// above them; false if it sets none. One set active with no ending
+// marked on every way there, by st, nor on every way on before the
+// reader can act, is noted in c.early.
+func (w *fWriter) hotspot(cm *fungus.Cmd, st *fState) bool {
 	k := w.fb.k
 	var sets []string
 	for _, a := range w.c.actives(w.fb.scene, cm) {
@@ -1867,10 +2039,16 @@ func (w *fWriter) hotspot(cm *fungus.Cmd) bool {
 		for i, h := range w.fb.scene.Hotspots {
 			if h.GameObject == g {
 				sets = append(sets, fmt.Sprintf("%s to %d", hotVar(k, i), b2i(on)))
+				if on && !st.achSet && !w.c.markedNext(w.fb, cm) {
+					w.c.early[hotVar(k, i)] = true
+				}
 			}
 		}
 		if n, ok := w.c.gates[k][g]; ok {
 			sets = append(sets, fmt.Sprintf("%s to %d", upVar(k, n), b2i(on)))
+			if on && !st.achSet && !w.c.markedNext(w.fb, cm) {
+				w.c.early[upVar(k, n)] = true
+			}
 		}
 		if on && w.c.marks[k] {
 			for i, h := range w.fb.scene.Hotspots {
@@ -2527,7 +2705,7 @@ func (c *fConv) source() string {
 	if len(c.endings) > 0 {
 		ends := slices.Sorted(maps.Keys(c.endings))
 		listed := ends
-		if c.restart != "" { // the title with no ending marked: New Game
+		if c.closed { // the title with no ending marked: New Game
 			listed = slices.DeleteFunc(slices.Clone(ends), func(e string) bool { return e == noMark })
 		}
 		if len(listed) > 0 {
@@ -2539,7 +2717,7 @@ func (c *fConv) source() string {
 		}
 		for _, e := range ends {
 			body := ""
-			if e == noMark {
+			if e == noMark && c.closed {
 				body = c.restart
 			}
 			b.WriteString(":: " + e + "\n" + body + "\n")

@@ -524,14 +524,21 @@ type ilEvent struct {
 	// keys are the keys an evDeleteKey of an element of an array of them
 	// deletes, as a loop over the array does.
 	keys []string
+	// depth is how many values an evBranch leaves on the stack, as a
+	// jump out of one arm of a ?: does: what it jumps to is then not
+	// read as that arm has it.
+	depth int
 }
 
 // ilValue is what is known of a value on IL's stack.
 type ilValue struct {
-	kind  ilKind
-	s     string     // a string's
-	n     int64      // a number's, or what is added to a saved number
-	key   string     // a saved number's key
+	kind ilKind
+	s    string // a string's
+	n    int64  // a number's, or what is added to a saved number
+	key  string // a saved number's key
+	// dflt says a saved number is read with a default other than 0, or
+	// one not known: what a player with nothing saved has.
+	dflt  bool
 	field *clr.Field // a field's
 	// own says a field is the method's own object's; via is the field
 	// of the method's own object it was read from, if it was.
@@ -767,7 +774,7 @@ func methodEvents(m *clr.Method) []ilEvent {
 		case strings.HasPrefix(name, "brtrue"), strings.HasPrefix(name, "brfalse"):
 			v := pop()
 			null := v.kind == ilNullTest || v.kind == ilField && v.field.Sig != nil && refElem(v.field.Sig.Elem)
-			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: int(in.Arg), null: null, op: name, x: v})
+			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: int(in.Arg), null: null, op: name, x: v, depth: len(stack)})
 		case name == "switch":
 			pop()
 			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: -1})
@@ -822,10 +829,10 @@ func methodEvents(m *clr.Method) []ilEvent {
 		case strings.HasPrefix(name, "b") && !strings.HasPrefix(name, "br") && name != "box" && name != "break":
 			y, x := pop(), pop()
 			null := (name == "beq" || name == "beq.s" || name == "bne.un" || name == "bne.un.s") && (x.kind == ilNull || y.kind == ilNull)
-			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: int(in.Arg), null: null, op: name, x: x, y: y})
+			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: int(in.Arg), null: null, op: name, x: x, y: y, depth: len(stack)})
 		case name == "br", name == "br.s", name == "leave", name == "leave.s":
+			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: int(in.Arg), op: name, depth: len(stack)})
 			stack = stack[:0]
-			out = append(out, ilEvent{kind: evBranch, at: in.Offset, target: int(in.Arg), op: name})
 		case name == "ret":
 			stack = stack[:0]
 			out = append(out, ilEvent{kind: evReturn, at: in.Offset})
@@ -909,6 +916,9 @@ func callResult(mem *clr.Member, args []ilValue, on ilValue) (ilValue, ilEvent) 
 			v := ilValue{}
 			if mem.Name == "GetInt" && key() != "" {
 				v = ilValue{kind: ilSaved, key: key()}
+				// Read with a default: one other than 0 is what a player
+				// with nothing saved has, not the 0 a story starts at.
+				v.dflt = len(args) > 1 && (args[1].kind != ilInt || args[1].n != 0)
 			}
 			return v, ilEvent{kind: evGet, key: key()}
 		case strings.HasPrefix(mem.Name, "Set"):
@@ -1375,14 +1385,18 @@ func newGameOf(g *fungus.Game, ms []*clr.Method) (*story.FungusStart, string) {
 	type end struct {
 		taken int // -1 on no test, 0 if the test fails, 1 if it holds
 		scene *fungus.Scene
+		load  int // the load's event
 	}
 	var ends []end
 	var test *ilEvent
 	var walk func(i, taken int) bool
 	walk = func(i, taken int) bool {
-		var load *ilEvent
+		load := -1
 		for ; i >= 0 && i < len(evs); i++ {
 			e := &evs[i]
+			if e.kind == evBranch && e.depth > 0 { // a value carried over the jump, as from a ?:'s arm
+				return false
+			}
 			switch {
 			case e.kind == evGet:
 			case e.kind == evDeleteKey || e.kind == evSet:
@@ -1390,19 +1404,19 @@ func newGameOf(g *fungus.Game, ms []*clr.Method) (*story.FungusStart, string) {
 					return false
 				}
 			case e.kind == evLoad:
-				if load != nil {
+				if load >= 0 {
 					return false
 				}
-				load = e
+				load = i
 			case e.kind == evReturn:
-				if load == nil {
+				if load < 0 {
 					return false
 				}
-				s := loadedScene(g, load.arg)
+				s := loadedScene(g, evs[load].arg)
 				if s == nil || len(s.Flowcharts) == 0 {
 					return false
 				}
-				ends = append(ends, end{taken, s})
+				ends = append(ends, end{taken, s, load})
 				return true
 			case e.kind == evBranch && slices.Contains([]string{"br", "br.s", "leave", "leave.s"}, e.op):
 				j := at(e.target)
@@ -1432,6 +1446,11 @@ func newGameOf(g *fungus.Game, ms []*clr.Method) (*story.FungusStart, string) {
 	r, ok := routeTest(test)
 	if !ok {
 		return nil, "New Game tests something other than a saved number against a constant"
+	}
+	// One load both ways reach is a load of what the two ways leave, as
+	// a ?: does, which the events, read in order, have only one of.
+	if ends[0].load == ends[1].load {
+		return nil, "New Game's scene loads are not each chosen by one test of a saved number"
 	}
 	var held, failed *fungus.Scene
 	for _, e := range ends {
@@ -1472,7 +1491,7 @@ func routeTest(e *ilEvent) (story.FungusRoute, bool) {
 		if op == "brfalse" {
 			cmp = 0
 		}
-		if e.x.kind != ilSaved || e.x.n != 0 || e.x.key == "" {
+		if e.x.kind != ilSaved || e.x.n != 0 || e.x.key == "" || e.x.dflt {
 			return story.FungusRoute{}, false
 		}
 		return story.FungusRoute{Key: e.x.key, Cmp: cmp}, true
@@ -1486,7 +1505,7 @@ func routeTest(e *ilEvent) (story.FungusRoute, bool) {
 		x, y = y, x
 		cmp = swapCmp[cmp]
 	}
-	if x.kind != ilSaved || x.n != 0 || x.key == "" || y.kind != ilInt {
+	if x.kind != ilSaved || x.n != 0 || x.key == "" || x.dflt || y.kind != ilInt {
 		return story.FungusRoute{}, false
 	}
 	return story.FungusRoute{Key: x.key, Cmp: cmp, Value: y.n}, true

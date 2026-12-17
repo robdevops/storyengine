@@ -969,10 +969,11 @@ func TestFungusCodeActives(t *testing.T) {
 // TestFungusNewGame: the title's New Game, as the caller reads it from
 // the game's code, starts the story: the saved keys it deletes that are
 // the story's reset, then the porch where the visits saved are over 0,
-// else the garden's start shown; the title loaded with no ending marked
-// plays it too, and is no ending, once endings are marked by
-// achievement. A New Game that tests or saves a key the story doesn't,
-// or starts a scene with no flowchart, leaves Start as it was.
+// else the garden's start shown; the title loaded with no ending marked,
+// which the garden's start may reach, stays an ending. A New Game that
+// tests a key the story doesn't save or load, saves one it does, or
+// starts a scene with no flowchart, leaves Start as it was, and says
+// which.
 func TestFungusNewGame(t *testing.T) {
 	const plain = `<<display "s1">>`
 	game := func(medal bool) *fungus.Game {
@@ -1012,14 +1013,16 @@ func TestFungusNewGame(t *testing.T) {
 	if got := strings.TrimSpace(s.Passages["Start"].Body); got != start {
 		t.Errorf("Start %q, want %q", got, start)
 	}
-	if got, want := strings.TrimSpace(s.Passages["ending"].Body), "<<set $pp_roses to 0; $pph_roses to 0>>\n<<if $pp_visits gt 0>>[[s2]]<<else>>[[s1]]<<endif>>"; got != want {
-		t.Errorf("ending %q, want %q", got, want)
+	// The garden's start loads the title with no ending marked where
+	// the visits saved aren't 0: that stays an ending.
+	if got := strings.TrimSpace(s.Passages["ending"].Body); got != "" {
+		t.Errorf("ending %q, want none", got)
 	}
-	if ends := s.Endings(); !slices.Equal(ends, []string{"ending 0", "ending 1"}) {
+	if ends := s.Endings(); !slices.Equal(ends, []string{"ending", "ending 0", "ending 1"}) {
 		t.Errorf("endings %q", ends)
 	}
 	if want := "derived New Game: the title's code starts part 1, or part 2 where a saved number gt 0, 1 saved keys of the story's deleted first; " +
-		"the title shown with no ending marked is played as New Game, not listed as an ending"; !slices.Contains(s.Derived, want) {
+		"the title shown with no ending marked stays an ending, as play may reach it before an ending is marked"; !slices.Contains(s.Derived, want) {
 		t.Errorf("derived %q", s.Derived)
 	}
 	if got := playFungus(t, s, Vars{"pp_visits": 1.0, "pp_roses": 1.0}); !slices.Equal(got.lines, []string{"Back so soon?"}) || got.end != "ending 1" || got.vars["pp_roses"] != 0.0 {
@@ -1037,15 +1040,18 @@ func TestFungusNewGame(t *testing.T) {
 	if ends := s.Endings(); !slices.Contains(ends, "ending") || strings.TrimSpace(s.Passages["ending"].Body) != "" {
 		t.Errorf("no award: endings %q, ending %q", ends, s.Passages["ending"].Body)
 	}
-	for what, change := range map[string]func(n *FungusStart){
-		"a key not the story's": func(n *FungusStart) { n.Routes[0].Key = "day" },
-		"a key the story saves": func(n *FungusStart) { n.Saves = append(n.Saves, "roses") },
-		"the title":             func(n *FungusStart) { n.Routes[0].Scene = 0 },
-		"no such scene":         func(n *FungusStart) { n.Scene = 7 },
-		"no such comparison":    func(n *FungusStart) { n.Routes[0].Cmp = 6 },
+	for what, c := range map[string]struct {
+		change func(n *FungusStart)
+		why    string
+	}{
+		"a key not the story's": {func(n *FungusStart) { n.Routes[0].Key = "day" }, "tests a key the story doesn't save or load"},
+		"a key the story saves": {func(n *FungusStart) { n.Saves = append(n.Saves, "roses") }, "saves a key the story saves or loads too"},
+		"the title":             {func(n *FungusStart) { n.Routes[0].Scene = 0 }, "starts a scene with no flowchart"},
+		"no such scene":         {func(n *FungusStart) { n.Scene = 7 }, "starts a scene with no flowchart"},
+		"no such comparison":    {func(n *FungusStart) { n.Routes[0].Cmp = 6 }, "makes a comparison Fungus has none for"},
 	} {
 		o.Start = routed()
-		change(o.Start)
+		c.change(o.Start)
 		s := parseFungus(t, game(true), o)
 		if got := strings.TrimSpace(s.Passages["Start"].Body); got != plain {
 			t.Errorf("%s: Start %q", what, got)
@@ -1053,8 +1059,98 @@ func TestFungusNewGame(t *testing.T) {
 		if ends := s.Endings(); !slices.Equal(ends, []string{"ending", "ending 0", "ending 1"}) {
 			t.Errorf("%s: endings %q", what, ends)
 		}
-		if !slices.ContainsFunc(s.Derived, func(d string) bool { return strings.HasPrefix(d, "derived New Game: none") }) {
+		if !slices.Contains(s.Derived, "derived New Game: none, as the title's code "+c.why) {
 			t.Errorf("%s: derived %q", what, s.Derived)
 		}
+	}
+}
+
+// TestFungusNewGameUnmarked: the title loaded with no ending marked is
+// played as New Game, and is no ending, where play reaches it only by a
+// hotspot under a card that a block sets active once it marks an
+// ending, or just before, with nothing the reader can act on between,
+// past an If whose every branch marks one; else it stays one: a card
+// set active before a line and then the mark, or before an If with no
+// Else, or one that starts active, or a block that loads the title
+// unmarked as the garden starts.
+func TestFungusNewGameUnmarked(t *testing.T) {
+	const button, card = 500, 600
+	type winning func(g *fgame, show, mark func() *fungus.Cmd) []*fungus.Cmd
+	game := func(win winning, shown, open bool) *fungus.Game {
+		g := &fgame{}
+		start := g.block("Start", enabled)
+		won := g.block("Win", none)
+		menu := g.block("Menu", message("menu"))
+		start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Hello."), g.menu("Win", won, false)}
+		if open {
+			start.Commands = append(start.Commands, g.cmd(goTo, 0, ent("sceneName", vStr("Gate"))))
+		}
+		won.Commands = win(g, func() *fungus.Cmd { return g.setActive(card, true) },
+			func() *fungus.Cmd { return g.cmd(award, 0, ent("id", vInt(2))) })
+		menu.Commands = []*fungus.Cmd{g.cmd(goTo, 0, ent("sceneName", vStr("Gate")))}
+		gm := gateGame(g.flowchart(nil, start, won, menu))
+		gm.Scenes[1].Hotspots = []fungus.Hotspot{{Message: "menu", Label: "Back to the title", GameObject: unity.PPtr{PathID: button}, Active: true,
+			Parents: []fungus.Parent{{GameObject: unity.PPtr{PathID: card}, Active: shown}}}}
+		return gm
+	}
+	after := func(g *fgame, show, mark func() *fungus.Cmd) []*fungus.Cmd {
+		return []*fungus.Cmd{g.say(aliceSays, 0, "You did it."), mark(), show()}
+	}
+	just := func(g *fgame, show, mark func() *fungus.Cmd) []*fungus.Cmd {
+		return []*fungus.Cmd{show(), mark(), g.say(aliceSays, 0, "You did it.")}
+	}
+	either := func(g *fgame, show, mark func() *fungus.Cmd) []*fungus.Cmd {
+		n := g.intVar("tries", 0)
+		m := mark()
+		m.Indent = 1
+		other := g.cmd(award, 1, ent("id", vInt(1)))
+		return []*fungus.Cmd{show(), g.set(0, n, 0, 1), g.ifInt(fcIf, 0, n, 0, 1), m, g.cmd(fcElse, 0), other, g.cmd(fcEnd, 0)}
+	}
+	line := func(g *fgame, show, mark func() *fungus.Cmd) []*fungus.Cmd {
+		return []*fungus.Cmd{show(), g.say(aliceSays, 0, "You did it."), mark()}
+	}
+	half := func(g *fgame, show, mark func() *fungus.Cmd) []*fungus.Cmd {
+		n := g.intVar("tries", 0)
+		m := mark()
+		m.Indent = 1
+		return []*fungus.Cmd{show(), g.ifInt(fcIf, 0, n, 0, 1), m, g.cmd(fcEnd, 0)}
+	}
+	o := gardenOptions()
+	o.Start = &FungusStart{Scene: 1}
+	for what, win := range map[string]winning{"after the mark": after, "just before the mark": just, "before an If, each way marked": either} {
+		s := parseFungus(t, game(win, false, false), o)
+		if ends := s.Endings(); slices.Contains(ends, "ending") {
+			t.Errorf("%s: endings %q", what, ends)
+		}
+		if got := strings.TrimSpace(s.Passages["ending"].Body); got != "[[s1]]" {
+			t.Errorf("%s: ending %q", what, got)
+		}
+		if want := "derived New Game: the title's code starts part 1; " +
+			"the title shown with no ending marked is played as New Game, not listed as an ending"; !slices.Contains(s.Derived, want) {
+			t.Errorf("%s: derived %q", what, s.Derived)
+		}
+	}
+	s := parseFungus(t, game(after, false, false), o)
+	if got := playFungus(t, s, nil, "Win", "Back"); got.end != "ending 2" {
+		t.Errorf("end %q, want ending 2", got.end)
+	}
+	for what, gm := range map[string]*fungus.Game{
+		"the card set active before a line":     game(line, false, false),
+		"the card set active before an If":      game(half, false, false),
+		"the card active from the start":        game(after, true, false),
+		"the title loaded as the garden starts": game(after, false, true),
+	} {
+		s := parseFungus(t, gm, o)
+		if ends := s.Endings(); !slices.Equal(ends, []string{"ending", "ending 2"}) {
+			t.Errorf("%s: endings %q", what, ends)
+		}
+		if got := strings.TrimSpace(s.Passages["ending"].Body); got != "" {
+			t.Errorf("%s: ending %q", what, got)
+		}
+	}
+	// Without New Game, the title so loaded is an ending, as before.
+	s = parseFungus(t, game(after, false, false), gardenOptions())
+	if ends := s.Endings(); !slices.Equal(ends, []string{"ending", "ending 2"}) {
+		t.Errorf("without New Game: endings %q", ends)
 	}
 }
