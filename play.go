@@ -523,23 +523,27 @@ func backMenu(st *story.Story, reached []mark) []backItem {
 	return out
 }
 
+// maxLabel is the most characters a button's label has, as the bot
+// allows.
+const maxLabel = 40
+
 // fitLabel is s as a button's label: no space at either end, and at most
-// 32 characters, a cut marked "…".
+// maxLabel characters, a cut marked "…".
 func fitLabel(s string) string {
 	s = strings.TrimSpace(s)
-	if r := []rune(s); len(r) > 32 {
-		s = string(r[:31]) + "…"
+	if r := []rune(s); len(r) > maxLabel {
+		s = string(r[:maxLabel-1]) + "…"
 	}
 	return s
 }
 
 // choiceLabels is each choice's button label: its text, or its number when
-// a text won't fit (32 characters) or two are the same; numbered says
+// a text won't fit (maxLabel characters) or two are the same; numbered says
 // which. At most 5 choices get buttons, each on its own row.
 func choiceLabels(cs []story.Link) (out []string, numbered bool) {
 	for _, c := range cs[:min(len(cs), 5)] {
 		t := strings.TrimSpace(c.Text)
-		if t == "" || utf8.RuneCountInString(t) > 32 || slices.Contains(out, t) {
+		if t == "" || utf8.RuneCountInString(t) > maxLabel || slices.Contains(out, t) {
 			numbered = true
 		}
 		out = append(out, t)
