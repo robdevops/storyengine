@@ -63,6 +63,10 @@ type play struct {
 	// Previous is the passage played before this one, as previous()
 	// reads it; a part made at a pause counts as its passage.
 	Previous string `json:"previous,omitempty"`
+	// Last is the line last posted, as a play keeps it, while its
+	// passage goes on to the next by a link: the next passage's first
+	// line waits for it to be read. "" after a pick or a delay.
+	Last string `json:"last,omitempty"`
 	// Status is the story's StoryStatus as last posted, "" for none yet.
 	Status string `json:"status,omitempty"`
 	// Call says a call is on, in a story with Voices: its lines heard
@@ -95,26 +99,31 @@ const (
 // askAlone asks a choice whose passage has no line before it.
 const askAlone = "What do you do?"
 
-// A line's pause is the time to read it: readStart for the eye to move to
-// it, then perChar a character (200 words a minute, an average reading
-// speed), at most maxPause. A Chinese or Japanese character counts as
-// three, as the original app's Japanese timing does, and a Korean
-// syllable as two: each holds more than a letter (readLength).
-const (
-	readStart = 2 * time.Second
-	perChar   = 60 * time.Millisecond
-	maxPause  = 12 * time.Second
-)
-
-// pause is the time to read line, by STORY_SPEED. The wait before a line
-// is the longer of its pause and the pause of the line sent just before
-// it, so a long line is read before a short one follows (linePause).
-func (s *server) pause(line string) time.Duration {
+// pause is the time to read line, the one on screen, by the story's pace,
+// t (story.Timing), and STORY_SPEED: the wait before the line after it,
+// whatever that one's length, as the apps time it. A line's own pace
+// (a <<slow>> one's, say) scales it.
+func (s *server) pause(t story.Timing, line string) time.Duration {
 	text, pace, _ := lineParts(line)
 	text, _ = lineVoice(text)
 	text, _ = linePlayer(text)
-	d := readStart + time.Duration(readLength(text))*perChar
-	return s.scale(time.Duration(float64(min(d, maxPause)) * pace))
+	n := utf8.RuneCountInString(text)
+	if t.Weighted {
+		n = readLength(text)
+	}
+	d := t.Read + time.Duration(n)*t.PerChar
+	if t.Most > 0 {
+		d = min(d, t.Most)
+	}
+	return s.scale(time.Duration(float64(d) * pace))
+}
+
+// timingOf is story id's pace: its own, or story.DefaultTiming.
+func (s *server) timingOf(id string) story.Timing {
+	if st := s.stories[id]; st != nil && st.Timing != nil {
+		return *st.Timing
+	}
+	return story.DefaultTiming
 }
 
 // A line as a play keeps it may start with its pace, if it isn't 1,
@@ -243,8 +252,9 @@ func playerLine(line string) bool {
 	return ok
 }
 
-// readLength is line's length for reading: a character each, a Chinese
-// character or Japanese kana three, a Korean syllable two.
+// readLength is line's length for reading, as the default pace counts
+// it: a character each, a Chinese character or Japanese kana three, as
+// one app's Japanese timing does, a Korean syllable two.
 func readLength(line string) int {
 	n := 0
 	for _, r := range line {
@@ -267,19 +277,21 @@ const (
 	fastDelay = 3 * time.Second
 )
 
-// linePause is the wait before line, and how long of its end shows
-// "typing…": in fast mode, fastLine, all of it; else the longer of the
-// time to read line and the time to read prev, the line sent just before
-// it ("" if none), with typing for the time to read line only, so a line
-// is typed for as long as it takes to read. A line's beat makes the wait
-// at least as long, in fast mode at most fastDelay, as a delay is.
-func (s *server) linePause(fast bool, prev, line string) (wait, typing time.Duration) {
+// linePause is the wait before line, in story id, and how long of its
+// end shows "typing…": in fast mode, fastLine, all of it; else the time
+// to read prev, the line on screen before it, all of it typing, as the
+// apps time it: line's own length counts for nothing. With no line
+// before it, "" (a passage's first line after the reader's pick, at the
+// start or after a delay), or after the reader's own line, it waits
+// the pace's First. A line's beat makes the wait at least as long, in
+// fast mode at most fastDelay, as a delay is.
+func (s *server) linePause(id string, fast bool, prev, line string) (wait, typing time.Duration) {
 	line, beat := lineBeat(line)
 	if beat > 0 {
 		if fast {
 			beat = min(beat, fastDelay)
 		}
-		wait, typing = s.linePause(fast, prev, line)
+		wait, typing = s.linePause(id, fast, prev, line)
 		return max(wait, s.scale(beat)), typing
 	}
 	if _, _, pic := lineParts(line); systemLine(line) || pic == unlockPicture || playerLine(line) {
@@ -291,11 +303,13 @@ func (s *server) linePause(fast bool, prev, line string) (wait, typing time.Dura
 	if fast {
 		return s.scale(fastLine), s.scale(fastLine)
 	}
-	typing = s.pause(line)
-	if prev == "" || playerLine(prev) { // the reader's own line needs no reading
-		return typing, typing
+	t := s.timingOf(id)
+	if prev == "" || playerLine(prev) { // nothing of the story's to read
+		wait = s.scale(t.First)
+	} else {
+		wait = s.pause(t, prev)
 	}
-	return max(typing, s.pause(prev)), typing
+	return wait, wait
 }
 
 // systemGap is the wait before a line that shows no "typing…": a system
@@ -731,7 +745,7 @@ func (s *server) notBeforeLocked(p *play, first time.Time) {
 // typeless is whether line shows no "typing…" before it, as a
 // countdown's tick or the map's unlock line.
 func (s *server) typeless(line string) bool {
-	_, typing := s.linePause(false, "", line)
+	_, typing := s.linePause("", false, "", line)
 	return typing == 0
 }
 
@@ -1045,7 +1059,7 @@ func (s *server) answerLocked(c *addon.Context, p *play, text string) {
 		return
 	}
 	keep(s.chats[c.Chat], s.stories[p.Story], p)
-	s.dueFirst(p, s.fastLocked(c.Chat, p), now)
+	s.dueFirst(p, s.fastLocked(c.Chat, p), now, "")
 	s.armLocked(c.Chat, p)
 }
 
@@ -1223,9 +1237,16 @@ func (s *server) tick(chat string) {
 				p.Said = append(p.Said, plain(text))[max(len(p.Said)+1-maxSaid, 0):]
 			}
 		}
+		p.Last = line
 		next, typing := time.Second, time.Second
-		if len(p.Lines) > 0 {
-			next, typing = s.linePause(fast, line, p.Lines[0])
+		switch {
+		case len(p.Lines) > 0:
+			next, typing = s.linePause(p.Story, fast, line, p.Lines[0])
+		case len(p.Choices) > 0 || p.Input != nil:
+		case p.Delay > 0 && !fast: // the wait starts once the line is read, as the apps time it
+			next = s.pause(s.timingOf(p.Story), line)
+		case p.Delay == 0 && p.Next != "": // the next passage's first line waits for this one to be read (dueFirst)
+			next, typing = 0, 0
 		}
 		p.Due, p.Typing = now.Add(next), now.Add(next-typing)
 	case len(p.Choices) > 0 || p.Input != nil:
@@ -1244,8 +1265,9 @@ func (s *server) tick(chat string) {
 			s.queue(addon.Op{Op: "post", Chat: chat, Text: "(The story goes on in " + humanDuration(wait) + ". If nobody here has used it since, send /story then to carry on.)"})
 		}
 	case p.Next != "":
+		prev := p.Last // the line on screen, read before the next passage's first
 		if p.Waiting { // back from a wait: the next post notifies
-			p.Loud = true
+			p.Loud, prev = true, ""
 		}
 		if err := s.enterLocked(p, p.Next, ch.mapOfChat(p.Story)); err != nil {
 			s.log.Printf("story %s stopped: %s", p.Story, errKind(err))
@@ -1256,7 +1278,7 @@ func (s *server) tick(chat string) {
 			return
 		}
 		keep(ch, s.stories[p.Story], p)
-		s.dueFirst(p, fast, now)
+		s.dueFirst(p, fast, now, prev)
 	default: // the end
 		s.endLocked(chat, ch, p)
 		s.mu.Unlock()
@@ -1395,19 +1417,15 @@ func imageType(file string) string {
 }
 
 // dueFirst sets p.Due for a passage's first line, from now, in fast
-// mode if fast: no line came just before it, so all of the pause is
-// typing, and p.Typing is cleared; but a line that shows no "typing…",
-// as a countdown's tick or the map's unlock line, has p.Typing at its
-// due time.
-func (s *server) dueFirst(p *play, fast bool, now time.Time) {
-	wait := s.scale(time.Second)
+// mode if fast, after prev, the line on screen ("" for none: after the
+// reader's pick, at the start, after a delay), as linePause times it,
+// and p.Typing for the part of it that shows "typing…".
+func (s *server) dueFirst(p *play, fast bool, now time.Time, prev string) {
+	wait, typing := s.scale(time.Second), time.Duration(0)
 	if len(p.Lines) > 0 {
-		wait, _ = s.linePause(fast, "", p.Lines[0])
+		wait, typing = s.linePause(p.Story, fast, prev, p.Lines[0])
 	}
-	p.Due, p.Typing = now.Add(wait), time.Time{}
-	if len(p.Lines) > 0 && s.typeless(p.Lines[0]) {
-		p.Typing = p.Due
-	}
+	p.Due, p.Typing, p.Last = now.Add(wait), now.Add(wait-typing), ""
 }
 
 // Reminders of a question left unanswered, as the original app's "[… is
@@ -2476,7 +2494,7 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 		return "", "That story has a mistake in it, so it stopped."
 	}
 	keep(ch, s.stories[p.Story], p)
-	s.dueFirst(p, s.fastLocked(c.Chat, p), now)
+	s.dueFirst(p, s.fastLocked(c.Chat, p), now, "")
 	s.armLocked(c.Chat, p)
 	return choice.Said(), ""
 }

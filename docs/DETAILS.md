@@ -106,25 +106,32 @@ reports. Neither prints any of the text.
 - **Who plays:** stories are played only in a DM with the bot; a group
   can start one there (**From a group**, below). Each DM has its own
   playthrough: one story at a time, with its own place and variables.
-- **Lines:** sent one at a time. A line's pause is the time to read
-  it: 2 seconds plus 200 words a minute, at most 12 seconds. A Chinese
-  or Japanese character counts as three letters (the original app paces
-  Japanese 3 times slower), and a Korean syllable as two. Each line
-  waits for the longer of its own pause and the pause of the line sent
-  just before it, so a long line is read before a short one follows;
-  the first line after a delay or a choice waits its own pause. The
-  bot shows "typing…" only for the line's own pause, as the wait runs
-  out: after a long line, a short one is typed only once the long one
-  has been read. A typing part longer than 9 seconds shows "typing…"
-  again 9 seconds in, as the bot shows it for 10 at most. A line due
-  past the posting window shows none: it waits for `/story`. Nor does a
-  system line, wholly in square brackets ("[Bob is away]"), which
-  nobody types: it comes 2 seconds after the line before. A line of the
-  story's player speaker (`player speaker:` in `StorySettings`) is the
-  reader's own: posted as a chosen reply is, "➜ _Hello, Bob._", with no
-  "typing…", 2 seconds after the line before, and the line after it
-  waits only its own pause. One just before a choice is posted on its
-  own, and the choice is asked as one with no line before it.
+- **Lines:** sent one at a time. The wait before a line is the time to
+  read the line before it, the one on screen, whatever the new line's
+  own length, as the apps time it: a reply is typed while the last
+  message is read, and people type at all speeds. A story plays at its
+  app's official pace where its files say it (docs/FORMAT.md, Game
+  packages): a Twee game's app's code, a waypoints game's `engine.js`.
+  A story can give its own (`pace:` in `StorySettings`). Any other plays
+  at the default: 1.5 seconds plus 40 milliseconds a character, at most
+  8 seconds, a Chinese or Japanese character counting as three letters
+  (one app paces Japanese 3 times slower) and a Korean syllable as two.
+  The first line of a passage after a choice, after a delay or with no
+  line before it waits the pace's first wait (1.5 seconds by default);
+  one reached by a link goes on as one passage, waiting for the line
+  before it to be read, and a delay starts once its passage's last
+  line is read. `storyengine check -v` says the pace in use. The bot
+  shows "typing…" for the whole wait. A wait longer than 9 seconds
+  shows "typing…" again 9 seconds in, as the bot shows it for 10 at
+  most. A line due past the posting window shows none: it waits for
+  `/story`. Nor does a system line, wholly in square brackets ("[Bob is
+  away]"), which nobody types: it comes 2 seconds after the line
+  before. A line of the story's player speaker (`player speaker:` in
+  `StorySettings`) is the reader's own: posted as a chosen reply is,
+  "➜ _Hello, Bob._", with no "typing…", 2 seconds after the line
+  before, and the line after it waits the pace's first wait, as after
+  a choice. One just before a choice is posted on its own, and the
+  choice is asked as one with no line before it.
 - **At a delay:** the story's `StoryBusy` passage is posted as a wait of
   30 seconds or more starts ("[Bob is busy]"), or "[user is away]"
   without one, as in the original app; a shorter wait is silent. The 30
@@ -663,9 +670,9 @@ extension. Its tools, all for the bot alone:
 - **The watch:** `/story`, `/pick`, presses and typed answers carry a
   reply watch, `story.<n>`, one per playthrough, in their result, which
   renews it; `unwatch` ends it with the story.
-- **Typing:** a `typing` op as each line's own pause starts, and
-  another every 9 seconds of it; none in the reading time of a longer
-  line before it. The time it starts is saved, so a restart keeps it.
+- **Typing:** a `typing` op as each line's wait starts, and another
+  every 9 seconds of it. The time it starts is saved, so a restart
+  sends it again.
 - **Endings:** the ending's post carries `restart.<run>` and
   `back.<run>.<i>` buttons, the run being the chat's count of plays, so
   an older ending's are refused, and `i` the checkpoint's place among

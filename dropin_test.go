@@ -275,7 +275,7 @@ func TestOlderCopy(t *testing.T) {
 		t.Fatalf("before: ids %q\n%s", got, r.logs)
 	}
 	r.story("garden", aliceDM, alice, false)
-	r.clock.advance(time.Minute)
+	r.clock.advance(10 * time.Second)
 	r.posts()
 
 	writeFiles(t, dir, map[string]string{"StoryData_en.txt": en})

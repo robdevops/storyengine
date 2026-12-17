@@ -212,22 +212,16 @@ func TestPacedPosts(t *testing.T) {
 	if p := r.posts(); !slices.Equal(p, []string{"Hi, Bob."}) {
 		t.Fatalf("first %q", p)
 	}
-	// "Hi, Bob.": 2.48s to read; in <<slow>>, 7.44s.
-	r.clock.advance(7440*time.Millisecond - time.Millisecond)
-	if p := r.posts(); len(p) != 0 {
-		t.Fatalf("the slow line too soon %q", p)
-	}
-	r.clock.advance(time.Millisecond)
-	if p := r.posts(); !slices.Equal(p, []string{"Hi, Bob."}) {
-		t.Fatalf("the slow line %q", p)
-	}
-	r.clock.advance(7440*time.Millisecond - time.Millisecond) // waits for the slow line to be read
-	if p := r.posts(); len(p) != 0 {
-		t.Fatalf("the line after too soon %q", p)
-	}
-	r.clock.advance(time.Millisecond)
-	if p := r.posts(); !slices.Equal(p, []string{"Hi, Bob."}) {
-		t.Fatalf("the line after %q", p)
+	// "Hi, Bob.": 1.82s to read; in <<slow>>, 5.46s.
+	for _, wait := range []time.Duration{1820 * time.Millisecond, 5460 * time.Millisecond} {
+		r.clock.advance(wait - time.Millisecond)
+		if p := r.posts(); len(p) != 0 {
+			t.Fatalf("after %v: too soon %q", wait, p)
+		}
+		r.clock.advance(time.Millisecond)
+		if p := r.posts(); !slices.Equal(p, []string{"Hi, Bob."}) {
+			t.Fatalf("after %v: %q", wait, p)
+		}
 	}
 }
 

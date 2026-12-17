@@ -36,6 +36,7 @@ type appCode struct {
 	faces   []map[string]int64 // in each method that puts two or more, the numbers it puts in a map, by their string keys
 	gets    map[string]bool    // the strings the code gets from a map by
 	titled  map[string]bool    // the strings the code looks up, alone, where it titles a notification
+	paces   []paceCode         // each method that may time a line by its length (apppace.go)
 }
 
 // codeMacro is a macro the app's code runs: a line <<name n>> matches a
@@ -178,6 +179,7 @@ func readAppCode(files [][]byte) appCode {
 			sh.read(m, c.Ops)
 			ss.read(f, m, c.Ops)
 			out.readFaces(c.Ops)
+			readPaces(&out.paces, m.Class, c.Ops)
 			rw := rewindCode{arrays: c.Arrays}
 			var named [][2]string
 			var tags []string

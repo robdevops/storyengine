@@ -218,7 +218,10 @@ tracks (in an `.apk` they are in `res/raw/`):
   code), the app's is used. The add-on's other passages still apply
   beside a package: those it replaces, `StoryEndings` (a passage named
   there ends the story, its links not taken) and `StoryCheckpoints`.
-- Speeds: Normal waits as written, with a short typing pause per line;
+- Speeds: Normal waits as written; a line comes once the line before it
+  is read, at the app's pace where the app's code was read (App code),
+  else at `StorySettings`' `pace:` or 1.5 s + 40 ms a character of the
+  line before, at most 8 s;
   Fast waits a second per minute written (30 seconds at most); Instant
   does not wait. A wait of 30 seconds or more shows the busy line
   (`StoryBusy`, or `StoryBusyLong` for a wait written as an hour or more if

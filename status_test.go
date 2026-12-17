@@ -96,7 +96,8 @@ func TestCountdownPlay(t *testing.T) {
 			t.Errorf("%q came %v after %q", got[i], d, got[i-1])
 		}
 	}
-	plain, pat := timed(t, ":: Start\nReady.\n[[delay 2s]]\nGo.\n")
+	// a delay starts once the line before it is read: here, "0" both times
+	plain, pat := timed(t, ":: Start\n0\n[[delay 2s]]\nGo.\n")
 	if len(plain) < 2 || plain[1] != "Go." || at[5]-at[4] != pat[1]-pat[0] {
 		t.Errorf("Go. came %v after 0, %v after a delay of 2s alone", at[5]-at[4], pat[1]-pat[0])
 	}
