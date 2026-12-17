@@ -95,9 +95,9 @@ type Story struct {
 	// story is listed under, as written, its spaces made single; "" if
 	// it has none.
 	Category string
-	// Timing is StorySettings' "pace: READ + TIME a character, …", or
-	// the pace of the story's app, as read from its files: how long a
-	// line takes to read. Nil for the engine's DefaultTiming.
+	// Timing is StorySettings' "pace: READ + TIME a character, …", from
+	// the story or an add-on: its author's own pace, how long a line
+	// takes to read, in place of the engine's. Nil for DefaultTiming.
 	Timing *Timing
 	// BadPace is a "pace:" value ParseTiming can't read, and why, for
 	// Check to report; "" if there is none.
@@ -456,7 +456,6 @@ func ParseLayered(r io.Reader, name string, derived io.Reader, adds ...io.Reader
 			case k == "pace":
 				s.Timing, s.BadPace = nil, ""
 				if t, err := ParseTiming(v); err == nil {
-					t.From = "StorySettings"
 					s.Timing = &t
 				} else {
 					s.BadPace = strconv.Quote(clip(v)) + ": " + err.Error()

@@ -226,7 +226,7 @@ type Op struct {
 	// does: a const's, or an Integer.valueOf's of one, boxed.
 	Nums   []int64
 	HasNum []bool
-	To     uint32 // an if-test's or a goto's target, in code units
+	To     uint32 // an if-test's branch target, in code units
 	// Sig is an invoke's method's descriptor, as "(I)V"; Field is the
 	// field an instance or static field op reads or writes, as
 	// "Lpkg/Class;->name:Type".
@@ -235,18 +235,11 @@ type Op struct {
 	// op's literal, or, for an if-test of two registers, the number the
 	// second holds; HasLit says it has one. A is the register a const
 	// loads, or an if-test tests first; B the register it tests second.
-	// For a move, a move-result, a conversion or an arithmetic op, A is
-	// the register it sets and B and C those it reads (an op/2addr reads
-	// A and B).
-	Lit     int64
-	HasLit  bool
-	A, B, C uint32
+	Lit    int64
+	HasLit bool
+	A, B   uint32
 	// Cases are a switch's keys, each with where it goes, in code units.
 	Cases map[int32]uint32
-	// Wide is the 64 bits a const-wide loads, as a double's or a long's;
-	// HasWide says it loads some.
-	Wide    uint64
-	HasWide bool
 }
 
 // Code is a method's code: its instructions, and the String[] arrays it
@@ -334,27 +327,12 @@ func (f *File) Code(m Method) (Code, error) {
 			o.Lit, o.HasLit, o.A = reg[a].n, true, a
 		case op == 0x15: // const/high16: a resource id, say, whose low half is 0
 			reg[a] = &value{n: int64(int32(f.u16(i+2)) << 16), isNum: true}
-		case op >= 0x16 && op <= 0x19: // const-wide/16, /32, const-wide, /high16
-			var w uint64
-			switch op {
-			case 0x16:
-				w = uint64(int64(int16(f.u16(i + 2))))
-			case 0x17:
-				w = uint64(int64(int32(f.u32(i + 2))))
-			case 0x18:
-				w = uint64(f.u32(i+2)) | uint64(f.u32(i+6))<<32
-			case 0x19:
-				w = uint64(f.u16(i+2)) << 48
-			}
-			o.Wide, o.HasWide, o.A = w, true, a
-			reg[a], reg[a+1] = nil, nil
 		case op == 0x01 || op == 0x02: // move
 			from, to := a>>4, a&15
 			if op == 0x02 {
 				from, to = f.u16(i+2), a
 			}
 			reg[to] = nil
-			o.A, o.B = to, from
 			if v := reg[from]; v != nil && v.isNum {
 				reg[to], o.Lit, o.HasLit = v, v.n, true
 			}
@@ -385,15 +363,6 @@ func (f *File) Code(m Method) (Code, error) {
 			v, arr, ix := reg[a], reg[uint32(f.at(i+2))], reg[uint32(f.at(i+3))]
 			if v != nil && v.isStr && arr != nil && arr.arr != nil && ix != nil && ix.isNum && ix.n >= 0 && ix.n < int64(len(arr.arr)) {
 				arr.arr[ix.n], arr.set[ix.n] = v.s, true
-			}
-		case op >= 0x28 && op <= 0x2a: // goto, goto/16, goto/32: its target
-			switch op {
-			case 0x28:
-				o.To = at + uint32(int32(int8(a)))
-			case 0x29:
-				o.To = at + uint32(int32(int16(f.u16(i+2))))
-			default:
-				o.To = at + f.u32(i+2)
 			}
 		case op >= 0x32 && op <= 0x3d: // if-test: its target, the second code unit, relative
 			o.To = at + uint32(int32(int16(f.u16(i+2))))
@@ -433,18 +402,6 @@ func (f *File) Code(m Method) (Code, error) {
 				}
 			}
 		default:
-			switch {
-			case op == 0x04: // move-wide
-				o.A, o.B = a&15, a>>4
-			case op == 0x05: // move-wide/from16
-				o.A, o.B = a, f.u16(i+2)
-			case op >= 0x0a && op <= 0x0c: // move-result
-				o.A = a
-			case op >= 0x7b && op <= 0x8f || op >= 0xb0 && op <= 0xcf: // a conversion, an op/2addr
-				o.A, o.B = a&15, a>>4
-			case op >= 0x90 && op <= 0xaf: // binop
-				o.A, o.B, o.C = a, uint32(f.at(i+2)), uint32(f.at(i+3))
-			}
 			switch {
 			case op >= 0xd0 && op <= 0xd7: // binop/lit16
 				o.Lit, o.HasLit = int64(int16(f.u16(i+2))), true

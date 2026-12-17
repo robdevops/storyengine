@@ -2,7 +2,6 @@ package dex_test
 
 import (
 	"encoding/binary"
-	"math"
 	"runtime"
 	"slices"
 	"testing"
@@ -267,49 +266,5 @@ func TestBoxed(t *testing.T) {
 	}
 	if want := [][3]any{{"alice", int64(0x7f020001), true}, {"alice", int64(-1), true}, {"alice", int64(0x7f030000), true}}; !slices.Equal(got, want) {
 		t.Errorf("puts %v, want %v", got, want)
-	}
-}
-
-// TestWideAndArith: a const-wide's 64 bits are read, as a double's, and
-// the registers of a move, a conversion and an arithmetic op, and a
-// goto's target.
-func TestWideAndArith(t *testing.T) {
-	var f dextest.File
-	f.Code("LA;", "m", dextest.Join(
-		dextest.ConstWide(2, 1.5),              // 0
-		[]uint16{0x18 | 4<<8, 0, 0, 0, 0x4010}, // 2: const-wide v4, 4.0
-		dextest.Op12(0x83, 6, 1),               // 7: int-to-double v6, v1
-		dextest.Op12(0xcb, 6, 2),               // 8: add-double/2addr v6, v2
-		dextest.Binop(0xad, 8, 6, 4),           // 9: mul-double v8, v6, v4
-		[]uint16{0x05 | 10<<8, 8},              // 11: move-wide/from16 v10, v8
-		dextest.Goto(2),                        // 13: goto 15
-		dextest.ReturnVoid(),                   // 14
-		dextest.ReturnVoid(),                   // 15
-	)...)
-	file, err := dex.Read(f.Bytes())
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, err := file.Code(file.Methods()[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	byAt := map[uint32]dex.Op{}
-	for _, o := range c.Ops {
-		byAt[o.At] = o
-	}
-	if o := byAt[0]; !o.HasWide || math.Float64frombits(o.Wide) != 1.5 || o.A != 2 {
-		t.Errorf("const-wide/high16: %+v", o)
-	}
-	if o := byAt[2]; !o.HasWide || math.Float64frombits(o.Wide) != 4 || o.A != 4 {
-		t.Errorf("const-wide: %+v", o)
-	}
-	for at, want := range map[uint32][3]uint32{7: {6, 1, 0}, 8: {6, 2, 0}, 9: {8, 6, 4}, 11: {10, 8, 0}} {
-		if o := byAt[at]; [3]uint32{o.A, o.B, o.C} != want {
-			t.Errorf("at %d: %d %d %d, want %v", at, o.A, o.B, o.C, want)
-		}
-	}
-	if o := byAt[13]; o.To != 15 {
-		t.Errorf("goto to %d", o.To)
 	}
 }

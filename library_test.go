@@ -212,8 +212,8 @@ func TestPacedPosts(t *testing.T) {
 	if p := r.posts(); !slices.Equal(p, []string{"Hi, Bob."}) {
 		t.Fatalf("first %q", p)
 	}
-	// "Hi, Bob.": 1.82s to read; in <<slow>>, 5.46s.
-	for _, wait := range []time.Duration{1820 * time.Millisecond, 5460 * time.Millisecond} {
+	// "Hi, Bob.": 2.267s to read; in <<slow>>, 6.8s.
+	for _, wait := range []time.Duration{2267 * time.Millisecond, 6800 * time.Millisecond} {
 		r.clock.advance(wait - time.Millisecond)
 		if p := r.posts(); len(p) != 0 {
 			t.Fatalf("after %v: too soon %q", wait, p)

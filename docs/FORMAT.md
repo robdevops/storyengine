@@ -208,12 +208,13 @@ It caught! The lights are coming back on.
     passage's first line after a choice or the reader's own line, and
     before a delay after the reader's own line (else the first time
     given); a line after a delay comes as it ends. Times are written as `1.5s`,
-    `40ms` or `1m`, each up to a minute. It replaces the pace of the
-    story's app, and a pace it can't read keeps the default, which
-    `storyengine check` reports. With none, a story plays at its app's
-    pace where its files say it, else the default, `1.5s + 40ms a
-    character, at most 8s`, a Chinese or Japanese character counting
-    three and a Korean syllable two.
+    `40ms` or `1m`, each up to a minute. It is the author's choice and
+    overrides the bot's one pace; a pace it can't read keeps the
+    default, which `storyengine check` reports. With none, a story plays
+    at the default, `2s + 33.3ms a character` (a thirtieth of a
+    second), with no most, a Chinese or Japanese character taking
+    100ms and a Korean syllable two characters' time, whatever its
+    app's own pace (docs/DETAILS.md).
   - `released: 2019-03-07` is when the story came out: `/story` lists
     the stories oldest first, and those with no date after them. The
     date may also be written `7 March 2019`, `March 7, 2019`, with the
@@ -255,9 +256,8 @@ It caught! The lights are coming back on.
 
 Each line of a passage is one message. It's sent once the line before
 it is read, a pause that grows with that line's length, whatever its
-own: by the story's pace (`pace:` in `StorySettings`, below), its app's
-official one (Game packages, waypoints stories), or the default of 1.5
-seconds and 40 milliseconds a character, at most 8 seconds (see
+own: by the story's pace (`pace:` in `StorySettings`, below), or the
+default of 2 seconds and a thirtieth of a second a character (see
 docs/DETAILS.md).
 
 An HTML-like tag pair, such as `<green>…</green>`, marks text shown
@@ -662,21 +662,6 @@ makes nothing:
 - **`StorySettings`:** `choices: joined` if the code has a regular
   expression of two links joined by `|`, and the `default speaker:`
   above.
-- **The pace:** where the code times a line by its length, as an app
-  does that adds a line's reading time to the time of the next: a
-  method that takes a string's length as a double and works a time in
-  seconds out of it. The engine follows that code as the app runs it
-  in the story's language with its fast modes off (a test of the
-  language by its code, as `"ja"`, taken as the story's file is in it;
-  a mode the player sets, off), and the last time it works out that
-  grows with the length is the wait after a line: its fixed part the
-  time to read any line, its slope a character's. The method's first
-  constant of more than a second and less than ten, if at least that,
-  is the wait before a passage's first line after a pick. Where
-  classes give different paces, as an app carrying an older engine's
-  code, the class nearest the app's package id counts; a tie of two,
-  or none, keeps the default. A `pace:` in the story or its add-on
-  replaces it. `check -v` says it as `pace: official, …`.
 
 They are a layer between the story and its add-on: an add-on's passage
 replaces one derived, and an add-on's `StorySettings` line one of the
@@ -894,7 +879,7 @@ stories/garden/
 | `waypoints_XX.json` | the story: each waypoint's entries (below) |
 | `categories_XX.json` | the choices' buttons (below) |
 | `strings_XX.json` | optional: an app's strings, from which the story's busy and waiting lines and its checkpoints are made (below) |
-| `engine.js` | optional: the app's engine, which says which typed answers are personal data (below), and the pace: its settings `BASE_DELAY_IN_CHARS` and `CHARS_PER_SECOND`, by language, make a line's reading time so many characters more than it has, at so many a second, the wait before the line after it (`check -v` says `pace: official, …`); else the default pace |
+| `engine.js` | optional: the app's engine, which says which typed answers are personal data (below) (the web player also runs its pace, web/README.md) |
 | `styles.json` | optional: the app's styles, whose keys are its speakers (below) |
 | `NAME_XX.add.twee` | optional: the language's add-on |
 
@@ -1177,9 +1162,8 @@ in bold, unless `StorySpeakers` names `c3`. A text's `delay` counts
 half-seconds, 1 s if it has none: one of five seconds or more is a
 `<<beat>>` before its line (an empty text's before the next line of
 the passage), the designer's pause; a shorter one is about the
-engine's own pause to read a line, and left to it. The apps time
-the rest in their native code, which the engine doesn't read: these
-stories play at the default pace (`pace:` in an add-on's
+engine's own pause to read a line, and left to it. These stories
+play at the bot's one pace, as every story does (`pace:` in an add-on's
 `StorySettings` gives another). A text's
 `alignment` is left out, and a node's `title`
 and the texts of variable and condition nodes, the editor's notes, are
@@ -1281,8 +1265,7 @@ rewinds and add-ons work the same.
   out; else it stays an ending, as above.
 - **Pace:** such a game waits for a tap after each line, its own
   writing speed being how fast a line is typed out, not a wait to read
-  it: there is no official pace to follow, and the story plays at the
-  default one (`pace:` in an add-on's `StorySettings` gives another).
+  it: the story plays at the bot's one pace, as every story does (`pace:` in an add-on's `StorySettings` gives another).
 - **Kept:** the saved values a reset of the game's saves keeps, and
   those saved after one, are `kept:` (Variables, above).
 

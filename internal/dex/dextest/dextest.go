@@ -4,7 +4,6 @@ package dextest
 
 import (
 	"encoding/binary"
-	"math"
 	"slices"
 )
 
@@ -335,16 +334,4 @@ func SwitchPayload(sparse bool, keys []int32, to []int32) []uint16 {
 		out = word(out, t)
 	}
 	return out
-}
-
-// ConstWide is const-wide/high16 vA, of a double whose low 48 bits are
-// 0, as 1.5, 4 or 120.
-func ConstWide(a uint8, d float64) []uint16 {
-	return []uint16{0x19 | uint16(a)<<8, uint16(math.Float64bits(d) >> 48)}
-}
-
-// Op12 is op vA, vB of one code unit, both registers of 4 bits:
-// int-to-double or add-double/2addr, say.
-func Op12(op, a, b uint8) []uint16 {
-	return []uint16{uint16(op) | uint16(a&15)<<8 | uint16(b&15)<<12}
 }
