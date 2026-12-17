@@ -116,12 +116,15 @@ reports. Neither prints any of the text.
   at the default: 1.5 seconds plus 40 milliseconds a character, at most
   8 seconds, a Chinese or Japanese character counting as three letters
   (one app paces Japanese 3 times slower) and a Korean syllable as two.
-  The first line of a passage after a choice, after a delay or with no
-  line before it waits the pace's first wait (1.5 seconds by default);
-  one reached by a link goes on as one passage, waiting for the line
-  before it to be read, and a delay starts once its passage's last
-  line is read. `storyengine check -v` says the pace in use. The bot
-  shows "typing…" for the whole wait. A wait longer than 9 seconds
+  The first line of a passage after a choice or with no line before it
+  waits the pace's first wait (1.5 seconds by default); one reached by
+  a link goes on as one passage, waiting for the line before it to be
+  read. A delay starts once its passage's last line is read, and the
+  next passage's first line comes as it ends, with no gap, as the apps
+  post it; "typing…" shows in the delay's last 15 seconds (none in fast
+  mode, or in a story with voices, whose next line may start a call).
+  `storyengine check -v` says the pace in use. Before any other line
+  the bot shows "typing…" for the whole wait. A wait longer than 9 seconds
   shows "typing…" again 9 seconds in, as the bot shows it for 10 at
   most. A line due past the posting window shows none: it waits for
   `/story`. Nor does a system line, wholly in square brackets ("[Bob is

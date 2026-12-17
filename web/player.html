@@ -704,7 +704,30 @@ function newEngine() {
   if (typeof window.createEngine === 'function') window.createEngine();
   else if (typeof window.Engine === 'function') window.engine = new window.Engine();
   if (!window.engine) throw new Error('engine.js did not create an engine (no createEngine() or Engine found)');
+  paceByLineOnScreen(window.engine);
   return window.engine;
+}
+
+// The engine times each node by its own length; at normal speed this times it, at the engine's
+// own rate (its delayForNode for a line), by the node p before it, the line on screen, as the bot
+// does: a line waits for p to be read, the engine's wait for a line of no characters if p is no
+// line (after a choice, or at the start), none after a delay; a delay starts once p is read. Other
+// speeds, and choices, keep the engine's own.
+function paceByLineOnScreen(e) {
+  const own = e.delayForNode;
+  if (typeof own !== 'function' || !window.NodeType || !window.GameSpeed) return;
+  let prev = null;
+  const T = window.NodeType;
+  e.delayForNode = function (node, speed, lang) {
+    const d = own.call(this, node, speed, lang), p = prev;
+    prev = node;
+    if (speed !== window.GameSpeed.Normal || !node) return d;
+    const read = (x) => own.call(this, { type: T.text, processedValue: x && x.type === T.text ? String(x.processedValue || '') : '' }, speed, lang);
+    if (node.type === T.text) return p && p.type === T.delay ? 0 : read(p);
+    if (node.type === T.delay) return d + (p && p.type === T.text ? read(p) : 0);
+    return d;
+  };
+  e.paceAfter = (n) => { prev = n || null; }; // the node before the next one timed
 }
 
 function engineCall(what, fn) {
@@ -1561,8 +1584,9 @@ function parseStringsXml(text) {
 // Speeds: real-time delays as written; fast, a minute of waiting a second; instant, no waits.
 // Normal: a line follows the line p before it once p is read, its own length aside, as the apps
 // time it: by the story's "pace:" setting, else 1.5 s + 40 ms a character (a Chinese or Japanese
-// character three, a Korean syllable two), at most 8 s; with no line before it (after a choice or
-// a delay), the pace's first wait, 1.5 s by default.
+// character three, a Korean syllable two), at most 8 s; with no line before it (after a choice),
+// the pace's first wait, 1.5 s by default; after a delay, at once. A delay starts once the line
+// before it is read. (As the bot times them.)
 const TWEE_SPEEDS = ['normal', 'fast', 'instant'];
 const TWEE_PACE_UNIT = 'a character'; // after the time of each character
 const TWEE_PACE = { read: 1500, perChar: 40, most: 8000, first: 1500, weighted: true };
@@ -1587,15 +1611,19 @@ function tweePace(v) {
   }
   return [p.read, p.perChar, p.most, p.first].every((n) => n >= 0 && n <= 60000) ? p : null;
 }
+function tweeRead(p, pace) {
+  const t = String(p.processedValue || ''), d = pace.read + pace.perChar * (pace.weighted ? tweeReadLength(t) : [...t].length);
+  return pace.most ? Math.min(pace.most, d) : d;
+}
 function tweeGap(node, p, speed, pace) {
-  if (node.type === 'delay') return speed === 'normal' ? node.d : speed === 'fast' ? Math.min(node.d / 60, 30000) : 0;
+  pace = pace || TWEE_PACE;
+  if (node.type === 'delay') return speed === 'normal' ? node.d + (p && p.type === 'text' ? tweeRead(p, pace) : 0) : speed === 'fast' ? Math.min(node.d / 60, 30000) : 0;
   if (node.type === 'text') {
     if (speed === 'instant') return 0;
     if (speed === 'fast') return 400;
-    pace = pace || TWEE_PACE;
+    if (p && p.type === 'delay') return 0;
     if (!p || p.type !== 'text') return pace.first;
-    const t = String(p.processedValue || ''), d = pace.read + pace.perChar * (pace.weighted ? tweeReadLength(t) : [...t].length);
-    return pace.most ? Math.min(pace.most, d) : d;
+    return tweeRead(p, pace);
   }
   return 0;
 }
@@ -1603,15 +1631,19 @@ function tweeGap(node, p, speed, pace) {
 // node p before it (rewind markers aside), as the app times its lines. Normal: a line follows the
 // one before after 1 s + 4 s per 120 characters of it (three times that in Japanese) + 1 s; the
 // first line 2.5 s after a choice (1 s at the start); a choice 1 s + 1 s per whole 30 characters of
-// its question; a delay as written; a delay's next line at once. Fast: 1 s each, delays 3 s.
+// its question; a delay as written, once the line before it is read; a delay's next line at once.
+// Fast: 1 s each, delays 3 s. (This is the pace of the apps whose code waits 2 s + 33.3 ms a
+// character; the bot reads each app's own from its code, and an app of the other form, 1 s + 33.3 ms
+// a character, first 1.5 s, plays here 1 s slower a line than there.)
 function tweeAppGap(n, p, speed, lang) {
   if (speed === 'instant') return 0;
   const fast = speed === 'fast';
   const len = (x) => String(x.processedValue || '').length;
-  if (n.type === 'delay') return fast ? 3000 : n.d;
+  const read = (x) => 2000 + len(x) / 120 * 4000 * (lang === 'ja' ? 3 : 1);
+  if (n.type === 'delay') return fast ? 3000 : n.d + (p && p.type === 'text' ? read(p) : 0);
   if (n.type === 'choice' || n.type === 'text_input') return fast || !p || p.type !== 'text' ? 1000 : 1000 * (1 + Math.floor(len(p) / 120 * 4));
   if (!p) return 1000;
-  if (p.type === 'text') return fast ? 1000 : 2000 + len(p) / 120 * 4000 * (lang === 'ja' ? 3 : 1);
+  if (p.type === 'text') return fast ? 1000 : read(p);
   if (p.type === 'delay') return 0;
   return fast ? 1000 : 2500;
 }
@@ -7200,9 +7232,11 @@ function retimePending() {
     const lang = (pd.settings && pd.settings.language) || G.lang;
     let t = first > 0 ? seq[first - 1].availableTime : now;
     let changed = false;
+    const ui = (n) => ({ type: window.NodeType[n.type], processedValue: n.processedValue });
+    if (E.paceAfter) E.paceAfter(first > 0 ? ui(seq[first - 1]) : null);
     for (let i = first; i < seq.length; i++) {
       const n = seq[i];
-      const d = E.delayForNode({ type: window.NodeType[n.type], processedValue: n.processedValue }, speed, lang);
+      const d = E.delayForNode(ui(n), speed, lang);
       const cand = t + (typeof d === 'number' && isFinite(d) ? d : 0);
       if (cand < n.availableTime) { n.availableTime = cand; changed = true; }
       t = n.availableTime;

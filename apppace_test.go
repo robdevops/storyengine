@@ -149,7 +149,10 @@ func TestParseTiming(t *testing.T) {
 
 // TestPassagePace: a passage reached by a link goes on as one: its first
 // line waits for the line before it to be read; a delay starts once the
-// line before it is read, and the line after it waits the pace's First.
+// line before it is read, and the line after it comes as it ends; a
+// delay after the reader's own line starts the pace's First after it; a
+// line in <<fast>> takes a third as long to read; a pace with no most
+// lets a long line take longer than the default's most.
 func TestPassagePace(t *testing.T) {
 	const pace = ":: StorySettings\npace: 1s + 100ms a character, first 3s\n\n"
 	got, at := timed(t, pace+":: Start\nHi, Bob.\n[[Next]]\n\n:: Next\nBye now, Alice.\n")
@@ -157,7 +160,51 @@ func TestPassagePace(t *testing.T) {
 		t.Errorf("by a link: %q at %v", got, at)
 	}
 	got, at = timed(t, pace+":: Start\nHi, Bob.\n[[delay 10s|Next]]\n\n:: Next\nBye now, Alice.\n")
-	if len(got) < 2 || at[1]-at[0] != 1800*time.Millisecond+10*time.Second+3*time.Second {
+	if len(got) < 2 || at[1]-at[0] != 1800*time.Millisecond+10*time.Second {
 		t.Errorf("after a delay: %q at %v", got, at)
+	}
+	got, at = timed(t, ":: StorySettings\nplayer speaker: me\npace: 1s + 100ms a character, first 3s\n\n:: Start\n<me>Hello, Bob.</me>\n[[delay 10s|Next]]\n\n:: Next\nBye now, Alice.\n")
+	if len(got) < 2 || at[1]-at[0] != 3*time.Second+10*time.Second {
+		t.Errorf("a delay after the reader's own line: %q at %v", got, at)
+	}
+	got, at = timed(t, pace+":: Start\n<<fast>>\nHi, Bob.\n<<endfast>>\nBye now, Alice.\n")
+	if len(got) < 2 || at[1]-at[0] != 600*time.Millisecond {
+		t.Errorf("after a line in <<fast>>: %q at %v", got, at)
+	}
+	long := strings.Repeat("a", 100)
+	got, at = timed(t, pace+":: Start\n"+long+"\nBye now, Alice.\n")
+	if len(got) < 2 || at[1]-at[0] != 11*time.Second {
+		t.Errorf("after a long line: %d posts at %v", len(got), at)
+	}
+}
+
+// TestDelayTyping: a delay shows "typing…" only in its last delayTyping,
+// and its line comes as it ends.
+func TestDelayTyping(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "wait", ":: Start\nHi, Bob.\n[[delay 25s|Next]]\n\n:: Next\nBye now, Alice.\n")
+	r.restart(nil)
+	r.story("wait", aliceDM, alice, false)
+	r.clock.advance(2 * time.Second)
+	if p := r.posts(); len(p) != 1 {
+		t.Fatalf("first %q", p)
+	}
+	// "Hi, Bob." takes 1.82s to read; then the delay, too short for a busy line
+	r.typing = 0
+	r.clock.advance(1820*time.Millisecond + 25*time.Second - delayTyping - time.Millisecond)
+	if p := r.posts(); len(p) != 0 || r.typing != 0 {
+		t.Fatalf("before the delay's end: %q, %d typing", p, r.typing)
+	}
+	r.clock.advance(time.Millisecond)
+	if p := r.posts(); len(p) != 0 || r.typing != 1 {
+		t.Errorf("%q, %d typing at the delay's last %v", p, r.typing, delayTyping)
+	}
+	r.clock.advance(delayTyping - time.Millisecond)
+	if p := r.posts(); len(p) != 0 {
+		t.Fatalf("too soon %q", p)
+	}
+	r.clock.advance(time.Millisecond)
+	if p := r.posts(); len(p) != 1 {
+		t.Errorf("at the delay's end %q", p)
 	}
 }

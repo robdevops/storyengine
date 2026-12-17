@@ -23,7 +23,7 @@ Files are matched by name, in any folder:
 
 | File | Needed | Used for |
 | --- | --- | --- |
-| `engine.js` | yes | the story engine, run unmodified |
+| `engine.js` | yes | the story engine, run unmodified (its Normal-speed timing by the line on screen: see How it plays) |
 | `waypoints_XX.json` | yes, per language `XX` | the story |
 | `categories_XX.json` | yes, per language | the choices (button and reply text) |
 | `strings_XX.json` | no | interface lines: busy lines, ending text, rewind labels, menu labels, input prompts |
@@ -60,7 +60,13 @@ waits carry on across reloads.
 
 ## How it plays
 
-- Messages appear when the engine says they are available. Short gaps
+- Messages appear when the engine says they are available. At Normal
+  speed the player times them as the bot does, by the line on screen:
+  a line waits, at the engine's own rate (its `delayForNode` for a
+  line), for the line before it to be read, the wait for a line of no
+  characters after a choice or at the start, none after a delay; a
+  delay starts once the line before it is read. The other speeds, and
+  choices, keep the engine's own timing. Short gaps
   show a typing indicator; a scripted pause shows the strings file's
   "is busy" line and, for long waits, the time of the next message.
 - Choices are buttons from the choice's category; the reply bubble shows
@@ -219,9 +225,17 @@ tracks (in an `.apk` they are in `res/raw/`):
   beside a package: those it replaces, `StoryEndings` (a passage named
   there ends the story, its links not taken) and `StoryCheckpoints`.
 - Speeds: Normal waits as written; a line comes once the line before it
-  is read, at the app's pace where the app's code was read (App code),
-  else at `StorySettings`' `pace:` or 1.5 s + 40 ms a character of the
-  line before, at most 8 s;
+  is read, its own length aside: at `StorySettings`' `pace:` if it gives
+  one; else, for an app's Twee (speakers read from its code, see App
+  code), at a fixed app pace, 2 s + 33.3 ms a character of the line
+  before (three times that in Japanese), the first after a choice 2.5 s,
+  the pace of one form of app code. The other form's pace, 1 s + 33.3 ms
+  a character, first 1.5 s, is not read here, so such a game plays 1 s
+  slower a line than in its app or the bot, which reads each app's pace
+  from its code; else 1.5 s + 40 ms a character of the line before (a Chinese or
+  Japanese character three, a Korean syllable two), at most 8 s, the
+  first after a choice 1.5 s. A delay starts once the line before it is
+  read, and the line after it comes as it ends;
   Fast waits a second per minute written (30 seconds at most); Instant
   does not wait. A wait of 30 seconds or more shows the busy line
   (`StoryBusy`, or `StoryBusyLong` for a wait written as an hour or more if

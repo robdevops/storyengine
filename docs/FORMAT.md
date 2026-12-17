@@ -205,8 +205,9 @@ It caught! The lights are coming back on.
     the line after it waits that, one second and 50 milliseconds for
     each of its characters here, each counting one. `, at most 6s`
     after it caps the wait; `, first 2s` sets the wait before a
-    passage's first line after a choice, a delay or the reader's own
-    line (else the first time given). Times are written as `1.5s`,
+    passage's first line after a choice or the reader's own line, and
+    before a delay after the reader's own line (else the first time
+    given); a line after a delay comes as it ends. Times are written as `1.5s`,
     `40ms` or `1m`, each up to a minute. It replaces the pace of the
     story's app, and a pace it can't read keeps the default, which
     `storyengine check` reports. With none, a story plays at its app's

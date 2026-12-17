@@ -281,9 +281,9 @@ const (
 // end shows "typing…": in fast mode, fastLine, all of it; else the time
 // to read prev, the line on screen before it, all of it typing, as the
 // apps time it: line's own length counts for nothing. With no line
-// before it, "" (a passage's first line after the reader's pick, at the
-// start or after a delay), or after the reader's own line, it waits
-// the pace's First. A line's beat makes the wait at least as long, in
+// before it, "" (a passage's first line after the reader's pick or at
+// the start), or after the reader's own line, it waits the pace's First
+// (readWait); after a delay, afterDelay, none. A line's beat makes the wait at least as long, in
 // fast mode at most fastDelay, as a delay is.
 func (s *server) linePause(id string, fast bool, prev, line string) (wait, typing time.Duration) {
 	line, beat := lineBeat(line)
@@ -303,14 +303,31 @@ func (s *server) linePause(id string, fast bool, prev, line string) (wait, typin
 	if fast {
 		return s.scale(fastLine), s.scale(fastLine)
 	}
-	t := s.timingOf(id)
-	if prev == "" || playerLine(prev) { // nothing of the story's to read
-		wait = s.scale(t.First)
-	} else {
-		wait = s.pause(t, prev)
+	if prev == afterDelay { // its "typing…" was the delay's end
+		return 0, 0
 	}
+	wait = s.readWait(s.timingOf(id), prev)
 	return wait, wait
 }
+
+// readWait is the wait after prev, the line on screen, by pace t, before
+// the next line or a delay: the time to read it, or with nothing of the
+// story's to read ("", or the reader's own line), t's First.
+func (s *server) readWait(t story.Timing, prev string) time.Duration {
+	if prev == "" || playerLine(prev) {
+		return s.scale(t.First)
+	}
+	return s.pause(t, prev)
+}
+
+// afterDelay, as linePause's prev, is a passage's first line after a
+// delay: the official apps post it as the delay ends, with no gap, and
+// show their spinner in the delay's last delayTyping, as tick does.
+// A control character no story's line has.
+const afterDelay = "\x14"
+
+// delayTyping is how much of a delay's end shows "typing…".
+const delayTyping = 15 * time.Second
 
 // systemGap is the wait before a line that shows no "typing…": a system
 // line, or the map's unlock line.
@@ -1125,7 +1142,7 @@ func (s *server) armLocked(chat string, p *play) {
 	at := due
 	// No typing for a line due past the posting window: it waits for
 	// /story, and the bot would refuse it.
-	if !p.Open && len(p.Lines) > 0 && now.Before(due) && due.Before(p.Active.Add(postWindow)) && !s.onCallLocked(p) {
+	if !p.Open && (len(p.Lines) > 0 || p.Waiting && p.Next != "") && now.Before(due) && due.Before(p.Active.Add(postWindow)) && !s.onCallLocked(p) {
 		switch {
 		case now.Before(p.Typing): // the line before is still being read
 			at = p.Typing
@@ -1244,7 +1261,7 @@ func (s *server) tick(chat string) {
 			next, typing = s.linePause(p.Story, fast, line, p.Lines[0])
 		case len(p.Choices) > 0 || p.Input != nil:
 		case p.Delay > 0 && !fast: // the wait starts once the line is read, as the apps time it
-			next = s.pause(s.timingOf(p.Story), line)
+			next = s.readWait(s.timingOf(p.Story), line)
 		case p.Delay == 0 && p.Next != "": // the next passage's first line waits for this one to be read (dueFirst)
 			next, typing = 0, 0
 		}
@@ -1258,6 +1275,13 @@ func (s *server) tick(chat string) {
 			wait = s.scale(min(p.Delay, fastDelay))
 		}
 		p.Waiting, p.Due = true, now.Add(wait)
+		// The apps show their spinner in a delay's end, and its line as it
+		// ends; none in fast mode, whose line comes fastLine after, or in a
+		// story with voices, whose next line may start a call.
+		p.Typing = p.Due
+		if !fast && s.stories[p.Story].Voices == nil {
+			p.Typing = p.Due.Add(-min(wait, s.scale(delayTyping)))
+		}
 		if (p.Delay >= minBusy || s.stories[p.Story].BusyAlways) && !p.OwnBusy { // the story's own delay, before STORY_SPEED
 			s.queue(addon.Op{Op: "post", Chat: chat, Text: styled(s.storyBusyLocked(p))})
 		}
@@ -1266,8 +1290,8 @@ func (s *server) tick(chat string) {
 		}
 	case p.Next != "":
 		prev := p.Last // the line on screen, read before the next passage's first
-		if p.Waiting { // back from a wait: the next post notifies
-			p.Loud, prev = true, ""
+		if p.Waiting { // back from a wait: the next post notifies, at once
+			p.Loud, prev = true, afterDelay
 		}
 		if err := s.enterLocked(p, p.Next, ch.mapOfChat(p.Story)); err != nil {
 			s.log.Printf("story %s stopped: %s", p.Story, errKind(err))
@@ -1418,7 +1442,7 @@ func imageType(file string) string {
 
 // dueFirst sets p.Due for a passage's first line, from now, in fast
 // mode if fast, after prev, the line on screen ("" for none: after the
-// reader's pick, at the start, after a delay), as linePause times it,
+// reader's pick or at the start; afterDelay after a delay), as linePause times it,
 // and p.Typing for the part of it that shows "typing…".
 func (s *server) dueFirst(p *play, fast bool, now time.Time, prev string) {
 	wait, typing := s.scale(time.Second), time.Duration(0)
@@ -1642,7 +1666,7 @@ func (s *server) paceLocked(chat string, ch *chat, fast bool) string {
 	ch.Fast = fast
 	if p := ch.Play; fast && p != nil && p.Waiting && !p.Paused && !p.Open && !p.Due.IsZero() {
 		if due := s.clock.Now().Add(s.scale(fastDelay)); due.Before(p.Due) {
-			p.Due = due
+			p.Due, p.Typing = due, due // fast mode's delay shows no "typing…"
 			s.armLocked(chat, p)
 		}
 	}

@@ -1195,7 +1195,7 @@ func TestRewind(t *testing.T) {
 	for _, o := range r.ops() {
 		q = o
 	}
-	if q.Text != "Day two, before: 1." || len(q.Buttons) != 2 || r.typing != 1 {
+	if q.Text != "Day two, before: 1." || len(q.Buttons) != 2 || r.typing != 2 { // in the delay's last 15 s, shown again after 9
 		t.Fatalf("day two %+v, %d typing", q, r.typing)
 	}
 	if got := r.press("p1.1", bobChat, bob); got != "" {
@@ -1954,7 +1954,8 @@ func TestPause(t *testing.T) {
 
 // TestLinePause: the wait before a line is the time to read the line
 // before it, whatever its own length, all of it "typing…"; with none
-// before it, or after the reader's own, the pace's First.
+// before it, or after the reader's own, the pace's First; after a delay,
+// none.
 func TestLinePause(t *testing.T) {
 	s := &server{cfg: config{Speed: 1}, stories: map[string]*story.Story{
 		"own": {Timing: &story.Timing{Read: time.Second, PerChar: 100 * time.Millisecond, First: 3 * time.Second}},
@@ -1971,6 +1972,7 @@ func TestLinePause(t *testing.T) {
 		{"own", short, long, 1300 * time.Millisecond},
 		{"own", long, short, 6 * time.Second},
 		{"own", "", short, 3 * time.Second},
+		{"own", afterDelay, long, 0},
 	} {
 		wait, typing := s.linePause(c.id, false, c.prev, c.line)
 		if wait != c.want || typing != wait {
