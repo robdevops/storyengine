@@ -96,7 +96,7 @@ func (p *pkgApp) facesOf(styles []byte) (*story.Faces, string) {
 		if _, ok := ids[key]; !ok {
 			continue
 		}
-		if file, ok := table.File(uint32(num)); ok && num > 0 && table.Type(uint32(num)) == "drawable" {
+		if file, ok := table.File(uint32(num)); ok && num > 0 && table.Type(uint32(num)) == drawableType {
 			f.Pictures[key] = file
 		} else if num > 0 {
 			return nil, fmt.Sprintf("the picture of a style, %d, is not in the package", num)

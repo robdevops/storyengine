@@ -149,6 +149,7 @@ func unityVariant(data, name string, addOn func(stem, id string) string) variant
 // unityZipFS is a data folder in a zip: a stored file is read where it
 // is, any other into memory, within maxEntry each and maxNested in all.
 type unityZipFS struct {
+	path string // the zip's, as it was opened
 	f    *os.File
 	size int64 // the zip's
 	z    *zip.Reader
@@ -173,6 +174,7 @@ func (u *unityZipFS) Open(name string) (io.ReaderAt, int64, error) {
 	if f == nil {
 		return nil, 0, fmt.Errorf("%w: %q", unity.ErrMissing, name)
 	}
+	traceUnity(u.path, f.Name)
 	if f.Method == zip.Store && f.CompressedSize64 == f.UncompressedSize64 {
 		off, err := f.DataOffset()
 		if err != nil {
@@ -202,6 +204,39 @@ func (u *unityZipFS) read(f *zip.File) ([]byte, error) {
 	return readEntry(f, maxEntry)
 }
 
+// unityTrace is, for each zipped build being traced, by the zip's path
+// as it is opened, each file of it storyengine opens, by its name in the
+// zip: what slim keeps of it (slim.go).
+var unityTrace = struct {
+	sync.Mutex
+	zips map[string]map[string]bool
+}{zips: map[string]map[string]bool{}}
+
+// traceUnity notes that the file name of the zip at path is opened, if
+// that zip is traced.
+func traceUnity(path, name string) {
+	unityTrace.Lock()
+	defer unityTrace.Unlock()
+	if t := unityTrace.zips[path]; t != nil {
+		t[name] = true
+	}
+}
+
+// traceUnityStart starts tracing the zip at path; the stop it returns
+// stops it, and is the files of it opened since.
+func traceUnityStart(path string) (stop func() map[string]bool) {
+	unityTrace.Lock()
+	defer unityTrace.Unlock()
+	t := map[string]bool{}
+	unityTrace.zips[path] = t
+	return func() map[string]bool {
+		unityTrace.Lock()
+		defer unityTrace.Unlock()
+		delete(unityTrace.zips, path)
+		return t
+	}
+}
+
 // unityBuild is a Unity build opened: its data folder's files, and its
 // code's assemblies.
 type unityBuild struct {
@@ -228,7 +263,7 @@ func openUnity(data string, code bool) (*unityBuild, error) {
 			f.Close()
 			return nil, fmt.Errorf("can't be read as a package: %w", err)
 		}
-		u := &unityZipFS{f: f, size: st.Size(), z: z, dir: dir}
+		u := &unityZipFS{path: zipPath, f: f, size: st.Size(), z: z, dir: dir}
 		b := &unityBuild{fs: u, closer: f}
 		prefix := strings.ToLower(dir + "/" + unityCode + "/")
 		for _, e := range z.File {
@@ -240,6 +275,7 @@ func openUnity(data string, code bool) (*unityBuild, error) {
 			if !ok || strings.Contains(rest, "/") || !strings.HasSuffix(rest, ".dll") || len(b.dlls) >= clr.MaxAssemblies {
 				continue
 			}
+			traceUnity(zipPath, e.Name)
 			if dll, err := u.read(e); err == nil { // code that can't be read is left out
 				b.dlls = append(b.dlls, dll)
 			}

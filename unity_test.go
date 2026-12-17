@@ -38,7 +38,12 @@ const gardenData = "Alice at the Gate_Data"
 // Alice's thanks, a save, a sweep of the saves that keeps the medals, a
 // medal, then the title scene again, an ending. The postcard's picture
 // is the bottom right quarter of a crunched texture, all of it lime.
-func gardenScenes() []*fungustest.Scene {
+func gardenScenes() []*fungustest.Scene { return gardenScenesStreamed("") }
+
+// gardenScenesStreamed is gardenScenes, the postcard's texture's pixels
+// streamed from the start of the resource file stream if it isn't "":
+// gardenCard's bytes.
+func gardenScenesStreamed(stream string) []*fungustest.Scene {
 	const on, str = 2, 5
 	title := &fungustest.Scene{Path: "Assets/Title.unity"}
 	title.Object("Title", true)
@@ -57,8 +62,11 @@ func gardenScenes() []*fungustest.Scene {
 	think := s.Add(fc, "Garden", "BobThinks", fungustest.Say(2, 0, "It rings softly.", false))
 	menu := s.Add(fc, "Fungus", "Menu", fungustest.Menu(3, 0, "Open the gate", gate, false))
 	open := s.Add(fc, "Fungus", "Say", fungustest.Say(4, 0, "I open the gate.", false))
-	tex := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "card", Width: 8, Height: 8, Format: crunch.DXT1Crunched,
-		Data: crunchtest.Encode(8, 8, false, quarters())}.Bytes())
+	pixels := unitytest.Texture{Name: "card", Width: 8, Height: 8, Format: crunch.DXT1Crunched, Data: gardenCard()}
+	if stream != "" {
+		pixels.Data, pixels.Stream, pixels.Size = nil, stream, uint32(len(gardenCard()))
+	}
+	tex := s.Raw(unity.ClassTexture2D, pixels.Bytes())
 	sprite := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "card", Rect: [4]float32{4, 0, 4, 4},
 		TextureRect: [4]float32{4, 0, 4, 4}, Texture: fungustest.Ref(tex)}.Bytes())
 	post := s.Add(fc, "Garden", "Postcard", fungustest.Picture(5, 0, sprite, "A card for you.", false))
@@ -78,6 +86,9 @@ func gardenScenes() []*fungustest.Scene {
 		fungustest.Event(fungustest.Call{Target: bell, Method: "Ring", Mode: str, Arg: "ring", State: on}))
 	return []*fungustest.Scene{title, s}
 }
+
+// gardenCard is the postcard's texture's pixels, crunched.
+func gardenCard() []byte { return crunchtest.Encode(8, 8, false, quarters()) }
 
 // quarters are the DXT1 blocks of an 8 by 8 texture, as Unity keeps
 // them, the bottom row first: red and lime below, blue and white above.

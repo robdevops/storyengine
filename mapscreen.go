@@ -443,25 +443,42 @@ func (r mapRes) Open(path string) ([]byte, error) { return r.f.read(path, maxEnt
 // render draws the map screen as the app shows it on vars: the file and
 // its MIME type.
 func (m *storyMap) render(vars story.Vars) ([]byte, string, error) {
+	scr, done, err := m.screen(vars)
+	if err != nil {
+		return nil, "", err
+	}
+	defer done()
+	png, mime, ok := droid.Fit(func(w int) *image.RGBA { return droid.Draw(scr, w) }, mapWidth, mapMinWidth, maxPicture)
+	if !ok {
+		return nil, "", fmt.Errorf("its picture is over %d MB even at %d pixels across", maxPicture>>20, mapMinWidth)
+	}
+	return png, mime, nil
+}
+
+// screen is the map screen as the app shows it on vars, to be drawn
+// before done is called.
+func (m *storyMap) screen(vars story.Vars) (droid.Screen, func(), error) {
 	fx := m.run(vars)
 	t := m.tables()
 	if fx == nil || t == nil || m.ms.app.files == nil {
-		return nil, "", errors.New("the screen's code can't be run")
+		return droid.Screen{}, nil, errors.New("the screen's code can't be run")
 	}
 	f := m.ms.app.files()
-	defer f.Close()
 	res := mapRes{t: t, lang: m.lang, f: f}
 	lv, _, ok := res.Pick(m.ms.layout)
 	if !ok {
-		return nil, "", errors.New("the screen's layout isn't in its resources")
+		f.Close()
+		return droid.Screen{}, nil, errors.New("the screen's layout isn't in its resources")
 	}
 	b, err := res.Open(lv.Str)
 	if err != nil {
-		return nil, "", err
+		f.Close()
+		return droid.Screen{}, nil, err
 	}
 	layout, err := axml.Tree(b)
 	if err != nil {
-		return nil, "", err
+		f.Close()
+		return droid.Screen{}, nil, err
 	}
 	set := map[uint32]droid.Set{}
 	for id, v := range fx.Views {
@@ -480,9 +497,5 @@ func (m *storyMap) render(vars story.Vars) ([]byte, string, error) {
 			fonts[path] = out
 			return out
 		}}
-	png, mime, ok := droid.Fit(func(w int) *image.RGBA { return droid.Draw(scr, w) }, mapWidth, mapMinWidth, maxPicture)
-	if !ok {
-		return nil, "", fmt.Errorf("its picture is over %d MB even at %d pixels across", maxPicture>>20, mapMinWidth)
-	}
-	return png, mime, nil
+	return scr, f.Close, nil
 }

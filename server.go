@@ -240,6 +240,11 @@ func (s *server) loadStories() {
 	top := maps.Clone(files) // the ids of story files here, read or not
 	s.formerly, s.named = map[string][]string{}, map[[2]string]bool{}
 	load := func(label, in string, vs []variant, notes []string) { // in: the folder or package file a file's name is shown in
+		for _, n := range notes { // files copied out of a package: said in full, with what takes their place
+			if strings.Contains(n, ": "+looseWaypoints) || strings.Contains(n, ": "+unpackedApp) {
+				s.log.Print(n)
+			}
+		}
 		if len(notes) > 0 {
 			s.log.Printf("%s: %d files left out; run storyengine check", label, len(notes))
 		}
@@ -1291,17 +1296,16 @@ func checkFiles(args []string, out io.Writer) int {
 			code = max(code, checkVariants(path, vs, notes, each, out))
 			continue
 		}
-		if strings.EqualFold(filepath.Ext(path), ".json") || isAddOn(path) {
+		if strings.EqualFold(filepath.Ext(path), ".json") && isStoryAsset(filepath.Base(path)) { // one copied out of a package
+			fmt.Fprintln(out, looseWaypointsNote(filepath.Dir(path)))
+			code = 1
+			continue
+		}
+		if isAddOn(path) { // checked with its story
 			if v, ok := variantOfFile(path); ok {
 				code = max(code, checkVariants(path, []variant{v}, nil, each, out))
 				continue
 			}
-			if lower := strings.ToLower(filepath.Base(path)); strings.HasPrefix(lower, "strings_") && strings.HasSuffix(lower, ".json") {
-				fmt.Fprintf(out, "%s: ignored, as there's no waypoints file in its language\n", path)
-				continue
-			}
-		}
-		if isAddOn(path) { // checked with its story
 			base, ok := baseOf(path)
 			if !ok {
 				fmt.Fprintf(out, "%s: an add-on with no story file beside it\n", path)
@@ -1311,13 +1315,11 @@ func checkFiles(args []string, out io.Writer) int {
 			path = base
 		}
 		id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-		if dir := filepath.Dir(path); !isStoriesFolder(dir) {
-			if _, lang := langOf(id); !lang { // a game folder's file in no language may be an older copy
-				_, notes := scanFolder(dir)
-				for _, n := range notes {
-					if strings.HasPrefix(n, filepath.Join(dir, filepath.Base(path))+": an older copy") {
-						fmt.Fprintln(out, n)
-					}
+		if dir := filepath.Dir(path); !isStoriesFolder(dir) { // a folder's file may be left out of its story: an older copy, or one beside a game
+			_, notes := scanFolder(dir)
+			for _, n := range notes {
+				if strings.HasPrefix(n, filepath.Join(dir, filepath.Base(path))+": ") {
+					fmt.Fprintln(out, n)
 				}
 			}
 		}

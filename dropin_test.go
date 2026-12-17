@@ -89,7 +89,7 @@ func TestDroppedIn(t *testing.T) {
 	}
 	var out bytes.Buffer
 	checkFiles([]string{filepath.Join(stories, "Alice v3.xapk")}, &out)
-	if want := "Alice v3.xapk: left out: it is the same app as alice v2.apk, org.example.alice.google\n"; !strings.HasSuffix(out.String(), "no waypoints_XX.json or Twee story file in it\n") || !strings.Contains(out.String(), want) {
+	if want := "Alice v3.xapk: left out: it is the same app as alice v2.apk, org.example.alice.google\n"; !strings.HasSuffix(out.String(), "Alice v3.xapk: no story in it\n") || !strings.Contains(out.String(), want) {
 		t.Errorf("check:\n%s", out.String())
 	}
 	r.story("alice_en", aliceDM, alice, false)

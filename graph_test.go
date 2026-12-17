@@ -111,23 +111,6 @@ func TestGraphNoConfig(t *testing.T) {
 	}
 }
 
-// TestGraphUnpacked: an unpacked app's node-graph story is read from the
-// folders of its assets/, and its id from game.cfg as in a package.
-func TestGraphUnpacked(t *testing.T) {
-	r := newRig(t, nil)
-	for n, src := range graphAssets(true) {
-		p := filepath.Join(r.dir, "stories", "bob", "assets", filepath.FromSlash(n))
-		writeFiles(t, filepath.Dir(p), map[string]string{filepath.Base(p): src})
-	}
-	r.restart(nil)
-	if got := storyIDs(r); !slices.Equal(got, []string{"bob_de", "bob_en", "bob_fr", "bob_ja"}) {
-		t.Fatalf("ids %q\n%s", got, r.logs)
-	}
-	if st := r.s.stories["bob_ja"]; len(st.Checkpoints) != 2 || st.Checkpoints[1].Text != "Mon" {
-		t.Errorf("bob_ja: %+v", st.Checkpoints)
-	}
-}
-
 // TestGraphOnlyHere: the nested files of a node-graph story are no other
 // story's: a Twee package with such a folder keeps its own story, and a
 // Twee file ending in jp has no language.

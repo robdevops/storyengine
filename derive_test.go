@@ -280,8 +280,7 @@ func TestDeriveAddOn(t *testing.T) {
 }
 
 // TestDeriveArrays: checkpoints the code fills an array of are labelled
-// by their place, after Start's; the app unpacked has its code beside
-// its assets/.
+// by their place, after Start's.
 func TestDeriveArrays(t *testing.T) {
 	var f dextest.File
 	arr := f.Type("[Ljava/lang/String;")
@@ -292,8 +291,8 @@ func TestDeriveArrays(t *testing.T) {
 	strs := `<resources><string name="dialog_rewind_option_1">Start</string><string name="dialog_rewind_option_2">Hill</string>` +
 		`<string name="dialog_rewind_option_3">Wood</string></resources>`
 	dir := filepath.Join(t.TempDir(), "garden")
-	writeFiles(t, dir, map[string]string{"classes.dex": string(f.Bytes())}) // the app unpacked
-	writeFiles(t, filepath.Join(dir, "assets"), map[string]string{"StoryData_en.txt": gardenGame, "strings_en.xml": strs})
+	writeFiles(t, dir, map[string]string{"garden.apk": zipOf(t, map[string]string{"classes.dex": string(f.Bytes()),
+		"assets/StoryData_en.txt": gardenGame, "assets/strings_en.xml": strs})})
 	st := readOnly(t, dir)
 	if want := []story.Link{{Text: "Start", Target: "Start"}, {Text: "Hill", Target: "Hill"}, {Text: "Wood", Target: "Wood"}}; !slices.Equal(st.Checkpoints, want) {
 		t.Errorf("checkpoints %+v", st.Checkpoints)
@@ -472,9 +471,9 @@ func TestDeriveChoice(t *testing.T) {
 	f.Code("Lgarden/Busy;", "run", choiceCode(&f, "$met", "1", "story_alice_is_busy", "story_bob_is_busy", false, false)...)
 	xml := `<resources><string name="story_alice_is_busy">[Alice is busy]</string><string name="story_bob_is_busy">[Bob is busy]</string></resources>`
 	dir := filepath.Join(t.TempDir(), "garden")
-	writeFiles(t, dir, map[string]string{"classes.dex": string(f.Bytes()),
+	writeFiles(t, dir, map[string]string{"garden.apk": zipOf(t, map[string]string{"classes.dex": string(f.Bytes()),
+		"assets/StoryData_en.txt": meetGame, "assets/strings_en.xml": xml}),
 		"StoryData_en.add.twee": ":: StoryTitle\nGarden\n\n:: StoryBusy\n<<if $met is 1>>[Alice is busy]<<else>>[Bob is busy]<<endif>>\n"})
-	writeFiles(t, filepath.Join(dir, "assets"), map[string]string{"StoryData_en.txt": meetGame, "strings_en.xml": xml})
 	st := readOnly(t, dir)
 	for at, want := range map[string]string{"Start": "[Bob is busy]", "Gate": "[Alice is busy]"} {
 		vars := story.Vars{}
