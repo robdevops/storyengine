@@ -1195,9 +1195,13 @@ by its shape, never by its name:
   block go on: in `OnEnter`, or in a closure or lambda that runs when
   something it starts ends, a tween, say, and from which alone the
   block goes on. It is played as a `SetActive` of each, in the order
-  its code has them. One skipped by an `if`, other than a null test, in
-  a loop, in a coroutine, or run after the block may have gone on, is
-  not counted.
+  its code has them. Not counted: one skipped by an `if`, other than a
+  null test, even if both arms set the same; one in a loop or a
+  coroutine; one on a field the command's code sets itself; and one in
+  a delegate when the block may go on before it runs: when `OnEnter`,
+  or code that called the method making the delegate, calls `Continue`
+  anywhere but on a path that ends at once and that only a null test
+  leads to, as a `if (!wait) Continue();` does.
 - **A wipe of the saves:** code that deletes every saved value; the
   keys it reads before and saves again after are `kept:`.
 - **A numbered message:** code that sends a message made of a prefix

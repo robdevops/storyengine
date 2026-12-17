@@ -174,7 +174,10 @@ func zipTree(t *testing.T, top string, files map[string][]byte, deflate bool) []
 // game objects commands set active: a lamp's own, behind a null test,
 // and a curtain's, by a closure once its tween ends; not a torch's,
 // found by name, a switch's, by a bool it has, a beacon's, set after it
-// goes on, nor a flare's, set only if its bool is.
+// goes on, a flare's, set only if its bool is, a fader's, whose block
+// goes on at once unless it waits, a lantern's, whose delegate a helper
+// makes before the lantern goes on itself, a swap's, whose field its
+// code sets first, nor a toggle's, set in both arms of an if.
 func TestUnityRules(t *testing.T) {
 	b, err := unity.OpenBuild(fungustest.Build(gardenScenes()...))
 	if err != nil {
@@ -190,7 +193,8 @@ func TestUnityRules(t *testing.T) {
 	}
 	// Use every command class once, so each rule is looked for.
 	extra := []string{"Garden.Photo", "Garden.Doorbell", "Fungus.LoadVariable",
-		"Garden.Lamp", "Garden.Curtain", "Garden.Torch", "Garden.Switch", "Garden.Beacon", "Garden.Flare"}
+		"Garden.Lamp", "Garden.Curtain", "Garden.Torch", "Garden.Switch", "Garden.Beacon", "Garden.Flare",
+		"Garden.Fader", "Garden.Lantern", "Garden.Swap", "Garden.Toggle"}
 	blk := g.Scenes[1].Flowcharts[0].Blocks[0]
 	for _, c := range extra {
 		blk.Commands = append(blk.Commands, &fungus.Cmd{Class: c, Asm: fungustest.Game, Base: []string{"Fungus.Command"}})

@@ -364,6 +364,37 @@ func game() []byte {
 	flareT := clrtest.Class(flare)
 	flare.Methods = enter(ldarg0, clrtest.Ldfld(flareT, "lit", clrtest.Bool), brfalse(12),
 		ldarg0, clrtest.Ldfld(flareT, "light", goT), ldc1, setActive, ldarg0, goOn)
+	// Nor these: a fader turns its own on once its tween ends, but goes
+	// on at once unless it waits; a lantern's helper makes the delegate
+	// that turns it on, and then the lantern goes on itself; a swap
+	// first sets its field to a game object it finds by name; and a
+	// toggle turns its own on in both arms of an if.
+	brtrue := func(n byte) clrtest.Ins { return clrtest.Op(0x2d, n) }
+	br := func(n byte) clrtest.Ins { return clrtest.Op(0x2b, n) }
+	fader := typ("Garden", "Fader", 0, cmdT, field("light", goT), field("wait", clrtest.Bool))
+	faderT := clrtest.Class(fader)
+	faderWait := clrtest.Ldfld(faderT, "wait", clrtest.Bool)
+	fader.Methods = append(enter(ldarg0, ldarg0, clrtest.Ldftn(faderT, "<OnEnter>b__0_0", false, clrtest.Void), newAction, pop,
+		ldarg0, faderWait, brtrue(6), ldarg0, goOn),
+		&clrtest.Method{Name: "<OnEnter>b__0_0", Ret: clrtest.Void, Code: []clrtest.Ins{
+			ldarg0, clrtest.Ldfld(faderT, "light", goT), ldc1, setActive,
+			ldarg0, faderWait, brfalse(6), ldarg0, goOn, clrtest.Ret}})
+	lantern := typ("Garden", "Lantern", 0, cmdT, field("light", goT))
+	lanternT := clrtest.Class(lantern)
+	lantern.Methods = append(enter(ldarg0, clrtest.Call(lanternT, "Start", false, clrtest.Void), ldarg0, goOn),
+		&clrtest.Method{Name: "Start", Ret: clrtest.Void, Code: []clrtest.Ins{
+			ldarg0, ldarg0, clrtest.Ldftn(lanternT, "<Start>b__1_0", false, clrtest.Void), newAction, pop, clrtest.Ret}},
+		&clrtest.Method{Name: "<Start>b__1_0", Ret: clrtest.Void, Code: []clrtest.Ins{
+			ldarg0, clrtest.Ldfld(lanternT, "light", goT), ldc1, setActive, ldarg0, goOn, clrtest.Ret}})
+	swap := typ("Garden", "Swap", 0, cmdT, field("light", goT))
+	swapT := clrtest.Class(swap)
+	swap.Methods = enter(ldarg0, clrtest.Ldstr("Porch"), clrtest.Call(goT, "Find", true, goT, clrtest.String), clrtest.Stfld(swapT, "light", goT),
+		ldarg0, clrtest.Ldfld(swapT, "light", goT), ldc1, setActive, ldarg0, goOn)
+	toggle := typ("Garden", "Toggle", 0, cmdT, field("light", goT), field("on", clrtest.Bool))
+	toggleT := clrtest.Class(toggle)
+	toggleOn := []clrtest.Ins{ldarg0, clrtest.Ldfld(toggleT, "light", goT), ldc1, setActive}
+	toggle.Methods = enter(slices.Concat([]clrtest.Ins{ldarg0, clrtest.Ldfld(toggleT, "on", clrtest.Bool), brfalse(14)},
+		toggleOn, []clrtest.Ins{br(12)}, toggleOn, []clrtest.Ins{ldarg0, goOn})...)
 	a := clrtest.Asm{Name: Game, Types: ts}
 	return a.Bytes()
 }

@@ -909,13 +909,17 @@ const activeDepth = 6
 // The code is read from OnEnter: what it calls of its own class, and the
 // delegates it makes, a lambda's or a closure's, which run later, as a
 // tween's end does; a closure's copy of a field, and its reference to
-// the command, are followed back to the field. Only what happens before
-// the block can go on is counted: before OnEnter, or code it calls,
-// calls Continue, and in a delegate only if the block goes on from that
-// delegate alone, after what it sets. A SetActive skipped by a jump, as
-// in an if or a loop, is not counted, unless the jump only tests a
-// reference for null; nor is one in a coroutine, nor in a delegate that
-// never lets the block go on, which runs at a time that can't be told.
+// the command, are followed back to the field, unless the command's
+// code sets that field itself. Only what happens before the block can
+// go on is counted: before OnEnter, or code it calls, calls Continue,
+// and in a delegate only if the block goes on from that delegate alone,
+// after what it sets: not from other code of the method that makes it,
+// nor from its callers' after the call. A Continue just before a return
+// is taken as an early exit only when a null test alone jumps past it,
+// to code beyond the return. A SetActive skipped by a jump, as in an if
+// or a loop, is not counted, unless the jump only tests a reference for
+// null; nor is one in a coroutine, nor in a delegate that never lets the
+// block go on, which runs at a time that can't be told.
 func activesOf(d *clr.Domain, t *clr.Type) []story.FungusActive {
 	cmd := t
 	enter := t.Method("OnEnter")
@@ -995,6 +999,14 @@ func activesOf(d *clr.Domain, t *clr.Type) []story.FungusActive {
 		}
 	}
 	gather(cmd, 0)
+	// A field the code sets itself no longer holds what the scene saved.
+	for _, m := range all {
+		for _, e := range evs(m) {
+			if e.kind == evStore && m.Name != ".ctor" {
+				delete(saved, e.field)
+			}
+		}
+	}
 	for _, m := range all {
 		for _, e := range evs(m) {
 			if e.kind == evStore && e.field.Type != cmd && inCmd(e.field.Type) {
@@ -1038,9 +1050,27 @@ func activesOf(d *clr.Domain, t *clr.Type) []story.FungusActive {
 		default:
 			return false
 		}
-		// One just before a return ends its own path: the code after it
-		// is reached another way.
-		return e.kind == evFunc || i+1 >= len(es) || es[i+1].kind != evReturn
+		if e.kind == evFunc || i+1 >= len(es) || es[i+1].kind != evReturn {
+			return true
+		}
+		// One just before a return ends its own path, when only a null
+		// test jumps past it, to code beyond the return: that code is
+		// reached another way. Skipped by any other jump, as a bool's
+		// "if (!wait) Continue();" is, it lets the block go on.
+		guarded := false
+		for _, b := range es {
+			switch {
+			case b.kind != evBranch:
+			case b.target < 0 && b.at < e.at, b.at > e.at && b.target <= e.at:
+				return true
+			case b.at < e.at && b.target > e.at:
+				if !b.null || b.target <= es[i+1].at {
+					return true
+				}
+				guarded = true
+			}
+		}
+		return !guarded
 	}
 	skipped := func(es []ilEvent, at int) bool { // jumped over, other than by a null test
 		for _, b := range es {
@@ -1054,8 +1084,10 @@ func activesOf(d *clr.Domain, t *clr.Type) []story.FungusActive {
 		return false
 	}
 	var out []story.FungusActive
-	var visit func(m *clr.Method, ok, cond bool, depth int, seen map[*clr.Method]bool) bool
-	visit = func(m *clr.Method, ok, cond bool, depth int, seen map[*clr.Method]bool) bool {
+	// later says the code that called m, once m returns, may let the
+	// block go on.
+	var visit func(m *clr.Method, ok, cond, later bool, depth int, seen map[*clr.Method]bool) bool
+	visit = func(m *clr.Method, ok, cond, later bool, depth int, seen map[*clr.Method]bool) bool {
 		if depth > activeDepth || seen[m] {
 			return false
 		}
@@ -1073,18 +1105,22 @@ func activesOf(d *clr.Domain, t *clr.Type) []story.FungusActive {
 					}
 				}
 			case e.kind == evCall && ours(e.fn):
-				after := visit(e.fn, ok, c, depth+1, seen)
+				goes := later
+				for j := i + 1; j < len(es) && !goes; j++ {
+					goes = lets(m, j, depth)
+				}
+				after := visit(e.fn, ok, c, goes, depth+1, seen)
 				ok = ok && after
 			case e.kind == evFunc && ours(e.fn):
 				// Run later: counted only if the block goes on from it
-				// alone.
-				alone := ok && goesOn(e.fn, depth+1, map[*clr.Method]bool{})
+				// alone: not by m's other code, nor its callers'.
+				alone := ok && !later && goesOn(e.fn, depth+1, map[*clr.Method]bool{})
 				for j := range es {
 					if j != i && alone && lets(m, j, depth) {
 						alone = false
 					}
 				}
-				visit(e.fn, alone, c, depth+1, seen)
+				visit(e.fn, alone, c, false, depth+1, seen)
 			}
 			if lets(m, i, depth) {
 				ok = false
@@ -1092,6 +1128,6 @@ func activesOf(d *clr.Domain, t *clr.Type) []story.FungusActive {
 		}
 		return ok
 	}
-	visit(enter, true, false, 0, map[*clr.Method]bool{})
+	visit(enter, true, false, false, 0, map[*clr.Method]bool{})
 	return out
 }
