@@ -793,8 +793,9 @@ At `ADDRESS/index.json` is an index of the files there:
   package, and whether the file was made against it. `game` and
   `fixes` are for people.
 
-The index is read strictly: a field it doesn't know, another format,
-or an index over 1 MiB, and it isn't read at all.
+The index is read strictly: a field it doesn't know, a key written
+in another letter case or twice in one object, another format, or an
+index over 1 MiB, and it isn't read at all.
 
 For each game package read, in the stories folder, in a game's folder
 or unpacked, its app id and version are read from its manifest. For

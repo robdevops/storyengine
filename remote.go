@@ -138,10 +138,69 @@ type remotePackage struct {
 	MadeAgainst bool   `json:"made_against"`
 }
 
+// remoteKeys is every key an index may have, in any of its objects, as
+// the fields above name them.
+var remoteKeys = map[string]bool{
+	"format": true, "files": true,
+	"path": true, "game": true, "kind": true, "lang": true, "sha256": true, "fixes": true, "packages": true,
+	"platform": true, "id": true, "version": true, "build": true, "applied": true, "made_against": true,
+}
+
+// exactKeys reports an error unless every key of every object in JSON b
+// is one of known, exactly as it is written there, and is once only in
+// its object. encoding/json would take a key in another letter case as
+// a field's, and the last of two keys the same, which an index is not
+// to have.
+func exactKeys(b []byte, known map[string]bool) error {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	var value func() error
+	value = func() error {
+		tok, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		switch tok {
+		case json.Delim(chObject):
+			seen := map[string]bool{}
+			for dec.More() {
+				k, err := dec.Token()
+				if err != nil {
+					return err
+				}
+				key, _ := k.(string)
+				if !known[key] {
+					return fmt.Errorf("the key %q isn't known", key)
+				}
+				if seen[key] {
+					return fmt.Errorf("the key %q is there twice", key)
+				}
+				seen[key] = true
+				if err := value(); err != nil {
+					return err
+				}
+			}
+			_, err = dec.Token()
+		case json.Delim(chArray):
+			for dec.More() {
+				if err := value(); err != nil {
+					return err
+				}
+			}
+			_, err = dec.Token()
+		}
+		return err
+	}
+	return value()
+}
+
 // parseIndex reads index b strictly: one JSON object with the fields
-// above only, of the format known. A file listed with a path, kind,
-// language or hash that isn't valid is left out, with a line saying so.
+// above only, each key exactly as they name it and once only, of the
+// format known. A file listed with a path, kind, language or hash that
+// isn't valid is left out, with a line saying so.
 func parseIndex(b []byte) (*remoteIndex, []string, error) {
+	if err := exactKeys(b, remoteKeys); err != nil {
+		return nil, nil, fmt.Errorf("it isn't an index: %v", err)
+	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
 	var idx remoteIndex

@@ -18,11 +18,10 @@ import (
 // The app id of Alice and Bob's test game.
 const remoteApp = "org.example.alicebob"
 
-// remotePkg writes, in a game's folder in root, a package of Alice and
-// Bob's story in English and "cn", its manifest naming app at version,
-// build 1, and is the package's path.
-func remotePkg(t *testing.T, root, app, version string) string {
-	t.Helper()
+// remoteApk is the files of a package of Alice and Bob's story in
+// English and "cn", its manifest naming app at version, build 1, by
+// path in the package.
+func remoteApk(app, version string) map[string]string {
 	manifest := axmltest.Tree(axmltest.Element{Name: "manifest", Attrs: []axmltest.Attr{
 		{Name: "package", Type: 0x03, Str: app},
 		{Res: 0x0101021b, Type: 0x10, Data: 1},
@@ -37,8 +36,15 @@ func remotePkg(t *testing.T, root, app, version string) string {
 	} {
 		files["assets/"+name] = src
 	}
+	return files
+}
+
+// remotePkg writes, in a game's folder in root, a package of
+// remoteApk's, and is the package's path.
+func remotePkg(t *testing.T, root, app, version string) string {
+	t.Helper()
 	dir := filepath.Join(root, "alice")
-	writeFiles(t, dir, map[string]string{"game.apk": zipOf(t, files)})
+	writeFiles(t, dir, map[string]string{"game.apk": zipOf(t, remoteApk(app, version))})
 	return filepath.Join(dir, "game.apk")
 }
 
@@ -51,10 +57,11 @@ func remoteFix(text string) string {
 // fixSite is an address with an index and files, counting the requests
 // for each path.
 type fixSite struct {
-	srv   *httptest.Server
-	mu    sync.Mutex
-	files map[string]string
-	hits  map[string]int
+	srv    *httptest.Server
+	mu     sync.Mutex
+	files  map[string]string
+	hits   map[string]int
+	handle func(w http.ResponseWriter, r *http.Request, path string) bool // if set, answers a request first, true if it did
 }
 
 // newFixSite serves files, by path, over TLS.
@@ -65,6 +72,9 @@ func newFixSite(t *testing.T, files map[string]string) *fixSite {
 		defer s.mu.Unlock()
 		p := strings.TrimPrefix(r.URL.Path, "/fixes/")
 		s.hits[p]++
+		if s.handle != nil && s.handle(w, r, p) {
+			return
+		}
 		b, ok := s.files[p]
 		if !ok {
 			http.NotFound(w, r)
@@ -98,7 +108,7 @@ func (s *fixSite) use(t *testing.T, now func() time.Time) *remoteFixes {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.client = s.srv.Client()
+	r.client.Transport = s.srv.Client().Transport // the test server's certificate, with the redirect rules kept
 	if now != nil {
 		r.now = now
 	}
@@ -380,4 +390,172 @@ func TestRemoteFixChecked(t *testing.T) {
 	if n := strings.Count(strings.Join(logged, "\n"), "was downloaded"); n != 1 {
 		t.Errorf("logged %d times: %q", n, logged)
 	}
+}
+
+// TestRemoteStrictKeys: an index with a key in another letter case, or
+// one twice in an object, isn't read, as encoding/json alone would.
+func TestRemoteStrictKeys(t *testing.T) {
+	sum := strings.Repeat("ab", 32)
+	entry := `{"path": "a/one.json", "kind": "corrections", "lang": "cn", "sha256": "` + sum + `", "packages": [{"platform": "android", "id": "org.example.alicebob", "version": "1.0"}]}`
+	if idx, _, err := parseIndex([]byte(`{"format": 1, "files": [` + entry + `]}`)); err != nil || len(idx.Files) != 1 {
+		t.Fatalf("a good index: %v %v", idx, err)
+	}
+	for _, b := range []string{
+		`{"FORMAT": 1, "files": []}`,
+		`{"format": 1, "format": 1, "files": []}`,
+		`{"format": 1, "Files": [` + entry + `]}`,
+		`{"format": 1, "files": [` + strings.Replace(entry, `"path"`, `"PATH"`, 1) + `]}`,
+		`{"format": 1, "files": [` + strings.Replace(entry, `"kind": "corrections"`, `"kind": "corrections", "kind": "translation"`, 1) + `]}`,
+		`{"format": 1, "files": [` + strings.Replace(entry, `"version"`, `"Version"`, 1) + `]}`,
+		`{"format": 1, "files": [` + strings.Replace(entry, `"id"`, `"id": "org.example.other", "id"`, 1) + `]}`,
+	} {
+		if _, _, err := parseIndex([]byte(b)); err == nil {
+			t.Errorf("%s read", b)
+		}
+	}
+}
+
+// TestRemoteRedirects: a redirect to an address that isn't https isn't
+// followed, nor more than maxRedirects of them.
+func TestRemoteRedirects(t *testing.T) {
+	pkg := remotePkg(t, t.TempDir(), remoteApp, "1.0")
+	site := newFixSite(t, map[string]string{})
+	site.handle = func(w http.ResponseWriter, r *http.Request, p string) bool {
+		http.Redirect(w, r, "http://"+r.Host+"/fixes/index.json", http.StatusFound)
+		return true
+	}
+	site.use(t, nil)
+	if out, _ := checkOut("-v", pkg); !strings.Contains(out, "no index can be fetched (it can't be fetched: redirected to an address that isn't https)") {
+		t.Errorf("to http:\n%s", out)
+	}
+	if n := site.count(""); n != 1 {
+		t.Errorf("to http: %d requests", n)
+	}
+
+	site = newFixSite(t, map[string]string{})
+	site.handle = func(w http.ResponseWriter, r *http.Request, p string) bool {
+		http.Redirect(w, r, "/fixes/index.json", http.StatusFound)
+		return true
+	}
+	site.use(t, nil)
+	if out, _ := checkOut("-v", pkg); !strings.Contains(out, "no index can be fetched (it can't be fetched: redirected too many times)") {
+		t.Errorf("a loop:\n%s", out)
+	}
+	if n := site.count(""); n != maxRedirects+1 {
+		t.Errorf("a loop: %d requests, want %d", n, maxRedirects+1)
+	}
+}
+
+// TestRemoteTimes: a request is cut off when the run's time for
+// requests is up, and none is made after; what was kept before is used.
+func TestRemoteTimes(t *testing.T) {
+	files := map[string]string{"a/one.json": remoteFix("Hallo.")}
+	pkg := remotePkg(t, t.TempDir(), remoteApp, "1.0")
+
+	// The address answers slowly: the request is cut off.
+	site := remoteSite(t, files, cnEntry("a/one.json", pkgFor("1.0", 1, true)))
+	site.handle = func(w http.ResponseWriter, r *http.Request, p string) bool {
+		select {
+		case <-r.Context().Done():
+		case <-time.After(5 * time.Second):
+		}
+		return true
+	}
+	r := site.use(t, nil)
+	r.deadline = time.Now().Add(200 * time.Millisecond)
+	start := time.Now()
+	out, _ := checkOut("-v", pkg)
+	if !strings.Contains(out, "no index can be fetched (it can't be fetched: context deadline exceeded)") {
+		t.Errorf("slow:\n%s", out)
+	}
+	if d := time.Since(start); d > 3*time.Second {
+		t.Errorf("slow: waited %v", d)
+	}
+
+	// The index takes all the run's time: the file isn't asked for.
+	clock := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	site = remoteSite(t, files, cnEntry("a/one.json", pkgFor("1.0", 1, true)))
+	site.handle = func(w http.ResponseWriter, r *http.Request, p string) bool {
+		if p == "index.json" {
+			clock = clock.Add(remoteBudget + time.Second) // as if it took that long
+		}
+		return false
+	}
+	site.use(t, func() time.Time { return clock })
+	out, _ = checkOut("-v", pkg)
+	if !strings.Contains(out, "a/one.json can't be had (the time for downloads this run is up): none is used") {
+		t.Errorf("out of time:\n%s", out)
+	}
+	if n := site.count("a/one.json"); n != 0 {
+		t.Errorf("out of time: the file fetched %d times", n)
+	}
+
+	// Next run, with time: the file is fetched; and the run after, out
+	// of time again, the kept one is used.
+	site.use(t, func() time.Time { return clock })
+	if out, _ = checkOut("-v", pkg); !strings.Contains(out, "fixes cn: 1 applied") {
+		t.Errorf("next run:\n%s", out)
+	}
+	files["a/one.json"] = remoteFix("Hallo, neu.")
+	files["index.json"] = indexOf(files, cnEntry("a/one.json", pkgFor("1.0", 1, true)))
+	clock = clock.Add(remoteIndexAge + time.Hour)
+	site.use(t, func() time.Time { return clock })
+	if out, _ = checkOut("-v", pkg); !strings.Contains(out, "the time for downloads this run is up): game.apk.fix.cn.fetched.json, downloaded before, is used") ||
+		!strings.Contains(out, "fixes cn: 1 applied") {
+		t.Errorf("out of time, kept:\n%s", out)
+	}
+}
+
+// TestRemoteUnpacked: an unpacked app's id and version are read from the
+// manifest beside its assets/, and its fixes downloaded beside assets/.
+func TestRemoteUnpacked(t *testing.T) {
+	files := map[string]string{"a/one.json": remoteFix("Hallo, entpackt.")}
+	dir := filepath.Join(t.TempDir(), "alice")
+	for name, src := range remoteApk(remoteApp, "1.0") {
+		writeFiles(t, filepath.Join(dir, filepath.Dir(name)), map[string]string{filepath.Base(name): src})
+	}
+	site := remoteSite(t, files, cnEntry("a/one.json", pkgFor("1.0", 1, true)))
+	site.use(t, nil)
+	out, _ := checkOut("-v", dir)
+	if !strings.Contains(out, "fixes cn: 1 applied") || !strings.Contains(out, "listed for version 1.0") {
+		t.Errorf("%s", out)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "assets.fix.cn.fetched.json")); err != nil || !strings.Contains(string(b), "entpackt") {
+		t.Errorf("kept %q, %v", b, err)
+	}
+}
+
+// TestRemoteCantKeep: where nothing can be written beside the package,
+// the index and file can't be kept, and each says so; nothing is used.
+func TestRemoteCantKeep(t *testing.T) {
+	files := map[string]string{"a/one.json": remoteFix("Hallo.")}
+	check := func(t *testing.T, pkg string) {
+		t.Helper()
+		site := remoteSite(t, files, cnEntry("a/one.json", pkgFor("1.0", 1, true)))
+		site.use(t, nil)
+		out, _ := checkOut("-v", pkg)
+		if !strings.Contains(out, "the index can't be kept beside the package (") || !strings.Contains(out, "it is fetched again next run") ||
+			!strings.Contains(out, "a/one.json can't be had (it can't be kept beside the package (") || strings.Contains(out, "fixes cn") {
+			t.Errorf("%s", out)
+		}
+	}
+	// Names taken by folders: this works whoever runs the test.
+	pkg := remotePkg(t, t.TempDir(), remoteApp, "1.0")
+	for _, name := range []string{remoteIndexCache, "game.apk.fix.cn.fetched.json"} {
+		if err := os.MkdirAll(filepath.Join(filepath.Dir(pkg), name, "x"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check(t, pkg)
+
+	// A read-only folder, unless the test runs as root, who may write to it.
+	if os.Geteuid() == 0 {
+		return
+	}
+	pkg = remotePkg(t, t.TempDir(), remoteApp, "1.0")
+	if err := os.Chmod(filepath.Dir(pkg), 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(filepath.Dir(pkg), 0o755) })
+	check(t, pkg)
 }
