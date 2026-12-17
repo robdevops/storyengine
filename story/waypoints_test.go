@@ -183,7 +183,7 @@ func TestWaypointsEntries(t *testing.T) {
 		t.Errorf("check: %q", p)
 	}
 	same(t, "notes", s.Notes, []string{
-		"left out: 1 lines showing personal data", "left out: 1 music_start entries", "left out: 1 placement entries",
+		"left out: 1 lines showing personal data", "left out: 1 music_start entries: music, not played in chat", "left out: 1 placement entries: the app's own services, not story",
 		"left out: 1 requests for personal data, played as declined"})
 	same(t, "endings", s.Endings(), []string{"Right"})
 }
@@ -374,7 +374,7 @@ func TestWaypointsEscapes(t *testing.T) {
 	}
 	s := parseWP(t, w, cats(map[string][]string{"odd": {"Up]] >> here", "Bob's [den]|x", "Title", "StoryTitle"}}))
 	same(t, "den", walk(t, s, Vars{"money": 3.0}, 1), []string{
-		`[[Not a link]] costs $money <<now>> and """quotes""" | <b>bold</b>`, ":: not a passage", "::Bob end in [[x]]",
+		`[[Not a link]] costs $money <<now>> and """quotes""" | **bold**`, ":: not a passage", "::Bob end in [[x]]",
 		"? Up] ] > > here / Title", "Den.", "END"})
 	same(t, "title", walk(t, s, Vars{}, 2)[4:], []string{"Title.", "END"})
 	if s.Title != "Alice and Bob" {
@@ -759,4 +759,19 @@ func TestWaypointsJumpThenMusic(t *testing.T) {
 	s := parseWP(t, w, "[]")
 	same(t, "x set", walk(t, s, Vars{"x": 1.0}), []string{"Alice.", "END"})
 	same(t, "x unset", walk(t, s, Vars{}), []string{"Alice.", "END"})
+}
+
+// TestRawJS: an entry's js reads as json.Unmarshal reads it, the quick
+// way for a plain string included.
+func TestRawJS(t *testing.T) {
+	for _, raw := range []string{`"Hello, Bob."`, `"Alice \"waits\""`, `"tab\there"`, "\"bad \xff byte\"", `"é ü"`, `"é"`, `42`, ` 7 `, `null`, `""`, "\"line\nbreak\""} {
+		want := strings.TrimSpace(raw)
+		var s string
+		if json.Unmarshal([]byte(raw), &s) == nil {
+			want = s
+		}
+		if got := rawJS(json.RawMessage(raw)); got != want {
+			t.Errorf("rawJS(%q) = %q, want %q", raw, got, want)
+		}
+	}
 }

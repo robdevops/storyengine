@@ -20,6 +20,9 @@ type config struct {
 	MemLimit int64   // STORY_MEMLIMIT, in bytes
 	Rate     int     // STORY_RATE: the posts a minute signalbot lets the addon make in a chat
 	Burst    int     // STORY_BURST: and how many at once
+	// STORY_TRANSLATIONS: an address to fetch translation and corrections
+	// files from (remote.go); "" for none. newRemote checks it.
+	Translations string
 }
 
 // The defaults of the settings.
@@ -29,11 +32,12 @@ const defaultMemLimit = "64MiB"
 // message that names the setting.
 func loadConfig(getenv func(string) string) (config, error) {
 	c := config{
-		StateDir: strings.TrimSpace(getenv("STORY_STATE_DIR")),
-		StoryDir: strings.TrimSpace(getenv("STORY_DIR")),
-		Speed:    1,
-		Rate:     40,
-		Burst:    10,
+		StateDir:     strings.TrimSpace(getenv("STORY_STATE_DIR")),
+		StoryDir:     strings.TrimSpace(getenv("STORY_DIR")),
+		Speed:        1,
+		Rate:         40,
+		Burst:        10,
+		Translations: strings.TrimSpace(getenv("STORY_TRANSLATIONS")),
 	}
 	var errs []error
 	if c.StateDir == "" {

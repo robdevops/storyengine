@@ -37,22 +37,48 @@ type server struct {
 
 	mu      sync.Mutex
 	stories map[string]*story.Story // by id: the file's name without its extension
-	// formerly is the ids of a folder's Twee stories, by the id each
-	// would have as a file in the stories folder itself, for saves made
-	// before it was moved into the folder.
+	// formerly is the ids of stories that take the saves of an id no
+	// story has, by that id (moveSavesLocked): a folder's Twee stories,
+	// by the id each would have as a file in the stories folder itself,
+	// a language's, by the ids of its older copy in no language, a
+	// story's, by each id its "formerly:" setting names, and each of
+	// their extra stories', by the extra story's id under that one.
 	formerly map[string][]string
+	// named is each pair of an old id and a story's in formerly that
+	// the story's "formerly:" names, or its story's for an extra story:
+	// those take the saves when other stories could too.
+	named map[[2]string]bool
 	// extras is the ids of each story's extra stories (StoryExtras), in
 	// its order, by its id; extraOf is each extra story's story, and
 	// extraAt its place in that story's Extras, by its id.
-	extras   map[string][]string
-	extraOf  map[string]string
-	extraAt  map[string]int
-	chats    map[string]*chat   // by chat pseudonym
-	timers   map[string]stopper // each chat's next line, by chat
-	flushers map[string]stopper // each chat's next held post, by chat
-	stopped  bool               // no more timers once the session ends
-	asking   map[string]bool    // chats whose typed answer the model is reading
-	asks     sync.WaitGroup     // the model's readings of typed answers under way, their saves included
+	extras  map[string][]string
+	extraOf map[string]string
+	extraAt map[string]int
+	// game is each story's game, by its id: the first id of its entry in
+	// the list (its languages share it), or, for an extra story, its
+	// story's. A game's stories share the endings that open rewinds,
+	// past choices and fast mode (foundLocked).
+	game     map[string]string
+	chats    map[string]*chat       // by chat pseudonym
+	timers   map[string]stopper     // each chat's next line, by chat
+	flushers map[string]stopper     // each chat's next held post, by chat
+	stopped  bool                   // no more timers once the session ends
+	asking   map[string]bool        // chats whose typed answer the model is reading
+	asks     sync.WaitGroup         // the model's readings of typed answers under way, their saves included
+	pictures map[string]addon.Image // pictures read for posts, by story id and file: Data "" if it can't be posted
+	loc      *time.Location         // the bot's time zone, for the night (dayTime)
+	// handoffs are the groups' /story gone on to the sender's DM, by
+	// their DM post's ID, until its report comes (group.go).
+	handoffs map[string]*handoff
+	// The maps drawn for posts and /story map (mapserve.go): the latest,
+	// those being drawn, by story and key, and when each chat's tick
+	// started waiting for one. mapTurn lets one be drawn at a time, and
+	// mapRenders counts those under way.
+	mapImages  mapCache
+	mapDrawing map[string]bool
+	mapWaits   map[string]mapWait
+	mapTurn    chan struct{}
+	mapRenders sync.WaitGroup
 
 	saveMu sync.Mutex // one save at a time, so the last one written is the newest
 }
@@ -72,6 +98,15 @@ type chat struct {
 
 	Fast bool `json:"fast,omitempty"` // fast mode: on once the chat has reached an ending of the story played
 
+	// Map is what the map of the story on, or that last ended, has
+	// posted in its playthrough since it began or was last rewound; nil
+	// for none.
+	Map *mapState `json:"map,omitempty"`
+
+	// After is what the latest ending's story has still to post after
+	// it (StoryAfterEnd), while no story is on; nil for none.
+	After *afterEnd `json:"after,omitempty"`
+
 	Asked []asked `json:"asked,omitempty"` // the questions asked, oldest first, for a press of a past choice
 
 	// Bucket is the chat's posts as signalbot counts them, and Held the
@@ -80,6 +115,11 @@ type chat struct {
 	Bucket *bucket  `json:"bucket,omitempty"`
 	Held   []heldOp `json:"held,omitempty"`
 	Holds  int      `json:"holds,omitempty"`
+
+	// Kept are the variables each story remembers across its
+	// playthroughs (StorySettings' "kept:"), by story id, as its
+	// latest playthrough here last set them.
+	Kept map[string]story.Vars `json:"kept,omitempty"`
 
 	Lang     string `json:"lang,omitempty"`     // the chat's language, for a story in several: its code
 	ListPost string `json:"listPost,omitempty"` // the post op of the latest story list with a language flag
@@ -95,13 +135,14 @@ type saved struct {
 // maxChats caps the chats kept.
 const maxChats = 10000
 
-// The tools: the commands, a press of a choice's buttons, and the watch
-// that takes typed answers.
+// The tools: the commands, a press of a choice's buttons, the watch
+// that takes typed answers, and the report of a post to a DM.
 const (
 	storyTool = "story"
 	pickTool  = "pick"
 	pressTool = "press"
 	replyTool = "reply"
+	dmTool    = "dm_sent"
 )
 
 // newServer loads the stories in cfg.StoryDir and the state saved in
@@ -113,6 +154,9 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 		stories: map[string]*story.Story{}, asking: map[string]bool{},
 		chats:  map[string]*chat{},
 		timers: map[string]stopper{}, flushers: map[string]stopper{},
+		handoffs:   map[string]*handoff{},
+		loc:        time.Local,
+		mapDrawing: map[string]bool{}, mapWaits: map[string]mapWait{}, mapTurn: make(chan struct{}, 1),
 	}
 	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Version: "1", Tools: s.tools(), Now: clk.Now, Changed: s.save})
 	s.loadStories()
@@ -120,14 +164,24 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 	if _, err := s.doc.Load(&st); err != nil {
 		return nil, err
 	}
+	groups := map[string]bool{} // the chats of group playthroughs, saved before stories left groups
 	for id, c := range st.Chats {
 		if c != nil && validID(id, "c_") {
 			s.chats[id] = c
+			if c.Play != nil && c.Play.Group {
+				groups[id] = true
+			}
 		}
 	}
-	s.srv.Restore(st.Outbox)
+	// Their posts still in the outbox are not posted: Restore comes
+	// before any op is queued, so they are left out of it.
+	outbox := slices.DeleteFunc(st.Outbox, func(h addon.Held) bool {
+		return groups[h.Op.Chat] && (h.Op.Op == "post" || h.Op.Op == "typing")
+	})
+	s.srv.Restore(outbox)
 	s.mu.Lock()
 	s.moveSavesLocked()
+	s.stopGroupsLocked()
 	s.pruneAskedLocked()
 	n := 0
 	for id, c := range s.chats {
@@ -142,22 +196,29 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 			}
 			n++
 			s.armLocked(id, p)
+		} else if a := c.After; a != nil {
+			if s.stories[a.Story] == nil {
+				c.After = nil
+			} else {
+				s.armAfterLocked(id, c)
+			}
 		}
 		if len(c.Held) > 0 {
 			s.armFlushLocked(id, c, s.clock.Now())
 		}
 	}
 	s.mu.Unlock()
-	s.log.Printf("started: %d stories, %d playthroughs, %d ops held", len(s.stories), n, len(st.Outbox))
+	s.log.Printf("started: %d stories, %d playthroughs, %d ops held", len(s.stories), n, len(outbox))
 	s.save()
 	return s, nil
 }
 
 // loadStories reads every .twee, .tw and .txt file in the story
-// directory, and then each folder story's variants, with its add-on file
-// if it has one, logging how many problems each has; a story that can't
-// be parsed is left out, as is a second one with the same id, so a file
-// beside a folder keeps its id. Each story's extra stories are stories
+// directory, then each folder story's variants, then those of each
+// package file there (droppedIn), with its add-on file if it has one,
+// logging how many problems each has; a story that can't be parsed is
+// left out, as is a second one with the same id, so a file beside a
+// folder or package keeps its id. Each story's extra stories are stories
 // too, those of a story's languages sharing a title.
 func (s *server) loadStories() {
 	s.extras, s.extraOf, s.extraAt = map[string][]string{}, map[string]string{}, map[string]int{}
@@ -177,32 +238,113 @@ func (s *server) loadStories() {
 		s.loadOne(files, e.Name(), id, func() (*story.Story, error) { return readStory(path, id) })
 	}
 	top := maps.Clone(files) // the ids of story files here, read or not
-	s.formerly = map[string][]string{}
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
-		vs, notes := scanFolder(filepath.Join(s.cfg.StoryDir, e.Name()))
+	s.formerly, s.named = map[string][]string{}, map[[2]string]bool{}
+	load := func(label, in string, vs []variant, notes []string) { // in: the folder or package file a file's name is shown in
 		if len(notes) > 0 {
-			s.log.Printf("story folder %q: %d files left out; run storyengine check", e.Name(), len(notes))
+			s.log.Printf("%s: %d files left out; run storyengine check", label, len(notes))
 		}
 		var ids []string
 		var sts []*story.Story
 		for _, v := range vs {
-			file := e.Name() + "/" + filepath.Base(v.file())
-			if !s.loadOne(files, file, v.id, func() (*story.Story, error) { return readVariant(v) }) || v.twee == "" {
+			file := in + "/" + filepath.Base(v.file())
+			if !s.loadOne(files, file, v.id, func() (*story.Story, error) { return readVariant(v) }) {
 				continue
 			}
 			ids, sts = append(ids, v.id), append(sts, s.stories[v.id])
-			if _, here := top[v.old]; v.old != v.id && !here { // a file still here keeps its saves, even if it can't be read
-				s.formerly[v.old] = append(s.formerly[v.old], v.id)
+			for _, old := range append([]string{v.old}, v.older...) { // a file that remains keeps its saves, even if it can't be read
+				if _, here := top[old]; old != "" && old != v.id && !here {
+					s.formerly[old] = append(s.formerly[old], v.id)
+				}
 			}
 		}
 		shareTitle(ids, sts)
 	}
+	apps := map[string]string{} // the game folder whose package each app is
+	for _, e := range entries {
+		if e.IsDir() {
+			vs, notes := scanFolder(filepath.Join(s.cfg.StoryDir, e.Name()))
+			load(fmt.Sprintf("story folder %q", e.Name()), e.Name(), vs, notes)
+			if len(vs) > 0 && vs[0].app != nil && vs[0].app.id != "" {
+				apps[vs[0].app.id] = e.Name()
+			}
+		}
+	}
+	ds, notes := droppedIn(s.cfg.StoryDir, apps)
+	if len(notes) > 0 {
+		s.log.Printf("story packages in the stories folder: %d files left out; run storyengine check", len(notes))
+	}
+	for _, d := range ds { // one at a time, so each package's files can go before the next is read
+		name := filepath.Base(d.path)
+		if d.why != "" {
+			s.log.Printf("story package %q: %s", name, d.why)
+		}
+		vs, notes := scanPackage(d.path, d.id, d.addOn)
+		load(fmt.Sprintf("story package %q", name), name, vs, notes)
+	}
+	for _, id := range slices.Sorted(maps.Keys(s.stories)) { // StorySettings' "formerly:"
+		for _, old := range s.stories[id].Formerly {
+			if _, here := files[old]; !here && validStoryID(old) {
+				s.formerly[old] = append(s.formerly[old], id)
+				s.named[[2]string{old, id}] = true
+			}
+		}
+	}
 	s.addExtras(files)
+	for _, old := range slices.Sorted(maps.Keys(s.formerly)) { // an old id's extra stories' saves go to the new one's
+		for _, id := range s.formerly[old] {
+			for _, xid := range s.extras[id] {
+				x := extraID(old, s.stories[id].Extras[s.extraAt[xid]].Place)
+				if _, here := files[x]; !here && validStoryID(x) {
+					s.formerly[x] = append(s.formerly[x], xid)
+					if s.named[[2]string{old, id}] {
+						s.named[[2]string{x, xid}] = true
+					}
+				}
+			}
+		}
+	}
 	s.shareExtraTitles()
 	s.logReleased()
+	s.gamesLocked()
+}
+
+// gamesLocked works out s.game, from the list's entries and the extra
+// stories. s.mu is held.
+func (s *server) gamesLocked() {
+	s.game = map[string]string{}
+	for _, e := range s.entriesLocked() {
+		for _, id := range e.ids {
+			if _, extra := s.extraOf[id]; !extra {
+				s.game[id] = e.ids[0]
+			}
+		}
+	}
+	for xid, id := range s.extraOf {
+		s.game[xid] = cmp.Or(s.game[id], id)
+	}
+}
+
+// foundLocked reports whether ch has reached an ending of story id's
+// game: of the story, another language of it, its story if it is an
+// extra story, or another of its extra stories, as an app's one flag
+// counts an ending of any of them. s.mu is held.
+func (s *server) foundLocked(ch *chat, id string) bool {
+	if ch == nil {
+		return false
+	}
+	if len(ch.Found[id]) > 0 {
+		return true
+	}
+	g, ok := s.game[id]
+	if !ok {
+		return false
+	}
+	for other, ends := range ch.Found {
+		if len(ends) > 0 && s.game[other] == g {
+			return true
+		}
+	}
+	return false
 }
 
 // loadOne adds story id, from file, as read reads it, to s.stories,
@@ -432,6 +574,46 @@ type entry struct {
 	ids   []string // its stories in id order: one, or the variants
 	codes []string // the variants' languages, as ids; nil for one story
 	alone bool     // one story whose title another has, labelled with its id
+	cat   string   // the heading it is listed under; "" for all when no story has a category
+}
+
+// otherHeading is the heading of the stories with no category, always
+// the last; a category written so, case aside, is none.
+const otherHeading = "Other"
+
+// heading is category c as a heading: otherHeading for none.
+func heading(c string) string {
+	if c == "" || strings.EqualFold(c, otherHeading) {
+		return otherHeading
+	}
+	return c
+}
+
+// categoryOf is the heading stories ids, a story's languages, are listed
+// under, the one most of them have, on a tie the English one's, else the
+// first one's, and all of theirs, sorted, each once.
+func categoryOf(stories map[string]*story.Story, ids []string) (string, []string) {
+	n := map[string]int{}
+	var hs []string // the stories' headings, as ids has them
+	best := ""
+	for _, id := range ids {
+		st := stories[id]
+		if st == nil {
+			continue
+		}
+		h := heading(st.Category)
+		n[h]++
+		hs = append(hs, h)
+		if code, _ := langOf(id); best == "" || code == "en" {
+			best = h
+		}
+	}
+	for _, h := range hs {
+		if n[h] > n[best] {
+			best = h
+		}
+	}
+	return best, slices.Sorted(maps.Keys(n))
 }
 
 // entriesLocked is the story list, by each entry's first id. Stories with
@@ -509,15 +691,19 @@ func (s *server) entriesLocked() []entry {
 	return s.byReleaseLocked(out)
 }
 
+// block is a story's entry in the list, with its extra stories', and its
+// release date.
+type block struct {
+	es   []entry
+	date time.Time
+}
+
 // byReleaseLocked is es ordered by release date, oldest first, each
 // story with its extra stories just after it; stories with no date come
 // after those with one, in es's order. An entry's date is its earliest
-// variant's (releasedLocked). s.mu is held.
+// variant's (releasedLocked). Then, if stories have categories, they are
+// grouped under their headings (byCategoryLocked). s.mu is held.
 func (s *server) byReleaseLocked(es []entry) []entry {
-	type block struct {
-		es   []entry
-		date time.Time
-	}
 	var blocks []*block
 	of := map[string]*block{} // by story id, for its extra stories to join
 	var extras []entry
@@ -545,11 +731,34 @@ func (s *server) byReleaseLocked(es []entry) []entry {
 		}
 		return a.date.Compare(b.date)
 	})
+	s.byCategoryLocked(blocks)
 	out := make([]entry, 0, len(es))
 	for _, b := range blocks {
 		out = append(out, b.es...)
 	}
 	return out
+}
+
+// byCategoryLocked groups blocks, each a story and its extra stories in
+// order of release, by their story's heading (categoryOf), each entry's
+// cat set to it: the headings by their first story, otherHeading last,
+// each one's stories in blocks' order. If no story has a category, it
+// leaves them as they are. s.mu is held.
+func (s *server) byCategoryLocked(blocks []*block) {
+	if !slices.ContainsFunc(slices.Collect(maps.Values(s.stories)), func(st *story.Story) bool { return heading(st.Category) != otherHeading }) {
+		return
+	}
+	rank := map[string]int{otherHeading: len(blocks)}
+	for _, b := range blocks {
+		h, _ := categoryOf(s.stories, b.es[0].ids)
+		if _, ok := rank[h]; !ok {
+			rank[h] = len(rank) - 1
+		}
+		for i := range b.es {
+			b.es[i].cat = h
+		}
+	}
+	slices.SortStableFunc(blocks, func(a, b *block) int { return cmp.Compare(rank[a.es[0].cat], rank[b.es[0].cat]) })
 }
 
 // releasedLocked is e's release date: its earliest variant's that has
@@ -573,8 +782,9 @@ func boolInt(b bool) int {
 }
 
 // logReleased logs each entry of the story list whose stories, a
-// story's languages, have release dates that differ: it is listed by
-// the earliest. An extra story, which has its story's dates, isn't
+// story's languages, have release dates that differ, as it is listed by
+// the earliest, or categories that differ, as it is listed under the one
+// most have (categoryOf). An extra story, which has its story's dates, isn't
 // logged again.
 func (s *server) logReleased() {
 	s.mu.Lock()
@@ -586,7 +796,19 @@ func (s *server) logReleased() {
 		if d := releaseDates(s.stories, e.ids); len(d) > 1 {
 			s.log.Printf("story %s: its languages' release dates differ (%s): listed by the earliest", e.ids[0], strings.Join(d, ", "))
 		}
+		if h, all := categoryOf(s.stories, e.ids); len(all) > 1 {
+			s.log.Printf("story %s: its languages' categories differ (%s): listed under %q", e.ids[0], quoteAll(all), h)
+		}
 	}
+}
+
+// quoteAll is ss quoted, a comma between two.
+func quoteAll(ss []string) string {
+	q := make([]string, len(ss))
+	for i, v := range ss {
+		q[i] = strconv.Quote(v)
+	}
+	return strings.Join(q, ", ")
 }
 
 // releaseDates is the release dates of stories ids, as 2006-01-02,
@@ -792,16 +1014,50 @@ func langMenu(ch *chat, n int, e entry) [][]addon.Button {
 
 // listResult is the stories there are, after lead: where c's chat shows
 // buttons, and there are at most 25, a button for each, by its title,
-// that starts it; else storyList. A list with a story in several
+// that starts it; else storyListLocked. A list with a story in several
 // languages is a post of its own, so its flag can open its language menu
 // in place, and the answer is lead alone.
 func (s *server) listResult(c *addon.Context, lead string) addon.Result {
 	s.mu.Lock()
-	es := s.entriesLocked()
 	var ch *chat
-	if len(codesOf(es)) > 0 {
+	if len(codesOf(s.entriesLocked())) > 0 {
 		ch = s.chatLocked(c.Chat)
 	}
+	op, flags := s.listOpLocked(c, ch, "")
+	if flags {
+		op.Chat = c.Chat
+		id := s.queueLoud(op)
+		if id != "" {
+			ch.ListPost, ch.Lists = id, ch.Lists+1
+		}
+		text := s.storyListLocked()
+		s.mu.Unlock()
+		if id == "" {
+			return addon.Text(lead + text)
+		}
+		s.save()
+		if lead = strings.TrimSpace(lead); lead == "" {
+			return addon.Result{}
+		}
+		return addon.Text(lead)
+	}
+	s.mu.Unlock()
+	r := addon.Text(lead + op.Text)
+	if op.Buttons != nil {
+		r.Meta = &addon.ResultMeta{Buttons: op.Buttons, OnPress: pressTool}
+	}
+	return r
+}
+
+// listOpLocked is the list as a post op for c's chat, after lead: with a
+// button for each story, as listResult has them, where the chat shows
+// buttons and they fit (OnPress press), else storyListLocked's text. flags is
+// whether its buttons have a language flag, for list ch.Lists+1: the
+// post's ID then goes in ch's ListPost, and ch.Lists counts it, once it
+// is queued. ch may be nil where no story is in several languages. s.mu
+// is held.
+func (s *server) listOpLocked(c *addon.Context, ch *chat, lead string) (op addon.Op, flags bool) {
+	es := s.entriesLocked()
 	var rows [][]addon.Button
 	if c.Buttons && len(es) > 0 && len(es) <= 25 {
 		n := 0
@@ -809,29 +1065,42 @@ func (s *server) listResult(c *addon.Context, lead string) addon.Result {
 			n = ch.Lists + 1
 		}
 		rows = listRows(ch, n, es)
-		if len(rows) > 5 && !packRows(&rows) {
+		if len(rows) > 5 && !packList(&rows, es) {
 			rows = nil
 		}
 	}
-	if rows != nil && ch != nil {
-		if id := s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: listText, Buttons: rows, OnPress: pressTool}); id != "" {
-			ch.ListPost, ch.Lists = id, ch.Lists+1
-			s.mu.Unlock()
-			s.save()
-			if lead = strings.TrimSpace(lead); lead == "" {
-				return addon.Result{}
-			}
-			return addon.Text(lead)
-		}
-		rows = nil
-	}
-	s.mu.Unlock()
 	if rows == nil {
-		return addon.Text(lead + s.storyList())
+		return addon.Op{Op: "post", Chat: c.Chat, Text: lead + s.storyListLocked()}, false
 	}
-	r := addon.Text(lead + listText)
-	r.Meta = &addon.ResultMeta{Buttons: rows, OnPress: pressTool}
-	return r
+	return addon.Op{Op: "post", Chat: c.Chat, Text: lead + listTextOf(es), Buttons: rows, OnPress: pressTool}, ch != nil && len(codesOf(es)) > 0
+}
+
+// listTextOf is the text of a list post of es's buttons: listText, then,
+// if the stories have categories, a line for each heading, in bold, with
+// the labels of the buttons under it.
+func listTextOf(es []entry) string {
+	var b strings.Builder
+	b.WriteString(listText)
+	for i, e := range es {
+		switch {
+		case e.cat == "":
+			return listText
+		case i == 0 || es[i-1].cat != e.cat:
+			fmt.Fprintf(&b, "\n%s %s", bold(e.cat+":"), e.label)
+		default:
+			fmt.Fprintf(&b, " · %s", e.label)
+		}
+	}
+	return b.String()
+}
+
+// bold is h in bold, or as it is if it has a mark a post reads as
+// markup, which would undo the bold.
+func bold(h string) string {
+	if strings.ContainsAny(h, "*_~`|") {
+		return h
+	}
+	return "**" + h + "**"
 }
 
 // relistLocked sends chat's latest list post its list again, as ch's
@@ -840,11 +1109,41 @@ func (s *server) relistLocked(chat string, ch *chat) {
 	if ch.ListPost == "" {
 		return
 	}
-	rows := listRows(ch, ch.Lists, s.entriesLocked())
-	if len(rows) == 0 || len(rows) > 5 && !packRows(&rows) {
+	es := s.entriesLocked()
+	rows := listRows(ch, ch.Lists, es)
+	if len(rows) == 0 || len(rows) > 5 && !packList(&rows, es) {
 		return
 	}
-	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: ch.ListPost, Text: listText, Buttons: rows})
+	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: ch.ListPost, Text: listTextOf(es), Buttons: rows})
+}
+
+// packList is packRows for the list's rows, one for each entry of es:
+// if the stories have categories, a row holds only entries of one
+// heading, at most per of them and 5 buttons, the fewest per for which
+// they fit in 5 rows, else as packRows has them.
+func packList(rows *[][]addon.Button, es []entry) bool {
+	if len(es) == 0 || es[0].cat == "" {
+		return packRows(rows)
+	}
+	in := *rows
+	for per := 1; per <= 5; per++ {
+		var out [][]addon.Button
+		fits := true
+		for i := 0; i < len(in) && fits; {
+			row := in[i]
+			j := i + 1
+			for ; j < len(in) && j-i < per && es[j].cat == es[i].cat && len(row)+len(in[j]) <= 5; j++ {
+				row = append(slices.Clip(row), in[j]...)
+			}
+			out, i = append(out, row), j
+			fits = len(row) <= 5 && len(out) <= 5
+		}
+		if fits {
+			*rows = out
+			return true
+		}
+	}
+	return packRows(rows)
 }
 
 // packRows puts more than 5 rows into at most 5 rows of at most 5
@@ -870,18 +1169,21 @@ func packRows(rows *[][]addon.Button) bool {
 	return true
 }
 
-// storyList is /story's answer with no story on: a line for each story,
-// a story in several languages with its codes, and how to start one.
-func (s *server) storyList() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+// storyListLocked is /story's answer with no story on: a line for each story,
+// a story in several languages with its codes, under its heading, in
+// bold, if the stories have categories, and how to start one. s.mu is
+// held.
+func (s *server) storyListLocked() string {
 	if len(s.stories) == 0 {
 		return "There are no stories yet: the bot's owner adds them to its stories folder."
 	}
 	es := s.entriesLocked()
 	var b strings.Builder
 	b.WriteString("📚 Stories:")
-	for _, e := range es {
+	for i, e := range es {
+		if e.cat != "" && (i == 0 || es[i-1].cat != e.cat) {
+			fmt.Fprintf(&b, "\n\n%s", bold(e.cat))
+		}
 		fmt.Fprintf(&b, "\n%s", listName(e))
 		if e.codes != nil {
 			fmt.Fprintf(&b, " (%s)", strings.Join(slices.Sorted(slices.Values(e.codes)), ", "))
@@ -909,10 +1211,11 @@ func (s *server) tools() []addon.Tool {
 	bot := []string{"bot"}
 	args := json.RawMessage(`{"type":"object","properties":{"args":{"type":"string"}}}`)
 	return []addon.Tool{
-		{Name: storyTool, Description: "/story: list the stories, or start, resume, stop or restart one.", Schema: args, Visibility: bot, Call: s.storyCommand},
+		{Name: storyTool, Description: "/story: list the stories, or start, resume, stop or restart one, or show its map.", Schema: args, Visibility: bot, Call: s.storyCommand},
 		{Name: pickTool, Description: "/pick N: choose what happens next.", Schema: args, Visibility: bot, Call: s.pickCommand},
 		{Name: pressTool, Description: "A press of a choice's buttons.", Schema: json.RawMessage(`{"type":"object","properties":{"press":{"type":"string"}},"required":["press"]}`), Visibility: bot, Call: s.press},
 		{Name: replyTool, Description: "A typed answer to the story: the model decides which choice it picks.", Schema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}}}`), Visibility: bot, Call: s.reply},
+		{Name: dmTool, Description: "A report of a post to a DM: whether it went.", Schema: json.RawMessage(`{"type":"object","properties":{"op":{"type":"string"},"chat":{"type":"string"},"sent":{"type":"boolean"},"reason":{"type":"string"}},"required":["op","sent"]}`), Visibility: bot, Call: s.dmReport},
 	}
 }
 
@@ -983,13 +1286,14 @@ func checkFiles(args []string, out io.Writer) int {
 	}
 	code := 0
 	for _, path := range paths {
-		if st, err := os.Stat(path); err == nil && st.IsDir() {
-			code = max(code, checkVariants(path, folderVariants(path), each, out))
+		if st, err := os.Stat(path); err == nil && (st.IsDir() || isPackage(path)) {
+			vs, notes := packageVariants(path)
+			code = max(code, checkVariants(path, vs, notes, each, out))
 			continue
 		}
 		if strings.EqualFold(filepath.Ext(path), ".json") || isAddOn(path) {
 			if v, ok := variantOfFile(path); ok {
-				code = max(code, checkVariants(path, []variant{v}, each, out))
+				code = max(code, checkVariants(path, []variant{v}, nil, each, out))
 				continue
 			}
 			if lower := strings.ToLower(filepath.Base(path)); strings.HasPrefix(lower, "strings_") && strings.HasSuffix(lower, ".json") {
@@ -1007,6 +1311,16 @@ func checkFiles(args []string, out io.Writer) int {
 			path = base
 		}
 		id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+		if dir := filepath.Dir(path); !isStoriesFolder(dir) {
+			if _, lang := langOf(id); !lang { // a game folder's file in no language may be an older copy
+				_, notes := scanFolder(dir)
+				for _, n := range notes {
+					if strings.HasPrefix(n, filepath.Join(dir, filepath.Base(path))+": an older copy") {
+						fmt.Fprintln(out, n)
+					}
+				}
+			}
+		}
 		st, err := readStory(path, id)
 		code = max(code, report(path, st, err, each, out))
 	}

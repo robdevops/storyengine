@@ -12,19 +12,28 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
 /resume, /continue   carry on with the story you're in
 /story relay         start a story by its id (or carry on with it)
 /story "name" [language]  start a story by its title, in a language it has
+/story start "name" [language]  the same as /story "name"
 /story rewind        go back to the last checkpoint, such as the start of a day
 /story rewind Day 2  go back to a checkpoint reached, by its label
-/story restart       start this story again
+                     (both open once you've reached an ending of the story)
+/story restart       start this story again, at any time
 /story fast          fast mode, once you've reached an ending (/story normal ends it)
+/story map           show the story's map, once it opens (stories whose app has one)
 /story stop          stop the story (or /story cancel)
 /pick 2              choose option 2
 ```
+
+In a group, only `/story` (or `/story list`) and starting a story work:
+the bot reacts 📩 (👌 on Telegram) and the list or the story comes to you
+in a DM; other story commands get no answer there.
 
 - **Starting:** on Telegram, Discord and Slack, `/story` shows the
   stories as buttons; tap one to start it. `/story "The Relay Station"`
   or `/story relay` answers
   "Starting 📖 Title"; `/story` with a story on picks it up again,
-  "Resuming 📖 Title".
+  "Resuming 📖 Title". Sent in a group, it goes on in your DM with the
+  bot; on Telegram, if you've never started the bot, the group gets a
+  link instead that opens it, and its Start button runs `/story`.
 - **Languages:** a story in several languages is one button, with the
   flag of the language it starts in beside it, 🇬🇧 for English unless
   you've picked another. Tap the flag for a menu of the languages, each
@@ -54,10 +63,10 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
   and picks the choice you meant. Your own message stands for what you
   said: the bot doesn't repeat the choice. If it isn't one of them, the
   bot points you to the question above.
-- **Typing:** before each message, the bot shows "typing…" for its
-  pause, as if someone were writing it. After a long message, the next
-  waits until you've had time to read it, and "typing…" shows only at
-  the end of that wait.
+- **Typing:** after each message, the next waits until you've had time
+  to read it, at the pace of the game's own app where it can be read
+  from its files, and the bot shows "typing…" meanwhile, as if someone
+  were writing the reply.
 - **Delays:** whenever the story waits 30 seconds or more, it posts the
   story's busy line, such as "[Bob is busy]", or "[user is away]"; a
   shorter wait is silent. Messages typed then get no answer: the other
@@ -73,10 +82,20 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
   and ⏪ to rewind to each checkpoint this playthrough reached, such as
   the start of Day 2 and of Day 3: buttons, or `/story restart` and
   `/story rewind <label>` on Signal. Only the latest ending's buttons
-  work.
+  work. As in the apps, rewinding opens once you've reached an ending
+  of the story, a death or the finish, and then stays open, in this
+  chat, for every later playthrough. An ending of any of a game's
+  stories counts for all of them, its other languages and its extra
+  stories, as these locks do for past choices and fast mode; before, `/story rewind` says
+  "Rewind opens once the story reaches an ending." and the story
+  carries on. `/story restart` works at any time.
 - **Order:** the list is in order of release, oldest first, where a
   story's `StorySettings` gives its date, `released: 2019-03-07`
   ([docs/FORMAT.md](docs/FORMAT.md)); stories with no date come after.
+  Where stories name a heading, `category: Garden tales`, the list is
+  grouped under them, each in order of release, the headings by their
+  oldest story, and stories with none under "Other", last; with no
+  category anywhere, there are no headings.
 - **Extra stories:** a story can name other stories that start at one
   of its passages, like a bonus episode: each is listed as a story of
   its own, just after it, started afresh, with its own endings found.
@@ -84,7 +103,11 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
   starts one.
 - **Reminders:** a question left unanswered gets a reminder an hour
   later, and another a day later, such as "[Bob is waiting for you.]",
-  which notifies.
+  which notifies. A story may also remind you to play again after an
+  ending, as its app did (`StoryAfterEnd`), never at night (22:00 to
+  08:00, the bot's time). A reminder of either kind that would come
+  after the bot may post (a day from your last use) is dropped, never
+  moved. Playing again or `/story stop` ends them.
 - **Fast mode:** once you've reached an ending of a story, `/story fast`
   or the ending's ⏩ button plays it fast: a line every 1.5 seconds, each
   delay 3 seconds. `/story normal` or ▶️ goes back.
@@ -94,16 +117,52 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
   question and take it instead. The story first posts "⏪ Back to here: ✓
   <your choice>" as a reply to that question, so tapping the quote jumps
   back to it in the chat.
+- **Maps:** a story whose app has a map screen gets the map in the
+  chat, drawn as the app shows it. When the map opens, the line
+  "[command unlocked: /story map]" comes, and the map with it; after
+  that, the map is posted, a picture alone, each time the playthrough
+  reaches a place it hasn't been shown at. A restart, a rewind or a
+  past choice starts it afresh, as it does speakers' pictures: the
+  map comes again at each place, and the line again only where the
+  map opens, not after a rewind to where it was already open.
+  `/story map` shows it at any time once it is open; before, it says
+  "The map isn't available yet.", and in a story with none, "This story
+  has no map."
 - **Buttons:** a press that can't be done, such as of a choice that has
   passed, says why for a moment, to whoever pressed it; one that works
   says nothing. Buttons keep working after signalbot restarts.
 - **Long waits:** the bot can post in a chat only within a day of someone
   using the story there: a command, a press or a typed answer. When a
   wait runs past that, the story says so and pauses, and `/story` carries on from where it was.
+- **Corrections:** a fix file beside a game package corrects its text in
+  one language, a line, a button or a string at a time, and
+  `storyengine check -v` counts what it applied
+  ([details](docs/FORMAT.md#fix-files-corrections-to-a-packages-text)).
+  It holds your own text, and stays out of this repo, as packages do.
+  With `STORY_TRANSLATIONS` set to an address to fetch translation and
+  corrections files from, the engine downloads the ones listed there
+  for the packages you have, keeps them beside each package and works
+  offline from then on; a fix file of your own wins
+  ([details](docs/FORMAT.md#downloaded-fix-files)).
 
-Stories are plain text files in [Twee](docs/FORMAT.md), the format of
-Twine 1 and Tweego, with delays and choices added, or folders in a
-waypoints/categories JSON format. A short sample,
+## Supported formats
+
+| Format | Status | Details |
+|---|---|---|
+| [Twee](docs/FORMAT.md), the text format of Twine 1 and Tweego, with delays, choices and the rest added | Supported | [The story format](docs/FORMAT.md) |
+| Android game packages (`.apk`, `.xapk`, `.apks`, `.apkm`, or a zip of split APKs) that keep their story in `assets/` in one of the formats below | Supported, read as they are | [Game packages](docs/FORMAT.md#game-packages) |
+| Twee story files in a package, `StoryData_XX.txt` for each language | Supported | [Game packages](docs/FORMAT.md#game-packages) |
+| Waypoints/categories JSON, with the app's `engine.js` | Supported, also in the [web player](web/README.md) | [Waypoints/categories JSON](docs/FORMAT.md#stories-in-the-waypointscategories-json-format) |
+| The `.nge` node-graph XML format | Supported | [The `.nge` format](docs/FORMAT.md#stories-in-the-nge-node-graph-xml-format) |
+| Unity builds made with [Fungus](https://github.com/snozbot/fungus) (Mono builds, whose code is .NET IL) | Supported, read from the build | [Unity builds with Fungus](docs/FORMAT.md#stories-in-unity-builds-with-fungus) |
+| [ink](https://www.inklestudios.com/ink/), compiled `.ink.json` | Pending | |
+
+Being looked at, not started: games built with XNA (`.xnb` content),
+parser games, and Unity games that keep their story in a node graph of
+their own.
+
+A story in any format plays the same way: as if written in Twee, so
+endings, rewinds, checkpoints and add-ons work alike. A short sample,
 [`stories/relay.twee`](stories/relay.twee), comes with it.
 
 ## Quick start
@@ -146,26 +205,45 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
        "continue": {"tool": "story", "direct": true},
        "pick": {"tool": "pick", "direct": true}
      },
-     "addon": {"chats": [], "dms": true, "post": true, "watch": true, "watch_max": "48h",
+     "addon": {"chats": ["<group ID>"], "dms": true, "post": true, "react": true,
+               "watch": true, "watch_max": "48h", "dm_from_groups": true,
                "model": {"per_hour": 60, "max_tokens": 300},
                "rate": {"per_minute": 40, "burst": 10}}
    }
    ```
 
-   Stories are played in a DM with the bot: `dms` lets it play there, and
-   elsewhere `/story` gets "isn't available in this chat". Group IDs (or
-   `all`) in `chats` would let a group play too, but anyone there could
-   choose. `watch` lets typed answers reach the story: while a story is
-   on, the DM's messages go to it instead of the model. `model` lets the
-   bot's model read answers that aren't a choice's number or words;
-   without it, those get a pointer to the question. `rate` is how many
-   posts a minute signalbot lets it make in a chat, and how many at
-   once: a post over it is dropped, so the engine keeps its own count
-   and waits for room instead of posting into the limit. Its count is
-   `STORY_RATE` and `STORY_BURST`, 40 and 10 by default, as signalbot's
-   are; keep them no higher than `rate` here. The line is kept for older
-   signalbot builds, whose default of 20 a minute is under the engine's:
-   with one of those, either keep the line or set `STORY_RATE=20`.
+   Stories are played in a DM with the bot: `dms` lets it play there.
+   Groups and channels listed by ID in `chats` can start stories, which
+   always play in the sender's DM: a Signal or Telegram group's ID as the
+   app shows it, a Discord channel's as `discord:<channel ID>`, a Slack
+   channel's as `slack:<channel ID>`; a thread counts as its channel (a
+   Slack thread always, a Discord thread once Discord has told the bot
+   whose thread it is, as it does for threads open at startup and new
+   ones). `dm_from_groups` gives the engine that DM, as a DM pass for this
+   add-on alone to people `<NETWORK>_DM_USERS` doesn't let DM the bot, so
+   that setting needn't change; `react` lets it put 📩 on the command. A
+   pass ends when the person leaves the group or channel (on Telegram,
+   only where the bot is an admin of the group; on Slack, the channel; on
+   Discord, the server, and only with Server Members Intent on; an
+   archived Discord thread from before startup keeps its passes), else
+   24 hours after their last use of the story. `"all"` gives no passes,
+   so there only people allowed to DM the bot get the DM; the
+   others are told to ask the bot's admin. Elsewhere `/story` gets "isn't
+   available in this chat". This needs a signalbot build that offers
+   `dmFromGroups` (branch `claude/addon-dm-from-group`; Discord and Slack
+   channels in `chats` from its d302aa5, pinned here at 5b6edf2); with
+   an older one, a group's `/story` is told to send `/story` in a DM. `watch` lets typed answers reach the
+   story: while a story is on, the DM's messages go to it instead of the
+   model. `model` lets the bot's model read answers that aren't a
+   choice's number or words; without it, those get a pointer to the
+   question. `rate` is how many posts a minute signalbot lets it make in
+   a chat, and how many at once: a post over it is dropped, so the engine
+   keeps its own count and waits for room instead of posting into the
+   limit. Its count is `STORY_RATE` and `STORY_BURST`, 40 and 10 by
+   default, as signalbot's are; keep them no higher than `rate` here. The
+   line is kept for older signalbot builds, whose default of 20 a minute
+   is under the engine's: with one of those, either keep the line or set
+   `STORY_RATE=20`.
 
 4. **Restart signalbot** and send `/story`.
 
@@ -184,27 +262,66 @@ they have none. Each file's add-on goes beside it, `Story_en.add.twee`.
 The folder's name is the stories' id, so use letters, digits, `-` and
 `_`.
 
-For a game whose Android package keeps its story as Twee, one
-`assets/StoryData_XX.txt` for each language `XX`: copy those files
-unchanged into a folder of their own, and the game's add-ons beside them,
-each named after its file, `StoryData_XX.add.twee`. Under systemd, with
-the package unzipped in `pkg` and the add-ons in `addons`:
+For a game whose Android package keeps its story in `assets/`, as
+`StoryData_XX.txt` for each language `XX`, as waypoints files, or as
+`.nge` files in folders of `assets/` (docs/FORMAT.md, Stories in
+the `.nge` node-graph XML format), put
+the package itself in the stories folder: a zip of split APKs, an
+`.apk`, `.xapk`, `.apks` or `.apkm`. Its id is made from the app's own
+package id, so the file's name doesn't matter: `org.example.alice.google`
+is `/story alice_en`, `alice_de` (docs/FORMAT.md, A package in the
+stories folder itself, has the rule); `storyengine check
+stories/game.zip` and the log show it. Its add-ons go beside it, named
+after that id, `alice_en.add.twee`, or after the package file,
+`game_en.add.twee` for `game.zip`. Of two packages of one app, only
+the first by file name is read: remove the old one when you add a new
+one.
+
+Or put the package, or the package unpacked, in a folder of its own,
+with the game's add-ons: the folder's name is then its id, as for any
+game folder. Each add-on is named after its story file,
+`StoryData_XX.add.twee`, or after its id, `mygame_XX.add.twee`. Under
+systemd, with the package in `game.zip` and the add-ons in `addons`:
 
 ```
 D=/var/lib/private/signalbot/addons/story/stories/mygame
-sudo install -D -m 644 -t $D pkg/assets/StoryData_*.txt
-for f in addons/*.add.twee; do sudo install -m 644 "$f" "$D/StoryData_${f##*_}"; done
+sudo install -D -m 644 -t $D game.zip addons/*.add.twee
 sudo chown -R --reference=/var/lib/private/signalbot /var/lib/private/signalbot/addons
 ```
 
-(The loop renames an add-on like `addons/mygame_en.add.twee` to
-`StoryData_en.add.twee`; rename them by hand if yours are named
-otherwise.) A `StoryData.txt` with no language, where a package has one,
-is a story of its own, `/story mygame`, listed apart: copy it only if you
-want it. Copy only the story files and add-ons: a `.txt` file with no
-`::` passage line in it, like notes or a licence, is ignored, but any
-other `.txt` there is read as a story. Then `storyengine check
-stories/mygame` checks each language.
+The stories are those of the files in its `assets/`, as if copied into
+the folder (docs/FORMAT.md, Game packages). Much of what an add-on says, its
+busy and waiting lines, speakers, checkpoints, endings and joined
+choices, is derived from the package itself (its title in title case,
+speakers' names from the story's text where the code has none; for an
+app that shows a picture beside each line, the speakers' marks, their
+pictures and calls, docs/FORMAT.md, Speakers' pictures), and
+an add-on's passages
+replace those; `storyengine check -v stories/mygame` says which, and
+which add-on passages say the same and can go. A release date never is. A `StoryData.txt` with no
+language, where a package has one, is a story of its own, `/story
+mygame`, listed apart, unless it is an older copy of one language's
+file, 90% or more of its passages the same: then it is not listed,
+nor its add-on, `storyengine check` says so, and its saves move to
+that language's story. To leave out another, copy the story files you want
+from `assets/` into the folder in place of the package: a `.txt` file
+with no `::` passage line in it, like notes or a licence, is ignored,
+but any other `.txt` there is read as a story. Then `storyengine check
+stories/mygame` checks each language, from the package or the files.
+
+**A Unity game.** A computer game made in Unity with Fungus is read
+from its build: put its data folder, `NAME_Data` with `Managed/` in it,
+or the zip of the build, in a folder of its own, `/story mygame_en`, or
+drop the zip into the stories folder, where its id is its product
+name's (docs/FORMAT.md, Stories in Unity builds with Fungus). Its
+pictures are read from its textures, crunched or not.
+
+**Moving a game's package out of its folder.** A game folder's stories
+take the folder's name as their id; the same package in the stories
+folder itself takes its app's. To keep their saves, add `formerly:
+mygame_en` to the `StorySettings` of each language's add-on, with that
+language's old id (docs/FORMAT.md): the engine moves them, and its
+extra stories', when it starts.
 
 **Moving a game into a folder.** If a game's `StoryData_XX.txt` files
 are in the stories folder itself, move them with their add-ons into a
@@ -228,7 +345,7 @@ folder, for example `stories/garden/`. Each language is a story,
 `/story garden_en`, all listed as one, titled with the folder's name.
 The strings file gives it its busy and waiting lines and its
 checkpoints, where it has them. Its add-on, for example
-`garden_en.add.twee`, goes in the folder, and can give it a title,
+`garden_en.add.twee` (or any name ending `_en.add.twee`), goes in the folder, and can give it a title,
 endings, checkpoints and the speakers' names, in place of the strings
 file's. Under systemd:
 

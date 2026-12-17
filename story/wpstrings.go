@@ -15,11 +15,12 @@ import (
 // become special passages of the converted story, which an add-on's
 // passage of the same name replaces. See docs/FORMAT.md.
 
-// The ids the engine takes from a strings file.
+// The ids the engine takes from a strings file: those of StoryBusy,
+// StoryBusyLong and StoryWaiting, the speaker's name key the middle.
 var (
-	busyKey     = regexp.MustCompile(`^story_.+_is_busy$`)
-	busyLongKey = regexp.MustCompile(`^story_.+_is_busy_long$`)
-	waitingKey  = regexp.MustCompile(`^story_.+_is_waiting_for_you$`)
+	BusyKey     = regexp.MustCompile(`^story_(.+)_is_busy$`)
+	BusyLongKey = regexp.MustCompile(`^story_(.+)_is_busy_long$`)
+	WaitingKey  = regexp.MustCompile(`^story_(.+)_is_waiting_for_you$`)
 )
 
 // rewindKey is the id of the label of rewind option i, from 1.
@@ -63,9 +64,35 @@ type fromStrings struct {
 // waypoints wps.
 func (c *conv) plan(strs map[string]string, wps map[string][]wpEntry, order []string) {
 	f := &c.strs
-	f.busy = c.singleKey(strs, busyKey, "StoryBusy", "story_*_is_busy")
-	f.busyLong = c.singleKey(strs, busyLongKey, "StoryBusyLong", "story_*_is_busy_long")
-	f.waiting = c.singleKey(strs, waitingKey, "StoryWaiting", "story_*_is_waiting_for_you")
+	f.busy = c.singleKey(strs, BusyKey, "StoryBusy", "story_*_is_busy")
+	f.busyLong = c.singleKey(strs, BusyLongKey, "StoryBusyLong", "story_*_is_busy_long")
+	f.waiting = c.singleKey(strs, WaitingKey, "StoryWaiting", "story_*_is_waiting_for_you")
+	// The app's own lookup first: an array of waypoint names, each the
+	// id of a label in strs, labels them.
+	var keyed [][]string
+	for _, w := range order {
+		for _, e := range wps[w] {
+			if e.Type != "void" {
+				continue
+			}
+			for _, st := range splitJS(e.js()) {
+				arr, ok := waypointArray(st, wps)
+				if ok && !slices.ContainsFunc(arr, func(w string) bool { return linkText(strs[w]) == "" }) &&
+					!slices.ContainsFunc(keyed, func(m []string) bool { return slices.Equal(m, arr) }) {
+					keyed = append(keyed, arr)
+				}
+			}
+		}
+	}
+	if len(keyed) == 1 {
+		var labels []string
+		for _, w := range keyed[0] {
+			labels = append(labels, linkText(strs[w]))
+		}
+		f.checkpoints(labels, keyed[0])
+		f.notes = append(f.notes, "strings: the checkpoints' labels are those with their waypoints' names as ids")
+		return
+	}
 	var labels []string
 	for i := 1; ; i++ {
 		v, ok := strs[rewindKey(i)]
@@ -105,20 +132,7 @@ func (c *conv) plan(strs map[string]string, wps map[string][]wpEntry, order []st
 	}
 	switch len(match) {
 	case 1:
-		// A waypoint is one checkpoint however often it is listed: the
-		// labels after its first are left out. Start's label replaces
-		// "Start of Story".
-		var seen []string
-		for i, w := range match[0] {
-			switch {
-			case slices.Contains(seen, w):
-				f.notes = append(f.notes, fmt.Sprintf("strings: label %d left out, as its waypoint is already a checkpoint", i+1))
-			default:
-				seen = append(seen, w)
-				f.keep = append(f.keep, i)
-			}
-		}
-		f.labels, f.waypoints = labels, match[0]
+		f.checkpoints(labels, match[0])
 	case 0:
 		why := fmt.Sprintf("strings: no StoryCheckpoints, as no array of %d waypoint names, one for each dialog_rewind_option, is assigned", n)
 		if other > 0 {
@@ -128,6 +142,23 @@ func (c *conv) plan(strs map[string]string, wps map[string][]wpEntry, order []st
 	default:
 		f.notes = append(f.notes, fmt.Sprintf("strings: no StoryCheckpoints, as %d arrays of %d waypoint names, one for each dialog_rewind_option, are assigned", len(match), n))
 	}
+}
+
+// checkpoints makes the checkpoints waypoints, labelled labels. A
+// waypoint is one checkpoint however often it is listed: the labels
+// after its first are left out. Start's label replaces "Start of Story".
+func (f *fromStrings) checkpoints(labels, waypoints []string) {
+	var seen []string
+	for i, w := range waypoints {
+		switch {
+		case slices.Contains(seen, w):
+			f.notes = append(f.notes, fmt.Sprintf("strings: label %d left out, as its waypoint is already a checkpoint", i+1))
+		default:
+			seen = append(seen, w)
+			f.keep = append(f.keep, i)
+		}
+	}
+	f.labels, f.waypoints = labels, waypoints
 }
 
 // singleKey is the body of special passage name made from the value of
@@ -225,7 +256,7 @@ func (c *conv) writeStrings(adds [][]byte) []string {
 	f := c.strs
 	var notes []string
 	replaced := func(name string) bool {
-		return slices.ContainsFunc(adds, func(b []byte) bool { return addOnPassage(b, name) != nil })
+		return slices.ContainsFunc(adds, func(b []byte) bool { return AddOnPassage(b, name) != nil })
 	}
 	made := func(name, what string) {
 		n := "strings: made " + name + what

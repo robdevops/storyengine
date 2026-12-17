@@ -1,0 +1,339 @@
+package main
+
+import (
+	"encoding/base64"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/robdevops/signalbot/addon"
+	"github.com/robdevops/storyengine/story"
+)
+
+// A story whose app has a map screen (mapscreen.go) posts the map in
+// the chat: a line saying /story map is open, as the map opens, and the
+// map, as a picture alone, each time the playthrough comes to a place
+// it hasn't been shown at.
+
+// mapState is what a playthrough's map has posted: cleared by a start,
+// a rewind or a past choice changed, as speakers' pictures are, so the
+// map is posted again on coming to each place after one.
+type mapState struct {
+	Story string   `json:"story"`
+	Open  bool     `json:"open,omitempty"` // the line saying /story map is open has been posted
+	Seen  []string `json:"seen,omitempty"` // the places, "var=value", posted: sorted, at most maxSeen
+}
+
+// maxSeen caps a map's places kept as posted.
+const maxSeen = 256
+
+// mapper is a story's map, as the server uses it: story.Story's Map.
+type mapper interface {
+	// look is whether the map is available to a playthrough that has
+	// visited passages and set variables so, and the places it shows.
+	look(vars story.Vars, visits story.Visits) (bool, []string)
+	// key is what the picture on vars depends on, besides the story.
+	key(vars story.Vars) string
+	// render is the picture on vars, and its MIME type.
+	render(vars story.Vars) ([]byte, string, error)
+}
+
+// mapOf is st's map, nil if it has none.
+func mapOf(st *story.Story) mapper {
+	if st == nil {
+		return nil
+	}
+	m, _ := st.Map.(mapper)
+	return m
+}
+
+// unlockText is the line posted as a story's map opens: fixed, the
+// engine's own, in square brackets, so it shows in italics.
+const unlockText = "[command unlocked: /story map]"
+
+// A map's lines, as a play keeps them: each a line with a picture whose
+// name no file has. The unlock line is a countdown's tick: a second
+// after the line before, with no "typing…". The map line's picture is
+// mapPicture and its places, each after a NUL; it has no text.
+const (
+	unlockPicture = "\x00unlock"
+	mapPicture    = "\x00map"
+	unlockLine    = tickMark + pictureMark + unlockPicture + pictureMark + unlockText
+)
+
+// mapLine is the line that posts the map showing places.
+func mapLine(places []string) string {
+	return pictureMark + mapPicture + "\x00" + strings.Join(places, "\x00") + pictureMark
+}
+
+// mapLineOf reads a line's picture, as lineParts gives it: whether it is
+// one of a map's lines, whether that is the map, and the places it
+// shows.
+func mapLineOf(pic string) (ok, isMap bool, places []string) {
+	switch {
+	case pic == unlockPicture:
+		return true, false, nil
+	case pic == mapPicture:
+		return true, true, nil
+	case strings.HasPrefix(pic, mapPicture+"\x00"):
+		return true, true, strings.Split(pic[len(mapPicture)+1:], "\x00")
+	}
+	return false, false, nil
+}
+
+// mapOfChat is ch's map state if it is story id's; nil if none.
+func (ch *chat) mapOfChat(id string) *mapState {
+	if ch != nil && ch.Map != nil && ch.Map.Story == id {
+		return ch.Map
+	}
+	return nil
+}
+
+// mapFromLocked is the map state a playthrough starts with, before it
+// enters passage name as p is now: nothing posted, so each place's map
+// is posted again, as speakers' pictures are; but the unlock line counts
+// as posted if the map was already open there, so it comes again only
+// on reaching the point where the map opens. Entering the story's start
+// is that point for a map open from the start. Nil if there is nothing
+// to note. s.mu is held.
+func (s *server) mapFromLocked(st *story.Story, p *play, name string) *mapState {
+	mp := mapOf(st)
+	if mp == nil || name == st.Start {
+		return nil
+	}
+	if avail, _ := mp.look(p.Vars, p.Visits); !avail {
+		return nil
+	}
+	return &mapState{Story: p.Story, Open: true}
+}
+
+// mapLinesLocked is p's lines, as enterLocked has just made them, with
+// its story's map's lines added: the unlock line, if the map is now
+// available and m hasn't posted it, and the map, if it shows a place m
+// hasn't posted and m still has room to keep one. They go just before
+// the passage's question, the last line, if it has choices and that
+// line no picture; else after its lines. m is the chat's state, read
+// only; nil reads as empty. The map's picture starts rendering now.
+// s.mu is held.
+func (s *server) mapLinesLocked(st *story.Story, p *play, m *mapState) []string {
+	mp := mapOf(st)
+	if mp == nil {
+		return p.Lines
+	}
+	avail, places := mp.look(p.Vars, p.Visits)
+	if !avail {
+		return p.Lines
+	}
+	var add []string
+	if m == nil || !m.Open {
+		add = append(add, unlockLine)
+	}
+	var seen []string
+	if m != nil {
+		seen = m.Seen
+	}
+	// Once maxSeen places are kept, no new one can be: the map is posted
+	// no more, rather than after every passage.
+	if len(seen) < maxSeen && slices.ContainsFunc(places, func(x string) bool { _, ok := slices.BinarySearch(seen, x); return !ok }) {
+		add = append(add, mapLine(places))
+		s.renderLocked(p.Story, mp, p.Vars)
+	}
+	if len(add) == 0 {
+		return p.Lines
+	}
+	at := len(p.Lines)
+	if at > 0 && len(p.Choices) > 0 {
+		if _, _, pic := lineParts(p.Lines[at-1]); pic == "" {
+			at--
+		}
+	}
+	return slices.Concat(p.Lines[:at:at], add, p.Lines[at:])
+}
+
+// mapPostedLocked notes in ch that a line of p's story's map was
+// posted: the unlock line, or the map showing places. s.mu is held.
+func (ch *chat) mapPostedLocked(id string, isMap bool, places []string) {
+	m := ch.mapOfChat(id)
+	if m == nil {
+		m = &mapState{Story: id}
+		ch.Map = m
+	}
+	if !isMap {
+		m.Open = true
+		return
+	}
+	for _, x := range places {
+		if i, ok := slices.BinarySearch(m.Seen, x); !ok && len(m.Seen) < maxSeen {
+			m.Seen = slices.Insert(m.Seen, i, x)
+		}
+	}
+}
+
+// The wait for a map's picture as the tick reaches its line: it looks
+// again each mapRetry, up to mapPatience, then goes on without it.
+const (
+	mapRetry    = time.Second
+	mapPatience = 15 * time.Second
+)
+
+// mapLineLocked is the tick's for p's next line, if it is one of its
+// map's lines, with text and pic as lineParts reads it: it posts it, or
+// drops it if its picture can't be had, and reports it was one; or, if
+// the map's picture isn't ready, reports to wait for it. s.mu is held.
+func (s *server) mapLineLocked(chat string, ch *chat, p *play, text, pic string, now time.Time) (was, wait bool) {
+	ok, isMap, places := mapLineOf(pic)
+	if !ok {
+		return false, false
+	}
+	if !isMap {
+		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: styled(text)})
+		ch.mapPostedLocked(p.Story, false, nil)
+		return true, false
+	}
+	mp := mapOf(s.stories[p.Story])
+	if mp == nil {
+		return true, false
+	}
+	key := p.Story + "\x00" + mp.key(p.Vars)
+	e, done := s.mapImages.get(key)
+	if !done {
+		w, waiting := s.mapWaits[chat]
+		if !waiting || w.run != p.Run || w.key != key { // another play's, or another map's, left
+			w = mapWait{run: p.Run, key: key, since: now}
+			s.mapWaits[chat] = w
+		}
+		if now.Sub(w.since) < mapPatience {
+			s.renderLocked(p.Story, mp, p.Vars) // after a restart, none is under way
+			return false, true
+		}
+		delete(s.mapWaits, chat)
+		s.log.Printf("story %s: its map took too long to draw: posted without it", p.Story)
+		return true, false
+	}
+	delete(s.mapWaits, chat)
+	if e.Data == "" {
+		s.log.Printf("story %s: its map can't be drawn: posted without it", p.Story)
+		return true, false
+	}
+	s.postLocked(p, addon.Op{Op: "post", Chat: chat, Images: []addon.Image{e}})
+	ch.mapPostedLocked(p.Story, true, places)
+	return true, false
+}
+
+// mapWait is a chat's tick waiting for its play's map: the play's run,
+// the map's key, and since when.
+type mapWait struct {
+	run   int
+	key   string
+	since time.Time
+}
+
+// renderLocked starts drawing story id's map mp on vars, unless it is
+// drawn or being drawn. s.mu is held.
+func (s *server) renderLocked(id string, mp mapper, vars story.Vars) {
+	key := id + "\x00" + mp.key(vars)
+	if _, done := s.mapImages.get(key); done || s.mapDrawing[key] {
+		return
+	}
+	s.mapDrawing[key] = true
+	vars = maps.Clone(vars)
+	s.mapRenders.Add(1)
+	go func() {
+		defer s.mapRenders.Done()
+		img := s.draw(id, mp, vars)
+		s.mu.Lock()
+		delete(s.mapDrawing, key)
+		s.mapImages.put(key, img)
+		s.mu.Unlock()
+	}()
+}
+
+// draw is story id's map mp on vars, as a post's picture, drawn one at a
+// time; its Data is "" if it can't be drawn, and the log says why.
+func (s *server) draw(id string, mp mapper, vars story.Vars) addon.Image {
+	s.mapTurn <- struct{}{}
+	b, mime, err := mp.render(vars)
+	<-s.mapTurn
+	switch {
+	case err != nil: // not err's text: it may name the app's files
+		s.log.Printf("story %s: its map can't be drawn", id)
+		return addon.Image{}
+	case len(b) > maxPicture:
+		s.log.Printf("story %s: its map is over %d MB", id, maxPicture>>20)
+		return addon.Image{}
+	}
+	name := "map.png"
+	if mime == "image/jpeg" {
+		name = "map.jpg"
+	}
+	return addon.Image{Data: base64.StdEncoding.EncodeToString(b), MimeType: mime, Name: name}
+}
+
+// mapCache is the latest maps drawn, by story and key: at most
+// mapCached, the least recently used dropped first.
+type mapCache struct {
+	keys []string
+	imgs map[string]addon.Image
+}
+
+// mapCached is the most maps kept drawn.
+const mapCached = 6
+
+func (c *mapCache) get(key string) (addon.Image, bool) {
+	img, ok := c.imgs[key]
+	if ok { // the latest used, last
+		c.keys = append(slices.DeleteFunc(c.keys, func(k string) bool { return k == key }), key)
+	}
+	return img, ok
+}
+
+func (c *mapCache) put(key string, img addon.Image) {
+	if c.imgs == nil {
+		c.imgs = map[string]addon.Image{}
+	}
+	c.keys = append(slices.DeleteFunc(c.keys, func(k string) bool { return k == key }), key)
+	c.imgs[key] = img
+	for len(c.keys) > mapCached {
+		delete(c.imgs, c.keys[0])
+		c.keys = c.keys[1:]
+	}
+}
+
+// mapCommand is /story map in c's chat, ch: the map of the story on, as
+// it is, if it is available. It changes nothing in the play. s.mu is
+// held, and let go.
+func (s *server) mapCommand(c *addon.Context, ch *chat) addon.Result {
+	p := ch.Play
+	var why string
+	var mp mapper
+	switch {
+	case p == nil:
+		why = "No story is on. /story lists them."
+	default:
+		if mp = mapOf(s.stories[p.Story]); mp == nil {
+			why = "This story has no map."
+		} else if avail, _ := mp.look(p.Vars, p.Visits); !avail {
+			why = "The map isn't available yet."
+		}
+	}
+	watch := s.watchLocked(c.Chat)
+	if why != "" {
+		s.mu.Unlock()
+		return s.renew(watch, addon.Text(why))
+	}
+	id, vars := p.Story, maps.Clone(p.Vars)
+	key := id + "\x00" + mp.key(vars)
+	img, _ := s.mapImages.get(key)
+	s.mu.Unlock()
+	if img.Data == "" { // not drawn, or not drawn last time: drawn now
+		img = s.draw(id, mp, vars)
+		s.mu.Lock()
+		s.mapImages.put(key, img)
+		s.mu.Unlock()
+	}
+	if img.Data == "" {
+		return s.renew(watch, addon.Text("The map can't be drawn right now."))
+	}
+	return s.renew(watch, addon.Result{Content: []addon.Content{{Type: "image", Data: img.Data, MimeType: img.MimeType}}})
+}

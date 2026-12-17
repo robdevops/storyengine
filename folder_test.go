@@ -114,6 +114,15 @@ func TestFolderStory(t *testing.T) {
 	if p := r.posts(); len(p) != 2 || !strings.HasPrefix(p[1], "Still here.\n") {
 		t.Fatalf("stay again %q", p)
 	}
+	// No ending yet: a rewind is refused, and the story carries on.
+	if got := words(r.story("rewind", aliceDM, alice, false)); got != "Rewind opens once the story reaches an ending." {
+		t.Fatalf("rewind before an ending %q", got)
+	}
+	r.pick("2", aliceDM, alice)
+	r.clock.advance(time.Minute)
+	if p := r.posts(); len(p) != 2 || p[0] != "Bye." || !strings.HasPrefix(p[1], "— The End: Home —\n1 of 1 endings found.") {
+		t.Fatalf("the end %q", p)
+	}
 	if got := words(r.story("rewind", aliceDM, alice, false)); got != "⏪ The garden" {
 		t.Fatalf("rewind %q", got)
 	}
@@ -123,8 +132,8 @@ func TestFolderStory(t *testing.T) {
 	}
 	r.pick("2", aliceDM, alice)
 	r.clock.advance(time.Minute)
-	if p := r.posts(); len(p) != 2 || p[0] != "Bye." || !strings.HasPrefix(p[1], "— The End: Home —\n1 of 1 endings found.") {
-		t.Fatalf("the end %q", p)
+	if p := r.posts(); len(p) != 2 || p[0] != "Bye." {
+		t.Fatalf("the end again %q", p)
 	}
 
 	// The German has no add-on: its speakers by their IDs. A dialog names
@@ -194,7 +203,7 @@ func TestFolderStrings(t *testing.T) {
 	if p := r.posts(); len(p) < 4 || p[3] != "_[Bob ist beschäftigt]_" {
 		t.Fatalf("german %q", p)
 	}
-	r.story("garden_en", group, bob, false)
+	r.story("garden_en", bobChat, bob, false)
 	r.clock.advance(5 * time.Minute)
 	if p := r.posts(); len(p) < 4 || p[3] != "_[user is away]_" {
 		t.Fatalf("english %q", p)
@@ -252,5 +261,33 @@ func TestFolderStringsUnreadable(t *testing.T) {
 		if !strings.HasPrefix(v.id, "garden_") {
 			t.Errorf(`"." gave id %q`, v.id)
 		}
+	}
+}
+
+// TestFolderAddOnAnyName: in a game folder, the one add-on whose name
+// ends in a language's code is that language's, whatever the rest of its
+// name; with two such, neither is taken.
+func TestFolderAddOnAnyName(t *testing.T) {
+	dir := t.TempDir()
+	g := writeGarden(t, dir)
+	if err := os.Rename(filepath.Join(g, "garden_en.add.twee"), filepath.Join(g, "alices-notes_EN.add.twee")); err != nil {
+		t.Fatal(err)
+	}
+	vs, _ := scanFolder(g)
+	var en, de variant
+	for _, v := range vs {
+		switch v.id {
+		case "garden_en":
+			en = v
+		case "garden_de":
+			de = v
+		}
+	}
+	if filepath.Base(en.addOn) != "alices-notes_EN.add.twee" || de.addOn != "" {
+		t.Fatalf("add-ons: en %q, de %q", en.addOn, de.addOn)
+	}
+	os.WriteFile(filepath.Join(g, "bobs_en.add.twee"), []byte(":: StoryTitle\nBob's\n"), 0o600)
+	if vs, _ = scanFolder(g); slices.ContainsFunc(vs, func(v variant) bool { return v.addOn != "" }) {
+		t.Errorf("two for en, yet one was taken: %+v", vs)
 	}
 }

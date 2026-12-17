@@ -2,11 +2,16 @@ package story
 
 import (
 	"fmt"
+	"maps"
+	"math"
 	"math/rand/v2"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Link is a link out of a passage: what it says and where it goes.
@@ -45,6 +50,27 @@ type Result struct {
 	// tag or <<d>> ID, lowercase: "" for none, or no line. StoryBusy and
 	// StoryWaiting read it as _speaker.
 	Speaker string
+	// Pace is, for each of Lines, how much longer than its own it takes
+	// to come: 3 in <<slow>>, a third in <<fast>>; nil if each is 1.
+	Pace []float64 `json:",omitempty"`
+	// Beats is, for each of Lines, the least time it comes after the
+	// line before it, a <<beat>>'s; nil if none has one.
+	Beats []time.Duration `json:",omitempty"`
+	// Pictures are the lines that show a picture (see Picture), by their
+	// place in Lines: the picture's file in the game package. Such a
+	// line's text, perhaps "", goes with the picture.
+	Pictures map[int]string `json:",omitempty"`
+	// Voices are the lines a <<d>> names the speaker of, in a story with
+	// Voices, by their place in Lines: the speaker's id, lowercase. Such a
+	// line is shown without the speaker's name, which a chat adds.
+	Voices map[int]string `json:",omitempty"`
+	// Player are the lines of the story's player speaker (Story's
+	// Player), by their place in Lines: the reader's own, shown without
+	// a speaker's name.
+	Player map[int]bool `json:",omitempty"`
+	// Ticks are the lines of a <<countdown>>, by their place in Lines:
+	// each comes a second after the line before it.
+	Ticks []int `json:",omitempty"`
 }
 
 // Input is a question the reader answers by typing, as <<textinput $name
@@ -59,13 +85,42 @@ type Input struct {
 	// reply: Ask, the answer, then After, or "." if there is none.
 	Ask   string `json:",omitempty"`
 	After string `json:",omitempty"`
+	// Reply, if it isn't "", is the reader's reply in place of those: its
+	// text, $name showing a variable, the answer's too, as the third,
+	// quoted, argument gives it: <<textinput $name "[[…]]" "It is $name.">>.
+	Reply string `json:",omitempty"`
+}
+
+// SaidWith is the reader's reply that answer gives, the story's
+// variables v as they are with it kept: its Reply, if it has one, else
+// Said.
+func (in Input) SaidWith(answer string, v Vars) string {
+	if in.Reply == "" {
+		return in.Said(answer)
+	}
+	t := varInText.ReplaceAllStringFunc(in.Reply, func(m string) string {
+		if m[1:] == in.Var {
+			return answer
+		}
+		if x, ok := v[m[1:]]; ok {
+			return Format(x)
+		}
+		return ""
+	})
+	if t = strings.TrimSpace(entities(t)); t == "" {
+		return answer
+	}
+	return t
 }
 
 // Said is the reader's reply that answer gives.
 func (in Input) Said(answer string) string {
 	after := in.After
 	if after == "" {
-		after = "."
+		after = "." // or a Chinese or Japanese full stop, after text in those scripts
+		if r, _ := utf8.DecodeLastRuneInString(in.Ask); unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana) {
+			after = "。"
+		}
 	}
 	if in.Ask == "" {
 		return answer + after
@@ -74,7 +129,7 @@ func (in Input) Said(answer string) string {
 }
 
 // parseInput reads <<textinput>>'s arguments: a variable, then a link,
-// quoted or not.
+// quoted or not, then perhaps the reply, quoted.
 func parseInput(rest string) (Input, bool) {
 	v, rest, _ := strings.Cut(strings.TrimSpace(rest), " ")
 	name, ok := strings.CutPrefix(v, "$")
@@ -89,7 +144,31 @@ func parseInput(rest string) (Input, bool) {
 	if l.Target == "" {
 		return Input{}, false
 	}
-	return Input{Var: name, Text: l.Text, Target: l.Target}, true
+	in := Input{Var: name, Text: l.Text, Target: l.Target}
+	at := strings.Index(rest, m[0])
+	after := rest[at+len(m[0]):]
+	if before := strings.TrimSpace(rest[:at]); before != "" { // the link's opening quote: its closing one follows it
+		after = strings.TrimPrefix(after, before)
+	}
+	after = strings.TrimSpace(after)
+	if after != "" {
+		reply, ok := inputReply(after)
+		if !ok {
+			return Input{}, false
+		}
+		in.Reply = reply
+	}
+	return in, true
+}
+
+// inputReply is <<textinput>>'s third argument, after: text in double
+// quotes, with none in it.
+func inputReply(after string) (string, bool) {
+	t, ok := strings.CutPrefix(after, `"`)
+	if !ok || !strings.HasSuffix(t, `"`) || strings.Count(t, `"`) != 1 {
+		return "", false
+	}
+	return strings.TrimSpace(strings.TrimSuffix(t, `"`)), true
 }
 
 // piece is one part of a passage's body: text, a macro, a link, or
@@ -414,6 +493,21 @@ func spoken(line, open string) (string, string, string) {
 	return line, who, open
 }
 
+// speakerTags are the tags that mark a line's speaker, by lowercase tag,
+// each with a name: StorySpeakers', and the player speaker's, whose
+// lines are never shown after one.
+func (s *Story) speakerTags() map[string]string {
+	if s.Player == "" || s.Speakers[s.Player] != "" {
+		return s.Speakers
+	}
+	m := maps.Clone(s.Speakers)
+	if m == nil {
+		m = map[string]string{}
+	}
+	m[s.Player] = s.Player
+	return m
+}
+
 // named is line after the name of its speaker who, "**Alice:** line", if
 // speakers names who; else as it is.
 func named(line, who string, speakers map[string]string) string {
@@ -449,45 +543,70 @@ func (s *Story) Render(p *Passage, v Vars, seen Visits) (Result, error) {
 // RenderWith is Render with the passage's temporary variables starting
 // as temp, like _speaker for StoryWaiting, which it may change.
 func (s *Story) RenderWith(p *Passage, v Vars, seen Visits, temp Vars) (Result, error) {
+	return s.RenderAfter(p, v, seen, temp, "")
+}
+
+// RenderAfter is RenderWith with prev the passage played before p, as
+// previous() reads it: "" for none.
+func (s *Story) RenderAfter(p *Passage, v Vars, seen Visits, temp Vars, prev string) (Result, error) {
 	if temp == nil {
 		temp = Vars{}
 	}
-	r, err := s.render(p, v, seen, temp)
+	r, err := s.render(p, v, seen, temp, prev)
 	if err == nil {
 		if _, ok := s.Ending(p.Name); ok { // listed in StoryEndings: its links are not followed
-			r = Result{Lines: r.Lines, End: true}
+			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, Voices: r.Voices, Player: r.Player, Ticks: r.Ticks}
 		}
 	}
 	return r, err
 }
 
-func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars) (Result, error) {
+func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) (res Result, err error) {
 	var r Result
 	var line strings.Builder
 	var links []Link
-	e := env{vars: v, temp: temp, seen: seen, here: p.Name} // temporary variables start afresh in each passage
-	body := s.expand(p.Body, 0)                             // with the passages it shows with <<display>>
+	e := env{vars: v, temp: temp, seen: seen, here: p.Name, prev: prev} // temporary variables start afresh in each passage
+	body := s.expand(p.Body, 0)                                         // with the passages it shows with <<display>>
 	paired := pairedTags(body)
+	tagged := s.speakerTags()
 	stack := []frame{{outer: true, on: true}}
 	silent := 0
 	active := func() bool { return stack[len(stack)-1].on }
-	open := ""           // the speaker whose tag is open, from a line before
-	marked := -1         // the links taken before an end marker, once one is met
-	cut := false         // after a "[[" with no "]]": the line's text is dropped till it ends
-	var groups []int     // each link's group: links joined by "|" on one line share one
-	var between []string // the text since the last link taken
-	said := ""           // the speaker <<d>> names for the line being rendered
-	var input *Input     // a <<textinput>> met
-	asking := false      // the line's text after a <<textinput>> is its After
+	open := ""                 // the speaker whose tag is open, from a line before
+	marked := -1               // the links taken before an end marker, once one is met
+	cut := false               // after a "[[" with no "]]": the line's text is dropped till it ends
+	var groups []int           // each link's group: links joined by "|" on one line share one
+	var between []string       // the text since the last link taken
+	said := ""                 // the speaker <<d>> names for the line being rendered
+	var input *Input           // a <<textinput>> met
+	asking := false            // the line's text after a <<textinput>> is its After
+	slow, fast := false, false // in <<slow>>, <<fast>>: the lines' pace
+	var paces []float64        // each line's pace
+	var beats []time.Duration  // each line's least wait, a <<beat>>'s
+	var beat time.Duration     // a <<beat>>'s, for the next line
+	var pictured []int         // the lines that show a picture
+	img := ""                  // the package's picture an <<img>> shows on the line being rendered
+	var ticks []int            // the lines of a countdown
+	add := func(t string) {
+		r.Lines = append(r.Lines, t)
+		pace := 1.0
+		if slow != fast {
+			if pace = 3; fast {
+				pace = 1.0 / 3
+			}
+		}
+		paces = append(paces, pace)
+		beats, beat = append(beats, beat), 0
+	}
 	// shown is l with its text and reply as shown: tags too, a speaker's
 	// dropped, as a passage's lines show them. A link with no text shows
 	// its passage's name, "_" as spaces.
 	shown := func(l Link) Link {
 		show := func(t string) string {
-			t = speakerMark.ReplaceAllString(tags(t, paired, s.Speakers), "")
+			t = speakerMark.ReplaceAllString(tags(t, paired, tagged), "")
 			return strings.TrimSpace(strings.ReplaceAll(t, "\n", " ")) // a <br> too
 		}
-		l.Text, l.Reply = show(l.Text), show(l.Reply)
+		l.Text, l.Reply = entities(show(l.Text)), entities(show(l.Reply))
 		if l.Text == "" {
 			l.Text = strings.TrimSpace(strings.ReplaceAll(l.Target, "_", " "))
 		}
@@ -499,24 +618,58 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars) (Result, erro
 		bare := speakerMark.ReplaceAllString(raw, "") // an end marker is one before a speaker's name is added
 		t, who, after := spoken(raw, open)
 		open = after
-		if said != "" { // <<d id>>: the whole line is id's
+		voice := ""
+		switch {
+		case said != "" && s.Voices != nil && said != s.Player: // <<d id>>: the line is id's, named by the chat
+			voice = said
+		case said != "": // <<d id>>: the whole line is id's
 			t, who = bare, said
 		}
 		said = ""
+		pic := img
+		img = ""
 		if asking {
-			input.After, asking = strings.TrimSpace(bare), false
+			input.After, asking = entities(strings.TrimSpace(bare)), false
+			return
+		}
+		if s.Picture != nil && s.Picture.Marker != "" && strings.Contains(bare, s.Picture.Marker) {
+			// A picture, and the line's text without its marker, in no
+			// speaker's name, as the app's row for it shows them.
+			pictured = append(pictured, len(r.Lines))
+			add(entities(strings.TrimSpace(strings.ReplaceAll(speakerMark.ReplaceAllString(t, ""), s.Picture.Marker, ""))))
 			return
 		}
 		if who == "" && s.DefaultSpeaker != "" && !Bracketed(strings.TrimSpace(t)) {
 			who = s.DefaultSpeaker
 		}
-		if t = strings.TrimRight(strings.TrimSpace(t), "| \t"); t != "" { // a "|" between or after choices is no text
-			if s.endMark(bare) {
+		if t = strings.TrimRight(strings.TrimSpace(t), "| \t"); t != "" || pic != "" { // a "|" between or after choices is no text
+			if pic != "" { // <<img>>: the line, perhaps empty, shows the picture
+				if r.Pictures == nil {
+					r.Pictures = map[int]string{}
+				}
+				r.Pictures[len(r.Lines)] = pic
+			}
+			if pic == "" && s.endMark(bare) {
 				if marked < 0 {
 					marked = len(links)
 				}
 			} else {
-				r.Lines = append(r.Lines, named(t, who, s.Speakers))
+				switch {
+				case s.Player != "" && who == s.Player && voice == "": // the reader's own line, in no one's name
+					if r.Player == nil {
+						r.Player = map[int]bool{}
+					}
+					r.Player[len(r.Lines)] = true
+					add(entities(t))
+				case voice != "":
+					if r.Voices == nil {
+						r.Voices = map[int]string{}
+					}
+					r.Voices[len(r.Lines)] = voice
+					add(entities(t))
+				default:
+					add(named(entities(t), who, s.Speakers))
+				}
 				r.Speaker = who
 			}
 		}
@@ -525,7 +678,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars) (Result, erro
 	if s.Joined { // as its apps play it: up to and including its first line with a link outside any <<if>>
 		pcs, _ = joinedCut(pcs)
 	}
-	for _, pc := range pcs {
+	for i, pc := range pcs {
 		if (pc.kind == "text" || pc.kind == "verbatim") && active() {
 			between = append(between, pc.text)
 		}
@@ -556,7 +709,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars) (Result, erro
 			if !active() || silent > 0 {
 				continue
 			}
-			text = tags(text, paired, s.Speakers)
+			text = tags(text, paired, tagged)
 			text = varInText.ReplaceAllStringFunc(text, func(m string) string {
 				if x, ok := v[m[1:]]; ok {
 					return Format(x)
@@ -659,6 +812,36 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars) (Result, erro
 						groups = append(groups, len(groups))
 					}
 				}
+			case "slow", "endslow", "fast", "endfast":
+				// Alone on its line, as the apps' engine reads it, the pace
+				// of the lines after it; anywhere else, nothing.
+				if active() && rest == "" && aloneOnLine(pcs, i) {
+					switch name {
+					case "slow", "endslow":
+						slow = name == "slow"
+					default:
+						fast = name == "fast"
+					}
+				}
+			case "beat": // <<beat 6s>>: the next line comes at least that long after the one before
+				if d, ok := beatOf(rest); ok && active() && silent == 0 {
+					flush()
+					beat = max(beat, d)
+				}
+			case "countdown": // <<countdown ms>>: the seconds left, one line a second, down to 0
+				ms, err := strconv.Atoi(strings.TrimSpace(rest))
+				if !active() || silent > 0 || err != nil || ms < 0 || ms > maxCountdown {
+					continue
+				}
+				flush()
+				for n := (ms + 900) / 1000; n >= 0; n-- {
+					ticks = append(ticks, len(r.Lines))
+					add(strconv.Itoa(n))
+				}
+			case "img": // <<img NAME>>: the line shows the package's picture NAME
+				if name := imgName(rest); name != "" && active() && silent == 0 && s.Picture != nil && s.Picture.Open != nil {
+					img = name
+				}
 			case "d": // <<d id>>…<<endd>>: the line is id's
 				if active() && silent == 0 {
 					said = strings.ToLower(strings.TrimSpace(rest))
@@ -674,11 +857,28 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars) (Result, erro
 				in.Ask = strings.TrimSpace(ask)
 				in.Text = shown(Link{Text: in.Text, Target: in.Target}).Text
 				input, asking = &in, true
+			default:
+				// A macro of the story's app, run from its code (Macros).
+				if m := s.Macros[name]; m != nil && active() {
+					if n, ok := macroArg(rest, e); ok {
+						m(v, n) // one that can't be run changes nothing; Check reports it
+					}
+				}
 			}
 			// Other macros are left out: they show nothing here.
 		}
 	}
-	flush()          // an <<if>> with no <<endif>> ends with the passage, as an app reads it; the checker reports it
+	flush() // an <<if>> with no <<endif>> ends with the passage, as an app reads it; the checker reports it
+	r.Ticks = ticks
+	s.picture(&r, &paces, &beats, pictured, v)
+	defer func() { // each line's pace and least wait, the delay's own busy line's 1 and none
+		if err == nil && slices.ContainsFunc(paces, func(x float64) bool { return x != 1 }) {
+			res.Pace = append(paces, slices.Repeat([]float64{1}, max(len(res.Lines)-len(paces), 0))...)[:len(res.Lines)]
+		}
+		if err == nil && slices.ContainsFunc(beats, func(d time.Duration) bool { return d > 0 }) {
+			res.Beats = append(beats, make([]time.Duration, max(len(res.Lines)-len(beats), 0))...)[:len(res.Lines)]
+		}
+	}()
 	if marked >= 0 { // an end marker: the links after it aren't taken
 		links, groups = links[:marked], groups[:marked]
 	}
@@ -711,6 +911,9 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars) (Result, erro
 	}
 	for _, l := range plain {
 		if d, ok, _ := delayLink(l.Text); ok {
+			if len(ticks) > 1 { // the countdown's seconds pass in the delay after it, as the app counts down while it waits
+				d = max(d-time.Duration(len(ticks)-1)*time.Second, 0)
+			}
 			r.Delay, r.Next = d, l.Target
 			if l.Reply != "" { // the busy line it shows, in brackets like any
 				r.Lines = append(r.Lines, "["+l.Reply+"]")
@@ -729,6 +932,154 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars) (Result, erro
 	}
 	return r, nil
 }
+
+// maxCountdown is the longest <<countdown>>, in milliseconds: an hour.
+const maxCountdown = 3600 * 1000
+
+// beatOf is a <<beat>>'s length: a delay, as a delay link writes it,
+// of a second to an hour.
+func beatOf(arg string) (time.Duration, bool) {
+	d, err := ParseDelay(strings.TrimSpace(arg))
+	return d, err == nil && d >= time.Second && d <= time.Hour
+}
+
+// aloneOnLine reports whether pcs[i], a macro, is alone on its line,
+// spaces aside.
+func aloneOnLine(pcs []piece, i int) bool {
+	before := i == 0 || pcs[i-1].kind == "text" && strings.HasSuffix(strings.TrimRight(pcs[i-1].text, " \t"), "\n")
+	after := i == len(pcs)-1 || pcs[i+1].kind == "text" && (strings.HasPrefix(strings.TrimLeft(pcs[i+1].text, " \t"), "\n") ||
+		i+1 == len(pcs)-1 && strings.TrimSpace(pcs[i+1].text) == "")
+	return before && after
+}
+
+// macroArg is a code macro's argument, rest: a whole number, or an
+// expression whose value is one.
+func macroArg(rest string, e env) (int, bool) {
+	if n, err := strconv.Atoi(strings.TrimSpace(rest)); err == nil {
+		return n, true
+	}
+	c, err := ParseCond(rest)
+	if err != nil {
+		return 0, false
+	}
+	val := c.n.eval(e)
+	if t, ok := val.(string); ok && !decimal.MatchString(strings.TrimSpace(t)) {
+		return 0, false // not a number, as Integer.parseInt has it
+	}
+	x := num(val)
+	if x != math.Trunc(x) || math.Abs(x) > math.MaxInt32 {
+		return 0, false
+	}
+	return int(x), true
+}
+
+// picture gives r's lines at, each one that shows a picture, the
+// picture Picture chooses for v, as the passage ends; if it chooses
+// none, each is its text alone, or, with none, left out, with its pace,
+// the places of the lines after it in r's pictures, voices, player's
+// lines and ticks moved up to match.
+func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, at []int, v Vars) {
+	if len(at) == 0 {
+		return
+	}
+	if s.Picture.Choose != nil {
+		if file, err := s.Picture.Choose(v); err == nil && file != "" {
+			if r.Pictures == nil {
+				r.Pictures = map[int]string{}
+			}
+			for _, i := range at {
+				r.Pictures[i] = file
+			}
+			return
+		}
+	}
+	for _, k := range slices.Backward(at) {
+		if r.Lines[k] == "" {
+			r.Lines, *paces = slices.Delete(r.Lines, k, k+1), slices.Delete(*paces, k, k+1)
+			if k+1 < len(*beats) { // its beat goes to the line after it
+				(*beats)[k+1] = max((*beats)[k+1], (*beats)[k])
+			}
+			*beats = slices.Delete(*beats, k, k+1)
+			r.Pictures = shifted(r.Pictures, k)
+			r.Player = shifted(r.Player, k)
+			r.Voices = shifted(r.Voices, k)
+			for i, n := range r.Ticks {
+				if n > k {
+					r.Ticks[i] = n - 1
+				}
+			}
+		}
+	}
+}
+
+// shifted is m, a map by place in a passage's lines, with line k left
+// out: the lines after it one place earlier.
+func shifted[T any](m map[int]T, k int) map[int]T {
+	if len(m) == 0 {
+		return m
+	}
+	out := make(map[int]T, len(m))
+	for i, x := range m {
+		switch {
+		case i < k:
+			out[i] = x
+		case i > k:
+			out[i-1] = x
+		}
+	}
+	return out
+}
+
+// imgName is the picture an <<img>>'s argument names: a name with no
+// space, or one in double quotes; "" if it names none.
+func imgName(arg string) string {
+	arg = strings.TrimSpace(arg)
+	if q, ok := strings.CutPrefix(arg, dquote); ok {
+		if name, ok := strings.CutSuffix(q, dquote); ok {
+			return strings.TrimSpace(name)
+		}
+		return ""
+	}
+	if strings.ContainsFunc(arg, unicode.IsSpace) {
+		return ""
+	}
+	return arg
+}
+
+// dquote is a double quote, which may wrap an <<img>>'s name.
+const dquote = "\""
+
+// entities is t with its HTML entities, as an app's HTML text shows
+// them: &amp; &lt; &gt; &quot; &apos; &nbsp; and numbered ones, &#39; or
+// &#x27;; any other is left as written.
+func entities(t string) string {
+	if !strings.Contains(t, "&") {
+		return t
+	}
+	return entity.ReplaceAllStringFunc(t, func(m string) string {
+		name := m[1 : len(m)-1]
+		if r, ok := namedEntities[strings.ToLower(name)]; ok {
+			return r
+		}
+		var n uint64
+		var err error
+		if h, ok := strings.CutPrefix(strings.ToLower(name), "#x"); ok {
+			n, err = strconv.ParseUint(h, 16, 32)
+		} else {
+			n, err = strconv.ParseUint(name[1:], 10, 32)
+		}
+		if err != nil || n == 0 || !utf8.ValidRune(rune(n)) {
+			return m
+		}
+		return string(rune(n))
+	})
+}
+
+// entity is an HTML entity, named or numbered.
+var entity = regexp.MustCompile(`&(?:[A-Za-z]+|#[0-9]{1,7}|#[xX][0-9A-Fa-f]{1,6});`)
+
+// namedEntities are the named entities entities shows.
+var namedEntities = map[string]string{"amp": "&", "lt": "<", "gt": ">", "quot": `"`, "apos": "'", "nbsp": "\u00a0"}
 
 // scanLinks is every link in body, whatever branch it is in: for the
 // checker and for finding the endings. A <<choice>>'s links are marked;

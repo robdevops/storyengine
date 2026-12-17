@@ -10,7 +10,8 @@
 // <<else>>…<<endif>>, <<silently>>…<<endsilently>>; <<display>> shows
 // another passage, <<textinput>> asks for a typed answer and <<d id>>
 // names a line's speaker. A passage with no links ends the story. See
-// docs/FORMAT.md.
+// docs/FORMAT.md. Stories in other formats, like a Unity game's
+// Fungus flowcharts (ParseFungus), are read as Twee.
 package story
 
 import (
@@ -25,9 +26,12 @@ import (
 	"unicode"
 )
 
+// startLabel is Start's checkpoint label when StoryCheckpoints gives none.
+const startLabel = "Start of Story"
+
 // Story is a parsed story.
 type Story struct {
-	Title string   // from the StoryTitle passage, or the caller's name
+	Title string   // from the StoryTitle passage, or the caller's name, without a build stamp (Unstamped)
 	Start string   // the passage played first: Start, else the first
 	Init  *Passage // StoryInit, run once before Start, if there is one
 	Busy  *Passage // StoryBusy: posted at each delay of 30s or more, if there is one
@@ -39,8 +43,17 @@ type Story struct {
 	// its apps do.
 	BusyAlways bool
 	Wait       *Passage // StoryWaiting: posted to remind a chat of a question unanswered, if there is one
+	// Status is StoryStatus: what the story's app shows in a header,
+	// posted with a question when it has changed, if there is one.
+	Status *Passage
+	// AfterEnd is StoryAfterEnd: what is posted after an ending, in
+	// order, each so long after it, as an app's reminders to play again.
+	AfterEnd []Later
+	// badAfterEnd is why each line of StoryAfterEnd that looks like a
+	// delay but isn't one, or has another link, is wrong, for Check.
+	badAfterEnd []string
 	// Checkpoints are where a story can be rewound to, from StoryCheckpoints,
-	// in its order; Start is always the first, labelled "Start of Story"
+	// in its order; Start is always the first, labelled startLabel
 	// unless StoryCheckpoints gives it a label.
 	Checkpoints []Link
 	// Ends are the passages StoryEndings lists: the story ends at each,
@@ -62,17 +75,39 @@ type Story struct {
 	// speaker's tag or <<d>> is that speaker's, unless it is wholly in
 	// square brackets.
 	DefaultSpeaker string
+	// Player is StorySettings' "player speaker: ID": a line of that
+	// speaker's, by tag, <<d>> or default speaker, is the reader's own,
+	// posted as a chosen reply is; "" for none.
+	Player string
 	// NeverAsk is StorySettings' "never ask: $a, $b": the variables a
 	// <<textinput>> is never asked for, like personal data; such a
 	// <<textinput>> is left out, as if declined.
 	NeverAsk map[string]bool
+	// Kept is StorySettings' "kept: $a, $b": the variables the story
+	// remembers across playthroughs, without their $, in order; a
+	// chat keeps them through restarts and rewinds.
+	Kept []string
 	// Released is StorySettings' "released: DATE": when the story came
 	// out, which orders the story list, oldest first; zero if it has
 	// none, or its date can't be read, as BadReleased then says.
 	Released time.Time
+	// Category is StorySettings' "category: HEADING": the heading the
+	// story is listed under, as written, its spaces made single; "" if
+	// it has none.
+	Category string
+	// Timing is StorySettings' "pace: READ + TIME a character, …", or
+	// the pace of the story's app, as read from its files: how long a
+	// line takes to read. Nil for the engine's DefaultTiming.
+	Timing *Timing
+	// BadPace is a "pace:" value ParseTiming can't read, and why, for
+	// Check to report; "" if there is none.
+	BadPace string
 	// BadReleased is a "released:" value that isn't a date Released
 	// takes, for Check to report; "" if there is none.
 	BadReleased string
+	// Formerly is StorySettings' "formerly: ID, ID": ids the story had
+	// before, in lower case, whose saves it takes when no story has them.
+	Formerly []string
 	// Extras are the stories StoryExtras names that start at one of this
 	// story's passages. Extra makes each a story.
 	Extras   []ExtraStory
@@ -87,10 +122,160 @@ type Story struct {
 	// reports, Notes what the engine ignores by design.
 	Skipped []string
 	Notes   []string
+	// Derived is a line for each passage or setting made from the
+	// story's game package, or not, and why, for storyengine check -v.
+	Derived []string
+	// Macros are the macros the story's app runs from its code, by
+	// lowercase name: <<name n>> runs Macros[name] with the variables
+	// and n, a whole number, where it is played. Set by the caller, from
+	// the game package; nil for none.
+	Macros map[string]Macro
+	// Picture is the rule by which the story's app shows a picture in
+	// place of a line, set by the caller, from the game package; nil for
+	// none.
+	Picture *Picture
+	// Voices is how the story's app shows who says each line, with a
+	// picture beside it, for a chat to show in its own way; nil for none,
+	// when each line shows as the story has it.
+	Voices *Voices
+	// Map is the screen the story's app shows a map on, for the caller's
+	// own use, set by the caller from the game package; nil for none.
+	// Extra keeps it.
+	Map any
 	// cont is a passage split at a pause ([[delay 4m]] with no passage)
 	// to the passage made of what follows it.
 	cont map[string]string
 }
+
+// Later is a post StoryAfterEnd makes: Passage, made of its lines
+// between two delays, is rendered as the story ends, and posted After the
+// ending, the delays before it added up.
+type Later struct {
+	After   time.Duration
+	Passage *Passage
+}
+
+// afterEnd reads StoryAfterEnd: a line that is only a delay link with no
+// passage, "[[delay 2h]]", adds its length, and the lines between two
+// such delays are a post. It is the posts, and why each of its lines that
+// looks like a delay but isn't one, or has another link, is wrong.
+func afterEnd(p *Passage) ([]Later, []string) {
+	var out []Later
+	var bad []string
+	var total time.Duration
+	var part []string
+	flush := func() {
+		if body := strings.Join(part, "\n"); strings.TrimSpace(body) != "" {
+			out = append(out, Later{After: total, Passage: &Passage{Name: p.Name, Body: body, Line: p.Line, File: p.File}})
+		}
+		part = nil
+	}
+	for line := range strings.SplitSeq(p.Body, "\n") {
+		t := strings.TrimSpace(line)
+		if inner, ok := strings.CutPrefix(t, "[["); ok && strings.HasSuffix(inner, "]]") {
+			inner = strings.TrimSuffix(inner, "]]")
+			d, isDelay, err := delayLink(inner)
+			if strings.ContainsAny(inner, "|^[]") || strings.Contains(inner, "->") || strings.Contains(inner, "<-") {
+				d, isDelay, err = 0, false, nil
+			}
+			switch {
+			case err != nil:
+				bad = append(bad, err.Error())
+				continue
+			case isDelay:
+				flush()
+				total += d
+				continue
+			}
+		}
+		if len(scanLinks(line)) > 0 {
+			bad = append(bad, "a link that isn't a delay, never followed")
+		}
+		part = append(part, line)
+	}
+	flush()
+	return out, bad
+}
+
+// Macro is a macro the story's app runs from its code: it changes v as
+// the app's code does with n; an error leaves v as it was.
+type Macro func(v Vars, n int) error
+
+// Picture is the rule by which the story's app shows a picture: a line
+// with Marker in it shows the picture Choose chooses for the variables
+// as its passage ends, with the line's text, Marker left out. Open reads
+// a picture's file.
+type Picture struct {
+	Marker string
+	Choose func(v Vars) (string, error)
+	Open   func(name string) ([]byte, error)
+}
+
+// Origin is the passage the passage name was split from at a pause, or
+// name itself if it is no such part.
+func (s *Story) Origin(name string) string {
+	for range len(s.cont) {
+		from := ""
+		for k, v := range s.cont {
+			if v == name {
+				from = k
+				break
+			}
+		}
+		if from == "" {
+			return name
+		}
+		name = from
+	}
+	return name
+}
+
+// MacroUses is how many times the story's passages hold macro name,
+// <<name …>>, its name in lowercase.
+func (s *Story) MacroUses(name string) int {
+	n := 0
+	for _, p := range s.Passages {
+		for _, pc := range split(p.Body) {
+			if m, _ := macroName(pc.text); pc.kind == "macro" && m == name {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// MarkerLines is how many of the story's lines hold marker.
+func (s *Story) MarkerLines(marker string) int {
+	n := 0
+	for _, p := range s.Passages {
+		if !special[p.Name] {
+			for line := range strings.SplitSeq(p.Body, "\n") {
+				if strings.Contains(line, marker) {
+					n++
+				}
+			}
+		}
+	}
+	return n
+}
+
+// Value is text as a variable keeps it: a number if it is one, written
+// plainly, else the text.
+func Value(text string) any {
+	if decimal.MatchString(text) {
+		if f, err := strconv.ParseFloat(text, 64); err == nil {
+			return f
+		}
+	}
+	return text
+}
+
+// decimal is a number written plainly.
+var decimal = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?$`)
+
+// Continues reports whether passage to is what follows passage from's
+// pause: from goes on in it.
+func (s *Story) Continues(from, to string) bool { return from != "" && s.cont[from] == to }
 
 // Passage is one passage: its name and its raw body.
 type Passage struct {
@@ -106,6 +291,7 @@ var special = map[string]bool{
 	"StoryInit": true, "StoryMenu": true, "StorySettings": true, "StoryData": true,
 	"StoryBusy": true, "StoryWaiting": true, "StoryCheckpoints": true, "StoryEndings": true,
 	"StorySpeakers": true, "StoryEndMarker": true, "StoryBusyLong": true, "StoryExtras": true,
+	"StoryStatus": true, "StoryAfterEnd": true,
 }
 
 // maxPassages and maxBody bound what a story may hold, so a bad file
@@ -119,10 +305,22 @@ const (
 // no StoryTitle passage. adds are add-on files: their passages are added
 // to the story, replacing any of the same name.
 func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
+	return ParseLayered(r, name, nil, adds...)
+}
+
+// ParseLayered is Parse with derived, if it isn't nil, the passages made
+// from the story's game package (Derived), read between the story and
+// its add-ons: they replace the story's, and an add-on's replace them.
+func ParseLayered(r io.Reader, name string, derived io.Reader, adds ...io.Reader) (*Story, error) {
 	s := &Story{Title: name, Passages: map[string]*Passage{}}
-	var title *Passage // the first StoryTitle, or an add-on's
+	var title *Passage // the first StoryTitle, or a later layer's
 	if err := s.read(r, "", &title); err != nil {
 		return nil, err
+	}
+	if derived != nil {
+		if err := s.read(derived, DerivedFile, &title); err != nil {
+			return nil, fmt.Errorf("derived: %v", err)
+		}
 	}
 	for _, a := range adds {
 		if err := s.read(a, AddFile, &title); err != nil {
@@ -138,6 +336,7 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 			}
 		}
 	}
+	s.Title, _ = Unstamped(s.Title)
 	if err := s.splitPauses(); err != nil {
 		return nil, err
 	}
@@ -145,6 +344,10 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 	s.Busy = s.Passages["StoryBusy"]
 	s.BusyLong = s.Passages["StoryBusyLong"]
 	s.Wait = s.Passages["StoryWaiting"]
+	s.Status = s.Passages["StoryStatus"]
+	if ae := s.Passages["StoryAfterEnd"]; ae != nil {
+		s.AfterEnd, s.badAfterEnd = afterEnd(ae)
+	}
 	if s.Passages["Start"] != nil {
 		s.Start = "Start"
 	} else {
@@ -158,7 +361,7 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 	if s.Start == "" {
 		return nil, fmt.Errorf("no passages")
 	}
-	s.Checkpoints = []Link{{Text: "Start of Story", Target: s.Start}}
+	s.Checkpoints = []Link{{Text: startLabel, Target: s.Start}}
 	if cp := s.Passages["StoryCheckpoints"]; cp != nil {
 		named := false // whether Start has been given a label
 		labelled := labelledLinks(cp.Body)
@@ -226,6 +429,8 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 				s.Joined = strings.EqualFold(v, "joined")
 			case k == "default speaker":
 				s.DefaultSpeaker = strings.ToLower(v)
+			case k == "player speaker":
+				s.Player = strings.ToLower(v)
 			case k == "never ask":
 				for _, f := range strings.FieldsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",", r) }) {
 					if f = strings.TrimPrefix(f, "$"); f != "" {
@@ -235,8 +440,29 @@ func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
 						s.NeverAsk[f] = true
 					}
 				}
+			case k == "kept":
+				for _, f := range strings.FieldsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",", r) }) {
+					if f = strings.TrimPrefix(f, "$"); f != "" && !slices.Contains(s.Kept, f) {
+						s.Kept = append(s.Kept, f)
+					}
+				}
+			case k == "formerly":
+				s.Formerly = nil
+				for _, f := range strings.FieldsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",", r) }) {
+					s.Formerly = append(s.Formerly, strings.ToLower(f))
+				}
 			case k == "busy":
 				s.BusyAlways = strings.EqualFold(strings.Join(strings.Fields(v), " "), "every delay")
+			case k == "pace":
+				s.Timing, s.BadPace = nil, ""
+				if t, err := ParseTiming(v); err == nil {
+					t.From = "StorySettings"
+					s.Timing = &t
+				} else {
+					s.BadPace = strconv.Quote(clip(v)) + ": " + err.Error()
+				}
+			case k == "category":
+				s.Category = strings.Join(strings.Fields(v), " ")
 			case k == "released":
 				s.Released, s.BadReleased = time.Time{}, ""
 				if t, ok := ParseDate(v); ok {
@@ -284,16 +510,17 @@ func labelledLinks(body string) map[string]bool {
 	return out
 }
 
-// appEndMark is the end marker the apps' own engine has.
-var appEndMark = regexp.MustCompile(`(?i)^game_?over$`)
+// appEndMark is the end marker the apps' own engine has, game over
+// written as one word, with or without an underscore between, or as the
+// one translation that writes it, Korean, with a space between or none.
+var appEndMark = regexp.MustCompile(`(?i)^(game_?over|게임 ?오버)$`)
 
 // endMark reports whether line, as rendered, is one of s's EndMarks, or
-// the end marker the apps' own engine has (the words game over, written
-// as one word, with or without an underscore between): the whole line,
+// the end marker the apps' own engine has (appEndMark): the whole line,
 // case, bold and italics aside.
 func (s *Story) endMark(line string) bool {
 	t := strings.TrimSpace(strings.Trim(strings.TrimSpace(line), "*_"))
-	if appEndMark.MatchString(t) {
+	if appEndMark.MatchString(strings.Join(strings.Fields(t), " ")) {
 		return true
 	}
 	for _, m := range s.EndMarks {
@@ -304,13 +531,21 @@ func (s *Story) endMark(line string) bool {
 	return false
 }
 
-// AddFile is how an add-on file's passages are marked, for messages.
-const AddFile = "add-on"
+// AddFile and DerivedFile are how an add-on file's passages, and those
+// made from a game package, are marked, for messages.
+const (
+	AddFile     = "add-on"
+	DerivedFile = "derived"
+)
+
+// layer ranks the files a passage may come from.
+var layer = map[string]int{"": 0, DerivedFile: 1, AddFile: 2}
 
 // read adds the passages in r to s. In one file, a later passage of the
 // same name replaces the earlier, as in Tweego, and is noted in Twice;
 // an add-on's replaces the story's own silently. title is the passage
-// giving the title: the story's first StoryTitle, or an add-on's.
+// giving the title: the story's first StoryTitle, or a later layer's,
+// an add-on's over a derived one.
 func (s *Story) read(r io.Reader, file string, title **Passage) error {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(nil, 1<<20)
@@ -350,7 +585,7 @@ func (s *Story) read(r io.Reader, file string, title **Passage) error {
 				return fmt.Errorf("line %d: more than %d passages", n, maxPassages)
 			}
 			cur = &Passage{Name: name, Line: n, File: file}
-			if name == "StoryTitle" && (*title == nil || file != "" && (*title).File == "") {
+			if name == "StoryTitle" && (*title == nil || layer[file] > layer[(*title).File]) {
 				*title = cur
 			}
 			switch {
@@ -419,7 +654,7 @@ func (s *Story) Extra(i int) *Story {
 	x := *s
 	e := s.Extras[i]
 	x.Title, x.Start, x.Extras = e.Text, e.Target, nil
-	x.Checkpoints = []Link{{Text: "Start of Story", Target: e.Target}}
+	x.Checkpoints = []Link{{Text: startLabel, Target: e.Target}}
 	reach, _ := x.reach()
 	for _, cp := range s.Checkpoints {
 		switch {

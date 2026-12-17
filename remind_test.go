@@ -84,15 +84,14 @@ func TestReminders(t *testing.T) {
 	}
 }
 
-// TestReminderWindow: no reminder is posted past the posting window: the
-// second comes 10 minutes before its end instead, if that is an hour or
-// more after the first; else it, or both, are skipped.
+// TestReminderWindow: no reminder is posted past the posting window: one
+// that would be is dropped, never moved, and so is any after it.
 func TestReminderWindow(t *testing.T) {
 	for _, c := range []struct {
 		delay string
 		want  []time.Duration // after the start, the last use
 	}{
-		{"20h", []time.Duration{21 * time.Hour, postWindow - remindMargin}},
+		{"20h", []time.Duration{21 * time.Hour}},
 		{"22h", []time.Duration{23 * time.Hour}},
 		{"23h", nil},
 	} {
@@ -279,12 +278,12 @@ func TestFastMode(t *testing.T) {
 // on and shows the other; only the latest ending's works; the grid fits.
 func TestFastButton(t *testing.T) {
 	r := newRig(t, nil)
-	r.story("test", group, alice, true)
+	r.story("test", bobChat, alice, true)
 	end := r.endOf()
 	if why := checkButtons(end.Buttons); why != "" || end.Buttons[0][1] != (addon.Button{Label: "⏩ Fast mode", Data: "fast.1"}) {
 		t.Fatalf("the ending %s %+v", why, end.Buttons)
 	}
-	if got := r.press("fast.1", group, bob); got != "" {
+	if got := r.press("fast.1", bobChat, bob); got != "" {
 		t.Fatalf("press %q", got)
 	}
 	ops := r.ops()
@@ -293,20 +292,20 @@ func TestFastButton(t *testing.T) {
 		ops[0].Buttons[0][1] != (addon.Button{Label: "▶️ Normal pace", Data: "normal.1"}) {
 		t.Fatalf("after the press %+v", ops)
 	}
-	if got := r.press("normal.1", group, bob); got != "" {
+	if got := r.press("normal.1", bobChat, bob); got != "" {
 		t.Fatalf("press normal %q", got)
 	}
 	if ops := r.ops(); len(ops) != 1 || ops[0].Buttons[0][1] != (addon.Button{Label: "⏩ Fast mode", Data: "fast.1"}) {
 		t.Fatalf("after normal %+v", ops)
 	}
-	r.press("fast.1", group, bob)
+	r.press("fast.1", bobChat, bob)
 	r.ops()
-	r.press("restart.1", group, bob)
+	r.press("restart.1", bobChat, bob)
 	r.ops()
-	if got := r.press("normal.1", group, bob); got != "That button is out of date." {
+	if got := r.press("normal.1", bobChat, bob); got != "That button is out of date." {
 		t.Errorf("an older ending's %q", got)
 	}
-	if got := r.press("fast", group, bob); got != "That button is out of date." {
+	if got := r.press("fast", bobChat, bob); got != "That button is out of date." {
 		t.Errorf("one with no run %q", got)
 	}
 	end = r.endOf()

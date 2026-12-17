@@ -149,30 +149,33 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 		return gone
 	case n < 1 || n > len(a.Choices):
 		return "That button is out of date."
-	case n == a.Chose && (len(ch.Found[a.Story]) == 0 || ch.Play != nil && ch.Play.Run == run):
+	case n == a.Chose && (!s.foundLocked(ch, a.Story) || ch.Play != nil && ch.Play.Run == run):
 		// The play on took it: a second tap of a choice just made, say,
 		// would go back and play its path again.
 		return "Already chosen."
-	case len(ch.Found[a.Story]) == 0:
+	case !s.foundLocked(ch, a.Story):
 		return "You can change a past choice once you've reached an ending."
 	case st.Passages[a.Choices[n-1].Target] == nil:
 		return gone
 	}
 	p := &play{Story: a.Story, Passage: a.Passage, Vars: maps.Clone(a.Vars), Visits: maps.Clone(a.Visits), Choices: slices.Clone(a.Choices),
-		Open: true, Ask: a.Ask, Said: slices.Clone(a.Said), Step: a.Step, Group: c.Group, Buttons: c.Buttons,
+		Open: true, Ask: a.Ask, Said: slices.Clone(a.Said), Step: a.Step, Buttons: c.Buttons,
 		Reached: slices.Clone(a.Reached), Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36), Active: now}
 	if p.Vars == nil {
 		p.Vars = story.Vars{}
 	}
+	keptInto(ch, st, a.Story, p.Vars)
 	if k := slices.IndexFunc(p.Reached, func(m mark) bool { return m.Passage == a.Mark }); a.Mark != "" && k >= 0 {
 		m := p.Reached[k]
 		p.Mark = &m
 	}
 	choice := p.Choices[n-1]
-	if err := s.enterLocked(p, choice.Target); err != nil {
+	m := s.mapFromLocked(st, p, choice.Target)
+	if err := s.enterLocked(p, choice.Target, m); err != nil { // its map afresh, as a rewind's
 		s.log.Printf("story %s can't go back to a past choice: %s", a.Story, errKind(err))
 		return "That story has a mistake in it."
 	}
+	keep(ch, st, p)
 	if old := ch.Play; old != nil {
 		s.dropRunLocked(c.Chat, old.Run)
 		s.markLocked(c.Chat, old, "■ Rewound")
@@ -180,7 +183,9 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	}
 	ch.Run++
 	p.Run = ch.Run
+	ch.Map = m
 	ch.Play, ch.Back, ch.Reached, ch.EndPost, ch.EndText, ch.EndButtons = p, nil, nil, "", "", nil
+	ch.After = nil // playing again: no more posts after the last ending, as in the app
 	// The question pressed shows the choice now made.
 	if a.Post != "" && len(a.Choices) <= 5 {
 		a.Chose = n
@@ -190,11 +195,8 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	// to it. A question signalbot no longer remembers gets an ordinary
 	// post, which the choice in it still explains.
 	back := "⏪ _Back to here:_ " + chosenLabel(a.Choices, n)
-	if p.Group {
-		back = "⏪ _Back to here:_ {" + c.Sender + "} ➜ " + choice.Said()
-	}
 	s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: back, ReplyTo: a.Post})
-	p.Due = now.Add(s.pauseFirst(p, s.fastLocked(c.Chat, p)))
+	s.dueFirst(p, s.fastLocked(c.Chat, p), now, "")
 	s.armLocked(c.Chat, p)
 	s.log.Printf("story %s went back to a past choice", a.Story)
 	return ""

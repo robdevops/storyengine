@@ -13,7 +13,11 @@
 //
 // "storyengine check [-v] FILE…" checks story files and folder stories
 // and exits, for authors; -v lists each passage no path reaches, not
-// only each block of them.
+// only each block of them, and how each passage derived from a game
+// package was found.
+//
+// "storyengine fixstamp [-check] PACKAGE FIXFILE" fills in the English
+// fingerprints of a fix file's corrections (fix.go), printing counts only.
 //
 // Every setting is a STORY_ variable, which signalbot passes to an addon
 // server called story; see README.md.
@@ -38,7 +42,15 @@ const maxLog = 4 << 20
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "check" {
+		r, err := newRemote(os.Getenv("STORY_TRANSLATIONS"), nil)
+		if err != nil {
+			fmt.Println(err)
+		}
+		remote = r
 		os.Exit(checkFiles(os.Args[2:], os.Stdout))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "fixstamp" {
+		os.Exit(fixStamp(os.Args[2:], os.Stdout))
 	}
 	os.Exit(run())
 }
@@ -63,6 +75,9 @@ func run() int {
 		return 1
 	}
 	defer closeLog()
+	if remote, err = newRemote(cfg.Translations, logger.Printf); err != nil {
+		logger.Printf("%v", err)
+	}
 	s, err := newServer(cfg, realClock{}, logger)
 	if err != nil {
 		logger.Printf("can't start: %v", err)

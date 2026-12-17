@@ -2,7 +2,9 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"cmp"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -26,23 +28,37 @@ import (
 // file whose name ends in a language, FILE_XX.txt or FILE.XX.txt, is the
 // story NAME_XX, and one with none is the story NAME, so a game's files
 // keep their own names in a folder named after the game. Its add-on is
-// beside it, FILE_XX.add.twee, as for a story file. A .txt file with no
-// "::" passage line (notes, a licence) is left out. A folder with
-// waypoints files is read as those alone.
+// beside it, FILE_XX.add.twee, as for a story file, else NAME_XX.add.twee.
+// A .txt file with no "::" passage line (notes, a licence) is left out. A
+// folder with waypoints files is read as those alone. A folder with no
+// story files is read from the Unity build in it (unity.go), else from its
+// game package, if it has one (package.go).
 
 // variant is one language of a folder story: its id, and its files.
 type variant struct {
 	id, title  string
-	waypoints  string // "" for a Twee file's
-	categories string // "" if it has none
-	strs       string // its strings file, "" if it has none
-	addOn      string // "" if it has none
-	twee       string // its Twee file, "" for waypoints
-	old        string // a Twee file's id were it in the stories folder itself
+	waypoints  string            // "" for a Twee file's
+	categories string            // "" if it has none
+	strs       string            // its strings file, "" if it has none
+	engine     string            // a waypoints story's app's engine.js, "" if it has none
+	styles     string            // and its styles.json
+	addOn      string            // "" if it has none
+	twee       string            // its Twee file, "" for waypoints
+	nge        string            // its node-graph file (graph.go), "" for others
+	loc        string            // a node-graph story's strings table in its language, "" if it has none
+	locDefault string            // and in the default language
+	old        string            // a Twee file's id were it in the stories folder itself
+	older      []string          // the ids of the Twee file in no language that is an older copy of this one, if any (dropOlderCopy)
+	pkg        map[string][]byte // its files, by path, if they are a package's
+	app        *pkgApp           // its package's code, if it is a package's
+	ref        *pkgRef           // its package's story other languages' speaker names follow, if it is a package's
+	fix        *fixSet           // its fix file's fixes, if it is a package's and has one (fix.go)
+	fetched    []string          // lines on the fix files downloaded for it (remote.go), for check -v
+	unity      string            // its Unity build's data folder, or ZIP!DIR for one in a zip (unity.go); "" for others
 }
 
 // file is the variant's story file: its waypoints or Twee file.
-func (v variant) file() string { return cmp.Or(v.twee, v.waypoints) }
+func (v variant) file() string { return cmp.Or(v.twee, v.waypoints, v.nge, v.unity) }
 
 // folderVariants is the variants of the folder story in dir, by id.
 func folderVariants(dir string) []variant {
@@ -60,16 +76,11 @@ func isTwee(name string) bool {
 	return false
 }
 
-// hasPassage reports whether the file at path has a Twee passage line,
-// one starting with "::", so a .txt file of notes or a licence beside a
+// hasPassage reports whether a file, r, has a Twee passage line, one
+// starting with "::", so a .txt file of notes or a licence beside a
 // game's story files is not taken for a story.
-func hasPassage(path string) bool {
-	f, err := os.Open(path)
-	if err != nil {
-		return true // let reading it report the error
-	}
-	defer f.Close()
-	sc := bufio.NewScanner(f)
+func hasPassage(r io.Reader) bool {
+	sc := bufio.NewScanner(r)
 	sc.Buffer(nil, 1<<24)
 	for sc.Scan() {
 		if strings.HasPrefix(strings.TrimLeft(strings.TrimPrefix(sc.Text(), "\ufeff"), " \t"), "::") {
@@ -80,7 +91,8 @@ func hasPassage(path string) bool {
 }
 
 // scanFolder is the variants of the folder story in dir, by id, and
-// notes on the files in it that it leaves out.
+// notes on the files in it that it leaves out. A folder whose own files
+// hold no story is read from the first of its game packages that has one.
 func scanFolder(dir string) ([]variant, []string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -90,6 +102,12 @@ func scanFolder(dir string) ([]variant, []string) {
 	if abs, err := filepath.Abs(dir); err == nil {
 		name = filepath.Base(abs) // "." is the folder's own name
 	}
+	var names []string
+	for _, e := range entries {
+		if !e.IsDir() {
+			names = append(names, e.Name())
+		}
+	}
 	find := func(want string) string { // a file in dir named want, whatever its case
 		for _, e := range entries {
 			if !e.IsDir() && strings.EqualFold(e.Name(), want) {
@@ -98,36 +116,105 @@ func scanFolder(dir string) ([]variant, []string) {
 		}
 		return ""
 	}
+	addOn := func(stem, id string) string { // the file's own add-on, else the id's, else the only one for its language
+		return cmp.Or(find(cmp.Or(stem, id)+addOnExt), find(id+addOnExt), onlyAddOn(dir, names, id))
+	}
+	out, notes := scanFiles(dir, name, names, nil, addOn)
+	used := ""
+	if len(out) == 0 { // a Unity build, unpacked here (unity.go)
+		if data := unityDir(dir); data != "" {
+			out, used = []variant{unityVariant(data, name, addOn)}, data
+		}
+	}
+	for _, p := range packagesIn(dir, entries) {
+		switch {
+		case len(out) > 0 && used == "":
+			notes = append(notes, p+": ignored, as the folder has story files of its own")
+		case used != "":
+			notes = append(notes, fmt.Sprintf("%s: ignored, as the folder's package is %s", p, filepath.Base(used)))
+		default:
+			vs, more := scanPackage(p, name, addOn)
+			if notes = append(notes, more...); len(vs) > 0 {
+				out, used = vs, p
+			}
+		}
+	}
+	return out, notes
+}
+
+// onlyAddOn is the one add-on among names in dir for id's language,
+// whatever the rest of its name: one whose name ends in the same
+// language code as id, or, for an id with no language, the one with
+// none. Two or more such files give nothing, as does none.
+func onlyAddOn(dir string, names []string, id string) string {
+	code, _ := langOf(id)
+	found := ""
+	for _, n := range names {
+		stem, ok := strings.CutSuffix(strings.ToLower(n), addOnExt)
+		if !ok {
+			continue
+		}
+		if c, _ := langOf(stem); c != code {
+			continue
+		}
+		if found != "" {
+			return ""
+		}
+		found = filepath.Join(dir, n)
+	}
+	return found
+}
+
+// scanFiles is the variants of the story name of the files in dir with
+// the names given, from pkg if they are a package's, with addOn finding
+// each one's add-on by its file's stem and its id, and notes on the files
+// it leaves out.
+func scanFiles(dir, name string, names []string, pkg map[string][]byte, addOn func(stem, id string) string) ([]variant, []string) {
+	find := func(want string) string { // a file named want, whatever its case
+		if i := slices.IndexFunc(names, func(n string) bool { return strings.EqualFold(n, want) }); i >= 0 {
+			return filepath.Join(dir, names[i])
+		}
+		return ""
+	}
 	var out []variant
-	for _, e := range entries {
-		lower := strings.ToLower(e.Name())
+	for _, n := range names {
+		lower := strings.ToLower(n)
 		code, pre := strings.CutPrefix(lower, "waypoints_")
 		code, suf := strings.CutSuffix(code, ".json")
-		if e.IsDir() || !pre || !suf || code == "" {
+		if !pre || !suf || code == "" {
 			continue
 		}
 		id := strings.ToLower(name + "_" + code)
-		out = append(out, variant{id: id, title: name, waypoints: filepath.Join(dir, e.Name()),
-			categories: find("categories_" + code + ".json"), strs: find("strings_" + code + ".json"), addOn: find(id + addOnExt)})
+		out = append(out, variant{id: id, title: name, waypoints: filepath.Join(dir, n), pkg: pkg,
+			categories: find("categories_" + code + ".json"), strs: find("strings_" + code + ".json"), addOn: addOn("", id),
+			engine: find(engineFile), styles: find(stylesFile)})
 	}
 	var notes []string
+	if len(out) == 0 {
+		if out, notes = graphVariants(dir, name, names, pkg, addOn); len(out) > 0 {
+			slices.SortFunc(out, func(a, b variant) int { return strings.Compare(a.id, b.id) })
+			return out, notes
+		}
+	}
 	if len(out) > 0 {
-		for _, e := range entries {
-			if !e.IsDir() && isTwee(e.Name()) {
-				notes = append(notes, filepath.Join(dir, e.Name())+": ignored, as the folder's story is its waypoints files")
+		for _, n := range names {
+			if isTwee(n) && pkg == nil {
+				notes = append(notes, filepath.Join(dir, n)+": ignored, as the folder's story is its waypoints files")
 			}
 		}
 	} else {
-		for _, e := range entries { // in order of name, as ReadDir gives them
-			if e.IsDir() || !isTwee(e.Name()) {
+		for _, n := range names { // in order of name
+			if !isTwee(n) {
 				continue
 			}
-			path := filepath.Join(dir, e.Name())
-			if strings.EqualFold(filepath.Ext(e.Name()), ".txt") && !hasPassage(path) {
-				notes = append(notes, path+": ignored, as it has no :: passage line, so it isn't a Twee story")
+			path := filepath.Join(dir, n)
+			if strings.EqualFold(filepath.Ext(n), ".txt") && !passageIn(pkg, path) {
+				if pkg == nil { // packages ship such files: no note
+					notes = append(notes, path+": ignored, as it has no :: passage line, so it isn't a Twee story")
+				}
 				continue
 			}
-			stem := strings.TrimSuffix(e.Name(), filepath.Ext(e.Name()))
+			stem := strings.TrimSuffix(n, filepath.Ext(n))
 			id := strings.ToLower(name)
 			if _, ok := langOf(stem); ok {
 				id += "_" + strings.ToLower(stem[strings.LastIndexAny(stem, "_.")+1:])
@@ -136,30 +223,55 @@ func scanFolder(dir string) ([]variant, []string) {
 				notes = append(notes, fmt.Sprintf("%s: left out: %s is story %s too", path, filepath.Base(out[i].twee), id))
 				continue
 			}
-			add := find(stem + addOnExt)
-			out = append(out, variant{id: id, title: name, twee: path, addOn: add, old: strings.ToLower(stem)})
+			code := "en" // a file in no language takes the English strings
+			if _, ok := langOf(stem); ok {
+				code = strings.ToLower(stem[strings.LastIndexAny(stem, "_.")+1:])
+			}
+			v := variant{id: id, title: name, twee: path, pkg: pkg, addOn: addOn(stem, id), old: strings.ToLower(stem)}
+			if pkg != nil {
+				v.strs = find("strings_" + code + ".xml")
+			}
+			out = append(out, v)
 		}
 	}
 	slices.SortFunc(out, func(a, b variant) int { return strings.Compare(a.id, b.id) })
+	out, notes = dropOlderCopy(out, notes)
 	return out, notes
+}
+
+// passageIn reports whether the file at path, in pkg or else the
+// folder, has a Twee passage line, as hasPassage does.
+func passageIn(pkg map[string][]byte, path string) bool {
+	f, err := variant{pkg: pkg}.open(path)
+	if err != nil {
+		return true // let reading it report the error
+	}
+	defer f.Close()
+	return hasPassage(f)
 }
 
 // readVariant parses a folder story's variant, with its strings file and
 // its add-on if it has them. A strings file that can't be read is
 // reported by the story's check, and left out.
 func readVariant(v variant) (*story.Story, error) {
+	if v.unity != "" {
+		return readUnity(v)
+	}
 	if v.twee != "" {
 		return readTwee(v)
+	}
+	if v.nge != "" {
+		return readGraph(v)
 	}
 	if v.categories == "" {
 		return nil, errors.New("no categories file for its waypoints file")
 	}
-	w, err := os.Open(v.waypoints)
+	w, err := v.open(v.waypoints)
 	if err != nil {
 		return nil, err
 	}
 	defer w.Close()
-	c, err := os.Open(v.categories)
+	c, err := v.open(v.categories)
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +289,7 @@ func readVariant(v variant) (*story.Story, error) {
 	}
 	var strs io.Reader
 	if v.strs != "" {
-		f, err := os.Open(v.strs)
+		f, err := v.open(v.strs)
 		switch {
 		case err == nil:
 			defer f.Close()
@@ -186,29 +298,141 @@ func readVariant(v variant) (*story.Story, error) {
 			strs = errReader{err}
 		}
 	}
-	return story.ParseWaypointsStrings(w, c, strs, v.title, adds...)
+	opt := story.WaypointsOptions{Strings: strs}
+	opt.Engine, opt.Styles = v.small(v.engine), v.small(v.styles)
+	var derived []string
+	if v.app != nil && opt.Engine != nil { // an app of the engine's, whose code is read
+		var why string
+		if opt.Status, why = v.app.statusOf(); opt.Status == nil {
+			derived = append(derived, "derived StoryStatus: not made, as "+why)
+		} else {
+			derived = append(derived, "derived StoryStatus: the header the code shows above the story, its views in the app's layouts")
+		}
+		if opt.Styles != nil {
+			if f, why := v.app.facesOf(opt.Styles); f != nil {
+				opt.Faces = f
+				derived = append(derived, fmt.Sprintf("derived speakers' pictures: %d styles' pictures, as the code maps them, a line in no style shown as one style's", len(f.Pictures)))
+			} else if len(v.app.get().faces) > 0 && !strings.Contains(why, "maps no styles") {
+				derived = append(derived, "derived speakers' pictures: not made, as "+why)
+			}
+		}
+	}
+	name := v.title
+	label := v.app.label(v.id)
+	if label != "" {
+		name = label
+	}
+	st, err := story.ParseWaypointsWith(w, c, opt, name, adds...)
+	if err != nil {
+		return nil, err
+	}
+	if label != "" && st.Title == label { // the story's own StoryTitle wins: only then is the label its title
+		derived = append(derived, "derived title: the app's name, from its manifest, in the story's language where it has one")
+	}
+	st.Derived = append(st.Derived, derived...)
+	st.Derived = append(st.Derived, v.fetched...)
+	setPace(v, st, opt.Engine)
+	if v.fix != nil {
+		if line, warn := v.fix.report(); warn {
+			st.Notes = append(st.Notes, line)
+		} else {
+			st.Derived = append(st.Derived, line)
+		}
+	}
+	return st, nil
+}
+
+// The files of a waypoints story's app beside its story files: its
+// engine's script and its styles.
+const (
+	engineFile = "engine.js"
+	stylesFile = "styles.json"
+)
+
+// maxSmall is the most a file read whole for what it says, engine.js or
+// styles.json, may hold.
+const maxSmall = 4 << 20
+
+// small is the file at path, of v's, read whole; nil if there is none,
+// or it can't be read, or it is over maxSmall.
+func (v variant) small(path string) []byte {
+	if path == "" {
+		return nil
+	}
+	f, err := v.open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, maxSmall+1))
+	if err != nil || len(b) > maxSmall {
+		return nil
+	}
+	return b
 }
 
 // readTwee parses a folder story's Twee file, with its add-on if it
-// has one.
+// has one, plus, for a package's story, the passages it derives.
 func readTwee(v variant) (*story.Story, error) {
-	f, err := os.Open(v.twee)
+	f, err := v.open(v.twee)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	if v.addOn == "" {
-		return story.Parse(f, v.title)
+	var add []byte
+	var adds []io.Reader
+	if v.addOn != "" {
+		if add, err = os.ReadFile(v.addOn); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
+		if err == nil {
+			adds = append(adds, bytes.NewReader(add))
+		}
 	}
-	a, err := os.Open(v.addOn)
-	if errors.Is(err, fs.ErrNotExist) {
-		return story.Parse(f, v.title)
+	if v.pkg == nil {
+		return story.Parse(f, v.title, adds...)
 	}
+	src, err := io.ReadAll(io.LimitReader(f, int64(maxEntry)+1)) // read twice: alone, to derive, then layered
+	if err != nil {
+		return nil, err
+	} else if uint64(len(src)) > maxEntry {
+		return nil, fmt.Errorf("it is over the %d MB limit", maxEntry>>20)
+	}
+	base, err := story.Parse(bytes.NewReader(src), v.title)
 	if err != nil {
 		return nil, err
 	}
-	defer a.Close()
-	return story.Parse(f, v.title, a)
+	d, items := derive(v, base)
+	if story.AddOnPassage(add, "StorySpeakers") != nil { // the add-on's speakers replace those derived, and their default
+		d.DefaultSpeaker = ""
+		items = slices.DeleteFunc(items, func(it item) bool { return it.name == "default speaker" })
+	}
+	layer := d.Twee()
+	if sp := story.AddOnPassage(add, "StorySettings"); sp != nil && len(d.Settings()) > 0 {
+		adds = append(adds, strings.NewReader(mergeSettings(sp.Body, d.Settings())))
+	}
+	st, err := story.ParseLayered(bytes.NewReader(src), v.title, strings.NewReader(layer), adds...)
+	if err != nil {
+		return nil, err
+	}
+	note, detail := deriveNotes(items, layer, add, st)
+	made, more := codeRules(v, st)
+	switch {
+	case len(made) > 0 && note != "":
+		note = strings.Replace(note, " (storyengine check -v", ", "+strings.Join(made, ", ")+" (storyengine check -v", 1)
+	case len(made) > 0:
+		note = "derived from its package: " + strings.Join(made, ", ") + " (storyengine check -v says how)"
+	}
+	if note != "" {
+		st.Notes = append(st.Notes, note)
+	}
+	st.Derived = append(detail, more...)
+	setPace(v, st, nil)
+	if m := mapFor(v, st); m != nil {
+		st.Map = m
+		st.Derived = append(st.Derived, m.summary())
+	}
+	return st, nil
 }
 
 // errReader is a file that can't be read: each read is its error.
@@ -234,11 +458,27 @@ func unpairedStrings(dir string, vs []variant) []string {
 }
 
 // variantOfFile is the variant of a folder story that path, its
-// waypoints file or its add-on, belongs to.
+// waypoints file or its add-on, belongs to, or, in the stories folder,
+// of a package there that path is the add-on of.
 func variantOfFile(path string) (variant, bool) {
-	for _, v := range folderVariants(filepath.Dir(path)) {
-		for _, f := range []string{v.waypoints, v.categories, v.strs, v.addOn, v.twee} {
-			if f != "" && strings.EqualFold(filepath.Base(f), filepath.Base(path)) {
+	dir := filepath.Dir(path)
+	of := func(vs []variant) (variant, bool) {
+		for _, v := range vs {
+			for _, f := range []string{v.waypoints, v.categories, v.strs, v.addOn, v.twee, v.nge} {
+				if f != "" && strings.EqualFold(filepath.Base(f), filepath.Base(path)) {
+					return v, true
+				}
+			}
+		}
+		return variant{}, false
+	}
+	if !isStoriesFolder(dir) {
+		return of(folderVariants(dir))
+	}
+	ds, _ := droppedIn(dir, nil) // an add-on of a package there
+	for _, d := range ds {
+		if vs, _ := scanPackage(d.path, d.id, d.addOn); len(vs) > 0 {
+			if v, ok := of(vs); ok {
 				return v, true
 			}
 		}
@@ -248,23 +488,28 @@ func variantOfFile(path string) (variant, bool) {
 
 // checkVariants checks each variant of a folder story, as checkFiles does
 // a file, each passage no path reaches on a line of its own if each is
-// set; it is 1 if any has a problem.
-func checkVariants(label string, vs []variant, each bool, out io.Writer) int {
-	if len(vs) == 0 {
-		fmt.Fprintf(out, "%s: no waypoints_XX.json or Twee story file in it\n", label)
-		return 1
-	}
+// set, after notes on what it left out; it is 1 if any has a problem.
+func checkVariants(label string, vs []variant, notes []string, each bool, out io.Writer) int {
+	dir := "" // the folder whose story vs is
 	if st, err := os.Stat(label); err == nil && st.IsDir() {
+		dir = label
 		for _, f := range unpairedStrings(label, vs) {
 			fmt.Fprintf(out, "%s: ignored, as there's no waypoints file in its language\n", f)
 		}
-		_, notes := scanFolder(label)
-		for _, n := range notes {
+	} else if err == nil && isPackage(label) {
+		dir = filepath.Dir(label)
+	}
+	for _, n := range notes {
+		fmt.Fprintln(out, n)
+	}
+	if dir != "" && !(isPackage(label) && isStoriesFolder(dir)) { // a package there takes no story file's id
+		for _, n := range clashes(dir, vs) {
 			fmt.Fprintln(out, n)
 		}
-		for _, n := range clashes(label, vs) {
-			fmt.Fprintln(out, n)
-		}
+	}
+	if len(vs) == 0 {
+		fmt.Fprintf(out, "%s: no waypoints_XX.json or Twee story file in it\n", label)
+		return 1
 	}
 	code := 0
 	var ids []string
@@ -276,7 +521,7 @@ func checkVariants(label string, vs []variant, each bool, out io.Writer) int {
 		if _, lang := langOf(v.id); st != nil && lang { // one with no language is listed apart
 			read[v.id] = st
 		}
-		if st != nil && v.twee != "" {
+		if st != nil {
 			ids, sts = append(ids, v.id), append(sts, st)
 		}
 	}
@@ -285,6 +530,9 @@ func checkVariants(label string, vs []variant, each bool, out io.Writer) int {
 	}
 	if d := releaseDates(read, slices.Sorted(maps.Keys(read))); len(d) > 1 {
 		fmt.Fprintf(out, "%s: its languages' release dates differ (%s): it is listed by the earliest\n", label, strings.Join(d, ", "))
+	}
+	if h, all := categoryOf(read, slices.Sorted(maps.Keys(read))); len(all) > 1 {
+		fmt.Fprintf(out, "%s: its languages' categories differ (%s): it is listed under %q\n", label, quoteAll(all), h)
 	}
 	return code
 }
@@ -311,7 +559,7 @@ func clashes(dir string, vs []variant) []string {
 	return out
 }
 
-// shareTitle gives a folder story's Twee variants, sts with their ids,
+// shareTitle gives a folder story's variants, sts with their ids,
 // one title, so they are listed as one: the title most of them have, on
 // a tie the English one's, else the first one's. It is true if they had
 // more than one.
@@ -355,6 +603,15 @@ func report(path string, st *story.Story, err error, each bool, out io.Writer) i
 	for _, n := range st.Notes {
 		fmt.Fprintf(out, "%s: %s\n", path, n)
 	}
+	if n := st.MacroUses("img"); n > 0 && (st.Picture == nil || st.Picture.Open == nil) {
+		fmt.Fprintf(out, "%s: %d <<img>> pictures left out, as no game package has them\n", path, n)
+	}
+	if each {
+		for _, n := range st.Derived {
+			fmt.Fprintf(out, "%s: %s\n", path, n)
+		}
+		fmt.Fprintf(out, "%s: pace: %s\n", path, paceNote(st))
+	}
 	for i, x := range st.Extras {
 		fmt.Fprintf(out, "%s: extra story %q, from %q: %d endings\n", path, x.Text, x.Target, len(st.Extra(i).Endings()))
 	}
@@ -370,4 +627,75 @@ func report(path string, st *story.Story, err error, each bool, out io.Writer) i
 		fmt.Fprintf(out, "%s: %s\n", path, p)
 	}
 	return 1
+}
+
+// dropOlderCopy leaves out of a folder story's variants, vs, its Twee
+// file in no language if it is an older copy of one language's: if, of
+// that one alone, it has 90% or more of its passages, each a passage of
+// the same name and text, line endings, trailing spaces and a byte order
+// mark aside. The language's variant takes its saves, by its id and its
+// old one (older), and a note says so, and that its add-on is not used.
+func dropOlderCopy(vs []variant, notes []string) ([]variant, []string) {
+	nolang := slices.IndexFunc(vs, func(v variant) bool { _, lang := langOf(v.id); return v.twee != "" && !lang })
+	if nolang < 0 || len(vs) < 2 {
+		return vs, notes
+	}
+	mine := passageHashes(vs[nolang])
+	if len(mine) == 0 {
+		return vs, notes
+	}
+	match, same := -1, 0
+	for j, v := range vs {
+		if _, lang := langOf(v.id); !lang || v.twee == "" {
+			continue
+		}
+		theirs, n := passageHashes(v), 0
+		for h := range mine {
+			if theirs[h] {
+				n++
+			}
+		}
+		if n*10 >= len(mine)*9 {
+			if match >= 0 {
+				return vs, notes // a copy of two languages' is no one's
+			}
+			match, same = j, n
+		}
+	}
+	if match < 0 {
+		return vs, notes
+	}
+	code, _ := langOf(vs[match].id)
+	note := fmt.Sprintf("%s: an older copy of the _%s story (%d of %d passages the same); not listed", vs[nolang].twee, code, same, len(mine))
+	if a := vs[nolang].addOn; a != "" {
+		note += fmt.Sprintf(", nor its add-on, %s", filepath.Base(a))
+	}
+	notes = append(notes, note)
+	vs[match].older = []string{vs[nolang].id, vs[nolang].old}
+	return slices.Delete(vs, nolang, nolang+1), notes
+}
+
+// passageHashes is a hash of each passage of a Twee variant's file, of
+// its name and its text, line endings, trailing spaces and a byte order
+// mark aside; none if it can't be read.
+func passageHashes(v variant) map[[sha256.Size]byte]bool {
+	f, err := v.open(v.twee)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	st, err := story.Parse(io.LimitReader(f, int64(maxEntry)), v.id)
+	if err != nil {
+		return nil
+	}
+	out := map[[sha256.Size]byte]bool{}
+	for name, p := range st.Passages {
+		body := strings.ReplaceAll(strings.ReplaceAll(strings.TrimPrefix(p.Body, "\ufeff"), "\r\n", "\n"), "\r", "\n")
+		lines := strings.Split(body, "\n")
+		for k, l := range lines {
+			lines[k] = strings.TrimRight(l, " \t")
+		}
+		out[sha256.Sum256([]byte(name+"\x00"+strings.TrimRight(strings.Join(lines, "\n"), "\n")))] = true
+	}
+	return out
 }

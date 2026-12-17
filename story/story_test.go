@@ -677,9 +677,9 @@ Years later.
 		t.Errorf("a link after the marker: endings %q", e)
 	}
 	// The apps' own marker needs no StoryEndMarker: a line that is only
-	// those two words as one, or joined by an underscore, case, bold and
-	// italics aside.
-	for _, line := range []string{"GAME" + "OVER", "**Game" + "Over**", "_game_" + "over_"} {
+	// those two words as one, or joined by an underscore, or as Korean
+	// writes them, case, spaces, bold and italics aside.
+	for _, line := range []string{"GAME" + "OVER", "**Game" + "Over**", "_game_" + "over_", "게임" + "오버", "게임  오버"} {
 		g := parse(t, ":: Start\nBye, Bob.\n"+line+"\n[[Start]]\n")
 		if r := render(t, g, "Start", Vars{}); !slices.Equal(r.Lines, []string{"Bye, Bob."}) || !r.End {
 			t.Errorf("%q: %+v", line, r)
@@ -872,5 +872,27 @@ func TestDoubledLinkStart(t *testing.T) {
 	}
 	if n != 2 {
 		t.Errorf("problems %q", Check(s))
+	}
+}
+
+// TestAfterEndPassage: StoryAfterEnd's lines between two delays are a
+// post, after the delays before it added up; a delay that isn't one, or
+// another link, is reported, and it is no passage of the story's.
+func TestAfterEndPassage(t *testing.T) {
+	s, err := Parse(strings.NewReader(":: Start\nHi.\n\n:: StoryAfterEnd\nNow.\n[[delay 0.5h]]\n[Bob waits.]\nStill.\n[[delay 2h]]\n[[delay 3h]]\n[Alice too.]\n[[delay soon]]\n[[Start]]\n"), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, l := range s.AfterEnd {
+		got = append(got, l.After.String()+" "+strings.ReplaceAll(l.Passage.Body, "\n", "|"))
+	}
+	want := []string{"0s Now.", "30m0s [Bob waits.]|Still.", "5h30m0s [Alice too.]|[[Start]]"}
+	if !slices.Equal(got, want) {
+		t.Errorf("posts %q, want %q", got, want)
+	}
+	ps := Check(s)
+	if len(ps) != 2 || !strings.Contains(ps[0], "a delay") || !strings.Contains(ps[1], "a link that isn't a delay") {
+		t.Errorf("check %q", ps)
 	}
 }

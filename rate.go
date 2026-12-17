@@ -230,6 +230,7 @@ func (s *server) renameLocked(ch *chat, id, to string) {
 		swap(&ch.Held[i].Op.Post)
 		swap(&ch.Held[i].Op.ReplyTo)
 	}
+	s.renameHandoffLocked(ch, id, to)
 	if to == "" { // a buttons op naming it, still held, can't go; a reply to it goes as a post
 		ch.Held = slices.DeleteFunc(ch.Held, func(h heldOp) bool { return h.Op.Op == "buttons" && h.Op.Post == "" })
 	}

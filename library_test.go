@@ -1,0 +1,368 @@
+package main
+
+import (
+	"bytes"
+	"encoding/base64"
+	"errors"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/robdevops/storyengine/internal/arsc/arsctest"
+	"github.com/robdevops/storyengine/internal/dex/dextest"
+	"github.com/robdevops/storyengine/story"
+)
+
+// The tests of what a game's app runs of its story in its own code, and
+// of how the lines its library paces, or shows as pictures, are posted.
+
+const (
+	garden   = "Lgarden/Story;"
+	list     = "Lgarden/List;"
+	picA     = 0x7f020001
+	picB     = 0x7f020002
+	pngA     = "\x89PNG Alice's picture"
+	pngB     = "\x89PNG Bob's picture"
+	patternT = "Ljava/util/regex/Pattern;"
+)
+
+// lightDex is a fake app's code: a story class whose constructor keeps
+// the regular expression <<glow (.+?)>> in a field, whose line method,
+// where a line matches it, passes its group, read as a whole number, to
+// glow(int), which adds it to $light; and a list whose row for a line
+// with "showpic" in it shows the picture pick() chooses, a if $won is
+// "1", else b, the line's text with the marker replaced by nothing.
+func lightDex() []byte {
+	var f dextest.File
+	re := f.Field(garden, "glowRe", patternT)
+	compile := f.MethodSig(patternT, "compile", patternT, "Ljava/lang/String;")
+	f.CodeOf(f.MethodSig(garden, "<init>", "V"), 3, 1, dextest.Join(
+		dextest.ConstString(0, f.Str("<<glow (.+?)>>")),
+		dextest.InvokeStatic(compile, 0), dextest.MoveResult(0),
+		dextest.IputObject(0, 2, re), dextest.ReturnVoid())...)
+	group := f.MethodSig("Ljava/util/regex/Matcher;", "group", "Ljava/lang/String;", "I")
+	parse := f.MethodSig("Ljava/lang/Integer;", "parseInt", "I", "Ljava/lang/String;")
+	glow := f.MethodSig(garden, "glow", "V", "I")
+	f.CodeOf(f.MethodSig(garden, "line", "V", "Ljava/lang/String;"), 6, 2, dextest.Join(
+		dextest.IgetObject(0, 4, re),
+		dextest.Invoke(group, 0, 1), dextest.MoveResult(2),
+		dextest.InvokeStatic(parse, 2), dextest.MoveResultValue(2),
+		dextest.Invoke(glow, 4, 2), dextest.ReturnVoid())...)
+	vars := f.MethodSig(garden, "getVariables", "Ljava/util/HashMap;")
+	get := f.MethodSig("Ljava/util/HashMap;", "get", "Ljava/lang/Object;", "Ljava/lang/Object;")
+	put := f.MethodSig("Ljava/util/HashMap;", "put", "Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/lang/Object;")
+	str := f.MethodSig("Ljava/lang/String;", "valueOf", "Ljava/lang/String;", "I")
+	f.CodeOf(glow, 6, 2, dextest.Join(
+		dextest.Invoke(vars, 4), dextest.MoveResult(0),
+		dextest.ConstString(1, f.Str("$light")),
+		dextest.Invoke(get, 0, 1), dextest.MoveResult(2),
+		dextest.InvokeStatic(parse, 2), dextest.MoveResultValue(2),
+		dextest.Op(0xb0, 2|5<<4), // add-int/2addr v2, v5
+		dextest.InvokeStatic(str, 2), dextest.MoveResult(2),
+		dextest.Invoke(put, 0, 1, 2), dextest.ReturnVoid())...)
+
+	contains := f.MethodSig("Ljava/lang/String;", "contains", "Z", "Ljava/lang/CharSequence;")
+	f.CodeOf(f.MethodSig(list, "getItemViewType", "I", "Ljava/lang/String;"), 4, 2, dextest.Join(
+		dextest.ConstString(0, f.Str("showpic")),
+		dextest.Invoke(contains, 3, 0), dextest.MoveResultValue(0), dextest.Op(0x0f, 0))...)
+	replace := f.MethodSig("Ljava/lang/String;", "replace", "Ljava/lang/String;", "Ljava/lang/CharSequence;", "Ljava/lang/CharSequence;")
+	pick := f.MethodSig(list, "pick", "Ljava/lang/Integer;")
+	intValue := f.MethodSig("Ljava/lang/Integer;", "intValue", "I")
+	setImage := f.MethodSig("Landroid/widget/ImageView;", "setImageResource", "V", "I")
+	f.CodeOf(f.MethodSig(list, "getView", "V", "Ljava/lang/String;"), 8, 2, dextest.Join(
+		dextest.ConstString(0, f.Str("showpic")), dextest.ConstString(1, f.Str("")),
+		dextest.Invoke(replace, 7, 0, 1), dextest.MoveResult(2),
+		dextest.Invoke(pick, 6), dextest.MoveResult(3),
+		dextest.Invoke(intValue, 3), dextest.MoveResultValue(3),
+		dextest.Invoke(setImage, 4, 3), dextest.ReturnVoid())...)
+	getVar := f.MethodSig(garden, "getVariable", "Ljava/lang/Object;", "Ljava/lang/String;")
+	inst := f.MethodSig(garden, "getInstance", garden)
+	eq := f.MethodSig("Ljava/lang/String;", "equalsIgnoreCase", "Z", "Ljava/lang/String;")
+	box := f.MethodSig("Ljava/lang/Integer;", "valueOf", "Ljava/lang/Integer;", "I")
+	f.CodeOf(pick, 4, 1, dextest.Join(
+		dextest.InvokeStatic(inst), dextest.MoveResult(0),
+		dextest.ConstString(1, f.Str("$won")),
+		dextest.Invoke(getVar, 0, 1), dextest.MoveResult(1),
+		dextest.ConstString(2, f.Str("1")),
+		dextest.Invoke(eq, 1, 2), dextest.MoveResultValue(2),
+		dextest.IfEqz(2, 10),
+		[]uint16{0x14 | 2<<8, picA & 0xffff, picA >> 16},
+		dextest.InvokeStatic(box, 2), dextest.MoveResult(2), dextest.ReturnObject(2),
+		[]uint16{0x14 | 2<<8, picB & 0xffff, picB >> 16},
+		dextest.InvokeStatic(box, 2), dextest.MoveResult(2), dextest.ReturnObject(2),
+	)...)
+	return f.Bytes()
+}
+
+// lightGame is a story that uses the fake app's macro and picture row.
+const lightGame = `:: StoryTitle
+Alice in the Dark
+
+:: Start
+<<set $light to 1>><<set $won to 0>>
+<<glow 5>><<glow 2>>Alice sees <<print $light>>.
+[[Win]] | [[Lose]]
+
+:: Win
+<<set $won to 1>>
+showpic Bob waves.
+Bye.
+
+:: Lose
+showpic
+Bye.
+`
+
+// lightPackage is the fake app's package: a zip of split APKs whose
+// base has the code, the story, a resource table and the two pictures.
+func lightPackage(t *testing.T) string {
+	table := arsctest.Table(
+		arsctest.Entry{ID: picA, Type: "drawable", Path: "res/drawable/a.png"},
+		arsctest.Entry{ID: picB, Type: "drawable", Path: "res/drawable/b.png"},
+	)
+	apk := zipOf(t, map[string]string{"classes.dex": string(lightDex()), "assets/StoryData_en.txt": lightGame,
+		"resources.arsc": string(table), "res/drawable/a.png": pngA, "res/drawable/b.png": pngB})
+	return zipOf(t, map[string]string{"base.apk": apk, "config.en.apk": zipOf(t, map[string]string{"res/values/x.xml": "x"})})
+}
+
+// TestCodeRules: a story read from its package runs the macro its app's
+// code runs, from that code, and shows, for a line with the marker the
+// app's list tests for, the picture the code chooses by the story's
+// variables, read from the package; check says so. The same story in a
+// folder of its own runs none.
+func TestCodeRules(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "light")
+	writeFiles(t, dir, map[string]string{"game.zip": lightPackage(t)})
+	st := readOnly(t, dir)
+	if st.Macros["glow"] == nil || st.Picture == nil || st.Picture.Marker != "showpic" {
+		t.Fatalf("macros %v, picture %+v", st.Macros, st.Picture)
+	}
+	v := story.Vars{}
+	r, err := st.Render(st.Passages["Start"], v, story.Visits{})
+	if err != nil || r.Lines[0] != "Alice sees 8." || v["light"] != 8.0 {
+		t.Errorf("lines %q, light %#v, %v", r.Lines, v["light"], err)
+	}
+	for passage, want := range map[string]string{"Win": "res/drawable/a.png", "Lose": "res/drawable/b.png"} {
+		r, err := st.Render(st.Passages[passage], story.Vars{"won": 0.0}, story.Visits{})
+		text := map[string]string{"Win": "Bob waves.", "Lose": ""}[passage]
+		if err != nil || r.Pictures[0] != want || r.Lines[0] != text || len(r.Lines) != 2 {
+			t.Errorf("%s: %q %v %v", passage, r.Lines, r.Pictures, err)
+		}
+	}
+	if b, err := st.Picture.Open("res/drawable/a.png"); err != nil || string(b) != pngA {
+		t.Errorf("the picture %q, %v", b, err)
+	}
+	var out bytes.Buffer
+	checkFiles([]string{"-v", dir}, &out)
+	for _, want := range []string{"macro <<glow>>, picture rows (storyengine check -v", "derived macro <<glow>>: run from the code", "2 uses",
+		`derived picture rows: a line with the marker the code's list tests for, "showpic", shows the picture the code chooses by the story's variables, of 2; 2 lines`} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("check has no %q:\n%s", want, out.String())
+		}
+	}
+	plain := filepath.Join(t.TempDir(), "plain")
+	writeFiles(t, plain, map[string]string{"light.twee": lightGame})
+	if st := readOnly(t, plain); st.Macros != nil || st.Picture != nil {
+		t.Errorf("a folder story's macros %v, picture %v", st.Macros, st.Picture)
+	}
+}
+
+// TestCodeRulesUnused: a macro or picture row the story doesn't use is
+// not made, nor said.
+func TestCodeRulesUnused(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "light")
+	apk := zipOf(t, map[string]string{"classes.dex": string(lightDex()), "assets/StoryData_en.txt": ":: Start\nAlice waits.\n"})
+	writeFiles(t, dir, map[string]string{"game.apk": apk})
+	if st := readOnly(t, dir); st.Macros != nil || st.Picture != nil || slices.ContainsFunc(st.Notes, func(n string) bool { return strings.Contains(n, "glow") }) {
+		t.Errorf("macros %v, picture %v, notes %q", st.Macros, st.Picture, st.Notes)
+	}
+}
+
+// FuzzCodeRules: no code, however damaged, makes reading its macros and
+// picture rows, or running them, panic.
+func FuzzCodeRules(f *testing.F) {
+	f.Add(lightDex())
+	f.Fuzz(func(t *testing.T, b []byte) {
+		app := readAppCode([][]byte{b})
+		for _, m := range app.macros {
+			if m.prog != nil {
+				m.prog.Run(host(story.Vars{"light": 1.0}), 3)
+			}
+		}
+		for _, p := range app.pics {
+			if p.prog != nil {
+				p.prog.Run(host(story.Vars{"won": "1"}))
+			}
+		}
+	})
+}
+
+// TestPacedPosts: a line in <<slow>> takes three times as long to read,
+// and the line after it waits for that.
+func TestPacedPosts(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "paced", ":: Start\nHi, Bob.\n<<slow>>\nHi, Bob.\n<<endslow>>\nHi, Bob.\nBye.\n")
+	r.restart(nil)
+	if res := r.story("paced", aliceDM, alice, false); !strings.HasPrefix(words(res), "Starting") {
+		t.Fatalf("start %q", words(res))
+	}
+	r.clock.advance(2 * time.Second)
+	if p := r.posts(); !slices.Equal(p, []string{"Hi, Bob."}) {
+		t.Fatalf("first %q", p)
+	}
+	// "Hi, Bob.": 1.82s to read; in <<slow>>, 5.46s.
+	for _, wait := range []time.Duration{1820 * time.Millisecond, 5460 * time.Millisecond} {
+		r.clock.advance(wait - time.Millisecond)
+		if p := r.posts(); len(p) != 0 {
+			t.Fatalf("after %v: too soon %q", wait, p)
+		}
+		r.clock.advance(time.Millisecond)
+		if p := r.posts(); !slices.Equal(p, []string{"Hi, Bob."}) {
+			t.Fatalf("after %v: %q", wait, p)
+		}
+	}
+}
+
+// TestBeatPosts: a line after a <<beat>> comes no sooner than the beat
+// after the line before it.
+func TestBeatPosts(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "beat", ":: Start\nHi, Bob.\n<<beat 20s>>\nHi, Bob.\nBye.\n")
+	r.restart(nil)
+	if res := r.story("beat", aliceDM, alice, false); !strings.HasPrefix(words(res), "Starting") {
+		t.Fatalf("start %q", words(res))
+	}
+	r.clock.advance(2 * time.Second)
+	if p := r.posts(); !slices.Equal(p, []string{"Hi, Bob."}) {
+		t.Fatalf("first %q", p)
+	}
+	r.clock.advance(20*time.Second - time.Millisecond)
+	if p := r.posts(); len(p) != 0 {
+		t.Fatalf("the line after the beat too soon %q", p)
+	}
+	r.clock.advance(time.Millisecond)
+	if p := r.posts(); !slices.Equal(p, []string{"Hi, Bob."}) {
+		t.Fatalf("the line after the beat %q", p)
+	}
+}
+
+// TestPicturePost: a line that shows a picture is posted with it, as an
+// image, with the line's text; a picture that can't be read, or is too
+// big, leaves the text alone, and a line with no text then posts
+// nothing.
+func TestPicturePost(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "pic", ":: Start\nHello.\nshowpic Alice waves.\nshowpic\nBye.\n")
+	r.restart(nil)
+	files := map[string]string{"res/drawable/a.png": pngA, "res/drawable-xxhdpi/big.jpg": strings.Repeat("x", maxPicture+1)}
+	chosen := "res/drawable/a.png"
+	r.s.mu.Lock()
+	r.s.stories["pic"].Picture = &story.Picture{Marker: "showpic",
+		Choose: func(story.Vars) (string, error) { return chosen, nil },
+		Open: func(name string) ([]byte, error) {
+			if b, ok := files[name]; ok {
+				return []byte(b), nil
+			}
+			return nil, errors.New("no such file")
+		}}
+	r.s.mu.Unlock()
+	r.story("pic", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	var got []string
+	for _, o := range r.ops() {
+		if o.Op != "post" {
+			continue
+		}
+		var imgs []string
+		for _, img := range o.Images {
+			b, _ := base64.StdEncoding.DecodeString(img.Data)
+			imgs = append(imgs, img.Name+" "+img.MimeType+" "+string(b))
+		}
+		got = append(got, o.Text+"|"+strings.Join(imgs, ","))
+	}
+	want := []string{"Hello.|", "Alice waves.|a.png image/png " + pngA, "|a.png image/png " + pngA, "Bye.|"}
+	if !slices.Equal(got[:min(len(got), 4)], want) {
+		t.Errorf("posts %q", got)
+	}
+	for _, c := range []string{"res/drawable-xxhdpi/big.jpg", "res/drawable/none.png"} {
+		chosen = c
+		r.story("restart", aliceDM, alice, false)
+		r.clock.advance(time.Minute)
+		if p := r.posts(); !slices.Contains(p, "Alice waves.") || slices.Contains(p, "") {
+			t.Errorf("%s: %q", c, p)
+		}
+	}
+	if !strings.Contains(r.logs.String(), "a picture is over 2 MB") || strings.Contains(r.logs.String(), "Alice") {
+		t.Errorf("log:\n%s", r.logs)
+	}
+}
+
+// TestPreviousPlay: previous() is the passage played before, a part
+// made at a pause counting as its passage; a checkpoint keeps it, so a
+// rewind to it has it again.
+func TestPreviousPlay(t *testing.T) {
+	st, err := story.Parse(strings.NewReader(":: StoryCheckpoints\n[[At the yard|Yard]]\n\n:: Start\n[[Hall]]\n\n:: Hall\nAlice waits.\n[[delay 90s]]\nBob left <<print previous()>>.\n[[Yard]]\n\n:: Yard\nFrom <<print previous()>>.\n"), "prev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &server{stories: map[string]*story.Story{"prev": st}}
+	p := &play{Story: "prev", Vars: story.Vars{}}
+	for _, name := range []string{"Start", "Hall", "Hall ~1", "Yard"} {
+		if err := s.enterLocked(p, name, nil); err != nil {
+			t.Fatal(err)
+		}
+		if name == "Hall ~1" && !slices.Equal(p.Lines, []string{"Bob left Start."}) { // after its pause, a passage is still the one it was
+			t.Errorf("after the pause: %q", p.Lines)
+		}
+	}
+	if !slices.Equal(p.Lines, []string{"From Hall."}) || p.Mark == nil || p.Mark.Previous != "Hall" {
+		t.Fatalf("lines %q, mark %+v", p.Lines, p.Mark)
+	}
+	back := &play{Story: "prev", Vars: story.Vars{}, Previous: p.Mark.Previous} // a rewind, as startLocked makes it
+	if err := s.enterLocked(back, p.Mark.Passage, nil); err != nil || !slices.Equal(back.Lines, []string{"From Hall."}) {
+		t.Errorf("rewound: %q, %v", back.Lines, err)
+	}
+}
+
+// TestPlayLines: a line's pace, picture, countdown mark and beat are
+// kept with it, and read back; a line with none is kept as it is.
+func TestPlayLines(t *testing.T) {
+	r := story.Result{Lines: []string{"Alice.", "Bob.", ""}, Pace: []float64{3, 1, 1.0 / 3}, Pictures: map[int]string{2: "res/drawable/a.png"}}
+	ls := playLines(r)
+	for i, l := range ls {
+		text, pace, pic := lineParts(l)
+		if text != r.Lines[i] || pace != r.Pace[i] || pic != r.Pictures[i] {
+			t.Errorf("%d: %q %v %q", i, text, pace, pic)
+		}
+	}
+	if ls[1] != "Bob." {
+		t.Errorf("a plain line %q", ls[1])
+	}
+	for _, bad := range []string{"0", "-1", "11", "x"} { // a pace out of bounds is 1
+		if text, pace, _ := lineParts(paceMark + bad + paceMark + "Bob."); text != "Bob." || pace != 1 {
+			t.Errorf("pace %s: %q %v", bad, text, pace)
+		}
+	}
+	r = story.Result{Lines: []string{"Alice.", "Bob."}, Pace: []float64{1, 3}, Beats: []time.Duration{0, 6 * time.Second}, Ticks: []int{1}}
+	ls = playLines(r)
+	if text, pace, _ := lineParts(ls[1]); text != "Bob." || pace != 3 || ls[0] != "Alice." {
+		t.Errorf("with a beat: %q %v, %q", text, pace, ls[0])
+	}
+	if l, beat := lineBeat(ls[1]); beat != 6*time.Second || !strings.HasPrefix(l, tickMark+paceMark) {
+		t.Errorf("beat %v of %q", beat, l)
+	}
+	for _, bad := range []string{beatMark + "x" + beatMark + "Bob.", beatMark + "-5" + beatMark + "Bob."} {
+		if l, beat := lineBeat(bad); l != "Bob." || beat != 0 {
+			t.Errorf("%q: %q %v", bad, l, beat)
+		}
+	}
+	if _, beat := lineBeat(beatMark + "99999999999" + beatMark + "Bob."); beat != maxBeat {
+		t.Errorf("a long beat %v", beat)
+	}
+	plain := story.Result{Lines: []string{"Alice."}}
+	if got := playLines(plain); &got[0] != &plain.Lines[0] {
+		t.Error("lines with no pace or picture copied")
+	}
+}

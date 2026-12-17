@@ -1,0 +1,521 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"image"
+	"image/color"
+	"image/png"
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/robdevops/storyengine/internal/crunch"
+	"github.com/robdevops/storyengine/internal/crunch/crunchtest"
+	"github.com/robdevops/storyengine/internal/fungus"
+	"github.com/robdevops/storyengine/internal/fungus/fungustest"
+	"github.com/robdevops/storyengine/internal/unity"
+	"github.com/robdevops/storyengine/internal/unity/layout"
+	"github.com/robdevops/storyengine/internal/unity/unitytest"
+	"github.com/robdevops/storyengine/story"
+)
+
+// gardenData is the garden game's data folder, named after the game:
+// Alice at the Gate.
+const gardenData = "Alice at the Gate_Data"
+
+// gardenScenes are the garden game's scenes: a title with no flowchart,
+// and the garden. Alice says hello, Bob can ring a bell, open the gate
+// and get a postcard, whose taking sends the chain's first message:
+// Alice's thanks, a save, a sweep of the saves that keeps the medals, a
+// medal, then the title scene again, an ending. The postcard's picture
+// is the bottom right quarter of a crunched texture, all of it lime.
+func gardenScenes() []*fungustest.Scene {
+	const on, str = 2, 5
+	title := &fungustest.Scene{Path: "Assets/Title.unity"}
+	title.Object("Title", true)
+	s := &fungustest.Scene{Path: "Assets/Garden.unity"}
+	fc := s.Object("Garden", true)
+	visits := s.Add(fc, "Fungus", "IntegerVariable", fungustest.IntVar(0, "visits", 1))
+	s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart(visits))
+	start := s.Add(fc, "Fungus", "Block", nil)
+	gate := s.Add(fc, "Fungus", "Block", nil)
+	card := s.Add(fc, "Fungus", "Block", nil)
+	ring := s.Add(fc, "Fungus", "Block", nil)
+	enabled := s.Add(fc, "Fungus", "FlowchartEnabled", fungustest.Handler(start))
+	onCard := s.Add(fc, "Fungus", "MessageReceived", fungustest.Message(card, fungustest.ChainPrefix+"1"))
+	onRing := s.Add(fc, "Fungus", "MessageReceived", fungustest.Message(ring, "ring"))
+	hello := s.Add(fc, "Garden", "AliceSays", fungustest.Say(1, 0, "Hello, Bob.", false))
+	think := s.Add(fc, "Garden", "BobThinks", fungustest.Say(2, 0, "It rings softly.", false))
+	menu := s.Add(fc, "Fungus", "Menu", fungustest.Menu(3, 0, "Open the gate", gate, false))
+	open := s.Add(fc, "Fungus", "Say", fungustest.Say(4, 0, "I open the gate.", false))
+	tex := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "card", Width: 8, Height: 8, Format: crunch.DXT1Crunched,
+		Data: crunchtest.Encode(8, 8, false, quarters())}.Bytes())
+	sprite := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "card", Rect: [4]float32{4, 0, 4, 4},
+		TextureRect: [4]float32{4, 0, 4, 4}, Texture: fungustest.Ref(tex)}.Bytes())
+	post := s.Add(fc, "Garden", "Postcard", fungustest.Picture(5, 0, sprite, "A card for you.", false))
+	thanks := s.Add(fc, "Garden", "AliceSays", fungustest.Say(6, 0, "That was my first card.", false))
+	save := s.Add(fc, "Fungus", "SaveVariable", fungustest.SaveVariable(7, 0, fungustest.MedalKey, visits))
+	sweep := s.Add(fc, "Garden", "Sweep", fungustest.Command(8, 0))
+	medal := s.Add(fc, "Garden", "Medal", fungustest.Medal(9, 0, 2))
+	home := s.Add(fc, "Garden", "Path", fungustest.Path(10, 0, "Title"))
+	s.Replace(start, fungustest.Block(20, "Start", enabled, hello))
+	s.Replace(ring, fungustest.Block(21, "Ring", onRing, think, menu))
+	s.Replace(gate, fungustest.Block(22, "Gate", 0, open, post))
+	s.Replace(card, fungustest.Block(23, "Card", onCard, thanks, save, sweep, medal, home))
+	s.Dialog("AliceBox", "Alice")
+	s.Dialog("ThoughtBox", "")
+	bell := s.Add(s.Object("Bell", true), "Garden", "Bell", fungustest.Bell(0))
+	s.AddTo(s.Object("Bell button", true), fungustest.UI, "UnityEngine.UI", "Button", true,
+		fungustest.Event(fungustest.Call{Target: bell, Method: "Ring", Mode: str, Arg: "ring", State: on}))
+	return []*fungustest.Scene{title, s}
+}
+
+// quarters are the DXT1 blocks of an 8 by 8 texture, as Unity keeps
+// them, the bottom row first: red and lime below, blue and white above.
+func quarters() []byte {
+	var b []byte
+	for _, c := range []uint16{0xF800, 0x07E0, 0x001F, 0xFFFF} {
+		b = append(b, crunchtest.DXT1(c, 0, [16]uint8{})...)
+	}
+	return b
+}
+
+// pngOf is the picture png, decoded; it fails the test if it isn't one.
+func pngOf(t *testing.T, b []byte) image.Image {
+	t.Helper()
+	m, err := png.Decode(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// solid reports whether m is w by h pixels, all of color c.
+func solid(m image.Image, w, h int, c color.NRGBA) bool {
+	if m.Bounds().Dx() != w || m.Bounds().Dy() != h {
+		return false
+	}
+	for y := range h {
+		for x := range w {
+			if color.NRGBAModel.Convert(m.At(m.Bounds().Min.X+x, m.Bounds().Min.Y+y)) != c {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// gardenFiles is the garden game's build, by path from the folder its
+// data folder is in, as a computer's game has it: loose files, and its
+// code in Managed/.
+func gardenFiles() map[string][]byte {
+	files := map[string][]byte{"Alice at the Gate.x86_64": []byte("ELF")}
+	for name, b := range fungustest.Build(gardenScenes()...) {
+		files[gardenData+"/"+name] = b
+	}
+	for name, b := range fungustest.Assemblies() {
+		files[gardenData+"/Managed/"+name+".dll"] = b
+	}
+	return files
+}
+
+// writeTree writes files, by slash-separated path, under dir.
+func writeTree(t *testing.T, dir string, files map[string][]byte) {
+	t.Helper()
+	for name, b := range files {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// zipTree is a zip of files under the folder top, and macOS's copies of
+// them, which are no build's; stored, or compressed if deflate.
+func zipTree(t *testing.T, top string, files map[string][]byte, deflate bool) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		for _, full := range []string{top + "/" + name, "__MACOSX/" + top + "/._" + filepath.Base(name)} {
+			h := &zip.FileHeader{Name: full, Method: zip.Store}
+			if deflate {
+				h.Method = zip.Deflate
+			}
+			w, err := z.CreateHeader(h)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.Write(files[name])
+		}
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// TestUnityRules: what the garden's own commands do is found from their
+// code alone: the pictures, which of them start a chain once taken, the
+// chain sent again, the wipe and what it keeps, the scene load, the
+// achievement, the dialog boxes the Say commands show lines in, and the
+// game objects commands set active: a lamp's own, behind a null test,
+// and a curtain's, by a closure once its tween ends; not a torch's,
+// found by name, a switch's, by a bool it has, a beacon's, set after it
+// goes on, a flare's, set only if its bool is, a fader's, whose block
+// goes on at once unless it waits, a lantern's, whose delegate a helper
+// makes before the lantern goes on itself, a swap's, whose field its
+// code sets first, nor a toggle's, set in both arms of an if.
+func TestUnityRules(t *testing.T) {
+	b, err := unity.OpenBuild(fungustest.Build(gardenScenes()...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := fungustest.Domain()
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := fungus.Read(b, layout.CLR(d), d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Use every command class once, so each rule is looked for.
+	extra := []string{"Garden.Photo", "Garden.Doorbell", "Fungus.LoadVariable",
+		"Garden.Lamp", "Garden.Curtain", "Garden.Torch", "Garden.Switch", "Garden.Beacon", "Garden.Flare",
+		"Garden.Fader", "Garden.Lantern", "Garden.Swap", "Garden.Toggle"}
+	blk := g.Scenes[1].Flowcharts[0].Blocks[0]
+	for _, c := range extra {
+		blk.Commands = append(blk.Commands, &fungus.Cmd{Class: c, Asm: fungustest.Game, Base: []string{"Fungus.Command"}})
+	}
+	o, notes := unityRules(d, g)
+	chain := story.FungusChain{Prefix: fungustest.ChainPrefix, Key: fungustest.ChainKey}
+	taken := chain
+	taken.Add, taken.AtEnd, taken.Final = 1, true, "last"
+	for what, ok := range map[string]bool{
+		"pictures": maps.Equal(o.Pictures, map[string]story.FungusPicture{
+			"Garden.Postcard": {Sprite: "card", Text: "note", Final: "last"}, "Garden.Photo": {Sprite: "photo", Text: "caption"}}),
+		"chains": maps.Equal(o.Chains, map[string]story.FungusChain{"Garden.Doorbell": chain, "Garden.Postcard": taken}),
+		"takes": len(o.Takes) == 1 && slices.Equal(o.Takes["Garden.Postcard"],
+			[]story.FungusSave{{Key: fungustest.TakenKey, From: fungustest.HourKey}}),
+		"wipes":        len(o.Wipes) == 1 && slices.Equal(o.Wipes["Garden.Sweep"], []string{fungustest.MedalKey}),
+		"scene loads":  maps.Equal(o.SceneLoads, map[string]string{"Garden.Path": "scene"}),
+		"achievements": maps.Equal(o.Achievements, map[string]string{"Garden.Medal": "kind"}),
+		"dialogs": o.Speakers == nil && o.Player == "" && maps.Equal(o.Dialogs, map[string]story.FungusDialog{
+			"Garden.AliceSays": {Named: true, Name: "Alice"}, "Garden.BobThinks": {}}),
+		"runs": maps.Equal(o.Runs, map[string]story.FungusRun{
+			"Garden.Keeper::Close": {Params: 1, Block: "Gate", BlockArg: -1, Stops: true},
+			"Garden.Keeper::Open":  {Params: 2, BlockArg: 1}}),
+		"actives": len(o.Actives) == 2 && slices.Equal(o.Actives["Garden.Lamp"], []story.FungusActive{{Field: "light", On: true}}) &&
+			slices.Equal(o.Actives["Garden.Curtain"], []story.FungusActive{{Field: "shut"}, {Field: "show", On: true}}),
+		"no HasKey": !o.LoadHasKey,
+	} {
+		if !ok {
+			t.Errorf("%s: %+v", what, o)
+		}
+	}
+	if want := "derived from its commands' code: 2 picture commands, 1 scene load, 1 save wipe, 1 saved key a wipe keeps, " +
+		"kept across playthroughs, 1 message chain, 1 picture whose taking sends a chain's next message, " +
+		"1 number saved as a taken picture's chain goes on, 1 achievement command, each id an ending, " +
+		"2 commands that set their own fields' game objects active or inactive, played as SetActive, " +
+		"2 methods that start a block, played as a Call where InvokeMethod calls them"; !slices.Contains(notes, want) {
+		t.Errorf("notes %q", notes)
+	}
+
+	if want := "derived speakers' dialogs: 2 of 3 Say commands, by their code, 1 showing a name"; !slices.Contains(notes, want) {
+		t.Errorf("notes %q", notes)
+	}
+
+	// With no dialog box in its scenes, none is known.
+	for _, s := range g.Scenes {
+		s.Dialogs = nil
+	}
+	if o, _ := unityRules(d, g); o.Dialogs != nil {
+		t.Errorf("dialogs with no box: %+v", o.Dialogs)
+	}
+}
+
+// TestUnityFolder: a Unity build in a game's folder is its story, in
+// English, titled by its product name: Alice says hello, the bell is
+// offered while no choice is, Bob's thought is posted as one, the choice
+// is answered with his own line, the taken postcard is posted with its
+// picture and its chain goes on, and the medal's ending is reached. The medals,
+// which the sweep keeps, are remembered across playthroughs.
+func TestUnityFolder(t *testing.T) {
+	r := newRig(t, nil)
+	writeTree(t, filepath.Join(r.dir, "stories", "garden", "build"), gardenFiles())
+	r.restart(nil)
+	st := r.s.stories["garden_en"]
+	if st == nil {
+		t.Fatalf("stories %q\n%s", storyIDs(r), r.logs)
+	}
+	if st.Title != "Alice at the Gate" || len(st.Endings()) != 1 || !slices.Equal(st.Kept, []string{"pp_" + fungustest.MedalKey}) {
+		t.Errorf("title %q, endings %q, kept %q", st.Title, st.Endings(), st.Kept)
+	}
+	r.story("garden_en", aliceDM, alice, false)
+	steps := []struct{ pick, want string }{
+		{"", "Hello, Bob.\n\n1. _ring_"},
+		{"1", "**Thought:** It rings softly.\n\n1. _Open the gate_"},
+		{"1", "[*.png] A card for you.|That was my first card.|— The End —"},
+	}
+	var card []byte
+	for _, s := range steps {
+		if s.pick != "" {
+			r.pick(s.pick, aliceDM, alice)
+		}
+		r.clock.advance(time.Minute)
+		var posts []string
+		for _, o := range r.ops() {
+			if o.Op != "post" {
+				continue
+			}
+			text := o.Text
+			for _, img := range o.Images {
+				text = "[*" + path.Ext(img.Name) + "] " + text
+				card, _ = base64.StdEncoding.DecodeString(img.Data)
+			}
+			posts = append(posts, text)
+		}
+		if got := strings.Join(posts, "|"); !strings.HasPrefix(got, s.want) {
+			t.Fatalf("after %q:\n got %q\nwant %q first\n%s", s.pick, got, s.want, r.logs)
+		}
+	}
+	if m := pngOf(t, card); !solid(m, 4, 4, color.NRGBA{0, 255, 0, 255}) {
+		t.Errorf("the card's picture is %v, not the lime quarter", m.Bounds())
+	}
+	if k := r.chatState(aliceDM).Kept["garden_en"]; story.Format(k["pp_"+fungustest.MedalKey]) != "1" {
+		t.Errorf("kept %v", k)
+	}
+}
+
+// TestUnityZip: a Unity build zipped, in a game's folder or dropped into
+// the stories folder itself, is read from the zip, its stored files
+// where they are; dropped in, its id is its product name's.
+func TestUnityZip(t *testing.T) {
+	r := newRig(t, nil)
+	stories := filepath.Join(r.dir, "stories")
+	writeTree(t, stories, map[string][]byte{
+		"garden/game.zip": zipTree(t, "Garden", gardenFiles(), false),
+		"porch.zip":       zipTree(t, "Porch", gardenFiles(), true),
+	})
+	r.restart(nil)
+	if ids := storyIDs(r); !slices.Equal(ids, []string{"alice-at-the-gate_en", "garden_en"}) {
+		t.Fatalf("ids %q\n%s", ids, r.logs)
+	}
+	for _, id := range []string{"alice-at-the-gate_en", "garden_en"} {
+		st := r.s.stories[id]
+		if st.Title != "Alice at the Gate" || len(st.Passages) < 5 {
+			t.Errorf("%s: %q, %d passages", id, st.Title, len(st.Passages))
+		}
+		// The postcard's picture is read from the zip.
+		var name string
+		for _, p := range st.Passages {
+			if _, rest, ok := strings.Cut(p.Body, "<<img "); ok {
+				name, _, _ = strings.Cut(rest, ">>")
+			}
+		}
+		b, err := st.Picture.Open(name)
+		if err != nil {
+			t.Fatalf("%s: picture %q: %v", id, name, err)
+		}
+		if m := pngOf(t, b); !solid(m, 4, 4, color.NRGBA{0, 255, 0, 255}) {
+			t.Errorf("%s: picture %v", id, m.Bounds())
+		}
+	}
+}
+
+// TestUnityCheck: storyengine check reads a build in a folder and in a
+// zip, and tells what it derived and left out in counts; a zip that is
+// neither an app nor a build is still no story.
+func TestUnityCheck(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "garden")
+	writeTree(t, dir, gardenFiles())
+	writeTree(t, root, map[string][]byte{"zipped/game.zip": zipTree(t, "Garden", gardenFiles(), true)})
+	data := filepath.Join(dir, gardenData)
+	zipped := filepath.Join(root, "zipped", "game.zip")
+	for _, c := range []struct{ arg, label string }{{dir, data}, {zipped, zipped + "!Garden/" + gardenData}} {
+		var out bytes.Buffer
+		code := checkFiles([]string{c.arg}, &out)
+		if want := c.label + ": ok, "; code != 0 || !strings.Contains(out.String(), want) || strings.Contains(out.String(), "picture") {
+			t.Errorf("%s: %d, no %q in, or pictures left out\n%s", c.arg, code, want, out.String())
+		}
+		out.Reset()
+		checkFiles([]string{"-v", c.arg}, &out)
+		if !strings.Contains(out.String(), "derived from its commands' code: ") {
+			t.Errorf("%s -v:\n%s", c.arg, out.String())
+		}
+	}
+	// A fix file has nothing to correct in a build, and check says so.
+	writeTree(t, root, map[string][]byte{"zipped/game.zip.fix.en.json": []byte(`{"lang": "en", "fixes": []}`)})
+	var fixOut bytes.Buffer
+	checkFiles([]string{zipped}, &fixOut)
+	if !strings.Contains(fixOut.String(), "game.zip.fix.en.json: fix file not supported for this package type, ignored") {
+		t.Errorf("fix file beside a build:\n%s", fixOut.String())
+	}
+	writeTree(t, root, map[string][]byte{"other/game.zip": zipTree(t, "Game", map[string][]byte{"readme.md": []byte("Alice")}, false)})
+	var out bytes.Buffer
+	other := filepath.Join(root, "other", "game.zip")
+	if code := checkFiles([]string{other}, &out); code != 1 || !strings.Contains(out.String(), "no assets/ in it") {
+		t.Errorf("not a build: %d\n%s", code, out.String())
+	}
+}
+
+// TestUnityPicture: a sprite's picture is cut from its texture, in the
+// texture object or streamed from a resource file, whatever the format
+// of its pixels; a name of no sprite, or a texture that can't be read, is
+// an error.
+func TestUnityPicture(t *testing.T) {
+	// 4 wide and 2 high: a red row below a blue one.
+	var rgba []byte
+	for i := range 4 * 2 {
+		if i < 4 {
+			rgba = append(rgba, 255, 0, 0, 255)
+		} else {
+			rgba = append(rgba, 0, 0, 255, 255)
+		}
+	}
+	// The quarters, half see-through.
+	var dxt5 []byte
+	for c := range slices.Chunk(quarters(), 8) {
+		dxt5 = append(dxt5, crunchtest.DXT5(0x80, 0x80, [16]uint8{}, c)...)
+	}
+	crn := crunchtest.Encode(8, 8, true, dxt5)
+
+	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
+	inData := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "a", Width: 4, Height: 2, Format: crunch.RGBA32, Data: rgba}.Bytes())
+	streamed := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "b", Width: 8, Height: 8, Format: crunch.DXT5Crunched,
+		Stream: "pictures.resS", Offset: 3, Size: uint32(len(crn))}.Bytes())
+	pastEnd := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "c", Width: 8, Height: 8, Format: crunch.DXT5Crunched,
+		Stream: "pictures.resS", Offset: 4, Size: uint32(len(crn))}.Bytes())
+	bad := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "d", Width: 4, Height: 4, Format: crunch.DXT5Crunched, Data: []byte("Bob")}.Bytes())
+	sprite := func(tex int64, r [4]float32) string {
+		id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
+		return fmt.Sprintf("level0/0/%d.png", id)
+	}
+	top := sprite(inData, [4]float32{1, 1, 2, 1})
+	topLeft := sprite(streamed, [4]float32{0, 4, 4, 4})
+	broken := []string{sprite(pastEnd, [4]float32{0, 0, 8, 8}), sprite(bad, [4]float32{0, 0, 4, 4}),
+		"level0/0/999.png", "level9/0/1.png", "level0/x/1.png", "picture.png"}
+
+	files := map[string][]byte{"pictures.resS": append([]byte("Bob"), crn...)}
+	for name, b := range fungustest.Build(s) {
+		files[name] = b
+	}
+	dir := t.TempDir()
+	writeTree(t, dir, files)
+	for name, want := range map[string]struct {
+		w, h int
+		c    color.NRGBA
+	}{
+		top:     {2, 1, color.NRGBA{0, 0, 255, 255}},
+		topLeft: {4, 4, color.NRGBA{0, 0, 255, 128}},
+	} {
+		b, err := unityPicture(dir, name)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if m := pngOf(t, b); !solid(m, want.w, want.h, want.c) {
+			t.Errorf("%s: %v, %v", name, m.Bounds(), m.At(0, 0))
+		}
+	}
+	for _, name := range broken {
+		if _, err := unityPicture(dir, name); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+}
+
+// TestUnityBounded: a build's stored bundle in a zip is read where it is,
+// not into memory, so one over the limit of what is read whole still
+// plays; a compressed one over it doesn't.
+func TestUnityBounded(t *testing.T) {
+	fs := fungustest.Build(gardenScenes()...)
+	var bundle unitytest.Bundle
+	bundle.Modes = []uint16{0}
+	for _, name := range slices.Sorted(maps.Keys(fs)) {
+		bundle.Add(name, fs[name], true)
+	}
+	bundle.Add("filler.resS", make([]byte, 3<<20), false)
+	files := map[string][]byte{gardenData + "/data.unity3d": bundle.Bytes()}
+	for name, b := range fungustest.Assemblies() {
+		files[gardenData+"/Managed/"+name+".dll"] = b
+	}
+	defer func(n uint64) { maxEntry = n }(maxEntry)
+	maxEntry = 1 << 20
+	dir := t.TempDir()
+	for _, deflate := range []bool{false, true} {
+		p := filepath.Join(dir, "game.zip")
+		writeTree(t, dir, map[string][]byte{"game.zip": zipTree(t, "Garden", files, deflate)})
+		vs, _ := scanPackage(p, "garden", func(string, string) string { return "" })
+		if len(vs) != 1 {
+			t.Fatalf("variants %+v", vs)
+		}
+		st, err := readVariant(vs[0])
+		if deflate != (err != nil) || !deflate && len(st.Passages) < 5 {
+			t.Errorf("compressed %v: %v", deflate, err)
+		}
+	}
+}
+
+// TestUnityZipSizes: a stored file whose size, as the zip has it, runs
+// past the zip's end is refused, not read; a data folder named _Data
+// alone gives no product name, so the story takes its folder's name.
+func TestUnityZipSizes(t *testing.T) {
+	files := gardenFiles()
+	zb := zipTree(t, "Garden", files, false)
+	name := "Garden/" + gardenData + "/" + unityManager
+	// Its central directory entry: the sizes are 20 and 24 bytes in.
+	at := -1
+	for i := bytes.Index(zb, []byte("PK\x01\x02")); i >= 0 && at < 0; {
+		if bytes.HasPrefix(zb[i+46:], []byte(name)) {
+			at = i
+		}
+		next := bytes.Index(zb[i+4:], []byte("PK\x01\x02"))
+		if next < 0 {
+			break
+		}
+		i += 4 + next
+	}
+	if at < 0 {
+		t.Fatal("no central directory entry")
+	}
+	for _, off := range []int{20, 24} {
+		copy(zb[at+off:], []byte{0xf0, 0xff, 0xff, 0x7f})
+	}
+	dir := t.TempDir()
+	p := filepath.Join(dir, "game.zip")
+	if err := os.WriteFile(p, zb, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ub, err := openUnity(p+"!Garden/"+gardenData, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ub.Close()
+	if _, _, err := ub.fs.Open(unityManager); !errors.Is(err, unity.ErrFormat) {
+		t.Errorf("a size past the end: %v", err)
+	}
+	if _, _, err := ub.fs.Open("level1"); err != nil {
+		t.Errorf("a file of the right size: %v", err)
+	}
+
+	if unityProduct("Garden") != "" || unityID("") != "" || unityID("Alice_Data") != "alice" {
+		t.Errorf("product %q, ids %q %q", unityProduct("Garden"), unityID(""), unityID("Alice_Data"))
+	}
+	if v := unityVariant("/stories/garden/_Data", "garden", func(string, string) string { return "" }); v.title != "garden" {
+		t.Errorf("title %q", v.title)
+	}
+}

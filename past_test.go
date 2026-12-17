@@ -60,13 +60,13 @@ func TestPastChoice(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "updown", pastStory)
 	r.restart(nil)
-	r.story("updown", group, alice, true)
+	r.story("updown", bobChat, alice, true)
 	r.clock.advance(time.Minute)
 	q1 := question(r.ops())
 	if q1.Text != "Hello, Alice." || len(q1.Buttons) != 2 || q1.Buttons[0][0].Data != "c.1.1.1" {
 		t.Fatalf("the first question %+v", q1)
 	}
-	if got := r.press("c.1.1.1", group, bob); got != "" { // Up: 2
+	if got := r.press("c.1.1.1", bobChat, bob); got != "" { // Up: 2
 		t.Fatalf("press %q", got)
 	}
 	r.clock.advance(time.Minute)
@@ -76,34 +76,34 @@ func TestPastChoice(t *testing.T) {
 	}
 
 	// Before an ending: refused, the play left as it is.
-	if got := r.press("c.1.1.2", group, bob); got != "You can change a past choice once you've reached an ending." {
+	if got := r.press("c.1.1.2", bobChat, bob); got != "You can change a past choice once you've reached an ending." {
 		t.Errorf("a past press before an ending: %q", got)
 	}
-	if got := r.press("c.1.1.1", group, bob); got != "Already chosen." {
+	if got := r.press("c.1.1.1", bobChat, bob); got != "Already chosen." {
 		t.Errorf("a past choice made, pressed: %q", got)
 	}
 	if ops := r.ops(); len(ops) != 0 {
 		t.Errorf("a refused press did something: %+v", ops)
 	}
 
-	r.press("c.1.2.1", group, bob) // Again: Up: 3
+	r.press("c.1.2.1", bobChat, bob) // Again: Up: 3
 	r.clock.advance(time.Minute)
 	r.ops()
-	r.press("c.1.3.2", group, bob) // Stop
+	r.press("c.1.3.2", bobChat, bob) // Stop
 	r.clock.advance(time.Minute)
 	if p := postTexts(r.ops()); !slices.Contains(p, "Bye, Bob: 3.") {
 		t.Fatalf("the ending %q", p)
 	}
 
 	// After it: Stop at the second question, where $n was 2.
-	if got := r.press("c.1.2.2", group, bob); got != "" {
+	if got := r.press("c.1.2.2", bobChat, bob); got != "" {
 		t.Fatalf("a past press after an ending: %q", got)
 	}
 	ops := r.ops()
 	if len(ops) < 2 || ops[0].Op != "buttons" || ops[0].Post != q2.ID || ops[0].Text != q2.Text ||
 		ops[0].Buttons[0][0] != (addon.Button{Label: "Again", Data: "c.1.2.1"}) ||
 		ops[0].Buttons[1][0] != (addon.Button{Label: "✓ Stop", Data: "c.1.2.2", Highlight: true}) ||
-		ops[1].Text != "⏪ _Back to here:_ {u_bob} ➜ Stop" || ops[1].ReplyTo != q2.ID {
+		ops[1].Text != "⏪ _Back to here:_ ✓ Stop" || ops[1].ReplyTo != q2.ID {
 		t.Fatalf("the past question not marked %+v", ops)
 	}
 	r.clock.advance(time.Minute)
@@ -111,7 +111,7 @@ func TestPastChoice(t *testing.T) {
 		t.Fatalf("after going back %q", p)
 	}
 	r.s.mu.Lock()
-	run := r.s.chats[group].Run
+	run := r.s.chats[bobChat].Run
 	r.s.mu.Unlock()
 	if run != 2 {
 		t.Errorf("run %d, want 2", run)
@@ -122,14 +122,14 @@ func TestPastChoice(t *testing.T) {
 	// its path again.
 	r.restart(nil)
 	r.ops()
-	if got := r.press("c.1.1.2", group, alice); got != "" {
+	if got := r.press("c.1.1.2", bobChat, alice); got != "" {
 		t.Fatalf("an old run's question: %q", got)
 	}
 	r.clock.advance(time.Minute)
 	if p := postTexts(r.ops()); !slices.Contains(p, "Down: 1.") {
 		t.Fatalf("after going back to run 1 %q", p)
 	}
-	if got := r.press("c.1.1.2", group, alice); got != "" {
+	if got := r.press("c.1.1.2", bobChat, alice); got != "" {
 		t.Fatalf("the choice made, pressed after an ending: %q", got)
 	}
 	r.clock.advance(time.Minute)
@@ -138,13 +138,13 @@ func TestPastChoice(t *testing.T) {
 	}
 
 	// Mid-question: the open question is marked rewound.
-	r.press("c.1.1.1", group, alice)
+	r.press("c.1.1.1", bobChat, alice)
 	r.clock.advance(time.Minute)
 	open := question(r.ops())
 	if open.Text != "Up: 2." {
 		t.Fatalf("the open question %+v", open)
 	}
-	if got := r.press("c.1.3.1", group, alice); got != "" { // Again, from $n 3
+	if got := r.press("c.1.3.1", bobChat, alice); got != "" { // Again, from $n 3
 		t.Fatalf("a press mid-question %q", got)
 	}
 	ops = r.ops()
@@ -158,19 +158,19 @@ func TestPastChoice(t *testing.T) {
 
 	// Gone: no such question, a malformed button, a passage no longer in
 	// the story, and one asked over 7 days ago.
-	if got := r.press("c.9.1.1", group, alice); got != "That choice is too old to go back to." {
+	if got := r.press("c.9.1.1", bobChat, alice); got != "That choice is too old to go back to." {
 		t.Errorf("no such question: %q", got)
 	}
-	if got := r.press("c.1.x.1", group, alice); got != "That button is out of date." {
+	if got := r.press("c.1.x.1", bobChat, alice); got != "That button is out of date." {
 		t.Errorf("a malformed button: %q", got)
 	}
 	writeStory(t, filepath.Join(r.dir, "stories"), "updown", strings.Replace(pastStory, ":: Up\n", ":: Higher\n", 1))
 	r.restart(nil)
-	if got := r.press("c.1.2.1", group, alice); got != "That choice is too old to go back to." {
+	if got := r.press("c.1.2.1", bobChat, alice); got != "That choice is too old to go back to." {
 		t.Errorf("a passage gone: %q", got)
 	}
 	r.clock.advance(8 * 24 * time.Hour)
-	if got := r.press("c.1.1.2", group, alice); got != "That choice is too old to go back to." {
+	if got := r.press("c.1.1.2", bobChat, alice); got != "That choice is too old to go back to." {
 		t.Errorf("a week old: %q", got)
 	}
 	if strings.Contains(r.logs.String(), "Alice") || strings.Contains(r.logs.String(), "Up:") {
@@ -250,7 +250,7 @@ func TestAskedAllChats(t *testing.T) {
 	r := newRig(t, nil)
 	r.s.mu.Lock()
 	defer r.s.mu.Unlock()
-	a, b := r.s.chatLocked(aliceDM), r.s.chatLocked(group)
+	a, b := r.s.chatLocked(aliceDM), r.s.chatLocked(bobChat)
 	p := &play{Story: "test", Passage: "Start", Run: 1}
 	for i := 1; i <= maxAsked; i++ {
 		p.Step = i

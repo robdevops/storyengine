@@ -1,0 +1,319 @@
+package main
+
+import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/png"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/robdevops/storyengine/internal/arsc/arsctest"
+	"github.com/robdevops/storyengine/internal/axml/axmltest"
+	"github.com/robdevops/storyengine/internal/dex/dextest"
+	"github.com/robdevops/storyengine/story"
+)
+
+// The invented garden app's resources: its views, layouts and pictures.
+const (
+	gvButton  = 0x7f0a0010
+	gvCredits = 0x7f0a0011
+	gvBase    = 0x7f0a0001
+	gvAlice   = 0x7f0a0002
+	gvBob     = 0x7f0a0003
+	glPlan    = 0x7f030001
+	glStory   = 0x7f030002
+	glCredits = 0x7f030003
+	gpPlan    = 0x7f020001
+	gpAliceG  = 0x7f020002 // Alice in the garden
+	gpAliceP  = 0x7f020003 // at the pond
+	gpBobP    = 0x7f020004 // Bob at the pond
+)
+
+// planApp is the shape of the invented garden app's code: how its
+// story's button is hidden and shown, and whether its layout has the
+// button gone.
+type planApp struct {
+	until    string // the constant the button is hidden by; "" for none
+	neverOn  bool   // the code never shows it again
+	gone     bool   // the button is gone in the layout
+	noReads  bool   // the plan's code reads no variable
+	language string // the story's language, "en" unless set
+}
+
+// planDex is the app's code: the story's screen has a button whose
+// onClick, openPlan, starts the plan, and another, openCredits, the
+// credits; update() hides the plan's button until a passage, then shows
+// it. The plan shows its layout, and its markers by "plan_alice_" and
+// "plan_bob_" and each one's place, by getIdentifier; the credits read
+// no variable.
+func planDex(g planApp) []byte {
+	var f dextest.File
+	const st, plan, credits = "Lgarden/Story;", "Lgarden/Plan;", "Lgarden/Credits;"
+	str := "Ljava/lang/String;"
+	intent := "Landroid/content/Intent;"
+	initIntent := f.MethodSig(intent, "<init>", "V", "Landroid/content/Context;", "Ljava/lang/Class;")
+	start := f.MethodSig(st, "startActivity", "V", intent)
+	for _, o := range [][2]string{{"openPlan", plan}, {"openCredits", credits}} {
+		f.CodeOf(f.MethodSig(st, o[0], "V", "Landroid/view/View;"), 4, 2, dextest.Join(
+			dextest.Op2(0x22, 0, f.Type(intent)), dextest.Op2(0x1c, 1, f.Type(o[1])),
+			dextest.Invoke(initIntent, 0, 2, 1), dextest.Invoke(start, 2, 0), dextest.ReturnVoid())...)
+	}
+	find := f.MethodSig(st, "findViewById", "Landroid/view/View;", "I")
+	setVis := f.MethodSig("Landroid/view/View;", "setVisibility", "V", "I")
+	index := f.MethodSig("Lgarden/Engine;", "indexOfWayPoint", "I", str)
+	update := dextest.Join(dextest.Const(0, gvButton), dextest.Invoke(find, 3, 0), dextest.MoveResult(0))
+	if g.until != "" {
+		update = dextest.Join(update, dextest.ConstString(1, f.Str(g.until)), dextest.InvokeStatic(index, 1), dextest.MoveResultValue(1))
+		if g.neverOn {
+			update = dextest.Join(update, dextest.Const16(2, 8), dextest.Invoke(setVis, 0, 2), dextest.ReturnVoid())
+		} else {
+			update = dextest.Join(update, dextest.Op2(0x3b, 1, 8), // if-gez v1: to the showing
+				dextest.Const16(2, 8), dextest.Invoke(setVis, 0, 2), dextest.ReturnVoid(),
+				dextest.Const4(2, 0), dextest.Invoke(setVis, 0, 2), dextest.ReturnVoid())
+		}
+	} else {
+		update = dextest.Join(update, dextest.ReturnVoid())
+	}
+	f.CodeOf(f.MethodSig(st, "update", "V"), 4, 1, update...)
+
+	content := f.MethodSig(plan, "setContentView", "V", "I")
+	f.CodeOf(f.MethodSig(plan, "onCreate", "V", "Landroid/os/Bundle;"), 3, 2, dextest.Join(
+		dextest.Const(0, glPlan), dextest.Invoke(content, 1, 0), dextest.ReturnVoid())...)
+	get := f.MethodSig("Lgarden/Engine;", "get", str, str)
+	sbInit := f.MethodSig("Ljava/lang/StringBuilder;", "<init>", "V", str)
+	app := f.MethodSig("Ljava/lang/StringBuilder;", "append", "Ljava/lang/StringBuilder;", str)
+	toStr := f.MethodSig("Ljava/lang/StringBuilder;", "toString", str)
+	res := f.MethodSig(plan, "getResources", "Landroid/content/res/Resources;")
+	ident := f.MethodSig("Landroid/content/res/Resources;", "getIdentifier", "I", str, str, str)
+	pfind := f.MethodSig(plan, "findViewById", "Landroid/view/View;", "I")
+	setImg := f.MethodSig("Landroid/widget/ImageView;", "setImageResource", "V", "I")
+	var resume []uint16
+	for _, who := range []struct {
+		name string
+		view int32
+	}{{"alice", gvAlice}, {"bob", gvBob}} {
+		read := dextest.ConstString(0, f.Str("$"+who.name))
+		if g.noReads {
+			read = dextest.ConstString(0, f.Str(who.name))
+		}
+		resume = dextest.Join(resume, read, dextest.InvokeStatic(get, 0), dextest.MoveResult(0),
+			dextest.Op2(0x22, 1, f.Type("Ljava/lang/StringBuilder;")), dextest.ConstString(2, f.Str("plan_"+who.name+"_")),
+			dextest.Invoke(sbInit, 1, 2), dextest.Invoke(app, 1, 0), dextest.Invoke(toStr, 1), dextest.MoveResult(1),
+			dextest.Invoke(res, 6), dextest.MoveResult(2), dextest.ConstString(3, f.Str("drawable")), dextest.ConstString(4, f.Str("garden")),
+			[]uint16{0x6e | 4<<12, ident, 2 | 1<<4 | 3<<8 | 4<<12}, dextest.MoveResultValue(1),
+			dextest.Const(2, who.view), dextest.Invoke(pfind, 6, 2), dextest.MoveResult(2), dextest.Invoke(setImg, 2, 1))
+	}
+	f.CodeOf(f.Method(plan, "onResume"), 7, 1, dextest.Join(resume, dextest.ReturnVoid())...)
+	ccontent := f.MethodSig(credits, "setContentView", "V", "I")
+	f.CodeOf(f.MethodSig(credits, "onCreate", "V", "Landroid/os/Bundle;"), 3, 2, dextest.Join(
+		dextest.Const(0, glCredits), dextest.Invoke(ccontent, 1, 0), dextest.ReturnVoid())...)
+	return f.Bytes()
+}
+
+// pngFill is a w by h PNG, clear but for the rectangle r in colour c.
+func pngFill(w, h int, r image.Rectangle, c color.Color) string {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			img.Set(x, y, c)
+		}
+	}
+	var b bytes.Buffer
+	png.Encode(&b, img)
+	return b.String()
+}
+
+// planStoryFile is the app's story: Alice goes from the garden to the
+// gate, where the plan opens, and to the pond, where Bob is; once Bob is
+// at "nowhere", a place with no picture.
+const planStoryFile = `:: StoryTitle
+Garden Plan
+
+:: Start
+<<set $alice to "garden">>
+Alice is in the garden.
+<<choice [[Walk|Gate]]>>
+
+:: Gate
+Alice is at the gate.
+<<choice [[Walk on|Pond]]>>
+
+:: Pond
+<<set $alice to "pond">><<set $bob to "pond">>
+They meet at the pond.
+<<choice [[Bob leaves|Away]]>>
+
+:: Away
+<<set $bob to "nowhere">>
+Bye.
+`
+
+// planPackage is the invented garden app's package, as g shapes it.
+func planPackage(t *testing.T, g planApp) string {
+	lang := cmpOr(g.language, "en")
+	click := func(method string, id uint32) axmltest.Element {
+		e := axmltest.Element{Name: "ImageView", Attrs: []axmltest.Attr{{Res: attrID, Type: 0x01, Data: id}, {Res: attrOnClick, Type: 0x03, Str: method}}}
+		if g.gone && method == "openPlan" {
+			e.Attrs = append(e.Attrs, axmltest.Attr{Res: attrVisibility, Type: 0x10, Data: 2})
+		}
+		return e
+	}
+	match := []axmltest.Attr{{Res: 0x010100f4, Type: 0x10, Data: 0xffffffff}, {Res: 0x010100f5, Type: 0x10, Data: 0xffffffff}}
+	full := func(id uint32, more ...axmltest.Attr) axmltest.Element {
+		return axmltest.Element{Name: "ImageView", Attrs: append(append([]axmltest.Attr{{Res: attrID, Type: 0x01, Data: id}}, match...), more...)}
+	}
+	files := map[string]string{
+		"classes.dex": string(planDex(g)),
+		"AndroidManifest.xml": string(axmltest.Tree(axmltest.Element{Name: "manifest", Attrs: []axmltest.Attr{{Name: "package", Type: 0x03, Str: "garden"}},
+			Kids: []axmltest.Element{{Name: "application", Kids: []axmltest.Element{
+				{Name: "activity", Attrs: []axmltest.Attr{{Res: 0x01010003, Type: 0x03, Str: ".Story"}}},
+				{Name: "activity", Attrs: []axmltest.Attr{{Res: 0x01010003, Type: 0x03, Str: ".Credits"}}},
+				{Name: "activity", Attrs: []axmltest.Attr{{Res: 0x01010003, Type: 0x03, Str: "garden.Plan"}}},
+			}}}})),
+		"res/layout/story.xml":   string(axmltest.Tree(axmltest.Element{Name: "FrameLayout", Kids: []axmltest.Element{click("openCredits", gvCredits), click("openPlan", gvButton)}})),
+		"res/layout/credits.xml": string(axmltest.Tree(axmltest.Element{Name: "FrameLayout"})),
+		"res/layout/plan.xml": string(axmltest.Tree(axmltest.Element{Name: "FrameLayout", Attrs: match, Kids: []axmltest.Element{
+			full(gvBase, axmltest.Attr{Res: 0x01010119, Type: 0x01, Data: gpPlan}, axmltest.Attr{Res: 0x0101011d, Type: 0x10, Data: 1}),
+			full(gvAlice, axmltest.Attr{Res: 0x0101011d, Type: 0x10, Data: 1}),
+			full(gvBob, axmltest.Attr{Res: 0x0101011d, Type: 0x10, Data: 1}),
+		}})),
+		"res/drawable/plan.png":          pngFill(41, 82, image.Rect(0, 0, 41, 82), color.NRGBA{0, 128, 0, 255}),
+		"res/drawable/alice_garden.png":  pngFill(41, 82, image.Rect(0, 0, 10, 10), color.NRGBA{255, 0, 0, 255}),
+		"res/drawable/alice_pond.png":    pngFill(41, 82, image.Rect(30, 70, 41, 82), color.NRGBA{255, 0, 0, 255}),
+		"res/drawable-de/alice_pond.png": pngFill(41, 82, image.Rect(30, 70, 41, 82), color.NRGBA{255, 255, 0, 255}),
+		"res/drawable/bob_pond.png":      pngFill(41, 82, image.Rect(0, 70, 10, 82), color.NRGBA{0, 0, 255, 255}),
+		"resources.arsc": string(arsctest.Table(
+			arsctest.Entry{ID: gpPlan, Type: "drawable", Path: "res/drawable/plan.png", Name: "plan"},
+			arsctest.Entry{ID: gpAliceG, Type: "drawable", Path: "res/drawable/alice_garden.png", Name: "plan_alice_garden"},
+			arsctest.Entry{ID: gpAliceP, Type: "drawable", Path: "res/drawable/alice_pond.png", Name: "plan_alice_pond"},
+			arsctest.Entry{ID: gpAliceP, Type: "drawable", Path: "res/drawable-de/alice_pond.png", Name: "plan_alice_pond", Lang: "de"},
+			arsctest.Entry{ID: gpBobP, Type: "drawable", Path: "res/drawable/bob_pond.png", Name: "plan_bob_pond"},
+			arsctest.Entry{ID: glPlan, Type: "layout", Path: "res/layout/plan.xml", Name: "plan"},
+			arsctest.Entry{ID: glStory, Type: "layout", Path: "res/layout/story.xml", Name: "story"},
+			arsctest.Entry{ID: glCredits, Type: "layout", Path: "res/layout/credits.xml", Name: "credits"},
+		)),
+		"assets/StoryData_" + lang + ".txt": planStoryFile,
+	}
+	return zipOf(t, files)
+}
+
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+// gardenMap is the story read from the garden package g shapes, and its
+// map, nil for none.
+func planMap(t *testing.T, g planApp) (*story.Story, *storyMap) {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "garden")
+	writeFiles(t, dir, map[string]string{"garden.apk": planPackage(t, g)})
+	st := readOnly(t, dir)
+	m, _ := st.Map.(*storyMap)
+	return st, m
+}
+
+// TestMapFound: an app's map is the screen a button over the story
+// opens, which reads the story's variables, found by the code's shape:
+// its variables, the passage it opens at, and the places a playthrough
+// shows; not a screen that reads none, a button gone in the layout or
+// only ever hidden; a constant no passage has keeps it shut.
+func TestMapFound(t *testing.T) {
+	st, m := planMap(t, planApp{until: "Gate"})
+	if m == nil {
+		t.Fatalf("no map: %q", st.Derived)
+	}
+	if !slices.Equal(m.ms.vars, []string{"alice", "bob"}) || !slices.Equal(m.unlock, []string{"Gate"}) || m.never {
+		t.Errorf("map %+v %+v", m.ms, m)
+	}
+	if want := "derived map: the app's map screen, its code reading 2 variable(s), open once 1 passage(s) its code waits for has been played"; !slices.Contains(st.Derived, want) {
+		t.Errorf("derived %q", st.Derived)
+	}
+	for _, c := range []struct {
+		vars   story.Vars
+		visits story.Visits
+		avail  bool
+		places []string
+	}{
+		{story.Vars{"alice": "garden"}, story.Visits{"Start": 1}, false, nil},
+		{story.Vars{"alice": "garden"}, story.Visits{"Gate": 1}, true, []string{"alice=garden"}},
+		{story.Vars{"alice": "pond", "bob": "pond"}, story.Visits{"Gate": 1}, true, []string{"alice=pond", "bob=pond"}},
+		{story.Vars{"alice": "pond", "bob": "nowhere"}, story.Visits{"Gate": 1}, true, []string{"alice=pond"}},
+		{story.Vars{"alice": "nowhere", "bob": "nowhere"}, story.Visits{"Gate": 1}, false, nil}, // no picture set
+	} {
+		avail, places := m.look(c.vars, c.visits)
+		if avail != c.avail || !slices.Equal(places, c.places) {
+			t.Errorf("%v: %v %q", c.vars, avail, places)
+		}
+	}
+	if m.key(story.Vars{"alice": "pond"}) == m.key(story.Vars{"alice": "garden"}) {
+		t.Error("one key for two places")
+	}
+	if _, m := planMap(t, planApp{}); m == nil || len(m.unlock) != 0 || m.never {
+		t.Errorf("open from the start: %+v", m)
+	}
+	if _, m := planMap(t, planApp{until: "Elsewhere"}); m == nil || !m.never {
+		t.Errorf("a constant no passage has: %+v", m)
+	} else if avail, _ := m.look(story.Vars{"alice": "garden"}, story.Visits{"Elsewhere": 1}); avail {
+		t.Error("never open, yet open")
+	}
+	for name, g := range map[string]planApp{
+		"a button only ever hidden": {until: "Gate", neverOn: true},
+		"a button gone":             {gone: true},
+		"no variable read":          {noReads: true},
+	} {
+		if st, m := planMap(t, g); m != nil || slices.ContainsFunc(st.Derived, func(d string) bool { return strings.HasPrefix(d, "derived map") }) {
+			t.Errorf("%s: a map %+v", name, m)
+		}
+	}
+}
+
+// TestMapRender: the map drawn as the app shows it: its base fit to the
+// screen, each marker over it by the story's variables, a marker in the
+// story's language its own; a place with no picture shows none.
+func TestMapRender(t *testing.T) {
+	pixel := func(m *storyMap, vars story.Vars, x, y int) color.NRGBA {
+		t.Helper()
+		b, mime, err := m.render(vars)
+		if err != nil || mime != "image/png" || len(b) > maxPicture {
+			t.Fatalf("render %v %q %d", err, mime, len(b))
+		}
+		img, err := png.Decode(bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w := img.Bounds().Dx(); w != mapWidth {
+			t.Errorf("%d pixels across", w)
+		}
+		return color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA)
+	}
+	_, m := planMap(t, planApp{until: "Gate"})
+	grass, red, blue := color.NRGBA{0, 128, 0, 255}, color.NRGBA{255, 0, 0, 255}, color.NRGBA{0, 0, 255, 255}
+	// The phone is 1080 by 2155 pixels: a picture pixel of 41 by 82 is
+	// about 26 by 26.
+	for _, c := range []struct {
+		vars story.Vars
+		x, y int
+		want color.NRGBA
+	}{
+		{story.Vars{"alice": "garden"}, 100, 100, red},
+		{story.Vars{"alice": "garden"}, 1000, 2100, grass},
+		{story.Vars{"alice": "pond", "bob": "pond"}, 1000, 2100, red},
+		{story.Vars{"alice": "pond", "bob": "pond"}, 100, 2100, blue},
+		{story.Vars{"alice": "pond", "bob": "nowhere"}, 100, 2100, grass},
+		{story.Vars{"alice": "pond", "bob": "nowhere"}, 100, 100, grass},
+	} {
+		if got := pixel(m, c.vars, c.x, c.y); got != c.want {
+			t.Errorf("%v at (%d, %d): %v, want %v", c.vars, c.x, c.y, got, c.want)
+		}
+	}
+	_, de := planMap(t, planApp{until: "Gate", language: "de"})
+	if got := pixel(de, story.Vars{"alice": "pond"}, 1000, 2100); got != (color.NRGBA{255, 255, 0, 255}) {
+		t.Errorf("the German marker %v", got)
+	}
+}

@@ -10,11 +10,12 @@ from its environment file.
 | Variable | Default | What it does |
 |---|---|---|
 | `STORY_STATE_DIR` | set by signalbot (`addons/story` in its state directory) | where `story.json` and the log are kept |
-| `STORY_DIR` | `stories` in `STORY_STATE_DIR` | the story files: `.twee`, `.tw` or `.txt`, one story each, and folder stories: a folder for each game |
+| `STORY_DIR` | `stories` in `STORY_STATE_DIR` | the story files: `.twee`, `.tw` or `.txt`, one story each, game packages, and folder stories: a folder for each game, of its files or its game package |
 | `STORY_SPEED` | `1` | every pause and wait is multiplied by it: `0.05` to test a story quickly |
 | `STORY_MEMLIMIT` | `64MiB` | the engine's memory limit |
 | `STORY_RATE` | `40` | the posts a minute signalbot lets the engine make in a chat: no higher than the addon block's `rate` `per_minute` |
 | `STORY_BURST` | `10` | how many of them at once: no higher than its `burst` |
+| `STORY_TRANSLATIONS` | none | an `https` address to fetch translation and corrections files from, for the game packages read ([details](FORMAT.md#downloaded-fix-files)); empty, nothing is fetched |
 
 A story's id is its file name without the extension, in lower case:
 `relay.twee` is `/story relay`. A folder story, in the waypoints/categories
@@ -25,6 +26,19 @@ and, if it has one, `strings_en.json`, is `/story garden_en`
 it, its id likewise the folder's name, `_` and the language its file's
 name ends in: `mygame/StoryData_de.txt` is `/story mygame_de`, and a
 file with no language, `mygame/StoryData.txt`, is `/story mygame`. A
+folder with a game package in place of story files (docs/FORMAT.md) has
+the ids the package's story files would have copied into it; a Unity
+build, in a folder or zipped, is the folder's name and `_en`, or,
+dropped into the stories folder, its product name's, and is read in
+memory, the zip's stored files where they are; and a
+package in the stories folder itself those its app's package id gives,
+from its `AndroidManifest.xml` (read only for that attribute, its
+offsets checked against its size), and its
+Twee stories the passages derived from it: its code, read only for a
+Twee story and limited apart from its story files (code past the limit
+is left out), is read once for all its languages when the stories are
+read, in time and memory bounded by its size, a damaged file as far as
+it can be, and nothing in it is run. A
 story file in the stories folder itself keeps its id when a folder's
 story would have it too: the folder's story is left out, and
 `storyengine check` of the folder says so. A story's extra stories
@@ -43,10 +57,17 @@ stories folder into a folder of its own, a saved id no story has any
 more, but that a folder's Twee file would have had in the stories folder
 itself (`storydata_en` for `mygame/StoryData_en.txt`), is changed to the
 file's new id when the engine starts, unless a file with that id is
-still in the stories folder itself, even one that can't be read. If
-files in several folders would
-have had it, the saves go to the one whose story has every passage they
-name, and stay as they are if that isn't one alone.
+still in the stories folder itself, even one that can't be read. So is
+the id of a game's file in no language that is left out as an older
+copy of a language's (`mygame` to `mygame_en`, and its id before it
+was in a folder), and each id a story's `formerly:` setting names, each
+with its extra stories' ids (`mygame.extra1` to `mygame.extra1_en`). If several stories could take a saved id,
+the saves go to the one whose story has every passage they are at;
+if that isn't one alone, to the one of those whose `formerly:` names
+the id; else to the one that also has every passage they visited or
+offer as a choice; and they stay as they are if that isn't one alone
+either. So when two games each had a `StoryData_en.txt`, a `formerly:
+storydata_en` in one game's add-on gives it the saves both could take.
 
 ### If signalbot says "server exited"
 
@@ -63,23 +84,58 @@ with `sudo chown -R --reference=/var/lib/private/signalbot
 /var/lib/private/signalbot/addons`. Running it by hand as root can make
 root-owned files there too, so run that `chown` afterwards.
 
+## Fix files
+
+A game package's text can be corrected, a language at a time, with a
+fix file beside it, `game.apk.fix.cn.json` (docs/FORMAT.md). It holds
+the owner's own text, and stays out of this repo, as packages do. It is
+read when the stories are read, at start, and its fixes applied to the
+language's story files before its story is made from them, so restart
+signalbot after changing one. A fix made against English that has
+changed since is skipped. `storyengine check -v` gives a line for each
+language with a fix file: how many fixes were applied, and how many
+skipped, by why; without `-v`, the line comes only when some were
+skipped. A fix file that isn't valid JSON is a warning, and the story is
+read without it. A line's fix is skipped where the language's waypoint
+has another number of lines than the English's, counted as other.
+`storyengine fixstamp PACKAGE FIXFILE` fills in each
+fix's fingerprint of the English; `storyengine fixstamp -check` only
+reports. Neither prints any of the text.
+
 ## How a story plays
 
-- **Who plays:** stories are played in a DM with the bot. Each chat has
-  its own playthrough: one story at a time, with its own place and
-  variables.
-- **Lines:** sent one at a time. A line's pause is the time to read
-  it: 2 seconds plus 200 words a minute, at most 12 seconds. A Chinese
-  or Japanese character counts as three letters (the original app paces
-  Japanese 3 times slower), and a Korean syllable as two. Each line
-  waits for the longer of its own pause and the pause of the line sent
-  just before it, so a long line is read before a short one follows;
-  the first line after a delay or a choice waits its own pause. The
-  bot shows "typing…" only for the line's own pause, as the wait runs
-  out: after a long line, a short one is typed only once the long one
-  has been read. A typing part longer than 9 seconds shows "typing…"
-  again 9 seconds in, as the bot shows it for 10 at most. A line due
-  past the posting window shows none: it waits for `/story`.
+- **Who plays:** stories are played only in a DM with the bot; a group
+  can start one there (**From a group**, below). Each DM has its own
+  playthrough: one story at a time, with its own place and variables.
+- **Lines:** sent one at a time. The wait before a line is the time to
+  read the line before it, the one on screen, whatever the new line's
+  own length, as the apps time it: a reply is typed while the last
+  message is read, and people type at all speeds. A story plays at its
+  app's official pace where its files say it (docs/FORMAT.md, Game
+  packages): a Twee game's app's code, a waypoints game's `engine.js`.
+  A story can give its own (`pace:` in `StorySettings`). Any other plays
+  at the default: 1.5 seconds plus 40 milliseconds a character, at most
+  8 seconds, a Chinese or Japanese character counting as three letters
+  (one app paces Japanese 3 times slower) and a Korean syllable as two.
+  The first line of a passage after a choice or with no line before it
+  waits the pace's first wait (1.5 seconds by default); one reached by
+  a link goes on as one passage, waiting for the line before it to be
+  read. A delay starts once its passage's last line is read, and the
+  next passage's first line comes as it ends, with no gap, as the apps
+  post it; "typing…" shows in the delay's last 15 seconds (none in fast
+  mode, or in a story with voices, whose next line may start a call).
+  `storyengine check -v` says the pace in use. Before any other line
+  the bot shows "typing…" for the whole wait. A wait longer than 9 seconds
+  shows "typing…" again 9 seconds in, as the bot shows it for 10 at
+  most. A line due past the posting window shows none: it waits for
+  `/story`. Nor does a system line, wholly in square brackets ("[Bob is
+  away]"), which nobody types: it comes 2 seconds after the line
+  before. A line of the story's player speaker (`player speaker:` in
+  `StorySettings`) is the reader's own: posted as a chosen reply is,
+  "➜ _Hello, Bob._", with no "typing…", 2 seconds after the line
+  before, and the line after it waits the pace's first wait, as after
+  a choice. One just before a choice is posted on its own, and the
+  choice is asked as one with no line before it.
 - **At a delay:** the story's `StoryBusy` passage is posted as a wait of
   30 seconds or more starts ("[Bob is busy]"), or "[user is away]"
   without one, as in the original app; a shorter wait is silent. The 30
@@ -107,23 +163,34 @@ root-owned files there too, so run that `chown` afterwards.
 - **At a typed question** (`<<textinput>>`, docs/FORMAT.md): its asking
   text is posted with "…" and "(Type your answer.)". The chat's next
   message is the answer, kept without markup and cut to 40 characters,
-  and said back as the reader's reply ("➜ My name is Alice."; in a
-  group, who said it); a message with nothing left in it, a press or
-  `/pick` is pointed back to the question. Reminders come as for a
-  choice, and `/story` asks it again.
+  and said back as the reader's reply ("➜ My name is Alice."); a message
+  with nothing left in it, a press or `/pick` is pointed back to the
+  question. Reminders come as for a choice, and `/story` asks it again.
 - **Reminders:** as in the original app's "[… is waiting for you.]", a
   question left unanswered gets a reminder an hour after it was posted,
   and another 23 hours after it: the story's `StoryWaiting` passage,
   rendered with the play's variables, or "[Waiting for your answer.]",
   in italics, notifying. Neither is posted outside the posting window
-  (see Long waits): if the second would fall past its end, it comes 10
-  minutes before the window closes, provided that leaves an hour or more
-  since the first, else not at all; if the first would, neither comes. A typed
+  (see Long waits): one that would fall past its end is dropped, never
+  moved; if the first would, neither comes. A typed
   answer that picks nothing renews the window, which may let one come.
   Asking the question again (`/story`) starts them afresh; an answer, a
   stop, a restart or a rewind ends them. They are saved with the
   playthrough, so they come after a restart too; if both came due while
   the engine was down, only one is posted.
+- **After an ending:** a story's `StoryAfterEnd` posts, as its app's
+  reminders to play again, each so long after the ending, rendered with
+  the play's variables as it ended, in italics if bracketed, notifying.
+  One due at night, from 22:00 to 08:00 in the bot's time zone (`TZ`),
+  waits till 08:00. None is posted outside the posting window, which
+  runs from the play's last use, or the chat's last `/story` or pace
+  button since: one that would fall past its end (after any wait for
+  the morning) is dropped, never moved, and so is every one after it.
+  Starting a story,
+  a restart, a rewind or a past choice taken again ends them, as playing
+  again cancels the app's, as does `/story stop` with no story on. They
+  are saved with the chat, so they come after a restart too; if several
+  came due while the engine was down, only one is posted.
 - **Fast mode:** as in the original app. Once the chat has reached an
   ending of the story on (or the one that last ended; with neither, of
   any), `/story fast`
@@ -139,9 +206,39 @@ root-owned files there too, so run that `chown` afterwards.
   on during a delay, it cuts what is left of it to 3 seconds. It is
   saved for the chat, and plays fast only a story whose ending the chat
   has reached.
-- **In a group:** only if the addon block's `chats` lets one play. Anyone
-  there may choose, first come. A press shows who chose:
-  "Alice ➜ Go left".
+- **From a group:** a story never plays in a group. There, `/story`
+  (`/resume`, `/continue`, `/story list`) and starting a story (`/story
+  <name>`, `/story start <name>`, a button of an old list there) go on
+  in the sender's DM: the answer in the group is empty, and the list, or
+  "Starting 📖 Title" / "Resuming 📖 Title", is posted in the DM, with a
+  report. A name that is no story's, or more than one's, sends the list
+  there, led by why. Once the report says the post went, the command
+  gets 📩 (👌 on Telegram, whose reactions lack it; none for a button),
+  and a story started waits for that: nothing else goes to the DM before
+  it, then the story starts there as `/story` would. When the DM post
+  fails (Telegram: a bot never started by that user; Discord: server
+  members' DMs switched off), the group gets how to open the DM:
+  "{Alice}, I can't message you first: open
+  https://t.me/<bot>?start=story and press Start." (its Start button
+  sends `/story`), on Discord the bot's profile link, "press Message and
+  send /story", on Signal and Slack "send me /story in a DM"; the story
+  waits in the DM for `/story` there, and a list leaves nothing kept.
+  Without signalbot's DMs from groups, the group gets "Stories play in a
+  DM: send me /story there."; for someone the bot can't DM at all (no DM
+  for them in the call: anyone not allowed to DM the bot, in a group or
+  channel `chats` doesn't list by ID; a Telegram anonymous admin),
+  "Stories play in a DM, and I
+  can't open one with you: ask the bot's admin." The same asked again
+  within a minute is one post. Every other story command, `/pick`, and a
+  typed reply in a group get no answer, and any other button there "That
+  button is out of date.". A report lost to a restart leaves a story
+  started this way waiting for `/story` in the DM. A DM post the outbox
+  refuses leaves the DM as it was, and the group gets "That couldn't be
+  sent. Try again later."; one held for the DM's rate and dropped before
+  it went (held over an hour, or its story stopped first) is as a lost
+  report. A group's playthrough from an older version is stopped at
+  start: its question shows "■ Stopped", its watch ends, its posts not
+  yet sent are dropped, and nothing is posted there.
 - **Endings:** at an ending, the chat is told how many of the story's
   endings it has found: only those a player can reach count, and any
   other passage the chat has ended at, like one whose links are all
@@ -157,7 +254,26 @@ root-owned files there too, so run that `chown` afterwards.
   to the last checkpoint reached; with a label, to the reached one it
   names, case aside, or the one it is the start of; a label that names
   none lists those reached. A story with no checkpoint past the start
-  restarts. Both also work during a story.
+  restarts. During a story, both work once the chat has reached an
+  ending of it, like past choices and fast mode. This follows the
+  original apps, whose rewind list opens with their first ending. Before,
+  `/story rewind`, with a label or without, says "Rewind opens once the
+  story reaches an ending." (naming no checkpoint), and so does a
+  `rewind` or `back` button press, and the story carries on as it was.
+  The endings found are saved with the chat, so the rewind stays open
+  for the story there, in later playthroughs and after a restart of the
+  engine; there is no setting to change this. An ending counts for the
+  whole game: one reached in any of its languages (the stories listed as
+  one entry) or extra stories, or the story an extra story belongs to,
+  opens rewinds, past choices and fast mode in all of them, as an app
+  keeps one flag for its story whatever the language or episode.
+  `/story restart` and the
+  🔄 Restart button work at any time.
+  Variables a story keeps across playthroughs (`kept:` in
+  `StorySettings`) are not rewound: a restart, a rewind or a past
+  choice starts with them as the chat's latest playthrough of the story
+  last set them, as a game remembers its endings whatever save is
+  loaded. Nothing resets them.
   Only the latest playthrough's ending buttons work: an older one's say
   "That button is out of date".
 - **Extra stories:** each ending of a story with extra stories
@@ -174,6 +290,80 @@ root-owned files there too, so run that `chown` afterwards.
   playthrough at a time: starting it, like starting any story, ends the
   one on, and the story's ending's rewinds with it.
 
+## Maps
+
+A story read from a package whose app has a map screen gets its map in
+the chat. Like the passages derived from a package, the screen is found
+by the shape of the app's code and layouts, never by a game's names:
+
+- **Which screen:** a method of the app taking a `View` that makes an
+  `Intent` of a class it names (`const-class`) and starts it; a view of
+  a layout naming that method as its `android:onClick`, neither it nor
+  its parent `gone`; the class an activity of the manifest, whose
+  `onCreate` sets a layout (`setContentView` of a constant), and whose
+  `onCreate` or `onResume` reads a story variable (a call given the
+  string `"$name"` alone, returning a value). The first such screen in
+  the code is the map; `storyengine check -v` counts any others left.
+- **When it opens:** if the code hides the button (`setVisibility(8)`
+  on the view, or a field it was kept in) with a constant string loaded
+  at most 12 instructions before, the map opens once a passage of that
+  name has been played in the playthrough, and the code must show it
+  again somewhere (`setVisibility(0)`), else the story has no map. A
+  constant that is no passage of the story keeps it shut. With no such
+  code, it is open from the start. An extra story has its story's map.
+- **A map at all:** the story's `<<set>>`s of the screen's variables
+  must give a value that shows a marker on it.
+- **The screen's run:** its `onCreate`, then its `onResume`, run on the
+  story's variables with a small model of what they call: strings,
+  `StringBuilder`, `HashMap`, `hashCode` and `equals` (a null's ends the
+  way, as its exception would), `findViewById`, `getIdentifier` by the
+  app's resources' names, the pictures set on views
+  (`setImageResource`, `setImageBitmap`, `setImageDrawable`),
+  `setText`, `setTypeface` of an asset's font, `setVisibility`, and
+  the app's strings file. A test it can't decide is followed both ways,
+  and a way that finishes the screen or starts another is dropped; the
+  first way through is the screen as it opens. At most 64 ways and
+  20,000 instructions; past those, the map isn't available. Nor is it
+  while the way through sets no picture.
+- **Places:** a playthrough's places are its variables that a marker
+  the screen shows depends on, with their values. A value whose marker
+  is no picture is no place.
+- **Posts:** the line "[command unlocked: /story map]" is posted, 2
+  seconds after the line before it, with no "typing…", when the map
+  opens; and the map, a picture alone, after a passage that leaves a
+  place not yet posted in the playthrough. Both go just before the
+  passage's question, if its last line asks it, else after its lines,
+  the line first. Every new playthrough starts over, as speakers'
+  pictures do: `/story restart`, 🔄 Restart, starting a story afresh,
+  another story, and a rewind too (`/story rewind`, with a label or
+  without, to the start or to a checkpoint that is gone, ⏪, or a past
+  choice changed). So after one, the map is posted again on coming to
+  each place, the first passage played included. The line comes again
+  only on reaching the point where the map opens again (for a map open
+  from the start, the start), not after a rewind to where it was
+  already open. A line still to come when one replaces the
+  play is posted by the new one. A rewind to before the map opened
+  shuts `/story map` again.
+- **`/story map`:** the map of the story on as it is now, a picture
+  alone, once it is open; "The map isn't available yet." before, "This
+  story has no map." in a story without one, and "No story is on.
+  /story lists them." after an ending. It changes nothing in the play.
+- **Drawing:** the screen's layout as a phone in portrait shows it, 411
+  by 820 dp, 1080 pixels across: `FrameLayout`s stacked in one cell,
+  `LinearLayout`s in a row or a column by weight, margins, padding,
+  gravity, `ImageView` scale types, backgrounds (a colour, a picture,
+  a tiled bitmap, a `layer-list`, a 9-patch), and text in the app's
+  font where the code sets one, else Android's system font, Roboto
+  (embedded, Apache-2.0). Each resource is the one a phone takes: its
+  value in the story's language, else in none, at the density nearest
+  xxhdpi, from the app's split APKs too. Not drawn: WebP pictures,
+  `RelativeLayout`'s rules, other views' own drawing, and characters
+  no font has (Chinese, Japanese or Korean text in a font without
+  them). A PNG, or a JPEG if that is over 2 MB, drawn smaller till it
+  fits. At most one is drawn at a time, and the last 6 are kept; a map
+  not drawn within 15 seconds of its turn is left out, and the log says
+  so.
+
 ## Buttons
 
 On networks with buttons (Telegram, Discord, Slack), the choices are
@@ -189,7 +379,23 @@ buttons on the message that asks the question.
   story just after its story; stories with no date follow, by id. When
   a story's languages give different dates, the log says so, as
   `storyengine check` of its folder does.
-- **Starting by name:** `/story <name>` takes a story's id, else its
+- **Headings:** where some story has a `category:` (FORMAT.md), the
+  list is grouped under one heading for each, as written: the text list
+  has the heading in bold on a line of its own before its stories, and
+  the list with buttons has, after "📚 Pick a story:", a line for each
+  heading naming its stories' buttons, which follow in the same order,
+  a row of them never holding two headings' stories where they fit in 5
+  rows so. Under a heading the stories are in order of release, as
+  above, an extra story just after its story, whatever its own
+  category; the headings are in order of their oldest story, and
+  "Other", the stories with none or with `category: Other`, comes last.
+  A story's languages are listed under the category most of them have,
+  on a tie the English one's; when they differ, the log says so, as
+  `storyengine check` of its folder does. With no category anywhere, or
+  only `Other`, the list has no headings, as before.
+- **Starting by name:** `/story <name>`, or `/story start <name>`
+  (`/story start` alone is `/story`; a title that itself starts with
+  "Start" is still taken whole), takes a story's id, else its
   title in any case and spacing, in quotes or not (`"`, `“ ”`, `„`,
   `« »`, `‘ ’`), else its list name "Title (id)". A language code after
   the title, outside any quotes, starts that variant and sets the chat's
@@ -235,7 +441,7 @@ buttons on the message that asks the question.
   again. It starts a new playthrough, as a rewind does, in place of the
   one on, whose open question shows "■ Rewound"; the question pressed
   moves its ✓ to the new choice. Then "⏪ _Back to here:_ ✓ <choice>"
-  ("{Alice} ➜ <choice>" in a group) is posted as a reply to the question,
+  is posted as a reply to the question,
   since signalbot can't take the later messages away: the chat app shows
   it quoted, and a tap on the quote jumps back there. signalbot finds a
   question with buttons for as long as its buttons work; one it no longer
@@ -264,8 +470,7 @@ own words (see Typed answers). `/pick 1` works too, but isn't shown.
 While a story is on, the engine keeps a reply watch on the chat, so typed
 answers come to it rather than the bot's model.
 
-- **What it takes:** in a DM, every message (in a group, only replies to
-  the story's messages that ask the bot). Commands are never taken.
+- **What it takes:** in the DM, every message. Commands are never taken.
 - **At a choice:**
   - a choice's number, or its words (case and punctuation aside), picks
     it at once; so do words of 4 letters or more that start only one
@@ -309,9 +514,8 @@ answers come to it rather than the bot's model.
     stands for what they said, so the story's voices stay the story's;
     `/pick` answers nothing either. A press in a DM of a choice whose
     reply (`[[Yes^Loud and clear|Next]]`) differs from its text posts the
-    reply, as the player's: "➜ _Loud and clear_". In a group the pick is said, with
-    who made it: "{Alice} ➜ Go left". One model request per chat runs at
-    a time.
+    reply, as the player's: "➜ _Loud and clear_". One model request per
+    chat runs at a time.
 - **No choice open:** no answer: the other side is busy, so the message
   sits there unread. In a paused story, it carries on, as `/story` does.
 - **The watch:** each command, press and typed answer renews it, for up
@@ -358,7 +562,7 @@ story.
   goes back, what its play still held is dropped, so nothing of it comes
   after. Nothing else is dropped and nothing changes order; at the
   normal pace in a DM there is always room, so nothing waits. It shows
-  in fast mode in a group with picks made at once, with `STORY_SPEED`
+  in fast mode with picks made at once, with `STORY_SPEED`
   under 1, or with signalbot set to a lower rate. A post held over an
   hour, as the outbox would drop it unread, is dropped. The engine
   counts a post when it queues it, not when the bot reads it: if the bot
@@ -374,7 +578,8 @@ was down plays at start, one line at a time with the usual pauses. The
 count of posts for signalbot's rate and the posts held for it are
 saved too, as signalbot's count outlives the engine: after a restart the
 engine waits as signalbot would have it, and the held posts go out in
-order.
+order. Variables a story keeps across playthroughs (`kept:`) are
+saved with the chat, so they outlast a restart too.
 
 ## What it keeps
 
@@ -389,10 +594,20 @@ order.
     timings;
   - when the open question was posted and how many reminders of it
     have been posted;
+  - after an ending, the story's posts still to come after it
+    (`StoryAfterEnd`), each with its text and when it is due, the
+    chat's last use, when the story ended and when the last was posted;
   - the endings found, by story, the count of its plays, the latest
     ending's post and buttons and the checkpoints its playthrough
     reached, whether fast mode is on, the chat's language, and the
     latest list with a flag: its post and its number;
+  - by story, the variables it keeps across playthroughs (`kept:` in
+    `StorySettings`), as the latest playthrough last set them; a
+    story's new id (`formerly:`) takes them with its other saves;
+  - for a story with a map, what its playthrough has posted of it:
+    whether the line that it is open has gone, and the places posted,
+    each a variable and its value, since the playthrough began or was
+    last rewound;
   - its tokens for signalbot's rate, as of when they were counted and
     when they last filled up, and the posts held for them, each with
     when it was held and the playthrough on then;
@@ -403,10 +618,15 @@ order.
     post that asked it and the choice its buttons show made;
 - outbox posts and ops the bot hasn't read yet, held for at most an hour.
 
+A group's playthrough saved by an older version is dropped at start
+(**From a group**). A group's `/story` waiting for its DM post's report
+is kept in memory only. So are the maps drawn, the latest 6.
+
 `storyengine.log` (moved aside past 4 MiB) records stories loaded, with
 how many problems each has ("story mystory: 2 problems; run storyengine
 check"), starts, stops, pauses, reminders, fast mode turned on or off,
-a chat's language set, and endings found. It never holds a
+a chat's language set, endings found, a group's `/story` gone on
+to a DM or its post failed, and a map that can't be drawn. It never holds a
 story's text, a passage's name or anything a chat said: `storyengine
 check` shows the problems.
 
@@ -421,6 +641,25 @@ extension. Its tools, all for the bot alone:
 | `pick` | `/pick`, a direct command (`{args}`) |
 | `press` | the buttons' `onPress` (`{press}`): its text, if any, is shown to the presser |
 | `reply` | the reply watch's tool (`{text}`): a typed answer |
+| `dm_sent` | a post's report (`{op, chat, sent, reason}`): whether a group's `/story` went on in the DM |
+
+- **From a group:** the engine reads the bot's `dmFromGroups` and
+  `reports` capabilities and a group context's `dm` and `dmLink`. The
+  DM's post carries `report: "dm_sent"`, queued during the command's
+  call. When the report says it was sent, a `react` op names the
+  command's `ref`, and the report's result carries the story's reply
+  watch, which the bot makes in the DM; when a DM post `failed`, the
+  how-to is posted in the group and the result says `linkOffered`, which
+  gives the person their DM pass. A `refused` post gets the how-to
+  without it. Passes come from groups and channels the add-on's `chats`
+  lists by ID, on all four networks (Discord and Slack channels as
+  `discord:<channel ID>` and `slack:<channel ID>`, a thread counting as
+  its channel: a Slack thread always, a Discord thread once Discord has
+  told the bot whose thread it is), and end when the person leaves the
+  group or channel (Telegram: only where the bot is a group admin;
+  Slack: the channel; Discord: the server, with Server Members Intent;
+  an archived Discord thread from before startup keeps its passes),
+  else 24 hours after their last use; signalbot keeps them.
 
 - **Posts:** lines, questions and endings are outbox posts. A question's
   post carries its choices as `buttons`, data `c.<run>.<step>.<n>`, with
@@ -435,9 +674,9 @@ extension. Its tools, all for the bot alone:
 - **The watch:** `/story`, `/pick`, presses and typed answers carry a
   reply watch, `story.<n>`, one per playthrough, in their result, which
   renews it; `unwatch` ends it with the story.
-- **Typing:** a `typing` op as each line's own pause starts, and
-  another every 9 seconds of it; none in the reading time of a longer
-  line before it. The time it starts is saved, so a restart keeps it.
+- **Typing:** a `typing` op as each line's wait starts, and another
+  every 9 seconds of it. The time it starts is saved, so a restart
+  sends it again.
 - **Endings:** the ending's post carries `restart.<run>` and
   `back.<run>.<i>` buttons, the run being the chat's count of plays, so
   an older ending's are refused, and `i` the checkpoint's place among
