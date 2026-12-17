@@ -703,9 +703,8 @@ func (g *fgame) setActive(obj int64, on bool) *fungus.Cmd {
 // above it are active, as in Unity: a SetActive of one above it takes
 // it away and gives it back, but only if its own object is on; one
 // under an object that starts inactive waits for a SetActive to turn it
-// on, or, if none does, is offered all the same, as the game may show
-// that by other means; and a message two hotspots send is offered while
-// either can be clicked.
+// on, and, if none does, is never offered, as in Unity; and a message
+// two hotspots send is offered while either can be clicked.
 func TestFungusParents(t *testing.T) {
 	const bellObj, porch, knocker, shed, gong, gate, sign = 500, 600, 501, 601, 502, 503, 602
 	g := &fgame{}
@@ -743,10 +742,10 @@ func TestFungusParents(t *testing.T) {
 		picks []string
 		want  []string
 	}{
-		{[]string{"Hide"}, []string{"Knock"}},
-		{[]string{"Flicker"}, []string{"Ring the bell", "Knock"}},
-		{[]string{"Mute"}, []string{"Knock"}},
-		{[]string{"Light"}, []string{"Ring the bell", "Knock", "Leave"}},
+		{[]string{"Hide"}, nil},
+		{[]string{"Flicker"}, []string{"Ring the bell"}},
+		{[]string{"Mute"}, nil},
+		{[]string{"Light"}, []string{"Ring the bell", "Leave"}},
 	} {
 		got := playFungus(t, s, nil, c.picks...)
 		if !slices.Equal(got.choices, c.want) {
@@ -851,5 +850,73 @@ func TestFungusNestedParents(t *testing.T) {
 		if !slices.Equal(got.choices, c.want) {
 			t.Errorf("after %s: choices %q, want %q", c.pick, got.choices, c.want)
 		}
+	}
+}
+
+// TestFungusCodeActives: a game's own command whose code sets game
+// objects active or inactive, as FungusOptions.Actives tells, is played
+// as SetActives of them, where it is: one its field names, or the one
+// a component it names is on. The curtain turns the shed off and the
+// porch on, by a component on it, so the bell, under the porch, which
+// starts inactive, is offered, and the knocker, under the shed, no
+// longer is. Won with a medal, the curtain shows an end card: only the
+// bell, set active after it, is offered.
+func TestFungusCodeActives(t *testing.T) {
+	const bellObj, knocker, porch, shed, porchLight = 500, 501, 600, 601, 700
+	const curtain = "Garden.Curtain"
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	draw := g.block("Draw", none)
+	wait := g.block("Wait", none)
+	win := g.block("Win", none)
+	bell := g.block("Bell", message("bell"))
+	knock := g.block("Knock", message("knock"))
+	pull := func() *fungus.Cmd {
+		return g.cmd(curtain, 0, ent("shut", vRef(shed)), ent("show", vRef(porchLight)), ent("time", vNum(1)))
+	}
+	start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Hello."), g.menu("Draw", draw, false), g.menu("Wait", wait, false),
+		g.menu("Win", win, false)}
+	draw.Commands = []*fungus.Cmd{pull(), g.say(aliceSays, 0, "The curtain moves.")}
+	wait.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Nothing happens.")}
+	win.Commands = []*fungus.Cmd{g.cmd(award, 0, ent("id", vInt(1))), pull()}
+	bell.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Ding.")}
+	knock.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Knock.")}
+	gm := gateGame(g.flowchart(nil, start, draw, wait, win, bell, knock))
+	ref := func(id int64) unity.PPtr { return unity.PPtr{PathID: id} }
+	sc := gm.Scenes[1]
+	sc.Hotspots = []fungus.Hotspot{
+		{Message: "bell", Label: "Ring the bell", GameObject: ref(bellObj), Active: true,
+			Parents: []fungus.Parent{{GameObject: ref(porch), Active: false}}},
+		{Message: "knock", Label: "Knock", GameObject: ref(knocker), Active: true,
+			Parents: []fungus.Parent{{GameObject: ref(shed), Active: true}}},
+	}
+	sc.Owners = map[int64]int64{bellObj: bellObj, knocker: knocker, porch: porch, shed: shed, porchLight: porch}
+	o := gardenOptions()
+	o.Actives = map[string][]FungusActive{curtain: {{Field: "shut"}, {Field: "show", On: true}}}
+	s := parseFungus(t, gm, o)
+	for _, c := range []struct {
+		picks []string
+		want  []string
+	}{
+		{[]string{"Wait"}, []string{"Knock"}},
+		{[]string{"Draw"}, []string{"Ring the bell"}},
+		{[]string{"Win"}, []string{"Ring the bell"}},
+	} {
+		if got := playFungus(t, s, nil, c.picks...); !slices.Equal(got.choices, c.want) {
+			t.Errorf("after %q: choices %q, want %q", c.picks, got.choices, c.want)
+		}
+	}
+	if got := playFungus(t, s, nil, "Draw", "Ring"); got.lines[len(got.lines)-1] != "Ding." {
+		t.Errorf("after the bell: lines %q", got.lines)
+	}
+	if !strings.Contains(s.Passages["s1 Win"].Body, "$open_s1_0 to 1") {
+		t.Errorf("the medal's curtain doesn't show the bell again:\n%s", s.Passages["s1 Win"].Body)
+	}
+
+	// Without the rule, the curtain is a command left out: the bell,
+	// under the porch that starts inactive, is never offered.
+	s = parseFungus(t, gm, gardenOptions())
+	if got := playFungus(t, s, nil, "Draw"); !slices.Equal(got.choices, []string{"Knock"}) {
+		t.Errorf("without the rule: choices %q", got.choices)
 	}
 }

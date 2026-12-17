@@ -1172,7 +1172,7 @@ rewinds and add-ons work the same.
 | `SaveVariable`, `LoadVariable` | `$pp_KEY`, the value saved under `KEY` |
 | `Wait` | `<<beat>>`, if a second or more |
 | a message a block starts on | plays the blocks that start on it |
-| a hotspot (something clicked that sends a message) | its label is a choice offered when no other is, the scene's actions, while it and every game object above it are active, as in Unity: a `SetActive` of its own object or of one above it takes it away or gives it back (one above it that starts inactive waits for a `SetActive` to turn it on, if one does; else it is taken as active until one turns it off, as a game shows such objects by other means too) |
+| a hotspot (something clicked that sends a message) | its label is a choice offered when no other is, the scene's actions, while it and every game object above it are active, as in Unity: a `SetActive` of its own object or of one above it, or a game's own command whose code sets it active or inactive, takes it away or gives it back; each starts as it is in the scene, so one under an object that starts inactive waits for one of them to turn it on, and is never offered if nothing does |
 | other commands, like moving, fading and sounds | left out, and counted |
 | a command turned off | skipped, as Fungus skips it |
 
@@ -1189,6 +1189,15 @@ by its shape, never by its name:
   texture or streamed from a `.resS` file. A picture that can't be
   read is logged, and its line posted without it.
 - **A scene load:** code that loads the scene a string field names.
+- **Game objects set active:** a command whose code calls
+  `SetActive` with `true` or `false` on a game object one of its own
+  fields holds, or that a component it holds is on, before it lets its
+  block go on: in `OnEnter`, or in a closure or lambda that runs when
+  something it starts ends, a tween, say, and from which alone the
+  block goes on. It is played as a `SetActive` of each, in the order
+  its code has them. One skipped by an `if`, other than a null test, in
+  a loop, in a coroutine, or run after the block may have gone on, is
+  not counted.
 - **A wipe of the saves:** code that deletes every saved value; the
   keys it reads before and saves again after are `kept:`.
 - **A numbered message:** code that sends a message made of a prefix

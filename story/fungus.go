@@ -63,6 +63,11 @@ type FungusOptions struct {
 	// "Class::Method": an InvokeMethod command that calls one is played
 	// as a Call of that block.
 	Runs map[string]FungusRun
+	// Actives are the game's commands whose own code sets game objects
+	// active or inactive before it lets its block go on, by full class
+	// name: each field whose game object it sets, in the order it does,
+	// played as a SetActive of that game object would be.
+	Actives map[string][]FungusActive
 	// LoadHasKey is whether LoadVariable leaves its variable as it is
 	// when nothing is saved under its key, as stock Fungus does; without
 	// it, an unsaved key loads 0.
@@ -110,6 +115,14 @@ type FungusRun struct {
 	Params, Flowchart, BlockArg int
 	Block                       string
 	Stops                       bool
+}
+
+// FungusActive is a game object a command's code sets active, On, or
+// inactive: the one its field Field names, or the one the component it
+// names is on.
+type FungusActive struct {
+	Field string
+	On    bool
 }
 
 // FungusSave is a number the game's code saves under Key: the one saved
@@ -489,26 +502,26 @@ func (c *fConv) plan() error {
 		for _, cm := range fb.cmds {
 			if _, ok := c.o.Achievements[cm.Class]; ok {
 				marked = true
-			} else if g, on, ok := setActive(cm); marked && ok && on && underHot(fb.scene, g) {
+			} else if marked && slices.ContainsFunc(c.actives(fb.scene, cm), func(a fActive) bool { return a.on && underHot(fb.scene, a.g) }) {
 				c.closes[fb] = true
 				c.marks[fb.k] = true
 				break
 			}
 		}
 	}
-	// The game objects above a hotspot that a SetActive of its scene
-	// switches. One starts as it is in the scene if a SetActive turns it
-	// on; else it is taken as active until one turns it off, as a game
-	// shows such objects by other means too, its dialog boxes and its
-	// own code.
-	switched := map[int]map[unity.PPtr]bool{} // true if one turns it on
+	// The game objects above a hotspot that start inactive, or that a
+	// SetActive of its scene switches, the game's own or one its code
+	// does: each starts as it is in the scene, as in Unity. One that
+	// starts inactive and that nothing switches keeps the hotspots
+	// below it hidden.
+	switched := map[int]map[unity.PPtr]bool{}
 	for _, fb := range c.order {
 		for _, cm := range fb.cmds {
-			if g, on, ok := setActive(cm); ok {
+			for _, a := range c.actives(fb.scene, cm) {
 				if switched[fb.k] == nil {
 					switched[fb.k] = map[unity.PPtr]bool{}
 				}
-				switched[fb.k][g] = switched[fb.k][g] || on
+				switched[fb.k][a.g] = true
 			}
 		}
 	}
@@ -516,8 +529,7 @@ func (c *fConv) plan() error {
 		k := s.Index
 		for _, h := range s.Hotspots {
 			for _, up := range h.Parents {
-				turnsOn, ok := switched[k][up.GameObject]
-				if !ok {
+				if !switched[k][up.GameObject] && up.Active {
 					continue
 				}
 				if c.gates[k] == nil {
@@ -525,7 +537,7 @@ func (c *fConv) plan() error {
 				}
 				if _, ok := c.gates[k][up.GameObject]; !ok {
 					c.gates[k][up.GameObject] = len(c.gates[k])
-					c.upStart[k] = append(c.upStart[k], up.Active || !turnsOn)
+					c.upStart[k] = append(c.upStart[k], up.Active)
 				}
 			}
 		}
@@ -541,19 +553,31 @@ func underHot(s *fungus.Scene, g unity.PPtr) bool {
 	})
 }
 
-// setActive is the game object a SetActive sets active or inactive,
-// and which; ok is false for any other command, or one whose object
-// or state is a variable's.
-func setActive(cm *fungus.Cmd) (g unity.PPtr, on, ok bool) {
-	if cm.Class != fcSetActive {
-		return
+// fActive is a game object a command sets active, on, or inactive.
+type fActive struct {
+	g  unity.PPtr
+	on bool
+}
+
+// actives are the game objects command cm of scene s sets active or
+// inactive, in order: a SetActive's, unless its object or state is a
+// variable's, or those its code sets (FungusOptions.Actives).
+func (c *fConv) actives(s *fungus.Scene, cm *fungus.Cmd) []fActive {
+	if cm.Class == fcSetActive {
+		g := fRef(cm.F, "_targetGameObject", "gameObjectVal")
+		if g.Null() || g.FileID != 0 || !fRef(cm.F, "_targetGameObject", "gameObjectRef").Null() ||
+			!fRef(cm.F, "activeState", "booleanRef").Null() {
+			return nil
+		}
+		return []fActive{{g, fBool(cm.F, "activeState", "booleanVal")}}
 	}
-	g = fRef(cm.F, "_targetGameObject", "gameObjectVal")
-	if g.Null() || g.FileID != 0 || !fRef(cm.F, "_targetGameObject", "gameObjectRef").Null() ||
-		!fRef(cm.F, "activeState", "booleanRef").Null() {
-		return
+	var out []fActive
+	for _, a := range c.o.Actives[cm.Class] {
+		if g, ok := s.GameObject(fRef(cm.F, a.Field)); ok {
+			out = append(out, fActive{g, a.On})
+		}
 	}
-	return g, fBool(cm.F, "activeState", "booleanVal"), true
+	return out
 }
 
 // varName is a variable's name, made of letters, digits and "_", and
@@ -987,8 +1011,8 @@ func (c *fConv) writeScene(s *fungus.Scene) {
 
 func hotVar(k, i int) string { return fmt.Sprintf("$hot_s%d_%d", k, i) }
 
-// upVar is whether the nth game object above scene k's hotspots that a
-// SetActive switches is active.
+// upVar is whether the nth game object above scene k's hotspots that
+// starts inactive, or that a SetActive switches, is active.
 func upVar(k, n int) string { return fmt.Sprintf("$up_s%d_%d", k, n) }
 
 // openVar is whether hotspot i of scene k may be offered after a block
@@ -997,8 +1021,7 @@ func upVar(k, n int) string { return fmt.Sprintf("$up_s%d_%d", k, n) }
 func openVar(k, i int) string { return fmt.Sprintf("$open_s%d_%d", k, i) }
 
 // hotCond is when hotspot i of scene s can be clicked: while it and
-// every game object above it that a SetActive switches are active, as
-// in Unity. Once a block of the scene that shows an end card marks an
+// every game object above it are active, as in Unity. Once a block of the scene that shows an end card marks an
 // ending, it is offered only if set active after that.
 func (c *fConv) hotCond(s *fungus.Scene, i int) string {
 	k := s.Index
@@ -1655,7 +1678,7 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 		p.line(phMark + phGuard + strconv.Itoa(s.id) + phMark)
 		return false, false, phMark + phClose + strconv.Itoa(s.id) + phMark
 	default:
-		if cm.Class == fcSetActive && w.hotspot(cm) {
+		if (cm.Class == fcSetActive || c.o.Actives[cm.Class] != nil) && w.hotspot(cm) {
 			return
 		}
 		c.notes[cm.Class+" commands"]++
@@ -1663,27 +1686,27 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 	return
 }
 
-// hotspot writes a SetActive of a hotspot's game object, or of one
-// above a hotspot's; false if it is neither.
+// hotspot writes the SetActives of a command, a SetActive or one whose
+// code sets game objects active, of hotspots' game objects or of ones
+// above them; false if it sets none.
 func (w *fWriter) hotspot(cm *fungus.Cmd) bool {
-	g, on, ok := setActive(cm)
-	if !ok {
-		return false
-	}
 	k := w.fb.k
 	var sets []string
-	for i, h := range w.fb.scene.Hotspots {
-		if h.GameObject == g {
-			sets = append(sets, fmt.Sprintf("%s to %d", hotVar(k, i), b2i(on)))
-		}
-	}
-	if n, ok := w.c.gates[k][g]; ok {
-		sets = append(sets, fmt.Sprintf("%s to %d", upVar(k, n), b2i(on)))
-	}
-	if on && w.c.marks[k] {
+	for _, a := range w.c.actives(w.fb.scene, cm) {
+		g, on := a.g, a.on
 		for i, h := range w.fb.scene.Hotspots {
-			if h.GameObject == g || slices.ContainsFunc(h.Parents, func(p fungus.Parent) bool { return p.GameObject == g }) {
-				sets = append(sets, openVar(k, i)+" to 1")
+			if h.GameObject == g {
+				sets = append(sets, fmt.Sprintf("%s to %d", hotVar(k, i), b2i(on)))
+			}
+		}
+		if n, ok := w.c.gates[k][g]; ok {
+			sets = append(sets, fmt.Sprintf("%s to %d", upVar(k, n), b2i(on)))
+		}
+		if on && w.c.marks[k] {
+			for i, h := range w.fb.scene.Hotspots {
+				if h.GameObject == g || slices.ContainsFunc(h.Parents, func(p fungus.Parent) bool { return p.GameObject == g }) {
+					sets = append(sets, openVar(k, i)+" to 1")
+				}
 			}
 		}
 	}
