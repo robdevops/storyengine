@@ -143,7 +143,10 @@ in a DM; other story commands get no answer there.
   Android game package holding only what storyengine reads of it,
   a few MB in place of tens: its story files, code and the pictures its
   story shows, without its sounds and music. It is written only if
-  every story plays the same from it, and is read as any package is
+  every story plays the same from it, and storyengine reads it as any
+  package. It is for storyengine's own engine: the
+  [web player](web/README.md) needs the full package for the app's
+  look, music, sounds and fonts
   ([details](docs/FORMAT.md#slim-packages)).
 
 ## Supported formats

@@ -771,11 +771,15 @@ few MB in place of tens. It keeps:
   (`res/layout*`);
 - each picture the story may show: its speakers' pictures, each picture
   the code may choose for a picture row, and each an `<<img>>` names;
-- for a story with a map, each file the map screen draws with, for each
-  value the story's `<<set>>`s give the screen's variables: its layout,
+- for a story with a map, each file the map screen draws with, for
+  every way to give each of the screen's variables no value or one the
+  story's `<<set>>`s give it, up to 512 ways: its layout,
   its pictures in the story's language and a phone's density and those
-  they name, and its fonts, in the APK each is in. Without a map, the
-  split APKs after the main one are left out.
+  they name, and its fonts, in the APK each is in. Past 512 ways, each
+  value of one variable is tried with the first of the others', and
+  every resource the screen's code holds as a number is kept too, and
+  every drawable if the code looks pictures up by name. Without a map,
+  the split APKs after the main one are left out.
 
 Everything else is left out: sounds, music, videos, native libraries,
 signatures, other densities' and other unused pictures, fonts, and an
@@ -784,16 +788,26 @@ same package always gives the same copy. Nothing in the copy points
 back to the full package: storyengine reads it as it reads any package,
 deriving everything from it as before.
 
+The copy is for storyengine's own engine. The
+[web player](../web/README.md) reads more of a package: its `res/`
+pictures and split APKs for the app's look, its music and sounds, its
+fonts, splash and launcher icon. Given a slim copy, it plays the story
+in its own plain look, without music, sounds or the app's icon; give it
+the full package for those.
+
 The copy is checked before it is written: each story read from it must
 be what the full package gives, as `storyengine check -v` reports it and
 in every field, with each picture it may show the same bytes, and its
 map drawn the same, as pixels, for the first values tried, with each
-file the map draws with for any of them the same bytes. If anything
+file the map draws with for any of them, or kept for values not tried, the same bytes. If anything
 differs, nothing is written, and slim says which story differs.
 
 By default the copy is written to `slim/` beside the package, by the
-package's own name; `-o OUT` names its file, or, for a folder, the
-folder to write it in by the package's name. Its name must be a
+package's own name; `-o OUT` names its file, or, for a folder (an
+existing one, or a name ending in `/`), the folder to write it in by
+the package's name. A folder that isn't there is made. For a package
+in the stories folder itself, `-o` must be given, as a `slim/` folder
+there would be read as a game folder of its own. Its name must be a
 package's (`.apk`, `.zip`, `.xapk`, `.apks`, `.apkm`), and it is never
 written over the package. Keeping the package's name keeps its fix
 files' names: slim copies each fix file of the package
@@ -801,8 +815,7 @@ files' names: slim copies each fix file of the package
 (`OUT.fix.XX.json`), so the same fixes apply to it; one already there
 with other fixes is left as it is. Put the copy in place of the full
 package, with its fix files: the two in one stories folder are the same
-app, and one is left out, and a `slim/` folder in the stories folder
-itself is read as a game folder of its own.
+app, and one is left out.
 
 A Unity build, for a desktop or for Android (`assets/bin/Data/`), is not
 supported yet: slim says so, and writes nothing.

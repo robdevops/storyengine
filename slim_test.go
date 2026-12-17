@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/robdevops/storyengine/story"
 )
 
 // slimOut is slim's output for args, and its exit code.
@@ -175,6 +177,60 @@ func TestSlimMap(t *testing.T) {
 	}
 }
 
+// TestSlimMapBoth: a map marker the screen's code chooses by two
+// variables together, only for Alice at the pond once Bob is away, is
+// kept: each way to set both is tried, so its map is drawn the same for
+// those values. With too many ways to try, the copy keeps every drawable
+// the code may look up by name.
+func TestSlimMapBoth(t *testing.T) {
+	const both = "res/drawable/both.png"
+	vars := map[string]any{"alice": "pond", "bob": "nowhere"}
+	for _, g := range []planApp{{both: true}, {both: true, bobAway: maxProbes}} {
+		dir := filepath.Join(t.TempDir(), "garden")
+		writeFiles(t, dir, map[string]string{"garden.apk": planPackage(t, g)})
+		into := filepath.Join(t.TempDir(), "not", "there") + string(filepath.Separator)
+		out, code := slimOut(filepath.Join(dir, "garden.apk"), "-o", into)
+		if code != 0 || !strings.Contains(out, "1 maps") {
+			t.Fatalf("%d away: slim: %d\n%s", g.bobAway, code, out)
+		}
+		if names := zipNamesOf(t, filepath.Join(into, "garden.apk")); !slices.Contains(names, both) {
+			t.Errorf("%d away: %s left out: %q", g.bobAway, both, names)
+		}
+		fm := readOnly(t, dir).Map.(*storyMap)
+		sm := readOnly(t, into).Map.(*storyMap)
+		if probes, all := mapProbes(fm, readOnly(t, dir)); all != (g.bobAway == 0) || len(probes) == 0 {
+			t.Errorf("%d away: %d probes, all %t", g.bobAway, len(probes), all)
+		}
+		a, _, err := fm.render(vars)
+		b, _, err2 := sm.render(vars)
+		if err != nil || err2 != nil || !bytes.Equal(a, b) {
+			t.Errorf("%d away: map drawn differently: %v %v", g.bobAway, err, err2)
+		}
+	}
+	_, m := planMap(t, planApp{both: true})
+	if avail, places := m.look(vars, story.Visits{"Start": 1}); !avail || !slices.Contains(places, "bob=nowhere") {
+		t.Errorf("the marker of both not shown: %v %q", avail, places)
+	}
+}
+
+// TestSlimStoriesFolder: a package in the stories folder itself needs
+// -o, as slim/ there would be a game folder.
+func TestSlimStoriesFolder(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "stories")
+	writeFiles(t, root, map[string]string{"g.apk": facesApp(t)})
+	t.Setenv("STORY_DIR", "")
+	if out, code := slimOut(filepath.Join(root, "g.apk")); code != 1 || !strings.Contains(out, "name where to write the copy with -o OUT") {
+		t.Errorf("%d\n%s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(root, slimFolder)); err == nil {
+		t.Error("a slim folder was made")
+	}
+	into := filepath.Join(t.TempDir(), "elsewhere", "g.apk")
+	if out, code := slimOut(filepath.Join(root, "g.apk"), "-o", into); code != 0 {
+		t.Errorf("-o: %d\n%s", code, out)
+	}
+}
+
 // TestSlimGraph: a node-graph game's slim copy keeps its story files;
 // its code, unread for such a game, is dropped.
 func TestSlimGraph(t *testing.T) {
@@ -235,17 +291,13 @@ func TestSlimSame(t *testing.T) {
 }
 
 // TestSlimFixFile: a package's fix files are copied beside its slim
-// copy, by its name, and apply to it as to the package.
+// copy, by its name, in a folder made for it, and apply to it as to the
+// package.
 func TestSlimFixFile(t *testing.T) {
 	dir, pkg := fixGame(t, t.TempDir())
 	writeFix(t, pkg, `[{"id": "W:Start#0", "en": "`+fp("Hello, Bob.")+`", "text": "Hallo again, Bob."}]`)
-	out, code := slimOut(pkg, "-o", filepath.Join(t.TempDir(), "alice", "copy.apk"))
-	if code != 1 || !strings.Contains(out, "can't be written") && !strings.Contains(out, "folder can't be written in") {
-		t.Errorf("into no folder: %d\n%s", code, out)
-	}
-	other := filepath.Join(t.TempDir(), "alice")
-	os.MkdirAll(other, 0o755)
-	out, code = slimOut(pkg, "-o", filepath.Join(other, "copy.apk"))
+	other := filepath.Join(t.TempDir(), "alice") // not there: made
+	out, code := slimOut(pkg, "-o", filepath.Join(other, "copy.apk"))
 	if code != 0 || !strings.Contains(out, "1 fix files copied beside it") {
 		t.Fatalf("slim: %d\n%s", code, out)
 	}

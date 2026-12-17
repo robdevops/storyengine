@@ -93,7 +93,7 @@ func (cp codePicture) files(table *arsc.Table) []string {
 		return nil
 	}
 	for _, id := range cp.prog.Consts() {
-		if f, ok := table.File(uint32(id)); ok && table.Type(uint32(id)) == "drawable" {
+		if f, ok := table.File(uint32(id)); ok && table.Type(uint32(id)) == drawableType {
 			out = append(out, f)
 		}
 	}

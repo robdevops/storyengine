@@ -63,6 +63,7 @@ const (
 	maxMapRenders   = 8
 	maxMapResources = 1 << 16
 	xmlExt          = ".xml"
+	drawableType    = "drawable"
 	maxDumpDepth    = 64
 )
 
@@ -81,11 +82,14 @@ Writes a slim copy of PACKAGE, an Android game package (.apk, .zip,
 .xapk, .apks or .apkm): the same layout, holding only what storyengine
 reads of it, its story files, code and the pictures its story shows,
 without its sounds, music and other pictures. storyengine reads it as
-it reads any package. It is written only if every story read from it
-plays the same as from PACKAGE; else nothing is written, and it exits 1.
+it reads any package; the web player needs the full package for the
+app's look, music, sounds and fonts. It is written only if every story
+read from it plays the same as from PACKAGE; else nothing is written,
+and it exits 1.
 
 OUT is the copy's file, or a folder to write it in by PACKAGE's own
-name; by default slim/ beside PACKAGE. Its fix files (PACKAGE.fix.XX.json)
+name, made if need be; by default slim/ beside PACKAGE, but for a
+PACKAGE in the stories folder itself OUT must be given. Its fix files (PACKAGE.fix.XX.json)
 are copied beside the copy, by its name, so they apply to it. Put the
 copy in place of the full package: the two in one stories folder are
 the same app, and one is left out. A Unity build is not supported yet. See docs/FORMAT.md.
@@ -99,6 +103,10 @@ the same app, and one is left out. A Unity build is not supported yet. See docs/
 	}
 	if kind := slimUnsupported(pkg); kind != "" {
 		fmt.Fprintf(out, "%s: slim is not supported yet for this kind of package: %s\n", pkg, kind)
+		return 1
+	}
+	if dest == "" && isStoriesFolder(filepath.Dir(pkg)) {
+		fmt.Fprintf(out, "%s: is in the stories folder itself, where a %s/ folder would be read as a game folder of its own: name where to write the copy with -o OUT\n", pkg, slimFolder)
 		return 1
 	}
 	dest = slimDest(pkg, dest)
@@ -119,13 +127,11 @@ the same app, and one is left out. A Unity build is not supported yet. See docs/
 		fmt.Fprintf(out, "%s: nothing to slim, as storyengine reads no story in it\n", pkg)
 		return 1
 	}
-	want, uses := playPrint(full, notes, pkg)
-	if dest == filepath.Join(filepath.Dir(pkg), slimFolder, filepath.Base(pkg)) {
-		if err := os.MkdirAll(filepath.Dir(dest), slimDirMode); err != nil {
-			fmt.Fprintf(out, "%s: can't be made\n", filepath.Dir(dest))
-			return 1
-		}
+	if err := os.MkdirAll(filepath.Dir(dest), slimDirMode); err != nil {
+		fmt.Fprintf(out, "%s: can't be made\n", filepath.Dir(dest))
+		return 1
 	}
+	want, uses := playPrint(full, notes, pkg)
 	tmp, kept, err := writeSlimTemp(pkg, dest, uses)
 	if err != nil {
 		fmt.Fprintf(out, "%s: not written: %v\n", dest, err)
@@ -382,7 +388,8 @@ func pictureCheck(b *bytes.Buffer, v variant, st *story.Story, pics map[string]b
 // adds those files to files.
 func mapCheck(b *bytes.Buffer, m *storyMap, st *story.Story, files map[string]bool) {
 	fmt.Fprintf(b, "%s\n%q %q %t %q\n", m.summary(), m.ms.vars, m.unlock, m.never, m.lang)
-	probes := mapProbes(m, st)
+	probes, all := mapProbes(m, st)
+	fmt.Fprintf(b, "%d probes, all: %t\n", len(probes), all)
 	for _, vars := range probes[:min(len(probes), maxMapRenders)] {
 		fmt.Fprintf(b, "%q ", m.key(vars))
 		scr, done, err := m.screen(vars)
@@ -394,7 +401,7 @@ func mapCheck(b *bytes.Buffer, m *storyMap, st *story.Story, files map[string]bo
 		done()
 		fmt.Fprintf(b, "%v %x\n", img.Bounds(), sha256.Sum256(img.Pix))
 	}
-	used := mapFiles(m, probes)
+	used := mapFiles(m, probes, all)
 	if m.ms.app.files != nil {
 		app := m.ms.app.files()
 		for _, f := range slices.Sorted(maps.Keys(used)) {
@@ -406,40 +413,80 @@ func mapCheck(b *bytes.Buffer, m *storyMap, st *story.Story, files map[string]bo
 	maps.Copy(files, used)
 }
 
-// mapProbes are the values of st's variables slim tries map m with: as
-// a play starts, and, as mapFor tries them, each value st's <<set>>s
-// give each of m's variables, with the first of each other's; each
-// once, at most maxProbes.
-func mapProbes(m *storyMap, st *story.Story) []story.Vars {
-	out := []story.Vars{{}}
-	seen := map[string]bool{m.key(story.Vars{}): true}
-	values := map[string][]any{}
-	for _, n := range m.ms.vars {
-		values[n] = st.SetValues(n)
+// mapProbes are the values of st's variables slim tries map m with,
+// each once: every way to give each of m's variables either no value or
+// one a <<set>> of st's gives it, if those are at most maxProbes, and
+// all is true; else, as mapFor tries them, a play's start and each value
+// of each variable with the first of each other's.
+func mapProbes(m *storyMap, st *story.Story) (probes []story.Vars, all bool) {
+	values := make([][]any, len(m.ms.vars))
+	ways := 1
+	for i, n := range m.ms.vars {
+		values[i] = st.SetValues(n)
+		if ways *= len(values[i]) + 1; ways > maxProbes {
+			ways = maxProbes + 1
+		}
 	}
-	for _, n := range m.ms.vars {
-		for _, x := range values[n] {
+	seen := map[string]bool{}
+	add := func(vars story.Vars) {
+		if k := m.key(vars); !seen[k] && len(probes) < maxProbes {
+			seen[k] = true
+			probes = append(probes, vars)
+		}
+	}
+	if ways <= maxProbes {
+		pick := make([]int, len(values)) // 0: unset; i: values[n][i-1]
+		for {
 			vars := story.Vars{}
-			for _, o := range m.ms.vars {
-				if vs := values[o]; len(vs) > 0 {
-					vars[o] = vs[0]
+			for i, p := range pick {
+				if p > 0 {
+					vars[m.ms.vars[i]] = values[i][p-1]
 				}
 			}
-			vars[n] = x
-			if k := m.key(vars); !seen[k] && len(out) < maxProbes {
-				seen[k] = true
-				out = append(out, vars)
+			add(vars)
+			if !nextPick(pick, values) {
+				return probes, true
 			}
 		}
 	}
-	return out
+	add(story.Vars{})
+	for i, n := range m.ms.vars {
+		for _, x := range values[i] {
+			vars := story.Vars{}
+			for j, o := range m.ms.vars {
+				if len(values[j]) > 0 {
+					vars[o] = values[j][0]
+				}
+			}
+			vars[n] = x
+			add(vars)
+		}
+	}
+	return probes, false
+}
+
+// nextPick moves pick, one choice for each of values (0 for none, k for
+// its kth value), on to the next way to choose, as an odometer turns;
+// false once every way is done.
+func nextPick(pick []int, values [][]any) bool {
+	for last := len(pick) - 1; last >= 0; last-- {
+		if pick[last] < len(values[last]) {
+			pick[last]++
+			return true
+		}
+		pick[last] = 0
+	}
+	return false
 }
 
 // mapFiles is each file of the app map m's screen draws with on any of
 // probes: its layout, each picture its code sets, as a phone in m's
 // language takes them, each file those name in turn, and each font of
-// its assets the code sets.
-func mapFiles(m *storyMap, probes []story.Vars) map[string]bool {
+// its assets the code sets. Unless probes are all the values the story
+// gives (mapProbes), it is also each resource the code holds as a
+// number, and, if the code looks pictures up by name, every drawable:
+// what values never tried may show.
+func mapFiles(m *storyMap, probes []story.Vars, all bool) map[string]bool {
 	out := map[string]bool{}
 	t := m.tables()
 	if t == nil || m.ms.app.files == nil {
@@ -474,6 +521,17 @@ func mapFiles(m *storyMap, probes []story.Vars) map[string]bool {
 		}
 	}
 	walk(m.ms.layout)
+	if !all {
+		ids, byName := m.ms.scr.Resources()
+		for _, id := range ids {
+			walk(id)
+		}
+		if byName {
+			for _, k := range t.Keys(drawableType) {
+				walk(t.ID(drawableType, k))
+			}
+		}
+	}
 	for _, vars := range probes {
 		fx := m.run(vars)
 		if fx == nil {
