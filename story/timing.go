@@ -20,26 +20,28 @@ const (
 // as the apps time it: the wait comes from the line already shown.
 // First is the wait before a passage's first line when no line of the
 // story is there to read: after the reader's pick, at the start, after
-// a delay. Weighted counts a Chinese or Japanese character three and a
-// Korean syllable two, as the engine's default does; else each
-// character counts one. From says where it was read from, "" for the
-// engine's default.
+// the reader's own line. Wide, if not 0, is the time of a Chinese or
+// Japanese character in place of PerChar, a Korean syllable then
+// counting two characters; else each character counts one.
 type Timing struct {
-	Read, PerChar, Most, First time.Duration
-	Weighted                   bool
-	From                       string
+	Read, PerChar, Most, First, Wide time.Duration
 }
 
-// DefaultTiming is the pace of a story that gives none and whose app's
-// can't be read: 1.5 seconds and 40 milliseconds a character, at most 8
-// seconds, about 300 words a minute, Chinese, Japanese and Korean
-// weighted.
+// DefaultTiming is the one pace of every story that gives none of its
+// own: 2 seconds and a thirtieth of a second a character (4 seconds a
+// 120, as the apps that time a line by its length count it), with no
+// most, as those apps have none, and 2 seconds before a passage's first
+// line. Of it and 1.5 seconds and 40 milliseconds a character, the pace
+// to choose was the longer at an average message's length; this one is
+// the longer for any line under 75 characters, and an average message,
+// measured over stories of each kind the engine plays, is about 53. A Chinese or Japanese character
+// takes 100 milliseconds, a Korean syllable two characters' time, which
+// keeps a Korean line near an English one's.
 var DefaultTiming = Timing{
-	Read:     1500 * time.Millisecond,
-	PerChar:  40 * time.Millisecond,
-	Most:     8 * time.Second,
-	First:    1500 * time.Millisecond,
-	Weighted: true,
+	Read:    2 * time.Second,
+	PerChar: time.Second / 30,
+	First:   2 * time.Second,
+	Wide:    100 * time.Millisecond,
 }
 
 // The words of a "pace:" setting: "1s + 40ms a character, at most 8s,

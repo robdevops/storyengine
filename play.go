@@ -107,15 +107,17 @@ func (s *server) pause(t story.Timing, line string) time.Duration {
 	text, pace, _ := lineParts(line)
 	text, _ = lineVoice(text)
 	text, _ = linePlayer(text)
-	n := utf8.RuneCountInString(text)
-	if t.Weighted {
-		n = readLength(text)
+	d := t.Read
+	if t.Wide > 0 {
+		n, wide := readLength(text)
+		d += time.Duration(n)*t.PerChar + time.Duration(wide)*t.Wide
+	} else {
+		d += time.Duration(utf8.RuneCountInString(text)) * t.PerChar
 	}
-	d := t.Read + time.Duration(n)*t.PerChar
 	if t.Most > 0 {
 		d = min(d, t.Most)
 	}
-	return s.scale(time.Duration(float64(d) * pace))
+	return s.scale(time.Duration(float64(d) * pace).Round(time.Millisecond))
 }
 
 // timingOf is story id's pace: its own, or story.DefaultTiming.
@@ -253,21 +255,20 @@ func playerLine(line string) bool {
 }
 
 // readLength is line's length for reading, as the default pace counts
-// it: a character each, a Chinese character or Japanese kana three, as
-// one app's Japanese timing does, a Korean syllable two.
-func readLength(line string) int {
-	n := 0
+// it: n, a character each, a Korean syllable two; and wide, its Chinese
+// characters and Japanese kana, which story.Timing's Wide times.
+func readLength(line string) (n, wide int) {
 	for _, r := range line {
 		switch {
 		case unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana):
-			n += 3
+			wide++
 		case unicode.Is(unicode.Hangul, r):
 			n += 2
 		default:
 			n++
 		}
 	}
-	return n
+	return n, wide
 }
 
 // In fast mode, every line comes fastLine after the one before, and every

@@ -1941,15 +1941,15 @@ func TestLoadFiles(t *testing.T) {
 	}
 }
 
-// TestPause: a line is read in the default pace's 1.5s and 40ms a
-// character, at most 8s, by STORY_SPEED; a story's own pace counts each
-// character one, with no most unless it gives one.
+// TestPause: a line is read in the default pace's 2s and a thirtieth of
+// a second a character, with no most, by STORY_SPEED; a story's own pace
+// counts each character one.
 func TestPause(t *testing.T) {
 	s := &server{cfg: config{Speed: 1}}
 	for _, c := range []struct {
 		n    int
 		want time.Duration
-	}{{0, 1500 * time.Millisecond}, {20, 2300 * time.Millisecond}, {60, 3900 * time.Millisecond}, {500, 8 * time.Second}} {
+	}{{0, 2 * time.Second}, {20, 2667 * time.Millisecond}, {60, 4 * time.Second}, {500, 18667 * time.Millisecond}} {
 		if got := s.pause(story.DefaultTiming, strings.Repeat("a", c.n)); got != c.want {
 			t.Errorf("pause of %d characters: %v, want %v", c.n, got, c.want)
 		}
@@ -1959,7 +1959,7 @@ func TestPause(t *testing.T) {
 		t.Errorf("pause in the story's own pace: %v", got)
 	}
 	s.cfg.Speed = 0.5
-	if got := s.pause(story.DefaultTiming, strings.Repeat("a", 60)); got != 1950*time.Millisecond {
+	if got := s.pause(story.DefaultTiming, strings.Repeat("a", 60)); got != 2*time.Second {
 		t.Errorf("pause at speed 0.5: %v", got)
 	}
 }
@@ -1977,10 +1977,10 @@ func TestLinePause(t *testing.T) {
 		id, prev, line string
 		want           time.Duration
 	}{
-		{"", short, long, 1620 * time.Millisecond},
-		{"", long, short, 3500 * time.Millisecond},
-		{"", "", long, 1500 * time.Millisecond},
-		{"", playerMark + long, long, 1500 * time.Millisecond},
+		{"", short, long, 2100 * time.Millisecond},
+		{"", long, short, 3667 * time.Millisecond},
+		{"", "", long, 2 * time.Second},
+		{"", playerMark + long, long, 2 * time.Second},
 		{"own", short, long, 1300 * time.Millisecond},
 		{"own", long, short, 6 * time.Second},
 		{"own", "", short, 3 * time.Second},
@@ -1996,24 +1996,27 @@ func TestLinePause(t *testing.T) {
 	}
 }
 
-// TestReadLength: a Chinese or Japanese character reads as three letters,
-// a Korean syllable as two, anything else, Cyrillic or punctuation, as one.
+// TestReadLength: readLength counts Chinese and Japanese characters
+// apart, for the default pace's 100ms each; Hangul counts double; Latin,
+// Cyrillic and punctuation count single.
 func TestReadLength(t *testing.T) {
-	for in, want := range map[string]int{
-		"Bob":     3,
-		"Боб":     3,
-		"鲍勃":      6,
-		"ボブです。":   13,
-		"밥입니다.":   9,
-		"Hi, 鲍勃!": 11,
+	for in, want := range map[string][2]int{
+		"Bob":     {3, 0},
+		"Боб":     {3, 0},
+		"鲍勃":      {0, 2},
+		"ボブです。":   {1, 4},
+		"밥입니다.":   {9, 0},
+		"Hi, 鲍勃!": {5, 2},
 	} {
-		if got := readLength(in); got != want {
-			t.Errorf("readLength(%q) = %d, want %d", in, got, want)
+		if n, wide := readLength(in); n != want[0] || wide != want[1] {
+			t.Errorf("readLength(%q) = %d, %d, want %v", in, n, wide, want)
 		}
 	}
 	s := &server{cfg: config{Speed: 1}}
-	if got := s.pause(story.DefaultTiming, "鲍勃"); got != 1740*time.Millisecond {
-		t.Errorf("pause of two Chinese characters: %v", got)
+	for in, want := range map[string]time.Duration{"鲍勃": 2200 * time.Millisecond, "Hi, 鲍勃!": 2367 * time.Millisecond} {
+		if got := s.pause(story.DefaultTiming, in); got != want {
+			t.Errorf("pause of %q: %v, want %v", in, got, want)
+		}
 	}
 }
 

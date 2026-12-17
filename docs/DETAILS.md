@@ -110,15 +110,20 @@ reports. Neither prints any of the text.
 - **Lines:** sent one at a time. The wait before a line is the time to
   read the line before it, the one on screen, whatever the new line's
   own length, as the apps time it: a reply is typed while the last
-  message is read, and people type at all speeds. A story plays at its
-  app's official pace where its files say it (docs/FORMAT.md, Game
-  packages): a Twee game's app's code, a waypoints game's `engine.js`.
-  A story can give its own (`pace:` in `StorySettings`). Any other plays
-  at the default: 1.5 seconds plus 40 milliseconds a character, at most
-  8 seconds, a Chinese or Japanese character counting as three letters
-  (one app paces Japanese 3 times slower) and a Korean syllable as two.
-  The first line of a passage after a choice or with no line before it
-  waits the pace's first wait (1.5 seconds by default); one reached by
+  message is read, and people type at all speeds. Every story plays at
+  one pace, whatever its app's own: 2 seconds plus a thirtieth of a
+  second (33.3 milliseconds) a character, with no most, a Chinese or
+  Japanese character taking 100 milliseconds and a Korean syllable two
+  characters' time. Of it and 1.5 seconds plus 40 milliseconds a
+  character, it is the longer at an average message's length (about 53
+  characters, measured over stories of each kind the engine plays; the
+  two meet at 75). The old 8-second most belonged to the other and is
+  gone: the apps that time a line by its length have none. A story's
+  author can give it another (`pace:` in `StorySettings`, or in an
+  add-on's), which overrides it. The web player plays each game at its
+  own app's pace instead (web/README.md). The first line of a passage
+  after a choice or with no line before it waits the pace's first wait
+  (2 seconds, the pace's fixed part); one reached by
   a link goes on as one passage, waiting for the line before it to be
   read. A delay starts once its passage's last line is read, and the
   next passage's first line comes as it ends, with no gap, as the apps

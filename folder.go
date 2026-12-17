@@ -331,7 +331,6 @@ func readVariant(v variant) (*story.Story, error) {
 	}
 	st.Derived = append(st.Derived, derived...)
 	st.Derived = append(st.Derived, v.fetched...)
-	setPace(v, st, opt.Engine)
 	if v.fix != nil {
 		if line, warn := v.fix.report(); warn {
 			st.Notes = append(st.Notes, line)
@@ -427,7 +426,6 @@ func readTwee(v variant) (*story.Story, error) {
 		st.Notes = append(st.Notes, note)
 	}
 	st.Derived = append(detail, more...)
-	setPace(v, st, nil)
 	if m := mapFor(v, st); m != nil {
 		st.Map = m
 		st.Derived = append(st.Derived, m.summary())
@@ -698,4 +696,14 @@ func passageHashes(v variant) map[[sha256.Size]byte]bool {
 		out[sha256.Sum256([]byte(name+"\x00"+strings.TrimRight(strings.Join(lines, "\n"), "\n")))] = true
 	}
 	return out
+}
+
+// paceNote says st's pace, for check -v: the story's own, from its
+// StorySettings or an add-on, or the engine's one default.
+func paceNote(st *story.Story) string {
+	if st.Timing != nil {
+		return "the story's own, " + st.Timing.String() + ", from StorySettings"
+	}
+	t := story.DefaultTiming
+	return "default, " + t.String() + ", " + t.Wide.String() + " a Chinese or Japanese character, a Korean syllable two characters"
 }
