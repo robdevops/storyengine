@@ -1240,7 +1240,7 @@ func TestRewind(t *testing.T) {
 			p = append(p, o.Text)
 		}
 	}
-	if len(p) == 0 || p[len(p)-1] != "— The End —\n1 of 2 endings found.\n/story restart · /story rewind Start of Day 2\n/story fast for fast mode." {
+	if len(p) == 0 || p[len(p)-1] != "— The End —\n1 of 2 endings found.\n/story restart\n/story rewind Start of Day 2\n/story fast for fast mode." {
 		t.Fatalf("the ending without buttons %q", p)
 	}
 	if got := words(r.story("rewind", bobChat, alice, false)); got != "⏪ Start of Day 2" {

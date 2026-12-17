@@ -1605,7 +1605,7 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 		for _, b := range menu[1:] {
 			cmds = append(cmds, "/story rewind "+b.label)
 		}
-		text += "\n" + strings.Join(cmds, " · ") + "\n" + paceHint(ch.Fast)
+		text += "\n" + strings.Join(cmds, "\n") + "\n" + paceHint(ch.Fast)
 	default:
 		text += "\n/story restart to play again.\n" + paceHint(ch.Fast)
 	}
