@@ -3,14 +3,17 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"fmt"
 	"io"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/robdevops/storyengine/internal/fungus/fungustest"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -318,13 +321,14 @@ func TestSlimFixFile(t *testing.T) {
 
 // TestSlimRefused: slim needs one package and at most one -o; it writes
 // no copy over the package itself, nor by a name storyengine wouldn't
-// read, of a package with no story, or of a Unity build.
+// read, of a package with no story, or of a Unity build made with IL2CPP
+// or for Android.
 func TestSlimRefused(t *testing.T) {
 	root := t.TempDir()
 	writeFiles(t, root, map[string]string{
 		"g.apk":       facesApp(t),
 		"none.zip":    zipOf(t, map[string]string{"assets/readme.md": "Alice"}),
-		"garden.zip":  string(zipTree(t, "Garden", gardenFiles(), false)),
+		"il2cpp.zip":  string(zipTree(t, "Garden", map[string][]byte{gardenData + "/globalgamemanagers": []byte("gm"), gardenData + "/il2cpp_data/Metadata/global-metadata.dat": []byte("meta")}, false)),
 		"android.zip": zipOf(t, map[string]string{"base.apk": zipOf(t, map[string]string{"assets/bin/Data/data.unity3d": "data", "classes.dex": "dex"})}),
 	})
 	pkg := filepath.Join(root, "g.apk")
@@ -342,7 +346,7 @@ func TestSlimRefused(t *testing.T) {
 		{[]string{pkg, "-o", filepath.Join(root, "g.txt")}, "not a package's name"},
 		{[]string{root}, "not a game package file"},
 		{[]string{filepath.Join(root, "none.zip")}, "nothing to slim, as storyengine reads no story in it"},
-		{[]string{filepath.Join(root, "garden.zip")}, "slim is not supported yet for this kind of package: a Unity build\n"},
+		{[]string{filepath.Join(root, "il2cpp.zip")}, "slim is not supported yet for this kind of package: a Unity build made with IL2CPP"},
 		{[]string{filepath.Join(root, "android.zip")}, "slim is not supported yet for this kind of package: a Unity build for Android\n"},
 	} {
 		if out, code := slimOut(c.args...); code != 1 || !strings.Contains(out, c.want) {
@@ -351,5 +355,99 @@ func TestSlimRefused(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, slimFolder)); err == nil {
 		t.Error("a slim folder was made")
+	}
+}
+
+// TestSlimUnity: a zipped Unity build's slim copy keeps, whole, the files
+// of its data folder storyengine opens, its scenes, its code and the
+// resource file the postcard's pixels stream from, in the zip's layout
+// and stored as they were; not its player, libraries, Mono's files, its
+// sounds' resource file, another resource file, or macOS's copies. It
+// plays the same, as check -v reads it, is the same bytes each time, and
+// is not written if it would not play the same.
+func TestSlimUnity(t *testing.T) {
+	const stream = "sharedassets1.resS"
+	files := map[string][]byte{}
+	for name, b := range fungustest.Build(gardenScenesStreamed(stream)...) {
+		files[gardenData+"/"+name] = b
+	}
+	for name, b := range fungustest.Assemblies() {
+		files[gardenData+"/Managed/"+name+".dll"] = b
+	}
+	files[gardenData+"/"+stream] = gardenCard()
+	dropped := map[string][]byte{
+		"Alice at the Gate.x86_64":                       []byte("ELF"),
+		"UnityPlayer.so":                                 []byte("ELF"),
+		gardenData + "/sharedassets0.resource":           []byte("sounds"),
+		gardenData + "/sharedassets2.resS":               []byte("other"),
+		gardenData + "/Plugins/x86_64/libalice.so":       []byte("ELF"),
+		gardenData + "/MonoBleedingEdge/etc/mono/config": []byte("xml"),
+		gardenData + "/Managed/Extra/Bob.dll":            []byte("MZ"),
+		gardenData + "/Resources/UnityPlayer.png":        []byte("\x89PNG"),
+		gardenData + "/boot.config":                      []byte("cfg"),
+	}
+	all := maps.Clone(files)
+	maps.Copy(all, dropped)
+	root := t.TempDir()
+	pkg := filepath.Join(root, "garden", "game.zip")
+	writeTree(t, root, map[string][]byte{"garden/game.zip": zipTree(t, "Garden", all, false)})
+	out, code := slimOut(pkg)
+	dest := filepath.Join(root, "garden", slimFolder, "game.zip")
+	want := fmt.Sprintf("%d of its %d files kept (%d scene and asset files, %d code, 1 resource files of pictures)",
+		len(files), 2*len(all), len(files)-len(fungustest.Assemblies())-1, len(fungustest.Assemblies()))
+	if code != 0 || !strings.Contains(out, want) || !strings.Contains(out, "plays the same: 1 stories") || !strings.Contains(out, "1 pictures") {
+		t.Fatalf("slim: %d, want %q\n%s", code, want, out)
+	}
+	var names []string
+	for name := range files {
+		names = append(names, "Garden/"+name)
+	}
+	if got := zipNamesOf(t, dest); !slices.Equal(got, slices.Sorted(slices.Values(names))) {
+		t.Errorf("kept %q", got)
+	}
+	zr, err := zip.OpenReader(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range zr.File {
+		if f.Method != zip.Store {
+			t.Errorf("%s: not stored", f.Name)
+		}
+	}
+	zr.Close()
+	sameCheck(t, pkg, dest)
+	again := filepath.Join(root, "again.zip")
+	if _, code := slimOut(pkg, "-o", again); code != 0 {
+		t.Fatal("again")
+	}
+	a, _ := os.ReadFile(dest)
+	b, _ := os.ReadFile(again)
+	if !bytes.Equal(a, b) {
+		t.Error("two slim copies differ")
+	}
+	// A copy that loses the postcard's pixels is not written.
+	defer func() { slimWritten = nil }()
+	slimWritten = func(p string) {
+		zr, err := zip.OpenReader(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b bytes.Buffer
+		zw := zip.NewWriter(&b)
+		for _, f := range zr.File {
+			if path.Base(f.Name) != stream {
+				zw.Copy(f)
+			}
+		}
+		zw.Close()
+		zr.Close()
+		os.WriteFile(p, b.Bytes(), 0o600)
+	}
+	spoilt := filepath.Join(root, "spoilt.zip")
+	if out, code := slimOut(pkg, "-o", spoilt); code != 1 || !strings.Contains(out, "not written, as the slim copy would not play the same: 1 pictures of the story") {
+		t.Errorf("spoilt: %d\n%s", code, out)
+	}
+	if _, err := os.Stat(spoilt); err == nil {
+		t.Error("spoilt copy written")
 	}
 }

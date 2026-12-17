@@ -20,7 +20,7 @@
 // fingerprints of a fix file's corrections (fix.go), printing counts only.
 //
 // "storyengine slim PACKAGE [-o OUT]" writes a slim copy of an Android
-// game package, holding only what storyengine reads of it, once it has
+// game package or a zipped Unity build, holding only what storyengine reads of it, once it has
 // checked that every story plays the same from it (slim.go).
 //
 // Every setting is a STORY_ variable, which signalbot passes to an addon

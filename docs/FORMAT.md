@@ -860,7 +860,7 @@ used from before or skipped, and why.
 #### Slim packages
 
 `storyengine slim PACKAGE [-o OUT]` writes a slim copy of an Android
-game package: a package of the same layout, the same APKs by the same
+game package, or of a zipped Unity build (below): a package of the same layout, the same APKs by the same
 names, holding only what storyengine reads of it, so that it takes a
 few MB in place of tens. It keeps:
 
@@ -918,8 +918,31 @@ with other fixes is left as it is. Put the copy in place of the full
 package, with its fix files: the two in one stories folder are the same
 app, and one is left out.
 
-A Unity build, for a desktop or for Android (`assets/bin/Data/`), is not
-supported yet: slim says so, and writes nothing.
+A zipped Unity build of a Fungus game made with Mono (Stories in Unity
+builds with Fungus) is made slim too: the copy is a zip of the same
+layout, its data folder by the same name, holding only the files of the
+data folder that storyengine opens while it reads the story and each
+picture the story may show, each whole and stored or compressed as it
+was:
+
+- its bundle, `data.unity3d`, if it has one; else its
+  `globalgamemanagers`, its scenes (`levelN`) and each asset file
+  (`sharedassetsN.assets`, and the like) they refer to that is read;
+- its code, each `.dll` right in `Managed/`;
+- each resource file (`.resS`, `.resource`) a shown picture's pixels are
+  streamed from.
+
+Its player and native libraries, `MonoBleedingEdge/`, `Plugins/`, its
+sounds', music's and videos' resource files, every other file, and
+macOS's copies are left out. No Unity file is cut or rewritten: a
+bundle is kept whole, sounds and all. The copy is checked as above,
+each story and picture against the full build's, and written only if
+they are the same; its fix files are copied beside it the same way. An
+unpacked build in a folder is not taken: zip it first.
+
+A Unity build for Android (`assets/bin/Data/`), which storyengine
+doesn't play, and one made with IL2CPP, with no `.dll` in `Managed/`,
+are not supported: slim says so, and writes nothing.
 
 ## Add-on files
 

@@ -9,6 +9,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -35,7 +36,18 @@ import (
 // it, as storyengine check -v reports it and in every field, each
 // picture its story may show, and its map drawn for each value its
 // story gives the map's variables, must be what the full package gives.
-// Else nothing is written. A Unity build is not supported yet.
+// Else nothing is written.
+//
+// A zipped Unity build of a Fungus game, made with Mono, is slimmed the
+// same way: the copy is a zip of the same layout holding only the files
+// of its data folder that storyengine opens to read its story and the
+// pictures it shows, each whole, as they are: its bundle data.unity3d,
+// or its globalgamemanagers, scenes and the asset files they refer to;
+// its code in Managed/; and the resource files a shown picture's pixels
+// are streamed from. Its player, native libraries, Mono's own files,
+// sounds, music, videos and every other file are left out. Nothing in a
+// Unity file is rewritten. A Unity build for Android, and one made with
+// IL2CPP, with no .NET code in Managed/, are not supported.
 
 // The files of an APK that storyengine always reads.
 const (
@@ -44,7 +56,9 @@ const (
 )
 
 // The paths in an APK slim keeps by their start: its assets, its
-// layouts; and a Unity build's data, for which slim is not supported.
+// layouts; a Unity build's data for Android, for which slim is not
+// supported; and a Unity build's resource files, whose pixels a picture
+// may stream.
 const (
 	assetsPrefix    = "assets/"
 	layoutPrefix    = "res/layout"
@@ -65,7 +79,11 @@ const (
 	xmlExt          = ".xml"
 	drawableType    = "drawable"
 	maxDumpDepth    = 64
+	unityCodeExt    = ".dll"
 )
+
+// unityStreamExts end the names of a Unity build's resource files.
+var unityStreamExts = []string{".ress", ".resource"}
 
 // storedExts are files already compressed, stored in the slim copy as
 // they are.
@@ -79,9 +97,10 @@ func slimPackage(args []string, out io.Writer) int {
 		fmt.Fprint(out, `usage: storyengine slim PACKAGE [-o OUT]
 
 Writes a slim copy of PACKAGE, an Android game package (.apk, .zip,
-.xapk, .apks or .apkm): the same layout, holding only what storyengine
-reads of it, its story files, code and the pictures its story shows,
-without its sounds, music and other pictures. storyengine reads it as
+.xapk, .apks or .apkm) or a zipped Unity build of a Fungus game made
+with Mono: the same layout, holding only what storyengine reads of it,
+its story files, code and the pictures its story shows, without its
+sounds, music, other pictures, or a build's player and libraries. storyengine reads it as
 it reads any package; the web player needs the full package for the
 app's look, music, sounds and fonts. It is written only if every story
 read from it plays the same as from PACKAGE; else nothing is written,
@@ -92,7 +111,8 @@ name, made if need be; by default slim/ beside PACKAGE, but for a
 PACKAGE in the stories folder itself OUT must be given. Its fix files (PACKAGE.fix.XX.json)
 are copied beside the copy, by its name, so they apply to it. Put the
 copy in place of the full package: the two in one stories folder are
-the same app, and one is left out. A Unity build is not supported yet. See docs/FORMAT.md.
+the same app, and one is left out. A Unity build for Android, or made
+with IL2CPP, is not supported. See docs/FORMAT.md.
 `)
 		return 2
 	}
@@ -131,7 +151,14 @@ the same app, and one is left out. A Unity build is not supported yet. See docs/
 		fmt.Fprintf(out, "%s: can't be made\n", filepath.Dir(dest))
 		return 1
 	}
+	var stop func() map[string]bool
+	if unityZipData(pkg) != "" {
+		stop = traceUnityStart(pkg)
+	}
 	want, uses := playPrint(full, notes, pkg)
+	if stop != nil {
+		uses.unity = stop()
+	}
 	tmp, kept, err := writeSlimTemp(pkg, dest, uses)
 	if err != nil {
 		fmt.Fprintf(out, "%s: not written: %v\n", dest, err)
@@ -162,8 +189,13 @@ the same app, and one is left out. A Unity build is not supported yet. See docs/
 	for _, c := range want {
 		passages += c.passages
 	}
-	fmt.Fprintf(out, "%s: %s MB, slim copy %s: %s MB, %d of its %d files kept (%d story, %d code and layouts, %d pictures, %d of a map)\n",
-		pkg, megabytes(info.Size()), dest, megabytes(outSize), kept.kept, kept.total, kept.story, kept.code, kept.pictures, kept.mapped)
+	if uses.unity != nil {
+		fmt.Fprintf(out, "%s: %s MB, slim copy %s: %s MB, %d of its %d files kept (%d scene and asset files, %d code, %d resource files of pictures)\n",
+			pkg, megabytes(info.Size()), dest, megabytes(outSize), kept.kept, kept.total, kept.story, kept.code, kept.pictures)
+	} else {
+		fmt.Fprintf(out, "%s: %s MB, slim copy %s: %s MB, %d of its %d files kept (%d story, %d code and layouts, %d pictures, %d of a map)\n",
+			pkg, megabytes(info.Size()), dest, megabytes(outSize), kept.kept, kept.total, kept.story, kept.code, kept.pictures, kept.mapped)
+	}
 	fmt.Fprintf(out, "%s: plays the same: %d stories, %d passages, %d pictures, %d maps\n", dest, len(full), passages, len(uses.pics), uses.maps)
 	if fixed > 0 {
 		fmt.Fprintf(out, "%s: %d fix files copied beside it\n", dest, fixed)
@@ -229,16 +261,20 @@ func sameFile(pkg string, info os.FileInfo, dest string) (bool, error) {
 }
 
 // slimUnsupported is the kind of package pkg is, if slim doesn't
-// support it yet: a Unity build, for a desktop or Android; "" else.
+// support it: a Unity build made with IL2CPP, with no .NET code in its
+// Managed/ folder, or a Unity build for Android; "" else.
 func slimUnsupported(pkg string) string {
-	if unityZipData(pkg) != "" {
-		return "a Unity build"
-	}
 	zr, err := zip.OpenReader(pkg)
 	if err != nil {
 		return ""
 	}
 	defer zr.Close()
+	if data := zipData(&zr.Reader); data != "" {
+		if !slices.ContainsFunc(zr.File, func(f *zip.File) bool { return isUnityCode(data, f.Name) }) {
+			return "a Unity build made with IL2CPP, with no .NET code in its Managed folder"
+		}
+		return ""
+	}
 	z, _, err := assetZip(&zr.Reader)
 	if err != nil {
 		return ""
@@ -277,6 +313,7 @@ type slimUses struct {
 	pics     map[string]bool
 	mapFiles map[string]bool
 	maps     int
+	unity    map[string]bool // of a zipped Unity build, each file of it opened, by its name in the zip; nil for others
 }
 
 // playPrint is what slim compares of the stories vs, read from the
@@ -713,7 +750,9 @@ func writeSlim(pkg string, w io.Writer, uses slimUses) (slimKept, error) {
 	defer zr.Close()
 	zw := zip.NewWriter(w)
 	var kept slimKept
-	if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, assetsPrefix) }) {
+	if data := zipData(&zr.Reader); data != "" {
+		kept, err = slimUnity(&zr.Reader, zw, data, uses)
+	} else if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, assetsPrefix) }) {
 		kept, err = slimAPK(&zr.Reader, zw, uses, true)
 	} else {
 		kept, err = slimSplits(&zr.Reader, zw, uses)
@@ -810,6 +849,54 @@ func slimAPK(z *zip.Reader, zw *zip.Writer, uses slimUses, main bool) (slimKept,
 	return kept, nil
 }
 
+// slimUnity writes to zw the files of z, a zipped Unity build whose
+// data folder is data, that its stories opened, uses.unity, in its
+// order, each whole: stored if it is stored in z, which storyengine
+// reads where it is, else deflated.
+func slimUnity(z *zip.Reader, zw *zip.Writer, data string, uses slimUses) (slimKept, error) {
+	var kept slimKept
+	for _, f := range z.File {
+		if strings.HasSuffix(f.Name, zipSep) {
+			continue
+		}
+		kept.total++
+		if !uses.unity[f.Name] {
+			continue
+		}
+		switch {
+		case isUnityCode(data, f.Name):
+			kept.code++
+		case slices.Contains(unityStreamExts, strings.ToLower(path.Ext(f.Name))):
+			kept.pictures++
+		default:
+			kept.story++
+		}
+		kept.kept++
+		method := zip.Deflate
+		if f.Method == zip.Store {
+			method = zip.Store
+		}
+		r, err := f.Open()
+		if err != nil {
+			return slimKept{}, fmt.Errorf("%s: %w", f.Name, err)
+		}
+		err = copyEntryAs(zw, f.Name, method, r)
+		r.Close()
+		if err != nil {
+			return slimKept{}, fmt.Errorf("%s: %w", f.Name, err)
+		}
+	}
+	return kept, nil
+}
+
+// isUnityCode reports whether name, in a zip, is an assembly of the
+// code of the Unity build whose data folder is data: a .dll right in its
+// Managed/ folder, as openUnity reads them.
+func isUnityCode(data, name string) bool {
+	rest, ok := strings.CutPrefix(strings.ToLower(name), strings.ToLower(data+zipSep+unityCode+zipSep))
+	return ok && !strings.Contains(rest, zipSep) && strings.HasSuffix(rest, unityCodeExt)
+}
+
 // copyEntry writes the file name, read from r, to zw: deflated, but a
 // PNG or JPEG stored; with no time, for a deterministic copy.
 func copyEntry(zw *zip.Writer, name string, r io.Reader) error {
@@ -817,6 +904,12 @@ func copyEntry(zw *zip.Writer, name string, r io.Reader) error {
 	if slices.Contains(storedExts, strings.ToLower(filepath.Ext(name))) {
 		method = zip.Store
 	}
+	return copyEntryAs(zw, name, method, r)
+}
+
+// copyEntryAs writes the file name, read from r, to zw by method, with
+// no time, for a deterministic copy.
+func copyEntryAs(zw *zip.Writer, name string, method uint16, r io.Reader) error {
 	w, err := zw.CreateHeader(&zip.FileHeader{Name: name, Method: method})
 	if err != nil {
 		return err
