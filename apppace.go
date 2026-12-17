@@ -305,7 +305,7 @@ func engineTiming(js []byte, lang string) (story.Timing, bool) {
 
 // setPace gives st its app's pace, as v's files say it, engine its
 // engine.js if it has one, unless the story or its add-on gives its
-// own, and says how in st.Derived.
+// own; check -v says which (paceNote).
 func setPace(v variant, st *story.Story, engine []byte) {
 	if st.Timing != nil {
 		return
@@ -323,7 +323,6 @@ func setPace(v variant, st *story.Story, engine []byte) {
 	}
 	if ok {
 		st.Timing = &t
-		st.Derived = append(st.Derived, "derived pace: "+t.String()+", from "+t.From)
 	}
 }
 
