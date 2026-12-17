@@ -965,3 +965,96 @@ func TestFungusCodeActives(t *testing.T) {
 		t.Errorf("without the rule: choices %q", got.choices)
 	}
 }
+
+// TestFungusNewGame: the title's New Game, as the caller reads it from
+// the game's code, starts the story: the saved keys it deletes that are
+// the story's reset, then the porch where the visits saved are over 0,
+// else the garden's start shown; the title loaded with no ending marked
+// plays it too, and is no ending, once endings are marked by
+// achievement. A New Game that tests or saves a key the story doesn't,
+// or starts a scene with no flowchart, leaves Start as it was.
+func TestFungusNewGame(t *testing.T) {
+	const plain = `<<display "s1">>`
+	game := func(medal bool) *fungus.Game {
+		g := &fgame{}
+		visits := g.intVar("visits", 0)
+		start := g.block("Start", enabled)
+		start.Commands = []*fungus.Cmd{
+			g.cmd("Fungus.LoadVariable", 0, ent("key", vStr("visits")), ent("variable", vRef(visits.ID))),
+			g.cmd("Fungus.SaveVariable", 0, ent("key", vStr("roses")), ent("variable", vRef(visits.ID))),
+			g.say(aliceSays, 0, "Hello, Bob."),
+			g.ifInt("Fungus.If", 0, visits, 0, 0),
+		}
+		if medal {
+			start.Commands = append(start.Commands, g.cmd(award, 1, ent("id", vInt(0))))
+		} else {
+			start.Commands = append(start.Commands, g.say(aliceSays, 1, "Again?"))
+		}
+		start.Commands = append(start.Commands, g.cmd("Fungus.End", 0), g.cmd(goTo, 0, ent("sceneName", vStr("Gate"))))
+		porch := g.block("Start", enabled)
+		porch.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Back so soon?")}
+		if medal {
+			porch.Commands = append(porch.Commands, g.cmd(award, 0, ent("id", vInt(1))), g.cmd(goTo, 0, ent("sceneName", vStr("Gate"))))
+		}
+		gm := gateGame(g.flowchart([]*fungus.Var{visits}, start))
+		gm.Scenes = append(gm.Scenes, &fungus.Scene{Index: 2, Path: "Assets/Porch.unity", File: "level2",
+			Flowcharts: []*fungus.Flowchart{g.flowchart(nil, porch)}})
+		return gm
+	}
+	routed := func() *FungusStart {
+		return &FungusStart{Scene: 1, Routes: []FungusRoute{{Key: "visits", Cmp: 3, Value: 0, Scene: 2}}, Resets: []string{"roses", "volume"}, Saves: []string{"day"}}
+	}
+	o := gardenOptions()
+	o.LoadHasKey = true
+	o.Start = routed()
+	s := parseFungus(t, game(true), o)
+	start := "<<set $pp_roses to 0; $pph_roses to 0>>\n<<if $pp_visits gt 0>>[[s2]]<<else>>" + plain + "<<endif>>"
+	if got := strings.TrimSpace(s.Passages["Start"].Body); got != start {
+		t.Errorf("Start %q, want %q", got, start)
+	}
+	if got, want := strings.TrimSpace(s.Passages["ending"].Body), "<<set $pp_roses to 0; $pph_roses to 0>>\n<<if $pp_visits gt 0>>[[s2]]<<else>>[[s1]]<<endif>>"; got != want {
+		t.Errorf("ending %q, want %q", got, want)
+	}
+	if ends := s.Endings(); !slices.Equal(ends, []string{"ending 0", "ending 1"}) {
+		t.Errorf("endings %q", ends)
+	}
+	if want := "derived New Game: the title's code starts part 1, or part 2 where a saved number gt 0, 1 saved keys of the story's deleted first; " +
+		"the title shown with no ending marked is played as New Game, not listed as an ending"; !slices.Contains(s.Derived, want) {
+		t.Errorf("derived %q", s.Derived)
+	}
+	if got := playFungus(t, s, Vars{"pp_visits": 1.0, "pp_roses": 1.0}); !slices.Equal(got.lines, []string{"Back so soon?"}) || got.end != "ending 1" || got.vars["pp_roses"] != 0.0 {
+		t.Errorf("a second visit: %q, %v", got.lines, got.vars)
+	}
+	if got := playFungus(t, s, nil); !slices.Equal(got.lines, []string{"Hello, Bob."}) || got.end != "ending 0" {
+		t.Errorf("a first visit: %q, end %q", got.lines, got.end)
+	}
+	// With no ending marked by achievement, the title so loaded is still
+	// one.
+	s = parseFungus(t, game(false), o)
+	if got := strings.TrimSpace(s.Passages["Start"].Body); got != start {
+		t.Errorf("no award: Start %q", got)
+	}
+	if ends := s.Endings(); !slices.Contains(ends, "ending") || strings.TrimSpace(s.Passages["ending"].Body) != "" {
+		t.Errorf("no award: endings %q, ending %q", ends, s.Passages["ending"].Body)
+	}
+	for what, change := range map[string]func(n *FungusStart){
+		"a key not the story's": func(n *FungusStart) { n.Routes[0].Key = "day" },
+		"a key the story saves": func(n *FungusStart) { n.Saves = append(n.Saves, "roses") },
+		"the title":             func(n *FungusStart) { n.Routes[0].Scene = 0 },
+		"no such scene":         func(n *FungusStart) { n.Scene = 7 },
+		"no such comparison":    func(n *FungusStart) { n.Routes[0].Cmp = 6 },
+	} {
+		o.Start = routed()
+		change(o.Start)
+		s := parseFungus(t, game(true), o)
+		if got := strings.TrimSpace(s.Passages["Start"].Body); got != plain {
+			t.Errorf("%s: Start %q", what, got)
+		}
+		if ends := s.Endings(); !slices.Equal(ends, []string{"ending", "ending 0", "ending 1"}) {
+			t.Errorf("%s: endings %q", what, ends)
+		}
+		if !slices.ContainsFunc(s.Derived, func(d string) bool { return strings.HasPrefix(d, "derived New Game: none") }) {
+			t.Errorf("%s: derived %q", what, s.Derived)
+		}
+	}
+}

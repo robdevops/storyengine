@@ -68,6 +68,11 @@ type FungusOptions struct {
 	// name: each field whose game object it sets, in the order it does,
 	// played as a SetActive of that game object would be.
 	Actives map[string][]FungusActive
+	// Start is how the game's title starts a new game, where the game's
+	// code tells it: nil starts the first scene with a flowchart, as it
+	// does too if Start tests or saves a key the story's own commands
+	// don't save or load.
+	Start *FungusStart
 	// LoadHasKey is whether LoadVariable leaves its variable as it is
 	// when nothing is saved under its key, as stock Fungus does; without
 	// it, an unsaved key loads 0.
@@ -123,6 +128,28 @@ type FungusRun struct {
 type FungusActive struct {
 	Field string
 	On    bool
+}
+
+// FungusStart is what the title's New Game does: it deletes the saved
+// keys Resets, saves under the keys Saves, and starts the scene Routes
+// give, the first whose test holds, else the scene Scene; each a scene's
+// index in the build.
+type FungusStart struct {
+	Scene  int
+	Routes []FungusRoute
+	Resets []string
+	Saves  []string
+}
+
+// FungusRoute is a scene New Game starts if the number saved under Key
+// compares with Value by Cmp, as Fungus's CompareOperator numbers its
+// comparisons: 0 equal, 1 not equal, 2 less, 3 greater, 4 less or
+// equal, 5 greater or equal.
+type FungusRoute struct {
+	Key   string
+	Cmp   int
+	Value int64
+	Scene int
 }
 
 // FungusSave is a number the game's code saves under Key: the one saved
@@ -184,7 +211,8 @@ const (
 	minWait  = 1.0      // the shortest Wait or {w} kept as a beat, in seconds
 	maxDepth = 7        // the deepest a block is shown before it is reached by a link
 	endVar   = "$end_id"
-	plainKey = "me" // the reader's tag when the caller gives none
+	noMark   = "ending" // the title loaded with no ending marked
+	plainKey = "me"     // the reader's tag when the caller gives none
 
 	thoughtTag  = "thought" // the tag of lines in a dialog that shows no name
 	thoughtName = "Thought"
@@ -327,6 +355,11 @@ type fConv struct {
 	saidTodo []*fBlock
 	has      map[string]string
 	writes   map[*fBlock]*fWrites
+	// restart is New Game's passage body, made of links, where the
+	// title's code is followed: the title loaded with no ending marked
+	// plays it, once endings are marked by achievement.
+	restart string
+	started bool // Start is written as c.o.Start has it
 }
 
 // fWrites are the variables and saved keys a block may set, with the
@@ -359,6 +392,9 @@ func ParseFungus(g *fungus.Game, name string, o FungusOptions, adds ...io.Reader
 	}
 	s.Skipped = append(s.Skipped, counts("skipped", c.skipped)...)
 	s.Notes = append(s.Notes, counts("left out", c.notes)...)
+	if line := c.startLine(); line != "" {
+		s.Derived = append(s.Derived, line)
+	}
 	s.BusyAlways = false
 	if s.Player == "" {
 		s.Player = strings.ToLower(c.o.Player)
@@ -913,17 +949,26 @@ func (p *fPass) line(s string) { p.body.WriteString(s + "\n") }
 // site adds a site to passage p, to passage to, and writes its
 // placeholder.
 func (c *fConv) site(p *fPass, to string, tail, leave bool) *fSite {
+	s := c.siteAt(p, to, tail, leave)
+	p.w("\n")
+	return s
+}
+
+// siteAt is site, with no line ended after it.
+func (c *fConv) siteAt(p *fPass, to string, tail, leave bool) *fSite {
 	s := &fSite{id: len(c.sites), from: p, to: to, tail: tail, leave: leave, menu: p.menus > 0}
 	c.sites = append(c.sites, s)
 	p.sites = append(p.sites, s)
-	p.w(phMark + phSite + strconv.Itoa(s.id) + phMark + "\n")
+	p.w(phMark + phSite + strconv.Itoa(s.id) + phMark)
 	return s
 }
 
 // writeAll writes every passage.
 func (c *fConv) writeAll() {
 	start := c.newPass("Start", c.first)
-	c.site(start, fmt.Sprintf("s%d", c.first), false, false)
+	if c.started = c.newGame(start); !c.started {
+		c.site(start, fmt.Sprintf("s%d", c.first), false, false)
+	}
 	for _, s := range c.g.Scenes {
 		if len(s.Flowcharts) == 0 {
 			continue
@@ -961,6 +1006,102 @@ func (c *fConv) writeAll() {
 			changed = true
 		}
 	}
+}
+
+// newGame writes Start as the title's New Game starts a game, as
+// c.o.Start has it, and reports whether it did: the saved keys it
+// deletes that are the story's set to 0, then the scene of the first
+// route whose test holds, else its own scene's start shown. Once
+// endings are marked by achievement, c.restart is the same with links:
+// the title loaded with no ending marked plays it.
+func (c *fConv) newGame(start *fPass) bool {
+	n := c.o.Start
+	if n == nil {
+		return false
+	}
+	flow := func(k int) bool {
+		for _, s := range c.g.Scenes {
+			if s.Index == k {
+				return len(s.Flowcharts) > 0
+			}
+		}
+		return false
+	}
+	if !flow(n.Scene) {
+		return false
+	}
+	for _, k := range n.Saves {
+		if _, ok := c.prefs[k]; ok {
+			return false
+		}
+	}
+	for _, r := range n.Routes {
+		if _, ok := c.prefs[r.Key]; !ok || r.Cmp < 0 || r.Cmp >= len(compareOps) || !flow(r.Scene) {
+			return false
+		}
+	}
+	var sets []string
+	for _, k := range n.Resets {
+		if _, ok := c.prefs[k]; ok {
+			sets = append(sets, c.prefs[k]+" to 0")
+			if c.o.LoadHasKey {
+				sets = append(sets, c.hasVar(k)+" to 0")
+			}
+		}
+	}
+	var head strings.Builder
+	for chunk := range slices.Chunk(sets, 16) {
+		head.WriteString("<<set " + strings.Join(chunk, "; ") + ">>\n")
+	}
+	for i, r := range n.Routes {
+		if i == 0 {
+			head.WriteString("<<if ")
+		} else {
+			head.WriteString("<<elseif ")
+		}
+		dst := fmt.Sprintf("s%d", r.Scene)
+		c.linked[dst] = true
+		fmt.Fprintf(&head, "%s %s %d>>[[%s]]", c.prefs[r.Key], compareOps[r.Cmp], r.Value, dst)
+	}
+	if len(n.Routes) > 0 {
+		head.WriteString("<<else>>")
+	}
+	tail := ""
+	if len(n.Routes) > 0 {
+		tail = "<<endif>>"
+	}
+	dst := fmt.Sprintf("s%d", n.Scene)
+	start.w(head.String())
+	c.siteAt(start, dst, false, false)
+	start.line(tail)
+	if len(c.achs) > 0 {
+		c.linked[dst] = true
+		c.restart = head.String() + "[[" + dst + "]]" + tail + "\n"
+	}
+	return true
+}
+
+// startLine is the line on New Game for storyengine check -v: how
+// Start is written, or why not as c.o.Start has it; "" without one.
+func (c *fConv) startLine() string {
+	n := c.o.Start
+	switch {
+	case n == nil:
+		return ""
+	case !c.started:
+		return "derived New Game: none, as the title's code tests or saves a key the story doesn't, or starts a scene with no flowchart"
+	}
+	line := fmt.Sprintf("derived New Game: the title's code starts part %d", n.Scene)
+	for _, r := range n.Routes {
+		line += fmt.Sprintf(", or part %d where a saved number %s %d", r.Scene, compareOps[r.Cmp], r.Value)
+	}
+	if k := len(slices.DeleteFunc(slices.Clone(n.Resets), func(k string) bool { _, ok := c.prefs[k]; return !ok })); k > 0 {
+		line += fmt.Sprintf(", %d saved keys of the story's deleted first", k)
+	}
+	if c.restart != "" && c.endings[noMark] {
+		line += "; the title shown with no ending marked is played as New Game, not listed as an ending"
+	}
+	return line
 }
 
 // writeScene writes a scene's start: its variables as saved, its blocks
@@ -1891,7 +2032,7 @@ func (w *fWriter) load(name string, st *fState) (may, all bool, closer string) {
 		return true, true, ""
 	}
 	end := func(id int64, known bool) string {
-		n := "ending"
+		n := noMark
 		if known {
 			n = "ending " + strconv.FormatInt(id, 10)
 		}
@@ -2385,13 +2526,23 @@ func (c *fConv) source() string {
 	b.WriteString("\n")
 	if len(c.endings) > 0 {
 		ends := slices.Sorted(maps.Keys(c.endings))
-		b.WriteString(":: StoryEndings\n")
-		for _, e := range ends {
-			b.WriteString("[[" + e + "]]\n")
+		listed := ends
+		if c.restart != "" { // the title with no ending marked: New Game
+			listed = slices.DeleteFunc(slices.Clone(ends), func(e string) bool { return e == noMark })
 		}
-		b.WriteString("\n")
+		if len(listed) > 0 {
+			b.WriteString(":: StoryEndings\n")
+			for _, e := range listed {
+				b.WriteString("[[" + e + "]]\n")
+			}
+			b.WriteString("\n")
+		}
 		for _, e := range ends {
-			b.WriteString(":: " + e + "\n\n")
+			body := ""
+			if e == noMark {
+				body = c.restart
+			}
+			b.WriteString(":: " + e + "\n" + body + "\n")
 		}
 	}
 	return b.String()
