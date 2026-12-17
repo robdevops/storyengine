@@ -1,6 +1,7 @@
 package story
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -755,6 +756,50 @@ func TestFungusParents(t *testing.T) {
 	got := playFungus(t, s, nil, "Flicker", "Ring")
 	if n := len(got.lines); got.lines[n-1] != "Ding." {
 		t.Errorf("after the bell: lines %q", got.lines)
+	}
+	if !slices.Contains(s.Notes, "left out: 1 hotspots under a game object that starts inactive and that nothing played turns on, never offered") {
+		t.Errorf("notes %q", s.Notes)
+	}
+}
+
+// TestFungusParentsByVariable: a game object above a hotspot that
+// starts inactive, and that only a SetActive of a variable's state or
+// object may turn on, is taken as active, so its hotspot is offered,
+// and a note says so.
+func TestFungusParentsByVariable(t *testing.T) {
+	const gate, sign, door, porch = 503, 602, 504, 603
+	for _, byObject := range []bool{false, true} {
+		g := &fgame{}
+		lit := g.intVar("lit", 0)
+		start := g.block("Start", enabled)
+		light := g.block("Light", none)
+		leave := g.block("Leave", message("leave"))
+		start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Hello."), g.menu("Light", light, false)}
+		target, state := vObj(ent("gameObjectRef", vRef(0)), ent("gameObjectVal", vRef(sign))), vObj(ent("booleanRef", vRef(lit.ID)), ent("booleanVal", vBool(false)))
+		if byObject {
+			target, state = vObj(ent("gameObjectRef", vRef(lit.ID)), ent("gameObjectVal", vRef(0))), vObj(ent("booleanRef", vRef(0)), ent("booleanVal", vBool(true)))
+		}
+		light.Commands = []*fungus.Cmd{g.cmd("Fungus.SetActive", 0, ent("_targetGameObject", target), ent("activeState", state)),
+			g.say(aliceSays, 0, "Bob flips the switch.")}
+		leave.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Bye.")}
+		gm := gateGame(g.flowchart([]*fungus.Var{lit}, start, light, leave))
+		ref := func(id int64) unity.PPtr { return unity.PPtr{PathID: id} }
+		gm.Scenes[1].Hotspots = []fungus.Hotspot{
+			{Message: "leave", Label: "Leave", GameObject: ref(gate), Active: true, Parents: []fungus.Parent{{GameObject: ref(sign), Active: false}}},
+			{Message: "leave", Label: "Leave", GameObject: ref(door), Active: true, Parents: []fungus.Parent{{GameObject: ref(porch), Active: false}}},
+		}
+		s := parseFungus(t, gm, gardenOptions())
+		if got := playFungus(t, s, nil, "Light"); !slices.Equal(got.choices, []string{"Leave"}) {
+			t.Errorf("by object %v: choices %q", byObject, got.choices)
+		}
+		const note = "left out: %d game objects above a hotspot that start inactive, taken as active, as a SetActive of a variable's may turn them on"
+		taken, hidden := fmt.Sprintf(note, 1), "left out: 1 hotspots under a game object that starts inactive and that nothing played turns on, never offered"
+		if byObject {
+			taken, hidden = fmt.Sprintf(note, 2), ""
+		}
+		if !slices.Contains(s.Notes, taken) || hidden != "" && !slices.Contains(s.Notes, hidden) {
+			t.Errorf("by object %v: notes %q", byObject, s.Notes)
+		}
 	}
 }
 

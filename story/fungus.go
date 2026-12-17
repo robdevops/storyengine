@@ -512,11 +512,25 @@ func (c *fConv) plan() error {
 	// The game objects above a hotspot that start inactive, or that a
 	// SetActive of its scene switches, the game's own or one its code
 	// does: each starts as it is in the scene, as in Unity. One that
-	// starts inactive and that nothing switches keeps the hotspots
-	// below it hidden.
+	// starts inactive and that nothing played switches keeps the
+	// hotspots below it hidden, unless a SetActive of a variable's
+	// object or state may turn it on: that one is taken as active.
 	switched := map[int]map[unity.PPtr]bool{}
+	byVar := map[int]map[unity.PPtr]bool{} // the objects a SetActive of a variable's state switches
+	anyVar := map[int]bool{}               // scenes with a SetActive of a variable's object
 	for _, fb := range c.order {
 		for _, cm := range fb.cmds {
+			if cm.Class == fcSetActive && c.actives(fb.scene, cm) == nil {
+				if g := fRef(cm.F, "_targetGameObject", "gameObjectVal"); g.FileID == 0 && !g.Null() &&
+					fRef(cm.F, "_targetGameObject", "gameObjectRef").Null() {
+					if byVar[fb.k] == nil {
+						byVar[fb.k] = map[unity.PPtr]bool{}
+					}
+					byVar[fb.k][g] = true
+				} else if !fRef(cm.F, "_targetGameObject", "gameObjectRef").Null() {
+					anyVar[fb.k] = true
+				}
+			}
 			for _, a := range c.actives(fb.scene, cm) {
 				if switched[fb.k] == nil {
 					switched[fb.k] = map[unity.PPtr]bool{}
@@ -527,10 +541,19 @@ func (c *fConv) plan() error {
 	}
 	for _, s := range c.g.Scenes {
 		k := s.Index
+		taken := map[unity.PPtr]bool{}
 		for _, h := range s.Hotspots {
+			hidden := false
 			for _, up := range h.Parents {
 				if !switched[k][up.GameObject] && up.Active {
 					continue
+				}
+				if !switched[k][up.GameObject] {
+					if anyVar[k] || byVar[k][up.GameObject] {
+						taken[up.GameObject] = true
+						continue
+					}
+					hidden = true
 				}
 				if c.gates[k] == nil {
 					c.gates[k] = map[unity.PPtr]int{}
@@ -540,6 +563,12 @@ func (c *fConv) plan() error {
 					c.upStart[k] = append(c.upStart[k], up.Active)
 				}
 			}
+			if hidden {
+				c.notes["hotspots under a game object that starts inactive and that nothing played turns on, never offered"]++
+			}
+		}
+		if len(taken) > 0 {
+			c.notes["game objects above a hotspot that start inactive, taken as active, as a SetActive of a variable's may turn them on"] += len(taken)
 		}
 	}
 	return nil
