@@ -150,7 +150,8 @@ in a DM; other story commands get no answer there.
   for the packages you have, keeps them beside each package and works
   offline from then on; a fix file of your own wins
   ([details](docs/FORMAT.md#downloaded-fix-files)).
-- **Slim packages:** `storyengine slim PACKAGE` writes a copy of an
+- **Slim packages:** `storyengine slim PACKAGE` (or a folder, each
+  package in it; by default the current folder) writes a copy of an
   Android game package, or of a zipped Unity build of a Fungus game,
   holding only what storyengine reads of it, a few MB in place of
   tens: its story files, code and the pictures its story shows,
@@ -372,7 +373,7 @@ language's old id (docs/FORMAT.md): the engine moves them, and its
 extra stories', when it starts.
 
 To check a story you wrote: `storyengine check mystory.twee`, or a
-folder story's folder. On its own it lists each story with how many
+folder story's folder; with none, the current folder. On its own it lists each story with how many
 languages it has and how many notes, after any line on what can't be
 played; it exits 1 only if a story can't be played. `-v` (`--verbose`) shows every note:
 what a folder leaves out, and unreachable passages grouped by the

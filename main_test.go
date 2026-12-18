@@ -624,7 +624,8 @@ func TestCheckCommand(t *testing.T) {
 		t.Errorf("-v last: %d %s", code, out.String())
 	}
 	out.Reset()
-	if code := checkFiles([]string{"-vv"}, &out); code != 2 || !strings.Contains(out.String(), "usage: storyengine check [-v|-vv] FILE…") {
+	t.Chdir(filepath.Dir(lost)) // with no file, the current folder
+	if code := checkFiles([]string{"-vv"}, &out); code != 0 || !strings.Contains(out.String(), "lost.twee: ") {
 		t.Errorf("-vv alone: %d %s", code, out.String())
 	}
 	// With no flag: only what can't be played, then a count; --verbose is -v.

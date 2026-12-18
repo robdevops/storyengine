@@ -860,10 +860,12 @@ used from before or skipped, and why.
 
 #### Slim packages
 
-`storyengine slim PACKAGE [-o OUT]` writes a slim copy of an Android
+`storyengine slim [PACKAGE|FOLDER] [-o OUT]` writes a slim copy of an Android
 game package, or of a zipped Unity build (below): a package of the same layout, the same APKs by the same
 names, holding only what storyengine reads of it, so that it takes a
-few MB in place of tens. It keeps:
+few MB in place of tens. Given a folder, or nothing for the current
+one, it slims each package in it, not in its folders, and OUT is a
+folder. It keeps:
 
 - the app's `AndroidManifest.xml` and `resources.arsc`, whole;
 - the story files in `assets/` the package is read from, as above,

@@ -19,7 +19,7 @@
 // "storyengine fixstamp [-check] PACKAGE FIXFILE" fills in the English
 // fingerprints of a fix file's corrections (fix.go), printing counts only.
 //
-// "storyengine slim PACKAGE [-o OUT]" writes a slim copy of an Android
+// "storyengine slim [PACKAGE|FOLDER] [-o OUT]" writes a slim copy of an Android
 // game package or a zipped Unity build, holding only what storyengine reads of it, once it has
 // checked that every story plays the same from it (slim.go).
 //
@@ -49,10 +49,12 @@ const maxLog = 4 << 20
 const helpText = `storyengine: plays chat stories, as an addon of signalbot.
 
   storyengine                 run as signalbot's addon (signalbot starts it)
-  storyengine check FILE…     what in each story, folder or package can't be played;
-                              -v (--verbose) shows every note, -vv more detail
-  storyengine slim PACKAGE [-o OUT]
-                              a copy of a game package with only what stories need
+  storyengine check [FILE…]   what in each story, folder or package can't be played;
+                              -v (--verbose) shows every note, -vv more detail;
+                              with no FILE, the current folder
+  storyengine slim [PACKAGE|FOLDER] [-o OUT]
+                              a copy of a game package with only what stories need;
+                              a folder's packages each, by default the current one
   storyengine fixstamp [-check] PACKAGE FIXFILE
                               fill in a fix file's English and source stamps
   storyengine help            this help (also -h, --help)

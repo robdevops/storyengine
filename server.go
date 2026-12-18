@@ -1403,7 +1403,7 @@ func (s *server) send(op addon.Op) string {
 	return ids[0]
 }
 
-// checkFiles is "storyengine check [-v|-vv] FILE…": each file's
+// checkFiles is "storyengine check [-v|-vv] [FILE…]": each file's
 // problems, to out. The stories folder itself is checked as the bot reads
 // it, each story, folder and package in it on its own. A folder story, or
 // a file of one, is checked in each language, or that file's. With no
@@ -1443,13 +1443,16 @@ func checkFiles(args []string, out io.Writer) int {
 // checkPaths is checkFiles's work, each passage no path reaches on a
 // line of its own if each is set.
 func checkPaths(paths []string, each bool, out io.Writer) int {
+	if len(paths) == 0 {
+		paths = here()
+	}
 	var expanded []string
 	for _, p := range paths {
 		expanded = append(expanded, inStoriesFolder(p)...)
 	}
 	paths = expanded
 	if len(paths) == 0 {
-		fmt.Fprintln(out, "usage: storyengine check [-v|-vv] FILE…")
+		fmt.Fprintln(out, "usage: storyengine check [-v|-vv] [FILE…]")
 		return 2
 	}
 	code := 0
@@ -1611,6 +1614,33 @@ func (l *checkLog) summary() {
 
 // endingsOf is the endings of st, for the count shown at an ending.
 func endingsOf(st *story.Story) []string { return slices.Clip(st.Endings()) }
+
+// here is what check checks with no path: the current folder as one
+// story, or, if it is the stories folder or holds packages but no story
+// file, each story, game folder and package in it.
+func here() []string {
+	entries, err := os.ReadDir(".")
+	if err != nil || isStoriesFolder(".") {
+		return inStoriesFolder(".")
+	}
+	pkgs := false
+	for _, e := range entries {
+		if isTwee(e.Name()) {
+			return []string{"."}
+		}
+		pkgs = pkgs || isPackage(e.Name())
+	}
+	if !pkgs {
+		return []string{"."}
+	}
+	var paths []string
+	for _, e := range entries {
+		if e.IsDir() || isPackage(e.Name()) {
+			paths = append(paths, e.Name())
+		}
+	}
+	return paths
+}
 
 // inStoriesFolder is path, or, when path is the stories folder itself,
 // each story file, game folder and package in it, as the bot reads each

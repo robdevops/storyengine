@@ -332,7 +332,7 @@ func TestSlimRefused(t *testing.T) {
 		"android.zip": zipOf(t, map[string]string{"base.apk": zipOf(t, map[string]string{"assets/bin/Data/data.unity3d": "data", "classes.dex": "dex"})}),
 	})
 	pkg := filepath.Join(root, "g.apk")
-	for _, args := range [][]string{nil, {pkg, pkg}, {pkg, "-x"}, {"-o", root}, {pkg, "-o"}, {pkg, "-o", "a.apk", "-o", "b.apk"}} {
+	for _, args := range [][]string{{pkg, pkg}, {pkg, "-x"}, {pkg, "-o"}, {pkg, "-o", "a.apk", "-o", "b.apk"}} {
 		if out, code := slimOut(args...); code != 2 || !strings.HasPrefix(out, "usage: storyengine slim") {
 			t.Errorf("%q: %d\n%s", args, code, out)
 		}
@@ -344,7 +344,7 @@ func TestSlimRefused(t *testing.T) {
 		{[]string{pkg, "-o", pkg}, "not written, as it is the package itself"},
 		{[]string{pkg, "-o", root}, "not written, as it is the package itself"},
 		{[]string{pkg, "-o", filepath.Join(root, "g.txt")}, "not a package's name"},
-		{[]string{root}, "not a game package file"},
+		{[]string{filepath.Join(root, "g.txt")}, "not a game package file"},
 		{[]string{filepath.Join(root, "none.zip")}, "nothing to slim, as storyengine reads no story in it"},
 		{[]string{filepath.Join(root, "il2cpp.zip")}, "slim is not supported yet for this kind of package: a Unity build made with IL2CPP"},
 		{[]string{filepath.Join(root, "android.zip")}, "slim is not supported yet for this kind of package: a Unity build for Android\n"},
@@ -355,6 +355,33 @@ func TestSlimRefused(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, slimFolder)); err == nil {
 		t.Error("a slim folder was made")
+	}
+}
+
+// TestSlimFolder: slim given a folder, or none, slims each package in
+// it, and OUT is a folder.
+func TestSlimFolder(t *testing.T) {
+	root := t.TempDir()
+	writeFiles(t, root, map[string]string{"g.apk": facesApp(t), "h.apk": facesApp(t), "notes.txt": "Alice"})
+	if out, code := slimOut(root); code != 0 || strings.Count(out, ": plays the same: ") != 2 {
+		t.Errorf("folder: %d\n%s", code, out)
+	}
+	for _, name := range []string{"g.apk", "h.apk"} {
+		if _, err := os.Stat(filepath.Join(root, slimFolder, name)); err != nil {
+			t.Error(err)
+		}
+	}
+	dest := filepath.Join(t.TempDir(), "out")
+	t.Chdir(root)
+	if out, code := slimOut("-o", dest); code != 0 || strings.Count(out, ": plays the same: ") != 2 {
+		t.Errorf("here, -o: %d\n%s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(dest, "h.apk")); err != nil {
+		t.Error(err)
+	}
+	t.Chdir(t.TempDir())
+	if out, code := slimOut(); code != 1 || !strings.Contains(out, "no game package in it") {
+		t.Errorf("empty: %d\n%s", code, out)
 	}
 }
 

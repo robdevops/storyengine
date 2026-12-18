@@ -94,7 +94,7 @@ var storedExts = []string{".png", ".jpg", ".jpeg", ".webp", ".gif"}
 func slimPackage(args []string, out io.Writer) int {
 	pkg, dest, ok := slimArgs(args)
 	if !ok {
-		fmt.Fprint(out, `usage: storyengine slim PACKAGE [-o OUT]
+		fmt.Fprint(out, `usage: storyengine slim [PACKAGE|FOLDER] [-o OUT]
 
 Writes a slim copy of PACKAGE, an Android game package (.apk, .zip,
 .xapk, .apks or .apkm) or a zipped Unity build of a Fungus game made
@@ -113,9 +113,52 @@ are copied beside the copy, by its name, so they apply to it. Put the
 copy in place of the full package: the two in one stories folder are
 the same app, and one is left out. A Unity build for Android, or made
 with IL2CPP, is not supported. See docs/FORMAT.md.
+
+A FOLDER slims each package in it, not in its folders, and OUT is then
+a folder; with neither, the current folder.
 `)
 		return 2
 	}
+	if pkg == "" {
+		pkg = "."
+	}
+	if st, err := os.Stat(pkg); err == nil && st.IsDir() {
+		return slimFolderOf(pkg, dest, out)
+	}
+	return slimOne(pkg, dest, out)
+}
+
+// slimFolderOf slims each package in dir, not in its folders, to dest:
+// a folder, slim/ beside each by default.
+func slimFolderOf(dir, dest string, out io.Writer) int {
+	if dest == "" && isStoriesFolder(dir) {
+		fmt.Fprintf(out, "%s: is the stories folder itself, where a %s/ folder would be read as a game folder of its own: name where to write the copies with -o OUT\n", dir, slimFolder)
+		return 1
+	}
+	if dest != "" && !strings.HasSuffix(dest, string(filepath.Separator)) {
+		dest += string(filepath.Separator) // a folder, for more than one copy
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		fmt.Fprintf(out, "%s: can't be read\n", dir)
+		return 1
+	}
+	code, n := 0, 0
+	for _, e := range entries {
+		if e.Type().IsRegular() && isPackage(e.Name()) {
+			n++
+			code = max(code, slimOne(filepath.Join(dir, e.Name()), dest, out))
+		}
+	}
+	if n == 0 {
+		fmt.Fprintf(out, "%s: no game package in it (.apk, .zip, .xapk, .apks or .apkm)\n", dir)
+		return 1
+	}
+	return code
+}
+
+// slimOne writes the slim copy of the package pkg to dest, as slim does.
+func slimOne(pkg, dest string, out io.Writer) int {
 	info, err := os.Stat(pkg)
 	if err != nil || !info.Mode().IsRegular() || !isPackage(pkg) {
 		fmt.Fprintf(out, "%s: not a game package file (.apk, .zip, .xapk, .apks or .apkm)\n", pkg)
@@ -210,8 +253,8 @@ with IL2CPP, is not supported. See docs/FORMAT.md.
 // written, before it is compared: for tests, to spoil it.
 var slimWritten func(path string)
 
-// slimArgs is the package and output slim is given, "" for none; false
-// if args are not one package and at most one -o OUT.
+// slimArgs is the package or folder and output slim is given, "" for
+// none; false if args are not at most one of each and one -o OUT.
 func slimArgs(args []string) (pkg, dest string, ok bool) {
 	gotDest := false
 	for i := 0; i < len(args); i++ {
@@ -225,7 +268,7 @@ func slimArgs(args []string) (pkg, dest string, ok bool) {
 			pkg = a
 		}
 	}
-	return pkg, dest, pkg != "" && (!gotDest || dest != "")
+	return pkg, dest, !gotDest || dest != ""
 }
 
 // slimDest is where the slim copy of pkg is written for an OUT of dest:
