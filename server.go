@@ -177,7 +177,7 @@ func openServer(cfg config, clk clock, logger *log.Logger) (*server, saved, erro
 		loc:        time.Local,
 		mapDrawing: map[string]bool{}, mapWaits: map[string]mapWait{}, mapTurn: make(chan struct{}, 1),
 	}
-	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Version: "1", Tools: s.tools(), Now: clk.Now, Changed: s.saveLoaded})
+	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Tools: s.tools(), Now: clk.Now, Changed: s.saveLoaded})
 	var st saved
 	if _, err := s.doc.Load(&st); err != nil {
 		return nil, saved{}, err
