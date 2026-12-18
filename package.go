@@ -140,6 +140,9 @@ func slimHint(dir string) string {
 // ship such files.
 func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]variant, []string) {
 	vs, notes, meta := packageStories(pkg, name, addOn)
+	for i := range vs {
+		vs[i].archive = pkg
+	}
 	return vs, append(notes, fixNotes(pkg, meta, vs)...) // a Unity build's fix file has nothing to correct in it
 }
 

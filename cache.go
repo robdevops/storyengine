@@ -1,0 +1,187 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sync"
+
+	"github.com/robdevops/storyengine/story"
+)
+
+// A changed converter must never reuse a previous build's stories.
+var cacheBuild = sync.OnceValue(func() string {
+	path, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	return fileDigest(path)
+})
+
+func fileDigest(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return ""
+	}
+	h := sha256.New()
+	if _, err = io.Copy(h, f); err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))
+}
+
+// Scan first so normal package selection, downloaded fixes and language
+// discovery still run. All languages share one key because they can inherit
+// data from another language in the same archive.
+func packageKey(vs []variant) string {
+	if len(vs) == 0 || vs[0].archive == "" || cacheBuild() == "" {
+		return ""
+	}
+	h := sha256.New()
+	fmt.Fprintln(h, cacheBuild())
+	add := func(path string) bool {
+		digest := fileDigest(path)
+		fmt.Fprintf(h, "%q %s\n", path, digest)
+		return digest != ""
+	}
+	if !add(vs[0].archive) {
+		return ""
+	}
+	for _, v := range vs {
+		fmt.Fprintf(h, "%q %q %q\n", v.id, v.title, v.file())
+		if v.addOn != "" && !add(v.addOn) || v.fix != nil && !add(v.fix.path) {
+			return ""
+		}
+	}
+	return fmt.Sprintf("%x", h.Sum(nil))
+}
+
+const cacheHeaderSize = 2*sha256.Size + 1 // hex digest and newline
+
+type cacheEntry struct {
+	Snapshot story.Snapshot
+	Problems int
+}
+
+// The first line checks both the inputs and the entire payload. Verify it
+// before decoding or attaching callbacks. Bad or missing files are misses.
+func cachedReads(path, key string, vs []variant) []read {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	var header [cacheHeaderSize]byte
+	if _, err = io.ReadFull(f, header[:]); err != nil {
+		return nil
+	}
+	h := sha256.New()
+	io.WriteString(h, key)
+	if _, err = io.Copy(h, f); err != nil || string(header[:]) != fmt.Sprintf("%x\n", h.Sum(nil)) {
+		return nil
+	}
+	if _, err = f.Seek(int64(len(header)), io.SeekStart); err != nil {
+		return nil
+	}
+	dec := json.NewDecoder(f)
+	reads := make([]read, len(vs))
+	for i, v := range vs {
+		var e cacheEntry
+		if dec.Decode(&e) != nil || e.Snapshot.Story == nil {
+			return nil
+		}
+		x := e.Snapshot
+		st := x.Restore()
+		if x.Voices != nil && x.Voices.Open {
+			if v.app == nil || v.app.open == nil || st.Voices == nil {
+				return nil
+			}
+			// Retain only the file opener, not the whole package and its assets.
+			open := v.app.open
+			st.Voices.Open = func(name string) ([]byte, error) { return open(name, maxPicture) }
+		}
+		if x.Picture && v.unity != "" {
+			data := v.unity
+			st.Picture = &story.Picture{Open: func(name string) ([]byte, error) { return unityPicture(data, name) }}
+		} else if x.Macros || x.Picture {
+			codeRules(v, st)
+			if x.Macros != (len(st.Macros) > 0) || x.Picture != (st.Picture != nil) {
+				return nil
+			}
+		}
+		if x.Map {
+			m := mapFor(v, st)
+			if m == nil {
+				return nil
+			}
+			st.Map = m
+		}
+		reads[i] = read{st: st, problems: e.Problems}
+	}
+	return reads
+}
+
+func saveReads(path, key string, reads []read) error {
+	for _, r := range reads {
+		if r.err != nil || r.st == nil {
+			return nil
+		}
+	}
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, ".building-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	defer f.Close()
+	h := sha256.New()
+	io.WriteString(h, key)
+	if _, err = f.Seek(cacheHeaderSize, io.SeekStart); err != nil {
+		return err
+	}
+	enc := json.NewEncoder(io.MultiWriter(f, h))
+	enc.SetEscapeHTML(false)
+	for _, r := range reads {
+		if err = enc.Encode(cacheEntry{r.st.Snapshot(), r.problems}); err != nil {
+			return err
+		}
+	}
+	if _, err = f.WriteAt([]byte(fmt.Sprintf("%x\n", h.Sum(nil))), 0); err != nil {
+		return err
+	}
+	if err = f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+
+func (s *server) packageReads(vs []variant) []read {
+	key := packageKey(vs)
+	if key == "" {
+		return readVariants(vs)
+	}
+	name := vs[0].archive
+	path := filepath.Join(s.cfg.StateDir, "story-cache", sha256Hex([]byte(name))+".cache")
+	if reads := cachedReads(path, key, vs); reads != nil {
+		line := fmt.Sprintf("%s: cache hit (%d stories)", filepath.Base(name), len(reads))
+		s.log.Print(line)
+		s.srv.Log("info", line)
+		return reads
+	}
+	reads := readVariants(vs)
+	if err := saveReads(path, key, reads); err != nil {
+		s.log.Printf("story cache: %v", err)
+	}
+	return reads
+}

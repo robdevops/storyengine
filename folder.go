@@ -41,6 +41,7 @@ import (
 
 // variant is one language of a folder story: its id, and its files.
 type variant struct {
+	archive    string // package path for startup caching
 	id, title  string
 	waypoints  string            // "" for a Twee file's
 	categories string            // "" if it has none

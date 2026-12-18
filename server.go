@@ -297,7 +297,7 @@ func (s *server) loadStories() {
 		}
 		var ids []string
 		var sts []*story.Story
-		reads := readVariants(vs)
+		reads := s.packageReads(vs)
 		for i, v := range vs {
 			file := in + "/" + filepath.Base(v.file())
 			if !s.loadOne(files, file, v.id, func() read { return reads[i] }) {

@@ -203,6 +203,19 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
    CGO_ENABLED=0 go build -ldflags='-s -w' -o /tmp/storyengine . && sudo install -D -m 755 /tmp/storyengine /opt/signalbot-addons/storyengine
    ```
 
+   **Startup cache.** The first load converts and checks each story package,
+   including `.slim.zip` archives. Later starts log `cache hit` for unchanged
+   packages. Keep the original files in place. The engine still scans the
+   archives and reconnects resources such as pictures and maps. Changes to
+   an archive, its add-ons or translation fixes invalidate that package.
+   A changed StoryEngine binary invalidates all packages. Loose story files
+   and the `check` command always read the sources.
+
+   The private `story-cache/` directory under `STORY_STATE_DIR` contains
+   story text. You can delete it while the service is stopped to reclaim
+   space, including entries for removed packages. Keep `story.json`, which
+   contains player saves. A missing or damaged cache rebuilds automatically.
+
 2. **Add stories.** Put `.twee`, `.tw` or `.txt` files in the stories
    folder, `addons/story/stories` in signalbot's state directory
    (`/var/lib/private/signalbot` under systemd), or set `STORY_DIR`, with
