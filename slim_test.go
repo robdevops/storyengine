@@ -102,7 +102,7 @@ func TestSlimFaces(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "plays the same: 1 stories") || !strings.Contains(out, "3 pictures") {
 		t.Fatalf("slim: %d\n%s", code, out)
 	}
-	slim := filepath.Join(dir, slimFolder, "g.apk")
+	slim := filepath.Join(dir, slimFolder, "g.slim.zip")
 	names := zipNamesOf(t, slim)
 	want := []string{"assets/categories_en.json", "assets/engine.js", "assets/strings_en.json", "assets/styles.json", "assets/waypoints_en.json",
 		"classes.dex", "res/drawable/ab_talking.png", "res/drawable/bo.png", "res/drawable/robot.png", "resources.arsc"}
@@ -156,7 +156,7 @@ func TestSlimMap(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "1 maps") {
 		t.Fatalf("slim: %d\n%s", code, out)
 	}
-	slim := filepath.Join(dir, slimFolder, "garden.apk")
+	slim := filepath.Join(dir, slimFolder, "garden.slim.zip")
 	names := zipNamesOf(t, slim)
 	for _, f := range []string{"res/drawable/plan.png", "res/drawable/alice_garden.png", "res/drawable/alice_pond.png", "res/drawable/bob_pond.png", "res/layout/plan.xml", "AndroidManifest.xml"} {
 		if !slices.Contains(names, f) {
@@ -198,7 +198,7 @@ func TestSlimMapBoth(t *testing.T) {
 		if code != 0 || !strings.Contains(out, "1 maps") {
 			t.Fatalf("%d away: slim: %d\n%s", g.bobAway, code, out)
 		}
-		if names := zipNamesOf(t, filepath.Join(into, "garden.apk")); !slices.Contains(names, both) {
+		if names := zipNamesOf(t, filepath.Join(into, "garden.slim.zip")); !slices.Contains(names, both) {
 			t.Errorf("%d away: %s left out: %q", g.bobAway, both, names)
 		}
 		fm := readOnly(t, dir).Map.(*storyMap)
@@ -247,7 +247,7 @@ func TestSlimGraph(t *testing.T) {
 	if out, code := slimOut(pkg, "-o", into+string(filepath.Separator)); code != 0 {
 		t.Fatalf("slim: %d\n%s", code, out)
 	}
-	slim := filepath.Join(into, "g.apk")
+	slim := filepath.Join(into, "g.slim.zip")
 	names := zipNamesOf(t, slim)
 	want := []string{"assets/x/game.cfg", "assets/x/plot/de/story.nge", "assets/x/plot/fr/story.nge", "assets/x/plot/jp/story.nge",
 		"assets/x/plot/sample.nge", "assets/x/plot/story.nge", "assets/x/words/Localization.xml", "assets/x/words/de/Localization.xml", "assets/x/words/jp/Localization.xml"}
@@ -269,8 +269,8 @@ func TestSlimSame(t *testing.T) {
 			t.Fatalf("slim: %d\n%s", code, out)
 		}
 	}
-	a, _ := os.ReadFile(filepath.Join(one, "g.apk"))
-	b, _ := os.ReadFile(filepath.Join(two, "g.apk"))
+	a, _ := os.ReadFile(filepath.Join(one, "g.slim.zip"))
+	b, _ := os.ReadFile(filepath.Join(two, "g.slim.zip"))
 	if len(a) == 0 || !bytes.Equal(a, b) {
 		t.Errorf("two slim copies differ: %d and %d bytes", len(a), len(b))
 	}
@@ -345,7 +345,6 @@ func TestSlimRefused(t *testing.T) {
 		want string
 	}{
 		{[]string{pkg, "-o", pkg}, "not written, as it is the package itself"},
-		{[]string{pkg, "-o", root}, "not written, as it is the package itself"},
 		{[]string{pkg, "-o", filepath.Join(root, "g.txt")}, "not a package's name"},
 		{[]string{filepath.Join(root, "g.txt")}, "not a game package file"},
 		{[]string{filepath.Join(root, "none.zip")}, "nothing to slim, as storyengine reads no story in it"},
@@ -371,7 +370,7 @@ func TestSlimFolder(t *testing.T) {
 		t.Errorf("folder: %d\n%s", code, out)
 	}
 	for _, name := range []string{"g.apk", "h.apk"} {
-		if _, err := os.Stat(filepath.Join(root, slimFolder, name)); err != nil {
+		if _, err := os.Stat(filepath.Join(root, slimFolder, slimName(name))); err != nil {
 			t.Error(err)
 		}
 	}
@@ -380,15 +379,15 @@ func TestSlimFolder(t *testing.T) {
 	if out, code := slimOut("-o", dest); code != 0 || strings.Count(out, " MB OK\n") != 2 {
 		t.Errorf("here, -o: %d\n%s", code, out)
 	}
-	if _, err := os.Stat(filepath.Join(dest, "h.apk")); err != nil {
+	if _, err := os.Stat(filepath.Join(dest, "h.slim.zip")); err != nil {
 		t.Error(err)
 	}
 	elsewhere := t.TempDir()
 	t.Chdir(elsewhere) // from another folder, the copy is written in it
-	if out, code := slimOut(filepath.Join(root, "g.apk")); code != 0 || !strings.HasSuffix(out, " -> "+filepath.Join(elsewhere, "g.apk")+": 0.0 MB OK\n") {
+	if out, code := slimOut(filepath.Join(root, "g.apk")); code != 0 || !strings.HasSuffix(out, " -> "+filepath.Join(elsewhere, "g.slim.zip")+": 0.0 MB OK\n") {
 		t.Errorf("elsewhere: %d\n%s", code, out)
 	}
-	if out, code := slimOut(filepath.Join(root, "h.apk"), "-o", "."); code != 0 || !strings.HasSuffix(out, " -> "+filepath.Join(elsewhere, "h.apk")+": 0.0 MB OK\n") {
+	if out, code := slimOut(filepath.Join(root, "h.apk"), "-o", "."); code != 0 || !strings.HasSuffix(out, " -> "+filepath.Join(elsewhere, "h.slim.zip")+": 0.0 MB OK\n") {
 		t.Errorf("-o .: %d\n%s", code, out)
 	}
 	t.Chdir(t.TempDir())
@@ -432,7 +431,7 @@ func TestSlimUnity(t *testing.T) {
 	writeTree(t, root, map[string][]byte{"garden/game.zip": zipTree(t, "Garden", all, false)})
 	t.Chdir(filepath.Dir(pkg))
 	out, code := slimOut("-v", pkg)
-	dest := filepath.Join(root, "garden", slimFolder, "game.zip")
+	dest := filepath.Join(root, "garden", slimFolder, "game.slim.zip")
 	want := fmt.Sprintf("%d of its %d files kept (%d scene and asset files, %d code, 1 resource files of pictures)",
 		len(files), 2*len(all), len(files)-len(fungustest.Assemblies())-1, len(fungustest.Assemblies()))
 	if code != 0 || !strings.Contains(out, want) || !strings.Contains(out, "plays the same: 1 stories") || !strings.Contains(out, "1 pictures") {

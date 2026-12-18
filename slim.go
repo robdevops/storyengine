@@ -66,7 +66,8 @@ const (
 	unityAndroid    = "assets/bin/Data/"
 	zipSep          = "/"
 	slimOutFlag     = "-o"
-	verboseFlag     = "-v" // slim: what each copy keeps, and the notes on a package
+	slimSuffix      = ".slim" // before a slim copy's .zip
+	verboseFlag     = "-v"    // slim: what each copy keeps, and the notes on a package
 	flagPrefix      = "-"
 	slimFolder      = "slim"
 	slimTemp        = ".slim-*"
@@ -109,11 +110,12 @@ app's look, music, sounds and fonts. It is written only if every story
 read from it plays the same as from PACKAGE; else nothing is written,
 and it exits 1.
 
-OUT is the copy's file, or a folder to write it in by PACKAGE's own
-name, made if need be; by default the current folder, or its slim/
-folder for a PACKAGE in it, but there OUT must be given if it is the
-stories folder itself. Its fix files (PACKAGE.fix.XX.json)
-are copied beside the copy, by its name, so they apply to it. Put the
+OUT is the copy's file, or a folder, made if need be, to write it in
+by PACKAGE's name ending .slim.zip (game.apk gives game.slim.zip); by
+default the current folder, or its slim/ folder for a PACKAGE in it,
+but there OUT must be given if it is the stories folder itself. Its fix
+files (PACKAGE.fix.XX.json) are copied beside the copy, by its name, so
+they apply to it. Put the
 copy in place of the full package: the two in one stories folder are
 the same app, and one is left out. A Unity build for Android, or made
 with IL2CPP, is not supported. See docs/FORMAT.md.
@@ -292,22 +294,33 @@ func slimArgs(args []string) (pkg, dest string, ok bool) {
 	return pkg, dest, !gotDest || dest != ""
 }
 
-// slimDest is where the slim copy of pkg is written for an OUT of dest:
-// if dest is "", the current folder by pkg's name, or its slim/ folder if
-// pkg is in it; a folder's file by pkg's name if dest is a folder, else
-// dest.
+// slimDest is where the slim copy of pkg is written for an OUT of dest,
+// named by slimName unless dest names the file: if dest is "", the
+// current folder, or its slim/ folder if pkg is in it; a folder if dest
+// is one; else dest.
 func slimDest(pkg, dest string) string {
 	if dest == "" {
 		here, _ := filepath.Abs(".")
 		if inHere(pkg) {
 			here = filepath.Join(here, slimFolder)
 		}
-		return filepath.Join(here, filepath.Base(pkg))
+		return filepath.Join(here, slimName(pkg))
 	}
 	if st, err := os.Stat(dest); err == nil && st.IsDir() || strings.HasSuffix(dest, string(filepath.Separator)) || strings.HasSuffix(dest, zipSep) {
-		return filepath.Join(dest, filepath.Base(pkg))
+		return filepath.Join(dest, slimName(pkg))
 	}
 	return dest
+}
+
+// slimName is the slim copy's file name: pkg's, ending .slim.zip in
+// place of its extension, as each kind of package is a zip.
+func slimName(pkg string) string {
+	base := filepath.Base(pkg)
+	stem := strings.TrimSuffix(base, filepath.Ext(base))
+	if strings.HasSuffix(strings.ToLower(stem), slimSuffix) {
+		stem = stem[:len(stem)-len(slimSuffix)]
+	}
+	return stem + slimSuffix + ".zip"
 }
 
 // inHere reports whether the file at path is in the current folder.

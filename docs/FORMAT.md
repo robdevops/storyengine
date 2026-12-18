@@ -906,15 +906,16 @@ map drawn the same, as pixels, for the first values tried, with each
 file the map draws with for any of them, or kept for values not tried, the same bytes. If anything
 differs, nothing is written, and slim says which story differs.
 
-By default the copy is written to the current folder, by the package's
-own name, or to its `slim/` folder for a package in it; `-o OUT` names its file, or, for a folder (an
+By default the copy is written to the current folder, or to its
+`slim/` folder for a package in it, named for the package with
+`.slim.zip` in place of its extension (`game.apk` gives
+`game.slim.zip`); `-o OUT` names its file, or, for a folder (an
 existing one, or a name ending in `/`), the folder to write it in by
-the package's name. A folder that isn't there is made. For a package
+that name. A folder that isn't there is made. For a package
 in the stories folder, run from there, `-o` must be given, as a `slim/` folder
 there would be read as a game folder of its own. Its name must be a
 package's (`.apk`, `.zip`, `.xapk`, `.apks`, `.apkm`), and it is never
-written over the package. Keeping the package's name keeps its fix
-files' names: slim copies each fix file of the package
+written over the package. slim copies each fix file of the package
 (`PACKAGE.fix.XX.json`) beside the copy, named for the copy's name
 (`OUT.fix.XX.json`), so the same fixes apply to it; one already there
 with other fixes is left as it is. Put the copy in place of the full
