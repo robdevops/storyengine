@@ -97,7 +97,7 @@ func TestSlimFaces(t *testing.T) {
 	dir := filepath.Join(root, "faces")
 	writeFiles(t, dir, map[string]string{"g.apk": withJunk(t, facesApp(t))})
 	pkg := filepath.Join(dir, "g.apk")
-	out, code := slimOut(pkg)
+	out, code := slimOut("-v", pkg)
 	if code != 0 || !strings.Contains(out, "plays the same: 1 stories") || !strings.Contains(out, "3 pictures") {
 		t.Fatalf("slim: %d\n%s", code, out)
 	}
@@ -150,7 +150,7 @@ func TestSlimMap(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "garden")
 	writeFiles(t, dir, map[string]string{"garden.apk": withJunk(t, planPackage(t, planApp{}))})
 	pkg := filepath.Join(dir, "garden.apk")
-	out, code := slimOut(pkg)
+	out, code := slimOut("-v", pkg)
 	if code != 0 || !strings.Contains(out, "1 maps") {
 		t.Fatalf("slim: %d\n%s", code, out)
 	}
@@ -192,7 +192,7 @@ func TestSlimMapBoth(t *testing.T) {
 		dir := filepath.Join(t.TempDir(), "garden")
 		writeFiles(t, dir, map[string]string{"garden.apk": planPackage(t, g)})
 		into := filepath.Join(t.TempDir(), "not", "there") + string(filepath.Separator)
-		out, code := slimOut(filepath.Join(dir, "garden.apk"), "-o", into)
+		out, code := slimOut("-v", filepath.Join(dir, "garden.apk"), "-o", into)
 		if code != 0 || !strings.Contains(out, "1 maps") {
 			t.Fatalf("%d away: slim: %d\n%s", g.bobAway, code, out)
 		}
@@ -301,7 +301,7 @@ func TestSlimFixFile(t *testing.T) {
 	writeFix(t, pkg, `[{"id": "W:Start#0", "en": "`+fp("Hello, Bob.")+`", "text": "Hallo again, Bob."}]`)
 	other := filepath.Join(t.TempDir(), "alice") // not there: made
 	out, code := slimOut(pkg, "-o", filepath.Join(other, "copy.apk"))
-	if code != 0 || !strings.Contains(out, "1 fix files copied beside it") {
+	if code != 0 || !strings.HasSuffix(out, " MB OK, 1 fix file copied\n") {
 		t.Fatalf("slim: %d\n%s", code, out)
 	}
 	if _, err := os.Stat(filepath.Join(other, "copy.apk.fix.cn.json")); err != nil {
@@ -347,7 +347,7 @@ func TestSlimRefused(t *testing.T) {
 		{[]string{filepath.Join(root, "g.txt")}, "not a game package file"},
 		{[]string{filepath.Join(root, "none.zip")}, "nothing to slim, as storyengine reads no story in it"},
 		{[]string{filepath.Join(root, "il2cpp.zip")}, "slim is not supported yet for this kind of package: a Unity build made with IL2CPP"},
-		{[]string{filepath.Join(root, "android.zip")}, "slim is not supported yet for this kind of package: a Unity build for Android\n"},
+		{[]string{filepath.Join(root, "android.zip")}, "slim is not supported yet for this kind of package: a Unity build for Android\"\n"},
 	} {
 		if out, code := slimOut(c.args...); code != 1 || !strings.Contains(out, c.want) {
 			t.Errorf("%q: %d\n%s", c.args, code, out)
@@ -363,7 +363,7 @@ func TestSlimRefused(t *testing.T) {
 func TestSlimFolder(t *testing.T) {
 	root := t.TempDir()
 	writeFiles(t, root, map[string]string{"g.apk": facesApp(t), "h.apk": facesApp(t), "notes.txt": "Alice"})
-	if out, code := slimOut(root); code != 0 || strings.Count(out, ": plays the same: ") != 2 {
+	if out, code := slimOut(root); code != 0 || strings.Count(out, " MB OK\n") != 2 {
 		t.Errorf("folder: %d\n%s", code, out)
 	}
 	for _, name := range []string{"g.apk", "h.apk"} {
@@ -373,7 +373,7 @@ func TestSlimFolder(t *testing.T) {
 	}
 	dest := filepath.Join(t.TempDir(), "out")
 	t.Chdir(root)
-	if out, code := slimOut("-o", dest); code != 0 || strings.Count(out, ": plays the same: ") != 2 {
+	if out, code := slimOut("-o", dest); code != 0 || strings.Count(out, " MB OK\n") != 2 {
 		t.Errorf("here, -o: %d\n%s", code, out)
 	}
 	if _, err := os.Stat(filepath.Join(dest, "h.apk")); err != nil {
@@ -418,7 +418,7 @@ func TestSlimUnity(t *testing.T) {
 	root := t.TempDir()
 	pkg := filepath.Join(root, "garden", "game.zip")
 	writeTree(t, root, map[string][]byte{"garden/game.zip": zipTree(t, "Garden", all, false)})
-	out, code := slimOut(pkg)
+	out, code := slimOut("-v", pkg)
 	dest := filepath.Join(root, "garden", slimFolder, "game.zip")
 	want := fmt.Sprintf("%d of its %d files kept (%d scene and asset files, %d code, 1 resource files of pictures)",
 		len(files), 2*len(all), len(files)-len(fungustest.Assemblies())-1, len(fungustest.Assemblies()))

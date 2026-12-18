@@ -66,6 +66,7 @@ const (
 	unityAndroid    = "assets/bin/Data/"
 	zipSep          = "/"
 	slimOutFlag     = "-o"
+	verboseFlag     = "-v" // slim: what each copy keeps, and the notes on a package
 	flagPrefix      = "-"
 	slimFolder      = "slim"
 	slimTemp        = ".slim-*"
@@ -92,9 +93,11 @@ var storedExts = []string{".png", ".jpg", ".jpeg", ".webp", ".gif"}
 // slimPackage is "storyengine slim": it writes the slim copy of the
 // package in args, and prints what it kept, in counts and sizes only.
 func slimPackage(args []string, out io.Writer) int {
+	verbose := slices.Contains(args, verboseFlag)
+	args = slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == verboseFlag })
 	pkg, dest, ok := slimArgs(args)
 	if !ok {
-		fmt.Fprint(out, `usage: storyengine slim [PACKAGE|FOLDER] [-o OUT]
+		fmt.Fprint(out, `usage: storyengine slim [-v] [PACKAGE|FOLDER] [-o OUT]
 
 Writes a slim copy of PACKAGE, an Android game package (.apk, .zip,
 .xapk, .apks or .apkm) or a zipped Unity build of a Fungus game made
@@ -114,6 +117,8 @@ copy in place of the full package: the two in one stories folder are
 the same app, and one is left out. A Unity build for Android, or made
 with IL2CPP, is not supported. See docs/FORMAT.md.
 
+It prints a line for each package: its size, and the copy's, or why no
+copy was written; -v also says what each copy keeps and how it plays.
 A FOLDER slims each package in it, not in its folders, and OUT is then
 a folder; with neither, the current folder.
 `)
@@ -123,14 +128,14 @@ a folder; with neither, the current folder.
 		pkg = "."
 	}
 	if st, err := os.Stat(pkg); err == nil && st.IsDir() {
-		return slimFolderOf(pkg, dest, out)
+		return slimFolderOf(pkg, dest, verbose, out)
 	}
-	return slimOne(pkg, dest, out)
+	return slimOne(pkg, dest, verbose, out)
 }
 
 // slimFolderOf slims each package in dir, not in its folders, to dest:
 // a folder, slim/ beside each by default.
-func slimFolderOf(dir, dest string, out io.Writer) int {
+func slimFolderOf(dir, dest string, verbose bool, out io.Writer) int {
 	if dest == "" && isStoriesFolder(dir) {
 		fmt.Fprintf(out, "%s: is the stories folder itself, where a %s/ folder would be read as a game folder of its own: name where to write the copies with -o OUT\n", dir, slimFolder)
 		return 1
@@ -147,7 +152,7 @@ func slimFolderOf(dir, dest string, out io.Writer) int {
 	for _, e := range entries {
 		if e.Type().IsRegular() && isPackage(e.Name()) {
 			n++
-			code = max(code, slimOne(filepath.Join(dir, e.Name()), dest, out))
+			code = max(code, slimOne(filepath.Join(dir, e.Name()), dest, verbose, out))
 		}
 	}
 	if n == 0 {
@@ -158,41 +163,45 @@ func slimFolderOf(dir, dest string, out io.Writer) int {
 }
 
 // slimOne writes the slim copy of the package pkg to dest, as slim does.
-func slimOne(pkg, dest string, out io.Writer) int {
+func slimOne(pkg, dest string, verbose bool, out io.Writer) int {
 	info, err := os.Stat(pkg)
-	if err != nil || !info.Mode().IsRegular() || !isPackage(pkg) {
-		fmt.Fprintf(out, "%s: not a game package file (.apk, .zip, .xapk, .apks or .apkm)\n", pkg)
+	size := ""
+	if err == nil && info.Mode().IsRegular() {
+		size = " " + megabytes(info.Size()) + " MB"
+	}
+	// fail is the line for a package not slimmed, and its exit code.
+	fail := func(format string, a ...any) int {
+		fmt.Fprintf(out, "%s:%s Error: %q\n", pkg, size, fmt.Sprintf(format, a...))
 		return 1
+	}
+	if err != nil || !info.Mode().IsRegular() || !isPackage(pkg) {
+		return fail("not a game package file (.apk, .zip, .xapk, .apks or .apkm)")
 	}
 	if kind := slimUnsupported(pkg); kind != "" {
-		fmt.Fprintf(out, "%s: slim is not supported yet for this kind of package: %s\n", pkg, kind)
-		return 1
+		return fail("slim is not supported yet for this kind of package: %s", kind)
 	}
 	if dest == "" && isStoriesFolder(filepath.Dir(pkg)) {
-		fmt.Fprintf(out, "%s: is in the stories folder itself, where a %s/ folder would be read as a game folder of its own: name where to write the copy with -o OUT\n", pkg, slimFolder)
-		return 1
+		return fail("is in the stories folder itself, where a %s/ folder would be read as a game folder of its own: name where to write the copy with -o OUT", slimFolder)
 	}
 	dest = slimDest(pkg, dest)
 	if !isPackage(dest) {
-		fmt.Fprintf(out, "%s: not a package's name: storyengine reads .apk, .zip, .xapk, .apks or .apkm, but no config.*.apk\n", dest)
-		return 1
+		return fail("%s: not a package's name: storyengine reads .apk, .zip, .xapk, .apks or .apkm, but no config.*.apk", dest)
 	}
 	if same, err := sameFile(pkg, info, dest); err != nil || same {
-		fmt.Fprintf(out, "%s: not written, as it is the package itself\n", dest)
-		return 1
+		return fail("%s: not written, as it is the package itself", dest)
 	}
 	name := strings.TrimSuffix(filepath.Base(pkg), filepath.Ext(pkg))
 	full, notes := slimVariants(pkg, pkg, name)
 	if len(full) == 0 {
-		for _, n := range notes {
-			fmt.Fprintln(out, n)
+		if verbose {
+			for _, n := range notes {
+				fmt.Fprintln(out, n)
+			}
 		}
-		fmt.Fprintf(out, "%s: nothing to slim, as storyengine reads no story in it\n", pkg)
-		return 1
+		return fail("nothing to slim, as storyengine reads no story in it")
 	}
 	if err := os.MkdirAll(filepath.Dir(dest), slimDirMode); err != nil {
-		fmt.Fprintf(out, "%s: can't be made\n", filepath.Dir(dest))
-		return 1
+		return fail("%s: can't be made", filepath.Dir(dest))
 	}
 	var stop func() map[string]bool
 	if unityZipData(pkg) != "" {
@@ -204,8 +213,7 @@ func slimOne(pkg, dest string, out io.Writer) int {
 	}
 	tmp, kept, err := writeSlimTemp(pkg, dest, uses)
 	if err != nil {
-		fmt.Fprintf(out, "%s: not written: %v\n", dest, err)
-		return 1
+		return fail("%s: not written: %v", dest, err)
 	}
 	if slimWritten != nil {
 		slimWritten(tmp)
@@ -214,13 +222,11 @@ func slimOne(pkg, dest string, out io.Writer) int {
 	got, _ := playPrint(slim, slimNotes, tmp, pkg)
 	if diff := printDiff(want, got); diff != "" {
 		os.Remove(tmp)
-		fmt.Fprintf(out, "%s: not written, as the slim copy would not play the same: %s\n", dest, diff)
-		return 1
+		return fail("%s: not written, as the slim copy would not play the same: %s", dest, diff)
 	}
 	if err := os.Rename(tmp, dest); err != nil {
 		os.Remove(tmp)
-		fmt.Fprintf(out, "%s: can't be written\n", dest)
-		return 1
+		return fail("%s: can't be written", dest)
 	}
 	fixed, fixNote := copyFixFiles(pkg, dest)
 	outInfo, _ := os.Stat(dest)
@@ -231,6 +237,17 @@ func slimOne(pkg, dest string, out io.Writer) int {
 	passages := 0
 	for _, c := range want {
 		passages += c.passages
+	}
+	if !verbose {
+		line := fmt.Sprintf("%s: %s MB -> %s: %s MB OK", pkg, megabytes(info.Size()), dest, megabytes(outSize))
+		if fixed > 0 {
+			line += ", " + plural(fixed, "fix file", "fix files") + " copied"
+		}
+		fmt.Fprintln(out, line)
+		for _, n := range fixNote {
+			fmt.Fprintln(out, n)
+		}
+		return 0
 	}
 	if uses.unity != nil {
 		fmt.Fprintf(out, "%s: %s MB, slim copy %s: %s MB, %d of its %d files kept (%d scene and asset files, %d code, %d resource files of pictures)\n",
