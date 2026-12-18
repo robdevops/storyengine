@@ -52,6 +52,9 @@ const helpText = `storyengine: plays chat stories, as an addon of signalbot.
   storyengine check [FILE…]   what in each story, folder or package can't be played;
                               -v (--verbose) shows every note, -vv more detail;
                               with no FILE, the current folder
+  storyengine playthrough STORY|FOLDER [-runs N] [-seed N] [-steps N]
+                              seeded random runs, counts only; -o FILE saves results,
+                              -compare FILE compares with a previous report
   storyengine slim [-v] [PACKAGE|FOLDER] [-o OUT]
                               a copy of a game package with only what stories need;
                               a folder's packages each, by default the current one
@@ -65,6 +68,8 @@ The README says how to set it up, and docs/DETAILS.md how it plays.
 func main() {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
+		case "playthrough":
+			os.Exit(playthrough(os.Args[2:], os.Stdout))
 		case "help", "-h", "--help", "-help":
 			fmt.Print(helpText)
 			os.Exit(0)

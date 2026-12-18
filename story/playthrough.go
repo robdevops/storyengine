@@ -1,0 +1,188 @@
+package story
+
+import (
+	"math/rand/v2"
+	"slices"
+	"strings"
+)
+
+// Counts contains no story text, identifiers or individual paths.
+type Counts struct {
+	Runs         int `json:"runs"`
+	Reached      int `json:"reached"`
+	Listed       int `json:"listed"`
+	Errors       int `json:"errors"`
+	Stuck        int `json:"stuck"`
+	NeverOffered int `json:"never_offered"`
+}
+
+// Identify each link by source position in the expanded passage. Two
+// buttons can lead to the same place, or one can have random targets.
+type choiceSite struct {
+	passage     string
+	piece, link int
+}
+type simulation struct {
+	rng    *rand.Rand
+	unseen map[choiceSite]bool
+}
+
+func (sim *simulation) offered(sites []choiceSite, n int) {
+	if sim != nil {
+		for _, site := range sites[:n] {
+			delete(sim.unseen, site)
+		}
+	}
+}
+
+// Inventory potential buttons before taking any branches. Exclude
+// delays, automatic links, typed inputs and display-only passages.
+func (s *Story) choiceSites() map[choiceSite]bool {
+	sites := map[choiceSite]bool{}
+	reach, _ := s.reach()
+	for name := range reach {
+		p := s.Passages[name]
+		if _, end := s.Ending(name); end || p == nil || p == s.Init {
+			continue
+		}
+		// Links in alternate arms of the same if cannot be offered together.
+		type arm struct{ start, branch int }
+		type candidate struct {
+			site choiceSite
+			path []arm
+		}
+		var path []arm
+		var plain []candidate
+		automatic := false
+		var between strings.Builder
+		for i, pc := range s.played(p.Body) {
+			switch pc.kind {
+			case "text", "verbatim":
+				between.WriteString(pc.text)
+			case "macro":
+				op, rest := macroName(pc.text)
+				switch op {
+				case "if":
+					path = append(path, arm{i, i})
+				case "else", "elseif":
+					if len(path) > 0 {
+						path[len(path)-1].branch = i
+					}
+				case "endif":
+					if len(path) > 0 {
+						path = path[:len(path)-1]
+					}
+				case "textinput":
+					if in, ok := parseInput(rest); ok && !s.NeverAsk[in.Var] && len(path) == 0 {
+						automatic = true
+					}
+				case "choice":
+					if len(path) == 0 {
+						automatic = true
+					}
+					for j, m := range macroOrLink.FindAllStringSubmatch(rest, -1) {
+						if m[2] != "" {
+							sites[choiceSite{name, i, j}] = true
+						}
+					}
+				}
+			case "link":
+				site := choiceSite{name, i, 0}
+				if _, delay, _ := delayLink(parseLink(pc.text).Text); delay {
+					if len(path) == 0 {
+						automatic = true
+					}
+					continue
+				}
+				gap := between.String()
+				if s.Joined && (!strings.Contains(gap, "|") || strings.Trim(gap, " \t|") != "") {
+					plain = nil
+				}
+				plain = append(plain, candidate{site, slices.Clone(path)})
+				between.Reset()
+				if s.Joined && len(plain) > 1 {
+					sites[plain[len(plain)-2].site] = true
+					sites[site] = true
+				}
+			}
+		}
+		if s.Joined || automatic {
+			continue
+		}
+		for i, a := range plain {
+			for _, b := range plain[:i] {
+				if !slices.ContainsFunc(a.path, func(x arm) bool {
+					return slices.ContainsFunc(b.path, func(y arm) bool { return x.start == y.start && x.branch != y.branch })
+				}) {
+					sites[a.site], sites[b.site] = true, true
+				}
+			}
+		}
+	}
+	return sites
+}
+
+// Playthrough runs fresh games with independent streams so that one run
+// taking longer cannot change any later run's random decisions.
+func (s *Story) Playthrough(seed uint64, runs, limit int) Counts {
+	c := Counts{Runs: runs}
+	ends := map[string]bool{}
+	for _, name := range s.Endings() {
+		ends[name] = false
+	}
+	c.Listed = len(ends)
+	sim := simulation{unseen: s.choiceSites()}
+	for i := range runs {
+		sim.rng = rand.New(rand.NewPCG(seed, uint64(i)))
+		end, failed := sim.run(s, limit)
+		switch {
+		case failed:
+			c.Errors++
+		case end == "":
+			c.Stuck++
+		default:
+			if seen, listed := ends[end]; listed && !seen {
+				ends[end] = true
+				c.Reached++
+			}
+		}
+	}
+	c.NeverOffered = len(sim.unseen)
+	return c
+}
+
+func (sim *simulation) run(s *Story, limit int) (end string, failed bool) {
+	vars, visits := Vars{}, Visits{}
+	if s.Init != nil {
+		if _, err := s.renderAfter(s.Init, vars, visits, nil, "", sim); err != nil {
+			return "", true
+		}
+	}
+	name, prev := s.Start, ""
+	for range limit {
+		p := s.Passages[name]
+		if p == nil {
+			return "", true
+		}
+		visits[name]++
+		r, err := s.renderAfter(p, vars, visits, nil, prev, sim)
+		if err != nil {
+			return "", true
+		}
+		next := r.Next
+		switch {
+		case r.End:
+			return name, false
+		case r.Input != nil:
+			vars[r.Input.Var] = "Alice"
+			next = r.Input.Target
+		case len(r.Choices) > 0:
+			next = r.Choices[sim.rng.IntN(len(r.Choices))].Target
+		}
+		if !s.Continues(name, next) {
+			prev = s.Origin(name)
+		}
+		name = next
+	}
+	return "", false
+}

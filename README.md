@@ -407,3 +407,40 @@ doesn't report that part.
 
 Settings, the format in full, and how it works:
 [docs/FORMAT.md](docs/FORMAT.md) and [docs/DETAILS.md](docs/DETAILS.md).
+
+## Random playthroughs
+
+```sh
+storyengine playthrough stories/relay.twee -runs 100 -seed 1
+storyengine playthrough stories -o baseline.json
+storyengine playthrough stories -compare baseline.json
+```
+
+Give a story file, a package or a folder. A folder includes subfolders,
+languages and extra stories. Each run starts fresh, skips waits, answers
+text prompts with Alice and picks uniformly among the offered buttons.
+The seed controls these picks and the story's random expressions and
+links. Defaults are `-seed 1 -runs 100 -steps 10000` per story.
+
+The Markdown table identifies each package or loose story by SHA-256,
+with a story number within that checksum. For an unpacked Unity build
+the digest covers its data folder. No titles, paths, story text or
+individual decisions appear in the report. You can save the table with
+`storyengine playthrough stories > results.md`.
+
+- Endings count distinct ones reached out of the engine's list, as in
+  `check`. A conditional ending outside that list can still finish a run.
+- Errors count failed runs, including broken links. A story that cannot
+  load has zero runs and one error. Stuck runs reached the step limit.
+  Either condition gives exit status 1 after reporting.
+- Never offered counts potential buttons in reachable passages that no
+  run showed. A button shown counts even if never picked. Conditional
+  links make this a coverage estimate, not proof of a broken path.
+
+Folder runs save `playthrough-results.json` in that folder. Use `-o FILE`
+to choose another destination or save a single story's results. An
+existing report is compared before replacement. Use `-compare FILE` to
+select a different baseline. Comparisons require the same seed, runs and
+step limit. They show count changes for matching checksum and story
+numbers. Replacing an archive changes its checksum, so it appears as a
+removal and an addition.

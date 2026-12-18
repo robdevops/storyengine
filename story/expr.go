@@ -21,10 +21,18 @@ type Vars map[string]any
 // by name, the passage being played included.
 type Visits map[string]int
 
+func (e env) intN(n int) int {
+	if e.sim != nil {
+		return e.sim.rng.IntN(n)
+	}
+	return rand.IntN(n)
+}
+
 // env is what an expression reads: the playthrough's variables, the
 // passage's temporary ones (_name), which last until the next passage, and
 // the visits, with the passage visited() alone counts.
 type env struct {
+	sim        *simulation
 	vars, temp Vars
 	seen       Visits
 	here       string
@@ -114,7 +122,7 @@ func (n random) eval(e env) any {
 	if hi-lo > 1e9 {
 		return lo
 	}
-	return lo + float64(rand.IntN(int(hi-lo)+1))
+	return lo + float64(e.intN(int(hi-lo)+1))
 }
 
 func (n lit) eval(env) any { return n.val }
@@ -147,7 +155,7 @@ func (n visited) eval(e env) any {
 	return float64(e.seen[n.name])
 }
 
-func (n either) eval(e env) any { return n.args[rand.IntN(len(n.args))].eval(e) }
+func (n either) eval(e env) any { return n.args[e.intN(len(n.args))].eval(e) }
 
 func (n unary) eval(e env) any {
 	x := n.x.eval(e)

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"maps"
 	"math"
-	"math/rand/v2"
 	"regexp"
 	"slices"
 	"strconv"
@@ -284,9 +283,9 @@ func (l Link) Targets() []string {
 
 // chosen is l going to one of its Targets, at random; its Text too, where
 // it was the Target.
-func chosen(l Link) Link {
+func (e env) chosen(l Link) Link {
 	ts := l.Targets()
-	t := ts[rand.IntN(len(ts))]
+	t := ts[e.intN(len(ts))]
 	if l.Text == l.Target {
 		l.Text = t
 	}
@@ -549,10 +548,14 @@ func (s *Story) RenderWith(p *Passage, v Vars, seen Visits, temp Vars) (Result, 
 // RenderAfter is RenderWith with prev the passage played before p, as
 // previous() reads it: "" for none.
 func (s *Story) RenderAfter(p *Passage, v Vars, seen Visits, temp Vars, prev string) (Result, error) {
+	return s.renderAfter(p, v, seen, temp, prev, nil)
+}
+
+func (s *Story) renderAfter(p *Passage, v Vars, seen Visits, temp Vars, prev string, sim *simulation) (Result, error) {
 	if temp == nil {
 		temp = Vars{}
 	}
-	r, err := s.render(p, v, seen, temp, prev)
+	r, err := s.render(p, v, seen, temp, prev, sim)
 	if err == nil {
 		if _, ok := s.Ending(p.Name); ok { // listed in StoryEndings: its links are not followed
 			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, Voices: r.Voices, Player: r.Player, Ticks: r.Ticks}
@@ -561,12 +564,13 @@ func (s *Story) RenderAfter(p *Passage, v Vars, seen Visits, temp Vars, prev str
 	return r, err
 }
 
-func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) (res Result, err error) {
+func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, sim *simulation) (res Result, err error) {
 	var r Result
 	var line strings.Builder
 	var links []Link
-	e := env{vars: v, temp: temp, seen: seen, here: p.Name, prev: prev} // temporary variables start afresh in each passage
-	body := s.expand(p.Body, 0)                                         // with the passages it shows with <<display>>
+	var plainSites, choiceSites []choiceSite
+	e := env{sim: sim, vars: v, temp: temp, seen: seen, here: p.Name, prev: prev} // temporary variables start afresh in each passage
+	body := s.expand(p.Body, 0)                                                   // with the passages it shows with <<display>>
 	paired := pairedTags(body)
 	tagged := s.speakerTags()
 	stack := []frame{{outer: true, on: true}}
@@ -732,7 +736,10 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) 
 				if t := strings.Join(between, ""); g > 0 && strings.Contains(t, "|") && strings.Trim(t, " \t|") == "" {
 					g = groups[g-1] // joined to the link before
 				}
-				links = append(links, shown(chosen(parseLink(pc.text))))
+				if sim != nil {
+					plainSites = append(plainSites, choiceSite{p.Name, i, 0})
+				}
+				links = append(links, shown(e.chosen(parseLink(pc.text))))
 				groups = append(groups, g)
 				between = between[:0]
 			}
@@ -804,9 +811,12 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) 
 				if !active() {
 					continue
 				}
-				for _, m := range macroOrLink.FindAllStringSubmatch(rest, -1) {
+				for j, m := range macroOrLink.FindAllStringSubmatch(rest, -1) {
 					if m[2] != "" {
-						l := shown(chosen(parseLink(m[2])))
+						if sim != nil {
+							choiceSites = append(choiceSites, choiceSite{p.Name, i, j})
+						}
+						l := shown(e.chosen(parseLink(m[2])))
 						l.Choice = true
 						links = append(links, l)
 						groups = append(groups, len(groups))
@@ -903,9 +913,11 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) 
 		}
 		if plain = links[:1]; n > 1 {
 			choices = links[:n]
+			choiceSites = plainSites
 		}
 	}
 	if len(choices) > 0 {
+		sim.offered(choiceSites, len(choices))
 		r.Choices = choices
 		return r, nil
 	}
@@ -928,6 +940,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string) 
 	case 1:
 		r.Next = plain[0].Target
 	default:
+		sim.offered(plainSites, len(plain))
 		r.Choices = plain
 	}
 	return r, nil
