@@ -56,3 +56,11 @@ or re-encoded.
   invented content only.
 - The owner supplies the game's files at run time; they stay outside
   the repo, with any add-ons and fix files made for them.
+
+## Invalidate the story cache when cached results change
+
+Bump `cacheVersion` in `cache.go` in the same commit as any change to
+the snapshot format or any parser, converter, or validation change that
+could affect cached results. This forces a rebuild on the next load,
+even for unchanged archives. Changing a ZIP alone automatically
+invalidates that archive's cache entry.
