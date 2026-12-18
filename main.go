@@ -8,8 +8,8 @@
 // JSON-RPC) that speaks signalbot's addon extension: signalbot starts it
 // as a child process, calls its tools for /story, /pick and button
 // presses, and reads its outbox for its posts. Stdout carries nothing but
-// the protocol. It keeps its state and its own log in STORY_STATE_DIR; the
-// log never holds a story's text, a passage's name or a chat's messages.
+// the protocol. It keeps its state in STORY_STATE_DIR and sends logs to
+// signalbot; the log never holds a story's text, a passage's name or a chat's messages.
 //
 // "storyengine check [-v] FILE…" checks story files and folder stories
 // and exits, for authors; -v lists each passage no path reaches, not
@@ -29,20 +29,16 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"io"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"runtime/debug"
 	"syscall"
 	"time"
 )
-
-// maxLog is the size past which the log is moved aside at start, keeping
-// one old log.
-const maxLog = 4 << 20
 
 // helpText is "storyengine help": the subcommands, and how the engine
 // itself is run.
@@ -97,24 +93,17 @@ func run() int {
 		err = checkDir(cfg.StateDir)
 	}
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "storyengine: %v\n", err)
+		protocolLog(stdout, "error", fmt.Sprintf("can't start: %v", err))
 		return 1
 	}
 	debug.SetMemoryLimit(cfg.MemLimit)
-	logger, closeLog, err := openLog(cfg.StateDir)
+	s, st, err := openServer(cfg, realClock{}, nil)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "storyengine: %v\n", err)
+		protocolLog(stdout, "error", fmt.Sprintf("can't start: %v", err))
 		return 1
 	}
-	defer closeLog()
-	if remote, err = newRemote(cfg.Translations, logger.Printf); err != nil {
-		logger.Printf("%v", err)
-	}
-	s, st, err := openServer(cfg, realClock{}, logger)
-	if err != nil {
-		logger.Printf("can't start: %v", err)
-		fmt.Fprintf(os.Stderr, "storyengine: %v\n", err)
-		return 1
+	if remote, err = newRemote(cfg.Translations, s.log.Printf); err != nil {
+		s.log.Log("warning", "invalid STORY_TRANSLATIONS: use an https address without credentials or query")
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
@@ -125,25 +114,21 @@ func run() int {
 		s.save()
 	}
 	if err != nil && !errors.Is(err, context.Canceled) {
-		logger.Printf("stopped: %v", err)
+		protocolLog(stdout, "error", fmt.Sprintf("stopped: %v", err))
 		return 1
 	}
-	logger.Printf("stopped")
+	protocolLog(stdout, "info", "stopped")
 	return 0
 }
 
-// openLog opens the engine's own log, storyengine.log in dir, moving a
-// large one aside to storyengine.log.1 first.
-func openLog(dir string) (*log.Logger, func(), error) {
-	path := filepath.Join(dir, "storyengine.log")
-	if st, err := os.Stat(path); err == nil && st.Size() > maxLog {
-		os.Rename(path, path+".1")
-	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
-	if err != nil {
-		return nil, nil, fmt.Errorf("can't open its log in STORY_STATE_DIR: %v", err)
-	}
-	return log.New(f, "", log.LstdFlags), func() { f.Close() }, nil
+// protocolLog sends a protocol log even if configuration or state failed
+// before the addon server could start. Signalbot reads notifications from
+// the moment it launches the process.
+func protocolLog(out io.Writer, level, text string) {
+	json.NewEncoder(out).Encode(map[string]any{
+		"jsonrpc": "2.0", "method": "notifications/message",
+		"params": map[string]string{"level": level, "data": text},
+	})
 }
 
 // clock is the time and timers, real or a test's.
