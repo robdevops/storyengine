@@ -286,7 +286,7 @@ func (s *server) loadStories() {
 	}
 	top := maps.Clone(files) // the ids of story files here, read or not
 	s.formerly, s.named = map[string][]string{}, map[[2]string]bool{}
-	load := func(label, in string, vs []variant, notes []string) { // in: the folder or package file a file's name is shown in
+	load := func(label, in string, vs []variant, notes []string, began time.Time) { // in: the folder or package file a file's name is shown in
 		for _, n := range notes { // files copied out of a package: said in full, with what takes their place
 			if strings.Contains(n, ": "+looseWaypoints) || strings.Contains(n, ": "+unpackedApp) {
 				s.log.Print(n)
@@ -297,7 +297,7 @@ func (s *server) loadStories() {
 		}
 		var ids []string
 		var sts []*story.Story
-		reads := s.packageReads(vs)
+		reads, hit := s.packageReads(vs)
 		for i, v := range vs {
 			file := in + "/" + filepath.Base(v.file())
 			if !s.loadOne(files, file, v.id, func() read { return reads[i] }) {
@@ -311,14 +311,14 @@ func (s *server) loadStories() {
 			}
 		}
 		shareTitle(ids, sts)
+		s.readIn(in, len(vs), began, hit)
 	}
 	apps := map[string]string{} // the game folder whose package each app is
 	for _, e := range entries {
 		if e.IsDir() {
 			began := time.Now()
 			vs, notes := scanFolder(filepath.Join(s.cfg.StoryDir, e.Name()))
-			load(fmt.Sprintf("story folder %q", e.Name()), e.Name(), vs, notes)
-			s.readIn(e.Name(), len(vs), began)
+			load(fmt.Sprintf("story folder %q", e.Name()), e.Name(), vs, notes, began)
 			if len(vs) > 0 && vs[0].app != nil && vs[0].app.id != "" {
 				apps[vs[0].app.id] = e.Name()
 			}
@@ -335,8 +335,7 @@ func (s *server) loadStories() {
 		}
 		began := time.Now()
 		vs, notes := scanPackage(d.path, d.id, d.addOn)
-		load(fmt.Sprintf("story package %q", name), name, vs, notes)
-		s.readIn(name, len(vs), began)
+		load(fmt.Sprintf("story package %q", name), name, vs, notes, began)
 	}
 	for _, id := range slices.Sorted(maps.Keys(s.stories)) { // StorySettings' "formerly:"
 		for _, old := range s.stories[id].Formerly {
@@ -1713,8 +1712,11 @@ func holdsGame(dir string) bool {
 
 // readIn tells the bot's log how long a folder or package took to read,
 // with how many stories it has; in its own log too.
-func (s *server) readIn(name string, n int, began time.Time) {
+func (s *server) readIn(name string, n int, began time.Time, hit bool) {
 	line := fmt.Sprintf("%s: %d stories read in %s", name, n, time.Since(began).Round(100*time.Millisecond))
+	if hit {
+		line += " (cache hit)"
+	}
 	s.log.Print(line)
 	s.srv.Log("info", line)
 }

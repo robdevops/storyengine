@@ -208,7 +208,8 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
    packages. Keep the original files in place. The engine still scans the
    archives and reconnects resources such as pictures and maps. Changes to
    an archive, its add-ons or translation fixes invalidate that package.
-   A changed StoryEngine binary invalidates all packages. Loose story files
+   Routine StoryEngine updates keep the cache. A change to
+   `cacheVersion` in `cache.go` invalidates all packages. Loose story files
    and the `check` command always read the sources.
 
    The private `story-cache/` directory under `STORY_STATE_DIR` contains

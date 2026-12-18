@@ -22,7 +22,12 @@ func TestPackageCache(t *testing.T) {
 		before := len(r.logs.String())
 		r.restart(nil)
 		logs := r.logs.String()[before:]
-		if strings.Contains(logs, "game.slim.zip: cache hit") != hit {
+		if strings.Count(logs, "game.slim.zip:") != 1 {
+			t.Fatalf("expected one package log: %s", logs)
+		}
+		_, timing, ok := strings.Cut(logs, "game.slim.zip: 1 stories read in ")
+		line, _, _ := strings.Cut(timing, "\n")
+		if !ok || strings.HasSuffix(line, " (cache hit)") != hit {
 			t.Fatalf("want cache hit %v: %s", hit, logs)
 		}
 		st := r.s.stories["alice_en"]

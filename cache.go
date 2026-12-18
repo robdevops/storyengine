@@ -7,19 +7,13 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sync"
 
 	"github.com/robdevops/storyengine/story"
 )
 
-// A changed converter must never reuse a previous build's stories.
-var cacheBuild = sync.OnceValue(func() string {
-	path, err := os.Executable()
-	if err != nil {
-		return ""
-	}
-	return fileDigest(path)
-})
+// Bump cacheVersion when the snapshot format, conversion, parsing or
+// validation changes in a way that affects cached results.
+const cacheVersion = 1
 
 func fileDigest(path string) string {
 	f, err := os.Open(path)
@@ -42,11 +36,11 @@ func fileDigest(path string) string {
 // discovery still run. All languages share one key because they can inherit
 // data from another language in the same archive.
 func packageKey(vs []variant) string {
-	if len(vs) == 0 || vs[0].archive == "" || cacheBuild() == "" {
+	if len(vs) == 0 || vs[0].archive == "" {
 		return ""
 	}
 	h := sha256.New()
-	fmt.Fprintln(h, cacheBuild())
+	fmt.Fprintf(h, "story-cache-v%d\n", cacheVersion)
 	add := func(path string) bool {
 		digest := fileDigest(path)
 		fmt.Fprintf(h, "%q %s\n", path, digest)
@@ -166,22 +160,19 @@ func saveReads(path, key string, reads []read) error {
 	return os.Rename(f.Name(), path)
 }
 
-func (s *server) packageReads(vs []variant) []read {
+func (s *server) packageReads(vs []variant) ([]read, bool) {
 	key := packageKey(vs)
 	if key == "" {
-		return readVariants(vs)
+		return readVariants(vs), false
 	}
 	name := vs[0].archive
 	path := filepath.Join(s.cfg.StateDir, "story-cache", sha256Hex([]byte(name))+".cache")
 	if reads := cachedReads(path, key, vs); reads != nil {
-		line := fmt.Sprintf("%s: cache hit (%d stories)", filepath.Base(name), len(reads))
-		s.log.Print(line)
-		s.srv.Log("info", line)
-		return reads
+		return reads, true
 	}
 	reads := readVariants(vs)
 	if err := saveReads(path, key, reads); err != nil {
 		s.log.Printf("story cache: %v", err)
 	}
-	return reads
+	return reads, false
 }
