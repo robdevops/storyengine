@@ -95,14 +95,23 @@ func hasPassage(r io.Reader) bool {
 	return sc.Err() != nil
 }
 
+// reportStoryError passes an otherwise skipped filesystem error to the
+// caller, when the caller wants to log it.
+func reportStoryError(err error, report []func(error)) {
+	for _, f := range report {
+		f(err)
+	}
+}
+
 // scanFolder is the variants of the folder story in dir, by id, and
 // notes on the files in it that it leaves out. A folder with a game in
 // it is read from the game: the first of its game packages that has a
 // story, else its Unity build; story files beside the game are left out.
 // A folder with no game is read from its own story files.
-func scanFolder(dir string) ([]variant, []string) {
+func scanFolder(dir string, report ...func(error)) ([]variant, []string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
+		reportStoryError(err, report)
 		return nil, nil
 	}
 	name := filepath.Base(dir)
@@ -137,13 +146,13 @@ func scanFolder(dir string) ([]variant, []string) {
 			notes = append(notes, fmt.Sprintf("%s: ignored, as the folder's package is %s", p, filepath.Base(used)))
 			continue
 		}
-		vs, more := scanPackage(p, name, addOn)
+		vs, more := scanPackage(p, name, addOn, report...)
 		if notes = append(notes, more...); len(vs) > 0 {
 			out, used = vs, p
 		}
 	}
 	if used == "" { // a Unity build, unpacked here (unity.go)
-		if data := unityDir(dir); data != "" {
+		if data := unityDir(dir, report...); data != "" {
 			out, used = []variant{unityVariant(data, name, addOn)}, data
 		}
 	}

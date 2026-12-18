@@ -108,9 +108,10 @@ type dropped struct {
 // (by name, in any case) has, is left out, as is one with no id left.
 // Its add-ons are ID_XX.add.twee, else FILE_XX.add.twee, unless that is
 // a story file's or another package's by id.
-func droppedIn(dir string, apps map[string]string) ([]dropped, []string) {
+func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dropped, []string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
+		reportStoryError(err, report)
 		return nil, nil
 	}
 	if apps == nil {
