@@ -164,7 +164,7 @@ func TestRemoteVersions(t *testing.T) {
 		pkg := remotePkg(t, t.TempDir(), remoteApp, c.version)
 		site := remoteSite(t, files, c.entries...)
 		site.use(t, nil)
-		out, _ := checkOut("-v", pkg)
+		out, _ := checkOut("-vv", pkg)
 		if !strings.Contains(out, "fixes cn: 1 applied, 0 skipped") {
 			t.Errorf("%s: not applied:\n%s", c.version, out)
 		}
@@ -187,7 +187,7 @@ func TestRemoteNoMatch(t *testing.T) {
 	pkg := remotePkg(t, t.TempDir(), remoteApp, "1.0")
 	site := remoteSite(t, files, other, tr)
 	site.use(t, nil)
-	out, code := checkOut("-v", pkg)
+	out, code := checkOut("-vv", pkg)
 	if code != 0 || strings.Contains(out, "fixes cn") || !strings.Contains(out, "the index has no corrections for app "+remoteApp) ||
 		!strings.Contains(out, "a/translation.fr.json is a translation into a language the game lacks, which isn't read yet: skipped") {
 		t.Errorf("%d\n%s", code, out)
@@ -209,7 +209,7 @@ func TestRemoteHashMismatch(t *testing.T) {
 	pkg := remotePkg(t, t.TempDir(), remoteApp, "1.0")
 	site := remoteSite(t, files, bad)
 	site.use(t, nil)
-	out, _ := checkOut("-v", pkg)
+	out, _ := checkOut("-vv", pkg)
 	if strings.Contains(out, "fixes cn") || !strings.Contains(out, "its SHA-256 isn't the index's): none is used") {
 		t.Errorf("used:\n%s", out)
 	}
@@ -218,7 +218,7 @@ func TestRemoteHashMismatch(t *testing.T) {
 	}
 	writeFiles(t, filepath.Dir(pkg), map[string]string{"game.apk.fix.cn.fetched.json": remoteFix("Hallo von vorher.")})
 	site.use(t, nil)
-	out, _ = checkOut("-v", pkg)
+	out, _ = checkOut("-vv", pkg)
 	if !strings.Contains(out, "fixes cn: 1 applied") || !strings.Contains(out, "game.apk.fix.cn.fetched.json, downloaded before, is used") {
 		t.Errorf("the one before not used:\n%s", out)
 	}
@@ -232,7 +232,7 @@ func TestRemoteHandFileWins(t *testing.T) {
 	writeFiles(t, filepath.Dir(pkg), map[string]string{"game.apk.fix.cn.json": remoteFix("Hallo von hier.")})
 	site := remoteSite(t, files, cnEntry("a/one.json", pkgFor("1.0", 1, true)))
 	site.use(t, nil)
-	out, _ := checkOut("-v", pkg)
+	out, _ := checkOut("-vv", pkg)
 	if !strings.Contains(out, "fixes cn: 1 applied") || !strings.Contains(out, "none for cn, as game.apk.fix.cn.json, beside the package, is used") {
 		t.Errorf("%s", out)
 	}
@@ -255,17 +255,17 @@ func TestRemoteOffline(t *testing.T) {
 	pkg := remotePkg(t, t.TempDir(), remoteApp, "1.0")
 	site := remoteSite(t, files, cnEntry("a/one.json", pkgFor("1.0", 1, true)))
 	site.use(t, nil)
-	if out, _ := checkOut("-v", pkg); !strings.Contains(out, "fixes cn: 1 applied") {
+	if out, _ := checkOut("-vv", pkg); !strings.Contains(out, "fixes cn: 1 applied") {
 		t.Fatalf("not fetched:\n%s", out)
 	}
 	site.srv.Close()
 	site.use(t, nil)
-	if out, _ := checkOut("-v", pkg); !strings.Contains(out, "fixes cn: 1 applied") || !strings.Contains(out, "downloaded before as game.apk.fix.cn.fetched.json, is used") {
+	if out, _ := checkOut("-vv", pkg); !strings.Contains(out, "fixes cn: 1 applied") || !strings.Contains(out, "downloaded before as game.apk.fix.cn.fetched.json, is used") {
 		t.Errorf("offline:\n%s", out)
 	}
 	os.Remove(filepath.Join(filepath.Dir(pkg), remoteIndexCache))
 	site.use(t, nil)
-	if out, _ := checkOut("-v", pkg); !strings.Contains(out, "fixes cn: 1 applied") || !strings.Contains(out, "no index can be fetched") {
+	if out, _ := checkOut("-vv", pkg); !strings.Contains(out, "fixes cn: 1 applied") || !strings.Contains(out, "no index can be fetched") {
 		t.Errorf("offline, no index:\n%s", out)
 	}
 }
@@ -283,8 +283,8 @@ func TestRemoteIndexAge(t *testing.T) {
 		want  int
 	}{{0, 1}, {time.Hour, 1}, {23 * time.Hour, 1}, {25 * time.Hour, 2}, {26 * time.Hour, 2}} {
 		site.use(t, func() time.Time { return start.Add(c.after) })
-		checkOut("-v", pkg)
-		checkOut("-v", pkg)
+		checkOut("-vv", pkg)
+		checkOut("-vv", pkg)
 		if n := site.count("index.json"); n != c.want {
 			t.Errorf("after %v: the index fetched %d times, want %d", c.after, n, c.want)
 		}
@@ -329,14 +329,14 @@ func TestRemoteUntrusted(t *testing.T) {
 	pkg := remotePkg(t, t.TempDir(), remoteApp, "1.0")
 	site := newFixSite(t, map[string]string{"index.json": `{"format": 1, "files": [` + strings.Repeat(" ", maxRemoteIndex) + `]}`})
 	site.use(t, nil)
-	if out, _ := checkOut("-v", pkg); !strings.Contains(out, fmt.Sprintf("no index can be fetched (it is over %d KiB)", maxRemoteIndex>>10)) {
+	if out, _ := checkOut("-vv", pkg); !strings.Contains(out, fmt.Sprintf("no index can be fetched (it is over %d KiB)", maxRemoteIndex>>10)) {
 		t.Errorf("a large index:\n%s", out)
 	}
 	big := strings.Repeat(" ", maxFixFile+1)
 	files = map[string]string{"a/big.json": big}
 	site = remoteSite(t, files, cnEntry("a/big.json", pkgFor("1.0", 1, true)))
 	site.use(t, nil)
-	if out, _ := checkOut("-v", pkg); !strings.Contains(out, fmt.Sprintf("a/big.json can't be had (it is over %d KiB)", maxFixFile>>10)) {
+	if out, _ := checkOut("-vv", pkg); !strings.Contains(out, fmt.Sprintf("a/big.json can't be had (it is over %d KiB)", maxFixFile>>10)) {
 		t.Errorf("a large file:\n%s", out)
 	}
 	if _, err := os.Stat(pkg + ".fix.cn.fetched.json"); err == nil {
@@ -360,7 +360,7 @@ func TestRemoteSetting(t *testing.T) {
 	pkg := remotePkg(t, t.TempDir(), remoteApp, "1.0")
 	writeFiles(t, filepath.Dir(pkg), map[string]string{"game.apk.fix.cn.fetched.json": remoteFix("Hallo.")})
 	remote = nil
-	out, _ := checkOut("-v", pkg)
+	out, _ := checkOut("-vv", pkg)
 	if strings.Contains(out, "fixes") || strings.Contains(out, "downloads") || site.count("") != 0 {
 		t.Errorf("%d requests:\n%s", site.count(""), out)
 	}
@@ -382,8 +382,8 @@ func TestRemoteFixChecked(t *testing.T) {
 	r := site.use(t, nil)
 	var logged []string
 	r.logf = func(format string, args ...any) { logged = append(logged, fmt.Sprintf(format, args...)) }
-	out, _ := checkOut("-v", pkg)
-	checkOut("-v", pkg)
+	out, _ := checkOut("-vv", pkg)
+	checkOut("-vv", pkg)
 	if !strings.Contains(out, "fixes cn: 0 applied, 1 skipped (0 changed source, 0 unknown id, 1 code mismatch, 0 other)") {
 		t.Errorf("%s", out)
 	}
@@ -425,7 +425,7 @@ func TestRemoteRedirects(t *testing.T) {
 		return true
 	}
 	site.use(t, nil)
-	if out, _ := checkOut("-v", pkg); !strings.Contains(out, "no index can be fetched (it can't be fetched: redirected to an address that isn't https)") {
+	if out, _ := checkOut("-vv", pkg); !strings.Contains(out, "no index can be fetched (it can't be fetched: redirected to an address that isn't https)") {
 		t.Errorf("to http:\n%s", out)
 	}
 	if n := site.count(""); n != 1 {
@@ -438,7 +438,7 @@ func TestRemoteRedirects(t *testing.T) {
 		return true
 	}
 	site.use(t, nil)
-	if out, _ := checkOut("-v", pkg); !strings.Contains(out, "no index can be fetched (it can't be fetched: redirected too many times)") {
+	if out, _ := checkOut("-vv", pkg); !strings.Contains(out, "no index can be fetched (it can't be fetched: redirected too many times)") {
 		t.Errorf("a loop:\n%s", out)
 	}
 	if n := site.count(""); n != maxRedirects+1 {
@@ -464,7 +464,7 @@ func TestRemoteTimes(t *testing.T) {
 	r := site.use(t, nil)
 	r.deadline = time.Now().Add(200 * time.Millisecond)
 	start := time.Now()
-	out, _ := checkOut("-v", pkg)
+	out, _ := checkOut("-vv", pkg)
 	if !strings.Contains(out, "no index can be fetched (it can't be fetched: context deadline exceeded)") {
 		t.Errorf("slow:\n%s", out)
 	}
@@ -482,7 +482,7 @@ func TestRemoteTimes(t *testing.T) {
 		return false
 	}
 	site.use(t, func() time.Time { return clock })
-	out, _ = checkOut("-v", pkg)
+	out, _ = checkOut("-vv", pkg)
 	if !strings.Contains(out, "a/one.json can't be had (the time for downloads this run is up): none is used") {
 		t.Errorf("out of time:\n%s", out)
 	}
@@ -493,14 +493,14 @@ func TestRemoteTimes(t *testing.T) {
 	// Next run, with time: the file is fetched; and the run after, out
 	// of time again, the kept one is used.
 	site.use(t, func() time.Time { return clock })
-	if out, _ = checkOut("-v", pkg); !strings.Contains(out, "fixes cn: 1 applied") {
+	if out, _ = checkOut("-vv", pkg); !strings.Contains(out, "fixes cn: 1 applied") {
 		t.Errorf("next run:\n%s", out)
 	}
 	files["a/one.json"] = remoteFix("Hallo, neu.")
 	files["index.json"] = indexOf(files, cnEntry("a/one.json", pkgFor("1.0", 1, true)))
 	clock = clock.Add(remoteIndexAge + time.Hour)
 	site.use(t, func() time.Time { return clock })
-	if out, _ = checkOut("-v", pkg); !strings.Contains(out, "the time for downloads this run is up): game.apk.fix.cn.fetched.json, downloaded before, is used") ||
+	if out, _ = checkOut("-vv", pkg); !strings.Contains(out, "the time for downloads this run is up): game.apk.fix.cn.fetched.json, downloaded before, is used") ||
 		!strings.Contains(out, "fixes cn: 1 applied") {
 		t.Errorf("out of time, kept:\n%s", out)
 	}
@@ -514,7 +514,7 @@ func TestRemoteCantKeep(t *testing.T) {
 		t.Helper()
 		site := remoteSite(t, files, cnEntry("a/one.json", pkgFor("1.0", 1, true)))
 		site.use(t, nil)
-		out, _ := checkOut("-v", pkg)
+		out, _ := checkOut("-vv", pkg)
 		if !strings.Contains(out, "the index can't be kept beside the package (") || !strings.Contains(out, "it is fetched again next run") ||
 			!strings.Contains(out, "a/one.json can't be had (it can't be kept beside the package (") || strings.Contains(out, "fixes cn") {
 			t.Errorf("%s", out)

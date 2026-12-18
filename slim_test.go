@@ -81,8 +81,8 @@ var junk = []string{"res/raw/tune.ogg", "assets/music/theme.mp3", "lib/arm64-v8a
 // full and its slim copy at slim, each by its own path.
 func sameCheck(t *testing.T, full, slim string) {
 	t.Helper()
-	a, ca := checkOut("-v", full)
-	b, cb := checkOut("-v", slim)
+	a, ca := checkOut("-vv", full)
+	b, cb := checkOut("-vv", slim)
 	if ca != cb || strings.ReplaceAll(a, full, "PKG") != strings.ReplaceAll(b, slim, "PKG") {
 		t.Errorf("check differs: %d %d\n%s\n---\n%s", ca, cb, a, b)
 	}
@@ -307,8 +307,8 @@ func TestSlimFixFile(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(other, "copy.apk.fix.cn.json")); err != nil {
 		t.Fatal(err)
 	}
-	full, _ := checkOut("-v", dir)
-	slim, _ := checkOut("-v", other)
+	full, _ := checkOut("-vv", dir)
+	slim, _ := checkOut("-vv", other)
 	line := ": fixes cn: 1 applied, 0 skipped"
 	if !strings.Contains(full, line) || !strings.Contains(slim, line) {
 		t.Errorf("fixes:\n%s\n---\n%s", full, slim)

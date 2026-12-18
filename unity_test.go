@@ -358,12 +358,12 @@ func TestUnityCheck(t *testing.T) {
 	zipped := filepath.Join(root, "zipped", "game.zip")
 	for _, c := range []struct{ arg, label string }{{dir, data}, {zipped, zipped + "!Garden/" + gardenData}} {
 		var out bytes.Buffer
-		code := checkFiles([]string{c.arg}, &out)
+		code := checkFiles([]string{"-v", c.arg}, &out)
 		if want := c.label + ": ok, "; code != 0 || !strings.Contains(out.String(), want) || strings.Contains(out.String(), "picture") {
 			t.Errorf("%s: %d, no %q in, or pictures left out\n%s", c.arg, code, want, out.String())
 		}
 		out.Reset()
-		checkFiles([]string{"-v", c.arg}, &out)
+		checkFiles([]string{"-vv", c.arg}, &out)
 		if !strings.Contains(out.String(), "derived from its commands' code: ") {
 			t.Errorf("%s -v:\n%s", c.arg, out.String())
 		}
@@ -371,14 +371,14 @@ func TestUnityCheck(t *testing.T) {
 	// A fix file has nothing to correct in a build, and check says so.
 	writeTree(t, root, map[string][]byte{"zipped/game.zip.fix.en.json": []byte(`{"lang": "en", "fixes": []}`)})
 	var fixOut bytes.Buffer
-	checkFiles([]string{zipped}, &fixOut)
+	checkFiles([]string{"-v", zipped}, &fixOut)
 	if !strings.Contains(fixOut.String(), "game.zip.fix.en.json: fix file not supported for this package type, ignored") {
 		t.Errorf("fix file beside a build:\n%s", fixOut.String())
 	}
 	writeTree(t, root, map[string][]byte{"other/game.zip": zipTree(t, "Game", map[string][]byte{"readme.md": []byte("Alice")}, false)})
 	var out bytes.Buffer
 	other := filepath.Join(root, "other", "game.zip")
-	if code := checkFiles([]string{other}, &out); code != 1 || !strings.Contains(out.String(), "no assets/ in it") {
+	if code := checkFiles([]string{"-v", other}, &out); code != 1 || !strings.Contains(out.String(), "no assets/ in it") {
 		t.Errorf("not a build: %d\n%s", code, out.String())
 	}
 }

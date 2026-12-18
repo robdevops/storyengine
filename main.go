@@ -44,7 +44,30 @@ import (
 // one old log.
 const maxLog = 4 << 20
 
+// helpText is "storyengine help": the subcommands, and how the engine
+// itself is run.
+const helpText = `storyengine: plays chat stories, as an addon of signalbot.
+
+  storyengine                 run as signalbot's addon (signalbot starts it)
+  storyengine check FILE…     what in each story, folder or package can't be played;
+                              -v (--verbose) shows every note, -vv more detail
+  storyengine slim PACKAGE [-o OUT]
+                              a copy of a game package with only what stories need
+  storyengine fixstamp [-check] PACKAGE FIXFILE
+                              fill in a fix file's English and source stamps
+  storyengine help            this help (also -h, --help)
+
+The README says how to set it up, and docs/DETAILS.md how it plays.
+`
+
 func main() {
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "help", "-h", "--help", "-help":
+			fmt.Print(helpText)
+			os.Exit(0)
+		}
+	}
 	if len(os.Args) > 1 && os.Args[1] == "check" {
 		r, err := newRemote(os.Getenv("STORY_TRANSLATIONS"), nil)
 		if err != nil {

@@ -163,14 +163,14 @@ func TestFolderStory(t *testing.T) {
 func TestFolderCheck(t *testing.T) {
 	g := writeGarden(t, t.TempDir())
 	var out bytes.Buffer
-	if code := checkFiles([]string{g}, &out); code != 0 ||
+	if code := checkFiles([]string{"-v", g}, &out); code != 0 ||
 		!strings.Contains(out.String(), "waypoints_DE.json: ok, 5 passages, 1 endings") ||
 		!strings.Contains(out.String(), "waypoints_en.json: ok, 8 passages, 1 endings") ||
 		!strings.Contains(out.String(), "waypoints_en.json: left out: 1 music_start entries") {
 		t.Errorf("folder: %d\n%s", code, out.String())
 	}
 	out.Reset()
-	if code := checkFiles([]string{filepath.Join(g, "garden_en.add.twee")}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 1 || !strings.Contains(out.String(), "waypoints_en.json: ok") {
+	if code := checkFiles([]string{"-v", filepath.Join(g, "garden_en.add.twee")}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 1 || !strings.Contains(out.String(), "waypoints_en.json: ok") {
 		t.Errorf("the add-on: %d\n%s", code, out.String())
 	}
 	g = writeGarden(t, t.TempDir(), map[string]string{
@@ -178,17 +178,17 @@ func TestFolderCheck(t *testing.T) {
 		"categories_fr.json": `[]`,
 	})
 	out.Reset()
-	if code := checkFiles([]string{g}, &out); code != 1 || !strings.Contains(out.String(), "isn't a passage") ||
+	if code := checkFiles([]string{"-v", g}, &out); code != 0 || !strings.Contains(out.String(), "isn't a passage") ||
 		!strings.Contains(out.String(), "waypoints_fr.json: skipped: 1 array assignments, as arrays aren't supported") {
 		t.Errorf("a bad language: %d\n%s", code, out.String())
 	}
 	g = writeGarden(t, t.TempDir(), map[string]string{"waypoints_fr.json": `{"Start": []}`})
 	out.Reset()
-	if code := checkFiles([]string{g}, &out); code != 1 || !strings.Contains(out.String(), "waypoints_fr.json: no categories file") {
+	if code := checkFiles([]string{"-v", g}, &out); code != 1 || !strings.Contains(out.String(), "waypoints_fr.json: no categories file") {
 		t.Errorf("no categories: %d\n%s", code, out.String())
 	}
 	out.Reset()
-	if code := checkFiles([]string{t.TempDir()}, &out); code != 1 || !strings.Contains(out.String(), "no game package, Unity build or Twee story file in it") {
+	if code := checkFiles([]string{"-v", t.TempDir()}, &out); code != 1 || !strings.Contains(out.String(), "no game package, Unity build or Twee story file in it") {
 		t.Errorf("an empty folder: %d\n%s", code, out.String())
 	}
 }
@@ -219,7 +219,7 @@ func TestFolderStrings(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	code := checkFiles([]string{g}, &out)
+	code := checkFiles([]string{"-v", g}, &out)
 	for _, want := range []string{
 		"waypoints_DE.json: strings: made StoryBusy\n",
 		"waypoints_DE.json: strings: made StoryBusyLong\n",
@@ -230,7 +230,7 @@ func TestFolderStrings(t *testing.T) {
 			t.Errorf("check: no %q in\n%s", want, out.String())
 		}
 	}
-	if code != 1 {
+	if code != 0 { // notes alone don't fail it
 		t.Errorf("check: %d", code)
 	}
 	t.Chdir(g) // checking the folder as "." still names its story after the folder
@@ -270,7 +270,7 @@ func TestLooseCopies(t *testing.T) {
 	var out bytes.Buffer
 	for _, dir := range []string{loose, unpacked} {
 		out.Reset()
-		if code := checkFiles([]string{dir}, &out); code != 1 || !strings.Contains(out.String(), "is no longer read") ||
+		if code := checkFiles([]string{"-v", dir}, &out); code != 1 || !strings.Contains(out.String(), "is no longer read") ||
 			!strings.Contains(out.String(), "storyengine slim PACKAGE -o "+dir+string(filepath.Separator)) ||
 			!strings.Contains(out.String(), dir+": no game package, Unity build or Twee story file in it") {
 			t.Errorf("check %s: %d\n%s", dir, code, out.String())
@@ -278,7 +278,7 @@ func TestLooseCopies(t *testing.T) {
 	}
 	for _, f := range []string{"waypoints_en.json", "strings_en.json"} {
 		out.Reset()
-		if code := checkFiles([]string{filepath.Join(loose, f)}, &out); code != 1 || out.String() != loose+": "+looseWaypoints+": put the game's package in the folder in their place, or a slim copy of it (storyengine slim PACKAGE -o "+loose+string(filepath.Separator)+")\n" {
+		if code := checkFiles([]string{"-v", filepath.Join(loose, f)}, &out); code != 1 || out.String() != loose+": "+looseWaypoints+": put the game's package in the folder in their place, or a slim copy of it (storyengine slim PACKAGE -o "+loose+string(filepath.Separator)+")\n" {
 			t.Errorf("check %s: %d\n%s", f, code, out.String())
 		}
 	}

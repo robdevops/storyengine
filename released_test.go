@@ -71,15 +71,15 @@ func TestListByRelease(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	if code := checkFiles([]string{filepath.Join(stories, "mid.twee")}, &out); code != 1 || !strings.Contains(out.String(), `released: "next spring" isn't a date`) {
+	if code := checkFiles([]string{"-v", filepath.Join(stories, "mid.twee")}, &out); code != 0 || !strings.Contains(out.String(), `released: "next spring" isn't a date`) {
 		t.Errorf("check mid: %d %s", code, out.String())
 	}
 	out.Reset()
-	if checkFiles([]string{filepath.Join(stories, "zoo")}, &out); !strings.Contains(out.String(), "zoo: its languages' release dates differ (2020-01-02, 2021-03-04): it is listed by the earliest") {
+	if checkFiles([]string{"-v", filepath.Join(stories, "zoo")}, &out); !strings.Contains(out.String(), "zoo: its languages' release dates differ (2020-01-02, 2021-03-04): it is listed by the earliest") {
 		t.Errorf("check zoo: %s", out.String())
 	}
 	out.Reset()
-	if checkFiles([]string{filepath.Join(stories, "porch")}, &out); strings.Contains(out.String(), "release dates differ") {
+	if checkFiles([]string{"-v", filepath.Join(stories, "porch")}, &out); strings.Contains(out.String(), "release dates differ") {
 		t.Errorf("check porch: %s", out.String())
 	}
 }

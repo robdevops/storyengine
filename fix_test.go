@@ -126,7 +126,7 @@ func cnFiles(t *testing.T, dir string) (map[string]string, string) {
 // or gives no text, is skipped and counted, and check says so.
 func TestFixApplied(t *testing.T) {
 	dir, pkg := fixGame(t, t.TempDir())
-	before, code := checkOut("-v", dir)
+	before, code := checkOut("-vv", dir)
 	if code != 0 || strings.Contains(before, "fixes") {
 		t.Fatalf("no fix file: %d\n%s", code, before)
 	}
@@ -170,7 +170,7 @@ func TestFixApplied(t *testing.T) {
 		t.Errorf("the choice's button isn't fixed:\n%s", body)
 	}
 	line := ": fixes cn: 5 applied, 5 skipped (1 changed source, 1 unknown id, 2 code mismatch, 1 other)\n"
-	for _, args := range [][]string{{"-v", dir}, {dir}, {pkg}} {
+	for _, args := range [][]string{{"-vv", dir}, {"-v", dir}, {"-v", pkg}} {
 		out, code := checkOut(args...)
 		if code != 0 || strings.Count(out, line) != 1 || !strings.Contains(out, filepath.Join(pkg, "assets", "waypoints_cn.json")+line) {
 			t.Errorf("%q: %d\n%s", args, code, out)
@@ -178,11 +178,11 @@ func TestFixApplied(t *testing.T) {
 	}
 
 	writeFix(t, pkg, `[{"id": "S:ui_ok", "en": "`+fp("OK")+`", "text": "Okay"}]`)
-	out, _ := checkOut(dir)
+	out, _ := checkOut("-v", dir)
 	if strings.Contains(out, "fixes") {
 		t.Errorf("no skips, no -v:\n%s", out)
 	}
-	out, _ = checkOut("-v", dir)
+	out, _ = checkOut("-vv", dir)
 	if !strings.Contains(out, ": fixes cn: 1 applied, 0 skipped (0 changed source, 0 unknown id, 0 code mismatch, 0 other)\n") {
 		t.Errorf("no skips, -v:\n%s", out)
 	}
@@ -206,7 +206,7 @@ func TestFixBroken(t *testing.T) {
 	clean, _ := cnFiles(t, dir)
 	for name, src := range map[string]string{"bad": `{"lang": "cn", "fixes": [`, "other": `{"lang": "de", "fixes": []}`} {
 		os.WriteFile(pkg+".fix.cn.json", []byte(src), 0o600)
-		out, code := checkOut(dir)
+		out, code := checkOut("-v", dir)
 		if code != 0 || !strings.Contains(out, ": fixes cn: game.apk.fix.cn.json can't be used, as ") || strings.Count(out, ": ok,") != 2 {
 			t.Errorf("%s: %d\n%s", name, code, out)
 		}
@@ -216,13 +216,13 @@ func TestFixBroken(t *testing.T) {
 	}
 	os.Remove(pkg + ".fix.cn.json")
 	os.WriteFile(pkg+".fix.fr.json", []byte(`{"lang": "fr", "fixes": []}`), 0o600)
-	if out, _ := checkOut(dir); !strings.Contains(out, pkg+": game.apk.fix.fr.json: ignored, as the package has no story in that language\n") {
+	if out, _ := checkOut("-v", dir); !strings.Contains(out, pkg+": game.apk.fix.fr.json: ignored, as the package has no story in that language\n") {
 		t.Errorf("no such language:\n%s", out)
 	}
 
 	root := t.TempDir()
 	writeFiles(t, filepath.Join(root, "bob"), map[string]string{"game.zip": splitZip(t, aliceAssets()), "game.zip.fix.de.json": `{"lang": "de", "fixes": []}`})
-	if out, _ := checkOut(filepath.Join(root, "bob")); !strings.Contains(out, "game.zip.fix.de.json: fix file not supported for this package type, ignored\n") {
+	if out, _ := checkOut("-v", filepath.Join(root, "bob")); !strings.Contains(out, "game.zip.fix.de.json: fix file not supported for this package type, ignored\n") {
 		t.Errorf("Twee:\n%s", out)
 	}
 }
@@ -284,7 +284,7 @@ func TestFixStamp(t *testing.T) {
 	if out, code := stamp("-check", pkg, path); code != 1 || out != path+": 3 up to date, 0 to stamp, 1 unknown id\n" {
 		t.Errorf("-check after: %d %q", code, out)
 	}
-	if out, _ := checkOut("-v", dir); !strings.Contains(out, ": fixes cn: 3 applied, 1 skipped (0 changed source, 1 unknown id, 0 code mismatch, 0 other)\n") {
+	if out, _ := checkOut("-vv", dir); !strings.Contains(out, ": fixes cn: 3 applied, 1 skipped (0 changed source, 1 unknown id, 0 code mismatch, 0 other)\n") {
 		t.Errorf("check:\n%s", out)
 	}
 	if out, code := stamp(pkg); code != 2 || !strings.HasPrefix(out, "usage: storyengine fixstamp [-check] PACKAGE FIXFILE\n") {
@@ -358,7 +358,7 @@ func TestFixMisaligned(t *testing.T) {
 	if !strings.Contains(files["categories"], `"title": "Raus"`) || strings.Contains(files["categories"], "Fort") {
 		t.Errorf("categories:\n%s", files["categories"])
 	}
-	if out, _ := checkOut("-v", dir); !strings.Contains(out, ": fixes cn: 2 applied, 2 skipped (0 changed source, 0 unknown id, 0 code mismatch, 2 other)\n") {
+	if out, _ := checkOut("-vv", dir); !strings.Contains(out, ": fixes cn: 2 applied, 2 skipped (0 changed source, 0 unknown id, 0 code mismatch, 2 other)\n") {
 		t.Errorf("check:\n%s", out)
 	}
 }
@@ -369,7 +369,7 @@ func TestFixTwoFiles(t *testing.T) {
 	dir, pkg := fixGame(t, t.TempDir())
 	writeFix(t, pkg, `[]`)
 	os.WriteFile(pkg+".fix.zh.json", []byte(`{"lang": "zh", "fixes": []}`), 0o600)
-	out, _ := checkOut("-v", dir)
+	out, _ := checkOut("-vv", dir)
 	if !strings.Contains(out, pkg+": game.apk.fix.zh.json: ignored, as game.apk.fix.cn.json is used for that language\n") || strings.Contains(out, "no story in that language") {
 		t.Errorf("check:\n%s", out)
 	}
@@ -412,7 +412,7 @@ func TestFixAddString(t *testing.T) {
 	if err := json.Unmarshal([]byte(files["strings"]), &got); err != nil || got["ui_back"] != "Zurück" || got["ui_menu"] != "Menü" || got["ui_ok"] != "Gut" || len(got) != 3 {
 		t.Errorf("strings %v %v:\n%s", got, err, files["strings"])
 	}
-	if out, _ := checkOut("-v", dir); !strings.Contains(out, ": fixes cn: 2 applied, 2 skipped (0 changed source, 1 unknown id, 0 code mismatch, 1 other)\n") {
+	if out, _ := checkOut("-vv", dir); !strings.Contains(out, ": fixes cn: 2 applied, 2 skipped (0 changed source, 1 unknown id, 0 code mismatch, 1 other)\n") {
 		t.Errorf("check:\n%s", out)
 	}
 	s, _ := parseDoc([]byte(`{"ui_ok": "Gut"}`))

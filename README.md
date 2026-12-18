@@ -142,7 +142,7 @@ in a DM; other story commands get no answer there.
   wait runs past that, the story says so and pauses, and `/story` carries on from where it was.
 - **Corrections:** a fix file beside a game package corrects its text in
   one language, a line, a button or a string at a time, and
-  `storyengine check -v` counts what it applied
+  `storyengine check -vv` counts what it applied
   ([details](docs/FORMAT.md#fix-files-corrections-to-a-packages-text)).
   It holds your own text, and stays out of this repo, as packages do.
   With `STORY_TRANSLATIONS` set to an address to fetch translation and
@@ -339,7 +339,7 @@ speakers' names from the story's text where the code has none; for an
 app that shows a picture beside each line, the speakers' marks, their
 pictures and calls, docs/FORMAT.md, Speakers' pictures), and
 an add-on's passages
-replace those; `storyengine check -v stories/mygame` says which, and
+replace those; `storyengine check -vv stories/mygame` says which, and
 which add-on passages say the same and can go. A release date never is. A `StoryData.txt` with no
 language, where a package has one, is a story of its own, `/story
 mygame`, listed apart, unless it is an older copy of one language's
@@ -372,9 +372,13 @@ language's old id (docs/FORMAT.md): the engine moves them, and its
 extra stories', when it starts.
 
 To check a story you wrote: `storyengine check mystory.twee`, or a
-folder story's folder, which also says what in it is left out. Passages
-nothing leads to are reported by block, a line for each group linked
-among themselves; `storyengine check -v` lists each passage.
+folder story's folder. On its own it shows only what can't be played,
+then how many stories it checked and how many notes it has; it exits 1
+only if a story can't be played. `-v` (`--verbose`) shows every note:
+what a folder leaves out, and unreachable passages grouped by the
+passages linked among themselves; `-vv` gives a line for each of those,
+and what was made from a package. `storyengine help` lists the
+commands.
 To add passages to a story without changing its file, such as its
 endings, put them in `mystory.add.twee` beside it. A `StoryExtras`
 passage there can name a part nothing leads to, like a bonus episode,

@@ -88,7 +88,7 @@ func TestDroppedIn(t *testing.T) {
 		t.Errorf("log:\n%s", r.logs)
 	}
 	var out bytes.Buffer
-	checkFiles([]string{filepath.Join(stories, "Alice v3.xapk")}, &out)
+	checkFiles([]string{"-v", filepath.Join(stories, "Alice v3.xapk")}, &out)
 	if want := "Alice v3.xapk: left out: it is the same app as alice v2.apk, org.example.alice.google\n"; !strings.HasSuffix(out.String(), "Alice v3.xapk: no story in it\n") || !strings.Contains(out.String(), want) {
 		t.Errorf("check:\n%s", out.String())
 	}
@@ -154,12 +154,12 @@ func TestDroppedInTaken(t *testing.T) {
 		t.Errorf("ids %q\n%s", got, r.logs)
 	}
 	var out bytes.Buffer
-	checkFiles([]string{filepath.Join(stories, "b.apk")}, &out)
+	checkFiles([]string{"-v", filepath.Join(stories, "b.apk")}, &out)
 	if !strings.Contains(out.String(), "b.apk: left out: a folder, story file or other package here has or wants each id it could take: alice\n") {
 		t.Errorf("check:\n%s", out.String())
 	}
 	out.Reset()
-	checkFiles([]string{filepath.Join(stories, "c.apk")}, &out)
+	checkFiles([]string{"-v", filepath.Join(stories, "c.apk")}, &out)
 	if !strings.Contains(out.String(), "c.apk: story id example-bob, not bob: bob_de.twee, beside it, has it\n") {
 		t.Errorf("check:\n%s", out.String())
 	}
@@ -177,7 +177,7 @@ func TestDroppedInFolderApp(t *testing.T) {
 		t.Errorf("ids %q\n%s", got, r.logs)
 	}
 	var out bytes.Buffer
-	checkFiles([]string{filepath.Join(stories, "dropped.apk")}, &out)
+	checkFiles([]string{"-v", filepath.Join(stories, "dropped.apk")}, &out)
 	if !strings.Contains(out.String(), "dropped.apk: left out: it is the same app as the game folder mygame/, org.example.alice\n") {
 		t.Errorf("check:\n%s", out.String())
 	}
@@ -216,14 +216,14 @@ func TestDroppedInCheck(t *testing.T) {
 		"game_en.add.twee": ":: StoryEndings\n[[Home|Bye]]\n",
 	})
 	var out bytes.Buffer
-	checkFiles([]string{filepath.Join(stories, "game.apk")}, &out)
+	checkFiles([]string{"-v", filepath.Join(stories, "game.apk")}, &out)
 	for _, want := range []string{"game.apk/assets/StoryData_en.txt: ok", "game.apk/assets/StoryData.txt: ok", "game.apk/assets/StoryData_de.txt: ok"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("no %q in\n%s", want, out.String())
 		}
 	}
 	out.Reset()
-	if code := checkFiles([]string{filepath.Join(stories, "game_en.add.twee")}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 1 || !strings.Contains(out.String(), "StoryData_en.txt: ok") {
+	if code := checkFiles([]string{"-v", filepath.Join(stories, "game_en.add.twee")}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 1 || !strings.Contains(out.String(), "StoryData_en.txt: ok") {
 		t.Errorf("add-on: %d\n%s", code, out.String())
 	}
 
@@ -289,7 +289,7 @@ func TestOlderCopy(t *testing.T) {
 	note := "StoryData.txt: an older copy of the _en story (19 of 20 passages the same); not listed, nor its add-on, StoryData.add.twee"
 	for _, f := range []string{dir, filepath.Join(dir, "StoryData.txt"), filepath.Join(dir, "StoryData.add.twee")} {
 		var out bytes.Buffer
-		if checkFiles([]string{f}, &out); !strings.Contains(out.String(), note) {
+		if checkFiles([]string{"-v", f}, &out); !strings.Contains(out.String(), note) {
 			t.Errorf("check %s:\n%s", f, out.String())
 		}
 	}
@@ -410,7 +410,7 @@ func TestWaypointsTitle(t *testing.T) {
 		t.Errorf("titles %q, %q", de, en)
 	}
 	var out bytes.Buffer
-	if checkFiles([]string{g}, &out); !strings.Contains(out.String(), "its languages' titles differ") {
+	if checkFiles([]string{"-v", g}, &out); !strings.Contains(out.String(), "its languages' titles differ") {
 		t.Errorf("check:\n%s", out.String())
 	}
 }

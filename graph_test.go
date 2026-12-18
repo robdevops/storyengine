@@ -75,7 +75,7 @@ func TestGraphPackage(t *testing.T) {
 	}
 	var out bytes.Buffer
 	in := filepath.Join(dir, "bob.apk", "assets", "x", "plot")
-	if code := checkFiles([]string{dir}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 4 ||
+	if code := checkFiles([]string{"-v", dir}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 4 ||
 		!strings.Contains(out.String(), filepath.Join(in, "sample.nge")+": left out, as the story's node-graph files are named story.nge\n") ||
 		!strings.Contains(out.String(), filepath.Join(in, "jp", "story.nge")+": ok, 5 passages, 1 endings") ||
 		!strings.Contains(out.String(), filepath.Join(in, "de", "more", "story.nge")+": left out, as it is two folders below the story's root file") {

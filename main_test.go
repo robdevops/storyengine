@@ -599,33 +599,47 @@ func TestStopRestart(t *testing.T) {
 // TestCheckCommand checks the sample, and a file with problems.
 func TestCheckCommand(t *testing.T) {
 	var out bytes.Buffer
-	if code := checkFiles([]string{"stories/relay.twee"}, &out); code != 0 || !strings.Contains(out.String(), "ok, 12 passages, 2 endings") {
+	if code := checkFiles([]string{"-v", "stories/relay.twee"}, &out); code != 0 || !strings.Contains(out.String(), "ok, 12 passages, 2 endings") {
 		t.Errorf("sample: %d %s", code, out.String())
 	}
 	bad := filepath.Join(t.TempDir(), "bad.twee")
 	os.WriteFile(bad, []byte(":: Start\n[[Nowhere]]\n"), 0o600)
 	out.Reset()
-	if code := checkFiles([]string{bad}, &out); code != 1 || !strings.Contains(out.String(), "isn't a passage") {
+	if code := checkFiles([]string{"-v", bad}, &out); code != 0 || !strings.Contains(out.String(), "isn't a passage") {
 		t.Errorf("bad: %d %s", code, out.String())
 	}
-	// Passages no path reaches: a line for the block, or, with -v, each.
+	// Passages no path reaches: a line for the block, or, with -vv, each.
 	lost := filepath.Join(t.TempDir(), "lost.twee")
 	os.WriteFile(lost, []byte(":: Start\nHi, Alice.\n:: Bob\n[[Carol]]\n:: Carol\nBye.\n"), 0o600)
 	out.Reset()
-	if code := checkFiles([]string{lost}, &out); code != 1 || strings.Count(out.String(), "\n") != 1 || !strings.Contains(out.String(), `"Bob": no path from Start reaches it, nor the 1 other passage linked with it`) {
+	if code := checkFiles([]string{"-v", lost}, &out); code != 0 || strings.Count(out.String(), "\n") != 1 || !strings.Contains(out.String(), `"Bob": no path from Start reaches it, nor the 1 other passage linked with it`) {
 		t.Errorf("block: %d %s", code, out.String())
 	}
 	out.Reset()
-	if code := checkFiles([]string{"-v", lost}, &out); code != 1 || strings.Count(out.String(), "no path from Start reaches it\n") != 2 {
+	if code := checkFiles([]string{"-vv", lost}, &out); code != 0 || strings.Count(out.String(), "no path from Start reaches it\n") != 2 {
 		t.Errorf("-v: %d %s", code, out.String())
 	}
 	out.Reset()
-	if code := checkFiles([]string{lost, "-v"}, &out); code != 1 || strings.Count(out.String(), "no path from Start reaches it\n") != 2 {
+	if code := checkFiles([]string{"-v", lost, "-vv"}, &out); code != 0 || strings.Count(out.String(), "no path from Start reaches it\n") != 2 {
 		t.Errorf("-v last: %d %s", code, out.String())
 	}
 	out.Reset()
-	if code := checkFiles([]string{"-v"}, &out); code != 2 || !strings.Contains(out.String(), "usage: storyengine check [-v] FILE…") {
-		t.Errorf("-v alone: %d %s", code, out.String())
+	if code := checkFiles([]string{"-vv"}, &out); code != 2 || !strings.Contains(out.String(), "usage: storyengine check [-v|-vv] FILE…") {
+		t.Errorf("-vv alone: %d %s", code, out.String())
+	}
+	// With no flag: only what can't be played, then a count; --verbose is -v.
+	out.Reset()
+	if code := checkFiles([]string{lost}, &out); code != 0 || out.String() != "1 stories checked, each language one: all can be played; 1 notes, which storyengine check -v shows.\n" {
+		t.Errorf("quiet: %d %q", code, out.String())
+	}
+	out.Reset()
+	if code := checkFiles([]string{lost, "--verbose"}, &out); code != 0 || !strings.Contains(out.String(), `"Bob": no path from Start reaches it`) {
+		t.Errorf("--verbose: %d %s", code, out.String())
+	}
+	gone := filepath.Join(t.TempDir(), "gone.twee")
+	out.Reset()
+	if code := checkFiles([]string{gone, lost}, &out); code != 1 || !strings.HasPrefix(out.String(), gone+": ") || !strings.HasSuffix(out.String(), "2 stories checked, each language one; 1 errors above; 1 notes, which storyengine check -v shows.\n") {
+		t.Errorf("quiet, an error: %d %q", code, out.String())
 	}
 	// The stories folder itself: each story in it on its own, add-ons
 	// with their story.
@@ -636,7 +650,7 @@ func TestCheckCommand(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "bob.twee"), []byte(":: Start\nHi, Alice.\n"), 0o600)
 	os.WriteFile(filepath.Join(dir, "bob.add.twee"), []byte(":: Start\nHello, Alice.\n"), 0o600)
 	out.Reset()
-	if code := checkFiles([]string{dir}, &out); code != 0 || strings.Count(out.String(), ": ok, ") != 2 || strings.Contains(out.String(), "bob.add") {
+	if code := checkFiles([]string{"-v", dir}, &out); code != 0 || strings.Count(out.String(), ": ok, ") != 2 || strings.Contains(out.String(), "bob.add") {
 		t.Errorf("stories folder: %d %s", code, out.String())
 	}
 }
@@ -658,7 +672,7 @@ func TestAddOn(t *testing.T) {
 		t.Fatalf("posts %q", p)
 	}
 	var out bytes.Buffer
-	if code := checkFiles([]string{filepath.Join(dir, "base.add.twee")}, &out); !strings.Contains(out.String(), "base.txt: ") || strings.Contains(out.String(), "more than once") {
+	if code := checkFiles([]string{"-v", filepath.Join(dir, "base.add.twee")}, &out); !strings.Contains(out.String(), "base.txt: ") || strings.Contains(out.String(), "more than once") {
 		t.Errorf("check: %d %s", code, out.String())
 	}
 }
@@ -1936,7 +1950,7 @@ func TestLoadFiles(t *testing.T) {
 		t.Errorf("the add-on wasn't found: %+v", st)
 	}
 	var out bytes.Buffer
-	if checkFiles([]string{filepath.Join(dir, "CASED.ADD.TWEE")}, &out); !strings.Contains(out.String(), "Cased.twee: ") {
+	if checkFiles([]string{"-v", filepath.Join(dir, "CASED.ADD.TWEE")}, &out); !strings.Contains(out.String(), "Cased.twee: ") {
 		t.Errorf("check of the add-on: %s", out.String())
 	}
 	r.story("trips", aliceDM, alice, false)

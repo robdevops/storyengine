@@ -155,7 +155,7 @@ func TestCodeRules(t *testing.T) {
 		t.Errorf("the picture %q, %v", b, err)
 	}
 	var out bytes.Buffer
-	checkFiles([]string{"-v", dir}, &out)
+	checkFiles([]string{"-vv", dir}, &out)
 	for _, want := range []string{"macro <<glow>>, picture rows (storyengine check -v", "derived macro <<glow>>: run from the code", "2 uses",
 		`derived picture rows: a line with the marker the code's list tests for, "showpic", shows the picture the code chooses by the story's variables, of 2; 2 lines`} {
 		if !strings.Contains(out.String(), want) {

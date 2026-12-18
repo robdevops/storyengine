@@ -135,7 +135,7 @@ func TestExtraStories(t *testing.T) {
 	}
 
 	var out bytes.Buffer
-	checkFiles([]string{filepath.Join(r.dir, "stories", "porch")}, &out)
+	checkFiles([]string{"-v", filepath.Join(r.dir, "stories", "porch")}, &out)
 	if got := out.String(); strings.Contains(got, "no path") || !strings.Contains(got, `Story_de.txt: extra story "Bobs Nacht", from "Night": 2 endings`) ||
 		!strings.Contains(got, "Story_en.txt: ok, 7 passages, 1 endings") {
 		t.Errorf("check %q", got)

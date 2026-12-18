@@ -181,13 +181,13 @@ func TestPackageCheck(t *testing.T) {
 	label := filepath.Join(dir, "game.zip", "assets")
 	for _, arg := range []string{dir, filepath.Join(dir, "game.zip")} {
 		var out bytes.Buffer
-		if code := checkFiles([]string{arg}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 3 ||
+		if code := checkFiles([]string{"-v", arg}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 3 ||
 			!strings.Contains(out.String(), filepath.Join(label, "StoryData_en.txt")+": ok, 5 passages, 1 endings") {
 			t.Errorf("%s: %d\n%s", arg, code, out.String())
 		}
 	}
 	var out bytes.Buffer
-	if code := checkFiles([]string{filepath.Join(dir, "StoryData_en.add.twee")}, &out); code != 0 || out.String() != filepath.Join(label, "StoryData_en.txt")+": ok, 5 passages, 1 endings\n" {
+	if code := checkFiles([]string{"-v", filepath.Join(dir, "StoryData_en.add.twee")}, &out); code != 0 || out.String() != filepath.Join(label, "StoryData_en.txt")+": ok, 5 passages, 1 endings\n" {
 		t.Errorf("add-on: %d\n%s", code, out.String())
 	}
 
@@ -205,7 +205,7 @@ func TestPackageCheck(t *testing.T) {
 	} {
 		out.Reset()
 		path := filepath.Join(root, name)
-		if code := checkFiles([]string{path}, &out); code != 1 || out.String() != filepath.Join(root, want)+path+": no story in it\n" {
+		if code := checkFiles([]string{"-v", path}, &out); code != 1 || out.String() != filepath.Join(root, want)+path+": no story in it\n" {
 			t.Errorf("%s: %d\n%s", name, code, out.String())
 		}
 	}
@@ -242,18 +242,18 @@ func TestPackageCheckIgnored(t *testing.T) {
 	writeFiles(t, dir, map[string]string{"game.zip": splitZip(t, aliceAssets()), "zz.zip": splitZip(t, aliceAssets())})
 	var out bytes.Buffer
 	zz := filepath.Join(dir, "zz.zip")
-	if code := checkFiles([]string{zz}, &out); code != 1 || out.String() != zz+": ignored, as the folder's package is game.zip\n"+zz+": no story in it\n" {
+	if code := checkFiles([]string{"-v", zz}, &out); code != 1 || out.String() != zz+": ignored, as the folder's package is game.zip\n"+zz+": no story in it\n" {
 		t.Errorf("zz.zip: %d\n%s", code, out.String())
 	}
 	out.Reset()
-	checkFiles([]string{filepath.Join(dir, "game.zip")}, &out)
+	checkFiles([]string{"-v", filepath.Join(dir, "game.zip")}, &out)
 	if want := "StoryData_en.txt: left out: alice_en.twee, beside the folder, is story alice_en too\n"; !strings.Contains(out.String(), want) {
 		t.Errorf("game.zip: no clash\n%s", out.String())
 	}
 	writeFiles(t, dir, map[string]string{"Story_fr.txt": gameStory("Alice", "Salut.")})
 	out.Reset()
 	fr := filepath.Join(dir, "Story_fr.txt")
-	if code := checkFiles([]string{fr}, &out); code != 0 || !strings.HasPrefix(out.String(), fr+": ignored, as the folder's story is its game, game.zip; put a story of your own in a folder of its own\n"+fr+": ok,") {
+	if code := checkFiles([]string{"-v", fr}, &out); code != 0 || !strings.HasPrefix(out.String(), fr+": ignored, as the folder's story is its game, game.zip; put a story of your own in a folder of its own\n"+fr+": ok,") {
 		t.Errorf("a story file beside the game: %d\n%s", code, out.String())
 	}
 }
@@ -305,7 +305,7 @@ func TestPackageNoStory(t *testing.T) {
 	}
 	var out bytes.Buffer
 	apk := filepath.Join(r.dir, "stories", "bob", "bob.apk")
-	if checkFiles([]string{apk}, &out); !strings.HasPrefix(out.String(), apk+": no story files in its assets/\n") {
+	if checkFiles([]string{"-v", apk}, &out); !strings.HasPrefix(out.String(), apk+": no story files in its assets/\n") {
 		t.Errorf("check:\n%s", out.String())
 	}
 }

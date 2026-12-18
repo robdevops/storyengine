@@ -101,11 +101,11 @@ func TestListByCategory(t *testing.T) {
 		t.Fatalf("the log %s", logs)
 	}
 	var out bytes.Buffer
-	if checkFiles([]string{filepath.Join(stories, "zoo")}, &out); !strings.Contains(out.String(), `zoo: its languages' categories differ ("Other", "Sea tales"): it is listed under "Sea tales"`) {
+	if checkFiles([]string{"-v", filepath.Join(stories, "zoo")}, &out); !strings.Contains(out.String(), `zoo: its languages' categories differ ("Other", "Sea tales"): it is listed under "Sea tales"`) {
 		t.Errorf("check zoo: %s", out.String())
 	}
 	out.Reset()
-	if checkFiles([]string{filepath.Join(stories, "porch")}, &out); strings.Contains(out.String(), "categories differ") {
+	if checkFiles([]string{"-v", filepath.Join(stories, "porch")}, &out); strings.Contains(out.String(), "categories differ") {
 		t.Errorf("check porch: %s", out.String())
 	}
 }

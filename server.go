@@ -1403,23 +1403,53 @@ func (s *server) send(op addon.Op) string {
 	return ids[0]
 }
 
-// checkFiles is "storyengine check [-v] FILE…": each file's problems, to
-// out. The stories folder itself is checked as the bot reads it, each
-// story, folder and package in it on its own. A folder story, or a file of one, is checked in each language, or
-// that file's. Passages no path reaches are reported a block at a time,
-// or, with -v, each on a line of its own; -v may come anywhere among
-// the files ("./-v" names a file of that name). It exits 1 if any file
-// has one.
+// checkFiles is "storyengine check [-v|-vv] FILE…": each file's
+// problems, to out. The stories folder itself is checked as the bot reads
+// it, each story, folder and package in it on its own. A folder story, or
+// a file of one, is checked in each language, or that file's. With no
+// flag, only what can't be played is shown, then a line on how many
+// stories were checked and how many notes -v would show; -v (or
+// --verbose) shows every note, passages no path reaches a block at a
+// time; -vv each of those on a line of its own, with what was derived
+// from a package and each story's pace. A flag may come anywhere among
+// the files ("./-v" names a file of that name). It exits 1 if a story
+// can't be played; notes alone don't fail it.
 func checkFiles(args []string, out io.Writer) int {
-	each := slices.Contains(args, "-v")
-	paths := slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "-v" })
+	level := 0
+	paths := slices.DeleteFunc(slices.Clone(args), func(a string) bool {
+		switch a {
+		case "-v", "--verbose":
+			level = max(level, 1)
+		case "-vv":
+			level = 2
+		default:
+			return false
+		}
+		return true
+	})
+	log := &checkLog{out: out, level: level}
+	if code := checkPaths(paths, level == 2, log); code == 2 {
+		return code
+	}
+	if level == 0 {
+		log.summary()
+	}
+	if log.crit > 0 {
+		return 1
+	}
+	return 0
+}
+
+// checkPaths is checkFiles's work, each passage no path reaches on a
+// line of its own if each is set.
+func checkPaths(paths []string, each bool, out io.Writer) int {
 	var expanded []string
 	for _, p := range paths {
 		expanded = append(expanded, inStoriesFolder(p)...)
 	}
 	paths = expanded
 	if len(paths) == 0 {
-		fmt.Fprintln(out, "usage: storyengine check [-v] FILE…")
+		fmt.Fprintln(out, "usage: storyengine check [-v|-vv] FILE…")
 		return 2
 	}
 	code := 0
@@ -1430,7 +1460,7 @@ func checkFiles(args []string, out io.Writer) int {
 			continue
 		}
 		if strings.EqualFold(filepath.Ext(path), ".json") && isStoryAsset(filepath.Base(path)) { // one copied out of a package
-			fmt.Fprintln(out, looseWaypointsNote(filepath.Dir(path)))
+			critical(out, "%s\n", looseWaypointsNote(filepath.Dir(path)))
 			code = 1
 			continue
 		}
@@ -1441,7 +1471,7 @@ func checkFiles(args []string, out io.Writer) int {
 			}
 			base, ok := baseOf(path)
 			if !ok {
-				fmt.Fprintf(out, "%s: an add-on with no story file beside it\n", path)
+				critical(out, "%s: an add-on with no story file beside it\n", path)
 				code = 1
 				continue
 			}
@@ -1460,6 +1490,59 @@ func checkFiles(args []string, out io.Writer) int {
 		code = max(code, report(path, st, err, each, out))
 	}
 	return code
+}
+
+// checkLog is check's output, out, at a level: 0 shows only critical
+// lines, counting the rest; 1 and 2 show all.
+type checkLog struct {
+	out                  io.Writer
+	level                int
+	stories, crit, notes int
+	partial              bool // the last line written had no newline yet
+}
+
+// Write is a note: shown at level 1 or more, else counted, a line at a
+// time, but for a story's "ok" line.
+func (l *checkLog) Write(p []byte) (int, error) {
+	if l.level > 0 {
+		return l.out.Write(p)
+	}
+	for _, line := range strings.SplitAfter(string(p), "\n") {
+		if line == "" {
+			continue
+		}
+		if !l.partial && !strings.Contains(line, ": ok, ") {
+			l.notes++
+		}
+		l.partial = !strings.HasSuffix(line, "\n")
+	}
+	return len(p), nil
+}
+
+// critical writes a line that is shown at every level: something that
+// can't be played.
+func critical(out io.Writer, format string, a ...any) {
+	if l, ok := out.(*checkLog); ok {
+		l.crit++
+		fmt.Fprintf(l.out, format, a...)
+		return
+	}
+	fmt.Fprintf(out, format, a...)
+}
+
+// summary is the last line at level 0.
+func (l *checkLog) summary() {
+	line := fmt.Sprintf("%d stories checked, each language one", l.stories)
+	switch {
+	case l.crit > 0:
+		line += fmt.Sprintf("; %d errors above", l.crit)
+	case l.stories > 0:
+		line += ": all can be played"
+	}
+	if l.notes > 0 {
+		line += fmt.Sprintf("; %d notes, which storyengine check -v shows", l.notes)
+	}
+	fmt.Fprintln(l.out, line+".")
 }
 
 // endingsOf is the endings of st, for the count shown at an ending.

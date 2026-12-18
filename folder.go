@@ -517,9 +517,9 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 	}
 	if len(vs) == 0 {
 		if isPackage(label) && dir != "" {
-			fmt.Fprintf(out, "%s: no story in it\n", label)
+			critical(out, "%s: no story in it\n", label)
 		} else {
-			fmt.Fprintf(out, "%s: no game package, Unity build or Twee story file in it\n", label)
+			critical(out, "%s: no game package, Unity build or Twee story file in it\n", label)
 		}
 		return 1
 	}
@@ -608,8 +608,11 @@ func shareTitle(ids []string, sts []*story.Story) bool {
 // with each passage no path reaches on a line of its own if each is set;
 // it is 1 if it has a problem.
 func report(path string, st *story.Story, err error, each bool, out io.Writer) int {
+	if l, ok := out.(*checkLog); ok {
+		l.stories++
+	}
 	if err != nil {
-		fmt.Fprintf(out, "%s: %v\n", path, err)
+		critical(out, "%s: %v\n", path, err)
 		return 1
 	}
 	for _, n := range st.Notes {

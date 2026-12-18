@@ -112,14 +112,14 @@ func TestTweeFolderCheck(t *testing.T) {
 	writeGames(t, dir)
 	g := filepath.Join(dir, "orchard")
 	var out bytes.Buffer
-	if code := checkFiles([]string{g}, &out); code != 0 ||
+	if code := checkFiles([]string{"-v", g}, &out); code != 0 ||
 		!strings.Contains(out.String(), "Story_en.txt: ok, 5 passages, 1 endings") ||
 		!strings.Contains(out.String(), "Story_de.txt: ok, 4 passages, 1 endings") ||
 		!strings.Contains(out.String(), "its languages' titles differ") {
 		t.Errorf("folder: %d\n%s", code, out.String())
 	}
 	out.Reset()
-	if code := checkFiles([]string{filepath.Join(g, "Story_en.add.twee")}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 1 || !strings.Contains(out.String(), "Story_en.txt: ok") {
+	if code := checkFiles([]string{"-v", filepath.Join(g, "Story_en.add.twee")}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 1 || !strings.Contains(out.String(), "Story_en.txt: ok") {
 		t.Errorf("add-on: %d\n%s", code, out.String())
 	}
 
@@ -142,19 +142,19 @@ func TestTweeFolderCheck(t *testing.T) {
 		t.Errorf("stray text files: %+v, notes %q", vs, notes)
 	}
 	out.Reset()
-	if code := checkFiles([]string{filepath.Join(dir, "meadow")}, &out); code != 0 {
+	if code := checkFiles([]string{"-v", filepath.Join(dir, "meadow")}, &out); code != 0 {
 		t.Errorf("stray text files, check: %d\n%s", code, out.String())
 	}
 
 	out.Reset()
-	checkFiles([]string{g}, &out)
+	checkFiles([]string{"-v", g}, &out)
 	if !strings.Contains(out.String(), "Story_de.txt: left out: orchard_de.twee, beside the folder, is story orchard_de too") {
 		t.Errorf("a clash:\n%s", out.String())
 	}
 
 	writeFiles(t, filepath.Join(dir, "garden"), map[string]string{"waypoints_en.json": `{"Start": [{"type": "text", "js": "\"Hi.\";"}]}`, "categories_en.json": "[]", "Story_en.txt": gameStory("Garden", "Hi.")})
 	out.Reset()
-	if code := checkFiles([]string{filepath.Join(dir, "garden")}, &out); code != 0 || !strings.Contains(out.String(), "garden: "+looseWaypoints) || !strings.Contains(out.String(), "Story_en.txt: ok") {
+	if code := checkFiles([]string{"-v", filepath.Join(dir, "garden")}, &out); code != 0 || !strings.Contains(out.String(), "garden: "+looseWaypoints) || !strings.Contains(out.String(), "Story_en.txt: ok") {
 		t.Errorf("waypoints and Twee: %d\n%s", code, out.String()) // the waypoints files, copied out of a package, are not read
 	}
 }
