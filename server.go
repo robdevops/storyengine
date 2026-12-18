@@ -1629,13 +1629,10 @@ func (l *checkLog) summary() {
 func endingsOf(st *story.Story) []string { return slices.Clip(st.Endings()) }
 
 // packagesOnly reports whether a folder of entries holds more than one
-// package and no story file: a folder of games, not a game folder.
+// package: a folder of games, not a game folder, whatever else is in it.
 func packagesOnly(entries []os.DirEntry) bool {
 	pkgs := 0
 	for _, e := range entries {
-		if isTwee(e.Name()) {
-			return false
-		}
 		if !e.IsDir() && isPackage(e.Name()) {
 			pkgs++
 		}
@@ -1644,7 +1641,7 @@ func packagesOnly(entries []os.DirEntry) bool {
 }
 
 // inStoriesFolder is path, or, when path is the stories folder itself
-// or a folder of packages with no story file, each story file, game
+// or a folder of more than one package, each story file, game
 // folder and package in it, as the bot reads each on its own; add-ons
 // are checked with their story.
 func inStoriesFolder(path string) []string {
@@ -1656,13 +1653,28 @@ func inStoriesFolder(path string) []string {
 	if err != nil || !isStoriesFolder(path) && !packagesOnly(entries) {
 		return []string{path}
 	}
+	stories := isStoriesFolder(path)
 	var paths []string
 	for _, e := range entries {
-		if e.IsDir() || isPackage(e.Name()) || isTwee(e.Name()) {
-			paths = append(paths, filepath.Join(path, e.Name()))
+		p := filepath.Join(path, e.Name())
+		switch {
+		case !stories && (strings.HasPrefix(e.Name(), ".") || e.IsDir() && !holdsGame(p)):
+			// another folder's things: only its games are checked
+		case e.IsDir() || isPackage(e.Name()) || isTwee(e.Name()):
+			paths = append(paths, p)
 		}
 	}
 	return paths
+}
+
+// holdsGame reports whether dir has a package or a .twee or .tw file in
+// it, not only text files that may be no story.
+func holdsGame(dir string) bool {
+	entries, _ := os.ReadDir(dir)
+	return slices.ContainsFunc(entries, func(e os.DirEntry) bool {
+		ext := strings.ToLower(filepath.Ext(e.Name()))
+		return isPackage(e.Name()) || ext == ".twee" || ext == ".tw"
+	})
 }
 
 // readIn tells the bot's log how long a folder or package took to read,

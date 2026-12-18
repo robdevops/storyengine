@@ -239,16 +239,21 @@ func TestDroppedInCheck(t *testing.T) {
 	}
 }
 
-// TestCheckFolderOfPackages: check on a folder of packages, not the
-// stories folder, checks each package as its own story.
+// TestCheckFolderOfPackages: check on a folder of several packages, not
+// the stories folder, reads each package and Twee file in it on its own,
+// and leaves out hidden folders and those with no game.
 func TestCheckFolderOfPackages(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{
-		"a.apk": appAPK(t, "org.example.alice", aliceAssets()),
-		"b.apk": appAPK(t, "org.example.bob", aliceAssets()),
+		"a.apk":    appAPK(t, "org.example.alice", aliceAssets()),
+		"b.apk":    appAPK(t, "org.example.bob", aliceAssets()),
+		"bob.twee": ":: Start\nHello, Bob.\n",
 	})
+	for _, sub := range []string{"notes", ".cache"} {
+		writeFiles(t, filepath.Join(dir, sub), map[string]string{"todo.txt": "Alice"})
+	}
 	var out bytes.Buffer
-	if code := checkFiles([]string{dir}, &out); code != 0 || strings.Count(out.String(), " — 3 languages") != 2 || !strings.Contains(out.String(), "2 stories checked") {
+	if code := checkFiles([]string{dir}, &out); code != 0 || strings.Count(out.String(), " — 3 languages") != 2 || !strings.Contains(out.String(), "3 stories checked; all can be played") {
 		t.Errorf("%d\n%s", code, out.String())
 	}
 }
