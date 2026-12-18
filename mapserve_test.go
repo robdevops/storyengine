@@ -188,7 +188,7 @@ const unlocked = "_[command unlocked: /story map]_"
 func TestMapPosts(t *testing.T) {
 	f := &fakeMap{vars: []string{"alice", "bob"}, marks: gardenMarks, unlock: "Gate"}
 	r := mapRig(t, f)
-	if got := r.mapAnswer(); got != "No story is on. /story lists them." {
+	if got := r.mapAnswer(); got != "_[No story is on. /story lists them.]_" {
 		t.Errorf("/story map with no story: %q", got)
 	}
 	r.story("test", aliceDM, alice, false)

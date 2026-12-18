@@ -1302,7 +1302,7 @@ func packRows(rows *[][]addon.Button) bool {
 // held.
 func (s *server) storyListLocked() string {
 	if len(s.stories) == 0 {
-		return "There are no stories yet: the bot's owner adds them to its stories folder."
+		return statusLine("There are no stories yet: the bot's owner adds them to its stories folder.")
 	}
 	es := s.entriesLocked()
 	var b strings.Builder
@@ -1335,7 +1335,7 @@ func (s *server) tools() []addon.Tool {
 		ts[i].Call = func(ctx context.Context, c *addon.Context, args json.RawMessage) (addon.Result, error) {
 			if t.Name == storyTool || t.Name == pickTool {
 				if !s.isLoaded() {
-					return addon.Text(loadingText), nil
+					return addon.Text(statusLine(loadingText)), nil
 				}
 			}
 			select {
@@ -1348,6 +1348,26 @@ func (s *server) tools() []addon.Tool {
 	}
 	return ts
 }
+
+// statusLine gives engine notices the same styling as system lines in stories.
+func statusLine(text string) string {
+	return styled("[" + text + "]")
+}
+
+// Shared command and button handlers return plain text for button popups.
+// Style the inactive-story notices only when sending a chat reply.
+func commandNotice(text string) string {
+	switch text {
+	case noStoryText, noStoryPickText:
+		return statusLine(text)
+	}
+	return text
+}
+
+const (
+	noStoryText     = "No story is on. /story lists them."
+	noStoryPickText = "No story is on. Send /story to see them."
+)
 
 // loadingText answers a command before the stories are read.
 const loadingText = "The stories are still loading; try again in a minute."

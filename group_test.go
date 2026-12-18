@@ -528,7 +528,7 @@ func TestStopWords(t *testing.T) {
 	r := newRig(t, nil)
 	for _, w := range []string{"stop", "cancel", "quit", "end"} {
 		r.story("test", aliceDM, alice, false)
-		if got := words(r.story(w, aliceDM, alice, false)); got != "The story is stopped. /story lists them." {
+		if got := words(r.story(w, aliceDM, alice, false)); got != "_[The story is stopped. /story lists them.]_" {
 			t.Errorf("/story %s: %q", w, got)
 		}
 		if r.chatState(aliceDM).Play != nil {
@@ -603,7 +603,7 @@ func TestGroupStoryRefused(t *testing.T) {
 	r.s.mu.Lock()
 	r.s.stories["other"].Title = strings.Repeat("A", 3<<20) // too big to post
 	r.s.mu.Unlock()
-	if got := words(r.groupStory("other", alice, aliceDM, "")); got != "That couldn't be sent. Try again later." {
+	if got := words(r.groupStory("other", alice, aliceDM, "")); got != "_[That couldn't be sent. Try again later.]_" {
 		t.Fatalf("the group's answer %q", got)
 	}
 	for _, o := range r.ops() {

@@ -56,7 +56,10 @@ in a DM; other story commands get no answer there.
   in English in your DM. A story already on keeps its language.
 - **Choices:** on Telegram, Discord and Slack, the choices are buttons
   on the message that asks the question; after a tap, they stay, the
-  choice made marked ✓. In a Telegram DM with the reply keyboard enabled,
+  choice made marked ✓. Telegram DMs use these inline buttons by default.
+  Set `STORYENGINE_KEYBOARD=on` in Signalbot's environment and restart
+  the service to opt into reply keys for the `story` addon. When enabled
+  and supported by the chat,
   the question instead sets the chat's keyboard buttons, there until the
   choice is made, and lists the choices in its text. On Signal, that message lists the choices,
   lettered and in italics, as your possible replies: reply with a

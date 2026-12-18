@@ -565,11 +565,11 @@ func TestStopRestart(t *testing.T) {
 	r := newRig(t, nil)
 	r.story("test", aliceDM, alice, false)
 	r.clock.advance(time.Minute)
-	if got := words(r.story("stop", aliceDM, alice, false)); got != "The story is stopped. /story lists them." {
+	if got := words(r.story("stop", aliceDM, alice, false)); got != "_[The story is stopped. /story lists them.]_" {
 		t.Errorf("stop %q", got)
 	}
 	r.story("test", aliceDM, alice, false)
-	if got := words(r.story("Cancel", aliceDM, alice, false)); got != "The story is stopped. /story lists them." {
+	if got := words(r.story("Cancel", aliceDM, alice, false)); got != "_[The story is stopped. /story lists them.]_" {
 		t.Errorf("cancel %q", got)
 	}
 	r.posts()
@@ -577,7 +577,7 @@ func TestStopRestart(t *testing.T) {
 	if p := r.posts(); len(p) != 0 {
 		t.Fatalf("a post after stop: %q", p)
 	}
-	if got := words(r.story("restart", aliceDM, alice, false)); got != "No story is on. /story lists them." {
+	if got := words(r.story("restart", aliceDM, alice, false)); got != "_[No story is on. /story lists them.]_" {
 		t.Errorf("restart with none %q", got)
 	}
 	r.story("test", aliceDM, alice, false)
@@ -2173,7 +2173,7 @@ func TestLoading(t *testing.T) {
 		t.Fatal(err)
 	}
 	res, err := s.tools()[0].Call(context.Background(), nil, json.RawMessage(`{}`))
-	if err != nil || !strings.Contains(fmt.Sprint(res), loadingText) {
+	if err != nil || words(res) != "_[The stories are still loading; try again in a minute.]_" {
 		t.Errorf("before: %v %v", res, err)
 	}
 	s.saveLoaded()
@@ -2199,11 +2199,25 @@ func TestChoiceOf(t *testing.T) {
 	}
 }
 
+func TestTelegramInlineChoices(t *testing.T) {
+	for _, setting := range []string{"", "off"} {
+		r := newRig(t, map[string]string{"STORYENGINE_KEYBOARD": setting})
+		ctx := from(aliceDM, alice, r.clock.Now())
+		ctx.Network, ctx.Buttons, ctx.Keyboard = "telegram", true, true
+		r.c.tool(storyTool, map[string]string{"args": "test"}, ctx)
+		r.clock.advance(time.Minute)
+		ops := r.ops()
+		if len(ops) != 2 || ops[1].Keyboard != nil || len(ops[1].Buttons) == 0 || ops[1].OnPress != pressTool {
+			t.Fatalf("setting %q: %+v", setting, ops)
+		}
+	}
+}
+
 // TestKeyboard: in a DM with a reply keyboard, story lines before the
 // question show no choices. The question carries the keys; a typed
 // label picks the choice; the keys come down with the next post.
 func TestKeyboard(t *testing.T) {
-	r := newRig(t, nil)
+	r := newRig(t, map[string]string{"STORYENGINE_KEYBOARD": "on"})
 	ctx := from(aliceDM, alice, r.clock.Now())
 	ctx.Buttons, ctx.Keyboard = true, true
 	r.c.tool(storyTool, map[string]string{"args": "test"}, ctx)
@@ -2245,7 +2259,7 @@ func TestKeyboardAsk(t *testing.T) {
 :: End
 Done.
 `)
-	r.restart(nil)
+	r.restart(map[string]string{"STORYENGINE_KEYBOARD": "on"})
 	ctx := from(aliceDM, alice, r.clock.Now())
 	ctx.Buttons, ctx.Keyboard = true, true
 	r.c.tool(storyTool, map[string]string{"args": "bare"}, ctx)
@@ -2277,7 +2291,7 @@ Which way?
 :: End
 Done.
 `)
-	r.restart(nil)
+	r.restart(map[string]string{"STORYENGINE_KEYBOARD": "on"})
 	ctx := from(aliceDM, alice, r.clock.Now())
 	ctx.Buttons, ctx.Keyboard = true, true
 	r.c.tool(storyTool, map[string]string{"args": "chain"}, ctx)

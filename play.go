@@ -574,7 +574,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	ch := s.chatLocked(c.Chat)
 	if ch == nil {
 		s.mu.Unlock()
-		return addon.Text("The story engine is full. Try again later."), nil
+		return addon.Text(statusLine("The story engine is full. Try again later.")), nil
 	}
 	s.usedLocked(c.Chat, ch)
 	verb := "Resuming" // the story on, picked up again; "Starting" for a new one
@@ -589,11 +589,11 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 			s.stopLocked(c.Chat)
 			s.mu.Unlock()
 			s.save()
-			return addon.Text("No story is on, and no more reminders to play again will come. /story lists the stories."), nil
+			return addon.Text(statusLine("No story is on, and no more reminders to play again will come. /story lists the stories.")), nil
 		}
 		if p == nil {
 			s.mu.Unlock()
-			return addon.Text("No story is on. /story lists them."), nil
+			return addon.Text(statusLine(noStoryText)), nil
 		}
 		s.dropRunLocked(c.Chat, p.Run)
 		ch.Play, ch.Back, ch.Reached = nil, nil, nil
@@ -603,7 +603,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		s.mu.Unlock()
 		s.save()
 		s.log.Printf("story stopped")
-		return addon.Text("The story is stopped. /story lists them."), nil
+		return addon.Text(statusLine("The story is stopped. /story lists them.")), nil
 	case arg == "restart" || arg == "rewind" || strings.HasPrefix(arg, "rewind "):
 		var text, why string
 		if arg != "restart" {
@@ -621,7 +621,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		if why != "" {
 			s.mu.Unlock()
 			s.save()
-			return addon.Text(why), nil
+			return addon.Text(commandNotice(why)), nil
 		}
 		s.goLocked(c, ch.Play)
 		watch := s.watchLocked(c.Chat)
@@ -810,7 +810,7 @@ func playedLocked(ch *chat) (id string, last *mark, reached []mark, why string) 
 	case ch.Back != nil:
 		return ch.Back.Story, ch.Back, reachedOf(ch.Reached, ch.Back), ""
 	}
-	return "", nil, nil, "No story is on. /story lists them."
+	return "", nil, nil, noStoryText
 }
 
 // rewindLocked is why c's chat can't rewind the story on to a checkpoint,
@@ -1006,7 +1006,10 @@ func choiceLabels(cs []story.Link) (out []string, numbered bool) {
 
 // wantKeys are the labels p's DM keyboard should show: the waiting
 // choice's, or none until the question is actually open, or there are too many.
-func wantKeys(p *play) []string {
+func (s *server) wantKeys(p *play) []string {
+	if !s.cfg.Keyboard || !p.Keyboard {
+		return nil
+	}
 	if !p.Open || len(p.Choices) == 0 || p.Input != nil || len(p.Choices) > maxKeys {
 		return nil
 	}
@@ -1048,7 +1051,7 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 	}
 	_, numbered := choiceLabels(p.Choices)
 	buttons := p.Buttons && len(p.Choices) <= 5
-	if want := wantKeys(p); buttons && p.Keyboard && !slices.Equal(p.Keys, want) {
+	if want := s.wantKeys(p); buttons && want != nil && !slices.Equal(p.Keys, want) {
 		buttons = false // the question puts the keys up; a post carries one kind
 	}
 	var b strings.Builder
@@ -1395,7 +1398,7 @@ func (p *play) posts() bool {
 // postLocked queues post op of p's: silent, unless a wait has just ended,
 // when it notifies, once. It is the op's ID. s.mu is held.
 func (s *server) postLocked(p *play, op addon.Op) string {
-	if want := wantKeys(p); p.Keyboard && len(op.Buttons) == 0 && !slices.Equal(p.Keys, want) {
+	if want := s.wantKeys(p); p.Keyboard && len(op.Buttons) == 0 && !slices.Equal(p.Keys, want) {
 		if want == nil {
 			op.NoKeyboard = true
 		} else {
@@ -2334,7 +2337,7 @@ func (s *server) pickCommand(_ context.Context, c *addon.Context, raw json.RawMe
 	s.mu.Unlock()
 	s.save()
 	if why != "" {
-		return addon.Text(why), nil
+		return addon.Text(commandNotice(why)), nil
 	}
 	return s.renew(watch, addon.Result{}), nil // the story going on is answer enough
 }
@@ -2575,7 +2578,7 @@ func (s *server) langPress(c *addon.Context, kind, rest string) addon.Result {
 func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (string, string) {
 	ch := s.chats[c.Chat]
 	if ch == nil || ch.Play == nil {
-		return "", "No story is on. Send /story to see them."
+		return "", noStoryPickText
 	}
 	p := ch.Play
 	switch {

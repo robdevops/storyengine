@@ -309,7 +309,7 @@ func (s *server) mapCommand(c *addon.Context, ch *chat) addon.Result {
 	var mp mapper
 	switch {
 	case p == nil:
-		why = "No story is on. /story lists them."
+		why = statusLine(noStoryText)
 	default:
 		if mp = mapOf(s.stories[p.Story]); mp == nil {
 			why = "This story has no map."

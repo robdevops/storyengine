@@ -165,7 +165,7 @@ func (s *server) handOff(c *addon.Context, ref, key string, pick func(*chat) (id
 	ch := s.chatLocked(c.DM)
 	if ch == nil {
 		s.mu.Unlock()
-		return addon.Text("The story engine is full. Try again later.")
+		return addon.Text(statusLine("The story engine is full. Try again later."))
 	}
 	s.usedLocked(c.DM, ch)
 	dc := dmContext(c)
@@ -202,7 +202,7 @@ func (s *server) handOff(c *addon.Context, ref, key string, pick func(*chat) (id
 		}
 		s.mu.Unlock()
 		s.save()
-		return addon.Text("That couldn't be sent. Try again later.")
+		return addon.Text(statusLine("That couldn't be sent. Try again later."))
 	}
 	if id != "" {
 		if p != nil {
