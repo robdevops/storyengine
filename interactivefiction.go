@@ -17,17 +17,18 @@ import (
 	"github.com/robdevops/storyengine/story"
 )
 
-const glulxHeading = "Glulx interactive fiction (IF)"
+const ifHeading = "interactive fiction (IF)"
 
-func isGlulx(ext string) bool {
+func isIF(ext string) bool {
 	switch strings.ToLower(ext) {
-	case ".ulx", ".gblorb", ".glb", ".blorb":
+	case ".ulx", ".gblorb", ".glb", ".blorb", ".zblorb", ".zlb",
+		".z1", ".z2", ".z3", ".z4", ".z5", ".z6", ".z7", ".z8":
 		return true
 	}
 	return false
 }
 
-func readGlulx(path, id string) (*story.Story, error) {
+func readIF(path, id string) (*story.Story, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -43,10 +44,11 @@ func readGlulx(path, id string) (*story.Story, error) {
 	}
 	title := filepath.Base(path)
 	title = strings.TrimSuffix(title, filepath.Ext(title))
-	if string(header[:4]) != "Glul" {
+	zcode := header[0] >= 1 && header[0] <= 8
+	if !zcode && string(header[:4]) != "Glul" {
 		end := int64(binary.BigEndian.Uint32(header[4:8])) + 8
 		if string(header[:4]) != "FORM" || string(header[8:]) != "IFRS" || end < 12 || end > info.Size() {
-			return nil, errors.New("invalid Glulx container")
+			return nil, errors.New("invalid interactive fiction container")
 		}
 		found := false
 		for pos := int64(12); pos+8 <= end; {
@@ -67,6 +69,14 @@ func readGlulx(path, id string) (*story.Story, error) {
 					}
 					found = string(header[:4]) == "Glul"
 				}
+			case "ZCOD":
+				if size >= 64 {
+					if _, err := file.ReadAt(header[:1], start); err != nil {
+						return nil, err
+					}
+					zcode = header[0] >= 1 && header[0] <= 8
+					found = found || zcode
+				}
 			case "IFmd":
 				var metadata struct {
 					Title string `xml:"story>bibliographic>title"`
@@ -79,8 +89,10 @@ func readGlulx(path, id string) (*story.Story, error) {
 			}
 		}
 		if !found {
-			return nil, errors.New("Blorb contains no Glulx program")
+			return nil, errors.New("Blorb contains no supported program")
 		}
+	} else if zcode && info.Size() < 64 {
+		return nil, errors.New("truncated Z-code header")
 	} else if info.Size() < 36 {
 		return nil, errors.New("truncated Glulx header")
 	}
@@ -92,11 +104,12 @@ func readGlulx(path, id string) (*story.Story, error) {
 	if err != nil {
 		return nil, err
 	}
-	st.Title, st.Category, st.GlulxPath = title, glulxHeading, path
+	st.Title, st.Category, st.IFPath = title, ifHeading, path
+	st.IFZCode = zcode
 	return st, nil
 }
 
-type glulxUpdate struct {
+type glkUpdate struct {
 	Type  string
 	Gen   int
 	Input []struct {
@@ -114,7 +127,7 @@ type glulxUpdate struct {
 	SpecialInput json.RawMessage
 }
 
-func (u glulxUpdate) result() story.Result {
+func (u glkUpdate) result() story.Result {
 	var output strings.Builder
 	for _, window := range u.Content {
 		for _, paragraph := range window.Text {
@@ -157,20 +170,23 @@ func (u glulxUpdate) result() story.Result {
 }
 
 // Run each turn from the saved command history. A fixed initial seed preserves
-// replay for games whose state depends only on input and the Glulx RNG.
-func glulxTurn(path string, commands []string) (story.Result, error) {
+// replay for games whose state depends only on input and the interpreter RNG.
+func ifTurn(path string, zcode bool, commands []string) (story.Result, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	runner := os.Getenv("STORY_GLULXE")
-	if runner == "" {
-		runner = "glulxe-remglk"
+	program, variable, seed := "glulxe-remglk", "STORY_GLULXE", "--rngseed"
+	if zcode {
+		program, variable, seed = "bocfel-remglk", "STORY_BOCFEL", "-z"
+	}
+	if override := os.Getenv(variable); override != "" {
+		program = override
 	}
 	work, err := os.MkdirTemp("", "storyengine-glulx-")
 	if err != nil {
 		return story.Result{}, err
 	}
 	defer os.RemoveAll(work)
-	cmd := exec.CommandContext(ctx, runner, "--rngseed", "1", path)
+	cmd := exec.CommandContext(ctx, program, seed, "1", path)
 	cmd.Dir = work
 	input, err := cmd.StdinPipe()
 	if err != nil {
@@ -197,7 +213,7 @@ func glulxTurn(path string, commands []string) (story.Result, error) {
 	}
 	receive := json.NewDecoder(io.LimitReader(output, 16<<20))
 	for i := 0; ; {
-		var update glulxUpdate
+		var update glkUpdate
 		if err := receive.Decode(&update); err != nil {
 			return story.Result{}, err
 		}
@@ -208,7 +224,7 @@ func glulxTurn(path string, commands []string) (story.Result, error) {
 			if i == len(commands) {
 				return update.result(), nil
 			}
-			return story.Result{}, errors.New("Glulx game ended during replay")
+			return story.Result{}, errors.New("game ended during replay")
 		}
 		request := update.Input[0]
 		if request.Type != "line" && request.Type != "char" {

@@ -24,7 +24,7 @@ import (
 // play is a chat's playthrough of a story: where it is, its variables,
 // the lines still to send and what follows them.
 type play struct {
-	GlulxCommands []string `json:"glulxCommands,omitempty"`
+	IFCommands []string `json:"glulxCommands,omitempty"`
 
 	mapAt    *mapState     // the map state a playthrough starts with, from newPlayLocked: not kept
 	Story    string        `json:"story"`
@@ -296,6 +296,9 @@ const (
 // makes the wait at least as long, in fast mode at most fastDelay, as a
 // delay is; its typing stays at the end.
 func (s *server) linePause(id string, fast bool, prev, line string) (wait, typing time.Duration) {
+	if st := s.stories[id]; st != nil && st.IFPath != "" {
+		return s.scale(systemGap), 0
+	}
 	line, beat := lineBeat(line)
 	if beat > 0 {
 		if fast {
@@ -418,8 +421,8 @@ func (s *server) enterLocked(p *play, name string, m *mapState) error {
 	p.Visits[name]++
 	var r story.Result
 	var err error
-	if st.GlulxPath != "" {
-		r, err = glulxTurn(st.GlulxPath, p.GlulxCommands)
+	if st.IFPath != "" {
+		r, err = ifTurn(st.IFPath, st.IFZCode, p.IFCommands)
 	} else {
 		r, err = st.RenderAfter(ps, p.Vars, p.Visits, nil, prev)
 	}
@@ -1204,22 +1207,22 @@ func answerText(text string) string {
 // answer with nothing left in it is pointed back to the question. s.mu
 // is held.
 func (s *server) answerLocked(c *addon.Context, p *play, text string) {
-	if st := s.stories[p.Story]; st.GlulxPath != "" {
+	if st := s.stories[p.Story]; st.IFPath != "" {
 		command := strings.TrimSpace(text)
 		if command == "" {
 			s.hintLocked(c.Chat, p)
 			return
 		}
-		if len(command) > 1024 || len(p.GlulxCommands) >= 2000 {
-			s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: "Glulx command or command history is too long."})
+		if len(command) > 1024 || len(p.IFCommands) >= 2000 {
+			s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: "Interactive fiction command or command history is too long."})
 			return
 		}
-		p.GlulxCommands = append(p.GlulxCommands, command)
+		p.IFCommands = append(p.IFCommands, command)
 		ch := s.chats[c.Chat]
 		if err := s.enterLocked(p, st.Start, ch.mapOfChat(p.Story)); err != nil {
-			p.GlulxCommands = p.GlulxCommands[:len(p.GlulxCommands)-1]
-			s.log.Printf("Glulx turn failed: %s", errKind(err))
-			s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: "The Glulx interpreter could not complete that command."})
+			p.IFCommands = p.IFCommands[:len(p.IFCommands)-1]
+			s.log.Printf("Interactive fiction turn failed: %s", errKind(err))
+			s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: "The interactive fiction interpreter could not complete that command."})
 			return
 		}
 		now := s.clock.Now()

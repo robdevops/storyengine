@@ -35,7 +35,30 @@ func TestGlulxCatalog(t *testing.T) {
 		t.Fatalf("reload: %d, %v", added, err)
 	}
 	st := r.s.stories["sample"]
-	if st == nil || st.Title != "Alice and Bob" || st.Category != glulxHeading || st.GlulxPath != path {
+	if st == nil || st.Title != "Alice and Bob" || st.Category != ifHeading || st.IFPath != path {
 		t.Fatalf("unexpected story: %#v", st)
+	}
+}
+
+func TestZCodeCatalog(t *testing.T) {
+	r := newRig(t, nil)
+	raw := make([]byte, 64)
+	raw[0] = 8
+	var blorb bytes.Buffer
+	blorb.WriteString("FORM\x00\x00\x00LIFRSZCOD\x00\x00\x00@")
+	blorb.Write(raw)
+	for name, data := range map[string][]byte{"alice.z8": raw, "bob.zblorb": blorb.Bytes()} {
+		if err := os.WriteFile(filepath.Join(r.s.cfg.StoryDir, name), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if added, err := r.s.reload(); err != nil || added != 2 {
+		t.Fatalf("reload: %d, %v", added, err)
+	}
+	for _, name := range []string{"alice", "bob"} {
+		st := r.s.stories[name]
+		if st == nil || !st.IFZCode || st.Category != ifHeading {
+			t.Fatalf("unexpected story: %#v", st)
+		}
 	}
 }

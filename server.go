@@ -278,10 +278,10 @@ func (s *server) loadStories() error {
 	files := map[string]string{} // the file each id was taken from
 	for _, e := range entries {
 		ext := filepath.Ext(e.Name())
-		if !e.IsDir() && isGlulx(ext) {
+		if !e.IsDir() && isIF(ext) {
 			id := cutID(cleanID(strings.TrimSuffix(e.Name(), ext)))
 			s.loadOne(files, e.Name(), id, func() read {
-				st, err := readGlulx(filepath.Join(s.cfg.StoryDir, e.Name()), id)
+				st, err := readIF(filepath.Join(s.cfg.StoryDir, e.Name()), id)
 				return read{st: st, err: err}
 			})
 			continue

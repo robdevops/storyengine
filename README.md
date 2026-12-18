@@ -192,17 +192,21 @@ A story in any format plays the same way: as if written in Twee, so
 endings, rewinds, checkpoints and add-ons work alike. A short sample,
 [`stories/relay.twee`](stories/relay.twee), comes with it.
 
-### Glulx interactive fiction (IF)
+### interactive fiction (IF)
 
-Put your own `.ulx` or Glulx Blorb file in the stories directory. The
-library lists it under **Glulx interactive fiction (IF)**, using the
-Blorb title when available. Start it with `/story`, then type commands
-in the DM. For a single-key prompt, type the key or reply `enter`.
+Put your own Glulx (`.ulx`) or Z-code (`.z1` through `.z8`) file in the
+stories directory. Blorb containers for either format work too.
+The library lists both under **interactive fiction (IF)** and uses the
+Blorb title when available. Start a game with `/story`, then type
+commands in the DM. For a single-key prompt, type the key or reply `enter`.
 
-Install [Glulxe](https://github.com/erkyrath/glulxe) built with
-[RemGlk](https://github.com/erkyrath/remglk) on the bot host. Make it
-available as `glulxe-remglk`, or set `STORY_GLULXE` to the executable's
-absolute path in the add-on environment. This integration supports text
+On the bot host, use interpreters built with
+[RemGlk](https://github.com/erkyrath/remglk). For Glulx, install
+[Glulxe](https://github.com/erkyrath/glulxe) as `glulxe-remglk` or set
+`STORY_GLULXE` to its absolute path. For Z-code, install
+[Bocfel](https://www.bocfel.org/) as `bocfel-remglk` or set
+`STORY_BOCFEL` to its absolute path in the add-on environment.
+This integration supports text
 and keyboard input. It resumes by replaying the saved commands with a
 fixed initial random seed, so stories that depend on external state
 such as the clock may diverge. Graphics, audio, and file prompts are
