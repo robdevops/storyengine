@@ -11,7 +11,7 @@ import (
 
 func TestPlaythroughFolder(t *testing.T) {
 	dir := t.TempDir()
-	writeFiles(t, dir, map[string]string{"secret.twee": ":: Start\n[[Hidden]]\n:: Hidden\nSecret.\n", "other.tw": ":: Start\n[[Start]]\n", "secret.add.twee": ":: StoryTitle\nSecret\n"})
+	writeFiles(t, dir, map[string]string{"secret.twee": ":: Start\n[[Hidden]]\n:: Hidden\nPrivate line.\n", "other.tw": ":: Start\n[[Start]]\n", "secret.add.twee": ":: StoryTitle\nSecret\n"})
 	writeFiles(t, filepath.Join(dir, "nested"), map[string]string{"broken.twee": ":: Start\n[[Missing]]\n"})
 	var out bytes.Buffer
 	args := []string{dir, "-runs", "3", "-steps", "4"}
@@ -24,7 +24,7 @@ func TestPlaythroughFolder(t *testing.T) {
 	if err != nil || json.Unmarshal(b, &report) != nil || len(report.Rows) != 3 {
 		t.Fatal(err, out.String())
 	}
-	for _, secret := range []string{"Secret", "secret", "Hidden", "Missing", "Start", dir} {
+	for _, secret := range []string{"Private line", "secret", "Hidden", "Missing", "Start", dir} {
 		if strings.Contains(string(b)+out.String(), secret) {
 			t.Fatal("leak", secret)
 		}
@@ -51,7 +51,7 @@ func TestPlaythroughPackage(t *testing.T) {
 	path := filepath.Join(dir, "game.zip")
 	var out bytes.Buffer
 	playthrough([]string{"-runs", "1", path}, &out)
-	if strings.Count(out.String(), fileDigest(path)) != 3 {
+	if strings.Contains(out.String(), fileDigest(path)) || !strings.Contains(out.String(), "Alice am Tor") {
 		t.Fatal(out.String())
 	}
 	if !strings.Contains(helpText, "playthrough STORY|FOLDER") {

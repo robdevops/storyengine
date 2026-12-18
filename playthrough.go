@@ -11,11 +11,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/robdevops/storyengine/story"
 )
 
 type trialRow struct {
+	title  string
 	SHA256 string `json:"sha256"`
 	Index  int    `json:"story"`
 	story.Counts
@@ -211,32 +213,38 @@ func (r *trialReport) add(sum string, st *story.Story, err error) error {
 		}
 	}
 	if err != nil || st == nil {
-		r.Rows = append(r.Rows, trialRow{sum, index, story.Counts{Errors: 1}})
+		r.Rows = append(r.Rows, trialRow{"", sum, index, story.Counts{Errors: 1}})
 		return nil
 	}
-	r.Rows = append(r.Rows, trialRow{sum, index, st.Playthrough(r.Seed, r.Runs, r.Steps)})
+	r.Rows = append(r.Rows, trialRow{st.Title, sum, index, st.Playthrough(r.Seed, r.Runs, r.Steps)})
 	for i := range st.Extras {
-		r.Rows = append(r.Rows, trialRow{sum, index + i + 1, st.Extra(i).Playthrough(r.Seed, r.Runs, r.Steps)})
+		extra := st.Extra(i)
+		r.Rows = append(r.Rows, trialRow{extra.Title, sum, index + i + 1, extra.Playthrough(r.Seed, r.Runs, r.Steps)})
 	}
 	return nil
 }
 
 func (r *trialReport) print(out io.Writer, old *trialReport) {
 	fmt.Fprintf(out, "Seed %d, %d runs per story, %d steps per run\n\n", r.Seed, r.Runs, r.Steps)
-	headings := [...]string{"SHA-256", "Story", "Runs", "Endings reached/listed", "Errors", "Stuck", "Never offered"}
+	headings := [...]string{"Title", "Story", "Runs", "Endings reached/listed", "Errors", "Stuck", "Never offered"}
 	widths := [len(headings)]int{}
 	for i, heading := range headings {
 		widths[i] = len(heading)
 	}
 	rows := make([][len(headings)]string, 0, len(r.Rows))
 	for _, v := range r.Rows {
+		title := strings.Join(strings.Fields(v.title), " ")
+		if title == "" {
+			title = "Untitled"
+		}
+		title = strings.ReplaceAll(title, "|", `\|`)
 		row := [len(headings)]string{
-			v.SHA256, fmt.Sprint(v.Index), fmt.Sprint(v.Runs),
+			title, fmt.Sprint(v.Index), fmt.Sprint(v.Runs),
 			fmt.Sprintf("%d/%d", v.Reached, v.Listed), fmt.Sprint(v.Errors),
 			fmt.Sprint(v.Stuck), fmt.Sprint(v.NeverOffered),
 		}
 		for i, cell := range row {
-			widths[i] = max(widths[i], len(cell))
+			widths[i] = max(widths[i], utf8.RuneCountInString(cell))
 		}
 		rows = append(rows, row)
 	}
@@ -275,7 +283,7 @@ func (r *trialReport) print(out io.Writer, old *trialReport) {
 		before[key{v.SHA256, v.Index}] = v.Counts
 	}
 	changed, added := 0, 0
-	for _, v := range r.Rows {
+	for i, v := range r.Rows {
 		k := key{v.SHA256, v.Index}
 		b, ok := before[k]
 		delete(before, k)
@@ -285,7 +293,7 @@ func (r *trialReport) print(out io.Writer, old *trialReport) {
 		}
 		if b != v.Counts {
 			changed++
-			fmt.Fprintf(out, "\n%s #%d changes: runs %+d, reached %+d, listed %+d, errors %+d, stuck %+d, never offered %+d\n", v.SHA256, v.Index, v.Runs-b.Runs, v.Reached-b.Reached, v.Listed-b.Listed, v.Errors-b.Errors, v.Stuck-b.Stuck, v.NeverOffered-b.NeverOffered)
+			fmt.Fprintf(out, "\n%s #%d changes: runs %+d, reached %+d, listed %+d, errors %+d, stuck %+d, never offered %+d\n", rows[i][0], v.Index, v.Runs-b.Runs, v.Reached-b.Reached, v.Listed-b.Listed, v.Errors-b.Errors, v.Stuck-b.Stuck, v.NeverOffered-b.NeverOffered)
 		}
 	}
 	fmt.Fprintf(out, "\nChanged %d, added %d, removed %d\n", changed, added, len(before))
