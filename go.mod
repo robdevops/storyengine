@@ -4,7 +4,7 @@ go 1.27.0
 
 toolchain go1.27.3
 
-require github.com/robdevops/signalbot v0.0.0-20261217145443-9607e5267d6a
+require github.com/robdevops/signalbot v0.0.0-20261218015206-2a2941f3dc1b
 
 require (
 	golang.org/x/image v0.47.0 // indirect

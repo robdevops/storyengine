@@ -2195,3 +2195,63 @@ func TestChoiceOf(t *testing.T) {
 		t.Errorf("past z: %q %q", choiceLetter(25), choiceLetter(26))
 	}
 }
+
+// TestKeyboard: in a DM with a reply keyboard, the choice's labels go up
+// on the first line before it, so the question keeps its buttons; a typed
+// label picks the choice; the keys come down with the next post.
+func TestKeyboard(t *testing.T) {
+	r := newRig(t, nil)
+	ctx := from(aliceDM, alice, r.clock.Now())
+	ctx.Buttons, ctx.Keyboard = true, true
+	r.c.tool(storyTool, map[string]string{"args": "test"}, ctx)
+	r.clock.advance(time.Minute)
+	ops := r.ops()
+	if len(ops) != 2 || !slices.Equal(ops[0].Keyboard, []string{"Go left", "Go right"}) || ops[1].Keyboard != nil || len(ops[1].Buttons) != 2 {
+		t.Fatalf("lines %+v", ops)
+	}
+	kctx := from(aliceDM, alice, r.clock.Now())
+	kctx.Keyboard = true
+	r.c.tool(replyTool, map[string]string{"text": "Go right"}, kctx)
+	r.clock.advance(time.Minute)
+	var down bool
+	for _, o := range r.ops() {
+		if o.Op == "post" && o.Keyboard != nil {
+			t.Errorf("keys again %+v", o)
+		}
+		down = down || o.NoKeyboard
+	}
+	if !down {
+		t.Error("the keys stayed up")
+	}
+	r.s.mu.Lock()
+	defer r.s.mu.Unlock()
+	if p := r.s.chats[aliceDM].Play; p != nil && p.Keys != nil {
+		t.Errorf("keys %q", p.Keys)
+	}
+}
+
+// TestKeyboardAsk: a question with no line before it carries the keys
+// itself, and its choices numbered, as one post can't carry both.
+func TestKeyboardAsk(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "bare", `:: Start
+<<choice [[Stay|End]]>> <<choice [[Go|End]]>>
+
+:: End
+Done.
+`)
+	r.restart(nil)
+	ctx := from(aliceDM, alice, r.clock.Now())
+	ctx.Buttons, ctx.Keyboard = true, true
+	r.c.tool(storyTool, map[string]string{"args": "bare"}, ctx)
+	r.clock.advance(time.Minute)
+	var q outboxOp
+	for _, o := range r.ops() {
+		if o.Op == "post" {
+			q = o
+		}
+	}
+	if !slices.Equal(q.Keyboard, []string{"Stay", "Go"}) || q.Buttons != nil || !strings.Contains(q.Text, "a. _Stay_") {
+		t.Fatalf("the question %+v", q)
+	}
+}

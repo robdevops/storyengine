@@ -381,6 +381,16 @@ by the shape of the app's code and layouts, never by a game's names:
 On networks with buttons (Telegram, Discord, Slack), the choices are
 buttons on the message that asks the question.
 
+- **The keyboard:** in a DM on a network with a reply keyboard
+  (Telegram), a choice of 5 or fewer is also the chat's keyboard, its
+  buttons the choices' labels. The keyboard goes up with the first post
+  of the passage that asks it, so that the question keeps its own
+  buttons; a question with no post before it carries the keyboard
+  itself, with its choices lettered under it, as one message can't
+  carry both. It comes down with the first post after the choice is
+  made. A key sends its label as typed, which picks the choice at once
+  without the model; a key of an older choice is read like any typed
+  answer.
 - **The story list:** `/story` with no story on, or `/story list`, shows
   each story as a button with its title, which starts it (up to 25,
   packed into 5 rows; past that, and on Signal, a list of the titles,

@@ -24,37 +24,39 @@ import (
 // play is a chat's playthrough of a story: where it is, its variables,
 // the lines still to send and what follows them.
 type play struct {
-	mapAt   *mapState     // the map state a playthrough starts with, from newPlayLocked: not kept
-	Story   string        `json:"story"`
-	Passage string        `json:"passage"`
-	Vars    story.Vars    `json:"vars"`
-	Visits  story.Visits  `json:"visits,omitempty"`  // the times each passage has been entered
-	Lines   []string      `json:"lines,omitempty"`   // still to send, in order
-	Choices []story.Link  `json:"choices,omitempty"` // offered once the lines are sent
-	Input   *story.Input  `json:"input,omitempty"`   // or a typed answer asked for, once the lines are sent
-	Speaker string        `json:"speaker,omitempty"` // the speaker of the last line, by its tag: StoryBusy's and StoryWaiting's _speaker
-	Open    bool          `json:"open,omitempty"`    // the choices are posted, waiting for a pick
-	Ask     string        `json:"ask,omitempty"`     // the text that asked the open choice
-	AskPost string        `json:"askPost,omitempty"` // the post op that asked it, with its buttons
-	AskText string        `json:"askText,omitempty"` // that post's text, sent again when its buttons change
-	Said    []string      `json:"said,omitempty"`    // the last lines sent, for the model reading a typed answer
-	Loud    bool          `json:"loud,omitempty"`    // a wait just ended: the next post notifies
-	Delay   time.Duration `json:"delay,omitempty"`   // a wait after the lines, before Next
-	OwnBusy bool          `json:"ownBusy,omitempty"` // the lines end with the delay's own busy line: no other is posted
-	Waiting bool          `json:"waiting,omitempty"` // in that wait, until Due
-	Next    string        `json:"next,omitempty"`    // the passage after the lines (and Delay)
-	End     bool          `json:"end,omitempty"`     // the story ends after the lines
-	Due     time.Time     `json:"due"`               // when the next line or step is due; zero while a choice is open or paused
-	Typing  time.Time     `json:"typing,omitzero"`   // when "typing…" starts before that line, the line before read; zero: from the start
-	Paused  bool          `json:"paused,omitempty"`  // due past the posting window: waits for /story
-	Step    int           `json:"step"`              // counts the choices offered, so a stale press is ignored
-	Group   bool          `json:"group,omitempty"`   // a play saved before stories left groups: read only to stop it at start (newServer)
-	Active  time.Time     `json:"active"`            // the chat's last /story, /pick or press: the posting window runs from it
-	Buttons bool          `json:"buttons,omitempty"` // the chat shows buttons
-	Mark    *mark         `json:"mark,omitempty"`    // the last checkpoint reached
-	Reached []mark        `json:"reached,omitempty"` // every checkpoint reached, in the order first reached; none saved before it was kept
-	Watch   string        `json:"watch,omitempty"`   // the ID of the watch that takes typed answers
-	Run     int           `json:"run,omitempty"`     // the chat's count of plays, this one's
+	mapAt    *mapState     // the map state a playthrough starts with, from newPlayLocked: not kept
+	Story    string        `json:"story"`
+	Passage  string        `json:"passage"`
+	Vars     story.Vars    `json:"vars"`
+	Visits   story.Visits  `json:"visits,omitempty"`   // the times each passage has been entered
+	Lines    []string      `json:"lines,omitempty"`    // still to send, in order
+	Choices  []story.Link  `json:"choices,omitempty"`  // offered once the lines are sent
+	Input    *story.Input  `json:"input,omitempty"`    // or a typed answer asked for, once the lines are sent
+	Speaker  string        `json:"speaker,omitempty"`  // the speaker of the last line, by its tag: StoryBusy's and StoryWaiting's _speaker
+	Open     bool          `json:"open,omitempty"`     // the choices are posted, waiting for a pick
+	Ask      string        `json:"ask,omitempty"`      // the text that asked the open choice
+	AskPost  string        `json:"askPost,omitempty"`  // the post op that asked it, with its buttons
+	AskText  string        `json:"askText,omitempty"`  // that post's text, sent again when its buttons change
+	Said     []string      `json:"said,omitempty"`     // the last lines sent, for the model reading a typed answer
+	Loud     bool          `json:"loud,omitempty"`     // a wait just ended: the next post notifies
+	Delay    time.Duration `json:"delay,omitempty"`    // a wait after the lines, before Next
+	OwnBusy  bool          `json:"ownBusy,omitempty"`  // the lines end with the delay's own busy line: no other is posted
+	Waiting  bool          `json:"waiting,omitempty"`  // in that wait, until Due
+	Next     string        `json:"next,omitempty"`     // the passage after the lines (and Delay)
+	End      bool          `json:"end,omitempty"`      // the story ends after the lines
+	Due      time.Time     `json:"due"`                // when the next line or step is due; zero while a choice is open or paused
+	Typing   time.Time     `json:"typing,omitzero"`    // when "typing…" starts before that line, the line before read; zero: from the start
+	Paused   bool          `json:"paused,omitempty"`   // due past the posting window: waits for /story
+	Step     int           `json:"step"`               // counts the choices offered, so a stale press is ignored
+	Group    bool          `json:"group,omitempty"`    // a play saved before stories left groups: read only to stop it at start (newServer)
+	Active   time.Time     `json:"active"`             // the chat's last /story, /pick or press: the posting window runs from it
+	Buttons  bool          `json:"buttons,omitempty"`  // the chat shows buttons
+	Keyboard bool          `json:"keyboard,omitempty"` // the DM shows a reply keyboard
+	Keys     []string      `json:"keys,omitempty"`     // the labels on the DM's reply keyboard now
+	Mark     *mark         `json:"mark,omitempty"`     // the last checkpoint reached
+	Reached  []mark        `json:"reached,omitempty"`  // every checkpoint reached, in the order first reached; none saved before it was kept
+	Watch    string        `json:"watch,omitempty"`    // the ID of the watch that takes typed answers
+	Run      int           `json:"run,omitempty"`      // the chat's count of plays, this one's
 	// AskedAt is when the open question was last posted, and Reminded how
 	// many reminders of it have been posted since: the reminders still to
 	// come follow from them (remindAt).
@@ -497,7 +499,7 @@ func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark, be
 func (s *server) newPlayLocked(c *addon.Context, id string, at *mark, before []mark) (*play, error) {
 	st := s.stories[id]
 	now := s.clock.Now()
-	p := &play{Story: id, Vars: story.Vars{}, Buttons: c.Buttons,
+	p := &play{Story: id, Vars: story.Vars{}, Buttons: c.Buttons, Keyboard: c.Keyboard,
 		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36)}
 	start := st.Start
 	if at != nil && at.Story == id && st.Passages[at.Passage] != nil {
@@ -745,6 +747,7 @@ func (s *server) openLocked(c *addon.Context, ch *chat, id string) string {
 func (s *server) goLocked(c *addon.Context, p *play) {
 	now := s.clock.Now()
 	p.Active, p.Paused, p.Buttons = now, false, c.Buttons
+	p.Keyboard = c.Keyboard
 	if p.Open {
 		s.offerLocked(c.Chat, p)
 		s.armLocked(c.Chat, p) // its reminders
@@ -1001,6 +1004,19 @@ func choiceLabels(cs []story.Link) (out []string, numbered bool) {
 	return out, numbered
 }
 
+// wantKeys are the labels p's DM keyboard should show: the waiting
+// choice's, or none when no choice is waiting or there are too many.
+func wantKeys(p *play) []string {
+	if len(p.Choices) == 0 || p.Input != nil || len(p.Choices) > maxKeys {
+		return nil
+	}
+	ls, _ := choiceLabels(p.Choices)
+	return ls
+}
+
+// maxKeys is the most keys a reply keyboard takes.
+const maxKeys = 5
+
 // offerLocked opens p's choices, asked by ask, or by the text that asked
 // them before if ask is empty: one message, the question, with the
 // choices as its buttons where the chat shows buttons; elsewhere, or where
@@ -1032,6 +1048,9 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 	}
 	_, numbered := choiceLabels(p.Choices)
 	buttons := p.Buttons && len(p.Choices) <= 5
+	if want := wantKeys(p); buttons && p.Keyboard && !slices.Equal(p.Keys, want) {
+		buttons = false // no earlier post put the keys up: this one does, and a post carries one kind
+	}
 	var b strings.Builder
 	b.WriteString(styled(p.Ask))
 	if !buttons || numbered {
@@ -1376,6 +1395,14 @@ func (p *play) posts() bool {
 // postLocked queues post op of p's: silent, unless a wait has just ended,
 // when it notifies, once. It is the op's ID. s.mu is held.
 func (s *server) postLocked(p *play, op addon.Op) string {
+	if want := wantKeys(p); p.Keyboard && len(op.Buttons) == 0 && !slices.Equal(p.Keys, want) {
+		if want == nil {
+			op.NoKeyboard = true
+		} else {
+			op.Keyboard = want
+		}
+		p.Keys = want
+	}
 	if p.Loud {
 		p.Loud = false
 		return s.queueLoud(op)
@@ -1818,7 +1845,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	}
 	p := ch.Play
 	now := s.clock.Now()
-	p.Active = now
+	p.Active, p.Keyboard = now, c.Keyboard
 	switch {
 	case p.Paused: // carry on, as /story does
 		p.Paused = false
