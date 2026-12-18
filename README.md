@@ -56,8 +56,9 @@ in a DM; other story commands get no answer there.
   in English in your DM. A story already on keeps its language.
 - **Choices:** on Telegram, Discord and Slack, the choices are buttons
   on the message that asks the question; after a tap, they stay, the
-  choice made marked ✓. In a Telegram DM they are also the chat's
-  keyboard buttons, there until the choice is made. On Signal, that message lists the choices,
+  choice made marked ✓. In a Telegram DM with the reply keyboard enabled,
+  the question instead sets the chat's keyboard buttons, there until the
+  choice is made, and lists the choices in its text. On Signal, that message lists the choices,
   lettered and in italics, as your possible replies: reply with a
   letter, or in your own words. `/pick` and the
   letter works everywhere too.

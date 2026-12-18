@@ -383,11 +383,10 @@ buttons on the message that asks the question.
 
 - **The keyboard:** in a DM on a network with a reply keyboard
   (Telegram), a choice of 5 or fewer is also the chat's keyboard, its
-  buttons the choices' labels. The keyboard goes up with the first post
-  of the passage that asks it, so that the question keeps its own
-  buttons; a question with no post before it carries the keyboard
-  itself, with its choices lettered under it, as one message can't
-  carry both. It comes down with the first post after the choice is
+  buttons the choices' labels. The keyboard goes up only with the
+  question itself, never during the preceding story lines. Its choices
+  are lettered underneath it instead of inline buttons, as one message
+  can't carry both. It comes down with the first post after the choice is
   made. A key sends its label as typed, which picks the choice at once
   without the model; a key of an older choice is read like any typed
   answer.
