@@ -52,7 +52,7 @@ const helpText = `storyengine: plays chat stories, as an addon of signalbot.
   storyengine check [FILE…]   what in each story, folder or package can't be played;
                               -v (--verbose) shows every note, -vv more detail;
                               with no FILE, the current folder
-  storyengine slim [PACKAGE|FOLDER] [-o OUT]
+  storyengine slim [-v] [PACKAGE|FOLDER] [-o OUT]
                               a copy of a game package with only what stories need;
                               a folder's packages each, by default the current one
   storyengine fixstamp [-check] PACKAGE FIXFILE

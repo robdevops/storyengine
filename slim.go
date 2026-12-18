@@ -110,8 +110,9 @@ read from it plays the same as from PACKAGE; else nothing is written,
 and it exits 1.
 
 OUT is the copy's file, or a folder to write it in by PACKAGE's own
-name, made if need be; by default slim/ beside PACKAGE, but for a
-PACKAGE in the stories folder itself OUT must be given. Its fix files (PACKAGE.fix.XX.json)
+name, made if need be; by default the current folder, or its slim/
+folder for a PACKAGE in it, but there OUT must be given if it is the
+stories folder itself. Its fix files (PACKAGE.fix.XX.json)
 are copied beside the copy, by its name, so they apply to it. Put the
 copy in place of the full package: the two in one stories folder are
 the same app, and one is left out. A Unity build for Android, or made
@@ -136,7 +137,7 @@ a folder; with neither, the current folder.
 // slimFolderOf slims each package in dir, not in its folders, to dest:
 // a folder, slim/ beside each by default.
 func slimFolderOf(dir, dest string, verbose bool, out io.Writer) int {
-	if dest == "" && isStoriesFolder(dir) {
+	if dest == "" && inHere(filepath.Join(dir, "x")) && isStoriesFolder(dir) {
 		fmt.Fprintf(out, "%s: is the stories folder itself, where a %s/ folder would be read as a game folder of its own: name where to write the copies with -o OUT\n", dir, slimFolder)
 		return 1
 	}
@@ -180,10 +181,13 @@ func slimOne(pkg, dest string, verbose bool, out io.Writer) int {
 	if kind := slimUnsupported(pkg); kind != "" {
 		return fail("slim is not supported yet for this kind of package: %s", kind)
 	}
-	if dest == "" && isStoriesFolder(filepath.Dir(pkg)) {
+	if dest == "" && inHere(pkg) && isStoriesFolder(filepath.Dir(pkg)) {
 		return fail("is in the stories folder itself, where a %s/ folder would be read as a game folder of its own: name where to write the copy with -o OUT", slimFolder)
 	}
 	dest = slimDest(pkg, dest)
+	if abs, err := filepath.Abs(dest); err == nil {
+		dest = abs // read the same from wherever it is run
+	}
 	if !isPackage(dest) {
 		return fail("%s: not a package's name: storyengine reads .apk, .zip, .xapk, .apks or .apkm, but no config.*.apk", dest)
 	}
@@ -289,16 +293,28 @@ func slimArgs(args []string) (pkg, dest string, ok bool) {
 }
 
 // slimDest is where the slim copy of pkg is written for an OUT of dest:
-// slim/ beside pkg by its name if dest is "", a folder's file by pkg's
-// name if dest is a folder, else dest.
+// if dest is "", the current folder by pkg's name, or its slim/ folder if
+// pkg is in it; a folder's file by pkg's name if dest is a folder, else
+// dest.
 func slimDest(pkg, dest string) string {
 	if dest == "" {
-		return filepath.Join(filepath.Dir(pkg), slimFolder, filepath.Base(pkg))
+		here, _ := filepath.Abs(".")
+		if inHere(pkg) {
+			here = filepath.Join(here, slimFolder)
+		}
+		return filepath.Join(here, filepath.Base(pkg))
 	}
 	if st, err := os.Stat(dest); err == nil && st.IsDir() || strings.HasSuffix(dest, string(filepath.Separator)) || strings.HasSuffix(dest, zipSep) {
 		return filepath.Join(dest, filepath.Base(pkg))
 	}
 	return dest
+}
+
+// inHere reports whether the file at path is in the current folder.
+func inHere(path string) bool {
+	a, err1 := filepath.Abs(filepath.Dir(path))
+	b, err2 := filepath.Abs(".")
+	return err1 == nil && err2 == nil && a == b
 }
 
 // sameFile reports whether dest is the file pkg, of info.

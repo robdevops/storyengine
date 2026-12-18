@@ -97,6 +97,7 @@ func TestSlimFaces(t *testing.T) {
 	dir := filepath.Join(root, "faces")
 	writeFiles(t, dir, map[string]string{"g.apk": withJunk(t, facesApp(t))})
 	pkg := filepath.Join(dir, "g.apk")
+	t.Chdir(dir) // slim/ in the current folder, as the package is in it
 	out, code := slimOut("-v", pkg)
 	if code != 0 || !strings.Contains(out, "plays the same: 1 stories") || !strings.Contains(out, "3 pictures") {
 		t.Fatalf("slim: %d\n%s", code, out)
@@ -150,6 +151,7 @@ func TestSlimMap(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "garden")
 	writeFiles(t, dir, map[string]string{"garden.apk": withJunk(t, planPackage(t, planApp{}))})
 	pkg := filepath.Join(dir, "garden.apk")
+	t.Chdir(dir)
 	out, code := slimOut("-v", pkg)
 	if code != 0 || !strings.Contains(out, "1 maps") {
 		t.Fatalf("slim: %d\n%s", code, out)
@@ -222,6 +224,7 @@ func TestSlimStoriesFolder(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "stories")
 	writeFiles(t, root, map[string]string{"g.apk": facesApp(t)})
 	t.Setenv("STORY_DIR", "")
+	t.Chdir(root)
 	if out, code := slimOut(filepath.Join(root, "g.apk")); code != 1 || !strings.Contains(out, "name where to write the copy with -o OUT") {
 		t.Errorf("%d\n%s", code, out)
 	}
@@ -363,6 +366,7 @@ func TestSlimRefused(t *testing.T) {
 func TestSlimFolder(t *testing.T) {
 	root := t.TempDir()
 	writeFiles(t, root, map[string]string{"g.apk": facesApp(t), "h.apk": facesApp(t), "notes.txt": "Alice"})
+	t.Chdir(root)
 	if out, code := slimOut(root); code != 0 || strings.Count(out, " MB OK\n") != 2 {
 		t.Errorf("folder: %d\n%s", code, out)
 	}
@@ -378,6 +382,14 @@ func TestSlimFolder(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dest, "h.apk")); err != nil {
 		t.Error(err)
+	}
+	elsewhere := t.TempDir()
+	t.Chdir(elsewhere) // from another folder, the copy is written in it
+	if out, code := slimOut(filepath.Join(root, "g.apk")); code != 0 || !strings.HasSuffix(out, " -> "+filepath.Join(elsewhere, "g.apk")+": 0.0 MB OK\n") {
+		t.Errorf("elsewhere: %d\n%s", code, out)
+	}
+	if out, code := slimOut(filepath.Join(root, "h.apk"), "-o", "."); code != 0 || !strings.HasSuffix(out, " -> "+filepath.Join(elsewhere, "h.apk")+": 0.0 MB OK\n") {
+		t.Errorf("-o .: %d\n%s", code, out)
 	}
 	t.Chdir(t.TempDir())
 	if out, code := slimOut(); code != 1 || !strings.Contains(out, "no game package in it") {
@@ -418,6 +430,7 @@ func TestSlimUnity(t *testing.T) {
 	root := t.TempDir()
 	pkg := filepath.Join(root, "garden", "game.zip")
 	writeTree(t, root, map[string][]byte{"garden/game.zip": zipTree(t, "Garden", all, false)})
+	t.Chdir(filepath.Dir(pkg))
 	out, code := slimOut("-v", pkg)
 	dest := filepath.Join(root, "garden", slimFolder, "game.zip")
 	want := fmt.Sprintf("%d of its %d files kept (%d scene and asset files, %d code, 1 resource files of pictures)",
