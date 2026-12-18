@@ -322,7 +322,7 @@ func TestUnityZip(t *testing.T) {
 	})
 	r.restart(nil)
 	r.restart(nil)
-	if strings.Count(r.logs.String(), "cache hit") != 2 {
+	if strings.Count(r.logs.String(), "(cached)") != 2 {
 		t.Fatal(r.logs.String())
 	}
 	if ids := storyIDs(r); !slices.Equal(ids, []string{"alice-at-the-gate_en", "garden_en"}) {

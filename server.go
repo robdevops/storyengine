@@ -1713,9 +1713,13 @@ func holdsGame(dir string) bool {
 // readIn tells the bot's log how long a folder or package took to read,
 // with how many stories it has; in its own log too.
 func (s *server) readIn(name string, n int, began time.Time, hit bool) {
-	line := fmt.Sprintf("%s: %d stories read in %s", name, n, time.Since(began).Round(100*time.Millisecond))
+	noun := "stories"
+	if n == 1 {
+		noun = "story"
+	}
+	line := fmt.Sprintf("%s: (%d %s) %s", name, n, noun, time.Since(began).Round(100*time.Millisecond))
 	if hit {
-		line += " (cache hit)"
+		line += " (cached)"
 	}
 	s.log.Print(line)
 	s.srv.Log("info", line)

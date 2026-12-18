@@ -204,7 +204,7 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
    ```
 
    **Startup cache.** The first load converts and checks each story package,
-   including `.slim.zip` archives. Later starts log `cache hit` for unchanged
+   including `.slim.zip` archives. Later starts log `(cached)` for unchanged
    packages. Keep the original files in place. The engine still scans the
    archives and reconnects resources such as pictures and maps. Changes to
    an archive, its add-ons or translation fixes invalidate that package.

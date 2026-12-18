@@ -25,9 +25,9 @@ func TestPackageCache(t *testing.T) {
 		if strings.Count(logs, "game.slim.zip:") != 1 {
 			t.Fatalf("expected one package log: %s", logs)
 		}
-		_, timing, ok := strings.Cut(logs, "game.slim.zip: 1 stories read in ")
+		_, timing, ok := strings.Cut(logs, "game.slim.zip: (1 story) ")
 		line, _, _ := strings.Cut(timing, "\n")
-		if !ok || strings.HasSuffix(line, " (cache hit)") != hit {
+		if !ok || strings.HasSuffix(line, " (cached)") != hit {
 			t.Fatalf("want cache hit %v: %s", hit, logs)
 		}
 		st := r.s.stories["alice_en"]
@@ -82,7 +82,7 @@ func TestCacheResources(t *testing.T) {
 	})
 	r.restart(nil)
 	r.restart(nil)
-	if strings.Count(r.logs.String(), "cache hit") != 3 {
+	if strings.Count(r.logs.String(), "(cached)") != 3 {
 		t.Fatal(r.logs.String())
 	}
 	st := r.s.stories["faces_en"]
@@ -113,7 +113,7 @@ func TestCacheTranslation(t *testing.T) {
 			}
 		}
 	}
-	if strings.Count(r.logs.String(), "cache hit") != 2 {
+	if strings.Count(r.logs.String(), "(cached)") != 2 {
 		t.Fatal(r.logs.String())
 	}
 }
