@@ -239,6 +239,20 @@ func TestDroppedInCheck(t *testing.T) {
 	}
 }
 
+// TestCheckFolderOfPackages: check on a folder of packages, not the
+// stories folder, checks each package as its own story.
+func TestCheckFolderOfPackages(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"a.apk": appAPK(t, "org.example.alice", aliceAssets()),
+		"b.apk": appAPK(t, "org.example.bob", aliceAssets()),
+	})
+	var out bytes.Buffer
+	if code := checkFiles([]string{dir}, &out); code != 0 || strings.Count(out.String(), " — 3 languages") != 2 || !strings.Contains(out.String(), "2 stories checked") {
+		t.Errorf("%d\n%s", code, out.String())
+	}
+}
+
 // copyStory is a story of n passages after its title and Start, each
 // line of the first odd of them Bob's, not Alice's.
 func copyStory(title string, n, odd int) string {

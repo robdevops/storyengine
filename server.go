@@ -1444,11 +1444,20 @@ func checkFiles(args []string, out io.Writer) int {
 // line of its own if each is set.
 func checkPaths(paths []string, each bool, out io.Writer) int {
 	if len(paths) == 0 {
-		paths = here()
+		paths = []string{"."}
 	}
 	var expanded []string
+	dropped := map[string]bool{} // a package in a folder of them, read as if in the stories folder
 	for _, p := range paths {
-		expanded = append(expanded, inStoriesFolder(p)...)
+		ps := inStoriesFolder(p)
+		if len(ps) > 1 || len(ps) == 1 && ps[0] != p {
+			if entries, err := os.ReadDir(p); err == nil && !isStoriesFolder(p) && packagesOnly(entries) {
+				for _, q := range ps {
+					dropped[q] = true
+				}
+			}
+		}
+		expanded = append(expanded, ps...)
 	}
 	paths = expanded
 	if len(paths) == 0 {
@@ -1459,17 +1468,21 @@ func checkPaths(paths []string, each bool, out io.Writer) int {
 	l, _ := out.(*checkLog)
 	for _, path := range paths {
 		l.begin()
-		code = max(code, checkPath(path, each, out))
+		code = max(code, checkPath(path, dropped[path], each, out))
 		l.end(path)
 	}
 	return code
 }
 
 // checkPath is checkPaths's work on one path: a story, a folder story or
-// a package.
-func checkPath(path string, each bool, out io.Writer) int {
+// a package; a dropped one is in a folder of packages, and read as one
+// in the stories folder is.
+func checkPath(path string, dropped, each bool, out io.Writer) int {
 	if st, err := os.Stat(path); err == nil && (st.IsDir() || isPackage(path)) {
 		vs, notes := packageVariants(path)
+		if dropped && !st.IsDir() {
+			vs, notes = droppedVariants(filepath.Dir(path), path)
+		}
 		return checkVariants(path, vs, notes, each, out)
 	}
 	if strings.EqualFold(filepath.Ext(path), ".json") && isStoryAsset(filepath.Base(path)) { // one copied out of a package
@@ -1615,43 +1628,32 @@ func (l *checkLog) summary() {
 // endingsOf is the endings of st, for the count shown at an ending.
 func endingsOf(st *story.Story) []string { return slices.Clip(st.Endings()) }
 
-// here is what check checks with no path: the current folder as one
-// story, or, if it is the stories folder or holds packages but no story
-// file, each story, game folder and package in it.
-func here() []string {
-	entries, err := os.ReadDir(".")
-	if err != nil || isStoriesFolder(".") {
-		return inStoriesFolder(".")
-	}
-	pkgs := false
+// packagesOnly reports whether a folder of entries holds more than one
+// package and no story file: a folder of games, not a game folder.
+func packagesOnly(entries []os.DirEntry) bool {
+	pkgs := 0
 	for _, e := range entries {
 		if isTwee(e.Name()) {
-			return []string{"."}
+			return false
 		}
-		pkgs = pkgs || isPackage(e.Name())
-	}
-	if !pkgs {
-		return []string{"."}
-	}
-	var paths []string
-	for _, e := range entries {
-		if e.IsDir() || isPackage(e.Name()) {
-			paths = append(paths, e.Name())
+		if !e.IsDir() && isPackage(e.Name()) {
+			pkgs++
 		}
 	}
-	return paths
+	return pkgs > 1
 }
 
-// inStoriesFolder is path, or, when path is the stories folder itself,
-// each story file, game folder and package in it, as the bot reads each
-// on its own; add-ons are checked with their story.
+// inStoriesFolder is path, or, when path is the stories folder itself
+// or a folder of packages with no story file, each story file, game
+// folder and package in it, as the bot reads each on its own; add-ons
+// are checked with their story.
 func inStoriesFolder(path string) []string {
 	st, err := os.Stat(path)
-	if err != nil || !st.IsDir() || !isStoriesFolder(path) {
+	if err != nil || !st.IsDir() {
 		return []string{path}
 	}
 	entries, err := os.ReadDir(path)
-	if err != nil {
+	if err != nil || !isStoriesFolder(path) && !packagesOnly(entries) {
 		return []string{path}
 	}
 	var paths []string
