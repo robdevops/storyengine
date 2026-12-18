@@ -17,8 +17,25 @@ import (
 const reloadSocket = "reload.sock"
 
 func requestReload(dir string) (string, error) {
+	// An explicit state directory always wins, even if its server is down.
 	if dir == "" {
-		return "", errors.New("set STORY_STATE_DIR to the running engine's state directory")
+		for _, candidate := range []string{".", ".."} {
+			path := filepath.Join(candidate, reloadSocket)
+			info, err := os.Lstat(path)
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return "", err
+			}
+			if info.Mode()&os.ModeSocket != 0 {
+				dir = candidate
+				break
+			}
+		}
+		if dir == "" {
+			return "", errors.New("no reload.sock in the current or parent directory; run from the engine's state or stories directory, or set STORY_STATE_DIR")
+		}
 	}
 	c, err := net.DialTimeout("unix", filepath.Join(dir, reloadSocket), 5*time.Second)
 	if err != nil {

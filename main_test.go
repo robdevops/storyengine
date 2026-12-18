@@ -2342,3 +2342,28 @@ func TestReloadAndEnd(t *testing.T) {
 		t.Fatalf("list: %q", got)
 	}
 }
+
+func TestReloadDiscovery(t *testing.T) {
+	r := newRig(t, nil)
+	listener, err := r.s.listenReload()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	t.Chdir(r.s.cfg.StoryDir)
+	writeStory(t, ".", "added", testStory)
+	if _, err := requestReload(t.TempDir()); err == nil {
+		t.Fatal("ignored explicit state directory")
+	}
+	if got, err := requestReload(""); err != nil || got != "Added 1 story" {
+		t.Fatalf("from stories: %q %v", got, err)
+	}
+	t.Chdir(r.dir)
+	if got, err := requestReload(""); err != nil || got != "Added 0 stories" {
+		t.Fatalf("from state: %q %v", got, err)
+	}
+	t.Chdir(t.TempDir())
+	if _, err := requestReload(""); err == nil || !strings.Contains(err.Error(), "STORY_STATE_DIR") {
+		t.Fatalf("missing socket: %v", err)
+	}
+}

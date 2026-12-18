@@ -288,9 +288,12 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
 
 4. **Restart signalbot** and send `/story`.
 
-After adding stories, run `storyengine reload` or `storyengine scan` as the service user with
-`STORY_STATE_DIR` set to the running engine's state directory. It contacts
-the engine over a private Unix socket in that directory and reports how
+After adding stories, run `storyengine scan` or `storyengine reload` as
+the service user or root from the stories directory or its parent.
+The command looks for the engine's private Unix socket, `reload.sock`,
+in the current directory and then its parent. Set `STORY_STATE_DIR` to
+select a specific engine or run from elsewhere. When set, only that
+directory is checked. The command reports how
 many new story IDs were added. Active games continue. Restart to replace
 or remove existing IDs. If a package shows zero stories, check the log
 and run `storyengine check PACKAGE` as the service user to verify access.

@@ -55,7 +55,8 @@ const helpText = `storyengine: plays chat stories, as an addon of signalbot.
   storyengine playthrough STORY|FOLDER [-runs N] [-seed N] [-steps N]
                               seeded random runs, counts only; -o FILE saves results,
                               -compare FILE compares with a previous report
-  storyengine reload|scan     load new stories in the running server (set STORY_STATE_DIR)
+  storyengine reload|scan     load new stories from the state or stories directory
+                              (STORY_STATE_DIR overrides socket discovery)
   storyengine slim [-v] [PACKAGE|FOLDER] [-o OUT]
                               a copy of a game package with only what stories need;
                               a folder's packages each, by default the current one
