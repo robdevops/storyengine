@@ -24,6 +24,8 @@ import (
 // play is a chat's playthrough of a story: where it is, its variables,
 // the lines still to send and what follows them.
 type play struct {
+	GlulxCommands []string `json:"glulxCommands,omitempty"`
+
 	mapAt    *mapState     // the map state a playthrough starts with, from newPlayLocked: not kept
 	Story    string        `json:"story"`
 	Passage  string        `json:"passage"`
@@ -414,7 +416,13 @@ func (s *server) enterLocked(p *play, name string, m *mapState) error {
 		p.Visits = story.Visits{}
 	}
 	p.Visits[name]++
-	r, err := st.RenderAfter(ps, p.Vars, p.Visits, nil, prev)
+	var r story.Result
+	var err error
+	if st.GlulxPath != "" {
+		r, err = glulxTurn(st.GlulxPath, p.GlulxCommands)
+	} else {
+		r, err = st.RenderAfter(ps, p.Vars, p.Visits, nil, prev)
+	}
 	if err != nil {
 		return err
 	}
@@ -1196,6 +1204,30 @@ func answerText(text string) string {
 // answer with nothing left in it is pointed back to the question. s.mu
 // is held.
 func (s *server) answerLocked(c *addon.Context, p *play, text string) {
+	if st := s.stories[p.Story]; st.GlulxPath != "" {
+		command := strings.TrimSpace(text)
+		if command == "" {
+			s.hintLocked(c.Chat, p)
+			return
+		}
+		if len(command) > 1024 || len(p.GlulxCommands) >= 2000 {
+			s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: "Glulx command or command history is too long."})
+			return
+		}
+		p.GlulxCommands = append(p.GlulxCommands, command)
+		ch := s.chats[c.Chat]
+		if err := s.enterLocked(p, st.Start, ch.mapOfChat(p.Story)); err != nil {
+			p.GlulxCommands = p.GlulxCommands[:len(p.GlulxCommands)-1]
+			s.log.Printf("Glulx turn failed: %s", errKind(err))
+			s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: "The Glulx interpreter could not complete that command."})
+			return
+		}
+		now := s.clock.Now()
+		p.Active = now
+		s.dueFirst(p, s.fastLocked(c.Chat, p), now, "")
+		s.armLocked(c.Chat, p)
+		return
+	}
 	ans := answerText(text)
 	if ans == "" {
 		s.hintLocked(c.Chat, p)

@@ -278,6 +278,14 @@ func (s *server) loadStories() error {
 	files := map[string]string{} // the file each id was taken from
 	for _, e := range entries {
 		ext := filepath.Ext(e.Name())
+		if !e.IsDir() && isGlulx(ext) {
+			id := cutID(cleanID(strings.TrimSuffix(e.Name(), ext)))
+			s.loadOne(files, e.Name(), id, func() read {
+				st, err := readGlulx(filepath.Join(s.cfg.StoryDir, e.Name()), id)
+				return read{st: st, err: err}
+			})
+			continue
+		}
 		if e.IsDir() || ext != ".twee" && ext != ".txt" && ext != ".tw" || isAddOn(e.Name()) {
 			continue
 		}

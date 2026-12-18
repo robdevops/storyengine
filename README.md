@@ -192,6 +192,22 @@ A story in any format plays the same way: as if written in Twee, so
 endings, rewinds, checkpoints and add-ons work alike. A short sample,
 [`stories/relay.twee`](stories/relay.twee), comes with it.
 
+### Glulx interactive fiction (IF)
+
+Put your own `.ulx` or Glulx Blorb file in the stories directory. The
+library lists it under **Glulx interactive fiction (IF)**, using the
+Blorb title when available. Start it with `/story`, then type commands
+in the DM. For a single-key prompt, type the key or reply `enter`.
+
+Install [Glulxe](https://github.com/erkyrath/glulxe) built with
+[RemGlk](https://github.com/erkyrath/remglk) on the bot host. Make it
+available as `glulxe-remglk`, or set `STORY_GLULXE` to the executable's
+absolute path in the add-on environment. This integration supports text
+and keyboard input. It resumes by replaying the saved commands with a
+fixed initial random seed, so stories that depend on external state
+such as the clock may diverge. Graphics, audio, and file prompts are
+outside the text-mode integration.
+
 ## Quick start
 
 You need signalbot with buttons on addon posts, renewable watches, typing and 48-hour watches (the `claude/addon-post-buttons` branch until it is merged) and Go 1.27 or newer.
