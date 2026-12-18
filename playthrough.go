@@ -223,10 +223,41 @@ func (r *trialReport) add(sum string, st *story.Story, err error) error {
 
 func (r *trialReport) print(out io.Writer, old *trialReport) {
 	fmt.Fprintf(out, "Seed %d, %d runs per story, %d steps per run\n\n", r.Seed, r.Runs, r.Steps)
-	fmt.Fprintln(out, "| SHA-256 | Story | Runs | Endings reached/listed | Errors | Stuck | Never offered |")
-	fmt.Fprintln(out, "|---|---:|---:|---:|---:|---:|---:|")
+	headings := [...]string{"SHA-256", "Story", "Runs", "Endings reached/listed", "Errors", "Stuck", "Never offered"}
+	widths := [len(headings)]int{}
+	for i, heading := range headings {
+		widths[i] = len(heading)
+	}
+	rows := make([][len(headings)]string, 0, len(r.Rows))
 	for _, v := range r.Rows {
-		fmt.Fprintf(out, "| %s | %d | %d | %d/%d | %d | %d | %d |\n", v.SHA256, v.Index, v.Runs, v.Reached, v.Listed, v.Errors, v.Stuck, v.NeverOffered)
+		row := [len(headings)]string{
+			v.SHA256, fmt.Sprint(v.Index), fmt.Sprint(v.Runs),
+			fmt.Sprintf("%d/%d", v.Reached, v.Listed), fmt.Sprint(v.Errors),
+			fmt.Sprint(v.Stuck), fmt.Sprint(v.NeverOffered),
+		}
+		for i, cell := range row {
+			widths[i] = max(widths[i], len(cell))
+		}
+		rows = append(rows, row)
+	}
+	printRow := func(row [len(headings)]string) {
+		fmt.Fprintf(out, "| %-*s |", widths[0], row[0])
+		for i := 1; i < len(row); i++ {
+			fmt.Fprintf(out, " %*s |", widths[i], row[i])
+		}
+		fmt.Fprintln(out)
+	}
+	printRow(headings)
+	for i, width := range widths {
+		if i == 0 {
+			fmt.Fprint(out, "|", strings.Repeat("-", width+2))
+		} else {
+			fmt.Fprint(out, "|", strings.Repeat("-", width+1), ":")
+		}
+	}
+	fmt.Fprintln(out, "|")
+	for _, row := range rows {
+		printRow(row)
 	}
 	if old == nil {
 		return
