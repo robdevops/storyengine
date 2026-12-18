@@ -2196,8 +2196,8 @@ func TestChoiceOf(t *testing.T) {
 	}
 }
 
-// TestKeyboard: in a DM with a reply keyboard, the choice's labels go up
-// on the first line before it, so the question keeps its buttons; a typed
+// TestKeyboard: in a DM with a reply keyboard, story lines before the
+// question show no choices. The question carries the keys; a typed
 // label picks the choice; the keys come down with the next post.
 func TestKeyboard(t *testing.T) {
 	r := newRig(t, nil)
@@ -2206,7 +2206,9 @@ func TestKeyboard(t *testing.T) {
 	r.c.tool(storyTool, map[string]string{"args": "test"}, ctx)
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if len(ops) != 2 || !slices.Equal(ops[0].Keyboard, []string{"Go left", "Go right"}) || ops[1].Keyboard != nil || len(ops[1].Buttons) != 2 {
+	if len(ops) != 2 || ops[0].Keyboard != nil || ops[0].NoKeyboard ||
+		!slices.Equal(ops[1].Keyboard, []string{"Go left", "Go right"}) || ops[1].Buttons != nil ||
+		!strings.Contains(ops[1].Text, "a. _Go left_") {
 		t.Fatalf("lines %+v", ops)
 	}
 	kctx := from(aliceDM, alice, r.clock.Now())
@@ -2253,5 +2255,44 @@ Done.
 	}
 	if !slices.Equal(q.Keyboard, []string{"Stay", "Go"}) || q.Buttons != nil || !strings.Contains(q.Text, "a. _Stay_") {
 		t.Fatalf("the question %+v", q)
+	}
+}
+
+// TestKeyboardNextChoice: answering one question clears its keyboard on
+// the next story line, without revealing the next question's choices.
+func TestKeyboardNextChoice(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "chain", `:: Start
+Ready?
+<<choice [[Go|Next]]>> <<choice [[Stay|Next]]>>
+
+:: Next
+Alice is looking around.
+Which way?
+<<choice [[Left|End]]>> <<choice [[Right|End]]>>
+
+:: End
+Done.
+`)
+	r.restart(nil)
+	ctx := from(aliceDM, alice, r.clock.Now())
+	ctx.Buttons, ctx.Keyboard = true, true
+	r.c.tool(storyTool, map[string]string{"args": "chain"}, ctx)
+	r.clock.advance(time.Minute)
+	r.ops()
+	ctx = from(aliceDM, alice, r.clock.Now())
+	ctx.Buttons, ctx.Keyboard = true, true
+	r.c.tool(replyTool, map[string]string{"text": "Go"}, ctx)
+	r.clock.advance(time.Minute)
+	var posts []outboxOp
+	for _, o := range r.ops() {
+		if o.Op == "post" {
+			posts = append(posts, o)
+		}
+	}
+	if len(posts) != 2 || posts[0].Keyboard != nil || !posts[0].NoKeyboard ||
+		!slices.Equal(posts[1].Keyboard, []string{"Left", "Right"}) || posts[1].NoKeyboard ||
+		!strings.Contains(posts[1].Text, "Which way?") {
+		t.Fatalf("next passage %+v", posts)
 	}
 }

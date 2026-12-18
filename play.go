@@ -1005,9 +1005,9 @@ func choiceLabels(cs []story.Link) (out []string, numbered bool) {
 }
 
 // wantKeys are the labels p's DM keyboard should show: the waiting
-// choice's, or none when no choice is waiting or there are too many.
+// choice's, or none until the question is actually open, or there are too many.
 func wantKeys(p *play) []string {
-	if len(p.Choices) == 0 || p.Input != nil || len(p.Choices) > maxKeys {
+	if !p.Open || len(p.Choices) == 0 || p.Input != nil || len(p.Choices) > maxKeys {
 		return nil
 	}
 	ls, _ := choiceLabels(p.Choices)
@@ -1049,7 +1049,7 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 	_, numbered := choiceLabels(p.Choices)
 	buttons := p.Buttons && len(p.Choices) <= 5
 	if want := wantKeys(p); buttons && p.Keyboard && !slices.Equal(p.Keys, want) {
-		buttons = false // no earlier post put the keys up: this one does, and a post carries one kind
+		buttons = false // the question puts the keys up; a post carries one kind
 	}
 	var b strings.Builder
 	b.WriteString(styled(p.Ask))
