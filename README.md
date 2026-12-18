@@ -37,7 +37,7 @@ in a DM; other story commands get no answer there.
 - **Languages:** a story is one button, however many languages it is
   in, with the flag of the language it starts in beside it, 🇬🇧 for English unless
   you've picked another. Tap the flag for a menu of the languages, each
-  with its flag and name; tap one to pick it. On Signal, the list names
+  with its flag and name; tap one to pick it. On Telegram, each story gets its own row with the language flag beside the title when translations are available. Update Signalbot before StoryEngine for lists over five rows. On Signal, the list names
   each story by title:
 
   ```

@@ -680,11 +680,14 @@ func TestAddOn(t *testing.T) {
 
 // checkButtons is why the bot would refuse a buttons grid, or "".
 func checkButtons(rows [][]addon.Button) string {
-	if len(rows) == 0 || len(rows) > 5 {
+	if len(rows) == 0 || len(rows) > 25 {
 		return "rows"
 	}
 	seen := map[string]bool{}
 	for _, row := range rows {
+		if len(seen)+len(row) > 25 {
+			return "too many buttons"
+		}
 		if len(row) == 0 || len(row) > 5 {
 			return "columns"
 		}
@@ -1563,13 +1566,13 @@ func TestListButtons(t *testing.T) {
 	if got := r.press("s:gone", aliceDM, alice); !strings.Contains(got, "gone") {
 		t.Errorf("a gone story %q", got)
 	}
-	// Many stories pack into rows of at most 5.
+	// Telegram keeps a separate row for each title.
 	for i := range 12 {
 		writeStory(t, filepath.Join(r.dir, "stories"), "more"+strconv.Itoa(i+10), ":: Start\nHi.\n")
 	}
 	r.restart(nil)
 	res = r.story("list", bobChat, bob, true)
-	if res.Meta == nil || len(res.Meta.Buttons) != 5 || checkButtons(res.Meta.Buttons) != "" {
+	if res.Meta == nil || len(res.Meta.Buttons) != 13 || checkButtons(res.Meta.Buttons) != "" {
 		t.Fatalf("13 stories %+v", res.Meta)
 	}
 }

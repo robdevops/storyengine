@@ -225,7 +225,7 @@ func (s *server) handOff(c *addon.Context, ref, key string, pick func(*chat) (id
 		}
 		if code != "" && code != ch.Lang {
 			ch.Lang = code
-			s.relistLocked(c.DM, ch)
+			s.relistLocked(dc, ch)
 			s.log.Printf("chat language set")
 		}
 		h.Run = ch.Play.Run

@@ -80,7 +80,7 @@ func TestListByCategory(t *testing.T) {
 		}
 		rows = append(rows, strings.Join(labels, "|"))
 	}
-	if got := strings.Join(rows, " / "); got != "Bob's Raft|Bob's Zoo / The Porch|Bob's Night / Alice's Ark|Alice's Den / Midway|Test Run" {
+	if got := strings.Join(rows, " / "); got != "Bob's Raft / Bob's Zoo / The Porch / Bob's Night / Alice's Ark / Alice's Den / Midway / Test Run" {
 		t.Fatalf("the buttons %q", got)
 	}
 
@@ -92,7 +92,7 @@ func TestListByCategory(t *testing.T) {
 			relist = op
 		}
 	}
-	if relist.Text != text || len(relist.Buttons) != 4 || relist.Buttons[1][1].Label != "🇩🇪" {
+	if relist.Text != text || len(relist.Buttons) != 8 || len(relist.Buttons[2]) != 2 || relist.Buttons[2][1].Label != "🇩🇪" {
 		t.Fatalf("the list in German %+v", relist)
 	}
 
@@ -143,6 +143,18 @@ func TestPackList(t *testing.T) {
 			es = append(es, e)
 		}
 		return es
+	}
+	stories := entries("A:2 A:2 A:2 A:2 A:2 B:2 B:2 Other:2 Other:2")
+	for _, lang := range []string{"en", "de"} {
+		rows := pickerRows(&chat{Lang: lang}, 1, stories, "telegram")
+		if len(rows) != 9 {
+			t.Fatalf("got %d Telegram rows", len(rows))
+		}
+		for i, row := range rows {
+			if len(row) != 2 || row[0].Label != stories[i].label || row[1].Label != langFlag(lang) {
+				t.Fatalf("row %d: %+v", i, row)
+			}
+		}
 	}
 	for spec, want := range map[string]string{
 		// one heading of five stories, four in two languages; one of three; Other

@@ -1177,10 +1177,7 @@ func (s *server) listOpLocked(c *addon.Context, ch *chat, lead string) (op addon
 		if ch != nil {
 			n = ch.Lists + 1
 		}
-		rows = listRows(ch, n, es)
-		if len(rows) > 5 && !packList(&rows, es) {
-			rows = nil
-		}
+		rows = pickerRows(ch, n, es, cmp.Or(c.Network, s.srv.Network()))
 	}
 	if rows == nil {
 		return addon.Op{Op: "post", Chat: c.Chat, Text: lead + s.storyListLocked()}, false
@@ -1218,16 +1215,33 @@ func bold(h string) string {
 
 // relistLocked sends chat's latest list post its list again, as ch's
 // language now has it. s.mu is held.
-func (s *server) relistLocked(chat string, ch *chat) {
+func (s *server) relistLocked(c *addon.Context, ch *chat) {
 	if ch.ListPost == "" {
 		return
 	}
 	es := s.entriesLocked()
-	rows := listRows(ch, ch.Lists, es)
-	if len(rows) == 0 || len(rows) > 5 && !packList(&rows, es) {
+	rows := pickerRows(ch, ch.Lists, es, cmp.Or(c.Network, s.srv.Network()))
+	if len(rows) == 0 {
 		return
 	}
-	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: ch.ListPost, Text: listTextOf(es), Buttons: rows})
+	s.queue(addon.Op{Op: "buttons", Chat: c.Chat, Post: ch.ListPost, Text: listTextOf(es), Buttons: rows})
+}
+
+// Keep each Telegram title beside its own flag, including after language edits.
+func pickerRows(ch *chat, n int, es []entry, network string) [][]addon.Button {
+	rows := listRows(ch, n, es)
+	if network == "telegram" {
+		total := 0
+		for _, row := range rows {
+			total += len(row)
+		}
+		if total > 25 {
+			return nil
+		}
+	} else if len(rows) > 5 && !packList(&rows, es) {
+		return nil
+	}
+	return rows
 }
 
 // packList is packRows for the list's rows, one for each entry of es:

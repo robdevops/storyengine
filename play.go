@@ -662,7 +662,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		}
 		if code != "" && code != ch.Lang {
 			ch.Lang = code
-			s.relistLocked(c.Chat, ch)
+			s.relistLocked(c, ch)
 			s.log.Printf("chat language set")
 		}
 	}
@@ -2560,7 +2560,7 @@ func (s *server) langPress(c *addon.Context, kind, rest string) addon.Result {
 			return addon.Text("That button is out of date.")
 		}
 		ch.Lang = arg
-		s.relistLocked(c.Chat, ch)
+		s.relistLocked(c, ch)
 		s.log.Printf("chat language set")
 	}
 	watch := s.watchLocked(c.Chat)
