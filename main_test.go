@@ -629,7 +629,7 @@ func TestCheckCommand(t *testing.T) {
 	}
 	// With no flag: only what can't be played, then a count; --verbose is -v.
 	out.Reset()
-	if code := checkFiles([]string{lost}, &out); code != 0 || out.String() != "1 stories checked, each language one: all can be played; 1 notes, which storyengine check -v shows.\n" {
+	if code := checkFiles([]string{lost}, &out); code != 0 || out.String() != "lost — 1 language, 1 note\n1 story checked; all can be played. storyengine check -v shows the notes.\n" {
 		t.Errorf("quiet: %d %q", code, out.String())
 	}
 	out.Reset()
@@ -638,7 +638,7 @@ func TestCheckCommand(t *testing.T) {
 	}
 	gone := filepath.Join(t.TempDir(), "gone.twee")
 	out.Reset()
-	if code := checkFiles([]string{gone, lost}, &out); code != 1 || !strings.HasPrefix(out.String(), gone+": ") || !strings.HasSuffix(out.String(), "2 stories checked, each language one; 1 errors above; 1 notes, which storyengine check -v shows.\n") {
+	if code := checkFiles([]string{gone, lost}, &out); code != 1 || !strings.HasPrefix(out.String(), gone+": ") || !strings.HasSuffix(out.String(), "\ngone — 1 error above\nlost — 1 language, 1 note\n2 stories checked; 1 with errors. storyengine check -v shows the notes.\n") {
 		t.Errorf("quiet, an error: %d %q", code, out.String())
 	}
 	// The stories folder itself: each story in it on its own, add-ons

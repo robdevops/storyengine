@@ -372,9 +372,9 @@ language's old id (docs/FORMAT.md): the engine moves them, and its
 extra stories', when it starts.
 
 To check a story you wrote: `storyengine check mystory.twee`, or a
-folder story's folder. On its own it shows only what can't be played,
-then how many stories it checked and how many notes it has; it exits 1
-only if a story can't be played. `-v` (`--verbose`) shows every note:
+folder story's folder. On its own it lists each story with how many
+languages it has and how many notes, after any line on what can't be
+played; it exits 1 only if a story can't be played. `-v` (`--verbose`) shows every note:
 what a folder leaves out, and unreachable passages grouped by the
 passages linked among themselves; `-vv` gives a line for each of those,
 and what was made from a package. `storyengine help` lists the

@@ -540,6 +540,9 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 	if shareTitle(ids, sts) {
 		fmt.Fprintf(out, "%s: its languages' titles differ: each is listed with the title most of them have\n", label)
 	}
+	if l, ok := out.(*checkLog); ok && len(sts) > 0 {
+		l.title = sts[0].Title // the title they share
+	}
 	if d := releaseDates(read, slices.Sorted(maps.Keys(read))); len(d) > 1 {
 		fmt.Fprintf(out, "%s: its languages' release dates differ (%s): it is listed by the earliest\n", label, strings.Join(d, ", "))
 	}
@@ -608,8 +611,9 @@ func shareTitle(ids []string, sts []*story.Story) bool {
 // with each passage no path reaches on a line of its own if each is set;
 // it is 1 if it has a problem.
 func report(path string, st *story.Story, err error, each bool, out io.Writer) int {
-	if l, ok := out.(*checkLog); ok {
+	if l, ok := out.(*checkLog); ok && err == nil { // a language that can be played
 		l.stories++
+		l.setTitle(st.Title)
 	}
 	if err != nil {
 		critical(out, "%s: %v\n", path, err)

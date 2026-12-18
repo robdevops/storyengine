@@ -1407,8 +1407,8 @@ func (s *server) send(op addon.Op) string {
 // problems, to out. The stories folder itself is checked as the bot reads
 // it, each story, folder and package in it on its own. A folder story, or
 // a file of one, is checked in each language, or that file's. With no
-// flag, only what can't be played is shown, then a line on how many
-// stories were checked and how many notes -v would show; -v (or
+// flag, only what can't be played is shown, with a line for each story:
+// its title, languages and how many notes -v would show; -v (or
 // --verbose) shows every note, passages no path reaches a block at a
 // time; -vv each of those on a line of its own, with what was derived
 // from a package and each story's pace. A flag may come anywhere among
@@ -1453,43 +1453,48 @@ func checkPaths(paths []string, each bool, out io.Writer) int {
 		return 2
 	}
 	code := 0
+	l, _ := out.(*checkLog)
 	for _, path := range paths {
-		if st, err := os.Stat(path); err == nil && (st.IsDir() || isPackage(path)) {
-			vs, notes := packageVariants(path)
-			code = max(code, checkVariants(path, vs, notes, each, out))
-			continue
-		}
-		if strings.EqualFold(filepath.Ext(path), ".json") && isStoryAsset(filepath.Base(path)) { // one copied out of a package
-			critical(out, "%s\n", looseWaypointsNote(filepath.Dir(path)))
-			code = 1
-			continue
-		}
-		if isAddOn(path) { // checked with its story
-			if v, ok := variantOfFile(path); ok {
-				code = max(code, checkVariants(path, []variant{v}, nil, each, out))
-				continue
-			}
-			base, ok := baseOf(path)
-			if !ok {
-				critical(out, "%s: an add-on with no story file beside it\n", path)
-				code = 1
-				continue
-			}
-			path = base
-		}
-		id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-		if dir := filepath.Dir(path); !isStoriesFolder(dir) { // a folder's file may be left out of its story: an older copy, or one beside a game
-			_, notes := scanFolder(dir)
-			for _, n := range notes {
-				if strings.HasPrefix(n, filepath.Join(dir, filepath.Base(path))+": ") {
-					fmt.Fprintln(out, n)
-				}
-			}
-		}
-		st, err := readStory(path, id)
-		code = max(code, report(path, st, err, each, out))
+		l.begin()
+		code = max(code, checkPath(path, each, out))
+		l.end(path)
 	}
 	return code
+}
+
+// checkPath is checkPaths's work on one path: a story, a folder story or
+// a package.
+func checkPath(path string, each bool, out io.Writer) int {
+	if st, err := os.Stat(path); err == nil && (st.IsDir() || isPackage(path)) {
+		vs, notes := packageVariants(path)
+		return checkVariants(path, vs, notes, each, out)
+	}
+	if strings.EqualFold(filepath.Ext(path), ".json") && isStoryAsset(filepath.Base(path)) { // one copied out of a package
+		critical(out, "%s\n", looseWaypointsNote(filepath.Dir(path)))
+		return 1
+	}
+	if isAddOn(path) { // checked with its story
+		if v, ok := variantOfFile(path); ok {
+			return checkVariants(path, []variant{v}, nil, each, out)
+		}
+		base, ok := baseOf(path)
+		if !ok {
+			critical(out, "%s: an add-on with no story file beside it\n", path)
+			return 1
+		}
+		path = base
+	}
+	id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	if dir := filepath.Dir(path); !isStoriesFolder(dir) { // a folder's file may be left out of its story: an older copy, or one beside a game
+		_, notes := scanFolder(dir)
+		for _, n := range notes {
+			if strings.HasPrefix(n, filepath.Join(dir, filepath.Base(path))+": ") {
+				fmt.Fprintln(out, n)
+			}
+		}
+	}
+	st, err := readStory(path, id)
+	return report(path, st, err, each, out)
 }
 
 // checkLog is check's output, out, at a level: 0 shows only critical
@@ -1499,6 +1504,65 @@ type checkLog struct {
 	level                int
 	stories, crit, notes int
 	partial              bool // the last line written had no newline yet
+	games                int  // paths checked
+	failed               int  // paths with a story that can't be played
+	// the path being checked: its title and its counts when it began
+	title                            string
+	startStories, startCrit, startNt int
+}
+
+// begin starts a path's line at level 0.
+func (l *checkLog) begin() {
+	if l == nil {
+		return
+	}
+	l.title = ""
+	l.startStories, l.startCrit, l.startNt = l.stories, l.crit, l.notes
+}
+
+// setTitle names the path being checked, if a story in it has a title
+// and it has none yet.
+func (l *checkLog) setTitle(title string) {
+	if l != nil && l.title == "" {
+		l.title = title
+	}
+}
+
+// end writes, at level 0, the line for path: its title, how many
+// languages it has, whether each can be played, and its notes.
+func (l *checkLog) end(path string) {
+	if l == nil || l.level > 0 {
+		return
+	}
+	langs, crit, notes := l.stories-l.startStories, l.crit-l.startCrit, l.notes-l.startNt
+	if langs == 0 && crit == 0 {
+		return // nothing in it to play, and nothing wrong
+	}
+	l.games++
+	title := l.title
+	if title == "" {
+		title = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	}
+	var parts []string
+	if langs > 0 {
+		parts = append(parts, plural(langs, "language", "languages"))
+	}
+	if crit > 0 {
+		l.failed++
+		parts = append(parts, plural(crit, "error", "errors")+" above")
+	}
+	if notes > 0 {
+		parts = append(parts, plural(notes, "note", "notes"))
+	}
+	fmt.Fprintf(l.out, "%s — %s\n", title, strings.Join(parts, ", "))
+}
+
+// plural is n and one, or n and many.
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }
 
 // Write is a note: shown at level 1 or more, else counted, a line at a
@@ -1532,15 +1596,15 @@ func critical(out io.Writer, format string, a ...any) {
 
 // summary is the last line at level 0.
 func (l *checkLog) summary() {
-	line := fmt.Sprintf("%d stories checked, each language one", l.stories)
+	line := plural(l.games, "story", "stories") + " checked"
 	switch {
-	case l.crit > 0:
-		line += fmt.Sprintf("; %d errors above", l.crit)
-	case l.stories > 0:
-		line += ": all can be played"
+	case l.failed > 0:
+		line += fmt.Sprintf("; %d with errors", l.failed)
+	case l.games > 0:
+		line += "; all can be played"
 	}
 	if l.notes > 0 {
-		line += fmt.Sprintf("; %d notes, which storyengine check -v shows", l.notes)
+		line += ". storyengine check -v shows the notes"
 	}
 	fmt.Fprintln(l.out, line+".")
 }
