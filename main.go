@@ -55,6 +55,7 @@ const helpText = `storyengine: plays chat stories, as an addon of signalbot.
   storyengine playthrough STORY|FOLDER [-runs N] [-seed N] [-steps N]
                               seeded random runs, counts only; -o FILE saves results,
                               -compare FILE compares with a previous report
+  storyengine reload|scan     load new stories in the running server (set STORY_STATE_DIR)
   storyengine slim [-v] [PACKAGE|FOLDER] [-o OUT]
                               a copy of a game package with only what stories need;
                               a folder's packages each, by default the current one
@@ -68,6 +69,18 @@ The README says how to set it up, and docs/DETAILS.md how it plays.
 func main() {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
+		case "reload", "scan":
+			if len(os.Args) != 2 {
+				fmt.Fprintln(os.Stderr, "usage: storyengine "+os.Args[1])
+				os.Exit(2)
+			}
+			msg, err := requestReload(os.Getenv("STORY_STATE_DIR"))
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "storyengine "+os.Args[1]+":", err)
+				os.Exit(1)
+			}
+			fmt.Println(msg)
+			return
 		case "playthrough":
 			os.Exit(playthrough(os.Args[2:], os.Stdout))
 		case "help", "-h", "--help", "-help":
@@ -123,6 +136,11 @@ func run() int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
+	if listener, err := s.listenReload(); err != nil {
+		logger.Printf("reload unavailable: %v", err)
+	} else {
+		defer listener.Close()
+	}
 	go s.finish(st)
 	err = s.srv.Run(ctx, os.Stdin, stdout)
 	if s.isLoaded() { // else nothing has changed, and finish may still be restoring

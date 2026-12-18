@@ -104,7 +104,7 @@ func hasPassage(r io.Reader) bool {
 func scanFolder(dir string) ([]variant, []string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return nil, nil
+		return nil, []string{err.Error()}
 	}
 	name := filepath.Base(dir)
 	if abs, err := filepath.Abs(dir); err == nil {

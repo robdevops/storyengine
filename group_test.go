@@ -123,7 +123,7 @@ func TestGroupStoryStart(t *testing.T) {
 		t.Fatalf("the group's answer %+v", res)
 	}
 	h := handoffOf(t, r.ops())
-	if h.Text != "Starting 📖 Test Run" || h.Chat != aliceDM || h.Silent {
+	if h.Text != "Starting 📖 Test Run\nSend /story stop to stop playing." || h.Chat != aliceDM || h.Silent {
 		t.Fatalf("the DM post %+v", h)
 	}
 	r.typing = 0
@@ -284,7 +284,7 @@ func TestGroupPress(t *testing.T) {
 		t.Fatalf("the press's answer %+v", res)
 	}
 	h := handoffOf(t, r.ops())
-	if h.Text != "Starting 📖 Test Run" {
+	if h.Text != "Starting 📖 Test Run\nSend /story stop to stop playing." {
 		t.Fatalf("the DM post %+v", h)
 	}
 	res := r.report(h.ID, aliceDM, true, "")
@@ -310,20 +310,20 @@ func TestStartAlias(t *testing.T) {
 	r := groupRig(t, "discord", nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "here", ":: StoryTitle\nStart Here\n\n:: Start\nHi.\n")
 	r.restart(nil)
-	if got := words(r.story(`start "Test Run"`, aliceDM, alice, false)); got != "Starting 📖 Test Run" {
+	if got := words(r.story(`start "Test Run"`, aliceDM, alice, false)); got != "Starting 📖 Test Run\nSend /story stop to stop playing." {
 		t.Errorf(`/story start "Test Run": %q`, got)
 	}
 	if got := words(r.story("START", aliceDM, alice, false)); got != "Resuming 📖 Test Run" {
 		t.Errorf("/story start: %q", got)
 	}
-	if got := words(r.story("Start Here", aliceDM, alice, false)); got != "Starting 📖 Start Here" {
+	if got := words(r.story("Start Here", aliceDM, alice, false)); got != "Starting 📖 Start Here\nSend /story stop to stop playing." {
 		t.Errorf("/story Start Here: %q", got)
 	}
 	if got := words(r.story("start start here", aliceDM, alice, false)); got != "Resuming 📖 Start Here" {
 		t.Errorf("/story start start here: %q", got)
 	}
 	r.groupStory(`start "Test Run"`, bob, bobChat, "")
-	if h := handoffOf(t, r.ops()); h.Text != "Starting 📖 Test Run" {
+	if h := handoffOf(t, r.ops()); h.Text != "Starting 📖 Test Run\nSend /story stop to stop playing." {
 		t.Errorf("in a group %+v", h)
 	}
 	r.groupStory("start", alice, aliceDM, "")
@@ -339,7 +339,7 @@ func TestGroupStoryLanguage(t *testing.T) {
 	r := groupRig(t, "discord", nil)
 	r.writeTales("tale_en", "tale_de")
 	r.groupStory(`"Alice and Bob" DE`, alice, aliceDM, "")
-	if h := handoffOf(t, r.ops()); h.Text != "Starting 📖 Alice and Bob" || h.Chat != aliceDM {
+	if h := handoffOf(t, r.ops()); h.Text != "Starting 📖 Alice and Bob\nSend /story stop to stop playing." || h.Chat != aliceDM {
 		t.Fatalf("the DM post %+v", h)
 	}
 	if st := r.chatState(aliceDM); st.Lang != "de" || st.Play == nil || st.Play.Story != "tale_de" || !st.Play.Paused {
@@ -389,7 +389,7 @@ func TestGroupStoryDedupe(t *testing.T) {
 	r.groupStory("", alice, aliceDM, "")
 	handoffOf(t, r.ops())
 	r.groupStory("test", alice, aliceDM, "")
-	if h := handoffOf(t, r.ops()); h.Text != "Starting 📖 Test Run" {
+	if h := handoffOf(t, r.ops()); h.Text != "Starting 📖 Test Run\nSend /story stop to stop playing." {
 		t.Errorf("the second ask %+v", h)
 	}
 	r.clock.advance(time.Minute)
@@ -639,7 +639,7 @@ func TestHeldHandoffStart(t *testing.T) {
 	}
 	r.clock.advance(2 * time.Minute)
 	h := handoffOf(t, r.ops())
-	if h.Text != "Starting 📖 Alice and Bob" {
+	if h.Text != "Starting 📖 Alice and Bob\nSend /story stop to stop playing." {
 		t.Fatalf("the DM post %+v", h)
 	}
 	r.report(h.ID, aliceDM, true, "")

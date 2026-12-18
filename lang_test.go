@@ -254,7 +254,7 @@ func TestLangSignal(t *testing.T) {
 	if got := words(r.story("", aliceDM, alice, false)); got != want {
 		t.Errorf("no group %q", got)
 	}
-	if got := words(r.story("alice AND bob (TALE_EN)", aliceDM, alice, false)); got != "Starting 📖 Alice and Bob" || r.chatState(aliceDM).Play.Story != "tale_en" {
+	if got := words(r.story("alice AND bob (TALE_EN)", aliceDM, alice, false)); got != "Starting 📖 Alice and Bob\nSend /story stop to stop playing." || r.chatState(aliceDM).Play.Story != "tale_en" {
 		t.Errorf("by list name %q", got)
 	}
 	if got := words(r.story(`"Alice and Bob"`, bobChat, bob, false)); got != "2 stories have that title: /story tale · /story tale_en" {
@@ -275,13 +275,13 @@ func TestLangTitle(t *testing.T) {
 			t.Fatalf("started %+v, want %s", p, want)
 		}
 	}
-	if got := words(r.story("alice  and BOB", aliceDM, alice, false)); got != "Alice and Bob is in: de, en, fr. Add one: /story Alice and Bob de" {
+	if got := words(r.story("alice  and BOB", aliceDM, alice, false)); got != "Which language for Alice and Bob? Reply with a code (de, en, fr), for example en." {
 		t.Errorf("no language asked %q", got)
 	}
 	if p := r.chatState(aliceDM).Play; p != nil {
 		t.Fatalf("started %+v before a language", p)
 	}
-	if got := words(r.story("alice  and BOB en", aliceDM, alice, false)); got != "Starting 📖 Alice and Bob" {
+	if got := words(r.story("alice  and BOB en", aliceDM, alice, false)); got != "Starting 📖 Alice and Bob\nSend /story stop to stop playing." {
 		t.Errorf("unquoted %q", got)
 	}
 	started(aliceDM, "tale_en")
@@ -290,7 +290,7 @@ func TestLangTitle(t *testing.T) {
 	}
 
 	list := r.listPost(bobChat, bob)
-	if got := words(r.story(`"Alice and Bob" DE`, bobChat, bob, true)); got != "Starting 📖 Alice and Bob" {
+	if got := words(r.story(`"Alice and Bob" DE`, bobChat, bob, true)); got != "Starting 📖 Alice and Bob\nSend /story stop to stop playing." {
 		t.Errorf("in German %q", got)
 	}
 	started(bobChat, "tale_de")
@@ -315,7 +315,7 @@ func TestLangTitle(t *testing.T) {
 
 	for _, arg := range []string{"“Alice and Bob” fr", "„Alice and Bob“ fr", "«Alice and Bob» fr", "‘Alice and Bob’ fr"} {
 		r.story("stop", bobChat, bob, false)
-		if got := words(r.story(arg, bobChat, bob, false)); got != "Starting 📖 Alice and Bob" {
+		if got := words(r.story(arg, bobChat, bob, false)); got != "Starting 📖 Alice and Bob\nSend /story stop to stop playing." {
 			t.Errorf("%s: %q", arg, got)
 		}
 		started(bobChat, "tale.fr")
@@ -445,7 +445,7 @@ func TestLangTitleCode(t *testing.T) {
 	if got := words(r.story("alice and bob", aliceDM, alice, false)); got != "Resuming 📖 Alice and Bob" {
 		t.Errorf("the variant on %q", got)
 	}
-	if got := words(r.story(`"Alice and Bob" en`, aliceDM, alice, false)); got != "Starting 📖 Alice and Bob" || r.chatState(aliceDM).Play.Story != "tale_en" {
+	if got := words(r.story(`"Alice and Bob" en`, aliceDM, alice, false)); got != "Starting 📖 Alice and Bob\nSend /story stop to stop playing." || r.chatState(aliceDM).Play.Story != "tale_en" {
 		t.Errorf("another variant %q", got)
 	}
 }
@@ -462,5 +462,32 @@ func TestLangOfOne(t *testing.T) {
 	}
 	if !reflect.DeepEqual(list.Buttons, want) {
 		t.Fatalf("list %+v", list.Buttons)
+	}
+}
+
+func TestLanguageReply(t *testing.T) {
+	r := newRig(t, nil)
+	r.writeTales("tale_de", "tale_en")
+	prompt := r.story("Alice and Bob", aliceDM, alice, false)
+	if prompt.Meta == nil || prompt.Meta.Watch == nil || !strings.Contains(words(prompt), "example en") {
+		t.Fatalf("prompt: %+v", prompt)
+	}
+	r.reply("xx", aliceDM, alice)
+	if !slices.Contains(r.posts(), words(prompt)) || r.chatState(aliceDM).Play != nil {
+		t.Fatal("invalid code should ask again")
+	}
+	res := r.reply(" EN ", aliceDM, alice)
+	ch := r.chatState(aliceDM)
+	if ch.Play == nil || ch.Play.Story != "tale_en" || ch.Lang != "en" || res.Meta == nil || res.Meta.Watch == nil || res.Meta.Watch.ID != ch.Play.watchName() {
+		t.Fatalf("language reply: %+v, %+v", ch, res)
+	}
+	if !slices.Contains(r.posts(), "Starting 📖 Alice and Bob\nSend /story stop to stop playing.") {
+		t.Fatal("missing start notice")
+	}
+	r.story("Alice and Bob", bobChat, bob, false)
+	r.story("end", bobChat, bob, false)
+	r.reply("en", bobChat, bob)
+	if r.chatState(bobChat).Play != nil {
+		t.Fatal("cancelled prompt started a story")
 	}
 }

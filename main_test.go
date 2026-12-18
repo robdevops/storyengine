@@ -266,7 +266,7 @@ func TestPlayDM(t *testing.T) {
 		t.Fatalf("list %q", got)
 	}
 	res = r.story("test", aliceDM, alice, false)
-	if words(res) != "Starting 📖 Test Run" || res.Meta == nil || res.Meta.Watch == nil || res.Meta.Buttons != nil {
+	if words(res) != "Starting 📖 Test Run\nSend /story stop to stop playing." || res.Meta == nil || res.Meta.Watch == nil || res.Meta.Buttons != nil {
 		t.Fatalf("start %+v", res)
 	}
 	if p := r.posts(); len(p) != 0 {
@@ -401,7 +401,7 @@ func TestReadingPause(t *testing.T) {
 func TestButtons(t *testing.T) {
 	r := newRig(t, nil)
 	res := r.story("test", bobChat, alice, true)
-	if words(res) != "Starting 📖 Test Run" || res.Meta == nil || res.Meta.Buttons != nil {
+	if words(res) != "Starting 📖 Test Run\nSend /story stop to stop playing." || res.Meta == nil || res.Meta.Buttons != nil {
 		t.Fatalf("start %+v", res)
 	}
 	if w := res.Meta.Watch; w == nil || !strings.HasPrefix(w.ID, watchID+".") || !w.Replies || w.Tool != replyTool || w.Pattern != "" {
@@ -2311,5 +2311,34 @@ Done.
 		!slices.Equal(posts[1].Keyboard, []string{"Left", "Right"}) || posts[1].NoKeyboard ||
 		!strings.Contains(posts[1].Text, "Which way?") {
 		t.Fatalf("next passage %+v", posts)
+	}
+}
+
+func TestReloadAndEnd(t *testing.T) {
+	r := newRig(t, nil)
+	listener, err := r.s.listenReload()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	r.story("test", aliceDM, alice, false)
+	original := r.s.stories["test"]
+	writeStory(t, r.s.cfg.StoryDir, "another", ":: StoryTitle\nAnother\n\n:: Start\nHello.\n")
+	for _, want := range []string{"Added 1 story", "Added 0 stories"} {
+		if got, err := requestReload(r.dir); err != nil || got != want {
+			t.Fatalf("reload %q: %v", got, err)
+		}
+	}
+	r.s.mu.Lock()
+	kept := r.s.stories["test"] == original && r.s.stories["another"] != nil
+	r.s.mu.Unlock()
+	if !kept {
+		t.Fatal("reload lost or replaced a story")
+	}
+	if got := words(r.story("end", aliceDM, alice, false)); got != "_[The story is stopped. /story lists them.]_" {
+		t.Fatalf("end after reload: %q", got)
+	}
+	if got := words(r.story("list", aliceDM, alice, false)); !strings.Contains(got, "Another") {
+		t.Fatalf("list: %q", got)
 	}
 }

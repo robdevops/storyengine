@@ -230,6 +230,16 @@ func slimOne(pkg, dest string, verbose bool, out io.Writer) int {
 		os.Remove(tmp)
 		return fail("%s: not written, as the slim copy would not play the same: %s", dest, diff)
 	}
+	// CreateTemp is owner-only. A separate service user needs the same
+	// read access as on the input, or on an existing destination.
+	mode := info.Mode()
+	if old, err := os.Stat(dest); err == nil {
+		mode = old.Mode()
+	}
+	if err := os.Chmod(tmp, slimFileMode|mode.Perm()&0044); err != nil {
+		os.Remove(tmp)
+		return fail("%s: can't set permissions: %v", dest, err)
+	}
 	if err := os.Rename(tmp, dest); err != nil {
 		os.Remove(tmp)
 		return fail("%s: can't be written", dest)

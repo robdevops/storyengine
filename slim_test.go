@@ -97,12 +97,18 @@ func TestSlimFaces(t *testing.T) {
 	dir := filepath.Join(root, "faces")
 	writeFiles(t, dir, map[string]string{"g.apk": withJunk(t, facesApp(t))})
 	pkg := filepath.Join(dir, "g.apk")
+	if err := os.Chmod(pkg, 0640); err != nil {
+		t.Fatal(err)
+	}
 	t.Chdir(dir) // slim/ in the current folder, as the package is in it
 	out, code := slimOut("-v", pkg)
 	if code != 0 || !strings.Contains(out, "plays the same: 1 stories") || !strings.Contains(out, "3 pictures") {
 		t.Fatalf("slim: %d\n%s", code, out)
 	}
 	slim := filepath.Join(dir, slimFolder, "g.slim.zip")
+	if fi, err := os.Stat(slim); err != nil || fi.Mode().Perm() != 0640 {
+		t.Fatalf("slim mode: %v %v", fi, err)
+	}
 	names := zipNamesOf(t, slim)
 	want := []string{"assets/categories_en.json", "assets/engine.js", "assets/strings_en.json", "assets/styles.json", "assets/waypoints_en.json",
 		"classes.dex", "res/drawable/ab_talking.png", "res/drawable/bo.png", "res/drawable/robot.png", "resources.arsc"}
@@ -488,5 +494,24 @@ func TestSlimUnity(t *testing.T) {
 	}
 	if _, err := os.Stat(spoilt); err == nil {
 		t.Error("spoilt copy written")
+	}
+}
+
+func TestReloadSlimPackage(t *testing.T) {
+	r := newRig(t, nil)
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"lifeline-2.apk": facesApp(t)})
+	dest := filepath.Join(r.s.cfg.StoryDir, "lifeline-2.slim.zip")
+	if out, code := slimOut(filepath.Join(dir, "lifeline-2.apk"), "-o", dest); code != 0 {
+		t.Fatal(out)
+	}
+	if n, err := r.s.reload(); n != 1 || err != nil {
+		t.Fatalf("added %d: %v, %s", n, err, r.logs.String())
+	}
+	if err := os.WriteFile(dest, []byte("invalid"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := r.s.reload(); n != 0 || err != nil || !strings.Contains(r.logs.String(), "can't be read as a package") {
+		t.Fatalf("added %d: %v, %s", n, err, r.logs.String())
 	}
 }

@@ -91,11 +91,12 @@ type server struct {
 
 // chat is a chat's playthrough, if one is on, and the endings it found.
 type chat struct {
-	Play    *play               `json:"play,omitempty"`
-	Found   map[string][]string `json:"found,omitempty"`   // endings by story id
-	Back    *mark               `json:"back,omitempty"`    // after an ending: the last checkpoint reached, for a rewind
-	Reached []mark              `json:"reached,omitempty"` // after an ending: every checkpoint reached, as its buttons number them
-	Run     int                 `json:"run,omitempty"`     // the plays started here, counted: the latest one's run
+	pendingLang *languageQuestion   // short-lived DM prompt, never saved
+	Play        *play               `json:"play,omitempty"`
+	Found       map[string][]string `json:"found,omitempty"`   // endings by story id
+	Back        *mark               `json:"back,omitempty"`    // after an ending: the last checkpoint reached, for a rewind
+	Reached     []mark              `json:"reached,omitempty"` // after an ending: every checkpoint reached, as its buttons number them
+	Run         int                 `json:"run,omitempty"`     // the plays started here, counted: the latest one's run
 
 	EndPost string `json:"endPost,omitempty"` // the post op of the latest run's ending, if it has buttons
 	EndText string `json:"endText,omitempty"` // that post's text, sent again when its buttons change
@@ -267,12 +268,12 @@ func (s *server) finish(st saved) {
 // left out, as is a second one with the same id, so a file beside a
 // folder or package keeps its id. Each story's extra stories are stories
 // too, those of a story's languages sharing a title.
-func (s *server) loadStories() {
+func (s *server) loadStories() error {
 	s.extras, s.extraOf, s.extraAt = map[string][]string{}, map[string]string{}, map[string]int{}
 	entries, err := os.ReadDir(s.cfg.StoryDir)
 	if err != nil {
 		s.log.Printf("no stories: STORY_DIR can't be read (%v)", err)
-		return
+		return err
 	}
 	files := map[string]string{} // the file each id was taken from
 	for _, e := range entries {
@@ -288,7 +289,11 @@ func (s *server) loadStories() {
 	s.formerly, s.named = map[string][]string{}, map[[2]string]bool{}
 	load := func(label, in string, vs []variant, notes []string, began time.Time) { // in: the folder or package file a file's name is shown in
 		for _, n := range notes { // files copied out of a package: said in full, with what takes their place
-			if strings.Contains(n, ": "+looseWaypoints) || strings.Contains(n, ": "+unpackedApp) {
+			if strings.Contains(n, "can't be read as a package") || strings.Contains(n, "permission denied") || strings.HasSuffix(n, ": no story files in its assets/") {
+				msg := strings.ReplaceAll(n, s.cfg.StoryDir+string(filepath.Separator), "")
+				s.log.Print(msg)
+				s.srv.Log("warning", msg)
+			} else if strings.Contains(n, ": "+looseWaypoints) || strings.Contains(n, ": "+unpackedApp) {
 				s.log.Print(n)
 			}
 		}
@@ -363,6 +368,7 @@ func (s *server) loadStories() {
 	s.shareExtraTitles()
 	s.logReleased()
 	s.gamesLocked()
+	return nil
 }
 
 // gamesLocked works out s.game, from the list's entries and the extra

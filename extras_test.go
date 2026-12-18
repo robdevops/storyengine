@@ -57,7 +57,7 @@ func TestExtraStories(t *testing.T) {
 	}
 
 	// Started by its title, in German: at its passage, as its own story.
-	if got := words(r.story(`"Bob's Night" de`, aliceDM, alice, false)); got != "Starting 📖 Bob's Night" {
+	if got := words(r.story(`"Bob's Night" de`, aliceDM, alice, false)); got != "Starting 📖 Bob's Night\nSend /story stop to stop playing." {
 		t.Fatalf("start %q", got)
 	}
 	r.clock.advance(time.Minute)
@@ -203,7 +203,7 @@ func TestExtraPlaces(t *testing.T) {
 	if st := r.s.stories["porch.extra1_de"]; st != nil {
 		t.Fatalf("an extra from a missing passage %+v", st)
 	}
-	if got := words(r.story(`"Bob's Day" de`, aliceDM, alice, false)); got != "Starting 📖 Bob's Day" {
+	if got := words(r.story(`"Bob's Day" de`, aliceDM, alice, false)); got != "Starting 📖 Bob's Day\nSend /story stop to stop playing." {
 		t.Fatalf("start %q", got)
 	}
 	r.clock.advance(time.Minute)

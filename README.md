@@ -19,7 +19,7 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
 /story restart       start this story again, at any time
 /story fast          fast mode, once you've reached an ending (/story normal ends it)
 /story map           show the story's map, once it opens (stories whose app has one)
-/story stop          stop the story (or /story cancel)
+/story stop          stop the story (also /story end, /story cancel, /story quit)
 /pick b              choose option b
 ```
 
@@ -52,7 +52,8 @@ in a DM; other story commands get no answer there.
   `/story "Alice and Bob" de` starts it in German, and starts stories
   in German from then on; without a language, in the one picked last.
   On Signal, a story in several languages named without one asks which,
-  until you've picked one it has. From a group, `/story name` starts it
+  until you've picked one it has. Reply with just the code, such as `en`.
+  Send `/story stop` or `/story end` to stop playing. From a group, `/story name` starts it
   in English in your DM. A story already on keeps its language.
 - **Choices:** on Telegram, Discord and Slack, the choices are buttons
   on the message that asks the question; after a tap, they stay, the
@@ -286,6 +287,13 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
    `STORY_RATE=20`.
 
 4. **Restart signalbot** and send `/story`.
+
+After adding stories, run `storyengine reload` or `storyengine scan` as the service user with
+`STORY_STATE_DIR` set to the running engine's state directory. It contacts
+the engine over a private Unix socket in that directory and reports how
+many new story IDs were added. Active games continue. Restart to replace
+or remove existing IDs. If a package shows zero stories, check the log
+and run `storyengine check PACKAGE` as the service user to verify access.
 
 For a story in several languages, name each file after its language,
 `mystory_en.twee`, `mystory_de.twee` or `mystory.de.twee`, each with the

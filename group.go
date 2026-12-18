@@ -187,7 +187,7 @@ func (s *server) handOff(c *addon.Context, ref, key string, pick func(*chat) (id
 			}
 		}
 		if id != "" {
-			op = addon.Op{Op: "post", Text: verb + " 📖 " + s.stories[id].Title}
+			op = addon.Op{Op: "post", Text: playNotice(verb, s.stories[id].Title)}
 		}
 	}
 	flags := false
