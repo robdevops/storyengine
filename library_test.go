@@ -383,7 +383,7 @@ func TestIncomingPictureOffer(t *testing.T) {
 	for range 600 {
 		r.clock.advance(100 * time.Millisecond)
 		if slices.ContainsFunc(r.c.outbox(r.at).Ops, func(op outboxOp) bool {
-			return op.Op == "post" && op.Text == story.IncomingPicturePrompt
+			return op.Op == "post" && op.Text == "_[Incoming Picture]_"
 		}) {
 			break
 		}
@@ -403,11 +403,11 @@ func TestIncomingPictureOffer(t *testing.T) {
 		if len(op.Images) > 0 {
 			t.Fatal("image shown before acceptance")
 		}
-		if op.Text == story.IncomingPicturePrompt && len(op.Buttons) == 2 && op.Buttons[0][0].Label == "Accept" {
+		if op.Text == "_[Incoming Picture]_" && len(op.Buttons) == 2 && op.Buttons[0][0].Label == "Accept" {
 			accept, notice = op.Buttons[0][0].Data, op.ID
 		}
 	}
-	if accept == "" || !slices.Equal(beforeDecision, []string{story.IncomingPicturePrompt, "[_Could this be for me?_]"}) {
+	if accept == "" || !slices.Equal(beforeDecision, []string{"_[Incoming Picture]_", "[_Could this be for me?_]"}) {
 		t.Fatalf("request and dialogue out of order: %q", beforeDecision)
 	}
 	r.press(accept, aliceDM, alice)
@@ -421,7 +421,7 @@ func TestIncomingPictureOffer(t *testing.T) {
 		if op.Text == "First caption." && len(op.Images) == 1 && op.Images[0].Name == "a.png" {
 			revealed = true
 		}
-		if op.Text == story.IncomingPicturePrompt && len(op.Buttons) == 2 && op.Buttons[1][0].Label == "Decline" {
+		if op.Text == "_[Incoming Picture]_" && len(op.Buttons) == 2 && op.Buttons[1][0].Label == "Decline" {
 			decline = op.Buttons[1][0].Data
 		}
 	}

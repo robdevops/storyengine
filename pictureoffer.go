@@ -41,7 +41,7 @@ func pictureNoticeData(run, number, choice int) string {
 // reuses this post when the story is ready to wait for the decision.
 func (s *server) pictureNoticeLocked(chat string, p *play, key, prompt string) {
 	if prompt == "" {
-		prompt = story.IncomingPicturePrompt
+		prompt = statusLine(story.IncomingPicturePrompt)
 	}
 	op := addon.Op{Op: "post", Chat: chat, Text: prompt}
 	if !p.Buttons {

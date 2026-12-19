@@ -1664,7 +1664,7 @@ Bye.
 	r.clock.advance(time.Hour + time.Minute)
 	loud("Back.") // not Again., nor the busy line
 	r.clock.advance(time.Hour + time.Minute)
-	loud("Choices") // a question alone after a wait
+	loud("_[Choices]_") // a question alone after a wait
 	r.press("p1.1", aliceDM, alice)
 	r.clock.advance(time.Minute)
 	loud() // Bye. and the ending

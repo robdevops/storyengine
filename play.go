@@ -1224,7 +1224,7 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 		p.Open = true
 		p.Due, p.Typing = time.Time{}, time.Time{}
 		p.AskedAt, p.Reminded = s.clock.Now(), 0
-		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: cmp.Or(ask, "Send your reply"), Images: images})
+		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: cmp.Or(ask, statusLine("Send your reply")), Images: images})
 		return
 	}
 	if p.PictureOffer != nil && p.PictureOffer.Notice != "" {
@@ -1237,7 +1237,7 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 			p.AskedAt, p.Reminded = s.clock.Now(), 0
 			prompt := notice.Prompt
 			if prompt == "" {
-				prompt = story.IncomingPicturePrompt
+				prompt = statusLine(story.IncomingPicturePrompt)
 			}
 			p.Ask, p.AskText, p.AskPost = prompt, prompt, notice.Post
 			return
@@ -1289,7 +1289,7 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	}
 	op := addon.Op{Op: "post", Chat: chat, Text: b.String(), Images: images}
 	if strings.TrimSpace(op.Text) == "" && len(images) == 0 {
-		op.Text = "Choices" // the bot requires content to send a post with buttons
+		op.Text = statusLine("Choices") // the bot requires content to send a post with buttons
 	}
 	p.AskText = op.Text
 	if buttons {
@@ -1307,7 +1307,7 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 }
 
 // typeHint is how an open typed question says it wants a typed answer.
-const typeHint = "_(Type your answer.)_"
+const typeHint = "_[Type your answer.]_"
 
 // inputLocked asks p's typed question, its Input: one message, the text
 // that asks it and a hint to type the answer; the next message the chat
@@ -1363,7 +1363,7 @@ func (s *server) answerLocked(c *addon.Context, p *play, text string) {
 			return
 		}
 		if len(command) > 1024 || len(p.IFCommands) >= 2000 {
-			s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: "Interactive fiction command or command history is too long."})
+			s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: statusLine("Interactive fiction command or command history is too long.")})
 			return
 		}
 		p.IFCommands = append(p.IFCommands, command)
@@ -1371,7 +1371,7 @@ func (s *server) answerLocked(c *addon.Context, p *play, text string) {
 		if err := s.enterLocked(p, st.Start, ch.mapOfChat(p.Story)); err != nil {
 			p.IFCommands = p.IFCommands[:len(p.IFCommands)-1]
 			s.log.Printf("Interactive fiction turn failed: %s", errKind(err))
-			s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: "The interactive fiction interpreter could not complete that command."})
+			s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: statusLine("The interactive fiction interpreter could not complete that command.")})
 			return
 		}
 		now := s.clock.Now()
@@ -1398,7 +1398,7 @@ func (s *server) answerLocked(c *addon.Context, p *play, text string) {
 		s.log.Printf("story %s stopped: %s", p.Story, errKind(err))
 		s.chats[c.Chat].Play = nil
 		s.unwatchLocked(c.Chat, p)
-		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "That story has a mistake in it, so it stopped."})
+		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: statusLine("That story has a mistake in it, so it stopped.")})
 		return
 	}
 	keep(s.chats[c.Chat], s.stories[p.Story], p)
@@ -1565,9 +1565,9 @@ func (s *server) tick(chat string) {
 			picture, _ = lineBeat(picture)
 			p.PictureOffer = &pictureOffer{Resumes: resumes, Notice: key, Line: picture, Choices: p.Choices, Input: p.Input}
 			p.Choices, p.Input = []story.Link{{Text: "Accept"}, {Text: "Decline"}}, nil
-			prompt := story.IncomingPicturePrompt
+			prompt := statusLine(story.IncomingPicturePrompt)
 			if key != "" {
-				prompt = "Accept or decline?"
+				prompt = statusLine("Accept or decline?")
 			}
 			s.offerLocked(chat, p, prompt)
 			break
@@ -1667,10 +1667,10 @@ func (s *server) tick(chat string) {
 		if (p.Delay >= minBusy || s.stories[p.Story].BusyAlways) && !p.OwnBusy { // the story's own delay, before STORY_SPEED
 			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: styled(s.storyBusyLocked(p))})
 		} else if p.Keyboard && len(p.Keys) > 0 {
-			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: "Reply keyboard closed."})
+			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: statusLine("Reply keyboard closed.")})
 		}
 		if !p.Due.Before(p.Active.Add(postWindow)) {
-			s.queue(addon.Op{Op: "post", Chat: chat, Text: "(The story goes on in " + humanDuration(wait) + ". If nobody here has used it since, send /story then to carry on.)"})
+			s.queue(addon.Op{Op: "post", Chat: chat, Text: statusLine("The story goes on in " + humanDuration(wait) + ". If nobody here has used it since, send /story then to carry on.")})
 		}
 	case p.Next != "":
 		prev := p.Last // the line on screen, read before the next passage's first
@@ -1743,7 +1743,7 @@ func (s *server) postLocked(p *play, op addon.Op) string {
 		case len(want) == 0:
 			// Telegram needs a separate message to clear a reply keyboard
 			// when the next story post carries inline buttons.
-			s.queue(addon.Op{Op: "post", Chat: op.Chat, Text: "Reply keyboard closed.", NoKeyboard: true})
+			s.queue(addon.Op{Op: "post", Chat: op.Chat, Text: statusLine("Reply keyboard closed."), NoKeyboard: true})
 			p.Keys = nil
 		}
 	}
