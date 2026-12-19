@@ -692,7 +692,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 }
 
 func playNotice(verb, title string) string {
-	text := verb + " 📖 " + title
+	text := verb + " 📖 " + displayTitle(title)
 	if verb == "Starting" {
 		text += "\nSend /story stop to stop playing."
 	}
@@ -960,7 +960,7 @@ func (s *server) againLocked(c *addon.Context, ch *chat, where int) (text string
 		return "⏪ " + at.Label, true, ""
 	}
 	s.log.Printf("story %s restarted", id)
-	return "🔄 " + st.Title, false, ""
+	return "🔄 " + displayTitle(st.Title), false, ""
 }
 
 // backLabelLocked is /story rewind <label>: back to the checkpoint c's
@@ -1806,7 +1806,7 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 // title, with its language code if the title alone starts another, else
 // by its id. s.mu is held.
 func (s *server) startCommandLocked(ch *chat, id string) string {
-	title := s.stories[id].Title
+	title := displayTitle(s.stories[id].Title)
 	cmds := []string{`/story "` + title + `"`}
 	if code, ok := langOf(id); ok {
 		cmds = append(cmds, cmds[0]+" "+code)

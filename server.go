@@ -761,7 +761,8 @@ func (s *server) entriesLocked() []entry {
 				}
 			}
 		}
-		e := &entry{title: t, label: clamp(t, 31)}
+		title := displayTitle(t)
+		e := &entry{title: title, label: clamp(title, 31)}
 		var rest []string
 		for _, id := range same {
 			if code, _ := langOf(id); taken[code] == id {
@@ -788,6 +789,7 @@ func (s *server) entriesLocked() []entry {
 			}
 			continue
 		}
+		title = displayTitle(title)
 		label := clamp(cmp.Or(title, id), 31)
 		if alone[id] {
 			label = labelWithID(title, id)

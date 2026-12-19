@@ -51,7 +51,7 @@ func TestPlaythroughPackage(t *testing.T) {
 	path := filepath.Join(dir, "game.zip")
 	var out bytes.Buffer
 	playthrough([]string{"-runs", "1", path}, &out)
-	if strings.Contains(out.String(), fileDigest(path)) || !strings.Contains(out.String(), "Alice am Tor") {
+	if strings.Contains(out.String(), fileDigest(path)) || !strings.Contains(out.String(), "Alice Am Tor") {
 		t.Fatal(out.String())
 	}
 	if !strings.Contains(helpText, "playthrough STORY|FOLDER") {

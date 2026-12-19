@@ -100,7 +100,7 @@ func TestFolderStory(t *testing.T) {
 		}))
 	}
 	list := r.listPost(aliceDM, alice)
-	if len(list.Buttons) != 2 || len(list.Buttons[0]) != 2 || list.Buttons[0][0].Label != "garden" || list.Buttons[0][0].Data != "g:garden_de" {
+	if len(list.Buttons) != 2 || len(list.Buttons[0]) != 2 || list.Buttons[0][0].Label != "Garden" || list.Buttons[0][0].Data != "g:garden_de" {
 		t.Fatalf("list %+v", list.Buttons)
 	}
 

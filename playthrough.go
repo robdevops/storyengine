@@ -216,10 +216,10 @@ func (r *trialReport) add(sum string, st *story.Story, err error) error {
 		r.Rows = append(r.Rows, trialRow{"", sum, index, story.Counts{Errors: 1}})
 		return nil
 	}
-	r.Rows = append(r.Rows, trialRow{st.Title, sum, index, st.Playthrough(r.Seed, r.Runs, r.Steps)})
+	r.Rows = append(r.Rows, trialRow{displayTitle(st.Title), sum, index, st.Playthrough(r.Seed, r.Runs, r.Steps)})
 	for i := range st.Extras {
 		extra := st.Extra(i)
-		r.Rows = append(r.Rows, trialRow{extra.Title, sum, index + i + 1, extra.Playthrough(r.Seed, r.Runs, r.Steps)})
+		r.Rows = append(r.Rows, trialRow{displayTitle(extra.Title), sum, index + i + 1, extra.Playthrough(r.Seed, r.Runs, r.Steps)})
 	}
 	return nil
 }
