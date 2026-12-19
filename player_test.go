@@ -78,10 +78,9 @@ func TestTelegramOutgoingPictureCaption(t *testing.T) {
 player speaker: me
 
 :: Start
-<me>Follow me.</me>
 <<img a.png>><me>Here is the garden.</me>
 `)
-	r.restart(map[string]string{"STORYENGINE_KEYBOARD": "off"})
+	r.restart(nil)
 	r.s.mu.Lock()
 	r.s.stories["picture"].Picture = &story.Picture{Open: func(string) ([]byte, error) {
 		return []byte(pngA), nil
@@ -93,12 +92,7 @@ player speaker: me
 	r.clock.advance(time.Minute)
 	ops := r.ops()
 	if !slices.ContainsFunc(ops, func(op outboxOp) bool {
-		return op.Text == "**You:** _Follow me._"
-	}) {
-		t.Fatal("outgoing text missing its You prefix")
-	}
-	if !slices.ContainsFunc(ops, func(op outboxOp) bool {
-		return len(op.Images) == 1 && op.Text == "**You:** _Here is the garden._"
+		return len(op.Images) == 1 && len(op.Keyboard) == 0 && op.Text == "**You:** _Here is the garden._"
 	}) {
 		t.Fatal("outgoing picture missing its You caption")
 	}

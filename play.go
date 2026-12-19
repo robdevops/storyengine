@@ -1604,11 +1604,11 @@ func (s *server) tick(chat string) {
 						key, extra = joined, len(lines)-1
 					}
 				}
-				if s.cfg.Keyboard && p.Keyboard && validReplyKey(key) && !p.hasQueuedPictureDecision() {
+				if pic == "" && s.cfg.Keyboard && p.Keyboard && validReplyKey(key) && !p.hasQueuedPictureDecision() {
 					p.Lines = p.Lines[extra:]
 					p.Outgoing, p.Last = key, line
 					p.Step++
-					s.offerLocked(chat, p, "", op.Images...)
+					s.offerLocked(chat, p, "")
 					break
 				}
 				text = outboundLine(text)
