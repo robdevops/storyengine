@@ -233,6 +233,7 @@ func (s *server) finish(st saved) {
 	n := 0
 	for id, c := range s.chats {
 		if p := c.Play; p != nil {
+			p.UsedKeys = p.UsedKeys || len(p.Keys) > 0
 			if s.stories[p.Story] == nil {
 				s.log.Printf("a playthrough's story is gone; dropped")
 				// As unwatchLocked does, but the bot hasn't said yet

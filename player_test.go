@@ -120,3 +120,34 @@ func TestTelegramWaitsForStandaloneOutgoingLine(t *testing.T) {
 		t.Fatalf("expected the story to continue and clear the reply key, got %+v", ops)
 	}
 }
+
+func TestTelegramKeepsKeyboardAfterSendingReply(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "reply", `:: Start
+Ready?
+<<choice [[Answer^I am ready.|Next]]>>
+:: Next
+<<choice [[Stay|End]]>>
+<<choice [[Go|End]]>>
+:: End
+Done.
+`)
+	r.restart(nil)
+	ctx := from(aliceDM, alice, r.clock.Now())
+	ctx.Network, ctx.Keyboard, ctx.Buttons = "telegram", true, true
+	r.c.tool(storyTool, map[string]string{"args": "reply"}, ctx)
+	r.clock.advance(time.Minute)
+	ops := r.ops()
+	if len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{"I am ready."}) {
+		t.Fatalf("initial reply keyboard %+v", ops)
+	}
+
+	ctx = from(aliceDM, alice, r.clock.Now())
+	ctx.Network, ctx.Keyboard, ctx.Buttons = "telegram", true, true
+	r.c.tool(replyTool, map[string]string{"text": "I am ready."}, ctx)
+	r.clock.advance(time.Minute)
+	ops = r.ops()
+	if len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{"Stay", "Go"}) || ops[0].NoKeyboard {
+		t.Fatalf("expected the next choices to replace the keyboard directly, got %+v", ops)
+	}
+}

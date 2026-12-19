@@ -78,6 +78,7 @@ type play struct {
 	Buttons  bool          `json:"buttons,omitempty"`  // the chat shows buttons
 	Keyboard bool          `json:"keyboard,omitempty"` // the DM shows a reply keyboard
 	Outgoing string        `json:"outgoing,omitempty"` // a player line waiting to be sent
+	UsedKeys bool          `json:"usedKeys,omitempty"` // this play has shown reply keys
 	Keys     []string      `json:"keys,omitempty"`     // the labels on the DM's reply keyboard now
 	Mark     *mark         `json:"mark,omitempty"`     // the last checkpoint reached
 	Reached  []mark        `json:"reached,omitempty"`  // every checkpoint reached, in the order first reached; none saved before it was kept
@@ -1159,7 +1160,8 @@ func (s *server) wantKeys(p *play) []string {
 	if replies := s.outgoingReplyKeys(p); replies != nil {
 		return slices.DeleteFunc(replies, func(k string) bool { return k == "" })
 	}
-	if s.cfg.KeyboardOutgoingOnly || s.hasOutgoingMenu(p) || len(p.Choices) > maxKeys {
+	if len(p.Choices) > maxKeys || (!p.UsedKeys &&
+		(s.cfg.KeyboardOutgoingOnly || s.hasOutgoingMenu(p))) {
 		return nil
 	}
 	ls, _ := choiceLabels(p.Choices)
@@ -1251,7 +1253,7 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	var rows [][]addon.Button
 	if p.Buttons {
 		rows = choiceButtons(p.Run, p.Step, p.Choices, 0, replyKeys...)
-		if want := s.wantKeys(p); replyKeys == nil && p.PictureOffer == nil && len(want) > 0 && !slices.Equal(p.Keys, want) {
+		if want := s.wantKeys(p); replyKeys == nil && p.PictureOffer == nil && len(want) > 0 {
 			rows = nil // a question puts up the ordinary keyboard in place of its inline buttons
 		}
 	}
@@ -1723,6 +1725,7 @@ func (s *server) postLocked(p *play, op addon.Op) string {
 		case len(op.Buttons) == 0:
 			op.Keyboard, op.NoKeyboard = want, len(want) == 0
 			p.Keys = want
+			p.UsedKeys = p.UsedKeys || len(want) > 0
 		case len(want) == 0:
 			// Telegram needs a separate message to clear a reply keyboard
 			// when the next story post carries inline buttons.
@@ -2201,16 +2204,20 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	case p.Input != nil:
 		s.answerLocked(c, p, text)
 	default:
-		n := 0
-		if slices.Contains(p.Keys, text) {
-			n = slices.Index(s.outgoingReplyKeys(p), text) + 1
-		}
-		sentKey := n > 0
+		n := slices.Index(p.Keys, text) + 1
+		keyboardChoice := n > 0
+		sentReply := keyboardChoice && slices.Equal(p.Keys, s.outgoingReplyKeys(p))
 		if n == 0 {
 			n = plainPick(text, p.Choices)
 		}
 		if n > 0 {
-			s.typedLocked(c, p.Step, n, sentKey)
+			if keyboardChoice && !sentReply {
+				if _, why := s.chooseLocked(c, p.Step, n, true); why != "" {
+					s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: why})
+				}
+			} else {
+				s.typedLocked(c, p.Step, n, sentReply)
+			}
 		} else if s.srv.CanSample() && !s.asking[c.Chat] {
 			s.asking[c.Chat] = true
 			s.asks.Add(1)
