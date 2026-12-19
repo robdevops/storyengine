@@ -1066,9 +1066,9 @@ func choiceOf(text string, n int) int {
 
 // choiceLabels is each choice's button label: its text, or its letter when
 // a text won't fit (maxLabel characters) or two are the same; numbered says
-// which. At most 5 choices get buttons, each on its own row.
+// which.
 func choiceLabels(cs []story.Link) (out []string, numbered bool) {
-	for _, c := range cs[:min(len(cs), 5)] {
+	for _, c := range cs {
 		t := strings.TrimSpace(c.Text)
 		if t == "" || utf8.RuneCountInString(t) > maxLabel || slices.Contains(out, t) {
 			numbered = true
@@ -1129,7 +1129,7 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 		p.Ask = askAlone
 	}
 	_, numbered := choiceLabels(p.Choices)
-	buttons := p.Buttons && len(p.Choices) <= 5
+	buttons := p.Buttons && len(p.Choices) <= maxChoiceButtons
 	if want := s.wantKeys(p); buttons && want != nil && !slices.Equal(p.Keys, want) {
 		buttons = false // the question puts the keys up; a post carries one kind
 	}
@@ -1267,7 +1267,7 @@ func (s *server) chosenLocked(chat string, p *play, n int) {
 			ch.Asked[i].Chose = n
 		}
 	}
-	if len(p.Choices) > 5 {
+	if len(p.Choices) > maxChoiceButtons {
 		s.markLocked(chat, p, chosenLabel(p.Choices, n))
 		return
 	}

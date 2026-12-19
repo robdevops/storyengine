@@ -48,10 +48,14 @@ const pastPress = "c"
 // run.
 func choiceData(run, step, n int) string { return fmt.Sprintf("%s.%d.%d.%d", pastPress, run, step, n) }
 
-// choiceButtons are the buttons of the question at step of run: one for
-// each choice, on its own row, and, if chose is one, it as "✓ <choice>",
-// highlighted.
+// choiceButtons keeps a choice on its own row when possible, packing
+// larger sets within Signalbot's five rows of five buttons.
+const maxChoiceButtons = 25
+
 func choiceButtons(run, step int, cs []story.Link, chose int) [][]addon.Button {
+	if len(cs) > maxChoiceButtons {
+		return nil
+	}
 	labels, _ := choiceLabels(cs)
 	var rows [][]addon.Button
 	for i, l := range labels {
@@ -60,6 +64,9 @@ func choiceButtons(run, step int, cs []story.Link, chose int) [][]addon.Button {
 			b.Label, b.Highlight = chosenLabel(cs, chose), true
 		}
 		rows = append(rows, []addon.Button{b})
+	}
+	if len(rows) > 5 {
+		packRows(&rows) // one button per input row and at most 25 buttons
 	}
 	return rows
 }
@@ -187,7 +194,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	ch.Play, ch.Back, ch.Reached, ch.EndPost, ch.EndText, ch.EndButtons = p, nil, nil, "", "", nil
 	ch.After = nil // playing again: no more posts after the last ending, as in the app
 	// The question pressed shows the choice now made.
-	if a.Post != "" && len(a.Choices) <= 5 {
+	if a.Post != "" && len(a.Choices) <= maxChoiceButtons {
 		a.Chose = n
 		s.queue(addon.Op{Op: "buttons", Chat: c.Chat, Post: a.Post, Text: a.Text, Buttons: choiceButtons(a.Run, a.Step, a.Choices, n)})
 	}

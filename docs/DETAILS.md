@@ -446,12 +446,11 @@ buttons on the message that asks the question.
 
 - **Labels:** each choice's text, or its number if a text is over 32
   characters or two are the same; the numbered choices are then listed
-  in the message too. Past 5 choices, there are no buttons: the
-  choices are listed, numbered, to answer by typing.
+  in the message too. Larger choice sets use multiple buttons per row.
+  Beyond 25 choices, answer by typing a listed letter or number.
 - **After a choice:** by a press, `/pick` or a typed answer, the
   buttons stay, the one chosen highlighted as "✓ Go left". Pressing one
-  is changing a past choice (below). Past 5 choices, where there are no
-  buttons, the question gets one "✓" button instead.
+  is changing a past choice (below).
 - **Stopping:** `/story stop`, `/story restart` or another story marks an
   open question "■ Stopped" or "■ Restarted"; a rewind, or going back to
   a past choice, "■ Rewound".
@@ -691,7 +690,7 @@ extension. Its tools, all for the bot alone:
   `p<step>.<n>`, from older versions, still picks at the open question.
 - **Marking a choice:** a `buttons` op naming the question's post
   (`post`) sends its buttons again, the chosen one's label "✓ …",
-  highlighted. A question stopped or rewound, or one past 5 choices, gets
+  highlighted. A question stopped or rewound, or one past 25 choices, gets
   one button, data `done`, as older versions marked a choice; `done`
   still says "Already chosen".
 - **The watch:** `/story`, `/pick`, presses and typed answers carry a

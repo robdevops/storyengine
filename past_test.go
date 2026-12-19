@@ -3,11 +3,13 @@ package main
 import (
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/robdevops/signalbot/addon"
+	"github.com/robdevops/storyengine/story"
 )
 
 // pastStory counts in $n how often Alice went up, and says it at each
@@ -268,5 +270,22 @@ func TestAskedAllChats(t *testing.T) {
 	r.s.rememberLocked(b, p, "", "text")
 	if len(b.Asked) != 1 {
 		t.Fatalf("a question without buttons kept: %d", len(b.Asked))
+	}
+}
+
+func TestManyChoiceButtons(t *testing.T) {
+	choices := make([]story.Link, maxChoiceButtons)
+	for i := range choices {
+		choices[i].Text = "Choice " + strconv.Itoa(i+1)
+	}
+	rows := choiceButtons(1, 1, choices, 21)
+	if len(rows) != 5 || checkButtons(rows) != "" {
+		t.Fatalf("invalid button rows: %+v", rows)
+	}
+	if b := rows[4][0]; !b.Highlight || b.Label != "✓ Choice 21" || b.Data != "c.1.1.21" {
+		t.Fatalf("wrong selected button: %+v", b)
+	}
+	if choiceButtons(1, 1, append(choices, story.Link{}), 0) != nil {
+		t.Fatal("sent more buttons than Signalbot accepts")
 	}
 }
