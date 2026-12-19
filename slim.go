@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/rand"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -70,11 +71,9 @@ const (
 	verboseFlag     = "-v"    // slim: what each copy keeps, and the notes on a package
 	flagPrefix      = "-"
 	slimFolder      = "slim"
-	slimTemp        = ".slim-*"
+	slimTemp        = ".slim-"
 	normPath        = "\x00package"
 	normBase        = "\x00name"
-	slimFileMode    = 0o600
-	slimDirMode     = 0o755
 	bytesPerMB      = 1 << 20
 	maxMapRenders   = 8
 	maxMapResources = 1 << 16
@@ -206,8 +205,8 @@ func slimOne(pkg, dest string, verbose bool, out io.Writer) int {
 		}
 		return fail("nothing to slim, as storyengine reads no story in it")
 	}
-	if err := os.MkdirAll(filepath.Dir(dest), slimDirMode); err != nil {
-		return fail("%s: can't be made", filepath.Dir(dest))
+	if err := makeSlimDir(filepath.Dir(dest)); err != nil {
+		return fail("%s: can't be made: %v", filepath.Dir(dest), err)
 	}
 	var stop func() map[string]bool
 	if unityZipData(pkg) != "" {
@@ -234,16 +233,7 @@ func slimOne(pkg, dest string, verbose bool, out io.Writer) int {
 		os.Remove(tmp)
 		return fail("%s: not written, as the slim copy would not play the same: %s", dest, diff)
 	}
-	// CreateTemp is owner-only. A separate service user needs the same
-	// read access as on the input, or on an existing destination.
-	mode := info.Mode()
-	if old, err := os.Stat(dest); err == nil {
-		mode = old.Mode()
-	}
-	if err := os.Chmod(tmp, slimFileMode|mode.Perm()&0044); err != nil {
-		os.Remove(tmp)
-		return fail("%s: can't set permissions: %v", dest, err)
-	}
+
 	if err := os.Rename(tmp, dest); err != nil {
 		os.Remove(tmp)
 		return fail("%s: can't be written", dest)
@@ -827,12 +817,65 @@ type slimKept struct {
 	story, code, pictures, mapped int
 }
 
+// makeSlimDir creates missing destination directories with the same
+// ownership and permission policy as their parents.
+func makeSlimDir(dir string) error {
+	info, err := os.Stat(dir)
+	if err == nil {
+		if !info.IsDir() {
+			return fmt.Errorf("%s is not a directory", dir)
+		}
+		return nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	parent := filepath.Dir(dir)
+	if err := makeSlimDir(parent); err != nil {
+		return err
+	}
+	info, err = os.Stat(parent)
+	if err != nil {
+		return err
+	}
+	if err := os.Mkdir(dir, info.Mode().Perm()); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return makeSlimDir(dir)
+		}
+		return err
+	}
+	if err := inheritSlimOwner(dir, info); err != nil {
+		os.Remove(dir)
+		return err
+	}
+	return nil
+}
+
+// createSlimFile lets the kernel apply the umask to the destination
+// directory's read and write permission bits.
+func createSlimFile(name string) (*os.File, error) {
+	dir, err := os.Stat(filepath.Dir(name))
+	if err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, dir.Mode().Perm()&0o666)
+	if err != nil {
+		return nil, err
+	}
+	if err := inheritSlimOwner(name, dir); err != nil {
+		f.Close()
+		os.Remove(name)
+		return nil, err
+	}
+	return f, nil
+}
+
 // writeSlimTemp writes the slim copy of pkg, for stories that read uses
 // of it, to a new file in dest's folder, and is that file's path.
 func writeSlimTemp(pkg, dest string, uses slimUses) (string, slimKept, error) {
-	f, err := os.CreateTemp(filepath.Dir(dest), slimTemp+filepath.Ext(dest))
+	f, err := createSlimFile(filepath.Join(filepath.Dir(dest), slimTemp+rand.Text()+filepath.Ext(dest)))
 	if err != nil {
-		return "", slimKept{}, errors.New("its folder can't be written in")
+		return "", slimKept{}, err
 	}
 	kept, err := writeSlim(pkg, f, uses)
 	if err == nil {
@@ -1049,8 +1092,16 @@ func copyFixFiles(pkg, dest string) (int, []string) {
 			}
 			continue
 		}
-		if err := os.WriteFile(to, b, slimFileMode); err != nil {
-			notes = append(notes, fmt.Sprintf("%s: can't be written", to))
+		f, err := createSlimFile(to)
+		if err == nil {
+			_, err = f.Write(b)
+			err = errors.Join(err, f.Close())
+			if err != nil {
+				os.Remove(to)
+			}
+		}
+		if err != nil {
+			notes = append(notes, fmt.Sprintf("%s: can't be written: %v", to, err))
 			continue
 		}
 		n++

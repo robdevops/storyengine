@@ -97,7 +97,10 @@ func TestSlimFaces(t *testing.T) {
 	dir := filepath.Join(root, "faces")
 	writeFiles(t, dir, map[string]string{"g.apk": withJunk(t, facesApp(t))})
 	pkg := filepath.Join(dir, "g.apk")
-	if err := os.Chmod(pkg, 0640); err != nil {
+	if err := os.Chmod(pkg, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(dir) // slim/ in the current folder, as the package is in it
@@ -106,8 +109,18 @@ func TestSlimFaces(t *testing.T) {
 		t.Fatalf("slim: %d\n%s", code, out)
 	}
 	slim := filepath.Join(dir, slimFolder, "g.slim.zip")
-	if fi, err := os.Stat(slim); err != nil || fi.Mode().Perm() != 0640 {
-		t.Fatalf("slim mode: %v %v", fi, err)
+	// Let the kernel apply this test process's umask to the parent mode.
+	probe, err := os.OpenFile(filepath.Join(filepath.Dir(slim), "mode-probe"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o640)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mode, err := probe.Stat()
+	probe.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(slim); err != nil || fi.Mode().Perm() != mode.Mode().Perm() {
+		t.Fatalf("slim mode: %v %v, want %o", fi, err, mode.Mode().Perm())
 	}
 	names := zipNamesOf(t, slim)
 	want := []string{"assets/categories_en.json", "assets/engine.js", "assets/strings_en.json", "assets/styles.json", "assets/waypoints_en.json",
