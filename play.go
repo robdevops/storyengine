@@ -1208,7 +1208,7 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 		p.Open = true
 		p.Due, p.Typing = time.Time{}, time.Time{}
 		p.AskedAt, p.Reminded = s.clock.Now(), 0
-		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: "Send your reply", Images: images})
+		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: cmp.Or(ask, "Send your reply"), Images: images})
 		return
 	}
 	if p.PictureOffer != nil && p.PictureOffer.Notice != "" {
@@ -1587,27 +1587,7 @@ func (s *server) tick(chat string) {
 				}
 			}
 			if mine && strings.TrimSpace(text) != "" {
-				key := strings.TrimSpace(text)
-				extra := 0
-				if s.cfg.Keyboard && p.Keyboard && pic == "" {
-					lines := []string{key}
-					for _, next := range p.Lines {
-						_, beat := lineBeat(next)
-						body, _, attachment := lineParts(next)
-						body, own := linePlayer(body)
-						if !own || attachment != "" || beat > 0 || strings.TrimSpace(body) == "" {
-							break
-						}
-						lines = append(lines, strings.TrimSpace(body))
-					}
-					if joined := story.JoinSentences(lines); validReplyKey(joined) {
-						key, extra = joined, len(lines)-1
-					}
-				}
-				if pic == "" && s.cfg.Keyboard && p.Keyboard && validReplyKey(key) && !p.hasQueuedPictureDecision() {
-					p.Lines = p.Lines[extra:]
-					p.Outgoing, p.Last = key, line
-					p.Step++
+				if pic == "" && s.openOutgoingLocked(p, line, text, p.Lines) {
 					s.offerLocked(chat, p, "")
 					break
 				}
@@ -1617,6 +1597,19 @@ func (s *server) tick(chat string) {
 			if len(p.Lines) == 0 && len(p.Choices) > 0 && !mine {
 				s.offerLocked(chat, p, text, op.Images...)
 				break
+			}
+			if !mine && (op.Text != "" || op.Images != nil) && len(p.Lines) > 0 {
+				upcoming := p.Lines[0]
+				_, beat := lineBeat(upcoming)
+				body, _, attachment := lineParts(upcoming)
+				body, own := linePlayer(body)
+				if own && beat == 0 && attachment == "" && s.openOutgoingLocked(p, upcoming, body, p.Lines[1:]) {
+					if text != "" {
+						p.Said = append(p.Said, plain(text))[max(len(p.Said)+1-maxSaid, 0):]
+					}
+					s.offerLocked(chat, p, op.Text, op.Images...)
+					break
+				}
 			}
 			if op.Text != "" || op.Images != nil {
 				s.postLocked(p, op)
@@ -1687,6 +1680,32 @@ func (s *server) tick(chat string) {
 	s.armLocked(chat, p)
 	s.mu.Unlock()
 	s.save()
+}
+
+// openOutgoingLocked stages a keyboard reply and consumes its story lines.
+// The caller posts the keyboard, either with dialogue or on its own.
+func (s *server) openOutgoingLocked(p *play, line, text string, following []string) bool {
+	key := strings.TrimSpace(text)
+	if !s.cfg.Keyboard || !p.Keyboard || !validReplyKey(key) || p.hasQueuedPictureDecision() {
+		return false
+	}
+	lines := []string{key}
+	for _, next := range following {
+		_, beat := lineBeat(next)
+		body, _, attachment := lineParts(next)
+		body, own := linePlayer(body)
+		if !own || attachment != "" || beat > 0 || strings.TrimSpace(body) == "" {
+			break
+		}
+		lines = append(lines, strings.TrimSpace(body))
+	}
+	if joined := story.JoinSentences(lines); validReplyKey(joined) {
+		key = joined
+		following = following[len(lines)-1:]
+	}
+	p.Lines, p.Outgoing, p.Last = following, key, line
+	p.Step++
+	return true
 }
 
 // posts reports whether p's next step, as tick takes it, posts: all but
