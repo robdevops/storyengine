@@ -53,29 +53,30 @@ type play struct {
 	Story    string        `json:"story"`
 	Passage  string        `json:"passage"`
 	Vars     story.Vars    `json:"vars"`
-	Visits   story.Visits  `json:"visits,omitempty"`   // the times each passage has been entered
-	Lines    []string      `json:"lines,omitempty"`    // still to send, in order
-	Choices  []story.Link  `json:"choices,omitempty"`  // offered once the lines are sent
-	Input    *story.Input  `json:"input,omitempty"`    // or a typed answer asked for, once the lines are sent
-	Speaker  string        `json:"speaker,omitempty"`  // the speaker of the last line, by its tag: StoryBusy's and StoryWaiting's _speaker
-	Open     bool          `json:"open,omitempty"`     // the choices are posted, waiting for a pick
-	Ask      string        `json:"ask,omitempty"`      // the text that asked the open choice
-	AskPost  string        `json:"askPost,omitempty"`  // the post op that asked it, with its buttons
-	AskText  string        `json:"askText,omitempty"`  // that post's text, sent again when its buttons change
-	Said     []string      `json:"said,omitempty"`     // the last lines sent, for the model reading a typed answer
-	Loud     bool          `json:"loud,omitempty"`     // a wait just ended: the next post notifies
-	Delay    time.Duration `json:"delay,omitempty"`    // a wait after the lines, before Next
-	OwnBusy  bool          `json:"ownBusy,omitempty"`  // the lines end with the delay's own busy line: no other is posted
-	Waiting  bool          `json:"waiting,omitempty"`  // in that wait, until Due
-	Next     string        `json:"next,omitempty"`     // the passage after the lines (and Delay)
-	End      bool          `json:"end,omitempty"`      // the story ends after the lines
-	Due      time.Time     `json:"due"`                // when the next line or step is due; zero while a choice is open or paused
-	Typing   time.Time     `json:"typing,omitzero"`    // when "typing…" starts before that line, the line before read; zero: from the start
-	Paused   bool          `json:"paused,omitempty"`   // due past the posting window: waits for /story
-	Step     int           `json:"step"`               // counts the choices offered, so a stale press is ignored
-	Group    bool          `json:"group,omitempty"`    // a play saved before stories left groups: read only to stop it at start (newServer)
-	Active   time.Time     `json:"active"`             // the chat's last /story, /pick or press: the posting window runs from it
-	Buttons  bool          `json:"buttons,omitempty"`  // the chat shows buttons
+	Visits   story.Visits  `json:"visits,omitempty"`  // the times each passage has been entered
+	Lines    []string      `json:"lines,omitempty"`   // still to send, in order
+	Choices  []story.Link  `json:"choices,omitempty"` // offered once the lines are sent
+	Input    *story.Input  `json:"input,omitempty"`   // or a typed answer asked for, once the lines are sent
+	Speaker  string        `json:"speaker,omitempty"` // the speaker of the last line, by its tag: StoryBusy's and StoryWaiting's _speaker
+	Open     bool          `json:"open,omitempty"`    // the choices are posted, waiting for a pick
+	Ask      string        `json:"ask,omitempty"`     // the text that asked the open choice
+	AskPost  string        `json:"askPost,omitempty"` // the post op that asked it, with its buttons
+	AskText  string        `json:"askText,omitempty"` // that post's text, sent again when its buttons change
+	Said     []string      `json:"said,omitempty"`    // the last lines sent, for the model reading a typed answer
+	Loud     bool          `json:"loud,omitempty"`    // a wait just ended: the next post notifies
+	Delay    time.Duration `json:"delay,omitempty"`   // a wait after the lines, before Next
+	OwnBusy  bool          `json:"ownBusy,omitempty"` // the lines end with the delay's own busy line: no other is posted
+	Waiting  bool          `json:"waiting,omitempty"` // in that wait, until Due
+	Next     string        `json:"next,omitempty"`    // the passage after the lines (and Delay)
+	End      bool          `json:"end,omitempty"`     // the story ends after the lines
+	Due      time.Time     `json:"due"`               // when the next line or step is due; zero while a choice is open or paused
+	Typing   time.Time     `json:"typing,omitzero"`   // when "typing…" starts before that line, the line before read; zero: from the start
+	Paused   bool          `json:"paused,omitempty"`  // due past the posting window: waits for /story
+	Step     int           `json:"step"`              // counts the choices offered, so a stale press is ignored
+	Group    bool          `json:"group,omitempty"`   // a play saved before stories left groups: read only to stop it at start (newServer)
+	Active   time.Time     `json:"active"`            // the chat's last /story, /pick or press: the posting window runs from it
+	Buttons  bool          `json:"buttons,omitempty"` // the chat shows buttons
+	Network  string        `json:"network,omitempty"`
 	Keyboard bool          `json:"keyboard,omitempty"` // the DM shows a reply keyboard
 	Keys     []string      `json:"keys,omitempty"`     // the labels on the DM's reply keyboard now
 	Mark     *mark         `json:"mark,omitempty"`     // the last checkpoint reached
@@ -556,7 +557,7 @@ func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark, be
 func (s *server) newPlayLocked(c *addon.Context, id string, at *mark, before []mark) (*play, error) {
 	st := s.stories[id]
 	now := s.clock.Now()
-	p := &play{Story: id, Vars: story.Vars{}, Buttons: c.Buttons, Keyboard: c.Keyboard,
+	p := &play{Story: id, Vars: story.Vars{}, Buttons: c.Buttons, Keyboard: c.Keyboard, Network: c.Network,
 		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36)}
 	start := st.Start
 	if at != nil && at.Story == id && st.Passages[at.Passage] != nil {
@@ -585,6 +586,7 @@ func (s *server) installLocked(c *addon.Context, ch *chat, p *play) {
 	keep(ch, s.stories[p.Story], p)
 	ch.Map, p.mapAt = p.mapAt, nil
 	if old := ch.Play; old != nil {
+		p.Keys = old.Keys
 		s.dropRunLocked(c.Chat, old.Run)
 		s.unwatchLocked(c.Chat, old)
 	}
@@ -661,10 +663,16 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		s.stopLocked(c.Chat)
 		s.markLocked(c.Chat, p, "■ Stopped")
 		s.unwatchLocked(c.Chat, p)
+		message := statusLine("The story is stopped. /story lists them.")
+		result := addon.Text(message)
+		if c.Keyboard && len(p.Keys) > 0 {
+			s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: message, NoKeyboard: true})
+			result = addon.Result{}
+		}
 		s.mu.Unlock()
 		s.save()
 		s.log.Printf("story stopped")
-		return addon.Text(statusLine("The story is stopped. /story lists them.")), nil
+		return result, nil
 	case arg == "restart" || arg == "rewind" || strings.HasPrefix(arg, "rewind "):
 		var text, why string
 		if arg != "restart" {
@@ -873,6 +881,9 @@ func (s *server) goLocked(c *addon.Context, p *play) {
 	now := s.clock.Now()
 	p.Active, p.Paused, p.Buttons = now, false, c.Buttons
 	p.Keyboard = c.Keyboard
+	if c.Network != "" {
+		p.Network = c.Network
+	}
 	if p.Open {
 		s.offerLocked(c.Chat, p, "")
 		s.armLocked(c.Chat, p) // its reminders
@@ -1113,13 +1124,17 @@ func choiceOf(text string, n int) int {
 // choiceLabels is each choice's button label: its text, or its letter when
 // a text won't fit (maxLabel characters) or two are the same; numbered says
 // which.
-func choiceLabels(cs []story.Link) (out []string, numbered bool) {
-	for _, c := range cs {
+func choiceLabels(cs []story.Link, replyKeys ...string) (out []string, numbered bool) {
+	out = make([]string, len(cs))
+	for i, c := range cs {
+		if i < len(replyKeys) && replyKeys[i] != "" {
+			continue
+		}
 		t := strings.TrimSpace(c.Text)
-		if t == "" || utf8.RuneCountInString(t) > maxLabel || slices.Contains(out, t) {
+		if t == "" || utf8.RuneCountInString(t) > maxLabel || slices.Contains(out[:i], t) {
 			numbered = true
 		}
-		out = append(out, t)
+		out[i] = t
 	}
 	if numbered {
 		for i := range out {
@@ -1135,11 +1150,53 @@ func (s *server) wantKeys(p *play) []string {
 	if !s.cfg.Keyboard || !p.Keyboard {
 		return nil
 	}
-	if !p.Open || len(p.Choices) == 0 || p.Input != nil || len(p.Choices) > maxKeys {
+	if !p.Open || len(p.Choices) == 0 || p.Input != nil {
+		return nil
+	}
+	if replies := s.outgoingReplyKeys(p); replies != nil {
+		return slices.DeleteFunc(replies, func(k string) bool { return k == "" })
+	}
+	if s.cfg.KeyboardOutgoingOnly || len(p.Choices) > maxKeys {
 		return nil
 	}
 	ls, _ := choiceLabels(p.Choices)
 	return ls
+}
+
+// outgoingReplyKeys holds the actual outgoing message for eligible choices at
+// their original indexes. A non-nil list means this menu has authored replies;
+// the ordinary keyboard is then reserved for replies that fit as written.
+func (s *server) outgoingReplyKeys(p *play) []string {
+	if !s.cfg.Keyboard || !p.Keyboard || p.PictureOffer != nil {
+		return nil
+	}
+	var keys []string
+	count := 0
+	for i, c := range p.Choices {
+		if c.Reply == "" {
+			continue
+		}
+		if keys == nil {
+			keys = make([]string, len(p.Choices))
+		}
+		key := strings.TrimSpace(c.Reply)
+		if count == maxKeys || key == "" || strings.HasPrefix(key, "/") ||
+			strings.ContainsAny(key, "\r\n") || utf8.RuneCountInString(key) > maxLabel {
+			continue
+		}
+		conflict := false
+		for j, other := range p.Choices {
+			if i != j && (key == strings.TrimSpace(other.Reply) || key == strings.TrimSpace(other.Text)) {
+				conflict = true
+				break
+			}
+		}
+		if !conflict {
+			keys[i] = key
+			count++
+		}
+	}
+	return keys
 }
 
 // maxKeys is the most keys a reply keyboard takes.
@@ -1186,22 +1243,29 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	if ask != "" {
 		p.Ask = ask
 	}
-	_, numbered := choiceLabels(p.Choices)
-	buttons := p.Buttons && len(p.Choices) <= maxChoiceButtons
-	if want := s.wantKeys(p); buttons && p.PictureOffer == nil && want != nil && !slices.Equal(p.Keys, want) {
-		buttons = false // the question puts the keys up; a post carries one kind
+	replyKeys := s.outgoingReplyKeys(p)
+	_, numbered := choiceLabels(p.Choices, replyKeys...)
+	var rows [][]addon.Button
+	if p.Buttons {
+		rows = choiceButtons(p.Run, p.Step, p.Choices, 0, replyKeys...)
+		if want := s.wantKeys(p); replyKeys == nil && p.PictureOffer == nil && len(want) > 0 && !slices.Equal(p.Keys, want) {
+			rows = nil // a question puts up the ordinary keyboard in place of its inline buttons
+		}
 	}
+	buttons := len(rows) > 0
 	var b strings.Builder
 	b.WriteString(styled(p.Ask))
 	if !buttons || numbered {
+		separator := ""
 		if b.Len() != 0 {
-			b.WriteString("\n\n")
+			separator = "\n\n"
 		}
 		for i, c := range p.Choices {
-			if i > 0 {
-				b.WriteByte('\n')
+			if replyKeys != nil && replyKeys[i] != "" {
+				continue
 			}
-			fmt.Fprintf(&b, "%s. %s", choiceLetter(i), asReply(c.Text))
+			fmt.Fprintf(&b, "%s%s. %s", separator, choiceLetter(i), asReply(c.Text))
+			separator = "\n"
 		}
 	}
 	op := addon.Op{Op: "post", Chat: chat, Text: b.String(), Images: images}
@@ -1211,15 +1275,20 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	p.AskText = op.Text
 	if buttons {
 		op.OnPress = pressTool
-		op.Buttons = choiceButtons(p.Run, p.Step, p.Choices, 0)
+		op.Buttons = rows
 	}
-	p.AskPost = s.postLocked(p, op)
-	if ch := s.chats[chat]; ch != nil && p.PictureOffer == nil {
-		post := ""
-		if buttons {
-			post = p.AskPost
+	post := s.postLocked(p, op)
+	p.AskPost = ""
+	if buttons {
+		p.AskPost = post
+	}
+	if buttons && replyKeys != nil {
+		if want := s.wantKeys(p); !slices.Equal(p.Keys, want) && len(want) > 0 {
+			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: "Reply"})
 		}
-		s.rememberLocked(ch, p, post, p.AskText)
+	}
+	if ch := s.chats[chat]; ch != nil && p.PictureOffer == nil {
+		s.rememberLocked(ch, p, p.AskPost, p.AskText)
 	}
 }
 
@@ -1310,7 +1379,7 @@ func (s *server) answerLocked(c *addon.Context, p *play, text string) {
 	}
 	p.Vars[in.Var] = ans
 	reply := in.SaidWith(ans, p.Vars)
-	s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "➜ " + asReply(reply)})
+	s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: outboundLine(c.Network, reply)})
 	if err := s.enterLocked(p, in.Target, s.chats[c.Chat].mapOfChat(p.Story)); err != nil {
 		s.log.Printf("story %s stopped: %s", p.Story, errKind(err))
 		s.chats[c.Chat].Play = nil
@@ -1508,7 +1577,7 @@ func (s *server) tick(chat string) {
 			text = s.voicedLocked(chat, p, text)
 			op := addon.Op{Op: "post", Chat: chat, Text: styled(text)}
 			if mine && strings.TrimSpace(text) != "" { // the reader's own, as a chosen reply is posted
-				text = "➜ " + asReply(text)
+				text = outboundLine(p.Network, text)
 				op.Text = text
 			}
 			if pic != "" {
@@ -1556,7 +1625,9 @@ func (s *server) tick(chat string) {
 			p.Typing = p.Due.Add(-min(wait, s.scale(delayTyping)))
 		}
 		if (p.Delay >= minBusy || s.stories[p.Story].BusyAlways) && !p.OwnBusy { // the story's own delay, before STORY_SPEED
-			s.queue(addon.Op{Op: "post", Chat: chat, Text: styled(s.storyBusyLocked(p))})
+			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: styled(s.storyBusyLocked(p))})
+		} else if p.Keyboard && len(p.Keys) > 0 {
+			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: "Reply keyboard closed."})
 		}
 		if !p.Due.Before(p.Active.Add(postWindow)) {
 			s.queue(addon.Op{Op: "post", Chat: chat, Text: "(The story goes on in " + humanDuration(wait) + ". If nobody here has used it since, send /story then to carry on.)"})
@@ -1597,13 +1668,17 @@ func (p *play) posts() bool {
 // postLocked queues post op of p's: silent, unless a wait has just ended,
 // when it notifies, once. It is the op's ID. s.mu is held.
 func (s *server) postLocked(p *play, op addon.Op) string {
-	if want := s.wantKeys(p); p.Keyboard && len(op.Buttons) == 0 && !slices.Equal(p.Keys, want) {
-		if want == nil {
-			op.NoKeyboard = true
-		} else {
-			op.Keyboard = want
+	if want := s.wantKeys(p); p.Keyboard && !slices.Equal(p.Keys, want) {
+		switch {
+		case len(op.Buttons) == 0:
+			op.Keyboard, op.NoKeyboard = want, len(want) == 0
+			p.Keys = want
+		case len(want) == 0:
+			// Telegram needs a separate message to clear a reply keyboard
+			// when the next story post carries inline buttons.
+			s.queue(addon.Op{Op: "post", Chat: op.Chat, Text: "Reply keyboard closed.", NoKeyboard: true})
+			p.Keys = nil
 		}
-		p.Keys = want
 	}
 	if p.Loud {
 		p.Loud = false
@@ -2069,7 +2144,14 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	case p.Input != nil:
 		s.answerLocked(c, p, text)
 	default:
-		if n := plainPick(text, p.Choices); n > 0 {
+		n := 0
+		if slices.Contains(p.Keys, text) {
+			n = slices.Index(s.outgoingReplyKeys(p), text) + 1
+		}
+		if n == 0 {
+			n = plainPick(text, p.Choices)
+		}
+		if n > 0 {
 			s.typedLocked(c, p.Step, n)
 		} else if s.srv.CanSample() && !s.asking[c.Chat] {
 			s.asking[c.Chat] = true
@@ -2111,6 +2193,14 @@ func styled(text string) string {
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// outboundLine formats a line posted by the bot on behalf of the player.
+func outboundLine(network, text string) string {
+	if network == "telegram" {
+		return "➜ " + asReply(text)
+	}
+	return "**You:** " + asReply(text)
 }
 
 // asReply is a listed choice's text in italics, as the player's own reply;
@@ -2840,7 +2930,7 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 	if pressed && choice.Reply != "" && fold(choice.Reply) != fold(choice.Text) {
 		// A button says only the choice's text: what the player says by
 		// it, its reply, is posted as theirs, as the app shows it.
-		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: "➜ " + asReply(choice.Reply)})
+		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: outboundLine(c.Network, choice.Reply)})
 	}
 	if err := s.enterLocked(p, choice.Target, ch.mapOfChat(p.Story)); err != nil {
 		s.log.Printf("story %s stopped: %s", p.Story, errKind(err))

@@ -52,18 +52,21 @@ func choiceData(run, step, n int) string { return fmt.Sprintf("%s.%d.%d.%d", pas
 // larger sets within Signalbot's five rows of five buttons.
 const maxChoiceButtons = 25
 
-func choiceButtons(run, step int, cs []story.Link, chose int) [][]addon.Button {
-	if len(cs) > maxChoiceButtons {
-		return nil
-	}
-	labels, _ := choiceLabels(cs)
+func choiceButtons(run, step int, cs []story.Link, chose int, replyKeys ...string) [][]addon.Button {
+	labels, _ := choiceLabels(cs, replyKeys...)
 	var rows [][]addon.Button
 	for i, l := range labels {
+		if i < len(replyKeys) && replyKeys[i] != "" {
+			continue
+		}
 		b := addon.Button{Label: l, Data: choiceData(run, step, i+1)}
 		if i+1 == chose {
 			b.Label, b.Highlight = chosenLabel(cs, chose), true
 		}
 		rows = append(rows, []addon.Button{b})
+	}
+	if len(rows) > maxChoiceButtons {
+		return nil
 	}
 	if len(rows) > 5 {
 		packRows(&rows) // one button per input row and at most 25 buttons

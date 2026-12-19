@@ -33,7 +33,7 @@ func TestTextInput(t *testing.T) {
 	r.reply("  *Alice*\n  of the <b>garden</b> and a very long tail after that", aliceDM, alice)
 	r.clock.advance(time.Minute)
 	want := "Alice of the bgarden/b and a very long t" // 40 characters
-	if p := r.posts(); len(p) < 2 || p[0] != "➜ _My name is "+want+"._" || p[1] != "Hi, "+want+"." {
+	if p := r.posts(); len(p) < 2 || p[0] != "**You:** _My name is "+want+"._" || p[1] != "Hi, "+want+"." {
 		t.Fatalf("answered %q", p)
 	}
 }

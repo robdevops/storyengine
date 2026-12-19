@@ -10,7 +10,7 @@ import (
 )
 
 // TestPlayerLines: a line of StorySettings' player speaker is posted as
-// the reader's own, "➜ " and in italics, with no "typing…" before it,
+// the reader's own, "**You:** " and in italics, with no "typing…" before it,
 // 2 seconds after the line before; the line after it waits only the
 // pace's First, as after a pick. One just before a choice is posted on its own, not as the
 // question.
@@ -46,7 +46,7 @@ Done.
 			since += r.typing - before
 		}
 		for _, x := range p {
-			if (x == "➜ _Hello, Bob._" || x == "➜ _Nearly._") && since != 0 {
+			if (x == "**You:** _Hello, Bob._" || x == "**You:** _Nearly._") && since != 0 {
 				t.Errorf("typing before %q", x)
 			}
 			at = append(at, i+1)
@@ -56,7 +56,7 @@ Done.
 		}
 		posts = append(posts, p...)
 	}
-	if len(posts) < 5 || !slices.Equal(posts[:4], []string{"**Bob:** Hi.", "➜ _Hello, Bob._", "**Bob:** Ready?", "➜ _Nearly._"}) {
+	if len(posts) < 5 || !slices.Equal(posts[:4], []string{"**Bob:** Hi.", "**You:** _Hello, Bob._", "**Bob:** Ready?", "**You:** _Nearly._"}) {
 		t.Fatalf("posted %q", posts)
 	}
 	if at[1]-at[0] != 20 || at[3]-at[2] != 20 {

@@ -2395,9 +2395,7 @@ func (w *fWriter) menu(cm *fungus.Cmd, st *fState) {
 	to, reply := t.name, ""
 	if r, ok := c.reply(t); ok {
 		to = c.saidName(t)
-		if r != label {
-			reply = "^" + r
-		}
+		reply = "^" + r
 	}
 	c.linked[to] = true
 	w.p.menus++
