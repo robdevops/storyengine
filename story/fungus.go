@@ -1701,7 +1701,15 @@ func (w *fWriter) seq(nodes []fNode, st *fState) (may, all bool) {
 	}()
 	for i, n := range nodes {
 		if n.cmd != nil {
-			w.showView(w.viewArt(nodes, i), st)
+			if sprite := w.viewArt(nodes, i); !sprite.Null() {
+				if n.cmd.Class == "Fungus.FadeUI" && fRef(n.cmd.F, "duration", "floatRef").Null() {
+					if duration := fField(n.cmd.F, "duration", "floatVal").Float; duration > 0 {
+						st.beat += duration
+						w.writeBeat(st, 0.1)
+					}
+				}
+				w.showView(sprite, st)
+			}
 			m, a, closer := w.cmd(n.cmd, nodes[i+1:], st)
 			if closer != "" {
 				closers = append(closers, closer)
@@ -1842,7 +1850,11 @@ func kindOf2(v *fungus.Var) string {
 
 // owed writes the beat owed before a line.
 func (w *fWriter) owed(st *fState) {
-	if st.beat >= minWait {
+	w.writeBeat(st, minWait)
+}
+
+func (w *fWriter) writeBeat(st *fState, minimum float64) {
+	if st.beat >= minimum {
 		w.p.line(fmt.Sprintf("<<beat %ss>>", strconv.FormatFloat(math.Round(min(st.beat, 3600)*10)/10, 'f', -1, 64)))
 	}
 	st.beat = 0
@@ -1930,7 +1942,7 @@ func (w *fWriter) transitionSprite(cm *fungus.Cmd) unity.PPtr {
 			target = a.g
 		}
 	}
-	if !scene.LargeArt[target.PathID] {
+	if !scene.LargeArt[target.PathID] || scene.RevealBackdrops[target.PathID] {
 		return unity.PPtr{}
 	}
 	return scene.UISprites[target.PathID]

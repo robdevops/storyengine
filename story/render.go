@@ -376,6 +376,10 @@ func delayLink(text string) (time.Duration, bool, error) {
 // ParseDelay reads a delay such as 30s, 15m, 2h, 1h30m or 1d, a number
 // alone being seconds.
 func ParseDelay(s string) (time.Duration, error) {
+	return parseDelay(s, time.Second)
+}
+
+func parseDelay(s string, minimum time.Duration) (time.Duration, error) {
 	s = strings.ReplaceAll(strings.ToLower(strings.TrimSpace(s)), " ", "")
 	if s == "" {
 		return 0, fmt.Errorf("a delay with no length")
@@ -412,8 +416,8 @@ func ParseDelay(s string) (time.Duration, error) {
 		total += time.Duration(n * float64(unit))
 		s = s[j:]
 	}
-	if total < time.Second || total > 30*24*time.Hour {
-		return 0, fmt.Errorf("a delay that isn't from 1s to 30d")
+	if total < minimum || total > 30*24*time.Hour {
+		return 0, fmt.Errorf("a delay that isn't from %s to 30d", minimum)
 	}
 	return total, nil
 }
@@ -1060,8 +1064,8 @@ const maxCountdown = 3600 * 1000
 // beatOf is a <<beat>>'s length: a delay, as a delay link writes it,
 // of a second to an hour.
 func beatOf(arg string) (time.Duration, bool) {
-	d, err := ParseDelay(strings.TrimSpace(arg))
-	return d, err == nil && d >= time.Second && d <= time.Hour
+	d, err := parseDelay(arg, 100*time.Millisecond)
+	return d, err == nil && d <= time.Hour
 }
 
 // aloneOnLine reports whether pcs[i], a macro, is alone on its line,

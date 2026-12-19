@@ -87,6 +87,8 @@ type Scene struct {
 	UISprites map[int64]unity.PPtr
 	// LargeArt marks UI images large enough to illustrate a scene.
 	LargeArt map[int64]bool
+	// RevealBackdrops are parents of large, separately faded-in images.
+	RevealBackdrops map[int64]bool
 	// OpeningArt is the visible full-screen illustration, if unambiguous.
 	OpeningArt unity.PPtr
 
@@ -666,6 +668,28 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 				break
 			}
 			s.OpeningArt = s.UISprites[id]
+		}
+	}
+	s.RevealBackdrops = make(map[int64]bool)
+	for _, fc := range s.Flowcharts {
+		for _, block := range fc.Blocks {
+			for _, cm := range block.Commands {
+				if cm.Class != "Fungus.FadeUI" {
+					continue
+				}
+				alpha, _ := cm.F.Get("targetAlpha", "floatVal")
+				alphaRef, _ := cm.F.Get("targetAlpha", "floatRef")
+				targets, _ := cm.F.Field("targetObjects")
+				if alpha.Float <= 0 || !alphaRef.PPtr.Null() || len(targets.Items) != 1 {
+					continue
+				}
+				target := targets.Items[0].PPtr
+				if target.FileID == 0 && s.LargeArt[target.PathID] {
+					for _, parent := range tr.parents(target.PathID) {
+						s.RevealBackdrops[parent] = true
+					}
+				}
+			}
 		}
 	}
 	r.hotspots(s, tr, objs, byID, gameObject)

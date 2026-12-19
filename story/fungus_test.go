@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/robdevops/storyengine/internal/fungus"
 	"github.com/robdevops/storyengine/internal/unity"
@@ -1280,26 +1281,32 @@ func TestFungusShowsOpeningArtAndLargePanelFade(t *testing.T) {
 	g := &fgame{}
 	start := g.block("Start", enabled)
 	start.Commands = []*fungus.Cmd{
+		g.cmd("Garden.ChangeView", 0, ent("next", vRef(550))),
 		g.setActive(500, true),
 		g.cmd("Fungus.PlaySFX", 0),
 		g.cmd("Fungus.FadeUI", 0, ent("targetObjects", layout.Value{Items: []layout.Value{vRef(500)}}),
-			ent("targetAlpha", vObj(ent("floatVal", vNum(1))))),
+			ent("targetAlpha", vObj(ent("floatVal", vNum(1)))),
+			ent("duration", vObj(ent("floatVal", vNum(0.5))))),
 		g.setActive(600, true),
 		g.say(aliceSays, 0, "Come in."),
 	}
 	game := gateGame(g.flowchart(nil, start))
 	scene := game.Scenes[1]
 	scene.OpeningArt = unity.PPtr{PathID: 700}
-	scene.UISprites = map[int64]unity.PPtr{500: {PathID: 800}, 600: {PathID: 900}}
-	scene.LargeArt = map[int64]bool{500: true}
+	scene.UISprites = map[int64]unity.PPtr{500: {PathID: 800}, 600: {PathID: 900}, 550: {PathID: 5500}}
+	scene.LargeArt = map[int64]bool{500: true, 550: true}
+	scene.RevealBackdrops = map[int64]bool{550: true}
+	scene.Owners = map[int64]int64{550: 550}
 	opts := gardenOptions()
+	opts.ViewTransitions = map[string]bool{"Garden.ChangeView": true}
+	opts.Actives = map[string][]FungusActive{"Garden.ChangeView": {{Field: "next", On: true}}}
 	opts.PictureName = func(_ *fungus.Scene, sprite unity.PPtr) string {
 		return strconv.FormatInt(sprite.PathID, 10) + ".png"
 	}
 	s := parseFungus(t, game, opts)
 	s.Picture = &Picture{Open: func(string) ([]byte, error) { return nil, nil }}
 	r, err := s.Render(s.Passages[s.Start], Vars{}, Visits{})
-	if err != nil || len(r.Pictures) != 2 || r.Pictures[0] != "700.png" || r.Pictures[1] != "800.png" {
+	if err != nil || len(r.Pictures) != 2 || r.Pictures[0] != "700.png" || r.Pictures[1] != "800.png" || !slices.Equal(r.Beats, []time.Duration{0, 500 * time.Millisecond, 0}) {
 		t.Fatalf("expected only the opening view and the revealed panel: %+v, %v", r, err)
 	}
 }
