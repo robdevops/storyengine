@@ -53,30 +53,29 @@ type play struct {
 	Story    string        `json:"story"`
 	Passage  string        `json:"passage"`
 	Vars     story.Vars    `json:"vars"`
-	Visits   story.Visits  `json:"visits,omitempty"`  // the times each passage has been entered
-	Lines    []string      `json:"lines,omitempty"`   // still to send, in order
-	Choices  []story.Link  `json:"choices,omitempty"` // offered once the lines are sent
-	Input    *story.Input  `json:"input,omitempty"`   // or a typed answer asked for, once the lines are sent
-	Speaker  string        `json:"speaker,omitempty"` // the speaker of the last line, by its tag: StoryBusy's and StoryWaiting's _speaker
-	Open     bool          `json:"open,omitempty"`    // the choices are posted, waiting for a pick
-	Ask      string        `json:"ask,omitempty"`     // the text that asked the open choice
-	AskPost  string        `json:"askPost,omitempty"` // the post op that asked it, with its buttons
-	AskText  string        `json:"askText,omitempty"` // that post's text, sent again when its buttons change
-	Said     []string      `json:"said,omitempty"`    // the last lines sent, for the model reading a typed answer
-	Loud     bool          `json:"loud,omitempty"`    // a wait just ended: the next post notifies
-	Delay    time.Duration `json:"delay,omitempty"`   // a wait after the lines, before Next
-	OwnBusy  bool          `json:"ownBusy,omitempty"` // the lines end with the delay's own busy line: no other is posted
-	Waiting  bool          `json:"waiting,omitempty"` // in that wait, until Due
-	Next     string        `json:"next,omitempty"`    // the passage after the lines (and Delay)
-	End      bool          `json:"end,omitempty"`     // the story ends after the lines
-	Due      time.Time     `json:"due"`               // when the next line or step is due; zero while a choice is open or paused
-	Typing   time.Time     `json:"typing,omitzero"`   // when "typing…" starts before that line, the line before read; zero: from the start
-	Paused   bool          `json:"paused,omitempty"`  // due past the posting window: waits for /story
-	Step     int           `json:"step"`              // counts the choices offered, so a stale press is ignored
-	Group    bool          `json:"group,omitempty"`   // a play saved before stories left groups: read only to stop it at start (newServer)
-	Active   time.Time     `json:"active"`            // the chat's last /story, /pick or press: the posting window runs from it
-	Buttons  bool          `json:"buttons,omitempty"` // the chat shows buttons
-	Network  string        `json:"network,omitempty"`
+	Visits   story.Visits  `json:"visits,omitempty"`   // the times each passage has been entered
+	Lines    []string      `json:"lines,omitempty"`    // still to send, in order
+	Choices  []story.Link  `json:"choices,omitempty"`  // offered once the lines are sent
+	Input    *story.Input  `json:"input,omitempty"`    // or a typed answer asked for, once the lines are sent
+	Speaker  string        `json:"speaker,omitempty"`  // the speaker of the last line, by its tag: StoryBusy's and StoryWaiting's _speaker
+	Open     bool          `json:"open,omitempty"`     // the choices are posted, waiting for a pick
+	Ask      string        `json:"ask,omitempty"`      // the text that asked the open choice
+	AskPost  string        `json:"askPost,omitempty"`  // the post op that asked it, with its buttons
+	AskText  string        `json:"askText,omitempty"`  // that post's text, sent again when its buttons change
+	Said     []string      `json:"said,omitempty"`     // the last lines sent, for the model reading a typed answer
+	Loud     bool          `json:"loud,omitempty"`     // a wait just ended: the next post notifies
+	Delay    time.Duration `json:"delay,omitempty"`    // a wait after the lines, before Next
+	OwnBusy  bool          `json:"ownBusy,omitempty"`  // the lines end with the delay's own busy line: no other is posted
+	Waiting  bool          `json:"waiting,omitempty"`  // in that wait, until Due
+	Next     string        `json:"next,omitempty"`     // the passage after the lines (and Delay)
+	End      bool          `json:"end,omitempty"`      // the story ends after the lines
+	Due      time.Time     `json:"due"`                // when the next line or step is due; zero while a choice is open or paused
+	Typing   time.Time     `json:"typing,omitzero"`    // when "typing…" starts before that line, the line before read; zero: from the start
+	Paused   bool          `json:"paused,omitempty"`   // due past the posting window: waits for /story
+	Step     int           `json:"step"`               // counts the choices offered, so a stale press is ignored
+	Group    bool          `json:"group,omitempty"`    // a play saved before stories left groups: read only to stop it at start (newServer)
+	Active   time.Time     `json:"active"`             // the chat's last /story, /pick or press: the posting window runs from it
+	Buttons  bool          `json:"buttons,omitempty"`  // the chat shows buttons
 	Keyboard bool          `json:"keyboard,omitempty"` // the DM shows a reply keyboard
 	Keys     []string      `json:"keys,omitempty"`     // the labels on the DM's reply keyboard now
 	Mark     *mark         `json:"mark,omitempty"`     // the last checkpoint reached
@@ -557,7 +556,7 @@ func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark, be
 func (s *server) newPlayLocked(c *addon.Context, id string, at *mark, before []mark) (*play, error) {
 	st := s.stories[id]
 	now := s.clock.Now()
-	p := &play{Story: id, Vars: story.Vars{}, Buttons: c.Buttons, Keyboard: c.Keyboard, Network: c.Network,
+	p := &play{Story: id, Vars: story.Vars{}, Buttons: c.Buttons, Keyboard: c.Keyboard,
 		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36)}
 	start := st.Start
 	if at != nil && at.Story == id && st.Passages[at.Passage] != nil {
@@ -881,9 +880,6 @@ func (s *server) goLocked(c *addon.Context, p *play) {
 	now := s.clock.Now()
 	p.Active, p.Paused, p.Buttons = now, false, c.Buttons
 	p.Keyboard = c.Keyboard
-	if c.Network != "" {
-		p.Network = c.Network
-	}
 	if p.Open {
 		s.offerLocked(c.Chat, p, "")
 		s.armLocked(c.Chat, p) // its reminders
@@ -1379,7 +1375,7 @@ func (s *server) answerLocked(c *addon.Context, p *play, text string) {
 	}
 	p.Vars[in.Var] = ans
 	reply := in.SaidWith(ans, p.Vars)
-	s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: outboundLine(c.Network, reply)})
+	s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: outboundLine(reply)})
 	if err := s.enterLocked(p, in.Target, s.chats[c.Chat].mapOfChat(p.Story)); err != nil {
 		s.log.Printf("story %s stopped: %s", p.Story, errKind(err))
 		s.chats[c.Chat].Play = nil
@@ -1581,11 +1577,7 @@ func (s *server) tick(chat string) {
 			text = s.voicedLocked(chat, p, text)
 			op := addon.Op{Op: "post", Chat: chat, Text: styled(text)}
 			if mine && strings.TrimSpace(text) != "" { // the reader's own, as a chosen reply is posted
-				if pic != "" {
-					text = "**You:** " + asReply(text)
-				} else {
-					text = outboundLine(p.Network, text)
-				}
+				text = outboundLine(text)
 				op.Text = text
 			}
 			if pic != "" {
@@ -2206,10 +2198,7 @@ func styled(text string) string {
 }
 
 // outboundLine formats a line posted by the bot on behalf of the player.
-func outboundLine(network, text string) string {
-	if network == "telegram" {
-		return "➜ " + asReply(text)
-	}
+func outboundLine(text string) string {
 	return "**You:** " + asReply(text)
 }
 
@@ -2940,7 +2929,7 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 	if pressed && choice.Reply != "" && fold(choice.Reply) != fold(choice.Text) {
 		// A button says only the choice's text: what the player says by
 		// it, its reply, is posted as theirs, as the app shows it.
-		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: outboundLine(c.Network, choice.Reply)})
+		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: outboundLine(choice.Reply)})
 	}
 	if err := s.enterLocked(p, choice.Target, ch.mapOfChat(p.Story)); err != nil {
 		s.log.Printf("story %s stopped: %s", p.Story, errKind(err))

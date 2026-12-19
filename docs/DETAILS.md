@@ -144,7 +144,7 @@ reports. Neither prints any of the text.
   away]"), which nobody types: it comes 2 seconds after the line
   before. A line of the story's player speaker (`player speaker:` in
   `StorySettings`) is the reader's own: posted as a chosen reply is,
-  "➜ _Hello, Bob._", with no "typing…", 2 seconds after the line
+  "You: _Hello, Bob._", with no "typing…", 2 seconds after the line
   before, and the line after it waits the pace's first wait, as after
   a choice. One just before a choice is posted on its own, and the
   choice is asked as one with no line before it.
@@ -175,7 +175,7 @@ reports. Neither prints any of the text.
 - **At a typed question** (`<<textinput>>`, docs/FORMAT.md): its asking
   text is posted with "…" and "(Type your answer.)". The chat's next
   message is the answer, kept without markup and cut to 40 characters,
-  and said back as the reader's reply ("➜ My name is Alice."); a message
+  and said back as the reader's reply ("You: My name is Alice."); a message
   with nothing left in it, a press or `/pick` is pointed back to the
   question. Reminders come as for a choice, and `/story` asks it again.
 - **Reminders:** as in the original app's "[… is waiting for you.]", a
@@ -536,7 +536,7 @@ answers come to it rather than the bot's model.
     stands for what they said, so the story's voices stay the story's;
     `/pick` answers nothing either. A press in a DM of a choice whose
     reply (`[[Yes^Loud and clear|Next]]`) differs from its text posts the
-    reply, as the player's: "➜ _Loud and clear_". One model request per
+    reply, as the player's: "You: _Loud and clear_". One model request per
     chat runs at a time.
 - **No choice open:** no answer: the other side is busy, so the message
   sits there unread. In a paused story, it carries on, as `/story` does.

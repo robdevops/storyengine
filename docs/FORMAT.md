@@ -192,7 +192,7 @@ It caught! The lights are coming back on.
   - `player speaker: me` makes the lines of the speaker `me`, by tag
     (`<me>…</me>`, named in `StorySpeakers` or not), `<<d me>>` or
     `default speaker:`, the reader's own: each is posted as a chosen
-    reply is, "➜ _line_", with no name and no "typing…"
+    reply is, "You: _line_", with no name and no "typing…"
     (docs/DETAILS.md). `_speaker` is `me` after one.
   - `kept: $count, $won` names variables the story remembers across
     playthroughs, a comma or space between two (Variables, above).
@@ -346,11 +346,11 @@ reads them, they change only the pace.
   the reader sends is the answer: one line, without `*`, `_`, `<`, `>`,
   `[`, `]` and other marks, at most 40 characters. It is kept in
   `$name`, said as the reader's reply, the asking text, the answer and
-  the text after the macro (or `.`): "➜ My name is Alice.", and the
+  the text after the macro (or `.`): "You: My name is Alice.", and the
   story goes on to Target. A third argument, in double quotes, is the
   reply in place of those, its `$name` the answer and any other
   `$variable` its value: `<<textinput $pet "[[OK|Named]]" "It is
-  called $pet.">>` says "➜ It is called Rex.". One that isn't in double
+  called $pet.">>` says "You: It is called Rex.". One that isn't in double
   quotes, or has one inside, leaves the macro out, and check reports
   it. A passage with one asks it whatever links it has. `never ask` in `StorySettings` leaves one out, as does
   `<<silently>>` around it, which check notes.
