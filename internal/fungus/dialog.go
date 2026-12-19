@@ -1,6 +1,7 @@
 package fungus
 
 import (
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -131,6 +132,14 @@ func (r *reader) textOn(objs []*object) *object {
 // labelOf is the name text o shows; "" if it shows none, or more than a
 // name.
 func (r *reader) labelOf(o *object) string {
+	s := strings.TrimSpace(r.uiText(o))
+	if strings.ContainsAny(s, "\r\n") || utf8.RuneCountInString(s) > maxLabel {
+		return ""
+	}
+	return s
+}
+
+func (r *reader) uiText(o *object) string {
 	v, ok := r.decode(o)
 	if !ok {
 		return ""
@@ -139,9 +148,47 @@ func (r *reader) labelOf(o *object) string {
 	if s == "" {
 		s = str(v, "m_text")
 	}
-	s = strings.TrimSpace(s)
-	if strings.ContainsAny(s, "\r\n") || utf8.RuneCountInString(s) > maxLabel {
-		return ""
-	}
 	return s
+}
+
+func (r *reader) readClickText(s *Scene, tr *tree, objs []*object) {
+	s.clickTree, s.clickText = tr, map[int64]string{}
+	for _, o := range objs {
+		if o.mb.GameObject.FileID != 0 || !o.mb.Enabled || !(o.class.is(classText) || o.class.is(classTMPText)) {
+			continue
+		}
+		if caption := strings.Join(strings.Fields(r.uiText(o)), " "); caption != "" {
+			s.clickText[o.mb.GameObject.PathID] = caption
+		}
+	}
+}
+
+// ClickPrompt returns the authored caption in the smallest shared panel
+// of two buttons, if the panel has a single caption outside the buttons.
+// Distance is the total number of parent links from the buttons to it.
+func (s *Scene) ClickPrompt(a, b Click) (prompt string, distance int) {
+	if s.clickTree == nil || a.Source == 0 || b.Source == 0 || a.Source == b.Source {
+		return "", 0
+	}
+	pathA, pathB := s.clickTree.parents(a.Source), s.clickTree.parents(b.Source)
+	for i, panel := range pathA {
+		j := slices.Index(pathB, panel)
+		if j < 0 {
+			continue
+		}
+		distance = i + j + 2
+		for g, caption := range s.clickText {
+			path := s.clickTree.parents(g)
+			if (g != panel && !slices.Contains(path, panel)) || g == a.Source || g == b.Source ||
+				slices.Contains(path, a.Source) || slices.Contains(path, b.Source) {
+				continue
+			}
+			if prompt != "" && prompt != caption {
+				return "", distance
+			}
+			prompt = caption
+		}
+		return prompt, distance
+	}
+	return "", 0
 }

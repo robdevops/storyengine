@@ -41,6 +41,8 @@ type FungusOptions struct {
 	// Pictures are the game's commands that show a picture and a line,
 	// by full class name.
 	Pictures map[string]FungusPicture
+	// PicturePrompts holds the package-authored notification for each command and scene.
+	PicturePrompts map[string]map[*fungus.Scene]string
 	// SceneLoads are the game's commands that load a scene, by full
 	// class name: the string field that names the scene.
 	SceneLoads map[string]string
@@ -1876,11 +1878,21 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 			}
 			bs = []fBubble{{text: img + caption}}
 		}
-		if pic.Offer && pic.Continues && img != "" {
+		if pic.Offer && pic.Continues && len(bs) > 0 {
+			if img == "" {
+				bs[0].text = "<<offertext>>" + bs[0].text
+			}
 			pending := fmt.Sprintf("_offer%d%s_%d", w.fb.n, saidMark(w.said), len(w.offers)+1)
 			w.offers = append(w.offers, fPictureOffer{pending, c.tagOf(cm), bs, cm})
 			w.owed(st)
-			p.line("<<picturerequest " + pending + ">>")
+			prompt := c.o.PicturePrompts[cm.Class][w.fb.scene]
+			if prompt == "" && img == "" {
+				prompt = "Incoming Note"
+			}
+			if prompt != "" {
+				prompt = verbatimMarks[:1] + prompt + verbatimMarks[1:]
+			}
+			p.line("<<picturerequest " + pending + ">>" + prompt)
 			p.line(fmt.Sprintf("<<set %s to 1>>", pending))
 
 			for _, sv := range c.o.Takes[cm.Class] {

@@ -34,6 +34,7 @@ type pictureOffer struct {
 type pictureNotice struct {
 	Number int
 	Post   string
+	Prompt string
 }
 
 const pictureOfferMark = "\x1e"
@@ -182,7 +183,7 @@ const beatMark = "\x11"
 // playLines is r's lines as a play keeps them, each with its pace and
 // picture (lineParts).
 func playLines(r story.Result) []string {
-	if r.Pace == nil && r.Pictures == nil && r.PictureRequests == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil {
+	if r.Pace == nil && r.Pictures == nil && r.PictureOffers == nil && r.PictureRequests == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil {
 		return r.Lines
 	}
 	out := slices.Clone(r.Lines)
@@ -1155,7 +1156,11 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 			p.Open = true
 			p.Due, p.Typing = time.Time{}, time.Time{}
 			p.AskedAt, p.Reminded = s.clock.Now(), 0
-			p.Ask, p.AskText, p.AskPost = story.IncomingPicturePrompt, story.IncomingPicturePrompt, notice.Post
+			prompt := notice.Prompt
+			if prompt == "" {
+				prompt = story.IncomingPicturePrompt
+			}
+			p.Ask, p.AskText, p.AskPost = prompt, prompt, notice.Post
 			return
 		}
 	}
@@ -1467,13 +1472,14 @@ func (s *server) tick(chat string) {
 			p.Choices, p.Input = []story.Link{{Text: "Accept"}, {Text: "Decline"}}, nil
 			prompt := story.IncomingPicturePrompt
 			if key != "" {
-				prompt = "Accept or decline the picture?"
+				prompt = "Accept or decline?"
 			}
 			s.offerLocked(chat, p, prompt)
 			break
 		}
-		if key, _ := splitPictureRequest(line); key != "" {
-			s.pictureNoticeLocked(chat, p, key)
+		if key, prompt := splitPictureRequest(line); key != "" {
+			prompt, _, _ = lineParts(prompt)
+			s.pictureNoticeLocked(chat, p, key, prompt)
 			p.Lines = p.Lines[1:]
 			s.dueFirst(p, fast, now, "")
 			break
@@ -2805,7 +2811,7 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 				s.log.Printf("story %s stopped: %s", p.Story, errKind(err))
 				ch.Play = nil
 				s.unwatchLocked(c.Chat, p)
-				return "", "This picture request could not be resumed. Send /story to play again."
+				return "", "This request could not be resumed. Send /story to play again."
 			}
 			s.applyRenderLocked(st, p, ch.mapOfChat(p.Story), r)
 			keep(ch, st, p)

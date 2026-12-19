@@ -60,7 +60,7 @@ type Result struct {
 	// place in Lines: the picture's file in the game package. Such a
 	// line's text, perhaps "", goes with the picture.
 	Pictures map[int]string `json:",omitempty"`
-	// PictureOffers marks pictures that require a decision before being shown.
+	// PictureOffers marks pictures or notes that require a decision before being shown.
 	PictureOffers map[int]bool `json:",omitempty"`
 	// PictureRequests pairs a notification line with its later picture offer.
 	PictureRequests map[int]string   `json:",omitempty"`
@@ -602,7 +602,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	var beats []time.Duration  // each line's least wait, a <<beat>>'s
 	var beat time.Duration     // a <<beat>>'s, for the next line
 	var pictured []int         // the lines that show a picture
-	offerImage := false
+	offeredContent := false
 	request := ""
 	img := ""       // the package's picture an <<img>> shows on the line being rendered
 	var ticks []int // the lines of a countdown
@@ -645,8 +645,8 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 			t, who = bare, said
 		}
 		said = ""
-		pic, offered, key := img, offerImage, request
-		img, offerImage, request = "", false, ""
+		pic, offered, key := img, offeredContent, request
+		img, offeredContent, request = "", false, ""
 		if asking {
 			input.After, asking = entities(strings.TrimSpace(bare)), false
 			return
@@ -673,12 +673,12 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 					r.Pictures = map[int]string{}
 				}
 				r.Pictures[len(r.Lines)] = pic
-				if offered {
-					if r.PictureOffers == nil {
-						r.PictureOffers = map[int]bool{}
-					}
-					r.PictureOffers[len(r.Lines)] = true
+			}
+			if offered {
+				if r.PictureOffers == nil {
+					r.PictureOffers = map[int]bool{}
 				}
+				r.PictureOffers[len(r.Lines)] = true
 			}
 			if pic == "" && s.endMark(bare) {
 				if marked < 0 {
@@ -906,7 +906,7 @@ pieces:
 				}
 				flush()
 				if !r.PictureOffers[len(r.Lines)-1] {
-					// There is no picture to accept, such as when its reader is unavailable.
+					// The offered content is unavailable.
 					e.temp[key] = 0.0
 					continue
 				}
@@ -918,13 +918,17 @@ pieces:
 				}
 				break pieces
 
+			case "offertext":
+				if active() && silent == 0 {
+					offeredContent = true
+				}
 			case "picturerequest":
-				if active() && silent == 0 && s.Picture != nil && s.Picture.Open != nil {
+				if active() && silent == 0 && (interactive || (s.Picture != nil && s.Picture.Open != nil)) {
 					request = strings.TrimSpace(rest)
 				}
 			case "img", "offerimg": // <<img NAME>>: the line shows the package's picture NAME
 				if file := imgName(rest); file != "" && active() && silent == 0 && s.Picture != nil && s.Picture.Open != nil {
-					img, offerImage = file, name == "offerimg"
+					img, offeredContent = file, name == "offerimg"
 				}
 			case "d": // <<d id>>…<<endd>>: the line is id's
 				if active() && silent == 0 {

@@ -553,11 +553,13 @@ func TestPictureOfferDerivedFromClickHandlers(t *testing.T) {
 	close := fungus.Click{Class: "Garden.ParcelDesk", Asm: fungustest.Game, Method: "CloseParcel"}
 	scene := &fungus.Scene{Clicks: []fungus.Click{open, close}}
 	game := &fungus.Game{Scenes: []*fungus.Scene{scene}}
-	if !pictureOfferIn(game, cmd("Parcel")) || pictureOfferIn(game, cmd("Postcard")) {
+	offer, _ := pictureOfferIn(game, cmd("Parcel"))
+	postcard, _ := pictureOfferIn(game, cmd("Postcard"))
+	if !offer || postcard {
 		t.Fatal("expected only the command with a choice to offer its picture")
 	}
 	scene.Clicks = []fungus.Click{open}
-	if pictureOfferIn(game, cmd("Parcel")) {
+	if offer, _ := pictureOfferIn(game, cmd("Parcel")); offer {
 		t.Fatal("one click handler should not imply a choice")
 	}
 }

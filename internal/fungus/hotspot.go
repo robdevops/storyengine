@@ -66,7 +66,11 @@ func (r *reader) hotspots(s *Scene, tr *tree, objs []*object, byID map[int64]*ob
 			mode := num(c, "m_Mode")
 			arg, _ := c.Get("m_Arguments", "m_StringArgument")
 			if (mode == modeVoid || mode == modeString) && method != "" {
-				s.Clicks = append(s.Clicks, Click{Class: t.class.name, Asm: t.class.asm, Method: method, String: mode == modeString, Arg: arg.String})
+				click := Click{Class: t.class.name, Asm: t.class.asm, Method: method, String: mode == modeString, Arg: arg.String, Target: t.id}
+				if o.mb.GameObject.FileID == 0 {
+					click.Source = o.mb.GameObject.PathID
+				}
+				s.Clicks = append(s.Clicks, click)
 			}
 			h := Hotspot{GameObject: o.mb.GameObject, Active: active, Parents: parents}
 			switch {

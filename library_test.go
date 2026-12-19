@@ -439,3 +439,48 @@ func TestIncomingPictureOffer(t *testing.T) {
 		t.Fatal("declining did not restore the next story choice")
 	}
 }
+
+func TestIncomingNoteOffer(t *testing.T) {
+	const firstPrompt = "'Alice' has a message for you."
+	const secondPrompt = "'Bob' has a reply for you."
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "notes", ":: Start\n"+
+		"<<picturerequest first>>"+firstPrompt+"\n"+
+		"<i>Who could it be?</i>\n"+
+		"<<picturerequest first>><<offertext>>Hello from Alice.\n"+
+		"<<picturedecision _first>>\n"+
+		"<<if _first is 1>>\nGood to hear from you.\n<<endif>>\n"+
+		"<<picturerequest second>>"+secondPrompt+"\n"+
+		"<<picturerequest second>><<offertext>>Hello from Bob.\n"+
+		"<<picturedecision _second>>\n"+
+		"<<if _second is 1>>\nThat was unexpected.\n<<endif>>\n"+
+		"Next question.\n<<choice [[Go|End]]>>\n:: End\nDone.\n")
+	r.restart(nil)
+	r.story("notes", aliceDM, alice, true)
+
+	receive := func(prompt string, choice int, want []string) (button string) {
+		t.Helper()
+		r.clock.advance(time.Minute)
+		var posts []string
+		for _, op := range r.ops() {
+			if op.Op == "post" {
+				posts = append(posts, op.Text)
+			}
+			if op.Text == prompt && len(op.Buttons) == 2 {
+				button = op.Buttons[choice][0].Data
+			}
+		}
+		if !slices.Equal(posts, want) {
+			t.Fatalf("posts %q, want %q", posts, want)
+		}
+		if prompt != "" && button == "" {
+			t.Fatal("missing notice with both choices")
+		}
+		return button
+	}
+	decline := receive(firstPrompt, 1, []string{firstPrompt, "_Who could it be?_"})
+	r.press(decline, aliceDM, alice)
+	accept := receive(secondPrompt, 0, []string{secondPrompt})
+	r.press(accept, aliceDM, alice)
+	receive("", 0, []string{"Hello from Bob.", "That was unexpected.", "Next question."})
+}

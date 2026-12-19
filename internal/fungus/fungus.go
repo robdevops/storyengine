@@ -77,7 +77,9 @@ type Scene struct {
 	// Clicks are the calls a click sets off of methods of the scene's
 	// scripts, given nothing or a string, whatever they do, in the order
 	// the file has them.
-	Clicks []Click
+	Clicks    []Click
+	clickTree *tree
+	clickText map[int64]string
 	// Owners are the game object each game object of the scene's file
 	// is, and each component is on, by path id.
 	Owners map[int64]int64
@@ -222,6 +224,7 @@ type Click struct {
 	Class, Asm, Method string
 	String             bool
 	Arg                string
+	Source, Target     int64 // scene-local game object and target component
 }
 
 // Parent is a game object above a hotspot's, and whether it starts
@@ -608,6 +611,9 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 	}
 	tr := readTree(f)
 	r.hotspots(s, tr, objs, byID, gameObject)
+	if len(s.Clicks) > 0 {
+		r.readClickText(s, tr, objs)
+	}
 	r.dialogs(s, tr, objs, byID)
 	return s, nil
 }

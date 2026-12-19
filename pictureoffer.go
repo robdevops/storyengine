@@ -23,8 +23,11 @@ func pictureNoticeData(run, number, choice int) string {
 
 // pictureNoticeLocked posts the controls immediately. The later offer
 // reuses this post when the story is ready to wait for the decision.
-func (s *server) pictureNoticeLocked(chat string, p *play, key string) {
-	op := addon.Op{Op: "post", Chat: chat, Text: story.IncomingPicturePrompt}
+func (s *server) pictureNoticeLocked(chat string, p *play, key, prompt string) {
+	if prompt == "" {
+		prompt = story.IncomingPicturePrompt
+	}
+	op := addon.Op{Op: "post", Chat: chat, Text: prompt}
 	if !p.Buttons {
 		s.postLocked(p, op)
 		return
@@ -39,7 +42,7 @@ func (s *server) pictureNoticeLocked(chat string, p *play, key string) {
 	if p.PictureNotices == nil {
 		p.PictureNotices = map[string]pictureNotice{}
 	}
-	p.PictureNotices[key] = pictureNotice{Number: n, Post: s.postLocked(p, op)}
+	p.PictureNotices[key] = pictureNotice{Number: n, Post: s.postLocked(p, op), Prompt: prompt}
 }
 
 func (s *server) pictureNoticePress(c *addon.Context, data string) addon.Result {
@@ -50,7 +53,7 @@ func (s *server) pictureNoticePress(c *addon.Context, data string) addon.Result 
 	}
 	s.mu.Lock()
 	ch := s.chats[c.Chat]
-	why := "That picture request has passed."
+	why := "That request has passed."
 	if ch != nil && ch.Play != nil && ch.Play.Run == run {
 		p := ch.Play
 		for key, notice := range p.PictureNotices {

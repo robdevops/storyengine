@@ -8,10 +8,12 @@ import (
 	"github.com/robdevops/storyengine/internal/fungus"
 )
 
-// pictureOfferIn recognizes a picture sent from a command to a UI controller.
-// Two scene click handlers on that controller must dismiss the same panel,
-// and only the opening handler must read a sprite from that panel.
-func pictureOfferIn(g *fungus.Game, command *clr.Type) bool {
+// pictureOfferIn recognizes a media offer by the scene's click handlers.
+// Both must dismiss the same panel, and only the accepting handler must
+// read the offered content from that panel.
+func pictureOfferIn(g *fungus.Game, command *clr.Type) (bool, map[*fungus.Scene]string) {
+	found := false
+	prompts := map[*fungus.Scene]string{}
 	for _, receive := range managedCalls(command.Method("OnEnter")) {
 		if receive.Type == command || !pictureMessage(receive) {
 			continue
@@ -19,24 +21,30 @@ func pictureOfferIn(g *fungus.Game, command *clr.Type) bool {
 		ns, name := receive.Type.Full()
 		class := fullNameOf(ns, name)
 		for _, scene := range g.Scenes {
-			var handlers []*clr.Method
+			var clicks []fungus.Click
 			for _, click := range scene.Clicks {
-				if click.Class != class || !strings.EqualFold(click.Asm, receive.Type.Assembly.Name) || click.String {
-					continue
-				}
-				if m := receive.Type.Method(click.Method); m != nil && !slices.Contains(handlers, m) {
-					handlers = append(handlers, m)
+				if click.Class == class && strings.EqualFold(click.Asm, receive.Type.Assembly.Name) && !click.String {
+					clicks = append(clicks, click)
 				}
 			}
-			if pairedPictureHandlers(receive, handlers) {
-				return true
+			paired, prompt := pairedPictureHandlers(receive, scene, clicks)
+			if paired {
+				found = true
+				prompts[scene] = prompt
 			}
 		}
 	}
-	return false
+	return found, prompts
 }
 
-func pairedPictureHandlers(receive *clr.Method, handlers []*clr.Method) bool {
+func pairedPictureHandlers(receive *clr.Method, scene *fungus.Scene, clicks []fungus.Click) (bool, string) {
+	type action struct {
+		method *clr.Method
+		target int64
+	}
+	found := false
+	nearest := 0
+	prompts := map[string]bool{}
 	for _, present := range managedCalls(receive) {
 		panel := present.Type
 		if panel == receive.Type || !pictureMessage(present) ||
@@ -45,28 +53,50 @@ func pairedPictureHandlers(receive *clr.Method, handlers []*clr.Method) bool {
 			}) {
 			continue
 		}
-		opens, dismisses := map[*clr.Method]bool{}, map[*clr.Method]bool{}
-		for _, handler := range handlers {
-			calls := managedCalls(handler)
+		opens, dismisses := map[action][]fungus.Click{}, map[action][]fungus.Click{}
+		for _, click := range clicks {
+			calls := managedCalls(receive.Type.Method(click.Method))
 			readsPicture := slices.ContainsFunc(calls, func(m *clr.Method) bool {
 				return m.Type == panel && m.Sig != nil && len(m.Sig.Params) == 0 && isSprite(m.Sig.Ret)
 			})
 			for _, call := range calls {
-				if call.Type == panel && call.Sig != nil && len(call.Sig.Params) == 0 &&
-					call.Sig.Ret != nil && call.Sig.Ret.Elem == clr.ElemVoid {
-					if readsPicture {
-						opens[call] = true
-					} else {
-						dismisses[call] = true
+				if call.Type != panel || call.Sig == nil || len(call.Sig.Params) != 0 ||
+					call.Sig.Ret == nil || call.Sig.Ret.Elem != clr.ElemVoid {
+					continue
+				}
+				key := action{call, click.Target}
+				if readsPicture {
+					opens[key] = append(opens[key], click)
+				} else {
+					dismisses[key] = append(dismisses[key], click)
+				}
+			}
+		}
+		for key, accepts := range opens {
+			for _, a := range accepts {
+				for _, b := range dismisses[key] {
+					found = true
+					prompt, distance := scene.ClickPrompt(a, b)
+					if distance == 0 || (nearest != 0 && distance > nearest) {
+						continue
 					}
-					if opens[call] && dismisses[call] {
-						return true
+					if distance < nearest || nearest == 0 {
+						clear(prompts)
+						nearest = distance
+					}
+					if prompt != "" {
+						prompts[prompt] = true
 					}
 				}
 			}
 		}
 	}
-	return false
+	if len(prompts) == 1 {
+		for prompt := range prompts {
+			return found, prompt
+		}
+	}
+	return found, ""
 }
 
 func pictureMessage(m *clr.Method) bool {

@@ -1400,13 +1400,15 @@ by its shape, never by its name:
   dismiss the panel, with one also reading its sprite, the converter uses
   `<<offerimg NAME>>` to ask whether to accept it. If the command
   continues the block while the notification is open, the converter
-  pairs two events using `<<picturerequest ID>>`. The first posts the
-  original request and its buttons. The second waits for a decision
+  pairs two events using `<<picturerequest ID>>`, including for a
+  text-only offer (`<<offertext>>`). The first posts the request and
+  its buttons using the caption from the buttons' shared panel when
+  available. The second waits for a decision
   on that post after the block's dialogue. Rendering pauses at
   `<<picturedecision _name>>` and resumes in the same block with the
   temporary variable set to 1 for Accept or 0 for Decline. Saves and
-  message chains triggered by opening the picture run only on Accept.
-  Decline skips the picture, caption, and opening effects. The picture is the
+  message chains triggered by opening the offer run only on Accept.
+  Decline skips the offered content and opening effects. The picture is the
   sprite's part of its texture, read from the build when first posted and
   sent as a PNG: Unity's crunched DXT1 and DXT5 textures, plain DXT1
   and DXT5, and 8-, 16-, 24- and 32-bit pixels are read, in the
