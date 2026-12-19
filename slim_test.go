@@ -470,6 +470,22 @@ func TestSlimUnity(t *testing.T) {
 	if !bytes.Equal(a, b) {
 		t.Error("two slim copies differ")
 	}
+	// An input already missing a pictured resource must not pass just
+	// because its output is missing the same bytes.
+	incomplete := maps.Clone(all)
+	delete(incomplete, gardenData+"/"+stream)
+	missing := filepath.Join(root, "missing.zip")
+	if err := os.WriteFile(missing, zipTree(t, "Garden", incomplete, false), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	missingOut := filepath.Join(root, "missing.slim.zip")
+	if out, code := slimOut(missing, "-o", missingOut); code != 1 || !strings.Contains(out, "1 story picture could not be read from the input archive") {
+		t.Fatalf("incomplete picture source: %d\n%s", code, out)
+	}
+	if _, err := os.Stat(missingOut); !os.IsNotExist(err) {
+		t.Fatalf("incomplete slim copy should not exist: %v", err)
+	}
+
 	// A copy that loses the postcard's pixels is not written.
 	defer func() { slimWritten = nil }()
 	slimWritten = func(p string) {

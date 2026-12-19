@@ -216,6 +216,10 @@ func slimOne(pkg, dest string, verbose bool, out io.Writer) int {
 	want, uses := playPrint(full, notes, pkg)
 	if stop != nil {
 		uses.unity = stop()
+		if uses.unreadablePictures != 0 {
+			return fail("%s: not written: %s could not be read from the input archive. Use the original game package.",
+				dest, plural(uses.unreadablePictures, "story picture", "story pictures"))
+		}
 	}
 	tmp, kept, err := writeSlimTemp(pkg, dest, uses)
 	if err != nil {
@@ -409,10 +413,11 @@ type slimCheck struct {
 // files and code: the pictures they show, the files their maps may draw
 // with, and how many maps they have.
 type slimUses struct {
-	pics     map[string]bool
-	mapFiles map[string]bool
-	maps     int
-	unity    map[string]bool // of a zipped Unity build, each file of it opened, by its name in the zip; nil for others
+	pics               map[string]bool
+	mapFiles           map[string]bool
+	maps               int
+	unreadablePictures int
+	unity              map[string]bool // of a zipped Unity build, each file of it opened, by its name in the zip; nil for others
 }
 
 // playPrint is what slim compares of the stories vs, read from the
@@ -464,7 +469,8 @@ func playPrint(vs []variant, notes []string, paths ...string) ([]slimCheck, slim
 			continue
 		}
 		b.Reset()
-		n := pictureCheck(&b, v, st, uses.pics)
+		n, unreadable := pictureCheck(&b, v, st, uses.pics)
+		uses.unreadablePictures += unreadable
 		out = append(out, slimCheck{label: fmt.Sprintf("%d pictures of the story %s", n, v.id), sum: sha256.Sum256(b.Bytes())})
 		if m, ok := st.Map.(*storyMap); ok && m != nil {
 			uses.maps++
@@ -478,13 +484,13 @@ func playPrint(vs []variant, notes []string, paths ...string) ([]slimCheck, slim
 
 // pictureCheck writes to b each picture story st, of variant v, may
 // show, by its file, and its bytes' hash, or that it can't be read, and
-// adds each file to pics; it is how many it wrote.
-func pictureCheck(b *bytes.Buffer, v variant, st *story.Story, pics map[string]bool) int {
-	n := 0
+// adds each file to pics. It counts the pictures and any it cannot read.
+func pictureCheck(b *bytes.Buffer, v variant, st *story.Story, pics map[string]bool) (n, unreadable int) {
 	check := func(file string, open func(string) ([]byte, error)) {
 		pics[file] = true
 		n++
 		if data, err := open(file); err != nil {
+			unreadable++
 			fmt.Fprintf(b, "%q: can't be read\n", file)
 		} else {
 			fmt.Fprintf(b, "%q: %x\n", file, sha256.Sum256(data))
@@ -501,8 +507,8 @@ func pictureCheck(b *bytes.Buffer, v variant, st *story.Story, pics map[string]b
 			}
 		}
 	}
+	files := st.Imgs()
 	if p := st.Picture; p != nil && p.Open != nil {
-		files := st.Imgs()
 		if code := v.app.get(); code != nil {
 			for _, cp := range code.pics {
 				if cp.marker == p.Marker {
@@ -513,8 +519,14 @@ func pictureCheck(b *bytes.Buffer, v variant, st *story.Story, pics map[string]b
 		for _, f := range files {
 			check(f, p.Open)
 		}
+	} else {
+		for _, f := range files {
+			pics[f] = true
+			fmt.Fprintf(b, "%q: no picture reader\n", f)
+		}
+		n, unreadable = n+len(files), unreadable+len(files)
 	}
-	return n
+	return n, unreadable
 }
 
 // mapCheck writes to b what story st's map m is: its summary, the

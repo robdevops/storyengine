@@ -1836,7 +1836,9 @@ func (s *server) pictureLocked(id, file string) (addon.Image, bool) {
 	case st.Voices != nil:
 		open = st.Voices.Open
 	}
-	if open != nil {
+	if open == nil {
+		s.log.Printf("story %s: no picture reader: its line is posted without the picture", id)
+	} else {
 		b, err := open(file)
 		switch {
 		case err != nil:
