@@ -1595,7 +1595,10 @@ func (s *server) tick(chat string) {
 			text, mine := linePlayer(text)
 			text = s.voicedLocked(chat, p, text)
 			if unpaced, _ := lineBeat(line); text != "" && strings.HasPrefix(unpaced, thoughtMark) {
-				text = "[" + text + "]"
+				if inner, ok := strings.CutPrefix(text, "_"); ok && strings.HasSuffix(inner, "_") {
+					text = strings.TrimSpace(strings.TrimSuffix(inner, "_"))
+				}
+				text = "_[" + text + "]_"
 			}
 			op := addon.Op{Op: "post", Chat: chat, Text: styled(text)}
 			if pic != "" {
@@ -2268,7 +2271,7 @@ const (
 func styled(text string) string {
 	lines := strings.Split(text, "\n")
 	for i, l := range lines {
-		if t := strings.TrimSpace(l); story.Bracketed(t) && !(strings.HasPrefix(t, "[_") && strings.HasSuffix(t, "_]")) {
+		if t := strings.TrimSpace(l); story.Bracketed(t) {
 			lines[i] = "_" + t + "_"
 		}
 	}

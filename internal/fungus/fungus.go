@@ -83,6 +83,8 @@ type Scene struct {
 	// Owners are the game object each game object of the scene's file
 	// is, and each component is on, by path id.
 	Owners map[int64]int64
+	// UISprites are the serialized sprites of enabled UI Images, by game object.
+	UISprites map[int64]unity.PPtr
 
 	blocks     map[int64]*Block
 	vars       map[int64]*Var
@@ -606,6 +608,19 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 		for _, c := range g.Components {
 			if c.FileID == 0 && !c.Null() {
 				s.Owners[c.PathID] = o.PathID
+			}
+		}
+	}
+	for _, o := range objs {
+		if o.mb.GameObject.FileID != 0 || !o.mb.Enabled || !o.class.is("UnityEngine.UI.Image") {
+			continue
+		}
+		if v, ok := r.decode(o); ok {
+			if sprite := ref(v, "m_Sprite"); !sprite.Null() {
+				if s.UISprites == nil {
+					s.UISprites = map[int64]unity.PPtr{}
+				}
+				s.UISprites[o.mb.GameObject.PathID] = sprite
 			}
 		}
 	}

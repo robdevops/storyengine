@@ -1698,7 +1698,7 @@ func (w *fWriter) seq(nodes []fNode, st *fState) (may, all bool) {
 	}()
 	for i, n := range nodes {
 		if n.cmd != nil {
-			m, a, closer := w.cmd(n.cmd, st)
+			m, a, closer := w.cmd(n.cmd, nodes[i+1:], st)
 			if closer != "" {
 				closers = append(closers, closer)
 			}
@@ -1893,9 +1893,30 @@ func (w *fWriter) pictureAccepted(cm *fungus.Cmd, pic FungusPicture, st *fState)
 	}
 }
 
+// revealedSprite recognizes narration immediately followed by activating
+// and fading in one UI image. Other sprite swaps are presentation only.
+func (w *fWriter) revealedSprite(following []fNode) unity.PPtr {
+	if w.c.o.PictureName == nil || len(following) < 2 {
+		return unity.PPtr{}
+	}
+	activate, fade := following[0].cmd, following[1].cmd
+	if activate == nil || activate.Class != fcSetActive || fade == nil || fade.Class != "Fungus.FadeUI" {
+		return unity.PPtr{}
+	}
+	scene := w.fb.scene
+	active := w.c.actives(scene, activate)
+	targets, _ := fade.F.Field("targetObjects")
+	alpha := fField(fade.F, "targetAlpha", "floatVal").Float
+	if len(active) != 1 || !active[0].on || len(targets.Items) != 1 ||
+		targets.Items[0].PPtr != active[0].g || alpha <= 0 || !fRef(fade.F, "targetAlpha", "floatRef").Null() {
+		return unity.PPtr{}
+	}
+	return scene.UISprites[active[0].g.PathID]
+}
+
 // cmd writes a command. It reports whether it may end the block's path,
 // and whether it does, and a line that must close the rest of the path.
-func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string) {
+func (w *fWriter) cmd(cm *fungus.Cmd, following []fNode, st *fState) (may, all bool, closer string) {
 	c := w.c
 	p := w.p
 	f := cm.F
@@ -1961,7 +1982,14 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 	}
 	if cm.Is(fcSay) {
 		speaker := c.tags[c.key(cm)]
-		w.say(speaker.Tag, w.text(fStr(f, "storyText"), speaker.Italic), st)
+		bs := w.text(fStr(f, "storyText"), speaker.Italic)
+		if speaker.Italic && len(bs) > 0 {
+			if sprite := w.revealedSprite(following); !sprite.Null() {
+				name := c.o.PictureName(w.fb.scene, sprite)
+				bs[len(bs)-1].text = "<<img " + strconv.Quote(name) + ">>" + bs[len(bs)-1].text
+			}
+		}
+		w.say(speaker.Tag, bs, st)
 		return
 	}
 	w.skip = 0

@@ -1253,3 +1253,24 @@ func TestFungusJoinsOpeningPlayerLinesInChoice(t *testing.T) {
 		t.Errorf("lines %q, want %q", got.lines, want)
 	}
 }
+
+func TestFungusShowsImageRevealedAfterThought(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	start.Commands = []*fungus.Cmd{
+		g.say(bobThinks, 0, "I opened the window."),
+		g.setActive(500, true),
+		g.cmd("Fungus.FadeUI", 0, ent("targetObjects", layout.Value{Items: []layout.Value{vRef(500)}}),
+			ent("targetAlpha", vObj(ent("floatVal", vNum(1))))),
+	}
+	game := gateGame(g.flowchart(nil, start))
+	game.Scenes[1].UISprites = map[int64]unity.PPtr{500: {PathID: 501}}
+	opts := gardenOptions()
+	opts.PictureName = func(*fungus.Scene, unity.PPtr) string { return "garden.png" }
+	s := parseFungus(t, game, opts)
+	s.Picture = &Picture{Open: func(string) ([]byte, error) { return nil, nil }}
+	r, err := s.Render(s.Passages[s.Start], Vars{}, Visits{})
+	if err != nil || r.Pictures[0] != "garden.png" || !r.Thoughts[0] {
+		t.Fatalf("thought and image must share a line: %+v, %v", r, err)
+	}
+}

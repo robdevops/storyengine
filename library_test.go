@@ -369,7 +369,7 @@ func TestPlayLines(t *testing.T) {
 
 func TestIncomingPictureOffer(t *testing.T) {
 	r := newRig(t, nil)
-	writeStory(t, filepath.Join(r.dir, "stories"), "pic", ":: Start\n<<picturerequest parcel>>\n<<beat 2s>>\n<<thought>><i>Could this be for me?</i>\n<<picturerequest parcel>><<offerimg a.png>>First caption.\n<<offerimg b.png>>Second caption.\n<<picturedecision _received>>\n<<if _received is 1>>\nThanks for the picture.\n<<set $opened to 1>>\n<<choice [[Reply|End]]>>\n<<endif>>\nNext question.\n<<choice [[Go|End]]>>\n:: End\nDone.\n")
+	writeStory(t, filepath.Join(r.dir, "stories"), "pic", ":: Start\n<<picturerequest parcel>>\n<<beat 2s>>\n<<thought>><i>Could this be for me? </i>\n<<picturerequest parcel>><<offerimg a.png>>First caption.\n<<offerimg b.png>>Second caption.\n<<picturedecision _received>>\n<<if _received is 1>>\nThanks for the picture.\n<<set $opened to 1>>\n<<choice [[Reply|End]]>>\n<<endif>>\nNext question.\n<<choice [[Go|End]]>>\n:: End\nDone.\n")
 	r.restart(nil)
 	r.s.mu.Lock()
 	r.s.stories["pic"].Picture = &story.Picture{Open: func(name string) ([]byte, error) {
@@ -407,7 +407,7 @@ func TestIncomingPictureOffer(t *testing.T) {
 			accept, notice = op.Buttons[0][0].Data, op.ID
 		}
 	}
-	if accept == "" || !slices.Equal(beforeDecision, []string{"_[Incoming Picture]_", "[_Could this be for me?_]"}) {
+	if accept == "" || !slices.Equal(beforeDecision, []string{"_[Incoming Picture]_", "_[Could this be for me?]_"}) {
 		t.Fatalf("request and dialogue out of order: %q", beforeDecision)
 	}
 	r.press(accept, aliceDM, alice)
