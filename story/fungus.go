@@ -1984,11 +1984,10 @@ func (w *fWriter) revealedSprite(following []fNode) unity.PPtr {
 	return scene.UISprites[active[0].g.PathID]
 }
 
-// transitionSprite is the one image on the view a transition activates.
-func (w *fWriter) transitionSprite(cm *fungus.Cmd) unity.PPtr {
-	scene := w.fb.scene
+// transitionTarget is the one view a transition activates.
+func (w *fWriter) transitionTarget(cm *fungus.Cmd) unity.PPtr {
 	var target unity.PPtr
-	for _, a := range w.c.actives(scene, cm) {
+	for _, a := range w.c.actives(w.fb.scene, cm) {
 		if a.on {
 			if !target.Null() {
 				return unity.PPtr{}
@@ -1996,10 +1995,27 @@ func (w *fWriter) transitionSprite(cm *fungus.Cmd) unity.PPtr {
 			target = a.g
 		}
 	}
-	if !scene.LargeArt[target.PathID] || scene.RevealBackdrops[target.PathID] {
+	return target
+}
+
+// preparedViewArt is a large child enabled just before its enclosing
+// view is shown. The transition reveals the child and its backdrop together.
+func (w *fWriter) preparedViewArt(prepare, transition *fungus.Cmd) unity.PPtr {
+	if prepare == nil || prepare.Class != fcSetActive || transition == nil || !w.c.o.ViewTransitions[transition.Class] {
 		return unity.PPtr{}
 	}
-	return scene.UISprites[target.PathID]
+	scene := w.fb.scene
+	active := w.c.actives(scene, prepare)
+	if len(active) != 1 || !active[0].on {
+		return unity.PPtr{}
+	}
+	child := active[0].g.PathID
+	parent := w.transitionTarget(transition)
+	if parent.Null() || !scene.LargeArt[child] || scene.RevealBackdrops[child] ||
+		!slices.Contains(scene.ArtParents[child], parent.PathID) {
+		return unity.PPtr{}
+	}
+	return scene.UISprites[child]
 }
 
 // viewArt follows authored reveals, scene transitions and large panels
@@ -2008,7 +2024,16 @@ func (w *fWriter) viewArt(nodes []fNode, i int) unity.PPtr {
 	cm := nodes[i].cmd
 	scene := w.fb.scene
 	if w.c.o.ViewTransitions[cm.Class] {
-		return w.transitionSprite(cm)
+		if i > 0 {
+			if child := w.preparedViewArt(nodes[i-1].cmd, cm); !child.Null() {
+				return child
+			}
+		}
+		target := w.transitionTarget(cm).PathID
+		if scene.LargeArt[target] && !scene.RevealBackdrops[target] {
+			return scene.UISprites[target]
+		}
+		return unity.PPtr{}
 	}
 	if cm.Class == "Fungus.FadeUI" {
 		if w.fadeBackdrop(cm, nodes[i+1:]) {
@@ -2024,6 +2049,9 @@ func (w *fWriter) viewArt(nodes []fNode, i int) unity.PPtr {
 		return fadeArt(scene, cm)
 	}
 	if cm.Class == fcSetActive {
+		if i+1 < len(nodes) && !w.preparedViewArt(cm, nodes[i+1].cmd).Null() {
+			return unity.PPtr{}
+		}
 		active := w.c.actives(scene, cm)
 		if len(active) == 1 && active[0].on && scene.LargeArt[active[0].g.PathID] &&
 			!scene.RevealBackdrops[active[0].g.PathID] {

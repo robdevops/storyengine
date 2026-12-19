@@ -1328,6 +1328,35 @@ func TestFungusUsesFadeTimingForRevealedChild(t *testing.T) {
 	}
 }
 
+func TestFungusTransitionShowsPreparedChildInsteadOfBackdrop(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	start.Commands = []*fungus.Cmd{
+		g.setActive(500, true),
+		g.cmd("Garden.ChangeView", 0, ent("next", vRef(550))),
+		g.say(aliceSays, 0, "What a view."),
+		g.cmd("Garden.ChangeView", 0, ent("next", vRef(600))),
+	}
+	game := gateGame(g.flowchart(nil, start))
+	scene := game.Scenes[1]
+	scene.UISprites = map[int64]unity.PPtr{500: {PathID: 700}, 550: {PathID: 750}, 600: {PathID: 800}}
+	scene.LargeArt = map[int64]bool{500: true, 550: true, 600: true}
+	scene.ArtParents = map[int64][]int64{500: {550}}
+	scene.Owners = map[int64]int64{550: 550, 600: 600}
+	opts := gardenOptions()
+	opts.ViewTransitions = map[string]bool{"Garden.ChangeView": true}
+	opts.Actives = map[string][]FungusActive{"Garden.ChangeView": {{Field: "next", On: true}}}
+	opts.PictureName = func(_ *fungus.Scene, sprite unity.PPtr) string {
+		return strconv.FormatInt(sprite.PathID, 10) + ".png"
+	}
+	s := parseFungus(t, game, opts)
+	s.Picture = &Picture{Open: func(string) ([]byte, error) { return nil, nil }}
+	r, err := s.Render(s.Passages[s.Start], Vars{}, Visits{})
+	if err != nil || len(r.Pictures) != 2 || r.Pictures[0] != "700.png" || r.Pictures[2] != "800.png" {
+		t.Fatalf("expected only the prepared child and the next view: %+v, %v", r, err)
+	}
+}
+
 func TestFungusShowsOpeningArtAndLargePanelFade(t *testing.T) {
 	g := &fgame{}
 	start := g.block("Start", enabled)
