@@ -232,7 +232,7 @@ func TestFungusLines(t *testing.T) {
 		"Hello, Bob.",
 		"Are you _there_?",
 		"(2s) > Hi, **Alice**. The bell rang 3 times.",
-		"(3s) **Thought:** She waves and smiles.",
+		"(3s) _She waves and smiles._",
 		":: [[Gate]] <<set $x to 1>> {unknown}",
 		"First",
 		"Second",
@@ -589,7 +589,7 @@ func TestFungusSpeakersFound(t *testing.T) {
 	gate := g.block("Gate", none)
 	path := g.block("Path", none)
 	start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Hi, Bob."), g.say(aliceSays, 0, "The gate or the path?"),
-		g.say(bobThinks, 0, "Both look nice."), g.say("Fungus.Say", 0, "The gate creaks."),
+		g.say(bobThinks, 0, "Both <i>look</i> nice."), g.say("Fungus.Say", 0, "The gate creaks."),
 		g.menu("The gate", gate, false), g.menu("The path", path, false)}
 	gate.Commands = []*fungus.Cmd{g.say(bobSays, 0, "The gate, then."), g.say(aliceSays, 0, "Good."),
 		g.cmd(aliceSends, 0, ent("picture", vRef(0)), ent("message", vStr("Look!")))}
@@ -600,7 +600,7 @@ func TestFungusSpeakersFound(t *testing.T) {
 	}
 	s := parseFungus(t, gateGame(g.flowchart(nil, start, gate, path)), o)
 	got := playFungus(t, s, nil, "The gate")
-	want := []string{"Hi, Bob.", "The gate or the path?", "**Thought:** Both look nice.", "**Narrator:** The gate creaks.",
+	want := []string{"Hi, Bob.", "The gate or the path?", "_Both look nice._", "**Narrator:** The gate creaks.",
 		"> The gate, then.", "Good.", "> Look!"}
 	if !slices.Equal(got.lines, want) {
 		t.Errorf("lines %q, want %q", got.lines, want)

@@ -1347,7 +1347,7 @@ rewinds and add-ons work the same.
   dialog box into `setSayDialog` from a static property or field of a
   script that sits on the box. A box that shows no name beside its
   lines, no text but the one they are written in, is a voice with no
-  name, as thoughts are: its lines are posted as `**Thought:** …`. One
+  name, as thoughts are. Its lines are posted in italics. One
   that shows a name, a short text of its own, is named by it; any other
   class is named after itself.
 - **Endings:** loading a scene with no flowchart, as the title is,

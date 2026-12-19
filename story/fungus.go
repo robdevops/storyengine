@@ -88,8 +88,8 @@ type FungusSpeaker struct{ Tag, Name string }
 
 // FungusDialog is a dialog box lines are shown in: whether it shows a
 // name beside them, and the name, if it can be read. Lines in one that
-// shows none are a voice with no name, as thoughts are: they are posted
-// as a thought's, "**Thought:** …".
+// shows none are a voice with no name, as thoughts are. They are posted
+// in italics.
 type FungusDialog struct {
 	Named bool
 	Name  string
@@ -214,8 +214,7 @@ const (
 	noMark   = "ending" // the title loaded with no ending marked
 	plainKey = "me"     // the reader's tag when the caller gives none
 
-	thoughtTag  = "thought" // the tag of lines in a dialog that shows no name
-	thoughtName = "Thought"
+	thoughtTag = "thought" // the tag of lines in a dialog that shows no name
 
 	underscore  = 0x5f   // the one mark a variable's name may have
 	singleQuote = "\x27" // quotes a Twee string that has a double quote
@@ -426,7 +425,7 @@ func ParseFungus(g *fungus.Game, name string, o FungusOptions, adds ...io.Reader
 	}
 	for _, sp := range slices.Sorted(maps.Keys(c.tags)) {
 		t := c.tags[sp]
-		if t.Tag == "" || t.Name == "" {
+		if t.Tag == "" || t.Tag == thoughtTag || t.Name == "" {
 			continue
 		}
 		if s.Speakers == nil {
@@ -883,21 +882,17 @@ func (c *fConv) speakers() {
 			most, first = k, false
 		}
 	}
-	thought := false
 	for i, k := range keys {
 		switch d, ok := c.o.Dialogs[k]; {
 		case hasReader && k == reader:
 			c.tags[k] = FungusSpeaker{Tag: c.o.Player}
 		case k == most:
 			c.tags[k] = FungusSpeaker{}
-		case ok && !d.Named && !thought:
-			c.tags[k] = FungusSpeaker{Tag: thoughtTag, Name: thoughtName}
-			thought = true
+		case ok && !d.Named:
+			c.tags[k] = FungusSpeaker{Tag: thoughtTag}
 		default:
 			name := k[strings.LastIndex(k, ".")+1:]
 			switch {
-			case ok && !d.Named:
-				name = thoughtName
 			case ok && d.Name != "":
 				name = d.Name
 			case k == "":
@@ -1794,7 +1789,7 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 	f := cm.F
 	if pic, ok := c.o.Pictures[cm.Class]; ok {
 		w.skip = false
-		text := w.text(fStr(f, pic.Text))
+		text := w.text(fStr(f, pic.Text), false)
 		img := ""
 		if r := fRef(f, pic.Sprite); !r.Null() {
 			name := ""
@@ -1850,7 +1845,12 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 		return
 	}
 	if cm.Is(fcSay) {
-		w.say(c.tagOf(cm), w.text(fStr(f, "storyText")), st)
+		tag := c.tagOf(cm)
+		thought := tag == thoughtTag
+		if thought {
+			tag = ""
+		}
+		w.say(tag, w.text(fStr(f, "storyText"), thought), st)
 		return
 	}
 	w.skip = false
@@ -2341,13 +2341,13 @@ var (
 
 // bubbles splits a Say's text into its lines; varOf names a variable
 // {$Key} shows, "" if there is none.
-func bubbles(text string, varOf func(string) string, notes map[string]int) []fBubble {
+func bubbles(text string, varOf func(string) string, notes map[string]int, forceItalic bool) []fBubble {
 	var out []fBubble
 	var b strings.Builder     // the line as Twee
 	var plain strings.Builder // and as plain text
 	vars := false
 	beat := 0.0
-	italic, bold := false, false
+	italic, bold := forceItalic, false
 	open := func() {
 		if bold {
 			b.WriteString("**")
@@ -2387,6 +2387,7 @@ func bubbles(text string, varOf func(string) string, notes map[string]int) []fBu
 		}
 		b.WriteString(t)
 	}
+	open()
 	last := 0
 	for _, m := range fungusTag.FindAllStringSubmatchIndex(text, -1) {
 		lit(text[last:m[0]])
@@ -2399,16 +2400,22 @@ func bubbles(text string, varOf func(string) string, notes map[string]int) []fBu
 				b.WriteString("**")
 				bold = !strings.HasPrefix(whole, "</")
 			case "i":
-				b.WriteString("_")
-				italic = !strings.HasPrefix(whole, "</")
+				if !forceItalic {
+					b.WriteString("_")
+					italic = !strings.HasPrefix(whole, "</")
+				}
 			default:
 				notes["text tags"]++
 			}
 			continue
 		}
 		if whole == "\n" || whole == "\r\n" {
-			b.WriteString("<br>")
-			plain.WriteString(" ")
+			if forceItalic {
+				flush()
+			} else {
+				b.WriteString("<br>")
+				plain.WriteString(" ")
+			}
 			continue
 		}
 		closing := m[2] < m[3]
@@ -2427,8 +2434,10 @@ func bubbles(text string, varOf func(string) string, notes map[string]int) []fBu
 				lit(whole)
 			}
 		case name == "i":
-			b.WriteString("_")
-			italic = !closing
+			if !forceItalic {
+				b.WriteString("_")
+				italic = !closing
+			}
 		case name == "b":
 			b.WriteString("**")
 			bold = !closing
@@ -2464,7 +2473,7 @@ func bubbles(text string, varOf func(string) string, notes map[string]int) []fBu
 }
 
 // text is a Say's lines.
-func (w *fWriter) text(t string) []fBubble {
+func (w *fWriter) text(t string, forceItalic bool) []fBubble {
 	bs := bubbles(t, func(key string) string {
 		for _, v := range w.fb.fc.Vars {
 			if v.Key == key {
@@ -2472,7 +2481,7 @@ func (w *fWriter) text(t string) []fBubble {
 			}
 		}
 		return ""
-	}, w.c.notes)
+	}, w.c.notes, forceItalic)
 	if len(bs) == 0 && strings.TrimSpace(t) == "" {
 		w.c.notes["empty lines"]++
 	}
@@ -2482,7 +2491,7 @@ func (w *fWriter) text(t string) []fBubble {
 // plainOf is a text's words, without its tags.
 func plainOf(t string) string {
 	var out []string
-	for _, b := range bubbles(t, func(string) string { return "" }, map[string]int{}) {
+	for _, b := range bubbles(t, func(string) string { return "" }, map[string]int{}, false) {
 		out = append(out, b.plain)
 	}
 	return strings.Join(out, " ")
@@ -2491,7 +2500,7 @@ func plainOf(t string) string {
 // firstPlain is a Say's first line as plain text, if it shows no
 // variable.
 func firstPlain(t string) (string, bool) {
-	bs := bubbles(t, func(string) string { return "x" }, map[string]int{})
+	bs := bubbles(t, func(string) string { return "x" }, map[string]int{}, false)
 	if len(bs) == 0 || bs[0].vars || bs[0].beat > 0 || bs[0].text == "" {
 		return "", false
 	}
