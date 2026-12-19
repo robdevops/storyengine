@@ -1,6 +1,7 @@
 package story
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"maps"
 	"math"
@@ -62,7 +63,8 @@ type Result struct {
 	// PictureOffers marks pictures that require a decision before being shown.
 	PictureOffers map[int]bool `json:",omitempty"`
 	// PictureRequests pairs a notification line with its later picture offer.
-	PictureRequests map[int]string `json:",omitempty"`
+	PictureRequests map[int]string   `json:",omitempty"`
+	Decision        *PictureDecision `json:",omitempty"`
 	// Voices are the lines a <<d>> names the speaker of, in a story with
 	// Voices, by their place in Lines: the speaker's id, lowercase. Such a
 	// line is shown without the speaker's name, which a chat adds.
@@ -405,9 +407,9 @@ var varInText = regexp.MustCompile(`\$([A-Za-z_][A-Za-z0-9_]*)`)
 
 // frame is one <<if>> level while rendering.
 type frame struct {
-	outer bool // whether the text around the if is shown
-	on    bool // whether this branch is taken
-	taken bool // whether a branch of this if was taken already
+	Outer bool // whether the text around the if is shown
+	On    bool // whether this branch is taken
+	Taken bool // whether a branch of this if was taken already
 }
 
 // htmlTag is an HTML-like tag in a passage's text, such as <green> or
@@ -559,11 +561,15 @@ func (s *Story) RenderAfter(p *Passage, v Vars, seen Visits, temp Vars, prev str
 }
 
 func (s *Story) renderAfter(p *Passage, v Vars, seen Visits, temp Vars, prev string, sim *simulation) (Result, error) {
+	return s.renderResult(p, v, seen, temp, prev, sim, false, nil)
+}
+
+func (s *Story) renderResult(p *Passage, v Vars, seen Visits, temp Vars, prev string, sim *simulation, interactive bool, continuation *PictureDecision) (Result, error) {
 	if temp == nil {
 		temp = Vars{}
 	}
-	r, err := s.render(p, v, seen, temp, prev, sim)
-	if err == nil {
+	r, err := s.render(p, v, seen, temp, prev, sim, interactive, continuation)
+	if err == nil && r.Decision == nil {
 		if _, ok := s.Ending(p.Name); ok { // listed in StoryEndings: its links are not followed
 			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, PictureOffers: r.PictureOffers, PictureRequests: r.PictureRequests, Voices: r.Voices, Player: r.Player, Ticks: r.Ticks}
 		}
@@ -571,7 +577,7 @@ func (s *Story) renderAfter(p *Passage, v Vars, seen Visits, temp Vars, prev str
 	return r, err
 }
 
-func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, sim *simulation) (res Result, err error) {
+func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, sim *simulation, interactive bool, continuation *PictureDecision) (res Result, err error) {
 	var r Result
 	var line strings.Builder
 	var links []Link
@@ -580,9 +586,9 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	body := s.expand(p.Body, 0)                                                   // with the passages it shows with <<display>>
 	paired := pairedTags(body)
 	tagged := s.speakerTags()
-	stack := []frame{{outer: true, on: true}}
+	stack := []frame{{Outer: true, On: true}}
 	silent := 0
-	active := func() bool { return stack[len(stack)-1].on }
+	active := func() bool { return stack[len(stack)-1].On }
 	open := ""                 // the speaker whose tag is open, from a line before
 	marked := -1               // the links taken before an end marker, once one is met
 	cut := false               // after a "[[" with no "]]": the line's text is dropped till it ends
@@ -703,7 +709,23 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	if s.Joined { // as its apps play it: up to and including its first line with a link outside any <<if>>
 		pcs, _ = joinedCut(pcs)
 	}
-	for i, pc := range pcs {
+	start := 0
+	if continuation != nil {
+		start = continuation.Position
+		if continuation.Body != sha256.Sum256([]byte(body)) || start < 1 || start > len(pcs) ||
+			len(continuation.Stack) == 0 || len(continuation.Links) != len(continuation.Groups) ||
+			continuation.Marked < -1 || continuation.Marked > len(continuation.Links) {
+			return r, malformed("stale picture decision", "cannot resume a picture decision after the passage changed")
+		}
+		stack = slices.Clone(continuation.Stack)
+		links, groups = slices.Clone(continuation.Links), slices.Clone(continuation.Groups)
+		between, input = slices.Clone(continuation.Between), continuation.Input
+		marked, open, said = continuation.Marked, continuation.Open, continuation.Said
+		beat, slow, fast, cut = continuation.Beat, continuation.Slow, continuation.Fast, continuation.Cut
+	}
+pieces:
+	for i := start; i < len(pcs); i++ {
+		pc := pcs[i]
 		if (pc.kind == "text" || pc.kind == "verbatim") && active() {
 			between = append(between, pc.text)
 		}
@@ -787,7 +809,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 					return r, malformed("a bad expression", "passage %q: <<if %s>>: %v", clip(p.Name), clip(rest), err)
 				}
 				on := active() && truthy(c.n.eval(e))
-				stack = append(stack, frame{outer: active(), on: on, taken: on})
+				stack = append(stack, frame{Outer: active(), On: on, Taken: on})
 			case "elseif":
 				if len(stack) == 1 {
 					return r, malformed("an unbalanced <<if>>", "passage %q: <<elseif>> with no <<if>>", clip(p.Name))
@@ -797,15 +819,15 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 				if err != nil {
 					return r, malformed("a bad expression", "passage %q: <<elseif %s>>: %v", clip(p.Name), clip(rest), err)
 				}
-				f.on = f.outer && !f.taken && truthy(c.n.eval(e))
-				f.taken = f.taken || f.on
+				f.On = f.Outer && !f.Taken && truthy(c.n.eval(e))
+				f.Taken = f.Taken || f.On
 			case "else":
 				if len(stack) == 1 {
 					return r, malformed("an unbalanced <<if>>", "passage %q: <<else>> with no <<if>>", clip(p.Name))
 				}
 				f := &stack[len(stack)-1]
-				f.on = f.outer && !f.taken
-				f.taken = true
+				f.On = f.Outer && !f.Taken
+				f.Taken = true
 			case "endif":
 				if len(stack) == 1 {
 					return r, malformed("an unbalanced <<if>>", "passage %q: <<endif>> with no <<if>>", clip(p.Name))
@@ -869,6 +891,33 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 					ticks = append(ticks, len(r.Lines))
 					add(strconv.Itoa(n))
 				}
+			case "picturedecision":
+				if !active() || silent > 0 {
+					continue
+				}
+				key, ok := pictureDecisionVariable(rest)
+				if !ok {
+					return r, malformed("invalid picture decision", "a picture decision needs a temporary variable")
+				}
+				if !interactive {
+					// Existing analysis and conversion render as if the picture was accepted.
+					e.temp[key] = 1.0
+					continue
+				}
+				flush()
+				if !r.PictureOffers[len(r.Lines)-1] {
+					// There is no picture to accept, such as when its reader is unavailable.
+					e.temp[key] = 0.0
+					continue
+				}
+				r.Decision = &PictureDecision{
+					Position: i + 1, Line: len(r.Lines) - 1, Body: sha256.Sum256([]byte(body)), Variable: key,
+					Temporary: e.temp, Stack: stack, Links: links, Groups: groups,
+					Between: between, Input: input, Marked: marked, Open: open, Said: said,
+					Beat: beat, Slow: slow, Fast: fast, Cut: cut,
+				}
+				break pieces
+
 			case "picturerequest":
 				if active() && silent == 0 && s.Picture != nil && s.Picture.Open != nil {
 					request = strings.TrimSpace(rest)
@@ -914,6 +963,9 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 			res.Beats = append(beats, make([]time.Duration, max(len(res.Lines)-len(beats), 0))...)[:len(res.Lines)]
 		}
 	}()
+	if r.Decision != nil {
+		return r, nil
+	}
 	if marked >= 0 { // an end marker: the links after it aren't taken
 		links, groups = links[:marked], groups[:marked]
 	}

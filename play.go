@@ -24,6 +24,7 @@ import (
 // play is a chat's playthrough of a story: where it is, its variables,
 // the lines still to send and what follows them.
 type pictureOffer struct {
+	Resumes bool
 	Notice  string
 	Line    string
 	Choices []story.Link
@@ -36,12 +37,14 @@ type pictureNotice struct {
 }
 
 const pictureOfferMark = "\x1e"
+const pictureDecisionMark = "\x1c"
 const pictureRequestMark = "\x1d"
 
 type play struct {
-	PictureOffer   *pictureOffer            `json:"pictureOffer,omitempty"`
-	PictureNotices map[string]pictureNotice `json:"pictureNotices,omitempty"`
-	PictureSerial  int                      `json:"pictureSerial,omitempty"`
+	PictureOffer    *pictureOffer            `json:"pictureOffer,omitempty"`
+	PictureDecision *story.PictureDecision   `json:"pictureDecision,omitempty"`
+	PictureNotices  map[string]pictureNotice `json:"pictureNotices,omitempty"`
+	PictureSerial   int                      `json:"pictureSerial,omitempty"`
 
 	IFCommands []string `json:"glulxCommands,omitempty"`
 
@@ -210,6 +213,9 @@ func playLines(r story.Result) []string {
 			out[i] = pictureRequestMark + key + pictureRequestMark + out[i]
 		}
 		if r.PictureOffers[i] {
+			if r.Decision != nil && r.Decision.Line == i {
+				out[i] = pictureDecisionMark + out[i]
+			}
 			out[i] = pictureOfferMark + out[i]
 		}
 	}
@@ -241,7 +247,7 @@ const maxBeat = time.Hour
 // and its picture, "" for none.
 func lineParts(line string) (text string, pace float64, picture string) {
 	pace = 1
-	line = strings.TrimPrefix(line, pictureOfferMark)
+	line = strings.TrimPrefix(strings.TrimPrefix(line, pictureOfferMark), pictureDecisionMark)
 	_, line = splitPictureRequest(line)
 	line, _ = lineBeat(line)
 	line = strings.TrimPrefix(line, tickMark)
@@ -326,7 +332,7 @@ func (s *server) linePause(id string, fast bool, prev, line string) (wait, typin
 	if st := s.stories[id]; st != nil && st.IFPath != "" {
 		return s.scale(systemGap), 0
 	}
-	line = strings.TrimPrefix(line, pictureOfferMark)
+	line = strings.TrimPrefix(strings.TrimPrefix(line, pictureOfferMark), pictureDecisionMark)
 	_, line = splitPictureRequest(line)
 	line, beat := lineBeat(line)
 	if beat > 0 {
@@ -453,20 +459,25 @@ func (s *server) enterLocked(p *play, name string, m *mapState) error {
 	if st.IFPath != "" {
 		r, err = ifTurn(st.IFPath, st.IFZCode, p.IFCommands)
 	} else {
-		r, err = st.RenderAfter(ps, p.Vars, p.Visits, nil, prev)
+		r, err = st.RenderInteractive(ps, p.Vars, p.Visits, prev)
 	}
 	if err != nil {
 		return err
 	}
 	p.PictureOffer, p.PictureNotices = nil, nil
-	p.Passage, p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost = name, playLines(r), r.Choices, r.Input, false, "", ""
-	p.Previous = prev
+	p.Passage, p.Previous = name, prev
+	s.applyRenderLocked(st, p, m, r)
+	return nil
+}
+
+func (s *server) applyRenderLocked(st *story.Story, p *play, m *mapState, r story.Result) {
+	p.PictureDecision = r.Decision
+	p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost, p.AskText = playLines(r), r.Choices, r.Input, false, "", "", ""
 	p.Lines = s.mapLinesLocked(st, p, m)
 	if own := len(r.Lines); own > 1 || own == 1 && !r.OwnBusy { // the speaker of its last line, its own busy line aside
 		p.Speaker = r.Speaker
 	}
 	p.Delay, p.OwnBusy, p.Waiting, p.Next, p.End = r.Delay, r.OwnBusy, false, r.Next, r.End
-	return nil
 }
 
 // keptInto sets in v the variables story st, of id, remembers across
@@ -1444,9 +1455,10 @@ func (s *server) tick(chat string) {
 		line := p.Lines[0]
 		if picture, incoming := strings.CutPrefix(line, pictureOfferMark); incoming {
 			p.Lines = p.Lines[1:]
+			picture, resumes := strings.CutPrefix(picture, pictureDecisionMark)
 			key, picture := splitPictureRequest(picture)
 			picture, _ = lineBeat(picture)
-			p.PictureOffer = &pictureOffer{Notice: key, Line: picture, Choices: p.Choices, Input: p.Input}
+			p.PictureOffer = &pictureOffer{Resumes: resumes, Notice: key, Line: picture, Choices: p.Choices, Input: p.Input}
 			p.Choices, p.Input = []story.Link{{Text: "Accept"}, {Text: "Decline"}}, nil
 			prompt := story.IncomingPicturePrompt
 			if key != "" {
@@ -2781,6 +2793,19 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 		p.PictureOffer = nil
 		p.Choices, p.Input, p.Open = offer.Choices, offer.Input, false
 		p.Ask, p.AskPost, p.AskText = "", "", ""
+		if decision := p.PictureDecision; offer.Resumes && decision != nil {
+			st := s.stories[p.Story]
+			r, err := st.ResumePicture(st.Passages[p.Passage], p.Vars, p.Visits, p.Previous, decision, n == 1)
+			if err != nil {
+				s.log.Printf("story %s stopped: %s", p.Story, errKind(err))
+				ch.Play = nil
+				s.unwatchLocked(c.Chat, p)
+				return "", "This picture request could not be resumed. Send /story to play again."
+			}
+			s.applyRenderLocked(st, p, ch.mapOfChat(p.Story), r)
+			keep(ch, st, p)
+		}
+
 		if n == 1 {
 			p.Lines = slices.Insert(p.Lines, 0, offer.Line)
 		}

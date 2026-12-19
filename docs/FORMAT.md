@@ -1402,8 +1402,11 @@ by its shape, never by its name:
   continues the block while the notification is open, the converter
   pairs two events using `<<picturerequest ID>>`. The first posts the
   original request and its buttons. The second waits for a decision
-  on that post after the block's dialogue and before its follow-up. Declining skips the
-  picture and its caption and continues the story. The picture is the
+  on that post after the block's dialogue. Rendering pauses at
+  `<<picturedecision _name>>` and resumes in the same block with the
+  temporary variable set to 1 for Accept or 0 for Decline. Saves and
+  message chains triggered by opening the picture run only on Accept.
+  Decline skips the picture, caption, and opening effects. The picture is the
   sprite's part of its texture, read from the build when first posted and
   sent as a PNG: Unity's crunched DXT1 and DXT5 textures, plain DXT1
   and DXT5, and 8-, 16-, 24- and 32-bit pixels are read, in the

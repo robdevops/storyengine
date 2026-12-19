@@ -369,7 +369,7 @@ func TestPlayLines(t *testing.T) {
 
 func TestIncomingPictureOffer(t *testing.T) {
 	r := newRig(t, nil)
-	writeStory(t, filepath.Join(r.dir, "stories"), "pic", ":: Start\n<<picturerequest parcel>>\n<i>Could this be for me?</i>\n<<picturerequest parcel>><<offerimg a.png>>First caption.\n<<offerimg b.png>>Second caption.\nNext question.\n<<choice [[Go|End]]>>\n:: End\nDone.\n")
+	writeStory(t, filepath.Join(r.dir, "stories"), "pic", ":: Start\n<<picturerequest parcel>>\n<i>Could this be for me?</i>\n<<picturerequest parcel>><<offerimg a.png>>First caption.\n<<offerimg b.png>>Second caption.\n<<picturedecision _received>>\n<<if _received is 1>>\nThanks for the picture.\n<<set $opened to 1>>\n<<choice [[Reply|End]]>>\n<<endif>>\nNext question.\n<<choice [[Go|End]]>>\n:: End\nDone.\n")
 	r.restart(nil)
 	r.s.mu.Lock()
 	r.s.stories["pic"].Picture = &story.Picture{Open: func(name string) ([]byte, error) {
@@ -418,7 +418,7 @@ func TestIncomingPictureOffer(t *testing.T) {
 
 	var continued bool
 	for _, op := range r.ops() {
-		if len(op.Images) > 0 || op.Text == "Second caption." {
+		if len(op.Images) > 0 || op.Text == "Second caption." || op.Text == "Thanks for the picture." {
 			t.Fatal("declined image or caption was delivered")
 		}
 		if op.Text == "Next question." && len(op.Buttons) == 1 && op.Buttons[0][0].Label == "Go" {

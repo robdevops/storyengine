@@ -1518,7 +1518,12 @@ func (c *fConv) writeBlock(fb *fBlock, said bool) {
 		p.line(fmt.Sprintf("<<if %s is 1 and %s is 0>>", offer.pending, tmpGone))
 		p.line(fmt.Sprintf("<<set %s to 0>>", offer.pending))
 		offer.bubbles[0].text = "<<picturerequest " + offer.pending + ">>" + offer.bubbles[0].text
-		w.say(offer.tag, offer.bubbles, &st)
+		w.say(offer.tag, offer.bubbles[:1], &st)
+		p.line("<<picturedecision " + offer.pending + ">>")
+		p.line("<<if " + offer.pending + " is 1>>")
+		w.say(offer.tag, offer.bubbles[1:], &st)
+		w.pictureAccepted(offer.command, c.o.Pictures[offer.command.Class], &st)
+		p.line("<<endif>>")
 		p.line("<<endif>>")
 	}
 	for i, d := range w.dispatches {
@@ -1617,6 +1622,7 @@ type fWriter struct {
 type fPictureOffer struct {
 	pending, tag string
 	bubbles      []fBubble
+	command      *fungus.Cmd
 }
 
 type fDispatch struct {
@@ -1801,6 +1807,35 @@ func (w *fWriter) say(tag string, bubbles []fBubble, st *fState) {
 	}
 }
 
+// pictureAccepted writes the saves and dispatch performed when a picture opens.
+func (w *fWriter) pictureAccepted(cm *fungus.Cmd, pic FungusPicture, st *fState) {
+	c, p, f := w.c, w.p, cm.F
+	if !(pic.Final != "" && fBool(f, pic.Final)) {
+		for _, sv := range c.o.Takes[cm.Class] {
+			v := strconv.Itoa(sv.Add)
+			if sv.From != "" {
+				v = c.pref(sv.From)
+				switch {
+				case sv.Add > 0:
+					v += fmt.Sprintf(" + %d", sv.Add)
+				case sv.Add < 0:
+					v += fmt.Sprintf(" - %d", -sv.Add)
+				}
+			}
+			p.line(fmt.Sprintf("<<set %s to %s>>", c.pref(sv.Key), v))
+			delete(st.saved, sv.Key)
+		}
+	}
+	if ch, ok := c.o.Chains[cm.Class]; ok && ch.AtEnd && !(pic.Final != "" && fBool(f, pic.Final)) && !(ch.Final != "" && fBool(f, ch.Final)) {
+		at := int64(-1)
+		if n, ok := st.saved[ch.Key]; ok {
+			at = n
+		}
+		w.dispatches = append(w.dispatches, fDispatch{ch, at})
+		p.line(fmt.Sprintf("<<set %s to %d>>", c.chainVar(w.fb, w.said), len(w.dispatches)))
+	}
+}
+
 // cmd writes a command. It reports whether it may end the block's path,
 // and whether it does, and a line that must close the rest of the path.
 func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string) {
@@ -1843,37 +1878,18 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 		}
 		if pic.Offer && pic.Continues && img != "" {
 			pending := fmt.Sprintf("_offer%d%s_%d", w.fb.n, saidMark(w.said), len(w.offers)+1)
-			w.offers = append(w.offers, fPictureOffer{pending, c.tagOf(cm), bs})
+			w.offers = append(w.offers, fPictureOffer{pending, c.tagOf(cm), bs, cm})
 			w.owed(st)
 			p.line("<<picturerequest " + pending + ">>")
 			p.line(fmt.Sprintf("<<set %s to 1>>", pending))
-		} else {
-			w.say(c.tagOf(cm), bs, st)
-		}
-		if !(pic.Final != "" && fBool(f, pic.Final)) {
+
 			for _, sv := range c.o.Takes[cm.Class] {
-				v := strconv.Itoa(sv.Add)
-				if sv.From != "" {
-					v = c.pref(sv.From)
-					switch {
-					case sv.Add > 0:
-						v += fmt.Sprintf(" + %d", sv.Add)
-					case sv.Add < 0:
-						v += fmt.Sprintf(" - %d", -sv.Add)
-					}
-				}
-				p.line(fmt.Sprintf("<<set %s to %s>>", c.pref(sv.Key), v))
 				delete(st.saved, sv.Key)
 			}
+			return
 		}
-		if ch, ok := c.o.Chains[cm.Class]; ok && ch.AtEnd && !(pic.Final != "" && fBool(f, pic.Final)) && !(ch.Final != "" && fBool(f, ch.Final)) {
-			at := int64(-1)
-			if n, ok := st.saved[ch.Key]; ok {
-				at = n
-			}
-			w.dispatches = append(w.dispatches, fDispatch{ch, at})
-			p.line(fmt.Sprintf("<<set %s to %d>>", c.chainVar(w.fb, w.said), len(w.dispatches)))
-		}
+		w.say(c.tagOf(cm), bs, st)
+		w.pictureAccepted(cm, pic, st)
 		return
 	}
 	if cm.Is(fcSay) {
