@@ -123,9 +123,6 @@ const (
 	firstLine  = 2 * time.Second // after /story's answer, so it goes first
 )
 
-// askAlone asks a choice whose passage has no line before it.
-const askAlone = "What do you do?"
-
 // pause is the time to read line, the one on screen, by the story's pace,
 // t (story.Timing), and STORY_SPEED: the wait before the line after it,
 // whatever that one's length, as the apps time it. A line's own pace
@@ -877,7 +874,7 @@ func (s *server) goLocked(c *addon.Context, p *play) {
 	p.Active, p.Paused, p.Buttons = now, false, c.Buttons
 	p.Keyboard = c.Keyboard
 	if p.Open {
-		s.offerLocked(c.Chat, p)
+		s.offerLocked(c.Chat, p, "")
 		s.armLocked(c.Chat, p) // its reminders
 		return
 	}
@@ -1148,13 +1145,12 @@ func (s *server) wantKeys(p *play) []string {
 // maxKeys is the most keys a reply keyboard takes.
 const maxKeys = 5
 
-// offerLocked opens p's choices, asked by ask, or by the text that asked
-// them before if ask is empty: one message, the question, with the
-// choices as its buttons where the chat shows buttons; elsewhere, or where
-// a button shows only a number, the choices numbered under it: a typed
-// number or answer picks one, and /pick still works, unlisted.
+// offerLocked opens p's choices on the story's text or picture, using
+// buttons when available. A lettered list is included when buttons are
+// unavailable or show only a letter. An empty ask reuses p's previous
+// text when the choices are shown again.
 // s.mu is held.
-func (s *server) offerLocked(chat string, p *play, ask ...string) {
+func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.Image) {
 	if p.PictureOffer != nil && p.PictureOffer.Notice != "" {
 		if notice := p.PictureNotices[p.PictureOffer.Notice]; notice.Post != "" {
 			if !p.Open {
@@ -1187,11 +1183,8 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 	}
 	p.Due, p.Typing = time.Time{}, time.Time{}
 	p.AskedAt, p.Reminded = s.clock.Now(), 0 // its reminders count from now
-	if len(ask) > 0 {
-		p.Ask = ask[0]
-	}
-	if p.Ask == "" {
-		p.Ask = askAlone
+	if ask != "" {
+		p.Ask = ask
 	}
 	_, numbered := choiceLabels(p.Choices)
 	buttons := p.Buttons && len(p.Choices) <= maxChoiceButtons
@@ -1201,12 +1194,20 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 	var b strings.Builder
 	b.WriteString(styled(p.Ask))
 	if !buttons || numbered {
-		b.WriteString("\n")
+		if b.Len() != 0 {
+			b.WriteString("\n\n")
+		}
 		for i, c := range p.Choices {
-			fmt.Fprintf(&b, "\n%s. %s", choiceLetter(i), asReply(c.Text))
+			if i > 0 {
+				b.WriteByte('\n')
+			}
+			fmt.Fprintf(&b, "%s. %s", choiceLetter(i), asReply(c.Text))
 		}
 	}
-	op := addon.Op{Op: "post", Chat: chat, Text: b.String()}
+	op := addon.Op{Op: "post", Chat: chat, Text: b.String(), Images: images}
+	if strings.TrimSpace(op.Text) == "" && len(images) == 0 {
+		op.Text = "Choices" // the bot requires content to send a post with buttons
+	}
 	p.AskText = op.Text
 	if buttons {
 		op.OnPress = pressTool
@@ -1505,10 +1506,6 @@ func (s *server) tick(chat string) {
 		if !mapped {
 			text, mine := linePlayer(text)
 			text = s.voicedLocked(chat, p, text)
-			if len(p.Lines) == 0 && len(p.Choices) > 0 && pic == "" && !mine { // the question: it carries the choices
-				s.offerLocked(chat, p, text)
-				break
-			}
 			op := addon.Op{Op: "post", Chat: chat, Text: styled(text)}
 			if mine && strings.TrimSpace(text) != "" { // the reader's own, as a chosen reply is posted
 				text = "➜ " + asReply(text)
@@ -1518,6 +1515,10 @@ func (s *server) tick(chat string) {
 				if img, ok := s.pictureLocked(p.Story, pic); ok {
 					op.Images = []addon.Image{img}
 				}
+			}
+			if len(p.Lines) == 0 && len(p.Choices) > 0 && !mine {
+				s.offerLocked(chat, p, text, op.Images...)
+				break
 			}
 			if op.Text != "" || op.Images != nil {
 				s.postLocked(p, op)
@@ -1539,7 +1540,7 @@ func (s *server) tick(chat string) {
 		}
 		p.Due, p.Typing = now.Add(next), now.Add(next-typing)
 	case len(p.Choices) > 0 || p.Input != nil:
-		s.offerLocked(chat, p)
+		s.offerLocked(chat, p, "")
 	case p.Delay > 0 && !p.Waiting:
 		p.Call = false // a real wait ends a call
 		wait := s.scale(p.Delay)

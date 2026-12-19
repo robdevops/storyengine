@@ -471,7 +471,7 @@ Done.
 	r.story("bare", aliceDM, alice, true)
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if len(ops) != 1 || ops[0].Text != "What do you do?\n\na. _A choice whose words are far too long for a button_\nb. _Short_" ||
+	if len(ops) != 1 || ops[0].Text != "a. _A choice whose words are far too long for a button_\nb. _Short_" ||
 		len(ops[0].Buttons) != 2 || ops[0].Buttons[0][0].Label != "a" || ops[0].Buttons[1][0].Label != "b" {
 		t.Fatalf("numbered %+v", ops)
 	}
@@ -481,7 +481,7 @@ Done.
 	r.story("", aliceDM, alice, true)
 	ops = r.ops()
 	if len(ops) != 2 || ops[0].Op != "buttons" || ops[0].Post != first || ops[0].Buttons[0][0] != (addon.Button{Label: "↓ Asked again below", Data: "again"}) ||
-		ops[1].Text != "What do you do?\n\na. _A choice whose words are far too long for a button_\nb. _Short_" || len(ops[1].Buttons) != 2 {
+		ops[1].Text != "a. _A choice whose words are far too long for a button_\nb. _Short_" || len(ops[1].Buttons) != 2 {
 		t.Fatalf("asked again %+v", ops)
 	}
 	if got := r.press("again", aliceDM, alice); got != "Answer the question asked below." {
@@ -1664,7 +1664,7 @@ Bye.
 	r.clock.advance(time.Hour + time.Minute)
 	loud("Back.") // not Again., nor the busy line
 	r.clock.advance(time.Hour + time.Minute)
-	loud("What do you do?") // a question alone after a wait
+	loud("Choices") // a question alone after a wait
 	r.press("p1.1", aliceDM, alice)
 	r.clock.advance(time.Minute)
 	loud() // Bye. and the ending

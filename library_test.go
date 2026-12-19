@@ -493,3 +493,54 @@ func TestIncomingNoteOffer(t *testing.T) {
 	}
 	receive("", 0, []string{"Hello from Bob.", "That was unexpected.", "Next question."})
 }
+
+func TestChoicesOnStoryPicture(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "picture", `:: Start
+<<picturerequest sample>>
+<<picturerequest sample>><<offerimg a.png>>
+<<picturedecision _received>>
+<<if _received is 1>><<display "Menu">><<endif>>
+:: Menu
+<<choice [[Keep|End]]>>
+<<choice [[Leave|End]]>>
+:: End
+Done.
+`)
+	r.restart(nil)
+	r.s.mu.Lock()
+	r.s.stories["picture"].Picture = &story.Picture{Open: func(string) ([]byte, error) {
+		return []byte(pngA), nil
+	}}
+	r.s.mu.Unlock()
+
+	r.story("picture", aliceDM, alice, true)
+	r.clock.advance(time.Minute)
+	notice := r.ops()
+	if len(notice) != 1 || len(notice[0].Buttons) != 2 || notice[0].Buttons[0][0].Label != "Accept" {
+		t.Fatal("picture request should come before the choices")
+	}
+	r.press(notice[0].Buttons[0][0].Data, aliceDM, alice)
+	r.clock.advance(time.Minute)
+	var ops []outboxOp
+	for _, op := range r.ops() {
+		if op.Op == "post" {
+			ops = append(ops, op)
+		}
+	}
+	if len(ops) != 1 || ops[0].Op != "post" || ops[0].Text != "" || len(ops[0].Images) != 1 ||
+		len(ops[0].Buttons) != 2 || ops[0].Buttons[0][0].Label != "Keep" {
+		t.Fatalf("expected choices directly on the picture, got %+v", ops)
+	}
+
+	r.press(ops[0].Buttons[0][0].Data, aliceDM, alice)
+	r.clock.advance(time.Minute)
+	marked, continued := false, false
+	for _, op := range r.ops() {
+		marked = marked || op.Op == "buttons" && op.Post == ops[0].ID
+		continued = continued || op.Op == "post" && op.Text == "Done."
+	}
+	if !marked || !continued {
+		t.Fatal("choosing did not mark the picture and continue the story")
+	}
+}
