@@ -1417,6 +1417,10 @@ by its shape, never by its name:
   and DXT5, and 8-, 16-, 24- and 32-bit pixels are read, in the
   texture or streamed from a `.resS` file. A picture that can't be
   read is logged, and its line posted without it.
+- **View navigation:** a hotspot that hands off to another block which
+  fades between canvases and deactivates the hotspot's view can advance
+  automatically when it is the only available action. With other
+  actions available, the hotspot stays in the choice list.
 - **A scene load:** code that loads the scene a string field names.
 - **Game objects set active:** a command whose code calls
   `SetActive` with `true` or `false` on a game object one of its own

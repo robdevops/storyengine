@@ -1164,3 +1164,70 @@ func TestFungusNewGameUnmarked(t *testing.T) {
 		t.Errorf("without New Game: endings %q", ends)
 	}
 }
+
+func TestFungusFollowsOnlyAvailableViewTransition(t *testing.T) {
+	const (
+		panel = 500
+		hall  = 501
+		back  = 502
+		bell  = 503
+		note  = 504
+		fade  = "Garden.FadePanels"
+	)
+	for _, tc := range []struct {
+		name        string
+		alternate   bool
+		changesView bool
+		hidesPanel  bool
+		want        []string
+	}{
+		{"only a view transition", false, true, true, []string{"Ring the bell"}},
+		{"another action is available", true, true, true, []string{"Close the panel", "Read the note"}},
+		{"ordinary interaction", false, false, true, []string{"Close the panel"}},
+		{"transition leaves the control active", false, true, false, []string{"Close the panel"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := &fgame{}
+			start := g.block("Start", enabled)
+			close := g.block("Close", message("close"))
+			exit := g.block("Hall", none)
+			ring := g.block("Bell", message("ring"))
+			read := g.block("Note", message("read"))
+			fc := g.flowchart(nil, start, close, exit, ring, read)
+			start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "The panel opens.")}
+			close.Commands = []*fungus.Cmd{g.invoke("GoToHall", fc.ID)}
+			exit.Commands = []*fungus.Cmd{g.cmd(fade, 0, ent("hide", vRef(panel)), ent("show", vRef(hall))),
+				g.say(aliceSays, 0, "Alice waits in the hall.")}
+			if !tc.hidesPanel {
+				exit.Commands = append(exit.Commands, g.setActive(panel, true))
+			}
+			ring.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "A bell rings.")}
+			read.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "A note is pinned here.")}
+			game := gateGame(fc)
+			ref := func(id int64) unity.PPtr { return unity.PPtr{PathID: id} }
+			scene := game.Scenes[1]
+			scene.Owners = map[int64]int64{panel: panel, hall: hall}
+			scene.Hotspots = []fungus.Hotspot{
+				{Message: "close", Label: "Close the panel", Active: true, GameObject: ref(back),
+					Parents: []fungus.Parent{{GameObject: ref(panel), Active: true}}},
+				{Message: "ring", Label: "Ring the bell", Active: true, GameObject: ref(bell),
+					Parents: []fungus.Parent{{GameObject: ref(hall), Active: false}}},
+				{Message: "read", Label: "Read the note", Active: tc.alternate, GameObject: ref(note)},
+			}
+			opts := gardenOptions()
+			opts.Runs = map[string]FungusRun{"Garden.Keeper::GoToHall": {
+				Params: 1, Flowchart: 0, Block: "Hall", BlockArg: -1, Stops: true,
+			}}
+			opts.Actives = map[string][]FungusActive{fade: {{Field: "hide"}, {Field: "show", On: true}}}
+			opts.ViewTransitions = map[string]bool{fade: tc.changesView}
+			s := parseFungus(t, game, opts)
+			got := playFungus(t, s, nil)
+			if !slices.Equal(got.choices, tc.want) {
+				t.Errorf("choices %q, want %q", got.choices, tc.want)
+			}
+			if slices.Equal(tc.want, []string{"Ring the bell"}) && !slices.Equal(got.lines, []string{"The panel opens.", "Alice waits in the hall."}) {
+				t.Errorf("transition lines %q", got.lines)
+			}
+		})
+	}
+}

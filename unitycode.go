@@ -99,6 +99,9 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 			if as := activesOf(d, t); len(as) > 0 {
 				o.Actives = setIn(o.Actives, name, as)
 				n["active"]++
+				if canvasTransition(t, as) {
+					o.ViewTransitions = setIn(o.ViewTransitions, name, true)
+				}
 			}
 		}
 	}
@@ -381,6 +384,19 @@ func dialogHolder(d *clr.Domain, t *clr.Type) string {
 		}
 	}
 	return ""
+}
+
+// canvasTransition recognizes a canvas fade that also hides one object
+// and shows another. Activation effects come from the existing IL analysis.
+func canvasTransition(t *clr.Type, as []story.FungusActive) bool {
+	var hides, shows bool
+	for _, a := range as {
+		shows = shows || a.On
+		hides = hides || !a.On
+	}
+	return hides && shows && slices.ContainsFunc(methodCalls(t.Method("OnEnter")), func(m *clr.Member) bool {
+		return m.Is(nsUnity, "CanvasGroup", "set_alpha")
+	})
 }
 
 func fullNameOf(ns, name string) string {

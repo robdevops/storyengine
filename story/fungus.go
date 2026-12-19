@@ -70,6 +70,8 @@ type FungusOptions struct {
 	// name: each field whose game object it sets, in the order it does,
 	// played as a SetActive of that game object would be.
 	Actives map[string][]FungusActive
+	// ViewTransitions are commands that fade a canvas and switch active views.
+	ViewTransitions map[string]bool
 	// Start is how the game's title starts a new game, where the game's
 	// code tells it: nil starts the first scene with a flowchart, as it
 	// does too if Start tests a key the story's own commands don't save
@@ -1320,35 +1322,85 @@ func (c *fConv) writeScene(s *fungus.Scene) {
 		a := c.newPass(fmt.Sprintf("s%d ~actions", k), k)
 		// A message any of several hotspots sends is offered once, while
 		// any of them can be clicked.
-		var keys []string
-		first := map[string]int{}
-		conds := map[string][]string{}
-		hots := map[string][]int{}
+		type action struct {
+			condition, label, target string
+			hotspots                 []int
+			navigation               bool
+		}
+		var actions []*action
+		byMessage := map[string]*action{}
 		for i, h := range s.Hotspots {
 			key := fmt.Sprintf("%p\x00%s", h.Flowchart, h.Message)
-			if _, ok := first[key]; !ok {
-				first[key] = i
-				keys = append(keys, key)
+			act := byMessage[key]
+			if act == nil {
+				to := c.messagePass(s, h.Flowchart, h.Message, -1)
+				if to == "" {
+					continue
+				}
+				label := linkText(h.Label)
+				if label == "" {
+					label = linkText(h.Message)
+				}
+				act = &action{label: label, target: to, navigation: true}
+				byMessage[key] = act
+				actions = append(actions, act)
 			}
-			conds[key] = append(conds[key], c.hotCond(s, i))
-			hots[key] = append(hots[key], i)
+			cond := c.hotCond(s, i)
+			if act.condition == "" {
+				act.condition = cond
+			} else {
+				act.condition += " or " + cond
+			}
+			act.hotspots = append(act.hotspots, i)
+			act.navigation = act.navigation && c.viewNavigation(s, h)
 		}
-		for _, key := range keys {
-			h := s.Hotspots[first[key]]
-			to := c.messagePass(s, h.Flowchart, h.Message, -1)
-			if to == "" {
-				continue
+		// Count the available actions before deciding whether a view
+		// transition is the only one the player can take.
+		const count = "_hotcount"
+		if slices.ContainsFunc(actions, func(a *action) bool { return a.navigation }) {
+			a.line("<<set " + count + " to 0>>")
+			for _, act := range actions {
+				a.line(fmt.Sprintf("<<if %s>><<set %s to %s + 1>><<endif>>", act.condition, count, count))
 			}
-			label := linkText(h.Label)
-			if label == "" {
-				label = linkText(h.Message)
+		}
+		for _, act := range actions {
+			choice := fmt.Sprintf("<<choice [[%s|%s]]>>", act.label, act.target)
+			if act.navigation {
+				choice = fmt.Sprintf("<<if %s is 1>>[[%s]]<<else>>%s<<endif>>", count, act.target, choice)
+				c.notes["view transitions followed when they are the only action"]++
 			}
-			line := fmt.Sprintf("<<if %s>><<choice [[%s|%s]]>><<endif>>", strings.Join(conds[key], " or "), label, to)
+			line := fmt.Sprintf("<<if %s>>%s<<endif>>", act.condition, choice)
 			a.line(line)
-			c.acts = append(c.acts, fAct{k, line, hots[key]})
-			c.linked[to] = true
+			c.acts = append(c.acts, fAct{k, line, act.hotspots})
+			c.linked[act.target] = true
 		}
 	}
+}
+
+// viewNavigation recognizes a hotspot that hands control to a block that
+// switches views and deactivates the hotspot or one of its parents.
+func (c *fConv) viewNavigation(s *fungus.Scene, h fungus.Hotspot) bool {
+	listeners := c.listeners(s, h.Flowchart, h.Message, -1)
+	if len(listeners) != 1 || len(listeners[0].cmds) != 1 || listeners[0].cmds[0].Class != fcInvoke {
+		return false
+	}
+	target, run, _ := c.runOf(listeners[0], listeners[0].cmds[0])
+	if !run.Stops || target == nil || target == listeners[0] || target.fc != listeners[0].fc {
+		return false
+	}
+	var switches, hides bool
+	for _, node := range target.tree {
+		if node.cmd == nil {
+			return false
+		}
+		switches = switches || c.o.ViewTransitions[node.cmd.Class]
+		for _, a := range c.actives(s, node.cmd) {
+			if a.g == h.GameObject || slices.ContainsFunc(h.Parents, func(p fungus.Parent) bool { return p.GameObject == a.g }) {
+				hides = !a.on
+			}
+		}
+	}
+	return switches && hides
 }
 
 func hotVar(k, i int) string { return fmt.Sprintf("$hot_s%d_%d", k, i) }
