@@ -71,3 +71,28 @@ Done.
 		t.Errorf("question %q", posts[4])
 	}
 }
+
+func TestTelegramOutgoingPictureCaption(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "picture", `:: StorySettings
+player speaker: me
+
+:: Start
+<<img a.png>><me>Here is the garden.</me>
+`)
+	r.restart(nil)
+	r.s.mu.Lock()
+	r.s.stories["picture"].Picture = &story.Picture{Open: func(string) ([]byte, error) {
+		return []byte(pngA), nil
+	}}
+	r.s.mu.Unlock()
+	ctx := from(aliceDM, alice, r.clock.Now())
+	ctx.Network, ctx.Buttons, ctx.Keyboard = "telegram", true, true
+	r.c.tool(storyTool, map[string]string{"args": "picture"}, ctx)
+	r.clock.advance(time.Minute)
+	if !slices.ContainsFunc(r.ops(), func(op outboxOp) bool {
+		return len(op.Images) == 1 && op.Text == "**You:** _Here is the garden._"
+	}) {
+		t.Fatal("outgoing picture missing its You caption")
+	}
+}

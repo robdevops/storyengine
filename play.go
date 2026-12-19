@@ -1581,7 +1581,11 @@ func (s *server) tick(chat string) {
 			text = s.voicedLocked(chat, p, text)
 			op := addon.Op{Op: "post", Chat: chat, Text: styled(text)}
 			if mine && strings.TrimSpace(text) != "" { // the reader's own, as a chosen reply is posted
-				text = outboundLine(p.Network, text)
+				if pic != "" {
+					text = "**You:** " + asReply(text)
+				} else {
+					text = outboundLine(p.Network, text)
+				}
 				op.Text = text
 			}
 			if pic != "" {
