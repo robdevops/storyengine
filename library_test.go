@@ -384,7 +384,7 @@ func TestIncomingPictureOffer(t *testing.T) {
 		if len(op.Images) > 0 {
 			t.Fatal("image shown before acceptance")
 		}
-		if op.Text == incomingPictureText && len(op.Buttons) == 2 && op.Buttons[0][0].Label == "Accept" {
+		if op.Text == story.IncomingPicturePrompt && len(op.Buttons) == 2 && op.Buttons[0][0].Label == "Accept" {
 			accept = op.Buttons[0][0].Data
 		}
 	}
@@ -399,7 +399,7 @@ func TestIncomingPictureOffer(t *testing.T) {
 		if op.Text == "First caption." && len(op.Images) == 1 && op.Images[0].Name == "a.png" {
 			revealed = true
 		}
-		if op.Text == incomingPictureText && len(op.Buttons) == 2 && op.Buttons[1][0].Label == "Decline" {
+		if op.Text == story.IncomingPicturePrompt && len(op.Buttons) == 2 && op.Buttons[1][0].Label == "Decline" {
 			decline = op.Buttons[1][0].Data
 		}
 	}

@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/robdevops/storyengine/internal/clr"
 	"github.com/robdevops/storyengine/internal/crunch"
 	"github.com/robdevops/storyengine/internal/crunch/crunchtest"
 	"github.com/robdevops/storyengine/internal/fungus"
@@ -278,7 +279,6 @@ func TestUnityFolder(t *testing.T) {
 	steps := []struct{ pick, want string }{
 		{"", "Hello, Bob.\n\na. _ring_"},
 		{"1", "_It rings softly._\n\na. _Open the gate_"},
-		{"1", "Incoming Airdrop\n\na. _Accept_\nb. _Decline_"},
 		{"1", "[*.png] A card for you.|That was my first card.|— The End —"},
 	}
 	var card []byte
@@ -337,7 +337,7 @@ func TestUnityZip(t *testing.T) {
 		// The postcard's picture is read from the zip.
 		var name string
 		for _, p := range st.Passages {
-			if _, rest, ok := strings.Cut(p.Body, "<<offerimg "); ok {
+			if _, rest, ok := strings.Cut(p.Body, "<<img "); ok {
 				name, _, _ = strings.Cut(rest, ">>")
 			}
 		}
@@ -533,5 +533,31 @@ func TestUnityZipSizes(t *testing.T) {
 	}
 	if v := unityVariant("/stories/garden/_Data", "garden", func(string, string) string { return "" }); v.title != "garden" {
 		t.Errorf("title %q", v.title)
+	}
+}
+
+func TestPictureOfferDerivedFromClickHandlers(t *testing.T) {
+	d, err := fungustest.Domain()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := func(name string) *clr.Type {
+		t.Helper()
+		c, ok := d.Lookup(fungustest.Game, "Garden", name)
+		if !ok {
+			t.Fatalf("missing synthetic %s command", name)
+		}
+		return c
+	}
+	open := fungus.Click{Class: "Garden.ParcelDesk", Asm: fungustest.Game, Method: "OpenParcel"}
+	close := fungus.Click{Class: "Garden.ParcelDesk", Asm: fungustest.Game, Method: "CloseParcel"}
+	scene := &fungus.Scene{Clicks: []fungus.Click{open, close}}
+	game := &fungus.Game{Scenes: []*fungus.Scene{scene}}
+	if !pictureOfferIn(game, cmd("Parcel")) || pictureOfferIn(game, cmd("Postcard")) {
+		t.Fatal("expected only the command with a choice to offer its picture")
+	}
+	scene.Clicks = []fungus.Click{open}
+	if pictureOfferIn(game, cmd("Parcel")) {
+		t.Fatal("one click handler should not imply a choice")
 	}
 }

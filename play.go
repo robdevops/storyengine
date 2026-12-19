@@ -30,7 +30,6 @@ type pictureOffer struct {
 }
 
 const pictureOfferMark = "\x1e"
-const incomingPictureText = "Incoming Airdrop"
 
 type play struct {
 	PictureOffer *pictureOffer `json:"pictureOffer,omitempty"`
@@ -1419,7 +1418,7 @@ func (s *server) tick(chat string) {
 			picture, _ = lineBeat(picture)
 			p.PictureOffer = &pictureOffer{Line: picture, Choices: p.Choices, Input: p.Input}
 			p.Choices, p.Input = []story.Link{{Text: "Accept"}, {Text: "Decline"}}, nil
-			s.offerLocked(chat, p, incomingPictureText)
+			s.offerLocked(chat, p, story.IncomingPicturePrompt)
 			break
 		}
 		text, _, pic := lineParts(line)

@@ -1394,7 +1394,10 @@ by its shape, never by its name:
 - **A picture and a line:** a command whose saved fields are a sprite,
   a string and perhaps a bool. Its line is posted with its picture,
   `<<img>>`; one with the bool is the other's, and
-  one without it the reader's own. In chat an incoming picture uses
+  one without it the reader's own. The converter looks for a command
+  that passes a picture and text to a UI controller. If the controller
+  presents that picture in a panel and the scene's click handlers both
+  dismiss the panel, with one also reading its sprite, the converter uses
   `<<offerimg NAME>>` to ask whether to accept it. Declining skips the
   picture and its caption and continues the story. The picture is the
   sprite's part of its texture, read from the build when first posted and

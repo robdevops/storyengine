@@ -31,9 +31,9 @@ func gardenOptions() FungusOptions {
 	return FungusOptions{
 		Player: "bob",
 		Speakers: map[string]FungusSpeaker{
-			aliceSays: {}, aliceSends: {}, "": {Tag: "bob"}, bobThinks: {Tag: "thought", Name: "Thought"},
+			aliceSays: {}, aliceSends: {}, "": {Tag: "bob"}, bobThinks: {Italic: true},
 		},
-		Pictures:     map[string]FungusPicture{aliceSends: {Sprite: "picture", Text: "message", Final: "final"}},
+		Pictures:     map[string]FungusPicture{aliceSends: {Sprite: "picture", Text: "message", Final: "final", Offer: true}},
 		SceneLoads:   map[string]string{goTo: "sceneName"},
 		Wipes:        map[string][]string{forget: {"visits"}},
 		Chains:       map[string]FungusChain{aliceSends: chain, ringAgain: {Prefix: "note", Key: "notes"}},
@@ -543,7 +543,7 @@ func TestFungusChain(t *testing.T) {
 		}
 	}
 	// With no package to show them, the pictures are left out.
-	want := []string{"I'll send you notes.", "The first.", "Did you get it?", "Incoming Airdrop", "The last."}
+	want := []string{"I'll send you notes.", "The first.", "Did you get it?", "Incoming Picture", "The last."}
 	if !slices.Equal(got.lines, want) || !slices.Equal(got.choices, []string{"Read again"}) {
 		t.Errorf("lines %q\nwant  %q\nchoices %q", got.lines, want, got.choices)
 	}
@@ -554,7 +554,7 @@ func TestFungusChain(t *testing.T) {
 	if b := s.Passages["s1 Start"].Body; !strings.Contains(b, "<<offerimg note.png>>The first.") {
 		t.Errorf("no picture in\n%s", b)
 	}
-	if b := s.Passages["s1 Note 1"].Body; !strings.Contains(b, "<<offerimg note.png>>Incoming Airdrop") {
+	if b := s.Passages["s1 Note 1"].Body; !strings.Contains(b, "<<offerimg note.png>>Incoming Picture") {
 		t.Errorf("missing caption in\n%s", b)
 	}
 	if b := s.Passages["s1 Note 1"].Body; strings.Contains(b, "Old note") || !strings.Contains(b, `<<display "s1 Note 2">>`) {

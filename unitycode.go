@@ -67,6 +67,10 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 			continue
 		}
 		if p, ok := pictureFields(d, t); ok {
+			p.Offer = pictureOfferIn(g, t)
+			if p.Offer {
+				n["picture offer"]++
+			}
 			o.Pictures = setIn(o.Pictures, name, p)
 			n["picture"]++
 		}
@@ -152,6 +156,7 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 	var found []string
 	for _, k := range []struct{ key, one, many string }{
 		{"picture", "picture command", "picture commands"},
+		{"picture offer", "picture command with open and dismiss controls", "picture commands with open and dismiss controls"},
 		{"scene", "scene load", "scene loads"},
 		{"wipe", "save wipe", "save wipes"},
 		{"kept", "saved key a wipe keeps, kept across playthroughs", "saved keys a wipe keeps, kept across playthroughs"},

@@ -286,6 +286,34 @@ func game() []byte {
 		clrtest.Ldstr(TakenKey), clrtest.Ldstr(HourKey), getInt, setInt, clrtest.Ret}}}
 	// A photo Bob sends: a picture and a line, with no flag.
 	typ("Garden", "Photo", 0, cmdT, field("photo", spriteT), field("caption", clrtest.String))
+	// A separate notification panel, with two buttons routed through a
+	// controller. Only opening reads the picture before dismissing it.
+	panel := typ("Garden", "ParcelPanel", 0, mono)
+	panelT := clrtest.Class(panel)
+	panel.Methods = []*clrtest.Method{
+		{Name: "Show", Ret: clrtest.Void, Args: []clrtest.T{spriteT, clrtest.String}, Code: []clrtest.Ins{
+			clrtest.Op(0x14), ldarg1, clrtest.Callvirt(clrtest.Class(ext(UI, "UnityEngine.UI", "Image")), "set_sprite", clrtest.Void, spriteT), clrtest.Ret}},
+		{Name: "Read", Ret: spriteT, Code: []clrtest.Ins{clrtest.Op(0x14), clrtest.Ret}},
+		{Name: "Hide", Ret: clrtest.Void, Code: []clrtest.Ins{clrtest.Ret}},
+	}
+	controller := typ("Garden", "ParcelDesk", 0, mono, field("panel", panelT))
+	deskT := clrtest.Class(controller)
+	loadPanel := clrtest.Ldfld(deskT, "panel", panelT)
+	hidePanel := clrtest.Callvirt(panelT, "Hide", clrtest.Void)
+	controller.Methods = []*clrtest.Method{
+		{Name: "Present", Ret: clrtest.Void, Args: []clrtest.T{spriteT, clrtest.String, clrtest.Bool}, Code: []clrtest.Ins{
+			ldarg0, loadPanel, ldarg1, ldarg2, clrtest.Callvirt(panelT, "Show", clrtest.Void, spriteT, clrtest.String), clrtest.Ret}},
+		{Name: "OpenParcel", Ret: clrtest.Void, Code: []clrtest.Ins{
+			ldarg0, loadPanel, clrtest.Callvirt(panelT, "Read", spriteT), pop, ldarg0, loadPanel, hidePanel, clrtest.Ret}},
+		{Name: "CloseParcel", Ret: clrtest.Void, Code: []clrtest.Ins{ldarg0, loadPanel, hidePanel, clrtest.Ret}},
+	}
+	parcel := typ("Garden", "Parcel", 0, cmdT, field("picture", spriteT), field("message", clrtest.String), field("last", clrtest.Bool))
+	parcelT := clrtest.Class(parcel)
+	parcel.Methods = enter(clrtest.Op(0x14),
+		ldarg0, clrtest.Ldfld(parcelT, "picture", spriteT),
+		ldarg0, clrtest.Ldfld(parcelT, "message", clrtest.String),
+		ldarg0, clrtest.Ldfld(parcelT, "last", clrtest.Bool),
+		clrtest.Callvirt(deskT, "Present", clrtest.Void, spriteT, clrtest.String, clrtest.Bool))
 	// A doorbell sends the chain's message again, as it stands.
 	bellCmd := typ("Garden", "Doorbell", 0, cmdT)
 	bellCmd.Methods = enter(clrtest.Ldstr(ChainPrefix), clrtest.Ldstr(ChainKey), getInt, box, concat, broadcast)

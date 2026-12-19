@@ -74,6 +74,9 @@ type Result struct {
 	Ticks []int `json:",omitempty"`
 }
 
+// IncomingPicturePrompt is the chat's label for a picture awaiting consent.
+const IncomingPicturePrompt = "Incoming Picture"
+
 // Input is a question the reader answers by typing, as <<textinput $name
 // "[[text|Target]]">> asks it: the answer is stored in the variable, and
 // the story goes on to Target.

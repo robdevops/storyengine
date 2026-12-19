@@ -84,7 +84,10 @@ type FungusOptions struct {
 
 // FungusSpeaker is a speaker's tag and the name StorySpeakers gives it,
 // "" for none.
-type FungusSpeaker struct{ Tag, Name string }
+type FungusSpeaker struct {
+	Tag, Name string
+	Italic    bool
+}
 
 // FungusDialog is a dialog box lines are shown in: whether it shows a
 // name beside them, and the name, if it can be read. Lines in one that
@@ -97,7 +100,10 @@ type FungusDialog struct {
 
 // FungusPicture is a picture command's fields: the picture, the line,
 // and, if any, the bool that, set, ends its chain.
-type FungusPicture struct{ Sprite, Text, Final string }
+type FungusPicture struct {
+	Sprite, Text, Final string
+	Offer               bool // the package lets the player open or dismiss the picture
+}
 
 // FungusChain is a message a command sends: Prefix and the number saved
 // under Key, plus Add. AtEnd sends it once the command's block ends, as
@@ -213,8 +219,6 @@ const (
 	endVar   = "$end_id"
 	noMark   = "ending" // the title loaded with no ending marked
 	plainKey = "me"     // the reader's tag when the caller gives none
-
-	thoughtTag = "thought" // the tag of lines in a dialog that shows no name
 
 	underscore  = 0x5f   // the one mark a variable's name may have
 	singleQuote = "\x27" // quotes a Twee string that has a double quote
@@ -425,7 +429,7 @@ func ParseFungus(g *fungus.Game, name string, o FungusOptions, adds ...io.Reader
 	}
 	for _, sp := range slices.Sorted(maps.Keys(c.tags)) {
 		t := c.tags[sp]
-		if t.Tag == "" || t.Tag == thoughtTag || t.Name == "" {
+		if t.Tag == "" || t.Italic || t.Name == "" {
 			continue
 		}
 		if s.Speakers == nil {
@@ -889,7 +893,7 @@ func (c *fConv) speakers() {
 		case k == most:
 			c.tags[k] = FungusSpeaker{}
 		case ok && !d.Named:
-			c.tags[k] = FungusSpeaker{Tag: thoughtTag}
+			c.tags[k] = FungusSpeaker{Italic: true}
 		default:
 			name := k[strings.LastIndex(k, ".")+1:]
 			switch {
@@ -1802,7 +1806,7 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 				name = `"` + strings.ReplaceAll(name, `"`, "") + `"`
 			}
 			macro := "img"
-			if pic.Final != "" {
+			if pic.Offer {
 				macro = "offerimg"
 			}
 			img = "<<" + macro + " " + name + ">>"
@@ -1816,8 +1820,8 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 		}
 		if len(bs) == 0 && img != "" {
 			caption := ""
-			if pic.Final != "" {
-				caption = "Incoming Airdrop"
+			if pic.Offer {
+				caption = IncomingPicturePrompt
 			}
 			bs = []fBubble{{text: img + caption}}
 		}
@@ -1849,12 +1853,8 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 		return
 	}
 	if cm.Is(fcSay) {
-		tag := c.tagOf(cm)
-		thought := tag == thoughtTag
-		if thought {
-			tag = ""
-		}
-		w.say(tag, w.text(fStr(f, "storyText"), thought), st)
+		speaker := c.tags[c.key(cm)]
+		w.say(speaker.Tag, w.text(fStr(f, "storyText"), speaker.Italic), st)
 		return
 	}
 	w.skip = false
