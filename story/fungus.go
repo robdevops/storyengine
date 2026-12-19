@@ -1566,7 +1566,7 @@ func (c *fConv) writeBlock(fb *fBlock, said bool) {
 	st := fState{vals: map[*fungus.Var]int64{}, saved: map[string]int64{}}
 	w := &fWriter{c: c, p: p, fb: fb, said: said}
 	if said {
-		_, w.skip = c.reply(fb)
+		w.skip = 1
 	}
 	w.seq(fb.tree, &st)
 	// Non-blocking notifications are posted where their command runs.
@@ -2396,9 +2396,12 @@ func (w *fWriter) menu(cm *fungus.Cmd, st *fState) {
 		}
 	}
 	to, reply := t.name, ""
-	if r, n := c.reply(t); n > 0 {
+	if replies := c.reply(t); len(replies) > 0 {
 		to = c.saidName(t)
-		reply = "^" + r
+		reply = "^" + replies[0]
+		if len(replies) > 1 {
+			reply += replyKeySeparator + strconv.Itoa(len(replies)-1) + replyKeySeparator + JoinSentences(replies)
+		}
 	}
 	c.linked[to] = true
 	w.p.menus++
@@ -2412,10 +2415,10 @@ func (w *fWriter) menu(cm *fungus.Cmd, st *fState) {
 
 // reply collects the contiguous opening lines that can be sent as a
 // choice reply. Stop at another speaker, a timed beat or a variable.
-func (c *fConv) reply(t *fBlock) (string, int) {
+func (c *fConv) reply(t *fBlock) []string {
 	var lines []string
 	if c.o.Player == "" {
-		return "", 0
+		return nil
 	}
 	for _, node := range t.tree {
 		cm := node.cmd
@@ -2425,12 +2428,12 @@ func (c *fConv) reply(t *fBlock) (string, int) {
 		for _, b := range bubbles(fStr(cm.F, "storyText"), func(string) string { return "x" }, map[string]int{}, false) {
 			line := linkText(b.plain)
 			if line == "" || b.vars || b.beat > 0 || b.text == "" {
-				return JoinSentences(lines), len(lines)
+				return lines
 			}
 			lines = append(lines, line)
 		}
 	}
-	return JoinSentences(lines), len(lines)
+	return lines
 }
 
 // JoinSentences joins consecutive outgoing lines, preserving authored

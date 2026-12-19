@@ -23,6 +23,10 @@ type Link struct {
 	// before: a choice's reply as said once picked, its button showing
 	// Text; or a delay's busy line, "[[delay 2h^Bob is away|Next]]".
 	Reply string `json:"Reply,omitempty"`
+	// KeyboardReply includes opening lines that can be sent with Reply
+	// on one reply key. KeyboardLines counts those extra lines.
+	KeyboardReply string `json:",omitempty"`
+	KeyboardLines int    `json:",omitempty"`
 }
 
 // Said is what the reader says on picking l: its Reply, else its Text.
@@ -304,11 +308,21 @@ func (e env) chosen(l Link) Link {
 	return l
 }
 
+// replyKeySeparator separates converted choice reply metadata.
+const replyKeySeparator = "\x1f"
+
 // withReply is the link to target with text, cut at its first "^".
 func withReply(text, target string) Link {
 	l := Link{Text: strings.TrimSpace(text), Target: strings.TrimSpace(target)}
 	if t, r, ok := strings.Cut(l.Text, "^"); ok {
 		l.Text, l.Reply = strings.TrimSpace(t), strings.TrimSpace(r)
+		if first, meta, ok := strings.Cut(l.Reply, replyKeySeparator); ok {
+			if count, combined, ok := strings.Cut(meta, replyKeySeparator); ok {
+				if n, err := strconv.Atoi(count); err == nil && n > 0 && combined != "" {
+					l.Reply, l.KeyboardLines, l.KeyboardReply = first, n, combined
+				}
+			}
+		}
 	}
 	return l
 }
@@ -628,6 +642,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 			return strings.TrimSpace(strings.ReplaceAll(t, "\n", " ")) // a <br> too
 		}
 		l.Text, l.Reply = entities(show(l.Text)), entities(show(l.Reply))
+		l.KeyboardReply = entities(show(l.KeyboardReply))
 		if l.Text == "" {
 			l.Text = strings.TrimSpace(strings.ReplaceAll(l.Target, "_", " "))
 		}

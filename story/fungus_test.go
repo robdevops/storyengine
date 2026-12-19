@@ -277,7 +277,7 @@ func TestFungusChoices(t *testing.T) {
 	}
 	s := parseFungus(t, gm, gardenOptions())
 	got := playFungus(t, s, nil, "Open")
-	want := []string{"Bob?", "> I open the gate. It creaks.", "Thanks!", "Bob?"}
+	want := []string{"Bob?", "> I open the gate.", "> It creaks.", "Thanks!", "Bob?"}
 	if !slices.Equal(got.lines, want) || !slices.Equal(got.choices, []string{"Wait"}) {
 		t.Errorf("lines %q, choices %q", got.lines, got.choices)
 	}
@@ -1243,8 +1243,13 @@ func TestFungusJoinsOpeningPlayerLinesInChoice(t *testing.T) {
 		g.say(aliceSays, 0, "Yes."),
 	}
 	s := parseFungus(t, gateGame(g.flowchart(nil, start, reply)), gardenOptions())
+	r, err := s.Render(s.Passages[s.Start], Vars{}, Visits{})
+	if err != nil || len(r.Choices) != 1 || r.Choices[0].Reply != "I found it" ||
+		r.Choices[0].KeyboardReply != "I found it. Ready?" || r.Choices[0].KeyboardLines != 1 {
+		t.Fatalf("choice replies %+v, error %v", r.Choices, err)
+	}
 	got := playFungus(t, s, nil, "Answer")
-	if want := []string{"> I found it. Ready?", "Yes."}; !slices.Equal(got.lines, want) {
+	if want := []string{"> I found it", "> Ready?", "Yes."}; !slices.Equal(got.lines, want) {
 		t.Errorf("lines %q, want %q", got.lines, want)
 	}
 }

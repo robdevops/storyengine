@@ -2369,13 +2369,15 @@ func TestReloadDiscovery(t *testing.T) {
 }
 
 func TestTelegramSendsOutgoingChoiceAsPlayerMessage(t *testing.T) {
-	const message = "I'll meet you at the gate."
+	const message = "Meet me. Bring the key."
+	const first = "Meet me."
+	const second = "Bring the key."
 	r := newRig(t, nil)
-	writeStory(t, filepath.Join(r.dir, "stories"), "reply", ":: Start\nReady?\n"+
+	writeStory(t, filepath.Join(r.dir, "stories"), "reply", ":: StorySettings\nplayer speaker: me\n\n:: Start\nReady?\n"+
 		"<<choice [[Wait outside|Wait]]>>\n"+
-		"<<choice [[Send a note^"+message+"|Send]]>>\n"+
+		"<<choice [[Send a note^"+first+"\x1f1\x1f"+message+"|Send]]>>\n"+
 		":: Wait\nAlice waits outside.\n"+
-		":: Send\nSee you there.\n")
+		":: Send\n<me>"+second+"</me>\nSee you there.\n")
 	r.restart(map[string]string{"STORYENGINE_KEYBOARD": "outgoing"})
 	ctx := from(aliceDM, alice, r.clock.Now())
 	ctx.Network, ctx.Buttons, ctx.Keyboard = "telegram", true, true

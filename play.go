@@ -1181,7 +1181,7 @@ func (s *server) outgoingReplyKeys(p *play) []string {
 	}
 	keys := make([]string, 0, len(p.Choices))
 	for _, c := range p.Choices {
-		key := strings.TrimSpace(c.Said())
+		key := strings.TrimSpace(cmp.Or(c.KeyboardReply, c.Said()))
 		if !validReplyKey(key) || slices.Contains(keys, key) {
 			return nil
 		}
@@ -1587,10 +1587,11 @@ func (s *server) tick(chat string) {
 				}
 			}
 			if mine && strings.TrimSpace(text) != "" {
-				if pic == "" {
-					lines := []string{strings.TrimSpace(text)}
-					for len(p.Lines) > 0 {
-						next := p.Lines[0]
+				key := strings.TrimSpace(text)
+				extra := 0
+				if s.cfg.Keyboard && p.Keyboard && pic == "" {
+					lines := []string{key}
+					for _, next := range p.Lines {
 						_, beat := lineBeat(next)
 						body, _, attachment := lineParts(next)
 						body, own := linePlayer(body)
@@ -1598,12 +1599,13 @@ func (s *server) tick(chat string) {
 							break
 						}
 						lines = append(lines, strings.TrimSpace(body))
-						p.Lines = p.Lines[1:]
 					}
-					text = story.JoinSentences(lines)
+					if joined := story.JoinSentences(lines); validReplyKey(joined) {
+						key, extra = joined, len(lines)-1
+					}
 				}
-				key := strings.TrimSpace(text)
 				if s.cfg.Keyboard && p.Keyboard && validReplyKey(key) && !p.hasQueuedPictureDecision() {
+					p.Lines = p.Lines[extra:]
 					p.Outgoing, p.Last = key, line
 					p.Step++
 					s.offerLocked(chat, p, "", op.Images...)
@@ -2184,11 +2186,12 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 		if slices.Contains(p.Keys, text) {
 			n = slices.Index(s.outgoingReplyKeys(p), text) + 1
 		}
+		sentKey := n > 0
 		if n == 0 {
 			n = plainPick(text, p.Choices)
 		}
 		if n > 0 {
-			s.typedLocked(c, p.Step, n)
+			s.typedLocked(c, p.Step, n, sentKey)
 		} else if s.srv.CanSample() && !s.asking[c.Chat] {
 			s.asking[c.Chat] = true
 			s.asks.Add(1)
@@ -2637,8 +2640,8 @@ func (s *server) askOnce(chat string, req addon.SampleRequest, n, try int) readi
 // typedLocked picks choice n of step for a typed answer, or says why it
 // can't be. The player's own message says what they chose, so nothing
 // more is posted. s.mu is held.
-func (s *server) typedLocked(c *addon.Context, step, n int) {
-	if _, why := s.chooseLocked(c, step, n, false); why != "" {
+func (s *server) typedLocked(c *addon.Context, step, n int, sentKey ...bool) {
+	if _, why := s.chooseLocked(c, step, n, false, sentKey...); why != "" {
 		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: why})
 	}
 }
@@ -2909,7 +2912,7 @@ func (s *server) langPress(c *addon.Context, kind, rest string) addon.Result {
 // chooseLocked picks choice n (from 1) for c's chat: from a press of step,
 // or /pick (step -1). It is the choice's text, or why it can't be. s.mu
 // is held.
-func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (string, string) {
+func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool, sentKey ...bool) (string, string) {
 	ch := s.chats[c.Chat]
 	if ch == nil || ch.Play == nil {
 		return "", noStoryPickText
@@ -2972,6 +2975,9 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 		ch.Play = nil
 		s.unwatchLocked(c.Chat, p)
 		return "", "That story has a mistake in it, so it stopped."
+	}
+	if len(sentKey) > 0 && sentKey[0] && choice.KeyboardLines <= len(p.Lines) {
+		p.Lines = p.Lines[choice.KeyboardLines:]
 	}
 	keep(ch, s.stories[p.Story], p)
 	s.dueFirst(p, s.fastLocked(c.Chat, p), now, "")
