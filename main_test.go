@@ -2385,7 +2385,7 @@ func TestTelegramSendsOutgoingChoiceAsPlayerMessage(t *testing.T) {
 	r.clock.advance(time.Minute)
 	ops := r.ops()
 	if len(ops) != 1 || ops[0].Text != "Ready?" ||
-		!slices.Equal(ops[0].Keyboard, []string{"Wait outside", message}) || len(ops[0].Buttons) != 0 {
+		!slices.Equal(ops[0].Keyboard, []string{"[Wait outside]", message}) || len(ops[0].Buttons) != 0 {
 		t.Fatalf("choice keyboard %+v", ops)
 	}
 

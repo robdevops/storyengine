@@ -1165,6 +1165,17 @@ func (s *server) wantKeys(p *play) []string {
 		return nil
 	}
 	ls, _ := choiceLabels(p.Choices)
+	if s.cfg.KeyboardOutgoingOnly {
+		shorten := slices.ContainsFunc(ls, func(label string) bool {
+			return utf8.RuneCountInString(label) > maxLabel-2
+		})
+		for i, label := range ls {
+			if shorten {
+				label = choiceLetter(i)
+			}
+			ls[i] = "[" + label + "]"
+		}
+	}
 	return ls
 }
 
@@ -1184,6 +1195,9 @@ func (s *server) outgoingReplyKeys(p *play) []string {
 	keys := make([]string, 0, len(p.Choices))
 	for _, c := range p.Choices {
 		key := strings.TrimSpace(cmp.Or(c.KeyboardReply, c.Said()))
+		if c.Reply == "" && c.KeyboardReply == "" {
+			key = "[" + key + "]"
+		}
 		if !validReplyKey(key) || slices.Contains(keys, key) {
 			return nil
 		}

@@ -147,7 +147,13 @@ Done.
 	r.c.tool(replyTool, map[string]string{"text": "I am ready."}, ctx)
 	r.clock.advance(time.Minute)
 	ops = r.ops()
-	if len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{"Stay", "Go"}) || ops[0].NoKeyboard {
+	if len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{"[Stay]", "[Go]"}) || ops[0].NoKeyboard {
 		t.Fatalf("expected the next choices to replace the keyboard directly, got %+v", ops)
+	}
+
+	r.c.tool(replyTool, map[string]string{"text": "[Go]"}, ctx)
+	r.clock.advance(time.Minute)
+	if !slices.Contains(r.posts(), "Done.") {
+		t.Fatal("bracketed choice did not advance the story")
 	}
 }
