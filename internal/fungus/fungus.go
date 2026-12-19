@@ -85,6 +85,10 @@ type Scene struct {
 	Owners map[int64]int64
 	// UISprites are the serialized sprites of enabled UI Images, by game object.
 	UISprites map[int64]unity.PPtr
+	// LargeArt marks UI images large enough to illustrate a scene.
+	LargeArt map[int64]bool
+	// OpeningArt is the visible full-screen illustration, if unambiguous.
+	OpeningArt unity.PPtr
 
 	blocks     map[int64]*Block
 	vars       map[int64]*Var
@@ -611,6 +615,8 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 			}
 		}
 	}
+	tr := readTree(f)
+	var opening []int64
 	for _, o := range objs {
 		if o.mb.GameObject.FileID != 0 || !o.mb.Enabled || !o.class.is("UnityEngine.UI.Image") {
 			continue
@@ -620,11 +626,48 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 				if s.UISprites == nil {
 					s.UISprites = map[int64]unity.PPtr{}
 				}
-				s.UISprites[o.mb.GameObject.PathID] = sprite
+				id := o.mb.GameObject.PathID
+				s.UISprites[id] = sprite
+				sf, obj, err := r.b.Resolve(f, sprite)
+				if err != nil {
+					continue
+				}
+				art, err := sf.Sprite(obj)
+				if err != nil || art.Rect.W < 800 || art.Rect.H < 400 {
+					continue
+				}
+				if s.LargeArt == nil {
+					s.LargeArt = map[int64]bool{}
+				}
+				s.LargeArt[id] = true
+				if art.Rect.W >= 1600 && art.Rect.H >= 900 {
+					visible := func(g int64) bool {
+						goj, ok := gameObject(unity.PPtr{PathID: g})
+						return ok && goj.Active
+					}
+					if visible(id) && !slices.ContainsFunc(tr.parents(id), func(g int64) bool { return !visible(g) }) {
+						opening = append(opening, id)
+					}
+				}
 			}
 		}
 	}
-	tr := readTree(f)
+	// A visible full-screen image within another covers its parent.
+	covered := map[int64]bool{}
+	for _, id := range opening {
+		for _, parent := range tr.parents(id) {
+			covered[parent] = true
+		}
+	}
+	for _, id := range opening {
+		if !covered[id] && s.OpeningArt != s.UISprites[id] {
+			if !s.OpeningArt.Null() {
+				s.OpeningArt = unity.PPtr{}
+				break
+			}
+			s.OpeningArt = s.UISprites[id]
+		}
+	}
 	r.hotspots(s, tr, objs, byID, gameObject)
 	if len(s.Clicks) > 0 {
 		r.readClickText(s, tr, objs)

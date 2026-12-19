@@ -1281,6 +1281,9 @@ func (c *fConv) writeScene(s *fungus.Scene) {
 	k := s.Index
 	p := c.newPass(fmt.Sprintf("s%d", k), k)
 	p.line(fmt.Sprintf("<<set %s to %s + 1>>", tmpDepth, tmpDepth))
+	if c.o.PictureName != nil && !s.OpeningArt.Null() {
+		p.line(viewImage(c.o.PictureName(s, s.OpeningArt)))
+	}
 	var sets []string
 	for _, fc := range s.Flowcharts {
 		for _, v := range fc.Vars {
@@ -1698,6 +1701,7 @@ func (w *fWriter) seq(nodes []fNode, st *fState) (may, all bool) {
 	}()
 	for i, n := range nodes {
 		if n.cmd != nil {
+			w.showView(w.viewArt(nodes, i), st)
 			m, a, closer := w.cmd(n.cmd, nodes[i+1:], st)
 			if closer != "" {
 				closers = append(closers, closer)
@@ -1914,6 +1918,89 @@ func (w *fWriter) revealedSprite(following []fNode) unity.PPtr {
 	return scene.UISprites[active[0].g.PathID]
 }
 
+// transitionSprite is the one image on the view a transition activates.
+func (w *fWriter) transitionSprite(cm *fungus.Cmd) unity.PPtr {
+	scene := w.fb.scene
+	var target unity.PPtr
+	for _, a := range w.c.actives(scene, cm) {
+		if a.on {
+			if !target.Null() {
+				return unity.PPtr{}
+			}
+			target = a.g
+		}
+	}
+	if !scene.LargeArt[target.PathID] {
+		return unity.PPtr{}
+	}
+	return scene.UISprites[target.PathID]
+}
+
+// viewArt follows authored reveals, scene transitions and large panels
+// toggled on directly. A thought can carry the image for an adjacent fade.
+func (w *fWriter) viewArt(nodes []fNode, i int) unity.PPtr {
+	cm := nodes[i].cmd
+	scene := w.fb.scene
+	if w.c.o.ViewTransitions[cm.Class] {
+		return w.transitionSprite(cm)
+	}
+	if cm.Class == "Fungus.FadeUI" {
+		if i >= 2 {
+			before := nodes[i-2].cmd
+			if before != nil && before.Is(fcSay) && w.c.tags[w.c.key(before)].Italic &&
+				!w.revealedSprite(nodes[i-1:i+1]).Null() {
+				return unity.PPtr{}
+			}
+		}
+		return fadeArt(scene, cm)
+	}
+	if cm.Class == fcSetActive {
+		active := w.c.actives(scene, cm)
+		if len(active) == 1 && active[0].on && scene.LargeArt[active[0].g.PathID] {
+			sprite := scene.UISprites[active[0].g.PathID]
+			for _, n := range nodes[i+1:] {
+				if n.cmd == nil || n.cmd.Is(fcSay) || n.cmd.Class == fcMenu ||
+					n.cmd.Class == fcCall || n.cmd.Class == fcInvoke {
+					break
+				}
+				if fadeArt(scene, n.cmd) == sprite {
+					return unity.PPtr{}
+				}
+			}
+			return sprite
+		}
+	}
+	return unity.PPtr{}
+}
+
+func fadeArt(scene *fungus.Scene, cm *fungus.Cmd) unity.PPtr {
+	if cm.Class != "Fungus.FadeUI" || fField(cm.F, "targetAlpha", "floatVal").Float <= 0 ||
+		!fRef(cm.F, "targetAlpha", "floatRef").Null() {
+		return unity.PPtr{}
+	}
+	targets, _ := cm.F.Field("targetObjects")
+	if len(targets.Items) != 1 {
+		return unity.PPtr{}
+	}
+	target := targets.Items[0].PPtr
+	if target.FileID != 0 || !scene.LargeArt[target.PathID] {
+		return unity.PPtr{}
+	}
+	return scene.UISprites[target.PathID]
+}
+
+func (w *fWriter) showView(sprite unity.PPtr, st *fState) {
+	if sprite.Null() || w.c.o.PictureName == nil {
+		return
+	}
+	w.owed(st)
+	w.p.line(viewImage(w.c.o.PictureName(w.fb.scene, sprite)))
+}
+
+func viewImage(name string) string {
+	return "<<img " + strconv.Quote(name) + ">>"
+}
+
 // cmd writes a command. It reports whether it may end the block's path,
 // and whether it does, and a line that must close the rest of the path.
 func (w *fWriter) cmd(cm *fungus.Cmd, following []fNode, st *fState) (may, all bool, closer string) {
@@ -1986,7 +2073,7 @@ func (w *fWriter) cmd(cm *fungus.Cmd, following []fNode, st *fState) (may, all b
 		if speaker.Italic && len(bs) > 0 {
 			if sprite := w.revealedSprite(following); !sprite.Null() {
 				name := c.o.PictureName(w.fb.scene, sprite)
-				bs[len(bs)-1].text = "<<img " + strconv.Quote(name) + ">>" + bs[len(bs)-1].text
+				bs[len(bs)-1].text = viewImage(name) + bs[len(bs)-1].text
 			}
 		}
 		w.say(speaker.Tag, bs, st)

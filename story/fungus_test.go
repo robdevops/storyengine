@@ -3,6 +3,7 @@ package story
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -1272,5 +1273,33 @@ func TestFungusShowsImageRevealedAfterThought(t *testing.T) {
 	r, err := s.Render(s.Passages[s.Start], Vars{}, Visits{})
 	if err != nil || r.Pictures[0] != "garden.png" || !r.Thoughts[0] {
 		t.Fatalf("thought and image must share a line: %+v, %v", r, err)
+	}
+}
+
+func TestFungusShowsOpeningArtAndLargePanelFade(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	start.Commands = []*fungus.Cmd{
+		g.setActive(500, true),
+		g.cmd("Fungus.PlaySFX", 0),
+		g.cmd("Fungus.FadeUI", 0, ent("targetObjects", layout.Value{Items: []layout.Value{vRef(500)}}),
+			ent("targetAlpha", vObj(ent("floatVal", vNum(1))))),
+		g.setActive(600, true),
+		g.say(aliceSays, 0, "Come in."),
+	}
+	game := gateGame(g.flowchart(nil, start))
+	scene := game.Scenes[1]
+	scene.OpeningArt = unity.PPtr{PathID: 700}
+	scene.UISprites = map[int64]unity.PPtr{500: {PathID: 800}, 600: {PathID: 900}}
+	scene.LargeArt = map[int64]bool{500: true}
+	opts := gardenOptions()
+	opts.PictureName = func(_ *fungus.Scene, sprite unity.PPtr) string {
+		return strconv.FormatInt(sprite.PathID, 10) + ".png"
+	}
+	s := parseFungus(t, game, opts)
+	s.Picture = &Picture{Open: func(string) ([]byte, error) { return nil, nil }}
+	r, err := s.Render(s.Passages[s.Start], Vars{}, Visits{})
+	if err != nil || len(r.Pictures) != 2 || r.Pictures[0] != "700.png" || r.Pictures[1] != "800.png" {
+		t.Fatalf("expected only the opening view and the revealed panel: %+v, %v", r, err)
 	}
 }

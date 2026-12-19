@@ -1417,6 +1417,10 @@ by its shape, never by its name:
   and DXT5, and 8-, 16-, 24- and 32-bit pixels are read, in the
   texture or streamed from a `.resS` file. A picture that can't be
   read is logged, and its line posted without it.
+- **Scene illustrations:** the Unity reader uses the original sprites
+  for an unambiguous opening view and large UI images revealed through
+  activation, a fade-in or a switch to another view. A fade immediately
+  following a thought can use the thought as its caption.
 - **View navigation:** a hotspot that hands off to another block which
   fades between canvases and deactivates the hotspot's view can advance
   automatically when it is the only available action. With other
