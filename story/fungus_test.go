@@ -611,6 +611,10 @@ func TestFungusSpeakersFound(t *testing.T) {
 	if s.Player != "me" {
 		t.Errorf("player %q", s.Player)
 	}
+	r, err := s.Render(s.Passages["s1 Start"], Vars{}, Visits{})
+	if err != nil || len(r.Thoughts) != 1 || !r.Thoughts[2] {
+		t.Errorf("thought markers %v, error %v", r.Thoughts, err)
+	}
 }
 
 // TestFungusOneSpeaker: with no speakers given, a story whose lines are

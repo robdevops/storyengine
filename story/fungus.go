@@ -2538,6 +2538,11 @@ func (w *fWriter) text(t string, forceItalic bool) []fBubble {
 		}
 		return ""
 	}, w.c.notes, forceItalic)
+	if forceItalic {
+		for i := range bs {
+			bs[i].text = "<<thought>>" + bs[i].text
+		}
+	}
 	if len(bs) == 0 && strings.TrimSpace(t) == "" {
 		w.c.notes["empty lines"]++
 	}

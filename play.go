@@ -175,6 +175,9 @@ const voiceMark = "\x12"
 // (story.Result's Player), the reader's own, after any other mark.
 const playerMark = "\x13"
 
+// thoughtMark identifies an inner dialogue line.
+const thoughtMark = "\x15"
+
 // beatMark starts a line with a beat (story.Result's Beats), the least
 // time it comes after the line before it, in milliseconds, between two
 // beatMarks, before any other mark.
@@ -183,7 +186,7 @@ const beatMark = "\x11"
 // playLines is r's lines as a play keeps them, each with its pace and
 // picture (lineParts).
 func playLines(r story.Result) []string {
-	if r.Pace == nil && r.Pictures == nil && r.PictureOffers == nil && r.PictureRequests == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil {
+	if r.Pace == nil && r.Pictures == nil && r.PictureOffers == nil && r.PictureRequests == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil && r.Thoughts == nil {
 		return r.Lines
 	}
 	out := slices.Clone(r.Lines)
@@ -206,6 +209,9 @@ func playLines(r story.Result) []string {
 		}
 		if tick[i] { // outside the pace, as lineParts reads them
 			out[i] = tickMark + out[i]
+		}
+		if r.Thoughts[i] {
+			out[i] = thoughtMark + out[i]
 		}
 		if i < len(r.Beats) && r.Beats[i] > 0 {
 			out[i] = beatMark + strconv.FormatInt(r.Beats[i].Milliseconds(), 10) + beatMark + out[i]
@@ -251,6 +257,7 @@ func lineParts(line string) (text string, pace float64, picture string) {
 	line = strings.TrimPrefix(strings.TrimPrefix(line, pictureOfferMark), pictureDecisionMark)
 	_, line = splitPictureRequest(line)
 	line, _ = lineBeat(line)
+	line = strings.TrimPrefix(line, thoughtMark)
 	line = strings.TrimPrefix(line, tickMark)
 	if rest, ok := strings.CutPrefix(line, paceMark); ok {
 		if p, after, ok := strings.Cut(rest, paceMark); ok {
@@ -1380,8 +1387,12 @@ func (s *server) armLocked(chat string, p *play) {
 	// Picture requests and decisions are controls, not lines someone types.
 	// In particular, opening a decision on an existing message sends no post
 	// to clear a typing notification.
-	typingLine := len(p.Lines) > 0 && !strings.HasPrefix(p.Lines[0], pictureOfferMark) &&
-		!strings.HasPrefix(p.Lines[0], pictureRequestMark)
+	typingLine := false
+	if len(p.Lines) > 0 {
+		line, _ := lineBeat(p.Lines[0])
+		typingLine = !strings.HasPrefix(line, pictureOfferMark) && !strings.HasPrefix(line, pictureRequestMark) &&
+			!strings.HasPrefix(line, thoughtMark)
+	}
 	if !p.Open && (typingLine || p.Waiting && p.Next != "") && now.Before(due) && due.Before(p.Active.Add(postWindow)) && !s.onCallLocked(p) {
 		switch {
 		case now.Before(p.Typing): // the line before is still being read

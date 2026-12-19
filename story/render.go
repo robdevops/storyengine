@@ -73,6 +73,8 @@ type Result struct {
 	// Player), by their place in Lines: the reader's own, shown without
 	// a speaker's name.
 	Player map[int]bool `json:",omitempty"`
+	// Thoughts marks inner dialogue, by its place in Lines.
+	Thoughts map[int]bool `json:",omitempty"`
 	// Ticks are the lines of a <<countdown>>, by their place in Lines:
 	// each comes a second after the line before it.
 	Ticks []int `json:",omitempty"`
@@ -571,7 +573,7 @@ func (s *Story) renderResult(p *Passage, v Vars, seen Visits, temp Vars, prev st
 	r, err := s.render(p, v, seen, temp, prev, sim, interactive, continuation)
 	if err == nil && r.Decision == nil {
 		if _, ok := s.Ending(p.Name); ok { // listed in StoryEndings: its links are not followed
-			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, PictureOffers: r.PictureOffers, PictureRequests: r.PictureRequests, Voices: r.Voices, Player: r.Player, Ticks: r.Ticks}
+			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, PictureOffers: r.PictureOffers, PictureRequests: r.PictureRequests, Voices: r.Voices, Player: r.Player, Thoughts: r.Thoughts, Ticks: r.Ticks}
 		}
 	}
 	return r, err
@@ -602,7 +604,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	var beats []time.Duration  // each line's least wait, a <<beat>>'s
 	var beat time.Duration     // a <<beat>>'s, for the next line
 	var pictured []int         // the lines that show a picture
-	offeredContent := false
+	offeredContent, thought := false, false
 	request := ""
 	img := ""       // the package's picture an <<img>> shows on the line being rendered
 	var ticks []int // the lines of a countdown
@@ -645,8 +647,8 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 			t, who = bare, said
 		}
 		said = ""
-		pic, offered, key := img, offeredContent, request
-		img, offeredContent, request = "", false, ""
+		pic, offered, key, inner := img, offeredContent, request, thought
+		img, offeredContent, request, thought = "", false, "", false
 		if asking {
 			input.After, asking = entities(strings.TrimSpace(bare)), false
 			return
@@ -685,6 +687,12 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 					marked = len(links)
 				}
 			} else {
+				if inner {
+					if r.Thoughts == nil {
+						r.Thoughts = map[int]bool{}
+					}
+					r.Thoughts[len(r.Lines)] = true
+				}
 				switch {
 				case s.Player != "" && who == s.Player && voice == "": // the reader's own line, in no one's name
 					if r.Player == nil {
@@ -918,6 +926,10 @@ pieces:
 				}
 				break pieces
 
+			case "thought":
+				if active() && silent == 0 {
+					thought = true
+				}
 			case "offertext":
 				if active() && silent == 0 {
 					offeredContent = true
@@ -1098,6 +1110,7 @@ func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, at 
 			r.PictureOffers = shifted(r.PictureOffers, k)
 			r.PictureRequests = shifted(r.PictureRequests, k)
 			r.Player = shifted(r.Player, k)
+			r.Thoughts = shifted(r.Thoughts, k)
 			r.Voices = shifted(r.Voices, k)
 			for i, n := range r.Ticks {
 				if n > k {

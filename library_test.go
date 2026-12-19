@@ -369,7 +369,7 @@ func TestPlayLines(t *testing.T) {
 
 func TestIncomingPictureOffer(t *testing.T) {
 	r := newRig(t, nil)
-	writeStory(t, filepath.Join(r.dir, "stories"), "pic", ":: Start\n<<picturerequest parcel>>\n<i>Could this be for me?</i>\n<<picturerequest parcel>><<offerimg a.png>>First caption.\n<<offerimg b.png>>Second caption.\n<<picturedecision _received>>\n<<if _received is 1>>\nThanks for the picture.\n<<set $opened to 1>>\n<<choice [[Reply|End]]>>\n<<endif>>\nNext question.\n<<choice [[Go|End]]>>\n:: End\nDone.\n")
+	writeStory(t, filepath.Join(r.dir, "stories"), "pic", ":: Start\n<<picturerequest parcel>>\n<<beat 2s>>\n<<thought>><i>Could this be for me?</i>\n<<picturerequest parcel>><<offerimg a.png>>First caption.\n<<offerimg b.png>>Second caption.\n<<picturedecision _received>>\n<<if _received is 1>>\nThanks for the picture.\n<<set $opened to 1>>\n<<choice [[Reply|End]]>>\n<<endif>>\nNext question.\n<<choice [[Go|End]]>>\n:: End\nDone.\n")
 	r.restart(nil)
 	r.s.mu.Lock()
 	r.s.stories["pic"].Picture = &story.Picture{Open: func(name string) ([]byte, error) {
@@ -379,13 +379,9 @@ func TestIncomingPictureOffer(t *testing.T) {
 
 	r.story("pic", aliceDM, alice, true)
 	r.clock.advance(time.Minute)
-	thoughtPosted := false
 	for _, op := range r.c.outbox(r.at).Ops {
-		if op.Op == "typing" && thoughtPosted {
-			t.Fatal("typing started again after the last line before the picture decision")
-		}
-		if op.Op == "post" && op.Text == "_Could this be for me?_" {
-			thoughtPosted = true
+		if op.Op == "typing" {
+			t.Fatal("typing shown for a thought or an incoming picture decision")
 		}
 	}
 
@@ -482,5 +478,18 @@ func TestIncomingNoteOffer(t *testing.T) {
 	r.press(decline, aliceDM, alice)
 	accept := receive(secondPrompt, 0, []string{secondPrompt})
 	r.press(accept, aliceDM, alice)
+	r.clock.advance(time.Minute)
+	typing := false
+	for _, op := range r.c.outbox(r.at).Ops {
+		if op.Op == "typing" {
+			typing = true
+		}
+		if op.Op == "post" && op.Text == "Hello from Bob." {
+			break
+		}
+	}
+	if !typing {
+		t.Fatal("accepted note lost its typing indicator")
+	}
 	receive("", 0, []string{"Hello from Bob.", "That was unexpected.", "Next question."})
 }
