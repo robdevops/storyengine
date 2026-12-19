@@ -63,6 +63,29 @@ type variant struct {
 	unity      string            // its Unity build's data folder, or ZIP!DIR for one in a zip (unity.go); "" for others
 }
 
+// variantEngine identifies the reader that produces a variant's story.
+type variantEngine string
+
+const (
+	unityEngine     variantEngine = "unity"
+	tweeEngine      variantEngine = "twee"
+	graphEngine     variantEngine = "graph"
+	waypointsEngine variantEngine = "waypoints"
+)
+
+func (v variant) readerEngine() variantEngine {
+	switch {
+	case v.unity != "":
+		return unityEngine
+	case v.twee != "":
+		return tweeEngine
+	case v.nge != "":
+		return graphEngine
+	default:
+		return waypointsEngine
+	}
+}
+
 // file is the variant's story file: its waypoints or Twee file.
 func (v variant) file() string { return cmp.Or(v.twee, v.waypoints, v.nge, v.unity) }
 
@@ -287,13 +310,12 @@ func passageIn(pkg map[string][]byte, path string) bool {
 // its add-on if it has them. A strings file that can't be read is
 // reported by the story's check, and left out.
 func readVariant(v variant) (*story.Story, error) {
-	if v.unity != "" {
+	switch v.readerEngine() {
+	case unityEngine:
 		return readUnity(v)
-	}
-	if v.twee != "" {
+	case tweeEngine:
 		return readTwee(v)
-	}
-	if v.nge != "" {
+	case graphEngine:
 		return readGraph(v)
 	}
 	if v.categories == "" {

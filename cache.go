@@ -11,9 +11,29 @@ import (
 	"github.com/robdevops/storyengine/story"
 )
 
-// Bump cacheVersion when the snapshot format, conversion, parsing or
-// validation changes in a way that affects cached results.
+// Shared changes to snapshots, parsing or validation bump cacheVersion.
+// Changes confined to one reader or the Android package layer bump only
+// its revision. Zero revisions preserve keys written before this split.
 const cacheVersion = 7
+
+type cacheRevisions struct {
+	unity, twee, graph, waypoints, android int
+}
+
+var readerCacheRevisions = cacheRevisions{}
+
+func (r cacheRevisions) reader(engine variantEngine) int {
+	switch engine {
+	case unityEngine:
+		return r.unity
+	case tweeEngine:
+		return r.twee
+	case graphEngine:
+		return r.graph
+	default:
+		return r.waypoints
+	}
+}
 
 func fileDigest(path string) string {
 	f, err := os.Open(path)
@@ -35,7 +55,7 @@ func fileDigest(path string) string {
 // Scan first so normal package selection, downloaded fixes and language
 // discovery still run. All languages share one key because they can inherit
 // data from another language in the same archive.
-func packageKey(vs []variant) string {
+func packageKey(vs []variant, revisions cacheRevisions) string {
 	if len(vs) == 0 || vs[0].archive == "" {
 		return ""
 	}
@@ -50,6 +70,13 @@ func packageKey(vs []variant) string {
 		return ""
 	}
 	for _, v := range vs {
+		engine := v.readerEngine()
+		if revision := revisions.reader(engine); revision != 0 {
+			fmt.Fprintf(h, "reader %s %d\n", engine, revision)
+		}
+		if v.app != nil && revisions.android != 0 {
+			fmt.Fprintf(h, "android %d\n", revisions.android)
+		}
 		fmt.Fprintf(h, "%q %q %q\n", v.id, v.title, v.file())
 		if v.addOn != "" && !add(v.addOn) || v.fix != nil && !add(v.fix.path) {
 			return ""
@@ -161,7 +188,7 @@ func saveReads(path, key string, reads []read) error {
 }
 
 func (s *server) packageReads(vs []variant) ([]read, bool) {
-	key := packageKey(vs)
+	key := packageKey(vs, readerCacheRevisions)
 	if key == "" {
 		return readVariants(vs), false
 	}

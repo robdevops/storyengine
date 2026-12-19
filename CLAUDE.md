@@ -59,8 +59,12 @@ or re-encoded.
 
 ## Invalidate the story cache when cached results change
 
-Bump `cacheVersion` in `cache.go` in the same commit as any change to
-the snapshot format or any parser, converter, or validation change that
-could affect cached results. This forces a rebuild on the next load,
-even for unchanged archives. Changing a ZIP alone automatically
-invalidates that archive's cache entry.
+In the same commit as a reader-specific change that affects cached
+results, bump only that reader's revision in `readerCacheRevisions`
+in `cache.go`. Bump the Android revision for changes confined to the
+shared Android package layer. Bump `cacheVersion` for snapshot changes
+or parsing and validation changes shared by all readers. If a change
+affects multiple readers, bump each affected revision.
+
+An archive's cache depends on every reader it uses. Changing an archive
+or its add-ons or fixes also invalidates that archive's cache.

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -115,5 +116,47 @@ func TestCacheTranslation(t *testing.T) {
 	}
 	if strings.Count(r.logs.String(), "(cached)") != 2 {
 		t.Fatal(r.logs.String())
+	}
+}
+
+func TestPackageCacheReaderRevisions(t *testing.T) {
+	archive := filepath.Join(t.TempDir(), "sample.zip")
+	if err := os.WriteFile(archive, []byte("synthetic archive"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	unity := variant{archive: archive, id: "alice", title: "Alice", unity: "build"}
+	twee := variant{archive: archive, id: "bob", title: "Bob", twee: "story.twee", app: &pkgApp{}}
+	graph := variant{archive: archive, id: "graph", nge: "story.nge", app: &pkgApp{}}
+	waypoints := variant{archive: archive, id: "waypoints", waypoints: "waypoints.json", app: &pkgApp{}}
+	for _, tc := range []struct {
+		name           string
+		variants       []variant
+		unity, android bool
+	}{
+		{"Unity", []variant{unity}, true, false},
+		{"Twee", []variant{twee}, false, true},
+		{"graph", []variant{graph}, false, true},
+		{"waypoints", []variant{waypoints}, false, true},
+		{"mixed", []variant{twee, unity}, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			legacy := fmt.Sprintf("story-cache-v%d\n%q %s\n", cacheVersion, archive, fileDigest(archive))
+			for _, v := range tc.variants {
+				legacy += fmt.Sprintf("%q %q %q\n", v.id, v.title, v.file())
+			}
+			base := packageKey(tc.variants, cacheRevisions{})
+			if base != sha256Hex([]byte(legacy)) {
+				t.Fatal("zero revisions changed the existing cache key")
+			}
+			if changed := packageKey(tc.variants, cacheRevisions{unity: 1}) != base; changed != tc.unity {
+				t.Fatalf("Unity change invalidates this cache = %t, want %t", changed, tc.unity)
+			}
+			if changed := packageKey(tc.variants, cacheRevisions{android: 1}) != base; changed != tc.android {
+				t.Fatalf("Android change invalidates this cache = %t, want %t", changed, tc.android)
+			}
+			if changed := packageKey(tc.variants, cacheRevisions{graph: 1}) != base; changed != (tc.name == "graph") {
+				t.Fatalf("graph change invalidates this cache = %t", changed)
+			}
+		})
 	}
 }
