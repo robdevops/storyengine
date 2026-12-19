@@ -1225,7 +1225,7 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 		p.Open = true
 		p.Due, p.Typing = time.Time{}, time.Time{}
 		p.AskedAt, p.Reminded = s.clock.Now(), 0
-		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: cmp.Or(ask, statusLine("Send your reply")), Images: images})
+		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: cmp.Or(ask, statusLine("Choose your reply")), Images: images})
 		return
 	}
 	if p.PictureOffer != nil && p.PictureOffer.Notice != "" {

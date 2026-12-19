@@ -100,7 +100,7 @@ player speaker: me
 
 func TestTelegramWaitsForStandaloneOutgoingLine(t *testing.T) {
 	r := newRig(t, nil)
-	writeStory(t, filepath.Join(r.dir, "stories"), "send", ":: StorySettings\nplayer speaker: me\n\n:: Start\n<i>Tell me what happened.</i>\n<me>I found the missing key beside the old wooden gate</me>\n<me>Ready?</me>\nWell done.\n")
+	writeStory(t, filepath.Join(r.dir, "stories"), "send", ":: StorySettings\nplayer speaker: me\n\n:: Start\n<i>Tell me what happened.</i>\n<me>I found the missing key beside the old wooden gate</me>\n<me>Ready?</me>\nWell done.\n<<beat 3s>>\n<me>Should we check the rest of the garden before heading back to the house?</me>\n")
 	r.restart(nil)
 	ctx := from(aliceDM, alice, r.clock.Now())
 	ctx.Network, ctx.Keyboard, ctx.Buttons, ctx.KeyboardMax = "telegram", true, true, 128
@@ -118,6 +118,12 @@ func TestTelegramWaitsForStandaloneOutgoingLine(t *testing.T) {
 	ops = r.ops()
 	if len(ops) < 1 || ops[0].Text != "Well done." || !ops[0].NoKeyboard {
 		t.Fatalf("expected the story to continue and clear the reply key, got %+v", ops)
+	}
+	if !slices.ContainsFunc(ops, func(op outboxOp) bool {
+		return op.Text == "_[Choose your reply]_" &&
+			slices.Equal(op.Keyboard, []string{"Should we check the rest of the garden before heading back to the house?"})
+	}) {
+		t.Fatalf("expected the full outgoing line on the keyboard, got %+v", ops)
 	}
 }
 
