@@ -1587,6 +1587,21 @@ func (s *server) tick(chat string) {
 				}
 			}
 			if mine && strings.TrimSpace(text) != "" {
+				if pic == "" {
+					lines := []string{strings.TrimSpace(text)}
+					for len(p.Lines) > 0 {
+						next := p.Lines[0]
+						_, beat := lineBeat(next)
+						body, _, attachment := lineParts(next)
+						body, own := linePlayer(body)
+						if !own || attachment != "" || beat > 0 || strings.TrimSpace(body) == "" {
+							break
+						}
+						lines = append(lines, strings.TrimSpace(body))
+						p.Lines = p.Lines[1:]
+					}
+					text = story.JoinSentences(lines)
+				}
 				key := strings.TrimSpace(text)
 				if s.cfg.Keyboard && p.Keyboard && validReplyKey(key) && !p.hasQueuedPictureDecision() {
 					p.Outgoing, p.Last = key, line

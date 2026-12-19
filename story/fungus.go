@@ -1564,7 +1564,10 @@ func (c *fConv) writeBlock(fb *fBlock, said bool) {
 	}
 	p.line(fmt.Sprintf("<<set %s to 0; %s to 0>>", c.stopVar(fb, said), c.chainVar(fb, said)))
 	st := fState{vals: map[*fungus.Var]int64{}, saved: map[string]int64{}}
-	w := &fWriter{c: c, p: p, fb: fb, skip: said, said: said}
+	w := &fWriter{c: c, p: p, fb: fb, said: said}
+	if said {
+		_, w.skip = c.reply(fb)
+	}
 	w.seq(fb.tree, &st)
 	// Non-blocking notifications are posted where their command runs.
 	// Wait on the same notification before starting its follow-up.
@@ -1667,7 +1670,7 @@ type fWriter struct {
 	c          *fConv
 	p          *fPass
 	fb         *fBlock
-	skip       bool // the first line is left out: it is the choice's reply
+	skip       int  // leading lines already included in the choice reply
 	said       bool // the passage is the block without its first line
 	dispatches []fDispatch
 	offers     []fPictureOffer
@@ -1848,8 +1851,8 @@ func (w *fWriter) say(tag string, bubbles []fBubble, st *fState) {
 		if b.text == "" {
 			continue
 		}
-		if w.skip {
-			w.skip = false
+		if w.skip > 0 {
+			w.skip--
 			continue
 		}
 		w.owed(st)
@@ -1897,7 +1900,7 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 	p := w.p
 	f := cm.F
 	if pic, ok := c.o.Pictures[cm.Class]; ok {
-		w.skip = false
+		w.skip = 0
 		text := w.text(fStr(f, pic.Text), false)
 		img := ""
 		if r := fRef(f, pic.Sprite); !r.Null() {
@@ -1961,7 +1964,7 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 		w.say(speaker.Tag, w.text(fStr(f, "storyText"), speaker.Italic), st)
 		return
 	}
-	w.skip = false
+	w.skip = 0
 	if field, ok := c.o.SceneLoads[cm.Class]; ok {
 		return w.load(fStr(f, field), st)
 	}
@@ -2393,7 +2396,7 @@ func (w *fWriter) menu(cm *fungus.Cmd, st *fState) {
 		}
 	}
 	to, reply := t.name, ""
-	if r, ok := c.reply(t); ok {
+	if r, n := c.reply(t); n > 0 {
 		to = c.saidName(t)
 		reply = "^" + r
 	}
@@ -2407,22 +2410,45 @@ func (w *fWriter) menu(cm *fungus.Cmd, st *fState) {
 	w.p.line(l)
 }
 
-// reply is the reply of a choice of block t: its first line, if it is
-// the reader's and plain text.
-func (c *fConv) reply(t *fBlock) (string, bool) {
-	if c.o.Player == "" || len(t.tree) == 0 || t.tree[0].cmd == nil {
-		return "", false
+// reply collects the contiguous opening lines that can be sent as a
+// choice reply. Stop at another speaker, a timed beat or a variable.
+func (c *fConv) reply(t *fBlock) (string, int) {
+	var lines []string
+	if c.o.Player == "" {
+		return "", 0
 	}
-	cm := t.tree[0].cmd
-	if _, pic := c.o.Pictures[cm.Class]; pic || !cm.Is(fcSay) || !strings.EqualFold(c.tagOf(cm), c.o.Player) {
-		return "", false
+	for _, node := range t.tree {
+		cm := node.cmd
+		if cm == nil || !cm.Is(fcSay) || !strings.EqualFold(c.tagOf(cm), c.o.Player) {
+			break
+		}
+		for _, b := range bubbles(fStr(cm.F, "storyText"), func(string) string { return "x" }, map[string]int{}, false) {
+			line := linkText(b.plain)
+			if line == "" || b.vars || b.beat > 0 || b.text == "" {
+				return JoinSentences(lines), len(lines)
+			}
+			lines = append(lines, line)
+		}
 	}
-	first, ok := firstPlain(fStr(cm.F, "storyText"))
-	if !ok {
-		return "", false
+	return JoinSentences(lines), len(lines)
+}
+
+// JoinSentences joins consecutive outgoing lines, preserving authored
+// sentence endings and adding a period between lines when needed.
+func JoinSentences(lines []string) string {
+	var text strings.Builder
+	for i, line := range lines {
+		if i > 0 {
+			prev := strings.TrimRight(lines[i-1], "\"'”’)]")
+			if !strings.HasSuffix(prev, ".") && !strings.HasSuffix(prev, "?") &&
+				!strings.HasSuffix(prev, "!") && !strings.HasSuffix(prev, "…") {
+				text.WriteByte('.')
+			}
+			text.WriteByte(' ')
+		}
+		text.WriteString(line)
 	}
-	r := linkText(first)
-	return r, r != ""
+	return text.String()
 }
 
 // fBubble is a line of a Say: its text as Twee, as plain text, whether
@@ -2606,16 +2632,6 @@ func plainOf(t string) string {
 		out = append(out, b.plain)
 	}
 	return strings.Join(out, " ")
-}
-
-// firstPlain is a Say's first line as plain text, if it shows no
-// variable.
-func firstPlain(t string) (string, bool) {
-	bs := bubbles(t, func(string) string { return "x" }, map[string]int{}, false)
-	if len(bs) == 0 || bs[0].vars || bs[0].beat > 0 || bs[0].text == "" {
-		return "", false
-	}
-	return bs[0].plain, true
 }
 
 // maxShown is how much text a passage may show, with the passages it

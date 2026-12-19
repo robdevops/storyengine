@@ -106,20 +106,20 @@ player speaker: me
 
 func TestTelegramWaitsForStandaloneOutgoingLine(t *testing.T) {
 	r := newRig(t, nil)
-	writeStory(t, filepath.Join(r.dir, "stories"), "send", ":: StorySettings\nplayer speaker: me\n\n:: Start\n<me>I found the key.</me>\nWell done.\n")
+	writeStory(t, filepath.Join(r.dir, "stories"), "send", ":: StorySettings\nplayer speaker: me\n\n:: Start\n<me>I found it</me>\n<me>Ready?</me>\nWell done.\n")
 	r.restart(nil)
 	ctx := from(aliceDM, alice, r.clock.Now())
 	ctx.Network, ctx.Keyboard, ctx.Buttons = "telegram", true, true
 	r.c.tool(storyTool, map[string]string{"args": "send"}, ctx)
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{"I found the key."}) {
+	if len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{"I found it. Ready?"}) {
 		t.Fatalf("expected a single reply key, got %+v", ops)
 	}
 	r.restart(nil)
 	ctx = from(aliceDM, alice, r.clock.Now())
 	ctx.Network, ctx.Keyboard, ctx.Buttons = "telegram", true, true
-	r.c.tool(replyTool, map[string]string{"text": "I found the key."}, ctx)
+	r.c.tool(replyTool, map[string]string{"text": "I found it. Ready?"}, ctx)
 	r.clock.advance(time.Minute)
 	ops = r.ops()
 	if len(ops) < 1 || ops[0].Text != "Well done." || !ops[0].NoKeyboard {

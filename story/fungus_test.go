@@ -277,7 +277,7 @@ func TestFungusChoices(t *testing.T) {
 	}
 	s := parseFungus(t, gm, gardenOptions())
 	got := playFungus(t, s, nil, "Open")
-	want := []string{"Bob?", "> I open the gate.", "> It creaks.", "Thanks!", "Bob?"}
+	want := []string{"Bob?", "> I open the gate. It creaks.", "Thanks!", "Bob?"}
 	if !slices.Equal(got.lines, want) || !slices.Equal(got.choices, []string{"Wait"}) {
 		t.Errorf("lines %q, choices %q", got.lines, got.choices)
 	}
@@ -1229,5 +1229,22 @@ func TestFungusFollowsOnlyAvailableViewTransition(t *testing.T) {
 				t.Errorf("transition lines %q", got.lines)
 			}
 		})
+	}
+}
+
+func TestFungusJoinsOpeningPlayerLinesInChoice(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	reply := g.block("Reply", none)
+	start.Commands = []*fungus.Cmd{g.menu("Answer", reply, false)}
+	reply.Commands = []*fungus.Cmd{
+		g.say("Fungus.Say", 0, "I found it"),
+		g.say("Fungus.Say", 0, "Ready?"),
+		g.say(aliceSays, 0, "Yes."),
+	}
+	s := parseFungus(t, gateGame(g.flowchart(nil, start, reply)), gardenOptions())
+	got := playFungus(t, s, nil, "Answer")
+	if want := []string{"> I found it. Ready?", "Yes."}; !slices.Equal(got.lines, want) {
+		t.Errorf("lines %q, want %q", got.lines, want)
 	}
 }
