@@ -12,6 +12,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -89,10 +90,11 @@ type Scene struct {
 	LargeArt map[int64]bool
 	// ArtParents records the Unity hierarchy of image objects.
 	ArtParents map[int64][]int64
-	// RevealBackdrops are parents of large, separately faded-in images.
+	// RevealBackdrops are parents of faded-in art and objects reusing their sprites.
 	RevealBackdrops map[int64]bool
 	// OpeningArt is the visible full-screen illustration, if unambiguous.
-	OpeningArt unity.PPtr
+	OpeningArt        unity.PPtr
+	openingCandidates []int64
 
 	blocks     map[int64]*Block
 	vars       map[int64]*Var
@@ -297,7 +299,74 @@ func Read(b *unity.Build, src layout.Source, code *clr.Domain) (*Game, error) {
 		}
 		r.g.Scenes = append(r.g.Scenes, s)
 	}
+	classifyBackdrops(r.g.Scenes, func(s *Scene, sprite unity.PPtr) spriteAsset {
+		f, err := b.File(s.File)
+		if err != nil {
+			return spriteAsset{}
+		}
+		sf, obj, err := b.Resolve(f, sprite)
+		if err != nil {
+			return spriteAsset{}
+		}
+		file := strings.ToLower(sf.Name)
+		if name, ok := strings.CutPrefix(file, "archive:/"); ok {
+			file = path.Base(name)
+		}
+		return spriteAsset{file: file, pathID: obj.PathID}
+	})
 	return r.g, nil
+}
+
+type spriteAsset struct {
+	file   string
+	pathID int64
+}
+
+// classifyBackdrops follows shared sprite references across the build. A
+// PPtr's file index is local to its scene and cannot identify a shared asset.
+func classifyBackdrops(scenes []*Scene, resolve func(*Scene, unity.PPtr) spriteAsset) {
+	backdrops := make(map[spriteAsset]bool)
+	for _, s := range scenes {
+		for id := range s.RevealBackdrops {
+			if sprite := s.UISprites[id]; !sprite.Null() {
+				if asset := resolve(s, sprite); asset.file != "" {
+					backdrops[asset] = true
+				}
+			}
+		}
+	}
+	for _, s := range scenes {
+		if len(backdrops) > 0 {
+			for id, sprite := range s.UISprites {
+				if backdrops[resolve(s, sprite)] {
+					s.RevealBackdrops[id] = true
+				}
+			}
+		}
+		// Select opening art after excluding backdrop layers. The remaining
+		// visible full-screen descendants cover their parents.
+		covered := map[int64]bool{}
+		for _, id := range s.openingCandidates {
+			if s.RevealBackdrops[id] {
+				continue
+			}
+			for _, parent := range s.ArtParents[id] {
+				covered[parent] = true
+			}
+		}
+		for _, id := range s.openingCandidates {
+			sprite := s.UISprites[id]
+			if s.RevealBackdrops[id] || covered[id] || s.OpeningArt == sprite {
+				continue
+			}
+			if !s.OpeningArt.Null() {
+				s.OpeningArt = unity.PPtr{}
+				break
+			}
+			s.OpeningArt = sprite
+		}
+		s.openingCandidates = nil
+	}
 }
 
 func contains(s []string, v string) bool { return slices.Contains(s, v) }
@@ -620,7 +689,6 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 		}
 	}
 	tr := readTree(f)
-	var opening []int64
 	for _, o := range objs {
 		if o.mb.GameObject.FileID != 0 || !o.mb.Enabled || !o.class.is("UnityEngine.UI.Image") {
 			continue
@@ -652,33 +720,17 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 						return ok && goj.Active
 					}
 					if visible(id) && !slices.ContainsFunc(tr.parents(id), func(g int64) bool { return !visible(g) }) {
-						opening = append(opening, id)
+						s.openingCandidates = append(s.openingCandidates, id)
 					}
 				}
 			}
-		}
-	}
-	// A visible full-screen image within another covers its parent.
-	covered := map[int64]bool{}
-	for _, id := range opening {
-		for _, parent := range tr.parents(id) {
-			covered[parent] = true
-		}
-	}
-	for _, id := range opening {
-		if !covered[id] && s.OpeningArt != s.UISprites[id] {
-			if !s.OpeningArt.Null() {
-				s.OpeningArt = unity.PPtr{}
-				break
-			}
-			s.OpeningArt = s.UISprites[id]
 		}
 	}
 	s.RevealBackdrops = make(map[int64]bool)
 	for _, fc := range s.Flowcharts {
 		for _, block := range fc.Blocks {
 			for _, cm := range block.Commands {
-				if cm.Class != "Fungus.FadeUI" {
+				if cm.Off || cm.Class != "Fungus.FadeUI" {
 					continue
 				}
 				alpha, _ := cm.F.Get("targetAlpha", "floatVal")
@@ -695,21 +747,6 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 				}
 			}
 		}
-	}
-	// A scene can reuse the same transition backdrop on several objects.
-	backdropSprites := make(map[unity.PPtr]bool)
-	for id := range s.RevealBackdrops {
-		if sprite := s.UISprites[id]; !sprite.Null() {
-			backdropSprites[sprite] = true
-		}
-	}
-	for id, sprite := range s.UISprites {
-		if backdropSprites[sprite] {
-			s.RevealBackdrops[id] = true
-		}
-	}
-	if backdropSprites[s.OpeningArt] {
-		s.OpeningArt = unity.PPtr{}
 	}
 	r.hotspots(s, tr, objs, byID, gameObject)
 	if len(s.Clicks) > 0 {
