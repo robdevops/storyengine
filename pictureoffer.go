@@ -1,0 +1,75 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/robdevops/signalbot/addon"
+	"github.com/robdevops/storyengine/story"
+)
+
+func splitPictureRequest(line string) (key, rest string) {
+	if tail, ok := strings.CutPrefix(line, pictureRequestMark); ok {
+		if key, rest, ok := strings.Cut(tail, pictureRequestMark); ok {
+			return key, rest
+		}
+	}
+	return "", line
+}
+
+func pictureNoticeData(run, number, choice int) string {
+	return fmt.Sprintf("picture.%d.%d.%d", run, number, choice)
+}
+
+// pictureNoticeLocked posts the controls immediately. The later offer
+// reuses this post when the story is ready to wait for the decision.
+func (s *server) pictureNoticeLocked(chat string, p *play, key string) {
+	op := addon.Op{Op: "post", Chat: chat, Text: story.IncomingPicturePrompt}
+	if !p.Buttons {
+		s.postLocked(p, op)
+		return
+	}
+	p.PictureSerial++
+	n := p.PictureSerial
+	op.OnPress = pressTool
+	op.Buttons = [][]addon.Button{
+		{{Label: "Accept", Data: pictureNoticeData(p.Run, n, 1)}},
+		{{Label: "Decline", Data: pictureNoticeData(p.Run, n, 2)}},
+	}
+	if p.PictureNotices == nil {
+		p.PictureNotices = map[string]pictureNotice{}
+	}
+	p.PictureNotices[key] = pictureNotice{Number: n, Post: s.postLocked(p, op)}
+}
+
+func (s *server) pictureNoticePress(c *addon.Context, data string) addon.Result {
+	var run, number, choice int
+	if n, err := fmt.Sscanf(data, "picture.%d.%d.%d", &run, &number, &choice); err != nil || n != 3 ||
+		data != pictureNoticeData(run, number, choice) || choice < 1 || choice > 2 {
+		return addon.Text("That button is out of date.")
+	}
+	s.mu.Lock()
+	ch := s.chats[c.Chat]
+	why := "That picture request has passed."
+	if ch != nil && ch.Play != nil && ch.Play.Run == run {
+		p := ch.Play
+		for key, notice := range p.PictureNotices {
+			if notice.Number != number {
+				continue
+			}
+			if p.Open && p.PictureOffer != nil && p.PictureOffer.Notice == key {
+				_, why = s.chooseLocked(c, p.Step, choice, true)
+			} else {
+				why = "Wait for the story to finish this line."
+			}
+			break
+		}
+	}
+	watch := s.watchLocked(c.Chat)
+	s.mu.Unlock()
+	if why != "" {
+		return addon.Text(why)
+	}
+	s.save()
+	return s.renew(watch, addon.Result{})
+}

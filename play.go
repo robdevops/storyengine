@@ -24,15 +24,24 @@ import (
 // play is a chat's playthrough of a story: where it is, its variables,
 // the lines still to send and what follows them.
 type pictureOffer struct {
+	Notice  string
 	Line    string
 	Choices []story.Link
 	Input   *story.Input
 }
 
+type pictureNotice struct {
+	Number int
+	Post   string
+}
+
 const pictureOfferMark = "\x1e"
+const pictureRequestMark = "\x1d"
 
 type play struct {
-	PictureOffer *pictureOffer `json:"pictureOffer,omitempty"`
+	PictureOffer   *pictureOffer            `json:"pictureOffer,omitempty"`
+	PictureNotices map[string]pictureNotice `json:"pictureNotices,omitempty"`
+	PictureSerial  int                      `json:"pictureSerial,omitempty"`
 
 	IFCommands []string `json:"glulxCommands,omitempty"`
 
@@ -170,7 +179,7 @@ const beatMark = "\x11"
 // playLines is r's lines as a play keeps them, each with its pace and
 // picture (lineParts).
 func playLines(r story.Result) []string {
-	if r.Pace == nil && r.Pictures == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil {
+	if r.Pace == nil && r.Pictures == nil && r.PictureRequests == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil {
 		return r.Lines
 	}
 	out := slices.Clone(r.Lines)
@@ -196,6 +205,9 @@ func playLines(r story.Result) []string {
 		}
 		if i < len(r.Beats) && r.Beats[i] > 0 {
 			out[i] = beatMark + strconv.FormatInt(r.Beats[i].Milliseconds(), 10) + beatMark + out[i]
+		}
+		if key := r.PictureRequests[i]; key != "" {
+			out[i] = pictureRequestMark + key + pictureRequestMark + out[i]
 		}
 		if r.PictureOffers[i] {
 			out[i] = pictureOfferMark + out[i]
@@ -229,7 +241,9 @@ const maxBeat = time.Hour
 // and its picture, "" for none.
 func lineParts(line string) (text string, pace float64, picture string) {
 	pace = 1
-	line, _ = lineBeat(strings.TrimPrefix(line, pictureOfferMark))
+	line = strings.TrimPrefix(line, pictureOfferMark)
+	_, line = splitPictureRequest(line)
+	line, _ = lineBeat(line)
 	line = strings.TrimPrefix(line, tickMark)
 	if rest, ok := strings.CutPrefix(line, paceMark); ok {
 		if p, after, ok := strings.Cut(rest, paceMark); ok {
@@ -312,7 +326,9 @@ func (s *server) linePause(id string, fast bool, prev, line string) (wait, typin
 	if st := s.stories[id]; st != nil && st.IFPath != "" {
 		return s.scale(systemGap), 0
 	}
-	line, beat := lineBeat(strings.TrimPrefix(line, pictureOfferMark))
+	line = strings.TrimPrefix(line, pictureOfferMark)
+	_, line = splitPictureRequest(line)
+	line, beat := lineBeat(line)
 	if beat > 0 {
 		if fast {
 			beat = min(beat, fastDelay)
@@ -442,6 +458,7 @@ func (s *server) enterLocked(p *play, name string, m *mapState) error {
 	if err != nil {
 		return err
 	}
+	p.PictureOffer, p.PictureNotices = nil, nil
 	p.Passage, p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost = name, playLines(r), r.Choices, r.Input, false, "", ""
 	p.Previous = prev
 	p.Lines = s.mapLinesLocked(st, p, m)
@@ -1119,6 +1136,18 @@ const maxKeys = 5
 // number or answer picks one, and /pick still works, unlisted.
 // s.mu is held.
 func (s *server) offerLocked(chat string, p *play, ask ...string) {
+	if p.PictureOffer != nil && p.PictureOffer.Notice != "" {
+		if notice := p.PictureNotices[p.PictureOffer.Notice]; notice.Post != "" {
+			if !p.Open {
+				p.Step++
+			}
+			p.Open = true
+			p.Due, p.Typing = time.Time{}, time.Time{}
+			p.AskedAt, p.Reminded = s.clock.Now(), 0
+			p.Ask, p.AskText, p.AskPost = story.IncomingPicturePrompt, story.IncomingPicturePrompt, notice.Post
+			return
+		}
+	}
 	if !p.Open {
 		s.statusLocked(chat, p)
 	}
@@ -1415,10 +1444,21 @@ func (s *server) tick(chat string) {
 		line := p.Lines[0]
 		if picture, incoming := strings.CutPrefix(line, pictureOfferMark); incoming {
 			p.Lines = p.Lines[1:]
+			key, picture := splitPictureRequest(picture)
 			picture, _ = lineBeat(picture)
-			p.PictureOffer = &pictureOffer{Line: picture, Choices: p.Choices, Input: p.Input}
+			p.PictureOffer = &pictureOffer{Notice: key, Line: picture, Choices: p.Choices, Input: p.Input}
 			p.Choices, p.Input = []story.Link{{Text: "Accept"}, {Text: "Decline"}}, nil
-			s.offerLocked(chat, p, story.IncomingPicturePrompt)
+			prompt := story.IncomingPicturePrompt
+			if key != "" {
+				prompt = "Accept or decline the picture?"
+			}
+			s.offerLocked(chat, p, prompt)
+			break
+		}
+		if key, _ := splitPictureRequest(line); key != "" {
+			s.pictureNoticeLocked(chat, p, key)
+			p.Lines = p.Lines[1:]
+			s.dueFirst(p, fast, now, "")
 			break
 		}
 		text, _, pic := lineParts(line)
@@ -2495,6 +2535,8 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 	}
 	kind, runStr, hasRun := strings.Cut(a.Press, ".")
 	switch {
+	case kind == "picture":
+		return s.pictureNoticePress(c, a.Press), nil
 	case a.Press == "done":
 		return addon.Text("Already chosen."), nil
 	case a.Press == "again":
@@ -2729,8 +2771,13 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 	now := s.clock.Now()
 	p.Active = now
 	// The question's buttons show the choice made.
-	s.chosenLocked(c.Chat, p, n)
 	if offer := p.PictureOffer; offer != nil {
+		if notice := p.PictureNotices[offer.Notice]; notice.Post != "" {
+			s.markLocked(c.Chat, p, chosenLabel(p.Choices, n))
+		} else {
+			s.chosenLocked(c.Chat, p, n)
+		}
+		delete(p.PictureNotices, offer.Notice)
 		p.PictureOffer = nil
 		p.Choices, p.Input, p.Open = offer.Choices, offer.Input, false
 		p.Ask, p.AskPost, p.AskText = "", "", ""
@@ -2741,6 +2788,7 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 		s.armLocked(c.Chat, p)
 		return choice.Text, ""
 	}
+	s.chosenLocked(c.Chat, p, n)
 	if pressed && choice.Reply != "" && fold(choice.Reply) != fold(choice.Text) {
 		// A button says only the choice's text: what the player says by
 		// it, its reply, is posted as theirs, as the app shows it.

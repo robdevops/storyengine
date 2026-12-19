@@ -61,6 +61,8 @@ type Result struct {
 	Pictures map[int]string `json:",omitempty"`
 	// PictureOffers marks pictures that require a decision before being shown.
 	PictureOffers map[int]bool `json:",omitempty"`
+	// PictureRequests pairs a notification line with its later picture offer.
+	PictureRequests map[int]string `json:",omitempty"`
 	// Voices are the lines a <<d>> names the speaker of, in a story with
 	// Voices, by their place in Lines: the speaker's id, lowercase. Such a
 	// line is shown without the speaker's name, which a chat adds.
@@ -563,7 +565,7 @@ func (s *Story) renderAfter(p *Passage, v Vars, seen Visits, temp Vars, prev str
 	r, err := s.render(p, v, seen, temp, prev, sim)
 	if err == nil {
 		if _, ok := s.Ending(p.Name); ok { // listed in StoryEndings: its links are not followed
-			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, PictureOffers: r.PictureOffers, Voices: r.Voices, Player: r.Player, Ticks: r.Ticks}
+			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, PictureOffers: r.PictureOffers, PictureRequests: r.PictureRequests, Voices: r.Voices, Player: r.Player, Ticks: r.Ticks}
 		}
 	}
 	return r, err
@@ -595,6 +597,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	var beat time.Duration     // a <<beat>>'s, for the next line
 	var pictured []int         // the lines that show a picture
 	offerImage := false
+	request := ""
 	img := ""       // the package's picture an <<img>> shows on the line being rendered
 	var ticks []int // the lines of a countdown
 	add := func(t string) {
@@ -636,8 +639,8 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 			t, who = bare, said
 		}
 		said = ""
-		pic, offered := img, offerImage
-		img, offerImage = "", false
+		pic, offered, key := img, offerImage, request
+		img, offerImage, request = "", false, ""
 		if asking {
 			input.After, asking = entities(strings.TrimSpace(bare)), false
 			return
@@ -652,7 +655,13 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 		if who == "" && s.DefaultSpeaker != "" && !Bracketed(strings.TrimSpace(t)) {
 			who = s.DefaultSpeaker
 		}
-		if t = strings.TrimRight(strings.TrimSpace(t), "| \t"); t != "" || pic != "" { // a "|" between or after choices is no text
+		if t = strings.TrimRight(strings.TrimSpace(t), "| \t"); t != "" || pic != "" || key != "" { // a "|" between or after choices is no text
+			if key != "" {
+				if r.PictureRequests == nil {
+					r.PictureRequests = map[int]string{}
+				}
+				r.PictureRequests[len(r.Lines)] = key
+			}
 			if pic != "" { // <<img>>: the line, perhaps empty, shows the picture
 				if r.Pictures == nil {
 					r.Pictures = map[int]string{}
@@ -860,6 +869,10 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 					ticks = append(ticks, len(r.Lines))
 					add(strconv.Itoa(n))
 				}
+			case "picturerequest":
+				if active() && silent == 0 && s.Picture != nil && s.Picture.Open != nil {
+					request = strings.TrimSpace(rest)
+				}
 			case "img", "offerimg": // <<img NAME>>: the line shows the package's picture NAME
 				if file := imgName(rest); file != "" && active() && silent == 0 && s.Picture != nil && s.Picture.Open != nil {
 					img, offerImage = file, name == "offerimg"
@@ -1027,6 +1040,7 @@ func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, at 
 			*beats = slices.Delete(*beats, k, k+1)
 			r.Pictures = shifted(r.Pictures, k)
 			r.PictureOffers = shifted(r.PictureOffers, k)
+			r.PictureRequests = shifted(r.PictureRequests, k)
 			r.Player = shifted(r.Player, k)
 			r.Voices = shifted(r.Voices, k)
 			for i, n := range r.Ticks {

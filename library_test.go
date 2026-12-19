@@ -369,7 +369,7 @@ func TestPlayLines(t *testing.T) {
 
 func TestIncomingPictureOffer(t *testing.T) {
 	r := newRig(t, nil)
-	writeStory(t, filepath.Join(r.dir, "stories"), "pic", ":: Start\n<<offerimg a.png>>First caption.\n<<offerimg b.png>>Second caption.\nNext question.\n<<choice [[Go|End]]>>\n:: End\nDone.\n")
+	writeStory(t, filepath.Join(r.dir, "stories"), "pic", ":: Start\n<<picturerequest parcel>>\n<i>Could this be for me?</i>\n<<picturerequest parcel>><<offerimg a.png>>First caption.\n<<offerimg b.png>>Second caption.\nNext question.\n<<choice [[Go|End]]>>\n:: End\nDone.\n")
 	r.restart(nil)
 	r.s.mu.Lock()
 	r.s.stories["pic"].Picture = &story.Picture{Open: func(name string) ([]byte, error) {
@@ -379,23 +379,30 @@ func TestIncomingPictureOffer(t *testing.T) {
 
 	r.story("pic", aliceDM, alice, true)
 	r.clock.advance(time.Minute)
-	var accept, decline string
+	var accept, decline, notice string
+	var beforeDecision []string
 	for _, op := range r.ops() {
+		if op.Op == "post" {
+			beforeDecision = append(beforeDecision, op.Text)
+		}
 		if len(op.Images) > 0 {
 			t.Fatal("image shown before acceptance")
 		}
 		if op.Text == story.IncomingPicturePrompt && len(op.Buttons) == 2 && op.Buttons[0][0].Label == "Accept" {
-			accept = op.Buttons[0][0].Data
+			accept, notice = op.Buttons[0][0].Data, op.ID
 		}
 	}
-	if accept == "" {
-		t.Fatal("missing Accept button")
+	if accept == "" || !slices.Equal(beforeDecision, []string{story.IncomingPicturePrompt, "_Could this be for me?_"}) {
+		t.Fatalf("request and dialogue out of order: %q", beforeDecision)
 	}
 	r.press(accept, aliceDM, alice)
 	r.clock.advance(time.Minute)
 
-	var revealed bool
+	var revealed, marked bool
 	for _, op := range r.ops() {
+		if op.Op == "buttons" && op.Post == notice {
+			marked = true
+		}
 		if op.Text == "First caption." && len(op.Images) == 1 && op.Images[0].Name == "a.png" {
 			revealed = true
 		}
@@ -403,7 +410,7 @@ func TestIncomingPictureOffer(t *testing.T) {
 			decline = op.Buttons[1][0].Data
 		}
 	}
-	if !revealed || decline == "" {
+	if !revealed || !marked || decline == "" {
 		t.Fatal("acceptance failed to reveal the image or show the next offer")
 	}
 	r.press(decline, aliceDM, alice)

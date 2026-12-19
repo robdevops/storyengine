@@ -1512,12 +1512,12 @@ func (c *fConv) writeBlock(fb *fBlock, said bool) {
 	st := fState{vals: map[*fungus.Var]int64{}, saved: map[string]int64{}}
 	w := &fWriter{c: c, p: p, fb: fb, skip: said, said: said}
 	w.seq(fb.tree, &st)
-	// Some notification commands continue their block while their UI is
-	// open. Send that dialogue before asking in chat, but leave the
-	// notification's follow-up after the decision.
+	// Non-blocking notifications are posted where their command runs.
+	// Wait on the same notification before starting its follow-up.
 	for _, offer := range w.offers {
 		p.line(fmt.Sprintf("<<if %s is 1 and %s is 0>>", offer.pending, tmpGone))
 		p.line(fmt.Sprintf("<<set %s to 0>>", offer.pending))
+		offer.bubbles[0].text = "<<picturerequest " + offer.pending + ">>" + offer.bubbles[0].text
 		w.say(offer.tag, offer.bubbles, &st)
 		p.line("<<endif>>")
 	}
@@ -1844,6 +1844,8 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 		if pic.Offer && pic.Continues && img != "" {
 			pending := fmt.Sprintf("_offer%d%s_%d", w.fb.n, saidMark(w.said), len(w.offers)+1)
 			w.offers = append(w.offers, fPictureOffer{pending, c.tagOf(cm), bs})
+			w.owed(st)
+			p.line("<<picturerequest " + pending + ">>")
 			p.line(fmt.Sprintf("<<set %s to 1>>", pending))
 		} else {
 			w.say(c.tagOf(cm), bs, st)

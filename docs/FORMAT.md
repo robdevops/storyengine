@@ -1399,8 +1399,10 @@ by its shape, never by its name:
   presents that picture in a panel and the scene's click handlers both
   dismiss the panel, with one also reading its sprite, the converter uses
   `<<offerimg NAME>>` to ask whether to accept it. If the command
-  continues the block while the notification is open, the chat asks
-  after that block’s dialogue and before its follow-up. Declining skips the
+  continues the block while the notification is open, the converter
+  pairs two events using `<<picturerequest ID>>`. The first posts the
+  original request and its buttons. The second waits for a decision
+  on that post after the block's dialogue and before its follow-up. Declining skips the
   picture and its caption and continues the story. The picture is the
   sprite's part of its texture, read from the build when first posted and
   sent as a PNG: Unity's crunched DXT1 and DXT5 textures, plain DXT1
