@@ -78,6 +78,7 @@ type play struct {
 	Buttons  bool          `json:"buttons,omitempty"`  // the chat shows buttons
 	Keyboard bool          `json:"keyboard,omitempty"` // the DM shows a reply keyboard
 	Outgoing string        `json:"outgoing,omitempty"` // a player line waiting to be sent
+	KeyMax   int           `json:"keyMax,omitempty"`
 	UsedKeys bool          `json:"usedKeys,omitempty"` // this play has shown reply keys
 	Keys     []string      `json:"keys,omitempty"`     // the labels on the DM's reply keyboard now
 	Mark     *mark         `json:"mark,omitempty"`     // the last checkpoint reached
@@ -558,7 +559,7 @@ func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark, be
 func (s *server) newPlayLocked(c *addon.Context, id string, at *mark, before []mark) (*play, error) {
 	st := s.stories[id]
 	now := s.clock.Now()
-	p := &play{Story: id, Vars: story.Vars{}, Buttons: c.Buttons, Keyboard: c.Keyboard,
+	p := &play{Story: id, Vars: story.Vars{}, Buttons: c.Buttons, Keyboard: c.Keyboard, KeyMax: c.KeyboardMax,
 		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36)}
 	start := st.Start
 	if at != nil && at.Story == id && st.Passages[at.Passage] != nil {
@@ -884,7 +885,7 @@ func (s *server) openLocked(c *addon.Context, ch *chat, id string) string {
 func (s *server) goLocked(c *addon.Context, p *play) {
 	now := s.clock.Now()
 	p.Active, p.Paused, p.Buttons = now, false, c.Buttons
-	p.Keyboard = c.Keyboard
+	p.Keyboard, p.KeyMax = c.Keyboard, c.KeyboardMax
 	if p.Open {
 		s.offerLocked(c.Chat, p, "")
 		s.armLocked(c.Chat, p) // its reminders
@@ -1198,7 +1199,7 @@ func (s *server) outgoingReplyKeys(p *play) []string {
 		if c.Reply == "" && c.KeyboardReply == "" {
 			key = "[" + key + "]"
 		}
-		if !validReplyKey(key) || slices.Contains(keys, key) {
+		if !p.validReplyKey(key) || slices.Contains(keys, key) {
 			return nil
 		}
 		keys = append(keys, key)
@@ -1206,9 +1207,9 @@ func (s *server) outgoingReplyKeys(p *play) []string {
 	return keys
 }
 
-func validReplyKey(key string) bool {
+func (p *play) validReplyKey(key string) bool {
 	return key != "" && !strings.HasPrefix(key, "/") &&
-		!strings.ContainsAny(key, "\r\n") && utf8.RuneCountInString(key) <= maxLabel
+		!strings.ContainsAny(key, "\r\n") && utf8.RuneCountInString(key) <= cmp.Or(p.KeyMax, maxLabel)
 }
 
 // maxKeys is the most keys a reply keyboard takes.
@@ -1702,7 +1703,7 @@ func (s *server) tick(chat string) {
 // The caller posts the keyboard, either with dialogue or on its own.
 func (s *server) openOutgoingLocked(p *play, line, text string, following []string) bool {
 	key := strings.TrimSpace(text)
-	if !s.cfg.Keyboard || !p.Keyboard || !validReplyKey(key) || p.hasQueuedPictureDecision() {
+	if !s.cfg.Keyboard || !p.Keyboard || !p.validReplyKey(key) || p.hasQueuedPictureDecision() {
 		return false
 	}
 	lines := []string{key}
@@ -1715,7 +1716,7 @@ func (s *server) openOutgoingLocked(p *play, line, text string, following []stri
 		}
 		lines = append(lines, strings.TrimSpace(body))
 	}
-	if joined := story.JoinSentences(lines); validReplyKey(joined) {
+	if joined := story.JoinSentences(lines); p.validReplyKey(joined) {
 		key = joined
 		following = following[len(lines)-1:]
 	}
@@ -2199,7 +2200,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	}
 	p := ch.Play
 	now := s.clock.Now()
-	p.Active, p.Keyboard = now, c.Keyboard
+	p.Active, p.Keyboard, p.KeyMax = now, c.Keyboard, c.KeyboardMax
 	switch {
 	case p.Paused: // carry on, as /story does
 		p.Paused = false

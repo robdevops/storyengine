@@ -60,7 +60,7 @@ in a DM; other story commands get no answer there.
   on the message that asks the question; after a tap, they stay, the
   choice made marked ✓. On Telegram, stories with outgoing dialogue
   use the reply keyboard for the whole menu when every option fits
-  (up to five keys, 40 characters each). A standalone outgoing line
+  (up to five keys, 128 characters each with a compatible Signalbot build). A standalone outgoing line
   gets a single key when it fits. The keys send the player's message
   directly. Outgoing lines posted by the bot use the bold **You:**
   prefix. Set `STORYENGINE_KEYBOARD=on` to use reply keys on ordinary

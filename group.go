@@ -299,7 +299,7 @@ func (s *server) dmReport(_ context.Context, _ *addon.Context, raw json.RawMessa
 			// One started here waits for this, unless /story in the DM has
 			// picked it up already.
 			if p := ch.Play; !h.Started || p.Paused {
-				s.goLocked(&addon.Context{Chat: h.DM, Buttons: h.Buttons, Keyboard: p.Keyboard}, p)
+				s.goLocked(&addon.Context{Chat: h.DM, Buttons: h.Buttons, Keyboard: p.Keyboard, KeyboardMax: p.KeyMax}, p)
 			}
 			watch = s.watchLocked(h.DM)
 		}

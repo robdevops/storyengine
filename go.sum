@@ -6,6 +6,8 @@ github.com/robdevops/signalbot v0.0.0-20261218015118-33a80c91bba8 h1:lqEn4shf2mD
 github.com/robdevops/signalbot v0.0.0-20261218015118-33a80c91bba8/go.mod h1:QqCNFRyXzUqgOirHTVsoyfLS5r+o9U5b2KABCDR6Ex8=
 github.com/robdevops/signalbot v0.0.0-20261218015206-2a2941f3dc1b h1:OlhZ5D7R/QZQUjuZvIUmK/4vaL8NjgnHWx5R51/D40s=
 github.com/robdevops/signalbot v0.0.0-20261218015206-2a2941f3dc1b/go.mod h1:QqCNFRyXzUqgOirHTVsoyfLS5r+o9U5b2KABCDR6Ex8=
+github.com/robdevops/signalbot v0.0.0-20261219131159-7c0b03cb56e7 h1:08vKHVzfbjmfiFUy1Rcarm6mYdJt7fQ9qdG5U1ilLY4=
+github.com/robdevops/signalbot v0.0.0-20261219131159-7c0b03cb56e7/go.mod h1:QqCNFRyXzUqgOirHTVsoyfLS5r+o9U5b2KABCDR6Ex8=
 golang.org/x/image v0.47.0 h1:za/8gVz++PPZqmZJBNSISICN5Rrj5zixP/8K++fgmqo=
 golang.org/x/image v0.47.0/go.mod h1:IkN5o4A7vq55vXN8FWjjnhg9Rs2GOtffqsSi9mWAKYE=
 golang.org/x/net v0.61.0 h1:RR+6j/BTBCrggOLugxa+66R8FvoN6MHlzDlZIbN9YFw=
