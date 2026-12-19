@@ -113,7 +113,7 @@ func TestTelegramWaitsForStandaloneOutgoingLine(t *testing.T) {
 	r.restart(nil)
 	ctx = from(aliceDM, alice, r.clock.Now())
 	ctx.Network, ctx.Keyboard, ctx.Buttons, ctx.KeyboardMax = "telegram", true, true, 128
-	r.c.tool(replyTool, map[string]string{"text": "I found the missing key beside the old wooden gate. Ready?"}, ctx)
+	r.c.tool(replyTool, map[string]string{"text": "I found the missing key beside the old wooden gate.  Ready?"}, ctx)
 	r.clock.advance(time.Minute)
 	ops = r.ops()
 	if len(ops) < 1 || ops[0].Text != "Well done." || !ops[0].NoKeyboard {

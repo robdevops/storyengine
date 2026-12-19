@@ -583,6 +583,28 @@ func TestFungusDefaults(t *testing.T) {
 	}
 }
 
+func TestFungusScriptedExchangeUsesIncomingDialogue(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	scripted := func(class, text string, wait bool) *fungus.Cmd {
+		return g.cmd(class, 0, ent("storyText", vStr(text)), ent("waitForClick", vBool(wait)))
+	}
+	start.Commands = []*fungus.Cmd{
+		scripted("Fungus.Say", "Are you coming?", true),
+		scripted(aliceSays, "I am.", false),
+		scripted("Fungus.Say", "See you there.", false),
+		g.cmd("Fungus.Say", 0, ent("storyText", vStr("Bring a coat.")), ent("extendPrevious", vBool(true))),
+		g.cmd("Fungus.PlaySFX", 0),
+		scripted("Fungus.Say", "I'll head home.", true),
+	}
+	s := parseFungus(t, gateGame(g.flowchart(nil, start)), FungusOptions{})
+	got := playFungus(t, s, nil)
+	want := []string{"Are you coming?", "I am.", "See you there. Bring a coat.", "> I'll head home."}
+	if !slices.Equal(got.lines, want) {
+		t.Errorf("lines %q, want %q", got.lines, want)
+	}
+}
+
 // TestFungusSpeakersFound: with no speakers given, the reader's own
 // lines are those that start the blocks the choices lead to, even of a
 // class of the game's; the most of the rest are plain; a dialog box

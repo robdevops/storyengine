@@ -320,16 +320,17 @@ type fBranch struct {
 }
 
 type fBlock struct {
-	b     *fungus.Block
-	fc    *fungus.Flowchart
-	scene *fungus.Scene
-	k     int // its scene's index
-	n     int // its number in the story, for its temporary variables
-	si    int // its index in the scene
-	name  string
-	cmds  []*fungus.Cmd // its commands that are on
-	tree  []fNode
-	seen  bool // a choice to it is hidden once it has been played
+	b        *fungus.Block
+	fc       *fungus.Flowchart
+	scene    *fungus.Scene
+	k        int // its scene's index
+	n        int // its number in the story, for its temporary variables
+	si       int // its index in the scene
+	name     string
+	cmds     []*fungus.Cmd // its commands that are on
+	tree     []fNode
+	scripted map[int64]bool
+	seen     bool // a choice to it is hidden once it has been played
 }
 
 type fConv struct {
@@ -412,6 +413,7 @@ func ParseFungus(g *fungus.Game, name string, o FungusOptions, adds ...io.Reader
 		return nil, err
 	}
 	c.speakers()
+	c.findScriptedSpeech()
 	c.writeAll()
 	c.decide()
 	src := c.source()
@@ -919,6 +921,47 @@ func (c *fConv) speakers() {
 	}
 }
 
+// findScriptedSpeech finds consecutive dialogue played as one exchange.
+// Auto-advancing fragments from both speakers indicate the exchange is
+// authored independently of the player, even if it reuses the same panels.
+func (c *fConv) findScriptedSpeech() {
+	if c.o.Player == "" || c.o.Speakers != nil {
+		return
+	}
+	for _, fb := range c.order {
+		var run []*fungus.Cmd
+		var playerAuto, otherAuto bool
+		finish := func() {
+			if playerAuto && otherAuto {
+				if fb.scripted == nil {
+					fb.scripted = make(map[int64]bool)
+				}
+				for _, cm := range run {
+					fb.scripted[cm.ID] = true
+				}
+			}
+			run = nil
+			playerAuto, otherAuto = false, false
+		}
+		for _, cm := range fb.cmds {
+			if _, picture := c.o.Pictures[cm.Class]; !cm.Is(fcSay) || picture || c.tags[c.key(cm)].Italic {
+				finish()
+				continue
+			}
+			run = append(run, cm)
+			wait := fField(cm.F, "waitForClick")
+			if wait.Kind == layout.KindBool && !wait.Bool {
+				if strings.EqualFold(c.tags[c.key(cm)].Tag, c.o.Player) {
+					playerAuto = true
+				} else {
+					otherAuto = true
+				}
+			}
+		}
+		finish()
+	}
+}
+
 // reader is the key of the reader's own lines, as the choices show it:
 // the one whose lines start more than half of the blocks a choice leads
 // to that start with a line; false if none does.
@@ -965,8 +1008,12 @@ func (c *fConv) key(cm *fungus.Cmd) string {
 }
 
 // tagOf is the tag of a command's lines, "" for plain.
-func (c *fConv) tagOf(cm *fungus.Cmd) string {
-	return c.tags[c.key(cm)].Tag
+func (c *fConv) tagOf(fb *fBlock, cm *fungus.Cmd) string {
+	tag := c.tags[c.key(cm)].Tag
+	if fb.scripted[cm.ID] && strings.EqualFold(tag, c.o.Player) {
+		return ""
+	}
+	return tag
 }
 
 // newPass starts a passage.
@@ -2101,7 +2148,7 @@ func (w *fWriter) cmd(cm *fungus.Cmd, following []fNode, st *fState) (may, all b
 				bs[0].text = "<<offertext>>" + bs[0].text
 			}
 			pending := fmt.Sprintf("_offer%d%s_%d", w.fb.n, saidMark(w.said), len(w.offers)+1)
-			w.offers = append(w.offers, fPictureOffer{pending, c.tagOf(cm), bs, cm})
+			w.offers = append(w.offers, fPictureOffer{pending, c.tagOf(w.fb, cm), bs, cm})
 			w.owed(st)
 			prompt := c.o.PicturePrompts[cm.Class][w.fb.scene]
 			if prompt == "" && img == "" {
@@ -2118,7 +2165,7 @@ func (w *fWriter) cmd(cm *fungus.Cmd, following []fNode, st *fState) (may, all b
 			}
 			return
 		}
-		w.say(c.tagOf(cm), bs, st)
+		w.say(c.tagOf(w.fb, cm), bs, st)
 		w.pictureAccepted(cm, pic, st)
 		return
 	}
@@ -2133,7 +2180,7 @@ func (w *fWriter) cmd(cm *fungus.Cmd, following []fNode, st *fState) (may, all b
 				last.fade = viewFadeDuration(following[1].cmd)
 			}
 		}
-		w.say(speaker.Tag, bs, st)
+		w.say(c.tagOf(w.fb, cm), bs, st)
 		return
 	}
 	w.skip = 0
@@ -2594,7 +2641,7 @@ func (c *fConv) reply(t *fBlock) []string {
 	}
 	for _, node := range t.tree {
 		cm := node.cmd
-		if cm == nil || !cm.Is(fcSay) || !strings.EqualFold(c.tagOf(cm), c.o.Player) {
+		if cm == nil || !cm.Is(fcSay) || !strings.EqualFold(c.tagOf(t, cm), c.o.Player) {
 			break
 		}
 		for _, b := range bubbles(fStr(cm.F, "storyText"), func(string) string { return "x" }, map[string]int{}, false) {

@@ -2213,7 +2213,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 		s.armLocked(c.Chat, p)
 	case !p.Open: // the other side is busy: it sits there unread
 	case p.Outgoing != "":
-		if text == p.Outgoing {
+		if slices.Equal(strings.Fields(text), strings.Fields(p.Outgoing)) {
 			p.Said = append(p.Said, text)[max(len(p.Said)+1-maxSaid, 0):]
 			p.Outgoing, p.Open = "", false
 			s.dueFirst(p, s.fastLocked(c.Chat, p), now, p.Last)
