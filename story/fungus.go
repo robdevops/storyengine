@@ -1701,15 +1701,14 @@ func (w *fWriter) seq(nodes []fNode, st *fState) (may, all bool) {
 	}()
 	for i, n := range nodes {
 		if n.cmd != nil {
-			if sprite := w.viewArt(nodes, i); !sprite.Null() {
-				if n.cmd.Class == "Fungus.FadeUI" && fRef(n.cmd.F, "duration", "floatRef").Null() {
-					if duration := fField(n.cmd.F, "duration", "floatVal").Float; duration > 0 {
-						st.beat += duration
-						w.writeBeat(st, 0.1)
-					}
+			sprite := w.viewArt(nodes, i)
+			if n.cmd.Class == "Fungus.FadeUI" && (!sprite.Null() || w.fadeBackdrop(n.cmd, nodes[i+1:])) {
+				if duration := viewFadeDuration(n.cmd); duration > 0 {
+					st.beat += duration
+					w.writeBeat(st, 0.1)
 				}
-				w.showView(sprite, st)
 			}
+			w.showView(sprite, st)
 			m, a, closer := w.cmd(n.cmd, nodes[i+1:], st)
 			if closer != "" {
 				closers = append(closers, closer)
@@ -1871,7 +1870,12 @@ func (w *fWriter) say(tag string, bubbles []fBubble, st *fState) {
 			w.skip--
 			continue
 		}
-		w.owed(st)
+		if b.fade > 0 {
+			st.beat += b.fade
+			w.writeBeat(st, 0.1)
+		} else {
+			w.owed(st)
+		}
 		if tag != "" {
 			w.p.line("<" + tag + ">" + b.text + "</" + tag + ">")
 		} else {
@@ -1927,6 +1931,9 @@ func (w *fWriter) revealedSprite(following []fNode) unity.PPtr {
 		targets.Items[0].PPtr != active[0].g || alpha <= 0 || !fRef(fade.F, "targetAlpha", "floatRef").Null() {
 		return unity.PPtr{}
 	}
+	if w.fadeBackdrop(fade, following[2:]) {
+		return unity.PPtr{}
+	}
 	return scene.UISprites[active[0].g.PathID]
 }
 
@@ -1957,10 +1964,13 @@ func (w *fWriter) viewArt(nodes []fNode, i int) unity.PPtr {
 		return w.transitionSprite(cm)
 	}
 	if cm.Class == "Fungus.FadeUI" {
+		if w.fadeBackdrop(cm, nodes[i+1:]) {
+			return unity.PPtr{}
+		}
 		if i >= 2 {
 			before := nodes[i-2].cmd
 			if before != nil && before.Is(fcSay) && w.c.tags[w.c.key(before)].Italic &&
-				!w.revealedSprite(nodes[i-1:i+1]).Null() {
+				!w.revealedSprite(nodes[i-1:]).Null() {
 				return unity.PPtr{}
 			}
 		}
@@ -1968,7 +1978,8 @@ func (w *fWriter) viewArt(nodes []fNode, i int) unity.PPtr {
 	}
 	if cm.Class == fcSetActive {
 		active := w.c.actives(scene, cm)
-		if len(active) == 1 && active[0].on && scene.LargeArt[active[0].g.PathID] {
+		if len(active) == 1 && active[0].on && scene.LargeArt[active[0].g.PathID] &&
+			!scene.RevealBackdrops[active[0].g.PathID] {
 			sprite := scene.UISprites[active[0].g.PathID]
 			for _, n := range nodes[i+1:] {
 				if n.cmd == nil || n.cmd.Is(fcSay) || n.cmd.Class == fcMenu ||
@@ -1983,6 +1994,38 @@ func (w *fWriter) viewArt(nodes []fNode, i int) unity.PPtr {
 		}
 	}
 	return unity.PPtr{}
+}
+
+// fadeBackdrop identifies a known backdrop or one followed immediately
+// by activation of the artwork it contains.
+func (w *fWriter) fadeBackdrop(cm *fungus.Cmd, following []fNode) bool {
+	scene := w.fb.scene
+	if fadeArt(scene, cm).Null() {
+		return false
+	}
+	targets, _ := cm.F.Field("targetObjects")
+	parent := targets.Items[0].PPtr.PathID
+	if scene.RevealBackdrops[parent] {
+		return true
+	}
+	for _, n := range following {
+		if n.cmd == nil || n.cmd.Class != fcSetActive {
+			break
+		}
+		for _, a := range w.c.actives(scene, n.cmd) {
+			if a.on && scene.LargeArt[a.g.PathID] && slices.Contains(scene.ArtParents[a.g.PathID], parent) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func viewFadeDuration(cm *fungus.Cmd) float64 {
+	if !fRef(cm.F, "duration", "floatRef").Null() {
+		return 0
+	}
+	return max(0, fField(cm.F, "duration", "floatVal").Float)
 }
 
 func fadeArt(scene *fungus.Scene, cm *fungus.Cmd) unity.PPtr {
@@ -2085,7 +2128,9 @@ func (w *fWriter) cmd(cm *fungus.Cmd, following []fNode, st *fState) (may, all b
 		if speaker.Italic && len(bs) > 0 {
 			if sprite := w.revealedSprite(following); !sprite.Null() {
 				name := c.o.PictureName(w.fb.scene, sprite)
-				bs[len(bs)-1].text = viewImage(name) + bs[len(bs)-1].text
+				last := &bs[len(bs)-1]
+				last.text = viewImage(name) + last.text
+				last.fade = viewFadeDuration(following[1].cmd)
 			}
 		}
 		w.say(speaker.Tag, bs, st)
@@ -2587,6 +2632,7 @@ type fBubble struct {
 	text, plain string
 	vars        bool
 	beat        float64
+	fade        float64
 }
 
 // fungusTag is a Fungus text tag, {name}, {name=value} or {/name}, or a

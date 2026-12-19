@@ -1277,6 +1277,35 @@ func TestFungusShowsImageRevealedAfterThought(t *testing.T) {
 	}
 }
 
+func TestFungusUsesFadeTimingForRevealedChild(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	start.Commands = []*fungus.Cmd{
+		g.say(bobThinks, 0, "I opened the window."),
+		g.setActive(500, true),
+		g.cmd("Fungus.FadeUI", 0, ent("targetObjects", layout.Value{Items: []layout.Value{vRef(500)}}),
+			ent("targetAlpha", vObj(ent("floatVal", vNum(1)))),
+			ent("duration", vObj(ent("floatVal", vNum(1.5))))),
+		g.setActive(501, true),
+	}
+	game := gateGame(g.flowchart(nil, start))
+	scene := game.Scenes[1]
+	scene.UISprites = map[int64]unity.PPtr{500: {PathID: 600}, 501: {PathID: 601}}
+	scene.LargeArt = map[int64]bool{500: true, 501: true}
+	scene.ArtParents = map[int64][]int64{501: {500}}
+	opts := gardenOptions()
+	opts.PictureName = func(_ *fungus.Scene, sprite unity.PPtr) string {
+		return strconv.FormatInt(sprite.PathID, 10) + ".png"
+	}
+	s := parseFungus(t, game, opts)
+	s.Picture = &Picture{Open: func(string) ([]byte, error) { return nil, nil }}
+	r, err := s.Render(s.Passages[s.Start], Vars{}, Visits{})
+	if err != nil || len(r.Pictures) != 1 || r.Pictures[1] != "601.png" || !r.Thoughts[0] ||
+		!slices.Equal(r.Beats, []time.Duration{0, 1500 * time.Millisecond}) {
+		t.Fatalf("expected a thought followed by only the revealed image after the fade: %+v, %v", r, err)
+	}
+}
+
 func TestFungusShowsOpeningArtAndLargePanelFade(t *testing.T) {
 	g := &fgame{}
 	start := g.block("Start", enabled)

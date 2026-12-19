@@ -87,6 +87,8 @@ type Scene struct {
 	UISprites map[int64]unity.PPtr
 	// LargeArt marks UI images large enough to illustrate a scene.
 	LargeArt map[int64]bool
+	// ArtParents records the Unity hierarchy of image objects.
+	ArtParents map[int64][]int64
 	// RevealBackdrops are parents of large, separately faded-in images.
 	RevealBackdrops map[int64]bool
 	// OpeningArt is the visible full-screen illustration, if unambiguous.
@@ -627,9 +629,11 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 			if sprite := ref(v, "m_Sprite"); !sprite.Null() {
 				if s.UISprites == nil {
 					s.UISprites = map[int64]unity.PPtr{}
+					s.ArtParents = map[int64][]int64{}
 				}
 				id := o.mb.GameObject.PathID
 				s.UISprites[id] = sprite
+				s.ArtParents[id] = tr.parents(id)
 				sf, obj, err := r.b.Resolve(f, sprite)
 				if err != nil {
 					continue
@@ -691,6 +695,21 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 				}
 			}
 		}
+	}
+	// A scene can reuse the same transition backdrop on several objects.
+	backdropSprites := make(map[unity.PPtr]bool)
+	for id := range s.RevealBackdrops {
+		if sprite := s.UISprites[id]; !sprite.Null() {
+			backdropSprites[sprite] = true
+		}
+	}
+	for id, sprite := range s.UISprites {
+		if backdropSprites[sprite] {
+			s.RevealBackdrops[id] = true
+		}
+	}
+	if backdropSprites[s.OpeningArt] {
+		s.OpeningArt = unity.PPtr{}
 	}
 	r.hotspots(s, tr, objs, byID, gameObject)
 	if len(s.Clicks) > 0 {
