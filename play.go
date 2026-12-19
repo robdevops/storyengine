@@ -1372,7 +1372,12 @@ func (s *server) armLocked(chat string, p *play) {
 	at := due
 	// No typing for a line due past the posting window: it waits for
 	// /story, and the bot would refuse it.
-	if !p.Open && (len(p.Lines) > 0 || p.Waiting && p.Next != "") && now.Before(due) && due.Before(p.Active.Add(postWindow)) && !s.onCallLocked(p) {
+	// Picture requests and decisions are controls, not lines someone types.
+	// In particular, opening a decision on an existing message sends no post
+	// to clear a typing notification.
+	typingLine := len(p.Lines) > 0 && !strings.HasPrefix(p.Lines[0], pictureOfferMark) &&
+		!strings.HasPrefix(p.Lines[0], pictureRequestMark)
+	if !p.Open && (typingLine || p.Waiting && p.Next != "") && now.Before(due) && due.Before(p.Active.Add(postWindow)) && !s.onCallLocked(p) {
 		switch {
 		case now.Before(p.Typing): // the line before is still being read
 			at = p.Typing

@@ -379,6 +379,16 @@ func TestIncomingPictureOffer(t *testing.T) {
 
 	r.story("pic", aliceDM, alice, true)
 	r.clock.advance(time.Minute)
+	thoughtPosted := false
+	for _, op := range r.c.outbox(r.at).Ops {
+		if op.Op == "typing" && thoughtPosted {
+			t.Fatal("typing started again after the last line before the picture decision")
+		}
+		if op.Op == "post" && op.Text == "_Could this be for me?_" {
+			thoughtPosted = true
+		}
+	}
+
 	var accept, decline, notice string
 	var beforeDecision []string
 	for _, op := range r.ops() {
