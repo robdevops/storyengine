@@ -278,6 +278,7 @@ func TestUnityFolder(t *testing.T) {
 	steps := []struct{ pick, want string }{
 		{"", "Hello, Bob.\n\na. _ring_"},
 		{"1", "_It rings softly._\n\na. _Open the gate_"},
+		{"1", "Incoming Airdrop\n\na. _Accept_\nb. _Decline_"},
 		{"1", "[*.png] A card for you.|That was my first card.|— The End —"},
 	}
 	var card []byte
@@ -336,7 +337,7 @@ func TestUnityZip(t *testing.T) {
 		// The postcard's picture is read from the zip.
 		var name string
 		for _, p := range st.Passages {
-			if _, rest, ok := strings.Cut(p.Body, "<<img "); ok {
+			if _, rest, ok := strings.Cut(p.Body, "<<offerimg "); ok {
 				name, _, _ = strings.Cut(rest, ">>")
 			}
 		}

@@ -1801,7 +1801,11 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 			if strings.ContainsAny(name, " \t") {
 				name = `"` + strings.ReplaceAll(name, `"`, "") + `"`
 			}
-			img = "<<img " + name + ">>"
+			macro := "img"
+			if pic.Final != "" {
+				macro = "offerimg"
+			}
+			img = "<<" + macro + " " + name + ">>"
 		}
 		var bs []fBubble
 		for i, b := range text {

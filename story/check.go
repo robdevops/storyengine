@@ -216,7 +216,7 @@ func check(s *Story, each bool) []string {
 					if ms, err := strconv.Atoi(strings.TrimSpace(rest)); err != nil || ms < 0 || ms > maxCountdown {
 						out = append(out, fmt.Sprintf("%s: a <<countdown>> that isn't a number of milliseconds up to an hour, left out", where(p)))
 					}
-				case "img":
+				case "img", "offerimg":
 					if imgName(rest) == "" {
 						out = append(out, fmt.Sprintf("%s: an <<img>> that names no picture, a name with no space or one in double quotes, left out", where(p)))
 					}

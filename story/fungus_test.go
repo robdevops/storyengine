@@ -551,10 +551,10 @@ func TestFungusChain(t *testing.T) {
 	if n := len(got.lines); got.lines[n-1] != "The last." {
 		t.Errorf("again: lines %q", got.lines)
 	}
-	if b := s.Passages["s1 Start"].Body; !strings.Contains(b, "<<img note.png>>The first.") {
+	if b := s.Passages["s1 Start"].Body; !strings.Contains(b, "<<offerimg note.png>>The first.") {
 		t.Errorf("no picture in\n%s", b)
 	}
-	if b := s.Passages["s1 Note 1"].Body; !strings.Contains(b, "<<img note.png>>Incoming Airdrop") {
+	if b := s.Passages["s1 Note 1"].Body; !strings.Contains(b, "<<offerimg note.png>>Incoming Airdrop") {
 		t.Errorf("missing caption in\n%s", b)
 	}
 	if b := s.Passages["s1 Note 1"].Body; strings.Contains(b, "Old note") || !strings.Contains(b, `<<display "s1 Note 2">>`) {

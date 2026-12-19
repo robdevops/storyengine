@@ -252,7 +252,7 @@ func (s *Story) Imgs() []string {
 	var out []string
 	for _, p := range s.Passages {
 		for _, pc := range split(p.Body) {
-			if m, rest := macroName(pc.text); pc.kind == "macro" && m == "img" {
+			if m, rest := macroName(pc.text); pc.kind == "macro" && (m == "img" || m == "offerimg") {
 				if name := imgName(rest); name != "" && !slices.Contains(out, name) {
 					out = append(out, name)
 				}

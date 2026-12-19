@@ -23,7 +23,18 @@ import (
 
 // play is a chat's playthrough of a story: where it is, its variables,
 // the lines still to send and what follows them.
+type pictureOffer struct {
+	Line    string
+	Choices []story.Link
+	Input   *story.Input
+}
+
+const pictureOfferMark = "\x1e"
+const incomingPictureText = "Incoming Airdrop"
+
 type play struct {
+	PictureOffer *pictureOffer `json:"pictureOffer,omitempty"`
+
 	IFCommands []string `json:"glulxCommands,omitempty"`
 
 	mapAt    *mapState     // the map state a playthrough starts with, from newPlayLocked: not kept
@@ -187,6 +198,9 @@ func playLines(r story.Result) []string {
 		if i < len(r.Beats) && r.Beats[i] > 0 {
 			out[i] = beatMark + strconv.FormatInt(r.Beats[i].Milliseconds(), 10) + beatMark + out[i]
 		}
+		if r.PictureOffers[i] {
+			out[i] = pictureOfferMark + out[i]
+		}
 	}
 	return out
 }
@@ -216,7 +230,7 @@ const maxBeat = time.Hour
 // and its picture, "" for none.
 func lineParts(line string) (text string, pace float64, picture string) {
 	pace = 1
-	line, _ = lineBeat(line)
+	line, _ = lineBeat(strings.TrimPrefix(line, pictureOfferMark))
 	line = strings.TrimPrefix(line, tickMark)
 	if rest, ok := strings.CutPrefix(line, paceMark); ok {
 		if p, after, ok := strings.Cut(rest, paceMark); ok {
@@ -299,7 +313,7 @@ func (s *server) linePause(id string, fast bool, prev, line string) (wait, typin
 	if st := s.stories[id]; st != nil && st.IFPath != "" {
 		return s.scale(systemGap), 0
 	}
-	line, beat := lineBeat(line)
+	line, beat := lineBeat(strings.TrimPrefix(line, pictureOfferMark))
 	if beat > 0 {
 		if fast {
 			beat = min(beat, fastDelay)
@@ -1130,7 +1144,7 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 	}
 	_, numbered := choiceLabels(p.Choices)
 	buttons := p.Buttons && len(p.Choices) <= maxChoiceButtons
-	if want := s.wantKeys(p); buttons && want != nil && !slices.Equal(p.Keys, want) {
+	if want := s.wantKeys(p); buttons && p.PictureOffer == nil && want != nil && !slices.Equal(p.Keys, want) {
 		buttons = false // the question puts the keys up; a post carries one kind
 	}
 	var b strings.Builder
@@ -1148,7 +1162,7 @@ func (s *server) offerLocked(chat string, p *play, ask ...string) {
 		op.Buttons = choiceButtons(p.Run, p.Step, p.Choices, 0)
 	}
 	p.AskPost = s.postLocked(p, op)
-	if ch := s.chats[chat]; ch != nil {
+	if ch := s.chats[chat]; ch != nil && p.PictureOffer == nil {
 		post := ""
 		if buttons {
 			post = p.AskPost
@@ -1400,6 +1414,14 @@ func (s *server) tick(chat string) {
 	switch {
 	case len(p.Lines) > 0:
 		line := p.Lines[0]
+		if picture, incoming := strings.CutPrefix(line, pictureOfferMark); incoming {
+			p.Lines = p.Lines[1:]
+			picture, _ = lineBeat(picture)
+			p.PictureOffer = &pictureOffer{Line: picture, Choices: p.Choices, Input: p.Input}
+			p.Choices, p.Input = []story.Link{{Text: "Accept"}, {Text: "Decline"}}, nil
+			s.offerLocked(chat, p, incomingPictureText)
+			break
+		}
 		text, _, pic := lineParts(line)
 		mapped, wait := s.mapLineLocked(chat, ch, p, text, pic, now)
 		if wait { // its map's picture, still being drawn: no "typing…" meanwhile
@@ -2709,6 +2731,17 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 	p.Active = now
 	// The question's buttons show the choice made.
 	s.chosenLocked(c.Chat, p, n)
+	if offer := p.PictureOffer; offer != nil {
+		p.PictureOffer = nil
+		p.Choices, p.Input, p.Open = offer.Choices, offer.Input, false
+		p.Ask, p.AskPost, p.AskText = "", "", ""
+		if n == 1 {
+			p.Lines = slices.Insert(p.Lines, 0, offer.Line)
+		}
+		s.dueFirst(p, s.fastLocked(c.Chat, p), now, "")
+		s.armLocked(c.Chat, p)
+		return choice.Text, ""
+	}
 	if pressed && choice.Reply != "" && fold(choice.Reply) != fold(choice.Text) {
 		// A button says only the choice's text: what the player says by
 		// it, its reply, is posted as theirs, as the app shows it.

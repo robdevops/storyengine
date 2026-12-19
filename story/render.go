@@ -59,6 +59,8 @@ type Result struct {
 	// place in Lines: the picture's file in the game package. Such a
 	// line's text, perhaps "", goes with the picture.
 	Pictures map[int]string `json:",omitempty"`
+	// PictureOffers marks pictures that require a decision before being shown.
+	PictureOffers map[int]bool `json:",omitempty"`
 	// Voices are the lines a <<d>> names the speaker of, in a story with
 	// Voices, by their place in Lines: the speaker's id, lowercase. Such a
 	// line is shown without the speaker's name, which a chat adds.
@@ -558,7 +560,7 @@ func (s *Story) renderAfter(p *Passage, v Vars, seen Visits, temp Vars, prev str
 	r, err := s.render(p, v, seen, temp, prev, sim)
 	if err == nil {
 		if _, ok := s.Ending(p.Name); ok { // listed in StoryEndings: its links are not followed
-			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, Voices: r.Voices, Player: r.Player, Ticks: r.Ticks}
+			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, PictureOffers: r.PictureOffers, Voices: r.Voices, Player: r.Player, Ticks: r.Ticks}
 		}
 	}
 	return r, err
@@ -589,8 +591,9 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	var beats []time.Duration  // each line's least wait, a <<beat>>'s
 	var beat time.Duration     // a <<beat>>'s, for the next line
 	var pictured []int         // the lines that show a picture
-	img := ""                  // the package's picture an <<img>> shows on the line being rendered
-	var ticks []int            // the lines of a countdown
+	offerImage := false
+	img := ""       // the package's picture an <<img>> shows on the line being rendered
+	var ticks []int // the lines of a countdown
 	add := func(t string) {
 		r.Lines = append(r.Lines, t)
 		pace := 1.0
@@ -630,8 +633,8 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 			t, who = bare, said
 		}
 		said = ""
-		pic := img
-		img = ""
+		pic, offered := img, offerImage
+		img, offerImage = "", false
 		if asking {
 			input.After, asking = entities(strings.TrimSpace(bare)), false
 			return
@@ -652,6 +655,12 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 					r.Pictures = map[int]string{}
 				}
 				r.Pictures[len(r.Lines)] = pic
+				if offered {
+					if r.PictureOffers == nil {
+						r.PictureOffers = map[int]bool{}
+					}
+					r.PictureOffers[len(r.Lines)] = true
+				}
 			}
 			if pic == "" && s.endMark(bare) {
 				if marked < 0 {
@@ -848,9 +857,9 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 					ticks = append(ticks, len(r.Lines))
 					add(strconv.Itoa(n))
 				}
-			case "img": // <<img NAME>>: the line shows the package's picture NAME
-				if name := imgName(rest); name != "" && active() && silent == 0 && s.Picture != nil && s.Picture.Open != nil {
-					img = name
+			case "img", "offerimg": // <<img NAME>>: the line shows the package's picture NAME
+				if file := imgName(rest); file != "" && active() && silent == 0 && s.Picture != nil && s.Picture.Open != nil {
+					img, offerImage = file, name == "offerimg"
 				}
 			case "d": // <<d id>>…<<endd>>: the line is id's
 				if active() && silent == 0 {
@@ -1014,6 +1023,7 @@ func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, at 
 			}
 			*beats = slices.Delete(*beats, k, k+1)
 			r.Pictures = shifted(r.Pictures, k)
+			r.PictureOffers = shifted(r.PictureOffers, k)
 			r.Player = shifted(r.Player, k)
 			r.Voices = shifted(r.Voices, k)
 			for i, n := range r.Ticks {

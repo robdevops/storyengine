@@ -1393,9 +1393,11 @@ by its shape, never by its name:
 
 - **A picture and a line:** a command whose saved fields are a sprite,
   a string and perhaps a bool. Its line is posted with its picture,
-  `<<img>>`; one with the bool is the other's, accepted at once, and
-  one without it the reader's own. The picture is the sprite's part of
-  its texture, read from the build when its line is first posted and
+  `<<img>>`; one with the bool is the other's, and
+  one without it the reader's own. In chat an incoming picture uses
+  `<<offerimg NAME>>` to ask whether to accept it. Declining skips the
+  picture and its caption and continues the story. The picture is the
+  sprite's part of its texture, read from the build when first posted and
   sent as a PNG: Unity's crunched DXT1 and DXT5 textures, plain DXT1
   and DXT5, and 8-, 16-, 24- and 32-bit pixels are read, in the
   texture or streamed from a `.resS` file. A picture that can't be

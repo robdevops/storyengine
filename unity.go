@@ -371,7 +371,7 @@ func readUnity(v variant) (*story.Story, error) {
 	if n := sum(g.Orphans); n > 0 {
 		st.Notes = append(st.Notes, fmt.Sprintf("left out: %d commands and variables in no block or flowchart", n))
 	}
-	if n := st.MacroUses("img"); n > 0 {
+	if n := st.MacroUses("img") + st.MacroUses("offerimg"); n > 0 {
 		data := v.unity
 		st.Picture = &story.Picture{Open: func(name string) ([]byte, error) { return unityPicture(data, name) }}
 	}

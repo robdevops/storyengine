@@ -366,3 +366,59 @@ func TestPlayLines(t *testing.T) {
 		t.Error("lines with no pace or picture copied")
 	}
 }
+
+func TestIncomingPictureOffer(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "pic", ":: Start\n<<offerimg a.png>>First caption.\n<<offerimg b.png>>Second caption.\nNext question.\n<<choice [[Go|End]]>>\n:: End\nDone.\n")
+	r.restart(nil)
+	r.s.mu.Lock()
+	r.s.stories["pic"].Picture = &story.Picture{Open: func(name string) ([]byte, error) {
+		return []byte(pngA), nil
+	}}
+	r.s.mu.Unlock()
+
+	r.story("pic", aliceDM, alice, true)
+	r.clock.advance(time.Minute)
+	var accept, decline string
+	for _, op := range r.ops() {
+		if len(op.Images) > 0 {
+			t.Fatal("image shown before acceptance")
+		}
+		if op.Text == incomingPictureText && len(op.Buttons) == 2 && op.Buttons[0][0].Label == "Accept" {
+			accept = op.Buttons[0][0].Data
+		}
+	}
+	if accept == "" {
+		t.Fatal("missing Accept button")
+	}
+	r.press(accept, aliceDM, alice)
+	r.clock.advance(time.Minute)
+
+	var revealed bool
+	for _, op := range r.ops() {
+		if op.Text == "First caption." && len(op.Images) == 1 && op.Images[0].Name == "a.png" {
+			revealed = true
+		}
+		if op.Text == incomingPictureText && len(op.Buttons) == 2 && op.Buttons[1][0].Label == "Decline" {
+			decline = op.Buttons[1][0].Data
+		}
+	}
+	if !revealed || decline == "" {
+		t.Fatal("acceptance failed to reveal the image or show the next offer")
+	}
+	r.press(decline, aliceDM, alice)
+	r.clock.advance(time.Minute)
+
+	var continued bool
+	for _, op := range r.ops() {
+		if len(op.Images) > 0 || op.Text == "Second caption." {
+			t.Fatal("declined image or caption was delivered")
+		}
+		if op.Text == "Next question." && len(op.Buttons) == 1 && op.Buttons[0][0].Label == "Go" {
+			continued = true
+		}
+	}
+	if !continued {
+		t.Fatal("declining did not restore the next story choice")
+	}
+}
