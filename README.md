@@ -53,6 +53,7 @@ in a DM; other story commands get no answer there.
   in German from then on; without a language, in the one picked last.
   On Signal, a story in several languages named without one asks which,
   until you've picked one it has. Reply with just the code, such as `en`.
+  Send `/story continue` or `/story` to resume.
   Send `/story stop` or `/story end` to stop playing. From a group, `/story name` starts it
   in English in your DM. A story already on keeps its language.
 - **Choices:** on Telegram, Discord and Slack, the choices are buttons

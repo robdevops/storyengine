@@ -611,6 +611,9 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	if !fromChat(c) {
 		return addon.Text("/story works in a chat."), nil
 	}
+	if strings.EqualFold(strings.TrimSpace(arg), "continue") {
+		arg = ""
+	}
 	s.mu.Lock()
 	in := c.Chat // the chat a name is read for: in a group, the sender's DM, where it plays
 	if c.Group {
@@ -824,7 +827,7 @@ var stopWords = map[string]bool{"stop": true, "cancel": true, "quit": true, "end
 // words, restart, rewind with or without a label, the paces, and map.
 func subcommand(arg string) bool {
 	switch {
-	case arg == "list" || stopWords[arg] || arg == "restart" || arg == "rewind" || strings.HasPrefix(arg, "rewind "):
+	case arg == "list" || arg == "continue" || stopWords[arg] || arg == "restart" || arg == "rewind" || strings.HasPrefix(arg, "rewind "):
 		return true
 	case arg == "fast" || arg == "normal" || arg == "slow" || arg == "map":
 		return true

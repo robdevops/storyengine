@@ -533,10 +533,10 @@ func TestLongWaitPauses(t *testing.T) {
 	if !strings.Contains(r.logs.String(), "paused") {
 		t.Errorf("no pause in the log")
 	}
-	r.story("", aliceDM, alice, false)
+	r.story("continue", aliceDM, alice, false)
 	r.clock.advance(time.Minute)
 	if p := r.posts(); len(p) < 1 || p[0] != "After two days." {
-		t.Fatalf("after /story %q", p)
+		t.Fatalf("after /story continue %q", p)
 	}
 }
 
