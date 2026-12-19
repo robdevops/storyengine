@@ -2382,27 +2382,24 @@ func TestTelegramSendsOutgoingChoiceAsPlayerMessage(t *testing.T) {
 	r.c.tool(storyTool, map[string]string{"args": "reply"}, ctx)
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if len(ops) != 2 || ops[0].Text != "Ready?" ||
-		len(ops[0].Buttons) != 1 || ops[0].Buttons[0][0].Label != "Wait outside" ||
-		!slices.Equal(ops[1].Keyboard, []string{message}) || len(ops[1].Buttons) != 0 {
-		t.Fatalf("choice and reply keyboard posts %+v", ops)
+	if len(ops) != 1 || ops[0].Text != "Ready?" ||
+		!slices.Equal(ops[0].Keyboard, []string{"Wait outside", message}) || len(ops[0].Buttons) != 0 {
+		t.Fatalf("choice keyboard %+v", ops)
 	}
 
 	ctx = from(aliceDM, alice, r.clock.Now())
 	ctx.Network, ctx.Buttons, ctx.Keyboard = "telegram", true, true
 	r.c.tool(replyTool, map[string]string{"text": message}, ctx)
 	r.clock.advance(time.Minute)
-	var continued, marked bool
+	var continued bool
 	for _, op := range r.ops() {
-		if op.Op == "post" && (strings.HasPrefix(op.Text, "➜") || op.Text == "Alice waits outside.") {
+		if op.Op == "post" && (strings.HasPrefix(op.Text, "**You:**") || op.Text == "Alice waits outside.") {
 			t.Fatalf("duplicate reply or wrong branch: %q", op.Text)
 		}
 		continued = continued || op.Op == "post" && op.Text == "See you there." && op.NoKeyboard
-		marked = marked || op.Op == "buttons" && op.Post == ops[0].ID && len(op.Buttons) == 2 &&
-			op.Buttons[1][0].Highlight
 	}
-	if !continued || !marked {
-		t.Fatal("typed reply did not continue, clear the keys, and mark the choice")
+	if !continued {
+		t.Fatal("typed reply did not continue and clear the keys")
 	}
 }
 
@@ -2415,7 +2412,7 @@ func TestOutgoingReplyKeysKeepMessagesIntact(t *testing.T) {
 		{Text: "Another note", Reply: "Decline"},
 		{Text: "Command", Reply: "/story stop"},
 	}}
-	if got := s.wantKeys(p); !slices.Equal(got, []string{"I’m ready."}) {
+	if got := s.outgoingReplyKeys(p); got != nil {
 		t.Fatalf("outgoing keys %q", got)
 	}
 }

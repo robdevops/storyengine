@@ -58,11 +58,13 @@ in a DM; other story commands get no answer there.
   in English in your DM. A story already on keeps its language.
 - **Choices:** on Telegram, Discord and Slack, the choices are buttons
   on the message that asks the question; after a tap, they stay, the
-  choice made marked ✓. On Telegram, eligible outgoing dialogue choices
-  use their exact reply as a keyboard key (up to 40 characters). Other
-  choices stay inline by default. Set `STORYENGINE_KEYBOARD=on` in
-  Signalbot's environment to also use reply keys on ordinary menus, or
-  set it to `off` to disable reply keys.
+  choice made marked ✓. On Telegram, stories with outgoing dialogue
+  use the reply keyboard for the whole menu when every option fits
+  (up to five keys, 40 characters each). A standalone outgoing line
+  gets a single key when it fits. The keys send the player's message
+  directly. Outgoing lines posted by the bot use the bold **You:**
+  prefix. Set `STORYENGINE_KEYBOARD=on` to use reply keys on ordinary
+  menus too, or `off` to disable reply keys.
   On Signal, the message lists the choices, lettered and in italics.
   Reply with a
   letter, or in your own words. `/pick` and the

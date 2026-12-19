@@ -77,6 +77,7 @@ type play struct {
 	Active   time.Time     `json:"active"`             // the chat's last /story, /pick or press: the posting window runs from it
 	Buttons  bool          `json:"buttons,omitempty"`  // the chat shows buttons
 	Keyboard bool          `json:"keyboard,omitempty"` // the DM shows a reply keyboard
+	Outgoing string        `json:"outgoing,omitempty"` // a player line waiting to be sent
 	Keys     []string      `json:"keys,omitempty"`     // the labels on the DM's reply keyboard now
 	Mark     *mark         `json:"mark,omitempty"`     // the last checkpoint reached
 	Reached  []mark        `json:"reached,omitempty"`  // every checkpoint reached, in the order first reached; none saved before it was kept
@@ -1149,53 +1150,49 @@ func (s *server) wantKeys(p *play) []string {
 	if !s.cfg.Keyboard || !p.Keyboard {
 		return nil
 	}
+	if p.Open && p.Outgoing != "" {
+		return []string{p.Outgoing}
+	}
 	if !p.Open || len(p.Choices) == 0 || p.Input != nil {
 		return nil
 	}
 	if replies := s.outgoingReplyKeys(p); replies != nil {
 		return slices.DeleteFunc(replies, func(k string) bool { return k == "" })
 	}
-	if s.cfg.KeyboardOutgoingOnly || len(p.Choices) > maxKeys {
+	if s.cfg.KeyboardOutgoingOnly || s.hasOutgoingMenu(p) || len(p.Choices) > maxKeys {
 		return nil
 	}
 	ls, _ := choiceLabels(p.Choices)
 	return ls
 }
 
-// outgoingReplyKeys holds the actual outgoing message for eligible choices at
-// their original indexes. A non-nil list means this menu has authored replies;
-// the ordinary keyboard is then reserved for replies that fit as written.
+func (s *server) hasOutgoingMenu(p *play) bool {
+	st := s.stories[p.Story]
+	return st != nil && st.Player != "" || slices.ContainsFunc(p.Choices, func(c story.Link) bool {
+		return c.Reply != ""
+	})
+}
+
+// outgoingReplyKeys uses one keyboard for a menu in a story with
+// outgoing dialogue, provided every key can carry its full text.
 func (s *server) outgoingReplyKeys(p *play) []string {
-	if !s.cfg.Keyboard || !p.Keyboard || p.PictureOffer != nil {
+	if !s.cfg.Keyboard || !p.Keyboard || p.PictureOffer != nil || len(p.Choices) > maxKeys || !s.hasOutgoingMenu(p) {
 		return nil
 	}
-	var keys []string
-	count := 0
-	for i, c := range p.Choices {
-		if c.Reply == "" {
-			continue
+	keys := make([]string, 0, len(p.Choices))
+	for _, c := range p.Choices {
+		key := strings.TrimSpace(c.Said())
+		if !validReplyKey(key) || slices.Contains(keys, key) {
+			return nil
 		}
-		if keys == nil {
-			keys = make([]string, len(p.Choices))
-		}
-		key := strings.TrimSpace(c.Reply)
-		if count == maxKeys || key == "" || strings.HasPrefix(key, "/") ||
-			strings.ContainsAny(key, "\r\n") || utf8.RuneCountInString(key) > maxLabel {
-			continue
-		}
-		conflict := false
-		for j, other := range p.Choices {
-			if i != j && (key == strings.TrimSpace(other.Reply) || key == strings.TrimSpace(other.Text)) {
-				conflict = true
-				break
-			}
-		}
-		if !conflict {
-			keys[i] = key
-			count++
-		}
+		keys = append(keys, key)
 	}
 	return keys
+}
+
+func validReplyKey(key string) bool {
+	return key != "" && !strings.HasPrefix(key, "/") &&
+		!strings.ContainsAny(key, "\r\n") && utf8.RuneCountInString(key) <= maxLabel
 }
 
 // maxKeys is the most keys a reply keyboard takes.
@@ -1207,6 +1204,13 @@ const maxKeys = 5
 // text when the choices are shown again.
 // s.mu is held.
 func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.Image) {
+	if p.Outgoing != "" {
+		p.Open = true
+		p.Due, p.Typing = time.Time{}, time.Time{}
+		p.AskedAt, p.Reminded = s.clock.Now(), 0
+		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: "Send your reply", Images: images})
+		return
+	}
 	if p.PictureOffer != nil && p.PictureOffer.Notice != "" {
 		if notice := p.PictureNotices[p.PictureOffer.Notice]; notice.Post != "" {
 			if !p.Open {
@@ -1280,11 +1284,6 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	p.AskPost = ""
 	if buttons {
 		p.AskPost = post
-	}
-	if buttons && replyKeys != nil {
-		if want := s.wantKeys(p); !slices.Equal(p.Keys, want) && len(want) > 0 {
-			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: "Reply"})
-		}
 	}
 	if ch := s.chats[chat]; ch != nil && p.PictureOffer == nil {
 		s.rememberLocked(ch, p, p.AskPost, p.AskText)
@@ -1582,14 +1581,21 @@ func (s *server) tick(chat string) {
 				text = "[" + text + "]"
 			}
 			op := addon.Op{Op: "post", Chat: chat, Text: styled(text)}
-			if mine && strings.TrimSpace(text) != "" { // the reader's own, as a chosen reply is posted
-				text = outboundLine(text)
-				op.Text = text
-			}
 			if pic != "" {
 				if img, ok := s.pictureLocked(p.Story, pic); ok {
 					op.Images = []addon.Image{img}
 				}
+			}
+			if mine && strings.TrimSpace(text) != "" {
+				key := strings.TrimSpace(text)
+				if s.cfg.Keyboard && p.Keyboard && validReplyKey(key) && !p.hasQueuedPictureDecision() {
+					p.Outgoing, p.Last = key, line
+					p.Step++
+					s.offerLocked(chat, p, "", op.Images...)
+					break
+				}
+				text = outboundLine(text)
+				op.Text = text
 			}
 			if len(p.Lines) == 0 && len(p.Choices) > 0 && !mine {
 				s.offerLocked(chat, p, text, op.Images...)
@@ -2147,6 +2153,13 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 		s.notBeforeLocked(p, now.Add(s.scale(firstLine)))
 		s.armLocked(c.Chat, p)
 	case !p.Open: // the other side is busy: it sits there unread
+	case p.Outgoing != "":
+		if text == p.Outgoing {
+			p.Said = append(p.Said, text)[max(len(p.Said)+1-maxSaid, 0):]
+			p.Outgoing, p.Open = "", false
+			s.dueFirst(p, s.fastLocked(c.Chat, p), now, p.Last)
+			s.armLocked(c.Chat, p)
+		}
 	case text == "":
 		s.hintLocked(c.Chat, p)
 	case p.Input != nil:
@@ -2890,6 +2903,8 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool) (stri
 	switch {
 	case !p.Open:
 		return "", "There's no choice to make right now."
+	case p.Outgoing != "":
+		return "", "Send the outgoing message to continue."
 	case p.Input != nil:
 		return "", "Type your answer to the question above."
 	case step >= 0 && step != p.Step:

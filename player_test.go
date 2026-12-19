@@ -81,7 +81,7 @@ player speaker: me
 <me>Follow me.</me>
 <<img a.png>><me>Here is the garden.</me>
 `)
-	r.restart(nil)
+	r.restart(map[string]string{"STORYENGINE_KEYBOARD": "off"})
 	r.s.mu.Lock()
 	r.s.stories["picture"].Picture = &story.Picture{Open: func(string) ([]byte, error) {
 		return []byte(pngA), nil
@@ -101,5 +101,28 @@ player speaker: me
 		return len(op.Images) == 1 && op.Text == "**You:** _Here is the garden._"
 	}) {
 		t.Fatal("outgoing picture missing its You caption")
+	}
+}
+
+func TestTelegramWaitsForStandaloneOutgoingLine(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "send", ":: StorySettings\nplayer speaker: me\n\n:: Start\n<me>I found the key.</me>\nWell done.\n")
+	r.restart(nil)
+	ctx := from(aliceDM, alice, r.clock.Now())
+	ctx.Network, ctx.Keyboard, ctx.Buttons = "telegram", true, true
+	r.c.tool(storyTool, map[string]string{"args": "send"}, ctx)
+	r.clock.advance(time.Minute)
+	ops := r.ops()
+	if len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{"I found the key."}) {
+		t.Fatalf("expected a single reply key, got %+v", ops)
+	}
+	r.restart(nil)
+	ctx = from(aliceDM, alice, r.clock.Now())
+	ctx.Network, ctx.Keyboard, ctx.Buttons = "telegram", true, true
+	r.c.tool(replyTool, map[string]string{"text": "I found the key."}, ctx)
+	r.clock.advance(time.Minute)
+	ops = r.ops()
+	if len(ops) < 1 || ops[0].Text != "Well done." || !ops[0].NoKeyboard {
+		t.Fatalf("expected the story to continue and clear the reply key, got %+v", ops)
 	}
 }
