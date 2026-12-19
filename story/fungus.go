@@ -1816,7 +1816,11 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 			bs = append(bs, b)
 		}
 		if len(bs) == 0 && img != "" {
-			bs = []fBubble{{text: img}}
+			caption := ""
+			if pic.Final != "" {
+				caption = "Incoming Airdrop"
+			}
+			bs = []fBubble{{text: img + caption}}
 		}
 		w.say(c.tagOf(cm), bs, st)
 		if !(pic.Final != "" && fBool(f, pic.Final)) {

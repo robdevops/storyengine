@@ -13,7 +13,7 @@ import (
 
 // Bump cacheVersion when the snapshot format, conversion, parsing or
 // validation changes in a way that affects cached results.
-const cacheVersion = 1
+const cacheVersion = 2
 
 func fileDigest(path string) string {
 	f, err := os.Open(path)
