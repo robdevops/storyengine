@@ -1562,7 +1562,11 @@ func (s *server) tick(chat string) {
 			prompt, _, _ = lineParts(prompt)
 			s.pictureNoticeLocked(chat, p, key, prompt)
 			p.Lines = p.Lines[1:]
-			s.dueFirst(p, fast, now, "")
+			if p.hasQueuedPictureDecision() {
+				p.Due, p.Typing = now, now
+			} else {
+				s.dueFirst(p, fast, now, "")
+			}
 			break
 		}
 		text, _, pic := lineParts(line)
@@ -1599,6 +1603,8 @@ func (s *server) tick(chat string) {
 		p.Last = line
 		next, typing := time.Second, time.Second
 		switch {
+		case p.hasQueuedPictureDecision():
+			next, typing = 0, 0
 		case len(p.Lines) > 0:
 			next, typing = s.linePause(p.Story, fast, line, p.Lines[0])
 		case len(p.Choices) > 0 || p.Input != nil:

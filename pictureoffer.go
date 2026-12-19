@@ -17,6 +17,22 @@ func splitPictureRequest(line string) (key, rest string) {
 	return "", line
 }
 
+// hasQueuedPictureDecision reports whether the next offer belongs to an
+// already posted button prompt. Its preceding dialogue should go out
+// immediately so the player can use those buttons.
+func (p *play) hasQueuedPictureDecision() bool {
+	if len(p.PictureNotices) == 0 {
+		return false
+	}
+	for _, line := range p.Lines {
+		if offer, ok := strings.CutPrefix(line, pictureOfferMark); ok {
+			key, _ := splitPictureRequest(strings.TrimPrefix(offer, pictureDecisionMark))
+			return p.PictureNotices[key].Post != ""
+		}
+	}
+	return false
+}
+
 func pictureNoticeData(run, number, choice int) string {
 	return fmt.Sprintf("picture.%d.%d.%d", run, number, choice)
 }

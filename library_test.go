@@ -378,7 +378,16 @@ func TestIncomingPictureOffer(t *testing.T) {
 	r.s.mu.Unlock()
 
 	r.story("pic", aliceDM, alice, true)
-	r.clock.advance(time.Minute)
+	// As soon as the request posts, its intervening thought and decision
+	// must already be ready within the same fake-clock tick.
+	for range 600 {
+		r.clock.advance(100 * time.Millisecond)
+		if slices.ContainsFunc(r.c.outbox(r.at).Ops, func(op outboxOp) bool {
+			return op.Op == "post" && op.Text == story.IncomingPicturePrompt
+		}) {
+			break
+		}
+	}
 	for _, op := range r.c.outbox(r.at).Ops {
 		if op.Op == "typing" {
 			t.Fatal("typing shown for a thought or an incoming picture decision")
