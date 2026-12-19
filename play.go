@@ -600,7 +600,8 @@ func (s *server) installLocked(c *addon.Context, ch *chat, p *play) {
 
 // storyCommand is /story: with no story on, the list; else it resumes
 // the one on. /story <id> starts a story, /story stop ends the one on,
-// /story restart starts it again, /story rewind goes back to the last
+// /story restart starts it again, /story <name> reset erases progress,
+// /story rewind goes back to the last
 // checkpoint reached, and /story rewind <label> to the one so labelled;
 // /story map shows the map of the story on, if it has one (mapCommand). A
 // story is named by its id or its title, a language code after the title
@@ -629,7 +630,12 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	if !c.Group {
 		s.clearLanguageLocked(c.Chat, at)
 	}
-	name := s.startAliasLocked(at, arg) // keeps its case for a title
+	resetName, last := lastWord(arg)
+	reset := strings.EqualFold(last, "reset")
+	name := arg
+	if !reset {
+		name = s.startAliasLocked(at, arg) // keeps its case for a title
+	}
 	s.mu.Unlock()
 	arg = strings.ToLower(name)
 	if c.Group {
@@ -647,6 +653,11 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	s.usedLocked(c.Chat, ch)
 	verb := "Resuming" // the story on, picked up again; "Starting" for a new one
 	switch {
+	case reset:
+		res := s.resetStoryLocked(c, ch, resetName)
+		s.mu.Unlock()
+		s.save()
+		return res, nil
 	case arg == "" && ch.Play == nil:
 		s.mu.Unlock()
 		return s.listResult(c, ""), nil
@@ -750,6 +761,63 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	return s.renew(watch, addon.Text(playNotice(verb, title))), nil
 }
 
+// resetStoryLocked erases the named game's progress in this DM. Languages
+// and extras share the same game, including the unlocks from its endings.
+// s.mu is held.
+func (s *server) resetStoryLocked(c *addon.Context, ch *chat, name string) addon.Result {
+	id, _, why := s.resolveLocked(ch, name)
+	if why != "" {
+		return addon.Text(commandNotice(why))
+	}
+	if id == "" {
+		return addon.Text(statusLine("There's no story called " + clamp(unquote(name), 40) + "."))
+	}
+	game := cmp.Or(s.game[id], id)
+	matches := func(other string) bool { return cmp.Or(s.game[other], other) == game }
+	for storyID := range ch.Kept {
+		if matches(storyID) {
+			delete(ch.Kept, storyID)
+		}
+	}
+	for storyID := range ch.Found {
+		if matches(storyID) {
+			delete(ch.Found, storyID)
+		}
+	}
+	ch.Asked = slices.DeleteFunc(ch.Asked, func(a asked) bool { return matches(a.Story) })
+
+	message := statusLine("Progress erased for " + displayTitle(s.stories[game].Title) + ". Start it again from /story.")
+	clearKeyboard := false
+	if p := ch.Play; p != nil && matches(p.Story) {
+		clearKeyboard = c.Keyboard && len(p.Keys) > 0
+		ch.Play = nil
+		s.stopLocked(c.Chat)
+		s.dropRunLocked(c.Chat, p.Run)
+		s.unwatchLocked(c.Chat, p)
+		ch.Run++
+	}
+	lastEnded := ch.Back != nil && matches(ch.Back.Story)
+	if a := ch.After; a != nil && matches(a.Story) {
+		ch.After = nil
+		s.stopLocked(c.Chat)
+		lastEnded = true
+	}
+	if lastEnded {
+		ch.Back, ch.Reached = nil, nil
+		ch.EndPost, ch.EndText, ch.EndButtons = "", "", nil
+		s.dropRunLocked(c.Chat, ch.Run)
+		ch.Run++
+	}
+	if ch.Map != nil && matches(ch.Map.Story) {
+		ch.Map = nil
+	}
+	if clearKeyboard {
+		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: message, NoKeyboard: true})
+		return addon.Result{}
+	}
+	return addon.Text(message)
+}
+
 func playNotice(verb, title string) string {
 	text := verb + " 📖 " + displayTitle(title)
 	if verb == "Starting" {
@@ -829,7 +897,10 @@ var stopWords = map[string]bool{"stop": true, "cancel": true, "quit": true, "end
 // own commands rather than a story's name: list, stop and its other
 // words, restart, rewind with or without a label, the paces, and map.
 func subcommand(arg string) bool {
+	_, last := lastWord(arg)
 	switch {
+	case last == "reset":
+		return true
 	case arg == "list" || arg == "continue" || stopWords[arg] || arg == "restart" || arg == "rewind" || strings.HasPrefix(arg, "rewind "):
 		return true
 	case arg == "fast" || arg == "normal" || arg == "slow" || arg == "map":

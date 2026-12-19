@@ -1393,7 +1393,7 @@ func (s *server) toolList() []addon.Tool {
 	bot := []string{"bot"}
 	args := json.RawMessage(`{"type":"object","properties":{"args":{"type":"string"}}}`)
 	return []addon.Tool{
-		{Name: storyTool, Description: "/story: list the stories, or start, resume, stop or restart one, or show its map.", Schema: args, Visibility: bot, Call: s.storyCommand},
+		{Name: storyTool, Description: "/story: list the stories, or start, resume, stop, restart or reset one, or show its map.", Schema: args, Visibility: bot, Call: s.storyCommand},
 		{Name: pickTool, Description: "/pick a: choose what happens next.", Schema: args, Visibility: bot, Call: s.pickCommand},
 		{Name: pressTool, Description: "A press of a choice's buttons.", Schema: json.RawMessage(`{"type":"object","properties":{"press":{"type":"string"}},"required":["press"]}`), Visibility: bot, Call: s.press},
 		{Name: replyTool, Description: "A typed answer to the story: the model decides which choice it picks.", Schema: json.RawMessage(`{"type":"object","properties":{"text":{"type":"string"}}}`), Visibility: bot, Call: s.reply},

@@ -73,6 +73,54 @@ func TestKeptVars(t *testing.T) {
 	}
 }
 
+func TestResetErasesStoryProgress(t *testing.T) {
+	r := newRig(t, nil)
+	stories := filepath.Join(r.dir, "stories")
+	writeStory(t, stories, "relay", ":: StoryTitle\nStart the Relay\n\n"+keptStory)
+	writeStory(t, stories, "garden", keptStory)
+	r.restart(nil)
+	finish := func(id string) {
+		t.Helper()
+		r.story(id, aliceDM, alice, true)
+		r.clock.advance(time.Minute)
+		r.posts()
+		r.pick("1", aliceDM, alice)
+		r.clock.advance(time.Minute)
+		r.posts()
+	}
+
+	finish("garden")
+	finish("relay")
+	ch := r.chatState(aliceDM)
+	if len(ch.Found["relay"]) != 1 || ch.Back == nil || ch.EndPost == "" || len(ch.Asked) == 0 {
+		t.Fatalf("test did not establish saved ending and choice history: %+v", ch)
+	}
+	resp := r.story(`"Start the Relay" reset`, aliceDM, alice, true)
+	if got := words(resp); got != "_[Progress erased for Start the Relay. Start it again from /story.]_" {
+		t.Fatalf("reset response %q", got)
+	}
+	r.restart(nil)
+	ch = r.chatState(aliceDM)
+	if len(ch.Kept["relay"]) != 0 || len(ch.Found["relay"]) != 0 || ch.Back != nil || ch.EndPost != "" ||
+		slices.ContainsFunc(ch.Asked, func(a asked) bool { return a.Story == "relay" }) {
+		t.Fatalf("reset left saved progress behind: %+v", ch)
+	}
+	if len(ch.Found["garden"]) != 1 || story.Format(ch.Kept["garden"]["count"]) != "2" {
+		t.Fatalf("reset touched the other story: %+v", ch)
+	}
+
+	r.story("relay", aliceDM, alice, true)
+	r.clock.advance(time.Minute)
+	if posts := r.posts(); !slices.Contains(posts, "Count 1, other 1.") {
+		t.Fatalf("expected a fresh start, got %q", posts)
+	}
+	r.story("relay reset", aliceDM, alice, true)
+	ch = r.chatState(aliceDM)
+	if ch.Play != nil || len(ch.Kept["relay"]) != 0 {
+		t.Fatalf("reset left an active playthrough: %+v", ch)
+	}
+}
+
 // TestKeptMoved: a story's kept variables move with its saves to the
 // id StorySettings' "formerly:" gives it.
 func TestKeptMoved(t *testing.T) {

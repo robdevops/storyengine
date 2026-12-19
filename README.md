@@ -17,6 +17,7 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
 /story rewind Day 2  go back to a checkpoint reached, by its label
                      (both open once you've reached an ending of the story)
 /story restart       start this story again, at any time
+/story name reset    erase all progress for the named game in this DM
 /story fast          fast mode, once you've reached an ending (/story normal ends it)
 /story map           show the story's map, once it opens (stories whose app has one)
 /story stop          stop the story (also /story end, /story cancel, /story quit)
@@ -27,6 +28,10 @@ In a group, only `/story` (or `/story list`) and starting a story work:
 the bot reacts 📩 (👌 on Telegram) and the list or the story comes to you
 in a DM; other story commands get no answer there.
 
+- **Resetting:** `/story "The Relay Station" reset` clears the game’s saved
+  milestones, endings and rewind history for this DM, including its languages
+  and extras. If the game is running, reset stops it. Start it again from `/story`
+  for a fresh playthrough.
 - **Starting:** on Telegram, Discord and Slack, `/story` shows the
   stories as buttons; tap one to start it. `/story "The Relay Station"`
   or `/story relay` answers
