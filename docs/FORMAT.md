@@ -1392,7 +1392,7 @@ A game's own commands are played as their code shows them, each found
 by its shape, never by its name:
 
 - **Thoughts:** lines from a dialog with no speaker name are marked
-  with `<<thought>>` and shown in italics. They keep their story timing
+  with `<<thought>>` and shown in italics within square brackets. They keep their story timing
   without showing a typing indicator.
 - **A picture and a line:** a command whose saved fields are a sprite,
   a string and perhaps a bool. Its line is posted with its picture,

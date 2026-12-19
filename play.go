@@ -1575,6 +1575,9 @@ func (s *server) tick(chat string) {
 		if !mapped {
 			text, mine := linePlayer(text)
 			text = s.voicedLocked(chat, p, text)
+			if unpaced, _ := lineBeat(line); text != "" && strings.HasPrefix(unpaced, thoughtMark) {
+				text = "[" + text + "]"
+			}
 			op := addon.Op{Op: "post", Chat: chat, Text: styled(text)}
 			if mine && strings.TrimSpace(text) != "" { // the reader's own, as a chosen reply is posted
 				text = outboundLine(text)
@@ -2190,7 +2193,7 @@ const (
 func styled(text string) string {
 	lines := strings.Split(text, "\n")
 	for i, l := range lines {
-		if t := strings.TrimSpace(l); story.Bracketed(t) {
+		if t := strings.TrimSpace(l); story.Bracketed(t) && !(strings.HasPrefix(t, "[_") && strings.HasSuffix(t, "_]")) {
 			lines[i] = "_" + t + "_"
 		}
 	}

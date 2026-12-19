@@ -407,7 +407,7 @@ func TestIncomingPictureOffer(t *testing.T) {
 			accept, notice = op.Buttons[0][0].Data, op.ID
 		}
 	}
-	if accept == "" || !slices.Equal(beforeDecision, []string{story.IncomingPicturePrompt, "_Could this be for me?_"}) {
+	if accept == "" || !slices.Equal(beforeDecision, []string{story.IncomingPicturePrompt, "[_Could this be for me?_]"}) {
 		t.Fatalf("request and dialogue out of order: %q", beforeDecision)
 	}
 	r.press(accept, aliceDM, alice)
