@@ -1339,6 +1339,10 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	var rows [][]addon.Button
 	if p.Buttons {
 		rows = choiceButtons(p.Run, p.Step, p.Choices, 0, replyKeys...)
+		if p.PictureOffer != nil {
+			rows[0][0].Style = addon.ButtonSuccess
+			rows[1][0].Style = addon.ButtonDanger
+		}
 		if want := s.wantKeys(p); replyKeys == nil && p.PictureOffer == nil && len(want) > 0 {
 			rows = nil // a question puts up the ordinary keyboard in place of its inline buttons
 		}
@@ -1507,13 +1511,17 @@ func (s *server) markLocked(chat string, p *play, label string) {
 
 // markDataLocked is markLocked with the button's data. s.mu is held.
 func (s *server) markDataLocked(chat string, p *play, label, data string) {
+	s.markButtonLocked(chat, p, addon.Button{Label: label, Data: data, Highlight: data == "done"})
+}
+
+func (s *server) markButtonLocked(chat string, p *play, button addon.Button) {
 	if !p.Open || p.AskPost == "" || !p.Buttons {
 		return
 	}
-	label = fitLabel(label)
+	button.Label = fitLabel(button.Label)
 	// With its text: signalbot keeps a post's text in memory only, so
 	// after a restart it can edit the post only if the op brings it.
-	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: p.AskPost, Text: p.AskText, Buttons: [][]addon.Button{{{Label: label, Data: data, Highlight: data == "done"}}}})
+	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: p.AskPost, Text: p.AskText, Buttons: [][]addon.Button{{button}}})
 	p.AskPost, p.AskText = "", ""
 }
 
@@ -3052,11 +3060,8 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool, sentK
 	p.Active = now
 	// The question's buttons show the choice made.
 	if offer := p.PictureOffer; offer != nil {
-		if notice := p.PictureNotices[offer.Notice]; notice.Post != "" {
-			s.markLocked(c.Chat, p, chosenLabel(p.Choices, n))
-		} else {
-			s.chosenLocked(c.Chat, p, n)
-		}
+		s.markButtonLocked(c.Chat, p, addon.Button{Label: chosenLabel(p.Choices, n), Data: "done",
+			Highlight: true, Style: pictureButtonStyle(n)})
 		delete(p.PictureNotices, offer.Notice)
 		p.PictureOffer = nil
 		p.Choices, p.Input, p.Open = offer.Choices, offer.Input, false

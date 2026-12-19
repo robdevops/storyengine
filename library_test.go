@@ -404,6 +404,9 @@ func TestIncomingPictureOffer(t *testing.T) {
 			t.Fatal("image shown before acceptance")
 		}
 		if op.Text == "_[Incoming Picture]_" && len(op.Buttons) == 2 && op.Buttons[0][0].Label == "Accept" {
+			if op.Buttons[0][0].Style != "success" || op.Buttons[1][0].Style != "danger" {
+				t.Fatalf("expected green accept and red decline: %+v", op.Buttons)
+			}
 			accept, notice = op.Buttons[0][0].Data, op.ID
 		}
 	}
@@ -416,7 +419,7 @@ func TestIncomingPictureOffer(t *testing.T) {
 	var revealed, marked bool
 	for _, op := range r.ops() {
 		if op.Op == "buttons" && op.Post == notice {
-			marked = true
+			marked = len(op.Buttons) == 1 && op.Buttons[0][0].Style == "success"
 		}
 		if op.Text == "First caption." && len(op.Images) == 1 && op.Images[0].Name == "a.png" {
 			revealed = true
