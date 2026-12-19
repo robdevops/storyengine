@@ -123,3 +123,16 @@ func methodCalls(m *clr.Method) []*clr.Member {
 	}
 	return calls
 }
+
+// pictureOfferContinues checks whether the command can continue its block
+// independently of the notification's click handlers.
+func pictureOfferContinues(command *clr.Type) bool {
+	onEnter := command.Method("OnEnter")
+	continues := func(e ilEvent) bool { return e.kind == evContinue }
+	if slices.ContainsFunc(methodEvents(onEnter), continues) {
+		return true
+	}
+	return slices.ContainsFunc(methodCalls(onEnter), func(m *clr.Member) bool {
+		return m.Is(nsUnity, "MonoBehaviour", "StartCoroutine")
+	}) && codeOf(command).has(continues)
+}

@@ -534,6 +534,9 @@ func TestFungusChain(t *testing.T) {
 	gm.Scenes[1].Hotspots = []fungus.Hotspot{{Message: "again", Label: "Read again", Active: true}}
 	o := gardenOptions()
 	o.PictureName = func(s *fungus.Scene, p unity.PPtr) string { return "note.png" }
+	pic := o.Pictures[aliceSends]
+	pic.Continues = true
+	o.Pictures[aliceSends] = pic
 	o.Takes = map[string][]FungusSave{aliceSends: {{Key: "lastNote", From: "notes"}, {Key: "read", From: "notes", Add: -1}, {Key: "got", Add: 3}}}
 	s := parseFungus(t, gm, o)
 	got := playFungus(t, s, nil)
@@ -543,7 +546,7 @@ func TestFungusChain(t *testing.T) {
 		}
 	}
 	// With no package to show them, the pictures are left out.
-	want := []string{"I'll send you notes.", "The first.", "Did you get it?", "Incoming Picture", "The last."}
+	want := []string{"I'll send you notes.", "Did you get it?", "The first.", "Incoming Picture", "The last."}
 	if !slices.Equal(got.lines, want) || !slices.Equal(got.choices, []string{"Read again"}) {
 		t.Errorf("lines %q\nwant  %q\nchoices %q", got.lines, want, got.choices)
 	}

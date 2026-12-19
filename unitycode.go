@@ -69,6 +69,7 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 		if p, ok := pictureFields(d, t); ok {
 			p.Offer = pictureOfferIn(g, t)
 			if p.Offer {
+				p.Continues = pictureOfferContinues(t)
 				n["picture offer"]++
 			}
 			o.Pictures = setIn(o.Pictures, name, p)

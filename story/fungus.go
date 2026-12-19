@@ -103,6 +103,7 @@ type FungusDialog struct {
 type FungusPicture struct {
 	Sprite, Text, Final string
 	Offer               bool // the package lets the player open or dismiss the picture
+	Continues           bool // the command continues its block while the offer is open
 }
 
 // FungusChain is a message a command sends: Prefix and the number saved
@@ -1511,6 +1512,15 @@ func (c *fConv) writeBlock(fb *fBlock, said bool) {
 	st := fState{vals: map[*fungus.Var]int64{}, saved: map[string]int64{}}
 	w := &fWriter{c: c, p: p, fb: fb, skip: said, said: said}
 	w.seq(fb.tree, &st)
+	// Some notification commands continue their block while their UI is
+	// open. Send that dialogue before asking in chat, but leave the
+	// notification's follow-up after the decision.
+	for _, offer := range w.offers {
+		p.line(fmt.Sprintf("<<if %s is 1 and %s is 0>>", offer.pending, tmpGone))
+		p.line(fmt.Sprintf("<<set %s to 0>>", offer.pending))
+		w.say(offer.tag, offer.bubbles, &st)
+		p.line("<<endif>>")
+	}
 	for i, d := range w.dispatches {
 		p.line(fmt.Sprintf("<<if %s is %d and %s is 0>>", c.chainVar(fb, said), i+1, tmpGone))
 		c.dispatch(p, fb.scene, d.ch, d.at, false)
@@ -1601,6 +1611,12 @@ type fWriter struct {
 	skip       bool // the first line is left out: it is the choice's reply
 	said       bool // the passage is the block without its first line
 	dispatches []fDispatch
+	offers     []fPictureOffer
+}
+
+type fPictureOffer struct {
+	pending, tag string
+	bubbles      []fBubble
 }
 
 type fDispatch struct {
@@ -1825,7 +1841,13 @@ func (w *fWriter) cmd(cm *fungus.Cmd, st *fState) (may, all bool, closer string)
 			}
 			bs = []fBubble{{text: img + caption}}
 		}
-		w.say(c.tagOf(cm), bs, st)
+		if pic.Offer && pic.Continues && img != "" {
+			pending := fmt.Sprintf("_offer%d%s_%d", w.fb.n, saidMark(w.said), len(w.offers)+1)
+			w.offers = append(w.offers, fPictureOffer{pending, c.tagOf(cm), bs})
+			p.line(fmt.Sprintf("<<set %s to 1>>", pending))
+		} else {
+			w.say(c.tagOf(cm), bs, st)
+		}
 		if !(pic.Final != "" && fBool(f, pic.Final)) {
 			for _, sv := range c.o.Takes[cm.Class] {
 				v := strconv.Itoa(sv.Add)
