@@ -458,13 +458,13 @@ func TestUnityPicture(t *testing.T) {
 		t.Fatal(err)
 	}
 	sprites := map[int64]unity.PPtr{1: {PathID: background}, 2: {PathID: foreground}}
-	scene := &fungus.Scene{File: "level0", OpeningArt: sprites[1], UISprites: sprites,
+	scene := &fungus.Scene{File: "level0", UISprites: sprites,
 		ArtParents: map[int64][]int64{2: {1}},
 		ArtRects: map[int64]unity.UIRect{
 			1: {Size: [2]float32{2, 1}},
 			2: {AnchorMin: [2]float32{0.5, 0}, AnchorMax: [2]float32{0.5, 0}, Size: [2]float32{1, 1}, Scale: [3]float32{1, 1, 1}},
 		}}
-	layered, err := unityPicture(dir, unityViewPictureName(scene, sprites[2]))
+	layered, err := unityPicture(dir, unityViewPictureName(scene, 2))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -473,6 +473,12 @@ func TestUnityPicture(t *testing.T) {
 		color.NRGBAModel.Convert(m.At(0, 0)) != (color.NRGBA{0, 0, 255, 255}) ||
 		color.NRGBAModel.Convert(m.At(1, 0)) != (color.NRGBA{255, 0, 0, 255}) {
 		t.Fatalf("unexpected composite: %v, %v, %v", m.Bounds(), m.At(0, 0), m.At(1, 0))
+	}
+	scene.UISprites[3] = sprites[2]
+	scene.ArtParents[3] = []int64{1}
+	scene.ArtRects[3] = unity.UIRect{Size: [2]float32{1, 1}, Scale: [3]float32{1, 1, 1}}
+	if unityViewPictureName(scene, 2) == unityViewPictureName(scene, 3) {
+		t.Fatal("reused sprites lost their individual placements")
 	}
 	for _, name := range broken {
 		if _, err := unityPicture(dir, name); err == nil {

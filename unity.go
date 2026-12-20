@@ -390,10 +390,10 @@ func unityPictureName(s *fungus.Scene, p unity.PPtr) string {
 	return fmt.Sprintf("%s/%d/%d.png", s.File, p.FileID, p.PathID)
 }
 
-func unityViewPictureName(s *fungus.Scene, p unity.PPtr) string {
-	name := strings.TrimSuffix(unityPictureName(s, p), ".png")
-	if overlay, ok := unityOverlay(s, p); ok {
-		name += fmt.Sprintf("~%d~%d~%d~%d~%d~%d", s.OpeningArt.FileID, s.OpeningArt.PathID,
+func unityViewPictureName(s *fungus.Scene, object int64) string {
+	name := strings.TrimSuffix(unityPictureName(s, s.UISprites[object]), ".png")
+	if background, overlay := unityOverlay(s, object); !background.Null() {
+		name += fmt.Sprintf("~%d~%d~%d~%d~%d~%d", background.FileID, background.PathID,
 			overlay.Min.X, overlay.Min.Y, overlay.Max.X, overlay.Max.Y)
 	}
 	return name + ".png"
@@ -402,47 +402,38 @@ func unityViewPictureName(s *fungus.Scene, p unity.PPtr) string {
 // overlayUnits keeps normalized placement in the cached picture name.
 const overlayUnits = 1000000
 
-// unityOverlay recognizes a separately revealed child of the scene's
-// opening image when both rectangles have fixed, axis-aligned layouts.
-func unityOverlay(s *fungus.Scene, sprite unity.PPtr) (image.Rectangle, bool) {
-	if s.OpeningArt.Null() || sprite == s.OpeningArt {
-		return image.Rectangle{}, false
+// unityOverlay recognizes a separately revealed child of a scene image when both rectangles have fixed, axis-aligned layouts.
+func unityOverlay(s *fungus.Scene, id int64) (unity.PPtr, image.Rectangle) {
+	parents := s.ArtParents[id]
+	if len(parents) == 0 {
+		return unity.PPtr{}, image.Rectangle{}
 	}
-	var bounds image.Rectangle
-	for id, sp := range s.UISprites {
-		if sp != sprite {
-			continue
-		}
-		parents := s.ArtParents[id]
-		if len(parents) == 0 || s.UISprites[parents[0]] != s.OpeningArt {
-			return image.Rectangle{}, false
-		}
-		child, parent := s.ArtRects[id], s.ArtRects[parents[0]]
-		if parent.AnchorMin != parent.AnchorMax || child.AnchorMin != child.AnchorMax ||
-			child.Rotation[0] != 0 || child.Rotation[1] != 0 || child.Rotation[2] != 0 {
-			return image.Rectangle{}, false
-		}
-		var edges [4]int
-		for axis := range 2 {
-			size, base := float64(child.Size[axis]*child.Scale[axis]), float64(parent.Size[axis])
-			start := float64(child.AnchorMin[axis]) + (float64(child.Position[axis])-size*float64(child.Pivot[axis]))/base
-			if axis == 1 {
-				start = 1 - start - size/base
-			}
-			end := start + size/base
-			if !(base > 0 && size > 0 && start >= -4 && end <= 4) {
-				return image.Rectangle{}, false
-			}
-			edges[axis] = int(math.Round(start * overlayUnits))
-			edges[axis+2] = int(math.Round(end * overlayUnits))
-		}
-		rect := image.Rect(edges[0], edges[1], edges[2], edges[3])
-		if rect.Empty() || !bounds.Empty() && rect != bounds {
-			return image.Rectangle{}, false
-		}
-		bounds = rect
+	background := s.UISprites[parents[0]]
+	child, parent := s.ArtRects[id], s.ArtRects[parents[0]]
+	if background.Null() || background == s.UISprites[id] ||
+		parent.AnchorMin != parent.AnchorMax || child.AnchorMin != child.AnchorMax ||
+		child.Rotation[0] != 0 || child.Rotation[1] != 0 || child.Rotation[2] != 0 {
+		return unity.PPtr{}, image.Rectangle{}
 	}
-	return bounds, !bounds.Empty()
+	var edges [4]int
+	for axis := range 2 {
+		size, base := float64(child.Size[axis]*child.Scale[axis]), float64(parent.Size[axis])
+		start := float64(child.AnchorMin[axis]) + (float64(child.Position[axis])-size*float64(child.Pivot[axis]))/base
+		if axis == 1 {
+			start = 1 - start - size/base
+		}
+		end := start + size/base
+		if !(base > 0 && size > 0 && start >= -4 && end <= 4) {
+			return unity.PPtr{}, image.Rectangle{}
+		}
+		edges[axis] = int(math.Round(start * overlayUnits))
+		edges[axis+2] = int(math.Round(end * overlayUnits))
+	}
+	rect := image.Rect(edges[0], edges[1], edges[2], edges[3])
+	if rect.Empty() {
+		return unity.PPtr{}, image.Rectangle{}
+	}
+	return background, rect
 }
 
 // unityPicture is the picture, a PNG, that name (as unityPictureName

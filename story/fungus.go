@@ -85,7 +85,7 @@ type FungusOptions struct {
 	// shows, for <<img>>; nil names it "sprite:FILE:FILEID:PATHID".
 	PictureName func(s *fungus.Scene, p unity.PPtr) string
 	// ViewPictureName optionally names a composited scene illustration.
-	ViewPictureName func(s *fungus.Scene, p unity.PPtr) string
+	ViewPictureName func(s *fungus.Scene, object int64) string
 }
 
 // FungusSpeaker is a speaker's tag and the name StorySpeakers gives it,
@@ -1775,14 +1775,14 @@ func (w *fWriter) seq(nodes []fNode, st *fState) (may, all bool) {
 	}()
 	for i, n := range nodes {
 		if n.cmd != nil {
-			sprite := w.viewArt(nodes, i)
-			if n.cmd.Class == "Fungus.FadeUI" && (!sprite.Null() || w.fadeBackdrop(n.cmd, nodes[i+1:])) {
+			view := w.viewArt(nodes, i)
+			if n.cmd.Class == "Fungus.FadeUI" && (view != 0 || w.fadeBackdrop(n.cmd, nodes[i+1:])) {
 				if duration := viewFadeDuration(n.cmd); duration > 0 {
 					st.beat += duration
 					w.writeBeat(st, 0.1)
 				}
 			}
-			w.showView(sprite, st)
+			w.showView(view, st)
 			m, a, closer := w.cmd(n.cmd, nodes[i+1:], st)
 			if closer != "" {
 				closers = append(closers, closer)
@@ -1987,15 +1987,15 @@ func (w *fWriter) pictureAccepted(cm *fungus.Cmd, pic FungusPicture, st *fState)
 	}
 }
 
-// revealedSprite recognizes narration immediately followed by activating
+// revealedView recognizes narration immediately followed by activating
 // and fading in one UI image. Other sprite swaps are presentation only.
-func (w *fWriter) revealedSprite(following []fNode) unity.PPtr {
+func (w *fWriter) revealedView(following []fNode) int64 {
 	if w.c.o.PictureName == nil || len(following) < 2 {
-		return unity.PPtr{}
+		return 0
 	}
 	activate, fade := following[0].cmd, following[1].cmd
 	if activate == nil || activate.Class != fcSetActive || fade == nil || fade.Class != "Fungus.FadeUI" {
-		return unity.PPtr{}
+		return 0
 	}
 	scene := w.fb.scene
 	active := w.c.actives(scene, activate)
@@ -2003,12 +2003,16 @@ func (w *fWriter) revealedSprite(following []fNode) unity.PPtr {
 	alpha := fField(fade.F, "targetAlpha", "floatVal").Float
 	if len(active) != 1 || !active[0].on || len(targets.Items) != 1 ||
 		targets.Items[0].PPtr != active[0].g || alpha <= 0 || !fRef(fade.F, "targetAlpha", "floatRef").Null() {
-		return unity.PPtr{}
+		return 0
 	}
 	if w.fadeBackdrop(fade, following[2:]) {
-		return unity.PPtr{}
+		return 0
 	}
-	return scene.UISprites[active[0].g.PathID]
+	id := active[0].g.PathID
+	if scene.UISprites[id].Null() {
+		return 0
+	}
+	return id
 }
 
 // transitionTarget is the one view a transition activates.
@@ -2027,86 +2031,85 @@ func (w *fWriter) transitionTarget(cm *fungus.Cmd) unity.PPtr {
 
 // preparedViewArt is a large child enabled just before its enclosing
 // view is shown. The transition reveals the child and its backdrop together.
-func (w *fWriter) preparedViewArt(prepare, transition *fungus.Cmd) unity.PPtr {
+func (w *fWriter) preparedViewArt(prepare, transition *fungus.Cmd) int64 {
 	if prepare == nil || prepare.Class != fcSetActive || transition == nil || !w.c.o.ViewTransitions[transition.Class] {
-		return unity.PPtr{}
+		return 0
 	}
 	scene := w.fb.scene
 	active := w.c.actives(scene, prepare)
 	if len(active) != 1 || !active[0].on {
-		return unity.PPtr{}
+		return 0
 	}
 	child := active[0].g.PathID
 	parent := w.transitionTarget(transition)
 	if parent.Null() || !scene.LargeArt[child] || scene.RevealBackdrops[child] ||
 		!slices.Contains(scene.ArtParents[child], parent.PathID) {
-		return unity.PPtr{}
+		return 0
 	}
-	return scene.UISprites[child]
+	return child
 }
 
 // viewArt follows authored reveals, scene transitions and large panels
 // toggled on directly. A thought can carry the image for an adjacent fade.
-func (w *fWriter) viewArt(nodes []fNode, i int) unity.PPtr {
+func (w *fWriter) viewArt(nodes []fNode, i int) int64 {
 	cm := nodes[i].cmd
 	scene := w.fb.scene
 	if w.c.o.ViewTransitions[cm.Class] {
 		if i > 0 {
-			if child := w.preparedViewArt(nodes[i-1].cmd, cm); !child.Null() {
+			if child := w.preparedViewArt(nodes[i-1].cmd, cm); child != 0 {
 				return child
 			}
 		}
 		target := w.transitionTarget(cm).PathID
 		if scene.LargeArt[target] && !scene.RevealBackdrops[target] {
-			return scene.UISprites[target]
+			return target
 		}
-		return unity.PPtr{}
+		return 0
 	}
 	if cm.Class == "Fungus.FadeUI" {
 		if w.fadeBackdrop(cm, nodes[i+1:]) {
-			return unity.PPtr{}
+			return 0
 		}
 		if i >= 2 {
 			before := nodes[i-2].cmd
 			if before != nil && before.Is(fcSay) && w.c.tags[w.c.key(before)].Italic &&
-				!w.revealedSprite(nodes[i-1:]).Null() {
-				return unity.PPtr{}
+				w.revealedView(nodes[i-1:]) != 0 {
+				return 0
 			}
 		}
 		return fadeArt(scene, cm)
 	}
 	if cm.Class == fcSetActive {
-		if i+1 < len(nodes) && !w.preparedViewArt(cm, nodes[i+1].cmd).Null() {
-			return unity.PPtr{}
+		if i+1 < len(nodes) && w.preparedViewArt(cm, nodes[i+1].cmd) != 0 {
+			return 0
 		}
 		active := w.c.actives(scene, cm)
 		if len(active) == 1 && active[0].on && scene.LargeArt[active[0].g.PathID] &&
 			!scene.RevealBackdrops[active[0].g.PathID] {
-			sprite := scene.UISprites[active[0].g.PathID]
+			id := active[0].g.PathID
 			for _, n := range nodes[i+1:] {
 				if n.cmd == nil || n.cmd.Is(fcSay) || n.cmd.Class == fcMenu ||
 					n.cmd.Class == fcCall || n.cmd.Class == fcInvoke {
 					break
 				}
-				if fadeArt(scene, n.cmd) == sprite {
-					return unity.PPtr{}
+				if fadeArt(scene, n.cmd) == id {
+					return 0
 				}
 			}
-			return sprite
+			return id
 		}
 	}
-	return unity.PPtr{}
+	return 0
 }
 
 // fadeBackdrop identifies a known backdrop or one followed immediately
 // by activation of the artwork it contains.
 func (w *fWriter) fadeBackdrop(cm *fungus.Cmd, following []fNode) bool {
 	scene := w.fb.scene
-	if fadeArt(scene, cm).Null() {
+	parent := fadeArt(scene, cm)
+	if parent == 0 {
 		return false
 	}
-	targets, _ := cm.F.Field("targetObjects")
-	parent := targets.Items[0].PPtr.PathID
 	if scene.RevealBackdrops[parent] {
 		return true
 	}
@@ -2130,35 +2133,35 @@ func viewFadeDuration(cm *fungus.Cmd) float64 {
 	return max(0, fField(cm.F, "duration", "floatVal").Float)
 }
 
-func fadeArt(scene *fungus.Scene, cm *fungus.Cmd) unity.PPtr {
+func fadeArt(scene *fungus.Scene, cm *fungus.Cmd) int64 {
 	if cm.Class != "Fungus.FadeUI" || fField(cm.F, "targetAlpha", "floatVal").Float <= 0 ||
 		!fRef(cm.F, "targetAlpha", "floatRef").Null() {
-		return unity.PPtr{}
+		return 0
 	}
 	targets, _ := cm.F.Field("targetObjects")
 	if len(targets.Items) != 1 {
-		return unity.PPtr{}
+		return 0
 	}
 	target := targets.Items[0].PPtr
 	if target.FileID != 0 || !scene.LargeArt[target.PathID] {
-		return unity.PPtr{}
+		return 0
 	}
-	return scene.UISprites[target.PathID]
+	return target.PathID
 }
 
-func (w *fWriter) showView(sprite unity.PPtr, st *fState) {
-	if sprite.Null() || w.c.o.PictureName == nil {
+func (w *fWriter) showView(id int64, st *fState) {
+	if id == 0 || w.fb.scene.UISprites[id].Null() || w.c.o.PictureName == nil {
 		return
 	}
 	w.owed(st)
-	w.p.line(viewImage(w.viewPictureName(sprite)))
+	w.p.line(viewImage(w.viewPictureName(id)))
 }
 
-func (w *fWriter) viewPictureName(sprite unity.PPtr) string {
+func (w *fWriter) viewPictureName(id int64) string {
 	if name := w.c.o.ViewPictureName; name != nil {
-		return name(w.fb.scene, sprite)
+		return name(w.fb.scene, id)
 	}
-	return w.c.o.PictureName(w.fb.scene, sprite)
+	return w.c.o.PictureName(w.fb.scene, w.fb.scene.UISprites[id])
 }
 
 func viewImage(name string) string {
@@ -2235,8 +2238,8 @@ func (w *fWriter) cmd(cm *fungus.Cmd, following []fNode, st *fState) (may, all b
 		speaker := c.tags[c.key(cm)]
 		bs := w.text(fStr(f, "storyText"), speaker.Italic)
 		if speaker.Italic && len(bs) > 0 {
-			if sprite := w.revealedSprite(following); !sprite.Null() {
-				name := w.viewPictureName(sprite)
+			if id := w.revealedView(following); id != 0 {
+				name := w.viewPictureName(id)
 				last := &bs[len(bs)-1]
 				last.text = viewImage(name) + last.text
 				last.fade = viewFadeDuration(following[1].cmd)
