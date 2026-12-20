@@ -246,6 +246,21 @@ func (s *Story) MacroUses(name string) int {
 	return n
 }
 
+// HasPlayDelay reports whether the story has authored waits between passages.
+func (s *Story) HasPlayDelay() bool {
+	for name, p := range s.Passages {
+		if special[name] {
+			continue
+		}
+		for _, link := range s.linksIn(s.upToMark(split(p.Body)), true) {
+			if _, ok, _ := delayLink(link.Text); ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Imgs is the name of each picture the story's <<img>> macros show, once
 // each, in order.
 func (s *Story) Imgs() []string {

@@ -280,7 +280,7 @@ func TestFastButton(t *testing.T) {
 	r := newRig(t, nil)
 	r.story("test", bobChat, alice, true)
 	end := r.endOf()
-	if why := checkButtons(end.Buttons); why != "" || end.Buttons[0][1] != (addon.Button{Label: "⏩ Fast mode", Data: "fast.1"}) {
+	if why := checkButtons(end.Buttons); why != "" || end.Buttons[0][0] != (addon.Button{Label: "⏩ Fast mode", Data: "fast.1"}) {
 		t.Fatalf("the ending %s %+v", why, end.Buttons)
 	}
 	if got := r.press("fast.1", bobChat, bob); got != "" {
@@ -288,14 +288,14 @@ func TestFastButton(t *testing.T) {
 	}
 	ops := r.ops()
 	if len(ops) != 1 || ops[0].Op != "buttons" || ops[0].Post != end.ID || ops[0].Text != end.Text ||
-		len(ops[0].Buttons[0]) != 2 || ops[0].Buttons[0][0] != end.Buttons[0][0] ||
-		ops[0].Buttons[0][1] != (addon.Button{Label: "▶️ Normal pace", Data: "normal.1"}) {
+		len(ops[0].Buttons[0]) != 2 || ops[0].Buttons[0][1] != end.Buttons[0][1] ||
+		ops[0].Buttons[0][0] != (addon.Button{Label: "▶️ Normal pace", Data: "normal.1"}) {
 		t.Fatalf("after the press %+v", ops)
 	}
 	if got := r.press("normal.1", bobChat, bob); got != "" {
 		t.Fatalf("press normal %q", got)
 	}
-	if ops := r.ops(); len(ops) != 1 || ops[0].Buttons[0][1] != (addon.Button{Label: "⏩ Fast mode", Data: "fast.1"}) {
+	if ops := r.ops(); len(ops) != 1 || ops[0].Buttons[0][0] != (addon.Button{Label: "⏩ Fast mode", Data: "fast.1"}) {
 		t.Fatalf("after normal %+v", ops)
 	}
 	r.press("fast.1", bobChat, bob)
@@ -309,7 +309,7 @@ func TestFastButton(t *testing.T) {
 		t.Errorf("one with no run %q", got)
 	}
 	end = r.endOf()
-	if end.Buttons[0][1] != (addon.Button{Label: "▶️ Normal pace", Data: "normal.2"}) {
+	if end.Buttons[0][0] != (addon.Button{Label: "▶️ Normal pace", Data: "normal.2"}) {
 		t.Fatalf("the ending in fast mode %+v", end.Buttons)
 	}
 }

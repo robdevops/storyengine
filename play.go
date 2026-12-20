@@ -2057,26 +2057,22 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 	menu := backMenu(st, reached)
 	extras := s.extras[p.Story]
 	extras = extras[:min(len(extras), maxExtras)]
+	hasDelay := st.HasPlayDelay()
 	op := addon.Op{Op: "post", Chat: chat}
 	switch {
 	case p.Buttons:
-		// The start, the pace, the latest checkpoints in story order, and
-		// the extra stories.
-		if room := maxBack - 1 - len(extras); len(menu) > room {
-			menu = append(menu[:1], menu[len(menu)-room+1:]...)
-		}
 		op.OnPress = pressTool
 		var btns []addon.Button
-		for i, b := range menu {
-			// The buttons carry the run, so a press of an older ending's
-			// is refused.
-			btn := addon.Button{Label: "📚 Library", Data: libraryPress}
-			if b.at != againStart {
-				btn = addon.Button{Label: fitLabel("⏪ " + b.label), Data: fmt.Sprintf("back.%d.%d", p.Run, b.at)}
-			}
-			if btns = append(btns, btn); i == 0 {
-				btns = append(btns, paceButton(p.Run, ch.Fast))
-			}
+		if hasDelay {
+			btns = append(btns, paceButton(p.Run, ch.Fast))
+		}
+		// Reserve the last slot for Library and use the remaining
+		// space for the latest checkpoints, in story order.
+		rewinds := menu[1:]
+		room := maxBack - 1 - len(extras) - len(btns)
+		rewinds = rewinds[max(0, len(rewinds)-room):]
+		for _, b := range rewinds {
+			btns = append(btns, addon.Button{Label: fitLabel("⏪ " + b.label), Data: fmt.Sprintf("back.%d.%d", p.Run, b.at)})
 		}
 		for _, xid := range extras {
 			x := st.Extras[s.extraAt[xid]]
@@ -2087,18 +2083,21 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 			// not stopping a play since.
 			btns = append(btns, addon.Button{Label: fitLabel("▶️ " + x.Text), Data: fmt.Sprintf("%s.%d.%s", extraPress, p.Run, xid)})
 		}
-		for len(btns) > 0 {
-			n := min(len(btns), 5)
-			op.Buttons, btns = append(op.Buttons, btns[:n]), btns[n:]
+		btns = append(btns, addon.Button{Label: "📚 Library", Data: libraryPress})
+		for row := range slices.Chunk(btns, 5) {
+			op.Buttons = append(op.Buttons, row)
 		}
 	case len(menu) > 1:
 		cmds := []string{"/story restart"}
 		for _, b := range menu[1:] {
 			cmds = append(cmds, "/story rewind "+b.label)
 		}
-		text += "\n" + strings.Join(cmds, "\n") + "\n" + paceHint(ch.Fast)
+		text += "\n" + strings.Join(cmds, "\n")
 	default:
-		text += "\n/story restart to play again.\n" + paceHint(ch.Fast)
+		text += "\n/story restart to play again."
+	}
+	if !p.Buttons && hasDelay {
+		text += "\n" + paceHint(ch.Fast)
 	}
 	ch.Play = nil // so the commands below are resolved with no play on
 	if !p.Buttons {

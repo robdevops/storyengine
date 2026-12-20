@@ -164,8 +164,8 @@ func TestExtraEndingButtons(t *testing.T) {
 	if why := checkButtons(end.Buttons); why != "" {
 		t.Fatalf("the bot would refuse the buttons: %s %+v", why, end.Buttons)
 	}
-	if len(end.Buttons) != 5 || end.Buttons[0][2].Label != "⏪ Day 8" || end.Buttons[4][3].Label != "⏪ Day 29" ||
-		end.Buttons[4][4] != (addon.Button{Label: "▶️ Alice's Morning", Data: "x.1.many.extra1"}) {
+	if len(end.Buttons) != 5 || end.Buttons[0][0].Label != "⏪ Day 7" || end.Buttons[4][2].Label != "⏪ Day 29" ||
+		end.Buttons[4][4].Data != libraryPress || end.Buttons[4][3] != (addon.Button{Label: "▶️ Alice's Morning", Data: "x.1.many.extra1"}) {
 		t.Errorf("the ending %+v", end.Buttons)
 	}
 }
@@ -218,7 +218,7 @@ func TestExtraPlaces(t *testing.T) {
 	run := r.s.chats[aliceDM].Run
 	r.s.mu.Unlock()
 	if !strings.HasSuffix(end.Text, "\nBob's day is long.") || strings.Contains(end.Text, "Night") ||
-		end.Buttons[len(end.Buttons)-1][len(end.Buttons[len(end.Buttons)-1])-1] != (addon.Button{Label: "▶️ Bob's Dawn", Data: fmt.Sprintf("x.%d.lake.extra2", run)}) {
+		!slices.Equal(end.Buttons[0], []addon.Button{{Label: "▶️ Bob's Dawn", Data: fmt.Sprintf("x.%d.lake.extra2", run)}, {Label: "📚 Library", Data: libraryPress}}) {
 		t.Fatalf("the ending %q %+v", end.Text, end.Buttons)
 	}
 	r.story("lake", aliceDM, alice, false)

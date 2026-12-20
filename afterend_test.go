@@ -323,7 +323,7 @@ func TestAfterEndPace(t *testing.T) {
 	start := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	r := newRig(t, nil)
 	r.clock.now = start
-	writeStory(t, filepath.Join(r.dir, "stories"), "late", afterStory)
+	writeStory(t, filepath.Join(r.dir, "stories"), "late", strings.Replace(afterStory, ":: End\n", ":: End\n[[delay 5s]]\n", 1))
 	r.restart(nil)
 	r.utc()
 	r.story("late", aliceDM, alice, true)
