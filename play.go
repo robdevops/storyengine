@@ -612,7 +612,7 @@ func (s *server) installLocked(c *addon.Context, ch *chat, p *play) {
 
 // storyCommand is /story: with no story on, the list; else it resumes
 // the one on. /story <id> starts a story, /story stop ends the one on,
-// /story restart starts it again, /story <name> reset erases progress,
+// /story restart starts it again, /story reset <name> erases progress,
 // /story rewind goes back to the last
 // checkpoint reached, and /story rewind <label> to the one so labelled;
 // /story map shows the map of the story on, if it has one (mapCommand). A
@@ -642,10 +642,9 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	if !c.Group {
 		s.clearLanguageLocked(c.Chat, at)
 	}
-	resetName, last := lastWord(arg)
-	reset := strings.EqualFold(last, "reset")
+	resetName := storyResetName(arg)
 	name := arg
-	if !reset {
+	if resetName == "" {
 		name = s.startAliasLocked(at, arg) // keeps its case for a title
 	}
 	s.mu.Unlock()
@@ -665,7 +664,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	s.usedLocked(c.Chat, ch)
 	verb := "Resuming" // the story on, picked up again; "Starting" for a new one
 	switch {
-	case reset:
+	case resetName != "":
 		res := s.resetStoryLocked(c, ch, resetName)
 		s.mu.Unlock()
 		s.save()
@@ -773,11 +772,33 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	return s.renew(watch, addon.Text(playNotice(verb, title))), nil
 }
 
+// storyResetName reads reset before or after a story name.
+func storyResetName(arg string) string {
+	if name, word := lastWord(arg); strings.EqualFold(word, "reset") {
+		return name
+	}
+	i := strings.IndexFunc(arg, unicode.IsSpace)
+	if i < 0 || !strings.EqualFold(arg[:i], "reset") {
+		return ""
+	}
+	return strings.TrimSpace(arg[i:])
+}
+
 // resetStoryLocked erases the named game's progress in this DM. Languages
 // and extras share the same game, including the unlocks from its endings.
 // s.mu is held.
 func (s *server) resetStoryLocked(c *addon.Context, ch *chat, name string) addon.Result {
 	id, _, why := s.resolveLocked(ch, name)
+	if id == "" && why == "" {
+		// Accept an unclosed opening quote on a reset name.
+		first, width := utf8.DecodeRuneInString(name)
+		if strings.ContainsRune(quotes, first) && strings.LastIndexFunc(name, func(r rune) bool {
+			return strings.ContainsRune(quotes, r)
+		}) == 0 {
+			name = strings.TrimSpace(name[width:])
+			id, _, why = s.resolveLocked(ch, name)
+		}
+	}
 	if why != "" {
 		return addon.Text(commandNotice(why))
 	}
@@ -909,9 +930,8 @@ var stopWords = map[string]bool{"stop": true, "cancel": true, "quit": true, "end
 // own commands rather than a story's name: list, stop and its other
 // words, restart, rewind with or without a label, the paces, and map.
 func subcommand(arg string) bool {
-	_, last := lastWord(arg)
 	switch {
-	case last == "reset":
+	case storyResetName(arg) != "":
 		return true
 	case arg == "list" || arg == "continue" || stopWords[arg] || arg == "restart" || arg == "rewind" || strings.HasPrefix(arg, "rewind "):
 		return true

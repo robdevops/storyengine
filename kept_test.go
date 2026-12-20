@@ -119,6 +119,16 @@ func TestResetErasesStoryProgress(t *testing.T) {
 	if ch.Play != nil || len(ch.Kept["relay"]) != 0 {
 		t.Fatalf("reset left an active playthrough: %+v", ch)
 	}
+	for _, command := range []string{`reset "Start the Relay`, `reset "Start the Relay"`, "reset Start the Relay"} {
+		finish("relay")
+		if got := words(r.story(command, aliceDM, alice, true)); got != words(resp) {
+			t.Fatalf("%q produced %q", command, got)
+		}
+		ch = r.chatState(aliceDM)
+		if len(ch.Kept["relay"]) != 0 || len(ch.Found["relay"]) != 0 || len(ch.Found["garden"]) != 1 {
+			t.Fatalf("%q erased the wrong progress: %+v", command, ch)
+		}
+	}
 }
 
 // TestKeptMoved: a story's kept variables move with its saves to the
