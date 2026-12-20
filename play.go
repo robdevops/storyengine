@@ -1226,6 +1226,9 @@ func (s *server) wantKeys(p *play) []string {
 	if replies := s.outgoingReplyKeys(p); replies != nil {
 		return slices.DeleteFunc(replies, func(k string) bool { return k == "" })
 	}
+	if p.Buttons && (s.cfg.KeyboardOutgoingOnly || s.hasOutgoingMenu(p)) {
+		return nil
+	}
 	if len(p.Choices) > maxKeys || (!p.UsedKeys &&
 		(s.cfg.KeyboardOutgoingOnly || s.hasOutgoingMenu(p))) {
 		return nil
@@ -1251,9 +1254,9 @@ func (s *server) hasOutgoingMenu(p *play) bool {
 	})
 }
 
-// outgoingReplyKeys uses one keyboard for a menu in a story with
-// outgoing dialogue. A menu label distinct from its spoken reply gets
-// its own bracketed key, then the spoken reply is offered after selection.
+// outgoingReplyKeys puts a menu on the reply keyboard when every option
+// can be sent as written. If any option needs a separate label, use inline
+// buttons for the whole menu where supported, or bracketed keys otherwise.
 func (s *server) outgoingReplyKeys(p *play) []string {
 	if !s.cfg.Keyboard || !p.Keyboard || p.PictureOffer != nil || len(p.Choices) > maxKeys || !s.hasOutgoingMenu(p) {
 		return nil
@@ -1262,6 +1265,9 @@ func (s *server) outgoingReplyKeys(p *play) []string {
 	for _, c := range p.Choices {
 		key := outgoingReplyText(c)
 		if fold(c.Text) != fold(c.Reply) || !p.validReplyKey(key) || slices.Contains(keys, key) {
+			if p.Buttons {
+				return nil
+			}
 			key = "[" + strings.TrimSpace(c.Text) + "]"
 		}
 		if !p.validReplyKey(key) || slices.Contains(keys, key) {
@@ -3110,11 +3116,11 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool, sentK
 	if len(sentKey) > 0 && sentKey[0] && choice.KeyboardLines <= len(p.Lines) {
 		p.Lines = p.Lines[choice.KeyboardLines:]
 	}
-	if pressed && choice.Reply != "" && fold(choice.Reply) != fold(choice.Text) {
+	if pressed && choice.Reply != "" {
 		if s.cfg.Keyboard && p.Keyboard && p.validReplyKey(strings.TrimSpace(choice.Reply)) {
-			// The menu key selected the action. Let the player send its dialogue next.
+			// The menu selected the action. Let the player send its dialogue next.
 			p.Lines = slices.Insert(p.Lines, 0, playerMark+choice.Reply)
-		} else {
+		} else if fold(choice.Reply) != fold(choice.Text) {
 			s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: outboundLine(choice.Reply)})
 		}
 	}

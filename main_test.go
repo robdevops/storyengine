@@ -2415,16 +2415,17 @@ func TestTelegramSendsOutgoingChoiceAsPlayerMessage(t *testing.T) {
 	r.clock.advance(time.Minute)
 	ops := r.ops()
 	if len(ops) != 1 || ops[0].Text != "Ready?" ||
-		!slices.Equal(ops[0].Keyboard, []string{"[Wait outside]", "[Send a note]"}) || len(ops[0].Buttons) != 0 {
-		t.Fatalf("choice keyboard %+v", ops)
+		len(ops[0].Keyboard) != 0 || len(ops[0].Buttons) != 2 || len(ops[0].Buttons[1]) != 1 ||
+		ops[0].Buttons[1][0].Label != "Send a note" {
+		t.Fatalf("inline choices %+v", ops)
 	}
 
 	ctx = from(aliceDM, alice, r.clock.Now())
 	ctx.Network, ctx.Buttons, ctx.Keyboard = "telegram", true, true
-	r.c.tool(replyTool, map[string]string{"text": "[Send a note]"}, ctx)
+	r.c.tool(pressTool, map[string]string{"press": ops[0].Buttons[1][0].Data}, ctx)
 	r.clock.advance(time.Minute)
 	ops = r.ops()
-	if len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{message}) {
+	if len(ops) != 2 || ops[0].Op != "buttons" || !slices.Equal(ops[1].Keyboard, []string{message}) {
 		t.Fatalf("expected the dialogue after the menu choice: %+v", ops)
 	}
 	r.c.tool(replyTool, map[string]string{"text": message}, ctx)
@@ -2452,5 +2453,13 @@ func TestOutgoingReplyKeysKeepMessagesIntact(t *testing.T) {
 	}}
 	if got := s.outgoingReplyKeys(p); !slices.Equal(got, []string{"[Confirm]", "[Decline]", "[More]", "[Another note]", "[Command]"}) {
 		t.Fatalf("outgoing keys %q", got)
+	}
+	p.Buttons, p.UsedKeys = true, true
+	if got := s.wantKeys(p); len(got) != 0 {
+		t.Fatalf("category menu should use inline buttons, got keys %q", got)
+	}
+	p.Choices = []story.Link{{Text: "I’m ready.", Reply: "I’m ready."}}
+	if got := s.wantKeys(p); !slices.Equal(got, []string{"I’m ready."}) {
+		t.Fatalf("spoken menu keys %q", got)
 	}
 }

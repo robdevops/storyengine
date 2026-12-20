@@ -145,13 +145,13 @@ All right.
 	r.clock.advance(time.Minute)
 	ops := r.ops()
 	reply := "Let's go to the garden and see if the gate is open."
-	if len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{"[Garden]", "[House]"}) {
+	if len(ops) != 1 || len(ops[0].Keyboard) != 0 || len(ops[0].Buttons) != 2 || ops[0].Buttons[0][0].Label != "Garden" || ops[0].Buttons[1][0].Label != "House" {
 		t.Fatalf("expected the authored choice labels: %+v", ops)
 	}
-	r.c.tool(replyTool, map[string]string{"text": "[Garden]"}, ctx)
+	r.c.tool(pressTool, map[string]string{"press": ops[0].Buttons[0][0].Data}, ctx)
 	r.clock.advance(time.Minute)
 	ops = r.ops()
-	if len(ops) != 1 || ops[0].Text != statusLine("Choose your reply") || !slices.Equal(ops[0].Keyboard, []string{reply}) {
+	if len(ops) != 2 || ops[0].Op != "buttons" || ops[1].Text != statusLine("Choose your reply") || !slices.Equal(ops[1].Keyboard, []string{reply}) {
 		t.Fatalf("expected a separate key for the full reply: %+v", ops)
 	}
 	r.c.tool(replyTool, map[string]string{"text": reply}, ctx)
@@ -190,13 +190,14 @@ Done.
 	r.c.tool(replyTool, map[string]string{"text": "I am ready."}, ctx)
 	r.clock.advance(time.Minute)
 	ops = r.ops()
-	if len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{"[Stay]", "[Go]"}) || ops[0].NoKeyboard {
-		t.Fatalf("expected the next choices to replace the keyboard directly, got %+v", ops)
+	if len(ops) != 2 || !slices.Equal(ops[0].Keyboard, []string{blankReplyKey}) || ops[0].NoKeyboard ||
+		len(ops[1].Buttons) != 2 || ops[1].Buttons[1][0].Label != "Go" {
+		t.Fatalf("expected an inert keyboard and inline choices, got %+v", ops)
 	}
 
-	r.c.tool(replyTool, map[string]string{"text": "[Go]"}, ctx)
+	r.c.tool(pressTool, map[string]string{"press": ops[1].Buttons[1][0].Data}, ctx)
 	r.clock.advance(time.Minute)
 	if !slices.Contains(r.posts(), "Done.") {
-		t.Fatal("bracketed choice did not advance the story")
+		t.Fatal("inline choice did not advance the story")
 	}
 }
