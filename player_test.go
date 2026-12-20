@@ -121,7 +121,7 @@ func TestTelegramWaitsForStandaloneOutgoingLine(t *testing.T) {
 		t.Fatalf("expected the story to continue and clear the reply key, got %+v", ops)
 	}
 	if !slices.ContainsFunc(ops, func(op outboxOp) bool {
-		return op.Text == "_[Choose your reply]_" &&
+		return op.Text == "_[Choose your dialogue]_" &&
 			slices.Equal(op.Keyboard, []string{"Should we check the rest of the garden before heading back to the house?"})
 	}) {
 		t.Fatalf("expected the full outgoing line on the keyboard, got %+v", ops)
