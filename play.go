@@ -1194,27 +1194,21 @@ func choiceOf(text string, n int) int {
 	return 0
 }
 
-// choiceLabels is each choice's button label: its text, or its letter when
-// a text won't fit (maxLabel characters) or two are the same; numbered says
-// which.
-func choiceLabels(cs []story.Link, replyKeys ...string) (out []string, numbered bool) {
-	out = make([]string, len(cs))
+// choiceLabels fits choice text to inline buttons. Distinguish labels
+// that become identical after truncation.
+func choiceLabels(cs []story.Link) []string {
+	labels := make([]string, len(cs))
+	counts := make(map[string]int, len(cs))
 	for i, c := range cs {
-		if i < len(replyKeys) && replyKeys[i] != "" {
-			continue
-		}
-		t := strings.TrimSpace(c.Text)
-		if t == "" || utf8.RuneCountInString(t) > maxLabel || slices.Contains(out[:i], t) {
-			numbered = true
-		}
-		out[i] = t
+		labels[i] = cmp.Or(fitLabel(c.Text), choiceLetter(i))
+		counts[labels[i]]++
 	}
-	if numbered {
-		for i := range out {
-			out[i] = choiceLetter(i)
+	for i, label := range labels {
+		if counts[label] > 1 {
+			labels[i] = fitLabel(choiceLetter(i) + ". " + label)
 		}
 	}
-	return out, numbered
+	return labels
 }
 
 // wantKeys are the labels p's DM keyboard should show: the waiting
@@ -1226,7 +1220,7 @@ func (s *server) wantKeys(p *play) []string {
 	if p.Open && p.Outgoing != "" {
 		return []string{p.Outgoing}
 	}
-	if !p.Open || len(p.Choices) == 0 || p.Input != nil {
+	if !p.Open || len(p.Choices) == 0 || p.Input != nil || p.PictureOffer != nil {
 		return nil
 	}
 	if replies := s.outgoingReplyKeys(p); replies != nil {
@@ -1236,19 +1230,18 @@ func (s *server) wantKeys(p *play) []string {
 		(s.cfg.KeyboardOutgoingOnly || s.hasOutgoingMenu(p))) {
 		return nil
 	}
-	ls, _ := choiceLabels(p.Choices)
-	if s.cfg.KeyboardOutgoingOnly {
-		shorten := slices.ContainsFunc(ls, func(label string) bool {
-			return utf8.RuneCountInString(label) > maxLabel-2
-		})
-		for i, label := range ls {
-			if shorten {
-				label = choiceLetter(i)
-			}
-			ls[i] = "[" + label + "]"
+	keys := make([]string, 0, len(p.Choices))
+	for _, c := range p.Choices {
+		key := strings.TrimSpace(c.Text)
+		if s.cfg.KeyboardOutgoingOnly && key != "" {
+			key = "[" + key + "]"
 		}
+		if !p.validReplyKey(key) || slices.Contains(keys, key) {
+			return nil
+		}
+		keys = append(keys, key)
 	}
-	return ls
+	return keys
 }
 
 func (s *server) hasOutgoingMenu(p *play) bool {
@@ -1287,8 +1280,8 @@ func (p *play) validReplyKey(key string) bool {
 const maxKeys = 5
 
 // offerLocked opens p's choices on the story's text or picture, using
-// buttons when available. A lettered list is included when buttons are
-// unavailable or show only a letter. An empty ask reuses p's previous
+// buttons or a reply keyboard when available. A lettered list is included
+// when neither can carry the choices. An empty ask reuses p's previous
 // text when the choices are shown again.
 // s.mu is held.
 func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.Image) {
@@ -1334,31 +1327,24 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	if ask != "" {
 		p.Ask = ask
 	}
-	replyKeys := s.outgoingReplyKeys(p)
-	_, numbered := choiceLabels(p.Choices, replyKeys...)
+	keyboard := len(s.wantKeys(p)) > 0
 	var rows [][]addon.Button
-	if p.Buttons {
-		rows = choiceButtons(p.Run, p.Step, p.Choices, 0, replyKeys...)
+	if p.Buttons && !keyboard {
+		rows = choiceButtons(p.Run, p.Step, p.Choices, 0)
 		if p.PictureOffer != nil {
 			rows[0][0].Style = addon.ButtonSuccess
 			rows[1][0].Style = addon.ButtonDanger
-		}
-		if want := s.wantKeys(p); replyKeys == nil && p.PictureOffer == nil && len(want) > 0 {
-			rows = nil // a question puts up the ordinary keyboard in place of its inline buttons
 		}
 	}
 	buttons := len(rows) > 0
 	var b strings.Builder
 	b.WriteString(styled(p.Ask))
-	if !buttons || numbered {
+	if !buttons && !keyboard {
 		separator := ""
 		if b.Len() != 0 {
 			separator = "\n\n"
 		}
 		for i, c := range p.Choices {
-			if replyKeys != nil && replyKeys[i] != "" {
-				continue
-			}
 			fmt.Fprintf(&b, "%s%s. %s", separator, choiceLetter(i), asReply(c.Text))
 			separator = "\n"
 		}

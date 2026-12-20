@@ -456,8 +456,8 @@ func TestButtons(t *testing.T) {
 }
 
 // TestAsk covers how a question is asked: /pick marks the buttons too;
-// a choice with no line before it is asked on its own; choices too long
-// for a button are numbered; /story asks an open choice again; and
+// a choice with no line before it is asked on its own; long choice labels
+// are shortened on their buttons; /story asks an open choice again; and
 // stopping marks the question.
 func TestAsk(t *testing.T) {
 	r := newRig(t, nil)
@@ -471,9 +471,9 @@ Done.
 	r.story("bare", aliceDM, alice, true)
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if len(ops) != 1 || ops[0].Text != "a. _A choice whose words are far too long for a button_\nb. _Short_" ||
-		len(ops[0].Buttons) != 2 || ops[0].Buttons[0][0].Label != "a" || ops[0].Buttons[1][0].Label != "b" {
-		t.Fatalf("numbered %+v", ops)
+	if len(ops) != 1 || ops[0].Text != statusLine("Choices") ||
+		len(ops[0].Buttons) != 2 || ops[0].Buttons[0][0].Label != fitLabel("A choice whose words are far too long for a button") || ops[0].Buttons[1][0].Label != "Short" {
+		t.Fatalf("inline choices %+v", ops)
 	}
 	// Asked again by /story, as a new message with fresh buttons, the
 	// earlier one's pointing to it; /pick marks the newest.
@@ -481,7 +481,7 @@ Done.
 	r.story("", aliceDM, alice, true)
 	ops = r.ops()
 	if len(ops) != 2 || ops[0].Op != "buttons" || ops[0].Post != first || ops[0].Buttons[0][0] != (addon.Button{Label: "↓ Asked again below", Data: "again"}) ||
-		ops[1].Text != "a. _A choice whose words are far too long for a button_\nb. _Short_" || len(ops[1].Buttons) != 2 {
+		ops[1].Text != statusLine("Choices") || len(ops[1].Buttons) != 2 {
 		t.Fatalf("asked again %+v", ops)
 	}
 	if got := r.press("again", aliceDM, alice); got != "Answer the question asked below." {
@@ -1476,14 +1476,14 @@ func TestBackLabels(t *testing.T) {
 }
 
 // TestChoiceLabels: a choice's text is its button's label up to maxLabel
-// characters; one longer letters every button.
+// characters; longer labels are shortened individually.
 func TestChoiceLabels(t *testing.T) {
 	fits := strings.Repeat("a", maxLabel)
-	if got, numbered := choiceLabels([]story.Link{{Text: "Alice waits."}, {Text: fits}}); numbered || got[1] != fits {
-		t.Errorf("%d characters: %q, numbered %v", maxLabel, got, numbered)
+	if got := choiceLabels([]story.Link{{Text: "Alice waits."}, {Text: fits}}); got[1] != fits {
+		t.Errorf("%d characters: %q", maxLabel, got)
 	}
-	if got, numbered := choiceLabels([]story.Link{{Text: "Alice waits."}, {Text: fits + "a"}}); !numbered || got[0] != "a" || got[1] != "b" {
-		t.Errorf("%d characters: %q, numbered %v", maxLabel+1, got, numbered)
+	if got := choiceLabels([]story.Link{{Text: "Alice waits."}, {Text: fits + "a"}}); got[0] != "Alice waits." || got[1] != fitLabel(fits+"a") {
+		t.Errorf("%d characters: %q", maxLabel+1, got)
 	}
 }
 
@@ -2225,7 +2225,7 @@ func TestKeyboard(t *testing.T) {
 	ops := r.ops()
 	if len(ops) != 2 || ops[0].Keyboard != nil || ops[0].NoKeyboard ||
 		!slices.Equal(ops[1].Keyboard, []string{"Go left", "Go right"}) || ops[1].Buttons != nil ||
-		!strings.Contains(ops[1].Text, "a. _Go left_") {
+		ops[1].Text != "Line two." {
 		t.Fatalf("lines %+v", ops)
 	}
 	kctx := from(aliceDM, alice, r.clock.Now())
@@ -2250,7 +2250,7 @@ func TestKeyboard(t *testing.T) {
 }
 
 // TestKeyboardAsk: a question with no line before it carries the keys
-// itself, and its choices numbered, as one post can't carry both.
+// itself, with a neutral prompt.
 func TestKeyboardAsk(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "bare", `:: Start
@@ -2270,7 +2270,7 @@ Done.
 			q = o
 		}
 	}
-	if !slices.Equal(q.Keyboard, []string{"Stay", "Go"}) || q.Buttons != nil || !strings.Contains(q.Text, "a. _Stay_") {
+	if !slices.Equal(q.Keyboard, []string{"Stay", "Go"}) || q.Buttons != nil || q.Text != statusLine("Choices") {
 		t.Fatalf("the question %+v", q)
 	}
 }
