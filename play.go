@@ -79,7 +79,8 @@ type play struct {
 	Keyboard   bool          `json:"keyboard,omitempty"` // the DM shows a reply keyboard
 	Outgoing   string        `json:"outgoing,omitempty"` // a player line waiting to be sent
 	KeyMax     int           `json:"keyMax,omitempty"`
-	UsedKeys   bool          `json:"usedKeys,omitempty"` // this play has shown reply keys
+	UsedKeys   bool          `json:"usedKeys,omitempty"`   // this play has shown reply keys
+	ChoiceKeys []string      `json:"choiceKeys,omitempty"` // shortcuts on the current text menu
 	SpeechKeys []speechKey   `json:"speechKeys,omitempty"`
 	Keys       []string      `json:"keys,omitempty"`    // the labels on the DM's reply keyboard now
 	Mark       *mark         `json:"mark,omitempty"`    // the last checkpoint reached
@@ -491,7 +492,7 @@ func (s *server) enterLocked(p *play, name string, m *mapState) error {
 
 func (s *server) applyRenderLocked(st *story.Story, p *play, m *mapState, r story.Result) {
 	p.PictureDecision = r.Decision
-	p.SpeechKeys = nil
+	p.SpeechKeys, p.ChoiceKeys = nil, nil
 	p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost, p.AskText = playLines(r), r.Choices, r.Input, false, "", "", ""
 	p.Lines = s.mapLinesLocked(st, p, m)
 	if own := len(r.Lines); own > 1 || own == 1 && !r.OwnBusy { // the speaker of its last line, its own busy line aside
@@ -1222,8 +1223,8 @@ func rewindButtonLabel(label string) string {
 	return fitLabel("⏪ " + label)
 }
 
-// choiceLetter is the letter choice i (from 0) is shown and picked by: a
-// to z, then its number.
+// choiceLetter is the positional shortcut for choice i (from 0): a to z,
+// then its number.
 func choiceLetter(i int) string {
 	if i < 26 {
 		return string(rune('a' + i))
@@ -1231,13 +1232,55 @@ func choiceLetter(i int) string {
 	return strconv.Itoa(i + 1)
 }
 
-// choiceOf is the choice, from 1, that text names of n: its letter, in
-// either case, or its number; 0 if none.
-func choiceOf(text string, n int) int {
+// textChoiceKeys reserves initials first, so resolving a collision
+// cannot steal the initial of an option later in the menu.
+func textChoiceKeys(choices []story.Link) []string {
+	keys := make([]string, len(choices))
+	var used [26]bool
+	initials := make([]int, len(choices))
+	for i, choice := range choices {
+		if at := strings.IndexFunc(choice.Text, unicode.IsLetter); at >= 0 {
+			r, _ := utf8.DecodeRuneInString(choice.Text[at:])
+			r = unicode.ToLower(r)
+			if r >= 'a' && r <= 'z' {
+				initials[i] = int(r - 'a')
+				if !used[initials[i]] {
+					keys[i], used[initials[i]] = string(r), true
+				}
+			}
+		}
+	}
+	for i, key := range keys {
+		if key != "" {
+			continue
+		}
+		for offset := range len(used) {
+			n := (initials[i] + offset) % len(used)
+			if !used[n] {
+				keys[i], used[n] = choiceLetter(n), true
+				break
+			}
+		}
+		if keys[i] == "" {
+			keys[i] = strconv.Itoa(i + 1)
+		}
+	}
+	return keys
+}
+
+// choiceOf returns a one-based index for a displayed shortcut or an
+// ordinal number. Older saves and button menus use positional letters.
+func choiceOf(text string, n int, keys []string) int {
 	t := strings.ToLower(strings.TrimSpace(text))
-	for i := range n {
-		if t == choiceLetter(i) {
+	if len(keys) == n && n > 0 {
+		if i := slices.Index(keys, t); i >= 0 {
 			return i + 1
+		}
+	} else {
+		for i := range n {
+			if t == choiceLetter(i) {
+				return i + 1
+			}
 		}
 	}
 	if v, err := strconv.Atoi(t); err == nil && v >= 1 && v <= n {
@@ -1351,6 +1394,7 @@ const maxKeys = 5
 // text when the choices are shown again.
 // s.mu is held.
 func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.Image) {
+	p.ChoiceKeys = nil
 	if p.Outgoing != "" {
 		p.Open = true
 		p.Due, p.Typing = time.Time{}, time.Time{}
@@ -1407,8 +1451,15 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 		if b.Len() != 0 {
 			separator = "\n\n"
 		}
+		if !p.Buttons {
+			p.ChoiceKeys = textChoiceKeys(p.Choices)
+		}
 		for i, c := range p.Choices {
-			fmt.Fprintf(&b, "%s%s. %s", separator, choiceLetter(i), asReply(c.Text))
+			key := choiceLetter(i)
+			if p.ChoiceKeys != nil {
+				key = p.ChoiceKeys[i]
+			}
+			fmt.Fprintf(&b, "%s%s. %s", separator, key, asReply(c.Text))
 			separator = "\n"
 		}
 	}
@@ -2407,7 +2458,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 			n = 0
 		}
 		if n == 0 {
-			n = plainPick(text, p.Choices)
+			n = plainPick(text, p.Choices, p.ChoiceKeys)
 		}
 		if n > 0 {
 			if keyboardChoice && !sentReply {
@@ -2528,8 +2579,8 @@ func (s *server) storyLineLocked(p *play, ps *story.Passage, def string) string 
 // one choice whose words start with or hold text's (of 4 letters or more);
 // 0 if none, or several. A message that holds a choice's words and more is
 // left to the model, as the rest of it may say no.
-func plainPick(text string, cs []story.Link) int {
-	if n := choiceOf(text, len(cs)); n > 0 {
+func plainPick(text string, cs []story.Link, keys []string) int {
+	if n := choiceOf(text, len(cs), keys); n > 0 {
 		return n
 	}
 	t := fold(text)
@@ -2886,7 +2937,7 @@ func (s *server) pickCommand(_ context.Context, c *addon.Context, raw json.RawMe
 	s.mu.Lock()
 	n := -1 // not a choice: chooseLocked says which there are
 	if ch := s.chats[c.Chat]; ch != nil && ch.Play != nil {
-		n = choiceOf(arg, len(ch.Play.Choices))
+		n = choiceOf(arg, len(ch.Play.Choices), ch.Play.ChoiceKeys)
 	}
 	if strings.TrimSpace(arg) == "" {
 		s.mu.Unlock()
@@ -3153,7 +3204,7 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool, sentK
 	case step >= 0 && step != p.Step:
 		return "", "That choice has passed."
 	case n < 1 || n > len(p.Choices):
-		return "", fmt.Sprintf("Pick a to %s.", choiceLetter(len(p.Choices)-1))
+		return "", "Pick one of the choices shown above."
 	}
 	// A valid press supplies the chat's current keyboard capability, too.
 	// Recover runs saved without it instead of staying on inline buttons.

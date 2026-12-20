@@ -75,7 +75,8 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   follows in order. The keys send the player's message directly. Outgoing lines posted by the bot use the bold **You**:
   prefix. Set `STORYENGINE_KEYBOARD=on` to use reply keys on ordinary
   menus too, or `off` to disable reply keys.
-  On Signal, the message lists the choices, lettered and in italics.
+  On Signal, the message lists choices in italics with letter shortcuts.
+  The shortcuts use each choice’s initial when available.
   Reply with a
   letter, or in your own words. `/pick` and the
   letter works everywhere too.

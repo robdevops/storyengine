@@ -278,10 +278,10 @@ func TestPlayDM(t *testing.T) {
 	}
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if len(ops) != 1 || ops[0].Text != "Line two.\n\na. _Go left_\nb. _Go right_" || ops[0].Buttons != nil || ops[0].OnPress != "" {
+	if len(ops) != 1 || ops[0].Text != "Line two.\n\ng. _Go left_\nh. _Go right_" || ops[0].Buttons != nil || ops[0].OnPress != "" {
 		t.Fatalf("the question %+v", ops)
 	}
-	if got := r.pick("3", aliceDM, alice); got != "Pick a to b." {
+	if got := r.pick("3", aliceDM, alice); got != "Pick one of the choices shown above." {
 		t.Errorf("a pick out of range: %q", got)
 	}
 	if got := r.pick("1", aliceDM, alice); got != "" { // the story going on is answer enough
@@ -1009,7 +1009,7 @@ func TestTyped(t *testing.T) {
 		return "0"
 	}
 	r.restart(nil)
-	const question = "Line two.\n\na. _Go left_\nb. _Go right_"
+	const question = "Line two.\n\ng. _Go left_\nh. _Go right_"
 
 	r.story("test", aliceDM, alice, false)
 	r.clock.advance(2 * time.Second)
@@ -1598,14 +1598,14 @@ func TestPlainPick(t *testing.T) {
 		"2": 2, "which hatch": 2, "Open the hatch": 1, "the hatch carefully": 1, "carefully": 1,
 		"I said which hatch": 0, "not the hatch carefully": 0, "open what": 3, "Open": 0, "op": 0, "hatch": 0, "carefull": 0, "the": 0, "nothing like it": 0, "4": 0,
 	} {
-		if got := plainPick(text, cs); got != want {
+		if got := plainPick(text, cs, nil); got != want {
 			t.Errorf("%q: %d, want %d", text, got, want)
 		}
 	}
 	// A choice's reply, the words said on picking it, picks it too.
 	rs := []story.Link{{Text: "Wave", Reply: "Hello, Bob!"}, {Text: "Leave", Reply: "Bye, Alice."}}
 	for text, want := range map[string]int{"hello bob": 1, "Bye, Alice": 2, "leave": 2, "bob": 0} {
-		if got := plainPick(text, rs); got != want {
+		if got := plainPick(text, rs, nil); got != want {
 			t.Errorf("reply %q: %d, want %d", text, got, want)
 		}
 	}
@@ -2202,7 +2202,7 @@ func TestLoading(t *testing.T) {
 // choice; other text picks nothing.
 func TestChoiceOf(t *testing.T) {
 	for text, want := range map[string]int{"a": 1, " B ": 2, "c": 3, "2": 2, "d": 0, "4": 0, "ab": 0, "": 0} {
-		if got := choiceOf(text, 3); got != want {
+		if got := choiceOf(text, 3, nil); got != want {
 			t.Errorf("%q: %d, want %d", text, got, want)
 		}
 	}
@@ -2468,5 +2468,50 @@ func TestOutgoingReplyKeysKeepMessagesIntact(t *testing.T) {
 	p.SpeechKeys = s.speechOptions(p)
 	if got := s.wantKeys(p); !slices.Equal(got, []string{"I’m ready."}) {
 		t.Fatalf("spoken menu keys %q", got)
+	}
+}
+
+func TestTextMenuUsesInitialsAndUniqueShortcuts(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "shortcuts", `:: Start
+Which way?
+[[Barn|Barn]]
+[[Bridge|Bridge]]
+[[Creek|Creek]]
+[[Field|Field]]
+
+:: Barn
+Alice reaches the barn.
+
+:: Bridge
+Alice reaches the bridge.
+
+:: Creek
+Alice reaches the creek.
+
+:: Field
+Alice reaches the field.
+`)
+	r.restart(nil)
+	r.story("shortcuts", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	if got := r.posts(); !slices.Contains(got, "Which way?\n\nb. _Barn_\nd. _Bridge_\nc. _Creek_\nf. _Field_") {
+		t.Fatalf("unexpected shortcut menu: %q", got)
+	}
+
+	r.restart(nil)
+	r.reply("D", aliceDM, alice)
+	r.clock.advance(time.Minute)
+	if got := r.posts(); !slices.Contains(got, "Alice reaches the bridge.") {
+		t.Fatalf("reply did not use the saved shortcut: %q", got)
+	}
+
+	r.story("restart", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	r.posts()
+	r.pick("f", aliceDM, alice)
+	r.clock.advance(time.Minute)
+	if got := r.posts(); !slices.Contains(got, "Alice reaches the field.") {
+		t.Fatalf("/pick did not use the displayed shortcut: %q", got)
 	}
 }
