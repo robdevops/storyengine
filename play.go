@@ -1223,22 +1223,15 @@ func (s *server) wantKeys(p *play) []string {
 	if !p.Open || len(p.Choices) == 0 || p.Input != nil || p.PictureOffer != nil {
 		return nil
 	}
-	if replies := s.outgoingReplyKeys(p); replies != nil {
-		return slices.DeleteFunc(replies, func(k string) bool { return k == "" })
+	if s.hasOutgoingMenu(p) {
+		return s.outgoingReplyKeys(p)
 	}
-	if p.Buttons && (s.cfg.KeyboardOutgoingOnly || s.hasOutgoingMenu(p)) {
-		return nil
-	}
-	if len(p.Choices) > maxKeys || (!p.UsedKeys &&
-		(s.cfg.KeyboardOutgoingOnly || s.hasOutgoingMenu(p))) {
+	if s.cfg.KeyboardOutgoingOnly || len(p.Choices) > maxKeys {
 		return nil
 	}
 	keys := make([]string, 0, len(p.Choices))
 	for _, c := range p.Choices {
 		key := strings.TrimSpace(c.Text)
-		if s.cfg.KeyboardOutgoingOnly && key != "" {
-			key = "[" + key + "]"
-		}
 		if !p.validReplyKey(key) || slices.Contains(keys, key) {
 			return nil
 		}
@@ -1255,22 +1248,16 @@ func (s *server) hasOutgoingMenu(p *play) bool {
 }
 
 // outgoingReplyKeys puts a menu on the reply keyboard when every option
-// can be sent as written. If any option needs a separate label, use inline
-// buttons for the whole menu where supported, or bracketed keys otherwise.
+// can be sent as written. Other menus use inline buttons or the lettered
+// fallback in chats without inline buttons.
 func (s *server) outgoingReplyKeys(p *play) []string {
-	if !s.cfg.Keyboard || !p.Keyboard || p.PictureOffer != nil || len(p.Choices) > maxKeys || !s.hasOutgoingMenu(p) {
+	if len(p.Choices) > maxKeys {
 		return nil
 	}
 	keys := make([]string, 0, len(p.Choices))
 	for _, c := range p.Choices {
 		key := outgoingReplyText(c)
 		if fold(c.Text) != fold(c.Reply) || !p.validReplyKey(key) || slices.Contains(keys, key) {
-			if p.Buttons {
-				return nil
-			}
-			key = "[" + strings.TrimSpace(c.Text) + "]"
-		}
-		if !p.validReplyKey(key) || slices.Contains(keys, key) {
 			return nil
 		}
 		keys = append(keys, key)
@@ -2302,6 +2289,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	p := ch.Play
 	now := s.clock.Now()
 	p.Active, p.Keyboard, p.KeyMax = now, c.Keyboard, c.KeyboardMax
+	p.Buttons = p.Buttons || c.Buttons
 	switch {
 	case p.Paused: // carry on, as /story does
 		p.Paused = false

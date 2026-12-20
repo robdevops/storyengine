@@ -185,6 +185,11 @@ Done.
 		t.Fatalf("initial reply keyboard %+v", ops)
 	}
 
+	// A restored play can have older capability flags than the reply context.
+	r.s.mu.Lock()
+	r.s.chats[aliceDM].Play.Buttons = false
+	r.s.mu.Unlock()
+
 	ctx = from(aliceDM, alice, r.clock.Now())
 	ctx.Network, ctx.Keyboard, ctx.Buttons = "telegram", true, true
 	r.c.tool(replyTool, map[string]string{"text": "I am ready."}, ctx)
