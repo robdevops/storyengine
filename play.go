@@ -1252,8 +1252,8 @@ func (s *server) hasOutgoingMenu(p *play) bool {
 }
 
 // outgoingReplyKeys uses one keyboard for a menu in a story with
-// outgoing dialogue. Choices that exceed the key limit use their menu
-// labels so the other choices can still send their full replies.
+// outgoing dialogue. A menu label distinct from its spoken reply gets
+// its own bracketed key, then the spoken reply is offered after selection.
 func (s *server) outgoingReplyKeys(p *play) []string {
 	if !s.cfg.Keyboard || !p.Keyboard || p.PictureOffer != nil || len(p.Choices) > maxKeys || !s.hasOutgoingMenu(p) {
 		return nil
@@ -1261,7 +1261,7 @@ func (s *server) outgoingReplyKeys(p *play) []string {
 	keys := make([]string, 0, len(p.Choices))
 	for _, c := range p.Choices {
 		key := outgoingReplyText(c)
-		if !p.validReplyKey(key) || slices.Contains(keys, key) {
+		if fold(c.Text) != fold(c.Reply) || !p.validReplyKey(key) || slices.Contains(keys, key) {
 			key = "[" + strings.TrimSpace(c.Text) + "]"
 		}
 		if !p.validReplyKey(key) || slices.Contains(keys, key) {
@@ -3081,11 +3081,6 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool, sentK
 		return choice.Text, ""
 	}
 	s.chosenLocked(c.Chat, p, n)
-	if pressed && choice.Reply != "" && fold(choice.Reply) != fold(choice.Text) {
-		// A button says only the choice's text: what the player says by
-		// it, its reply, is posted as theirs, as the app shows it.
-		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: outboundLine(choice.Reply)})
-	}
 	if err := s.enterLocked(p, choice.Target, ch.mapOfChat(p.Story)); err != nil {
 		s.log.Printf("story %s stopped: %s", p.Story, errKind(err))
 		ch.Play = nil
@@ -3094,6 +3089,14 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool, sentK
 	}
 	if len(sentKey) > 0 && sentKey[0] && choice.KeyboardLines <= len(p.Lines) {
 		p.Lines = p.Lines[choice.KeyboardLines:]
+	}
+	if pressed && choice.Reply != "" && fold(choice.Reply) != fold(choice.Text) {
+		if s.cfg.Keyboard && p.Keyboard && p.validReplyKey(strings.TrimSpace(choice.Reply)) {
+			// The menu key selected the action. Let the player send its dialogue next.
+			p.Lines = slices.Insert(p.Lines, 0, playerMark+choice.Reply)
+		} else {
+			s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: outboundLine(choice.Reply)})
+		}
 	}
 	keep(ch, s.stories[p.Story], p)
 	s.dueFirst(p, s.fastLocked(c.Chat, p), now, "")

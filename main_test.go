@@ -2385,12 +2385,18 @@ func TestTelegramSendsOutgoingChoiceAsPlayerMessage(t *testing.T) {
 	r.clock.advance(time.Minute)
 	ops := r.ops()
 	if len(ops) != 1 || ops[0].Text != "Ready?" ||
-		!slices.Equal(ops[0].Keyboard, []string{"[Wait outside]", message}) || len(ops[0].Buttons) != 0 {
+		!slices.Equal(ops[0].Keyboard, []string{"[Wait outside]", "[Send a note]"}) || len(ops[0].Buttons) != 0 {
 		t.Fatalf("choice keyboard %+v", ops)
 	}
 
 	ctx = from(aliceDM, alice, r.clock.Now())
 	ctx.Network, ctx.Buttons, ctx.Keyboard = "telegram", true, true
+	r.c.tool(replyTool, map[string]string{"text": "[Send a note]"}, ctx)
+	r.clock.advance(time.Minute)
+	ops = r.ops()
+	if len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{message}) {
+		t.Fatalf("expected the dialogue after the menu choice: %+v", ops)
+	}
 	r.c.tool(replyTool, map[string]string{"text": message}, ctx)
 	r.clock.advance(time.Minute)
 	var continued bool
@@ -2414,7 +2420,7 @@ func TestOutgoingReplyKeysKeepMessagesIntact(t *testing.T) {
 		{Text: "Another note", Reply: "Decline"},
 		{Text: "Command", Reply: "/story stop"},
 	}}
-	if got := s.outgoingReplyKeys(p); !slices.Equal(got, []string{"I’m ready.", "[Decline]", "[More]", "Decline", "[Command]"}) {
+	if got := s.outgoingReplyKeys(p); !slices.Equal(got, []string{"[Confirm]", "[Decline]", "[More]", "[Another note]", "[Command]"}) {
 		t.Fatalf("outgoing keys %q", got)
 	}
 }

@@ -128,7 +128,7 @@ func TestTelegramWaitsForStandaloneOutgoingLine(t *testing.T) {
 	}
 }
 
-func TestTelegramKeepsRepliesThatFitOnAMixedKeyboard(t *testing.T) {
+func TestTelegramOffersSpokenReplyAfterMenuChoice(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "mixed", `:: Start
 Which path?
@@ -145,8 +145,14 @@ All right.
 	r.clock.advance(time.Minute)
 	ops := r.ops()
 	reply := "Let's go to the garden and see if the gate is open."
-	if len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{reply, "[House]"}) {
-		t.Fatalf("expected a full reply alongside the fallback key: %+v", ops)
+	if len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{"[Garden]", "[House]"}) {
+		t.Fatalf("expected the authored choice labels: %+v", ops)
+	}
+	r.c.tool(replyTool, map[string]string{"text": "[Garden]"}, ctx)
+	r.clock.advance(time.Minute)
+	ops = r.ops()
+	if len(ops) != 1 || ops[0].Text != statusLine("Choose your reply") || !slices.Equal(ops[0].Keyboard, []string{reply}) {
+		t.Fatalf("expected a separate key for the full reply: %+v", ops)
 	}
 	r.c.tool(replyTool, map[string]string{"text": reply}, ctx)
 	r.clock.advance(time.Minute)
@@ -162,7 +168,7 @@ func TestTelegramKeepsKeyboardAfterSendingReply(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "reply", `:: Start
 Ready?
-<<choice [[Answer^I am ready.|Next]]>>
+<<choice [[I am ready.^I am ready.|Next]]>>
 :: Next
 <<choice [[Stay|End]]>>
 <<choice [[Go|End]]>>
