@@ -1170,6 +1170,17 @@ func fitLabel(s string) string {
 	return s
 }
 
+// rewindButtonLabel abbreviates Part only on an ending's rewind button.
+func rewindButtonLabel(label string) string {
+	label = titleWord.ReplaceAllStringFunc(label, func(word string) string {
+		if word == "Part" {
+			return "Pt."
+		}
+		return word
+	})
+	return fitLabel("⏪ " + label)
+}
+
 // choiceLetter is the letter choice i (from 0) is shown and picked by: a
 // to z, then its number.
 func choiceLetter(i int) string {
@@ -2087,7 +2098,7 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 		room := maxBack - 1 - len(extras) - len(btns)
 		rewinds = rewinds[max(0, len(rewinds)-room):]
 		for _, b := range rewinds {
-			btns = append(btns, addon.Button{Label: fitLabel("⏪ " + b.label), Data: fmt.Sprintf("back.%d.%d", p.Run, b.at)})
+			btns = append(btns, addon.Button{Label: rewindButtonLabel(b.label), Data: fmt.Sprintf("back.%d.%d", p.Run, b.at)})
 		}
 		for _, xid := range extras {
 			x := st.Extras[s.extraAt[xid]]
