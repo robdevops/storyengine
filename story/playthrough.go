@@ -24,6 +24,7 @@ type choiceSite struct {
 }
 type simulation struct {
 	rng    *rand.Rand
+	random bool
 	unseen map[choiceSite]bool
 }
 

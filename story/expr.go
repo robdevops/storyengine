@@ -23,6 +23,10 @@ type Visits map[string]int
 
 func (e env) intN(n int) int {
 	if e.sim != nil {
+		if e.sim.rng == nil {
+			e.sim.random = e.sim.random || n > 1
+			return 0
+		}
 		return e.sim.rng.IntN(n)
 	}
 	return rand.IntN(n)

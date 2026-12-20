@@ -49,42 +49,43 @@ type play struct {
 
 	IFCommands []string `json:"glulxCommands,omitempty"`
 
-	mapAt    *mapState     // the map state a playthrough starts with, from newPlayLocked: not kept
-	Story    string        `json:"story"`
-	Passage  string        `json:"passage"`
-	Vars     story.Vars    `json:"vars"`
-	Visits   story.Visits  `json:"visits,omitempty"`   // the times each passage has been entered
-	Lines    []string      `json:"lines,omitempty"`    // still to send, in order
-	Choices  []story.Link  `json:"choices,omitempty"`  // offered once the lines are sent
-	Input    *story.Input  `json:"input,omitempty"`    // or a typed answer asked for, once the lines are sent
-	Speaker  string        `json:"speaker,omitempty"`  // the speaker of the last line, by its tag: StoryBusy's and StoryWaiting's _speaker
-	Open     bool          `json:"open,omitempty"`     // the choices are posted, waiting for a pick
-	Ask      string        `json:"ask,omitempty"`      // the text that asked the open choice
-	AskPost  string        `json:"askPost,omitempty"`  // the post op that asked it, with its buttons
-	AskText  string        `json:"askText,omitempty"`  // that post's text, sent again when its buttons change
-	Said     []string      `json:"said,omitempty"`     // the last lines sent, for the model reading a typed answer
-	Loud     bool          `json:"loud,omitempty"`     // a wait just ended: the next post notifies
-	Delay    time.Duration `json:"delay,omitempty"`    // a wait after the lines, before Next
-	OwnBusy  bool          `json:"ownBusy,omitempty"`  // the lines end with the delay's own busy line: no other is posted
-	Waiting  bool          `json:"waiting,omitempty"`  // in that wait, until Due
-	Next     string        `json:"next,omitempty"`     // the passage after the lines (and Delay)
-	End      bool          `json:"end,omitempty"`      // the story ends after the lines
-	Due      time.Time     `json:"due"`                // when the next line or step is due; zero while a choice is open or paused
-	Typing   time.Time     `json:"typing,omitzero"`    // when "typing…" starts before that line, the line before read; zero: from the start
-	Paused   bool          `json:"paused,omitempty"`   // due past the posting window: waits for /story
-	Step     int           `json:"step"`               // counts the choices offered, so a stale press is ignored
-	Group    bool          `json:"group,omitempty"`    // a play saved before stories left groups: read only to stop it at start (newServer)
-	Active   time.Time     `json:"active"`             // the chat's last /story, /pick or press: the posting window runs from it
-	Buttons  bool          `json:"buttons,omitempty"`  // the chat shows buttons
-	Keyboard bool          `json:"keyboard,omitempty"` // the DM shows a reply keyboard
-	Outgoing string        `json:"outgoing,omitempty"` // a player line waiting to be sent
-	KeyMax   int           `json:"keyMax,omitempty"`
-	UsedKeys bool          `json:"usedKeys,omitempty"` // this play has shown reply keys
-	Keys     []string      `json:"keys,omitempty"`     // the labels on the DM's reply keyboard now
-	Mark     *mark         `json:"mark,omitempty"`     // the last checkpoint reached
-	Reached  []mark        `json:"reached,omitempty"`  // every checkpoint reached, in the order first reached; none saved before it was kept
-	Watch    string        `json:"watch,omitempty"`    // the ID of the watch that takes typed answers
-	Run      int           `json:"run,omitempty"`      // the chat's count of plays, this one's
+	mapAt      *mapState     // the map state a playthrough starts with, from newPlayLocked: not kept
+	Story      string        `json:"story"`
+	Passage    string        `json:"passage"`
+	Vars       story.Vars    `json:"vars"`
+	Visits     story.Visits  `json:"visits,omitempty"`   // the times each passage has been entered
+	Lines      []string      `json:"lines,omitempty"`    // still to send, in order
+	Choices    []story.Link  `json:"choices,omitempty"`  // offered once the lines are sent
+	Input      *story.Input  `json:"input,omitempty"`    // or a typed answer asked for, once the lines are sent
+	Speaker    string        `json:"speaker,omitempty"`  // the speaker of the last line, by its tag: StoryBusy's and StoryWaiting's _speaker
+	Open       bool          `json:"open,omitempty"`     // the choices are posted, waiting for a pick
+	Ask        string        `json:"ask,omitempty"`      // the text that asked the open choice
+	AskPost    string        `json:"askPost,omitempty"`  // the post op that asked it, with its buttons
+	AskText    string        `json:"askText,omitempty"`  // that post's text, sent again when its buttons change
+	Said       []string      `json:"said,omitempty"`     // the last lines sent, for the model reading a typed answer
+	Loud       bool          `json:"loud,omitempty"`     // a wait just ended: the next post notifies
+	Delay      time.Duration `json:"delay,omitempty"`    // a wait after the lines, before Next
+	OwnBusy    bool          `json:"ownBusy,omitempty"`  // the lines end with the delay's own busy line: no other is posted
+	Waiting    bool          `json:"waiting,omitempty"`  // in that wait, until Due
+	Next       string        `json:"next,omitempty"`     // the passage after the lines (and Delay)
+	End        bool          `json:"end,omitempty"`      // the story ends after the lines
+	Due        time.Time     `json:"due"`                // when the next line or step is due; zero while a choice is open or paused
+	Typing     time.Time     `json:"typing,omitzero"`    // when "typing…" starts before that line, the line before read; zero: from the start
+	Paused     bool          `json:"paused,omitempty"`   // due past the posting window: waits for /story
+	Step       int           `json:"step"`               // counts the choices offered, so a stale press is ignored
+	Group      bool          `json:"group,omitempty"`    // a play saved before stories left groups: read only to stop it at start (newServer)
+	Active     time.Time     `json:"active"`             // the chat's last /story, /pick or press: the posting window runs from it
+	Buttons    bool          `json:"buttons,omitempty"`  // the chat shows buttons
+	Keyboard   bool          `json:"keyboard,omitempty"` // the DM shows a reply keyboard
+	Outgoing   string        `json:"outgoing,omitempty"` // a player line waiting to be sent
+	KeyMax     int           `json:"keyMax,omitempty"`
+	UsedKeys   bool          `json:"usedKeys,omitempty"` // this play has shown reply keys
+	SpeechKeys []speechKey   `json:"speechKeys,omitempty"`
+	Keys       []string      `json:"keys,omitempty"`    // the labels on the DM's reply keyboard now
+	Mark       *mark         `json:"mark,omitempty"`    // the last checkpoint reached
+	Reached    []mark        `json:"reached,omitempty"` // every checkpoint reached, in the order first reached; none saved before it was kept
+	Watch      string        `json:"watch,omitempty"`   // the ID of the watch that takes typed answers
+	Run        int           `json:"run,omitempty"`     // the chat's count of plays, this one's
 	// AskedAt is when the open question was last posted, and Reminded how
 	// many reminders of it have been posted since: the reminders still to
 	// come follow from them (remindAt).
@@ -490,6 +491,7 @@ func (s *server) enterLocked(p *play, name string, m *mapState) error {
 
 func (s *server) applyRenderLocked(st *story.Story, p *play, m *mapState, r story.Result) {
 	p.PictureDecision = r.Decision
+	p.SpeechKeys = nil
 	p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost, p.AskText = playLines(r), r.Choices, r.Input, false, "", "", ""
 	p.Lines = s.mapLinesLocked(st, p, m)
 	if own := len(r.Lines); own > 1 || own == 1 && !r.OwnBusy { // the speaker of its last line, its own busy line aside
@@ -1234,7 +1236,14 @@ func (s *server) wantKeys(p *play) []string {
 		return nil
 	}
 	if s.hasOutgoingMenu(p) {
-		return s.outgoingReplyKeys(p)
+		if len(p.SpeechKeys) != 0 {
+			keys := make([]string, 0, len(p.SpeechKeys))
+			for _, key := range p.SpeechKeys {
+				keys = append(keys, key.Text)
+			}
+			return keys
+		}
+		return nil
 	}
 	if s.cfg.KeyboardOutgoingOnly || len(p.Choices) > maxKeys {
 		return nil
@@ -1255,40 +1264,6 @@ func (s *server) hasOutgoingMenu(p *play) bool {
 	return st != nil && st.Player != "" || slices.ContainsFunc(p.Choices, func(c story.Link) bool {
 		return c.Reply != ""
 	})
-}
-
-// outgoingReplyKeys uses the opening dialogue read from each branch.
-// Actions with no opening dialogue retain their labels, in brackets.
-// A menu needs at least one spoken reply and every key must fit.
-func (s *server) outgoingReplyKeys(p *play) []string {
-	if len(p.Choices) > maxKeys {
-		return nil
-	}
-	keys := make([]string, 0, len(p.Choices))
-	spoken := false
-	for _, c := range p.Choices {
-		key := outgoingReplyText(c)
-		if !p.validReplyKey(key) && c.Reply != "" {
-			key = strings.TrimSpace(c.Reply)
-		}
-		if key == "" {
-			label := strings.TrimSpace(c.Text)
-			if label == "" {
-				return nil
-			}
-			key = "[" + label + "]"
-		} else {
-			spoken = true
-		}
-		if !p.validReplyKey(key) || slices.Contains(keys, key) {
-			return nil
-		}
-		keys = append(keys, key)
-	}
-	if !spoken {
-		return nil
-	}
-	return keys
 }
 
 // hasLegacyMenuKeys recognizes a saved keyboard from versions that used
@@ -1378,10 +1353,11 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	if ask != "" {
 		p.Ask = ask
 	}
+	p.SpeechKeys = s.speechOptions(p)
 	keyboard := len(s.wantKeys(p)) > 0
 	var rows [][]addon.Button
-	if p.Buttons && !keyboard {
-		rows = choiceButtons(p.Run, p.Step, p.Choices, 0)
+	if p.Buttons && (!keyboard || len(p.SpeechKeys) != 0) {
+		rows = p.menuButtons(0)
 	}
 	buttons := len(rows) > 0
 	var b strings.Builder
@@ -1532,7 +1508,7 @@ func (s *server) chosenLocked(chat string, p *play, n int) {
 	if !p.Open || p.AskPost == "" || !p.Buttons {
 		return
 	}
-	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: p.AskPost, Text: p.AskText, Buttons: choiceButtons(p.Run, p.Step, p.Choices, n)})
+	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: p.AskPost, Text: p.AskText, Buttons: p.menuButtons(n)})
 	p.AskPost, p.AskText = "", ""
 }
 
@@ -2361,7 +2337,14 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	case p.Input != nil:
 		s.answerLocked(c, p, text)
 	default:
+		if i := slices.IndexFunc(p.SpeechKeys, func(k speechKey) bool { return k.Text == text }); i >= 0 && slices.Contains(p.Keys, text) {
+			s.takeSpeechKeyLocked(c, ch, p, p.SpeechKeys[i])
+			break
+		}
 		n := slices.Index(p.Keys, text) + 1
+		if len(p.SpeechKeys) != 0 {
+			n = 0
+		}
 		keyboardChoice := n > 0 && n <= len(p.Choices)
 		sentReply, sentCombined := false, false
 		if keyboardChoice {

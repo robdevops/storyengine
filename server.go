@@ -255,7 +255,10 @@ func (s *server) finish(st saved) {
 				continue
 			}
 			n++
-			refreshMenu := oldMenus[id] != nil || p.AskPost != "" && len(s.wantKeys(p)) != 0
+			if p.Open && p.AskPost != "" && len(p.SpeechKeys) == 0 {
+				p.SpeechKeys = s.speechOptions(p)
+			}
+			refreshMenu := oldMenus[id] != nil || p.AskPost != "" && len(p.SpeechKeys) != 0 && !slices.Equal(s.wantKeys(p), p.Keys)
 			if refreshMenu && !p.Paused && s.clock.Now().Before(p.Active.Add(postWindow)) {
 				s.offerLocked(id, p, "")
 			}

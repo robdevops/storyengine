@@ -2414,8 +2414,8 @@ func TestTelegramSendsOutgoingChoiceAsPlayerMessage(t *testing.T) {
 	r.c.tool(storyTool, map[string]string{"args": "reply"}, ctx)
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if len(ops) != 1 || ops[0].Text != "Ready?" || len(ops[0].Buttons) != 0 ||
-		!slices.Equal(ops[0].Keyboard, []string{"[Wait outside]", message}) {
+	if len(ops) != 2 || !slices.Equal(ops[0].Keyboard, []string{message}) ||
+		ops[1].Text != "Ready?" || len(ops[1].Buttons) != 1 || ops[1].Buttons[0][0].Label != "Wait outside" {
 		t.Fatalf("expected an action and the full spoken reply on one keyboard: %+v", ops)
 	}
 
@@ -2448,10 +2448,12 @@ func TestOutgoingReplyKeysKeepMessagesIntact(t *testing.T) {
 		t.Fatalf("outgoing keys %q", got)
 	}
 	p.Buttons, p.UsedKeys = true, true
-	if got := s.wantKeys(p); len(got) != 0 {
-		t.Fatalf("category menu should use inline buttons, got keys %q", got)
+	p.SpeechKeys = s.speechOptions(p)
+	if got := s.wantKeys(p); !slices.Equal(got, []string{"I’m ready.", "Decline"}) {
+		t.Fatalf("valid spoken keys %q", got)
 	}
 	p.Choices = []story.Link{{Text: "I’m ready.", Reply: "I’m ready."}}
+	p.SpeechKeys = s.speechOptions(p)
 	if got := s.wantKeys(p); !slices.Equal(got, []string{"I’m ready."}) {
 		t.Fatalf("spoken menu keys %q", got)
 	}

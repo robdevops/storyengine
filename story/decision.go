@@ -35,6 +35,14 @@ func (s *Story) RenderInteractive(p *Passage, v Vars, seen Visits, prev string) 
 	return s.renderResult(p, v, seen, nil, prev, nil, true, nil)
 }
 
+// PreviewInteractive renders with caller-owned scratch state. It reports
+// success only if rendering finishes without a random decision.
+func (s *Story) PreviewInteractive(p *Passage, v Vars, seen Visits, prev string) (Result, bool) {
+	sim := &simulation{}
+	r, err := s.renderResult(p, v, seen, nil, prev, sim, true, nil)
+	return r, err == nil && !sim.random
+}
+
 // ResumePicture continues after the picture, using the chosen answer and
 // the saved evaluation state. Earlier game commands are not run again.
 func (s *Story) ResumePicture(p *Passage, v Vars, seen Visits, prev string, decision *PictureDecision, accept bool) (Result, error) {

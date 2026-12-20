@@ -128,7 +128,7 @@ func TestTelegramWaitsForStandaloneOutgoingLine(t *testing.T) {
 	}
 }
 
-func TestTelegramOffersSpokenReplyAfterMenuChoice(t *testing.T) {
+func TestTelegramKeepsInlineFallbackBesideSpokenReply(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "mixed", `:: Start
 Which path?
@@ -145,19 +145,14 @@ All right.
 	r.clock.advance(time.Minute)
 	ops := r.ops()
 	reply := "Let's go to the garden and see if the gate is open."
-	if len(ops) != 1 || len(ops[0].Keyboard) != 0 || len(ops[0].Buttons) != 2 || ops[0].Buttons[0][0].Label != "Garden" || ops[0].Buttons[1][0].Label != "House" {
-		t.Fatalf("expected the authored choice labels: %+v", ops)
-	}
-	r.c.tool(pressTool, map[string]string{"press": ops[0].Buttons[0][0].Data}, ctx)
-	r.clock.advance(time.Minute)
-	ops = r.ops()
-	if len(ops) != 2 || ops[0].Op != "buttons" || ops[1].Text != statusLine("Choose your reply") || !slices.Equal(ops[1].Keyboard, []string{reply}) {
-		t.Fatalf("expected a separate key for the full reply: %+v", ops)
+	if len(ops) != 2 || !slices.Equal(ops[0].Keyboard, []string{reply}) ||
+		len(ops[1].Buttons) != 1 || ops[1].Buttons[0][0].Label != "House" {
+		t.Fatalf("expected the fitting reply and an inline fallback: %+v", ops)
 	}
 	r.c.tool(replyTool, map[string]string{"text": reply}, ctx)
 	r.clock.advance(time.Minute)
 	ops = r.ops()
-	if len(ops) == 0 || ops[0].Text != "All right." || slices.ContainsFunc(ops, func(op outboxOp) bool {
+	if !slices.ContainsFunc(ops, func(op outboxOp) bool { return op.Op == "post" && op.Text == "All right." }) || slices.ContainsFunc(ops, func(op outboxOp) bool {
 		return strings.HasPrefix(op.Text, "**You**:")
 	}) {
 		t.Fatalf("expected to continue without repeating the reply: %+v", ops)
@@ -234,7 +229,7 @@ Bob waits.
 	r.restart(nil)
 	r.clock.advance(time.Minute)
 	if !slices.ContainsFunc(r.ops(), func(op outboxOp) bool {
-		return slices.Equal(op.Keyboard, []string{"Let's follow the path.", "[Stay here]"})
+		return slices.Equal(op.Keyboard, []string{"Let's follow the path."})
 	}) {
 		t.Fatal("restored menu did not offer the spoken reply directly")
 	}
@@ -271,5 +266,57 @@ func TestTelegramOffersFirstLineWhenCombinedReplyIsTooLong(t *testing.T) {
 	r.clock.advance(time.Minute)
 	if got := r.posts(); len(got) < 2 || !slices.Equal(got[:2], []string{"**You**: _" + long + "_", "All right."}) {
 		t.Fatalf("expected the long line to be attributed to the player: %q", got)
+	}
+}
+
+func TestTelegramReadsThroughSilentChoiceTree(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "tree", `:: StorySettings
+player speaker: me
+
+:: Start
+Which route?
+<<choice [[Discuss|Topics]]>>
+<<choice [[Look around|Look]]>>
+
+:: Topics
+<<set $opened to 1>>
+<<choice [[Ask|Ask]]>>
+<<choice [[Offer^Can I help?|Offer]]>>
+
+:: Ask
+<me>When should we leave?</me>
+Bob answers at noon.
+<<if $opened is 1>>Alice remembers the plan.<<endif>>
+
+:: Offer
+Bob accepts.
+
+:: Look
+Bob opens the window.
+<me>Can you see outside?</me>
+`)
+	r.restart(nil)
+	ctx := from(aliceDM, alice, r.clock.Now())
+	ctx.Keyboard, ctx.Buttons, ctx.KeyboardMax = true, true, 128
+	r.c.tool(storyTool, map[string]string{"args": "tree"}, ctx)
+	r.clock.advance(time.Minute)
+	ops := r.ops()
+	if len(ops) != 2 || !slices.Equal(ops[0].Keyboard, []string{"When should we leave?", "Can I help?"}) ||
+		len(ops[1].Buttons) != 1 || ops[1].Buttons[0][0].Label != "Look around" {
+		t.Fatalf("expected spoken descendants and the action that opens with Bob: %+v", ops)
+	}
+	if _, set := r.s.chats[aliceDM].Play.Vars["opened"]; set {
+		t.Fatal("preview changed story state")
+	}
+	r.restart(nil)
+	r.clock.advance(time.Minute)
+	r.ops()
+	r.c.tool(replyTool, map[string]string{"text": "When should we leave?"}, ctx)
+	r.clock.advance(time.Minute)
+	got := r.posts()
+	if !slices.Contains(got, "Bob answers at noon.") || !slices.Contains(got, "Alice remembers the plan.") ||
+		slices.ContainsFunc(got, func(line string) bool { return strings.Contains(line, "When should we leave?") }) {
+		t.Fatalf("expected the selected path without replaying the spoken reply: %q", got)
 	}
 }
