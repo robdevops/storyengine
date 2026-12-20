@@ -49,6 +49,18 @@ type Transform struct {
 	GameObject PPtr
 	Children   []PPtr
 	Father     PPtr
+	Rect       *UIRect
+}
+
+// UIRect holds the authored placement of a RectTransform.
+type UIRect struct {
+	Rotation  [4]float32
+	Scale     [3]float32
+	AnchorMin [2]float32
+	AnchorMax [2]float32
+	Position  [2]float32
+	Size      [2]float32
+	Pivot     [2]float32
 }
 
 // TextAsset is a text or binary asset.
@@ -147,7 +159,7 @@ func (f *SFile) GameObject(o Object) (GameObject, error) {
 }
 
 // Transform reads a Transform's or a RectTransform's place in the tree;
-// the rest of a RectTransform is left unread.
+// a RectTransform's authored rectangle is read when present.
 func (f *SFile) Transform(o Object) (Transform, error) {
 	class := int32(ClassTransform)
 	if o.ClassID == ClassRectTransform {
@@ -156,13 +168,25 @@ func (f *SFile) Transform(o Object) (Transform, error) {
 	var t Transform
 	err := f.read(o, class, func(c *cursor) {
 		t.GameObject = c.pptr()
-		c.skip(16 + 12 + 12) // local rotation, position and scale
+		var rect UIRect
+		for i := range rect.Rotation {
+			rect.Rotation[i] = c.f32()
+		}
+		c.skip(12) // local position; the anchored position follows the hierarchy
+		for i := range rect.Scale {
+			rect.Scale[i] = c.f32()
+		}
 		for range c.count(12) {
 			t.Children = append(t.Children, c.pptr())
 		}
 		t.Father = c.pptr()
 		if class == ClassTransform {
 			whole(c)
+		} else if len(c.b)-c.p >= 40 {
+			for _, pair := range []*[2]float32{&rect.AnchorMin, &rect.AnchorMax, &rect.Position, &rect.Size, &rect.Pivot} {
+				pair[0], pair[1] = c.f32(), c.f32()
+			}
+			t.Rect = &rect
 		}
 	})
 	return t, err

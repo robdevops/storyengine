@@ -90,6 +90,7 @@ type Scene struct {
 	LargeArt map[int64]bool
 	// ArtParents records the Unity hierarchy of image objects.
 	ArtParents map[int64][]int64
+	ArtRects   map[int64]unity.UIRect
 	// RevealBackdrops are parents of faded-in art and objects reusing their sprites.
 	RevealBackdrops map[int64]bool
 	// OpeningArt is the visible full-screen illustration, if unambiguous.
@@ -698,10 +699,14 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 				if s.UISprites == nil {
 					s.UISprites = map[int64]unity.PPtr{}
 					s.ArtParents = map[int64][]int64{}
+					s.ArtRects = map[int64]unity.UIRect{}
 				}
 				id := o.mb.GameObject.PathID
 				s.UISprites[id] = sprite
 				s.ArtParents[id] = tr.parents(id)
+				if rect := tr.trees[tr.trOf[id]].Rect; rect != nil {
+					s.ArtRects[id] = *rect
+				}
 				sf, obj, err := r.b.Resolve(f, sprite)
 				if err != nil {
 					continue

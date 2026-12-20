@@ -14,6 +14,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -421,6 +422,7 @@ func TestUnityPicture(t *testing.T) {
 		return fmt.Sprintf("level0/0/%d.png", id)
 	}
 	top := sprite(inData, [4]float32{1, 1, 2, 1})
+	bottom := sprite(inData, [4]float32{1, 0, 2, 1})
 	topLeft := sprite(streamed, [4]float32{0, 4, 4, 4})
 	broken := []string{sprite(pastEnd, [4]float32{0, 0, 8, 8}), sprite(bad, [4]float32{0, 0, 4, 4}),
 		"level0/0/999.png", "level9/0/1.png", "level0/x/1.png", "picture.png"}
@@ -446,6 +448,31 @@ func TestUnityPicture(t *testing.T) {
 		if m := pngOf(t, b); !solid(m, want.w, want.h, want.c) {
 			t.Errorf("%s: %v, %v", name, m.Bounds(), m.At(0, 0))
 		}
+	}
+	foreground, err := strconv.ParseInt(strings.TrimSuffix(path.Base(bottom), ".png"), 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	background, err := strconv.ParseInt(strings.TrimSuffix(path.Base(top), ".png"), 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sprites := map[int64]unity.PPtr{1: {PathID: background}, 2: {PathID: foreground}}
+	scene := &fungus.Scene{File: "level0", OpeningArt: sprites[1], UISprites: sprites,
+		ArtParents: map[int64][]int64{2: {1}},
+		ArtRects: map[int64]unity.UIRect{
+			1: {Size: [2]float32{2, 1}},
+			2: {AnchorMin: [2]float32{0.5, 0}, AnchorMax: [2]float32{0.5, 0}, Size: [2]float32{1, 1}, Scale: [3]float32{1, 1, 1}},
+		}}
+	layered, err := unityPicture(dir, unityViewPictureName(scene, sprites[2]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := pngOf(t, layered)
+	if m.Bounds() != image.Rect(0, 0, 2, 1) ||
+		color.NRGBAModel.Convert(m.At(0, 0)) != (color.NRGBA{0, 0, 255, 255}) ||
+		color.NRGBAModel.Convert(m.At(1, 0)) != (color.NRGBA{255, 0, 0, 255}) {
+		t.Fatalf("unexpected composite: %v, %v, %v", m.Bounds(), m.At(0, 0), m.At(1, 0))
 	}
 	for _, name := range broken {
 		if _, err := unityPicture(dir, name); err == nil {

@@ -5,9 +5,12 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"image"
+	"image/draw"
 	"image/png"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path"
 	"path/filepath"
@@ -22,6 +25,7 @@ import (
 	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/layout"
 	"github.com/robdevops/storyengine/story"
+	xdraw "golang.org/x/image/draw"
 )
 
 // A game package can also be a Unity build of a Fungus game, for a
@@ -348,6 +352,7 @@ func readUnity(v variant) (*story.Story, error) {
 	}
 	opts, derived := unityRules(&d, g)
 	opts.PictureName = unityPictureName
+	opts.ViewPictureName = unityViewPictureName
 	var adds []io.Reader
 	if v.addOn != "" {
 		add, err := os.ReadFile(v.addOn)
@@ -385,6 +390,61 @@ func unityPictureName(s *fungus.Scene, p unity.PPtr) string {
 	return fmt.Sprintf("%s/%d/%d.png", s.File, p.FileID, p.PathID)
 }
 
+func unityViewPictureName(s *fungus.Scene, p unity.PPtr) string {
+	name := strings.TrimSuffix(unityPictureName(s, p), ".png")
+	if overlay, ok := unityOverlay(s, p); ok {
+		name += fmt.Sprintf("~%d~%d~%d~%d~%d~%d", s.OpeningArt.FileID, s.OpeningArt.PathID,
+			overlay.Min.X, overlay.Min.Y, overlay.Max.X, overlay.Max.Y)
+	}
+	return name + ".png"
+}
+
+// overlayUnits keeps normalized placement in the cached picture name.
+const overlayUnits = 1000000
+
+// unityOverlay recognizes a separately revealed child of the scene's
+// opening image when both rectangles have fixed, axis-aligned layouts.
+func unityOverlay(s *fungus.Scene, sprite unity.PPtr) (image.Rectangle, bool) {
+	if s.OpeningArt.Null() || sprite == s.OpeningArt {
+		return image.Rectangle{}, false
+	}
+	var bounds image.Rectangle
+	for id, sp := range s.UISprites {
+		if sp != sprite {
+			continue
+		}
+		parents := s.ArtParents[id]
+		if len(parents) == 0 || s.UISprites[parents[0]] != s.OpeningArt {
+			return image.Rectangle{}, false
+		}
+		child, parent := s.ArtRects[id], s.ArtRects[parents[0]]
+		if parent.AnchorMin != parent.AnchorMax || child.AnchorMin != child.AnchorMax ||
+			child.Rotation[0] != 0 || child.Rotation[1] != 0 || child.Rotation[2] != 0 {
+			return image.Rectangle{}, false
+		}
+		var edges [4]int
+		for axis := range 2 {
+			size, base := float64(child.Size[axis]*child.Scale[axis]), float64(parent.Size[axis])
+			start := float64(child.AnchorMin[axis]) + (float64(child.Position[axis])-size*float64(child.Pivot[axis]))/base
+			if axis == 1 {
+				start = 1 - start - size/base
+			}
+			end := start + size/base
+			if !(base > 0 && size > 0 && start >= -4 && end <= 4) {
+				return image.Rectangle{}, false
+			}
+			edges[axis] = int(math.Round(start * overlayUnits))
+			edges[axis+2] = int(math.Round(end * overlayUnits))
+		}
+		rect := image.Rect(edges[0], edges[1], edges[2], edges[3])
+		if rect.Empty() || !bounds.Empty() && rect != bounds {
+			return image.Rectangle{}, false
+		}
+		bounds = rect
+	}
+	return bounds, !bounds.Empty()
+}
+
 // unityPicture is the picture, a PNG, that name (as unityPictureName
 // gives it) names in the build whose data folder is data: the sprite's
 // part of its texture.
@@ -395,7 +455,8 @@ func unityPicture(data, name string) ([]byte, error) {
 	}
 	file := strings.Join(parts[:len(parts)-2], "/")
 	fileID, err1 := strconv.ParseInt(parts[len(parts)-2], 10, 32)
-	pathID, err2 := strconv.ParseInt(parts[len(parts)-1], 10, 64)
+	layer := strings.Split(parts[len(parts)-1], "~")
+	pathID, err2 := strconv.ParseInt(layer[0], 10, 64)
 	if err1 != nil || err2 != nil {
 		return nil, fmt.Errorf("no picture %q in a Unity build", name)
 	}
@@ -413,7 +474,45 @@ func unityPicture(data, name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	sf, o, err := b.Resolve(from, unity.PPtr{FileID: int32(fileID), PathID: pathID})
+	sprite, err := unitySprite(b, from, unity.PPtr{FileID: int32(fileID), PathID: pathID})
+	if err != nil {
+		return nil, err
+	}
+	if len(layer) > 1 {
+		if len(layer) != 7 {
+			return nil, fmt.Errorf("invalid Unity overlay")
+		}
+		var values [6]int64
+		for i, raw := range layer[1:] {
+			n, err := strconv.ParseInt(raw, 10, 64)
+			if err != nil || i == 0 && (n < 0 || n > math.MaxInt32) ||
+				i >= 2 && (n < -4*overlayUnits || n > 4*overlayUnits) {
+				return nil, fmt.Errorf("invalid Unity overlay")
+			}
+			values[i] = n
+		}
+		base, err := unitySprite(b, from, unity.PPtr{FileID: int32(values[0]), PathID: values[1]})
+		if err != nil {
+			return nil, err
+		}
+		bounds := base.Bounds()
+		dst := image.NewRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
+		draw.Draw(dst, dst.Bounds(), base, bounds.Min, draw.Src)
+		target := image.Rect(
+			int(values[2]*int64(bounds.Dx())/overlayUnits), int(values[3]*int64(bounds.Dy())/overlayUnits),
+			int(values[4]*int64(bounds.Dx())/overlayUnits), int(values[5]*int64(bounds.Dy())/overlayUnits))
+		xdraw.BiLinear.Scale(dst, target, sprite, sprite.Bounds(), draw.Over, nil)
+		sprite = dst
+	}
+	var out bytes.Buffer
+	if err := png.Encode(&out, sprite); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
+}
+
+func unitySprite(b *unity.Build, from *unity.SFile, ref unity.PPtr) (image.Image, error) {
+	sf, o, err := b.Resolve(from, ref)
 	if err != nil {
 		return nil, err
 	}
@@ -448,11 +547,7 @@ func unityPicture(data, name string) ([]byte, error) {
 		return nil, fmt.Errorf("texture of format %d: %w", t.Format, err)
 	}
 	r := sp.TextureRect
-	var out bytes.Buffer
-	if err := png.Encode(&out, crunch.Cut(m, r.X, r.Y, r.W, r.H)); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
+	return crunch.Cut(m, r.X, r.Y, r.W, r.H), nil
 }
 
 func sum(m map[string]int) int {

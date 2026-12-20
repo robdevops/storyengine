@@ -84,6 +84,8 @@ type FungusOptions struct {
 	// PictureName names the picture an object reference of scene s
 	// shows, for <<img>>; nil names it "sprite:FILE:FILEID:PATHID".
 	PictureName func(s *fungus.Scene, p unity.PPtr) string
+	// ViewPictureName optionally names a composited scene illustration.
+	ViewPictureName func(s *fungus.Scene, p unity.PPtr) string
 }
 
 // FungusSpeaker is a speaker's tag and the name StorySpeakers gives it,
@@ -2149,7 +2151,14 @@ func (w *fWriter) showView(sprite unity.PPtr, st *fState) {
 		return
 	}
 	w.owed(st)
-	w.p.line(viewImage(w.c.o.PictureName(w.fb.scene, sprite)))
+	w.p.line(viewImage(w.viewPictureName(sprite)))
+}
+
+func (w *fWriter) viewPictureName(sprite unity.PPtr) string {
+	if name := w.c.o.ViewPictureName; name != nil {
+		return name(w.fb.scene, sprite)
+	}
+	return w.c.o.PictureName(w.fb.scene, sprite)
 }
 
 func viewImage(name string) string {
@@ -2227,7 +2236,7 @@ func (w *fWriter) cmd(cm *fungus.Cmd, following []fNode, st *fState) (may, all b
 		bs := w.text(fStr(f, "storyText"), speaker.Italic)
 		if speaker.Italic && len(bs) > 0 {
 			if sprite := w.revealedSprite(following); !sprite.Null() {
-				name := c.o.PictureName(w.fb.scene, sprite)
+				name := w.viewPictureName(sprite)
 				last := &bs[len(bs)-1]
 				last.text = viewImage(name) + last.text
 				last.fade = viewFadeDuration(following[1].cmd)
