@@ -1619,7 +1619,7 @@ func TestTypedButtons(t *testing.T) {
 		t.Fatalf("marked %+v", ops)
 	}
 	for _, o := range ops {
-		if strings.HasPrefix(o.Text, "**You:**") {
+		if strings.HasPrefix(o.Text, "**You**:") {
 			t.Errorf("the choice said in the chat %+v", o)
 		}
 	}
@@ -1796,7 +1796,7 @@ func TestAskStaleRun(t *testing.T) {
 		t.Fatalf("the new play: open %v, step %d, run %d", open, step, run)
 	}
 	for _, t2 := range r.posts() {
-		if strings.HasPrefix(t2, "**You:**") {
+		if strings.HasPrefix(t2, "**You**:") {
 			t.Errorf("the old answer picked in the new play: %q", t2)
 		}
 	}
@@ -2126,7 +2126,7 @@ fin
 	if got := r.press("c.1.1.1", aliceDM, alice); got != "" {
 		t.Fatalf("press %q", got)
 	}
-	if ops := r.ops(); len(ops) != 2 || ops[0].Op != "buttons" || ops[1].Text != "**You:** Loud and _clear_, Alice" {
+	if ops := r.ops(); len(ops) != 2 || ops[0].Op != "buttons" || ops[1].Text != "**You**: Loud and _clear_, Alice" {
 		t.Fatalf("after the press %+v", ops)
 	}
 	r.clock.advance(time.Minute)
@@ -2425,7 +2425,7 @@ func TestTelegramSendsOutgoingChoiceAsPlayerMessage(t *testing.T) {
 	r.clock.advance(time.Minute)
 	var continued bool
 	for _, op := range r.ops() {
-		if op.Op == "post" && (strings.HasPrefix(op.Text, "**You:**") || op.Text == "Alice waits outside.") {
+		if op.Op == "post" && (strings.HasPrefix(op.Text, "**You**:") || op.Text == "Alice waits outside.") {
 			t.Fatalf("duplicate reply or wrong branch: %q", op.Text)
 		}
 		continued = continued || op.Op == "post" && op.Text == "See you there." && slices.Equal(op.Keyboard, []string{blankReplyKey})

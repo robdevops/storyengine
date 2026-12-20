@@ -2427,7 +2427,7 @@ func styled(text string) string {
 
 // outboundLine formats a line posted by the bot on behalf of the player.
 func outboundLine(text string) string {
-	return "**You:** " + asReply(text)
+	return "**You**: " + asReply(text)
 }
 
 // asReply is a listed choice's text in italics, as the player's own reply;

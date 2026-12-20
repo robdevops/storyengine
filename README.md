@@ -70,7 +70,7 @@ in a DM; other story commands get no answer there.
   If a combined reply is too long, its first line is offered on the menu
   and the remaining dialogue follows in order. Other menus use inline buttons. After an inline selection, a spoken
   reply gets its own key when it fits, as does a standalone outgoing line. The keys send the player's message
-  directly. Outgoing lines posted by the bot use the bold **You:**
+  directly. Outgoing lines posted by the bot use the bold **You**:
   prefix. Set `STORYENGINE_KEYBOARD=on` to use reply keys on ordinary
   menus too, or `off` to disable reply keys.
   On Signal, the message lists the choices, lettered and in italics.

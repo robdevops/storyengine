@@ -11,7 +11,7 @@ import (
 )
 
 // TestPlayerLines: a line of StorySettings' player speaker is posted as
-// the reader's own, "**You:** " and in italics, with no "typing…" before it,
+// the reader's own, "**You**: " and in italics, with no "typing…" before it,
 // 2 seconds after the line before; the line after it waits only the
 // pace's First, as after a pick. One just before a choice is posted on its own, not as the
 // question.
@@ -47,7 +47,7 @@ Done.
 			since += r.typing - before
 		}
 		for _, x := range p {
-			if (x == "**You:** _Hello, Bob._" || x == "**You:** _Nearly._") && since != 0 {
+			if (x == "**You**: _Hello, Bob._" || x == "**You**: _Nearly._") && since != 0 {
 				t.Errorf("typing before %q", x)
 			}
 			at = append(at, i+1)
@@ -57,7 +57,7 @@ Done.
 		}
 		posts = append(posts, p...)
 	}
-	if len(posts) < 5 || !slices.Equal(posts[:4], []string{"**Bob:** Hi.", "**You:** _Hello, Bob._", "**Bob:** Ready?", "**You:** _Nearly._"}) {
+	if len(posts) < 5 || !slices.Equal(posts[:4], []string{"**Bob:** Hi.", "**You**: _Hello, Bob._", "**Bob:** Ready?", "**You**: _Nearly._"}) {
 		t.Fatalf("posted %q", posts)
 	}
 	if at[1]-at[0] != 20 || at[3]-at[2] != 20 {
@@ -93,7 +93,7 @@ player speaker: me
 	r.clock.advance(time.Minute)
 	ops := r.ops()
 	if !slices.ContainsFunc(ops, func(op outboxOp) bool {
-		return len(op.Images) == 1 && len(op.Keyboard) == 0 && op.Text == "**You:** _Here is the garden._"
+		return len(op.Images) == 1 && len(op.Keyboard) == 0 && op.Text == "**You**: _Here is the garden._"
 	}) {
 		t.Fatal("outgoing picture missing its You caption")
 	}
@@ -158,7 +158,7 @@ All right.
 	r.clock.advance(time.Minute)
 	ops = r.ops()
 	if len(ops) == 0 || ops[0].Text != "All right." || slices.ContainsFunc(ops, func(op outboxOp) bool {
-		return strings.HasPrefix(op.Text, "**You:**")
+		return strings.HasPrefix(op.Text, "**You**:")
 	}) {
 		t.Fatalf("expected to continue without repeating the reply: %+v", ops)
 	}
@@ -248,11 +248,12 @@ Bob waits.
 func TestTelegramOffersFirstLineWhenCombinedReplyIsTooLong(t *testing.T) {
 	const first = "Let's head out."
 	const next = "Please bring the key."
+	const long = "Please leave the spare key on the table beside the front door."
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "partial", ":: StorySettings\nplayer speaker: me\n\n:: Start\nReady?\n"+
-		"<<choice [[Leave^"+first+"\x1f1\x1f"+first+" "+next+"|Leave]]>>\n"+
+		"<<choice [[Leave^"+first+"\x1f2\x1f"+first+" "+next+" "+long+"|Leave]]>>\n"+
 		"<<choice [[Stay^I'll stay here.|Stay]]>>\n"+
-		"\n:: Leave\n<me>"+next+"</me>\nAll right.\n\n:: Stay\nSee you later.\n")
+		"\n:: Leave\n<me>"+next+"</me>\n<me>"+long+"</me>\nAll right.\n\n:: Stay\nSee you later.\n")
 	r.restart(nil)
 	ctx := from(aliceDM, alice, r.clock.Now())
 	ctx.Keyboard, ctx.Buttons, ctx.KeyboardMax = true, true, 25
@@ -268,7 +269,7 @@ func TestTelegramOffersFirstLineWhenCombinedReplyIsTooLong(t *testing.T) {
 	}
 	r.c.tool(replyTool, map[string]string{"text": next}, ctx)
 	r.clock.advance(time.Minute)
-	if !slices.Contains(r.posts(), "All right.") {
-		t.Fatal("the remaining line did not advance the selected path")
+	if got := r.posts(); len(got) < 2 || !slices.Equal(got[:2], []string{"**You**: _" + long + "_", "All right."}) {
+		t.Fatalf("expected the long line to be attributed to the player: %q", got)
 	}
 }
