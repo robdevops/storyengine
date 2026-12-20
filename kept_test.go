@@ -202,3 +202,55 @@ Down: $k, $n.
 		t.Errorf("kept %v", k)
 	}
 }
+
+func TestOpeningSceneRewindRunsNewGameLogic(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "room", `:: StorySettings
+kept: $late, $milestone
+
+:: StoryCheckpoints
+[[Part 1|Room]]
+
+:: Start
+<<set $late to 0>>
+A new day.
+[[Room]]
+
+:: Room
+<<if $late is 1>>
+Too late.
+[[End]]
+<<else>>
+Choose how to spend the day.
+<<choice [[Leave|Return]]>>
+<<endif>>
+
+:: Return
+<<set $late to 1; $milestone to 1>>
+[[Room]]
+
+:: End
+The day is over.
+`)
+	r.restart(nil)
+	r.s.stories["room"].OpeningScene = "Room"
+	r.story("room", aliceDM, alice, true)
+	r.clock.advance(time.Minute)
+	r.ops()
+	r.pick("1", aliceDM, alice)
+	r.clock.advance(time.Minute)
+	ending := endOf(r.ops())
+	if len(ending.Buttons) == 0 || len(ending.Buttons[0]) == 0 || ending.Buttons[0][0].Label != "⏪ Pt. 1" {
+		t.Fatalf("missing opening rewind: %+v", ending)
+	}
+	if got := r.press(ending.Buttons[0][0].Data, aliceDM, alice); got != "" {
+		t.Fatalf("opening rewind returned %q", got)
+	}
+	r.clock.advance(time.Minute)
+	if got := r.posts(); !slices.Contains(got, "A new day.") || slices.Contains(got, "Too late.") {
+		t.Fatalf("rewind did not run New Game: %q", got)
+	}
+	if got := story.Format(r.chatState(aliceDM).Kept["room"]["milestone"]); got != "1" {
+		t.Fatalf("rewind erased the milestone: %q", got)
+	}
+}

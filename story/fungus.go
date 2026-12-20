@@ -427,6 +427,16 @@ func ParseFungus(g *fungus.Game, name string, o FungusOptions, adds ...io.Reader
 	if err != nil {
 		return nil, err
 	}
+	// A room can be entered again much later. Its opening checkpoint
+	// should run the title's New Game logic, including its saved-key
+	// resets and alternate entry routes.
+	opening := c.first
+	if c.started {
+		opening = c.o.Start.Scene
+	}
+	if scene := fmt.Sprintf("s%d", opening); s.Passages[scene] != nil {
+		s.OpeningScene = scene
+	}
 	s.Skipped = append(s.Skipped, counts("skipped", c.skipped)...)
 	s.Notes = append(s.Notes, counts("left out", c.notes)...)
 	if line := c.startLine(); line != "" {

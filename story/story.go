@@ -58,6 +58,8 @@ type Story struct {
 	// in its order; Start is always the first, labelled startLabel
 	// unless StoryCheckpoints gives it a label.
 	Checkpoints []Link
+	// OpeningScene is the generated checkpoint that restarts through Start.
+	OpeningScene string `json:",omitempty"`
 	// Ends are the passages StoryEndings lists: the story ends at each,
 	// whatever links it has, and its link's text, if any, names it.
 	Ends []Link

@@ -1088,8 +1088,8 @@ func (s *server) againLocked(c *addon.Context, ch *chat, where int) (text string
 	case where >= 0:
 		at = &reached[where]
 	}
-	if at != nil && at.Passage == st.Start {
-		at = nil // from the start, its variables afresh
+	if at != nil && (at.Passage == st.Start || at.Passage == st.OpeningScene) {
+		at = nil // run the story’s start logic afresh
 	}
 	gone := at != nil && st.Passages[at.Passage] == nil
 	if gone {
