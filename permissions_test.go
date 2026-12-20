@@ -113,3 +113,31 @@ func TestMissingStoriesDirectoryIsNotPermissionWarning(t *testing.T) {
 		t.Fatalf("missing directory reported as permission warning: %s", wire.String())
 	}
 }
+
+func TestStoryDiagnosticsStayInLocalLog(t *testing.T) {
+	state := t.TempDir()
+	logger, closeLog, err := openLog(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeLog()
+	s, _, err := openServer(config{StateDir: state}, realClock{}, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const diagnostic = "story test: 7 problems; run storyengine check"
+	s.log.Printf("%s", diagnostic)
+	s.log.Log("notice", "ready")
+	var wire bytes.Buffer
+	if err := s.srv.Run(context.Background(), strings.NewReader(""), &wire); err != nil {
+		t.Fatal(err)
+	}
+	local, err := os.ReadFile(filepath.Join(state, "storyengine.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(local), diagnostic) || strings.Contains(wire.String(), diagnostic) ||
+		!strings.Contains(wire.String(), "ready") {
+		t.Fatalf("incorrect log routing: local %q, wire %q", local, wire.String())
+	}
+}

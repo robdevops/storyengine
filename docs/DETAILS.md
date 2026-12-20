@@ -644,14 +644,14 @@ A group's playthrough saved by an older version is dropped at start
 (**From a group**). A group's `/story` waiting for its DM post's report
 is kept in memory only. So are the maps drawn, the latest 6.
 
-Signalbot’s log records stories loaded, with
+`storyengine.log` (rotated past 4 MiB at startup) records stories loaded, with
 how many problems each has ("story mystory: 2 problems; run storyengine
 check"), starts, stops, pauses, reminders, fast mode turned on or off,
 a chat's language set, endings found, a group's `/story` gone on
 to a DM or its post failed, and a map that can't be drawn. It never holds a
 story's text, a passage's name or anything a chat said: `storyengine
 check` shows the problems. Permission failures name the affected file or directory
-as warnings. The addon does not write a separate log file.
+as warnings in Signalbot’s log.
 
 ## The protocol
 

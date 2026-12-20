@@ -8,8 +8,8 @@
 // JSON-RPC) that speaks signalbot's addon extension: signalbot starts it
 // as a child process, calls its tools for /story, /pick and button
 // presses, and reads its outbox for its posts. Stdout carries nothing but
-// the protocol. It keeps its state in STORY_STATE_DIR and sends logs to
-// signalbot; the log never holds a story's text, a passage's name or a chat's messages.
+// the protocol. It keeps its state and routine log in STORY_STATE_DIR.
+// The log never holds a story's text, a passage's name or a chat's messages.
 //
 // "storyengine check [-v] FILE…" checks story files and folder stories
 // and exits, for authors; -v lists each passage no path reaches, not
@@ -116,7 +116,13 @@ func run() int {
 		return 1
 	}
 	debug.SetMemoryLimit(cfg.MemLimit)
-	s, st, err := openServer(cfg, realClock{}, nil)
+	logger, closeLog, err := openLog(cfg.StateDir)
+	if err != nil {
+		protocolLog(stdout, "error", fmt.Sprintf("can't start: %v", err))
+		return 1
+	}
+	defer closeLog()
+	s, st, err := openServer(cfg, realClock{}, logger)
 	if err != nil {
 		protocolLog(stdout, "error", fmt.Sprintf("can't start: %v", err))
 		return 1
@@ -138,10 +144,10 @@ func run() int {
 		s.save()
 	}
 	if err != nil && !errors.Is(err, context.Canceled) {
-		protocolLog(stdout, "error", fmt.Sprintf("stopped: %v", err))
+		s.log.Printf("stopped: %v", err)
 		return 1
 	}
-	protocolLog(stdout, "info", "stopped")
+	s.log.Print("stopped")
 	return 0
 }
 

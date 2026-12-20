@@ -181,7 +181,7 @@ func openServer(cfg config, clk clock, logger *log.Logger) (*server, saved, erro
 		mapDrawing: map[string]bool{}, mapWaits: map[string]mapWait{}, mapTurn: make(chan struct{}, 1),
 	}
 	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Tools: s.tools(), Now: clk.Now, Changed: s.saveLoaded})
-	s.log = engineLogger{srv: s.srv, capture: logger}
+	s.log = engineLogger{srv: s.srv, local: logger}
 	var st saved
 	if _, err := s.doc.Load(&st); err != nil {
 		return nil, saved{}, err
@@ -1781,5 +1781,5 @@ func (s *server) readIn(name string, n int, began time.Time, hit bool) {
 	if hit {
 		line += " (cached)"
 	}
-	s.log.Print(line)
+	s.log.Log("info", line)
 }
