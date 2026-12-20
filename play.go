@@ -3069,6 +3069,11 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool, sentK
 	case n < 1 || n > len(p.Choices):
 		return "", fmt.Sprintf("Pick a to %s.", choiceLetter(len(p.Choices)-1))
 	}
+	// A valid press supplies the chat's current keyboard capability, too.
+	// Recover runs saved without it instead of staying on inline buttons.
+	if c.Keyboard {
+		p.Keyboard, p.KeyMax = true, c.KeyboardMax
+	}
 	choice := p.Choices[n-1]
 	now := s.clock.Now()
 	p.Active = now
