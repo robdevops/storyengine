@@ -1737,7 +1737,7 @@ func (s *server) tick(chat string) {
 		if (p.Delay >= minBusy || s.stories[p.Story].BusyAlways) && !p.OwnBusy { // the story's own delay, before STORY_SPEED
 			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: styled(s.storyBusyLocked(p))})
 		} else if p.Keyboard && len(p.Keys) > 0 && p.Keys[0] != blankReplyKey {
-			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: blankReplyKey})
+			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: statusLine("Reply keyboard updated.")})
 		}
 		if !p.Due.Before(p.Active.Add(postWindow)) {
 			s.queue(addon.Op{Op: "post", Chat: chat, Text: statusLine("The story goes on in " + humanDuration(wait) + ". If nobody here has used it since, send /story then to carry on.")})
@@ -1801,8 +1801,8 @@ func (p *play) posts() bool {
 	return len(p.Lines) > 0 || len(p.Choices) > 0 || p.Input != nil || p.Delay > 0 && !p.Waiting || p.Next == ""
 }
 
-// Telegram requires a nonempty label. A braille blank is invisible
-// and is ignored if the player taps it.
+// A braille blank is an invisible key label and is ignored if tapped.
+// Telegram rejects it as the entire message text.
 const blankReplyKey = "\u2800"
 
 // postLocked queues post op of p's: silent, unless a wait has just ended,
@@ -1818,7 +1818,7 @@ func (s *server) postLocked(p *play, op addon.Op) string {
 		} else {
 			// Telegram can't replace a reply keyboard and show inline
 			// buttons in the same message.
-			s.queue(addon.Op{Op: "post", Chat: op.Chat, Text: blankReplyKey, Keyboard: want, NoKeyboard: len(want) == 0})
+			s.queue(addon.Op{Op: "post", Chat: op.Chat, Text: statusLine("Reply keyboard updated."), Keyboard: want, NoKeyboard: len(want) == 0})
 		}
 		p.Keys = want
 		p.UsedKeys = p.UsedKeys || len(want) > 0

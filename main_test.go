@@ -2312,6 +2312,38 @@ Done.
 	}
 }
 
+// An ending needs a separate, sendable message to remove the reply
+// keyboard before showing its inline controls.
+func TestKeyboardClearAtEnding(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "short", `:: Start
+<<choice [[Finish|End]]>>
+
+:: End
+`)
+	r.restart(map[string]string{"STORYENGINE_KEYBOARD": "on"})
+	ctx := from(aliceDM, alice, r.clock.Now())
+	ctx.Buttons, ctx.Keyboard = true, true
+	r.c.tool(storyTool, map[string]string{"args": "short"}, ctx)
+	r.clock.advance(time.Minute)
+	r.ops()
+
+	ctx = from(aliceDM, alice, r.clock.Now())
+	ctx.Buttons, ctx.Keyboard = true, true
+	r.c.tool(replyTool, map[string]string{"text": "Finish"}, ctx)
+	r.clock.advance(time.Minute)
+	var posts []outboxOp
+	for _, op := range r.ops() {
+		if op.Op == "post" {
+			posts = append(posts, op)
+		}
+	}
+	if len(posts) != 2 || posts[0].Text != statusLine("Reply keyboard updated.") ||
+		!posts[0].NoKeyboard || len(posts[0].Buttons) != 0 || len(posts[1].Buttons) == 0 {
+		t.Fatalf("ending posts %+v", posts)
+	}
+}
+
 func TestReloadAndEnd(t *testing.T) {
 	r := newRig(t, nil)
 	listener, err := r.s.listenReload()
