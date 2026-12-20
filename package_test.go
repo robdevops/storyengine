@@ -300,7 +300,7 @@ func TestPackageNoStory(t *testing.T) {
 	r := newRig(t, nil)
 	writeFiles(t, filepath.Join(r.dir, "stories", "bob"), map[string]string{"bob.apk": apkOf(t, map[string]string{"readme.txt": "Bob's notes."})})
 	r.restart(nil)
-	if !strings.Contains(r.logs.String(), `story folder "bob": 1 files left out`) {
+	if !strings.Contains(r.logs.String(), `story folder "bob": 1 package note; run storyengine check -v`) {
 		t.Errorf("log:\n%s", r.logs)
 	}
 	var out bytes.Buffer

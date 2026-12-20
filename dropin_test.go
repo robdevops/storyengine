@@ -84,7 +84,7 @@ func TestDroppedIn(t *testing.T) {
 	if got := r.s.stories["alice_de"].Title; got != "Alice at the Gate" {
 		t.Errorf("alice_de's title %q", got)
 	}
-	if !strings.Contains(r.logs.String(), "story packages in the stories folder: 1 files left out") || strings.Contains(r.logs.String(), "dana") {
+	if !strings.Contains(r.logs.String(), "story packages in the stories folder: 1 package note; run storyengine check -v") || strings.Contains(r.logs.String(), "dana") {
 		t.Errorf("log:\n%s", r.logs)
 	}
 	var out bytes.Buffer
