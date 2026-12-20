@@ -163,6 +163,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	}
 	p := &play{Story: a.Story, Passage: a.Passage, Vars: maps.Clone(a.Vars), Visits: maps.Clone(a.Visits), Choices: slices.Clone(a.Choices),
 		Open: true, Ask: a.Ask, Said: slices.Clone(a.Said), Step: a.Step, Buttons: c.Buttons,
+		Keyboard: c.Keyboard, KeyMax: c.KeyboardMax,
 		Reached: slices.Clone(a.Reached), Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36), Active: now}
 	if p.Vars == nil {
 		p.Vars = story.Vars{}
@@ -180,6 +181,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	}
 	keep(ch, st, p)
 	if old := ch.Play; old != nil {
+		p.Keys = old.Keys
 		s.dropRunLocked(c.Chat, old.Run)
 		s.markLocked(c.Chat, old, "■ Rewound")
 		s.unwatchLocked(c.Chat, old)

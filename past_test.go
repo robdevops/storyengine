@@ -180,6 +180,54 @@ func TestPastChoice(t *testing.T) {
 	}
 }
 
+// TestKeyboardAfterChoicePress covers both an old question pressed after
+// an ending and a current inline question in a run lacking keyboard support.
+func TestKeyboardAfterChoicePress(t *testing.T) {
+	const line = "Alice, please bring the notebook from the other room."
+	for _, past := range []bool{false, true} {
+		t.Run(strconv.FormatBool(past), func(t *testing.T) {
+			r := newRig(t, nil)
+			writeStory(t, filepath.Join(r.dir, "stories"), "keyboard", ":: StorySettings\nplayer speaker: me\n\n:: Start\nReady?\n"+
+				"<<choice [[Continue|Continue]]>> <<choice [[Stop|End]]>>\n\n"+
+				":: Continue\n<me>"+line+"</me>\nThanks.\n\n:: End\nDone.\n")
+			r.restart(map[string]string{"STORYENGINE_KEYBOARD": "outgoing"})
+			ctx := from(aliceDM, alice, r.clock.Now())
+			ctx.Network, ctx.Buttons = "telegram", true
+			r.c.tool(storyTool, map[string]string{"args": "keyboard"}, ctx)
+			r.clock.advance(time.Minute)
+			q := question(r.ops())
+			if q.Text != "Ready?" || len(q.Buttons) != 2 {
+				t.Fatalf("expected an inline question, got %+v", q)
+			}
+			data := q.Buttons[0][0].Data
+			if past {
+				r.c.tool(pressTool, map[string]string{"press": q.Buttons[1][0].Data}, ctx)
+				r.clock.advance(time.Minute)
+				if end := endOf(r.ops()); !strings.HasPrefix(end.Text, "— The End") {
+					t.Fatalf("expected an ending, got %+v", end)
+				}
+			}
+
+			ctx = from(aliceDM, alice, r.clock.Now())
+			ctx.Network, ctx.Buttons, ctx.Keyboard, ctx.KeyboardMax = "telegram", true, true, 120
+			if got := words(r.c.tool(pressTool, map[string]string{"press": data}, ctx)); got != "" {
+				t.Fatalf("press %q", got)
+			}
+			r.clock.advance(time.Minute)
+			var offered bool
+			for _, op := range r.ops() {
+				offered = offered || slices.Equal(op.Keyboard, []string{line})
+				if op.Op == "post" && strings.Contains(op.Text, line) {
+					t.Fatalf("player dialogue posted by bot: %q", op.Text)
+				}
+			}
+			if !offered {
+				t.Fatal("player dialogue was not offered on the reply keyboard")
+			}
+		})
+	}
+}
+
 // TestAskedKept: the questions kept are the newest maxAsked, each for
 // askedFor, and one asked again keeps its place with its newest post.
 func TestAskedKept(t *testing.T) {

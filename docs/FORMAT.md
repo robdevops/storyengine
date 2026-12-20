@@ -1534,4 +1534,4 @@ It reports:
   the story is read without it. It prints no text of the fixes.
 
 The bot also checks each story when it starts, and writes how many
-problems it has to its log.
+problems it has to signalbot’s log.

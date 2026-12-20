@@ -15,7 +15,7 @@ import (
 type config struct {
 	Keyboard             bool // STORYENGINE_KEYBOARD enables Telegram reply keys
 	KeyboardOutgoingOnly bool
-	StateDir             string  // STORY_STATE_DIR: where story.json and the log are kept
+	StateDir             string  // STORY_STATE_DIR: where story.json is kept
 	StoryDir             string  // STORY_DIR: the story files; default the stories folder in StateDir
 	Speed                float64 // STORY_SPEED: every wait and pause is multiplied by it
 	MemLimit             int64   // STORY_MEMLIMIT, in bytes

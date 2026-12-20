@@ -1290,12 +1290,24 @@ func TestRewind(t *testing.T) {
 	}
 }
 
+func TestRewindButtonLabel(t *testing.T) {
+	for _, tc := range []struct{ label, want string }{
+		{"Part 2", "⏪ Pt. 2"},
+		{"Start of Part 3", "⏪ Start of Pt. 3"},
+		{"Party at the Park", "⏪ Party at the Park"},
+	} {
+		if got := rewindButtonLabel(tc.label); got != tc.want {
+			t.Errorf("rewindButtonLabel(%q) = %q, want %q", tc.label, got, tc.want)
+		}
+	}
+}
+
 // TestRewindMenu: an ending offers a restart and each checkpoint reached,
 // in story order; a rewind to one keeps those reached before it; /story
 // rewind takes a checkpoint's label, case aside, or the start of one.
 func TestRewindMenu(t *testing.T) {
 	r := newRig(t, nil)
-	writeStory(t, filepath.Join(r.dir, "stories"), "days", rewindStory)
+	writeStory(t, filepath.Join(r.dir, "stories"), "days", strings.ReplaceAll(rewindStory, "Start of Day 3", "Start of Part 3"))
 	r.restart(nil)
 	r.story("days", bobChat, alice, true)
 	r.clock.advance(time.Hour + time.Minute)
@@ -1303,7 +1315,7 @@ func TestRewindMenu(t *testing.T) {
 	r.clock.advance(time.Minute)
 	r.pick("1", bobChat, alice) // and dead
 	r.clock.advance(time.Minute)
-	want := [][]addon.Button{{{Label: "⏩ Fast mode", Data: "fast.1"}, {Label: "⏪ Start of Day 2", Data: "back.1.1"}, {Label: "⏪ Start of Day 3", Data: "back.1.2"}, {Label: "📚 Library", Data: "library"}}}
+	want := [][]addon.Button{{{Label: "⏩ Fast mode", Data: "fast.1"}, {Label: "⏪ Start of Day 2", Data: "back.1.1"}, {Label: "⏪ Start of Pt. 3", Data: "back.1.2"}, {Label: "📚 Library", Data: "library"}}}
 	if end := endOf(r.ops()); !reflect.DeepEqual(end.Buttons, want) {
 		t.Fatalf("the ending %+v", end.Buttons)
 	}
@@ -1317,18 +1329,18 @@ func TestRewindMenu(t *testing.T) {
 	}
 	r.pick("1", bobChat, alice)
 	r.clock.advance(time.Minute)
-	want = [][]addon.Button{{{Label: "⏩ Fast mode", Data: "fast.2"}, {Label: "⏪ Start of Day 2", Data: "back.2.1"}, {Label: "⏪ Start of Day 3", Data: "back.2.2"}, {Label: "📚 Library", Data: "library"}}}
+	want = [][]addon.Button{{{Label: "⏩ Fast mode", Data: "fast.2"}, {Label: "⏪ Start of Day 2", Data: "back.2.1"}, {Label: "⏪ Start of Pt. 3", Data: "back.2.2"}, {Label: "📚 Library", Data: "library"}}}
 	if end := endOf(r.ops()); !reflect.DeepEqual(end.Buttons, want) {
 		t.Fatalf("the ending after a rewind %+v", end.Buttons)
 	}
 	// By label.
-	if got := words(r.story("rewind start", bobChat, alice, true)); got != "Which checkpoint? Reached: Start of Story, Start of Day 2, Start of Day 3." {
+	if got := words(r.story("rewind start", bobChat, alice, true)); got != "Which checkpoint? Reached: Start of Story, Start of Day 2, Start of Part 3." {
 		t.Errorf("an ambiguous label %q", got)
 	}
 	if got := words(r.story("rewind Bob", bobChat, alice, true)); !strings.HasPrefix(got, "No checkpoint reached is called bob.") {
 		t.Errorf("an unknown label %q", got)
 	}
-	if got := words(r.story("rewind START OF DAY 3", bobChat, alice, true)); got != "⏪ Start of Day 3" {
+	if got := words(r.story("rewind START OF PART 3", bobChat, alice, true)); got != "⏪ Start of Part 3" {
 		t.Fatalf("/story rewind by label %q", got)
 	}
 	r.clock.advance(time.Minute)

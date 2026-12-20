@@ -1202,6 +1202,17 @@ func fitLabel(s string) string {
 	return s
 }
 
+// rewindButtonLabel abbreviates Part only on an ending's rewind button.
+func rewindButtonLabel(label string) string {
+	label = titleWord.ReplaceAllStringFunc(label, func(word string) string {
+		if word == "Part" {
+			return "Pt."
+		}
+		return word
+	})
+	return fitLabel("⏪ " + label)
+}
+
 // choiceLetter is the letter choice i (from 0) is shown and picked by: a
 // to z, then its number.
 func choiceLetter(i int) string {
@@ -2137,13 +2148,7 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 		room := maxBack - 1 - len(extras) - len(btns)
 		rewinds = rewinds[max(0, len(rewinds)-room):]
 		for _, b := range rewinds {
-			label := b.label
-			if part, ok := strings.CutPrefix(label, "Part "); ok {
-				if n, err := strconv.Atoi(part); err == nil && strconv.Itoa(n) == part && n >= 0 {
-					label = "Pt. " + part
-				}
-			}
-			btns = append(btns, addon.Button{Label: fitLabel("⏪ " + label), Data: fmt.Sprintf("back.%d.%d", p.Run, b.at)})
+			btns = append(btns, addon.Button{Label: rewindButtonLabel(b.label), Data: fmt.Sprintf("back.%d.%d", p.Run, b.at)})
 		}
 		for _, xid := range extras {
 			x := st.Extras[s.extraAt[xid]]
@@ -3137,6 +3142,11 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool, sentK
 		return "", "That choice has passed."
 	case n < 1 || n > len(p.Choices):
 		return "", fmt.Sprintf("Pick a to %s.", choiceLetter(len(p.Choices)-1))
+	}
+	// A valid press supplies the chat's current keyboard capability, too.
+	// Recover runs saved without it instead of staying on inline buttons.
+	if c.Keyboard {
+		p.Keyboard, p.KeyMax = true, c.KeyboardMax
 	}
 	choice := p.Choices[n-1]
 	now := s.clock.Now()

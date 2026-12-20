@@ -138,8 +138,8 @@ func slimHint(dir string) string {
 // and notes on what it leaves out; their app has its package id. A .txt
 // file in it with no passage line is left out without a note: packages
 // ship such files.
-func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]variant, []string) {
-	vs, notes, meta := packageStories(pkg, name, addOn)
+func scanPackage(pkg, name string, addOn func(stem, id string) string, report ...func(error)) ([]variant, []string) {
+	vs, notes, meta := packageStories(pkg, name, addOn, report...)
 	for i := range vs {
 		vs[i].archive = pkg
 	}
@@ -148,13 +148,14 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string) ([]varian
 
 // packageStories is scanPackage without the package's fix files, and
 // the app's id and version (none for a Unity build).
-func packageStories(pkg, name string, addOn func(stem, id string) string) ([]variant, []string, appMeta) {
+func packageStories(pkg, name string, addOn func(stem, id string) string, report ...func(error)) ([]variant, []string, appMeta) {
 	if data := unityZipData(pkg); data != "" { // a Unity build (unity.go)
 		return []variant{unityVariant(pkg+"!"+data, name, addOn)}, nil, appMeta{}
 	}
 	byPath, app := map[string][]byte{}, &pkgApp{}
 	files, dexes, meta, err := readPackage(pkg)
 	if err != nil {
+		reportStoryError(err, report)
 		return nil, []string{fmt.Sprintf("%s: %v", pkg, err)}, appMeta{}
 	}
 	dir := filepath.Join(pkg, "assets")

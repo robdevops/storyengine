@@ -49,12 +49,13 @@ const (
 
 // isUnityData reports whether dir is a Unity build's data folder: named
 // NAME_Data, with data.unity3d in it, or globalgamemanagers and Managed/.
-func isUnityData(dir string) bool {
+func isUnityData(dir string, report ...func(error)) bool {
 	if !strings.HasSuffix(strings.ToLower(filepath.Base(dir)), unityDataSuffix) {
 		return false
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
+		reportStoryError(err, report)
 		return false
 	}
 	has := func(name string, isDir bool) bool {
@@ -65,13 +66,14 @@ func isUnityData(dir string) bool {
 
 // unityDir is the data folder of the Unity build in dir, or in a folder
 // of dir's, the first by name; "" if there is none.
-func unityDir(dir string) string {
+func unityDir(dir string, report ...func(error)) string {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
+		reportStoryError(err, report)
 		return ""
 	}
 	for _, e := range entries {
-		if p := filepath.Join(dir, e.Name()); e.IsDir() && isUnityData(p) {
+		if p := filepath.Join(dir, e.Name()); e.IsDir() && isUnityData(p, report...) {
 			return p
 		}
 	}
@@ -79,9 +81,13 @@ func unityDir(dir string) string {
 		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
-		sub, _ := os.ReadDir(filepath.Join(dir, e.Name()))
+		sub, err := os.ReadDir(filepath.Join(dir, e.Name()))
+		if err != nil {
+			reportStoryError(err, report)
+			continue
+		}
 		for _, s := range sub {
-			if p := filepath.Join(dir, e.Name(), s.Name()); s.IsDir() && isUnityData(p) {
+			if p := filepath.Join(dir, e.Name(), s.Name()); s.IsDir() && isUnityData(p, report...) {
 				return p
 			}
 		}

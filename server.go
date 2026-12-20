@@ -33,7 +33,7 @@ import (
 type server struct {
 	cfg   config
 	clock clock
-	log   *log.Logger
+	log   engineLogger
 	doc   *state.Doc
 	srv   *addon.Server
 	// loaded is closed once the stories are read and the saves restored
@@ -171,7 +171,7 @@ func newServer(cfg config, clk clock, logger *log.Logger) (*server, error) {
 func openServer(cfg config, clk clock, logger *log.Logger) (*server, saved, error) {
 	s := &server{
 		loaded: make(chan struct{}),
-		cfg:    cfg, clock: clk, log: logger,
+		cfg:    cfg, clock: clk,
 		doc:     state.Open(cfg.StateDir, "story"),
 		stories: map[string]*story.Story{}, asking: map[string]bool{},
 		chats:  map[string]*chat{},
@@ -181,6 +181,7 @@ func openServer(cfg config, clk clock, logger *log.Logger) (*server, saved, erro
 		mapDrawing: map[string]bool{}, mapWaits: map[string]mapWait{}, mapTurn: make(chan struct{}, 1),
 	}
 	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Tools: s.tools(), Now: clk.Now, Changed: s.saveLoaded})
+	s.log = engineLogger{srv: s.srv, capture: logger}
 	var st saved
 	if _, err := s.doc.Load(&st); err != nil {
 		return nil, saved{}, err
@@ -211,7 +212,7 @@ func (s *server) saveLoaded() {
 // ends, and how long each folder and package took.
 func (s *server) finish(st saved) {
 	began := time.Now()
-	s.srv.Log("info", "reading the stories")
+	s.log.Log("info", "reading the stories")
 	s.loadStories()
 	groups := map[string]bool{} // the chats of group playthroughs, saved before stories left groups
 	oldMenus := map[string][]string{}
@@ -283,7 +284,7 @@ func (s *server) finish(st saved) {
 	}
 	s.mu.Unlock()
 	s.log.Printf("started: %d stories, %d playthroughs, %d ops held", len(s.stories), n, len(outbox))
-	s.srv.Log("notice", fmt.Sprintf("ready: %d stories, %d playthroughs, in %s", len(s.stories), n, time.Since(began).Round(100*time.Millisecond)))
+	s.log.Log("notice", fmt.Sprintf("ready: %d stories, %d playthroughs, in %s", len(s.stories), n, time.Since(began).Round(100*time.Millisecond)))
 	close(s.loaded)
 	s.save()
 }
@@ -300,6 +301,7 @@ func (s *server) loadStories() error {
 	entries, err := os.ReadDir(s.cfg.StoryDir)
 	if err != nil {
 		s.log.Printf("no stories: STORY_DIR can't be read (%v)", err)
+		s.warnStoryAccess(err)
 		return err
 	}
 	files := map[string]string{} // the file each id was taken from
@@ -326,8 +328,7 @@ func (s *server) loadStories() error {
 		for _, n := range notes { // files copied out of a package: said in full, with what takes their place
 			if strings.Contains(n, "can't be read as a package") || strings.Contains(n, "permission denied") || strings.HasSuffix(n, ": no story files in its assets/") {
 				msg := strings.ReplaceAll(n, s.cfg.StoryDir+string(filepath.Separator), "")
-				s.log.Print(msg)
-				s.srv.Log("warning", msg)
+				s.log.Log("warning", msg)
 			} else if strings.Contains(n, ": "+looseWaypoints) || strings.Contains(n, ": "+unpackedApp) {
 				s.log.Print(n)
 			}
@@ -357,14 +358,14 @@ func (s *server) loadStories() error {
 	for _, e := range entries {
 		if e.IsDir() {
 			began := time.Now()
-			vs, notes := scanFolder(filepath.Join(s.cfg.StoryDir, e.Name()))
+			vs, notes := scanFolder(filepath.Join(s.cfg.StoryDir, e.Name()), s.warnStoryAccess)
 			load(fmt.Sprintf("story folder %q", e.Name()), e.Name(), vs, notes, began)
 			if len(vs) > 0 && vs[0].app != nil && vs[0].app.id != "" {
 				apps[vs[0].app.id] = e.Name()
 			}
 		}
 	}
-	ds, notes := droppedIn(s.cfg.StoryDir, apps)
+	ds, notes := droppedIn(s.cfg.StoryDir, apps, s.warnStoryAccess)
 	if len(notes) > 0 {
 		s.log.Printf("story packages in the stories folder: %d files left out; run storyengine check", len(notes))
 	}
@@ -374,7 +375,7 @@ func (s *server) loadStories() error {
 			s.log.Printf("story package %q: %s", name, d.why)
 		}
 		began := time.Now()
-		vs, notes := scanPackage(d.path, d.id, d.addOn)
+		vs, notes := scanPackage(d.path, d.id, d.addOn, s.warnStoryAccess)
 		load(fmt.Sprintf("story package %q", name), name, vs, notes, began)
 	}
 	for _, id := range slices.Sorted(maps.Keys(s.stories)) { // StorySettings' "formerly:"
@@ -445,6 +446,21 @@ func (s *server) foundLocked(ch *chat, id string) bool {
 	return false
 }
 
+// warnStoryAccess reports filesystem permission failures to signalbot.
+// Use the path error, not a parser's error message, which may quote story text.
+func (s *server) warnStoryAccess(err error) {
+	if !errors.Is(err, fs.ErrPermission) {
+		return
+	}
+	line := "permission denied reading story files"
+	var path *fs.PathError
+	if errors.As(err, &path) {
+		line += fmt.Sprintf(" (%s %q)", path.Op, path.Path)
+	}
+	line += "; check STORY_DIR, file permissions and directory traversal permissions for the bot's user"
+	s.log.Log("warning", line)
+}
+
 // loadOne adds story id, from file, as read reads it, to s.stories,
 // unless its id is bad or files has it; it is true if it was added.
 func (s *server) loadOne(files map[string]string, file, id string, readIt func() read) bool {
@@ -460,6 +476,7 @@ func (s *server) loadOne(files map[string]string, file, id string, readIt func()
 	r := readIt()
 	if r.err != nil {
 		s.log.Printf("story %s left out: it can't be read; run storyengine check", id)
+		s.warnStoryAccess(r.err)
 		return false
 	}
 	if r.problems > 0 {
@@ -1754,7 +1771,7 @@ func holdsGame(dir string) bool {
 }
 
 // readIn tells the bot's log how long a folder or package took to read,
-// with how many stories it has; in its own log too.
+// with how many stories it has.
 func (s *server) readIn(name string, n int, began time.Time, hit bool) {
 	noun := "stories"
 	if n == 1 {
@@ -1765,5 +1782,4 @@ func (s *server) readIn(name string, n int, began time.Time, hit bool) {
 		line += " (cached)"
 	}
 	s.log.Print(line)
-	s.srv.Log("info", line)
 }
