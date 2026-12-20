@@ -1451,15 +1451,33 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 		if b.Len() != 0 {
 			separator = "\n\n"
 		}
+		order := make([]int, len(p.Choices))
+		for i := range order {
+			order[i] = i
+		}
 		if !p.Buttons {
 			p.ChoiceKeys = textChoiceKeys(p.Choices)
+			slices.SortFunc(order, func(i, j int) int {
+				a, b := p.ChoiceKeys[i], p.ChoiceKeys[j]
+				// Numbered options follow the letters, in their original order.
+				if a[0] < 'a' && b[0] < 'a' {
+					return cmp.Compare(i, j)
+				}
+				if a[0] < 'a' {
+					return 1
+				}
+				if b[0] < 'a' {
+					return -1
+				}
+				return strings.Compare(a, b)
+			})
 		}
-		for i, c := range p.Choices {
+		for _, i := range order {
 			key := choiceLetter(i)
 			if p.ChoiceKeys != nil {
 				key = p.ChoiceKeys[i]
 			}
-			fmt.Fprintf(&b, "%s%s. %s", separator, key, asReply(c.Text))
+			fmt.Fprintf(&b, "%s%s. %s", separator, key, asReply(p.Choices[i].Text))
 			separator = "\n"
 		}
 	}

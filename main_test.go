@@ -2495,7 +2495,7 @@ Alice reaches the field.
 	r.restart(nil)
 	r.story("shortcuts", aliceDM, alice, false)
 	r.clock.advance(time.Minute)
-	if got := r.posts(); !slices.Contains(got, "Which way?\n\nb. _Barn_\nd. _Bridge_\nc. _Creek_\nf. _Field_") {
+	if got := r.posts(); !slices.Contains(got, "Which way?\n\nb. _Barn_\nc. _Creek_\nd. _Bridge_\nf. _Field_") {
 		t.Fatalf("unexpected shortcut menu: %q", got)
 	}
 

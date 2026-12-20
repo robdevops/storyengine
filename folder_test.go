@@ -107,7 +107,7 @@ func TestFolderStory(t *testing.T) {
 	r.story("garden_en", aliceDM, alice, false)
 	r.clock.advance(5 * time.Minute)
 	got := r.posts()
-	want := []string{"**Ally:** Hello from Alice.", "Bob is out.", "**Bob:** Back soon.", "_[user is away]_", "I'm back.\n\ns. _Stay_\ng. _Go_"}
+	want := []string{"**Ally:** Hello from Alice.", "Bob is out.", "**Bob:** Back soon.", "_[user is away]_", "I'm back.\n\ng. _Go_\ns. _Stay_"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("start:\n got %q\nwant %q", got, want)
 	}
