@@ -3,6 +3,7 @@ package main
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -124,6 +125,36 @@ func TestTelegramWaitsForStandaloneOutgoingLine(t *testing.T) {
 			slices.Equal(op.Keyboard, []string{"Should we check the rest of the garden before heading back to the house?"})
 	}) {
 		t.Fatalf("expected the full outgoing line on the keyboard, got %+v", ops)
+	}
+}
+
+func TestTelegramKeepsRepliesThatFitOnAMixedKeyboard(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "mixed", `:: Start
+Which path?
+<<choice [[Garden^Let's go to the garden and see if the gate is open.|End]]>>
+<<choice [[House^I wonder whether we should head to the house and look through all the windows before choosing which door to try first, or just come back in the morning.|End]]>>
+
+:: End
+All right.
+`)
+	r.restart(nil)
+	ctx := from(aliceDM, alice, r.clock.Now())
+	ctx.Network, ctx.Keyboard, ctx.Buttons, ctx.KeyboardMax = "telegram", true, true, 128
+	r.c.tool(storyTool, map[string]string{"args": "mixed"}, ctx)
+	r.clock.advance(time.Minute)
+	ops := r.ops()
+	reply := "Let's go to the garden and see if the gate is open."
+	if len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{reply, "[House]"}) {
+		t.Fatalf("expected a full reply alongside the fallback key: %+v", ops)
+	}
+	r.c.tool(replyTool, map[string]string{"text": reply}, ctx)
+	r.clock.advance(time.Minute)
+	ops = r.ops()
+	if len(ops) == 0 || ops[0].Text != "All right." || slices.ContainsFunc(ops, func(op outboxOp) bool {
+		return strings.HasPrefix(op.Text, "**You:**")
+	}) {
+		t.Fatalf("expected to continue without repeating the reply: %+v", ops)
 	}
 }
 

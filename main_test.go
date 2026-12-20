@@ -2414,7 +2414,7 @@ func TestOutgoingReplyKeysKeepMessagesIntact(t *testing.T) {
 		{Text: "Another note", Reply: "Decline"},
 		{Text: "Command", Reply: "/story stop"},
 	}}
-	if got := s.outgoingReplyKeys(p); got != nil {
+	if got := s.outgoingReplyKeys(p); !slices.Equal(got, []string{"I’m ready.", "[Decline]", "[More]", "Decline", "[Command]"}) {
 		t.Fatalf("outgoing keys %q", got)
 	}
 }

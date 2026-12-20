@@ -1252,16 +1252,17 @@ func (s *server) hasOutgoingMenu(p *play) bool {
 }
 
 // outgoingReplyKeys uses one keyboard for a menu in a story with
-// outgoing dialogue, provided every key can carry its full text.
+// outgoing dialogue. Choices that exceed the key limit use their menu
+// labels so the other choices can still send their full replies.
 func (s *server) outgoingReplyKeys(p *play) []string {
 	if !s.cfg.Keyboard || !p.Keyboard || p.PictureOffer != nil || len(p.Choices) > maxKeys || !s.hasOutgoingMenu(p) {
 		return nil
 	}
 	keys := make([]string, 0, len(p.Choices))
 	for _, c := range p.Choices {
-		key := strings.TrimSpace(cmp.Or(c.KeyboardReply, c.Said()))
-		if c.Reply == "" && c.KeyboardReply == "" {
-			key = "[" + key + "]"
+		key := outgoingReplyText(c)
+		if !p.validReplyKey(key) || slices.Contains(keys, key) {
+			key = "[" + strings.TrimSpace(c.Text) + "]"
 		}
 		if !p.validReplyKey(key) || slices.Contains(keys, key) {
 			return nil
@@ -1269,6 +1270,10 @@ func (s *server) outgoingReplyKeys(p *play) []string {
 		keys = append(keys, key)
 	}
 	return keys
+}
+
+func outgoingReplyText(c story.Link) string {
+	return strings.TrimSpace(cmp.Or(c.KeyboardReply, c.Reply))
 }
 
 func (p *play) validReplyKey(key string) bool {
@@ -2290,8 +2295,11 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 		s.answerLocked(c, p, text)
 	default:
 		n := slices.Index(p.Keys, text) + 1
-		keyboardChoice := n > 0
-		sentReply := keyboardChoice && slices.Equal(p.Keys, s.outgoingReplyKeys(p))
+		keyboardChoice := n > 0 && n <= len(p.Choices)
+		sentReply := keyboardChoice && text == outgoingReplyText(p.Choices[n-1])
+		if !keyboardChoice {
+			n = 0
+		}
 		if n == 0 {
 			n = plainPick(text, p.Choices)
 		}
