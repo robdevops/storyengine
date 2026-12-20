@@ -334,7 +334,7 @@ func (s *server) loadStories() error {
 			}
 		}
 		if len(notes) > 0 {
-			s.log.Printf("%s: %d files left out; run storyengine check", label, len(notes))
+			s.log.Printf("%s: %s; run storyengine check -v for details", label, plural(len(notes), "package note", "package notes"))
 		}
 		var ids []string
 		var sts []*story.Story
@@ -367,7 +367,7 @@ func (s *server) loadStories() error {
 	}
 	ds, notes := droppedIn(s.cfg.StoryDir, apps, s.warnStoryAccess)
 	if len(notes) > 0 {
-		s.log.Printf("story packages in the stories folder: %d files left out; run storyengine check", len(notes))
+		s.log.Printf("story packages in the stories folder: %s; run storyengine check -v for details", plural(len(notes), "package note", "package notes"))
 	}
 	for _, d := range ds { // one at a time, so each package's files can go before the next is read
 		name := filepath.Base(d.path)
