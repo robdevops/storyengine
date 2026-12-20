@@ -128,7 +128,7 @@ func TestTelegramWaitsForStandaloneOutgoingLine(t *testing.T) {
 	}
 }
 
-func TestTelegramKeepsInlineFallbackBesideSpokenReply(t *testing.T) {
+func TestTelegramUsesOneInlineMenuWhenReplyCannotFit(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "mixed", `:: Start
 Which path?
@@ -145,9 +145,16 @@ All right.
 	r.clock.advance(time.Minute)
 	ops := r.ops()
 	reply := "Let's go to the garden and see if the gate is open."
-	if len(ops) != 2 || !slices.Equal(ops[0].Keyboard, []string{reply}) ||
-		len(ops[1].Buttons) != 1 || ops[1].Buttons[0][0].Label != "House" {
-		t.Fatalf("expected the fitting reply and an inline fallback: %+v", ops)
+	if len(ops) != 1 || len(ops[0].Keyboard) != 0 || len(ops[0].Buttons) != 2 {
+		t.Fatalf("expected one inline menu: %+v", ops)
+	}
+	r.c.tool(pressTool, map[string]string{"press": ops[0].Buttons[0][0].Data}, ctx)
+	r.clock.advance(time.Minute)
+	ops = r.ops()
+	if !slices.ContainsFunc(ops, func(op outboxOp) bool {
+		return slices.Equal(op.Keyboard, []string{reply})
+	}) {
+		t.Fatalf("expected the spoken key after selection: %+v", ops)
 	}
 	r.c.tool(replyTool, map[string]string{"text": reply}, ctx)
 	r.clock.advance(time.Minute)
@@ -202,7 +209,7 @@ Done.
 	}
 }
 
-func TestTelegramRestoresLegacyCategoryMenu(t *testing.T) {
+func TestTelegramRestoresMixedMenuAsInline(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "category", `:: StorySettings
 player speaker: me
@@ -223,20 +230,26 @@ Bob waits.
 	r.ops()
 	r.s.mu.Lock()
 	p := r.s.chats[aliceDM].Play
-	p.Keys, p.AskPost = []string{"[Take the path]", "[Stay here]"}, ""
+	p.Keys = []string{"Let's follow the path."}
+	p.SpeechKeys = []speechKey{{Text: p.Keys[0], Root: 1}}
+	p.UsedKeys = true
 	r.s.mu.Unlock()
 
 	r.restart(nil)
 	r.clock.advance(time.Minute)
-	if !slices.ContainsFunc(r.ops(), func(op outboxOp) bool {
-		return slices.Equal(op.Keyboard, []string{"Let's follow the path."})
-	}) {
-		t.Fatal("restored menu did not offer the spoken reply directly")
+	var menu outboxOp
+	cleared := false
+	for _, op := range r.ops() {
+		cleared = cleared || slices.Equal(op.Keyboard, []string{blankReplyKey})
+		if op.Op == "post" && len(op.Buttons) == 2 {
+			menu = op
+		}
+		if slices.Contains(op.Keyboard, "Let's follow the path.") {
+			t.Fatal("restored the old mixed keyboard")
+		}
 	}
-	r.c.tool(replyTool, map[string]string{"text": "Let's follow the path."}, ctx)
-	r.clock.advance(time.Minute)
-	if !slices.Contains(r.posts(), "Bob waits.") {
-		t.Fatal("the restored reply key did not advance the story")
+	if !cleared || len(menu.Buttons) != 2 || len(menu.Keyboard) != 0 {
+		t.Fatalf("expected an inert keyboard and one inline menu, got %+v", menu)
 	}
 }
 
@@ -277,7 +290,7 @@ player speaker: me
 :: Start
 Which route?
 <<choice [[Discuss|Topics]]>>
-<<choice [[Look around|Look]]>>
+<<choice [[Look around^Can you see outside?|Look]]>>
 
 :: Topics
 <<set $opened to 1>>
@@ -294,7 +307,6 @@ Bob accepts.
 
 :: Look
 Bob opens the window.
-<me>Can you see outside?</me>
 `)
 	r.restart(nil)
 	ctx := from(aliceDM, alice, r.clock.Now())
@@ -302,9 +314,9 @@ Bob opens the window.
 	r.c.tool(storyTool, map[string]string{"args": "tree"}, ctx)
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if len(ops) != 2 || !slices.Equal(ops[0].Keyboard, []string{"When should we leave?", "Can I help?"}) ||
-		len(ops[1].Buttons) != 1 || ops[1].Buttons[0][0].Label != "Look around" {
-		t.Fatalf("expected spoken descendants and the action that opens with Bob: %+v", ops)
+	if len(ops) != 1 || len(ops[0].Buttons) != 0 ||
+		!slices.Equal(ops[0].Keyboard, []string{"When should we leave?", "Can I help?", "Can you see outside?"}) {
+		t.Fatalf("expected one keyboard with all spoken descendants: %+v", ops)
 	}
 	if _, set := r.s.chats[aliceDM].Play.Vars["opened"]; set {
 		t.Fatal("preview changed story state")

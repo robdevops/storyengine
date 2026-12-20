@@ -221,7 +221,14 @@ func (s *server) finish(st saved) {
 			if c.Play != nil && c.Play.Group {
 				groups[id] = true
 			}
-			if p := c.Play; p != nil && p.hasLegacyMenuKeys() && !slices.Equal(s.wantKeys(p), p.Keys) {
+			if p := c.Play; p != nil {
+				mixed := p.Open && p.AskPost != "" && len(p.SpeechKeys) > 0
+				if mixed {
+					p.SpeechKeys = nil
+				}
+				if !mixed && !(p.hasLegacyMenuKeys() && !slices.Equal(s.wantKeys(p), p.Keys)) {
+					continue
+				}
 				oldMenus[id] = p.Keys
 				for i := range c.Held {
 					stripLegacyMenuKeys(&c.Held[i].Op, oldMenus[id])

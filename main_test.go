@@ -2404,7 +2404,7 @@ func TestTelegramSendsOutgoingChoiceAsPlayerMessage(t *testing.T) {
 	const second = "Bring the key."
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "reply", ":: StorySettings\nplayer speaker: me\n\n:: Start\nReady?\n"+
-		"<<choice [[Wait outside|Wait]]>>\n"+
+		"<<choice [[Wait outside^I’ll wait outside.|Wait]]>>\n"+
 		"<<choice [[Send a note^"+first+"\x1f1\x1f"+message+"|Send]]>>\n"+
 		":: Wait\nAlice waits outside.\n"+
 		":: Send\n<me>"+second+"</me>\nSee you there.\n")
@@ -2414,9 +2414,9 @@ func TestTelegramSendsOutgoingChoiceAsPlayerMessage(t *testing.T) {
 	r.c.tool(storyTool, map[string]string{"args": "reply"}, ctx)
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if len(ops) != 2 || !slices.Equal(ops[0].Keyboard, []string{message}) ||
-		ops[1].Text != "Ready?" || len(ops[1].Buttons) != 1 || ops[1].Buttons[0][0].Label != "Wait outside" {
-		t.Fatalf("expected an action and the full spoken reply on one keyboard: %+v", ops)
+	if len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{"I’ll wait outside.", message}) ||
+		ops[0].Text != "Ready?" || len(ops[0].Buttons) != 0 {
+		t.Fatalf("expected both spoken replies on one keyboard: %+v", ops)
 	}
 
 	ctx = from(aliceDM, alice, r.clock.Now())
@@ -2449,7 +2449,7 @@ func TestOutgoingReplyKeysKeepMessagesIntact(t *testing.T) {
 	}
 	p.Buttons, p.UsedKeys = true, true
 	p.SpeechKeys = s.speechOptions(p)
-	if got := s.wantKeys(p); !slices.Equal(got, []string{"I’m ready.", "Decline"}) {
+	if got := s.wantKeys(p); len(got) != 0 {
 		t.Fatalf("valid spoken keys %q", got)
 	}
 	p.Choices = []story.Link{{Text: "I’m ready.", Reply: "I’m ready."}}

@@ -64,9 +64,9 @@ in a DM; other story commands get no answer there.
 - **Choices:** on Telegram, Discord and Slack, the choices are buttons
   on the message that asks the question; after a tap, they stay, the
   choice made marked ✓. On Telegram, stories with outgoing dialogue
-  use the reply keyboard for spoken choices. Storyengine reads through
-  silent branches and keeps actions and branches that start with visible
-  story events on inline buttons. A keyboard takes up to five keys of
+  use the reply keyboard when all choices resolve to spoken lines.
+  Storyengine reads through silent branches. If any option is an action
+  or starts with a visible story event, the whole menu uses inline buttons. A keyboard takes up to five keys of
   128 characters each with a compatible Signalbot build. If a combined
   reply is too long, its first line is offered and the remaining dialogue
   follows in order. The keys send the player's message directly. Outgoing lines posted by the bot use the bold **You**:

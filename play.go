@@ -1356,8 +1356,8 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	p.SpeechKeys = s.speechOptions(p)
 	keyboard := len(s.wantKeys(p)) > 0
 	var rows [][]addon.Button
-	if p.Buttons && (!keyboard || len(p.SpeechKeys) != 0) {
-		rows = p.menuButtons(0)
+	if p.Buttons && !keyboard {
+		rows = choiceButtons(p.Run, p.Step, p.Choices, 0)
 	}
 	buttons := len(rows) > 0
 	var b strings.Builder
@@ -1508,7 +1508,7 @@ func (s *server) chosenLocked(chat string, p *play, n int) {
 	if !p.Open || p.AskPost == "" || !p.Buttons {
 		return
 	}
-	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: p.AskPost, Text: p.AskText, Buttons: p.menuButtons(n)})
+	s.queue(addon.Op{Op: "buttons", Chat: chat, Post: p.AskPost, Text: p.AskText, Buttons: choiceButtons(p.Run, p.Step, p.Choices, n)})
 	p.AskPost, p.AskText = "", ""
 }
 
