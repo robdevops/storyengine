@@ -2129,7 +2129,13 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 		room := maxBack - 1 - len(extras) - len(btns)
 		rewinds = rewinds[max(0, len(rewinds)-room):]
 		for _, b := range rewinds {
-			btns = append(btns, addon.Button{Label: fitLabel("⏪ " + b.label), Data: fmt.Sprintf("back.%d.%d", p.Run, b.at)})
+			label := b.label
+			if part, ok := strings.CutPrefix(label, "Part "); ok {
+				if n, err := strconv.Atoi(part); err == nil && strconv.Itoa(n) == part && n >= 0 {
+					label = "Pt. " + part
+				}
+			}
+			btns = append(btns, addon.Button{Label: fitLabel("⏪ " + label), Data: fmt.Sprintf("back.%d.%d", p.Run, b.at)})
 		}
 		for _, xid := range extras {
 			x := st.Extras[s.extraAt[xid]]
