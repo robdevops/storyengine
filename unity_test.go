@@ -596,3 +596,30 @@ func TestPictureOfferDerivedFromClickHandlers(t *testing.T) {
 		t.Fatal("one click handler should not imply a choice")
 	}
 }
+
+func TestUnityCompositeReplacesAdjacentBackdrop(t *testing.T) {
+	const background = "scene/8/95.png"
+	const composite = "scene/8/96~8~95~0~0~1000000~1000000.png"
+	result := story.Result{
+		Lines:    []string{"", "", "Alice opened the door."},
+		Pictures: map[int]string{0: background, 1: composite},
+		Beats:    []time.Duration{0, 2 * time.Second},
+	}
+	lines := playLines(result)
+	if len(lines) != 2 {
+		t.Fatalf("expected one image and narration, got %d lines", len(lines))
+	}
+	_, _, picture := lineParts(lines[0])
+	if _, beat := lineBeat(lines[0]); picture != composite || beat != 2*time.Second {
+		t.Fatalf("the finished reveal lost its composite or timing")
+	}
+	result.Lines[0] = "Alice was waiting."
+	if len(playLines(result)) != 3 {
+		t.Fatal("a backdrop with narration was removed")
+	}
+	result.Lines[0] = ""
+	result.Pictures[0] = "other/8/95.png"
+	if len(playLines(result)) != 3 {
+		t.Fatal("a different scene's picture was removed")
+	}
+}

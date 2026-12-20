@@ -436,6 +436,20 @@ func unityOverlay(s *fungus.Scene, id int64) (unity.PPtr, image.Rectangle) {
 	return background, rect
 }
 
+// unityCompositeOver reports whether the composite already contains the
+// exact backdrop. Both sprite references are relative to the same scene.
+func unityCompositeOver(composite, backdrop string) bool {
+	dir, file, ok := strings.Cut(strings.TrimSuffix(composite, ".png"), "~")
+	if !ok {
+		return false
+	}
+	parts := strings.Split(file, "~")
+	if len(parts) != 6 {
+		return false
+	}
+	return backdrop == path.Join(path.Dir(path.Dir(dir)), parts[0], parts[1]+".png")
+}
+
 // unityPicture is the picture, a PNG, that name (as unityPictureName
 // gives it) names in the build whose data folder is data: the sprite's
 // part of its texture.

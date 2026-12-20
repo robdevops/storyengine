@@ -226,7 +226,17 @@ func playLines(r story.Result) []string {
 			out[i] = pictureOfferMark + out[i]
 		}
 	}
-	return out
+	// An opening backdrop followed directly by a composite over that
+	// same backdrop is one reveal. Keep the composite's authored beat.
+	visible := out[:0]
+	for i, line := range out {
+		if i+1 < len(out) && line == pictureMark+r.Pictures[i]+pictureMark &&
+			!r.PictureOffers[i+1] && unityCompositeOver(r.Pictures[i+1], r.Pictures[i]) {
+			continue
+		}
+		visible = append(visible, line)
+	}
+	return visible
 }
 
 // lineBeat is a line as a play keeps it without its beat, and its beat,
