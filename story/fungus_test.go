@@ -1235,12 +1235,14 @@ func TestFungusFollowsOnlyAvailableViewTransition(t *testing.T) {
 		alternate   bool
 		changesView bool
 		hidesPanel  bool
+		menu        bool
 		want        []string
 	}{
-		{"only a view transition", false, true, true, []string{"Ring the bell"}},
-		{"another action is available", true, true, true, []string{"Close the panel", "Read the note"}},
-		{"ordinary interaction", false, false, true, []string{"Close the panel"}},
-		{"transition leaves the control active", false, true, false, []string{"Close the panel"}},
+		{"only a view transition", false, true, true, false, []string{"Ring the bell"}},
+		{"another action is available", true, true, true, false, []string{"Close the panel", "Read the note"}},
+		{"ordinary interaction", false, false, true, false, []string{"Close the panel"}},
+		{"transition leaves the control active", false, true, false, false, []string{"Close the panel"}},
+		{"menu and view transition", true, true, true, true, []string{"Continue reading", "Leave this view"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := &fgame{}
@@ -1251,6 +1253,9 @@ func TestFungusFollowsOnlyAvailableViewTransition(t *testing.T) {
 			read := g.block("Note", message("read"))
 			fc := g.flowchart(nil, start, close, exit, ring, read)
 			start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "The panel opens.")}
+			if tc.menu {
+				start.Commands = append(start.Commands, g.menu("Continue reading", read, false))
+			}
 			close.Commands = []*fungus.Cmd{g.invoke("GoToHall", fc.ID)}
 			exit.Commands = []*fungus.Cmd{g.cmd(fade, 0, ent("hide", vRef(panel)), ent("show", vRef(hall))),
 				g.say(aliceSays, 0, "Alice waits in the hall.")}
@@ -1269,6 +1274,9 @@ func TestFungusFollowsOnlyAvailableViewTransition(t *testing.T) {
 				{Message: "ring", Label: "Ring the bell", Active: true, GameObject: ref(bell),
 					Parents: []fungus.Parent{{GameObject: ref(hall), Active: false}}},
 				{Message: "read", Label: "Read the note", Active: tc.alternate, GameObject: ref(note)},
+			}
+			if tc.menu {
+				scene.Hotspots[0].Label = scene.Hotspots[0].Message
 			}
 			opts := gardenOptions()
 			opts.Runs = map[string]FungusRun{"Garden.Keeper::GoToHall": {

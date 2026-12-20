@@ -1427,10 +1427,16 @@ func (c *fConv) writeScene(s *fungus.Scene) {
 			}
 		}
 		for _, act := range actions {
-			choice := fmt.Sprintf("<<choice [[%s|%s]]>>", act.label, act.target)
+			label := act.label
+			if act.navigation && label == linkText(s.Hotspots[act.hotspots[0]].Message) {
+				label = "Leave this view"
+			}
+			choice := fmt.Sprintf("<<choice [[%s|%s]]>>", label, act.target)
 			if act.navigation {
-				choice = fmt.Sprintf("<<if %s is 1>>[[%s]]<<else>>%s<<endif>>", count, act.target, choice)
+				choice = fmt.Sprintf("<<if %s is 1 and %s is 0>>[[%s]]<<else>>%s<<endif>>", count, tmpMenu, act.target, choice)
 				c.notes["view transitions followed when they are the only action"]++
+			} else {
+				choice = fmt.Sprintf("<<if %s is 0>>%s<<endif>>", tmpMenu, choice)
 			}
 			line := fmt.Sprintf("<<if %s>>%s<<endif>>", act.condition, choice)
 			a.line(line)
@@ -1502,13 +1508,13 @@ func b2i(b bool) int {
 }
 
 // epilogue ends a passage that starts with tmpDepth going up: it goes
-// down, and, if this is the passage the reader is in, the game idle and
-// no choice offered, the scene's actions are.
+// down, and if the scene is still active, offers its available actions.
+// Only view navigation can appear alongside an authored menu.
 func (c *fConv) epilogue(p *fPass, k int) {
 	p.line(fmt.Sprintf("<<set %s to %s - 1>>", tmpDepth, tmpDepth))
 	if c.hasHot[k] {
-		p.line(fmt.Sprintf("<<if %s is 0 and %s is 0 and %s is 0>><<display \"s%d ~actions\">><<endif>>",
-			tmpDepth, tmpMenu, tmpGo, k))
+		p.line(fmt.Sprintf("<<if %s is 0 and %s is 0>><<display \"s%d ~actions\">><<endif>>",
+			tmpDepth, tmpGo, k))
 	}
 }
 
