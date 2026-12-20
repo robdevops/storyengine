@@ -52,8 +52,8 @@ func (s *server) pictureNoticeLocked(chat string, p *play, key, prompt string) {
 	n := p.PictureSerial
 	op.OnPress = pressTool
 	op.Buttons = [][]addon.Button{
-		{{Label: "Accept", Style: addon.ButtonSuccess, Data: pictureNoticeData(p.Run, n, 1)}},
-		{{Label: "Decline", Style: addon.ButtonDanger, Data: pictureNoticeData(p.Run, n, 2)}},
+		{{Label: "Accept", Data: pictureNoticeData(p.Run, n, 1)}},
+		{{Label: "Decline", Data: pictureNoticeData(p.Run, n, 2)}},
 	}
 	if p.PictureNotices == nil {
 		p.PictureNotices = map[string]pictureNotice{}

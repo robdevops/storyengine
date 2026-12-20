@@ -1336,10 +1336,6 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	var rows [][]addon.Button
 	if p.Buttons && !keyboard {
 		rows = choiceButtons(p.Run, p.Step, p.Choices, 0)
-		if p.PictureOffer != nil {
-			rows[0][0].Style = addon.ButtonSuccess
-			rows[1][0].Style = addon.ButtonDanger
-		}
 	}
 	buttons := len(rows) > 0
 	var b strings.Builder
@@ -1740,8 +1736,8 @@ func (s *server) tick(chat string) {
 		}
 		if (p.Delay >= minBusy || s.stories[p.Story].BusyAlways) && !p.OwnBusy { // the story's own delay, before STORY_SPEED
 			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: styled(s.storyBusyLocked(p))})
-		} else if p.Keyboard && len(p.Keys) > 0 {
-			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: statusLine("Reply keyboard closed.")})
+		} else if p.Keyboard && len(p.Keys) > 0 && p.Keys[0] != blankReplyKey {
+			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: blankReplyKey})
 		}
 		if !p.Due.Before(p.Active.Add(postWindow)) {
 			s.queue(addon.Op{Op: "post", Chat: chat, Text: statusLine("The story goes on in " + humanDuration(wait) + ". If nobody here has used it since, send /story then to carry on.")})
@@ -1805,21 +1801,27 @@ func (p *play) posts() bool {
 	return len(p.Lines) > 0 || len(p.Choices) > 0 || p.Input != nil || p.Delay > 0 && !p.Waiting || p.Next == ""
 }
 
+// Telegram requires a nonempty label. A braille blank is invisible
+// and is ignored if the player taps it.
+const blankReplyKey = "\u2800"
+
 // postLocked queues post op of p's: silent, unless a wait has just ended,
 // when it notifies, once. It is the op's ID. s.mu is held.
 func (s *server) postLocked(p *play, op addon.Op) string {
-	if want := s.wantKeys(p); p.Keyboard && !slices.Equal(p.Keys, want) {
-		switch {
-		case len(op.Buttons) == 0:
+	want := s.wantKeys(p)
+	if len(want) == 0 && p.UsedKeys {
+		want = []string{blankReplyKey}
+	}
+	if p.Keyboard && !slices.Equal(p.Keys, want) {
+		if len(op.Buttons) == 0 {
 			op.Keyboard, op.NoKeyboard = want, len(want) == 0
-			p.Keys = want
-			p.UsedKeys = p.UsedKeys || len(want) > 0
-		case len(want) == 0:
-			// Telegram needs a separate message to clear a reply keyboard
-			// when the next story post carries inline buttons.
-			s.queue(addon.Op{Op: "post", Chat: op.Chat, Text: statusLine("Reply keyboard closed."), NoKeyboard: true})
-			p.Keys = nil
+		} else {
+			// Telegram can't replace a reply keyboard and show inline
+			// buttons in the same message.
+			s.queue(addon.Op{Op: "post", Chat: op.Chat, Text: blankReplyKey, Keyboard: want, NoKeyboard: len(want) == 0})
 		}
+		p.Keys = want
+		p.UsedKeys = p.UsedKeys || len(want) > 0
 	}
 	if p.Loud {
 		p.Loud = false
@@ -2106,6 +2108,7 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 		}
 	}
 	op.Text = text
+	p.UsedKeys = false // clear the keyboard after the story ends
 	if id := s.postLocked(p, op); op.Buttons != nil {
 		ch.EndPost, ch.EndText, ch.EndButtons = id, op.Text, op.Buttons
 	}
@@ -2257,6 +2260,9 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 		return addon.Result{}, nil
 	}
 	text := strings.TrimSpace(a.Text)
+	if text == blankReplyKey {
+		return addon.Result{}, nil
+	}
 	s.mu.Lock()
 	ch := s.chats[c.Chat]
 	if ch != nil && ch.pendingLang != nil {

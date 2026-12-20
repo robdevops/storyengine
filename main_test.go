@@ -2215,7 +2215,7 @@ func TestTelegramInlineChoices(t *testing.T) {
 
 // TestKeyboard: in a DM with a reply keyboard, story lines before the
 // question show no choices. The question carries the keys; a typed
-// label picks the choice; the keys come down with the next post.
+// label picks the choice; the next post blanks the keys while the story is still playing.
 func TestKeyboard(t *testing.T) {
 	r := newRig(t, map[string]string{"STORYENGINE_KEYBOARD": "on"})
 	ctx := from(aliceDM, alice, r.clock.Now())
@@ -2232,15 +2232,13 @@ func TestKeyboard(t *testing.T) {
 	kctx.Keyboard = true
 	r.c.tool(replyTool, map[string]string{"text": "Go right"}, kctx)
 	r.clock.advance(time.Minute)
-	var down bool
+	var blanked, down bool
 	for _, o := range r.ops() {
-		if o.Op == "post" && o.Keyboard != nil {
-			t.Errorf("keys again %+v", o)
-		}
+		blanked = blanked || o.Text == "You went right." && slices.Equal(o.Keyboard, []string{blankReplyKey}) && !o.NoKeyboard
 		down = down || o.NoKeyboard
 	}
-	if !down {
-		t.Error("the keys stayed up")
+	if !blanked || !down {
+		t.Fatal("expected the keyboard to go blank during play and close at the ending")
 	}
 	r.s.mu.Lock()
 	defer r.s.mu.Unlock()
@@ -2275,7 +2273,7 @@ Done.
 	}
 }
 
-// TestKeyboardNextChoice: answering one question clears its keyboard on
+// TestKeyboardNextChoice: answering one question blanks its keyboard on
 // the next story line, without revealing the next question's choices.
 func TestKeyboardNextChoice(t *testing.T) {
 	r := newRig(t, nil)
@@ -2307,7 +2305,7 @@ Done.
 			posts = append(posts, o)
 		}
 	}
-	if len(posts) != 2 || posts[0].Keyboard != nil || !posts[0].NoKeyboard ||
+	if len(posts) != 2 || !slices.Equal(posts[0].Keyboard, []string{blankReplyKey}) || posts[0].NoKeyboard ||
 		!slices.Equal(posts[1].Keyboard, []string{"Left", "Right"}) || posts[1].NoKeyboard ||
 		!strings.Contains(posts[1].Text, "Which way?") {
 		t.Fatalf("next passage %+v", posts)
@@ -2404,7 +2402,7 @@ func TestTelegramSendsOutgoingChoiceAsPlayerMessage(t *testing.T) {
 		if op.Op == "post" && (strings.HasPrefix(op.Text, "**You:**") || op.Text == "Alice waits outside.") {
 			t.Fatalf("duplicate reply or wrong branch: %q", op.Text)
 		}
-		continued = continued || op.Op == "post" && op.Text == "See you there." && op.NoKeyboard
+		continued = continued || op.Op == "post" && op.Text == "See you there." && slices.Equal(op.Keyboard, []string{blankReplyKey})
 	}
 	if !continued {
 		t.Fatal("typed reply did not continue and clear the keys")

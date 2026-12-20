@@ -404,8 +404,8 @@ func TestIncomingPictureOffer(t *testing.T) {
 			t.Fatal("image shown before acceptance")
 		}
 		if op.Text == "_[Incoming Picture]_" && len(op.Buttons) == 2 && op.Buttons[0][0].Label == "Accept" {
-			if op.Buttons[0][0].Style != "success" || op.Buttons[1][0].Style != "danger" {
-				t.Fatalf("expected green accept and red decline: %+v", op.Buttons)
+			if op.Buttons[0][0].Style != "" || op.Buttons[1][0].Style != "" {
+				t.Fatalf("expected neutral accept and decline before a press: %+v", op.Buttons)
 			}
 			accept, notice = op.Buttons[0][0].Data, op.ID
 		}

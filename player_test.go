@@ -117,7 +117,7 @@ func TestTelegramWaitsForStandaloneOutgoingLine(t *testing.T) {
 	r.c.tool(replyTool, map[string]string{"text": "I found the missing key beside the old wooden gate.  Ready?"}, ctx)
 	r.clock.advance(time.Minute)
 	ops = r.ops()
-	if len(ops) < 1 || ops[0].Text != "Well done." || !ops[0].NoKeyboard {
+	if len(ops) < 1 || ops[0].Text != "Well done." || !slices.Equal(ops[0].Keyboard, []string{blankReplyKey}) {
 		t.Fatalf("expected the story to continue and clear the reply key, got %+v", ops)
 	}
 	if !slices.ContainsFunc(ops, func(op outboxOp) bool {
