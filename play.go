@@ -1054,12 +1054,18 @@ func playedLocked(ch *chat) (id string, last *mark, reached []mark, why string) 
 	return "", nil, nil, noStoryText
 }
 
+const noRewindText = "Rewind is unavailable for this story."
+
 // rewindLocked is why c's chat can't rewind the story on to a checkpoint,
 // or "": as in the apps, rewinding opens once the chat has reached an
 // ending of the story, in any playthrough, and stays open. A story that
 // has ended has. Starting it over, /story restart, is always open.
 // s.mu is held.
 func (s *server) rewindLocked(ch *chat) string {
+	id, _, _, _ := playedLocked(ch)
+	if st := s.stories[id]; st != nil && st.NoRewind {
+		return noRewindText
+	}
 	if ch.Play != nil && !s.foundLocked(ch, ch.Play.Story) {
 		return "Rewind opens once the story reaches an ending."
 	}
@@ -1174,6 +1180,9 @@ type backItem struct {
 // start first, always, then each other one reached, by its index there.
 func backMenu(st *story.Story, reached []mark) []backItem {
 	out := []backItem{{label: "Start of Story", at: againStart}}
+	if st.NoRewind {
+		return out
+	}
 	for _, cp := range st.Checkpoints {
 		if cp.Target == st.Start {
 			if cp.Text != "" {
@@ -1532,7 +1541,7 @@ func (s *server) chosenLocked(chat string, p *play, n int) {
 			ch.Asked[i].Chose = n
 		}
 	}
-	if len(p.Choices) > maxChoiceButtons {
+	if len(p.Choices) > maxChoiceButtons || s.stories[p.Story].NoRewind {
 		s.markLocked(chat, p, chosenLabel(p.Choices, n))
 		return
 	}
@@ -2139,6 +2148,9 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 	case p.Buttons:
 		op.OnPress = pressTool
 		var btns []addon.Button
+		if st.NoRewind {
+			btns = append(btns, addon.Button{Label: "New Game", Data: fmt.Sprintf("restart.%d", p.Run)})
+		}
 		if hasDelay {
 			btns = append(btns, paceButton(p.Run, ch.Fast))
 		}

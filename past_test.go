@@ -337,3 +337,53 @@ func TestManyChoiceButtons(t *testing.T) {
 		t.Fatal("sent more buttons than Signalbot accepts")
 	}
 }
+
+func TestUnityRewindsUnavailable(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "room", keptStory)
+	r.restart(nil)
+	r.story("room", aliceDM, alice, true)
+	r.clock.advance(time.Minute)
+	var old outboxOp
+	for _, op := range r.ops() {
+		if len(op.Buttons) == 2 {
+			old = op
+		}
+	}
+	if len(old.Buttons) != 2 {
+		t.Fatal("expected an existing inline menu from a previous build")
+	}
+	// An open menu and its recorded past choice can predate the update.
+	r.s.stories["room"].NoRewind = true
+	if got := words(r.story("rewind Middle", aliceDM, alice, true)); !strings.Contains(got, noRewindText) {
+		t.Fatalf("checkpoint command returned %q", got)
+	}
+	if got := r.press(old.Buttons[0][0].Data, aliceDM, alice); got != "" {
+		t.Fatalf("current choice stopped working: %q", got)
+	}
+	r.clock.advance(time.Minute)
+	ops := r.ops()
+	ending := endOf(ops)
+	if len(ending.Buttons) != 1 || len(ending.Buttons[0]) != 2 ||
+		ending.Buttons[0][0].Label != "New Game" || ending.Buttons[0][1].Data != libraryPress {
+		t.Fatalf("unexpected ending buttons: %+v", ending.Buttons)
+	}
+	if !slices.ContainsFunc(ops, func(op outboxOp) bool {
+		return op.Op == "buttons" && len(op.Buttons) == 1 &&
+			len(op.Buttons[0]) == 1 && op.Buttons[0][0].Data == "done"
+	}) {
+		t.Fatal("chosen menu was not reduced to the selected button")
+	}
+	for _, data := range []string{old.Buttons[1][0].Data, "back.1.1"} {
+		if got := r.press(data, aliceDM, alice); got != noRewindText {
+			t.Fatalf("old button %q returned %q", data, got)
+		}
+	}
+	if got := r.press(ending.Buttons[0][0].Data, aliceDM, alice); got != "" {
+		t.Fatalf("New Game returned %q", got)
+	}
+	r.clock.advance(time.Minute)
+	if !slices.Contains(r.posts(), "Count 3, other 1.") {
+		t.Fatal("New Game did not restart the story with saved milestones")
+	}
+}

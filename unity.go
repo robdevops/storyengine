@@ -373,6 +373,7 @@ func readUnity(v variant) (*story.Story, error) {
 	if err != nil {
 		return nil, err
 	}
+	st.NoRewind = true
 	if bad > 0 {
 		st.Notes = append(st.Notes, fmt.Sprintf("left out: %d assemblies of its code that can't be read", bad))
 	}

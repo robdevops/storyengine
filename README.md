@@ -28,6 +28,8 @@ In a group, only `/story` (or `/story list`) and starting a story work:
 the bot reacts 📩 (👌 on Telegram) and the list or the story comes to you
 in a DM; other story commands get no answer there.
 
+Unity games support starting over with `/story restart`. Checkpoint rewinds and revisiting past choices are unavailable for Unity games.
+
 - **Resetting:** `/story reset The Relay Station` or `/story "The Relay Station" reset`
   clears the game’s saved
   milestones, endings and rewind history for this DM, including its languages

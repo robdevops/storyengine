@@ -62,6 +62,8 @@ type Story struct {
 	OpeningScene string `json:",omitempty"`
 	// AuthoredNewGame marks a detected native New Game flow for the ending menu.
 	AuthoredNewGame bool `json:",omitempty"`
+	// NoRewind disables checkpoint and past-choice rewinds for this format.
+	NoRewind bool `json:",omitempty"`
 	// Ends are the passages StoryEndings lists: the story ends at each,
 	// whatever links it has, and its link's text, if any, names it.
 	Ends []Link
