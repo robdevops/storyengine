@@ -430,6 +430,7 @@ func ParseFungus(g *fungus.Game, name string, o FungusOptions, adds ...io.Reader
 	// A room can be entered again much later. Its opening checkpoint
 	// should run the title's New Game logic, including its saved-key
 	// resets and alternate entry routes.
+	s.AuthoredNewGame = c.started
 	opening := c.first
 	if c.started {
 		opening = c.o.Start.Scene

@@ -254,3 +254,27 @@ The day is over.
 		t.Fatalf("rewind erased the milestone: %q", got)
 	}
 }
+
+func TestAuthoredNewGameEndingMenu(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "authored", keptStory)
+	r.restart(nil)
+	r.s.stories["authored"].AuthoredNewGame = true
+	r.story("authored", aliceDM, alice, true)
+	r.clock.advance(time.Minute)
+	r.ops()
+	r.pick("1", aliceDM, alice)
+	r.clock.advance(time.Minute)
+	ending := endOf(r.ops())
+	if len(ending.Buttons) != 1 || len(ending.Buttons[0]) != 2 ||
+		ending.Buttons[0][0].Label != "New Game" || ending.Buttons[0][1].Label != "Library" {
+		t.Fatalf("unexpected ending buttons: %+v", ending.Buttons)
+	}
+	if got := r.press(ending.Buttons[0][0].Data, aliceDM, alice); got != "" {
+		t.Fatalf("New Game returned %q", got)
+	}
+	r.clock.advance(time.Minute)
+	if got := r.posts(); !slices.Contains(got, "Count 3, other 1.") {
+		t.Fatalf("New Game failed to start a new run with saved progress: %q", got)
+	}
+}

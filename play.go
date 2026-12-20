@@ -2117,6 +2117,14 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 	hasDelay := st.HasPlayDelay()
 	op := addon.Op{Op: "post", Chat: chat}
 	switch {
+	case st.AuthoredNewGame && p.Buttons:
+		op.OnPress = pressTool
+		op.Buttons = [][]addon.Button{{
+			{Label: "New Game", Data: fmt.Sprintf("restart.%d", p.Run)},
+			{Label: "Library", Data: libraryPress},
+		}}
+	case st.AuthoredNewGame:
+		text += "\n/story restart to play again.\n/story list for the library."
 	case p.Buttons:
 		op.OnPress = pressTool
 		var btns []addon.Button
@@ -2159,11 +2167,11 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 	default:
 		text += "\n/story restart to play again."
 	}
-	if !p.Buttons && hasDelay {
+	if !p.Buttons && hasDelay && !st.AuthoredNewGame {
 		text += "\n" + paceHint(ch.Fast)
 	}
 	ch.Play = nil // so the commands below are resolved with no play on
-	if !p.Buttons {
+	if !p.Buttons && !st.AuthoredNewGame {
 		for _, xid := range extras {
 			x := st.Extras[s.extraAt[xid]]
 			text += "\n" + cmp.Or(x.Reply, "▶️ "+x.Text) + "\n" + s.startCommandLocked(ch, xid)
