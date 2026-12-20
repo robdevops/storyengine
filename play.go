@@ -1257,20 +1257,33 @@ func (s *server) hasOutgoingMenu(p *play) bool {
 	})
 }
 
-// outgoingReplyKeys puts a menu on the reply keyboard when every option
-// can be sent as written. Other menus use inline buttons or the lettered
-// fallback in chats without inline buttons.
+// outgoingReplyKeys uses the opening dialogue read from each branch.
+// Actions with no opening dialogue retain their labels, in brackets.
+// A menu needs at least one spoken reply and every key must fit.
 func (s *server) outgoingReplyKeys(p *play) []string {
 	if len(p.Choices) > maxKeys {
 		return nil
 	}
 	keys := make([]string, 0, len(p.Choices))
+	spoken := false
 	for _, c := range p.Choices {
 		key := outgoingReplyText(c)
-		if fold(c.Text) != fold(c.Reply) || !p.validReplyKey(key) || slices.Contains(keys, key) {
+		if key == "" {
+			label := strings.TrimSpace(c.Text)
+			if label == "" {
+				return nil
+			}
+			key = "[" + label + "]"
+		} else {
+			spoken = true
+		}
+		if !p.validReplyKey(key) || slices.Contains(keys, key) {
 			return nil
 		}
 		keys = append(keys, key)
+	}
+	if !spoken {
+		return nil
 	}
 	return keys
 }

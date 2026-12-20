@@ -64,11 +64,11 @@ in a DM; other story commands get no answer there.
 - **Choices:** on Telegram, Discord and Slack, the choices are buttons
   on the message that asks the question; after a tap, they stay, the
   choice made marked ✓. On Telegram, stories with outgoing dialogue
-  use the reply keyboard for menus made entirely of spoken replies that
-  fit (up to five keys, 128 characters each with a compatible Signalbot
-  build). Menus with category labels use inline buttons. After an inline
-  selection, any spoken reply gets its own key when it fits, as does a
-  standalone outgoing line. The keys send the player's message
+  use the reply keyboard for menus with opening spoken replies when all
+  keys fit (up to five keys, 128 characters each with a compatible
+  Signalbot build). These menus show full replies and bracketed actions.
+  Other menus use inline buttons. After an inline selection, a spoken
+  reply gets its own key when it fits, as does a standalone outgoing line. The keys send the player's message
   directly. Outgoing lines posted by the bot use the bold **You:**
   prefix. Set `STORYENGINE_KEYBOARD=on` to use reply keys on ordinary
   menus too, or `off` to disable reply keys.

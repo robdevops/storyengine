@@ -233,24 +233,14 @@ Bob waits.
 
 	r.restart(nil)
 	r.clock.advance(time.Minute)
-	var category outboxOp
-	var inert bool
-	for _, op := range r.ops() {
-		if slices.Equal(op.Keyboard, []string{blankReplyKey}) {
-			inert = true
-		}
-		if len(op.Buttons) == 2 {
-			category = op
-		}
-	}
-	if !inert || len(category.Buttons) != 2 || category.Buttons[0][0].Label != "Take the path" {
-		t.Fatalf("restored menu was not migrated: %+v", category)
-	}
-	r.c.tool(pressTool, map[string]string{"press": category.Buttons[0][0].Data}, ctx)
-	r.clock.advance(time.Minute)
 	if !slices.ContainsFunc(r.ops(), func(op outboxOp) bool {
-		return slices.Equal(op.Keyboard, []string{"Let's follow the path."})
+		return slices.Equal(op.Keyboard, []string{"Let's follow the path.", "[Stay here]"})
 	}) {
-		t.Fatal("inline selection did not offer the spoken reply")
+		t.Fatal("restored menu did not offer the spoken reply directly")
+	}
+	r.c.tool(replyTool, map[string]string{"text": "Let's follow the path."}, ctx)
+	r.clock.advance(time.Minute)
+	if !slices.Contains(r.posts(), "Bob waits.") {
+		t.Fatal("the restored reply key did not advance the story")
 	}
 }

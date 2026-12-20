@@ -2414,20 +2414,13 @@ func TestTelegramSendsOutgoingChoiceAsPlayerMessage(t *testing.T) {
 	r.c.tool(storyTool, map[string]string{"args": "reply"}, ctx)
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if len(ops) != 1 || ops[0].Text != "Ready?" ||
-		len(ops[0].Keyboard) != 0 || len(ops[0].Buttons) != 2 || len(ops[0].Buttons[1]) != 1 ||
-		ops[0].Buttons[1][0].Label != "Send a note" {
-		t.Fatalf("inline choices %+v", ops)
+	if len(ops) != 1 || ops[0].Text != "Ready?" || len(ops[0].Buttons) != 0 ||
+		!slices.Equal(ops[0].Keyboard, []string{"[Wait outside]", message}) {
+		t.Fatalf("expected an action and the full spoken reply on one keyboard: %+v", ops)
 	}
 
 	ctx = from(aliceDM, alice, r.clock.Now())
 	ctx.Network, ctx.Buttons, ctx.Keyboard = "telegram", true, true
-	r.c.tool(pressTool, map[string]string{"press": ops[0].Buttons[1][0].Data}, ctx)
-	r.clock.advance(time.Minute)
-	ops = r.ops()
-	if len(ops) != 2 || ops[0].Op != "buttons" || !slices.Equal(ops[1].Keyboard, []string{message}) {
-		t.Fatalf("expected the dialogue after the menu choice: %+v", ops)
-	}
 	r.c.tool(replyTool, map[string]string{"text": message}, ctx)
 	r.clock.advance(time.Minute)
 	var continued bool
