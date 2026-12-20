@@ -567,6 +567,38 @@ func TestFungusChain(t *testing.T) {
 	}
 }
 
+func TestFungusWaitsForOfferBeforeDispatchingItsReply(t *testing.T) {
+	g := &fgame{}
+	note := g.intVar("note", 1)
+	start := g.block("Start", enabled)
+	reply := g.block("Reply", message("note1"))
+	start.Commands = []*fungus.Cmd{
+		g.set(0, note, setAssign, 1),
+		g.cmd("Fungus.SaveVariable", 0, ent("key", vStr("notes")), ent("variable", vRef(note.ID))),
+		g.cmd(aliceSends, 0, ent("message", vStr("A note.")), ent("final", vBool(true))),
+		g.say(aliceSays, 0, "There is something for you."),
+		g.cmd(ringAgain, 0),
+	}
+	reply.Commands = []*fungus.Cmd{g.say(bobThinks, 0, "Thank you for the note.")}
+	opts := gardenOptions()
+	pic := opts.Pictures[aliceSends]
+	pic.Continues = true
+	opts.Pictures[aliceSends] = pic
+	s := parseFungus(t, gateGame(g.flowchart([]*fungus.Var{note}, start, reply)), opts)
+	pass := s.Passages[s.Start]
+	for _, accept := range []bool{false, true} {
+		vars, visits := Vars{}, Visits{}
+		before, err := s.RenderInteractive(pass, vars, visits, "")
+		if err != nil || before.Decision == nil || strings.Contains(strings.Join(before.Lines, " "), "Thank you") {
+			t.Fatalf("reply was available before the decision: %+v, %v", before, err)
+		}
+		after, err := s.ResumePicture(pass, vars, visits, "", before.Decision, accept)
+		if err != nil || strings.Contains(strings.Join(after.Lines, " "), "Thank you") != accept {
+			t.Fatalf("reply after accept=%v: %+v, %v", accept, after, err)
+		}
+	}
+}
+
 // TestFungusDefaults: with no speakers given, the one with the most
 // lines is plain, stock Say the reader's, and another named after its
 // class.

@@ -1622,16 +1622,7 @@ func (c *fConv) writeBlock(fb *fBlock, said bool) {
 	// Non-blocking notifications are posted where their command runs.
 	// Wait on the same notification before starting its follow-up.
 	for _, offer := range w.offers {
-		p.line(fmt.Sprintf("<<if %s is 1 and %s is 0>>", offer.pending, tmpGone))
-		p.line(fmt.Sprintf("<<set %s to 0>>", offer.pending))
-		offer.bubbles[0].text = "<<picturerequest " + offer.pending + ">>" + offer.bubbles[0].text
-		w.say(offer.tag, offer.bubbles[:1], &st)
-		p.line("<<picturedecision " + offer.pending + ">>")
-		p.line("<<if " + offer.pending + " is 1>>")
-		w.say(offer.tag, offer.bubbles[1:], &st)
-		w.pictureAccepted(offer.command, c.o.Pictures[offer.command.Class], &st)
-		p.line("<<endif>>")
-		p.line("<<endif>>")
+		w.resolveOffer(offer, &st)
 	}
 	for i, d := range w.dispatches {
 		p.line(fmt.Sprintf("<<if %s is %d and %s is 0>>", c.chainVar(fb, said), i+1, tmpGone))
@@ -1639,6 +1630,40 @@ func (c *fConv) writeBlock(fb *fBlock, said bool) {
 		p.line("<<endif>>")
 	}
 	c.epilogue(p, fb.k)
+	if len(w.offers) > 0 {
+		// A repeated display of this block starts with no pending offers.
+		body := p.body.String()
+		p.body.Reset()
+		for chunk := range slices.Chunk(w.offers, 16) {
+			sets := make([]string, 0, len(chunk))
+			for _, offer := range chunk {
+				sets = append(sets, offer.pending+" to 0")
+			}
+			p.line("<<set " + strings.Join(sets, "; ") + ">>")
+		}
+		p.body.WriteString(body)
+	}
+}
+
+// resolveOffer waits on an already announced offer once. An accepted
+// offer advances to 2 and a declined offer to -1, so a later dispatch
+// can distinguish either outcome from a branch that never made the offer.
+func (w *fWriter) resolveOffer(offer fPictureOffer, st *fState) {
+	p := w.p
+	p.line(fmt.Sprintf("<<if %s is 1 and %s is 0>>", offer.pending, tmpGone))
+	p.line(fmt.Sprintf("<<set %s to 0>>", offer.pending))
+	first := offer.bubbles[0]
+	first.text = "<<picturerequest " + offer.pending + ">>" + first.text
+	w.say(offer.tag, []fBubble{first}, st)
+	p.line("<<picturedecision " + offer.pending + ">>")
+	p.line(fmt.Sprintf("<<if %s is 1>>", offer.pending))
+	p.line(fmt.Sprintf("<<set %s to 2>>", offer.pending))
+	w.say(offer.tag, offer.bubbles[1:], st)
+	w.pictureAccepted(offer.command, w.c.o.Pictures[offer.command.Class], st)
+	p.line("<<else>>")
+	p.line(fmt.Sprintf("<<set %s to -1>>", offer.pending))
+	p.line("<<endif>>")
+	p.line("<<endif>>")
 }
 
 // stopVar and chainVar are the temporary variables of a block's
@@ -2245,7 +2270,20 @@ func (w *fWriter) cmd(cm *fungus.Cmd, following []fNode, st *fState) (may, all b
 			p.line(fmt.Sprintf("<<set %s to %d>>", c.chainVar(w.fb, w.said), len(w.dispatches)))
 			return
 		}
+		var guards []string
+		for _, offer := range w.offers {
+			if chain, ok := c.o.Chains[offer.command.Class]; ok && chain.Key == ch.Key && chain.Prefix == ch.Prefix {
+				w.resolveOffer(offer, st)
+				guards = append(guards, offer.pending+" is not -1")
+			}
+		}
+		if len(guards) > 0 {
+			p.line("<<if " + strings.Join(guards, " and ") + ">>")
+		}
 		c.dispatch(p, w.fb.scene, ch, at, true)
+		if len(guards) > 0 {
+			p.line("<<endif>>")
+		}
 		st.forgetAll()
 		// The rest is played only if the block reached hasn't gone on.
 		p.line(fmt.Sprintf("<<if %s is 0>>", tmpGone))
