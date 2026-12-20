@@ -556,3 +556,20 @@ Done.
 		t.Fatal("choosing did not mark the picture and continue the story")
 	}
 }
+
+func TestPictureCacheEvictsLeastRecentlyUsedAttachment(t *testing.T) {
+	reads := map[string]int{}
+	payload := make([]byte, maxPicture)
+	s := &server{stories: map[string]*story.Story{"garden": {Picture: &story.Picture{Open: func(file string) ([]byte, error) {
+		reads[file]++
+		return payload, nil
+	}}}}}
+	for _, name := range []string{"a", "b", "c", "d", "e", "a", "f", "a", "b"} {
+		if _, ok := s.pictureLocked("garden", name); !ok {
+			t.Fatalf("could not read %s", name)
+		}
+	}
+	if reads["a"] != 1 || reads["b"] != 2 || s.pictureBytes > 16<<20 {
+		t.Fatalf("unexpected cache reads or size: %v, %d bytes", reads, s.pictureBytes)
+	}
+}

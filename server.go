@@ -64,15 +64,17 @@ type server struct {
 	// the list (its languages share it), or, for an extra story, its
 	// story's. A game's stories share the endings that open rewinds,
 	// past choices and fast mode (foundLocked).
-	game     map[string]string
-	chats    map[string]*chat       // by chat pseudonym
-	timers   map[string]stopper     // each chat's next line, by chat
-	flushers map[string]stopper     // each chat's next held post, by chat
-	stopped  bool                   // no more timers once the session ends
-	asking   map[string]bool        // chats whose typed answer the model is reading
-	asks     sync.WaitGroup         // the model's readings of typed answers under way, their saves included
-	pictures map[string]addon.Image // pictures read for posts, by story id and file: Data "" if it can't be posted
-	loc      *time.Location         // the bot's time zone, for the night (dayTime)
+	game         map[string]string
+	chats        map[string]*chat       // by chat pseudonym
+	timers       map[string]stopper     // each chat's next line, by chat
+	flushers     map[string]stopper     // each chat's next held post, by chat
+	stopped      bool                   // no more timers once the session ends
+	asking       map[string]bool        // chats whose typed answer the model is reading
+	asks         sync.WaitGroup         // the model's readings of typed answers under way, their saves included
+	pictures     map[string]addon.Image // by story and file; empty Data records a failed read
+	pictureOrder []string               // least recently used first
+	pictureBytes int                    // total encoded attachment bytes
+	loc          *time.Location         // the bot's time zone, for the night (dayTime)
 	// handoffs are the groups' /story gone on to the sender's DM, by
 	// their DM post's ID, until its report comes (group.go).
 	handoffs map[string]*handoff

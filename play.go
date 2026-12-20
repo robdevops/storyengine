@@ -1891,11 +1891,14 @@ func italicLine(line string) string {
 }
 
 // pictureLocked is the picture file of story id's package, as a post's
-// image: read once, then kept; false if it can't be read, or is over
+// image: kept in a bounded cache; false if it can't be read, or is over
 // maxPicture, and logs why. s.mu is held.
 func (s *server) pictureLocked(id, file string) (addon.Image, bool) {
 	key := id + "\x00" + file
 	if img, ok := s.pictures[key]; ok {
+		i := slices.Index(s.pictureOrder, key)
+		copy(s.pictureOrder[i:], s.pictureOrder[i+1:])
+		s.pictureOrder[len(s.pictureOrder)-1] = key
 		return img, img.Data != ""
 	}
 	var img addon.Image
@@ -1924,7 +1927,19 @@ func (s *server) pictureLocked(id, file string) (addon.Image, bool) {
 	if s.pictures == nil {
 		s.pictures = map[string]addon.Image{}
 	}
+	const maxCachedPictures = 128
+	const maxCachedPictureBytes = 16 << 20
 	s.pictures[key] = img
+	s.pictureOrder = append(s.pictureOrder, key)
+	s.pictureBytes += len(img.Data)
+	evicted := 0
+	for len(s.pictures) > maxCachedPictures || s.pictureBytes > maxCachedPictureBytes {
+		oldest := s.pictureOrder[evicted]
+		s.pictureBytes -= len(s.pictures[oldest].Data)
+		delete(s.pictures, oldest)
+		evicted++
+	}
+	s.pictureOrder = slices.Delete(s.pictureOrder, 0, evicted)
 	return img, img.Data != ""
 }
 
