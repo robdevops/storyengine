@@ -1268,6 +1268,9 @@ func (s *server) outgoingReplyKeys(p *play) []string {
 	spoken := false
 	for _, c := range p.Choices {
 		key := outgoingReplyText(c)
+		if !p.validReplyKey(key) && c.Reply != "" {
+			key = strings.TrimSpace(c.Reply)
+		}
 		if key == "" {
 			label := strings.TrimSpace(c.Text)
 			if label == "" {
@@ -2360,7 +2363,12 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	default:
 		n := slices.Index(p.Keys, text) + 1
 		keyboardChoice := n > 0 && n <= len(p.Choices)
-		sentReply := keyboardChoice && text == outgoingReplyText(p.Choices[n-1])
+		sentReply, sentCombined := false, false
+		if keyboardChoice {
+			choice := p.Choices[n-1]
+			sentCombined = text == strings.TrimSpace(choice.KeyboardReply)
+			sentReply = sentCombined || text == strings.TrimSpace(choice.Reply)
+		}
 		if !keyboardChoice {
 			n = 0
 		}
@@ -2373,7 +2381,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 					s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: why})
 				}
 			} else {
-				s.typedLocked(c, p.Step, n, sentReply)
+				s.typedLocked(c, p.Step, n, sentCombined)
 			}
 		} else if s.srv.CanSample() && !s.asking[c.Chat] {
 			s.asking[c.Chat] = true

@@ -66,8 +66,9 @@ in a DM; other story commands get no answer there.
   choice made marked ✓. On Telegram, stories with outgoing dialogue
   use the reply keyboard for menus with opening spoken replies when all
   keys fit (up to five keys, 128 characters each with a compatible
-  Signalbot build). These menus show full replies and bracketed actions.
-  Other menus use inline buttons. After an inline selection, a spoken
+  Signalbot build). These menus show spoken replies and bracketed actions.
+  If a combined reply is too long, its first line is offered on the menu
+  and the remaining dialogue follows in order. Other menus use inline buttons. After an inline selection, a spoken
   reply gets its own key when it fits, as does a standalone outgoing line. The keys send the player's message
   directly. Outgoing lines posted by the bot use the bold **You:**
   prefix. Set `STORYENGINE_KEYBOARD=on` to use reply keys on ordinary

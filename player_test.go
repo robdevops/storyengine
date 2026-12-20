@@ -244,3 +244,31 @@ Bob waits.
 		t.Fatal("the restored reply key did not advance the story")
 	}
 }
+
+func TestTelegramOffersFirstLineWhenCombinedReplyIsTooLong(t *testing.T) {
+	const first = "Let's head out."
+	const next = "Please bring the key."
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "partial", ":: StorySettings\nplayer speaker: me\n\n:: Start\nReady?\n"+
+		"<<choice [[Leave^"+first+"\x1f1\x1f"+first+" "+next+"|Leave]]>>\n"+
+		"<<choice [[Stay^I'll stay here.|Stay]]>>\n"+
+		"\n:: Leave\n<me>"+next+"</me>\nAll right.\n\n:: Stay\nSee you later.\n")
+	r.restart(nil)
+	ctx := from(aliceDM, alice, r.clock.Now())
+	ctx.Keyboard, ctx.Buttons, ctx.KeyboardMax = true, true, 25
+	r.c.tool(storyTool, map[string]string{"args": "partial"}, ctx)
+	r.clock.advance(time.Minute)
+	if ops := r.ops(); len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{first, "I'll stay here."}) {
+		t.Fatalf("expected complete first lines as choices: %+v", ops)
+	}
+	r.c.tool(replyTool, map[string]string{"text": first}, ctx)
+	r.clock.advance(time.Minute)
+	if ops := r.ops(); len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{next}) {
+		t.Fatalf("expected the remaining spoken line: %+v", ops)
+	}
+	r.c.tool(replyTool, map[string]string{"text": next}, ctx)
+	r.clock.advance(time.Minute)
+	if !slices.Contains(r.posts(), "All right.") {
+		t.Fatal("the remaining line did not advance the selected path")
+	}
+}

@@ -255,7 +255,8 @@ func (s *server) finish(st saved) {
 				continue
 			}
 			n++
-			if oldMenus[id] != nil && !p.Paused && s.clock.Now().Before(p.Active.Add(postWindow)) {
+			refreshMenu := oldMenus[id] != nil || p.AskPost != "" && len(s.wantKeys(p)) != 0
+			if refreshMenu && !p.Paused && s.clock.Now().Before(p.Active.Add(postWindow)) {
 				s.offerLocked(id, p, "")
 			}
 			s.armLocked(id, p)
