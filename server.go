@@ -214,11 +214,18 @@ func (s *server) finish(st saved) {
 	s.srv.Log("info", "reading the stories")
 	s.loadStories()
 	groups := map[string]bool{} // the chats of group playthroughs, saved before stories left groups
+	oldMenus := map[string][]string{}
 	for id, c := range st.Chats {
 		if c != nil && validID(id, "c_") {
 			s.chats[id] = c
 			if c.Play != nil && c.Play.Group {
 				groups[id] = true
+			}
+			if p := c.Play; p != nil && p.hasLegacyMenuKeys() && len(s.wantKeys(p)) == 0 {
+				oldMenus[id] = p.Keys
+				for i := range c.Held {
+					stripLegacyMenuKeys(&c.Held[i].Op, oldMenus[id])
+				}
 			}
 		}
 	}
@@ -227,6 +234,9 @@ func (s *server) finish(st saved) {
 	outbox := slices.DeleteFunc(st.Outbox, func(h addon.Held) bool {
 		return groups[h.Op.Chat] && (h.Op.Op == "post" || h.Op.Op == "typing")
 	})
+	for i := range outbox {
+		stripLegacyMenuKeys(&outbox[i].Op, oldMenus[outbox[i].Op.Chat])
+	}
 	s.srv.Restore(outbox)
 	s.mu.Lock()
 	s.moveSavesLocked()
@@ -245,6 +255,9 @@ func (s *server) finish(st saved) {
 				continue
 			}
 			n++
+			if oldMenus[id] != nil && !p.Paused && s.clock.Now().Before(p.Active.Add(postWindow)) {
+				s.offerLocked(id, p, "")
+			}
 			s.armLocked(id, p)
 		} else if a := c.After; a != nil {
 			if s.stories[a.Story] == nil {

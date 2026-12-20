@@ -1265,6 +1265,33 @@ func (s *server) outgoingReplyKeys(p *play) []string {
 	return keys
 }
 
+// hasLegacyMenuKeys recognizes a saved keyboard from versions that used
+// bracketed category labels, including menus that mixed them with spoken keys.
+func (p *play) hasLegacyMenuKeys() bool {
+	if !p.Open || !p.Keyboard || p.Outgoing != "" || len(p.Keys) == 0 || len(p.Keys) != len(p.Choices) {
+		return false
+	}
+	bracketed := false
+	for i, choice := range p.Choices {
+		key := p.Keys[i]
+		if key == outgoingReplyText(choice) {
+			continue
+		}
+		if key != "["+strings.TrimSpace(choice.Text)+"]" {
+			return false
+		}
+		bracketed = true
+	}
+	return bracketed
+}
+
+// Keep the original post's content while retiring its legacy keyboard.
+func stripLegacyMenuKeys(op *addon.Op, keys []string) {
+	if len(keys) > 0 && slices.Equal(op.Keyboard, keys) {
+		op.Keyboard = nil
+	}
+}
+
 func outgoingReplyText(c story.Link) string {
 	return strings.TrimSpace(cmp.Or(c.KeyboardReply, c.Reply))
 }

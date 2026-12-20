@@ -206,3 +206,51 @@ Done.
 		t.Fatal("inline choice did not advance the story")
 	}
 }
+
+func TestTelegramRestoresLegacyCategoryMenu(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "category", `:: StorySettings
+player speaker: me
+
+:: Start
+Which direction?
+<<choice [[Take the path^Let's follow the path.|End]]>>
+<<choice [[Stay here|End]]>>
+
+:: End
+Bob waits.
+`)
+	r.restart(nil)
+	ctx := from(aliceDM, alice, r.clock.Now())
+	ctx.Network, ctx.Keyboard, ctx.Buttons, ctx.KeyboardMax = "telegram", true, true, 128
+	r.c.tool(storyTool, map[string]string{"args": "category"}, ctx)
+	r.clock.advance(time.Minute)
+	r.ops()
+	r.s.mu.Lock()
+	p := r.s.chats[aliceDM].Play
+	p.Keys, p.AskPost = []string{"[Take the path]", "[Stay here]"}, ""
+	r.s.mu.Unlock()
+
+	r.restart(nil)
+	r.clock.advance(time.Minute)
+	var category outboxOp
+	var inert bool
+	for _, op := range r.ops() {
+		if slices.Equal(op.Keyboard, []string{blankReplyKey}) {
+			inert = true
+		}
+		if len(op.Buttons) == 2 {
+			category = op
+		}
+	}
+	if !inert || len(category.Buttons) != 2 || category.Buttons[0][0].Label != "Take the path" {
+		t.Fatalf("restored menu was not migrated: %+v", category)
+	}
+	r.c.tool(pressTool, map[string]string{"press": category.Buttons[0][0].Data}, ctx)
+	r.clock.advance(time.Minute)
+	if !slices.ContainsFunc(r.ops(), func(op outboxOp) bool {
+		return slices.Equal(op.Keyboard, []string{"Let's follow the path."})
+	}) {
+		t.Fatal("inline selection did not offer the spoken reply")
+	}
+}
