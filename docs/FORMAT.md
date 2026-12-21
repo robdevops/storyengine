@@ -898,7 +898,9 @@ written over the package. slim copies each fix file of the package
 (`OUT.fix.XX.json`), so the same fixes apply to it; one already there
 with other fixes is left as it is. Put the copy in place of the full
 package, with its fix files: the two in one stories folder are the same
-app, and one is left out.
+app, and one is left out. Run as root, slim gives each file and folder
+it makes the owner and group of the folder it is in; run as another
+user, they are that user's.
 
 A zipped Unity build of a Fungus game made with Mono (Stories in Unity
 builds with Fungus) is made slim too: the copy is a zip of the same
