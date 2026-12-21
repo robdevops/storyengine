@@ -470,9 +470,14 @@ Settings, the format in full, and how it works:
 
 ```sh
 storyengine playthrough stories/relay.twee -runs 100 -seed 1
-storyengine playthrough stories -o baseline.json
+storyengine playthrough stories -hash -o baseline.json
 storyengine playthrough stories -compare baseline.json
+storyengine playthrough stories -json > results.json
 ```
+
+Usage: `storyengine playthrough STORY|FOLDER [-runs 100] [-seed 1]
+[-steps 10000] [-hash] [-json] [-o FILE] [-compare FILE]`.
+Flags also work with two dashes, like `--hash`.
 
 Give a story file, a package or a folder. A folder includes subfolders,
 languages and extra stories. Each run starts from the beginning, skips
@@ -483,11 +488,19 @@ need an earlier playthrough can be reached.
 The seed controls these picks and the story's random expressions and
 links. Defaults are `-seed 1 -runs 100 -steps 10000` per story.
 
-The Markdown table identifies each package or loose story by SHA-256,
-with a story number within that checksum. For an unpacked Unity build
-the digest covers its data folder. No titles, paths, story text or
-individual decisions appear in the report. You can save the table with
-`storyengine playthrough stories > results.md`.
+The output is Markdown. Each package or story file gets a heading with
+its file name, without its folder, and a table with a row per story.
+A row shows the story's language code, its title and the counts. An
+extra story shows its number, as `en, extra 1`. Columns line up in a
+terminal, also with Chinese, Japanese or Korean titles. `-hash` adds a
+Checksum column: the first 12 digits of the package's SHA-256, as in
+the results file. For an unpacked Unity build the digest covers its
+data folder. No story text or individual decisions appear. You can save
+the table with `storyengine playthrough stories > results.md`.
+
+`-json` prints the results file's JSON instead of the table, and
+nothing else, for scripts. It holds checksums and counts only: no
+titles, names or paths. Messages and the comparison then go to stderr.
 
 - Endings count distinct ones reached out of the engine's list, as in
   `check`. A conditional ending outside that list can still finish a run.
@@ -503,10 +516,15 @@ individual decisions appear in the report. You can save the table with
 Folder runs save `playthrough-results.json` in that folder. Use `-o FILE`
 to choose another destination or save a single story's results. An
 existing report is compared before replacement. Use `-compare FILE` to
-select a different baseline. Comparisons require the same seed, runs and
-step limit. They show count changes for the same story of the same
-checksum. The report keeps a hash of each story's language, and an
-extra story's start, to match them. So a story added before another
-doesn't shift it, and a renamed archive still matches. A report saved
-before that is matched by story number. Replacing an archive
-changes its checksum, so it appears as a removal and an addition.
+select a different baseline.
+
+A comparison matches each story with the same story of the same package
+checksum in the saved results. It prints a line for each story whose
+counts changed, named as in the table, then how many stories changed,
+were added and were removed. It needs the same seed, runs and step
+limit, else it says it was skipped. The report keeps a hash of each
+story's language, and an extra story's start, to match them. So a story
+added before another doesn't shift it, and a renamed archive still
+matches. A report saved before that is matched by story number.
+Replacing an archive changes its checksum, so it appears as a removal
+and an addition.
