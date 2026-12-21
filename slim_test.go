@@ -541,9 +541,9 @@ func TestSlimUnity(t *testing.T) {
 func TestReloadSlimPackage(t *testing.T) {
 	r := newRig(t, nil)
 	dir := t.TempDir()
-	writeFiles(t, dir, map[string]string{"lifeline-2.apk": facesApp(t)})
-	dest := filepath.Join(r.s.cfg.StoryDir, "lifeline-2.slim.zip")
-	if out, code := slimOut(filepath.Join(dir, "lifeline-2.apk"), "-o", dest); code != 0 {
+	writeFiles(t, dir, map[string]string{"garden-2.apk": facesApp(t)})
+	dest := filepath.Join(r.s.cfg.StoryDir, "garden-2.slim.zip")
+	if out, code := slimOut(filepath.Join(dir, "garden-2.apk"), "-o", dest); code != 0 {
 		t.Fatal(out)
 	}
 	if n, err := r.s.reload(); n != 1 || err != nil {
