@@ -1475,3 +1475,33 @@ func TestFungusNewerForms(t *testing.T) {
 		}
 	}
 }
+
+// TestFungusSelfCall: a block's call of itself, in a mode that waits,
+// plays it again from its first command, as Fungus does, and nothing
+// after the call is played that time round.
+func TestFungusSelfCall(t *testing.T) {
+	for _, mode := range []int64{callWait, callContinue, callStop} {
+		g := &fgame{}
+		n := g.intVar("rounds", 0)
+		start := g.block("Start", enabled)
+		start.Commands = []*fungus.Cmd{
+			g.say(aliceSays, 0, "Round."),
+			g.ifInt("Fungus.If", 0, n, 2, 2), // rounds < 2
+			g.set(1, n, setAdd, 1),
+			g.call(start, mode, 1),
+			g.say(aliceSays, 1, "Not played."),
+			g.cmd("Fungus.End", 0),
+			g.say(aliceSays, 0, "Out."),
+		}
+		s := parseFungus(t, gateGame(g.flowchart([]*fungus.Var{n}, start)), gardenOptions())
+		got := playFungus(t, s, nil)
+		if want := []string{"Round.", "Round.", "Round.", "Out."}; !slices.Equal(got.lines, want) {
+			t.Errorf("mode %d: lines %q, want %q", mode, got.lines, want)
+		}
+		for _, note := range s.Notes {
+			if strings.Contains(note, "inside itself") {
+				t.Errorf("mode %d: note %q", mode, note)
+			}
+		}
+	}
+}

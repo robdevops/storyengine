@@ -2598,7 +2598,11 @@ func (w *fWriter) call(cm *fungus.Cmd, st *fState) (may, all bool, closer string
 	if fInt(cm.F, "startIndex") != 0 {
 		c.notes["Calls that start part way into a block, played from its start"]++
 	}
-	if mode == callContinue {
+	if t == w.fb {
+		// Fungus plays a block's call of itself, in any mode, as a jump
+		// back to its first command: nothing after it is played.
+		stops = true
+	} else if mode == callContinue {
 		c.notes["Calls that go on at once, played in turn"]++
 	}
 	c.forget(st, t)
