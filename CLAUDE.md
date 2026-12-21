@@ -100,8 +100,8 @@ reference to compare against.
 
 To learn how a game plays, its decompiled program and story runtime
 can be read, but only outside the repo, in a scratch folder deleted
-afterwards; none of it is copied in. .NET
-assemblies decompile with the .NET SDK and `ilspycmd`.
+afterwards; none of it is copied in. .NET assemblies decompile with
+the .NET SDK and `ilspycmd`.
 
 When the game plays its story with a published runtime (such as ink's
 C# runtime), use that runtime itself, run outside the repo, as the
