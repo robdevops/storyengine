@@ -751,8 +751,16 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		return s.renew(watch, addon.Text(text)), nil
 	case arg == "map":
 		return s.mapCommand(c, ch), nil
-	case arg == ifStatusCommand && ch.Play != nil && s.stories[ch.Play.Story].IFPath != "": // a parser game's status line
-		text := ifStatusText(ch.Play)
+	case s.statusAskedLocked(ch, name, arg): // a parser game's status line
+		var text string
+		switch {
+		case ch.Play == nil:
+			text = statusLine(noStoryText)
+		case !s.parserOn(ch):
+			text = ifOnlyStatus
+		default:
+			text = ifStatusText(ch.Play)
+		}
 		s.mu.Unlock()
 		return addon.Text(text), nil
 	case arg != "":
@@ -981,6 +989,7 @@ var stopWords = map[string]bool{"stop": true, "cancel": true, "quit": true, "end
 // subcommand reports whether arg, /story's lower-cased, is one of its
 // own commands rather than a story's name: list, stop and its other
 // words, restart, rewind with or without a label, the paces, and map.
+// status is one too unless a story is called that: statusAskedLocked.
 func subcommand(arg string) bool {
 	switch {
 	case arg == "list" || arg == "continue" || stopWords[arg] || arg == "restart" || arg == "rewind" || strings.HasPrefix(arg, "rewind "):
@@ -989,6 +998,30 @@ func subcommand(arg string) bool {
 		return true
 	}
 	return false
+}
+
+// statusAskedLocked reports whether /story's text name, arg lower-cased,
+// asks for a parser game's status line: arg is status, and a parser game
+// is on in ch or no story is called status, which it then starts. s.mu
+// is held.
+func (s *server) statusAskedLocked(ch *chat, name, arg string) bool {
+	if arg != ifStatusCommand {
+		return false
+	}
+	if s.parserOn(ch) {
+		return true
+	}
+	id, _, _ := s.resolveLocked(ch, name)
+	return id == ""
+}
+
+// parserOn reports whether ch's story on is a parser game. s.mu is held.
+func (s *server) parserOn(ch *chat) bool {
+	if ch.Play == nil {
+		return false
+	}
+	st := s.stories[ch.Play.Story]
+	return st != nil && st.IFPath != ""
 }
 
 // startAliasLocked is arg without a leading "start " (any case), for

@@ -545,6 +545,7 @@ const (
 	ifRestoreNote = "There's no save to restore: the chat keeps your place after every command. /story restart starts the game again."
 	ifFileNote    = "The game asked for a file, which the chat can't give it."
 	ifNoStatus    = "This game shows no status line yet."
+	ifOnlyStatus  = "Only a parser game has a status line."
 	ifTurnFailed  = "The game's interpreter couldn't answer that command. Try it again, or /story restart."
 )
 

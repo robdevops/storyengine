@@ -257,7 +257,7 @@ func TestGroupOtherCommands(t *testing.T) {
 	r.clock.advance(time.Minute)
 	r.ops()
 	before := r.chatState(aliceDM).Play
-	for _, args := range []string{"stop", "cancel", "quit", "end", "restart", "rewind", "rewind Day 2", "fast", "normal", "slow", "start stop"} {
+	for _, args := range []string{"stop", "cancel", "quit", "end", "restart", "rewind", "rewind Day 2", "fast", "normal", "slow", "map", "status", "start stop"} {
 		if res := r.groupStory(args, alice, aliceDM, ""); !empty(res) {
 			t.Errorf("/story %s: %+v", args, res)
 		}

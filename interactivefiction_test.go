@@ -460,3 +460,34 @@ func TestParserGameChangedZCode(t *testing.T) {
 		t.Fatalf("status %q", got)
 	}
 }
+
+// TestStatusWithNoParserGame: /story status with no story on, or with a
+// choice story on, says why there's no status line instead of looking
+// for a story called status; in a group it gets no answer, as /story map
+// does. A story that is called status still starts by that name.
+func TestStatusWithNoParserGame(t *testing.T) {
+	r := newRig(t, nil)
+	if got := words(r.story("status", aliceDM, alice, false)); got != statusLine(noStoryText) {
+		t.Errorf("/story status with no story %q", got)
+	}
+	r.story("test", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	r.ops()
+	if got := words(r.story("status", aliceDM, alice, false)); got != ifOnlyStatus {
+		t.Errorf("/story status in a choice story %q", got)
+	}
+	g := groupRig(t, "discord", nil)
+	if res := g.groupStory("status", alice, aliceDM, ""); !empty(res) {
+		t.Errorf("/story status in a group %+v", res)
+	}
+	if ops := g.ops(); len(ops) != 0 {
+		t.Errorf("/story status in a group: ops %+v", ops)
+	}
+	writeStory(t, filepath.Join(g.dir, "stories"), "status", ":: Start\nAlice waves.\n")
+	g.restart(nil)
+	g.groupStory("status", alice, aliceDM, "")
+	g.clock.advance(time.Minute)
+	if ops := g.ops(); !slices.ContainsFunc(ops, func(o outboxOp) bool { return o.Chat == aliceDM && o.Op == "post" }) {
+		t.Errorf("a story called status from a group: ops %+v", ops)
+	}
+}
