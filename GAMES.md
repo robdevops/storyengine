@@ -28,7 +28,9 @@ date. Neither is in the packages.
 | Lifeline: Whiteout | Other | 2016-05-09 |
 | Bury Me, My Love | Other | 2017-10-26 |
 
-A game is matched by the id its package gives it or by its English title.
+A game is matched by its English title, or by the id its package gives it
+if the story was read from a package: an author's own Twee file named
+after that id is not taken for the game.
 
 No other game-specific data is in the code for Bury Me, My Love.
 Everything else its stories need is worked out from its package, by

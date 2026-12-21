@@ -361,6 +361,8 @@ func (s *server) loadStories() error {
 	}
 	top := maps.Clone(files) // the ids of story files here, read or not
 	s.formerly, s.named = map[string][]string{}, map[[2]string]bool{}
+	// packaged is the ids of stories read from a game's package.
+	packaged := map[string]bool{}
 	load := func(label, in string, vs []variant, notes []string, began time.Time) { // in: the folder or package file a file's name is shown in
 		for _, n := range notes {
 			if strings.Contains(n, "can't be read as a package") || strings.Contains(n, "permission denied") || strings.HasSuffix(n, ": no story files in its assets/") {
@@ -380,6 +382,7 @@ func (s *server) loadStories() error {
 				continue
 			}
 			ids, sts = append(ids, v.id), append(sts, s.stories[v.id])
+			packaged[v.id] = v.fromPackage()
 			for _, old := range append([]string{v.old}, v.older...) { // a file that remains keeps its saves, even if it can't be read
 				if _, here := top[old]; old != "" && old != v.id && !here {
 					s.formerly[old] = append(s.formerly[old], v.id)
@@ -421,7 +424,7 @@ func (s *server) loadStories() error {
 			}
 		}
 	}
-	addKnown(s.stories, knownGames)
+	addKnown(s.stories, knownGames, packaged)
 	s.addExtras(files)
 	for _, old := range slices.Sorted(maps.Keys(s.formerly)) { // an old id's extra stories' saves go to the new one's
 		for _, id := range s.formerly[old] {

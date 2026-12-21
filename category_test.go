@@ -221,8 +221,8 @@ func TestOtherByTitle(t *testing.T) {
 }
 
 // TestAddKnown: a built-in game's heading and date go to each of its
-// stories, found by id or English title, unless its own settings give
-// them.
+// stories, found by English title, or by id if read from a package,
+// unless its own settings give them.
 func TestAddKnown(t *testing.T) {
 	games := []known{{"Sea tales", "2019-03-07", []string{"Alice's Ark", "aliceark"}}}
 	own, _ := story.ParseDate("2001")
@@ -231,10 +231,11 @@ func TestAddKnown(t *testing.T) {
 		"ark_en":      {Title: "Alice's Ark"},
 		"ark_fr":      {Title: "Alice's Ark"},
 		"aliceark_en": {Title: "Ark", Category: "Mine", Released: own},
+		"aliceark_fr": {Title: "Bob"},
 		"bob_en":      {Title: "Bob"},
 	}
-	addKnown(sts, games)
-	for id, want := range map[string]string{"aliceark_de": "Sea tales 2019", "ark_en": "Sea tales 2019", "ark_fr": " 1", "aliceark_en": "Mine 2001", "bob_en": " 1"} {
+	addKnown(sts, games, map[string]bool{"aliceark_de": true, "aliceark_en": true, "bob_en": true})
+	for id, want := range map[string]string{"aliceark_de": "Sea tales 2019", "ark_en": "Sea tales 2019", "ark_fr": " 1", "aliceark_en": "Mine 2001", "aliceark_fr": " 1", "bob_en": " 1"} {
 		if got := fmt.Sprintf("%s %d", sts[id].Category, sts[id].Released.Year()); got != want {
 			t.Errorf("%s: %q, want %q", id, got, want)
 		}

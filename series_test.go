@@ -70,24 +70,72 @@ func TestKnownPackageIDs(t *testing.T) {
 	}
 }
 
+// otherPackageGame is the compiled-ink game in the list: the one entry
+// under Other that a package id finds.
+func otherPackageGame(t *testing.T) known {
+	t.Helper()
+	var found []known
+	for _, g := range knownGames {
+		if g.heading == otherHeading && len(idKeys(g)) == 1 {
+			found = append(found, g)
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("%d entries under Other found by a package id, want 1", len(found))
+	}
+	g := found[0]
+	if len(g.keys) != 2 || g.keys[1] != idKeys(g)[0] {
+		t.Fatalf("entry %q: want its title, then its id key", g)
+	}
+	return g
+}
+
 // TestKnownOtherPackage: the compiled-ink game in the list, found by its
 // package id, is listed under Other with its release date.
 func TestKnownOtherPackage(t *testing.T) {
-	i := slices.IndexFunc(knownGames, func(g known) bool { return g.released == "2017-10-26" })
-	if i < 0 {
-		t.Fatal("no built-in game released 2017-10-26")
-	}
-	g := knownGames[i]
-	if g.heading != otherHeading || len(idKeys(g)) != 1 || len(g.keys) != 2 || idKeys(g)[0] != g.keys[1] {
-		t.Errorf("entry %q", g)
+	g := otherPackageGame(t)
+	date, ok := story.ParseDate(g.released)
+	if !ok {
+		t.Fatalf("date %q", g.released)
 	}
 	k := g.keys[1]
 	sts := map[string]*story.Story{k + "_de": {Title: "Alice und Bob"}, k + "_ja": {Title: "Bob"}, "alice_en": {Title: "Alice"}}
-	addKnown(sts, knownGames)
-	for id, want := range map[string]string{k + "_de": otherHeading + " 2017-10-26", k + "_ja": otherHeading + " 2017-10-26", "alice_en": " 0001-01-01"} {
+	addKnown(sts, knownGames, map[string]bool{k + "_de": true, k + "_ja": true, "alice_en": true})
+	for id, want := range map[string]string{k + "_de": otherHeading + " " + date.Format("2006-01-02"), k + "_ja": otherHeading + " " + date.Format("2006-01-02"), "alice_en": " 0001-01-01"} {
 		if got := fmt.Sprintf("%s %s", sts[id].Category, sts[id].Released.Format("2006-01-02")); got != want {
 			t.Errorf("%s: %q, want %q", id, got, want)
 		}
+	}
+}
+
+// TestKnownIDPlainStory: an author's Twee files named after a built-in
+// game's id key, with titles of their own, are not that game's: they keep
+// no heading and no date.
+func TestKnownIDPlainStory(t *testing.T) {
+	tested := 0
+	for _, g := range knownGames {
+		for _, k := range idKeys(g) {
+			t.Run(k, func(t *testing.T) {
+				r := newRig(t, nil)
+				stories := filepath.Join(r.dir, "stories")
+				writeStory(t, stories, k+"_en", walkStory("Alice's Porch", ""))
+				writeStory(t, stories, k+"_fr", walkStory("Alice's Porch", ""))
+				r.restart(nil)
+				for _, id := range []string{k + "_en", k + "_fr"} {
+					st := r.s.stories[id]
+					if st == nil {
+						t.Fatalf("no story %s\n%s", id, r.logs)
+					}
+					if st.Category != "" || !st.Released.IsZero() {
+						t.Errorf("%s: heading %q, released %v; want none", id, st.Category, st.Released)
+					}
+				}
+			})
+			tested++
+		}
+	}
+	if tested == 0 {
+		t.Fatal("no built-in game is found by a package id")
 	}
 }
 
