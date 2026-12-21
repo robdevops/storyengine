@@ -1,0 +1,12 @@
+{"inkVersion":19,"root":[
+{"->":"calls"},"done",
+{"calls":[{"f()":"helper"},{"->t->":"detour"},{"x()":"buzz","exArgs":0},"thread",{"->":"helper"},"ev",{"^var":"score"},"/ev",{"#f":3}],
+ "helper":["ev",1,"/ev","~ret",null],
+ "detour":["^Alice = Back soon","\n","->->",null],
+ "chance":["ev",6,"rnd","/ev","pop","ev",1,"srnd","/ev","pop","ev","visit",2,"seq","/ev","pop",null],
+ "clocky":["ev","turns","turn","readc","choiceCnt","/ev","pop","pop","pop","pop",null],
+ "tags":["#","^an invented tag","/#",{"#":"older tag"},null],
+ "floats":["ev",1.5,2,"POW","FLOOR","/ev","pop",null],
+ "lists":["ev",{"list":{"Mood.calm":1}},"LIST_COUNT","/ev","ev",1,"listInt","range","lrnd","/ev",null],
+ "global decl":["ev",0,{"VAR=":"score"},"/ev","end",null]}
+],"listDefs":{"Mood":{"calm":1,"cross":2}}}

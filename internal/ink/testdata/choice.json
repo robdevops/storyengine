@@ -1,0 +1,7 @@
+{"inkVersion":16,"root":[
+"^Alice = Coffee or tea?","\n",
+["ev","str","^Tea","/str",
+ "/ev",
+ {"*":".^.c","flg":20},
+ {"c":["^Bob = Tea, please.","\n","end",{"#f":7}]}],
+"done",{"#f":3}]}
