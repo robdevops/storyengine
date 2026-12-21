@@ -402,6 +402,23 @@ type fWrites struct {
 	ach  bool // it may set an achievement
 }
 
+// unrunHandlers notes the blocks started by an event handler of a kind
+// that isn't played, by its class: they are played only where a Call or
+// a message starts them.
+func (c *fConv) unrunHandlers() {
+	for _, s := range c.g.Scenes {
+		for _, fc := range s.Flowcharts {
+			for _, b := range fc.Blocks {
+				switch k := b.Handler.Kind; k {
+				case fungus.HandlerNone, fungus.HandlerEnabled, fungus.HandlerMessage:
+				default:
+					c.notes["blocks started by "+k+", which isn't played"]++
+				}
+			}
+		}
+	}
+}
+
 // ParseFungus reads a Fungus game as a story: each block a passage,
 // each scene's start a passage and a checkpoint, and returns to the
 // title scene endings. name is its title.
@@ -412,6 +429,7 @@ func ParseFungus(g *fungus.Game, name string, o FungusOptions) (*Story, error) {
 	if err := c.plan(); err != nil {
 		return nil, err
 	}
+	c.unrunHandlers()
 	c.speakers()
 	c.findScriptedSpeech()
 	c.writeAll()

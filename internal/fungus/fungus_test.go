@@ -433,3 +433,19 @@ func TestUnreadArt(t *testing.T) {
 		t.Errorf("unread %d, large art %v", g.UnreadArt, sc.LargeArt)
 	}
 }
+
+// TestGameStarted: a block started by GameStarted starts with its scene,
+// as one started by FlowchartEnabled does.
+func TestGameStarted(t *testing.T) {
+	s := &fungustest.Scene{Path: "Assets/Garden.unity"}
+	fc := s.Object("Garden", true)
+	s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart())
+	start := s.Add(fc, "Fungus", "Block", nil)
+	started := s.Add(fc, "Fungus", "GameStarted", fungustest.GameStarted(start))
+	hello := s.Add(fc, "Garden", "AliceSays", fungustest.Say(1, 0, "Hello, Bob.", false))
+	s.Replace(start, fungustest.Block(10, "Start", started, hello))
+	g := read(t, false, gate(), s)
+	if b := g.Scenes[1].Flowcharts[0].Blocks[0]; b.Handler.Kind != fungus.HandlerEnabled {
+		t.Errorf("handler %+v", b.Handler)
+	}
+}

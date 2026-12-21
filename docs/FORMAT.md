@@ -1263,9 +1263,12 @@ rewinds and checkpoints work the same.
   `Garden gate` of the scene with build index 1. `s1` is the scene's
   start: it sets the scene's variables to their saved values, marks its
   blocks unplayed, and plays the blocks that start with their
-  flowchart. Each scene's start is a checkpoint, `Part 1`, and `Start`
-  plays the first scene that has a flowchart, unless the title's New
-  Game says otherwise (below).
+  flowchart or the game (`FlowchartEnabled` and `GameStarted`). A block
+  a Fungus message starts (`MessageReceived`) plays where the message
+  is sent. A block started by any other kind of handler plays only
+  where it is called, and check names the kind. Each scene's start is
+  a checkpoint, `Part 1`, and `Start` plays the first scene that has a
+  flowchart, unless the title's New Game says otherwise (below).
 - **The build:** its data folder, in a game folder or a zip of the
   build, in a game folder or dropped into the stories folder itself.
   The data folder is found by what it holds, `data.unity3d`, or

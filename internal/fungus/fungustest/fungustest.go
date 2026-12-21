@@ -187,6 +187,7 @@ func game() []byte {
 		field("eventHandler", clrtest.Class(handler), sf...), field("commandList", clrtest.Generic(sysList, clrtest.Class(command)), sf...)}
 	fungus("FlowchartEnabled", 0, clrtest.Class(handler))
 	fungus("MessageReceived", 0, clrtest.Class(handler), field("message", clrtest.String, sf...))
+	fungus("GameStarted", 0, clrtest.Class(handler), field("waitForFrame", clrtest.Bool, sf...))
 	fungus("KeyPressed", 0, clrtest.Class(handler))
 	say := fungus("Say", 0, clrtest.Class(command), field("storyText", clrtest.String, sf...), field("extendPrevious", clrtest.Bool, sf...))
 	// A dialog box lines are shown in, and the writer that writes them
@@ -762,6 +763,12 @@ func Handler(block int64) []byte {
 func Message(block int64, message string) []byte {
 	var w unitytest.W
 	return w.Raw(Handler(block)).Str(message).Out()
+}
+
+// GameStarted is a GameStarted's.
+func GameStarted(block int64) []byte {
+	var w unitytest.W
+	return w.Raw(Handler(block)).U8(1).Align().Out()
 }
 
 // IntVar is an IntegerVariable's.

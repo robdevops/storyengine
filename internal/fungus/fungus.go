@@ -41,6 +41,7 @@ const (
 	ClassVariable     = "Fungus.Variable"
 	classEnabled      = "Fungus.FlowchartEnabled"
 	classMessage      = "Fungus.MessageReceived"
+	classGameStarted  = "Fungus.GameStarted"
 	sendMessage       = "SendFungusMessage"
 	broadcastMessage  = "BroadcastFungusMessage"
 	callGroup         = "UnityEngine.Events.PersistentCallGroup"
@@ -49,7 +50,7 @@ const (
 // Handler kinds: what starts a block.
 const (
 	HandlerNone    = ""
-	HandlerEnabled = "enabled" // the flowchart starting
+	HandlerEnabled = "enabled" // the flowchart starting, or the scene: FlowchartEnabled or GameStarted
 	HandlerMessage = "message" // a Fungus message, Handler.Message
 )
 
@@ -582,7 +583,7 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 			}
 			h := Handler{Kind: c.name}
 			switch {
-			case c.is(classEnabled):
+			case c.is(classEnabled), c.is(classGameStarted): // the game starting is its first scene's starting
 				h.Kind = HandlerEnabled
 			case c.is(classMessage):
 				h = Handler{Kind: HandlerMessage, Message: str(v, "message")}

@@ -1430,3 +1430,17 @@ func TestFungusShowsOpeningArtAndLargePanelFade(t *testing.T) {
 		t.Fatalf("expected only the opening view and the revealed panel: %+v, %v", r, err)
 	}
 }
+
+// TestFungusUnrunHandlers: a block started by a handler of a kind that
+// isn't played is noted by the handler's class.
+func TestFungusUnrunHandlers(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Hello, Bob.")}
+	keyed := g.block("Keyed", fungus.Handler{Kind: "Fungus.KeyPressed"})
+	keyed.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "A key.")}
+	s := parseFungus(t, gateGame(g.flowchart(nil, start, keyed)), gardenOptions())
+	if !slices.Contains(s.Notes, "left out: 1 blocks started by Fungus.KeyPressed, which isn't played") {
+		t.Errorf("notes %q", s.Notes)
+	}
+}
