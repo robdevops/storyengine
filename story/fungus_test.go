@@ -1506,6 +1506,41 @@ func TestFungusSelfCall(t *testing.T) {
 	}
 }
 
+// TestFungusSelfCallWaited: a block that calls itself, in a block
+// another waits for, is played once, and its caller goes on after it.
+func TestFungusSelfCallWaited(t *testing.T) {
+	for _, mode := range []int64{callWait, callContinue} {
+		g := &fgame{}
+		n := g.intVar("rounds", 0)
+		start := g.block("Start", enabled)
+		loop := g.block("Loop", none)
+		start.Commands = []*fungus.Cmd{
+			g.say(aliceSays, 0, "Before."),
+			g.call(loop, callWait, 0),
+			g.say(aliceSays, 0, "After."),
+		}
+		loop.Commands = []*fungus.Cmd{
+			g.say(aliceSays, 0, "Round."),
+			g.ifInt("Fungus.If", 0, n, 2, 2), // rounds < 2
+			g.set(1, n, setAdd, 1),
+			g.call(loop, mode, 1),
+			g.cmd("Fungus.End", 0),
+		}
+		s := parseFungus(t, gateGame(g.flowchart([]*fungus.Var{n}, start, loop)), gardenOptions())
+		got := playFungus(t, s, nil)
+		if want := []string{"Before.", "Round.", "After."}; !slices.Equal(got.lines, want) {
+			t.Errorf("mode %d: lines %q, want %q", mode, got.lines, want)
+		}
+		found := false
+		for _, note := range s.Skipped {
+			found = found || strings.Contains(note, "another waits for")
+		}
+		if !found {
+			t.Errorf("mode %d: no note in %q", mode, s.Skipped)
+		}
+	}
+}
+
 // TestFungusCharacters: with no speakers given, stock Says of Fungus
 // characters are each character's: the reader's, plain or tagged by the
 // character's name, as Says of a class of the game's would be.
