@@ -420,7 +420,8 @@ saves move to the package's stories when the engine starts.
 
 **A Unity game.** A computer game made in Unity with Fungus is read
 from its build: put the build, for Linux, Windows or macOS, or the
-zip of it, in a folder of its own, `/story mygame_en`, or
+zip of it, or its Android package if it was made with Mono, in a
+folder of its own, `/story mygame_en`, or
 drop the zip into the stories folder, where its id is its product
 name's (docs/FORMAT.md, Stories in Unity builds with Fungus). Its
 pictures are read from its textures, crunched or not.

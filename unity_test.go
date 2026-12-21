@@ -401,6 +401,24 @@ func gardenAt(data string) map[string][]byte {
 	return files
 }
 
+// TestUnityDirLimit: a build is looked for in at most unityDirLimit
+// folders, those read to see if they are one included.
+func TestUnityDirLimit(t *testing.T) {
+	dir := t.TempDir()
+	writeTree(t, dir, gardenAt("zz/Data"))
+	if got := unityDir(dir); got != filepath.Join(dir, "zz", "Data") {
+		t.Fatalf("found %q", got)
+	}
+	for i := range unityDirLimit {
+		if err := os.Mkdir(filepath.Join(dir, fmt.Sprintf("a%04d", i)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := unityDir(dir); got != "" {
+		t.Errorf("found %q past the limit", got)
+	}
+}
+
 // TestUnityPlatforms: a build's data folder is found by what it holds,
 // wherever its platform puts it: a macOS app's, named after the app, an
 // Android package's, and one named any other way, in a folder or a zip.

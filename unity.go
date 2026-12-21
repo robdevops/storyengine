@@ -51,7 +51,7 @@ const (
 // and five in a folder of its own.
 const unityDataDepth = 5
 
-// unityDirLimit is the most folders unityDir looks in.
+// unityDirLimit is the most folders unityDir reads.
 const unityDirLimit = 1000
 
 // The files of a data folder that make it a build's: its bundle, or its
@@ -70,6 +70,12 @@ func isUnityData(dir string, report ...func(error)) bool {
 		reportStoryError(err, report)
 		return false
 	}
+	return holdsUnityData(entries)
+}
+
+// holdsUnityData reports whether a folder with entries is a Unity
+// build's data folder, as isUnityData.
+func holdsUnityData(entries []os.DirEntry) bool {
 	has := func(name string, isDir bool) bool {
 		return slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.IsDir() == isDir && strings.EqualFold(e.Name(), name) })
 	}
@@ -84,29 +90,35 @@ func notBuild(name string) bool {
 
 // unityDir is the data folder of the Unity build in a folder of dir's,
 // at most unityDataDepth down, the shallowest and then the first by name;
-// "" if there is none.
+// "" if there is none in the first unityDirLimit folders read. Only an
+// error reading dir itself is told of.
 func unityDir(dir string, report ...func(error)) string {
-	level, seen := []string{dir}, 0
-	for range unityDataDepth {
+	level, read := []string{dir}, 0
+	for depth := range unityDataDepth + 1 {
 		var next []string
 		for _, d := range level {
+			if read++; read > unityDirLimit {
+				return ""
+			}
 			entries, err := os.ReadDir(d)
 			if err != nil {
-				if d == dir { // a folder below was told of by isUnityData
+				if d == dir {
 					reportStoryError(err, report)
 				}
+				continue
+			}
+			if depth > 0 && holdsUnityData(entries) {
+				return d
+			}
+			if depth == unityDataDepth {
 				continue
 			}
 			for _, e := range entries {
 				if !e.IsDir() || notBuild(e.Name()) || strings.EqualFold(e.Name(), unityCode) {
 					continue
 				}
-				p := filepath.Join(d, e.Name())
-				if isUnityData(p, report...) {
-					return p
-				}
-				if seen++; seen <= unityDirLimit {
-					next = append(next, p)
+				if read+len(next) < unityDirLimit {
+					next = append(next, filepath.Join(d, e.Name()))
 				}
 			}
 		}
