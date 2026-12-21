@@ -91,3 +91,28 @@ Alice remembers Bob.
 		t.Fatal("not kept:", got)
 	}
 }
+
+// TestPlaythroughSharedPassage: the choices of a passage two others show
+// with <<display>> are counted once, where they are written, so one
+// that is never offered counts one, and one offered from either host
+// counts as offered.
+func TestPlaythroughSharedPassage(t *testing.T) {
+	s := parse(t, `:: Start
+<<choice [[Park|Park]]>><<choice [[Shop|Shop]]>>
+:: Park
+Alice is at the park.
+<<display "Ways">>
+:: Shop
+Alice is at the shop.
+<<display "Ways">>
+:: Ways
+<<if $never is 1>><<choice [[Hidden|End]]>><<endif>><<choice [[Home|End]]>><<choice [[Away|End]]>>
+:: End
+Done.
+`)
+	for _, runs := range []int{1, 100} {
+		if got := s.Playthrough(1, runs, 8); got.NeverOffered != 1 || got.Errors+got.Stuck != 0 {
+			t.Errorf("%d runs: %+v", runs, got)
+		}
+	}
+}

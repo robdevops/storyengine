@@ -478,8 +478,10 @@ individual decisions appear in the report. You can save the table with
   load has zero runs and one error. Stuck runs reached the step limit.
   Either condition gives exit status 1 after reporting.
 - Never offered counts potential buttons in reachable passages that no
-  run showed. A button shown counts even if never picked. Conditional
-  links make this a coverage estimate, not proof of a broken path.
+  run showed. A button shown counts even if never picked. A button in a
+  passage that others show with `<<display>>` counts once, where it is
+  written. Conditional links make this a coverage estimate, not proof of
+  a broken path.
 
 Folder runs save `playthrough-results.json` in that folder. Use `-o FILE`
 to choose another destination or save a single story's results. An
