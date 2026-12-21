@@ -65,7 +65,7 @@ as "extra 1". Endings are those reached out of those listed.
 | ad0ef9a396de | Lifeline: Halfway to Infinity | ja | 1/2 | 0 | 0 | 722 |
 | ad0ef9a396de | Lifeline: Halfway to Infinity | ru | 1/2 | 0 | 0 | 722 |
 | 4c87bbf3e09d | Lifeline: Beside You in Time | en | 2/2 | 0 | 0 | 216 |
-| b050e2a255fd | Emily is Away | - | Not readable yet | - | - | - |
+| b050e2a255fd | Emily is Away | en | Not readable yet | - | - | - |
 | d8658f9cca99 | Lifeline: Silent Night | zh | 4/5 | 0 | 0 | 52 |
 | d8658f9cca99 | Lifeline: Silent Night | de | 8/8 | 0 | 0 | 46 |
 | d8658f9cca99 | Lifeline: Silent Night | en | 8/8 | 0 | 0 | 46 |
@@ -104,12 +104,12 @@ as "extra 1". Endings are those reached out of those listed.
 | e93890df2a43 | Lifeline | ru | 3/3 | 0 | 0 | 48 |
 | e93890df2a43 | Lifeline, extra 1 | ru | 1/1 | 0 | 0 | 0 |
 
-Made with this command, run from the folder that holds `pk`, the folder
-of packages. The `pt-table` folder must exist:
+Made with this command, run on a folder of packages:
 
 ```sh
-storyengine playthrough pk -runs 100 -seed 1 -hash -o pt-table/results.json
+storyengine playthrough FOLDER -runs 100 -seed 1 -hash -o results.json
 ```
 
-To update it, run it again and copy each row's counts from the table
-it prints. Use `-compare` with the old results to see what changed.
+Keep the results file. To update the table, run the command again and
+copy each row's counts from the table it prints. Add `-compare` with
+the old results file to see what changed.

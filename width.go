@@ -33,6 +33,15 @@ const (
 	fullwidthSignsLast   = 0xFFE6
 	cjkPlanesFirst       = 0x20000 // the supplementary and tertiary ideographic planes
 	cjkPlanesLast        = 0x3FFFD
+	kanaSupplementFirst  = 0x1B000 // kana supplement and extensions, small kana
+	smallKanaLast        = 0x1B16F
+)
+
+// Hangul medial vowels and final consonants join the leading consonant
+// before them, so they take no column of their own.
+const (
+	hangulJamoJoinFirst = 0x1160
+	hangulJamoJoinLast  = 0x11FF
 )
 
 // wideRanges are the ranges above, in order.
@@ -50,13 +59,14 @@ var wideRanges = [...][2]rune{
 	{cjkCompatFormsFirst, smallFormsLast},
 	{fullwidthFirst, fullwidthLast},
 	{fullwidthSignsFirst, fullwidthSignsLast},
+	{kanaSupplementFirst, smallKanaLast},
 	{cjkPlanesFirst, cjkPlanesLast},
 }
 
 // runeWidth is how many columns a terminal gives r: 0 for a combining
-// mark or an invisible format character, 2 for a wide one, else 1.
+// mark, a joining Hangul jamo or an invisible format character, 2 for a wide one, else 1.
 func runeWidth(r rune) int {
-	if unicode.In(r, unicode.Mn, unicode.Me, unicode.Cf) {
+	if unicode.In(r, unicode.Mn, unicode.Me, unicode.Cf) || (r >= hangulJamoJoinFirst && r <= hangulJamoJoinLast) {
 		return 0
 	}
 	for _, w := range wideRanges {

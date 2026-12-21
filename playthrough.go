@@ -78,7 +78,7 @@ func playthrough(args []string, out, errOut io.Writer) int {
 	}
 	err := f.Parse(args)
 	msgs := out
-	if *asJSON {
+	if *asJSON || (err != nil && err != flag.ErrHelp) { // Parse may stop before -json
 		msgs = errOut
 	}
 	if err != nil || f.NArg() != 1 || r.Runs < 1 || r.Steps < 1 {

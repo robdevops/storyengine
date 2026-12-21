@@ -212,18 +212,20 @@ func TestPlaythroughTable(t *testing.T) {
 
 func TestDisplayWidth(t *testing.T) {
 	for s, want := range map[string]int{
-		"Alice":        5,
-		"アリス":          6, // katakana
-		"앨리스":          6, // Hangul
-		"爱丽丝":          6, // CJK ideographs
-		"Ａｌｉｃｅ":        10,
-		"Alice：Bob":    10, // a fullwidth colon
-		"e\u0301":      1,  // a combining accent
-		"A\u200dB":     2,  // a zero width joiner
-		"Алиса":        5,
-		"\U00020000":   2,
-		"Ali\u3000ce":  7, // an ideographic space
-		"\uff61\uff71": 2, // halfwidth forms
+		"Alice":              5,
+		"アリス":                6, // katakana
+		"앨리스":                6, // Hangul
+		"爱丽丝":                6, // CJK ideographs
+		"Ａｌｉｃｅ":              10,
+		"Alice：Bob":          10, // a fullwidth colon
+		"e\u0301":            1,  // a combining accent
+		"A\u200dB":           2,  // a zero width joiner
+		"Алиса":              5,
+		"\U00020000":         2,
+		"Ali\u3000ce":        7, // an ideographic space
+		"\uff61\uff71":       2, // halfwidth forms
+		"\u1100\u1161\u11a8": 2, // a Hangul syllable in jamo
+		"\U0001b001":         2, // a kana supplement letter
 	} {
 		if got := displayWidth(s); got != want {
 			t.Errorf("displayWidth(%q) = %d, want %d", s, got, want)
@@ -263,5 +265,10 @@ func TestPlaythroughJSON(t *testing.T) {
 	errOut.Reset()
 	if playthrough([]string{"-json", filepath.Join(dir, "none")}, &out, &errOut) != 1 || out.Len() != 0 || errOut.Len() == 0 {
 		t.Fatal(out.String(), errOut.String())
+	}
+	out.Reset()
+	errOut.Reset()
+	if playthrough([]string{"-bogus", "-json", path}, &out, &errOut) != 2 || out.Len() != 0 || errOut.Len() == 0 {
+		t.Fatal("a bad flag before -json:", out.String(), errOut.String())
 	}
 }
