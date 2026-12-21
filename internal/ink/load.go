@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // The ink versions Load accepts.
@@ -71,6 +72,10 @@ type Program struct {
 	choices     bool
 	linear      bool
 	unsupported map[string]map[string]int // knot name ("" for the root) → kind → count
+
+	// rt is what the runtime works out once per program (runtime.go).
+	rtOnce sync.Once
+	rt     *progInfo
 }
 
 // Load reads a compiled ink JSON file. A UTF-8 byte order mark is
