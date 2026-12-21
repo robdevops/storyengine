@@ -99,6 +99,8 @@ type server struct {
 	mapTurn    chan struct{}
 	mapRenders sync.WaitGroup
 
+	clips clipCache // the sound clips posted, read outside s.mu (audio.go)
+
 	saveMu sync.Mutex // one save at a time, so the last one written is the newest
 }
 

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/robdevops/storyengine/story"
 )
 
 // TestTextInput: a <<textinput>> asks with the text before it, and the
@@ -130,5 +132,129 @@ Bye.
 	q := r.askedAt(aliceDM)
 	if p, _ := r.until(q.Add(time.Hour)); !slices.Equal(p, []string{"_[Bob is waiting]_"}) {
 		t.Fatalf("reminder after the rewind %q", p)
+	}
+}
+
+// busyStory is a story whose delays are 45 seconds and 2 hours, bare,
+// then one with its own busy line; settings goes in its StorySettings,
+// and busy, if any, is its StoryBusy.
+func busyStory(settings, busy string) string {
+	src := ":: StorySpeakers\n: Alice\n\n"
+	if settings != "" {
+		src += ":: StorySettings\n" + settings + "\n\n"
+	}
+	if busy != "" {
+		src += ":: StoryBusy\n" + busy + "\n\n"
+	}
+	return src + `:: Start
+Hello.
+[[delay 45s|Later]]
+
+:: Later
+Back.
+[[delay 2h|Last]]
+
+:: Last
+Again.
+[[delay 45s^Alice is dozing|End]]
+
+:: End
+Bye.
+`
+}
+
+// busyPosts plays src to its end, and is its posts but the ending's.
+func busyPosts(t *testing.T, src string) []string {
+	t.Helper()
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "busy", src)
+	r.restart(nil)
+	r.story("busy", aliceDM, alice, false)
+	var posts []string
+	for range 180 { // as the bot reads its outbox
+		r.clock.advance(time.Minute)
+		posts = append(posts, r.posts()...)
+	}
+	return slices.DeleteFunc(posts, func(p string) bool { return strings.Contains(p, "The End") })
+}
+
+// TestBusyOwnOnly: with "busy: own only", a bare delay posts no busy
+// line, however long, and a delay's own busy line is posted as ever, in
+// brackets and italics, in no speaker's name.
+func TestBusyOwnOnly(t *testing.T) {
+	got := busyPosts(t, busyStory("busy: own only", ""))
+	want := []string{"**Alice:** Hello.", "**Alice:** Back.", "**Alice:** Again.", "_[Alice is dozing]_", "**Alice:** Bye."}
+	if !slices.Equal(got, want) {
+		t.Fatalf("posts %q, want %q", got, want)
+	}
+}
+
+// TestBusyUnchanged: a story without "busy:" posts the default busy
+// line, "[user is away]" in italics, at a 45-second and a 2-hour delay,
+// as before; its StoryBusy, if any, is posted as written, unbracketed
+// text and all; a delay's own line is posted in its place.
+func TestBusyUnchanged(t *testing.T) {
+	if defaultBusy != "[user is away]" {
+		t.Errorf("defaultBusy %q", defaultBusy)
+	}
+	got := busyPosts(t, busyStory("", ""))
+	want := []string{"**Alice:** Hello.", "_[user is away]_", "**Alice:** Back.", "_[user is away]_", "**Alice:** Again.", "_[Alice is dozing]_", "**Alice:** Bye."}
+	if !slices.Equal(got, want) {
+		t.Errorf("default %q, want %q", got, want)
+	}
+	got = busyPosts(t, busyStory("", "Alice is out"))
+	want = []string{"**Alice:** Hello.", "Alice is out", "**Alice:** Back.", "Alice is out", "**Alice:** Again.", "_[Alice is dozing]_", "**Alice:** Bye."}
+	if !slices.Equal(got, want) {
+		t.Errorf("StoryBusy %q, want %q", got, want)
+	}
+	got = busyPosts(t, busyStory("busy: every delay", "[Alice is out]"))
+	want = []string{"**Alice:** Hello.", "_[Alice is out]_", "**Alice:** Back.", "_[Alice is out]_", "**Alice:** Again.", "_[Alice is dozing]_", "**Alice:** Bye."}
+	if !slices.Equal(got, want) {
+		t.Errorf("every delay %q, want %q", got, want)
+	}
+}
+
+// TestPlayerPictureLabel: the reader's own picture with no caption is
+// posted as theirs, "**You**:", with the picture; with a caption, after
+// "**You**: " as ever; the texter's picture with no caption is posted
+// in no name.
+func TestPlayerPictureLabel(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "pics", `:: StorySettings
+player speaker: bob
+
+:: StorySpeakers
+: Alice
+
+:: Start
+Hello.
+<<img a.png>>
+<bob><<img b.png>></bob>
+<bob><<img b.png>>My garden.</bob>
+Bye.
+`)
+	r.restart(nil)
+	r.s.mu.Lock()
+	r.s.stories["pics"].Picture = &story.Picture{Open: func(string) ([]byte, error) { return []byte(pngA), nil }}
+	r.s.mu.Unlock()
+	r.story("pics", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	var posts []outboxOp
+	for _, o := range r.ops() {
+		if o.Op == "post" && !strings.Contains(o.Text, "The End") {
+			posts = append(posts, o)
+		}
+	}
+	type post struct {
+		text   string
+		images int
+	}
+	var got []post
+	for _, o := range posts {
+		got = append(got, post{o.Text, len(o.Images)})
+	}
+	want := []post{{"**Alice:** Hello.", 0}, {"", 1}, {"**You**:", 1}, {"**You**: _My garden._", 1}, {"**Alice:** Bye.", 0}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("posts %+v, want %+v", got, want)
 	}
 }

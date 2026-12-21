@@ -199,10 +199,14 @@ const thoughtMark = "\x15"
 // beatMarks, before any other mark.
 const beatMark = "\x11"
 
-// playLines is r's lines as a play keeps them, each with its pace and
-// picture (lineParts).
+// audioMark brackets the clip a line plays (story.Result's Audio), just
+// after its picture, if any (lineParts, lineAudio).
+const audioMark = "\x16"
+
+// playLines is r's lines as a play keeps them, each with its pace,
+// picture and clip (lineParts, lineAudio).
 func playLines(r story.Result) []string {
-	if r.Pace == nil && r.Pictures == nil && r.PictureOffers == nil && r.PictureRequests == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil && r.Thoughts == nil {
+	if r.Pace == nil && r.Pictures == nil && r.Audio == nil && r.PictureOffers == nil && r.PictureRequests == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil && r.Thoughts == nil {
 		return r.Lines
 	}
 	out := slices.Clone(r.Lines)
@@ -216,6 +220,9 @@ func playLines(r story.Result) []string {
 		}
 		if id, ok := r.Voices[i]; ok {
 			out[i] = voiceMark + id + voiceMark + out[i]
+		}
+		if clip, ok := r.Audio[i]; ok {
+			out[i] = audioMark + clip + audioMark + out[i]
 		}
 		if pic, ok := r.Pictures[i]; ok {
 			out[i] = pictureMark + pic + pictureMark + out[i]
@@ -277,8 +284,23 @@ func lineBeat(line string) (string, time.Duration) {
 const maxBeat = time.Hour
 
 // lineParts is a line as a play keeps it (playLines): its text, its pace
-// and its picture, "" for none.
+// and its picture, "" for none. Its clip, if any, is not in its text:
+// lineAudio reads it.
 func lineParts(line string) (text string, pace float64, picture string) {
+	text, pace, picture, _ = lineSplit(line)
+	return text, pace, picture
+}
+
+// lineAudio is the clip a line as a play keeps it plays (playLines),
+// "" for none.
+func lineAudio(line string) string {
+	_, _, _, clip := lineSplit(line)
+	return clip
+}
+
+// lineSplit is a line as a play keeps it: its text, pace, picture and
+// clip, as lineParts and lineAudio give them.
+func lineSplit(line string) (text string, pace float64, picture, clip string) {
 	pace = 1
 	line = strings.TrimPrefix(strings.TrimPrefix(line, pictureOfferMark), pictureDecisionMark)
 	_, line = splitPictureRequest(line)
@@ -298,7 +320,12 @@ func lineParts(line string) (text string, pace float64, picture string) {
 			picture, line = p, after
 		}
 	}
-	return line, pace, picture
+	if rest, ok := strings.CutPrefix(line, audioMark); ok {
+		if c, after, ok := strings.Cut(rest, audioMark); ok {
+			clip, line = c, after
+		}
+	}
+	return line, pace, picture, clip
 }
 
 // lineVoice is a line's text, as lineParts gives it, without its
@@ -361,8 +388,15 @@ const (
 // after the reader's own line, it waits the pace's First (readWait),
 // typed the same way; after a delay, afterDelay, none. A line's beat
 // makes the wait at least as long, in fast mode at most fastDelay, as a
-// delay is; its typing stays at the end.
+// delay is; its typing stays at the end. After a line that plays a
+// clip, the wait lasts at least the clip (clipPauseLocked).
 func (s *server) linePause(id string, fast bool, prev, line string) (wait, typing time.Duration) {
+	wait, typing = s.lineWait(id, fast, prev, line)
+	return max(wait, s.clipPauseLocked(id, fast, prev)), typing
+}
+
+// lineWait is linePause's wait and typing, the clip of prev aside.
+func (s *server) lineWait(id string, fast bool, prev, line string) (wait, typing time.Duration) {
 	if st := s.stories[id]; st != nil && st.IFPath != "" {
 		return s.scale(systemGap), 0
 	}
@@ -373,7 +407,7 @@ func (s *server) linePause(id string, fast bool, prev, line string) (wait, typin
 		if fast {
 			beat = min(beat, fastDelay)
 		}
-		wait, typing = s.linePause(id, fast, prev, line)
+		wait, typing = s.lineWait(id, fast, prev, line)
 		return max(wait, s.scale(beat)), typing
 	}
 	if _, _, pic := lineParts(line); systemLine(line) || pic == unlockPicture || playerLine(line) {
@@ -418,10 +452,10 @@ const systemGap = 2 * time.Second
 
 // systemLine is whether line, as a play keeps it, is the app's own
 // rather than anyone's message: text wholly in square brackets, as
-// "[Bob is away]", in italics or not, with no picture.
+// "[Bob is away]", in italics or not, with no picture or clip.
 func systemLine(line string) bool {
-	text, _, pic := lineParts(line)
-	if pic != "" {
+	text, _, pic, clip := lineSplit(line)
+	if pic != "" || clip != "" {
 		return false
 	}
 	text, _ = lineVoice(text)
@@ -1889,14 +1923,19 @@ func (s *server) tick(chat string) {
 			}
 			break
 		}
-		text, _, pic := lineParts(line)
+		text, _, pic, clip := lineSplit(line)
 		s.readAheadLocked(p)
+		s.readClipsAheadLocked(p)
 		mapped, wait := s.mapLineLocked(chat, ch, p, text, pic, now)
 		if wait { // its map's picture, still being drawn: no "typing…" meanwhile
 			p.Due, p.Typing = now.Add(mapRetry), now.Add(mapRetry)
 			break
 		}
 		if !mapped && s.pictureWaitLocked(chat, p, pic, now) { // its picture, still being read
+			p.Due, p.Typing = now.Add(pictureRetry), now.Add(pictureRetry)
+			break
+		}
+		if !mapped && s.clipWaitLocked(chat, p, clip, now) { // its clip, still being read
 			p.Due, p.Typing = now.Add(pictureRetry), now.Add(pictureRetry)
 			break
 		}
@@ -1918,32 +1957,45 @@ func (s *server) tick(chat string) {
 					op.Images = []addon.Image{img}
 				}
 			}
+			if clip != "" {
+				if a, ok := s.clipLocked(p.Story, clip); ok {
+					op.Audio = &a
+				}
+			}
 			if mine && strings.TrimSpace(text) != "" {
-				if pic == "" && s.openOutgoingLocked(p, line, text, p.Lines) {
+				if pic == "" && clip == "" && s.openOutgoingLocked(p, line, text, p.Lines) {
 					s.offerLocked(chat, p, "")
 					break
 				}
 				text = outboundLine(text)
 				op.Text = text
+			} else if mine && (op.Images != nil || op.Audio != nil) {
+				// The reader's own picture or clip with no caption: theirs
+				// all the same.
+				op.Text = strings.TrimSpace(outboundLine(""))
+			}
+			if op.Audio != nil && !mine && (len(p.Lines) == 0 && len(p.Choices) > 0 || s.stageNextLocked(p)) {
+				// A clip is posted on its own, never with the menu or the
+				// keyboard: then the menu or the staged reply, as below.
+				s.postLocked(p, op)
+				if text != "" {
+					p.Said = append(p.Said, plain(text))[max(len(p.Said)+1-maxSaid, 0):]
+				}
+				s.offerLocked(chat, p, "")
+				break
 			}
 			if len(p.Lines) == 0 && len(p.Choices) > 0 && !mine {
 				s.offerLocked(chat, p, text, op.Images...)
 				break
 			}
-			if !mine && (op.Text != "" || op.Images != nil) && len(p.Lines) > 0 {
-				upcoming := p.Lines[0]
-				_, beat := lineBeat(upcoming)
-				body, _, attachment := lineParts(upcoming)
-				body, own := linePlayer(body)
-				if own && beat == 0 && attachment == "" && s.openOutgoingLocked(p, upcoming, body, p.Lines[1:]) {
-					if text != "" {
-						p.Said = append(p.Said, plain(text))[max(len(p.Said)+1-maxSaid, 0):]
-					}
-					s.offerLocked(chat, p, op.Text, op.Images...)
-					break
+			if !mine && (op.Text != "" || op.Images != nil) && len(p.Lines) > 0 && s.stageNextLocked(p) {
+				if text != "" {
+					p.Said = append(p.Said, plain(text))[max(len(p.Said)+1-maxSaid, 0):]
 				}
+				s.offerLocked(chat, p, op.Text, op.Images...)
+				break
 			}
-			if op.Text != "" || op.Images != nil {
+			if op.Text != "" || op.Images != nil || op.Audio != nil {
 				s.postLocked(p, op)
 			}
 			if text != "" {
@@ -1957,11 +2009,12 @@ func (s *server) tick(chat string) {
 			next, typing = 0, 0
 		case len(p.Lines) > 0:
 			next, typing = s.linePause(p.Story, fast, line, p.Lines[0])
-		case len(p.Choices) > 0 || p.Input != nil:
-		case p.Delay > 0 && !fast: // the wait starts once the line is read, as the apps time it
-			next = s.readWait(s.timingOf(p.Story), line)
-		case p.Delay == 0 && p.Next != "": // the next passage's first line waits for this one to be read (dueFirst)
+		case p.Delay > 0 && !fast && len(p.Choices) == 0 && p.Input == nil: // the wait starts once the line is read, as the apps time it
+			next = max(s.readWait(s.timingOf(p.Story), line), s.clipPauseLocked(p.Story, fast, line))
+		case p.Delay == 0 && p.Next != "" && len(p.Choices) == 0 && p.Input == nil: // the next passage's first line waits for this one to be read (dueFirst)
 			next, typing = 0, 0
+		default: // choices, a delay in fast mode, or the end: after the line's clip, if any
+			next = max(next, s.clipPauseLocked(p.Story, fast, line))
 		}
 		p.Due, p.Typing = now.Add(next), now.Add(next-typing)
 	case len(p.Choices) > 0 || p.Input != nil:
@@ -1980,7 +2033,7 @@ func (s *server) tick(chat string) {
 		if !fast && s.stories[p.Story].Voices == nil {
 			p.Typing = p.Due.Add(-min(wait, s.scale(delayTyping)))
 		}
-		if (p.Delay >= minBusy || s.stories[p.Story].BusyAlways) && !p.OwnBusy { // the story's own delay, before STORY_SPEED
+		if st := s.stories[p.Story]; (p.Delay >= minBusy || st.BusyAlways) && !p.OwnBusy && !st.BusyOwn { // the story's own delay, before STORY_SPEED
 			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: styled(s.storyBusyLocked(p))})
 		} else if p.Keyboard && len(p.Keys) > 0 && p.Keys[0] != blankReplyKey {
 			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: statusLine("Reply keyboard updated.")})
@@ -2024,9 +2077,9 @@ func (s *server) openOutgoingLocked(p *play, line, text string, following []stri
 	lines := []string{key}
 	for _, next := range following {
 		_, beat := lineBeat(next)
-		body, _, attachment := lineParts(next)
+		body, _, attachment, clip := lineSplit(next)
 		body, own := linePlayer(body)
-		if !own || attachment != "" || beat > 0 || strings.TrimSpace(body) == "" {
+		if !own || attachment != "" || clip != "" || beat > 0 || strings.TrimSpace(body) == "" {
 			break
 		}
 		lines = append(lines, strings.TrimSpace(body))
@@ -2038,6 +2091,20 @@ func (s *server) openOutgoingLocked(p *play, line, text string, following []stri
 	p.Lines, p.Outgoing, p.Last = following, key, line
 	p.Step++
 	return true
+}
+
+// stageNextLocked puts p's next line on the reply keyboard, beside the
+// line just posted (openOutgoingLocked), when the player says it and it
+// has no beat, picture or clip. s.mu is held.
+func (s *server) stageNextLocked(p *play) bool {
+	if len(p.Lines) == 0 {
+		return false
+	}
+	upcoming := p.Lines[0]
+	_, beat := lineBeat(upcoming)
+	body, _, attachment, clip := lineSplit(upcoming)
+	body, own := linePlayer(body)
+	return own && beat == 0 && attachment == "" && clip == "" && s.openOutgoingLocked(p, upcoming, body, p.Lines[1:])
 }
 
 // sendOutgoingLocked sends p's staged player line and goes on: sent is
@@ -2262,7 +2329,7 @@ func imageType(file string) string {
 // reader's pick or at the start; afterDelay after a delay), as linePause times it,
 // and p.Typing for the part of it that shows "typing…".
 func (s *server) dueFirst(p *play, fast bool, now time.Time, prev string) {
-	wait, typing := s.scale(time.Second), time.Duration(0)
+	wait, typing := max(s.scale(time.Second), s.clipPauseLocked(p.Story, fast, prev)), time.Duration(0)
 	if len(p.Lines) > 0 {
 		wait, typing = s.linePause(p.Story, fast, prev, p.Lines[0])
 	}
