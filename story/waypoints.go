@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 )
 
@@ -152,7 +151,6 @@ type conv struct {
 	waypoints map[string]string     // passage name → waypoint
 	cats      map[string]wpCategory // by identifier
 	speakers  []string              // the dialog IDs, in order of first use; the variable holds index+1, or 0 for none
-	display   map[string]string     // speaker ID → display name, from StorySpeakers
 	spkVar    string                // the variable holding the speaker, for lines it isn't known at
 	jumpVar   string                // the variable holding a jump the rest of a path may cancel
 	jumps     []string              // the passages the waypoint being converted may jump to at its path's end
@@ -236,32 +234,23 @@ func (c *conv) title(t string) string {
 
 // ParseWaypoints reads a story in the waypoints/categories JSON format.
 // name is its title unless it has a StoryTitle waypoint, one text entry
-// of a string, or an add-on has a StoryTitle passage; adds are add-on
-// files, as Parse takes, whose StorySpeakers passage names the speakers.
-func ParseWaypoints(waypoints, categories io.Reader, name string, adds ...io.Reader) (*Story, error) {
-	return ParseWaypointsStrings(waypoints, categories, nil, name, adds...)
+// of a string.
+func ParseWaypoints(waypoints, categories io.Reader, name string) (*Story, error) {
+	return ParseWaypointsStrings(waypoints, categories, nil, name)
 }
 
 // ParseWaypointsStrings is ParseWaypoints with the story's strings file,
 // strs, if it isn't nil: StoryBusy, StoryWaiting and StoryCheckpoints are
-// made from it, unless an add-on has them. A strings file that can't be
-// read is skipped, and the story read without it.
-func ParseWaypointsStrings(waypoints, categories, strs io.Reader, name string, adds ...io.Reader) (*Story, error) {
-	return ParseWaypointsWith(waypoints, categories, WaypointsOptions{Strings: strs}, name, adds...)
+// made from it. A strings file that can't be read is skipped, and the
+// story read without it.
+func ParseWaypointsStrings(waypoints, categories, strs io.Reader, name string) (*Story, error) {
+	return ParseWaypointsWith(waypoints, categories, WaypointsOptions{Strings: strs}, name)
 }
 
 // ParseWaypointsWith is ParseWaypoints with what else the story's app
 // has: opt.
-func ParseWaypointsWith(waypoints, categories io.Reader, opt WaypointsOptions, name string, adds ...io.Reader) (*Story, error) {
+func ParseWaypointsWith(waypoints, categories io.Reader, opt WaypointsOptions, name string) (*Story, error) {
 	strs := opt.Strings
-	var addBytes [][]byte
-	for _, a := range adds {
-		b, err := io.ReadAll(io.LimitReader(a, maxJSON))
-		if err != nil {
-			return nil, fmt.Errorf("add-on: %v", err)
-		}
-		addBytes = append(addBytes, b)
-	}
 	order, wps, err := readWaypoints(waypoints)
 	if err != nil {
 		return nil, fmt.Errorf("waypoints: %v", err)
@@ -285,7 +274,7 @@ func ParseWaypointsWith(waypoints, categories io.Reader, opt WaypointsOptions, n
 			name = TitleCase(name)
 		}
 	}
-	c := &conv{names: map[string]string{}, cats: map[string]wpCategory{}, display: map[string]string{},
+	c := &conv{names: map[string]string{}, cats: map[string]wpCategory{},
 		skipped: map[string]int{}, notes: map[string]int{}, personal: map[string]bool{}, wps: wps}
 	c.options(opt)
 	var strErr error
@@ -341,15 +330,6 @@ func ParseWaypointsWith(waypoints, categories io.Reader, opt WaypointsOptions, n
 	for v := range vars {
 		c.setOnly[v] = !given[v] && !c.engineSets[v]
 	}
-	for _, b := range addBytes {
-		if sp := AddOnPassage(b, "StorySpeakers"); sp != nil {
-			for line := range strings.SplitSeq(sp.Body, "\n") {
-				if id, nm, ok := strings.Cut(line, ":"); ok && strings.TrimSpace(id) != "" && strings.TrimSpace(nm) != "" {
-					c.display[strings.TrimSpace(id)] = strings.TrimSpace(nm)
-				}
-			}
-		}
-	}
 	c.spkVar = "__speaker"
 	for vars[c.spkVar] {
 		c.spkVar += "_"
@@ -398,14 +378,10 @@ func ParseWaypointsWith(waypoints, categories io.Reader, opt WaypointsOptions, n
 	}
 	var strNotes []string
 	if strs != nil && strErr == nil {
-		strNotes = c.writeStrings(addBytes)
+		strNotes = c.writeStrings()
 	}
-	strNotes = append(strNotes, c.writeStatus(addBytes)...)
-	readers := make([]io.Reader, len(addBytes))
-	for i, b := range addBytes {
-		readers[i] = bytes.NewReader(b)
-	}
-	s, err := Parse(strings.NewReader(src.String()), name, readers...)
+	strNotes = append(strNotes, c.writeStatus()...)
+	s, err := Parse(strings.NewReader(src.String()), name)
 	if err != nil {
 		return nil, err
 	}
@@ -494,16 +470,6 @@ func readWaypoints(r io.Reader) ([]string, map[string][]wpEntry, error) {
 		out[name] = es
 	}
 	return order, out, nil
-}
-
-// AddOnPassage is passage name in add-on b, if it has one.
-func AddOnPassage(b []byte, name string) *Passage {
-	s := &Story{Passages: map[string]*Passage{}}
-	var title *Passage
-	if s.read(bytes.NewReader(b), AddFile, &title) != nil {
-		return nil
-	}
-	return s.Passages[name]
 }
 
 // safeWord is a waypoint name kept as its passage's name.
@@ -1541,18 +1507,13 @@ func (c *conv) styled(id string, l []seg) string {
 	return c.named(id) + encode(l, "_")
 }
 
-// named is what styled puts before a line of speaker id: their name, in
-// bold. It is worked out once for each.
+// named is what styled puts before a line of speaker id: their id,
+// capitalised, in bold. It is worked out once for each.
 func (c *conv) named(id string) string {
 	if s, ok := c.nameTags[id]; ok {
 		return s
 	}
-	name := c.display[id]
-	if name == "" {
-		r, n := utf8.DecodeRuneInString(id)
-		name = string(unicode.ToUpper(r)) + id[n:]
-	}
-	s := "**" + encode([]seg{{text: name}}, "") + ":** "
+	s := "**" + encode([]seg{{text: capitalised(id)}}, "") + ":** "
 	if c.nameTags == nil {
 		c.nameTags = map[string]string{}
 	}

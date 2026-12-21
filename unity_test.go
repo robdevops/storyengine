@@ -508,7 +508,7 @@ func TestUnityBounded(t *testing.T) {
 	for _, deflate := range []bool{false, true} {
 		p := filepath.Join(dir, "game.zip")
 		writeTree(t, dir, map[string][]byte{"game.zip": zipTree(t, "Garden", files, deflate)})
-		vs, _ := scanPackage(p, "garden", func(string, string) string { return "" })
+		vs, _ := scanPackage(p, "garden")
 		if len(vs) != 1 {
 			t.Fatalf("variants %+v", vs)
 		}
@@ -564,7 +564,7 @@ func TestUnityZipSizes(t *testing.T) {
 	if unityProduct("Garden") != "" || unityID("") != "" || unityID("Alice_Data") != "alice" {
 		t.Errorf("product %q, ids %q %q", unityProduct("Garden"), unityID(""), unityID("Alice_Data"))
 	}
-	if v := unityVariant("/stories/garden/_Data", "garden", func(string, string) string { return "" }); v.title != "garden" {
+	if v := unityVariant("/stories/garden/_Data", "garden"); v.title != "garden" {
 		t.Errorf("title %q", v.title)
 	}
 }

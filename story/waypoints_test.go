@@ -3,7 +3,6 @@ package story
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"maps"
 	"slices"
 	"strconv"
@@ -79,13 +78,9 @@ func cats(cs map[string][]string) string {
 	return string(b)
 }
 
-func parseWP(t *testing.T, w wps, c string, adds ...string) *Story {
+func parseWP(t *testing.T, w wps, c string) *Story {
 	t.Helper()
-	var as []io.Reader
-	for _, a := range adds {
-		as = append(as, strings.NewReader(a))
-	}
-	s, err := ParseWaypoints(strings.NewReader(w.json()), strings.NewReader(c), "Alice and Bob", as...)
+	s, err := ParseWaypoints(strings.NewReader(w.json()), strings.NewReader(c), "Alice and Bob")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,8 +261,7 @@ func TestWaypointsConditions(t *testing.T) {
 }
 
 // A dialog names the speaker of the next text entry only: "system" in
-// italics, others after their name, from StorySpeakers if it names them;
-// other lines are plain. A speaker carried in from more than one
+// italics, others after their id, capitalised; other lines are plain. A speaker carried in from more than one
 // waypoint is picked as the line plays.
 func TestWaypointsSpeakers(t *testing.T) {
 	w := wps{
@@ -283,9 +277,7 @@ func TestWaypointsSpeakers(t *testing.T) {
 	same(t, "alice", walk(t, s, Vars{}, 1), slices.Concat([]string{"**Bob:** Bob here.", "Plain.", "? Alice / Bob / No one", "**Alice:** Who speaks?"}, tail))
 	same(t, "bob", walk(t, s, Vars{}, 2), slices.Concat([]string{"**Bob:** Bob here.", "Plain.", "? Alice / Bob / No one", "**Bob:** Who speaks?"}, tail))
 	same(t, "no one", walk(t, s, Vars{}, 3), slices.Concat([]string{"**Bob:** Bob here.", "Plain.", "? Alice / Bob / No one", "Who speaks?"}, tail))
-	named := parseWP(t, w, c, ":: StorySpeakers\nbob: Robert\n")
-	same(t, "named", walk(t, named, Vars{}, 2), slices.Concat([]string{"**Robert:** Bob here.", "Plain.", "? Alice / Bob / No one", "**Robert:** Who speaks?"}, tail))
-	if p := Check(named); len(p) > 0 {
+	if p := Check(s); len(p) > 0 {
 		t.Errorf("check: %q", p)
 	}
 }
@@ -528,13 +520,9 @@ func TestEither(t *testing.T) {
 }
 
 // parseWPS is parseWP with strings file strs.
-func parseWPS(t *testing.T, w wps, c, strs string, adds ...string) *Story {
+func parseWPS(t *testing.T, w wps, c, strs string) *Story {
 	t.Helper()
-	var as []io.Reader
-	for _, a := range adds {
-		as = append(as, strings.NewReader(a))
-	}
-	s, err := ParseWaypointsStrings(strings.NewReader(w.json()), strings.NewReader(c), strings.NewReader(strs), "Alice and Bob", as...)
+	s, err := ParseWaypointsStrings(strings.NewReader(w.json()), strings.NewReader(c), strings.NewReader(strs), "Alice and Bob")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -655,18 +643,9 @@ func TestWaypointsStringsEscapes(t *testing.T) {
 	}
 }
 
-// An add-on's passage replaces one made from the strings file; a strings
-// file that can't be read is skipped, and the story played without it.
-func TestWaypointsStringsAddOnAndBad(t *testing.T) {
-	strs := `{"story_alice_is_busy": "[Alice is busy]", "story_alice_is_waiting_for_you": "[Alice is waiting]"}`
-	s := parseWPS(t, stringsStory(""), "[]", strs, ":: StoryBusy\n[Alice is out]\n")
-	if r := render(t, s, "StoryBusy", Vars{}); !slices.Equal(r.Lines, []string{"[Alice is out]"}) {
-		t.Errorf("busy %q", r.Lines)
-	}
-	if r := render(t, s, "StoryWaiting", Vars{}); !slices.Equal(r.Lines, []string{"[Alice is waiting]"}) {
-		t.Errorf("waiting %q", r.Lines)
-	}
-	same(t, "notes", s.Notes, []string{"strings: made StoryBusy, replaced by the add-on's", "strings: made StoryWaiting"})
+// A strings file that can't be read is skipped, and the story played
+// without it.
+func TestWaypointsStringsBad(t *testing.T) {
 	for bad, why := range map[string]string{
 		`{"story_alice_is_busy": "[Alice`: "it isn't valid JSON",
 		`["story_alice_is_busy"]`:         "it isn't a JSON object",
@@ -694,18 +673,6 @@ func TestWaypointsStringsStartAndTwice(t *testing.T) {
 	same(t, "notes", s.Notes, []string{"strings: made StoryCheckpoints, 2 checkpoints",
 		"strings: used 1 array assignments as the checkpoints' waypoints",
 		"strings: label 3 left out, as its waypoint is already a checkpoint"})
-	same(t, "skipped", s.Skipped, []string{"skipped: 1 array assignments, as arrays aren't supported"})
-}
-
-// An add-on's StoryCheckpoints replaces those made, and the array they
-// came from is then skipped, as it would be without the strings file.
-func TestWaypointsStringsAddOnCheckpoints(t *testing.T) {
-	strs := `{"dialog_rewind_option_1": "The garden", "dialog_rewind_option_2": "The shed"}`
-	s := parseWPS(t, stringsStory(""), "[]", strs, ":: StoryCheckpoints\n[[Bob's garden|Garden]]\n")
-	if got := fmt.Sprint(s.Checkpoints); got != fmt.Sprint([]Link{{Text: "Start of Story", Target: "Start"}, {Text: "Bob's garden", Target: "Garden"}}) {
-		t.Errorf("checkpoints %s", got)
-	}
-	same(t, "notes", s.Notes, []string{"strings: made StoryCheckpoints, 2 checkpoints, replaced by the add-on's"})
 	same(t, "skipped", s.Skipped, []string{"skipped: 1 array assignments, as arrays aren't supported"})
 }
 

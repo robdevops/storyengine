@@ -1,7 +1,6 @@
 package story
 
 import (
-	"bytes"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -111,18 +110,8 @@ type ngeConv struct {
 	notes    map[string]int
 }
 
-// ParseNGE reads a story in the node-graph XML format. name is its title
-// unless an add-on has a StoryTitle passage; adds are add-on files, as
-// Parse takes.
-func ParseNGE(r io.Reader, opt NGEOptions, name string, adds ...io.Reader) (*Story, error) {
-	var addBytes [][]byte
-	for _, a := range adds {
-		b, err := io.ReadAll(io.LimitReader(a, maxJSON))
-		if err != nil {
-			return nil, fmt.Errorf("add-on: %v", err)
-		}
-		addBytes = append(addBytes, b)
-	}
+// ParseNGE reads a story in the node-graph XML format. name is its title.
+func ParseNGE(r io.Reader, opt NGEOptions, name string) (*Story, error) {
 	c := &ngeConv{nodes: map[int]*ngeNode{}, defaults: map[string]map[int]int{}, need: map[int]bool{},
 		vars: map[string]string{}, skipped: map[string]int{}, notes: map[string]int{}}
 	if err := c.read(r); err != nil {
@@ -147,12 +136,8 @@ func ParseNGE(r io.Reader, opt NGEOptions, name string, adds ...io.Reader) (*Sto
 		}
 		sheets[i] = m
 	}
-	strNotes := c.writeSpecial(&src, sheets, addBytes)
-	readers := make([]io.Reader, len(addBytes))
-	for i, b := range addBytes {
-		readers[i] = bytes.NewReader(b)
-	}
-	s, err := Parse(strings.NewReader(src.String()), name, readers...)
+	strNotes := c.writeSpecial(&src, sheets)
+	s, err := Parse(strings.NewReader(src.String()), name)
 	if err != nil {
 		return nil, err
 	}
@@ -782,16 +767,11 @@ func (c *ngeConv) writeAfterEnd(b *strings.Builder, to int) int {
 var keyID = regexp.MustCompile(`^(.*_)([0-9]+)$`)
 
 // writeSpecial writes the special passages the graph's default nodes and
-// the strings tables give, and is the notes on them; adds are the
-// add-ons, whose passages replace them.
-func (c *ngeConv) writeSpecial(b *strings.Builder, sheets []map[string]string, adds [][]byte) []string {
+// the strings tables give, and is the notes on them.
+func (c *ngeConv) writeSpecial(b *strings.Builder, sheets []map[string]string) []string {
 	var notes []string
 	made := func(name, what string) {
-		n := "made " + name + what
-		if slices.ContainsFunc(adds, func(a []byte) bool { return AddOnPassage(a, name) != nil }) {
-			n += ", replaced by the add-on's"
-		}
-		notes = append(notes, n)
+		notes = append(notes, "made "+name+what)
 	}
 	waitKind, askKind, endKind := slices.Index(ngeKindOrder, ngeWait), slices.Index(ngeKindOrder, ngeQuestion), slices.Index(ngeKindOrder, ngeEnd)
 	if to, ok := c.defaults[ngeDefaultText][waitKind]; ok {

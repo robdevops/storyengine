@@ -245,9 +245,9 @@ It caught! The lights are coming back on.
   - `formerly: mygame_en` names ids the story had before, a comma or
     space between two: when the engine starts, saves kept under one of
     them that no story has now move to this story, as when a game's
-    folder is replaced by its package in the stories folder itself
-    (Game packages, below). Put it in each language's add-on, with that
-    language's old id; its extra stories' saves move with it.
+    story file is moved or renamed. Its extra stories' saves move with
+    it. It works only in a story's own file: a package's stories have
+    no `StorySettings` of their own to put it in.
 
   Other settings in it are ignored.
 - **A name defined twice:** the later passage replaces the earlier, as
@@ -313,8 +313,7 @@ caption posted alone.
 `<<slow>>` and `<<endslow>>`, each alone on its line, make the lines
 between them take three times as long to read, so the line after each
 waits three times as long; `<<fast>>` and `<<endfast>>` a third as
-long. Played as an add-on
-reads them, they change only the pace.
+long. They change only the pace.
 
 ## Links: what happens next
 
@@ -454,7 +453,7 @@ the code after the last `_` or `.`, each with the same `StoryTitle`. The
 codes are `en`, `de`, `fr`, `es`, `it`, `pt`, `nl`, `pl`, `sv`, `tr`,
 `ru`, `uk`, `ja`, `ko` and `zh` (or `cn`). The list shows them as one
 story with a flag for its language, and `/story mystory_de` still starts
-one. Each has its own add-on file, such as `mystory_de.add.twee`.
+one.
 
 An author's files can also go in a folder named after the story, with
 their own names, so two stories whose files have the same names don't
@@ -463,7 +462,6 @@ clash:
 ```
 stories/mystory/
   Story_en.txt
-  Story_en.add.twee
   Story_de.txt
 ```
 
@@ -474,7 +472,7 @@ stories/mystory/
   file: if 90% or more of its passages, of that language's alone, are
   each a passage of the same name and text there (line endings,
   trailing spaces and a byte order mark aside, in any order), it is
-  not listed, nor is its add-on, `storyengine check` says so ("an
+  not listed, `storyengine check` says so ("an
   older copy of the _en story (19 of 20 passages the same); not
   listed"), and its saves, and its extra stories', move to that
   language's. Two files with one id, like `a_en.txt` and
@@ -483,20 +481,16 @@ stories/mystory/
 - **Title:** the `StoryTitle` most of the files have, or, on a tie, the
   English one's, so they are listed as one story even if a translation
   has its own; with none, the folder's name.
-- **Add-ons:** beside each file, named after it: `Story_en.add.twee`.
-  Failing that, the one add-on in the folder whose name ends in the
-  file's language code is its add-on, whatever the rest of its name:
-  `notes_en.add.twee`. Two that end in the same code give neither.
 - A `.txt` file with no `::` passage line, like notes or a licence, is
   ignored.
 - A folder with a game in it, a package or a Unity build, is that
   game's folder (below), and its Twee files are ignored.
-- `storyengine check stories/mystory` checks each file with its add-on,
-  and says what it left out.
+- `storyengine check stories/mystory` checks each file, and says what
+  it left out.
 
 ### Game packages
 
-A game folder holds the game's Android package, with its add-ons: a zip
+A game folder holds the game's Android package: a zip
 of split APKs (`base.apk` and `config.*.apk`), an `.xapk`, `.apks` or
 `.apkm`, one `.apk`, the unzipped `base.apk`, or a slim copy of any of
 them (Slim packages, below). Its story files are read from the top of
@@ -509,18 +503,14 @@ them (Slim packages, below). Its story files are read from the top of
   if its `assets/` has `StoryData_en.txt`, or `waypoints_en.json`. Its
   title and an older copy in no language are as for a folder of Twee
   files (above).
-- **Add-ons:** in the folder, named after the story file in `assets/`,
-  `StoryData_en.add.twee`, or after the id, `mygame_en.add.twee`; the
-  first wins if both are there. (This goes for a folder of Twee files
-  too.) A Twee story gets passages derived from the package (below),
-  which an add-on's replace.
+- A Twee story gets passages derived from the package (below).
 - Only story files are read: Twee files with a `::` line, and the
   waypoints, categories and strings files, JSON or Android XML, and a
   waypoints app's `engine.js` and `styles.json`; an `.nge` story's
   `.nge`, `Localization.xml` and `game.cfg` files, in folders of
   `assets/` (below); and the APK's code, manifest, resource table and
   layouts (below). Others are left out, without a note.
-- A game folder holds the game and its add-ons only: a Twee file beside
+- A game folder holds the game only: a Twee file beside
   the package is left out, with a note; put a story of your own in a
   folder of its own. Of two packages, the first with story files is
   read: `base.apk`, then the others by name. Hidden files, like
@@ -530,7 +520,10 @@ them (Slim packages, below). Its story files are read from the top of
   files, or the app unpacked into a folder, with `assets/` and its
   manifest, code or `res/` beside it. The log and `storyengine check`
   say so, and point to `storyengine slim PACKAGE -o FOLDER/`: put the
-  package, or a slim copy of it, in their place. Saves move with them:
+  package, or a slim copy of it, in their place. A game's own
+  `StoryData_XX.txt` files loose in the stories folder are read as plain
+  Twee stories, with nothing derived from the package: put the package
+  in their place, and remove them. Saves move with them:
   a game's `StoryData_en.txt` played from the stories folder itself, as
   `storydata_en`, moves to the package's `mygame_en` when the file is
   gone.
@@ -576,17 +569,8 @@ stays the same when the file is renamed:
 - A zipped Unity build takes its product name, which its data folder is
   named after: `Alice at the Gate_Data` is `alice-at-the-gate`, its
   story `alice-at-the-gate_en`.
-- **Add-ons:** beside it, named after its id, `alice_en.add.twee`, or
-  after the package file, `Alice Game_en.add.twee` for `Alice Game.zip`,
-  unless that name is a story file's or another package's by its id;
-  the first wins if both are there. `StoryData_en.add.twee` is not one:
-  in the stories folder that name is a story file's add-on. To keep a
-  game's add-ons in a folder, put its package in that folder too: it is
-  a game folder, named as you like.
 - **Saves:** a game folder's stories moved here get new ids, so their
-  saves stay under the old ones, unless each language's add-on names
-  its old id: `formerly: mygame_en` in its `StorySettings`. Its extra
-  stories' saves move with it.
+  saves stay under the old ones.
 - `storyengine check stories/game.zip` reads it this way when its folder
   is `STORY_DIR`, or, with `STORY_DIR` not set, is named `stories`;
   else as its folder's game package. Checking it reads every package in
@@ -594,8 +578,8 @@ stays the same when the file is renamed:
 
 #### Passages derived from a package
 
-A Twee story read from a package gets the special passages an add-on
-would give it, as far as the package's own files say: its Android
+A Twee story read from a package gets special passages made from it,
+as far as the package's own files say: its Android
 strings file, `assets/strings_XX.xml` of its language (English for a
 file in none), its code, the APK's `classes*.dex` files, and the story
 itself. Each is found by the shape of what holds it, never by a
@@ -609,8 +593,7 @@ makes nothing:
   `the`, `and`, `or`, `of`, `in`, `to`, `on`, `at`, `for`, `by`, `with`,
   `but` and `nor` are lower case inside the title, but not first, last
   or after a colon; a word in mixed case or another script is left as
-  it is. Made only if that changes it. An add-on's `StoryTitle` is
-  taken as written.
+  it is. Made only if that changes it.
 - **`StoryBusy`, `StoryBusyLong`, `StoryWaiting`:** the text of the one
   id `story_NAME_is_busy`, `story_NAME_is_busy_long` or
   `story_NAME_is_waiting_for_you`; or, with one for each speaker, NAME
@@ -679,20 +662,13 @@ makes nothing:
   expression of two links joined by `|`, and the `default speaker:`
   above.
 
-They are a layer between the story and its add-on: an add-on's passage
-replaces one derived, and an add-on's `StorySettings` line one of the
-same setting, so an add-on of `released: 2019` alone keeps the rest; an
-add-on's `StorySpeakers` replaces the `default speaker:` derived too.
-`released:` and `category:` are never derived: a package holds no date
-or heading. `storyengine
-check` lists what was derived, and `-v` how, and whether the add-on's
-passage, played in its place, is the same: one that is can go. An
-add-on's `StoryEndings` that also lists, unnamed, a passage with no
-links is the same, as that passage ends the story listed or not. A story
-in a folder of its own files gets none.
+They are read over the story: a passage derived replaces the story's
+own of the same name. `released:` and `category:` are never derived: a
+package holds no date or heading. `storyengine check` lists what was
+derived, and `-v` how. A story in a folder of its own files gets none.
 
 A story's map, where its app has one, comes from the package's code
-too (see DETAILS.md, Maps); an add-on can't set or change it.
+too (see DETAILS.md, Maps).
 
 A waypoints story's `StoryTitle` waypoint, one text entry of a string
 that nothing leads to, is its title, in a package or a folder, without
@@ -948,18 +924,6 @@ A Unity build for Android (`assets/bin/Data/`), which storyengine
 doesn't play, and one made with IL2CPP, with no `.dll` in `Managed/`,
 are not supported: slim says so, and writes nothing.
 
-## Add-on files
-
-To add to a story without changing its file, put a file beside it with
-the same name ending `.add.twee`: `mystory.add.twee` for `mystory.twee`,
-`mystory.tw` or `mystory.txt`. Its passages are added to the story when
-it loads, and replace any of the same name, such as `StoryEndings`,
-`StoryBusy`, `StoryCheckpoints`, `StorySpeakers`, `StoryEndMarker`,
-`StoryExtras` or `StorySettings` for a story that has none, or a fixed
-passage. A
-`StoryTitle` in it is the title. It is not a story of its own, and
-`storyengine check` checks it with its story.
-
 ## Stories in the waypoints/categories JSON format
 
 A game package (Game packages, above) can hold its story as JSON files
@@ -975,7 +939,6 @@ slim copy of it, as it is: copied out into a folder, they are not read.
 stories/garden/
   garden.apk            (assets/waypoints_en.json, categories_en.json,
                          strings_en.json, waypoints_de.json, …)
-  garden_en.add.twee
 ```
 
 | File | What it holds |
@@ -985,20 +948,13 @@ stories/garden/
 | `strings_XX.json` | optional: an app's strings, from which the story's busy and waiting lines and its checkpoints are made (below) |
 | `engine.js` | optional: the app's engine, which says which typed answers are personal data (below) (the web player also runs its pace, web/README.md) |
 | `styles.json` | optional: the app's styles, whose keys are its speakers (below) |
-| `NAME_XX.add.twee` | optional: the language's add-on, beside the package |
 
 - **Ids and title:** each language is a story, its id the game folder's
   name (for a package in the stories folder itself, its app's, below),
   `_` and the language, in lower case: `garden_en`, `garden_de`. They
-  are listed as one story, titled with the folder's name, unless an
-  add-on's `StoryTitle`, or the story's own, names it: then by the title
+  are listed as one story, titled with the folder's name, unless the
+  story's own `StoryTitle` names it: then by the title
   most of them have, on a tie the English one's.
-- **Add-ons:** `NAME_XX.add.twee`, beside the package, as for a Twee story
-  (any name, as long as it is the only one ending in that language):
-  `StoryTitle`, `StoryEndings`, `StoryCheckpoints`, `StoryBusy`,
-  `StoryWaiting`, `StorySpeakers` (below), and `StorySettings`, for
-  `released:`. Its links name waypoints. Its passages replace those made
-  from the strings file.
 
 `waypoints_XX.json` maps each waypoint's name to its entries, played in
 order. The story starts at `Start`.
@@ -1049,7 +1005,7 @@ The entries:
 | `if_block`, `else_if_block`, `else_block`, `endif_block` | conditions, which nest |
 | `void` | `gameData.story.v = true`, `false`, `null` (not set), a string or a number; `v++`, `v--`, `+=` and the like |
 | `game_over` | an ending, there |
-| `text_input` | asks for a typed answer, kept in its `target`, `gameData.story.v`, then goes on to its `waypoint`: what its `js_unset` shows asks, its last line with the question, the lines before it posted first, and what its `js_set` shows is the reply (`<<textinput>>` above). One that stores personal data is never asked: the story goes on as if declined, and a line that would show the answer is left out. Personal data is a variable `engine.js` reads, as the engine reads what it sends on; with no `engine.js`, every answer is taken as personal. This is a rule of thumb, not the app's own: a name its engine only shows would be declined too, and an address sent without the engine reading it would be asked; an add-on's `never ask` setting can decline more |
+| `text_input` | asks for a typed answer, kept in its `target`, `gameData.story.v`, then goes on to its `waypoint`: what its `js_unset` shows asks, its last line with the question, the lines before it posted first, and what its `js_set` shows is the reply (`<<textinput>>` above). One that stores personal data is never asked: the story goes on as if declined, and a line that would show the answer is left out. Personal data is a variable `engine.js` reads, as the engine reads what it sends on; with no `engine.js`, every answer is taken as personal. This is a rule of thumb, not the app's own: a name its engine only shows would be declined too, and an address sent without the engine reading it would be asked |
 | `countdown` | a countdown of `js` milliseconds (`<<countdown>>` above) |
 | `urllink` | a web link, `js` its label, `\|`, then its address: posted as `label: address`, with `http://` before an address with no scheme, as the app opens it |
 | `interface`, `endinterface` | the app's system interface, on and off: the choices between them are in capitals, as the app shows them; a waypoint reached both ways tests which, with `$__system` |
@@ -1084,13 +1040,7 @@ entry only, all its lines. Every other line is the story's own voice,
 and posts plainly. `system`'s lines are in italics, as a line wholly in
 square brackets is. Anyone else's start with their name in bold,
 however many lines they have: `**Bob:** line`. The name is the ID
-with its first letter in capitals, or as an add-on's `StorySpeakers`
-names it, a line each:
-
-```
-:: StorySpeakers
-bob: Robert
-```
+with its first letter in capitals.
 
 Where who speaks depends on the path taken, the line picks its style as
 it is played.
@@ -1122,9 +1072,7 @@ story's service. Then, in chat:
   another's initials in bold, `**BO:**`, their picture's file name upper-cased
   where it has two or three letters (after any `_talking` or
   `_typing`), else a built-in emoji where storyengine knows the picture
-  (by its file's SHA-256), else the ID. An add-on's `StorySpeakers` names any of them
-  instead; a name with no letter or digit, like an emoji (`robot:
-  🤖`), is put as it is, with no bold or colon.
+  (by its file's SHA-256), else the ID.
 - These lines are heard as on a phone's speaker, a **call**: a call
   starts with such a line after a wait (a `delay` entry), the start or
   a rewind, and lasts till the next wait. As it starts, the default
@@ -1151,8 +1099,7 @@ supported", without the story's text.
 
 **The strings file.** `strings_XX.json`, for the language of
 `waypoints_XX.json`, is a flat JSON object of ids and their text. The
-engine makes four special passages from it, as if the story had them,
-so an add-on's passage of the same name still replaces them:
+engine makes four special passages from it, as if the story had them:
 
 - **`StoryBusy`:** the text of the one id like `story_…_is_busy`,
   for instance `"story_bob_is_busy": "[Bob has gone fishing]"`; an id
@@ -1170,8 +1117,7 @@ so an add-on's passage of the same name still replaces them:
   names, of the same length as the labels, set in a `void`, as in
   `gameData.story.marks = ["Garden", "Shed"];`: label 1 is the first
   waypoint's, and so on. The passage is written as links,
-  `[[label|waypoint]]`, as above; that array isn't counted as skipped,
-  unless an add-on's `StoryCheckpoints` replaces the one made. A label
+  `[[label|waypoint]]`, as above; that array isn't counted as skipped. A label
   for `Start` replaces "Start of Story", and a waypoint listed twice is
   one checkpoint: its later labels are left out, and `storyengine
   check` says so.
@@ -1214,7 +1160,7 @@ assets/x/game.cfg                   the engine's settings
 
 The engine reads such a package as it reads one of Twee files, turning
 each language into a story as if written in Twee, so endings, rewinds
-and add-ons work the same.
+and checkpoints work the same.
 
 - **Files:** the `.nge` files, up to four folders deep, of the name most
   of them have; another, like a test graph, is left out with a note. The
@@ -1233,7 +1179,6 @@ and add-ons work the same.
 - **Ids and title:** as for a game's other files: the folder's name, or
   the package's id, `_` and the language, `bob_de`. The title is the
   app's name, from its manifest, as for a waypoints story.
-- **Add-ons:** `NAME_XX.add.twee`, as for a waypoints story.
 
 The file is `<narrative>` with `<settings>`, `<nodes>` and
 `<connections>`. Each node is an element named after its kind, with an
@@ -1269,8 +1214,7 @@ half-seconds, 1 s if it has none: one of five seconds or more is a
 `<<beat>>` before its line (an empty text's before the next line of
 the passage), the designer's pause; a shorter one is about the
 engine's own pause to read a line, and left to it. These stories
-play at the bot's one pace, as every story does (`pace:` in an add-on's
-`StorySettings` gives another). A text's
+play at the bot's one pace, as every story does. A text's
 `alignment` is left out, and a node's `title`
 and the texts of variable and condition nodes, the editor's notes, are
 never shown: check counts the notes.
@@ -1306,15 +1250,14 @@ other, and half of them or more, as in `mark_42`. The language's table
 is read first, then the default one. `Start` is labelled by the key of
 its own id, or else of the first node of the start's default lines,
 if there is one. A checkpoint with no label is left out, and check
-says so. An add-on's `StoryCheckpoints`, `StoryBusy`,
-`StoryWaiting` or `StoryAfterEnd` replaces the one made.
+says so.
 
 ## Stories in Unity builds with Fungus
 
 Some games are made in Unity with Fungus, a kit of flowcharts whose
 blocks of commands say lines, offer choices and set variables. The
 engine reads such a game as a story as if written in Twee, so endings,
-rewinds and add-ons work the same.
+rewinds and checkpoints work the same.
 
 - **Passages:** each block is a passage, `s1 Garden gate` for block
   `Garden gate` of the scene with build index 1. `s1` is the scene's
@@ -1334,8 +1277,7 @@ rewinds and add-ons work the same.
 - **Id and title:** in a game folder, the folder's name in English,
   `garden_en`; dropped into the stories folder, its product name's
   (A package in the stories folder itself, above). Its title is the
-  product name, the data folder's name, in title case, unless its
-  add-on, `garden_en.add.twee` beside it, gives one.
+  product name, the data folder's name, in title case.
 - **Speakers:** whose a line is follows from the class of the command
   that says it, stock `Say` or a class of the game's own deriving from
   it, and from the story's shape. The reader's own lines (`player
@@ -1371,7 +1313,7 @@ rewinds and add-ons work the same.
   out; else it stays an ending, as above.
 - **Pace:** such a game waits for a tap after each line, its own
   writing speed being how fast a line is typed out, not a wait to read
-  it: the story plays at the bot's one pace, as every story does (`pace:` in an add-on's `StorySettings` gives another).
+  it: the story plays at the bot's one pace, as every story does.
 - **Kept:** the saved values a reset of the game's saves keeps, and
   those saved after one, are `kept:` (Variables, above).
 
@@ -1527,7 +1469,7 @@ It reports:
 - a story with no ending;
 - for a folder story, what it skipped, and what it made from its
   strings file (above), or derived from its game package, with `-v`
-  how, and how it compares with the add-on's;
+  how;
 - for a package with a fix file (above), with `-v` a line for each
   language, `fixes cn: 3 applied, 1 skipped (0 changed source, 1 unknown
   id, 0 code mismatch, 0 other)`, and without it the same line only if

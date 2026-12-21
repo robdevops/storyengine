@@ -31,7 +31,8 @@ type Voices struct {
 // Voice is how one speaker's lines are shown.
 type Voice struct {
 	// Mark comes before each of their lines: their name or initials in
-	// bold, "**AB:**", or a mark of the add-on's, like an emoji.
+	// bold, "**AB:**", or a built-in mark for their picture, like an
+	// emoji.
 	Mark string
 	// Picture is their picture's file, posted the first time they speak
 	// outside a call, with Caption; "" for none.
@@ -93,9 +94,9 @@ func capitalised(id string) string {
 }
 
 // voices is the Voices c's story is shown with, from its app's faces: its
-// default speaker named by the add-on's StorySpeakers, else the strings
-// file, else by their id; another by the add-on, else the initials of
-// their picture, else its built-in mark (pictureMarks), else their id.
+// default speaker named by the strings file, else by their id; another
+// by the initials of their picture, else its built-in mark
+// (pictureMarks), else their id.
 func (c *conv) voices() *Voices {
 	f := c.faces
 	v := &Voices{Default: strings.ToLower(f.Default), Service: strings.ToLower(f.Service), Call: f.Pictures[f.Default],
@@ -104,8 +105,8 @@ func (c *conv) voices() *Voices {
 		if id == "" || id == "system" || f.unpictured(id) {
 			continue
 		}
-		name, own := c.display[id]
-		if !own && id == f.Default {
+		name := ""
+		if id == f.Default {
 			name = strings.TrimSpace(c.strMap[id])
 		}
 		pic := ""

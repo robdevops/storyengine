@@ -2,7 +2,6 @@ package story
 
 import (
 	"fmt"
-	"io"
 	"maps"
 	"math"
 	"regexp"
@@ -405,9 +404,8 @@ type fWrites struct {
 
 // ParseFungus reads a Fungus game as a story: each block a passage,
 // each scene's start a passage and a checkpoint, and returns to the
-// title scene endings. name is its title unless an add-on has a
-// StoryTitle passage; adds are add-on files, as Parse takes.
-func ParseFungus(g *fungus.Game, name string, o FungusOptions, adds ...io.Reader) (*Story, error) {
+// title scene endings. name is its title.
+func ParseFungus(g *fungus.Game, name string, o FungusOptions) (*Story, error) {
 	c := &fConv{g: g, o: o, blocks: map[*fungus.Block]*fBlock{}, names: map[string]bool{}, byName: map[string]*fPass{},
 		vars: map[*fungus.Var]string{}, prefs: map[string]string{}, endings: map[string]bool{}, hasHot: map[int]bool{}, gates: map[int]map[unity.PPtr]int{}, upStart: map[int][]bool{}, marks: map[int]bool{}, closes: map[*fBlock]bool{},
 		msgs: map[string]string{}, linked: map[string]bool{}, early: map[string]bool{}, byVar: map[int]bool{}, said: map[*fBlock]string{}, has: map[string]string{}, writes: map[*fBlock]*fWrites{}, globals: map[string]string{}, skipped: map[string]int{}, notes: map[string]int{}, first: -1}
@@ -423,7 +421,7 @@ func ParseFungus(g *fungus.Game, name string, o FungusOptions, adds ...io.Reader
 		c.closed = true
 		src = c.source()
 	}
-	s, err := Parse(strings.NewReader(src), name, adds...)
+	s, err := Parse(strings.NewReader(src), name)
 	if err != nil {
 		return nil, err
 	}

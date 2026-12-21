@@ -1,7 +1,6 @@
 package story
 
 import (
-	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -46,10 +45,7 @@ func check(s *Story, each bool) []string {
 		if name == "StoryTitle" {
 			used = "the first one is the title"
 			if s.titleAt != nil && s.titleAt.File != at.File {
-				used = "the title is the " + cmp.Or(s.titleAt.File, "story") + "'s, from its line " + strconv.Itoa(s.titleAt.Line)
-				if s.titleAt.File == DerivedFile {
-					used = "the title is the one made from the package"
-				}
+				used = "the title is the one made from the package"
 			}
 		}
 		out = append(out, fmt.Sprintf("%s: defined more than once; %s", where(at), used))

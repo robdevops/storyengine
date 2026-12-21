@@ -382,7 +382,7 @@ func slimUnsupported(pkg string) string {
 // the notes on them, with the fix files of the package at fixesOf: the
 // same fixes for a package and its slim copy.
 func slimVariants(path, fixesOf, name string) ([]variant, []string) {
-	vs, notes, _ := packageStories(path, name, func(string, string) string { return "" })
+	vs, notes, _ := packageStories(path, name)
 	return vs, append(notes, fixNotes(fixesOf, appMeta{}, vs)...) // fix files only, nothing downloaded
 }
 
@@ -433,7 +433,7 @@ func playPrint(vs []variant, notes []string, paths ...string) ([]slimCheck, slim
 	}
 	for _, v := range vs {
 		fmt.Fprintf(&b, "%q %q %t %t\n", v.id, v.title, v.app != nil, v.fix != nil)
-		for _, f := range []string{v.waypoints, v.categories, v.strs, v.engine, v.styles, v.addOn, v.twee, v.nge, v.loc, v.locDefault, v.old, v.unity} {
+		for _, f := range []string{v.waypoints, v.categories, v.strs, v.engine, v.styles, v.twee, v.nge, v.loc, v.locDefault, v.old, v.unity} {
 			fmt.Fprintf(&b, "%q ", f)
 		}
 		fmt.Fprintf(&b, "%q\n", v.older)

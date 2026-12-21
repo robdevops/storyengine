@@ -9,7 +9,6 @@ import (
 	"io"
 	"io/fs"
 	"maps"
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -124,11 +123,11 @@ func (g graphLangs) graphLang(folder string) (string, bool) {
 }
 
 // graphVariants is the variants of the node-graph story name among the
-// files names, paths in dir, from pkg if they are a package's, with
-// addOn finding each one's add-on, and notes on the files it leaves out.
+// files names, paths in dir, from pkg if they are a package's, and notes
+// on the files it leaves out.
 // The story files are the .nge files of the name most of them have; the
 // one in the folder nearest the top is the root language's.
-func graphVariants(dir, name string, names []string, pkg map[string][]byte, addOn func(stem, id string) string) ([]variant, []string) {
+func graphVariants(dir, name string, names []string, pkg map[string][]byte) ([]variant, []string) {
 	var nges, sheets []string
 	cfg := ""
 	byBase := map[string]int{}
@@ -222,7 +221,7 @@ func graphVariants(dir, name string, names []string, pkg map[string][]byte, addO
 			notes = append(notes, fmt.Sprintf("%s: left out: %s is story %s too", full(n), out[i].nge, id))
 			continue
 		}
-		v := variant{id: id, title: name, nge: full(n), pkg: pkg, addOn: addOn("", id)}
+		v := variant{id: id, title: name, nge: full(n), pkg: pkg}
 		switch {
 		case code != "" && g.strs[code] != "":
 			v.loc = findSheet(g.strs[code])
@@ -250,7 +249,7 @@ func files0(names []string, base string) string {
 }
 
 // readGraph parses a node-graph story's variant, with its strings
-// tables and its add-on if it has them. Its title is its app's name,
+// tables if it has them. Its title is its app's name,
 // if the package gives one.
 func readGraph(v variant) (*story.Story, error) {
 	f, err := v.open(v.nge)
@@ -258,17 +257,6 @@ func readGraph(v variant) (*story.Story, error) {
 		return nil, err
 	}
 	defer f.Close()
-	var adds []io.Reader
-	if v.addOn != "" {
-		a, err := os.Open(v.addOn)
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, err
-		}
-		if err == nil {
-			defer a.Close()
-			adds = append(adds, a)
-		}
-	}
 	var opt story.NGEOptions
 	for _, s := range []struct {
 		path string
@@ -292,7 +280,7 @@ func readGraph(v variant) (*story.Story, error) {
 	if label != "" {
 		name = label
 	}
-	st, err := story.ParseNGE(f, opt, name, adds...)
+	st, err := story.ParseNGE(f, opt, name)
 	if err != nil {
 		return nil, err
 	}

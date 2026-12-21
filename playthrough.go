@@ -151,7 +151,7 @@ func (r *trialReport) collect(path string, dir bool) error {
 			if len(packages) == 1 && !isStoriesFolder(path) {
 				vs, _ = scanFolder(path)
 			} else if d, ok := byPath[pkg]; ok {
-				vs, _ = scanPackage(pkg, d.id, d.addOn)
+				vs, _ = scanPackage(pkg, d.id)
 			} else {
 				vs, _ = standalonePackage(pkg)
 			}
@@ -168,7 +168,7 @@ func (r *trialReport) collect(path string, dir bool) error {
 				if err != nil {
 					return err
 				}
-				v := unityVariant(p, filepath.Base(path), func(_, id string) string { return filepath.Join(path, id+addOnExt) })
+				v := unityVariant(p, filepath.Base(path))
 				st, err := readVariant(v)
 				if err := r.add(sum, st, err); err != nil {
 					return err
@@ -302,15 +302,7 @@ func (r *trialReport) print(out io.Writer, old *trialReport) {
 // A second version of an app in one collection may have no drop-in ID.
 func standalonePackage(path string) ([]variant, []string) {
 	name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-	return scanPackage(path, name, func(stem, id string) string {
-		if stem != "" {
-			p := filepath.Join(filepath.Dir(path), stem+addOnExt)
-			if _, err := os.Stat(p); err == nil {
-				return p
-			}
-		}
-		return filepath.Join(filepath.Dir(path), id+addOnExt)
-	})
+	return scanPackage(path, name)
 }
 
 // An unpacked build has no archive. Hash relative paths and file digests

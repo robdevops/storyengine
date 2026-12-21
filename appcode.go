@@ -15,10 +15,11 @@ import (
 	"github.com/robdevops/storyengine/story"
 )
 
-// A Twee game's app keeps some of the rules an add-on would give in its
-// compiled code, classes*.dex: appCode is what derive.go takes of it,
-// each found by the shape of the code that holds it, never by a name of
-// the game's. Read once for all of a package's languages.
+// A Twee game's app keeps some of the rules a story's special passages
+// would give in its compiled code, classes*.dex: appCode is what
+// derive.go takes of it, each found by the shape of the code that holds
+// it, never by a name of the game's. Read once for all of a package's
+// languages.
 
 // appCode is what a package's code says of its story.
 type appCode struct {

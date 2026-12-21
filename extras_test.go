@@ -23,15 +23,13 @@ func porchStory(title, hello string) string {
 		":: Far\nBob walks on.\n\n:: Home\nBob is home.\n"
 }
 
-// writePorch writes the game porch, in English and German, each add-on
-// naming its bonus story in its own language.
+// writePorch writes the game porch, in English and German, each naming
+// its bonus story in its own language.
 func writePorch(t *testing.T, dir string) {
 	t.Helper()
 	writeFiles(t, filepath.Join(dir, "porch"), map[string]string{
-		"Story_en.txt":      porchStory("The Porch", "Alice is on the porch."),
-		"Story_de.txt":      porchStory("Die Veranda", "Alice ist auf der Veranda."),
-		"Story_en.add.twee": ":: StoryExtras\n[[Bob's Night^Bob has a story too.|Night]]\n",
-		"Story_de.add.twee": ":: StoryExtras\n[[Bobs Nacht^Bob hat auch eine Geschichte.|Night]]\n",
+		"Story_en.txt": porchStory("The Porch", "Alice is on the porch.") + "\n:: StoryExtras\n[[Bob's Night^Bob has a story too.|Night]]\n",
+		"Story_de.txt": porchStory("Die Veranda", "Alice ist auf der Veranda.") + "\n:: StoryExtras\n[[Bobs Nacht^Bob hat auch eine Geschichte.|Night]]\n",
 	})
 }
 
@@ -178,13 +176,13 @@ func TestExtraEndingButtons(t *testing.T) {
 func TestExtraPlaces(t *testing.T) {
 	r := newRig(t, nil)
 	dir := filepath.Join(r.dir, "stories")
-	en := porchStory("The Porch", "Alice is on the porch.") + "\n:: Day\nBob wakes.\n"
-	de := porchStory("Die Veranda", "Alice ist auf der Veranda.") + "\n:: Tag\nBob wacht auf.\n"
+	en := porchStory("The Porch", "Alice is on the porch.") + "\n:: Day\nBob wakes.\n" +
+		"\n:: StoryExtras\n[[Bob's Night|Night]]\n[[Bob's Day^Bob's day is long.|Day]]\n"
+	de := porchStory("Die Veranda", "Alice ist auf der Veranda.") + "\n:: Tag\nBob wacht auf.\n" +
+		"\n:: StoryExtras\n[[Bobs Nacht|Nacht]]\n[[Bobs Tag^Bobs Tag ist lang.|Tag]]\n"
 	writeFiles(t, filepath.Join(dir, "porch"), map[string]string{
-		"Story_en.txt":      en,
-		"Story_de.txt":      de,
-		"Story_en.add.twee": ":: StoryExtras\n[[Bob's Night|Night]]\n[[Bob's Day^Bob's day is long.|Day]]\n",
-		"Story_de.add.twee": ":: StoryExtras\n[[Bobs Nacht|Nacht]]\n[[Bobs Tag^Bobs Tag ist lang.|Tag]]\n",
+		"Story_en.txt": en,
+		"Story_de.txt": de,
 	})
 	writeStory(t, dir, "lake", ":: Start\nAlice swims.\n\n:: Out\nAlice is out.\n\n"+
 		":: Night\nBob sleeps.\n\n:: Day\nBob wakes.\n<<choice [[Out]]>>\n\n:: StoryExtras\n[[Bob's Night|Night]]\n[[Bob's Dawn^Bob's day is long.|Day]]\n")
@@ -283,8 +281,7 @@ func TestGameEndings(t *testing.T) {
 
 // TestLockLines: a rewind, fast mode or a past choice asked for before an
 // ending gets storyengine's own line, in every story: settings that once
-// worded them, from an add-on, load and are ignored, as any unknown
-// setting.
+// worded them load and are ignored, as any unknown setting.
 func TestLockLines(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "own", ":: StorySettings\nrewind locked: Bob says: finish first.\nchoice locked: Later, Bob.\nfast locked:   Not   yet, Alice.\n\n"+

@@ -14,7 +14,7 @@ import (
 // Shared changes to snapshots, parsing or validation bump cacheVersion.
 // Changes confined to one reader or the Android package layer bump only
 // its revision. Zero revisions preserve keys written before this split.
-const cacheVersion = 7
+const cacheVersion = 8
 
 type cacheRevisions struct {
 	unity, twee, graph, waypoints, android int
@@ -78,7 +78,7 @@ func packageKey(vs []variant, revisions cacheRevisions) string {
 			fmt.Fprintf(h, "android %d\n", revisions.android)
 		}
 		fmt.Fprintf(h, "%q %q %q\n", v.id, v.title, v.file())
-		if v.addOn != "" && !add(v.addOn) || v.fix != nil && !add(v.fix.path) {
+		if v.fix != nil && !add(v.fix.path) {
 			return ""
 		}
 	}

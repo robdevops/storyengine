@@ -33,12 +33,11 @@ func TestMovedSavesTie(t *testing.T) {
 		return r
 	}
 
-	// Both games have the same passages: the orchard's add-on decides.
+	// Both games have the same passages: the orchard's formerly: decides.
 	r := played(t)
 	stories := filepath.Join(r.dir, "stories")
 	writeFiles(t, filepath.Join(stories, "orchard"), map[string]string{
-		"Story_en.txt":      gameStory("The Orchard", "Hello from the orchard, Alice here."),
-		"Story_en.add.twee": ":: StorySettings\nformerly: story_en\n",
+		"Story_en.txt": gameStory("The Orchard", "Hello from the orchard, Alice here.") + "\n:: StorySettings\nformerly: story_en\n",
 	})
 	writeFiles(t, filepath.Join(stories, "harbour"), map[string]string{"Story_en.txt": gameStory("The Harbour", "Hello from the harbour, Bob here.")})
 	r.restart(nil)

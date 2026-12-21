@@ -13,12 +13,11 @@ import (
 	"github.com/robdevops/storyengine/story"
 )
 
-// A Twee story read from a game package gets the special passages an
-// add-on would give it, as far as the package's own files say them: its
-// strings file, its code (appcode.go) and the story itself. They are a
-// layer between the story and its add-on, whose passages replace them,
-// and whose StorySettings lines replace theirs. A rule that finds
-// nothing, or more than one answer, makes nothing. See docs/FORMAT.md.
+// A Twee story read from a game package gets special passages derived
+// from the package, as far as its own files say them: its strings file,
+// its code (appcode.go) and the story itself. They are a layer over the
+// story's own passages, which they replace. A rule that finds nothing,
+// or more than one answer, makes nothing. See docs/FORMAT.md.
 
 // item is one passage or setting derive made, or didn't, and how.
 type item struct {
@@ -393,33 +392,10 @@ func checkpoints(app *appCode, strs map[string]string, st *story.Story, d *story
 	}
 }
 
-// settingKey is a StorySettings line's setting, as Parse reads it.
-func settingKey(line string) string {
-	k, _, _ := strings.Cut(line, ":")
-	return strings.ToLower(strings.Join(strings.Fields(k), " "))
-}
-
-// mergeSettings is an add-on's StorySettings, body, with each of the
-// derived lines whose setting it hasn't, as a passage.
-func mergeSettings(body string, derived []string) string {
-	var have []string
-	for line := range strings.SplitSeq(body, "\n") {
-		have = append(have, settingKey(line))
-	}
-	for _, l := range derived {
-		if !slices.Contains(have, settingKey(l)) {
-			body += "\n" + l
-		}
-	}
-	return ":: StorySettings\n" + body + "\n"
-}
-
-// deriveNotes is the note check prints of what derive made, items, as
-// layer, and a line for each item, for check -v, with how it compares
-// with the add-on, add, whose passages are played over them, in st, the
-// story as played.
-func deriveNotes(items []item, layer string, add []byte, st *story.Story) (string, []string) {
-	var made, settings, replaced, detail []string
+// deriveNotes is the note check prints of what derive made, items, and
+// a line for each item, for check -v.
+func deriveNotes(items []item) (string, []string) {
+	var made, settings, detail []string
 	for _, it := range items {
 		if !it.made {
 			detail = append(detail, fmt.Sprintf("derived %s: not made, as %s", it.name, it.how))
@@ -430,22 +406,7 @@ func deriveNotes(items []item, layer string, add []byte, st *story.Story) (strin
 		} else {
 			settings = append(settings, it.name)
 		}
-		kind := it.name // a passage, or a setting's line
-		if !strings.HasPrefix(kind, "Story") {
-			kind = "StorySettings"
-		}
-		mine, _ := passageOrSetting([]byte(layer), it.name)
-		theirs, ok := passageOrSetting(add, it.name)
-		switch {
-		case !ok:
-			detail = append(detail, fmt.Sprintf("derived %s: %s; the add-on has none", it.name, it.how))
-			continue
-		case kind == "StoryEndings" && st.SameEndings(mine, theirs), kind != "StoryEndings" && story.SamePassage(kind, mine, theirs):
-			detail = append(detail, fmt.Sprintf("derived %s: %s; the add-on's, played, is the same", it.name, it.how))
-		default:
-			detail = append(detail, fmt.Sprintf("derived %s: %s; the add-on's, played, differs", it.name, it.how))
-		}
-		replaced = append(replaced, it.name)
+		detail = append(detail, fmt.Sprintf("derived %s: %s", it.name, it.how))
 	}
 	if len(settings) > 0 {
 		made = append(made, "StorySettings ("+strings.Join(settings, ", ")+")")
@@ -453,33 +414,5 @@ func deriveNotes(items []item, layer string, add []byte, st *story.Story) (strin
 	if len(made) == 0 {
 		return "", detail
 	}
-	note := "derived from its package: " + strings.Join(made, ", ")
-	if len(replaced) > 0 {
-		note += "; the add-on's " + strings.Join(replaced, ", ") + " played instead"
-	}
-	return note + " (storyengine check -v says how)", detail
-}
-
-// passageOrSetting is special passage name's body in Twee b, or, for a
-// setting, its StorySettings line; false if b has none.
-func passageOrSetting(b []byte, name string) (string, bool) {
-	if p := story.AddOnPassage(b, name); p != nil {
-		return p.Body, true
-	}
-	if p := story.AddOnPassage(b, "StorySettings"); p != nil && !strings.HasPrefix(name, "Story") {
-		l := settingLine(p.Body, name)
-		return l, l != ""
-	}
-	return "", false
-}
-
-// settingLine is the line of StorySettings body setting key, "" if none.
-func settingLine(body, key string) string {
-	key = settingKey(key)
-	for line := range strings.SplitSeq(body, "\n") {
-		if settingKey(line) == key && strings.Contains(line, ":") {
-			return strings.TrimSpace(line)
-		}
-	}
-	return ""
+	return "derived from its package: " + strings.Join(made, ", ") + " (storyengine check -v says how)", detail
 }

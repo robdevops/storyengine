@@ -9,7 +9,6 @@ import (
 	"image/draw"
 	"image/png"
 	"io"
-	"io/fs"
 	"math"
 	"os"
 	"path"
@@ -33,8 +32,7 @@ import (
 // code in Managed/, in a game's folder, or zipped. Its story is read in
 // memory (story.ParseFungus), in English, with the id NAME_en, or, dropped
 // into the stories folder, the product name's id, and titled by the
-// product name, which the data folder is named after. Its add-on is
-// NAME_en.add.twee, as for any story.
+// product name, which the data folder is named after.
 
 // unityDataSuffix ends the name of a Unity build's data folder.
 const unityDataSuffix = "_data"
@@ -143,7 +141,7 @@ func unityID(data string) string { return cutID(cleanID(unityProduct(data))) }
 
 // unityVariant is the variant of the story name of the Unity build whose
 // data folder is data: a folder's, or ZIP!DIR in a zip, as v.unity has it.
-func unityVariant(data, name string, addOn func(stem, id string) string) variant {
+func unityVariant(data, name string) variant {
 	dir := data
 	if _, in, ok := strings.Cut(data, "!"); ok {
 		dir = in
@@ -153,7 +151,7 @@ func unityVariant(data, name string, addOn func(stem, id string) string) variant
 	if title == "" { // a data folder named _Data alone
 		title = story.TitleCase(name)
 	}
-	return variant{id: id, title: title, unity: data, addOn: addOn("", id)}
+	return variant{id: id, title: title, unity: data}
 }
 
 // unityZipFS is a data folder in a zip: a stored file is read where it
@@ -324,8 +322,7 @@ func (b *unityBuild) Close() {
 	}
 }
 
-// readUnity reads a Unity build's Fungus game as a story, with its
-// add-on if it has one.
+// readUnity reads a Unity build's Fungus game as a story.
 func readUnity(v variant) (*story.Story, error) {
 	ub, err := openUnity(v.unity, true)
 	if err != nil {
@@ -359,17 +356,7 @@ func readUnity(v variant) (*story.Story, error) {
 	opts, derived := unityRules(&d, g)
 	opts.PictureName = unityPictureName
 	opts.ViewPictureName = unityViewPictureName
-	var adds []io.Reader
-	if v.addOn != "" {
-		add, err := os.ReadFile(v.addOn)
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, err
-		}
-		if err == nil {
-			adds = append(adds, bytes.NewReader(add))
-		}
-	}
-	st, err := story.ParseFungus(g, v.title, opts, adds...)
+	st, err := story.ParseFungus(g, v.title, opts)
 	if err != nil {
 		return nil, err
 	}

@@ -320,8 +320,8 @@ func (c *conv) flag(t string) string {
 }
 
 // writeStatus writes StoryStatus, made of the app's header and the
-// strings file, unless an add-on has one; it is the notes on it.
-func (c *conv) writeStatus(adds [][]byte) []string {
+// strings file; it is the notes on it.
+func (c *conv) writeStatus() []string {
 	r := c.status
 	if r == nil {
 		return nil
@@ -351,11 +351,7 @@ func (c *conv) writeStatus(adds [][]byte) []string {
 	fmt.Fprintf(&b, "<<else>><<print $%s * %d + %d>><<endif>> · %s <<if $%s is 1>>%s<<else>>%s<<endif>>",
 		r.Var, r.Mul, r.Add, plainText(flagTitle), c.flagVar, plainText(on), plainText(off))
 	fmt.Fprintf(c.out, ":: StoryStatus\n%s\n\n", b.String())
-	n := "status: made StoryStatus, of the app's header"
-	if slices.ContainsFunc(adds, func(a []byte) bool { return AddOnPassage(a, "StoryStatus") != nil }) {
-		n += ", replaced by the add-on's"
-	}
-	return []string{n}
+	return []string{"status: made StoryStatus, of the app's header"}
 }
 
 // tag is an HTML tag, which the app's text shows as its style or not

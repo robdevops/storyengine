@@ -13,9 +13,7 @@ import (
 // folder of its own: its story id is then made from the app's package id
 // in its AndroidManifest.xml, so it doesn't change when the file is
 // renamed (appStoryIDs), a Unity build's from its product name (unityID),
-// else from the file's name. Its add-ons go beside
-// it, named after the story's id, ID_XX.add.twee, or after the package
-// file, FILE_XX.add.twee.
+// else from the file's name.
 
 // maxAppID is the longest id made from an app's package id, so that its
 // extra stories' ids, ID.extra12_XX, fit in a story id.
@@ -89,11 +87,9 @@ func isStoriesFolder(dir string) bool {
 }
 
 // dropped is a package file in the stories folder itself: the story id
-// it takes, why that is not its app's first (appStoryIDs), and how its
-// variants' add-ons are found.
+// it takes, and why that is not its app's first (appStoryIDs).
 type dropped struct {
 	path, id, why string
-	addOn         func(stem, id string) string
 }
 
 // droppedIn is the package files in the stories folder dir, with the ids
@@ -106,8 +102,6 @@ type dropped struct {
 // on the files' names. A package with no manifest takes its file's name.
 // A package of an app a game folder there has, or a package before it
 // (by name, in any case) has, is left out, as is one with no id left.
-// Its add-ons are ID_XX.add.twee, else FILE_XX.add.twee, unless that is
-// a story file's or another package's by id.
 func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dropped, []string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -118,7 +112,6 @@ func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dro
 		apps = folderApps(dir, entries)
 	}
 	taken := map[string]string{} // ids of folders and story files here, by what has each
-	top := map[string]bool{}     // the ids of story files here
 	for _, e := range entries {
 		id := strings.ToLower(e.Name())
 		if !e.IsDir() {
@@ -126,7 +119,6 @@ func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dro
 				continue
 			}
 			id = strings.TrimSuffix(id, filepath.Ext(id))
-			top[id] = true
 			if _, ok := langOf(id); ok {
 				id = id[:strings.LastIndexAny(id, "_.")]
 			}
@@ -134,14 +126,6 @@ func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dro
 		if _, ok := taken[id]; !ok {
 			taken[id] = e.Name()
 		}
-	}
-	find := func(want string) string { // a file in dir named want, whatever its case
-		for _, e := range entries {
-			if !e.IsDir() && strings.EqualFold(e.Name(), want) {
-				return filepath.Join(dir, e.Name())
-			}
-		}
-		return ""
 	}
 	pkgs := slices.DeleteFunc(slices.Clone(entries), func(e os.DirEntry) bool { return e.IsDir() || !isPackage(e.Name()) })
 	slices.SortStableFunc(pkgs, func(a, b os.DirEntry) int { return cmp.Compare(strings.ToLower(a.Name()), strings.ToLower(b.Name())) })
@@ -210,12 +194,6 @@ func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dro
 			}
 		}
 	}
-	pkgIDs := map[string]bool{}
-	for i := range ps {
-		if at[i] < len(ids[i]) {
-			pkgIDs[ids[i][at[i]]] = true
-		}
-	}
 	var out []dropped
 	for i, p := range ps {
 		if at[i] >= len(ids[i]) {
@@ -225,14 +203,6 @@ func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dro
 		p.id = ids[i][at[i]]
 		if p.why != "" {
 			p.why = fmt.Sprintf("story id %s, not %s: %s", p.id, ids[i][0], p.why)
-		}
-		stem := strings.TrimSuffix(filepath.Base(p.path), filepath.Ext(p.path))
-		p.addOn = func(_, id string) string { // ID_XX.add.twee, else FILE_XX.add.twee if no other story's
-			byFile := stem + strings.TrimPrefix(id, p.id)
-			if a := find(id + addOnExt); a != "" || pkgIDs[strings.ToLower(stem)] || top[strings.ToLower(byFile)] {
-				return a
-			}
-			return find(byFile + addOnExt)
 		}
 		out = append(out, p)
 	}
@@ -264,7 +234,7 @@ func droppedVariants(dir, path string) ([]variant, []string) {
 			if d.why != "" {
 				notes = append(notes, path+": "+d.why)
 			}
-			vs, more := scanPackage(d.path, d.id, d.addOn)
+			vs, more := scanPackage(d.path, d.id)
 			return vs, append(notes, more...)
 		}
 	}

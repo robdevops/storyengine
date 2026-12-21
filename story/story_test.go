@@ -126,10 +126,10 @@ func TestTitleTwice(t *testing.T) {
 	}
 }
 
-// An add-on's StoryTitle is the title, and the checker says so where the
+// A derived StoryTitle is the title, and the checker says so where the
 // story itself defines its title twice, pointing at its second one.
-func TestTitleTwiceAddOn(t *testing.T) {
-	s, err := Parse(strings.NewReader(":: StoryTitle\nFirst\n:: Start\nHi.\n:: StoryTitle\nSecond\n"), "x",
+func TestTitleTwiceDerived(t *testing.T) {
+	s, err := ParseLayered(strings.NewReader(":: StoryTitle\nFirst\n:: Start\nHi.\n:: StoryTitle\nSecond\n"), "x",
 		strings.NewReader(":: StoryTitle\nAlice's Own\n"))
 	if err != nil {
 		t.Fatal(err)
@@ -138,7 +138,7 @@ func TestTitleTwiceAddOn(t *testing.T) {
 		t.Errorf("title %q", s.Title)
 	}
 	got := strings.Join(Check(s), "\n")
-	if !strings.Contains(got, `line 5, "StoryTitle": defined more than once; the title is the add-on's, from its line 1`) {
+	if !strings.Contains(got, `line 5, "StoryTitle": defined more than once; the title is the one made from the package`) {
 		t.Errorf("check: %s", got)
 	}
 }

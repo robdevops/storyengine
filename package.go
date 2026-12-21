@@ -134,12 +134,11 @@ func slimHint(dir string) string {
 }
 
 // scanPackage is the variants of the story in the package at pkg, named
-// name, as scanFolder gives them, with addOn finding each one's add-on,
-// and notes on what it leaves out; their app has its package id. A .txt
-// file in it with no passage line is left out without a note: packages
-// ship such files.
-func scanPackage(pkg, name string, addOn func(stem, id string) string, report ...func(error)) ([]variant, []string) {
-	vs, notes, meta := packageStories(pkg, name, addOn, report...)
+// name, as scanFolder gives them, and notes on what it leaves out; their
+// app has its package id. A .txt file in it with no passage line is left
+// out without a note: packages ship such files.
+func scanPackage(pkg, name string, report ...func(error)) ([]variant, []string) {
+	vs, notes, meta := packageStories(pkg, name, report...)
 	for i := range vs {
 		vs[i].archive = pkg
 	}
@@ -148,9 +147,9 @@ func scanPackage(pkg, name string, addOn func(stem, id string) string, report ..
 
 // packageStories is scanPackage without the package's fix files, and
 // the app's id and version (none for a Unity build).
-func packageStories(pkg, name string, addOn func(stem, id string) string, report ...func(error)) ([]variant, []string, appMeta) {
+func packageStories(pkg, name string, report ...func(error)) ([]variant, []string, appMeta) {
 	if data := unityZipData(pkg); data != "" { // a Unity build (unity.go)
-		return []variant{unityVariant(pkg+"!"+data, name, addOn)}, nil, appMeta{}
+		return []variant{unityVariant(pkg+"!"+data, name)}, nil, appMeta{}
 	}
 	byPath, app := map[string][]byte{}, &pkgApp{}
 	files, dexes, meta, err := readPackage(pkg)
@@ -167,7 +166,7 @@ func packageStories(pkg, name string, addOn func(stem, id string) string, report
 	app.open = func(name string, limit uint64) ([]byte, error) { return readAppFile(pkg, name, limit) }
 	app.list = func(prefix string, limit uint64) [][]byte { return readAppFiles(pkg, prefix, limit) }
 	app.files = func() *appFiles { return openAppFiles(pkg) }
-	vs, notes := scanFiles(dir, name, names, byPath, addOn)
+	vs, notes := scanFiles(dir, name, names, byPath)
 	ref := &pkgRef{} // the English variant, else the first with a language: a no-language one is a story of its own
 	for i := range vs {
 		vs[i].app, vs[i].ref = app, ref

@@ -53,33 +53,24 @@ func TestAppStoryIDs(t *testing.T) {
 
 // TestDroppedIn: a package file in the stories folder itself is read, its
 // id made from its app's package id, the same when the file is renamed,
-// else from the file's name; add-ons beside it are named after the id or
-// the file; a second package of one app is left out, the first by name in
-// any case read.
+// else from the file's name; a second package of one app is left out,
+// the first by name in any case read.
 func TestDroppedIn(t *testing.T) {
 	r := newRig(t, nil)
 	stories := filepath.Join(r.dir, "stories")
 	bob := map[string]string{"StoryData_en.txt": gameStory("Bob's Garden", "Hi from Bob.")}
 	writeFiles(t, stories, map[string]string{
-		"alice v2.apk":           appAPK(t, "org.example.alice.google", aliceAssets()),
-		"Alice v3.xapk":          zipOf(t, map[string]string{"base.apk": appAPK(t, "org.example.alice.google", aliceAssets())}),
-		"Bob Garden.zip":         splitZip(t, bob),
-		"carol.apk":              appAPK(t, "org.example.carol", map[string]string{"StoryData_en.txt": gameStory("Carol", "Hi.")}),
-		"Eve.apk":                appAPK(t, "__", map[string]string{"StoryData_en.txt": gameStory("Eve", "Hi.")}),
-		"._dana.zip":             "AppleDouble",
-		"alice_en.add.twee":      ":: StoryEndings\n[[Home|Bye]]\n",
-		"Bob Garden_en.add.twee": ":: StoryEndings\n[[Garden|Bye]]\n",
+		"alice v2.apk":   appAPK(t, "org.example.alice.google", aliceAssets()),
+		"Alice v3.xapk":  zipOf(t, map[string]string{"base.apk": appAPK(t, "org.example.alice.google", aliceAssets())}),
+		"Bob Garden.zip": splitZip(t, bob),
+		"carol.apk":      appAPK(t, "org.example.carol", map[string]string{"StoryData_en.txt": gameStory("Carol", "Hi.")}),
+		"Eve.apk":        appAPK(t, "__", map[string]string{"StoryData_en.txt": gameStory("Eve", "Hi.")}),
+		"._dana.zip":     "AppleDouble",
 	})
 	want := []string{"alice", "alice_de", "alice_en", "bob-garden_en", "carol_en", "eve_en"}
 	r.restart(nil)
 	if got := storyIDs(r); !slices.Equal(got, want) {
 		t.Fatalf("ids %q\n%s", got, r.logs)
-	}
-	if e, _ := r.s.stories["alice_en"].Ending("Bye"); e.Text != "Home" {
-		t.Errorf("alice_en's add-on, by id: ending %q", e.Text)
-	}
-	if e, _ := r.s.stories["bob-garden_en"].Ending("Bye"); e.Text != "Garden" {
-		t.Errorf("bob-garden_en's add-on, by file: ending %q", e.Text)
 	}
 	if got := r.s.stories["alice_de"].Title; got != "Alice at the Gate" {
 		t.Errorf("alice_de's title %q", got)
@@ -183,38 +174,13 @@ func TestDroppedInFolderApp(t *testing.T) {
 	}
 }
 
-// TestDroppedInAddOns: an add-on is one story's: named after a package's
-// id, it is not another's by its file's name, nor is a story file's.
-func TestDroppedInAddOns(t *testing.T) {
-	r := newRig(t, nil)
-	stories := filepath.Join(r.dir, "stories")
-	en := map[string]string{"StoryData_en.txt": gameStory("Alice", "Hi.")}
-	writeFiles(t, stories, map[string]string{
-		"alice.zip":         appAPK(t, "org.example.bob", en),
-		"x.zip":             appAPK(t, "org.example.alice", en),
-		"carol.zip":         appAPK(t, "org.example.dave", en),
-		"carol_en.twee":     gameStory("Carol", "Hi."),
-		"alice_en.add.twee": ":: StoryEndings\n[[Home|Bye]]\n",
-		"carol_en.add.twee": ":: StoryEndings\n[[Porch|Bye]]\n",
-	})
-	r.restart(nil)
-	for id, want := range map[string]string{"alice_en": "Home", "bob_en": "", "dave_en": "", "carol_en": "Porch"} {
-		if e, _ := r.s.stories[id].Ending("Bye"); e.Text != want {
-			t.Errorf("%s: ending %q, want %q\n%s", id, e.Text, want, r.logs)
-		}
-	}
-}
-
 // TestDroppedInCheck: check of a package file in a folder named stories,
-// or in STORY_DIR, reads it as the engine does, its add-on beside it too;
-// in another folder it is that folder's game package.
+// or in STORY_DIR, reads it as the engine does; in another folder it is
+// that folder's game package.
 func TestDroppedInCheck(t *testing.T) {
 	root := t.TempDir()
 	stories := filepath.Join(root, "stories")
-	writeFiles(t, stories, map[string]string{
-		"game.apk":         appAPK(t, "org.example.alice", aliceAssets()),
-		"game_en.add.twee": ":: StoryEndings\n[[Home|Bye]]\n",
-	})
+	writeFiles(t, stories, map[string]string{"game.apk": appAPK(t, "org.example.alice", aliceAssets())})
 	var out bytes.Buffer
 	checkFiles([]string{"-v", filepath.Join(stories, "game.apk")}, &out)
 	for _, want := range []string{"game.apk/assets/StoryData_en.txt: ok", "game.apk/assets/StoryData.txt: ok", "game.apk/assets/StoryData_de.txt: ok"} {
@@ -222,13 +188,9 @@ func TestDroppedInCheck(t *testing.T) {
 			t.Errorf("no %q in\n%s", want, out.String())
 		}
 	}
-	out.Reset()
-	if code := checkFiles([]string{"-v", filepath.Join(stories, "game_en.add.twee")}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 1 || !strings.Contains(out.String(), "StoryData_en.txt: ok") {
-		t.Errorf("add-on: %d\n%s", code, out.String())
-	}
 
 	other := filepath.Join(root, "tales")
-	writeFiles(t, other, map[string]string{"game.apk": appAPK(t, "org.example.alice", aliceAssets()), "bob_en.add.twee": ":: StoryEndings\n[[Home|Bye]]\n"})
+	writeFiles(t, other, map[string]string{"game.apk": appAPK(t, "org.example.alice", aliceAssets())})
 	vs, _ := packageVariants(filepath.Join(other, "game.apk"))
 	if len(vs) != 3 || vs[0].id != "tales" {
 		t.Errorf("a game folder's: %+v", vs)
@@ -288,7 +250,7 @@ func TestOlderCopy(t *testing.T) {
 	old := "\ufeff" + strings.ReplaceAll(strings.ReplaceAll(copyStory("Garden", 17, 1), "\n", " \r\n"), "line 5.", "line 5.\t")
 	r := newRig(t, nil)
 	dir := filepath.Join(r.dir, "stories", "garden")
-	writeFiles(t, dir, map[string]string{"StoryData.txt": old, "StoryData_de.txt": de, "StoryData.add.twee": ":: StoryEndings\n[[Home|Bye]]\n"})
+	writeFiles(t, dir, map[string]string{"StoryData.txt": old, "StoryData_de.txt": de})
 	r.restart(nil)
 	if got := storyIDs(r); !slices.Equal(got, []string{"garden", "garden_de"}) {
 		t.Fatalf("before: ids %q\n%s", got, r.logs)
@@ -305,14 +267,13 @@ func TestOlderCopy(t *testing.T) {
 	if p := r.chatState(aliceDM).Play; p == nil || p.Story != "garden_en" {
 		t.Errorf("save: %+v\n%s", p, r.logs)
 	}
-	note := "StoryData.txt: an older copy of the _en story (19 of 20 passages the same); not listed, nor its add-on, StoryData.add.twee"
-	for _, f := range []string{dir, filepath.Join(dir, "StoryData.txt"), filepath.Join(dir, "StoryData.add.twee")} {
+	note := "StoryData.txt: an older copy of the _en story (19 of 20 passages the same); not listed"
+	for _, f := range []string{dir, filepath.Join(dir, "StoryData.txt")} {
 		var out bytes.Buffer
 		if checkFiles([]string{"-v", f}, &out); !strings.Contains(out.String(), note) {
 			t.Errorf("check %s:\n%s", f, out.String())
 		}
 	}
-	note = strings.TrimSuffix(note, ", nor its add-on, StoryData.add.twee")
 
 	pkg := filepath.Join(r.dir, "pkg", "garden")
 	writeFiles(t, pkg, map[string]string{"game.zip": splitZip(t, map[string]string{"StoryData.txt": old, "StoryData_de.txt": de, "StoryData_en.txt": en})})
@@ -332,48 +293,6 @@ func TestOlderCopy(t *testing.T) {
 		if len(vs) != len(langs) || len(notes) != 0 {
 			t.Errorf("%s: %+v, notes %q", name, vs, notes)
 		}
-	}
-}
-
-// TestFormerly: StorySettings' "formerly:" in an add-on gives a story the
-// saves of an id it had before, here a game folder's, now a package in
-// the stories folder.
-func TestFormerly(t *testing.T) {
-	r := newRig(t, nil)
-	stories := filepath.Join(r.dir, "stories")
-	assets := map[string]string{"StoryData_en.txt": gameStory("Alice", "Hello, Bob here.")}
-	writeFiles(t, filepath.Join(stories, "mygame"), map[string]string{"game.zip": splitZip(t, assets)})
-	r.restart(nil)
-	r.story("mygame_en", aliceDM, alice, false)
-	r.clock.advance(time.Minute)
-	r.pick("2", aliceDM, alice)
-	r.clock.advance(time.Minute)
-	r.posts()
-
-	if err := os.RemoveAll(filepath.Join(stories, "mygame")); err != nil {
-		t.Fatal(err)
-	}
-	writeFiles(t, stories, map[string]string{"game.apk": appAPK(t, "org.example.alice", assets), "alice_en.add.twee": ":: StorySettings\nformerly: MyGame_en\n"})
-	r.restart(nil)
-	if c := r.chatState(aliceDM); !slices.Equal(c.Found["alice_en"], []string{"Bye"}) || c.Found["mygame_en"] != nil {
-		t.Errorf("after the move: %+v\n%s", c.Found, r.logs)
-	}
-
-	// Its extra story's saves move with it.
-	os.Remove(filepath.Join(stories, "game.apk"))
-	assets = map[string]string{"StoryData_en.txt": porchCopy()}
-	writeFiles(t, filepath.Join(stories, "mygame"), map[string]string{"game.zip": splitZip(t, assets)})
-	r.restart(nil)
-	r.story("mygame.extra1_en", aliceDM, alice, false)
-	r.clock.advance(time.Minute)
-	r.posts()
-	if err := os.RemoveAll(filepath.Join(stories, "mygame")); err != nil {
-		t.Fatal(err)
-	}
-	writeFiles(t, stories, map[string]string{"game.apk": appAPK(t, "org.example.alice", assets)})
-	r.restart(nil)
-	if p := r.chatState(aliceDM).Play; p == nil || p.Story != "alice.extra1_en" {
-		t.Errorf("extra story: %+v\n%s", p, r.logs)
 	}
 }
 
@@ -422,8 +341,17 @@ func TestOlderCopySaves(t *testing.T) {
 // English one's, and check says their titles differ.
 func TestWaypointsTitle(t *testing.T) {
 	r := newRig(t, nil)
-	g := writeGarden(t, filepath.Join(r.dir, "stories"))
-	writeFiles(t, g, map[string]string{"garden_de.add.twee": ":: StoryTitle\nDer Garten\n", "garden_en.add.twee": ":: StoryTitle\nThe Garden\n"})
+	titled := func(w, title string) string { // with a StoryTitle waypoint
+		return strings.Replace(w, `{
+"Start"`, `{
+"StoryTitle": [{"type": "text", "js": "\"`+title+`\";"}],
+"Start"`, 1)
+	}
+	assets := gardenAssets()
+	g := writeGarden(t, filepath.Join(r.dir, "stories"), map[string]string{
+		"waypoints_DE.json": titled(assets["waypoints_DE.json"], "Der Garten"),
+		"waypoints_en.json": titled(assets["waypoints_en.json"], "The Garden"),
+	})
 	r.restart(nil)
 	if de, en := r.s.stories["garden_de"].Title, r.s.stories["garden_en"].Title; de != "The Garden" || en != "The Garden" {
 		t.Errorf("titles %q, %q", de, en)

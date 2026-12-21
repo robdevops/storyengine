@@ -23,10 +23,8 @@ import (
 func writeCategories(t *testing.T, dir string) {
 	t.Helper()
 	writeFiles(t, filepath.Join(dir, "porch"), map[string]string{
-		"Story_en.txt":      walkStory("The Porch", "released: 2019\ncategory: Garden  tales"),
-		"Story_de.txt":      walkStory("The Porch", "released: 2019\ncategory: Garden tales"),
-		"Story_en.add.twee": ":: StoryExtras\n[[Bob's Night|Night]]\n",
-		"Story_de.add.twee": ":: StoryExtras\n[[Bob's Night|Night]]\n",
+		"Story_en.txt": walkStory("The Porch", "released: 2019\ncategory: Garden  tales") + "\n:: StoryExtras\n[[Bob's Night|Night]]\n",
+		"Story_de.txt": walkStory("The Porch", "released: 2019\ncategory: Garden tales") + "\n:: StoryExtras\n[[Bob's Night|Night]]\n",
 	})
 	writeFiles(t, filepath.Join(dir, "zoo"), map[string]string{
 		"Story_en.txt": walkStory("Bob's Zoo", "released: 2021-03-04\ncategory: Sea tales"),

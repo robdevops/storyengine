@@ -642,39 +642,15 @@ func TestCheckCommand(t *testing.T) {
 	if code := checkFiles([]string{gone, lost}, &out); code != 1 || !strings.HasPrefix(out.String(), gone+": ") || !strings.HasSuffix(out.String(), "\ngone — 1 error above\nlost — 1 language, 1 note\n2 stories checked; 1 with errors. storyengine check -v shows the notes.\n") {
 		t.Errorf("quiet, an error: %d %q", code, out.String())
 	}
-	// The stories folder itself: each story in it on its own, add-ons
-	// with their story.
+	// The stories folder itself: each story in it on its own.
 	t.Setenv("STORY_DIR", "")
 	dir := filepath.Join(t.TempDir(), "stories")
 	os.Mkdir(dir, 0o700)
 	os.WriteFile(filepath.Join(dir, "alice.twee"), []byte(":: Start\nHi, Bob.\n"), 0o600)
 	os.WriteFile(filepath.Join(dir, "bob.twee"), []byte(":: Start\nHi, Alice.\n"), 0o600)
-	os.WriteFile(filepath.Join(dir, "bob.add.twee"), []byte(":: Start\nHello, Alice.\n"), 0o600)
 	out.Reset()
-	if code := checkFiles([]string{"-v", dir}, &out); code != 0 || strings.Count(out.String(), ": ok, ") != 2 || strings.Contains(out.String(), "bob.add") {
+	if code := checkFiles([]string{"-v", dir}, &out); code != 0 || strings.Count(out.String(), ": ok, ") != 2 {
 		t.Errorf("stories folder: %d %s", code, out.String())
-	}
-}
-
-// TestAddOn: NAME.add.twee is merged into NAME.txt: it adds passages and
-// replaces those of the same name, and isn't a story of its own.
-func TestAddOn(t *testing.T) {
-	r := newRig(t, nil)
-	dir := filepath.Join(r.dir, "stories")
-	os.WriteFile(filepath.Join(dir, "base.txt"), []byte(":: StoryTitle\nBase\n:: Start\nHello.\n[[Saved]]\n:: Saved\nSafe.\n[[delay 2s|Over]]\n:: Over\nover\n"), 0o600)
-	os.WriteFile(filepath.Join(dir, "base.add.twee"), []byte(":: StoryEndings\n[[Rescued|Saved]]\n:: Start\nHi.\n[[Saved]]\n"), 0o600)
-	r.restart(nil)
-	if _, ok := r.s.stories["base.add"]; ok {
-		t.Error("the add-on is a story of its own")
-	}
-	r.story("base", aliceDM, alice, false)
-	r.clock.advance(time.Minute)
-	if p := r.posts(); len(p) != 3 || p[0] != "Hi." || !strings.HasPrefix(p[2], "— The End: Rescued —\n1 of 1 endings found.") {
-		t.Fatalf("posts %q", p)
-	}
-	var out bytes.Buffer
-	if code := checkFiles([]string{"-v", filepath.Join(dir, "base.add.twee")}, &out); !strings.Contains(out.String(), "base.txt: ") || strings.Contains(out.String(), "more than once") {
-		t.Errorf("check: %d %s", code, out.String())
 	}
 }
 
@@ -1947,7 +1923,7 @@ func TestLabels(t *testing.T) {
 }
 
 // TestLoadFiles: a second file with the same story id (in name order) is
-// left out, an add-on is found whatever its name's case, and the log has
+// left out, a file is read whatever its name's case, and the log has
 // only counts and kinds, never a passage's name or a macro.
 func TestLoadFiles(t *testing.T) {
 	r := newRig(t, nil)
@@ -1955,19 +1931,14 @@ func TestLoadFiles(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "twin.twee"), []byte(":: StoryTitle\nAlice's twin\n:: Start\nHi.\n"), 0o600)
 	os.WriteFile(filepath.Join(dir, "twin.txt"), []byte(":: StoryTitle\nBob's twin\n:: Start\nHi.\n"), 0o600)
 	os.WriteFile(filepath.Join(dir, "Cased.twee"), []byte(":: Start\nHello.\n[[Bob's lamp]]\n:: Bob's lamp\nlit\n"), 0o600)
-	os.WriteFile(filepath.Join(dir, "CASED.ADD.TWEE"), []byte(":: StoryTitle\nAdded\n"), 0o600)
 	writeStory(t, dir, "faulty", ":: Start\nHello.\n[[Alice's door]]\n<<set $q = >>\n")
 	writeStory(t, dir, "trips", ":: Start\nHello.\n[[Bob's hall]]\n:: Bob's hall\n<<if $x ++>>a<<endif>>\n")
 	r.restart(nil)
 	if st := r.s.stories["twin"]; st == nil || st.Title != "Alice's twin" {
 		t.Errorf("twin: %+v", st)
 	}
-	if st := r.s.stories["cased"]; st == nil || st.Title != "Added" {
-		t.Errorf("the add-on wasn't found: %+v", st)
-	}
-	var out bytes.Buffer
-	if checkFiles([]string{"-v", filepath.Join(dir, "CASED.ADD.TWEE")}, &out); !strings.Contains(out.String(), "Cased.twee: ") {
-		t.Errorf("check of the add-on: %s", out.String())
+	if st := r.s.stories["cased"]; st == nil || st.Passages["Bob's lamp"] == nil {
+		t.Errorf("cased: %+v", st)
 	}
 	r.story("trips", aliceDM, alice, false)
 	r.clock.advance(time.Minute)
@@ -2106,8 +2077,8 @@ func TestStyled(t *testing.T) {
 	}
 }
 
-// TestAppRules plays a story whose add-on names speakers and an end
-// marker and joins its choices: a speaker's lines carry the name, a
+// TestAppRules plays a story that names speakers and an end marker and
+// joins its choices: a speaker's lines carry the name, a
 // choice's reply is posted on a press in a DM, a lone link goes straight
 // on, and the marker ends the story without being posted.
 func TestAppRules(t *testing.T) {
@@ -2124,10 +2095,17 @@ func TestAppRules(t *testing.T) {
 :: Gate
 <bob>I'm at the gate.</bob>
 fin
+
+:: StorySpeakers
+alice: Alice
+bob: Bob
+
+:: StoryEndMarker
+FIN
+
+:: StorySettings
+choices: joined
 `)
-	if err := os.WriteFile(filepath.Join(stories, "app.add.twee"), []byte(":: StorySpeakers\nalice: Alice\nbob: Bob\n\n:: StoryEndMarker\nFIN\n\n:: StorySettings\nchoices: joined\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	r.restart(nil)
 	r.story("app", aliceDM, alice, true)
 	r.clock.advance(time.Minute)

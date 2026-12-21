@@ -103,9 +103,9 @@ type Story struct {
 	// story is listed under, as written, its spaces made single; "" if
 	// it has none.
 	Category string
-	// Timing is StorySettings' "pace: READ + TIME a character, …", from
-	// the story or an add-on: its author's own pace, how long a line
-	// takes to read, in place of the engine's. Nil for DefaultTiming.
+	// Timing is StorySettings' "pace: READ + TIME a character, …": its
+	// author's own pace, how long a line takes to read, in place of the
+	// engine's. Nil for DefaultTiming.
 	Timing *Timing
 	// BadPace is a "pace:" value ParseTiming can't read, and why, for
 	// Check to report; "" if there is none.
@@ -322,7 +322,7 @@ type Passage struct {
 	Name string
 	Body string
 	Line int    // the line its header is on, for messages
-	File string // AddFile if it came from an add-on, else ""
+	File string // DerivedFile if it was made from a game package, else ""
 }
 
 // special are Twine's passages that are not part of the story's text.
@@ -342,16 +342,15 @@ const (
 )
 
 // Parse reads a story from r. name is used as the title when the story has
-// no StoryTitle passage. adds are add-on files: their passages are added
-// to the story, replacing any of the same name.
-func Parse(r io.Reader, name string, adds ...io.Reader) (*Story, error) {
-	return ParseLayered(r, name, nil, adds...)
+// no StoryTitle passage.
+func Parse(r io.Reader, name string) (*Story, error) {
+	return ParseLayered(r, name, nil)
 }
 
 // ParseLayered is Parse with derived, if it isn't nil, the passages made
-// from the story's game package (Derived), read between the story and
-// its add-ons: they replace the story's, and an add-on's replace them.
-func ParseLayered(r io.Reader, name string, derived io.Reader, adds ...io.Reader) (*Story, error) {
+// from the story's game package (Derived), read over the story's own:
+// they replace any of the same name.
+func ParseLayered(r io.Reader, name string, derived io.Reader) (*Story, error) {
 	s := &Story{Title: name, Passages: map[string]*Passage{}}
 	var title *Passage // the first StoryTitle, or a later layer's
 	if err := s.read(r, "", &title); err != nil {
@@ -360,11 +359,6 @@ func ParseLayered(r io.Reader, name string, derived io.Reader, adds ...io.Reader
 	if derived != nil {
 		if err := s.read(derived, DerivedFile, &title); err != nil {
 			return nil, fmt.Errorf("derived: %v", err)
-		}
-	}
-	for _, a := range adds {
-		if err := s.read(a, AddFile, &title); err != nil {
-			return nil, fmt.Errorf("add-on: %v", err)
 		}
 	}
 	s.titleAt = title
@@ -570,21 +564,17 @@ func (s *Story) endMark(line string) bool {
 	return false
 }
 
-// AddFile and DerivedFile are how an add-on file's passages, and those
-// made from a game package, are marked, for messages.
-const (
-	AddFile     = "add-on"
-	DerivedFile = "derived"
-)
+// DerivedFile is how the passages made from a game package are marked,
+// for messages.
+const DerivedFile = "derived"
 
 // layer ranks the files a passage may come from.
-var layer = map[string]int{"": 0, DerivedFile: 1, AddFile: 2}
+var layer = map[string]int{"": 0, DerivedFile: 1}
 
 // read adds the passages in r to s. In one file, a later passage of the
 // same name replaces the earlier, as in Tweego, and is noted in Twice;
-// an add-on's replaces the story's own silently. title is the passage
-// giving the title: the story's first StoryTitle, or a later layer's,
-// an add-on's over a derived one.
+// a derived one replaces the story's own silently. title is the passage
+// giving the title: the story's first StoryTitle, or a derived one.
 func (s *Story) read(r io.Reader, file string, title **Passage) error {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(nil, 1<<20)

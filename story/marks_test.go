@@ -8,8 +8,8 @@ import (
 )
 
 // TestPictureMarks checks a speaker whose picture has no initials is
-// marked by the built-in table, unless the add-on names them, and by
-// their id when the picture isn't in it.
+// marked by the built-in table, and by their id when the picture isn't
+// in it.
 func TestPictureMarks(t *testing.T) {
 	const known, other = "a picture in the table", "a picture not in it"
 	sum := sha256.Sum256([]byte(known))
@@ -23,19 +23,17 @@ func TestPictureMarks(t *testing.T) {
 		return nil, errors.New("no such file")
 	}
 	c := &conv{
-		speakers: []string{"alice", "bird", "plain", "ab", "named", "lost"},
-		display:  map[string]string{"named": "Bob"},
+		speakers: []string{"alice", "bird", "plain", "ab", "lost"},
 		faces: &Faces{Default: "alice", Open: open, Pictures: map[string]string{
 			"alice": "res/alice.png", "bird": "res/bird.png", "plain": "res/plain.png",
-			"ab": "res/ab.png", "named": "res/bird.png", "lost": "res/lost.png",
+			"ab": "res/ab.png", "lost": "res/lost.png",
 		}},
 	}
 	want := map[string]string{
 		"alice": "**Alice:**", // the default speaker: their own name, not a mark
 		"bird":  "🐦",
 		"plain": "**Plain:**",
-		"ab":    "**AB:**",  // initials first
-		"named": "**Bob:**", // the add-on's name first
+		"ab":    "**AB:**", // initials first
 		"lost":  "**Lost:**",
 	}
 	v := c.voices()

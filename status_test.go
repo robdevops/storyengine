@@ -253,8 +253,9 @@ func headerLayout(missing ...uint32) []byte {
 	return axmltest.Tree(es...)
 }
 
-// headerApp is a waypoints game's package, its code, layout and name.
-func headerApp(t *testing.T, dex, layout []byte) string {
+// headerApp is a waypoints game's package, its code, layout and name,
+// and the story's own title if one is given.
+func headerApp(t *testing.T, dex, layout []byte, title ...string) string {
 	manifest := axmltest.Tree(axmltest.Element{Name: "manifest"},
 		axmltest.Element{Name: "application", Attrs: []axmltest.Attr{{Res: 0x01010001, Type: 1, Data: 0x7f080001}}})
 	table := arsctest.Table(
@@ -264,6 +265,9 @@ func headerApp(t *testing.T, dex, layout []byte) string {
 "Bye": [{"type": "shielddown"}, {"type": "text", "js": "\"Bye.\";"}, {"type": "game_over", "js": ""}]}`
 	c := `[{"identifier": "next", "actions": [{"identifier": "Bye", "title": "Go", "short": "Go", "full": "Go", "destructive": false},
 {"identifier": "Bye", "title": "Leave", "short": "Leave", "full": "Leave", "destructive": false}]}]`
+	for _, s := range title { // the story's own title, a StoryTitle waypoint
+		w = strings.Replace(w, `{"Start"`, `{"StoryTitle": [{"type": "text", "js": "\"`+s+`\";"}], "Start"`, 1)
+	}
 	files := map[string]string{"classes.dex": string(dex), "res/layout/header.xml": string(layout), "AndroidManifest.xml": string(manifest),
 		"resources.arsc": string(table), "assets/engine.js": "engine.visited();"}
 	for _, l := range []string{"en", "fr"} {
@@ -283,8 +287,7 @@ func TestDeriveStatus(t *testing.T) {
 	writeFiles(t, filepath.Join(root, "full"), map[string]string{"g.apk": headerApp(t, headerDex(true), headerLayout())})
 	writeFiles(t, filepath.Join(root, "noview"), map[string]string{"g.apk": headerApp(t, headerDex(true), headerLayout(0x7f0a0004))})
 	writeFiles(t, filepath.Join(root, "noflag"), map[string]string{"g.apk": headerApp(t, headerDex(false), headerLayout())})
-	writeFiles(t, filepath.Join(root, "titled"), map[string]string{"g.apk": headerApp(t, headerDex(true), headerLayout()),
-		"titled_en.add.twee": ":: StoryTitle\nBob's Garden\n"})
+	writeFiles(t, filepath.Join(root, "titled"), map[string]string{"g.apk": headerApp(t, headerDex(true), headerLayout(), "Bob's Garden")})
 	read := func(form string) map[string]*story.Story {
 		vs, _ := scanFolder(filepath.Join(root, form))
 		out := map[string]*story.Story{}

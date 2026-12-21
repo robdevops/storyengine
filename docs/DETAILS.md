@@ -10,7 +10,7 @@ from its environment file.
 | Variable | Default | What it does |
 |---|---|---|
 | `STORY_STATE_DIR` | set by signalbot (`addons/story` in its state directory) | where `story.json` and the log are kept |
-| `STORY_DIR` | `stories` in `STORY_STATE_DIR` | the story files: `.twee`, `.tw` or `.txt`, one story each, game packages, and folder stories: a folder for each story, of an author's Twee files, or of a game's package or Unity build with its add-ons |
+| `STORY_DIR` | `stories` in `STORY_STATE_DIR` | the story files: `.twee`, `.tw` or `.txt`, one story each, game packages, and folder stories: a folder for each story, of an author's Twee files, or of a game's package or Unity build |
 | `STORY_SPEED` | `1` | every pause and wait is multiplied by it: `0.05` to test a story quickly |
 | `STORY_MEMLIMIT` | `64MiB` | the engine's memory limit |
 | `STORY_RATE` | `40` | the posts a minute signalbot lets the engine make in a chat: no higher than the addon block's `rate` `per_minute` |
@@ -69,8 +69,7 @@ the saves go to the one whose story has every passage they are at;
 if that isn't one alone, to the one of those whose `formerly:` names
 the id; else to the one that also has every passage they visited or
 offer as a choice; and they stay as they are if that isn't one alone
-either. So when two games each had a `StoryData_en.txt`, a `formerly:
-storydata_en` in one game's add-on gives it the saves both could take.
+either.
 
 ### If signalbot says "server exited"
 
@@ -122,8 +121,7 @@ reports. Neither prints any of the text.
   characters, measured over stories of each kind the engine plays; the
   two meet at 75). The old 8-second most belonged to the other and is
   gone: the apps that time a line by its length have none. A story's
-  author can give it another (`pace:` in `StorySettings`, or in an
-  add-on's), which overrides it. The web player plays each game at its
+  author can give it another (`pace:` in `StorySettings`), which overrides it. The web player plays each game at its
   own app's pace instead (web/README.md). The first line of a passage
   after a choice or with no line before it waits the pace's first wait
   (2 seconds, the pace's fixed part); one reached by

@@ -45,7 +45,6 @@ this repo's Go interpreter (`story/render.go`, `story/expr.go`):
 | File | Needed | Used for |
 | --- | --- | --- |
 | `StoryData_XX.txt` | yes, per language `XX` (or `StoryData.txt` alone) | the story |
-| `StoryData_XX.add.twee` | no | an add-on, as storyengine reads one: its passages are added to the story's, replacing any of the same name (else the only `NAME_XX.add.twee` for that language is taken) |
 | `strings_XX.xml` | no | interface lines, as Android string resources: busy line, ending text, rewind labels, menu labels |
 | `classes.dex` (and `classes2.dex`, …), `resources.arsc` | no | what the app keeps in its code (see App code) |
 | `res/…`, `AndroidManifest.xml`, in the package and its split packages (`config.*.apk`) | no | the app's look (see The app's look) |
@@ -236,8 +235,8 @@ tracks (in an `.apk` they are in `res/raw/`):
   lines, is never shown. The story ends at its passage, unless a link
   before it there is taken, which plays on; a link after it is never
   taken.
-- The rules storyengine reads from special passages, usually in an
-  add-on (docs/FORMAT.md), apply as there: `StorySpeakers` makes only
+- The rules storyengine reads from the story's special passages
+  (docs/FORMAT.md) apply as there: `StorySpeakers` makes only
   the tags it names speakers', each line starting with its speaker's
   name ("Alice: …"); `StorySettings` with `choices: joined` makes only
   links joined by `|` on one line a choice, any other link going
@@ -245,9 +244,9 @@ tracks (in an `.apk` they are in `res/raw/`):
   only up to the end of its first line with a link outside any `<<if>>`.
   Where the app's code has
   its own rule for these two, speakers and joined choices (see App
-  code), the app's is used. The add-on's other passages still apply
-  beside a package: those it replaces, `StoryEndings` (a passage named
-  there ends the story, its links not taken) and `StoryCheckpoints`.
+  code), the app's is used. The story's other special passages still
+  apply: `StoryEndings` (a passage named there ends the story, its
+  links not taken) and `StoryCheckpoints`.
 - Speeds, for an app's Twee (its pace or speakers read from its code,
   see App code): as the app. The app adds, after each line, a time
   worked from that line's length (UTF-16 units) to the time it posts
@@ -350,7 +349,7 @@ of the code that holds it, and used only where it fits the story.
   bold in that colour, other story lines in the default colour; lines in
   brackets keep the player's system style. A speaker the code doesn't
   name gets a colour of the player's own. These speakers are used over
-  an add-on's `StorySpeakers`, and no name is shown before a line, as
+  the story's own `StorySpeakers`, and no name is shown before a line, as
   in the app. With speakers found, the
   pacing is the app's too: a line follows the one before after 1 s, plus
   4 s per 120 characters of it (three times that in Japanese), plus

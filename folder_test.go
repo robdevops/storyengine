@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -69,25 +68,26 @@ func gardenAssets() map[string]string {
 }
 
 // writeGarden writes the game folder garden in dir: its package, of
-// gardenAssets with any assets given in their place, and an add-on for
-// the English beside it.
+// gardenAssets with any assets given in their place. The English names
+// its one checkpoint in its strings file, its waypoint in an array.
 func writeGarden(t *testing.T, dir string, assets ...map[string]string) string {
 	t.Helper()
 	g := filepath.Join(dir, "garden")
 	files := gardenAssets()
+	files["waypoints_en.json"] = strings.Replace(files["waypoints_en.json"], `"Start": [`,
+		`"Start": [{"type": "void", "js": "gameData.story.marks = [\"Gate\"];"},`, 1)
+	files["strings_en.json"] = `{"ui": "ignored", "dialog_rewind_option_1": "The garden"}`
 	for _, more := range assets {
 		maps.Copy(files, more)
 	}
-	writeFiles(t, g, map[string]string{
-		"garden.apk":         apkOf(t, files),
-		"garden_en.add.twee": ":: StoryEndings\n[[Home|Bye]]\n\n:: StorySpeakers\nalice: Ally\n\n:: StoryCheckpoints\n[[The garden|Gate]]\n",
-	})
+	writeFiles(t, g, map[string]string{"garden.apk": apkOf(t, files)})
 	return g
 }
 
 // TestFolderStory: a folder story is a story in each language, listed as
 // one; it plays its speakers, its delay and its choices, takes its
-// add-on, counts visits, and a rewind restores them.
+// checkpoints from its strings file, counts visits, and a rewind
+// restores them.
 func TestFolderStory(t *testing.T) {
 	r := newRig(t, nil)
 	writeGarden(t, filepath.Join(r.dir, "stories"))
@@ -107,7 +107,7 @@ func TestFolderStory(t *testing.T) {
 	r.story("garden_en", aliceDM, alice, false)
 	r.clock.advance(5 * time.Minute)
 	got := r.posts()
-	want := []string{"**Ally:** Hello from Alice.", "Bob is out.", "**Bob:** Back soon.", "_[user is away]_", "I'm back.\n\ng. _Go_\ns. _Stay_"}
+	want := []string{"**Alice:** Hello from Alice.", "Bob is out.", "**Bob:** Back soon.", "_[user is away]_", "I'm back.\n\ng. _Go_\ns. _Stay_"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("start:\n got %q\nwant %q", got, want)
 	}
@@ -128,7 +128,7 @@ func TestFolderStory(t *testing.T) {
 	}
 	r.pick("2", aliceDM, alice)
 	r.clock.advance(time.Minute)
-	if p := r.posts(); len(p) != 2 || p[0] != "Bye." || !strings.HasPrefix(p[1], "— The End: Home —\n1 of 1 endings found.") {
+	if p := r.posts(); len(p) != 2 || p[0] != "Bye." || !strings.HasPrefix(p[1], "— The End —\n1 of 1 endings found.") {
 		t.Fatalf("the end %q", p)
 	}
 	if got := words(r.story("rewind", aliceDM, alice, false)); got != "⏪ The garden" {
@@ -144,34 +144,30 @@ func TestFolderStory(t *testing.T) {
 		t.Fatalf("the end again %q", p)
 	}
 
-	// The German has no add-on: its speakers by their IDs. A dialog names
-	// the next text entry's speaker only.
+	// The German: its speakers by their IDs too. A dialog names the next
+	// text entry's speaker only.
 	r.story("garden_de", aliceDM, alice, false)
 	r.clock.advance(5 * time.Minute)
 	if p := r.posts(); len(p) < 3 || p[0] != "**Alice:** Hallo von Alice." || p[1] != "Bob ist weg." || p[2] != "**Bob:** Bin gleich da." {
 		t.Fatalf("german %q", p)
 	}
-	for _, private := range []string{"Alice.", "Ally", "Stay", "garden_en.add"} {
+	for _, private := range []string{"Alice.", "Stay", "The garden"} {
 		if strings.Contains(r.logs.String(), private) {
 			t.Errorf("%q reached the log:\n%s", private, r.logs)
 		}
 	}
 }
 
-// TestFolderCheck: storyengine check takes a game's folder, its package
-// or its add-on, and checks each language, saying what it left out.
+// TestFolderCheck: storyengine check takes a game's folder or its
+// package, and checks each language, saying what it left out.
 func TestFolderCheck(t *testing.T) {
 	g := writeGarden(t, t.TempDir())
 	var out bytes.Buffer
 	if code := checkFiles([]string{"-v", g}, &out); code != 0 ||
 		!strings.Contains(out.String(), "waypoints_DE.json: ok, 5 passages, 1 endings") ||
-		!strings.Contains(out.String(), "waypoints_en.json: ok, 8 passages, 1 endings") ||
+		!strings.Contains(out.String(), "waypoints_en.json: ok, 6 passages, 1 endings") ||
 		!strings.Contains(out.String(), "waypoints_en.json: left out: 1 music_start entries") {
 		t.Errorf("folder: %d\n%s", code, out.String())
-	}
-	out.Reset()
-	if code := checkFiles([]string{"-v", filepath.Join(g, "garden_en.add.twee")}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 1 || !strings.Contains(out.String(), "waypoints_en.json: ok") {
-		t.Errorf("the add-on: %d\n%s", code, out.String())
 	}
 	g = writeGarden(t, t.TempDir(), map[string]string{
 		"waypoints_fr.json":  `{"Start": [{"type": "void", "js": "gameData.story.list = [\"a\"];"}, {"type": "waypoint", "js": "\"Nowhere\""}]}`,
@@ -297,33 +293,5 @@ func TestLooseCopies(t *testing.T) {
 	writeFiles(t, filepath.Join(meadow, "assets"), map[string]string{"bob.png": "png"})
 	if vs, notes := scanFolder(meadow); len(vs) != 1 || vs[0].id != "meadow_en" || len(notes) != 0 {
 		t.Errorf("an author's folder: %d variants, notes %q", len(vs), notes)
-	}
-}
-
-// TestFolderAddOnAnyName: in a game folder, the one add-on whose name
-// ends in a language's code is that language's, whatever the rest of its
-// name; with two such, neither is taken.
-func TestFolderAddOnAnyName(t *testing.T) {
-	dir := t.TempDir()
-	g := writeGarden(t, dir)
-	if err := os.Rename(filepath.Join(g, "garden_en.add.twee"), filepath.Join(g, "alices-notes_EN.add.twee")); err != nil {
-		t.Fatal(err)
-	}
-	vs, _ := scanFolder(g)
-	var en, de variant
-	for _, v := range vs {
-		switch v.id {
-		case "garden_en":
-			en = v
-		case "garden_de":
-			de = v
-		}
-	}
-	if filepath.Base(en.addOn) != "alices-notes_EN.add.twee" || de.addOn != "" {
-		t.Fatalf("add-ons: en %q, de %q", en.addOn, de.addOn)
-	}
-	os.WriteFile(filepath.Join(g, "bobs_en.add.twee"), []byte(":: StoryTitle\nBob's\n"), 0o600)
-	if vs, _ = scanFolder(g); slices.ContainsFunc(vs, func(v variant) bool { return v.addOn != "" }) {
-		t.Errorf("two for en, yet one was taken: %+v", vs)
 	}
 }

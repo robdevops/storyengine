@@ -55,7 +55,7 @@ or re-encoded.
 - Tests use fixtures made by hand or generated in the test, with
   invented content only.
 - The owner supplies the game's files at run time; they stay outside
-  the repo, with any add-ons and fix files made for them.
+  the repo, with any fix files made for them.
 
 ## Invalidate the story cache when cached results change
 
@@ -67,4 +67,4 @@ or parsing and validation changes shared by all readers. If a change
 affects multiple readers, bump each affected revision.
 
 An archive's cache depends on every reader it uses. Changing an archive
-or its add-ons or fixes also invalidates that archive's cache.
+or its fixes also invalidates that archive's cache.

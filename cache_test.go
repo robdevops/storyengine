@@ -12,13 +12,12 @@ func TestPackageCache(t *testing.T) {
 	r := newRig(t, nil)
 	dir := filepath.Join(r.dir, "stories")
 	archive := filepath.Join(dir, "game.slim.zip")
-	write := func(title, ending string) {
+	write := func(title, hello string) {
 		writeFiles(t, dir, map[string]string{
-			"game.slim.zip":     appAPK(t, "org.example.alice", map[string]string{"StoryData_en.txt": gameStory(title, "Hello.")}),
-			"alice_en.add.twee": ":: StoryEndings\n[[" + ending + "|Bye]]\n",
+			"game.slim.zip": appAPK(t, "org.example.alice", map[string]string{"StoryData_en.txt": gameStory(title, hello)}),
 		})
 	}
-	restart := func(hit bool, title, ending string) {
+	restart := func(hit bool, title, hello string) {
 		t.Helper()
 		before := len(r.logs.String())
 		r.restart(nil)
@@ -35,17 +34,17 @@ func TestPackageCache(t *testing.T) {
 		if st == nil || st.Title != title {
 			t.Fatalf("want %s: %s", title, logs)
 		}
-		if e, _ := st.Ending("Bye"); e.Text != ending {
-			t.Fatalf("ending %q", e.Text)
+		if p := st.Passages["Start"]; p == nil || !strings.HasPrefix(p.Body, hello) {
+			t.Fatalf("start %+v", p)
 		}
 	}
-	write("Alice", "Home")
-	restart(false, "Alice", "Home")
-	restart(true, "Alice", "Home")
-	write("Alice", "Gate")
-	restart(false, "Alice", "Gate")
-	write("Carol", "Gate")
-	restart(false, "Carol", "Gate")
+	write("Alice", "Hello.")
+	restart(false, "Alice", "Hello.")
+	restart(true, "Alice", "Hello.")
+	write("Alice", "Hi.")
+	restart(false, "Alice", "Hi.")
+	write("Carol", "Hi.")
+	restart(false, "Carol", "Hi.")
 	path := filepath.Join(r.dir, "story-cache", sha256Hex([]byte(archive))+".cache")
 	data, err := os.ReadFile(path)
 	if err != nil || len(data) < 66 {
@@ -55,8 +54,8 @@ func TestPackageCache(t *testing.T) {
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	restart(false, "Carol", "Gate")
-	restart(true, "Carol", "Gate")
+	restart(false, "Carol", "Hi.")
+	restart(true, "Carol", "Hi.")
 }
 
 func TestPackageCacheUnavailable(t *testing.T) {

@@ -32,10 +32,9 @@ func TestUnstamped(t *testing.T) {
 	}
 }
 
-// TestParseLayered: a derived layer's passages replace the story's, and
-// an add-on's theirs; the add-on's title wins over the layer's, the
-// layer's over the story's, and check names the layer of a passage, but
-// not for one the story has twice, which it replaced.
+// TestParseLayered: a derived layer's passages replace the story's; the
+// layer's title wins over the story's, and check names the layer of a
+// passage, but not for one the story has twice, which it replaced.
 func TestParseLayered(t *testing.T) {
 	src := ":: StoryTitle\nAlice 240101\n\n:: StoryTitle\nBob\n\n:: Start\nHi.\n[[Bye]]\n\n:: Bye\nBye.\n"
 	layer := ":: StoryTitle\nAlice\n\n:: StoryBusy\n[Bob is busy]\n\n:: StoryCheckpoints\n[[Bye|Nowhere]]\n"
@@ -47,29 +46,19 @@ func TestParseLayered(t *testing.T) {
 		!strings.Contains(got, `"StoryTitle": defined more than once`) || strings.Contains(got, `derived line 1`) {
 		t.Errorf("check %q", got)
 	}
-	s, _ = ParseLayered(strings.NewReader(src), "x", strings.NewReader(layer), strings.NewReader(":: StoryTitle\nAlice's Own\n\n:: StoryBusy\n[Away]\n"))
-	if s.Title != "Alice's Own" || s.Busy.Body != "[Away]" {
-		t.Errorf("with an add-on: %q, %q", s.Title, s.Busy.Body)
-	}
 }
 
 // TestWaypointsTitle: a StoryTitle waypoint nothing leads to, one text
-// entry of a string, is the story's title; an add-on's still wins.
+// entry of a string, is the story's title.
 func TestWaypointsTitle(t *testing.T) {
 	w := wps{wp("Start", text("Hi."), theEnd), wp("StoryTitle", text("Alice's Garden"))}
 	if s := parseWP(t, w, "[]"); s.Title != "Alice's Garden" {
 		t.Errorf("title %q", s.Title)
 	}
-	if s := parseWP(t, w, "[]", ":: StoryTitle\nBob's Garden\n"); s.Title != "Bob's Garden" {
-		t.Errorf("with an add-on: %q", s.Title)
-	}
-	// In title case, as a game's; an add-on's as it is written.
+	// In title case, as a game's.
 	w = wps{wp("Start", text("Hi."), theEnd), wp("StoryTitle", text("ALICE: Down The Garden Path 240101"))}
 	if s := parseWP(t, w, "[]"); s.Title != "Alice: Down the Garden Path" {
 		t.Errorf("in capitals: %q", s.Title)
-	}
-	if s := parseWP(t, w, "[]", ":: StoryTitle\nBOB In The Garden\n"); s.Title != "BOB In The Garden" {
-		t.Errorf("with an add-on: %q", s.Title)
 	}
 	// The stamp comes off first, so the word before it is the last.
 	w = wps{wp("Start", text("Hi."), theEnd), wp("StoryTitle", text("A Garden To Wait For 240101"))}
@@ -106,14 +95,14 @@ func TestTitleCase(t *testing.T) {
 }
 
 // TestTitleUnstamped: a story file's title loses its build stamp,
-// whether a game's package's or not, and an add-on's too.
+// whether a game's package's or not, and a derived one's too.
 func TestTitleUnstamped(t *testing.T) {
 	src := ":: StoryTitle\nALICE at the Gate 240101\n\n:: Start\nHi.\n"
 	if s := parse(t, src); s.Title != "ALICE at the Gate" {
 		t.Errorf("title %q", s.Title)
 	}
-	if s, _ := Parse(strings.NewReader(src), "x", strings.NewReader(":: StoryTitle\nBob's Gate 2401011\n")); s.Title != "Bob's Gate" {
-		t.Errorf("an add-on's: %q", s.Title)
+	if s, _ := ParseLayered(strings.NewReader(src), "x", strings.NewReader(":: StoryTitle\nBob's Gate 2401011\n")); s.Title != "Bob's Gate" {
+		t.Errorf("a derived one's: %q", s.Title)
 	}
 	if s, _ := Parse(strings.NewReader(":: Start\nHi.\n"), "Alice 240101"); s.Title != "Alice" {
 		t.Errorf("by its file's name: %q", s.Title)
@@ -223,26 +212,6 @@ func TestSameNames(t *testing.T) {
 	cn := parse(t, ":: Yard\n戴夫队长！\n戴夫队长！\n戴夫在睡觉。\n")
 	if got := cn.SameNames(en, []string{"Dave"}, []string{""}); !slices.Equal(got, []string{"戴夫"}) {
 		t.Errorf("in Chinese: %q", got)
-	}
-}
-
-// TestSamePassage: lines are the same with their verbatim marks, at
-// either end or within, or without; checkpoints the same with Start
-// labelled as with no label, or not at all, but not labelled otherwise.
-func TestSamePassage(t *testing.T) {
-	for _, c := range []struct {
-		name, a, b string
-		same       bool
-	}{
-		{"StoryBusy", "<<if $met is 1>>" + verbatimMarks[:1] + "[Alice is busy]" + verbatimMarks[1:] + "<<else>>[Bob is busy]<<endif>>",
-			"<<if $met is 1>>[Alice is busy]<<else>>[Bob is busy]<<endif>>", true},
-		{"StoryBusy", "[Alice is busy]", "[Bob is busy]", false},
-		{"StoryCheckpoints", "[[" + startLabel + "|Start]]\n[[At the gate|Gate]]", "[[At the gate|Gate]]", true},
-		{"StoryCheckpoints", "[[Back home|Start]]\n[[At the gate|Gate]]", "[[At the gate|Gate]]", false},
-	} {
-		if got := SamePassage(c.name, c.a, c.b); got != c.same {
-			t.Errorf("%s %q, %q: %v", c.name, c.a, c.b, got)
-		}
 	}
 }
 

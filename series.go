@@ -52,7 +52,7 @@ func key(s string) string {
 }
 
 // addKnown gives each story of a game in games the game's heading and
-// date, where its own StorySettings or add-on gives none. A story is
+// date, where its own StorySettings gives none. A story is
 // found by its id without its language, or by its title in English.
 func addKnown(stories map[string]*story.Story, games []known) {
 	byKey := map[string]known{}

@@ -11,7 +11,7 @@ import (
 
 func TestPlaythroughFolder(t *testing.T) {
 	dir := t.TempDir()
-	writeFiles(t, dir, map[string]string{"secret.twee": ":: Start\n[[Hidden]]\n:: Hidden\nPrivate line.\n", "other.tw": ":: Start\n[[Start]]\n", "secret.add.twee": ":: StoryTitle\nSecret\n"})
+	writeFiles(t, dir, map[string]string{"secret.twee": ":: Start\n[[Hidden]]\n:: Hidden\nPrivate line.\n", "other.tw": ":: Start\n[[Start]]\n"})
 	writeFiles(t, filepath.Join(dir, "nested"), map[string]string{"broken.twee": ":: Start\n[[Missing]]\n"})
 	var out bytes.Buffer
 	args := []string{dir, "-runs", "3", "-steps", "4"}
@@ -37,7 +37,12 @@ func TestPlaythroughFolder(t *testing.T) {
 	if !strings.Contains(out.String(), "Changed 0, added 0, removed 0") {
 		t.Fatal(out.String())
 	}
-	writeFiles(t, dir, map[string]string{"secret.add.twee": ":: Hidden\n[[Start]]\n"})
+	// A saved row whose counts differ, as after an engine change,
+	// shows as changed rather than as added and removed.
+	report.Rows[1].Stuck = 0
+	if b, err = json.Marshal(report); err != nil || os.WriteFile(file, b, 0o600) != nil {
+		t.Fatal(err)
+	}
 	out.Reset()
 	playthrough(args, &out)
 	if !strings.Contains(out.String(), "Changed 1") || !strings.Contains(out.String(), "stuck +3") {

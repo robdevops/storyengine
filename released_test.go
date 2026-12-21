@@ -15,8 +15,8 @@ func walkStory(title, settings string) string {
 }
 
 // writeReleased writes stories with release dates in dir: The Porch, a
-// game in English and German whose add-ons date it and name an extra
-// story, Bob's Night; Bob's Zoo, whose languages' dates differ, with
+// game in English and German, each dated and naming an extra story,
+// Bob's Night; Bob's Zoo, whose languages' dates differ, with
 // an extra story in both, Bob's Nap, and one in its later only, Alice's
 // Bye, so dated after Alice's Ark, but listed with its story; Alice's
 // Ark, dated by its month's name; Midway, whose date isn't one; and the
@@ -24,16 +24,12 @@ func walkStory(title, settings string) string {
 func writeReleased(t *testing.T, dir string) {
 	t.Helper()
 	writeFiles(t, filepath.Join(dir, "porch"), map[string]string{
-		"Story_en.txt":      walkStory("The Porch", "choices: joined"),
-		"Story_de.txt":      walkStory("The Porch", "choices: joined"),
-		"Story_en.add.twee": ":: StoryExtras\n[[Bob's Night|Night]]\n\n:: StorySettings\nchoices: joined\nreleased: 2019\n",
-		"Story_de.add.twee": ":: StoryExtras\n[[Bob's Night|Night]]\n\n:: StorySettings\nchoices: joined\nreleased: 2019\n",
+		"Story_en.txt": walkStory("The Porch", "choices: joined\nreleased: 2019") + "\n:: StoryExtras\n[[Bob's Night|Night]]\n",
+		"Story_de.txt": walkStory("The Porch", "choices: joined\nreleased: 2019") + "\n:: StoryExtras\n[[Bob's Night|Night]]\n",
 	})
 	writeFiles(t, filepath.Join(dir, "zoo"), map[string]string{
-		"Story_en.txt":      walkStory("Bob's Zoo", "released: 2021-03-04"),
-		"Story_de.txt":      walkStory("Bob's Zoo", "released: 2020-01-02"),
-		"Story_en.add.twee": ":: StoryExtras\n[[Bob's Nap|Night]]\n[[Alice's Bye|Bye]]\n",
-		"Story_de.add.twee": ":: StoryExtras\n[[Bob's Nap|Night]]\n",
+		"Story_en.txt": walkStory("Bob's Zoo", "released: 2021-03-04") + "\n:: StoryExtras\n[[Bob's Nap|Night]]\n[[Alice's Bye|Bye]]\n",
+		"Story_de.txt": walkStory("Bob's Zoo", "released: 2020-01-02") + "\n:: StoryExtras\n[[Bob's Nap|Night]]\n",
 	})
 	writeStory(t, dir, "ark", walkStory("Alice's Ark", "released: May 5, 2020"))
 	writeStory(t, dir, "mid", walkStory("Midway", "released: next spring"))

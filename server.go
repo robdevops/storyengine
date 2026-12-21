@@ -291,8 +291,7 @@ func (s *server) finish(st saved) {
 
 // loadStories reads every .twee, .tw and .txt file in the story
 // directory, then each folder story's variants, then those of each
-// package file there (droppedIn), with its add-on file if it has one,
-// logging how many problems each has; a story that can't be parsed is
+// package file there (droppedIn), logging how many problems each has; a story that can't be parsed is
 // left out, as is a second one with the same id, so a file beside a
 // folder or package keeps its id. Each story's extra stories are stories
 // too, those of a story's languages sharing a title.
@@ -315,7 +314,7 @@ func (s *server) loadStories() error {
 			})
 			continue
 		}
-		if e.IsDir() || ext != ".twee" && ext != ".txt" && ext != ".tw" || isAddOn(e.Name()) {
+		if e.IsDir() || ext != ".twee" && ext != ".txt" && ext != ".tw" {
 			continue
 		}
 		id := strings.ToLower(strings.TrimSuffix(e.Name(), ext))
@@ -375,7 +374,7 @@ func (s *server) loadStories() error {
 			s.log.Printf("story package %q: %s", name, d.why)
 		}
 		began := time.Now()
-		vs, notes := scanPackage(d.path, d.id, d.addOn, s.warnStoryAccess)
+		vs, notes := scanPackage(d.path, d.id, s.warnStoryAccess)
 		load(fmt.Sprintf("story package %q", name), name, vs, notes, began)
 	}
 	for _, id := range slices.Sorted(maps.Keys(s.stories)) { // StorySettings' "formerly:"
@@ -588,68 +587,14 @@ func (s *server) shareExtraTitles() {
 	}
 }
 
-// addOnExt ends an add-on file's name: NAME.add.twee is merged into the
-// story in NAME.twee, NAME.tw or NAME.txt.
-const addOnExt = ".add.twee"
-
-// isAddOn reports whether a file's name is an add-on's.
-func isAddOn(name string) bool { return strings.HasSuffix(strings.ToLower(name), addOnExt) }
-
-// addOnOf is the path of the add-on file for the story at path: one
-// beside it named as isAddOn matches, whatever its case.
-func addOnOf(path string) string {
-	want := strings.TrimSuffix(path, filepath.Ext(path)) + addOnExt
-	if _, err := os.Stat(want); err == nil {
-		return want
-	}
-	entries, _ := os.ReadDir(filepath.Dir(path))
-	for _, e := range entries {
-		if !e.IsDir() && strings.EqualFold(e.Name(), filepath.Base(want)) {
-			return filepath.Join(filepath.Dir(path), e.Name())
-		}
-	}
-	return want
-}
-
-// baseOf is the story file an add-on at path belongs to, if there is one:
-// beside it, its name the add-on's stem, whatever its case, as addOnOf
-// finds it.
-func baseOf(path string) (string, bool) {
-	stem := path[:len(path)-len(addOnExt)]
-	exts := []string{".twee", ".tw", ".txt"}
-	for _, ext := range exts {
-		if _, err := os.Stat(stem + ext); err == nil {
-			return stem + ext, true
-		}
-	}
-	entries, _ := os.ReadDir(filepath.Dir(path))
-	for _, ext := range exts {
-		for _, e := range entries {
-			if !e.IsDir() && strings.EqualFold(e.Name(), filepath.Base(stem)+ext) {
-				return filepath.Join(filepath.Dir(path), e.Name()), true
-			}
-		}
-	}
-	return "", false
-}
-
-// readStory parses the story file at path, with its add-on file if there
-// is one.
+// readStory parses the story file at path.
 func readStory(path, id string) (*story.Story, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	a, err := os.Open(addOnOf(path))
-	if errors.Is(err, fs.ErrNotExist) {
-		return story.Parse(f, id)
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer a.Close()
-	return story.Parse(f, id, a)
+	return story.Parse(f, id)
 }
 
 // validStoryID reports whether id can name a story in a command: a . only
@@ -1582,17 +1527,6 @@ func checkPath(path string, dropped, each bool, out io.Writer) int {
 		critical(out, "%s\n", looseWaypointsNote(filepath.Dir(path)))
 		return 1
 	}
-	if isAddOn(path) { // checked with its story
-		if v, ok := variantOfFile(path); ok {
-			return checkVariants(path, []variant{v}, nil, each, out)
-		}
-		base, ok := baseOf(path)
-		if !ok {
-			critical(out, "%s: an add-on with no story file beside it\n", path)
-			return 1
-		}
-		path = base
-	}
 	id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 	if dir := filepath.Dir(path); !isStoriesFolder(dir) { // a folder's file may be left out of its story: an older copy, or one beside a game
 		_, notes := scanFolder(dir)
@@ -1735,8 +1669,7 @@ func packagesOnly(entries []os.DirEntry) bool {
 
 // inStoriesFolder is path, or, when path is the stories folder itself
 // or a folder of more than one package, each story file, game
-// folder and package in it, as the bot reads each on its own; add-ons
-// are checked with their story.
+// folder and package in it, as the bot reads each on its own.
 func inStoriesFolder(path string) []string {
 	st, err := os.Stat(path)
 	if err != nil || !st.IsDir() {

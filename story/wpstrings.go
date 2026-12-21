@@ -12,8 +12,7 @@ import (
 
 // This file reads a folder story's strings file, strings_XX.json: a flat
 // JSON object of string ids and their text. The few ids the engine knows
-// become special passages of the converted story, which an add-on's
-// passage of the same name replaces. See docs/FORMAT.md.
+// become special passages of the converted story. See docs/FORMAT.md.
 
 // The ids the engine takes from a strings file: those of StoryBusy,
 // StoryBusyLong and StoryWaiting, the speaker's name key the middle.
@@ -250,20 +249,12 @@ func (c *conv) usedArray(st string) bool {
 }
 
 // writeStrings writes the special passages taken from the strings file
-// to the Twee, and is the notes on them; adds are the add-ons, whose
-// passages replace them.
-func (c *conv) writeStrings(adds [][]byte) []string {
+// to the Twee, and is the notes on them.
+func (c *conv) writeStrings() []string {
 	f := c.strs
 	var notes []string
-	replaced := func(name string) bool {
-		return slices.ContainsFunc(adds, func(b []byte) bool { return AddOnPassage(b, name) != nil })
-	}
 	made := func(name, what string) {
-		n := "strings: made " + name + what
-		if replaced(name) {
-			n += ", replaced by the add-on's"
-		}
-		notes = append(notes, n)
+		notes = append(notes, "strings: made "+name+what)
 	}
 	if f.busy != "" {
 		fmt.Fprintf(c.out, ":: StoryBusy\n%s\n\n", f.busy)
@@ -285,10 +276,7 @@ func (c *conv) writeStrings(adds [][]byte) []string {
 		c.out.WriteString("\n")
 		made("StoryCheckpoints", fmt.Sprintf(", %d checkpoints", len(f.keep)))
 	}
-	if c.used > 0 && replaced("StoryCheckpoints") {
-		// The add-on's checkpoints are played: the array is unused.
-		c.skipped["array assignments, as arrays aren't supported"] += c.used
-	} else if c.used > 0 {
+	if c.used > 0 {
 		notes = append(notes, fmt.Sprintf("strings: used %d array assignments as the checkpoints' waypoints", c.used))
 	}
 	notes = append(notes, f.notes...)

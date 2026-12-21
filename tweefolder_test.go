@@ -35,25 +35,22 @@ func writeFiles(t *testing.T, dir string, files map[string]string) {
 
 // writeGames writes two games in folders of their own in dir, orchard and
 // harbour, each a Story_XX.txt in English and German with the same file
-// names, and an add-on for each English one.
+// names, each English one naming its ending.
 func writeGames(t *testing.T, dir string) {
 	t.Helper()
 	writeFiles(t, filepath.Join(dir, "orchard"), map[string]string{
-		"Story_en.txt":      gameStory("The Orchard", "Hello from the orchard, Alice here."),
-		"Story_de.txt":      gameStory("Der Obstgarten", "Hallo aus dem Obstgarten."),
-		"Story_en.add.twee": ":: StoryEndings\n[[Home|Bye]]\n",
+		"Story_en.txt": gameStory("The Orchard", "Hello from the orchard, Alice here.") + "\n:: StoryEndings\n[[Home|Bye]]\n",
+		"Story_de.txt": gameStory("Der Obstgarten", "Hallo aus dem Obstgarten."),
 	})
 	writeFiles(t, filepath.Join(dir, "harbour"), map[string]string{
-		"Story_en.txt":      gameStory("The Harbour", "Hello from the harbour, Bob here."),
-		"Story_de.txt":      gameStory("The Harbour", "Hallo vom Hafen."),
-		"Story_EN.add.twee": ":: StoryEndings\n[[Ashore|Bye]]\n",
+		"Story_en.txt": gameStory("The Harbour", "Hello from the harbour, Bob here.") + "\n:: StoryEndings\n[[Ashore|Bye]]\n",
+		"Story_de.txt": gameStory("The Harbour", "Hallo vom Hafen."),
 	})
 }
 
 // TestTweeFolders: a folder of Twee files is a story in each language,
 // its id the folder's name and the language, listed as one under one
-// title; two games whose files have the same names don't clash, and each
-// file takes the add-on beside it.
+// title; two games whose files have the same names don't clash.
 func TestTweeFolders(t *testing.T) {
 	r := newRig(t, nil)
 	writeGames(t, filepath.Join(r.dir, "stories"))
@@ -104,7 +101,7 @@ func TestTweeFolders(t *testing.T) {
 }
 
 // TestTweeFolderCheck: storyengine check takes a folder of Twee files,
-// a file in it or its add-on, and says what it leaves out: a second file
+// or a file in it, and says what it leaves out: a second file
 // for a language, Twee files beside waypoints files, and a language whose
 // id a file beside the folder has.
 func TestTweeFolderCheck(t *testing.T) {
@@ -119,8 +116,8 @@ func TestTweeFolderCheck(t *testing.T) {
 		t.Errorf("folder: %d\n%s", code, out.String())
 	}
 	out.Reset()
-	if code := checkFiles([]string{"-v", filepath.Join(g, "Story_en.add.twee")}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 1 || !strings.Contains(out.String(), "Story_en.txt: ok") {
-		t.Errorf("add-on: %d\n%s", code, out.String())
+	if code := checkFiles([]string{"-v", filepath.Join(g, "Story_en.txt")}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 1 || !strings.Contains(out.String(), "Story_en.txt: ok") {
+		t.Errorf("a file: %d\n%s", code, out.String())
 	}
 
 	writeFiles(t, g, map[string]string{"Other.en.twee": gameStory("The Orchard", "Hi."), "Story.txt": gameStory("The Orchard", "Hi there.")})

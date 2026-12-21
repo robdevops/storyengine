@@ -67,25 +67,14 @@ func storyIDs(r *rig) []string {
 
 // TestPackageSplitZip: a zip of split APKs in a game's folder is read as
 // if its assets had been copied into the folder: the same ids, a .txt
-// with no passage left out without a note, and add-ons beside it, named
-// after the file or after the id.
+// with no passage left out without a note.
 func TestPackageSplitZip(t *testing.T) {
 	r := newRig(t, nil)
 	dir := filepath.Join(r.dir, "stories", "alice")
-	writeFiles(t, dir, map[string]string{
-		"game.zip":              splitZip(t, aliceAssets()),
-		"StoryData_en.add.twee": ":: StoryEndings\n[[Home|Bye]]\n",
-		"alice_de.add.twee":     ":: StoryEndings\n[[Daheim|Bye]]\n",
-	})
+	writeFiles(t, dir, map[string]string{"game.zip": splitZip(t, aliceAssets())})
 	r.restart(nil)
 	if got := storyIDs(r); !slices.Equal(got, []string{"alice", "alice_de", "alice_en"}) {
 		t.Fatalf("ids %q\n%s", got, r.logs)
-	}
-	if e, _ := r.s.stories["alice_en"].Ending("Bye"); e.Text != "Home" {
-		t.Errorf("alice_en ending %q", e.Text)
-	}
-	if e, _ := r.s.stories["alice_de"].Ending("Bye"); e.Text != "Daheim" {
-		t.Errorf("alice_de ending %q", e.Text)
 	}
 	if got := r.s.stories["alice_de"].Title; got != "Alice at the Gate" {
 		t.Errorf("alice_de's title %q", got)
@@ -101,7 +90,7 @@ func TestPackageSplitZip(t *testing.T) {
 }
 
 // TestPackageWaypoints: an .apk of a waypoints game gives a story in each
-// language, with its strings file and its add-on, named after its id.
+// language, with its strings file.
 func TestPackageWaypoints(t *testing.T) {
 	r := newRig(t, nil)
 	dir := filepath.Join(r.dir, "stories", "bob")
@@ -113,15 +102,14 @@ func TestPackageWaypoints(t *testing.T) {
 			"engine.js":          "js",
 			"notes.txt":          "Bob's notes.\n",
 		}),
-		"bob_en.add.twee": ":: StoryEndings\n[[Home|Bye]]\n",
 	})
 	r.restart(nil)
 	if got := storyIDs(r); !slices.Equal(got, []string{"bob_en"}) {
 		t.Fatalf("ids %q\n%s", got, r.logs)
 	}
 	st := r.s.stories["bob_en"]
-	if e, _ := st.Ending("Bye"); st.Title != "bob" || st.Busy == nil || e.Text != "Home" {
-		t.Errorf("bob_en: title %q, busy %v, ending %q", st.Title, st.Busy, e.Text)
+	if st.Title != "bob" || st.Busy == nil {
+		t.Errorf("bob_en: title %q, busy %v", st.Title, st.Busy)
 	}
 }
 
@@ -173,22 +161,18 @@ func TestPackageOwnFiles(t *testing.T) {
 }
 
 // TestPackageCheck: storyengine check takes a package, the folder it is
-// in, or an add-on beside it, and says why a package can't be read.
+// in, and says why a package can't be read.
 func TestPackageCheck(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "alice")
-	writeFiles(t, dir, map[string]string{"game.zip": splitZip(t, aliceAssets()), "StoryData_en.add.twee": ":: StoryEndings\n[[Home|Bye]]\n"})
+	writeFiles(t, dir, map[string]string{"game.zip": splitZip(t, aliceAssets())})
 	label := filepath.Join(dir, "game.zip", "assets")
 	for _, arg := range []string{dir, filepath.Join(dir, "game.zip")} {
 		var out bytes.Buffer
 		if code := checkFiles([]string{"-v", arg}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 3 ||
-			!strings.Contains(out.String(), filepath.Join(label, "StoryData_en.txt")+": ok, 5 passages, 1 endings") {
+			!strings.Contains(out.String(), filepath.Join(label, "StoryData_en.txt")+": ok, 4 passages, 1 endings") {
 			t.Errorf("%s: %d\n%s", arg, code, out.String())
 		}
-	}
-	var out bytes.Buffer
-	if code := checkFiles([]string{"-v", filepath.Join(dir, "StoryData_en.add.twee")}, &out); code != 0 || out.String() != filepath.Join(label, "StoryData_en.txt")+": ok, 5 passages, 1 endings\n" {
-		t.Errorf("add-on: %d\n%s", code, out.String())
 	}
 
 	writeFiles(t, root, map[string]string{
@@ -198,6 +182,7 @@ func TestPackageCheck(t *testing.T) {
 	})
 	defer func(n uint64) { maxEntry = n }(maxEntry)
 	maxEntry = 1 << 20
+	var out bytes.Buffer
 	for name, want := range map[string]string{
 		"bad.apk":   "bad.apk: can't be read as a package: zip: not a valid zip file\n",
 		"empty.zip": "empty.zip: no assets/ in it, and no base.apk or other .apk with one\n",
@@ -265,14 +250,14 @@ func TestPackageChoice(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, "alice")
 	writeFiles(t, dir, map[string]string{
-		"._game.zip":        "AppleDouble",
-		"addons-backup.zip": zipOf(t, map[string]string{"alice_en.add.twee": "x"}),
-		"game.zip":          splitZip(t, aliceAssets()),
-		"zz.apk":            apkOf(t, aliceAssets()),
+		"._game.zip": "AppleDouble",
+		"backup.zip": zipOf(t, map[string]string{"notes.txt": "x"}),
+		"game.zip":   splitZip(t, aliceAssets()),
+		"zz.apk":     apkOf(t, aliceAssets()),
 	})
 	vs, notes := scanFolder(dir)
 	if want := []string{
-		filepath.Join(dir, "addons-backup.zip") + ": no assets/ in it, and no base.apk or other .apk with one",
+		filepath.Join(dir, "backup.zip") + ": no assets/ in it, and no base.apk or other .apk with one",
 		filepath.Join(dir, "zz.apk") + ": ignored, as the folder's package is game.zip",
 	}; len(vs) != 3 || !slices.Equal(notes, want) {
 		t.Errorf("%d variants, notes %q", len(vs), notes)

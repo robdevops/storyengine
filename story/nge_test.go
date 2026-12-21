@@ -2,7 +2,6 @@ package story
 
 import (
 	"fmt"
-	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -55,13 +54,9 @@ func (g *graph) String() string {
 		strings.Join(g.conns, "\n") + `</connections></narrative>`
 }
 
-func parseGraph(t *testing.T, g *graph, opt NGEOptions, adds ...string) *Story {
+func parseGraph(t *testing.T, g *graph, opt NGEOptions) *Story {
 	t.Helper()
-	var rs []io.Reader
-	for _, a := range adds {
-		rs = append(rs, strings.NewReader(a))
-	}
-	s, err := ParseNGE(strings.NewReader(g.String()), opt, "Alice", rs...)
+	s, err := ParseNGE(strings.NewReader(g.String()), opt, "Alice")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -415,7 +410,7 @@ func TestGraphDefaults(t *testing.T) {
 // reaches them, are labelled by the strings keys of the one prefix
 // ending in most of their ids, the language's table first, then the
 // default one; Start by its default lines' first node's; one with no
-// label is left out. An add-on's replaces them.
+// label is left out.
 func TestGraphCheckpoints(t *testing.T) {
 	lang := sheet([]string{"; a comment", "x"}, []string{"mark_14", "Later"}, []string{"other_10", "Wrong"}, []string{"mark_101", "Beginning"})
 	def := sheet([]string{"mark_10", "First"}, []string{"mark_14", "Not this"}, []string{"key"})
@@ -446,14 +441,6 @@ func TestGraphCheckpoints(t *testing.T) {
 	s = parseGraph(t, &three, NGEOptions{Strings: strings.NewReader(sheet([]string{"mark_2", "Later"}))})
 	if len(s.Checkpoints) != 1 || !slices.Contains(s.Notes, "no StoryCheckpoints, as no one key prefix of the strings tables names most checkpoints' ids") {
 		t.Errorf("one of three: %+v %q", s.Checkpoints, s.Notes)
-	}
-	s = parseGraph(t, defaultsGraph(), NGEOptions{Strings: strings.NewReader(lang), Fallback: strings.NewReader(def)},
-		":: StoryCheckpoints\n[[Bob's mark|n14]]\n\n:: StoryBusy\n[Bob is busy]\n")
-	if len(s.Checkpoints) != 2 || s.Checkpoints[1].Text != "Bob's mark" || !slices.Contains(s.Notes, "made StoryCheckpoints, 2 checkpoints labelled by the strings tables, replaced by the add-on's") {
-		t.Errorf("add-on's: %+v %q", s.Checkpoints, s.Notes)
-	}
-	if r := render(t, s, "StoryBusy", Vars{}); !slices.Equal(r.Lines, []string{"[Bob is busy]"}) {
-		t.Errorf("add-on's busy %q", r.Lines)
 	}
 }
 

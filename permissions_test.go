@@ -16,7 +16,7 @@ import (
 // folders it holds, reach the bot as warnings, without losing the other
 // readable stories or sending story text to its log.
 func TestStoryPermissionWarnings(t *testing.T) {
-	for _, name := range []string{"stories", "blocked.twee", "nested", "nested/blocked.txt", "blocked.add.twee", "blocked.zip", "nested/blocked.apk"} {
+	for _, name := range []string{"stories", "blocked.twee", "nested", "nested/blocked.txt", "blocked.zip", "nested/blocked.apk"} {
 		t.Run(name, func(t *testing.T) {
 			state := t.TempDir()
 			dir := filepath.Join(state, "stories")
@@ -32,9 +32,6 @@ func TestStoryPermissionWarnings(t *testing.T) {
 			default:
 				if err := os.WriteFile(path, []byte(":: Start\nHello, Bob.\n"), 0o600); err != nil {
 					t.Fatal(err)
-				}
-				if strings.HasSuffix(name, ".add.twee") {
-					writeStory(t, dir, "blocked", ":: Start\nHello, Bob.\n")
 				}
 			}
 			info, err := os.Stat(path)

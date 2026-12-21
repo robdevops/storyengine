@@ -1,7 +1,6 @@
 package story
 
 import (
-	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -9,13 +8,9 @@ import (
 )
 
 // parseWPO converts w with the app's files opt gives.
-func parseWPO(t *testing.T, w wps, c string, opt WaypointsOptions, adds ...string) *Story {
+func parseWPO(t *testing.T, w wps, c string, opt WaypointsOptions) *Story {
 	t.Helper()
-	var as []io.Reader
-	for _, a := range adds {
-		as = append(as, strings.NewReader(a))
-	}
-	s, err := ParseWaypointsWith(strings.NewReader(w.json()), strings.NewReader(c), opt, "Alice and Bob", as...)
+	s, err := ParseWaypointsWith(strings.NewReader(w.json()), strings.NewReader(c), opt, "Alice and Bob")
 	if err != nil {
 		t.Fatal(err)
 	}

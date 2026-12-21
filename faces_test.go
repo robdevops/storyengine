@@ -78,12 +78,11 @@ func facesApp(t *testing.T) string {
 // TestFaces: a waypoints game whose app's code maps its styles to
 // pictures gets Voices: a line in no style is the default speaker's,
 // plain; the system's in square brackets and italics; any other's named
-// by a <<d>>, its marks by the strings file, the picture's initials, the
-// add-on or the id. A game without such code gets none.
+// by a <<d>>, its marks by the strings file, the picture's initials or
+// the id. A game without such code gets none.
 func TestFaces(t *testing.T) {
 	root := t.TempDir()
 	writeFiles(t, filepath.Join(root, "faces"), map[string]string{"g.apk": facesApp(t)})
-	writeFiles(t, filepath.Join(root, "named"), map[string]string{"g.apk": facesApp(t), "named_en.add.twee": ":: StorySpeakers\nrobot: 🤖\n"})
 	st := readOnly(t, filepath.Join(root, "faces"))
 	v := st.Voices
 	if v == nil {
@@ -117,9 +116,6 @@ func TestFaces(t *testing.T) {
 	}
 	if !slices.ContainsFunc(st.Derived, func(d string) bool { return strings.HasPrefix(d, "derived speakers' pictures: 4 styles'") }) {
 		t.Errorf("derived %q", st.Derived)
-	}
-	if n := readOnly(t, filepath.Join(root, "named")); n.Voices == nil || n.Voices.Speakers["robot"].Mark != "🤖" || n.Voices.Speakers["robot"].Caption != "🤖" {
-		t.Errorf("named: %+v", n.Voices)
 	}
 	plain := filepath.Join(root, "plain")
 	writeFiles(t, plain, map[string]string{"g.apk": headerApp(t, headerDex(true), headerLayout())})

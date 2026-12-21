@@ -15,10 +15,10 @@ import (
 	"unicode/utf8"
 )
 
-// This file holds what a game package's own files say of its story that
-// an add-on would: Derived, the special passages and settings made of
-// it, read between the story and its add-ons (ParseLayered), and the
-// rules on a story's own text that find them. See docs/FORMAT.md.
+// This file holds what a game package's own files say of its story:
+// Derived, the special passages and settings made of it, read over the
+// story's own passages (ParseLayered), and the rules on a story's own
+// text that find them. See docs/FORMAT.md.
 
 // Derived is what a story's game package says of it. Each field set is
 // a special passage, or a StorySettings line, of the layer Twee writes.
@@ -612,63 +612,3 @@ func (s *Story) SetValues(name string) []any {
 
 // maxSetValues is the most values SetValues gives.
 const maxSetValues = 256
-
-// SamePassage reports whether special passage name's bodies a and b mean
-// the same: the same checkpoints, in order, by label and passage, Start
-// labelled startLabel the same as not at all; the
-// same endings, extra stories, speakers or settings, in any order; the
-// same title, or lines, spaces aside.
-func SamePassage(name, a, b string) bool {
-	marks := strings.NewReplacer(verbatimMarks[:1], "", verbatimMarks[1:], "")
-	norm := func(body string) []string {
-		var out []string
-		switch name {
-		case "StoryCheckpoints", "StoryEndings", "StoryExtras":
-			for _, l := range scanLinks(body) {
-				out = append(out, strings.TrimSpace(l.Text)+"|"+l.Target+"^"+strings.TrimSpace(l.Reply))
-			}
-			if name == "StoryCheckpoints" {
-				if len(out) > 0 && strings.HasPrefix(out[0], startLabel+"|") {
-					out = out[1:] // as Start is labelled with none
-				}
-				return out
-			}
-		default:
-			for line := range strings.SplitSeq(body, "\n") {
-				if f := strings.Fields(marks.Replace(line)); len(f) > 0 {
-					out = append(out, strings.Join(f, " "))
-				}
-			}
-			if name != "StorySpeakers" && name != "StorySettings" {
-				return out
-			}
-			for i, l := range out {
-				out[i] = strings.ToLower(l)
-			}
-		}
-		slices.Sort(out)
-		return out
-	}
-	return slices.Equal(norm(a), norm(b))
-}
-
-// SameEndings reports whether StoryEndings bodies a and b mean the same
-// for s, as SamePassage says, but for an entry with no name whose
-// passage has no link, which ends the story listed or not, and one
-// whose passage s lacks, which play ignores: both are set aside.
-func (s *Story) SameEndings(a, b string) bool {
-	kept := func(body string) []string {
-		var out []string
-		for _, l := range scanLinks(body) {
-			p := s.Passages[l.Target]
-			name, reply := strings.TrimSpace(l.Text), strings.TrimSpace(l.Reply)
-			if p == nil || (name == "" || name == l.Target) && reply == "" && s.cont[l.Target] == "" && s.ends(p.Body) {
-				continue
-			}
-			out = append(out, name+"|"+l.Target+"^"+reply)
-		}
-		slices.Sort(out)
-		return out
-	}
-	return slices.Equal(kept(a), kept(b))
-}
