@@ -731,6 +731,7 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 		}
 	}
 	tr := readTree(f)
+	canvases := r.canvases(objs)
 	for _, o := range objs {
 		if o.mb.GameObject.FileID != 0 || !o.mb.Enabled || !o.class.is("UnityEngine.UI.Image") {
 			continue
@@ -757,14 +758,15 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 					r.g.UnreadArt++
 					continue
 				}
-				if art.Rect.W < 800 || art.Rect.H < 400 {
+				canvas := canvasOf(canvases, id, s.ArtParents[id])
+				if !share(art.Rect.W, canvas[0], largeArtWidth) || !share(art.Rect.H, canvas[1], largeArtHeight) {
 					continue
 				}
 				if s.LargeArt == nil {
 					s.LargeArt = map[int64]bool{}
 				}
 				s.LargeArt[id] = true
-				if art.Rect.W >= 1600 && art.Rect.H >= 900 {
+				if share(art.Rect.W, canvas[0], fullArt) && share(art.Rect.H, canvas[1], fullArt) {
 					visible := func(g int64) bool {
 						goj, ok := gameObject(unity.PPtr{PathID: g})
 						return ok && goj.Active
@@ -805,6 +807,71 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 	s.hotspotLabels()
 	r.dialogs(s, tr, objs, byID)
 	return s, nil
+}
+
+// Scene art is told by its size on the canvas it is drawn on: the
+// reference resolution of the canvas's scaler, when it scales with the
+// screen, else defaultCanvas. The shares are those of the first game's
+// 1080p art.
+var (
+	defaultCanvas  = [2]float32{1920, 1080}
+	largeArtWidth  = fraction{5, 12}  // 800 of 1920
+	largeArtHeight = fraction{10, 27} // 400 of 1080
+	fullArt        = fraction{5, 6}   // 1600 of 1920, 900 of 1080
+)
+
+const (
+	// scaleWithScreenSize is CanvasScaler's ScaleMode that sizes the
+	// canvas from its reference resolution.
+	scaleWithScreenSize = 1
+	// maxCanvasAspect is the widest or tallest reference resolution
+	// taken as real; past it, a scaler is taken to be a typo.
+	maxCanvasAspect = 4
+)
+
+// fraction is a share of a canvas side, kept exact.
+type fraction struct{ num, den float64 }
+
+// share reports whether size is at least f of side.
+func share(size, side float32, f fraction) bool {
+	return float64(size)*f.den >= float64(side)*f.num
+}
+
+// canvases are the reference resolutions of the scene's canvas
+// scalers, by game object. A scaler that doesn't scale with the screen,
+// or whose resolution is implausible, has defaultCanvas.
+func (r *reader) canvases(objs []*object) map[int64][2]float32 {
+	out := map[int64][2]float32{}
+	for _, o := range objs {
+		if o.mb.GameObject.FileID != 0 || !o.mb.Enabled || !o.class.is("UnityEngine.UI.CanvasScaler") {
+			continue
+		}
+		size := defaultCanvas
+		if v, ok := r.decode(o); ok && num(v, "m_UiScaleMode") == scaleWithScreenSize {
+			x, _ := v.Get("m_ReferenceResolution", "x")
+			y, _ := v.Get("m_ReferenceResolution", "y")
+			if w, h := x.Float, y.Float; w > 0 && h > 0 && w <= h*maxCanvasAspect && h <= w*maxCanvasAspect {
+				size = [2]float32{float32(w), float32(h)}
+			}
+		}
+		out[o.mb.GameObject.PathID] = size
+	}
+	return out
+}
+
+// canvasOf is the canvas size art id is drawn on: that of the topmost
+// scaler at or above it, as Unity scales only a root canvas.
+func canvasOf(canvases map[int64][2]float32, id int64, parents []int64) [2]float32 {
+	size := defaultCanvas
+	if c, ok := canvases[id]; ok {
+		size = c
+	}
+	for _, g := range parents {
+		if c, ok := canvases[g]; ok {
+			size = c
+		}
+	}
+	return size
 }
 
 // decoded reports whether o's saved fields can be read.

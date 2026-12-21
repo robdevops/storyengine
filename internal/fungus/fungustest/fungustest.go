@@ -130,7 +130,7 @@ func core() []byte {
 
 // ui is the engine's button, whose click is an event, its event
 // trigger, with an event for each kind of pointer event it is given, its
-// text and its image.
+// text, its image and its canvas scaler.
 func ui() []byte {
 	clicked := cls("UnityEngine.UI", "ButtonClickedEvent", ser, event0)
 	button := &clrtest.Type{Namespace: "UnityEngine.UI", Name: "Button", Base: base(mono),
@@ -149,7 +149,12 @@ func ui() []byte {
 		Fields: []*clrtest.Field{field("m_Text", clrtest.String, serialize)}}
 	image := &clrtest.Type{Namespace: "UnityEngine.UI", Name: "Image", Base: base(mono),
 		Fields: []*clrtest.Field{field("m_Sprite", clrtest.Class(ext(Core, "UnityEngine", "Sprite")), serialize)}}
-	a := clrtest.Asm{Name: UI, Types: []*clrtest.Type{button, clicked, data, kind, trigger, triggerEvent, entry, text, image}}
+	scaleMode := enum("", "ScaleMode")
+	scaler := &clrtest.Type{Namespace: "UnityEngine.UI", Name: "CanvasScaler", Base: base(mono),
+		Fields: []*clrtest.Field{field("m_UiScaleMode", clrtest.ValueType(scaleMode), serialize),
+			field("m_ReferenceResolution", clrtest.ValueType(ext(Core, "UnityEngine", "Vector2")), serialize)}}
+	scaleMode.Outer = scaler
+	a := clrtest.Asm{Name: UI, Types: []*clrtest.Type{button, clicked, data, kind, trigger, triggerEvent, entry, text, image, scaler, scaleMode}}
 	return a.Bytes()
 }
 

@@ -482,6 +482,53 @@ func TestUnreadArt(t *testing.T) {
 	}
 }
 
+// TestCanvasArt: scene art is told by its share of the canvas it is
+// drawn on. Under a 1280x720 scaler, 600x300 art is large and 1100x620
+// art fills the screen; on the default 1080p canvas neither size would.
+// A scaler that doesn't scale with the screen, or whose resolution is a
+// typo, leaves the default canvas.
+func TestCanvasArt(t *testing.T) {
+	const (
+		constantPixelSize   = 0
+		scaleWithScreenSize = 1
+	)
+	s := garden()
+	transforms := map[int64]unitytest.Ref{}
+	art := func(name string, w, h float32) int64 {
+		sprite := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: name, Rect: [4]float32{0, 0, w, h}}.Bytes())
+		g := s.Object(name, true)
+		var b unitytest.W
+		s.AddTo(g, fungustest.UI, "UnityEngine.UI", "Image", true, b.PPtr(fungustest.Ref(sprite)).Out())
+		transforms[g] = fungustest.Ref(s.Raw(unity.ClassRectTransform, unitytest.Transform{GameObject: fungustest.Ref(g), Rect: true}.Bytes()))
+		return g
+	}
+	canvas := func(name string, mode int32, w, h float32, kids ...int64) {
+		g := s.Object(name, true)
+		var b unitytest.W
+		s.AddTo(g, fungustest.UI, "UnityEngine.UI", "CanvasScaler", true, b.I32(mode).F32(w).F32(h).Out())
+		var refs []unitytest.Ref
+		for _, k := range kids {
+			refs = append(refs, transforms[k])
+		}
+		s.Raw(unity.ClassRectTransform, unitytest.Transform{GameObject: fungustest.Ref(g), Children: refs, Rect: true}.Bytes())
+	}
+	wide, full, chip := art("Wide", 600, 300), art("Full", 1100, 620), art("Chip", 500, 300)
+	plain, tall := art("Plain", 600, 300), art("Tall", 900, 450)
+	canvas("SmallCanvas", scaleWithScreenSize, 1280, 720, wide, full, chip)
+	canvas("FixedCanvas", constantPixelSize, 1280, 720, plain)
+	canvas("TypoCanvas", scaleWithScreenSize, 1920, 10800, tall)
+	g := read(t, false, gate(), s)
+	sc := g.Scenes[1]
+	for id, want := range map[int64]bool{wide: true, full: true, chip: false, plain: false, tall: true} {
+		if sc.LargeArt[id] != want {
+			t.Errorf("art %d: large %v, want %v", id, sc.LargeArt[id], want)
+		}
+	}
+	if sc.OpeningArt != sc.UISprites[full] {
+		t.Errorf("opening art %v, want %v", sc.OpeningArt, sc.UISprites[full])
+	}
+}
+
 // TestGameStarted: a block started by GameStarted starts with its scene,
 // as one started by FlowchartEnabled does.
 func TestGameStarted(t *testing.T) {
