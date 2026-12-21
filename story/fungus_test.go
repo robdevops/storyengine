@@ -1444,3 +1444,34 @@ func TestFungusUnrunHandlers(t *testing.T) {
 		t.Errorf("notes %q", s.Notes)
 	}
 }
+
+// TestFungusNewerForms: an If and a SetVariable saved in the form newer
+// Fungus uses, with the variable in an anyVar, aren't run: the If is
+// taken as false and both are noted.
+func TestFungusNewerForms(t *testing.T) {
+	g := &fgame{}
+	n := g.intVar("rings", 0)
+	start := g.block("Start", enabled)
+	anyVar := ent("anyVar", vObj(ent("variable", vRef(n.ID)), ent("data", vObj(ent("integerData", g.intData(1))))))
+	start.Commands = []*fungus.Cmd{
+		g.cmd("Fungus.SetVariable", 0, ent("variable", vRef(0)), ent("setOperator", vInt(0)), anyVar),
+		g.cmd("Fungus.If", 0, ent("variable", vRef(0)), ent("compareOperator", vInt(0)), anyVar),
+		g.say(aliceSays, 1, "Set."),
+		g.cmd("Fungus.Else", 0),
+		g.say(aliceSays, 1, "Not set."),
+		g.cmd("Fungus.End", 0),
+	}
+	s := parseFungus(t, gateGame(g.flowchart([]*fungus.Var{n}, start)), gardenOptions())
+	got := playFungus(t, s, nil)
+	if want := []string{"Not set."}; !slices.Equal(got.lines, want) {
+		t.Errorf("lines %q, want %q", got.lines, want)
+	}
+	for _, want := range []string{
+		"left out: 1 If and ElseIf commands in the form newer Fungus saves, which isn't read, taken as false",
+		"left out: 1 SetVariable commands in the form newer Fungus saves, which isn't read",
+	} {
+		if !slices.Contains(s.Notes, want) {
+			t.Errorf("notes %q, want %q", s.Notes, want)
+		}
+	}
+}

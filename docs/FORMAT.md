@@ -1336,8 +1336,8 @@ rewinds and checkpoints work the same.
 | `Say` | its lines, one a post: `{wc}`, `{wi}`, `{wp}`, `{c}` and `{x}` start a new one; `{w=2}` is `<<beat 2s>>` before the next, `{i}` to `{/i}` italics, `{b}` to `{/b}` bold, `{$rings}` the variable; other tags are left out; one that extends the line before it joins it |
 | `Menu` | `<<choice [[Open the gate\|s1 Gate]]>>`, offered once the game is idle, hidden once its block has played if Fungus hides it; a block that starts with the reader's own line has it as the choice's reply, said once |
 | `Call` | `<<display "s1 Bell">>`; one that stops its block plays nothing after it; one that starts its block again, or would show blocks too deep, goes on by a link where no choice is offered |
-| `If`, `ElseIf`, `Else`, `End` | `<<if>>`, `<<elseif>>`, `<<else>>`, `<<endif>>` |
-| `SetVariable`, `RandomInteger` | `<<set>>`; a bool is 1 or 0, and a random number never reaches its maximum, as in Unity |
+| `If`, `ElseIf`, `Else`, `End` | `<<if>>`, `<<elseif>>`, `<<else>>`, `<<endif>>`; a condition in the form Fungus 3.13 and later saves (an `anyVar` or a list of `conditions` in place of the variable) isn't read: it is taken as false, and a note counts it |
+| `SetVariable`, `RandomInteger` | `<<set>>`; a bool is 1 or 0, and a random number never reaches its maximum, as in Unity; a `SetVariable` in the newer form isn't run, and a note counts it |
 | `SaveVariable`, `LoadVariable` | `$pp_KEY`, the value saved under `KEY` |
 | `Wait` | `<<beat>>`, if a second or more |
 | a message a block starts on | plays the blocks that start on it |

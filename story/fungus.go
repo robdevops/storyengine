@@ -1935,8 +1935,22 @@ func (w *fWriter) operand(f layout.Value, field, kind string) string {
 	return "0"
 }
 
+// newerFungus reports whether a command's variable is given only in the
+// form Fungus 3.13 and later save it, which isn't read: an anyVar's
+// variable, or a list of conditions, in place of its own variable.
+func newerFungus(f layout.Value) bool {
+	if !fRef(f, "variable").Null() {
+		return false
+	}
+	return !fRef(f, "anyVar", "variable").Null() || len(fField(f, "conditions").Items) > 0
+}
+
 // cond is an If's or ElseIf's condition.
 func (w *fWriter) cond(cm *fungus.Cmd) string {
+	if newerFungus(cm.F) {
+		w.c.notes["If and ElseIf commands in the form newer Fungus saves, which isn't read, taken as false"]++
+		return "0 is 1"
+	}
 	n, v := w.varOf(fRef(cm.F, "variable"))
 	op := fInt(cm.F, "compareOperator")
 	_, ok := dataKind(kindOf2(v))
@@ -2521,6 +2535,10 @@ func (c *fConv) hasVar(key string) string {
 
 // set writes a SetVariable.
 func (w *fWriter) set(cm *fungus.Cmd, st *fState) {
+	if newerFungus(cm.F) {
+		w.c.notes["SetVariable commands in the form newer Fungus saves, which isn't read"]++
+		return
+	}
 	n, v := w.varOf(fRef(cm.F, "variable"))
 	_, ok := dataKind(kindOf2(v))
 	if n == "" || !ok {
