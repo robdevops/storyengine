@@ -14,11 +14,13 @@ that adds any of it.
       Each STORY_FILE can instead be an app's package: an .apk, or a
       zip of APKs (its base.apk, a bundle's splits/base-master.apk, or
       its only other .apk). It is read in memory, never unpacked: from each
-      compiled ink JSON in its assets/, every text token and the names
-      of its knots, stitches and variables; from each string table (a
-      flat JSON object of 50 or more strings), every value. Each of
-      those texts is learnt as a line of a story is, and also whole, as
-      a choice is.
+      compiled ink JSON in its assets/, every text token, learnt as a
+      line of a story is and also whole, as a choice is, and the names
+      of its knots, stitches, variables and lists, learnt as a passage's
+      name is and also as the words they join (a_b as "a b"); from each
+      string table (a flat JSON object of 50 or more strings), every
+      value, learnt as a line of a story is. An entry over 64 MB is
+      skipped, and counted.
   scripts/textguard.py selftest
       Check that build and check work, on an invented package, with a
       guard file of their own.
@@ -41,6 +43,7 @@ RUN = 5  # words in a run of story text that may not be repeated
 TITLE_FILES = {"GAMES.md", "series.go"}  # the only files a game's title may appear in: the list of games, and the built-in headings and dates (the owner's exception)
 KINDS = ("single", "phrases", "runs", "titles")
 TABLE = 50  # strings a flat JSON object holds, at least, to be read as a string table
+MAX_ENTRY = 64 << 20  # the largest JSON entry of a package read, in bytes (package.go: maxEntry)
 PREFIX = re.compile(r"^\s*[^\W\d_]+\s*=\s*")  # a speaker's prefix, "Name = ", on a line of ink
 
 
@@ -71,15 +74,20 @@ def build(args):
         (single if len(ws) == 1 else phrases).add(h(ws))
     for f in files:
         if zipfile.is_zipfile(f):
-            with zipfile.ZipFile(f) as z:
-                texts, ids, inks, tables = package_texts(z)
-            if texts is None:
+            try:
+                with zipfile.ZipFile(f) as z:
+                    p = package_texts(z)
+            except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, EOFError, NotImplementedError) as e:
+                sys.exit(f"textguard: {f}: {e}")
+            if p is None:
                 sys.exit(f"textguard: {f}: no assets/ in it, and no base.apk or other .apk with one")
-            print(f"textguard: {f}: {inks} ink files, {tables} string tables")
-            for t in texts:
+            print(f"textguard: {f}: {p['inks']} ink files, {p['tables']} string tables, {p['big']} entries over the limit skipped")
+            for t in p["lines"]:
                 learn_line(t, single, phrases, runs)
-            for name in ids:
-                learn_name(name, single)
+            for t in p["values"]:
+                learn_runs(t, runs)
+            for name in p["ids"]:
+                learn_id(name, single, phrases)
             continue
         text = open(f, encoding="utf-8", errors="replace").read()
         for name in re.findall(r"(?m)^::\s*([^\[{\n]+)", text):
@@ -99,6 +107,17 @@ def learn_name(name, single):
     name = name.strip()
     if ("_" in name or len(name) >= 11) and not name.startswith("Story"):  # Story…: Twine's own
         single.add(h(words(name.replace("_", ""))))
+
+
+def learn_id(name, single, phrases):
+    """Learns a knot's, stitch's, variable's or list's name from a
+    package: as a passage's name, and, if it joins 2 to 13 words and has
+    8 characters, as those words (north_road as "north road"), the way
+    code and prose write it."""
+    learn_name(name, single)
+    ws = words(name)
+    if "_" in name and 2 <= len(ws) <= 13 and len(name.strip()) >= 8:
+        phrases.add(h(ws))
 
 
 def learn_phrase(label, phrases):
@@ -172,16 +191,21 @@ def main_apk(z):
 def package_texts(z):
     """The texts of a package zip's compiled ink and string tables in its
     assets/, or, if it has none, its main APK's (main_apk), read in
-    memory: (texts, names, ink files, string tables), or Nones if it has
-    no assets/ or APK."""
+    memory, the APK as a stream: a dict of the ink's lines, the tables'
+    values, the ink's names (ids), and the counts of ink files, string
+    tables and entries skipped as over MAX_ENTRY; or None if it has no
+    assets/ or APK."""
     if not any(n.startswith("assets/") for n in z.namelist()):
         apk = main_apk(z)
         if apk is None:
-            return None, None, 0, 0
-        z = zipfile.ZipFile(io.BytesIO(z.read(apk)))
-    texts, ids, inks, tables = [], set(), 0, 0
+            return None
+        z = zipfile.ZipFile(z.open(apk))
+    lines, values, ids, inks, tables, big = [], [], set(), 0, 0, 0
     for info in z.infolist():
         if info.is_dir() or not info.filename.startswith("assets/") or not info.filename.lower().endswith(".json"):
+            continue
+        if info.file_size > MAX_ENTRY:
+            big += 1
             continue
         b = z.read(info)
         try:
@@ -190,11 +214,16 @@ def package_texts(z):
             continue
         if is_ink(b):
             inks += 1
-            ink_texts(doc, texts, ids)
+            ink_texts(doc, lines, ids)
+            lists = doc.get("listDefs") if isinstance(doc, dict) else None
+            for name, items in (lists.items() if isinstance(lists, dict) else ()):
+                ids.add(name)
+                if isinstance(items, dict):
+                    ids.update(items)
         elif isinstance(doc, dict) and len(doc) >= TABLE and all(isinstance(v, str) for v in doc.values()):
             tables += 1
-            texts.extend(doc.values())
-    return texts, ids, inks, tables
+            values.extend(doc.values())
+    return {"lines": lines, "values": values, "ids": ids, "inks": inks, "tables": tables, "big": big}
 
 
 def save(add):
@@ -277,7 +306,7 @@ def selftest():
         "^Bob = The lanterns in the orchard are lit", "\n",
         {"VAR?": "lantern_count"}, "done",
         {"orchard_gate": [["^Alice = Meet me at the old mill", "\n", None]], "#f": 1}],
-        "done", None], "listDefs": {}}
+        "done", None], "listDefs": {"Kite_colours": {"sky_blue_tail": 1, "red": 2}}}
     table = {f"key{i}": f"Entry number {i}" for i in range(TABLE - 1)} | {"away": "Alice is out walking her kite"}
     small = {f"small{i}": "Bob paints a blue boat today" for i in range(TABLE - 1)}
     mixed = {f"mixed{i}": "Bob paints a red boat today" for i in range(TABLE)} | {"n": 3}
@@ -298,9 +327,16 @@ def selftest():
         "the lanterns in the orchard are lit tonight": True,  # a run of 5
         "Alice said meet me at the old mill": True,  # a run in a knot
         "orchardgate": True,  # a knot's name
+        "orchard_gate": True,  # as code writes it
+        "-> orchard_gate": True,
         "lanterncount": True,  # a variable's name
-        "Alice is out walking her kite": True,  # a string table's value
-        "Entry number 7": True,
+        "lantern_count": True,
+        "kite_colours": True,  # a list's name
+        "kitecolours": True,
+        "sky_blue_tail": True,  # a list's item
+        "Alice is out walking her kite": True,  # a string table's value, a run of 5
+        "Entry number 7": False,  # a short table value: not a phrase
+        "Bob = Entry number 7": False,
         "Bob paints a blue boat today": False,  # under 50 strings: no table
         "Bob paints a red boat today": False,  # not all strings: no table
         "Bob sings by the quiet river": False,  # no inkVersion: not ink
@@ -333,8 +369,25 @@ def selftest():
                         failed.append(f"{kind}: {text!r} {'passed' if refused else 'refused'}")
             os.environ["STORYENGINE_TEXTGUARD"] = os.path.join(tmp, "none", "guard.json")
             with zipfile.ZipFile(io.BytesIO(b"PK\x05\x06" + bytes(18))) as z:
-                if package_texts(z)[0] is not None:
+                if package_texts(z) is not None:
                     failed.append("a zip with neither assets/ nor an APK was read")
+            for name, inner in (("not a zip", b"not a zip"), ("empty", b"")):
+                path = os.path.join(tmp, "bad.zip")
+                with zipfile.ZipFile(path, "w") as z:
+                    z.writestr("base.apk", inner)
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        build([path])
+                    failed.append(f"a base.apk that is {name} was read")
+                except SystemExit as e:
+                    if not str(e.code).startswith(f"textguard: {path}: "):
+                        failed.append(f"a base.apk that is {name}: {e.code!r}")
+            path = os.path.join(tmp, "big.zip")
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("assets/big.json", b" " * (MAX_ENTRY + 1))
+            with zipfile.ZipFile(path) as z:
+                if package_texts(z)["big"] != 1:
+                    failed.append("an entry over the limit was not skipped")
         finally:
             if saved is None:
                 os.environ.pop("STORYENGINE_TEXTGUARD", None)
