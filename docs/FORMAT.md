@@ -207,7 +207,8 @@ It caught! The lights are coming back on.
     asks for, like personal data: such a `<<textinput>>` is left
     out, as if declined.
   - `busy: every delay` posts the busy line at every delay, not only
-    from 30 seconds.
+    from 30 seconds; `busy: own only` posts none at a delay, however
+    long, but one its link gives itself (`[[delay 2h^Bob is out|Shed]]`).
   - `pace: 1s + 50ms a character` is how long a line takes to read:
     the line after it waits that, one second and 50 milliseconds for
     each of its characters here, each counting one. `, at most 6s`
@@ -315,7 +316,17 @@ package names its pictures. A story with no package, or whose package
 shows no pictures, leaves the macro out, its line plain text, and
 `storyengine check` counts them; one that names no picture is left out,
 and check reports it. A picture that can't be read is left out, the
-caption posted alone.
+caption posted alone. A picture on a line of the reader's own with no
+caption is posted with "**You**:", as their lines are, in every story.
+
+`<<audio hello.mp3>>` plays a sound clip of the story's game package on
+its line, the rest of the line, perhaps none, its caption: the clip is
+posted as a voice message, on its own, before any question, and the
+next line waits as long as it plays, up to a minute. A clip that is no
+MP3, or is over 2 MB, is not posted, its caption posted alone, and the
+log says so. A story with no package, or whose package has no sounds,
+posts each such line as its text alone, and `storyengine check` counts
+them.
 
 `<<slow>>` and `<<endslow>>`, each alone on its line, make the lines
 between them take three times as long to read, so the line after each
@@ -515,8 +526,11 @@ them (Slim packages, below). Its story files are read from the top of
   waypoints, categories and strings files, JSON or Android XML, and a
   waypoints app's `engine.js` and `styles.json`; an `.nge` story's
   `.nge`, `Localization.xml` and `game.cfg` files, in folders of
-  `assets/` (below); and the APK's code, manifest, resource table and
-  layouts (below). Others are left out, without a note.
+  `assets/` (below); compiled ink parts, found by their first bytes,
+  and, in a package that has them, the JSON files beside them
+  (Compiled ink packages, below); and the APK's code, manifest,
+  resource table and layouts (below). Others are left out, without a
+  note.
 - A game folder holds the game only: a Twee file beside
   the package is left out, with a note; put a story of your own in a
   folder of its own. Of two packages, the first with story files is
@@ -850,6 +864,12 @@ slimmed. It keeps:
   the code may choose for a picture row, and each an `<<img>>` names;
 - each sound clip an `<<audio NAME>>` plays: the file NAME of the main
   APK, by its path in it, as a picture's;
+- for a compiled-ink story (Compiled ink packages, below): every ink
+  part and the JSON files read with them, each texture the story's
+  picture names are looked up among, whether found or not, so the copy
+  finds the same pictures, each voice clip, and its journey map's
+  files: its tables, tiles and path pictures. Music and sound effects
+  are left out;
 - for a story with a map, each file the map screen draws with, for
   every way to give each of the screen's variables no value or one the
   story's `<<set>>`s give it, up to 512 ways: its layout,
@@ -1483,6 +1503,242 @@ what was derived from the code, by kind, and says how New Game starts
 the story, or why it is not read, and whether the title shown with no
 ending marked is played as New Game or stays an ending. Neither shows any of the game's
 text.
+
+## Compiled ink packages
+
+Some chat games are written in [ink](https://www.inklestudios.com/ink/)
+and ship its compiled JSON in their Android package. The engine plays
+such a story as it is interpreted, line by line, with no Twee made from
+it: an ink runtime of its own reads the compiled parts, and a chat host
+turns what they print into posts. Endings, checkpoints, rewinds, past
+choices, fast mode and `kept:` work as for any story. Nothing about one
+game is in the code: who speaks, which lines are directions to the app
+rather than text, the story's day counter and the map are each found by
+their shape in the package's own files, and a rule that finds nothing,
+or more than one answer, makes nothing.
+
+- **What is read:** the package is found as any game package is (Game
+  packages, above). Each `.json` file up to four folders down in
+  `assets/` that no other reader reads is sniffed: only its first 64
+  bytes are read. One that starts, after a byte order mark and spaces,
+  with `{` and the key `"inkVersion"` is an ink part. Only a package
+  with a part reads its other such files, whole: a flat object of at
+  least 50 strings, in a language by its name, is a strings table, and
+  the rest can hold a map (below). So a package with no ink reads no
+  more than the sniffs. A file's language is the code after the last
+  `-`, `_` or `.` of its name: `talk-en.json`, `strings_fr.json`.
+- **Stories:** a story for each language that has both parts and a
+  strings table, its id the folder's or package's, `_` and the
+  language, its title the app's name in that language where the
+  manifest has one. Parts in no language, or in a language with no
+  table, are left out, and check says so.
+- **What plays:** the part of ink such stories use: text, choices,
+  diverts, conditions, variables and visit counts. A part that can't
+  be read, or that uses functions, tunnels, threads, random numbers,
+  shuffles, turn counts, lists, tags or rounding, leaves its story
+  out, and check says why, naming each kind it met: a play is saved as its choices
+  and replayed from them, so the story must play the same each time.
+- **Parts:** a story's parts play one after another: first those with
+  no choice, by name (introductions), then the others, by name. A part
+  that reaches `done` goes on into the next, its globals carried over
+  by name; the last part's `done` is an ending, as `end` is anywhere.
+  Every `end` has an ending id made from the text around it, so the
+  endings found keep counting when the package is updated.
+
+### Who speaks
+
+The story's lines are read once, as written, for a speaker
+convention: a line that starts with a capitalised word and `=`, as in
+`Alice = Hi Bob!`. If at least half of its lines start so, with two or
+three words each starting at least 1% of them, the most frequent is
+the texter, the one the chat is with, and **every other line is the
+reader's own**: one with another word or with none, the word and `=`
+cut off. The texter's lines are posted with the texter's name as the
+story writes it (`**Alice:** Hi Bob!`), and the reader's as their own
+replies are, "**You**: _On my way._", with no "typing…". Two words starting
+the same number of lines, or no convention, make every line narration,
+and check says so.
+
+### Directions to the app
+
+A line that is a word of three or more capitals and an argument, as
+`PAUSE 10m DOZING`, can be a direction to the app rather than text. A
+word is one only if it starts at least 5 lines and at least 95% of
+them fit one of the shapes below, tried in order. Where a word stands
+is learned too: on its own, after a speaker's `=`, or as a choice's
+text; a use of it anywhere that holds under 5% of its uses, or one
+that doesn't fit its shape, is posted as text and counted.
+
+| Shape of the argument | What it is | What the chat gets |
+|---|---|---|
+| a length, `10m`, `30s`, `2h`, perhaps with a word in capitals after it, `10m DOZING` | a wait, with a status if it has the word | below |
+| a time, `7:05` | the story clock set | nothing |
+| one name, 90% of uses naming a picture of the package | a picture | the picture |
+| one name, 90% of uses naming an `.mp3` of the package | a voice message | the clip |
+| a whole number, 95% of uses after the texter's `=` | the texter typing | nothing: the bot's own typing and pace stand in |
+| numbers or words in capitals | a music cue | nothing, counted |
+
+The words themselves are the story's own, `PAUSE` or `HOLD` alike: a
+story whose words differ but whose shapes are the same plays the same.
+Lines are cleaned first: spaces and line breaks trimmed, tabs made
+spaces, NULs dropped; an empty line is skipped.
+
+### Waits, status and busy lines
+
+- **A wait** takes its own length in the chat, scaled by
+  `STORY_SPEED` and fast mode as any delay is.
+- **A wait with a status**, as `PAUSE 10m DOZING`, is a delay that
+  ends the turn. If the status is new, the delay posts a busy line
+  last, in italics within square brackets, "_[Alice is dozing]_";
+  the same status again posts nothing. The texter's next line ends the
+  status, as coming back online, and posts nothing.
+- **The busy text** comes from the story's strings table: the group of
+  keys that has, after one prefix, a key for each status word in lower
+  case (`presence-dozing`, `presence-errand`). If exactly one other key
+  of the group has a text that ends in a space or `:`
+  (`presence-shift`, "Alice is "), the line is that text and then the
+  status's own in lower case ("Dozing" makes "Alice is dozing"); else
+  it is the status's text alone. With no table, no such group, or a
+  text with a line break in it, the wait posts no line, and check
+  counts those.
+- **A wait with no status** is a pause before the next line the chat
+  posts, as `<<beat>>` is, up to an hour; a longer one, or one with no
+  line after it before a question or an ending, is a delay, with no
+  busy line (`busy: own only`, Passages, above). A wait of 0 does
+  nothing, and waits before a choice's reply move only the story clock.
+- Every line of the bot's own about the story, its busy line, "_[The
+  story is loading.]_" while a story is still being prepared after a
+  restart and "_[The story was updated, so it goes on from Day 3.]_",
+  is posted the same way, in italics within square brackets. Busy lines
+  a Twee story writes (`StoryBusy`) are posted as written.
+
+### The story clock and days
+
+A story can count days by its own clock, the time of day its waits and
+clock lines make, as the app did. The engine keeps that clock apart from
+the chat's real time:
+
+- **The clock** starts at midnight of day 0 and runs on through the
+  parts that have waits or clock lines; a part with neither leaves it
+  alone, and its lines count toward no day. A clock line `h:m` sets it to that time
+  of its day, or of the next day if that is earlier. A wait moves it
+  on by its length; a wait over five minutes moves it k times as far.
+- **k** is read from the story itself: the story is played 10 times,
+  choosing at random, for each k of 1, 1.5, 2, 2.5, 3, 3.5, 4, 5 and
+  6, and each time the forward jumps its clock lines make are summed.
+  The k whose waits best agree with the story's own clock lines, the
+  lowest sum, is used if it is clearly best, at most 0.9 of the lower
+  of its two neighbours'; else k is 1, waits at their face value.
+  This runs once, when the story is first read; the cache keeps it.
+  The five minutes are the one fixed number: the app's rule, which no
+  story's content gives away.
+- **A new day** starts at the first line the chat posts on a date of
+  the clock later than any seen before: message, picture, voice or
+  typing line alike.
+- **The day counter:** a global the story reads, never sets, declares
+  0, and compares or counts with, in a story with a clock, is its day
+  counter, if exactly one is so. The engine adds 1 to it as each day
+  starts, just after that day's first line, so that line sees the old
+  value and the next the new one. A story with none, or more than one,
+  has no counter, and check says why.
+- **Floors:** a global declared 0 or more, that the story sets,
+  compares only with numbers of 0 or more, prints, and takes numbers
+  off, is an amount that never goes below 0: the engine sets it back to
+  0 when it does, after each line. Other globals are left as they are.
+
+### Day N checkpoints
+
+In a story with days, the start is the checkpoint "Day 1", and each day
+after it one of its own, "Day 2", "Day 3", reached where that day's
+first line is posted. A turn that reaches a new day partway is cut
+there, so the checkpoint starts its day. Where every choice of a
+question starts the new day with its reply, as when no wait or clock
+line comes between a choice and its reply, the checkpoint is the
+question itself, so rewinding to it asks again; else it is just after
+the choice. A rewind to a day plays its counter's step again, so the
+story sees the right day.
+
+Checkpoints are reached and kept from the start, but, as for every
+story, `/story rewind` and the ending's ⏪ buttons offer them only once
+the story has reached an ending (Rewinding, docs/DETAILS.md). No "Day N"
+line is posted in the chat: the checkpoint's label is all.
+
+### Pictures and voice messages
+
+- **Pictures** are the package's XNB textures, found by the name a
+  picture line gives, case aside and a trailing `@…` cut off: the one
+  texture of that name, from the folder that holds the most of the
+  story's pictures; else, for `a-b`, the textures `a` and `b` in two
+  folders, drawn as one, the top layer over the bottom one scaled to
+  cover it; else the one `name_X` texture, a letter after the `_`,
+  where no plain `name` exists. Several such textures and no plain one,
+  or none at all, leave the line out, and check counts it. A texture is
+  cropped to its pixels that aren't see-through, drawn on black and
+  sent as a JPEG of at most 2 MB, read a few lines ahead of its line
+  while other chats go on. The texter's picture is posted with the
+  texter's name; the reader's, and a picture chosen as a reply, with
+  "**You**:". A choice that is a picture is the button "📷", numbered
+  when several show.
+- **Voice messages** are the package's `.mp3` files, by the name a
+  voice line gives: the one in the folder named after the story's
+  language, else in `en`, else the one of that name. One from another
+  language's folder is counted. Each is posted as a voice message of
+  the texter's, on its own, never with a question's buttons: signalbot
+  sends it as a voice message on Telegram, Signal and Discord. A clip
+  over 2 MB, or no MP3, is not posted, and the log says so. The next
+  line waits as long as the clip plays, up to a
+  minute, at the story's speed.
+- **Choices** are the ink's choices, as buttons, each with the reply it
+  posts: the first message after it, said once as the reader's.
+
+### The journey map
+
+A package can hold a map of the story's journey: a JSON file with
+tables of points (each an integer id and `[tile, x, y]`) and one table
+of paths between two of them (`"3-7"`), each drawn by a picture of its
+name or made of other paths; a set of square map tiles numbered from 0;
+the folder of path pictures; a global the story sets, to ten or more
+point ids and never reads, that moves the reader on it; and perhaps a
+strings-table key family naming the points, `place-3`. Each is found by
+its shape: at least 90% of the paths' ends ids of one table, the tiles'
+grid the width whose edges continue each other clearly better than any
+other's, the path folder the one with pictures for at least 90% of the
+paths. A package where any is missing, or ambiguous, has no map, and
+check says why, by counts.
+
+- **Posts:** the first move posts "[command unlocked: /story map]",
+  then the map is posted after each move, captioned with what the
+  strings table calls the point reached, and in full, every place reached, before the
+  ending. `/story map` posts it at any time once the reader has moved,
+  as for a map of an app's screen (Maps, docs/DETAILS.md).
+- **Drawing:** the tiles around the journey, with the paths taken
+  drawn over them in one dark colour, a dot at each place reached and a
+  ring at the current one, the engine's own style; the positions and
+  the tiles are the package's. A path with no picture is not drawn.
+  Rewinds and past choices show the map as it was there.
+
+### What is left out
+
+- Music: its cues post nothing; check counts them.
+- Subtitles for voice messages that only the app's code holds: the
+  clips are posted without them, and check counts the clips taken from
+  another language's folder.
+- The app's picture effects, its scale, blur and tilt, and its fades:
+  pictures are posted as they are.
+- The app's own timing of bubbles, pictures and typing: the bot's pace
+  stands in. An app's clock can also start at another time of day, or
+  move on for long messages: measured, neither changes a day, so
+  neither is played.
+
+`storyengine check` says what it can't play: a part that can't run, no
+ending, and, for a check alone, which plays a sample of 30 random
+plays, those that end in an error, run out or stick; with none of
+these it prints `ok, interpreted, N endings`. `storyengine check -v`
+counts what it learned: the speakers' lines, each direction's uses, the status words and where the busy text
+came from, the pictures and clips found and left out, the questions
+where a day might not be stable, the day counter, the floors, k and the
+map, and the sample's days, floors and endings on a voice message.
+Neither shows any of the story's text.
 
 ## Checking a story
 

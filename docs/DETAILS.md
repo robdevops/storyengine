@@ -604,6 +604,85 @@ engine waits as signalbot would have it, and the held posts go out in
 order. Variables a story keeps across playthroughs (`kept:`) are
 saved with the chat, so they outlast a restart too.
 
+## Interpreted stories
+
+A compiled-ink story (docs/FORMAT.md, Compiled ink packages) is not
+made into passages: it is played by an engine, `story.Engine`, that
+interprets it as it goes. The chat plays it as it plays a Twee story,
+its posts, delays, questions, checkpoints and endings the same; only
+where the play is in the story is the engine's.
+
+- **The interface** (`story/engine.go`): `Step(state, target, vars)`
+  plays on from a state, a play's place as bytes the engine gave, along
+  a target, and gives a `Turn`: the lines to post, as a passage's
+  render gives them, the new state, the kept variables, a `Place` and
+  perhaps a `Mark`. A target is `EngineStart` for a new play,
+  `EngineGo` to go on after a delay, a choice's target, or a mark's id,
+  to go on from that checkpoint. `Place` is what the play keeps as its
+  passage: an ending's id at an ending, else `EngineGo`, so past
+  choices, moved saves and the endings found treat it as a passage.
+  `Has` accepts every id the engine gives out; `Endings` and `Sites`
+  are its endings and its choice points, for playthroughs; `Assets`
+  its pictures and clips, for slim and check; `Check` its problems
+  only, counts going into notes; `Run` one random play, for
+  `storyengine playthrough` and the check's sample; and `Carry`, below.
+  The engine keeps nothing of a play: one engine serves every chat.
+- **States are paths:** a play's state is the build of the story it
+  was made on, the first 8 bytes of a hash of its parts and of the
+  engine's rules, then the choices taken from the start, each as its
+  place among those shown and a 2-byte hash of its text and of the
+  knot or stitch it is in, then how many lines on from the last one,
+  or that the play is at the question or the end that follows it.
+  The story plays the same each time, so replaying the path gives the
+  play back. It takes about 3 bytes a choice: some hundreds of bytes
+  for a whole story. A chat keeps each state once, in `story.json`, by
+  the first 12 bytes of its SHA-256, however many checkpoints and
+  questions have it, and drops it once none does.
+- **The cache:** the engine keeps the plays it made last, 256 of them,
+  by a hash of their state, so a tick goes on with no replay; a state
+  not kept is replayed from the start. A state
+  kept is never changed: each Step plays on from a copy of it.
+- **Carrying over:** when the package is updated, or the engine's
+  rules change, a state of the old build is replayed onto the new one:
+  each choice is matched by its place where its hash agrees, else by
+  the one choice shown with its hash, so a line put in elsewhere
+  changes nothing. `Carry` is exact when every choice still matches;
+  else it gives the last checkpoint passed before the first that
+  doesn't. After a restart each play on is carried as the stories are
+  read: an exact one goes on as it was, else it starts again from that
+  checkpoint, or the newest one reached that fits, or the start,
+  posting "_[The story was updated, so it goes on from Day 3.]_" (or
+  "…from the start.") first; the log says `carried over: exact`, `from
+  a checkpoint` or `from the start`, with no text. A rewind to a
+  checkpoint that no longer carries exactly says "That checkpoint is
+  gone; restarted from the start.", and a past choice that no longer
+  fits "That choice is too old to go back to.".
+- **Loading:** the first read of a package learns its story, which
+  takes a while: the story is played 90 times to find its clock's k.
+  The cache keeps what was learned, so a later start rebuilds the
+  engine at once, in the background, never holding up other chats. A
+  play that comes due before its engine is ready waits 2 seconds at a
+  time, posting "_[The story is loading.]_" once.
+- **Package files:** a package's pictures, clips and map tiles are read
+  from its APK, kept open while the engine runs. An APK stored in the
+  package is read where it is; one compressed in it is unpacked once,
+  to a file only the engine can read in `story-cache/apk/` under
+  `STORY_STATE_DIR`, replaced when the package changes.
+- **The conformance suite** (`story/enginetest`):
+  `enginetest.Conformance(t, engine, enginetest.Options{Kept: …,
+  Reset: …})` checks, on seeded random walks, what every engine must
+  keep to: the same seed gives the same turns and states; a state
+  stepped again, its cache cleared, gives the same turn; every id a
+  turn gives is one `Has` accepts, and an ending's is one of `Endings`;
+  each turn ends in exactly one of choices, a delay, going on, or an
+  end; entering a mark gives the same mark and goes on as before;
+  `Check` is empty on a story with no problems; `Carry` of a state on
+  its own build is exact and the same; `Run` is a loop over `Step`;
+  turns' variables are only the engine's own and the kept ones; and
+  each line's pictures, clips and beats belong to a line. It runs
+  against a scripted fake engine (`enginetest.Fake`) and the ink engine
+  (`internal/inkchat`), with its cache on and off.
+
 ## What it keeps
 
 `STORY_STATE_DIR/story.json`, rewritten whole on each change:
@@ -631,6 +710,10 @@ saved with the chat, so they outlast a restart too.
     whether the line that it is open has gone, and the places posted,
     each a variable and its value, since the playthrough began or was
     last rewound;
+  - for an interpreted story (Interpreted stories, above), each
+    play's, checkpoint's and question's state, kept once by its key in
+    the chat's table of states, and the lists of checkpoints its
+    questions had reached, kept once each;
   - for a parser game, the name of its autosave folder, in the
     `interactive` folder in `STORY_STATE_DIR`, the commands typed
     while the game was answering, and its status line as last shown;

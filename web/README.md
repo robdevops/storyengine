@@ -1252,6 +1252,10 @@ scenes name their files by path).
 
 ## Limitations
 
+- Compiled ink packages (docs/FORMAT.md, Compiled ink packages) play
+  in the chat only: the player doesn't read their ink, pictures or
+  voice messages. Playing them here, with the game's own look, is
+  issue #114.
 - A look of the third kind: the app's code runs without its error
   handlers (a call that fails ends that run of it), and its debug
   buttons are not shown.

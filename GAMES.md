@@ -56,6 +56,12 @@ as "extra 1". Endings are those reached out of those listed.
 | Checksum | Game | Language | Endings | Errors | Stuck | Never offered |
 |----------|------|----------|--------:|-------:|------:|--------------:|
 | 3f7f6e5cfc88 | Missed Messages | en | 4/4 | 0 | 0 | 37 |
+| 6e2b999ad4d1 | A compiled-ink game, title to come | de | 18/32 | 0 | 0 | 245 |
+| 6e2b999ad4d1 | A compiled-ink game, title to come | en | 18/32 | 0 | 0 | 245 |
+| 6e2b999ad4d1 | A compiled-ink game, title to come | es | 18/32 | 0 | 0 | 245 |
+| 6e2b999ad4d1 | A compiled-ink game, title to come | fr | 18/32 | 0 | 0 | 238 |
+| 6e2b999ad4d1 | A compiled-ink game, title to come | it | 18/32 | 0 | 0 | 245 |
+| 6e2b999ad4d1 | A compiled-ink game, title to come | ja | 18/32 | 0 | 0 | 245 |
 | ad0ef9a396de | Lifeline: Halfway to Infinity | zh | 1/2 | 0 | 0 | 722 |
 | ad0ef9a396de | Lifeline: Halfway to Infinity | de | 1/2 | 0 | 0 | 722 |
 | ad0ef9a396de | Lifeline: Halfway to Infinity | en | 1/2 | 0 | 0 | 722 |
