@@ -1,5 +1,8 @@
 # Games
 
+The games storyengine knows about: the game-specific data in the code,
+and the playthrough results of the packages tested so far.
+
 ## Game-specific data in the code
 
 storyengine works out almost everything from a game's own package. A few
@@ -41,3 +44,72 @@ the package holds it.
 | Lifeline: Crisis Line | a blue silhouette | ❓ |
 
 A speaker whose picture isn't in the table is marked by their style id.
+
+## Playthrough results
+
+Random playthroughs of the packages tested so far, with seed 1, 100
+runs per story and at most 10000 steps per run (README, "Random
+playthroughs"). A package is named by the first 12 digits of its
+SHA-256, and has a row per story: each language, and each extra story
+as "extra 1". Endings are those reached out of those listed.
+
+| Checksum | Game | Language | Endings | Errors | Stuck | Never offered |
+|----------|------|----------|--------:|-------:|------:|--------------:|
+| 3f7f6e5cfc88 | Missed Messages | en | 4/4 | 0 | 0 | 37 |
+| ad0ef9a396de | Lifeline: Halfway to Infinity | zh | 1/2 | 0 | 0 | 722 |
+| ad0ef9a396de | Lifeline: Halfway to Infinity | de | 1/2 | 0 | 0 | 722 |
+| ad0ef9a396de | Lifeline: Halfway to Infinity | en | 1/2 | 0 | 0 | 722 |
+| ad0ef9a396de | Lifeline: Halfway to Infinity | es | 1/2 | 0 | 0 | 722 |
+| ad0ef9a396de | Lifeline: Halfway to Infinity | fr | 1/2 | 0 | 0 | 722 |
+| ad0ef9a396de | Lifeline: Halfway to Infinity | it | 1/2 | 0 | 0 | 722 |
+| ad0ef9a396de | Lifeline: Halfway to Infinity | ja | 1/2 | 0 | 0 | 722 |
+| ad0ef9a396de | Lifeline: Halfway to Infinity | ru | 1/2 | 0 | 0 | 722 |
+| 4c87bbf3e09d | Lifeline: Beside You in Time | en | 2/2 | 0 | 0 | 216 |
+| b050e2a255fd | Emily is Away | - | Not readable yet | - | - | - |
+| d8658f9cca99 | Lifeline: Silent Night | zh | 4/5 | 0 | 0 | 52 |
+| d8658f9cca99 | Lifeline: Silent Night | de | 8/8 | 0 | 0 | 46 |
+| d8658f9cca99 | Lifeline: Silent Night | en | 8/8 | 0 | 0 | 46 |
+| d8658f9cca99 | Lifeline: Silent Night | fr | 8/8 | 0 | 0 | 46 |
+| d8658f9cca99 | Lifeline: Silent Night | ja | 8/8 | 0 | 0 | 46 |
+| d8658f9cca99 | Lifeline: Silent Night | ko | 4/5 | 0 | 0 | 52 |
+| d8658f9cca99 | Lifeline: Silent Night | ru | 8/8 | 0 | 0 | 46 |
+| 6485b38a9a98 | Lifeline: Halfway to Infinity | zh | 1/2 | 0 | 0 | 722 |
+| 6485b38a9a98 | Lifeline: Halfway to Infinity | de | 1/2 | 0 | 0 | 722 |
+| 6485b38a9a98 | Lifeline: Halfway to Infinity | en | 1/2 | 0 | 0 | 722 |
+| 6485b38a9a98 | Lifeline: Halfway to Infinity | es | 1/2 | 0 | 0 | 722 |
+| 6485b38a9a98 | Lifeline: Halfway to Infinity | fr | 1/2 | 0 | 0 | 722 |
+| 6485b38a9a98 | Lifeline: Halfway to Infinity | it | 1/2 | 0 | 0 | 722 |
+| 6485b38a9a98 | Lifeline: Halfway to Infinity | ja | 1/2 | 0 | 0 | 722 |
+| 6485b38a9a98 | Lifeline: Halfway to Infinity | ru | 1/2 | 0 | 0 | 722 |
+| 38aa50f80a1b | Lifeline: Crisis Line | zh | 1/3 | 0 | 0 | 776 |
+| 38aa50f80a1b | Lifeline: Crisis Line | de | 1/3 | 0 | 0 | 776 |
+| 38aa50f80a1b | Lifeline: Crisis Line | en | 1/3 | 0 | 0 | 776 |
+| 38aa50f80a1b | Lifeline: Crisis Line | fr | 1/3 | 0 | 0 | 776 |
+| 38aa50f80a1b | Lifeline: Crisis Line | ja | 1/3 | 0 | 0 | 776 |
+| 38aa50f80a1b | Lifeline: Crisis Line | ru | 1/3 | 0 | 0 | 776 |
+| e93890df2a43 | Lifeline | zh | 3/3 | 0 | 0 | 48 |
+| e93890df2a43 | Lifeline, extra 1 | zh | 1/1 | 0 | 0 | 0 |
+| e93890df2a43 | Lifeline | de | 3/3 | 0 | 0 | 48 |
+| e93890df2a43 | Lifeline, extra 1 | de | 1/1 | 0 | 0 | 0 |
+| e93890df2a43 | Lifeline | en | 3/3 | 0 | 0 | 48 |
+| e93890df2a43 | Lifeline, extra 1 | en | 1/1 | 0 | 0 | 0 |
+| e93890df2a43 | Lifeline | es | 3/3 | 0 | 0 | 48 |
+| e93890df2a43 | Lifeline, extra 1 | es | 1/1 | 0 | 0 | 0 |
+| e93890df2a43 | Lifeline | fr | 3/3 | 0 | 0 | 48 |
+| e93890df2a43 | Lifeline, extra 1 | fr | 1/1 | 0 | 0 | 0 |
+| e93890df2a43 | Lifeline | ja | 3/3 | 0 | 0 | 48 |
+| e93890df2a43 | Lifeline, extra 1 | ja | 1/1 | 0 | 0 | 0 |
+| e93890df2a43 | Lifeline | ko | 3/3 | 0 | 0 | 48 |
+| e93890df2a43 | Lifeline, extra 1 | ko | 1/1 | 0 | 0 | 0 |
+| e93890df2a43 | Lifeline | ru | 3/3 | 0 | 0 | 48 |
+| e93890df2a43 | Lifeline, extra 1 | ru | 1/1 | 0 | 0 | 0 |
+
+Made with this command, run from the folder that holds `pk`, the folder
+of packages. The `pt-table` folder must exist:
+
+```sh
+storyengine playthrough pk -runs 100 -seed 1 -hash -o pt-table/results.json
+```
+
+To update it, run it again and copy each row's counts from the table
+it prints. Use `-compare` with the old results to see what changed.

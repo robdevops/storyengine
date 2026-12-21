@@ -49,8 +49,10 @@ const helpText = `storyengine: plays chat stories, as an addon of signalbot.
                               -v (--verbose) shows every note, -vv more detail;
                               with no FILE, the current folder
   storyengine playthrough STORY|FOLDER [-runs N] [-seed N] [-steps N]
-                              seeded random runs, counts only; -o FILE saves results,
-                              -compare FILE compares with a previous report
+                              seeded random runs, a table of counts by file and language;
+                              -hash adds each package's checksum, -json prints the
+                              results as JSON instead; -o FILE saves results,
+                              -compare FILE compares the counts with saved results
   storyengine reload|scan     load new stories from the state or stories directory
                               (STORY_STATE_DIR overrides socket discovery)
   storyengine slim [-v] [PACKAGE|FOLDER] [-o OUT]
@@ -79,7 +81,7 @@ func main() {
 			fmt.Println(msg)
 			return
 		case "playthrough":
-			os.Exit(playthrough(os.Args[2:], os.Stdout))
+			os.Exit(playthrough(os.Args[2:], os.Stdout, os.Stderr))
 		case "help", "-h", "--help", "-help":
 			fmt.Print(helpText)
 			os.Exit(0)

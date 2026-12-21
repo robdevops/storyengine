@@ -12,15 +12,19 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/robdevops/storyengine/story"
 )
 
 type trialRow struct {
-	title  string
-	SHA256 string `json:"sha256"`
-	Index  int    `json:"story"`
+	// title, file (the base name of its package or story file) and
+	// lang (its language code, "" if it has none) name the row in the
+	// table, and extra is its number among its story's extra stories,
+	// 0 for the story itself; none is saved.
+	title, file, lang string
+	extra             int
+	SHA256            string `json:"sha256"`
+	Index             int    `json:"story"`
 	// Variant names the story within its archive by a hash of its
 	// language and, for an extra story, its start, so no identifier is
 	// saved: -compare matches rows by it, as Index changes when a story
@@ -52,7 +56,13 @@ type trialReport struct {
 	Rows   []trialRow `json:"results"`
 }
 
-func playthrough(args []string, out io.Writer) int {
+// playthroughUsage is playthrough's usage line.
+const playthroughUsage = "usage: storyengine playthrough STORY|FOLDER [-runs 100] [-seed 1] [-steps 10000] [-hash] [-json] [-o FILE] [-compare FILE]"
+
+// playthrough runs the stories and writes the table to out, or with
+// -json the results as JSON alone; then the comparison, which with
+// -json goes to errOut, as do the messages, so out holds only JSON.
+func playthrough(args []string, out, errOut io.Writer) int {
 	r := trialReport{Format: 1}
 	f := flag.NewFlagSet("playthrough", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
@@ -61,12 +71,18 @@ func playthrough(args []string, out io.Writer) int {
 	f.IntVar(&r.Steps, "steps", 10000, "")
 	dest := f.String("o", "", "")
 	compare := f.String("compare", "", "")
+	hash := f.Bool("hash", false, "")
+	asJSON := f.Bool("json", false, "")
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		args = append(append([]string{}, args[1:]...), args[0])
 	}
 	err := f.Parse(args)
+	msgs := out
+	if *asJSON {
+		msgs = errOut
+	}
 	if err != nil || f.NArg() != 1 || r.Runs < 1 || r.Steps < 1 {
-		fmt.Fprintln(out, "usage: storyengine playthrough STORY|FOLDER [-runs 100] [-seed 1] [-steps 10000] [-o FILE] [-compare FILE]")
+		fmt.Fprintln(msgs, playthroughUsage)
 		if err == flag.ErrHelp {
 			return 0
 		}
@@ -75,7 +91,7 @@ func playthrough(args []string, out io.Writer) int {
 	path := filepath.Clean(f.Arg(0))
 	info, err := os.Stat(path)
 	if err != nil || (!info.IsDir() && !info.Mode().IsRegular()) {
-		fmt.Fprintln(out, "cannot read input")
+		fmt.Fprintln(msgs, "cannot read input")
 		return 1
 	}
 	if info.IsDir() && *dest == "" {
@@ -93,27 +109,35 @@ func playthrough(args []string, out io.Writer) int {
 		}
 		var before trialReport
 		if err != nil || json.Unmarshal(data, &before) != nil || before.Format != r.Format || len(before.Rows) == 0 {
-			fmt.Fprintln(out, "cannot read previous results")
+			fmt.Fprintln(msgs, "cannot read previous results")
 			return 1
 		}
 		old = &before
 	}
 	fixes, err := newRemote(os.Getenv("STORY_TRANSLATIONS"), nil)
 	if err != nil {
-		fmt.Fprintln(out, "invalid STORY_TRANSLATIONS")
+		fmt.Fprintln(msgs, "invalid STORY_TRANSLATIONS")
 		return 1
 	}
 	prev := remote
 	remote = fixes
 	defer func() { remote = prev }()
 	if err := r.collect(path, info.IsDir()); err != nil || len(r.Rows) == 0 {
-		fmt.Fprintln(out, "cannot read story collection or no stories found")
+		fmt.Fprintln(msgs, "cannot read story collection or no stories found")
 		return 1
 	}
-	r.print(out, old)
+	if *asJSON {
+		if err := r.encode(out); err != nil {
+			fmt.Fprintln(msgs, "cannot write results")
+			return 1
+		}
+		r.printComparison(msgs, old)
+	} else {
+		r.print(out, old, *hash)
+	}
 	if *dest != "" {
 		if err := r.save(*dest); err != nil {
-			fmt.Fprintln(out, "cannot save results")
+			fmt.Fprintln(msgs, "cannot save results")
 			return 1
 		}
 	}
@@ -125,15 +149,20 @@ func playthrough(args []string, out io.Writer) int {
 	return 0
 }
 
+// encode writes the results as the results file holds them.
+func (r *trialReport) encode(w io.Writer) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(r)
+}
+
 func (r *trialReport) save(path string) error {
 	f, err := os.CreateTemp(filepath.Dir(path), ".playthrough-*")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(f.Name())
-	enc := json.NewEncoder(f)
-	enc.SetIndent("", "  ")
-	err = enc.Encode(r)
+	err = r.encode(f)
 	if closeErr := f.Close(); err != nil {
 		return err
 	} else if closeErr != nil {
@@ -155,7 +184,7 @@ func (r *trialReport) collect(path string, dir bool) error {
 		}
 		id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 		st, err := readStory(path, id)
-		return r.add(fileDigest(path), id, st, err)
+		return r.add(fileDigest(path), filepath.Base(path), id, st, err)
 	}
 	entries, err := os.ReadDir(path)
 	if err != nil {
@@ -192,7 +221,7 @@ func (r *trialReport) collect(path string, dir bool) error {
 				}
 				v := unityVariant(p, filepath.Base(path))
 				st, err := readVariant(v)
-				if err := r.add(sum, v.id, st, err); err != nil {
+				if err := r.add(sum, e.Name(), v.id, st, err); err != nil {
 					return err
 				}
 				continue
@@ -211,20 +240,20 @@ func (r *trialReport) collect(path string, dir bool) error {
 }
 
 func (r *trialReport) variants(path string, vs []variant) error {
-	sum := fileDigest(path)
+	sum, file := fileDigest(path), filepath.Base(path)
 	if len(vs) == 0 {
-		return r.add(sum, "", nil, errors.New("no variants"))
+		return r.add(sum, file, "", nil, errors.New("no variants"))
 	}
 	for _, v := range vs {
 		st, err := readVariant(v)
-		if err := r.add(sum, v.id, st, err); err != nil {
+		if err := r.add(sum, file, v.id, st, err); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (r *trialReport) add(sum, id string, st *story.Story, err error) error {
+func (r *trialReport) add(sum, file, id string, st *story.Story, err error) error {
 	if sum == "" {
 		return errors.New("no checksum")
 	}
@@ -234,14 +263,20 @@ func (r *trialReport) add(sum, id string, st *story.Story, err error) error {
 			index++
 		}
 	}
+	lang, _ := langOf(id)
+	row := trialRow{file: file, lang: lang, SHA256: sum, Index: index, Variant: variantKey(id, "")}
 	if err != nil || st == nil {
-		r.Rows = append(r.Rows, trialRow{"", sum, index, variantKey(id, ""), story.Counts{Errors: 1}})
+		row.Counts = story.Counts{Errors: 1}
+		r.Rows = append(r.Rows, row)
 		return nil
 	}
-	r.Rows = append(r.Rows, trialRow{displayTitle(st.Title), sum, index, variantKey(id, ""), st.Playthrough(r.Seed, r.Runs, r.Steps)})
+	row.title, row.Counts = displayTitle(st.Title), st.Playthrough(r.Seed, r.Runs, r.Steps)
+	r.Rows = append(r.Rows, row)
 	for i := range st.Extras {
 		extra := st.Extra(i)
-		r.Rows = append(r.Rows, trialRow{displayTitle(extra.Title), sum, index + i + 1, variantKey(id, extra.Start), extra.Playthrough(r.Seed, r.Runs, r.Steps)})
+		row.title, row.Index, row.extra = displayTitle(extra.Title), index+i+1, i+1
+		row.Variant, row.Counts = variantKey(id, extra.Start), extra.Playthrough(r.Seed, r.Runs, r.Steps)
+		r.Rows = append(r.Rows, row)
 	}
 	return nil
 }
@@ -278,54 +313,106 @@ func haveVariants(rows []trialRow) bool {
 	return !slices.ContainsFunc(rows, func(v trialRow) bool { return v.Variant == "" })
 }
 
-func (r *trialReport) print(out io.Writer, old *trialReport) {
-	fmt.Fprintf(out, "Seed %d, %d runs per story, %d steps per run\n\n", r.Seed, r.Runs, r.Steps)
-	headings := [...]string{"Title", "Story", "Runs", "Endings reached/listed", "Errors", "Stuck", "Never offered"}
-	widths := [len(headings)]int{}
-	for i, heading := range headings {
-		widths[i] = len(heading)
+// checksumLen is how many hex digits of a package's SHA-256 the
+// table's Checksum column shows: the start of the results file's sha256.
+const checksumLen = 12
+
+// language is a row's Language cell: its language code, "-" if it has
+// none, and for an extra story its number, as "en, extra 1".
+func (v trialRow) language() string {
+	lang := v.lang
+	if lang == "" {
+		lang = "-"
 	}
-	rows := make([][len(headings)]string, 0, len(r.Rows))
+	if v.extra > 0 {
+		lang += fmt.Sprintf(", extra %d", v.extra)
+	}
+	return lang
+}
+
+// cellTitle is a row's title on one line, with | escaped for Markdown.
+func (v trialRow) cellTitle() string {
+	title := strings.Join(strings.Fields(v.title), " ")
+	if title == "" {
+		title = "Untitled"
+	}
+	return strings.ReplaceAll(title, "|", `\|`)
+}
+
+// print writes the table and, if old isn't nil, the comparison with it.
+func (r *trialReport) print(out io.Writer, old *trialReport, hash bool) {
+	r.printTable(out, hash)
+	r.printComparison(out, old)
+}
+
+// printTable writes a Markdown table of the rows for each package or
+// story file, headed by its file name. Columns are padded by display
+// width, so wide characters line up in a terminal.
+func (r *trialReport) printTable(out io.Writer, hash bool) {
+	fmt.Fprintf(out, "Seed %d, %d runs per story, %d steps per run\n", r.Seed, r.Runs, r.Steps)
+	headings := []string{"Language", "Title", "Runs", "Endings reached/listed", "Errors", "Stuck", "Never offered"}
+	if hash {
+		headings = append([]string{"Checksum"}, headings...)
+	}
+	// left is how many columns, from the first, are text, not counts.
+	left := len(headings) - 5
+	widths := make([]int, len(headings))
+	for i, heading := range headings {
+		widths[i] = displayWidth(heading)
+	}
+	rows := make([][]string, 0, len(r.Rows))
 	for _, v := range r.Rows {
-		title := strings.Join(strings.Fields(v.title), " ")
-		if title == "" {
-			title = "Untitled"
-		}
-		title = strings.ReplaceAll(title, "|", `\|`)
-		row := [len(headings)]string{
-			title, fmt.Sprint(v.Index), fmt.Sprint(v.Runs),
+		row := []string{
+			v.language(), v.cellTitle(), fmt.Sprint(v.Runs),
 			fmt.Sprintf("%d/%d", v.Reached, v.Listed), fmt.Sprint(v.Errors),
 			fmt.Sprint(v.Stuck), fmt.Sprint(v.NeverOffered),
 		}
+		if hash {
+			row = append([]string{v.SHA256[:min(checksumLen, len(v.SHA256))]}, row...)
+		}
 		for i, cell := range row {
-			widths[i] = max(widths[i], utf8.RuneCountInString(cell))
+			widths[i] = max(widths[i], displayWidth(cell))
 		}
 		rows = append(rows, row)
 	}
-	printRow := func(row [len(headings)]string) {
-		fmt.Fprintf(out, "| %-*s |", widths[0], row[0])
-		for i := 1; i < len(row); i++ {
-			fmt.Fprintf(out, " %*s |", widths[i], row[i])
+	printRow := func(row []string) {
+		for i, cell := range row {
+			pad := strings.Repeat(" ", widths[i]-displayWidth(cell))
+			if i < left {
+				fmt.Fprint(out, "| ", cell, pad, " ")
+			} else {
+				fmt.Fprint(out, "| ", pad, cell, " ")
+			}
 		}
-		fmt.Fprintln(out)
+		fmt.Fprintln(out, "|")
 	}
-	printRow(headings)
-	for i, width := range widths {
-		if i == 0 {
-			fmt.Fprint(out, "|", strings.Repeat("-", width+2))
-		} else {
-			fmt.Fprint(out, "|", strings.Repeat("-", width+1), ":")
+	for i, row := range rows {
+		v := r.Rows[i]
+		if i == 0 || v.file != r.Rows[i-1].file || v.SHA256 != r.Rows[i-1].SHA256 {
+			fmt.Fprintf(out, "\n### %s\n\n", strings.Join(strings.Fields(v.file), " "))
+			printRow(headings)
+			for j, width := range widths {
+				if j < left {
+					fmt.Fprint(out, "|", strings.Repeat("-", width+2))
+				} else {
+					fmt.Fprint(out, "|", strings.Repeat("-", width+1), ":")
+				}
+			}
+			fmt.Fprintln(out, "|")
 		}
-	}
-	fmt.Fprintln(out, "|")
-	for _, row := range rows {
 		printRow(row)
 	}
+}
+
+// printComparison writes how the counts changed since old, if it isn't
+// nil: a line for each story whose counts changed, named as in the
+// table, and the totals.
+func (r *trialReport) printComparison(out io.Writer, old *trialReport) {
 	if old == nil {
 		return
 	}
 	if r.Seed != old.Seed || r.Steps != old.Steps || r.Runs != old.Runs {
-		fmt.Fprintln(out, "Comparison skipped: different seed, runs or step limit.")
+		fmt.Fprintln(out, "\nComparison skipped: different seed, runs or step limit.")
 		return
 	}
 	byVariant := haveVariants(old.Rows) && haveVariants(r.Rows)
@@ -345,7 +432,7 @@ func (r *trialReport) print(out io.Writer, old *trialReport) {
 		}
 		if b != v.Counts {
 			changed++
-			fmt.Fprintf(out, "\n%s #%d changes: runs %+d, reached %+d, listed %+d, errors %+d, stuck %+d, never offered %+d\n", rows[i][0], v.Index, v.Runs-b.Runs, v.Reached-b.Reached, v.Listed-b.Listed, v.Errors-b.Errors, v.Stuck-b.Stuck, v.NeverOffered-b.NeverOffered)
+			fmt.Fprintf(out, "\n%s (%s, %s) changes: runs %+d, reached %+d, listed %+d, errors %+d, stuck %+d, never offered %+d\n", v.cellTitle(), v.file, v.language(), v.Runs-b.Runs, v.Reached-b.Reached, v.Listed-b.Listed, v.Errors-b.Errors, v.Stuck-b.Stuck, v.NeverOffered-b.NeverOffered)
 		}
 	}
 	fmt.Fprintf(out, "\nChanged %d, added %d, removed %d\n", changed, added, len(before))
