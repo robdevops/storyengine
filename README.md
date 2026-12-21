@@ -232,6 +232,18 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
    CGO_ENABLED=0 go build -ldflags='-s -w' -o /tmp/storyengine . && sudo install -D -m 755 /tmp/storyengine /opt/signalbot-addons/storyengine
    ```
 
+   Or skip building: download the nightly build of `main` (untested; each
+   one replaces the last at
+   [releases/tag/nightly](https://github.com/robdevops/storyengine/releases/tag/nightly),
+   Linux amd64 and arm64):
+
+   ```
+   curl -fsSLO https://github.com/robdevops/storyengine/releases/download/nightly/storyengine-linux-amd64.tar.gz
+   curl -fsSLO https://github.com/robdevops/storyengine/releases/download/nightly/SHA256SUMS
+   sha256sum -c --ignore-missing SHA256SUMS
+   tar -xzf storyengine-linux-amd64.tar.gz && sudo install -D -m 755 storyengine-linux-amd64/storyengine /opt/signalbot-addons/storyengine
+   ```
+
    **Startup cache.** The first load converts and checks each story package,
    including `.slim.zip` archives. Later starts log `(cached)` for unchanged
    packages. Keep the original files in place. The engine still scans the
