@@ -1377,17 +1377,22 @@ by its shape, never by its name:
   temporary variable set to 1 for Accept or 0 for Decline. Saves and
   message chains triggered by opening the offer run only on Accept.
   Decline skips the offered content and opening effects. The picture is the
-  sprite's part of its texture, sent as a PNG: Unity's crunched DXT1 and
-  DXT5 textures, plain DXT1 and DXT5, and 8-, 16-, 24- and 32-bit pixels
-  are read, in the texture or streamed from a `.resS` file. Textures and
-  sprites are read as their build's version of Unity lays them out, from
+  sprite's part of its texture: Unity's crunched DXT1 and DXT5 textures,
+  plain DXT1 and DXT5, and 8-, 16-, 24- and 32-bit pixels are read, in
+  the texture or streamed from a `.resS` file. Textures and sprites are
+  read as their build's version of Unity lays them out, from
   Unity 5.5 for textures and 5.6 for sprites; the layouts were checked on
   Unity 2017.4 and 2019.1 builds, and later versions' are read from what
-  is known of them. A picture is drawn at most 1280 pixels on its longer
-  side. A PNG over the bot's 2 MB limit is drawn smaller, its shape kept,
-  till it fits. A picture that can't be read is logged, and its line
-  posted without it; check counts the UI images whose sprites can't be
-  read.
+  is known of them. A picture is drawn at most 1920 pixels on its longer
+  side; a smaller one keeps its size. It is sent as a JPEG, at quality
+  85, to be quick to send and small on the players' phones. A picture
+  whose transparency shows is sent as a PNG instead: one with a pixel
+  that isn't opaque, other than one at least three quarters opaque on
+  its outer edge, where a sprite cut from its texture often is a little
+  see-through. A picture over the bot's 2 MB limit is drawn smaller, its
+  shape kept, till it fits. A picture that can't be read is logged, and
+  its line posted without it; check counts the UI images whose sprites
+  can't be read.
 - **Reading pictures:** the first picture reads the build's index: which
   file holds each sprite's texture, and where its pixels are. The index
   is a few KB. It is kept until the build is replaced, or 30 minutes

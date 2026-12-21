@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/base64"
@@ -2195,7 +2196,8 @@ func (s *server) pictureOf(id, file string, b []byte, err error) addon.Image {
 	case len(b) > maxPicture:
 		s.log.Printf("story %s: a picture is over %d MB: its line is posted without it", id, maxPicture>>20)
 	default:
-		return addon.Image{Data: base64.StdEncoding.EncodeToString(b), MimeType: imageType(file), Name: path.Base(file)}
+		mime, name := pictureType(file, b)
+		return addon.Image{Data: base64.StdEncoding.EncodeToString(b), MimeType: mime, Name: name}
 	}
 	return addon.Image{}
 }
@@ -2224,6 +2226,20 @@ func (s *server) keepPictureLocked(key string, img addon.Image) (addon.Image, bo
 	}
 	s.pictureOrder = slices.Delete(s.pictureOrder, 0, evicted)
 	return img, img.Data != ""
+}
+
+// jpegStart is how a JPEG's bytes start.
+const jpegStart = "\xff\xd8\xff"
+
+// pictureType is the MIME type and name of the picture file, read as b:
+// by its name, but a JPEG if b is one, named so, as a Unity picture is
+// whose name says PNG.
+func pictureType(file string, b []byte) (string, string) {
+	name := path.Base(file)
+	if mime := imageType(file); mime == "image/jpeg" || !bytes.HasPrefix(b, []byte(jpegStart)) {
+		return mime, name
+	}
+	return "image/jpeg", strings.TrimSuffix(name, path.Ext(name)) + ".jpg"
 }
 
 // imageType is a picture file's MIME type, by its name.

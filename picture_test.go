@@ -94,3 +94,23 @@ func TestSlowPictureTooLong(t *testing.T) {
 		t.Errorf("logged %d times:\n%s", n, r.logs.String())
 	}
 }
+
+// TestPictureType: a picture's type and name are its file's, but a JPEG
+// named as a PNG, as a Unity picture is, is posted as a JPEG.
+func TestPictureType(t *testing.T) {
+	jpg, png := []byte(jpegStart+"Alice"), []byte("\x89PNG\r\n\x1a\nBob")
+	for _, c := range []struct {
+		file       string
+		b          []byte
+		mime, name string
+	}{
+		{"level0/0/12.png", jpg, "image/jpeg", "12.jpg"},
+		{"level0/0/12.png", png, "image/png", "12.png"},
+		{"pictures/gate.jpeg", jpg, "image/jpeg", "gate.jpeg"},
+		{"pictures/gate.webp", []byte("RIFF"), "image/webp", "gate.webp"},
+	} {
+		if mime, name := pictureType(c.file, c.b); mime != c.mime || name != c.name {
+			t.Errorf("%s: %s %s, want %s %s", c.file, mime, name, c.mime, c.name)
+		}
+	}
+}

@@ -8,7 +8,8 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"image/png"
+	_ "image/jpeg"
+	_ "image/png"
 	"maps"
 	"math/rand/v2"
 	"os"
@@ -103,26 +104,63 @@ func quarters() []byte {
 	return b
 }
 
-// pngOf is the picture png, decoded; it fails the test if it isn't one.
-func pngOf(t *testing.T, b []byte) image.Image {
+// pictureOfBytes is the picture b, a PNG or a JPEG, decoded, and which
+// it is ("png" or "jpeg"); it fails the test if it is neither.
+func pictureOfBytes(t *testing.T, b []byte) (image.Image, string) {
 	t.Helper()
-	m, err := png.Decode(bytes.NewReader(b))
+	m, kind, err := image.Decode(bytes.NewReader(b))
 	if err != nil {
 		t.Fatal(err)
+	}
+	return m, kind
+}
+
+// pngOf is the picture b, decoded; it fails the test if it isn't a PNG.
+func pngOf(t *testing.T, b []byte) image.Image {
+	t.Helper()
+	m, kind := pictureOfBytes(t, b)
+	if kind != "png" {
+		t.Fatalf("a %s, not a PNG", kind)
 	}
 	return m
 }
 
-// solid reports whether m is w by h pixels, all of color c.
+// jpegOf is the picture b, decoded; it fails the test if it isn't a
+// JPEG.
+func jpegOf(t *testing.T, b []byte) image.Image {
+	t.Helper()
+	m, kind := pictureOfBytes(t, b)
+	if kind != "jpeg" {
+		t.Fatalf("a %s, not a JPEG", kind)
+	}
+	return m
+}
+
+// jpegSlack is how far a JPEG's colour may be from the one drawn.
+const jpegSlack = 3
+
+// solid reports whether m is w by h pixels, all of color c, give or
+// take jpegSlack.
 func solid(m image.Image, w, h int, c color.NRGBA) bool {
 	if m.Bounds().Dx() != w || m.Bounds().Dy() != h {
 		return false
 	}
 	for y := range h {
 		for x := range w {
-			if color.NRGBAModel.Convert(m.At(m.Bounds().Min.X+x, m.Bounds().Min.Y+y)) != c {
+			if !near(m.At(m.Bounds().Min.X+x, m.Bounds().Min.Y+y), c) {
 				return false
 			}
+		}
+	}
+	return true
+}
+
+// near reports whether a is c, give or take jpegSlack.
+func near(a color.Color, c color.NRGBA) bool {
+	n := color.NRGBAModel.Convert(a).(color.NRGBA)
+	for _, d := range []int{int(n.R) - int(c.R), int(n.G) - int(c.G), int(n.B) - int(c.B), int(n.A) - int(c.A)} {
+		if d < -jpegSlack || d > jpegSlack {
+			return false
 		}
 	}
 	return true
@@ -281,7 +319,7 @@ func TestUnityFolder(t *testing.T) {
 	steps := []struct{ pick, want string }{
 		{"", "Hello, Bob.\n\nr. _ring_"},
 		{"1", "_[It rings softly.]_\n\no. _Open the gate_"},
-		{"1", "[*.png] A card for you.|That was my first card.|— The End —"},
+		{"1", "[*.jpg image/jpeg] A card for you.|That was my first card.|— The End —"},
 	}
 	var card []byte
 	for _, s := range steps {
@@ -296,7 +334,7 @@ func TestUnityFolder(t *testing.T) {
 			}
 			text := o.Text
 			for _, img := range o.Images {
-				text = "[*" + path.Ext(img.Name) + "] " + text
+				text = "[*" + path.Ext(img.Name) + " " + img.MimeType + "] " + text
 				card, _ = base64.StdEncoding.DecodeString(img.Data)
 			}
 			posts = append(posts, text)
@@ -305,7 +343,7 @@ func TestUnityFolder(t *testing.T) {
 			t.Fatalf("after %q:\n got %q\nwant %q first\n%s", s.pick, got, s.want, r.logs)
 		}
 	}
-	if m := pngOf(t, card); !solid(m, 4, 4, color.NRGBA{0, 255, 0, 255}) {
+	if m := jpegOf(t, card); !solid(m, 4, 4, color.NRGBA{0, 255, 0, 255}) {
 		t.Errorf("the card's picture is %v, not the lime quarter", m.Bounds())
 	}
 	if k := r.chatState(aliceDM).Kept["garden_en"]; story.Format(k["pp_"+fungustest.MedalKey]) != "1" {
@@ -347,7 +385,7 @@ func TestUnityZip(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: picture %q: %v", id, name, err)
 		}
-		if m := pngOf(t, b); !solid(m, 4, 4, color.NRGBA{0, 255, 0, 255}) {
+		if m := jpegOf(t, b); !solid(m, 4, 4, color.NRGBA{0, 255, 0, 255}) {
 			t.Errorf("%s: picture %v", id, m.Bounds())
 		}
 	}
@@ -530,7 +568,11 @@ func TestUnityPicture(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 			continue
 		}
-		if m := pngOf(t, b); !solid(m, want.w, want.h, want.c) {
+		m, kind := pictureOfBytes(t, b)
+		if form := map[bool]string{true: "jpeg", false: "png"}[want.c.A == 255]; kind != form {
+			t.Errorf("%s: a %s, want a %s", name, kind, form)
+		}
+		if !solid(m, want.w, want.h, want.c) {
 			t.Errorf("%s: %v, %v", name, m.Bounds(), m.At(0, 0))
 		}
 	}
@@ -553,10 +595,19 @@ func TestUnityPicture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := pngOf(t, layered)
-	if m.Bounds() != image.Rect(0, 0, 2, 1) ||
-		color.NRGBAModel.Convert(m.At(0, 0)) != (color.NRGBA{0, 0, 255, 255}) ||
-		color.NRGBAModel.Convert(m.At(1, 0)) != (color.NRGBA{255, 0, 0, 255}) {
+	// A JPEG shares a pixel's colour with its neighbours', so the
+	// composite is the JPEG of the backdrop's blue on the left and the
+	// sprite's red on the right.
+	drawn := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	drawn.Set(0, 0, color.NRGBA{0, 0, 255, 255})
+	drawn.Set(1, 0, color.NRGBA{255, 0, 0, 255})
+	b, err := fitPicture(drawn, maxPicture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, want := jpegOf(t, layered), jpegOf(t, b)
+	if m.Bounds() != image.Rect(0, 0, 2, 1) || !near(m.At(0, 0), color.NRGBAModel.Convert(want.At(0, 0)).(color.NRGBA)) ||
+		!near(m.At(1, 0), color.NRGBAModel.Convert(want.At(1, 0)).(color.NRGBA)) {
 		t.Fatalf("unexpected composite: %v, %v, %v", m.Bounds(), m.At(0, 0), m.At(1, 0))
 	}
 	scene.UISprites[3] = sprites[2]
@@ -586,12 +637,16 @@ func noise(w, h int) []byte {
 	return b
 }
 
-// TestUnityPictureFits: a sprite whose PNG would be over the bot's limit
-// is shrunk, its shape kept, till it is under it.
+// TestUnityPictureFits: a sprite with transparency, whose PNG would be
+// over the bot's limit, is shrunk, its shape kept, till it is under it.
 func TestUnityPictureFits(t *testing.T) {
 	const w, h = 1024, 768 // about 2.4 MB as a PNG
+	px := noise(w, h)
+	for i := 3; i < len(px); i += 4 {
+		px[i] = 128
+	}
 	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
-	tex := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "a", Width: w, Height: h, Format: crunch.RGBA32, Data: noise(w, h)}.Bytes())
+	tex := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "a", Width: w, Height: h, Format: crunch.RGBA32, Data: px}.Bytes())
 	r := [4]float32{0, 0, w, h}
 	id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
 	dir := t.TempDir()
@@ -606,24 +661,58 @@ func TestUnityPictureFits(t *testing.T) {
 	}
 }
 
-// TestFitPNG: a picture that fits is kept as it is; one that can't fit
-// even when small is an error.
-func TestFitPNG(t *testing.T) {
-	m := image.NewNRGBA(image.Rect(0, 0, 300, 100))
-	copy(m.Pix, noise(300, 100))
-	b, err := fitPNG(m, 1<<20)
-	if err != nil || pngOf(t, b).Bounds() != m.Rect {
-		t.Fatalf("a picture that fits: %v", err)
+// TestFitPicture: a picture whose transparency doesn't show is a JPEG,
+// one whose does a PNG; a picture that fits is kept as it is, one that
+// doesn't is shrunk, its shape kept, in the same form; one that can't
+// fit even when small is an error.
+func TestFitPicture(t *testing.T) {
+	const w, h = 300, 100
+	with := func(x, y int, a uint8) *image.NRGBA {
+		m := image.NewNRGBA(image.Rect(0, 0, w, h))
+		copy(m.Pix, noise(w, h))
+		if a != 0xff {
+			m.Pix[m.PixOffset(x, y)+3] = a
+		}
+		return m
 	}
-	b, err = fitPNG(m, 20<<10)
-	if err != nil || len(b) > 20<<10 {
-		t.Fatalf("shrunk: %d bytes, %v", len(b), err)
+	for _, c := range []struct {
+		name   string
+		m      image.Image
+		decode func(*testing.T, []byte) image.Image
+	}{
+		{"opaque", with(0, 0, 0xff), jpegOf},
+		{"a little see-through on its edge", with(0, h/2, edgeAlpha), jpegOf},
+		{"more see-through on its edge", with(w-1, h/2, edgeAlpha-1), pngOf},
+		{"a little see-through inside", with(w/2, 1, 0xfe), pngOf},
+	} {
+		b, err := fitPicture(c.m, 1<<20)
+		if err != nil || c.decode(t, b).Bounds() != image.Rect(0, 0, w, h) {
+			t.Fatalf("%s, a picture that fits: %v", c.name, err)
+		}
+		limit := len(b) / 4
+		b, err = fitPicture(c.m, limit)
+		if err != nil || len(b) > limit {
+			t.Fatalf("%s, shrunk: %d bytes, %v", c.name, len(b), err)
+		}
+		if r := c.decode(t, b).Bounds(); r.Dx() >= w || max(r.Dx()-3*r.Dy(), 3*r.Dy()-r.Dx()) > 3 {
+			t.Fatalf("%s, shrunk to %v", c.name, r)
+		}
+		if _, err := fitPicture(c.m, 10); err == nil {
+			t.Fatalf("%s: no error for a limit no picture fits", c.name)
+		}
 	}
-	if r := pngOf(t, b).Bounds(); r.Dx() >= 300 || max(r.Dx()-3*r.Dy(), 3*r.Dy()-r.Dx()) > 3 {
-		t.Fatalf("shrunk to %v", r)
-	}
-	if _, err := fitPNG(m, 10); err == nil {
-		t.Fatal("no error for a limit no picture fits")
+}
+
+// TestFlatten: a picture made opaque keeps its pixels' colours.
+func TestFlatten(t *testing.T) {
+	m := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	m.Set(0, 0, color.NRGBA{200, 100, 50, 0xff})
+	m.Set(1, 0, color.NRGBA{200, 100, 50, edgeAlpha})
+	f := flatten(m)
+	for x := range 2 {
+		if !near(f.At(x, 0), color.NRGBA{200, 100, 50, 0xff}) {
+			t.Errorf("pixel %d is %v", x, f.At(x, 0))
+		}
 	}
 }
 
@@ -685,7 +774,7 @@ func TestUnityPictureForms(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if m := pngOf(t, b); m.Bounds().Dx() != 32 || m.Bounds().Dy() != 16 {
+		if m, _ := pictureOfBytes(t, b); m.Bounds().Dx() != 32 || m.Bounds().Dy() != 16 {
 			t.Fatalf("%s: %v", name, m.Bounds())
 		}
 		want[name] = b
@@ -785,7 +874,7 @@ func TestUnityPictureSide(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m := pngOf(t, b); !solid(m, unityPictureSide, h/2, color.NRGBA{0, 128, 0, 255}) {
+	if m := jpegOf(t, b); !solid(m, unityPictureSide, h/2, color.NRGBA{0, 128, 0, 255}) {
 		t.Fatalf("%v, %v", m.Bounds(), m.At(0, 0))
 	}
 }

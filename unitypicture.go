@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image"
 	"image/draw"
+	"image/jpeg"
 	"image/png"
 	"io"
 	"math"
@@ -34,8 +35,12 @@ import (
 const unityIndexIdle = 30 * time.Minute
 
 // unityPictureSide is the most pixels a Unity picture has on its longer
-// side: about what a chat app shows a picture at.
-const unityPictureSide = 1280
+// side: about what a phone's screen shows a picture at.
+const unityPictureSide = 1920
+
+// unityJPEGQuality is the quality a Unity picture with no transparency
+// is kept at as a JPEG.
+const unityJPEGQuality = 85
 
 // unityIndexes is the index of each build read, by its data folder as
 // variant.unity has it.
@@ -212,10 +217,11 @@ func sweepUnityIndexesNow() {
 	}
 }
 
-// unityPicture is the picture, a PNG, that name (as unityPictureName
-// gives it) names in the build whose data folder is data: the sprite's
-// part of its texture, or a composite's sprite over its backdrop, drawn
-// no larger than unityPictureSide and fitted to maxPicture.
+// unityPicture is the picture that name (as unityPictureName gives it)
+// names in the build whose data folder is data: the sprite's part of its
+// texture, or a composite's sprite over its backdrop, drawn no larger
+// than unityPictureSide and fitted to maxPicture. It is a JPEG, or a PNG
+// if its transparency shows, whatever its name says.
 func unityPicture(data, name string) ([]byte, error) {
 	parts := strings.Split(strings.TrimSuffix(name, ".png"), "/")
 	if len(parts) < 3 {
@@ -267,7 +273,7 @@ func unityPicture(data, name string) ([]byte, error) {
 			float64(target.Dx()), float64(target.Dy()), dst.Rect)
 		sprite = dst
 	}
-	return fitPNG(shrinkTo(sprite, unityPictureSide), maxPicture)
+	return fitPicture(shrinkTo(sprite, unityPictureSide), maxPicture)
 }
 
 // shrinkTo is m drawn at most side pixels on its longer side, its shape
@@ -413,7 +419,7 @@ func (r *forwardReader) Close() error {
 	return err
 }
 
-// How fitPNG shrinks a picture: a PNG's bytes go about as its pixels,
+// How fitPicture shrinks a picture: its bytes go about as its pixels,
 // so its sides by the square root of the share of its bytes that fit,
 // times fitMargin; by at least fitShrink each time, down to fitMinSide
 // pixels on its longer side.
@@ -423,16 +429,25 @@ const (
 	fitMinSide = 64
 )
 
-// fitPNG is m as a PNG of at most limit bytes: as it is if it fits, else
-// m shrunk, its shape kept, till it does. An error if it is over limit
+// fitPicture is m as a JPEG, or as a PNG if its transparency shows
+// (showsThrough), of at most limit bytes: as it is if it fits, else m
+// shrunk, its shape kept, till it does. An error if it is over limit
 // even at fitMinSide pixels on its longer side.
-func fitPNG(m image.Image, limit int) ([]byte, error) {
+func fitPicture(m image.Image, limit int) ([]byte, error) {
+	encode := func(out io.Writer, m image.Image) error {
+		return jpeg.Encode(out, m, &jpeg.Options{Quality: unityJPEGQuality})
+	}
+	if showsThrough(m) {
+		encode = png.Encode
+	} else {
+		m = flatten(m)
+	}
 	b := m.Bounds()
 	w, h := b.Dx(), b.Dy()
 	at := m
 	for {
 		var out bytes.Buffer
-		if err := png.Encode(&out, at); err != nil {
+		if err := encode(&out, at); err != nil {
 			return nil, err
 		}
 		if out.Len() <= limit {
@@ -446,4 +461,47 @@ func fitPNG(m image.Image, limit int) ([]byte, error) {
 		w, h = max(int(float64(w)*scale), 1), max(int(float64(h)*scale), 1)
 		at = resample.Scale(m, w, h) // from m each time, not the last step's
 	}
+}
+
+// edgeAlpha is the least alpha, of 0xff, a pixel on a picture's outer
+// ring of pixels may have and the picture still be a JPEG: a sprite cut
+// from its texture is often a little see-through there, which doesn't
+// show.
+const edgeAlpha = 0xc0
+
+// showsThrough reports whether m's transparency shows: whether a pixel
+// inside its outer ring of pixels isn't opaque, or one on it is less
+// than edgeAlpha.
+func showsThrough(m image.Image) bool {
+	r := resample.RGBA(m)
+	inner := r.Rect.Inset(1)
+	for y := range r.Rect.Dy() {
+		row := r.Pix[y*r.Stride : y*r.Stride+4*r.Rect.Dx()]
+		for x := 0; x < len(row); x += 4 {
+			if a := row[x+3]; a != 0xff && (a < edgeAlpha || image.Pt(x/4, y).In(inner)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// flatten is m with each pixel made opaque, its colour kept: m itself
+// if it is opaque already.
+func flatten(m image.Image) image.Image {
+	r := resample.RGBA(m)
+	if r.Opaque() {
+		return r
+	}
+	out := image.NewRGBA(r.Rect)
+	for i := 0; i < len(r.Pix); i += 4 {
+		a := uint32(r.Pix[i+3])
+		for c := range 3 {
+			if a > 0 {
+				out.Pix[i+c] = uint8(min(uint32(r.Pix[i+c])*0xff/a, 0xff))
+			}
+		}
+		out.Pix[i+3] = 0xff
+	}
+	return out
 }
