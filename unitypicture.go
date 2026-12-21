@@ -219,8 +219,9 @@ func sweepUnityIndexesNow() {
 // unityPicture is the picture that name (as unityPictureName gives it)
 // names in the build whose data folder is data: the sprite's part of its
 // texture, or a composite's sprite over its backdrop, drawn no larger
-// than unityPictureSide and fitted to maxPicture. It is a JPEG, or a PNG
-// if its transparency shows, whatever its name says.
+// than unityPictureSide and fitted to maxPicture, without its outer ring
+// if only that isn't opaque (cropRing). It is a JPEG if it is opaque,
+// else a PNG, whatever its name says.
 func unityPicture(data, name string) ([]byte, error) {
 	parts := strings.Split(strings.TrimSuffix(name, ".png"), "/")
 	if len(parts) < 3 {
@@ -272,7 +273,34 @@ func unityPicture(data, name string) ([]byte, error) {
 			float64(target.Dx()), float64(target.Dy()), dst.Rect)
 		sprite = dst
 	}
-	return fitPicture(shrinkTo(sprite, unityPictureSide), maxPicture)
+	return fitPicture(shrinkTo(cropRing(sprite), unityPictureSide), maxPicture)
+}
+
+// cropRing is m without its outer ring of pixels if they are its only
+// ones that aren't opaque: a sprite cut from its texture is often
+// see-through there, and so can be a JPEG one pixel smaller on each
+// side. Else m itself, as it is for a picture under three pixels on a
+// side.
+func cropRing(m image.Image) image.Image {
+	r := resample.RGBA(m)
+	if min(r.Rect.Dx(), r.Rect.Dy()) < 3 || r.Opaque() {
+		return m
+	}
+	in := r.SubImage(r.Rect.Inset(1)).(*image.RGBA)
+	if !in.Opaque() {
+		return m
+	}
+	return in
+}
+
+// opaque is whether m is opaque: by its own Opaque method if it has one,
+// so a picture cut from another isn't copied to tell; else from its
+// pixels.
+func opaque(m image.Image) bool {
+	if o, ok := m.(interface{ Opaque() bool }); ok {
+		return o.Opaque()
+	}
+	return resample.RGBA(m).Opaque()
 }
 
 // shrinkTo is m drawn at most side pixels on its longer side, its shape
@@ -428,18 +456,16 @@ const (
 	fitMinSide = 64
 )
 
-// fitPicture is m as a JPEG, or as a PNG if its transparency shows
-// (showsThrough), of at most limit bytes: as it is if it fits, else m
-// shrunk, its shape kept, till it does. An error if it is over limit
-// even at fitMinSide pixels on its longer side.
+// fitPicture is m as a JPEG, or as a PNG if it isn't opaque, of at
+// most limit bytes: as it is if it fits, else m shrunk, its shape kept,
+// till it does. An error if it is over limit even at fitMinSide pixels
+// on its longer side.
 func fitPicture(m image.Image, limit int) ([]byte, error) {
 	encode := func(out io.Writer, m image.Image) error {
 		return jpeg.Encode(out, m, &jpeg.Options{Quality: unityJPEGQuality})
 	}
-	if showsThrough(m) {
+	if !opaque(m) {
 		encode = png.Encode
-	} else {
-		m = flatten(m)
 	}
 	b := m.Bounds()
 	w, h := b.Dx(), b.Dy()
@@ -460,47 +486,4 @@ func fitPicture(m image.Image, limit int) ([]byte, error) {
 		w, h = max(int(float64(w)*scale), 1), max(int(float64(h)*scale), 1)
 		at = resample.Scale(m, w, h) // from m each time, not the last step's
 	}
-}
-
-// edgeAlpha is the least alpha, of 0xff, a pixel on a picture's outer
-// ring of pixels may have and the picture still be a JPEG: a sprite cut
-// from its texture is often a little see-through there, which doesn't
-// show.
-const edgeAlpha = 0xc0
-
-// showsThrough reports whether m's transparency shows: whether a pixel
-// inside its outer ring of pixels isn't opaque, or one on it is less
-// than edgeAlpha.
-func showsThrough(m image.Image) bool {
-	r := resample.RGBA(m)
-	inner := r.Rect.Inset(1)
-	for y := range r.Rect.Dy() {
-		row := r.Pix[y*r.Stride : y*r.Stride+4*r.Rect.Dx()]
-		for x := 0; x < len(row); x += 4 {
-			if a := row[x+3]; a != 0xff && (a < edgeAlpha || image.Pt(x/4, y).In(inner)) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// flatten is m with each pixel made opaque, its colour kept: m itself
-// if it is opaque already.
-func flatten(m image.Image) image.Image {
-	r := resample.RGBA(m)
-	if r.Opaque() {
-		return r
-	}
-	out := image.NewRGBA(r.Rect)
-	for i := 0; i < len(r.Pix); i += 4 {
-		a := uint32(r.Pix[i+3])
-		for c := range 3 {
-			if a > 0 {
-				out.Pix[i+c] = uint8(min(uint32(r.Pix[i+c])*0xff/a, 0xff))
-			}
-		}
-		out.Pix[i+3] = 0xff
-	}
-	return out
 }

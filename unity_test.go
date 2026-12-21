@@ -15,6 +15,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -661,8 +662,8 @@ func TestUnityPictureFits(t *testing.T) {
 	}
 }
 
-// TestFitPicture: a picture whose transparency doesn't show is a JPEG,
-// one whose does a PNG; a picture that fits is kept as it is, one that
+// TestFitPicture: an opaque picture is a JPEG, one that isn't, on its
+// edge or inside, a PNG; a picture that fits is kept as it is, one that
 // doesn't is shrunk, its shape kept, in the same form; one that can't
 // fit even when small is an error.
 func TestFitPicture(t *testing.T) {
@@ -681,8 +682,7 @@ func TestFitPicture(t *testing.T) {
 		decode func(*testing.T, []byte) image.Image
 	}{
 		{"opaque", with(0, 0, 0xff), jpegOf},
-		{"a little see-through on its edge", with(0, h/2, edgeAlpha), jpegOf},
-		{"more see-through on its edge", with(w-1, h/2, edgeAlpha-1), pngOf},
+		{"see-through on its edge", with(w-1, h/2, 0xfe), pngOf},
 		{"a little see-through inside", with(w/2, 1, 0xfe), pngOf},
 	} {
 		b, err := fitPicture(c.m, 1<<20)
@@ -703,16 +703,125 @@ func TestFitPicture(t *testing.T) {
 	}
 }
 
-// TestFlatten: a picture made opaque keeps its pixels' colours.
-func TestFlatten(t *testing.T) {
-	m := image.NewNRGBA(image.Rect(0, 0, 2, 1))
-	m.Set(0, 0, color.NRGBA{200, 100, 50, 0xff})
-	m.Set(1, 0, color.NRGBA{200, 100, 50, edgeAlpha})
-	f := flatten(m)
-	for x := range 2 {
-		if !near(f.At(x, 0), color.NRGBA{200, 100, 50, 0xff}) {
-			t.Errorf("pixel %d is %v", x, f.At(x, 0))
+// TestFitPictureCutOpaque: a picture cut from an opaque one, away from
+// the origin as cropRing gives it, is told to be opaque without a copy
+// of its pixels, and sent as a JPEG.
+func TestFitPictureCutOpaque(t *testing.T) {
+	const side = 1000
+	whole := image.NewRGBA(image.Rect(0, 0, side, side))
+	for i := range whole.Pix {
+		whole.Pix[i] = 0xff
+	}
+	cut := whole.SubImage(whole.Rect.Inset(1))
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	b, err := fitPicture(cut, 1<<20)
+	runtime.ReadMemStats(&after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := jpegOf(t, b).Bounds(); got != image.Rect(0, 0, side-2, side-2) {
+		t.Errorf("sent at %v", got)
+	}
+	if n := after.TotalAlloc - before.TotalAlloc; n >= uint64(len(cut.(*image.RGBA).Pix))/2 {
+		t.Errorf("%d bytes allocated, as for a copy of its pixels", n)
+	}
+}
+
+// TestCropRing: a picture whose only pixels that aren't opaque are on
+// its outer ring loses that ring, its other pixels kept; one that is
+// opaque, isn't opaque inside or is under three pixels on a side is kept.
+func TestCropRing(t *testing.T) {
+	picture := func(w, h int, see ...image.Point) *image.NRGBA {
+		m := image.NewNRGBA(image.Rect(0, 0, w, h))
+		copy(m.Pix, noise(w, h))
+		for _, p := range see {
+			m.Pix[m.PixOffset(p.X, p.Y)+3] = 0
 		}
+		return m
+	}
+	ring := func(w, h int) []image.Point {
+		var ps []image.Point
+		for y := range h {
+			for x := range w {
+				if !image.Pt(x, y).In(image.Rect(1, 1, w-1, h-1)) {
+					ps = append(ps, image.Pt(x, y))
+				}
+			}
+		}
+		return ps
+	}
+	for _, c := range []struct {
+		name    string
+		m       *image.NRGBA
+		cropped bool
+	}{
+		{"opaque", picture(5, 4), false},
+		{"see-through all round its edge", picture(5, 4, ring(5, 4)...), true},
+		{"see-through at one corner", picture(5, 4, image.Pt(4, 3)), true},
+		{"three pixels across", picture(3, 3, ring(3, 3)...), true},
+		{"see-through inside", picture(5, 4, image.Pt(0, 0), image.Pt(2, 2)), false},
+		{"two pixels high", picture(5, 2, image.Pt(0, 0)), false},
+		{"one pixel wide", picture(1, 4, image.Pt(0, 0)), false},
+	} {
+		got := cropRing(c.m)
+		if !c.cropped {
+			if got != image.Image(c.m) {
+				t.Errorf("%s: cropped to %v", c.name, got.Bounds())
+			}
+			continue
+		}
+		b := c.m.Bounds()
+		if got.Bounds().Size() != b.Inset(1).Size() {
+			t.Errorf("%s: %v, not %v", c.name, got.Bounds().Size(), b.Inset(1).Size())
+			continue
+		}
+		g := got.Bounds()
+		for y := range g.Dy() {
+			for x := range g.Dx() {
+				if !near(got.At(g.Min.X+x, g.Min.Y+y), c.m.NRGBAAt(x+1, y+1)) {
+					t.Errorf("%s: pixel %d,%d is %v", c.name, x, y, got.At(g.Min.X+x, g.Min.Y+y))
+				}
+			}
+		}
+	}
+}
+
+// TestUnityPictureCrop: a sprite see-through only on its outer ring is
+// sent as a JPEG one pixel smaller on each side; one see-through inside
+// is sent as a PNG of its size.
+func TestUnityPictureCrop(t *testing.T) {
+	const w, h = 40, 30
+	edge := noise(w, h)
+	inside := noise(w, h)
+	for x := range w {
+		edge[4*x+3] = 0
+		edge[4*((h-1)*w+x)+3] = 0
+	}
+	inside[4*(h/2*w+w/2)+3] = 0
+	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
+	r := [4]float32{0, 0, w, h}
+	ids := map[string]int64{}
+	for name, px := range map[string][]byte{"edge": edge, "inside": inside} {
+		tex := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: name, Width: w, Height: h, Format: crunch.RGBA32, Data: px}.Bytes())
+		ids[name] = s.Raw(unity.ClassSprite, unitytest.Sprite{Name: name, Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
+	}
+	dir := t.TempDir()
+	writeTree(t, dir, fungustest.Build(s))
+	b, err := unityPicture(dir, fmt.Sprintf("level0/0/%d.png", ids["edge"]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := jpegOf(t, b).Bounds(); got != image.Rect(0, 0, w-2, h-2) {
+		t.Errorf("see-through on its edge: %v", got)
+	}
+	b, err = unityPicture(dir, fmt.Sprintf("level0/0/%d.png", ids["inside"]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := pngOf(t, b).Bounds(); got != image.Rect(0, 0, w, h) {
+		t.Errorf("see-through inside: %v", got)
 	}
 }
 

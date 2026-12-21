@@ -1384,14 +1384,15 @@ by its shape, never by its name:
   Unity 2017.4 and 2019.1 builds, and later versions' are read from what
   is known of them. A picture is drawn at most 1920 pixels on its longer
   side; a smaller one keeps its size. It is sent as a JPEG, at quality
-  85, to be quick to send and small on the players' phones. A picture
-  whose transparency shows is sent as a PNG instead: one with a pixel
-  that isn't opaque, other than one at least three quarters opaque on
-  its outer edge, where a sprite cut from its texture often is a little
-  see-through. A picture over the bot's 2 MB limit is drawn smaller, its
-  shape kept, till it fits. A picture that can't be read is logged, and
-  its line posted without it; check counts the UI images whose sprites
-  can't be read.
+  85, to be quick to send and small on the players' phones. A sprite
+  cut from its texture is often see-through on its outer edge. If those
+  pixels are its only ones that aren't opaque, that edge is cut off, one
+  pixel on each side, and the rest sent as a JPEG. A picture with any
+  other pixel that isn't opaque is sent as a PNG instead. So is one under
+  three pixels on a side that isn't opaque. A picture over the bot's 2 MB
+  limit is drawn smaller, its shape kept, till it fits. A picture that
+  can't be read is logged, and its line posted without it; check counts
+  the UI images whose sprites can't be read.
 - **Reading pictures:** the first picture reads the build's index: which
   file holds each sprite's texture, and where its pixels are. The index
   is a few KB. It is kept until the build is replaced, or 30 minutes
