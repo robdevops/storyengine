@@ -28,8 +28,9 @@ const (
 const compositeSep = " + "
 
 // maxPictureEntry is the most bytes of a picture's entry xnbOpener reads:
-// an uncompressed XNB file's largest payload, with room for its header.
-const maxPictureEntry = xnb.MaxPayload + 1<<10
+// the largest XNB payload in LZ4 at its worst case, n + n/255 + 16
+// bytes for n incompressible bytes, with room for the header.
+const maxPictureEntry = xnb.MaxPayload + xnb.MaxPayload/255 + 1<<10
 
 // pictureError is an error of xnbOpener's: a kind, and a message that
 // names no picture, so the log carries no story text. It is a
@@ -123,13 +124,15 @@ func readPictureEntry(open func(string, uint64) ([]byte, error), entry string) (
 }
 
 // decodeImage is the PNG or JPEG picture b, if it is no larger than an
-// XNB texture can be.
+// XNB texture can be: no side over xnb.MaxSide, and no more pixels than
+// a Color texture's xnb.MaxPayload holds.
 func decodeImage(b []byte) (image.Image, error) {
 	c, _, err := image.DecodeConfig(bytes.NewReader(b))
 	if err != nil {
 		return nil, &pictureError{kindXNBFormat, "a picture that isn't a PNG or a JPEG, or a damaged one"}
 	}
-	if c.Width < 1 || c.Height < 1 || c.Width > xnb.MaxSide || c.Height > xnb.MaxSide {
+	if c.Width < 1 || c.Height < 1 || c.Width > xnb.MaxSide || c.Height > xnb.MaxSide ||
+		uint64(c.Width)*uint64(c.Height)*4 > xnb.MaxPayload {
 		return nil, &pictureError{kindXNBSize, "a picture too large to read"}
 	}
 	m, _, err := image.Decode(bytes.NewReader(b))

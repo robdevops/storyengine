@@ -299,6 +299,13 @@ func TestXNBPictureErrors(t *testing.T) {
 			png.Encode(&b, image.NewGray(image.Rect(0, 0, xnb.MaxSide+1, 1)))
 			return b.Bytes()
 		}(),
+		// Within xnb.MaxSide on each side, but more pixels than a Color
+		// texture of xnb.MaxPayload bytes holds.
+		"manypng.png": func() []byte {
+			var b bytes.Buffer
+			png.Encode(&b, image.NewGray(image.Rect(0, 0, 4097, 4097)))
+			return b.Bytes()
+		}(),
 	}
 	for name, want := range map[string]string{
 		"lzx.xnb":              kindXNBLZX,
@@ -308,6 +315,7 @@ func TestXNBPictureErrors(t *testing.T) {
 		"text.png":             kindXNBFormat,
 		"big.xnb":              kindXNBSize,
 		"hugepng.png":          kindXNBSize,
+		"manypng.png":          kindXNBSize,
 		"gone.xnb":             kindPictureMissing,
 		"":                     kindPictureMissing,
 		"ok.xnb + gone.xnb":    kindPictureMissing,
@@ -333,5 +341,15 @@ func TestXNBPictureErrors(t *testing.T) {
 		if err.Error() == "" {
 			t.Fatalf("%q: an empty message", name)
 		}
+	}
+}
+
+// TestMaxPictureEntry checks that an LZ4 XNB texture of the largest
+// payload xnb reads fits in maxPictureEntry, at LZ4's worst case for
+// incompressible data, with its 14-byte header.
+func TestMaxPictureEntry(t *testing.T) {
+	n := uint64(xnb.MaxPayload)
+	if worst := 14 + n + n/255 + 16; worst > maxPictureEntry {
+		t.Fatalf("LZ4 worst case %d bytes > maxPictureEntry %d", worst, uint64(maxPictureEntry))
 	}
 }
