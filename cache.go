@@ -131,7 +131,7 @@ func cachedReads(path, key string, vs []variant) []read {
 		}
 		if x.Picture && v.unity != "" {
 			data := v.unity
-			st.Picture = &story.Picture{Open: func(name string) ([]byte, error) { return unityPicture(data, name) }}
+			st.Picture = &story.Picture{Open: func(name string) ([]byte, error) { return unityPicture(data, name) }, Slow: true}
 		} else if x.Macros || x.Picture {
 			codeRules(v, st)
 			if x.Macros != (len(st.Macros) > 0) || x.Picture != (st.Picture != nil) {

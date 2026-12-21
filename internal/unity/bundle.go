@@ -171,12 +171,20 @@ func (b *Bundle) Files() []Node { return append([]Node(nil), b.nodes...) }
 
 // Open opens the file in the bundle named name, regardless of case.
 func (b *Bundle) Open(name string) (io.ReaderAt, int64, error) {
-	for _, n := range b.nodes {
-		if strings.EqualFold(n.Path, name) {
-			return io.NewSectionReader(stream{b}, n.Offset, n.Size), n.Size, nil
-		}
+	if n, ok := b.node(name); ok {
+		return io.NewSectionReader(stream{b}, n.Offset, n.Size), n.Size, nil
 	}
 	return nil, 0, fmt.Errorf("%w: %q", ErrMissing, name)
+}
+
+// node is the file in the bundle named name, regardless of case.
+func (b *Bundle) node(name string) (Node, bool) {
+	for _, n := range b.nodes {
+		if strings.EqualFold(n.Path, name) {
+			return n, true
+		}
+	}
+	return Node{}, false
 }
 
 // stream reads the bundle's uncompressed stream.

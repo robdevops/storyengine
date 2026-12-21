@@ -34,6 +34,9 @@ type Build struct {
 	closers []io.Closer
 }
 
+// bundleName is the name of a build's bundle in its data folder.
+const bundleName = "data.unity3d"
+
 // Scene is a scene of a build: its path in the game's project, and the
 // file that holds it.
 type Scene struct {
@@ -44,7 +47,7 @@ type Scene struct {
 // data.unity3d if it has one, and its globalgamemanagers file.
 func OpenBuild(fsys FS) (*Build, error) {
 	b := &Build{fs: fsys, files: map[string]*SFile{}}
-	if r, n, err := fsys.Open("data.unity3d"); err == nil {
+	if r, n, err := fsys.Open(bundleName); err == nil {
 		b.keep(r)
 		if b.bundle, err = OpenBundle(r, n); err != nil {
 			b.Close()
@@ -101,15 +104,18 @@ func (b *Build) File(name string) (*SFile, error) {
 	}
 	var r io.ReaderAt
 	var n int64
+	var src source
 	err := fmt.Errorf("%w: %q", ErrMissing, name)
 	for _, c := range candidates(name) {
 		if b.bundle != nil {
-			if r, n, err = b.bundle.Open(c); err == nil {
+			if nd, ok := b.bundle.node(c); ok {
+				r, n, src, err = io.NewSectionReader(stream{b.bundle}, nd.Offset, nd.Size), nd.Size, source{name: bundleName, bundled: true, at: nd.Offset}, nil
 				break
 			}
 		}
 		if r, n, err = b.fs.Open(c); err == nil {
 			b.keep(r)
+			src = source{name: c}
 			break
 		}
 		err = fmt.Errorf("%w: %q", ErrMissing, name)
@@ -121,7 +127,7 @@ func (b *Build) File(name string) (*SFile, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
-	f.Name = name
+	f.Name, f.src = name, src
 	b.files[key] = f
 	return f, nil
 }

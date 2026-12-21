@@ -123,6 +123,7 @@ func game() map[string][]byte {
 	l0.Add(3, 114, unitytest.MonoBehaviour(unitytest.Ref{Path: 1}, unitytest.Ref{}, "", nil)) // its script is missing
 	l0.Add(4, 114, unitytest.MonoBehaviour(unitytest.Ref{Path: 1}, unitytest.Ref{File: 2, Path: 5}, "", nil))
 	l0.Add(5, 213, unitytest.Sprite{Name: "font", Texture: unitytest.Ref{File: 3, Path: 10}}.Bytes())
+	l0.Add(6, 213, unitytest.Sprite{Name: "gate", TextureRect: [4]float32{0, 0, 2, 2}, Texture: unitytest.Ref{File: 2, Path: 5}}.Bytes())
 	l1.Externals = []string{"sharedassets1.assets"} // not in the build
 	shared.Add(5, 28, unitytest.Texture{Name: "gate", Stream: "sharedassets0.assets.resS", Size: 4}.Bytes())
 	builtin.Add(10, 28, unitytest.Texture{Name: "font"}.Bytes())
@@ -269,5 +270,52 @@ func TestBuild(t *testing.T) {
 	}
 	if _, err := unity.OpenBuild(unitytest.FS{"data.unity3d": []byte("Alice")}); !errors.Is(err, unity.ErrFormat) {
 		t.Fatalf("a damaged bundle: %v", err)
+	}
+}
+
+// TestIndex: a build's index has each sprite's texture, across files,
+// and where its pixels are, which are read from that one file alone: a
+// file of the data folder, or the bundle's stream.
+func TestIndex(t *testing.T) {
+	for name, fsys := range map[string]unitytest.FS{"loose": game(), "bundle": bundled()} {
+		b, err := unity.OpenBuild(fsys)
+		if err != nil {
+			t.Fatal(err)
+		}
+		x := b.Index()
+		b.Close()
+		gate, err := x.Sprite("LEVEL0", unity.PPtr{PathID: 6})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		in, bundled := "sharedassets0.assets.resS", false
+		if name == "bundle" {
+			in, bundled = "data.unity3d", true
+		}
+		if gate.Rect != (unity.Rect{W: 2, H: 2}) || gate.Pixels.In != in || gate.Pixels.Bundled != bundled || gate.Pixels.Size != 4 {
+			t.Fatalf("%s: %+v", name, gate)
+		}
+		r, n, err := fsys.Open(gate.Pixels.In)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if pix, err := x.Read(r, n, gate.Pixels, 4); err != nil || string(pix) != "Bob!" {
+			t.Fatalf("%s: %q %v", name, pix, err)
+		}
+		if _, err := x.Read(r, n, gate.Pixels, 3); err == nil {
+			t.Fatalf("%s: over the limit read", name)
+		}
+		font, err := x.Sprite("level0", unity.PPtr{PathID: 5})
+		if err != nil || font.Pixels.In != "Resources/unity default resources" || font.Pixels.Bundled {
+			t.Fatalf("%s: %+v %v", name, font, err)
+		}
+		for _, p := range []unity.PPtr{{PathID: 1}, {PathID: 99}, {FileID: 9, PathID: 5}, {}} {
+			if _, err := x.Sprite("level0", p); err == nil {
+				t.Errorf("%s: %+v: no error", name, p)
+			}
+		}
+		if _, err := x.Sprite("level7", unity.PPtr{PathID: 6}); err == nil {
+			t.Errorf("%s: a file not in the build", name)
+		}
 	}
 }

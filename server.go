@@ -74,7 +74,16 @@ type server struct {
 	pictures     map[string]addon.Image // by story and file; empty Data records a failed read
 	pictureOrder []string               // least recently used first
 	pictureBytes int                    // total encoded attachment bytes
-	loc          *time.Location         // the bot's time zone, for the night (dayTime)
+	// The pictures of stories whose pictures are slow to read
+	// (story.Picture.Slow), read outside s.mu (picture.go): those being
+	// read, by story and file, and when each chat's tick started waiting
+	// for one. pictureTurn lets one be read at a time, and pictureReads
+	// counts those under way.
+	pictureLoads map[string]bool
+	pictureWaits map[string]mapWait
+	pictureTurn  chan struct{}
+	pictureReads sync.WaitGroup
+	loc          *time.Location // the bot's time zone, for the night (dayTime)
 	// handoffs are the groups' /story gone on to the sender's DM, by
 	// their DM post's ID, until its report comes (group.go).
 	handoffs map[string]*handoff
@@ -179,6 +188,7 @@ func openServer(cfg config, clk clock, logger *log.Logger) (*server, saved, erro
 		handoffs:   map[string]*handoff{},
 		loc:        time.Local,
 		mapDrawing: map[string]bool{}, mapWaits: map[string]mapWait{}, mapTurn: make(chan struct{}, 1),
+		pictureLoads: map[string]bool{}, pictureWaits: map[string]mapWait{}, pictureTurn: make(chan struct{}, 1),
 	}
 	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Tools: s.tools(), Now: clk.Now, Changed: s.saveLoaded})
 	s.log = engineLogger{srv: s.srv, local: logger}

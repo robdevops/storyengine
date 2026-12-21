@@ -543,6 +543,146 @@ func TestFitPNG(t *testing.T) {
 	}
 }
 
+// TestUnityPictureForms: a picture reads the same from a build in a
+// folder, a zipped one, stored or compressed, and a zipped one whose
+// files are in a bundle of small blocks, its pixels in the texture or
+// streamed from a resource file in the bundle or beside it. Each is
+// read from the build's index, which is read once and kept, read again
+// once the build is replaced, and dropped once unused for
+// unityIndexIdle.
+func TestUnityPictureForms(t *testing.T) {
+	const w, h = 64, 64
+	pix := noise(w, h)
+	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
+	inData := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "a", Width: w, Height: h, Format: crunch.RGBA32, Data: pix}.Bytes())
+	streamed := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "b", Width: w, Height: h, Format: crunch.RGBA32,
+		Stream: "pictures.resS", Offset: 3, Size: uint32(len(pix))}.Bytes())
+	r := [4]float32{8, 8, 32, 16}
+	var names []string
+	for _, tex := range []int64{inData, streamed} {
+		id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
+		names = append(names, fmt.Sprintf("level0/0/%d.png", id))
+	}
+	loose := fungustest.Build(s)
+	resS := append([]byte("Bob"), pix...)
+	folder := map[string][]byte{"pictures.resS": resS}
+	maps.Copy(folder, loose)
+	bundle := unitytest.Bundle{BlockSize: 1 << 10}
+	for _, name := range slices.Sorted(maps.Keys(loose)) {
+		bundle.Add(name, loose[name], true)
+	}
+	inBundle := bundle
+	inBundle.Add("pictures.resS", resS, false)
+	besides := map[string][]byte{"data.unity3d": bundle.Bytes(), "pictures.resS": resS}
+	root := t.TempDir()
+	dir := filepath.Join(root, gardenData)
+	writeTree(t, dir, folder)
+	forms := map[string]string{"folder": dir}
+	for form, files := range map[string]map[string][]byte{
+		"in its bundle":     {"data.unity3d": inBundle.Bytes()},
+		"beside its bundle": besides,
+		"loose":             folder,
+	} {
+		in := map[string][]byte{}
+		for name, b := range files {
+			in[gardenData+"/"+name] = b
+		}
+		for _, deflate := range []bool{false, true} {
+			p := filepath.Join(root, fmt.Sprintf("%s %v.zip", form, deflate))
+			if err := os.WriteFile(p, zipTree(t, "Garden", in, deflate), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			forms[fmt.Sprintf("%s, compressed %v", form, deflate)] = p + "!Garden/" + gardenData
+		}
+	}
+	want := map[string][]byte{}
+	for _, name := range names {
+		b, err := unityPicture(dir, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := pngOf(t, b); m.Bounds().Dx() != 32 || m.Bounds().Dy() != 16 {
+			t.Fatalf("%s: %v", name, m.Bounds())
+		}
+		want[name] = b
+	}
+	for form, data := range forms {
+		for _, name := range names {
+			if b, err := unityPicture(data, name); err != nil || !bytes.Equal(b, want[name]) {
+				t.Errorf("%s, %s: %v", form, name, err)
+			}
+		}
+	}
+
+	data := forms["in its bundle, compressed true"]
+	unityIndexes.Lock()
+	kept := unityIndexes.m[data]
+	unityIndexes.Unlock()
+	if kept == nil {
+		t.Fatal("no index kept")
+	}
+	if _, err := unityPicture(data, names[0]); err != nil {
+		t.Fatal(err)
+	}
+	unityIndexes.Lock()
+	again := unityIndexes.m[data]
+	unityIndexes.Unlock()
+	if again != kept {
+		t.Error("the index read again for a build that hasn't changed")
+	}
+	zipPath, _, _ := strings.Cut(data, "!")
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(zipPath, later, later); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := unityPicture(data, names[0]); err != nil {
+		t.Fatal(err)
+	}
+	unityIndexes.Lock()
+	again = unityIndexes.m[data]
+	unityIndexes.Unlock()
+	if again == kept {
+		t.Error("the index kept for a build replaced")
+	}
+	sweepUnityIndexes(time.Now())
+	unityIndexes.Lock()
+	_, ok := unityIndexes.m[data]
+	unityIndexes.Unlock()
+	if !ok {
+		t.Error("an index in use dropped")
+	}
+	sweepUnityIndexes(time.Now().Add(unityIndexIdle))
+	unityIndexes.Lock()
+	_, ok = unityIndexes.m[data]
+	unityIndexes.Unlock()
+	if ok {
+		t.Error("an unused index kept")
+	}
+}
+
+// TestUnityPictureSide: a picture larger than unityPictureSide is drawn
+// that size on its longer side, its shape kept.
+func TestUnityPictureSide(t *testing.T) {
+	const w, h = 2 * unityPictureSide, 64
+	var px []byte
+	for range w * h {
+		px = append(px, 0, 128, 0, 255)
+	}
+	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
+	tex := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "a", Width: w, Height: h, Format: crunch.RGBA32, Data: px}.Bytes())
+	r := [4]float32{0, 0, w, h}
+	id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
+	dir := t.TempDir()
+	writeTree(t, dir, fungustest.Build(s))
+	b, err := unityPicture(dir, fmt.Sprintf("level0/0/%d.png", id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := pngOf(t, b); !solid(m, unityPictureSide, h/2, color.NRGBA{0, 128, 0, 255}) {
+		t.Fatalf("%v, %v", m.Bounds(), m.At(0, 0))
+	}
+}
+
 // TestUnityBounded: a build's stored bundle in a zip is read where it is,
 // not into memory, so one over the limit of what is read whole still
 // plays; a compressed one over it doesn't.

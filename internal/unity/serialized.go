@@ -24,6 +24,16 @@ type SFile struct {
 	objects   []Object
 	byID      map[int64]int
 	externals []string
+	src       source // where it is in the build
+}
+
+// source is where a file of a build is: the file of its data folder
+// named name, or, if bundled, at bytes into its bundle's uncompressed
+// stream.
+type source struct {
+	name    string
+	bundled bool
+	at      int64
 }
 
 // Object is an object in a serialized file: its id in the file, its

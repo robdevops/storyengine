@@ -212,11 +212,14 @@ type Macro func(v Vars, n int) error
 // Picture is the rule by which the story's app shows a picture: a line
 // with Marker in it shows the picture Choose chooses for the variables
 // as its passage ends, with the line's text, Marker left out. Open reads
-// a picture's file.
+// a picture's file. Slow is set when Open takes long, as decoding a
+// picture from a game's build does: a server then reads a picture ahead
+// of its line, and not while it holds its lock.
 type Picture struct {
 	Marker string
 	Choose func(v Vars) (string, error)
 	Open   func(name string) ([]byte, error)
+	Slow   bool
 }
 
 // Origin is the passage the passage name was split from at a pause, or

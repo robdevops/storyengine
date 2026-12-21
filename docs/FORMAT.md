@@ -1355,12 +1355,20 @@ by its shape, never by its name:
   temporary variable set to 1 for Accept or 0 for Decline. Saves and
   message chains triggered by opening the offer run only on Accept.
   Decline skips the offered content and opening effects. The picture is the
-  sprite's part of its texture, read from the build when first posted and
-  sent as a PNG: Unity's crunched DXT1 and DXT5 textures, plain DXT1
-  and DXT5, and 8-, 16-, 24- and 32-bit pixels are read, in the
-  texture or streamed from a `.resS` file. A PNG over the bot's 2 MB
+  sprite's part of its texture, sent as a PNG: Unity's crunched DXT1 and
+  DXT5 textures, plain DXT1 and DXT5, and 8-, 16-, 24- and 32-bit pixels
+  are read, in the texture or streamed from a `.resS` file. It is drawn
+  at most 1280 pixels on its longer side. A PNG over the bot's 2 MB
   limit is drawn smaller, its shape kept, till it fits. A picture that
   can't be read is logged, and its line posted without it.
+- **Reading pictures:** the first picture reads the build's index: which
+  file holds each sprite's texture, and where its pixels are. The index
+  is a few KB. It is kept until the build is replaced, or 30 minutes
+  after its last use. Each picture is then read from the one file that
+  holds its pixels, and the build is not kept open. Pictures are read
+  one at a time, a few lines ahead of their lines, while other chats go
+  on. A line waits for its picture up to 15 seconds, then is posted
+  without it.
 - **Scene illustrations:** the Unity reader uses the original sprites
   for an unambiguous opening view and large UI images revealed through
   activation, a fade-in or a switch to another view. A fade immediately

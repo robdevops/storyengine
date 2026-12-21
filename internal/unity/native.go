@@ -78,6 +78,7 @@ type Texture2D struct {
 	Data                     []byte
 	Stream                   string
 	StreamOffset, StreamSize int64
+	dataAt                   int64 // where Data starts in the object's data
 }
 
 // Sprite is a picture cut from a texture.
@@ -248,6 +249,8 @@ func (f *SFile) Texture2D(o Object) (Texture2D, error) {
 		c.align()
 		c.skip(4 * 4) // streaming priority, image count, dimension, filter mode
 		c.skip(4 * 7) // aniso, mip bias, wrap u, v and w, lightmap format, color space
+		// Data starts after its length.
+		t.dataAt = int64(c.p) + 4
 		t.Data = c.bytes()
 		t.StreamOffset, t.StreamSize = int64(c.u32()), int64(c.u32())
 		t.Stream = c.str()
