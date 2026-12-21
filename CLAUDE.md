@@ -106,5 +106,13 @@ the .NET SDK and `ilspycmd`.
 When the game plays its story with a published runtime (such as ink's
 C# runtime), use that runtime itself, run outside the repo, as the
 reference to compare storyengine against, rather than porting it by
-hand. Model by hand only the game's own rules around it (its clock,
-for example), each checked against the decompiled code.
+hand. The runtime gives the story's own output: lines, choices,
+endings, variable values and visit counts. It does not give what the
+game's program does around it: turning directive lines into waits,
+pictures or audio, keeping a clock, setting variables from outside the
+story, clamping values. Write a small driver that applies those rules
+between steps, each checked against the decompiled code. Build the
+runtime from the game's own decompiled copy, not the latest release,
+since versions differ in small ways. The driver prints only hashes and
+counts, never story text, and pins its number formatting to one
+culture.
