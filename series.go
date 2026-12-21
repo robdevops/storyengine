@@ -25,7 +25,8 @@ const (
 	greenHeading  = "Green series"
 )
 
-// knownGames are the built-in games, found by the id their package gives
+// knownGames are the built-in games (GAMES.md lists all game-specific
+// data in the code; keep it in step), found by the id their package gives
 // them or their English title. Any other story has no heading, so it is
 // listed under otherHeading.
 var knownGames = []known{
