@@ -149,6 +149,11 @@ func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dro
 		mine := appStoryIDs(app)
 		if app == "" { // a Unity build: its product name's
 			if id := unityID(unityZipData(path)); id != "" {
+				if read["\x00unity "+id] != "" { // the same game built for another system
+					notes = append(notes, fmt.Sprintf("%s: left out: it is the same Unity game as %s, %s", path, read["\x00unity "+id], id))
+					continue
+				}
+				read["\x00unity "+id] = e.Name()
 				mine = []string{id}
 			}
 		}

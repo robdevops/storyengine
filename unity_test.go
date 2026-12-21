@@ -1161,3 +1161,31 @@ func TestUnityCodeCap(t *testing.T) {
 		}
 	}
 }
+
+// TestUnityBuildsOfOneGame: a stories folder holding the same Unity
+// game built for two systems plays it from one of them, the first by
+// name, and notes the other as the same game, rather than leaving both
+// out for wanting the same story id.
+func TestUnityBuildsOfOneGame(t *testing.T) {
+	mac := map[string][]byte{"Contents/MacOS/Alice at the Gate": []byte("Mach-O")}
+	for name, b := range gardenFiles() {
+		if rest, ok := strings.CutPrefix(name, gardenData+"/"); ok {
+			mac["Contents/Resources/Data/"+rest] = b
+		}
+	}
+	r := newRig(t, nil)
+	stories := filepath.Join(r.dir, "stories")
+	writeTree(t, stories, map[string][]byte{
+		"gate linux.zip": zipTree(t, "Gate", gardenFiles(), false),
+		"gate mac.zip":   zipTree(t, "Alice at the Gate.app", mac, false),
+	})
+	r.restart(nil)
+	if ids := storyIDs(r); !slices.Contains(ids, "alice-at-the-gate_en") {
+		t.Fatalf("ids %q\n%s", ids, r.logs)
+	}
+	var out strings.Builder
+	checkPaths([]string{stories}, false, &out)
+	if want := "gate mac.zip: left out: it is the same Unity game as gate linux.zip, alice-at-the-gate\n"; !strings.Contains(out.String(), want) {
+		t.Errorf("check:\n%s", out.String())
+	}
+}
