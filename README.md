@@ -62,6 +62,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   in German from then on; without a language, in the one picked last.
   On Signal, a story in several languages named without one asks which,
   until you've picked one it has. Reply with just the code, such as `en`.
+  With a story on, any other reply still answers that story.
   Send `/story continue` or `/story` to resume.
   Send `/story stop` or `/story end` to stop playing. From a group, `/story name` starts it
   in English in your DM. A story already on keeps its language.

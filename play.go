@@ -903,6 +903,11 @@ func (s *server) clearLanguageLocked(chat string, ch *chat) {
 	}
 }
 
+// code is the place of the language text names among q's, or -1.
+func (q *languageQuestion) code(text string) int {
+	return slices.Index(q.codes, strings.ToLower(strings.TrimSpace(text)))
+}
+
 func (q *languageQuestion) prompt() string {
 	codes := slices.Sorted(slices.Values(q.codes))
 	example := codes[0]
@@ -932,7 +937,7 @@ func (s *server) askLanguageLocked(chat string, ch *chat, e entry) addon.Result 
 // Watch calls deliver posts through the outbox, not the tool's text.
 func (s *server) chooseLanguageLocked(c *addon.Context, ch *chat, text string) {
 	q := ch.pendingLang
-	i := slices.Index(q.codes, strings.ToLower(text))
+	i := q.code(text)
 	if i < 0 {
 		s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: q.prompt()})
 		return
@@ -2485,13 +2490,17 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	ch := s.chats[c.Chat]
 	if ch != nil && ch.pendingLang != nil {
 		if s.clock.Now().Before(ch.pendingLang.until) {
-			s.chooseLanguageLocked(c, ch, text)
-			watch := s.watchLocked(c.Chat)
-			s.mu.Unlock()
-			s.save()
-			return s.renew(watch, addon.Result{}), nil
+			// With a story on, an answer that is no code is the story's.
+			if ch.Play == nil || ch.pendingLang.code(text) >= 0 {
+				s.chooseLanguageLocked(c, ch, text)
+				watch := s.watchLocked(c.Chat)
+				s.mu.Unlock()
+				s.save()
+				return s.renew(watch, addon.Result{}), nil
+			}
+		} else {
+			ch.pendingLang = nil
 		}
-		ch.pendingLang = nil
 	}
 	if ch == nil || ch.Play == nil {
 		s.mu.Unlock()
