@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/robdevops/storyengine/internal/inkchat"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -21,7 +20,7 @@ type cacheRevisions struct {
 	unity, twee, graph, waypoints, ink, android int
 }
 
-var readerCacheRevisions = cacheRevisions{unity: 29, twee: 1, ink: 1, android: 1}
+var readerCacheRevisions = cacheRevisions{unity: 29, twee: 1, ink: 2, android: 1}
 
 func (r cacheRevisions) reader(engine variantEngine) int {
 	switch engine {
@@ -126,13 +125,24 @@ func cachedReads(path, key string, vs []variant) []read {
 		st := x.Restore()
 		if v.readerEngine() == inkEngine {
 			// Before the Android rebinds below, which would read the
-			// package's code and miss: the engine is built later, from
-			// its stored configuration, and its files through the
-			// package's shared files.
-			if !inkchat.ConfOK(x.Engine) {
+			// package's code and miss (mapFor finds no map screen): the
+			// engine is built later, from its stored configuration, and
+			// its files, the map's included, read through the package's
+			// shared files.
+			conf, layout, ok := storedInk(x.Engine)
+			if !ok || x.Map != (layout != nil) {
 				return nil
 			}
-			st.Engine = lazyInk(v, x.Engine)
+			st.Engine = lazyInk(v, conf)
+			if layout != nil {
+				// Its layout as found, with no seam scoring again; the
+				// places' names, from the strings table already read.
+				var names map[string]string
+				if layout.Names != "" {
+					names = inkStrings(v)
+				}
+				st.Map = newInkMap(*layout, sharedReader(v.archive), names)
+			}
 			if x.Picture {
 				st.Picture = inkPicture(v.archive)
 			}

@@ -20,7 +20,6 @@ import (
 	"github.com/robdevops/storyengine/internal/arsc/arsctest"
 	"github.com/robdevops/storyengine/internal/axml/axmltest"
 	"github.com/robdevops/storyengine/internal/ink"
-	"github.com/robdevops/storyengine/internal/inkchat"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -417,7 +416,7 @@ func TestReadInk(t *testing.T) {
 	if st.Passages == nil || len(st.Passages) != 0 || st.Order != nil || st.Init != nil {
 		t.Errorf("passages %v order %v", st.Passages, st.Order)
 	}
-	if !inkchat.ConfOK(st.EngineConf) {
+	if _, _, ok := storedInk(st.EngineConf); !ok {
 		t.Error("no stored configuration")
 	}
 	if !slices.ContainsFunc(st.Notes, func(n string) bool { return strings.HasPrefix(n, "ink parts: 2,") }) ||
@@ -717,5 +716,251 @@ func TestInkNoAPKDir(t *testing.T) {
 	}
 	if left, _ := os.ReadDir(tmp); len(left) != 0 {
 		t.Errorf("left in the temporary folder: %v", left)
+	}
+}
+
+// inkSet assigns the integer n to a global.
+func inkSet(v string, n int) []any {
+	return []any{"ev", n, "/ev", map[string]any{"VAR=": v, "re": true}}
+}
+
+// mapTalkPart is talkPart with Bob's place followed on the journey map
+// of newMapFixture: the global spot, declared 1, never read, moves to 4
+// on the first day and to 7 on the second, then to 8 and 9 by coffee or
+// 10 by tea; a knot no play reaches gives it the rest of its values.
+func mapTalkPart(hi string) string {
+	atlas := []any{}
+	for _, n := range []int{2, 3, 5, 6, 11} {
+		atlas = append(atlas, inkSet("spot", n))
+	}
+	atlas = append(atlas, "Alice = Somewhere else", []any{"end"})
+	return inkPart([]any{
+		"Alice = " + hi,
+		inkSet("spot", 4),
+		"CLOCK 23:50",
+		"Alice = Late here",
+		"PAUSE 10m DOZING",
+		inkShow("Alice = Day ", "today"),
+		inkSet("spot", 7),
+		"Alice = SHOW beach",
+		"Alice = Coffee or tea?",
+		inkMenu{
+			{"Coffee", []any{"Bob = Coffee, please", inkSet("spot", 8), inkLess("coins", 3), inkShow("Alice = Coins ", "coins"), inkGo("happy")}},
+			{"Tea", []any{"Bob = Tea, please", inkSet("spot", 10), inkGo("sad")}},
+		},
+	}, map[string][]any{
+		"happy":   {"Alice = PLAY hello_1", inkSet("spot", 9), "Alice = See you", []any{"end"}},
+		"sad":     {inkBranch("today", ">", 1, "happy"), "Alice = Bye then", []any{"end"}},
+		"atlas":   atlas,
+		"lexicon": inkLexicon(),
+	}, [][2]any{{"today", 0}, {"coins", 10}, {"spot", 1}})
+}
+
+// mapTable is inkTable with the map fixture's places named, its notes'
+// keys ending in a word, so that only the names' family covers the
+// places.
+func mapTable(lead string) string {
+	m := map[string]string{}
+	if err := json.Unmarshal([]byte(inkTable(lead)), &m); err != nil {
+		panic(err)
+	}
+	for k, v := range m {
+		if strings.HasPrefix(k, "note-") {
+			delete(m, k)
+			m[k+"-text"] = v
+		}
+	}
+	maps.Copy(m, newMapFixture().strings)
+	b, _ := json.Marshal(m)
+	return string(b)
+}
+
+// inkMapAPKFiles are inkAPKFiles with a journey map: the map fixture's
+// JSON files, tiles and path art, the English story moving on it, and
+// its strings table naming its places.
+func inkMapAPKFiles() map[string]string {
+	files := inkAPKFiles()
+	f := newMapFixture()
+	for name, b := range f.jsons {
+		files[name] = string(b)
+	}
+	for name, b := range f.files {
+		files[name] = string(b)
+	}
+	files["assets/x/ink/talk-en.json"] = mapTalkPart("Morning Bob")
+	files["assets/x/strings/strings-en.json"] = mapTable("Alice is ")
+	return files
+}
+
+// inkMapGame is a folder holding inkMapAPKFiles as a zip of split APKs,
+// base.apk deflated; its path, and its package's.
+func inkMapGame(t *testing.T, root string) (string, string) {
+	t.Helper()
+	dir := filepath.Join(root, "garden")
+	writeFiles(t, dir, map[string]string{"garden.apks": splitPackage(t, inkMapAPKFiles(), false)})
+	return dir, filepath.Join(dir, "garden.apks")
+}
+
+// inkMapFiles are the map fixture's files, which a map draws from.
+func inkMapFiles() []string {
+	f := newMapFixture()
+	out := []string{"assets/g/data/world.json"}
+	for name := range f.files {
+		if !strings.HasPrefix(name, "assets/g/ui/") {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// TestReadInkMap: a compiled-ink package with a journey map gives the
+// story its map, the engine follows the place global, the stored
+// configuration keeps the layout, and check's notes count what was
+// found and name nothing of it; the French story, with no table naming
+// places and no part moving on it, has none.
+func TestReadInkMap(t *testing.T) {
+	setAPKDir(t.TempDir())
+	defer setAPKDir("")
+	dir, _ := inkMapGame(t, t.TempDir())
+	st, _ := readInkVariant(t, dir, "garden_en")
+	m, ok := st.Map.(*inkMap)
+	if !ok || m == nil {
+		t.Fatalf("map %T, notes %q", st.Map, st.Notes)
+	}
+	if m.variable() != "spot" || m.layout().Names != "spot-name-" || m.layout().Cols != 2 {
+		t.Errorf("layout %+v", m.layout())
+	}
+	if got := m.files(); !slices.Equal(got, inkMapFiles()) {
+		t.Errorf("files %q, want %q", got, inkMapFiles())
+	}
+	conf, l, ok := storedInk(st.EngineConf)
+	if !ok || l == nil || !reflect.DeepEqual(*l, m.layout()) || len(conf) == 0 {
+		t.Fatalf("stored %v %+v", ok, l)
+	}
+	for _, want := range []string{
+		"journey: a place global is followed",
+		"journey map: 12 points, 3 reference points, 3 simple paths, 2 composite paths",
+		"journey map: tiles 2×2 of 64 px",
+		"journey map: path art for 3 of 3 simple paths",
+		"journey map: the variable that moves on it found",
+		"journey map: the places' names found",
+	} {
+		if !slices.ContainsFunc(st.Notes, func(n string) bool { return strings.HasPrefix(n, want) }) {
+			t.Errorf("no note %q: %q", want, st.Notes)
+		}
+	}
+	noFixtureNames(t, mapNotes(st)...)
+
+	// The journey, as the engine follows it, and the caption.
+	tr, err := st.Engine.Step(nil, story.EngineStart, story.Vars{})
+	for i := 0; err == nil && len(tr.Choices) == 0 && !tr.End && i < 50; i++ {
+		tr, err = st.Engine.Step(tr.State, tr.Next, tr.Vars)
+	}
+	if err != nil || len(tr.Choices) != 2 {
+		t.Fatalf("no menu: %v", err)
+	}
+	if j := tr.Vars[journeyVar]; j != "4,7" {
+		t.Errorf("journey at the menu %q", j)
+	}
+	if c := m.caption(tr.Vars); c != "Place 7" {
+		t.Errorf("caption %q", c)
+	}
+
+	fr, _ := readInkVariant(t, dir, "garden_fr")
+	if fr.Map != nil {
+		t.Errorf("French map %T", fr.Map)
+	}
+	if !slices.ContainsFunc(fr.Notes, func(n string) bool { return strings.HasPrefix(n, "no journey map: ") }) {
+		t.Errorf("French notes %q", fr.Notes)
+	}
+	noFixtureNames(t, mapNotes(fr)...)
+
+	// A package with no map: no Map at all, not a nil one.
+	plain, _ := inkGame(t, t.TempDir())
+	if st, _ := readInkVariant(t, plain, "garden_en"); st.Map != nil {
+		t.Errorf("map %T in a package with none", st.Map)
+	}
+}
+
+// mapNotes are st's notes on its journey map.
+func mapNotes(st *story.Story) []string {
+	return slices.DeleteFunc(slices.Clone(st.Notes), func(n string) bool { return !strings.Contains(n, "journey") })
+}
+
+// TestSlimInkMap: slim's play print covers a compiled-ink story's
+// journey map by a check of its own, counted among the stories' maps,
+// the same each time and changed by a tile; the slim copy keeps the
+// map's JSON file, tiles and path art, and none of the package's other
+// textures but what its stories show, and the map is drawn from the
+// copy the same at the check's three journeys.
+func TestSlimInkMap(t *testing.T) {
+	setAPKDir(t.TempDir())
+	defer setAPKDir("")
+	dir, pkg := inkMapGame(t, t.TempDir())
+	full, _ := readInkVariant(t, dir, "garden_en")
+	fm := full.Map.(*inkMap)
+	uses := slimUses{pics: map[string]bool{}, sounds: map[string]bool{}, mapFiles: map[string]bool{}}
+	norm := func(s string) string { return s }
+	check := inkMapUse(fm, "garden_en", &uses, norm)
+	if uses.maps != 1 || check.label != "the map of the story garden_en" {
+		t.Fatalf("%d maps, check %q", uses.maps, check.label)
+	}
+	if got := slices.Sorted(maps.Keys(uses.mapFiles)); !slices.Equal(got, inkMapFiles()) {
+		t.Errorf("map files %q, want %q", got, inkMapFiles())
+	}
+	if js := inkMapJourneys(fm); len(js) != 3 || fm.key(js[0]) != "1|false" || fm.key(js[1]) != "1,2,3|false" ||
+		fm.key(js[2]) != "1,2,3,4,5,6,7,8,9,10,11,12|true" {
+		t.Errorf("journeys %v", js)
+	}
+	again := slimUses{mapFiles: map[string]bool{}}
+	if inkMapUse(fm, "garden_en", &again, norm).sum != check.sum {
+		t.Error("the map's check differs from one print to the next")
+	}
+
+	// Another inside a tile: another check.
+	files := inkMapAPKFiles()
+	tile := gradientTile(3, 2, 2)
+	tile.Pix[tile.PixOffset(tileSide/2, tileSide/2)+2] = 0
+	files["assets/g/mosaic/slab3.xnb"] = string(xnbOf(tile))
+	otherDir := filepath.Join(t.TempDir(), "garden")
+	writeFiles(t, otherDir, map[string]string{"garden.apks": splitPackage(t, files, false)})
+	other, _ := readInkVariant(t, otherDir, "garden_en")
+	om, ok := other.Map.(*inkMap)
+	if !ok {
+		t.Fatal("no map with another tile")
+	}
+	if inkMapUse(om, "garden_en", &again, norm).sum == check.sum {
+		t.Error("another tile, the same check")
+	}
+
+	// The copy.
+	var b bytes.Buffer
+	if _, err := writeSlim(pkg, &b, uses); err != nil {
+		t.Fatal(err)
+	}
+	slimDir := filepath.Join(t.TempDir(), "garden")
+	writeFiles(t, slimDir, map[string]string{"garden.apks": b.String()})
+	inner := zipFiles(t, zipFiles(t, b.Bytes())["base.apk"])
+	for _, f := range inkMapFiles() {
+		if _, ok := inner[f]; !ok {
+			t.Errorf("%s left out", f)
+		}
+	}
+	for _, f := range []string{"assets/g/ui/icon0.xnb", "assets/g/ui/4-7.xnb"} {
+		if _, ok := inner[f]; ok {
+			t.Errorf("%s kept", f)
+		}
+	}
+	sm := newInkMap(fm.layout(), sharedReader(filepath.Join(slimDir, "garden.apks")), nil)
+	for _, vars := range inkMapJourneys(fm) {
+		a, _, err := fm.render(vars)
+		c, _, err2 := sm.render(vars)
+		if err != nil || err2 != nil || !bytes.Equal(a, c) {
+			t.Errorf("%q drawn differently: %v %v", fm.key(vars), err, err2)
+		}
+	}
+	if slimCopy := inkMapUse(sm, "garden_en", &again, norm); slimCopy.sum != check.sum {
+		t.Error("the copy's map check differs")
 	}
 }

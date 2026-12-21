@@ -39,6 +39,13 @@ type mapper interface {
 	render(vars story.Vars) ([]byte, string, error)
 }
 
+// captioner is a map whose picture has a caption: optional on a
+// mapper. caption is the text posted with the picture on vars, "" for
+// none.
+type captioner interface {
+	caption(vars story.Vars) string
+}
+
 // mapOf is st's map, nil if it has none.
 func mapOf(st *story.Story) mapper {
 	if st == nil {
@@ -180,7 +187,8 @@ const (
 // mapLineLocked is the tick's for p's next line, if it is one of its
 // map's lines, with text and pic as lineParts reads it: it posts it, or
 // drops it if its picture can't be had, and reports it was one; or, if
-// the map's picture isn't ready, reports to wait for it. s.mu is held.
+// the map's picture isn't ready, reports to wait for it. A map with a
+// caption (captioner) posts it with the picture. s.mu is held.
 func (s *server) mapLineLocked(chat string, ch *chat, p *play, text, pic string, now time.Time) (was, wait bool) {
 	ok, isMap, places := mapLineOf(pic)
 	if !ok {
@@ -216,7 +224,11 @@ func (s *server) mapLineLocked(chat string, ch *chat, p *play, text, pic string,
 		s.log.Printf("story %s: its map can't be drawn: posted without it", p.Story)
 		return true, false
 	}
-	s.postLocked(p, addon.Op{Op: "post", Chat: chat, Images: []addon.Image{e}})
+	op := addon.Op{Op: "post", Chat: chat, Images: []addon.Image{e}}
+	if c, ok := mp.(captioner); ok {
+		op.Text = c.caption(p.Vars)
+	}
+	s.postLocked(p, op)
 	ch.mapPostedLocked(p.Story, true, places)
 	return true, false
 }

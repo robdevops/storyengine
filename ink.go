@@ -154,14 +154,19 @@ var inkLearned atomic.Int64
 type inkBuild struct {
 	e    *inkchat.Engine
 	host *inkchat.Host // nil when built from a stored configuration
+	m    *inkMap       // its journey map, if it has one; nil when built from a stored configuration
+	// mapNotes are check's notes on the map, or on why there is none:
+	// counts only.
+	mapNotes []string
 }
 
 // buildInk builds the engine of v, a compiled-ink variant: its parts
 // loaded from its package's shared files in play order, then from conf,
 // a stored Engine.Conf, if it is one for them, else learned (Learn, the
 // detection and calibration of New) with the package's pictures and
-// clips and v's strings table. A part that ink.Load or ink.New refuses
-// refuses v.
+// clips and v's strings table. Learning, it also finds v's journey map
+// (inkMapOf), whose place global the engine follows. A part that
+// ink.Load or ink.New refuses refuses v.
 func buildInk(v variant, conf []byte) (inkBuild, error) {
 	files, err := sharedFiles(v.archive)
 	if err != nil {
@@ -191,7 +196,12 @@ func buildInk(v variant, conf []byte) (inkBuild, error) {
 	}
 	x := inkIndexOf(files)
 	lang, _ := langOf(v.id)
-	opt := inkchat.Options{Lang: lang, Strings: inkStrings(v), Pictures: x.pictures, Voices: x.voices}
+	table := inkStrings(v)
+	opt := inkchat.Options{Lang: lang, Strings: table, Pictures: x.pictures, Voices: x.voices}
+	m, mapNotes := inkMapOf(v, parts, TextureIndex{Size: x.sizes, Read: files.read}, table)
+	if m != nil {
+		opt.Track = m.variable()
+	}
 	h, err := inkchat.Learn(parts, opt)
 	if err != nil {
 		return inkBuild{}, err
@@ -201,7 +211,81 @@ func buildInk(v variant, conf []byte) (inkBuild, error) {
 		return inkBuild{}, err
 	}
 	inkLearned.Add(1)
-	return inkBuild{e: e, host: h}, nil
+	return inkBuild{e: e, host: h, m: m, mapNotes: mapNotes}, nil
+}
+
+// inkMapOf is the journey map of v, a compiled-ink variant whose parts
+// are parts, found by shape (findMap) in its package's other JSON files,
+// its textures, the globals of its parts that could follow the reader's
+// place (inkchat.PlaceCandidates), and table, its strings table; with
+// check's notes on it. The map reads its files through the package's
+// shared files.
+func inkMapOf(v variant, parts []*ink.Program, textures TextureIndex, table map[string]string) (*inkMap, []string) {
+	jsons := map[string][]byte{}
+	for _, file := range v.inkOther {
+		f, err := v.open(file)
+		if err != nil {
+			continue
+		}
+		b, err := io.ReadAll(io.LimitReader(f, int64(maxEntry)))
+		f.Close()
+		if err == nil {
+			jsons[inkEntry(v, file)] = b
+		}
+	}
+	candidates := map[string][]int{}
+	for _, p := range parts {
+		for name, vals := range inkchat.PlaceCandidates(p.Uses()) {
+			candidates[name] = append(candidates[name], vals...)
+		}
+	}
+	for name, vals := range candidates {
+		slices.Sort(vals)
+		candidates[name] = slices.Compact(vals)
+	}
+	m, notes := findMap(jsons, textures, candidates, table)
+	if m == nil {
+		return nil, notes
+	}
+	return newInkMap(m.layout(), sharedReader(v.archive), table), notes
+}
+
+// inkStored is what a compiled-ink story keeps as its EngineConf, which
+// a cache keeps: its engine's configuration (Engine.Conf) and its
+// journey map's layout, if it has one, so that a cache hit rebuilds both
+// with no learning, calibration or seam scoring.
+type inkStored struct {
+	Engine json.RawMessage `json:"engine"`
+	Map    *inkMapLayout   `json:"map,omitempty"`
+}
+
+// storeInk is the EngineConf of a compiled-ink story whose engine's
+// configuration is conf and whose map is m, nil for none.
+func storeInk(conf []byte, m *inkMap) []byte {
+	x := inkStored{Engine: conf}
+	if m != nil {
+		l := m.layout()
+		x.Map = &l
+	}
+	b, err := json.Marshal(x)
+	if err != nil {
+		return nil
+	}
+	return b
+}
+
+// storedInk reads b, a compiled-ink story's EngineConf (storeInk): its
+// engine's configuration and its map's layout, nil for none; ok only if
+// the configuration is one of this build's rules (inkchat.ConfOK).
+func storedInk(b []byte) (conf []byte, l *inkMapLayout, ok bool) {
+	var x inkStored
+	if json.Unmarshal(b, &x) != nil || !inkchat.ConfOK(x.Engine) {
+		return nil, nil, false
+	}
+	if x.Map != nil && (x.Map.Var == "" || x.Map.File == "" || len(x.Map.Tiles) == 0 || x.Map.Cols <= 0) {
+		return nil, nil, false
+	}
+	return x.Engine, x.Map, true
 }
 
 // playOrder is parts in the order they play: those with no choice, the
@@ -253,21 +337,24 @@ func inkSound(pkg string) *story.Sound {
 
 // readInk reads a compiled-ink variant: its engine, built as buildInk
 // says, and the story it plays, titled by the app's name where it has
-// one in the story's language.
+// one in the story's language, with its journey map, if it has one.
 func readInk(v variant) (*story.Story, error) {
 	b, err := buildInk(v, nil)
 	if err != nil {
 		return nil, err
 	}
 	st := &story.Story{
-		Title: v.title, Start: story.EngineStart, Engine: b.e, EngineConf: b.e.Conf(),
+		Title: v.title, Start: story.EngineStart, Engine: b.e, EngineConf: storeInk(b.e.Conf(), b.m),
 		Plain: b.host.Tag(), BusyOwn: true, Passages: map[string]*story.Passage{},
 		Picture: inkPicture(v.archive), Sound: inkSound(v.archive),
 	}
 	if b.e.Days() {
 		st.Checkpoints = []story.Link{{Target: story.EngineStart, Text: "Day 1"}}
 	}
-	st.Notes = b.e.Notes()
+	if b.m != nil {
+		st.Map = b.m
+	}
+	st.Notes = append(b.e.Notes(), b.mapNotes...)
 	st.Derived = b.e.Derived()
 	if label := v.app.label(v.id); label != "" {
 		st.Title = label

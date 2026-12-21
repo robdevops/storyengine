@@ -129,7 +129,10 @@ type inkMap struct {
 	names map[string]string // the variant's strings table
 }
 
-var _ mapper = (*inkMap)(nil)
+var (
+	_ mapper    = (*inkMap)(nil)
+	_ captioner = (*inkMap)(nil)
+)
 
 // newInkMap is the map laid out as l, its files read by read, its
 // places named from the strings table names.

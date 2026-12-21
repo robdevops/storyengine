@@ -480,3 +480,270 @@ func TestMapFull(t *testing.T) {
 		t.Errorf("with room: %q", room)
 	}
 }
+
+// inkMapRig is a rig whose stories folder holds inkMapGame: garden_en
+// is a compiled-ink story with a journey map.
+func inkMapRig(t *testing.T) *rig {
+	t.Helper()
+	r := newRig(t, nil)
+	inkMapGame(t, filepath.Join(r.dir, "stories"))
+	r.restart(nil)
+	if _, ok := r.s.stories["garden_en"].Map.(*inkMap); !ok {
+		t.Fatalf("no map\n%s", r.logs)
+	}
+	return r
+}
+
+// inkMapPost is a post of a journey map: its caption, and its
+// picture's bytes.
+type inkMapPost struct {
+	caption string
+	data    string
+}
+
+// inkMapPlay lets the rig's play go on for minutes, a second at a time,
+// each map's drawing let finish first, as the clock is the rig's own:
+// what it posted, each a text or, for a map, "🗺 " and its caption; and
+// the maps.
+func (r *rig) inkMapPlay(minutes int) ([]string, []inkMapPost) {
+	r.t.Helper()
+	var out []string
+	var posts []inkMapPost
+	for range minutes * 60 {
+		r.s.mapRenders.Wait()
+		r.clock.advance(time.Second)
+		for _, o := range r.ops() {
+			switch {
+			case o.Op != "post":
+			case len(o.Images) == 1 && strings.HasPrefix(o.Images[0].Name, "map."):
+				out = append(out, "🗺 "+o.Text)
+				posts = append(posts, inkMapPost{o.Text, o.Images[0].Data})
+			default:
+				out = append(out, o.Text)
+			}
+		}
+	}
+	return out, posts
+}
+
+// inkMapToMenu starts garden_en and plays it to its menu: what it
+// posted, and its maps.
+func (r *rig) inkMapToMenu() ([]string, []inkMapPost) {
+	r.t.Helper()
+	r.story("garden_en", aliceDM, alice, false)
+	return r.inkMapPlay(30)
+}
+
+// mapsIn is the map posts among posted, as inkMapPlay gives them.
+func mapsIn(posted []string) []string {
+	return slices.DeleteFunc(slices.Clone(posted), func(s string) bool { return !strings.HasPrefix(s, "🗺") && s != unlocked })
+}
+
+// TestInkMapPosts: a compiled-ink story's journey map opens on the
+// first move, with the line saying /story map is open, and is posted,
+// captioned with the place's name, after that move's turn's lines and
+// on the next move, the next day, before the question; at the end it is
+// posted in full, with no caption, before the ending; and /story map
+// shows it as it is meanwhile.
+func TestInkMapPosts(t *testing.T) {
+	r := inkMapRig(t)
+	r.story("garden_en", aliceDM, alice, false)
+	posted, first := r.inkMapPlay(1)
+	if !slices.Equal(mapsIn(posted), []string{unlocked, "🗺 Place 4"}) {
+		t.Fatalf("the first move: %q", posted)
+	}
+	if i, j := slices.Index(posted, unlocked), slices.IndexFunc(posted, func(s string) bool { return strings.Contains(s, "Late here") }); j < 0 || i < j {
+		t.Errorf("the map posted before the turn's lines: %q", posted)
+	}
+	if got := r.mapAnswer(); !strings.HasPrefix(got, "🗺 ") {
+		t.Errorf("/story map after the first move: %q", got)
+	}
+	more, second := r.inkMapPlay(30)
+	if !slices.Equal(mapsIn(more), []string{"🗺 Place 7"}) {
+		t.Fatalf("the second move: %q", more)
+	}
+	if last := more[len(more)-1]; !strings.Contains(last, "Coffee or tea?") || more[len(more)-2] != "🗺 Place 7" {
+		t.Errorf("the map not just before the question: %q", more)
+	}
+	if len(first) != 1 || len(second) != 1 || first[0].data == second[0].data {
+		t.Fatal("the second move's map is the first's")
+	}
+	res := r.story("map", aliceDM, alice, false)
+	if len(res.Content) != 1 || res.Content[0].Data != second[0].data {
+		t.Errorf("/story map mid-story is not the latest map: %+v", res)
+	}
+	if got := r.pick("1", aliceDM, alice); got != "" {
+		t.Fatalf("pick: %q", got)
+	}
+	end, full := r.inkMapPlay(30)
+	// Coffee moves Bob twice on the way to the end, in the ending's
+	// turn: the map is posted once, in full.
+	if !slices.Equal(mapsIn(end), []string{"🗺 "}) {
+		t.Fatalf("to the end: %q", end)
+	}
+	if i := slices.Index(end, "🗺 "); i < 0 || !slices.ContainsFunc(end[i+1:], func(s string) bool { return strings.Contains(s, "The End") }) {
+		t.Errorf("the full map not before the ending: %q", end)
+	}
+	if len(full) != 1 || full[0].data == second[0].data {
+		t.Error("the full map is the last move's")
+	}
+	if strings.Contains(r.logs.String(), "Place") || strings.Contains(r.logs.String(), "can't be drawn") {
+		t.Errorf("the log:\n%s", r.logs)
+	}
+}
+
+// inkMapToEnd plays garden_en from its start to its ending, by coffee:
+// what it posted, and its maps.
+func (r *rig) inkMapToEnd() ([]string, []inkMapPost) {
+	r.t.Helper()
+	posted, posts := r.inkMapToMenu()
+	if got := r.pick("1", aliceDM, alice); got != "" {
+		r.t.Fatalf("pick: %q", got)
+	}
+	more, morePosts := r.inkMapPlay(30)
+	return append(posted, more...), append(posts, morePosts...)
+}
+
+// TestInkMapRewind: a rewind to a day shows the journey as it was there:
+// the map is posted again as it was the first time on that day, with
+// no new line saying /story map is open, as it was open there.
+func TestInkMapRewind(t *testing.T) {
+	r := inkMapRig(t)
+	posted, posts := r.inkMapToEnd()
+	if len(posts) != 3 || !slices.Contains(posted, unlocked) {
+		t.Fatalf("the first play: %q", posted)
+	}
+	if got := words(r.story("rewind day 2", aliceDM, alice, false)); got != "⏪ Day 2" {
+		t.Fatalf("/story rewind day 2: %q", got)
+	}
+	again, maps := r.inkMapPlay(30)
+	if !slices.Equal(mapsIn(again), []string{"🗺 Place 7"}) {
+		t.Fatalf("after the rewind: %q", again)
+	}
+	if maps[0] != posts[1] {
+		t.Error("the day's map is not as it was")
+	}
+	if res := r.story("map", aliceDM, alice, false); len(res.Content) != 1 || res.Content[0].Data != posts[1].data {
+		t.Errorf("/story map after the rewind is not the day's map: %q", words(res))
+	}
+	if got := r.pick("2", aliceDM, alice); got != "" {
+		t.Fatalf("pick: %q", got)
+	}
+	tea, teaMaps := r.inkMapPlay(30)
+	if !slices.Equal(mapsIn(tea), []string{"🗺 "}) || teaMaps[0] == posts[2] {
+		t.Errorf("by tea, the full map is coffee's: %q", tea)
+	}
+
+	// Restarted: the map opens again on the first move.
+	r.story("restart", aliceDM, alice, false)
+	start, _ := r.inkMapPlay(1)
+	if !slices.Equal(mapsIn(start), []string{unlocked, "🗺 Place 4"}) {
+		t.Errorf("after a restart: %q", start)
+	}
+}
+
+// TestInkMapCached: a cache hit keeps the story's map, with its pictures,
+// drawn from the layout stored, with no learning or seam scoring, and it
+// plays the same; an entry stored by the build before is a miss.
+func TestInkMapCached(t *testing.T) {
+	r := inkMapRig(t)
+	_, fresh := r.inkMapToEnd()
+	learned := inkLearned.Load()
+	r.restart(nil)
+	if !strings.Contains(r.logs.String(), "(cached)") {
+		t.Fatalf("no hit:\n%s", r.logs)
+	}
+	st := r.s.stories["garden_en"]
+	if _, ok := st.Engine.(*lazyEngine); !ok || st.Picture == nil || st.Sound == nil {
+		t.Fatalf("the hit's story %+v", st)
+	}
+	m, ok := st.Map.(*inkMap)
+	if !ok || m.variable() != "spot" || m.layout().Cols != 2 {
+		t.Fatalf("the hit's map %T", st.Map)
+	}
+	if r.s.stories["garden_fr"].Map != nil {
+		t.Error("a map for the French story")
+	}
+	r.story("restart", aliceDM, alice, false)
+	_, again := r.inkMapPlay(30)
+	if got := r.pick("1", aliceDM, alice); got != "" {
+		t.Fatalf("pick: %q", got)
+	}
+	_, end := r.inkMapPlay(30)
+	if !slices.Equal(append(again, end...), fresh) {
+		t.Errorf("the hit's maps differ: %d, want %d", len(again)+len(end), len(fresh))
+	}
+	if n := inkLearned.Load() - learned; n != 0 {
+		t.Errorf("the hit learned %d times", n)
+	}
+
+	// Stored by the build before: its key is another, and an entry of
+	// its shape, the engine's configuration alone, is a miss anyway.
+	vs, _ := scanFolder(filepath.Join(r.dir, "stories", "garden"))
+	old := readerCacheRevisions
+	old.ink--
+	if packageKey(vs, old) == packageKey(vs, readerCacheRevisions) {
+		t.Error("the build before's entries hit")
+	}
+	key := packageKey(vs, readerCacheRevisions)
+	path := filepath.Join(r.dir, "story-cache", sha256Hex([]byte(vs[0].archive))+".cache")
+	rs := readVariants(vs)
+	for _, rd := range rs {
+		conf, _, ok := storedInk(rd.st.EngineConf)
+		if !ok {
+			t.Fatal("no stored configuration")
+		}
+		rd.st.EngineConf = conf
+	}
+	if err := saveReads(path, key, rs); err != nil {
+		t.Fatal(err)
+	}
+	if cachedReads(path, key, vs) != nil {
+		t.Error("an entry of the engine's configuration alone hit")
+	}
+	// One that records a map but keeps no layout is a miss too.
+	rs = readVariants(vs)
+	for _, rd := range rs {
+		conf, _, _ := storedInk(rd.st.EngineConf)
+		rd.st.EngineConf = storeInk(conf, nil)
+	}
+	if err := saveReads(path, key, rs); err != nil {
+		t.Fatal(err)
+	}
+	if cachedReads(path, key, vs) != nil {
+		t.Error("a map with no layout hit")
+	}
+}
+
+// captionedMap is a fakeMap whose pictures have a caption: Alice's place.
+type captionedMap struct{ *fakeMap }
+
+func (c captionedMap) caption(vars story.Vars) string {
+	if x, ok := vars["alice"]; ok {
+		return "Alice at the " + varText(x)
+	}
+	return ""
+}
+
+// TestMapCaption: a map with a caption posts it with its picture, as it
+// is where the map is posted; a map with none, an app's, posts its
+// picture alone (TestMapPosts).
+func TestMapCaption(t *testing.T) {
+	f := &fakeMap{vars: []string{"alice", "bob"}, marks: gardenMarks, unlock: "Gate"}
+	r := mapRig(t, f)
+	r.s.mu.Lock()
+	r.s.stories["garden"].Map = captionedMap{f}
+	r.s.mu.Unlock()
+	r.story("garden", aliceDM, alice, false)
+	r.mapStep("")
+	r.mapStep("1")
+	var got []string
+	for _, n := range []string{"1", "1"} {
+		got = append(got, r.mapStep(n)...)
+	}
+	want := []string{"Alice opens the gate.", unlocked, "Alice at the gate", "Which way?\n\np. _Pond_\ns. _Shed_",
+		"Alice at the shed", "They meet at the shed.\n\nb. _Bob goes on_\np. _Pond_"}
+	if !slices.Equal(got, want) {
+		t.Errorf("posted %q, want %q", got, want)
+	}
+}

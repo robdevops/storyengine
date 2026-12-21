@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/axml/axmltest"
-	"github.com/robdevops/storyengine/internal/inkchat"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -259,7 +258,7 @@ func TestCacheInk(t *testing.T) {
 	if hit || len(fresh) != 2 || fresh[0].err != nil || !fresh[0].st.Picture.Slow {
 		t.Fatalf("fresh %v %+v", hit, fresh)
 	}
-	if !inkchat.ConfOK(fresh[0].st.EngineConf) {
+	if _, _, ok := storedInk(fresh[0].st.EngineConf); !ok {
 		t.Fatal("no stored configuration")
 	}
 	learned := inkLearned.Load()

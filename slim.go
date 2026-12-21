@@ -612,6 +612,8 @@ func playPrintAs(alias []string, vs []variant, notes []string, paths ...string) 
 			b.Reset()
 			mapCheck(&b, m, st, uses.mapFiles)
 			out = append(out, slimCheck{label: "the map of the story " + v.id, sum: sha256.Sum256([]byte(norm(b.String())))})
+		} else if m, ok := st.Map.(*inkMap); ok && m != nil {
+			out = append(out, inkMapUse(m, v.id, &uses, norm))
 		}
 	}
 	return out, uses
@@ -710,6 +712,57 @@ func mapCheck(b *bytes.Buffer, m *storyMap, st *story.Story, files map[string]bo
 		app.Close()
 	}
 	maps.Copy(files, used)
+}
+
+// inkMapUse is the check of story id's journey map m, a compiled-ink
+// story's, its text read as norm reads it (playPrintAs); it counts m
+// among uses' maps and adds its files to uses' map files.
+func inkMapUse(m *inkMap, id string, uses *slimUses, norm func(string) string) slimCheck {
+	uses.maps++
+	var b bytes.Buffer
+	inkMapCheck(&b, m, uses.mapFiles)
+	return slimCheck{label: "the map of the story " + id, sum: sha256.Sum256([]byte(norm(b.String())))}
+}
+
+// inkMapCheck writes to b what a compiled-ink story's journey map m is:
+// its layout, each of its files (the JSON file, the tiles and the path
+// art) by its bytes' hash, and its picture drawn at inkMapJourneys; and
+// adds those files to files.
+func inkMapCheck(b *bytes.Buffer, m *inkMap, files map[string]bool) {
+	fmt.Fprintf(b, "%+v\n", m.layout()) // fmt sorts its maps
+	for _, f := range m.files() {
+		files[f] = true
+		data, err := m.read(f, maxEntry)
+		fmt.Fprintf(b, "%q %x %t\n", f, sha256.Sum256(data), err == nil)
+	}
+	for _, vars := range inkMapJourneys(m) {
+		fmt.Fprintf(b, "%q ", m.key(vars))
+		data, mime, err := m.render(vars)
+		if err != nil {
+			fmt.Fprintf(b, "%v\n", err)
+			continue
+		}
+		fmt.Fprintf(b, "%s %x\n", mime, sha256.Sum256(data))
+	}
+}
+
+// inkMapJourneys are the three journeys slim draws map m at, its point
+// ids ascending: to the lowest id, by the lowest three, and by every id
+// to the end.
+func inkMapJourneys(m *inkMap) []story.Vars {
+	ids := slices.Sorted(maps.Keys(m.layout().Points))
+	journey := func(n int) string {
+		s := make([]string, min(n, len(ids)))
+		for i := range s {
+			s[i] = strconv.Itoa(ids[i])
+		}
+		return strings.Join(s, ",")
+	}
+	return []story.Vars{
+		{journeyVar: journey(1)},
+		{journeyVar: journey(3)},
+		{journeyVar: journey(len(ids)), endedVar: float64(1)},
+	}
 }
 
 // mapProbes are the values of st's variables slim tries map m with,
