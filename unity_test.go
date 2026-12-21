@@ -389,6 +389,72 @@ func TestUnityCheck(t *testing.T) {
 	}
 }
 
+// gardenAt is the garden game's build with its data folder at data, as
+// another platform lays it out.
+func gardenAt(data string) map[string][]byte {
+	files := map[string][]byte{}
+	for name, b := range gardenFiles() {
+		if rest, ok := strings.CutPrefix(name, gardenData+"/"); ok {
+			files[data+"/"+rest] = b
+		}
+	}
+	return files
+}
+
+// TestUnityPlatforms: a build's data folder is found by what it holds,
+// wherever its platform puts it: a macOS app's, named after the app, an
+// Android package's, and one named any other way, in a folder or a zip.
+func TestUnityPlatforms(t *testing.T) {
+	for _, c := range []struct{ data, title string }{
+		{"Alice at the Gate.app/Contents/Resources/Data", "Alice at the Gate"},
+		{"assets/bin/Data", "garden"},
+		{"Build/Files", "garden"},
+	} {
+		root := t.TempDir()
+		dir := filepath.Join(root, "garden")
+		writeTree(t, dir, gardenAt(c.data))
+		if got := unityDir(dir); got != filepath.Join(dir, filepath.FromSlash(c.data)) {
+			t.Errorf("%s: found %q in the folder", c.data, got)
+		}
+		writeTree(t, root, map[string][]byte{"zipped/game.zip": zipTree(t, "Garden", gardenAt(c.data), true)})
+		zipped := filepath.Join(root, "zipped", "game.zip")
+		if got := unityZipData(zipped); got != "Garden/"+c.data {
+			t.Errorf("%s: found %q in the zip", c.data, got)
+		}
+		for _, arg := range []string{dir, zipped} {
+			var out bytes.Buffer
+			if code := checkFiles([]string{"-v", arg}, &out); code != 0 || !strings.Contains(out.String(), ": ok, ") {
+				t.Errorf("%s: %d\n%s", arg, code, out.String())
+			}
+		}
+		vs, _, _ := packageStories(zipped, "garden")
+		if len(vs) != 1 || vs[0].title != c.title {
+			t.Errorf("%s: %+v", c.data, vs)
+		}
+	}
+	// Android's is no build slim can copy.
+	root := t.TempDir()
+	apk := filepath.Join(root, "game.apk")
+	if err := os.WriteFile(apk, zipTree(t, "assets", gardenAt("bin/Data"), false), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := slimUnsupported(apk); got != "a Unity build for Android" {
+		t.Errorf("slim of an Android build: %q", got)
+	}
+	for data, want := range map[string]string{
+		"/games/Bob.app/Contents/Resources/Data": "Bob",
+		"Bob.app/Contents/Resources/Data":        "Bob",
+		"Bob/Contents/Resources/Data":            "",
+		"Bob.app/Contents/Data":                  "",
+		"assets/bin/Data":                        "",
+		"Bob_Data":                               "Bob",
+	} {
+		if got := unityProduct(data); got != want {
+			t.Errorf("product of %q: %q, want %q", data, got, want)
+		}
+	}
+}
+
 // TestUnityPicture: a sprite's picture is cut from its texture, in the
 // texture object or streamed from a resource file, whatever the format
 // of its pixels; a name of no sprite, or a texture that can't be read, is

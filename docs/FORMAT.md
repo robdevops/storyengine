@@ -530,8 +530,7 @@ them (Slim packages, below). Its story files are read from the top of
 - A package file can also go in the stories folder itself, with no
   folder of its own (below).
 - A game for a computer made in Unity with Fungus is a package too: its
-  build's data folder, `NAME_Data`, in the game folder or a folder of
-  it, or a zip of the build (Stories in Unity builds with Fungus,
+  build, in the game folder or a folder of it, or a zip of the build (Stories in Unity builds with Fungus,
   below).
 - A nested APK may hold up to 256 MB, a story file 64 MB, and a
   package's story files 256 MB in all.
@@ -566,9 +565,10 @@ stays the same when the file is renamed:
   one. So is a package of an app a game folder's package is.
 - A package with no manifest, or one that can't be read, takes its
   file's name: `Alice Game.zip` is `alice-game`.
-- A zipped Unity build takes its product name, which its data folder is
-  named after: `Alice at the Gate_Data` is `alice-at-the-gate`, its
-  story `alice-at-the-gate_en`.
+- A zipped Unity build takes its product name, which its data folder or
+  macOS app is named after: `Alice at the Gate_Data` is
+  `alice-at-the-gate`, its story `alice-at-the-gate_en`. An Android
+  build has no product name in its paths, so it takes its file's name.
 - **Saves:** a game folder's stories moved here get new ids, so their
   saves stay under the old ones.
 - `storyengine check stories/game.zip` reads it this way when its folder
@@ -1266,10 +1266,14 @@ rewinds and checkpoints work the same.
   flowchart. Each scene's start is a checkpoint, `Part 1`, and `Start`
   plays the first scene that has a flowchart, unless the title's New
   Game says otherwise (below).
-- **The build:** its data folder, `Alice at the Gate_Data`, in a game
-  folder (`stories/garden/Alice at the Gate_Data/`, or one folder
-  deeper, as a build unzipped is), or a zip of it, in a game folder or
-  dropped into the stories folder itself. Its scenes, in
+- **The build:** its data folder, in a game folder or a zip of the
+  build, in a game folder or dropped into the stories folder itself.
+  The data folder is found by what it holds, `data.unity3d`, or
+  `globalgamemanagers` and `Managed/`, up to five folders down, the
+  shallowest first. So any platform's layout is read:
+  `Alice at the Gate_Data/` for Linux and Windows,
+  `Alice at the Gate.app/Contents/Resources/Data/` for macOS, and
+  `assets/bin/Data/` in an Android package made with Mono. Its scenes, in
   `data.unity3d` or loose, and its code, `Managed/*.dll`, are read in
   memory; a zip's stored files where they are, others within the
   package limits (Game packages, above); macOS's `__MACOSX` copies are
@@ -1277,7 +1281,7 @@ rewinds and checkpoints work the same.
 - **Id and title:** in a game folder, the folder's name in English,
   `garden_en`; dropped into the stories folder, its product name's
   (A package in the stories folder itself, above). Its title is the
-  product name, the data folder's name, in title case.
+  product name, the data folder's or macOS app's name, in title case.
 - **Speakers:** whose a line is follows from the class of the command
   that says it, stock `Say` or a class of the game's own deriving from
   it, and from the story's shape. The reader's own lines (`player

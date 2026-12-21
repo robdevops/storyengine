@@ -27,15 +27,32 @@ import (
 	xdraw "golang.org/x/image/draw"
 )
 
-// A game package can also be a Unity build of a Fungus game, for a
-// computer: its data folder, NAME_Data, with the game's scenes and its
-// code in Managed/, in a game's folder, or zipped. Its story is read in
-// memory (story.ParseFungus), in English, with the id NAME_en, or, dropped
-// into the stories folder, the product name's id, and titled by the
-// product name, which the data folder is named after.
+// A game package can also be a Unity build of a Fungus game made with
+// Mono: its data folder, with the game's scenes and its code in Managed/,
+// in a game's folder, or zipped. The data folder is found by what it
+// holds, wherever the build's platform puts it: NAME_Data for Linux and
+// Windows, NAME.app/Contents/Resources/Data for macOS, assets/bin/Data in
+// an Android package. Its story is read in memory (story.ParseFungus), in
+// English, with the id NAME_en, or, dropped into the stories folder, the
+// product name's id, and titled by the product name, which the data
+// folder or the macOS app is named after.
 
-// unityDataSuffix ends the name of a Unity build's data folder.
+// unityDataSuffix ends the name of a Linux or Windows build's data folder.
 const unityDataSuffix = "_data"
+
+// A macOS build's data folder is NAME.app/Contents/Resources/Data.
+const (
+	unityAppSuffix = ".app"
+	unityAppData   = "contents/resources/data"
+)
+
+// unityDataDepth is the deepest a build's data folder is looked for, in
+// folders below the folder or zip it is in: a macOS app's is four down,
+// and five in a folder of its own.
+const unityDataDepth = 5
+
+// unityDirLimit is the most folders unityDir looks in.
+const unityDirLimit = 1000
 
 // The files of a data folder that make it a build's: its bundle, or its
 // loose first file and its code.
@@ -45,12 +62,9 @@ const (
 	unityCode    = "managed"
 )
 
-// isUnityData reports whether dir is a Unity build's data folder: named
-// NAME_Data, with data.unity3d in it, or globalgamemanagers and Managed/.
+// isUnityData reports whether dir is a Unity build's data folder: with
+// data.unity3d in it, or globalgamemanagers and Managed/.
 func isUnityData(dir string, report ...func(error)) bool {
-	if !strings.HasSuffix(strings.ToLower(filepath.Base(dir)), unityDataSuffix) {
-		return false
-	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		reportStoryError(err, report)
@@ -62,40 +76,48 @@ func isUnityData(dir string, report ...func(error)) bool {
 	return has(unityBundle, false) || has(unityManager, false) && has(unityCode, true)
 }
 
-// unityDir is the data folder of the Unity build in dir, or in a folder
-// of dir's, the first by name; "" if there is none.
+// notBuild reports whether a file or folder called name is no build's:
+// a hidden one, or macOS's __MACOSX folder and ._ files.
+func notBuild(name string) bool {
+	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "__MACOSX")
+}
+
+// unityDir is the data folder of the Unity build in a folder of dir's,
+// at most unityDataDepth down, the shallowest and then the first by name;
+// "" if there is none.
 func unityDir(dir string, report ...func(error)) string {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		reportStoryError(err, report)
-		return ""
-	}
-	for _, e := range entries {
-		if p := filepath.Join(dir, e.Name()); e.IsDir() && isUnityData(p, report...) {
-			return p
-		}
-	}
-	for _, e := range entries {
-		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
-			continue
-		}
-		sub, err := os.ReadDir(filepath.Join(dir, e.Name()))
-		if err != nil {
-			reportStoryError(err, report)
-			continue
-		}
-		for _, s := range sub {
-			if p := filepath.Join(dir, e.Name(), s.Name()); s.IsDir() && isUnityData(p, report...) {
-				return p
+	level, seen := []string{dir}, 0
+	for range unityDataDepth {
+		var next []string
+		for _, d := range level {
+			entries, err := os.ReadDir(d)
+			if err != nil {
+				if d == dir { // a folder below was told of by isUnityData
+					reportStoryError(err, report)
+				}
+				continue
+			}
+			for _, e := range entries {
+				if !e.IsDir() || notBuild(e.Name()) || strings.EqualFold(e.Name(), unityCode) {
+					continue
+				}
+				p := filepath.Join(d, e.Name())
+				if isUnityData(p, report...) {
+					return p
+				}
+				if seen++; seen <= unityDirLimit {
+					next = append(next, p)
+				}
 			}
 		}
+		level = next
 	}
 	return ""
 }
 
 // unityZipData is the path in the zip at path of the data folder of the
-// Unity build it holds, at its top or in a folder at its top; "" if it
-// holds none. A macOS __MACOSX folder's and ._ files are no build's.
+// Unity build it holds, in a folder at most unityDataDepth down; "" if
+// it holds none.
 func unityZipData(p string) string {
 	zr, err := zip.OpenReader(p)
 	if err != nil {
@@ -109,13 +131,10 @@ func zipData(z *zip.Reader) string {
 	best := ""
 	for _, f := range z.File {
 		parts := strings.Split(f.Name, "/")
-		if len(parts) < 2 || len(parts) > 3 || slices.ContainsFunc(parts, func(s string) bool {
-			return strings.HasPrefix(s, "__MACOSX") || strings.HasPrefix(s, "._")
-		}) {
+		if len(parts) < 2 || len(parts) > unityDataDepth+1 || slices.ContainsFunc(parts, notBuild) {
 			continue
 		}
-		base, dir := strings.ToLower(parts[len(parts)-1]), parts[len(parts)-2]
-		if (base == unityBundle || base == unityManager) && strings.HasSuffix(strings.ToLower(dir), unityDataSuffix) {
+		if base := strings.ToLower(parts[len(parts)-1]); base == unityBundle || base == unityManager {
 			if d := strings.Join(parts[:len(parts)-1], "/"); best == "" || len(d) < len(best) {
 				best = d
 			}
@@ -124,14 +143,24 @@ func zipData(z *zip.Reader) string {
 	return best
 }
 
-// unityProduct is the product name a data folder's name gives: NAME of
-// NAME_Data; "" for any other name.
+// unityProduct is the product name a data folder's path gives: NAME of
+// NAME_Data, or of NAME.app/Contents/Resources/Data; "" for any other.
 func unityProduct(data string) string {
-	base := path.Base(filepath.ToSlash(data))
-	if !strings.HasSuffix(strings.ToLower(base), unityDataSuffix) {
+	data = path.Clean(filepath.ToSlash(data))
+	base := path.Base(data)
+	if strings.HasSuffix(strings.ToLower(base), unityDataSuffix) {
+		return strings.TrimSpace(base[:len(base)-len(unityDataSuffix)])
+	}
+	app, rest := data, ""
+	for range strings.Count(unityAppData, "/") + 1 {
+		rest = path.Join(path.Base(app), rest)
+		app = path.Dir(app)
+	}
+	name := path.Base(app)
+	if !strings.EqualFold(rest, unityAppData) || !strings.HasSuffix(strings.ToLower(name), unityAppSuffix) {
 		return ""
 	}
-	return strings.TrimSpace(base[:len(base)-len(unityDataSuffix)])
+	return strings.TrimSpace(name[:len(name)-len(unityAppSuffix)])
 }
 
 // unityID is the story id the product name of the data folder data

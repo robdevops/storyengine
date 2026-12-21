@@ -363,6 +363,9 @@ func slimUnsupported(pkg string) string {
 	}
 	defer zr.Close()
 	if data := zipData(&zr.Reader); data != "" {
+		if strings.EqualFold(data+zipSep, unityAndroid) {
+			return "a Unity build for Android"
+		}
 		if !slices.ContainsFunc(zr.File, func(f *zip.File) bool { return isUnityCode(data, f.Name) }) {
 			return "a Unity build made with IL2CPP, with no .NET code in its Managed folder"
 		}
