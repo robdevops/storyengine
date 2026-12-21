@@ -18,7 +18,7 @@ import (
 type Link struct {
 	Text   string
 	Target string
-	Choice bool // written as <<choice [[…]]>>
+	Choice bool `json:",omitempty"` // written as <<choice [[…]]>>
 	// Reply is the text after a "^" in the link's text, which Text stops
 	// before: a choice's reply as said once picked, its button showing
 	// Text; or a delay's busy line, "[[delay 2h^Bob is away|Next]]".

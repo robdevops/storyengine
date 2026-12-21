@@ -503,22 +503,49 @@ func TestEngineSaved(t *testing.T) {
 			Reached []mark
 			Asked   []asked
 			States  map[string][]byte
-		}{ch.Play.State, ch.Play.Mark, ch.Play.Reached, ch.Asked, ch.States})
+			Marks   map[string][]mark
+		}{ch.Play.State, ch.Play.Mark, ch.Play.Reached, ch.Asked, ch.States, ch.Marks})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return b
 	}
-	before := snapshot()
+	// The checkpoints the second question had reached, its marks' states
+	// and all.
+	reached := func() []byte {
+		r.s.mu.Lock()
+		defer r.s.mu.Unlock()
+		ch := r.s.chats[bobChat]
+		ms := reachedAt(ch, &ch.Asked[1])
+		if len(ms) == 0 {
+			t.Fatalf("the second question reached no checkpoint: %+v", ch.Asked[1])
+		}
+		var states [][]byte
+		for _, m := range ms {
+			if m.State == "" || stateOfLocked(ch, m.State) == nil {
+				t.Fatalf("the checkpoint %+v has no state", m)
+			}
+			states = append(states, stateOfLocked(ch, m.State))
+		}
+		b, _ := json.Marshal(struct {
+			Marks  []mark
+			States [][]byte
+		}{ms, states})
+		return b
+	}
+	before, marks := snapshot(), reached()
 	r.s.mu.Lock()
 	ch := r.s.chats[bobChat]
-	if len(ch.Asked) != 2 || ch.Asked[1].State == "" || len(ch.Play.Reached) != 2 || len(ch.States) != 3 { // the question of day three has its mark's state
+	if len(ch.Asked) != 2 || ch.Asked[1].State == "" || ch.Asked[1].Marks == "" || len(ch.Marks) == 0 || len(ch.Play.Reached) != 2 || len(ch.States) != 3 { // the question of day three has its mark's state
 		t.Fatalf("asked %+v, reached %+v, %d states", ch.Asked, ch.Play.Reached, len(ch.States))
 	}
 	r.s.mu.Unlock()
 	r.restartWith(map[string]*story.Story{"chat": engineStory("Chat", enginetest.NewFake())})
 	if after := snapshot(); !bytes.Equal(before, after) {
 		t.Fatalf("after a restart\n%s\nwas\n%s", after, before)
+	}
+	if after := reached(); !bytes.Equal(marks, after) {
+		t.Fatalf("the second question's checkpoints after a restart\n%s\nwere\n%s", after, marks)
 	}
 	if strings.Contains(r.logs.String(), "carried over") {
 		t.Errorf("an unchanged play carried over:\n%s", r.logs)
@@ -737,19 +764,15 @@ func TestEngineSize(t *testing.T) {
 	if len(files) != 1 {
 		t.Fatalf("saved as %q", files)
 	}
-	// Its content, as the state file's indentation aside.
+	// The file as written.
 	b, err := os.ReadFile(files[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	var content bytes.Buffer
-	if err := json.Compact(&content, b); err != nil {
-		t.Fatal(err)
+	if len(b) >= 300<<10 {
+		t.Errorf("story.json holds %d bytes", len(b))
 	}
-	if content.Len() >= 300<<10 {
-		t.Errorf("story.json holds %d bytes", content.Len())
-	}
-	t.Logf("story.json: %d bytes, %d indented", content.Len(), len(b))
+	t.Logf("story.json: %d bytes", len(b))
 }
 
 // TestEngineLoading: a play of a story whose Engine is still being built
@@ -793,5 +816,49 @@ func TestEngineLoading(t *testing.T) {
 	r.clock.advance(time.Minute)
 	if got := r.posts(); len(got) != 3 || got[0] != "**Alice:** Hi Bob, are you awake?" {
 		t.Fatalf("once built %q", got)
+	}
+}
+
+// TestEngineLoadingCarried: a play saved by another build of its story,
+// read while the Engine is still being built, carries over once it is
+// built: a choice made meanwhile waits, then the play goes on from the
+// last day that fits, saying so, rather than stopping.
+func TestEngineLoadingCarried(t *testing.T) {
+	r := newEngineRig(t, &chainEngine{questions: 10, days: 3, version: 1})
+	r.story("chat", bobChat, bob, true)
+	r.clock.advance(time.Minute)
+	ops := r.ops()
+	for range 6 {
+		ops = r.answer(bobChat, ops, "Yes.")
+	}
+	built := make(chan struct{})
+	e := loadingEngine{&chainEngine{questions: 10, days: 3, version: 2, changed: 5}, built}
+	r.restartWith(map[string]*story.Story{"chat": engineStory("Chat", e)})
+	if strings.Contains(r.logs.String(), "carried over") {
+		t.Fatalf("carried over while being built:\n%s", r.logs)
+	}
+	if got := r.press(pressing(t, ops, "Yes."), bobChat, bob); got != "" {
+		t.Fatalf("press %q", got)
+	}
+	r.clock.advance(10 * time.Second)
+	if got := r.posts(); !slices.Contains(got, "_[The story is loading.]_") {
+		t.Fatalf("while being built %q", got)
+	}
+	close(built)
+	r.clock.advance(time.Minute)
+	ops = r.ops()
+	got := postsOf(ops)
+	if len(got) != 2 || got[0] != "_[The story was updated, so it goes on from Day 2.]_" || got[1] != "**Alice:** Question 4?" {
+		t.Fatalf("once built %q", got)
+	}
+	if want := "story chat carried over: " + carriedCheckpoint; !strings.Contains(r.logs.String(), want) {
+		t.Fatalf("no %q in\n%s", want, r.logs)
+	}
+	p := r.playOf(bobChat)
+	if p == nil || p.State[1] != 2 || !p.Open {
+		t.Fatalf("the play %+v", p)
+	}
+	if got := postsOf(r.answer(bobChat, ops, "No.")); len(got) != 1 || got[0] != "**Alice:** Question 5?" {
+		t.Fatalf("on %q", got)
 	}
 }

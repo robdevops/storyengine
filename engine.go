@@ -38,8 +38,9 @@ func engineReady(e story.Engine) bool {
 // becomes p's, as a passage's render does. A mark the turn reaches is a
 // checkpoint reached, its state kept in p's chat. Where p is in the story
 // lives only in its State: its Passage is the turn's Place, an id st.Has
-// accepts. While the Engine is being built, p waits and asks again. s.mu
-// is held.
+// accepts. While the Engine is being built, p waits and asks again; a
+// chat's play whose state the Engine, once built, finds no longer fits
+// carries over (carryOnLocked). s.mu is held.
 func (s *server) engineEnterLocked(st *story.Story, p *play, name string, m *mapState) error {
 	if !engineReady(st.Engine) {
 		engineLoadingLocked(p, name)
@@ -47,6 +48,10 @@ func (s *server) engineEnterLocked(st *story.Story, p *play, name string, m *map
 	}
 	t, err := st.Engine.Step(p.State, name, p.Vars)
 	if err != nil {
+		if ch := s.stateChatLocked(p); errChanged(err) && p.State != nil && ch != nil && ch.Play == p {
+			// Saved by a build this one, built since, doesn't fit.
+			return s.carryOnLocked(st, ch, p)
+		}
 		return err
 	}
 	p.loading = false
@@ -233,9 +238,8 @@ const (
 // every choice it made still fits, it plays on as it was; else it starts
 // again from the last checkpoint passed that fits, or from the start,
 // and says so first. It is the play on now. An Engine still being built
-// is not asked: one is only built in the background from what an
-// earlier read of the same package learned, whose plays were carried
-// then. s.mu is held.
+// is not asked: the play's first Step, once it is built, carries it then
+// if it must (carryOnLocked). s.mu is held.
 func (s *server) carryLocked(id string, ch *chat, p *play) *play {
 	st := s.stories[p.Story]
 	if st == nil || st.Engine == nil || p.State == nil || !engineReady(st.Engine) {
@@ -253,6 +257,60 @@ func (s *server) carryLocked(id string, ch *chat, p *play) *play {
 	if err != nil {
 		at = nil
 	}
+	c := &addon.Context{Chat: id, Buttons: p.Buttons, Keyboard: p.Keyboard, KeyboardMax: p.KeyMax}
+	np, how, err := s.carriedPlayLocked(c, ch, st, p, at)
+	if err != nil {
+		s.log.Printf("story %s can't carry over: %s", p.Story, errKind(err))
+		return p
+	}
+	np.Active, np.Paused = p.Active, p.Paused
+	s.installLocked(c, ch, np)
+	s.markLocked(id, p, "■ Restarted")
+	s.dueFirst(np, s.fastLocked(id, np), s.clock.Now(), "")
+	s.log.Printf("story %s carried over: %s", p.Story, how)
+	return np
+}
+
+// carryOnLocked is carryLocked for p, the play on in ch, whose state its
+// Engine, built after the stories were read, found no longer fits
+// (ErrChanged): p itself starts again, in place, from the checkpoint
+// Carry gives, the newest one reached that fits, or the start, saying
+// so first, as a new run of the chat. s.mu is held.
+func (s *server) carryOnLocked(st *story.Story, ch *chat, p *play) error {
+	id := ""
+	for k, c := range s.chats {
+		if c == ch {
+			id = k
+			break
+		}
+	}
+	_, exact, at, err := st.Engine.Carry(p.State)
+	if err != nil || exact { // exact, yet Step refused it: no mark to trust
+		at = nil
+	}
+	c := &addon.Context{Chat: id, Buttons: p.Buttons, Keyboard: p.Keyboard, KeyboardMax: p.KeyMax}
+	np, how, err := s.carriedPlayLocked(c, ch, st, p, at)
+	if err != nil {
+		return err
+	}
+	s.markLocked(id, p, "■ Restarted")
+	s.dropRunLocked(id, p.Run)
+	np.Watch, np.Keys, np.KeysRun, np.KeysStep, np.UsedKeys = p.Watch, p.Keys, p.KeysRun, p.KeysStep, p.UsedKeys
+	np.Active, np.Paused = p.Active, p.Paused
+	ch.Run++
+	np.Run = ch.Run
+	ch.Map, np.mapAt = np.mapAt, nil
+	*p = *np
+	s.log.Printf("story %s carried over: %s", p.Story, how)
+	return nil
+}
+
+// carriedPlayLocked is p, chat c's play of engine story st, started again
+// as carryLocked does: from at, Carry's checkpoint, if st has it; else
+// the newest checkpoint p reached that carries exactly; else the start.
+// Its first line says so. It is not yet the chat's, and how is how it
+// carried over, for the log. s.mu is held.
+func (s *server) carriedPlayLocked(c *addon.Context, ch *chat, st *story.Story, p *play, at *story.Mark) (np *play, how string, err error) {
 	var from *mark
 	var before []mark
 	reached := reachedOf(p.Reached, p.Mark)
@@ -276,27 +334,20 @@ func (s *server) carryLocked(id string, ch *chat, p *play) *play {
 			from.Speaker = reached[k].Speaker
 		}
 	}
-	c := &addon.Context{Chat: id, Buttons: p.Buttons, Keyboard: p.Keyboard, KeyboardMax: p.KeyMax}
-	np, err := s.newPlayLocked(c, p.Story, from, before)
+	np, err = s.newPlayLocked(c, p.Story, from, before)
 	if err != nil && from != nil {
 		from = nil
 		np, err = s.newPlayLocked(c, p.Story, nil, nil)
 	}
 	if err != nil {
-		s.log.Printf("story %s can't carry over: %s", p.Story, errKind(err))
-		return p
+		return nil, "", err
 	}
 	how, where := carriedStart, "the start"
 	if from != nil {
 		how, where = carriedCheckpoint, from.Label
 	}
 	np.Lines = append([]string{"[The story was updated, so it goes on from " + where + ".]"}, np.Lines...)
-	np.Active, np.Paused = p.Active, p.Paused
-	s.installLocked(c, ch, np)
-	s.markLocked(id, p, "■ Restarted")
-	s.dueFirst(np, s.fastLocked(id, np), s.clock.Now(), "")
-	s.log.Printf("story %s carried over: %s", p.Story, how)
-	return np
+	return np, how, nil
 }
 
 // errChanged reports whether err is an Engine's ErrChanged: a state saved

@@ -139,7 +139,7 @@ type mark struct {
 	Story   string       `json:"story"`
 	Passage string       `json:"passage"`
 	Label   string       `json:"label"`
-	Vars    story.Vars   `json:"vars"`
+	Vars    story.Vars   `json:"vars,omitempty"`
 	Visits  story.Visits `json:"visits,omitempty"`
 	Speaker string       `json:"speaker,omitempty"` // _speaker on reaching it
 	// Previous is previous() on reaching it.

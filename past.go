@@ -21,7 +21,7 @@ type asked struct {
 	At      time.Time    `json:"at"` // when it was first asked
 	Story   string       `json:"story"`
 	Passage string       `json:"passage"`
-	Vars    story.Vars   `json:"vars"`              // as they were at the question
+	Vars    story.Vars   `json:"vars,omitempty"`    // as they were at the question
 	Visits  story.Visits `json:"visits,omitempty"`  // likewise
 	Mark    string       `json:"mark,omitempty"`    // the passage of the last checkpoint reached, among Reached
 	Reached []mark       `json:"reached,omitempty"` // every checkpoint reached
@@ -29,7 +29,7 @@ type asked struct {
 	Choices []story.Link `json:"choices"`
 	Ask     string       `json:"ask,omitempty"`
 	Post    string       `json:"post,omitempty"`  // the post that last asked it, with its buttons
-	Text    string       `json:"text,omitempty"`  // that post's text, sent again when its buttons change
+	Text    string       `json:"text,omitempty"`  // that post's text, sent again when its buttons change; "" for Ask (postText)
 	Chose   int          `json:"chose,omitempty"` // the choice its buttons show made, from 1
 	// State is, for an engine story, the key of the play's State at the
 	// question in its chat's States (keepStateLocked); "" for a story of
@@ -97,7 +97,7 @@ func (s *server) rememberLocked(ch *chat, p *play, post, text string) {
 		return
 	}
 	if i := ch.askedAt(p.Run, p.Step); i >= 0 { // asked again
-		ch.Asked[i].Post, ch.Asked[i].Text = post, text
+		ch.Asked[i].Post, ch.Asked[i].Text = post, askedText(ch.Asked[i].Ask, text)
 		return
 	}
 	if post == "" {
@@ -105,7 +105,7 @@ func (s *server) rememberLocked(ch *chat, p *play, post, text string) {
 	}
 	a := asked{Run: p.Run, Step: p.Step, At: s.clock.Now(), Story: p.Story, Passage: p.Passage, Vars: maps.Clone(p.Vars), Visits: maps.Clone(p.Visits),
 		Reached: slices.Clone(reachedOf(p.Reached, p.Mark)), Said: slices.Clone(p.Said),
-		Choices: slices.Clone(p.Choices), Ask: p.Ask, Post: post, Text: text, State: keepStateLocked(ch, p.State)}
+		Choices: slices.Clone(p.Choices), Ask: p.Ask, Post: post, Text: askedText(p.Ask, text), State: keepStateLocked(ch, p.State)}
 	if s.stories[p.Story].Engine != nil {
 		a.Marks, a.Reached = keepMarksLocked(ch, a.Reached), nil
 	}
@@ -114,6 +114,24 @@ func (s *server) rememberLocked(ch *chat, p *play, post, text string) {
 	}
 	ch.Asked = append(ch.Asked, a)
 	s.pruneAskedLocked()
+}
+
+// askedText is what a question asked as ask keeps of the text of its
+// post, text: "" where they are the same, as they mostly are, so a save
+// holds it once.
+func askedText(ask, text string) string {
+	if text == ask {
+		return ""
+	}
+	return text
+}
+
+// postText is the text of the post that last asked a.
+func (a *asked) postText() string {
+	if a.Text == "" {
+		return a.Ask
+	}
+	return a.Text
 }
 
 // pruneAskedLocked lets go of the questions kept that signalbot no longer
@@ -218,7 +236,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	// The question pressed shows the choice now made.
 	if a.Post != "" && len(a.Choices) <= maxChoiceButtons {
 		a.Chose = n
-		s.queue(addon.Op{Op: "buttons", Chat: c.Chat, Post: a.Post, Text: a.Text, Buttons: choiceButtons(a.Run, a.Step, a.Choices, n)})
+		s.queue(addon.Op{Op: "buttons", Chat: c.Chat, Post: a.Post, Text: a.postText(), Buttons: choiceButtons(a.Run, a.Step, a.Choices, n)})
 	}
 	// "Back to here", as a reply to the question, so the chat app can jump
 	// to it. A question signalbot no longer remembers gets an ordinary
