@@ -10,7 +10,8 @@ import (
 // lines: as a tick reaches a line, the pictures of the next
 // pictureAhead lines are read. A tick whose line's picture is still
 // being read looks again each pictureRetry, up to picturePatience, then
-// posts the line without it.
+// posts the line without it. Only a line's own picture is read ahead:
+// a story whose pictures are slow is to have no Voices (story.Picture).
 const (
 	pictureAhead    = 4
 	pictureRetry    = 100 * time.Millisecond
@@ -66,8 +67,7 @@ func (s *server) pictureWaitLocked(chat string, p *play, pic string, now time.Ti
 		s.loadPictureLocked(p.Story, pic) // after a restart, none is under way
 		return true
 	}
-	delete(s.pictureWaits, chat)
-	s.log.Printf("story %s: its picture took too long to read: its line is posted without it", p.Story)
+	delete(s.pictureWaits, chat) // pictureLocked logs that the line is posted without it
 	return false
 }
 

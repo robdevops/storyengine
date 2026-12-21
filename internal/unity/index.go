@@ -16,6 +16,7 @@ type Index struct {
 	files  map[string]*indexFile // by name in lower case
 	blocks []block               // of the build's bundle, if it has one
 	total  int64                 // the bundle's uncompressed bytes
+	build  *Build                // for one read as it is used (Build.Lazy)
 }
 
 type indexFile struct {
@@ -90,6 +91,44 @@ func (b *Build) Index() *Index {
 	return x
 }
 
+// Lazy is an index of the build that reads nothing ahead: each sprite
+// asked for is read from the build as it is, opening only the files it
+// goes through. It is for while the build is open, and for when what is
+// opened matters more than how fast.
+func (b *Build) Lazy() *Index {
+	x := &Index{build: b}
+	if b.bundle != nil {
+		x.blocks, x.total = b.bundle.blocks, b.bundle.total
+	}
+	return x
+}
+
+// sprite is the sprite p refers to from the file named file, read from
+// the build b.
+func (b *Build) sprite(file string, p PPtr) (IndexSprite, error) {
+	from, err := b.File(file)
+	if err != nil {
+		return IndexSprite{}, err
+	}
+	sf, o, err := b.Resolve(from, p)
+	if err != nil {
+		return IndexSprite{}, err
+	}
+	s, err := sf.Sprite(o)
+	if err != nil {
+		return IndexSprite{}, err
+	}
+	tf, o, err := b.Resolve(sf, s.Texture)
+	if err != nil {
+		return IndexSprite{}, err
+	}
+	px, ok := b.pixels(tf, o)
+	if !ok {
+		return IndexSprite{}, fmt.Errorf("%w: texture %d in %q", ErrFormat, o.PathID, tf.Name)
+	}
+	return IndexSprite{px, s.TextureRect}, nil
+}
+
 // pixels is where the pixels of texture o of file f are.
 func (b *Build) pixels(f *SFile, o Object) (Pixels, bool) {
 	t, err := f.Texture2D(o)
@@ -156,6 +195,9 @@ func (x *Index) resolve(from *indexFile, p PPtr) (*indexFile, int64, error) {
 
 // Sprite is the sprite p refers to from the file named file.
 func (x *Index) Sprite(file string, p PPtr) (IndexSprite, error) {
+	if x.build != nil {
+		return x.build.sprite(file, p)
+	}
 	from := x.file(file)
 	if from == nil {
 		return IndexSprite{}, fmt.Errorf("%w: %q", ErrMissing, file)

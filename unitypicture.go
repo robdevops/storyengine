@@ -55,33 +55,54 @@ type unityIndexEntry struct {
 	used  time.Time
 }
 
-// unityStamp tells a build's file from another put in its place: its
-// size and when it was changed.
+// unityStamp tells a build from another put in its place: the size of
+// its files and when the last of them was changed.
 type unityStamp struct {
-	size int64
-	mod  time.Time
+	files int
+	size  int64
+	mod   time.Time
 }
 
+// unityResources is the folder of a data folder that may hold files of
+// its build too.
+const unityResources = "Resources"
+
 // unityStampOf is the stamp of the build whose data folder is data: of
-// its zip, or of its bundle or first file in a folder.
+// its zip, or in a folder of the files of the data folder and of its
+// unityResources folder, any of which may hold its pictures.
 func unityStampOf(data string) unityStamp {
-	paths := []string{}
-	if zipPath, _, ok := strings.Cut(data, "!"); ok {
-		paths = append(paths, zipPath)
-	} else {
-		paths = append(paths, filepath.Join(data, unityBundle), filepath.Join(data, unityManager))
-	}
-	for _, p := range paths {
-		if st, err := os.Stat(p); err == nil {
-			return unityStamp{st.Size(), st.ModTime()}
+	var stamp unityStamp
+	add := func(st os.FileInfo) {
+		stamp.files++
+		stamp.size += st.Size()
+		if st.ModTime().After(stamp.mod) {
+			stamp.mod = st.ModTime()
 		}
 	}
-	return unityStamp{}
+	if zipPath, _, ok := strings.Cut(data, "!"); ok {
+		if st, err := os.Stat(zipPath); err == nil {
+			add(st)
+		}
+		return stamp
+	}
+	for _, dir := range []string{data, filepath.Join(data, unityResources)} {
+		entries, _ := os.ReadDir(dir)
+		for _, e := range entries {
+			if !e.Type().IsRegular() {
+				continue
+			}
+			if st, err := e.Info(); err == nil {
+				add(st)
+			}
+		}
+	}
+	return stamp
 }
 
 // unityTraced reports whether the zip of the data folder data is being
-// traced (slim.go): then every file a picture needs must be opened, and
-// no index kept from before is used.
+// traced (slim.go): then a picture is read from the build as it is
+// (unity.Build.Lazy), so that the files it needs are opened, and no
+// others, and no index kept from before is used.
 func unityTraced(data string) bool {
 	zipPath, _, ok := strings.Cut(data, "!")
 	if !ok {
@@ -93,10 +114,12 @@ func unityTraced(data string) bool {
 }
 
 // unityIndexOf is the index of the build whose data folder is data: the
-// one kept, unless the build has changed since, or else read now.
-func unityIndexOf(data string) (*unity.Index, error) {
+// one kept, unless the build has changed since, or else read now; or,
+// while the build is traced, a lazy one. done is to be called once the
+// index is no longer used.
+func unityIndexOf(data string) (x *unity.Index, done func(), err error) {
 	if unityTraced(data) {
-		return readUnityIndex(data)
+		return lazyUnityIndex(data)
 	}
 	stamp := unityStampOf(data)
 	unityIndexes.Lock()
@@ -122,7 +145,22 @@ func unityIndexOf(data string) (*unity.Index, error) {
 		}
 		unityIndexes.Unlock()
 	}
-	return e.index, e.err
+	return e.index, func() {}, e.err
+}
+
+// lazyUnityIndex is a lazy index of the build whose data folder is data,
+// open till done is called.
+func lazyUnityIndex(data string) (x *unity.Index, done func(), err error) {
+	ub, err := openUnity(data, false)
+	if err != nil {
+		return nil, nil, err
+	}
+	b, err := unity.OpenBuild(ub.fs)
+	if err != nil {
+		ub.Close()
+		return nil, nil, err
+	}
+	return b.Lazy(), func() { b.Close(); ub.Close() }, nil
 }
 
 // readUnityIndex reads the index of the build whose data folder is
@@ -141,31 +179,34 @@ func readUnityIndex(data string) (*unity.Index, error) {
 	return b.Index(), nil
 }
 
-// sweepUnityIndexes drops each index not used for unityIndexIdle by now,
-// and reports whether any is left.
-func sweepUnityIndexes(now time.Time) bool {
-	unityIndexes.Lock()
-	defer unityIndexes.Unlock()
+// sweepUnityIndexesLocked drops each index not used for unityIndexIdle
+// by now, and is how long till the next of those left is due to be
+// dropped; 0 if none is left. unityIndexes is held.
+func sweepUnityIndexesLocked(now time.Time) time.Duration {
+	var next time.Duration
 	for data, e := range unityIndexes.m {
+		left := unityIndexIdle // one still being read is due once it is used
 		select {
 		case <-e.ready:
-			if now.Sub(e.used) >= unityIndexIdle {
-				delete(unityIndexes.m, data)
-			}
-		default: // still being read
+			left = unityIndexIdle - now.Sub(e.used)
+		default:
+		}
+		if left <= 0 {
+			delete(unityIndexes.m, data)
+		} else if next == 0 || left < next {
+			next = left
 		}
 	}
-	return len(unityIndexes.m) > 0
+	return next
 }
 
-// sweepUnityIndexesNow sweeps, and again after unityIndexIdle while any
-// index is left.
+// sweepUnityIndexesNow sweeps, and again as the next index left is due
+// to be dropped.
 func sweepUnityIndexesNow() {
-	left := sweepUnityIndexes(time.Now())
 	unityIndexes.Lock()
 	defer unityIndexes.Unlock()
-	if left {
-		unityIndexes.sweep.Reset(unityIndexIdle)
+	if next := sweepUnityIndexesLocked(time.Now()); next > 0 {
+		unityIndexes.sweep.Reset(next)
 	} else {
 		unityIndexes.sweep = nil
 	}
@@ -201,10 +242,11 @@ func unityPicture(data, name string) ([]byte, error) {
 			values[i] = n
 		}
 	}
-	x, err := unityIndexOf(data)
+	x, done, err := unityIndexOf(data)
 	if err != nil {
 		return nil, err
 	}
+	defer done()
 	sprite, err := unitySprite(data, x, file, unity.PPtr{FileID: int32(fileID), PathID: pathID})
 	if err != nil {
 		return nil, err
@@ -371,32 +413,37 @@ func (r *forwardReader) Close() error {
 	return err
 }
 
-// The steps by which fitPNG shrinks a picture: each time to this share
-// of its size, down to this many pixels on its longer side.
+// How fitPNG shrinks a picture: a PNG's bytes go about as its pixels,
+// so its sides by the square root of the share of its bytes that fit,
+// times fitMargin; by at least fitShrink each time, down to fitMinSide
+// pixels on its longer side.
 const (
-	fitShrink  = 0.85
+	fitMargin  = 0.95
+	fitShrink  = 0.9
 	fitMinSide = 64
 )
 
 // fitPNG is m as a PNG of at most limit bytes: as it is if it fits, else
-// shrunk, its shape kept, till it does. An error if it is over limit
+// m shrunk, its shape kept, till it does. An error if it is over limit
 // even at fitMinSide pixels on its longer side.
 func fitPNG(m image.Image, limit int) ([]byte, error) {
 	b := m.Bounds()
 	w, h := b.Dx(), b.Dy()
+	at := m
 	for {
 		var out bytes.Buffer
-		if err := png.Encode(&out, m); err != nil {
+		if err := png.Encode(&out, at); err != nil {
 			return nil, err
 		}
 		if out.Len() <= limit {
 			return out.Bytes(), nil
 		}
 		if max(w, h) <= fitMinSide {
-			return nil, fmt.Errorf("a picture is over %d MB even at %d pixels across", limit>>20, fitMinSide)
+			return nil, fmt.Errorf("a picture is over %d KB even at %d pixels across", limit>>10, fitMinSide)
 		}
-		scale := max(fitShrink, float64(fitMinSide)/float64(max(w, h)))
+		scale := min(fitShrink, fitMargin*math.Sqrt(float64(limit)/float64(out.Len())))
+		scale = max(scale, float64(fitMinSide)/float64(max(w, h)))
 		w, h = max(int(float64(w)*scale), 1), max(int(float64(h)*scale), 1)
-		m = resample.Scale(m, w, h)
+		at = resample.Scale(m, w, h) // from m each time, not the last step's
 	}
 }

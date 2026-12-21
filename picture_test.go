@@ -3,6 +3,7 @@ package main
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -76,7 +77,8 @@ func TestSlowPictureOutsideLock(t *testing.T) {
 }
 
 // TestSlowPictureTooLong: a picture still being read after
-// picturePatience is left out, and its line posted without it.
+// picturePatience is left out, and its line posted without it, which
+// is logged once.
 func TestSlowPictureTooLong(t *testing.T) {
 	r, _, release := slowPictureRig(t)
 	defer func() {
@@ -87,5 +89,8 @@ func TestSlowPictureTooLong(t *testing.T) {
 	ops := r.ops()
 	if got := posted(ops, "Here is the garden."); len(got) != 1 || len(got[0].Images) != 0 {
 		t.Fatalf("the line waited past its patience: %+v", ops)
+	}
+	if n := strings.Count(r.logs.String(), "posted without it"); n != 1 {
+		t.Errorf("logged %d times:\n%s", n, r.logs.String())
 	}
 }

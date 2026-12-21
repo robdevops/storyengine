@@ -1364,8 +1364,11 @@ by its shape, never by its name:
 - **Reading pictures:** the first picture reads the build's index: which
   file holds each sprite's texture, and where its pixels are. The index
   is a few KB. It is kept until the build is replaced, or 30 minutes
-  after its last use. Each picture is then read from the one file that
-  holds its pixels, and the build is not kept open. Pictures are read
+  after its last use. For a build in a folder, replacing any file of
+  its data folder counts. Each picture is then read from the one file
+  that holds its pixels, and the build is not kept open. `slim` reads
+  each picture from the build itself, so that it keeps only the files
+  the pictures use. Pictures are read
   one at a time, a few lines ahead of their lines, while other chats go
   on. A line waits for its picture up to 15 seconds, then is posted
   without it.

@@ -2061,7 +2061,7 @@ func (s *server) pictureLocked(id, file string) (addon.Image, bool) {
 		return img, img.Data != ""
 	}
 	if s.slowPicturesLocked(id) {
-		s.log.Printf("story %s: a picture isn't read yet: its line is posted without it", id)
+		s.log.Printf("story %s: a picture isn't read yet, or took too long to read: its line is posted without it", id)
 		return addon.Image{}, false
 	}
 	st := s.stories[id]

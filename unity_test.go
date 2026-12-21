@@ -548,8 +548,8 @@ func TestFitPNG(t *testing.T) {
 // files are in a bundle of small blocks, its pixels in the texture or
 // streamed from a resource file in the bundle or beside it. Each is
 // read from the build's index, which is read once and kept, read again
-// once the build is replaced, and dropped once unused for
-// unityIndexIdle.
+// once the build is replaced, in a folder any of its files, and dropped
+// once unused for unityIndexIdle.
 func TestUnityPictureForms(t *testing.T) {
 	const w, h = 64, 64
 	pix := noise(w, h)
@@ -644,19 +644,42 @@ func TestUnityPictureForms(t *testing.T) {
 	if again == kept {
 		t.Error("the index kept for a build replaced")
 	}
-	sweepUnityIndexes(time.Now())
 	unityIndexes.Lock()
+	next := sweepUnityIndexesLocked(time.Now())
 	_, ok := unityIndexes.m[data]
 	unityIndexes.Unlock()
 	if !ok {
 		t.Error("an index in use dropped")
 	}
-	sweepUnityIndexes(time.Now().Add(unityIndexIdle))
+	if next <= 0 || next > unityIndexIdle {
+		t.Errorf("the next sweep in %v", next)
+	}
 	unityIndexes.Lock()
+	sweepUnityIndexesLocked(time.Now().Add(unityIndexIdle))
 	_, ok = unityIndexes.m[data]
 	unityIndexes.Unlock()
 	if ok {
 		t.Error("an unused index kept")
+	}
+
+	// In a folder, a build is told from another by any of its files.
+	if _, err := unityPicture(dir, names[1]); err != nil {
+		t.Fatal(err)
+	}
+	unityIndexes.Lock()
+	kept = unityIndexes.m[dir]
+	unityIndexes.Unlock()
+	if err := os.WriteFile(filepath.Join(dir, "pictures.resS"), append([]byte("Alice"), pix...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := unityPicture(dir, names[1]); err != nil {
+		t.Fatal(err)
+	}
+	unityIndexes.Lock()
+	again = unityIndexes.m[dir]
+	unityIndexes.Unlock()
+	if again == kept {
+		t.Error("the index kept for a folder build one of whose files was replaced")
 	}
 }
 

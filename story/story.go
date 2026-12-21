@@ -214,7 +214,9 @@ type Macro func(v Vars, n int) error
 // as its passage ends, with the line's text, Marker left out. Open reads
 // a picture's file. Slow is set when Open takes long, as decoding a
 // picture from a game's build does: a server then reads a picture ahead
-// of its line, and not while it holds its lock.
+// of its line, and not while it holds its lock. Only a line's own
+// picture is read ahead, so a story with Slow set is to have no Voices,
+// whose pictures would be posted without them.
 type Picture struct {
 	Marker string
 	Choose func(v Vars) (string, error)
