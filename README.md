@@ -73,7 +73,9 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   or starts with a visible story event, the whole menu uses inline buttons. A keyboard takes up to five keys of
   128 characters each with a compatible Signalbot build. If a combined
   reply is too long, its first line is offered and the remaining dialogue
-  follows in order. The keys send the player's message directly. Outgoing lines posted by the bot use the bold **You**:
+  follows in order. The keys send the player's message directly. If a
+  staged line's key can no longer be shown, the bot posts the line
+  itself and the story goes on. Outgoing lines posted by the bot use the bold **You**:
   prefix. Set `STORYENGINE_KEYBOARD=on` to use reply keys on ordinary
   menus too, or `off` to disable reply keys.
   On Signal, the message lists choices in italics with letter shortcuts.

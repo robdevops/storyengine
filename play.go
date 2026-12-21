@@ -1433,6 +1433,14 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	p.ChoiceKeys = nil
 	if p.Outgoing != "" {
 		p.Open = true
+		if !slices.Equal(s.wantKeys(p), []string{p.Outgoing}) {
+			// The keyboard can't show it now: it goes as the bot's post.
+			if ask != "" || len(images) > 0 {
+				s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: ask, Images: images})
+			}
+			s.sendOutgoingLocked(chat, p, "")
+			return
+		}
 		p.Due, p.Typing = time.Time{}, time.Time{}
 		p.AskedAt, p.Reminded = s.clock.Now(), 0
 		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: cmp.Or(ask, statusLine("Choose your dialogue")), Images: images})
@@ -1961,6 +1969,21 @@ func (s *server) openOutgoingLocked(p *play, line, text string, following []stri
 	return true
 }
 
+// sendOutgoingLocked sends p's staged player line and goes on: sent is
+// the player's message that sent it, or "" for the bot to post it, as
+// it posts a player line with no keyboard. s.mu is held.
+func (s *server) sendOutgoingLocked(chat string, p *play, sent string) {
+	line := sent
+	if sent == "" {
+		line = p.Outgoing
+		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: outboundLine(line)})
+	}
+	p.Outgoing, p.Open = "", false
+	p.Said = append(p.Said, line)[max(len(p.Said)+1-maxSaid, 0):]
+	s.dueFirst(p, s.fastLocked(chat, p), s.clock.Now(), p.Last)
+	s.armLocked(chat, p)
+}
+
 // posts reports whether p's next step, as tick takes it, posts: all but
 // going on to the next passage. A delay may post nothing, but waits for a
 // token all the same.
@@ -2486,10 +2509,9 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	case !p.Open: // the other side is busy: it sits there unread
 	case p.Outgoing != "":
 		if slices.Equal(strings.Fields(text), strings.Fields(p.Outgoing)) {
-			p.Said = append(p.Said, text)[max(len(p.Said)+1-maxSaid, 0):]
-			p.Outgoing, p.Open = "", false
-			s.dueFirst(p, s.fastLocked(c.Chat, p), now, p.Last)
-			s.armLocked(c.Chat, p)
+			s.sendOutgoingLocked(c.Chat, p, text)
+		} else if !slices.Equal(s.wantKeys(p), []string{p.Outgoing}) {
+			s.sendOutgoingLocked(c.Chat, p, "") // its key is gone: nothing else could send it
 		}
 	case text == "":
 		s.hintLocked(c.Chat, p)
@@ -3255,6 +3277,9 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool, sentK
 	switch {
 	case !p.Open:
 		return "", "There's no choice to make right now."
+	case p.Outgoing != "" && !slices.Equal(s.wantKeys(p), []string{p.Outgoing}):
+		s.sendOutgoingLocked(c.Chat, p, "") // its key is gone: the story goes on
+		return "", ""
 	case p.Outgoing != "":
 		return "", "Send the outgoing message to continue."
 	case p.Input != nil:

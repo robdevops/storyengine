@@ -377,3 +377,39 @@ Alice picked coffee.
 		}
 	}
 }
+
+// TestOutgoingLineWithoutItsKey: a player line staged on the keyboard
+// is posted as the bot's own and the story goes on once no keyboard
+// can show it, whether the reader types, sends /story or /pick.
+func TestOutgoingLineWithoutItsKey(t *testing.T) {
+	for _, way := range []string{"typed", "story", "pick"} {
+		t.Run(way, func(t *testing.T) {
+			r := newRig(t, nil)
+			writeStory(t, filepath.Join(r.dir, "stories"), "send", ":: StorySettings\nplayer speaker: me\n\n:: Start\n<i>Bob waits.</i>\n<me>I am here.</me>\nBob nods.\n")
+			r.restart(nil)
+			ctx := from(aliceDM, alice, r.clock.Now())
+			ctx.Network, ctx.Keyboard, ctx.Buttons, ctx.KeyboardMax = "telegram", true, true, 128
+			r.c.tool(storyTool, map[string]string{"args": "send"}, ctx)
+			r.clock.advance(time.Minute)
+			if ops := r.ops(); len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{"I am here."}) {
+				t.Fatalf("expected the line on a reply key, got %+v", ops)
+			}
+			r.restart(map[string]string{"STORYENGINE_KEYBOARD": "off"})
+			ctx = from(aliceDM, alice, r.clock.Now())
+			ctx.Network, ctx.Keyboard, ctx.Buttons, ctx.KeyboardMax = "telegram", true, true, 128
+			switch way {
+			case "typed":
+				r.c.tool(replyTool, map[string]string{"text": "a"}, ctx)
+			case "story":
+				r.c.tool(storyTool, map[string]string{"args": ""}, ctx)
+			case "pick":
+				r.c.tool(pickTool, map[string]string{"args": "a"}, ctx)
+			}
+			r.clock.advance(time.Minute)
+			posts := r.posts()
+			if !slices.Contains(posts, "**You**: _I am here._") || !slices.Contains(posts, "Bob nods.") {
+				t.Fatalf("expected the line posted and the story to go on, got %q", posts)
+			}
+		})
+	}
+}
