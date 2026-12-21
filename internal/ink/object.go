@@ -12,7 +12,6 @@ package ink
 
 import (
 	"strconv"
-	"strings"
 )
 
 // ObjKind is the kind of one runtime object.
@@ -139,12 +138,12 @@ type Object struct {
 	Call   string   // a divert's call kind: CallNone, CallFunction, ...
 	ExArgs int      // an external call's argument count
 	Global bool     // an assignment by "VAR=" rather than "temp="
-	// NewDecl is set for an assignment without "re": a "temp=" that
-	// declares the temp, or any "VAR=" (Json.cs:276).
+	// NewDecl is set when the assignment has no "re" key (Json.cs:276): a
+	// "temp=" that declares the temp, or a "VAR=" that declares the global
+	// (as in "global decl"). A "VAR=" with "re" is a reassignment.
 	NewDecl bool
 
-	path    string
-	pathSet bool
+	path string
 }
 
 // IsContainer reports whether o is a container.
@@ -152,24 +151,18 @@ func (o *Object) IsContainer() bool { return o != nil && o.Kind == KContainer }
 
 // Path is the object's path string, built as in Object.cs:28-60: from the
 // root down, each container's name if it has one, else the index in its
-// parent's content, joined with dots. The root's path is "".
-func (o *Object) Path() string {
-	if o.pathSet {
-		return o.path
+// parent's content, joined with dots. The root's path is "". The loader
+// computes all paths up front; this getter never writes, which keeps a
+// loaded Program safe for concurrent readers.
+func (o *Object) Path() string { return o.path }
+
+// pathPart is o's own step in its path: a container's name if it has one,
+// else its index in its parent's content.
+func (o *Object) pathPart() string {
+	if o.Kind == KContainer && o.Name != "" {
+		return o.Name
 	}
-	var parts []string
-	for obj := o; obj.Parent != nil; obj = obj.Parent {
-		if obj.Kind == KContainer && obj.Name != "" {
-			parts = append(parts, obj.Name)
-		} else {
-			parts = append(parts, strconv.Itoa(obj.Index))
-		}
-	}
-	for i, j := 0, len(parts)-1; i < j; i, j = i+1, j-1 {
-		parts[i], parts[j] = parts[j], parts[i]
-	}
-	o.path, o.pathSet = strings.Join(parts, "."), true
-	return o.path
+	return strconv.Itoa(o.Index)
 }
 
 // Root is the top container of the tree o is in.

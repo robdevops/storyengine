@@ -4,7 +4,9 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -72,7 +74,7 @@ func TestTokens(t *testing.T) {
 	check := func(i int, want Object) {
 		t.Helper()
 		g := *rest[i]
-		g.Parent, g.path, g.pathSet, g.Index = nil, "", false, 0
+		g.Parent, g.path, g.Index = nil, "", 0
 		g.Content, g.Named, g.NamedOnly = nil, nil, nil
 		if !reflect.DeepEqual(g, want) {
 			t.Errorf("%d: got %+v, want %+v", n+i, g, want)
@@ -429,6 +431,59 @@ func TestReadsWrites(t *testing.T) {
 	if len(u.Reads()) != 0 || len(u.Writes()) != 0 {
 		t.Errorf("none: %v %v", u.Reads(), u.Writes())
 	}
+	// A divert to a global divert-target variable reads that global; one to
+	// a variable that is not a global does not.
+	v, err := Load([]byte(`{"inkVersion":21,"root":[{"->":"next","var":true},{"->":"$r","var":true},"done",` +
+		`{"k":["^Alice = Hi","end",null],"global decl":["ev",{"^->":"k"},{"VAR=":"next"},"/ev","end",null]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := v.Reads(); !reflect.DeepEqual(got, []string{"next"}) {
+		t.Errorf("variable divert reads %v", got)
+	}
+}
+
+// pathOf works a path out from the parents, apart from Load's own.
+func pathOf(o *Object) string {
+	var parts []string
+	for ; o.Parent != nil; o = o.Parent {
+		if o.Kind == KContainer && o.Name != "" {
+			parts = append([]string{o.Name}, parts...)
+		} else {
+			parts = append([]string{strconv.Itoa(o.Index)}, parts...)
+		}
+	}
+	return strings.Join(parts, ".")
+}
+
+// Every path is set by Load, so a Program can be read from many goroutines
+// at once (go test -race checks this one).
+func TestPathsSetOnLoad(t *testing.T) {
+	p := loadFile(t, "nested.json")
+	n := 0
+	p.Root.Walk(func(o *Object) bool {
+		n++
+		if got, want := o.Path(), pathOf(o); got != want {
+			t.Errorf("%v: path %q, want %q", o.Kind, got, want)
+		}
+		return true
+	})
+	if n < 10 {
+		t.Fatalf("only %d objects", n)
+	}
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			p.Root.Walk(func(o *Object) bool {
+				_ = o.String()
+				_ = o.Path()
+				return true
+			})
+		}()
+	}
+	wg.Wait()
 }
 
 func TestLinear(t *testing.T) {

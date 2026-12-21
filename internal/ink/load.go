@@ -165,7 +165,7 @@ func (p *Program) GlobalDecl() []Decl { return append([]Decl(nil), p.decls...) }
 // IsGlobal reports whether name is a declared global.
 func (p *Program) IsGlobal(name string) bool { return p.globals[name] }
 
-// Reads lists, sorted, the globals some "VAR?" reads.
+// Reads lists, sorted, the globals some "VAR?" or variable divert reads.
 func (p *Program) Reads() []string { return append([]string(nil), p.reads...) }
 
 // Writes lists, sorted, the globals assigned outside their declaration: by
@@ -310,6 +310,11 @@ func (p *Program) analyse() error {
 			if p.globals[o.Text] {
 				reads[o.Text] = true
 			}
+		case KDivert:
+			// A divert to a variable reads the variable's value.
+			if o.Var && p.globals[o.Text] {
+				reads[o.Text] = true
+			}
 		case KAssign:
 			if !inDecl && p.globals[o.Text] && (o.Global || !o.NewDecl) {
 				writes[o.Text] = true
@@ -406,9 +411,17 @@ func parseDecls(gd *Object) ([]Decl, error) {
 	return out, nil
 }
 
-// link sets every object's parent and index.
+// link sets every object's parent, index and path.
 func link(o, parent *Object, index int) {
 	o.Parent, o.Index = parent, index
+	switch {
+	case parent == nil:
+		o.path = ""
+	case parent.Parent == nil:
+		o.path = o.pathPart()
+	default:
+		o.path = parent.path + "." + o.pathPart()
+	}
 	for i, c := range o.Content {
 		link(c, o, i)
 	}
