@@ -26,8 +26,18 @@ date. Neither is in the packages.
 | Lifeline: Crisis Line | Green series | 2016-08-01 |
 | Lifeline: Flatline | Green series | 2016-10-20 |
 | Lifeline: Whiteout | Other | 2016-05-09 |
+| Bury Me, My Love | Other | 2017-10-26 |
 
-A game is matched by the id its package gives it or by its English title.
+A game is matched by its English title, or by the id its package gives it
+if the story was read from a package: an author's own Twee file named
+after that id is not taken for the game.
+
+No other game-specific data is in the code for Bury Me, My Love.
+Everything else its stories need is worked out from its package, by
+the shape of its contents. One generic setting is in the code,
+`longWait` in `internal/inkchat/clock.go`: waits over five minutes move
+the story clock k times as far, with k measured from the package. It is
+how the story clock behaves for any compiled-ink game, not game data.
 
 ### Speaker marks for pictures (`story/marks.go`, `pictureMarks`)
 
@@ -56,12 +66,12 @@ as "extra 1". Endings are those reached out of those listed.
 | Checksum | Game | Language | Endings | Errors | Stuck | Never offered |
 |----------|------|----------|--------:|-------:|------:|--------------:|
 | 3f7f6e5cfc88 | Missed Messages | en | 4/4 | 0 | 0 | 37 |
-| 6e2b999ad4d1 | A compiled-ink game, title to come | de | 18/32 | 0 | 0 | 245 |
-| 6e2b999ad4d1 | A compiled-ink game, title to come | en | 18/32 | 0 | 0 | 245 |
-| 6e2b999ad4d1 | A compiled-ink game, title to come | es | 18/32 | 0 | 0 | 245 |
-| 6e2b999ad4d1 | A compiled-ink game, title to come | fr | 18/32 | 0 | 0 | 238 |
-| 6e2b999ad4d1 | A compiled-ink game, title to come | it | 18/32 | 0 | 0 | 245 |
-| 6e2b999ad4d1 | A compiled-ink game, title to come | ja | 18/32 | 0 | 0 | 245 |
+| 6e2b999ad4d1 | Bury Me, My Love | de | 18/32 | 0 | 0 | 245 |
+| 6e2b999ad4d1 | Bury Me, My Love | en | 18/32 | 0 | 0 | 245 |
+| 6e2b999ad4d1 | Bury Me, My Love | es | 18/32 | 0 | 0 | 245 |
+| 6e2b999ad4d1 | Bury Me, My Love | fr | 18/32 | 0 | 0 | 238 |
+| 6e2b999ad4d1 | Bury Me, My Love | it | 18/32 | 0 | 0 | 245 |
+| 6e2b999ad4d1 | Bury Me, My Love | ja | 18/32 | 0 | 0 | 245 |
 | ad0ef9a396de | Lifeline: Halfway to Infinity | zh | 1/2 | 0 | 0 | 722 |
 | ad0ef9a396de | Lifeline: Halfway to Infinity | de | 1/2 | 0 | 0 | 722 |
 | ad0ef9a396de | Lifeline: Halfway to Infinity | en | 1/2 | 0 | 0 | 722 |

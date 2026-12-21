@@ -86,6 +86,12 @@ func (v variant) readerEngine() variantEngine {
 	}
 }
 
+// fromPackage is whether the variant is a game's own story, read from its
+// package or its app's files, not an author's Twee file in a folder.
+func (v variant) fromPackage() bool {
+	return v.pkg != nil || v.app != nil || v.archive != "" || v.readerEngine() != tweeEngine
+}
+
 // file is the variant's story file: its waypoints or Twee file, or its
 // first ink part.
 func (v variant) file() string {

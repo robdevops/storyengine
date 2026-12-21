@@ -38,6 +38,7 @@ var knownGames = []known{
 	{greenHeading, "2016-08-01", []string{"Lifeline: Crisis Line"}},
 	{greenHeading, "2016-10-20", []string{"Lifeline: Flatline"}},
 	{otherHeading, "2016-05-09", []string{"Lifeline: Whiteout"}},
+	{otherHeading, "2017-10-26", []string{"Bury Me, My Love", "emma"}},
 }
 
 // key is s as knownGames' keys and ids are compared: lowercase letters
@@ -52,9 +53,11 @@ func key(s string) string {
 }
 
 // addKnown gives each story of a game in games the game's heading and
-// date, where its own StorySettings gives none. A story is
-// found by its id without its language, or by its title in English.
-func addKnown(stories map[string]*story.Story, games []known) {
+// date, where its own StorySettings gives none. A story is found by its
+// title in English, or, if it was read from a game's package (packaged,
+// by id), by its id without its language: an author's own story file
+// whose name is a key is not a game's.
+func addKnown(stories map[string]*story.Story, games []known, packaged map[string]bool) {
 	byKey := map[string]known{}
 	for _, g := range games {
 		for _, k := range g.keys {
@@ -67,7 +70,11 @@ func addKnown(stories map[string]*story.Story, games []known) {
 		if ok {
 			base = id[:strings.LastIndexAny(id, "_.")]
 		}
-		g, found := byKey[key(base)]
+		var g known
+		found := false
+		if packaged[id] {
+			g, found = byKey[key(base)]
+		}
 		if !found && (!ok || code == "en") {
 			g, found = byKey[key(st.Title)]
 		}
