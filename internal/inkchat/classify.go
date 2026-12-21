@@ -24,25 +24,25 @@ type Kind int
 
 // The line kinds.
 const (
-	Message Kind = iota // text posted by a speaker
-	Picture             // a picture, Asset naming it
-	Audio               // a voice clip, Asset naming it
-	Wait                // a pause of Wait, with an optional Status
-	Clock               // sets the story clock to Clock seconds after midnight
-	Typing              // a typing pause: posts nothing, counts as posting
-	Cue                 // a cue (music) that posts nothing
-	Drop                // a line left out, such as an unresolved picture
+	KindMessage Kind = iota // text posted by a speaker
+	KindPicture             // a picture, Asset naming it
+	KindAudio               // a voice clip, Asset naming it
+	KindWait                // a pause of Wait, with an optional Status
+	KindClock               // sets the story clock to Clock seconds after midnight
+	KindTyping              // a typing pause: posts nothing, counts as posting
+	KindCue                 // a cue (music) that posts nothing
+	KindDrop                // a line left out, such as an unresolved picture
 )
 
 var kindNames = [...]string{
-	Message: "message",
-	Picture: "picture",
-	Audio:   "voice",
-	Wait:    "wait",
-	Clock:   "clock",
-	Typing:  "typing",
-	Cue:     "cue",
-	Drop:    "drop",
+	KindMessage: "message",
+	KindPicture: "picture",
+	KindAudio:   "voice",
+	KindWait:    "wait",
+	KindClock:   "clock",
+	KindTyping:  "typing",
+	KindCue:     "cue",
+	KindDrop:    "drop",
 }
 
 func (k Kind) String() string {
@@ -111,12 +111,12 @@ type Class struct {
 // Posting reports whether the line counts as posted for the day rule:
 // every kind except Wait, Clock and Cue.
 func (c Class) Posting() bool {
-	return c.Kind != Wait && c.Kind != Clock && c.Kind != Cue
+	return c.Kind != KindWait && c.Kind != KindClock && c.Kind != KindCue
 }
 
 // ReplyCandidate reports whether the line can be a choice's Reply
 // preview: a posting line that is not a typing line.
-func (c Class) ReplyCandidate() bool { return c.Posting() && c.Kind != Typing }
+func (c Class) ReplyCandidate() bool { return c.Posting() && c.Kind != KindTyping }
 
 // The shapes. A speaker prefix is a capitalised word and "="; a directive
 // candidate is a head of three or more capitals and an argument.
@@ -212,7 +212,7 @@ func (h *Host) Classify(line string, place Place, afterChoice bool) Class {
 		return c
 	}
 	d.Texter, d.Player, d.AfterChoice = c.Texter, c.Player, afterChoice
-	if !d.Posting() || d.Kind == Typing {
+	if !d.Posting() || d.Kind == KindTyping {
 		d.Texter, d.Player = false, false
 	}
 	return d
@@ -222,7 +222,7 @@ func (h *Host) Classify(line string, place Place, afterChoice bool) Class {
 func (h *Host) directive(k Kind, arg string) (Class, bool) {
 	c := Class{Kind: k, Text: arg}
 	switch k {
-	case Wait:
+	case KindWait:
 		d, word, ok := parseWait(arg)
 		if !ok {
 			return c, false
@@ -235,35 +235,35 @@ func (h *Host) directive(k Kind, arg string) (Class, bool) {
 				}
 			}
 		}
-	case Clock:
+	case KindClock:
 		s, ok := parseClock(arg)
 		if !ok {
 			return c, false
 		}
 		c.Clock = s
-	case Picture:
+	case KindPicture:
 		if !tokenRe.MatchString(arg) {
 			return c, false
 		}
 		if r := h.resolvePicture(arg); r.asset != "" {
 			c.Asset = r.asset
 		} else {
-			c.Kind, c.Want = Drop, Picture
+			c.Kind, c.Want = KindDrop, KindPicture
 		}
-	case Audio:
+	case KindAudio:
 		if !tokenRe.MatchString(arg) {
 			return c, false
 		}
 		if e, other, ok := h.resolveVoice(arg); ok {
 			c.Asset, c.Other = e.Path, other
 		} else {
-			c.Kind, c.Want = Drop, Audio
+			c.Kind, c.Want = KindDrop, KindAudio
 		}
-	case Typing:
+	case KindTyping:
 		if !intRe.MatchString(arg) {
 			return c, false
 		}
-	case Cue:
+	case KindCue:
 		if !cueRe.MatchString(arg) {
 			return c, false
 		}
@@ -277,7 +277,7 @@ func (h *Host) directive(k Kind, arg string) (Class, bool) {
 // picture (resolved or not), else the cleaned text and false.
 func (h *Host) Label(text string) (string, bool) {
 	c := h.Classify(text, InChoice, false)
-	if c.Kind == Picture || c.Kind == Drop && c.Want == Picture {
+	if c.Kind == KindPicture || c.Kind == KindDrop && c.Want == KindPicture {
 		return "📷", true
 	}
 	return Clean(text), false

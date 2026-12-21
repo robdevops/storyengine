@@ -61,9 +61,10 @@ const (
 )
 
 type picRes struct {
-	asset  string
-	folder string // the folder of a single entry
-	how    resHow
+	asset   string
+	folder  string   // the folder of a single entry
+	folders []string // the folders the asset comes from: one, or a composite's two
+	how     resHow
 }
 
 // pictureKey is a picture argument as looked up: a trailing "@…" cut off,
@@ -79,7 +80,10 @@ func pictureKey(arg string) string {
 // after the underscore), the variant keys, sorted.
 func variantsOf(x PictureIndex) map[string][]string {
 	v := map[string][]string{}
-	for k := range x {
+	for k, es := range x {
+		if len(es) == 0 {
+			continue // no entries under this key: nothing to pick
+		}
 		i := strings.LastIndexByte(k, '_')
 		if i <= 0 {
 			continue
@@ -97,7 +101,8 @@ func variantsOf(x PictureIndex) map[string][]string {
 }
 
 // pick chooses among the entries of one base name: the one in the folder
-// that resolves the most picture names, then by path.
+// that resolves the most picture names, then by path. Callers give it at
+// least one entry.
 func pick(es []PictureEntry, score map[string]int) PictureEntry {
 	best := es[0]
 	for _, e := range es[1:] {
@@ -112,14 +117,18 @@ func pick(es []PictureEntry, score map[string]int) PictureEntry {
 func (h *Host) single(name string) picRes {
 	if es := h.d.Pictures[name]; len(es) > 0 {
 		e := pick(es, h.d.FolderScore)
-		return picRes{asset: e.Path, folder: e.Folder, how: resExact}
+		return picRes{asset: e.Path, folder: e.Folder, folders: []string{e.Folder}, how: resExact}
 	}
 	switch vs := h.variants[name]; len(vs) {
 	case 0:
 		return picRes{}
 	case 1:
-		e := pick(h.d.Pictures[vs[0]], h.d.FolderScore)
-		return picRes{asset: e.Path, folder: e.Folder, how: resVariant}
+		es := h.d.Pictures[vs[0]]
+		if len(es) == 0 {
+			return picRes{}
+		}
+		e := pick(es, h.d.FolderScore)
+		return picRes{asset: e.Path, folder: e.Folder, folders: []string{e.Folder}, how: resVariant}
 	default:
 		return picRes{how: resAmbiguous}
 	}
@@ -136,7 +145,7 @@ func (h *Host) resolvePicture(arg string) picRes {
 	}
 	if es := h.d.Pictures[name]; len(es) > 0 {
 		e := pick(es, h.d.FolderScore)
-		return picRes{asset: e.Path, folder: e.Folder, how: resExact}
+		return picRes{asset: e.Path, folder: e.Folder, folders: []string{e.Folder}, how: resExact}
 	}
 	for i := 0; i < len(name); i++ {
 		if name[i] != '-' || i == 0 || i == len(name)-1 {
@@ -144,7 +153,7 @@ func (h *Host) resolvePicture(arg string) picRes {
 		}
 		a, b := h.single(name[:i]), h.single(name[i+1:])
 		if a.asset != "" && b.asset != "" && a.folder != b.folder {
-			return picRes{asset: a.asset + " + " + b.asset, how: resComposite}
+			return picRes{asset: a.asset + " + " + b.asset, folders: []string{a.folder, b.folder}, how: resComposite}
 		}
 	}
 	return h.single(name)

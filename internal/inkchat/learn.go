@@ -42,13 +42,14 @@ type head struct {
 // Counts are the learned facts as numbers only: no line text, head word or
 // name. Derived formats them.
 type Counts struct {
-	Convention    bool `json:"convention"`
-	Speakers      int  `json:"speakers"`       // prefix tokens covering ≥ 1% of message lines
-	MessageLines  int  `json:"message_lines"`  // static story lines that are not directive candidates
-	TexterLines   int  `json:"texter_lines"`   // lines with TEXTER's prefix
-	PlayerLines   int  `json:"player_lines"`   // every other message line
-	Unprefixed    int  `json:"unprefixed"`     // message lines with no prefix
-	UnprefixedCue int  `json:"unprefixed_cue"` // of those, the first line after a choice
+	Convention    bool  `json:"convention"`
+	Speakers      int   `json:"speakers"`       // prefix tokens covering ≥ 1% of message lines
+	SpeakerLines  []int `json:"speaker_lines"`  // their line counts, most first
+	MessageLines  int   `json:"message_lines"`  // static story lines that are not directive candidates
+	TexterLines   int   `json:"texter_lines"`   // lines with TEXTER's prefix
+	PlayerLines   int   `json:"player_lines"`   // every other message line
+	Unprefixed    int   `json:"unprefixed"`     // message lines with no prefix
+	UnprefixedCue int   `json:"unprefixed_cue"` // of those, the first line after a choice
 
 	Heads map[string]int `json:"heads"` // class name → heads
 	Uses  map[string]int `json:"uses"`  // class name → uses read as that class
@@ -75,6 +76,7 @@ type Counts struct {
 
 	Menus         int `json:"menus"`          // choice sets
 	UnstableMenus int `json:"unstable_menus"` // where a choice reaches a wait or clock line first
+	CutMenus      int `json:"cut_menus"`      // of those, where a choice's walk ran out of budget
 }
 
 // hostData is everything Learn finds, kept whole so that a host can be
@@ -184,6 +186,10 @@ func (h *Host) UnmarshalJSON(b []byte) error {
 // scanner collects a program's static lines and choice texts.
 type scanner struct {
 	lines []staticLine
+	// nl is set by a newline that started a line, and cleared by anything
+	// that goes into the line: a "<>" glue seen while it is set joins the
+	// coming text to the line before.
+	nl bool
 }
 
 // fresh reports whether a named-only child n of c starts a new flow (a
@@ -220,10 +226,10 @@ func (sc *scanner) container(c *ink.Object, atStart, first bool) (bool, bool) {
 				inTag = false
 			case "out":
 				if !inStr && !inTag {
-					atStart, first, glued = false, false, false
+					atStart, first, glued, sc.nl = false, false, false, false
 				}
 			case "done", "end":
-				atStart = true
+				atStart, sc.nl = true, false
 			}
 		case ink.KText:
 			switch {
@@ -236,23 +242,28 @@ func (sc *scanner) container(c *ink.Object, atStart, first bool) (bool, bool) {
 				if atStart {
 					sc.lines = append(sc.lines, staticLine{text: Clean(o.Text), afterChoice: first})
 				}
-				atStart, first, glued = false, false, false
+				atStart, first, glued, sc.nl = false, false, false, false
 			}
 		case ink.KNewline:
 			if !glued && !inStr {
-				atStart = true
+				atStart, sc.nl = true, true
 			}
 			glued = false
 		case ink.KGlue:
-			// A glue joins a line to the next only through the newline
-			// right after it. A glue before a block at a line's start
-			// leaves the start alone (rep-ink: dropping glue changes no
-			// line in the measured data).
-			glued = true
+			// A glue joins a line to the next through the newline right
+			// after it. A "<>" right after a newline takes that newline
+			// back, so the text after it goes on the line before. A right
+			// glue before a block at a line's start leaves the start alone
+			// (rep-ink: dropping glue changes no line in the measured data).
+			if o.Glue == ink.GlueBi && atStart && sc.nl && !inStr && !inTag {
+				atStart = false
+			}
+			glued, sc.nl = true, false
 		case ink.KAssign, ink.KNative:
 			buf.Reset()
 			haveBuf = false
 		case ink.KDivert:
+			sc.nl = false
 			switch {
 			case o.Cond:
 				branch = atStart
@@ -284,7 +295,7 @@ func (sc *scanner) container(c *ink.Object, atStart, first bool) (bool, bool) {
 			}
 			buf.Reset()
 			haveBuf = false
-			atStart = true
+			atStart, sc.nl = true, false
 		case ink.KContainer:
 			if inStr || inTag {
 				continue
@@ -296,6 +307,7 @@ func (sc *scanner) container(c *ink.Object, atStart, first bool) (bool, bool) {
 		if c.Parent == nil && n.Name == ink.GlobalDeclName {
 			continue
 		}
+		sc.nl = false
 		if fresh(c, n) {
 			body := strings.HasPrefix(n.Name, "c-") || n.Name == "c" || n.Name == "s"
 			sc.container(n, true, body)
@@ -335,6 +347,10 @@ func (h *Host) learnSpeakers(lines []staticLine) {
 		return big[i] < big[j]
 	})
 	c.Speakers = len(big)
+	c.SpeakerLines = nil
+	for _, t := range big {
+		c.SpeakerLines = append(c.SpeakerLines, tokens[t])
+	}
 	h.d.Tokens = big
 	if msgs == 0 || float64(prefixed) < prefixedShare*float64(msgs) ||
 		len(big) < 2 || len(big) > 3 || tokens[big[0]] == tokens[big[1]] {
@@ -383,23 +399,23 @@ func (h *Host) candidates(lines []staticLine) []use {
 }
 
 // shapes are the directive classes in the order they are tried.
-var shapes = []Kind{Wait, Clock, Picture, Audio, Typing, Cue}
+var shapes = []Kind{KindWait, KindClock, KindPicture, KindAudio, KindTyping, KindCue}
 
 // fits reports whether arg has the argument shape of class k (resolution
 // aside).
 func fits(k Kind, arg string) bool {
 	switch k {
-	case Wait:
+	case KindWait:
 		_, _, ok := parseWait(arg)
 		return ok
-	case Clock:
+	case KindClock:
 		_, ok := parseClock(arg)
 		return ok
-	case Picture, Audio:
+	case KindPicture, KindAudio:
 		return tokenRe.MatchString(arg)
-	case Typing:
+	case KindTyping:
 		return intRe.MatchString(arg)
-	case Cue:
+	case KindCue:
 		return cueRe.MatchString(arg)
 	}
 	return false
@@ -469,12 +485,12 @@ func (h *Host) shapeOf(us []use) (Kind, bool) {
 			continue
 		}
 		switch k {
-		case Picture, Audio:
+		case KindPicture, KindAudio:
 			ok := 0
 			for _, u := range fit {
-				if k == Picture && h.resolvePicture(u.arg).asset != "" {
+				if k == KindPicture && h.resolvePicture(u.arg).asset != "" {
 					ok++
-				} else if k == Audio {
+				} else if k == KindAudio {
 					if _, _, r := h.resolveVoice(u.arg); r {
 						ok++
 					}
@@ -483,7 +499,7 @@ func (h *Host) shapeOf(us []use) (Kind, bool) {
 			if float64(ok) < resolveShare*float64(len(fit)) {
 				continue
 			}
-		case Typing:
+		case KindTyping:
 			t := 0
 			for _, u := range us {
 				if u.place == Prefixed && u.texter {
@@ -515,7 +531,7 @@ func (h *Host) live(uses []use, k Kind) []use {
 // their busy text.
 func (h *Host) learnStatus(uses []use, strs map[string]string) {
 	seen := map[string]bool{}
-	waits := h.live(uses, Wait)
+	waits := h.live(uses, KindWait)
 	for _, u := range waits {
 		if _, w, _ := parseWait(u.arg); w != "" && !seen[w] {
 			seen[w] = true
@@ -540,20 +556,38 @@ func (h *Host) learnStatus(uses []use, strs map[string]string) {
 // picture and voice names resolve.
 func (h *Host) countAssets(uses []use) {
 	pics := map[string]bool{}
-	for _, u := range h.live(uses, Picture) {
+	for _, u := range h.live(uses, KindPicture) {
 		pics[pictureKey(u.arg)] = true
 	}
+	// The majority folder (plan2 §3.7): first every folder holding a
+	// name's exact base, then, by those scores, the folders that names
+	// resolved as variants or composites come from.
 	score := map[string]int{}
-	for name := range pics {
+	credit := func(es []PictureEntry, to map[string]int) {
 		folders := map[string]bool{}
-		for _, e := range h.d.Pictures[name] {
+		for _, e := range es {
 			folders[e.Folder] = true
 		}
 		for f := range folders {
-			score[f]++
+			to[f]++
 		}
 	}
+	for name := range pics {
+		credit(h.d.Pictures[name], score)
+	}
 	h.d.FolderScore = score
+	more := map[string]int{}
+	for name := range pics {
+		if len(h.d.Pictures[name]) > 0 {
+			continue
+		}
+		for _, f := range h.resolvePicture(name).folders {
+			more[f]++
+		}
+	}
+	for f, n := range more {
+		score[f] += n
+	}
 	c := &h.d.Counts
 	for name := range pics {
 		switch h.resolvePicture(name).how {
@@ -572,7 +606,7 @@ func (h *Host) countAssets(uses []use) {
 		}
 	}
 	voices := map[string]bool{}
-	for _, u := range h.live(uses, Audio) {
+	for _, u := range h.live(uses, KindAudio) {
 		voices[strings.ToLower(u.arg)] = true
 	}
 	for id := range voices {
@@ -593,39 +627,47 @@ func (h *Host) countAssets(uses []use) {
 // reaches a wait or clock line before its first posting line.
 func (h *Host) learnMenus(part int, p *ink.Program) {
 	menus := map[*ink.Object]bool{}
+	cut := map[*ink.Object]bool{}
 	p.Root.Walk(func(o *ink.Object) bool {
 		if o.Kind != ink.KChoice {
 			return true
 		}
-		bad := h.reachesTimed(o)
+		bad, short := h.reachesTimed(o)
 		if bad {
 			h.d.Unstable[strconv.Itoa(part)+":"+o.Path()] = true
 		}
 		menus[o.Parent] = menus[o.Parent] || bad
+		cut[o.Parent] = cut[o.Parent] || short
 		return true
 	})
 	c := &h.d.Counts
-	for _, bad := range menus {
+	for m, bad := range menus {
 		c.Menus++
 		if bad {
 			c.UnstableMenus++
+		}
+		if cut[m] {
+			c.CutMenus++
 		}
 	}
 }
 
 // flowBudget bounds the static walk from one choice: an engineering limit
-// on objects visited, far above any choice body's length.
-const flowBudget = 100000
+// on objects visited, far above any choice body's length. It is a
+// variable so that a test can lower it.
+var flowBudget = 100000
 
 // reachesTimed follows every static path from a choice point's target
 // until its first posting line, and reports whether one meets a wait or
 // clock line first. Diverts are followed (a variable divert through the
 // divert target last assigned to it on that path); conditionals and calls
-// fork; a choice point, end, done or loop ends a path.
-func (h *Host) reachesTimed(cp *ink.Object) bool {
+// fork; a choice point, end, done or loop ends a path. A walk that runs
+// out of budget reports the choice as reaching one (cut is set): a mark
+// kept on the turn after the choice is the safe side.
+func (h *Host) reachesTimed(cp *ink.Object) (timed, cut bool) {
 	t, err := ink.ResolvePath(cp, cp.Target)
 	if err != nil {
-		return false
+		return false, false
 	}
 	budget := flowBudget
 	seen := map[*ink.Object]bool{}
@@ -649,7 +691,7 @@ func (h *Host) reachesTimed(cp *ink.Object) bool {
 	}
 	start, ok := enter(t, map[string]string{})
 	if !ok {
-		return false
+		return false, false
 	}
 	stack := []pos{start}
 	for len(stack) > 0 && budget > 0 {
@@ -698,8 +740,8 @@ func (h *Host) reachesTimed(cp *ink.Object) bool {
 					continue
 				}
 				switch cl := h.Classify(o.Text, Raw, true); {
-				case cl.Kind == Wait || cl.Kind == Clock:
-					return true
+				case cl.Kind == KindWait || cl.Kind == KindClock:
+					return true, false
 				case cl.Posting():
 					break path
 				}
@@ -739,14 +781,18 @@ func (h *Host) reachesTimed(cp *ink.Object) bool {
 				inStr, inTag = false, false
 			}
 		}
+		if budget <= 0 {
+			return true, true
+		}
 	}
-	return false
+	return false, false
 }
 
 // Counts returns the learned facts as numbers.
 func (h *Host) Counts() Counts {
 	c := h.d.Counts
 	c.Heads, c.Uses = cloneCounts(c.Heads), cloneCounts(c.Uses)
+	c.SpeakerLines = append([]int(nil), c.SpeakerLines...)
 	return c
 }
 
@@ -764,11 +810,11 @@ func (h *Host) Derived() []string {
 	c := h.d.Counts
 	var out []string
 	if c.Convention {
-		out = append(out, fmt.Sprintf("speakers: %d, texter %d lines, player %d lines (%d unprefixed, %d of them first after a choice), of %d message lines",
-			c.Speakers, c.TexterLines, c.PlayerLines, c.Unprefixed, c.UnprefixedCue, c.MessageLines))
+		out = append(out, fmt.Sprintf("speakers: %d (%s lines), texter %d lines, player %d lines (%d unprefixed, %d of them first after a choice), of %d message lines",
+			c.Speakers, joinInts(c.SpeakerLines), c.TexterLines, c.PlayerLines, c.Unprefixed, c.UnprefixedCue, c.MessageLines))
 	} else {
-		out = append(out, fmt.Sprintf("speakers: no convention (%d prefix tokens over 1%%, of %d message lines); every line is narration",
-			c.Speakers, c.MessageLines))
+		out = append(out, fmt.Sprintf("speakers: no convention (%d prefix tokens over 1%% (%s lines), of %d message lines); every line is narration",
+			c.Speakers, joinInts(c.SpeakerLines), c.MessageLines))
 	}
 	var cls []string
 	for _, k := range shapes {
@@ -784,7 +830,20 @@ func (h *Host) Derived() []string {
 	out = append(out, fmt.Sprintf("voices: %d resolved, %d from another language, %d unresolved",
 		c.VoiceResolved, c.VoiceOther, c.VoiceDropped))
 	out = append(out, fmt.Sprintf("menus: %d, %d where the day is not stable", c.Menus, c.UnstableMenus))
+	out = append(out, fmt.Sprintf("menus walk cut short: %d", c.CutMenus))
 	return out
+}
+
+// joinInts formats counts as "40, 12, 5" ("none" for no counts).
+func joinInts(ns []int) string {
+	if len(ns) == 0 {
+		return "none"
+	}
+	s := make([]string, len(ns))
+	for i, n := range ns {
+		s[i] = strconv.Itoa(n)
+	}
+	return strings.Join(s, ", ")
 }
 
 // Words lists the head words by class, the speaker tokens and the status

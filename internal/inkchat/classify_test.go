@@ -196,7 +196,7 @@ func TestSpeakers(t *testing.T) {
 		{" \tAlice = Tabbed\x00 ", true, false, "Tabbed"},
 	} {
 		c := h.Classify(tc.line, Raw, false)
-		if c.Kind != Message || c.Texter != tc.texter || c.Player != tc.player || c.Text != tc.text {
+		if c.Kind != KindMessage || c.Texter != tc.texter || c.Player != tc.player || c.Text != tc.text {
 			t.Errorf("%q: %+v", tc.line, c)
 		}
 	}
@@ -206,8 +206,15 @@ func TestSpeakers(t *testing.T) {
 	if c.Speakers != 2 || c.TexterLines != 40+1+20+6+6+1 || c.PlayerLines != 12+3+4+1 || c.Unprefixed != 3+4 || c.UnprefixedCue != 4 {
 		t.Errorf("counts %+v", c)
 	}
-	if c := h.Classify("Tea", InChoice, false); !c.Player || c.Texter || c.Kind != Message {
+	if c := h.Classify("Tea", InChoice, false); !c.Player || c.Texter || c.Kind != KindMessage {
 		t.Errorf("choice text %+v", c)
+	}
+	// Each speaker's line count, most first, with no name.
+	if !reflect.DeepEqual(c.SpeakerLines, []int{74, 13}) {
+		t.Errorf("speaker lines %v", c.SpeakerLines)
+	}
+	if d := h.Derived()[0]; !strings.HasPrefix(d, "speakers: 2 (74, 13 lines), texter 74 lines") {
+		t.Errorf("derived %q", d)
 	}
 }
 
@@ -279,31 +286,31 @@ var probes = []struct {
 	place Place
 	want  key
 }{
-	{"{W} 10m {S1}", Raw, key{Kind: Wait, Wait: 10 * time.Minute, Status: 1}},
-	{"{W} 5m {S2}", Raw, key{Kind: Wait, Wait: 5 * time.Minute, Status: 2}},
-	{"{W} 2h", Raw, key{Kind: Wait, Wait: 2 * time.Hour}},
-	{"{W} 0s", Raw, key{Kind: Wait}},
-	{"{W} soon", Raw, key{Kind: Message, Player: true}},
-	{"{C} 7:05", Raw, key{Kind: Clock, Clock: 7*3600 + 5*60}},
-	{"{C} 23:50", Raw, key{Kind: Clock, Clock: 23*3600 + 50*60}},
-	{"Alice = {C} 7:05", Raw, key{Kind: Message, Texter: true}},
-	{"Alice = {V} hello_1", Raw, key{Kind: Audio, Texter: true, Asset: "voice/fr/hello_1.mp3"}},
-	{"{V} hello_1", Raw, key{Kind: Message, Player: true}},
-	{"Alice = {V} gone_9", Raw, key{Kind: Drop, Texter: true}},
-	{"{P} beach", InChoice, key{Kind: Picture, Player: true, Asset: "pics/beach.xnb"}},
-	{"Alice = {P} beach", Raw, key{Kind: Picture, Texter: true, Asset: "pics/beach.xnb"}},
-	{"Bob = {P} beach", Raw, key{Kind: Picture, Player: true, Asset: "pics/beach.xnb"}},
-	{"{P} beach", Raw, key{Kind: Message, Player: true}},
-	{"Alice = {P} two words", Raw, key{Kind: Message, Texter: true}},
-	{"Alice = {T} 2000", Raw, key{Kind: Typing}},
-	{"Alice = {T} soon", Raw, key{Kind: Message, Texter: true}},
-	{"{Q} 3", Raw, key{Kind: Cue}},
-	{"{Q} HUSH", Raw, key{Kind: Cue}},
-	{"{Q} quiet please", Raw, key{Kind: Message, Player: true}},
-	{"NO WAY", Raw, key{Kind: Message, Player: true}},
-	{"GIANT TEAPOTS DANCE?", Raw, key{Kind: Message, Player: true}},
-	{"WAVE 1:00", Raw, key{Kind: Message, Player: true}},
-	{"Alice = Hello", Raw, key{Kind: Message, Texter: true}},
+	{"{W} 10m {S1}", Raw, key{Kind: KindWait, Wait: 10 * time.Minute, Status: 1}},
+	{"{W} 5m {S2}", Raw, key{Kind: KindWait, Wait: 5 * time.Minute, Status: 2}},
+	{"{W} 2h", Raw, key{Kind: KindWait, Wait: 2 * time.Hour}},
+	{"{W} 0s", Raw, key{Kind: KindWait}},
+	{"{W} soon", Raw, key{Kind: KindMessage, Player: true}},
+	{"{C} 7:05", Raw, key{Kind: KindClock, Clock: 7*3600 + 5*60}},
+	{"{C} 23:50", Raw, key{Kind: KindClock, Clock: 23*3600 + 50*60}},
+	{"Alice = {C} 7:05", Raw, key{Kind: KindMessage, Texter: true}},
+	{"Alice = {V} hello_1", Raw, key{Kind: KindAudio, Texter: true, Asset: "voice/fr/hello_1.mp3"}},
+	{"{V} hello_1", Raw, key{Kind: KindMessage, Player: true}},
+	{"Alice = {V} gone_9", Raw, key{Kind: KindDrop, Texter: true}},
+	{"{P} beach", InChoice, key{Kind: KindPicture, Player: true, Asset: "pics/beach.xnb"}},
+	{"Alice = {P} beach", Raw, key{Kind: KindPicture, Texter: true, Asset: "pics/beach.xnb"}},
+	{"Bob = {P} beach", Raw, key{Kind: KindPicture, Player: true, Asset: "pics/beach.xnb"}},
+	{"{P} beach", Raw, key{Kind: KindMessage, Player: true}},
+	{"Alice = {P} two words", Raw, key{Kind: KindMessage, Texter: true}},
+	{"Alice = {T} 2000", Raw, key{Kind: KindTyping}},
+	{"Alice = {T} soon", Raw, key{Kind: KindMessage, Texter: true}},
+	{"{Q} 3", Raw, key{Kind: KindCue}},
+	{"{Q} HUSH", Raw, key{Kind: KindCue}},
+	{"{Q} quiet please", Raw, key{Kind: KindMessage, Player: true}},
+	{"NO WAY", Raw, key{Kind: KindMessage, Player: true}},
+	{"GIANT TEAPOTS DANCE?", Raw, key{Kind: KindMessage, Player: true}},
+	{"WAVE 1:00", Raw, key{Kind: KindMessage, Player: true}},
+	{"Alice = Hello", Raw, key{Kind: KindMessage, Texter: true}},
 }
 
 func TestSetsAgree(t *testing.T) {
@@ -365,7 +372,7 @@ func TestDisagreement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := h.Classify("PAUSE 10m", Raw, false); c.Kind != Message {
+	if c := h.Classify("PAUSE 10m", Raw, false); c.Kind != KindMessage {
 		t.Errorf("90%% head read as %v", c.Kind)
 	}
 	if c := h.Counts(); c.Rejected != 1 || c.RejectedUses != 20 {
@@ -378,10 +385,10 @@ func TestDisagreement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := h.Classify("PAUSE 10m", Raw, false); c.Kind != Wait {
+	if c := h.Classify("PAUSE 10m", Raw, false); c.Kind != KindWait {
 		t.Errorf("95%% head read as %v", c.Kind)
 	}
-	if c := h.Classify("PAUSE for a while", Raw, false); c.Kind != Message {
+	if c := h.Classify("PAUSE for a while", Raw, false); c.Kind != KindMessage {
 		t.Errorf("misfit read as %v", c.Kind)
 	}
 	if c := h.Counts(); c.Misfit != 1 || c.Rejected != 0 {
@@ -459,15 +466,15 @@ func TestAnchoring(t *testing.T) {
 			place Place
 			want  Kind
 		}{
-			{"{C} 7:05", Raw, Clock},
-			{"Alice = {C} 7:05", Raw, Message},
-			{"Alice = {V} hello_1", Raw, Audio},
-			{"{V} hello_1", Raw, Message},
-			{"{P} beach", InChoice, Picture},
-			{"Alice = {P} beach", Raw, Picture},
-			{"{P} beach", Raw, Message},
-			{"{C} 7:05", InChoice, Message},
-			{"{W} 10m {S1}", InChoice, Message},
+			{"{C} 7:05", Raw, KindClock},
+			{"Alice = {C} 7:05", Raw, KindMessage},
+			{"Alice = {V} hello_1", Raw, KindAudio},
+			{"{V} hello_1", Raw, KindMessage},
+			{"{P} beach", InChoice, KindPicture},
+			{"Alice = {P} beach", Raw, KindPicture},
+			{"{P} beach", Raw, KindMessage},
+			{"{C} 7:05", InChoice, KindMessage},
+			{"{W} 10m {S1}", InChoice, KindMessage},
 		} {
 			if c := h.Classify(s.sub(tc.line), tc.place, false); c.Kind != tc.want {
 				t.Errorf("%q at %v: %v, want %v", s.sub(tc.line), tc.place, c.Kind, tc.want)
@@ -479,19 +486,19 @@ func TestAnchoring(t *testing.T) {
 func TestTypingReply(t *testing.T) {
 	h := learn(t, setA, "fr")
 	typing := h.Classify("Alice = TYPING 2000", Raw, true)
-	if typing.Kind != Typing || !typing.Posting() || typing.ReplyCandidate() || !typing.AfterChoice {
+	if typing.Kind != KindTyping || !typing.Posting() || typing.ReplyCandidate() || !typing.AfterChoice {
 		t.Errorf("typing %+v", typing)
 	}
 	reply := h.Classify("Bob = Tea please", Raw, false)
 	if !reply.ReplyCandidate() || reply.Text != "Tea please" || !reply.Player {
 		t.Errorf("reply %+v", reply)
 	}
-	for _, k := range []Kind{Wait, Clock, Cue} {
+	for _, k := range []Kind{KindWait, KindClock, KindCue} {
 		if (Class{Kind: k}).Posting() {
 			t.Errorf("%v posts", k)
 		}
 	}
-	for _, k := range []Kind{Message, Picture, Audio, Typing, Drop} {
+	for _, k := range []Kind{KindMessage, KindPicture, KindAudio, KindTyping, KindDrop} {
 		if !(Class{Kind: k}).Posting() {
 			t.Errorf("%v does not post", k)
 		}
@@ -521,21 +528,21 @@ func TestPictures(t *testing.T) {
 		kind Kind
 		want string
 	}{
-		{"beach", Picture, "pics/beach.xnb"},
-		{"BEACH", Picture, "pics/beach.xnb"},
-		{"beach@3", Picture, "pics/beach.xnb"},
-		{"sun-sea", Picture, "fg/sun.xnb + bg/sea.xnb"},
-		{"shore", Picture, "pics/shore_V.xnb"},
-		{"rock", Drop, ""},
-		{"cliff", Picture, "pics/cliff.xnb"},
-		{"nothing", Drop, ""},
-		{"beach-beach", Drop, ""}, // both halves in one folder
+		{"beach", KindPicture, "pics/beach.xnb"},
+		{"BEACH", KindPicture, "pics/beach.xnb"},
+		{"beach@3", KindPicture, "pics/beach.xnb"},
+		{"sun-sea", KindPicture, "fg/sun.xnb + bg/sea.xnb"},
+		{"shore", KindPicture, "pics/shore_V.xnb"},
+		{"rock", KindDrop, ""},
+		{"cliff", KindPicture, "pics/cliff.xnb"},
+		{"nothing", KindDrop, ""},
+		{"beach-beach", KindDrop, ""}, // both halves in one folder
 	} {
 		c := h.Classify("Alice = SHOW "+tc.arg, Raw, false)
 		if c.Kind != tc.kind || c.Asset != tc.want || c.Text != tc.arg {
 			t.Errorf("%s: %+v", tc.arg, c)
 		}
-		if c.Kind == Drop && (c.Want != Picture || !c.Posting() || !c.Texter) {
+		if c.Kind == KindDrop && (c.Want != KindPicture || !c.Posting() || !c.Texter) {
 			t.Errorf("%s drop %+v", tc.arg, c)
 		}
 	}
@@ -577,10 +584,10 @@ func TestVoices(t *testing.T) {
 		{"notes", "", false},
 	} {
 		c := h.Classify("Alice = PLAY "+tc.arg, Raw, false)
-		if c.Asset != tc.want || c.Other != tc.other || (tc.want == "") != (c.Kind == Drop) {
+		if c.Asset != tc.want || c.Other != tc.other || (tc.want == "") != (c.Kind == KindDrop) {
 			t.Errorf("%s: %+v", tc.arg, c)
 		}
-		if tc.want != "" && (c.Kind != Audio || !c.Texter) {
+		if tc.want != "" && (c.Kind != KindAudio || !c.Texter) {
 			t.Errorf("%s: %+v", tc.arg, c)
 		}
 	}
@@ -648,7 +655,9 @@ func TestDerivedHasNoText(t *testing.T) {
 
 // Static lines are the text tokens that start a line: not text after an
 // expression, a tag or a glued newline, and a choice's start content
-// once. A glue before a block at a line's start leaves the start alone.
+// once. A right glue before a block at a line's start leaves the start
+// alone; a "<>" right after a newline joins what follows to the line
+// before.
 func TestStaticLines(t *testing.T) {
 	root := []any{
 		"^Alice = I have ", "ev", map[string]any{"VAR?": "n"}, "out", "/ev", "^ roses", "\n",
@@ -662,7 +671,9 @@ func TestStaticLines(t *testing.T) {
 				"c-0": []any{map[string]any{"->": ".^.^.s"}, "^ rest", "\n", "^Bob = next", "\n", "done", nil},
 			}},
 		"done",
-		map[string]any{"#f": 1, "knot": []any{"^Alice = in a knot", "\n", "<>",
+		"^Alice = one", "\n", "<>", "^ joined", "\n",
+		"^Alice = two", "\n", "<>", "\n", "^ also joined", "\n",
+		map[string]any{"#f": 1, "knot": []any{"^Alice = in a knot", "\n", "G>",
 			[]any{"ev", true, "/ev", map[string]any{"->": ".^.b", "c": true}, map[string]any{"b": []any{"^Alice = branch", "\n", "done", nil}}},
 			"done", nil}},
 	}
@@ -677,6 +688,8 @@ func TestStaticLines(t *testing.T) {
 		{text: "Alice = I have"},
 		{text: "Alice = tagged"},
 		{text: "Alice = glued"},
+		{text: "Alice = one"},
+		{text: "Alice = two"},
 		{text: "Start and more", choice: true},
 		{text: "Alice = in a knot"},
 		{text: "Alice = branch"},
@@ -841,7 +854,7 @@ func TestShapes(t *testing.T) {
 	if Clean(" a\tb\x00 \n") != "a b" {
 		t.Error("Clean")
 	}
-	if Kind(99).String() != "kind?" || Audio.String() != "voice" || (Raw|InChoice).String() != "raw, choice" || Place(0).String() != "nowhere" {
+	if Kind(99).String() != "kind?" || KindAudio.String() != "voice" || (Raw|InChoice).String() != "raw, choice" || Place(0).String() != "nowhere" {
 		t.Error("String")
 	}
 }
@@ -924,7 +937,7 @@ func TestStartContentAnchorsRaw(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := h.Classify("SHOW beach", Raw, true); c.Kind != Picture || !c.Player || c.Asset != "pics/beach.xnb" {
+	if c := h.Classify("SHOW beach", Raw, true); c.Kind != KindPicture || !c.Player || c.Asset != "pics/beach.xnb" {
 		t.Errorf("reply %+v", c)
 	}
 	if l, ok := h.Label("SHOW beach"); !ok || l != "📷" {
@@ -933,5 +946,84 @@ func TestStartContentAnchorsRaw(t *testing.T) {
 	// 4 after a prefix, 4 choice texts and their 4 replies.
 	if c := h.Counts(); c.Uses["picture"] != 12 || c.OffAnchor != 0 {
 		t.Errorf("counts %+v", c)
+	}
+}
+
+// An index with an empty list under a variant key (a stored or
+// hand-built host) drops the line instead of failing.
+func TestEmptyPictureList(t *testing.T) {
+	x := pictures()
+	x["stone_v"] = []PictureEntry{}
+	x["pebble"] = nil
+	h, err := Learn([]*ink.Program{program(t, []any{"Alice = hi", "Bob = hi"}, nil)}, Options{Pictures: x})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"stone", "pebble", "stone-beach"} {
+		if r := h.resolvePicture(n); r.asset != "" || r.how == resVariant {
+			t.Errorf("%s: %+v", n, r)
+		}
+	}
+	data, err := json.Marshal(pictureStory(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(data, &raw); err != nil {
+		t.Fatal(err)
+	}
+	raw["pictures"].(map[string]any)["stone_v"] = []any{}
+	data, _ = json.Marshal(raw)
+	var back Host
+	if err := json.Unmarshal(data, &back); err != nil {
+		t.Fatal(err)
+	}
+	if c := back.Classify("Alice = SHOW stone", Raw, false); c.Kind != KindDrop || c.Want != KindPicture {
+		t.Errorf("stored host: %+v", c)
+	}
+}
+
+// Names resolved as variants and composites count for their folders too:
+// with a base name in two folders tied on exact matches, the folder the
+// other names come from wins.
+func TestMajorityFolder(t *testing.T) {
+	x := PictureIndex{}
+	for _, e := range []string{"x/sun.xnb", "y/sun.xnb", "y/moon_v.xnb", "y/star.xnb", "z/cloud.xnb"} {
+		x.Add(e, 1, 1)
+	}
+	items := append(repeat(30, func(i int) string { return fmt.Sprint("Alice = a", i) }),
+		repeat(10, func(i int) string { return fmt.Sprint("Bob = b", i) })...)
+	for _, n := range []string{"sun", "sun", "moon", "moon", "star-cloud"} {
+		items = append(items, "Alice = SHOW "+n)
+	}
+	h, err := Learn([]*ink.Program{program(t, items, nil)}, Options{Pictures: x})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := h.Classify("Alice = SHOW sun", Raw, false); c.Kind != KindPicture || c.Asset != "y/sun.xnb" {
+		t.Errorf("sun: %+v", c)
+	}
+	if c := h.Counts(); c.PicResolved != 3 || c.PicVariant != 1 || c.PicComposite != 1 {
+		t.Errorf("counts %+v", c)
+	}
+}
+
+// A choice walk cut short by the budget counts as reaching a timed line:
+// the menu is reported unstable, and the cut is counted.
+func TestStableBudget(t *testing.T) {
+	old := flowBudget
+	flowBudget = 1
+	defer func() { flowBudget = old }()
+	h := learn(t, setA, "fr")
+	c := h.Counts()
+	if c.Menus != 1 || c.UnstableMenus != 1 || c.CutMenus != 1 {
+		t.Errorf("menus %+v", c)
+	}
+	if !strings.Contains(strings.Join(h.Derived(), "\n"), "menus walk cut short: 1") {
+		t.Errorf("derived %q", h.Derived())
+	}
+	flowBudget = old
+	if c := learn(t, setA, "fr").Counts(); c.UnstableMenus != 0 || c.CutMenus != 0 {
+		t.Errorf("full budget %+v", c)
 	}
 }

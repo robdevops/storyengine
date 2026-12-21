@@ -201,7 +201,7 @@ const (
 )
 
 // Unsupported counts, by kind, the constructs in the whole file that the
-// runtime does not support. A list definition counts as one
+// compiler and the oracle do not support. A list definition counts as one
 // "list" each.
 func (p *Program) Unsupported() map[string]int {
 	out := map[string]int{}
