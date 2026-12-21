@@ -68,3 +68,21 @@ affects multiple readers, bump each affected revision.
 
 An archive's cache depends on every reader it uses. Changing an archive
 or its fixes also invalidates that archive's cache.
+
+## Check the owner's games play the same after a change
+
+After any change to a story reader, the chat play or playthrough
+itself, check the owner's packages (a folder of them outside the
+repo) with a saved baseline:
+
+1. Before the change: `storyengine playthrough FOLDER -runs 30 -seed 1
+   -o base.json`, and `storyengine check -vv FOLDER > check.txt`.
+2. After it: the same playthrough with `-compare base.json`, and the
+   same check into another file, then diff the two check files.
+
+`-compare` matches each story by its package's checksum and language
+and lists only the stories whose counts changed. Explain every change
+it or the check diff shows; an unexplained one is a regression. Keep
+both files outside the repo and never write them into FOLDER. Use
+`-json` to read the counts in a script, and `-hash` only when updating
+GAMES.md's results table.
