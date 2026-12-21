@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -20,8 +21,25 @@ type trialRow struct {
 	title  string
 	SHA256 string `json:"sha256"`
 	Index  int    `json:"story"`
+	// Variant names the story within its archive, its language included,
+	// by a hash of its id, so no identifier is saved: -compare matches
+	// rows by it, as Index changes when a story is added before another.
+	Variant string `json:"variant,omitempty"`
 	story.Counts
 }
+
+// variantKey is the Variant of story id, of an extra story of it
+// starting at passage extra, if extra isn't "".
+func variantKey(id, extra string) string {
+	key := id
+	if extra != "" {
+		key += "\x00" + extra
+	}
+	return sha256Hex([]byte(key))[:variantKeyLen]
+}
+
+// variantKeyLen is how many hex digits of the hash a Variant keeps.
+const variantKeyLen = 16
 
 type trialReport struct {
 	Format int        `json:"format"`
@@ -132,8 +150,9 @@ func (r *trialReport) collect(path string, dir bool) error {
 			}
 			return r.variants(path, vs)
 		}
-		st, err := readStory(path, strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
-		return r.add(fileDigest(path), st, err)
+		id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+		st, err := readStory(path, id)
+		return r.add(fileDigest(path), id, st, err)
 	}
 	entries, err := os.ReadDir(path)
 	if err != nil {
@@ -170,7 +189,7 @@ func (r *trialReport) collect(path string, dir bool) error {
 				}
 				v := unityVariant(p, filepath.Base(path))
 				st, err := readVariant(v)
-				if err := r.add(sum, st, err); err != nil {
+				if err := r.add(sum, v.id, st, err); err != nil {
 					return err
 				}
 				continue
@@ -191,18 +210,18 @@ func (r *trialReport) collect(path string, dir bool) error {
 func (r *trialReport) variants(path string, vs []variant) error {
 	sum := fileDigest(path)
 	if len(vs) == 0 {
-		return r.add(sum, nil, errors.New("no variants"))
+		return r.add(sum, "", nil, errors.New("no variants"))
 	}
 	for _, v := range vs {
 		st, err := readVariant(v)
-		if err := r.add(sum, st, err); err != nil {
+		if err := r.add(sum, v.id, st, err); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (r *trialReport) add(sum string, st *story.Story, err error) error {
+func (r *trialReport) add(sum, id string, st *story.Story, err error) error {
 	if sum == "" {
 		return errors.New("no checksum")
 	}
@@ -213,15 +232,47 @@ func (r *trialReport) add(sum string, st *story.Story, err error) error {
 		}
 	}
 	if err != nil || st == nil {
-		r.Rows = append(r.Rows, trialRow{"", sum, index, story.Counts{Errors: 1}})
+		r.Rows = append(r.Rows, trialRow{"", sum, index, variantKey(id, ""), story.Counts{Errors: 1}})
 		return nil
 	}
-	r.Rows = append(r.Rows, trialRow{displayTitle(st.Title), sum, index, st.Playthrough(r.Seed, r.Runs, r.Steps)})
+	r.Rows = append(r.Rows, trialRow{displayTitle(st.Title), sum, index, variantKey(id, ""), st.Playthrough(r.Seed, r.Runs, r.Steps)})
 	for i := range st.Extras {
 		extra := st.Extra(i)
-		r.Rows = append(r.Rows, trialRow{displayTitle(extra.Title), sum, index + i + 1, extra.Playthrough(r.Seed, r.Runs, r.Steps)})
+		r.Rows = append(r.Rows, trialRow{displayTitle(extra.Title), sum, index + i + 1, variantKey(id, extra.Start), extra.Playthrough(r.Seed, r.Runs, r.Steps)})
 	}
 	return nil
+}
+
+// rowKey is what -compare matches a row by: its archive and its story,
+// by Variant where both reports have one, else by Index; n counts the
+// rows before it with the same, so none is lost.
+type rowKey struct {
+	sum, variant string
+	index, n     int
+}
+
+// keys is the rowKey of each of rows.
+func keys(rows []trialRow, byVariant bool) []rowKey {
+	out := make([]rowKey, len(rows))
+	seen := map[rowKey]int{}
+	for i, v := range rows {
+		k := rowKey{sum: v.SHA256}
+		if byVariant {
+			k.variant = v.Variant
+		} else {
+			k.index = v.Index
+		}
+		k.n = seen[k]
+		seen[k]++
+		out[i] = k
+	}
+	return out
+}
+
+// haveVariants reports whether every row of rows has a Variant: a
+// report saved before them has none.
+func haveVariants(rows []trialRow) bool {
+	return !slices.ContainsFunc(rows, func(v trialRow) bool { return v.Variant == "" })
 }
 
 func (r *trialReport) print(out io.Writer, old *trialReport) {
@@ -274,17 +325,15 @@ func (r *trialReport) print(out io.Writer, old *trialReport) {
 		fmt.Fprintln(out, "Comparison skipped: different seed, runs or step limit.")
 		return
 	}
-	type key struct {
-		sum   string
-		index int
-	}
-	before := map[key]story.Counts{}
-	for _, v := range old.Rows {
-		before[key{v.SHA256, v.Index}] = v.Counts
+	byVariant := haveVariants(old.Rows) && haveVariants(r.Rows)
+	before := map[rowKey]story.Counts{}
+	for i, k := range keys(old.Rows, byVariant) {
+		before[k] = old.Rows[i].Counts
 	}
 	changed, added := 0, 0
+	now := keys(r.Rows, byVariant)
 	for i, v := range r.Rows {
-		k := key{v.SHA256, v.Index}
+		k := now[i]
 		b, ok := before[k]
 		delete(before, k)
 		if !ok {

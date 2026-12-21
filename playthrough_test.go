@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/robdevops/storyengine/story"
 )
 
 func TestPlaythroughFolder(t *testing.T) {
@@ -99,6 +101,31 @@ func TestPlaythroughComparison(t *testing.T) {
 	writeFiles(t, dir, map[string]string{"game.twee": ":: Start\nDone.\n"})
 	out.Reset()
 	if playthrough([]string{path, "-compare", saved}, &out) != 0 || !strings.Contains(out.String(), "added 1, removed 1") {
+		t.Fatal(out.String())
+	}
+}
+
+// TestPlaythroughCompareByVariant: -compare matches a story by its
+// variant, not its place in the archive, so an extra story read before
+// another doesn't make that one look changed; a report saved without
+// variants is matched by place.
+func TestPlaythroughCompareByVariant(t *testing.T) {
+	row := func(index int, variant string, reached int) trialRow {
+		return trialRow{title: "Alice", SHA256: "sum", Index: index, Variant: variant, Counts: story.Counts{Runs: 1, Reached: reached}}
+	}
+	old := &trialReport{Format: 1, Seed: 1, Runs: 1, Steps: 1, Rows: []trialRow{row(1, "a", 1), row(2, "b", 2)}}
+	now := trialReport{Format: 1, Seed: 1, Runs: 1, Steps: 1, Rows: []trialRow{row(1, "a", 1), row(2, "x", 0), row(3, "b", 2)}}
+	var out bytes.Buffer
+	now.print(&out, old)
+	if !strings.Contains(out.String(), "Changed 0, added 1, removed 0") {
+		t.Fatal(out.String())
+	}
+	for i := range old.Rows {
+		old.Rows[i].Variant = ""
+	}
+	out.Reset()
+	now.print(&out, old)
+	if !strings.Contains(out.String(), "Changed 1, added 1, removed 0") {
 		t.Fatal(out.String())
 	}
 }

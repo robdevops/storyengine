@@ -487,6 +487,8 @@ Folder runs save `playthrough-results.json` in that folder. Use `-o FILE`
 to choose another destination or save a single story's results. An
 existing report is compared before replacement. Use `-compare FILE` to
 select a different baseline. Comparisons require the same seed, runs and
-step limit. They show count changes for matching checksum and story
-numbers. Replacing an archive changes its checksum, so it appears as a
-removal and an addition.
+step limit. They show count changes for the same story of the same
+checksum. The report keeps a hash of each story's id and language to
+match them, so a story added before another doesn't shift it; a report
+saved before that is matched by story number. Replacing an archive
+changes its checksum, so it appears as a removal and an addition.
