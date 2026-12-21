@@ -307,10 +307,116 @@ func TestCompose(t *testing.T) {
 	if _, top := Compose([]*image.RGBA{under, over, over}, 1); top != 0 {
 		t.Errorf("two see-through: %d", top)
 	}
+	// a fully transparent layer is never on top, nor sets the size
+	clear := image.NewRGBA(image.Rect(0, 0, 50, 50))
+	for _, order := range [][]*image.RGBA{{other, clear}, {clear, other}} {
+		img, top := Compose(order, 1)
+		if order[top] != other || img.Bounds().Dx() != 10 || img.Bounds().Dy() != 10 {
+			t.Errorf("clear: %d %v", top, img.Bounds())
+		}
+		if c := img.At(img.Bounds().Min.X+5, img.Bounds().Min.Y+5); c != (color.RGBA{255, 0, 0, 255}) {
+			t.Errorf("clear: %v", c)
+		}
+	}
+	if img, top := Compose([]*image.RGBA{clear, over, under}, 1); top != 1 || img.Bounds().Dx() != 30 {
+		t.Errorf("clear with see-through: %d %v", top, img.Bounds())
+	}
 	if img, top := Compose([]*image.RGBA{over}, 1); top != 0 || img.Bounds().Dx() != 30 {
 		t.Errorf("one: %d %v", top, img.Bounds())
 	}
 	if img, top := Compose(nil, 1); img != nil || top != -1 {
 		t.Errorf("none: %v %d", img, top)
 	}
+}
+
+// lz4File is an XNB file whose payload p is held in the LZ4 block blk.
+func lz4File(p, blk []byte) []byte {
+	b := []byte{'X', 'N', 'B', 'a', 5, 0x40, 0, 0, 0, 0}
+	b = binary.LittleEndian.AppendUint32(b, uint32(len(p)))
+	b = append(b, blk...)
+	binary.LittleEndian.PutUint32(b[6:], uint32(len(b)))
+	return b
+}
+
+func TestTooLargeUncompressed(t *testing.T) {
+	b := make([]byte, 10+MaxPayload+1)
+	copy(b, "XNBa\x05\x00")
+	binary.LittleEndian.PutUint32(b[6:], uint32(len(b)))
+	if _, err := Decode(b); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("decode: %v", err)
+	}
+	if _, _, err := Header(b); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("header: %v", err)
+	}
+}
+
+func TestHeaderPrefixOnly(t *testing.T) {
+	f := tex(0, 64, 64, make([]byte, 64*64*4))
+	f.flags = 0
+	p := f.bytes()[10:]
+	// the first 5000 bytes as literals, then a match at offset 0, which
+	// is damage: only a decoder reading past the first 4096 bytes sees it
+	const n = 5000
+	blk := []byte{0xf0}
+	for m := n - 15; ; m -= 255 {
+		if m < 255 {
+			blk = append(blk, byte(m))
+			break
+		}
+		blk = append(blk, 255)
+	}
+	blk = append(blk, p[:n]...)
+	blk = append(blk, 0, 0, 0x10, 'B')
+	b := lz4File(p, blk)
+	if w, h, err := Header(b); w != 64 || h != 64 || err != nil {
+		t.Fatalf("header: %d %d %v", w, h, err)
+	}
+	if _, err := Decode(b); !errors.Is(err, ErrFormat) {
+		t.Fatalf("decode: %v", err)
+	}
+}
+
+func TestHeaderManyReaders(t *testing.T) {
+	// more readers than the first 4096 bytes could hold: Header must
+	// read further, as Decode does
+	f := tex(0, 2, 2, colorData)
+	for range 5000 {
+		f.readers = append(f.readers, "B")
+	}
+	if _, err := Decode(f.bytes()); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if w, h, err := Header(f.bytes()); w != 2 || h != 2 || err != nil {
+		t.Fatalf("header: %d %d %v", w, h, err)
+	}
+}
+
+func FuzzDecode(f *testing.F) {
+	data4444 := make([]byte, 2*2*2)
+	for _, x := range []file{tex(0, 2, 2, colorData), tex(3, 2, 2, data4444)} {
+		f.Add(x.bytes())
+		x.flags = 0
+		f.Add(x.bytes())
+	}
+	known := []error{ErrFormat, ErrLZX, ErrNotTexture, ErrSurface, ErrTooLarge}
+	ours := func(err error) bool {
+		for _, e := range known {
+			if errors.Is(err, e) {
+				return true
+			}
+		}
+		return false
+	}
+	f.Fuzz(func(t *testing.T, b []byte) {
+		img, err := Decode(b)
+		if err != nil && !ours(err) {
+			t.Fatalf("decode: %v", err)
+		}
+		if err == nil && (img == nil || len(img.Pix) != 4*img.Rect.Dx()*img.Rect.Dy()) {
+			t.Fatalf("decode: bad picture")
+		}
+		if _, _, err := Header(b); err != nil && !ours(err) {
+			t.Fatalf("header: %v", err)
+		}
+	})
 }

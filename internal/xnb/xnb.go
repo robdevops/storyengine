@@ -155,8 +155,12 @@ type texture struct {
 func parse(p []byte, data bool) (texture, error) {
 	r := reader{b: p}
 	n := r.uvarint()
-	if r.err == nil && (n < 1 || n > len(p)) {
+	if r.err == nil && n < 1 {
 		return texture{}, fmt.Errorf("%w: %d readers", ErrFormat, n)
+	}
+	// a reader entry is 5 bytes or more, and in Header p is a prefix
+	if r.err == nil && n > len(p)/5 {
+		return texture{}, errShort
 	}
 	for i := range n {
 		name := r.string()

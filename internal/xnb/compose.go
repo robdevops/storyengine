@@ -58,7 +58,8 @@ const seeThrough = 0.05
 
 // Compose draws picture layers as one: each is cropped first, and the
 // one on top is the only one with alpha below 255 in more than 5% of
-// its box, else the first. The picture is that layer's size. Each other
+// its box, else the first. A layer with no pixel above alpha 0 is never
+// on top unless all are such. The picture is that layer's size. Each other
 // layer, in order, is scaled to cover it, keeping its aspect, then by
 // underScale (1 if not above 0), centred on opaque black; the top one
 // goes over them. top is the top layer's index; Compose of no layers is
@@ -71,9 +72,15 @@ func Compose(layers []*image.RGBA, underScale float64) (img image.Image, top int
 		underScale = 1
 	}
 	cropped := make([]*image.RGBA, len(layers))
-	top = -1
+	top, first := -1, -1
 	for i, l := range layers {
 		cropped[i] = resample.RGBA(Crop(l))
+		if blank(cropped[i]) {
+			continue
+		}
+		if first < 0 {
+			first = i
+		}
 		if translucent(cropped[i]) > seeThrough {
 			if top >= 0 {
 				top = -2 // undecided
@@ -83,7 +90,7 @@ func Compose(layers []*image.RGBA, underScale float64) (img image.Image, top int
 		}
 	}
 	if top < 0 {
-		top = 0
+		top = max(first, 0)
 	}
 	if len(layers) == 1 {
 		return cropped[0], 0
@@ -93,7 +100,7 @@ func Compose(layers []*image.RGBA, underScale float64) (img image.Image, top int
 	canvas := image.NewRGBA(t.Rect)
 	draw.Draw(canvas, canvas.Rect, image.NewUniform(color.RGBA{A: 255}), image.Point{}, draw.Src)
 	for i, l := range cropped {
-		if i == top || l.Rect.Empty() {
+		if i == top || blank(l) {
 			continue
 		}
 		bw, bh := float64(l.Rect.Dx()), float64(l.Rect.Dy())
@@ -122,4 +129,19 @@ func translucent(m *image.RGBA) float64 {
 		}
 	}
 	return float64(n) / float64(b.Dx()*b.Dy())
+}
+
+// blank is whether m has no pixel with alpha above 0.
+func blank(m *image.RGBA) bool {
+	b := m.Rect
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		o := m.PixOffset(b.Min.X, y)
+		row := m.Pix[o : o+4*b.Dx()]
+		for i := 3; i < len(row); i += 4 {
+			if row[i] != 0 {
+				return false
+			}
+		}
+	}
+	return true
 }
