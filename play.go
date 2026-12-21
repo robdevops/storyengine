@@ -47,6 +47,14 @@ type play struct {
 	PictureNotices  map[string]pictureNotice `json:"pictureNotices,omitempty"`
 	PictureSerial   int                      `json:"pictureSerial,omitempty"`
 
+	// A parser game's play: its autosave's folder, in STORY_STATE_DIR's
+	// ifSaves; the commands typed while its game was answering, or its
+	// answer was still being posted, sent in order; and its status
+	// window's text as last seen. IFCommands is the history of a play
+	// saved before autosaves, replayed once (ifTurn).
+	IFSave     string   `json:"ifSave,omitempty"`
+	IFQueue    []string `json:"ifQueue,omitempty"`
+	IFStatus   string   `json:"ifStatus,omitempty"`
 	IFCommands []string `json:"glulxCommands,omitempty"`
 
 	mapAt      *mapState     // the map state a playthrough starts with, from newPlayLocked: not kept
@@ -447,6 +455,8 @@ func errKind(err error) string {
 		return e.Kind
 	case errors.Is(err, errNoPassage):
 		return err.Error()
+	case errors.As(err, new(*ifError)):
+		return err.Error()
 	}
 	return "a mistake in the story"
 }
@@ -482,7 +492,7 @@ func (s *server) enterLocked(p *play, name string, m *mapState) error {
 	var r story.Result
 	var err error
 	if st.IFPath != "" {
-		r, err = ifTurn(st.IFPath, st.IFZCode, p.IFCommands)
+		r, err = s.ifStartLocked(st, p)
 	} else {
 		r, err = st.RenderInteractive(ps, p.Vars, p.Visits, prev)
 	}
@@ -614,6 +624,7 @@ func (s *server) installLocked(c *addon.Context, ch *chat, p *play) {
 	p.Run = ch.Run
 	ch.Play, ch.Back, ch.Reached, ch.EndPost, ch.EndText, ch.EndButtons = p, nil, nil, "", "", nil
 	ch.After = nil // playing again: no more posts after the last ending, as in the app
+	s.sweepIFLocked()
 }
 
 // storyCommand is /story: with no story on, the list; else it resumes
@@ -621,7 +632,8 @@ func (s *server) installLocked(c *addon.Context, ch *chat, p *play) {
 // /story restart starts it again, /story reset <name> erases progress,
 // /story rewind goes back to the last
 // checkpoint reached, and /story rewind <label> to the one so labelled;
-// /story map shows the map of the story on, if it has one (mapCommand). A
+// /story map shows the map of the story on, if it has one (mapCommand),
+// and /story status a parser game's status line (ifStatusText). A
 // story is named by its id or its title, a language code after the title
 // starting it in that language, and setting the chat's; /story start
 // <name> is /story <name>. In a group a story never plays: groupStory.
@@ -694,6 +706,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		s.dropRunLocked(c.Chat, p.Run)
 		ch.Play, ch.Back, ch.Reached = nil, nil, nil
 		s.stopLocked(c.Chat)
+		s.sweepIFLocked() // a parser game's autosave goes with it
 		s.markLocked(c.Chat, p, "■ Stopped")
 		s.unwatchLocked(c.Chat, p)
 		message := statusLine("The story is stopped. /story lists them.")
@@ -738,6 +751,10 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		return s.renew(watch, addon.Text(text)), nil
 	case arg == "map":
 		return s.mapCommand(c, ch), nil
+	case arg == ifStatusCommand && ch.Play != nil && s.stories[ch.Play.Story].IFPath != "": // a parser game's status line
+		text := ifStatusText(ch.Play)
+		s.mu.Unlock()
+		return addon.Text(text), nil
 	case arg != "":
 		id, code, why := s.resolveLocked(ch, name)
 		if id == "" && why == "" {
@@ -857,6 +874,7 @@ func (s *server) resetStoryLocked(c *addon.Context, ch *chat, name string) addon
 		s.dropRunLocked(c.Chat, p.Run)
 		s.unwatchLocked(c.Chat, p)
 		ch.Run++
+		s.sweepIFLocked()
 	}
 	lastEnded := ch.Back != nil && matches(ch.Back.Story)
 	if a := ch.After; a != nil && matches(a.Story) {
@@ -992,8 +1010,20 @@ func (s *server) startAliasLocked(ch *chat, arg string) string {
 	return strings.TrimSpace(rest)
 }
 
-// cantPlay is the answer when a story can't start.
-const cantPlay = "That story can't be played: its file has a mistake."
+// cantPlay is the answer when a story can't start, and cantInterpret
+// when a parser game's interpreter fails, its file perhaps sound.
+const (
+	cantPlay      = "That story can't be played: its file has a mistake."
+	cantInterpret = "That game can't be played now: its interpreter isn't working."
+)
+
+// cantPlayFor is the answer when a story can't start for err.
+func cantPlayFor(err error) string {
+	if errors.As(err, new(*ifError)) {
+		return cantInterpret
+	}
+	return cantPlay
+}
 
 // openLocked starts story id in c's chat, unless it is the one on there,
 // stopping any other once it has started. It is why it can't, or "". s.mu
@@ -1005,7 +1035,7 @@ func (s *server) openLocked(c *addon.Context, ch *chat, id string) string {
 	old := ch.Play
 	if err := s.startLocked(c, ch, id, nil, nil); err != nil {
 		s.log.Printf("story %s can't start: %s", id, errKind(err))
-		return cantPlay
+		return cantPlayFor(err)
 	}
 	if old != nil {
 		s.markLocked(c.Chat, old, "■ Stopped")
@@ -1142,7 +1172,7 @@ func (s *server) againLocked(c *addon.Context, ch *chat, where int) (text string
 	old := ch.Play
 	if err := s.startLocked(c, ch, id, at, before); err != nil {
 		s.log.Printf("story %s can't start: %s", id, errKind(err))
-		return "", false, "That story can't be played: its file has a mistake."
+		return "", false, cantPlayFor(err)
 	}
 	if old != nil {
 		label := "■ Restarted"
@@ -1579,6 +1609,9 @@ func (s *server) inputLocked(chat string, p *play) {
 	p.Due, p.Typing = time.Time{}, time.Time{}
 	p.AskedAt, p.Reminded = s.clock.Now(), 0 // its reminders count from now
 	p.Ask, p.AskPost, p.AskText = p.Input.Ask, "", ""
+	if s.ifNextLocked(chat, p); p.IFSave != "" && s.ifBusy[p.IFSave] { // a command typed meanwhile: sent now, unasked
+		return
+	}
 	text := typeHint
 	if a := strings.TrimSpace(p.Input.Ask); a != "" {
 		text = styled(a) + " …\n" + text
@@ -1615,30 +1648,6 @@ func answerText(text string) string {
 // answer with nothing left in it is pointed back to the question. s.mu
 // is held.
 func (s *server) answerLocked(c *addon.Context, p *play, text string) {
-	if st := s.stories[p.Story]; st.IFPath != "" {
-		command := strings.TrimSpace(text)
-		if command == "" {
-			s.hintLocked(c.Chat, p)
-			return
-		}
-		if len(command) > 1024 || len(p.IFCommands) >= 2000 {
-			s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: statusLine("Interactive fiction command or command history is too long.")})
-			return
-		}
-		p.IFCommands = append(p.IFCommands, command)
-		ch := s.chats[c.Chat]
-		if err := s.enterLocked(p, st.Start, ch.mapOfChat(p.Story)); err != nil {
-			p.IFCommands = p.IFCommands[:len(p.IFCommands)-1]
-			s.log.Printf("Interactive fiction turn failed: %s", errKind(err))
-			s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: statusLine("The interactive fiction interpreter could not complete that command.")})
-			return
-		}
-		now := s.clock.Now()
-		p.Active = now
-		s.dueFirst(p, s.fastLocked(c.Chat, p), now, "")
-		s.armLocked(c.Chat, p)
-		return
-	}
 	ans := answerText(text)
 	if ans == "" {
 		s.hintLocked(c.Chat, p)
@@ -2340,6 +2349,7 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 		text += "\n" + paceHint(ch.Fast)
 	}
 	ch.Play = nil // so the commands below are resolved with no play on
+	s.sweepIFLocked()
 	if !p.Buttons && !st.AuthoredNewGame {
 		for _, xid := range extras {
 			x := st.Extras[s.extraAt[xid]]
@@ -2531,6 +2541,8 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 		p.Paused = false
 		s.notBeforeLocked(p, now.Add(s.scale(firstLine)))
 		s.armLocked(c.Chat, p)
+	case s.stories[p.Story].IFPath != "": // a parser game's command: queued while its game answers
+		s.ifTypedLocked(c.Chat, p, text)
 	case !p.Open: // the other side is busy: it sits there unread
 	case p.Outgoing != "":
 		if slices.Equal(strings.Fields(text), strings.Fields(p.Outgoing)) {
