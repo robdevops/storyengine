@@ -885,9 +885,10 @@ func TestSlimSoundSplits(t *testing.T) {
 // withJunk adds.
 
 // inkSlimPart is an English story part: Alice shows the beach and the
-// sun with the moon, a composite, plays a clip and asks a choice.
-func inkSlimPart() string {
-	return inkPart([]any{
+// sun with the moon, a composite, plays a clip, says extra, and asks a
+// choice.
+func inkSlimPart(extra ...any) string {
+	return inkPart(append([]any{
 		"Alice = Morning Bob",
 		"CLOCK 7:05",
 		"Alice = SHOW beach",
@@ -895,12 +896,13 @@ func inkSlimPart() string {
 		"Alice = SHOW sun-moon",
 		"PAUSE 10m DOZING",
 		"Alice = PLAY hello_1",
+	}, append(extra,
 		"Alice = Coffee or tea?",
 		inkMenu{
 			{"Coffee", []any{"Bob = Coffee, please", inkGo("happy")}},
 			{"Tea", []any{"Bob = Tea, please", inkGo("sad")}},
 		},
-	}, map[string][]any{
+	)...), map[string][]any{
 		"happy":   {"Alice = See you", []any{"end"}},
 		"sad":     {"Alice = Bye then", []any{"end"}},
 		"lexicon": inkLexicon(),
@@ -1111,5 +1113,142 @@ func TestConfUsing(t *testing.T) {
 	}
 	if got := string(confUsing([]byte("not json"), nil)); got != "not json" {
 		t.Errorf("not JSON: %q", got)
+	}
+}
+
+// inkResolveFiles are inkSlimFiles with textures that decide how its
+// pictures' names resolve but that no story shows: another beach, in a
+// folder the story's pictures outvote, and two variants of a sky, which
+// Alice names alone, so it is dropped as ambiguous, and as one of them.
+func inkResolveFiles(t *testing.T) map[string]string {
+	files := inkSlimFiles(t)
+	files["assets/x/thumbs/beach.xnb"] = files["assets/x/pics/unused.xnb"]
+	files["assets/x/pics/sky_a.xnb"] = files["assets/x/pics/beach.xnb"]
+	files["assets/x/pics/sky_b.xnb"] = files["assets/x/pics/sun.xnb"]
+	files["assets/x/ink/talk-en.json"] = inkSlimPart("Alice = SHOW sky", "Alice = SHOW sky_a")
+	return files
+}
+
+// TestSlimInkResolvesTheSame: slim keeps the textures a compiled-ink
+// story's picture names are resolved among, though it shows none of
+// them, as a copy without them would resolve the names otherwise (the
+// sky as its one variant left) or learn other folder scores; a copy
+// that lacks one is not written.
+func TestSlimInkResolvesTheSame(t *testing.T) {
+	setAPKDir(t.TempDir())
+	defer setAPKDir("")
+	dir := filepath.Join(t.TempDir(), "garden")
+	writeFiles(t, dir, map[string]string{"garden.apks": splitPackage(t, inkResolveFiles(t), false)})
+	pkg := filepath.Join(dir, "garden.apks")
+
+	st, _ := readInkVariant(t, dir, "garden_en")
+	looked := st.Engine.(interface{ Consulted() []string }).Consulted()
+	want := []string{"assets/x/faces/moon.xnb", "assets/x/pics/beach.xnb", "assets/x/pics/sky_a.xnb", "assets/x/pics/sky_b.xnb",
+		"assets/x/pics/sun.xnb", "assets/x/thumbs/beach.xnb"}
+	if !slices.Equal(looked, want) {
+		t.Errorf("consulted %q, want %q", looked, want)
+	}
+	if pics, _ := st.Engine.Assets(); slices.Contains(pics, "assets/x/pics/sky_b.xnb") || slices.Contains(pics, "assets/x/thumbs/beach.xnb") {
+		t.Errorf("assets %q", pics)
+	}
+
+	o := t.TempDir()
+	out, code := slimOut(pkg, "-o", o, "-v")
+	if code != 0 || !strings.Contains(out, "plays the same: 2 stories, 0 passages, 4 pictures, 0 maps") {
+		t.Fatalf("slim: %d\n%s", code, out)
+	}
+	b, err := os.ReadFile(filepath.Join(o, "garden.slim.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner := zipFiles(t, zipFiles(t, b)["base.apk"])
+	for _, f := range want {
+		if _, ok := inner[f]; !ok {
+			t.Errorf("%s left out", f)
+		}
+	}
+	if _, ok := inner["assets/x/pics/unused.xnb"]; ok {
+		t.Error("the unused picture kept")
+	}
+
+	for _, gone := range []string{"assets/x/thumbs/beach.xnb", "assets/x/pics/sky_b.xnb"} {
+		slimWritten = func(path string) {
+			b, _ := os.ReadFile(path)
+			apk := map[string]string{}
+			for n, d := range zipFiles(t, zipFiles(t, b)["base.apk"]) {
+				apk[n] = string(d)
+			}
+			delete(apk, gone)
+			os.WriteFile(path, []byte(zipOf(t, map[string]string{"base.apk": zipOf(t, apk)})), 0o600)
+		}
+		o := t.TempDir()
+		out, code := slimOut(pkg, "-o", o)
+		if code != 1 || !strings.Contains(out, "would not play the same: the story garden_en") {
+			t.Errorf("without %s: %d\n%s", gone, code, out)
+		}
+	}
+	slimWritten = nil
+}
+
+// TestSlimInkMapPrint: slim's play print of a compiled-ink package with
+// a journey map has the map's check, counts the map and takes the map's
+// files as its own; the slim copy keeps them, prints the same and draws
+// the map the same.
+func TestSlimInkMapPrint(t *testing.T) {
+	setAPKDir(t.TempDir())
+	defer setAPKDir("")
+	dir, pkg := inkMapGame(t, t.TempDir())
+	vs, notes := slimVariants(pkg, pkg, "garden")
+	want, uses := playPrint(vs, notes, pkg)
+	if !slices.ContainsFunc(want, func(c slimCheck) bool { return c.label == "the map of the story garden_en" }) {
+		t.Errorf("no map check: %v", want)
+	}
+	if slices.ContainsFunc(want, func(c slimCheck) bool { return c.label == "the map of the story garden_fr" }) {
+		t.Error("a map check for the French story, which has no map")
+	}
+	if uses.maps != 1 {
+		t.Errorf("%d maps", uses.maps)
+	}
+	if got := slices.Sorted(maps.Keys(uses.mapFiles)); !slices.Equal(got, inkMapFiles()) {
+		t.Errorf("map files %q, want %q", got, inkMapFiles())
+	}
+
+	o := t.TempDir()
+	out, code := slimOut(dir, "-o", o, "-v")
+	if code != 0 || !strings.Contains(out, "plays the same: 2 stories, 0 passages, ") || !strings.Contains(out, " 1 maps") {
+		t.Fatalf("slim: %d\n%s", code, out)
+	}
+	slim := filepath.Join(o, "garden.slim.zip")
+	b, err := os.ReadFile(slim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner := zipFiles(t, zipFiles(t, b)["base.apk"])
+	for _, f := range inkMapFiles() {
+		if _, ok := inner[f]; !ok {
+			t.Errorf("%s left out", f)
+		}
+	}
+	svs, snotes := slimVariants(slim, pkg, "garden")
+	got, _ := playPrint(svs, snotes, slim, pkg)
+	if diff := printDiff(want, got); diff != "" {
+		t.Errorf("prints differ: %s", diff)
+	}
+	i := slices.IndexFunc(svs, func(v variant) bool { return v.id == "garden_en" })
+	if i < 0 {
+		t.Fatal("no garden_en in the copy")
+	}
+	st, err := readVariant(svs[i])
+	if err != nil {
+		t.Fatal(err)
+	}
+	full, _ := readInkVariant(t, dir, "garden_en")
+	fm, sm := full.Map.(*inkMap), st.Map.(*inkMap)
+	for _, vars := range inkMapJourneys(fm) {
+		a, _, err := fm.render(vars)
+		c, _, err2 := sm.render(vars)
+		if err != nil || err2 != nil || !bytes.Equal(a, c) {
+			t.Errorf("%q drawn differently: %v %v", fm.key(vars), err, err2)
+		}
 	}
 }

@@ -531,10 +531,12 @@ type slimCheck struct {
 // files and code: the pictures they show, the files their maps may draw
 // with, how many maps they have, their sound clips, and the story files
 // of their packages' main APKs that compiled-ink stories read, by their
-// names in the APK.
+// names in the APK, and the other textures their pictures' names are
+// resolved among (looked).
 type slimUses struct {
 	story              map[string]bool
 	pics               map[string]bool
+	looked             map[string]bool // textures, beside pics, whose presence decides how an engine story's picture names resolve
 	sounds             map[string]bool
 	mapFiles           map[string]bool
 	maps               int
@@ -569,7 +571,7 @@ func playPrintAs(alias []string, vs []variant, notes []string, paths ...string) 
 		inPaths, first := norm, strings.NewReplacer(alias...).Replace
 		norm = func(s string) string { return inPaths(first(s)) }
 	}
-	uses := slimUses{story: map[string]bool{}, pics: map[string]bool{}, sounds: map[string]bool{}, mapFiles: map[string]bool{}}
+	uses := slimUses{story: map[string]bool{}, pics: map[string]bool{}, looked: map[string]bool{}, sounds: map[string]bool{}, mapFiles: map[string]bool{}}
 	var out []slimCheck
 	var b bytes.Buffer
 	for _, n := range notes {
@@ -604,6 +606,15 @@ func playPrintAs(alias []string, vs []variant, notes []string, paths ...string) 
 				x.Engine = nil
 				pics, sounds := e.Assets()
 				fmt.Fprintf(&b, "%T %q %q %q %q\n", e, e.Endings(), e.Sites(), pics, sounds)
+				if c, ok := e.(interface{ Consulted() []string }); ok {
+					// the textures its pictures' names resolve among,
+					// each kept, so that they resolve the same
+					looked := c.Consulted()
+					fmt.Fprintf(&b, "%q\n", looked)
+					for _, f := range looked {
+						uses.looked[f] = true
+					}
+				}
 				x.EngineConf = confUsing(x.EngineConf, append(layers(pics), sounds...))
 			}
 			dumpValue(&b, reflect.ValueOf(x), 0, map[uintptr]bool{})
@@ -1283,8 +1294,9 @@ func slimSplits(z *zip.Reader, zw *zip.Writer, uses slimUses) (slimKept, error) 
 // uses, in its order: if it is the main APK, its manifest, resource
 // table, story files (and every compiled-ink part, and the JSON files
 // read with them, of a package with a compiled-ink story), code and
-// layouts if its story's code is read, pictures, and sound clips; and
-// of any APK, the files of a map.
+// layouts if its story's code is read, pictures (and the textures a
+// compiled-ink story's picture names resolve among), and sound clips;
+// and of any APK, the files of a map.
 func slimAPK(z *zip.Reader, zw *zip.Writer, uses slimUses, main bool) (slimKept, error) {
 	var names []string
 	for _, f := range z.File {
@@ -1307,7 +1319,7 @@ func slimAPK(z *zip.Reader, zw *zip.Writer, uses slimUses, main bool) (slimKept,
 			kept.story++
 		case code && (isDex(f.Name) || strings.HasPrefix(f.Name, layoutPrefix)):
 			kept.code++
-		case main && uses.pics[f.Name]:
+		case main && (uses.pics[f.Name] || uses.looked[f.Name]):
 			kept.pictures++
 		case main && uses.sounds[f.Name]:
 			kept.sounds++

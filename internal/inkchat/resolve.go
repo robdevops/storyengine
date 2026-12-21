@@ -159,6 +159,32 @@ func (h *Host) resolvePicture(arg string) picRes {
 	return h.single(name)
 }
 
+// consulted adds to out the path of each texture entry resolvePicture
+// looks at for a picture argument: those of its name, of each name a
+// composite split of it gives, and of each "_X" variant of any of those.
+// Which of them are in the package decides how the argument resolves,
+// and the folder scores, so an index of the package's textures that
+// holds them all resolves it the same.
+func (h *Host) consulted(arg string, out map[string]bool) {
+	name := pictureKey(arg)
+	if name == "" {
+		return
+	}
+	keys := []string{name}
+	for i := 1; i < len(name)-1; i++ {
+		if name[i] == '-' {
+			keys = append(keys, name[:i], name[i+1:])
+		}
+	}
+	for _, k := range keys {
+		for _, vk := range append([]string{k}, h.variants[k]...) {
+			for _, e := range h.d.Pictures[vk] {
+				out[e.Path] = true
+			}
+		}
+	}
+}
+
 // resolveVoice finds a clip: "<id>.mp3" in the folder named after the
 // variant's language, else in "en", else the one entry of that name.
 // other is set when the clip comes from another language's folder.
