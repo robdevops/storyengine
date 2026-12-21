@@ -41,13 +41,17 @@ const inkDiffSteps = 100000
 //   - Lines: every posted line, "P|" for the player's or "-|" else,
 //     then "M:" and a message's text, "I:" and a picture's names, or
 //     "A:" and a clip's name (base names, lower case, no extension; a
-//     composite's joined by "+"); and "R:" and a choice's Reply, where
-//     the chat posts it, right after the choice. The engine's own busy
-//     line is left out.
+//     composite's joined by "+"); and "R:" and a choice's Reply, right
+//     after the choice: every non-empty Reply, also one the chat leaves
+//     unposted because it is the button's text. The engine's own busy
+//     line is left out: a status wait's last line that is one of the
+//     story's busy texts in brackets, as the engine adds it.
 //   - Menus: each choice list, the buttons' texts joined by "\x1f".
 //   - Days: each day break, "N@i", day N starting at line i.
 //   - DayVar: the day counter's value at each menu and at the end ("-"
-//     when the story has none).
+//     when the story has none). This stands in for its value at each
+//     read, which neither side observes; a run whose days differ
+//     differs here too, so only a run with equal days tells.
 //   - Journey: the journey's destinations at the end.
 //   - End: "end", "ranout", "error", "stuck", "stop" (the indices ran out
 //     at a menu) or "badindex" (an index the menu doesn't have).
@@ -111,13 +115,14 @@ func inkDiffName(asset string) string {
 	return strings.Join(out, "+")
 }
 
-// inkDiffLines are a Turn's lines as items, its busy line left out.
-func inkDiffLines(t story.Turn) []string {
+// inkDiffLines are a Turn's lines as items, its busy line left out:
+// busy holds the story's busy lines, each text in brackets.
+func inkDiffLines(t story.Turn, busy map[string]bool) []string {
 	var out []string
 	for i, l := range t.Lines {
 		_, pic := t.Pictures[i]
 		_, clip := t.Audio[i]
-		if i == len(t.Lines)-1 && t.OwnBusy && !pic && !clip && strings.HasPrefix(l, "[") && strings.HasSuffix(l, "]") {
+		if i == len(t.Lines)-1 && t.OwnBusy && !pic && !clip && busy[l] {
 			continue
 		}
 		who := "-|"
@@ -150,9 +155,17 @@ func inkDiffValue(vars story.Vars, name string) string {
 	return "-"
 }
 
-// inkDiffPlay replays choices through e.Step from a new play. dayVar is
-// the day counter's name, kept by e ("" for none).
-func inkDiffPlay(e story.Engine, choices []int, dayVar string) inkDiffRun {
+// inkDiffWords are what the harness reads from an engine's reading of
+// its story: the day counter's name, kept by the engine ("" for none),
+// and the busy lines, each busy text in brackets.
+type inkDiffWords struct {
+	dayVar string
+	busy   map[string]bool
+}
+
+// inkDiffPlay replays choices through e.Step from a new play.
+func inkDiffPlay(e story.Engine, choices []int, w inkDiffWords) inkDiffRun {
+	dayVar := w.dayVar
 	var r inkDiffRun
 	var state []byte
 	target, vars := story.EngineStart, story.Vars{}
@@ -177,7 +190,7 @@ func inkDiffPlay(e story.Engine, choices []int, dayVar string) inkDiffRun {
 			r.Lines = append(r.Lines, "R:"+reply)
 			reply = ""
 		}
-		r.Lines = append(r.Lines, inkDiffLines(t)...)
+		r.Lines = append(r.Lines, inkDiffLines(t, w.busy)...)
 		switch {
 		case t.End:
 			r.DayVar = append(r.DayVar, inkDiffValue(t.Vars, dayVar))
@@ -217,45 +230,54 @@ func inkDiffPlay(e story.Engine, choices []int, dayVar string) inkDiffRun {
 // inkDiffEngine is the engine of v, a compiled-ink variant, as main
 // builds it, rebuilt from its configuration to keep the day counter (so
 // each Turn's Vars hold it) and to follow track, the place global, when
-// given. It is the day counter's name, too, read from the engine's
-// words: it is not written anywhere.
-func inkDiffEngine(v variant, track string) (*inkchat.Engine, string, error) {
+// given. Its words are read from the engine's and the host's reading of
+// the story: they are not written anywhere.
+func inkDiffEngine(v variant, track string) (*inkchat.Engine, inkDiffWords, error) {
+	var words inkDiffWords
 	b, err := buildInk(v, nil)
 	if err != nil {
-		return nil, "", err
+		return nil, words, err
 	}
-	dayVar := ""
+	if b.host == nil {
+		return nil, words, errors.New("the story was not learned")
+	}
 	for _, w := range b.e.Words() {
 		if name, ok := strings.CutPrefix(w, "day counter: "); ok {
-			dayVar = name
+			words.dayVar = name
+		}
+	}
+	words.busy = map[string]bool{}
+	for st := 1; st <= b.host.StatusWords(); st++ {
+		if text, ok := b.host.Busy(st); ok {
+			words.busy["["+text+"]"] = true
 		}
 	}
 	files, err := sharedFiles(v.archive)
 	if err != nil {
-		return nil, "", err
+		return nil, words, err
 	}
 	defer files.release()
 	var progs []*ink.Program
 	for _, file := range v.ink {
 		data, err := files.read(inkEntry(v, file), maxEntry)
 		if err != nil {
-			return nil, "", err
+			return nil, words, err
 		}
 		p, err := ink.Load(data)
 		if err != nil {
-			return nil, "", err
+			return nil, words, err
 		}
 		progs = append(progs, p)
 	}
 	opt := inkchat.Options{Conf: b.e.Conf(), Track: track}
-	if dayVar != "" {
-		opt.Kept = []string{dayVar}
+	if words.dayVar != "" {
+		opt.Kept = []string{words.dayVar}
 	}
 	e, err := inkchat.New(playOrder(progs), b.host, opt)
 	if err != nil {
-		return nil, "", err
+		return nil, words, err
 	}
-	return e, dayVar, nil
+	return e, words, nil
 }
 
 // inkDiffChoices reads a choices file: per language, per seed (a decimal
@@ -273,13 +295,15 @@ func inkDiffChoices(file string) (map[string]map[string][]int, error) {
 }
 
 // inkDiffVariants are the compiled-ink variants of the package at pkg, by
-// language.
+// language. Two in one language are an error, and so is none, with what
+// the scan reported.
 func inkDiffVariants(pkg string) (map[string]variant, error) {
 	abs, err := filepath.Abs(pkg)
 	if err != nil {
 		return nil, err
 	}
-	vs, _ := scanPackage(abs, filepath.Base(filepath.Dir(abs)))
+	var errs []error
+	vs, _ := scanPackage(abs, filepath.Base(filepath.Dir(abs)), func(err error) { errs = append(errs, err) })
 	out := map[string]variant{}
 	for _, v := range vs {
 		if v.readerEngine() != inkEngine {
@@ -289,10 +313,13 @@ func inkDiffVariants(pkg string) (map[string]variant, error) {
 		if !ok {
 			continue
 		}
+		if _, dup := out[lang]; dup {
+			return nil, fmt.Errorf("the package has two compiled-ink variants in language %s", lang)
+		}
 		out[lang] = v
 	}
 	if len(out) == 0 {
-		return nil, errors.New("no compiled-ink variant in the package")
+		return nil, errors.Join(append([]error{errors.New("no compiled-ink variant in the package")}, errs...)...)
 	}
 	return out, nil
 }
@@ -322,22 +349,24 @@ func inkDiffPackage(pkg, choicesFile, out, track string, items bool) (map[string
 		if !ok {
 			return nil, fmt.Errorf("the package has no compiled-ink variant in language %s", lang)
 		}
-		e, dayVar, err := inkDiffEngine(v, track)
+		e, words, err := inkDiffEngine(v, track)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %v", lang, err)
 		}
+		// A seed is a decimal number written as strconv.Itoa writes it, so
+		// no two keys are the same seed.
 		var seeds []int
 		for s := range choices[lang] {
 			n, err := strconv.Atoi(s)
-			if err != nil {
-				return nil, fmt.Errorf("%s: seed %q is not a number", lang, s)
+			if err != nil || strconv.Itoa(n) != s {
+				return nil, fmt.Errorf("%s: seed %q is not a number as written plainly", lang, s)
 			}
 			seeds = append(seeds, n)
 		}
 		slices.Sort(seeds)
 		runs[lang] = map[int]inkDiffRun{}
 		for _, seed := range seeds {
-			r := inkDiffPlay(e, choices[lang][strconv.Itoa(seed)], dayVar)
+			r := inkDiffPlay(e, choices[lang][strconv.Itoa(seed)], words)
 			runs[lang][seed] = r
 			b, err := json.Marshal(r.record(lang, seed, items))
 			if err != nil {
@@ -353,9 +382,10 @@ func inkDiffPackage(pkg, choicesFile, out, track string, items bool) (map[string
 }
 
 // inkDiffOutside is out as an absolute path, or an error if it lies in
-// repo: the harness writes nothing into the repo.
+// repo: the harness writes nothing into the repo. Both are compared with
+// their symbolic links resolved, out's as far as it exists.
 func inkDiffOutside(repo, out string) (string, error) {
-	r, err := filepath.Abs(repo)
+	r, err := inkDiffResolve(repo)
 	if err != nil {
 		return "", err
 	}
@@ -363,15 +393,64 @@ func inkDiffOutside(repo, out string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if rel, err := filepath.Rel(r, abs); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	real, err := inkDiffResolve(abs)
+	if err != nil {
+		return "", err
+	}
+	if rel, err := filepath.Rel(r, real); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("%s is inside the repo", out)
 	}
 	return abs, nil
 }
 
-// TestInkDiffOutside: the output must lie outside the repo.
+// inkDiffResolve is p, absolute, with the symbolic links of its longest
+// existing ancestor (or itself) resolved and the rest kept as it is.
+func inkDiffResolve(p string) (string, error) {
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		return "", err
+	}
+	rest := ""
+	for dir := abs; ; dir = filepath.Dir(dir) {
+		if real, err := filepath.EvalSymlinks(dir); err == nil {
+			return filepath.Join(real, rest), nil
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+		if filepath.Dir(dir) == dir {
+			return abs, nil
+		}
+		rest = filepath.Join(filepath.Base(dir), rest)
+	}
+}
+
+// TestInkDiffOutside: the output must lie outside the repo, also when a
+// symbolic link leads into it.
 func TestInkDiffOutside(t *testing.T) {
 	repo := t.TempDir()
+	links := t.TempDir()
+	if err := os.Symlink(repo, filepath.Join(links, "dir")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "f"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(repo, "f"), filepath.Join(links, "file")); err != nil {
+		t.Fatal(err)
+	}
+	for _, out := range []string{
+		filepath.Join(links, "dir", "out.jsonl"), filepath.Join(links, "dir", "a", "b"), filepath.Join(links, "file"),
+	} {
+		if _, err := inkDiffOutside(repo, out); err == nil {
+			t.Errorf("%s: no error", out)
+		}
+	}
+	if abs, err := inkDiffOutside(filepath.Join(links, "dir"), filepath.Join(repo, "x")); err == nil {
+		t.Errorf("repo through a link: %s", abs)
+	}
+	if _, err := inkDiffOutside(repo, filepath.Join(links, "out.jsonl")); err != nil {
+		t.Error(err)
+	}
 	for out, ok := range map[string]bool{
 		filepath.Join(repo, "out.jsonl"): false, repo: false, filepath.Join(repo, "a", "b"): false,
 		filepath.Join(filepath.Dir(repo), "out.jsonl"): true, repo + "x": true,
@@ -475,17 +554,21 @@ func TestInkDiffFormat(t *testing.T) {
 	}
 
 	// A language the package lacks, and a seed that is no number, fail.
-	writeFiles(t, dir, map[string]string{"de.json": `{"ja": {"0": []}}`, "seed.json": `{"en": {"x": []}}`})
-	for _, f := range []string{"de.json", "seed.json", "missing.json"} {
+	writeFiles(t, dir, map[string]string{
+		"de.json": `{"ja": {"0": []}}`, "seed.json": `{"en": {"x": []}}`, "zero.json": `{"en": {"1": [0], "01": [1]}}`,
+	})
+	for _, f := range []string{"de.json", "seed.json", "zero.json", "missing.json"} {
 		if _, err := inkDiffPackage(pkg, filepath.Join(dir, f), filepath.Join(dir, "x.jsonl"), "", false); err == nil {
 			t.Errorf("%s: no error", f)
 		}
 	}
 }
 
-// TestInkDiffLines: the busy line is left out only as a delay's own last
-// line; pictures, clips and the player's lines are marked.
+// TestInkDiffLines: the busy line is left out only as a status wait's own
+// last line, and only as a busy text; pictures, clips and the player's
+// lines are marked.
 func TestInkDiffLines(t *testing.T) {
+	busy := map[string]bool{"[away]": true}
 	tr := story.Turn{Result: story.Result{
 		Lines:    []string{"hi", "", "", "[away]", "[away]"},
 		Pictures: map[int]string{1: "a/x/Beach.xnb + b/y/sun.xnb"},
@@ -494,12 +577,18 @@ func TestInkDiffLines(t *testing.T) {
 		OwnBusy:  true,
 	}}
 	want := []string{"-|M:hi", "P|I:beach+sun", "-|A:hello_1", "-|M:[away]"}
-	if got := inkDiffLines(tr); !slices.Equal(got, want) {
+	if got := inkDiffLines(tr, busy); !slices.Equal(got, want) {
 		t.Errorf("lines %q, want %q", got, want)
 	}
 	tr.OwnBusy = false
-	if got := inkDiffLines(tr); len(got) != 5 {
+	if got := inkDiffLines(tr, busy); len(got) != 5 {
 		t.Errorf("without OwnBusy: %q", got)
+	}
+	// A status wait with no busy line ends on an authored bracketed
+	// message, which is kept.
+	tr = story.Turn{Result: story.Result{Lines: []string{"hi", "[Alice laughs]"}, OwnBusy: true}}
+	if got := inkDiffLines(tr, busy); !slices.Equal(got, []string{"-|M:hi", "-|M:[Alice laughs]"}) {
+		t.Errorf("authored last line: %q", got)
 	}
 	if v := inkDiffValue(story.Vars{"d": float64(3)}, "d"); v != "3" {
 		t.Errorf("value %q", v)
