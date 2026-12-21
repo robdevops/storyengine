@@ -248,9 +248,10 @@ func (u *unityZipFS) read(f *zip.File) ([]byte, error) {
 	return readEntry(f, maxEntry)
 }
 
-// unityTrace is, for each zipped build being traced, by the zip's path
-// as it is opened, each file of it storyengine opens, by its name in the
-// zip: what slim keeps of it (slim.go).
+// unityTrace is, for each build being traced, by the zip's path as it
+// is opened, or the data folder's of one in a folder, each file of it
+// storyengine opens, by its name in the zip, or its path, with /, from
+// the data folder: what slim keeps of it (slim.go).
 var unityTrace = struct {
 	sync.Mutex
 	zips map[string]map[string]bool
@@ -266,7 +267,30 @@ func traceUnity(path, name string) {
 	}
 }
 
-// traceUnityStart starts tracing the zip at path; the stop it returns
+// traceUnityFile notes that file, of the build in a folder whose data
+// folder is data, is opened, if that build is traced.
+func traceUnityFile(data, file string) {
+	if rel, err := filepath.Rel(data, file); err == nil {
+		traceUnity(data, filepath.ToSlash(rel))
+	}
+}
+
+// tracedDirFS is the data folder data of a build in a folder, as fs
+// reads it, each file opened noted as traceUnityFile does.
+type tracedDirFS struct {
+	data string
+	fs   unity.FS
+}
+
+func (t tracedDirFS) Open(name string) (io.ReaderAt, int64, error) {
+	r, n, err := t.fs.Open(name)
+	if f, ok := r.(*os.File); ok && err == nil {
+		traceUnityFile(t.data, f.Name())
+	}
+	return r, n, err
+}
+
+// traceUnityStart starts tracing the zip, or the data folder, at path; the stop it returns
 // stops it, and is the files of it opened since.
 func traceUnityStart(path string) (stop func() map[string]bool) {
 	unityTrace.Lock()
@@ -329,7 +353,7 @@ func openUnity(data string, code bool) (*unityBuild, error) {
 		}
 		return b, nil
 	}
-	b := &unityBuild{fs: unity.DirFS(data)}
+	b := &unityBuild{fs: tracedDirFS{data, unity.DirFS(data)}}
 	entries, _ := os.ReadDir(data)
 	for _, e := range entries {
 		if !code || !e.IsDir() || !strings.EqualFold(e.Name(), unityCode) {
@@ -349,7 +373,9 @@ func openUnity(data string, code bool) (*unityBuild, error) {
 			if !keep[i] {
 				continue
 			}
-			if dll, err := os.ReadFile(filepath.Join(code, st.Name())); err == nil {
+			file := filepath.Join(code, st.Name())
+			traceUnityFile(data, file)
+			if dll, err := os.ReadFile(file); err == nil {
 				b.dlls = append(b.dlls, dll)
 			}
 		}

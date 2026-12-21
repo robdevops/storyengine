@@ -99,18 +99,17 @@ func unityStampOf(data string) unityStamp {
 	return stamp
 }
 
-// unityTraced reports whether the zip of the data folder data is being
-// traced (slim.go): then a picture is read from the build as it is
-// (unity.Build.Lazy), so that the files it needs are opened, and no
-// others, and no index kept from before is used.
+// unityTraced reports whether the build of the data folder data, its
+// zip or the folder, is being traced (slim.go): then a picture is read
+// from the build as it is (unity.Build.Lazy), so that the files it needs
+// are opened, and no others, and no index kept from before is used.
 func unityTraced(data string) bool {
-	zipPath, _, ok := strings.Cut(data, "!")
-	if !ok {
-		return false
+	if zipPath, _, ok := strings.Cut(data, "!"); ok {
+		data = zipPath
 	}
 	unityTrace.Lock()
 	defer unityTrace.Unlock()
-	return unityTrace.zips[zipPath] != nil
+	return unityTrace.zips[data] != nil
 }
 
 // unityIndexOf is the index of the build whose data folder is data: the
@@ -324,7 +323,7 @@ func unitySprite(data string, x *unity.Index, file string, ref unity.PPtr) (imag
 func openUnityFile(data, name string) (io.ReaderAt, int64, io.Closer, error) {
 	zipPath, dir, ok := strings.Cut(data, "!")
 	if !ok {
-		r, n, err := unity.DirFS(data).Open(name)
+		r, n, err := tracedDirFS{data, unity.DirFS(data)}.Open(name)
 		if err != nil {
 			return nil, 0, nil, err
 		}
