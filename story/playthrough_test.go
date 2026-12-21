@@ -116,3 +116,23 @@ Done.
 		}
 	}
 }
+
+// TestSiteFallbackKeys: a passage whose pieces can't be traced counts
+// its sites by its own pieces, and those never share a key with the
+// same numbers counted where a passage is written.
+func TestSiteFallbackKeys(t *testing.T) {
+	s := &Story{}
+	host := &Passage{Name: "Alice"}
+	origins := siteOrigins{
+		"Alice": nil,
+		"Bob":   {{passage: "Alice", piece: 0}},
+	}
+	fallback := origins.site(s, host, 0, 0)
+	traced := origins.site(s, &Passage{Name: "Bob"}, 0, 0)
+	if fallback.passage != traced.passage || fallback.piece != traced.piece || fallback.link != traced.link {
+		t.Fatalf("expected the same numbers, got %+v and %+v", fallback, traced)
+	}
+	if fallback == traced {
+		t.Fatal("a fallback site shares a key with a traced one")
+	}
+}

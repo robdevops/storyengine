@@ -21,9 +21,13 @@ type Counts struct {
 // one others show with <<display>>, and its place among that passage's
 // own links and macros. Two buttons can lead to the same place, or one
 // can have random targets. A passage shown from many is counted once.
+// A passage whose pieces can't be traced to where they are written
+// counts them by its own pieces, as played: such sites are marked
+// played, so they never share a key with ones counted where written.
 type choiceSite struct {
 	passage     string
 	piece, link int
+	played      bool
 }
 type simulation struct {
 	rng     *rand.Rand
@@ -71,9 +75,9 @@ func (o siteOrigins) site(s *Story, p *Passage, i, j int) choiceSite {
 		}
 	}
 	if i < len(at) && at[i].passage != "" {
-		return choiceSite{at[i].passage, at[i].piece, j}
+		return choiceSite{passage: at[i].passage, piece: at[i].piece, link: j}
 	}
-	return choiceSite{p.Name, i, j}
+	return choiceSite{passage: p.Name, piece: i, link: j, played: true}
 }
 
 // originsOf is, for each piece of p as played, the passage it is
