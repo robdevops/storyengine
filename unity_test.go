@@ -689,3 +689,40 @@ func TestUnityCompositeReplacesAdjacentBackdrop(t *testing.T) {
 		t.Fatal("a different scene's picture was removed")
 	}
 }
+
+// TestUnityCodeCap: with more assemblies than a domain holds, the
+// game's own are read first, then Unity's core, then its other modules,
+// then .NET's, in a folder or a zip, each kept in its order.
+func TestUnityCodeCap(t *testing.T) {
+	files := map[string][]byte{gardenData + "/" + unityManager: []byte("gm")}
+	add := func(name string) { files[gardenData+"/Managed/"+name+".dll"] = []byte(name) }
+	for i := range clr.MaxAssemblies {
+		add(fmt.Sprintf("System.Part%02d", i))
+		add(fmt.Sprintf("UnityEngine.Part%02dModule", i))
+	}
+	add("UnityEngine.CoreModule")
+	add("Zed")
+	add("Assembly-CSharp")
+	root := t.TempDir()
+	writeTree(t, filepath.Join(root, "garden"), files)
+	writeTree(t, root, map[string][]byte{"game.zip": zipTree(t, "Garden", files, false)})
+	for _, data := range []string{filepath.Join(root, "garden", gardenData), filepath.Join(root, "game.zip") + "!Garden/" + gardenData} {
+		ub, err := openUnity(data, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, b := range ub.dlls {
+			names = append(names, string(b))
+		}
+		ub.Close()
+		want := []string{"Assembly-CSharp", "UnityEngine.CoreModule"}
+		for i := range clr.MaxAssemblies - 3 {
+			want = append(want, fmt.Sprintf("UnityEngine.Part%02dModule", i))
+		}
+		want = append(want, "Zed")
+		if !slices.Equal(names, want) {
+			t.Errorf("%s: read %q", data, names)
+		}
+	}
+}

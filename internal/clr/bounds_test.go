@@ -117,3 +117,17 @@ func TestLongNames(t *testing.T) {
 	}
 	quick(t, "long names", start)
 }
+
+// TestExtraDataPastEnd: a tables stream that ends where its extra data
+// should be is a damaged file, not a crash.
+func TestExtraDataPastEnd(t *testing.T) {
+	h := make([]byte, 24)
+	h[6] = heapExtraData
+	var ts tables
+	if err := ts.read(h); !errors.Is(err, ErrFormat) {
+		t.Errorf("extra data past the end: %v", err)
+	}
+	if err := ts.read(append(h, make([]byte, extraDataSize)...)); err != nil {
+		t.Errorf("extra data at the end: %v", err)
+	}
+}

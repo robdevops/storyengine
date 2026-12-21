@@ -171,6 +171,13 @@ type table struct {
 
 type tables [nTables]table
 
+// A tables stream whose heap flags have heapExtraData has extraDataSize
+// bytes more after its row counts.
+const (
+	heapExtraData = 0x40
+	extraDataSize = 4
+)
+
 // read reads the tables stream's header and finds each table's rows.
 func (ts *tables) read(s []byte) error {
 	if len(s) < 24 {
@@ -191,8 +198,11 @@ func (ts *tables) read(s []byte) error {
 			p += 4
 		}
 	}
-	if heaps&0x40 != 0 {
-		p += 4 // extra data
+	if heaps&heapExtraData != 0 {
+		p += extraDataSize
+	}
+	if p > uint64(len(s)) {
+		return ErrFormat
 	}
 	codedWide := func(c int) bool {
 		var most uint32

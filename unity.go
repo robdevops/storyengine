@@ -303,13 +303,16 @@ func openUnity(data string, code bool) (*unityBuild, error) {
 		u := &unityZipFS{path: zipPath, f: f, size: st.Size(), z: z, dir: dir}
 		b := &unityBuild{fs: u, closer: f}
 		prefix := strings.ToLower(dir + "/" + unityCode + "/")
+		var files []*zip.File
 		for _, e := range z.File {
-			if !code {
-				break
+			rest, ok := strings.CutPrefix(strings.ToLower(e.Name), prefix)
+			if code && ok && !strings.Contains(rest, "/") && strings.HasSuffix(rest, unityCodeExt) {
+				files = append(files, e)
 			}
-			lower := strings.ToLower(e.Name)
-			rest, ok := strings.CutPrefix(lower, prefix)
-			if !ok || strings.Contains(rest, "/") || !strings.HasSuffix(rest, ".dll") || len(b.dlls) >= clr.MaxAssemblies {
+		}
+		keep := unityCodeKept(len(files), func(i int) (string, uint64) { return path.Base(files[i].Name), 0 })
+		for i, e := range files {
+			if !keep[i] {
 				continue
 			}
 			traceUnity(zipPath, e.Name)
@@ -327,21 +330,89 @@ func openUnity(data string, code bool) (*unityBuild, error) {
 		}
 		code := filepath.Join(data, e.Name())
 		dlls, _ := os.ReadDir(code)
-		var total uint64
+		var files []os.FileInfo
 		for _, d := range dlls {
 			st, err := d.Info()
-			if err != nil || !st.Mode().IsRegular() || !strings.EqualFold(filepath.Ext(d.Name()), ".dll") || uint64(st.Size()) > maxEntry {
+			if err == nil && st.Mode().IsRegular() && strings.EqualFold(filepath.Ext(d.Name()), unityCodeExt) && uint64(st.Size()) <= maxEntry {
+				files = append(files, st)
+			}
+		}
+		keep := unityCodeKept(len(files), func(i int) (string, uint64) { return files[i].Name(), uint64(files[i].Size()) })
+		for i, st := range files {
+			if !keep[i] {
 				continue
 			}
-			if total += uint64(st.Size()); total > maxNested || len(b.dlls) >= clr.MaxAssemblies {
-				break
-			}
-			if dll, err := os.ReadFile(filepath.Join(code, d.Name())); err == nil {
+			if dll, err := os.ReadFile(filepath.Join(code, st.Name())); err == nil {
 				b.dlls = append(b.dlls, dll)
 			}
 		}
 	}
 	return b, nil
+}
+
+// unityCodeKept is which of the n assemblies of a build's code are
+// read, each by its file's name and size: at most clr.MaxAssemblies, and
+// maxNested in all. The game's own and its kits' are taken first, then
+// Unity's core and UI, then Unity's other modules and packages, then
+// .NET's; the rest are left out. Those kept are read in their order.
+func unityCodeKept(n int, of func(i int) (name string, size uint64)) []bool {
+	order := make([]int, n)
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int {
+		na, _ := of(a)
+		nb, _ := of(b)
+		return unityCodeRank(na) - unityCodeRank(nb)
+	})
+	keep := make([]bool, n)
+	var total uint64
+	taken := 0
+	for _, i := range order {
+		_, size := of(i)
+		if taken >= clr.MaxAssemblies || total+size > maxNested {
+			break
+		}
+		total += size
+		keep[i] = true
+		taken++
+	}
+	return keep
+}
+
+// The ranks of a build's assemblies, the first taken first.
+const (
+	rankGame = iota
+	rankEngineCore
+	rankEngine
+	rankSystem
+)
+
+// The assemblies, by name, of Unity's engine core and UI, which hold
+// the classes a game's scripts derive from.
+var unityCoreCode = []string{"unityengine", "unityengine.coremodule", "unityengine.ui", "unityengine.uimodule"}
+
+// The names' starts of Unity's other assemblies, and of .NET's.
+var (
+	unityEngineCode = []string{"unityengine.", "unity."}
+	unitySystemCode = []string{"mscorlib", "netstandard", "system", "mono.", "microsoft."}
+)
+
+// unityCodeRank is the rank of the assembly in the file name.
+func unityCodeRank(name string) int {
+	n := strings.ToLower(strings.TrimSuffix(name, filepath.Ext(name)))
+	starts := func(pre []string) bool {
+		return slices.ContainsFunc(pre, func(p string) bool { return strings.HasPrefix(n, p) })
+	}
+	switch {
+	case slices.Contains(unityCoreCode, n):
+		return rankEngineCore
+	case starts(unityEngineCode):
+		return rankEngine
+	case starts(unitySystemCode):
+		return rankSystem
+	}
+	return rankGame
 }
 
 // Close closes the build's files.

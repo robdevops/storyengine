@@ -1277,7 +1277,10 @@ rewinds and checkpoints work the same.
   `data.unity3d` or loose, and its code, `Managed/*.dll`, are read in
   memory; a zip's stored files where they are, others within the
   package limits (Game packages, above); macOS's `__MACOSX` copies are
-  no build's. Sound is never read.
+  no build's. Sound is never read. At most 64 assemblies of its code
+  are read: the game's own first, then Unity's core and UI, then
+  Unity's other modules, then .NET's. A damaged assembly is left out,
+  and check counts it.
 - **Id and title:** in a game folder, the folder's name in English,
   `garden_en`; dropped into the stories folder, its product name's
   (A package in the stories folder itself, above). Its title is the
