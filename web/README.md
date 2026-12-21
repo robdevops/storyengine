@@ -1229,6 +1229,10 @@ a folder (the scenes name their files by path, which loose files lose).
   value, its volume, and its last value, with which the engine would
   overlap the two, are not read). Without them it changes as any other track
   change. The music setting turns it all off.
+- **Looping sounds** a script starts play until a script stops them,
+  and stop when the game does. They pause, keeping their place, while
+  the page is hidden, the start screen is open or sound is off, and go
+  on when all of that ends.
 - **A video** is a scene object named for its file (`name.ogv`), which
   the scripts may also name without the extension. A browser that plays
   Ogg Theora plays it in its own video element; one that does not
