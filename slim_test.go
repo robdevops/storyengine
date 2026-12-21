@@ -1186,6 +1186,9 @@ func TestSlimInkResolvesTheSame(t *testing.T) {
 		if code != 1 || !strings.Contains(out, "would not play the same: the story garden_en") {
 			t.Errorf("without %s: %d\n%s", gone, code, out)
 		}
+		if entries, _ := os.ReadDir(o); len(entries) != 0 {
+			t.Errorf("without %s: left behind %v", gone, entries)
+		}
 	}
 	slimWritten = nil
 }
