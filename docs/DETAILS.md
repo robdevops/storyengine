@@ -369,10 +369,10 @@ by the shape of the app's code and layouts, never by a game's names:
   xxhdpi, from the app's split APKs too. Not drawn: WebP pictures,
   `RelativeLayout`'s rules, other views' own drawing, and characters
   no font has (Chinese, Japanese or Korean text in a font without
-  them). A PNG, which keeps its text and lines sharp, or a JPEG if
-  that is over 2 MB, drawn smaller till it fits. At most one is drawn at a time, and the last 6 are kept; a map
-  not drawn within 15 seconds of its turn is left out, and the log says
-  so.
+  them). A PNG, which keeps its text and lines sharp, or a JPEG
+  if that is over 2 MB, drawn smaller till it fits. At most one is
+  drawn at a time, and the last 6 are kept; a map not drawn within
+  15 seconds of its turn is left out, and the log says so.
 
 ## Buttons
 
