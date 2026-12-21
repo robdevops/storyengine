@@ -732,6 +732,12 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 	}
 	tr := readTree(f)
 	canvases := r.canvases(objs)
+	roots := map[int64]bool{} // game objects with a canvas
+	for _, o := range f.Objects() {
+		if g, ok := s.Owners[o.PathID]; ok && o.ClassID == unity.ClassCanvas {
+			roots[g] = true
+		}
+	}
 	for _, o := range objs {
 		if o.mb.GameObject.FileID != 0 || !o.mb.Enabled || !o.class.is("UnityEngine.UI.Image") {
 			continue
@@ -758,7 +764,7 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 					r.g.UnreadArt++
 					continue
 				}
-				canvas := canvasOf(canvases, id, s.ArtParents[id])
+				canvas := canvasOf(canvases, roots, id, s.ArtParents[id])
 				if !share(art.Rect.W, canvas[0], largeArtWidth) || !share(art.Rect.H, canvas[1], largeArtHeight) {
 					continue
 				}
@@ -837,7 +843,7 @@ func share(size, side float32, f fraction) bool {
 	return float64(size)*f.den >= float64(side)*f.num
 }
 
-// canvases are the reference resolutions of the scene's canvas
+// canvases are the reference resolutions of the scene's enabled canvas
 // scalers, by game object. A scaler that doesn't scale with the screen,
 // or whose resolution is implausible, has defaultCanvas.
 func (r *reader) canvases(objs []*object) map[int64][2]float32 {
@@ -859,19 +865,20 @@ func (r *reader) canvases(objs []*object) map[int64][2]float32 {
 	return out
 }
 
-// canvasOf is the canvas size art id is drawn on: that of the topmost
-// scaler at or above it, as Unity scales only a root canvas.
-func canvasOf(canvases map[int64][2]float32, id int64, parents []int64) [2]float32 {
-	size := defaultCanvas
-	if c, ok := canvases[id]; ok {
-		size = c
-	}
+// canvasOf is the canvas size art id is drawn on: that of the scaler
+// on its root canvas, the topmost canvas at or above it, as Unity
+// scales only a root canvas.
+func canvasOf(canvases map[int64][2]float32, roots map[int64]bool, id int64, parents []int64) [2]float32 {
+	root, found := id, roots[id]
 	for _, g := range parents {
-		if c, ok := canvases[g]; ok {
-			size = c
+		if roots[g] {
+			root, found = g, true
 		}
 	}
-	return size
+	if c, ok := canvases[root]; ok && found {
+		return c
+	}
+	return defaultCanvas
 }
 
 // decoded reports whether o's saved fields can be read.

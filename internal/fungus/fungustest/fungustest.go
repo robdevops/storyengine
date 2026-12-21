@@ -637,6 +637,18 @@ func (s *Scene) Raw(class int32, data []byte) int64 {
 	return id
 }
 
+// Component adds a native component of class to game object obj, with
+// data as it is, and is its path id.
+func (s *Scene) Component(obj int64, class int32, data []byte) int64 {
+	id := s.Raw(class, data)
+	for i := range s.objects {
+		if s.objects[i].id == obj {
+			s.objects[i].components = append(s.objects[i].components, id)
+		}
+	}
+	return id
+}
+
 // ReplaceRaw replaces the data of native object id, for objects that
 // refer to each other.
 func (s *Scene) ReplaceRaw(id int64, data []byte) {

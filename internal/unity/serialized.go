@@ -54,6 +54,7 @@ const (
 	ClassMonoScript    = 115
 	ClassBuildSettings = 141
 	ClassSprite        = 213
+	ClassCanvas        = 223
 	ClassRectTransform = 224
 )
 

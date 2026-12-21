@@ -486,7 +486,8 @@ func TestUnreadArt(t *testing.T) {
 // drawn on. Under a 1280x720 scaler, 600x300 art is large and 1100x620
 // art fills the screen; on the default 1080p canvas neither size would.
 // A scaler that doesn't scale with the screen, or whose resolution is a
-// typo, leaves the default canvas.
+// typo, leaves the default canvas, and only the root canvas's scaler
+// counts.
 func TestCanvasArt(t *testing.T) {
 	const (
 		constantPixelSize   = 0
@@ -502,24 +503,34 @@ func TestCanvasArt(t *testing.T) {
 		transforms[g] = fungustest.Ref(s.Raw(unity.ClassRectTransform, unitytest.Transform{GameObject: fungustest.Ref(g), Rect: true}.Bytes()))
 		return g
 	}
-	canvas := func(name string, mode int32, w, h float32, kids ...int64) {
+	// canvas adds a canvas over kids, with a scaler unless mode < 0.
+	canvas := func(name string, mode int32, w, h float32, kids ...int64) int64 {
 		g := s.Object(name, true)
-		var b unitytest.W
-		s.AddTo(g, fungustest.UI, "UnityEngine.UI", "CanvasScaler", true, b.I32(mode).F32(w).F32(h).Out())
+		s.Component(g, unity.ClassCanvas, nil)
+		if mode >= 0 {
+			var b unitytest.W
+			s.AddTo(g, fungustest.UI, "UnityEngine.UI", "CanvasScaler", true, b.I32(mode).F32(w).F32(h).Out())
+		}
 		var refs []unitytest.Ref
 		for _, k := range kids {
 			refs = append(refs, transforms[k])
 		}
-		s.Raw(unity.ClassRectTransform, unitytest.Transform{GameObject: fungustest.Ref(g), Children: refs, Rect: true}.Bytes())
+		transforms[g] = fungustest.Ref(s.Raw(unity.ClassRectTransform, unitytest.Transform{GameObject: fungustest.Ref(g), Children: refs, Rect: true}.Bytes()))
+		return g
 	}
+	const noScaler = -1
 	wide, full, chip := art("Wide", 600, 300), art("Full", 1100, 620), art("Chip", 500, 300)
 	plain, tall := art("Plain", 600, 300), art("Tall", 900, 450)
-	canvas("SmallCanvas", scaleWithScreenSize, 1280, 720, wide, full, chip)
+	nested, inner := art("Nested", 600, 300), art("Inner", 600, 300)
+	sub := canvas("SubCanvas", scaleWithScreenSize, 1920, 1080, inner)
+	canvas("SmallCanvas", scaleWithScreenSize, 1280, 720, wide, full, chip, sub)
 	canvas("FixedCanvas", constantPixelSize, 1280, 720, plain)
 	canvas("TypoCanvas", scaleWithScreenSize, 1920, 10800, tall)
+	// Unity ignores a nested canvas's scaler.
+	canvas("BareCanvas", noScaler, 0, 0, canvas("PanelCanvas", scaleWithScreenSize, 1280, 720, nested))
 	g := read(t, false, gate(), s)
 	sc := g.Scenes[1]
-	for id, want := range map[int64]bool{wide: true, full: true, chip: false, plain: false, tall: true} {
+	for id, want := range map[int64]bool{wide: true, full: true, chip: false, plain: false, tall: true, nested: false, inner: true} {
 		if sc.LargeArt[id] != want {
 			t.Errorf("art %d: large %v, want %v", id, sc.LargeArt[id], want)
 		}
