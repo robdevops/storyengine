@@ -446,6 +446,52 @@ func TestInkMapDrawing(t *testing.T) {
 	}
 }
 
+// TestMapID: only canonical numbers are ids.
+func TestMapID(t *testing.T) {
+	for s, want := range map[string]int{"0": 0, "7": 7, "12": 12} {
+		if n, ok := mapID(s); !ok || n != want {
+			t.Errorf("mapID(%q) = %d, %v", s, n, ok)
+		}
+	}
+	for _, s := range []string{"07", "00", "", "-1", "+1", "1a", " 1"} {
+		if _, ok := mapID(s); ok {
+			t.Errorf("mapID(%q) is an id", s)
+		}
+	}
+	if _, ok := readPointTable(map[string]json.RawMessage{"07": json.RawMessage("[0,1,1]")}); ok {
+		t.Error("a padded key read as a point table")
+	}
+}
+
+// TestMapCropShortWorld: in a world too short for the shape, the long
+// side is cut back to 4:3 where the box allows it, and the box is never
+// cut.
+func TestMapCropShortWorld(t *testing.T) {
+	world := image.Rect(0, 0, 400, 100) // 4 by 1 tiles of 100
+	for _, c := range []struct {
+		box, want image.Rectangle
+	}{
+		// Fits at 4:3: 100 high, 134 across, around the box.
+		{image.Rect(150, 40, 250, 60), image.Rect(133, 0, 267, 100)},
+		// Wider than 4:3 of the world's height: the box, whole.
+		{image.Rect(50, 40, 350, 60), image.Rect(50, 0, 350, 100)},
+	} {
+		got := mapCrop(c.box, 100, world)
+		if got != c.want {
+			t.Errorf("mapCrop(%v) = %v, want %v", c.box, got, c.want)
+		}
+		if !c.box.In(got) || !got.In(world) {
+			t.Errorf("mapCrop(%v) = %v cuts the box or leaves the world", c.box, got)
+		}
+	}
+	// And a tall, narrow world.
+	tall := image.Rect(0, 0, 100, 400)
+	got := mapCrop(image.Rect(40, 150, 60, 250), 100, tall)
+	if got != image.Rect(0, 133, 100, 267) {
+		t.Errorf("tall: %v", got)
+	}
+}
+
 func TestMapCrop(t *testing.T) {
 	world := image.Rect(0, 0, 1000, 800)
 	cases := []struct {
@@ -658,6 +704,27 @@ func TestFindNames(t *testing.T) {
 	}
 	if _, _, ok := mapStem("spot-name-"); ok {
 		t.Error("a key with no digits has an id")
+	}
+
+	// Zero-padded ids aren't read: the caption rebuilds the key from
+	// the id, so a padded family would name nothing.
+	padded := map[string]string{"p01": "a", "p02": "b", "p07": "c", "q1": "Long one", "q2": "Long two", "q7": "Long seven"}
+	if stem, n := findNames(padded, points); stem != "q" || n != 1 {
+		t.Errorf("padded: %q of %d", stem, n)
+	}
+
+	// Bare numbers have no stem and are no family, wherever they sort;
+	// the shortest-mean rule holds among the others.
+	bare := map[string]string{
+		"1": "a", "2": "b", "7": "c",
+		"x1": "Long one", "x2": "Long two", "x7": "Long seven",
+		"y1": "One", "y2": "Two", "y7": "Seven",
+	}
+	if stem, n := findNames(bare, points); stem != "y" || n != 2 {
+		t.Errorf("bare: %q of %d", stem, n)
+	}
+	if stem, n := findNames(map[string]string{"1": "a", "2": "b", "7": "c"}, points); stem != "" || n != 0 {
+		t.Errorf("bare only: %q of %d", stem, n)
 	}
 
 	// A tie: none.

@@ -196,7 +196,7 @@ func readMapFile(b []byte) (mapFile, bool) {
 	for _, k := range slices.Concat(slices.Collect(maps.Keys(pt.simple)), slices.Collect(maps.Keys(pt.groups))) {
 		m := mapPathKey.FindStringSubmatch(k)
 		for _, part := range m[1:] {
-			if n, err := strconv.Atoi(part); err == nil && mapIDKey.MatchString(part) {
+			if n, ok := mapID(part); ok {
 				ends = append(ends, n)
 			}
 		}
@@ -250,11 +250,8 @@ func readTriple(b json.RawMessage) (mapPoint, bool) {
 func readPointTable(obj map[string]json.RawMessage) (pointTable, bool) {
 	out := pointTable{}
 	for k, v := range obj {
-		if !mapIDKey.MatchString(k) {
-			return nil, false
-		}
-		id, err := strconv.Atoi(k)
-		if err != nil {
+		id, ok := mapID(k)
+		if !ok {
 			return nil, false
 		}
 		p, ok := readTriple(v)
@@ -292,6 +289,20 @@ func readPathTable(obj map[string]json.RawMessage) (pathTable, bool) {
 		}
 	}
 	return out, true
+}
+
+// mapID reads s as an id: a number written the one way strconv.Itoa
+// writes it, so that the key rebuilt from the id is s; false for any
+// other string, "07" included.
+func mapID(s string) (int, bool) {
+	if !mapIDKey.MatchString(s) {
+		return 0, false
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil || strconv.Itoa(n) != s {
+		return 0, false
+	}
+	return n, true
 }
 
 // mapStem splits a base name as `^(.*?)(\d+)$`: its stem, every
@@ -625,7 +636,9 @@ func findArt(textures TextureIndex, simple map[string]mapPoint) (map[string]stri
 // findNames is the stem of the strings-table key family `<stem><id>`
 // whose ids cover every point's, with the shortest mean value, in
 // characters; "" if none or a tie, with the number of families that
-// cover them.
+// cover them. Only keys whose id is written as mapID reads it count,
+// as caption rebuilds the key from the id; a family with no stem, of
+// bare numbers, isn't one, as the layout's "" means none.
 func findNames(table map[string]string, points pointTable) (string, int) {
 	type family struct {
 		ids   map[int]bool
@@ -635,7 +648,7 @@ func findNames(table map[string]string, points pointTable) (string, int) {
 	fams := map[string]*family{}
 	for k, v := range table {
 		stem, id, ok := mapStem(k)
-		if !ok {
+		if !ok || stem == "" || strconv.Itoa(id) != k[len(stem):] {
 			continue
 		}
 		f := fams[stem]
@@ -647,7 +660,7 @@ func findNames(table map[string]string, points pointTable) (string, int) {
 		f.chars += utf8.RuneCountInString(v)
 		f.keys++
 	}
-	best, count, tie := "", 0, false
+	best, count, tie, found := "", 0, false, false
 	var bestMean float64
 	for _, stem := range slices.Sorted(maps.Keys(fams)) {
 		f := fams[stem]
@@ -664,8 +677,8 @@ func findNames(table map[string]string, points pointTable) (string, int) {
 		count++
 		mean := float64(f.chars) / float64(f.keys)
 		switch {
-		case best == "" || mean < bestMean:
-			best, bestMean, tie = stem, mean, false
+		case !found || mean < bestMean:
+			best, bestMean, tie, found = stem, mean, false, true
 		case mean == bestMean:
 			tie = true
 		}
@@ -853,7 +866,7 @@ func (m *inkMap) drawing(vars story.Vars) (*mapDrawing, error) {
 	}
 	for _, k := range keys {
 		for _, part := range mapPathKey.FindStringSubmatch(k)[1:] {
-			if id, err := strconv.Atoi(part); err == nil && mapIDKey.MatchString(part) && !on[id] {
+			if id, ok := mapID(part); ok && !on[id] {
 				mark(id)
 			}
 		}
@@ -896,8 +909,10 @@ func (m *inkMap) drawing(vars story.Vars) (*mapDrawing, error) {
 // mapCrop is the area of world shown around box: box padded on each
 // side by the larger of mapPadShare of its size and a quarter of a
 // tile of side side, at least a tile across and down, widened to a
-// shape between 3:4 and 4:3, within world. The whole world if box is
-// empty.
+// shape between 3:4 and 4:3, within world. Where world is too short
+// (or too narrow) for that shape, the long side is cut back to it, but
+// never so far that box, inside world, is cut: the journey is shown
+// whole first. The whole world if box is empty.
 func mapCrop(box image.Rectangle, side int, world image.Rectangle) image.Rectangle {
 	if box.Empty() {
 		return world
@@ -917,6 +932,22 @@ func mapCrop(box image.Rectangle, side int, world image.Rectangle) image.Rectang
 	}
 	x0, x1 := within(r.Min.X, r.Max.X, world.Min.X, world.Max.X)
 	y0, y1 := within(r.Min.Y, r.Max.Y, world.Min.Y, world.Max.Y)
+	// If the world clipped one axis, trim the other to the aspect
+	// limit, centred on the visible part of the box.
+	keep := box.Intersect(world)
+	back := func(a0, a1, n, k0, k1, lo, hi int) (int, int) {
+		n = max(n, k1-k0)
+		if n >= a1-a0 {
+			return a0, a1
+		}
+		s := (k0+k1)/2 - n/2
+		return within(s, s+n, lo, hi)
+	}
+	if w := int(math.Ceil(mapAspect * float64(y1-y0))); x1-x0 > w {
+		x0, x1 = back(x0, x1, w, keep.Min.X, keep.Max.X, world.Min.X, world.Max.X)
+	} else if h := int(math.Ceil(mapAspect * float64(x1-x0))); y1-y0 > h {
+		y0, y1 = back(y0, y1, h, keep.Min.Y, keep.Max.Y, world.Min.Y, world.Max.Y)
+	}
 	return image.Rect(x0, y0, x1, y1)
 }
 
