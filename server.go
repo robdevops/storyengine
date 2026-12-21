@@ -266,6 +266,12 @@ func (s *server) finish(st saved) {
 	for id, c := range s.chats {
 		if p := c.Play; p != nil {
 			p.UsedKeys = p.UsedKeys || len(p.Keys) > 0
+			if len(p.Keys) > 0 && p.KeysRun == 0 {
+				// Saved before keys were tied to a question, when the
+				// saved keys were always the current ones. Every run
+				// is at least 1, so no newer save has KeysRun 0.
+				p.KeysRun, p.KeysStep = p.Run, p.Step
+			}
 			if s.stories[p.Story] == nil {
 				s.log.Printf("a playthrough's story is gone; dropped")
 				// As unwatchLocked does, but the bot hasn't said yet

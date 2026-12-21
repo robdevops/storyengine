@@ -439,3 +439,54 @@ func TestOutgoingLineOldPress(t *testing.T) {
 		t.Fatalf("an old press posted the staged line: %q", posts)
 	}
 }
+
+// TestOldSaveKeysStillPick: a play saved before reply keys were tied to
+// a question has no keysRun or keysStep. Its keys were the current ones
+// then, so the first key tapped after the upgrade still picks.
+func TestOldSaveKeysStillPick(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "tree", `:: StorySettings
+player speaker: me
+
+:: Start
+Which route?
+<<choice [[Discuss|Topics]]>>
+<<choice [[Look around^Can you see outside?|Look]]>>
+
+:: Topics
+<<choice [[Ask|Ask]]>>
+<<choice [[Offer^Can I help?|Offer]]>>
+
+:: Ask
+<me>When should we leave?</me>
+Bob answers at noon.
+
+:: Offer
+Bob accepts.
+
+:: Look
+Bob opens the window.
+`)
+	r.restart(nil)
+	ctx := from(aliceDM, alice, r.clock.Now())
+	ctx.Keyboard, ctx.Buttons, ctx.KeyboardMax = true, true, 128
+	r.c.tool(storyTool, map[string]string{"args": "tree"}, ctx)
+	r.clock.advance(time.Minute)
+	r.ops()
+	r.s.mu.Lock()
+	p := r.s.chats[aliceDM].Play
+	if len(p.Keys) == 0 {
+		r.s.mu.Unlock()
+		t.Fatal("no reply keys shown")
+	}
+	p.KeysRun, p.KeysStep = 0, 0 // saved as an old save was: no keysRun, no keysStep
+	r.s.mu.Unlock()
+	r.restart(nil)
+	r.clock.advance(time.Minute)
+	r.ops()
+	r.c.tool(replyTool, map[string]string{"text": "When should we leave?"}, ctx)
+	r.clock.advance(time.Minute)
+	if got := r.posts(); !slices.Contains(got, "Bob answers at noon.") {
+		t.Errorf("the key from an old save picked nothing: %q", got)
+	}
+}

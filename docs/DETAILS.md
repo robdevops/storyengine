@@ -388,7 +388,8 @@ buttons on the message that asks the question.
   made. A key sends its label as typed, which picks the choice at once
   without the model; a key of an older choice is read like any typed
   answer. So is a key left from another story: it never picks by its
-  place on the keyboard.
+  place on the keyboard. A keyboard saved before keys were tied to their
+  question is taken as the current question's when the bot starts.
 - **The story list:** `/story` with no story on, or `/story list`, shows
   each story as a button with its title, which starts it (up to 25,
   packed into 5 rows; past that, and on Signal, a list of the titles,
