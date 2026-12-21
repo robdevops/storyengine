@@ -104,6 +104,8 @@ type core struct {
 	shared *cowFlags
 
 	diverted *Object
+	// endAt is the last "end" or "done" command run, for EndedAt.
+	endAt    *Object
 	safeExit bool
 	errs     []string
 	stop     EndKind
@@ -399,6 +401,16 @@ func (s *State) Ended() EndKind {
 		return EndRanOut
 	}
 	return s.c.stop
+}
+
+// EndedAt is the "end" or "done" command that stopped the play, when
+// Ended is EndEnd or EndDone, else nil. A host names the ending by it. A
+// play made by Restore has none until it runs one.
+func (s *State) EndedAt() *Object {
+	if k := s.Ended(); k != EndEnd && k != EndDone {
+		return nil
+	}
+	return s.c.endAt
 }
 
 // Err returns the runtime errors so far, other than running out of
@@ -1070,9 +1082,11 @@ func (s *State) command(o *Object) {
 		c.safeExit = true
 		c.setCurrent(nil)
 		c.stop = EndDone
+		c.endAt = o
 	case "end":
 		s.forceEnd()
 		c.stop = EndEnd
+		c.endAt = o
 	case "void":
 		s.push(s.fresh(Value{Kind: ValVoid}))
 	case "nop":
