@@ -11,7 +11,9 @@ import (
 	"github.com/robdevops/storyengine/internal/ink"
 )
 
-// Options are what Learn reads besides the ink.
+// Options are what Learn and New read besides the ink. Learn reads Lang,
+// Strings, Pictures and Voices; New reads Track, Kept, Conf and Log (and
+// the rest when it learns the host itself).
 type Options struct {
 	// Lang is the variant's language, which names its voice folder.
 	Lang string
@@ -20,6 +22,18 @@ type Options struct {
 	// Pictures and Voices index the package's textures and clips.
 	Pictures PictureIndex
 	Voices   VoiceIndex
+
+	// Track is the place global whose changes make the journey (main's
+	// PLACEVAR), "" for none.
+	Track string
+	// Kept are the globals a play keeps across plays (Turn.Vars).
+	Kept []string
+	// Conf is a stored Engine.Conf: New takes its findings and skips
+	// detection and calibration.
+	Conf []byte
+	// Log, if set, is told the kind of each error end a Step meets
+	// ("ranout", "error"), with no story text.
+	Log func(kind string)
 }
 
 // The learning thresholds (plan2 §3.2-3.3, §6): shape tests with wide
