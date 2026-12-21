@@ -517,18 +517,6 @@ them (Slim packages, below). Its story files are read from the top of
   folder of its own. Of two packages, the first with story files is
   read: `base.apk`, then the others by name. Hidden files, like
   `._game.zip`, are not packages.
-- A game's files taken out of its package are not read: a folder of
-  its `waypoints_XX.json`, `categories_XX.json` and `strings_XX.json`
-  files, or the app unpacked into a folder, with `assets/` and its
-  manifest, code or `res/` beside it. The log and `storyengine check`
-  say so, and point to `storyengine slim PACKAGE -o FOLDER/`: put the
-  package, or a slim copy of it, in their place. A game's own
-  `StoryData_XX.txt` files loose in the stories folder are read as plain
-  Twee stories, with nothing derived from the package: put the package
-  in their place, and remove them. Saves move with them:
-  a game's `StoryData_en.txt` played from the stories folder itself, as
-  `storydata_en`, moves to the package's `mygame_en` when the file is
-  gone.
 - A package file can also go in the stories folder itself, with no
   folder of its own (below).
 - A game for a computer made in Unity with Fungus is a package too: its
@@ -938,7 +926,7 @@ at the top of its `assets/`: for each language `XX`, a
 `styles.json`, if it has them. The engine turns each language into a
 story as if written in Twee, so everything above, from endings to
 rewinds, works the same. The files are read from the package, or a
-slim copy of it, as it is: copied out into a folder, they are not read.
+slim copy of it, as it is.
 
 ```
 stories/garden/

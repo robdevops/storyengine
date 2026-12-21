@@ -278,7 +278,7 @@ func TestOlderCopy(t *testing.T) {
 	pkg := filepath.Join(r.dir, "pkg", "garden")
 	writeFiles(t, pkg, map[string]string{"game.zip": splitZip(t, map[string]string{"StoryData.txt": old, "StoryData_de.txt": de, "StoryData_en.txt": en})})
 	vs, notes := scanFolder(pkg)
-	if len(vs) != 2 || !slices.Equal(vs[1].older, []string{"garden", "storydata"}) || len(notes) != 1 || !strings.HasSuffix(notes[0], "assets/"+note) {
+	if len(vs) != 2 || !slices.Equal(vs[1].older, []string{"garden"}) || len(notes) != 1 || !strings.HasSuffix(notes[0], "assets/"+note) {
 		t.Errorf("package: %+v, notes %q", vs, notes)
 	}
 

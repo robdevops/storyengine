@@ -350,12 +350,10 @@ func (s *server) loadStories() error {
 	top := maps.Clone(files) // the ids of story files here, read or not
 	s.formerly, s.named = map[string][]string{}, map[[2]string]bool{}
 	load := func(label, in string, vs []variant, notes []string, began time.Time) { // in: the folder or package file a file's name is shown in
-		for _, n := range notes { // files copied out of a package: said in full, with what takes their place
+		for _, n := range notes {
 			if strings.Contains(n, "can't be read as a package") || strings.Contains(n, "permission denied") || strings.HasSuffix(n, ": no story files in its assets/") {
 				msg := strings.ReplaceAll(n, s.cfg.StoryDir+string(filepath.Separator), "")
 				s.log.Log("warning", msg)
-			} else if strings.Contains(n, ": "+looseWaypoints) || strings.Contains(n, ": "+unpackedApp) {
-				s.log.Print(n)
 			}
 		}
 		if len(notes) > 0 {
@@ -1548,10 +1546,6 @@ func checkPath(path string, dropped, each bool, out io.Writer) int {
 			vs, notes = droppedVariants(filepath.Dir(path), path)
 		}
 		return checkVariants(path, vs, notes, each, out)
-	}
-	if strings.EqualFold(filepath.Ext(path), ".json") && isStoryAsset(filepath.Base(path)) { // one copied out of a package
-		critical(out, "%s\n", looseWaypointsNote(filepath.Dir(path)))
-		return 1
 	}
 	id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 	if dir := filepath.Dir(path); !isStoriesFolder(dir) { // a folder's file may be left out of its story: an older copy, or one beside a game

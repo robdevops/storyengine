@@ -436,16 +436,6 @@ that language's story. To leave a language out, or keep a package
 small, make a slim copy of it (Slim packages, above). `storyengine
 check stories/mygame` checks each language.
 
-**A game's files taken out of its package** are not read: a folder of
-its waypoints, categories and strings files, or the app unpacked into a
-folder, with `assets/` in it. The log and `storyengine check` say so.
-Put the package in their place, or a slim copy of it, `storyengine
-slim PACKAGE -o stories/mygame/`, and remove the loose files. A game's
-own `StoryData_XX.txt` files, loose in the stories folder, are read as
-plain Twee stories: nothing is derived for them from the package. Put
-the package in their place too, and remove them. Their
-saves move to the package's stories when the engine starts.
-
 **A Unity game.** A computer game made in Unity with Fungus is read
 from its build: put the build, for Linux, Windows or macOS, or the
 zip of it, or its Android package if it was made with Mono, in a
