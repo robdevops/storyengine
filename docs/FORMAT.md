@@ -1598,9 +1598,9 @@ spaces, NULs dropped; an empty line is skipped.
   of the group has a text that ends in a space or `:`
   (`presence-shift`, "Alice is "), the line is that text and then the
   status's own in lower case ("Dozing" makes "Alice is dozing"); else
-  it is the status's text alone. With no table, no such group, or a
-  text with a line break in it, the wait posts no line, and check
-  counts those.
+  it is the status's text alone. With no table, no such group or more
+  than one, or a text with a line break in it, the wait posts no line,
+  and check counts those.
 - **A wait with no status** is a pause before the next line the chat
   posts, as `<<beat>>` is, up to an hour; a longer one, or one with no
   line after it before a question or an ending, is a delay, with no
@@ -1608,7 +1608,8 @@ spaces, NULs dropped; an empty line is skipped.
   nothing, and waits before a choice's reply move only the story clock.
 - Every line of the bot's own about the story, its busy line, "_[The
   story is loading.]_" while a story is still being prepared after a
-  restart and "_[The story was updated, so it goes on from Day 3.]_",
+  restart, "_[The story was updated, so it goes on from Day 3.]_" and
+  "_[command unlocked: /story map]_",
   is posted the same way, in italics within square brackets. Busy lines
   a Twee story writes (`StoryBusy`) are posted as written.
 
@@ -1706,7 +1707,7 @@ other's, the path folder the one with pictures for at least 90% of the
 paths. A package where any is missing, or ambiguous, has no map, and
 check says why, by counts.
 
-- **Posts:** the first move posts "[command unlocked: /story map]",
+- **Posts:** the first move posts "_[command unlocked: /story map]_",
   then the map is posted after each move, captioned with what the
   strings table calls the point reached, and in full, every place reached, before the
   ending. `/story map` posts it at any time once the reader has moved,

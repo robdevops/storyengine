@@ -627,15 +627,17 @@ where the play is in the story is the engine's.
   only, counts going into notes; `Run` one random play, for
   `storyengine playthrough` and the check's sample; and `Carry`, below.
   The engine keeps nothing of a play: one engine serves every chat.
-- **States are paths:** a play's state is the build of the story it
-  was made on, the first 8 bytes of a hash of its parts and of the
-  engine's rules, then the choices taken from the start, each as its
-  place among those shown and a 2-byte hash of its text and of the
-  knot or stitch it is in, then how many lines on from the last one,
-  or that the play is at the question or the end that follows it.
-  The story plays the same each time, so replaying the path gives the
-  play back. It takes about 3 bytes a choice: some hundreds of bytes
-  for a whole story. A chat keeps each state once, in `story.json`, by
+- **States are paths:** a play's state is a version byte, which also
+  says whether the play stopped at a question or the end; the build of
+  the story it was made on, the first 8 bytes of a hash of its parts
+  and of the engine's rules; the values its kept variables started
+  with, if any, as JSON; how many lines on from the last choice it
+  is, or 0 when it stopped; then the choices taken from the start,
+  each as its place among those shown and a 2-byte hash of its text
+  and of the knot or stitch it is in. The story plays the same each
+  time, so replaying the path gives the play back. Leaving the kept
+  values aside, it takes about 3 bytes a choice: some hundreds of
+  bytes for a whole story. A chat keeps each state once, in `story.json`, by
   the first 12 bytes of its SHA-256, however many checkpoints and
   questions have it, and drops it once none does.
 - **The cache:** the engine keeps the plays it made last, 256 of them,
