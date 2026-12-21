@@ -21,10 +21,10 @@ import (
 	"github.com/robdevops/storyengine/internal/clr"
 	"github.com/robdevops/storyengine/internal/crunch"
 	"github.com/robdevops/storyengine/internal/fungus"
+	"github.com/robdevops/storyengine/internal/resample"
 	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/layout"
 	"github.com/robdevops/storyengine/story"
-	xdraw "golang.org/x/image/draw"
 )
 
 // A game package can also be a Unity build of a Fungus game, for a
@@ -500,7 +500,9 @@ func unityPicture(data, name string) ([]byte, error) {
 		target := image.Rect(
 			int(values[2]*int64(bounds.Dx())/overlayUnits), int(values[3]*int64(bounds.Dy())/overlayUnits),
 			int(values[4]*int64(bounds.Dx())/overlayUnits), int(values[5]*int64(bounds.Dy())/overlayUnits))
-		xdraw.BiLinear.Scale(dst, target, sprite, sprite.Bounds(), draw.Over, nil)
+		over := resample.RGBA(sprite)
+		resample.Draw(dst, over, over.Rect, float64(target.Min.X), float64(target.Min.Y),
+			float64(target.Dx()), float64(target.Dy()), dst.Rect)
 		sprite = dst
 	}
 	var out bytes.Buffer

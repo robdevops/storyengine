@@ -6,6 +6,7 @@ import (
 	"math"
 
 	"github.com/robdevops/storyengine/internal/font"
+	"github.com/robdevops/storyengine/internal/resample"
 )
 
 // size is a picture's size in dp: its pixels at the density its file is
@@ -278,7 +279,7 @@ func (n *node) draw(img *image.RGBA, scale float64, clip image.Rectangle) {
 			fit(min(1, cw/pw, ch/ph), 1)
 		}
 		inner := clip.Intersect(image.Rect(int(math.Floor(cx)), int(math.Floor(cy)), int(math.Ceil(cx+cw)), int(math.Ceil(cy+ch))))
-		drawScaled(img, n.pic.img, n.pic.img.Bounds(), dx, dy, dw, dh, inner)
+		resample.Draw(img, n.pic.img, n.pic.img.Bounds(), dx, dy, dw, dh, inner)
 	}
 	if n.kind == "text" && n.text != "" && len(n.fonts) > 0 {
 		size := n.textSize * scale
@@ -314,16 +315,16 @@ func (d *drawable) paint(img *image.RGBA, x, y, w, h, scale float64, clip image.
 			return
 		}
 		tile := image.NewRGBA(image.Rect(0, 0, int(math.Ceil(pw)), int(math.Ceil(ph))))
-		drawScaled(tile, d.pic.img, d.pic.img.Bounds(), 0, 0, pw, ph, tile.Bounds())
+		resample.Draw(tile, d.pic.img, d.pic.img.Bounds(), 0, 0, pw, ph, tile.Bounds())
 		for ty := y; ty < y+h; ty += ph {
 			for tx := x; tx < x+w; tx += pw {
-				drawScaled(img, tile, image.Rect(0, 0, int(math.Ceil(pw)), int(math.Ceil(ph))), tx, ty, math.Ceil(pw), math.Ceil(ph), clip)
+				resample.Draw(img, tile, image.Rect(0, 0, int(math.Ceil(pw)), int(math.Ceil(ph))), tx, ty, math.Ceil(pw), math.Ceil(ph), clip)
 			}
 		}
 	case d.pic != nil && d.pic.np != nil:
 		d.pic.nine(img, x, y, w, h, scale, clip)
 	case d.pic != nil:
-		drawScaled(img, d.pic.img, d.pic.img.Bounds(), x, y, w, h, clip)
+		resample.Draw(img, d.pic.img, d.pic.img.Bounds(), x, y, w, h, clip)
 	}
 }
 
@@ -405,7 +406,7 @@ func (p *picture) nine(img *image.RGBA, x, y, w, h, scale float64, clip image.Re
 	fixed := 160 / float64(max(p.density, 1)) * scale
 	for _, row := range parts(b.Dy(), p.np.ys, y, h, fixed) {
 		for _, col := range parts(b.Dx(), p.np.xs, x, w, fixed) {
-			drawScaled(img, p.img, image.Rect(col.s0, row.s0, col.s1, row.s1), col.d0, row.d0, col.d1-col.d0, row.d1-row.d0, clip)
+			resample.Draw(img, p.img, image.Rect(col.s0, row.s0, col.s1, row.s1), col.d0, row.d0, col.d1-col.d0, row.d1-row.d0, clip)
 		}
 	}
 }

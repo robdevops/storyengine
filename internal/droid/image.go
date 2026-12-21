@@ -7,7 +7,6 @@ import (
 	"image/draw"
 	"image/jpeg"
 	"image/png"
-	"math"
 )
 
 // picture is a picture decoded, as premultiplied RGBA, with the density
@@ -81,98 +80,6 @@ func npTc(b []byte) *ninePatch {
 		o += 12 + n
 	}
 	return nil
-}
-
-// tap is a source pixel and its weight, for one pixel drawn.
-type tap struct {
-	at int
-	w  float64
-}
-
-// taps is, for each of the n pixels from start that a source of srcLen
-// pixels covers, drawn at pos with size length (in pixels, as floats),
-// the source pixels it takes: by how much of each it covers when
-// shrinking, between the two nearest when enlarging.
-func taps(start, n int, pos, length float64, srcLen int) [][]tap {
-	out := make([][]tap, n)
-	scale := float64(srcLen) / length // source pixels for each pixel drawn
-	for i := range n {
-		x0 := (float64(start+i) - pos) * scale
-		x1 := x0 + scale
-		if scale > 1 {
-			var ts []tap
-			sum := 0.0
-			for s := max(int(math.Floor(x0)), 0); s < min(int(math.Ceil(x1)), srcLen); s++ {
-				w := min(x1, float64(s+1)) - max(x0, float64(s))
-				if w > 0 {
-					ts = append(ts, tap{s, w})
-					sum += w
-				}
-			}
-			for k := range ts {
-				ts[k].w /= sum
-			}
-			out[i] = ts
-			continue
-		}
-		c := (x0+x1)/2 - 0.5
-		s := int(math.Floor(c))
-		f := c - float64(s)
-		a, b := min(max(s, 0), srcLen-1), min(max(s+1, 0), srcLen-1)
-		if a == b {
-			out[i] = []tap{{a, 1}}
-		} else {
-			out[i] = []tap{{a, 1 - f}, {b, f}}
-		}
-	}
-	return out
-}
-
-// drawScaled draws the area sr of src onto dst over what is there,
-// stretched to the rectangle at (x, y) of size w by h, in pixels, within
-// clip.
-func drawScaled(dst *image.RGBA, src *image.RGBA, sr image.Rectangle, x, y, w, h float64, clip image.Rectangle) {
-	if w <= 0 || h <= 0 || sr.Empty() {
-		return
-	}
-	r := image.Rect(int(math.Floor(x)), int(math.Floor(y)), int(math.Ceil(x+w)), int(math.Ceil(y+h))).Intersect(clip).Intersect(dst.Bounds())
-	if r.Empty() {
-		return
-	}
-	cols := taps(r.Min.X, r.Dx(), x, w, sr.Dx())
-	rows := taps(r.Min.Y, r.Dy(), y, h, sr.Dy())
-	// the coverage of the edges' pixels, as the rectangle's edges cut them
-	cover := func(p, a, b float64) float64 { return max(0, min(p+1, b)-max(p, a)) }
-	for j, row := range rows {
-		py := r.Min.Y + j
-		cy := cover(float64(py), y, y+h)
-		for i, col := range cols {
-			px := r.Min.X + i
-			cv := cy * cover(float64(px), x, x+w)
-			if cv <= 0 {
-				continue
-			}
-			var acc [4]float64
-			for _, ty := range row {
-				so := src.PixOffset(sr.Min.X, sr.Min.Y+ty.at)
-				for _, tx := range col {
-					p := src.Pix[so+4*tx.at : so+4*tx.at+4]
-					wt := ty.w * tx.w
-					acc[0] += float64(p[0]) * wt
-					acc[1] += float64(p[1]) * wt
-					acc[2] += float64(p[2]) * wt
-					acc[3] += float64(p[3]) * wt
-				}
-			}
-			o := dst.PixOffset(px, py)
-			d := dst.Pix[o : o+4 : o+4]
-			a := acc[3] * cv / 255
-			for k := range 3 {
-				d[k] = uint8(min(255, acc[k]*cv+float64(d[k])*(1-a)+0.5))
-			}
-			d[3] = uint8(min(255, acc[3]*cv+float64(d[3])*(1-a)+0.5))
-		}
-	}
 }
 
 // encodePNG is img as a PNG, compressed as small as it can be.
