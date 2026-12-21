@@ -756,3 +756,51 @@ func TestDeterministic(t *testing.T) {
 		t.Error("states differ")
 	}
 }
+
+// EndedAt names the "end" or "done" command that stopped the play, a
+// clone taken before the end names the same one, and a play that ran out
+// or failed has none.
+func TestEndedAt(t *testing.T) {
+	for _, cmd := range []string{"end", "done"} {
+		t.Run(cmd, func(t *testing.T) {
+			p := prog(t, `{"inkVersion":16,"root":["^Alice: hi","\n","^Bob: bye","\n","`+cmd+`","^Bob: unseen","\n",{"#f":3}]}`)
+			s, err := New(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := p.Root.Content[4]
+			if want.Kind != KCmd || want.Text != cmd {
+				t.Fatalf("the fixture's command: %+v", want)
+			}
+			if s.EndedAt() != nil {
+				t.Error("EndedAt before the play")
+			}
+			if _, err := s.Continue(); err != nil {
+				t.Fatal(err)
+			}
+			c := s.Clone()
+			play(t, s)
+			if got := s.EndedAt(); got != want {
+				t.Errorf("EndedAt %+v, want %+v", got, want)
+			}
+			play(t, c)
+			if got := c.EndedAt(); got != want {
+				t.Errorf("the clone's EndedAt %+v, want %+v", got, want)
+			}
+		})
+	}
+	out := start(t, `{"inkVersion":16,"root":[{"->":"k"},"done",{"k":["^Alice: bye","\n",null],"#f":3}]}`)
+	play(t, out)
+	if out.Ended() != EndRanOut || out.EndedAt() != nil {
+		t.Errorf("ran out: ended %v at %+v", out.Ended(), out.EndedAt())
+	}
+	bad := start(t, `{"inkVersion":16,"root":["^Alice: one","\n","ev",1,0,"/","out","/ev","end",null]}`)
+	for bad.CanContinue() {
+		if _, err := bad.Continue(); err != nil {
+			break
+		}
+	}
+	if bad.Ended() != EndError || bad.EndedAt() != nil {
+		t.Errorf("error: ended %v at %+v", bad.Ended(), bad.EndedAt())
+	}
+}

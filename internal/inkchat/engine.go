@@ -594,6 +594,9 @@ func (e *Engine) step(state []byte, target string, vars story.Vars) (story.Turn,
 	if err != nil {
 		return story.Turn{}, nil, err
 	}
+	// The path the play starts from on this build: a state of another
+	// build carried by load has this build's path, not the caller's bytes.
+	start := m.path()
 	var first *Class
 	switch {
 	case target == story.EngineStart || target == story.EngineGo:
@@ -611,7 +614,7 @@ func (e *Engine) step(state []byte, target string, vars story.Vars) (story.Turn,
 	}
 	t, end := e.play(m, first)
 	if strings.HasPrefix(target, "\x01day") {
-		if t.Mark == nil || t.Mark.ID != target || !bytes.Equal(t.Mark.State, state) {
+		if t.Mark == nil || t.Mark.ID != target || !bytes.Equal(t.Mark.State, start) {
 			return story.Turn{}, nil, errBadTarget
 		}
 	}
@@ -831,7 +834,7 @@ func (e *Engine) Run(rng *rand.Rand, limit int, kept story.Vars) story.RunResult
 	}
 loop:
 	for n := 0; ; n++ {
-		if n == limit {
+		if n >= limit {
 			res.Stuck = true
 			break
 		}

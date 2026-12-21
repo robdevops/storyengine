@@ -573,6 +573,27 @@ func TestCarry(t *testing.T) {
 		}
 	}
 
+	// A day mark of the old build, entered on the appended build, plays
+	// the same lines.
+	marks := 0
+	for i, tu := range played {
+		if tu.Mark == nil {
+			continue
+		}
+		marks++
+		a, err := old.Step(tu.Mark.State, tu.Mark.ID, tu.Mark.Vars)
+		if err != nil {
+			t.Fatalf("old build, mark %d: %v", i, err)
+		}
+		b, err := e.Step(tu.Mark.State, tu.Mark.ID, tu.Mark.Vars)
+		if err != nil || !reflect.DeepEqual(a.Lines, b.Lines) {
+			t.Errorf("appended, mark %d: %v %q %q", i, err, a.Lines, b.Lines)
+		}
+	}
+	if marks == 0 {
+		t.Fatal("the played turns pass no day mark")
+	}
+
 	// Reordering two choices keeps them, by hash.
 	swapped := mainTale(setA)
 	mn := swapped.root[len(swapped.root)-1].(menu)
@@ -612,6 +633,44 @@ func TestCarry(t *testing.T) {
 	}
 	if _, err := e.Step(played[2].State, story.EngineGo, nil); err != story.ErrChanged {
 		t.Errorf("Step on a state that no longer fits: %v", err)
+	}
+	// Old marks on the deleted build: those before the cut play as before.
+	kept := 0
+	for i, tu := range played {
+		if tu.Mark == nil {
+			continue
+		}
+		a, _ := old.Step(tu.Mark.State, tu.Mark.ID, tu.Mark.Vars)
+		b, err := e.Step(tu.Mark.State, tu.Mark.ID, tu.Mark.Vars)
+		switch {
+		case err == story.ErrChanged:
+		case err == nil && reflect.DeepEqual(a.Lines, b.Lines):
+			kept++
+		default:
+			t.Errorf("deleted, mark %d: %v %q %q", i, err, a.Lines, b.Lines)
+		}
+	}
+	if kept == 0 {
+		t.Error("deleted: no old mark plays as before")
+	}
+
+	// A day mark past the deleted choice no longer fits: ErrChanged.
+	late := mainTale(setA)
+	lm := late.root[len(late.root)-1].(menu)
+	lm[0].body = append([]any{"{C} 23:58", "{W} 10m {S1}", show("Alice = Day ", "today")}, lm[0].body...)
+	oldLate := withK(engine(t, mainOpts, late), 3)
+	var past *story.Mark
+	for _, tu := range script(t, oldLate, 0, 0) {
+		if tu.Mark != nil {
+			past = tu.Mark
+		}
+	}
+	if past == nil || past.ID != story.EngineDay(3) {
+		t.Fatalf("no day 3 mark past the choice: %+v", past)
+	}
+	late.root[len(late.root)-1] = menu{lm[1], lm[2]}
+	if _, err := withK(engine(t, mainOpts, late), 3).Step(past.State, past.ID, past.Vars); err != story.ErrChanged {
+		t.Errorf("a mark past the deleted choice: %v", err)
 	}
 	// A state before the first day mark goes back to the start.
 	if _, exact, at, _ := e.Carry(played[0].State); !exact || at != nil {
@@ -841,5 +900,50 @@ func TestBadInput(t *testing.T) {
 	tu, err := e.Step(first.State, story.EngineGo, nil)
 	if err != nil || tu.Vars["coins"] != float64(50) {
 		t.Errorf("the kept value replayed: %v %v", err, tu.Vars)
+	}
+}
+
+// One Engine played from many goroutines at once gives the plays of a
+// lone one, with a roomy LRU and with one so small it evicts all along.
+// The CI runs the tests with -race.
+func TestConcurrent(t *testing.T) {
+	ref := withK(engine(t, mainOpts, mainTale(setA)), 3)
+	ref.SetCache(0)
+	const seeds = 12
+	walks := make([][]story.Turn, seeds+1)
+	runs := make([]story.RunResult, seeds+1)
+	for seed := uint64(1); seed <= seeds; seed++ {
+		walks[seed] = walk(t, ref, seed)
+		runs[seed] = ref.Run(rand.New(rand.NewPCG(seed, 0)), 200, nil)
+	}
+	for _, size := range []int{cacheSize, 2} {
+		t.Run(strconv.Itoa(size), func(t *testing.T) {
+			e := withK(engine(t, mainOpts, mainTale(setA)), 3)
+			e.SetCache(size)
+			for g := range 8 {
+				t.Run(strconv.Itoa(g), func(t *testing.T) {
+					t.Parallel()
+					for i := range seeds {
+						seed := uint64((g+i)%seeds + 1)
+						if got := walk(t, e, seed); !reflect.DeepEqual(got, walks[seed]) {
+							t.Errorf("seed %d: the walk differs", seed)
+						}
+						if got := e.Run(rand.New(rand.NewPCG(seed, 0)), 200, nil); !reflect.DeepEqual(got, runs[seed]) {
+							t.Errorf("seed %d: Run differs: %+v %+v", seed, got, runs[seed])
+						}
+					}
+				})
+			}
+		})
+	}
+}
+
+// A limit of 0 or less runs no Steps.
+func TestRunNoLimit(t *testing.T) {
+	e := withK(engine(t, mainOpts, mainTale(setA)), 3)
+	for _, limit := range []int{0, -1} {
+		if r := e.Run(rand.New(rand.NewPCG(1, 0)), limit, nil); !r.Stuck || r.End != "" || r.Err != nil || r.Counts["days"] != 0 {
+			t.Errorf("limit %d: %+v", limit, r)
+		}
 	}
 }
