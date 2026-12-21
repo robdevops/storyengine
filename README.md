@@ -20,6 +20,7 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
 /story reset name    erase all progress for the named game in this DM
 /story fast          fast mode, once you've reached an ending (/story normal ends it)
 /story map           show the story's map, once it opens (stories whose app has one)
+/story status        show a parser game's status line
 /story stop          stop the story (also /story end, /story cancel, /story quit)
 /pick b              choose option b
 ```
@@ -222,7 +223,9 @@ go to it in the order typed. Commands still waiting when the bot stops
 are sent once it starts again.
 
 Type `status`, or send `/story status`, to see the game's status line
-as it was last shown. The game is not sent the command.
+as it was last shown. The game is not sent the command. With no parser
+game on, `/story status` says there's no status line, unless a story is
+called `status`, which it starts.
 
 The chat keeps the game's place after every command, so the game's own
 `save` and `restore` are not needed: they get a note saying so. Any
