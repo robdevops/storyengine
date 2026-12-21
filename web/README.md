@@ -3,7 +3,7 @@
 `player.html` plays a chat-style story game, of the kind whose Android
 package carries an `engine.js` and per-language waypoint JSON files, or,
 for older games of this kind, a Twee story (`StoryData_XX.txt`), from
-the game's own files. It is one self-contained file: no server, no
+the game's own package. It also plays a Twee story of your own. It is one self-contained file: no server, no
 network, no libraries. Open it from disk (`file://`) in a current Chrome,
 Firefox or Safari.
 
@@ -12,7 +12,7 @@ a node graph and their screens as scenes and scripts; the player reads
 those too (see Scene-engine games).
 
 Nothing from any game is built in. The engine, story, choices, styles,
-strings, fonts, music and images all come from the files you drop in.
+strings, fonts, music and images all come from the package you drop in.
 
 ## What to drop
 
@@ -20,11 +20,16 @@ Any of these, onto the drop area or through the buttons:
 
 - the game's Android package: an `.apk`, or an `.xapk`, `.apks` or
   `.apkm` holding its split APKs (it is unpacked in the browser);
-- a `.zip` of the split APKs, or of its extracted files;
-- a folder of its extracted files;
-- the files themselves.
+- a `.zip` of the split APKs, or a slim copy of the package;
+- a Twee story file of your own, `.twee`, `.tw` or `.txt`: one whose
+  name ends in a language, `_XX` or `.XX`, is that language's story, and
+  one with none is the story in one language. It plays with the
+  player's own look and rules.
 
-Files are matched by name, in any folder:
+Files taken out of a package, a folder of them or a `.zip` of them, are
+not read: drop the package. A dropped folder is left out.
+
+Files are matched by name, in any folder of the package:
 
 | File | Needed | Used for |
 | --- | --- | --- |
@@ -1164,8 +1169,8 @@ app's own code that goes with it:
 Some apps are a native engine's: no `engine.js` and no Twee, but a data
 folder (`assets/data/…`) with the story as a node graph, its strings as
 spreadsheets, and its screens as scenes with scripts. Such a game is
-recognised by a `narrative.nge` file; it is read only from a package or
-a folder (the scenes name their files by path, which loose files lose).
+recognised by a `narrative.nge` file; it is read from its package (the
+scenes name their files by path).
 
 | File | Used for |
 | --- | --- |
@@ -1253,10 +1258,9 @@ a folder (the scenes name their files by path, which loose files lose).
 - App code: only the shapes above are recognised; a game whose app
   keeps its rules another way gets the player's own rules. The header's
   lights are not read.
-- The app's look: only from a package (not from a folder of extracted
-  files). The second kind: a speaker's starting panel and avatar side
-  are taken from the shapes above, which may not hold for every such
-  app; countdowns, images and other node types the player draws its own
+- The app's look of the second kind: a speaker's starting panel and
+  avatar side are taken from the shapes above, which may not hold for
+  every such app; countdowns, images and other node types the player draws its own
   way (a link is drawn in a line's panel), and its sounds are the ones
   its code plays, given to rows as for a Twee game's app, a busy line
   apart (*Sounds*, under *App code*), not by the app's own rule for
