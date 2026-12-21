@@ -193,7 +193,9 @@ It caught! The lights are coming back on.
     (`<me>…</me>`, named in `StorySpeakers` or not), `<<d me>>` or
     `default speaker:`, the reader's own: each is posted as a chosen
     reply is, "You: _line_", with no name and no "typing…"
-    (docs/DETAILS.md). `_speaker` is `me` after one.
+    (docs/DETAILS.md). `_speaker` is `me` after one. On a reply
+    keyboard, lines of it in a row are one key, joined with a period
+    where a line ends in no mark of its own.
   - `kept: $count, $won` names variables the story remembers across
     playthroughs, a comma or space between two (Variables, above).
   - `never ask: $age, $email` names variables a `<<textinput>>` never
@@ -823,11 +825,12 @@ language. The index is kept beside the package too, in
 fetched again at most once a day; a file is fetched again only when
 the index gives it another hash.
 
-Downloads happen while the packages are read, when the engine starts
-or `storyengine check` runs, so a story is never read with fixes
-missing that were there before: each request waits at most 10
-seconds, all of a run's at most 30, and a file may hold at most
-16 MiB. Usually nothing is fetched at all: the index is fresh and the
+Downloads happen while the packages are read, when the engine starts,
+reloads its stories or `storyengine check` runs, so a story is never
+read with fixes missing that were there before: each request waits at
+most 10 seconds, all of a run's at most 30, and a file may hold at most
+16 MiB. Each reload is a run of its own, so it tries again what an
+earlier one couldn't fetch. Usually nothing is fetched at all: the index is fresh and the
 files kept. When the address can't be reached, or answers with
 something that isn't valid, what was kept from before is used, else
 nothing, and the engine's log says why; nothing fetched is ever run.
@@ -896,7 +899,9 @@ written over the package. slim copies each fix file of the package
 (`OUT.fix.XX.json`), so the same fixes apply to it; one already there
 with other fixes is left as it is. Put the copy in place of the full
 package, with its fix files: the two in one stories folder are the same
-app, and one is left out.
+app, and one is left out. Run as root, slim gives each file and folder
+it makes the owner and group of the folder it is in; run as another
+user, they are that user's.
 
 A zipped Unity build of a Fungus game made with Mono (Stories in Unity
 builds with Fungus) is made slim too: the copy is a zip of the same

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -330,5 +331,111 @@ Bob opens the window.
 	if !slices.Contains(got, "Bob answers at noon.") || !slices.Contains(got, "Alice remembers the plan.") ||
 		slices.ContainsFunc(got, func(line string) bool { return strings.Contains(line, "When should we leave?") }) {
 		t.Fatalf("expected the selected path without replaying the spoken reply: %q", got)
+	}
+}
+
+// TestStaleKeysPickNothing: a reply key left on screen from an earlier
+// story picks nothing in the next one by its place on the keyboard.
+func TestStaleKeysPickNothing(t *testing.T) {
+	r := newRig(t, nil)
+	dir := filepath.Join(r.dir, "stories")
+	writeStory(t, dir, "first", `:: Start
+Which way?
+<<choice [[North|End]]>>
+<<choice [[South|End]]>>
+:: End
+Done.
+`)
+	writeStory(t, dir, "second", `:: Start
+Tea or coffee?
+<<choice [[Tea|Tea]]>>
+<<choice [[Coffee|Coffee]]>>
+:: Tea
+Alice picked tea.
+:: Coffee
+Alice picked coffee.
+`)
+	r.restart(map[string]string{"STORYENGINE_KEYBOARD": "on"})
+	keyed := from(aliceDM, alice, r.clock.Now())
+	keyed.Network, keyed.Keyboard, keyed.Buttons = "telegram", true, true
+	r.c.tool(storyTool, map[string]string{"args": "first"}, keyed)
+	r.clock.advance(time.Minute)
+	if !slices.ContainsFunc(r.ops(), func(op outboxOp) bool { return slices.Equal(op.Keyboard, []string{"North", "South"}) }) {
+		t.Fatal("expected the first story's reply keys")
+	}
+	plain := from(aliceDM, alice, r.clock.Now())
+	plain.Network, plain.Buttons = "telegram", true
+	r.c.tool(storyTool, map[string]string{"args": "second"}, plain)
+	r.clock.advance(time.Minute)
+	r.ops()
+	keyed = from(aliceDM, alice, r.clock.Now())
+	keyed.Network, keyed.Keyboard, keyed.Buttons = "telegram", true, true
+	r.c.tool(replyTool, map[string]string{"text": "South"}, keyed)
+	r.clock.advance(time.Minute)
+	for _, text := range r.posts() {
+		if strings.Contains(text, "Alice picked") {
+			t.Fatalf("an old key picked a choice: %q", text)
+		}
+	}
+}
+
+// TestOutgoingLineWithoutItsKey: a player line staged on the keyboard
+// is posted as the bot's own and the story goes on once no keyboard
+// can show it, whether the reader types, sends /story or /pick.
+func TestOutgoingLineWithoutItsKey(t *testing.T) {
+	for _, way := range []string{"typed", "story", "pick"} {
+		t.Run(way, func(t *testing.T) {
+			r := newRig(t, nil)
+			writeStory(t, filepath.Join(r.dir, "stories"), "send", ":: StorySettings\nplayer speaker: me\n\n:: Start\n<i>Bob waits.</i>\n<me>I am here.</me>\nBob nods.\n")
+			r.restart(nil)
+			ctx := from(aliceDM, alice, r.clock.Now())
+			ctx.Network, ctx.Keyboard, ctx.Buttons, ctx.KeyboardMax = "telegram", true, true, 128
+			r.c.tool(storyTool, map[string]string{"args": "send"}, ctx)
+			r.clock.advance(time.Minute)
+			if ops := r.ops(); len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{"I am here."}) {
+				t.Fatalf("expected the line on a reply key, got %+v", ops)
+			}
+			r.restart(map[string]string{"STORYENGINE_KEYBOARD": "off"})
+			ctx = from(aliceDM, alice, r.clock.Now())
+			ctx.Network, ctx.Keyboard, ctx.Buttons, ctx.KeyboardMax = "telegram", true, true, 128
+			switch way {
+			case "typed":
+				r.c.tool(replyTool, map[string]string{"text": "a"}, ctx)
+			case "story":
+				r.c.tool(storyTool, map[string]string{"args": ""}, ctx)
+			case "pick":
+				r.c.tool(pickTool, map[string]string{"args": "a"}, ctx)
+			}
+			r.clock.advance(time.Minute)
+			posts := r.posts()
+			if !slices.Contains(posts, "**You**: _I am here._") || !slices.Contains(posts, "Bob nods.") {
+				t.Fatalf("expected the line posted and the story to go on, got %q", posts)
+			}
+		})
+	}
+}
+
+// TestOutgoingLineOldPress: a press from an earlier question, while a
+// staged line's key can't be shown, says the choice has passed and
+// leaves the line staged.
+func TestOutgoingLineOldPress(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "send", ":: StorySettings\nplayer speaker: me\n\n:: Start\n<i>Bob waits.</i>\n<me>I am here.</me>\nBob nods.\n")
+	r.restart(nil)
+	ctx := from(aliceDM, alice, r.clock.Now())
+	ctx.Network, ctx.Keyboard, ctx.Buttons, ctx.KeyboardMax = "telegram", true, true, 128
+	r.c.tool(storyTool, map[string]string{"args": "send"}, ctx)
+	r.clock.advance(time.Minute)
+	r.ops()
+	r.restart(map[string]string{"STORYENGINE_KEYBOARD": "off"})
+	r.s.mu.Lock()
+	old := r.s.chats[aliceDM].Play.Step + 1
+	r.s.mu.Unlock()
+	if got := r.press(fmt.Sprintf("p%d.1", old), aliceDM, alice); got != "That choice has passed." {
+		t.Fatalf("an old press: %q", got)
+	}
+	r.clock.advance(time.Minute)
+	if posts := r.posts(); slices.Contains(posts, "**You**: _I am here._") {
+		t.Fatalf("an old press posted the staged line: %q", posts)
 	}
 }

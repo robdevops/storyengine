@@ -3333,7 +3333,14 @@ function scnSaveSettings() {
   const m = hsNum(SC.vars.music_volume) > 0;
   if (m !== prefs.music) { prefs.music = m; stopFade(true); musicEl.volume = 1; playMusic(); }
   savePrefs();
-  if (!prefs.sound) for (const a of SC.loops.values()) a.pause();
+  scnLoopsSync();
+}
+// the scene's looping sounds: playing while sound is on and the game is on screen, paused, keeping their place, else
+function scnLoopsSync() {
+  const on = SC.on && prefs.sound && !document.hidden && $('#start').hidden;
+  for (const a of SC.loops.values()) {
+    try { if (!on) a.pause(); else if (a.paused) { const p = a.play(); if (p) p.catch(() => {}); } } catch (e) { /* ignore */ }
+  }
 }
 function scnSound(name, args) {
   const raw = String(name || "").replace(/^[sm]'/, ""), loop = /@$/.test(raw), stem = raw.replace(/@$/, "").toLowerCase();
@@ -8460,7 +8467,7 @@ function skdSetVal(ctx, key, v) {
   if (ctx.dry) { ctx.over[key] = v; return; }
   const role = SKD.roles[key];
   if (role === "music") { if (!!v !== prefs.music) toggleMusic(); }
-  else if (role === "sound") { prefs.sound = !!v; savePrefs(); }
+  else if (role === "sound") { prefs.sound = !!v; savePrefs(); scnLoopsSync(); }
   else if (role === "fast") { const sp = speedNames(); if (sp.length > 1 && !!v !== skdFast()) setSpeed(v ? sp[1] : sp[0]); }
   else if (role === "size") { prefs.fs = prefs.fs || {}; prefs.fs[G.gameId] = v; savePrefs(); sizeSkin(); }
   else if (role === "notify") { const k = skdNotifyKey(key); setNotifyMode(k === "on" ? (v ? "grouped" : "off") : !!v === (k === "sep") ? "separate" : "grouped", !!ctx.tap); }
@@ -11989,7 +11996,7 @@ function showStart(msg, err) {
   $('#app').hidden = true;
   $('#start').hidden = false;
   $('#startBack').hidden = !E;
-  stopFade(true); musicEl.pause();
+  stopFade(true); musicEl.pause(); scnLoopsSync();
   startMsg(msg, err);
 }
 let loading = false;
@@ -12035,7 +12042,7 @@ function bindStart() {
       handleInput(list);
     });
   }
-  $('#backToGame').addEventListener('click', () => { if (E) { $('#start').hidden = true; $('#app').hidden = false; refresh(); playMusic(); } });
+  $('#backToGame').addEventListener('click', () => { if (E) { $('#start').hidden = true; $('#app').hidden = false; refresh(); playMusic(); scnLoopsSync(); } });
 }
 
 /* ======================================================================
@@ -12100,7 +12107,7 @@ function openMenu() {
   mus.addEventListener('click', () => { playSfx('tap'); toggleMusic(); openMenu(); });
   const snd = el('button', 'btn' + (prefs.sound ? ' on' : ''),
     oneLine((prefs.sound ? S('hud_turn_sound_off') : S('hud_turn_sound_on')) || ('Sound: ' + (prefs.sound ? 'on' : 'off'))));
-  snd.addEventListener('click', () => { playSfx('tap'); prefs.sound = !prefs.sound; savePrefs(); openMenu(); }); // (the tap first, as the apps: heard turning sound off, not on)
+  snd.addEventListener('click', () => { playSfx('tap'); prefs.sound = !prefs.sound; savePrefs(); scnLoopsSync(); openMenu(); }); // (the tap first, as the apps: heard turning sound off, not on)
   aud.appendChild(mus); aud.appendChild(snd);
   // the browser's notifications, for a story with no app's setting of its own
   if (!appNotifyRow()) {
@@ -12150,10 +12157,11 @@ window.addEventListener('unhandledrejection', (e) => {
   e.preventDefault();
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { stopFade(true); musicEl.pause(); notifyIcon(); notifyEndArm(); return; } // keeps its place; the setting is unchanged
+  if (document.hidden) { stopFade(true); musicEl.pause(); scnLoopsSync(); notifyIcon(); notifyEndArm(); return; } // keeps its place; the setting is unchanged
   clearTimeout(NT.endTimer);
   notifyClear(); // (as the apps clear theirs when they come back)
   playMusic();
+  scnLoopsSync();
   if (E && $('#start').hidden) refresh();
 });
 

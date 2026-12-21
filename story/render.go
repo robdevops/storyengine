@@ -806,8 +806,8 @@ pieces:
 				if t := strings.Join(between, ""); g > 0 && strings.Contains(t, "|") && strings.Trim(t, " \t|") == "" {
 					g = groups[g-1] // joined to the link before
 				}
-				if sim != nil {
-					plainSites = append(plainSites, choiceSite{p.Name, i, 0})
+				if sim.counting() {
+					plainSites = append(plainSites, sim.origins.site(s, p, i, 0))
 				}
 				links = append(links, shown(e.chosen(parseLink(pc.text))))
 				groups = append(groups, g)
@@ -883,8 +883,8 @@ pieces:
 				}
 				for j, m := range macroOrLink.FindAllStringSubmatch(rest, -1) {
 					if m[2] != "" {
-						if sim != nil {
-							choiceSites = append(choiceSites, choiceSite{p.Name, i, j})
+						if sim.counting() {
+							choiceSites = append(choiceSites, sim.origins.site(s, p, i, j))
 						}
 						l := shown(e.chosen(parseLink(m[2])))
 						l.Choice = true

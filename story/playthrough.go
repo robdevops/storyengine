@@ -2,6 +2,7 @@ package story
 
 import (
 	"math/rand/v2"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -16,20 +17,123 @@ type Counts struct {
 	NeverOffered int `json:"never_offered"`
 }
 
-// Identify each link by source position in the expanded passage. Two
-// buttons can lead to the same place, or one can have random targets.
+// Identify each link by where it is written: the passage, which may be
+// one others show with <<display>>, and its place among that passage's
+// own links and macros. Two buttons can lead to the same place, or one
+// can have random targets. A passage shown from many is counted once.
+// A passage whose pieces can't be traced to where they are written
+// counts them by its own pieces, as played: such sites are marked
+// played, so they never share a key with ones counted where written.
 type choiceSite struct {
 	passage     string
 	piece, link int
+	played      bool
 }
 type simulation struct {
-	rng    *rand.Rand
-	random bool
-	unseen map[choiceSite]bool
+	rng     *rand.Rand
+	random  bool
+	unseen  map[choiceSite]bool
+	origins siteOrigins
+}
+
+// siteOrigins is, by passage, where each piece of it as played, with
+// the passages it shows, was written; made as asked for.
+type siteOrigins map[string][]choiceSite
+
+// The marks around a passage expandMarked shows: control characters no
+// story has, so they never meet its text.
+const (
+	shownStart = "\x0e" // then the passage's name, then shownName
+	shownName  = "\x0f"
+	shownEnd   = shownStart + shownName
+)
+
+// shownMark finds those marks in a piece's text.
+var shownMark = regexp.MustCompile(shownStart + "([^" + shownName + "]*)" + shownName)
+
+// expandMarked is expand, with each passage shown marked around.
+func (s *Story) expandMarked(body string, depth int) string {
+	if !strings.Contains(body, "display") {
+		return body
+	}
+	return displayMacro.ReplaceAllStringFunc(body, func(m string) string {
+		p := s.Passages[displayName(displayMacro.FindStringSubmatch(m)[1])]
+		if p == nil || depth >= maxDisplay {
+			return ""
+		}
+		return shownStart + p.Name + shownName + s.expandMarked(p.Body, depth+1) + shownEnd
+	})
+}
+
+// site is the choice site of link j of piece i of passage p as played.
+func (o siteOrigins) site(s *Story, p *Passage, i, j int) choiceSite {
+	at, ok := o[p.Name]
+	if !ok {
+		at = s.originsOf(p)
+		if o != nil {
+			o[p.Name] = at
+		}
+	}
+	if i < len(at) && at[i].passage != "" {
+		return choiceSite{passage: at[i].passage, piece: at[i].piece, link: j}
+	}
+	return choiceSite{passage: p.Name, piece: i, link: j, played: true}
+}
+
+// originsOf is, for each piece of p as played, the passage it is
+// written in and its place among that passage's own links and macros;
+// nil, for each piece to stand for itself, if the marks change how the
+// body splits.
+func (s *Story) originsOf(p *Passage) []choiceSite {
+	plain := split(s.expand(p.Body, 0))
+	marked := split(s.expandMarked(p.Body, 0))
+	type frame struct {
+		passage string
+		n       int
+	}
+	stack := []frame{{passage: p.Name}}
+	var placed []choiceSite // each link or macro of marked, in order
+	for _, pc := range marked {
+		if pc.kind == "text" || pc.kind == "verbatim" {
+			for _, m := range shownMark.FindAllStringSubmatch(pc.text, -1) {
+				if m[1] == "" {
+					stack = stack[:max(len(stack)-1, 1)]
+				} else {
+					stack = append(stack, frame{passage: m[1]})
+				}
+			}
+			continue
+		}
+		top := &stack[len(stack)-1]
+		placed = append(placed, choiceSite{passage: top.passage, piece: top.n})
+		top.n++
+	}
+	out := make([]choiceSite, len(plain))
+	k := 0
+	for i, pc := range plain {
+		if pc.kind == "text" || pc.kind == "verbatim" {
+			continue
+		}
+		if k >= len(placed) {
+			return nil
+		}
+		out[i] = placed[k]
+		k++
+	}
+	if k != len(placed) {
+		return nil
+	}
+	return out
+}
+
+// counting reports whether sim counts the choices offered: a
+// playthrough's does, a preview's doesn't.
+func (sim *simulation) counting() bool {
+	return sim != nil && sim.unseen != nil
 }
 
 func (sim *simulation) offered(sites []choiceSite, n int) {
-	if sim != nil {
+	if sim.counting() {
 		for _, site := range sites[:n] {
 			delete(sim.unseen, site)
 		}
@@ -38,7 +142,7 @@ func (sim *simulation) offered(sites []choiceSite, n int) {
 
 // Inventory potential buttons before taking any branches. Exclude
 // delays, automatic links, typed inputs and display-only passages.
-func (s *Story) choiceSites() map[choiceSite]bool {
+func (s *Story) choiceSites(origins siteOrigins) map[choiceSite]bool {
 	sites := map[choiceSite]bool{}
 	reach, _ := s.reach()
 	for name := range reach {
@@ -83,12 +187,12 @@ func (s *Story) choiceSites() map[choiceSite]bool {
 					}
 					for j, m := range macroOrLink.FindAllStringSubmatch(rest, -1) {
 						if m[2] != "" {
-							sites[choiceSite{name, i, j}] = true
+							sites[origins.site(s, p, i, j)] = true
 						}
 					}
 				}
 			case "link":
-				site := choiceSite{name, i, 0}
+				site := origins.site(s, p, i, 0)
 				if _, delay, _ := delayLink(parseLink(pc.text).Text); delay {
 					if len(path) == 0 {
 						automatic = true
@@ -134,7 +238,8 @@ func (s *Story) Playthrough(seed uint64, runs, limit int) Counts {
 		ends[name] = false
 	}
 	c.Listed = len(ends)
-	sim := simulation{unseen: s.choiceSites()}
+	origins := siteOrigins{}
+	sim := simulation{unseen: s.choiceSites(origins), origins: origins}
 	kept := Vars{}
 	for i := range runs {
 		sim.rng = rand.New(rand.NewPCG(seed, uint64(i)))

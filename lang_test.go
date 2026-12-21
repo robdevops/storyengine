@@ -491,3 +491,27 @@ func TestLanguageReply(t *testing.T) {
 		t.Fatal("cancelled prompt started a story")
 	}
 }
+
+// TestLangQuestionLeavesStoryReplies: while the language question waits
+// and a story is on, a reply that is no language code answers the
+// story's open choice; a code still answers the question.
+func TestLangQuestionLeavesStoryReplies(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "walk", ":: Start\nWhere to?\n<<choice [[Park|Park]]>>\n<<choice [[Beach|Beach]]>>\n:: Park\nAlice reaches the park.\n:: Beach\nAlice reaches the beach.\n")
+	r.writeTales("tale_en", "tale_de")
+	r.story("walk", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	r.ops()
+	if got := words(r.story("Alice and Bob", aliceDM, alice, false)); !strings.HasPrefix(got, "Which language") {
+		t.Fatalf("no language asked %q", got)
+	}
+	r.c.tool(replyTool, map[string]string{"text": "b"}, from(aliceDM, alice, r.clock.Now()))
+	r.clock.advance(time.Minute)
+	if posts := r.posts(); !slices.Contains(posts, "Alice reaches the beach.") {
+		t.Fatalf("the story's choice wasn't answered: %q", posts)
+	}
+	r.c.tool(replyTool, map[string]string{"text": "de"}, from(aliceDM, alice, r.clock.Now()))
+	if p := r.chatState(aliceDM).Play; p == nil || p.Story != "tale_de" {
+		t.Fatalf("the language answer didn't start the story: %+v", p)
+	}
+}

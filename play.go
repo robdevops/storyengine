@@ -82,11 +82,16 @@ type play struct {
 	UsedKeys   bool          `json:"usedKeys,omitempty"`   // this play has shown reply keys
 	ChoiceKeys []string      `json:"choiceKeys,omitempty"` // shortcuts on the current text menu
 	SpeechKeys []speechKey   `json:"speechKeys,omitempty"`
-	Keys       []string      `json:"keys,omitempty"`    // the labels on the DM's reply keyboard now
-	Mark       *mark         `json:"mark,omitempty"`    // the last checkpoint reached
-	Reached    []mark        `json:"reached,omitempty"` // every checkpoint reached, in the order first reached; none saved before it was kept
-	Watch      string        `json:"watch,omitempty"`   // the ID of the watch that takes typed answers
-	Run        int           `json:"run,omitempty"`     // the chat's count of plays, this one's
+	Keys       []string      `json:"keys,omitempty"` // the labels on the DM's reply keyboard now
+	// KeysRun and KeysStep are the run and step Keys were last posted or
+	// confirmed for: a key tapped from another story's keyboard, or an
+	// earlier question's, picks nothing by its place (liveKeys).
+	KeysRun  int    `json:"keysRun,omitempty"`
+	KeysStep int    `json:"keysStep,omitempty"`
+	Mark     *mark  `json:"mark,omitempty"`    // the last checkpoint reached
+	Reached  []mark `json:"reached,omitempty"` // every checkpoint reached, in the order first reached; none saved before it was kept
+	Watch    string `json:"watch,omitempty"`   // the ID of the watch that takes typed answers
+	Run      int    `json:"run,omitempty"`     // the chat's count of plays, this one's
 	// AskedAt is when the open question was last posted, and Reminded how
 	// many reminders of it have been posted since: the reminders still to
 	// come follow from them (remindAt).
@@ -601,7 +606,7 @@ func (s *server) installLocked(c *addon.Context, ch *chat, p *play) {
 	keep(ch, s.stories[p.Story], p)
 	ch.Map, p.mapAt = p.mapAt, nil
 	if old := ch.Play; old != nil {
-		p.Keys = old.Keys
+		p.Keys, p.KeysRun, p.KeysStep = old.Keys, old.KeysRun, old.KeysStep
 		s.dropRunLocked(c.Chat, old.Run)
 		s.unwatchLocked(c.Chat, old)
 	}
@@ -898,6 +903,11 @@ func (s *server) clearLanguageLocked(chat string, ch *chat) {
 	}
 }
 
+// code is the place of the language text names among q's, or -1.
+func (q *languageQuestion) code(text string) int {
+	return slices.Index(q.codes, strings.ToLower(strings.TrimSpace(text)))
+}
+
 func (q *languageQuestion) prompt() string {
 	codes := slices.Sorted(slices.Values(q.codes))
 	example := codes[0]
@@ -927,7 +937,7 @@ func (s *server) askLanguageLocked(chat string, ch *chat, e entry) addon.Result 
 // Watch calls deliver posts through the outbox, not the tool's text.
 func (s *server) chooseLanguageLocked(c *addon.Context, ch *chat, text string) {
 	q := ch.pendingLang
-	i := slices.Index(q.codes, strings.ToLower(text))
+	i := q.code(text)
 	if i < 0 {
 		s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: q.prompt()})
 		return
@@ -1289,11 +1299,37 @@ func textChoiceKeys(choices []story.Link) []string {
 	return keys
 }
 
+// menuOrder is the order a text menu lists its choices in, by their
+// shortcut keys: the letters in order, then numbered options in their
+// story order.
+func menuOrder(keys []string) []int {
+	order := make([]int, len(keys))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortFunc(order, func(i, j int) int {
+		a, b := keys[i], keys[j]
+		if a[0] < 'a' && b[0] < 'a' {
+			return cmp.Compare(i, j)
+		}
+		if a[0] < 'a' {
+			return 1
+		}
+		if b[0] < 'a' {
+			return -1
+		}
+		return strings.Compare(a, b)
+	})
+	return order
+}
+
 // choiceOf returns a one-based index for a displayed shortcut or an
-// ordinal number. Older saves and button menus use positional letters.
+// ordinal number: on a text menu, the number counts the lines as
+// listed. Older saves and button menus use positional letters.
 func choiceOf(text string, n int, keys []string) int {
 	t := strings.ToLower(strings.TrimSpace(text))
-	if len(keys) == n && n > 0 {
+	keyed := len(keys) == n && n > 0
+	if keyed {
 		if i := slices.Index(keys, t); i >= 0 {
 			return i + 1
 		}
@@ -1305,6 +1341,9 @@ func choiceOf(text string, n int, keys []string) int {
 		}
 	}
 	if v, err := strconv.Atoi(t); err == nil && v >= 1 && v <= n {
+		if keyed {
+			return menuOrder(keys)[v-1] + 1
+		}
 		return v
 	}
 	return 0
@@ -1363,6 +1402,16 @@ func (s *server) wantKeys(p *play) []string {
 	return keys
 }
 
+// liveKeys is p.Keys if they were made for p's run and step: nil for
+// keys left on screen from another story, or from an earlier question
+// while the DM showed none, whose places mean nothing now.
+func (p *play) liveKeys() []string {
+	if p.KeysRun != p.Run || p.KeysStep != p.Step {
+		return nil
+	}
+	return p.Keys
+}
+
 func (s *server) hasOutgoingMenu(p *play) bool {
 	st := s.stories[p.Story]
 	return st != nil && st.Player != "" || slices.ContainsFunc(p.Choices, func(c story.Link) bool {
@@ -1418,6 +1467,14 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	p.ChoiceKeys = nil
 	if p.Outgoing != "" {
 		p.Open = true
+		if !slices.Equal(s.wantKeys(p), []string{p.Outgoing}) {
+			// The keyboard can't show it now: it goes as the bot's post.
+			if ask != "" || len(images) > 0 {
+				s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: ask, Images: images})
+			}
+			s.sendOutgoingLocked(chat, p, "")
+			return
+		}
 		p.Due, p.Typing = time.Time{}, time.Time{}
 		p.AskedAt, p.Reminded = s.clock.Now(), 0
 		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: cmp.Or(ask, statusLine("Choose your dialogue")), Images: images})
@@ -1478,20 +1535,7 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 		}
 		if !p.Buttons {
 			p.ChoiceKeys = textChoiceKeys(p.Choices)
-			slices.SortFunc(order, func(i, j int) int {
-				a, b := p.ChoiceKeys[i], p.ChoiceKeys[j]
-				// Numbered options follow the letters, in their original order.
-				if a[0] < 'a' && b[0] < 'a' {
-					return cmp.Compare(i, j)
-				}
-				if a[0] < 'a' {
-					return 1
-				}
-				if b[0] < 'a' {
-					return -1
-				}
-				return strings.Compare(a, b)
-			})
+			order = menuOrder(p.ChoiceKeys)
 		}
 		for _, i := range order {
 			key := choiceLetter(i)
@@ -1946,6 +1990,21 @@ func (s *server) openOutgoingLocked(p *play, line, text string, following []stri
 	return true
 }
 
+// sendOutgoingLocked sends p's staged player line and goes on: sent is
+// the player's message that sent it, or "" for the bot to post it, as
+// it posts a player line with no keyboard. s.mu is held.
+func (s *server) sendOutgoingLocked(chat string, p *play, sent string) {
+	line := sent
+	if sent == "" {
+		line = p.Outgoing
+		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: outboundLine(line)})
+	}
+	p.Outgoing, p.Open = "", false
+	p.Said = append(p.Said, line)[max(len(p.Said)+1-maxSaid, 0):]
+	s.dueFirst(p, s.fastLocked(chat, p), s.clock.Now(), p.Last)
+	s.armLocked(chat, p)
+}
+
 // posts reports whether p's next step, as tick takes it, posts: all but
 // going on to the next passage. A delay may post nothing, but waits for a
 // token all the same.
@@ -1974,6 +2033,9 @@ func (s *server) postLocked(p *play, op addon.Op) string {
 		}
 		p.Keys = want
 		p.UsedKeys = p.UsedKeys || len(want) > 0
+	}
+	if p.Keyboard {
+		p.KeysRun, p.KeysStep = p.Run, p.Step
 	}
 	if p.Loud {
 		p.Loud = false
@@ -2444,13 +2506,17 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	ch := s.chats[c.Chat]
 	if ch != nil && ch.pendingLang != nil {
 		if s.clock.Now().Before(ch.pendingLang.until) {
-			s.chooseLanguageLocked(c, ch, text)
-			watch := s.watchLocked(c.Chat)
-			s.mu.Unlock()
-			s.save()
-			return s.renew(watch, addon.Result{}), nil
+			// With a story on, an answer that is no code is the story's.
+			if ch.Play == nil || ch.pendingLang.code(text) >= 0 {
+				s.chooseLanguageLocked(c, ch, text)
+				watch := s.watchLocked(c.Chat)
+				s.mu.Unlock()
+				s.save()
+				return s.renew(watch, addon.Result{}), nil
+			}
+		} else {
+			ch.pendingLang = nil
 		}
-		ch.pendingLang = nil
 	}
 	if ch == nil || ch.Play == nil {
 		s.mu.Unlock()
@@ -2468,21 +2534,21 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	case !p.Open: // the other side is busy: it sits there unread
 	case p.Outgoing != "":
 		if slices.Equal(strings.Fields(text), strings.Fields(p.Outgoing)) {
-			p.Said = append(p.Said, text)[max(len(p.Said)+1-maxSaid, 0):]
-			p.Outgoing, p.Open = "", false
-			s.dueFirst(p, s.fastLocked(c.Chat, p), now, p.Last)
-			s.armLocked(c.Chat, p)
+			s.sendOutgoingLocked(c.Chat, p, text)
+		} else if !slices.Equal(s.wantKeys(p), []string{p.Outgoing}) {
+			s.sendOutgoingLocked(c.Chat, p, "") // its key is gone: nothing else could send it
 		}
 	case text == "":
 		s.hintLocked(c.Chat, p)
 	case p.Input != nil:
 		s.answerLocked(c, p, text)
 	default:
-		if i := slices.IndexFunc(p.SpeechKeys, func(k speechKey) bool { return k.Text == text }); i >= 0 && slices.Contains(p.Keys, text) {
+		keys := p.liveKeys()
+		if i := slices.IndexFunc(p.SpeechKeys, func(k speechKey) bool { return k.Text == text }); i >= 0 && slices.Contains(keys, text) {
 			s.takeSpeechKeyLocked(c, ch, p, p.SpeechKeys[i])
 			break
 		}
-		n := slices.Index(p.Keys, text) + 1
+		n := slices.Index(keys, text) + 1
 		if len(p.SpeechKeys) != 0 {
 			n = 0
 		}
@@ -3236,6 +3302,12 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool, sentK
 	switch {
 	case !p.Open:
 		return "", "There's no choice to make right now."
+	case p.Outgoing != "" && !slices.Equal(s.wantKeys(p), []string{p.Outgoing}):
+		if step >= 0 && step != p.Step {
+			return "", "That choice has passed."
+		}
+		s.sendOutgoingLocked(c.Chat, p, "") // its key is gone: the story goes on
+		return "", ""
 	case p.Outgoing != "":
 		return "", "Send the outgoing message to continue."
 	case p.Input != nil:

@@ -298,6 +298,7 @@ func (s *server) finish(st saved) {
 // sharing a title.
 func (s *server) loadStories() error {
 	s.extras, s.extraOf, s.extraAt = map[string][]string{}, map[string]string{}, map[string]int{}
+	remote.newRun()
 	entries, err := os.ReadDir(s.cfg.StoryDir)
 	if err != nil {
 		s.log.Printf("no stories: STORY_DIR can't be read (%v)", err)

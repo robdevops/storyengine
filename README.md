@@ -62,6 +62,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   in German from then on; without a language, in the one picked last.
   On Signal, a story in several languages named without one asks which,
   until you've picked one it has. Reply with just the code, such as `en`.
+  With a story on, any other reply still answers that story.
   Send `/story continue` or `/story` to resume.
   Send `/story stop` or `/story end` to stop playing. From a group, `/story name` starts it
   in English in your DM. A story already on keeps its language.
@@ -73,7 +74,9 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   or starts with a visible story event, the whole menu uses inline buttons. A keyboard takes up to five keys of
   128 characters each with a compatible Signalbot build. If a combined
   reply is too long, its first line is offered and the remaining dialogue
-  follows in order. The keys send the player's message directly. Outgoing lines posted by the bot use the bold **You**:
+  follows in order. The keys send the player's message directly. If a
+  staged line's key can no longer be shown, the bot posts the line
+  itself and the story goes on. Outgoing lines posted by the bot use the bold **You**:
   prefix. Set `STORYENGINE_KEYBOARD=on` to use reply keys on ordinary
   menus too, or `off` to disable reply keys.
   On Signal, the message lists choices in italics with letter shortcuts.
@@ -81,8 +84,8 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   Reply with a
   letter, or in your own words. `/pick` and the
   letter works everywhere too.
-- **Typed answers:** you can also just type your answer. "2" or a
-  choice's words pick it at once; anything else, the bot's model reads
+- **Typed answers:** you can also just type your answer. "2" (the
+  second line as listed) or a choice's words pick it at once; anything else, the bot's model reads
   and picks the choice you meant. Your own message stands for what you
   said: the bot doesn't repeat the choice. If it isn't one of them, the
   bot points you to the question above.
@@ -475,13 +478,18 @@ individual decisions appear in the report. You can save the table with
   load has zero runs and one error. Stuck runs reached the step limit.
   Either condition gives exit status 1 after reporting.
 - Never offered counts potential buttons in reachable passages that no
-  run showed. A button shown counts even if never picked. Conditional
-  links make this a coverage estimate, not proof of a broken path.
+  run showed. A button shown counts even if never picked. A button in a
+  passage that others show with `<<display>>` counts once, where it is
+  written. Conditional links make this a coverage estimate, not proof of
+  a broken path.
 
 Folder runs save `playthrough-results.json` in that folder. Use `-o FILE`
 to choose another destination or save a single story's results. An
 existing report is compared before replacement. Use `-compare FILE` to
 select a different baseline. Comparisons require the same seed, runs and
-step limit. They show count changes for matching checksum and story
-numbers. Replacing an archive changes its checksum, so it appears as a
-removal and an addition.
+step limit. They show count changes for the same story of the same
+checksum. The report keeps a hash of each story's language, and an
+extra story's start, to match them. So a story added before another
+doesn't shift it, and a renamed archive still matches. A report saved
+before that is matched by story number. Replacing an archive
+changes its checksum, so it appears as a removal and an addition.
