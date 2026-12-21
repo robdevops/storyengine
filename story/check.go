@@ -34,6 +34,16 @@ func check(s *Story, each bool) []string {
 	if s.BadReleased != "" {
 		out = append(out, fmt.Sprintf("%s: released: %q isn't a date, like 2019-03-07 or 7 March 2019; the story is listed as undated", where(s.Passages["StorySettings"]), clip(s.BadReleased)))
 	}
+	if s.BadBusy != "" {
+		out = append(out, fmt.Sprintf("%s: busy: %q is neither \"every delay\" nor \"own only\"; the busy line is posted at delays of 30s or more", where(s.Passages["StorySettings"]), clip(s.BadBusy)))
+	}
+	if n := s.MacroUses("audio"); n > 0 && (s.Sound == nil || s.Sound.Open == nil) {
+		lines := "lines"
+		if n == 1 {
+			lines = "line"
+		}
+		out = append(out, fmt.Sprintf("%d <<audio>> %s, with no sounds to play: each line is posted as its text alone", n, lines))
+	}
 	for _, why := range s.badAfterEnd {
 		out = append(out, fmt.Sprintf("%s: %s, left out", where(s.Passages["StoryAfterEnd"]), why))
 	}
@@ -219,6 +229,10 @@ func check(s *Story, each bool) []string {
 				case "img", "offerimg":
 					if imgName(rest) == "" {
 						out = append(out, fmt.Sprintf("%s: an <<img>> that names no picture, a name with no space or one in double quotes, left out", where(p)))
+					}
+				case "audio":
+					if imgName(rest) == "" {
+						out = append(out, fmt.Sprintf("%s: an <<audio>> that names no clip, a name with no space or one in double quotes, left out", where(p)))
 					}
 				case "beat":
 					if _, ok := beatOf(rest); !ok {

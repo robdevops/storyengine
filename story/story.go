@@ -44,7 +44,13 @@ type Story struct {
 	// posted at every delay, however short. A waypoints story has it, as
 	// its apps do.
 	BusyAlways bool
-	Wait       *Passage // StoryWaiting: posted to remind a chat of a question unanswered, if there is one
+	// BusyOwn is StorySettings' "busy: own only": no busy line is posted
+	// at a delay, however long, unless its link has its own (OwnBusy).
+	BusyOwn bool
+	// BadBusy is a "busy:" value that is neither "every delay" nor "own
+	// only", for Check to report; "" if there is none.
+	BadBusy string
+	Wait    *Passage // StoryWaiting: posted to remind a chat of a question unanswered, if there is one
 	// Status is StoryStatus: what the story's app shows in a header,
 	// posted with a question when it has changed, if there is one.
 	Status *Passage
@@ -147,6 +153,9 @@ type Story struct {
 	// place of a line, set by the caller, from the game package; nil for
 	// none.
 	Picture *Picture
+	// Sound is how the story's app plays a sound clip, set by the caller,
+	// from the game package; nil for none, when an <<audio>> is left out.
+	Sound *Sound `json:"-"`
 	// Voices is how the story's app shows who says each line, with a
 	// picture beside it, for a chat to show in its own way; nil for none,
 	// when each line shows as the story has it.
@@ -229,6 +238,12 @@ type Picture struct {
 	Slow   bool
 }
 
+// Sound reads the sound clips the story's <<audio NAME>> macros play:
+// Open reads clip NAME's file from the game package.
+type Sound struct {
+	Open func(name string) ([]byte, error)
+}
+
 // Origin is the passage the passage name was split from at a pause, or
 // name itself if it is no such part.
 func (s *Story) Origin(name string) string {
@@ -284,6 +299,23 @@ func (s *Story) Imgs() []string {
 	for _, p := range s.Passages {
 		for _, pc := range split(p.Body) {
 			if m, rest := macroName(pc.text); pc.kind == "macro" && (m == "img" || m == "offerimg") {
+				if name := imgName(rest); name != "" && !slices.Contains(out, name) {
+					out = append(out, name)
+				}
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Sounds is the name of each clip the story's <<audio>> macros play, once
+// each, in order.
+func (s *Story) Sounds() []string {
+	var out []string
+	for _, p := range s.Passages {
+		for _, pc := range split(p.Body) {
+			if m, rest := macroName(pc.text); pc.kind == "macro" && m == "audio" {
 				if name := imgName(rest); name != "" && !slices.Contains(out, name) {
 					out = append(out, name)
 				}
@@ -500,7 +532,16 @@ func ParseLayered(r io.Reader, name string, derived io.Reader) (*Story, error) {
 					s.Formerly = append(s.Formerly, strings.ToLower(f))
 				}
 			case k == "busy":
-				s.BusyAlways = strings.EqualFold(strings.Join(strings.Fields(v), " "), "every delay")
+				s.BusyAlways, s.BusyOwn, s.BadBusy = false, false, ""
+				switch w := strings.ToLower(strings.Join(strings.Fields(v), " ")); w {
+				case "every delay":
+					s.BusyAlways = true
+				case "own only":
+					s.BusyOwn = true
+				case "":
+				default:
+					s.BadBusy = v
+				}
 			case k == "pace":
 				s.Timing, s.BadPace = nil, ""
 				if t, err := ParseTiming(v); err == nil {

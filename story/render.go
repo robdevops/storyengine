@@ -64,6 +64,10 @@ type Result struct {
 	// place in Lines: the picture's file in the game package. Such a
 	// line's text, perhaps "", goes with the picture.
 	Pictures map[int]string `json:",omitempty"`
+	// Audio are the lines that play a sound clip (see Sound), by their
+	// place in Lines: the clip's file in the game package. Such a line's
+	// text, perhaps "", goes with the clip.
+	Audio map[int]string `json:",omitempty"`
 	// PictureOffers marks pictures or notes that require a decision before being shown.
 	PictureOffers map[int]bool `json:",omitempty"`
 	// PictureRequests pairs a notification line with its later picture offer.
@@ -591,7 +595,7 @@ func (s *Story) renderResult(p *Passage, v Vars, seen Visits, temp Vars, prev st
 	r, err := s.render(p, v, seen, temp, prev, sim, interactive, continuation)
 	if err == nil && r.Decision == nil {
 		if _, ok := s.Ending(p.Name); ok { // listed in StoryEndings: its links are not followed
-			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, PictureOffers: r.PictureOffers, PictureRequests: r.PictureRequests, Voices: r.Voices, Player: r.Player, Thoughts: r.Thoughts, Ticks: r.Ticks}
+			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, Audio: r.Audio, PictureOffers: r.PictureOffers, PictureRequests: r.PictureRequests, Voices: r.Voices, Player: r.Player, Thoughts: r.Thoughts, Ticks: r.Ticks}
 		}
 	}
 	return r, err
@@ -625,6 +629,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	offeredContent, thought := false, false
 	request := ""
 	img := ""       // the package's picture an <<img>> shows on the line being rendered
+	audio := ""     // the package's sound clip an <<audio>> plays on the line being rendered
 	var ticks []int // the lines of a countdown
 	add := func(t string) {
 		r.Lines = append(r.Lines, t)
@@ -666,8 +671,8 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 			t, who = bare, said
 		}
 		said = ""
-		pic, offered, key, inner := img, offeredContent, request, thought
-		img, offeredContent, request, thought = "", false, "", false
+		pic, sound, offered, key, inner := img, audio, offeredContent, request, thought
+		img, audio, offeredContent, request, thought = "", "", false, "", false
 		if asking {
 			input.After, asking = entities(strings.TrimSpace(bare)), false
 			return
@@ -682,7 +687,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 		if who == "" && s.DefaultSpeaker != "" && !Bracketed(strings.TrimSpace(t)) {
 			who = s.DefaultSpeaker
 		}
-		if t = strings.TrimRight(strings.TrimSpace(t), "| \t"); t != "" || pic != "" || key != "" { // a "|" between or after choices is no text
+		if t = strings.TrimRight(strings.TrimSpace(t), "| \t"); t != "" || pic != "" || sound != "" || key != "" { // a "|" between or after choices is no text
 			if key != "" {
 				if r.PictureRequests == nil {
 					r.PictureRequests = map[int]string{}
@@ -695,13 +700,19 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 				}
 				r.Pictures[len(r.Lines)] = pic
 			}
+			if sound != "" { // <<audio>>: the line, perhaps empty, plays the clip
+				if r.Audio == nil {
+					r.Audio = map[int]string{}
+				}
+				r.Audio[len(r.Lines)] = sound
+			}
 			if offered {
 				if r.PictureOffers == nil {
 					r.PictureOffers = map[int]bool{}
 				}
 				r.PictureOffers[len(r.Lines)] = true
 			}
-			if pic == "" && s.endMark(bare) {
+			if pic == "" && sound == "" && s.endMark(bare) {
 				if marked < 0 {
 					marked = len(links)
 				}
@@ -961,6 +972,10 @@ pieces:
 				if file := imgName(rest); file != "" && active() && silent == 0 && s.Picture != nil && s.Picture.Open != nil {
 					img, offeredContent = file, name == "offerimg"
 				}
+			case "audio": // <<audio NAME>>: the line plays the package's sound clip NAME
+				if file := imgName(rest); file != "" && active() && silent == 0 && s.Sound != nil && s.Sound.Open != nil {
+					audio = file
+				}
 			case "d": // <<d id>>…<<endd>>: the line is id's
 				if active() && silent == 0 {
 					said = strings.ToLower(strings.TrimSpace(rest))
@@ -1126,6 +1141,7 @@ func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, at 
 			}
 			*beats = slices.Delete(*beats, k, k+1)
 			r.Pictures = shifted(r.Pictures, k)
+			r.Audio = shifted(r.Audio, k)
 			r.PictureOffers = shifted(r.PictureOffers, k)
 			r.PictureRequests = shifted(r.PictureRequests, k)
 			r.Player = shifted(r.Player, k)
