@@ -42,6 +42,9 @@ type machine struct {
 	// first says a choice was taken and no posting line has come since:
 	// the next one is read whole for the reading time (Host.ReadLength).
 	first bool
+	// text is the line being read as the story wrote it, before Clean,
+	// for the reading time (Host.ReadLength).
+	text string
 
 	moved   bool // the journey has started
 	origin  int  // where the journey is
@@ -211,6 +214,7 @@ func (m *machine) advance() event {
 	m.n++
 	if err == nil {
 		if line := Clean(text); line != "" {
+			m.text = text
 			m.read(line, &ev)
 		}
 	}
@@ -291,7 +295,7 @@ func (m *machine) post(line string, cl Class, prefixed bool, ev *event) {
 	if m.clocked() && cl.Kind != KindTyping {
 		// The reading time: after the day rule, so the line itself is on
 		// the clock as it was, and before the next Continue.
-		m.clock.Read(m.e.host.ReadLength(line, m.first))
+		m.clock.Read(m.e.host.ReadLength(m.text, m.first))
 	}
 	m.first = false
 	m.posted, m.lastPost = true, cl.Kind

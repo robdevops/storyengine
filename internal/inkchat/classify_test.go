@@ -1046,7 +1046,11 @@ func TestReadLength(t *testing.T) {
 		{"Alice = \u00e9t\u00e9", false, 3}, // accents are one each
 		{"Alice = Hi \U0001F600", false, 5}, // an emoji is two
 		{"Alice = " + setA.pic + " beach", false, len(setA.pic) + 6},
-		{"  Alice = Hi \t", false, 2},
+		// The app trims only spaces and line breaks, then turns tabs
+		// into spaces: the tab and the space before it count.
+		{"  Alice = Hi \t\n", false, 4},
+		{"Alice = Hi\u3000", false, 3}, // so does an ideographic space
+		{"\x00Alice = Hi\x00", false, 2},
 		{"Hi there", false, 8},
 		{"", false, 0},
 	} {

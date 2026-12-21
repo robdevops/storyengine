@@ -1019,3 +1019,21 @@ func TestReadingTime(t *testing.T) {
 		}
 	}
 }
+
+// TestReadingTimeUnclocked: a part with no clock counts nothing toward
+// the reading time, and nothing of it carries into a clocked part. The
+// 999 characters of the first part, counted, would leave 499 over (its
+// minute the clock line then sets aside), and the second's "Hi" would
+// take the clock past midnight before its last line.
+func TestReadingTimeUnclocked(t *testing.T) {
+	first := tale{s: setA, bare: true, root: []any{"Alice = " + strings.Repeat("a", 999)}}
+	second := tale{s: setA, root: []any{"{C} 23:59", "Alice = Hi", "Alice = End", finish()}}
+	e := withK(engine(t, Options{}, first, second), 3)
+	r := e.Run(rand.New(rand.NewPCG(1, 0)), 200, nil)
+	if r.Err != nil || r.End == "" {
+		t.Fatalf("run: %+v", r)
+	}
+	if got := r.Counts["days"]; got != 1 {
+		t.Errorf("%d days, want 1", got)
+	}
+}

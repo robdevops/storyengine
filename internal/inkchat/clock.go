@@ -22,7 +22,7 @@ const longWait = 5 * time.Minute
 // gained only once the count is over readChars (501 characters move it,
 // 500 do not). Like longWait, it is the app's clock rule, which no
 // story's content gives away. Measured against the game rules it
-// reproduces, leaving it out moves a day break in 3 to 13 of 300 runs
+// reproduces, leaving it out moves a day break in 2 to 13 of 300 runs
 // per language and changes the day counter read in 2 to 4 of them.
 // Which characters count is Host.ReadLength's rule.
 const (

@@ -1634,7 +1634,9 @@ the chat's real time:
   (the prefix ends one space after its `=`), a picture or voice line
   with its head and name; the first line after a choice counts whole.
   Characters are counted as the app's strings count them, in UTF-16
-  units: an emoji outside the Basic Multilingual Plane counts two.
+  units: an emoji outside the Basic Multilingual Plane counts two. The
+  app trims only spaces and line breaks from a line's ends and turns
+  tabs into spaces, so a tab or another space character there counts.
   Waits, clock lines and cues count nothing, and neither do parts with
   no clock.
 - **k** is read from the story itself: the story is played 10 times,

@@ -20,7 +20,7 @@ import (
 // Rev is the revision of the host's rules. Bump it whenever a rule here
 // changes what a line becomes: saved play paths hash it, so every saved
 // play is carried onto the new rules.
-const Rev = 2
+const Rev = 3
 
 // Kind is what the host makes of a line.
 type Kind int
@@ -192,8 +192,15 @@ func (h *Host) split(line string) (tok, body string) {
 // own counts. Characters are UTF-16 code units, the app's string
 // lengths: a character outside the Basic Multilingual Plane, as most
 // emoji are, counts two.
-func (h *Host) ReadLength(line string, whole bool) int {
-	line = Clean(line)
+//
+// text is the line as the story wrote it, before Clean: the app trims
+// less than the engine does, only spaces and line breaks at the ends,
+// and turns tabs into spaces after that trim, so a tab or another space
+// character at an end counts.
+func (h *Host) ReadLength(text string, whole bool) int {
+	line := strings.ReplaceAll(text, "\x00", "")
+	line = strings.Trim(line, " \n")
+	line = strings.ReplaceAll(line, "\t", " ")
 	if !whole && h.d.Convention {
 		if m := speakRe.FindStringIndex(line); m != nil {
 			if r, n := utf8.DecodeRuneInString(line[m[1]:]); n > 0 && unicode.IsSpace(r) {
