@@ -37,9 +37,9 @@ import (
 // then used as a fix file is (fix.go). A fix file put there by hand
 // always wins. The index is kept beside the package too, in
 // .storyengine-fixes-index.json, and fetched again at most once a day.
-// Downloads happen while the packages are read, as the engine starts or
-// check runs: a request waits at most remoteTimeout, and all of them at
-// most remoteBudget a run; after that, or when the address can't be
+// Downloads happen while the packages are read, as the engine starts,
+// reloads or check runs: a request waits at most remoteTimeout, and all
+// of them at most remoteBudget a run, each reload being one (newRun); after that, or when the address can't be
 // reached, what was kept from before is used, else nothing. Nothing
 // fetched is run: a downloaded file is only ever read as a fix file.
 
@@ -108,6 +108,22 @@ func newRemote(raw string, logf func(string, ...any)) (*remoteFixes, error) {
 	}}
 	return &remoteFixes{base: strings.TrimRight(raw, "/"), client: client, logf: logf, now: time.Now,
 		failed: map[string]string{}, logged: map[string]bool{}}, nil
+}
+
+// newRun starts a new run of reading the packages, as a reload or scan
+// does in the same process: the time for requests, the index and the
+// files that couldn't be fetched start afresh, so a later run fetches
+// what an earlier one couldn't, and an index fetched long ago is
+// fetched again when it is due.
+func (r *remoteFixes) newRun() {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.deadline, r.tried = time.Time{}, false
+	r.index, r.indexRaw, r.indexAt, r.indexErr = nil, nil, time.Time{}, ""
+	r.failed, r.logged = map[string]string{}, map[string]bool{}
 }
 
 // remoteIndex is an index of the files at an address.

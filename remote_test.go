@@ -540,3 +540,35 @@ func TestRemoteCantKeep(t *testing.T) {
 	t.Cleanup(func() { os.Chmod(filepath.Dir(pkg), 0o755) })
 	check(t, pkg)
 }
+
+// TestRemoteNewRun: each reload is a run of its own: one whose index
+// took all the time for downloads leaves the file for the next reload,
+// which fetches it.
+func TestRemoteNewRun(t *testing.T) {
+	r := newRig(t, nil)
+	files := map[string]string{"a/one.json": remoteFix("Hallo.")}
+	pkg := remotePkg(t, filepath.Join(r.dir, "stories"), remoteApp, "1.0")
+	clock := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	site := remoteSite(t, files, cnEntry("a/one.json", pkgFor("1.0", 1, true)))
+	slow := true
+	site.handle = func(w http.ResponseWriter, r *http.Request, p string) bool {
+		if p == "index.json" && slow {
+			clock, slow = clock.Add(remoteBudget+time.Second), false // as if it took that long
+		}
+		return false
+	}
+	site.use(t, func() time.Time { return clock })
+	fetched := fetchedPath(pkg, "cn")
+	if _, err := r.s.reload(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(fetched); err == nil || site.count("a/one.json") != 0 {
+		t.Fatal("fetched with no time left")
+	}
+	if _, err := r.s.reload(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(fetched); err != nil {
+		t.Fatalf("the next reload didn't fetch it: %v", err)
+	}
+}

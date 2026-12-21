@@ -825,11 +825,12 @@ language. The index is kept beside the package too, in
 fetched again at most once a day; a file is fetched again only when
 the index gives it another hash.
 
-Downloads happen while the packages are read, when the engine starts
-or `storyengine check` runs, so a story is never read with fixes
-missing that were there before: each request waits at most 10
-seconds, all of a run's at most 30, and a file may hold at most
-16 MiB. Usually nothing is fetched at all: the index is fresh and the
+Downloads happen while the packages are read, when the engine starts,
+reloads its stories or `storyengine check` runs, so a story is never
+read with fixes missing that were there before: each request waits at
+most 10 seconds, all of a run's at most 30, and a file may hold at most
+16 MiB. Each reload is a run of its own, so it tries again what an
+earlier one couldn't fetch. Usually nothing is fetched at all: the index is fresh and the
 files kept. When the address can't be reached, or answers with
 something that isn't valid, what was kept from before is used, else
 nothing, and the engine's log says why; nothing fetched is ever run.
