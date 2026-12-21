@@ -681,6 +681,12 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 			// A picture, and the line's text without its marker, in no
 			// speaker's name, as the app's row for it shows them.
 			pictured = append(pictured, len(r.Lines))
+			if sound != "" { // <<audio>> on it: the line plays the clip, and is kept with it
+				if r.Audio == nil {
+					r.Audio = map[int]string{}
+				}
+				r.Audio[len(r.Lines)] = sound
+			}
 			add(entities(strings.TrimSpace(strings.ReplaceAll(speakerMark.ReplaceAllString(t, ""), s.Picture.Marker, ""))))
 			return
 		}
@@ -1115,7 +1121,7 @@ func macroArg(rest string, e env) (int, bool) {
 
 // picture gives r's lines at, each one that shows a picture, the
 // picture Picture chooses for v, as the passage ends; if it chooses
-// none, each is its text alone, or, with none, left out, with its pace,
+// none, each is its text alone, or, with no text and no clip, left out, with its pace,
 // the places of the lines after it in r's pictures, voices, player's
 // lines and ticks moved up to match.
 func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, at []int, v Vars) {
@@ -1134,7 +1140,7 @@ func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, at 
 		}
 	}
 	for _, k := range slices.Backward(at) {
-		if r.Lines[k] == "" {
+		if _, sound := r.Audio[k]; r.Lines[k] == "" && !sound {
 			r.Lines, *paces = slices.Delete(r.Lines, k, k+1), slices.Delete(*paces, k, k+1)
 			if k+1 < len(*beats) { // its beat goes to the line after it
 				(*beats)[k+1] = max((*beats)[k+1], (*beats)[k])

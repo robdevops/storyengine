@@ -206,3 +206,62 @@ func TestSnapshotSound(t *testing.T) {
 		t.Errorf("no sound: sound %v, own only %v", x.Sound, x.Story.BusyOwn)
 	}
 }
+
+// TestAudioOnMarkerLine: a clip on a marker's picture line plays there;
+// with no picture chosen and no text the line is kept for its clip.
+func TestAudioOnMarkerLine(t *testing.T) {
+	s := parse(t, ":: Start\nA\n<<audio a.mp3>>showpic\nB\n<<audio b.mp3>>showpic Look.\n")
+	s.Sound = &Sound{Open: openNothing}
+	s.Picture = &Picture{Marker: "showpic", Open: openNothing}
+	r := render(t, s, "Start", Vars{})
+	if !slices.Equal(r.Lines, []string{"A", "", "B", "Look."}) {
+		t.Fatalf("lines %q", r.Lines)
+	}
+	if want := map[int]string{1: "a.mp3", 3: "b.mp3"}; !maps.Equal(r.Audio, want) {
+		t.Errorf("audio %v, want %v", r.Audio, want)
+	}
+	if got := Check(s); slices.ContainsFunc(got, func(l string) bool { return strings.Contains(l, "<<audio>>") }) {
+		t.Errorf("check: %q", got)
+	}
+}
+
+// TestAudioTwoOnLine: of two clips on one line only the last plays;
+// Check reports the first, and counts the line once.
+func TestAudioTwoOnLine(t *testing.T) {
+	src := ":: Start\n<<audio a.mp3>><<audio b.mp3>>Hi.\n<<if $x is 1>><<audio c.mp3>><<else>><<audio d.mp3>><<endif>>There.\n<<audio e.mp3>>One.<<beat 2s>><<audio f.mp3>>Two.\n"
+	s := parse(t, src)
+	s.Sound = &Sound{Open: openNothing}
+	r := render(t, s, "Start", Vars{})
+	if r.Audio[0] != "b.mp3" || r.Audio[1] != "d.mp3" || r.Audio[2] != "e.mp3" || r.Audio[3] != "f.mp3" {
+		t.Errorf("audio %v", r.Audio)
+	}
+	var second []string
+	for _, l := range Check(s) {
+		if strings.Contains(l, "second <<audio>>") {
+			second = append(second, l)
+		}
+	}
+	if len(second) != 1 || !strings.Contains(second[0], "line 2 ") {
+		t.Errorf("check: %q", second)
+	}
+	if n := s.AudioLines(); n != 3 {
+		t.Errorf("audio lines %d, want 3", n)
+	}
+	s.Sound = nil
+	if got := strings.Join(Check(s), "\n"); !strings.Contains(got, "3 <<audio>> lines, with no sounds to play") {
+		t.Errorf("check without sound: %s", got)
+	}
+}
+
+// TestAudioOnInputLine: a clip on a <<textinput>>'s line is never
+// played, and Check says so.
+func TestAudioOnInputLine(t *testing.T) {
+	s := parse(t, ":: Start\n<<audio a.mp3>>Name? <<textinput $name \"[[OK|Next]]\">> it is.\n\n:: Next\nHi.\n")
+	s.Sound = &Sound{Open: openNothing}
+	if r := render(t, s, "Start", Vars{}); len(r.Audio) != 0 {
+		t.Errorf("audio %v", r.Audio)
+	}
+	if got := strings.Join(Check(s), "\n"); !strings.Contains(got, "an <<audio>> on a <<textinput>>'s line") {
+		t.Errorf("check: %s", got)
+	}
+}

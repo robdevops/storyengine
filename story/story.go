@@ -326,6 +326,23 @@ func (s *Story) Sounds() []string {
 	return out
 }
 
+// AudioLines is how many of the story's lines hold an <<audio>>: a line
+// with two is one.
+func (s *Story) AudioLines() int {
+	n := 0
+	for _, p := range s.Passages {
+		for line := range strings.SplitSeq(p.Body, "\n") { // a macro is on one line
+			if slices.ContainsFunc(split(line), func(pc piece) bool {
+				m, _ := macroName(pc.text)
+				return pc.kind == "macro" && m == "audio"
+			}) {
+				n++
+			}
+		}
+	}
+	return n
+}
+
 // MarkerLines is how many of the story's lines hold marker.
 func (s *Story) MarkerLines(marker string) int {
 	n := 0
