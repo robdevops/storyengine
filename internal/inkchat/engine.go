@@ -72,6 +72,7 @@ type Engine struct {
 	endSet  map[string]bool     // the same, as a set
 	pics    []string            // picture entries, sorted
 	sounds  []string            // clip entries, sorted
+	looked  []string            // texture entries the pictures' names look at (Consulted), sorted
 	unsup   map[string]int      // Unsupported, over every part
 	refused map[int]error       // parts ink.New refuses
 	sites   []string            // sorted site ids
@@ -163,7 +164,7 @@ func (e *Engine) scan() {
 	e.endSet = map[string]bool{}
 	e.unsup = map[string]int{}
 	e.refused = map[int]error{}
-	pics, sounds := map[string]bool{}, map[string]bool{}
+	pics, sounds, looked := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for i, p := range e.parts {
 		if _, err := ink.New(p); err != nil {
 			e.refused[i] = err
@@ -190,6 +191,11 @@ func (e *Engine) scan() {
 						pics[a] = true
 					}
 				}
+				e.host.consulted(cl.Text, looked)
+			case KindDrop:
+				if cl.Want == KindPicture {
+					e.host.consulted(cl.Text, looked)
+				}
 			case KindAudio:
 				sounds[cl.Asset] = true
 			}
@@ -209,7 +215,7 @@ func (e *Engine) scan() {
 	slices.Sort(e.sites)
 	e.sites = slices.Compact(e.sites)
 	e.endings = sortedNames(e.endSet)
-	e.pics, e.sounds = sortedNames(pics), sortedNames(sounds)
+	e.pics, e.sounds, e.looked = sortedNames(pics), sortedNames(sounds), sortedNames(looked)
 }
 
 // choiceHashes gives each choice point of p its h: the hash of its static
@@ -391,6 +397,13 @@ func (e *Engine) Sites() []string { return slices.Clone(e.sites) }
 func (e *Engine) Assets() (pictures, sounds []string) {
 	return slices.Clone(e.pics), slices.Clone(e.sounds)
 }
+
+// Consulted are the texture entries the static text's picture names
+// look at as they resolve, whether they resolve or not: Assets' pictures,
+// and every other entry of the same names, of the names a composite's
+// split gives and of their "_X" variants. A copy of the package that
+// keeps them all learns and resolves the static text's pictures the same.
+func (e *Engine) Consulted() []string { return slices.Clone(e.looked) }
 
 // load gives the machine of a state: from the LRU (a clone), else by
 // replay; a state of another build is carried first.
