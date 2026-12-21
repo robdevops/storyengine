@@ -41,6 +41,8 @@ const (
 	ClassVariable     = "Fungus.Variable"
 	classEnabled      = "Fungus.FlowchartEnabled"
 	classMessage      = "Fungus.MessageReceived"
+	classGameStarted  = "Fungus.GameStarted"
+	classCharacter    = "Fungus.Character"
 	sendMessage       = "SendFungusMessage"
 	broadcastMessage  = "BroadcastFungusMessage"
 	callGroup         = "UnityEngine.Events.PersistentCallGroup"
@@ -49,7 +51,7 @@ const (
 // Handler kinds: what starts a block.
 const (
 	HandlerNone    = ""
-	HandlerEnabled = "enabled" // the flowchart starting
+	HandlerEnabled = "enabled" // the flowchart starting, or the scene: FlowchartEnabled or GameStarted
 	HandlerMessage = "message" // a Fungus message, Handler.Message
 )
 
@@ -63,6 +65,10 @@ type Game struct {
 	// Unread are script objects whose data doesn't fit their class, or
 	// whose class is missing, counted by class; they are left out.
 	Unread map[string]int
+	// UnreadArt are the sprites of UI images that can't be read, as
+	// those of a version of Unity whose layout isn't known; their
+	// images are never scene art.
+	UnreadArt int
 }
 
 // Scene is a scene of the build: where it is in the build's order, its
@@ -81,6 +87,10 @@ type Scene struct {
 	Clicks    []Click
 	clickTree *tree
 	clickText map[int64]string
+	// Characters are the names of the scene's Fungus characters, by
+	// path id: its name text, else its game object's name, as Fungus
+	// shows a stock Say's speaker.
+	Characters map[int64]string
 	// Owners are the game object each game object of the scene's file
 	// is, and each component is on, by path id.
 	Owners map[int64]int64
@@ -126,6 +136,16 @@ func (s *Scene) Block(p unity.PPtr) *Block {
 	}
 	s.index()
 	return s.blocks[p.PathID]
+}
+
+// Character is the name of the Fungus character a reference in the
+// scene's file names; false if it names none.
+func (s *Scene) Character(p unity.PPtr) (string, bool) {
+	if p.FileID != 0 || p.Null() {
+		return "", false
+	}
+	name, ok := s.Characters[p.PathID]
+	return name, ok
 }
 
 // GameObject is the game object a reference in the scene's file names,
@@ -218,10 +238,11 @@ type Var struct {
 }
 
 // Hotspot is something in a scene that sends a Fungus message when
-// clicked: the message, a label for it, the flowchart it goes to (nil
-// for every flowchart), its game object, whether that and its
-// component start active, and the game objects above it, nearest first:
-// it can be clicked only while they are all active too.
+// clicked: the message, a label for it (the caption its button shows,
+// else the message), the flowchart it goes to (nil for every
+// flowchart), its game object, whether that and its component start
+// active, and the game objects above it, nearest first: it can be
+// clicked only while they are all active too.
 type Hotspot struct {
 	Message, Label string
 	Flowchart      *Flowchart
@@ -287,7 +308,11 @@ type reader struct {
 // hotspots that send their message through a method of the game's own
 // are found too.
 func Read(b *unity.Build, src layout.Source, code *clr.Domain) (*Game, error) {
-	r := &reader{b: b, src: src, code: code, l: layout.New(src), classes: map[unity.MonoScript]*class{},
+	v, ok := unity.ParseVersion(b.Unity())
+	if !ok {
+		v = unity.Unity2019 // a build that doesn't say is read as the first one supported was
+	}
+	r := &reader{b: b, src: src, code: code, l: layout.NewFor(src, v), classes: map[unity.MonoScript]*class{},
 		g: &Game{Orphans: map[string]int{}, Unread: map[string]int{}}}
 	scenes, err := b.Scenes()
 	if err != nil {
@@ -567,6 +592,22 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 				return nil, fmt.Errorf("%w: more than %d commands", ErrFormat, MaxCommands)
 			}
 			cmds[o.id] = &Cmd{ID: o.id, Class: c.name, Base: c.base, Asm: c.asm, Indent: int(num(v, "indentLevel")), F: v, Off: !o.mb.Enabled}
+		case c.is(classCharacter):
+			v, ok := r.decode(o)
+			if !ok {
+				continue
+			}
+			name := strings.TrimSpace(str(v, "nameText"))
+			if name == "" {
+				g, _ := gameObject(o.mb.GameObject)
+				name = strings.TrimSpace(g.Name)
+			}
+			if name != "" {
+				if s.Characters == nil {
+					s.Characters = map[int64]string{}
+				}
+				s.Characters[o.id] = name
+			}
 		case c.is(ClassEventHandler):
 			v, ok := r.decode(o)
 			if !ok {
@@ -574,7 +615,7 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 			}
 			h := Handler{Kind: c.name}
 			switch {
-			case c.is(classEnabled):
+			case c.is(classEnabled), c.is(classGameStarted): // the game starting is its first scene's starting
 				h.Kind = HandlerEnabled
 			case c.is(classMessage):
 				h = Handler{Kind: HandlerMessage, Message: str(v, "message")}
@@ -712,7 +753,11 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 					continue
 				}
 				art, err := sf.Sprite(obj)
-				if err != nil || art.Rect.W < 800 || art.Rect.H < 400 {
+				if err != nil {
+					r.g.UnreadArt++
+					continue
+				}
+				if art.Rect.W < 800 || art.Rect.H < 400 {
 					continue
 				}
 				if s.LargeArt == nil {
@@ -757,6 +802,7 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 	if len(s.Clicks) > 0 {
 		r.readClickText(s, tr, objs)
 	}
+	s.hotspotLabels()
 	r.dialogs(s, tr, objs, byID)
 	return s, nil
 }

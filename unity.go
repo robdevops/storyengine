@@ -27,15 +27,32 @@ import (
 	xdraw "golang.org/x/image/draw"
 )
 
-// A game package can also be a Unity build of a Fungus game, for a
-// computer: its data folder, NAME_Data, with the game's scenes and its
-// code in Managed/, in a game's folder, or zipped. Its story is read in
-// memory (story.ParseFungus), in English, with the id NAME_en, or, dropped
-// into the stories folder, the product name's id, and titled by the
-// product name, which the data folder is named after.
+// A game package can also be a Unity build of a Fungus game made with
+// Mono: its data folder, with the game's scenes and its code in Managed/,
+// in a game's folder, or zipped. The data folder is found by what it
+// holds, wherever the build's platform puts it: NAME_Data for Linux and
+// Windows, NAME.app/Contents/Resources/Data for macOS, assets/bin/Data in
+// an Android package. Its story is read in memory (story.ParseFungus), in
+// English, with the id NAME_en, or, dropped into the stories folder, the
+// product name's id, and titled by the product name, which the data
+// folder or the macOS app is named after.
 
-// unityDataSuffix ends the name of a Unity build's data folder.
+// unityDataSuffix ends the name of a Linux or Windows build's data folder.
 const unityDataSuffix = "_data"
+
+// A macOS build's data folder is NAME.app/Contents/Resources/Data.
+const (
+	unityAppSuffix = ".app"
+	unityAppData   = "contents/resources/data"
+)
+
+// unityDataDepth is the deepest a build's data folder is looked for, in
+// folders below the folder or zip it is in: a macOS app's is four down,
+// and five in a folder of its own.
+const unityDataDepth = 5
+
+// unityDirLimit is the most folders unityDir reads.
+const unityDirLimit = 1000
 
 // The files of a data folder that make it a build's: its bundle, or its
 // loose first file and its code.
@@ -45,57 +62,74 @@ const (
 	unityCode    = "managed"
 )
 
-// isUnityData reports whether dir is a Unity build's data folder: named
-// NAME_Data, with data.unity3d in it, or globalgamemanagers and Managed/.
+// isUnityData reports whether dir is a Unity build's data folder: with
+// data.unity3d in it, or globalgamemanagers and Managed/.
 func isUnityData(dir string, report ...func(error)) bool {
-	if !strings.HasSuffix(strings.ToLower(filepath.Base(dir)), unityDataSuffix) {
-		return false
-	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		reportStoryError(err, report)
 		return false
 	}
+	return holdsUnityData(entries)
+}
+
+// holdsUnityData reports whether a folder with entries is a Unity
+// build's data folder, as isUnityData.
+func holdsUnityData(entries []os.DirEntry) bool {
 	has := func(name string, isDir bool) bool {
 		return slices.ContainsFunc(entries, func(e os.DirEntry) bool { return e.IsDir() == isDir && strings.EqualFold(e.Name(), name) })
 	}
 	return has(unityBundle, false) || has(unityManager, false) && has(unityCode, true)
 }
 
-// unityDir is the data folder of the Unity build in dir, or in a folder
-// of dir's, the first by name; "" if there is none.
+// notBuild reports whether a file or folder called name is no build's:
+// a hidden one, or macOS's __MACOSX folder and ._ files.
+func notBuild(name string) bool {
+	return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "__MACOSX")
+}
+
+// unityDir is the data folder of the Unity build in a folder of dir's,
+// at most unityDataDepth down, the shallowest and then the first by name;
+// "" if there is none in the first unityDirLimit folders read. Only an
+// error reading dir itself is told of.
 func unityDir(dir string, report ...func(error)) string {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		reportStoryError(err, report)
-		return ""
-	}
-	for _, e := range entries {
-		if p := filepath.Join(dir, e.Name()); e.IsDir() && isUnityData(p, report...) {
-			return p
-		}
-	}
-	for _, e := range entries {
-		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
-			continue
-		}
-		sub, err := os.ReadDir(filepath.Join(dir, e.Name()))
-		if err != nil {
-			reportStoryError(err, report)
-			continue
-		}
-		for _, s := range sub {
-			if p := filepath.Join(dir, e.Name(), s.Name()); s.IsDir() && isUnityData(p, report...) {
-				return p
+	level, read := []string{dir}, 0
+	for depth := range unityDataDepth + 1 {
+		var next []string
+		for _, d := range level {
+			if read++; read > unityDirLimit {
+				return ""
+			}
+			entries, err := os.ReadDir(d)
+			if err != nil {
+				if d == dir {
+					reportStoryError(err, report)
+				}
+				continue
+			}
+			if depth > 0 && holdsUnityData(entries) {
+				return d
+			}
+			if depth == unityDataDepth {
+				continue
+			}
+			for _, e := range entries {
+				if !e.IsDir() || notBuild(e.Name()) || strings.EqualFold(e.Name(), unityCode) {
+					continue
+				}
+				if read+len(next) < unityDirLimit {
+					next = append(next, filepath.Join(d, e.Name()))
+				}
 			}
 		}
+		level = next
 	}
 	return ""
 }
 
 // unityZipData is the path in the zip at path of the data folder of the
-// Unity build it holds, at its top or in a folder at its top; "" if it
-// holds none. A macOS __MACOSX folder's and ._ files are no build's.
+// Unity build it holds, in a folder at most unityDataDepth down; "" if
+// it holds none.
 func unityZipData(p string) string {
 	zr, err := zip.OpenReader(p)
 	if err != nil {
@@ -109,13 +143,10 @@ func zipData(z *zip.Reader) string {
 	best := ""
 	for _, f := range z.File {
 		parts := strings.Split(f.Name, "/")
-		if len(parts) < 2 || len(parts) > 3 || slices.ContainsFunc(parts, func(s string) bool {
-			return strings.HasPrefix(s, "__MACOSX") || strings.HasPrefix(s, "._")
-		}) {
+		if len(parts) < 2 || len(parts) > unityDataDepth+1 || slices.ContainsFunc(parts, notBuild) {
 			continue
 		}
-		base, dir := strings.ToLower(parts[len(parts)-1]), parts[len(parts)-2]
-		if (base == unityBundle || base == unityManager) && strings.HasSuffix(strings.ToLower(dir), unityDataSuffix) {
+		if base := strings.ToLower(parts[len(parts)-1]); base == unityBundle || base == unityManager {
 			if d := strings.Join(parts[:len(parts)-1], "/"); best == "" || len(d) < len(best) {
 				best = d
 			}
@@ -124,14 +155,24 @@ func zipData(z *zip.Reader) string {
 	return best
 }
 
-// unityProduct is the product name a data folder's name gives: NAME of
-// NAME_Data; "" for any other name.
+// unityProduct is the product name a data folder's path gives: NAME of
+// NAME_Data, or of NAME.app/Contents/Resources/Data; "" for any other.
 func unityProduct(data string) string {
-	base := path.Base(filepath.ToSlash(data))
-	if !strings.HasSuffix(strings.ToLower(base), unityDataSuffix) {
+	data = path.Clean(filepath.ToSlash(data))
+	base := path.Base(data)
+	if strings.HasSuffix(strings.ToLower(base), unityDataSuffix) {
+		return strings.TrimSpace(base[:len(base)-len(unityDataSuffix)])
+	}
+	app, rest := data, ""
+	for range strings.Count(unityAppData, "/") + 1 {
+		rest = path.Join(path.Base(app), rest)
+		app = path.Dir(app)
+	}
+	name := path.Base(app)
+	if !strings.EqualFold(rest, unityAppData) || !strings.HasSuffix(strings.ToLower(name), unityAppSuffix) {
 		return ""
 	}
-	return strings.TrimSpace(base[:len(base)-len(unityDataSuffix)])
+	return strings.TrimSpace(name[:len(name)-len(unityAppSuffix)])
 }
 
 // unityID is the story id the product name of the data folder data
@@ -274,13 +315,16 @@ func openUnity(data string, code bool) (*unityBuild, error) {
 		u := &unityZipFS{path: zipPath, f: f, size: st.Size(), z: z, dir: dir}
 		b := &unityBuild{fs: u, closer: f}
 		prefix := strings.ToLower(dir + "/" + unityCode + "/")
+		var files []*zip.File
 		for _, e := range z.File {
-			if !code {
-				break
+			rest, ok := strings.CutPrefix(strings.ToLower(e.Name), prefix)
+			if code && ok && !strings.Contains(rest, "/") && strings.HasSuffix(rest, unityCodeExt) {
+				files = append(files, e)
 			}
-			lower := strings.ToLower(e.Name)
-			rest, ok := strings.CutPrefix(lower, prefix)
-			if !ok || strings.Contains(rest, "/") || !strings.HasSuffix(rest, ".dll") || len(b.dlls) >= clr.MaxAssemblies {
+		}
+		keep := unityCodeKept(len(files), func(i int) (string, uint64) { return path.Base(files[i].Name), 0 })
+		for i, e := range files {
+			if !keep[i] {
 				continue
 			}
 			traceUnity(zipPath, e.Name)
@@ -298,21 +342,89 @@ func openUnity(data string, code bool) (*unityBuild, error) {
 		}
 		code := filepath.Join(data, e.Name())
 		dlls, _ := os.ReadDir(code)
-		var total uint64
+		var files []os.FileInfo
 		for _, d := range dlls {
 			st, err := d.Info()
-			if err != nil || !st.Mode().IsRegular() || !strings.EqualFold(filepath.Ext(d.Name()), ".dll") || uint64(st.Size()) > maxEntry {
+			if err == nil && st.Mode().IsRegular() && strings.EqualFold(filepath.Ext(d.Name()), unityCodeExt) && uint64(st.Size()) <= maxEntry {
+				files = append(files, st)
+			}
+		}
+		keep := unityCodeKept(len(files), func(i int) (string, uint64) { return files[i].Name(), uint64(files[i].Size()) })
+		for i, st := range files {
+			if !keep[i] {
 				continue
 			}
-			if total += uint64(st.Size()); total > maxNested || len(b.dlls) >= clr.MaxAssemblies {
-				break
-			}
-			if dll, err := os.ReadFile(filepath.Join(code, d.Name())); err == nil {
+			if dll, err := os.ReadFile(filepath.Join(code, st.Name())); err == nil {
 				b.dlls = append(b.dlls, dll)
 			}
 		}
 	}
 	return b, nil
+}
+
+// unityCodeKept is which of the n assemblies of a build's code are
+// read, each by its file's name and size: at most clr.MaxAssemblies, and
+// maxNested in all. The game's own and its kits' are taken first, then
+// Unity's core and UI, then Unity's other modules and packages, then
+// .NET's; the rest are left out. Those kept are read in their order.
+func unityCodeKept(n int, of func(i int) (name string, size uint64)) []bool {
+	order := make([]int, n)
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int {
+		na, _ := of(a)
+		nb, _ := of(b)
+		return unityCodeRank(na) - unityCodeRank(nb)
+	})
+	keep := make([]bool, n)
+	var total uint64
+	taken := 0
+	for _, i := range order {
+		_, size := of(i)
+		if taken >= clr.MaxAssemblies || total+size > maxNested {
+			break
+		}
+		total += size
+		keep[i] = true
+		taken++
+	}
+	return keep
+}
+
+// The ranks of a build's assemblies, the first taken first.
+const (
+	rankGame = iota
+	rankEngineCore
+	rankEngine
+	rankSystem
+)
+
+// The assemblies, by name, of Unity's engine core and UI, which hold
+// the classes a game's scripts derive from.
+var unityCoreCode = []string{"unityengine", "unityengine.coremodule", "unityengine.ui", "unityengine.uimodule"}
+
+// The names' starts of Unity's other assemblies, and of .NET's.
+var (
+	unityEngineCode = []string{"unityengine.", "unity."}
+	unitySystemCode = []string{"mscorlib", "netstandard", "system", "mono.", "microsoft."}
+)
+
+// unityCodeRank is the rank of the assembly in the file name.
+func unityCodeRank(name string) int {
+	n := strings.ToLower(strings.TrimSuffix(name, filepath.Ext(name)))
+	starts := func(pre []string) bool {
+		return slices.ContainsFunc(pre, func(p string) bool { return strings.HasPrefix(n, p) })
+	}
+	switch {
+	case slices.Contains(unityCoreCode, n):
+		return rankEngineCore
+	case starts(unityEngineCode):
+		return rankEngine
+	case starts(unitySystemCode):
+		return rankSystem
+	}
+	return rankGame
 }
 
 // Close closes the build's files.
@@ -366,6 +478,9 @@ func readUnity(v variant) (*story.Story, error) {
 	}
 	if n := sum(g.Unread); n > 0 {
 		st.Notes = append(st.Notes, fmt.Sprintf("left out: %d script objects whose data doesn't fit their class", n))
+	}
+	if g.UnreadArt > 0 {
+		st.Notes = append(st.Notes, fmt.Sprintf("left out: %d pictures of UI images that can't be read, of Unity %s", g.UnreadArt, b.Unity()))
 	}
 	if n := sum(g.Orphans); n > 0 {
 		st.Notes = append(st.Notes, fmt.Sprintf("left out: %d commands and variables in no block or flowchart", n))

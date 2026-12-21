@@ -103,11 +103,64 @@ func TestNative(t *testing.T) {
 	if _, err := b.Texture2D(find(t, b, 2)); !errors.Is(err, unity.ErrFormat) {
 		t.Fatalf("data cut short: %v", err)
 	}
-	other := unitytest.File{Unity: "2021.3.4f1"}
-	other.Add(1, 28, unitytest.Texture{Name: "gate"}.Bytes())
-	o := readFile(t, other.Bytes())
-	if _, err := o.Texture2D(find(t, o, 1)); !errors.Is(err, unity.ErrFormat) {
-		t.Fatalf("another version: %v", err)
+	for _, v := range []string{"0.0.0", "5.4.6f3", "Bob"} {
+		other := unitytest.File{Unity: v}
+		other.Add(1, 28, unitytest.Texture{Name: "gate"}.Bytes())
+		o := readFile(t, other.Bytes())
+		if _, err := o.Texture2D(find(t, o, 1)); !errors.Is(err, unity.ErrFormat) {
+			t.Fatalf("version %q: %v", v, err)
+		}
+	}
+}
+
+// TestPictureVersions: textures and sprites are read as each version of
+// Unity lays them out, before 2019.1 and after it, and data laid out for
+// one version is not read as another's.
+func TestPictureVersions(t *testing.T) {
+	versions := map[string]string{"2017.4": "2017.4.40f1", "2019.1": "2019.1.0f2", "2022.3": "2022.3.10f1"}
+	for layout, v := range versions {
+		f := unitytest.File{Unity: v}
+		f.Add(1, 28, unitytest.Texture{Name: "gate", Width: 64, Height: 32, Format: 4, Data: []byte{9, 8, 7}, Unity: layout}.Bytes())
+		f.Add(2, 28, unitytest.Texture{Name: "garden", Width: 8, Height: 8, Format: 28, Stream: "sharedassets0.assets.resS", Offset: 16, Size: 32, Unity: layout}.Bytes())
+		f.Add(3, 213, unitytest.Sprite{Name: "gate", Rect: [4]float32{0, 0, 64, 32}, TextureRect: [4]float32{1, 2, 3, 4}, Texture: unitytest.Ref{Path: 1}, Unity: layout}.Bytes())
+		s := readFile(t, f.Bytes())
+		tx, err := s.Texture2D(find(t, s, 1))
+		if err != nil || tx.Name != "gate" || tx.Width != 64 || tx.Height != 32 || tx.Format != 4 || tx.Mips != 1 || !bytes.Equal(tx.Data, []byte{9, 8, 7}) {
+			t.Errorf("%s: %+v %v", v, tx, err)
+		}
+		tx, err = s.Texture2D(find(t, s, 2))
+		if err != nil || tx.Stream != "sharedassets0.assets.resS" || tx.StreamOffset != 16 || tx.StreamSize != 32 {
+			t.Errorf("%s streamed: %+v %v", v, tx, err)
+		}
+		sp, err := s.Sprite(find(t, s, 3))
+		if err != nil || sp.Rect != (unity.Rect{0, 0, 64, 32}) || sp.TextureRect != (unity.Rect{1, 2, 3, 4}) || sp.Texture != (unity.PPtr{PathID: 1}) {
+			t.Errorf("%s sprite: %+v %v", v, sp, err)
+		}
+		for other := range versions {
+			if other == layout {
+				continue
+			}
+			g := unitytest.File{Unity: v}
+			g.Add(1, 28, unitytest.Texture{Name: "gate", Width: 64, Height: 32, Data: []byte{9}, Unity: other}.Bytes())
+			g.Add(2, 213, unitytest.Sprite{Name: "gate", Unity: other}.Bytes())
+			o := readFile(t, g.Bytes())
+			if _, err := o.Texture2D(find(t, o, 1)); err == nil {
+				t.Errorf("a %s texture read as %s's", other, v)
+			}
+			if _, err := o.Sprite(find(t, o, 2)); err == nil {
+				t.Errorf("a %s sprite read as %s's", other, v)
+			}
+		}
+	}
+	for s, want := range map[string]unity.Version{"2019.1.0f2": {Major: 2019, Minor: 1}, "5.6.7p1": {Major: 5, Minor: 6}, "2022.3": {Major: 2022, Minor: 3}} {
+		if v, ok := unity.ParseVersion(s); !ok || v != want {
+			t.Errorf("version %q: %v %v", s, v, ok)
+		}
+	}
+	for _, s := range []string{"", "0.0.0", "Bob", "2019", "-1.2.3"} {
+		if v, ok := unity.ParseVersion(s); ok {
+			t.Errorf("version %q: %v", s, v)
+		}
 	}
 }
 

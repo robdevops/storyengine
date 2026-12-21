@@ -532,8 +532,7 @@ them (Slim packages, below). Its story files are read from the top of
 - A package file can also go in the stories folder itself, with no
   folder of its own (below).
 - A game for a computer made in Unity with Fungus is a package too: its
-  build's data folder, `NAME_Data`, in the game folder or a folder of
-  it, or a zip of the build (Stories in Unity builds with Fungus,
+  build, in the game folder or a folder of it, or a zip of the build (Stories in Unity builds with Fungus,
   below).
 - A nested APK may hold up to 256 MB, a story file 64 MB, and a
   package's story files 256 MB in all.
@@ -568,9 +567,10 @@ stays the same when the file is renamed:
   one. So is a package of an app a game folder's package is.
 - A package with no manifest, or one that can't be read, takes its
   file's name: `Alice Game.zip` is `alice-game`.
-- A zipped Unity build takes its product name, which its data folder is
-  named after: `Alice at the Gate_Data` is `alice-at-the-gate`, its
-  story `alice-at-the-gate_en`.
+- A zipped Unity build takes its product name, which its data folder or
+  macOS app is named after: `Alice at the Gate_Data` is
+  `alice-at-the-gate`, its story `alice-at-the-gate_en`. An Android
+  build has no product name in its paths, so it takes its file's name.
 - **Saves:** a game folder's stories moved here get new ids, so their
   saves stay under the old ones.
 - `storyengine check stories/game.zip` reads it this way when its folder
@@ -1268,24 +1268,40 @@ rewinds and checkpoints work the same.
   `Garden gate` of the scene with build index 1. `s1` is the scene's
   start: it sets the scene's variables to their saved values, marks its
   blocks unplayed, and plays the blocks that start with their
-  flowchart. Each scene's start is a checkpoint, `Part 1`, and `Start`
-  plays the first scene that has a flowchart, unless the title's New
-  Game says otherwise (below).
-- **The build:** its data folder, `Alice at the Gate_Data`, in a game
-  folder (`stories/garden/Alice at the Gate_Data/`, or one folder
-  deeper, as a build unzipped is), or a zip of it, in a game folder or
-  dropped into the stories folder itself. Its scenes, in
+  flowchart or the game (`FlowchartEnabled` and `GameStarted`). A block
+  a Fungus message starts (`MessageReceived`) plays where the message
+  is sent. A block started by any other kind of handler plays only
+  where it is called, and check names the kind. Each scene's start is
+  a checkpoint, `Part 1`, and `Start` plays the first scene that has a
+  flowchart, unless the title's New Game says otherwise (below).
+- **The build:** its data folder, in a game folder or a zip of the
+  build, in a game folder or dropped into the stories folder itself.
+  The data folder is found by what it holds, `data.unity3d`, or
+  `globalgamemanagers` and `Managed/`, up to five folders down, the
+  shallowest first. So any platform's layout is read:
+  `Alice at the Gate_Data/` for Linux and Windows,
+  `Alice at the Gate.app/Contents/Resources/Data/` for macOS, and
+  `assets/bin/Data/` in an Android package made with Mono. Its scenes, in
   `data.unity3d` or loose, and its code, `Managed/*.dll`, are read in
   memory; a zip's stored files where they are, others within the
   package limits (Game packages, above); macOS's `__MACOSX` copies are
-  no build's. Sound is never read.
+  no build's. Sound is never read. Each script's saved fields are
+  worked out from its class, as the build's version of Unity saves
+  them: a generic class other than `List` from Unity 2020.1 on, a
+  curve's weights from 2018.1 on. A script whose data doesn't fit is
+  left out, and check counts it. At most 64 assemblies of its code
+  are read: the game's own first, then Unity's core and UI, then
+  Unity's other modules, then .NET's. A damaged assembly is left out,
+  and check counts it.
 - **Id and title:** in a game folder, the folder's name in English,
   `garden_en`; dropped into the stories folder, its product name's
   (A package in the stories folder itself, above). Its title is the
-  product name, the data folder's name, in title case.
+  product name, the data folder's or macOS app's name, in title case.
 - **Speakers:** whose a line is follows from the class of the command
   that says it, stock `Say` or a class of the game's own deriving from
-  it, and from the story's shape. The reader's own lines (`player
+  it, and from the story's shape. A stock `Say` of a Fungus character
+  in its scene counts as a class of its own, that character's, named
+  by the name the character shows, else by its game object's name. The reader's own lines (`player
   speaker: me`) are those of the class that starts more than half of the
   blocks a choice leads to that start with a line, else stock `Say`'s,
   if another class has lines too; of the rest, the class with the most
@@ -1297,7 +1313,8 @@ rewinds and checkpoints work the same.
   lines, no text but the one they are written in, is a voice with no
   name, as thoughts are. Its lines are posted in italics. One
   that shows a name, a short text of its own, is named by it; any other
-  class is named after itself.
+  class is named after itself. A character's lines are named by the
+  character.
 - **Endings:** loading a scene with no flowchart, as the title is,
   ends the story: at `ending N` for the achievement `N` the game last
   unlocked, else at `ending`. Once a block marks an ending, unlocking
@@ -1326,13 +1343,13 @@ rewinds and checkpoints work the same.
 |---|---|
 | `Say` | its lines, one a post: `{wc}`, `{wi}`, `{wp}`, `{c}` and `{x}` start a new one; `{w=2}` is `<<beat 2s>>` before the next, `{i}` to `{/i}` italics, `{b}` to `{/b}` bold, `{$rings}` the variable; other tags are left out; one that extends the line before it joins it |
 | `Menu` | `<<choice [[Open the gate\|s1 Gate]]>>`, offered once the game is idle, hidden once its block has played if Fungus hides it; a block that starts with the reader's own line has it as the choice's reply, said once |
-| `Call` | `<<display "s1 Bell">>`; one that stops its block plays nothing after it; one that starts its block again, or would show blocks too deep, goes on by a link where no choice is offered |
-| `If`, `ElseIf`, `Else`, `End` | `<<if>>`, `<<elseif>>`, `<<else>>`, `<<endif>>` |
-| `SetVariable`, `RandomInteger` | `<<set>>`; a bool is 1 or 0, and a random number never reaches its maximum, as in Unity |
+| `Call` | `<<display "s1 Bell">>`; one that stops its block plays nothing after it, nor does a block's call of itself, in any mode, which Fungus plays as a jump back to its first command; in a block another waits for, that call is left out and the block is played once, so its caller goes on; one that starts its block again, or would show blocks too deep, goes on by a link where no choice is offered |
+| `If`, `ElseIf`, `Else`, `End` | `<<if>>`, `<<elseif>>`, `<<else>>`, `<<endif>>`; a condition in the form Fungus 3.13 and later saves (an `anyVar` or a list of `conditions` in place of the variable) isn't read: it is taken as false, and a note counts it |
+| `SetVariable`, `RandomInteger` | `<<set>>`; a bool is 1 or 0, and a random number never reaches its maximum, as in Unity; a `SetVariable` in the newer form isn't run, and a note counts it |
 | `SaveVariable`, `LoadVariable` | `$pp_KEY`, the value saved under `KEY` |
 | `Wait` | `<<beat>>`, if a second or more |
 | a message a block starts on | plays the blocks that start on it |
-| a hotspot (something clicked that sends a message) | its label is a choice offered when no other is, the scene's actions, while it and every game object above it are active, as in Unity: a `SetActive` of its own object or of one above it, or a game's own command whose code sets it active or inactive, takes it away or gives it back; each starts as it is in the scene, so one under an object that starts inactive waits for one of them to turn it on, and is never offered if nothing does, which a note counts; an object that starts inactive and that only a `SetActive` of a variable's object or state may turn on is taken as active, and a note counts those |
+| a hotspot (something clicked that sends a message) | labelled by the caption its button shows (a text on its own game object, or the one text below it, if short enough for a label), else by its message; its label is a choice offered when no other is, the scene's actions, while it and every game object above it are active, as in Unity: a `SetActive` of its own object or of one above it, or a game's own command whose code sets it active or inactive, takes it away or gives it back; each starts as it is in the scene, so one under an object that starts inactive waits for one of them to turn it on, and is never offered if nothing does, which a note counts; an object that starts inactive and that only a `SetActive` of a variable's object or state may turn on is taken as active, and a note counts those |
 | other commands, like moving, fading and sounds | left out, and counted |
 | a command turned off | skipped, as Fungus skips it |
 
@@ -1363,8 +1380,13 @@ by its shape, never by its name:
   sprite's part of its texture, read from the build when first posted and
   sent as a PNG: Unity's crunched DXT1 and DXT5 textures, plain DXT1
   and DXT5, and 8-, 16-, 24- and 32-bit pixels are read, in the
-  texture or streamed from a `.resS` file. A picture that can't be
-  read is logged, and its line posted without it.
+  texture or streamed from a `.resS` file. Textures and sprites are
+  read as their build's version of Unity lays them out, from Unity 5.5
+  for textures and 5.6 for sprites; the layouts were checked on Unity
+  2017.4 and 2019.1 builds, and later versions' are read from what is
+  known of them. A picture that can't be read is logged, and its line
+  posted without it; check counts the UI images whose sprites can't be
+  read.
 - **Scene illustrations:** the Unity reader uses the original sprites
   for an unambiguous opening view and large UI images revealed through
   activation, a fade-in or a switch to another view. A fade immediately

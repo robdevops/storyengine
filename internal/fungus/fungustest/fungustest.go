@@ -128,8 +128,9 @@ func core() []byte {
 	return a.Bytes()
 }
 
-// ui is the engine's button, whose click is an event, and its event
-// trigger, with an event for each kind of pointer event it is given.
+// ui is the engine's button, whose click is an event, its event
+// trigger, with an event for each kind of pointer event it is given, its
+// text and its image.
 func ui() []byte {
 	clicked := cls("UnityEngine.UI", "ButtonClickedEvent", ser, event0)
 	button := &clrtest.Type{Namespace: "UnityEngine.UI", Name: "Button", Base: base(mono),
@@ -146,7 +147,9 @@ func ui() []byte {
 	triggerEvent.Outer, entry.Outer = trigger, trigger
 	text := &clrtest.Type{Namespace: "UnityEngine.UI", Name: "Text", Base: base(mono),
 		Fields: []*clrtest.Field{field("m_Text", clrtest.String, serialize)}}
-	a := clrtest.Asm{Name: UI, Types: []*clrtest.Type{button, clicked, data, kind, trigger, triggerEvent, entry, text}}
+	image := &clrtest.Type{Namespace: "UnityEngine.UI", Name: "Image", Base: base(mono),
+		Fields: []*clrtest.Field{field("m_Sprite", clrtest.Class(ext(Core, "UnityEngine", "Sprite")), serialize)}}
+	a := clrtest.Asm{Name: UI, Types: []*clrtest.Type{button, clicked, data, kind, trigger, triggerEvent, entry, text, image}}
 	return a.Bytes()
 }
 
@@ -184,8 +187,11 @@ func game() []byte {
 		field("eventHandler", clrtest.Class(handler), sf...), field("commandList", clrtest.Generic(sysList, clrtest.Class(command)), sf...)}
 	fungus("FlowchartEnabled", 0, clrtest.Class(handler))
 	fungus("MessageReceived", 0, clrtest.Class(handler), field("message", clrtest.String, sf...))
+	fungus("GameStarted", 0, clrtest.Class(handler), field("waitForFrame", clrtest.Bool, sf...))
 	fungus("KeyPressed", 0, clrtest.Class(handler))
-	say := fungus("Say", 0, clrtest.Class(command), field("storyText", clrtest.String, sf...), field("extendPrevious", clrtest.Bool, sf...))
+	character := fungus("Character", 0, mono, field("nameText", clrtest.String, sf...))
+	say := fungus("Say", 0, clrtest.Class(command), field("character", clrtest.Class(character), sf...),
+		field("storyText", clrtest.String, sf...), field("extendPrevious", clrtest.Bool, sf...))
 	// A dialog box lines are shown in, and the writer that writes them
 	// into its text; the Say a line is shown in, unsaved here.
 	textT := clrtest.Class(ext(UI, "UnityEngine.UI", "Text"))
@@ -733,8 +739,19 @@ func Command(item, indent int32) []byte {
 
 // Say is a Say's, or a class derived from it.
 func Say(item, indent int32, text string, extend bool) []byte {
+	return SayAs(item, indent, 0, text, extend)
+}
+
+// SayAs is a Say's, of the character that character is, 0 for none.
+func SayAs(item, indent int32, character int64, text string, extend bool) []byte {
 	var w unitytest.W
-	return w.Raw(Command(item, indent)).Str(text).U8(b2u(extend)).Out()
+	return w.Raw(Command(item, indent)).PPtr(Ref(character)).Str(text).U8(b2u(extend)).Out()
+}
+
+// Character is a character's: the name it shows.
+func Character(name string) []byte {
+	var w unitytest.W
+	return w.Str(name).Out()
 }
 
 // Menu is a Menu's.
@@ -759,6 +776,12 @@ func Handler(block int64) []byte {
 func Message(block int64, message string) []byte {
 	var w unitytest.W
 	return w.Raw(Handler(block)).Str(message).Out()
+}
+
+// GameStarted is a GameStarted's.
+func GameStarted(block int64) []byte {
+	var w unitytest.W
+	return w.Raw(Handler(block)).U8(1).Align().Out()
 }
 
 // IntVar is an IntegerVariable's.

@@ -243,6 +243,54 @@ func TestHotspots(t *testing.T) {
 	}
 }
 
+// TestHotspotLabels: a hotspot is labelled by the caption its button
+// shows, on its own game object or the one text below it, and by its
+// message if it has none, several, or one too long for a label.
+func TestHotspotLabels(t *testing.T) {
+	const on, str = 2, 5
+	s := &fungustest.Scene{Path: "Assets/Porch.unity"}
+	fc := s.Object("Porch", true)
+	flow := s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart())
+	text := func(obj int64, caption string) {
+		var w unitytest.W
+		s.AddTo(obj, fungustest.UI, "UnityEngine.UI", "Text", true, w.Str(caption).Out())
+	}
+	place := func(obj int64, kids ...int64) {
+		var refs []unitytest.Ref
+		for _, k := range kids {
+			refs = append(refs, fungustest.Ref(s.Raw(224, unitytest.Transform{GameObject: fungustest.Ref(k), Rect: true}.Bytes())))
+		}
+		s.Raw(224, unitytest.Transform{GameObject: fungustest.Ref(obj), Children: refs, Rect: true}.Bytes())
+	}
+	button := func(message string, captions ...string) {
+		obj := s.Object(message, true)
+		s.AddTo(obj, fungustest.UI, "UnityEngine.UI", "Button", true,
+			fungustest.Event(fungustest.Call{Target: flow, Method: "SendFungusMessage", Mode: str, Arg: message, State: on}))
+		var kids []int64
+		for _, c := range captions {
+			k := s.Object("Caption", true)
+			text(k, c)
+			kids = append(kids, k)
+		}
+		place(obj, kids...)
+	}
+	button("door", "Open  the\ndoor")
+	button("bell")
+	button("gate", "Left", "Right")
+	button("shed", strings.Repeat("Bob ", 20))
+	own := s.Object("window", true)
+	s.AddTo(own, fungustest.UI, "UnityEngine.UI", "Button", true,
+		fungustest.Event(fungustest.Call{Target: flow, Method: "SendFungusMessage", Mode: str, Arg: "window", State: on}))
+	text(own, "Look out")
+	var got []string
+	for _, h := range read(t, false, s).Scenes[0].Hotspots {
+		got = append(got, h.Message+"="+h.Label)
+	}
+	if want := []string{"door=Open the door", "bell=bell", "gate=gate", "shed=shed", "window=Look out"}; !slices.Equal(got, want) {
+		t.Errorf("labels %q, want %q", got, want)
+	}
+}
+
 // TestHotspotParents: a hotspot has the game objects above it, nearest
 // first, with whether each starts active, found by each transform's
 // father or, failing that, by the transform that has it as a child.
@@ -412,5 +460,67 @@ func TestDialogs(t *testing.T) {
 	}
 	if len(g.Scenes[0].Dialogs) != 0 {
 		t.Errorf("gate dialogs %+v", g.Scenes[0].Dialogs)
+	}
+}
+
+// TestUnreadArt: a UI image whose sprite can't be read is counted, and
+// is no scene art; one that can be read and is large enough is.
+func TestUnreadArt(t *testing.T) {
+	s := garden()
+	big := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "wide", Rect: [4]float32{0, 0, 1000, 500}}.Bytes())
+	bad := s.Raw(unity.ClassSprite, []byte("Bob"))
+	var w unitytest.W
+	shown := s.Object("Backdrop", true)
+	s.AddTo(shown, fungustest.UI, "UnityEngine.UI", "Image", true, w.PPtr(fungustest.Ref(big)).Out())
+	var w2 unitytest.W
+	broken := s.Object("Broken", true)
+	s.AddTo(broken, fungustest.UI, "UnityEngine.UI", "Image", true, w2.PPtr(fungustest.Ref(bad)).Out())
+	g := read(t, false, gate(), s)
+	sc := g.Scenes[1]
+	if g.UnreadArt != 1 || !sc.LargeArt[shown] || sc.LargeArt[broken] {
+		t.Errorf("unread %d, large art %v", g.UnreadArt, sc.LargeArt)
+	}
+}
+
+// TestGameStarted: a block started by GameStarted starts with its scene,
+// as one started by FlowchartEnabled does.
+func TestGameStarted(t *testing.T) {
+	s := &fungustest.Scene{Path: "Assets/Garden.unity"}
+	fc := s.Object("Garden", true)
+	s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart())
+	start := s.Add(fc, "Fungus", "Block", nil)
+	started := s.Add(fc, "Fungus", "GameStarted", fungustest.GameStarted(start))
+	hello := s.Add(fc, "Garden", "AliceSays", fungustest.Say(1, 0, "Hello, Bob.", false))
+	s.Replace(start, fungustest.Block(10, "Start", started, hello))
+	g := read(t, false, gate(), s)
+	if b := g.Scenes[1].Flowcharts[0].Blocks[0]; b.Handler.Kind != fungus.HandlerEnabled {
+		t.Errorf("handler %+v", b.Handler)
+	}
+}
+
+// TestCharacters: a scene's characters are named by their name text,
+// else by their game object's name, and a Say's character is found by
+// its reference.
+func TestCharacters(t *testing.T) {
+	s := &fungustest.Scene{Path: "Assets/Porch.unity"}
+	fc := s.Object("Porch", true)
+	s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart())
+	alice := s.Add(s.Object("Alice object", true), "Fungus", "Character", fungustest.Character(" Alice "))
+	bob := s.Add(s.Object("Bob", true), "Fungus", "Character", fungustest.Character(""))
+	b := s.Add(fc, "Fungus", "Block", nil)
+	said := s.Add(fc, "Fungus", "Say", fungustest.SayAs(1, 0, alice, "Hello, Bob.", false))
+	s.Replace(b, fungustest.Block(1, "Porch", 0, said))
+	sc := read(t, false, s).Scenes[0]
+	if !maps.Equal(sc.Characters, map[int64]string{alice: "Alice", bob: "Bob"}) {
+		t.Errorf("characters %v", sc.Characters)
+	}
+	cm := sc.Flowcharts[0].Blocks[0].Commands[0]
+	if v, _ := cm.F.Field("character"); v.PPtr.PathID != alice {
+		t.Fatalf("Say's character %+v", v)
+	} else if name, ok := sc.Character(v.PPtr); !ok || name != "Alice" {
+		t.Errorf("Say's character %q %v", name, ok)
+	}
+	if _, ok := sc.Character(unity.PPtr{}); ok {
+		t.Errorf("no character found")
 	}
 }

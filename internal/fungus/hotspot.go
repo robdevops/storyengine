@@ -1,6 +1,8 @@
 package fungus
 
 import (
+	"unicode/utf8"
+
 	"github.com/robdevops/storyengine/internal/clr"
 	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/layout"
@@ -100,11 +102,55 @@ func (r *reader) hotspots(s *Scene, tr *tree, objs []*object, byID map[int64]*ob
 				return
 			}
 			if h.Message != "" {
-				h.Label = h.Message
 				s.Hotspots = append(s.Hotspots, h)
 			}
 		})
 	}
+}
+
+// hotspotLabels labels each of the scene's hotspots by the caption its
+// button shows, once readClickText has read the scene's texts: the
+// text on its own game object, else the one text in the tree below it;
+// by its message if it has none, more than one, or one too long for a
+// label.
+func (s *Scene) hotspotLabels() {
+	for i := range s.Hotspots {
+		h := &s.Hotspots[i]
+		h.Label = h.Message
+		if h.GameObject.FileID != 0 || s.clickTree == nil {
+			continue
+		}
+		if c := s.captionBelow(h.GameObject.PathID); c != "" && utf8.RuneCountInString(c) <= maxLabel {
+			h.Label = c
+		}
+	}
+}
+
+// captionBelow is the caption of game object g, else the one caption in
+// the tree below it; "" if there are none or several.
+func (s *Scene) captionBelow(g int64) string {
+	if c := s.clickText[g]; c != "" {
+		return c
+	}
+	caption := ""
+	seen := map[int64]bool{g: true}
+	queue := s.clickTree.children(g)
+	for len(queue) > 0 && len(seen) < maxDialogTree {
+		o := queue[0]
+		queue = queue[1:]
+		if seen[o] {
+			continue
+		}
+		seen[o] = true
+		if c := s.clickText[o]; c != "" {
+			if caption != "" && caption != c {
+				return ""
+			}
+			caption = c
+		}
+		queue = append(queue, s.clickTree.children(o)...)
+	}
+	return caption
 }
 
 // calls calls fn on each persistent call in v that a click sets off:

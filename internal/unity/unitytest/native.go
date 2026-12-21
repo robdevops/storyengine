@@ -49,7 +49,8 @@ func BuildSettings(scenes ...string) []byte {
 	return w.I32(0).Str("version").Out()
 }
 
-// Texture is a texture of Unity 2019.1: its pixels in data, or in the
+// Texture is a texture of Unity 2019.1, or of the version Unity names,
+// one of 2017.4, 2019.1 and 2022.3: its pixels in data, or in the
 // resource file stream at offset off.
 type Texture struct {
 	Name                  string
@@ -57,11 +58,32 @@ type Texture struct {
 	Data                  []byte
 	Stream                string
 	Offset, Size          uint32
+	Unity                 string
 }
 
 // Bytes is the texture's data.
 func (t Texture) Bytes() []byte {
 	var w W
+	switch t.Unity {
+	case "2017.4":
+		w.Str(t.Name).I32(-1).U8(0).Align()
+		w.I32(t.Width).I32(t.Height).I32(int32(len(t.Data))).I32(t.Format).I32(1)
+		w.U8(0).Align()
+		w.I32(1).I32(2)                             // image count, dimension
+		w.I32(1).I32(1).F32(0).I32(1).I32(1).I32(0) // filter, aniso, bias, wraps
+		w.I32(6).I32(1)                             // lightmap format, color space
+		return w.Bytes(t.Data).U32(t.Offset).U32(t.Size).Str(t.Stream).Out()
+	case "2022.3":
+		w.Str(t.Name).I32(-1).U8(0).U8(1).Align()
+		w.I32(t.Width).I32(t.Height).I32(int32(len(t.Data))).I32(0).I32(t.Format).I32(1)
+		w.U8(0).U8(0).U8(0).Align().Str("group") // readable, preprocessed, ignore limit
+		w.U8(0).Align().I32(0)                   // streaming mipmaps and priority
+		w.I32(1).I32(2)
+		w.I32(1).I32(1).F32(0).I32(1).I32(1).I32(0)
+		w.I32(6).I32(1)
+		w.Bytes([]byte{7}) // platform data
+		return w.Bytes(t.Data).U64(uint64(t.Offset)).U32(t.Size).Str(t.Stream).Out()
+	}
 	w.Str(t.Name).I32(-1).U8(0).Align()
 	w.I32(t.Width).I32(t.Height).I32(int32(len(t.Data))).I32(t.Format).I32(1)
 	w.U8(0).U8(0).Align()
@@ -70,12 +92,14 @@ func (t Texture) Bytes() []byte {
 	return w.Bytes(t.Data).U32(t.Offset).U32(t.Size).Str(t.Stream).Out()
 }
 
-// Sprite is a sprite of Unity 2019.1, with a little mesh, a bone and a
-// physics shape for the reader to skip.
+// Sprite is a sprite of Unity 2019.1, or of the version Unity names, one
+// of 2017.4, 2019.1 and 2022.3, with a little mesh, a bone and a physics
+// shape for the reader to skip.
 type Sprite struct {
 	Name              string
 	Rect, TextureRect [4]float32
 	Texture           Ref
+	Unity             string
 }
 
 // Bytes is the sprite's data.
@@ -86,29 +110,42 @@ func (s Sprite) Bytes() []byte {
 			w.F32(v)
 		}
 	}
+	old, late := s.Unity == "2017.4", s.Unity == "2022.3"
 	w.Str(s.Name)
 	rect(s.Rect)
-	w.F32(0).F32(0)                      // offset
-	rect([4]float32{})                   // border
-	w.F32(100).F32(0.5).F32(0.5)         // pixels to units, pivot
-	w.U32(1).U8(1).Align()               // extrude, polygon
-	w.Raw(make([]byte, 16)).U64(7)       // render data key
-	w.I32(1).Str("tag")                  // atlas tags
-	w.PPtr(Ref{})                        // atlas
-	w.PPtr(s.Texture).PPtr(Ref{})        // texture, alpha texture
-	w.I32(1).PPtr(Ref{}).Str("mask")     // secondary textures
-	w.I32(1).Raw(make([]byte, 48))       // submeshes
-	w.Bytes([]byte{0, 1, 2, 2, 1, 0})    // index buffer
+	w.F32(0).F32(0)                // offset
+	rect([4]float32{})             // border
+	w.F32(100).F32(0.5).F32(0.5)   // pixels to units, pivot
+	w.U32(1).U8(1).Align()         // extrude, polygon
+	w.Raw(make([]byte, 16)).U64(7) // render data key
+	w.I32(1).Str("tag")            // atlas tags
+	w.PPtr(Ref{})                  // atlas
+	w.PPtr(s.Texture).PPtr(Ref{})  // texture, alpha texture
+	if !old {
+		w.I32(1).PPtr(Ref{}).Str("mask") // secondary textures
+	}
+	w.I32(1).Raw(make([]byte, 48))    // submeshes
+	w.Bytes([]byte{0, 1, 2, 2, 1, 0}) // index buffer
+	if old {
+		w.U32(3) // current channels
+	}
 	w.U32(4).I32(2).Raw(make([]byte, 8)) // vertex count, channels
 	w.Bytes(make([]byte, 20))
-	w.I32(1).Raw(make([]byte, 64)) // bind poses
+	if !old {
+		w.I32(1).Raw(make([]byte, 64)) // bind poses
+	}
 	rect(s.TextureRect)
 	w.F32(0).F32(0).F32(0).F32(0) // texture rect offset, atlas rect offset
 	w.U32(0x40)
 	rect([4]float32{1, 1, 0, 0}) // uv transform
 	w.F32(1)
 	w.I32(1).I32(2).Raw(make([]byte, 16)) // physics shape
-	w.I32(1).Str("root").Raw(make([]byte, 28)).F32(1).I32(-1)
+	switch {
+	case late:
+		w.I32(1).Str("root").Str("guid").Raw(make([]byte, 28)).F32(1).I32(-1).U32(0xffffffff)
+	case !old:
+		w.I32(1).Str("root").Raw(make([]byte, 28)).F32(1).I32(-1)
+	}
 	return w.Out()
 }
 

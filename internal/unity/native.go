@@ -1,9 +1,6 @@
 package unity
 
-import (
-	"fmt"
-	"strings"
-)
+import "fmt"
 
 // PPtr is a reference to an object: FileID 0 is the same file, n is the
 // file's nth external; PathID 0 is no object.
@@ -215,13 +212,15 @@ func (f *SFile) BuildSettings(o Object) ([]string, error) {
 	return scenes, err
 }
 
-// unity2019_1 is an error unless the file is from Unity 2019.1, whose
-// layouts of textures and sprites are the ones read here.
-func (f *SFile) unity2019_1() error {
-	if !strings.HasPrefix(f.Unity, "2019.1.") {
-		return fmt.Errorf("%w: textures of Unity %q", ErrFormat, f.Unity)
+// pictureVersion is the file's Unity version, whose layouts of
+// textures and sprites are read here: an error if the file gives none,
+// or one before oldest.
+func (f *SFile) pictureVersion(oldest Version) (Version, error) {
+	v, ok := ParseVersion(f.Unity)
+	if !ok || !v.AtLeast(oldest) {
+		return v, fmt.Errorf("%w: pictures of Unity %q", ErrFormat, f.Unity)
 	}
-	return nil
+	return v, nil
 }
 
 // pptr reads a reference to an object.
@@ -229,40 +228,91 @@ func (c *cursor) pptr() PPtr { return PPtr{FileID: c.i32(), PathID: int64(c.u64(
 
 func (c *cursor) rect() Rect { return Rect{c.f32(), c.f32(), c.f32(), c.f32()} }
 
-// Texture2D reads a texture's header.
+// Texture2D reads a texture's header, laid out as its file's version of
+// Unity has it, from Unity 5.5 on.
 func (f *SFile) Texture2D(o Object) (Texture2D, error) {
 	var t Texture2D
-	if err := f.unity2019_1(); err != nil {
+	v, err := f.pictureVersion(Unity5_5)
+	if err != nil {
 		return t, err
 	}
-	err := f.read(o, ClassTexture2D, func(c *cursor) {
+	since := v.AtLeast
+	err = f.read(o, ClassTexture2D, func(c *cursor) {
 		t.Name = c.str()
-		c.i32() // forced fallback format
-		c.u8()  // downscale fallback
-		c.align()
+		if since(Unity2017_3) {
+			c.i32() // forced fallback format
+			c.u8()  // downscale fallback
+			if since(Unity2020_2) {
+				c.u8() // alpha channel optional
+			}
+			c.align()
+		}
 		t.Width, t.Height = c.i32(), c.i32()
 		c.i32() // complete image size
+		if since(Unity2020) {
+			c.i32() // mips stripped
+		}
 		t.Format, t.Mips = c.i32(), c.i32()
 		c.u8() // readable
-		c.u8() // streaming mipmaps
+		if since(Unity2020) {
+			c.u8() // preprocessed
+		}
+		if since(Unity2019_3) {
+			c.u8() // ignore the mipmap limit
+		}
+		if since(Unity2022_2) {
+			c.align()
+			c.str() // mipmap limit group
+		}
+		if since(Unity2018_2) {
+			c.u8() // streaming mipmaps
+		}
 		c.align()
-		c.skip(4 * 4) // streaming priority, image count, dimension, filter mode
-		c.skip(4 * 7) // aniso, mip bias, wrap u, v and w, lightmap format, color space
+		if since(Unity2018_2) {
+			c.i32() // streaming priority
+		}
+		c.skip(4 * 3) // image count, dimension, filter mode
+		c.skip(4 * 2) // aniso, mip bias
+		if since(Unity2017) {
+			c.skip(4 * 3) // wrap u, v and w
+		} else {
+			c.i32() // wrap mode
+		}
+		c.skip(4 * 2) // lightmap format, color space
+		if since(Unity2020_2) {
+			c.bytes() // platform data
+		}
 		t.Data = c.bytes()
-		t.StreamOffset, t.StreamSize = int64(c.u32()), int64(c.u32())
+		if since(Unity2020) {
+			t.StreamOffset = int64(c.u64())
+		} else {
+			t.StreamOffset = int64(c.u32())
+		}
+		t.StreamSize = int64(c.u32())
 		t.Stream = c.str()
 		whole(c)
 	})
 	return t, err
 }
 
-// Sprite reads a sprite.
+// Sizes of the parts of a sprite's mesh.
+const (
+	subMeshSize       = 44 // before Unity 2017.3, without a base vertex
+	subMeshBaseVertex = 4
+	matrixSize        = 64
+	skinWeightSize    = 32 // four weights and four bone indexes
+)
+
+// Sprite reads a sprite, laid out as its file's version of Unity has
+// it, from Unity 5.6 on.
 func (f *SFile) Sprite(o Object) (Sprite, error) {
 	var s Sprite
-	if err := f.unity2019_1(); err != nil {
+	v, err := f.pictureVersion(Unity5_6)
+	if err != nil {
 		return s, err
 	}
-	err := f.read(o, ClassSprite, func(c *cursor) {
+	since := v.AtLeast
+	err = f.read(o, ClassSprite, func(c *cursor) {
 		s.Name = c.str()
 		s.Rect = c.rect()
 		c.skip(4 * 2) // offset
@@ -271,38 +321,64 @@ func (f *SFile) Sprite(o Object) (Sprite, error) {
 		c.u32()       // extrude
 		c.u8()        // polygon
 		c.align()
-		c.skip(16 + 8) // render data key
-		for range c.count(4) {
-			c.str() // atlas tags
+		if since(Unity2017) {
+			c.skip(16 + 8) // render data key
+			for range c.count(4) {
+				c.str() // atlas tags
+			}
+			c.pptr() // atlas
 		}
-		c.pptr() // atlas
 		s.Texture = c.pptr()
 		c.pptr() // alpha texture
-		for range c.count(16) {
-			c.pptr()
-			c.str() // secondary textures
+		if since(Unity2019) {
+			for range c.count(16) {
+				c.pptr()
+				c.str() // secondary textures
+			}
 		}
-		c.skip(48 * c.count(48)) // submeshes
-		c.bytes()                // index buffer
-		c.u32()                  // vertex count
-		c.skip(4 * c.count(4))   // channels
-		c.bytes()                // vertex data
-		c.skip(64 * c.count(64)) // bind poses
+		sub := subMeshSize
+		if since(Unity2017_3) {
+			sub += subMeshBaseVertex
+		}
+		c.skip(sub * c.count(sub)) // submeshes
+		c.bytes()                  // index buffer
+		if !since(Unity2018) {
+			c.u32() // current channels
+		}
+		c.u32()                // vertex count
+		c.skip(4 * c.count(4)) // channels
+		c.bytes()              // vertex data
+		if since(Unity2018) {
+			c.skip(matrixSize * c.count(matrixSize)) // bind poses
+			if !since(Unity2018_2) {
+				c.skip(skinWeightSize * c.count(skinWeightSize)) // source skin
+			}
+		}
 		s.TextureRect = c.rect()
 		c.skip(4 * 2) // texture rect offset
 		c.skip(4 * 2) // atlas rect offset
 		c.u32()       // settings
 		c.skip(4 * 4) // uv transform
-		c.f32()       // downscale multiplier
-		for range c.count(4) {
-			c.skip(8 * c.count(8)) // physics shape
+		if since(Unity2017) {
+			c.f32() // downscale multiplier
+			for range c.count(4) {
+				c.skip(8 * c.count(8)) // physics shape
+			}
 		}
-		for range c.count(40) { // bones
-			c.str()
-			c.skip(4 * 3) // position
-			c.skip(4 * 4) // rotation
-			c.f32()       // length
-			c.i32()       // parent
+		if since(Unity2018) {
+			for range c.count(40) { // bones
+				c.str()
+				if since(Unity2021) {
+					c.str() // guid
+				}
+				c.skip(4 * 3) // position
+				c.skip(4 * 4) // rotation
+				c.f32()       // length
+				c.i32()       // parent
+				if since(Unity2021) {
+					c.u32() // colour
+				}
+			}
 		}
 		whole(c)
 	})

@@ -26,14 +26,17 @@ type FungusOptions struct {
 	Player string
 	// Speakers are the tag and name of each speaker, by key: the full
 	// class name of a command that derives from Fungus.Say or is a
-	// picture command, "" for Fungus.Say itself. A line of a speaker with
-	// no tag, or of a key not here, is plain. With none, they are worked
-	// out from the story: the reader's own, tagged Player or "me", is the
-	// key whose lines start more than half of the blocks a choice leads
-	// to that start with a line, else stock Say, if another key has
-	// lines too; of the others, the one with the most lines is plain; and any other has a tag of its own,
-	// named by its dialog (Dialogs), else after its class. A picture
-	// with a Final field is plain, and one without it the reader's own.
+	// picture command, "" for Fungus.Say itself, and "Fungus.Character "
+	// and the character's name for a Fungus.Say of a character. A line
+	// of a speaker with no tag, or of a key not here, is plain. With
+	// none, they are worked out from the story: the reader's own, tagged
+	// Player or "me", is the key whose lines start more than half of the
+	// blocks a choice leads to that start with a line, else stock Say,
+	// if another key has lines too; of the others, the one with the most
+	// lines is plain; and any other has a tag of its own, named by its
+	// character, else by its dialog (Dialogs), else after its class. A
+	// picture with a Final field is plain, and one without it the
+	// reader's own.
 	Speakers map[string]FungusSpeaker
 	// Dialogs are the dialog boxes the lines of each speaker key are
 	// shown in, where the game's code tells them.
@@ -238,6 +241,7 @@ const (
 	phSite  = "D"
 	phGuard = "G"
 	phClose = "E"
+	phLink  = "L"
 )
 
 // fSite is where a passage shows another: Fungus calling a block, or a
@@ -246,12 +250,15 @@ type fSite struct {
 	id    int
 	from  *fPass
 	to    string
-	tail  bool // nothing more of the block is played after it
-	menu  bool // a choice may be offered before it in its passage
-	leave bool // as a link, it leaves the passage: nothing more is played
-	link  bool // decided: a link, not a display
-	drop  bool // decided: left out, as it would show a block inside itself
-	guard bool // the rest of its path is played only if the game hasn't gone on
+	tail  bool   // nothing more of the block is played after it
+	menu  bool   // a choice may be offered before it in its passage
+	leave bool   // as a link, it leaves the passage: nothing more is played
+	link  bool   // decided: a link, not a display
+	drop  bool   // decided: left out, as it would show a block inside itself
+	guard bool   // the rest of its path is played only if the game hasn't gone on
+	waits bool   // more of its block is played after it, if the game hasn't gone on
+	self  bool   // a block's call of itself: a link back to its start, or left out
+	stop  string // written where phLink marks it, if it is a link
 }
 
 // fPass is a passage being written.
@@ -348,6 +355,7 @@ type fConv struct {
 	prefs    map[string]string
 	prefKeys []string
 	tags     map[string]FungusSpeaker
+	chars    map[*fungus.Cmd]string // the character of each stock Say that names one
 	kept     []string
 	achs     []int64
 	endings  map[string]bool
@@ -403,6 +411,23 @@ type fWrites struct {
 	ach  bool // it may set an achievement
 }
 
+// unrunHandlers notes the blocks started by an event handler of a kind
+// that isn't played, by its class: they are played only where a Call or
+// a message starts them.
+func (c *fConv) unrunHandlers() {
+	for _, s := range c.g.Scenes {
+		for _, fc := range s.Flowcharts {
+			for _, b := range fc.Blocks {
+				switch k := b.Handler.Kind; k {
+				case fungus.HandlerNone, fungus.HandlerEnabled, fungus.HandlerMessage:
+				default:
+					c.notes["blocks started by "+k+", which isn't played"]++
+				}
+			}
+		}
+	}
+}
+
 // ParseFungus reads a Fungus game as a story: each block a passage,
 // each scene's start a passage and a checkpoint, and returns to the
 // title scene endings. name is its title.
@@ -413,6 +438,8 @@ func ParseFungus(g *fungus.Game, name string, o FungusOptions) (*Story, error) {
 	if err := c.plan(); err != nil {
 		return nil, err
 	}
+	c.unrunHandlers()
+	c.characters()
 	c.speakers()
 	c.findScriptedSpeech()
 	c.writeAll()
@@ -916,6 +943,8 @@ func (c *fConv) speakers() {
 		default:
 			name := k[strings.LastIndex(k, ".")+1:]
 			switch {
+			case strings.HasPrefix(k, charKey):
+				name = strings.TrimPrefix(k, charKey)
 			case ok && d.Name != "":
 				name = d.Name
 			case k == "":
@@ -1011,9 +1040,32 @@ func (c *fConv) reader() (string, bool) {
 	return "", false
 }
 
-// key is a line's speaker key: its class if it isn't stock Say.
+// charKey starts the speaker key of a stock Say's character, before
+// its name: no class's name has a space.
+const charKey = "Fungus.Character "
+
+// characters finds the character each stock Say of the story names.
+func (c *fConv) characters() {
+	c.chars = map[*fungus.Cmd]string{}
+	for _, fb := range c.order {
+		for _, cm := range fb.cmds {
+			if cm.Class != fcSay {
+				continue
+			}
+			if name, ok := fb.scene.Character(fRef(cm.F, "character")); ok {
+				c.chars[cm] = name
+			}
+		}
+	}
+}
+
+// key is a line's speaker key: its class if it isn't stock Say, else
+// its character's, if it names one.
 func (c *fConv) key(cm *fungus.Cmd) string {
 	if cm.Class == fcSay {
+		if name, ok := c.chars[cm]; ok {
+			return charKey + name
+		}
 		return ""
 	}
 	return cm.Class
@@ -1918,8 +1970,22 @@ func (w *fWriter) operand(f layout.Value, field, kind string) string {
 	return "0"
 }
 
+// newerFungus reports whether a command's variable is given only in the
+// form Fungus 3.13 and later save it, which isn't read: an anyVar's
+// variable, or a list of conditions, in place of its own variable.
+func newerFungus(f layout.Value) bool {
+	if !fRef(f, "variable").Null() {
+		return false
+	}
+	return !fRef(f, "anyVar", "variable").Null() || len(fField(f, "conditions").Items) > 0
+}
+
 // cond is an If's or ElseIf's condition.
 func (w *fWriter) cond(cm *fungus.Cmd) string {
+	if newerFungus(cm.F) {
+		w.c.notes["If and ElseIf commands in the form newer Fungus saves, which isn't read, taken as false"]++
+		return "0 is 1"
+	}
 	n, v := w.varOf(fRef(cm.F, "variable"))
 	op := fInt(cm.F, "compareOperator")
 	_, ok := dataKind(kindOf2(v))
@@ -2426,6 +2492,7 @@ func (w *fWriter) cmd(cm *fungus.Cmd, following []fNode, st *fState) (may, all b
 		}
 		c.notes["InvokeMethods that start a block at once, played in turn"]++
 		site := c.site(w.p, t.name, false, false)
+		site.waits = true
 		w.p.line(phMark + phGuard + strconv.Itoa(site.id) + phMark)
 		return false, false, phMark + phClose + strconv.Itoa(site.id) + phMark
 	case fcStop, fcStopFlow:
@@ -2443,6 +2510,7 @@ func (w *fWriter) cmd(cm *fungus.Cmd, following []fNode, st *fState) (may, all b
 		}
 		s := c.site(p, to, false, false)
 		st.forgetAll()
+		s.waits = true
 		p.line(phMark + phGuard + strconv.Itoa(s.id) + phMark)
 		return false, false, phMark + phClose + strconv.Itoa(s.id) + phMark
 	default:
@@ -2504,6 +2572,10 @@ func (c *fConv) hasVar(key string) string {
 
 // set writes a SetVariable.
 func (w *fWriter) set(cm *fungus.Cmd, st *fState) {
+	if newerFungus(cm.F) {
+		w.c.notes["SetVariable commands in the form newer Fungus saves, which isn't read"]++
+		return
+	}
 	n, v := w.varOf(fRef(cm.F, "variable"))
 	_, ok := dataKind(kindOf2(v))
 	if n == "" || !ok {
@@ -2563,6 +2635,20 @@ func (w *fWriter) call(cm *fungus.Cmd, st *fState) (may, all bool, closer string
 	if fInt(cm.F, "startIndex") != 0 {
 		c.notes["Calls that start part way into a block, played from its start"]++
 	}
+	if t == w.fb && !stops {
+		// Fungus plays a block's call of itself, in any mode, as a jump
+		// back to its first command: nothing after it is played. One
+		// that waits or goes on is a link back to the block's start if
+		// it may be one; if not, it is left out and what follows it is
+		// played.
+		c.forget(st, t)
+		site := c.site(w.p, t.name, true, true)
+		site.self = true
+		site.stop = fmt.Sprintf("<<set %s to 1>>", c.stopVar(w.fb, w.said))
+		w.p.line(phMark + phLink + strconv.Itoa(site.id) + phMark)
+		w.p.line(fmt.Sprintf("<<if %s is 0>>", c.stopVar(w.fb, w.said)))
+		return true, false, "<<endif>>"
+	}
 	if mode == callContinue {
 		c.notes["Calls that go on at once, played in turn"]++
 	}
@@ -2573,6 +2659,7 @@ func (w *fWriter) call(cm *fungus.Cmd, st *fState) (may, all bool, closer string
 		return true, true, ""
 	}
 	site := c.site(w.p, t.name, false, false)
+	site.waits = true
 	w.p.line(phMark + phGuard + strconv.Itoa(site.id) + phMark)
 	return false, false, phMark + phClose + strconv.Itoa(site.id) + phMark
 }
@@ -3040,6 +3127,15 @@ func (c *fConv) decide() {
 				visit(p)
 			}
 		}
+		// A block's call of itself is a link only if no block that shows
+		// it, directly or through others, has more to play after it: as
+		// a link, it leaves the passage, and they would play no more.
+		for _, s := range c.sites {
+			if s.self && s.link && c.waitedFor(s.from, in, active) {
+				s.link, s.drop, changed = false, true, true
+				c.skipped["calls of a block from inside itself, in a block another waits for, left out"]++
+			}
+		}
 		// How deep each passage is shown, and how much it shows.
 		depth := map[*fPass]int{}
 		for _, p := range slices.Backward(order) {
@@ -3100,8 +3196,34 @@ func (c *fConv) decide() {
 	}
 }
 
+// waitedFor is whether passage p is shown, directly or through others,
+// by a site that waits for it, with more of its block played after it.
+// in is the sites that show each passage, and active those that are
+// still displays.
+func (c *fConv) waitedFor(p *fPass, in map[*fPass][]*fSite, active func(*fSite) bool) bool {
+	seen := map[*fPass]bool{p: true}
+	todo := []*fPass{p}
+	for len(todo) > 0 {
+		q := todo[0]
+		todo = todo[1:]
+		for _, s := range in[q] {
+			if !active(s) {
+				continue
+			}
+			if s.waits {
+				return true
+			}
+			if !seen[s.from] {
+				seen[s.from] = true
+				todo = append(todo, s.from)
+			}
+		}
+	}
+	return false
+}
+
 // placeholder is a placeholder in a passage being written.
-var placeholder = regexp.MustCompile(phMark + `([` + phSite + phGuard + phClose + `])(\d+)` + phMark)
+var placeholder = regexp.MustCompile(phMark + `([` + phSite + phGuard + phClose + phLink + `])(\d+)` + phMark)
 
 // source is the story as Twee.
 func (c *fConv) source() string {
@@ -3121,6 +3243,11 @@ func (c *fConv) source() string {
 			case phClose:
 				if s.guard {
 					return "<<endif>>"
+				}
+				return ""
+			case phLink:
+				if s.link {
+					return s.stop
 				}
 				return ""
 			}
