@@ -38,6 +38,7 @@ var knownGames = []known{
 	{greenHeading, "2016-08-01", []string{"Lifeline: Crisis Line"}},
 	{greenHeading, "2016-10-20", []string{"Lifeline: Flatline"}},
 	{otherHeading, "2016-05-09", []string{"Lifeline: Whiteout"}},
+	{otherHeading, "2017-10-26", []string{"Bury Me, My Love", "emma"}},
 }
 
 // key is s as knownGames' keys and ids are compared: lowercase letters
