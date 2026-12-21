@@ -11,6 +11,17 @@ that adds any of it.
       words, of long passage names, and of each --word (character,
       ship or game names). The hashes go to the guard file; no text is
       kept.
+      Each STORY_FILE can instead be an app's package: an .apk, or a
+      zip of APKs (its base.apk, a bundle's splits/base-master.apk, or
+      its only other .apk). It is read in memory, never unpacked: from each
+      compiled ink JSON in its assets/, every text token and the names
+      of its knots, stitches and variables; from each string table (a
+      flat JSON object of 50 or more strings), every value. Each of
+      those texts is learnt as a line of a story is, and also whole, as
+      a choice is.
+  scripts/textguard.py selftest
+      Check that build and check work, on an invented package, with a
+      guard file of their own.
   scripts/textguard.py title TITLE...
       Let these game titles appear in GAMES.md, the list of supported
       games, and series.go, their built-in headings and dates, and
@@ -24,11 +35,13 @@ The guard file is $STORYENGINE_TEXTGUARD, else
 ~/.config/storyengine/textguard.json. Without one, check passes.
 Turn the hooks on with: git config core.hooksPath .githooks
 """
-import hashlib, json, os, re, subprocess, sys
+import contextlib, hashlib, io, json, os, re, subprocess, sys, tempfile, zipfile
 
 RUN = 5  # words in a run of story text that may not be repeated
 TITLE_FILES = {"GAMES.md", "series.go"}  # the only files a game's title may appear in: the list of games, and the built-in headings and dates (the owner's exception)
 KINDS = ("single", "phrases", "runs", "titles")
+TABLE = 50  # strings a flat JSON object holds, at least, to be read as a string table
+PREFIX = re.compile(r"^\s*[^\W\d_]+\s*=\s*")  # a speaker's prefix, "Name = ", on a line of ink
 
 
 def guard_path():
@@ -57,23 +70,131 @@ def build(args):
         ws = words(n)
         (single if len(ws) == 1 else phrases).add(h(ws))
     for f in files:
+        if zipfile.is_zipfile(f):
+            with zipfile.ZipFile(f) as z:
+                texts, ids, inks, tables = package_texts(z)
+            if texts is None:
+                sys.exit(f"textguard: {f}: no assets/ in it, and no base.apk or other .apk with one")
+            print(f"textguard: {f}: {inks} ink files, {tables} string tables")
+            for t in texts:
+                learn_line(t, single, phrases, runs)
+            for name in ids:
+                learn_name(name, single)
+            continue
         text = open(f, encoding="utf-8", errors="replace").read()
         for name in re.findall(r"(?m)^::\s*([^\[{\n]+)", text):
-            name = name.strip()
-            if ("_" in name or len(name) >= 11) and not name.startswith("Story"):  # Story…: Twine's own
-                single.add(h(words(name.replace("_", ""))))
+            learn_name(name, single)
         for link in re.findall(r"\[\[(.*?)\]\]", text):
             label = re.split(r"\||->", link)[0]
-            ws = words(label)
-            if len(ws) >= 2 and len(label.strip()) >= 10:
-                phrases.add(h(ws))
+            learn_phrase(label, phrases)
         for line in text.splitlines():
-            ws = words(re.sub(r"<<.*?>>|\[\[.*?\]\]", " ", line))
-            for i in range(len(ws) - RUN + 1):
-                runs.add(h(ws[i:i + RUN]))
+            learn_runs(line, runs)
     path = guard_path()
     data = save({"single": single, "phrases": phrases, "runs": runs})
     print(f"textguard: {len(data['single'])} names, {len(data['phrases'])} choices, {len(data['runs'])} runs in {path}")
+
+
+def learn_name(name, single):
+    """Learns a passage's name, if it is long or has an underscore."""
+    name = name.strip()
+    if ("_" in name or len(name) >= 11) and not name.startswith("Story"):  # Story…: Twine's own
+        single.add(h(words(name.replace("_", ""))))
+
+
+def learn_phrase(label, phrases):
+    """Learns a choice's label, if it has 2 words or more and 10 characters."""
+    ws = words(label)
+    if len(ws) >= 2 and len(label.strip()) >= 10:
+        phrases.add(h(ws))
+
+
+def learn_runs(line, runs):
+    ws = words(re.sub(r"<<.*?>>|\[\[.*?\]\]", " ", line))
+    for i in range(len(ws) - RUN + 1):
+        runs.add(h(ws[i:i + RUN]))
+
+
+def learn_line(text, single, phrases, runs):
+    """Learns a text from a package: each of its lines as a story's line,
+    and, whole, with and without a speaker's prefix, as a choice (hits
+    finds a phrase of up to 13 words; a longer one is in runs)."""
+    for line in text.splitlines():
+        learn_runs(line, runs)
+        for whole in {line, PREFIX.sub("", line, count=1)}:
+            if len(words(whole)) <= 13:
+                learn_phrase(whole, phrases)
+
+
+def is_ink(b):
+    """Reports whether b is compiled ink JSON, by its first bytes."""
+    return re.match(rb'(\xef\xbb\xbf)?\s*\{\s*"inkVersion"', b) is not None
+
+
+def ink_texts(node, texts, ids):
+    """Adds to texts each run of text tokens ("^…") in the ink content
+    node, and to ids the names of its containers and variables."""
+    if isinstance(node, list):
+        run = []
+        for item in node:
+            if isinstance(item, str) and item.startswith("^"):
+                run.append(item[1:])
+                continue
+            if run:
+                texts.append("".join(run))
+                run = []
+            ink_texts(item, texts, ids)
+        if run:
+            texts.append("".join(run))
+        if node and isinstance(node[-1], dict):  # a container's named content
+            ids.update(k for k, v in node[-1].items() if not k.startswith("#") and isinstance(v, list))
+    elif isinstance(node, dict):
+        for k, v in node.items():
+            if k in ("VAR=", "VAR?", "temp=") and isinstance(v, str):
+                ids.add(v)
+            ink_texts(v, texts, ids)
+
+
+def main_apk(z):
+    """The APK in z that holds its app: base.apk, a bundle's
+    splits/base-master.apk, or its only other top-level .apk but a
+    config split's (as package.go's mainAPK)."""
+    apks = []
+    for n in z.namelist():
+        if n.lower() in ("base.apk", "splits/base-master.apk"):
+            return n
+        lower = n.lower()
+        split = (lower.startswith("config.") or lower.startswith("split_config.")) and lower.count(".") > 1
+        if "/" not in n and lower.endswith(".apk") and not split:
+            apks.append(n)
+    return apks[0] if len(apks) == 1 else None
+
+
+def package_texts(z):
+    """The texts of a package zip's compiled ink and string tables in its
+    assets/, or, if it has none, its main APK's (main_apk), read in
+    memory: (texts, names, ink files, string tables), or Nones if it has
+    no assets/ or APK."""
+    if not any(n.startswith("assets/") for n in z.namelist()):
+        apk = main_apk(z)
+        if apk is None:
+            return None, None, 0, 0
+        z = zipfile.ZipFile(io.BytesIO(z.read(apk)))
+    texts, ids, inks, tables = [], set(), 0, 0
+    for info in z.infolist():
+        if info.is_dir() or not info.filename.startswith("assets/") or not info.filename.lower().endswith(".json"):
+            continue
+        b = z.read(info)
+        try:
+            doc = json.loads(b.decode("utf-8-sig", errors="replace"))
+        except ValueError:
+            continue
+        if is_ink(b):
+            inks += 1
+            ink_texts(doc, texts, ids)
+        elif isinstance(doc, dict) and len(doc) >= TABLE and all(isinstance(v, str) for v in doc.values()):
+            tables += 1
+            texts.extend(doc.values())
+    return texts, ids, inks, tables
 
 
 def save(add):
@@ -147,6 +268,85 @@ def check(args):
     return 0
 
 
+def selftest():
+    """Builds a guard from an invented package, as a zip and as a zip
+    holding its APK, and checks what it refuses. Uses a guard file of its
+    own, in a folder it removes."""
+    ink = {"inkVersion": 21, "root": [[
+        "^Alice = ", "^Hello there", "\n",
+        "^Bob = The lanterns in the orchard are lit", "\n",
+        {"VAR?": "lantern_count"}, "done",
+        {"orchard_gate": [["^Alice = Meet me at the old mill", "\n", None]], "#f": 1}],
+        "done", None], "listDefs": {}}
+    table = {f"key{i}": f"Entry number {i}" for i in range(TABLE - 1)} | {"away": "Alice is out walking her kite"}
+    small = {f"small{i}": "Bob paints a blue boat today" for i in range(TABLE - 1)}
+    mixed = {f"mixed{i}": "Bob paints a red boat today" for i in range(TABLE)} | {"n": 3}
+    plain = {"root": ["^Bob sings by the quiet river"]}
+
+    def assets(z):
+        z.writestr("assets/story.json", b"\xef\xbb\xbf \n" + json.dumps(ink).encode())
+        z.writestr("assets/strings.json", json.dumps(table))
+        z.writestr("assets/small.json", json.dumps(small))
+        z.writestr("assets/mixed.json", json.dumps(mixed))
+        z.writestr("assets/plain.json", json.dumps(plain))
+        z.writestr("assets/broken.json", "{not json")
+
+    cases = {
+        "She said hello there to me": True,  # an ink line, whole, without its prefix
+        "Alice = Hello there": True,
+        "Goodbye": False,
+        "the lanterns in the orchard are lit tonight": True,  # a run of 5
+        "Alice said meet me at the old mill": True,  # a run in a knot
+        "orchardgate": True,  # a knot's name
+        "lanterncount": True,  # a variable's name
+        "Alice is out walking her kite": True,  # a string table's value
+        "Entry number 7": True,
+        "Bob paints a blue boat today": False,  # under 50 strings: no table
+        "Bob paints a red boat today": False,  # not all strings: no table
+        "Bob sings by the quiet river": False,  # no inkVersion: not ink
+    }
+    saved = os.environ.get("STORYENGINE_TEXTGUARD")
+    failed = []
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            pkg = io.BytesIO()
+            with zipfile.ZipFile(pkg, "w") as z:
+                assets(z)
+            bundle = io.BytesIO()
+            with zipfile.ZipFile(bundle, "w") as z:
+                z.writestr("config.en.apk", b"")
+                z.writestr("base.apk", pkg.getvalue())
+            for kind, b in (("package", pkg.getvalue()), ("zip of APKs", bundle.getvalue())):
+                os.environ["STORYENGINE_TEXTGUARD"] = os.path.join(tmp, kind, "guard.json")
+                path = os.path.join(tmp, kind + ".zip")
+                with open(path, "wb") as out:
+                    out.write(b)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    build([path, "--word", "Zanzibarra"])
+                for text, refused in cases.items() | {("Zanzibarra waves", True)}:
+                    msg = os.path.join(tmp, "msg")
+                    with open(msg, "w") as out:
+                        out.write(f"Fix the parser\n\n{text}\n")
+                    with contextlib.redirect_stderr(io.StringIO()):
+                        got = check([msg]) == 1
+                    if got != refused:
+                        failed.append(f"{kind}: {text!r} {'passed' if refused else 'refused'}")
+            os.environ["STORYENGINE_TEXTGUARD"] = os.path.join(tmp, "none", "guard.json")
+            with zipfile.ZipFile(io.BytesIO(b"PK\x05\x06" + bytes(18))) as z:
+                if package_texts(z)[0] is not None:
+                    failed.append("a zip with neither assets/ nor an APK was read")
+        finally:
+            if saved is None:
+                os.environ.pop("STORYENGINE_TEXTGUARD", None)
+            else:
+                os.environ["STORYENGINE_TEXTGUARD"] = saved
+    if failed:
+        print("textguard selftest failed:\n  " + "\n  ".join(failed), file=sys.stderr)
+        return 1
+    print("textguard selftest: ok")
+    return 0
+
+
 if __name__ == "__main__":
     cmd, rest = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else ("", [])
     if cmd == "build" and rest:
@@ -155,6 +355,8 @@ if __name__ == "__main__":
         title(rest)
     elif cmd == "check":
         sys.exit(check(rest))
+    elif cmd == "selftest" and not rest:
+        sys.exit(selftest())
     else:
         print(__doc__, file=sys.stderr)
         sys.exit(2)
