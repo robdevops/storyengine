@@ -484,7 +484,8 @@ The engine decides by each chat's own context (`buttons`), never by
 network name. On Signal there are no buttons: the question lists the
 choices, lettered, each in italics as the player's own reply ("a. _Go
 left_"; plain if its text has `_` or `*`), and the player answers by typing a letter or in their
-own words (see Typed answers). `/pick a` works too (a number still works), but isn't shown.
+own words (see Typed answers). `/pick a` works too (a number still works, counting the lines as
+listed), but isn't shown.
 
 ## Typed answers
 

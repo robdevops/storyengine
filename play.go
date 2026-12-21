@@ -1299,11 +1299,37 @@ func textChoiceKeys(choices []story.Link) []string {
 	return keys
 }
 
+// menuOrder is the order a text menu lists its choices in, by their
+// shortcut keys: the letters in order, then numbered options in their
+// story order.
+func menuOrder(keys []string) []int {
+	order := make([]int, len(keys))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortFunc(order, func(i, j int) int {
+		a, b := keys[i], keys[j]
+		if a[0] < 'a' && b[0] < 'a' {
+			return cmp.Compare(i, j)
+		}
+		if a[0] < 'a' {
+			return 1
+		}
+		if b[0] < 'a' {
+			return -1
+		}
+		return strings.Compare(a, b)
+	})
+	return order
+}
+
 // choiceOf returns a one-based index for a displayed shortcut or an
-// ordinal number. Older saves and button menus use positional letters.
+// ordinal number: on a text menu, the number counts the lines as
+// listed. Older saves and button menus use positional letters.
 func choiceOf(text string, n int, keys []string) int {
 	t := strings.ToLower(strings.TrimSpace(text))
-	if len(keys) == n && n > 0 {
+	keyed := len(keys) == n && n > 0
+	if keyed {
 		if i := slices.Index(keys, t); i >= 0 {
 			return i + 1
 		}
@@ -1315,6 +1341,9 @@ func choiceOf(text string, n int, keys []string) int {
 		}
 	}
 	if v, err := strconv.Atoi(t); err == nil && v >= 1 && v <= n {
+		if keyed {
+			return menuOrder(keys)[v-1] + 1
+		}
 		return v
 	}
 	return 0
@@ -1506,20 +1535,7 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 		}
 		if !p.Buttons {
 			p.ChoiceKeys = textChoiceKeys(p.Choices)
-			slices.SortFunc(order, func(i, j int) int {
-				a, b := p.ChoiceKeys[i], p.ChoiceKeys[j]
-				// Numbered options follow the letters, in their original order.
-				if a[0] < 'a' && b[0] < 'a' {
-					return cmp.Compare(i, j)
-				}
-				if a[0] < 'a' {
-					return 1
-				}
-				if b[0] < 'a' {
-					return -1
-				}
-				return strings.Compare(a, b)
-			})
+			order = menuOrder(p.ChoiceKeys)
 		}
 		for _, i := range order {
 			key := choiceLetter(i)

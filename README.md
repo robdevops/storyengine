@@ -84,8 +84,8 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   Reply with a
   letter, or in your own words. `/pick` and the
   letter works everywhere too.
-- **Typed answers:** you can also just type your answer. "2" or a
-  choice's words pick it at once; anything else, the bot's model reads
+- **Typed answers:** you can also just type your answer. "2" (the
+  second line as listed) or a choice's words pick it at once; anything else, the bot's model reads
   and picks the choice you meant. Your own message stands for what you
   said: the bot doesn't repeat the choice. If it isn't one of them, the
   bot points you to the question above.
