@@ -21,17 +21,20 @@ type trialRow struct {
 	title  string
 	SHA256 string `json:"sha256"`
 	Index  int    `json:"story"`
-	// Variant names the story within its archive, its language included,
-	// by a hash of its id, so no identifier is saved: -compare matches
-	// rows by it, as Index changes when a story is added before another.
+	// Variant names the story within its archive by a hash of its
+	// language and, for an extra story, its start, so no identifier is
+	// saved: -compare matches rows by it, as Index changes when a story
+	// is added before another.
 	Variant string `json:"variant,omitempty"`
 	story.Counts
 }
 
 // variantKey is the Variant of story id, of an extra story of it
-// starting at passage extra, if extra isn't "".
+// starting at passage extra, if extra isn't "". An id is the archive's
+// name and then its language, so only the language is kept: renaming
+// the archive doesn't change its rows' Variants.
 func variantKey(id, extra string) string {
-	key := id
+	key, _ := langOf(id)
 	if extra != "" {
 		key += "\x00" + extra
 	}

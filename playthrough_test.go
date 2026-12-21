@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -126,6 +127,31 @@ func TestPlaythroughCompareByVariant(t *testing.T) {
 	out.Reset()
 	now.print(&out, old)
 	if !strings.Contains(out.String(), "Changed 1, added 1, removed 0") {
+		t.Fatal(out.String())
+	}
+}
+
+// TestPlaythroughCompareRenamed: an archive read again under another
+// name keeps its rows' variants, so -compare finds no change.
+func TestPlaythroughCompareRenamed(t *testing.T) {
+	if variantKey("alice_en", "") != variantKey("bob_en", "") || variantKey("alice_en", "") == variantKey("alice_de", "") {
+		t.Fatal("variant depends on the archive's name or not on its language")
+	}
+	if variantKey("alice_en", "") == variantKey("alice_en", "start") {
+		t.Fatal("an extra story shares its story's variant")
+	}
+	report := func(name string) *trialReport {
+		r := &trialReport{Format: 1, Seed: 1, Runs: 1, Steps: 1}
+		for _, code := range []string{"en", "de"} {
+			if err := r.add("sum", name+"_"+code, nil, errors.New("none")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return r
+	}
+	var out bytes.Buffer
+	report("bob").print(&out, report("alice"))
+	if !strings.Contains(out.String(), "Changed 0, added 0, removed 0") {
 		t.Fatal(out.String())
 	}
 }
