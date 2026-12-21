@@ -82,11 +82,16 @@ type play struct {
 	UsedKeys   bool          `json:"usedKeys,omitempty"`   // this play has shown reply keys
 	ChoiceKeys []string      `json:"choiceKeys,omitempty"` // shortcuts on the current text menu
 	SpeechKeys []speechKey   `json:"speechKeys,omitempty"`
-	Keys       []string      `json:"keys,omitempty"`    // the labels on the DM's reply keyboard now
-	Mark       *mark         `json:"mark,omitempty"`    // the last checkpoint reached
-	Reached    []mark        `json:"reached,omitempty"` // every checkpoint reached, in the order first reached; none saved before it was kept
-	Watch      string        `json:"watch,omitempty"`   // the ID of the watch that takes typed answers
-	Run        int           `json:"run,omitempty"`     // the chat's count of plays, this one's
+	Keys       []string      `json:"keys,omitempty"` // the labels on the DM's reply keyboard now
+	// KeysRun and KeysStep are the run and step Keys were last posted or
+	// confirmed for: a key tapped from another story's keyboard, or an
+	// earlier question's, picks nothing by its place (liveKeys).
+	KeysRun  int    `json:"keysRun,omitempty"`
+	KeysStep int    `json:"keysStep,omitempty"`
+	Mark     *mark  `json:"mark,omitempty"`    // the last checkpoint reached
+	Reached  []mark `json:"reached,omitempty"` // every checkpoint reached, in the order first reached; none saved before it was kept
+	Watch    string `json:"watch,omitempty"`   // the ID of the watch that takes typed answers
+	Run      int    `json:"run,omitempty"`     // the chat's count of plays, this one's
 	// AskedAt is when the open question was last posted, and Reminded how
 	// many reminders of it have been posted since: the reminders still to
 	// come follow from them (remindAt).
@@ -601,7 +606,7 @@ func (s *server) installLocked(c *addon.Context, ch *chat, p *play) {
 	keep(ch, s.stories[p.Story], p)
 	ch.Map, p.mapAt = p.mapAt, nil
 	if old := ch.Play; old != nil {
-		p.Keys = old.Keys
+		p.Keys, p.KeysRun, p.KeysStep = old.Keys, old.KeysRun, old.KeysStep
 		s.dropRunLocked(c.Chat, old.Run)
 		s.unwatchLocked(c.Chat, old)
 	}
@@ -1363,6 +1368,16 @@ func (s *server) wantKeys(p *play) []string {
 	return keys
 }
 
+// liveKeys is p.Keys if they were made for p's run and step: nil for
+// keys left on screen from another story, or from an earlier question
+// while the DM showed none, whose places mean nothing now.
+func (p *play) liveKeys() []string {
+	if p.KeysRun != p.Run || p.KeysStep != p.Step {
+		return nil
+	}
+	return p.Keys
+}
+
 func (s *server) hasOutgoingMenu(p *play) bool {
 	st := s.stories[p.Story]
 	return st != nil && st.Player != "" || slices.ContainsFunc(p.Choices, func(c story.Link) bool {
@@ -1975,6 +1990,9 @@ func (s *server) postLocked(p *play, op addon.Op) string {
 		p.Keys = want
 		p.UsedKeys = p.UsedKeys || len(want) > 0
 	}
+	if p.Keyboard {
+		p.KeysRun, p.KeysStep = p.Run, p.Step
+	}
 	if p.Loud {
 		p.Loud = false
 		return s.queueLoud(op)
@@ -2478,11 +2496,12 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	case p.Input != nil:
 		s.answerLocked(c, p, text)
 	default:
-		if i := slices.IndexFunc(p.SpeechKeys, func(k speechKey) bool { return k.Text == text }); i >= 0 && slices.Contains(p.Keys, text) {
+		keys := p.liveKeys()
+		if i := slices.IndexFunc(p.SpeechKeys, func(k speechKey) bool { return k.Text == text }); i >= 0 && slices.Contains(keys, text) {
 			s.takeSpeechKeyLocked(c, ch, p, p.SpeechKeys[i])
 			break
 		}
-		n := slices.Index(p.Keys, text) + 1
+		n := slices.Index(keys, text) + 1
 		if len(p.SpeechKeys) != 0 {
 			n = 0
 		}

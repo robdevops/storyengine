@@ -387,7 +387,8 @@ buttons on the message that asks the question.
   can't carry both. It comes down with the first post after the choice is
   made. A key sends its label as typed, which picks the choice at once
   without the model; a key of an older choice is read like any typed
-  answer.
+  answer. So is a key left from another story: it never picks by its
+  place on the keyboard.
 - **The story list:** `/story` with no story on, or `/story list`, shows
   each story as a button with its title, which starts it (up to 25,
   packed into 5 rows; past that, and on Signal, a list of the titles,

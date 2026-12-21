@@ -332,3 +332,48 @@ Bob opens the window.
 		t.Fatalf("expected the selected path without replaying the spoken reply: %q", got)
 	}
 }
+
+// TestStaleKeysPickNothing: a reply key left on screen from an earlier
+// story picks nothing in the next one by its place on the keyboard.
+func TestStaleKeysPickNothing(t *testing.T) {
+	r := newRig(t, nil)
+	dir := filepath.Join(r.dir, "stories")
+	writeStory(t, dir, "first", `:: Start
+Which way?
+<<choice [[North|End]]>>
+<<choice [[South|End]]>>
+:: End
+Done.
+`)
+	writeStory(t, dir, "second", `:: Start
+Tea or coffee?
+<<choice [[Tea|Tea]]>>
+<<choice [[Coffee|Coffee]]>>
+:: Tea
+Alice picked tea.
+:: Coffee
+Alice picked coffee.
+`)
+	r.restart(map[string]string{"STORYENGINE_KEYBOARD": "on"})
+	keyed := from(aliceDM, alice, r.clock.Now())
+	keyed.Network, keyed.Keyboard, keyed.Buttons = "telegram", true, true
+	r.c.tool(storyTool, map[string]string{"args": "first"}, keyed)
+	r.clock.advance(time.Minute)
+	if !slices.ContainsFunc(r.ops(), func(op outboxOp) bool { return slices.Equal(op.Keyboard, []string{"North", "South"}) }) {
+		t.Fatal("expected the first story's reply keys")
+	}
+	plain := from(aliceDM, alice, r.clock.Now())
+	plain.Network, plain.Buttons = "telegram", true
+	r.c.tool(storyTool, map[string]string{"args": "second"}, plain)
+	r.clock.advance(time.Minute)
+	r.ops()
+	keyed = from(aliceDM, alice, r.clock.Now())
+	keyed.Network, keyed.Keyboard, keyed.Buttons = "telegram", true, true
+	r.c.tool(replyTool, map[string]string{"text": "South"}, keyed)
+	r.clock.advance(time.Minute)
+	for _, text := range r.posts() {
+		if strings.Contains(text, "Alice picked") {
+			t.Fatalf("an old key picked a choice: %q", text)
+		}
+	}
+}
