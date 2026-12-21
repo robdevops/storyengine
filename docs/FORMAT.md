@@ -193,7 +193,9 @@ It caught! The lights are coming back on.
     (`<me>…</me>`, named in `StorySpeakers` or not), `<<d me>>` or
     `default speaker:`, the reader's own: each is posted as a chosen
     reply is, "You: _line_", with no name and no "typing…"
-    (docs/DETAILS.md). `_speaker` is `me` after one.
+    (docs/DETAILS.md). `_speaker` is `me` after one. On a reply
+    keyboard, lines of it in a row are one key, joined with a period
+    where a line ends in no mark of its own.
   - `kept: $count, $won` names variables the story remembers across
     playthroughs, a comma or space between two (Variables, above).
   - `never ask: $age, $email` names variables a `<<textinput>>` never

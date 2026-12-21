@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/robdevops/storyengine/internal/fungus"
 	"github.com/robdevops/storyengine/internal/unity"
@@ -2748,15 +2749,18 @@ func (c *fConv) reply(t *fBlock) []string {
 	return lines
 }
 
+// sentenceGaps are the marks a line can end in that already part it
+// from the next: a sentence's end, or a comma, colon, semicolon or dash.
+const sentenceGaps = ".?!…,:;-–—"
+
 // JoinSentences joins consecutive outgoing lines, preserving authored
-// sentence endings and adding a period between lines when needed.
+// punctuation and adding a period between lines when a line ends in none.
 func JoinSentences(lines []string) string {
 	var text strings.Builder
 	for i, line := range lines {
 		if i > 0 {
-			prev := strings.TrimRight(lines[i-1], "\"'”’)]")
-			if !strings.HasSuffix(prev, ".") && !strings.HasSuffix(prev, "?") &&
-				!strings.HasSuffix(prev, "!") && !strings.HasSuffix(prev, "…") {
+			prev := strings.TrimRight(lines[i-1], "\"'”’)] \t")
+			if r, _ := utf8.DecodeLastRuneInString(prev); !strings.ContainsRune(sentenceGaps, r) {
 				text.WriteByte('.')
 			}
 			text.WriteByte(' ')
