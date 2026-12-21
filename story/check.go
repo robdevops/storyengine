@@ -17,7 +17,8 @@ import (
 // loop to themselves, variables read but never set, and, first, what a
 // converted story skipped. Passages no path reaches are reported a block
 // at a time, a line for each group linked among themselves, by the
-// passages the group starts at and how many it holds.
+// passages the group starts at and how many it holds. An engine story's
+// problems are its Engine's Check.
 func Check(s *Story) []string { return check(s, false) }
 
 // CheckEach is Check with a line for each passage no path reaches, in
@@ -27,6 +28,9 @@ func CheckEach(s *Story) []string { return check(s, true) }
 // check is Check, with each passage no path reaches on a line of its own
 // if each is set.
 func check(s *Story, each bool) []string {
+	if s.Engine != nil {
+		return s.Engine.Check(each)
+	}
 	out := slices.Clone(s.Skipped)
 	if s.BadPace != "" {
 		out = append(out, fmt.Sprintf("%s: pace: %s; the story keeps the default pace", where(s.Passages["StorySettings"]), s.BadPace))

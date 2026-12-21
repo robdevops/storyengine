@@ -14,7 +14,7 @@ import (
 // Shared changes to snapshots, parsing or validation bump cacheVersion.
 // Changes confined to one reader or the Android package layer bump only
 // its revision. Zero revisions preserve keys written before this split.
-const cacheVersion = 10
+const cacheVersion = 11
 
 type cacheRevisions struct {
 	unity, twee, graph, waypoints, android int

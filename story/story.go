@@ -156,6 +156,15 @@ type Story struct {
 	// Sound is how the story's app plays a sound clip, set by the caller,
 	// from the game package; nil for none, when an <<audio>> is left out.
 	Sound *Sound `json:"-"`
+	// Engine plays the story, for a story interpreted while it is
+	// played, set by the caller from the game package; nil for a story
+	// of passages. Such a story has no Passages: its play, checks and
+	// endings are the Engine's.
+	Engine Engine `json:"-"`
+	// EngineConf is what the caller learned to build Engine, which a
+	// Snapshot keeps so a later load rebuilds it without learning again;
+	// nil for none.
+	EngineConf []byte `json:"-"`
 	// Voices is how the story's app shows who says each line, with a
 	// picture beside it, for a chat to show in its own way; nil for none,
 	// when each line shows as the story has it.
@@ -279,6 +288,9 @@ func (s *Story) MacroUses(name string) int {
 
 // HasPlayDelay reports whether the story has authored waits between passages.
 func (s *Story) HasPlayDelay() bool {
+	if s.Engine != nil {
+		return true
+	}
 	for name, p := range s.Passages {
 		if special[name] {
 			continue
@@ -293,8 +305,12 @@ func (s *Story) HasPlayDelay() bool {
 }
 
 // Imgs is the name of each picture the story's <<img>> macros show, once
-// each, in order.
+// each, in order; for an engine story, every picture its Engine can show.
 func (s *Story) Imgs() []string {
+	if s.Engine != nil {
+		pictures, _ := s.Engine.Assets()
+		return sortedOnce(pictures)
+	}
 	var out []string
 	for _, p := range s.Passages {
 		for _, pc := range split(p.Body) {
@@ -310,8 +326,12 @@ func (s *Story) Imgs() []string {
 }
 
 // Sounds is the name of each clip the story's <<audio>> macros play, once
-// each, in order.
+// each, in order; for an engine story, every clip its Engine can play.
 func (s *Story) Sounds() []string {
+	if s.Engine != nil {
+		_, sounds := s.Engine.Assets()
+		return sortedOnce(sounds)
+	}
 	var out []string
 	for _, p := range s.Passages {
 		for _, pc := range split(p.Body) {
@@ -324,6 +344,14 @@ func (s *Story) Sounds() []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// sortedOnce is names sorted, each once, in a new slice, with no empty
+// name, as the Twee path has none.
+func sortedOnce(names []string) []string {
+	out := slices.DeleteFunc(slices.Clone(names), func(n string) bool { return n == "" })
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // AudioLines is how many of the story's lines hold an <<audio>>: a line
@@ -960,8 +988,12 @@ func passageName(h string) (name string, fixed bool) {
 // (StoryEndMarker). Special passages are left out, and those only shown
 // in another with <<display>>. A passage whose links are all in branches
 // can end the story too, when none is taken, but only playing it shows
-// whether it does; the play counts it once found.
+// whether it does; the play counts it once found. An engine story's are
+// its Engine's.
 func (s *Story) Endings() []string {
+	if s.Engine != nil {
+		return slices.Clone(s.Engine.Endings())
+	}
 	var out []string
 	reach, _ := s.reach()
 	for _, name := range s.Order {
@@ -985,8 +1017,11 @@ func (s *Story) ends(body string) bool {
 // Endings counts, or one whose links before an end marker are all in an
 // <<if>>'s branches, which only playing shows. A play counts an ending
 // it reached only while MayEnd holds, so one a newer story gave a link
-// no longer counts.
+// no longer counts. An engine story can end at its Engine's Endings.
 func (s *Story) MayEnd(name string) bool {
+	if s.Engine != nil {
+		return slices.Contains(s.Engine.Endings(), name)
+	}
 	p := s.Passages[name]
 	if p == nil || special[name] {
 		return false

@@ -1,6 +1,8 @@
 package story
 
 import (
+	"encoding/json"
+	"maps"
 	"math/rand/v2"
 	"regexp"
 	"slices"
@@ -15,6 +17,63 @@ type Counts struct {
 	Errors       int `json:"errors"`
 	Stuck        int `json:"stuck"`
 	NeverOffered int `json:"never_offered"`
+	// Engine is, for an engine story, each of its Engine's counters
+	// (RunResult.Counts) over the runs, by name; zero for a story of
+	// passages, whose JSON then has no such field.
+	Engine EngineCounts `json:"engine,omitzero"`
+}
+
+// EngineCount is one engine counter over a playthrough's runs: its sum,
+// and the least and most one run had, a run without it having 0.
+type EngineCount struct {
+	Sum int `json:"sum"`
+	Min int `json:"min"`
+	Max int `json:"max"`
+}
+
+// EngineCounts are engine counters by name. They are kept as their JSON,
+// with names in order, so that Counts stay comparable with ==; the zero
+// EngineCounts has none.
+type EngineCounts struct{ text string }
+
+// MakeEngineCounts is EngineCounts of m; zero if m is empty.
+func MakeEngineCounts(m map[string]EngineCount) EngineCounts {
+	if len(m) == 0 {
+		return EngineCounts{}
+	}
+	b, _ := json.Marshal(m) // a map's keys are written in order
+	return EngineCounts{text: string(b)}
+}
+
+// Map is the counters by name; nil for none.
+func (c EngineCounts) Map() map[string]EngineCount {
+	if c.text == "" {
+		return nil
+	}
+	var m map[string]EngineCount
+	_ = json.Unmarshal([]byte(c.text), &m) // written by MakeEngineCounts
+	return m
+}
+
+// IsZero reports whether c has no counters.
+func (c EngineCounts) IsZero() bool { return c.text == "" }
+
+// MarshalJSON writes c as an object of counters by name.
+func (c EngineCounts) MarshalJSON() ([]byte, error) {
+	if c.text == "" {
+		return []byte("{}"), nil
+	}
+	return []byte(c.text), nil
+}
+
+// UnmarshalJSON reads an object of counters by name.
+func (c *EngineCounts) UnmarshalJSON(b []byte) error {
+	var m map[string]EngineCount
+	if err := json.Unmarshal(b, &m); err != nil {
+		return err
+	}
+	*c = MakeEngineCounts(m)
+	return nil
 }
 
 // Identify each link by where it is written: the passage, which may be
@@ -232,6 +291,9 @@ func (s *Story) choiceSites(origins siteOrigins) map[choiceSite]bool {
 // left them, so endings that need an earlier playthrough can be reached;
 // a run can therefore change what later runs are offered.
 func (s *Story) Playthrough(seed uint64, runs, limit int) Counts {
+	if s.Engine != nil {
+		return enginePlaythrough(s.Engine, seed, runs, limit)
+	}
 	c := Counts{Runs: runs}
 	ends := map[string]bool{}
 	for _, name := range s.Endings() {
@@ -310,4 +372,66 @@ func (sim *simulation) run(s *Story, limit int, kept Vars) (end string, failed b
 		name = next
 	}
 	return "", false
+}
+
+// enginePlaythrough is Playthrough for an engine story: each run is
+// e.Run with its own random stream, as a story of passages' is, starting
+// with the kept variables as the run before left them.
+func enginePlaythrough(e Engine, seed uint64, runs, limit int) Counts {
+	c := Counts{Runs: runs}
+	ends := map[string]bool{}
+	for _, id := range e.Endings() {
+		ends[id] = false
+	}
+	c.Listed = len(e.Endings())
+	unseen := map[string]bool{}
+	for _, site := range e.Sites() {
+		unseen[site] = true
+	}
+	kept := Vars{}
+	var counts []map[string]int
+	for i := range runs {
+		r := e.Run(rand.New(rand.NewPCG(seed, uint64(i))), limit, maps.Clone(kept))
+		if r.Kept != nil {
+			kept = maps.Clone(r.Kept)
+		}
+		for _, site := range r.Offered {
+			delete(unseen, site)
+		}
+		counts = append(counts, r.Counts)
+		switch {
+		case r.Err != nil:
+			c.Errors++
+		case r.Stuck || r.End == "":
+			c.Stuck++
+		default:
+			if seen, listed := ends[r.End]; listed && !seen {
+				ends[r.End] = true
+				c.Reached++
+			}
+		}
+	}
+	c.NeverOffered = len(unseen)
+	total := map[string]EngineCount{}
+	for _, run := range counts {
+		for k := range run {
+			total[k] = EngineCount{}
+		}
+	}
+	for k := range total {
+		var n EngineCount
+		for i, run := range counts {
+			v := run[k]
+			n.Sum += v
+			if i == 0 || v < n.Min {
+				n.Min = v
+			}
+			if i == 0 || v > n.Max {
+				n.Max = v
+			}
+		}
+		total[k] = n
+	}
+	c.Engine = MakeEngineCounts(total)
+	return c
 }
