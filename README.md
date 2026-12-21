@@ -464,8 +464,11 @@ storyengine playthrough stories -compare baseline.json
 ```
 
 Give a story file, a package or a folder. A folder includes subfolders,
-languages and extra stories. Each run starts fresh, skips waits, answers
-text prompts with Alice and picks uniformly among the offered buttons.
+languages and extra stories. Each run starts from the beginning, skips
+waits, answers text prompts with Alice and picks uniformly among the
+offered buttons. As in a chat, the variables a story keeps across
+playthroughs (`kept:`) carry from each run into the next, so endings that
+need an earlier playthrough can be reached.
 The seed controls these picks and the story's random expressions and
 links. Defaults are `-seed 1 -runs 100 -steps 10000` per story.
 

@@ -123,8 +123,10 @@ func (s *Story) choiceSites() map[choiceSite]bool {
 	return sites
 }
 
-// Playthrough runs fresh games with independent streams so that one run
-// taking longer cannot change any later run's random decisions.
+// Playthrough runs games in order, each with its own random stream. As
+// in a chat, each game starts with the kept variables as the one before
+// left them, so endings that need an earlier playthrough can be reached;
+// a run can therefore change what later runs are offered.
 func (s *Story) Playthrough(seed uint64, runs, limit int) Counts {
 	c := Counts{Runs: runs}
 	ends := map[string]bool{}
@@ -133,9 +135,10 @@ func (s *Story) Playthrough(seed uint64, runs, limit int) Counts {
 	}
 	c.Listed = len(ends)
 	sim := simulation{unseen: s.choiceSites()}
+	kept := Vars{}
 	for i := range runs {
 		sim.rng = rand.New(rand.NewPCG(seed, uint64(i)))
-		end, failed := sim.run(s, limit)
+		end, failed := sim.run(s, limit, kept)
 		switch {
 		case failed:
 			c.Errors++
@@ -152,11 +155,20 @@ func (s *Story) Playthrough(seed uint64, runs, limit int) Counts {
 	return c
 }
 
-func (sim *simulation) run(s *Story, limit int) (end string, failed bool) {
+// run plays one game from the start. kept holds the variables the story
+// keeps across playthroughs: they are set after StoryInit, as a chat sets
+// them, and kept is updated after each passage, a variable left unset
+// being dropped from it.
+func (sim *simulation) run(s *Story, limit int, kept Vars) (end string, failed bool) {
 	vars, visits := Vars{}, Visits{}
 	if s.Init != nil {
 		if _, err := s.renderAfter(s.Init, vars, visits, nil, "", sim); err != nil {
 			return "", true
+		}
+	}
+	for _, k := range s.Kept {
+		if x, ok := kept[k]; ok {
+			vars[k] = x
 		}
 	}
 	name, prev := s.Start, ""
@@ -169,6 +181,13 @@ func (sim *simulation) run(s *Story, limit int) (end string, failed bool) {
 		r, err := s.renderAfter(p, vars, visits, nil, prev, sim)
 		if err != nil {
 			return "", true
+		}
+		for _, k := range s.Kept {
+			if x, ok := vars[k]; ok {
+				kept[k] = x
+			} else {
+				delete(kept, k)
+			}
 		}
 		next := r.Next
 		switch {

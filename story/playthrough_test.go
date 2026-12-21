@@ -58,3 +58,36 @@ Done.`)
 		t.Fatal(got)
 	}
 }
+
+// TestPlaythroughKept: a kept variable carries from one game into the
+// next, over what StoryInit sets, so an ending that needs an earlier
+// playthrough is reached; other variables start afresh each game, or
+// the broken link after Gift would count an error.
+func TestPlaythroughKept(t *testing.T) {
+	const tale = `:: StorySettings
+kept: $met
+:: StoryInit
+<<set $met to 0>><<set $gift to 0>>
+:: Start
+<<if $gift is 1>>[[Gift]]<<elseif $met is 1>>[[Again]]<<else>>[[First]]<<endif>>
+:: First
+<<set $met to 1>><<set $gift to 1>>[[Alice waves|Hello]]
+:: Hello
+Bob waves back.
+:: Again
+Alice remembers Bob.
+:: Gift
+[[Missing]]
+`
+	s := parse(t, tale)
+	if got := s.Playthrough(1, 2, 8); got.Reached != 2 || got.Listed != 2 || got.Errors+got.Stuck != 0 {
+		t.Fatal(got)
+	}
+	if got := s.Playthrough(1, 1, 8); got.Reached != 1 {
+		t.Fatal("one game:", got)
+	}
+	s = parse(t, tale[len(":: StorySettings\nkept: $met\n"):])
+	if got := s.Playthrough(1, 5, 8); got.Reached != 1 {
+		t.Fatal("not kept:", got)
+	}
+}
