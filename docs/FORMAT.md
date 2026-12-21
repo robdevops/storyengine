@@ -132,6 +132,11 @@ It caught! The lights are coming back on.
   line names that line's speaker over one left open before it. Tags it
   doesn't name are shown as below.
 
+  A line with no tag before its `:` (`: Alice`) names the speaker of
+  the untagged lines: where no Telegram reply keyboard is in use, each
+  of them is shown as `**Alice:** line` too. The Fungus reader takes
+  this name from the dialog of the speaker with the most lines.
+
   `<<d alice>>…<<endd>>` marks a line as Alice's too: wherever it is on
   the line, the whole line is hers, and it goes on to no other line,
   with or without its `<<endd>>`. An ID `StorySpeakers` doesn't name,

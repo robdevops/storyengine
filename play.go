@@ -1909,6 +1909,8 @@ func (s *server) tick(chat string) {
 					text = strings.TrimSpace(strings.TrimSuffix(inner, "_"))
 				}
 				text = "_[" + text + "]_"
+			} else if !mine {
+				text = s.namedLocked(p, text)
 			}
 			op := addon.Op{Op: "post", Chat: chat, Text: styled(text)}
 			if pic != "" {
@@ -2659,7 +2661,7 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 					s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: why})
 				}
 			} else {
-				s.typedLocked(c, p.Step, n, sentCombined)
+				s.typedLocked(c, p.Step, n, text, sentCombined)
 			}
 		} else if s.srv.CanSample() && !s.asking[c.Chat] {
 			s.asking[c.Chat] = true
@@ -2701,6 +2703,22 @@ func styled(text string) string {
 		}
 	}
 	return strings.Join(lines, "\n")
+}
+
+// namedLocked is text, a line of the story's plain speaker, after its
+// name in bold, as the reader's own are after "You:", where the story
+// knows the name and the reader's lines are posted with them: not where
+// they are sent from Telegram's reply keyboard, which keeps the two
+// apart. A line in brackets, one already named, or a picture alone is
+// as it is. s.mu is held.
+func (s *server) namedLocked(p *play, text string) string {
+	st := s.stories[p.Story]
+	t := strings.TrimSpace(text)
+	if st == nil || st.Plain == "" || t == "" || (s.cfg.Keyboard && p.Keyboard) ||
+		strings.HasPrefix(t, "**") || systemLine(t) {
+		return text
+	}
+	return "**" + st.Plain + ":** " + text
 }
 
 // outboundLine formats a line posted by the bot on behalf of the player.
@@ -3067,7 +3085,7 @@ func (s *server) ask(c *addon.Context, run, step int, said []string, question st
 		return // chosen meanwhile, stopped, or another play
 	}
 	if n := rd.Choice; rd.Readable && n >= 1 && n <= len(choices) {
-		s.typedLocked(c, step, n)
+		s.typedLocked(c, step, n, text)
 	} else {
 		s.hintLocked(c.Chat, ch.Play)
 	}
@@ -3106,11 +3124,11 @@ func (s *server) askOnce(chat string, req addon.SampleRequest, n, try int) readi
 	return rd
 }
 
-// typedLocked picks choice n of step for a typed answer, or says why it
-// can't be. The player's own message says what they chose, so nothing
-// more is posted. s.mu is held.
-func (s *server) typedLocked(c *addon.Context, step, n int, sentKey ...bool) {
-	if _, why := s.chooseLocked(c, step, n, false, sentKey...); why != "" {
+// typedLocked picks choice n of step for text, a typed answer, or says
+// why it can't be. Its reply is posted as a press posts it, unless text
+// already says it (typedReply). s.mu is held.
+func (s *server) typedLocked(c *addon.Context, step, n int, text string, sentKey ...bool) {
+	if _, why := s.chooseHowLocked(c, step, n, false, &text, sentKey...); why != "" {
 		s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: why})
 	}
 }
@@ -3136,7 +3154,8 @@ func (s *server) pickCommand(_ context.Context, c *addon.Context, raw json.RawMe
 		s.mu.Unlock()
 		return addon.Text("Send /pick with a choice's letter, e.g. /pick a."), nil
 	}
-	_, why := s.chooseLocked(c, -1, n, false)
+	pick := ""
+	_, why := s.chooseHowLocked(c, -1, n, false, &pick)
 	watch := s.watchLocked(c.Chat)
 	s.mu.Unlock()
 	s.save()
@@ -3382,6 +3401,27 @@ func (s *server) langPress(c *addon.Context, kind, rest string) addon.Result {
 // or /pick (step -1). It is the choice's text, or why it can't be. s.mu
 // is held.
 func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool, sentKey ...bool) (string, string) {
+	return s.chooseHowLocked(c, step, n, pressed, nil, sentKey...)
+}
+
+// typedReply is the line posted for choice c, picked by typing text: its
+// reply, the reader's own line the story goes on from; "" if it has
+// none, text already says it, or it was sent from its keyboard key. A
+// press needs no post where the reply is the button's own label, which
+// stays in the chat marked ✓, but a letter, the choice's listed words,
+// /pick or an answer the model reads says only which choice, so the
+// line is posted even then: no line of the story is missed.
+func typedReply(c story.Link, text string, sentKey bool) string {
+	if c.Reply == "" || sentKey || fold(c.Reply) == fold(text) {
+		return ""
+	}
+	return c.Reply
+}
+
+// chooseHowLocked is chooseLocked for a press, or, with typed, for a
+// typed answer or /pick ("" for /pick), whose choice's reply is posted
+// too (typedReply). s.mu is held.
+func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, typed *string, sentKey ...bool) (string, string) {
 	ch := s.chats[c.Chat]
 	if ch == nil || ch.Play == nil {
 		return "", noStoryPickText
@@ -3457,6 +3497,10 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool, sentK
 			p.Lines = slices.Insert(p.Lines, 0, playerMark+choice.Reply)
 		} else if fold(choice.Reply) != fold(choice.Text) {
 			s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: outboundLine(choice.Reply)})
+		}
+	} else if typed != nil {
+		if r := typedReply(choice, *typed, len(sentKey) > 0 && sentKey[0]); r != "" {
+			s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: outboundLine(r)})
 		}
 	}
 	keep(ch, s.stories[p.Story], p)

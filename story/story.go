@@ -71,6 +71,11 @@ type Story struct {
 	// the name each line in one is shown after: <alice>…</alice> is
 	// "**Alice:** …".
 	Speakers map[string]string
+	// Plain is the name of the speaker whose lines have no tag, from a
+	// StorySpeakers line with none (": Alice"), "" if not known. Where
+	// the reader's own lines are posted beside them, each of these is
+	// shown after it in bold, as a tagged line is.
+	Plain string
 	// EndMarks are StoryEndMarker's lines: a line that is one, case
 	// aside, is never shown, and the story ends at its passage, unless a
 	// link before it is taken.
@@ -443,7 +448,11 @@ func ParseLayered(r io.Reader, name string, derived io.Reader) (*Story, error) {
 	}
 	if sp := s.Passages["StorySpeakers"]; sp != nil {
 		for line := range strings.SplitSeq(sp.Body, "\n") {
-			if tag, name, ok := strings.Cut(line, ":"); ok && strings.TrimSpace(tag) != "" && strings.TrimSpace(name) != "" {
+			tag, name, ok := strings.Cut(line, ":")
+			if ok && strings.TrimSpace(tag) == "" && strings.TrimSpace(name) != "" {
+				s.Plain = strings.TrimSpace(name)
+			}
+			if ok && strings.TrimSpace(tag) != "" && strings.TrimSpace(name) != "" {
 				if s.Speakers == nil {
 					s.Speakers = map[string]string{}
 				}

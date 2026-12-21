@@ -1568,7 +1568,8 @@ func TestFungusSelfCallWaited(t *testing.T) {
 
 // TestFungusCharacters: with no speakers given, stock Says of Fungus
 // characters are each character's: the reader's, plain or tagged by the
-// character's name, as Says of a class of the game's would be.
+// character's name, as Says of a class of the game's would be; the
+// plain one's name is the story's Plain.
 func TestFungusCharacters(t *testing.T) {
 	g := &fgame{}
 	alice, bob, keeper := g.next(), g.next(), g.next()
@@ -1592,5 +1593,8 @@ func TestFungusCharacters(t *testing.T) {
 	}
 	if s.Player != "me" {
 		t.Errorf("player %q", s.Player)
+	}
+	if s.Plain != "Alice" {
+		t.Errorf("plain speaker %q, want the character's name", s.Plain)
 	}
 }

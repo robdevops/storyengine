@@ -110,7 +110,7 @@ func (p *play) walkSpeech(st *story.Story, choice story.Link, from, prev string,
 
 func (s *server) takeSpeechKeyLocked(c *addon.Context, ch *chat, p *play, key speechKey) {
 	if len(key.Route) == 0 {
-		s.typedLocked(c, p.Step, key.Root, key.Skip > 0)
+		s.typedLocked(c, p.Step, key.Root, key.Text, key.Skip > 0)
 		return
 	}
 	s.chosenLocked(c.Chat, p, key.Root)

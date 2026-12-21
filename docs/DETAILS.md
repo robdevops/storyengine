@@ -446,7 +446,9 @@ buttons on the message that asks the question.
   characters or two are the same; the numbered choices are then listed
   in the message too. Larger choice sets use multiple buttons per row.
   Beyond 25 choices, answer by typing a listed letter or number.
-- **After a choice:** by a press, `/pick` or a typed answer, the
+- **After a choice:** by a press, `/pick` or a typed answer, a
+  choice answered with a reader's line of its own ("You: _…_") posts it,
+  unless what was typed is that line already. The
   buttons stay, the one chosen highlighted as "✓ Go left". Pressing one
   is changing a past choice (below).
 - **Stopping:** `/story stop`, `/story restart` or another story marks an

@@ -78,7 +78,9 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   follows in order. The keys send the player's message directly. If a
   staged line's key can no longer be shown, the bot posts the line
   itself and the story goes on. Outgoing lines posted by the bot use the bold **You**:
-  prefix. Set `STORYENGINE_KEYBOARD=on` to use reply keys on ordinary
+  prefix. Without the reply keyboard, the other side's lines start
+  with the speaker's name in bold too (**Alice:**), where the game
+  names them. Set `STORYENGINE_KEYBOARD=on` to use reply keys on ordinary
   menus too, or `off` to disable reply keys.
   On Signal, the message lists choices in italics with letter shortcuts.
   The shortcuts use each choice’s initial when available.
@@ -87,8 +89,10 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   letter works everywhere too.
 - **Typed answers:** you can also just type your answer. "2" (the
   second line as listed) or a choice's words pick it at once; anything else, the bot's model reads
-  and picks the choice you meant. Your own message stands for what you
-  said: the bot doesn't repeat the choice. If it isn't one of them, the
+  and picks the choice you meant. Where the choice is answered with a
+  line of your own that differs from what you typed (a letter, its
+  listed words), the bot posts that line, as after a tap, so no line
+  of the story is missed. If it isn't one of them, the
   bot points you to the question above.
 - **Typing:** after each message, the next waits until you've had time
   to read it, at one pace for every story (2 seconds and a thirtieth of

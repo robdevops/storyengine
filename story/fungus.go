@@ -475,6 +475,9 @@ func ParseFungus(g *fungus.Game, name string, o FungusOptions) (*Story, error) {
 	}
 	for _, sp := range slices.Sorted(maps.Keys(c.tags)) {
 		t := c.tags[sp]
+		if t.Tag == "" && !t.Italic && t.Name != "" && s.Plain == "" {
+			s.Plain = t.Name
+		}
 		if t.Tag == "" || t.Italic || t.Name == "" {
 			continue
 		}
@@ -936,8 +939,13 @@ func (c *fConv) speakers() {
 		switch d, ok := c.o.Dialogs[k]; {
 		case hasReader && k == reader:
 			c.tags[k] = FungusSpeaker{Tag: c.o.Player}
-		case k == most:
+		case k == most: // plain, named by its character, else by its dialog if it shows a name
 			c.tags[k] = FungusSpeaker{}
+			if strings.HasPrefix(k, charKey) {
+				c.tags[k] = FungusSpeaker{Name: strings.TrimPrefix(k, charKey)}
+			} else if ok && d.Named {
+				c.tags[k] = FungusSpeaker{Name: d.Name}
+			}
 		case ok && !d.Named:
 			c.tags[k] = FungusSpeaker{Italic: true}
 		default:
