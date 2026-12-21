@@ -202,6 +202,7 @@ func openServer(cfg config, clk clock, logger *log.Logger) (*server, saved, erro
 		mapDrawing: map[string]bool{}, mapWaits: map[string]mapWait{}, mapTurn: make(chan struct{}, 1),
 		pictureLoads: map[string]bool{}, pictureWaits: map[string]mapWait{}, pictureTurn: make(chan struct{}, 1),
 	}
+	setAPKDir(filepath.Join(cfg.StateDir, "story-cache", "apk"))
 	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Tools: s.tools(), Now: clk.Now, Changed: s.saveLoaded})
 	s.log = engineLogger{srv: s.srv, local: logger}
 	var st saved
@@ -438,6 +439,7 @@ func (s *server) loadStories() error {
 	s.shareExtraTitles()
 	s.logReleased()
 	s.gamesLocked()
+	startEngines(s.stories) // in the background, without s.mu
 	return nil
 }
 

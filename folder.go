@@ -55,6 +55,9 @@ type variant struct {
 	fix        *fixSet           // its fix file's fixes, if it is a package's and has one (fix.go)
 	fetched    []string          // lines on the fix files downloaded for it (remote.go), for check -v
 	unity      string            // its Unity build's data folder, or ZIP!DIR for one in a zip (unity.go); "" for others
+	ink        []string          // a compiled-ink story's parts (ink.go), by name; readInk plays them in play order
+	inkStrings string            // and its strings table in its language
+	inkOther   []string          // and its package's other JSON files, read for what else they hold
 }
 
 // variantEngine identifies the reader that produces a variant's story.
@@ -65,6 +68,7 @@ const (
 	tweeEngine      variantEngine = "twee"
 	graphEngine     variantEngine = "graph"
 	waypointsEngine variantEngine = "waypoints"
+	inkEngine       variantEngine = "ink"
 )
 
 func (v variant) readerEngine() variantEngine {
@@ -75,13 +79,21 @@ func (v variant) readerEngine() variantEngine {
 		return tweeEngine
 	case v.nge != "":
 		return graphEngine
+	case len(v.ink) > 0:
+		return inkEngine
 	default:
 		return waypointsEngine
 	}
 }
 
-// file is the variant's story file: its waypoints or Twee file.
-func (v variant) file() string { return cmp.Or(v.twee, v.waypoints, v.nge, v.unity) }
+// file is the variant's story file: its waypoints or Twee file, or its
+// first ink part.
+func (v variant) file() string {
+	if len(v.ink) > 0 {
+		return cmp.Or(v.twee, v.waypoints, v.nge, v.unity, v.ink[0])
+	}
+	return cmp.Or(v.twee, v.waypoints, v.nge, v.unity)
+}
 
 // folderVariants is the variants of the folder story in dir, by id.
 func folderVariants(dir string) []variant {
@@ -140,7 +152,7 @@ func scanFolder(dir string, report ...func(error)) ([]variant, []string) {
 			names = append(names, e.Name())
 		}
 	}
-	own, notes := scanFiles(dir, name, names, nil) // an author's story files
+	own, notes := scanFiles(dir, name, names, nil, inkFiles{}) // an author's story files
 	var out []variant
 	used := "" // the game the story is read from: a package, else a Unity build
 	for _, p := range packagesIn(dir, entries) {
@@ -176,9 +188,10 @@ func waypointsCode(name string) (string, bool) {
 }
 
 // scanFiles is the variants of the story name of the files in dir with
-// the names given, from pkg if they are a package's, and notes on the
-// files it leaves out.
-func scanFiles(dir, name string, names []string, pkg map[string][]byte) ([]variant, []string) {
+// the names given, from pkg if they are a package's, with the
+// compiled-ink files ink found in it, and notes on the files it leaves
+// out.
+func scanFiles(dir, name string, names []string, pkg map[string][]byte, ink inkFiles) ([]variant, []string) {
 	find := func(want string) string { // a file named want, whatever its case
 		if i := slices.IndexFunc(names, func(n string) bool { return strings.EqualFold(n, want) }); i >= 0 {
 			return filepath.Join(dir, names[i])
@@ -196,6 +209,12 @@ func scanFiles(dir, name string, names []string, pkg map[string][]byte) ([]varia
 		out = append(out, variant{id: id, title: name, waypoints: filepath.Join(dir, n), pkg: pkg,
 			categories: find("categories_" + code + ".json"), strs: find("strings_" + code + ".json"),
 			engine: find(engineFile), styles: find(stylesFile)})
+	}
+	if len(out) == 0 && pkg != nil && len(ink.parts) > 0 {
+		is, more := inkVariants(dir, name, pkg, ink)
+		if notes = append(notes, more...); len(is) > 0 {
+			return is, notes
+		}
 	}
 	if len(out) == 0 {
 		gs, more := graphVariants(dir, name, names, pkg)
@@ -265,6 +284,8 @@ func readVariant(v variant) (*story.Story, error) {
 		return readTwee(v)
 	case graphEngine:
 		return readGraph(v)
+	case inkEngine:
+		return readInk(v)
 	}
 	if v.categories == "" {
 		return nil, errors.New("no categories file for its waypoints file")

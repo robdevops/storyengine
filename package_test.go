@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"compress/flate"
 	"fmt"
 	"io"
 	"maps"
@@ -12,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/robdevops/storyengine/internal/axml/axmltest"
 )
 
 // zipOf is a zip of files, by name.
@@ -346,3 +349,64 @@ func TestPackageLimits(t *testing.T) {
 type nopCloser struct{ io.Writer }
 
 func (nopCloser) Close() error { return nil }
+
+// TestPackageHugeJSON: a story app holding a JSON asset two folders deep
+// whose header says 300 MB loads as one without it, with no note of its
+// size, and only its first bytes are read, to see that it is no ink part.
+func TestPackageHugeJSON(t *testing.T) {
+	files := map[string]string{
+		"AndroidManifest.xml":     string(axmltest.Manifest("org.example.alice", true, false)),
+		"classes.dex":             "dex",
+		"assets/StoryData_en.txt": gameStory("Alice", "Hello."),
+	}
+	plain := filepath.Join(t.TempDir(), "alice")
+	writeFiles(t, plain, map[string]string{"alice.apk": zipOf(t, files)})
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		w, err := z.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Write([]byte(files[name]))
+	}
+	var body bytes.Buffer
+	fw, _ := flate.NewWriter(&body, flate.BestCompression)
+	fw.Write([]byte(`{"spots": [` + strings.Repeat(`1, `, 1000) + `1]}`))
+	fw.Close()
+	w, err := z.CreateRaw(&zip.FileHeader{Name: "assets/data/big/huge.json", Method: zip.Deflate,
+		CompressedSize64: uint64(body.Len()), UncompressedSize64: 300 << 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Write(body.Bytes())
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	huge := filepath.Join(t.TempDir(), "alice")
+	writeFiles(t, huge, map[string]string{"alice.apk": b.String()})
+
+	sniffed := map[string]int{}
+	sniffHook = func(entry string, n int) { sniffed[entry] += n }
+	defer func() { sniffHook = nil }()
+	want, wantNotes := scanFolder(plain)
+	got, gotNotes := scanFolder(huge)
+	if len(want) != 1 || len(got) != 1 || got[0].id != want[0].id || got[0].title != want[0].title || strings.TrimPrefix(got[0].file(), huge) != strings.TrimPrefix(want[0].file(), plain) {
+		t.Fatalf("variants %+v, want %+v", got, want)
+	}
+	if !slices.Equal(gotNotes, wantNotes) {
+		t.Errorf("notes %q, want %q", gotNotes, wantNotes)
+	}
+	for _, n := range gotNotes {
+		if strings.Contains(n, "MB") {
+			t.Errorf("note %q", n)
+		}
+	}
+	if n, ok := sniffed["assets/data/big/huge.json"]; !ok || n > inkSniff {
+		t.Errorf("sniffed %v", sniffed)
+	}
+	st, err := readVariant(got[0])
+	if err != nil || st.Title != "Alice" {
+		t.Fatalf("read: %v", err)
+	}
+}

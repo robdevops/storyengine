@@ -1,0 +1,580 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"image"
+	"image/color"
+	"maps"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/robdevops/storyengine/internal/arsc/arsctest"
+	"github.com/robdevops/storyengine/internal/axml/axmltest"
+	"github.com/robdevops/storyengine/internal/ink"
+	"github.com/robdevops/storyengine/internal/inkchat"
+	"github.com/robdevops/storyengine/story"
+)
+
+// The compiled-ink fixtures: invented chat stories written as compiled
+// ink JSON, in directive set A. Alice texts, Bob reads. The story part
+// has a lexicon knot no play reaches, which teaches the host the set's
+// heads, status words and speakers; an intro part, with no choice, plays
+// first.
+
+// inkMenu is a menu of choice-only choices.
+type inkMenu []inkChoice
+
+type inkChoice struct {
+	text string
+	body []any
+}
+
+// inkItems turns items into ink content: a string is a line, an inkMenu a
+// container of choices, a []any raw tokens.
+func inkItems(in []any) []any {
+	var out []any
+	for _, it := range in {
+		switch v := it.(type) {
+		case string:
+			out = append(out, "^"+v, "\n")
+		case inkMenu:
+			c := []any{}
+			named := map[string]any{}
+			for i, ch := range v {
+				name := fmt.Sprintf("c-%d", i)
+				c = append(c, "ev", "str", "^"+ch.text, "/str", "/ev", map[string]any{"*": ".^." + name, "flg": 20})
+				named[name] = append(inkItems(ch.body), map[string]any{"#f": 5})
+			}
+			out = append(out, append(c, named))
+		case []any:
+			out = append(out, v...)
+		default:
+			panic(fmt.Sprintf("item %T", it))
+		}
+	}
+	return out
+}
+
+// inkPart is a compiled ink part: root, then its knots and its globals.
+func inkPart(root []any, knots map[string][]any, globals [][2]any) string {
+	r := append(inkItems(root), "done")
+	named := map[string]any{"#f": 1}
+	for k, v := range knots {
+		named[k] = append(inkItems(v), nil)
+	}
+	if len(globals) > 0 {
+		decl := []any{"ev"}
+		for _, g := range globals {
+			decl = append(decl, g[1], map[string]any{"VAR=": g[0]})
+		}
+		named[ink.GlobalDeclName] = append(decl, "/ev", "end", nil)
+	}
+	b, err := json.Marshal(map[string]any{"inkVersion": 21, "root": append(r, named), "listDefs": map[string]any{}})
+	if err != nil {
+		panic(err)
+	}
+	return string(b)
+}
+
+// inkShow prints a global after a text.
+func inkShow(prefix, v string) []any {
+	return []any{"^" + prefix, "ev", map[string]any{"VAR?": v}, "out", "/ev", "\n"}
+}
+
+// inkLess subtracts c from a global.
+func inkLess(v string, c int) []any {
+	return []any{"ev", map[string]any{"VAR?": v}, c, "-", "/ev", map[string]any{"VAR=": v, "re": true}}
+}
+
+// inkBranch diverts to knot when v op c holds.
+func inkBranch(v, op string, c int, knot string) []any {
+	return []any{"ev", map[string]any{"VAR?": v}, c, op, "/ev", map[string]any{"->": knot, "c": true}}
+}
+
+func inkGo(knot string) []any { return []any{map[string]any{"->": knot}} }
+
+// inkLexicon teaches the host set A: enough uses of every head in its
+// place, the status words and the speaker convention.
+func inkLexicon() []any {
+	var items []any
+	add := func(n int, tpl string) {
+		for i := range n {
+			items = append(items, strings.ReplaceAll(tpl, "{i}", fmt.Sprint(i)))
+		}
+	}
+	add(40, "Alice = Hello number {i}")
+	add(14, "Bob = Fine number {i}")
+	add(3, "PAUSE 10m DOZING")
+	add(3, "PAUSE 5m ERRAND")
+	add(4, "PAUSE 20s")
+	add(20, "CLOCK 7:05")
+	add(20, "Alice = SHOW beach")
+	add(6, "Alice = PLAY hello_1")
+	add(6, "Alice = TYPING 2000")
+	add(3, "TUNE 3")
+	add(2, "TUNE HUSH")
+	m := inkMenu{}
+	for i := range 4 {
+		m = append(m, inkChoice{"SHOW beach", []any{fmt.Sprintf("Bob = We went there %d", i)}})
+	}
+	return append(items, m, []any{"done"})
+}
+
+// talkPart is the story part, Alice's lines starting with hi: a day
+// counter, a clock, a status wait, a picture, a menu, a voice and two
+// endings.
+func talkPart(hi string) string {
+	return inkPart([]any{
+		"Alice = " + hi,
+		"CLOCK 23:50",
+		"Alice = Late here",
+		"PAUSE 10m DOZING",
+		inkShow("Alice = Day ", "today"),
+		"Alice = SHOW beach",
+		"Alice = Coffee or tea?",
+		inkMenu{
+			{"Coffee", []any{"Bob = Coffee, please", inkLess("coins", 3), inkShow("Alice = Coins ", "coins"), inkGo("happy")}},
+			{"Tea", []any{"Bob = Tea, please", inkGo("sad")}},
+		},
+	}, map[string][]any{
+		"happy":   {"Alice = PLAY hello_1", "Alice = See you", []any{"end"}},
+		"sad":     {inkBranch("today", ">", 1, "happy"), "Alice = Bye then", []any{"end"}},
+		"lexicon": inkLexicon(),
+	}, [][2]any{{"today", 0}, {"coins", 10}})
+}
+
+// introPart is a prologue: lines and no choice.
+func introPart(hi string) string {
+	return inkPart([]any{"Alice = " + hi, "Alice = The intro is short"}, nil, nil)
+}
+
+// inkTable is a strings table of at least minTableKeys keys.
+func inkTable(lead string) string {
+	m := map[string]string{
+		"presence-online": "Online", "presence-dozing": "Dozing", "presence-errand": "On an errand",
+		"presence-shift": lead,
+	}
+	for i := range minTableKeys {
+		m[fmt.Sprintf("note-%d", i)] = fmt.Sprintf("Note %d", i)
+	}
+	b, _ := json.Marshal(m)
+	return string(b)
+}
+
+// inkAPKFiles are the files of an invented compiled-ink app: parts in
+// English, French and German, tables in English and French only, a
+// picture, a clip, a JSON file that is neither, an ink part too deep to
+// be read, and the app's name in English and French.
+func inkAPKFiles() map[string]string {
+	mp3, _ := mp3Of(2 * time.Second)
+	pic := image.NewRGBA(image.Rect(0, 0, 8, 6))
+	for i := range pic.Pix {
+		pic.Pix[i] = 0xff
+	}
+	pic.Set(1, 1, color.RGBA{0x20, 0x40, 0x60, 0xff})
+	manifest := axmltest.Tree(axmltest.Element{Name: "manifest"},
+		axmltest.Element{Name: "application", Attrs: []axmltest.Attr{{Res: 0x01010001, Type: 1, Data: 0x7f080001}}})
+	table := arsctest.Table(
+		arsctest.Entry{ID: 0x7f080001, Type: "string", Path: "ALICE AND BOB"},
+		arsctest.Entry{ID: 0x7f080001, Type: "string", Path: "LE JARDIN", Lang: "fr"})
+	return map[string]string{
+		"AndroidManifest.xml":                string(manifest),
+		"resources.arsc":                     string(table),
+		"assets/x/ink/talk-en.json":          talkPart("Morning Bob"),
+		"assets/x/ink/intro-en.json":         introPart("Welcome to the intro"),
+		"assets/x/ink/talk-fr.json":          "\ufeff  " + talkPart("Bonjour Bob"),
+		"assets/x/ink/intro-fr.json":         introPart("Bienvenue"),
+		"assets/x/ink/talk-de.json":          talkPart("Guten Morgen Bob"),
+		"assets/x/strings/strings-en.json":   inkTable("Alice is "),
+		"assets/x/strings/strings-fr.json":   inkTable("Alice est "),
+		"assets/x/data/places.json":          `{"spots": [1, 2, 3]}`,
+		"assets/a/b/c/d/e/deep-en.json":      talkPart("Too deep"),
+		"assets/x/pics/beach.xnb":            string(xnbOf(pic)),
+		"assets/x/audio/en/hello_1.mp3":      string(mp3),
+		"assets/x/audio/en/never_played.mp3": string(mp3),
+	}
+}
+
+// splitPackage is a zip of split APKs whose base.apk holds files, stored
+// or deflated.
+func splitPackage(t *testing.T, files map[string]string, stored bool) string {
+	t.Helper()
+	apk := zipOf(t, files)
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	h := &zip.FileHeader{Name: "base.apk", Method: zip.Deflate}
+	if stored {
+		h.Method = zip.Store
+	}
+	w, err := z.CreateHeader(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Write([]byte(apk))
+	w, _ = z.Create("config.fr.apk")
+	w.Write([]byte(zipOf(t, map[string]string{"res/values/x.xml": "<x/>"})))
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
+}
+
+// inkGame is a folder holding an invented compiled-ink game as a zip of
+// split APKs, base.apk deflated; its path, and its package's.
+func inkGame(t *testing.T, root string) (string, string) {
+	t.Helper()
+	dir := filepath.Join(root, "garden")
+	writeFiles(t, dir, map[string]string{"garden.apks": splitPackage(t, inkAPKFiles(), false)})
+	return dir, filepath.Join(dir, "garden.apks")
+}
+
+// inkVariantsOf is the variants of the game in dir, by id.
+func inkVariantsOf(t *testing.T, dir string) (map[string]variant, []string) {
+	t.Helper()
+	vs, notes := scanFolder(dir)
+	out := map[string]variant{}
+	for _, v := range vs {
+		out[v.id] = v
+	}
+	return out, notes
+}
+
+// TestFileLang: a file's language is its stem's suffix after -, _ or .,
+// one langs has.
+func TestFileLang(t *testing.T) {
+	for stem, want := range map[string]string{
+		"talk-en": "en", "talk_fr": "fr", "talk.de": "de", "strings-ja": "ja", "a-b-cn": "zh",
+		"talk": "", "talk-xx": "", "talk-": "", "en": "", "talk-EN": "en",
+	} {
+		if got := fileLang(stem); got != want {
+			t.Errorf("fileLang(%q) = %q, want %q", stem, got, want)
+		}
+	}
+	if _, ok := langOf("garden-en"); ok { // langOf is unchanged: a story id's language follows _ or .
+		t.Error("langOf reads a - suffix")
+	}
+}
+
+// TestInkSniff: only what starts as an ink part does, after a byte
+// order mark and spaces; a strings table is flat, all strings, and big
+// enough.
+func TestInkSniff(t *testing.T) {
+	z := zipReaderOf(t, map[string]string{
+		"a.json": `{"inkVersion":21,"root":[]}`,
+		"b.json": "\ufeff \n\t{\"inkVersion\":21}",
+		"c.json": `{ "inkVersion":21}`,
+		"d.json": `{"root":[],"inkVersion":21}`,
+		"e.json": strings.Repeat(" ", 70) + `{"inkVersion":21}`,
+		"f.json": ``,
+	})
+	want := map[string]bool{"a.json": true, "b.json": true}
+	for _, f := range z.File {
+		if got := isInkPart(f); got != want[f.Name] {
+			t.Errorf("%s: ink %v", f.Name, got)
+		}
+	}
+	if !isStringsTable([]byte(inkTable("Alice is "))) {
+		t.Error("table not a table")
+	}
+	small := map[string]string{"a": "b"}
+	nested := map[string]any{"n": map[string]string{"a": "b"}}
+	for i := range minTableKeys {
+		small[fmt.Sprint(i)] = "x"
+		nested[fmt.Sprint(i)] = "x"
+	}
+	delete(small, "0")
+	delete(small, "1")
+	for _, m := range []any{small, nested, []string{"a"}} {
+		b, _ := json.Marshal(m)
+		if isStringsTable(b) {
+			t.Errorf("%s… is a table", b[:20])
+		}
+	}
+}
+
+// zipReaderOf is the zip of files, open.
+func zipReaderOf(t *testing.T, files map[string]string) *zip.Reader {
+	t.Helper()
+	b := zipOf(t, files)
+	z, err := zip.NewReader(strings.NewReader(b), int64(len(b)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return z
+}
+
+// TestInkVariants: a package's ink parts and tables make one variant per
+// language with both, its prologue first; a language with parts and no
+// table has none; a JSON file that is neither is kept aside, and a part
+// five folders deep is never even sniffed.
+func TestInkVariants(t *testing.T) {
+	sniffed := map[string]int{}
+	sniffHook = func(entry string, n int) { sniffed[entry] = n }
+	defer func() { sniffHook = nil }()
+	dir, pkg := inkGame(t, t.TempDir())
+	vs, notes := inkVariantsOf(t, dir)
+	if got := slices.Sorted(maps.Keys(vs)); !slices.Equal(got, []string{"garden_en", "garden_fr"}) {
+		t.Fatalf("variants %v, notes %q", got, notes)
+	}
+	assets := filepath.Join(pkg, "assets")
+	for _, lang := range []string{"en", "fr"} {
+		v := vs["garden_"+lang]
+		want := []string{filepath.Join(assets, "x/ink/intro-"+lang+".json"), filepath.Join(assets, "x/ink/talk-"+lang+".json")}
+		if !slices.Equal(v.ink, want) || v.inkStrings != filepath.Join(assets, "x/strings/strings-"+lang+".json") {
+			t.Errorf("%s: ink %q strings %q", lang, v.ink, v.inkStrings)
+		}
+		if v.readerEngine() != inkEngine || v.file() != want[0] || v.archive != pkg || v.app == nil {
+			t.Errorf("%s: engine %s file %s archive %s", lang, v.readerEngine(), v.file(), v.archive)
+		}
+		if !slices.Equal(v.inkOther, []string{filepath.Join(assets, "x/data/places.json")}) {
+			t.Errorf("%s: other JSON %q", lang, v.inkOther)
+		}
+		if _, ok := v.pkg[v.inkStrings]; !ok {
+			t.Errorf("%s: table not read", lang)
+		}
+		if _, ok := v.pkg[v.ink[1]]; ok {
+			t.Errorf("%s: a part read with the story files", lang)
+		}
+	}
+	if !slices.ContainsFunc(notes, func(n string) bool { return strings.Contains(n, "language de left out") }) {
+		t.Errorf("no note on the German parts: %q", notes)
+	}
+	if _, ok := sniffed["assets/a/b/c/d/e/deep-en.json"]; ok {
+		t.Error("a part five folders deep was sniffed")
+	}
+	for name, n := range sniffed {
+		if n > inkSniff {
+			t.Errorf("%s: sniff read %d bytes", name, n)
+		}
+	}
+	if len(sniffed) != 8 {
+		t.Errorf("sniffed %v", slices.Sorted(maps.Keys(sniffed)))
+	}
+}
+
+// TestInkPlayOrder: the prologues play first, by name, then the parts
+// with choices, by name, whatever the order given.
+func TestInkPlayOrder(t *testing.T) {
+	load := func(s string) *ink.Program {
+		p, err := ink.Load([]byte(s))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	a, b, c := load(talkPart("A")), load(introPart("B")), load(introPart("C"))
+	if got := playOrder([]*ink.Program{a, b, c}); got[0] != b || got[1] != c || got[2] != a {
+		t.Error("prologues not first")
+	}
+}
+
+// readInkVariant reads the game's variant id.
+func readInkVariant(t *testing.T, dir, id string) (*story.Story, variant) {
+	t.Helper()
+	vs, notes := inkVariantsOf(t, dir)
+	v, ok := vs[id]
+	if !ok {
+		t.Fatalf("no %s: %q", id, notes)
+	}
+	st, err := readVariant(v)
+	if err != nil {
+		t.Fatalf("%s: %v", id, err)
+	}
+	return st, v
+}
+
+// joinTurn is a turn's lines, joined.
+func joinTurn(tr story.Turn) string { return strings.Join(tr.Lines, "\n") }
+
+// TestReadInk: an ink variant's story is its engine's, with every field
+// an engine story has, titled by the app's name in its language.
+func TestReadInk(t *testing.T) {
+	setAPKDir(t.TempDir())
+	defer setAPKDir("")
+	dir, _ := inkGame(t, t.TempDir())
+	st, v := readInkVariant(t, dir, "garden_en")
+	if st.Engine == nil || st.Start != story.EngineStart || st.Plain != "Alice" || !st.BusyOwn {
+		t.Fatalf("story %+v", st)
+	}
+	if st.Title != "Alice and Bob" {
+		t.Errorf("title %q", st.Title)
+	}
+	if fr, _ := readInkVariant(t, dir, "garden_fr"); fr.Title != "Le Jardin" {
+		t.Errorf("French title %q", fr.Title)
+	}
+	if !reflect.DeepEqual(st.Checkpoints, []story.Link{{Target: story.EngineStart, Text: "Day 1"}}) {
+		t.Errorf("checkpoints %+v", st.Checkpoints)
+	}
+	if st.Passages == nil || len(st.Passages) != 0 || st.Order != nil || st.Init != nil {
+		t.Errorf("passages %v order %v", st.Passages, st.Order)
+	}
+	if !inkchat.ConfOK(st.EngineConf) {
+		t.Error("no stored configuration")
+	}
+	if !slices.ContainsFunc(st.Notes, func(n string) bool { return strings.HasPrefix(n, "ink parts: 2,") }) ||
+		!slices.Contains(st.Notes, "day counter: found") {
+		t.Errorf("notes %q", st.Notes)
+	}
+	if !slices.ContainsFunc(st.Derived, func(d string) bool { return strings.HasPrefix(d, "speakers:") }) ||
+		!slices.ContainsFunc(st.Derived, func(d string) bool { return strings.HasPrefix(d, "derived title:") }) {
+		t.Errorf("derived %q", st.Derived)
+	}
+	if p := story.Check(st); len(p) != 0 {
+		t.Errorf("problems %q", p)
+	}
+	if len(st.Endings()) < 2 {
+		t.Errorf("endings %q", st.Endings())
+	}
+
+	pics, sounds := st.Engine.Assets()
+	if !slices.Equal(pics, []string{"assets/x/pics/beach.xnb"}) || !slices.Equal(sounds, []string{"assets/x/audio/en/hello_1.mp3"}) {
+		t.Fatalf("assets %q %q", pics, sounds)
+	}
+	if st.Picture == nil || !st.Picture.Slow {
+		t.Fatalf("picture %+v", st.Picture)
+	}
+	if b, err := st.Picture.Open(pics[0]); err != nil || len(b) < 3 || b[0] != 0xff || b[1] != 0xd8 {
+		t.Errorf("picture: %d bytes, %v", len(b), err)
+	}
+	mp3, _ := mp3Of(2 * time.Second)
+	if b, err := st.Sound.Open(sounds[0]); err != nil || !bytes.Equal(b, mp3) {
+		t.Errorf("clip: %d bytes, %v", len(b), err)
+	}
+
+	// The prologue plays first, then the story, on to the menu.
+	var lines []string
+	tr, err := st.Engine.Step(nil, story.EngineStart, story.Vars{})
+	for i := 0; err == nil && len(tr.Choices) == 0 && !tr.End && i < 50; i++ {
+		lines = append(lines, joinTurn(tr))
+		tr, err = st.Engine.Step(tr.State, tr.Next, tr.Vars)
+	}
+	lines = append(lines, joinTurn(tr))
+	all := strings.Join(lines, "\n")
+	if err != nil || len(tr.Choices) != 2 {
+		t.Fatalf("no menu: %v %q", err, all)
+	}
+	if i, j := strings.Index(all, "Welcome to the intro"), strings.Index(all, "Morning Bob"); i < 0 || j < i {
+		t.Errorf("intro not first: %q", all)
+	}
+	_ = v
+}
+
+// TestReadInkRefused: a part that can't be loaded, or that the runtime
+// refuses, refuses its variant, and check says why.
+func TestReadInkRefused(t *testing.T) {
+	for name, part := range map[string]string{
+		"old":    `{"inkVersion":5,"root":["done",null]}`,
+		"random": `{"inkVersion":21,"root":["ev",6,"rnd","/ev","pop","done",null],"listDefs":{}}`,
+	} {
+		files := inkAPKFiles()
+		files["assets/x/ink/talk-en.json"] = part
+		dir := filepath.Join(t.TempDir(), "garden")
+		writeFiles(t, dir, map[string]string{"garden.apk": zipOf(t, files)})
+		vs, notes := scanFolder(dir)
+		if len(vs) != 2 {
+			t.Fatalf("%s: variants %d %q", name, len(vs), notes)
+		}
+		why := map[string]string{"old": "talk-en.json can't be read: ink: inkVersion 5", "random": "talk-en.json can't run"}[name]
+		if _, err := readVariant(vs[0]); err == nil || !strings.Contains(err.Error(), why) {
+			t.Errorf("%s: %v", name, err)
+		}
+		var out bytes.Buffer
+		if code := checkVariants(dir, vs, notes, false, &out); code != 1 || !strings.Contains(out.String(), why) {
+			t.Errorf("%s: check %d:\n%s", name, code, out.String())
+		}
+		if _, err := readVariant(vs[1]); err != nil { // the French parts are fine
+			t.Errorf("%s: French: %v", name, err)
+		}
+	}
+}
+
+// TestInkSharedOpener: reading a compiled-ink game inflates its nested
+// APK once, for every part, picture and clip and the engine a cache
+// hit builds; a stored one is never inflated.
+func TestInkSharedOpener(t *testing.T) {
+	r := newRig(t, nil)
+	stories := filepath.Join(r.dir, "stories")
+	writeFiles(t, filepath.Join(stories, "garden"), map[string]string{"garden.apks": splitPackage(t, inkAPKFiles(), false)})
+	before := apkInflations.Load()
+	r.restart(nil)
+	st := r.s.stories["garden_en"]
+	if st == nil || r.s.stories["garden_fr"] == nil {
+		t.Fatal(r.logs.String())
+	}
+	for range 50 {
+		if _, err := st.Picture.Open("assets/x/pics/beach.xnb"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 20 {
+		if _, err := st.Sound.Open("assets/x/audio/en/hello_1.mp3"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.restart(nil)
+	l, ok := r.s.stories["garden_en"].Engine.(*lazyEngine)
+	if !ok {
+		t.Fatalf("no cache hit: %s", r.logs.String())
+	}
+	if _, err := l.wait(); err != nil {
+		t.Fatal(err)
+	}
+	if n := apkInflations.Load() - before; n != 1 {
+		t.Errorf("%d inflations", n)
+	}
+	files, err := os.ReadDir(filepath.Join(r.dir, "story-cache", "apk"))
+	if err != nil || len(files) != 1 || !strings.HasSuffix(files[0].Name(), ".apk") {
+		t.Fatalf("apk folder: %v %v", files, err)
+	}
+	if info, _ := files[0].Info(); info.Mode().Perm() != 0o600 {
+		t.Errorf("mode %v", info.Mode())
+	}
+
+	// A new build of the package: its old inflated APK goes.
+	files0 := inkAPKFiles()
+	files0["assets/x/ink/intro-en.json"] = introPart("Welcome back")
+	writeFiles(t, filepath.Join(stories, "garden"), map[string]string{"garden.apks": splitPackage(t, files0, false)})
+	r.restart(nil)
+	if n := apkInflations.Load() - before; n != 2 {
+		t.Errorf("%d inflations after a new build", n)
+	}
+	if files, _ := os.ReadDir(filepath.Join(r.dir, "story-cache", "apk")); len(files) != 1 {
+		t.Errorf("apk folder holds %d files", len(files))
+	}
+
+	// Stored, it is read where it is.
+	dir := filepath.Join(t.TempDir(), "garden")
+	writeFiles(t, dir, map[string]string{"garden.apks": splitPackage(t, inkAPKFiles(), true)})
+	before = apkInflations.Load()
+	st, _ = readInkVariant(t, dir, "garden_en")
+	if _, err := st.Picture.Open("assets/x/pics/beach.xnb"); err != nil {
+		t.Error(err)
+	}
+	if n := apkInflations.Load() - before; n != 0 {
+		t.Errorf("stored: %d inflations", n)
+	}
+}
+
+// TestInkNoAPKDir: with no folder to keep it in, as for the check
+// command, the inflated APK is a file of its own that goes once read.
+func TestInkNoAPKDir(t *testing.T) {
+	setAPKDir("")
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	dir, _ := inkGame(t, t.TempDir())
+	st, _ := readInkVariant(t, dir, "garden_en")
+	if _, err := st.Sound.Open("assets/x/audio/en/hello_1.mp3"); err != nil {
+		t.Error(err)
+	}
+	if left, _ := os.ReadDir(tmp); len(left) != 0 {
+		t.Errorf("left in the temporary folder: %v", left)
+	}
+}

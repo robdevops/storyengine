@@ -3,14 +3,19 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/robdevops/storyengine/internal/axml"
 )
@@ -125,7 +130,7 @@ func packageStories(pkg, name string, report ...func(error)) ([]variant, []strin
 		return []variant{unityVariant(pkg+"!"+data, name)}, nil, appMeta{}
 	}
 	byPath, app := map[string][]byte{}, &pkgApp{}
-	files, dexes, meta, err := readPackage(pkg)
+	files, dexes, meta, ink, err := readPackageInk(pkg)
 	if err != nil {
 		reportStoryError(err, report)
 		return nil, []string{fmt.Sprintf("%s: %v", pkg, err)}, appMeta{}
@@ -139,7 +144,10 @@ func packageStories(pkg, name string, report ...func(error)) ([]variant, []strin
 	app.open = func(name string, limit uint64) ([]byte, error) { return readAppFile(pkg, name, limit) }
 	app.list = func(prefix string, limit uint64) [][]byte { return readAppFiles(pkg, prefix, limit) }
 	app.files = func() *appFiles { return openAppFiles(pkg) }
-	vs, notes := scanFiles(dir, name, names, byPath)
+	vs, notes := scanFiles(dir, name, names, byPath, ink)
+	if len(vs) > 0 && vs[0].readerEngine() == inkEngine { // a compiled-ink story's app is read through its shared files, its APK inflated once
+		app.open = sharedReader(pkg)
+	}
 	ref := &pkgRef{} // the English variant, else the first with a language: a no-language one is a story of its own
 	for i := range vs {
 		vs[i].app, vs[i].ref = app, ref
@@ -161,14 +169,22 @@ func packageStories(pkg, name string, report ...func(error)) ([]variant, []strin
 // the app's package id and version, from that zip's or APK's
 // AndroidManifest.xml, none if it has none that can be read.
 func readPackage(path string) (map[string][]byte, [][]byte, appMeta, error) {
+	out, dexes, app, _, err := readPackageInk(path)
+	return out, dexes, app, err
+}
+
+// readPackageInk is readPackage, with the compiled-ink story files it
+// finds in assets/ (inkFiles): their names, by their paths in assets/.
+// Their parts are not read, only sniffed: readInk reads them.
+func readPackageInk(path string) (map[string][]byte, [][]byte, appMeta, inkFiles, error) {
 	zr, err := zip.OpenReader(path)
 	if err != nil {
-		return nil, nil, appMeta{}, fmt.Errorf("can't be read as a package: %w", err)
+		return nil, nil, appMeta{}, inkFiles{}, fmt.Errorf("can't be read as a package: %w", err)
 	}
 	defer zr.Close()
 	z, in, err := assetZip(&zr.Reader)
 	if err != nil {
-		return nil, nil, appMeta{}, err
+		return nil, nil, appMeta{}, inkFiles{}, err
 	}
 	out := map[string][]byte{}
 	var dexes [][]byte
@@ -179,18 +195,22 @@ func readPackage(path string) (map[string][]byte, [][]byte, appMeta, error) {
 			continue
 		}
 		if total += f.UncompressedSize64; total > maxNested {
-			return nil, nil, appMeta{}, fmt.Errorf("%sits story files are over %d MB in all", in, maxNested>>20)
+			return nil, nil, appMeta{}, inkFiles{}, fmt.Errorf("%sits story files are over %d MB in all", in, maxNested>>20)
 		}
 		if out[name], err = readEntry(f, maxEntry); err != nil {
-			return nil, nil, appMeta{}, fmt.Errorf("%s%w", in, err)
+			return nil, nil, appMeta{}, inkFiles{}, fmt.Errorf("%s%w", in, err)
 		}
+	}
+	ink, err := findInk(z, out, &total)
+	if err != nil {
+		return nil, nil, appMeta{}, inkFiles{}, fmt.Errorf("%s%w", in, err)
 	}
 	var app appMeta
 	if b := manifestOf(z); b != nil {
 		app = manifestMeta(b)
 	}
 	if !hasCode(slices.Collect(maps.Keys(out))) {
-		return out, nil, app, nil
+		return out, nil, app, ink, nil
 	}
 	total = 0
 	for _, f := range z.File {
@@ -204,7 +224,7 @@ func readPackage(path string) (map[string][]byte, [][]byte, appMeta, error) {
 			dexes = append(dexes, b)
 		}
 	}
-	return out, dexes, app, nil
+	return out, dexes, app, ink, nil
 }
 
 // hasCode reports whether a package's story files, names, are those of
@@ -489,4 +509,351 @@ func (a *appFiles) Close() {
 	if a.closer != nil {
 		a.closer.Close()
 	}
+}
+
+// A compiled-ink story's files are found in a package's assets/ by what
+// they hold, not by their names (docs/FORMAT.md, Compiled ink packages):
+// each .json file up to four folders deep that no other reader reads is
+// sniffed, its first inkSniff bytes only. One that starts, after a byte
+// order mark and spaces, with inkHead is an ink part. Only a package
+// with a part reads more: each other such file, but a table of a
+// language no part is in, whole (up to maxEntry, counted toward
+// maxNested). A flat JSON object of strings of at least minTableKeys
+// keys, in a language by its name (fileLang), is a strings table; the
+// rest are kept for whatever else they hold. So a package with no ink
+// reads no more of its JSON than the sniffs.
+
+// inkSniff is the most of a JSON file read to tell whether it is an ink
+// part.
+const inkSniff = 64
+
+// inkHead is how a compiled ink part starts.
+var inkHead = []byte(`{"inkVersion"`)
+
+// minTableKeys is the fewest keys a strings table has (plan2 §6: a
+// shape test with a wide margin).
+const minTableKeys = 50
+
+// sniffHook, if set, is told how many bytes each sniff read, for tests.
+var sniffHook func(entry string, n int)
+
+// inkFiles are a package's compiled-ink story files, by their paths in
+// its assets/, each list sorted: its parts, unread, and its strings
+// tables and other JSON files, read into the package's story files.
+type inkFiles struct {
+	parts, tables, others []string
+}
+
+// sniffsAsset reports whether the file at path in a package's assets/
+// is sniffed for ink: a .json file up to four folders deep that
+// readsAsset leaves.
+func sniffsAsset(name string) bool {
+	return strings.EqualFold(path.Ext(name), ".json") && strings.Count(name, "/") <= 4 && !strings.HasSuffix(name, "/") && !readsAsset(name)
+}
+
+// isInkPart reports whether the zip entry f is a compiled ink part, by
+// its first inkSniff bytes.
+func isInkPart(f *zip.File) bool {
+	r, err := f.Open()
+	if err != nil {
+		return false
+	}
+	defer r.Close()
+	b := make([]byte, inkSniff)
+	n, _ := io.ReadFull(r, b)
+	if sniffHook != nil {
+		sniffHook(f.Name, n)
+	}
+	b = bytes.TrimLeft(bytes.TrimPrefix(b[:n], []byte("\ufeff")), " \t\r\n")
+	return bytes.HasPrefix(b, inkHead)
+}
+
+// isStringsTable reports whether b is a flat JSON object of strings with
+// at least minTableKeys keys.
+func isStringsTable(b []byte) bool {
+	var m map[string]string
+	return json.Unmarshal(bytes.TrimPrefix(b, []byte("\ufeff")), &m) == nil && len(m) >= minTableKeys
+}
+
+// stemOf is a file's name without its folder or extension.
+func stemOf(name string) string {
+	b := path.Base(name)
+	return strings.TrimSuffix(b, path.Ext(b))
+}
+
+// findInk finds the compiled-ink story files in z's assets/, as the
+// comment above says; it adds the files it reads to out, and their
+// sizes, and the parts', to total. A part is a story file: over maxEntry,
+// or past maxNested in all, it is an error. The other files are left
+// out if they don't fit.
+func findInk(z *zip.Reader, out map[string][]byte, total *uint64) (inkFiles, error) {
+	var ink inkFiles
+	var rest []*zip.File
+	for _, f := range z.File {
+		name, ok := strings.CutPrefix(f.Name, "assets/")
+		if !ok || !sniffsAsset(name) {
+			continue
+		}
+		if !isInkPart(f) {
+			rest = append(rest, f)
+			continue
+		}
+		if f.UncompressedSize64 > maxEntry {
+			return inkFiles{}, fmt.Errorf("%s is %d MB, over the %d MB limit", f.Name, (f.UncompressedSize64+1<<20-1)>>20, maxEntry>>20)
+		}
+		if *total += f.UncompressedSize64; *total > maxNested {
+			return inkFiles{}, fmt.Errorf("its story files are over %d MB in all", maxNested>>20)
+		}
+		ink.parts = append(ink.parts, name)
+	}
+	if len(ink.parts) == 0 {
+		return inkFiles{}, nil
+	}
+	langs := map[string]bool{}
+	for _, p := range ink.parts {
+		langs[fileLang(stemOf(p))] = true
+	}
+	for _, f := range rest {
+		name := strings.TrimPrefix(f.Name, "assets/")
+		lang := fileLang(stemOf(name))
+		if lang != "" && !langs[lang] || f.UncompressedSize64 > maxEntry || *total+f.UncompressedSize64 > maxNested {
+			continue
+		}
+		b, err := readEntry(f, maxEntry)
+		if err != nil {
+			continue
+		}
+		*total += f.UncompressedSize64
+		out[name] = b
+		if lang != "" && isStringsTable(b) {
+			ink.tables = append(ink.tables, name)
+		} else {
+			ink.others = append(ink.others, name)
+		}
+	}
+	slices.Sort(ink.parts)
+	slices.Sort(ink.tables)
+	slices.Sort(ink.others)
+	return ink, nil
+}
+
+// pkgFiles are the files of a package's app, open, read by name: the
+// APK's own, kept open while the process runs, so that a compiled-ink
+// story's parts, pictures and clips are read from it with no new
+// inflating of its APK. A package's are shared (sharedFiles).
+type pkgFiles struct {
+	byName map[string]*zip.File
+	closer io.Closer
+}
+
+// read reads the app's file name, at most limit bytes.
+func (p *pkgFiles) read(name string, limit uint64) ([]byte, error) {
+	f := p.byName[name]
+	if f == nil {
+		return nil, fmt.Errorf("no %s in it", name)
+	}
+	if pkgReadHook != nil {
+		pkgReadHook(name)
+	}
+	return readEntry(f, limit)
+}
+
+// names is every file of the app, sorted.
+func (p *pkgFiles) names() []string { return slices.Sorted(maps.Keys(p.byName)) }
+
+// pkgReadHook, if set, is told the name of each file pkgFiles reads, for
+// tests.
+var pkgReadHook func(name string)
+
+// apkDirs is the folder a package's nested APK is inflated into, once
+// (STATE_DIR/story-cache/apk, set by the server); none for a file of its
+// own that goes when it is closed, as for the check command.
+var apkDirs atomic.Value
+
+// setAPKDir sets the folder nested APKs are inflated into.
+func setAPKDir(dir string) { apkDirs.Store(dir) }
+
+// apkDir is the folder nested APKs are inflated into, "" for none.
+func apkDir() string {
+	dir, _ := apkDirs.Load().(string)
+	return dir
+}
+
+// apkInflations counts the nested APKs inflated, for tests.
+var apkInflations atomic.Int64
+
+// sharedPkg is a package's files in the registry, with what they were
+// opened from: the file's size and time, and its digest.
+type sharedPkg struct {
+	size   int64
+	mod    time.Time
+	digest string
+	files  *pkgFiles
+}
+
+// The process-wide registry of open packages, by path.
+var (
+	sharedMu   sync.Mutex
+	sharedPkgs = map[string]*sharedPkg{}
+)
+
+// sharedFiles is the files of the package at path, opened once for the
+// file as it is (its path and digest) and kept open: opened again only
+// once the file changes.
+func sharedFiles(pkg string) (*pkgFiles, error) {
+	info, err := os.Stat(pkg)
+	if err != nil {
+		return nil, err
+	}
+	sharedMu.Lock()
+	defer sharedMu.Unlock()
+	if s := sharedPkgs[pkg]; s != nil && s.size == info.Size() && s.mod.Equal(info.ModTime()) {
+		return s.files, nil
+	}
+	digest := fileDigest(pkg)
+	if digest == "" {
+		return nil, fmt.Errorf("%s can't be read", filepath.Base(pkg))
+	}
+	if s := sharedPkgs[pkg]; s != nil && s.digest == digest {
+		s.size, s.mod = info.Size(), info.ModTime()
+		return s.files, nil
+	}
+	files, err := openPkgFiles(pkg, digest)
+	if err != nil {
+		return nil, err
+	}
+	sharedPkgs[pkg] = &sharedPkg{size: info.Size(), mod: info.ModTime(), digest: digest, files: files}
+	return files, nil
+}
+
+// sharedReader is a read through the shared files of the package at pkg:
+// it opens them on first use, and again once the file changes.
+func sharedReader(pkg string) func(name string, limit uint64) ([]byte, error) {
+	return func(name string, limit uint64) ([]byte, error) {
+		files, err := sharedFiles(pkg)
+		if err != nil {
+			return nil, err
+		}
+		return files.read(name, limit)
+	}
+}
+
+// openPkgFiles opens the files of the app in the package at pkg, whose
+// digest is digest: those of the package itself, if it has assets/, else
+// of its APK (mainAPK). A stored APK is read where it is in the
+// package; a compressed one is inflated, once, into apkDir, and read
+// from there.
+func openPkgFiles(pkg, digest string) (*pkgFiles, error) {
+	zr, err := zip.OpenReader(pkg)
+	if err != nil {
+		return nil, fmt.Errorf("can't be read as a package: %w", err)
+	}
+	if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, "assets/") }) {
+		return indexFiles(&zr.Reader, zr), nil
+	}
+	defer zr.Close()
+	apk := mainAPK(&zr.Reader)
+	if apk == nil {
+		return nil, errors.New("no assets/ in it, and no base.apk or other .apk with one")
+	}
+	if apk.UncompressedSize64 > maxNested {
+		return nil, fmt.Errorf("%s is %d MB, over the %d MB limit", apk.Name, (apk.UncompressedSize64+1<<20-1)>>20, maxNested>>20)
+	}
+	in := apk.Name + ": "
+	if apk.Method == zip.Store {
+		off, err := apk.DataOffset()
+		if err != nil {
+			return nil, fmt.Errorf("%s%w", in, err)
+		}
+		f, err := os.Open(pkg)
+		if err != nil {
+			return nil, err
+		}
+		z, err := zip.NewReader(io.NewSectionReader(f, off, int64(apk.UncompressedSize64)), int64(apk.UncompressedSize64))
+		if err != nil {
+			f.Close()
+			return nil, fmt.Errorf("%scan't be read as a package: %w", in, err)
+		}
+		return indexFiles(z, f), nil
+	}
+	name, err := inflateAPK(pkg, digest, apk)
+	if err != nil {
+		return nil, fmt.Errorf("%s%w", in, err)
+	}
+	az, err := zip.OpenReader(name)
+	if apkDir() == "" {
+		os.Remove(name) // a file of its own: it goes once closed
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%scan't be read as a package: %w", in, err)
+	}
+	return indexFiles(&az.Reader, az), nil
+}
+
+// inflateAPK is the file the package at pkg, of digest, has its APK apk
+// inflated into: in apkDir, named by the package's path and digest, kept
+// for the next start (a file of an older digest of the same path goes);
+// with no apkDir, a temporary file. It is inflated only if it isn't
+// there already.
+func inflateAPK(pkg, digest string, apk *zip.File) (string, error) {
+	dir, final := apkDir(), ""
+	if dir != "" {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			return "", err
+		}
+		key := sha256Hex([]byte(pkg))[:16]
+		final = filepath.Join(dir, key+"-"+digest+".apk")
+		if st, err := os.Stat(final); err == nil && uint64(st.Size()) == apk.UncompressedSize64 {
+			return final, nil
+		}
+		old, _ := filepath.Glob(filepath.Join(dir, key+"-*.apk"))
+		for _, o := range old {
+			if o != final {
+				os.Remove(o)
+			}
+		}
+	}
+	r, err := apk.Open()
+	if errors.Is(err, zip.ErrAlgorithm) {
+		return "", fmt.Errorf("unsupported compression method %d", apk.Method)
+	}
+	if err != nil {
+		return "", err
+	}
+	defer r.Close()
+	tmp, err := os.CreateTemp(dir, ".inflating-*.apk") // 0600
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(tmp.Name())
+	apkInflations.Add(1)
+	n, err := io.Copy(tmp, io.LimitReader(r, int64(maxNested)+1)) // reading to the end checks its checksum
+	if err == nil && uint64(n) != apk.UncompressedSize64 {
+		err = errors.New("its size is not the one its zip entry gives")
+	}
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return "", err
+	}
+	if final == "" {
+		final = tmp.Name() + ".open"
+	}
+	if err := os.Rename(tmp.Name(), final); err != nil {
+		return "", err
+	}
+	return final, nil
+}
+
+// indexFiles is z's files by name, the first of each name, z to be
+// closed by closer.
+func indexFiles(z *zip.Reader, closer io.Closer) *pkgFiles {
+	p := &pkgFiles{byName: make(map[string]*zip.File, len(z.File)), closer: closer}
+	for _, f := range z.File {
+		if _, ok := p.byName[f.Name]; !ok && !strings.HasSuffix(f.Name, "/") {
+			p.byName[f.Name] = f
+		}
+	}
+	return p
 }

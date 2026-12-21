@@ -67,3 +67,19 @@ func langFlag(code string) string {
 	l, _ := findLang(code)
 	return l.flag
 }
+
+// fileLang is the language code a package file's stem ends in, after
+// its last -, _ or ., as langs has it; "" if it has none. Only compiled
+// ink parts and their strings tables are told apart by it, so a story
+// id's language is still langOf's.
+func fileLang(stem string) string {
+	i := strings.LastIndexAny(stem, "-_.")
+	if i < 0 {
+		return ""
+	}
+	l, ok := findLang(stem[i+1:])
+	if !ok {
+		return ""
+	}
+	return l.code
+}

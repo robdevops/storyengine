@@ -5,10 +5,13 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/axml/axmltest"
+	"github.com/robdevops/storyengine/internal/inkchat"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -241,5 +244,115 @@ func TestCacheNoSound(t *testing.T) {
 	r.restart(nil)
 	if st := r.s.stories["alice_en"]; st == nil || st.Sound != nil {
 		t.Fatalf("sound on a story with no clip\n%s", r.logs.String())
+	}
+}
+
+// TestCacheInk: a cache hit gives a compiled-ink story an engine, built
+// later from its stored configuration with no calibration, whose first
+// turn is a fresh read's, and whose pictures and clips open; the hit
+// reads nothing of the package until then, the code included.
+func TestCacheInk(t *testing.T) {
+	r := newRig(t, nil)
+	dir, _ := inkGame(t, filepath.Join(r.dir, "stories"))
+	vs, _ := scanFolder(dir)
+	fresh, hit := r.s.packageReads(vs)
+	if hit || len(fresh) != 2 || fresh[0].err != nil || !fresh[0].st.Picture.Slow {
+		t.Fatalf("fresh %v %+v", hit, fresh)
+	}
+	if !inkchat.ConfOK(fresh[0].st.EngineConf) {
+		t.Fatal("no stored configuration")
+	}
+	learned := inkLearned.Load()
+	var names []string
+	pkgReadHook = func(name string) { names = append(names, name) }
+	defer func() { pkgReadHook = nil }()
+	vs, _ = scanFolder(dir)
+	reads, hit := r.s.packageReads(vs)
+	if !hit || len(reads) != 2 {
+		t.Fatalf("want a hit: %v %d", hit, len(reads))
+	}
+	if len(names) != 0 {
+		t.Errorf("a hit read %q", names)
+	}
+	for i, rd := range reads {
+		l, ok := rd.st.Engine.(*lazyEngine)
+		if !ok {
+			t.Fatalf("%s: engine %T", vs[i].id, rd.st.Engine)
+		}
+		want, err := fresh[i].st.Engine.Step(nil, story.EngineStart, story.Vars{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := l.Step(nil, story.EngineStart, story.Vars{})
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: first turn %+v, want %+v (%v)", vs[i].id, got, want, err)
+		}
+		if !slices.Equal(l.Endings(), fresh[i].st.Engine.Endings()) {
+			t.Errorf("%s: endings %q", vs[i].id, l.Endings())
+		}
+		if rd.st.Picture == nil || rd.st.Sound == nil {
+			t.Fatalf("%s: no picture or sound", vs[i].id)
+		}
+		if _, err := rd.st.Picture.Open("assets/x/pics/beach.xnb"); err != nil {
+			t.Error(err)
+		}
+		if _, err := rd.st.Sound.Open("assets/x/audio/en/hello_1.mp3"); err != nil {
+			t.Error(err)
+		}
+	}
+	if n := inkLearned.Load() - learned; n != 0 {
+		t.Errorf("a hit calibrated %d times", n)
+	}
+	if !slices.ContainsFunc(names, func(n string) bool { return strings.HasPrefix(n, "assets/x/ink/") }) {
+		t.Errorf("the build read no parts: %q", names)
+	}
+}
+
+// TestCacheInkBadConf: an entry whose stored configuration is not this
+// build's is a miss.
+func TestCacheInkBadConf(t *testing.T) {
+	r := newRig(t, nil)
+	dir, _ := inkGame(t, filepath.Join(r.dir, "stories"))
+	vs, _ := scanFolder(dir)
+	reads, _ := r.s.packageReads(vs)
+	key := packageKey(vs, readerCacheRevisions)
+	path := filepath.Join(r.dir, "story-cache", sha256Hex([]byte(vs[0].archive))+".cache")
+	if cachedReads(path, key, vs) == nil {
+		t.Fatal("no hit")
+	}
+	for _, conf := range []string{"", "{}", `{"Rev": -1}`, "not json"} {
+		for _, rd := range reads {
+			rd.st.EngineConf = []byte(conf)
+		}
+		if err := saveReads(path, key, reads); err != nil {
+			t.Fatal(err)
+		}
+		if cachedReads(path, key, vs) != nil {
+			t.Errorf("conf %q hit", conf)
+		}
+	}
+}
+
+// TestPackageCacheInkRevisions: an ink change invalidates only the
+// caches of ink stories, and an Android one those too.
+func TestPackageCacheInkRevisions(t *testing.T) {
+	archive := filepath.Join(t.TempDir(), "sample.zip")
+	if err := os.WriteFile(archive, []byte("synthetic archive"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	inkV := variant{archive: archive, id: "garden_en", ink: []string{"assets/x/ink/talk-en.json"}, app: &pkgApp{}}
+	twee := variant{archive: archive, id: "bob", twee: "story.twee", app: &pkgApp{}}
+	if inkV.readerEngine() != inkEngine {
+		t.Fatal(inkV.readerEngine())
+	}
+	base := packageKey([]variant{inkV}, cacheRevisions{})
+	if packageKey([]variant{inkV}, cacheRevisions{ink: 1}) == base || packageKey([]variant{inkV}, cacheRevisions{android: 1}) == base {
+		t.Error("ink cache kept over a revision")
+	}
+	if packageKey([]variant{twee}, cacheRevisions{ink: 1}) != packageKey([]variant{twee}, cacheRevisions{}) {
+		t.Error("an ink change invalidated a Twee cache")
+	}
+	if readerCacheRevisions.ink < 1 || readerCacheRevisions.android < 1 {
+		t.Errorf("revisions %+v", readerCacheRevisions)
 	}
 }

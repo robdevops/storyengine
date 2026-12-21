@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/robdevops/storyengine/internal/inkchat"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -17,10 +18,10 @@ import (
 const cacheVersion = 11
 
 type cacheRevisions struct {
-	unity, twee, graph, waypoints, android int
+	unity, twee, graph, waypoints, ink, android int
 }
 
-var readerCacheRevisions = cacheRevisions{unity: 29, twee: 1}
+var readerCacheRevisions = cacheRevisions{unity: 29, twee: 1, ink: 1, android: 1}
 
 func (r cacheRevisions) reader(engine variantEngine) int {
 	switch engine {
@@ -30,6 +31,8 @@ func (r cacheRevisions) reader(engine variantEngine) int {
 		return r.twee
 	case graphEngine:
 		return r.graph
+	case inkEngine:
+		return r.ink
 	default:
 		return r.waypoints
 	}
@@ -121,6 +124,24 @@ func cachedReads(path, key string, vs []variant) []read {
 		}
 		x := e.Snapshot
 		st := x.Restore()
+		if v.readerEngine() == inkEngine {
+			// Before the Android rebinds below, which would read the
+			// package's code and miss: the engine is built later, from
+			// its stored configuration, and its files through the
+			// package's shared files.
+			if !inkchat.ConfOK(x.Engine) {
+				return nil
+			}
+			st.Engine = lazyInk(v, x.Engine)
+			if x.Picture {
+				st.Picture = inkPicture(v.archive)
+			}
+			if x.Sound {
+				st.Sound = inkSound(v.archive)
+			}
+			reads[i] = read{st: st, problems: e.Problems}
+			continue
+		}
 		if x.Voices != nil && x.Voices.Open {
 			if v.app == nil || v.app.open == nil || st.Voices == nil {
 				return nil
