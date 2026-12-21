@@ -95,7 +95,7 @@ func capitalised(id string) string {
 // voices is the Voices c's story is shown with, from its app's faces: its
 // default speaker named by the add-on's StorySpeakers, else the strings
 // file, else by their id; another by the add-on, else the initials of
-// their picture, else their id.
+// their picture, else its built-in mark (pictureMarks), else their id.
 func (c *conv) voices() *Voices {
 	f := c.faces
 	v := &Voices{Default: strings.ToLower(f.Default), Service: strings.ToLower(f.Service), Call: f.Pictures[f.Default],
@@ -114,10 +114,12 @@ func (c *conv) voices() *Voices {
 		}
 		ini := Initials(pic)
 		switch {
-		case name == "" && ini != "":
-			name = ini
+		case name == "" && ini == "":
+			if name = pictureMark(pic, f.Open); name == "" {
+				name = capitalised(id)
+			}
 		case name == "":
-			name = capitalised(id)
+			name = ini
 		}
 		vc := Voice{Mark: voiceMark(name), Picture: pic}
 		if pic != "" {

@@ -1121,7 +1121,8 @@ story's service. Then, in chat:
   keyed by their ID, else the ID with its first letter in capitals;
   another's initials in bold, `**BO:**`, their picture's file name upper-cased
   where it has two or three letters (after any `_talking` or
-  `_typing`), else the ID. An add-on's `StorySpeakers` names any of them
+  `_typing`), else a built-in emoji where storyengine knows the picture
+  (by its file's SHA-256), else the ID. An add-on's `StorySpeakers` names any of them
   instead; a name with no letter or digit, like an emoji (`robot:
   🤖`), is put as it is, with no bold or colon.
 - These lines are heard as on a phone's speaker, a **call**: a call
