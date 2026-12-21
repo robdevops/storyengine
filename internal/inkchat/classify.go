@@ -12,12 +12,15 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // Rev is the revision of the host's rules. Bump it whenever a rule here
 // changes what a line becomes: saved play paths hash it, so every saved
 // play is carried onto the new rules.
-const Rev = 1
+const Rev = 2
 
 // Kind is what the host makes of a line.
 type Kind int
@@ -122,6 +125,7 @@ func (c Class) ReplyCandidate() bool { return c.Posting() && c.Kind != KindTypin
 // candidate is a head of three or more capitals and an argument.
 var (
 	prefixRe = regexp.MustCompile(`^(\p{Lu}\p{Ll}+)\s+=\s*`)
+	speakRe  = regexp.MustCompile(`^\p{Lu}\p{Ll}+\s+=`)
 	headRe   = regexp.MustCompile(`^(\p{Lu}{3,})\s+(\S.*)$`)
 	waitRe   = regexp.MustCompile(`^(\d+)\s*([smh])(?:\s+(\p{Lu}+))?$`)
 	clockRe  = regexp.MustCompile(`^(\d{1,2}):(\d{1,2})$`)
@@ -176,6 +180,32 @@ func (h *Host) split(line string) (tok, body string) {
 		return "", line
 	}
 	return line[m[2]:m[3]], line[m[1]:]
+}
+
+// ReadLength is how many characters of a posting line count toward the
+// story clock's reading time (Clock.Read), as the app counted them: the
+// line after its speaker prefix, the prefix taken to end one space after
+// its "=", so further spaces count; a "=" with no space after it makes no
+// prefix here. whole counts the line in full: the
+// app counts the first line after a choice as the player's, with one
+// prefix of the player's put on and taken off again, so a prefix of its
+// own counts. Characters are UTF-16 code units, the app's string
+// lengths: a character outside the Basic Multilingual Plane, as most
+// emoji are, counts two.
+func (h *Host) ReadLength(line string, whole bool) int {
+	line = Clean(line)
+	if !whole && h.d.Convention {
+		if m := speakRe.FindStringIndex(line); m != nil {
+			if r, n := utf8.DecodeRuneInString(line[m[1]:]); n > 0 && unicode.IsSpace(r) {
+				line = line[m[1]+n:]
+			}
+		}
+	}
+	n := 0
+	for _, r := range line {
+		n += utf16.RuneLen(r)
+	}
+	return n
 }
 
 // Classify reads one line, at a place: Raw for a story line, InChoice for

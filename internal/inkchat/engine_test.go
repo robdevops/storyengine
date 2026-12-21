@@ -217,16 +217,19 @@ func TestBeatsAndDelays(t *testing.T) {
 }
 
 // dayModel is the day rule written plainly, for the test: the value a
-// line printing the day counter shows at each posting line.
+// line printing the day counter shows at each posting line. A posting
+// line's text is text and the value it shows, read for a minute every
+// 500 characters over.
 type dayEvent struct {
 	wait  time.Duration
 	clock int // minutes after midnight, -1 for none
 	post  bool
+	text  string
 }
 
-func dayModel(evs []dayEvent, k float64) []int {
+func dayModel(evs []dayEvent, k float64, read bool) []int {
 	var t time.Duration
-	last, days := -1, 0
+	last, days, chars := -1, 0, 0
 	var out []int
 	for _, ev := range evs {
 		switch {
@@ -245,9 +248,16 @@ func dayModel(evs []dayEvent, k float64) []int {
 			t = at
 		case ev.post:
 			out = append(out, days)
+			shown := ev.text + strconv.Itoa(days)
 			if d := int(t / (24 * time.Hour)); d > last {
 				last = d
 				days++
+			}
+			if !read {
+				continue
+			}
+			for chars += len(shown); chars > 500; chars -= 500 {
+				t += time.Minute
 			}
 		}
 	}
@@ -266,17 +276,26 @@ func TestDays(t *testing.T) {
 			root = append(root, "{W} "+strconv.Itoa(m)+"m")
 			evs = append(evs, dayEvent{wait: time.Duration(m) * time.Minute, clock: -1})
 		case 1:
+			// Late evenings often, so that reading can reach midnight.
 			h, m := rng.IntN(24), rng.IntN(60)
+			if rng.IntN(2) == 0 {
+				h = 23
+			}
 			root = append(root, "{C} "+strconv.Itoa(h)+":"+strconv.Itoa(m))
 			evs = append(evs, dayEvent{clock: h*60 + m})
 		default:
-			root = append(root, show("Alice = Line "+strconv.Itoa(i)+" day ", "today"))
-			evs = append(evs, dayEvent{post: true, clock: -1})
+			// Long lines, so that reading moves the clock too.
+			text := "Line " + strconv.Itoa(i) + strings.Repeat(" and on", rng.IntN(400)) + " day "
+			root = append(root, show("Alice = "+text, "today"))
+			evs = append(evs, dayEvent{post: true, clock: -1, text: text})
 		}
 	}
 	root = append(root, finish())
 	e := withK(engine(t, Options{}, tale{s: setA, globals: [][2]any{{"today", 0}}, root: append(root, branch("today", ">", 1, "x"))}), 3)
-	want := dayModel(evs, 3)
+	want := dayModel(evs, 3, true)
+	if slices.Equal(want, dayModel(evs, 3, false)) {
+		t.Fatal("reading moves no day in the model run")
+	}
 	var got []int
 	for _, l := range lines(script(t, e)) {
 		if i := strings.LastIndex(l, " day "); i >= 0 {
@@ -944,6 +963,59 @@ func TestRunNoLimit(t *testing.T) {
 	for _, limit := range []int{0, -1} {
 		if r := e.Run(rand.New(rand.NewPCG(1, 0)), limit, nil); !r.Stuck || r.End != "" || r.Err != nil || r.Counts["days"] != 0 {
 			t.Errorf("limit %d: %+v", limit, r)
+		}
+	}
+}
+
+// The reading time on the story clock: posted text moves the clock a
+// minute for every 500 characters over, so long messages late at night
+// start the next day where short ones do not.
+func TestReadingTime(t *testing.T) {
+	a := func(n int) string { return "Alice = " + strings.Repeat("a", n) }
+	days := func(root []any) int {
+		t.Helper()
+		if _, ok := root[len(root)-1].(menu); !ok {
+			root = append(root, finish())
+		}
+		e := withK(engine(t, Options{}, tale{s: setA, root: root}), 3)
+		r := e.Run(rand.New(rand.NewPCG(1, 0)), 200, nil)
+		if r.Err != nil || r.End == "" {
+			t.Fatalf("run: %+v", r)
+		}
+		return r.Counts["days"]
+	}
+	for _, c := range []struct {
+		name string
+		root []any
+		want int
+	}{
+		// 1200 characters at 23:58 make two minutes: midnight.
+		{"long", []any{"{C} 23:58", a(600), a(600), "Alice = End"}, 2},
+		{"short", []any{"{C} 23:58", a(1), a(1), "Alice = End"}, 1},
+		// A minute only once the count is over 500. The line itself is
+		// on the clock as it was before it.
+		{"500", []any{"{C} 23:59", a(500), "Alice = End"}, 1},
+		{"501", []any{"{C} 23:59", a(501), "Alice = End"}, 2},
+		{"501 alone", []any{"{C} 23:59", a(501)}, 1},
+		// The count carries over from line to line.
+		{"carried", []any{"{C} 23:59", a(200), a(200), a(200), "Alice = End"}, 2},
+		{"not yet", []any{"{C} 23:59", a(200), a(200), "Alice = End"}, 1},
+		// A typing line counts nothing.
+		{"typing", []any{"{C} 23:59", a(500), "Alice = {T} 2000", "Alice = End"}, 1},
+		// A wait line counts nothing either.
+		{"waits", []any{"{C} 23:59", a(500), "{W} 20s", "Alice = End"}, 1},
+		// The first line after a choice counts whole, its prefix too:
+		// "Pick" is 4, "Bob = " and 495 more are 501.
+		{"reply", []any{"{C} 23:59", "Alice = Pick", menu{{"Go", []any{"Bob = " + strings.Repeat("b", 495), "Alice = End", finish()}}}}, 2},
+		{"not a reply", []any{"{C} 23:59", "Alice = Pick", "Bob = " + strings.Repeat("b", 495), "Alice = End"}, 1},
+		// After a picture choice too: "Alice = " and 489 more are 497.
+		{"after a picture", []any{"{C} 23:59", "Alice = Pick", menu{{"{P} beach", []any{a(489), "Alice = End", finish()}}}}, 2},
+		// Only the first: "Pick", "Alice = Ok" whole and 480 are 494; the
+		// 480 counted whole would be 502.
+		{"only the first", []any{"{C} 23:59", "Alice = Pick", menu{{"Go", []any{"Alice = Ok", a(480), "Alice = End", finish()}}}}, 1},
+	} {
+		if got := days(c.root); got != c.want {
+			t.Errorf("%s: %d days, want %d", c.name, got, c.want)
 		}
 	}
 }

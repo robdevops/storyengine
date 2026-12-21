@@ -193,3 +193,45 @@ func TestCalibrate(t *testing.T) {
 		t.Errorf("one unscored point: got %v, sharp %v", k, sharp)
 	}
 }
+
+// The reading time: a minute once the count is over 500 characters, the
+// rest carried on.
+func TestClockRead(t *testing.T) {
+	var c Clock
+	c.Read(500)
+	if c.Since() != 0 {
+		t.Errorf("500 characters moved the clock: %v", c.Since())
+	}
+	c.Read(1)
+	if c.Since() != time.Minute {
+		t.Errorf("501 characters: %v", c.Since())
+	}
+	// The one character over is carried: 499 more make 500, no minute;
+	// one more makes 501.
+	c.Read(499)
+	if c.Since() != time.Minute {
+		t.Errorf("carried 1 + 499: %v", c.Since())
+	}
+	c.Read(1)
+	if c.Since() != 2*time.Minute {
+		t.Errorf("carried 1 + 499 + 1: %v", c.Since())
+	}
+	// Many characters at once: a minute for each 500 over.
+	var d Clock
+	d.Read(1501)
+	if d.Since() != 3*time.Minute {
+		t.Errorf("1501 characters: %v", d.Since())
+	}
+	d.Read(0)
+	d.Read(-40)
+	if d.Since() != 3*time.Minute {
+		t.Errorf("no characters moved the clock: %v", d.Since())
+	}
+	// Reading carries past midnight like any wait.
+	var e Clock
+	e.Set(23, 59)
+	e.Read(501)
+	if e.Date() != 1 || e.Since() != 24*time.Hour {
+		t.Errorf("23:59 and a minute of reading: date %d at %v", e.Date(), e.Since())
+	}
+}

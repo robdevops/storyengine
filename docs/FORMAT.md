@@ -1624,6 +1624,19 @@ the chat's real time:
   alone, and its lines count toward no day. A clock line `h:m` sets it to that time
   of its day, or of the next day if that is earlier. A wait moves it
   on by its length; a wait over five minutes moves it k times as far.
+- **Reading time:** the text the chat posts moves the clock on too, a
+  minute for every 500 characters, as the app did. Each posting line
+  but a typing line adds its length to a count, after the new-day rule
+  below has looked at it, so the line itself is on the clock as it was;
+  each time the count is over 500, 500 come off it and the clock gains
+  a minute, so the rest carries on to the next line (500 characters
+  move nothing, 501 a minute). A line counts after its speaker prefix
+  (the prefix ends one space after its `=`), a picture or voice line
+  with its head and name; the first line after a choice counts whole.
+  Characters are counted as the app's strings count them, in UTF-16
+  units: an emoji outside the Basic Multilingual Plane counts two.
+  Waits, clock lines and cues count nothing, and neither do parts with
+  no clock.
 - **k** is read from the story itself: the story is played 10 times,
   choosing at random, for each k of 1, 1.5, 2, 2.5, 3, 3.5, 4, 5 and
   6, and each time the forward jumps its clock lines make are summed.
@@ -1631,8 +1644,8 @@ the chat's real time:
   lowest sum, is used if it is clearly best, at most 0.9 of the lower
   of its two neighbours'; else k is 1, waits at their face value.
   This runs once, when the story is first read; the cache keeps it.
-  The five minutes are the one fixed number: the app's rule, which no
-  story's content gives away.
+  The five minutes and the reading time are the fixed numbers: the
+  app's rules, which no story's content gives away.
 - **A new day** starts at the first line the chat posts on a date of
   the clock later than any seen before: message, picture, voice or
   typing line alike.
@@ -1727,9 +1740,8 @@ check says why, by counts.
 - The app's picture effects, its scale, blur and tilt, and its fades:
   pictures are posted as they are.
 - The app's own timing of bubbles, pictures and typing: the bot's pace
-  stands in. An app's clock can also start at another time of day, or
-  move on for long messages: measured, neither changes a day, so
-  neither is played.
+  stands in. An app's clock can also start at another time of day:
+  measured, that changes no day, so it is not played.
 
 `storyengine check` says what it can't play: a part that can't run, no
 ending, and, for a check alone, which plays a sample of 30 random
