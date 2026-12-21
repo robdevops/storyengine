@@ -515,7 +515,8 @@ func (a *appFiles) Close() {
 // they hold, not by their names (docs/FORMAT.md, Compiled ink packages):
 // each .json file up to four folders deep that no other reader reads is
 // sniffed, its first inkSniff bytes only. One that starts, after a byte
-// order mark and spaces, with inkHead is an ink part. Only a package
+// order mark and JSON whitespace, with '{' and then, after more JSON
+// whitespace, the key inkHead is an ink part. Only a package
 // with a part reads more: each other such file, but a table of a
 // language no part is in, whole (up to maxEntry, counted toward
 // maxNested). A flat JSON object of strings of at least minTableKeys
@@ -524,11 +525,14 @@ func (a *appFiles) Close() {
 // reads no more of its JSON than the sniffs.
 
 // inkSniff is the most of a JSON file read to tell whether it is an ink
-// part.
+// part. It leaves room for the byte order mark, the brace and the key
+// with up to 48 bytes of whitespace around them: a pretty-printed part
+// ("{\r\n\t\"inkVersion\"", or one indented by spaces) fits with room
+// to spare.
 const inkSniff = 64
 
-// inkHead is how a compiled ink part starts.
-var inkHead = []byte(`{"inkVersion"`)
+// inkHead is the key a compiled ink part starts with, after its '{'.
+var inkHead = []byte(`"inkVersion"`)
 
 // minTableKeys is the fewest keys a strings table has (plan2 §6: a
 // shape test with a wide margin).
@@ -564,8 +568,17 @@ func isInkPart(f *zip.File) bool {
 	if sniffHook != nil {
 		sniffHook(f.Name, n)
 	}
-	b = bytes.TrimLeft(bytes.TrimPrefix(b[:n], []byte("\ufeff")), " \t\r\n")
-	return bytes.HasPrefix(b, inkHead)
+	return sniffsInk(b[:n])
+}
+
+// sniffsInk reports whether b, the start of a JSON file, is the start
+// of a compiled ink part: after an optional byte order mark and JSON
+// whitespace, '{', more JSON whitespace, then the key inkHead.
+func sniffsInk(b []byte) bool {
+	const space = " \t\r\n" // JSON's whitespace (RFC 8259 §2)
+	b = bytes.TrimLeft(bytes.TrimPrefix(b, []byte("\ufeff")), space)
+	b, ok := bytes.CutPrefix(b, []byte("{"))
+	return ok && bytes.HasPrefix(bytes.TrimLeft(b, space), inkHead)
 }
 
 // isStringsTable reports whether b is a flat JSON object of strings with

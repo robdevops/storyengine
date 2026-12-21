@@ -264,9 +264,14 @@ func TestFileLang(t *testing.T) {
 }
 
 // TestInkSniff: only what starts as an ink part does, after a byte
-// order mark and spaces; a strings table is flat, all strings, and big
-// enough.
+// order mark and JSON whitespace, with whitespace between its brace and
+// key too (pretty-printed, CRLF); a strings table is flat, all strings,
+// and big enough.
 func TestInkSniff(t *testing.T) {
+	pretty, err := json.MarshalIndent(map[string]any{"inkVersion": 21, "root": []any{"^Alice: hi", "\n", "done", nil}, "listDefs": map[string]any{}}, "", "    ")
+	if err != nil {
+		t.Fatal(err)
+	}
 	z := zipReaderOf(t, map[string]string{
 		"a.json": `{"inkVersion":21,"root":[]}`,
 		"b.json": "\ufeff \n\t{\"inkVersion\":21}",
@@ -274,8 +279,20 @@ func TestInkSniff(t *testing.T) {
 		"d.json": `{"root":[],"inkVersion":21}`,
 		"e.json": strings.Repeat(" ", 70) + `{"inkVersion":21}`,
 		"f.json": ``,
+		"g.json": string(pretty),
+		"h.json": "\ufeff{\r\n\t\"inkVersion\": 21,\r\n\t\"root\": []\r\n}",
+		"i.json": "\r\n{\r\n  \"inkVersion\" : 21 }",
+		"j.json": `{ "inkVersio": 21}`, // a near miss: a shorter key
+		"k.json": `{ "InkVersion":21}`,
+		"l.json": `[ "inkVersion",21]`,
+		"m.json": `{ {"inkVersion":21}}`,
+		"n.json": "{\v\"inkVersion\":21}", // not JSON whitespace
+		"o.json": "{\u00a0\"inkVersion\":21}",
+		"p.json": "{" + strings.Repeat(" ", 60) + `"inkVersion":21}`, // past the sniff
+		"q.json": "\ufeff\ufeff{\"inkVersion\":21}",
+		"r.json": `{"inkVersion`,
 	})
-	want := map[string]bool{"a.json": true, "b.json": true}
+	want := map[string]bool{"a.json": true, "b.json": true, "c.json": true, "g.json": true, "h.json": true, "i.json": true}
 	for _, f := range z.File {
 		if got := isInkPart(f); got != want[f.Name] {
 			t.Errorf("%s: ink %v", f.Name, got)
@@ -465,6 +482,45 @@ func TestReadInk(t *testing.T) {
 		t.Errorf("intro not first: %q", all)
 	}
 	_ = v
+}
+
+// prettyPart is part pretty-printed as an editor saves it: a byte order
+// mark, CRLF line ends and tabs, so whitespace stands between its '{'
+// and its first key.
+func prettyPart(t *testing.T, part string) string {
+	t.Helper()
+	var b bytes.Buffer
+	if err := json.Indent(&b, []byte(part), "", "\t"); err != nil {
+		t.Fatal(err)
+	}
+	return "\ufeff" + strings.ReplaceAll(b.String(), "\n", "\r\n")
+}
+
+// TestInkPrettyPart: a pretty-printed part is found, played in its
+// place (a prologue first) and kept by slim, as a compact one is.
+func TestInkPrettyPart(t *testing.T) {
+	setAPKDir(t.TempDir())
+	defer setAPKDir("")
+	files := inkAPKFiles()
+	files["assets/x/ink/intro-fr.json"] = prettyPart(t, introPart("Bienvenue"))
+	if !strings.HasPrefix(files["assets/x/ink/intro-fr.json"], "\ufeff{\r\n\t\"") {
+		t.Fatalf("not pretty: %q", files["assets/x/ink/intro-fr.json"][:8])
+	}
+	dir := filepath.Join(t.TempDir(), "garden")
+	writeFiles(t, dir, map[string]string{"garden.apks": splitPackage(t, files, false)})
+	st, v := readInkVariant(t, dir, "garden_fr")
+	if len(v.ink) != 2 || !strings.HasSuffix(v.ink[0], "intro-fr.json") {
+		t.Fatalf("parts %q", v.ink)
+	}
+	tr, err := st.Engine.Step(nil, story.EngineStart, story.Vars{})
+	if err != nil || !strings.Contains(joinTurn(tr), "Bienvenue") {
+		t.Errorf("first turn %q, %v", joinTurn(tr), err)
+	}
+	z := zipReaderOf(t, map[string]string{"assets/x/ink/intro-fr.json": files["assets/x/ink/intro-fr.json"]})
+	uses := slimUses{story: map[string]bool{"x": true}}
+	if !keptInkPart(z.File[0], "x/ink/intro-fr.json", uses) {
+		t.Error("slim leaves the pretty-printed part out")
+	}
 }
 
 // TestReadInkRefused: a part that can't be loaded, or that the runtime
