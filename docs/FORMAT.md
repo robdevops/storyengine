@@ -1391,9 +1391,9 @@ by its shape, never by its name:
   pixel on each side, and the rest sent as a JPEG. A picture with any
   other pixel that isn't opaque is sent as a PNG instead. So is one under
   three pixels on a side that isn't opaque. A picture over the bot's 2 MB
-  limit is drawn smaller, its shape kept, till it fits. A picture that can't be read is logged, and
-  its line posted without it; check counts the UI images whose sprites
-  can't be read.
+  limit is drawn smaller, its shape kept, till it fits. A picture that
+  can't be read is logged, and its line posted without it; check counts
+  the UI images whose sprites can't be read.
 - **Reading pictures:** the first picture reads the build's index: which
   file holds each sprite's texture, and where its pixels are. The index
   is a few KB. It is kept until the build is replaced, or 30 minutes

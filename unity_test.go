@@ -15,6 +15,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -699,6 +700,32 @@ func TestFitPicture(t *testing.T) {
 		if _, err := fitPicture(c.m, 10); err == nil {
 			t.Fatalf("%s: no error for a limit no picture fits", c.name)
 		}
+	}
+}
+
+// TestFitPictureCutOpaque: a picture cut from an opaque one, away from
+// the origin as cropRing gives it, is told to be opaque without a copy
+// of its pixels, and sent as a JPEG.
+func TestFitPictureCutOpaque(t *testing.T) {
+	const side = 1000
+	whole := image.NewRGBA(image.Rect(0, 0, side, side))
+	for i := range whole.Pix {
+		whole.Pix[i] = 0xff
+	}
+	cut := whole.SubImage(whole.Rect.Inset(1))
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	b, err := fitPicture(cut, 1<<20)
+	runtime.ReadMemStats(&after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := jpegOf(t, b).Bounds(); got != image.Rect(0, 0, side-2, side-2) {
+		t.Errorf("sent at %v", got)
+	}
+	if n := after.TotalAlloc - before.TotalAlloc; n >= uint64(len(cut.(*image.RGBA).Pix))/2 {
+		t.Errorf("%d bytes allocated, as for a copy of its pixels", n)
 	}
 }
 

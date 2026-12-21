@@ -220,8 +220,9 @@ func sweepUnityIndexesNow() {
 // unityPicture is the picture that name (as unityPictureName gives it)
 // names in the build whose data folder is data: the sprite's part of its
 // texture, or a composite's sprite over its backdrop, drawn no larger
-// than unityPictureSide and fitted to maxPicture. It is a JPEG, or a PNG
-// if its transparency shows, whatever its name says.
+// than unityPictureSide and fitted to maxPicture, without its outer ring
+// if only that isn't opaque (cropRing). It is a JPEG if it is opaque,
+// else a PNG, whatever its name says.
 func unityPicture(data, name string) ([]byte, error) {
 	parts := strings.Split(strings.TrimSuffix(name, ".png"), "/")
 	if len(parts) < 3 {
@@ -291,6 +292,16 @@ func cropRing(m image.Image) image.Image {
 		return m
 	}
 	return in
+}
+
+// opaque is whether m is opaque: by its own Opaque method if it has one,
+// so a picture cut from another isn't copied to tell; else from its
+// pixels.
+func opaque(m image.Image) bool {
+	if o, ok := m.(interface{ Opaque() bool }); ok {
+		return o.Opaque()
+	}
+	return resample.RGBA(m).Opaque()
 }
 
 // shrinkTo is m drawn at most side pixels on its longer side, its shape
@@ -454,7 +465,7 @@ func fitPicture(m image.Image, limit int) ([]byte, error) {
 	encode := func(out io.Writer, m image.Image) error {
 		return jpeg.Encode(out, m, &jpeg.Options{Quality: unityJPEGQuality})
 	}
-	if !resample.RGBA(m).Opaque() {
+	if !opaque(m) {
 		encode = png.Encode
 	}
 	b := m.Bounds()
