@@ -86,3 +86,12 @@ it or the check diff shows; an unexplained one is a regression. Keep
 both files outside the repo and never write them into FOLDER. Use
 `-json` to read the counts in a script, and `-hash` only when updating
 GAMES.md's results table.
+
+## Measure stories with storyengine itself
+
+To find out how a story plays (counts, endings, timing, what a rule
+changes), use `storyengine playthrough`, `check -v` and `-json`, or a
+Go test against the real package behind a local build tag, and read
+only the counts they print. Write a model in another language only
+when storyengine can't play the format yet, and then only as a
+reference to compare against.
