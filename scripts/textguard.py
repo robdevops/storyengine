@@ -82,8 +82,8 @@ def build(args):
             if p is None:
                 sys.exit(f"textguard: {f}: no assets/ in it, and no base.apk or other .apk with one")
             print(f"textguard: {f}: {p['inks']} ink files, {p['tables']} string tables, {p['big']} entries over the limit skipped")
-            for t in p["lines"]:
-                learn_line(t, single, phrases, runs)
+            for t, choice in p["lines"]:
+                learn_line(t, single, phrases, runs, choice)
             for t in p["values"]:
                 learn_runs(t, runs)
             for name in p["ids"]:
@@ -133,12 +133,16 @@ def learn_runs(line, runs):
         runs.add(h(ws[i:i + RUN]))
 
 
-def learn_line(text, single, phrases, runs):
+def learn_line(text, single, phrases, runs, choice=False):
     """Learns a text from a package: each of its lines as a story's line,
-    and, whole, with and without a speaker's prefix, as a choice (hits
-    finds a phrase of up to 13 words; a longer one is in runs)."""
+    and, if it is a choice's label, whole, with and without a speaker's
+    prefix, as a choice (hits finds a phrase of up to 13 words; a longer
+    one is in runs). Other short lines are left out of the phrases, as a
+    Twee story's are: whole, they are too often ordinary words."""
     for line in text.splitlines():
         learn_runs(line, runs)
+        if not choice:
+            continue
         for whole in {line, PREFIX.sub("", line, count=1)}:
             if len(words(whole)) <= 13:
                 learn_phrase(whole, phrases)
@@ -151,19 +155,25 @@ def is_ink(b):
 
 def ink_texts(node, texts, ids):
     """Adds to texts each run of text tokens ("^…") in the ink content
-    node, and to ids the names of its containers and variables."""
+    node, as (text, choice), choice when it is built as a string ("str"
+    to "/str"), as a choice's label is; and to ids the names of its
+    containers and variables."""
     if isinstance(node, list):
-        run = []
+        run, in_str = [], False
         for item in node:
             if isinstance(item, str) and item.startswith("^"):
                 run.append(item[1:])
                 continue
             if run:
-                texts.append("".join(run))
+                texts.append(("".join(run), in_str))
                 run = []
+            if item == "str":
+                in_str = True
+            elif item == "/str":
+                in_str = False
             ink_texts(item, texts, ids)
         if run:
-            texts.append("".join(run))
+            texts.append(("".join(run), in_str))
         if node and isinstance(node[-1], dict):  # a container's named content
             ids.update(k for k, v in node[-1].items() if not k.startswith("#") and isinstance(v, list))
     elif isinstance(node, dict):
@@ -302,7 +312,8 @@ def selftest():
     holding its APK, and checks what it refuses. Uses a guard file of its
     own, in a folder it removes."""
     ink = {"inkVersion": 21, "root": [[
-        "^Alice = ", "^Hello there", "\n",
+        "ev", "str", "^Alice = ", "^Pickled kites ahoy", "/str", "/ev", {"flg": 20, "*": ".^.c"},
+        "^Alice = Fine thanks", "\n",
         "^Bob = The lanterns in the orchard are lit", "\n",
         {"VAR?": "lantern_count"}, "done",
         {"orchard_gate": [["^Alice = Meet me at the old mill", "\n", None]], "#f": 1}],
@@ -321,8 +332,9 @@ def selftest():
         z.writestr("assets/broken.json", "{not json")
 
     cases = {
-        "She said hello there to me": True,  # an ink line, whole, without its prefix
-        "Alice = Hello there": True,
+        "She said pickled kites ahoy to me": True,  # a choice's label, whole, without its prefix
+        "Alice = Pickled kites ahoy": True,
+        "Fine thanks": False,  # a short line that is not a choice: not a phrase
         "Goodbye": False,
         "the lanterns in the orchard are lit tonight": True,  # a run of 5
         "Alice said meet me at the old mill": True,  # a run in a knot
