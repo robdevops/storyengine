@@ -34,6 +34,16 @@ func check(s *Story, each bool) []string {
 	if s.BadReleased != "" {
 		out = append(out, fmt.Sprintf("%s: released: %q isn't a date, like 2019-03-07 or 7 March 2019; the story is listed as undated", where(s.Passages["StorySettings"]), clip(s.BadReleased)))
 	}
+	if s.BadBusy != "" {
+		out = append(out, fmt.Sprintf("%s: busy: %q is neither \"every delay\" nor \"own only\"; the busy line is posted at delays of 30s or more", where(s.Passages["StorySettings"]), clip(s.BadBusy)))
+	}
+	if n := s.AudioLines(); n > 0 && (s.Sound == nil || s.Sound.Open == nil) {
+		lines := "lines"
+		if n == 1 {
+			lines = "line"
+		}
+		out = append(out, fmt.Sprintf("%d <<audio>> %s, with no sounds to play: each line is posted as its text alone", n, lines))
+	}
 	for _, why := range s.badAfterEnd {
 		out = append(out, fmt.Sprintf("%s: %s, left out", where(s.Passages["StoryAfterEnd"]), why))
 	}
@@ -104,6 +114,7 @@ func check(s *Story, each bool) []string {
 				}
 			}
 		}
+		out = append(out, checkAudioLines(p)...)
 		for _, pc := range split(p.Body) {
 			switch pc.kind {
 			case "text":
@@ -219,6 +230,10 @@ func check(s *Story, each bool) []string {
 				case "img", "offerimg":
 					if imgName(rest) == "" {
 						out = append(out, fmt.Sprintf("%s: an <<img>> that names no picture, a name with no space or one in double quotes, left out", where(p)))
+					}
+				case "audio":
+					if imgName(rest) == "" {
+						out = append(out, fmt.Sprintf("%s: an <<audio>> that names no clip, a name with no space or one in double quotes, left out", where(p)))
 					}
 				case "beat":
 					if _, ok := beatOf(rest); !ok {
@@ -521,4 +536,43 @@ func where(p *Passage) string {
 		return fmt.Sprintf("%s line %d, %q", p.File, p.Line, clip(p.Name))
 	}
 	return fmt.Sprintf("line %d, %q", p.Line, clip(p.Name))
+}
+
+// checkAudioLines reports the <<audio>> macros of p's lines that are
+// never played: a second one on a line, with no branch or break of the
+// line between, which the last one replaces, and one on a
+// <<textinput>>'s line, whose text frames the answer and plays nothing.
+func checkAudioLines(p *Passage) []string {
+	var out []string
+	for i, line := range strings.Split(p.Body, "\n") {
+		audio, input := false, false // an <<audio>>, a <<textinput>>, since the last branch or break
+		dropped := false             // an <<audio>> on a <<textinput>>'s line was reported
+		for _, pc := range split(line) {
+			if pc.kind != "macro" {
+				continue
+			}
+			switch m, _ := macroName(pc.text); m {
+			case "if", "elseif", "else", "endif", "beat", "countdown": // another branch, or a new line
+				audio, input = false, false
+			case "textinput":
+				input = true
+				if audio && !dropped {
+					out = append(out, fmt.Sprintf("%s: line %d has an <<audio>> on a <<textinput>>'s line: it is never played", where(p), p.Line+1+i))
+					dropped = true
+				}
+			case "audio":
+				switch {
+				case input:
+					if !dropped {
+						out = append(out, fmt.Sprintf("%s: line %d has an <<audio>> on a <<textinput>>'s line: it is never played", where(p), p.Line+1+i))
+						dropped = true
+					}
+				case audio:
+					out = append(out, fmt.Sprintf("%s: line %d has a second <<audio>>: only the last one on a line is played", where(p), p.Line+1+i))
+				}
+				audio = true
+			}
+		}
+	}
+	return out
 }

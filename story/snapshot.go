@@ -5,9 +5,9 @@ package story
 // The package loader rebinds these resources from the original archive.
 type Snapshot struct {
 	*Story
-	Macros, Picture, Map bool
-	Voices               *VoiceSnapshot
-	Continuations        map[string]string
+	Macros, Picture, Sound, Map bool
+	Voices                      *VoiceSnapshot
+	Continuations               map[string]string
 }
 
 type VoiceSnapshot struct {
@@ -16,7 +16,7 @@ type VoiceSnapshot struct {
 }
 
 func (s *Story) Snapshot() Snapshot {
-	x := Snapshot{Story: s, Macros: len(s.Macros) > 0, Picture: s.Picture != nil, Map: s.Map != nil, Continuations: s.cont}
+	x := Snapshot{Story: s, Macros: len(s.Macros) > 0, Picture: s.Picture != nil, Sound: s.Sound != nil, Map: s.Map != nil, Continuations: s.cont}
 	if s.Voices != nil {
 		x.Voices = &VoiceSnapshot{Voices: s.Voices, Open: s.Voices.Open != nil}
 	}
