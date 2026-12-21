@@ -146,6 +146,14 @@ type chat struct {
 	Lang     string `json:"lang,omitempty"`     // the chat's language, for a story in several: its code
 	ListPost string `json:"listPost,omitempty"` // the post op of the latest story list with a language flag
 	Lists    int    `json:"lists,omitempty"`    // that list's number, in its flag's and languages' data
+
+	// States are the states of engine stories' plays that its
+	// checkpoints and questions name, by key (keepStateLocked): each
+	// once, however many name it.
+	States map[string][]byte `json:"states,omitempty"`
+	// Marks are the checkpoints its questions of engine stories had
+	// reached, as lists by key (keepMarksLocked): each list once.
+	Marks map[string][]mark `json:"marks,omitempty"`
 }
 
 // saved is story.json.
@@ -282,6 +290,7 @@ func (s *server) finish(st saved) {
 				c.Play = nil
 				continue
 			}
+			p = s.carryLocked(id, c, p) // an engine story's, onto the story read now
 			n++
 			if p.Open && p.AskPost != "" && len(p.SpeechKeys) == 0 {
 				p.SpeechKeys = s.speechOptions(p)

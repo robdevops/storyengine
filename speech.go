@@ -57,7 +57,7 @@ func (p *play) walkSpeech(st *story.Story, choice story.Link, from, prev string,
 		}
 		return []speechKey{{Text: key, Route: route, Skip: skip}}
 	}
-	if st == nil || st.IFPath != "" || st.Map != nil || *budget == 0 || len(route) >= 12 || slices.Contains(route, choice.Target) {
+	if st == nil || st.IFPath != "" || st.Map != nil || st.Engine != nil || *budget == 0 || len(route) >= 12 || slices.Contains(route, choice.Target) {
 		return nil
 	}
 	pass := st.Passages[choice.Target]

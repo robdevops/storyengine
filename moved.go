@@ -77,12 +77,15 @@ func (s *server) moveSavesLocked() {
 			hint(a.Story, a.Visits, a.Choices)
 			marks(a.Reached)
 		}
+		for _, ms := range c.Marks {
+			marks(ms)
+		}
 	}
 	to := map[string]string{}
 	has := func(id string, passages map[string]bool) bool {
 		st := s.stories[id]
 		for p := range passages {
-			if st.Passages[p] == nil {
+			if !st.Has(p) {
 				return false
 			}
 		}
@@ -167,6 +170,9 @@ func (s *server) moveSavesLocked() {
 		for i := range c.Asked {
 			move(&c.Asked[i].Story)
 			moveMarks(c.Asked[i].Reached)
+		}
+		for _, ms := range c.Marks {
+			moveMarks(ms)
 		}
 	}
 }

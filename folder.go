@@ -556,8 +556,49 @@ func report(path string, st *story.Story, err error, each bool, out io.Writer) i
 	if each {
 		problems = story.CheckEach(st)
 	}
+	if st.Engine != nil {
+		return reportEngine(path, st, problems, out)
+	}
 	if len(problems) == 0 {
 		fmt.Fprintf(out, "%s: ok, %d passages, %d endings\n", path, len(st.Order), len(st.Endings()))
+		return 0
+	}
+	for _, p := range problems {
+		fmt.Fprintf(out, "%s: %s\n", path, p)
+	}
+	return 1
+}
+
+// The sample of plays the check of an engine story runs, as the
+// playthrough command would: its seed, its runs, and the most Steps a
+// run takes.
+const (
+	sampleSeed  = 1
+	sampleRuns  = 30
+	sampleSteps = 10000
+)
+
+// reportEngine is the end of report for an engine story, st, with
+// problems, its Check: it plays the sample, whose counts are notes and
+// whose errors, ran-out ends and stuck runs are problems too. Only the
+// check command runs it, never the server as it reads the stories.
+func reportEngine(path string, st *story.Story, problems []string, out io.Writer) int {
+	c := st.Playthrough(sampleSeed, sampleRuns, sampleSteps)
+	fmt.Fprintf(out, "%s: sample of %d runs: %d of %d endings reached, %d errors, %d stuck, %d choice points never offered\n",
+		path, c.Runs, c.Reached, c.Listed, c.Errors, c.Stuck, c.NeverOffered)
+	counts := c.Engine.Map()
+	for _, k := range slices.Sorted(maps.Keys(counts)) {
+		n := counts[k]
+		fmt.Fprintf(out, "%s: sample %s: %d in all, %d to %d a run\n", path, k, n.Sum, n.Min, n.Max)
+	}
+	if c.Errors > 0 {
+		problems = append(problems, fmt.Sprintf("%d of %d sample runs end in an error or run out", c.Errors, c.Runs))
+	}
+	if c.Stuck > 0 {
+		problems = append(problems, fmt.Sprintf("%d of %d sample runs reach no ending in %d steps", c.Stuck, c.Runs, sampleSteps))
+	}
+	if len(problems) == 0 {
+		fmt.Fprintf(out, "%s: ok, interpreted, %d endings\n", path, len(st.Endings()))
 		return 0
 	}
 	for _, p := range problems {

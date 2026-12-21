@@ -31,6 +31,14 @@ type asked struct {
 	Post    string       `json:"post,omitempty"`  // the post that last asked it, with its buttons
 	Text    string       `json:"text,omitempty"`  // that post's text, sent again when its buttons change
 	Chose   int          `json:"chose,omitempty"` // the choice its buttons show made, from 1
+	// State is, for an engine story, the key of the play's State at the
+	// question in its chat's States (keepStateLocked); "" for a story of
+	// passages.
+	State string `json:"state,omitempty"`
+	// Marks is, for an engine story, the key of Reached in its chat's
+	// Marks (keepMarksLocked), which it keeps in place of Reached: the
+	// questions of a day share it.
+	Marks string `json:"marks,omitempty"`
 }
 
 // What is kept of the questions asked, as long as signalbot remembers a
@@ -97,7 +105,10 @@ func (s *server) rememberLocked(ch *chat, p *play, post, text string) {
 	}
 	a := asked{Run: p.Run, Step: p.Step, At: s.clock.Now(), Story: p.Story, Passage: p.Passage, Vars: maps.Clone(p.Vars), Visits: maps.Clone(p.Visits),
 		Reached: slices.Clone(reachedOf(p.Reached, p.Mark)), Said: slices.Clone(p.Said),
-		Choices: slices.Clone(p.Choices), Ask: p.Ask, Post: post, Text: text}
+		Choices: slices.Clone(p.Choices), Ask: p.Ask, Post: post, Text: text, State: keepStateLocked(ch, p.State)}
+	if s.stories[p.Story].Engine != nil {
+		a.Marks, a.Reached = keepMarksLocked(ch, a.Reached), nil
+	}
 	if p.Mark != nil {
 		a.Mark = p.Mark.Passage
 	}
@@ -107,7 +118,8 @@ func (s *server) rememberLocked(ch *chat, p *play, post, text string) {
 
 // pruneAskedLocked lets go of the questions kept that signalbot no longer
 // has the buttons of: those asked over askedFor ago, and, past maxAsked
-// in all chats, the oldest. Each chat's are oldest first. s.mu is held.
+// in all chats, the oldest. Each chat's are oldest first. The states no
+// play, checkpoint or question names any more go too. s.mu is held.
 func (s *server) pruneAskedLocked() {
 	now := s.clock.Now()
 	n := 0
@@ -126,6 +138,9 @@ func (s *server) pruneAskedLocked() {
 			}
 		}
 		oldest.Asked = slices.Delete(oldest.Asked, 0, 1)
+	}
+	for _, ch := range s.chats {
+		pruneStatesLocked(ch)
 	}
 }
 
@@ -151,7 +166,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	st := s.stories[a.Story]
 	now := s.clock.Now()
 	switch {
-	case !now.Before(a.At.Add(askedFor)) || st == nil || st.Passages[a.Passage] == nil:
+	case !now.Before(a.At.Add(askedFor)) || st == nil || !st.Has(a.Passage):
 		return gone
 	case st.NoRewind:
 		return noRewindText
@@ -163,13 +178,14 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 		return "Already chosen."
 	case !s.foundLocked(ch, a.Story):
 		return "You can change a past choice once you've reached an ending."
-	case st.Passages[a.Choices[n-1].Target] == nil:
+	case !st.Has(a.Choices[n-1].Target):
 		return gone
 	}
 	p := &play{Story: a.Story, Passage: a.Passage, Vars: maps.Clone(a.Vars), Visits: maps.Clone(a.Visits), Choices: slices.Clone(a.Choices),
 		Open: true, Ask: a.Ask, Said: slices.Clone(a.Said), Step: a.Step, Buttons: c.Buttons,
 		Keyboard: c.Keyboard, KeyMax: c.KeyboardMax,
-		Reached: slices.Clone(a.Reached), Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36), Active: now}
+		Reached: reachedAt(ch, a), Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36), Active: now,
+		State: stateOfLocked(ch, a.State), ch: ch}
 	if p.Vars == nil {
 		p.Vars = story.Vars{}
 	}
@@ -182,6 +198,9 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	m := s.mapFromLocked(st, p, choice.Target)
 	if err := s.enterLocked(p, choice.Target, m); err != nil { // its map afresh, as a rewind's
 		s.log.Printf("story %s can't go back to a past choice: %s", a.Story, errKind(err))
+		if errChanged(err) { // an engine story's, saved by a build it no longer fits
+			return gone
+		}
 		return "That story has a mistake in it."
 	}
 	keep(ch, st, p)

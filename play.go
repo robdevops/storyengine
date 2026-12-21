@@ -121,6 +121,16 @@ type play struct {
 	// whose picture has been posted.
 	Call  bool     `json:"call,omitempty"`
 	Shown []string `json:"shown,omitempty"`
+
+	// State is where an engine story's play is (story.Turn's State),
+	// opaque bytes its Engine gave; nil for a story of passages.
+	State []byte `json:"state,omitempty"`
+	// ch is the chat whose States table the play's marks keep their
+	// states in, once known (stateChatLocked): not kept. loading is
+	// whether "The story is loading." has been posted for the engine's
+	// build under way (engineLoadingLocked): not kept.
+	ch      *chat
+	loading bool
 }
 
 // mark is a checkpoint reached: the story, the passage and its label, and
@@ -134,6 +144,10 @@ type mark struct {
 	Speaker string       `json:"speaker,omitempty"` // _speaker on reaching it
 	// Previous is previous() on reaching it.
 	Previous string `json:"previous,omitempty"`
+	// State is, for an engine story, the key of the play's State on
+	// reaching it in its chat's States (keepStateLocked); "" for a
+	// story of passages.
+	State string `json:"state,omitempty"`
 }
 
 // The engine's times. postWindow is how long after a chat's last use the
@@ -503,6 +517,9 @@ func errKind(err error) string {
 // is held.
 func (s *server) enterLocked(p *play, name string, m *mapState) error {
 	st := s.stories[p.Story]
+	if st.Engine != nil {
+		return s.engineEnterLocked(st, p, name, m)
+	}
 	ps := st.Passages[name]
 	if ps == nil {
 		return errNoPassage
@@ -512,14 +529,7 @@ func (s *server) enterLocked(p *play, name string, m *mapState) error {
 		prev = st.Origin(p.Passage)
 	}
 	if cp, ok := st.Checkpoint(name); ok {
-		m := mark{Story: p.Story, Passage: name, Label: cp.Text, Vars: maps.Clone(p.Vars), Visits: maps.Clone(p.Visits), Speaker: p.Speaker, Previous: prev}
-		p.Reached = reachedOf(p.Reached, p.Mark)
-		if i := slices.IndexFunc(p.Reached, func(r mark) bool { return r.Passage == name }); i >= 0 {
-			p.Reached[i] = m // entered again: its variables as they are now
-		} else {
-			p.Reached = append(p.Reached, m)
-		}
-		p.Mark = &m
+		reachLocked(p, mark{Story: p.Story, Passage: name, Label: cp.Text, Vars: maps.Clone(p.Vars), Visits: maps.Clone(p.Visits), Speaker: p.Speaker, Previous: prev})
 	}
 	if p.Visits == nil {
 		p.Visits = story.Visits{}
@@ -593,6 +603,20 @@ func keep(ch *chat, st *story.Story, p *play) {
 	ch.Kept[p.Story] = k
 }
 
+// reachLocked makes m, a checkpoint p has just reached, its last one, and
+// one of those it reached: in place of the one at the same passage, if p
+// reached it before, with its variables as they are now; else after
+// them. s.mu is held.
+func reachLocked(p *play, m mark) {
+	p.Reached = reachedOf(p.Reached, p.Mark)
+	if i := slices.IndexFunc(p.Reached, func(r mark) bool { return r.Passage == m.Passage }); i >= 0 {
+		p.Reached[i] = m // entered again: its variables as they are now
+	} else {
+		p.Reached = append(p.Reached, m)
+	}
+	p.Mark = &m
+}
+
 // reachedOf is the checkpoints reached, from list, or from last alone in
 // a state saved before the list was kept.
 func reachedOf(list []mark, last *mark) []mark {
@@ -624,10 +648,11 @@ func (s *server) newPlayLocked(c *addon.Context, id string, at *mark, before []m
 	st := s.stories[id]
 	now := s.clock.Now()
 	p := &play{Story: id, Vars: story.Vars{}, Buttons: c.Buttons, Keyboard: c.Keyboard, KeyMax: c.KeyboardMax,
-		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36)}
+		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36), ch: s.chats[c.Chat]}
 	start := st.Start
-	if at != nil && at.Story == id && st.Passages[at.Passage] != nil {
+	if at != nil && at.Story == id && st.Has(at.Passage) {
 		p.Vars, p.Visits, start, p.Reached, p.Speaker, p.Previous = maps.Clone(at.Vars), maps.Clone(at.Visits), at.Passage, slices.Clone(before), at.Speaker, at.Previous
+		p.State = stateOfLocked(p.ch, at.State)
 		if p.Vars == nil {
 			p.Vars = story.Vars{}
 		}
@@ -1228,7 +1253,7 @@ func (s *server) againLocked(c *addon.Context, ch *chat, where int) (text string
 	if at != nil && (at.Passage == st.Start || at.Passage == st.OpeningScene) {
 		at = nil // run the story’s start logic afresh
 	}
-	gone := at != nil && st.Passages[at.Passage] == nil
+	gone := at != nil && !s.markFitsLocked(ch, st, at)
 	if gone {
 		at = nil
 	}
@@ -1308,7 +1333,9 @@ type backItem struct {
 }
 
 // backMenu is the checkpoints of st among reached, in story order: its
-// start first, always, then each other one reached, by its index there.
+// start first, always, then each other one reached, by its index there;
+// then, for an engine story, whose checkpoints are the marks its play
+// passes, each mark reached, in the order reached.
 func backMenu(st *story.Story, reached []mark) []backItem {
 	out := []backItem{{label: "Start of Story", at: againStart}}
 	if st.NoRewind {
@@ -1323,6 +1350,11 @@ func backMenu(st *story.Story, reached []mark) []backItem {
 		}
 		if k := slices.IndexFunc(reached, func(m mark) bool { return m.Passage == cp.Target }); k >= 0 {
 			out = append(out, backItem{label: cp.Text, at: k})
+		}
+	}
+	for k, m := range reached { // an engine story's, as it reached them
+		if m.State != "" {
+			out = append(out, backItem{label: m.Label, at: k})
 		}
 	}
 	return out
