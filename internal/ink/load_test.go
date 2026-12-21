@@ -8,7 +8,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 )
 
 func loadFile(t *testing.T, name string) *Program {
@@ -553,46 +552,11 @@ func TestUnsupported(t *testing.T) {
 	}
 }
 
-func TestLineStatic(t *testing.T) {
-	l := Line{Pieces: []Piece{{Text: "Alice = I have "}, {Text: "3"}, {Text: " roses"}}}
-	if s, ok := l.Static(); !ok || s != "Alice = I have 3 roses" {
-		t.Errorf("static %q %v", s, ok)
-	}
-	l.Pieces[1] = Piece{Expr: "$roses"}
-	if s, ok := l.Static(); ok || s != "" {
-		t.Errorf("dynamic %q %v", s, ok)
-	}
-	if s, ok := (Line{}).Static(); !ok || s != "" {
-		t.Errorf("empty %q %v", s, ok)
-	}
-}
-
 func TestKinds(t *testing.T) {
-	names := map[string]bool{}
-	for k := Message; k <= Drop; k++ {
-		s := k.String()
-		if s == "kind?" || names[s] {
-			t.Errorf("kind %d: %q", k, s)
-		}
-		names[s] = true
-	}
-	if Kind(99).String() != "kind?" || KList.String() != "list" || ObjKind(99).String() != "kind(99)" {
+	if KList.String() != "list" || ObjKind(99).String() != "kind(99)" {
 		t.Error("String")
 	}
 }
-
-func TestNoHooks(t *testing.T) {
-	h := NoHooks
-	if h.AfterLine(Class{Kind: Message}, 5) != "" || h.AfterWait(time.Minute) != "" || h.AtClock(3600) != "" || h.Clamp("x") != "" || h.Init() != "" {
-		t.Error("NoHooks added something")
-	}
-	var _ Host = (*fakeHost)(nil)
-}
-
-type fakeHost struct{}
-
-func (*fakeHost) Classify(Line) Class           { return Class{} }
-func (*fakeHost) Label(s string) (string, bool) { return s, false }
 
 // Walk visits content in order, then named-only children; returning false
 // skips a subtree.

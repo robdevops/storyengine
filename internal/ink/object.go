@@ -1,6 +1,6 @@
 // Package ink reads compiled ink JSON (the format inklecate writes, ink
 // versions 16 to 21) into a tree of runtime objects, and gives the
-// program-level facts the compiler, the host model and the oracle runtime
+// program-level facts the runtime and the chat host (internal/inkchat)
 // share: knots, global declarations, the globals read and written, and the
 // constructs outside the supported subset.
 //
