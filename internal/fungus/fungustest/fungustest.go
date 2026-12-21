@@ -189,7 +189,9 @@ func game() []byte {
 	fungus("MessageReceived", 0, clrtest.Class(handler), field("message", clrtest.String, sf...))
 	fungus("GameStarted", 0, clrtest.Class(handler), field("waitForFrame", clrtest.Bool, sf...))
 	fungus("KeyPressed", 0, clrtest.Class(handler))
-	say := fungus("Say", 0, clrtest.Class(command), field("storyText", clrtest.String, sf...), field("extendPrevious", clrtest.Bool, sf...))
+	character := fungus("Character", 0, mono, field("nameText", clrtest.String, sf...))
+	say := fungus("Say", 0, clrtest.Class(command), field("character", clrtest.Class(character), sf...),
+		field("storyText", clrtest.String, sf...), field("extendPrevious", clrtest.Bool, sf...))
 	// A dialog box lines are shown in, and the writer that writes them
 	// into its text; the Say a line is shown in, unsaved here.
 	textT := clrtest.Class(ext(UI, "UnityEngine.UI", "Text"))
@@ -737,8 +739,19 @@ func Command(item, indent int32) []byte {
 
 // Say is a Say's, or a class derived from it.
 func Say(item, indent int32, text string, extend bool) []byte {
+	return SayAs(item, indent, 0, text, extend)
+}
+
+// SayAs is a Say's, of the character that character is, 0 for none.
+func SayAs(item, indent int32, character int64, text string, extend bool) []byte {
 	var w unitytest.W
-	return w.Raw(Command(item, indent)).Str(text).U8(b2u(extend)).Out()
+	return w.Raw(Command(item, indent)).PPtr(Ref(character)).Str(text).U8(b2u(extend)).Out()
+}
+
+// Character is a character's: the name it shows.
+func Character(name string) []byte {
+	var w unitytest.W
+	return w.Str(name).Out()
 }
 
 // Menu is a Menu's.

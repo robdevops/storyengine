@@ -1505,3 +1505,32 @@ func TestFungusSelfCall(t *testing.T) {
 		}
 	}
 }
+
+// TestFungusCharacters: with no speakers given, stock Says of Fungus
+// characters are each character's: the reader's, plain or tagged by the
+// character's name, as Says of a class of the game's would be.
+func TestFungusCharacters(t *testing.T) {
+	g := &fgame{}
+	alice, bob, keeper := g.next(), g.next(), g.next()
+	says := func(who int64, text string) *fungus.Cmd {
+		return g.cmd("Fungus.Say", 0, ent("character", vRef(who)), ent("storyText", vStr(text)), ent("extendPrevious", vBool(false)))
+	}
+	start := g.block("Start", enabled)
+	gate := g.block("Gate", none)
+	path := g.block("Path", none)
+	start.Commands = []*fungus.Cmd{says(alice, "Hi, Bob."), says(alice, "The gate or the path?"), says(keeper, "Who goes there?"),
+		g.menu("The gate", gate, false), g.menu("The path", path, false)}
+	gate.Commands = []*fungus.Cmd{says(bob, "The gate, then."), says(alice, "Good.")}
+	path.Commands = []*fungus.Cmd{says(bob, "The path.")}
+	gm := gateGame(g.flowchart(nil, start, gate, path))
+	gm.Scenes[1].Characters = map[int64]string{alice: "Alice", bob: "Bob", keeper: "Gate keeper"}
+	s := parseFungus(t, gm, FungusOptions{})
+	got := playFungus(t, s, nil, "The gate")
+	want := []string{"Hi, Bob.", "The gate or the path?", "**Gate keeper:** Who goes there?", "> The gate, then.", "Good."}
+	if !slices.Equal(got.lines, want) {
+		t.Errorf("lines %q, want %q", got.lines, want)
+	}
+	if s.Player != "me" {
+		t.Errorf("player %q", s.Player)
+	}
+}

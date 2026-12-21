@@ -497,3 +497,30 @@ func TestGameStarted(t *testing.T) {
 		t.Errorf("handler %+v", b.Handler)
 	}
 }
+
+// TestCharacters: a scene's characters are named by their name text,
+// else by their game object's name, and a Say's character is found by
+// its reference.
+func TestCharacters(t *testing.T) {
+	s := &fungustest.Scene{Path: "Assets/Porch.unity"}
+	fc := s.Object("Porch", true)
+	s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart())
+	alice := s.Add(s.Object("Alice object", true), "Fungus", "Character", fungustest.Character(" Alice "))
+	bob := s.Add(s.Object("Bob", true), "Fungus", "Character", fungustest.Character(""))
+	b := s.Add(fc, "Fungus", "Block", nil)
+	said := s.Add(fc, "Fungus", "Say", fungustest.SayAs(1, 0, alice, "Hello, Bob.", false))
+	s.Replace(b, fungustest.Block(1, "Porch", 0, said))
+	sc := read(t, false, s).Scenes[0]
+	if !maps.Equal(sc.Characters, map[int64]string{alice: "Alice", bob: "Bob"}) {
+		t.Errorf("characters %v", sc.Characters)
+	}
+	cm := sc.Flowcharts[0].Blocks[0].Commands[0]
+	if v, _ := cm.F.Field("character"); v.PPtr.PathID != alice {
+		t.Fatalf("Say's character %+v", v)
+	} else if name, ok := sc.Character(v.PPtr); !ok || name != "Alice" {
+		t.Errorf("Say's character %q %v", name, ok)
+	}
+	if _, ok := sc.Character(unity.PPtr{}); ok {
+		t.Errorf("no character found")
+	}
+}

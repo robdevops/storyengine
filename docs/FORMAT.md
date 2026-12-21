@@ -1294,7 +1294,9 @@ rewinds and checkpoints work the same.
   product name, the data folder's or macOS app's name, in title case.
 - **Speakers:** whose a line is follows from the class of the command
   that says it, stock `Say` or a class of the game's own deriving from
-  it, and from the story's shape. The reader's own lines (`player
+  it, and from the story's shape. A stock `Say` of a Fungus character
+  in its scene counts as a class of its own, that character's, named
+  by the name the character shows, else by its game object's name. The reader's own lines (`player
   speaker: me`) are those of the class that starts more than half of the
   blocks a choice leads to that start with a line, else stock `Say`'s,
   if another class has lines too; of the rest, the class with the most
@@ -1306,7 +1308,8 @@ rewinds and checkpoints work the same.
   lines, no text but the one they are written in, is a voice with no
   name, as thoughts are. Its lines are posted in italics. One
   that shows a name, a short text of its own, is named by it; any other
-  class is named after itself.
+  class is named after itself. A character's lines are named by the
+  character.
 - **Endings:** loading a scene with no flowchart, as the title is,
   ends the story: at `ending N` for the achievement `N` the game last
   unlocked, else at `ending`. Once a block marks an ending, unlocking

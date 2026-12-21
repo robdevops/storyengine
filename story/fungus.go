@@ -25,14 +25,17 @@ type FungusOptions struct {
 	Player string
 	// Speakers are the tag and name of each speaker, by key: the full
 	// class name of a command that derives from Fungus.Say or is a
-	// picture command, "" for Fungus.Say itself. A line of a speaker with
-	// no tag, or of a key not here, is plain. With none, they are worked
-	// out from the story: the reader's own, tagged Player or "me", is the
-	// key whose lines start more than half of the blocks a choice leads
-	// to that start with a line, else stock Say, if another key has
-	// lines too; of the others, the one with the most lines is plain; and any other has a tag of its own,
-	// named by its dialog (Dialogs), else after its class. A picture
-	// with a Final field is plain, and one without it the reader's own.
+	// picture command, "" for Fungus.Say itself, and "Fungus.Character "
+	// and the character's name for a Fungus.Say of a character. A line
+	// of a speaker with no tag, or of a key not here, is plain. With
+	// none, they are worked out from the story: the reader's own, tagged
+	// Player or "me", is the key whose lines start more than half of the
+	// blocks a choice leads to that start with a line, else stock Say,
+	// if another key has lines too; of the others, the one with the most
+	// lines is plain; and any other has a tag of its own, named by its
+	// character, else by its dialog (Dialogs), else after its class. A
+	// picture with a Final field is plain, and one without it the
+	// reader's own.
 	Speakers map[string]FungusSpeaker
 	// Dialogs are the dialog boxes the lines of each speaker key are
 	// shown in, where the game's code tells them.
@@ -347,6 +350,7 @@ type fConv struct {
 	prefs    map[string]string
 	prefKeys []string
 	tags     map[string]FungusSpeaker
+	chars    map[*fungus.Cmd]string // the character of each stock Say that names one
 	kept     []string
 	achs     []int64
 	endings  map[string]bool
@@ -430,6 +434,7 @@ func ParseFungus(g *fungus.Game, name string, o FungusOptions) (*Story, error) {
 		return nil, err
 	}
 	c.unrunHandlers()
+	c.characters()
 	c.speakers()
 	c.findScriptedSpeech()
 	c.writeAll()
@@ -933,6 +938,8 @@ func (c *fConv) speakers() {
 		default:
 			name := k[strings.LastIndex(k, ".")+1:]
 			switch {
+			case strings.HasPrefix(k, charKey):
+				name = strings.TrimPrefix(k, charKey)
 			case ok && d.Name != "":
 				name = d.Name
 			case k == "":
@@ -1028,9 +1035,32 @@ func (c *fConv) reader() (string, bool) {
 	return "", false
 }
 
-// key is a line's speaker key: its class if it isn't stock Say.
+// charKey starts the speaker key of a stock Say's character, before
+// its name: no class's name has a space.
+const charKey = "Fungus.Character "
+
+// characters finds the character each stock Say of the story names.
+func (c *fConv) characters() {
+	c.chars = map[*fungus.Cmd]string{}
+	for _, fb := range c.order {
+		for _, cm := range fb.cmds {
+			if cm.Class != fcSay {
+				continue
+			}
+			if name, ok := fb.scene.Character(fRef(cm.F, "character")); ok {
+				c.chars[cm] = name
+			}
+		}
+	}
+}
+
+// key is a line's speaker key: its class if it isn't stock Say, else
+// its character's, if it names one.
 func (c *fConv) key(cm *fungus.Cmd) string {
 	if cm.Class == fcSay {
+		if name, ok := c.chars[cm]; ok {
+			return charKey + name
+		}
 		return ""
 	}
 	return cm.Class

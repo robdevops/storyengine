@@ -42,6 +42,7 @@ const (
 	classEnabled      = "Fungus.FlowchartEnabled"
 	classMessage      = "Fungus.MessageReceived"
 	classGameStarted  = "Fungus.GameStarted"
+	classCharacter    = "Fungus.Character"
 	sendMessage       = "SendFungusMessage"
 	broadcastMessage  = "BroadcastFungusMessage"
 	callGroup         = "UnityEngine.Events.PersistentCallGroup"
@@ -86,6 +87,10 @@ type Scene struct {
 	Clicks    []Click
 	clickTree *tree
 	clickText map[int64]string
+	// Characters are the names of the scene's Fungus characters, by
+	// path id: its name text, else its game object's name, as Fungus
+	// shows a stock Say's speaker.
+	Characters map[int64]string
 	// Owners are the game object each game object of the scene's file
 	// is, and each component is on, by path id.
 	Owners map[int64]int64
@@ -131,6 +136,16 @@ func (s *Scene) Block(p unity.PPtr) *Block {
 	}
 	s.index()
 	return s.blocks[p.PathID]
+}
+
+// Character is the name of the Fungus character a reference in the
+// scene's file names; false if it names none.
+func (s *Scene) Character(p unity.PPtr) (string, bool) {
+	if p.FileID != 0 || p.Null() {
+		return "", false
+	}
+	name, ok := s.Characters[p.PathID]
+	return name, ok
 }
 
 // GameObject is the game object a reference in the scene's file names,
@@ -577,6 +592,22 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 				return nil, fmt.Errorf("%w: more than %d commands", ErrFormat, MaxCommands)
 			}
 			cmds[o.id] = &Cmd{ID: o.id, Class: c.name, Base: c.base, Asm: c.asm, Indent: int(num(v, "indentLevel")), F: v, Off: !o.mb.Enabled}
+		case c.is(classCharacter):
+			v, ok := r.decode(o)
+			if !ok {
+				continue
+			}
+			name := strings.TrimSpace(str(v, "nameText"))
+			if name == "" {
+				g, _ := gameObject(o.mb.GameObject)
+				name = strings.TrimSpace(g.Name)
+			}
+			if name != "" {
+				if s.Characters == nil {
+					s.Characters = map[int64]string{}
+				}
+				s.Characters[o.id] = name
+			}
 		case c.is(ClassEventHandler):
 			v, ok := r.decode(o)
 			if !ok {
