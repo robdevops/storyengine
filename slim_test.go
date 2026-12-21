@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"fmt"
+	"image"
 	"io"
 	"maps"
 	"os"
@@ -876,4 +877,239 @@ func TestSlimSoundSplits(t *testing.T) {
 		t.Errorf("base.apk hi.mp3 = %q, want the main APK's clip", got)
 	}
 	sameCheck(t, pkg, filepath.Join(o, "alice.slim.zip"))
+}
+
+// The compiled-ink slim fixture: the ink app of ink_test.go, its English
+// story part showing a composite of two layers in two folders, with a
+// picture and clips nothing shows or plays, a music file and the files
+// withJunk adds.
+
+// inkSlimPart is an English story part: Alice shows the beach and the
+// sun with the moon, a composite, plays a clip and asks a choice.
+func inkSlimPart() string {
+	return inkPart([]any{
+		"Alice = Morning Bob",
+		"CLOCK 7:05",
+		"Alice = SHOW beach",
+		"Alice = Look up",
+		"Alice = SHOW sun-moon",
+		"PAUSE 10m DOZING",
+		"Alice = PLAY hello_1",
+		"Alice = Coffee or tea?",
+		inkMenu{
+			{"Coffee", []any{"Bob = Coffee, please", inkGo("happy")}},
+			{"Tea", []any{"Bob = Tea, please", inkGo("sad")}},
+		},
+	}, map[string][]any{
+		"happy":   {"Alice = See you", []any{"end"}},
+		"sad":     {"Alice = Bye then", []any{"end"}},
+		"lexicon": inkLexicon(),
+	}, [][2]any{{"today", 0}})
+}
+
+// inkSlimFiles are the files of the fixture's base.apk.
+func inkSlimFiles(t *testing.T) map[string]string {
+	files := inkAPKFiles()
+	pic := func(c byte) string {
+		img := image.NewRGBA(image.Rect(0, 0, 4, 4))
+		for i := range img.Pix {
+			img.Pix[i] = c
+		}
+		return string(xnbOf(img))
+	}
+	files["assets/x/ink/talk-en.json"] = inkSlimPart()
+	files["assets/x/pics/sun.xnb"] = pic(0x80)
+	files["assets/x/faces/moon.xnb"] = pic(0x40)
+	files["assets/x/pics/unused.xnb"] = pic(0x10)
+	files["assets/x/music/theme.ogg"] = "OggS theme"
+	files["assets/x/sfx/click.wav"] = "RIFF click"
+	for name, b := range zipFiles(t, []byte(withJunk(t, zipOf(t, nil)))) {
+		files[name] = string(b)
+	}
+	return files
+}
+
+// inkSlimKept are the files of its base.apk slim keeps: its manifest and
+// resources, every ink part (the German one too, whose language has no
+// table, for the note on it), the tables and the other JSON file, the
+// pictures shown, both layers of the composite, and the clip played.
+var inkSlimKept = []string{
+	"AndroidManifest.xml",
+	"assets/x/audio/en/hello_1.mp3",
+	"assets/x/data/places.json",
+	"assets/x/faces/moon.xnb",
+	"assets/x/ink/intro-en.json",
+	"assets/x/ink/intro-fr.json",
+	"assets/x/ink/talk-de.json",
+	"assets/x/ink/talk-en.json",
+	"assets/x/ink/talk-fr.json",
+	"assets/x/pics/beach.xnb",
+	"assets/x/pics/sun.xnb",
+	"assets/x/strings/strings-en.json",
+	"assets/x/strings/strings-fr.json",
+	"resources.arsc",
+}
+
+// inkTurns are the first n Turns of st's play, taking each first choice,
+// as text: lines, pictures, clips, delay and what comes next.
+func inkTurns(t *testing.T, st *story.Story, n int) []string {
+	t.Helper()
+	var out []string
+	tr, err := st.Engine.Step(nil, story.EngineStart, story.Vars{})
+	for i := 0; i < n; i++ {
+		if err != nil {
+			t.Fatalf("turn %d: %v", i, err)
+		}
+		out = append(out, fmt.Sprintf("%q %v %v %v %q %v", tr.Lines, tr.Pictures, tr.Audio, tr.Delay, tr.Next, tr.Choices))
+		next := tr.Next
+		if len(tr.Choices) > 0 {
+			next = tr.Choices[0].Target
+		}
+		tr, err = st.Engine.Step(tr.State, next, tr.Vars)
+	}
+	return out
+}
+
+// TestSlimInk: a compiled-ink package is slimmable; its slim copy keeps
+// its parts, tables, the pictures shown (both layers of a composite) and
+// the clips played, and drops the rest, music and sound effects among
+// them; it prints and checks the same and plays the same first turns.
+func TestSlimInk(t *testing.T) {
+	setAPKDir(t.TempDir())
+	defer setAPKDir("")
+	dir := filepath.Join(t.TempDir(), "garden")
+	writeFiles(t, dir, map[string]string{"garden.apks": splitPackage(t, inkSlimFiles(t), false)})
+	pkg := filepath.Join(dir, "garden.apks")
+	if !hasStory(pkg) || slimUnsupported(pkg) != "" {
+		t.Fatalf("not slimmable: %t %q", hasStory(pkg), slimUnsupported(pkg))
+	}
+
+	vs, notes := slimVariants(pkg, pkg, "garden")
+	want, uses := playPrint(vs, notes, pkg)
+	for _, f := range []string{"assets/x/pics/beach.xnb", "assets/x/pics/sun.xnb", "assets/x/faces/moon.xnb"} {
+		if !uses.pics[f] {
+			t.Errorf("picture %s not used: %v", f, uses.pics)
+		}
+	}
+	if len(uses.pics) != 3 || !maps.Equal(uses.sounds, map[string]bool{"assets/x/audio/en/hello_1.mp3": true}) {
+		t.Errorf("pictures %v, clips %v", uses.pics, uses.sounds)
+	}
+	for _, f := range []string{"assets/x/ink/talk-en.json", "assets/x/ink/intro-fr.json", "assets/x/strings/strings-en.json", "assets/x/data/places.json"} {
+		if !uses.story[f] {
+			t.Errorf("story file %s not used: %v", f, uses.story)
+		}
+	}
+
+	o := t.TempDir()
+	out, code := slimOut(dir, "-o", o, "-v")
+	if code != 0 {
+		t.Fatalf("slim: %d\n%s", code, out)
+	}
+	if !strings.Contains(out, "8 story, 0 code and layouts, 3 pictures, 1 sound clips, 0 of a map") ||
+		!strings.Contains(out, "plays the same: 2 stories, 0 passages, 3 pictures, 0 maps") {
+		t.Errorf("counts:\n%s", out)
+	}
+	slim := filepath.Join(o, "garden.slim.zip")
+	b, err := os.ReadFile(slim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	top := zipFiles(t, b)
+	if got := slices.Sorted(maps.Keys(top)); !slices.Equal(got, []string{"base.apk"}) {
+		t.Fatalf("slim zip holds %q", got)
+	}
+	if got := slices.Sorted(maps.Keys(zipFiles(t, top["base.apk"]))); !slices.Equal(got, inkSlimKept) {
+		t.Errorf("base.apk kept\n%q\nwant\n%q", got, inkSlimKept)
+	}
+
+	svs, snotes := slimVariants(slim, pkg, "garden")
+	got, _ := playPrint(svs, snotes, slim, pkg)
+	if diff := printDiff(want, got); diff != "" {
+		t.Errorf("prints differ: %s", diff)
+	}
+	sameCheck(t, pkg, slim)
+	for _, id := range []string{"garden_en", "garden_fr"} {
+		full, _ := readInkVariant(t, dir, id)
+		i := slices.IndexFunc(svs, func(v variant) bool { return v.id == id })
+		if i < 0 {
+			t.Fatalf("no %s in the copy", id)
+		}
+		st, err := readVariant(svs[i])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a, b := inkTurns(t, full, 3), inkTurns(t, st, 3); !slices.Equal(a, b) {
+			t.Errorf("%s plays\n%q\nnot\n%q", id, b, a)
+		}
+		if id == "garden_en" {
+			if pics, _ := st.Engine.Assets(); !slices.Contains(pics, "assets/x/faces/moon.xnb") {
+				t.Errorf("assets %q", pics)
+			}
+			if p, err := st.Picture.Open("assets/x/pics/sun.xnb + assets/x/faces/moon.xnb"); err != nil || len(p) == 0 {
+				t.Errorf("composite: %d bytes, %v", len(p), err)
+			}
+		}
+	}
+}
+
+// TestSlimInkSpoilt: a copy whose composite's layer differs, or that
+// lacks a part of a language with no table, is not written.
+func TestSlimInkSpoilt(t *testing.T) {
+	setAPKDir(t.TempDir())
+	defer setAPKDir("")
+	dir := filepath.Join(t.TempDir(), "garden")
+	writeFiles(t, dir, map[string]string{"garden.apks": splitPackage(t, inkSlimFiles(t), false)})
+	pkg := filepath.Join(dir, "garden.apks")
+	for name, c := range map[string]struct {
+		spoil func(files map[string]string)
+		diff  string
+	}{
+		"layer": {func(f map[string]string) { f["assets/x/faces/moon.xnb"] = f["assets/x/pics/unused.xnb"] }, "3 pictures of the story garden_en"},
+		"part":  {func(f map[string]string) { delete(f, "assets/x/ink/talk-de.json") }, "its stories' files"},
+	} {
+		slimWritten = func(path string) {
+			b, _ := os.ReadFile(path)
+			apk := map[string]string{}
+			for n, d := range zipFiles(t, zipFiles(t, b)["base.apk"]) {
+				apk[n] = string(d)
+			}
+			apk["assets/x/pics/unused.xnb"] = inkSlimFiles(t)["assets/x/pics/unused.xnb"]
+			c.spoil(apk)
+			delete(apk, "assets/x/pics/unused.xnb")
+			os.WriteFile(path, []byte(zipOf(t, map[string]string{"base.apk": zipOf(t, apk)})), 0o600)
+		}
+		o := t.TempDir()
+		out, code := slimOut(pkg, "-o", o)
+		if code != 1 || !strings.Contains(out, "would not play the same: ") || !strings.Contains(out, c.diff) {
+			t.Errorf("%s: %d\n%s", name, code, out)
+		}
+		if entries, _ := os.ReadDir(o); len(entries) != 0 {
+			t.Errorf("%s: left behind %v", name, entries)
+		}
+	}
+	slimWritten = nil
+}
+
+// TestLayers: an engine story's composite pictures are their layers.
+func TestLayers(t *testing.T) {
+	got := layers([]string{"a.xnb", "b.xnb + c.xnb", "c.xnb", " + d.xnb"})
+	if want := []string{"a.xnb", "b.xnb", "c.xnb", "d.xnb"}; !slices.Equal(got, want) {
+		t.Errorf("layers %q", got)
+	}
+}
+
+// TestConfUsing: a stored configuration's index of files is narrowed to
+// those given; what else it holds is kept, and not JSON is as it is.
+func TestConfUsing(t *testing.T) {
+	conf := `{"k":1,"host":{"pictures":{"sun":[{"path":"p/sun.xnb","w":4},{"path":"q/sun.xnb","w":4}],"moon":[{"path":"q/moon.xnb"}]},` +
+		`"voices":{"hi":[{"path":"a/hi.mp3"}]},"tokens":["Alice","Bob"],"none":[],"counts":{"pic_resolved":1}}}`
+	got := string(confUsing([]byte(conf), []string{"p/sun.xnb", "a/hi.mp3"}))
+	want := `{"host":{"counts":{"pic_resolved":1},"none":[],"pictures":{"sun":[{"path":"p/sun.xnb","w":4}]},` +
+		`"tokens":["Alice","Bob"],"voices":{"hi":[{"path":"a/hi.mp3"}]}},"k":1}`
+	if got != want {
+		t.Errorf("narrowed\n%s\nwant\n%s", got, want)
+	}
+	if got := string(confUsing([]byte("not json"), nil)); got != "not json" {
+		t.Errorf("not JSON: %q", got)
+	}
 }

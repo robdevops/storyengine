@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -528,8 +529,11 @@ type slimCheck struct {
 
 // slimUses is what a package's stories read of it, beyond their story
 // files and code: the pictures they show, the files their maps may draw
-// with, how many maps they have, and their sound clips.
+// with, how many maps they have, their sound clips, and the story files
+// of their packages' main APKs that compiled-ink stories read, by their
+// names in the APK.
 type slimUses struct {
+	story              map[string]bool
 	pics               map[string]bool
 	sounds             map[string]bool
 	mapFiles           map[string]bool
@@ -565,7 +569,7 @@ func playPrintAs(alias []string, vs []variant, notes []string, paths ...string) 
 		inPaths, first := norm, strings.NewReplacer(alias...).Replace
 		norm = func(s string) string { return inPaths(first(s)) }
 	}
-	uses := slimUses{pics: map[string]bool{}, sounds: map[string]bool{}, mapFiles: map[string]bool{}}
+	uses := slimUses{story: map[string]bool{}, pics: map[string]bool{}, sounds: map[string]bool{}, mapFiles: map[string]bool{}}
 	var out []slimCheck
 	var b bytes.Buffer
 	for _, n := range notes {
@@ -576,9 +580,12 @@ func playPrintAs(alias []string, vs []variant, notes []string, paths ...string) 
 		for _, f := range []string{v.waypoints, v.categories, v.strs, v.engine, v.styles, v.twee, v.nge, v.loc, v.locDefault, v.old, v.unity} {
 			fmt.Fprintf(&b, "%q ", f)
 		}
-		fmt.Fprintf(&b, "%q\n", v.older)
+		fmt.Fprintf(&b, "%q %q %q %q\n", v.older, v.ink, v.inkStrings, v.inkOther)
 		for _, k := range slices.Sorted(maps.Keys(v.pkg)) {
 			fmt.Fprintf(&b, "%q %x\n", k, sha256.Sum256(v.pkg[k]))
+		}
+		if v.readerEngine() == inkEngine {
+			inkFilesCheck(&b, v, uses.story)
 		}
 	}
 	out = append(out, slimCheck{label: "its stories' files", sum: sha256.Sum256([]byte(norm(b.String())))})
@@ -590,6 +597,15 @@ func playPrintAs(alias []string, vs []variant, notes []string, paths ...string) 
 		if st != nil {
 			x := *st
 			x.Map = nil
+			if e := x.Engine; e != nil {
+				// an engine is what it plays (report's sample and the
+				// fields above, EngineConf among them), not its insides,
+				// which a dump would quote in quotes for each level
+				x.Engine = nil
+				pics, sounds := e.Assets()
+				fmt.Fprintf(&b, "%T %q %q %q %q\n", e, e.Endings(), e.Sites(), pics, sounds)
+				x.EngineConf = confUsing(x.EngineConf, append(layers(pics), sounds...))
+			}
 			dumpValue(&b, reflect.ValueOf(x), 0, map[uintptr]bool{})
 			c.passages = len(st.Order)
 		}
@@ -619,6 +635,34 @@ func playPrintAs(alias []string, vs []variant, notes []string, paths ...string) 
 	return out, uses
 }
 
+// inkFilesCheck writes to b the hash of each part of v, a compiled-ink
+// variant, read from its package as buildInk reads it, or that it can't
+// be read, and adds to files each of v's story files, its parts and the
+// tables and other JSON files read with them, by its name in the APK.
+func inkFilesCheck(b *bytes.Buffer, v variant, files map[string]bool) {
+	for _, k := range slices.Sorted(maps.Keys(v.pkg)) {
+		files[inkEntry(v, k)] = true
+	}
+	shared, err := sharedFiles(v.archive)
+	if err != nil {
+		fmt.Fprintf(b, "its parts can't be read: %v\n", err)
+	}
+	for _, p := range v.ink {
+		files[inkEntry(v, p)] = true
+		if err != nil {
+			continue
+		}
+		if data, err := shared.read(inkEntry(v, p), maxEntry); err != nil {
+			fmt.Fprintf(b, "%q: can't be read\n", inkEntry(v, p))
+		} else {
+			fmt.Fprintf(b, "%q: %x\n", inkEntry(v, p), sha256.Sum256(data))
+		}
+	}
+	if err == nil {
+		shared.release()
+	}
+}
+
 // pictureCheck writes to b each picture story st, of variant v, may
 // show, by its file, and its bytes' hash, or that it can't be read, and
 // adds each file to pics. It counts the pictures and any it cannot read.
@@ -645,6 +689,9 @@ func pictureCheck(b *bytes.Buffer, v variant, st *story.Story, pics map[string]b
 		}
 	}
 	files := st.Imgs()
+	if st.Engine != nil {
+		files = layers(files)
+	}
 	if p := st.Picture; p != nil && p.Open != nil {
 		if code := v.app.get(); code != nil {
 			for _, cp := range code.pics {
@@ -664,6 +711,68 @@ func pictureCheck(b *bytes.Buffer, v variant, st *story.Story, pics map[string]b
 		n, unreadable = n+len(files), unreadable+len(files)
 	}
 	return n, unreadable
+}
+
+// confUsing is conf, an engine's stored configuration, as JSON, with
+// the index of the package's files it was learned with narrowed to
+// files, those its story shows and plays: of each list, each object
+// whose "path" is a file not among them is left out, and a list so left
+// empty is left out of its object. What else the engine learned of the
+// package's files, as its counts of how names resolved, is kept, so a
+// copy that resolves a name another way prints apart. conf as it is if
+// it is not JSON.
+func confUsing(conf []byte, files []string) []byte {
+	var v any
+	if json.Unmarshal(conf, &v) != nil {
+		return conf
+	}
+	var narrow func(v any) any
+	narrow = func(v any) any {
+		switch x := v.(type) {
+		case map[string]any:
+			for k, e := range x {
+				l, isList := e.([]any)
+				n := narrow(e)
+				if isList && len(l) > 0 && len(n.([]any)) == 0 {
+					delete(x, k)
+				} else {
+					x[k] = n
+				}
+			}
+		case []any:
+			out := []any{}
+			for _, e := range x {
+				if o, ok := e.(map[string]any); ok {
+					if p, ok := o["path"].(string); ok && !slices.Contains(files, p) {
+						continue
+					}
+				}
+				out = append(out, narrow(e))
+			}
+			return out
+		}
+		return v
+	}
+	b, err := json.Marshal(narrow(v))
+	if err != nil {
+		return conf
+	}
+	return b
+}
+
+// layers is files, an engine story's pictures, with each composite,
+// "A + B", as its layers, A and B, each once, in order: what is kept of
+// a package is the files of its layers.
+func layers(files []string) []string {
+	var out []string
+	for _, f := range files {
+		for _, l := range strings.Split(f, compositeSep) {
+			if l = strings.TrimSpace(l); l != "" && !slices.Contains(out, l) {
+				out = append(out, l)
+			}
+		}
+	}
+	return out
 }
 
 // soundCheck writes to b, for each of clips, story st's sound clips, its
@@ -1172,8 +1281,10 @@ func slimSplits(z *zip.Reader, zw *zip.Writer, uses slimUses) (slimKept, error) 
 
 // slimAPK writes to zw the files of the APK z that its stories read,
 // uses, in its order: if it is the main APK, its manifest, resource
-// table, story files, code and layouts if its story's code is read,
-// pictures, and sound clips; and of any APK, the files of a map.
+// table, story files (and every compiled-ink part, and the JSON files
+// read with them, of a package with a compiled-ink story), code and
+// layouts if its story's code is read, pictures, and sound clips; and
+// of any APK, the files of a map.
 func slimAPK(z *zip.Reader, zw *zip.Writer, uses slimUses, main bool) (slimKept, error) {
 	var names []string
 	for _, f := range z.File {
@@ -1192,7 +1303,7 @@ func slimAPK(z *zip.Reader, zw *zip.Writer, uses slimUses, main bool) (slimKept,
 		mapped := uses.maps > 0 && uses.mapFiles[f.Name]
 		switch {
 		case f.Name == manifestFile || f.Name == tableFile:
-		case main && isAsset && readsAsset(asset):
+		case main && (isAsset && readsAsset(asset) || uses.story[f.Name] || keptInkPart(f, asset, uses)):
 			kept.story++
 		case code && (isDex(f.Name) || strings.HasPrefix(f.Name, layoutPrefix)):
 			kept.code++
@@ -1217,6 +1328,15 @@ func slimAPK(z *zip.Reader, zw *zip.Writer, uses slimUses, main bool) (slimKept,
 		}
 	}
 	return kept, nil
+}
+
+// keptInkPart reports whether f, at asset in its APK's assets/ ("" if
+// it is not in them), is a compiled-ink part, as findInk finds them, of
+// a package with a compiled-ink story, uses: every part is kept, those
+// of a language with no strings table too, so that the copy's notes on
+// the parts left out are the package's.
+func keptInkPart(f *zip.File, asset string, uses slimUses) bool {
+	return len(uses.story) > 0 && strings.HasPrefix(f.Name, assetsPrefix) && sniffsAsset(asset) && isInkPart(f)
 }
 
 // slimUnity writes to zw the files of z, a zipped Unity build whose
