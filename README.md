@@ -214,18 +214,36 @@ stories directory. Blorb containers for either format work too.
 The library lists both under **interactive fiction (IF)** and uses the
 Blorb title when available. Start a game with `/story`, then type
 commands in the DM. For a single-key prompt, type the key or reply `enter`.
+Commands typed while the game is still answering wait their turn and
+go to it in the order typed.
+
+Type `status`, or send `/story status`, to see the game's status line
+as it was last shown. The game is not sent the command.
+
+The chat keeps the game's place after every command, so the game's own
+`save` and `restore` are not needed: they get a note saying so. Any
+other file the game asks for, such as a transcript, is refused.
 
 On the bot host, use interpreters built with
 [RemGlk](https://github.com/erkyrath/remglk). For Glulx, install
 [Glulxe](https://github.com/erkyrath/glulxe) as `glulxe-remglk` or set
-`STORY_GLULXE` to its absolute path. For Z-code, install
+`STORY_GLULXE` to its path. For Z-code, install
 [Bocfel](https://www.bocfel.org/) as `bocfel-remglk` or set
-`STORY_BOCFEL` to its absolute path in the add-on environment.
-This integration supports text
-and keyboard input. It resumes by replaying the saved commands with a
-fixed initial random seed, so stories that depend on external state
-such as the clock may diverge. Graphics, audio, and file prompts are
-outside the text-mode integration.
+`STORY_BOCFEL` to its path in the add-on environment. Both need their
+autosave support, which recent builds with RemGlk have.
+This integration supports text and keyboard input.
+
+Each command runs the interpreter once. It picks the game up from its
+autosave, kept in the `interactive` folder in `STORY_STATE_DIR`, one
+folder for each game being played, and saves it again. The folder goes
+when the game is stopped or replaced. A game begun before autosaves
+replays its saved commands once, with the fixed random seed it was
+played with, then goes on from an autosave. Graphics, audio, and file
+prompts are outside the text-mode integration.
+
+If the interpreter fails, the player is told it isn't working, not that
+the game's file has a mistake. What it wrote to stderr goes in the log,
+with the game's and the save folder's paths left out.
 
 ## Quick start
 

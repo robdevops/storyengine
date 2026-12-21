@@ -71,6 +71,8 @@ type server struct {
 	stopped      bool                   // no more timers once the session ends
 	asking       map[string]bool        // chats whose typed answer the model is reading
 	asks         sync.WaitGroup         // the model's readings of typed answers under way, their saves included
+	ifBusy       map[string]bool        // chats whose parser game is answering a command
+	ifTurns      sync.WaitGroup         // those commands under way, their saves included
 	pictures     map[string]addon.Image // by story and file; empty Data records a failed read
 	pictureOrder []string               // least recently used first
 	pictureBytes int                    // total encoded attachment bytes
@@ -173,7 +175,7 @@ func openServer(cfg config, clk clock, logger *log.Logger) (*server, saved, erro
 		loaded: make(chan struct{}),
 		cfg:    cfg, clock: clk,
 		doc:     state.Open(cfg.StateDir, "story"),
-		stories: map[string]*story.Story{}, asking: map[string]bool{},
+		stories: map[string]*story.Story{}, asking: map[string]bool{}, ifBusy: map[string]bool{},
 		chats:  map[string]*chat{},
 		timers: map[string]stopper{}, flushers: map[string]stopper{},
 		handoffs:   map[string]*handoff{},
@@ -282,6 +284,7 @@ func (s *server) finish(st saved) {
 			s.armFlushLocked(id, c, s.clock.Now())
 		}
 	}
+	s.sweepIFLocked()
 	s.mu.Unlock()
 	s.log.Printf("started: %d stories, %d playthroughs, %d ops held", len(s.stories), n, len(outbox))
 	s.log.Log("notice", fmt.Sprintf("ready: %d stories, %d playthroughs, in %s", len(s.stories), n, time.Since(began).Round(100*time.Millisecond)))

@@ -184,7 +184,7 @@ func (s *server) handOff(c *addon.Context, ref, key string, pick func(*chat) (id
 			var err error
 			if p, err = s.newPlayLocked(dc, id, nil, nil); err != nil {
 				s.log.Printf("story %s can't start: %s", id, errKind(err))
-				id, lead = "", cantPlay+" "
+				id, lead = "", cantPlayFor(err)+" "
 			}
 		}
 		if id != "" {

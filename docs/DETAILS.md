@@ -628,6 +628,9 @@ saved with the chat, so they outlast a restart too.
     whether the line that it is open has gone, and the places posted,
     each a variable and its value, since the playthrough began or was
     last rewound;
+  - for a parser game, the name of its autosave folder, in the
+    `interactive` folder in `STORY_STATE_DIR`, the commands typed
+    while the game was answering, and its status line as last shown;
   - its tokens for signalbot's rate, as of when they were counted and
     when they last filled up, and the posts held for them, each with
     when it was held and the playthrough on then;
@@ -646,7 +649,8 @@ is kept in memory only. So are the maps drawn, the latest 6.
 how many problems each has ("story mystory: 2 problems; run storyengine
 check"), starts, stops, pauses, reminders, fast mode turned on or off,
 a chat's language set, endings found, a group's `/story` gone on
-to a DM or its post failed, and a map that can't be drawn. It never holds a
+to a DM or its post failed, a map that can't be drawn, and what a
+parser game's interpreter wrote to stderr, without the game's paths. It never holds a
 story's text, a passage's name or anything a chat said: `storyengine
 check` shows the problems. Permission failures name the affected file or directory
 as warnings in Signalbot’s log.
