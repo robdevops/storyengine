@@ -237,44 +237,40 @@ func TestFolderStrings(t *testing.T) {
 	}
 }
 
-// TestLooseCopies: a game's files copied out of its package, a folder of
-// waypoints files or an app unpacked into a folder, are no longer read:
-// the log and check say so, and point to a slim copy of the package; a
-// package put in their place is read, and the loose files are still
-// named.
-func TestLooseCopies(t *testing.T) {
+// TestLooseFiles: a game's files copied out of its package, a folder of
+// waypoints files or an app unpacked into a folder, are no story: the
+// stories folder starts without them, says nothing of them, and check
+// answers as for any folder or file that is no story; a package put in
+// their place is read.
+func TestLooseFiles(t *testing.T) {
 	r := newRig(t, nil)
 	stories := filepath.Join(r.dir, "stories")
 	loose := filepath.Join(stories, "garden")
 	writeFiles(t, loose, gardenAssets())
 	unpacked := filepath.Join(stories, "orchard")
 	writeFiles(t, filepath.Join(unpacked, "assets"), map[string]string{"StoryData_en.txt": gameStory("Alice", "Hi.")})
-	writeFiles(t, unpacked, map[string]string{"classes.dex": "dex"})
+	writeFiles(t, unpacked, map[string]string{"classes.dex": "dex", "AndroidManifest.xml": "xml"})
 	r.restart(nil)
 	if ids := storyIDs(r); len(ids) != 0 {
 		t.Fatalf("stories %v", ids)
 	}
-	for _, want := range []string{
-		loose + ": its waypoints_XX.json files are ignored, as a folder of waypoints files is no longer read: put the game's package in the folder in their place, or a slim copy of it (storyengine slim PACKAGE -o " + loose + string(filepath.Separator) + ")",
-		filepath.Join(unpacked, "assets") + ": ignored, as an app unpacked into a folder is no longer read: put the game's package in the folder in its place, or a slim copy of it (storyengine slim PACKAGE -o " + unpacked + string(filepath.Separator) + ")",
-	} {
-		if !strings.Contains(r.logs.String(), want) {
-			t.Errorf("no %q in the log:\n%s", want, r.logs)
+	for _, dir := range []string{loose, unpacked} {
+		if strings.Contains(r.logs.String(), dir) {
+			t.Errorf("the log names %s:\n%s", dir, r.logs)
 		}
 	}
 
 	var out bytes.Buffer
 	for _, dir := range []string{loose, unpacked} {
 		out.Reset()
-		if code := checkFiles([]string{"-v", dir}, &out); code != 1 || !strings.Contains(out.String(), "is no longer read") ||
-			!strings.Contains(out.String(), "storyengine slim PACKAGE -o "+dir+string(filepath.Separator)) ||
-			!strings.Contains(out.String(), dir+": no game package, Unity build or Twee story file in it") {
+		if code := checkFiles([]string{"-v", dir}, &out); code != 1 || out.String() != dir+": no game package, Unity build or Twee story file in it\n" {
 			t.Errorf("check %s: %d\n%s", dir, code, out.String())
 		}
 	}
 	for _, f := range []string{"waypoints_en.json", "strings_en.json"} {
 		out.Reset()
-		if code := checkFiles([]string{"-v", filepath.Join(loose, f)}, &out); code != 1 || out.String() != loose+": "+looseWaypoints+": put the game's package in the folder in their place, or a slim copy of it (storyengine slim PACKAGE -o "+loose+string(filepath.Separator)+")\n" {
+		path := filepath.Join(loose, f)
+		if code := checkFiles([]string{"-v", path}, &out); code != 1 || out.String() != path+": no passages\n" {
 			t.Errorf("check %s: %d\n%s", f, code, out.String())
 		}
 	}
@@ -283,9 +279,6 @@ func TestLooseCopies(t *testing.T) {
 	r.restart(nil)
 	if r.s.stories["garden_en"] == nil || r.s.stories["garden_de"] == nil {
 		t.Fatalf("stories %v", storyIDs(r))
-	}
-	if !strings.Contains(r.logs.String(), loose+": "+looseWaypoints) {
-		t.Errorf("the loose files went unnamed:\n%s", r.logs)
 	}
 
 	meadow := filepath.Join(t.TempDir(), "meadow") // an author's folder with an assets/ of pictures is no unpacked app

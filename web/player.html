@@ -8,11 +8,14 @@
 <title>Story player</title>
 <!--
   Story player: plays a chat-style story game in the browser from the game's
-  own files. Nothing game-specific is built in. Everything (the engine,
+  own package. Nothing game-specific is built in. Everything (the engine,
   waypoints, choices, styles, strings, fonts, music, images) is read at run
-  time from the files the user drops in. See README.md next to this file.
+  time from the package the user drops in: an .apk (with its .obb, if any),
+  an .xapk, .apks or .apkm, or a .zip of its split APKs (a slim copy too).
+  Or it plays a Twee story file of an author's own (.twee, .tw or .txt). See
+  README.md next to this file.
 
-  File format this player expects (all names matched by base name, any folder):
+  Files the player reads in a package (all names matched by base name, any folder):
     engine.js              the story engine script, run unmodified as a classic script
     waypoints_XX.json      story nodes per waypoint, for language XX
     categories_XX.json     the choices (categories with actions), for language XX
@@ -31,7 +34,7 @@
     res/…, AndroidManifest.xml   in a package (and its split packages): the app's look, read once, at
                            load: its layouts, drawables, 9-patches, themes, font and colours; kept in
                            app-code.json, with the pictures it uses as skin~N files
-  An .apk / .zip / .xapk holding these is unpacked in the browser.
+  The package is unpacked in the browser.
 -->
 <style>
 :root {
@@ -287,18 +290,16 @@ body.scn #chat, body.scn #live { display: block; }
 <div id="start" hidden>
   <div class="card">
     <h1>Story player</h1>
-    <p>Plays a chat-style story game from the game's own files. Drop in the game's Android package (<b>.apk</b>, <b>.xapk</b>, <b>.apks</b> or <b>.apkm</b>), a <b>.zip</b> of its split APKs or of its extracted files, or a folder or files of its extracted assets.</p>
+    <p>Plays a chat-style story game from the game's own package. Drop in the game's Android package (<b>.apk</b>, <b>.xapk</b>, <b>.apks</b> or <b>.apkm</b>), or a <b>.zip</b> of its split APKs. Or drop a Twee story of your own (<b>.twee</b>, <b>.tw</b> or <b>.txt</b>).</p>
     <div class="drop" id="drop">
-      <strong>Drop the game files here</strong>
-      <p>Needed, for each language <code>XX</code>: a Twee story, <code>StoryData_XX.txt</code>, or <code>engine.js</code> with <code>waypoints_XX.json</code> and <code>categories_XX.json</code>. Used if present: the strings files, <code>styles.json</code>, fonts, music, images, and the app's own code and resources, for its look.</p>
+      <strong>Drop the game's package here</strong>
+      <p>The package's story, for each language <code>XX</code>: a Twee story, <code>StoryData_XX.txt</code>, or <code>engine.js</code> with <code>waypoints_XX.json</code> and <code>categories_XX.json</code>. Used if present: the strings files, <code>styles.json</code>, fonts, music, images, and the app's own code and resources, for its look. A story file of your own ending <code>_XX</code> is that language's.</p>
       <div class="btns">
         <label class="btn primary" for="pickArchive">Choose .apk / .zip</label>
-        <label class="btn" for="pickDir">Choose folder</label>
-        <label class="btn" for="pickFiles">Choose files</label>
+        <label class="btn" for="pickFiles">Choose story files</label>
       </div>
-      <input type="file" id="pickArchive" accept=".apk,.zip,.xapk,.apks,.apkm" hidden>
-      <input type="file" id="pickDir" webkitdirectory directory multiple hidden>
-      <input type="file" id="pickFiles" multiple hidden>
+      <input type="file" id="pickArchive" accept=".apk,.zip,.xapk,.apks,.apkm,.obb" hidden>
+      <input type="file" id="pickFiles" accept=".twee,.tw,.txt" multiple hidden>
     </div>
     <div id="startMsg" role="status"></div>
     <div class="btns" id="startBack" hidden><button class="btn" id="backToGame">Back to the story</button></div>
@@ -359,6 +360,8 @@ const AUDIO = ['mp3', 'ogg', 'oga', 'm4a', 'aac', 'wav'];
 const IMAGE = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
 const FONT = ['ttf', 'otf', 'woff', 'woff2'];
 const ARCHIVE = ['apk', 'zip', 'xapk', 'apks', 'apkm', 'obb'];
+const PACKAGE = ['apk', 'zip', 'xapk', 'apks', 'apkm', 'obb']; // a game's package, as dropped: an .obb is an APK's expansion file
+const TWEE = ['twee', 'tw', 'txt']; // an author's story file, as dropped
 
 /* Native names of languages, for the language menu (codes as used in file names). */
 const LANG_NAMES = { en: 'English', de: 'Deutsch', fr: 'Français', es: 'Español', it: 'Italiano', pt: 'Português', br: 'Português (Brasil)',
@@ -458,7 +461,7 @@ async function extractZip(entry) {
   const type = MIME[extOf(entry.name)] || 'application/octet-stream';
   if (entry.method === 0) return raw.slice(0, raw.size, type);
   if (entry.method === 8) {
-    if (typeof DecompressionStream !== 'function') throw new Error('this browser cannot unzip (no DecompressionStream); extract the files and drop them instead');
+    if (typeof DecompressionStream !== 'function') throw new Error('this browser cannot unzip (no DecompressionStream); open the package in a current browser');
     const b = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
     return b.slice(0, b.size, type);
   }
@@ -482,8 +485,16 @@ function classify(lname) {
   return null;
 }
 
+// The name an author's Twee file is read by: storydata_XX.txt if its name ends in a language, _XX or .XX,
+// else storydata.txt (one language).
+function authorTwee(bn) {
+  const m = /[_.]([a-z]{2})$/i.exec(stemOf(bn));
+  return m && LANG_NAMES[m[1].toLowerCase()] ? 'storydata_' + m[1].toLowerCase() + '.txt' : 'storydata.txt';
+}
+
 async function gather(list, progress) {
-  // list: [{file, path}] -> candidates [{name, path, size, cls, get(), pkg}], pkg naming the archive a file is in
+  // list: [{file, path}] -> candidates [{name, path, size, cls, get(), pkg}], pkg naming the archive a file is in.
+  // Only a game's package is read, and an author's Twee story file.
   const cands = [];
   async function addArchive(blob, label, depth, pkg) {
     progress('Reading ' + label + ' …');
@@ -505,20 +516,29 @@ async function gather(list, progress) {
       cands.push({ name: ln, path: en.name, size: en.uncomp, cls, depth: depth + 1, pkg, get: () => extractZip(en) });
     }
   }
+  let pkgs = 0, own = 0;
   for (const it of list) {
-    const bn = baseName(it.file.name), ln = bn.toLowerCase(), cls = classify(ln);
-    if (cls === 'archive') {
-      try { await addArchive(it.file, bn, 0, bn); }
-      catch (e) { throw new Error(bn + ': ' + e.message); }
-    } else if (SCN_PATH.exec(it.path || '') && SCN_EXT.test(ln)) {
-      const f = it.file;
-      cands.push({ name: 'scn/' + SCN_PATH.exec(it.path)[1].toLowerCase(), path: it.path, size: f.size, cls: 'scn', alt: cls, depth: 0, pkg: '', get: async () => f });
-    } else if (cls) {
-      const f = it.file;
-      cands.push({ name: ln, path: it.path || bn, size: f.size, cls, depth: 0, pkg: '', get: async () => f });
+    const bn = baseName(it.file.name), e = extOf(bn), f = it.file;
+    if (PACKAGE.includes(e)) {
+      try {
+        if (e === 'zip' && !(await isPackageZip(f))) throw new Error('not a game\'s package: it holds no AndroidManifest.xml and no .apk');
+        await addArchive(f, bn, 0, bn);
+      } catch (err) { throw new Error(bn + ': ' + err.message); }
+      pkgs++;
+    } else if (TWEE.includes(e)) {
+      cands.push({ name: authorTwee(bn), path: bn, size: f.size, cls: 'twee', depth: 0, pkg: '', get: async () => f });
+      own++;
     }
   }
+  if (pkgs && own) throw new Error('Drop either a game\'s package or story files of your own, not both.');
   return cands;
+}
+
+// isPackageZip reports whether a .zip is a game's package: an APK's own layout (a slim copy of one,
+// say), with its AndroidManifest.xml at the top, or a zip of split APKs.
+async function isPackageZip(blob) {
+  const entries = await listZip(blob);
+  return entries.some((en) => en.name === 'AndroidManifest.xml' || extOf(en.name) === 'apk');
 }
 
 async function selectFiles(cands, progress) {
@@ -650,26 +670,17 @@ function validate(files) {
 }
 
 async function filesFromDataTransfer(dt) {
+  // the files dropped, not what is in a folder dropped
   const out = [];
-  const items = Array.from(dt.items || []);
-  const entries = items.map((it) => (it.kind === 'file' && it.webkitGetAsEntry ? it.webkitGetAsEntry() : null)).filter(Boolean);
-  if (entries.length) {
-    const walk = async (entry, path) => {
-      if (entry.isFile) {
-        const f = await new Promise((res, rej) => entry.file(res, rej));
-        out.push({ file: f, path: path + f.name });
-      } else if (entry.isDirectory) {
-        const r = entry.createReader();
-        for (;;) {
-          const batch = await new Promise((res, rej) => r.readEntries(res, rej));
-          if (!batch.length) break;
-          for (const e of batch) await walk(e, path + entry.name + '/');
-        }
-      }
-    };
-    for (const e of entries) await walk(e, '');
-  } else {
+  const items = Array.from(dt.items || []).filter((it) => it.kind === 'file');
+  if (!items.length) {
     for (const f of Array.from(dt.files || [])) out.push({ file: f, path: f.name });
+    return out;
+  }
+  for (const it of items) {
+    const entry = it.webkitGetAsEntry ? it.webkitGetAsEntry() : null;
+    const f = entry && entry.isDirectory ? null : it.getAsFile();
+    if (f) out.push({ file: f, path: f.name });
   }
   return out;
 }
@@ -12007,7 +12018,7 @@ async function handleInput(list) {
   startMsg('Reading files …');
   try {
     const cands = await gather(list, (t) => startMsg(t));
-    if (!cands.length) throw new Error('None of these files belong to a story game. Drop the .apk/.zip, or the folder with engine.js and the waypoints/categories JSON files (or, for older games, StoryData_XX.txt).');
+    if (!cands.length) throw new Error('None of these files is a story. Drop the game\'s package (.apk, .xapk, .apks or .apkm, or a .zip of its split APKs), or a Twee story file of your own (.twee, .tw or .txt).');
     const files = await selectFiles(cands, (t) => startMsg(t));
     const v = validate(files);
     if (v.missing.length) throw new Error('Some required files are missing:\n• ' + v.missing.join('\n• '));
@@ -12034,10 +12045,10 @@ function bindStart() {
   // a drop anywhere else on the start screen should not navigate away
   window.addEventListener('dragover', (e) => e.preventDefault());
   window.addEventListener('drop', (e) => { if (!drop.contains(e.target)) e.preventDefault(); });
-  for (const id of ['pickArchive', 'pickDir', 'pickFiles']) {
+  for (const id of ['pickArchive', 'pickFiles']) {
     const inp = $('#' + id);
     inp.addEventListener('change', () => {
-      const list = Array.from(inp.files || []).map((f) => ({ file: f, path: f.webkitRelativePath || f.name }));
+      const list = Array.from(inp.files || []).map((f) => ({ file: f, path: f.name }));
       inp.value = '';
       handleInput(list);
     });
@@ -12122,7 +12133,7 @@ function openMenu() {
   section('Game files');
   const fl = el('div', 'list');
   const ld = el('button', 'btn', 'Load different files');
-  ld.addEventListener('click', () => showStart('Drop the new game files. The current ones stay until the new ones load.'));
+  ld.addEventListener('click', () => showStart('Drop the new game\'s package or story file. The current one stays until the new one loads.'));
   const rs = el('button', 'btn danger', 'Reset progress');
   rs.addEventListener('click', async () => {
     closeMenu();

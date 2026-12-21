@@ -20,7 +20,7 @@ import (
 // .apk, or a slim copy of one (slim.go). Its story files are in assets/,
 // and are read from there: see scanFolder. A zip of a Unity build is a
 // package too, read as unity.go says. An app unpacked into a folder, with
-// assets/ in it, is not read: see unpackedNote.
+// assets/ in it, is no package.
 
 // The most a package's entries may hold, uncompressed: a nested APK, or
 // its story files in all, and a story file.
@@ -104,33 +104,6 @@ func packagesIn(dir string, entries []os.DirEntry) []string {
 		pkgs[0], pkgs[i] = pkgs[i], pkgs[0]
 	}
 	return pkgs
-}
-
-// unpackedNote is the note on a folder, dir, holding an app unpacked,
-// an assets/ folder with the app's manifest, code or res/ beside it: it
-// is not read, and a package, or a slim copy of one, takes its place; ""
-// if dir holds none.
-func unpackedNote(dir string) string {
-	if st, err := os.Stat(filepath.Join(dir, "assets")); err != nil || !st.IsDir() {
-		return ""
-	}
-	entries, _ := os.ReadDir(dir)
-	if !slices.ContainsFunc(entries, func(e os.DirEntry) bool {
-		return e.Name() == "AndroidManifest.xml" || isDex(e.Name()) || e.IsDir() && e.Name() == "res"
-	}) {
-		return "" // an author's folder of pictures, say
-	}
-	return fmt.Sprintf("%s: %s: put the game's package in the folder in its place, or a slim copy of it (%s)",
-		filepath.Join(dir, "assets"), unpackedApp, slimHint(dir))
-}
-
-// unpackedApp begins the note on an unpacked app's assets/.
-const unpackedApp = "ignored, as an app unpacked into a folder is no longer read"
-
-// slimHint is the command that makes a slim copy of a game's package
-// in the folder dir.
-func slimHint(dir string) string {
-	return "storyengine slim PACKAGE -o " + filepath.Join(dir, "") + string(filepath.Separator)
 }
 
 // scanPackage is the variants of the story in the package at pkg, named

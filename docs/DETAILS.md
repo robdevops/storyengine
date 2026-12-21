@@ -26,9 +26,7 @@ mystory_de`, and a file with no language, `mystory/Story.txt`, is
 is a story for each of the package's story files likewise, its id the
 folder's name, `_` and the language: `mygame/game.zip` with
 `assets/StoryData_de.txt` or `assets/waypoints_de.json` in it is
-`/story mygame_de`; story files beside the package are left out, and a
-game's files taken out of its package, a folder of its waypoints files
-or the app unpacked, are not read, as the log says; a Unity
+`/story mygame_de`; story files beside the package are left out; a Unity
 build, in a folder or zipped, is the folder's name and `_en`, or,
 dropped into the stories folder, its product name's, and is read in
 memory, the zip's stored files where they are; and a

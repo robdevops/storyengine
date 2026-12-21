@@ -26,9 +26,7 @@ import (
 // waypoints/categories JSON format, waypoints_XX.json and
 // categories_XX.json for each language XX with strings_XX.json if it has
 // one, or a node-graph story (graph.go). Story files beside the game are
-// left out, as are waypoints files and an app's assets/ copied out of a
-// package (looseWaypointsNote, unpackedNote): a slim copy of the package
-// takes their place.
+// left out. A game's files copied out of its package are no story.
 //
 // An author's folder holds Twee files (.twee, .tw or .txt) and no game:
 // a file whose name ends in a language, FILE_XX.txt or FILE.XX.txt, is
@@ -49,7 +47,7 @@ type variant struct {
 	nge        string            // its node-graph file (graph.go), "" for others
 	loc        string            // a node-graph story's strings table in its language, "" if it has none
 	locDefault string            // and in the default language
-	old        string            // a Twee file's id were it in the stories folder itself
+	old        string            // an author's Twee file's id were it in the stories folder itself
 	older      []string          // the ids of the Twee file in no language that is an older copy of this one, if any (dropOlderCopy)
 	pkg        map[string][]byte // its files, by path, if they are a package's
 	app        *pkgApp           // its package's code, if it is a package's
@@ -143,9 +141,6 @@ func scanFolder(dir string, report ...func(error)) ([]variant, []string) {
 		}
 	}
 	own, notes := scanFiles(dir, name, names, nil) // an author's story files
-	if n := unpackedNote(dir); n != "" {
-		notes = append(notes, n)
-	}
 	var out []variant
 	used := "" // the game the story is read from: a package, else a Unity build
 	for _, p := range packagesIn(dir, entries) {
@@ -180,17 +175,6 @@ func waypointsCode(name string) (string, bool) {
 	return code, pre && suf && code != ""
 }
 
-// looseWaypointsNote is the note on a folder, dir, holding waypoints
-// files of its own, copied out of a package: they are not read, and a
-// package, or a slim copy of one, takes their place.
-func looseWaypointsNote(dir string) string {
-	return fmt.Sprintf("%s: %s: put the game's package in the folder in their place, or a slim copy of it (%s)",
-		dir, looseWaypoints, slimHint(dir))
-}
-
-// looseWaypoints begins the note on a folder of waypoints files.
-const looseWaypoints = "its waypoints_XX.json files are ignored, as a folder of waypoints files is no longer read"
-
 // scanFiles is the variants of the story name of the files in dir with
 // the names given, from pkg if they are a package's, and notes on the
 // files it leaves out.
@@ -205,13 +189,7 @@ func scanFiles(dir, name string, names []string, pkg map[string][]byte) ([]varia
 	var notes []string
 	for _, n := range names {
 		code, ok := waypointsCode(n)
-		if !ok {
-			continue
-		}
-		if pkg == nil { // copied out of a package: no longer read
-			if len(notes) == 0 {
-				notes = append(notes, looseWaypointsNote(dir))
-			}
+		if !ok || pkg == nil { // only a package's are read
 			continue
 		}
 		id := strings.ToLower(name + "_" + code)
@@ -251,9 +229,11 @@ func scanFiles(dir, name string, names []string, pkg map[string][]byte) ([]varia
 			if _, ok := langOf(stem); ok {
 				code = strings.ToLower(stem[strings.LastIndexAny(stem, "_.")+1:])
 			}
-			v := variant{id: id, title: name, twee: path, pkg: pkg, old: strings.ToLower(stem)}
+			v := variant{id: id, title: name, twee: path, pkg: pkg}
 			if pkg != nil {
 				v.strs = find("strings_" + code + ".xml")
+			} else {
+				v.old = strings.ToLower(stem) // an author's file, moved here from the stories folder, keeps its saves
 			}
 			out = append(out, v)
 		}
@@ -622,7 +602,10 @@ func dropOlderCopy(vs []variant, notes []string) ([]variant, []string) {
 	code, _ := langOf(vs[match].id)
 	note := fmt.Sprintf("%s: an older copy of the _%s story (%d of %d passages the same); not listed", vs[nolang].twee, code, same, len(mine))
 	notes = append(notes, note)
-	vs[match].older = []string{vs[nolang].id, vs[nolang].old}
+	vs[match].older = []string{vs[nolang].id}
+	if vs[nolang].old != "" {
+		vs[match].older = append(vs[match].older, vs[nolang].old)
+	}
 	return slices.Delete(vs, nolang, nolang+1), notes
 }
 

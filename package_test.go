@@ -196,9 +196,11 @@ func TestPackageCheck(t *testing.T) {
 	}
 }
 
-// TestPackageMovedSaves: a story played from a file in the stories folder
-// keeps its saves once its game's package is in a folder in its place.
-func TestPackageMovedSaves(t *testing.T) {
+// TestPackageLooseSaves: a story played from a game's story file in the
+// stories folder is a story of its own: once its game's package is in a
+// folder in its place, the package's story starts afresh, and the saves
+// stay with the file's id.
+func TestPackageLooseSaves(t *testing.T) {
 	r := newRig(t, nil)
 	stories := filepath.Join(r.dir, "stories")
 	writeFiles(t, stories, map[string]string{"StoryData_en.txt": gameStory("Alice", "Hello, Bob here.")})
@@ -212,7 +214,7 @@ func TestPackageMovedSaves(t *testing.T) {
 	os.Remove(filepath.Join(stories, "StoryData_en.txt"))
 	writeFiles(t, filepath.Join(stories, "alice"), map[string]string{"game.zip": splitZip(t, map[string]string{"StoryData_en.txt": gameStory("Alice", "Hello, Bob here.")})})
 	r.restart(nil)
-	if c := r.chatState(aliceDM); !slices.Equal(c.Found["alice_en"], []string{"Bye"}) || c.Found["storydata_en"] != nil {
+	if c := r.chatState(aliceDM); c.Found["alice_en"] != nil || !slices.Equal(c.Found["storydata_en"], []string{"Bye"}) {
 		t.Fatalf("after the move: %+v\n%s", c.Found, r.logs)
 	}
 }

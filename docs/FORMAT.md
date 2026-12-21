@@ -517,18 +517,6 @@ them (Slim packages, below). Its story files are read from the top of
   folder of its own. Of two packages, the first with story files is
   read: `base.apk`, then the others by name. Hidden files, like
   `._game.zip`, are not packages.
-- A game's files taken out of its package are not read: a folder of
-  its `waypoints_XX.json`, `categories_XX.json` and `strings_XX.json`
-  files, or the app unpacked into a folder, with `assets/` and its
-  manifest, code or `res/` beside it. The log and `storyengine check`
-  say so, and point to `storyengine slim PACKAGE -o FOLDER/`: put the
-  package, or a slim copy of it, in their place. A game's own
-  `StoryData_XX.txt` files loose in the stories folder are read as plain
-  Twee stories, with nothing derived from the package: put the package
-  in their place, and remove them. Saves move with them:
-  a game's `StoryData_en.txt` played from the stories folder itself, as
-  `storydata_en`, moves to the package's `mygame_en` when the file is
-  gone.
 - A package file can also go in the stories folder itself, with no
   folder of its own (below).
 - A game for a computer made in Unity with Fungus is a package too: its
@@ -840,11 +828,12 @@ used from before or skipped, and why.
 #### Slim packages
 
 `storyengine slim [PACKAGE|FOLDER] [-o OUT]` writes a slim copy of an Android
-game package, or of a zipped Unity build (below): a package of the same layout, the same APKs by the same
+game package, or of a Unity build, zipped or in a folder (below): a package of the same layout, the same APKs by the same
 names, holding only what storyengine reads of it, so that it takes a
 few MB in place of tens. Given a folder, or nothing for the current
 one, it slims each package in it, not in its folders, and OUT is a
-folder. It keeps:
+folder; a folder with no package but a Unity build has the build
+slimmed. It keeps:
 
 - the app's `AndroidManifest.xml` and `resources.arsc`, whole;
 - the story files in `assets/` the package is read from, as above,
@@ -922,8 +911,18 @@ sounds', music's and videos' resource files, every other file, and
 macOS's copies are left out. No Unity file is cut or rewritten: a
 bundle is kept whole, sounds and all. The copy is checked as above,
 each story and picture against the full build's, and written only if
-they are the same; its fix files are copied beside it the same way. An
-unpacked build in a folder is not taken: zip it first.
+they are the same; its fix files are copied beside it the same way.
+
+A build unpacked into a folder is made slim the same way. Give slim the
+folder: the build is found in it as a game folder's is, by its data
+folder, `NAME_Data` or a macOS app's. The copy is a zip of the build's
+files as a zip of the folder holds them, each stored, named after the
+folder: `slim mygame/` writes `mygame.slim.zip`. A macOS app's folder,
+`NAME.app`, is held in the zip by its name, and the copy is
+`NAME.slim.zip`. A folder with a package with a story in it is read
+from the package, so slim slims its packages, and not a build beside
+them. A build with only other zips beside it, of music, say, is
+slimmed.
 
 A Unity build for Android (`assets/bin/Data/`), which storyengine
 doesn't play, and one made with IL2CPP, with no `.dll` in `Managed/`,
@@ -938,7 +937,7 @@ at the top of its `assets/`: for each language `XX`, a
 `styles.json`, if it has them. The engine turns each language into a
 story as if written in Twee, so everything above, from endings to
 rewinds, works the same. The files are read from the package, or a
-slim copy of it, as it is: copied out into a folder, they are not read.
+slim copy of it, as it is.
 
 ```
 stories/garden/

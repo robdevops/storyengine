@@ -176,8 +176,9 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   offline from then on; a fix file of your own wins
   ([details](docs/FORMAT.md#downloaded-fix-files)).
 - **Slim packages:** `storyengine slim PACKAGE` (or a folder, each
-  package in it; by default the current folder) writes a copy of an
-  Android game package, or of a zipped Unity build of a Fungus game,
+  package in it, or the Unity build in it; by default the current
+  folder) writes a copy of an Android game package, or of a Unity
+  build of a Fungus game, zipped or in a folder,
   holding only what storyengine reads of it, a few MB in place of
   tens: its story files, code and the pictures its story shows,
   without its sounds and music, or a build's player and libraries. It is written only if
@@ -199,8 +200,8 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 | Unity builds made with [Fungus](https://github.com/snozbot/fungus) (Mono builds, whose code is .NET IL) | Supported, read from the build | [Unity builds with Fungus](docs/FORMAT.md#stories-in-unity-builds-with-fungus) |
 | [ink](https://www.inklestudios.com/ink/), compiled `.ink.json` | Pending | |
 
-Any of the Android packages above, and a zipped Unity build of a
-Fungus game, can be made slim with `storyengine slim` ([Slim
+Any of the Android packages above, and a Unity build of a Fungus
+game, zipped or in a folder, can be made slim with `storyengine slim` ([Slim
 packages](docs/FORMAT.md#slim-packages)).
 
 Being looked at, not started: games built with XNA (`.xnb` content),
@@ -435,16 +436,6 @@ file, 90% or more of its passages the same: then it is not listed,
 that language's story. To leave a language out, or keep a package
 small, make a slim copy of it (Slim packages, above). `storyengine
 check stories/mygame` checks each language.
-
-**A game's files taken out of its package** are not read: a folder of
-its waypoints, categories and strings files, or the app unpacked into a
-folder, with `assets/` in it. The log and `storyengine check` say so.
-Put the package in their place, or a slim copy of it, `storyengine
-slim PACKAGE -o stories/mygame/`, and remove the loose files. A game's
-own `StoryData_XX.txt` files, loose in the stories folder, are read as
-plain Twee stories: nothing is derived for them from the package. Put
-the package in their place too, and remove them. Their
-saves move to the package's stories when the engine starts.
 
 **A Unity game.** A computer game made in Unity with Fungus is read
 from its build: put the build, for Linux, Windows or macOS, or the

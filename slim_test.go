@@ -355,6 +355,7 @@ func TestSlimRefused(t *testing.T) {
 		"none.zip":    zipOf(t, map[string]string{"assets/readme.md": "Alice"}),
 		"il2cpp.zip":  string(zipTree(t, "Garden", map[string][]byte{gardenData + "/globalgamemanagers": []byte("gm"), gardenData + "/il2cpp_data/Metadata/global-metadata.dat": []byte("meta")}, false)),
 		"android.zip": zipOf(t, map[string]string{"base.apk": zipOf(t, map[string]string{"assets/bin/Data/data.unity3d": "data", "classes.dex": "dex"})}),
+		"android.apk": zipOf(t, map[string]string{"assets/bin/Data/data.unity3d": "data", "classes.dex": "dex"}),
 	})
 	pkg := filepath.Join(root, "g.apk")
 	for _, args := range [][]string{{pkg, pkg}, {pkg, "-x"}, {pkg, "-o"}, {pkg, "-o", "a.apk", "-o", "b.apk"}} {
@@ -372,6 +373,7 @@ func TestSlimRefused(t *testing.T) {
 		{[]string{filepath.Join(root, "none.zip")}, "nothing to slim, as storyengine reads no story in it"},
 		{[]string{filepath.Join(root, "il2cpp.zip")}, "slim is not supported yet for this kind of package: a Unity build made with IL2CPP"},
 		{[]string{filepath.Join(root, "android.zip")}, "slim is not supported yet for this kind of package: a Unity build for Android\"\n"},
+		{[]string{filepath.Join(root, "android.apk")}, "slim is not supported yet for this kind of package: a Unity build for Android\"\n"},
 	} {
 		if out, code := slimOut(c.args...); code != 1 || !strings.Contains(out, c.want) {
 			t.Errorf("%q: %d\n%s", c.args, code, out)
@@ -426,8 +428,12 @@ func TestSlimFolder(t *testing.T) {
 // story never shows, or macOS's copies. It plays the same, as check -v
 // reads it, is the same bytes each time, and is not written if it would
 // not play the same.
-func TestSlimUnity(t *testing.T) {
-	const stream, unused = "sharedassets1.resS", "sharedassets3.assets"
+// slimBuildFiles is a Unity build of the garden for a computer, by path
+// from the folder its data folder is in: the files its slim copy keeps,
+// all of them, and the resource file the postcard's pixels stream from.
+func slimBuildFiles() (kept, all map[string][]byte, stream string) {
+	const unused = "sharedassets3.assets"
+	stream = "sharedassets1.resS"
 	files := map[string][]byte{}
 	scenes := gardenScenesStreamed(stream)
 	for name, b := range fungustest.Build(scenes...) {
@@ -459,8 +465,13 @@ func TestSlimUnity(t *testing.T) {
 		gardenData + "/boot.config":                      []byte("cfg"),
 		gardenData + "/" + unused:                        other.Bytes(),
 	}
-	all := maps.Clone(files)
+	all = maps.Clone(files)
 	maps.Copy(all, dropped)
+	return files, all, stream
+}
+
+func TestSlimUnity(t *testing.T) {
+	files, all, stream := slimBuildFiles()
 	root := t.TempDir()
 	pkg := filepath.Join(root, "garden", "game.zip")
 	writeTree(t, root, map[string][]byte{"garden/game.zip": zipTree(t, "Garden", all, false)})
@@ -517,22 +528,7 @@ func TestSlimUnity(t *testing.T) {
 
 	// A copy that loses the postcard's pixels is not written.
 	defer func() { slimWritten = nil }()
-	slimWritten = func(p string) {
-		zr, err := zip.OpenReader(p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var b bytes.Buffer
-		zw := zip.NewWriter(&b)
-		for _, f := range zr.File {
-			if path.Base(f.Name) != stream {
-				zw.Copy(f)
-			}
-		}
-		zw.Close()
-		zr.Close()
-		os.WriteFile(p, b.Bytes(), 0o600)
-	}
+	slimWritten = func(p string) { spoilZip(t, p, stream) }
 	spoilt := filepath.Join(root, "spoilt.zip")
 	if out, code := slimOut(pkg, "-o", spoilt); code != 1 || !strings.Contains(out, "not written, as the slim copy would not play the same: 1 pictures of the story") {
 		t.Errorf("spoilt: %d\n%s", code, out)
@@ -558,5 +554,198 @@ func TestReloadSlimPackage(t *testing.T) {
 	}
 	if n, err := r.s.reload(); n != 0 || err != nil || !strings.Contains(r.logs.String(), "can't be read as a package") {
 		t.Fatalf("added %d: %v, %s", n, err, r.logs.String())
+	}
+}
+
+// slimStory is the story of the only variant of the game folder dir,
+// and its id.
+func slimStory(t *testing.T, dir string) (string, *story.Story) {
+	t.Helper()
+	vs := folderVariants(dir)
+	if len(vs) != 1 {
+		t.Fatalf("%s: %d variants", dir, len(vs))
+	}
+	st, err := readVariant(vs[0])
+	if err != nil {
+		t.Fatalf("%s: %v", dir, err)
+	}
+	return vs[0].id, st
+}
+
+// TestSlimUnityFolder: slim given a folder with a Unity build unpacked
+// in it, and no package, writes the same slim zip as for the build
+// zipped: the files of its data folder storyengine opens, by their paths
+// in the folder, stored; it plays the same as the folder, and is not
+// written if it would not. A macOS app's folder is slimmed with the app
+// by its name in the zip. A folder with a package in it slims the
+// package, as the package is what its story is read from.
+func TestSlimUnityFolder(t *testing.T) {
+	files, all, stream := slimBuildFiles()
+	root := t.TempDir()
+	build := filepath.Join(root, "garden")
+	writeTree(t, build, all)
+	t.Chdir(t.TempDir())
+	out, code := slimOut("-v", build)
+	dest, _ := filepath.Abs("garden.slim.zip")
+	want := fmt.Sprintf("%d of its %d files kept (%d scene and asset files, %d code, 1 resource files of pictures)",
+		len(files), len(all), len(files)-len(fungustest.Assemblies())-1, len(fungustest.Assemblies()))
+	if code != 0 || !strings.Contains(out, build+": ") || !strings.Contains(out, want) || !strings.Contains(out, dest+": plays the same: 1 stories") || !strings.Contains(out, "1 pictures") {
+		t.Fatalf("slim: %d, want %q\n%s", code, want, out)
+	}
+	if got := zipNamesOf(t, dest); !slices.Equal(got, slices.Sorted(maps.Keys(files))) {
+		t.Errorf("kept %q", got)
+	}
+	zr, err := zip.OpenReader(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range zr.File {
+		if f.Method != zip.Store {
+			t.Errorf("%s: not stored", f.Name)
+		}
+	}
+	zr.Close()
+	game := filepath.Join(root, "copy", "garden") // the copy in a game folder of the same name plays the same
+	if err := os.MkdirAll(game, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(dest, filepath.Join(game, "garden.slim.zip")); err != nil {
+		t.Fatal(err)
+	}
+	id, st := slimStory(t, build)
+	cid, cst := slimStory(t, game)
+	if id != cid || st.Title != cst.Title || !slices.Equal(st.Order, cst.Order) {
+		t.Errorf("the copy: %s %q %d, the folder: %s %q %d", cid, cst.Title, len(cst.Order), id, st.Title, len(st.Order))
+	}
+
+	// A macOS app, given as its folder.
+	app := filepath.Join(root, "mac", "Alice at the Gate.app")
+	mac := map[string][]byte{"Contents/MacOS/Alice at the Gate": []byte("Mach-O")}
+	var macKept []string
+	for name, b := range all {
+		if rest, ok := strings.CutPrefix(name, gardenData+"/"); ok {
+			mac["Contents/Resources/Data/"+rest] = b
+			if files[name] != nil {
+				macKept = append(macKept, "Alice at the Gate.app/Contents/Resources/Data/"+rest)
+			}
+		}
+	}
+	writeTree(t, app, mac)
+	writeFiles(t, filepath.Join(root, "mac", "other"), map[string]string{"a.txt": "Alice", "b.txt": "Bob"}) // not the app's
+	macWant := fmt.Sprintf("%d of its %d files kept", len(macKept), len(mac))
+	if out, code := slimOut("-v", app, "-o", filepath.Join(root, "out")+string(filepath.Separator)); code != 0 || !strings.Contains(out, macWant) {
+		t.Fatalf("macOS app: %d, want %q\n%s", code, macWant, out)
+	}
+	if got := zipNamesOf(t, filepath.Join(root, "out", "Alice at the Gate.slim.zip")); !slices.Equal(got, slices.Sorted(slices.Values(macKept))) {
+		t.Errorf("macOS app kept %q", got)
+	}
+
+	// A copy that loses the postcard's pixels is not written.
+	defer func() { slimWritten = nil }()
+	slimWritten = func(p string) { spoilZip(t, p, stream) }
+	spoilt := filepath.Join(root, "spoilt.zip")
+	if out, code := slimOut(build, "-o", spoilt); code != 1 || !strings.Contains(out, "not written, as the slim copy would not play the same: 1 pictures of the story") {
+		t.Errorf("spoilt: %d\n%s", code, out)
+	}
+	if _, err := os.Stat(spoilt); err == nil {
+		t.Error("spoilt copy written")
+	}
+	slimWritten = nil
+
+	// With a zip with no story beside the build, the build is slimmed.
+	writeFiles(t, build, map[string]string{"Extras.zip": zipOf(t, map[string]string{"notes.md": "Alice and Bob"})})
+	extras := filepath.Join(root, "extras.zip")
+	if out, code := slimOut(build, "-o", extras); code != 0 || !strings.Contains(out, build+": ") {
+		t.Errorf("a zip and a build: %d\n%s", code, out)
+	}
+	if got := zipNamesOf(t, extras); !slices.Equal(got, slices.Sorted(maps.Keys(files))) {
+		t.Errorf("a zip and a build: kept %q", got)
+	}
+	os.Remove(filepath.Join(build, "Extras.zip"))
+
+	// With a package beside the build, the package is slimmed.
+	writeFiles(t, build, map[string]string{"g.apk": facesApp(t)})
+	both := filepath.Join(root, "both")
+	if out, code := slimOut(build, "-o", both); code != 0 || strings.Count(out, " MB OK\n") != 1 || !strings.Contains(out, filepath.Join(build, "g.apk")+": ") {
+		t.Errorf("a package and a build: %d\n%s", code, out)
+	}
+	if got, _ := os.ReadDir(both); len(got) != 1 || got[0].Name() != "g.slim.zip" {
+		t.Errorf("a package and a build: wrote %v", got)
+	}
+}
+
+// spoilZip rewrites the zip at p without its file named base.
+func spoilZip(t *testing.T, p, base string) {
+	t.Helper()
+	zr, err := zip.OpenReader(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	zw := zip.NewWriter(&b)
+	for _, f := range zr.File {
+		if path.Base(f.Name) != base {
+			zw.Copy(f)
+		}
+	}
+	zw.Close()
+	zr.Close()
+	os.WriteFile(p, b.Bytes(), 0o600)
+}
+
+// TestSlimUnityFolderRefused: a Unity build in a folder made with IL2CPP,
+// or for Android, an app unpacked into a folder, is not slimmed, nor
+// a folder with no build in it.
+func TestSlimUnityFolderRefused(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, filepath.Join(root, "il2cpp"), map[string][]byte{
+		gardenData + "/globalgamemanagers":                       []byte("gm"),
+		gardenData + "/il2cpp_data/Metadata/global-metadata.dat": []byte("meta"),
+		gardenData + "/Managed/Bob.pdb":                          []byte("pdb"),
+	})
+	writeTree(t, filepath.Join(root, "android"), map[string][]byte{"assets/bin/Data/data.unity3d": []byte("data"), "classes.dex": []byte("dex")})
+	writeTree(t, filepath.Join(root, "none"), map[string][]byte{"notes/readme.md": []byte("Alice")})
+	t.Chdir(t.TempDir())
+	for dir, want := range map[string]string{
+		"il2cpp":  "slim is not supported yet for this kind of build: a Unity build made with IL2CPP",
+		"android": "slim is not supported yet for this kind of build: a Unity build for Android\"\n",
+		"none":    "no game package in it (.apk, .zip, .xapk, .apks or .apkm), nor a Unity build",
+	} {
+		if out, code := slimOut(filepath.Join(root, dir)); code != 1 || !strings.Contains(out, want) {
+			t.Errorf("%s: %d\n%s", dir, code, out)
+		}
+	}
+	if got, _ := os.ReadDir("."); len(got) != 0 {
+		t.Errorf("wrote %v", got)
+	}
+}
+
+// TestSlimUnityApp: a zipped macOS app of a Unity build is slimmed as
+// any zipped build, its data folder in the app, and plays the same.
+func TestSlimUnityApp(t *testing.T) {
+	files, all, _ := slimBuildFiles()
+	mac := map[string][]byte{"MacOS/Alice at the Gate": []byte("Mach-O")}
+	var kept []string
+	for name, b := range all {
+		if rest, ok := strings.CutPrefix(name, gardenData+"/"); ok {
+			mac["Resources/Data/"+rest] = b
+			if files[name] != nil {
+				kept = append(kept, "Alice at the Gate.app/Contents/Resources/Data/"+rest)
+			}
+		}
+	}
+	root := t.TempDir()
+	pkg := filepath.Join(root, "garden", "game.zip")
+	writeTree(t, root, map[string][]byte{"garden/game.zip": zipTree(t, "Alice at the Gate.app/Contents", mac, true)})
+	dest := filepath.Join(root, "game.slim.zip")
+	if out, code := slimOut("-v", pkg, "-o", dest); code != 0 || !strings.Contains(out, "plays the same: 1 stories") || !strings.Contains(out, "1 pictures") {
+		t.Fatalf("slim: %d\n%s", code, out)
+	}
+	if got := zipNamesOf(t, dest); !slices.Equal(got, slices.Sorted(slices.Values(kept))) {
+		t.Errorf("kept %q", got)
+	}
+	sameCheck(t, pkg, dest)
+	if _, st := slimStory(t, filepath.Dir(pkg)); st.Title != "Alice at the Gate" {
+		t.Errorf("title %q", st.Title)
 	}
 }
