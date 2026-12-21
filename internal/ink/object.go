@@ -1,0 +1,231 @@
+// Package ink reads compiled ink JSON (the format inklecate writes, ink
+// versions 16 to 21) into a tree of runtime objects, and gives the
+// program-level facts the compiler, the host model and the oracle runtime
+// share: knots, global declarations, the globals read and written, and the
+// constructs outside the supported subset.
+//
+// The object model follows the reference C# runtime closely: every object
+// knows its parent container and its index there, and has a path string
+// built the same way (Object.cs:28-60), so visit counts keyed by path
+// agree with the reference runtime's.
+package ink
+
+import (
+	"strconv"
+	"strings"
+)
+
+// ObjKind is the kind of one runtime object.
+type ObjKind int
+
+// The object kinds, one per runtime class the JSON tokens map to
+// (Json.cs:127-305).
+const (
+	KContainer    ObjKind = iota // an array: Content, Named, Flags (count flags)
+	KText                        // "^x": Text
+	KNewline                     // "\n"
+	KGlue                        // "<>", "G<", "G>": Glue
+	KCmd                         // a control command: Text is its name
+	KNative                      // a native function: Text is its name ("L^" is "^")
+	KInt                         // an integer value: Int
+	KFloat                       // a float value: Float
+	KBool                        // a boolean value (ink 20 and later): Int is 1 or 0
+	KDivertTarget                // {"^->": path}: Target
+	KVarPointer                  // {"^var": name, "ci": n}: Text, Int (context index, -1 if absent)
+	KDivert                      // {"->"|"f()"|"->t->"|"x()": target}: Target or Text, Var, Cond, Call, ExArgs
+	KChoice                      // {"*": path, "flg": n}: Target, Flags (choice flags)
+	KVarRef                      // {"VAR?": name}: Text
+	KCountRef                    // {"CNT?": path}: Target
+	KAssign                      // {"VAR=" | "temp=": name, "re": true}: Text, Global, NewDecl
+	KTag                         // {"#": text} (ink before 21): Text
+	KList                        // {"list": {...}}: a list value, kept only as a kind
+)
+
+var kindNames = [...]string{
+	KContainer:    "container",
+	KText:         "text",
+	KNewline:      "newline",
+	KGlue:         "glue",
+	KCmd:          "command",
+	KNative:       "native",
+	KInt:          "int",
+	KFloat:        "float",
+	KBool:         "bool",
+	KDivertTarget: "divert target",
+	KVarPointer:   "variable pointer",
+	KDivert:       "divert",
+	KChoice:       "choice point",
+	KVarRef:       "variable reference",
+	KCountRef:     "read count",
+	KAssign:       "assignment",
+	KTag:          "tag",
+	KList:         "list",
+}
+
+func (k ObjKind) String() string {
+	if k >= 0 && int(k) < len(kindNames) {
+		return kindNames[k]
+	}
+	return "kind(" + strconv.Itoa(int(k)) + ")"
+}
+
+// GlueKind says which way a glue joins.
+type GlueKind int
+
+// The glue kinds: "<>" is Bi, "G<" Left and "G>" Right.
+const (
+	GlueBi GlueKind = iota
+	GlueLeft
+	GlueRight
+)
+
+// Divert call kinds, in Object.Call.
+const (
+	CallNone     = ""      // "->": a plain divert
+	CallFunction = "f()"   // a function call
+	CallTunnel   = "->t->" // a tunnel
+	CallExternal = "x()"   // an external function
+)
+
+// Count flags on a container (Container.cs:88-128).
+const (
+	CountVisits    = 1
+	CountTurns     = 2
+	CountStartOnly = 4
+)
+
+// Choice point flags (ChoicePoint.cs).
+const (
+	ChoiceHasCondition     = 1
+	ChoiceHasStartContent  = 2
+	ChoiceHasChoiceOnly    = 4
+	ChoiceInvisibleDefault = 8
+	ChoiceOnceOnly         = 16
+)
+
+// Object is one runtime object. Which fields are set depends on Kind; the
+// comment on each kind says which.
+type Object struct {
+	Kind ObjKind
+
+	// Parent is the container holding this object, in its Content or as a
+	// named-only child; nil for the root.
+	Parent *Object
+	// Index is the object's index in Parent.Content, or -1 for a
+	// named-only child and for the root.
+	Index int
+
+	// Name is a container's name: its "#n", or its key as a named-only
+	// child. Empty for unnamed containers and other kinds.
+	Name string
+	// Content is a container's content, in order.
+	Content []*Object
+	// Named maps a container's names to its children: the named-only ones
+	// and the content children carrying "#n" (Container.cs:136-144).
+	Named map[string]*Object
+	// NamedOnly is a container's named-only children, in file order.
+	NamedOnly []*Object
+
+	// Flags holds a container's count flags or a choice point's flags.
+	Flags int
+
+	Text   string   // text, command or native name, variable name, tag text
+	Target string   // a path: divert, divert target, choice point, read count
+	Int    int      // an int or bool value; a variable pointer's context index
+	Float  float64  // a float value
+	Glue   GlueKind // a glue's kind
+	Var    bool     // a divert whose target is the variable named in Text
+	Cond   bool     // a conditional divert
+	Call   string   // a divert's call kind: CallNone, CallFunction, ...
+	ExArgs int      // an external call's argument count
+	Global bool     // an assignment by "VAR=" rather than "temp="
+	// NewDecl is set for an assignment without "re": a "temp=" that
+	// declares the temp, or any "VAR=" (Json.cs:276).
+	NewDecl bool
+
+	path    string
+	pathSet bool
+}
+
+// IsContainer reports whether o is a container.
+func (o *Object) IsContainer() bool { return o != nil && o.Kind == KContainer }
+
+// Path is the object's path string, built as in Object.cs:28-60: from the
+// root down, each container's name if it has one, else the index in its
+// parent's content, joined with dots. The root's path is "".
+func (o *Object) Path() string {
+	if o.pathSet {
+		return o.path
+	}
+	var parts []string
+	for obj := o; obj.Parent != nil; obj = obj.Parent {
+		if obj.Kind == KContainer && obj.Name != "" {
+			parts = append(parts, obj.Name)
+		} else {
+			parts = append(parts, strconv.Itoa(obj.Index))
+		}
+	}
+	for i, j := 0, len(parts)-1; i < j; i, j = i+1, j-1 {
+		parts[i], parts[j] = parts[j], parts[i]
+	}
+	o.path, o.pathSet = strings.Join(parts, "."), true
+	return o.path
+}
+
+// Root is the top container of the tree o is in.
+func (o *Object) Root() *Object {
+	for o.Parent != nil {
+		o = o.Parent
+	}
+	return o
+}
+
+// Knot is the root's named-only child that o is in (o itself for a knot),
+// or nil for objects directly in the root.
+func (o *Object) Knot() *Object {
+	for ; o != nil && o.Parent != nil; o = o.Parent {
+		if o.Parent.Parent == nil && o.Index < 0 {
+			return o
+		}
+	}
+	return nil
+}
+
+// Walk calls fn for o and every object below it, depth first: a
+// container's content in order, then its named-only children in file
+// order. When fn returns false the children of that object are skipped.
+func (o *Object) Walk(fn func(*Object) bool) {
+	if !fn(o) || o.Kind != KContainer {
+		return
+	}
+	for _, c := range o.Content {
+		c.Walk(fn)
+	}
+	for _, c := range o.NamedOnly {
+		c.Walk(fn)
+	}
+}
+
+func (o *Object) String() string {
+	if o == nil {
+		return "<nil>"
+	}
+	s := o.Kind.String()
+	switch o.Kind {
+	case KText, KCmd, KNative, KVarRef, KAssign, KTag, KVarPointer:
+		s += " " + strconv.Quote(o.Text)
+	case KDivert:
+		if o.Var {
+			s += " to variable " + o.Text
+		} else {
+			s += " to " + o.Target
+		}
+	case KDivertTarget, KChoice, KCountRef:
+		s += " " + o.Target
+	case KInt, KBool:
+		s += " " + strconv.Itoa(o.Int)
+	case KFloat:
+		s += " " + strconv.FormatFloat(o.Float, 'g', -1, 64)
+	}
+	return s + " at " + strconv.Quote(o.Path())
+}
