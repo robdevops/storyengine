@@ -37,15 +37,20 @@ func (c *Clock) Wait(d time.Duration, k float64) {
 
 // Set moves the clock to h:m on its current day, or on the next day if
 // that is earlier than the clock now, and returns how far it moved
-// forward. Setting the time the clock already shows moves nothing.
-func (c *Clock) Set(h, m int) time.Duration {
+// forward. Setting the time the clock already shows moves nothing. A time
+// that is not on a clock face (h outside 0 to 23, m outside 0 to 59)
+// leaves the clock as it is, with ok false.
+func (c *Clock) Set(h, m int) (jump time.Duration, ok bool) {
+	if h < 0 || h >= 24 || m < 0 || m >= 60 {
+		return 0, false
+	}
 	at := time.Duration(c.Date())*clockDay + time.Duration(h)*time.Hour + time.Duration(m)*time.Minute
 	if at < c.t {
 		at += clockDay
 	}
-	jump := at - c.t
+	jump = at - c.t
 	c.t = at
-	return jump
+	return jump, true
 }
 
 // Date is the clock's day number, from 0.

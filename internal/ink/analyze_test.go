@@ -255,3 +255,83 @@ func TestEndIDOrdinalAndStitch(t *testing.T) {
 		t.Errorf("Named(root done) = %q", got)
 	}
 }
+
+// A value read inside string building (a choice's label) is a read and a
+// print, and a global passed by reference is a read the scan cannot
+// follow.
+func TestUsesInStringAndByRef(t *testing.T) {
+	src := `{"inkVersion":21,"root":[
+["^Alice = Pick one.","\n",
+"ev","str","^You have ","ev",{"VAR?":"spot"},"out","/ev","^ left","/str","/ev",{"*":".^.c-0","flg":20},
+{"c-0":["\n","done",null]}],
+"ev",{"^var":"day","ci":-1},"/ev",{"f()":"nudge"},"pop",
+"ev",{"VAR?":"day"},3,"<","/ev",{"->":"nudge","c":true},
+"done",
+{"nudge":["ev",0,"/ev","~ret",null],
+"global decl":["ev",0,{"VAR=":"spot"},0,{"VAR=":"day"},"/ev","end",null]}]}`
+	u := prog(t, src).Uses()
+	if want := (VarUse{Decl: IntVal(0), Kind: KInt, Reads: 1, Printed: true}); !reflect.DeepEqual(u["spot"], want) {
+		t.Errorf("spot:\n got %+v\nwant %+v", u["spot"], want)
+	}
+	if d := u["day"]; d.Reads != 2 || d.ByRef != 1 || d.Other != 1 || d.Assigns != 0 {
+		t.Errorf("day %+v", d)
+	}
+}
+
+// menuStory: a menu whose second choice ends with no line of its own.
+const menuStory = `{"inkVersion":21,"root":[
+["^Alice = Linger or depart?","\n",
+"ev","str","^Linger","/str","/ev",{"*":".^.c-0","flg":20},
+"ev","str","^Depart","/str","/ev",{"*":".^.c-1","flg":20},
+{"c-0":["\n",{"->":"stay"},null],
+"c-1":["end",null]}],
+"done",
+{"stay":["^Bob = Lingering.","\n","end",null],
+"global decl":["ev","/ev","end",null]}]}`
+
+// gatherStory: two choice branches meeting at a gather that ends with no
+// line of its own.
+const gatherStory = `{"inkVersion":21,"root":[
+["^Alice = Ready?","\n",
+"ev","str","^Toast","/str","/ev",{"*":".^.c-0","flg":20},
+"ev","str","^Jam","/str","/ev",{"*":".^.c-1","flg":20},
+{"c-0":["^Bob = Toast.","\n",{"->":".^.^.g-0"},null],
+"c-1":["^Bob = Jam.","\n",{"->":".^.^.g-0"},null],
+"g-0":["end",null]}],
+"done",
+{"global decl":["ev","/ev","end",null]}]}`
+
+// An ending's id follows its own way in flow: a choice added to the menu
+// above it, or a line added in a sibling branch, leaves it as it was.
+func TestEndIDsStableInWeave(t *testing.T) {
+	cases := []struct{ name, base, edited string }{
+		{"a choice added to the menu", menuStory, strings.Replace(strings.Replace(menuStory,
+			`{"*":".^.c-1","flg":20},`, `{"*":".^.c-1","flg":20},"ev","str","^Kettle","/str","/ev",{"*":".^.c-2","flg":20},`, 1),
+			`"c-1":["end",null]`, `"c-1":["end",null],"c-2":["^Bob = Kettle on.","\n",{"->":"stay"},null]`, 1)},
+		{"a line in an earlier branch", gatherStory, strings.Replace(gatherStory,
+			`"c-1":["^Bob = Jam.","\n",`, `"c-1":["^Bob = Jam.","\n","^Bob = Crumbs.","\n",`, 1)},
+		{"a line in a sibling branch of the menu", menuStory, strings.Replace(menuStory,
+			`"c-0":["\n",`, `"c-0":["\n","^Bob = Sure thing.","\n",`, 1)},
+	}
+	for _, tc := range cases {
+		if tc.edited == tc.base {
+			t.Fatalf("%s: the edit did not apply", tc.name)
+		}
+		base, got := prog(t, tc.base).Ends(false), prog(t, tc.edited).Ends(false)
+		if len(base) == 0 || !reflect.DeepEqual(got, base) {
+			t.Errorf("%s changed the ids: %v, was %v", tc.name, got, base)
+		}
+	}
+	// The text-less ending keys on the menu's question, not on a label.
+	p := prog(t, menuStory)
+	var leave *Object
+	p.Root.Walk(func(o *Object) bool {
+		if o.Kind == KCmd && o.Text == "end" && o.Parent.Name == "c-1" {
+			leave = o
+		}
+		return true
+	})
+	if got := endKey(namedContainer(leave), leave); got != "Alice = Linger or depart?" {
+		t.Errorf("key of the text-less ending = %q", got)
+	}
+}

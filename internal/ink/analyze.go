@@ -38,6 +38,11 @@ type VarUse struct {
 	// Ordered is set when it is an operand of <, >, <=, >= or of
 	// arithmetic.
 	Ordered bool
+	// ByRef counts the times it is passed by reference to a function
+	// ("^var"): the callee can assign it, out of the scan's sight, so a
+	// rule that needs it never assigned, or assigned only one way, must
+	// reject it. Each also counts as a read and in Other.
+	ByRef int
 	// Other counts the reads whose use the scan does not classify: a
 	// truth test, a comparison with something other than a constant, an
 	// argument, an assignment to another variable, and so on.
@@ -84,7 +89,7 @@ type usesScan struct {
 	lits  map[string]map[int]bool
 	cmps  map[string]map[Cmp]bool
 	stack []sym
-	str   int // depth of string evaluation ("str" … "/str")
+	str   int // depth of string building ("str" … "/str")
 }
 
 // Uses gives, for every declared global, how the story uses it. It reads
@@ -189,24 +194,32 @@ func (sc *usesScan) flush() {
 }
 
 func (sc *usesScan) token(o *Object) {
-	if sc.str > 0 {
-		// Inside "str" … "/str" text and glue build the string; only the
-		// nesting matters.
-		switch {
-		case o.Kind == KCmd && o.Text == "str":
-			sc.str++
-		case o.Kind == KCmd && o.Text == "/str":
+	// "str" … "/str" builds a string: its text and glue push nothing, but
+	// the evaluation inside it (an interpolated value, a conditional) is
+	// scanned like any other, and the finished string is one value.
+	if o.Kind == KCmd && o.Text == "str" {
+		sc.str++
+		return
+	}
+	if o.Kind == KCmd && o.Text == "/str" {
+		if sc.str > 0 {
 			sc.str--
-			if sc.str == 0 {
-				sc.push(sym{})
-			}
 		}
+		sc.push(sym{})
 		return
 	}
 	switch o.Kind {
 	case KInt, KBool:
 		sc.push(sym{kind: symConst, val: o.Int})
-	case KFloat, KDivertTarget, KList, KCountRef, KVarPointer:
+	case KFloat, KDivertTarget, KList, KCountRef:
+		sc.push(sym{})
+	case KVarPointer:
+		// A global passed by reference: the callee can read or assign it.
+		if u := sc.use[o.Text]; u != nil {
+			u.Reads++
+			u.Other++
+			u.ByRef++
+		}
 		sc.push(sym{})
 	case KVarRef:
 		if u := sc.use[o.Text]; u != nil {
@@ -286,8 +299,6 @@ func (sc *usesScan) compare(name, op string, c int) {
 func (sc *usesScan) command(name string) {
 	switch name {
 	case "ev", "/ev", "nop", "thread", "#", "/#":
-	case "str":
-		sc.str = 1
 	case "out":
 		if a := sc.pop(); a.kind == symVar {
 			sc.use[a.name].Printed = true
@@ -521,59 +532,101 @@ func namedContainer(o *Object) *Object {
 
 // EndID is the content-hash id of an "end" or "done" command: 16 hex
 // digits of SHA-256 over the command, its knot or stitch (Named), the
-// static text of the last line before it there, and how many earlier
-// commands of the same kind in that container follow the same line. A
-// line inserted anywhere else (earlier in the same knot, or in another
-// knot) leaves it unchanged; editing the ending's own last line, or
-// moving it to another knot or stitch, changes it.
+// static text of the last line before it in flow (endKey), and how many
+// earlier commands of the same kind in that container have the same
+// line. A line inserted anywhere off the way to it (in another knot, in
+// a sibling choice branch, a new choice in the menu above it) leaves it
+// unchanged; editing that line, or moving the ending to another knot or
+// stitch, changes it.
 func EndID(o *Object) string {
 	box := namedContainer(o)
-	var order []*Object
+	key, seen, past := endKey(box, o), 0, false
 	box.Walk(func(x *Object) bool {
+		if past || x == o {
+			past = true
+			return false
+		}
 		// The root's knots and a knot's stitches have ids of their own.
 		if x != box && x.Parent == box && x.Index < 0 && (box.Parent == nil || box.Parent.Parent == nil) {
 			return false
 		}
-		order = append(order, x)
+		if x.Kind == KCmd && x.Text == o.Text && endKey(box, x) == key {
+			seen++
+		}
 		return true
 	})
-	lines := make([]string, len(order)) // the last line before each command
-	line, cur := "", ""
-	for i, x := range order {
-		switch x.Kind {
-		case KText:
-			cur += x.Text
-		case KNewline, KDivert, KChoice:
-			if cur != "" {
-				line, cur = cur, ""
-			}
-		case KCmd:
-			if cur != "" {
-				lines[i] = cur
-			} else {
-				lines[i] = line
-			}
-		}
-	}
-	key, seen := "", 0
-	at := indexOf(order, o)
-	if at >= 0 {
-		key = lines[at]
-		for i := 0; i < at; i++ {
-			if x := order[i]; x.Kind == KCmd && x.Text == o.Text && lines[i] == key {
-				seen++
-			}
-		}
-	}
 	h := sha256.Sum256([]byte(o.Text + "\x00" + Named(o) + "\x00" + key + "\x00" + strconv.Itoa(seen)))
 	return hex.EncodeToString(h[:])[:16]
 }
 
-func indexOf(order []*Object, o *Object) int {
-	for i, x := range order {
-		if x == o {
+// endKey is the last line before o on its own way down from box: in each
+// container from box to o's, the content before the child that holds o
+// (for a named-only child, such as a choice's content, the content before
+// the choice point that leads to it), into nested content containers but
+// not their named-only children, and leaving out string building, so a
+// choice's label is no line. The text after the last line break counts
+// when there is some. "" when there is no line.
+func endKey(box, o *Object) string {
+	var chain []*Object
+	for x := o; x != nil && x != box; x = x.Parent {
+		chain = append(chain, x)
+	}
+	line, cur, str := "", "", 0
+	var scan func(c *Object, upto int)
+	scan = func(c *Object, upto int) {
+		for _, x := range c.Content[:upto] {
+			switch {
+			case x.Kind == KContainer:
+				scan(x, len(x.Content))
+			case x.Kind == KCmd && x.Text == "str":
+				str++
+			case x.Kind == KCmd && x.Text == "/str":
+				if str > 0 {
+					str--
+				}
+			case str > 0:
+			case x.Kind == KText:
+				cur += x.Text
+			case x.Kind == KNewline || x.Kind == KDivert || x.Kind == KChoice:
+				if cur != "" {
+					line, cur = cur, ""
+				}
+			}
+		}
+	}
+	c := box
+	for i := len(chain) - 1; i >= 0; i-- {
+		x := chain[i]
+		upto := x.Index
+		if upto < 0 || upto > len(c.Content) {
+			upto = choiceInto(c, x)
+		}
+		scan(c, upto)
+		c = x
+	}
+	if cur != "" {
+		return cur
+	}
+	return line
+}
+
+// choiceInto is how much of c's content comes before the way into its
+// named-only child n: up to the choice point or divert in c's content
+// (at any depth) that targets n, or all of it when none does.
+func choiceInto(c, n *Object) int {
+	for i, x := range c.Content {
+		found := false
+		x.Walk(func(y *Object) bool {
+			if (y.Kind == KChoice || y.Kind == KDivert && !y.Var) && !found {
+				if t, err := ResolvePath(y, y.Target); err == nil && t == n {
+					found = true
+				}
+			}
+			return !found && (y == x || y.Index >= 0)
+		})
+		if found {
 			return i
 		}
 	}
-	return -1
+	return len(c.Content)
 }

@@ -13,24 +13,41 @@ func TestClockSet(t *testing.T) {
 	if c.Date() != 0 || c.Since() != 0 {
 		t.Fatalf("zero clock: %d, %v", c.Date(), c.Since())
 	}
-	if jump := c.Set(7, 5); jump != fxHM(7, 5) || c.Date() != 0 {
+	if jump, _ := c.Set(7, 5); jump != fxHM(7, 5) || c.Date() != 0 {
 		t.Errorf("7:05 from midnight: jump %v, date %d", jump, c.Date())
 	}
 	// The same time again moves nothing.
-	if jump := c.Set(7, 5); jump != 0 || c.Since() != fxHM(7, 5) {
+	if jump, _ := c.Set(7, 5); jump != 0 || c.Since() != fxHM(7, 5) {
 		t.Errorf("7:05 again: jump %v, at %v", jump, c.Since())
 	}
 	// Later the same day.
-	if jump := c.Set(23, 50); jump != fxHM(16, 45) || c.Date() != 0 {
+	if jump, _ := c.Set(23, 50); jump != fxHM(16, 45) || c.Date() != 0 {
 		t.Errorf("23:50: jump %v, date %d", jump, c.Date())
 	}
 	// Earlier than now: rolls to the next day.
-	if jump := c.Set(7, 5); jump != fxHM(7, 15) || c.Date() != 1 || c.Since() != 24*time.Hour+fxHM(7, 5) {
+	if jump, _ := c.Set(7, 5); jump != fxHM(7, 15) || c.Date() != 1 || c.Since() != 24*time.Hour+fxHM(7, 5) {
 		t.Errorf("7:05 after 23:50: jump %v, date %d, at %v", jump, c.Date(), c.Since())
 	}
 	// A minute earlier than now: almost a whole day.
-	if jump := c.Set(7, 4); jump != 24*time.Hour-time.Minute || c.Date() != 2 {
+	if jump, _ := c.Set(7, 4); jump != 24*time.Hour-time.Minute || c.Date() != 2 {
 		t.Errorf("7:04 after 7:05: jump %v, date %d", jump, c.Date())
+	}
+}
+
+// A time off the clock face is refused and moves nothing.
+func TestClockSetOutOfRange(t *testing.T) {
+	var c Clock
+	c.Set(23, 0)
+	for _, hm := range [][2]int{{24, 0}, {25, 0}, {7, 60}, {7, 75}, {-1, 0}, {7, -1}} {
+		if jump, ok := c.Set(hm[0], hm[1]); ok || jump != 0 || c.Since() != fxHM(23, 0) {
+			t.Errorf("Set(%d, %d): jump %v, ok %v, at %v", hm[0], hm[1], jump, ok, c.Since())
+		}
+	}
+	if jump, ok := c.Set(23, 59); !ok || jump != 59*time.Minute {
+		t.Errorf("Set(23, 59): jump %v, ok %v", jump, ok)
+	}
+	if jump, ok := c.Set(0, 0); !ok || jump != time.Minute || c.Date() != 1 {
+		t.Errorf("Set(0, 0): jump %v, ok %v, date %d", jump, ok, c.Date())
 	}
 }
 
@@ -70,7 +87,7 @@ func TestClockDateAcrossMidnight(t *testing.T) {
 		t.Errorf("after the long wait: day %d at %v", c.Date(), c.Since())
 	}
 	// Setting a time on the new day stays on it.
-	if jump := c.Set(9, 0); c.Date() != 1 || jump != fxHM(8, 36) {
+	if jump, _ := c.Set(9, 0); c.Date() != 1 || jump != fxHM(8, 36) {
 		t.Errorf("9:00: day %d, jump %v", c.Date(), jump)
 	}
 	// Several days of waiting.

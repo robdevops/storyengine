@@ -135,3 +135,59 @@ func TestPlaceCandidates(t *testing.T) {
 		t.Errorf("nine values: %v", got)
 	}
 }
+
+// fxChoiceShow is a choice whose label shows v (string building).
+func fxChoiceShow(v string) string {
+	return fmt.Sprintf(`"ev","str","^You have ","ev",{"VAR?":%q},"out","/ev","/str","/ev",{"*":"later","flg":20},`, v)
+}
+
+// fxChoiceSum is a choice whose label shows v + 1.
+func fxChoiceSum(v string) string {
+	return fmt.Sprintf(`"ev","str","^Day ","ev",{"VAR?":%q},1,"+","out","/ev","/str","/ev",{"*":"later","flg":20},`, v)
+}
+
+// Reads inside a choice's label count like any other.
+func TestDetectReadsInChoiceLabels(t *testing.T) {
+	decl := fxGlobals{{"spot", "0"}, {"day", "0"}, {"coins", "100"}}
+	var body []string
+	for i := 1; i <= 10; i++ {
+		body = append(body, fxSet("spot", i))
+	}
+	body = append(body, fxChoiceShow("spot"), fxChoiceSum("day"),
+		fxSub("coins", 30), fxCmp("coins", ">", 0), fxChoiceShow("coins"))
+	u := fxUses(t, fxStory(decl, body...))
+	if got := PlaceCandidates(u); len(got) != 0 {
+		t.Errorf("PlaceCandidates = %v, want none (spot is shown in a label)", got)
+	}
+	if name, _ := DayVar(u, true); name != "day" {
+		t.Errorf("DayVar = %q, want day (read only in a label)", name)
+	}
+	if got := FloorSet(u); !reflect.DeepEqual(got, []string{"coins"}) {
+		t.Errorf("FloorSet = %v, want [coins] (printed only in a label)", got)
+	}
+}
+
+// A global passed by reference can be assigned by the callee: it is no
+// day counter, no place and not in the floor set.
+func TestDetectByRef(t *testing.T) {
+	ref := func(v string) string {
+		return fmt.Sprintf(`"ev",{"^var":%q,"ci":-1},"/ev",{"f()":"later"},"pop",`, v)
+	}
+	decl := fxGlobals{{"day", "0"}, {"coins", "100"}, {"spot", "0"}}
+	body := []string{fxCmp("day", "<", 3), ref("day"),
+		fxSub("coins", 30), fxPrint("coins"), fxCmp("coins", ">", 0), ref("coins")}
+	for i := 1; i <= 10; i++ {
+		body = append(body, fxSet("spot", i))
+	}
+	body = append(body, ref("spot"))
+	u := fxUses(t, fxStory(decl, body...))
+	if name, _ := DayVar(u, true); name != "" {
+		t.Errorf("DayVar = %q, want none", name)
+	}
+	if got := FloorSet(u); len(got) != 0 {
+		t.Errorf("FloorSet = %v, want none", got)
+	}
+	if got := PlaceCandidates(u); len(got) != 0 {
+		t.Errorf("PlaceCandidates = %v, want none", got)
+	}
+}
