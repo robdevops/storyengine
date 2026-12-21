@@ -400,6 +400,9 @@ func readTwee(v variant) (*story.Story, error) {
 		st.Notes = append(st.Notes, note)
 	}
 	st.Derived = append(detail, more...)
+	if len(st.Sounds()) > 0 {
+		st.Sound = packageSound(v.app)
+	}
 	if m := mapFor(v, st); m != nil {
 		st.Map = m
 		st.Derived = append(st.Derived, m.summary())
