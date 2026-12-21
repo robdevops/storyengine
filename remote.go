@@ -39,9 +39,10 @@ import (
 // .storyengine-fixes-index.json, and fetched again at most once a day.
 // Downloads happen while the packages are read, as the engine starts,
 // reloads or check runs: a request waits at most remoteTimeout, and all
-// of them at most remoteBudget a run, each reload being one (newRun); after that, or when the address can't be
-// reached, what was kept from before is used, else nothing. Nothing
-// fetched is run: a downloaded file is only ever read as a fix file.
+// of them at most remoteBudget a run, each reload being one (newRun).
+// After that, or when the address can't be reached, what was kept from
+// before is used, else nothing. Nothing fetched is run: a downloaded
+// file is only ever read as a fix file.
 
 // The limits and names of downloads.
 const (
