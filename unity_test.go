@@ -10,6 +10,7 @@ import (
 	"image/color"
 	"image/png"
 	"maps"
+	"math/rand/v2"
 	"os"
 	"path"
 	"path/filepath"
@@ -484,6 +485,61 @@ func TestUnityPicture(t *testing.T) {
 		if _, err := unityPicture(dir, name); err == nil {
 			t.Errorf("%s: no error", name)
 		}
+	}
+}
+
+// noise is w by h pixels of random opaque colours, which a PNG can't
+// make much smaller.
+func noise(w, h int) []byte {
+	r := rand.New(rand.NewPCG(1, 2))
+	b := make([]byte, 4*w*h)
+	for i := range b {
+		b[i] = byte(r.Uint32())
+		if i%4 == 3 {
+			b[i] = 255
+		}
+	}
+	return b
+}
+
+// TestUnityPictureFits: a sprite whose PNG would be over the bot's limit
+// is shrunk, its shape kept, till it is under it.
+func TestUnityPictureFits(t *testing.T) {
+	const w, h = 1024, 768 // about 2.4 MB as a PNG
+	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
+	tex := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "a", Width: w, Height: h, Format: crunch.RGBA32, Data: noise(w, h)}.Bytes())
+	r := [4]float32{0, 0, w, h}
+	id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
+	dir := t.TempDir()
+	writeTree(t, dir, fungustest.Build(s))
+	b, err := unityPicture(dir, fmt.Sprintf("level0/0/%d.png", id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := pngOf(t, b)
+	if len(b) > maxPicture || m.Bounds().Dx() >= w || m.Bounds().Dx()*h/w-m.Bounds().Dy() > 1 {
+		t.Fatalf("%d bytes, %v", len(b), m.Bounds())
+	}
+}
+
+// TestFitPNG: a picture that fits is kept as it is; one that can't fit
+// even when small is an error.
+func TestFitPNG(t *testing.T) {
+	m := image.NewNRGBA(image.Rect(0, 0, 300, 100))
+	copy(m.Pix, noise(300, 100))
+	b, err := fitPNG(m, 1<<20)
+	if err != nil || pngOf(t, b).Bounds() != m.Rect {
+		t.Fatalf("a picture that fits: %v", err)
+	}
+	b, err = fitPNG(m, 20<<10)
+	if err != nil || len(b) > 20<<10 {
+		t.Fatalf("shrunk: %d bytes, %v", len(b), err)
+	}
+	if r := pngOf(t, b).Bounds(); r.Dx() >= 300 || max(r.Dx()-3*r.Dy(), 3*r.Dy()-r.Dx()) > 3 {
+		t.Fatalf("shrunk to %v", r)
+	}
+	if _, err := fitPNG(m, 10); err == nil {
+		t.Fatal("no error for a limit no picture fits")
 	}
 }
 

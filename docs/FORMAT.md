@@ -1358,8 +1358,9 @@ by its shape, never by its name:
   sprite's part of its texture, read from the build when first posted and
   sent as a PNG: Unity's crunched DXT1 and DXT5 textures, plain DXT1
   and DXT5, and 8-, 16-, 24- and 32-bit pixels are read, in the
-  texture or streamed from a `.resS` file. A picture that can't be
-  read is logged, and its line posted without it.
+  texture or streamed from a `.resS` file. A PNG over the bot's 2 MB
+  limit is drawn smaller, its shape kept, till it fits. A picture that
+  can't be read is logged, and its line posted without it.
 - **Scene illustrations:** the Unity reader uses the original sprites
   for an unambiguous opening view and large UI images revealed through
   activation, a fade-in or a switch to another view. A fade immediately

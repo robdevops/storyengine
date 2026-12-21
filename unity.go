@@ -505,11 +505,37 @@ func unityPicture(data, name string) ([]byte, error) {
 			float64(target.Dx()), float64(target.Dy()), dst.Rect)
 		sprite = dst
 	}
-	var out bytes.Buffer
-	if err := png.Encode(&out, sprite); err != nil {
-		return nil, err
+	return fitPNG(sprite, maxPicture)
+}
+
+// The steps by which fitPNG shrinks a picture: each time to this share
+// of its size, down to this many pixels on its longer side.
+const (
+	fitShrink  = 0.85
+	fitMinSide = 64
+)
+
+// fitPNG is m as a PNG of at most limit bytes: as it is if it fits, else
+// shrunk, its shape kept, till it does. An error if it is over limit
+// even at fitMinSide pixels on its longer side.
+func fitPNG(m image.Image, limit int) ([]byte, error) {
+	b := m.Bounds()
+	w, h := b.Dx(), b.Dy()
+	for {
+		var out bytes.Buffer
+		if err := png.Encode(&out, m); err != nil {
+			return nil, err
+		}
+		if out.Len() <= limit {
+			return out.Bytes(), nil
+		}
+		if max(w, h) <= fitMinSide {
+			return nil, fmt.Errorf("a picture is over %d MB even at %d pixels across", limit>>20, fitMinSide)
+		}
+		scale := max(fitShrink, float64(fitMinSide)/float64(max(w, h)))
+		w, h = max(int(float64(w)*scale), 1), max(int(float64(h)*scale), 1)
+		m = resample.Scale(m, w, h)
 	}
-	return out.Bytes(), nil
 }
 
 func unitySprite(b *unity.Build, from *unity.SFile, ref unity.PPtr) (image.Image, error) {
