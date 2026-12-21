@@ -243,6 +243,54 @@ func TestHotspots(t *testing.T) {
 	}
 }
 
+// TestHotspotLabels: a hotspot is labelled by the caption its button
+// shows, on its own game object or the one text below it, and by its
+// message if it has none, several, or one too long for a label.
+func TestHotspotLabels(t *testing.T) {
+	const on, str = 2, 5
+	s := &fungustest.Scene{Path: "Assets/Porch.unity"}
+	fc := s.Object("Porch", true)
+	flow := s.Add(fc, "Fungus", "Flowchart", fungustest.Flowchart())
+	text := func(obj int64, caption string) {
+		var w unitytest.W
+		s.AddTo(obj, fungustest.UI, "UnityEngine.UI", "Text", true, w.Str(caption).Out())
+	}
+	place := func(obj int64, kids ...int64) {
+		var refs []unitytest.Ref
+		for _, k := range kids {
+			refs = append(refs, fungustest.Ref(s.Raw(224, unitytest.Transform{GameObject: fungustest.Ref(k), Rect: true}.Bytes())))
+		}
+		s.Raw(224, unitytest.Transform{GameObject: fungustest.Ref(obj), Children: refs, Rect: true}.Bytes())
+	}
+	button := func(message string, captions ...string) {
+		obj := s.Object(message, true)
+		s.AddTo(obj, fungustest.UI, "UnityEngine.UI", "Button", true,
+			fungustest.Event(fungustest.Call{Target: flow, Method: "SendFungusMessage", Mode: str, Arg: message, State: on}))
+		var kids []int64
+		for _, c := range captions {
+			k := s.Object("Caption", true)
+			text(k, c)
+			kids = append(kids, k)
+		}
+		place(obj, kids...)
+	}
+	button("door", "Open  the\ndoor")
+	button("bell")
+	button("gate", "Left", "Right")
+	button("shed", strings.Repeat("Bob ", 20))
+	own := s.Object("window", true)
+	s.AddTo(own, fungustest.UI, "UnityEngine.UI", "Button", true,
+		fungustest.Event(fungustest.Call{Target: flow, Method: "SendFungusMessage", Mode: str, Arg: "window", State: on}))
+	text(own, "Look out")
+	var got []string
+	for _, h := range read(t, false, s).Scenes[0].Hotspots {
+		got = append(got, h.Message+"="+h.Label)
+	}
+	if want := []string{"door=Open the door", "bell=bell", "gate=gate", "shed=shed", "window=Look out"}; !slices.Equal(got, want) {
+		t.Errorf("labels %q, want %q", got, want)
+	}
+}
+
 // TestHotspotParents: a hotspot has the game objects above it, nearest
 // first, with whether each starts active, found by each transform's
 // father or, failing that, by the transform that has it as a child.

@@ -223,10 +223,11 @@ type Var struct {
 }
 
 // Hotspot is something in a scene that sends a Fungus message when
-// clicked: the message, a label for it, the flowchart it goes to (nil
-// for every flowchart), its game object, whether that and its
-// component start active, and the game objects above it, nearest first:
-// it can be clicked only while they are all active too.
+// clicked: the message, a label for it (the caption its button shows,
+// else the message), the flowchart it goes to (nil for every
+// flowchart), its game object, whether that and its component start
+// active, and the game objects above it, nearest first: it can be
+// clicked only while they are all active too.
 type Hotspot struct {
 	Message, Label string
 	Flowchart      *Flowchart
@@ -770,6 +771,7 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 	if len(s.Clicks) > 0 {
 		r.readClickText(s, tr, objs)
 	}
+	s.hotspotLabels()
 	r.dialogs(s, tr, objs, byID)
 	return s, nil
 }
