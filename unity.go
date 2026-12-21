@@ -6,25 +6,20 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"image/draw"
-	"image/png"
 	"io"
 	"math"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/robdevops/storyengine/internal/clr"
-	"github.com/robdevops/storyengine/internal/crunch"
 	"github.com/robdevops/storyengine/internal/fungus"
 	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/layout"
 	"github.com/robdevops/storyengine/story"
-	xdraw "golang.org/x/image/draw"
 )
 
 // A game package can also be a Unity build of a Fungus game made with
@@ -487,7 +482,7 @@ func readUnity(v variant) (*story.Story, error) {
 	}
 	if n := st.MacroUses("img") + st.MacroUses("offerimg"); n > 0 {
 		data := v.unity
-		st.Picture = &story.Picture{Open: func(name string) ([]byte, error) { return unityPicture(data, name) }}
+		st.Picture = &story.Picture{Open: func(name string) ([]byte, error) { return unityPicture(data, name) }, Slow: true}
 	}
 	st.Derived = append(st.Derived, derived...)
 	return st, nil
@@ -557,111 +552,6 @@ func unityCompositeOver(composite, backdrop string) bool {
 		return false
 	}
 	return backdrop == path.Join(path.Dir(path.Dir(dir)), parts[0], parts[1]+".png")
-}
-
-// unityPicture is the picture, a PNG, that name (as unityPictureName
-// gives it) names in the build whose data folder is data: the sprite's
-// part of its texture.
-func unityPicture(data, name string) ([]byte, error) {
-	parts := strings.Split(strings.TrimSuffix(name, ".png"), "/")
-	if len(parts) < 3 {
-		return nil, fmt.Errorf("no picture %q in a Unity build", name)
-	}
-	file := strings.Join(parts[:len(parts)-2], "/")
-	fileID, err1 := strconv.ParseInt(parts[len(parts)-2], 10, 32)
-	layer := strings.Split(parts[len(parts)-1], "~")
-	pathID, err2 := strconv.ParseInt(layer[0], 10, 64)
-	if err1 != nil || err2 != nil {
-		return nil, fmt.Errorf("no picture %q in a Unity build", name)
-	}
-	ub, err := openUnity(data, false)
-	if err != nil {
-		return nil, err
-	}
-	defer ub.Close()
-	b, err := unity.OpenBuild(ub.fs)
-	if err != nil {
-		return nil, err
-	}
-	defer b.Close()
-	from, err := b.File(file)
-	if err != nil {
-		return nil, err
-	}
-	sprite, err := unitySprite(b, from, unity.PPtr{FileID: int32(fileID), PathID: pathID})
-	if err != nil {
-		return nil, err
-	}
-	if len(layer) > 1 {
-		if len(layer) != 7 {
-			return nil, fmt.Errorf("invalid Unity overlay")
-		}
-		var values [6]int64
-		for i, raw := range layer[1:] {
-			n, err := strconv.ParseInt(raw, 10, 64)
-			if err != nil || i == 0 && (n < 0 || n > math.MaxInt32) ||
-				i >= 2 && (n < -4*overlayUnits || n > 4*overlayUnits) {
-				return nil, fmt.Errorf("invalid Unity overlay")
-			}
-			values[i] = n
-		}
-		base, err := unitySprite(b, from, unity.PPtr{FileID: int32(values[0]), PathID: values[1]})
-		if err != nil {
-			return nil, err
-		}
-		bounds := base.Bounds()
-		dst := image.NewRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
-		draw.Draw(dst, dst.Bounds(), base, bounds.Min, draw.Src)
-		target := image.Rect(
-			int(values[2]*int64(bounds.Dx())/overlayUnits), int(values[3]*int64(bounds.Dy())/overlayUnits),
-			int(values[4]*int64(bounds.Dx())/overlayUnits), int(values[5]*int64(bounds.Dy())/overlayUnits))
-		xdraw.BiLinear.Scale(dst, target, sprite, sprite.Bounds(), draw.Over, nil)
-		sprite = dst
-	}
-	var out bytes.Buffer
-	if err := png.Encode(&out, sprite); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
-}
-
-func unitySprite(b *unity.Build, from *unity.SFile, ref unity.PPtr) (image.Image, error) {
-	sf, o, err := b.Resolve(from, ref)
-	if err != nil {
-		return nil, err
-	}
-	sp, err := sf.Sprite(o)
-	if err != nil {
-		return nil, err
-	}
-	tf, o, err := b.Resolve(sf, sp.Texture)
-	if err != nil {
-		return nil, err
-	}
-	t, err := tf.Texture2D(o)
-	if err != nil {
-		return nil, err
-	}
-	pix := t.Data
-	if t.Stream != "" && t.StreamSize > 0 {
-		r, n, err := b.Resource(t.Stream)
-		if err != nil {
-			return nil, err
-		}
-		if t.StreamOffset > n || t.StreamSize > n-t.StreamOffset || uint64(t.StreamSize) > maxEntry {
-			return nil, fmt.Errorf("%w: a texture past the end of %q", unity.ErrFormat, t.Stream)
-		}
-		pix = make([]byte, t.StreamSize)
-		if _, err := r.ReadAt(pix, t.StreamOffset); err != nil && !errors.Is(err, io.EOF) {
-			return nil, err
-		}
-	}
-	m, err := crunch.Texture(int(t.Format), int(t.Width), int(t.Height), pix)
-	if err != nil {
-		return nil, fmt.Errorf("texture of format %d: %w", t.Format, err)
-	}
-	r := sp.TextureRect
-	return crunch.Cut(m, r.X, r.Y, r.W, r.H), nil
 }
 
 func sum(m map[string]int) int {

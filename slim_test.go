@@ -13,7 +13,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/robdevops/storyengine/internal/crunch"
 	"github.com/robdevops/storyengine/internal/fungus/fungustest"
+	"github.com/robdevops/storyengine/internal/unity"
+	"github.com/robdevops/storyengine/internal/unity/unitytest"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -419,15 +422,27 @@ func TestSlimFolder(t *testing.T) {
 // of its data folder storyengine opens, its scenes, its code and the
 // resource file the postcard's pixels stream from, in the zip's layout
 // and stored as they were; not its player, libraries, Mono's files, its
-// sounds' resource file, another resource file, or macOS's copies. It
-// plays the same, as check -v reads it, is the same bytes each time, and
-// is not written if it would not play the same.
+// sounds' resource file, another resource file, a file of pictures the
+// story never shows, or macOS's copies. It plays the same, as check -v
+// reads it, is the same bytes each time, and is not written if it would
+// not play the same.
 func TestSlimUnity(t *testing.T) {
-	const stream = "sharedassets1.resS"
+	const stream, unused = "sharedassets1.resS", "sharedassets3.assets"
 	files := map[string][]byte{}
-	for name, b := range fungustest.Build(gardenScenesStreamed(stream)...) {
+	scenes := gardenScenesStreamed(stream)
+	for name, b := range fungustest.Build(scenes...) {
 		files[gardenData+"/"+name] = b
 	}
+	// The build refers to a file of pictures the story never shows.
+	var gm, other unitytest.File
+	gm.Externals = []string{unused}
+	var paths []string
+	for _, sc := range scenes {
+		paths = append(paths, sc.Path)
+	}
+	gm.Add(1, 141, unitytest.BuildSettings(paths...))
+	files[gardenData+"/"+unityManager] = gm.Bytes()
+	other.Add(1, unity.ClassTexture2D, unitytest.Texture{Name: "other", Width: 4, Height: 4, Format: crunch.RGBA32, Data: make([]byte, 4*4*4)}.Bytes())
 	for name, b := range fungustest.Assemblies() {
 		files[gardenData+"/Managed/"+name+".dll"] = b
 	}
@@ -442,6 +457,7 @@ func TestSlimUnity(t *testing.T) {
 		gardenData + "/Managed/Extra/Bob.dll":            []byte("MZ"),
 		gardenData + "/Resources/UnityPlayer.png":        []byte("\x89PNG"),
 		gardenData + "/boot.config":                      []byte("cfg"),
+		gardenData + "/" + unused:                        other.Bytes(),
 	}
 	all := maps.Clone(files)
 	maps.Copy(all, dropped)

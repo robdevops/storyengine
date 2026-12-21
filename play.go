@@ -1856,9 +1856,14 @@ func (s *server) tick(chat string) {
 			break
 		}
 		text, _, pic := lineParts(line)
+		s.readAheadLocked(p)
 		mapped, wait := s.mapLineLocked(chat, ch, p, text, pic, now)
 		if wait { // its map's picture, still being drawn: no "typing…" meanwhile
 			p.Due, p.Typing = now.Add(mapRetry), now.Add(mapRetry)
+			break
+		}
+		if !mapped && s.pictureWaitLocked(chat, p, pic, now) { // its picture, still being read
+			p.Due, p.Typing = now.Add(pictureRetry), now.Add(pictureRetry)
 			break
 		}
 		p.Lines = p.Lines[1:]
@@ -2115,7 +2120,9 @@ func italicLine(line string) string {
 
 // pictureLocked is the picture file of story id's package, as a post's
 // image: kept in a bounded cache; false if it can't be read, or is over
-// maxPicture, and logs why. s.mu is held.
+// maxPicture, and logs why. A story's picture that is slow to read is
+// read ahead, outside s.mu (loadPictureLocked): false if it is not read
+// yet. s.mu is held.
 func (s *server) pictureLocked(id, file string) (addon.Image, bool) {
 	key := id + "\x00" + file
 	if img, ok := s.pictures[key]; ok {
@@ -2124,7 +2131,10 @@ func (s *server) pictureLocked(id, file string) (addon.Image, bool) {
 		s.pictureOrder[len(s.pictureOrder)-1] = key
 		return img, img.Data != ""
 	}
-	var img addon.Image
+	if s.slowPicturesLocked(id) {
+		s.log.Printf("story %s: a picture isn't read yet, or took too long to read: its line is posted without it", id)
+		return addon.Image{}, false
+	}
 	st := s.stories[id]
 	var open func(string) ([]byte, error)
 	switch {
@@ -2136,22 +2146,39 @@ func (s *server) pictureLocked(id, file string) (addon.Image, bool) {
 	}
 	if open == nil {
 		s.log.Printf("story %s: no picture reader: its line is posted without the picture", id)
-	} else {
-		b, err := open(file)
-		switch {
-		case err != nil:
-			s.log.Printf("story %s: a picture can't be read: %v", id, err)
-		case len(b) > maxPicture:
-			s.log.Printf("story %s: a picture is over %d MB: its line is posted without it", id, maxPicture>>20)
-		default:
-			img = addon.Image{Data: base64.StdEncoding.EncodeToString(b), MimeType: imageType(file), Name: path.Base(file)}
-		}
+		return s.keepPictureLocked(key, addon.Image{})
 	}
+	b, err := open(file)
+	return s.keepPictureLocked(key, s.pictureOf(id, file, b, err))
+}
+
+// pictureOf is the picture file of story id's package, read as b or
+// not, with err, as a post's image; its Data is "" if it can't be read
+// or is over maxPicture, and the log says why.
+func (s *server) pictureOf(id, file string, b []byte, err error) addon.Image {
+	switch {
+	case err != nil:
+		s.log.Printf("story %s: a picture can't be read: %v", id, err)
+	case len(b) > maxPicture:
+		s.log.Printf("story %s: a picture is over %d MB: its line is posted without it", id, maxPicture>>20)
+	default:
+		return addon.Image{Data: base64.StdEncoding.EncodeToString(b), MimeType: imageType(file), Name: path.Base(file)}
+	}
+	return addon.Image{}
+}
+
+// keepPictureLocked keeps img, by key, in the bounded cache of pictures,
+// and is it, and whether it has data. s.mu is held.
+func (s *server) keepPictureLocked(key string, img addon.Image) (addon.Image, bool) {
 	if s.pictures == nil {
 		s.pictures = map[string]addon.Image{}
 	}
 	const maxCachedPictures = 128
 	const maxCachedPictureBytes = 16 << 20
+	if old, ok := s.pictures[key]; ok {
+		s.pictureBytes -= len(old.Data)
+		s.pictureOrder = slices.DeleteFunc(s.pictureOrder, func(k string) bool { return k == key })
+	}
 	s.pictures[key] = img
 	s.pictureOrder = append(s.pictureOrder, key)
 	s.pictureBytes += len(img.Data)

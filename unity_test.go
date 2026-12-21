@@ -10,6 +10,7 @@ import (
 	"image/color"
 	"image/png"
 	"maps"
+	"math/rand/v2"
 	"os"
 	"path"
 	"path/filepath"
@@ -568,6 +569,224 @@ func TestUnityPicture(t *testing.T) {
 		if _, err := unityPicture(dir, name); err == nil {
 			t.Errorf("%s: no error", name)
 		}
+	}
+}
+
+// noise is w by h pixels of random opaque colours, which a PNG can't
+// make much smaller.
+func noise(w, h int) []byte {
+	r := rand.New(rand.NewPCG(1, 2))
+	b := make([]byte, 4*w*h)
+	for i := range b {
+		b[i] = byte(r.Uint32())
+		if i%4 == 3 {
+			b[i] = 255
+		}
+	}
+	return b
+}
+
+// TestUnityPictureFits: a sprite whose PNG would be over the bot's limit
+// is shrunk, its shape kept, till it is under it.
+func TestUnityPictureFits(t *testing.T) {
+	const w, h = 1024, 768 // about 2.4 MB as a PNG
+	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
+	tex := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "a", Width: w, Height: h, Format: crunch.RGBA32, Data: noise(w, h)}.Bytes())
+	r := [4]float32{0, 0, w, h}
+	id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
+	dir := t.TempDir()
+	writeTree(t, dir, fungustest.Build(s))
+	b, err := unityPicture(dir, fmt.Sprintf("level0/0/%d.png", id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := pngOf(t, b)
+	if len(b) > maxPicture || m.Bounds().Dx() >= w || m.Bounds().Dx()*h/w-m.Bounds().Dy() > 1 {
+		t.Fatalf("%d bytes, %v", len(b), m.Bounds())
+	}
+}
+
+// TestFitPNG: a picture that fits is kept as it is; one that can't fit
+// even when small is an error.
+func TestFitPNG(t *testing.T) {
+	m := image.NewNRGBA(image.Rect(0, 0, 300, 100))
+	copy(m.Pix, noise(300, 100))
+	b, err := fitPNG(m, 1<<20)
+	if err != nil || pngOf(t, b).Bounds() != m.Rect {
+		t.Fatalf("a picture that fits: %v", err)
+	}
+	b, err = fitPNG(m, 20<<10)
+	if err != nil || len(b) > 20<<10 {
+		t.Fatalf("shrunk: %d bytes, %v", len(b), err)
+	}
+	if r := pngOf(t, b).Bounds(); r.Dx() >= 300 || max(r.Dx()-3*r.Dy(), 3*r.Dy()-r.Dx()) > 3 {
+		t.Fatalf("shrunk to %v", r)
+	}
+	if _, err := fitPNG(m, 10); err == nil {
+		t.Fatal("no error for a limit no picture fits")
+	}
+}
+
+// TestUnityPictureForms: a picture reads the same from a build in a
+// folder, a zipped one, stored or compressed, and a zipped one whose
+// files are in a bundle of small blocks, its pixels in the texture or
+// streamed from a resource file in the bundle or beside it. Each is
+// read from the build's index, which is read once and kept, read again
+// once the build is replaced, in a folder any of its files, and dropped
+// once unused for unityIndexIdle.
+func TestUnityPictureForms(t *testing.T) {
+	const w, h = 64, 64
+	pix := noise(w, h)
+	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
+	inData := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "a", Width: w, Height: h, Format: crunch.RGBA32, Data: pix}.Bytes())
+	streamed := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "b", Width: w, Height: h, Format: crunch.RGBA32,
+		Stream: "pictures.resS", Offset: 3, Size: uint32(len(pix))}.Bytes())
+	r := [4]float32{8, 8, 32, 16}
+	var names []string
+	for _, tex := range []int64{inData, streamed} {
+		id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
+		names = append(names, fmt.Sprintf("level0/0/%d.png", id))
+	}
+	loose := fungustest.Build(s)
+	resS := append([]byte("Bob"), pix...)
+	folder := map[string][]byte{"pictures.resS": resS}
+	maps.Copy(folder, loose)
+	bundle := unitytest.Bundle{BlockSize: 1 << 10}
+	for _, name := range slices.Sorted(maps.Keys(loose)) {
+		bundle.Add(name, loose[name], true)
+	}
+	inBundle := bundle
+	inBundle.Add("pictures.resS", resS, false)
+	besides := map[string][]byte{"data.unity3d": bundle.Bytes(), "pictures.resS": resS}
+	root := t.TempDir()
+	dir := filepath.Join(root, gardenData)
+	writeTree(t, dir, folder)
+	forms := map[string]string{"folder": dir}
+	for form, files := range map[string]map[string][]byte{
+		"in its bundle":     {"data.unity3d": inBundle.Bytes()},
+		"beside its bundle": besides,
+		"loose":             folder,
+	} {
+		in := map[string][]byte{}
+		for name, b := range files {
+			in[gardenData+"/"+name] = b
+		}
+		for _, deflate := range []bool{false, true} {
+			p := filepath.Join(root, fmt.Sprintf("%s %v.zip", form, deflate))
+			if err := os.WriteFile(p, zipTree(t, "Garden", in, deflate), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			forms[fmt.Sprintf("%s, compressed %v", form, deflate)] = p + "!Garden/" + gardenData
+		}
+	}
+	want := map[string][]byte{}
+	for _, name := range names {
+		b, err := unityPicture(dir, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := pngOf(t, b); m.Bounds().Dx() != 32 || m.Bounds().Dy() != 16 {
+			t.Fatalf("%s: %v", name, m.Bounds())
+		}
+		want[name] = b
+	}
+	for form, data := range forms {
+		for _, name := range names {
+			if b, err := unityPicture(data, name); err != nil || !bytes.Equal(b, want[name]) {
+				t.Errorf("%s, %s: %v", form, name, err)
+			}
+		}
+	}
+
+	data := forms["in its bundle, compressed true"]
+	unityIndexes.Lock()
+	kept := unityIndexes.m[data]
+	unityIndexes.Unlock()
+	if kept == nil {
+		t.Fatal("no index kept")
+	}
+	if _, err := unityPicture(data, names[0]); err != nil {
+		t.Fatal(err)
+	}
+	unityIndexes.Lock()
+	again := unityIndexes.m[data]
+	unityIndexes.Unlock()
+	if again != kept {
+		t.Error("the index read again for a build that hasn't changed")
+	}
+	zipPath, _, _ := strings.Cut(data, "!")
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(zipPath, later, later); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := unityPicture(data, names[0]); err != nil {
+		t.Fatal(err)
+	}
+	unityIndexes.Lock()
+	again = unityIndexes.m[data]
+	unityIndexes.Unlock()
+	if again == kept {
+		t.Error("the index kept for a build replaced")
+	}
+	unityIndexes.Lock()
+	next := sweepUnityIndexesLocked(time.Now())
+	_, ok := unityIndexes.m[data]
+	unityIndexes.Unlock()
+	if !ok {
+		t.Error("an index in use dropped")
+	}
+	if next <= 0 || next > unityIndexIdle {
+		t.Errorf("the next sweep in %v", next)
+	}
+	unityIndexes.Lock()
+	sweepUnityIndexesLocked(time.Now().Add(unityIndexIdle))
+	_, ok = unityIndexes.m[data]
+	unityIndexes.Unlock()
+	if ok {
+		t.Error("an unused index kept")
+	}
+
+	// In a folder, a build is told from another by any of its files.
+	if _, err := unityPicture(dir, names[1]); err != nil {
+		t.Fatal(err)
+	}
+	unityIndexes.Lock()
+	kept = unityIndexes.m[dir]
+	unityIndexes.Unlock()
+	if err := os.WriteFile(filepath.Join(dir, "pictures.resS"), append([]byte("Alice"), pix...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := unityPicture(dir, names[1]); err != nil {
+		t.Fatal(err)
+	}
+	unityIndexes.Lock()
+	again = unityIndexes.m[dir]
+	unityIndexes.Unlock()
+	if again == kept {
+		t.Error("the index kept for a folder build one of whose files was replaced")
+	}
+}
+
+// TestUnityPictureSide: a picture larger than unityPictureSide is drawn
+// that size on its longer side, its shape kept.
+func TestUnityPictureSide(t *testing.T) {
+	const w, h = 2 * unityPictureSide, 64
+	var px []byte
+	for range w * h {
+		px = append(px, 0, 128, 0, 255)
+	}
+	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
+	tex := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "a", Width: w, Height: h, Format: crunch.RGBA32, Data: px}.Bytes())
+	r := [4]float32{0, 0, w, h}
+	id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
+	dir := t.TempDir()
+	writeTree(t, dir, fungustest.Build(s))
+	b, err := unityPicture(dir, fmt.Sprintf("level0/0/%d.png", id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := pngOf(t, b); !solid(m, unityPictureSide, h/2, color.NRGBA{0, 128, 0, 255}) {
+		t.Fatalf("%v, %v", m.Bounds(), m.At(0, 0))
 	}
 }
 

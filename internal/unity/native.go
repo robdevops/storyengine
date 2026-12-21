@@ -75,6 +75,7 @@ type Texture2D struct {
 	Data                     []byte
 	Stream                   string
 	StreamOffset, StreamSize int64
+	dataAt                   int64 // where Data starts in the object's data
 }
 
 // Sprite is a picture cut from a texture.
@@ -282,6 +283,8 @@ func (f *SFile) Texture2D(o Object) (Texture2D, error) {
 		if since(Unity2020_2) {
 			c.bytes() // platform data
 		}
+		// Data starts after its length.
+		t.dataAt = int64(c.p) + 4
 		t.Data = c.bytes()
 		if since(Unity2020) {
 			t.StreamOffset = int64(c.u64())
