@@ -149,7 +149,7 @@ func hasPost(posts []string, want string) bool { return slices.Contains(posts, w
 // TestParserGameAutosave: each command is one run of the interpreter
 // from the play's autosave, with no history replayed, for Glulx and
 // Z-code alike; the play goes on after a restart, and its autosave
-// goes once it is replaced.
+// goes once it is stopped or replaced.
 func TestParserGameAutosave(t *testing.T) {
 	for _, zcode := range []bool{false, true} {
 		t.Run(fmt.Sprint("zcode=", zcode), func(t *testing.T) {
@@ -182,9 +182,13 @@ func TestParserGameAutosave(t *testing.T) {
 				}
 			})
 			r.story("stop", aliceDM, alice, false)
+			if entries, _ := os.ReadDir(filepath.Join(r.dir, ifSaves)); len(entries) != 0 {
+				t.Errorf("autosaves left after a stop: %v", entries)
+			}
+			r.story(gameID, aliceDM, alice, false)
 			r.story("test", aliceDM, alice, false)
 			if entries, _ := os.ReadDir(filepath.Join(r.dir, ifSaves)); len(entries) != 0 {
-				t.Errorf("autosaves left: %v", entries)
+				t.Errorf("autosaves left after another story: %v", entries)
 			}
 		})
 	}
@@ -213,8 +217,8 @@ func TestParserGameQueue(t *testing.T) {
 	r.reply("slow", aliceDM, alice)
 	r.reply("east", aliceDM, alice) // answered at once, the game still running
 	r.gamePlay(func(p *play) {
-		if !r.s.ifBusy[aliceDM] || !slices.Equal(p.IFQueue, []string{"east"}) {
-			t.Errorf("busy %t, queued %q", r.s.ifBusy[aliceDM], p.IFQueue)
+		if !r.s.ifBusy[p.IFSave] || !slices.Equal(p.IFQueue, []string{"east"}) {
+			t.Errorf("busy %t, queued %q", r.s.ifBusy[p.IFSave], p.IFQueue)
 		}
 	})
 	var dir string
@@ -353,4 +357,106 @@ func TestParserGameReplay(t *testing.T) {
 			t.Errorf("history %q, autosave %q", p.IFCommands, p.IFSave)
 		}
 	})
+}
+
+// gameDir is the autosave folder of alice's play now.
+func (r *rig) gameDir() string {
+	var dir string
+	r.gamePlay(func(p *play) { dir = r.s.ifSaveDir(p) })
+	return dir
+}
+
+// answers is posts without the type hints.
+func answers(posts []string) []string {
+	return slices.DeleteFunc(slices.Clone(posts), func(p string) bool { return p == typeHint })
+}
+
+// TestParserGameRestartDuringTurn: a game started again while its last
+// command still runs asks for a command at once and answers the next
+// at once; the old run's answer is dropped when it ends.
+func TestParserGameRestartDuringTurn(t *testing.T) {
+	r := ifRig(t, false)
+	r.story(gameID, aliceDM, alice, false)
+	r.settle()
+	r.reply("slow", aliceDM, alice)
+	old := r.gameDir()
+	r.story("restart", aliceDM, alice, false)
+	var posts []string
+	for range 10 { // the old command still running
+		r.clock.advance(time.Minute)
+		posts = append(posts, r.posts()...)
+	}
+	if !hasPost(posts, typeHint) {
+		t.Fatalf("no hint after the restart: %q", posts)
+	}
+	r.reply("east", aliceDM, alice)
+	r.reply("west", aliceDM, alice)
+	if err := os.MkdirAll(old, 0o700); err != nil { // swept by the restart
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(old, fakeGate), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := answers(r.settle()), []string{"Bob's room. Alice's is west.\n>", "Alice's room. Bob's is east.\n>"}; !slices.Equal(got, want) {
+		t.Fatalf("answers %q, want %q", got, want)
+	}
+	r.gamePlay(func(p *play) {
+		if len(p.IFQueue) != 0 {
+			t.Errorf("left queued: %q", p.IFQueue)
+		}
+	})
+}
+
+// TestParserGameQueueAfterBotRestart: commands still queued when the
+// bot stops are sent once it starts again, without another typed.
+func TestParserGameQueueAfterBotRestart(t *testing.T) {
+	r := ifRig(t, false)
+	r.story(gameID, aliceDM, alice, false)
+	r.settle()
+	r.gamePlay(func(p *play) { p.IFQueue = []string{"east", "west"} })
+	r.restart(nil)
+	if got, want := answers(r.settle()), []string{"Bob's room. Alice's is west.\n>", "Alice's room. Bob's is east.\n>"}; !slices.Equal(got, want) {
+		t.Fatalf("answers %q, want %q", got, want)
+	}
+}
+
+// TestParserGameChangedZCode: a Z-code game whose file changed finds no
+// autosave of its own, as Bocfel names them after the game, and would
+// start afresh: the command fails instead, the play's autosave kept, and
+// the play goes on from it once the file is as it was.
+func TestParserGameChangedZCode(t *testing.T) {
+	r := ifRig(t, true)
+	r.story(gameID, aliceDM, alice, false)
+	r.settle()
+	r.reply("east", aliceDM, alice)
+	r.settle()
+	game := filepath.Join(r.s.cfg.StoryDir, gameID+".z5")
+	data, err := os.ReadFile(game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := fakeSaveName(game)
+	changed := slices.Clone(data)
+	changed[len(changed)-1]++
+	if err := os.WriteFile(game, changed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.reply("west", aliceDM, alice)
+	if posts := r.settle(); !slices.Equal(posts, []string{statusLine(ifTurnFailed)}) {
+		t.Fatalf("a changed game %q", posts)
+	}
+	if logs := r.logs.String(); !strings.Contains(logs, "parser game turn failed: "+ifNoRestore) {
+		t.Fatalf("the log %q", logs)
+	}
+	if saves := autosaves(r.gameDir()); len(saves) != 1 || !saves[kept] {
+		t.Fatalf("autosaves %v", saves)
+	}
+	if err := os.WriteFile(game, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.reply("west", aliceDM, alice)
+	r.settle()
+	if got := words(r.story("status", aliceDM, alice, false)); got != "_[Alice's room · Moves: 2]_\n_[Score: 0]_" {
+		t.Fatalf("status %q", got)
+	}
 }

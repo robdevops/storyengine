@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"maps"
 	"os"
@@ -23,7 +24,7 @@ const (
 	fakeGrid     = 20
 	fakeGate     = "go"        // the file a "slow" command waits for, in the autosave folder
 	fakeRuns     = "runs.log"  // where each run notes how it started, in the autosave folder
-	fakeSave     = "fake.json" // the fake's autosave
+	fakeSave     = "fake.json" // the fake's autosave, as glulxe; as Bocfel, named after the game (fakeSaveName)
 	fakeGateWait = 5 * time.Second
 	fakeGatePoll = 5 * time.Millisecond
 	fakeFailExit = 3
@@ -66,7 +67,11 @@ func fakeInterpreter() {
 		os.Exit(1)
 	}
 	var st fakeState
-	data, err := os.ReadFile(filepath.Join(dir, fakeSave))
+	saveName := fakeSave
+	if bocfel {
+		saveName = fakeSaveName(args[len(args)-1])
+	}
+	data, err := os.ReadFile(filepath.Join(dir, saveName))
 	restore := err == nil && (bocfel || slices.Contains(args, "--autorestore"))
 	if !restore && slices.Contains(args, "--autorestore") {
 		update(out, 1, nil, "Fake fatal error: autorestore failed.", nil)
@@ -94,7 +99,7 @@ func fakeInterpreter() {
 	}
 	save := func() {
 		data, _ := json.Marshal(st)
-		os.WriteFile(filepath.Join(dir, fakeSave), data, 0o600)
+		os.WriteFile(filepath.Join(dir, saveName), data, 0o600)
 	}
 	grid := func(all bool) map[int]string {
 		room := "Alice's room"
@@ -207,6 +212,14 @@ func fakeInterpreter() {
 			answer("You typed "+value+".\n>", false)
 		}
 	}
+}
+
+// fakeSaveName is the fake Bocfel's autosave for game: named, as
+// Bocfel's is, after the game file's name and what is in it, so a game
+// changed finds none and starts afresh, without a word.
+func fakeSaveName(game string) string {
+	data, _ := os.ReadFile(game)
+	return fmt.Sprintf("%s-%08x.json", filepath.Base(game), crc32.ChecksumIEEE(data))
 }
 
 // update writes a RemGlk update: text in the buffer window, the grid's

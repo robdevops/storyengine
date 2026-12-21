@@ -71,7 +71,7 @@ type server struct {
 	stopped      bool                   // no more timers once the session ends
 	asking       map[string]bool        // chats whose typed answer the model is reading
 	asks         sync.WaitGroup         // the model's readings of typed answers under way, their saves included
-	ifBusy       map[string]bool        // chats whose parser game is answering a command
+	ifBusy       map[string]bool        // parser games' autosave folders whose game is answering a command
 	ifTurns      sync.WaitGroup         // those commands under way, their saves included
 	pictures     map[string]addon.Image // by story and file; empty Data records a failed read
 	pictureOrder []string               // least recently used first
@@ -282,6 +282,11 @@ func (s *server) finish(st saved) {
 		}
 		if len(c.Held) > 0 {
 			s.armFlushLocked(id, c, s.clock.Now())
+		}
+	}
+	for id, c := range s.chats { // parser game commands still waiting, sent now as no turn runs
+		if c.Play != nil {
+			s.ifNextLocked(id, c.Play)
 		}
 	}
 	s.sweepIFLocked()

@@ -701,6 +701,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		s.dropRunLocked(c.Chat, p.Run)
 		ch.Play, ch.Back, ch.Reached = nil, nil, nil
 		s.stopLocked(c.Chat)
+		s.sweepIFLocked() // a parser game's autosave goes with it
 		s.markLocked(c.Chat, p, "■ Stopped")
 		s.unwatchLocked(c.Chat, p)
 		message := statusLine("The story is stopped. /story lists them.")
@@ -868,6 +869,7 @@ func (s *server) resetStoryLocked(c *addon.Context, ch *chat, name string) addon
 		s.dropRunLocked(c.Chat, p.Run)
 		s.unwatchLocked(c.Chat, p)
 		ch.Run++
+		s.sweepIFLocked()
 	}
 	lastEnded := ch.Back != nil && matches(ch.Back.Story)
 	if a := ch.After; a != nil && matches(a.Story) {
@@ -1563,7 +1565,7 @@ func (s *server) inputLocked(chat string, p *play) {
 	p.Due, p.Typing = time.Time{}, time.Time{}
 	p.AskedAt, p.Reminded = s.clock.Now(), 0 // its reminders count from now
 	p.Ask, p.AskPost, p.AskText = p.Input.Ask, "", ""
-	if s.ifNextLocked(chat, p); s.ifBusy[chat] { // a command typed meanwhile: sent now, unasked
+	if s.ifNextLocked(chat, p); p.IFSave != "" && s.ifBusy[p.IFSave] { // a command typed meanwhile: sent now, unasked
 		return
 	}
 	text := typeHint

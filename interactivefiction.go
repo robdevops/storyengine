@@ -302,8 +302,19 @@ func ifResult(text string, input bool) story.Result {
 
 // hasAutosave reports whether dir holds an interpreter's autosave.
 func hasAutosave(dir string) bool {
+	return len(autosaves(dir)) > 0
+}
+
+// autosaves is the names of the interpreters' autosaves in dir.
+func autosaves(dir string) map[string]bool {
 	entries, _ := os.ReadDir(dir)
-	return slices.ContainsFunc(entries, func(e os.DirEntry) bool { return filepath.Ext(e.Name()) == ".json" })
+	names := map[string]bool{}
+	for _, e := range entries {
+		if filepath.Ext(e.Name()) == ".json" {
+			names[e.Name()] = true
+		}
+	}
+	return names
 }
 
 // cappedBuffer keeps the first limit bytes written to it.
@@ -373,6 +384,10 @@ func (t ifTurn) run(ctx context.Context) (out ifOutcome, err error) {
 	if restore && !hasAutosave(t.dir) {
 		return out, &ifError{ifNoSave}
 	}
+	var before map[string]bool // Bocfel's autosaves before the run
+	if restore && t.zcode {
+		before = autosaves(t.dir)
+	}
 	program, args, env := t.program(restore)
 	cmd := exec.CommandContext(ctx, program, args...)
 	cmd.Dir, cmd.Env = t.dir, env
@@ -406,6 +421,23 @@ func (t ifTurn) run(ctx context.Context) (out ifOutcome, err error) {
 		out.stderr = strings.TrimSpace(out.stderr + "\n" + string(stderr.buf))
 		if err != nil && ctx.Err() != nil {
 			err = &ifError{ifTimedOut}
+		}
+		// Bocfel names its autosave after the game's release, serial
+		// and checksum. A new one means it found none for the game as it
+		// is now and started it afresh, without a word: the run is
+		// undone, and the play's own autosave kept.
+		if before != nil {
+			missed := false
+			for name := range autosaves(t.dir) {
+				if !before[name] {
+					missed = true
+					os.Remove(filepath.Join(t.dir, name))
+					os.RemoveAll(filepath.Join(t.dir, strings.TrimSuffix(name, ".json")))
+				}
+			}
+			if missed {
+				out, err = ifOutcome{stderr: out.stderr}, &ifError{ifNoRestore}
+			}
 		}
 	}()
 	send := json.NewEncoder(input)
@@ -565,12 +597,13 @@ func (s *server) ifTypedLocked(chat string, p *play, text string) {
 }
 
 // ifNextLocked sends p's first queued command to its game, if the game
-// waits for one: its last answer posted, and no command running. It
-// runs without s.mu (ifPlay). A status command is answered at once,
+// waits for one: its last answer posted, and no command of this play's
+// running, whatever a play it replaced still runs. It runs without s.mu
+// (ifPlay). A status command is answered at once,
 // from the status window last seen. s.mu is held.
 func (s *server) ifNextLocked(chat string, p *play) {
 	st := s.stories[p.Story]
-	for st != nil && st.IFPath != "" && p.Open && p.Input != nil && len(p.IFQueue) > 0 && !s.ifBusy[chat] {
+	for st != nil && st.IFPath != "" && p.Open && p.Input != nil && len(p.IFQueue) > 0 && (p.IFSave == "" || !s.ifBusy[p.IFSave]) {
 		command := p.IFQueue[0]
 		p.IFQueue = p.IFQueue[1:]
 		if strings.EqualFold(command, ifStatusCommand) {
@@ -584,7 +617,7 @@ func (s *server) ifNextLocked(chat string, p *play) {
 			turn.replay, timeout = append([]string{}, p.IFCommands...), ifReplayTimeout
 		}
 		turn.dir = s.ifSaveDir(p)
-		s.ifBusy[chat] = true
+		s.ifBusy[p.IFSave] = true
 		s.ifTurns.Add(1)
 		go s.ifPlay(chat, p.Run, p.IFSave, turn, timeout)
 		return
@@ -593,7 +626,8 @@ func (s *server) ifNextLocked(chat string, p *play) {
 
 // ifPlay runs turn for chat's play run, whose autosave folder is save,
 // and takes its answer as that play's next lines, unless the play has
-// been stopped or replaced meanwhile.
+// been stopped or replaced meanwhile: then the play that replaced it
+// gets its next command, if one waits.
 func (s *server) ifPlay(chat string, run int, save string, turn ifTurn, timeout time.Duration) {
 	defer s.ifTurns.Done()
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
@@ -601,10 +635,14 @@ func (s *server) ifPlay(chat string, run int, save string, turn ifTurn, timeout 
 	cancel()
 	s.ifLog(turn, out)
 	s.mu.Lock()
-	delete(s.ifBusy, chat)
+	delete(s.ifBusy, save)
 	ch := s.chats[chat]
 	if ch == nil || ch.Play == nil || ch.Play.Run != run || ch.Play.IFSave != save {
+		if ch != nil && ch.Play != nil {
+			s.ifNextLocked(chat, ch.Play)
+		}
 		s.mu.Unlock()
+		s.save()
 		return
 	}
 	p := ch.Play

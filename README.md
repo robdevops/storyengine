@@ -215,7 +215,8 @@ The library lists both under **interactive fiction (IF)** and uses the
 Blorb title when available. Start a game with `/story`, then type
 commands in the DM. For a single-key prompt, type the key or reply `enter`.
 Commands typed while the game is still answering wait their turn and
-go to it in the order typed.
+go to it in the order typed. Commands still waiting when the bot stops
+are sent once it starts again.
 
 Type `status`, or send `/story status`, to see the game's status line
 as it was last shown. The game is not sent the command.
@@ -238,8 +239,11 @@ autosave, kept in the `interactive` folder in `STORY_STATE_DIR`, one
 folder for each game being played, and saves it again. The folder goes
 when the game is stopped or replaced. A game begun before autosaves
 replays its saved commands once, with the fixed random seed it was
-played with, then goes on from an autosave. Graphics, audio, and file
-prompts are outside the text-mode integration.
+played with, then goes on from an autosave. If the game's file changes
+so its autosave can't be restored, each command fails and the play is
+kept. Put the old file back to go on, or `/story restart` to start
+again. Graphics, audio, and file prompts are outside the text-mode
+integration.
 
 If the interpreter fails, the player is told it isn't working, not that
 the game's file has a mistake. What it wrote to stderr goes in the log,
