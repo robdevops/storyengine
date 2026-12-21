@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"math"
 	"reflect"
+	"regexp"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -518,6 +520,8 @@ func TestRestoreRefuses(t *testing.T) {
 		strings.Replace(string(good), `"th":{"c":`, `"th":{"c":9999`, 1),
 		strings.Replace(string(good), `"cp":`, `"cp":99999`, 1),
 		strings.Replace(string(good), `"format":1`, `"format":1,"extra":0`, 1),
+		regexp.MustCompile(`"i":\d+`).ReplaceAllString(string(good), `"i":99999`),
+		regexp.MustCompile(`"turn":-?\d+`).ReplaceAllString(string(good), `"turn":-77`),
 	} {
 		if _, err := Restore(p, []byte(bad)); err == nil {
 			t.Errorf("restored %.60q", bad)
@@ -528,6 +532,59 @@ func TestRestoreRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	eq(t, menu(r), []string{"Tea", "Coffee", "Cocoa with milk"})
+}
+
+// A saved int must fit in 32 bits, as the reference's IntValue does.
+func TestRestoreRefusesWideInt(t *testing.T) {
+	p := prog(t, glue)
+	s, _ := New(p)
+	good := string(s.State())
+	bad := strings.Replace(good, `"n":3`, `"n":1099511627776`, 1)
+	if bad == good {
+		t.Fatalf("no saved int 3 in %s", good)
+	}
+	if _, err := Restore(p, []byte(bad)); err == nil {
+		t.Error("restored a 41-bit int")
+	}
+}
+
+// SetVar takes only what C#'s indexer can hold: an int outside 32 bits
+// is refused rather than printed whole and compared truncated.
+func TestSetVarRange(t *testing.T) {
+	s := start(t, glue)
+	if err := s.SetVar("n", Value{Kind: ValInt, Int: 1 << 40}); err == nil {
+		t.Error("set a 41-bit int")
+	}
+	if err := s.SetVar("n", Value{Kind: ValFloat, Float: 1, Int: 7}); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := s.Var("n"); v.Int != 0 || v.String() != "1" {
+		t.Errorf("float set as %+v", v)
+	}
+}
+
+// Clone only reads the play, so goroutines can clone one State at once
+// (run with -race to see it).
+func TestCloneConcurrent(t *testing.T) {
+	s := start(t, glue)
+	s.Continue()
+	want := s.State()
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			c := s.Clone()
+			c.SetVar("n", IntVal(1))
+			play(t, c, 0)
+		}()
+	}
+	wg.Wait()
+	if !bytes.Equal(s.State(), want) {
+		t.Error("cloning changed the source")
+	}
+	s.SetVar("n", IntVal(1))
+	eq(t, play(t, s), []string{"Bob: I have few apples\n", "Alice: 1 left\n"})
 }
 
 // Globals are observed in a batch per Continue. An assignment made while

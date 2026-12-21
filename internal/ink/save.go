@@ -168,11 +168,11 @@ func Restore(p *Program, data []byte) (*State, error) {
 	r := restorer{s: s}
 	c := &core{
 		turn: st.Turn, safeExit: st.Safe, stop: st.Stop, serial: st.Serial,
-		errs:       append([]string(nil), st.Errs...),
-		visits:     cloneMap(st.Visits),
-		turns:      cloneMap(st.Turns),
-		globals:    r.vars(st.Globals),
-		tempsOwned: true, visitsOwned: true, turnsOwned: true, globalsOwned: true,
+		errs:    append([]string(nil), st.Errs...),
+		visits:  cloneMap(st.Visits),
+		turns:   cloneMap(st.Turns),
+		globals: r.vars(st.Globals),
+		shared:  &cowFlags{},
 	}
 	th := r.thread(st.Th)
 	c.cont, c.idx, c.inExpr, c.temps, c.prev = th.cont, th.idx, th.inExpr, th.temps, th.prev
@@ -202,6 +202,19 @@ func Restore(p *Program, data []byte) (*State, error) {
 			r.bad("a pending choice names no choice point")
 		}
 		c.choices = append(c.choices, pending{cp: cp, text: sc.Text, th: r.thread(sc.Th)})
+	}
+	if c.turn < -1 {
+		r.bad("turn index %d", c.turn)
+	}
+	for _, n := range c.visits {
+		if n < 0 {
+			r.bad("negative visit count %d", n)
+		}
+	}
+	for _, n := range c.turns {
+		if n < -1 {
+			r.bad("turn index %d", n)
+		}
 	}
 	if c.stop < EndNone || c.stop > EndError {
 		r.bad("unknown end kind %d", c.stop)
@@ -248,6 +261,9 @@ func (r *restorer) value(sv savedValue) Value {
 		r.bad("unknown value kind %d", sv.K)
 	}
 	v := Value{Kind: sv.K, Int: sv.N, Str: sv.S, id: sv.ID}
+	if sv.K == ValInt && int(int32(sv.N)) != sv.N {
+		r.bad("int %d out of the 32-bit range", sv.N)
+	}
 	if sv.K == ValFloat {
 		if sv.N < 0 || sv.N > math.MaxUint32 {
 			r.bad("float bits %d out of range", sv.N)
@@ -270,6 +286,9 @@ func (r *restorer) thread(st savedThread) thread {
 	th.cont = r.obj(st.Cont, KContainer)
 	if th.idx < 0 {
 		r.bad("negative content index %d", th.idx)
+	}
+	if th.cont != nil && th.idx > len(th.cont.Content) {
+		r.bad("content index %d past the end of a container of %d", th.idx, len(th.cont.Content))
 	}
 	return th
 }

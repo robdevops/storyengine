@@ -61,7 +61,8 @@ func StringVal(s string) Value { return Value{Kind: ValString, Str: s} }
 
 // String formats the value as the reference runtime's ToString does,
 // which is what "out" prints: decimal integers, .NET's general float
-// format, the string itself.
+// format in the invariant culture (where the reference uses the
+// device's culture; see formatFloat), the string itself.
 func (v Value) String() string {
 	switch v.Kind {
 	case ValInt:
@@ -77,7 +78,11 @@ func (v Value) String() string {
 }
 
 // formatFloat is .NET Framework's float.ToString() in the invariant
-// culture: the "G" format, 7 significant digits.
+// culture: the "G" format, 7 significant digits. A float-to-string cast
+// in the reference is invariant too (FloatValue.cs), but its "out" of a
+// float uses the device's current culture (Value.cs), so a de or fr
+// device would print "1,5". The port prints the invariant form for both
+// on purpose, so a play does not depend on the host's locale.
 func formatFloat(f float32) string {
 	switch {
 	case math.IsNaN(float64(f)):

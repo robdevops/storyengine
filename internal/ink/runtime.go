@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync/atomic"
 )
 
 // This file is the play-time runtime: a line-for-line port of the C# ink
@@ -82,24 +83,25 @@ type pending struct {
 // core is the whole runtime state: what StoryState.Copy copies.
 type core struct {
 	// The single callstack element and thread.
-	cont       *Object
-	idx        int
-	inExpr     bool
-	temps      vars
-	tempsOwned bool
-	prev       *Object
+	cont   *Object
+	idx    int
+	inExpr bool
+	temps  vars
+	prev   *Object
 
 	eval    []Value
 	out     []outItem
 	choices []pending
 
-	visits       map[string]int
-	visitsOwned  bool
-	turns        map[string]int
-	turnsOwned   bool
-	turn         int
-	globals      vars
-	globalsOwned bool
+	visits  map[string]int
+	turns   map[string]int
+	turn    int
+	globals vars
+	// shared says which of temps, visits, turns and globals another
+	// core or a choice can also hold, so that a write must copy first.
+	// It is this core's own, and Clone only sets its flags atomically,
+	// so concurrent Clones of one State do not race.
+	shared *cowFlags
 
 	diverted *Object
 	safeExit bool
@@ -115,7 +117,20 @@ type core struct {
 	textOK bool
 }
 
+// cowFlags marks the copy-on-write maps of one core that are shared.
+type cowFlags struct{ temps, visits, turns, globals atomic.Bool }
+
+func sharedFlags() *cowFlags {
+	f := &cowFlags{}
+	f.temps.Store(true)
+	f.visits.Store(true)
+	f.turns.Store(true)
+	f.globals.Store(true)
+	return f
+}
+
 // copy is StoryState.Copy: the maps are shared until either side writes.
+// It writes nothing of c but c's shared flags, atomically.
 func (c *core) copy() *core {
 	n := *c
 	n.eval = append([]Value(nil), c.eval...)
@@ -123,8 +138,11 @@ func (c *core) copy() *core {
 	n.choices = append([]pending(nil), c.choices...)
 	n.errs = append([]string(nil), c.errs...)
 	n.changed = append([]string(nil), c.changed...)
-	c.tempsOwned, c.visitsOwned, c.turnsOwned, c.globalsOwned = false, false, false, false
-	n.tempsOwned, n.visitsOwned, n.turnsOwned, n.globalsOwned = false, false, false, false
+	c.shared.temps.Store(true)
+	c.shared.visits.Store(true)
+	c.shared.turns.Store(true)
+	c.shared.globals.Store(true)
+	n.shared = sharedFlags()
 	return &n
 }
 
@@ -137,29 +155,33 @@ func cloneMap[V any](m map[string]V) map[string]V {
 }
 
 func (c *core) setTemp(name string, v Value) {
-	if !c.tempsOwned {
-		c.temps, c.tempsOwned = cloneMap(c.temps), true
+	if c.shared.temps.Load() {
+		c.temps = cloneMap(c.temps)
+		c.shared.temps.Store(false)
 	}
 	c.temps[name] = v
 }
 
 func (c *core) incVisit(path string) {
-	if !c.visitsOwned {
-		c.visits, c.visitsOwned = cloneMap(c.visits), true
+	if c.shared.visits.Load() {
+		c.visits = cloneMap(c.visits)
+		c.shared.visits.Store(false)
 	}
 	c.visits[path]++
 }
 
 func (c *core) setTurn(path string, turn int) {
-	if !c.turnsOwned {
-		c.turns, c.turnsOwned = cloneMap(c.turns), true
+	if c.shared.turns.Load() {
+		c.turns = cloneMap(c.turns)
+		c.shared.turns.Store(false)
 	}
 	c.turns[path] = turn
 }
 
 func (c *core) setGlobalRaw(name string, v Value) {
-	if !c.globalsOwned {
-		c.globals, c.globalsOwned = cloneMap(c.globals), true
+	if c.shared.globals.Load() {
+		c.globals = cloneMap(c.globals)
+		c.shared.globals.Store(false)
 	}
 	c.globals[name] = v
 }
@@ -330,7 +352,7 @@ func New(p *Program) (*State, error) {
 	}
 	s := &State{p: p, info: info, c: &core{
 		cont: p.Root, temps: vars{}, visits: map[string]int{}, turns: map[string]int{},
-		globals: vars{}, turn: -1, tempsOwned: true, visitsOwned: true, turnsOwned: true, globalsOwned: true,
+		globals: vars{}, turn: -1, shared: &cowFlags{},
 	}}
 	if gd := p.Root.Named[GlobalDeclName]; gd != nil {
 		saved := s.c.current()
@@ -353,7 +375,10 @@ func New(p *Program) (*State, error) {
 func (s *State) Program() *Program { return s.p }
 
 // Clone returns an independent copy of the play, sharing nothing it
-// writes. The copy has no OnLine.
+// writes. The copy has no OnLine. Clone and State only read the play
+// (Clone sets its copy-on-write flags atomically), so any number of
+// goroutines can call them on one State at once, but not while another
+// method changes it.
 func (s *State) Clone() *State {
 	return &State{p: s.p, info: s.info, c: s.c.copy()}
 }
@@ -415,7 +440,16 @@ func (s *State) SetVar(name string, v Value) error {
 		return fmt.Errorf("ink: variable %q doesn't exist, so can't be set", name)
 	}
 	switch v.Kind {
-	case ValInt, ValFloat, ValString:
+	case ValInt:
+		// C#'s indexer can only be given an int32 here.
+		if int(int32(v.Int)) != v.Int {
+			return fmt.Errorf("ink: cannot set %q to %d, outside the 32-bit range", name, v.Int)
+		}
+		v.Float, v.Str = 0, ""
+	case ValFloat:
+		v.Int, v.Str = 0, ""
+	case ValString:
+		v.Int, v.Float = 0, 0
 	default:
 		return fmt.Errorf("ink: cannot set %q to a %v", name, v.Kind)
 	}
@@ -494,7 +528,8 @@ func (s *State) Choose(i int) (err error) {
 	}
 	c := s.c
 	c.cont, c.idx, c.inExpr, c.prev = ch.th.cont, ch.th.idx, ch.th.inExpr, ch.th.prev
-	c.temps, c.tempsOwned = ch.th.temps, false
+	c.temps = ch.th.temps
+	c.shared.temps.Store(true)
 	c.stop = EndNone
 	return s.choosePath(to)
 }
@@ -800,7 +835,7 @@ func (s *State) processChoice(cp *Object) (pending, bool) {
 	if !show {
 		return pending{}, false
 	}
-	c.tempsOwned = false
+	c.shared.temps.Store(true)
 	return pending{cp: cp, text: start + only, th: thread{cont: c.cont, idx: c.idx, inExpr: c.inExpr, temps: c.temps, prev: c.prev}}, true
 }
 
