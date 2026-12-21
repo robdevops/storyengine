@@ -631,8 +631,10 @@ func TestSlimUnityFolder(t *testing.T) {
 		}
 	}
 	writeTree(t, app, mac)
-	if out, code := slimOut(app, "-o", filepath.Join(root, "out")+string(filepath.Separator)); code != 0 {
-		t.Fatalf("macOS app: %d\n%s", code, out)
+	writeFiles(t, filepath.Join(root, "mac", "other"), map[string]string{"a.txt": "Alice", "b.txt": "Bob"}) // not the app's
+	macWant := fmt.Sprintf("%d of its %d files kept", len(macKept), len(mac))
+	if out, code := slimOut("-v", app, "-o", filepath.Join(root, "out")+string(filepath.Separator)); code != 0 || !strings.Contains(out, macWant) {
+		t.Fatalf("macOS app: %d, want %q\n%s", code, macWant, out)
 	}
 	if got := zipNamesOf(t, filepath.Join(root, "out", "Alice at the Gate.slim.zip")); !slices.Equal(got, slices.Sorted(slices.Values(macKept))) {
 		t.Errorf("macOS app kept %q", got)
@@ -649,6 +651,17 @@ func TestSlimUnityFolder(t *testing.T) {
 		t.Error("spoilt copy written")
 	}
 	slimWritten = nil
+
+	// With a zip with no story beside the build, the build is slimmed.
+	writeFiles(t, build, map[string]string{"Extras.zip": zipOf(t, map[string]string{"notes.md": "Alice and Bob"})})
+	extras := filepath.Join(root, "extras.zip")
+	if out, code := slimOut(build, "-o", extras); code != 0 || !strings.Contains(out, build+": ") {
+		t.Errorf("a zip and a build: %d\n%s", code, out)
+	}
+	if got := zipNamesOf(t, extras); !slices.Equal(got, slices.Sorted(maps.Keys(files))) {
+		t.Errorf("a zip and a build: kept %q", got)
+	}
+	os.Remove(filepath.Join(build, "Extras.zip"))
 
 	// With a package beside the build, the package is slimmed.
 	writeFiles(t, build, map[string]string{"g.apk": facesApp(t)})

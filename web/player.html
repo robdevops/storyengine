@@ -10,9 +10,10 @@
   Story player: plays a chat-style story game in the browser from the game's
   own package. Nothing game-specific is built in. Everything (the engine,
   waypoints, choices, styles, strings, fonts, music, images) is read at run
-  time from the package the user drops in: an .apk, an .xapk, .apks or .apkm,
-  or a .zip of its split APKs (a slim copy too). Or it plays a Twee story file
-  of an author's own (.twee, .tw or .txt). See README.md next to this file.
+  time from the package the user drops in: an .apk (with its .obb, if any),
+  an .xapk, .apks or .apkm, or a .zip of its split APKs (a slim copy too).
+  Or it plays a Twee story file of an author's own (.twee, .tw or .txt). See
+  README.md next to this file.
 
   Files the player reads in a package (all names matched by base name, any folder):
     engine.js              the story engine script, run unmodified as a classic script
@@ -33,8 +34,7 @@
     res/…, AndroidManifest.xml   in a package (and its split packages): the app's look, read once, at
                            load: its layouts, drawables, 9-patches, themes, font and colours; kept in
                            app-code.json, with the pictures it uses as skin~N files
-  The package is unpacked in the browser. Files taken out of a package are
-  not read.
+  The package is unpacked in the browser.
 -->
 <style>
 :root {
@@ -298,7 +298,7 @@ body.scn #chat, body.scn #live { display: block; }
         <label class="btn primary" for="pickArchive">Choose .apk / .zip</label>
         <label class="btn" for="pickFiles">Choose story files</label>
       </div>
-      <input type="file" id="pickArchive" accept=".apk,.zip,.xapk,.apks,.apkm" hidden>
+      <input type="file" id="pickArchive" accept=".apk,.zip,.xapk,.apks,.apkm,.obb" hidden>
       <input type="file" id="pickFiles" accept=".twee,.tw,.txt" multiple hidden>
     </div>
     <div id="startMsg" role="status"></div>
@@ -360,7 +360,7 @@ const AUDIO = ['mp3', 'ogg', 'oga', 'm4a', 'aac', 'wav'];
 const IMAGE = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
 const FONT = ['ttf', 'otf', 'woff', 'woff2'];
 const ARCHIVE = ['apk', 'zip', 'xapk', 'apks', 'apkm', 'obb'];
-const PACKAGE = ['apk', 'zip', 'xapk', 'apks', 'apkm']; // a game's package, as dropped
+const PACKAGE = ['apk', 'zip', 'xapk', 'apks', 'apkm', 'obb']; // a game's package, as dropped: an .obb is an APK's expansion file
 const TWEE = ['twee', 'tw', 'txt']; // an author's story file, as dropped
 
 /* Native names of languages, for the language menu (codes as used in file names). */
@@ -494,7 +494,7 @@ function authorTwee(bn) {
 
 async function gather(list, progress) {
   // list: [{file, path}] -> candidates [{name, path, size, cls, get(), pkg}], pkg naming the archive a file is in.
-  // Only a game's package is read, and an author's Twee story file: files taken out of a package are not.
+  // Only a game's package is read, and an author's Twee story file.
   const cands = [];
   async function addArchive(blob, label, depth, pkg) {
     progress('Reading ' + label + ' …');
@@ -535,7 +535,7 @@ async function gather(list, progress) {
 }
 
 // isPackageZip reports whether a .zip is a game's package: an APK's own layout (a slim copy of one,
-// say), with its AndroidManifest.xml at the top, or a zip of split APKs; not a zip of files taken out of one.
+// say), with its AndroidManifest.xml at the top, or a zip of split APKs.
 async function isPackageZip(blob) {
   const entries = await listZip(blob);
   return entries.some((en) => en.name === 'AndroidManifest.xml' || extOf(en.name) === 'apk');
@@ -670,7 +670,7 @@ function validate(files) {
 }
 
 async function filesFromDataTransfer(dt) {
-  // the files dropped, not what is in a folder dropped: files taken out of a package are not read
+  // the files dropped, not what is in a folder dropped
   const out = [];
   const items = Array.from(dt.items || []).filter((it) => it.kind === 'file');
   if (!items.length) {

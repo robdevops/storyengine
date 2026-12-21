@@ -21,13 +21,13 @@ Any of these, onto the drop area or through the buttons:
 - the game's Android package: an `.apk`, or an `.xapk`, `.apks` or
   `.apkm` holding its split APKs (it is unpacked in the browser);
 - a `.zip` of the split APKs, or a slim copy of the package;
+- an `.obb` expansion file, dropped with its `.apk`;
 - a Twee story file of your own, `.twee`, `.tw` or `.txt`: one whose
   name ends in a language, `_XX` or `.XX`, is that language's story, and
   one with none is the story in one language. It plays with the
   player's own look and rules.
 
-Files taken out of a package, a folder of them or a `.zip` of them, are
-not read: drop the package. A dropped folder is left out.
+Drop the package itself. A dropped folder is left out.
 
 Files are matched by name, in any folder of the package:
 

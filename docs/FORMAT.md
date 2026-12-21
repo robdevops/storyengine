@@ -919,8 +919,10 @@ folder, `NAME_Data` or a macOS app's. The copy is a zip of the build's
 files as a zip of the folder holds them, each stored, named after the
 folder: `slim mygame/` writes `mygame.slim.zip`. A macOS app's folder,
 `NAME.app`, is held in the zip by its name, and the copy is
-`NAME.slim.zip`. A folder with a package in it is read from the
-package, so slim slims its packages, and not a build beside them.
+`NAME.slim.zip`. A folder with a package with a story in it is read
+from the package, so slim slims its packages, and not a build beside
+them. A build with only other zips beside it, of music, say, is
+slimmed.
 
 A Unity build for Android (`assets/bin/Data/`), which storyengine
 doesn't play, and one made with IL2CPP, with no `.dll` in `Managed/`,

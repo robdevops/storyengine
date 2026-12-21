@@ -125,8 +125,9 @@ It prints a line for each package: its size, and the copy's, or why no
 copy was written; -v also says what each copy keeps and how it plays.
 A FOLDER slims each package in it, not in its folders, and OUT is then
 a folder; with neither, the current folder. A FOLDER with no package
-in it but a Unity build unpacked, found as a game folder's is, has the
-build slimmed: its copy is a zip, by FOLDER's name ending .slim.zip.
+with a story in it but a Unity build unpacked, found as a game folder's
+is, has the build slimmed: its copy is a zip, by FOLDER's name ending
+.slim.zip.
 `)
 		return 2
 	}
@@ -140,9 +141,9 @@ build slimmed: its copy is a zip, by FOLDER's name ending .slim.zip.
 }
 
 // slimFolderOf slims each package in dir, not in its folders, to dest:
-// a folder, slim/ beside each by default. A folder with no package in
-// it, but a Unity build, has the build slimmed (slimBuild): the same
-// order a game's folder is read in, its packages first.
+// a folder, slim/ beside each by default. A folder with no package with
+// a story in it, but a Unity build, has the build slimmed (slimBuild):
+// the same order a game's folder is read in, its packages first.
 func slimFolderOf(dir, dest string, verbose bool, out io.Writer) int {
 	if dest == "" && inHere(filepath.Join(dir, "x")) && isStoriesFolder(dir) {
 		fmt.Fprintf(out, "%s: is the stories folder itself, where a %s/ folder would be read as a game folder of its own: name where to write the copies with -o OUT\n", dir, slimFolder)
@@ -159,10 +160,11 @@ func slimFolderOf(dir, dest string, verbose bool, out io.Writer) int {
 			pkgs = append(pkgs, filepath.Join(dir, e.Name()))
 		}
 	}
+	// the stories folder is no game's folder; as the reader, a build when no package has a story
+	if data := unityDir(dir); data != "" && !isStoriesFolder(dir) && !slices.ContainsFunc(pkgs, hasStory) {
+		return slimBuild(dir, data, dest, verbose, out)
+	}
 	if len(pkgs) == 0 {
-		if data := unityDir(dir); data != "" && !isStoriesFolder(dir) { // the stories folder is no game's folder
-			return slimBuild(dir, data, dest, verbose, out)
-		}
 		fmt.Fprintf(out, "%s: no game package in it (.apk, .zip, .xapk, .apks or .apkm), nor a Unity build\n", dir)
 		return 1
 	}
@@ -174,6 +176,12 @@ func slimFolderOf(dir, dest string, verbose bool, out io.Writer) int {
 		code = max(code, slimOne(p, dest, verbose, out))
 	}
 	return code
+}
+
+// hasStory reports whether storyengine reads a story in the package pkg.
+func hasStory(pkg string) bool {
+	vs, _, _ := packageStories(pkg, strings.TrimSuffix(filepath.Base(pkg), filepath.Ext(pkg)))
+	return len(vs) > 0
 }
 
 // slimJob is one slim copy to write: of a package file, or of a Unity
@@ -260,7 +268,7 @@ func slimBuild(dir, data, dest string, verbose bool, out io.Writer) int {
 	}
 	job := slimJob{src: dir, size: total, dest: dest, full: []variant{unityVariant(data, name)}, trace: data,
 		paths: []string{dir}, alias: []string{data, slimCopy + "!" + at},
-		write: func(w io.Writer, uses slimUses) (slimKept, error) { return writeSlimBuild(root, data, at, w, uses) },
+		write: func(w io.Writer, uses slimUses) (slimKept, error) { return writeSlimBuild(dir, data, at, w, uses) },
 		reread: func(copy string) ([]variant, []string) {
 			vs, notes, _ := packageStories(copy, name) // a build in a folder has no fix files
 			return vs, notes
@@ -1171,13 +1179,13 @@ func slimUnity(z *zip.Reader, zw *zip.Writer, data string, uses slimUses) (slimK
 }
 
 // writeSlimBuild writes to w the slim copy of the Unity build unpacked
-// in the folder root, whose data folder is data, at at in the copy: a
-// zip of the files of data its stories opened, uses.unity, by their
-// paths from root, each whole and stored, so read where it is, as from
-// the folder.
-func writeSlimBuild(root, data, at string, w io.Writer, uses slimUses) (slimKept, error) {
+// in the folder dir, whose data folder is data, at at in the copy: a
+// zip of the files of data its stories opened, uses.unity, each whole
+// and stored, so read where it is, as from the folder. Its total is of
+// the files in dir, the build's folder or its macOS app.
+func writeSlimBuild(dir, data, at string, w io.Writer, uses slimUses) (slimKept, error) {
 	var kept slimKept
-	err := filepath.WalkDir(root, func(_ string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
 		if err == nil && d.Type().IsRegular() {
 			kept.total++
 		}
