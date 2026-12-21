@@ -95,3 +95,16 @@ Go test against the real package behind a local build tag, and read
 only the counts they print. Write a model in another language only
 when storyengine can't play the format yet, and then only as a
 reference to compare against.
+
+## Studying a new game's code
+
+To learn how a game plays, its decompiled program and story runtime
+can be read, but only outside the repo, in a scratch folder deleted
+afterwards; none of it is copied in. .NET
+assemblies decompile with the .NET SDK and `ilspycmd`.
+
+When the game plays its story with a published runtime (such as ink's
+C# runtime), use that runtime itself, run outside the repo, as the
+reference to compare storyengine against, rather than porting it by
+hand. Model by hand only the game's own rules around it (its clock,
+for example), each checked against the decompiled code.
