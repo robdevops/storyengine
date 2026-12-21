@@ -863,13 +863,17 @@ func TestSlimSoundSplits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	base, ok := zipFiles(t, b)["base.apk"]
-	if !ok {
-		t.Fatalf("no base.apk: %v", slices.Sorted(maps.Keys(zipFiles(t, b))))
+	top := zipFiles(t, b)
+	if got := slices.Sorted(maps.Keys(top)); !slices.Equal(got, []string{"base.apk"}) {
+		t.Fatalf("slim zip holds %q, want only base.apk", got)
 	}
-	names := slices.Sorted(maps.Keys(zipFiles(t, base)))
+	inner := zipFiles(t, top["base.apk"])
+	names := slices.Sorted(maps.Keys(inner))
 	if !slices.Contains(names, "hi.mp3") || slices.Contains(names, "music.mp3") {
 		t.Errorf("base.apk kept %q", names)
+	}
+	if got := string(inner["hi.mp3"]); got != "ID3 hello" {
+		t.Errorf("base.apk hi.mp3 = %q, want the main APK's clip", got)
 	}
 	sameCheck(t, pkg, filepath.Join(o, "alice.slim.zip"))
 }
