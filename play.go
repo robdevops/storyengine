@@ -3303,6 +3303,9 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool, sentK
 	case !p.Open:
 		return "", "There's no choice to make right now."
 	case p.Outgoing != "" && !slices.Equal(s.wantKeys(p), []string{p.Outgoing}):
+		if step >= 0 && step != p.Step {
+			return "", "That choice has passed."
+		}
 		s.sendOutgoingLocked(c.Chat, p, "") // its key is gone: the story goes on
 		return "", ""
 	case p.Outgoing != "":

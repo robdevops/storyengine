@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -411,5 +412,30 @@ func TestOutgoingLineWithoutItsKey(t *testing.T) {
 				t.Fatalf("expected the line posted and the story to go on, got %q", posts)
 			}
 		})
+	}
+}
+
+// TestOutgoingLineOldPress: a press from an earlier question, while a
+// staged line's key can't be shown, says the choice has passed and
+// leaves the line staged.
+func TestOutgoingLineOldPress(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "send", ":: StorySettings\nplayer speaker: me\n\n:: Start\n<i>Bob waits.</i>\n<me>I am here.</me>\nBob nods.\n")
+	r.restart(nil)
+	ctx := from(aliceDM, alice, r.clock.Now())
+	ctx.Network, ctx.Keyboard, ctx.Buttons, ctx.KeyboardMax = "telegram", true, true, 128
+	r.c.tool(storyTool, map[string]string{"args": "send"}, ctx)
+	r.clock.advance(time.Minute)
+	r.ops()
+	r.restart(map[string]string{"STORYENGINE_KEYBOARD": "off"})
+	r.s.mu.Lock()
+	old := r.s.chats[aliceDM].Play.Step + 1
+	r.s.mu.Unlock()
+	if got := r.press(fmt.Sprintf("p%d.1", old), aliceDM, alice); got != "That choice has passed." {
+		t.Fatalf("an old press: %q", got)
+	}
+	r.clock.advance(time.Minute)
+	if posts := r.posts(); slices.Contains(posts, "**You**: _I am here._") {
+		t.Fatalf("an old press posted the staged line: %q", posts)
 	}
 }
