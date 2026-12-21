@@ -80,6 +80,7 @@ type play struct {
 	End        bool          `json:"end,omitempty"`      // the story ends after the lines
 	Due        time.Time     `json:"due"`                // when the next line or step is due; zero while a choice is open or paused
 	Typing     time.Time     `json:"typing,omitzero"`    // when "typing…" starts before that line, the line before read; zero: from the start
+	ClipUntil  time.Time     `json:"clipUntil,omitzero"` // when the clip last posted has played: no passage's first line comes before it
 	Paused     bool          `json:"paused,omitempty"`   // due past the posting window: waits for /story
 	Step       int           `json:"step"`               // counts the choices offered, so a stale press is ignored
 	Group      bool          `json:"group,omitempty"`    // a play saved before stories left groups: read only to stop it at start (newServer)
@@ -1960,6 +1961,10 @@ func (s *server) tick(chat string) {
 			if clip != "" {
 				if a, ok := s.clipLocked(p.Story, clip); ok {
 					op.Audio = &a
+					// Its pause is taken now, while the clip is cached: the
+					// next passage's first line (dueFirst) waits for it even
+					// if the cache drops it, or the server restarts, first.
+					p.ClipUntil = now.Add(s.clipPauseLocked(p.Story, fast, line))
 				}
 			}
 			if mine && strings.TrimSpace(text) != "" {
@@ -2327,12 +2332,14 @@ func imageType(file string) string {
 // dueFirst sets p.Due for a passage's first line, from now, in fast
 // mode if fast, after prev, the line on screen ("" for none: after the
 // reader's pick or at the start; afterDelay after a delay), as linePause times it,
-// and p.Typing for the part of it that shows "typing…".
+// and p.Typing for the part of it that shows "typing…"; never before
+// p.ClipUntil, the clip last posted played.
 func (s *server) dueFirst(p *play, fast bool, now time.Time, prev string) {
 	wait, typing := max(s.scale(time.Second), s.clipPauseLocked(p.Story, fast, prev)), time.Duration(0)
 	if len(p.Lines) > 0 {
 		wait, typing = s.linePause(p.Story, fast, prev, p.Lines[0])
 	}
+	wait = max(wait, p.ClipUntil.Sub(now)) // the clip last posted plays out first
 	p.Due, p.Typing, p.Last = now.Add(wait), now.Add(wait-typing), ""
 }
 

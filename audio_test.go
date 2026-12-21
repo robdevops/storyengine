@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -94,12 +95,19 @@ func TestMP3Duration(t *testing.T) {
 	}
 }
 
-// TestIsMP3: an MP3 starts with an ID3v2 tag or a frame sync.
+// TestIsMP3: an MP3 starts with an ID3v2 tag or a Layer III frame
+// header; other MPEG layers, and ADTS AAC, are no MP3s.
 func TestIsMP3(t *testing.T) {
 	for b, want := range map[string]bool{
 		"ID3\x04":          true,
 		"\xff\xfb\x10\x00": true,
-		"\xff\xe0":         true,
+		"\xff\xf3\x80\x00": true,  // MPEG-2 Layer III
+		"\xff\xe0":         false, // a sync, too short for a header
+		"\xff\xe2\x10\x00": true,  // MPEG-2.5 Layer III
+		"\xff\xe0\x10\x00": false, // a reserved layer
+		"\xff\xf1\x50\x80": false, // ADTS AAC
+		"\xff\xfd\x10\x00": false, // MPEG-1 Layer II
+		"\xff\xff\x10\x00": false, // MPEG-1 Layer I
 		"\xff\xd8\xff":     false, // a JPEG
 		"RIFF....WAVE":     false,
 		"OggS":             false,
@@ -214,6 +222,8 @@ func TestAudioRefused(t *testing.T) {
 	}{
 		"over 2 MB": {b: big, log: "over 2 MB"},
 		"not mp3":   {b: []byte("RIFF\x00\x00\x00\x00WAVEfmt "), log: "isn't an MP3"},
+		"adts aac":  {b: frames([]byte{0xff, 0xf1, 0x50, 0x80}, 200, 20), log: "isn't an MP3"},
+		"tag only":  {b: id3(100, false), log: "isn't an MP3"},
 		"unread":    {err: errors.New("broken"), log: "can't be read"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -332,6 +342,74 @@ func TestAudioPause(t *testing.T) {
 	}
 	if d, _ := mp3Of(90 * time.Second); mp3Duration(d) <= maxClipWait {
 		t.Fatal("the long clip isn't over the cap")
+	}
+}
+
+// TestAudioPauseAcrossPassages: a clip on a passage's last line, which
+// flows straight on, holds back the next passage's first line for as
+// long as it plays. Its pause is taken as it is posted (ClipUntil), so
+// it holds even if the clip cache drops the clip, or the server
+// restarts, before that line is timed.
+func TestAudioPauseAcrossPassages(t *testing.T) {
+	clipBytes, length := mp3Of(20 * time.Second)
+	line := audioMark + "a.mp3" + audioMark + "Listen."
+	for _, how := range []string{"evicted", "restarted"} {
+		t.Run(how, func(t *testing.T) {
+			r := clipRig(t, "clips", ":: Start\nHello.\n<<audio a.mp3>>Listen.\n[[On]]\n\n:: On\nAfter.\n", func(string) ([]byte, error) { return clipBytes, nil })
+			r.story("clips", aliceDM, alice, false)
+			var posted time.Time // when the clip's line is posted
+			for range 600 {
+				if !posted.IsZero() {
+					break
+				}
+				from := r.clock.Now()
+				ops, at := r.playClips(100 * time.Millisecond)
+				if i := slices.IndexFunc(ops, func(o outboxOp) bool { return o.Audio != nil }); i >= 0 {
+					posted = from.Add(at[i])
+				}
+			}
+			if posted.IsZero() {
+				t.Fatal("the clip's line isn't posted")
+			}
+			r.s.mu.Lock()
+			p := r.s.chats[aliceDM].Play
+			ok := p != nil && p.ClipUntil.Equal(posted.Add(length))
+			r.s.mu.Unlock()
+			if !ok {
+				t.Fatalf("the clip's pause isn't kept: %+v, want until %v", p, posted.Add(length))
+			}
+			if how == "evicted" {
+				r.s.mu.Lock()
+				for i := range clipsKept {
+					r.s.keepClipLocked(fmt.Sprint("other\x00", i), clip{})
+				}
+				r.s.mu.Unlock()
+			} else {
+				r.restart(nil)
+			}
+			// The next passage's first line, timed again with the clip no
+			// longer cached, waits all the same.
+			r.s.mu.Lock()
+			p = r.s.chats[aliceDM].Play
+			now := r.clock.Now()
+			if pause := r.s.clipPauseLocked("clips", false, line); pause != 0 {
+				t.Errorf("the clip is still cached: %v", pause)
+			}
+			r.s.dueFirst(p, false, now, line)
+			if want := posted.Add(length); p.Due.Before(want) {
+				t.Errorf("due %v after the clip, want %v", p.Due.Sub(posted), length)
+			}
+			r.s.mu.Unlock()
+			from := r.clock.Now()
+			ops, at := r.playClips(time.Minute)
+			j := slices.IndexFunc(ops, func(o outboxOp) bool { return o.Op == "post" && strings.Contains(o.Text, "After.") })
+			if j < 0 {
+				t.Fatalf("posts %+v", ops)
+			}
+			if gap := from.Add(at[j]).Sub(posted); gap < length {
+				t.Errorf("the next passage came %v after a clip of %v", gap, length)
+			}
+		})
 	}
 }
 

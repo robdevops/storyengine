@@ -139,7 +139,7 @@ func (s *server) clipOf(id string, b []byte, err error) clip {
 		s.log.Printf("story %s: a clip can't be read (%s): its line is posted without it", id, errKind(err))
 	case len(b) > maxClip:
 		s.log.Printf("story %s: a clip is over %d MB: its line is posted without it", id, maxClip>>20)
-	case !isMP3(b):
+	case !isMP3(b) || mp3Duration(b) == 0:
 		s.log.Printf("story %s: a clip isn't an MP3: its line is posted without it", id)
 	default:
 		return clip{
@@ -205,9 +205,18 @@ func (s *server) clipPauseLocked(id string, fast bool, line string) time.Duratio
 }
 
 // isMP3 is whether b is an MP3 file's: one that starts with an ID3v2
-// tag, or with an MPEG audio frame's sync (11 bits set).
+// tag, or with an MPEG audio Layer III frame's header. Other streams
+// with a frame sync, as Layer I or II, or ADTS AAC, are not; nor is a
+// tagged file with no Layer III frame (clipOf asks mp3Duration).
 func isMP3(b []byte) bool {
-	return bytes.HasPrefix(b, []byte("ID3")) || len(b) >= 2 && b[0] == 0xff && b[1]&0xe0 == 0xe0
+	if bytes.HasPrefix(b, []byte("ID3")) {
+		return true
+	}
+	if len(b) < 4 {
+		return false
+	}
+	n, _ := mp3Frame(b[:4])
+	return n > 0
 }
 
 // MPEG audio Layer III's bitrates, in kbit/s, by version (MPEG-1, and
