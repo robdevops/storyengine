@@ -74,9 +74,10 @@ func (s *server) notHandedOff() addon.Result {
 // post with a report (handOff); the group gets only a reaction, once the
 // report says it went (dmReport), or how to open a DM. /story list is
 // /story's list; the other /story commands get no answer there. name is
-// /story's text, arg the same lower-cased.
-func (s *server) groupStory(c *addon.Context, name, arg string) addon.Result {
-	if arg != "list" && subcommand(arg) {
+// /story's text, arg the same lower-cased; reset is whether it asks to
+// reset a story.
+func (s *server) groupStory(c *addon.Context, name, arg string, reset bool) addon.Result {
+	if reset || arg != "list" && subcommand(arg) {
 		return addon.Result{}
 	}
 	if !s.handsOff(c) {

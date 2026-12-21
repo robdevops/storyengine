@@ -643,7 +643,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	if !c.Group {
 		s.clearLanguageLocked(c.Chat, at)
 	}
-	resetName := storyResetName(arg)
+	resetName := s.resetNameLocked(at, arg)
 	name := arg
 	if resetName == "" {
 		name = s.startAliasLocked(at, arg) // keeps its case for a title
@@ -651,7 +651,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	s.mu.Unlock()
 	arg = strings.ToLower(name)
 	if c.Group {
-		return s.groupStory(c, name, arg), nil
+		return s.groupStory(c, name, arg, resetName != ""), nil
 	}
 	if arg == "list" {
 		return s.listResult(c, ""), nil
@@ -773,16 +773,39 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	return s.renew(watch, addon.Text(playNotice(verb, title))), nil
 }
 
-// storyResetName reads reset before or after a story name.
-func storyResetName(arg string) string {
-	if name, word := lastWord(arg); strings.EqualFold(word, "reset") {
-		return name
+// storyResetNames is each story name arg holds with reset before it,
+// then after it.
+func storyResetNames(arg string) []string {
+	var names []string
+	if i := strings.IndexFunc(arg, unicode.IsSpace); i > 0 && strings.EqualFold(arg[:i], "reset") {
+		names = append(names, strings.TrimSpace(arg[i:]))
 	}
-	i := strings.IndexFunc(arg, unicode.IsSpace)
-	if i < 0 || !strings.EqualFold(arg[:i], "reset") {
+	if name, word := lastWord(arg); strings.EqualFold(word, "reset") {
+		names = append(names, name)
+	}
+	return names
+}
+
+// resetNameLocked is the story name /story arg asks to reset in ch, or
+// "" if arg asks no reset: a title that starts or ends with the word
+// names its own story, even one that can't start as asked, and a reset
+// word before a title is read before one after it. s.mu is held.
+func (s *server) resetNameLocked(ch *chat, arg string) string {
+	names := storyResetNames(arg)
+	if len(names) == 0 {
 		return ""
 	}
-	return strings.TrimSpace(arg[i:])
+	// A title that matches but can't start as asked, as one two stories
+	// share, gets its own answer, never another story's reset.
+	if id, _, why := s.resolveLocked(ch, s.startAliasLocked(ch, arg)); id != "" || why != "" {
+		return ""
+	}
+	for _, name := range names {
+		if id, _, why := s.resolveLocked(ch, name); id != "" || why != "" {
+			return name
+		}
+	}
+	return names[0]
 }
 
 // resetStoryLocked erases the named game's progress in this DM. Languages
@@ -932,8 +955,6 @@ var stopWords = map[string]bool{"stop": true, "cancel": true, "quit": true, "end
 // words, restart, rewind with or without a label, the paces, and map.
 func subcommand(arg string) bool {
 	switch {
-	case storyResetName(arg) != "":
-		return true
 	case arg == "list" || arg == "continue" || stopWords[arg] || arg == "restart" || arg == "rewind" || strings.HasPrefix(arg, "rewind "):
 		return true
 	case arg == "fast" || arg == "normal" || arg == "slow" || arg == "map":

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -128,6 +129,68 @@ func TestResetErasesStoryProgress(t *testing.T) {
 		if len(ch.Kept["relay"]) != 0 || len(ch.Found["relay"]) != 0 || len(ch.Found["garden"]) != 1 {
 			t.Fatalf("%q erased the wrong progress: %+v", command, ch)
 		}
+	}
+}
+
+// TestResetWordInTitle: a title that starts or ends with the word reset
+// starts its own story, never erasing another's progress; reset before
+// or after that title erases its own.
+func TestResetWordInTitle(t *testing.T) {
+	r := newRig(t, nil)
+	stories := filepath.Join(r.dir, "stories")
+	writeStory(t, stories, "first", ":: StoryTitle\nReset Garden\n\n"+keptStory)
+	writeStory(t, stories, "last", ":: StoryTitle\nGarden Reset\n\n"+keptStory)
+	writeStory(t, stories, "garden", ":: StoryTitle\nGarden\n\n"+keptStory)
+	r.restart(nil)
+	finish := func(arg string) {
+		t.Helper()
+		r.story(arg, aliceDM, alice, true)
+		r.clock.advance(time.Minute)
+		r.posts()
+		r.pick("1", aliceDM, alice)
+		r.clock.advance(time.Minute)
+		r.posts()
+	}
+	finish("garden")
+	for _, tc := range []struct{ title, id string }{{"Reset Garden", "first"}, {"Garden Reset", "last"}} {
+		finish(tc.title)
+		ch := r.chatState(aliceDM)
+		if len(ch.Found[tc.id]) != 1 || len(ch.Found["garden"]) != 1 {
+			t.Fatalf("%q: found %v", tc.title, ch.Found)
+		}
+		if empty(r.groupStory(tc.title, alice, aliceDM, "")) {
+			t.Fatalf("%q in a group has no answer", tc.title)
+		}
+	}
+	if got := words(r.story("start Garden Reset", aliceDM, alice, true)); !strings.HasPrefix(got, "Starting 📖 Garden Reset") {
+		t.Fatalf("start Garden Reset: %q", got)
+	}
+	r.story("stop", aliceDM, alice, true)
+	if !empty(r.groupStory("reset test", alice, aliceDM, "")) || !empty(r.groupStory("test reset", alice, aliceDM, "")) {
+		t.Fatal("a reset in a group has an answer")
+	}
+	for _, tc := range []struct{ arg, id, title string }{
+		{"reset Reset Garden", "first", "Reset Garden"},
+		{"Garden Reset reset", "last", "Garden Reset"},
+		{"reset Garden Reset", "last", "Garden Reset"},
+	} {
+		finish(tc.id)
+		if got := words(r.story(tc.arg, aliceDM, alice, true)); got != "_[Progress erased for "+tc.title+". Start it again from /story.]_" {
+			t.Fatalf("%q: %q", tc.arg, got)
+		}
+		if ch := r.chatState(aliceDM); len(ch.Found[tc.id]) != 0 || len(ch.Found["garden"]) != 1 {
+			t.Fatalf("%q erased the wrong progress: %v", tc.arg, ch.Found)
+		}
+	}
+
+	// A title two stories share answers that, erasing nothing.
+	writeStory(t, stories, "twin", ":: StoryTitle\nReset Garden\n\n"+keptStory)
+	r.restart(nil)
+	if got := words(r.story("Reset Garden", aliceDM, alice, true)); strings.Contains(got, "erased") {
+		t.Fatalf("a shared title: %q", got)
+	}
+	if ch := r.chatState(aliceDM); len(ch.Found["garden"]) != 1 {
+		t.Fatalf("a shared title erased %v", ch.Found)
 	}
 }
 

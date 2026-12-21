@@ -34,7 +34,8 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   clears the game’s saved
   milestones, endings and rewind history for this DM, including its languages
   and extras. If the game is running, reset stops it. Start it again from `/story`
-  for a fresh playthrough.
+  for a fresh playthrough. A title that itself starts or ends with the word
+  reset starts its story; reset before or after it erases that story's progress.
 - **Starting:** on Telegram, Discord and Slack, `/story` shows the
   stories as buttons; tap one to start it. `/story "The Relay Station"`
   or `/story relay` answers
