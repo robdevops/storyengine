@@ -34,7 +34,7 @@ func TestPictureMarks(t *testing.T) {
 		"alice": "**Alice:**", // the default speaker: their own name, not a mark
 		"bird":  "🐦",
 		"plain": "**Plain:**",
-		"ab":    "**AB:**", // initials first
+		"ab":    "**AB:**",  // initials first
 		"named": "**Bob:**", // the add-on's name first
 		"lost":  "**Lost:**",
 	}
