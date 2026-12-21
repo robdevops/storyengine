@@ -218,8 +218,10 @@ func buildInk(v variant, conf []byte) (inkBuild, error) {
 // are parts, found by shape (findMap) in its package's other JSON files,
 // its textures, the globals of its parts that could follow the reader's
 // place (inkchat.PlaceCandidates), and table, its strings table; with
-// check's notes on it. The map reads its files through the package's
-// shared files.
+// check's notes on it. A package none of whose other JSON files holds
+// the tables of a map has no map and no notes on one, so that check says
+// nothing of maps for a story that never had one. The map reads its
+// files through the package's shared files.
 func inkMapOf(v variant, parts []*ink.Program, textures TextureIndex, table map[string]string) (*inkMap, []string) {
 	jsons := map[string][]byte{}
 	for _, file := range v.inkOther {
@@ -232,6 +234,12 @@ func inkMapOf(v variant, parts []*ink.Program, textures TextureIndex, table map[
 		if err == nil {
 			jsons[inkEntry(v, file)] = b
 		}
+	}
+	if !slices.ContainsFunc(slices.Collect(maps.Values(jsons)), func(b []byte) bool {
+		_, ok := readMapFile(b)
+		return ok
+	}) {
+		return nil, nil
 	}
 	candidates := map[string][]int{}
 	for _, p := range parts {

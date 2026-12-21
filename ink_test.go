@@ -876,10 +876,18 @@ func TestReadInkMap(t *testing.T) {
 	}
 	noFixtureNames(t, mapNotes(fr)...)
 
-	// A package with no map: no Map at all, not a nil one.
+	// A package with no map: no Map at all, not a nil one, and no note
+	// on a journey map in any variant (the engine's own line on its
+	// journey global stays).
 	plain, _ := inkGame(t, t.TempDir())
-	if st, _ := readInkVariant(t, plain, "garden_en"); st.Map != nil {
-		t.Errorf("map %T in a package with none", st.Map)
+	for _, name := range []string{"garden_en", "garden_fr"} {
+		st, _ := readInkVariant(t, plain, name)
+		if st.Map != nil {
+			t.Errorf("%s: map %T in a package with none", name, st.Map)
+		}
+		if n := slices.DeleteFunc(mapNotes(st), func(n string) bool { return !strings.Contains(n, "journey map") }); len(n) != 0 {
+			t.Errorf("%s: notes on a map in a package with none: %q", name, n)
+		}
 	}
 }
 
