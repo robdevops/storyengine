@@ -346,9 +346,10 @@ func (s *Story) Sounds() []string {
 	return out
 }
 
-// sortedOnce is names sorted, each once, in a new slice.
+// sortedOnce is names sorted, each once, in a new slice, with no empty
+// name, as the Twee path has none.
 func sortedOnce(names []string) []string {
-	out := slices.Clone(names)
+	out := slices.DeleteFunc(slices.Clone(names), func(n string) bool { return n == "" })
 	slices.Sort(out)
 	return slices.Compact(out)
 }

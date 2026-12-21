@@ -5,12 +5,12 @@ package enginetest
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"math/rand/v2"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -221,19 +221,94 @@ func (c *checker) walk(seed uint64, kept story.Vars) *walked {
 }
 
 // encode is t, and err, as bytes to compare; without its State if
-// noState.
+// noState. It is a deep print of the Turn, pointers followed and map
+// keys sorted, so two equal Turns encode alike even when JSON can't take
+// them (a NaN or an Inf in Vars) or a pointer (Mark, Input) differs.
 func encode(t story.Turn, err error, noState bool) string {
 	if noState {
 		t.State = nil
 	}
-	b, jerr := json.Marshal(t)
-	if jerr != nil {
-		b = fmt.Appendf(nil, "%#v", t)
-	}
+	var b strings.Builder
+	deep(&b, reflect.ValueOf(t))
 	if err != nil {
-		b = append(b, "\x00error: "+err.Error()...)
+		b.WriteString("\x00error: " + err.Error())
 	}
-	return string(b)
+	return b.String()
+}
+
+// sameDeep is whether a and b deep-print alike: reflect.DeepEqual, but
+// with a NaN equal to itself.
+func sameDeep(a, b any) bool {
+	var x, y strings.Builder
+	deep(&x, reflect.ValueOf(a))
+	deep(&y, reflect.ValueOf(b))
+	return x.String() == y.String()
+}
+
+// deep writes v to b, deterministically; a number as its value, so
+// an int and a float64 that are equal write alike, as JSON had them.
+func deep(b *strings.Builder, v reflect.Value) {
+	switch v.Kind() {
+	case reflect.Invalid:
+		b.WriteString("nil")
+	case reflect.Pointer, reflect.Interface:
+		if v.IsNil() {
+			b.WriteString("nil")
+			return
+		}
+		b.WriteByte('(')
+		deep(b, v.Elem())
+		b.WriteByte(')')
+	case reflect.Struct:
+		b.WriteByte('{')
+		for i := range v.NumField() {
+			b.WriteString(v.Type().Field(i).Name + ":")
+			deep(b, v.Field(i))
+			b.WriteByte(',')
+		}
+		b.WriteByte('}')
+	case reflect.Slice, reflect.Array:
+		if v.Kind() == reflect.Slice && v.IsNil() {
+			b.WriteString("nil")
+			return
+		}
+		b.WriteByte('[')
+		for i := range v.Len() {
+			deep(b, v.Index(i))
+			b.WriteByte(',')
+		}
+		b.WriteByte(']')
+	case reflect.Map:
+		if v.IsNil() {
+			b.WriteString("nil")
+			return
+		}
+		keys := v.MapKeys()
+		ks := make([]string, len(keys))
+		for i, k := range keys {
+			var kb strings.Builder
+			deep(&kb, k)
+			ks[i] = kb.String()
+		}
+		idx := make([]int, len(keys))
+		for i := range idx {
+			idx[i] = i
+		}
+		slices.SortFunc(idx, func(i, j int) int { return strings.Compare(ks[i], ks[j]) })
+		b.WriteString("map[")
+		for _, i := range idx {
+			b.WriteString(ks[i] + ":")
+			deep(b, v.MapIndex(keys[i]))
+			b.WriteByte(',')
+		}
+		b.WriteByte(']')
+	case reflect.String:
+		b.WriteString(strconv.Quote(v.String()))
+	case reflect.Float32, reflect.Float64:
+		b.WriteString(strconv.FormatFloat(v.Float(), 'g', -1, 64))
+	default:
+		fmt.Fprintf(b, "%v", v)
+	}
 }
 
 func sameWalk(a, b *walked) bool {
@@ -267,10 +342,14 @@ func (c *checker) turn(seed uint64, i int, s step) {
 	}
 	if t.Next != "" && !c.e.Has(t.Next) {
 		c.fail("%s: Has refuses Next %q (property 3)", at, t.Next)
+	} else if t.Next != "" && t.Next != story.EngineGo {
+		c.fail("%s: Next %q is not EngineGo (property 3)", at, t.Next)
 	}
 	for j, l := range t.Choices {
 		if !c.e.Has(l.Target) {
 			c.fail("%s: Has refuses choice %d's Target %q (property 3)", at, j, l.Target)
+		} else if l.Target != story.EngineChoice(j) {
+			c.fail("%s: choice %d's Target %q is not %q (property 3)", at, j, l.Target, story.EngineChoice(j))
 		}
 	}
 	if t.Mark != nil && !c.e.Has(t.Mark.ID) {
@@ -363,7 +442,7 @@ func (c *checker) marks(seed uint64, w *walked) {
 			c.fail("%s: entering the mark failed: %v (property 5)", at, err)
 			continue
 		}
-		if t.Mark == nil || t.Mark.ID != m.ID || t.Mark.Label != m.Label || !bytes.Equal(t.Mark.State, m.State) || !reflect.DeepEqual(t.Mark.Vars, m.Vars) {
+		if t.Mark == nil || t.Mark.ID != m.ID || t.Mark.Label != m.Label || !bytes.Equal(t.Mark.State, m.State) || !sameDeep(t.Mark.Vars, m.Vars) {
 			c.fail("%s: entering the mark reports another Mark (property 5)", at)
 			continue
 		}
@@ -430,7 +509,7 @@ func (c *checker) run(seed uint64, w *walked, kept story.Vars, sites []string) {
 	if r.Stuck != w.res.Stuck {
 		c.fail("%s: Run's Stuck is %v, Step's %v (property 8)", at, r.Stuck, w.res.Stuck)
 	}
-	if !reflect.DeepEqual(nonNil(r.Kept), nonNil(w.res.Kept)) {
+	if !sameDeep(nonNil(r.Kept), nonNil(w.res.Kept)) {
 		c.fail("%s: Run keeps other globals than Step (property 8)", at)
 	}
 	if r.End != "" && !slices.Contains(c.e.Endings(), r.End) {

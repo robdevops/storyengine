@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"strconv"
@@ -49,6 +50,75 @@ func (e badTarget) Step(state []byte, target string, vars story.Vars) (story.Tur
 		t.Choices[i].Target = "\x01x" + strconv.Itoa(i)
 	}
 	return t, err
+}
+
+// shiftedTarget gives choice i the Target of choice i+1, and takes it
+// back: Has takes every Target, but the scheme is not "\x01c<i>".
+type shiftedTarget struct{ *enginetest.Fake }
+
+func (e shiftedTarget) Step(state []byte, target string, vars story.Vars) (story.Turn, error) {
+	if n, ok := strings.CutPrefix(target, "\x01c"); ok {
+		if i, err := strconv.Atoi(n); err == nil {
+			target = story.EngineChoice(i - 1)
+		}
+	}
+	t, err := e.Fake.Step(state, target, vars)
+	for i := range t.Choices {
+		t.Choices[i].Target = story.EngineChoice(i + 1)
+	}
+	return t, err
+}
+
+// dayNext waits for a day token, which Has takes, instead of EngineGo.
+type dayNext struct{ *enginetest.Fake }
+
+func (e dayNext) Step(state []byte, target string, vars story.Vars) (story.Turn, error) {
+	if target == story.EngineDay(2) {
+		target = story.EngineGo
+	}
+	t, err := e.Fake.Step(state, target, vars)
+	if t.Next == story.EngineGo {
+		t.Next = story.EngineDay(2)
+	}
+	return t, err
+}
+
+// notANumber keeps a NaN, and marks an Inf, the same at each Step: a JSON
+// encoder refuses them, but the engine is deterministic.
+type notANumber struct{ *enginetest.Fake }
+
+func (e notANumber) Step(state []byte, target string, vars story.Vars) (story.Turn, error) {
+	t, err := e.Fake.Step(state, target, vars)
+	if _, ok := t.Vars["rounds"]; ok {
+		t.Vars["rounds"] = math.NaN()
+	}
+	if t.Mark != nil {
+		m := *t.Mark
+		m.Vars = maps.Clone(m.Vars)
+		if m.Vars == nil {
+			m.Vars = story.Vars{}
+		}
+		m.Vars["rounds"] = math.NaN()
+		m.Vars["\x01journey"] = math.Inf(1)
+		t.Mark = &m
+	}
+	return t, err
+}
+
+func (e notANumber) Run(rng *rand.Rand, limit int, kept story.Vars) story.RunResult {
+	r := e.Fake.Run(rng, limit, kept)
+	if _, ok := r.Kept["rounds"]; ok {
+		r.Kept["rounds"] = math.NaN()
+	}
+	return r
+}
+
+// blankAsset adds an empty name to the Fake's asset scan.
+type blankAsset struct{ *enginetest.Fake }
+
+func (e blankAsset) Assets() (pictures, sounds []string) {
+	p, s := e.Fake.Assets()
+	return append(p, ""), append([]string{""}, s...)
 }
 
 // offEnding ends at an id Has takes but Endings doesn't list.
@@ -162,6 +232,8 @@ func TestConformanceFailsBrokenEngines(t *testing.T) {
 		{"nondeterministic Step", &nondeterministic{Fake: enginetest.NewFake()}, "(property 1)"},
 		{"nondeterministic Step, stepped again", &nondeterministic{Fake: enginetest.NewFake()}, "(property 2)"},
 		{"a Target Has refuses", badTarget{enginetest.NewFake()}, "Has refuses choice 0's Target"},
+		{"choice Targets shifted by one", shiftedTarget{enginetest.NewFake()}, "choice 0's Target \"\\x01c1\" is not \"\\x01c0\" (property 3)"},
+		{"a Next that is a day", dayNext{enginetest.NewFake()}, "is not EngineGo (property 3)"},
 		{"an End Place outside Endings", offEnding{enginetest.NewFake()}, "is not in Endings() (property 3)"},
 		{"a mark entered again differs", badMark{enginetest.NewFake()}, "(property 5)"},
 		{"a Place like a path into the story", pathPlace{enginetest.NewFake()}, "Has refuses the Place \"alpha.0.c-"},
@@ -185,6 +257,10 @@ func TestConformanceFailsBrokenEngines(t *testing.T) {
 		if v := enginetest.Violations(enginetest.NewFake(), o); len(v) > 0 {
 			t.Errorf("%+v: %q", o, v)
 		}
+	}
+	// A NaN or an Inf kept the same at each Step is no violation.
+	if v := enginetest.Violations(notANumber{enginetest.NewFake()}, enginetest.Options{Kept: enginetest.FakeKept}); len(v) > 0 {
+		t.Errorf("NaN and Inf: %q", v)
 	}
 	// A kept global left out of Options is a violation.
 	if v := enginetest.Violations(enginetest.NewFake(), enginetest.Options{}); !slices.ContainsFunc(v, func(s string) bool { return strings.Contains(s, "(property 9)") }) {
@@ -247,6 +323,14 @@ func TestEngineStoryDispatch(t *testing.T) {
 	}
 	if got := s.Sounds(); !slices.Equal(got, []string{"hello_1"}) {
 		t.Errorf("Sounds %q", got)
+	}
+	// An empty name from the scan is left out, as the Twee path does.
+	blank := engineStory(blankAsset{f})
+	if got := blank.Imgs(); !slices.Equal(got, []string{"beach", "sunset"}) {
+		t.Errorf("Imgs with a blank %q", got)
+	}
+	if got := blank.Sounds(); !slices.Equal(got, []string{"hello_1"}) {
+		t.Errorf("Sounds with a blank %q", got)
 	}
 	if p := story.Check(s); len(p) != 0 {
 		t.Errorf("Check %q", p)
