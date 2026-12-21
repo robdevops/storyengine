@@ -519,7 +519,7 @@ func (c *fConv) plan() error {
 		c.names[fmt.Sprintf("s%d ~actions", s.Index)] = true
 	}
 	if c.first < 0 {
-		return fmt.Errorf("no flowchart")
+		return fmt.Errorf("not a Fungus game, so storyengine can't read its story")
 	}
 	for _, s := range c.g.Scenes {
 		si := 0

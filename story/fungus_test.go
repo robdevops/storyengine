@@ -739,10 +739,12 @@ func TestFungusRuns(t *testing.T) {
 	}
 }
 
-// TestFungusNoFlowchart: a game with no flowchart is an error.
+// TestFungusNoFlowchart: a game with no flowchart is an error, which
+// says it isn't a Fungus game.
 func TestFungusNoFlowchart(t *testing.T) {
-	if _, err := ParseFungus(&fungus.Game{Scenes: []*fungus.Scene{{Index: 0}}}, "x", FungusOptions{}); err == nil {
-		t.Error("no error")
+	if _, err := ParseFungus(&fungus.Game{Scenes: []*fungus.Scene{{Index: 0}}}, "x", FungusOptions{}); err == nil ||
+		!strings.Contains(err.Error(), "not a Fungus game") {
+		t.Errorf("error %v", err)
 	}
 }
 
