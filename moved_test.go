@@ -66,3 +66,28 @@ func TestMovedSavesTie(t *testing.T) {
 		t.Fatalf("at the start: %+v\n%s", p, r.logs)
 	}
 }
+
+// TestFormerlyExtras: a story's extra stories' saves move with it to the
+// story whose "formerly:" names its old id, and count as named there.
+func TestFormerlyExtras(t *testing.T) {
+	r := newRig(t, nil)
+	stories := filepath.Join(r.dir, "stories")
+	writeStory(t, stories, "old", porchCopy())
+	r.restart(nil)
+	r.story("old.extra1", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	r.posts()
+	if p := r.chatState(aliceDM).Play; p == nil || p.Story != "old.extra1" {
+		t.Fatalf("before: %+v\n%s", p, r.logs)
+	}
+
+	os.Remove(filepath.Join(stories, "old.twee"))
+	writeStory(t, stories, "new", porchCopy()+"\n:: StorySettings\nformerly: old\n")
+	r.restart(nil)
+	if p := r.chatState(aliceDM).Play; p == nil || p.Story != "new.extra1" {
+		t.Errorf("after: %+v\n%s", p, r.logs)
+	}
+	if !r.s.named[[2]string{"old.extra1", "new.extra1"}] {
+		t.Errorf("old.extra1 is not named for new.extra1: %v", r.s.named)
+	}
+}

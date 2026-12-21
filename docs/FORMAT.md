@@ -246,8 +246,8 @@ It caught! The lights are coming back on.
     space between two: when the engine starts, saves kept under one of
     them that no story has now move to this story, as when a game's
     story file is moved or renamed. Its extra stories' saves move with
-    it. It works only in a story's own file: a package's stories have
-    no `StorySettings` of their own to put it in.
+    it. It works only in a story you write yourself: there is no way to
+    add it to a package's stories.
 
   Other settings in it are ignored.
 - **A name defined twice:** the later passage replaces the earlier, as

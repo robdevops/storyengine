@@ -352,7 +352,7 @@ func Parse(r io.Reader, name string) (*Story, error) {
 // they replace any of the same name.
 func ParseLayered(r io.Reader, name string, derived io.Reader) (*Story, error) {
 	s := &Story{Title: name, Passages: map[string]*Passage{}}
-	var title *Passage // the first StoryTitle, or a later layer's
+	var title *Passage // the first StoryTitle, or the derived one
 	if err := s.read(r, "", &title); err != nil {
 		return nil, err
 	}

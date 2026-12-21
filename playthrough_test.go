@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -39,7 +40,11 @@ func TestPlaythroughFolder(t *testing.T) {
 	}
 	// A saved row whose counts differ, as after an engine change,
 	// shows as changed rather than as added and removed.
-	report.Rows[1].Stuck = 0
+	stuck := slices.IndexFunc(report.Rows, func(r trialRow) bool { return r.Stuck == 3 })
+	if stuck < 0 {
+		t.Fatal(report)
+	}
+	report.Rows[stuck].Stuck = 0
 	if b, err = json.Marshal(report); err != nil || os.WriteFile(file, b, 0o600) != nil {
 		t.Fatal(err)
 	}

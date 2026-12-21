@@ -117,12 +117,15 @@ Bye.
 
 // lightPackage is the fake app's package: a zip of split APKs whose
 // base has the code, the story, a resource table and the two pictures.
-func lightPackage(t *testing.T) string {
+func lightPackage(t *testing.T) string { return lightPackageOf(t, lightGame) }
+
+// lightPackageOf is lightPackage with game as its story.
+func lightPackageOf(t *testing.T, game string) string {
 	table := arsctest.Table(
 		arsctest.Entry{ID: picA, Type: "drawable", Path: "res/drawable/a.png"},
 		arsctest.Entry{ID: picB, Type: "drawable", Path: "res/drawable/b.png"},
 	)
-	apk := zipOf(t, map[string]string{"classes.dex": string(lightDex()), "assets/StoryData_en.txt": lightGame,
+	apk := zipOf(t, map[string]string{"classes.dex": string(lightDex()), "assets/StoryData_en.txt": game,
 		"resources.arsc": string(table), "res/drawable/a.png": pngA, "res/drawable/b.png": pngB})
 	return zipOf(t, map[string]string{"base.apk": apk, "config.en.apk": zipOf(t, map[string]string{"res/values/x.xml": "x"})})
 }
@@ -154,6 +157,9 @@ func TestCodeRules(t *testing.T) {
 	if b, err := st.Picture.Open("res/drawable/a.png"); err != nil || string(b) != pngA {
 		t.Errorf("the picture %q, %v", b, err)
 	}
+	if want := "derived from its package: macro <<glow>>, picture rows (storyengine check -v says how)"; !slices.Contains(st.Notes, want) {
+		t.Errorf("notes %q, want %q", st.Notes, want)
+	}
 	var out bytes.Buffer
 	checkFiles([]string{"-vv", dir}, &out)
 	for _, want := range []string{"macro <<glow>>, picture rows (storyengine check -v", "derived macro <<glow>>: run from the code", "2 uses",
@@ -166,6 +172,18 @@ func TestCodeRules(t *testing.T) {
 	writeFiles(t, plain, map[string]string{"light.twee": lightGame})
 	if st := readOnly(t, plain); st.Macros != nil || st.Picture != nil {
 		t.Errorf("a folder story's macros %v, picture %v", st.Macros, st.Picture)
+	}
+}
+
+// TestCodeRulesWithDerived: when derive makes a passage too, the note
+// names it first, then what the code rules made.
+func TestCodeRulesWithDerived(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "light")
+	game := strings.Replace(lightGame, "Alice in the Dark", "ALICE IN THE DARK", 1)
+	writeFiles(t, dir, map[string]string{"game.zip": lightPackageOf(t, game)})
+	st := readOnly(t, dir)
+	if want := "derived from its package: StoryTitle, macro <<glow>>, picture rows (storyengine check -v says how)"; !slices.Contains(st.Notes, want) {
+		t.Errorf("notes %q, want %q", st.Notes, want)
 	}
 }
 

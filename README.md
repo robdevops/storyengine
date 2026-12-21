@@ -428,7 +428,8 @@ pictures are read from its textures, crunched or not.
 **Moving a game's package out of its folder.** A game folder's stories
 take the folder's name as their id; the same package in the stories
 folder itself takes its app's. Saves are kept by id, so moving the
-package leaves its saves under the old ids.
+package leaves its saves under the old ids. Keep the package where it
+is if its players' saves matter: there is no way to move them.
 
 To check a story you wrote: `storyengine check mystory.twee`, or a
 folder story's folder; with none, the current folder. On its own it lists each story with how many

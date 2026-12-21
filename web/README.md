@@ -244,8 +244,8 @@ tracks (in an `.apk` they are in `res/raw/`):
   only up to the end of its first line with a link outside any `<<if>>`.
   Where the app's code has
   its own rule for these two, speakers and joined choices (see App
-  code), the app's is used. The story's other special passages still
-  apply: `StoryEndings` (a passage named there ends the story, its
+  code), the app's is used. The story's other special passages apply
+  as usual: `StoryEndings` (a passage named there ends the story, its
   links not taken) and `StoryCheckpoints`.
 - Speeds, for an app's Twee (its pace or speakers read from its code,
   see App code): as the app. The app adds, after each line, a time

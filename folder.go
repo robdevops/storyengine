@@ -22,13 +22,13 @@ import (
 //
 // A game's folder holds the game, a package (package.go) or a Unity build
 // (unity.go). Each language XX of its story is the story NAME_XX. A
-// package's story is
-// Twee files in its assets/, or the waypoints/categories JSON format,
-// waypoints_XX.json and categories_XX.json for each language XX with
-// strings_XX.json if it has one, or a node-graph story (graph.go). Story
-// files beside the game are left out, as are waypoints files and an
-// app's assets/ copied out of a package (looseWaypointsNote,
-// unpackedNote): a slim copy of the package takes their place.
+// package's story is Twee files in its assets/, or the
+// waypoints/categories JSON format, waypoints_XX.json and
+// categories_XX.json for each language XX with strings_XX.json if it has
+// one, or a node-graph story (graph.go). Story files beside the game are
+// left out, as are waypoints files and an app's assets/ copied out of a
+// package (looseWaypointsNote, unpackedNote): a slim copy of the package
+// takes their place.
 //
 // An author's folder holds Twee files (.twee, .tw or .txt) and no game:
 // a file whose name ends in a language, FILE_XX.txt or FILE.XX.txt, is

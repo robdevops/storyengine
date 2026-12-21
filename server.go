@@ -291,10 +291,11 @@ func (s *server) finish(st saved) {
 
 // loadStories reads every .twee, .tw and .txt file in the story
 // directory, then each folder story's variants, then those of each
-// package file there (droppedIn), logging how many problems each has; a story that can't be parsed is
-// left out, as is a second one with the same id, so a file beside a
-// folder or package keeps its id. Each story's extra stories are stories
-// too, those of a story's languages sharing a title.
+// package file there (droppedIn), logging how many problems each has; a
+// story that can't be parsed is left out, as is a second one with the
+// same id, so a file beside a folder or package keeps its id. Each
+// story's extra stories are stories too, those of a story's languages
+// sharing a title.
 func (s *server) loadStories() error {
 	s.extras, s.extraOf, s.extraAt = map[string][]string{}, map[string]string{}, map[string]int{}
 	entries, err := os.ReadDir(s.cfg.StoryDir)
