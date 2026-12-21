@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -519,6 +520,18 @@ func TestInkSharedOpener(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	files, err := os.ReadDir(filepath.Join(r.dir, "story-cache", "apk"))
+	if err != nil || len(files) != 1 || !strings.HasSuffix(files[0].Name(), ".apk") {
+		t.Fatalf("apk folder: %v %v", files, err)
+	}
+	if info, _ := files[0].Info(); info.Mode().Perm() != 0o600 {
+		t.Errorf("mode %v", info.Mode())
+	}
+	kept := files[0].Name()
+
+	// A new process: the inflated APK kept in the state folder is read
+	// again, not inflated.
+	forgetShared()
 	r.restart(nil)
 	l, ok := r.s.stories["garden_en"].Engine.(*lazyEngine)
 	if !ok {
@@ -530,15 +543,18 @@ func TestInkSharedOpener(t *testing.T) {
 	if n := apkInflations.Load() - before; n != 1 {
 		t.Errorf("%d inflations", n)
 	}
-	files, err := os.ReadDir(filepath.Join(r.dir, "story-cache", "apk"))
-	if err != nil || len(files) != 1 || !strings.HasSuffix(files[0].Name(), ".apk") {
-		t.Fatalf("apk folder: %v %v", files, err)
-	}
-	if info, _ := files[0].Info(); info.Mode().Perm() != 0o600 {
-		t.Errorf("mode %v", info.Mode())
+	if files, _ := os.ReadDir(filepath.Join(r.dir, "story-cache", "apk")); len(files) != 1 || files[0].Name() != kept {
+		t.Errorf("apk folder after a new start: %v", files)
 	}
 
-	// A new build of the package: its old inflated APK goes.
+	// A new build of the package: its old inflated APK goes, and its old
+	// files are closed, their index with them, once no use holds them.
+	pkg := filepath.Join(stories, "garden", "garden.apks")
+	old := sharedOf(pkg)
+	if old == nil || old.isClosed() {
+		t.Fatal("no open shared files")
+	}
+	old.acquire() // a read in progress
 	files0 := inkAPKFiles()
 	files0["assets/x/ink/intro-en.json"] = introPart("Welcome back")
 	writeFiles(t, filepath.Join(stories, "garden"), map[string]string{"garden.apks": splitPackage(t, files0, false)})
@@ -546,8 +562,21 @@ func TestInkSharedOpener(t *testing.T) {
 	if n := apkInflations.Load() - before; n != 2 {
 		t.Errorf("%d inflations after a new build", n)
 	}
-	if files, _ := os.ReadDir(filepath.Join(r.dir, "story-cache", "apk")); len(files) != 1 {
-		t.Errorf("apk folder holds %d files", len(files))
+	if now := sharedOf(pkg); now == nil || now == old {
+		t.Error("the old build's files are still the package's")
+	}
+	if old.isClosed() {
+		t.Error("closed while a read holds them")
+	}
+	if _, err := old.read("assets/x/pics/beach.xnb", maxPictureEntry); err != nil {
+		t.Errorf("a read in progress: %v", err)
+	}
+	old.release()
+	if !old.isClosed() {
+		t.Error("the old build's files are left open")
+	}
+	if files, _ := os.ReadDir(filepath.Join(r.dir, "story-cache", "apk")); len(files) != 1 || files[0].Name() == kept {
+		t.Errorf("apk folder after a new build: %v", files)
 	}
 
 	// Stored, it is read where it is.
@@ -560,6 +589,118 @@ func TestInkSharedOpener(t *testing.T) {
 	}
 	if n := apkInflations.Load() - before; n != 0 {
 		t.Errorf("stored: %d inflations", n)
+	}
+}
+
+// sharedOf is the shared files of the package at pkg, if open.
+func sharedOf(pkg string) *pkgFiles {
+	sharedMu.Lock()
+	s := sharedPkgs[pkg]
+	sharedMu.Unlock()
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.files
+}
+
+// xnbNamed is an uncompressed XNB file of a w by h Color texture whose
+// reader table has a second reader of the given name length.
+func xnbNamed(w, h, nameLen int) []byte {
+	const reader = "Microsoft.Xna.Framework.Content.Texture2DReader"
+	p := []byte{2, byte(len(reader))}
+	p = append(p, reader...)
+	p = binary.LittleEndian.AppendUint32(p, 0)
+	p = binary.AppendUvarint(p, uint64(nameLen))
+	p = append(p, bytes.Repeat([]byte{'r'}, nameLen)...)
+	p = binary.LittleEndian.AppendUint32(p, 0)
+	p = append(p, 0, 1)
+	for _, v := range []int{0, w, h, 1, 4 * w * h} {
+		p = binary.LittleEndian.AppendUint32(p, uint32(v))
+	}
+	p = append(p, make([]byte, 4*w*h)...)
+	b := []byte{'X', 'N', 'B', 'a', 5, 0, 0, 0, 0, 0}
+	b = append(b, p...)
+	binary.LittleEndian.PutUint32(b[6:], uint32(len(b)))
+	return b
+}
+
+// TestInkIndexPrefix: indexing a package's textures reads only the start
+// of each, all of one only when its header runs past that start; the
+// index is kept with the package's files.
+func TestInkIndexPrefix(t *testing.T) {
+	pic := image.NewRGBA(image.Rect(0, 0, 8, 6))
+	files := indexFiles(zipReaderOf(t, map[string]string{
+		"assets/p/small.xnb": string(xnbOf(pic)),
+		"assets/p/large.xnb": string(xnbNamed(300, 200, 8)),
+		"assets/p/names.xnb": string(xnbNamed(40, 30, xnbHead+100)),
+		"assets/p/bad.xnb":   strings.Repeat("z", xnbHead*2),
+		"assets/p/clip.mp3":  "x",
+	}), nil)
+	var full, prefix []string
+	pkgReadHook = func(name string) { full = append(full, name) }
+	pkgPrefixHook = func(name string) { prefix = append(prefix, name) }
+	defer func() { pkgReadHook, pkgPrefixHook = nil, nil }()
+	x := inkIndexOf(files)
+	want := map[string]image.Point{"assets/p/small.xnb": {8, 6}, "assets/p/large.xnb": {300, 200}, "assets/p/names.xnb": {40, 30}}
+	if !maps.Equal(x.sizes, want) {
+		t.Errorf("sizes %v", x.sizes)
+	}
+	if len(prefix) != 4 {
+		t.Errorf("starts read: %q", prefix)
+	}
+	slices.Sort(full)
+	if !slices.Equal(full, []string{"assets/p/bad.xnb", "assets/p/names.xnb"}) {
+		t.Errorf("read in full: %q", full)
+	}
+	if inkIndexOf(files) != x || len(prefix) != 4 {
+		t.Error("indexed again")
+	}
+}
+
+// TestInkCachedBuildFails: a cached story whose build then fails, its
+// package changed under it, is reported, and its stored reads dropped,
+// so the next reading reads it afresh.
+func TestInkCachedBuildFails(t *testing.T) {
+	r := newRig(t, nil)
+	dir, pkg := inkGame(t, filepath.Join(r.dir, "stories"))
+	vs, _ := scanFolder(dir)
+	if _, hit := r.s.packageReads(vs); hit {
+		t.Fatal("a hit on the first read")
+	}
+	vs, _ = scanFolder(dir)
+	reads, hit := r.s.packageReads(vs)
+	if !hit {
+		t.Fatal("want a hit")
+	}
+	cache := filepath.Join(r.dir, "story-cache", sha256Hex([]byte(vs[0].archive))+".cache")
+	if _, err := os.Stat(cache); err != nil {
+		t.Fatal(err)
+	}
+	files := inkAPKFiles()
+	delete(files, "assets/x/ink/talk-en.json")
+	writeFiles(t, filepath.Dir(pkg), map[string]string{filepath.Base(pkg): splitPackage(t, files, false)})
+	var l *lazyEngine
+	for i, rd := range reads {
+		if vs[i].id == "garden_en" {
+			l, _ = rd.st.Engine.(*lazyEngine)
+		}
+	}
+	if l == nil {
+		t.Fatal("no lazy engine")
+	}
+	if _, err := l.wait(); err == nil {
+		t.Fatal("built from a package without its part")
+	}
+	if _, err := l.Step(nil, story.EngineStart, story.Vars{}); err == nil {
+		t.Error("a step of a story that can't be built")
+	}
+	if !strings.Contains(r.logs.String(), `story "garden_en" can't be built`) {
+		t.Errorf("not reported: %s", r.logs.String())
+	}
+	if _, err := os.Stat(cache); !os.IsNotExist(err) {
+		t.Errorf("stored reads kept: %v", err)
 	}
 }
 

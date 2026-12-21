@@ -233,6 +233,18 @@ func (s *server) packageReads(vs []variant) ([]read, bool) {
 	name := vs[0].archive
 	path := filepath.Join(s.cfg.StateDir, "story-cache", sha256Hex([]byte(name))+".cache")
 	if reads := cachedReads(path, key, vs); reads != nil {
+		for i, r := range reads {
+			if l, ok := r.st.Engine.(*lazyEngine); ok {
+				// The package no longer gives what was stored: say so,
+				// and drop the stored reads, so that the next reading
+				// reads it afresh and refuses the story, with why.
+				id := vs[i].id
+				l.failed = func(err error) {
+					s.log.Log("warning", fmt.Sprintf("story %q can't be built from the story cache: %v; it is read afresh at the next reload", id, err))
+					os.Remove(path)
+				}
+			}
+		}
 		return reads, true
 	}
 	reads := readVariants(vs)

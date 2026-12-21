@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -75,47 +76,74 @@ func inkEntry(v variant, file string) string {
 }
 
 // inkIndex is a package's textures and clips, as inkchat reads them, and
-// each texture's size: indexed once per package's shared files.
+// each texture's size: indexed once per package's shared files, and kept
+// with them (pkgFiles.ink).
 type inkIndex struct {
 	pictures inkchat.PictureIndex
 	voices   inkchat.VoiceIndex
 	sizes    map[string]image.Point
 }
 
-var (
-	inkIndexMu sync.Mutex
-	inkIndexes = map[*pkgFiles]*inkIndex{}
-)
+// xnbHead is how much of an .xnb file inkIndexOf reads for its header:
+// enough for the reader table and dimensions Header decodes of a payload,
+// raw or LZ4 compressed, but for unusually long reader names.
+const xnbHead = 16 << 10
 
 // inkIndexOf is the index of files: each .xnb file's texture, by the size
 // its header gives (one that can't be read is left out), and each .mp3
-// file.
+// file. It is built once for files, of the start of each .xnb file, all
+// of one only if its header is not in that.
 func inkIndexOf(files *pkgFiles) *inkIndex {
-	inkIndexMu.Lock()
-	defer inkIndexMu.Unlock()
-	if x := inkIndexes[files]; x != nil {
-		return x
-	}
-	x := &inkIndex{pictures: inkchat.PictureIndex{}, voices: inkchat.VoiceIndex{}, sizes: map[string]image.Point{}}
-	for _, name := range files.names() {
-		switch strings.ToLower(path.Ext(name)) {
-		case ".xnb":
-			b, err := files.read(name, maxPictureEntry)
-			if err != nil {
-				continue
+	files.inkOnce.Do(func() {
+		x := &inkIndex{pictures: inkchat.PictureIndex{}, voices: inkchat.VoiceIndex{}, sizes: map[string]image.Point{}}
+		for _, name := range files.names() {
+			switch strings.ToLower(path.Ext(name)) {
+			case ".xnb":
+				w, h, err := xnbSize(files, name)
+				if err != nil {
+					continue
+				}
+				x.pictures.Add(name, w, h)
+				x.sizes[name] = image.Pt(w, h)
+			case ".mp3":
+				x.voices.Add(name)
 			}
-			w, h, err := xnb.Header(b)
-			if err != nil {
-				continue
-			}
-			x.pictures.Add(name, w, h)
-			x.sizes[name] = image.Pt(w, h)
-		case ".mp3":
-			x.voices.Add(name)
 		}
+		files.ink = x
+	})
+	return files.ink
+}
+
+// xnbSize is the dimensions of the texture of files' .xnb file name, from
+// its first xnbHead bytes where they hold them, else from all of it.
+func xnbSize(files *pkgFiles, name string) (w, h int, err error) {
+	b, whole, err := files.readPrefix(name, xnbHead)
+	if err != nil {
+		return 0, 0, err
 	}
-	inkIndexes[files] = x
-	return x
+	if whole {
+		return xnb.Header(b)
+	}
+	if w, h, err := xnb.Header(xnbPrefix(b)); err == nil {
+		return w, h, nil
+	}
+	if b, err = files.read(name, maxPictureEntry); err != nil {
+		return 0, 0, err
+	}
+	return xnb.Header(b)
+}
+
+// xnbPrefix is b, the first bytes of an .xnb file, as a file of its own
+// for Header: its size field (bytes 6 to 9) the bytes there are. Header
+// reads a payload's start, so a header that lies in b reads the same; one
+// that doesn't fails, and the whole file is read.
+func xnbPrefix(b []byte) []byte {
+	if len(b) < 10 {
+		return b
+	}
+	c := slices.Clone(b)
+	binary.LittleEndian.PutUint32(c[6:], uint32(len(c)))
+	return c
 }
 
 // inkLearned counts the engines built by learning and calibrating, not
@@ -139,6 +167,7 @@ func buildInk(v variant, conf []byte) (inkBuild, error) {
 	if err != nil {
 		return inkBuild{}, err
 	}
+	defer files.release()
 	var progs []*ink.Program
 	for _, file := range v.ink {
 		b, err := files.read(inkEntry(v, file), maxEntry)
@@ -252,15 +281,17 @@ func readInk(v variant) (*story.Story, error) {
 // the background once start is called, never under the server's lock.
 // Until it is built (Ready), Has accepts what an Engine's ids look like,
 // and Endings, Sites and Assets are none; Step, Carry, Check and Run
-// wait for it.
+// wait for it. A build that fails is told to failed, if set (before
+// start), and every Step, Carry, Check and Run gives its error.
 type lazyEngine struct {
-	v     variant
-	conf  []byte
-	once  sync.Once
-	ready chan struct{}
-	done  atomic.Bool
-	e     *inkchat.Engine
-	err   error
+	v      variant
+	conf   []byte
+	failed func(error)
+	once   sync.Once
+	ready  chan struct{}
+	done   atomic.Bool
+	e      *inkchat.Engine
+	err    error
 }
 
 var _ story.Engine = (*lazyEngine)(nil)
@@ -283,6 +314,9 @@ func (l *lazyEngine) start() {
 		go func() {
 			b, err := buildInk(l.v, l.conf)
 			l.e, l.err = b.e, err
+			if err != nil && l.failed != nil {
+				l.failed(err) // before any waiting use gives the error
+			}
 			l.done.Store(true)
 			close(l.ready)
 		}()

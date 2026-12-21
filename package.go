@@ -640,10 +640,77 @@ func findInk(z *zip.Reader, out map[string][]byte, total *uint64) (inkFiles, err
 // pkgFiles are the files of a package's app, open, read by name: the
 // APK's own, kept open while the process runs, so that a compiled-ink
 // story's parts, pictures and clips are read from it with no new
-// inflating of its APK. A package's are shared (sharedFiles).
+// inflating of its APK. A package's are shared (sharedFiles): each use
+// holds them (acquire, release), and once a new build of the package
+// replaces them (retire) they are closed when the last use ends.
 type pkgFiles struct {
-	byName map[string]*zip.File
-	closer io.Closer
+	byName   map[string]*zip.File
+	closer   io.Closer
+	inflated string // the inflated APK in apkDir they are read from, if any
+
+	inkOnce sync.Once
+	ink     *inkIndex // the textures and clips, indexed once (inkIndexOf)
+
+	mu      sync.Mutex
+	uses    int
+	retired bool
+	closed  bool
+}
+
+// acquire holds p for a use, until release.
+func (p *pkgFiles) acquire() {
+	p.mu.Lock()
+	p.uses++
+	p.mu.Unlock()
+}
+
+// release ends a use of p, closing it if it is retired and was the last.
+func (p *pkgFiles) release() {
+	p.mu.Lock()
+	p.uses--
+	done := p.retired && p.uses == 0
+	p.mu.Unlock()
+	if done {
+		p.close()
+	}
+}
+
+// retire marks p replaced: it is closed once no use holds it.
+func (p *pkgFiles) retire() {
+	p.mu.Lock()
+	p.retired = true
+	done := p.uses == 0
+	p.mu.Unlock()
+	if done {
+		p.close()
+	}
+}
+
+// close closes p's files, once, and removes the inflated APK they were
+// read from, of a build no longer the package's (inflateAPK can't
+// remove a file still open on every system).
+func (p *pkgFiles) close() {
+	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return
+	}
+	p.closed = true
+	inflated := p.inflated
+	p.mu.Unlock()
+	if p.closer != nil {
+		p.closer.Close()
+	}
+	if inflated != "" {
+		os.Remove(inflated)
+	}
+}
+
+// isClosed reports whether p is closed, for tests.
+func (p *pkgFiles) isClosed() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.closed
 }
 
 // read reads the app's file name, at most limit bytes.
@@ -658,12 +725,38 @@ func (p *pkgFiles) read(name string, limit uint64) ([]byte, error) {
 	return readEntry(f, limit)
 }
 
+// readPrefix reads at most the first n bytes of the app's file name,
+// and reports whether they are all of it.
+func (p *pkgFiles) readPrefix(name string, n int) ([]byte, bool, error) {
+	f := p.byName[name]
+	if f == nil {
+		return nil, false, fmt.Errorf("no %s in it", name)
+	}
+	if pkgPrefixHook != nil {
+		pkgPrefixHook(name)
+	}
+	r, err := f.Open()
+	if err != nil {
+		return nil, false, err
+	}
+	defer r.Close()
+	b := make([]byte, n)
+	m, err := io.ReadFull(r, b)
+	if errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF) {
+		return b[:m], true, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	return b, f.UncompressedSize64 <= uint64(n), nil
+}
+
 // names is every file of the app, sorted.
 func (p *pkgFiles) names() []string { return slices.Sorted(maps.Keys(p.byName)) }
 
-// pkgReadHook, if set, is told the name of each file pkgFiles reads, for
-// tests.
-var pkgReadHook func(name string)
+// pkgReadHook, if set, is told the name of each file pkgFiles reads in
+// full, and pkgPrefixHook of each it reads the start of, for tests.
+var pkgReadHook, pkgPrefixHook func(name string)
 
 // apkDirs is the folder a package's nested APK is inflated into, once
 // (STATE_DIR/story-cache/apk, set by the server); none for a file of its
@@ -682,16 +775,20 @@ func apkDir() string {
 // apkInflations counts the nested APKs inflated, for tests.
 var apkInflations atomic.Int64
 
-// sharedPkg is a package's files in the registry, with what they were
-// opened from: the file's size and time, and its digest.
+// sharedPkg is a package's place in the registry: its files, with what
+// they were opened from (the file's size and time, and its digest). Its
+// mu is held while they are looked at or opened, so a package's hashing
+// and inflating holds up only the uses of that package.
 type sharedPkg struct {
+	mu     sync.Mutex
 	size   int64
 	mod    time.Time
 	digest string
 	files  *pkgFiles
 }
 
-// The process-wide registry of open packages, by path.
+// The process-wide registry of open packages, by path; sharedMu is held
+// only to find or add a package's place.
 var (
 	sharedMu   sync.Mutex
 	sharedPkgs = map[string]*sharedPkg{}
@@ -699,31 +796,65 @@ var (
 
 // sharedFiles is the files of the package at path, opened once for the
 // file as it is (its path and digest) and kept open: opened again only
-// once the file changes.
+// once the file changes, the old ones retired. They are held for the
+// caller, who releases them once done with them.
 func sharedFiles(pkg string) (*pkgFiles, error) {
+	sharedMu.Lock()
+	s := sharedPkgs[pkg]
+	if s == nil {
+		s = &sharedPkg{}
+		sharedPkgs[pkg] = s
+	}
+	sharedMu.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	info, err := os.Stat(pkg)
 	if err != nil {
 		return nil, err
 	}
-	sharedMu.Lock()
-	defer sharedMu.Unlock()
-	if s := sharedPkgs[pkg]; s != nil && s.size == info.Size() && s.mod.Equal(info.ModTime()) {
+	if s.files != nil && s.size == info.Size() && s.mod.Equal(info.ModTime()) {
+		s.files.acquire()
 		return s.files, nil
 	}
 	digest := fileDigest(pkg)
 	if digest == "" {
 		return nil, fmt.Errorf("%s can't be read", filepath.Base(pkg))
 	}
-	if s := sharedPkgs[pkg]; s != nil && s.digest == digest {
+	if s.files != nil && s.digest == digest {
 		s.size, s.mod = info.Size(), info.ModTime()
+		s.files.acquire()
 		return s.files, nil
 	}
 	files, err := openPkgFiles(pkg, digest)
 	if err != nil {
 		return nil, err
 	}
-	sharedPkgs[pkg] = &sharedPkg{size: info.Size(), mod: info.ModTime(), digest: digest, files: files}
+	old := s.files
+	s.size, s.mod, s.digest, s.files = info.Size(), info.ModTime(), digest, files
+	files.acquire()
+	if old != nil {
+		old.retire()
+	}
 	return files, nil
+}
+
+// forgetShared retires every package's files and empties the registry,
+// as a new process starts, for tests.
+func forgetShared() {
+	sharedMu.Lock()
+	all := sharedPkgs
+	sharedPkgs = map[string]*sharedPkg{}
+	sharedMu.Unlock()
+	for _, s := range all {
+		s.mu.Lock()
+		if f := s.files; f != nil {
+			f.mu.Lock()
+			f.inflated = "" // kept for the next start, as a process's are
+			f.mu.Unlock()
+			f.retire()
+		}
+		s.mu.Unlock()
+	}
 }
 
 // sharedReader is a read through the shared files of the package at pkg:
@@ -734,6 +865,7 @@ func sharedReader(pkg string) func(name string, limit uint64) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
+		defer files.release()
 		return files.read(name, limit)
 	}
 }
@@ -787,7 +919,11 @@ func openPkgFiles(pkg, digest string) (*pkgFiles, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%scan't be read as a package: %w", in, err)
 	}
-	return indexFiles(&az.Reader, az), nil
+	files := indexFiles(&az.Reader, az)
+	if apkDir() != "" {
+		files.inflated = name
+	}
+	return files, nil
 }
 
 // inflateAPK is the file the package at pkg, of digest, has its APK apk
