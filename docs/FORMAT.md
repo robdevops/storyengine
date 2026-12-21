@@ -1277,7 +1277,11 @@ rewinds and checkpoints work the same.
   `data.unity3d` or loose, and its code, `Managed/*.dll`, are read in
   memory; a zip's stored files where they are, others within the
   package limits (Game packages, above); macOS's `__MACOSX` copies are
-  no build's. Sound is never read. At most 64 assemblies of its code
+  no build's. Sound is never read. Each script's saved fields are
+  worked out from its class, as the build's version of Unity saves
+  them: a generic class other than `List` from Unity 2020.1 on, a
+  curve's weights from 2018.1 on. A script whose data doesn't fit is
+  left out, and check counts it. At most 64 assemblies of its code
   are read: the game's own first, then Unity's core and UI, then
   Unity's other modules, then .NET's. A damaged assembly is left out,
   and check counts it.
@@ -1365,8 +1369,13 @@ by its shape, never by its name:
   sprite's part of its texture, read from the build when first posted and
   sent as a PNG: Unity's crunched DXT1 and DXT5 textures, plain DXT1
   and DXT5, and 8-, 16-, 24- and 32-bit pixels are read, in the
-  texture or streamed from a `.resS` file. A picture that can't be
-  read is logged, and its line posted without it.
+  texture or streamed from a `.resS` file. Textures and sprites are
+  read as their build's version of Unity lays them out, from Unity 5.5
+  for textures and 5.6 for sprites; the layouts were checked on Unity
+  2017.4 and 2019.1 builds, and later versions' are read from what is
+  known of them. A picture that can't be read is logged, and its line
+  posted without it; check counts the UI images whose sprites can't be
+  read.
 - **Scene illustrations:** the Unity reader uses the original sprites
   for an unambiguous opening view and large UI images revealed through
   activation, a fade-in or a switch to another view. A fade immediately

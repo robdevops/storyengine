@@ -1,8 +1,11 @@
 package layout
 
 import (
+	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/robdevops/storyengine/internal/unity"
 )
 
 // Kind is the kind of a Node or a Value.
@@ -61,8 +64,12 @@ func (n *Node) Field(name string) *Node {
 // It is not safe for use by more than one goroutine at a time.
 type Layouts struct {
 	src   Source
+	unity unity.Version
 	nodes int
 	types map[typeKey]*Node
+	// generics are the generic types given arguments, by the type, its
+	// arguments and depth.
+	generics map[genericKey]*Node
 	// making is the types being worked out, which a struct can't hold
 	// at the same depth: a guard against a Source that isn't consistent.
 	making   map[typeKey]bool
@@ -74,9 +81,19 @@ type typeKey struct {
 	depth int
 }
 
-// New is the layouts of src's types.
-func New(src Source) *Layouts {
-	return &Layouts{src: src, types: map[typeKey]*Node{}, making: map[typeKey]bool{}, builtins: map[string]*Node{}}
+type genericKey struct {
+	t     Type
+	args  string
+	depth int
+}
+
+// New is the layouts of src's types, as Unity 2019.1 saves them.
+func New(src Source) *Layouts { return NewFor(src, unity.Unity2019) }
+
+// NewFor is the layouts of src's types, as Unity version v saves them.
+func NewFor(src Source, v unity.Version) *Layouts {
+	return &Layouts{src: src, unity: v, types: map[typeKey]*Node{}, generics: map[genericKey]*Node{},
+		making: map[typeKey]bool{}, builtins: map[string]*Node{}}
 }
 
 // Script is the layout of the saved fields of script class name of
@@ -223,11 +240,14 @@ func (l *Layouts) classify(e *TypeExpr, depth int) (*Node, error) {
 	case ExprArray:
 		return l.list(e.Elem, depth)
 	case ExprGeneric:
-		// Unity 2019 saves no generic type but List.
 		if e.Is("System.Collections.Generic", "List`1") && len(e.Args) == 1 {
 			return l.list(e.Args[0], depth)
 		}
-		return nil, nil
+		// Before Unity 2020.1, no generic type but List is saved.
+		if !l.unity.AtLeast(unity.Unity2020) {
+			return nil, nil
+		}
+		return l.generic(e, depth)
 	case ExprNamed:
 		return l.named(e, depth)
 	}
@@ -289,16 +309,72 @@ func (l *Layouts) named(e *TypeExpr, depth int) (*Node, error) {
 	if p, ok := t.Enum(); ok {
 		return l.prim(p, typeName(t))
 	}
+	if ok, err := l.saved(t, depth); !ok || err != nil {
+		return nil, err
+	}
+	return l.structOf(t, depth+1)
+}
+
+// generic is how a field of generic type e, given its arguments, is
+// saved, from Unity 2020.1 on: as a named type is, its type parameters
+// given by e.
+func (l *Layouts) generic(e *TypeExpr, depth int) (*Node, error) {
+	if e.Namespace == "System" || strings.HasPrefix(e.Namespace, "System.") {
+		return nil, nil // the runtime's own, as Dictionary, are never saved
+	}
+	t, ok := l.src.Lookup(e.Asm, e.Namespace, e.Name)
+	if !ok {
+		return nil, errorf("%s not found", e)
+	}
+	obj, err := l.derives(t, "UnityEngine", "Object")
+	if err != nil {
+		return nil, err
+	}
+	if obj {
+		return l.node(Node{Kind: KindPPtr, Type: typeName(t), min: 12})
+	}
+	if ok, err := l.saved(t, depth); !ok || err != nil {
+		return nil, err
+	}
+	k := genericKey{t, e.String(), depth + 1}
+	if n, ok := l.generics[k]; ok {
+		return n, nil
+	}
+	tk := typeKey{t, depth + 1}
+	if l.making[tk] {
+		return nil, errorf("%s holds itself", e)
+	}
+	l.making[tk] = true
+	defer delete(l.making, tk)
+	var ms []Member
+	if err := l.fields(t, e.Args, depth+1, &ms, 0); err != nil {
+		return nil, err
+	}
+	n, err := l.node(Node{Kind: KindStruct, Type: e.String(), Fields: ms})
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range ms {
+		n.min += m.Node.min
+	}
+	l.generics[k] = n
+	return n, nil
+}
+
+// saved reports whether a class or struct t, not an object's, held at
+// depth, is saved: not a delegate, nor abstract, an interface, the
+// runtime's own, nor one too deep.
+func (l *Layouts) saved(t Type, depth int) (bool, error) {
 	ns, _ := t.Name()
 	del, err := l.derives(t, "System", "Delegate")
 	switch {
 	case err != nil:
-		return nil, err
+		return false, err
 	case del, !t.Serializable(), t.Abstract(), t.Interface(),
 		ns == "System", len(ns) > 7 && ns[:7] == "System.", depth >= MaxDepth:
-		return nil, nil
+		return false, nil
 	}
-	return l.structOf(t, depth+1)
+	return true, nil
 }
 
 // derives reports whether t is or derives from type name of namespace
@@ -410,6 +486,32 @@ func gradient() []field {
 		field{name: "m_NumAlphaKeys", prim: UInt8, align: true})
 }
 
+// Fields of builtins that versions of Unity before some save otherwise.
+const (
+	keyframeUnweighted = 4  // a Keyframe's fields before Unity 2018.1: no weights
+	gradientKeys       = 8  // a Gradient's colours, Color32s before Unity 5.6
+	gradientMode       = 24 // a Gradient's mode, from Unity 5.5 on, after its keys and times
+)
+
+// versioned is builtin name's fields fs as the layouts' version of
+// Unity saves them.
+func (l *Layouts) versioned(name string, fs []field) []field {
+	switch {
+	case name == "Keyframe" && !l.unity.AtLeast(unity.Unity2018):
+		return fs[:keyframeUnweighted]
+	case name == "Gradient" && !l.unity.AtLeast(unity.Unity5_6):
+		out := slices.Clone(fs)
+		for i := range gradientKeys {
+			out[i].builtin = "Color32"
+		}
+		if !l.unity.AtLeast(unity.Unity5_5) {
+			out = slices.Delete(out, gradientMode, gradientMode+1)
+		}
+		return out
+	}
+	return fs
+}
+
 // builtin is the layout of builtin struct name.
 func (l *Layouts) builtin(name string, fs []field) (*Node, error) {
 	if n, ok := l.builtins[name]; ok {
@@ -424,7 +526,7 @@ func (l *Layouts) builtin(name string, fs []field) (*Node, error) {
 			l.builtins[name] = n
 		}
 	}()
-	for _, f := range fs {
+	for _, f := range l.versioned(name, fs) {
 		var m *Node
 		switch {
 		case f.builtin != "":

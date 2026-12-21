@@ -467,6 +467,9 @@ func readUnity(v variant) (*story.Story, error) {
 	if n := sum(g.Unread); n > 0 {
 		st.Notes = append(st.Notes, fmt.Sprintf("left out: %d script objects whose data doesn't fit their class", n))
 	}
+	if g.UnreadArt > 0 {
+		st.Notes = append(st.Notes, fmt.Sprintf("left out: %d pictures of UI images that can't be read, of Unity %s", g.UnreadArt, b.Unity()))
+	}
 	if n := sum(g.Orphans); n > 0 {
 		st.Notes = append(st.Notes, fmt.Sprintf("left out: %d commands and variables in no block or flowchart", n))
 	}

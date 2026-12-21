@@ -414,3 +414,22 @@ func TestDialogs(t *testing.T) {
 		t.Errorf("gate dialogs %+v", g.Scenes[0].Dialogs)
 	}
 }
+
+// TestUnreadArt: a UI image whose sprite can't be read is counted, and
+// is no scene art; one that can be read and is large enough is.
+func TestUnreadArt(t *testing.T) {
+	s := garden()
+	big := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "wide", Rect: [4]float32{0, 0, 1000, 500}}.Bytes())
+	bad := s.Raw(unity.ClassSprite, []byte("Bob"))
+	var w unitytest.W
+	shown := s.Object("Backdrop", true)
+	s.AddTo(shown, fungustest.UI, "UnityEngine.UI", "Image", true, w.PPtr(fungustest.Ref(big)).Out())
+	var w2 unitytest.W
+	broken := s.Object("Broken", true)
+	s.AddTo(broken, fungustest.UI, "UnityEngine.UI", "Image", true, w2.PPtr(fungustest.Ref(bad)).Out())
+	g := read(t, false, gate(), s)
+	sc := g.Scenes[1]
+	if g.UnreadArt != 1 || !sc.LargeArt[shown] || sc.LargeArt[broken] {
+		t.Errorf("unread %d, large art %v", g.UnreadArt, sc.LargeArt)
+	}
+}

@@ -63,6 +63,10 @@ type Game struct {
 	// Unread are script objects whose data doesn't fit their class, or
 	// whose class is missing, counted by class; they are left out.
 	Unread map[string]int
+	// UnreadArt are the sprites of UI images that can't be read, as
+	// those of a version of Unity whose layout isn't known; their
+	// images are never scene art.
+	UnreadArt int
 }
 
 // Scene is a scene of the build: where it is in the build's order, its
@@ -287,7 +291,11 @@ type reader struct {
 // hotspots that send their message through a method of the game's own
 // are found too.
 func Read(b *unity.Build, src layout.Source, code *clr.Domain) (*Game, error) {
-	r := &reader{b: b, src: src, code: code, l: layout.New(src), classes: map[unity.MonoScript]*class{},
+	v, ok := unity.ParseVersion(b.Unity())
+	if !ok {
+		v = unity.Unity2019 // a build that doesn't say is read as the first one supported was
+	}
+	r := &reader{b: b, src: src, code: code, l: layout.NewFor(src, v), classes: map[unity.MonoScript]*class{},
 		g: &Game{Orphans: map[string]int{}, Unread: map[string]int{}}}
 	scenes, err := b.Scenes()
 	if err != nil {
@@ -712,7 +720,11 @@ func (r *reader) scene(i int, sc unity.Scene) (*Scene, error) {
 					continue
 				}
 				art, err := sf.Sprite(obj)
-				if err != nil || art.Rect.W < 800 || art.Rect.H < 400 {
+				if err != nil {
+					r.g.UnreadArt++
+					continue
+				}
+				if art.Rect.W < 800 || art.Rect.H < 400 {
 					continue
 				}
 				if s.LargeArt == nil {

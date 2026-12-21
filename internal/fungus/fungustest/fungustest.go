@@ -128,8 +128,9 @@ func core() []byte {
 	return a.Bytes()
 }
 
-// ui is the engine's button, whose click is an event, and its event
-// trigger, with an event for each kind of pointer event it is given.
+// ui is the engine's button, whose click is an event, its event
+// trigger, with an event for each kind of pointer event it is given, its
+// text and its image.
 func ui() []byte {
 	clicked := cls("UnityEngine.UI", "ButtonClickedEvent", ser, event0)
 	button := &clrtest.Type{Namespace: "UnityEngine.UI", Name: "Button", Base: base(mono),
@@ -146,7 +147,9 @@ func ui() []byte {
 	triggerEvent.Outer, entry.Outer = trigger, trigger
 	text := &clrtest.Type{Namespace: "UnityEngine.UI", Name: "Text", Base: base(mono),
 		Fields: []*clrtest.Field{field("m_Text", clrtest.String, serialize)}}
-	a := clrtest.Asm{Name: UI, Types: []*clrtest.Type{button, clicked, data, kind, trigger, triggerEvent, entry, text}}
+	image := &clrtest.Type{Namespace: "UnityEngine.UI", Name: "Image", Base: base(mono),
+		Fields: []*clrtest.Field{field("m_Sprite", clrtest.Class(ext(Core, "UnityEngine", "Sprite")), serialize)}}
+	a := clrtest.Asm{Name: UI, Types: []*clrtest.Type{button, clicked, data, kind, trigger, triggerEvent, entry, text, image}}
 	return a.Bytes()
 }
 

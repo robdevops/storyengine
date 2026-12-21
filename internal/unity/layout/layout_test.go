@@ -9,6 +9,7 @@ import (
 
 	"github.com/robdevops/storyengine/internal/clr"
 	"github.com/robdevops/storyengine/internal/clr/clrtest"
+	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/layout"
 	"github.com/robdevops/storyengine/internal/unity/unitytest"
 )
@@ -168,6 +169,10 @@ func gardenAsm() []byte {
 		f("c32", public, clrtest.ValueType(ue("Color32"))), f("rect", public, clrtest.ValueType(ue("Rect"))),
 		f("mask", public, clrtest.ValueType(ue("LayerMask"))), f("at", public, clrtest.ValueType(ue("Vector2Int"))))
 	typ("Curves", 0, mono, f("curve", public, clrtest.Class(ue("AnimationCurve"))), f("grad", public, clrtest.Class(ue("Gradient"))))
+	pair := typ("Pair`1", ser, clrtest.Class(sysObject), f("left", public, clrtest.Var(0)), f("right", public, clrtest.Var(0)))
+	pair.Generics = []string{"T"}
+	typ("Generics", 0, mono, f("pair", public, clrtest.Generic(pair, clrtest.I4)),
+		f("dict", public, clrtest.Generic(sysDict, clrtest.String, clrtest.I4)), f("n", public, clrtest.I4))
 	typ("Events", 0, mono, f("onOpen", public, clrtest.Class(aliceEvent)))
 	typ("Styled", 0, mono, f("style", public, clrtest.Class(ue("GUIStyle"))))
 	lost := &clrtest.Ext{Asm: "Elsewhere", Namespace: "Garden", Name: "Lost"}
@@ -507,4 +512,48 @@ func FuzzDecode(f *testing.F) {
 			t.Errorf("decoded a %d", v.Kind)
 		}
 	})
+}
+
+// TestVersions: what is saved follows the version of Unity: a generic
+// class from 2020.1 on, a Keyframe's weights from 2018.1 on, and a
+// Gradient's colours as Color32s before 5.6.
+func TestVersions(t *testing.T) {
+	d := domain(t)
+	decode := func(v unity.Version, name string, body []byte) string {
+		t.Helper()
+		n, err := layout.NewFor(layout.CLR(d), v).Script(game+".dll", "Garden", name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := layout.Decode(n, body)
+		if err != nil {
+			t.Fatalf("%v %s: %v", v, name, err)
+		}
+		return show(got)
+	}
+	var w unitytest.W
+	w.I32(3).I32(4).I32(5)
+	if got := decode(unity.Unity2020, "Generics", w.Out()); got != "{pair:{left:3 right:4} n:5}" {
+		t.Errorf("2020.1: %s", got)
+	}
+	var w2 unitytest.W
+	w2.I32(5)
+	if got := decode(unity.Unity2019, "Generics", w2.Out()); got != "{n:5}" {
+		t.Errorf("2019.1: %s", got)
+	}
+
+	var c unitytest.W
+	c.I32(1).F32(0).F32(1).F32(0).F32(0)
+	c.I32(2).I32(2).I32(4)
+	for i := range 8 {
+		c.U32(uint32(i))
+	}
+	for i := range 16 {
+		c.U16(uint16(i))
+	}
+	c.I32(0).U8(2).U8(3).Align()
+	if got := decode(unity.Version{Major: 5, Minor: 5}, "Curves", c.Out()); !strings.Contains(got, "{time:0 value:1 inSlope:0 outSlope:0}") ||
+		!strings.Contains(got, "key7:{rgba:7}") || !strings.Contains(got, "m_Mode:0") {
+		t.Errorf("5.5: %s", got)
+	}
 }

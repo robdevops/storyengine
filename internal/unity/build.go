@@ -58,6 +58,16 @@ func OpenBuild(fsys FS) (*Build, error) {
 	return b, nil
 }
 
+// Unity is the version of Unity the build was made with, as its
+// globalgamemanagers file gives it.
+func (b *Build) Unity() string {
+	f, err := b.File("globalgamemanagers")
+	if err != nil {
+		return ""
+	}
+	return f.Unity
+}
+
 func (b *Build) keep(r io.ReaderAt) {
 	if c, ok := r.(io.Closer); ok {
 		b.closers = append(b.closers, c)

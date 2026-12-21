@@ -1,6 +1,7 @@
 // Package layout reads what the story engine needs of a Unity script's
-// saved fields: which of a class's fields Unity 2019 saves, in what
-// order and form, worked out from the class's description, and the
+// saved fields: which of a class's fields Unity saves, in what order and
+// form, as each version of Unity does, worked out from the class's
+// description, and the
 // script's data decoded by them. A Source describes the classes: a .NET
 // Domain for a Mono build, through CLR; another kind of build can give
 // its own. Data is read only if its layout uses every byte of it, so a
