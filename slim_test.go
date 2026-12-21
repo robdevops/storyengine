@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/robdevops/storyengine/internal/axml/axmltest"
 	"github.com/robdevops/storyengine/internal/crunch"
 	"github.com/robdevops/storyengine/internal/fungus/fungustest"
 	"github.com/robdevops/storyengine/internal/unity"
@@ -748,4 +749,127 @@ func TestSlimUnityApp(t *testing.T) {
 	if _, st := slimStory(t, filepath.Dir(pkg)); st.Title != "Alice at the Gate" {
 		t.Errorf("title %q", st.Title)
 	}
+}
+
+// TestSlimSound: a Twee app's slim copy keeps the clip its story plays,
+// and not one it doesn't, and plays the same; a copy whose clip differs
+// is not written.
+func TestSlimSound(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "alice")
+	writeFiles(t, dir, map[string]string{"alice.zip": withJunk(t, soundPackage(t, soundStory, "ID3 hello"))})
+	pkg := filepath.Join(dir, "alice.zip")
+	o := t.TempDir()
+	out, code := slimOut(pkg, "-o", o, "-v")
+	if code != 0 {
+		t.Fatalf("slim: %d\n%s", code, out)
+	}
+	if !strings.Contains(out, ", 1 sound clips, ") {
+		t.Errorf("no clip counted:\n%s", out)
+	}
+	slim := filepath.Join(o, "alice.slim.zip")
+	names := zipNamesOf(t, slim)
+	if !slices.Contains(names, "hi.mp3") || slices.Contains(names, "music.mp3") {
+		t.Errorf("kept %q", names)
+	}
+	for _, j := range junk {
+		if slices.Contains(names, j) {
+			t.Errorf("kept %s", j)
+		}
+	}
+	sameCheck(t, pkg, slim)
+	vs, notes := slimVariants(slim, slim, "alice")
+	if len(vs) != 1 {
+		t.Fatalf("slim copy's variants: %v %q", vs, notes)
+	}
+	st, err := readVariant(vs[0])
+	if err != nil || st.Sound == nil {
+		t.Fatalf("slim copy's story: %v", err)
+	}
+	if b, err := st.Sound.Open("hi.mp3"); err != nil || string(b) != "ID3 hello" {
+		t.Errorf("slim copy's clip %q, %v", b, err)
+	}
+
+	// The clip spoilt in the copy written: not written.
+	slimWritten = func(path string) {
+		b, _ := os.ReadFile(path)
+		files := map[string]string{}
+		for name, data := range zipFiles(t, b) {
+			files[name] = string(data)
+		}
+		files["hi.mp3"] = "ID3 hellp"
+		os.WriteFile(path, []byte(zipOf(t, files)), 0o600)
+	}
+	defer func() { slimWritten = nil }()
+	spoilt := t.TempDir()
+	out, code = slimOut(pkg, "-o", spoilt)
+	if code != 1 || !strings.Contains(out, "not written, as the slim copy would not play the same: 1 sound clips of the story alice_en") {
+		t.Errorf("spoilt: %d\n%s", code, out)
+	}
+	if entries, _ := os.ReadDir(spoilt); len(entries) != 0 {
+		t.Errorf("left behind: %v", entries)
+	}
+}
+
+// TestSoundPrint: the play print of a story that plays a clip is the
+// same for the same clip, by any package's path, and differs for a clip
+// one byte apart, or one the package hasn't.
+func TestSoundPrint(t *testing.T) {
+	root := t.TempDir()
+	print := func(name, pkg string) []slimCheck {
+		t.Helper()
+		path := filepath.Join(root, name)
+		writeFiles(t, root, map[string]string{name: pkg})
+		vs, notes := slimVariants(path, path, "alice")
+		got, uses := playPrint(vs, notes, path)
+		if !maps.Equal(uses.sounds, map[string]bool{"hi.mp3": true}) {
+			t.Errorf("%s: sounds %v", name, uses.sounds)
+		}
+		return got
+	}
+	a := print("a.zip", soundPackage(t, soundStory, "ID3 hello"))
+	if diff := printDiff(a, print("b.zip", soundPackage(t, soundStory, "ID3 hello"))); diff != "" {
+		t.Errorf("same clip differs: %s", diff)
+	}
+	if diff := printDiff(a, print("c.zip", soundPackage(t, soundStory, "ID3 hellp"))); diff != "1 sound clips of the story alice_en" {
+		t.Errorf("a clip a byte apart: %q", diff)
+	}
+	gone := zipOf(t, map[string]string{
+		"AndroidManifest.xml":     string(axmltest.Manifest("org.example.alice", true, false)),
+		"classes.dex":             "dex",
+		"assets/StoryData_en.txt": soundStory,
+	})
+	if diff := printDiff(a, print("d.zip", gone)); !strings.Contains(diff, "1 sound clips of the story alice_en") {
+		t.Errorf("no clip: %q", diff)
+	}
+}
+
+// TestSlimSoundSplits: in a zip of split APKs, the clip is kept in the
+// main APK, and the config APK, with no story, is left out.
+func TestSlimSoundSplits(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "alice")
+	writeFiles(t, dir, map[string]string{"alice.zip": zipOf(t, map[string]string{
+		"base.apk":         soundPackage(t, soundStory, "ID3 hello"),
+		"config.en.apk":    zipOf(t, map[string]string{"hi.mp3": "ID3 other"}),
+		"manifest.json":    "{}",
+		"icon.png":         "\x89PNG icon",
+		"res/raw/tune.ogg": "ogg",
+	})})
+	pkg := filepath.Join(dir, "alice.zip")
+	o := t.TempDir()
+	if out, code := slimOut(pkg, "-o", o); code != 0 {
+		t.Fatalf("slim: %d\n%s", code, out)
+	}
+	b, err := os.ReadFile(filepath.Join(o, "alice.slim.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, ok := zipFiles(t, b)["base.apk"]
+	if !ok {
+		t.Fatalf("no base.apk: %v", slices.Sorted(maps.Keys(zipFiles(t, b))))
+	}
+	names := slices.Sorted(maps.Keys(zipFiles(t, base)))
+	if !slices.Contains(names, "hi.mp3") || slices.Contains(names, "music.mp3") {
+		t.Errorf("base.apk kept %q", names)
+	}
+	sameCheck(t, pkg, filepath.Join(o, "alice.slim.zip"))
 }

@@ -20,7 +20,7 @@ type cacheRevisions struct {
 	unity, twee, graph, waypoints, android int
 }
 
-var readerCacheRevisions = cacheRevisions{unity: 29}
+var readerCacheRevisions = cacheRevisions{unity: 29, twee: 1}
 
 func (r cacheRevisions) reader(engine variantEngine) int {
 	switch engine {
@@ -129,6 +129,11 @@ func cachedReads(path, key string, vs []variant) []read {
 			open := v.app.open
 			st.Voices.Open = func(name string) ([]byte, error) { return open(name, maxPicture) }
 		}
+		if x.Sound {
+			if st.Sound = packageSound(v.app); st.Sound == nil {
+				return nil
+			}
+		}
 		if x.Picture && v.unity != "" {
 			data := v.unity
 			st.Picture = &story.Picture{Open: func(name string) ([]byte, error) { return unityPicture(data, name) }, Slow: true}
@@ -148,6 +153,18 @@ func cachedReads(path, key string, vs []variant) []read {
 		reads[i] = read{st: st, problems: e.Problems}
 	}
 	return reads
+}
+
+// packageSound reads the sound clips of a story in app's package: clip
+// NAME is the app's file NAME, by its path in the app, as for pictures,
+// up to maxPicture bytes. It is nil for an app without an opener.
+func packageSound(app *pkgApp) *story.Sound {
+	if app == nil || app.open == nil {
+		return nil
+	}
+	// Retain only the file opener, not the whole package and its assets.
+	open := app.open
+	return &story.Sound{Open: func(name string) ([]byte, error) { return open(name, maxPicture) }}
 }
 
 func saveReads(path, key string, reads []read) error {

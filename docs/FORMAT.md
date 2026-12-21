@@ -848,6 +848,8 @@ slimmed. It keeps:
   (`res/layout*`);
 - each picture the story may show: its speakers' pictures, each picture
   the code may choose for a picture row, and each an `<<img>>` names;
+- each sound clip an `<<audio NAME>>` plays: the file NAME of the main
+  APK, by its path in it, as a picture's;
 - for a story with a map, each file the map screen draws with, for
   every way to give each of the screen's variables no value or one the
   story's `<<set>>`s give it, up to 512 ways: its layout,
@@ -858,7 +860,7 @@ slimmed. It keeps:
   every drawable if the code looks pictures up by name. Without a map,
   the split APKs after the main one are left out.
 
-Everything else is left out: sounds, music, videos, native libraries,
+Everything else is left out: other sounds, music, videos, native libraries,
 signatures, other densities' and other unused pictures, fonts, and an
 APK within the APK. The files kept are the package's own bytes, and the
 same package always gives the same copy. Nothing in the copy points
@@ -874,7 +876,8 @@ the full package for those.
 
 The copy is checked before it is written: each story read from it must
 be what the full package gives, as `storyengine check -v` reports it and
-in every field, with each picture it may show the same bytes, and its
+in every field, with the same bytes for every picture shown and every
+sound clip, and its
 map drawn the same, as pixels, for the first values tried, with each
 file the map draws with for any of them, or kept for values not tried, the same bytes. If anything
 differs, nothing is written, and slim says which story differs.

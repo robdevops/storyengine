@@ -2,10 +2,14 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/robdevops/storyengine/internal/axml/axmltest"
+	"github.com/robdevops/storyengine/story"
 )
 
 func TestPackageCache(t *testing.T) {
@@ -157,5 +161,85 @@ func TestPackageCacheReaderRevisions(t *testing.T) {
 				t.Fatalf("graph change invalidates this cache = %t", changed)
 			}
 		})
+	}
+}
+
+// soundStory is a Twee story whose Start plays the clip hi.mp3, once
+// alone and once with a caption.
+const soundStory = ":: StoryTitle\nAlice\n\n:: StorySpeakers\nalice: Alice\nbob: Bob\n\n" +
+	":: Start\nHello, Bob.\n<alice><<audio \"hi.mp3\">></alice>\n<alice><<audio \"hi.mp3\">>Listen.</alice>\n[[Bye]]\n\n:: Bye\nBye from Alice.\n"
+
+// soundPackage is an app whose Twee story is story, holding the clips
+// hi.mp3 and music.mp3, which nothing plays, beside its assets/.
+func soundPackage(t *testing.T, story, hi string) string {
+	return zipOf(t, map[string]string{
+		"AndroidManifest.xml":     string(axmltest.Manifest("org.example.alice", true, false)),
+		"classes.dex":             "dex",
+		"assets/StoryData_en.txt": story,
+		"hi.mp3":                  hi,
+		"music.mp3":               "ID3 music",
+	})
+}
+
+// TestCacheSound: a cached Twee story that plays a clip still reads it
+// from its package, as one read afresh does, and Render keeps it.
+func TestCacheSound(t *testing.T) {
+	r := newRig(t, nil)
+	writeFiles(t, filepath.Join(r.dir, "stories"), map[string]string{"alice.zip": soundPackage(t, soundStory, "ID3 hello")})
+	for i := range 2 {
+		r.restart(nil)
+		if cached := strings.Contains(r.logs.String(), "(cached)"); cached != (i == 1) {
+			t.Fatalf("load %d: cached %t\n%s", i, cached, r.logs.String())
+		}
+		st := r.s.stories["alice_en"]
+		if st == nil || st.Sound == nil || st.Sound.Open == nil {
+			t.Fatalf("load %d: no sound\n%s", i, r.logs.String())
+		}
+		if b, err := st.Sound.Open("hi.mp3"); err != nil || string(b) != "ID3 hello" {
+			t.Fatalf("load %d: clip %q, %v", i, b, err)
+		}
+		if p := story.Check(st); len(p) != 0 {
+			t.Fatalf("load %d: problems %v", i, p)
+		}
+		res, err := st.Render(st.Passages["Start"], story.Vars{}, nil)
+		if err != nil || !maps.Equal(res.Audio, map[int]string{1: "hi.mp3", 2: "hi.mp3"}) {
+			t.Fatalf("load %d: audio %v, %v", i, res.Audio, err)
+		}
+	}
+}
+
+// TestCacheSoundNoApp: a cached entry that records a Sound misses when
+// its variant has no app to read clips from.
+func TestCacheSoundNoApp(t *testing.T) {
+	st, err := story.Parse(strings.NewReader(soundStory), "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Sound = &story.Sound{Open: func(string) ([]byte, error) { return nil, nil }}
+	path := filepath.Join(t.TempDir(), "x.cache")
+	if err := saveReads(path, "key", []read{{st: st}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := cachedReads(path, "key", []variant{{id: "alice", twee: "a.txt"}}); got != nil {
+		t.Errorf("hit with no app: %v", got)
+	}
+	app := &pkgApp{open: func(name string, _ uint64) ([]byte, error) { return []byte("clip " + name), nil }}
+	got := cachedReads(path, "key", []variant{{id: "alice", twee: "a.txt", app: app}})
+	if len(got) != 1 || got[0].st.Sound == nil {
+		t.Fatalf("no hit with an app: %v", got)
+	}
+	if b, err := got[0].st.Sound.Open("hi.mp3"); err != nil || string(b) != "clip hi.mp3" {
+		t.Errorf("clip %q, %v", b, err)
+	}
+}
+
+// TestCacheNoSound: a story that plays no clip is given no Sound, so
+// its cached entry is as it was.
+func TestCacheNoSound(t *testing.T) {
+	r := newRig(t, nil)
+	writeFiles(t, filepath.Join(r.dir, "stories"), map[string]string{"alice.zip": soundPackage(t, gameStory("Alice", "Hello."), "ID3 hello")})
+	r.restart(nil)
+	if st := r.s.stories["alice_en"]; st == nil || st.Sound != nil {
+		t.Fatalf("sound on a story with no clip\n%s", r.logs.String())
 	}
 }

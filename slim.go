@@ -383,8 +383,12 @@ func runSlim(job slimJob, verbose bool, out io.Writer, fail func(string, ...any)
 		fmt.Fprintf(out, "%s: %s MB, slim copy %s: %s MB, %d of its %d files kept (%d scene and asset files, %d code, %d resource files of pictures)\n",
 			job.src, megabytes(job.size), dest, megabytes(outSize), kept.kept, kept.total, kept.story, kept.code, kept.pictures)
 	} else {
-		fmt.Fprintf(out, "%s: %s MB, slim copy %s: %s MB, %d of its %d files kept (%d story, %d code and layouts, %d pictures, %d of a map)\n",
-			job.src, megabytes(job.size), dest, megabytes(outSize), kept.kept, kept.total, kept.story, kept.code, kept.pictures, kept.mapped)
+		clips := ""
+		if kept.sounds > 0 {
+			clips = fmt.Sprintf(", %d sound clips", kept.sounds)
+		}
+		fmt.Fprintf(out, "%s: %s MB, slim copy %s: %s MB, %d of its %d files kept (%d story, %d code and layouts, %d pictures%s, %d of a map)\n",
+			job.src, megabytes(job.size), dest, megabytes(outSize), kept.kept, kept.total, kept.story, kept.code, kept.pictures, clips, kept.mapped)
 	}
 	fmt.Fprintf(out, "%s: plays the same: %d stories, %d passages, %d pictures, %d maps\n", dest, len(job.full), passages, len(uses.pics), uses.maps)
 	if fixed > 0 {
@@ -524,9 +528,10 @@ type slimCheck struct {
 
 // slimUses is what a package's stories read of it, beyond their story
 // files and code: the pictures they show, the files their maps may draw
-// with, and how many maps they have.
+// with, how many maps they have, and their sound clips.
 type slimUses struct {
 	pics               map[string]bool
+	sounds             map[string]bool
 	mapFiles           map[string]bool
 	maps               int
 	unreadablePictures int
@@ -560,7 +565,7 @@ func playPrintAs(alias []string, vs []variant, notes []string, paths ...string) 
 		inPaths, first := norm, strings.NewReplacer(alias...).Replace
 		norm = func(s string) string { return inPaths(first(s)) }
 	}
-	uses := slimUses{pics: map[string]bool{}, mapFiles: map[string]bool{}}
+	uses := slimUses{pics: map[string]bool{}, sounds: map[string]bool{}, mapFiles: map[string]bool{}}
 	var out []slimCheck
 	var b bytes.Buffer
 	for _, n := range notes {
@@ -597,6 +602,11 @@ func playPrintAs(alias []string, vs []variant, notes []string, paths ...string) 
 		n, unreadable := pictureCheck(&b, v, st, uses.pics)
 		uses.unreadablePictures += unreadable
 		out = append(out, slimCheck{label: fmt.Sprintf("%d pictures of the story %s", n, v.id), sum: sha256.Sum256(b.Bytes())})
+		if clips := st.Sounds(); len(clips) > 0 {
+			b.Reset()
+			soundCheck(&b, st, clips, uses.sounds)
+			out = append(out, slimCheck{label: fmt.Sprintf("%d sound clips of the story %s", len(clips), v.id), sum: sha256.Sum256(b.Bytes())})
+		}
 		if m, ok := st.Map.(*storyMap); ok && m != nil {
 			uses.maps++
 			b.Reset()
@@ -652,6 +662,22 @@ func pictureCheck(b *bytes.Buffer, v variant, st *story.Story, pics map[string]b
 		n, unreadable = n+len(files), unreadable+len(files)
 	}
 	return n, unreadable
+}
+
+// soundCheck writes to b, for each of clips, story st's sound clips, its
+// file and the hash of its bytes (or a note that it is unreadable), and
+// adds each file to sounds.
+func soundCheck(b *bytes.Buffer, st *story.Story, clips []string, sounds map[string]bool) {
+	for _, file := range clips {
+		sounds[file] = true
+		if st.Sound == nil || st.Sound.Open == nil {
+			fmt.Fprintf(b, "%q: no sound reader\n", file)
+		} else if data, err := st.Sound.Open(file); err != nil {
+			fmt.Fprintf(b, "%q: can't be read\n", file)
+		} else {
+			fmt.Fprintf(b, "%q: %x\n", file, sha256.Sum256(data))
+		}
+	}
 }
 
 // mapCheck writes to b what story st's map m is: its summary, the
@@ -948,8 +974,8 @@ func dumpValue(b *bytes.Buffer, v reflect.Value, depth int, on map[uintptr]bool)
 // files, of how many, and of them its story files, its code and
 // layouts, its pictures and the files of its maps.
 type slimKept struct {
-	kept, total                   int
-	story, code, pictures, mapped int
+	kept, total                           int
+	story, code, pictures, sounds, mapped int
 }
 
 // makeSlimDir creates missing destination directories with the same
@@ -1093,8 +1119,8 @@ func slimSplits(z *zip.Reader, zw *zip.Writer, uses slimUses) (slimKept, error) 
 
 // slimAPK writes to zw the files of the APK z that its stories read,
 // uses, in its order: if it is the main APK, its manifest, resource
-// table, story files, code and layouts if its story's code is read, and
-// pictures; and of any, the files a map may draw with.
+// table, story files, code and layouts if its story's code is read,
+// pictures, and sound clips; and of any APK, the files of a map.
 func slimAPK(z *zip.Reader, zw *zip.Writer, uses slimUses, main bool) (slimKept, error) {
 	var names []string
 	for _, f := range z.File {
@@ -1119,6 +1145,8 @@ func slimAPK(z *zip.Reader, zw *zip.Writer, uses slimUses, main bool) (slimKept,
 			kept.code++
 		case main && uses.pics[f.Name]:
 			kept.pictures++
+		case main && uses.sounds[f.Name]:
+			kept.sounds++
 		case mapped:
 			kept.mapped++
 		default:
