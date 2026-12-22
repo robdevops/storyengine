@@ -15,22 +15,41 @@ import (
 )
 
 // engineRetry is how long a play of an engine story whose Engine is still
-// being built waits before it asks again (engineLoadingLocked).
-const engineRetry = 2 * time.Second
+// being built waits before it asks again (engineLoadingLocked), once it
+// has said so; engineFirstRetry is how long it waits the first time,
+// saying nothing, as a build is often done by then.
+const (
+	engineRetry      = 2 * time.Second
+	engineFirstRetry = 300 * time.Millisecond
+)
 
 // engineLoading is the line a play posts, once, while its Engine is being
 // built.
 const engineLoading = "[The story is loading.]"
 
-// readier is an Engine built in the background, after the stories are
-// read: Ready reports whether it is built. An Engine without it is
-// always ready.
+// readier is an Engine built in the background, when it is first used:
+// Ready reports whether it is built, starting its build if it hasn't
+// started. An Engine without it is always ready.
 type readier interface{ Ready() bool }
 
-// engineReady reports whether e can play now.
+// peeker is a readier whose Built reports whether it is built without
+// starting its build.
+type peeker interface{ Built() bool }
+
+// engineReady reports whether e can play now, starting its build if it
+// is built when first used and hasn't started.
 func engineReady(e story.Engine) bool {
 	r, ok := e.(readier)
 	return !ok || r.Ready()
+}
+
+// engineBuilt reports whether e can play now, as engineReady does, but
+// starts no build.
+func engineBuilt(e story.Engine) bool {
+	if pk, ok := e.(peeker); ok {
+		return pk.Built()
+	}
+	return engineReady(e)
 }
 
 // engineEnterLocked is enterLocked for an engine story, st: p plays on
@@ -54,7 +73,7 @@ func (s *server) engineEnterLocked(st *story.Story, p *play, name string, m *map
 		}
 		return err
 	}
-	p.loading = false
+	p.loading, p.loadWaited = false, false
 	s.namesHintLocked(st.Engine, p, t)
 	if t.Mark != nil {
 		reachLocked(p, mark{Story: p.Story, Passage: t.Mark.ID, Label: t.Mark.Label, Vars: maps.Clone(t.Mark.Vars),
@@ -123,16 +142,21 @@ func (s *server) namesHintLocked(e story.Engine, p *play, t story.Turn) {
 	}
 }
 
-// engineLoadingLocked makes p wait engineRetry and then go along name
-// again, its Engine not built yet: nothing is asked meanwhile, and the
-// first such wait posts engineLoading. Its State is as it was.
+// engineLoadingLocked makes p wait and then go along name again, its
+// Engine not built yet: nothing is asked meanwhile. The first wait is
+// engineFirstRetry, saying nothing; the next posts engineLoading, and it
+// and each after it are engineRetry. Its State is as it was.
 func engineLoadingLocked(p *play, name string) {
 	p.SpeechKeys, p.ChoiceKeys = nil, nil
 	p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost, p.AskText = nil, nil, nil, false, "", "", ""
-	if !p.loading {
+	delay := engineRetry
+	switch {
+	case !p.loadWaited && !p.loading:
+		p.loadWaited, delay = true, engineFirstRetry
+	case !p.loading:
 		p.Lines, p.loading = []string{engineLoading}, true
 	}
-	p.Delay, p.OwnBusy, p.Waiting, p.Next, p.End = engineRetry, true, false, name, false
+	p.Delay, p.OwnBusy, p.Waiting, p.Next, p.End = delay, true, false, name, false
 }
 
 // stateChatLocked is the chat whose States table p keeps its marks'
@@ -290,12 +314,12 @@ const (
 // Engine read now (story.Engine's Carry), as the stories are read: where
 // every choice it made still fits, it plays on as it was; else it starts
 // again from the last checkpoint passed that fits, or from the start,
-// and says so first. It is the play on now. An Engine still being built
-// is not asked: the play's first Step, once it is built, carries it then
-// if it must (carryOnLocked). s.mu is held.
+// and says so first. It is the play on now. An Engine not built yet is
+// not asked, nor its build started: the play's first Step, once it is
+// built, carries it then if it must (carryOnLocked). s.mu is held.
 func (s *server) carryLocked(id string, ch *chat, p *play) *play {
 	st := s.stories[p.Story]
-	if st == nil || st.Engine == nil || p.State == nil || !engineReady(st.Engine) {
+	if st == nil || st.Engine == nil || p.State == nil || !engineBuilt(st.Engine) {
 		return p
 	}
 	p.ch = ch

@@ -819,6 +819,24 @@ func TestEngineLoading(t *testing.T) {
 	}
 }
 
+// TestEngineLoadingQuick: a play whose Engine is built before its first
+// short wait ends starts with no word of loading.
+func TestEngineLoadingQuick(t *testing.T) {
+	built := make(chan struct{})
+	r := newRig(t, nil)
+	r.restartWith(map[string]*story.Story{"late": engineStory("Late", loadingEngine{enginetest.NewFake(), built})})
+	r.story("late", aliceDM, alice, true)
+	if p := r.playOf(aliceDM); p == nil || p.Delay != engineFirstRetry || p.State != nil {
+		t.Fatalf("waiting %+v", p)
+	}
+	close(built)
+	r.clock.advance(time.Minute)
+	got := r.posts()
+	if slices.Contains(got, "_"+engineLoading+"_") || !slices.Contains(got, "**Alice:** Hi Bob, are you awake?") {
+		t.Fatalf("once built %q", got)
+	}
+}
+
 // TestEngineLoadingCarried: a play saved by another build of its story,
 // read while the Engine is still being built, carries over once it is
 // built: a choice made meanwhile waits, then the play goes on from the

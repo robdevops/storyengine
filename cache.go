@@ -289,14 +289,7 @@ func (s *server) packageReads(vs []variant, reading func()) ([]read, bool) {
 		s.slimLeftOutLog(vs, left)
 		for i, r := range reads {
 			if l, ok := r.st.Engine.(*lazyEngine); ok {
-				// The package no longer gives what was stored: say so,
-				// and drop the stored reads, so that the next reading
-				// reads it afresh and refuses the story, with why.
-				id := vs[i].id
-				l.failed = func(err error) {
-					s.log.Log("warning", fmt.Sprintf("story %q can't be built from the story cache: %v; it is read afresh at the next reload", id, err))
-					os.Remove(path)
-				}
+				s.lazyFailed(l, vs[i].id, path)
 			}
 		}
 		return reads, true
@@ -307,7 +300,34 @@ func (s *server) packageReads(vs []variant, reading func()) ([]read, bool) {
 	if err := saveReads(path, key, reads, left...); err != nil {
 		s.log.Printf("story cache: %v", err)
 	}
+	for i, r := range reads {
+		// A compiled-ink story's built engine goes, built again when it
+		// is first played, as on a hit, from the configuration just
+		// learned: none is held for a story not played.
+		if r.st == nil || vs[i].readerEngine() != inkEngine {
+			continue
+		}
+		if _, ok := r.st.Engine.(*lazyEngine); ok {
+			continue
+		}
+		if conf, _, ok := storedInk(r.st.EngineConf); ok {
+			l := lazyInk(vs[i], conf)
+			s.lazyFailed(l, vs[i].id, path)
+			r.st.Engine = l
+		}
+	}
 	return reads, false
+}
+
+// lazyFailed has l, the lazy engine of story id, stored in the story
+// cache file path, say so if its build fails: the package no longer
+// gives what was stored, so the stored reads are dropped, and the next
+// reading reads it afresh and refuses the story, with why.
+func (s *server) lazyFailed(l *lazyEngine, id, path string) {
+	l.failed = func(err error) {
+		s.log.Log("warning", fmt.Sprintf("story %q can't be built from the story cache: %v; it is read afresh at the next reload", id, err))
+		os.Remove(path)
+	}
 }
 
 // readVariantsLeft is readVariants, and, if vs are a slim copy's

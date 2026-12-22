@@ -592,6 +592,9 @@ func TestInkSharedOpener(t *testing.T) {
 	if !ok {
 		t.Fatalf("no cache hit: %s", r.logs.String())
 	}
+	if l.Built() {
+		t.Error("built at start, not played")
+	}
 	if _, err := l.wait(); err != nil {
 		t.Fatal(err)
 	}
@@ -756,6 +759,59 @@ func TestInkCachedBuildFails(t *testing.T) {
 	}
 	if _, err := os.Stat(cache); !os.IsNotExist(err) {
 		t.Errorf("stored reads kept: %v", err)
+	}
+}
+
+// TestInkLazyAtStart: a compiled-ink story's engine is built only once
+// it is played, after a fresh read and after a cache hit alike, and a
+// saved play of it, carried over at start, doesn't build it then; the
+// build done in time, its first step says nothing of loading.
+func TestInkLazyAtStart(t *testing.T) {
+	r := newRig(t, nil)
+	inkGame(t, filepath.Join(r.dir, "stories"))
+	r.restart(nil)
+	lazy := func(id string) *lazyEngine {
+		t.Helper()
+		st := r.s.stories[id]
+		if st == nil {
+			t.Fatalf("no %s:\n%s", id, r.logs)
+		}
+		l, ok := st.Engine.(*lazyEngine)
+		if !ok {
+			t.Fatalf("%s: engine %T", id, st.Engine)
+		}
+		return l
+	}
+	for _, id := range []string{"garden_en", "garden_fr"} {
+		if lazy(id).Built() {
+			t.Errorf("%s built on a fresh read, not played", id)
+		}
+	}
+	r.story("garden_en", aliceDM, alice, false)
+	if _, err := lazy("garden_en").wait(); err != nil {
+		t.Fatal(err)
+	}
+	r.clock.advance(time.Minute)
+	posts := r.posts()
+	if len(posts) == 0 || slices.Contains(posts, "_"+engineLoading+"_") {
+		t.Fatalf("the first step %q", posts)
+	}
+	if lazy("garden_fr").Built() {
+		t.Error("garden_fr built, not played")
+	}
+	if p := r.playOf(aliceDM); p == nil || p.State == nil {
+		t.Fatalf("no saved play: %+v", p)
+	}
+
+	r.restart(nil)
+	if !strings.Contains(r.logs.String(), "(cached)") {
+		t.Fatalf("no hit:\n%s", r.logs)
+	}
+	if lazy("garden_en").Built() || lazy("garden_fr").Built() {
+		t.Error("built at start, with a play saved")
+	}
+	if p := r.playOf(aliceDM); p == nil || p.State == nil || p.Story != "garden_en" {
+		t.Fatalf("the saved play after a restart: %+v", p)
 	}
 }
 

@@ -137,9 +137,11 @@ type play struct {
 	// ch is the chat whose States table the play's marks keep their
 	// states in, once known (stateChatLocked): not kept. loading is
 	// whether "The story is loading." has been posted for the engine's
-	// build under way (engineLoadingLocked): not kept.
-	ch      *chat
-	loading bool
+	// build under way, and loadWaited whether the play has waited for it
+	// once (engineLoadingLocked): not kept.
+	ch         *chat
+	loading    bool
+	loadWaited bool
 	// reader are the reader's names as their chat network last gave
 	// them, for an engine that takes them (readerVars): in memory only,
 	// never kept.

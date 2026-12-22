@@ -127,6 +127,9 @@ func TestUnityChatPlays(t *testing.T) {
 	if !ok || !reads[0].st.Drafts {
 		t.Fatalf("engine %T", reads[0].st.Engine)
 	}
+	if l.Built() {
+		t.Error("built before its first use")
+	}
 	// Built or not yet, the engine has its ending: a play found there,
 	// or saved there, fits.
 	if !l.Has(chatstory.Ending) || !st.Engine.Has(chatstory.Ending) {

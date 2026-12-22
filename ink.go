@@ -420,9 +420,10 @@ func readInk(v variant) (*story.Story, error) {
 	return st, nil
 }
 
-// lazyEngine is a compiled-ink story's Engine on a cache hit: built
-// from its stored configuration, with no learning, in
-// the background once start is called, never under the server's lock.
+// lazyEngine is a compiled-ink story's Engine once read: built from its
+// stored configuration, with no learning, in the background once start
+// is called, at its first use (Ready, or a Step, Carry, Check or Run),
+// never under the server's lock.
 // Until it is built (Ready), Has accepts what an Engine's ids look like,
 // and Endings, Sites and Assets are none; Step, Carry, Check and Run
 // wait for it. A build that fails is told to failed, if set (before
@@ -480,6 +481,12 @@ func (l *lazyEngine) start() {
 // its build if it hasn't started.
 func (l *lazyEngine) Ready() bool {
 	l.start()
+	return l.done.Load()
+}
+
+// Built reports whether the engine is built (or failed to be), starting
+// no build (peeker).
+func (l *lazyEngine) Built() bool {
 	return l.done.Load()
 }
 
@@ -572,14 +579,4 @@ func (l *lazyEngine) Run(rng *rand.Rand, limit int, kept story.Vars) story.RunRe
 		return story.RunResult{Err: err}
 	}
 	return e.Run(rng, limit, kept)
-}
-
-// startEngines starts building each lazy Engine of sts, in the
-// background: none is built under the server's lock.
-func startEngines(sts map[string]*story.Story) {
-	for _, st := range sts {
-		if l, ok := st.Engine.(*lazyEngine); ok {
-			l.start()
-		}
-	}
 }

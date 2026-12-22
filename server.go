@@ -469,7 +469,6 @@ func (s *server) loadStories() error {
 	s.shareExtraTitles()
 	s.logReleased()
 	s.gamesLocked()
-	startEngines(s.stories) // in the background, without s.mu
 	return nil
 }
 
@@ -589,6 +588,11 @@ func (s *server) loadOne(files map[string]string, file, id string, readIt func()
 	return true
 }
 
+// maxReadsAtOnce is the most variants readVariants reads at once: each
+// read of a large story holds its whole program as it learns it, so more
+// at once raise the peak more than they shorten the read.
+const maxReadsAtOnce = 2
+
 // read is a story file read and checked: the story, its number of
 // problems, or why it can't be read.
 type read struct {
@@ -606,13 +610,14 @@ func checked(st *story.Story, err error) read {
 }
 
 // readVariants reads each of a folder's or package's variants, as many
-// at once as there are CPUs: each language is read on its own, and
-// reading them one by one can outlast the bot's wait for the engine to
-// start. They are not checked: story.Check over a game's every language
-// costs more than reading it, so storyengine check reports their problems.
+// at once as there are CPUs, up to maxReadsAtOnce: each language is read
+// on its own, and reading them one by one can outlast the bot's wait for
+// the engine to start. They are not checked: story.Check over a game's
+// every language costs more than reading it, so storyengine check
+// reports their problems.
 func readVariants(vs []variant) []read {
 	reads := make([]read, len(vs))
-	sem := make(chan struct{}, runtime.GOMAXPROCS(0))
+	sem := make(chan struct{}, min(runtime.GOMAXPROCS(0), maxReadsAtOnce))
 	var wg sync.WaitGroup
 	for i, v := range vs {
 		wg.Go(func() {
