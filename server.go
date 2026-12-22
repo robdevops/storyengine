@@ -105,6 +105,11 @@ type server struct {
 
 	clips clipCache // the sound clips posted, read outside s.mu (audio.go)
 
+	// namesHinted is whether the log has said, once, that the names
+	// add-on permission lets a story take the reader's names from their
+	// chat network rather than ask (readerVarsLocked).
+	namesHinted bool
+
 	saveMu sync.Mutex // one save at a time, so the last one written is the newest
 }
 

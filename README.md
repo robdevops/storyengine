@@ -352,7 +352,7 @@ Or by hand:
        "pick": {"tool": "pick", "direct": true}
      },
      "addon": {"chats": ["<group ID>"], "dms": true, "post": true, "react": true,
-               "watch": true, "watch_max": "48h", "dm_from_groups": true,
+               "watch": true, "watch_max": "48h", "dm_from_groups": true, "names": true,
                "model": {"per_hour": 60, "max_tokens": 300},
                "rate": {"per_minute": 40, "burst": 10}}
    }
@@ -385,7 +385,14 @@ Or by hand:
    story: while a story is on, the DM's messages go to it instead of the
    model. `model` lets the bot's model read answers that aren't a
    choice's letter or words; without it, those get a pointer to the
-   question. `rate` is how many posts a minute signalbot lets it make in
+   question. `names` gives the engine each sender's display name and
+   username on the chat network, for a chat game that asks the
+   player's name and screen name (above): it takes them from there
+   instead of asking. Without it, those games ask. Usernames come from
+   a signalbot that sends them as `handle`; with an older one, the
+   screen name is the display name.
+   The names are kept in memory only, beyond what a game saves of them.
+   `rate` is how many posts a minute signalbot lets it make in
    a chat, and how many at once: a post over it is dropped, so the engine
    keeps its own count and waits for room instead of posting into the
    limit. Its count is `STORY_RATE` and `STORY_BURST`, 40 and 10 by
@@ -492,7 +499,14 @@ its own C# code, a chat told in chapters, is put in a folder or the
 stories folder the same way. It is played by running that code
 (docs/FORMAT.md, Chat games whose story is their code), in a chat that
 can edit the bot's posts and show struck-through text; it is not in the
-web player.
+web player. Where the game asks for the player's name and screen name,
+they come from the chat network when the add-on has the `names`
+permission (step 3): the name is the player's display name there, the
+screen name their username, or their display name if they have none,
+each cut to what the game's name field takes. Without `names` they are
+asked and typed, as the game asks them, and the log says once that
+`names` would give them. The game saves them with its other values in
+`story.json`, as it saves typed ones.
 
 **Moving a game's package out of its folder.** A game folder's stories
 take the folder's name as their id; the same package in the stories

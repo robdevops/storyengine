@@ -84,6 +84,143 @@ func TestChatProfile(t *testing.T) {
 	}
 }
 
+// namedRig is a rig playing the invented chat game with a profile, its
+// names cut to twelve, on Signal, and the game's story.
+func namedRig(t *testing.T) (*rig, *story.Story) {
+	t.Helper()
+	gm := chatvmtest.Build(t, chatvmtest.Options{Profile: true})
+	png := tinyPNG(t)
+	e, err := chatstory.New(gm.G, chatstory.Options{Code: gm.Bytes, Profile: gm.G.Profile(), NameLength: 12, Icons: [][]chatstory.Icon{
+		{{ID: 1, Picture: "icon/1.png", PNG: png}, {ID: 2, Picture: "icon/2.png", PNG: png}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := engineStory("Chat", e)
+	st.Picture, st.Drafts = chatPicture(e), true
+	r := newRig(t, nil)
+	r.caps.Edits, r.caps.Network = true, "signal"
+	r.restartWith(map[string]*story.Story{"chat": st})
+	return r, st
+}
+
+// storyNamed is /story args by bob, his chat network giving name and
+// handle (the names add-on permission).
+func (r *rig) storyNamed(args, name, handle string) toolResult {
+	r.t.Helper()
+	in := draftNets["signal"]
+	ctx := from(bobChat, bob, r.clock.Now())
+	ctx.Buttons, ctx.Name, ctx.Handle = true, name, handle
+	ctx.Network, ctx.Edit, ctx.EditLimit, ctx.EditWindow, ctx.Styles = in.Network, in.Edit, in.EditLimit, in.EditWindow, in.Styles
+	return r.c.tool(storyTool, map[string]string{"args": args}, ctx)
+}
+
+// namesHint is the log's line saying the names permission would give
+// the reader's names.
+const namesHint = `"names" permission`
+
+// TestChatNamesGiven: where the chat network gives the reader's names,
+// the chat game asks none: its display name, cleaned as a typed answer
+// is and cut to twelve, is the name, and its username the screen name;
+// only the icon is asked. Nothing hints at the permission.
+func TestChatNamesGiven(t *testing.T) {
+	r, _ := namedRig(t)
+	r.storyNamed("chat", "  Alice *Liddell*-Smith ", "bob99")
+	r.clock.advance(time.Minute)
+	var got []string
+	ops := r.ops()
+	for _, o := range ops {
+		if o.Op == "post" {
+			got = append(got, o.Text)
+		}
+	}
+	if len(got) == 0 || got[0] != "_Pick your icon for this chapter._" {
+		t.Fatalf("asked %q", got)
+	}
+	r.clock.advance(time.Minute)
+	ops = r.answer(bobChat, ops, "b")
+	ops = append(ops, r.answer(bobChat, ops, "Yes")...)
+	r.clock.advance(time.Minute)
+	ops = append(ops, r.ops()...)
+	var lines []string
+	for _, o := range ops {
+		if o.Op == "post" || o.Op == draftEditOp {
+			lines = append(lines, o.Text)
+		}
+	}
+	if !slices.Contains(lines, "**Alice:** Alice Liddel waves") || !slices.Contains(lines, "**bob99**: _Yes Alice_") {
+		t.Errorf("the chapter %q", lines)
+	}
+	if strings.Contains(r.logs.String(), namesHint) {
+		t.Errorf("hinted at the permission:\n%s", r.logs)
+	}
+	if strings.Contains(r.logs.String(), "Liddel") {
+		t.Errorf("a name reached the log:\n%s", r.logs)
+	}
+}
+
+// TestChatNamesNoHandle: with no username, the screen name is the
+// display name.
+func TestChatNamesNoHandle(t *testing.T) {
+	r, _ := namedRig(t)
+	r.storyNamed("chat", "Bob", "")
+	r.clock.advance(time.Minute)
+	ops := r.ops()
+	r.clock.advance(time.Minute)
+	ops = r.answer(bobChat, ops, "b")
+	ops = append(ops, r.answer(bobChat, ops, "Yes")...)
+	r.clock.advance(time.Minute)
+	ops = append(ops, r.ops()...)
+	var lines []string
+	for _, o := range ops {
+		if o.Op == "post" || o.Op == draftEditOp {
+			lines = append(lines, o.Text)
+		}
+	}
+	if !slices.Contains(lines, "**Alice:** Bob waves") || !slices.Contains(lines, "**Bob**: _Yes Alice_") {
+		t.Errorf("the chapter %q", lines)
+	}
+}
+
+// TestChatNamesHint: with no names given, the names are asked, and the
+// log says once that the names permission would give them.
+func TestChatNamesHint(t *testing.T) {
+	r, _ := namedRig(t)
+	r.storyDrafts(true)
+	r.clock.advance(time.Minute)
+	if p := r.posts(); !slices.Equal(p, []string{"Your name? …\n" + typeHint}) {
+		t.Fatalf("asked %q", p)
+	}
+	r.reply("Alice", bobChat, bob)
+	r.clock.advance(time.Minute)
+	if n := strings.Count(r.logs.String(), namesHint); n != 1 {
+		t.Errorf("%d hints:\n%s", n, r.logs)
+	}
+}
+
+// TestChatNamesResume: a play saved at the name question goes on with
+// the names the chat network gives once it does: typed, the name is
+// what was typed, and the screen name is not asked.
+func TestChatNamesResume(t *testing.T) {
+	r, st := namedRig(t)
+	r.storyDrafts(true)
+	r.clock.advance(time.Minute)
+	r.ops()
+	r.restartWith(map[string]*story.Story{"chat": st})
+	r.storyNamed("", "Alice", "bob99")
+	r.clock.advance(time.Minute)
+	if p := r.posts(); !slices.Contains(p, "Your name? …\n"+typeHint) {
+		t.Fatalf("resumed %q", p)
+	}
+	in := from(bobChat, bob, r.clock.Now())
+	in.Name, in.Handle = "Alice", "bob99"
+	r.c.tool(replyTool, map[string]string{"text": "Bob"}, in)
+	r.clock.advance(time.Minute)
+	if p := r.posts(); len(p) < 2 || p[0] != "**You**: _Bob_" || p[1] != "_Pick your icon for this chapter._" {
+		t.Errorf("after the name %q", p)
+	}
+}
+
 // TestChatProfileTyped: on a chat with no buttons, each icon's caption
 // is its key on the text menu, the menu lists them in order with the
 // choice to keep the icon last, and a number typed is the icon of that

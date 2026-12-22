@@ -46,7 +46,7 @@ func (s *server) engineEnterLocked(st *story.Story, p *play, name string, m *map
 		engineLoadingLocked(p, name)
 		return nil
 	}
-	t, err := st.Engine.Step(p.State, name, p.Vars)
+	t, err := st.Engine.Step(p.State, name, readerVars(st.Engine, p))
 	if err != nil {
 		if ch := s.stateChatLocked(p); errChanged(err) && p.State != nil && ch != nil && ch.Play == p {
 			// Saved by a build this one, built since, doesn't fit.
@@ -55,6 +55,7 @@ func (s *server) engineEnterLocked(st *story.Story, p *play, name string, m *map
 		return err
 	}
 	p.loading = false
+	s.namesHintLocked(st.Engine, p, t)
 	if t.Mark != nil {
 		reachLocked(p, mark{Story: p.Story, Passage: t.Mark.ID, Label: t.Mark.Label, Vars: maps.Clone(t.Mark.Vars),
 			State: keepStateLocked(s.stateChatLocked(p), t.Mark.State), Speaker: p.Speaker})
@@ -68,6 +69,39 @@ func (s *server) engineEnterLocked(st *story.Story, p *play, name string, m *map
 	p.Passage, p.Previous = t.Place, ""
 	s.applyRenderLocked(st, p, m, t.Result)
 	return nil
+}
+
+// readerVars are the vars p's Step of engine e is given: p's own, and,
+// if e takes the reader's names (story.NameTaker), those p's reader
+// last gave (play.reader), which no Turn keeps.
+func readerVars(e story.Engine, p *play) story.Vars {
+	nt, ok := e.(story.NameTaker)
+	if !ok || !nt.TakesNames() || p.reader.name == "" {
+		return p.Vars
+	}
+	vars := maps.Clone(p.Vars)
+	if vars == nil {
+		vars = story.Vars{}
+	}
+	vars[story.ReaderName] = p.reader.name
+	if p.reader.handle != "" {
+		vars[story.ReaderHandle] = p.reader.handle
+	}
+	return vars
+}
+
+// namesHintLocked logs, once, that the names add-on permission would
+// let engine e take the reader's names from their chat network, when
+// turn t asks p's reader to type one as no names were given. s.mu is
+// held.
+func (s *server) namesHintLocked(e story.Engine, p *play, t story.Turn) {
+	if s.namesHinted || t.Input == nil || p.reader.name != "" {
+		return
+	}
+	if nt, ok := e.(story.NameTaker); ok && nt.TakesNames() {
+		s.namesHinted = true
+		s.log.Printf("a story asks the reader's name: with the add-on's \"names\" permission it takes their name on the chat network instead")
+	}
 }
 
 // engineLoadingLocked makes p wait engineRetry and then go along name

@@ -9,7 +9,10 @@
 // screens, for what its code saves (chatvm.Game.Profile): before the
 // first, their name and the name the chat shows their lines by, each
 // typed; before each chapter that has icons, the icon they show, picked
-// from that chapter's pictures or kept as it is.
+// from that chapter's pictures or kept as it is. The names are asked
+// only when the chat network doesn't give them (story.ReaderName,
+// story.ReaderHandle): the name is the player's display name there, the
+// screen name their username, else their display name.
 //
 // A play's state is the chapter it is in, the saved values as that
 // chapter started and the answers given in it: each Step plays the
@@ -487,8 +490,8 @@ func (e *Engine) step(b []byte, target string, vars story.Vars) (story.Turn, str
 			prefs[k] = v
 		}
 		mark = &story.Mark{ID: story.EngineDay(s.C + 1), Label: e.labels[s.C], State: b, Vars: keptVars(vars)}
-		if asks := e.asks(s.C); len(asks) > 0 {
-			t := e.ask(state{V: e.digest, C: s.C, P: prefs.Items(), Q: asks[0]}, prefs)
+		if q := e.fill(e.asks(s.C), 0, prefs, vars); q != 0 {
+			t := e.ask(state{V: e.digest, C: s.C, P: prefs.Items(), Q: q}, prefs)
 			t.Mark = mark
 			return t, "", nil
 		}
@@ -596,13 +599,12 @@ func (e *Engine) answer(s state, target string, vars story.Vars) (story.Turn, st
 		text, _ := vars[AnswerVar].(string)
 		name := TrimName(text, e.o.NameLength)
 		if name == "" {
+			name = e.known(s.Q, vars)
+		}
+		if name == "" {
 			return e.ask(s, prefs), "", nil
 		}
-		key := e.o.Profile.Name
-		if s.Q == askScreen {
-			key = e.o.Profile.Screen
-		}
-		prefs[key] = chatvm.Pref{String: name, IsString: true}
+		prefs[e.nameKey(s.Q)] = chatvm.Pref{String: name, IsString: true}
 	case askIcon:
 		icons := e.o.Icons[s.C]
 		j, err := strconv.Atoi(strings.TrimPrefix(target, "\x01c"))
@@ -614,10 +616,55 @@ func (e *Engine) answer(s state, target string, vars story.Vars) (story.Turn, st
 		}
 	}
 	asks := e.asks(s.C)
-	if k := slices.Index(asks, s.Q); k+1 < len(asks) {
-		return e.ask(state{V: e.digest, C: s.C, P: prefs.Items(), Q: asks[k+1]}, prefs), "", nil
+	if q := e.fill(asks, slices.Index(asks, s.Q)+1, prefs, vars); q != 0 {
+		return e.ask(state{V: e.digest, C: s.C, P: prefs.Items(), Q: q}, prefs), "", nil
 	}
 	return e.play(state{V: e.digest, C: s.C}, prefs, nil, 0, nil, vars)
+}
+
+// TakesNames reports whether the story asks for a name that the
+// reader's chat network can give (story.NameTaker).
+func (e *Engine) TakesNames() bool { return e.o.Profile.Name != "" || e.o.Profile.Screen != "" }
+
+// nameKey is the saved value's key of name question q.
+func (e *Engine) nameKey(q int) string {
+	if q == askScreen {
+		return e.o.Profile.Screen
+	}
+	return e.o.Profile.Name
+}
+
+// known is the answer to name question q that the reader's names in
+// vars give, kept as a typed one is (TrimName): for the name, their
+// display name; for the screen name, their username, else their display
+// name. It is "" if they give none.
+func (e *Engine) known(q int, vars story.Vars) string {
+	if q == askScreen {
+		h, _ := vars[story.ReaderHandle].(string)
+		if h := TrimName(h, e.o.NameLength); h != "" {
+			return h
+		}
+	}
+	name, _ := vars[story.ReaderName].(string)
+	return TrimName(name, e.o.NameLength)
+}
+
+// fill answers the name questions of asks, from its kth on, with what
+// the reader's names in vars give (known), saving each in prefs, and is
+// the first question left to ask from there: one they give no answer
+// to, or the icon; 0 if none.
+func (e *Engine) fill(asks []int, k int, prefs chatvm.Prefs, vars story.Vars) int {
+	for _, q := range asks[k:] {
+		if q != askName && q != askScreen {
+			return q
+		}
+		name := e.known(q, vars)
+		if name == "" {
+			return q
+		}
+		prefs[e.nameKey(q)] = chatvm.Pref{String: name, IsString: true}
+	}
+	return 0
 }
 
 // TrimName is a typed name as the game's sign-in saves it: as much as

@@ -1,8 +1,10 @@
 package chatstory_test
 
 import (
+	"encoding/json"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/chatstory"
@@ -170,5 +172,185 @@ func TestNoNameLength(t *testing.T) {
 	name := step(t, e, nil, story.EngineStart, story.Vars{})
 	if name.Input == nil || name.Input.Max != 0 {
 		t.Fatalf("name turn %+v", name)
+	}
+}
+
+// names are the vars of a reader whose chat network gives their display
+// name and, if not "", their username.
+func names(name, handle string) story.Vars {
+	v := story.Vars{story.ReaderName: name}
+	if handle != "" {
+		v[story.ReaderHandle] = handle
+	}
+	return v
+}
+
+// keptNames are the saved string values in tu's kept global, in order.
+func keptNames(t *testing.T, tu story.Turn) []string {
+	t.Helper()
+	text, _ := tu.Vars[chatstory.Kept].(string)
+	var items []string
+	if err := json.Unmarshal([]byte(text), &items); err != nil {
+		t.Fatalf("kept %q: %v", text, err)
+	}
+	var out []string
+	for i := 1; i < len(items); i += 2 {
+		if s, ok := strings.CutPrefix(items[i], "s:"); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// sentPrefixes plays on from tu, taking the first choice, to the next
+// chapter's mark, and is the prefixes of the sent lines and the lines.
+func sentPrefixes(t *testing.T, e *chatstory.Engine, tu story.Turn) (prefixes, lines []string) {
+	t.Helper()
+	for {
+		lines = append(lines, tu.Lines...)
+		for _, d := range tu.Drafts {
+			if d.Sent && !slices.Contains(prefixes, d.Prefix) {
+				prefixes = append(prefixes, d.Prefix)
+			}
+		}
+		if tu.End {
+			t.Fatal("no second chapter")
+		}
+		target := story.EngineGo
+		if len(tu.Choices) > 0 {
+			target = tu.Choices[0].Target
+		}
+		next := step(t, e, tu.State, target, tu.Vars)
+		if next.Mark != nil {
+			return prefixes, lines
+		}
+		tu = next
+	}
+}
+
+// TestNamesGiven: where the chat network gives Alice's display name and
+// username, neither is asked: the first chapter asks only for its icon,
+// and plays with her display name as her name and her username as her
+// screen name, each saved.
+func TestNamesGiven(t *testing.T) {
+	e := profileEngine(t)
+	if !e.TakesNames() {
+		t.Fatal("takes no names")
+	}
+	icon := step(t, e, nil, story.EngineStart, names("Alice", "bob99"))
+	if icon.Input != nil || len(icon.Choices) != 4 || icon.Mark == nil || icon.Mark.ID != story.EngineDay(1) {
+		t.Fatalf("first turn %+v", icon)
+	}
+	if got := keptNames(t, icon); !slices.Equal(got, []string{"Alice", "bob99"}) {
+		t.Errorf("saved %q", got)
+	}
+	if _, ok := icon.Vars[story.ReaderName]; ok {
+		t.Error("a turn keeps the reader's name")
+	}
+	first := step(t, e, icon.State, icon.Choices[1].Target, icon.Vars)
+	prefixes, lines := sentPrefixes(t, e, first)
+	if !slices.Equal(prefixes, []string{"bob99"}) || !slices.Contains(lines, "Alice waves") {
+		t.Errorf("prefixes %q, lines %q", prefixes, lines)
+	}
+}
+
+// TestNamesNoHandle: with a display name and no username, the screen
+// name is the display name.
+func TestNamesNoHandle(t *testing.T) {
+	e := profileEngine(t)
+	icon := step(t, e, nil, story.EngineStart, names("Bob", ""))
+	if icon.Input != nil || len(icon.Choices) != 4 {
+		t.Fatalf("first turn %+v", icon)
+	}
+	if got := keptNames(t, icon); !slices.Equal(got, []string{"Bob", "Bob"}) {
+		t.Errorf("saved %q", got)
+	}
+	prefixes, _ := sentPrefixes(t, e, step(t, e, icon.State, icon.Choices[0].Target, icon.Vars))
+	if !slices.Equal(prefixes, []string{"Bob"}) {
+		t.Errorf("prefixes %q", prefixes)
+	}
+}
+
+// TestNamesClipped: names longer than the game's field takes are cut
+// to it and trimmed, as typed ones are.
+func TestNamesClipped(t *testing.T) {
+	e := profileEngine(t)
+	icon := step(t, e, nil, story.EngineStart, names("Alice Liddell-Smith", "bobthebuilder99"))
+	if got := keptNames(t, icon); !slices.Equal(got, []string{"Alice Liddel", "bobthebuilde"}) {
+		t.Errorf("saved %q", got)
+	}
+	// A username of only spaces is none: the display name, cut.
+	icon = step(t, e, nil, story.EngineStart, names("Alice Liddell-Smith", "   "))
+	if got := keptNames(t, icon); !slices.Equal(got, []string{"Alice Liddel", "Alice Liddel"}) {
+		t.Errorf("saved %q", got)
+	}
+}
+
+// TestNamesNone: with no display name the names are asked, as before,
+// even with a username, which then answers the screen name.
+func TestNamesNone(t *testing.T) {
+	e := profileEngine(t)
+	for _, vars := range []story.Vars{{}, {story.ReaderName: "  "}} {
+		if tu := step(t, e, nil, story.EngineStart, vars); tu.Input == nil {
+			t.Errorf("%v: not asked: %+v", vars, tu)
+		}
+	}
+	name := step(t, e, nil, story.EngineStart, story.Vars{story.ReaderHandle: "bob99"})
+	if name.Input == nil {
+		t.Fatalf("first turn %+v", name)
+	}
+	vars := answer(name, "Alice")
+	vars[story.ReaderHandle] = "bob99"
+	icon := step(t, e, name.State, story.EngineGo, vars)
+	if icon.Input != nil || len(icon.Choices) != 4 {
+		t.Fatalf("the screen name asked with a username: %+v", icon)
+	}
+	if got := keptNames(t, icon); !slices.Equal(got, []string{"Alice", "bob99"}) {
+		t.Errorf("saved %q", got)
+	}
+}
+
+// TestNamesResume: a play saved at the name question, before the chat
+// network gave names, goes on once it does: with nothing typed, both
+// names are its; with a name typed, that is the name, and the screen
+// name is the username. Saved at the screen name, that is filled too.
+func TestNamesResume(t *testing.T) {
+	e := profileEngine(t)
+	name := step(t, e, nil, story.EngineStart, story.Vars{})
+	if name.Input == nil {
+		t.Fatalf("first turn %+v", name)
+	}
+	vars := names("Alice", "bob99")
+	vars[chatstory.Kept] = name.Vars[chatstory.Kept]
+	icon := step(t, e, name.State, story.EngineGo, vars)
+	if icon.Input != nil || len(icon.Choices) != 4 {
+		t.Fatalf("resumed %+v", icon)
+	}
+	if got := keptNames(t, icon); !slices.Equal(got, []string{"Alice", "bob99"}) {
+		t.Errorf("saved %q", got)
+	}
+	vars = answer(name, "Bob")
+	vars[story.ReaderName], vars[story.ReaderHandle] = "Alice", "bob99"
+	icon = step(t, e, name.State, story.EngineGo, vars)
+	if got := keptNames(t, icon); icon.Input != nil || !slices.Equal(got, []string{"Bob", "bob99"}) {
+		t.Errorf("typed name, then %+v, saved %q", icon.Input, got)
+	}
+	screen := step(t, e, name.State, story.EngineGo, answer(name, "Bob"))
+	if screen.Input == nil {
+		t.Fatalf("screen name turn %+v", screen)
+	}
+	vars = names("Alice", "")
+	vars[chatstory.Kept] = screen.Vars[chatstory.Kept]
+	icon = step(t, e, screen.State, story.EngineGo, vars)
+	if got := keptNames(t, icon); icon.Input != nil || !slices.Equal(got, []string{"Bob", "Alice"}) {
+		t.Errorf("resumed at the screen name %+v, saved %q", icon.Input, got)
+	}
+}
+
+// TestNamesRun: a run is given no names, so it still types them.
+func TestNamesRun(t *testing.T) {
+	r := profileEngine(t).Run(rand.New(rand.NewPCG(1, 2)), 1000, nil)
+	if r.Counts["inputs"] != 2 {
+		t.Errorf("run %+v", r)
 	}
 }

@@ -139,6 +139,28 @@ type play struct {
 	// build under way (engineLoadingLocked): not kept.
 	ch      *chat
 	loading bool
+	// reader are the reader's names as their chat network last gave
+	// them, for an engine that takes them (readerVars): in memory only,
+	// never kept.
+	reader readerNames
+}
+
+// readerNames are a reader's names as their chat network gives them,
+// with the add-on's names permission: their display name and their
+// username, each cleaned as a typed answer is (answerText); both "" if
+// it gives none.
+type readerNames struct{ name, handle string }
+
+// noteReader makes the names c gives p's reader's, if it gives any: a
+// call with none, such as a timer's or the names permission off, leaves
+// those last given.
+func noteReader(c *addon.Context, p *play) {
+	if c == nil || p == nil {
+		return
+	}
+	if n := answerText(c.Name); n != "" {
+		p.reader = readerNames{name: n, handle: answerText(c.Handle)}
+	}
 }
 
 // mark is a checkpoint reached: the story, the passage and its label, and
@@ -694,6 +716,7 @@ func (s *server) playWithLocked(c *addon.Context, id string, at *mark, before []
 	now := s.clock.Now()
 	p := &play{Story: id, Vars: story.Vars{}, Buttons: c.Buttons, Keyboard: c.Keyboard, KeyMax: c.KeyboardMax,
 		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36), ch: s.chats[c.Chat]}
+	noteReader(c, p)
 	if st.Drafts { // its drafts edit posts, struck through: only where the chat can
 		if p.Edits = caps; p.Edits == nil {
 			return nil, errNoDrafts
@@ -1195,6 +1218,7 @@ func (s *server) openLocked(c *addon.Context, ch *chat, id string) string {
 // question asked again, as it may be far up, or the next step due, just
 // after the command's answer if it is overdue. s.mu is held.
 func (s *server) goLocked(c *addon.Context, p *play) {
+	noteReader(c, p)
 	now := s.clock.Now()
 	p.Active, p.Paused, p.Buttons = now, false, c.Buttons
 	p.Keyboard, p.KeyMax = c.Keyboard, c.KeyboardMax
@@ -1778,6 +1802,7 @@ func (s *server) answerLocked(c *addon.Context, p *play, text string) {
 		s.hintLocked(c.Chat, p)
 		return
 	}
+	noteReader(c, p)
 	now := s.clock.Now()
 	p.Active = now
 	if p.Vars == nil {
@@ -3608,6 +3633,7 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 	if c.Keyboard {
 		p.Keyboard, p.KeyMax = true, c.KeyboardMax
 	}
+	noteReader(c, p)
 	choice := p.Choices[n-1]
 	now := s.clock.Now()
 	p.Active = now

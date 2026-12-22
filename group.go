@@ -148,9 +148,10 @@ func (s *server) pressInGroup(c *addon.Context, data string) addon.Result {
 }
 
 // dmContext is c, a group's context, as if from its sender's DM: on the
-// same network, so what it can edit and show is the group's.
+// same network, so what it can edit and show is the group's, and with
+// the names it gives.
 func dmContext(c *addon.Context) *addon.Context {
-	return &addon.Context{Chat: c.DM, Sender: c.Sender, Buttons: c.Buttons, Network: c.Network, Sent: c.Sent,
+	return &addon.Context{Chat: c.DM, Sender: c.Sender, Name: c.Name, Handle: c.Handle, Buttons: c.Buttons, Network: c.Network, Sent: c.Sent,
 		Edit: c.Edit, EditLimit: c.EditLimit, EditWindow: c.EditWindow, Styles: c.Styles}
 }
 

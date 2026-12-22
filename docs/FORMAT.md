@@ -1785,13 +1785,21 @@ methods.
   later chapters set.
 - **Before a chapter:** the player is asked, as the game asks on its
   own screens, for what its code saves: before the first, their name
-  and the name the chat shows their lines by, each typed and cut to as
-  many characters as the game's input fields take (the character limit
-  its scenes' NGUI input fields hold, read when it is played; no limit,
+  and the name the chat shows their lines by, each cut to as many
+  characters as the game's input fields take (the character limit its
+  scenes' NGUI input fields hold, read when it is played; no limit,
   with a note from check, where none is found or they differ); before
   each chapter that has icons, the icon their lines show, picked from
   that chapter's pictures, cut from the game's NGUI atlas, or kept as
-  it is. Icons the game hides are left out.
+  it is. Icons the game hides are left out. The names are taken from
+  the chat network when the add-on has signalbot's `names` permission:
+  the name is the player's display name there, the screen name their
+  username, or their display name where they have none, each cleaned
+  and cut as a typed answer is. Only without a display name (no
+  `names`, or none known) are they asked, each typed, and the log then
+  says once that `names` would give them. A play saved at a name
+  question takes them from the chat once it gives them: what is typed
+  answers the question asked, and the chat's names the rest.
 - **Lines:** the partner's lines, each after the wait the code gives
   it, with "typing…" where the code shows it; the game's notes
   (sign-ins, aways, a decision's caption, a reminder that a choice is
