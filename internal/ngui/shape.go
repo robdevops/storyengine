@@ -2,6 +2,7 @@ package ngui
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/robdevops/storyengine/internal/clr"
 )
@@ -173,7 +174,9 @@ func isLabel(d *clr.Domain, f *clr.Field) bool {
 }
 
 // textSet are the label fields of t whose text code sets: t's code or
-// any other class's in the domain, through t's field. A label text
+// any other class's in the domain, through t's field. Only t's assembly
+// and those that refer to it can name t's fields, so only their code is
+// read, not the runtime's and the engine's. A label text
 // setter is taken to set each label of t's fields loaded since the
 // statement before it ended, and the label last loaded in the method
 // too, so that what is only read alongside is refused as well rather
@@ -183,6 +186,9 @@ func isLabel(d *clr.Domain, f *clr.Field) bool {
 func textSet(d *clr.Domain, t *clr.Type) map[*clr.Field]bool {
 	set := map[*clr.Field]bool{}
 	for _, a := range d.Assemblies() {
+		if !refersTo(a, t.Assembly) {
+			continue
+		}
 		for _, u := range a.Types {
 			for _, m := range u.Methods {
 				textSetIn(d, t, m, set)
@@ -190,6 +196,20 @@ func textSet(d *clr.Domain, t *clr.Type) map[*clr.Field]bool {
 		}
 	}
 	return set
+}
+
+// refersTo reports whether a is b or refers to it, its name's case
+// aside, as the domain finds assemblies.
+func refersTo(a, b *clr.Assembly) bool {
+	if a == b {
+		return true
+	}
+	for _, r := range a.Refs {
+		if strings.EqualFold(r, b.Name) {
+			return true
+		}
+	}
+	return false
 }
 
 // textSetIn adds to set the label fields of t whose text method m sets.
