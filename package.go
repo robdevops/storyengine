@@ -392,11 +392,23 @@ func readEntry(f *zip.File, limit uint64) ([]byte, error) {
 		return nil, fmt.Errorf("%s: %w", f.Name, err)
 	}
 	defer r.Close()
-	b, err := io.ReadAll(r)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", f.Name, err)
+	// As io.ReadAll, but with room for the size the entry gives, at most
+	// limit, so that a large one is not copied as it grows; one byte
+	// more lets the read that finds the end need no more.
+	b := make([]byte, 0, f.UncompressedSize64+1)
+	for {
+		n, err := r.Read(b[len(b):cap(b)])
+		b = b[:len(b)+n]
+		if err == io.EOF {
+			return b, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", f.Name, err)
+		}
+		if len(b) == cap(b) {
+			b = append(b, 0)[:len(b)]
+		}
 	}
-	return b, nil
 }
 
 // open opens the file at path of a variant: from its package if it is
@@ -663,6 +675,7 @@ type pkgFiles struct {
 
 	inkOnce sync.Once
 	ink     *inkIndex // the textures and clips, indexed once (inkIndexOf)
+	tiles   tileMemo  // the map tiles tileGrid read, for every variant
 
 	mu      sync.Mutex
 	uses    int

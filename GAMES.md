@@ -32,12 +32,18 @@ A game is matched by its English title, or by the id its package gives it
 if the story was read from a package: an author's own Twee file named
 after that id is not taken for the game.
 
+### Long-wait factor (`internal/inkchat/clock.go`, `longWaitFactor`)
+
+Bury Me, My Love's long waits, those over five minutes (`longWait`),
+move its story clock 3 times as far: k = 3.0. It was measured from its
+own clock lines, clearly the best in all 6 languages, by a calibration
+that replayed its stories at every startup; that calibration is gone and
+the number is fixed in the code, an exception to keeping a game's
+numbers out of it. Every compiled-ink story with clock lines uses it.
+
 No other game-specific data is in the code for Bury Me, My Love.
 Everything else its stories need is worked out from its package, by
-the shape of its contents. One generic setting is in the code,
-`longWait` in `internal/inkchat/clock.go`: waits over five minutes move
-the story clock k times as far, with k measured from the package. It is
-how the story clock behaves for any compiled-ink game, not game data.
+the shape of its contents.
 
 ### Speaker marks for pictures (`story/marks.go`, `pictureMarks`)
 

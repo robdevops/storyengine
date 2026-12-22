@@ -50,7 +50,7 @@ func kinds(m map[string]int) string {
 // Notes are the engine's findings as counts, for Story.Notes: parts and
 // constructs outside the compiled subset, whether a day counter was found
 // and why if not, how many globals are kept at 0 or more, whether a
-// place global is followed, and k with how clearly calibration found it.
+// place global is followed, and k where the story has a clock.
 // They hold no name or text; Words has the names.
 func (e *Engine) Notes() []string {
 	clocked := 0
@@ -76,11 +76,14 @@ func (e *Engine) Notes() []string {
 	} else {
 		out = append(out, "journey: none")
 	}
-	sharp := "not sharp, waits at face value"
-	if e.sharp {
-		sharp = "sharp"
+	switch {
+	case clocked == 0:
+		out = append(out, "long-wait factor: none, no clock")
+	case e.k == 1:
+		out = append(out, "long-wait factor k = 1.0 (no clock lines, waits at face value)")
+	default:
+		out = append(out, "long-wait factor k = "+strconv.FormatFloat(e.k, 'f', 1, 64))
 	}
-	out = append(out, fmt.Sprintf("long-wait factor k = %s (%s)", strconv.FormatFloat(e.k, 'f', 1, 64), sharp))
 	out = append(out, fmt.Sprintf("assets: %d pictures, %d clips", len(e.pics), len(e.sounds)))
 	return out
 }

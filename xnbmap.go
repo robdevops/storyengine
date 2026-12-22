@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/robdevops/storyengine/internal/droid"
@@ -97,6 +98,30 @@ var (
 type TextureIndex struct {
 	Size map[string]image.Point
 	Read func(entry string, limit uint64) ([]byte, error)
+	// tiles, if set, keeps what tileGrid reads of each tile, so that the
+	// variants of one package decode each tile once.
+	tiles *tileMemo
+}
+
+// tileMemo is what tileGrid read of each tile of a package, by entry and
+// side, for the package's variants to share.
+type tileMemo struct {
+	mu sync.Mutex
+	m  map[tileKey]*tileOnce
+}
+
+type tileKey struct {
+	entry string
+	side  int
+}
+
+// tileOnce is one tile's read, done once: its edges and inside
+// difference, or the reason the tile is refused.
+type tileOnce struct {
+	once  sync.Once
+	edges tileEdges
+	in    float64
+	why   string
 }
 
 // mapPoint is a place on a map: a tile and a position in it, in pixels.
@@ -494,6 +519,65 @@ type tileEdges struct {
 	left, right, top, bottom []byte
 }
 
+// tile is what tileGrid reads of the tile at entry, of side side: kept
+// in textures.tiles when it is set, read again each time when not. Its
+// edges are shared: they must not be written.
+func (textures TextureIndex) tile(entry string, side int) *tileOnce {
+	if textures.tiles == nil {
+		t := &tileOnce{}
+		t.edges, t.in, t.why = readTile(textures, entry, side)
+		return t
+	}
+	textures.tiles.mu.Lock()
+	if textures.tiles.m == nil {
+		textures.tiles.m = map[tileKey]*tileOnce{}
+	}
+	k := tileKey{entry, side}
+	t := textures.tiles.m[k]
+	if t == nil {
+		t = &tileOnce{}
+		textures.tiles.m[k] = t
+	}
+	textures.tiles.mu.Unlock()
+	t.once.Do(func() { t.edges, t.in, t.why = readTile(textures, entry, side) })
+	return t
+}
+
+// readTile reads the tile at entry, of side side: its edges and the
+// difference between its middle rows and columns, or the reason the
+// tile is refused.
+func readTile(textures TextureIndex, entry string, side int) (tileEdges, float64, string) {
+	b, err := textures.Read(entry, maxEntry)
+	if err != nil {
+		return tileEdges{}, 0, "a map tile can't be read"
+	}
+	img, err := xnb.Decode(b)
+	if err != nil {
+		return tileEdges{}, 0, fmt.Sprintf("a map tile can't be read: %v", err)
+	}
+	if img.Rect.Dx() != side || img.Rect.Dy() != side {
+		return tileEdges{}, 0, "a map tile isn't the size it says"
+	}
+	col := func(x int) []byte {
+		out := make([]byte, 0, 3*side)
+		for y := range side {
+			o := img.PixOffset(img.Rect.Min.X+x, img.Rect.Min.Y+y)
+			out = append(out, img.Pix[o:o+3]...)
+		}
+		return out
+	}
+	row := func(y int) []byte {
+		out := make([]byte, 0, 3*side)
+		for x := range side {
+			o := img.PixOffset(img.Rect.Min.X+x, img.Rect.Min.Y+y)
+			out = append(out, img.Pix[o:o+3]...)
+		}
+		return out
+	}
+	e := tileEdges{col(0), col(side - 1), row(0), row(side - 1)}
+	return e, (diff(col(side/2-1), col(side/2)) + diff(row(side/2-1), row(side/2))) / 2, ""
+}
+
 // tileGrid is the width of the grid tiles of side side make: the
 // divisor of their number whose tile edges differ least from their
 // neighbours', with that difference and the one between neighbouring
@@ -505,35 +589,12 @@ func tileGrid(textures TextureIndex, tiles []string, side int) (cols int, seam, 
 	edges := make([]tileEdges, len(tiles))
 	var in float64
 	for i, entry := range tiles {
-		b, err := textures.Read(entry, maxEntry)
-		if err != nil {
-			return 0, 0, 0, "a map tile can't be read"
+		t := textures.tile(entry, side)
+		if t.why != "" {
+			return 0, 0, 0, t.why
 		}
-		img, err := xnb.Decode(b)
-		if err != nil {
-			return 0, 0, 0, fmt.Sprintf("a map tile can't be read: %v", err)
-		}
-		if img.Rect.Dx() != side || img.Rect.Dy() != side {
-			return 0, 0, 0, "a map tile isn't the size it says"
-		}
-		col := func(x int) []byte {
-			out := make([]byte, 0, 3*side)
-			for y := range side {
-				o := img.PixOffset(img.Rect.Min.X+x, img.Rect.Min.Y+y)
-				out = append(out, img.Pix[o:o+3]...)
-			}
-			return out
-		}
-		row := func(y int) []byte {
-			out := make([]byte, 0, 3*side)
-			for x := range side {
-				o := img.PixOffset(img.Rect.Min.X+x, img.Rect.Min.Y+y)
-				out = append(out, img.Pix[o:o+3]...)
-			}
-			return out
-		}
-		edges[i] = tileEdges{col(0), col(side - 1), row(0), row(side - 1)}
-		in += (diff(col(side/2-1), col(side/2)) + diff(row(side/2-1), row(side/2))) / 2
+		edges[i] = t.edges
+		in += t.in
 	}
 	inside = in / float64(len(tiles))
 	scores := gridScores(edges)

@@ -56,15 +56,12 @@ type machine struct {
 	// failed is set when a part to play next cannot start.
 	failed bool
 
-	// Counters, for RunResult.Counts and calibration.
-	floors      int           // floors applied
-	replyOdd    int           // replies with a prefix, or of a directive's kind
-	replyTyping int           // typing lines passed over before a reply
-	jumps       time.Duration // forward clock jumps at clock lines after the first
-	clockSet    bool          // a clock line has set the clock
-	clockLines  int           // clock lines met in a part with a clock
-	lastPost    Kind          // the kind of the last posting line
-	posted      bool          // a posting line has been met
+	// Counters, for RunResult.Counts.
+	floors      int  // floors applied
+	replyOdd    int  // replies with a prefix, or of a directive's kind
+	replyTyping int  // typing lines passed over before a reply
+	lastPost    Kind // the kind of the last posting line
+	posted      bool // a posting line has been met
 }
 
 // leg is one stored pair of the journey: (from, to), with none set for
@@ -254,16 +251,7 @@ func (m *machine) read(line string, ev *event) {
 		}
 	case KindClock:
 		if m.clocked() {
-			if jump, ok := m.clock.Set(cl.Clock/3600, cl.Clock%3600/60); ok {
-				// The first clock line sets the story's time of day: the
-				// clock before it is no story time, so its jump scores
-				// nothing.
-				if m.clockSet {
-					m.jumps += jump
-					m.clockLines++
-				}
-				m.clockSet = true
-			}
+			m.clock.Set(cl.Clock/3600, cl.Clock%3600/60)
 		}
 	case KindCue:
 	default:
