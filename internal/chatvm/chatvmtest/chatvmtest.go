@@ -272,7 +272,22 @@ type Options struct {
 	// Away makes the second chapter, on its third answer, post a line
 	// saying Alice goes away before it ends.
 	Away bool
+	// Profile adds what the player gives before a chapter: a sign-in
+	// class that saves the screen name and then the name, each trimmed,
+	// the screen name's key a static field the saved values' static
+	// constructor sets; their getters; and an icon, an enum Face the
+	// saved values read, that the first chapter answers with a line
+	// ("Nice hat" for the second face) after its notice.
+	Profile bool
 }
+
+// The keys of the invented game's profile (Options.Profile), as its
+// code saves them.
+const (
+	NameKey   = "name"
+	ScreenKey = "screen"
+	IconKey   = "face"
+)
 
 // Build writes a small chat game between Alice and Bob of the shape the
 // scheduler plays: a base class Story with an answer field and a wait
@@ -372,6 +387,11 @@ func Build(t testing.TB, o Options) *Game {
 		{Name: "times", Flags: 0x16, Type: i4},
 	}}
 	savedT := clrtest.Class(saved)
+	face := &clrtest.Type{Name: "Face", Flags: clr.TypeSealed | 1, Base: clrtest.Ptr(clrtest.Class(sysEnum)), Fields: []*clrtest.Field{
+		{Name: "value__", Flags: 0x606, Type: i4},
+		{Name: "Plain", Flags: 0x8056, Type: i4}, {Name: "Hat", Flags: 0x8056, Type: i4}, {Name: "Scarf", Flags: 0x8056, Type: i4},
+	}}
+	faceT := clrtest.ValueType(face)
 	pp := clrtest.Class(prefsT)
 	strT := clrtest.Class(sysString)
 	meet := newCode().str("met").ldc(1).tok(clrtest.Call(pp, "SetInt", true, void, str, i4))
@@ -402,6 +422,26 @@ func Build(t testing.TB, o Options) *Game {
 			tok(clrtest.Ldsfld(strT, "Empty", str)).op(ret).done()},
 		{Name: "Tally", Flags: public | static, Ret: i4, Code: newCode().
 			tok(clrtest.Call(hubT, "Count", true, i4)).op(ret).done()},
+	}
+	var signIn *clrtest.Type
+	if o.Profile {
+		saved.Fields = append(saved.Fields, &clrtest.Field{Name: "screenKey", Flags: 0x16, Type: str})
+		saved.Methods = append(saved.Methods,
+			&clrtest.Method{Name: ".cctor", Flags: 0x1891, Ret: void, Code: newCode().
+				str(ScreenKey).tok(clrtest.Stsfld(savedT, "screenKey", str)).op(ret).done()},
+			&clrtest.Method{Name: "Handle", Flags: public | static, Ret: str, Code: newCode().
+				tok(clrtest.Ldsfld(savedT, "screenKey", str)).str("bob").tok(clrtest.Call(pp, "GetString", true, str, str, str)).op(ret).done()},
+			&clrtest.Method{Name: "Look", Flags: public | static, Ret: faceT, Code: newCode().
+				str(IconKey).ldc(1).tok(clrtest.Call(pp, "GetInt", true, i4, str, i4)).op(ret).done()})
+		setString := clrtest.Call(pp, "SetString", true, void, str, str)
+		trim := clrtest.Callvirt(strT, "Trim", str)
+		signIn = &clrtest.Type{Name: "SignIn", Flags: 0x100001, Base: clrtest.Ptr(clrtest.Class(mono)), Methods: []*clrtest.Method{
+			{Name: "Enter", Flags: 0x86, Ret: void, Args: []clrtest.T{str, str}, Code: newCode().
+				op(ldarg2).tok(clrtest.Call(strT, "IsNullOrEmpty", true, boolT, str)).br(0x3a, "out").
+				tok(clrtest.Ldsfld(savedT, "screenKey", str)).op(ldarg2).tok(trim).tok(setString).
+				str(NameKey).op(ldarg1).tok(trim).tok(setString).
+				label("out").op(ret).done()},
+		}}
 	}
 	vault := &clrtest.Type{Name: "Vault", Flags: 0x100181, Base: clrtest.Ptr(obj)}
 	vault.Methods = []*clrtest.Method{{Name: "Peek", Flags: public | static, Ret: void, Code: newCode().
@@ -520,7 +560,12 @@ func Build(t testing.TB, o Options) *Game {
 			win(rmc, c).tok(clrtest.Callvirt(windowT, "Clear", void))
 			rmc.yield(c, 5, func(c *code) { c.ldcR4(2).tok(clrtest.Newobj(clrtest.Class(waitSecs), r4)) })
 		},
-		func(c *code) { // a notice made of the saved name
+		func(c *code) { // a notice made of the saved name, and a line by the face
+			if o.Profile {
+				c.tok(clrtest.Call(savedT, "Look", true, faceT)).ldc(2).br(opBneUn, "plain")
+				start(rmc, c, func(c *code) { win(rmc, c).str("Nice hat").ldc(1).ldcR4(0).tok(postM) })
+				c.op(pop).label("plain")
+			}
 			rmc.yield(c, 6, func(c *code) {
 				start(rmc, c, func(c *code) {
 					win(rmc, c).tok(clrtest.Call(savedT, "Name", true, str)).str(" waves").
@@ -583,6 +628,9 @@ func Build(t testing.TB, o Options) *Game {
 	types := []*clrtest.Type{
 		kind, line, pause, window, echo, fade, glow, ending, spot, hub, saved, vault,
 		story, ask, evening, run, side, morning, mrun,
+	}
+	if o.Profile {
+		types = append(types, face, signIn)
 	}
 	if o.Loader {
 		// An unused chapter, which types a line and calls no end.

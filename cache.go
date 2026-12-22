@@ -21,7 +21,7 @@ type cacheRevisions struct {
 	unity, twee, graph, waypoints, ink, android int
 }
 
-var readerCacheRevisions = cacheRevisions{unity: 30, twee: 1, ink: 6, android: 1}
+var readerCacheRevisions = cacheRevisions{unity: 31, twee: 1, ink: 6, android: 1}
 
 func (r cacheRevisions) reader(engine variantEngine) int {
 	switch engine {
@@ -156,10 +156,14 @@ func cachedReads(path, key string, vs []variant) []read {
 		if x.Engine != nil {
 			// A chat game whose story is its code (unitychat.go): its
 			// engine is built again from the package, in the background.
-			if v.readerEngine() != unityEngine || !bytes.Equal(x.Engine, chatConf) || x.Picture || x.Sound || x.Map || x.Macros {
+			if v.readerEngine() != unityEngine || !bytes.Equal(x.Engine, chatConf) || x.Sound || x.Map || x.Macros {
 				return nil
 			}
-			st.Engine = lazyChat(v)
+			lazy := lazyChat(v)
+			st.Engine = lazy
+			if x.Picture { // the icons', read with the engine
+				st.Picture = lazyChatPicture(lazy)
+			}
 			reads[i] = read{st: st, problems: e.Problems}
 			continue
 		}

@@ -1,6 +1,7 @@
 package story
 
 import (
+	"maps"
 	"math/rand/v2"
 	"strconv"
 	"strings"
@@ -15,6 +16,8 @@ type Engine interface {
 	//   EngineStart (state nil): a new play; vars hold the Kept values;
 	//   EngineGo: go on after a delay or a cut;
 	//   a choice Target from the last Turn ("\x01c<i>");
+	//   an Input's Target (EngineGo), the reader's typed answer in
+	//   vars[Input.Var];
 	//   a Mark's ID: go on from that mark's State; the Turn reports the
 	//   same Mark again, as entering a Twee checkpoint passage does.
 	// One Step replays no more than 10,000 Continues, a generic budget.
@@ -54,9 +57,11 @@ type Engine interface {
 type Turn struct {
 	// Result is what to post: Lines, Player, Pictures, Audio, Beats,
 	// Waits, System, Drafts (only in a Story with Drafts), Choices,
-	// Delay, Next, End, OwnBusy, Speaker. Exactly one of
-	// Choices, Delay with Next, Next alone, or End describes what
-	// follows; Next is EngineGo, and each choice's Target "\x01c<i>".
+	// Input, Delay, Next, End, OwnBusy, Speaker. Exactly one of
+	// Choices, Input, Delay with Next, Next alone, or End describes what
+	// follows; Next is EngineGo, each choice's Target "\x01c<i>", and an
+	// Input's Target EngineGo, its Var not "\x01"-prefixed: the answer
+	// is given only to the next Step, in its vars, and kept by no Turn.
 	Result
 	// State is the play after this turn, for the next Step.
 	State []byte
@@ -149,4 +154,22 @@ func (s *Story) Has(n string) bool {
 		return s.Engine.Has(n)
 	}
 	return s.Passages[n] != nil
+}
+
+// RunAnswer is what an engine's Run, and a test's walk, types at an
+// Input: the answer goes on to the Input's Target in the next Step's
+// vars (Answered).
+const RunAnswer = "Alice"
+
+// Answered is the vars the Step after t is given in a Run: t's own,
+// with RunAnswer for its Input's variable if it asks one.
+func Answered(t Turn) Vars {
+	vars := maps.Clone(t.Vars)
+	if t.Input != nil {
+		if vars == nil {
+			vars = Vars{}
+		}
+		vars[t.Input.Var] = RunAnswer
+	}
+	return vars
 }

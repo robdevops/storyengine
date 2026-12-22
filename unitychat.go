@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/robdevops/storyengine/internal/chatcode"
+	"github.com/robdevops/storyengine/internal/chaticon"
 	"github.com/robdevops/storyengine/internal/chatstory"
 	"github.com/robdevops/storyengine/internal/chatvm"
 	"github.com/robdevops/storyengine/internal/clr"
@@ -50,6 +51,7 @@ func readUnityChat(v variant, c *unityChat, b *unity.Build) (*story.Story, error
 		Title: v.title, Start: story.EngineStart, Engine: e, EngineConf: chatConf,
 		Passages: map[string]*story.Passage{}, Drafts: true, Kept: []string{chatstory.Kept},
 		Checkpoints: []story.Link{{Target: story.EngineStart, Text: e.FirstLabel()}},
+		Picture:     chatPicture(e),
 	}
 	st.Notes = append(st.Notes, fmt.Sprintf("chapters: %d, of %d chapter classes in its code", e.Chapters(), e.Classes()))
 	st.Notes = append(st.Notes, notes...)
@@ -89,11 +91,64 @@ func chatEngine(c *unityChat) (*chatstory.Engine, []string, error) {
 			notes = append(notes, "left out: the message an ending shows, which can't be read as text")
 		}
 	}
+	o.Profile = g.Profile()
+	if o.Profile.Icon != "" {
+		icons, err := chatIcons(c, len(g.Story()))
+		if err != nil {
+			o.Profile.Icon = ""
+			notes = append(notes, "left out: the icon picked before each chapter, whose pictures can't be read")
+		}
+		o.Icons = icons
+	}
 	e, err := chatstory.New(g, o)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", errUnityChat, err)
 	}
 	return e, notes, nil
+}
+
+// chatIcons are the icons chat game c offers before each of its
+// chapters, n of them: an error if it doesn't list icons for each.
+func chatIcons(c *unityChat, n int) ([][]chatstory.Icon, error) {
+	set, err := chaticon.Read(c.Build, c.Domain)
+	if err != nil {
+		return nil, err
+	}
+	if set.Chapters() != n {
+		return nil, fmt.Errorf("icons for %d chapters of %d", set.Chapters(), n)
+	}
+	out := make([][]chatstory.Icon, n)
+	for i := range out {
+		for _, ic := range set.Chapter(i + 1) {
+			out[i] = append(out[i], chatstory.Icon{ID: ic.ID, Picture: fmt.Sprintf("icon/%d.png", ic.ID), PNG: ic.PNG})
+		}
+	}
+	return out, nil
+}
+
+// chatPicture reads the pictures of chat engine e: none if it has
+// none.
+func chatPicture(e *chatstory.Engine) *story.Picture {
+	if pics, _ := e.Assets(); len(pics) == 0 {
+		return nil
+	}
+	return &story.Picture{Open: e.Picture}
+}
+
+// lazyChatPicture reads the pictures of lazy chat engine l, once it is
+// built.
+func lazyChatPicture(l *lazyEngine) *story.Picture {
+	return &story.Picture{Open: func(name string) ([]byte, error) {
+		e, err := l.wait()
+		if err != nil {
+			return nil, err
+		}
+		ce, ok := e.(*chatstory.Engine)
+		if !ok {
+			return nil, fmt.Errorf("no picture %q", name)
+		}
+		return ce.Picture(name)
+	}}
 }
 
 // sceneLabel is the text of the label method m shows.

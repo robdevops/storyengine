@@ -119,6 +119,10 @@ type Input struct {
 	// text, $name showing a variable, the answer's too, as the third,
 	// quoted, argument gives it: <<textinput $name "[[…]]" "It is $name.">>.
 	Reply string `json:",omitempty"`
+	// Max, if it isn't 0, is the most an answer keeps, in UTF-16 code
+	// units as .NET counts a string's length: an engine's game whose
+	// text field takes no more. The chat's own limit holds too.
+	Max int `json:",omitempty"`
 }
 
 // SaidWith is the reader's reply that answer gives, the story's

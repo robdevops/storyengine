@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/robdevops/signalbot/addon"
@@ -1786,18 +1787,34 @@ func answerText(text string) string {
 	return strings.TrimSpace(string(r))
 }
 
+// cutUnits is s cut to at most n UTF-16 code units, as .NET counts a
+// string's length, a character never split.
+func cutUnits(s string, n int) string {
+	units := 0
+	for i, r := range s {
+		units += utf16.RuneLen(r)
+		if units > n {
+			return s[:i]
+		}
+	}
+	return s
+}
+
 // answerLocked takes text, typed by c's sender, as the answer to p's
 // open typed question: kept in its variable and said as the reader's
 // reply, as the app shows it, the story going on to its passage. An
 // answer with nothing left in it is pointed back to the question. s.mu
 // is held.
 func (s *server) answerLocked(c *addon.Context, p *play, text string) {
+	in := *p.Input
 	ans := answerText(text)
+	if in.Max > 0 {
+		ans = strings.TrimSpace(cutUnits(ans, in.Max))
+	}
 	if ans == "" {
 		s.hintLocked(c.Chat, p)
 		return
 	}
-	in := *p.Input
 	now := s.clock.Now()
 	p.Active = now
 	if p.Vars == nil {

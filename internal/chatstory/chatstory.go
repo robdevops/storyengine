@@ -5,6 +5,12 @@
 // waits; the player's replies as drafts, edited as they are typed; the
 // game's notes as the app's own lines; and the player's answers.
 //
+// Before a chapter the player is asked, as the game asks on its own
+// screens, for what its code saves (chatvm.Game.Profile): before the
+// first, their name and the name the chat shows their lines by, each
+// typed; before each chapter that has icons, the icon they show, picked
+// from that chapter's pictures or kept as it is.
+//
 // A play's state is the chapter it is in, the saved values as that
 // chapter started and the answers given in it: each Step plays the
 // chapter again from its start with those answers, which takes a few
@@ -26,6 +32,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"github.com/robdevops/storyengine/internal/chatvm"
 	"github.com/robdevops/storyengine/internal/clrvm"
@@ -67,7 +74,44 @@ type Options struct {
 	// Overlay are the lines an end shows when its flag is set; none if
 	// they aren't known.
 	Overlay []string
+	// Profile are the keys of the values the player is asked for before
+	// a chapter (the package doc); a value whose key is "" isn't asked.
+	Profile chatvm.Profile
+	// Icons are the icons the player picks from before each chapter,
+	// by its place in the story; a chapter with none asks for none.
+	Icons [][]Icon
 }
+
+// Icon is an icon the player can pick: ID is its value in the game's
+// code, Picture the name of its picture, which Assets lists, and PNG
+// the picture, which Picture gives.
+type Icon struct {
+	ID      int32
+	Picture string
+	PNG     []byte
+}
+
+// The questions before a chapter, as a state's Q names the one open.
+const (
+	askName = iota + 1
+	askScreen
+	askIcon
+)
+
+// NameLength is the most a typed name keeps, in UTF-16 code units: as
+// the game's sign-in fields take.
+const NameLength = 12
+
+// AnswerVar is the variable an Input's answer comes in.
+const AnswerVar = "answer"
+
+// The app's own words for the questions.
+const (
+	askNameText   = "Your name?"
+	askScreenText = "Your screen name?"
+	askIconText   = "Pick your icon for this chapter."
+	keepIconText  = "Keep current"
+)
 
 // Engine plays a chat game's story. It is safe for concurrent use: it
 // keeps nothing per play.
@@ -153,6 +197,9 @@ type state struct {
 	S bool  `json:"s,omitempty"`
 	E bool  `json:"e,omitempty"`
 	R bool  `json:"r,omitempty"`
+	// Q is the question open before the chapter starts (askName...);
+	// P then holds the answers given so far.
+	Q int `json:"q,omitempty"`
 }
 
 func (s state) bytes() []byte {
@@ -168,7 +215,7 @@ func decode(b []byte) (state, error) {
 	var s state
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
-	if len(b) == 0 || b[0] != '{' || d.Decode(&s) != nil || d.More() || s.V == "" || s.C < 0 || len(s.P)%2 != 0 {
+	if len(b) == 0 || b[0] != '{' || d.Decode(&s) != nil || d.More() || s.V == "" || s.C < 0 || len(s.P)%2 != 0 || s.Q < 0 || s.Q > askIcon || s.Q > 0 && s.S {
 		return state{}, errNotState
 	}
 	for _, a := range append(slices.Clone(s.A), s.O...) {
@@ -188,11 +235,26 @@ func (e *Engine) fits(s state) bool {
 	case s.C >= len(e.order):
 		return false
 	case !s.S:
-		return len(s.A) == 0 && len(s.O) == 0 && !s.E && !s.R
+		return len(s.A) == 0 && len(s.O) == 0 && !s.E && !s.R && (s.Q == 0 || slices.Contains(e.asks(s.C), s.Q))
 	case s.E:
 		return len(s.O) == 0 && (s.R || s.C == len(e.order)-1)
 	}
 	return len(s.O) > 0 && !s.R
+}
+
+// asks are the questions before chapter c, in order.
+func (e *Engine) asks(c int) []int {
+	var out []int
+	if c == 0 && e.o.Profile.Name != "" {
+		out = append(out, askName)
+	}
+	if c == 0 && e.o.Profile.Screen != "" {
+		out = append(out, askScreen)
+	}
+	if e.o.Profile.Icon != "" && c < len(e.o.Icons) && len(e.o.Icons[c]) > 0 {
+		out = append(out, askIcon)
+	}
+	return out
 }
 
 // prefsOf is the saved values of items, as Prefs.Items gives them.
@@ -277,8 +339,34 @@ func (e *Engine) Endings() []string {
 // code waits on an answer.
 func (e *Engine) Sites() []string { return slices.Clone(e.sites) }
 
-// Assets are none: the story shows no pictures and plays no clips.
-func (e *Engine) Assets() (pictures, sounds []string) { return nil, nil }
+// Picture is the picture of an icon named name; an error if no icon has
+// it.
+func (e *Engine) Picture(name string) ([]byte, error) {
+	for _, c := range e.o.Icons {
+		for _, ic := range c {
+			if ic.Picture == name && ic.PNG != nil {
+				return ic.PNG, nil
+			}
+		}
+	}
+	return nil, fmt.Errorf("chatstory: no icon's picture %q", name)
+}
+
+// Assets are the icons' pictures, once each; the story plays no clips.
+func (e *Engine) Assets() (pictures, sounds []string) {
+	if e.o.Profile.Icon == "" {
+		return nil, nil
+	}
+	for _, c := range e.o.Icons {
+		for _, ic := range c {
+			if !slices.Contains(pictures, ic.Picture) {
+				pictures = append(pictures, ic.Picture)
+			}
+		}
+	}
+	slices.Sort(pictures)
+	return pictures, nil
+}
 
 // Carry is state, saved by any build, on this one: exact when its
 // answers still play on this build as they did; else at is the start of
@@ -299,7 +387,7 @@ func (e *Engine) Carry(b []byte) (now []byte, exact bool, at *story.Mark, err er
 	}
 	s.V = e.digest
 	start := state{V: e.digest, C: s.C, P: s.P}
-	if !s.S {
+	if !s.S && s.Q == 0 {
 		start = s
 	}
 	mark := &story.Mark{ID: story.EngineDay(s.C + 1), Label: e.labels[s.C], State: start.bytes(), Vars: story.Vars{Kept: keptText(mustPrefs(s.P))}}
@@ -379,8 +467,10 @@ func (e *Engine) step(b []byte, target string, vars story.Vars) (story.Turn, str
 	var answers []int
 	cut := len(s.A) // the choice events before what this turn posts
 	switch {
-	case !s.S && (target == story.EngineStart || target == story.EngineGo || target == story.EngineDay(s.C+1)):
+	case !s.S && s.Q == 0 && (target == story.EngineStart || target == story.EngineGo || target == story.EngineDay(s.C+1)):
 		cut = 0
+	case !s.S && s.Q > 0:
+		return e.answer(s, target, vars)
 	case s.S && len(s.O) > 0 && strings.HasPrefix(target, "\x01c") && story.EngineToken(target):
 		j, _ := strconv.Atoi(target[2:])
 		if j >= len(s.O) {
@@ -398,7 +488,19 @@ func (e *Engine) step(b []byte, target string, vars story.Vars) (story.Turn, str
 			prefs[k] = v
 		}
 		mark = &story.Mark{ID: story.EngineDay(s.C + 1), Label: e.labels[s.C], State: b, Vars: keptVars(vars)}
+		if asks := e.asks(s.C); len(asks) > 0 {
+			t := e.ask(state{V: e.digest, C: s.C, P: prefs.Items(), Q: asks[0]}, prefs)
+			t.Mark = mark
+			return t, "", nil
+		}
 	}
+	return e.play(s, prefs, answers, cut, mark, vars)
+}
+
+// play plays chapter s.C from saved values prefs, as they were when it
+// started, with the answers given in it, the turn posting what comes
+// after its cut-th choice.
+func (e *Engine) play(s state, prefs chatvm.Prefs, answers []int, cut int, mark *story.Mark, vars story.Vars) (story.Turn, string, error) {
 	start := prefs.Items()
 	m, sp, err := chatvm.Play(e.g, chatvm.State{Prefs: prefs, Chapter: e.order[s.C], Number: s.C + 1, Answers: answers})
 	t := e.turn(m, cut, s.C, len(answers))
@@ -440,6 +542,87 @@ func (e *Engine) step(b []byte, target string, vars story.Vars) (story.Turn, str
 	t.State = next.bytes()
 	t.Vars = story.Vars{Kept: keptText(m.Prefs)}
 	return t, site, nil
+}
+
+// ask is the turn that asks question s.Q before chapter s.C, the saved
+// values so far prefs.
+func (e *Engine) ask(s state, prefs chatvm.Prefs) story.Turn {
+	t := story.Turn{State: s.bytes(), Place: story.EngineGo, Vars: story.Vars{Kept: keptText(prefs)}}
+	switch s.Q {
+	case askName, askScreen:
+		q := askNameText
+		if s.Q == askScreen {
+			q = askScreenText
+		}
+		t.Input = &story.Input{Var: AnswerVar, Target: story.EngineGo, Ask: q, Reply: "$" + AnswerVar, Max: NameLength}
+	case askIcon:
+		r := &t.Result
+		r.Lines = append(r.Lines, askIconText)
+		r.Waits = append(r.Waits, []story.Span{{}})
+		r.System = map[int]bool{0: true}
+		r.Pictures = map[int]string{}
+		for i, ic := range e.o.Icons[s.C] {
+			n := strconv.Itoa(i + 1)
+			r.Pictures[len(r.Lines)] = ic.Picture
+			r.System[len(r.Lines)] = true
+			r.Lines = append(r.Lines, n)
+			r.Waits = append(r.Waits, []story.Span{{}})
+			t.Choices = append(t.Choices, story.Link{Text: n, Target: story.EngineChoice(i)})
+		}
+		t.Choices = append(t.Choices, story.Link{Text: keepIconText, Target: story.EngineChoice(len(e.o.Icons[s.C]))})
+	}
+	return t
+}
+
+// answer takes the answer to question s.Q, along target with vars,
+// and asks the next question or plays the chapter.
+func (e *Engine) answer(s state, target string, vars story.Vars) (story.Turn, string, error) {
+	prefs := mustPrefs(s.P)
+	switch s.Q {
+	case askName, askScreen:
+		if target != story.EngineGo {
+			return story.Turn{}, "", errTarget
+		}
+		text, _ := vars[AnswerVar].(string)
+		name := TrimName(text)
+		if name == "" {
+			return e.ask(s, prefs), "", nil
+		}
+		key := e.o.Profile.Name
+		if s.Q == askScreen {
+			key = e.o.Profile.Screen
+		}
+		prefs[key] = chatvm.Pref{String: name, IsString: true}
+	case askIcon:
+		icons := e.o.Icons[s.C]
+		j, err := strconv.Atoi(strings.TrimPrefix(target, "\x01c"))
+		if !strings.HasPrefix(target, "\x01c") || !story.EngineToken(target) || err != nil || j > len(icons) {
+			return story.Turn{}, "", errTarget
+		}
+		if j < len(icons) {
+			prefs[e.o.Profile.Icon] = chatvm.Pref{Int: icons[j].ID}
+		}
+	}
+	asks := e.asks(s.C)
+	if k := slices.Index(asks, s.Q); k+1 < len(asks) {
+		return e.ask(state{V: e.digest, C: s.C, P: prefs.Items(), Q: asks[k+1]}, prefs), "", nil
+	}
+	return e.play(state{V: e.digest, C: s.C}, prefs, nil, 0, nil, vars)
+}
+
+// TrimName is a typed name as the game's sign-in saves it: as much as
+// its field takes, NameLength UTF-16 code units, trimmed. It is "" if
+// nothing is left.
+func TrimName(text string) string {
+	units := 0
+	for i, r := range text {
+		units += utf16.RuneLen(r)
+		if units > NameLength {
+			text = text[:i]
+			break
+		}
+	}
+	return strings.TrimSpace(text)
 }
 
 // wentAway reports whether events hold a line about the player.
@@ -493,6 +676,12 @@ func (e *Engine) Run(rng *rand.Rand, limit int, kept story.Vars) story.RunResult
 		case t.End:
 			res.End = t.Place
 			return res
+		case t.Input != nil:
+			res.Counts["inputs"]++
+			target = t.Input.Target
+		case len(t.Choices) > 0 && t.Pictures != nil:
+			res.Counts["icons"]++
+			target = t.Choices[rng.IntN(len(t.Choices))].Target
 		case len(t.Choices) > 0:
 			if site != "" {
 				res.Offered = append(res.Offered, site)
@@ -502,7 +691,7 @@ func (e *Engine) Run(rng *rand.Rand, limit int, kept story.Vars) story.RunResult
 		default:
 			target = story.EngineGo
 		}
-		b, vars = t.State, t.Vars
+		b, vars = t.State, story.Answered(t)
 	}
 }
 
@@ -546,6 +735,9 @@ func (e *Engine) turn(m *chatvm.Machine, cut, c, answered int) story.Turn {
 	if m == nil {
 		return story.Turn{}
 	}
+	if key := e.o.Profile.Screen; key != "" && m.Prefs[key].IsString {
+		b.prefix = m.Prefs[key].String
+	}
 	events := m.Events
 	for k, n := 0, 0; k < len(events) && n < cut; k++ {
 		if events[k].Kind == "choice" {
@@ -569,6 +761,9 @@ type builder struct {
 	r   story.Result
 	tag string // names the turn's messages
 	n   int    // messages begun
+	// prefix is what the player's sent lines are shown by: their screen
+	// name, "" if none.
+	prefix string
 	// last is the time of the last line posted; spans are the
 	// partner's pauses from then, as times on the chapter's clock, and
 	// cursor where they end.
@@ -703,6 +898,8 @@ func (b *builder) reply(ev chatvm.Event, text string) {
 		d := story.Draft{Message: handle, Spans: textSpans(st.Spans), Sent: !st.Draft, Left: st.Draft && st.LeftBehind}
 		if st.Draft {
 			d.Prefix = "Draft"
+		} else {
+			d.Prefix = b.prefix
 		}
 		if b.r.Drafts == nil {
 			b.r.Drafts = map[int]story.Draft{}
