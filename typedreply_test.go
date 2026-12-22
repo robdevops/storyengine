@@ -32,12 +32,12 @@ func TestTypedChoicePostsReply(t *testing.T) {
 		pick        bool
 		want        string // the reader's line posted, "" for none
 	}{
-		{"letter", "h", false, outboundLine("Yes, Alice, I'm here.")},
-		{"capital letter", "A", false, outboundLine("Sorry, I was out walking.")},
+		{"letter", "a", false, outboundLine("Yes, Alice, I'm here.")},
+		{"capital letter", "B", false, outboundLine("Sorry, I was out walking.")},
 		{"listed words", "away", false, outboundLine("Sorry, I was out walking.")},
 		{"the line itself", "Yes, Alice, I'm here.", false, ""},
 		{"/pick", "2", true, outboundLine("Sorry, I was out walking.")},
-		{"its line is its label", "s", false, outboundLine("Same")},
+		{"its line is its label", "c", false, outboundLine("Same")},
 		{"its label typed", "same", false, ""},
 	}
 	for _, c := range cases {
@@ -185,7 +185,7 @@ func TestTypedMatchesPressed(t *testing.T) {
 				n := mask >> q & 1
 				ch := p.Choices[n]
 				if !press {
-					r.reply(p.ChoiceKeys[n], aliceDM, alice)
+					r.reply(choiceLetter(n), aliceDM, alice)
 					continue
 				}
 				if len(buttons) != 2 {

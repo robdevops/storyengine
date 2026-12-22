@@ -394,7 +394,7 @@ func TestEngineRewind(t *testing.T) {
 		t.Fatalf("the state %x, the mark's %x, want %x", p.State, at, want)
 	}
 	r.clock.advance(time.Minute)
-	if got := r.posts(); !slices.Equal(got, []string{"**Alice:** Back. Did you sleep?", "**Alice:** Listen.", "**You**: _Nice._", "l. _Leave._\ns. _Stay._"}) {
+	if got := r.posts(); !slices.Equal(got, []string{"**Alice:** Back. Did you sleep?", "**Alice:** Listen.", "**You**: _Nice._", "a. _Stay._\nb. _Leave._"}) {
 		t.Fatalf("after the rewind %q", got)
 	}
 	if p := r.playOf(bobChat); len(p.Reached) != 2 || p.Reached[1].Label != "Day 3" {

@@ -21,7 +21,7 @@ type cacheRevisions struct {
 	unity, twee, graph, waypoints, ink, android int
 }
 
-var readerCacheRevisions = cacheRevisions{unity: 31, twee: 1, ink: 6, android: 1}
+var readerCacheRevisions = cacheRevisions{unity: 31, twee: 1, ink: 7, android: 1}
 
 func (r cacheRevisions) reader(engine variantEngine) int {
 	switch engine {
@@ -250,9 +250,10 @@ func saveReads(path, key string, reads []read) error {
 	return os.Rename(f.Name(), path)
 }
 
-func (s *server) packageReads(vs []variant) ([]read, bool) {
+func (s *server) packageReads(vs []variant, reading func()) ([]read, bool) {
 	key := packageKey(vs, readerCacheRevisions)
 	if key == "" {
+		reading()
 		return readVariants(vs), false
 	}
 	name := vs[0].archive
@@ -272,6 +273,7 @@ func (s *server) packageReads(vs []variant) ([]read, bool) {
 		}
 		return reads, true
 	}
+	reading()
 	reads := readVariants(vs)
 	if err := saveReads(path, key, reads); err != nil {
 		s.log.Printf("story cache: %v", err)

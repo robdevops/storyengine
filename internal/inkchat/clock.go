@@ -7,14 +7,24 @@ import (
 
 // longWait is one of the engine's two story-behaviour rules, with the
 // reading time below: waits over five minutes move the story clock k
-// times as far (k from Calibrate); shorter ones move it by their face
+// times as far (longWaitFactor); shorter ones move it by their face
 // value. No content signal recovers it: cut-offs of 0, one minute and
-// five minutes score within 1% of each other in calibration. Measured
+// five minutes scored within 1% of each other when k was measured. Measured
 // against the game rules it reproduces, dropping it changes the day
 // counter read in 8 of 300 runs and the transcript in 2 of 300; with it
 // and the reading time, 0 of 1800 runs differ. It is clock behaviour,
 // not text or art.
 const longWait = 5 * time.Minute
+
+// longWaitFactor is k, how many times as far a long wait moves the story
+// clock. It is a game's number, an exception the owner made to keeping
+// game data out of the code: it was measured from the one compiled-ink
+// game with a story clock, named in GAMES.md, by replaying its stories
+// at k from 1 to 6 and taking the k whose waits agreed best with its
+// own clock lines, clearly the best in every language. A story with no
+// clock lines doesn't use it: its waits move the clock by their face
+// value.
+const longWaitFactor = 3.0
 
 // readChars and readTime are the story clock's reading time: the clock
 // gains readTime for every readChars characters of text posted, counted
@@ -88,50 +98,3 @@ func (c *Clock) Date() int { return int(c.t / clockDay) }
 
 // Since is the time since midnight of day 0.
 func (c *Clock) Since() time.Duration { return c.t }
-
-// calibrationGrid is the set of factors k the study measured. A finer
-// grid was never measured, so none is used: an argmin between two of
-// these would change pacing against the measurement.
-var calibrationGrid = []float64{1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6}
-
-// sharpness is how clearly the best k must win: its score at most this
-// fraction of the lower of its grid neighbours' scores.
-const sharpness = 0.9
-
-// Calibrate picks the long-wait factor k from the package. score(k)
-// replays the story at k (V7: seeded runs choosing at random) and gives
-// the sum of the forward clock jumps at clock lines, and how many clock
-// lines it met: the factor that makes the waits agree with the story's
-// own clock lines scores lowest. The best grid k is used only when it is
-// sharp: its score at most 0.9 of the lower of its grid neighbours'.
-// When it is not sharp, or no run met a clock line, k is 1 (waits at
-// face value), with sharp false. A grid point whose runs met no clock
-// line is not scored.
-func Calibrate(score func(k float64) (sum float64, clockLines int)) (k float64, sharp bool) {
-	scores := make([]float64, len(calibrationGrid))
-	best := -1
-	for i, g := range calibrationGrid {
-		s, n := score(g)
-		if n == 0 || math.IsNaN(s) {
-			s = math.Inf(1)
-		}
-		scores[i] = s
-		if !math.IsInf(s, 1) && (best < 0 || s < scores[best]) {
-			best = i
-		}
-	}
-	if best < 0 {
-		return 1, false
-	}
-	near := math.Inf(1)
-	if best > 0 {
-		near = scores[best-1]
-	}
-	if best+1 < len(scores) && scores[best+1] < near {
-		near = scores[best+1]
-	}
-	if math.IsInf(near, 1) || scores[best] > sharpness*near {
-		return 1, false
-	}
-	return calibrationGrid[best], true
-}

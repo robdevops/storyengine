@@ -396,8 +396,15 @@ type pos struct {
 // unconditional diverts, variable diverts, "end", "done", returns and
 // tunnel returns. Falling off the end of a content container goes on
 // after it in its parent; a named-only container falls nowhere. It
-// returns every object reached.
+// returns every object reached, a map that must not be written: it is
+// worked out once and kept.
 func (p *Program) reach() map[*Object]bool {
+	p.reachOnce.Do(func() { p.reached = p.findReach() })
+	return p.reached
+}
+
+// findReach is reach, worked out.
+func (p *Program) findReach() map[*Object]bool {
 	seen := map[pos]bool{}
 	got := map[*Object]bool{}
 	work := []pos{{p.Root, 0}}

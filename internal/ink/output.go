@@ -41,7 +41,21 @@ func (c *core) currentText() string {
 	if c.textOK {
 		return c.text
 	}
+	n, items, last := 0, 0, ""
+	for _, it := range c.out {
+		if it.kind == outText {
+			n += len(it.text)
+			items++
+			last = it.text
+		}
+	}
+	if items <= 1 {
+		// One text item, or none, is the text itself: no copy.
+		c.text, c.textOK = last, true
+		return c.text
+	}
 	var sb strings.Builder
+	sb.Grow(n)
 	for _, it := range c.out {
 		if it.kind == outText {
 			sb.WriteString(it.text)

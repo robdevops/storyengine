@@ -318,8 +318,8 @@ func TestUnityFolder(t *testing.T) {
 	}
 	r.story("garden_en", aliceDM, alice, false)
 	steps := []struct{ pick, want string }{
-		{"", "**Alice:** Hello, Bob.\n\nr. _ring_"},
-		{"1", "_[It rings softly.]_\n\no. _Open the gate_"},
+		{"", "**Alice:** Hello, Bob.\n\na. _ring_"},
+		{"1", "_[It rings softly.]_\n\na. _Open the gate_"},
 		{"1", "**You**: _I open the gate._|[*.jpg image/jpeg] **Alice:** A card for you.|**Alice:** That was my first card.|— The End —"},
 	}
 	var card []byte

@@ -109,7 +109,7 @@ func TestUnityChatPlays(t *testing.T) {
 	}
 	r := newRig(t, nil)
 	vs, _ := scanFolder(filepath.Join(root, "zipped"))
-	fresh, hit := r.s.packageReads(vs)
+	fresh, hit := r.s.packageReads(vs, func() {})
 	if hit || len(fresh) != 1 || fresh[0].err != nil {
 		t.Fatalf("fresh %v %+v", hit, fresh)
 	}
@@ -119,7 +119,7 @@ func TestUnityChatPlays(t *testing.T) {
 		t.Fatalf("story %+v", st)
 	}
 	vs, _ = scanFolder(filepath.Join(root, "zipped"))
-	reads, hit := r.s.packageReads(vs)
+	reads, hit := r.s.packageReads(vs, func() {})
 	if !hit || len(reads) != 1 {
 		t.Fatalf("want a hit: %v %d", hit, len(reads))
 	}

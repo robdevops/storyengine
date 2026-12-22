@@ -721,11 +721,11 @@ func TestInkCachedBuildFails(t *testing.T) {
 	r := newRig(t, nil)
 	dir, pkg := inkGame(t, filepath.Join(r.dir, "stories"))
 	vs, _ := scanFolder(dir)
-	if _, hit := r.s.packageReads(vs); hit {
+	if _, hit := r.s.packageReads(vs, func() {}); hit {
 		t.Fatal("a hit on the first read")
 	}
 	vs, _ = scanFolder(dir)
-	reads, hit := r.s.packageReads(vs)
+	reads, hit := r.s.packageReads(vs, func() {})
 	if !hit {
 		t.Fatal("want a hit")
 	}

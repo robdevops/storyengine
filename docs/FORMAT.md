@@ -1648,15 +1648,11 @@ the chat's real time:
   tabs into spaces, so a tab or another space character there counts.
   Waits, clock lines and cues count nothing, and neither do parts with
   no clock.
-- **k** is read from the story itself: the story is played 10 times,
-  choosing at random, for each k of 1, 1.5, 2, 2.5, 3, 3.5, 4, 5 and
-  6, and each time the forward jumps its clock lines make are summed.
-  The k whose waits best agree with the story's own clock lines, the
-  lowest sum, is used if it is clearly best, at most 0.9 of the lower
-  of its two neighbours'; else k is 1, waits at their face value.
-  This runs once, when the story is first read; the cache keeps it.
-  The five minutes and the reading time are the fixed numbers: the
-  app's rules, which no story's content gives away.
+- **k** is 3 for a story with clock lines: a fixed number, measured
+  from a game's own clock lines (`GAMES.md`). A story with waits but no
+  clock lines keeps its waits at their face value, k of 1. The five
+  minutes and the reading time are fixed numbers too: the app's rules,
+  which no story's content gives away.
 - **A new day** starts at the first line the chat posts on a date of
   the clock later than any seen before: message, picture, voice or
   typing line alike.

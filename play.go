@@ -91,7 +91,7 @@ type play struct {
 	Outgoing   string        `json:"outgoing,omitempty"` // a player line waiting to be sent
 	KeyMax     int           `json:"keyMax,omitempty"`
 	UsedKeys   bool          `json:"usedKeys,omitempty"`   // this play has shown reply keys
-	ChoiceKeys []string      `json:"choiceKeys,omitempty"` // shortcuts on the current text menu
+	ChoiceKeys []string      `json:"choiceKeys,omitempty"` // a text menu's shortcuts saved when they were initials; new menus are a, b, c and set none
 	SpeechKeys []speechKey   `json:"speechKeys,omitempty"`
 	Keys       []string      `json:"keys,omitempty"` // the labels on the DM's reply keyboard now
 	// KeysRun and KeysStep are the run and step Keys were last posted or
@@ -1447,45 +1447,9 @@ func choiceLetter(i int) string {
 	return strconv.Itoa(i + 1)
 }
 
-// textChoiceKeys reserves initials first, so resolving a collision
-// cannot steal the initial of an option later in the menu.
-func textChoiceKeys(choices []story.Link) []string {
-	keys := make([]string, len(choices))
-	var used [26]bool
-	initials := make([]int, len(choices))
-	for i, choice := range choices {
-		if at := strings.IndexFunc(choice.Text, unicode.IsLetter); at >= 0 {
-			r, _ := utf8.DecodeRuneInString(choice.Text[at:])
-			r = unicode.ToLower(r)
-			if r >= 'a' && r <= 'z' {
-				initials[i] = int(r - 'a')
-				if !used[initials[i]] {
-					keys[i], used[initials[i]] = string(r), true
-				}
-			}
-		}
-	}
-	for i, key := range keys {
-		if key != "" {
-			continue
-		}
-		for offset := range len(used) {
-			n := (initials[i] + offset) % len(used)
-			if !used[n] {
-				keys[i], used[n] = choiceLetter(n), true
-				break
-			}
-		}
-		if keys[i] == "" {
-			keys[i] = strconv.Itoa(i + 1)
-		}
-	}
-	return keys
-}
-
-// menuOrder is the order a text menu lists its choices in, by their
-// shortcut keys: the letters in order, then numbered options in their
-// story order.
+// menuOrder is the order a menu saved with keyed shortcuts (ChoiceKeys)
+// listed its choices in: the letters in order, then numbered options in
+// their story order.
 func menuOrder(keys []string) []int {
 	order := make([]int, len(keys))
 	for i := range order {
@@ -1507,9 +1471,11 @@ func menuOrder(keys []string) []int {
 	return order
 }
 
-// choiceOf returns a one-based index for a displayed shortcut or an
-// ordinal number: on a text menu, the number counts the lines as
-// listed. Older saves and button menus use positional letters.
+// choiceOf is the choice, from 1, that text names of n: its letter, in
+// either case, or its number, counting the lines as listed; 0 if none.
+// Menus are lettered a, b, c in story order; a play saved with other
+// keys (ChoiceKeys, from a menu shown before) is resolved by those until
+// its next menu.
 func choiceOf(text string, n int, keys []string) int {
 	t := strings.ToLower(strings.TrimSpace(text))
 	keyed := len(keys) == n && n > 0
@@ -1713,20 +1679,8 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 		if b.Len() != 0 {
 			separator = "\n\n"
 		}
-		order := make([]int, len(p.Choices))
-		for i := range order {
-			order[i] = i
-		}
-		if !p.Buttons {
-			p.ChoiceKeys = textChoiceKeys(p.Choices)
-			order = menuOrder(p.ChoiceKeys)
-		}
-		for _, i := range order {
-			key := choiceLetter(i)
-			if p.ChoiceKeys != nil {
-				key = p.ChoiceKeys[i]
-			}
-			fmt.Fprintf(&b, "%s%s. %s", separator, key, asReply(p.Choices[i].Text))
+		for i, c := range p.Choices {
+			fmt.Fprintf(&b, "%s%s. %s", separator, choiceLetter(i), asReply(c.Text))
 			separator = "\n"
 		}
 	}

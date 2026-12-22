@@ -43,11 +43,9 @@ func TestChatProfile(t *testing.T) {
 	st := engineStory("Chat", e)
 	st.Picture, st.Drafts = chatPicture(e), true
 	r := newRig(t, nil)
+	r.caps.Edits, r.caps.Network = true, "signal"
 	r.restartWith(map[string]*story.Story{"chat": st})
-	r.s.mu.Lock()
-	r.s.draftCaps = func(string) bool { return true }
-	r.s.mu.Unlock()
-	r.story("chat", bobChat, bob, true)
+	r.storyDrafts(true)
 	r.clock.advance(time.Minute)
 	if p := r.posts(); !slices.Equal(p, []string{"Your name? …\n" + typeHint}) {
 		t.Fatalf("asked %q", p)
@@ -108,11 +106,9 @@ func TestChatProfileTyped(t *testing.T) {
 	st := engineStory("Chat", e)
 	st.Picture, st.Drafts = chatPicture(e), true
 	r := newRig(t, nil)
+	r.caps.Edits, r.caps.Network = true, "signal"
 	r.restartWith(map[string]*story.Story{"chat": st})
-	r.s.mu.Lock()
-	r.s.draftCaps = func(string) bool { return true }
-	r.s.mu.Unlock()
-	r.story("chat", bobChat, bob, false)
+	r.storyDrafts(false)
 	r.clock.advance(time.Minute)
 	r.ops()
 	r.reply("Alice", bobChat, bob)
@@ -153,7 +149,7 @@ func TestChatProfileTyped(t *testing.T) {
 	r.reply("11", bobChat, bob)
 	r.clock.advance(time.Minute)
 	posts := r.posts()
-	r.reply("y", bobChat, bob)
+	r.reply("a", bobChat, bob)
 	r.clock.advance(time.Minute)
 	if posts = append(posts, r.posts()...); !slices.Contains(posts, "**Alice:** Nice hat") {
 		t.Errorf("icon 11 not saved: %q", posts)
@@ -176,7 +172,7 @@ func TestUnityChatProfile(t *testing.T) {
 	r := newRig(t, nil)
 	for _, cached := range []bool{false, true} {
 		vs, _ := scanFolder(filepath.Join(root, "zipped"))
-		reads, hit := r.s.packageReads(vs)
+		reads, hit := r.s.packageReads(vs, func() {})
 		if hit != cached || len(reads) != 1 || reads[0].err != nil {
 			t.Fatalf("cached %v: %v %+v", cached, hit, reads)
 		}
@@ -221,7 +217,7 @@ func TestUnityChatIcons(t *testing.T) {
 	r := newRig(t, nil)
 	for _, cached := range []bool{false, true} {
 		vs, _ := scanFolder(filepath.Join(root, "zipped"))
-		reads, hit := r.s.packageReads(vs)
+		reads, hit := r.s.packageReads(vs, func() {})
 		if hit != cached || len(reads) != 1 || reads[0].err != nil {
 			t.Fatalf("cached %v: %v %+v", cached, hit, reads)
 		}
@@ -253,4 +249,15 @@ func TestUnityChatIcons(t *testing.T) {
 			t.Errorf("cached %v: an unknown icon opened", cached)
 		}
 	}
+}
+
+// storyDrafts is /story chat by bob in his chat, with or without buttons,
+// on a network whose chats can play drafts.
+func (r *rig) storyDrafts(buttons bool) toolResult {
+	r.t.Helper()
+	in := draftNets["signal"]
+	ctx := from(bobChat, bob, r.clock.Now())
+	ctx.Buttons = buttons
+	ctx.Network, ctx.Edit, ctx.EditLimit, ctx.EditWindow, ctx.Styles = in.Network, in.Edit, in.EditLimit, in.EditWindow, in.Styles
+	return r.c.tool(storyTool, map[string]string{"args": "chat"}, ctx)
 }

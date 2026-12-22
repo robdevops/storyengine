@@ -28,8 +28,12 @@ func TestPackageCache(t *testing.T) {
 		before := len(r.logs.String())
 		r.restart(nil)
 		logs := r.logs.String()[before:]
-		if strings.Count(logs, "game.slim.zip:") != 1 {
+		if strings.Count(logs, "game.slim.zip: (") != 1 {
 			t.Fatalf("expected one package log: %s", logs)
+		}
+		// A read, not a cache hit, says first that it has begun.
+		if n := strings.Count(logs, "game.slim.zip: reading (1 story)…"); n != 1 && !hit || n != 0 && hit {
+			t.Fatalf("want a reading line only on a miss (hit %v): %s", hit, logs)
 		}
 		_, timing, ok := strings.Cut(logs, "game.slim.zip: (1 story) ")
 		line, _, _ := strings.Cut(timing, "\n")
@@ -247,14 +251,14 @@ func TestCacheNoSound(t *testing.T) {
 }
 
 // TestCacheInk: a cache hit gives a compiled-ink story an engine, built
-// later from its stored configuration with no calibration, whose first
+// later from its stored configuration with no learning, whose first
 // turn is a fresh read's, and whose pictures and clips open; the hit
 // reads nothing of the package until then, the code included.
 func TestCacheInk(t *testing.T) {
 	r := newRig(t, nil)
 	dir, _ := inkGame(t, filepath.Join(r.dir, "stories"))
 	vs, _ := scanFolder(dir)
-	fresh, hit := r.s.packageReads(vs)
+	fresh, hit := r.s.packageReads(vs, func() {})
 	if hit || len(fresh) != 2 || fresh[0].err != nil || !fresh[0].st.Picture.Slow {
 		t.Fatalf("fresh %v %+v", hit, fresh)
 	}
@@ -266,7 +270,7 @@ func TestCacheInk(t *testing.T) {
 	pkgReadHook = func(name string) { names = append(names, name) }
 	defer func() { pkgReadHook = nil }()
 	vs, _ = scanFolder(dir)
-	reads, hit := r.s.packageReads(vs)
+	reads, hit := r.s.packageReads(vs, func() {})
 	if !hit || len(reads) != 2 {
 		t.Fatalf("want a hit: %v %d", hit, len(reads))
 	}
@@ -300,7 +304,7 @@ func TestCacheInk(t *testing.T) {
 		}
 	}
 	if n := inkLearned.Load() - learned; n != 0 {
-		t.Errorf("a hit calibrated %d times", n)
+		t.Errorf("a hit learned %d times", n)
 	}
 	if !slices.ContainsFunc(names, func(n string) bool { return strings.HasPrefix(n, "assets/x/ink/") }) {
 		t.Errorf("the build read no parts: %q", names)
@@ -313,7 +317,7 @@ func TestCacheInkBadConf(t *testing.T) {
 	r := newRig(t, nil)
 	dir, _ := inkGame(t, filepath.Join(r.dir, "stories"))
 	vs, _ := scanFolder(dir)
-	reads, _ := r.s.packageReads(vs)
+	reads, _ := r.s.packageReads(vs, func() {})
 	key := packageKey(vs, readerCacheRevisions)
 	path := filepath.Join(r.dir, "story-cache", sha256Hex([]byte(vs[0].archive))+".cache")
 	if cachedReads(path, key, vs) == nil {

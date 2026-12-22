@@ -82,8 +82,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   with the speaker's name in bold too (**Alice:**), where the game
   names them. Set `STORYENGINE_KEYBOARD=on` to use reply keys on ordinary
   menus too, or `off` to disable reply keys.
-  On Signal, the message lists choices in italics with letter shortcuts.
-  The shortcuts use each choice’s initial when available.
+  On Signal, the message lists the choices, lettered a, b, c and in italics.
   Reply with a
   letter, or in your own words. `/pick` and the
   letter works everywhere too.
@@ -266,6 +265,24 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
 
 A story that shows the reader's replies as drafts, posted and then edited in place with words struck through, also needs a signalbot that takes edit ops (`edits`, branch `claude/busy-maxwell-jo5ojy` from 2add672) in a chat that can edit posts and show struck-through text (Signal, Telegram, Discord and Slack can); anywhere else it isn't started, and the reader is told why. A draft its message can no longer take, past the network's edit limit or window (Signal: 10 edits, a day; elsewhere signalbot's own 100 edits, a day), is posted as a message of its own, as is a draft in flight when storyengine restarts, since signalbot forgets its posts then.
 
+**The quick way**, with signalbot `29bba8b` or newer, on Linux amd64 or arm64:
+
+```
+sudo signalbot addon install story
+```
+
+That downloads the nightly build of `main`, checks it against the release's
+`SHA256SUMS`, puts it in `/opt/signalbot-addons`, and writes the server
+in step 3, enabled, to `/etc/signalbot/mcp.d/story.json`, with
+`"chats": ["all"]`. Then add stories (step 2), and, for DM passes from a
+group, put the group's ID in place of `"all"` (step 3). Point
+`MCP_CONFIG` at `/etc/signalbot/mcp.d` in signalbot's environment file
+(`/etc/signalbot.env`), restart signalbot, and send `/story`.
+`sudo signalbot addon disable story` turns it off, and `enable` on again; see
+[Installing an addon](https://github.com/robdevops/signalbot/blob/main/docs/FILES_LINKS_TOOLS_MCP.md#installing-an-addon).
+
+Or by hand:
+
 1. **Build it:**
 
    ```
@@ -287,9 +304,11 @@ A story that shows the reader's replies as drafts, posted and then edited in pla
    ```
 
    **Startup cache.** The first load converts and checks each story package,
-   including `.slim.zip` archives. Later starts log `(cached)` for unchanged
-   packages. Keep the original files in place. The engine still scans the
-   archives and reconnects resources such as pictures and maps. Changes to
+   including `.slim.zip` archives, and logs `NAME: reading (N stories)…`
+   as each one starts, so a slow first start shows what it is on. Later
+   starts log `(cached)` for unchanged packages. Keep the original files
+   in place. The engine still scans the archives and reconnects
+   resources such as pictures and maps. Changes to
    an archive or its translation fixes invalidate that package.
    Routine StoryEngine updates keep the cache. Reader revisions invalidate
    only packages that use the affected reader, and the Android revision
@@ -336,6 +355,9 @@ A story that shows the reader's replies as drafts, posted and then edited in pla
                "rate": {"per_minute": 40, "burst": 10}}
    }
    ```
+
+   With `MCP_CONFIG` a directory, such as `/etc/signalbot/mcp.d`, put it
+   in a file of its own there, `story.json`, as `{"mcpServers": {…}}`.
 
    Stories are played in a DM with the bot: `dms` lets it play there.
    Groups and channels listed by ID in `chats` can start stories, which
