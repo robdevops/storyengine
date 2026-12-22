@@ -419,6 +419,28 @@ func TestScreenCodeOnce(t *testing.T) {
 	wg.Wait()
 	check("at once", p)
 
+	// Code read on demand (readDex), as scanPackage gives it: read once,
+	// screens and all, and the reader dropped.
+	for _, first := range []string{"code", "screens"} {
+		reads := 0
+		p = &pkgApp{readDex: func() [][]byte { reads++; return dex }}
+		if first == "code" {
+			p.get()
+		} else {
+			p.screenCode()
+		}
+		check("on demand, "+first+" first", p)
+		if reads != 1 || p.readDex != nil {
+			t.Errorf("on demand, %s first: read its code %d times, reader kept %v", first, reads, p.readDex != nil)
+		}
+	}
+
+	p = &pkgApp{readDex: func() [][]byte { return dex }, noScreens: true}
+	sameCode("on demand, no screens", p.get())
+	if p.screens != nil || p.screenCode() != nil || p.readDex != nil {
+		t.Error("an app read on demand with no story mapFor reads read its screens, or kept its reader")
+	}
+
 	p = &pkgApp{dex: dex, noScreens: true}
 	sameCode("no screens", p.get())
 	if p.dex != nil || p.screens != nil || p.screenCode() != nil || p.mapScreen() != nil {
@@ -441,7 +463,7 @@ func TestScreensScanned(t *testing.T) {
 	root := t.TempDir()
 	writeFiles(t, root, map[string]string{"garden.apk": planPackage(t, planApp{}), "g.apk": facesApp(t)})
 	vs, _ := scanPackage(filepath.Join(root, "garden.apk"), "garden")
-	if len(vs) == 0 || vs[0].app == nil || vs[0].app.noScreens || vs[0].app.dex == nil {
+	if len(vs) == 0 || vs[0].app == nil || vs[0].app.noScreens || (vs[0].app.dex == nil && vs[0].app.readDex == nil) {
 		t.Fatalf("the Twee game's app reads no screens, or has no code: %d variant(s)", len(vs))
 	}
 	if st, m := planMap(t, planApp{}); st == nil || m == nil {
@@ -460,7 +482,7 @@ func TestScreensScanned(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v.app.dex != nil {
+		if v.app.dex != nil || v.app.readDex != nil {
 			t.Error("the waypoints game's dex files kept once its code was read")
 		}
 		sts = append(sts, st)
