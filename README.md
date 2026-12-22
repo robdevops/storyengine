@@ -284,8 +284,9 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
    tar -xzf storyengine-linux-amd64.tar.gz && sudo install -D -m 755 storyengine-linux-amd64/storyengine /opt/signalbot-addons/storyengine
    ```
 
-   **Startup cache.** The first load converts and checks each story package,
-   including `.slim.zip` archives. Later starts log `(cached)` for unchanged
+   **Startup cache.** The first load converts and reads each story package,
+   including `.slim.zip` archives. It doesn't check them; run
+   `storyengine check` for their problems. Later starts log `(cached)` for unchanged
    packages. Keep the original files in place. The engine still scans the
    archives and reconnects resources such as pictures and maps. Changes to
    an archive or its translation fixes invalidate that package.

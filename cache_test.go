@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -353,5 +354,33 @@ func TestPackageCacheInkRevisions(t *testing.T) {
 	}
 	if readerCacheRevisions.ink < 1 || readerCacheRevisions.android < 1 {
 		t.Errorf("revisions %+v", readerCacheRevisions)
+	}
+}
+
+// TestCacheNoProblems: a cached entry holds only the story's snapshot.
+// Packages aren't checked at load, so their problem count isn't cached,
+// and the cache version was bumped when it went.
+func TestCacheNoProblems(t *testing.T) {
+	st, err := story.Parse(strings.NewReader(gameStory("Alice", "Hello.")), "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "x.cache")
+	if err := saveReads(path, "key", []read{{st: st, problems: 3}}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var e map[string]json.RawMessage
+	if err := json.Unmarshal(data[cacheHeaderSize:], &e); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := e["Snapshot"]; !ok || len(e) != 1 {
+		t.Errorf("entry keys: %v", slices.Collect(maps.Keys(e)))
+	}
+	if got := cachedReads(path, "key", []variant{{id: "alice", twee: "a.txt"}}); len(got) != 1 || got[0].problems != 0 {
+		t.Errorf("read back %v", got)
 	}
 }
