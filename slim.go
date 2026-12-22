@@ -231,9 +231,9 @@ each package, redrawn in place and erased before its line is printed;
 }
 
 // slim's progress bar, for each package: the share of it that each of
-// its stages ends at, as measured: analysing (reading and playing the
-// package, playPrint), repacking (writing the copy), reanalysing
-// (reading and playing the copy), then verifying (comparing the two).
+// its stages ends at, as measured: playing (reading and playing the
+// package, playPrint), repacking (writing the copy), replaying
+// (reading and playing the copy), then comparing the two.
 const (
 	slimPlayedShare  = 0.48
 	slimWrittenShare = 0.51
@@ -442,7 +442,7 @@ func runSlim(job slimJob, verbose bool, out io.Writer, fail func(string, ...any)
 		fullPaths = append([]string{slimCopy}, job.paths...)
 	}
 	bar := job.bar
-	bar.Stage("analysing", 0, slimPlayedShare)
+	bar.Stage("playing", 0, slimPlayedShare)
 	want, uses := playPrintStep(bar.Step, job.alias, job.full, job.notes, fullPaths...)
 	if stop != nil {
 		uses.unity = stop()
@@ -467,10 +467,10 @@ func runSlim(job slimJob, verbose bool, out io.Writer, fail func(string, ...any)
 	if slimWritten != nil {
 		slimWritten(tmp)
 	}
-	bar.Stage("reanalysing", slimWrittenShare, slimRereadShare)
+	bar.Stage("replaying", slimWrittenShare, slimRereadShare)
 	slim, slimNotes := job.reread(tmp)
 	got, _ := playPrintStep(bar.Step, nil, slim, slimNotes, append([]string{tmp}, job.paths...)...)
-	bar.Stage("verifying", slimRereadShare, 1)
+	bar.Stage("comparing", slimRereadShare, 1)
 	if diff := printDiff(want, got); diff != "" {
 		os.Remove(tmp)
 		return fail("%s: not written, as the slim copy would not play the same: %s", dest, diff)
