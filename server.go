@@ -250,6 +250,10 @@ func (s *server) finish(st saved) {
 				groups[id] = true
 			}
 			if p := c.Play; p != nil {
+				// signalbot holds editable posts in memory only: an
+				// unfinished draft goes on in a new post, never an edit of
+				// a post it forgot on its own restart.
+				p.DraftPosts = nil
 				mixed := p.Open && p.AskPost != "" && len(p.SpeechKeys) > 0
 				if mixed {
 					p.SpeechKeys = nil

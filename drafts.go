@@ -46,7 +46,8 @@ const cantDraft = "That story can't be played here: it edits its messages as the
 
 // editCaps is what a chat can do with a story's drafts, as the bot said
 // in the context of the call that started its play: the edits allowed
-// per message (0: no limit), and the time after posting during which
+// per message (the bot's own limit where the network has none; 0, in a
+// play saved before, for no limit), and the time after posting during which
 // edits are allowed (0: no limit).
 type editCaps struct {
 	Limit  int           `json:"limit,omitempty"`
@@ -65,8 +66,18 @@ func (s *server) draftsIn(c *addon.Context) *editCaps {
 	if c == nil || s.srv == nil || !s.srv.Edits() || !c.Edit || !slices.Contains(c.Styles, addon.StyleStrike) {
 		return nil
 	}
-	return &editCaps{Limit: max(c.EditLimit, 0), Window: time.Duration(max(c.EditWindow, 0)) * time.Second}
+	limit := c.EditLimit
+	if limit <= 0 { // no limit of the network's: the bot's own, unsaid
+		limit = botEditLimit
+	}
+	return &editCaps{Limit: limit, Window: time.Duration(max(c.EditWindow, 0)) * time.Second}
 }
+
+// botEditLimit is how many times signalbot edits one message where its
+// network has no limit (Context.EditLimit 0): it drops any edit past
+// that without a word, so a draft past it is posted as a message of its
+// own instead.
+const botEditLimit = 100
 
 // draftPost is a draft's message as posted, still being edited: the post
 // op's ID, when it was queued, and how many times it has been edited.

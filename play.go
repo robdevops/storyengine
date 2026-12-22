@@ -677,12 +677,24 @@ func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark, be
 // yet c's chat's: making it changes nothing else. Its map starts
 // afresh. s.mu is held.
 func (s *server) newPlayLocked(c *addon.Context, id string, at *mark, before []mark) (*play, error) {
+	var caps *editCaps
+	if st := s.stories[id]; st != nil && st.Drafts {
+		caps = s.draftsIn(c)
+	}
+	return s.playWithLocked(c, id, at, before, caps)
+}
+
+// playWithLocked is newPlayLocked with caps, what c's chat can do with
+// the story's drafts: as the call said, or, for a play carried over,
+// what its chat could do (carriedPlayLocked), as no call says so then.
+// s.mu is held.
+func (s *server) playWithLocked(c *addon.Context, id string, at *mark, before []mark, caps *editCaps) (*play, error) {
 	st := s.stories[id]
 	now := s.clock.Now()
 	p := &play{Story: id, Vars: story.Vars{}, Buttons: c.Buttons, Keyboard: c.Keyboard, KeyMax: c.KeyboardMax,
 		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36), ch: s.chats[c.Chat]}
 	if st.Drafts { // its drafts edit posts, struck through: only where the chat can
-		if p.Edits = s.draftsIn(c); p.Edits == nil {
+		if p.Edits = caps; p.Edits == nil {
 			return nil, errNoDrafts
 		}
 	}

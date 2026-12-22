@@ -238,8 +238,8 @@ var allStyles = []string{addon.StyleBold, addon.StyleItalic, addon.StyleStrike, 
 // says of each in a call's context (its add-on protocol's edit table).
 var draftNets = map[string]addon.Context{
 	"signal":   {Network: "signal", Edit: true, EditLimit: 10, EditWindow: 86400, Styles: allStyles},
-	"telegram": {Network: "telegram", Edit: true, EditLimit: 100, EditWindow: 86400, Styles: allStyles},
-	"discord":  {Network: "discord", Edit: true, EditLimit: 100, EditWindow: 86400, Styles: allStyles},
+	"telegram": {Network: "telegram", Edit: true, EditWindow: 86400, Styles: allStyles},
+	"discord":  {Network: "discord", Edit: true, EditWindow: 86400, Styles: allStyles},
 }
 
 // newEditRig is newDraftRig with a bot that takes edit ops (edits) on
@@ -449,5 +449,108 @@ func TestEditable(t *testing.T) {
 	p.Lines[0] = draftLine(story.Draft{Message: "2", Prefix: "Draft", Spans: []story.TextSpan{{Text: "hi"}}})
 	if p.editsNext(at) {
 		t.Error("a new draft's post seen as an edit")
+	}
+}
+
+// TestDraftsInLimits: a chat whose network has no edit limit of its own
+// takes signalbot's.
+func TestDraftsInLimits(t *testing.T) {
+	r := newEditRig(t, true, "telegram", draftTurn)
+	for network, want := range map[string]editCaps{
+		"signal":   {Limit: 10, Window: 24 * time.Hour},
+		"telegram": {Limit: botEditLimit, Window: 24 * time.Hour},
+		"discord":  {Limit: botEditLimit, Window: 24 * time.Hour},
+	} {
+		c := draftNets[network]
+		got := r.s.draftsIn(&c)
+		if got == nil || *got != want {
+			t.Fatalf("%s: %+v", network, got)
+		}
+	}
+}
+
+// TestDraftsHandedOff: a story with drafts started from a group plays in
+// the sender's DM, which can edit and strike as the group can.
+func TestDraftsHandedOff(t *testing.T) {
+	r := newEditRig(t, true, "discord", draftTurn)
+	r.caps.DMFromGroups, r.caps.Reports = true, true
+	st := engineStory("Chat", draftFake{enginetest.NewFake(), draftTurn})
+	st.Drafts = true
+	r.restartWith(map[string]*story.Story{"chat": st})
+	ctx := from(group, alice, r.clock.Now())
+	in := draftNets["discord"]
+	ctx.Buttons, ctx.DM = true, aliceDM
+	ctx.Edit, ctx.EditLimit, ctx.EditWindow, ctx.Styles = in.Edit, in.EditLimit, in.EditWindow, in.Styles
+	r.c.tool(storyTool, map[string]string{"args": "chat"}, ctx)
+	h := handoffOf(t, r.ops())
+	if h.Chat != aliceDM || !strings.HasPrefix(h.Text, "Starting 📖 Chat") {
+		t.Fatalf("the DM post %+v", h)
+	}
+	r.report(h.ID, aliceDM, true, "")
+	r.clock.advance(time.Minute)
+	got := draftOps(r.ops(), map[string]string{})
+	if !slices.Contains(got, "edit **Draft:** I like tea > **Draft:** I like ~~tea~~ cake") {
+		t.Fatalf("ops %q", got)
+	}
+	if p := r.playOf(aliceDM); p == nil || p.Edits == nil {
+		t.Fatalf("the DM's play %+v", p)
+	}
+}
+
+// startOverFake is draftFake whose Carry finds no state of another build
+// fits: a play carried over to it starts again.
+type startOverFake struct{ draftFake }
+
+func (startOverFake) Carry([]byte) ([]byte, bool, *story.Mark, error) { return nil, false, nil, nil }
+
+// TestDraftsCarried: a play with drafts whose saved state no longer fits
+// its story's rebuilt Engine starts again, keeping what its chat can
+// edit and show.
+func TestDraftsCarried(t *testing.T) {
+	r := newEditRig(t, true, "signal", draftTurn)
+	r.storyIn("chat", draftNets["signal"])
+	r.ops()
+	was := *r.playOf(bobChat).Edits
+	st := engineStory("Chat", startOverFake{draftFake{enginetest.NewFake(), draftTurn}})
+	st.Drafts = true
+	r.restartWith(map[string]*story.Story{"chat": st})
+	if want := "story chat carried over: " + carriedStart; !strings.Contains(r.logs.String(), want) {
+		t.Fatalf("no %q in\n%s", want, r.logs)
+	}
+	p := r.playOf(bobChat)
+	if p == nil || p.Edits == nil || *p.Edits != was {
+		t.Fatalf("the carried play %+v", p)
+	}
+	r.clock.advance(time.Minute)
+	if got := draftOps(r.ops(), map[string]string{}); !slices.Contains(got, "edit **Draft:** I like tea > **Draft:** I like ~~tea~~ cake") {
+		t.Fatalf("ops %q", got)
+	}
+}
+
+// TestDraftsRestarted: once storyengine restarts, the next state of an
+// unfinished draft is a new post, never an edit of a post signalbot
+// forgot on its own restart, so its sent line shows.
+func TestDraftsRestarted(t *testing.T) {
+	r := newEditRig(t, true, "signal", draftTurn)
+	r.storyIn("chat", draftNets["signal"])
+	ids := map[string]string{}
+	var got []string
+	for i := 0; i < 600 && !slices.Contains(got, "post **Draft:** I like tea"); i++ {
+		r.clock.advance(time.Second)
+		got = append(got, draftOps(r.ops(), ids)...)
+	}
+	if p := r.playOf(bobChat); p == nil || len(p.DraftPosts) != 1 {
+		t.Fatalf("no draft in flight: %q", got)
+	}
+	st := engineStory("Chat", draftFake{enginetest.NewFake(), draftTurn})
+	st.Drafts = true
+	r.restartWith(map[string]*story.Story{"chat": st})
+	if p := r.playOf(bobChat); p == nil || len(p.DraftPosts) != 0 {
+		t.Fatalf("drafts kept over a restart: %+v", p)
+	}
+	r.clock.advance(time.Minute)
+	got = draftOps(r.ops(), ids)
+	if len(got) < 2 || got[0] != "post **Draft:** I like ~~tea~~ cake" || got[1] != "edit **Draft:** I like ~~tea~~ cake > **Bob**: _I like cake_" {
+		t.Fatalf("after the restart %q", got)
 	}
 }

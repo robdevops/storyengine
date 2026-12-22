@@ -334,10 +334,12 @@ func (s *server) carriedPlayLocked(c *addon.Context, ch *chat, st *story.Story, 
 			from.Speaker = reached[k].Speaker
 		}
 	}
-	np, err = s.newPlayLocked(c, p.Story, from, before)
+	// It keeps what p's chat can do with drafts: the bot, maybe not yet
+	// connected, is not asked; a draft it can't edit stops the play then.
+	np, err = s.playWithLocked(c, p.Story, from, before, p.Edits)
 	if err != nil && from != nil {
 		from = nil
-		np, err = s.newPlayLocked(c, p.Story, nil, nil)
+		np, err = s.playWithLocked(c, p.Story, nil, nil, p.Edits)
 	}
 	if err != nil {
 		return nil, "", err
