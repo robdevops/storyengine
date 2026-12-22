@@ -585,9 +585,17 @@ func TestInkSharedOpener(t *testing.T) {
 	kept := files[0].Name()
 
 	// A new process: the inflated APK kept in the state folder is read
-	// again, not inflated.
+	// again, not inflated, not even into memory to find the app and its
+	// story files.
 	forgetShared()
+	inflate := readNestedAPK
+	inMemory := 0
+	readNestedAPK = func(apk *zip.File) ([]byte, error) { inMemory++; return inflate(apk) }
 	r.restart(nil)
+	readNestedAPK = inflate
+	if inMemory != 0 {
+		t.Errorf("a cache hit inflated its APK into memory %d times", inMemory)
+	}
 	l, ok := r.s.stories["garden_en"].Engine.(*lazyEngine)
 	if !ok {
 		t.Fatalf("no cache hit: %s", r.logs.String())
