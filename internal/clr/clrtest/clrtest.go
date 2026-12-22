@@ -43,6 +43,9 @@ type Field struct {
 	Flags uint16
 	Type  T
 	Attrs []Ref
+	// Data, if set, is the field's data at an RVA, as a compiler gives
+	// the hidden field a static array of constants is copied from.
+	Data []byte
 }
 
 // Method is a method. It is an instance method unless Flags has 0x10,
@@ -241,6 +244,7 @@ const (
 	tMemberRef       = 0x0a
 	tCustomAttribute = 0x0c
 	tTypeSpec        = 0x1b
+	tFieldRVA        = 0x1d
 	tAssembly        = 0x20
 	tAssemblyRef     = 0x23
 	tExportedType    = 0x27
@@ -488,6 +492,17 @@ func (a *Asm) body(m *Method) uint32 {
 	return uint32(rva)
 }
 
+// fieldData puts a field's data with the code, at a multiple of 8, and
+// is its RVA.
+func (a *Asm) fieldData(b []byte) uint32 {
+	for a.code.Len()%8 != 0 {
+		a.code.WriteByte(0)
+	}
+	rva := codeRVA + a.code.Len()
+	a.code.Write(b)
+	return uint32(rva)
+}
+
 // Bytes is the assembly as a DLL.
 func (a *Asm) Bytes() []byte {
 	a.strs.Reset()
@@ -549,6 +564,9 @@ func (a *Asm) Bytes() []byte {
 		a.add(tTypeDef, t.Flags, a.str(t.Name), a.str(t.Namespace), ext, nf, nm)
 		for _, f := range t.Fields {
 			a.add(tField, uint32(f.Flags), a.str(f.Name), a.blobOf(a.sig([]byte{0x06}, f.Type)))
+			if f.Data != nil {
+				a.add(tFieldRVA, a.fieldData(f.Data), nf)
+			}
 			nf++
 		}
 		for _, m := range t.Methods {
@@ -612,6 +630,7 @@ var schema = map[int][]byte{ // per column: 2 or 4 a fixed size, else a kind bel
 	tMemberRef:       {cMemberRefParent, cStr, cBlob},
 	tCustomAttribute: {cHasCustomAttribute, cCustomAttributeType, cBlob},
 	tTypeSpec:        {cBlob},
+	tFieldRVA:        {4, cFieldIdx},
 	tAssembly:        {4, 2, 2, 2, 2, 4, cBlob, cStr, cStr},
 	tAssemblyRef:     {2, 2, 2, 2, 4, cBlob, cStr, cStr, cBlob},
 	tExportedType:    {4, 4, cStr, cStr, cImplementation},
