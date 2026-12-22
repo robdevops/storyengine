@@ -220,6 +220,11 @@ func (s *server) renameLocked(ch *chat, id, to string) {
 	}
 	if p := ch.Play; p != nil {
 		swap(&p.AskPost)
+		for k, v := range p.Drafts {
+			if v == id {
+				p.Drafts[k] = to
+			}
+		}
 	}
 	swap(&ch.EndPost)
 	swap(&ch.ListPost)

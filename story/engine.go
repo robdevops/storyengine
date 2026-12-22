@@ -53,7 +53,8 @@ type Engine interface {
 // it.
 type Turn struct {
 	// Result is what to post: Lines, Player, Pictures, Audio, Beats,
-	// Choices, Delay, Next, End, OwnBusy, Speaker. Exactly one of
+	// Waits, System, Drafts (only in a Story with Drafts), Choices,
+	// Delay, Next, End, OwnBusy, Speaker. Exactly one of
 	// Choices, Delay with Next, Next alone, or End describes what
 	// follows; Next is EngineGo, and each choice's Target "\x01c<i>".
 	Result

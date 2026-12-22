@@ -122,6 +122,12 @@ type play struct {
 	Call  bool     `json:"call,omitempty"`
 	Shown []string `json:"shown,omitempty"`
 
+	// Network is the chat's network, for a story with drafts (canDraft);
+	// Drafts are the posts of its messages still being edited, by their
+	// handles (story.Draft's Message).
+	Network string            `json:"network,omitempty"`
+	Drafts  map[string]string `json:"drafts,omitempty"`
+
 	// State is where an engine story's play is (story.Turn's State),
 	// opaque bytes its Engine gave; nil for a story of passages.
 	State []byte `json:"state,omitempty"`
@@ -165,6 +171,7 @@ func (s *server) pause(t story.Timing, line string) time.Duration {
 	text, pace, _ := lineParts(line)
 	text, _ = lineVoice(text)
 	text, _ = linePlayer(text)
+	text, _ = lineSystem(text)
 	d := t.Read
 	if t.Wide > 0 {
 		n, wide := readLength(text)
@@ -221,7 +228,8 @@ const audioMark = "\x16"
 // playLines is r's lines as a play keeps them, each with its pace,
 // picture and clip (lineParts, lineAudio).
 func playLines(r story.Result) []string {
-	if r.Pace == nil && r.Pictures == nil && r.Audio == nil && r.PictureOffers == nil && r.PictureRequests == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil && r.Thoughts == nil {
+	if r.Pace == nil && r.Pictures == nil && r.Audio == nil && r.PictureOffers == nil && r.PictureRequests == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil && r.Thoughts == nil &&
+		r.Waits == nil && r.System == nil && r.Drafts == nil {
 		return r.Lines
 	}
 	out := slices.Clone(r.Lines)
@@ -230,6 +238,11 @@ func playLines(r story.Result) []string {
 		tick[i] = true
 	}
 	for i := range out {
+		if d, ok := r.Drafts[i]; ok {
+			out[i] = draftLine(d)
+		} else if r.System[i] {
+			out[i] = systemMark + out[i]
+		}
 		if r.Player[i] {
 			out[i] = playerMark + out[i]
 		}
@@ -250,6 +263,9 @@ func playLines(r story.Result) []string {
 		}
 		if r.Thoughts[i] {
 			out[i] = thoughtMark + out[i]
+		}
+		if i < len(r.Waits) && r.Waits[i] != nil {
+			out[i] = waitMark + spansText(r.Waits[i]) + waitMark + out[i]
 		}
 		if i < len(r.Beats) && r.Beats[i] > 0 {
 			out[i] = beatMark + strconv.FormatInt(r.Beats[i].Milliseconds(), 10) + beatMark + out[i]
@@ -320,6 +336,7 @@ func lineSplit(line string) (text string, pace float64, picture, clip string) {
 	line = strings.TrimPrefix(strings.TrimPrefix(line, pictureOfferMark), pictureDecisionMark)
 	_, line = splitPictureRequest(line)
 	line, _ = lineBeat(line)
+	line, _, _ = lineWaits(line)
 	line = strings.TrimPrefix(line, thoughtMark)
 	line = strings.TrimPrefix(line, tickMark)
 	if rest, ok := strings.CutPrefix(line, paceMark); ok {
@@ -362,6 +379,9 @@ func linePlayer(text string) (string, bool) {
 
 // playerLine is whether line, as a play keeps it, is the reader's own.
 func playerLine(line string) bool {
+	if _, _, _, draft := lineDraft(line); draft { // the reader's, as typed
+		return true
+	}
 	text, _, _ := lineParts(line)
 	_, ok := linePlayer(text)
 	return ok
@@ -425,6 +445,9 @@ func (s *server) lineWait(id string, fast bool, prev, line string) (wait, typing
 		wait, typing = s.lineWait(id, fast, prev, line)
 		return max(wait, s.scale(beat)), typing
 	}
+	if _, spans, ok := lineWaits(line); ok { // the story's own, in place of the pace's
+		return s.authoredWait(fast, spans)
+	}
 	if _, _, pic := lineParts(line); systemLine(line) || pic == unlockPicture || playerLine(line) {
 		return s.scale(systemGap), 0 // the app's own, or the reader's, typed by nobody
 	}
@@ -474,6 +497,9 @@ func systemLine(line string) bool {
 		return false
 	}
 	text, _ = lineVoice(text)
+	if _, ok := lineSystem(text); ok {
+		return true
+	}
 	t := strings.TrimSpace(text)
 	if len(t) > 2 && t[0] == chUnder && t[len(t)-1] == chUnder {
 		t = strings.TrimSpace(t[1 : len(t)-1])
@@ -503,7 +529,7 @@ func errKind(err error) string {
 	switch {
 	case errors.As(err, &e):
 		return e.Kind
-	case errors.Is(err, errNoPassage):
+	case errors.Is(err, errNoPassage), errors.Is(err, errNoDrafts):
 		return err.Error()
 	case errors.As(err, new(*ifError)):
 		return err.Error()
@@ -649,6 +675,15 @@ func (s *server) newPlayLocked(c *addon.Context, id string, at *mark, before []m
 	now := s.clock.Now()
 	p := &play{Story: id, Vars: story.Vars{}, Buttons: c.Buttons, Keyboard: c.Keyboard, KeyMax: c.KeyboardMax,
 		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36), ch: s.chats[c.Chat]}
+	if st.Drafts { // its drafts edit posts, struck through: only where the network can
+		p.Network = c.Network
+		if p.Network == "" && s.srv != nil {
+			p.Network = s.srv.Network()
+		}
+		if !s.canDraft(p.Network) {
+			return nil, errNoDrafts
+		}
+	}
 	start := st.Start
 	if at != nil && at.Story == id && st.Has(at.Passage) {
 		p.Vars, p.Visits, start, p.Reached, p.Speaker, p.Previous = maps.Clone(at.Vars), maps.Clone(at.Visits), at.Passage, slices.Clone(before), at.Speaker, at.Previous
@@ -1115,6 +1150,9 @@ const (
 func cantPlayFor(err error) string {
 	if errors.As(err, new(*ifError)) {
 		return cantInterpret
+	}
+	if errors.Is(err, errNoDrafts) {
+		return cantDraft
 	}
 	return cantPlay
 }
@@ -1846,7 +1884,7 @@ func (s *server) armLocked(chat string, p *play) {
 	// to clear a typing notification.
 	typingLine := false
 	if len(p.Lines) > 0 {
-		line, _ := lineBeat(p.Lines[0])
+		line := lineUnpaced(p.Lines[0])
 		typingLine = !strings.HasPrefix(line, pictureOfferMark) && !strings.HasPrefix(line, pictureRequestMark) &&
 			!strings.HasPrefix(line, thoughtMark)
 	}
@@ -1929,6 +1967,20 @@ func (s *server) tick(chat string) {
 	}
 	fast := s.fastLocked(chat, p)
 	switch {
+	case len(p.Lines) > 0 && isDraftLine(p.Lines[0]):
+		line := p.Lines[0]
+		p.Lines = p.Lines[1:]
+		if !s.draftLocked(chat, p, line) { // its network can't edit: the story can't go on
+			s.log.Printf("story %s stopped: %s", p.Story, errNoDrafts)
+			s.queue(addon.Op{Op: "post", Chat: chat, Text: statusLine(cantDraft)})
+			ch.Play = nil
+			s.unwatchLocked(chat, p)
+			s.mu.Unlock()
+			s.save()
+			return
+		}
+		p.Last = line
+		s.dueAfterLocked(p, fast, line, now)
 	case len(p.Lines) > 0:
 		line := p.Lines[0]
 		if picture, incoming := strings.CutPrefix(line, pictureOfferMark); incoming {
@@ -1975,12 +2027,15 @@ func (s *server) tick(chat string) {
 		p.Lines = p.Lines[1:]
 		if !mapped {
 			text, mine := linePlayer(text)
+			text, sys := lineSystem(text)
 			text = s.voicedLocked(chat, p, text)
-			if unpaced, _ := lineBeat(line); text != "" && strings.HasPrefix(unpaced, thoughtMark) {
+			if text != "" && strings.HasPrefix(lineUnpaced(line), thoughtMark) {
 				if inner, ok := strings.CutPrefix(text, "_"); ok && strings.HasSuffix(inner, "_") {
 					text = strings.TrimSpace(strings.TrimSuffix(inner, "_"))
 				}
 				text = "_[" + text + "]_"
+			} else if sys {
+				text = italicLine(text)
 			} else if !mine {
 				text = s.namedLocked(p, text)
 			}
@@ -2040,20 +2095,7 @@ func (s *server) tick(chat string) {
 			}
 		}
 		p.Last = line
-		next, typing := time.Second, time.Second
-		switch {
-		case p.hasQueuedPictureDecision():
-			next, typing = 0, 0
-		case len(p.Lines) > 0:
-			next, typing = s.linePause(p.Story, fast, line, p.Lines[0])
-		case p.Delay > 0 && !fast && len(p.Choices) == 0 && p.Input == nil: // the wait starts once the line is read, as the apps time it
-			next = max(s.readWait(s.timingOf(p.Story), line), s.clipPauseLocked(p.Story, fast, line))
-		case p.Delay == 0 && p.Next != "" && len(p.Choices) == 0 && p.Input == nil: // the next passage's first line waits for this one to be read (dueFirst)
-			next, typing = 0, 0
-		default: // choices, a delay in fast mode, or the end: after the line's clip, if any
-			next = max(next, s.clipPauseLocked(p.Story, fast, line))
-		}
-		p.Due, p.Typing = now.Add(next), now.Add(next-typing)
+		s.dueAfterLocked(p, fast, line, now)
 	case len(p.Choices) > 0 || p.Input != nil:
 		s.offerLocked(chat, p, "")
 	case p.Delay > 0 && !p.Waiting:
@@ -2102,6 +2144,31 @@ func (s *server) tick(chat string) {
 	s.armLocked(chat, p)
 	s.mu.Unlock()
 	s.save()
+}
+
+// dueAfterLocked sets when p's next step is due, and its "typing…",
+// after line was posted now. s.mu is held.
+func (s *server) dueAfterLocked(p *play, fast bool, line string, now time.Time) {
+	next, typing := time.Second, time.Second
+	switch {
+	case p.hasQueuedPictureDecision():
+		next, typing = 0, 0
+	case len(p.Lines) > 0:
+		next, typing = s.linePause(p.Story, fast, line, p.Lines[0])
+	case p.Delay > 0 && !fast && len(p.Choices) == 0 && p.Input == nil: // the wait starts once the line is read, as the apps time it
+		next = max(s.readWait(s.timingOf(p.Story), line), s.clipPauseLocked(p.Story, fast, line))
+	case p.Delay == 0 && p.Next != "" && len(p.Choices) == 0 && p.Input == nil: // the next passage's first line waits for this one to be read (dueFirst)
+		next, typing = 0, 0
+	default: // choices, a delay in fast mode, or the end: after the line's clip, if any
+		next = max(next, s.clipPauseLocked(p.Story, fast, line))
+	}
+	p.Due, p.Typing = now.Add(next), now.Add(next-typing)
+}
+
+// isDraftLine is whether line, as a play keeps it, is a draft's.
+func isDraftLine(line string) bool {
+	_, _, _, ok := lineDraft(line)
+	return ok
 }
 
 // openOutgoingLocked stages a keyboard reply and consumes its story lines.
