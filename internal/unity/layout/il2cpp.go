@@ -71,10 +71,17 @@ func (t *il2Type) Abstract() bool          { return t.c.Flags&il2Abstract != 0 }
 func (t *il2Type) Interface() bool         { return t.c.Flags&il2Interface != 0 }
 
 func (t *il2Type) Base() (*TypeExpr, bool) {
-	if t.c.Parent == nil {
+	p := t.c.Parent
+	if p == nil {
 		return nil, false
 	}
-	return t.s.expr(t.c.Parent, 0), true
+	// il2cpp tags System.Object by its element type wherever it names
+	// it, so a class whose base it is has an ElemObject parent; as a
+	// field's type it stays one Unity never saves.
+	if p.Elem == il2cpp.ElemObject {
+		return t.s.named(p.Def, ExprNamed), true
+	}
+	return t.s.expr(p, 0), true
 }
 
 func (t *il2Type) Fields() []Field {
@@ -115,9 +122,18 @@ var il2Prims = map[il2cpp.Elem]Prim{
 	il2cpp.ElemI8: Int64, il2cpp.ElemU8: UInt64, il2cpp.ElemR4: Float32, il2cpp.ElemR8: Float64,
 }
 
-// expr is type r as a TypeExpr. A class or struct names its own image,
-// so a lookup of it never needs a fallback. One the files describe
-// wrongly is named by its index, which no lookup finds.
+// named is typedef i as a TypeExpr of kind k, naming its own image, so
+// a lookup of it never needs a fallback. One the files describe wrongly
+// is named by its index, which no lookup finds.
+func (s *il2Source) named(i int, k ExprKind) *TypeExpr {
+	t, ok := s.typ(i)
+	if !ok {
+		return &TypeExpr{Kind: k, Name: "typedef " + strconv.Itoa(i)}
+	}
+	return &TypeExpr{Kind: k, Asm: t.c.Asm, Namespace: t.c.Namespace, Name: t.c.Name}
+}
+
+// expr is type r as a TypeExpr.
 func (s *il2Source) expr(r *il2cpp.TypeRef, depth int) *TypeExpr {
 	if r == nil || depth > maxBases {
 		return &TypeExpr{}
@@ -125,20 +141,13 @@ func (s *il2Source) expr(r *il2cpp.TypeRef, depth int) *TypeExpr {
 	if p, ok := il2Prims[r.Elem]; ok {
 		return &TypeExpr{Kind: ExprPrim, Prim: p}
 	}
-	named := func(k ExprKind) *TypeExpr {
-		t, ok := s.typ(r.Def)
-		if !ok {
-			return &TypeExpr{Kind: k, Name: "typedef " + strconv.Itoa(r.Def)}
-		}
-		return &TypeExpr{Kind: k, Asm: t.c.Asm, Namespace: t.c.Namespace, Name: t.c.Name}
-	}
 	switch r.Elem {
 	case il2cpp.ElemString:
 		return &TypeExpr{Kind: ExprString}
 	case il2cpp.ElemValueType, il2cpp.ElemClass:
-		return named(ExprNamed)
+		return s.named(r.Def, ExprNamed)
 	case il2cpp.ElemGenericInst:
-		e := named(ExprGeneric)
+		e := s.named(r.Def, ExprGeneric)
 		for _, a := range r.Args {
 			e.Args = append(e.Args, s.expr(a, depth+1))
 		}

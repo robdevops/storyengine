@@ -60,8 +60,10 @@ type TypeRef struct {
 	// Attrs are the FieldAttributes of a field's own type: il2cpp keeps
 	// them here, not in the field.
 	Attrs uint16
-	// Def is a typedef index: the class or struct, or a generic instance's
-	// generic definition.
+	// Def is a typedef index: the class or struct, a generic instance's
+	// generic definition, or for ElemObject System.Object itself, which
+	// il2cpp tags so even as a class's base; -1 for an ElemObject that
+	// names no typedef.
 	Def  int
 	Args []*TypeRef // a generic instance's type arguments
 	Of   *TypeRef   // an array's element type
@@ -321,6 +323,11 @@ func (im *Image) typeAt(va uint64, depth int) (*TypeRef, error) {
 			return nil, fmt.Errorf("%w: type at %#x names typedef %d", ErrFormat, va, data)
 		}
 		t.Def = int(data)
+	case ElemObject:
+		t.Def = -1
+		if data < uint64(im.md.TypeDefs()) {
+			t.Def = int(data)
+		}
 	case ElemSZArray:
 		of, err := im.typeAt(data, depth+1)
 		if err != nil {

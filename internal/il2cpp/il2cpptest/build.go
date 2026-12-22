@@ -205,7 +205,13 @@ func (w *writer) ref(r *Ref, ctx *Type, attrs uint16) uint64 {
 	}
 	switch r.Elem {
 	case ElemClass, ElemValueType:
-		at := w.leafType(r.Elem, uint64(w.typedef(r.Type)), attrs, false)
+		// il2cpp names a built-in type by its own tag wherever it is
+		// used, as a base too: System.Object is ElemObject, never a class.
+		elem := r.Elem
+		if r.Type != nil && r.Type.Elem != 0 {
+			elem = r.Type.Elem
+		}
+		at := w.leafType(elem, uint64(w.typedef(r.Type)), attrs, false)
 		w.refs[k] = at
 		return at
 	case ElemVar:

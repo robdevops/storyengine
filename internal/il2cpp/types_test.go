@@ -26,7 +26,7 @@ type garden struct {
 
 func newGarden() *garden {
 	g := &garden{}
-	g.object = &it.Type{Namespace: "System", Name: "Object", Flags: 0x2001}
+	g.object = &it.Type{Namespace: "System", Name: "Object", Flags: 0x2001, Elem: it.ElemObject}
 	g.valueType = &it.Type{Namespace: "System", Name: "ValueType", Parent: it.Class(g.object)}
 	g.enum = &it.Type{Namespace: "System", Name: "Enum", Parent: it.Class(g.valueType)}
 	g.int32 = &it.Type{Namespace: "System", Name: "Int32", ValueType: true, Elem: it.ElemI4, Parent: it.Class(g.valueType)}
@@ -246,8 +246,13 @@ func TestFieldTypes(t *testing.T) {
 	}
 	inner := pets.Args[1]
 	if inner.Elem != il2cpp.ElemGenericInst || inner.Def != g.b.Index(g.list) || len(inner.Args) != 1 ||
-		inner.Args[0].Elem != il2cpp.ElemValueType || inner.Args[0].Def != g.b.Index(g.int32) {
+		inner.Args[0].Elem != il2cpp.ElemI4 {
 		t.Errorf("pets' value type is %+v", inner)
+	}
+	// A built-in type has its own tag wherever it is named, System.Object
+	// as a base too, with its typedef.
+	if p := class(t, im, g.b.Index(g.valueType)).Parent; p == nil || p.Elem != il2cpp.ElemObject || p.Def != g.b.Index(g.object) {
+		t.Errorf("ValueType's parent %+v", p)
 	}
 	if mood := field(t, alice, "mood").Type; mood.Elem != il2cpp.ElemValueType || mood.Def != g.b.Index(g.mood) {
 		t.Errorf("mood is %+v", mood)
