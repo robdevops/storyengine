@@ -82,6 +82,13 @@ var (
 	numRE    = regexp.MustCompile(`^([A-Za-z_]\w*?)(\d+)$`) // a key and a number
 )
 
+// isJoined is whether s matches joinedRE. Strings without the
+// literal pieces every match holds are passed over before the regular
+// expression is run, as nearly all of a dex file's are.
+func isJoined(s string) bool {
+	return strings.Contains(s, `\|`) && strings.Contains(s, `\[\[`) && strings.Contains(s, `\]\]`) && joinedRE.MatchString(s)
+}
+
 // pkgApp is a package's code, read when first asked for, and its app's
 // package id.
 type pkgApp struct {
@@ -162,7 +169,8 @@ func (r *pkgRef) get() *story.Story {
 // carry in their dex files: the Android framework and its support
 // libraries, the Java and Kotlin standard libraries, Google's and
 // Firebase's, and widely used third-party ones for networking, JSON,
-// logging, crash reports, analytics, ads and dependency injection.
+// logging, crash reports, analytics, ads, attribution, reactive
+// streams, event buses and dependency injection.
 // None is ever a game's own code, so readAppCode reads none of their
 // methods. A publisher's or studio's own namespace is never listed, as a
 // game's code can share it.
@@ -176,7 +184,8 @@ var libraryPrefixes = []string{
 	"Lcom/jayway/", "Lnet/minidev/", "Lcom/fasterxml/",
 	"Lio/fabric/", "Lcom/crashlytics/", "Lcom/flurry/", "Lcom/kochava/",
 	"Lcom/mobileapptracker/", "Lcom/kontagent/", "Lcom/playhaven/",
-	"Lcom/facebook/", "Lcom/amazon/", "Lio/reactivex/",
+	"Lcom/facebook/", "Lcom/amazon/", "Lio/reactivex/", "Lrx/",
+	"Lcom/upsight/", "Lcom/fuse/", "Lcom/tune/", "Lde/greenrobot/",
 	"Lbutterknife/", "Ltimber/", "Ldagger/",
 }
 
@@ -197,7 +206,7 @@ func readAppCode(files [][]byte) appCode {
 		if err != nil {
 			continue
 		}
-		out.joined = out.joined || slices.ContainsFunc(f.Strings(), joinedRE.MatchString)
+		out.joined = out.joined || slices.ContainsFunc(f.Strings(), isJoined)
 		var sh shapes
 		for _, m := range f.Methods() {
 			if isLibrary(m.Class) {
