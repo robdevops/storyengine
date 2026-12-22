@@ -1488,3 +1488,37 @@ func TestSlimIL2CPPFolder(t *testing.T) {
 		t.Errorf("kept %q", got)
 	}
 }
+
+// TestSlimIL2CPPXAPK: an .xapk of a Unity build made with IL2CPP, its
+// native library in split_config.arm64_v8a.apk beside a 32-bit split,
+// with the .xapk's own files at its top, is slimmed to one APK as a zip
+// of split APKs is: its list names the .xapk's own files by their names
+// and the 32-bit library at its place, and a copy as made is not noted.
+func TestSlimIL2CPPXAPK(t *testing.T) {
+	resetCanvasGames(t)
+	base, lib := slimCanvasFiles(t)
+	abi := map[string][]byte{manifestFile: []byte("split"), slimLib: lib, "lib/arm64-v8a/libunity.so": base["lib/arm64-v8a/libunity.so"]}
+	delete(base, "lib/arm64-v8a/libunity.so")
+	delete(base, "lib/arm64-v8a/libextra.so")
+	root := t.TempDir()
+	pkg := filepath.Join(root, "alice.xapk")
+	writeTree(t, root, map[string][]byte{"alice.xapk": zipBytes(t, map[string][]byte{
+		"base.apk":                     zipStoring(t, base, slimBundle),
+		"split_config.arm64_v8a.apk":   zipBytes(t, abi, true),
+		"split_config.armeabi_v7a.apk": zipBytes(t, map[string][]byte{manifestFile: []byte("split"), "lib/armeabi-v7a/libil2cpp.so": []byte("ELF 32")}, true),
+		"manifest.json":                []byte("{}"),
+		"icon.png":                     []byte("png"),
+	}, true)})
+	dest := filepath.Join(t.TempDir(), "alice.slim.zip")
+	out, code := slimOut("-v", pkg, "-o", dest)
+	if want := "4 of its 11 files kept (1 scene and asset files, 2 code, 0 resource files of pictures)"; code != 0 || !strings.Contains(out, want) {
+		t.Fatalf("slim: %d, want %q\n%s", code, want, out)
+	}
+	slimCanvasKept(t, pkg, dest)
+	if got := slices.Sorted(slices.Values(listOf(t, dest).Files)); !slices.Equal(got, []string{"classes.dex", "icon.png", "lib/arm64-v8a/libunity.so", "lib/armeabi-v7a/libil2cpp.so", "manifest.json"}) {
+		t.Errorf("left out %q", got)
+	}
+	if out, _ := checkOut("-q", dest); strings.Contains(out, "slim copy") {
+		t.Errorf("check of the copy:\n%s", out)
+	}
+}

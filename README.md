@@ -181,7 +181,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 - **Slim packages:** `storyengine slim PACKAGE` (or a folder, each
   package in it, or the Unity build in it; by default the current
   folder) writes a copy of an Android game package, or of a Unity
-  build of a Fungus game, zipped or in a folder,
+  build, zipped, in an Android package or in a folder,
   holding only what storyengine reads of it, a few MB in place of
   tens: its story files, code and the pictures its story shows,
   without its sounds and music, or a build's player and libraries. It is written only if
@@ -209,8 +209,8 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 | Unity chat games whose story is their own C# code (Mono builds) | Supported, played by running that code; needs a chat that can edit posts and show struck-through text; not in the web player | [Chat games whose story is their code](docs/FORMAT.md#chat-games-whose-story-is-their-code) |
 | [ink](https://www.inklestudios.com/ink/) chat games, compiled to JSON in an Android package, with XNB pictures and MP3 voice messages | Supported, interpreted as it plays; not in the web player | [Compiled ink packages](docs/FORMAT.md#compiled-ink-packages) |
 
-Any of the Android packages above, and a Unity build of a Fungus
-game, zipped or in a folder, can be made slim with `storyengine slim` ([Slim
+Any of the Android packages above, and a Unity build, zipped, in an
+Android package or in a folder, can be made slim with `storyengine slim` ([Slim
 packages](docs/FORMAT.md#slim-packages)).
 
 Being looked at, not started: games built with XNA (`.xnb` content),

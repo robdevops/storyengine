@@ -862,7 +862,7 @@ used from before or skipped, and why.
 
 `storyengine slim [PACKAGE|FOLDER] [-o OUT]` writes a slim copy of an Android
 game package, or of a Unity build, zipped or in a folder (below): a package of the same layout, the same APKs by the same
-names, holding only what storyengine reads of it, so that it takes a
+names (a zip of split APKs of a Unity build becomes one APK, below), holding only what storyengine reads of it, so that it takes a
 few MB in place of tens. Given a folder, or nothing for the current
 one, it slims each package in it, not in its folders, and OUT is a
 folder; a folder with no package but a Unity build has the build
