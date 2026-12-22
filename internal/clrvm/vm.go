@@ -120,6 +120,9 @@ func (vm *VM) Call(m *clr.Method, args ...Value) (Value, error) {
 		if m == nil || m.Sig == nil {
 			return Null, runErr("no method")
 		}
+		if m.Sig.HasThis && len(args) > 0 && args[0].k == KindNull {
+			return Null, runErr("a call of %s on null", m.Name)
+		}
 		return vm.callDef(m, nil, args)
 	})
 }
@@ -131,8 +134,11 @@ func (vm *VM) CallVirt(m *clr.Method, args ...Value) (Value, error) {
 		if m == nil || m.Sig == nil || !m.Sig.HasThis || len(args) == 0 {
 			return Null, runErr("no instance method")
 		}
+		if args[0].k == KindNull {
+			return Null, runErr("a call of %s on null", m.Name)
+		}
 		if o := args[0].o; o != nil {
-			if impl := vm.override(o.t, m.Name, m.Sig, ""); impl != nil {
+			if impl := vm.override(o.t, m.Name, methodSig(m.Sig), "", ""); impl != nil {
 				m = impl
 			}
 		}
@@ -299,11 +305,13 @@ func (vm *VM) field(mem *clr.Member) *clr.Field {
 }
 
 // override is the method of t, or of its nearest base type that has one,
-// that a virtual call of method name of signature sig runs; iface, if
-// not "", is the interface that declares it, whose methods a type can
-// implement under the interface's name. Nil if none.
-func (vm *VM) override(t *clr.Type, name string, sig *clr.MethodSig, iface string) *clr.Method {
-	want := methodSig(sig)
+// that a virtual call of method name runs: one whose signature is want
+// or, if alt is not "", alt, the call's signature with the generic
+// owner's type arguments put in. iface, if not "", is the interface
+// that declares it, whose methods a type can implement under the
+// interface's name, "Ns.IFace.Name" or, for a generic one,
+// "Ns.IFace<args>.Name". Nil if none.
+func (vm *VM) override(t *clr.Type, name, want, alt, iface string) *clr.Method {
 	if i := strings.IndexByte(iface, '`'); i >= 0 {
 		iface = iface[:i]
 	}
@@ -312,14 +320,40 @@ func (vm *VM) override(t *clr.Type, name string, sig *clr.MethodSig, iface strin
 			if m.Static() || m.Flags&clr.MethodVirtual == 0 || m.Flags&clr.MethodAbstract != 0 || m.Sig == nil {
 				continue
 			}
-			named := m.Name == name || iface != "" && strings.HasPrefix(m.Name, iface) && strings.HasSuffix(m.Name, "."+name)
-			if named && methodSig(m.Sig) == want {
+			if m.Name != name && !explicitImpl(m.Name, iface, name) {
+				continue
+			}
+			if s := methodSig(m.Sig); s == want || alt != "" && s == alt {
 				return m
 			}
 		}
 		c, _, _ = vm.dom.Base(c)
 	}
 	return nil
+}
+
+// explicitImpl reports whether a method called mname implements method
+// name of interface iface explicitly, under the interface's name.
+func explicitImpl(mname, iface, name string) bool {
+	if iface == "" || !strings.HasPrefix(mname, iface) || !strings.HasSuffix(mname, "."+name) {
+		return false
+	}
+	rest := mname[len(iface) : len(mname)-len(name)-1]
+	return rest == "" || len(rest) > 1 && rest[0] == '<' && rest[len(rest)-1] == '>'
+}
+
+// closedSig is the signature of method sig, a member of owner, with
+// owner's type arguments in place of its type parameters; "" if owner is
+// not a generic instance.
+func closedSig(owner *clr.Sig, sig *clr.MethodSig) string {
+	if owner == nil || owner.Elem != clr.ElemGenericInst || len(owner.Args) == 0 {
+		return ""
+	}
+	c := &clr.MethodSig{HasThis: sig.HasThis, Generic: sig.Generic, Ret: clr.Subst(sig.Ret, owner.Args)}
+	for _, p := range sig.Params {
+		c.Params = append(c.Params, clr.Subst(p, owner.Args))
+	}
+	return methodSig(c)
 }
 
 // callDef calls defined method m, or the host's stand-in for it.
@@ -356,7 +390,7 @@ func (vm *VM) call(mem *clr.Member, virt bool, args []Value) (Value, error) {
 			if t, ok := vm.dom.Resolve(mem.Owner.Named()); !ok || t.Interface() {
 				iface = ownerName(mem.Owner)
 			}
-			if impl := vm.override(this.o.t, mem.Name, mem.Method, iface); impl != nil {
+			if impl := vm.override(this.o.t, mem.Name, methodSig(mem.Method), closedSig(mem.Owner, mem.Method), iface); impl != nil {
 				if impl != def {
 					return vm.callDef(impl, nil, args)
 				}

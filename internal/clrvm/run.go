@@ -407,7 +407,11 @@ func (vm *VM) interpret(m *clr.Method, args []Value) (Value, error) {
 				break
 			}
 			if v.k != KindInt || v.i < 0 || v.i > maxArray {
-				err = runErr("%s+%#x: an array of %s items", m, in.Offset, v)
+				if v.k == KindInt {
+					err = runErr("%s+%#x: an array of %d items", m, in.Offset, v.i)
+				} else {
+					err = runErr("%s+%#x: an array of %s items", m, in.Offset, v.k)
+				}
 				break
 			}
 			of := p.typs[in.Offset]

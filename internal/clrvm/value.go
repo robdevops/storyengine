@@ -3,6 +3,7 @@ package clrvm
 import (
 	"fmt"
 	"strconv"
+	"unicode/utf8"
 
 	"github.com/robdevops/storyengine/internal/clr"
 )
@@ -127,6 +128,7 @@ func (v Value) AsArray() *Array { return v.a }
 // AsHandle is what the host made that v refers to; nil if none.
 func (v Value) AsHandle() any { return v.h }
 
+// String describes v for an error: a string by its length alone.
 func (v Value) String() string {
 	switch v.k {
 	case KindInt:
@@ -134,7 +136,9 @@ func (v Value) String() string {
 	case KindFloat:
 		return strconv.FormatFloat(float64(v.f), 'g', -1, 32)
 	case KindString:
-		return strconv.Quote(v.s)
+		// A string's length, not its text, so that no error or log
+		// that prints a value copies a game's text.
+		return fmt.Sprintf("string of %d chars", utf8.RuneCountInString(v.s))
 	case KindObject:
 		return "object " + v.o.t.String()
 	case KindArray:

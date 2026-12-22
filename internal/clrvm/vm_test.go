@@ -22,6 +22,7 @@ var (
 	sysString     = &clrtest.Ext{Asm: corlib, Namespace: "System", Name: "String"}
 	sysEnumerator = &clrtest.Ext{Asm: corlib, Namespace: "System.Collections", Name: "IEnumerator"}
 	sysList       = &clrtest.Ext{Asm: corlib, Namespace: "System.Collections.Generic", Name: "List`1"}
+	sysEnumOf     = &clrtest.Ext{Asm: corlib, Namespace: "System.Collections.Generic", Name: "IEnumerator`1"}
 	behaviour     = &clrtest.Ext{Asm: engine, Namespace: "Engine", Name: "Behaviour"}
 	wait          = &clrtest.Ext{Asm: engine, Namespace: "Engine", Name: "Wait"}
 	colour        = &clrtest.Ext{Asm: engine, Namespace: "Engine", Name: "Colour"}
@@ -135,6 +136,10 @@ func build(t *testing.T) *tale {
 		{Name: ".ctor", Flags: ctorFl, Ret: void, Code: newCode().
 			op(ldarg0).tok(clrtest.Call(obj, ".ctor", false, void)).op(ret).done()},
 		{Name: "MoveNext", Flags: public | virtual | newslot | 0x20, Ret: clrtest.Bool, Fat: true, Code: mn.done()},
+		// The generic interface's Current gives the chat, not $current,
+		// so that a test can tell which of the two a call ran.
+		{Name: "System.Collections.Generic.IEnumerator<object>.get_Current", Flags: 1 | virtual | newslot | 0x20, Ret: obj, Code: newCode().
+			op(ldarg0).tok(clrtest.Ldfld(iterT, "$this", chatT)).op(ret).done()},
 		{Name: "System.Collections.IEnumerator.get_Current", Flags: 1 | virtual | newslot | 0x20, Ret: obj, Code: newCode().
 			op(ldarg0).tok(clrtest.Ldfld(iterT, "$current", obj)).op(ret).done()},
 	}
@@ -158,12 +163,16 @@ func build(t *testing.T) *tale {
 		return &clrtest.Method{Name: name, Flags: public | static, Ret: ret, Args: args, Fat: true, Code: c.done()}
 	}
 	listT := clrtest.Generic(sysList, chatT)
+	ienumOf := clrtest.Generic(sysEnumOf, obj)
 	tests.Methods = []*clrtest.Method{
 		m("Choose", void, []clrtest.T{chatT, i4}, newCode().op(ldarg0).op(ldarg1).tok(clrtest.Callvirt(chatT, "Pick", void, i4)).op(ret)),
 		m("Tell", str, []clrtest.T{tellerT}, newCode().op(ldarg0).tok(clrtest.Callvirt(tellerT, "Tell", str)).op(ret)),
 		m("Drive", obj, []clrtest.T{ienum}, newCode().
 			op(ldarg0).tok(clrtest.Callvirt(ienum, "MoveNext", clrtest.Bool)).op(pop).
 			op(ldarg0).tok(clrtest.Callvirt(ienum, "get_Current", obj)).op(ret)),
+		m("DriveOf", obj, []clrtest.T{ienumOf}, newCode().
+			op(ldarg0).tok(clrtest.Callvirt(ienumOf, "get_Current", clrtest.Var(0))).op(ret)),
+		m("Huge", void, nil, newCode().tok(clrtest.Ldstr("Hello, Bob")).typeDef(0x8d, 3).op(pop).op(ret)),
 		m("Join", str, nil, newCode().ldc(3).typeDef(0x8d, 3).
 			op(dup).ldc(0).tok(clrtest.Ldstr("Alice")).op(0xa2).
 			op(dup).ldc(1).tok(clrtest.Ldstr(" and ")).op(0xa2).
@@ -350,6 +359,12 @@ func TestInterfaceDispatch(t *testing.T) {
 	if _, ok := cur.AsHandle().(*waitFor); !ok {
 		t.Errorf("Current through the interface: %v", cur)
 	}
+	// Through IEnumerator`1<object>, whose get_Current gives !0: the
+	// generic interface's explicit implementation, not the other one.
+	cur, err = vm.Call(tl.method("Tests", "DriveOf"), it)
+	if self, _ := it.AsObject().Field("$this"); err != nil || cur.AsObject() == nil || cur.AsObject() != self.AsObject() {
+		t.Errorf("Current through the generic interface: %v, %v", cur, err)
+	}
 	if want := []string{"Hello, Bob", "Bob nods"}; !slices.Equal(h.lines, want) {
 		t.Errorf("lines %q, want %q", h.lines, want)
 	}
@@ -529,6 +544,7 @@ func TestFailures(t *testing.T) {
 		{"Choose", []clrvm.Value{clrvm.Null, clrvm.Int(1)}, false, "on null"},
 		{"Choose", []clrvm.Value{clrvm.Int(1)}, false, "arguments"},
 		{"Same", []clrvm.Value{clrvm.Int(1), clrvm.String("Bob")}, false, "compared"},
+		{"Huge", nil, false, "an array of string items"},
 	} {
 		m := tl.method("Tests", c.name)
 		if err := vm.Check(m); (err != nil) != c.check {
@@ -537,6 +553,13 @@ func TestFailures(t *testing.T) {
 		_, err := vm.Call(m, c.args...)
 		if !errors.Is(err, clrvm.ErrRun) || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want an error with %q", c.name, err, c.want)
+		}
+	}
+	// An instance method called on null fails at once, by Call or
+	// CallVirt, even if its body never reads this.
+	for _, call := range []func(*clr.Method, ...clrvm.Value) (clrvm.Value, error){vm.Call, vm.CallVirt} {
+		if _, err := call(tl.method("Chat", "Say"), clrvm.Null, clrvm.String("Hi")); !errors.Is(err, clrvm.ErrRun) || !strings.Contains(err.Error(), "on null") {
+			t.Errorf("Say on null: %v", err)
 		}
 	}
 	// A virtual call with no override and no host fails at run time.
@@ -597,7 +620,7 @@ func TestEqual(t *testing.T) {
 		t.Errorf("an int compared with a float: %v", err)
 	}
 	for v, want := range map[clrvm.Value]string{
-		clrvm.Int(-3): "-3", clrvm.Float(1.5): "1.5", clrvm.String("Bob"): `"Bob"`, clrvm.Null: "null",
+		clrvm.Int(-3): "-3", clrvm.Float(1.5): "1.5", clrvm.String("Bob"): "string of 3 chars", clrvm.Null: "null",
 		clrvm.ObjectValue(a): "object Tale.Chat", clrvm.Handle(w): "handle *clrvm_test.waitFor",
 	} {
 		if s := v.String(); s != want {
