@@ -180,7 +180,8 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   ([details](docs/FORMAT.md#downloaded-fix-files)).
 - **Slim packages:** `storyengine slim PACKAGE` (or a folder, each
   package in it, or the Unity build in it; by default the current
-  folder) writes a copy of an Android game package, or of a Unity
+  folder, or beside the package in the stories folder, where the copy
+  is read and the full package left out) writes a copy of an Android game package, or of a Unity
   build, zipped, in an Android package or in a folder,
   holding only what storyengine reads of it, a few MB in place of
   tens: its story files, code and the pictures its story shows,

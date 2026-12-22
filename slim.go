@@ -199,21 +199,23 @@ and it exits 1.
 
 OUT is the copy's file, or a folder, made if need be, to write it in
 by PACKAGE's name ending .slim.zip (game.apk gives game.slim.zip); by
-default the current folder, or its slim/ folder for a PACKAGE in it,
-but there OUT must be given if it is the stories folder itself. Its fix
-files (PACKAGE.fix.XX.json) are copied beside the copy, by its name, so
-they apply to it. Put the copy in place of the full package: the two
-in one stories folder are the same app, and one is left out. A Unity
-build made with IL2CPP without its metadata or native library is not
-supported. See docs/FORMAT.md.
+default the current folder, or its slim/ folder for a PACKAGE in it;
+but in the stories folder itself, beside PACKAGE. Its fix files
+(PACKAGE.fix.XX.json) are copied beside the copy, by its name, so they
+apply to it. A package and its slim copy in one folder are the same
+app: storyengine reads the copy and leaves the full package out, unless
+the copy was made from another version of the app, when it reads the
+full package and says to remake the copy. A Unity build made with
+IL2CPP without its metadata or native library is not supported. See
+docs/FORMAT.md.
 
 It prints a line for each package: its size, and the copy's, or why no
 copy was written; -v also says what each copy keeps and how it plays.
-A FOLDER slims each package in it, not in its folders, and OUT is then
-a folder; with neither, the current folder. A FOLDER with no package
-with a story in it but a Unity build unpacked, found as a game folder's
-is, has the build slimmed: its copy is a zip, by FOLDER's name ending
-.slim.zip.
+A FOLDER slims each package in it, not in its folders, but a slim copy,
+and OUT is then a folder; with neither, the current folder. A FOLDER
+with no package with a story in it but a Unity build unpacked, found as
+a game folder's is, has the build slimmed: its copy is a zip, by
+FOLDER's name ending .slim.zip.
 
 On a terminal it shows its progress on stderr, a bar on one line for
 each package, redrawn in place and erased before its line is printed;
@@ -244,14 +246,11 @@ const (
 )
 
 // slimFolderOf slims each package in dir, not in its folders, to dest:
-// a folder, slim/ beside each by default. A folder with no package with
+// a folder, by default as slimDest gives it. A package that is itself a
+// slim copy (slimRevisionOf) is skipped. A folder with no package with
 // a story in it, but a Unity build, has the build slimmed (slimBuild):
 // the same order a game's folder is read in, its packages first.
 func slimFolderOf(dir, dest string, verbose bool, out io.Writer, bar *progress) int {
-	if dest == "" && inHere(filepath.Join(dir, "x")) && isStoriesFolder(dir) {
-		fmt.Fprintf(out, "%s: is the stories folder itself, where a %s/ folder would be read as a game folder of its own: name where to write the copies with -o OUT\n", dir, slimFolder)
-		return 1
-	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		fmt.Fprintf(out, "%s: can't be read\n", dir)
@@ -276,6 +275,10 @@ func slimFolderOf(dir, dest string, verbose bool, out io.Writer, bar *progress) 
 	}
 	code := 0
 	for _, p := range pkgs {
+		if _, ok := slimRevisionOf(p); ok { // its full package's copy is made again, beside it or in OUT
+			fmt.Fprintf(out, "%s: skipped, as it is a slim copy\n", p)
+			continue
+		}
 		code = max(code, slimOne(p, dest, verbose, out, bar))
 	}
 	return code
@@ -325,9 +328,6 @@ func slimOne(pkg, dest string, verbose bool, out io.Writer, bar *progress) int {
 	}
 	if kind := slimUnsupported(pkg); kind != "" {
 		return fail("slim is not supported yet for this kind of package: %s", kind)
-	}
-	if dest == "" && inHere(pkg) && isStoriesFolder(filepath.Dir(pkg)) {
-		return fail("is in the stories folder itself, where a %s/ folder would be read as a game folder of its own: name where to write the copy with -o OUT", slimFolder)
 	}
 	dest, ok := slimDestOf(pkg, dest, info, fail)
 	if !ok {
@@ -555,12 +555,14 @@ func slimArgs(args []string) (pkg, dest string, ok bool) {
 
 // slimDest is where the slim copy of pkg is written for an OUT of dest,
 // named by slimName unless dest names the file: if dest is "", the
-// current folder, or its slim/ folder if pkg is in it; a folder if dest
-// is one; else dest.
+// current folder, or its slim/ folder if pkg is in it, but beside pkg
+// if the current folder is the stories folder, where a slim/ folder
+// would be a game folder of its own, and the server reads the copy in
+// place of the package (slimOrder); a folder if dest is one; else dest.
 func slimDest(pkg, dest string) string {
 	if dest == "" {
 		here, _ := filepath.Abs(".")
-		if inHere(pkg) {
+		if inHere(pkg) && !isStoriesFolder(here) {
 			here = filepath.Join(here, slimFolder)
 		}
 		return filepath.Join(here, slimName(pkg))

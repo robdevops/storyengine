@@ -585,7 +585,10 @@ stays the same when the file is renamed:
   that package's saves stay under it: give the new one another name.
 - A second package of the same app is left out: the first by file name,
   in any case, is read, so to replace a game's package, remove the old
-  one. So is a package of an app a game folder's package is.
+  one; but a slim copy of the package is read in its place, whatever
+  their names, unless it was made from another version of the app (Slim
+  packages, below). So is a package of an app a game folder's package
+  is.
 - A package with no manifest, or one that can't be read, takes its
   file's name: `Alice Game.zip` is `alice-game`.
 - A zipped Unity build takes its product name, which its data folder or
@@ -982,16 +985,30 @@ By default the copy is written to the current folder, or to its
 `.slim.zip` in place of its extension (`game.apk` gives
 `game.slim.zip`); `-o OUT` names its file, or, for a folder (an
 existing one, or a name ending in `/`), the folder to write it in by
-that name. A folder that isn't there is made. For a package
-in the stories folder, run from there, `-o` must be given, as a `slim/` folder
-there would be read as a game folder of its own. Its name must be a
-package's (`.apk`, `.zip`, `.xapk`, `.apks`, `.apkm`), and it is never
-written over the package. slim copies each fix file of the package
-(`PACKAGE.fix.XX.json`) beside the copy, named for the copy's name
-(`OUT.fix.XX.json`), so the same fixes apply to it; one already there
-with other fixes is left as it is. Put the copy in place of the full
-package, with its fix files: the two in one stories folder are the same
-app, and one is left out. Run as root, slim gives each file and folder
+that name. A folder that isn't there is made. For a package in the
+stories folder, run from there, the copy is written beside the package,
+as a `slim/` folder there would be read as a game folder of its own;
+given the stories folder, slim writes each package's copy beside it,
+and skips the packages that are slim copies themselves (as it does in
+any folder it is given). Its name must be a package's (`.apk`, `.zip`,
+`.xapk`, `.apks`, `.apkm`), and it is never written over the package.
+slim copies each fix file of the package (`PACKAGE.fix.XX.json`) beside
+the copy, named for the copy's name (`OUT.fix.XX.json`), so the same
+fixes apply to it; one already there with other fixes is left as it is.
+
+A package and its slim copy in one folder, the stories folder or a
+game's folder, are the same app, and storyengine reads the copy,
+whatever their names, leaving the full package out: `check` says
+`PACKAGE: left out: COPY is its slim copy`. The copy keeps the app's
+manifest, so it says which version of the app it was made from: if the
+full package beside it is another version (the app was updated), the
+full package is read, and the server logs, as a warning, and `check`
+says, `COPY: left out: it is a slim copy of the app at VERSION, and PACKAGE
+beside it is at VERSION; remake it with storyengine slim on the full
+package`. A copy and its package give the same story ids, as both
+are of one app, so saves stay with the story whichever is read. Of two
+full packages of one app, or two copies, the first by name is read, as
+before. Run as root, slim gives each file and folder
 it makes the owner and group of the folder it is in; run as another
 user, they are that user's.
 

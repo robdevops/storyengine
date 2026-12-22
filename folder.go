@@ -141,7 +141,8 @@ func reportStoryError(err error, report []func(error)) {
 // scanFolder is the variants of the folder story in dir, by id, and
 // notes on the files in it that it leaves out. A folder with a game in
 // it is read from the game: the first of its game packages that has a
-// story, else its Unity build; story files beside the game are left out.
+// story, a slim copy before its full package (slimFirst), else its Unity
+// build; story files beside the game are left out.
 // A folder with no game is read from its own story files.
 func scanFolder(dir string, report ...func(error)) ([]variant, []string) {
 	entries, err := os.ReadDir(dir)
@@ -162,7 +163,12 @@ func scanFolder(dir string, report ...func(error)) ([]variant, []string) {
 	own, notes := scanFiles(dir, name, names, nil, inkFiles{}) // an author's story files
 	var out []variant
 	used := "" // the game the story is read from: a package, else a Unity build
-	for _, p := range packagesIn(dir, entries) {
+	pkgs, why := slimFirst(packagesIn(dir, entries))
+	for _, p := range pkgs {
+		if used != "" && why[p] != "" {
+			notes = append(notes, p+": "+why[p])
+			continue
+		}
 		if used != "" {
 			notes = append(notes, fmt.Sprintf("%s: ignored, as the folder's package is %s", p, filepath.Base(used)))
 			continue
