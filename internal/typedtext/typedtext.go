@@ -8,9 +8,10 @@
 // Drafts. Each run of '<' ends a draft: the draft is the text in the
 // field when the run starts. What happens to it depends on the run:
 //
-//   - The run erases every word: the draft is shown, then shown
-//     struck through, and that message is left behind; the next draft
-//     (or the sent text) starts a new message.
+//   - The run erases every word, or cuts back inside the first word
+//     (which counts as that word erased whole): the draft is shown,
+//     then shown struck through, and that message is left behind; the
+//     next draft (or the sent text) starts a new message.
 //   - The run erases only some of it: the draft is shown, then edited
 //     to a word-level correction of the draft by the text in the field
 //     when the next run starts (or when the message is sent). Words
@@ -173,6 +174,7 @@ func apply(text string, scripted bool, waits *[]time.Duration) Typed {
 				field = field[:len(field)-1]
 			}
 			runs[len(runs)-1].cleared = len(words(string(field))) == 0
+			runs[len(runs)-1].left = len(string(field))
 			continue
 		}
 		inRun = false
@@ -190,14 +192,16 @@ func apply(text string, scripted bool, waits *[]time.Duration) Typed {
 		if len(draft) == 0 {
 			continue // nothing was in the field to erase
 		}
-		if ru.cleared {
+		d := diff(ru.draft, next)
+		if ru.cleared || ru.left < draft[0].end {
+			// Erased whole, or cut back inside its first word: every
+			// word of the draft is gone, so it is left behind.
 			t.Drafts++
 			t.States = append(t.States,
 				State{Spans: []Span{{Plain, join(ru.draft, draft)}}, Draft: true},
 				State{Spans: []Span{{Struck, join(ru.draft, draft)}}, Draft: true, LeftBehind: true})
 			continue
 		}
-		d := diff(ru.draft, next)
 		if !d.Struck() {
 			continue // erased and typed again the same
 		}
@@ -215,6 +219,7 @@ func apply(text string, scripted bool, waits *[]time.Duration) Typed {
 type run struct {
 	draft   string // the field when the run starts
 	cleared bool   // the run left no word in the field
+	left    int    // the field's length in bytes when the run ends
 }
 
 func isDigit(r rune) bool { return r >= '0' && r <= '9' }
