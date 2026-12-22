@@ -302,8 +302,8 @@ func (m *Metadata) Exported(i int32) (int32, bool) {
 //
 // An image's ranges are sorted by token. A range's data runs from its
 // start up to where the following range starts, or, for the final range,
-// range: a compressed count, then that many uint32 constructor indices,
-// then the arguments, which aren't read.
+// up to the data section's close: a compressed count, then that many uint32
+// constructor indices, then the arguments, which aren't read.
 func (m *Metadata) Attributes(image int, token uint32) []uint32 {
 	im, ok := m.Image(image)
 	if !ok {
