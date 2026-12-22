@@ -332,7 +332,10 @@ func (vm *VM) interpret(m *clr.Method, args []Value) (Value, error) {
 				break
 			}
 			var v Value
-			if v, err = vm.call(mem, op == 0x6f, args); err == nil && mem.Method.Ret.Elem != clr.ElemVoid {
+			vm.callers = append(vm.callers, Caller{m, in.Offset})
+			v, err = vm.call(mem, op == 0x6f, args)
+			vm.callers = vm.callers[:len(vm.callers)-1]
+			if err == nil && mem.Method.Ret.Elem != clr.ElemVoid {
 				if v, err = holdable(v, mem.Name); err == nil {
 					err = f.push(v)
 				}

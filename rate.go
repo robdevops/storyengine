@@ -14,8 +14,8 @@ import (
 // bucket of tokens for each chat, refilled at per_minute and holding at
 // most burst. It takes a token for each post (or reaction) it reads from
 // the outbox, and drops a post that finds none, without a word to the
-// addon. Typing, buttons and unwatch ops, and the answers to commands and
-// presses, take none.
+// addon. Typing, buttons, edit and unwatch ops, and the answers to
+// commands and presses, take none.
 //
 // So the engine keeps the same count for each chat, at STORY_RATE and
 // STORY_BURST, and a post never goes to the outbox without a token. A
@@ -57,7 +57,7 @@ const holdFor = time.Hour
 
 // counted reports whether signalbot takes a token for op.
 func counted(op addon.Op) bool {
-	return op.Op == "post" || op.Op == "react" || op.Op == draftEditOp
+	return op.Op == "post" || op.Op == "react"
 }
 
 // every is the time signalbot takes to put back one token.
@@ -127,11 +127,16 @@ func (s *server) roomLocked(chat string, now time.Time) time.Duration {
 
 // gateLocked queues op, or holds it, and is its ID: a post goes now if
 // the chat has a token for it and no post held before it, else it is
-// held; an op naming a held post is held behind it. Other ops go at once.
-// s.mu is held.
+// held; an op naming a held post is held behind it, and an edit behind
+// any op held, so it keeps its place among the chat's posts as the bot
+// keeps it. Other ops go at once. s.mu is held.
 func (s *server) gateLocked(op addon.Op) string {
 	ch := s.chats[op.Chat]
 	names := strings.HasPrefix(op.Post, heldPrefix) || strings.HasPrefix(op.ReplyTo, heldPrefix)
+	if ch != nil && op.Op == draftEditOp && !names {
+		s.flushLocked(op.Chat, ch, s.clock.Now())
+		names = len(ch.Held) > 0
+	}
 	if ch == nil || !counted(op) && !names {
 		return s.send(op)
 	}
@@ -172,6 +177,7 @@ func (s *server) flushLocked(chat string, ch *chat, now time.Time) {
 				dropped++
 			}
 			s.renameLocked(ch, h.ID, "")
+		case h.Op.Op == draftEditOp && h.Op.Post == "": // its post was dropped
 		case !counted(h.Op):
 			s.send(h.Op)
 		case s.waitLocked(ch, now, 0) > 0:
@@ -222,10 +228,8 @@ func (s *server) renameLocked(ch *chat, id, to string) {
 	}
 	if p := ch.Play; p != nil {
 		swap(&p.AskPost)
-		for k, v := range p.Drafts {
-			if v == id {
-				p.Drafts[k] = to
-			}
+		for _, d := range p.DraftPosts {
+			swap(&d.Post)
 		}
 	}
 	swap(&ch.EndPost)

@@ -201,6 +201,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 | Waypoints/categories JSON, with the app's `engine.js` | Supported, also in the [web player](web/README.md) | [Waypoints/categories JSON](docs/FORMAT.md#stories-in-the-waypointscategories-json-format) |
 | The `.nge` node-graph XML format | Supported | [The `.nge` format](docs/FORMAT.md#stories-in-the-nge-node-graph-xml-format) |
 | Unity builds made with [Fungus](https://github.com/snozbot/fungus) (Mono builds, whose code is .NET IL) | Supported, read from the build | [Unity builds with Fungus](docs/FORMAT.md#stories-in-unity-builds-with-fungus) |
+| Unity chat games whose story is their own C# code (Mono builds) | Supported, played by running that code; needs a chat that can edit posts and show struck-through text; not in the web player | [Chat games whose story is their code](docs/FORMAT.md#chat-games-whose-story-is-their-code) |
 | [ink](https://www.inklestudios.com/ink/) chat games, compiled to JSON in an Android package, with XNB pictures and MP3 voice messages | Supported, interpreted as it plays; not in the web player | [Compiled ink packages](docs/FORMAT.md#compiled-ink-packages) |
 
 Any of the Android packages above, and a Unity build of a Fungus
@@ -262,6 +263,8 @@ with the game's and the save folder's paths left out.
 ## Quick start
 
 You need signalbot with buttons on addon posts, renewable watches, typing and 48-hour watches (the `claude/addon-post-buttons` branch until it is merged) and Go 1.27 or newer.
+
+A story that shows the reader's replies as drafts, posted and then edited in place with words struck through, also needs a signalbot that takes edit ops (`edits`, branch `claude/busy-maxwell-jo5ojy` from 2add672) in a chat that can edit posts and show struck-through text (Signal, Telegram, Discord and Slack can); anywhere else it isn't started, and the reader is told why. A draft its message can no longer take, past the network's edit limit or window (Signal: 10 edits, a day; elsewhere signalbot's own 100 edits, a day), is posted as a message of its own, as is a draft in flight when storyengine restarts, since signalbot forgets its posts then.
 
 **The quick way**, with signalbot `29bba8b` or newer, on Linux amd64 or arm64:
 
@@ -483,6 +486,13 @@ folder of its own, `/story mygame_en`, or
 drop the zip into the stories folder, where its id is its product
 name's (docs/FORMAT.md, Stories in Unity builds with Fungus). Its
 pictures are read from its textures, crunched or not.
+
+**A Unity chat game.** A computer game made in Unity whose story is
+its own C# code, a chat told in chapters, is put in a folder or the
+stories folder the same way. It is played by running that code
+(docs/FORMAT.md, Chat games whose story is their code), in a chat that
+can edit the bot's posts and show struck-through text; it is not in the
+web player.
 
 **Moving a game's package out of its folder.** A game folder's stories
 take the folder's name as their id; the same package in the stories

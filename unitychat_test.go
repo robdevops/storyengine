@@ -3,11 +3,16 @@ package main
 import (
 	"bytes"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/chatcode/chattest"
+	"github.com/robdevops/storyengine/internal/chatstory"
+	"github.com/robdevops/storyengine/internal/chatvm/chatvmtest"
 	"github.com/robdevops/storyengine/internal/fungus/fungustest"
+	"github.com/robdevops/storyengine/story"
 )
 
 // chatFiles is a Unity build of the invented chat game with its data
@@ -29,7 +34,8 @@ func chatFiles(data string, o chattest.Options, scenes ...*fungustest.Scene) map
 
 // TestUnityChat: a chat game whose story is its code is recognised by
 // its code's shape, in a folder or a zip, wherever its platform puts its
-// data folder, and reported as one storyengine can't play yet; opened as
+// data folder, and, its code playing nothing, reported as one
+// storyengine can't play; opened as
 // one, it gives its own assembly as it is, the shape found and its
 // serialized files. A build of no Fungus game whose code lacks the
 // shape is still no Fungus game, and a Fungus game still plays.
@@ -78,5 +84,60 @@ func TestUnityChat(t *testing.T) {
 	writeTree(t, filepath.Join(root, "none"), files)
 	if _, err := openUnityChat(filepath.Join(root, "none", "Bob_Data")); err == nil || !strings.Contains(err.Error(), chattest.Name+".dll") {
 		t.Errorf("no scripts' assembly: %v", err)
+	}
+}
+
+// TestUnityChatPlays: a chat game whose code plays is read as a story
+// of its engine, its chapters marks, its replies drafts; checked with
+// no problems, played to its end, and read again from the story cache
+// with its engine built again from the package.
+func TestUnityChatPlays(t *testing.T) {
+	gm := chatvmtest.Build(t, chatvmtest.Options{Loader: true, Years: true})
+	files := chatFiles("Alice_Data", chattest.Options{})
+	files["Alice_Data/Managed/"+chattest.Name+".dll"] = gm.Bytes
+	root := t.TempDir()
+	dir := filepath.Join(root, "chat")
+	writeTree(t, dir, files)
+	writeTree(t, root, map[string][]byte{"zipped/game.zip": zipTree(t, "Chat", files, true)})
+	var out bytes.Buffer
+	if code := checkFiles([]string{"-v", dir}, &out); code != 0 {
+		t.Fatalf("check: %d\n%s", code, out.String())
+	}
+	out.Reset()
+	if code := playthrough([]string{"-runs", "3", filepath.Join(root, "zipped")}, &out, &out); code != 0 || !strings.Contains(out.String(), "game") {
+		t.Fatalf("playthrough: %d\n%s", code, out.String())
+	}
+	r := newRig(t, nil)
+	vs, _ := scanFolder(filepath.Join(root, "zipped"))
+	fresh, hit := r.s.packageReads(vs, func() {})
+	if hit || len(fresh) != 1 || fresh[0].err != nil {
+		t.Fatalf("fresh %v %+v", hit, fresh)
+	}
+	st := fresh[0].st
+	if _, ok := st.Engine.(*chatstory.Engine); !ok || !st.Drafts || !slices.Equal(st.Kept, []string{chatstory.Kept}) ||
+		len(st.Checkpoints) != 1 || st.Checkpoints[0].Text != "2001" {
+		t.Fatalf("story %+v", st)
+	}
+	vs, _ = scanFolder(filepath.Join(root, "zipped"))
+	reads, hit := r.s.packageReads(vs, func() {})
+	if !hit || len(reads) != 1 {
+		t.Fatalf("want a hit: %v %d", hit, len(reads))
+	}
+	l, ok := reads[0].st.Engine.(*lazyEngine)
+	if !ok || !reads[0].st.Drafts {
+		t.Fatalf("engine %T", reads[0].st.Engine)
+	}
+	// Built or not yet, the engine has its ending: a play found there,
+	// or saved there, fits.
+	if !l.Has(chatstory.Ending) || !st.Engine.Has(chatstory.Ending) {
+		t.Errorf("the ending is no id (built %v)", l.built() != nil)
+	}
+	want, err := st.Engine.Step(nil, story.EngineStart, story.Vars{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := l.Step(nil, story.EngineStart, story.Vars{})
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("first turn from the cache %+v, want %+v (%v)", got, want, err)
 	}
 }

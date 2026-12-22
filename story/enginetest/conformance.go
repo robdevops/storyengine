@@ -80,7 +80,9 @@ func (c *checker) fail(format string, args ...any) {
 //  3. every choice's Target, Next, Mark.ID and Place satisfies Has, an
 //     End's Place is in Endings() or is EngineRanOut, any other Place is
 //     EngineGo;
-//  4. exactly one of Choices, Delay with Next, Next, or End follows;
+//  4. exactly one of Choices, Input, Delay with Next, Next, or End
+//     follows; an Input's Target is EngineGo and its Var is no reserved
+//     key;
 //  5. entering a Mark gives a Turn with the same Mark that goes on as
 //     the original did;
 //  6. Check is empty (e is to be a story with no problems);
@@ -168,8 +170,8 @@ func uniq(s []string) []string {
 }
 
 // walk plays from the start with seed's random stream, choosing as Run
-// is to: Choices[rng.IntN(len(Choices))] at choices, EngineGo after a
-// delay or a cut. kept holds the kept globals at the start, and is
+// is to: Choices[rng.IntN(len(Choices))] at choices, story.RunAnswer at an
+// Input, EngineGo after a delay or a cut. kept holds the kept globals at the start, and is
 // updated as Run's are. Nil if a Step panicked.
 func (c *checker) walk(seed uint64, kept story.Vars) *walked {
 	rng := rand.New(rand.NewPCG(seed, 0))
@@ -213,10 +215,12 @@ func (c *checker) walk(seed uint64, kept story.Vars) *walked {
 			return w
 		case len(t.Choices) > 0:
 			target = t.Choices[rng.IntN(len(t.Choices))].Target
+		case t.Input != nil:
+			target = t.Input.Target
 		default:
 			target = story.EngineGo
 		}
-		state, vars = t.State, t.Vars
+		state, vars = t.State, story.Answered(t)
 	}
 }
 
@@ -357,19 +361,19 @@ func (c *checker) turn(seed uint64, i int, s step) {
 	}
 	// 4
 	n := 0
-	for _, b := range []bool{len(t.Choices) > 0, t.Next != "", t.End} {
+	for _, b := range []bool{len(t.Choices) > 0, t.Input != nil, t.Next != "", t.End} {
 		if b {
 			n++
 		}
 	}
 	if n != 1 {
-		c.fail("%s: %d of Choices, Next and End, not exactly one (property 4)", at, n)
+		c.fail("%s: %d of Choices, Input, Next and End, not exactly one (property 4)", at, n)
 	}
 	if t.Delay > 0 && t.Next == "" {
 		c.fail("%s: a Delay with no Next (property 4)", at)
 	}
-	if t.Input != nil {
-		c.fail("%s: an Input, which an engine doesn't ask (property 4)", at)
+	if in := t.Input; in != nil && (in.Target != story.EngineGo || in.Var == "" || strings.HasPrefix(in.Var, "\x01")) {
+		c.fail("%s: an Input whose Target %q is not EngineGo, or whose Var %q is reserved or empty (property 4)", at, in.Target, in.Var)
 	}
 	// 9
 	for k := range t.Vars {
@@ -452,7 +456,7 @@ func (c *checker) marks(seed uint64, w *walked) {
 		}
 		for j := i + 1; j < len(w.steps); j++ {
 			next := w.steps[j]
-			t2, err2, ok := c.safeStep(t.State, next.target, t.Vars)
+			t2, err2, ok := c.safeStep(t.State, next.target, story.Answered(t))
 			if !ok || encode(t2, err2, true) != encode(next.turn, next.err, true) {
 				c.fail("%s: after entering the mark, step %d goes on otherwise (property 5)", at, j)
 				break

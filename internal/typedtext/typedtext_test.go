@@ -52,8 +52,8 @@ func TestApply(t *testing.T) {
 		// An erased word typed again further on is still struck.
 		{name: "erased word typed again later", in: "Bob naps" + bs(4) + "often naps~", final: "Bob often naps",
 			states: []string{"D: Bob naps", "D: Bob ~naps~ often naps", "S: Bob often naps"}, drafts: 1},
-		{name: "two erased words typed again later", in: "A my best" + bs(7) + "one of my best pals~", final: "A one of my best pals",
-			states: []string{"D: A my best", "D: A ~my best~ one of my best pals", "S: A one of my best pals"}, drafts: 1},
+		{name: "two erased words typed again later", in: "A red cap" + bs(7) + "one old red cap~", final: "A one old red cap",
+			states: []string{"D: A red cap", "D: A ~red cap~ one old red cap", "S: A one old red cap"}, drafts: 1},
 		{name: "erased word typed again in the middle", in: "A like" + bs(4) + "seems like B~", final: "A seems like B",
 			states: []string{"D: A like", "D: A ~like~ seems like B", "S: A seems like B"}, drafts: 1},
 		{name: "erased word and space typed again later", in: "Bob is kind " + bs(5) + "a kind man~", final: "Bob is a kind man",

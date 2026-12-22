@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/robdevops/signalbot/addon"
@@ -122,11 +123,12 @@ type play struct {
 	Call  bool     `json:"call,omitempty"`
 	Shown []string `json:"shown,omitempty"`
 
-	// Network is the chat's network, for a story with drafts (canDraft);
-	// Drafts are the posts of its messages still being edited, by their
-	// handles (story.Draft's Message).
-	Network string            `json:"network,omitempty"`
-	Drafts  map[string]string `json:"drafts,omitempty"`
+	// Edits is what the chat can do with a story's drafts, as the call
+	// that started the play said (draftsIn); DraftPosts are the posts of
+	// its messages still being edited, by their handles (story.Draft's
+	// Message).
+	Edits      *editCaps             `json:"edits,omitempty"`
+	DraftPosts map[string]*draftPost `json:"draftPosts,omitempty"`
 
 	// State is where an engine story's play is (story.Turn's State),
 	// opaque bytes its Engine gave; nil for a story of passages.
@@ -676,16 +678,24 @@ func (s *server) startLocked(c *addon.Context, ch *chat, id string, at *mark, be
 // yet c's chat's: making it changes nothing else. Its map starts
 // afresh. s.mu is held.
 func (s *server) newPlayLocked(c *addon.Context, id string, at *mark, before []mark) (*play, error) {
+	var caps *editCaps
+	if st := s.stories[id]; st != nil && st.Drafts {
+		caps = s.draftsIn(c)
+	}
+	return s.playWithLocked(c, id, at, before, caps)
+}
+
+// playWithLocked is newPlayLocked with caps, what c's chat can do with
+// the story's drafts: as the call said, or, for a play carried over,
+// what its chat could do (carriedPlayLocked), as no call says so then.
+// s.mu is held.
+func (s *server) playWithLocked(c *addon.Context, id string, at *mark, before []mark, caps *editCaps) (*play, error) {
 	st := s.stories[id]
 	now := s.clock.Now()
 	p := &play{Story: id, Vars: story.Vars{}, Buttons: c.Buttons, Keyboard: c.Keyboard, KeyMax: c.KeyboardMax,
 		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36), ch: s.chats[c.Chat]}
-	if st.Drafts { // its drafts edit posts, struck through: only where the network can
-		p.Network = c.Network
-		if p.Network == "" && s.srv != nil {
-			p.Network = s.srv.Network()
-		}
-		if !s.canDraft(p.Network) {
+	if st.Drafts { // its drafts edit posts, struck through: only where the chat can
+		if p.Edits = caps; p.Edits == nil {
 			return nil, errNoDrafts
 		}
 	}
@@ -1740,18 +1750,34 @@ func answerText(text string) string {
 	return strings.TrimSpace(string(r))
 }
 
+// cutUnits is s cut to at most n UTF-16 code units, as .NET counts a
+// string's length, a character never split.
+func cutUnits(s string, n int) string {
+	units := 0
+	for i, r := range s {
+		units += utf16.RuneLen(r)
+		if units > n {
+			return s[:i]
+		}
+	}
+	return s
+}
+
 // answerLocked takes text, typed by c's sender, as the answer to p's
 // open typed question: kept in its variable and said as the reader's
 // reply, as the app shows it, the story going on to its passage. An
 // answer with nothing left in it is pointed back to the question. s.mu
 // is held.
 func (s *server) answerLocked(c *addon.Context, p *play, text string) {
+	in := *p.Input
 	ans := answerText(text)
+	if in.Max > 0 {
+		ans = strings.TrimSpace(cutUnits(ans, in.Max))
+	}
 	if ans == "" {
 		s.hintLocked(c.Chat, p)
 		return
 	}
-	in := *p.Input
 	now := s.clock.Now()
 	p.Active = now
 	if p.Vars == nil {
@@ -1913,7 +1939,7 @@ func (s *server) tick(chat string) {
 		s.log.Printf("story %s paused: past the posting window", p.Story)
 		return
 	}
-	if p.posts() {
+	if p.posts() && !p.editsNext(now) {
 		// signalbot would drop a post now: the step waits for a token, its
 		// line typed meanwhile, as long as it takes (rate.go).
 		if wait := s.roomLocked(chat, now); wait > 0 {

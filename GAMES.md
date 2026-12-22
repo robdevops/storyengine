@@ -25,6 +25,7 @@ date. Neither is in the packages.
 | Lifeline 2: Bloodline | Green series | 2015-09-22 |
 | Lifeline: Crisis Line | Green series | 2016-08-01 |
 | Lifeline: Flatline | Green series | 2016-10-20 |
+| Emily is Away | Other | 2015-11-20 |
 | Lifeline: Whiteout | Other | 2016-05-09 |
 | Bury Me, My Love | Other | 2017-10-26 |
 
@@ -62,6 +63,16 @@ the package holds it.
 
 A speaker whose picture isn't in the table is marked by their style id.
 
+### Emily is Away: none
+
+No game-specific data is in the code for Emily is Away. Its chapters,
+their titles, the partner's lines and waits, the player's typed replies,
+the choices, the notes, the icons and their pictures, where its names
+and icon are saved, and the most a typed name keeps (the character
+limit its scenes' NGUI input fields hold) are all read from its
+package, by the shape of its code and scenes. The pauses after a draft
+(1.5 s) and a strike (1 s) are storyengine's own pacing, not the game's.
+
 ## Playthrough results
 
 Random playthroughs of the packages tested so far, with seed 1, 100
@@ -88,7 +99,7 @@ as "extra 1". Endings are those reached out of those listed.
 | ad0ef9a396de | Lifeline: Halfway to Infinity | ja | 1/2 | 0 | 0 | 722 |
 | ad0ef9a396de | Lifeline: Halfway to Infinity | ru | 1/2 | 0 | 0 | 722 |
 | 4c87bbf3e09d | Lifeline: Beside You in Time | en | 2/2 | 0 | 0 | 216 |
-| b050e2a255fd | Emily is Away | en | Not readable yet | - | - | - |
+| b050e2a255fd | Emily is Away | en | 2/2 | 0 | 0 | 25 |
 | d8658f9cca99 | Lifeline: Silent Night | zh | 4/5 | 0 | 0 | 52 |
 | d8658f9cca99 | Lifeline: Silent Night | de | 8/8 | 0 | 0 | 46 |
 | d8658f9cca99 | Lifeline: Silent Night | en | 8/8 | 0 | 0 | 46 |

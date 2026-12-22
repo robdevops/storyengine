@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -31,20 +32,10 @@ const (
 )
 
 // draftEditOp is the outbox's op that edits a post sent before (its Post,
-// in Chat) to Text. signalbot's add-on protocol has none yet (#47 S1):
-// draftCapable says where it has. It is counted (rate.go) as a post, as
-// on Signal an edit is a new message: held behind posts held before it,
-// and taking a token. If S1 rates edits otherwise, counted follows it.
+// in Chat) to Text: signalbot's add-on edit op, which a bot takes when it
+// says so (Server.Edits). It isn't counted against the rate (rate.go),
+// and keeps its place among the posts in its chat.
 const draftEditOp = "edit"
-
-// draftCapable is what a bot offers once its add-on protocol can say,
-// per network, whether it edits an addon's sent posts (draftEditOp) and
-// shows "~~struck~~" text as struck through. The signalbot of today has
-// neither, so it isn't one: a story with drafts plays nowhere (canDraft).
-type draftCapable interface {
-	CanEdit(network string) bool
-	CanStrike(network string) bool
-}
 
 // errNoDrafts is why a story with drafts can't play in a chat: its
 // network can't edit the bot's posts or show struck-through text.
@@ -53,14 +44,61 @@ var errNoDrafts = errors.New("the chat's network can't edit posts or strike text
 // cantDraft is the reader's answer then.
 const cantDraft = "That story can't be played here: it edits its messages as they are typed, striking words through, and this chat can't show that."
 
-// canDraft reports whether network can play drafts: edit posts and
-// strike text through.
-func (s *server) canDraft(network string) bool {
-	if s.draftCaps != nil {
-		return s.draftCaps(network)
+// editCaps is what a chat can do with a story's drafts, as the bot said
+// in the context of the call that started its play: the edits allowed
+// per message (the bot's own limit where the network has none; 0, in a
+// play saved before, for no limit), and the time after posting during which
+// edits are allowed (0: no limit).
+type editCaps struct {
+	Limit  int           `json:"limit,omitempty"`
+	Window time.Duration `json:"window,omitempty"`
+}
+
+// editMargin is how long before its message's edit window ends a draft
+// is no longer edited into it, but posted as a message of its own: an
+// edit op can sit in the outbox for a bit before the bot reads it.
+const editMargin = time.Minute
+
+// draftsIn is what c's chat can do with drafts: nil if it can't play them,
+// because the bot takes no edit ops (an older one), or the chat's network
+// can't edit its posts or show struck-through text.
+func (s *server) draftsIn(c *addon.Context) *editCaps {
+	if c == nil || s.srv == nil || !s.srv.Edits() || !c.Edit || !slices.Contains(c.Styles, addon.StyleStrike) {
+		return nil
 	}
-	d, ok := any(s.srv).(draftCapable)
-	return ok && d.CanEdit(network) && d.CanStrike(network)
+	limit := c.EditLimit
+	if limit <= 0 { // no limit of the network's: the bot's own, unsaid
+		limit = botEditLimit
+	}
+	return &editCaps{Limit: limit, Window: time.Duration(max(c.EditWindow, 0)) * time.Second}
+}
+
+// botEditLimit is how many times signalbot edits one message where its
+// network has no limit (Context.EditLimit 0): it drops any edit past
+// that without a word, so a draft past it is posted as a message of its
+// own instead.
+const botEditLimit = 100
+
+// draftPost is a draft's message as posted, still being edited: the post
+// op's ID, when it was queued, and how many times it has been edited.
+type draftPost struct {
+	Post  string    `json:"post"`
+	At    time.Time `json:"at"`
+	Edits int       `json:"edits,omitempty"`
+}
+
+// editable reports whether caps' limits allow one more edit of d's
+// message at now.
+func (caps *editCaps) editable(d *draftPost, now time.Time) bool {
+	switch {
+	case d == nil || d.Post == "":
+		return false
+	case caps.Limit > 0 && d.Edits >= caps.Limit:
+		return false
+	case caps.Window > 0 && now.Sub(d.At) >= caps.Window-editMargin:
+		return false
+	}
+	return true
 }
 
 // spansText is spans as a line keeps them between waitMarks.
@@ -207,26 +245,42 @@ func lineDraft(line string) (handle, flag, text string, ok bool) {
 }
 
 // draftLocked posts p's draft line, or edits the post its message
-// started; false if chat's network can't, and nothing is posted. s.mu
-// is held.
+// started; false if chat can't, and nothing is posted. One its message
+// can't take, past the chat's edit limit or window, is posted as a
+// message of its own, which later drafts of the message edit. s.mu is
+// held.
 func (s *server) draftLocked(chat string, p *play, line string) bool {
-	if !s.canDraft(p.Network) {
+	if p.Edits == nil || s.srv == nil || !s.srv.Edits() {
 		return false
 	}
 	handle, flag, text, _ := lineDraft(line)
-	if id := p.Drafts[handle]; id != "" {
-		s.queue(addon.Op{Op: draftEditOp, Chat: chat, Post: id, Text: text})
-	} else if id = s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: text}); id != "" && flag == "" {
-		if p.Drafts == nil {
-			p.Drafts = map[string]string{}
+	now := s.clock.Now()
+	if d := p.DraftPosts[handle]; p.Edits.editable(d, now) {
+		s.queue(addon.Op{Op: draftEditOp, Chat: chat, Post: d.Post, Text: text})
+		d.Edits++
+	} else if id := s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: text}); id != "" && flag == "" {
+		if p.DraftPosts == nil {
+			p.DraftPosts = map[string]*draftPost{}
 		}
-		p.Drafts[handle] = id
+		p.DraftPosts[handle] = &draftPost{Post: id, At: now}
+	} else {
+		delete(p.DraftPosts, handle)
 	}
 	if flag != "" {
-		delete(p.Drafts, handle)
+		delete(p.DraftPosts, handle)
 	}
 	if flag == draftSent && text != "" {
 		p.Said = append(p.Said, plain(text))[max(len(p.Said)+1-maxSaid, 0):]
 	}
 	return true
+}
+
+// editsNext reports whether p's next line edits a draft's message, which
+// takes no token (rate.go).
+func (p *play) editsNext(now time.Time) bool {
+	if len(p.Lines) == 0 || p.Edits == nil {
+		return false
+	}
+	handle, _, _, ok := lineDraft(p.Lines[0])
+	return ok && p.Edits.editable(p.DraftPosts[handle], now)
 }

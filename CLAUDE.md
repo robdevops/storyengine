@@ -87,6 +87,16 @@ both files outside the repo and never write them into FOLDER. Use
 `-json` to read the counts in a script, and `-hash` only when updating
 GAMES.md's results table.
 
+## Merging branches made side by side
+
+Branches made in parallel from one base can each pass and still break
+together: a merge with no conflict can leave a test calling a helper,
+field or signature another branch changed, and a later behaviour on dev
+(such as how a text menu letters its choices) can fail a test written
+before it. After each merge run `go vet ./...`, which builds the tests
+too, then the whole suite; and merge dev's newer commits in before
+measuring, so the numbers are for what will ship.
+
 ## Measure stories with storyengine itself
 
 To find out how a story plays (counts, endings, timing, what a rule

@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/axml/axmltest"
+	"github.com/robdevops/storyengine/internal/chatcode/chattest"
+	"github.com/robdevops/storyengine/internal/chatvm/chatvmtest"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -173,5 +175,33 @@ func TestKnownGamesTable(t *testing.T) {
 	table, _, _ = strings.Cut(table, "\n\n")
 	if got := strings.Split(table, "\n"); !slices.Equal(got, rows) {
 		t.Errorf("GAMES.md's table:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(rows, "\n"))
+	}
+}
+
+// TestKnownTitlesProduct: a Unity chat game dropped into the stories
+// folder whose build's product name is a built-in game's English title,
+// lowercased as a build can give it, is titled from it (unityVariant)
+// and gets that game's heading and date.
+func TestKnownTitlesProduct(t *testing.T) {
+	gm := chatvmtest.Build(t, chatvmtest.Options{})
+	for _, g := range knownGames {
+		product := strings.ToLower(g.keys[0])
+		t.Run(product, func(t *testing.T) {
+			data := product + ".app/Contents/Resources/Data"
+			files := chatFiles(data, chattest.Options{})
+			files[data+"/Managed/"+chattest.Name+".dll"] = gm.Bytes
+			r := newRig(t, nil)
+			writeTree(t, filepath.Join(r.dir, "stories"), map[string][]byte{"game.zip": zipTree(t, "Game", files, true)})
+			r.restart(nil)
+			ids := storyIDs(r)
+			if len(ids) != 1 {
+				t.Fatalf("ids %q\n%s", ids, r.logs)
+			}
+			date, _ := story.ParseDate(g.released)
+			st := r.s.stories[ids[0]]
+			if key(st.Title) != key(g.keys[0]) || st.Category != g.heading || !st.Released.Equal(date) {
+				t.Errorf("%s: title %q, heading %q, released %v; want %q, %v", ids[0], st.Title, st.Category, st.Released, g.heading, date)
+			}
+		})
 	}
 }
