@@ -10,6 +10,7 @@ import (
 	"image/color"
 	_ "image/jpeg"
 	_ "image/png"
+	"io"
 	"maps"
 	"math/rand/v2"
 	"os"
@@ -1534,5 +1535,238 @@ func TestUnityMonoKept(t *testing.T) {
 	writeTree(t, root, map[string][]byte{"canvas.zip": zipTree(t, "Canvas", files, false)})
 	if _, err := readUnity(variant{unity: filepath.Join(root, "canvas.zip") + "!Canvas/" + gardenData}); err != nil {
 		t.Errorf("a Mono build of SceneCanvas graphs: %v", err)
+	}
+}
+
+// splitUnity writes a zip of split APKs of glueGraph made with IL2CPP,
+// in two languages, as the Play Store gives one, as dir/alice.zip, and
+// is its path: base.apk holds the data folder and the metadata, and
+// config.arm64_v8a.apk the library, unless noLib; all compressed, but
+// data.unity3d stored in base.apk if storeData.
+func splitUnity(t *testing.T, dir string, noLib, storeData bool) string {
+	t.Helper()
+	bin, meta := glueIL2CPP(t)
+	base := map[string][]byte{glueAndroid + "/Managed/Metadata/global-metadata.dat": meta, "AndroidManifest.xml": []byte("manifest")}
+	for n, b := range glueData(glueLangs("de", "en")) {
+		base[glueAndroid+"/"+n] = b
+	}
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	for _, name := range slices.Sorted(maps.Keys(base)) {
+		h := &zip.FileHeader{Name: name, Method: zip.Deflate}
+		if storeData && path.Base(name) == "data.unity3d" {
+			h.Method = zip.Store
+		}
+		w, err := z.CreateHeader(h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Write(base[name])
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	lib := map[string][]byte{"AndroidManifest.xml": []byte("manifest")}
+	if !noLib {
+		lib["lib/arm64-v8a/libil2cpp.so"] = bin
+	}
+	files := map[string][]byte{
+		"base.apk":             b.Bytes(),
+		"config.arm64_v8a.apk": zipBytes(t, lib, true),
+		"config.xxhdpi.apk":    zipBytes(t, map[string][]byte{"res/x.png": []byte("png")}, true),
+	}
+	p := filepath.Join(dir, "alice.zip")
+	writeTree(t, dir, map[string][]byte{"alice.zip": zipBytes(t, files, true)})
+	return p
+}
+
+// TestUnitySplitZip: a zip of split APKs of a build made with IL2CPP is
+// read from its base.apk, its data folder base.apk!assets/bin/Data, a
+// story in each language, check reading them; its library is read from
+// its ABI's split, compressed in the zip and in the split. The files read
+// are traced by their names in the APKs, APK!NAME, and its code's folder
+// watched; a library missing from the split is missed by that name.
+func TestUnitySplitZip(t *testing.T) {
+	for _, stored := range []bool{true, false} {
+		t.Run(fmt.Sprint("stored ", stored), func(t *testing.T) {
+			resetCanvasGames(t)
+			p := splitUnity(t, t.TempDir(), false, stored)
+			const data = "base.apk!" + glueAndroid
+			if got := unityZipData(p); got != data {
+				t.Fatalf("data folder %q", got)
+			}
+			stop, watch := traceUnityStart(p), watchUnity(p)
+			vs, notes := scanPackage(p, "alice")
+			if got := ids(vs); !slices.Equal(got, []string{"alice_en", "alice_de"}) || len(notes) > 0 {
+				t.Fatalf("ids %v, notes %q", got, notes)
+			}
+			for _, v := range vs {
+				if v.unity != p+"!"+data {
+					t.Errorf("%s: its data folder %q", v.id, v.unity)
+				}
+				st, err := readVariant(v)
+				if err != nil || !storyHas(st, glueTexts[v.unityLang][1]) {
+					t.Errorf("%s: %v", v.id, err)
+				}
+			}
+			traced, w := stop(), watch()
+			for _, name := range []string{
+				data + "/data.unity3d",
+				data + "/Managed/Metadata/global-metadata.dat",
+				"config.arm64_v8a.apk!lib/arm64-v8a/libil2cpp.so",
+			} {
+				if !traced[name] {
+					t.Errorf("%s not traced: %v", name, slices.Sorted(maps.Keys(traced)))
+				}
+			}
+			if traced[glueAndroid+"/data.unity3d"] || traced["config.xxhdpi.apk"] {
+				t.Errorf("traced %v", traced)
+			}
+			if !w.code[data] || len(w.missed) > 0 {
+				t.Errorf("watched %+v", w)
+			}
+			var out bytes.Buffer
+			if code := checkFiles([]string{"-v", p}, &out); code != 0 || strings.Count(out.String(), ": ok,") != 2 {
+				t.Errorf("check: %d\n%s", code, out.String())
+			}
+		})
+	}
+
+	// Its library missing from its split.
+	resetCanvasGames(t)
+	p := splitUnity(t, t.TempDir(), true, true)
+	watch := watchUnity(p)
+	_, err := readUnity(variant{unity: p + "!base.apk!" + glueAndroid})
+	if w := watch(); !errors.Is(err, unity.ErrMissing) || !w.missed["config.arm64_v8a.apk!lib/arm64-v8a/libil2cpp.so"] {
+		t.Errorf("no library: %v, missed %v", err, w.missed)
+	}
+}
+
+// TestUnitySplitData: the data folder of a zip of split APKs,
+// ZIP!base.apk!assets/bin/Data, opens with openUnity, its files read from
+// base.apk and traced, or missed, as base.apk!NAME; an APK the zip
+// doesn't hold is missing.
+func TestUnitySplitData(t *testing.T) {
+	for _, outerStored := range []bool{false, true} {
+		t.Run(fmt.Sprint("its APKs stored ", outerStored), func(t *testing.T) { testUnitySplitData(t, outerStored) })
+	}
+}
+
+func testUnitySplitData(t *testing.T, outerStored bool) {
+	p := splitUnity(t, t.TempDir(), false, true)
+	if outerStored { // the same APKs, stored in the zip
+		zr, err := zip.OpenReader(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files := map[string][]byte{}
+		for _, f := range zr.File {
+			if files[f.Name], err = readEntry(f, maxNested); err != nil {
+				t.Fatal(err)
+			}
+		}
+		zr.Close()
+		writeTree(t, filepath.Dir(p), map[string][]byte{filepath.Base(p): zipBytes(t, files, false)})
+	}
+	stop, watch := traceUnityStart(p), watchUnity(p)
+	ub, err := openUnity(p+"!base.apk!"+glueAndroid, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ub.il2cpp == nil || ub.il2cpp.err != nil || ub.il2cpp.binName != "config.arm64_v8a.apk!lib/arm64-v8a/libil2cpp.so" {
+		t.Fatalf("its code %+v", ub.il2cpp)
+	}
+	r, n, err := ub.fs.Open("data.unity3d")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := r.(*io.SectionReader); !ok || n == 0 {
+		t.Errorf("a stored file read as %T, %d bytes", r, n)
+	}
+	if _, _, err := ub.fs.Open("Alice.assets"); !errors.Is(err, unity.ErrMissing) {
+		t.Errorf("a missing file: %v", err)
+	}
+	ub.Close()
+	traced, w := stop(), watch()
+	if want := []string{
+		"base.apk!" + glueAndroid + "/Managed/Metadata/global-metadata.dat",
+		"base.apk!" + glueAndroid + "/data.unity3d",
+		"config.arm64_v8a.apk!lib/arm64-v8a/libil2cpp.so",
+	}; !slices.Equal(slices.Sorted(maps.Keys(traced)), want) {
+		t.Errorf("traced %v", slices.Sorted(maps.Keys(traced)))
+	}
+	if !w.missed["base.apk!"+glueAndroid+"/Alice.assets"] || len(w.missed) != 1 {
+		t.Errorf("missed %v", w.missed)
+	}
+	if _, err := openUnity(p+"!other.apk!"+glueAndroid, true); !errors.Is(err, unity.ErrMissing) {
+		t.Errorf("another APK: %v", err)
+	}
+}
+
+// TestUnitySplitLimit: the library of a zip of split APKs is inflated
+// within maxNested, with the rest of the build read in memory, its
+// metadata and its split: one byte over it, it isn't read.
+func TestUnitySplitLimit(t *testing.T) {
+	resetCanvasGames(t)
+	p := splitUnity(t, t.TempDir(), false, true)
+	bin, meta := glueIL2CPP(t)
+	zr, err := zip.OpenReader(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	split := zipEntry(&zr.Reader, "config.arm64_v8a.apk").UncompressedSize64
+	zr.Close()
+	defer func(n uint64) { maxNested = n }(maxNested)
+	for _, over := range []bool{false, true} {
+		maxNested = uint64(len(meta)+len(bin)) + split
+		if over {
+			maxNested--
+		}
+		ub, err := openUnity(p+"!base.apk!"+glueAndroid, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		code := ub.il2cpp
+		ub.Close()
+		if code == nil || (code.err != nil) != over || over && !strings.Contains(code.err.Error(), "in all") {
+			t.Errorf("over %v: %+v", over, code)
+		}
+	}
+}
+
+// TestSplitNames: the files of an APK in a zip are listed from its
+// central directory, kept from its end as it is inflated; a zip whose
+// directory doesn't fit in what is kept is not listed.
+func TestSplitNames(t *testing.T) {
+	names := map[string][]byte{"assets/bin/Data/data.unity3d": noise(64, 64), "lib/arm64-v8a/libil2cpp.so": []byte("ELF")}
+	for _, deflate := range []bool{true, false} {
+		apk := zipBytes(t, names, deflate)
+		p := filepath.Join(t.TempDir(), "alice.zip")
+		writeTree(t, filepath.Dir(p), map[string][]byte{"alice.zip": zipBytes(t, map[string][]byte{"base.apk": apk}, deflate)})
+		zr, err := zip.OpenReader(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := listAPK(p, zr.File[0])
+		if want := slices.Sorted(maps.Keys(names)); !slices.Equal(got, want) {
+			t.Errorf("deflate %v: %q", deflate, got)
+		}
+		zr.Close()
+	}
+	var w tailWriter
+	w.keep = 4
+	for _, s := range []string{"Al", "ice", " and", " Bob", "!"} {
+		w.Write([]byte(s))
+	}
+	r := w.reader()
+	b := make([]byte, 4)
+	if n, err := r.ReadAt(b, 10); n != 4 || string(b) != "Bob!" || err != nil {
+		t.Errorf("the tail: %q %d %v", b, n, err)
+	}
+	if _, err := r.ReadAt(b, 14-2*int64(w.keep)); err == nil {
+		t.Error("read before the tail")
+	}
+	if n, err := r.ReadAt(b, 12); n != 2 || err != io.EOF {
+		t.Errorf("read past the end: %d %v", n, err)
 	}
 }

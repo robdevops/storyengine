@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/robdevops/storyengine/internal/clr"
 	"github.com/robdevops/storyengine/internal/fungus"
@@ -126,14 +127,159 @@ func unityDir(dir string, report ...func(error)) string {
 
 // unityZipData is the path in the zip at path of the data folder of the
 // Unity build it holds, in a folder at most unityDataDepth down; "" if
-// it holds none.
+// it holds none. In a zip of split APKs, one with no assets/ of its own,
+// it is looked for in the APK with the game's assets (mainAPK), and is
+// APK!DIR, as base.apk!assets/bin/Data.
 func unityZipData(p string) string {
 	zr, err := zip.OpenReader(p)
 	if err != nil {
 		return ""
 	}
 	defer zr.Close()
-	return zipData(&zr.Reader)
+	if d := zipData(&zr.Reader); d != "" {
+		return d
+	}
+	if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, "assets/") }) {
+		return ""
+	}
+	apk := mainAPK(&zr.Reader)
+	if apk == nil {
+		return ""
+	}
+	if d := zipDataOf(splitNames(p, apk)); d != "" {
+		return apk.Name + "!" + d
+	}
+	return ""
+}
+
+// splitTail is how much of the end of a compressed APK in a zip
+// splitNames keeps as it inflates it: its central directory, which
+// lists its files, must be in it.
+const splitTail = 4 << 20
+
+// splitLists are the names of the files of the APKs in zips splitNames
+// listed, by the zip's path, while its size and last change stay the
+// same, so a scan inflates an APK to list it once.
+var splitLists = struct {
+	sync.Mutex
+	m map[string]splitList
+}{m: map[string]splitList{}}
+
+type splitList struct {
+	size  int64
+	mod   time.Time
+	apk   string
+	names []string
+}
+
+// splitNames is the names of the files of apk, an APK in the zip at p,
+// as its central directory has them: read where it is if it is stored,
+// else from its end as it is inflated, within maxNested, to nowhere: no
+// file is written for the listing. nil when the listing fails.
+func splitNames(p string, apk *zip.File) []string {
+	st, err := os.Stat(p)
+	if err != nil {
+		return nil
+	}
+	splitLists.Lock()
+	l, ok := splitLists.m[p]
+	splitLists.Unlock()
+	if ok && l.size == st.Size() && l.mod.Equal(st.ModTime()) && l.apk == apk.Name {
+		return l.names
+	}
+	names := listAPK(p, apk)
+	splitLists.Lock()
+	splitLists.m[p] = splitList{st.Size(), st.ModTime(), apk.Name, names}
+	splitLists.Unlock()
+	return names
+}
+
+// listAPK is splitNames, read afresh.
+func listAPK(p string, apk *zip.File) []string {
+	if apk.UncompressedSize64 > maxNested {
+		return nil
+	}
+	var z *zip.Reader
+	if apk.Method == zip.Store && apk.CompressedSize64 == apk.UncompressedSize64 {
+		off, err := apk.DataOffset()
+		if err != nil {
+			return nil
+		}
+		f, err := os.Open(p)
+		if err != nil {
+			return nil
+		}
+		defer f.Close()
+		if z, err = zip.NewReader(io.NewSectionReader(f, off, int64(apk.UncompressedSize64)), int64(apk.UncompressedSize64)); err != nil {
+			return nil
+		}
+	} else {
+		r, err := apk.Open()
+		if err != nil {
+			return nil
+		}
+		defer r.Close()
+		t := &tailWriter{keep: splitTail}
+		n, err := io.Copy(t, io.LimitReader(r, int64(maxNested)+1))
+		if err != nil || uint64(n) != apk.UncompressedSize64 {
+			return nil
+		}
+		if z, err = zip.NewReader(t.reader(), n); err != nil {
+			return nil
+		}
+	}
+	names := make([]string, len(z.File))
+	for i, f := range z.File {
+		names[i] = f.Name
+	}
+	return names
+}
+
+// tailWriter keeps the last keep bytes, at least, of what is written to
+// it.
+type tailWriter struct {
+	keep int
+	buf  []byte
+	n    int64 // written in all
+}
+
+func (t *tailWriter) Write(p []byte) (int, error) {
+	t.n += int64(len(p))
+	if len(p) >= t.keep {
+		t.buf = append(t.buf[:0], p[len(p)-t.keep:]...)
+		return len(p), nil
+	}
+	if len(t.buf)+len(p) > 2*t.keep {
+		t.buf = append(t.buf[:0], t.buf[len(t.buf)-(t.keep-len(p)):]...)
+	}
+	t.buf = append(t.buf, p...)
+	return len(p), nil
+}
+
+// reader reads what is kept, at its place in all that was written; a
+// read before it fails.
+func (t *tailWriter) reader() io.ReaderAt {
+	return tailReader{b: t.buf, base: t.n - int64(len(t.buf))}
+}
+
+type tailReader struct {
+	b    []byte
+	base int64
+}
+
+func (t tailReader) ReadAt(p []byte, off int64) (int, error) {
+	if off < t.base {
+		return 0, fmt.Errorf("%w: before the end of the APK kept to list it", zip.ErrFormat)
+	}
+	i := off - t.base
+	if i >= int64(len(t.b)) {
+		return 0, io.EOF
+	}
+	n := copy(p, t.b[i:])
+	if n < len(p) {
+		return n, io.EOF
+	}
+	return n, nil
 }
 
 func zipData(z *zip.Reader) string {
@@ -201,29 +347,59 @@ func unityVariant(data, name string) variant {
 	return variant{id: id, title: title, unity: data}
 }
 
-// unityZipFS is a data folder in a zip: a stored file is read where it
-// is, any other into memory, within maxEntry each and maxNested in all.
+// unityZipFS is a data folder in a zip, or in an APK in a zip, as a zip
+// of split APKs has it in base.apk: a stored file is read where it is,
+// any other into memory, within maxEntry each and maxNested in all.
 type unityZipFS struct {
 	path string // the zip's, as it was opened
-	f    *os.File
-	size int64 // the zip's
-	z    *zip.Reader
-	dir  string
+	f    io.ReaderAt
+	size int64       // the zip's
+	z    *zip.Reader // the zip's
+	// apk, if not "", is the APK in the zip, by its name there, that
+	// holds dir, read from apkF, of apkSize bytes, as apkZ: its files
+	// are traced and missed as APK!NAME.
+	apk     string
+	apkF    io.ReaderAt
+	apkSize int64
+	apkZ    *zip.Reader
+	dir     string // in the APK, if apk is set, else in the zip
 
 	mu    sync.Mutex
 	total uint64
 }
 
-func (u *unityZipFS) entry(name string) *zip.File { return zipEntry(u.z, u.dir+"/"+name) }
+// data is the zip, or APK, that holds the data folder, read from r, of
+// size bytes.
+func (u *unityZipFS) data() (z *zip.Reader, r io.ReaderAt, size int64) {
+	if u.apk != "" {
+		return u.apkZ, u.apkF, u.apkSize
+	}
+	return u.z, u.f, u.size
+}
+
+// named is the file name of the zip or APK that holds the data folder,
+// by the name it is traced and missed by.
+func (u *unityZipFS) named(name string) string {
+	if u.apk != "" {
+		return u.apk + "!" + name
+	}
+	return name
+}
+
+func (u *unityZipFS) entry(name string) *zip.File {
+	z, _, _ := u.data()
+	return zipEntry(z, u.dir+"/"+name)
+}
 
 func (u *unityZipFS) Open(name string) (io.ReaderAt, int64, error) {
 	f := u.entry(name)
 	if f == nil {
-		missUnity(u.path, u.dir+"/"+name)
+		missUnity(u.path, u.named(u.dir+"/"+name))
 		return nil, 0, fmt.Errorf("%w: %q", unity.ErrMissing, name)
 	}
-	traceUnity(u.path, f.Name)
-	return u.file(u.f, u.size, f, name, maxEntry)
+	traceUnity(u.path, u.named(f.Name))
+	_, r, size := u.data()
+	return u.file(r, size, f, name, maxEntry)
 }
 
 // file is f, of the zip of size bytes in r: where it is if it is stored,
@@ -273,9 +449,13 @@ func zipEntry(z *zip.Reader, name string) *zip.File {
 }
 
 // has reports whether the zip holds the file name, by its name from the
-// zip's root. A file of an APK in it, APK!ENTRY, is not looked for.
+// zip's root. A file of an APK in it, APK!ENTRY, is looked for only in
+// the APK that holds the data folder, which is open.
 func (u *unityZipFS) has(name string) bool {
-	return !strings.Contains(name, "!") && zipEntry(u.z, name) != nil
+	if outer, entry, nested := strings.Cut(name, "!"); nested {
+		return u.apk != "" && strings.EqualFold(outer, u.apk) && !strings.Contains(entry, "!") && zipEntry(u.apkZ, entry) != nil
+	}
+	return zipEntry(u.z, name) != nil
 }
 
 // openRoot opens the file name, by its name from the zip's root, not
@@ -289,6 +469,14 @@ func (u *unityZipFS) openRoot(name string) (io.ReaderAt, int64, error) {
 	miss := func() (io.ReaderAt, int64, error) {
 		missUnity(u.path, name)
 		return nil, 0, fmt.Errorf("%w: %q", unity.ErrMissing, name)
+	}
+	if nested && u.apk != "" && strings.EqualFold(outer, u.apk) { // the APK open already
+		e := zipEntry(u.apkZ, entry)
+		if e == nil {
+			return miss()
+		}
+		traceUnity(u.path, u.apk+"!"+e.Name)
+		return u.file(u.apkF, u.apkSize, e, name, maxNested)
 	}
 	f := zipEntry(u.z, outer)
 	if f == nil {
@@ -551,11 +739,22 @@ func openUnity(data string, code bool) (*unityBuild, error) {
 		}
 		u := &unityZipFS{path: zipPath, f: f, size: st.Size(), z: z, dir: dir}
 		b := &unityBuild{fs: u, closer: f}
+		if apk, in, nested := strings.Cut(dir, "!"); nested {
+			shared, err := openSplitData(zipPath, apk)
+			if err != nil {
+				f.Close()
+				return nil, err
+			}
+			a := shared.apk
+			u.apk, u.apkF, u.apkSize, u.apkZ, u.dir = a.name, a.r, a.size, a.z, in
+			b.closer = closeBoth{f, releaser{shared}}
+		}
+		inner, _, _ := u.data()
 		var files []*zip.File
 		if code {
 			codeUnity(zipPath, dir)
-			for _, e := range z.File {
-				if isUnityCode(dir, e.Name) {
+			for _, e := range inner.File {
+				if isUnityCode(u.dir, e.Name) {
 					files = append(files, e)
 				}
 			}
@@ -565,7 +764,7 @@ func openUnity(data string, code bool) (*unityBuild, error) {
 			if !keep[i] {
 				continue
 			}
-			traceUnity(zipPath, e.Name)
+			traceUnity(zipPath, u.named(e.Name))
 			if dll, err := u.read(e); err == nil { // code that can't be read is left out
 				b.dlls = append(b.dlls, dll)
 			}
@@ -622,6 +821,30 @@ func openUnity(data string, code bool) (*unityBuild, error) {
 		})
 	}
 	return b, nil
+}
+
+// openSplitData is the shared files (sharedFiles) of the zip of split
+// APKs at zipPath, held, whose APK with the game's assets is apk, and
+// which holds a build's data folder: that APK is inflated once, into a
+// file, not into memory, and its stored files are read where they are.
+func openSplitData(zipPath, apk string) (*pkgFiles, error) {
+	shared, err := sharedFiles(zipPath)
+	if err != nil {
+		return nil, err
+	}
+	if shared.apk == nil || !strings.EqualFold(shared.apk.name, apk) {
+		shared.release()
+		return nil, fmt.Errorf("%w: %q", unity.ErrMissing, apk)
+	}
+	return shared, nil
+}
+
+// releaser closes by releasing the shared files it holds.
+type releaser struct{ p *pkgFiles }
+
+func (r releaser) Close() error {
+	r.p.release()
+	return nil
 }
 
 // unityCodeKept is which of the n assemblies of a build's code are

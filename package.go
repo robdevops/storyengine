@@ -726,6 +726,9 @@ type pkgFiles struct {
 	byName   map[string]*zip.File
 	closer   io.Closer
 	inflated string // the inflated APK in apkDir they are read from, if any
+	// apk is the APK in the package they are of, if they are not the
+	// package's own: by its name there, read from r, of size bytes, as z.
+	apk *nestedAPK
 
 	inkOnce sync.Once
 	ink     *inkIndex // the textures and clips, indexed once (inkIndexOf)
@@ -837,6 +840,15 @@ func (p *pkgFiles) names() []string { return slices.Sorted(maps.Keys(p.byName)) 
 // pkgReadHook, if set, is told the name of each file pkgFiles reads in
 // full, and pkgPrefixHook of each it reads the start of, for tests.
 var pkgReadHook, pkgPrefixHook func(name string)
+
+// nestedAPK is an APK in a package, open: its name there, and its zip,
+// read from r, of size bytes.
+type nestedAPK struct {
+	name string
+	r    io.ReaderAt
+	size int64
+	z    *zip.Reader
+}
 
 // apkDirs is the folder a package's nested APK is inflated into, once
 // (STATE_DIR/story-cache/apk, set by the server); none for a file of its
@@ -986,20 +998,33 @@ func openPkgFiles(pkg, digest string) (*pkgFiles, error) {
 			f.Close()
 			return nil, fmt.Errorf("%scan't be read as a package: %w", in, err)
 		}
-		return indexFiles(z, f), nil
+		files := indexFiles(z, f)
+		files.apk = &nestedAPK{name: apk.Name, r: io.NewSectionReader(f, off, int64(apk.UncompressedSize64)), size: int64(apk.UncompressedSize64), z: z}
+		return files, nil
 	}
 	name, err := inflateAPK(pkg, digest, apk)
 	if err != nil {
 		return nil, fmt.Errorf("%s%w", in, err)
 	}
-	az, err := zip.OpenReader(name)
+	af, err := os.Open(name)
 	if apkDir() == "" {
 		os.Remove(name) // a file of its own: it goes once closed
 	}
 	if err != nil {
+		return nil, err
+	}
+	st, err := af.Stat()
+	if err != nil {
+		af.Close()
+		return nil, err
+	}
+	az, err := zip.NewReader(af, st.Size())
+	if err != nil {
+		af.Close()
 		return nil, fmt.Errorf("%scan't be read as a package: %w", in, err)
 	}
-	files := indexFiles(&az.Reader, az)
+	files := indexFiles(az, af)
+	files.apk = &nestedAPK{name: apk.Name, r: af, size: st.Size(), z: az}
 	if apkDir() != "" {
 		files.inflated = name
 	}

@@ -410,3 +410,36 @@ func TestPackageHugeJSON(t *testing.T) {
 		t.Fatalf("read: %v", err)
 	}
 }
+
+// TestPackageSplitInk: a zip of split APKs whose base.apk, stored or
+// compressed, holds no Unity build is read as before, by its assets: the
+// same stories, with their app, none of them Unity's, and its base.apk
+// only listed to tell, neither inflated to a file nor kept open.
+func TestPackageSplitInk(t *testing.T) {
+	for _, stored := range []bool{false, true} {
+		t.Run(fmt.Sprint("stored ", stored), func(t *testing.T) {
+			dir := t.TempDir()
+			pkg := filepath.Join(dir, "game.zip")
+			writeFiles(t, dir, map[string]string{"game.zip": splitPackage(t, map[string]string{"assets/StoryData_en.txt": gameStory("Alice", "Hello, Bob here."), "assets/StoryData_de.txt": gameStory("Alice", "Hallo, Bob.")}, stored)})
+			before := apkInflations.Load()
+			if d := unityZipData(pkg); d != "" {
+				t.Errorf("a Unity build at %q", d)
+			}
+			vs, notes := scanPackage(pkg, "alice")
+			if got := ids(vs); !slices.Equal(got, []string{"alice_de", "alice_en"}) || len(notes) > 0 {
+				t.Fatalf("ids %v, notes %q", got, notes)
+			}
+			for _, v := range vs {
+				if v.readerEngine() == unityEngine || v.app == nil || v.archive != pkg {
+					t.Errorf("%s: %+v", v.id, v)
+				}
+			}
+			if packageKey(vs, readerCacheRevisions) == "" {
+				t.Error("no key")
+			}
+			if n := apkInflations.Load() - before; n != 0 || sharedOf(pkg) != nil {
+				t.Errorf("%d inflations, shared %v", n, sharedOf(pkg) != nil)
+			}
+		})
+	}
+}
