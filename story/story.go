@@ -955,9 +955,29 @@ func (s *Story) splitPauses() error {
 // pauseAt finds body's first pause outside an <<if>> and <<silently>>:
 // a link whose text is a delay, with no passage. at and end are where
 // the link starts and ends, inside its inside.
+//
+// A pause's link text, trimmed and lower-cased, starts with "delay"
+// (delayLink). Only ASCII letters lower-case to those letters, and
+// lower-casing turns no other rune into a space, so a body with no
+// "[[" followed by spaces and "delay", in any case, has no pause: it is
+// skipped without the regex. The matches are walked one at a time,
+// stopping at the first pause.
 func pauseAt(body string) (at, end int, inside string, ok bool) {
+	if !mayPause(body) {
+		return 0, 0, "", false
+	}
 	depth, silent := 0, 0
-	for _, m := range macroOrLink.FindAllStringSubmatchIndex(body, -1) {
+	for pos := 0; pos < len(body); {
+		m := macroOrLink.FindStringSubmatchIndex(body[pos:])
+		if m == nil {
+			break
+		}
+		for i := range m {
+			if m[i] >= 0 {
+				m[i] += pos
+			}
+		}
+		pos = m[1] // every match is at least two bytes long
 		switch {
 		case m[2] >= 0:
 			switch name, _ := macroName(body[m[2]:m[3]]); name {
@@ -982,6 +1002,23 @@ func pauseAt(body string) (at, end int, inside string, ok bool) {
 		}
 	}
 	return 0, 0, "", false
+}
+
+// mayPause reports whether body has a "[[" followed by spaces (as
+// strings.TrimSpace reads them) and "delay" in any mix of ASCII case,
+// which every pause has: at any "[[", not only one a link starts at.
+func mayPause(body string) bool {
+	for i := 0; ; {
+		j := strings.Index(body[i:], "[[")
+		if j < 0 {
+			return false
+		}
+		i += j + 1 // "[[[" has a "[[" at the next byte too
+		t := strings.TrimLeftFunc(body[i+1:], unicode.IsSpace)
+		if len(t) >= 5 && t[0]|0x20 == 'd' && t[1]|0x20 == 'e' && t[2]|0x20 == 'l' && t[3]|0x20 == 'a' && t[4]|0x20 == 'y' {
+			return true
+		}
+	}
 }
 
 // passageName is a header's name: the text after "::", without the
