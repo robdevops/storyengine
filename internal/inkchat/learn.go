@@ -29,7 +29,7 @@ type Options struct {
 	// Kept are the globals a play keeps across plays (Turn.Vars).
 	Kept []string
 	// Conf is a stored Engine.Conf: New takes its findings and skips
-	// detection and calibration.
+	// detection.
 	Conf []byte
 	// Log, if set, is told the kind of each error end a Step meets
 	// ("ranout", "error"), with no story text.

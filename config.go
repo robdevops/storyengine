@@ -27,7 +27,7 @@ type config struct {
 }
 
 // The defaults of the settings.
-const defaultMemLimit = "64MiB"
+const defaultMemLimit = "512MiB"
 
 // loadConfig reads the settings through getenv (os.Getenv), failing with a
 // message that names the setting.

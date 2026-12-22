@@ -50,6 +50,9 @@ type State struct {
 	p    *Program
 	info *progInfo
 	c    *core
+	// spare is a core no one else holds, kept for Continue's next mark
+	// to reuse.
+	spare *core
 
 	// OnLine, if set, is called at the end of every Continue with the
 	// globals that Continue changed, in the order they first changed:
@@ -117,7 +120,31 @@ type core struct {
 
 	text   string
 	textOK bool
+
+	// undo, while marking, records each map write since mark, so that
+	// rewind can take it back (see mark).
+	marking bool
+	undo    []undoEntry
 }
+
+// undoEntry is one map write since mark: the map, the key and the value
+// it had before, if any.
+type undoEntry struct {
+	m   mapKind
+	key string
+	had bool
+	n   int
+	v   Value
+}
+
+type mapKind uint8
+
+const (
+	mTemps mapKind = iota
+	mVisits
+	mTurns
+	mGlobals
+)
 
 // cowFlags marks the copy-on-write maps of one core that are shared.
 type cowFlags struct{ temps, visits, turns, globals atomic.Bool }
@@ -140,6 +167,7 @@ func (c *core) copy() *core {
 	n.choices = append([]pending(nil), c.choices...)
 	n.errs = append([]string(nil), c.errs...)
 	n.changed = append([]string(nil), c.changed...)
+	n.marking, n.undo = false, nil
 	c.shared.temps.Store(true)
 	c.shared.visits.Store(true)
 	c.shared.turns.Store(true)
@@ -161,6 +189,10 @@ func (c *core) setTemp(name string, v Value) {
 		c.temps = cloneMap(c.temps)
 		c.shared.temps.Store(false)
 	}
+	if c.marking {
+		old, had := c.temps[name]
+		c.undo = append(c.undo, undoEntry{m: mTemps, key: name, had: had, v: old})
+	}
 	c.temps[name] = v
 }
 
@@ -168,6 +200,10 @@ func (c *core) incVisit(path string) {
 	if c.shared.visits.Load() {
 		c.visits = cloneMap(c.visits)
 		c.shared.visits.Store(false)
+	}
+	if c.marking {
+		old, had := c.visits[path]
+		c.undo = append(c.undo, undoEntry{m: mVisits, key: path, had: had, n: old})
 	}
 	c.visits[path]++
 }
@@ -177,6 +213,10 @@ func (c *core) setTurn(path string, turn int) {
 		c.turns = cloneMap(c.turns)
 		c.shared.turns.Store(false)
 	}
+	if c.marking {
+		old, had := c.turns[path]
+		c.undo = append(c.undo, undoEntry{m: mTurns, key: path, had: had, n: old})
+	}
 	c.turns[path] = turn
 }
 
@@ -185,7 +225,68 @@ func (c *core) setGlobalRaw(name string, v Value) {
 		c.globals = cloneMap(c.globals)
 		c.shared.globals.Store(false)
 	}
+	if c.marking {
+		old, had := c.globals[name]
+		c.undo = append(c.undo, undoEntry{m: mGlobals, key: name, had: had, v: old})
+	}
 	c.globals[name] = v
+}
+
+// mark is Continue's look-ahead snapshot, the same as copy but for the
+// maps: rather than share them copy-on-write, which makes the next write
+// to each copy the whole map, c keeps writing them in place and records
+// each write, for rewind to take back. Only one mark is held at a time;
+// unmark drops it, rewind goes back to it.
+// into, when not nil, is a core no one else holds, reused for the mark.
+func (c *core) mark(into *core) *core {
+	n := into
+	if n == nil {
+		n = &core{}
+	}
+	eval, out, choices := n.eval[:0], n.out[:0], n.choices[:0]
+	*n = *c
+	n.eval = append(eval, c.eval...)
+	n.out = append(out, c.out...)
+	n.choices = append(choices, c.choices...)
+	n.errs = append([]string(nil), c.errs...)
+	n.changed = append([]string(nil), c.changed...)
+	n.marking, n.undo = false, nil
+	c.marking, c.undo = true, c.undo[:0]
+	return n
+}
+
+// unmark drops the mark: c keeps what it wrote.
+func (c *core) unmark() { c.marking, c.undo = false, c.undo[:0] }
+
+// rewind takes back c's map writes since snap, its mark, and returns snap
+// with c's maps, now as they were at the mark: the state at the mark.
+func (c *core) rewind(snap *core) *core {
+	for i := len(c.undo) - 1; i >= 0; i-- {
+		u := &c.undo[i]
+		switch u.m {
+		case mTemps:
+			restore(c.temps, u.key, u.had, u.v)
+		case mVisits:
+			restore(c.visits, u.key, u.had, u.n)
+		case mTurns:
+			restore(c.turns, u.key, u.had, u.n)
+		case mGlobals:
+			restore(c.globals, u.key, u.had, u.v)
+		}
+	}
+	snap.temps, snap.visits, snap.turns, snap.globals = c.temps, c.visits, c.turns, c.globals
+	snap.shared = c.shared
+	snap.undo = c.undo[:0]
+	c.unmark()
+	return snap
+}
+
+func restore[V any](m map[string]V, key string, had bool, v V) {
+	if had {
+		m[key] = v
+	} else {
+		delete(m, key)
+	}
 }
 
 // current is the object at the pointer, or nil.
@@ -591,7 +692,7 @@ func (s *State) Continue() (string, error) {
 // continueInternal is ContinueInternal; it reports whether a runtime
 // error other than running out stopped the play.
 func (s *State) continueInternal() (text string, failed bool) {
-	s.c.out = s.c.out[:0:0]
+	s.c.out = s.c.out[:0]
 	s.c.dirty()
 	s.c.safeExit = false
 	s.c.batch, s.c.changed = true, nil
@@ -602,6 +703,9 @@ func (s *State) continueInternal() (text string, failed bool) {
 				if !ok {
 					panic(r)
 				}
+				// An error drops a mark still held, as it drops the
+				// snapshot: the play keeps what it wrote.
+				s.c.unmark()
 				s.addError(re.msg)
 				if s.c.stop != EndRanOut {
 					failed = true
@@ -620,20 +724,22 @@ func (s *State) continueInternal() (text string, failed bool) {
 					n := len(snap.currentText())
 					if t != snap.currentText() {
 						if len(t) >= n && t[n-1] == '\n' {
-							s.c = snap
+							s.c, s.spare = s.c.rewind(snap), s.c
 							snap = nil
 							break
 						}
-						snap = nil
+						s.c.unmark()
+						s.spare, snap = snap, nil
 					}
 				}
 				if s.c.endsInNewline() {
 					if s.c.canContinue() {
 						if snap == nil {
-							snap = s.c.copy()
+							snap, s.spare = s.c.mark(s.spare), nil
 						}
-					} else {
-						snap = nil
+					} else if snap != nil {
+						s.c.unmark()
+						s.spare, snap = snap, nil
 					}
 				}
 			}
@@ -642,7 +748,7 @@ func (s *State) continueInternal() (text string, failed bool) {
 			}
 		}
 		if snap != nil {
-			s.c = snap
+			s.c, s.spare = s.c.rewind(snap), s.c
 		}
 		if !s.c.canContinue() && len(s.c.choices) == 0 && !s.c.safeExit {
 			s.c.stop = EndRanOut

@@ -76,6 +76,10 @@ type Program struct {
 	// rt is what the runtime works out once per program (runtime.go).
 	rtOnce sync.Once
 	rt     *progInfo
+
+	// reached is reach's answer, worked out once (analyze.go).
+	reachOnce sync.Once
+	reached   map[*Object]bool
 }
 
 // Load reads a compiled ink JSON file. A UTF-8 byte order mark is
