@@ -232,7 +232,7 @@ each package, redrawn in place and erased before its line is printed;
 
 // slim's progress bar, for each package: the share of it that each of
 // its stages ends at, as measured: playing (reading and playing the
-// package, playPrint), repacking (writing the copy), replaying
+// package, playPrint), writing the copy, replaying
 // (reading and playing the copy), then comparing the two.
 const (
 	slimPlayedShare  = 0.48
@@ -451,7 +451,7 @@ func runSlim(job slimJob, verbose bool, out io.Writer, fail func(string, ...any)
 				dest, plural(uses.unreadablePictures, "story picture", "story pictures"))
 		}
 	}
-	bar.Stage("repacking", slimPlayedShare, slimWrittenShare)
+	bar.Stage("writing", slimPlayedShare, slimWrittenShare)
 	var step func(done, total int64)
 	if bar != nil {
 		step = bar.Step
