@@ -1694,6 +1694,18 @@ written but for tags; and the word before a day's number in its
 checkpoint's label, `Round 2` for a word "Round". Without them the
 engine's own are used: `[user is away]`, its reminder and `Day 2`.
 
+A Unity build's reader takes them, in every language, from the I2
+terms the game shows them with, chosen by key and never by their text:
+the busy line from the contact's away text (the one `Others` term
+whose key ends in ` AwayText`), else the game's away status; the
+reminder from its reminder notification; the day word from the header
+of its day statistics. A term the language lacks falls back as the
+source says, as a line's does. A word is taken only if it is one line,
+not blank, at most 80 characters (40 for the day word), with no `[[`,
+`<<` or `>>`, the day word one word with no digit, and the others
+wholly in brackets once put in them; else the engine's own stays, and
+the story's notes say which and why, with code names only.
+
 `storyengine check` counts what was left out, by kind, and the links
 it could not follow. It shows none of the game's text.
 

@@ -17,8 +17,9 @@ import (
 // STORYENGINE_LOCAL_PACKAGE, a zip or folder, as a story in each of its
 // languages, and logs counts only: the stories, the graph's terms each
 // language resolves, what the graph reader left out, deaths that lead to
-// a decision, and in each language the lines holding '<' and the lines
-// wholly in brackets. It prints no names or text from the game. It skips
+// a decision, in each language the lines holding '<' and the lines
+// wholly in brackets, and which of storyengine's small texts take the
+// game's words. It prints no names or text from the game. It skips
 // unless that is set:
 //
 //	STORYENGINE_LOCAL_PACKAGE=PKG go test -tags local -run TestUnityLangLocal -count=1 -v .
@@ -83,6 +84,9 @@ func TestUnityLangLocal(t *testing.T) {
 			}
 		}
 		t.Logf("%s: %d of %d terms resolved, %d with '<', %d bracketed", l.code, resolved, len(terms), angled, bracketed)
+		w, wordNotes := canvasWords(d.set, l.raw)
+		t.Logf("%s: the game's words: busy line %t, reminder %t, day labels %t; %d left in storyengine's English",
+			l.code, w.Busy != "", w.Waiting != "", w.Day != "", len(wordNotes))
 	}
 	for _, v := range vs {
 		st, err := readVariant(v)
