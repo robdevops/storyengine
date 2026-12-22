@@ -19,6 +19,7 @@ type config struct {
 	StoryDir             string  // STORY_DIR: the story files; default the stories folder in StateDir
 	Speed                float64 // STORY_SPEED: every wait and pause is multiplied by it
 	MemLimit             int64   // STORY_MEMLIMIT, in bytes
+	MemLimitSet          bool    // STORY_MEMLIMIT isn't blank: else run defaults MemLimit from the cgroup
 	Rate                 int     // STORY_RATE: the posts a minute signalbot lets the addon make in a chat
 	Burst                int     // STORY_BURST: and how many at once
 	// STORY_TRANSLATIONS: an address to fetch translation and corrections
@@ -26,7 +27,8 @@ type config struct {
 	Translations string
 }
 
-// The defaults of the settings.
+// The defaults of the settings. With STORY_MEMLIMIT unset, run sets the
+// memory limit from the cgroup's instead, when there is one (chooseMemLimit).
 const defaultMemLimit = "512MiB"
 
 // loadConfig reads the settings through getenv (os.Getenv), failing with a
@@ -77,7 +79,9 @@ func loadConfig(getenv func(string) string) (config, error) {
 		}
 	}
 	var err error
-	if c.MemLimit, err = parseSize(cmp.Or(strings.TrimSpace(getenv("STORY_MEMLIMIT")), defaultMemLimit)); err != nil {
+	ml := strings.TrimSpace(getenv("STORY_MEMLIMIT"))
+	c.MemLimitSet = ml != ""
+	if c.MemLimit, err = parseSize(cmp.Or(ml, defaultMemLimit)); err != nil {
 		errs = append(errs, fmt.Errorf("STORY_MEMLIMIT: %v", err))
 	}
 	return c, errors.Join(errs...)
