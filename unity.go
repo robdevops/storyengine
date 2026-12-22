@@ -436,12 +436,15 @@ func il2cppFiles(data string, has func(name string) bool) (meta, bin, why string
 	if meta == "" {
 		return "", "", ""
 	}
-	lower := strings.ToLower(data)
-	if root, ok := strings.CutSuffix(lower, strings.ToLower(il2cppAndroidData)); ok && (root == "" || strings.HasSuffix(root, "/") || strings.HasSuffix(root, "!")) {
-		bin, why = il2cppAndroid(data[:len(root)], has)
-		return meta, bin, why
+	// The suffixes are cut from data itself, their case ignored, not from
+	// data lowered, whose length can differ from data's.
+	if n := len(data) - len(il2cppAndroidData); n >= 0 && strings.EqualFold(data[n:], il2cppAndroidData) {
+		if root := data[:n]; root == "" || strings.HasSuffix(root, "/") || strings.HasSuffix(root, "!") {
+			bin, why = il2cppAndroid(root, has)
+			return meta, bin, why
+		}
 	}
-	if strings.HasSuffix(lower, unityAppSuffix+"/"+unityAppData) {
+	if app := unityAppSuffix + "/" + unityAppData; len(data) >= len(app) && strings.EqualFold(data[len(data)-len(app):], app) {
 		return meta, "", "its IL2CPP code is for macOS, which storyengine can't read"
 	}
 	beside := func(name string) string {

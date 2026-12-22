@@ -1293,6 +1293,9 @@ func TestIL2CPPFiles(t *testing.T) {
 		{"Bob_Data", []string{"Bob_Data/" + desktop, "GameAssembly.dll"}, desktop, "", "its IL2CPP code is for Windows, which storyengine can't read"},
 		{"Bob.app/Contents/Resources/Data", []string{"Bob.app/Contents/Resources/Data/" + desktop, "Bob.app/Contents/Frameworks/GameAssembly.dylib"}, desktop, "", "its IL2CPP code is for macOS, which storyengine can't read"},
 		{"xassets/bin/Data", []string{"xassets/bin/Data/" + android, "xassets/bin/GameAssembly.so"}, android, "xassets/bin/GameAssembly.so", ""},
+		// A path whose lowered form is longer, or shorter, than it is.
+		{"/home/\u0130/assets/bin/Data", []string{"/home/\u0130/assets/bin/Data/" + android, "/home/\u0130/" + arm64}, android, "/home/\u0130/" + arm64, ""},
+		{"/home/\u212a/Bob.app/Contents/Resources/Data", []string{"/home/\u212a/Bob.app/Contents/Resources/Data/" + desktop}, desktop, "", "its IL2CPP code is for macOS, which storyengine can't read"},
 	} {
 		has := func(name string) bool {
 			return slices.ContainsFunc(c.names, func(n string) bool { return strings.EqualFold(n, name) })
@@ -1461,6 +1464,28 @@ func TestUnityOpenRoot(t *testing.T) {
 	}
 	if u.has("config.arm64_v8a.apk!lib/arm64-v8a/libil2cpp.so") || !u.has("CONFIG.arm64_v8a.apk") {
 		t.Error("has")
+	}
+
+	// A split compressed in the zip, as the Play Store's are: it is read
+	// into memory, then its library.
+	dp := filepath.Join(t.TempDir(), "deflated.zip")
+	if err := os.WriteFile(dp, zipBytes(t, files, true), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ubd, err := openUnity(dp+"!base/assets/bin/Data", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ubd.Close()
+	stop = traceUnityStart(dp)
+	r, n, err := ubd.fs.(*unityZipFS).openRoot("config.arm64_v8a.apk!lib/arm64-v8a/libil2cpp.so")
+	traced = stop()
+	got := make([]byte, max(n, 0))
+	if err == nil {
+		_, err = r.ReadAt(got, 0)
+	}
+	if err != nil || !bytes.Equal(got, lib) || !traced["config.arm64_v8a.apk!lib/arm64-v8a/libil2cpp.so"] {
+		t.Errorf("a compressed split: %q, %v, traced %v", got, err, traced)
 	}
 
 	defer func(n uint64) { maxNested = n }(maxNested)
