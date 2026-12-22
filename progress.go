@@ -213,11 +213,16 @@ func (p *progress) drawLocked(force bool) {
 		p.timer = nil
 	}
 	line := p.line(pct)
+	if line == "" { // too narrow a terminal: what is drawn would wrap
+		p.clearLocked()
+		return
+	}
 	io.WriteString(p.w, "\r"+line+"\x1b[K")
 	p.shown, p.shownPct, p.last = line, pct, now
 }
 
-// line is the bar's text at pct, cut to fit the terminal.
+// line is the bar's text at pct, cut to fit the terminal; "" if the
+// bar itself would not fit.
 func (p *progress) line(pct int) string {
 	filled := pct * progressBarCells / 100
 	bar := fmt.Sprintf("  [%s%s]  %3d%%", strings.Repeat(progressFull, filled), strings.Repeat(progressEmpty, progressBarCells-filled), pct)
@@ -236,6 +241,9 @@ func (p *progress) line(pct int) string {
 	}
 	room-- // leave the rightmost column free, where some terminals wrap
 	room -= displayWidth(bar)
+	if room < 0 {
+		return "" // not even the bar fits: draw nothing
+	}
 	if displayWidth(head)+displayWidth(tail) > room {
 		tail = cutWidth(tail, max(room-displayWidth(head), 0))
 		head = cutWidth(head, max(room-displayWidth(tail), 0))

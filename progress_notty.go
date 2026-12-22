@@ -4,11 +4,10 @@ package main
 
 import "os"
 
-// isTerminal reports whether f is a character device, as a terminal is.
-func isTerminal(f *os.File) bool {
-	info, err := f.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
-}
+// isTerminal is false on these systems, so no bar is drawn: NUL is a
+// character device on Windows, and conhost shows ANSI escapes as text.
+// The output is then exactly the headless output.
+func isTerminal(*os.File) bool { return false }
 
-// terminalCols is 0, unknown: the bar is drawn for defaultCols.
+// terminalCols is 0, unknown.
 func terminalCols(*os.File) int { return 0 }

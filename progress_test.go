@@ -59,7 +59,7 @@ func TestProgressRender(t *testing.T) {
 		t.Fatalf("control characters: %q", got)
 	}
 	// a narrow terminal: the line is cut to fit, the bar kept
-	for _, cols := range []int{60, 40, 20} {
+	for _, cols := range []int{60, 40, 31} {
 		term.Reset()
 		p := testBar(&term, c, cols)
 		p.Begin(strings.Repeat("Alice ", 20))
@@ -68,10 +68,73 @@ func TestProgressRender(t *testing.T) {
 		if strings.Contains(line, "\r") {
 			line = line[strings.LastIndex(line, "\r")+1:]
 		}
-		if w := displayWidth(line); cols > 40 && w > cols-1 || !strings.Contains(line, "[") || !strings.Contains(line, "%") {
+		if w := displayWidth(line); w > cols-1 || !strings.Contains(line, "[") || !strings.Contains(line, "%") {
 			t.Errorf("%d columns: %d wide: %q", cols, w, line)
 		}
 	}
+	// narrower than the bar: nothing is drawn, so nothing wraps, and a
+	// line drawn before the terminal narrowed is taken off
+	for _, cols := range []int{30, 20, 1} {
+		term.Reset()
+		p := testBar(&term, c, cols)
+		p.Begin("alice.apk")
+		p.Stage("reading", 0, 1)
+		p.Step(1, 2)
+		p.End()
+		if term.Len() != 0 {
+			t.Errorf("%d columns: %q", cols, term.String())
+		}
+	}
+	term.Reset()
+	width := 80
+	p = &progress{w: &term, clock: c, cols: func() int { return width }, cmd: "slim", hi: 1, shownPct: -1}
+	p.Begin("alice.apk")
+	width = 20
+	c.advance(time.Second)
+	p.Step(1, 2)
+	if got, want := term.String(), barLine("alice.apk", 0, "")+progressClear; got != want {
+		t.Fatalf("narrowed:\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestAnswerReloadDeadline(t *testing.T) {
+	// a client that asked for progress and stopped reading: the answer
+	// gives up, so the next reload isn't held up behind it
+	server, client := net.Pipe()
+	defer client.Close()
+	done := make(chan struct{})
+	go func() {
+		answerReload(server, 2, nil, 50*time.Millisecond)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the answer blocked on a client that doesn't read")
+	}
+	server.Close()
+	// a client that reads gets the answer, with or without a deadline
+	for _, wait := range []time.Duration{0, time.Second} {
+		server, client := net.Pipe()
+		go func() {
+			answerReload(server, 1, nil, wait)
+			server.Close()
+		}()
+		b, err := io.ReadAll(client)
+		client.Close()
+		if err != nil || string(b) != "Added 1 story\n" {
+			t.Fatalf("wait %v: %q %v", wait, b, err)
+		}
+	}
+	server, client = net.Pipe()
+	go func() {
+		answerReload(server, 0, errors.New("no stories"), 0)
+		server.Close()
+	}()
+	if b, _ := io.ReadAll(client); string(b) != "error: no stories\n" {
+		t.Fatalf("error: %q", b)
+	}
+	client.Close()
 }
 
 func TestProgressRateLimit(t *testing.T) {

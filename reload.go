@@ -179,17 +179,31 @@ func (s *server) listenReload() (net.Listener, error) {
 					progress = reloadProgressTo(c)
 				}
 				n, err := s.reloadProgress(progress)
-				c.SetWriteDeadline(time.Time{}) // the answer waits for no progress line's deadline
-				if err != nil {
-					fmt.Fprintln(c, "error:", err)
-				} else {
-					fmt.Fprintf(c, "Added %s\n", plural(n, "story", "stories"))
+				wait := time.Duration(0) // a plain reload's one line, into an empty buffer, can't block
+				if progress != nil {
+					wait = reloadWriteWait // a client that stopped reading must not hold up later reloads
 				}
+				answerReload(c, n, err, wait)
 			}
 			c.Close()
 		}
 	}()
 	return l, nil
+}
+
+// answerReload writes a reload's answer to c: within wait if it isn't
+// 0, else with no deadline, as a plain reload always has.
+func answerReload(c net.Conn, n int, err error, wait time.Duration) {
+	deadline := time.Time{}
+	if wait > 0 {
+		deadline = time.Now().Add(wait)
+	}
+	c.SetWriteDeadline(deadline)
+	if err != nil {
+		fmt.Fprintln(c, "error:", err)
+	} else {
+		fmt.Fprintf(c, "Added %s\n", plural(n, "story", "stories"))
+	}
 }
 
 // reloadProgressTo is a reload's progress, written to c as progress
