@@ -56,7 +56,9 @@ const readSlack = time.Second
 const holdFor = time.Hour
 
 // counted reports whether signalbot takes a token for op.
-func counted(op addon.Op) bool { return op.Op == "post" || op.Op == "react" }
+func counted(op addon.Op) bool {
+	return op.Op == "post" || op.Op == "react" || op.Op == draftEditOp
+}
 
 // every is the time signalbot takes to put back one token.
 func (s *server) every() time.Duration { return time.Minute / time.Duration(s.cfg.Rate) }
@@ -220,6 +222,11 @@ func (s *server) renameLocked(ch *chat, id, to string) {
 	}
 	if p := ch.Play; p != nil {
 		swap(&p.AskPost)
+		for k, v := range p.Drafts {
+			if v == id {
+				p.Drafts[k] = to
+			}
+		}
 	}
 	swap(&ch.EndPost)
 	swap(&ch.ListPost)

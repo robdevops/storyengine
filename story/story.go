@@ -31,6 +31,10 @@ const startLabel = "Start of Story"
 
 // Story is a parsed story.
 type Story struct {
+	// Drafts says the story's lines edit messages already posted
+	// (Result's Drafts), with struck-through words: it plays only where
+	// the chat's network can do both.
+	Drafts  bool
 	IFPath  string   // external program played through RemGlk
 	IFZCode bool     // choose the Z-machine interpreter
 	Title   string   // from the StoryTitle passage, or the caller's name, without a build stamp (Unstamped)

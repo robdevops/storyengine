@@ -86,6 +86,18 @@ type Result struct {
 	// Ticks are the lines of a <<countdown>>, by their place in Lines:
 	// each comes a second after the line before it.
 	Ticks []int `json:",omitempty"`
+	// Waits is, for each of Lines, the wait before it as the story
+	// authors it (see Span), in place of the chat's reading-time pace;
+	// nil, or a line's nil, for that pace. Fast mode scales it down.
+	Waits [][]Span `json:",omitempty"`
+	// System marks the app's own lines, by their place in Lines, such as
+	// someone signing on: shown in italics, with no speaker's name and
+	// no brackets, and typed by nobody.
+	System map[int]bool `json:",omitempty"`
+	// Drafts are the lines that post a message and then edit it, by their
+	// place in Lines (see Draft): their Lines are the text as it stands.
+	// Only a Story with Drafts has them.
+	Drafts map[int]Draft `json:",omitempty"`
 }
 
 // IncomingPicturePrompt is the chat's label for a picture awaiting consent.
@@ -595,7 +607,7 @@ func (s *Story) renderResult(p *Passage, v Vars, seen Visits, temp Vars, prev st
 	r, err := s.render(p, v, seen, temp, prev, sim, interactive, continuation)
 	if err == nil && r.Decision == nil {
 		if _, ok := s.Ending(p.Name); ok { // listed in StoryEndings: its links are not followed
-			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, Audio: r.Audio, PictureOffers: r.PictureOffers, PictureRequests: r.PictureRequests, Voices: r.Voices, Player: r.Player, Thoughts: r.Thoughts, Ticks: r.Ticks}
+			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, Audio: r.Audio, PictureOffers: r.PictureOffers, PictureRequests: r.PictureRequests, Voices: r.Voices, Player: r.Player, Thoughts: r.Thoughts, Ticks: r.Ticks, Waits: r.Waits, System: r.System, Drafts: r.Drafts}
 		}
 	}
 	return r, err

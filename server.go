@@ -105,6 +105,10 @@ type server struct {
 
 	clips clipCache // the sound clips posted, read outside s.mu (audio.go)
 
+	// draftCaps, if set, says in place of the bot whether a network can
+	// play a story's drafts (canDraft): for tests.
+	draftCaps func(network string) bool
+
 	saveMu sync.Mutex // one save at a time, so the last one written is the newest
 }
 
