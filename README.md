@@ -29,7 +29,7 @@ In a group, only `/story` (or `/story list`) and starting a story work:
 the bot reacts 📩 (👌 on Telegram) and the list or the story comes to you
 in a DM; other story commands get no answer there.
 
-Unity games support starting over with `/story restart`. Checkpoint rewinds and revisiting past choices are unavailable for Unity games.
+Unity games support starting over with `/story restart`. Checkpoint rewinds and revisiting past choices are unavailable for Unity games made with Fungus or whose story is their code; a Unity game of SceneCanvas graphs has both after an ending, as a Twee story does.
 
 - **Resetting:** `/story reset The Relay Station` or `/story "The Relay Station" reset`
   clears the game’s saved
@@ -207,6 +207,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 | The `.nge` node-graph XML format | Supported | [The `.nge` format](docs/FORMAT.md#stories-in-the-nge-node-graph-xml-format) |
 | Unity builds made with [Fungus](https://github.com/snozbot/fungus) (Mono builds, whose code is .NET IL) | Supported, read from the build | [Unity builds with Fungus](docs/FORMAT.md#stories-in-unity-builds-with-fungus) |
 | Unity chat games whose story is their own C# code (Mono builds) | Supported, played by running that code; needs a chat that can edit posts and show struck-through text; not in the web player | [Chat games whose story is their code](docs/FORMAT.md#chat-games-whose-story-is-their-code) |
+| Unity chat games made with IL2CPP whose story is SceneCanvas node graphs, their lines I2 Localization terms, in an Android package or a zip of split APKs | Supported, read from the build, a story in each of the game's languages | [Unity builds with SceneCanvas graphs](docs/FORMAT.md#stories-in-unity-builds-with-scenecanvas-graphs) |
 | [ink](https://www.inklestudios.com/ink/) chat games, compiled to JSON in an Android package, with XNB pictures and MP3 voice messages | Supported, interpreted as it plays; not in the web player | [Compiled ink packages](docs/FORMAT.md#compiled-ink-packages) |
 
 Any of the Android packages above, and a Unity build, zipped, in an
@@ -214,8 +215,8 @@ Android package or in a folder, can be made slim with `storyengine slim` ([Slim
 packages](docs/FORMAT.md#slim-packages)).
 
 Being looked at, not started: games built with XNA (`.xnb` content),
-parser games, and Unity games that keep their story in a node graph of
-their own.
+parser games, and other Unity games that keep their story in a node
+graph of their own.
 
 A story in any format plays the same way: as if written in Twee, so
 endings, rewinds and checkpoints work alike. A short sample,
@@ -525,6 +526,18 @@ game's name field takes. Without either permission both are asked with
 nothing offered, and the log says once which permission would have
 given what was missing. The game saves them
 with its other values in `story.json`, as it saves typed ones.
+
+**A Unity game of SceneCanvas graphs.** An Android game made in Unity
+with IL2CPP whose story is SceneCanvas node graphs, its lines I2
+Localization terms, is read from its package, an `.apk` or the zip of
+split APKs the Play Store gives (`base.apk` and its ABI's split), put
+in a folder of its own or in the stories folder as any package. It is a
+story in each of the game's languages, `/story mygame_en`,
+`mygame_de`…, English first (docs/FORMAT.md, Stories in Unity builds
+with SceneCanvas graphs). Its lines come with the game's own waits and
+typing time, in real time; the busy line, the reminder of a question
+unanswered and the day labels are the game's own words in the story's
+language, where the game has them.
 
 **Moving a game's package out of its folder.** A game folder's stories
 take the folder's name as their id; the same package in the stories
