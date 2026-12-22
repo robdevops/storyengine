@@ -301,9 +301,10 @@ Or by hand:
    tar -xzf storyengine-linux-amd64.tar.gz && sudo install -D -m 755 storyengine-linux-amd64/storyengine /opt/signalbot-addons/storyengine
    ```
 
-   **Startup cache.** The first load converts and checks each story package,
+   **Startup cache.** The first load converts and reads each story package,
    including `.slim.zip` archives, and logs `NAME: reading (N stories)…`
-   as each one starts, so a slow first start shows what it is on. Later
+   as each one starts, so a slow first start shows what it is on. It
+   doesn't check them; run `storyengine check` for their problems. Later
    starts log `(cached)` for unchanged packages. Keep the original files
    in place. The engine still scans the archives and reconnects
    resources such as pictures and maps. Changes to

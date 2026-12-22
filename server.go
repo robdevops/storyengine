@@ -335,7 +335,8 @@ func (s *server) finish(st saved) {
 
 // loadStories reads every .twee, .tw and .txt file in the story
 // directory, then each folder story's variants, then those of each
-// package file there (droppedIn), logging how many problems each has; a
+// package file there (droppedIn), logging how many problems each story
+// file has (folders and packages aren't checked: readVariants); a
 // story that can't be parsed is left out, as is a second one with the
 // same id, so a file beside a folder or package keeps its id. Each
 // story's extra stories are stories too, those of a story's languages
@@ -452,6 +453,9 @@ func (s *server) loadStories() error {
 				}
 			}
 		}
+	}
+	if len(packaged) > 0 {
+		s.log.Printf("stories from folders and packages aren't checked at start; run storyengine check for their problems")
 	}
 	scan.next("")
 	s.shareExtraTitles()
@@ -593,10 +597,11 @@ func checked(st *story.Story, err error) read {
 	return read{st: st, problems: len(story.Check(st))}
 }
 
-// readVariants reads and checks each of a folder's or package's
-// variants, as many at once as there are CPUs: each language is read on
-// its own, and reading them one by one can outlast the bot's wait for
-// the engine to start.
+// readVariants reads each of a folder's or package's variants, as many
+// at once as there are CPUs: each language is read on its own, and
+// reading them one by one can outlast the bot's wait for the engine to
+// start. They are not checked: story.Check over a game's every language
+// costs more than reading it, so storyengine check reports their problems.
 func readVariants(vs []variant) []read {
 	reads := make([]read, len(vs))
 	sem := make(chan struct{}, runtime.GOMAXPROCS(0))
@@ -605,7 +610,8 @@ func readVariants(vs []variant) []read {
 		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			reads[i] = checked(readVariant(v))
+			st, err := readVariant(v)
+			reads[i] = read{st: st, err: err}
 		})
 	}
 	wg.Wait()

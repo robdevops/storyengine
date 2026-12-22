@@ -734,8 +734,10 @@ A group's playthrough saved by an older version is dropped at start
 is kept in memory only. So are the maps drawn, the latest 6.
 
 `storyengine.log` (rotated past 4 MiB at startup) records stories loaded, with
-how many problems each has ("story mystory: 2 problems; run storyengine
-check"), starts, stops, pauses, reminders, fast mode turned on or off,
+how many problems each story file has ("story mystory: 2 problems; run
+storyengine check"; folders and packages aren't checked at start, as
+that costs more than reading them, and the log says to run `storyengine
+check` for theirs), starts, stops, pauses, reminders, fast mode turned on or off,
 a chat's language set, endings found, a group's `/story` gone on
 to a DM or its post failed, a map that can't be drawn, and what a
 parser game's interpreter wrote to stderr, without the game's paths. It never holds a

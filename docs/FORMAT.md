@@ -1804,5 +1804,8 @@ It reports:
   fixes were skipped; a fix file that can't be read is a warning, and
   the story is read without it. It prints no text of the fixes.
 
-The bot also checks each story when it starts, and writes how many
-problems it has to `storyengine.log`.
+The bot also checks each story file when it starts, and writes how many
+problems it has to `storyengine.log`. Folders and packages are only
+read when it starts, not checked: checking every language of a game
+costs more than reading it, so the log says to run `storyengine check`
+for their problems.

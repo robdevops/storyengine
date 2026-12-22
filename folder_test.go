@@ -288,3 +288,27 @@ func TestLooseFiles(t *testing.T) {
 		t.Errorf("an author's folder: %d variants, notes %q", len(vs), notes)
 	}
 }
+
+// TestFolderNotCheckedAtLoad: a folder's languages are read at start but
+// not checked, which costs more than reading them: the log has no count
+// of a language's problems, and says to run check, which reports them.
+func TestFolderNotCheckedAtLoad(t *testing.T) {
+	r := newRig(t, nil)
+	g := writeGarden(t, filepath.Join(r.dir, "stories"), map[string]string{
+		"waypoints_fr.json":  `{"Start": [{"type": "void", "js": "gameData.story.list = [\"a\"];"}, {"type": "waypoint", "js": "\"Nowhere\""}]}`,
+		"categories_fr.json": `[]`,
+	})
+	r.restart(nil)
+	if r.s.stories["garden_fr"] == nil {
+		t.Fatal("no garden_fr")
+	}
+	if logs := r.logs.String(); strings.Contains(logs, "problems;") ||
+		!strings.Contains(logs, "stories from folders and packages aren't checked at start; run storyengine check for their problems") {
+		t.Errorf("log:\n%s", logs)
+	}
+	var out bytes.Buffer
+	checkFiles([]string{"-v", g}, &out)
+	if !strings.Contains(out.String(), "isn't a passage") {
+		t.Errorf("check:\n%s", out.String())
+	}
+}

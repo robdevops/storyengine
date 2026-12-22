@@ -14,7 +14,7 @@ import (
 // Shared changes to snapshots, parsing or validation bump cacheVersion.
 // Changes confined to one reader or the Android package layer bump only
 // its revision. Zero revisions preserve keys written before this split.
-const cacheVersion = 11
+const cacheVersion = 12
 
 type cacheRevisions struct {
 	unity, twee, graph, waypoints, ink, android int
@@ -91,7 +91,6 @@ const cacheHeaderSize = 2*sha256.Size + 1 // hex digest and newline
 
 type cacheEntry struct {
 	Snapshot story.Snapshot
-	Problems int
 }
 
 // The first line checks both the inputs and the entire payload. Verify it
@@ -149,7 +148,7 @@ func cachedReads(path, key string, vs []variant) []read {
 			if x.Sound {
 				st.Sound = inkSound(v.archive)
 			}
-			reads[i] = read{st: st, problems: e.Problems}
+			reads[i] = read{st: st}
 			continue
 		}
 		if x.Voices != nil && x.Voices.Open {
@@ -181,7 +180,7 @@ func cachedReads(path, key string, vs []variant) []read {
 			}
 			st.Map = m
 		}
-		reads[i] = read{st: st, problems: e.Problems}
+		reads[i] = read{st: st}
 	}
 	return reads
 }
@@ -222,7 +221,7 @@ func saveReads(path, key string, reads []read) error {
 	enc := json.NewEncoder(io.MultiWriter(f, h))
 	enc.SetEscapeHTML(false)
 	for _, r := range reads {
-		if err = enc.Encode(cacheEntry{r.st.Snapshot(), r.problems}); err != nil {
+		if err = enc.Encode(cacheEntry{r.st.Snapshot()}); err != nil {
 			return err
 		}
 	}
