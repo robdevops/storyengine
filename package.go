@@ -149,6 +149,7 @@ func packageStories(pkg, name string, report ...func(error)) ([]variant, []strin
 	app.list = func(prefix string, limit uint64) [][]byte { return readAppFiles(pkg, prefix, limit) }
 	app.files = func() *appFiles { return openAppFiles(pkg) }
 	vs, notes := scanFiles(dir, name, names, byPath, ink)
+	app.noScreens = !slices.ContainsFunc(vs, func(v variant) bool { return v.readerEngine() == tweeEngine })
 	if len(vs) > 0 && vs[0].readerEngine() == inkEngine { // a compiled-ink story's app is read through its shared files, its APK inflated once
 		app.open = sharedReader(pkg)
 	}
