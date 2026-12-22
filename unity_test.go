@@ -27,6 +27,10 @@ import (
 	"github.com/robdevops/storyengine/internal/crunch/crunchtest"
 	"github.com/robdevops/storyengine/internal/fungus"
 	"github.com/robdevops/storyengine/internal/fungus/fungustest"
+	"github.com/robdevops/storyengine/internal/il2cpp"
+	"github.com/robdevops/storyengine/internal/il2cpp/il2cpptest"
+	"github.com/robdevops/storyengine/internal/scenecanvas"
+	sct "github.com/robdevops/storyengine/internal/scenecanvas/scenecanvastest"
 	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/layout"
 	"github.com/robdevops/storyengine/internal/unity/unitytest"
@@ -1187,5 +1191,323 @@ func TestUnityBuildsOfOneGame(t *testing.T) {
 	checkPaths([]string{stories}, false, &out)
 	if want := "gate mac.zip: left out: it is the same Unity game as gate linux.zip, alice-at-the-gate\n"; !strings.Contains(out.String(), want) {
 		t.Errorf("check:\n%s", out.String())
+	}
+}
+
+// canvasBuild is a build's data folder of one SceneCanvas graph: Alice
+// greets Bob, and the story ends.
+func canvasBuild() sct.Build {
+	return sct.Build{
+		Contacts: []string{"Alice", "Bob"},
+		Canvases: []sct.Canvas{{Nodes: []sct.Node{
+			{Class: "StartNode", Next: sct.To(0, 1)},
+			{Class: "TextNode", Next: sct.To(0, 2), Text: "Hello, Bob.", From: 1, Seconds: 1},
+			{Class: "EndNode", Text: "Goodbye, Alice."},
+		}}},
+	}
+}
+
+// canvasIL2CPP is canvasBuild's code as IL2CPP makes it: its native
+// library and its metadata.
+func canvasIL2CPP(t *testing.T) (bin, meta []byte) {
+	t.Helper()
+	d, err := sct.Domain()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return il2cpptest.FromDomain(d)
+}
+
+// canvasAt is canvasBuild's data folder at data, with more files, by
+// their paths from where data is.
+func canvasAt(data string, more map[string][]byte) map[string][]byte {
+	files := map[string][]byte{}
+	for name, b := range canvasBuild().FS() {
+		files[data+"/"+name] = b
+	}
+	maps.Copy(files, more)
+	return files
+}
+
+// zipBytes is a zip of files, by their paths in it: stored, or compressed
+// if deflate.
+func zipBytes(t *testing.T, files map[string][]byte, deflate bool) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		h := &zip.FileHeader{Name: name, Method: zip.Store}
+		if deflate {
+			h.Method = zip.Deflate
+		}
+		w, err := z.CreateHeader(h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Write(files[name])
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// TestIL2CPPFiles: the IL2CPP code of a build is found where its platform
+// puts it: an Android package's in the APK's lib/, arm64 first, then
+// x86_64, or in its split beside base.apk, config.ABI.apk or
+// split_config.ABI.apk; a computer's beside its data folder. A 32-bit
+// Android build, and a Windows or macOS one, can't be read, and say so; a
+// library looked for and not found is the first looked for.
+func TestIL2CPPFiles(t *testing.T) {
+	const (
+		android = "Managed/Metadata/global-metadata.dat"
+		desktop = "il2cpp_data/Metadata/global-metadata.dat"
+		arm64   = "lib/arm64-v8a/libil2cpp.so"
+		bits32  = "a 32-bit IL2CPP build, which storyengine can't read"
+	)
+	for _, c := range []struct {
+		data           string
+		names          []string
+		meta, bin, why string
+	}{
+		{"assets/bin/Data", []string{"assets/bin/Data/" + android, arm64}, android, arm64, ""},
+		{"assets/bin/Data", []string{"assets/bin/Data/" + android, "LIB/x86_64/libil2cpp.so", "lib/armeabi-v7a/libil2cpp.so"}, android, "lib/x86_64/libil2cpp.so", ""},
+		{"assets/bin/Data", []string{"assets/bin/Data/" + android, "lib/armeabi-v7a/libil2cpp.so", arm64}, android, arm64, ""},
+		{"assets/bin/Data", []string{"assets/bin/Data/" + android, "lib/armeabi-v7a/libil2cpp.so"}, android, "", bits32},
+		{"assets/bin/Data", []string{"assets/bin/Data/" + android, "lib/x86/libil2cpp.so"}, android, "", bits32},
+		{"assets/bin/Data", []string{"assets/bin/Data/" + android}, android, arm64, ""},
+		{"assets/bin/Data", []string{arm64}, "", "", ""},
+		{"Game/assets/bin/Data", []string{"Game/assets/bin/Data/" + android, "Game/" + arm64}, android, "Game/" + arm64, ""},
+		// A split zip: the data in base.apk, the library in its ABI's split.
+		{"base.apk!assets/bin/Data", []string{"base.apk!assets/bin/Data/" + android, "config.xxhdpi.apk", "config.arm64_v8a.apk"}, android, "config.arm64_v8a.apk!" + arm64, ""},
+		{"base.apk!assets/bin/Data", []string{"base.apk!assets/bin/Data/" + android, "split_config.arm64_v8a.apk"}, android, "split_config.arm64_v8a.apk!" + arm64, ""},
+		{"base.apk!assets/bin/Data", []string{"base.apk!assets/bin/Data/" + android, "config.x86_64.apk", "config.armeabi_v7a.apk"}, android, "config.x86_64.apk!lib/x86_64/libil2cpp.so", ""},
+		{"base.apk!assets/bin/Data", []string{"base.apk!assets/bin/Data/" + android, "config.arm64_v8a.apk", "base.apk!" + arm64}, android, "base.apk!" + arm64, ""},
+		{"base.apk!assets/bin/Data", []string{"base.apk!assets/bin/Data/" + android, "config.armeabi_v7a.apk"}, android, "", bits32},
+		{"base.apk!assets/bin/Data", []string{"base.apk!assets/bin/Data/" + android}, android, "base.apk!" + arm64, ""},
+		{"Splits/base.apk!assets/bin/Data", []string{"Splits/base.apk!assets/bin/Data/" + android, "Splits/config.arm64_v8a.apk"}, android, "Splits/config.arm64_v8a.apk!" + arm64, ""},
+		// A computer's.
+		{"Bob_Data", []string{"Bob_Data/" + desktop, "GameAssembly.so"}, desktop, "GameAssembly.so", ""},
+		{"/games/Bob/Bob_Data", []string{"/games/Bob/Bob_Data/" + desktop, "/games/Bob/GameAssembly.so"}, desktop, "/games/Bob/GameAssembly.so", ""},
+		{"Bob/Bob_Data", []string{"Bob/Bob_Data/" + desktop}, desktop, "Bob/GameAssembly.so", ""},
+		{"Bob_Data", []string{"Bob_Data/" + desktop, "GameAssembly.dll"}, desktop, "", "its IL2CPP code is for Windows, which storyengine can't read"},
+		{"Bob.app/Contents/Resources/Data", []string{"Bob.app/Contents/Resources/Data/" + desktop, "Bob.app/Contents/Frameworks/GameAssembly.dylib"}, desktop, "", "its IL2CPP code is for macOS, which storyengine can't read"},
+		{"xassets/bin/Data", []string{"xassets/bin/Data/" + android, "xassets/bin/GameAssembly.so"}, android, "xassets/bin/GameAssembly.so", ""},
+	} {
+		has := func(name string) bool {
+			return slices.ContainsFunc(c.names, func(n string) bool { return strings.EqualFold(n, name) })
+		}
+		meta, bin, why := il2cppFiles(c.data, has)
+		if meta != c.meta || bin != c.bin || why != c.why {
+			t.Errorf("%s %q: %q %q %q, want %q %q %q", c.data, c.names, meta, bin, why, c.meta, c.bin, c.why)
+		}
+	}
+}
+
+// TestUnityIL2CPP: an Android package of a build made with IL2CPP, with
+// no .NET code, is read by its IL2CPP code, its library found in the
+// APK's lib/ and traced with its metadata, and its classes laid out from
+// them; one whose library is missing notes it as missed, and a 32-bit one
+// gives its own error.
+func TestUnityIL2CPP(t *testing.T) {
+	bin, meta := canvasIL2CPP(t)
+	const data = "assets/bin/Data"
+	metaName := data + "/Managed/Metadata/global-metadata.dat"
+	write := func(more map[string][]byte) string {
+		t.Helper()
+		p := filepath.Join(t.TempDir(), "game.apk")
+		if err := os.WriteFile(p, zipBytes(t, canvasAt(data, more), true), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	p := write(map[string][]byte{metaName: meta, "lib/arm64-v8a/libil2cpp.so": bin, "lib/armeabi-v7a/libil2cpp.so": []byte("ELF")})
+	stop := traceUnityStart(p)
+	ub, err := openUnity(p+"!"+data, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	traced := stop()
+	if ub.il2cpp == nil || ub.il2cpp.err != nil || ub.il2cpp.binName != "lib/arm64-v8a/libil2cpp.so" || ub.il2cpp.binSize != int64(len(bin)) || !bytes.Equal(ub.il2cpp.meta, meta) {
+		t.Fatalf("its code: %+v", ub.il2cpp)
+	}
+	if !traced["lib/arm64-v8a/libil2cpp.so"] || !traced[metaName] || traced["lib/armeabi-v7a/libil2cpp.so"] {
+		t.Errorf("traced %v", traced)
+	}
+	im, err := il2cpp.Open(ub.il2cpp.bin, ub.il2cpp.binSize, ub.il2cpp.meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := unity.OpenBuild(ub.fs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, _ := unity.ParseVersion(b.Unity())
+	g, err := scenecanvas.Read(b, layout.NewFor(layout.IL2CPP(im), v))
+	b.Close()
+	ub.Close()
+	if err != nil || len(g.Canvases) != 1 || len(g.Contacts) != 2 {
+		t.Fatalf("its graphs: %+v, %v", g, err)
+	}
+	if _, err := readUnity(variant{unity: p + "!" + data}); !errors.Is(err, errCanvasNotYet) {
+		t.Errorf("read: %v", err)
+	}
+	var out bytes.Buffer
+	if checkFiles([]string{"-v", p}, &out); !strings.Contains(out.String(), errCanvasNotYet.Error()) {
+		t.Errorf("check:\n%s", out.String())
+	}
+
+	// Its library missing.
+	p = write(map[string][]byte{metaName: meta})
+	watch := watchUnity(p)
+	_, err = readUnity(variant{unity: p + "!" + data})
+	if w := watch(); !errors.Is(err, unity.ErrMissing) || !w.missed["lib/arm64-v8a/libil2cpp.so"] {
+		t.Errorf("no library: %v, missed %v", err, w.missed)
+	}
+	// 32-bit only.
+	p = write(map[string][]byte{metaName: meta, "lib/armeabi-v7a/libil2cpp.so": []byte("ELF")})
+	if _, err := readUnity(variant{unity: p + "!" + data}); err == nil || err.Error() != "a 32-bit IL2CPP build, which storyengine can't read" {
+		t.Errorf("32-bit: %v", err)
+	}
+	// No code at all.
+	p = write(nil)
+	if _, err := readUnity(variant{unity: p + "!" + data}); err == nil || err.Error() != "no .NET code in its Managed/ folder, and no IL2CPP code" {
+		t.Errorf("no code: %v", err)
+	}
+	// A library that isn't one.
+	p = write(map[string][]byte{metaName: meta, "lib/arm64-v8a/libil2cpp.so": []byte("Alice")})
+	if _, err := readUnity(variant{unity: p + "!" + data}); !errors.Is(err, il2cpp.ErrFormat) {
+		t.Errorf("not a library: %v", err)
+	}
+}
+
+// TestUnityIL2CPPDesktop: a computer's build made with IL2CPP has its
+// metadata in il2cpp_data/ and, for Linux, its library beside the data
+// folder, in a folder or a zip; a Windows build's can't be read.
+func TestUnityIL2CPPDesktop(t *testing.T) {
+	bin, meta := canvasIL2CPP(t)
+	const data = "Bob_Data"
+	files := canvasAt(data, map[string][]byte{data + "/il2cpp_data/Metadata/global-metadata.dat": meta, "GameAssembly.so": bin})
+	root := t.TempDir()
+	writeTree(t, filepath.Join(root, "bob"), files)
+	writeTree(t, root, map[string][]byte{"bob.zip": zipTree(t, "Bob", files, true)})
+	for _, at := range []string{filepath.Join(root, "bob", data), filepath.Join(root, "bob.zip") + "!Bob/" + data} {
+		ub, err := openUnity(at, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		code := ub.il2cpp
+		ub.Close()
+		if code == nil || code.err != nil || code.binSize != int64(len(bin)) {
+			t.Errorf("%s: its code %+v", at, code)
+		}
+		if _, err := readUnity(variant{unity: at}); !errors.Is(err, errCanvasNotYet) {
+			t.Errorf("%s: read: %v", at, err)
+		}
+	}
+	win := filepath.Join(root, "win")
+	delete(files, "GameAssembly.so")
+	files["GameAssembly.dll"] = []byte("MZ")
+	writeTree(t, win, files)
+	if _, err := readUnity(variant{unity: filepath.Join(win, data)}); err == nil || err.Error() != "its IL2CPP code is for Windows, which storyengine can't read" {
+		t.Errorf("windows: %v", err)
+	}
+}
+
+// TestUnityOpenRoot: a file outside the data folder is opened by its
+// name from the zip's root, or of an APK in the zip, stored or
+// compressed, within maxNested; it is traced by that name, and one that
+// isn't there is noted as missed.
+func TestUnityOpenRoot(t *testing.T) {
+	lib := []byte("Alice's library")
+	split := zipBytes(t, map[string][]byte{"lib/arm64-v8a/libil2cpp.so": lib}, true)
+	stored := zipBytes(t, map[string][]byte{"lib/x86_64/libil2cpp.so": lib}, false)
+	files := canvasAt("base/assets/bin/Data", nil)
+	files["config.arm64_v8a.apk"] = split
+	files["split_config.x86_64.apk"] = stored
+	files["lib/arm64-v8a/libil2cpp.so"] = lib
+	p := filepath.Join(t.TempDir(), "game.zip")
+	if err := os.WriteFile(p, zipBytes(t, files, false), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ub, err := openUnity(p+"!base/assets/bin/Data", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ub.Close()
+	u := ub.fs.(*unityZipFS)
+	stop, watch := traceUnityStart(p), watchUnity(p)
+	for _, name := range []string{"config.arm64_v8a.apk!lib/arm64-v8a/libil2cpp.so", "SPLIT_CONFIG.x86_64.apk!lib/x86_64/libil2cpp.so", "lib/arm64-v8a/libil2cpp.so"} {
+		r, n, err := u.openRoot(name)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got := make([]byte, n)
+		if _, err := r.ReadAt(got, 0); err != nil || !bytes.Equal(got, lib) {
+			t.Errorf("%s: %q, %v", name, got, err)
+		}
+	}
+	for _, name := range []string{"config.arm64_v8a.apk!lib/x86_64/libil2cpp.so", "config.x86_64.apk!lib/x86_64/libil2cpp.so", "lib/x86_64/libil2cpp.so"} {
+		if _, _, err := u.openRoot(name); !errors.Is(err, unity.ErrMissing) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	traced, w := stop(), watch()
+	if want := []string{"config.arm64_v8a.apk!lib/arm64-v8a/libil2cpp.so", "lib/arm64-v8a/libil2cpp.so", "split_config.x86_64.apk!lib/x86_64/libil2cpp.so"}; !slices.Equal(slices.Sorted(maps.Keys(traced)), want) {
+		t.Errorf("traced %v", traced)
+	}
+	if want := []string{"config.arm64_v8a.apk!lib/x86_64/libil2cpp.so", "config.x86_64.apk!lib/x86_64/libil2cpp.so", "lib/x86_64/libil2cpp.so"}; !slices.Equal(slices.Sorted(maps.Keys(w.missed)), want) {
+		t.Errorf("missed %v", w.missed)
+	}
+	if u.has("config.arm64_v8a.apk!lib/arm64-v8a/libil2cpp.so") || !u.has("CONFIG.arm64_v8a.apk") {
+		t.Error("has")
+	}
+
+	defer func(n uint64) { maxNested = n }(maxNested)
+	maxNested = uint64(len(lib)) - 1
+	ub2, err := openUnity(p+"!base/assets/bin/Data", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ub2.Close()
+	if _, _, err := ub2.fs.(*unityZipFS).openRoot("config.arm64_v8a.apk!lib/arm64-v8a/libil2cpp.so"); err == nil {
+		t.Error("over maxNested")
+	}
+}
+
+// TestUnityMonoKept: a build with .NET code is read as before, its
+// IL2CPP files never opened: a Fungus build with no flowchart gives the
+// error it gave, and one of SceneCanvas graphs, which no reader of .NET
+// code reads, is read as SceneCanvas graphs.
+func TestUnityMonoKept(t *testing.T) {
+	root := t.TempDir()
+	title := &fungustest.Scene{Path: "Assets/Title.unity"}
+	title.Object("Title", true)
+	files := map[string][]byte{gardenData + "/Managed/Metadata/global-metadata.dat": []byte("meta"), "GameAssembly.so": []byte("ELF")}
+	for name, b := range fungustest.Build(title) {
+		files[gardenData+"/"+name] = b
+	}
+	for name, b := range fungustest.Assemblies() {
+		files[gardenData+"/Managed/"+name+".dll"] = b
+	}
+	writeTree(t, root, map[string][]byte{"title.zip": zipTree(t, "Title", files, false)})
+	p := filepath.Join(root, "title.zip")
+	stop := traceUnityStart(p)
+	_, err := readUnity(variant{unity: p + "!Title/" + gardenData})
+	traced := stop()
+	if err == nil || err.Error() != "not a Fungus game, so storyengine can't read its story" {
+		t.Errorf("no flowchart: %v", err)
+	}
+	if len(traced) == 0 || traced["Title/"+gardenData+"/Managed/Metadata/global-metadata.dat"] || traced["Title/GameAssembly.so"] {
+		t.Errorf("traced %v", traced)
+	}
+
+	files = canvasAt(gardenData, nil)
+	for name, b := range sct.Assemblies() {
+		files[gardenData+"/Managed/"+name+".dll"] = b
+	}
+	writeTree(t, root, map[string][]byte{"canvas.zip": zipTree(t, "Canvas", files, false)})
+	if _, err := readUnity(variant{unity: filepath.Join(root, "canvas.zip") + "!Canvas/" + gardenData}); !errors.Is(err, errCanvasNotYet) {
+		t.Errorf("a Mono build of SceneCanvas graphs: %v", err)
 	}
 }

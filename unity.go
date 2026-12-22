@@ -17,6 +17,8 @@ import (
 
 	"github.com/robdevops/storyengine/internal/clr"
 	"github.com/robdevops/storyengine/internal/fungus"
+	"github.com/robdevops/storyengine/internal/il2cpp"
+	"github.com/robdevops/storyengine/internal/scenecanvas"
 	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/layout"
 	"github.com/robdevops/storyengine/story"
@@ -212,15 +214,7 @@ type unityZipFS struct {
 	total uint64
 }
 
-func (u *unityZipFS) entry(name string) *zip.File {
-	full := u.dir + "/" + name
-	for _, f := range u.z.File {
-		if strings.EqualFold(f.Name, full) {
-			return f
-		}
-	}
-	return nil
-}
+func (u *unityZipFS) entry(name string) *zip.File { return zipEntry(u.z, u.dir+"/"+name) }
 
 func (u *unityZipFS) Open(name string) (io.ReaderAt, int64, error) {
 	f := u.entry(name)
@@ -229,17 +223,24 @@ func (u *unityZipFS) Open(name string) (io.ReaderAt, int64, error) {
 		return nil, 0, fmt.Errorf("%w: %q", unity.ErrMissing, name)
 	}
 	traceUnity(u.path, f.Name)
+	return u.file(u.f, u.size, f, name, maxEntry)
+}
+
+// file is f, of the zip of size bytes in r: where it is if it is stored,
+// else read into memory within limit and the limits in all. name is
+// what an error calls it.
+func (u *unityZipFS) file(r io.ReaderAt, size int64, f *zip.File, name string, limit uint64) (io.ReaderAt, int64, error) {
 	if f.Method == zip.Store && f.CompressedSize64 == f.UncompressedSize64 {
 		off, err := f.DataOffset()
 		if err != nil {
 			return nil, 0, err
 		}
-		if off < 0 || off > u.size || f.UncompressedSize64 > uint64(u.size-off) { // its size as the zip says, not past its end
+		if off < 0 || off > size || f.UncompressedSize64 > uint64(size-off) { // its size as the zip says, not past its end
 			return nil, 0, fmt.Errorf("%w: %q runs past the end of the zip", unity.ErrFormat, name)
 		}
-		return io.NewSectionReader(u.f, off, int64(f.UncompressedSize64)), int64(f.UncompressedSize64), nil
+		return io.NewSectionReader(r, off, int64(f.UncompressedSize64)), int64(f.UncompressedSize64), nil
 	}
-	b, err := u.read(f)
+	b, err := u.readUpTo(f, limit)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -247,7 +248,10 @@ func (u *unityZipFS) Open(name string) (io.ReaderAt, int64, error) {
 }
 
 // read reads f into memory, within the limits.
-func (u *unityZipFS) read(f *zip.File) ([]byte, error) {
+func (u *unityZipFS) read(f *zip.File) ([]byte, error) { return u.readUpTo(f, maxEntry) }
+
+// readUpTo reads f into memory, within limit and maxNested in all.
+func (u *unityZipFS) readUpTo(f *zip.File, limit uint64) ([]byte, error) {
 	u.mu.Lock()
 	u.total += f.UncompressedSize64
 	over := u.total > maxNested
@@ -255,7 +259,59 @@ func (u *unityZipFS) read(f *zip.File) ([]byte, error) {
 	if over {
 		return nil, fmt.Errorf("its build is over %d MB in all", maxNested>>20)
 	}
-	return readEntry(f, maxEntry)
+	return readEntry(f, limit)
+}
+
+// zipEntry is the file name of z, its case ignored; nil if none.
+func zipEntry(z *zip.Reader, name string) *zip.File {
+	for _, f := range z.File {
+		if strings.EqualFold(f.Name, name) {
+			return f
+		}
+	}
+	return nil
+}
+
+// has reports whether the zip holds the file name, by its name from the
+// zip's root. A file of an APK in it, APK!ENTRY, is not looked for.
+func (u *unityZipFS) has(name string) bool {
+	return !strings.Contains(name, "!") && zipEntry(u.z, name) != nil
+}
+
+// openRoot opens the file name, by its name from the zip's root, not
+// from the data folder, or of an APK in the zip, as APK!ENTRY: where it
+// is if it is stored, else read into memory within maxNested, as all the
+// build's files are. It is traced by that name, the APK's and the
+// entry's as the zips have them, and noted with missUnity if it isn't
+// there.
+func (u *unityZipFS) openRoot(name string) (io.ReaderAt, int64, error) {
+	outer, entry, nested := strings.Cut(name, "!")
+	miss := func() (io.ReaderAt, int64, error) {
+		missUnity(u.path, name)
+		return nil, 0, fmt.Errorf("%w: %q", unity.ErrMissing, name)
+	}
+	f := zipEntry(u.z, outer)
+	if f == nil {
+		return miss()
+	}
+	if !nested {
+		traceUnity(u.path, f.Name)
+		return u.file(u.f, u.size, f, name, maxNested)
+	}
+	r, n, err := u.file(u.f, u.size, f, f.Name, maxNested)
+	if err != nil {
+		return nil, 0, err
+	}
+	z, err := zip.NewReader(r, n)
+	if err != nil {
+		return nil, 0, fmt.Errorf("%s can't be read as a package: %w", f.Name, err)
+	}
+	e := zipEntry(z, entry)
+	if e == nil {
+		return miss()
+	}
+	traceUnity(u.path, f.Name+"!"+e.Name)
+	return u.file(r, n, e, name, maxNested)
 }
 
 // unityTrace is, for each build being traced, by the zip's path as it
@@ -316,11 +372,159 @@ func traceUnityStart(path string) (stop func() map[string]bool) {
 }
 
 // unityBuild is a Unity build opened: its data folder's files, and its
-// code's assemblies.
+// code's assemblies, or, for a build made with IL2CPP, its IL2CPP code.
 type unityBuild struct {
 	fs     unity.FS
 	dlls   [][]byte
 	closer io.Closer
+	// il2cpp is the build's IL2CPP code, if its code is read and it has
+	// no assemblies but IL2CPP metadata; nil else.
+	il2cpp *il2cppCode
+}
+
+// il2cppCode is the code of a Unity build made with IL2CPP: its metadata,
+// and its native library, binSize bytes in bin, by binName; or err, why
+// they can't be read.
+type il2cppCode struct {
+	meta    []byte
+	bin     io.ReaderAt
+	binSize int64
+	binName string
+	closer  io.Closer
+	err     error
+}
+
+// The files of a Unity build made with IL2CPP. Its metadata is in its
+// data folder: Managed/Metadata in an Android package's, il2cpp_data/
+// Metadata in a computer's. Its native library is outside it: for
+// Android, in lib/ABI/ of the APK whose data folder is assets/bin/Data,
+// or of the ABI's split beside it, config.ABI.apk or split_config.ABI.apk
+// (the ABI's name with _ for -); for Linux, GameAssembly.so beside the
+// data folder.
+var il2cppMetadata = []string{"Managed/Metadata/global-metadata.dat", "il2cpp_data/Metadata/global-metadata.dat"}
+
+const (
+	il2cppAndroidData = "assets/bin/Data"
+	il2cppAndroidLib  = "libil2cpp.so"
+	il2cppLinuxLib    = "GameAssembly.so"
+	il2cppWindowsLib  = "GameAssembly.dll"
+)
+
+// il2cppABIs are the Android ABIs whose IL2CPP code is read, the first
+// found taken; il2cpp32ABIs are those of 32-bit code, which isn't.
+var (
+	il2cppABIs   = []string{"arm64-v8a", "x86_64"}
+	il2cpp32ABIs = []string{"armeabi-v7a", "x86"}
+	il2cppSplits = []string{"config.", "split_config."}
+)
+
+// il2cppFiles is where the IL2CPP code of the Unity build whose data
+// folder is data is, has saying whether a file is there, by its path, with
+// /, from where data is from: a zip's root, with APK!ENTRY for a file of
+// an APK in the zip, or a folder's. meta is the metadata, by its name in
+// the data folder; "" if there is none, and so no IL2CPP code. bin is the
+// native library, by its path as has takes it: the first that is there,
+// or, if none is, the first looked for. why, if not "", is why the code
+// can't be read, as for a 32-bit build.
+func il2cppFiles(data string, has func(name string) bool) (meta, bin, why string) {
+	for _, m := range il2cppMetadata {
+		if has(data + "/" + m) {
+			meta = m
+			break
+		}
+	}
+	if meta == "" {
+		return "", "", ""
+	}
+	lower := strings.ToLower(data)
+	if root, ok := strings.CutSuffix(lower, strings.ToLower(il2cppAndroidData)); ok && (root == "" || strings.HasSuffix(root, "/") || strings.HasSuffix(root, "!")) {
+		bin, why = il2cppAndroid(data[:len(root)], has)
+		return meta, bin, why
+	}
+	if strings.HasSuffix(lower, unityAppSuffix+"/"+unityAppData) {
+		return meta, "", "its IL2CPP code is for macOS, which storyengine can't read"
+	}
+	beside := func(name string) string {
+		if dir := path.Dir(data); dir != "." {
+			return dir + "/" + name
+		}
+		return name
+	}
+	switch {
+	case has(beside(il2cppLinuxLib)):
+		return meta, beside(il2cppLinuxLib), ""
+	case has(beside(il2cppWindowsLib)):
+		return meta, "", "its IL2CPP code is for Windows, which storyengine can't read"
+	}
+	return meta, beside(il2cppLinuxLib), ""
+}
+
+// il2cppAndroid is the native library of the Android build at root, ""
+// for a zip's root, else the folder with / or APK with ! that holds
+// assets/bin/Data, with the reason, if any, its code is not read, as
+// il2cppFiles gives them.
+func il2cppAndroid(root string, has func(name string) bool) (bin, why string) {
+	lib := func(abi string) string { return "lib/" + abi + "/" + il2cppAndroidLib }
+	apk, split := strings.CutSuffix(root, "!")
+	splits := ""
+	if dir := path.Dir(apk); split && dir != "." {
+		splits = dir + "/"
+	}
+	find := func(abis []string) string {
+		for _, abi := range abis {
+			if has(root + lib(abi)) {
+				return root + lib(abi)
+			}
+			if !split {
+				continue
+			}
+			for _, pre := range il2cppSplits {
+				if s := splits + pre + strings.ReplaceAll(abi, "-", "_") + ".apk"; has(s) {
+					return s + "!" + lib(abi)
+				}
+			}
+		}
+		return ""
+	}
+	if bin := find(il2cppABIs); bin != "" {
+		return bin, ""
+	}
+	if find(il2cpp32ABIs) != "" {
+		return "", "a 32-bit IL2CPP build, which storyengine can't read"
+	}
+	return root + lib(il2cppABIs[0]), ""
+}
+
+// openIL2CPP opens the IL2CPP code of the build whose data folder, as
+// il2cppFiles takes it, is data, and whose files are in fs: the metadata
+// by its name there, the library with open; nil if it has none.
+func openIL2CPP(fs unity.FS, data string, has func(string) bool, open func(name string) (io.ReaderAt, int64, io.Closer, error)) *il2cppCode {
+	meta, bin, why := il2cppFiles(data, has)
+	switch {
+	case meta == "":
+		return nil
+	case why != "":
+		return &il2cppCode{err: errors.New(why)}
+	}
+	r, n, err := fs.Open(meta)
+	if err != nil {
+		return &il2cppCode{err: err}
+	}
+	if c, ok := r.(io.Closer); ok {
+		defer c.Close()
+	}
+	if n < 0 || uint64(n) > maxNested {
+		return &il2cppCode{err: fmt.Errorf("its IL2CPP metadata is over %d MB", maxNested>>20)}
+	}
+	mb := make([]byte, n)
+	if _, err := r.ReadAt(mb, 0); err != nil && !(errors.Is(err, io.EOF) && n == 0) {
+		return &il2cppCode{err: err}
+	}
+	br, bn, closer, err := open(bin)
+	if err != nil {
+		return &il2cppCode{err: err}
+	}
+	return &il2cppCode{meta: mb, bin: br, binSize: bn, binName: bin, closer: closer}
 }
 
 // openUnity opens the build whose data folder v.unity names, and reads
@@ -362,6 +566,12 @@ func openUnity(data string, code bool) (*unityBuild, error) {
 				b.dlls = append(b.dlls, dll)
 			}
 		}
+		if code && len(b.dlls) == 0 {
+			b.il2cpp = openIL2CPP(u, dir, u.has, func(name string) (io.ReaderAt, int64, io.Closer, error) {
+				r, n, err := u.openRoot(name)
+				return r, n, nil, err
+			})
+		}
 		return b, nil
 	}
 	b := &unityBuild{fs: tracedDirFS{data, unity.DirFS(data)}}
@@ -390,6 +600,22 @@ func openUnity(data string, code bool) (*unityBuild, error) {
 				b.dlls = append(b.dlls, dll)
 			}
 		}
+	}
+	if code && len(b.dlls) == 0 {
+		b.il2cpp = openIL2CPP(b.fs, filepath.ToSlash(data), dirHas(data), func(name string) (io.ReaderAt, int64, io.Closer, error) {
+			file := filepath.FromSlash(name)
+			f, err := os.Open(file)
+			if err != nil {
+				return nil, 0, nil, fmt.Errorf("%w: %q", unity.ErrMissing, filepath.Base(file))
+			}
+			st, err := f.Stat()
+			if err != nil {
+				f.Close()
+				return nil, 0, nil, err
+			}
+			traceUnityFile(data, file)
+			return f, st.Size(), f, nil
+		})
 	}
 	return b, nil
 }
@@ -459,10 +685,30 @@ func unityCodeRank(name string) int {
 	return rankGame
 }
 
+// dirHas is has of il2cppFiles for the build in a folder whose data
+// folder is data: a file in it is found as unity.DirFS finds it, its
+// case ignored, any other by its path.
+func dirHas(data string) func(name string) bool {
+	return func(name string) bool {
+		if rest, ok := strings.CutPrefix(name, filepath.ToSlash(data)+"/"); ok {
+			r, _, err := unity.DirFS(data).Open(rest)
+			if c, ok := r.(io.Closer); ok {
+				c.Close()
+			}
+			return err == nil
+		}
+		st, err := os.Stat(filepath.FromSlash(name))
+		return err == nil && st.Mode().IsRegular()
+	}
+}
+
 // Close closes the build's files.
 func (b *unityBuild) Close() {
 	if b.closer != nil {
 		b.closer.Close()
+	}
+	if b.il2cpp != nil && b.il2cpp.closer != nil {
+		b.il2cpp.closer.Close()
 	}
 }
 
@@ -488,13 +734,21 @@ func readUnity(v variant) (*story.Story, error) {
 		}
 	}
 	if len(d.Assemblies()) == 0 {
-		return nil, errors.New("no .NET code in its Managed/ folder")
+		return readUnityIL2CPP(v, ub)
 	}
 	b, err := unity.OpenBuild(ub.fs)
 	if err != nil {
 		return nil, err
 	}
 	defer b.Close()
+	// SceneCanvas graphs are looked for only where the Fungus and chat
+	// readers both fail, so a build read today keeps its story.
+	orCanvas := func(err error) (*story.Story, error) {
+		if isUnityCanvas(ub) {
+			return readUnityCanvas(v, ub, b, layout.CLR(&d))
+		}
+		return nil, err
+	}
 	g, err := fungus.Read(b, layout.CLR(&d), &d)
 	if err != nil || !hasFlowchart(g) {
 		if c, cerr := unityChatIn(&d, code); cerr == nil { // a chat game whose story is its code (unitychat.go)
@@ -502,14 +756,14 @@ func readUnity(v variant) (*story.Story, error) {
 		}
 	}
 	if err != nil {
-		return nil, err
+		return orCanvas(err)
 	}
 	opts, derived := unityRules(&d, g)
 	opts.PictureName = unityPictureName
 	opts.ViewPictureName = unityViewPictureName
 	st, err := story.ParseFungus(g, v.title, opts)
 	if err != nil {
-		return nil, err
+		return orCanvas(err)
 	}
 	st.NoRewind = true
 	if bad > 0 {
@@ -530,6 +784,58 @@ func readUnity(v variant) (*story.Story, error) {
 	}
 	st.Derived = append(st.Derived, derived...)
 	return st, nil
+}
+
+// isUnityCanvas reports whether the build ub holds SceneCanvas graphs
+// (scenecanvas.Is). The probe opens files no Fungus read opens, so a
+// file absent from the zip is not passed to missUnity: slim copies of
+// Fungus builds drop such files on purpose.
+func isUnityCanvas(ub *unityBuild) bool {
+	fs := ub.fs
+	if u, ok := fs.(*unityZipFS); ok {
+		fs = unmissedFS{u}
+	}
+	b, err := unity.OpenBuild(fs)
+	if err != nil {
+		return false
+	}
+	defer b.Close()
+	return scenecanvas.Is(b)
+}
+
+// unmissedFS is the data folder of a zipped build as u opens it, but
+// noting no file missed.
+type unmissedFS struct{ u *unityZipFS }
+
+func (m unmissedFS) Open(name string) (io.ReaderAt, int64, error) {
+	if m.u.entry(name) == nil {
+		return nil, 0, fmt.Errorf("%w: %q", unity.ErrMissing, name)
+	}
+	return m.u.Open(name)
+}
+
+// readUnityIL2CPP reads the story of the Unity build ub, opened for v,
+// that has no .NET code: by its IL2CPP code, if it has that. Its classes
+// are laid out from that code; the Fungus and chat readers need .NET
+// code, so only its SceneCanvas graphs are read.
+func readUnityIL2CPP(v variant, ub *unityBuild) (*story.Story, error) {
+	code := ub.il2cpp
+	switch {
+	case code == nil:
+		return nil, errors.New("no .NET code in its Managed/ folder, and no IL2CPP code")
+	case code.err != nil:
+		return nil, code.err
+	}
+	im, err := il2cpp.Open(code.bin, code.binSize, code.meta)
+	if err != nil {
+		return nil, fmt.Errorf("its IL2CPP code: %w", err)
+	}
+	b, err := unity.OpenBuild(ub.fs)
+	if err != nil {
+		return nil, err
+	}
+	defer b.Close()
+	return readUnityCanvas(v, ub, b, layout.IL2CPP(im))
 }
 
 // unityPictureName names the picture of the sprite p refers to from
