@@ -335,3 +335,114 @@ func TestEndIDsStableInWeave(t *testing.T) {
 		t.Errorf("key of the text-less ending = %q", got)
 	}
 }
+
+// reachByMap is reach as it was first written, with maps keyed by place
+// and object: the bit sets must give the same objects.
+func reachByMap(p *Program) map[*Object]bool {
+	seen := map[pos]bool{}
+	got := map[*Object]bool{}
+	work := []pos{{p.Root, 0}}
+	push := func(t *Object) {
+		if t.Kind == KContainer {
+			work = append(work, pos{t, 0})
+		} else if t.Parent != nil && t.Index >= 0 {
+			work = append(work, pos{t.Parent, t.Index})
+		}
+	}
+	for len(work) > 0 {
+		at := work[len(work)-1]
+		work = work[:len(work)-1]
+		if seen[at] {
+			continue
+		}
+		seen[at] = true
+		got[at.c] = true
+		c, i := at.c, at.i
+		stopped := false
+		for ; i < len(c.Content) && !stopped; i++ {
+			o := c.Content[i]
+			if i > at.i && seen[pos{c, i}] {
+				stopped = true
+				break
+			}
+			seen[pos{c, i}] = true
+			got[o] = true
+			switch o.Kind {
+			case KContainer:
+				work = append(work, pos{o, 0})
+				stopped = true
+			case KDivert:
+				if !o.Var {
+					if t, err := ResolvePath(o, o.Target); err == nil {
+						push(t)
+					}
+				}
+				thread := i > 0 && c.Content[i-1].Kind == KCmd && c.Content[i-1].Text == "thread"
+				if o.Call == CallNone && !o.Cond && !thread {
+					stopped = true
+				}
+			case KDivertTarget:
+				if t, err := ResolvePath(p.Root, o.Target); err == nil {
+					push(t)
+				}
+			case KChoice:
+				if t, err := ResolvePath(o, o.Target); err == nil {
+					push(t)
+				}
+			case KCmd:
+				switch o.Text {
+				case "end", "done", "~ret", "->->":
+					stopped = true
+				}
+			}
+		}
+		if !stopped && c.Parent != nil && c.Index >= 0 {
+			work = append(work, pos{c.Parent, c.Index + 1})
+		}
+	}
+	return got
+}
+
+// A loop back into a container, a fall off the end of a content
+// container into its parent, a named-only knot nothing reaches, and a
+// knot reached only by a divert target: the bit sets agree with the maps.
+const reachStory = `{"inkVersion":21,"root":[
+["^Alice = Again?","\n",
+ ["^Bob = Once more","\n",null],
+ "ev","str","^Alice picks the blue kite","/str","/ev",{"*":".^.c-0","flg":20},
+ "ev","str","^Bob flies the red kite instead","/str","/ev",{"*":".^.c-1","flg":20},
+ {"c-0":["^Alice = Here we go.","\n",{"->":"0.0"},null],
+  "c-1":["ev",{"^->":"later"},"/ev",{"temp=":"k"},{"->":"k","var":true},null]}],
+"done",
+{"later":["^Bob = Later then.","\n","end",null],
+ "never":["^Alice = Nobody.","\n","end",null]}]}`
+
+func TestReachSets(t *testing.T) {
+	var ps []*Program
+	for _, f := range []string{"tokens.json", "nested.json", "unsupported.json", "prologue.json", "choice.json"} {
+		ps = append(ps, loadFile(t, f))
+	}
+	ps = append(ps, prog(t, endStory), prog(t, reachStory))
+	for i, p := range ps {
+		want := reachByMap(p)
+		got := p.reach()
+		n := 0
+		p.Root.Walk(func(o *Object) bool {
+			if got.has(o) != want[o] {
+				t.Errorf("program %d: %v reached %v, want %v", i, o, got.has(o), want[o])
+			}
+			if want[o] {
+				n++
+			}
+			return true
+		})
+		if n != len(want) {
+			t.Errorf("program %d: %d reached objects in the tree, %d in all", i, n, len(want))
+		}
+	}
+	p := prog(t, reachStory)
+	got := p.reach()
+	if !got.has(p.Knot("later")) || got.has(p.Knot("never")) {
+		t.Errorf("later reached %v, never reached %v", got.has(p.Knot("later")), got.has(p.Knot("never")))
+	}
+}

@@ -79,7 +79,7 @@ type Program struct {
 
 	// reached is reach's answer, worked out once (analyze.go).
 	reachOnce sync.Once
-	reached   map[*Object]bool
+	reached   objSet
 
 	// count is the number of objects, numbered 0 to count-1 by link.
 	count int
