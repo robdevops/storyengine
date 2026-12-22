@@ -1,19 +1,94 @@
 package main
 
 import (
-	"errors"
+	"cmp"
+	"fmt"
+	"slices"
 
+	"github.com/robdevops/storyengine/internal/i2"
+	"github.com/robdevops/storyengine/internal/scenecanvas"
 	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/layout"
 	"github.com/robdevops/storyengine/story"
 )
 
-// errCanvasNotYet is what reading a Unity build's SceneCanvas graphs
-// gives until their reader is joined to storyengine's.
-var errCanvasNotYet = errors.New("a Unity game of SceneCanvas graphs, which storyengine can't read yet")
+// A Unity build whose story is SceneCanvas graphs, their lines I2
+// Localization terms, is read as one story for each of the game's
+// languages storyengine has (unitylang.go): the graphs by package
+// scenecanvas, the terms by package i2, both laid out by one
+// layout.Layouts for the build's version of Unity, and the story made by
+// story.ParseSceneCanvas with each term in the story's language.
+
+// canvasData is what is kept of a build's SceneCanvas graphs once read:
+// the graphs, the I2 sources searched in I2's order, and notes on what
+// of them is left out, with counts and code names only.
+type canvasData struct {
+	game  *scenecanvas.Game
+	set   i2.Set
+	notes []string
+}
+
+// canvasDataOf reads the SceneCanvas graphs and the I2 sources of the
+// build b, whose script classes src describes.
+func canvasDataOf(b *unity.Build, src layout.Source) (*canvasData, error) {
+	ver, ok := unity.ParseVersion(b.Unity())
+	if !ok {
+		ver = unity.Unity2019 // as fungus.Read takes a build that doesn't say
+	}
+	l := layout.NewFor(src, ver)
+	g, err := scenecanvas.Read(b, l)
+	if err != nil {
+		return nil, err
+	}
+	srcs, notes, err := i2.Find(b, l)
+	if err != nil {
+		return nil, fmt.Errorf("its I2 sources: %w", err)
+	}
+	d := &canvasData{game: g, set: i2.Set(srcs), notes: notes}
+	for _, s := range srcs {
+		for _, n := range s.Notes {
+			d.notes = append(d.notes, "an I2 source: "+n)
+		}
+	}
+	if len(srcs) == 0 {
+		d.notes = append(d.notes, "no I2 source: each line is its term as the graph has it")
+	}
+	slices.Sort(d.notes)
+	d.notes = slices.Compact(d.notes)
+	return d, nil
+}
 
 // readUnityCanvas reads the SceneCanvas graphs of the Unity build b,
-// opened for v as ub, its classes laid out from src.
+// opened for v as ub, its classes laid out from src, as v's story.
 func readUnityCanvas(v variant, ub *unityBuild, b *unity.Build, src layout.Source) (*story.Story, error) {
-	return nil, errCanvasNotYet
+	d, err := canvasDataOf(b, src)
+	if err != nil {
+		return nil, err
+	}
+	return canvasStory(v, d)
+}
+
+// canvasStory is the story of v, in its language, English if it names
+// none, of the graphs and terms d.
+func canvasStory(v variant, d *canvasData) (*story.Story, error) {
+	code := cmp.Or(v.unityLang, "en")
+	langs, langNotes := canvasLangs(d.set)
+	var translate func(string) (string, bool)
+	if len(d.set) > 0 {
+		i := slices.IndexFunc(langs, func(l canvasLang) bool { return l.code == code })
+		if i < 0 {
+			return nil, fmt.Errorf("no language %s in this build", code)
+		}
+		set, raw := d.set, langs[i].raw
+		translate = func(term string) (string, bool) { return set.Text(term, raw) }
+	}
+	// NoRewind is not set: a day's restart and going back to an earlier
+	// choice are both offered after an ending.
+	st, err := story.ParseSceneCanvas(d.game, story.SceneCanvasOptions{Translate: translate, Title: v.title})
+	if err != nil {
+		return nil, err
+	}
+	st.Notes = append(st.Notes, d.notes...)
+	st.Notes = append(st.Notes, langNotes...)
+	return st, nil
 }

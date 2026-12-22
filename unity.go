@@ -326,6 +326,7 @@ var unityTrace = struct {
 // traceUnity notes that the file name of the zip at path is opened, if
 // that zip is traced.
 func traceUnity(path, name string) {
+	recordUnity(path, recordOpened, name) // for canvasGameOf's replay (unitylang.go)
 	unityTrace.Lock()
 	defer unityTrace.Unlock()
 	if t := unityTrace.zips[path]; t != nil {

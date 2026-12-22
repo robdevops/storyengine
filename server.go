@@ -214,6 +214,7 @@ func openServer(cfg config, clk clock, logger *log.Logger) (*server, saved, erro
 		pictureLoads: map[string]bool{}, pictureWaits: map[string]mapWait{}, pictureTurn: make(chan struct{}, 1),
 	}
 	setAPKDir(filepath.Join(cfg.StateDir, "story-cache", "apk"))
+	setUnityLangDir(filepath.Join(cfg.StateDir, "story-cache", "unity-langs"))
 	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Tools: s.tools(), Now: clk.Now, Changed: s.saveLoaded})
 	s.log = engineLogger{srv: s.srv, local: logger}
 	var st saved

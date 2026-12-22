@@ -1352,12 +1352,12 @@ func TestUnityIL2CPP(t *testing.T) {
 	if err != nil || len(g.Canvases) != 1 || len(g.Contacts) != 2 {
 		t.Fatalf("its graphs: %+v, %v", g, err)
 	}
-	if _, err := readUnity(variant{unity: p + "!" + data}); !errors.Is(err, errCanvasNotYet) {
+	if st, err := readUnity(variant{unity: p + "!" + data}); err != nil || len(st.Endings()) != 1 {
 		t.Errorf("read: %v", err)
 	}
 	var out bytes.Buffer
-	if checkFiles([]string{"-v", p}, &out); !strings.Contains(out.String(), errCanvasNotYet.Error()) {
-		t.Errorf("check:\n%s", out.String())
+	if code := checkFiles([]string{"-v", p}, &out); code != 0 {
+		t.Errorf("check: %d\n%s", code, out.String())
 	}
 
 	// Its library missing.
@@ -1404,7 +1404,7 @@ func TestUnityIL2CPPDesktop(t *testing.T) {
 		if code == nil || code.err != nil || code.binSize != int64(len(bin)) {
 			t.Errorf("%s: its code %+v", at, code)
 		}
-		if _, err := readUnity(variant{unity: at}); !errors.Is(err, errCanvasNotYet) {
+		if _, err := readUnity(variant{unity: at}); err != nil {
 			t.Errorf("%s: read: %v", at, err)
 		}
 	}
@@ -1532,7 +1532,7 @@ func TestUnityMonoKept(t *testing.T) {
 		files[gardenData+"/Managed/"+name+".dll"] = b
 	}
 	writeTree(t, root, map[string][]byte{"canvas.zip": zipTree(t, "Canvas", files, false)})
-	if _, err := readUnity(variant{unity: filepath.Join(root, "canvas.zip") + "!Canvas/" + gardenData}); !errors.Is(err, errCanvasNotYet) {
+	if _, err := readUnity(variant{unity: filepath.Join(root, "canvas.zip") + "!Canvas/" + gardenData}); err != nil {
 		t.Errorf("a Mono build of SceneCanvas graphs: %v", err)
 	}
 }

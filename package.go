@@ -138,7 +138,7 @@ func scanPackage(pkg, name string, report ...func(error)) ([]variant, []string) 
 // the app's id and version (none for a Unity build).
 func packageStories(pkg, name string, report ...func(error)) ([]variant, []string, appMeta) {
 	if data := unityZipData(pkg); data != "" { // a Unity build (unity.go)
-		return []variant{unityVariant(pkg+"!"+data, name)}, nil, appMeta{}
+		return unityVariants(pkg+"!"+data, name), nil, appMeta{}
 	}
 	byPath, app := map[string][]byte{}, &pkgApp{}
 	files, readDex, meta, ink, err := readPackageInk(pkg)

@@ -1405,10 +1405,35 @@ their code, below).
   are read: the game's own first, then Unity's core and UI, then
   Unity's other modules, then .NET's. A damaged assembly is left out,
   and check counts it.
+- **A build made with IL2CPP:** one with no `.dll` in `Managed/` but
+  IL2CPP metadata, `Managed/Metadata/global-metadata.dat` in an Android
+  package's data folder, `il2cpp_data/Metadata/global-metadata.dat` in a
+  computer's, has its classes laid out from that metadata and its native
+  library: `lib/arm64-v8a/libil2cpp.so`, else `lib/x86_64/`, of the APK
+  that holds `assets/bin/Data`, or of its ABI's split beside `base.apk`
+  (`config.arm64_v8a.apk`, `split_config.arm64_v8a.apk`), and for Linux
+  `GameAssembly.so` beside the data folder. A 32-bit Android build, and a
+  Windows or macOS one, can't be read, and check says so. Such a build is
+  read only for SceneCanvas graphs (Stories in Unity builds with
+  SceneCanvas graphs, below): Fungus and chat games whose story is their
+  code need .NET code.
 - **Id and title:** in a game folder, the folder's name in English,
   `garden_en`; dropped into the stories folder, its product name's
   (A package in the stories folder itself, above). Its title is the
   product name, the data folder's or macOS app's name, in title case.
+- **Languages:** a build made with IL2CPP whose SceneCanvas lines are
+  I2 Localization terms is a story in each of the I2 sources' languages
+  storyengine has, `garden_en`, `garden_de`…, English first, then in the
+  sources' order, all of the same title. A language's I2 code is cut at
+  its first `-` or `_`, so `pt-BR` is `garden_pt`; a second of the same
+  language, one storyengine has none for, and a disabled or unloaded one
+  are left out, and check notes each. With no I2 source it is one story,
+  `garden_en`, each line its term. Any other build, one made with Mono
+  included, is one story, in English. A build's graphs and terms are
+  read once for all its stories, and the codes of its languages are kept
+  in the story cache (`story-cache/unity-langs/`, a line per build, with
+  the unity reader's revision and the zip's size, last change and
+  sha256), so a restart needn't read it to know its stories.
 - **Speakers:** whose a line is follows from the class of the command
   that says it, stock `Say` or a class of the game's own deriving from
   it, and from the story's shape. A stock `Say` of a Fungus character
