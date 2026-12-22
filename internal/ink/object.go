@@ -15,7 +15,7 @@ import (
 )
 
 // ObjKind is the kind of one runtime object.
-type ObjKind int
+type ObjKind uint8
 
 // The object kinds, one per runtime class the JSON tokens map to
 // (Json.cs:127-305).
@@ -62,14 +62,14 @@ var kindNames = [...]string{
 }
 
 func (k ObjKind) String() string {
-	if k >= 0 && int(k) < len(kindNames) {
+	if int(k) < len(kindNames) {
 		return kindNames[k]
 	}
 	return "kind(" + strconv.Itoa(int(k)) + ")"
 }
 
 // GlueKind says which way a glue joins.
-type GlueKind int
+type GlueKind uint8
 
 // The glue kinds: "<>" is Bi, "G<" Left and "G>" Right.
 const (
@@ -78,13 +78,29 @@ const (
 	GlueRight
 )
 
-// Divert call kinds, in Object.Call.
+// CallKind is a divert's call kind, by the key that makes it.
+type CallKind uint8
+
+// Divert call kinds, in Object.Call, in the order the loader tries
+// their keys.
 const (
-	CallNone     = ""      // "->": a plain divert
-	CallFunction = "f()"   // a function call
-	CallTunnel   = "->t->" // a tunnel
-	CallExternal = "x()"   // an external function
+	CallNone     CallKind = iota // "->": a plain divert
+	CallFunction                 // "f()": a function call
+	CallTunnel                   // "->t->": a tunnel
+	CallExternal                 // "x()": an external function
 )
+
+// callKeys are the JSON keys of the call kinds, by kind.
+var callKeys = [...]string{CallNone: "->", CallFunction: "f()", CallTunnel: "->t->", CallExternal: "x()"}
+
+// String is the kind's key, or "" for a plain divert (as Call was when
+// it was the key itself).
+func (k CallKind) String() string {
+	if k == CallNone || int(k) >= len(callKeys) {
+		return ""
+	}
+	return callKeys[k]
+}
 
 // Count flags on a container (Container.cs:88-128).
 const (
@@ -105,7 +121,22 @@ const (
 // Object is one runtime object. Which fields are set depends on Kind; the
 // comment on each kind says which.
 type Object struct {
-	Kind ObjKind
+	// The small fields come first, packed into the first 16 bytes.
+	Kind   ObjKind
+	Glue   GlueKind // a glue's kind
+	Var    bool     // a divert whose target is the variable named in Text
+	Cond   bool     // a conditional divert
+	Call   CallKind // a divert's call kind: CallNone, CallFunction, ...
+	Global bool     // an assignment by "VAR=" rather than "temp="
+	// NewDecl is set when the assignment has no "re" key (Json.cs:276): a
+	// "temp=" that declares the temp, or a "VAR=" that declares the global
+	// (as in "global decl"). A "VAR=" with "re" is a reassignment.
+	NewDecl bool
+	// num is the object's place in the depth-first walk from the root
+	// (Walk's order), set by the loader: the number saved states and
+	// value identities use.
+	num    int32
+	ExArgs int32 // an external call's argument count
 
 	// Parent is the container holding this object, in its Content or as a
 	// named-only child; nil for the root.
@@ -129,25 +160,10 @@ type Object struct {
 	// Flags holds a container's count flags or a choice point's flags.
 	Flags int
 
-	Text   string   // text, command or native name, variable name, tag text
-	Target string   // a path: divert, divert target, choice point, read count
-	Int    int      // an int or bool value; a variable pointer's context index
-	Float  float64  // a float value
-	Glue   GlueKind // a glue's kind
-	Var    bool     // a divert whose target is the variable named in Text
-	Cond   bool     // a conditional divert
-	Call   string   // a divert's call kind: CallNone, CallFunction, ...
-	ExArgs int      // an external call's argument count
-	Global bool     // an assignment by "VAR=" rather than "temp="
-	// NewDecl is set when the assignment has no "re" key (Json.cs:276): a
-	// "temp=" that declares the temp, or a "VAR=" that declares the global
-	// (as in "global decl"). A "VAR=" with "re" is a reassignment.
-	NewDecl bool
-
-	// num is the object's place in the depth-first walk from the root
-	// (Walk's order), set by the loader: the number saved states and
-	// value identities use.
-	num int32
+	Text   string  // text, command or native name, variable name, tag text
+	Target string  // a path: divert, divert target, choice point, read count
+	Int    int     // an int or bool value; a variable pointer's context index
+	Float  float64 // a float value
 
 	// path is a container's or choice point's path (Path); empty for others.
 	path string

@@ -628,7 +628,7 @@ func objectToken(m *jsonObject, where string) (*Object, error) {
 		}
 		return o, nil
 	}
-	for _, key := range []string{"->", CallFunction, CallTunnel, CallExternal} {
+	for ck, key := range callKeys {
 		if !m.has(key) {
 			continue
 		}
@@ -636,20 +636,19 @@ func objectToken(m *jsonObject, where string) (*Object, error) {
 		if err != nil {
 			return nil, err
 		}
-		o := &Object{Kind: KDivert, Cond: m.has("c")}
-		if key != "->" {
-			o.Call = key
-		}
+		o := &Object{Kind: KDivert, Cond: m.has("c"), Call: CallKind(ck)}
 		if m.has("var") {
 			o.Var, o.Text = true, s
 		} else {
 			o.Target = s
 		}
-		if key == CallExternal {
+		if o.Call == CallExternal {
 			if ex, ok := m.get("exArgs"); ok {
-				if o.ExArgs, err = jsonInt(ex); err != nil {
+				n, err := jsonInt(ex)
+				if err != nil {
 					return nil, fmt.Errorf("exArgs at %s: %w", where, err)
 				}
+				o.ExArgs = int32(n) // jsonInt takes only 32-bit numbers
 			}
 		}
 		return o, nil

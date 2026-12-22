@@ -743,3 +743,40 @@ func TestNamedAndContent(t *testing.T) {
 		t.Errorf("%v does not share the native name", add)
 	}
 }
+
+// Each call key loads as its own kind, tried in the order "->", "f()",
+// "->t->", "x()"; the kinds print as their keys, and the small fields
+// fit in the first 16 bytes of an Object.
+func TestCallKinds(t *testing.T) {
+	for _, tc := range []struct {
+		tok  string
+		call CallKind
+		ex   int32
+	}{
+		{`{"->":"k"}`, CallNone, 0},
+		{`{"f()":"k"}`, CallFunction, 0},
+		{`{"->t->":"k"}`, CallTunnel, 0},
+		{`{"x()":"alice_waves","exArgs":3}`, CallExternal, 3},
+		{`{"x()":"bob_waves","exArgs":-2}`, CallExternal, -2},
+		{`{"f()":"k","->":"k"}`, CallNone, 0},
+	} {
+		p, err := Load([]byte(`{"inkVersion":21,"root":[` + tc.tok + `,"done",{"k":["^Alice = Hi","\n","done",null]}]}`))
+		if err != nil {
+			t.Fatalf("%s: %v", tc.tok, err)
+		}
+		if o := p.Root.Content[0]; o.Kind != KDivert || o.Call != tc.call || o.ExArgs != tc.ex {
+			t.Errorf("%s: call %v, exArgs %d; want %v, %d", tc.tok, o.Call, o.ExArgs, tc.call, tc.ex)
+		}
+	}
+	if _, err := Load([]byte(`{"inkVersion":21,"root":[{"x()":"f","exArgs":4294967296},null]}`)); err == nil {
+		t.Error("exArgs past 32 bits loaded")
+	}
+	for k, want := range map[CallKind]string{CallNone: "", CallFunction: "f()", CallTunnel: "->t->", CallExternal: "x()", 9: ""} {
+		if got := k.String(); got != want {
+			t.Errorf("CallKind(%d) = %q, want %q", k, got, want)
+		}
+	}
+	if off := unsafe.Offsetof(Object{}.Parent); off != 16 {
+		t.Errorf("the small fields take %d bytes", off)
+	}
+}

@@ -372,7 +372,7 @@ func (sc *usesScan) divert(o *Object) {
 		sc.flush()
 		return
 	case CallExternal:
-		for i := 0; i < o.ExArgs; i++ {
+		for i := 0; i < int(o.ExArgs); i++ {
 			sc.other(sc.pop())
 		}
 		sc.push(sym{})
