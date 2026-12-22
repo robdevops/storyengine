@@ -320,7 +320,7 @@ func (s *Story) SpeakerIDs() map[string]int {
 				out[name]++
 			}
 		}
-		for _, pc := range split(p.Body) {
+		for _, pc := range splitShared(p.Body) {
 			if m, rest := macroName(pc.text); pc.kind == "macro" && m == "d" && rest != "" {
 				out[strings.ToLower(rest)]++
 			}
@@ -342,7 +342,7 @@ func (s *Story) texts() map[string][]string {
 				continue
 			}
 			var b strings.Builder
-			for _, pc := range split(line) {
+			for _, pc := range splitShared(line) {
 				if pc.kind == "text" || pc.kind == "verbatim" {
 					b.WriteString(htmlTag.ReplaceAllString(pc.text, " ") + " ")
 				}
@@ -615,7 +615,7 @@ func grams(text string, most int, each func(g string, word bool)) {
 // leaves c holding.
 func (s *Story) SetsSo(name string, c Cond) bool {
 	for _, p := range s.Passages {
-		for _, pc := range split(p.Body) {
+		for _, pc := range splitShared(p.Body) {
 			if m, rest := macroName(pc.text); pc.kind == "macro" && m == "set" {
 				sets, _ := ParseSet(rest)
 				for _, a := range sets {
@@ -640,7 +640,7 @@ func (s *Story) SetValues(name string) []any {
 		if p == nil {
 			continue
 		}
-		for _, pc := range split(p.Body) {
+		for _, pc := range splitShared(p.Body) {
 			if m, rest := macroName(pc.text); pc.kind == "macro" && m == "set" {
 				sets, _ := ParseSet(rest)
 				for _, a := range sets {

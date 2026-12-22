@@ -281,7 +281,7 @@ func (s *Story) Origin(name string) string {
 func (s *Story) MacroUses(name string) int {
 	n := 0
 	for _, p := range s.Passages {
-		for _, pc := range split(p.Body) {
+		for _, pc := range splitShared(p.Body) {
 			if m, _ := macroName(pc.text); pc.kind == "macro" && m == name {
 				n++
 			}
@@ -317,7 +317,7 @@ func (s *Story) Imgs() []string {
 	}
 	var out []string
 	for _, p := range s.Passages {
-		for _, pc := range split(p.Body) {
+		for _, pc := range splitShared(p.Body) {
 			if m, rest := macroName(pc.text); pc.kind == "macro" && (m == "img" || m == "offerimg") {
 				if name := imgName(rest); name != "" && !slices.Contains(out, name) {
 					out = append(out, name)
@@ -338,7 +338,7 @@ func (s *Story) Sounds() []string {
 	}
 	var out []string
 	for _, p := range s.Passages {
-		for _, pc := range split(p.Body) {
+		for _, pc := range splitShared(p.Body) {
 			if m, rest := macroName(pc.text); pc.kind == "macro" && m == "audio" {
 				if name := imgName(rest); name != "" && !slices.Contains(out, name) {
 					out = append(out, name)
@@ -364,7 +364,7 @@ func (s *Story) AudioLines() int {
 	n := 0
 	for _, p := range s.Passages {
 		for line := range strings.SplitSeq(p.Body, "\n") { // a macro is on one line
-			if slices.ContainsFunc(split(line), func(pc piece) bool {
+			if slices.ContainsFunc(splitShared(line), func(pc piece) bool {
 				m, _ := macroName(pc.text)
 				return pc.kind == "macro" && m == "audio"
 			}) {
@@ -639,7 +639,7 @@ func ParseDate(v string) (time.Time, bool) {
 // apart, [[Start|Start]], unlike [[Start]], whose text is only its name.
 func labelledLinks(body string) map[string]bool {
 	out := map[string]bool{}
-	for _, pc := range split(body) {
+	for _, pc := range splitShared(body) {
 		if pc.kind == "link" && (strings.Contains(pc.text, "|") || strings.Contains(pc.text, "->") || strings.Contains(pc.text, "<-")) {
 			out[parseLink(pc.text).Target] = true
 		}
@@ -815,7 +815,21 @@ func (s *Story) Reachable() map[string]bool {
 // reach is the passages a link leads to from Start, as Reachable, and
 // those only shown in another with <<display>>.
 func (s *Story) reach() (linked, shown map[string]bool) {
-	linked, shown = map[string]bool{s.Start: true}, map[string]bool{}
+	w := s.walk()
+	return w.linked, w.shown
+}
+
+// reached is what a walk from Start found: the passages reach finds, and
+// whether each it followed the links of has any, so that Endings need
+// not find them again.
+type reached struct {
+	linked, shown map[string]bool
+	linkless      map[string]bool // each passage whose links were followed: whether it had none
+}
+
+// walk is reach, with whether each passage followed has links.
+func (s *Story) walk() reached {
+	linked, shown, linkless := map[string]bool{s.Start: true}, map[string]bool{}, map[string]bool{}
 	todo := []string{s.Start}
 	if s.Init != nil {
 		linked[s.Init.Name] = true
@@ -830,7 +844,9 @@ func (s *Story) reach() (linked, shown map[string]bool) {
 		for _, d := range s.displayed(p.Body, 0) {
 			shown[d] = true
 		}
-		for _, l := range s.links(p.Body) {
+		links := s.links(p.Body)
+		linkless[name] = len(links) == 0
+		for _, l := range links {
 			if !linked[l.Target] {
 				linked[l.Target] = true
 				todo = append(todo, l.Target)
@@ -840,7 +856,7 @@ func (s *Story) reach() (linked, shown map[string]bool) {
 	for name := range linked {
 		delete(shown, name)
 	}
-	return linked, shown
+	return reached{linked: linked, shown: shown, linkless: linkless}
 }
 
 // maxDisplay is how deep <<display>> nests: one deeper shows nothing,
@@ -998,13 +1014,20 @@ func (s *Story) Endings() []string {
 	if s.Engine != nil {
 		return slices.Clone(s.Engine.Endings())
 	}
+	return s.endingsIn(s.walk())
+}
+
+// endingsIn is Endings, for a story that is no engine's, from a walk w
+// of it.
+func (s *Story) endingsIn(w reached) []string {
 	var out []string
-	reach, _ := s.reach()
 	for _, name := range s.Order {
-		if special[name] || !reach[name] {
+		if special[name] || !w.linked[name] {
 			continue
 		}
-		if _, end := s.Ending(name); end || s.ends(s.Passages[name].Body) {
+		if _, end := s.Ending(name); end {
+			out = append(out, name)
+		} else if linkless, ok := w.linkless[name]; ok && linkless || !ok && s.ends(s.Passages[name].Body) {
 			out = append(out, name)
 		}
 	}

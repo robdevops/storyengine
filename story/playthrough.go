@@ -144,8 +144,8 @@ func (o siteOrigins) site(s *Story, p *Passage, i, j int) choiceSite {
 // nil, for each piece to stand for itself, if the marks change how the
 // body splits.
 func (s *Story) originsOf(p *Passage) []choiceSite {
-	plain := split(s.expand(p.Body, 0))
-	marked := split(s.expandMarked(p.Body, 0))
+	plain := splitShared(s.expand(p.Body, 0))
+	marked := splitShared(s.expandMarked(p.Body, 0))
 	type frame struct {
 		passage string
 		n       int
@@ -201,9 +201,8 @@ func (sim *simulation) offered(sites []choiceSite, n int) {
 
 // Inventory potential buttons before taking any branches. Exclude
 // delays, automatic links, typed inputs and display-only passages.
-func (s *Story) choiceSites(origins siteOrigins) map[choiceSite]bool {
+func (s *Story) choiceSites(origins siteOrigins, reach map[string]bool) map[choiceSite]bool {
 	sites := map[choiceSite]bool{}
-	reach, _ := s.reach()
 	for name := range reach {
 		p := s.Passages[name]
 		if _, end := s.Ending(name); end || p == nil || p == s.Init {
@@ -302,12 +301,13 @@ func (s *Story) PlaythroughEach(seed uint64, runs, limit int, ran func(done int)
 	}
 	c := Counts{Runs: runs}
 	ends := map[string]bool{}
-	for _, name := range s.Endings() {
+	w := s.walk() // once, for both the endings and the choices
+	for _, name := range s.endingsIn(w) {
 		ends[name] = false
 	}
 	c.Listed = len(ends)
 	origins := siteOrigins{}
-	sim := simulation{unseen: s.choiceSites(origins), origins: origins}
+	sim := simulation{unseen: s.choiceSites(origins, w.linked), origins: origins}
 	kept := Vars{}
 	for i := range runs {
 		sim.rng = rand.New(rand.NewPCG(seed, uint64(i)))
