@@ -5,13 +5,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"net/url"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/robdevops/storyengine/internal/chaticon"
 	"github.com/robdevops/storyengine/internal/chatvm"
@@ -64,15 +64,17 @@ type refSpec struct {
 
 const refAll = int(^uint(0) >> 1)
 
-// parseRefLine is the runs of choice line text, line number ln, as the
-// driver reads them.
-func parseRefLine(text string, ln int) ([]refSpec, error) {
+// parseRefLine is the runs of choice line text, line number ln, of a
+// game of chapters chapters, as the driver reads them: tokens split on
+// spaces, numbers as .NET's Integer style (blanks around, one sign),
+// names unescaped as Uri.UnescapeDataString.
+func parseRefLine(text string, ln, chapters int) ([]refSpec, error) {
 	s := refSpec{line: ln, first: 1, last: 1, name: "Alice", screen: "alice", icons: map[int]int{}, level: -1}
 	var lo, hi uint64
 	seeded := false
 	seen := map[string]bool{}
 	num := func(x string) (int, error) {
-		n, err := strconv.ParseInt(x, 10, 32)
+		n, err := strconv.ParseInt(strings.Trim(x, refBlanks), 10, 32)
 		if err != nil {
 			return 0, errors.New("not a number")
 		}
@@ -96,10 +98,7 @@ func parseRefLine(text string, ln int) ([]refSpec, error) {
 		return i, nil
 	}
 	name := func(v string) (string, error) {
-		raw, err := url.PathUnescape(v)
-		if err != nil {
-			return "", errors.New("bad escape")
-		}
+		raw := refUnescape(v)
 		n := len(utf16.Encode([]rune(raw)))
 		if n == 0 {
 			return "", errors.New("name empty")
@@ -109,7 +108,10 @@ func parseRefLine(text string, ln int) ([]refSpec, error) {
 		}
 		return strings.TrimFunc(raw, unicode.IsSpace), nil
 	}
-	for _, tok := range strings.Fields(text) {
+	for _, tok := range strings.Split(strings.TrimSpace(text), " ") {
+		if tok == "" {
+			continue
+		}
 		eq := strings.IndexByte(tok, '=')
 		if eq <= 0 {
 			return nil, errors.New("token without '='")
@@ -143,8 +145,8 @@ func parseRefLine(text string, ln int) ([]refSpec, error) {
 				p, err = rng(v)
 			}
 			if err == nil {
-				if lo, err = strconv.ParseUint(p[0], 10, 64); err == nil {
-					hi, err = strconv.ParseUint(p[1], 10, 64)
+				if lo, err = refUint(p[0]); err == nil {
+					hi, err = refUint(p[1])
 				}
 				if err == nil && hi < lo {
 					err = errors.New("seed range reversed")
@@ -170,7 +172,7 @@ func parseRefLine(text string, ln int) ([]refSpec, error) {
 			s.screen, err = name(v)
 		case "icons":
 			parts := strings.Split(v, ",")
-			if len(parts) > 5 {
+			if len(parts) > chapters {
 				return nil, errors.New("icons list longer than the chapters")
 			}
 			for i, p := range parts {
@@ -255,6 +257,59 @@ func parseRefLine(text string, ln int) ([]refSpec, error) {
 		}
 	}
 	return out, nil
+}
+
+// refBlanks are the blanks .NET's Integer number style allows around
+// a number.
+const refBlanks = "\t\n\v\f\r "
+
+// refUint is x as .NET's ulong.TryParse in the Integer style reads it:
+// blanks around, then an optional sign. A "-" never gets here, as the
+// seed's range is split on it first.
+func refUint(x string) (uint64, error) {
+	n, err := strconv.ParseUint(strings.TrimPrefix(strings.Trim(x, refBlanks), "+"), 10, 64)
+	if err != nil {
+		return 0, errors.New("not a number")
+	}
+	return n, nil
+}
+
+// refUnescape is v as Uri.UnescapeDataString decodes it: each %XX of
+// hex digits is its byte, a run of such bytes is decoded as UTF-8, and
+// a byte that is not part of a valid UTF-8 sequence, like an escape
+// that is not %XX, is kept as written.
+func refUnescape(v string) string {
+	var b strings.Builder
+	for i := 0; i < len(v); {
+		var run []byte
+		j := i
+		for j+2 < len(v) && v[j] == '%' && isHex(v[j+1]) && isHex(v[j+2]) {
+			x, _ := strconv.ParseUint(v[j+1:j+3], 16, 8)
+			run = append(run, byte(x))
+			j += 3
+		}
+		if run == nil {
+			b.WriteByte(v[i])
+			i++
+			continue
+		}
+		for k := 0; k < len(run); {
+			r, size := utf8.DecodeRune(run[k:])
+			if r == utf8.RuneError && size <= 1 {
+				b.WriteString(v[i+3*k : i+3*k+3])
+				k++
+				continue
+			}
+			b.WriteRune(r)
+			k += size
+		}
+		i = j
+	}
+	return b.String()
+}
+
+func isHex(c byte) bool {
+	return '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F'
 }
 
 func randomIcon(icons map[int]int) bool {
@@ -401,8 +456,11 @@ func prefsKey(g *chatvm.Game, vm *clrvm.VM, m *clr.Method) (string, string, erro
 		return call, s, nil
 	case clr.OpLdsfld:
 		mem, ok := g.Asm.Member(in.Token())
+		if !ok {
+			return "", "", errors.New("a key of no field")
+		}
 		f, isField := mem.Def.(*clr.Field)
-		if !ok || !isField {
+		if !isField {
 			return "", "", errors.New("a key of no field")
 		}
 		v, err := vm.Static(f)

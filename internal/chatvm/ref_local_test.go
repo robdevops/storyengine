@@ -123,6 +123,13 @@ func TestRefLocal(t *testing.T) {
 			}
 		}
 	}
+	// malformed lines, so the driver's badline readings are compared too
+	lines = append(lines,
+		"ch=0 seed=1", "seed=1 icons=0", "seed=1 flags=99:1", "seed=+3 label=plus",
+		"seed=1 name=%zz screen=%FF label=escapes", "seed=1 name=B%C3%A9%FFb screen=%85x label=escapes2",
+		"seed=1 name=%ED%A0%80 screen=%E2%82%2 label=escapes3", "seed=-1", "seed=18446744073709551616", "seed=1-",
+		"seed=1  ch=1\tlabel=tab", "ch=\t1 seed=2 label=tabnum", "seed=1 icons="+r+",r",
+	)
 	if extra := os.Getenv("STORYENGINE_REF_LINES"); extra != "" {
 		b, err := os.ReadFile(extra)
 		if err != nil {
@@ -140,6 +147,10 @@ func TestRefLocal(t *testing.T) {
 	cmd.Stdin = strings.NewReader(strings.Join(lines, "\n") + "\n")
 	cmd.Stderr = os.Stderr
 	ref, err := cmd.Output()
+	// the driver exits 1 when a line was bad, having printed them all
+	if ee, ok := err.(*exec.ExitError); ok && ee.ExitCode() == 1 && len(ref) > 0 {
+		err = nil
+	}
 	if err != nil {
 		t.Fatalf("driver: %v", err)
 	}
@@ -154,7 +165,7 @@ func TestRefLocal(t *testing.T) {
 	start = time.Now()
 	var got []string
 	for i, l := range lines {
-		specs, err := parseRefLine(l, i+1)
+		specs, err := parseRefLine(l, i+1, n)
 		if err != nil {
 			got = append(got, `{"line":`+fmt.Sprint(i+1)+`,"status":"badline","why":`+refJSON(err.Error())+`}`)
 			continue
@@ -165,6 +176,16 @@ func TestRefLocal(t *testing.T) {
 	}
 	goTime := time.Since(start)
 	t.Logf("%d runs: the driver in %v, here in %v", len(want), refTime.Round(time.Millisecond), goTime.Round(time.Millisecond))
+	bad := func(ls []string) int {
+		n := 0
+		for _, l := range ls {
+			if strings.Contains(l, `"status":"badline"`) {
+				n++
+			}
+		}
+		return n
+	}
+	t.Logf("%d bad lines here, %d by the driver", bad(got), bad(want))
 	if len(got) != len(want) {
 		t.Fatalf("%d runs here, %d by the driver", len(got), len(want))
 	}

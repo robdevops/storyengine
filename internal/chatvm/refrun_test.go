@@ -41,7 +41,7 @@ func TestRefRNG(t *testing.T) {
 
 // TestRefParse: choice lines as the driver reads them.
 func TestRefParse(t *testing.T) {
-	s, err := parseRefLine("ch=2-3 seed=4-6 name=Bob%20B screen=%20bob%20 icons=k,3 flags=2:1,1:3 level=1 icon0=1:2 label=x", 7)
+	s, err := parseRefLine("ch=2-3 seed=4-6 name=Bob%20B screen=%20bob%20 icons=k,3 flags=2:1,1:3 level=1 icon0=1:2 label=x", 7, 5)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestRefParse(t *testing.T) {
 	if s[1].name != "Bob B" || s[1].screen != "bob" || s[1].icons[2] != 3 || len(s[1].flags) != 2 || s[1].level != 1 || s[1].icon0 != [2]int{1, 2} || s[1].label != "x" {
 		t.Errorf("%+v", s[1])
 	}
-	s, err = parseRefLine("ch=all answers=1,3", 1)
+	s, err = parseRefLine("ch=all answers=1,3", 1, 5)
 	if err != nil || len(s) != 1 || s[0].last != refAll || len(s[0].answers) != 2 {
 		t.Errorf("%+v %v", s, err)
 	}
@@ -60,8 +60,45 @@ func TestRefParse(t *testing.T) {
 		"seed=1 answers=4", "seed=1 name=", "seed=1 name=Alice%20Alice%20A", "seed=1 icons=13", "seed=1 flags=1:1,1:2",
 		"seed=1 icon0=0:1", "seed=1 colour=red", "seed=1 x", "ch=1-2-3 seed=1",
 	} {
-		if _, err := parseRefLine(bad, 1); err == nil {
+		if _, err := parseRefLine(bad, 1, 5); err == nil {
 			t.Errorf("%q: no error", bad)
+		}
+	}
+	// the driver's .NET readings: numbers with one sign and blanks
+	// around, escapes kept when they aren't %XX of valid UTF-8, tokens
+	// split on spaces only, and an icons list no longer than the game
+	for _, c := range []struct{ text, want string }{
+		{"seed=-1", "not a number"},
+		{"seed=18446744073709551616", "not a number"},
+		{"seed=1-", "not a number"},
+		{"seed=-0", "not a number"},
+		{"seed=--0", "range is A-B"},
+		{"seed=+-3", "not a number"},
+		{"seed=++3", "not a number"},
+		{"seed=1 flags=99", "flag is idx:value"},
+		{"seed=1\tch=2", "not a number"},
+		{"seed=1 icons=k,k,k", "icons list longer than the chapters"},
+	} {
+		if _, err := parseRefLine(c.text, 1, 2); err == nil || err.Error() != c.want {
+			t.Errorf("%q: %v, want %s", c.text, err, c.want)
+		}
+	}
+	for _, c := range []struct {
+		text       string
+		seed       uint64
+		first      int
+		name, scrn string
+	}{
+		{"seed=+3", 3, 1, "Alice", "alice"},
+		{"seed=0-+0", 0, 1, "Alice", "alice"},
+		{"ch=\t2  seed=5\t name=%zz screen=%FF", 5, 2, "%zz", "%FF"},
+		{"seed=1 name=B%C3%A9%FFb screen=%E2%82%2", 1, 1, "Bé%FFb", "%E2%82%2"},
+		{"seed=1 name=%e2%82%ac%41 screen=%85x", 1, 1, "€A", "%85x"},
+		{"seed=1 name=%ED%A0%80 screen=%C3", 1, 1, "%ED%A0%80", "%C3"},
+	} {
+		s, err := parseRefLine(c.text, 1, 2)
+		if err != nil || len(s) != 1 || s[0].seed != c.seed || s[0].first != c.first || s[0].name != c.name || s[0].screen != c.scrn {
+			t.Errorf("%q: %+v %v", c.text, s, err)
 		}
 	}
 }
@@ -104,7 +141,7 @@ func TestRefRun(t *testing.T) {
 	}
 	run := func(text string) (line, string) {
 		t.Helper()
-		specs, err := parseRefLine(text, 1)
+		specs, err := parseRefLine(text, 1, len(g.Story()))
 		if err != nil || len(specs) != 1 {
 			t.Fatalf("%q: %v", text, err)
 		}
