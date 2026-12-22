@@ -91,7 +91,7 @@ const cacheHeaderSize = 2*sha256.Size + 1 // hex digest and newline
 
 type cacheEntry struct {
 	Snapshot story.Snapshot
-	Problems int
+	Problems int // always 0: packages aren't checked at load (readVariants); kept so the format is unchanged
 }
 
 // The first line checks both the inputs and the entire payload. Verify it
@@ -149,7 +149,7 @@ func cachedReads(path, key string, vs []variant) []read {
 			if x.Sound {
 				st.Sound = inkSound(v.archive)
 			}
-			reads[i] = read{st: st, problems: e.Problems}
+			reads[i] = read{st: st}
 			continue
 		}
 		if x.Voices != nil && x.Voices.Open {
@@ -181,7 +181,7 @@ func cachedReads(path, key string, vs []variant) []read {
 			}
 			st.Map = m
 		}
-		reads[i] = read{st: st, problems: e.Problems}
+		reads[i] = read{st: st}
 	}
 	return reads
 }
