@@ -1291,6 +1291,15 @@ blocks of commands say lines, offer choices and set variables. The
 engine reads such a game as a story as if written in Twee, so endings,
 rewinds and checkpoints work the same.
 
+A Unity build made with Mono whose story is not Fungus data but its
+own C# code, chapters that type the player's replies into a chat and
+wait for the player's answer, is recognised by the shape of that code
+in `Managed/Assembly-CSharp.dll`: a base class with an `int` field for
+the answer and an iterator that sets it to 0 and waits until it is
+set, and classes deriving from it whose iterators call a method taking
+a string and a bool that returns an `IEnumerator`. The build is found
+as below. Such a game can't be played yet, and check says so.
+
 - **Passages:** each block is a passage, `s1 Garden gate` for block
   `Garden gate` of the scene with build index 1. `s1` is the scene's
   start: it sets the scene's variables to their saved values, marks its

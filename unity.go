@@ -483,6 +483,9 @@ func readUnity(v variant) (*story.Story, error) {
 	}
 	defer b.Close()
 	g, err := fungus.Read(b, layout.CLR(&d), &d)
+	if (err != nil || !hasFlowchart(g)) && unityChatShape(&d) { // a chat game whose story is its code (unitychat.go)
+		return nil, errUnityChat
+	}
 	if err != nil {
 		return nil, err
 	}
