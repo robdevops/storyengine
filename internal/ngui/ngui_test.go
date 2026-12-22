@@ -1,0 +1,416 @@
+package ngui_test
+
+import (
+	"errors"
+	"slices"
+	"testing"
+
+	"github.com/robdevops/storyengine/internal/clr"
+	"github.com/robdevops/storyengine/internal/clr/clrtest"
+	"github.com/robdevops/storyengine/internal/ngui"
+	"github.com/robdevops/storyengine/internal/unity"
+	"github.com/robdevops/storyengine/internal/unity/unitytest"
+)
+
+const (
+	corlib = "mscorlib"
+	core   = "UnityEngine.CoreModule"
+	game   = "Assembly-CSharp"
+	public = clr.FieldPublic
+	pubM   = 0x6 // a public method
+	privM  = 0x1 // a private method
+)
+
+func base(t clrtest.T) *clrtest.T { return clrtest.Ptr(t) }
+
+// code is a game's assemblies: the runtime's object, the engine's object
+// classes, and the game's, which holds NGUI's widget, label and picture
+// widget as NGUI shapes them, and a board that shows a note, a status
+// and, at the end, a banner of the prefab it loads.
+type code struct {
+	d                                   *clr.Domain
+	board                               *clr.Type
+	note, status, banner, fade, picture *clr.Field
+}
+
+func newCode(t testing.TB, labelSet bool) code {
+	t.Helper()
+	obj := &clrtest.Type{Namespace: "System", Name: "Object"}
+	ca := clrtest.Asm{Name: corlib, Types: []*clrtest.Type{obj}}
+
+	sysObject := &clrtest.Ext{Asm: corlib, Namespace: "System", Name: "Object"}
+	cls := func(ns, name string, b clrtest.Ref, fs ...*clrtest.Field) *clrtest.Type {
+		return &clrtest.Type{Namespace: ns, Name: name, Base: base(clrtest.Class(b)), Fields: fs}
+	}
+	uobj := cls("UnityEngine", "Object", sysObject)
+	comp := cls("UnityEngine", "Component", uobj)
+	behav := cls("UnityEngine", "Behaviour", comp)
+	mono := cls("UnityEngine", "MonoBehaviour", behav)
+	sprite := cls("UnityEngine", "Sprite", uobj)
+	ua := clrtest.Asm{Name: core, Types: []*clrtest.Type{uobj, comp, behav, mono, sprite}}
+
+	ue := func(name string) *clrtest.Ext { return &clrtest.Ext{Asm: core, Namespace: "UnityEngine", Name: name} }
+	field := func(name string, typ clrtest.T) *clrtest.Field {
+		return &clrtest.Field{Name: name, Flags: public, Type: typ}
+	}
+	widget := cls("", "UIWidget", ue("MonoBehaviour"), field("mDepth", clrtest.I4))
+	label := cls("", "UILabel", widget, field("mText", clrtest.String))
+	label.Methods = []*clrtest.Method{{Name: "set_text", Flags: pubM, Ret: clrtest.Void, Args: []clrtest.T{clrtest.String}, Code: []clrtest.Ins{clrtest.Ret}}}
+	pic := cls("", "UI2DSprite", widget, field("mSprite", clrtest.Class(ue("Sprite"))))
+	W, L, P := clrtest.Class(widget), clrtest.Class(label), clrtest.Class(pic)
+	board := cls("", "Board", ue("MonoBehaviour"),
+		field("note", L), field("status", L), field("banner", W), field("fade", W), field("picture", P))
+	B := clrtest.Class(board)
+	ld := func(name string, typ clrtest.T) []clrtest.Ins {
+		return []clrtest.Ins{clrtest.Op(0x02), clrtest.Ldfld(B, name, typ), clrtest.Op(0x26)} // ldarg.0, ldfld, pop
+	}
+	// The note's runner, an iterator nested in the board.
+	runner := &clrtest.Type{Name: "<NoteRunner>d__1", Outer: board, Base: base(clrtest.Class(sysObject)),
+		Fields: []*clrtest.Field{{Name: "<>4__this", Flags: public, Type: B}}}
+	R := clrtest.Class(runner)
+	this := []clrtest.Ins{clrtest.Op(0x02), clrtest.Ldfld(R, "<>4__this", B)}
+	moveNext := append(append([]clrtest.Ins{}, this...), clrtest.Ldfld(B, "note", L), clrtest.Op(0x26))
+	if labelSet {
+		moveNext = append(moveNext, this...)
+		moveNext = append(moveNext, clrtest.Ldfld(B, "note", L), clrtest.Ldstr("Bob"), clrtest.Callvirt(L, "set_text", clrtest.Void, clrtest.String))
+	}
+	runner.Methods = []*clrtest.Method{
+		{Name: ".ctor", Flags: pubM, Ret: clrtest.Void, Code: []clrtest.Ins{clrtest.Ret}},
+		{Name: "MoveNext", Flags: privM, Ret: clrtest.Bool, Code: append(moveNext, clrtest.LdcI4(0), clrtest.Ret)},
+	}
+	banner := &clrtest.Method{Name: "BannerRunner", Flags: privM, Ret: clrtest.Void,
+		Code: append(append(ld("banner", W), ld("fade", W)...), clrtest.Ret)}
+	board.Methods = []*clrtest.Method{
+		{Name: "ShowNote", Flags: pubM, Ret: clrtest.Void, Code: []clrtest.Ins{clrtest.Newobj(R), clrtest.Op(0x26), clrtest.Ret}},
+		{Name: "ShowStatus", Flags: pubM, Ret: clrtest.Void, Args: []clrtest.T{clrtest.String}, Code: []clrtest.Ins{
+			clrtest.Op(0x02), clrtest.Ldfld(B, "status", L), clrtest.Op(0x03), clrtest.Callvirt(L, "set_text", clrtest.Void, clrtest.String), clrtest.Ret}},
+		{Name: "Finish", Flags: pubM, Ret: clrtest.Void, Args: []clrtest.T{clrtest.Bool}, Code: []clrtest.Ins{
+			clrtest.Op(0x02), clrtest.Call(B, "BannerRunner", false, clrtest.Void), clrtest.Ret}},
+		{Name: "Begin", Flags: pubM, Ret: clrtest.Void, Code: append(append(ld("fade", W), ld("picture", P)...), clrtest.Ret)},
+		{Name: "ShowPicture", Flags: pubM, Ret: clrtest.Void, Code: append(ld("picture", P), clrtest.Ret)},
+		banner,
+		{Name: "get_Instance", Flags: pubM | 0x10, Ret: B, Code: []clrtest.Ins{
+			clrtest.Ldstr("Boards/Main"), clrtest.Call(clrtest.Class(ue("Resources")), "Load", true, clrtest.Class(ue("Object")), clrtest.String),
+			clrtest.Op(0x26), clrtest.Op(0x14), clrtest.Ret}}, // pop, ldnull
+	}
+	ga := clrtest.Asm{Name: game, Types: []*clrtest.Type{widget, label, pic, board, runner}}
+
+	var d clr.Domain
+	for _, a := range []clrtest.Asm{ca, ua, ga} {
+		asm, err := clr.Read(a.Bytes())
+		if err != nil {
+			t.Fatal(a.Name, err)
+		}
+		if err := d.Add(asm); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bt, ok := d.Lookup(game, "", "Board")
+	if !ok {
+		t.Fatal("no board")
+	}
+	return code{d: &d, board: bt, note: bt.Field("note"), status: bt.Field("status"),
+		banner: bt.Field("banner"), fade: bt.Field("fade"), picture: bt.Field("picture")}
+}
+
+// file builds a serialized file of game objects, each with a transform
+// and script objects, the scripts' classes written once.
+type file struct {
+	f       unitytest.File
+	next    int64
+	scripts map[string]int64
+}
+
+func (f *file) id() int64 { f.next++; return f.next }
+
+func (f *file) script(class string) unitytest.Ref {
+	if f.scripts == nil {
+		f.scripts = map[string]int64{}
+	}
+	id, ok := f.scripts[class]
+	if !ok {
+		id = f.id()
+		f.scripts[class] = id
+		f.f.Add(id, unity.ClassMonoScript, unitytest.MonoScript(class, class, "", game+".dll"))
+	}
+	return unitytest.Ref{Path: id}
+}
+
+// part is a game object to write: its scripts' classes and bodies, and
+// its children.
+type part struct {
+	active   bool
+	classes  []string
+	bodies   []func(ids map[string]int64) []byte
+	enabled  []bool
+	name     string
+	children []*part
+
+	goID, trID int64
+	mbIDs      []int64
+}
+
+// alloc gives p and its tree their ids.
+func (f *file) alloc(p *part) {
+	p.goID, p.trID = f.id(), f.id()
+	for range p.classes {
+		p.mbIDs = append(p.mbIDs, f.id())
+	}
+	for _, c := range p.children {
+		f.alloc(c)
+	}
+}
+
+// write writes p and its tree, under the transform father.
+func (f *file) write(p *part, father int64, ids map[string]int64) {
+	ref := func(id int64) unitytest.Ref { return unitytest.Ref{Path: id} }
+	var kids []unitytest.Ref
+	for _, c := range p.children {
+		kids = append(kids, ref(c.trID))
+	}
+	f.f.Add(p.trID, unity.ClassTransform, unitytest.Transform{GameObject: ref(p.goID), Children: kids, Father: ref(father)}.Bytes())
+	comps := []unitytest.Ref{ref(p.trID)}
+	for i, class := range p.classes {
+		var w unitytest.W
+		on := len(p.enabled) <= i || p.enabled[i]
+		w.PPtr(ref(p.goID)).U8(map[bool]uint8{true: 1, false: 0}[on]).Align().PPtr(f.script(class)).Str("")
+		w.Raw(p.bodies[i](ids))
+		f.f.Add(p.mbIDs[i], unity.ClassMonoBehaviour, w.Out())
+		comps = append(comps, ref(p.mbIDs[i]))
+	}
+	var w unitytest.W
+	w.I32(int32(len(comps)))
+	for _, c := range comps {
+		w.PPtr(c)
+	}
+	w.I32(0).Str(p.name).U16(0).U8(map[bool]uint8{true: 1, false: 0}[p.active]).Align()
+	f.f.Add(p.goID, unity.ClassGameObject, w.Out())
+	for _, c := range p.children {
+		f.write(c, p.trID, ids)
+	}
+}
+
+// ids are the path ids of the tree's named script objects and game
+// objects: "name" for its first script object, "name/go" for its game
+// object.
+func ids(p *part, into map[string]int64) {
+	if len(p.mbIDs) > 0 {
+		into[p.name] = p.mbIDs[0]
+	}
+	into[p.name+"/go"] = p.goID
+	for _, c := range p.children {
+		ids(c, into)
+	}
+}
+
+func (f *file) tree(roots ...*part) map[string]int64 {
+	m := map[string]int64{}
+	for _, r := range roots {
+		f.alloc(r)
+		ids(r, m)
+	}
+	for _, r := range roots {
+		f.write(r, 0, m)
+	}
+	return m
+}
+
+func labelPart(name, text string) *part {
+	return &part{active: true, name: name, classes: []string{"UILabel"},
+		bodies: []func(map[string]int64) []byte{func(map[string]int64) []byte {
+			var w unitytest.W
+			return w.I32(3).Str(text).Out()
+		}}}
+}
+
+func widgetPart(name string, children ...*part) *part {
+	return &part{active: true, name: name, classes: []string{"UIWidget"}, children: children,
+		bodies: []func(map[string]int64) []byte{func(map[string]int64) []byte {
+			var w unitytest.W
+			return w.I32(1).Out()
+		}}}
+}
+
+func picturePart(name string) *part {
+	return &part{active: true, name: name, classes: []string{"UI2DSprite"},
+		bodies: []func(map[string]int64) []byte{func(map[string]int64) []byte {
+			var w unitytest.W
+			return w.I32(2).PPtr(unitytest.Ref{}).Out()
+		}}}
+}
+
+// boardPart is the board, its fields pointing at the named objects.
+func boardPart(note, status, banner, fade, pic string) *part {
+	return &part{active: true, name: "board", classes: []string{"Board"},
+		bodies: []func(map[string]int64) []byte{func(ids map[string]int64) []byte {
+			var w unitytest.W
+			for _, n := range []string{note, status, banner, fade, pic} {
+				w.PPtr(unitytest.Ref{Path: ids[n]})
+			}
+			return w.Out()
+		}}}
+}
+
+// build is a build of one scene and a prefab the board's code loads,
+// whose banner is banner.
+func build(t testing.TB, scene []*part, prefab []*part, path string) *unity.Build {
+	t.Helper()
+	var sc, res file
+	sc.tree(scene...)
+	m := res.tree(prefab...)
+	var gm unitytest.File
+	gm.Externals = []string{"resources.assets"}
+	gm.Add(1, 141, unitytest.BuildSettings("Assets/One.unity"))
+	var w unitytest.W
+	w.I32(2)
+	w.Str("other/thing").PPtr(unitytest.Ref{File: 1, Path: m["board"]})
+	w.Str(path).PPtr(unitytest.Ref{File: 1, Path: m["board/go"]})
+	w.I32(0) // dependent assets
+	gm.Add(2, 147, w.Out())
+	fs := unitytest.FS{"globalgamemanagers": gm.Bytes(), "level0": sc.f.Bytes(), "resources.assets": res.f.Bytes()}
+	b, err := unity.OpenBuild(fs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func sceneBoard() []*part {
+	return []*part{
+		boardPart("note", "status", "", "", ""),
+		labelPart("note", "Alice will remember that."),
+		labelPart("status", "Bob left."),
+	}
+}
+
+func prefabBoard(banner *part) []*part {
+	return []*part{boardPart("", "", "banner", "fade", ""), banner, widgetPart("fade")}
+}
+
+func method(t testing.TB, c code, name string) *clr.Method {
+	t.Helper()
+	m := c.board.Method(name)
+	if m == nil {
+		t.Fatal("no method", name)
+	}
+	return m
+}
+
+func TestOwnWidget(t *testing.T) {
+	c := newCode(t, false)
+	for _, tc := range []struct {
+		method string
+		want   *clr.Field
+	}{
+		{"ShowNote", c.note},  // through the iterator it makes
+		{"Finish", c.banner},  // through the method it calls; fade is Begin's too
+		{"ShowStatus", nil},   // the code sets its text
+		{"Begin", nil},        // its picture is ShowPicture's too, and fade Finish's
+		{"get_Instance", nil}, // shows nothing
+		{"ShowPicture", nil},  // Begin shows it too
+		{"BannerRunner", nil}, // private: the public Finish reaches all it does
+	} {
+		f, err := ngui.OwnWidget(c.d, method(t, c, tc.method))
+		if tc.want == nil {
+			if !errors.Is(err, ngui.ErrFormat) {
+				t.Errorf("%s: %v, %v; want ErrFormat", tc.method, f, err)
+			}
+			continue
+		}
+		if err != nil || f != tc.want {
+			t.Errorf("%s: %v, %v; want %s", tc.method, f, err, tc.want.Name)
+		}
+	}
+	if f, err := ngui.OwnWidget(c.d, c.board.Nested[0].Method("MoveNext")); !errors.Is(err, ngui.ErrFormat) {
+		t.Errorf("nested: %v, %v", f, err)
+	}
+}
+
+func TestOwnWidgetTextSet(t *testing.T) {
+	c := newCode(t, true)
+	if f, err := ngui.OwnWidget(c.d, method(t, c, "ShowNote")); !errors.Is(err, ngui.ErrFormat) {
+		t.Errorf("%v, %v; want ErrFormat", f, err)
+	}
+}
+
+func TestResourcePath(t *testing.T) {
+	c := newCode(t, false)
+	if p, ok := ngui.ResourcePath(c.board); !ok || p != "Boards/Main" {
+		t.Errorf("%q, %v", p, ok)
+	}
+	if p, ok := ngui.ResourcePath(c.board.Nested[0]); ok {
+		t.Errorf("runner: %q", p)
+	}
+}
+
+func TestSceneLabel(t *testing.T) {
+	c := newCode(t, false)
+	b := build(t, sceneBoard(), prefabBoard(widgetPart("banner", labelPart("a", "Alice"))), "boards/main")
+	r := ngui.New(b, c.d)
+	if s, err := r.SceneLabel(c.note); err != nil || s != "Alice will remember that." {
+		t.Errorf("note: %q, %v", s, err)
+	}
+	if s, err := r.SceneLabel(c.banner); !errors.Is(err, ngui.ErrFormat) {
+		t.Errorf("banner, a null reference: %q, %v", s, err)
+	}
+
+	pic := build(t, append(sceneBoard()[:1:1], picturePart("note"), labelPart("status", "Bob")), prefabBoard(widgetPart("banner")), "boards/main")
+	if s, err := ngui.New(pic, c.d).SceneLabel(c.note); !errors.Is(err, ngui.ErrPicture) {
+		t.Errorf("picture: %q, %v", s, err)
+	}
+
+	two := build(t, append(sceneBoard(), boardPart("note", "status", "", "", "")), prefabBoard(widgetPart("banner")), "boards/main")
+	if s, err := ngui.New(two, c.d).SceneLabel(c.note); !errors.Is(err, ngui.ErrFormat) {
+		t.Errorf("two boards: %q, %v", s, err)
+	}
+}
+
+func TestPrefabTexts(t *testing.T) {
+	c := newCode(t, false)
+	off := labelPart("off", "Bob is not shown")
+	off.active = false
+	disabled := labelPart("disabled", "Bob is not shown either")
+	disabled.enabled = []bool{false}
+	banner := widgetPart("banner",
+		labelPart("top", "Alice and Bob"),
+		off,
+		widgetPart("inner", labelPart("empty", ""), disabled, labelPart("bottom", "Thanks, Alice")),
+		labelPart("last", "The end"))
+	b := build(t, sceneBoard(), prefabBoard(banner), "boards/main")
+	lines, err := ngui.New(b, c.d).PrefabTexts(c.banner)
+	if want := []string{"Alice and Bob", "Thanks, Alice", "The end"}; err != nil || !slices.Equal(lines, want) {
+		t.Errorf("%q, %v; want %q", lines, err, want)
+	}
+
+	pic := build(t, sceneBoard(), prefabBoard(widgetPart("banner", labelPart("a", "Alice"), picturePart("b"))), "boards/main")
+	if lines, err := ngui.New(pic, c.d).PrefabTexts(c.banner); !errors.Is(err, ngui.ErrPicture) {
+		t.Errorf("picture: %q, %v", lines, err)
+	}
+
+	empty := build(t, sceneBoard(), prefabBoard(widgetPart("banner")), "boards/main")
+	if lines, err := ngui.New(empty, c.d).PrefabTexts(c.banner); !errors.Is(err, ngui.ErrFormat) {
+		t.Errorf("no text: %q, %v", lines, err)
+	}
+
+	elsewhere := build(t, sceneBoard(), prefabBoard(widgetPart("banner", labelPart("a", "Alice"))), "boards/other")
+	if lines, err := ngui.New(elsewhere, c.d).PrefabTexts(c.banner); !errors.Is(err, ngui.ErrFormat) {
+		t.Errorf("no resource at the path: %q, %v", lines, err)
+	}
+}
+
+func TestContainerCutShort(t *testing.T) {
+	c := newCode(t, false)
+	var sc file
+	sc.tree(sceneBoard()...)
+	var gm unitytest.File
+	gm.Add(1, 141, unitytest.BuildSettings("Assets/One.unity"))
+	var w unitytest.W
+	gm.Add(2, 147, w.I32(5).Str("boards/main").Out())
+	b, err := unity.OpenBuild(unitytest.FS{"globalgamemanagers": gm.Bytes(), "level0": sc.f.Bytes()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines, err := ngui.New(b, c.d).PrefabTexts(c.banner); !errors.Is(err, ngui.ErrFormat) {
+		t.Errorf("%q, %v", lines, err)
+	}
+}
