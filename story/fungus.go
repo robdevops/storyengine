@@ -1375,22 +1375,69 @@ func (c *fConv) unmarkedClosed(src, name string) bool {
 	if err != nil {
 		return false
 	}
+	return !anyStartReaches(s, noMark)
+}
+
+// anyStartReaches reports whether target is Reachable from Start, a
+// checkpoint, or an extra's start, in one walk from them all: a passage
+// reached from one of them is reached from the set, and a walk from the
+// set reaches nothing none of them does. An extra's Reachable is a walk
+// from its start through the same passages, so its start is just one
+// more root.
+func anyStartReaches(s *Story, target string) bool {
 	roots := []string{s.Start}
 	for _, cp := range s.Checkpoints {
 		roots = append(roots, cp.Target)
 	}
+	for _, x := range s.Extras {
+		roots = append(roots, x.Target)
+	}
+	return reachesAny(s, roots, target)
+}
+
+// reachesAny reports whether target is in s.Reachable() with Start set
+// to one of roots, as Reachable walks: StoryInit in but not followed,
+// a listed ending's links not followed, and a reached passage's
+// <<display>>s in.
+func reachesAny(s *Story, roots []string, target string) bool {
+	if len(roots) == 0 {
+		return false
+	}
+	linked := map[string]bool{}
+	var todo []string
 	for _, r := range roots {
-		s.Start = r
-		if s.Reachable()[noMark] {
-			return false
+		if !linked[r] {
+			linked[r] = true
+			todo = append(todo, r)
 		}
 	}
-	for i := range s.Extras {
-		if s.Extra(i).Reachable()[noMark] {
-			return false
+	if s.Init != nil { // in, but only run: its links are not followed
+		linked[s.Init.Name] = true
+	}
+	if linked[target] {
+		return true
+	}
+	for len(todo) > 0 {
+		name := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		p := s.Passages[name]
+		if _, end := s.Ending(name); p == nil || end {
+			continue
+		}
+		if slices.Contains(s.displayed(p.Body, 0), target) {
+			return true
+		}
+		for _, l := range s.links(p.Body) {
+			if l.Target == target {
+				return true
+			}
+			if !linked[l.Target] {
+				linked[l.Target] = true
+				todo = append(todo, l.Target)
+			}
 		}
 	}
-	return true
+	return false
 }
 
 // writeScene writes a scene's start: its variables as saved, its blocks
