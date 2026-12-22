@@ -158,8 +158,36 @@ func (r *pkgRef) get() *story.Story {
 	return r.st
 }
 
-// readAppCode reads the dex files given. A damaged one is read as far as
-// it can be.
+// libraryPrefixes start the names of classes of common libraries apps
+// carry in their dex files: the Android framework and its support
+// libraries, the Java and Kotlin standard libraries, Google's and
+// Firebase's, and widely used third-party ones for networking, JSON,
+// logging, crash reports, analytics, ads and dependency injection.
+// None is ever a game's own code, so readAppCode reads none of their
+// methods. A publisher's or studio's own namespace is never listed, as a
+// game's code can share it.
+var libraryPrefixes = []string{
+	"Landroid/", "Landroidx/", "Lcom/android/", "Ldalvik/",
+	"Ljava/", "Ljavax/", "Lsun/", "Lkotlin/", "Lkotlinx/",
+	"Lorg/intellij/", "Lorg/jetbrains/",
+	"Lcom/google/", "Lcom/firebase/",
+	"Lorg/apache/", "Lorg/mozilla/", "Lorg/json/", "Lorg/slf4j/", "Lorg/springframework/",
+	"Lokio/", "Lokhttp3/", "Lretrofit2/", "Lcom/squareup/",
+	"Lcom/jayway/", "Lnet/minidev/", "Lcom/fasterxml/",
+	"Lio/fabric/", "Lcom/crashlytics/", "Lcom/flurry/", "Lcom/kochava/",
+	"Lcom/mobileapptracker/", "Lcom/kontagent/", "Lcom/playhaven/",
+	"Lcom/facebook/", "Lcom/amazon/", "Lio/reactivex/",
+	"Lbutterknife/", "Ltimber/", "Ldagger/",
+}
+
+// isLibrary is whether class, a class's name, is in a library of
+// libraryPrefixes.
+func isLibrary(class string) bool {
+	return slices.ContainsFunc(libraryPrefixes, func(p string) bool { return strings.HasPrefix(class, p) })
+}
+
+// readAppCode reads the dex files given, all but their library code
+// (isLibrary). A damaged one is read as far as it can be.
 func readAppCode(files [][]byte) appCode {
 	var out appCode
 	var ss statusShapes
@@ -172,6 +200,9 @@ func readAppCode(files [][]byte) appCode {
 		out.joined = out.joined || slices.ContainsFunc(f.Strings(), joinedRE.MatchString)
 		var sh shapes
 		for _, m := range f.Methods() {
+			if isLibrary(m.Class) {
+				continue
+			}
 			c, err := f.Code(m)
 			if err != nil {
 				continue
