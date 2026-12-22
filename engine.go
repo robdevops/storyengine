@@ -90,17 +90,17 @@ func readerVars(e story.Engine, p *play) story.Vars {
 	return vars
 }
 
-// namesHintLocked logs, once, that the names add-on permission would
-// let engine e take the reader's names from their chat network, when
-// turn t asks p's reader to type one as no names were given. s.mu is
-// held.
+// namesHintLocked logs, once, that engine e asks p's reader to type
+// their name in turn t as their chat network gave none: either the
+// names add-on permission is off, or the network has no name for them.
+// s.mu is held.
 func (s *server) namesHintLocked(e story.Engine, p *play, t story.Turn) {
 	if s.namesHinted || t.Input == nil || p.reader.name != "" {
 		return
 	}
 	if nt, ok := e.(story.NameTaker); ok && nt.TakesNames() {
 		s.namesHinted = true
-		s.log.Printf("a story asks the reader's name: with the add-on's \"names\" permission it takes their name on the chat network instead")
+		s.log.Printf("a story asks the reader's name, as the chat network gave none: the add-on's \"names\" permission is off, or the sender has no name there")
 	}
 }
 

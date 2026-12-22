@@ -334,11 +334,10 @@ func TestUnityChatProfile(t *testing.T) {
 	}
 }
 
-// TestUnityChatIcons: read from a build with an atlas, a chat game with
-// a profile offers each chapter's icons as pictures, named by their
-// ids and opened through the story's Picture, from the cache too, once
-// the engine is built again.
-func TestUnityChatIcons(t *testing.T) {
+// iconsPackage is a folder holding a zipped build of the invented chat
+// game with a profile and an atlas of icons, played through twice.
+func iconsPackage(t *testing.T) string {
+	t.Helper()
 	gm := chatvmtest.Build(t, chatvmtest.Options{Profile: true})
 	files := chatFiles("Alice_Data", chattest.Options{})
 	files["Alice_Data/Managed/"+chattest.Name+".dll"] = gm.Bytes
@@ -357,10 +356,19 @@ func TestUnityChatIcons(t *testing.T) {
 	if code := playthrough([]string{"-runs", "2", filepath.Join(root, "zipped")}, &out, &out); code != 0 {
 		t.Fatalf("playthrough: %d\n%s", code, out.String())
 	}
+	return filepath.Join(root, "zipped")
+}
+
+// TestUnityChatIcons: read from a build with an atlas, a chat game with
+// a profile offers each chapter's icons as pictures, named by their
+// ids and opened through the story's Picture, from the cache too, once
+// the engine is built again.
+func TestUnityChatIcons(t *testing.T) {
+	dir := iconsPackage(t)
 	want := []string{"icon/1.png", "icon/2.png", "icon/3.png", "icon/7.png"}
 	r := newRig(t, nil)
 	for _, cached := range []bool{false, true} {
-		vs, _ := scanFolder(filepath.Join(root, "zipped"))
+		vs, _ := scanFolder(dir)
 		reads, hit := r.s.packageReads(vs, func() {})
 		if hit != cached || len(reads) != 1 || reads[0].err != nil {
 			t.Fatalf("cached %v: %v %+v", cached, hit, reads)
@@ -404,4 +412,52 @@ func (r *rig) storyDrafts(buttons bool) toolResult {
 	ctx.Buttons = buttons
 	ctx.Network, ctx.Edit, ctx.EditLimit, ctx.EditWindow, ctx.Styles = in.Network, in.Edit, in.EditLimit, in.EditWindow, in.Styles
 	return r.c.tool(storyTool, map[string]string{"args": "chat"}, ctx)
+}
+
+// TestUnityChatNamesCached: a chat game read from the story cache, its
+// engine built again from the package in the background, takes the
+// reader's names from the chat network as one built fresh does: once
+// the engine is built, only the icon is asked.
+func TestUnityChatNamesCached(t *testing.T) {
+	dir := iconsPackage(t)
+	r := newRig(t, nil)
+	r.caps.Edits, r.caps.Network = true, "signal"
+	var st *story.Story
+	for range 2 {
+		vs, _ := scanFolder(dir)
+		reads, hit := r.s.packageReads(vs, func() {})
+		if len(reads) != 1 || reads[0].err != nil {
+			t.Fatalf("%v %+v", hit, reads)
+		}
+		st = reads[0].st
+	}
+	if _, ok := st.Engine.(*lazyEngine); !ok {
+		t.Fatalf("engine %T, want the cache's", st.Engine)
+	}
+	r.restartWith(map[string]*story.Story{"chat": st})
+	r.storyNamed("chat", "Alice", "bob99")
+	var posts []string
+	for range 20 {
+		r.clock.advance(time.Minute)
+		for _, o := range r.ops() {
+			if o.Op == "post" {
+				posts = append(posts, o.Text)
+			}
+		}
+		if slices.Contains(posts, "_Pick your icon for this chapter._") {
+			break
+		}
+	}
+	for _, p := range posts {
+		if p != engineLoading && !strings.HasPrefix(p, "_") {
+			t.Errorf("asked %q", posts)
+			break
+		}
+	}
+	if !slices.Contains(posts, "_Pick your icon for this chapter._") {
+		t.Errorf("no icon asked: %q", posts)
+	}
+	if strings.Contains(r.logs.String(), namesHint) {
+		t.Errorf("hinted at the permission:\n%s", r.logs)
+	}
 }
