@@ -11,7 +11,10 @@
 //   - The run erases every word, or cuts back inside the first word
 //     (which counts as that word erased whole): the draft is shown,
 //     then shown struck through, and that message is left behind; the
-//     next draft (or the sent text) starts a new message.
+//     next draft (or the sent text) starts a new message. A one-word
+//     draft cut back but not erased is shown struck through the same
+//     way, but its message is not left behind: it then becomes the
+//     next draft (or the sent text).
 //   - The run erases only some of it: the draft is shown, then edited
 //     to a word-level correction of the draft by the text in the field
 //     when the next run starts (or when the message is sent). Words
@@ -193,6 +196,15 @@ func apply(text string, scripted bool, waits *[]time.Duration) Typed {
 			continue // nothing was in the field to erase
 		}
 		d := diff(ru.draft, next)
+		if !ru.cleared && ru.left < draft[0].end && len(draft) == 1 {
+			// A one-word draft fixed: shown struck alone, and the
+			// same message then becomes the next text.
+			t.Drafts++
+			t.States = append(t.States,
+				State{Spans: []Span{{Plain, join(ru.draft, draft)}}, Draft: true},
+				State{Spans: []Span{{Struck, join(ru.draft, draft)}}, Draft: true})
+			continue
+		}
 		if ru.cleared || ru.left < draft[0].end {
 			// Erased whole, or cut back inside its first word: every
 			// word of the draft is gone, so it is left behind.
