@@ -236,37 +236,35 @@ func (s *server) reloadProgress(progress func(done, total int, name string)) (in
 	next.unbuildLocked() // no play is on a story the reload adds
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	before := len(s.stories)
+	n := 0 // ids new to s.stories
 	for id, st := range next.stories {
 		if next.extraOf[id] != "" {
 			continue
 		}
-		if old := s.stories[id]; old != nil {
-			if s.extraOf[id] != "" || !buildFailed(old) {
-				continue
-			}
-			// No play is part-way on an Engine that never built: its
-			// plays are carried by the new one once it builds
-			// (carryOnLocked). The story's extras go with it.
-			for _, x := range s.extras[id] {
-				delete(s.stories, x)
-				delete(s.extraOf, x)
-				delete(s.extraAt, x)
-			}
-			delete(s.extras, id)
+		old := s.stories[id]
+		if old != nil && (s.extraOf[id] != "" || !buildFailed(old)) {
+			continue
+		}
+		// No play is part-way on an Engine that never built: its plays
+		// are carried by the new one once it builds (carryOnLocked). The
+		// extras the new story has replace the old story's; an old extra
+		// it no longer has stays, so that no play's story goes missing.
+		if old == nil {
+			n++
 		}
 		s.stories[id] = st
 		for _, x := range next.extras[id] {
-			if s.stories[x] != nil {
+			if prev := s.stories[x]; prev != nil && (old == nil || s.extraOf[x] != id) {
 				continue
+			} else if prev == nil {
+				n++
+				s.extras[id] = append(s.extras[id], x)
 			}
 			s.stories[x] = next.stories[x]
-			s.extras[id] = append(s.extras[id], x)
 			s.extraOf[x], s.extraAt[x] = id, next.extraAt[x]
 		}
 	}
 	s.gamesLocked()
-	n := len(s.stories) - before
 	s.log.Printf("reload: added %d stories, %d total", n, len(s.stories))
 	return n, nil
 }

@@ -295,8 +295,8 @@ func cgroupSize(n int64) string {
 // then hands the memory freed since back to the kernel, once, and warns
 // if what is left is near the limit. Engines built later, as stories
 // are first played, are checked by the hook each build calls
-// (lazyBuilt), which hands back each build's garbage too, until there
-// has been a warning.
+// (lazyBuilt), which hands back each build's garbage too; the warning
+// is given once.
 func (s *server) settleMemory(ctx context.Context, limit int64, set bool, l memLimit) {
 	select {
 	case <-s.loaded:
@@ -312,10 +312,13 @@ func (s *server) settleMemory(ctx context.Context, limit int64, set bool, l memL
 	}
 	var warned atomic.Bool
 	check := func(collect func()) {
-		if warned.Load() || ctx.Err() != nil {
+		if ctx.Err() != nil {
 			return
 		}
 		collect()
+		if warned.Load() {
+			return
+		}
 		live := liveHeap()
 		if live < 0 || ctx.Err() != nil {
 			return
