@@ -204,10 +204,11 @@ func readPackageInk(path string) (map[string][]byte, func() [][]byte, appMeta, i
 		return nil, nil, appMeta{}, inkFiles{}, fmt.Errorf("can't be read as a package: %w", err)
 	}
 	defer zr.Close()
-	z, in, err := assetZip(&zr.Reader)
+	z, in, done, err := appZip(path, &zr.Reader)
 	if err != nil {
 		return nil, nil, appMeta{}, inkFiles{}, err
 	}
+	defer done()
 	out := map[string][]byte{}
 	var total uint64
 	for _, f := range z.File {
@@ -251,10 +252,11 @@ func readPackageDex(path string) [][]byte {
 		return nil
 	}
 	defer zr.Close()
-	z, _, err := assetZip(&zr.Reader)
+	z, _, done, err := appZip(path, &zr.Reader)
 	if err != nil {
 		return nil
 	}
+	defer done()
 	return zipDex(z)
 }
 
@@ -293,10 +295,11 @@ func readAppFiles(path, prefix string, limit uint64) [][]byte {
 		return nil
 	}
 	defer zr.Close()
-	z, _, err := assetZip(&zr.Reader)
+	z, _, done, err := appZip(path, &zr.Reader)
 	if err != nil {
 		return nil
 	}
+	defer done()
 	var out [][]byte
 	var total uint64
 	for _, f := range z.File {
@@ -321,10 +324,11 @@ func readAppFile(path, name string, limit uint64) ([]byte, error) {
 		return nil, err
 	}
 	defer zr.Close()
-	z, in, err := assetZip(&zr.Reader)
+	z, in, done, err := appZip(path, &zr.Reader)
 	if err != nil {
 		return nil, err
 	}
+	defer done()
 	for _, f := range z.File {
 		if f.Name == name {
 			b, err := readEntry(f, limit)
@@ -360,6 +364,72 @@ func assetZip(z *zip.Reader) (*zip.Reader, string, error) {
 		return nil, "", fmt.Errorf("%scan't be read as a package: %w", in, err)
 	}
 	return z, in, nil
+}
+
+// appZip is assetZip of z, the zip of the package at path, and done,
+// to be called once the zip it gives is no longer read. An APK in z
+// already open in the package's shared files, or inflated into apkDir
+// by an earlier start, is read from there (sharedInflated), its files
+// the same, so that a story cache hit inflates nothing into memory;
+// else it is inflated as assetZip does.
+func appZip(path string, z *zip.Reader) (*zip.Reader, string, func(), error) {
+	if files := sharedInflated(path, z); files != nil {
+		return files.apk.z, files.apk.name + ": ", files.release, nil
+	}
+	az, in, err := assetZip(z)
+	return az, in, func() {}, err
+}
+
+// sharedInflated is the shared files (sharedFiles) of the package at
+// pkg, of zip z, held, if z has no assets/ and its APK (mainAPK) is
+// already open in them or was inflated into apkDir (inflateAPK), of
+// its size, by an earlier start; else nil, opening nothing. With no
+// apkDir it is always nil.
+func sharedInflated(pkg string, z *zip.Reader) *pkgFiles {
+	dir := apkDir()
+	if dir == "" || slices.ContainsFunc(z.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, "assets/") }) {
+		return nil
+	}
+	apk := mainAPK(z)
+	if apk == nil || apk.UncompressedSize64 > maxNested {
+		return nil
+	}
+	if !sharedOpen(pkg) {
+		old, _ := filepath.Glob(filepath.Join(dir, sha256Hex([]byte(pkg))[:16]+"-*.apk"))
+		if !slices.ContainsFunc(old, func(o string) bool {
+			st, err := os.Stat(o)
+			return err == nil && uint64(st.Size()) == apk.UncompressedSize64
+		}) {
+			return nil
+		}
+	}
+	files, err := sharedFiles(pkg)
+	if err != nil {
+		return nil
+	}
+	if files.apk == nil || files.apk.name != apk.Name {
+		files.release()
+		return nil
+	}
+	return files
+}
+
+// sharedOpen reports whether the package at pkg has shared files open
+// for the file as it is now (its size and time).
+func sharedOpen(pkg string) bool {
+	sharedMu.Lock()
+	s := sharedPkgs[pkg]
+	sharedMu.Unlock()
+	if s == nil {
+		return false
+	}
+	info, err := os.Stat(pkg)
+	if err != nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.files != nil && s.size == info.Size() && s.mod.Equal(info.ModTime())
 }
 
 // manifestApp is the app's package id in z's AndroidManifest.xml, ""
@@ -406,10 +476,11 @@ func readApp(path string) string {
 		return ""
 	}
 	defer zr.Close()
-	z, _, err := assetZip(&zr.Reader)
+	z, _, done, err := appZip(path, &zr.Reader)
 	if err != nil {
 		return ""
 	}
+	defer done()
 	return manifestApp(z)
 }
 
