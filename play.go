@@ -72,6 +72,7 @@ type play struct {
 	Ask        string        `json:"ask,omitempty"`      // the text that asked the open choice
 	AskPost    string        `json:"askPost,omitempty"`  // the post op that asked it, with its buttons
 	AskText    string        `json:"askText,omitempty"`  // that post's text, sent again when its buttons change
+	Offer      string        `json:"offer,omitempty"`    // the answer the open typed question offers, as shown (offeredLocked)
 	Said       []string      `json:"said,omitempty"`     // the last lines sent, for the model reading a typed answer
 	Loud       bool          `json:"loud,omitempty"`     // a wait just ended: the next post notifies
 	Delay      time.Duration `json:"delay,omitempty"`    // a wait after the lines, before Next
@@ -139,6 +140,60 @@ type play struct {
 	// build under way (engineLoadingLocked): not kept.
 	ch      *chat
 	loading bool
+	// reader are the reader's names as their chat network last gave
+	// them, for an engine that takes them (readerVars): in memory only,
+	// never kept.
+	reader readerNames
+}
+
+// readerNames are a reader's names as their chat network gives them,
+// with the add-on's names permission: their display name, cleaned as a
+// typed answer is (answerText), and their username (handleText); both
+// "" if it gives none.
+type readerNames struct{ name, handle string }
+
+// noteReader makes the names c gives p's reader's, if it gives any: a
+// call with none, such as a timer's or the names permission off, leaves
+// those last given.
+func noteReader(c *addon.Context, p *play) {
+	if c == nil || p == nil {
+		return
+	}
+	if n := (readerNames{name: answerText(c.Name), handle: handleText(c.Handle)}); n != (readerNames{}) {
+		p.reader = n
+	}
+}
+
+// offeredLocked is the answer p's open typed question offers, where it
+// asks a name the reader's chat network gives (story.NameTaker): for
+// their name, the first word of their display name (story.FirstName),
+// as their full name could say more than they want the story to; for
+// the name the chat shows their lines by, their username, else that
+// word. Each is cut as a typed answer is. It is "" if there is none.
+// s.mu is held.
+func (s *server) offeredLocked(p *play) string {
+	if p.Input == nil || p.State == nil || p.reader == (readerNames{}) {
+		return ""
+	}
+	st := s.stories[p.Story]
+	if st == nil || st.Engine == nil {
+		return ""
+	}
+	nt, ok := st.Engine.(story.NameTaker)
+	if !ok || !nt.TakesNames() {
+		return ""
+	}
+	var name string
+	switch nt.NameAsked(p.State) {
+	case story.AsksName:
+		name = story.FirstName(p.reader.name)
+	case story.AsksScreen:
+		name = cmp.Or(p.reader.handle, story.FirstName(p.reader.name))
+	}
+	if p.Input.Max > 0 {
+		name = cutUnits(name, p.Input.Max)
+	}
+	return strings.Trim(name, "_ ") // a cut username's ends, as handleText trims them
 }
 
 // mark is a checkpoint reached: the story, the passage and its label, and
@@ -587,7 +642,7 @@ func (s *server) enterLocked(p *play, name string, m *mapState) error {
 func (s *server) applyRenderLocked(st *story.Story, p *play, m *mapState, r story.Result) {
 	p.PictureDecision = r.Decision
 	p.SpeechKeys, p.ChoiceKeys = nil, nil
-	p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost, p.AskText = playLines(r), r.Choices, r.Input, false, "", "", ""
+	p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost, p.AskText, p.Offer = playLines(r), r.Choices, r.Input, false, "", "", "", ""
 	p.Lines = s.mapLinesLocked(st, p, m)
 	if own := len(r.Lines); own > 1 || own == 1 && !r.OwnBusy { // the speaker of its last line, its own busy line aside
 		p.Speaker = r.Speaker
@@ -694,6 +749,7 @@ func (s *server) playWithLocked(c *addon.Context, id string, at *mark, before []
 	now := s.clock.Now()
 	p := &play{Story: id, Vars: story.Vars{}, Buttons: c.Buttons, Keyboard: c.Keyboard, KeyMax: c.KeyboardMax,
 		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36), ch: s.chats[c.Chat]}
+	noteReader(c, p)
 	if st.Drafts { // its drafts edit posts, struck through: only where the chat can
 		if p.Edits = caps; p.Edits == nil {
 			return nil, errNoDrafts
@@ -1195,6 +1251,7 @@ func (s *server) openLocked(c *addon.Context, ch *chat, id string) string {
 // question asked again, as it may be far up, or the next step due, just
 // after the command's answer if it is overdue. s.mu is held.
 func (s *server) goLocked(c *addon.Context, p *play) {
+	noteReader(c, p)
 	now := s.clock.Now()
 	p.Active, p.Paused, p.Buttons = now, false, c.Buttons
 	p.Keyboard, p.KeyMax = c.Keyboard, c.KeyboardMax
@@ -1706,25 +1763,50 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 // typeHint is how an open typed question says it wants a typed answer.
 const typeHint = "_[Type your answer.]_"
 
+// offerHint and offerLetterHint are how a typed question that offers an
+// answer (offeredLocked) says how to take it: by its button, or, on a
+// chat with no buttons, by its letter, as a text menu keys a choice.
+const (
+	offerHint       = "_[Tap it, or type your answer.]_"
+	offerLetterHint = "_[Type a for it, or your answer.]_"
+)
+
 // inputLocked asks p's typed question, its Input: one message, the text
 // that asks it and a hint to type the answer; the next message the chat
-// sends is the answer. s.mu is held.
+// sends is the answer. A question that offers an answer (offeredLocked)
+// shows it as a button, or, with no buttons, as a text menu's one
+// choice, lettered a. s.mu is held.
 func (s *server) inputLocked(chat string, p *play) {
+	if p.Open { // asked again: the earlier asking's button points here
+		s.markDataLocked(chat, p, "↓ Asked again below", "again")
+	}
 	if !p.Open {
 		p.Step++
 		p.Open = true
 	}
 	p.Due, p.Typing = time.Time{}, time.Time{}
 	p.AskedAt, p.Reminded = s.clock.Now(), 0 // its reminders count from now
-	p.Ask, p.AskPost, p.AskText = p.Input.Ask, "", ""
+	p.Ask, p.AskPost, p.AskText, p.Offer = p.Input.Ask, "", "", ""
 	if s.ifNextLocked(chat, p); p.IFSave != "" && s.ifBusy[p.IFSave] { // a command typed meanwhile: sent now, unasked
 		return
 	}
-	text := typeHint
+	ask := ""
 	if a := strings.TrimSpace(p.Input.Ask); a != "" {
-		text = styled(a) + " …\n" + text
+		ask = styled(a) + " …\n"
 	}
-	s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: text})
+	offer := s.offeredLocked(p)
+	p.Offer = offer // kept, as the reader's names are not: a press or a typed a after a restart takes it
+	switch {
+	case offer == "":
+		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: ask + typeHint})
+	case p.Buttons:
+		op := addon.Op{Op: "post", Chat: chat, Text: ask + offerHint, OnPress: pressTool,
+			Buttons: choiceButtons(p.Run, p.Step, []story.Link{{Text: offer}}, 0)}
+		p.AskText = op.Text
+		p.AskPost = s.postLocked(p, op)
+	default:
+		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: ask + "\n" + choiceLetter(0) + ". " + offer + "\n" + offerLetterHint})
+	}
 }
 
 // maxAnswer is the longest typed answer kept, in characters.
@@ -1734,11 +1816,27 @@ const maxAnswer = 40
 // spaces single, without control characters or the marks a post or a
 // passage reads as markup, at most maxAnswer characters.
 func answerText(text string) string {
+	return cleanText(text, "*_~`<>[]{}|^$\\#")
+}
+
+// handleText is a username as a story keeps it: cleaned as answerText
+// cleans text, underscores kept, other than leading or trailing ones.
+// Inside a word, Markdown as the chat networks read it leaves "_" as
+// it is, but one around a whole username would turn it italic or bold
+// where it is shown, after the bold name a reader's line is posted with
+// (draftText); so "_bob_" is kept as "bob".
+func handleText(text string) string {
+	return strings.Trim(cleanText(text, "*~`<>[]{}|^$\\#"), "_")
+}
+
+// cleanText is text in one line, its spaces single, without control
+// characters or any of marks, at most maxAnswer characters.
+func cleanText(text, marks string) string {
 	clean := strings.Map(func(r rune) rune {
 		switch {
 		case unicode.IsControl(r) && !unicode.IsSpace(r):
 			return -1
-		case strings.ContainsRune("*_~`<>[]{}|^$\\#", r):
+		case strings.ContainsRune(marks, r):
 			return -1
 		}
 		return r
@@ -1768,8 +1866,16 @@ func cutUnits(s string, n int) string {
 // reply, as the app shows it, the story going on to its passage. An
 // answer with nothing left in it is pointed back to the question. s.mu
 // is held.
+//
+// On a chat with no buttons, the letter a takes the answer the question
+// offers, if it offers one: the one shown (Offer), kept with the play,
+// so that it still does after a restart.
 func (s *server) answerLocked(c *addon.Context, p *play, text string) {
 	in := *p.Input
+	if p.Offer != "" && !p.Buttons && strings.EqualFold(strings.TrimSpace(text), choiceLetter(0)) {
+		s.answerWithLocked(c, p, p.Offer)
+		return
+	}
 	ans := answerText(text)
 	if in.Max > 0 {
 		ans = strings.TrimSpace(cutUnits(ans, in.Max))
@@ -1778,6 +1884,18 @@ func (s *server) answerLocked(c *addon.Context, p *play, text string) {
 		s.hintLocked(c.Chat, p)
 		return
 	}
+	s.answerWithLocked(c, p, ans)
+}
+
+// answerWithLocked is answerLocked with ans, the answer as it is kept.
+// s.mu is held.
+// Its question's button, if it offers an answer by one, shows the answer
+// given.
+func (s *server) answerWithLocked(c *addon.Context, p *play, ans string) {
+	in := *p.Input
+	s.markLocked(c.Chat, p, chosenLabel([]story.Link{{Text: ans}}, 1))
+	p.Offer = ""
+	noteReader(c, p)
 	now := s.clock.Now()
 	p.Active = now
 	if p.Vars == nil {
@@ -3596,6 +3714,10 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 		return "", ""
 	case p.Outgoing != "":
 		return "", "Send the outgoing message to continue."
+	case p.Input != nil && n == 1 && (step < 0 || step == p.Step) && p.Offer != "":
+		offer := p.Offer // as shown, kept with the play: the reader's names are not
+		s.answerWithLocked(c, p, offer)
+		return offer, ""
 	case p.Input != nil:
 		return "", "Type your answer to the question above."
 	case step >= 0 && step != p.Step:
@@ -3608,6 +3730,7 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 	if c.Keyboard {
 		p.Keyboard, p.KeyMax = true, c.KeyboardMax
 	}
+	noteReader(c, p)
 	choice := p.Choices[n-1]
 	now := s.clock.Now()
 	p.Active = now
@@ -3618,7 +3741,7 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 		delete(p.PictureNotices, offer.Notice)
 		p.PictureOffer = nil
 		p.Choices, p.Input, p.Open = offer.Choices, offer.Input, false
-		p.Ask, p.AskPost, p.AskText = "", "", ""
+		p.Ask, p.AskPost, p.AskText, p.Offer = "", "", "", ""
 		if decision := p.PictureDecision; offer.Resumes && decision != nil {
 			st := s.stories[p.Story]
 			r, err := st.ResumePicture(st.Passages[p.Passage], p.Vars, p.Visits, p.Previous, decision, n == 1)

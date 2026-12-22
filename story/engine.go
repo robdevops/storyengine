@@ -161,6 +161,43 @@ func (s *Story) Has(n string) bool {
 // vars (Answered).
 const RunAnswer = "Alice"
 
+// The reader's names as their chat network gives them, which a play
+// puts in Step's vars when it knows them, for an Engine that takes them
+// (NameTaker): ReaderName their display name, ReaderHandle their
+// username, without the @. They are given only to Step, and kept by no
+// Turn.
+const (
+	ReaderName   = "\x01reader"
+	ReaderHandle = "\x01handle"
+)
+
+// NameTaker is an Engine that takes the reader's names in Step's vars
+// (ReaderName, ReaderHandle): TakesNames reports whether its story asks
+// for a name they can give, and NameAsked which of its name questions,
+// AsksName or AsksScreen, is open in a Turn's State: 0 if none is, or
+// the State is none of its.
+type NameTaker interface {
+	TakesNames() bool
+	NameAsked(state []byte) int
+}
+
+// The name questions a NameTaker asks: the reader's name, and the name
+// the chat shows their lines by.
+const (
+	AsksName = iota + 1
+	AsksScreen
+)
+
+// FirstName is the first word of display, a reader's display name: the
+// name a story that asks theirs offers, as a full name could be more
+// than they want a story to say. "" if it has none.
+func FirstName(display string) string {
+	if f := strings.Fields(display); len(f) > 0 {
+		return f[0]
+	}
+	return ""
+}
+
 // Answered is the vars the Step after t is given in a Run: t's own,
 // with RunAnswer for its Input's variable if it asks one.
 func Answered(t Turn) Vars {

@@ -354,7 +354,7 @@ Or by hand:
        "pick": {"tool": "pick", "direct": true}
      },
      "addon": {"chats": ["<group ID>"], "dms": true, "post": true, "react": true,
-               "watch": true, "watch_max": "48h", "dm_from_groups": true,
+               "watch": true, "watch_max": "48h", "dm_from_groups": true, "names": true, "handles": false,
                "model": {"per_hour": 60, "max_tokens": 300},
                "rate": {"per_minute": 40, "burst": 10}}
    }
@@ -387,7 +387,22 @@ Or by hand:
    story: while a story is on, the DM's messages go to it instead of the
    model. `model` lets the bot's model read answers that aren't a
    choice's letter or words; without it, those get a pointer to the
-   question. `rate` is how many posts a minute signalbot lets it make in
+   question. `names` and `handles` are for a chat game that asks the
+   player's name and screen name (above). `names` gives the engine each
+   sender's display name on the chat network: the name is still asked,
+   with the display name's first word offered as the answer; without
+   it, nothing is offered. `handles` gives their username, which is
+   then the screen name, not asked; without it (or with no username
+   there) the screen name is the display name's first word, and is
+   asked only where neither is known. Each works without the other;
+   the log says, once for each, when it would have helped. The example leaves
+   `handles` off: turn it on where usernames are public anyway, as on
+   Telegram, Discord and Slack. On Signal, a username isn't shown on a
+   profile or in a group, so keep it off there unless it is fine for a
+   game to post it (signalbot's PRIVACY.md). `handles` needs a signalbot
+   that has it, and older ones refuse the key, so leave it out for those.
+   The names are kept in memory only, beyond what a game saves of them.
+   `rate` is how many posts a minute signalbot lets it make in
    a chat, and how many at once: a post over it is dropped, so the engine
    keeps its own count and waits for room instead of posting into the
    limit. Its count is `STORY_RATE` and `STORY_BURST`, 40 and 10 by
@@ -494,7 +509,19 @@ its own C# code, a chat told in chapters, is put in a folder or the
 stories folder the same way. It is played by running that code
 (docs/FORMAT.md, Chat games whose story is their code), in a chat that
 can edit the bot's posts and show struck-through text; it is not in the
-web player.
+web player. Where the game asks for the player's name and screen name,
+the name is asked, as the game asks it, and typed; with the add-on's
+`names` permission (step 3) the first word of the player's display name
+on the chat network is offered as the answer, a button to tap, or,
+in a chat without buttons, a one-choice menu whose letter `a` takes
+it. Only the first word, as the story says the name often, and a full
+name could be more than a player wants it to say. The screen name is
+their username there, with the `handles` permission, or else that first
+word, and is asked only where neither is known. Each is cut to what the
+game's name field takes. Without either permission both are asked with
+nothing offered, and the log says once which permission would have
+given what was missing. The game saves them
+with its other values in `story.json`, as it saves typed ones.
 
 **Moving a game's package out of its folder.** A game folder's stories
 take the folder's name as their id; the same package in the stories

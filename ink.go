@@ -502,6 +502,22 @@ func (l *lazyEngine) Check(each bool) []string {
 	return e.Check(each)
 }
 
+// TakesNames is the built engine's (story.NameTaker); false until it
+// is built.
+func (l *lazyEngine) TakesNames() bool {
+	nt, ok := l.built().(story.NameTaker)
+	return ok && nt.TakesNames()
+}
+
+// NameAsked is the built engine's (story.NameTaker); 0 until it is
+// built.
+func (l *lazyEngine) NameAsked(state []byte) int {
+	if nt, ok := l.built().(story.NameTaker); ok {
+		return nt.NameAsked(state)
+	}
+	return 0
+}
+
 func (l *lazyEngine) Run(rng *rand.Rand, limit int, kept story.Vars) story.RunResult {
 	e, err := l.wait()
 	if err != nil {
