@@ -263,7 +263,7 @@ func TestAudioBeforeChoices(t *testing.T) {
 		}
 	}
 	if len(posts) != 3 || posts[1].Text != "**Alice:** Listen." || posts[1].Audio == nil ||
-		posts[2].Audio != nil || posts[2].Text != "l. _Left_\nr. _Right_" {
+		posts[2].Audio != nil || posts[2].Text != "a. _Left_\nb. _Right_" {
 		t.Fatalf("posts %+v", posts)
 	}
 	// The same without the clip: the line is the menu's question.
@@ -271,7 +271,7 @@ func TestAudioBeforeChoices(t *testing.T) {
 		func(string) ([]byte, error) { return clipBytes, nil })
 	r.story("plain", aliceDM, alice, false)
 	ops, _ = r.playClips(time.Minute)
-	if q, ok := opWith(ops, "**Alice:** Listen.\n\nl. _Left_\nr. _Right_"); !ok || q.Audio != nil {
+	if q, ok := opWith(ops, "**Alice:** Listen.\n\na. _Left_\nb. _Right_"); !ok || q.Audio != nil {
 		t.Fatalf("without a clip %+v", ops)
 	}
 }
