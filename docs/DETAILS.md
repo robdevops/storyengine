@@ -135,10 +135,13 @@ reports. Neither prints any of the text.
   first and "typing…" starts near its end; before a line as long or
   longer, it shows for the whole wait. The wait itself is unchanged.
   Typing longer than 9 seconds shows "typing…" again 9 seconds in, as
-  the bot shows it for 10 at most. A line due past the posting window shows none: it waits for
-  `/story`. Nor does a system line, wholly in square brackets ("[Bob is
-  away]"), which nobody types: it comes 2 seconds after the line
-  before. A line of the story's player speaker (`player speaker:` in
+  the bot shows it for 10 at most. A line after a `<<typing>>`
+  (FORMAT.md, Text) takes its own wait instead, measured from the line
+  before it, idle and then "typing…", whatever either line's length,
+  even as a passage's first line after a delay. A line due past the
+  posting window shows none: it waits for `/story`. Nor does a system
+  line, wholly in square brackets ("[Bob is away]"), which nobody
+  types: it comes 2 seconds after the line before. A line of the story's player speaker (`player speaker:` in
   `StorySettings`) is the reader's own: posted as a chosen reply is,
   "You: _Hello, Bob._", with no "typing…", 2 seconds after the line
   before, and the line after it waits the pace's first wait, as after

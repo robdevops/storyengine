@@ -692,6 +692,8 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	var paces []float64        // each line's pace
 	var beats []time.Duration  // each line's least wait, a <<beat>>'s
 	var beat time.Duration     // a <<beat>>'s, for the next line
+	var waits [][]Span         // each line's own wait, a <<typing>>'s; nil for the pace's
+	var typing []Span          // a <<typing>>'s, for the next line
 	var pictured []int         // the lines that show a picture
 	offeredContent, thought := false, false
 	request := ""
@@ -707,7 +709,11 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 			}
 		}
 		paces = append(paces, pace)
+		if typing != nil { // its own wait, in place of the pace's and of a beat
+			beat = 0
+		}
 		beats, beat = append(beats, beat), 0
+		waits, typing = append(waits, typing), nil
 	}
 	// shown is l with its text and reply as shown: tags too, a speaker's
 	// dropped, as a passage's lines show them. A link with no text shows
@@ -833,6 +839,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 		between, input = slices.Clone(continuation.Between), continuation.Input
 		marked, open, said = continuation.Marked, continuation.Open, continuation.Said
 		beat, slow, fast, cut = continuation.Beat, continuation.Slow, continuation.Fast, continuation.Cut
+		typing = slices.Clone(continuation.Typing)
 	}
 pieces:
 	for i := start; i < len(pcs); i++ {
@@ -992,6 +999,11 @@ pieces:
 					flush()
 					beat = max(beat, d)
 				}
+			case "typing": // <<typing 1.1s after 3s>>: the next line comes 3s idle, then 1.1s "typing…", after the one before
+				if spans, ok := typingOf(rest); ok && active() && silent == 0 {
+					flush()
+					typing = spans
+				}
 			case "countdown": // <<countdown ms>>: the seconds left, one line a second, down to 0
 				ms, err := strconv.Atoi(strings.TrimSpace(rest))
 				if !active() || silent > 0 || err != nil || ms < 0 || ms > maxCountdown {
@@ -1025,7 +1037,7 @@ pieces:
 					Position: i + 1, Line: len(r.Lines) - 1, Body: sha256.Sum256([]byte(body)), Variable: key,
 					Temporary: e.temp, Stack: stack, Links: links, Groups: groups,
 					Between: between, Input: input, Marked: marked, Open: open, Said: said,
-					Beat: beat, Slow: slow, Fast: fast, Cut: cut,
+					Beat: beat, Slow: slow, Fast: fast, Cut: cut, Typing: typing,
 				}
 				break pieces
 
@@ -1077,13 +1089,16 @@ pieces:
 	}
 	flush() // an <<if>> with no <<endif>> ends with the passage, as an app reads it; the checker reports it
 	r.Ticks = ticks
-	s.picture(&r, &paces, &beats, pictured, v)
-	defer func() { // each line's pace and least wait, the delay's own busy line's 1 and none
+	s.picture(&r, &paces, &beats, &waits, pictured, v)
+	defer func() { // each line's pace, least wait and own wait, the delay's own busy line's 1 and none
 		if err == nil && slices.ContainsFunc(paces, func(x float64) bool { return x != 1 }) {
 			res.Pace = append(paces, slices.Repeat([]float64{1}, max(len(res.Lines)-len(paces), 0))...)[:len(res.Lines)]
 		}
 		if err == nil && slices.ContainsFunc(beats, func(d time.Duration) bool { return d > 0 }) {
 			res.Beats = append(beats, make([]time.Duration, max(len(res.Lines)-len(beats), 0))...)[:len(res.Lines)]
+		}
+		if err == nil && slices.ContainsFunc(waits, func(w []Span) bool { return w != nil }) {
+			res.Waits = append(waits, make([][]Span, max(len(res.Lines)-len(waits), 0))...)[:len(res.Lines)]
 		}
 	}()
 	if r.Decision != nil {
@@ -1156,6 +1171,31 @@ func beatOf(arg string) (time.Duration, bool) {
 	return d, err == nil && d <= time.Hour
 }
 
+// typingOf is a <<typing>>'s wait, "TYPING" or "TYPING after IDLE",
+// each a delay as a delay link writes it, of 0 to an hour: the IDLE
+// span, then the TYPING one, each left out if 0; never nil.
+func typingOf(arg string) ([]Span, bool) {
+	t, idle, after := strings.Cut(strings.ToLower(arg), "after")
+	typed, err := parseDelay(t, 0)
+	if err != nil || typed > time.Hour {
+		return nil, false
+	}
+	var before time.Duration
+	if after {
+		if before, err = parseDelay(idle, 0); err != nil || before > time.Hour {
+			return nil, false
+		}
+	}
+	spans := []Span{}
+	if before > 0 {
+		spans = append(spans, Span{D: before})
+	}
+	if typed > 0 {
+		spans = append(spans, Span{D: typed, Typing: true})
+	}
+	return spans, true
+}
+
 // aloneOnLine reports whether pcs[i], a macro, is alone on its line,
 // spaces aside.
 func aloneOnLine(pcs []piece, i int) bool {
@@ -1191,7 +1231,7 @@ func macroArg(rest string, e env) (int, bool) {
 // none, each is its text alone, or, with no text and no clip, left out, with its pace,
 // the places of the lines after it in r's pictures, voices, player's
 // lines and ticks moved up to match.
-func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, at []int, v Vars) {
+func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, waits *[][]Span, at []int, v Vars) {
 	if len(at) == 0 {
 		return
 	}
@@ -1213,6 +1253,10 @@ func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, at 
 				(*beats)[k+1] = max((*beats)[k+1], (*beats)[k])
 			}
 			*beats = slices.Delete(*beats, k, k+1)
+			if k+1 < len(*waits) && (*waits)[k+1] == nil { // and its own wait, if it has none
+				(*waits)[k+1] = (*waits)[k]
+			}
+			*waits = slices.Delete(*waits, k, k+1)
 			r.Pictures = shifted(r.Pictures, k)
 			r.Audio = shifted(r.Audio, k)
 			r.PictureOffers = shifted(r.PictureOffers, k)

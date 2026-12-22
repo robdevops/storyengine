@@ -27,6 +27,7 @@ type PictureDecision struct {
 	Slow      bool
 	Fast      bool
 	Cut       bool
+	Typing    []Span // a <<typing>>'s, for the next line: nil for none, empty for no wait
 }
 
 // RenderInteractive stops at a picture decision before executing the

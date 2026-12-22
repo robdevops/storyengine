@@ -243,6 +243,10 @@ func check(s *Story, each bool) []string {
 					if _, ok := beatOf(rest); !ok {
 						out = append(out, fmt.Sprintf("%s: a <<beat>> that isn't a delay of a second to an hour, left out", where(p)))
 					}
+				case "typing":
+					if _, ok := typingOf(rest); !ok {
+						out = append(out, fmt.Sprintf("%s: a <<typing>> that isn't a delay of 0s to an hour, perhaps with \"after\" and another, left out", where(p)))
+					}
 				case "display":
 					if s.Passages[displayName(rest)] == nil {
 						out = append(out, fmt.Sprintf("%s: <<display>> of %q, which isn't a passage: it shows nothing", where(p), clip(displayName(rest))))
@@ -558,7 +562,7 @@ func checkAudioLines(p *Passage) []string {
 				continue
 			}
 			switch m, _ := macroName(pc.text); m {
-			case "if", "elseif", "else", "endif", "beat", "countdown": // another branch, or a new line
+			case "if", "elseif", "else", "endif", "beat", "typing", "countdown": // another branch, or a new line
 				audio, input = false, false
 			case "textinput":
 				input = true

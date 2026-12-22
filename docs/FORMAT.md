@@ -307,6 +307,20 @@ after it in the passage does nothing. In fast mode it lasts at most as
 long as a delay does. One that isn't such a length is left out, and
 check reports it.
 
+`<<typing 1.5s>>` or `<<typing 1.5s after 3s>>`, alone on its line
+or at the start of one, gives the next line its own wait: it comes
+exactly the idle length (after `after`) and then the typing length
+after the line before it, with nothing shown in the first part and
+"typing…" in the second, in place of the story's pace and of any
+`<<beat>>`. Each length is written as a delay's, decimals allowed,
+from 0 to an hour: `<<typing 0s>>` makes the line come at once, and
+`<<typing 0s after 2s>>` waits 2 seconds with no "typing…". The first
+line after a delay waits its own lengths once the delay ends, and in
+fast mode the whole wait is cut as a line's is, its typing with it.
+Two before one line, the last counts, and one with no line after it in
+the passage does nothing. One that isn't such a length is left out,
+and check reports it.
+
 `<<img gate.png>>` shows a picture of the story's game package on its
 line, the rest of the line, perhaps none, its caption, said by the
 line's speaker: `<alice><<img gate.png>>Look!</alice>` is posted as
@@ -1930,8 +1944,9 @@ It reports:
 - a link with no text, a `<<display>>` of a passage that isn't there or
   that has a pause, a malformed `<<textinput>>` or one in
   `<<silently>>`, a `<<countdown>>` that isn't a number of
-  milliseconds up to an hour, and a `<<beat>>` that isn't a delay of a
-  second to an hour;
+  milliseconds up to an hour, a `<<beat>>` that isn't a delay of a
+  second to an hour, and a `<<typing>>` that isn't one or two of 0
+  seconds to an hour;
 - with joined choices, what follows a passage's first line with a link;
 - a story with no ending;
 - for a folder story, what it skipped, and what it made from its
