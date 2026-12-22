@@ -135,9 +135,18 @@ func unityZipData(p string) string {
 }
 
 func zipData(z *zip.Reader) string {
+	names := make([]string, len(z.File))
+	for i, f := range z.File {
+		names[i] = f.Name
+	}
+	return zipDataOf(names)
+}
+
+// zipDataOf is zipData of a zip whose files are names.
+func zipDataOf(names []string) string {
 	best := ""
-	for _, f := range z.File {
-		parts := strings.Split(f.Name, "/")
+	for _, name := range names {
+		parts := strings.Split(name, "/")
 		if len(parts) < 2 || len(parts) > unityDataDepth+1 || slices.ContainsFunc(parts, notBuild) {
 			continue
 		}
@@ -216,6 +225,7 @@ func (u *unityZipFS) entry(name string) *zip.File {
 func (u *unityZipFS) Open(name string) (io.ReaderAt, int64, error) {
 	f := u.entry(name)
 	if f == nil {
+		missUnity(u.path, u.dir+"/"+name)
 		return nil, 0, fmt.Errorf("%w: %q", unity.ErrMissing, name)
 	}
 	traceUnity(u.path, f.Name)
@@ -333,12 +343,13 @@ func openUnity(data string, code bool) (*unityBuild, error) {
 		}
 		u := &unityZipFS{path: zipPath, f: f, size: st.Size(), z: z, dir: dir}
 		b := &unityBuild{fs: u, closer: f}
-		prefix := strings.ToLower(dir + "/" + unityCode + "/")
 		var files []*zip.File
-		for _, e := range z.File {
-			rest, ok := strings.CutPrefix(strings.ToLower(e.Name), prefix)
-			if code && ok && !strings.Contains(rest, "/") && strings.HasSuffix(rest, unityCodeExt) {
-				files = append(files, e)
+		if code {
+			codeUnity(zipPath, dir)
+			for _, e := range z.File {
+				if isUnityCode(dir, e.Name) {
+					files = append(files, e)
+				}
 			}
 		}
 		keep := unityCodeKept(len(files), func(i int) (string, uint64) { return path.Base(files[i].Name), 0 })

@@ -374,6 +374,7 @@ func openUnityFile(data, name string) (io.ReaderAt, int64, io.Closer, error) {
 	u := &unityZipFS{path: zipPath, z: &zr.Reader, dir: dir}
 	f := u.entry(name)
 	if f == nil {
+		missUnity(zipPath, dir+"/"+name)
 		zr.Close()
 		return nil, 0, nil, fmt.Errorf("%w: %q", unity.ErrMissing, name)
 	}

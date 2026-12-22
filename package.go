@@ -124,6 +124,13 @@ func scanPackage(pkg, name string, report ...func(error)) ([]variant, []string) 
 	if n := slimStaleNote(pkg); n != "" {
 		notes = append(notes, n)
 	}
+	if len(vs) == 0 { // a copy with stories is judged as they are read (slimCopyCheck)
+		if l, ok := slimListOf(pkg); ok {
+			if n := slimLeftOutNote(pkg, slimLeftOut(pkg, l, nil, nil, unityWatch{})); n != "" {
+				notes = append(notes, n)
+			}
+		}
+	}
 	return vs, notes
 }
 

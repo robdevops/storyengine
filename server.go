@@ -384,7 +384,7 @@ func (s *server) loadStories() error {
 	packaged := map[string]bool{}
 	load := func(label, in string, vs []variant, notes []string, began time.Time) { // in: the folder or package file a file's name is shown in
 		for _, n := range notes {
-			if strings.Contains(n, "can't be read as a package") || strings.Contains(n, "permission denied") || strings.HasSuffix(n, ": no story files in its assets/") || strings.HasSuffix(n, ": "+slimStaleText) {
+			if strings.Contains(n, "can't be read as a package") || strings.Contains(n, "permission denied") || strings.HasSuffix(n, ": no story files in its assets/") || strings.HasSuffix(n, slimRemake) {
 				msg := strings.ReplaceAll(n, s.cfg.StoryDir+string(filepath.Separator), "")
 				s.log.Log("warning", msg)
 			}

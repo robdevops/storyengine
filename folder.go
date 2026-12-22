@@ -453,7 +453,7 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 		dir = filepath.Dir(label)
 	}
 	for _, n := range notes {
-		if strings.HasSuffix(n, ": "+slimStaleText) { // shown at every level, as the copy should be remade
+		if strings.HasSuffix(n, slimRemake) { // a slim copy's, shown at every level, as the copy should be remade
 			shown(out, "%s\n", n)
 			continue
 		}
@@ -477,16 +477,24 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 	var sts []*story.Story
 	read := map[string]*story.Story{}
 	l, _ := out.(*checkLog)
-	for i, v := range vs {
-		l.story(i, len(vs))
-		st, err := readVariant(v)
-		code = max(code, report(v.file(), st, err, each, out))
-		if _, lang := langOf(v.id); st != nil && lang { // one with no language is listed apart
-			read[v.id] = st
+	needs := slimCopyCheck(vs, func() []*story.Story {
+		all := make([]*story.Story, len(vs))
+		for i, v := range vs {
+			l.story(i, len(vs))
+			st, err := readVariant(v)
+			code = max(code, report(v.file(), st, err, each, out))
+			if _, lang := langOf(v.id); st != nil && lang { // one with no language is listed apart
+				read[v.id] = st
+			}
+			if st != nil {
+				ids, sts = append(ids, v.id), append(sts, st)
+			}
+			all[i] = st
 		}
-		if st != nil {
-			ids, sts = append(ids, v.id), append(sts, st)
-		}
+		return all
+	})
+	if n := slimLeftOutNote(vs[0].archive, needs); n != "" { // shown at every level, as the copy should be remade
+		shown(out, "%s\n", n)
 	}
 	if shareTitle(ids, sts) {
 		fmt.Fprintf(out, "%s: its languages' titles differ: each is listed with the title most of them have\n", label)

@@ -115,6 +115,45 @@ func inkIndexOf(files *pkgFiles) *inkIndex {
 	return files.ink
 }
 
+// with is x, in a new index, with each of names, the name of a file not
+// in its package, as inkIndexOf would index it: an .xnb file that is a
+// texture (one whose header it can't read, or that is a font's or a
+// sound's, is not to be among names) with no size, as the file isn't
+// there to be read, and an .mp3 file. A texture of no size is resolved
+// and learnt with as any other (only a map's tiles are chosen by their
+// sizes, among x's own).
+func (x *inkIndex) with(names []string) *inkIndex {
+	y := &inkIndex{pictures: inkchat.PictureIndex{}, voices: inkchat.VoiceIndex{}, sizes: x.sizes}
+	for k, es := range x.pictures {
+		y.pictures[k] = slices.Clone(es)
+	}
+	for k, es := range x.voices {
+		y.voices[k] = slices.Clone(es)
+	}
+	for _, name := range names {
+		switch strings.ToLower(path.Ext(name)) {
+		case ".xnb":
+			y.pictures.Add(name, 0, 0)
+		case ".mp3":
+			y.voices.Add(name)
+		}
+	}
+	return y
+}
+
+// inkUsesWith is what the engine of v, a compiled-ink variant, learnt
+// with more, textures and clips not in its package, in its index
+// (buildInkWith), can put up, pictures and sounds, and the textures its
+// pictures' names look at, looked (Consulted).
+func inkUsesWith(v variant, more []string) (pictures, sounds, looked []string, err error) {
+	b, err := buildInkWith(v, nil, more)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	pictures, sounds = b.e.Assets()
+	return pictures, sounds, b.e.Consulted(), nil
+}
+
 // xnbSize is the dimensions of the texture of files' .xnb file name, from
 // its first xnbHead bytes where they hold them, else from all of it.
 func xnbSize(files *pkgFiles, name string) (w, h int, err error) {
@@ -169,6 +208,12 @@ type inkBuild struct {
 // (inkMapOf), whose place global the engine follows. A part that
 // ink.Load or ink.New refuses refuses v.
 func buildInk(v variant, conf []byte) (inkBuild, error) {
+	return buildInkWith(v, conf, nil)
+}
+
+// buildInkWith is buildInk, learning with more, names of textures and
+// clips not in the package, in its index too (inkIndex.with).
+func buildInkWith(v variant, conf []byte, more []string) (inkBuild, error) {
 	files, err := sharedFiles(v.archive)
 	if err != nil {
 		return inkBuild{}, err
@@ -196,6 +241,9 @@ func buildInk(v variant, conf []byte) (inkBuild, error) {
 		}
 	}
 	x := inkIndexOf(files)
+	if len(more) > 0 {
+		x = x.with(more)
+	}
 	lang, _ := langOf(v.id)
 	table := inkStrings(v)
 	opt := inkchat.Options{Lang: lang, Strings: table, Pictures: x.pictures, Voices: x.voices}
