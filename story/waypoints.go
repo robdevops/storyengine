@@ -298,9 +298,10 @@ func ParseWaypointsWith(waypoints, categories io.Reader, opt WaypointsOptions, n
 	given := map[string]bool{} // given a value that may read as not set
 	for _, w := range order {
 		for _, e := range wps[w] {
+			js := e.js()
 			switch e.Type {
 			case "void":
-				for v, ok := range setsOnly(e.js()) {
+				for v, ok := range setsOnly(js) {
 					given[v] = given[v] || !ok
 				}
 			case "text_input": // an answer may be "0", which reads as 0
@@ -309,15 +310,17 @@ func ParseWaypointsWith(waypoints, categories io.Reader, opt WaypointsOptions, n
 				}
 				fallthrough
 			default: // any other that writes one, which it doesn't run
-				for _, v := range jsWrites(e.js()) {
+				for _, v := range jsWrites(js) {
 					given[v] = true
 				}
 			}
 			if id := c.speaker(e.name()); e.Type == "dialog" && id != "" && !slices.Contains(c.speakers, id) {
 				c.speakers = append(c.speakers, id)
 			}
-			for _, m := range storyVar.FindAllStringSubmatch(e.js(), -1) {
-				vars[m[1]] = true
+			if strings.Contains(js, storyPrefix) { // every match of storyVar holds it
+				for _, m := range storyVar.FindAllStringSubmatch(js, -1) {
+					vars[m[1]] = true
+				}
 			}
 			if v := inputVar(e); e.Type == "text_input" && v != "" {
 				vars[v] = true
@@ -922,6 +925,10 @@ func delayOf(js string) (string, bool) {
 	return fmt.Sprintf("delay %ds", min(sec, 30*24*3600)), true
 }
 
+// storyPrefix is the literal every match of storyVar and storyWrite
+// holds: a cheap test before running either on js that has none.
+const storyPrefix = "gameData.story."
+
 // storyVar is a story variable in the JavaScript.
 var storyVar = regexp.MustCompile(`gameData\.story\.([A-Za-z_][A-Za-z0-9_]*)`)
 
@@ -1201,6 +1208,9 @@ var storyWrite = regexp.MustCompile(`(?:\+\+|--|\bdelete)\s*gameData\.story\.(\w
 // jsWrites is the story variables js writes, in order, as often as it
 // does.
 func jsWrites(js string) []string {
+	if !strings.Contains(js, storyPrefix) { // each branch of storyWrite holds it
+		return nil
+	}
 	var out []string
 	for _, m := range storyWrite.FindAllStringSubmatch(js, -1) {
 		out = append(out, m[1]+m[2])
