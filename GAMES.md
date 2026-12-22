@@ -37,9 +37,10 @@ after that id is not taken for the game.
 Bury Me, My Love's long waits, those over five minutes (`longWait`),
 move its story clock 3 times as far: k = 3.0. It was measured from its
 own clock lines, clearly the best in all 6 languages, by a calibration
-that replayed its stories at every startup; that calibration is gone and
-the number is fixed in the code, an exception to keeping a game's
-numbers out of it. Every compiled-ink story with clock lines uses it.
+that replayed its stories when the package was first read (the story
+cache kept the result); that calibration is gone and the number is fixed
+in the code, an exception to keeping a game's numbers out of it. Every
+compiled-ink story with clock lines uses it.
 
 No other game-specific data is in the code for Bury Me, My Love.
 Everything else its stories need is worked out from its package, by
