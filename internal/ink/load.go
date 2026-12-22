@@ -711,11 +711,31 @@ func jsonInt(v any) (int, error) {
 type jsonObject struct {
 	keys []string
 	vals []any
-	idx  map[string]int
+	idx  map[string]int // key → place, made once there are mapKeys keys
+}
+
+// mapKeys is the number of keys from which an object keeps a map of
+// them; smaller ones, nearly all, are searched in order.
+const mapKeys = 8
+
+// find is the place of key k, or -1.
+func (o *jsonObject) find(k string) int {
+	if o.idx != nil {
+		if i, ok := o.idx[k]; ok {
+			return i
+		}
+		return -1
+	}
+	for i, key := range o.keys {
+		if key == k {
+			return i
+		}
+	}
+	return -1
 }
 
 func (o *jsonObject) get(k string) (any, bool) {
-	if i, ok := o.idx[k]; ok {
+	if i := o.find(k); i >= 0 {
 		return o.vals[i], true
 	}
 	return nil, false
@@ -727,14 +747,19 @@ func (o *jsonObject) has(k string) bool {
 }
 
 func (o *jsonObject) set(k string, v any) {
-	if i, ok := o.idx[k]; ok {
+	if i := o.find(k); i >= 0 {
 		o.vals[i] = v
 		return
 	}
-	if o.idx == nil {
-		o.idx = map[string]int{}
+	if o.idx == nil && len(o.keys)+1 >= mapKeys {
+		o.idx = make(map[string]int, mapKeys*2)
+		for i, key := range o.keys {
+			o.idx[key] = i
+		}
 	}
-	o.idx[k] = len(o.keys)
+	if o.idx != nil {
+		o.idx[k] = len(o.keys)
+	}
 	o.keys, o.vals = append(o.keys, k), append(o.vals, v)
 }
 

@@ -1,6 +1,8 @@
 package ink
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -817,5 +819,79 @@ func TestBodies(t *testing.T) {
 	}
 	if !reflect.DeepEqual(*noBody, Body{}) {
 		t.Errorf("noBody was written: %+v", *noBody)
+	}
+}
+
+// A part is an index exactly when strconv.Atoi takes it, whatever its
+// first character.
+func TestParsePathParts(t *testing.T) {
+	for _, part := range []string{"0", "7", "007", "+3", "-x", "+", "-", "1a", "alice", "bob2", "99999999999999999999", "$r1", "^"} {
+		p, err := ParsePath("knot." + part)
+		n, aerr := strconv.Atoi(part)
+		switch {
+		case aerr == nil && n < 0:
+			if err == nil {
+				t.Errorf("%q: no error", part)
+			}
+		case err != nil:
+			t.Errorf("%q: %v", part, err)
+		case aerr == nil:
+			if c := p.Components[1]; !c.IsIndex() || c.Index != n {
+				t.Errorf("%q: %+v, want index %d", part, c, n)
+			}
+		case part == "^":
+			if !p.Components[1].IsParent() {
+				t.Errorf("%q: %+v", part, p.Components[1])
+			}
+		default:
+			if c := p.Components[1]; c.IsIndex() || c.Name != part {
+				t.Errorf("%q: %+v, want a name", part, c)
+			}
+		}
+	}
+	if _, err := ParsePath("knot.-2"); err == nil || !strings.Contains(err.Error(), "negative index") {
+		t.Errorf("-2: %v", err)
+	}
+}
+
+// Objects small and large keep each key's first place and last value,
+// and find every key; the large ones switch to a map part way through.
+func TestJSONObjectKeys(t *testing.T) {
+	for _, n := range []int{1, 2, mapKeys - 1, mapKeys, mapKeys + 1, 3 * mapKeys} {
+		var b strings.Builder
+		b.WriteString("{")
+		for i := range n {
+			fmt.Fprintf(&b, `"alice%d":%d,`, i, i)
+		}
+		// Repeat the first and the last key with new values.
+		fmt.Fprintf(&b, `"alice0":"first","alice%d":"last"}`, n-1)
+		v, err := decodeJSON([]byte(b.String()))
+		if err != nil {
+			t.Fatalf("%d keys: %v", n, err)
+		}
+		o := v.(*jsonObject)
+		if len(o.keys) != n || len(o.vals) != n {
+			t.Fatalf("%d keys: %d keys, %d values", n, len(o.keys), len(o.vals))
+		}
+		if (o.idx != nil) != (n >= mapKeys) {
+			t.Errorf("%d keys: map %v", n, o.idx != nil)
+		}
+		for i := range n {
+			k := "alice" + strconv.Itoa(i)
+			got, ok := o.get(k)
+			var want any = json.Number(strconv.Itoa(i))
+			switch i {
+			case n - 1:
+				want = "last"
+			case 0:
+				want = "first"
+			}
+			if !ok || got != want || o.keys[i] != k {
+				t.Errorf("%d keys: %s = %v, %v (key %q), want %v", n, k, got, ok, o.keys[i], want)
+			}
+		}
+		if o.has("bob") || o.find("bob") != -1 {
+			t.Errorf("%d keys: found bob", n)
+		}
 	}
 }
