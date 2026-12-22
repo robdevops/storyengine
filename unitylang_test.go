@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -227,5 +228,31 @@ func TestUnityLangPackageKey(t *testing.T) {
 	}
 	if packageKey(vs, readerCacheRevisions) != key {
 		t.Error("the key changed")
+	}
+}
+
+// TestUnityLangNested: a data folder in an APK in a zip, as a zip of
+// split APKs has in base.apk, is asked for its languages, as its APK
+// isn't listed, if the zip holds that APK; a build there that can't be
+// read so is one story, unityVariant's.
+func TestUnityLangNested(t *testing.T) {
+	resetCanvasGames(t)
+	p := filepath.Join(t.TempDir(), "alice.zip")
+	if err := os.WriteFile(p, zipBytes(t, map[string][]byte{"base.apk": []byte("Alice")}, false), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		apk   string
+		asked bool
+	}{{"base.apk", true}, {"other.apk", false}} {
+		data := p + "!" + c.apk + "!" + glueAndroid
+		before := canvasBuilds.Load()
+		got := unityVariants(data, "alice")
+		if asked := canvasBuilds.Load() != before; asked != c.asked {
+			t.Errorf("%s: asked %v", c.apk, asked)
+		}
+		if want := []variant{unityVariant(data, "alice")}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %+v", c.apk, got)
+		}
 	}
 }

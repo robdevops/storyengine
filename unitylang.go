@@ -56,19 +56,22 @@ func unityVariants(data, name string) []variant {
 }
 
 // unityIsIL2CPP reports, from its files' names alone, whether the Unity
-// build whose data folder is data is made with IL2CPP: it has IL2CPP
-// metadata and no assembly in Managed/. A data folder in an APK in a zip
-// is not looked in.
+// build whose data folder is data can be an IL2CPP build: it has IL2CPP
+// metadata and no assembly in Managed/. A data folder in an APK in a zip,
+// APK!DIR as a zip of split APKs has it in base.apk, is not listed, as
+// listing needs that APK read: so it counts if the zip holds the APK,
+// and unityLangs, reading it, tells; a build there not made with IL2CPP
+// is one story, as any other.
 func unityIsIL2CPP(data string) bool {
 	if zipPath, dir, ok := strings.Cut(data, "!"); ok {
-		if strings.Contains(dir, "!") {
-			return false
-		}
 		zr, err := zip.OpenReader(zipPath)
 		if err != nil {
 			return false
 		}
 		defer zr.Close()
+		if apk, _, nested := strings.Cut(dir, "!"); nested {
+			return zipEntry(&zr.Reader, apk) != nil
+		}
 		names := map[string]bool{}
 		for _, f := range zr.File {
 			if isUnityCode(dir, f.Name) {
