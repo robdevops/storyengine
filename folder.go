@@ -55,6 +55,7 @@ type variant struct {
 	fix        *fixSet           // its fix file's fixes, if it is a package's and has one (fix.go)
 	fetched    []string          // lines on the fix files downloaded for it (remote.go), for check -v
 	unity      string            // its Unity build's data folder, or ZIP!DIR for one in a zip (unity.go); "" for others
+	unityLang  string            // the language of its Unity build made with IL2CPP, one story of the build's each (unitylang.go); "" for others
 	ink        []string          // a compiled-ink story's parts (ink.go), by name; readInk plays them in play order
 	inkStrings string            // and its strings table in its language
 	inkOther   []string          // and its package's other JSON files, read for what else they hold
@@ -173,7 +174,7 @@ func scanFolder(dir string, report ...func(error)) ([]variant, []string) {
 	}
 	if used == "" { // a Unity build, unpacked here (unity.go)
 		if data := unityDir(dir, report...); data != "" {
-			out, used = []variant{unityVariant(data, name)}, data
+			out, used = unityVariants(data, name), data
 		}
 	}
 	if used == "" {
@@ -285,6 +286,9 @@ func passageIn(pkg map[string][]byte, path string) bool {
 func readVariant(v variant) (*story.Story, error) {
 	switch v.readerEngine() {
 	case unityEngine:
+		if v.unityLang != "" {
+			return readUnityLang(v)
+		}
 		return readUnity(v)
 	case tweeEngine:
 		return readTwee(v)

@@ -238,9 +238,13 @@ func (r *trialReport) collect(path string, dir bool) error {
 					if err != nil {
 						return err
 					}
-					v := unityVariant(p, filepath.Base(path))
-					st, err := readVariant(v)
-					return r.add(sum, e.Name(), v.id, st, err)
+					for _, v := range unityVariants(p, filepath.Base(path)) {
+						st, err := readVariant(v)
+						if err := r.add(sum, e.Name(), v.id, st, err); err != nil {
+							return err
+						}
+					}
+					return nil
 				})
 				if err != nil {
 					return err

@@ -583,6 +583,7 @@ func watchUnity(path string) (stop func() unityWatch) {
 // missUnity notes that the file name, by its name in the zip at path,
 // was looked for and not found, if that zip is watched.
 func missUnity(path, name string) {
+	recordUnity(path, recordMissed, name)
 	unityWatches.Lock()
 	defer unityWatches.Unlock()
 	if w, ok := unityWatches.zips[path]; ok {
@@ -595,6 +596,7 @@ func missUnity(path, name string) {
 // found by listing the zip's files, not by name, so one left out is
 // never looked for.
 func codeUnity(path, dir string) {
+	recordUnity(path, recordCode, dir)
 	unityWatches.Lock()
 	defer unityWatches.Unlock()
 	if w, ok := unityWatches.zips[path]; ok {
