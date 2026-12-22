@@ -618,4 +618,3 @@ func waitStarted(sts []*story.Story) {
 		}
 	}
 }
-
