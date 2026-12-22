@@ -296,8 +296,9 @@ func (m *Metadata) Exported(i int32) (int32, bool) {
 
 // Attributes are the method indices of the constructors of the attributes
 // on the member or type with the given token in an image; the attribute's
-// type is the constructor's MethodOwner. It is nil if there are none, or
-// if the image's ranges or the attribute data are damaged.
+// type is the constructor's MethodOwner. It is nil if the token has no
+// range, or if the image's ranges or the attribute data are damaged, and
+// empty if its range lists no attributes.
 //
 // An image's ranges are sorted by token. A range's data runs from its
 // start up to where the following range starts, or, for the final range,
