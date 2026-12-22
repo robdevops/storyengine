@@ -23,6 +23,9 @@
 // game package or a zipped Unity build, holding only what storyengine reads of it, once it has
 // checked that every story plays the same from it (slim.go).
 //
+// On a terminal, these commands, playthrough and reload draw a progress
+// bar on stderr (progress.go); headless, or with -q, they draw none.
+//
 // Every setting is a STORY_ variable, which signalbot passes to an addon
 // server called story; see README.md.
 package main
@@ -45,22 +48,29 @@ import (
 const helpText = `storyengine: plays chat stories, as an addon of signalbot.
 
   storyengine                 run as signalbot's addon (signalbot starts it)
-  storyengine check [FILE…]   what in each story, folder or package can't be played;
+  storyengine check [-q] [FILE…]
+                              what in each story, folder or package can't be played;
                               -v (--verbose) shows every note, -vv more detail;
                               with no FILE, the current folder
-  storyengine playthrough STORY|FOLDER [-runs N] [-seed N] [-steps N]
+  storyengine playthrough STORY|FOLDER [-runs N] [-seed N] [-steps N] [-q]
                               seeded random runs, a table of counts by file and language;
                               -hash adds each package's checksum, -json prints the
                               results as JSON instead; -o FILE saves results,
                               -compare FILE compares the counts with saved results
-  storyengine reload|scan     load new stories from the state or stories directory
+  storyengine reload|scan [-q]
+                              load new stories from the state or stories directory
                               (STORY_STATE_DIR overrides socket discovery)
-  storyengine slim [-v] [PACKAGE|FOLDER] [-o OUT]
+  storyengine slim [-v] [-q] [PACKAGE|FOLDER] [-o OUT]
                               a copy of a game package with only what stories need;
                               a folder's packages each, by default the current one
-  storyengine fixstamp [-check] PACKAGE FIXFILE
+  storyengine fixstamp [-check] [-q] PACKAGE FIXFILE
                               fill in a fix file's English and source stamps
   storyengine help            this help (also -h, --help)
+
+On a terminal, check, playthrough, reload, slim and fixstamp show their
+progress on stderr: a bar on one line, redrawn in place and erased before
+anything else is printed. -q, or stderr not a terminal (a pipe, a file,
+TERM=dumb), shows none, and they print only what they always have.
 
 The README says how to set it up, and docs/DETAILS.md how it plays.
 `
@@ -68,12 +78,30 @@ The README says how to set it up, and docs/DETAILS.md how it plays.
 func main() {
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
+		case "reload", "scan", "playthrough", "check", "fixstamp", "slim":
+			progressOut = terminalStderr() // a command's progress bar, on a terminal only
+		}
+		switch os.Args[1] {
 		case "reload", "scan":
-			if len(os.Args) != 2 {
-				fmt.Fprintln(os.Stderr, "usage: storyengine "+os.Args[1])
+			quiet, rest := hasQuiet(os.Args[2:])
+			if len(rest) != 0 {
+				fmt.Fprintln(os.Stderr, "usage: storyengine "+os.Args[1]+" [-q]")
 				os.Exit(2)
 			}
-			msg, err := requestReload(os.Getenv("STORY_STATE_DIR"))
+			bar := newProgress(os.Args[1], quiet)
+			var progress func(done, total int, name string)
+			if bar != nil {
+				bar.Stage("waiting for the engine", 0, 1)
+				progress = func(done, total int, name string) {
+					stage := "reading " + name
+					if name == "" {
+						stage = "adding the stories"
+					}
+					bar.StageStep(stage, int64(done), int64(total))
+				}
+			}
+			msg, err := requestReloadProgress(os.Getenv("STORY_STATE_DIR"), progress)
+			bar.End()
 			if err != nil {
 				fmt.Fprintln(os.Stderr, "storyengine "+os.Args[1]+":", err)
 				os.Exit(1)

@@ -287,7 +287,7 @@ func TestFixStamp(t *testing.T) {
 	if out, _ := checkOut("-vv", dir); !strings.Contains(out, ": fixes cn: 3 applied, 1 skipped (0 changed source, 1 unknown id, 0 code mismatch, 0 other)\n") {
 		t.Errorf("check:\n%s", out)
 	}
-	if out, code := stamp(pkg); code != 2 || !strings.HasPrefix(out, "usage: storyengine fixstamp [-check] PACKAGE FIXFILE\n") {
+	if out, code := stamp(pkg); code != 2 || !strings.HasPrefix(out, "usage: storyengine fixstamp [-check] [-q] PACKAGE FIXFILE\n") {
 		t.Errorf("usage: %d %q", code, out)
 	}
 }

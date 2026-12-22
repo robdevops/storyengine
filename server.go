@@ -60,6 +60,10 @@ type server struct {
 	extras  map[string][]string
 	extraOf map[string]string
 	extraAt map[string]int
+	// progress, if set, is told as loadStories reads each thing in the
+	// stories folder: how many are read, of how many, and the next's
+	// name; for a reload asked with a progress bar.
+	progress func(done, total int, name string)
 	// game is each story's game, by its id: the first id of its entry in
 	// the list (its languages share it), or, for an extra story, its
 	// story's. A game's stories share the endings that open rewinds,
@@ -342,9 +346,11 @@ func (s *server) loadStories() error {
 		return err
 	}
 	files := map[string]string{} // the file each id was taken from
+	scan := s.scanSteps(entries)
 	for _, e := range entries {
 		ext := filepath.Ext(e.Name())
 		if !e.IsDir() && isIF(ext) {
+			scan.next(e.Name())
 			id := cutID(cleanID(strings.TrimSuffix(e.Name(), ext)))
 			s.loadOne(files, e.Name(), id, func() read {
 				st, err := readIF(filepath.Join(s.cfg.StoryDir, e.Name()), id)
@@ -355,6 +361,7 @@ func (s *server) loadStories() error {
 		if e.IsDir() || ext != ".twee" && ext != ".txt" && ext != ".tw" {
 			continue
 		}
+		scan.next(e.Name())
 		id := strings.ToLower(strings.TrimSuffix(e.Name(), ext))
 		path := filepath.Join(s.cfg.StoryDir, e.Name())
 		s.loadOne(files, e.Name(), id, func() read { return checked(readStory(path, id)) })
@@ -395,6 +402,7 @@ func (s *server) loadStories() error {
 	apps := map[string]string{} // the game folder whose package each app is
 	for _, e := range entries {
 		if e.IsDir() {
+			scan.next(e.Name())
 			began := time.Now()
 			vs, notes := scanFolder(filepath.Join(s.cfg.StoryDir, e.Name()), s.warnStoryAccess)
 			load(fmt.Sprintf("story folder %q", e.Name()), e.Name(), vs, notes, began)
@@ -404,11 +412,13 @@ func (s *server) loadStories() error {
 		}
 	}
 	ds, notes := droppedIn(s.cfg.StoryDir, apps, s.warnStoryAccess)
+	scan.total = scan.done + 1 + len(ds) // those begun, and the packages
 	if len(notes) > 0 {
 		s.log.Printf("story packages in the stories folder: %s; run storyengine check -v for details", plural(len(notes), "package note", "package notes"))
 	}
 	for _, d := range ds { // one at a time, so each package's files can go before the next is read
 		name := filepath.Base(d.path)
+		scan.next(name)
 		if d.why != "" {
 			s.log.Printf("story package %q: %s", name, d.why)
 		}
@@ -439,11 +449,49 @@ func (s *server) loadStories() error {
 			}
 		}
 	}
+	scan.next("")
 	s.shareExtraTitles()
 	s.logReleased()
 	s.gamesLocked()
 	startEngines(s.stories) // in the background, without s.mu
 	return nil
+}
+
+// scanSteps counts what loadStories reads of the stories folder's
+// entries, for s.progress: each story file, folder and package, those
+// packages counted by their entries until droppedIn finds them.
+func (s *server) scanSteps(entries []os.DirEntry) *scanCount {
+	c := &scanCount{progress: s.progress, done: -1}
+	if c.progress == nil {
+		return c
+	}
+	for _, e := range entries {
+		ext := filepath.Ext(e.Name())
+		if e.IsDir() || isIF(ext) || ext == ".twee" || ext == ".txt" || ext == ".tw" || isPackage(e.Name()) {
+			c.total++
+		}
+	}
+	return c
+}
+
+// scanCount is how far loadStories is through the stories folder.
+type scanCount struct {
+	progress    func(done, total int, name string)
+	done, total int
+}
+
+// next tells progress that the thing before is read and name is next;
+// "" when all are read.
+func (c *scanCount) next(name string) {
+	c.done++
+	if c.progress == nil {
+		return
+	}
+	if name == "" {
+		c.done = c.total
+	}
+	c.total = max(c.total, c.done)
+	c.progress(c.done, c.total, name)
 }
 
 // gamesLocked works out s.game, from the list's entries and the extra
@@ -1493,20 +1541,25 @@ func (s *server) send(op addon.Op) string {
 // the files ("./-v" names a file of that name). It exits 1 if a story
 // can't be played; notes alone don't fail it.
 func checkFiles(args []string, out io.Writer) int {
-	level := 0
+	level, quiet := 0, false
 	paths := slices.DeleteFunc(slices.Clone(args), func(a string) bool {
 		switch a {
 		case "-v", "--verbose":
 			level = max(level, 1)
 		case "-vv":
 			level = 2
+		case progressQuiet:
+			quiet = true
 		default:
 			return false
 		}
 		return true
 	})
-	log := &checkLog{out: out, level: level}
-	if code := checkPaths(paths, level == 2, log); code == 2 {
+	bar := newProgress("check", quiet)
+	log := &checkLog{out: bar.Wrap(out), level: level, bar: bar}
+	code := checkPaths(paths, level == 2, log)
+	bar.End()
+	if code == 2 {
 		return code
 	}
 	if level == 0 {
@@ -1539,13 +1592,15 @@ func checkPaths(paths []string, each bool, out io.Writer) int {
 	}
 	paths = expanded
 	if len(paths) == 0 {
-		fmt.Fprintln(out, "usage: storyengine check [-v|-vv] [FILE…]")
+		fmt.Fprintln(out, "usage: storyengine check [-v|-vv] [-q] [FILE…]")
 		return 2
 	}
 	code := 0
 	l, _ := out.(*checkLog)
-	for _, path := range paths {
+	l.weigh(paths)
+	for i, path := range paths {
 		l.begin()
+		l.checking(i, path)
 		code = max(code, checkPath(path, dropped[path], each, out))
 		l.end(path)
 	}
@@ -1588,6 +1643,55 @@ type checkLog struct {
 	// the path being checked: its title and its counts when it began
 	title                            string
 	startStories, startCrit, startNt int
+	// bar is the progress bar, nil if none is drawn: each path has a
+	// share of it by its size (weights), and each of its stories an
+	// equal part of that; lo and hi are the share of the path being
+	// checked, named name.
+	bar      *progress
+	weights  []float64
+	lo, hi   float64
+	pathName string
+}
+
+// weigh gives each of paths its share of the bar, by its size.
+func (l *checkLog) weigh(paths []string) {
+	if l == nil || l.bar == nil {
+		return
+	}
+	total := 0.0
+	for _, p := range paths {
+		size := int64(0)
+		if info, err := os.Stat(p); err == nil && info.IsDir() {
+			size, _ = treeSize(p)
+		} else if err == nil {
+			size = info.Size()
+		}
+		l.weights = append(l.weights, float64(max(size, 1)))
+		total += float64(max(size, 1))
+	}
+	for i := range l.weights {
+		l.weights[i] /= total
+	}
+}
+
+// checking moves the bar to the path at i of those weighed.
+func (l *checkLog) checking(i int, path string) {
+	if l == nil || l.bar == nil || i >= len(l.weights) {
+		return
+	}
+	l.lo = l.hi
+	l.hi = l.lo + l.weights[i]
+	l.pathName = filepath.Base(path)
+	l.bar.Stage(l.pathName+": reading", l.lo, l.lo)
+}
+
+// story moves the bar to the story at of the path's of: being checked.
+func (l *checkLog) story(at, of int) {
+	if l == nil || l.bar == nil || of == 0 {
+		return
+	}
+	part := (l.hi - l.lo) / float64(of)
+	l.bar.Stage(fmt.Sprintf("%s: checking %d of %d", l.pathName, min(at+1, of), of), l.lo+part*float64(at), l.lo+part*float64(at+1))
 }
 
 // begin starts a path's line at level 0.

@@ -98,9 +98,10 @@ var storedExts = []string{".png", ".jpg", ".jpeg", ".webp", ".gif"}
 func slimPackage(args []string, out io.Writer) int {
 	verbose := slices.Contains(args, verboseFlag)
 	args = slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == verboseFlag })
+	quiet, args := hasQuiet(args)
 	pkg, dest, ok := slimArgs(args)
 	if !ok {
-		fmt.Fprint(out, `usage: storyengine slim [-v] [PACKAGE|FOLDER] [-o OUT]
+		fmt.Fprint(out, `usage: storyengine slim [-v] [-q] [PACKAGE|FOLDER] [-o OUT]
 
 Writes a slim copy of PACKAGE, an Android game package (.apk, .zip,
 .xapk, .apks or .apkm) or a zipped Unity build of a Fungus game made
@@ -129,23 +130,40 @@ a folder; with neither, the current folder. A FOLDER with no package
 with a story in it but a Unity build unpacked, found as a game folder's
 is, has the build slimmed: its copy is a zip, by FOLDER's name ending
 .slim.zip.
+
+On a terminal it shows its progress on stderr, a bar on one line for
+each package, redrawn in place and erased before its line is printed;
+-q, or stderr not a terminal, shows none.
 `)
 		return 2
 	}
 	if pkg == "" {
 		pkg = "."
 	}
+	bar := newProgress("slim", quiet)
+	defer bar.End()
+	out = bar.Wrap(out)
 	if st, err := os.Stat(pkg); err == nil && st.IsDir() {
-		return slimFolderOf(pkg, dest, verbose, out)
+		return slimFolderOf(pkg, dest, verbose, out, bar)
 	}
-	return slimOne(pkg, dest, verbose, out)
+	return slimOne(pkg, dest, verbose, out, bar)
 }
+
+// slim's progress bar, for each package: the share of it that each of
+// its stages ends at, as measured: reading and playing the package
+// (playPrint), writing the copy, then reading and playing the copy,
+// before the two are compared.
+const (
+	slimPlayedShare  = 0.48
+	slimWrittenShare = 0.51
+	slimRereadShare  = 0.99
+)
 
 // slimFolderOf slims each package in dir, not in its folders, to dest:
 // a folder, slim/ beside each by default. A folder with no package with
 // a story in it, but a Unity build, has the build slimmed (slimBuild):
 // the same order a game's folder is read in, its packages first.
-func slimFolderOf(dir, dest string, verbose bool, out io.Writer) int {
+func slimFolderOf(dir, dest string, verbose bool, out io.Writer, bar *progress) int {
 	if dest == "" && inHere(filepath.Join(dir, "x")) && isStoriesFolder(dir) {
 		fmt.Fprintf(out, "%s: is the stories folder itself, where a %s/ folder would be read as a game folder of its own: name where to write the copies with -o OUT\n", dir, slimFolder)
 		return 1
@@ -163,7 +181,7 @@ func slimFolderOf(dir, dest string, verbose bool, out io.Writer) int {
 	}
 	// the stories folder is no game's folder; as the reader, a build when no package has a story
 	if data := unityDir(dir); data != "" && !isStoriesFolder(dir) && !slices.ContainsFunc(pkgs, hasStory) {
-		return slimBuild(dir, data, dest, verbose, out)
+		return slimBuild(dir, data, dest, verbose, out, bar)
 	}
 	if len(pkgs) == 0 {
 		fmt.Fprintf(out, "%s: no game package in it (.apk, .zip, .xapk, .apks or .apkm), nor a Unity build\n", dir)
@@ -174,7 +192,7 @@ func slimFolderOf(dir, dest string, verbose bool, out io.Writer) int {
 	}
 	code := 0
 	for _, p := range pkgs {
-		code = max(code, slimOne(p, dest, verbose, out))
+		code = max(code, slimOne(p, dest, verbose, out, bar))
 	}
 	return code
 }
@@ -200,13 +218,18 @@ type slimJob struct {
 	// pairs of an old and a new string, are what the full print is read
 	// as first: a build folder's data folder as its place in the copy.
 	paths, alias []string
-	write        func(w io.Writer, uses slimUses) (slimKept, error)
-	reread       func(copy string) ([]variant, []string) // the copy's variants and notes
-	fixes        bool                                    // whether src has fix files to copy beside the copy
+	// write writes the copy to w, calling step, if it isn't nil, with how
+	// far it is, of a total, in bytes.
+	write  func(w io.Writer, uses slimUses, step func(done, total int64)) (slimKept, error)
+	reread func(copy string) ([]variant, []string) // the copy's variants and notes
+	fixes  bool                                    // whether src has fix files to copy beside the copy
+	bar    *progress                               // its progress bar, nil for none
 }
 
-// slimOne writes the slim copy of the package pkg to dest, as slim does.
-func slimOne(pkg, dest string, verbose bool, out io.Writer) int {
+// slimOne writes the slim copy of the package pkg to dest, as slim does,
+// with its own progress bar on bar.
+func slimOne(pkg, dest string, verbose bool, out io.Writer, bar *progress) int {
+	bar.Begin(filepath.Base(pkg))
 	info, err := os.Stat(pkg)
 	size := ""
 	if err == nil && info.Mode().IsRegular() {
@@ -227,10 +250,13 @@ func slimOne(pkg, dest string, verbose bool, out io.Writer) int {
 		return 1
 	}
 	name := strings.TrimSuffix(filepath.Base(pkg), filepath.Ext(pkg))
+	bar.Stage("reading", 0, 0)
 	full, notes := slimVariants(pkg, pkg, name)
 	job := slimJob{src: pkg, size: info.Size(), dest: dest, full: full, notes: notes, paths: []string{pkg}, fixes: true,
-		write:  func(w io.Writer, uses slimUses) (slimKept, error) { return writeSlim(pkg, w, uses) },
-		reread: func(copy string) ([]variant, []string) { return slimVariants(copy, pkg, name) }}
+		write: func(w io.Writer, uses slimUses, step func(done, total int64)) (slimKept, error) {
+			return writeSlimStep(pkg, w, uses, step)
+		},
+		reread: func(copy string) ([]variant, []string) { return slimVariants(copy, pkg, name) }, bar: bar}
 	if unityZipData(pkg) != "" {
 		job.trace = pkg
 	}
@@ -241,7 +267,8 @@ func slimOne(pkg, dest string, verbose bool, out io.Writer) int {
 // whose data folder is data, to dest: a zip of the build's files as a
 // zip of dir holds them (of the folder dir is in, for a macOS app), by
 // dir's name ending .slim.zip, and its story read as dir's is.
-func slimBuild(dir, data, dest string, verbose bool, out io.Writer) int {
+func slimBuild(dir, data, dest string, verbose bool, out io.Writer, bar *progress) int {
+	bar.Begin(filepath.Base(dir))
 	if abs, err := filepath.Abs(dir); err == nil { // read the same from wherever it is run
 		data = filepath.Join(abs, mustRel(dir, data))
 		dir = abs
@@ -269,7 +296,10 @@ func slimBuild(dir, data, dest string, verbose bool, out io.Writer) int {
 	}
 	job := slimJob{src: dir, size: total, dest: dest, full: []variant{unityVariant(data, name)}, trace: data,
 		paths: []string{dir}, alias: []string{data, slimCopy + "!" + at},
-		write: func(w io.Writer, uses slimUses) (slimKept, error) { return writeSlimBuild(dir, data, at, w, uses) },
+		write: func(w io.Writer, uses slimUses, step func(done, total int64)) (slimKept, error) {
+			return writeSlimBuild(dir, data, at, w, uses, step)
+		},
+		bar: bar,
 		reread: func(copy string) ([]variant, []string) {
 			vs, notes, _ := packageStories(copy, name) // a build in a folder has no fix files
 			return vs, notes
@@ -330,7 +360,9 @@ func runSlim(job slimJob, verbose bool, out io.Writer, fail func(string, ...any)
 	if len(job.alias) > 0 {
 		fullPaths = append([]string{slimCopy}, job.paths...)
 	}
-	want, uses := playPrintAs(job.alias, job.full, job.notes, fullPaths...)
+	bar := job.bar
+	bar.Stage("playing", 0, slimPlayedShare)
+	want, uses := playPrintStep(bar.Step, job.alias, job.full, job.notes, fullPaths...)
 	if stop != nil {
 		uses.unity = stop()
 		if uses.unreadablePictures != 0 {
@@ -338,15 +370,22 @@ func runSlim(job slimJob, verbose bool, out io.Writer, fail func(string, ...any)
 				dest, plural(uses.unreadablePictures, "story picture", "story pictures"))
 		}
 	}
-	tmp, kept, err := writeSlimTemp(dest, func(w io.Writer) (slimKept, error) { return job.write(w, uses) })
+	bar.Stage("writing", slimPlayedShare, slimWrittenShare)
+	var step func(done, total int64)
+	if bar != nil {
+		step = bar.Step
+	}
+	tmp, kept, err := writeSlimTemp(dest, func(w io.Writer) (slimKept, error) { return job.write(w, uses, step) })
 	if err != nil {
 		return fail("%s: not written: %v", dest, err)
 	}
 	if slimWritten != nil {
 		slimWritten(tmp)
 	}
+	bar.Stage("playing the copy", slimWrittenShare, slimRereadShare)
 	slim, slimNotes := job.reread(tmp)
-	got, _ := playPrint(slim, slimNotes, append([]string{tmp}, job.paths...)...)
+	got, _ := playPrintStep(bar.Step, nil, slim, slimNotes, append([]string{tmp}, job.paths...)...)
+	bar.Stage("comparing", slimRereadShare, 1)
 	if diff := printDiff(want, got); diff != "" {
 		os.Remove(tmp)
 		return fail("%s: not written, as the slim copy would not play the same: %s", dest, diff)
@@ -559,6 +598,15 @@ func playPrint(vs []variant, notes []string, paths ...string) ([]slimCheck, slim
 // folder as its place in the slim copy, slimCopy!DIR, with slimCopy
 // among paths, as the copy is read from there.
 func playPrintAs(alias []string, vs []variant, notes []string, paths ...string) ([]slimCheck, slimUses) {
+	return playPrintStep(nil, alias, vs, notes, paths...)
+}
+
+// playPrintStep is playPrintAs, calling step, if it isn't nil, with how
+// many of the stories are played, of how many.
+func playPrintStep(step func(done, total int64), alias []string, vs []variant, notes []string, paths ...string) ([]slimCheck, slimUses) {
+	if step == nil {
+		step = func(int64, int64) {}
+	}
 	var pairs []string
 	for _, p := range paths {
 		pairs = append(pairs, p, normPath)
@@ -591,7 +639,8 @@ func playPrintAs(alias []string, vs []variant, notes []string, paths ...string) 
 		}
 	}
 	out = append(out, slimCheck{label: "its stories' files", sum: sha256.Sum256([]byte(norm(b.String())))})
-	for _, v := range vs {
+	for i, v := range vs {
+		step(int64(i), int64(len(vs)))
 		st, err := readVariant(v)
 		b.Reset()
 		report(v.file(), st, err, true, &b)
@@ -643,6 +692,7 @@ func playPrintAs(alias []string, vs []variant, notes []string, paths ...string) 
 			out = append(out, inkMapUse(m, v.id, &uses, norm))
 		}
 	}
+	step(int64(len(vs)), int64(len(vs)))
 	return out, uses
 }
 
@@ -1231,24 +1281,57 @@ func writeSlimTemp(dest string, write func(io.Writer) (slimKept, error)) (string
 // if a story has a map, the split APKs after it, cut down to what the
 // map may draw with.
 func writeSlim(pkg string, w io.Writer, uses slimUses) (slimKept, error) {
-	zr, err := zip.OpenReader(pkg)
+	return writeSlimStep(pkg, w, uses, nil)
+}
+
+// writeSlimStep is writeSlim, calling step, if it isn't nil, with how far
+// into the package it has read, of its size: its files are read in
+// their order in it, each kept one copied as it is reached.
+func writeSlimStep(pkg string, w io.Writer, uses slimUses, step func(done, total int64)) (slimKept, error) {
+	f, err := os.Open(pkg)
 	if err != nil {
 		return slimKept{}, err
 	}
-	defer zr.Close()
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return slimKept{}, err
+	}
+	at := &stepReaderAt{r: f, size: info.Size()}
+	zr, err := zip.NewReader(at, info.Size())
+	if err != nil {
+		return slimKept{}, err
+	}
+	at.step = step // from here on: the zip's directory, at its end, has been read
 	zw := zip.NewWriter(w)
 	var kept slimKept
-	if data := zipData(&zr.Reader); data != "" {
-		kept, err = slimUnity(&zr.Reader, zw, data, uses)
+	if data := zipData(zr); data != "" {
+		kept, err = slimUnity(zr, zw, data, uses)
 	} else if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, assetsPrefix) }) {
-		kept, err = slimAPK(&zr.Reader, zw, uses, true)
+		kept, err = slimAPK(zr, zw, uses, true)
 	} else {
-		kept, err = slimSplits(&zr.Reader, zw, uses)
+		kept, err = slimSplits(zr, zw, uses)
 	}
 	if err != nil {
 		return slimKept{}, err
 	}
 	return kept, zw.Close()
+}
+
+// stepReaderAt is r, of size bytes, calling step, if it isn't nil, with
+// where each read of it ends: for a progress bar.
+type stepReaderAt struct {
+	r    io.ReaderAt
+	size int64
+	step func(done, total int64)
+}
+
+func (s *stepReaderAt) ReadAt(p []byte, off int64) (int, error) {
+	n, err := s.r.ReadAt(p, off)
+	if s.step != nil {
+		s.step(off+int64(n), s.size)
+	}
+	return n, err
 }
 
 // slimSplits writes to zw the cut-down copy of z, a zip of split APKs.
@@ -1396,7 +1479,9 @@ func slimUnity(z *zip.Reader, zw *zip.Writer, data string, uses slimUses) (slimK
 // zip of the files of data its stories opened, uses.unity, each whole
 // and stored, so read where it is, as from the folder. Its total is of
 // the files in dir, the build's folder or its macOS app.
-func writeSlimBuild(dir, data, at string, w io.Writer, uses slimUses) (slimKept, error) {
+// It calls step, if it isn't nil, with the bytes of them copied, of
+// their total.
+func writeSlimBuild(dir, data, at string, w io.Writer, uses slimUses, step func(done, total int64)) (slimKept, error) {
 	var kept slimKept
 	err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
 		if err == nil && d.Type().IsRegular() {
@@ -1407,8 +1492,17 @@ func writeSlimBuild(dir, data, at string, w io.Writer, uses slimUses) (slimKept,
 	if err != nil {
 		return slimKept{}, err
 	}
+	var total, copied int64
+	for rel := range uses.unity {
+		if info, err := os.Stat(filepath.Join(data, filepath.FromSlash(rel))); err == nil {
+			total += info.Size()
+		}
+	}
 	zw := zip.NewWriter(w)
 	for _, rel := range slices.Sorted(maps.Keys(uses.unity)) {
+		if step != nil {
+			step(copied, total)
+		}
 		name := at + zipSep + rel
 		switch {
 		case isUnityCode(at, name):
@@ -1423,11 +1517,17 @@ func writeSlimBuild(dir, data, at string, w io.Writer, uses slimUses) (slimKept,
 		if err != nil {
 			return slimKept{}, fmt.Errorf("%s: %w", name, err)
 		}
+		if info, err := f.Stat(); err == nil {
+			copied += info.Size()
+		}
 		err = copyEntryAs(zw, name, zip.Store, f)
 		f.Close()
 		if err != nil {
 			return slimKept{}, fmt.Errorf("%s: %w", name, err)
 		}
+	}
+	if step != nil {
+		step(total, total)
 	}
 	return kept, zw.Close()
 }

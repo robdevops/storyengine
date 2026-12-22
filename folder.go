@@ -472,7 +472,9 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 	var ids []string
 	var sts []*story.Story
 	read := map[string]*story.Story{}
-	for _, v := range vs {
+	l, _ := out.(*checkLog)
+	for i, v := range vs {
+		l.story(i, len(vs))
 		st, err := readVariant(v)
 		code = max(code, report(v.file(), st, err, each, out))
 		if _, lang := langOf(v.id); st != nil && lang { // one with no language is listed apart
@@ -485,7 +487,7 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 	if shareTitle(ids, sts) {
 		fmt.Fprintf(out, "%s: its languages' titles differ: each is listed with the title most of them have\n", label)
 	}
-	if l, ok := out.(*checkLog); ok && len(sts) > 0 {
+	if l != nil && len(sts) > 0 {
 		l.title = sts[0].Title // the title they share
 	}
 	if d := releaseDates(read, slices.Sorted(maps.Keys(read))); len(d) > 1 {

@@ -291,8 +291,14 @@ func (s *Story) choiceSites(origins siteOrigins) map[choiceSite]bool {
 // left them, so endings that need an earlier playthrough can be reached;
 // a run can therefore change what later runs are offered.
 func (s *Story) Playthrough(seed uint64, runs, limit int) Counts {
+	return s.PlaythroughEach(seed, runs, limit, nil)
+}
+
+// PlaythroughEach is Playthrough, calling ran, if it isn't nil, with how
+// many runs are done after each: for a progress bar.
+func (s *Story) PlaythroughEach(seed uint64, runs, limit int, ran func(done int)) Counts {
 	if s.Engine != nil {
-		return enginePlaythrough(s.Engine, seed, runs, limit)
+		return enginePlaythrough(s.Engine, seed, runs, limit, ran)
 	}
 	c := Counts{Runs: runs}
 	ends := map[string]bool{}
@@ -316,6 +322,9 @@ func (s *Story) Playthrough(seed uint64, runs, limit int) Counts {
 				ends[end] = true
 				c.Reached++
 			}
+		}
+		if ran != nil {
+			ran(i + 1)
 		}
 	}
 	c.NeverOffered = len(sim.unseen)
@@ -377,7 +386,7 @@ func (sim *simulation) run(s *Story, limit int, kept Vars) (end string, failed b
 // enginePlaythrough is Playthrough for an engine story: each run is
 // e.Run with its own random stream, as a story of passages' is, starting
 // with the kept variables as the run before left them.
-func enginePlaythrough(e Engine, seed uint64, runs, limit int) Counts {
+func enginePlaythrough(e Engine, seed uint64, runs, limit int, ran func(done int)) Counts {
 	c := Counts{Runs: runs}
 	ends := map[string]bool{}
 	for _, id := range e.Endings() {
@@ -409,6 +418,9 @@ func enginePlaythrough(e Engine, seed uint64, runs, limit int) Counts {
 				ends[r.End] = true
 				c.Reached++
 			}
+		}
+		if ran != nil {
+			ran(i + 1)
 		}
 	}
 	c.NeverOffered = len(unseen)

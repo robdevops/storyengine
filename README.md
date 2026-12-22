@@ -475,6 +475,17 @@ what a folder leaves out, and unreachable passages grouped by the
 passages linked among themselves; `-vv` gives a line for each of those,
 and what was made from a package. `storyengine help` lists the
 commands.
+
+On a terminal, `check`, `playthrough`, `reload` (`scan`), `slim` and
+`fixstamp` show how far they are on stderr: one line, redrawn in place,
+like `slim game.apk  [██████░░░░░░░░░░░░░░]   31%  playing`, with the
+command, what it is working on, the share done and the stage; `slim`
+draws one for each package. The line is erased before anything else is
+printed, and at the end. `-q`, or stderr that is not a terminal (a pipe,
+a file, cron, a service, `TERM=dumb`), shows none: the output is then
+exactly what it would be without the bar. `reload` asks the running
+engine for its progress over `reload.sock`; an engine too old to send it
+answers as before, with no bar.
 A story's own `StoryExtras` passage can name a part nothing leads to, like a bonus episode,
 as a story of its own (docs/FORMAT.md); `storyengine check` then
 doesn't report that part.
@@ -492,7 +503,7 @@ storyengine playthrough stories -json > results.json
 ```
 
 Usage: `storyengine playthrough STORY|FOLDER [-runs 100] [-seed 1]
-[-steps 10000] [-hash] [-json] [-o FILE] [-compare FILE]`.
+[-steps 10000] [-hash] [-json] [-o FILE] [-compare FILE] [-q]`.
 Flags also work with two dashes, like `--hash`.
 
 Give a story file, a package or a folder. A folder includes subfolders,

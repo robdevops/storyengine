@@ -895,14 +895,22 @@ func (d *jfile) write(out *bytes.Buffer, n *jnode, indent string) {
 	}
 }
 
+// fixstamp's progress bar: the share of it that reading the package,
+// and then its English, takes, before the fixes are stamped.
+const (
+	fixStampReadShare    = 0.8
+	fixStampEnglishShare = 0.95
+)
+
 // fixStamp is "storyengine fixstamp": it fills in or refreshes the
 // English fingerprint of each fix in a fix file, from its package, or
 // with -check reports which need it; it prints counts only.
 func fixStamp(args []string, out io.Writer) int {
+	quiet, args := hasQuiet(args)
 	check := slices.Contains(args, "-check")
 	paths := slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "-check" })
 	if len(paths) != 2 || slices.ContainsFunc(paths, func(a string) bool { return strings.HasPrefix(a, "-") }) {
-		fmt.Fprint(out, `usage: storyengine fixstamp [-check] PACKAGE FIXFILE
+		fmt.Fprint(out, `usage: storyengine fixstamp [-check] [-q] PACKAGE FIXFILE
 
 Fills in or refreshes the "en" fingerprint of each fix in FIXFILE, a fix
 file (PACKAGE.fix.XX.json) for the waypoints story in PACKAGE, from the
@@ -910,11 +918,16 @@ package's English, and rewrites FIXFILE in place, in its own order. It
 prints counts only: fixes stamped, already up to date, and with an id the
 English doesn't have, which are left as they are. With -check it changes
 nothing, and exits 1 if any fix needs stamping or has an unknown id.
-See docs/FORMAT.md.
+On a terminal it shows its progress on stderr, a bar on one line,
+redrawn in place and erased before anything else is printed; -q, or
+stderr not a terminal, shows none. See docs/FORMAT.md.
 `)
 		return 2
 	}
 	pkg, path := paths[0], paths[1]
+	bar := newProgress("fixstamp "+filepath.Base(path), quiet)
+	defer bar.End()
+	out = bar.Wrap(out)
 	b, err := os.ReadFile(path)
 	if err == nil && len(b) > maxFixFile {
 		err = errors.New("too big")
@@ -928,6 +941,7 @@ See docs/FORMAT.md.
 		fmt.Fprintf(out, "%s: isn't valid JSON of a fix file\n", path)
 		return 1
 	}
+	bar.Stage("reading "+filepath.Base(pkg), 0, fixStampReadShare)
 	vs, _ := packageVariants(pkg)
 	i := slices.IndexFunc(vs, func(v variant) bool { code, _ := langOf(v.id); return code == "en" && v.waypoints != "" })
 	if i < 0 {
@@ -936,10 +950,13 @@ See docs/FORMAT.md.
 	}
 	f := &fixSet{pkg: vs[i].pkg}
 	var en wpDocs
-	for _, p := range []struct {
+	docs := []struct {
 		path string
 		jf   **jfile
-	}{{vs[i].waypoints, &en.w}, {vs[i].categories, &en.c}, {vs[i].strs, &en.s}} {
+	}{{vs[i].waypoints, &en.w}, {vs[i].categories, &en.c}, {vs[i].strs, &en.s}}
+	bar.Stage("reading its English", fixStampReadShare, fixStampEnglishShare)
+	for j, p := range docs {
+		bar.Step(int64(j), int64(len(docs)))
 		if p.path == "" {
 			continue
 		}
@@ -950,7 +967,9 @@ See docs/FORMAT.md.
 	var stamped, same, unknown int
 	fixes := jf.get(jf.root, "fixes")
 	if fixes != nil && fixes.kind == chArray {
-		for _, e := range fixes.kids {
+		bar.Stage("stamping", fixStampEnglishShare, 1)
+		for j, e := range fixes.kids {
+			bar.Step(int64(j), int64(len(fixes.kids)))
 			if e.kind != chObject {
 				unknown++
 				continue

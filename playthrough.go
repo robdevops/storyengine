@@ -54,10 +54,11 @@ type trialReport struct {
 	Runs   int        `json:"runs_per_story"`
 	Steps  int        `json:"steps"`
 	Rows   []trialRow `json:"results"`
+	walk   trialBar   // not saved
 }
 
 // playthroughUsage is playthrough's usage line.
-const playthroughUsage = "usage: storyengine playthrough STORY|FOLDER [-runs 100] [-seed 1] [-steps 10000] [-hash] [-json] [-o FILE] [-compare FILE]"
+const playthroughUsage = "usage: storyengine playthrough STORY|FOLDER [-runs 100] [-seed 1] [-steps 10000] [-hash] [-json] [-o FILE] [-compare FILE] [-q]"
 
 // playthrough runs the stories and writes the table to out, or with
 // -json the results as JSON alone; then the comparison, which with
@@ -73,6 +74,7 @@ func playthrough(args []string, out, errOut io.Writer) int {
 	compare := f.String("compare", "", "")
 	hash := f.Bool("hash", false, "")
 	asJSON := f.Bool("json", false, "")
+	quiet := f.Bool("q", false, "")
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		args = append(append([]string{}, args[1:]...), args[0])
 	}
@@ -122,7 +124,13 @@ func playthrough(args []string, out, errOut io.Writer) int {
 	prev := remote
 	remote = fixes
 	defer func() { remote = prev }()
-	if err := r.collect(path, info.IsDir()); err != nil || len(r.Rows) == 0 {
+	bar := newProgress("playthrough "+filepath.Base(path), *quiet)
+	out, msgs = bar.Wrap(out), bar.Wrap(msgs)
+	r.walk.bar = bar
+	r.measure(path, info.IsDir())
+	err = r.collect(path, info.IsDir())
+	bar.End()
+	if err != nil || len(r.Rows) == 0 {
 		fmt.Fprintln(msgs, "cannot read story collection or no stories found")
 		return 1
 	}
@@ -173,18 +181,23 @@ func (r *trialReport) save(path string) error {
 
 // Walk collections one package at a time, including multiple versions of
 // the same app. Unlike the live server, do not drop duplicate app IDs.
+// Each package, build or story file is read and played by r.leaf.
 func (r *trialReport) collect(path string, dir bool) error {
 	if !dir {
 		if isPackage(path) {
-			vs, _ := packageVariants(path)
-			if len(vs) == 0 {
-				vs, _ = standalonePackage(path)
-			}
-			return r.variants(path, vs)
+			return r.leaf(path, func() error {
+				vs, _ := packageVariants(path)
+				if len(vs) == 0 {
+					vs, _ = standalonePackage(path)
+				}
+				return r.variants(path, vs)
+			})
 		}
-		id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-		st, err := readStory(path, id)
-		return r.add(fileDigest(path), filepath.Base(path), id, st, err)
+		return r.leaf(path, func() error {
+			id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+			st, err := readStory(path, id)
+			return r.add(fileDigest(path), filepath.Base(path), id, st, err)
+		})
 	}
 	entries, err := os.ReadDir(path)
 	if err != nil {
@@ -192,21 +205,26 @@ func (r *trialReport) collect(path string, dir bool) error {
 	}
 	packages := packagesIn(path, entries)
 	if len(packages) > 0 {
-		drops, _ := droppedIn(path, nil)
 		byPath := map[string]dropped{}
-		for _, d := range drops {
-			byPath[d.path] = d
+		if !r.walk.counting {
+			drops, _ := droppedIn(path, nil)
+			for _, d := range drops {
+				byPath[d.path] = d
+			}
 		}
 		for _, pkg := range packages {
-			var vs []variant
-			if len(packages) == 1 && !isStoriesFolder(path) {
-				vs, _ = scanFolder(path)
-			} else if d, ok := byPath[pkg]; ok {
-				vs, _ = scanPackage(pkg, d.id)
-			} else {
-				vs, _ = standalonePackage(pkg)
-			}
-			if err := r.variants(pkg, vs); err != nil {
+			err := r.leaf(pkg, func() error {
+				var vs []variant
+				if len(packages) == 1 && !isStoriesFolder(path) {
+					vs, _ = scanFolder(path)
+				} else if d, ok := byPath[pkg]; ok {
+					vs, _ = scanPackage(pkg, d.id)
+				} else {
+					vs, _ = standalonePackage(pkg)
+				}
+				return r.variants(pkg, vs)
+			})
+			if err != nil {
 				return err
 			}
 		}
@@ -215,13 +233,16 @@ func (r *trialReport) collect(path string, dir bool) error {
 		p := filepath.Join(path, e.Name())
 		if e.IsDir() {
 			if isUnityData(p) {
-				sum, err := unityChecksum(p)
+				err := r.leaf(p, func() error {
+					sum, err := unityChecksum(p)
+					if err != nil {
+						return err
+					}
+					v := unityVariant(p, filepath.Base(path))
+					st, err := readVariant(v)
+					return r.add(sum, e.Name(), v.id, st, err)
+				})
 				if err != nil {
-					return err
-				}
-				v := unityVariant(p, filepath.Base(path))
-				st, err := readVariant(v)
-				if err := r.add(sum, e.Name(), v.id, st, err); err != nil {
 					return err
 				}
 				continue
@@ -239,12 +260,85 @@ func (r *trialReport) collect(path string, dir bool) error {
 	return nil
 }
 
+// trialBar is playthrough's progress bar, and where it is: each
+// package, build or story file played (a leaf) has a share of it by its
+// size, measured by a walk that only counts them, and each of its
+// stories an equal part of that, first read and then played run by run.
+type trialBar struct {
+	bar      *progress
+	counting bool      // the walk only measures the leaves
+	weights  []float64 // each leaf's size
+	total    float64   // theirs
+	leaves   int       // the leaves begun
+	lo, hi   float64   // the share of the leaf being played
+	file     string    // its name
+	at, of   int       // its story being read and played, of how many
+}
+
+// trialReadShare is the part of a story's share of the bar that is its
+// reading, before its runs.
+const trialReadShare = 0.5
+
+// measure walks path, as collect does, to weigh its leaves for the bar.
+func (r *trialReport) measure(path string, dir bool) {
+	if r.walk.bar == nil {
+		return
+	}
+	r.walk.counting = true
+	r.collect(path, dir)
+	r.walk.counting = false
+	for _, w := range r.walk.weights {
+		r.walk.total += w
+	}
+}
+
+// leaf reads and plays the package, build or story file at path, by
+// job; while the walk measures, it is weighed instead.
+func (r *trialReport) leaf(path string, job func() error) error {
+	b := &r.walk
+	if b.counting {
+		size := int64(0)
+		if info, err := os.Stat(path); err == nil && info.IsDir() {
+			size, _ = treeSize(path)
+		} else if err == nil {
+			size = info.Size()
+		}
+		b.weights = append(b.weights, float64(max(size, 1)))
+		return nil
+	}
+	if b.bar != nil && b.leaves < len(b.weights) && b.total > 0 {
+		b.lo = b.hi
+		b.hi = b.lo + b.weights[b.leaves]/b.total
+		b.file, b.at, b.of = filepath.Base(path), 0, 1
+		b.bar.Stage(b.file+": reading", b.lo, b.lo)
+	}
+	b.leaves++
+	return job()
+}
+
+// story sets the bar at the story at of the leaf's of, read once read
+// is set, else being read; it is the leaf's share for its runs.
+func (b *trialBar) story(at, of int, read bool) {
+	if b.bar == nil || b.hi == 0 {
+		return
+	}
+	b.at, b.of = at, max(of, 1)
+	part := (b.hi - b.lo) / float64(b.of)
+	lo := b.lo + part*float64(b.at)
+	if !read {
+		b.bar.Stage(b.file+": reading", lo, lo+part*trialReadShare)
+		return
+	}
+	b.bar.Stage(b.file+": playing", lo+part*trialReadShare, lo+part)
+}
+
 func (r *trialReport) variants(path string, vs []variant) error {
 	sum, file := fileDigest(path), filepath.Base(path)
 	if len(vs) == 0 {
 		return r.add(sum, file, "", nil, errors.New("no variants"))
 	}
-	for _, v := range vs {
+	for i, v := range vs {
+		r.walk.story(i, len(vs), false)
 		st, err := readVariant(v)
 		if err := r.add(sum, file, v.id, st, err); err != nil {
 			return err
@@ -270,12 +364,20 @@ func (r *trialReport) add(sum, file, id string, st *story.Story, err error) erro
 		r.Rows = append(r.Rows, row)
 		return nil
 	}
-	row.title, row.Counts = displayTitle(st.Title), st.Playthrough(r.Seed, r.Runs, r.Steps)
+	b := &r.walk
+	b.story(b.at, b.of, true)
+	total, played := int64(r.Runs*(1+len(st.Extras))), 0
+	var ran func(int)
+	if b.bar != nil {
+		ran = func(n int) { b.bar.Step(int64(played+n), total) }
+	}
+	row.title, row.Counts = displayTitle(st.Title), st.PlaythroughEach(r.Seed, r.Runs, r.Steps, ran)
 	r.Rows = append(r.Rows, row)
 	for i := range st.Extras {
+		played += r.Runs
 		extra := st.Extra(i)
 		row.title, row.Index, row.extra = displayTitle(extra.Title), index+i+1, i+1
-		row.Variant, row.Counts = variantKey(id, extra.Start), extra.Playthrough(r.Seed, r.Runs, r.Steps)
+		row.Variant, row.Counts = variantKey(id, extra.Start), extra.PlaythroughEach(r.Seed, r.Runs, r.Steps, ran)
 		r.Rows = append(r.Rows, row)
 	}
 	return nil
