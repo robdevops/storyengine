@@ -34,13 +34,18 @@ type code struct {
 }
 
 // How code sets the note's text: not at all, in the note's runner, by
-// the board copying the status's text to it, or from another class.
+// the board copying the status's text to it, from another class, or
+// from a class of another assembly that refers to the game's.
 const (
 	setNone = iota
 	setRunner
 	setCopy
 	setOther
+	setAssembly
 )
+
+// plugin is the name of the assembly of setAssembly's class.
+const plugin = "Plugin"
 
 func newCode(t testing.TB, set int) code {
 	t.Helper()
@@ -117,9 +122,18 @@ func newCode(t testing.TB, set int) code {
 			clrtest.Op(0x02), clrtest.Ldfld(B, "note", L), clrtest.Ldstr("Bob"), clrtest.Callvirt(L, "set_text", clrtest.Void, clrtest.String), clrtest.Ret}}}
 	}
 	ga := clrtest.Asm{Name: game, Types: append([]*clrtest.Type{widget, label, pic, board, runner}, other...)}
+	asms := []clrtest.Asm{ca, ua, ga}
+	if set == setAssembly { // board.note.text = "Bob", from another assembly
+		gB := clrtest.Class(&clrtest.Ext{Asm: game, Name: "Board"})
+		gL := clrtest.Class(&clrtest.Ext{Asm: game, Name: "UILabel"})
+		poker := cls("", "Other", sysObject)
+		poker.Methods = []*clrtest.Method{{Name: "Poke", Flags: pubM | 0x10, Ret: clrtest.Void, Args: []clrtest.T{gB}, Code: []clrtest.Ins{
+			clrtest.Op(0x02), clrtest.Ldfld(gB, "note", gL), clrtest.Ldstr("Bob"), clrtest.Callvirt(gL, "set_text", clrtest.Void, clrtest.String), clrtest.Ret}}}
+		asms = append(asms, clrtest.Asm{Name: plugin, Types: []*clrtest.Type{poker}})
+	}
 
 	var d clr.Domain
-	for _, a := range []clrtest.Asm{ca, ua, ga} {
+	for _, a := range asms {
 		asm, err := clr.Read(a.Bytes())
 		if err != nil {
 			t.Fatal(a.Name, err)
@@ -350,7 +364,7 @@ func TestOwnWidget(t *testing.T) {
 }
 
 func TestOwnWidgetTextSet(t *testing.T) {
-	for _, set := range []int{setRunner, setCopy, setOther} {
+	for _, set := range []int{setRunner, setCopy, setOther, setAssembly} {
 		c := newCode(t, set)
 		if f, err := ngui.OwnWidget(c.d, method(t, c, "ShowNote")); !errors.Is(err, ngui.ErrFormat) {
 			t.Errorf("set %d: %v, %v; want ErrFormat", set, f, err)
