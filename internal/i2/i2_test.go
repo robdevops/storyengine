@@ -267,6 +267,14 @@ func TestDuplicates(t *testing.T) {
 	if got, ok := set.Text("Garden/Late", "en"); got != "Late, Alice." || !ok {
 		t.Errorf("Set.Text = %q, %v", got, ok)
 	}
+	// A source without the language is passed over, not fallen back
+	// through to its English, even when it has the key.
+	if got, ok := set.Text("Garden/Hello", "ru"); got != "Privet, Bob." || !ok {
+		t.Errorf("Set.Text in a language the first source lacks = %q, %v", got, ok)
+	}
+	if got, ok := (i2.Set{s}).Text("Garden/Hello", "ru"); got != "" || ok {
+		t.Errorf("Set.Text in a language no source has = %q, %v", got, ok)
+	}
 	var codes []string
 	for _, l := range set.Languages() {
 		codes = append(codes, l.Code)

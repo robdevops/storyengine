@@ -288,11 +288,17 @@ func at(texts []string, i int) string {
 type Set []*Source
 
 // Text is term key's text in the language with code: from the first
-// source that has the key, or a later one if the first falls back to no
-// text. ok is as Source.Text's.
+// source that has both the key and the language enabled, or a later one
+// if the first falls back to no text. A source without the language is
+// passed over, as I2 passes it over, rather than falling back to
+// another of its languages. ok is as Source.Text's.
 func (s Set) Text(key, code string) (string, bool) {
 	for _, src := range s {
-		text, f := src.text(key, src.Lang(code))
+		i := src.Lang(code)
+		if i < 0 {
+			continue
+		}
+		text, f := src.text(key, i)
 		switch {
 		case f == present:
 			return text, true
