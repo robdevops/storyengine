@@ -1822,8 +1822,10 @@ spaces, NULs dropped; an empty line is skipped.
   busy line (`busy: own only`, Passages, above). A wait of 0 does
   nothing, and waits before a choice's reply move only the story clock.
 - Every line of the bot's own about the story, its busy line, "_[The
-  story is loading.]_" while a story is still being prepared after a
-  restart, "_[The story was updated, so it goes on from Day 3.]_" and
+  story is loading.]_" while a story is still being prepared, the first
+  time it is played since a start, "_[The story was updated, so it goes
+  on from Day 3.]_", "_[That checkpoint is gone; restarted from the
+  start.]_" and
   "_[command unlocked: /story map]_",
   is posted the same way, in italics within square brackets. Busy lines
   a Twee story writes (`StoryBusy`) are posted as written.

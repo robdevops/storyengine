@@ -231,6 +231,7 @@ func (s *server) reloadProgress(progress func(done, total int, name string)) (in
 	if err := next.loadStories(); err != nil {
 		return 0, err
 	}
+	next.unbuildLocked() // no play is on a story the reload adds
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	before := len(s.stories)

@@ -301,9 +301,10 @@ func (s *server) packageReads(vs []variant, reading func()) ([]read, bool) {
 		s.log.Printf("story cache: %v", err)
 	}
 	for i, r := range reads {
-		// A compiled-ink story's built engine goes, built again when it
-		// is first played, as on a hit, from the configuration just
-		// learned: none is held for a story not played.
+		// A compiled-ink story's built engine is kept for carrying the
+		// saved plays, as a package update can call for; after that it
+		// is dropped unless a play is on, and rebuilt at the first play,
+		// as on a hit, from the configuration just learned (unbuildLocked).
 		if r.st == nil || vs[i].readerEngine() != inkEngine {
 			continue
 		}
@@ -313,10 +314,39 @@ func (s *server) packageReads(vs []variant, reading func()) ([]read, bool) {
 		if conf, _, ok := storedInk(r.st.EngineConf); ok {
 			l := lazyInk(vs[i], conf)
 			s.lazyFailed(l, vs[i].id, path)
-			r.st.Engine = l
+			s.unplayed = append(s.unplayed, unbuilt{r.st, l})
 		}
 	}
 	return reads, false
+}
+
+// unbuilt is a story read afresh, its Engine built, and the lazy Engine
+// to take its place, built again only when it is played.
+type unbuilt struct {
+	st   *story.Story
+	lazy *lazyEngine
+}
+
+// unbuildLocked gives each story read afresh by loadStories (unplayed)
+// its lazy Engine in place of the one built as it was read, unless a
+// chat's play is on it: one in play keeps it, as it would be built again
+// at once. It comes once the saved plays are carried onto the stories
+// read (carryLocked), so that a play whose state no longer fits a story
+// updated is carried at start, and saves are moved by an Engine with
+// all its ids (moveSavesLocked). s.mu is held, or s is not yet shared.
+func (s *server) unbuildLocked() {
+	played := map[*story.Story]bool{}
+	for _, c := range s.chats {
+		if c != nil && c.Play != nil && s.stories[c.Play.Story] != nil {
+			played[s.stories[c.Play.Story]] = true
+		}
+	}
+	for _, u := range s.unplayed {
+		if !played[u.st] {
+			u.st.Engine = u.lazy
+		}
+	}
+	s.unplayed = nil
 }
 
 // lazyFailed has l, the lazy engine of story id, stored in the story

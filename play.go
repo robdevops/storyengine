@@ -142,6 +142,10 @@ type play struct {
 	ch         *chat
 	loading    bool
 	loadWaited bool
+	// rewoundUnsure is whether the play was rewound to a checkpoint
+	// saved perhaps by another build of its story before its Engine was
+	// built to say if it fits (againLocked, carryOnLocked): not kept.
+	rewoundUnsure bool
 	// reader are the reader's names as their chat network last gave
 	// them, for an engine that takes them (readerVars): in memory only,
 	// never kept.
@@ -842,6 +846,9 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	if arg == "list" {
 		return s.listResult(c, ""), nil
 	}
+	if arg == "rewind" || strings.HasPrefix(arg, "rewind ") {
+		s.rewindWait(c.Chat)
+	}
 	s.mu.Lock()
 	ch := s.chatLocked(c.Chat)
 	if ch == nil {
@@ -1379,6 +1386,9 @@ func (s *server) againLocked(c *addon.Context, ch *chat, where int) (text string
 	if err := s.startLocked(c, ch, id, at, before); err != nil {
 		s.log.Printf("story %s can't start: %s", id, errKind(err))
 		return "", false, cantPlayFor(err)
+	}
+	if at != nil && at.State != "" && st.Engine != nil && !engineBuilt(st.Engine) {
+		ch.Play.rewoundUnsure = true // markFitsLocked trusted it
 	}
 	if old != nil {
 		label := "■ Restarted"
@@ -3502,6 +3512,9 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 				return addon.Text("That button is out of date."), nil
 			}
 			runStr, where = r, n
+		}
+		if kind != "restart" {
+			s.rewindWait(c.Chat)
 		}
 		s.mu.Lock()
 		ch := s.chatLocked(c.Chat)

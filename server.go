@@ -60,6 +60,11 @@ type server struct {
 	extras  map[string][]string
 	extraOf map[string]string
 	extraAt map[string]int
+	// unplayed is the compiled-ink stories read afresh by loadStories,
+	// their engines built as they learned, each with the lazy engine
+	// that takes the place of its built one once the saved plays are
+	// carried onto the stories read (unbuildLocked).
+	unplayed []unbuilt
 	// progress, if set, is told as loadStories reads each thing in the
 	// stories folder: how many are read, of how many, and the next's
 	// name; for a reload asked with a progress bar.
@@ -328,6 +333,7 @@ func (s *server) finish(st saved) {
 			s.armFlushLocked(id, c, s.clock.Now())
 		}
 	}
+	s.unbuildLocked()
 	for id, c := range s.chats { // parser game commands still waiting, sent now as no turn runs
 		if c.Play != nil {
 			s.ifNextLocked(id, c.Play)
@@ -588,11 +594,6 @@ func (s *server) loadOne(files map[string]string, file, id string, readIt func()
 	return true
 }
 
-// maxReadsAtOnce is the most variants readVariants reads at once: each
-// read of a large story holds its whole program as it learns it, so more
-// at once raise the peak more than they shorten the read.
-const maxReadsAtOnce = 2
-
 // read is a story file read and checked: the story, its number of
 // problems, or why it can't be read.
 type read struct {
@@ -610,14 +611,13 @@ func checked(st *story.Story, err error) read {
 }
 
 // readVariants reads each of a folder's or package's variants, as many
-// at once as there are CPUs, up to maxReadsAtOnce: each language is read
-// on its own, and reading them one by one can outlast the bot's wait for
-// the engine to start. They are not checked: story.Check over a game's
-// every language costs more than reading it, so storyengine check
-// reports their problems.
+// at once as there are CPUs: each language is read on its own, and
+// reading them one by one can outlast the bot's wait for the engine to
+// start. They are not checked: story.Check over a game's every language
+// costs more than reading it, so storyengine check reports their problems.
 func readVariants(vs []variant) []read {
 	reads := make([]read, len(vs))
-	sem := make(chan struct{}, min(runtime.GOMAXPROCS(0), maxReadsAtOnce))
+	sem := make(chan struct{}, runtime.GOMAXPROCS(0))
 	var wg sync.WaitGroup
 	for i, v := range vs {
 		wg.Go(func() {

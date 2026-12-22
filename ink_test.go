@@ -815,6 +815,64 @@ func TestInkLazyAtStart(t *testing.T) {
 	}
 }
 
+// TestInkCarriedAtStart: a play saved by another build of a
+// compiled-ink story, whose state the story read afresh after its
+// package changed no longer fits, is carried over at start, saying so,
+// not at its next step; its story's engine stays built, in play, and
+// the others' go until played.
+func TestInkCarriedAtStart(t *testing.T) {
+	r := newRig(t, nil)
+	dir, pkg := inkGame(t, filepath.Join(r.dir, "stories"))
+	talk := func(first string) string { // a first choice, then a second menu
+		return inkPart([]any{"Alice = Morning Bob", "Alice = Coffee or tea?",
+			inkMenu{{first, []any{"Bob = " + first + ", please", "Alice = And now?",
+				inkMenu{{"Walk", []any{"Bob = A walk", []any{"end"}}}, {"Stay", []any{"Bob = I stay", []any{"end"}}}}}}},
+		}, map[string][]any{"lexicon": inkLexicon()}, [][2]any{{"today", 0}, {"coins", 10}})
+	}
+	write := func(first string) {
+		files := inkAPKFiles()
+		files["assets/x/ink/talk-en.json"] = talk(first)
+		writeFiles(t, dir, map[string]string{filepath.Base(pkg): splitPackage(t, files, false)})
+	}
+	write("Coffee")
+	r.restart(nil)
+	r.story("garden_en", bobChat, bob, true)
+	if st := r.s.stories["garden_en"]; st == nil {
+		t.Fatalf("no garden_en:\n%s", r.logs)
+	} else if l, ok := st.Engine.(*lazyEngine); !ok {
+		t.Fatalf("engine %T", st.Engine)
+	} else if _, err := l.wait(); err != nil {
+		t.Fatal(err)
+	}
+	r.clock.advance(time.Hour)
+	r.answer(bobChat, r.ops(), "Coffee")
+	r.clock.advance(time.Hour)
+	r.ops()
+	if p := r.playOf(bobChat); p == nil || p.State == nil || !p.Open {
+		t.Fatalf("not at its second menu: %+v", p)
+	}
+	write("Milk")
+	before := len(r.logs.String())
+	r.restart(nil)
+	logs := r.logs.String()[before:]
+	if strings.Contains(logs, "(cached)") {
+		t.Fatalf("a hit on a changed package:\n%s", logs)
+	}
+	if !strings.Contains(logs, "story garden_en carried over: from") {
+		t.Fatalf("not carried over at start:\n%s", logs)
+	}
+	r.clock.advance(time.Minute) // no tap: it goes on of itself
+	if got := strings.Join(r.posts(), "\n"); !strings.Contains(got, "[The story was updated, so it goes on from ") {
+		t.Fatalf("at start %q", got)
+	}
+	if _, ok := r.s.stories["garden_en"].Engine.(*lazyEngine); ok {
+		t.Error("garden_en, in play, not kept built")
+	}
+	if l, ok := r.s.stories["garden_fr"].Engine.(*lazyEngine); !ok || l.Built() {
+		t.Errorf("garden_fr, not played: engine %T", r.s.stories["garden_fr"].Engine)
+	}
+}
+
 // TestInkNoAPKDir: with no folder to keep it in, as for the check
 // command, the inflated APK is a file of its own that goes once read.
 func TestInkNoAPKDir(t *testing.T) {

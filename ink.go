@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/robdevops/storyengine/internal/ink"
 	"github.com/robdevops/storyengine/internal/inkchat"
@@ -423,7 +424,11 @@ func readInk(v variant) (*story.Story, error) {
 // lazyEngine is a compiled-ink story's Engine once read: built from its
 // stored configuration, with no learning, in the background once start
 // is called, at its first use (Ready, or a Step, Carry, Check or Run),
-// never under the server's lock.
+// never under the server's lock. It is built from the package as it is
+// on disk then (sharedFiles), not as it was read: a package file
+// replaced since, with no reload, is built with the configuration
+// stored for the old one, and if that doesn't fit, learned afresh, as
+// on a hit.
 // Until it is built (Ready), Has accepts what an Engine's ids look like,
 // and Endings, Sites and Assets are none; Step, Carry, Check and Run
 // wait for it. A build that fails is told to failed, if set (before
@@ -495,6 +500,20 @@ func (l *lazyEngine) wait() (story.Engine, error) {
 	l.start()
 	<-l.ready
 	return l.e, l.err
+}
+
+// waitFor starts the build, if it hasn't started, and waits at most d
+// for it, reporting whether it is done (waiter).
+func (l *lazyEngine) waitFor(d time.Duration) bool {
+	l.start()
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-l.ready:
+		return true
+	case <-t.C:
+		return false
+	}
 }
 
 // built is the engine if it is built, else nil.

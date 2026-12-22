@@ -266,14 +266,24 @@ func TestCacheInk(t *testing.T) {
 	if _, _, ok := storedInk(fresh[0].st.EngineConf); !ok {
 		t.Fatal("no stored configuration")
 	}
-	// A fresh read keeps no built engine either: it too is built again,
+	// A fresh read keeps its built engine until the saved plays are
+	// carried onto it; then, with no play on, it too is built again,
 	// from what it learned, once played.
+	var learnedOf []story.Engine // as read, its engines learned
+	for i, rd := range fresh {
+		if _, ok := rd.st.Engine.(*lazyEngine); ok {
+			t.Fatalf("%s: fresh engine %T before the plays are carried", vs[i].id, rd.st.Engine)
+		}
+		learnedOf = append(learnedOf, rd.st.Engine)
+	}
+	r.s.mu.Lock()
+	r.s.unbuildLocked()
+	r.s.mu.Unlock()
 	for i, rd := range fresh {
 		if l, ok := rd.st.Engine.(*lazyEngine); !ok || l.Built() {
 			t.Fatalf("%s: fresh engine %T, built", vs[i].id, rd.st.Engine)
 		}
 	}
-	learnedOf := readVariants(vs) // as read, its engines learned
 	learned := inkLearned.Load()
 	var names []string
 	pkgReadHook = func(name string) { names = append(names, name) }
@@ -291,7 +301,7 @@ func TestCacheInk(t *testing.T) {
 		if !ok || l.Built() {
 			t.Fatalf("%s: engine %T, built before its first use", vs[i].id, rd.st.Engine)
 		}
-		want, err := learnedOf[i].st.Engine.Step(nil, story.EngineStart, story.Vars{})
+		want, err := learnedOf[i].Step(nil, story.EngineStart, story.Vars{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -299,7 +309,7 @@ func TestCacheInk(t *testing.T) {
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: first turn %+v, want %+v (%v)", vs[i].id, got, want, err)
 		}
-		if !slices.Equal(l.Endings(), learnedOf[i].st.Engine.Endings()) {
+		if !slices.Equal(l.Endings(), learnedOf[i].Endings()) {
 			t.Errorf("%s: endings %q", vs[i].id, l.Endings())
 		}
 		if rd.st.Picture == nil || rd.st.Sound == nil {

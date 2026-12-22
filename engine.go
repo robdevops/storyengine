@@ -15,9 +15,10 @@ import (
 )
 
 // engineRetry is how long a play of an engine story whose Engine is still
-// being built waits before it asks again (engineLoadingLocked), once it
-// has said so; engineFirstRetry is how long it waits the first time,
-// saying nothing, as a build is often done by then.
+// being built waits, all told, before it first says so, and then each
+// time before it asks again (engineLoadingLocked); engineFirstRetry is
+// how long it waits the first time, saying nothing, as a build is often
+// done by then.
 const (
 	engineRetry      = 2 * time.Second
 	engineFirstRetry = 300 * time.Millisecond
@@ -26,6 +27,11 @@ const (
 // engineLoading is the line a play posts, once, while its Engine is being
 // built.
 const engineLoading = "[The story is loading.]"
+
+// checkpointGone is the line a play rewound to a checkpoint while its
+// Engine was being built starts again with, from the start, once the
+// Engine finds the checkpoint gone (carryOnLocked).
+const checkpointGone = "[That checkpoint is gone; restarted from the start.]"
 
 // readier is an Engine built in the background, when it is first used:
 // Ready reports whether it is built, starting its build if it hasn't
@@ -41,6 +47,29 @@ type peeker interface{ Built() bool }
 func engineReady(e story.Engine) bool {
 	r, ok := e.(readier)
 	return !ok || r.Ready()
+}
+
+// waiter is a readier whose build can be waited for: waitFor starts it,
+// if it hasn't started, and waits at most d for it, reporting whether it
+// is built.
+type waiter interface{ waitFor(d time.Duration) bool }
+
+// rewindWait waits, at most engineRetry and without s.mu, for the Engine
+// of chat id's story to rewind, if it is built only once played and
+// isn't yet: whether a checkpoint saved by another build fits it is
+// known only once it is (markFitsLocked).
+func (s *server) rewindWait(id string) {
+	s.mu.Lock()
+	var e story.Engine
+	if ch := s.chats[id]; ch != nil {
+		if sid, _, _, _ := playedLocked(ch); s.stories[sid] != nil {
+			e = s.stories[sid].Engine
+		}
+	}
+	s.mu.Unlock()
+	if w, ok := e.(waiter); ok && !engineBuilt(e) {
+		w.waitFor(engineRetry)
+	}
 }
 
 // engineBuilt reports whether e can play now, as engineReady does, but
@@ -73,7 +102,7 @@ func (s *server) engineEnterLocked(st *story.Story, p *play, name string, m *map
 		}
 		return err
 	}
-	p.loading, p.loadWaited = false, false
+	p.loading, p.loadWaited, p.rewoundUnsure = false, false, false
 	s.namesHintLocked(st.Engine, p, t)
 	if t.Mark != nil {
 		reachLocked(p, mark{Story: p.Story, Passage: t.Mark.ID, Label: t.Mark.Label, Vars: maps.Clone(t.Mark.Vars),
@@ -144,8 +173,9 @@ func (s *server) namesHintLocked(e story.Engine, p *play, t story.Turn) {
 
 // engineLoadingLocked makes p wait and then go along name again, its
 // Engine not built yet: nothing is asked meanwhile. The first wait is
-// engineFirstRetry, saying nothing; the next posts engineLoading, and it
-// and each after it are engineRetry. Its State is as it was.
+// engineFirstRetry, saying nothing; the next posts engineLoading and
+// lasts the rest of engineRetry, and each after it is engineRetry. Its
+// State is as it was.
 func engineLoadingLocked(p *play, name string) {
 	p.SpeechKeys, p.ChoiceKeys = nil, nil
 	p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost, p.AskText = nil, nil, nil, false, "", "", ""
@@ -154,7 +184,7 @@ func engineLoadingLocked(p *play, name string) {
 	case !p.loadWaited && !p.loading:
 		p.loadWaited, delay = true, engineFirstRetry
 	case !p.loading:
-		p.Lines, p.loading = []string{engineLoading}, true
+		p.Lines, p.loading, delay = []string{engineLoading}, true, engineRetry-engineFirstRetry
 	}
 	p.Delay, p.OwnBusy, p.Waiting, p.Next, p.End = delay, true, false, name, false
 }
@@ -352,7 +382,9 @@ func (s *server) carryLocked(id string, ch *chat, p *play) *play {
 // Engine, built after the stories were read, found no longer fits
 // (ErrChanged): p itself starts again, in place, from the checkpoint
 // Carry gives, the newest one reached that fits, or the start, saying
-// so first, as a new run of the chat. s.mu is held.
+// so first, as a new run of the chat. A play rewound to a checkpoint
+// before its Engine was built (rewoundUnsure) starts from the start,
+// saying its checkpoint is gone (checkpointGone). s.mu is held.
 func (s *server) carryOnLocked(st *story.Story, ch *chat, p *play) error {
 	id := ""
 	for k, c := range s.chats {
@@ -361,14 +393,26 @@ func (s *server) carryOnLocked(st *story.Story, ch *chat, p *play) error {
 			break
 		}
 	}
-	_, exact, at, err := st.Engine.Carry(p.State)
-	if err != nil || exact { // exact, yet Step refused it: no mark to trust
-		at = nil
-	}
 	c := &addon.Context{Chat: id, Buttons: p.Buttons, Keyboard: p.Keyboard, KeyboardMax: p.KeyMax}
-	np, how, err := s.carriedPlayLocked(c, ch, st, p, at)
-	if err != nil {
-		return err
+	var np *play
+	var how string
+	if p.rewoundUnsure {
+		// Rewound, before the Engine was built, to a checkpoint it now
+		// finds gone: as a rewind to it after the build would have, it
+		// starts from the start.
+		var err error
+		if np, err = s.playWithLocked(c, p.Story, nil, nil, p.Edits); err != nil {
+			return err
+		}
+		np.Lines, how = append([]string{checkpointGone}, np.Lines...), carriedStart
+	} else {
+		_, exact, at, err := st.Engine.Carry(p.State)
+		if err != nil || exact { // exact, yet Step refused it: no mark to trust
+			at = nil
+		}
+		if np, how, err = s.carriedPlayLocked(c, ch, st, p, at); err != nil {
+			return err
+		}
 	}
 	s.markLocked(id, p, "■ Restarted")
 	s.dropRunLocked(id, p.Run)

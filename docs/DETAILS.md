@@ -653,21 +653,31 @@ where the play is in the story is the engine's.
   the one choice shown with its hash, so a line put in elsewhere
   changes nothing. `Carry` is exact when every choice still matches;
   else it gives the last checkpoint passed before the first that
-  doesn't. After a restart each play on is carried as the stories are
-  read: an exact one goes on as it was, else it starts again from that
-  checkpoint, or the newest one reached that fits, or the start,
+  doesn't. After a restart each play on is carried: when the package
+  was read afresh, as the stories are read; when it came from the
+  cache, at the play's first step, once its engine is built (Loading,
+  below). An exact one goes on as it was, else it starts again from
+  that checkpoint, or the newest one reached that fits, or the start,
   posting "_[The story was updated, so it goes on from Day 3.]_" (or
   "…from the start.") first; the log says `carried over: exact`, `from
   a checkpoint` or `from the start`, with no text. A rewind to a
   checkpoint that no longer carries exactly says "That checkpoint is
   gone; restarted from the start.", and a past choice that no longer
-  fits "That choice is too old to go back to.".
+  fits "That choice is too old to go back to.". A rewind asked before
+  the story's engine is built waits up to 2 seconds for it; if it is
+  still not built, the rewind goes ahead, and if the checkpoint then
+  turns out gone, the play starts from the start, posting "_[That
+  checkpoint is gone; restarted from the start.]_".
 - **Loading:** the first read of a package learns its story, which
   takes a while: the story is played 90 times to find its clock's k.
-  The cache keeps what was learned, so a later start rebuilds the
-  engine at once, in the background, never holding up other chats. A
-  play that comes due before its engine is ready waits 2 seconds at a
-  time, posting "_[The story is loading.]_" once.
+  The cache keeps what was learned. A story's engine is built only when
+  the story is first played since a start, after a first read too (a
+  story with a play on when the package was read afresh keeps the
+  engine it was read with), in the background, never holding up other
+  chats; a story not played holds none. A play that comes due before
+  its engine is built waits 300 ms, posting nothing, as the build is
+  often done by then; then it posts "_[The story is loading.]_" once,
+  and waits the rest of 2 seconds, then 2 seconds at a time.
 - **Package files:** a package's pictures, clips and map tiles are read
   from its APK, kept open while the engine runs. An APK stored in the
   package is read where it is; one compressed in it is unpacked once,

@@ -679,6 +679,58 @@ func TestEngineMarkGone(t *testing.T) {
 	}
 }
 
+// TestEngineMarkGoneUnbuilt: a rewind to a day whose state no longer
+// fits, asked before the story read now has its Engine built, says so
+// as one after the build does: the rewind waits for a build it can wait
+// for, and a play rewound before one it can't is done starts from the
+// start once it is, saying the checkpoint is gone.
+func TestEngineMarkGoneUnbuilt(t *testing.T) {
+	ended := func(t *testing.T) *rig {
+		r := newEngineRig(t, &chainEngine{questions: 10, days: 3, version: 1})
+		r.story("chat", bobChat, bob, true)
+		r.clock.advance(time.Minute)
+		ops := r.ops()
+		for range 10 {
+			ops = r.answer(bobChat, ops, "No.")
+		}
+		return r
+	}
+	t.Run("waited", func(t *testing.T) {
+		r := ended(t)
+		l := &lazyEngine{ready: make(chan struct{}), build: func() (story.Engine, error) {
+			return &chainEngine{questions: 10, days: 3, version: 2, changed: 5}, nil
+		}}
+		r.restartWith(map[string]*story.Story{"chat": engineStory("Chat", l)})
+		if l.Built() {
+			t.Fatal("built at start")
+		}
+		if got := words(r.story("rewind day 3", bobChat, bob, false)); got != "That checkpoint is gone; restarted from the start." {
+			t.Fatalf("rewind %q", got)
+		}
+		r.clock.advance(time.Minute)
+		if got := r.posts(); len(got) != 1 || !strings.HasPrefix(got[0], "**Alice:** Question 1?\n") {
+			t.Fatalf("after the rewind %q", got)
+		}
+	})
+	t.Run("not waited", func(t *testing.T) {
+		r := ended(t)
+		built := make(chan struct{})
+		r.restartWith(map[string]*story.Story{"chat": engineStory("Chat", loadingEngine{&chainEngine{questions: 10, days: 3, version: 2, changed: 5}, built})})
+		if got := words(r.story("rewind day 3", bobChat, bob, false)); got != "⏪ Day 3" {
+			t.Fatalf("rewind %q", got)
+		}
+		close(built)
+		r.clock.advance(time.Minute)
+		got := strings.Join(r.posts(), "\n")
+		if !strings.Contains(got, "_"+checkpointGone+"_") || !strings.Contains(got, "**Alice:** Question 1?") || strings.Contains(got, "updated") {
+			t.Fatalf("once built %q", got)
+		}
+		if p := r.playOf(bobChat); p == nil || p.State[1] != 2 || p.rewoundUnsure {
+			t.Errorf("the play %+v", p)
+		}
+	})
+}
+
 // TestEngineSpeech: no speech key walks an engine story's choices, even
 // where it has a passage of a choice's name.
 func TestEngineSpeech(t *testing.T) {
