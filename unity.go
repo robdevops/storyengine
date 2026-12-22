@@ -154,8 +154,8 @@ func unityZipData(p string) string {
 
 // splitTail is how much of the end of a compressed APK in a zip
 // splitNames keeps as it inflates it: its central directory, which
-// lists its files, must be in it.
-const splitTail = 4 << 20
+// lists its files, must be in it. A variable for tests.
+var splitTail = 4 << 20
 
 // splitLists are the names of the files of the APKs in zips splitNames
 // listed, by the zip's path, while its size and last change stay the

@@ -85,9 +85,9 @@ func canvasWords(set i2.Set, lang string) (story.SceneCanvasWords, []string) {
 
 // text is ct's term's text in lang, or why there is none.
 func (ct canvasTerm) text(set i2.Set, lang string) (text, why string) {
-	key, what := ct.key, ct.key
+	key, what, none := ct.key, "term "+ct.key, "no term "+ct.key
 	if key == "" {
-		what = "an " + ct.category + " term ending in" + ct.suffix
+		what, none = "the "+ct.category+" term ending in"+ct.suffix, "no "+ct.category+" term ending in"+ct.suffix
 		many := ct.category + " terms ending in" + ct.suffix
 		var found []string
 		for _, k := range set.Keys(ct.category) {
@@ -97,7 +97,7 @@ func (ct canvasTerm) text(set i2.Set, lang string) (text, why string) {
 		}
 		switch len(found) {
 		case 0:
-			return "", "no term " + what
+			return "", none
 		case 1:
 			key = found[0]
 		default:
@@ -107,7 +107,7 @@ func (ct canvasTerm) text(set i2.Set, lang string) (text, why string) {
 	text, ok := set.Text(key, lang)
 	if !ok {
 		if !setHasKey(set, key) {
-			return "", "no term " + what
+			return "", none
 		}
 		return "", what + " has no text in this language"
 	}

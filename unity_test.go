@@ -1751,6 +1751,15 @@ func TestSplitNames(t *testing.T) {
 		if want := slices.Sorted(maps.Keys(names)); !slices.Equal(got, want) {
 			t.Errorf("deflate %v: %q", deflate, got)
 		}
+		if deflate { // its directory past what is kept
+			func() {
+				defer func(n int) { splitTail = n }(splitTail)
+				splitTail = 64
+				if got := listAPK(p, zr.File[0]); got != nil {
+					t.Errorf("listed from a tail too short: %q", got)
+				}
+			}()
+		}
 		zr.Close()
 	}
 	var w tailWriter

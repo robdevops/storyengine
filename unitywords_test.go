@@ -129,7 +129,7 @@ func TestCanvasWordsBusy(t *testing.T) {
 	elsewhere := wordTerms()
 	elsewhere[0].Key = "Tag1/Alice AwayText"
 	got, notes := canvasWords(wordsSet(t, glueLangs("en", "de"), elsewhere, i2test.Options{}), "en")
-	if got.Busy != "" || got.Waiting == "" || len(notes) != 1 || !strings.HasPrefix(notes[0], "storyengine's English for the busy line: no term ") {
+	if want := "storyengine's English for the busy line: no Others term ending in AwayText; no term Others/status_away"; got.Busy != "" || got.Waiting == "" || len(notes) != 1 || notes[0] != want {
 		t.Errorf("neither: %+v, %q", got, notes)
 	}
 	checkWordNotes(t, notes, elsewhere)
@@ -271,11 +271,11 @@ func renderedLine(t *testing.T, st *story.Story, ps *story.Passage) string {
 	return strings.TrimSpace(strings.Join(r.Lines, "\n"))
 }
 
-// TestUnityWordsRevision: the Unity reader's revision is 32, since its
-// stories took the game's words, and an IL2CPP build's cache key changes
-// with it.
+// TestUnityWordsRevision: the Unity reader's revision is 32 or later,
+// since its stories took the game's words, and an IL2CPP build's cache
+// key changes with it.
 func TestUnityWordsRevision(t *testing.T) {
-	if readerCacheRevisions.unity != 32 {
+	if readerCacheRevisions.unity < 32 {
 		t.Fatalf("unity revision %d", readerCacheRevisions.unity)
 	}
 	archive := filepath.Join(t.TempDir(), "alice.zip")
