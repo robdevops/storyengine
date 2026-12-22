@@ -89,7 +89,7 @@ func (s *State) objNum(o *Object) int {
 	if o == nil {
 		return -1
 	}
-	return s.info.num[o]
+	return int(o.num)
 }
 
 func (s *State) saveThread(th thread) savedThread {
@@ -176,7 +176,7 @@ func Restore(p *Program, data []byte) (*State, error) {
 	}
 	th := r.thread(st.Th)
 	c.cont, c.idx, c.inExpr, c.temps, c.prev = th.cont, th.idx, th.inExpr, th.temps, th.prev
-	c.diverted = r.obj(st.Diverted, -1)
+	c.diverted = r.obj(st.Diverted, anyKind)
 	for _, v := range st.Eval {
 		c.eval = append(c.eval, r.value(v))
 	}
@@ -238,8 +238,14 @@ func (r *restorer) bad(format string, args ...any) {
 	}
 }
 
-// obj returns object number n, which must be of kind k (-1 for any), or
-// nil for -1.
+// anyKind, given to obj, takes an object of any kind.
+const anyKind ObjKind = 255
+
+// Compile-time guard: every real kind stays below anyKind.
+var _ = [int(anyKind) - len(kindNames)]struct{}{}
+
+// obj returns object number n, which must be of kind k (anyKind for
+// any), or nil for -1.
 func (r *restorer) obj(n int, k ObjKind) *Object {
 	if n == -1 {
 		return nil
@@ -249,7 +255,7 @@ func (r *restorer) obj(n int, k ObjKind) *Object {
 		return nil
 	}
 	o := r.s.info.objs[n]
-	if k >= 0 && o.Kind != k {
+	if k != anyKind && o.Kind != k {
 		r.bad("object %d is a %v, not a %v", n, o.Kind, k)
 		return nil
 	}
@@ -282,7 +288,7 @@ func (r *restorer) vars(list []savedVar) vars {
 }
 
 func (r *restorer) thread(st savedThread) thread {
-	th := thread{idx: st.Idx, inExpr: st.Expr, temps: r.vars(st.Temps), prev: r.obj(st.Prev, -1)}
+	th := thread{idx: st.Idx, inExpr: st.Expr, temps: r.vars(st.Temps), prev: r.obj(st.Prev, anyKind)}
 	th.cont = r.obj(st.Cont, KContainer)
 	if th.idx < 0 {
 		r.bad("negative content index %d", th.idx)

@@ -15,7 +15,7 @@ import (
 )
 
 // ObjKind is the kind of one runtime object.
-type ObjKind int
+type ObjKind uint8
 
 // The object kinds, one per runtime class the JSON tokens map to
 // (Json.cs:127-305).
@@ -62,14 +62,14 @@ var kindNames = [...]string{
 }
 
 func (k ObjKind) String() string {
-	if k >= 0 && int(k) < len(kindNames) {
+	if int(k) < len(kindNames) {
 		return kindNames[k]
 	}
 	return "kind(" + strconv.Itoa(int(k)) + ")"
 }
 
 // GlueKind says which way a glue joins.
-type GlueKind int
+type GlueKind uint8
 
 // The glue kinds: "<>" is Bi, "G<" Left and "G>" Right.
 const (
@@ -78,13 +78,29 @@ const (
 	GlueRight
 )
 
-// Divert call kinds, in Object.Call.
+// CallKind is a divert's call kind, by the key that makes it.
+type CallKind uint8
+
+// Divert call kinds, in Object.Call, in the order the loader tries
+// their keys.
 const (
-	CallNone     = ""      // "->": a plain divert
-	CallFunction = "f()"   // a function call
-	CallTunnel   = "->t->" // a tunnel
-	CallExternal = "x()"   // an external function
+	CallNone     CallKind = iota // "->": a plain divert
+	CallFunction                 // "f()": a function call
+	CallTunnel                   // "->t->": a tunnel
+	CallExternal                 // "x()": an external function
 )
+
+// callKeys are the JSON keys of the call kinds, by kind.
+var callKeys = [...]string{CallNone: "->", CallFunction: "f()", CallTunnel: "->t->", CallExternal: "x()"}
+
+// String is the kind's key, or "" for a plain divert (as Call was when
+// it was the key itself).
+func (k CallKind) String() string {
+	if k == CallNone || int(k) >= len(callKeys) {
+		return ""
+	}
+	return callKeys[k]
+}
 
 // Count flags on a container (Container.cs:88-128).
 const (
@@ -103,9 +119,26 @@ const (
 )
 
 // Object is one runtime object. Which fields are set depends on Kind; the
-// comment on each kind says which.
+// comment on each kind says which. The container fields (Name, Content,
+// Named, NamedOnly) of an object that is not a container are shared by
+// every loaded Program and must never be written.
 type Object struct {
-	Kind ObjKind
+	// The small fields come first, packed into the first 16 bytes.
+	Kind   ObjKind
+	Glue   GlueKind // a glue's kind
+	Var    bool     // a divert whose target is the variable named in Text
+	Cond   bool     // a conditional divert
+	Call   CallKind // a divert's call kind: CallNone, CallFunction, ...
+	Global bool     // an assignment by "VAR=" rather than "temp="
+	// NewDecl is set when the assignment has no "re" key (Json.cs:276): a
+	// "temp=" that declares the temp, or a "VAR=" that declares the global
+	// (as in "global decl"). A "VAR=" with "re" is a reassignment.
+	NewDecl bool
+	// num is the object's place in the depth-first walk from the root
+	// (Walk's order), set by the loader: the number saved states and
+	// value identities use.
+	num    int32
+	ExArgs int32 // an external call's argument count
 
 	// Parent is the container holding this object, in its Content or as a
 	// named-only child; nil for the root.
@@ -114,37 +147,41 @@ type Object struct {
 	// named-only child and for the root.
 	Index int
 
+	// Flags holds a container's count flags or a choice point's flags.
+	Flags int
+
+	Text   string  // text, command or native name, variable name, tag text
+	Target string  // a path: divert, divert target, choice point, read count
+	Int    int     // an int or bool value; a variable pointer's context index
+	Float  float64 // a float value
+
+	// body holds the fields only containers use (a choice point uses its
+	// path). The loader gives all other objects the shared noBody, which
+	// reads as empty and must stay so.
+	*body // Name, Content, Named, NamedOnly and the path
+}
+
+// body is the part of an Object only containers use.
+type body struct {
 	// Name is a container's name: its "#n", or its key as a named-only
 	// child. Empty for unnamed containers and other kinds.
 	Name string
 	// Content is a container's content, in order.
 	Content []*Object
 	// Named maps a container's names to its children: the named-only ones
-	// and the content children carrying "#n" (Container.cs:136-144).
+	// and the content children carrying "#n" (Container.cs:136-144). It
+	// is nil for a container with no names.
 	Named map[string]*Object
 	// NamedOnly is a container's named-only children, in file order.
 	NamedOnly []*Object
 
-	// Flags holds a container's count flags or a choice point's flags.
-	Flags int
-
-	Text   string   // text, command or native name, variable name, tag text
-	Target string   // a path: divert, divert target, choice point, read count
-	Int    int      // an int or bool value; a variable pointer's context index
-	Float  float64  // a float value
-	Glue   GlueKind // a glue's kind
-	Var    bool     // a divert whose target is the variable named in Text
-	Cond   bool     // a conditional divert
-	Call   string   // a divert's call kind: CallNone, CallFunction, ...
-	ExArgs int      // an external call's argument count
-	Global bool     // an assignment by "VAR=" rather than "temp="
-	// NewDecl is set when the assignment has no "re" key (Json.cs:276): a
-	// "temp=" that declares the temp, or a "VAR=" that declares the global
-	// (as in "global decl"). A "VAR=" with "re" is a reassignment.
-	NewDecl bool
-
+	// path is a container's or choice point's path (Path); empty for others.
 	path string
 }
+
+// noBody is the body of every loaded object but containers and choice
+// points. It is never written.
+var noBody = &body{}
 
 // IsContainer reports whether o is a container.
 func (o *Object) IsContainer() bool { return o != nil && o.Kind == KContainer }
@@ -152,9 +189,18 @@ func (o *Object) IsContainer() bool { return o != nil && o.Kind == KContainer }
 // Path is the object's path string, built as in Object.cs:28-60: from the
 // root down, each container's name if it has one, else the index in its
 // parent's content, joined with dots. The root's path is "". The loader
-// computes all paths up front; this getter never writes, which keeps a
-// loaded Program safe for concurrent readers.
-func (o *Object) Path() string { return o.path }
+// keeps the paths of containers and choice points, the ones play looks
+// up; the others are built here from the parent's. This getter never
+// writes, which keeps a loaded Program safe for concurrent readers.
+func (o *Object) Path() string {
+	if o.Kind == KContainer || o.Kind == KChoice || o.Parent == nil {
+		return o.path
+	}
+	if o.Parent.Parent == nil {
+		return o.pathPart()
+	}
+	return o.Parent.path + "." + o.pathPart()
+}
 
 // pathPart is o's own step in its path: a container's name if it has one,
 // else its index in its parent's content.

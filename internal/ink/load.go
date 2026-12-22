@@ -46,6 +46,20 @@ var natives = map[string]bool{
 	"POW": true, "FLOOR": true, "CEILING": true, "INT": true, "FLOAT": true,
 }
 
+// commandNames and nativeNames map each name to one shared copy, so the
+// objects do not keep the decoder's strings.
+var commandNames, nativeNames = canon(commands), canon(natives)
+
+func canon(m map[string]bool) map[string]string {
+	out := make(map[string]string, len(m))
+	for k, ok := range m {
+		if ok {
+			out[k] = k
+		}
+	}
+	return out
+}
+
 // Decl is one global declared in "global decl", with its initial value.
 type Decl struct {
 	Name string
@@ -79,7 +93,10 @@ type Program struct {
 
 	// reached is reach's answer, worked out once (analyze.go).
 	reachOnce sync.Once
-	reached   map[*Object]bool
+	reached   objSet
+
+	// count is the number of objects, numbered 0 to count-1 by link.
+	count int
 }
 
 // Load reads a compiled ink JSON file. A UTF-8 byte order mark is
@@ -128,7 +145,9 @@ func Load(data []byte) (*Program, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ink: %w", err)
 	}
-	link(root, nil, -1)
+	var num int32
+	link(root, nil, -1, &num)
+	p.count = int(num)
 	p.Root = root
 	if err := p.analyse(); err != nil {
 		return nil, fmt.Errorf("ink: %w", err)
@@ -420,10 +439,15 @@ func parseDecls(gd *Object) ([]Decl, error) {
 	return out, nil
 }
 
-// link sets every object's parent, index and path.
-func link(o, parent *Object, index int) {
+// link sets every object's parent, index and number, numbering from *n
+// in Walk's order, and the path of containers and choice points; Path
+// works out the others' from their parent's.
+func link(o, parent *Object, index int, n *int32) {
 	o.Parent, o.Index = parent, index
+	o.num = *n
+	*n++
 	switch {
+	case o.Kind != KContainer && o.Kind != KChoice:
 	case parent == nil:
 		o.path = ""
 	case parent.Parent == nil:
@@ -432,10 +456,10 @@ func link(o, parent *Object, index int) {
 		o.path = parent.path + "." + o.pathPart()
 	}
 	for i, c := range o.Content {
-		link(c, o, i)
+		link(c, o, i, n)
 	}
 	for _, c := range o.NamedOnly {
-		link(c, o, -1)
+		link(c, o, -1, n)
 	}
 }
 
@@ -444,9 +468,12 @@ func link(o, parent *Object, index int) {
 // count flags), "#n" (the name) and the named-only children (Json.cs:
 // 527-556).
 func toContainer(arr []any, where string) (*Object, error) {
-	c := &Object{Kind: KContainer, Named: map[string]*Object{}}
+	c := &Object{Kind: KContainer, body: &body{}}
 	if len(arr) == 0 {
 		return nil, fmt.Errorf("container at %s is empty, with no final null or meta", where)
+	}
+	if len(arr) > 1 {
+		c.Content = make([]*Object, 0, len(arr)-1)
 	}
 	for i, tok := range arr[:len(arr)-1] {
 		o, err := toObject(tok, where+"/"+strconv.Itoa(i))
@@ -456,9 +483,12 @@ func toContainer(arr []any, where string) (*Object, error) {
 		if o == nil {
 			return nil, fmt.Errorf("null content at %s/%d", where, i)
 		}
+		if o.body == nil {
+			o.body = noBody
+		}
 		c.Content = append(c.Content, o)
 		if o.Kind == KContainer && o.Name != "" {
-			c.Named[o.Name] = o
+			c.name(o.Name, o)
 		}
 	}
 	switch meta := arr[len(arr)-1].(type) {
@@ -490,13 +520,22 @@ func toContainer(arr []any, where string) (*Object, error) {
 				}
 				child.Name = k
 				c.NamedOnly = append(c.NamedOnly, child)
-				c.Named[k] = child
+				c.name(k, child)
 			}
 		}
 	default:
 		return nil, fmt.Errorf("the last element of the container at %s is neither null nor an object", where)
 	}
 	return c, nil
+}
+
+// name adds child to c.Named under name, making the map at the first
+// name: most containers have none.
+func (c *Object) name(name string, child *Object) {
+	if c.Named == nil {
+		c.Named = map[string]*Object{}
+	}
+	c.Named[name] = child
 }
 
 // toObject converts one JSON token (Json.cs:127-305).
@@ -552,14 +591,14 @@ func stringToken(s, where string) (*Object, error) {
 	case "G>":
 		return &Object{Kind: KGlue, Glue: GlueRight}, nil
 	}
-	if commands[s] {
-		return &Object{Kind: KCmd, Text: s}, nil
+	if name, ok := commandNames[s]; ok {
+		return &Object{Kind: KCmd, Text: name}, nil
 	}
 	if s == "L^" {
 		s = "^"
 	}
-	if natives[s] {
-		return &Object{Kind: KNative, Text: s}, nil
+	if name, ok := nativeNames[s]; ok {
+		return &Object{Kind: KNative, Text: name}, nil
 	}
 	return nil, fmt.Errorf("unknown token %q at %s", s, where)
 }
@@ -592,7 +631,7 @@ func objectToken(m *jsonObject, where string) (*Object, error) {
 		}
 		return o, nil
 	}
-	for _, key := range []string{"->", CallFunction, CallTunnel, CallExternal} {
+	for ck, key := range callKeys {
 		if !m.has(key) {
 			continue
 		}
@@ -600,20 +639,19 @@ func objectToken(m *jsonObject, where string) (*Object, error) {
 		if err != nil {
 			return nil, err
 		}
-		o := &Object{Kind: KDivert, Cond: m.has("c")}
-		if key != "->" {
-			o.Call = key
-		}
+		o := &Object{Kind: KDivert, Cond: m.has("c"), Call: CallKind(ck)}
 		if m.has("var") {
 			o.Var, o.Text = true, s
 		} else {
 			o.Target = s
 		}
-		if key == CallExternal {
+		if o.Call == CallExternal {
 			if ex, ok := m.get("exArgs"); ok {
-				if o.ExArgs, err = jsonInt(ex); err != nil {
+				n, err := jsonInt(ex)
+				if err != nil {
 					return nil, fmt.Errorf("exArgs at %s: %w", where, err)
 				}
+				o.ExArgs = int32(n) // jsonInt takes only 32-bit numbers
 			}
 		}
 		return o, nil
@@ -623,7 +661,7 @@ func objectToken(m *jsonObject, where string) (*Object, error) {
 		if err != nil {
 			return nil, err
 		}
-		o := &Object{Kind: KChoice, Target: s, Flags: ChoiceOnceOnly}
+		o := &Object{Kind: KChoice, Target: s, Flags: ChoiceOnceOnly, body: &body{}}
 		if f, ok := m.get("flg"); ok {
 			if o.Flags, err = jsonInt(f); err != nil {
 				return nil, fmt.Errorf("flg at %s: %w", where, err)
@@ -673,11 +711,31 @@ func jsonInt(v any) (int, error) {
 type jsonObject struct {
 	keys []string
 	vals []any
-	idx  map[string]int
+	idx  map[string]int // key → place, made once there are mapKeys keys
+}
+
+// mapKeys is the number of keys from which an object keeps a map of
+// them; smaller ones, nearly all, are searched in order.
+const mapKeys = 8
+
+// find is the place of key k, or -1.
+func (o *jsonObject) find(k string) int {
+	if o.idx != nil {
+		if i, ok := o.idx[k]; ok {
+			return i
+		}
+		return -1
+	}
+	for i, key := range o.keys {
+		if key == k {
+			return i
+		}
+	}
+	return -1
 }
 
 func (o *jsonObject) get(k string) (any, bool) {
-	if i, ok := o.idx[k]; ok {
+	if i := o.find(k); i >= 0 {
 		return o.vals[i], true
 	}
 	return nil, false
@@ -689,14 +747,19 @@ func (o *jsonObject) has(k string) bool {
 }
 
 func (o *jsonObject) set(k string, v any) {
-	if i, ok := o.idx[k]; ok {
+	if i := o.find(k); i >= 0 {
 		o.vals[i] = v
 		return
 	}
-	if o.idx == nil {
-		o.idx = map[string]int{}
+	if o.idx == nil && len(o.keys)+1 >= mapKeys {
+		o.idx = make(map[string]int, mapKeys*2)
+		for i, key := range o.keys {
+			o.idx[key] = i
+		}
 	}
-	o.idx[k] = len(o.keys)
+	if o.idx != nil {
+		o.idx[k] = len(o.keys)
+	}
 	o.keys, o.vals = append(o.keys, k), append(o.vals, v)
 }
 

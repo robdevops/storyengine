@@ -52,12 +52,16 @@ func ParsePath(s string) (Path, error) {
 		if part == "" {
 			return Path{}, fmt.Errorf("path %q has an empty component", s)
 		}
-		if n, err := strconv.Atoi(part); err == nil {
-			if n < 0 {
-				return Path{}, fmt.Errorf("path %q has a negative index", s)
+		// Only a part starting with a digit or a sign can be an integer;
+		// asking Atoi about the others would make an error value each.
+		if c := part[0]; c >= '0' && c <= '9' || c == '+' || c == '-' {
+			if n, err := strconv.Atoi(part); err == nil {
+				if n < 0 {
+					return Path{}, fmt.Errorf("path %q has a negative index", s)
+				}
+				p.Components = append(p.Components, Component{Index: n})
+				continue
 			}
-			p.Components = append(p.Components, Component{Index: n})
-			continue
 		}
 		p.Components = append(p.Components, Component{Index: -1, Name: part})
 	}

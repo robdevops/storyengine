@@ -372,7 +372,7 @@ func (sc *usesScan) divert(o *Object) {
 		sc.flush()
 		return
 	case CallExternal:
-		for i := 0; i < o.ExArgs; i++ {
+		for i := 0; i < int(o.ExArgs); i++ {
 			sc.other(sc.pop())
 		}
 		sc.push(sym{})
@@ -396,17 +396,41 @@ type pos struct {
 // unconditional diverts, variable diverts, "end", "done", returns and
 // tunnel returns. Falling off the end of a content container goes on
 // after it in its parent; a named-only container falls nowhere. It
-// returns every object reached, a map that must not be written: it is
+// returns every object reached, a set that must not be written: it is
 // worked out once and kept.
-func (p *Program) reach() map[*Object]bool {
+func (p *Program) reach() objSet {
 	p.reachOnce.Do(func() { p.reached = p.findReach() })
 	return p.reached
 }
 
+// objSet is a set of one program's objects, one bit per object number.
+type objSet []uint64
+
+func newObjSet(p *Program) objSet { return make(objSet, (p.count+63)/64) }
+
+func (s objSet) has(o *Object) bool { return s[o.num>>6]&(1<<(o.num&63)) != 0 }
+
+func (s objSet) add(o *Object) { s[o.num>>6] |= 1 << (o.num & 63) }
+
 // findReach is reach, worked out.
-func (p *Program) findReach() map[*Object]bool {
-	seen := map[pos]bool{}
-	got := map[*Object]bool{}
+func (p *Program) findReach() objSet {
+	// seen holds the places walked from: the place (c, i) is kept as the
+	// object at c.Content[i] in seen, and the end of c, (c,
+	// len(c.Content)), as c in seenEnd. Each object is in one place only.
+	seen, seenEnd, got := newObjSet(p), newObjSet(p), newObjSet(p)
+	saw := func(at pos) bool {
+		if at.i < len(at.c.Content) {
+			return seen.has(at.c.Content[at.i])
+		}
+		return seenEnd.has(at.c)
+	}
+	mark := func(at pos) {
+		if at.i < len(at.c.Content) {
+			seen.add(at.c.Content[at.i])
+		} else {
+			seenEnd.add(at.c)
+		}
+	}
 	work := []pos{{p.Root, 0}}
 	add := func(from *Object, path string) {
 		t, err := ResolvePath(from, path)
@@ -422,21 +446,21 @@ func (p *Program) findReach() map[*Object]bool {
 	for len(work) > 0 {
 		at := work[len(work)-1]
 		work = work[:len(work)-1]
-		if seen[at] {
+		if saw(at) {
 			continue
 		}
-		seen[at] = true
-		got[at.c] = true
+		mark(at)
+		got.add(at.c)
 		c, i := at.c, at.i
 		stopped := false
 		for ; i < len(c.Content) && !stopped; i++ {
 			o := c.Content[i]
-			if i > at.i && seen[pos{c, i}] {
+			if i > at.i && seen.has(o) {
 				stopped = true
 				break
 			}
-			seen[pos{c, i}] = true
-			got[o] = true
+			seen.add(o)
+			got.add(o)
 			switch o.Kind {
 			case KContainer:
 				work = append(work, pos{o, 0})
@@ -481,7 +505,7 @@ func (p *Program) Ends(last bool) []string {
 	got := p.reach()
 	ids := map[string]bool{}
 	p.Root.Walk(func(o *Object) bool {
-		if o.Kind == KCmd && got[o] && (o.Text == "end" || last && o.Text == "done") {
+		if o.Kind == KCmd && got.has(o) && (o.Text == "end" || last && o.Text == "done") {
 			ids[EndID(o)] = true
 		}
 		return true
@@ -495,7 +519,7 @@ func (p *Program) ChoicePoints() []string {
 	got := p.reach()
 	var out []string
 	p.Root.Walk(func(o *Object) bool {
-		if o.Kind == KChoice && got[o] {
+		if o.Kind == KChoice && got.has(o) {
 			out = append(out, o.Path())
 		}
 		return true

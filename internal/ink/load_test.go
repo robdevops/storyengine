@@ -1,6 +1,8 @@
 package ink
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -8,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"unsafe"
 )
 
 func loadFile(t *testing.T, name string) *Program {
@@ -73,8 +76,7 @@ func TestTokens(t *testing.T) {
 	check := func(i int, want Object) {
 		t.Helper()
 		g := *rest[i]
-		g.Parent, g.path, g.Index = nil, "", 0
-		g.Content, g.Named, g.NamedOnly = nil, nil, nil
+		g.Parent, g.Index, g.num, g.body = nil, 0, 0, nil
 		if !reflect.DeepEqual(g, want) {
 			t.Errorf("%d: got %+v, want %+v", n+i, g, want)
 		}
@@ -455,8 +457,9 @@ func pathOf(o *Object) string {
 	return strings.Join(parts, ".")
 }
 
-// Every path is set by Load, so a Program can be read from many goroutines
-// at once (go test -race checks this one).
+// Every path is right, whether Load kept it (containers and choice
+// points) or Path builds it, and Path only reads, so a Program can be
+// read from many goroutines at once (go test -race checks this one).
 func TestPathsSetOnLoad(t *testing.T) {
 	p := loadFile(t, "nested.json")
 	n := 0
@@ -464,6 +467,9 @@ func TestPathsSetOnLoad(t *testing.T) {
 		n++
 		if got, want := o.Path(), pathOf(o); got != want {
 			t.Errorf("%v: path %q, want %q", o.Kind, got, want)
+		}
+		if kept := o.Kind == KContainer || o.Kind == KChoice; !kept && o.path != "" {
+			t.Errorf("%v keeps its path", o)
 		}
 		return true
 	})
@@ -637,5 +643,255 @@ func TestObjectString(t *testing.T) {
 	}
 	if (*Object)(nil).String() != "<nil>" || !p.Root.IsContainer() || at(t, p, "0").IsContainer() {
 		t.Error("nil, IsContainer")
+	}
+}
+
+// Load numbers every object in Walk's order, from 0, so the runtime's
+// object table and saved states use the same numbers as before.
+func TestObjectNumbers(t *testing.T) {
+	for _, f := range []string{"tokens.json", "nested.json", "unsupported.json", "prologue.json", "choice.json"} {
+		p := loadFile(t, f)
+		n := 0
+		p.Root.Walk(func(o *Object) bool {
+			if int(o.num) != n {
+				t.Errorf("%s: %v is number %d, want %d", f, o, o.num, n)
+			}
+			n++
+			return true
+		})
+		if p.count != n {
+			t.Errorf("%s: count %d, want %d", f, p.count, n)
+		}
+		info := p.runtime()
+		if len(info.objs) != n {
+			t.Fatalf("%s: %d numbered objects, want %d", f, len(info.objs), n)
+		}
+		for i, o := range info.objs {
+			if int(o.num) != i {
+				t.Errorf("%s: objs[%d] is number %d", f, i, o.num)
+			}
+		}
+	}
+}
+
+// A container with no names has no Named map, and finding a name in it
+// fails as in one with names; a name in content and the named-only
+// children all land in Named; Content holds exactly its elements; and
+// command and native names are shared copies of the loader's own.
+func TestNamedAndContent(t *testing.T) {
+	p, err := Load([]byte(`{"inkVersion":21,"root":[
+["^Alice = Hi","\n",["^Bob = Hello",{"#n":"hello"}],"ev",1,2,"+","/ev","end",null],
+"done",
+{"meet":["^Alice = Bob?","\n",{"->":".^.wave"},{"wave":["^Bob = Bye","\n","end",null]}],
+ "plain":["^Bob = Plain",null]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	top := p.Root.Content[0]
+	if top.Named == nil || len(top.Named) != 1 || top.Named["hello"] != top.Content[2] {
+		t.Errorf("content name: %v", top.Named)
+	}
+	if len(top.Content) != 9 || cap(top.Content) != 9 {
+		t.Errorf("content len %d cap %d, want 9", len(top.Content), cap(top.Content))
+	}
+	if hello := top.Content[2]; hello.Named != nil || len(hello.Content) != 1 {
+		t.Errorf("hello: named %v, content %v", hello.Named, hello.Content)
+	}
+	plain := p.Knot("plain")
+	if plain == nil || plain.Named != nil {
+		t.Fatalf("plain knot %v", plain)
+	}
+	if _, err := ResolvePath(plain.Content[0], ".^.nowhere"); err == nil || !strings.Contains(err.Error(), `content "nowhere" not found`) {
+		t.Errorf("name in a container with no names: %v", err)
+	}
+	if _, err := p.At("plain.nowhere"); err == nil {
+		t.Error("plain.nowhere resolved")
+	}
+	meet := p.Knot("meet")
+	if meet.Named["wave"] == nil || meet.Named["wave"].Name != "wave" || len(meet.NamedOnly) != 1 {
+		t.Errorf("meet: named %v, named-only %v", meet.Named, meet.NamedOnly)
+	}
+	if got, err := ResolvePath(meet.Content[2], meet.Content[2].Target); err != nil || got != meet.Named["wave"] {
+		t.Errorf("divert to wave: %v, %v", got, err)
+	}
+	if p.Knot("nowhere") != nil || p.Root.Named["meet"] != meet {
+		t.Error("root names")
+	}
+	if empty, err := Load([]byte(`{"inkVersion":21,"root":[null]}`)); err != nil || empty.Root.Content != nil || empty.Root.Named != nil {
+		t.Errorf("empty root: %v, %v", empty, err)
+	}
+	s, err := New(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for s.CanContinue() {
+		line, err := s.Continue()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, line)
+	}
+	if want := []string{"Alice = Hi\n", "Bob = Hello"}; !reflect.DeepEqual(out, want) {
+		t.Errorf("play %q, want %q", out, want)
+	}
+	for _, o := range []*Object{top.Content[3], top.Content[8]} {
+		if o.Kind != KCmd || o.Text != commandNames[o.Text] || unsafe.StringData(o.Text) != unsafe.StringData(commandNames[o.Text]) {
+			t.Errorf("%v does not share the command name", o)
+		}
+	}
+	if add := top.Content[6]; add.Kind != KNative || unsafe.StringData(add.Text) != unsafe.StringData(nativeNames["+"]) {
+		t.Errorf("%v does not share the native name", add)
+	}
+}
+
+// Each call key loads as its own kind, tried in the order "->", "f()",
+// "->t->", "x()"; the kinds print as their keys, and the small fields
+// fit in the first 16 bytes of an Object.
+func TestCallKinds(t *testing.T) {
+	for _, tc := range []struct {
+		tok  string
+		call CallKind
+		ex   int32
+	}{
+		{`{"->":"k"}`, CallNone, 0},
+		{`{"f()":"k"}`, CallFunction, 0},
+		{`{"->t->":"k"}`, CallTunnel, 0},
+		{`{"x()":"alice_waves","exArgs":3}`, CallExternal, 3},
+		{`{"x()":"bob_waves","exArgs":-2}`, CallExternal, -2},
+		{`{"f()":"k","->":"k"}`, CallNone, 0},
+	} {
+		p, err := Load([]byte(`{"inkVersion":21,"root":[` + tc.tok + `,"done",{"k":["^Alice = Hi","\n","done",null]}]}`))
+		if err != nil {
+			t.Fatalf("%s: %v", tc.tok, err)
+		}
+		if o := p.Root.Content[0]; o.Kind != KDivert || o.Call != tc.call || o.ExArgs != tc.ex {
+			t.Errorf("%s: call %v, exArgs %d; want %v, %d", tc.tok, o.Call, o.ExArgs, tc.call, tc.ex)
+		}
+	}
+	if _, err := Load([]byte(`{"inkVersion":21,"root":[{"x()":"f","exArgs":4294967296},null]}`)); err == nil {
+		t.Error("exArgs past 32 bits loaded")
+	}
+	for k, want := range map[CallKind]string{CallNone: "", CallFunction: "f()", CallTunnel: "->t->", CallExternal: "x()", 9: ""} {
+		if got := k.String(); got != want {
+			t.Errorf("CallKind(%d) = %q, want %q", k, got, want)
+		}
+	}
+	if off := unsafe.Offsetof(Object{}.Parent); off != 16 {
+		t.Errorf("the small fields take %d bytes", off)
+	}
+}
+
+// Containers and choice points have a body of their own; every other
+// object shares noBody, reads its container fields as empty, and nothing
+// loading, walking or playing writes it.
+func TestBodies(t *testing.T) {
+	for _, f := range []string{"tokens.json", "nested.json", "unsupported.json", "prologue.json", "choice.json"} {
+		p := loadFile(t, f)
+		bodies := map[*body]bool{}
+		p.Root.Walk(func(o *Object) bool {
+			switch {
+			case o.body == nil:
+				t.Fatalf("%s: %v has no body", f, o)
+			case o.Kind == KContainer || o.Kind == KChoice:
+				if o.body == noBody || bodies[o.body] {
+					t.Errorf("%s: %v shares a body", f, o)
+				}
+				bodies[o.body] = true
+			case o.body != noBody:
+				t.Errorf("%s: %v has a body of its own", f, o)
+			case o.Name != "" || o.Content != nil || o.Named != nil || o.NamedOnly != nil:
+				t.Errorf("%s: %v has container fields", f, o)
+			}
+			return true
+		})
+		if s, err := New(p); err == nil {
+			for range 50 {
+				for s.CanContinue() {
+					s.Continue()
+				}
+				if len(s.Choices()) == 0 {
+					break
+				}
+				s.Choose(0)
+			}
+		}
+	}
+	if !reflect.DeepEqual(*noBody, body{}) {
+		t.Errorf("noBody was written: %+v", *noBody)
+	}
+}
+
+// A part is an index exactly when strconv.Atoi takes it, whatever its
+// first character.
+func TestParsePathParts(t *testing.T) {
+	for _, part := range []string{"0", "7", "007", "+3", "-x", "+", "-", "1a", "alice", "bob2", "99999999999999999999", "$r1", "^"} {
+		p, err := ParsePath("knot." + part)
+		n, aerr := strconv.Atoi(part)
+		switch {
+		case aerr == nil && n < 0:
+			if err == nil {
+				t.Errorf("%q: no error", part)
+			}
+		case err != nil:
+			t.Errorf("%q: %v", part, err)
+		case aerr == nil:
+			if c := p.Components[1]; !c.IsIndex() || c.Index != n {
+				t.Errorf("%q: %+v, want index %d", part, c, n)
+			}
+		case part == "^":
+			if !p.Components[1].IsParent() {
+				t.Errorf("%q: %+v", part, p.Components[1])
+			}
+		default:
+			if c := p.Components[1]; c.IsIndex() || c.Name != part {
+				t.Errorf("%q: %+v, want a name", part, c)
+			}
+		}
+	}
+	if _, err := ParsePath("knot.-2"); err == nil || !strings.Contains(err.Error(), "negative index") {
+		t.Errorf("-2: %v", err)
+	}
+}
+
+// Objects small and large keep each key's first place and last value,
+// and find every key; the large ones switch to a map part way through.
+func TestJSONObjectKeys(t *testing.T) {
+	for _, n := range []int{1, 2, mapKeys - 1, mapKeys, mapKeys + 1, 3 * mapKeys} {
+		var b strings.Builder
+		b.WriteString("{")
+		for i := range n {
+			fmt.Fprintf(&b, `"alice%d":%d,`, i, i)
+		}
+		// Repeat the first and the last key with new values.
+		fmt.Fprintf(&b, `"alice0":"first","alice%d":"last"}`, n-1)
+		v, err := decodeJSON([]byte(b.String()))
+		if err != nil {
+			t.Fatalf("%d keys: %v", n, err)
+		}
+		o := v.(*jsonObject)
+		if len(o.keys) != n || len(o.vals) != n {
+			t.Fatalf("%d keys: %d keys, %d values", n, len(o.keys), len(o.vals))
+		}
+		if (o.idx != nil) != (n >= mapKeys) {
+			t.Errorf("%d keys: map %v", n, o.idx != nil)
+		}
+		for i := range n {
+			k := "alice" + strconv.Itoa(i)
+			got, ok := o.get(k)
+			var want any = json.Number(strconv.Itoa(i))
+			switch i {
+			case n - 1:
+				want = "last"
+			case 0:
+				want = "first"
+			}
+			if !ok || got != want || o.keys[i] != k {
+				t.Errorf("%d keys: %s = %v, %v (key %q), want %v", n, k, got, ok, o.keys[i], want)
+			}
+		}
+		if o.has("bob") || o.find("bob") != -1 {
+			t.Errorf("%d keys: found bob", n)
+		}
 	}
 }
