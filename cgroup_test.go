@@ -153,6 +153,8 @@ func TestDefaultMemLimitFor(t *testing.T) {
 func TestChooseMemLimit(t *testing.T) {
 	svc := memLimit{Bytes: 300 << 20, Setting: "MemoryHigh", Unit: "alice@bob.service", Version: 2}
 	box := memLimit{Bytes: 300 << 20, File: "sys/fs/cgroup/memory.max", Setting: "MemoryMax", Dir: "/", Root: true, Version: 2}
+	small := memLimit{Bytes: 200 << 20, Setting: "MemoryHigh", Unit: "alice@bob.service", Version: 2}
+	big := memLimit{Bytes: 4 << 30, File: "sys/fs/cgroup/memory/a/memory.limit_in_bytes", Setting: "MemoryLimit", Dir: "/a", Version: 1}
 	for _, c := range []struct {
 		name  string
 		set   bool
@@ -163,8 +165,13 @@ func TestChooseMemLimit(t *testing.T) {
 		level string
 		note  string
 	}{
-		{"from a unit", false, 512 << 20, svc, nil, 150 << 20, "info", "memory limit 150MiB, from MemoryHigh=300M of alice@bob.service"},
-		{"from a container", false, 512 << 20, box, nil, 150 << 20, "info", "memory limit 150MiB, from the container's memory.max=300M"},
+		{"from a unit", false, 512 << 20, svc, nil, 150 << 20, "info", "memory limit 150MiB, from MemoryHigh=300M of alice@bob.service (half)"},
+		{"from a container", false, 512 << 20, box, nil, 150 << 20, "info", "memory limit 150MiB, from the container's memory.max=300M (half)"},
+		{"small", false, 512 << 20, small, nil, 72 << 20, "info", "memory limit 72MiB, from MemoryHigh=200M of alice@bob.service (less 128MiB)"},
+		{"the least", false, 512 << 20, memLimit{Bytes: 40 << 20, Setting: "MemoryHigh", Unit: "alice.service"}, nil, 32 << 20, "info", "memory limit 32MiB, from MemoryHigh=40M of alice.service (the least by default)"},
+		{"all of it", false, 512 << 20, memLimit{Bytes: 20 << 20, Setting: "MemoryHigh", Unit: "alice.service"}, nil, 20 << 20, "info", "memory limit 20MiB, from MemoryHigh=20M of alice.service (all of it)"},
+		{"the most", false, 512 << 20, big, nil, 512 << 20, "info", "memory limit 512MiB (the most by default), under memory.limit_in_bytes=4G of cgroup /a"},
+		{"set above a container's", true, 400 << 20, box, nil, 400 << 20, "warning", "memory limit 400MiB, from STORY_MEMLIMIT, is above the container's memory.max=300M, which the kernel enforces first: lower STORY_MEMLIMIT or raise that limit"},
 		{"set wins", true, 100 << 20, svc, nil, 100 << 20, "info", "memory limit 100MiB, from STORY_MEMLIMIT"},
 		{"set above the cgroup's", true, 400 << 20, svc, nil, 400 << 20, "warning", "memory limit 400MiB, from STORY_MEMLIMIT, is above MemoryHigh=300M of alice@bob.service, which the kernel enforces first: lower STORY_MEMLIMIT or raise MemoryHigh"},
 		{"none", false, 512 << 20, memLimit{}, nil, 512 << 20, "info", "memory limit 512MiB, the default: no cgroup memory limit"},

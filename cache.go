@@ -355,7 +355,7 @@ func (s *server) unbuildLocked() {
 // reading reads it afresh and refuses the story, with why.
 func (s *server) lazyFailed(l *lazyEngine, id, path string) {
 	l.failed = func(err error) {
-		s.log.Log("warning", fmt.Sprintf("story %q can't be built from the story cache: %v; it is read afresh at the next reload", id, err))
+		s.log.Log("warning", fmt.Sprintf("story %q can't be built from the story cache: %v; it is read afresh after a reload", id, err))
 		os.Remove(path)
 	}
 }

@@ -1170,3 +1170,55 @@ func TestSlimInkMap(t *testing.T) {
 		t.Error("the copy's map check differs")
 	}
 }
+
+// TestInkFailedBuildReloaded: a cached story whose build fails at its
+// first play, its package changed under it, plays once the package is
+// back and the stories are reloaded: the reload replaces it.
+func TestInkFailedBuildReloaded(t *testing.T) {
+	r := newRig(t, nil)
+	dir, pkg := inkGame(t, filepath.Join(r.dir, "stories"))
+	r.restart(nil)
+	r.restart(nil)
+	if !strings.Contains(r.logs.String(), "(cached)") {
+		t.Fatalf("no hit:\n%s", r.logs)
+	}
+	good, err := os.ReadFile(pkg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := inkAPKFiles()
+	delete(files, "assets/x/ink/talk-en.json")
+	writeFiles(t, dir, map[string]string{filepath.Base(pkg): splitPackage(t, files, false)})
+	r.story("garden_en", aliceDM, alice, false)
+	l, ok := r.s.stories["garden_en"].Engine.(*lazyEngine)
+	if !ok {
+		t.Fatalf("engine %T", r.s.stories["garden_en"].Engine)
+	}
+	if _, err := l.wait(); err == nil {
+		t.Fatal("built from a package without its part")
+	}
+	if !strings.Contains(r.logs.String(), "read afresh after a reload") {
+		t.Fatalf("not reported:\n%s", r.logs)
+	}
+	if err := os.WriteFile(pkg, good, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.s.reload(); err != nil {
+		t.Fatal(err)
+	}
+	st := r.s.stories["garden_en"]
+	if st == nil || st.Engine == l {
+		t.Fatal("not replaced by the reload")
+	}
+	r.posts()
+	r.story("garden_en", aliceDM, alice, false)
+	if l, ok := st.Engine.(*lazyEngine); ok {
+		if _, err := l.wait(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.clock.advance(time.Minute)
+	if posts := r.posts(); !slices.ContainsFunc(posts, func(p string) bool { return strings.Contains(p, "Morning Bob") }) {
+		t.Errorf("not played after the reload: %q\n%s", posts, r.logs)
+	}
+}

@@ -10,7 +10,6 @@ import (
 	"maps"
 	"os"
 	"path"
-	"runtime"
 	"runtime/debug"
 	"runtime/metrics"
 	"slices"
@@ -227,17 +226,40 @@ func defaultMemLimitFor(l int64) int64 {
 func chooseMemLimit(set bool, explicit int64, l memLimit, err error) (limit int64, level, note string) {
 	switch {
 	case set && l.Bytes > 0 && explicit > l.Bytes:
+		raise := l.Setting // a systemd unit's
+		if l.Unit == "" {
+			raise = "that limit"
+		}
 		return explicit, "warning", fmt.Sprintf("memory limit %s, from STORY_MEMLIMIT, is above %s, which the kernel enforces first: lower STORY_MEMLIMIT or raise %s",
-			mibText(explicit), l.source(), l.Setting)
+			mibText(explicit), l.source(), raise)
 	case set:
 		return explicit, "info", fmt.Sprintf("memory limit %s, from STORY_MEMLIMIT", mibText(explicit))
 	case l.Bytes > 0:
 		limit = defaultMemLimitFor(l.Bytes)
-		return limit, "info", fmt.Sprintf("memory limit %s, from %s", mibText(limit), l.source())
+		if limit == maxDefaultMemLimit {
+			return limit, "info", fmt.Sprintf("memory limit %s (the most by default), under %s", mibText(limit), l.source())
+		}
+		return limit, "info", fmt.Sprintf("memory limit %s, from %s%s", mibText(limit), l.source(), memLimitHow(l.Bytes, limit))
 	case err != nil:
 		return maxDefaultMemLimit, "info", fmt.Sprintf("memory limit %s, the default: the cgroup's memory limit can't be read (%v)", mibText(maxDefaultMemLimit), err)
 	}
 	return maxDefaultMemLimit, "info", fmt.Sprintf("memory limit %s, the default: no cgroup memory limit", mibText(maxDefaultMemLimit))
+}
+
+// memLimitHow is how defaultMemLimitFor made limit of the cgroup's limit
+// l, below the most, as " (half)".
+func memLimitHow(l, limit int64) string {
+	switch {
+	case limit == l:
+		return " (all of it)"
+	case limit == minDefaultMemLimit:
+		return " (the least by default)"
+	case limit == l/2:
+		return " (half)"
+	case limit == l-128<<20:
+		return " (less 128MiB)"
+	}
+	return ""
 }
 
 // source is the setting and where it is, such as "MemoryHigh=300M of
@@ -268,11 +290,13 @@ func cgroupSize(n int64) string {
 	return strconv.FormatInt(n, 10)
 }
 
-// settleMemory waits for the stories to be read and the engines started
-// meanwhile to be built, then hands the memory freed since back to the
-// kernel, once, and warns if what is left is near the limit. Engines
-// built later, as stories are first played, are checked as each is
-// built, until there has been a warning.
+// settleMemory waits for the stories to be read (and for any engine
+// started meanwhile to be built, though usually none has started then),
+// then hands the memory freed since back to the kernel, once, and warns
+// if what is left is near the limit. Engines built later, as stories
+// are first played, are checked by the hook each build calls
+// (lazyBuilt), which hands back each build's garbage too, until there
+// has been a warning.
 func (s *server) settleMemory(ctx context.Context, limit int64, set bool, l memLimit) {
 	select {
 	case <-s.loaded:
@@ -302,7 +326,7 @@ func (s *server) settleMemory(ctx context.Context, limit int64, set bool, l memL
 	}
 	// Set before the collection below, so that an engine built since
 	// waitStarted is in it or checks itself.
-	later := func() { check(runtime.GC) }
+	later := func() { check(debug.FreeOSMemory) }
 	lazyBuilt.Store(&later)
 	check(debug.FreeOSMemory) // collects first
 }

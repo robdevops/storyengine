@@ -222,6 +222,8 @@ func reloadProgressTo(c net.Conn) func(done, total int, name string) {
 
 // Scan off the play lock. Keep existing stories and their extras together:
 // running plays may still refer to passages from the original version.
+// A story whose lazy Engine failed to build, though, is replaced with
+// the one read now, and its extras with it (buildFailed).
 func (s *server) reload() (int, error) { return s.reloadProgress(nil) }
 
 // reloadProgress is reload, calling progress, if it isn't nil, as the
@@ -236,8 +238,22 @@ func (s *server) reloadProgress(progress func(done, total int, name string)) (in
 	defer s.mu.Unlock()
 	before := len(s.stories)
 	for id, st := range next.stories {
-		if next.extraOf[id] != "" || s.stories[id] != nil {
+		if next.extraOf[id] != "" {
 			continue
+		}
+		if old := s.stories[id]; old != nil {
+			if s.extraOf[id] != "" || !buildFailed(old) {
+				continue
+			}
+			// No play is part-way on an Engine that never built: its
+			// plays are carried by the new one once it builds
+			// (carryOnLocked). The story's extras go with it.
+			for _, x := range s.extras[id] {
+				delete(s.stories, x)
+				delete(s.extraOf, x)
+				delete(s.extraAt, x)
+			}
+			delete(s.extras, id)
 		}
 		s.stories[id] = st
 		for _, x := range next.extras[id] {
@@ -253,4 +269,11 @@ func (s *server) reloadProgress(progress func(done, total int, name string)) (in
 	n := len(s.stories) - before
 	s.log.Printf("reload: added %d stories, %d total", n, len(s.stories))
 	return n, nil
+}
+
+// buildFailed reports whether st's Engine is a lazy one whose build
+// failed, as when its package was being replaced at its first play.
+func buildFailed(st *story.Story) bool {
+	l, ok := st.Engine.(*lazyEngine)
+	return ok && l.Built() && l.err != nil
 }
