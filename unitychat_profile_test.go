@@ -105,7 +105,8 @@ func namedRig(t *testing.T) (*rig, *story.Story) {
 }
 
 // storyNamed is /story args by bob, on a chat with buttons, his chat
-// network giving name and handle (the names add-on permission).
+// network giving name and handle (the names and handles add-on
+// permissions).
 func (r *rig) storyNamed(args, name, handle string) toolResult {
 	r.t.Helper()
 	return r.storyNamedHow(args, name, handle, true)
@@ -130,9 +131,13 @@ func (r *rig) replyNamed(text, name, handle string) {
 	r.c.tool(replyTool, map[string]string{"text": text}, in)
 }
 
-// namesHint is the log's line saying the names permission would give
-// the reader's names.
-const namesHint = `"names" permission`
+// namesHint and handlesHint are in the log's line saying the names
+// permission would give the reader's display name, and the handles
+// permission their username.
+const (
+	namesHint   = `"names" permission`
+	handlesHint = `"handles" permission`
+)
 
 // The name questions as posted: with nothing to offer, and offering an
 // answer by its button.
@@ -193,8 +198,8 @@ func TestChatNamesGiven(t *testing.T) {
 	if !slices.Contains(lines, "**Alice:** Alice waves") || !slices.Contains(lines, "**bob_99**: _Yes Alice_") {
 		t.Errorf("the chapter %q", lines)
 	}
-	if strings.Contains(r.logs.String(), namesHint) {
-		t.Errorf("hinted at the permission:\n%s", r.logs)
+	if l := r.logs.String(); strings.Contains(l, namesHint) || strings.Contains(l, handlesHint) {
+		t.Errorf("hinted at a permission:\n%s", r.logs)
 	}
 	if strings.Contains(r.logs.String(), "Liddell") || strings.Contains(r.logs.String(), "bob_99") {
 		t.Errorf("a name reached the log:\n%s", r.logs)
@@ -256,8 +261,8 @@ func TestChatNamesLetter(t *testing.T) {
 }
 
 // TestChatNamesHint: with no names given, the names are asked as
-// before, offering none, and the log says once that the names
-// permission would give them.
+// before, offering none, and the log says once, in one line, that the
+// names and handles permissions would give them.
 func TestChatNamesHint(t *testing.T) {
 	r, _ := namedRig(t)
 	r.storyDrafts(true)
@@ -272,8 +277,47 @@ func TestChatNamesHint(t *testing.T) {
 	}
 	r.reply("bob99", bobChat, bob)
 	r.clock.advance(time.Minute)
-	if n := strings.Count(r.logs.String(), namesHint); n != 1 {
-		t.Errorf("%d hints:\n%s", n, r.logs)
+	l := r.logs.String()
+	if n, h := strings.Count(l, namesHint), strings.Count(l, handlesHint); n != 1 || h != 1 || hintLines(l) != 1 {
+		t.Errorf("%d names hints, %d handles hints:\n%s", n, h, r.logs)
+	}
+}
+
+// hintLines counts the log's lines naming either permission.
+func hintLines(log string) int {
+	return len(slices.DeleteFunc(strings.Split(log, "\n"), func(l string) bool {
+		return !strings.Contains(l, namesHint) && !strings.Contains(l, handlesHint)
+	}))
+}
+
+// TestChatNamesHintEach: the log's one line names only the permission
+// whose name is missing: handles, with a display name but no username,
+// the screen name then that name's first word; names, with a username
+// but no display name, the name then asked with none to offer. Neither
+// line names the reader.
+func TestChatNamesHintEach(t *testing.T) {
+	for _, c := range []struct {
+		name, handle, want, not, asked string
+	}{
+		{"Alice Liddell", "", handlesHint, namesHint, offeredName},
+		{"", "bob99", namesHint, handlesHint, askedName},
+	} {
+		r, _ := namedRig(t)
+		r.storyNamed("chat", c.name, c.handle)
+		r.clock.advance(time.Minute)
+		if got := postsOf(r.ops()); !slices.Equal(got, []string{c.asked}) {
+			t.Fatalf("%q %q: asked %q", c.name, c.handle, got)
+		}
+		r.storyNamed("", c.name, c.handle)
+		r.clock.advance(time.Minute)
+		r.ops()
+		l := r.logs.String()
+		if strings.Count(l, c.want) != 1 || strings.Contains(l, c.not) || hintLines(l) != 1 {
+			t.Errorf("%q %q: hints\n%s", c.name, c.handle, l)
+		}
+		if strings.Contains(l, "Liddell") || strings.Contains(l, "bob99") {
+			t.Errorf("a name reached the log:\n%s", l)
+		}
 	}
 }
 
@@ -616,7 +660,7 @@ func TestUnityChatNamesCached(t *testing.T) {
 	if got := postsOf(ops); len(got) < 2 || got[0] != "**You**: _Alice_" || got[1] != "_Pick your icon for this chapter._" {
 		t.Errorf("after the name %q", got)
 	}
-	if strings.Contains(r.logs.String(), namesHint) {
-		t.Errorf("hinted at the permission:\n%s", r.logs)
+	if l := r.logs.String(); strings.Contains(l, namesHint) || strings.Contains(l, handlesHint) {
+		t.Errorf("hinted at a permission:\n%s", r.logs)
 	}
 }

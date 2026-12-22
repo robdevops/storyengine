@@ -92,17 +92,26 @@ func readerVars(e story.Engine, p *play) story.Vars {
 	return vars
 }
 
-// namesHintLocked logs, once, that engine e asks p's reader to type
-// their name in turn t with none to offer, as their chat network gave
-// no display name: either the names add-on permission is off, or the
-// network has no name for them. s.mu is held.
+// namesHintLocked logs one line per server, at a turn t of engine e
+// with input, naming the add-on permission that would have given p's
+// reader what was missing: names for a display name to offer, handles
+// for a username as the screen name (else taken from the display
+// name's first word, or asked when both are missing). s.mu is held.
 func (s *server) namesHintLocked(e story.Engine, p *play, t story.Turn) {
-	if s.namesHinted || t.Input == nil || p.reader.name != "" {
+	if s.namesHinted || t.Input == nil || (p.reader.name != "" && p.reader.handle != "") {
 		return
 	}
-	if nt, ok := e.(story.NameTaker); ok && nt.TakesNames() {
-		s.namesHinted = true
-		s.log.Printf("a story asks the reader's name with none to offer, as the chat network gave none: the add-on's \"names\" permission is off, or the sender has no name there")
+	if nt, ok := e.(story.NameTaker); !ok || !nt.TakesNames() {
+		return
+	}
+	s.namesHinted = true
+	switch {
+	case p.reader.name == "" && p.reader.handle == "":
+		s.log.Printf("a story asks the reader's name and screen name with none to offer, as the chat network gave neither: the add-on's \"names\" permission (display names) and \"handles\" permission (usernames) are off, or the sender has neither there")
+	case p.reader.name == "":
+		s.log.Printf("a story asks the reader's name with none to offer, as the chat network gave no display name: the add-on's \"names\" permission is off, or the sender has no name there")
+	default:
+		s.log.Printf("a story takes the reader's screen name from their display name, as the chat network gave no username: the add-on's \"handles\" permission is off, or the sender has no username there")
 	}
 }
 

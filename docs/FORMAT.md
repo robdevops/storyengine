@@ -1791,20 +1791,22 @@ methods.
   with a note from check, where none is found or they differ); before
   each chapter that has icons, the icon their lines show, picked from
   that chapter's pictures, cut from the game's NGUI atlas, or kept as
-  it is. Icons the game hides are left out. With signalbot's `names`
-  add-on permission, the chat network's names help: the name is still
-  asked, the first word of the player's display name there offered as
-  its answer (a button, or, with no buttons, a one-choice text menu
-  whose letter `a` takes it; anything else typed is the answer), as
-  the story's lines say the name and a full name could say more than
-  the player wants. The screen name is their username, or that first
-  word where they have none, and is not asked. Each is cleaned and cut
-  as a typed answer is, a username keeping its underscores but at its
-  ends, where a pair would read as Markdown's italics around the bold
-  name a line is posted by. Without a display name (no `names`, or
-  none known) the name is asked with nothing offered, and the screen
-  name too unless a username is known, and the log then says once that
-  `names` would offer them. A play saved at
+  it is. Icons the game hides are left out. Signalbot's `names` and
+  `handles` add-on permissions let the chat network's names help, each
+  without the other. With `names`, the name is still asked, the first
+  word of the player's display name there offered as its answer (a
+  button, or, with no buttons, a one-choice text menu whose letter `a`
+  takes it; anything else typed is the answer), as the story's lines
+  say the name and a full name could say more than the player wants.
+  With `handles`, the screen name is their username there; without
+  one, it is that first word; it is asked only where neither is known.
+  Each is cleaned and cut as a typed answer is, a username keeping its
+  underscores but at its ends, where a pair would read as Markdown's
+  italics around the bold name a line is posted by. Without a display
+  name (no `names`, or none known) the name is asked with nothing
+  offered. The log says once, in one line, which permission would have
+  given what was missing: `names` for the name, `handles` for the
+  screen name. A play saved at
   either name question asks it again when resumed, offering the answer
   the chat's names then give.
 - **Lines:** the partner's lines, each after the wait the code gives
