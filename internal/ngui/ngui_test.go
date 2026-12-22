@@ -69,6 +69,7 @@ func newCode(t testing.TB, set int) code {
 		{Name: "get_text", Flags: pubM, Ret: clrtest.String, Code: []clrtest.Ins{clrtest.Ldstr("Alice"), clrtest.Ret}},
 	}
 	pic := cls("", "UI2DSprite", widget, field("mSprite", clrtest.Class(ue("Sprite"))))
+	input := cls("", "UIInput", ue("MonoBehaviour"), field("label", clrtest.Class(label)), field("characterLimit", clrtest.I4))
 	W, L, P := clrtest.Class(widget), clrtest.Class(label), clrtest.Class(pic)
 	board := cls("", "Board", ue("MonoBehaviour"),
 		field("note", L), field("status", L), field("banner", W), field("fade", W), field("picture", P))
@@ -116,7 +117,7 @@ func newCode(t testing.TB, set int) code {
 		other[0].Methods = []*clrtest.Method{{Name: "Poke", Flags: pubM | 0x10, Ret: clrtest.Void, Args: []clrtest.T{B}, Code: []clrtest.Ins{
 			clrtest.Op(0x02), clrtest.Ldfld(B, "note", L), clrtest.Ldstr("Bob"), clrtest.Callvirt(L, "set_text", clrtest.Void, clrtest.String), clrtest.Ret}}}
 	}
-	ga := clrtest.Asm{Name: game, Types: append([]*clrtest.Type{widget, label, pic, board, runner}, other...)}
+	ga := clrtest.Asm{Name: game, Types: append([]*clrtest.Type{widget, label, pic, input, board, runner}, other...)}
 
 	var d clr.Domain
 	for _, a := range []clrtest.Asm{ca, ua, ga} {
@@ -262,6 +263,15 @@ func picturePart(name string) *part {
 		}}}
 }
 
+// inputPart is an input field that takes limit characters.
+func inputPart(name string, limit int32) *part {
+	return &part{active: true, name: name, classes: []string{"UIInput"},
+		bodies: []func(map[string]int64) []byte{func(map[string]int64) []byte {
+			var w unitytest.W
+			return w.PPtr(unitytest.Ref{}).I32(limit).Out()
+		}}}
+}
+
 // boardPart is the board, its fields pointing at the named objects.
 func boardPart(note, status, banner, fade, pic string) *part {
 	return &part{active: true, name: "board", classes: []string{"Board"},
@@ -387,6 +397,37 @@ func TestSceneLabel(t *testing.T) {
 	two := build(t, append(sceneBoard(), boardPart("note", "status", "", "", "")), prefabBoard(widgetPart("banner")), "boards/main")
 	if s, err := ngui.New(two, c.d).SceneLabel(c.note); !errors.Is(err, ngui.ErrFormat) {
 		t.Errorf("two boards: %q, %v", s, err)
+	}
+}
+
+func TestInputLimit(t *testing.T) {
+	c := newCode(t, setNone)
+	prefab := prefabBoard(widgetPart("banner"))
+	for _, tc := range []struct {
+		name   string
+		inputs []*part
+		want   int // -1 for ErrFormat
+	}{
+		{"two that take 8", []*part{inputPart("a", 8), inputPart("b", 8)}, 8},
+		{"one with no limit", []*part{inputPart("a", 0)}, 0},
+		{"a negative limit, none", []*part{inputPart("a", -1)}, 0},
+		{"two that differ", []*part{inputPart("a", 8), inputPart("b", 9)}, -1},
+		{"none", nil, -1},
+	} {
+		b := build(t, append(sceneBoard(), tc.inputs...), prefab, "boards/main")
+		got, err := ngui.New(b, c.d).InputLimit()
+		if tc.want < 0 {
+			if !errors.Is(err, ngui.ErrFormat) {
+				t.Errorf("%s: %d, %v; want ErrFormat", tc.name, got, err)
+			}
+		} else if err != nil || got != tc.want {
+			t.Errorf("%s: %d, %v; want %d", tc.name, got, err, tc.want)
+		}
+	}
+	// An input field in a prefab, not a scene, isn't counted.
+	b := build(t, sceneBoard(), append(prefab, inputPart("a", 8)), "boards/main")
+	if got, err := ngui.New(b, c.d).InputLimit(); !errors.Is(err, ngui.ErrFormat) {
+		t.Errorf("in a prefab: %d, %v", got, err)
 	}
 }
 

@@ -30,6 +30,9 @@ var (
 
 const (
 	textField = "mText" // a label's text, as NGUI saves it
+	// limitField is the most characters an input field takes, as NGUI
+	// saves it: 0 or less for no limit.
+	limitField = "characterLimit"
 	// Bounds on a widget tree: its objects in all, and its depth.
 	maxObjects = 4096
 	maxDepth   = 64
@@ -140,6 +143,44 @@ func (r *Reader) SceneLabel(field *clr.Field) (string, error) {
 		return "", ErrPicture
 	}
 	return "", fmt.Errorf("%w: the field doesn't point at a label", ErrFormat)
+}
+
+// InputLimit is the most characters the input fields in the build's
+// scenes take, in UTF-16 code units, as NGUI saves it: 0 for no limit.
+// An input field is a script object whose saved fields hold an int
+// characterLimit. ErrFormat if the scenes have none, or not all take
+// the same.
+func (r *Reader) InputLimit() (int, error) {
+	scenes, err := r.b.Scenes()
+	if err != nil {
+		return 0, err
+	}
+	limit, n := 0, 0
+	for _, sc := range scenes {
+		f, err := r.b.File(sc.File)
+		if err != nil {
+			return 0, err
+		}
+		for _, o := range f.Objects() {
+			s, ok := r.read(f, o)
+			if !ok {
+				continue
+			}
+			v, ok := s.val.Field(limitField)
+			if !ok || v.Kind != layout.KindInt {
+				continue
+			}
+			l := int(max(v.Int, 0))
+			if n > 0 && l != limit {
+				return 0, fmt.Errorf("%w: input fields that take %d and %d characters", ErrFormat, limit, l)
+			}
+			limit, n = l, n+1
+		}
+	}
+	if n == 0 {
+		return 0, fmt.Errorf("%w: no input field in the scenes", ErrFormat)
+	}
+	return limit, nil
 }
 
 // PrefabTexts are the lines a widget shows: the text of each enabled

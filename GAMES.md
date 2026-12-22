@@ -63,18 +63,15 @@ the package holds it.
 
 A speaker whose picture isn't in the table is marked by their style id.
 
-### Name length (`internal/chatstory/chatstory.go`, `NameLength`)
+### Emily is Away: none
 
-Emily is Away asks for the player's name and screen name before its
-first chapter. Each keeps at most 12 characters (UTF-16 code units), as
-the game's sign-in fields take: a number its code doesn't hold.
-
-No other game-specific data is in the code for Emily is Away. Its
-chapters, their titles, the partner's lines and waits, the player's
-typed replies, the choices, the notes, the icons and their pictures, and
-where its names and icon are saved are all read from its package, by the
-shape of its code and scenes. The pauses after a draft (1.5 s) and a
-strike (1 s) are storyengine's own pacing, not the game's.
+No game-specific data is in the code for Emily is Away. Its chapters,
+their titles, the partner's lines and waits, the player's typed replies,
+the choices, the notes, the icons and their pictures, where its names
+and icon are saved, and the most a typed name keeps (the character
+limit its scenes' NGUI input fields hold) are all read from its
+package, by the shape of its code and scenes. The pauses after a draft
+(1.5 s) and a strike (1 s) are storyengine's own pacing, not the game's.
 
 ## Playthrough results
 

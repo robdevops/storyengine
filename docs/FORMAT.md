@@ -1022,7 +1022,7 @@ buttons, `title` the text and `identifier` the waypoint it leads to.
 ```json
 [{"identifier": "hear", "actions": [
   {"identifier": "Yes", "title": "Loud and clear", "short": "Loud and clear", "full": "Loud and clear", "destructive": false},
-  {"identifier": "End", "title": "Not really", "short": "Not really", "full": "Not really", "destructive": false}]}]
+  {"identifier": "End", "title": "No, sorry", "short": "No, sorry", "full": "No, sorry", "destructive": false}]}]
 ```
 
 The entries:
@@ -1785,10 +1785,13 @@ methods.
   later chapters set.
 - **Before a chapter:** the player is asked, as the game asks on its
   own screens, for what its code saves: before the first, their name
-  and the name the chat shows their lines by, each typed and cut to 12
-  characters; before each chapter that has icons, the icon their lines
-  show, picked from that chapter's pictures, cut from the game's NGUI
-  atlas, or kept as it is. Icons the game hides are left out.
+  and the name the chat shows their lines by, each typed and cut to as
+  many characters as the game's input fields take (the character limit
+  its scenes' NGUI input fields hold, read when it is played; no limit,
+  with a note from check, where none is found or they differ); before
+  each chapter that has icons, the icon their lines show, picked from
+  that chapter's pictures, cut from the game's NGUI atlas, or kept as
+  it is. Icons the game hides are left out.
 - **Lines:** the partner's lines, each after the wait the code gives
   it, with "typing…" where the code shows it; the game's notes
   (sign-ins, aways, a decision's caption, a reminder that a choice is

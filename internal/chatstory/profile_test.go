@@ -11,12 +11,21 @@ import (
 	"github.com/robdevops/storyengine/story/enginetest"
 )
 
+// nameLength is the most the invented game's input fields take.
+const nameLength = 12
+
 // profileEngine is the invented game with a profile: three icons before
 // its first chapter, one before its second.
 func profileEngine(t *testing.T) *chatstory.Engine {
 	t.Helper()
+	return profileEngineOf(t, nameLength)
+}
+
+// profileEngineOf is profileEngine with names of at most max units.
+func profileEngineOf(t *testing.T, max int) *chatstory.Engine {
+	t.Helper()
 	gm := chatvmtest.Build(t, chatvmtest.Options{Profile: true})
-	e, err := chatstory.New(gm.G, chatstory.Options{Code: gm.Bytes, Profile: gm.G.Profile(), Icons: [][]chatstory.Icon{
+	e, err := chatstory.New(gm.G, chatstory.Options{Code: gm.Bytes, Profile: gm.G.Profile(), NameLength: max, Icons: [][]chatstory.Icon{
 		{{ID: 1, Picture: "icon/1.png"}, {ID: 2, Picture: "icon/2.png"}, {ID: 3, Picture: "icon/3.png"}},
 		{{ID: 3, Picture: "icon/3.png"}},
 	}})
@@ -61,7 +70,7 @@ func TestProfile(t *testing.T) {
 		t.Errorf("assets %q", pics)
 	}
 	name := step(t, e, nil, story.EngineStart, story.Vars{})
-	if name.Input == nil || name.Input.Max != chatstory.NameLength || name.Input.Target != story.EngineGo || len(name.Lines) != 0 ||
+	if name.Input == nil || name.Input.Max != nameLength || name.Input.Target != story.EngineGo || len(name.Lines) != 0 ||
 		name.Mark == nil || name.Mark.ID != story.EngineDay(1) {
 		t.Fatalf("name turn %+v", name)
 	}
@@ -139,8 +148,27 @@ func TestTrimName(t *testing.T) {
 		"\U0001F600Alice123456": "\U0001F600Alice12345",
 		"":                      "",
 	} {
-		if got := chatstory.TrimName(in); got != want {
+		if got := chatstory.TrimName(in, nameLength); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
+	}
+	for in, want := range map[string]string{" Alice Liddell-Smith ": "Alice Liddell-Smith", "Bob": "Bob", "Alice Bob": "Alice"} {
+		max := 0
+		if want == "Alice" {
+			max = 6
+		}
+		if got := chatstory.TrimName(in, max); got != want {
+			t.Errorf("%q, at most %d: %q, want %q", in, max, got, want)
+		}
+	}
+}
+
+// TestNoNameLength: a game whose input fields take any length asks for
+// a name of any length and keeps it whole.
+func TestNoNameLength(t *testing.T) {
+	e := profileEngineOf(t, 0)
+	name := step(t, e, nil, story.EngineStart, story.Vars{})
+	if name.Input == nil || name.Input.Max != 0 {
+		t.Fatalf("name turn %+v", name)
 	}
 }

@@ -34,7 +34,7 @@ func tinyPNG(t *testing.T) []byte {
 func TestChatProfile(t *testing.T) {
 	gm := chatvmtest.Build(t, chatvmtest.Options{Profile: true})
 	png := tinyPNG(t)
-	e, err := chatstory.New(gm.G, chatstory.Options{Code: gm.Bytes, Profile: gm.G.Profile(), Icons: [][]chatstory.Icon{
+	e, err := chatstory.New(gm.G, chatstory.Options{Code: gm.Bytes, Profile: gm.G.Profile(), NameLength: 12, Icons: [][]chatstory.Icon{
 		{{ID: 1, Picture: "icon/1.png", PNG: png}, {ID: 2, Picture: "icon/2.png", PNG: png}},
 	}})
 	if err != nil {
@@ -158,7 +158,9 @@ func TestChatProfileTyped(t *testing.T) {
 
 // TestUnityChatProfile: read from a build, a chat game with a profile
 // asks for the names first, and, its build holding no atlas to cut the
-// icons from, leaves the icons out with a note; from the cache too.
+// icons from and no input field to say how long a name can be, leaves
+// the icons out and takes names of any length, each with a note; from
+// the cache too.
 func TestUnityChatProfile(t *testing.T) {
 	gm := chatvmtest.Build(t, chatvmtest.Options{Profile: true})
 	files := chatFiles("Alice_Data", chattest.Options{})
@@ -184,7 +186,12 @@ func TestUnityChatProfile(t *testing.T) {
 			t.Error("pictures with no icons")
 		}
 		tu, err := st.Engine.Step(nil, story.EngineStart, story.Vars{})
-		if err != nil || tu.Input == nil || tu.Input.Max != chatstory.NameLength {
+		// The build's scenes hold no input field to say how long a name
+		// can be: any length, with a note.
+		if !cached && !slices.ContainsFunc(st.Notes, func(n string) bool { return strings.Contains(n, "typed name") }) {
+			t.Errorf("no note on the names' length: %q", st.Notes)
+		}
+		if err != nil || tu.Input == nil || tu.Input.Max != 0 {
 			t.Errorf("cached %v: first turn %+v, %v", cached, tu, err)
 		}
 	}

@@ -80,6 +80,9 @@ type Options struct {
 	// Icons are the icons the player picks from before each chapter,
 	// by its place in the story; a chapter with none asks for none.
 	Icons [][]Icon
+	// NameLength is the most a typed name keeps, in UTF-16 code units,
+	// as the game's input fields take; 0 for no limit.
+	NameLength int
 }
 
 // Icon is an icon the player can pick: ID is its value in the game's
@@ -97,10 +100,6 @@ const (
 	askScreen
 	askIcon
 )
-
-// NameLength is the most a typed name keeps, in UTF-16 code units: as
-// the game's sign-in fields take.
-const NameLength = 12
 
 // AnswerVar is the variable an Input's answer comes in.
 const AnswerVar = "answer"
@@ -554,7 +553,7 @@ func (e *Engine) ask(s state, prefs chatvm.Prefs) story.Turn {
 		if s.Q == askScreen {
 			q = askScreenText
 		}
-		t.Input = &story.Input{Var: AnswerVar, Target: story.EngineGo, Ask: q, Reply: "$" + AnswerVar, Max: NameLength}
+		t.Input = &story.Input{Var: AnswerVar, Target: story.EngineGo, Ask: q, Reply: "$" + AnswerVar, Max: e.o.NameLength}
 	case askIcon:
 		r := &t.Result
 		r.Lines = append(r.Lines, askIconText)
@@ -595,7 +594,7 @@ func (e *Engine) answer(s state, target string, vars story.Vars) (story.Turn, st
 			return story.Turn{}, "", errTarget
 		}
 		text, _ := vars[AnswerVar].(string)
-		name := TrimName(text)
+		name := TrimName(text, e.o.NameLength)
 		if name == "" {
 			return e.ask(s, prefs), "", nil
 		}
@@ -622,13 +621,13 @@ func (e *Engine) answer(s state, target string, vars story.Vars) (story.Turn, st
 }
 
 // TrimName is a typed name as the game's sign-in saves it: as much as
-// its field takes, NameLength UTF-16 code units, trimmed. It is "" if
-// nothing is left.
-func TrimName(text string) string {
+// its field takes, max UTF-16 code units (all of it if max is 0),
+// trimmed. It is "" if nothing is left.
+func TrimName(text string, max int) string {
 	units := 0
 	for i, r := range text {
 		units += utf16.RuneLen(r)
-		if units > NameLength {
+		if max > 0 && units > max {
 			text = text[:i]
 			break
 		}

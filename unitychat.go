@@ -92,6 +92,13 @@ func chatEngine(c *unityChat) (*chatstory.Engine, []string, error) {
 		}
 	}
 	o.Profile = g.Profile()
+	if o.Profile.Name != "" || o.Profile.Screen != "" {
+		n, err := r.InputLimit()
+		if err != nil {
+			notes = append(notes, "left out: the most a typed name keeps, which the game's input fields don't say: names of any length")
+		}
+		o.NameLength = n
+	}
 	if o.Profile.Icon != "" {
 		icons, err := chatIcons(c, len(g.Story()))
 		if err != nil {

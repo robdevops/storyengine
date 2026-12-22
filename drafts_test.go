@@ -63,7 +63,7 @@ func TestDraftText(t *testing.T) {
 		{story.Draft{Prefix: "Draft", Spans: []story.TextSpan{{Text: "I like tea"}}}, "**Draft:** I like tea"},
 		{story.Draft{Prefix: "Draft", Spans: []story.TextSpan{{Text: "I like "}, {Kind: story.SpanStruck, Text: "tea"}, {Kind: story.SpanInserted, Text: " cake"}}}, "**Draft:** I like ~~tea~~ cake"},
 		{story.Draft{Prefix: "Draft", Spans: []story.TextSpan{{Text: "I "}, {Kind: story.SpanStruck, Text: "bake "}, {Kind: story.SpanInserted, Text: "make "}, {Text: "bread"}}}, "**Draft:** I ~~bake~~ make bread"},
-		{story.Draft{Prefix: "Draft", Spans: []story.TextSpan{{Kind: story.SpanStruck, Text: "see you soon"}}, Left: true}, "**Draft:** ~~see you soon~~"},
+		{story.Draft{Prefix: "Draft", Spans: []story.TextSpan{{Kind: story.SpanStruck, Text: "bye for now"}}, Left: true}, "**Draft:** ~~bye for now~~"},
 		{story.Draft{Prefix: "Bob", Spans: []story.TextSpan{{Text: "I like cake"}}, Sent: true}, "**Bob**: _I like cake_"},
 		{story.Draft{Spans: []story.TextSpan{{Text: "ok"}}, Sent: true}, "**You**: _ok_"},
 		{story.Draft{Spans: []story.TextSpan{{Text: "ok"}}}, "ok"},

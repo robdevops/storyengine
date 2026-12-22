@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/axml/axmltest"
+	"github.com/robdevops/storyengine/internal/chatcode/chattest"
+	"github.com/robdevops/storyengine/internal/chatvm/chatvmtest"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -176,17 +178,30 @@ func TestKnownGamesTable(t *testing.T) {
 	}
 }
 
-// TestKnownTitlesCased: a story whose title is a built-in game's English
-// title as a build's product name gives it, title-cased (unityVariant),
-// gets that game's heading and date.
-func TestKnownTitlesCased(t *testing.T) {
+// TestKnownTitlesProduct: a Unity chat game dropped into the stories
+// folder whose build's product name is a built-in game's English title,
+// lowercased as a build can give it, is titled from it (unityVariant)
+// and gets that game's heading and date.
+func TestKnownTitlesProduct(t *testing.T) {
+	gm := chatvmtest.Build(t, chatvmtest.Options{})
 	for _, g := range knownGames {
-		title := story.TitleCase(strings.ToLower(g.keys[0]))
-		sts := map[string]*story.Story{"alice_en": {Title: title}}
-		addKnown(sts, knownGames, map[string]bool{"alice_en": true})
-		date, _ := story.ParseDate(g.released)
-		if st := sts["alice_en"]; st.Category != g.heading || !st.Released.Equal(date) {
-			t.Errorf("%q: heading %q, released %v; want %q, %v", title, st.Category, st.Released, g.heading, date)
-		}
+		product := strings.ToLower(g.keys[0])
+		t.Run(product, func(t *testing.T) {
+			data := product + ".app/Contents/Resources/Data"
+			files := chatFiles(data, chattest.Options{})
+			files[data+"/Managed/"+chattest.Name+".dll"] = gm.Bytes
+			r := newRig(t, nil)
+			writeTree(t, filepath.Join(r.dir, "stories"), map[string][]byte{"game.zip": zipTree(t, "Game", files, true)})
+			r.restart(nil)
+			ids := storyIDs(r)
+			if len(ids) != 1 {
+				t.Fatalf("ids %q\n%s", ids, r.logs)
+			}
+			date, _ := story.ParseDate(g.released)
+			st := r.s.stories[ids[0]]
+			if key(st.Title) != key(g.keys[0]) || st.Category != g.heading || !st.Released.Equal(date) {
+				t.Errorf("%s: title %q, heading %q, released %v; want %q, %v", ids[0], st.Title, st.Category, st.Released, g.heading, date)
+			}
+		})
 	}
 }
