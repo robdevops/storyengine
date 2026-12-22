@@ -229,23 +229,30 @@ func sentPrefixes(t *testing.T, e *chatstory.Engine, tu story.Turn) (prefixes, l
 }
 
 // TestNamesGiven: where the chat network gives Alice's display name and
-// username, neither is asked: the first chapter asks only for its icon,
-// and plays with her display name as her name and her username as her
-// screen name, each saved.
+// username, her name is still asked, the question open as NameAsked
+// says, and her username is the screen name, not asked: the first
+// chapter then asks for its icon, and plays with the name typed and the
+// username, each saved.
 func TestNamesGiven(t *testing.T) {
 	e := profileEngine(t)
 	if !e.TakesNames() {
 		t.Fatal("takes no names")
 	}
-	icon := step(t, e, nil, story.EngineStart, names("Alice", "bob99"))
-	if icon.Input != nil || len(icon.Choices) != 4 || icon.Mark == nil || icon.Mark.ID != story.EngineDay(1) {
-		t.Fatalf("first turn %+v", icon)
+	name := step(t, e, nil, story.EngineStart, names("Alice Liddell", "bob99"))
+	if name.Input == nil || name.Mark == nil || name.Mark.ID != story.EngineDay(1) || e.NameAsked(name.State) != story.AsksName {
+		t.Fatalf("first turn %+v", name)
+	}
+	if _, ok := name.Vars[story.ReaderName]; ok {
+		t.Error("a turn keeps the reader's name")
+	}
+	vars := answer(name, "Alice")
+	vars[story.ReaderName], vars[story.ReaderHandle] = "Alice Liddell", "bob99"
+	icon := step(t, e, name.State, story.EngineGo, vars)
+	if icon.Input != nil || len(icon.Choices) != 4 || e.NameAsked(icon.State) != 0 {
+		t.Fatalf("icon turn %+v", icon)
 	}
 	if got := keptNames(t, icon); !slices.Equal(got, []string{"Alice", "bob99"}) {
 		t.Errorf("saved %q", got)
-	}
-	if _, ok := icon.Vars[story.ReaderName]; ok {
-		t.Error("a turn keeps the reader's name")
 	}
 	first := step(t, e, icon.State, icon.Choices[1].Target, icon.Vars)
 	prefixes, lines := sentPrefixes(t, e, first)
@@ -255,14 +262,17 @@ func TestNamesGiven(t *testing.T) {
 }
 
 // TestNamesNoHandle: with a display name and no username, the screen
-// name is the display name.
+// name is the display name's first word.
 func TestNamesNoHandle(t *testing.T) {
 	e := profileEngine(t)
-	icon := step(t, e, nil, story.EngineStart, names("Bob", ""))
+	name := step(t, e, nil, story.EngineStart, names("Bob Jones", ""))
+	vars := answer(name, "Alice")
+	vars[story.ReaderName] = "Bob Jones"
+	icon := step(t, e, name.State, story.EngineGo, vars)
 	if icon.Input != nil || len(icon.Choices) != 4 {
-		t.Fatalf("first turn %+v", icon)
+		t.Fatalf("icon turn %+v", icon)
 	}
-	if got := keptNames(t, icon); !slices.Equal(got, []string{"Bob", "Bob"}) {
+	if got := keptNames(t, icon); !slices.Equal(got, []string{"Alice", "Bob"}) {
 		t.Errorf("saved %q", got)
 	}
 	prefixes, _ := sentPrefixes(t, e, step(t, e, icon.State, icon.Choices[0].Target, icon.Vars))
@@ -271,34 +281,40 @@ func TestNamesNoHandle(t *testing.T) {
 	}
 }
 
-// TestNamesClipped: names longer than the game's field takes are cut
-// to it and trimmed, as typed ones are.
+// TestNamesClipped: a screen name longer than the game's field takes is
+// cut to it and trimmed, as a typed one is.
 func TestNamesClipped(t *testing.T) {
 	e := profileEngine(t)
-	icon := step(t, e, nil, story.EngineStart, names("Alice Liddell-Smith", "bobthebuilder99"))
-	if got := keptNames(t, icon); !slices.Equal(got, []string{"Alice Liddel", "bobthebuilde"}) {
-		t.Errorf("saved %q", got)
-	}
-	// A username of only spaces is none: the display name, cut.
-	icon = step(t, e, nil, story.EngineStart, names("Alice Liddell-Smith", "   "))
-	if got := keptNames(t, icon); !slices.Equal(got, []string{"Alice Liddel", "Alice Liddel"}) {
-		t.Errorf("saved %q", got)
+	for _, c := range []struct{ display, handle, want string }{
+		{"Alice", "bobthebuilder99", "bobthebuilde"},
+		{"Bobbington-Smythe Alice", "   ", "Bobbington-S"},
+		{"Bobbingtonn Alice", "", "Bobbingtonn"},
+	} {
+		name := step(t, e, nil, story.EngineStart, names(c.display, c.handle))
+		vars := answer(name, "Alice")
+		vars[story.ReaderName], vars[story.ReaderHandle] = c.display, c.handle
+		icon := step(t, e, name.State, story.EngineGo, vars)
+		if got := keptNames(t, icon); !slices.Equal(got, []string{"Alice", c.want}) {
+			t.Errorf("%q, %q: saved %q", c.display, c.handle, got)
+		}
 	}
 }
 
-// TestNamesNone: with no display name the names are asked, as before,
-// even with a username, which then answers the screen name.
+// TestNamesNone: with no names the screen name is asked too, as
+// before; a username alone answers it.
 func TestNamesNone(t *testing.T) {
 	e := profileEngine(t)
 	for _, vars := range []story.Vars{{}, {story.ReaderName: "  "}} {
-		if tu := step(t, e, nil, story.EngineStart, vars); tu.Input == nil {
-			t.Errorf("%v: not asked: %+v", vars, tu)
+		name := step(t, e, nil, story.EngineStart, vars)
+		if name.Input == nil {
+			t.Fatalf("%v: not asked: %+v", vars, name)
+		}
+		screen := step(t, e, name.State, story.EngineGo, answer(name, "Alice"))
+		if screen.Input == nil || e.NameAsked(screen.State) != story.AsksScreen {
+			t.Errorf("%v: screen name not asked: %+v", vars, screen)
 		}
 	}
 	name := step(t, e, nil, story.EngineStart, story.Vars{story.ReaderHandle: "bob99"})
-	if name.Input == nil {
-		t.Fatalf("first turn %+v", name)
-	}
 	vars := answer(name, "Alice")
 	vars[story.ReaderHandle] = "bob99"
 	icon := step(t, e, name.State, story.EngineGo, vars)
@@ -311,39 +327,37 @@ func TestNamesNone(t *testing.T) {
 }
 
 // TestNamesResume: a play saved at the name question, before the chat
-// network gave names, goes on once it does: with nothing typed, both
-// names are its; with a name typed, that is the name, and the screen
-// name is the username. Saved at the screen name, that is filled too.
+// network gave names, still wants the name typed once it does: nothing
+// typed asks again, and once it is, the screen name is the username.
+// Saved at the screen name question, the answer typed is the screen
+// name, as NameAsked says that question is open.
 func TestNamesResume(t *testing.T) {
 	e := profileEngine(t)
 	name := step(t, e, nil, story.EngineStart, story.Vars{})
-	if name.Input == nil {
-		t.Fatalf("first turn %+v", name)
-	}
 	vars := names("Alice", "bob99")
 	vars[chatstory.Kept] = name.Vars[chatstory.Kept]
-	icon := step(t, e, name.State, story.EngineGo, vars)
-	if icon.Input != nil || len(icon.Choices) != 4 {
-		t.Fatalf("resumed %+v", icon)
-	}
-	if got := keptNames(t, icon); !slices.Equal(got, []string{"Alice", "bob99"}) {
-		t.Errorf("saved %q", got)
+	again := step(t, e, name.State, story.EngineGo, vars)
+	if again.Input == nil || e.NameAsked(again.State) != story.AsksName {
+		t.Fatalf("resumed with nothing typed %+v", again)
 	}
 	vars = answer(name, "Bob")
 	vars[story.ReaderName], vars[story.ReaderHandle] = "Alice", "bob99"
-	icon = step(t, e, name.State, story.EngineGo, vars)
+	icon := step(t, e, name.State, story.EngineGo, vars)
 	if got := keptNames(t, icon); icon.Input != nil || !slices.Equal(got, []string{"Bob", "bob99"}) {
 		t.Errorf("typed name, then %+v, saved %q", icon.Input, got)
 	}
 	screen := step(t, e, name.State, story.EngineGo, answer(name, "Bob"))
-	if screen.Input == nil {
+	if screen.Input == nil || e.NameAsked(screen.State) != story.AsksScreen {
 		t.Fatalf("screen name turn %+v", screen)
 	}
-	vars = names("Alice", "")
-	vars[chatstory.Kept] = screen.Vars[chatstory.Kept]
+	vars = answer(screen, "Alice")
+	vars[story.ReaderName] = "Bob"
 	icon = step(t, e, screen.State, story.EngineGo, vars)
 	if got := keptNames(t, icon); icon.Input != nil || !slices.Equal(got, []string{"Bob", "Alice"}) {
 		t.Errorf("resumed at the screen name %+v, saved %q", icon.Input, got)
+	}
+	if e.NameAsked(nil) != 0 || e.NameAsked([]byte("{}")) != 0 {
+		t.Error("a name question in no state")
 	}
 }
 

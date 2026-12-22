@@ -631,3 +631,11 @@ func TestFakeKept(t *testing.T) {
 		t.Errorf("wait %+v", wait)
 	}
 }
+
+func TestFirstName(t *testing.T) {
+	for in, want := range map[string]string{"Alice Liddell": "Alice", "  Bob ": "Bob", "": "", "   ": ""} {
+		if got := story.FirstName(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}

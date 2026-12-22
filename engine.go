@@ -76,14 +76,16 @@ func (s *server) engineEnterLocked(st *story.Story, p *play, name string, m *map
 // last gave (play.reader), which no Turn keeps.
 func readerVars(e story.Engine, p *play) story.Vars {
 	nt, ok := e.(story.NameTaker)
-	if !ok || !nt.TakesNames() || p.reader.name == "" {
+	if !ok || !nt.TakesNames() || p.reader == (readerNames{}) {
 		return p.Vars
 	}
 	vars := maps.Clone(p.Vars)
 	if vars == nil {
 		vars = story.Vars{}
 	}
-	vars[story.ReaderName] = p.reader.name
+	if p.reader.name != "" {
+		vars[story.ReaderName] = p.reader.name
+	}
 	if p.reader.handle != "" {
 		vars[story.ReaderHandle] = p.reader.handle
 	}
@@ -91,16 +93,16 @@ func readerVars(e story.Engine, p *play) story.Vars {
 }
 
 // namesHintLocked logs, once, that engine e asks p's reader to type
-// their name in turn t as their chat network gave none: either the
-// names add-on permission is off, or the network has no name for them.
-// s.mu is held.
+// their name in turn t with none to offer, as their chat network gave
+// no display name: either the names add-on permission is off, or the
+// network has no name for them. s.mu is held.
 func (s *server) namesHintLocked(e story.Engine, p *play, t story.Turn) {
 	if s.namesHinted || t.Input == nil || p.reader.name != "" {
 		return
 	}
 	if nt, ok := e.(story.NameTaker); ok && nt.TakesNames() {
 		s.namesHinted = true
-		s.log.Printf("a story asks the reader's name, as the chat network gave none: the add-on's \"names\" permission is off, or the sender has no name there")
+		s.log.Printf("a story asks the reader's name with none to offer, as the chat network gave none: the add-on's \"names\" permission is off, or the sender has no name there")
 	}
 }
 

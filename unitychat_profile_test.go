@@ -104,39 +104,48 @@ func namedRig(t *testing.T) (*rig, *story.Story) {
 	return r, st
 }
 
-// storyNamed is /story args by bob, his chat network giving name and
-// handle (the names add-on permission).
+// storyNamed is /story args by bob, on a chat with buttons, his chat
+// network giving name and handle (the names add-on permission).
 func (r *rig) storyNamed(args, name, handle string) toolResult {
+	r.t.Helper()
+	return r.storyNamedHow(args, name, handle, true)
+}
+
+// storyNamedHow is storyNamed, with buttons or not.
+func (r *rig) storyNamedHow(args, name, handle string, buttons bool) toolResult {
 	r.t.Helper()
 	in := draftNets["signal"]
 	ctx := from(bobChat, bob, r.clock.Now())
-	ctx.Buttons, ctx.Name, ctx.Handle = true, name, handle
+	ctx.Buttons, ctx.Name, ctx.Handle = buttons, name, handle
 	ctx.Network, ctx.Edit, ctx.EditLimit, ctx.EditWindow, ctx.Styles = in.Network, in.Edit, in.EditLimit, in.EditWindow, in.Styles
 	return r.c.tool(storyTool, map[string]string{"args": args}, ctx)
+}
+
+// replyNamed is text typed by bob, his chat network giving name and
+// handle.
+func (r *rig) replyNamed(text, name, handle string) {
+	r.t.Helper()
+	in := from(bobChat, bob, r.clock.Now())
+	in.Name, in.Handle = name, handle
+	r.c.tool(replyTool, map[string]string{"text": text}, in)
 }
 
 // namesHint is the log's line saying the names permission would give
 // the reader's names.
 const namesHint = `"names" permission`
 
-// TestChatNamesGiven: where the chat network gives the reader's names,
-// the chat game asks none: its display name, cleaned as a typed answer
-// is and cut to twelve, is the name, and its username the screen name;
-// only the icon is asked. Nothing hints at the permission.
-func TestChatNamesGiven(t *testing.T) {
-	r, _ := namedRig(t)
-	r.storyNamed("chat", "  Alice *Liddell*-Smith ", "bob99")
-	r.clock.advance(time.Minute)
-	var got []string
-	ops := r.ops()
-	for _, o := range ops {
-		if o.Op == "post" {
-			got = append(got, o.Text)
-		}
-	}
-	if len(got) == 0 || got[0] != "_Pick your icon for this chapter._" {
-		t.Fatalf("asked %q", got)
-	}
+// The name questions as posted: with nothing to offer, and offering an
+// answer by its button.
+const (
+	askedName   = "Your name? …\n" + typeHint
+	offeredName = "Your name? …\n" + offerHint
+)
+
+// chapterLines plays the first chapter on from ops, at its icon
+// question, picking the second icon and then "Yes": its posts and
+// edits.
+func (r *rig) chapterLines(ops []outboxOp) []string {
+	r.t.Helper()
 	r.clock.advance(time.Minute)
 	ops = r.answer(bobChat, ops, "b")
 	ops = append(ops, r.answer(bobChat, ops, "Yes")...)
@@ -148,76 +157,167 @@ func TestChatNamesGiven(t *testing.T) {
 			lines = append(lines, o.Text)
 		}
 	}
-	if !slices.Contains(lines, "**Alice:** Alice Liddel waves") || !slices.Contains(lines, "**bob99**: _Yes Alice_") {
+	return lines
+}
+
+// marked reports whether ops mark a question's buttons with label alone.
+func marked(ops []outboxOp, label string) bool {
+	return slices.ContainsFunc(ops, func(o outboxOp) bool {
+		return o.Op == "buttons" && len(o.Buttons) == 1 && len(o.Buttons[0]) == 1 && o.Buttons[0][0].Label == label
+	})
+}
+
+// TestChatNamesGiven: where the chat network gives the reader's names,
+// the chat game still asks the name, offering as a button the first
+// word of the display name, cleaned as a typed answer is; the username
+// is the screen name, its underscores kept but at its ends, and not
+// asked. Pressed, the button answers, and is marked so. Nothing hints at
+// the permission, and no name reaches the log.
+func TestChatNamesGiven(t *testing.T) {
+	r, _ := namedRig(t)
+	r.storyNamed("chat", "  *Alice* Liddell-Smith ", "_bob_99_")
+	r.clock.advance(time.Minute)
+	ops := r.ops()
+	if got := postsOf(ops); !slices.Equal(got, []string{offeredName}) {
+		t.Fatalf("asked %q", got)
+	}
+	r.clock.advance(time.Minute)
+	ops = r.answer(bobChat, ops, "Alice")
+	if got := postsOf(ops); len(got) < 2 || got[0] != "**You**: _Alice_" || got[1] != "_Pick your icon for this chapter._" {
+		t.Fatalf("after the name %q", got)
+	}
+	if !marked(ops, "✓ Alice") {
+		t.Errorf("the name's button not marked: %+v", ops)
+	}
+	lines := r.chapterLines(ops)
+	if !slices.Contains(lines, "**Alice:** Alice waves") || !slices.Contains(lines, "**bob_99**: _Yes Alice_") {
 		t.Errorf("the chapter %q", lines)
 	}
 	if strings.Contains(r.logs.String(), namesHint) {
 		t.Errorf("hinted at the permission:\n%s", r.logs)
 	}
-	if strings.Contains(r.logs.String(), "Liddel") {
+	if strings.Contains(r.logs.String(), "Liddell") || strings.Contains(r.logs.String(), "bob_99") {
 		t.Errorf("a name reached the log:\n%s", r.logs)
 	}
 }
 
-// TestChatNamesNoHandle: with no username, the screen name is the
-// display name.
-func TestChatNamesNoHandle(t *testing.T) {
+// TestChatNamesTypedOver: a name typed over the button offered is the
+// name, and the button shows it was answered, the button of an earlier
+// asking pointing to the latest; with no username, the
+// screen name is the display name's first word, cut to twelve.
+func TestChatNamesTypedOver(t *testing.T) {
 	r, _ := namedRig(t)
-	r.storyNamed("chat", "Bob", "")
+	r.storyNamed("chat", "Bobbington-Smythe Jones", "")
 	r.clock.advance(time.Minute)
 	ops := r.ops()
+	pressing(t, ops, "Bobbington-S")
+	// Asked again, the earlier asking's button points to the new one.
+	r.storyNamed("", "Bobbington-Smythe Jones", "")
 	r.clock.advance(time.Minute)
-	ops = r.answer(bobChat, ops, "b")
-	ops = append(ops, r.answer(bobChat, ops, "Yes")...)
-	r.clock.advance(time.Minute)
-	ops = append(ops, r.ops()...)
-	var lines []string
-	for _, o := range ops {
-		if o.Op == "post" || o.Op == draftEditOp {
-			lines = append(lines, o.Text)
-		}
+	if ops = r.ops(); !marked(ops, "↓ Asked again below") || !slices.Contains(postsOf(ops), "Your name? …\n"+offerHint) {
+		t.Errorf("asked again %+v", ops)
 	}
-	if !slices.Contains(lines, "**Alice:** Bob waves") || !slices.Contains(lines, "**Bob**: _Yes Alice_") {
+	r.replyNamed("Alice", "Bobbington-Smythe Jones", "")
+	r.clock.advance(time.Minute)
+	ops = r.ops()
+	if got := postsOf(ops); len(got) < 2 || got[0] != "**You**: _Alice_" || got[1] != "_Pick your icon for this chapter._" {
+		t.Fatalf("after the name %q", got)
+	}
+	if !marked(ops, "✓ Alice") {
+		t.Errorf("the name's button not marked: %+v", ops)
+	}
+	lines := r.chapterLines(ops)
+	if !slices.Contains(lines, "**Alice:** Alice waves") || !slices.Contains(lines, "**Bobbington-S**: _Yes Alice_") {
 		t.Errorf("the chapter %q", lines)
 	}
 }
 
-// TestChatNamesHint: with no names given, the names are asked, and the
-// log says once that the names permission would give them.
+// TestChatNamesLetter: on a chat with no buttons, the name offered is a
+// text menu's one choice, a, which typed answers with it; anything else
+// typed is the name.
+func TestChatNamesLetter(t *testing.T) {
+	for _, c := range []struct{ typed, want string }{{"A", "Bob"}, {" a ", "Bob"}, {"Alice", "Alice"}} {
+		r, _ := namedRig(t)
+		r.storyNamedHow("chat", "Bob Jones", "", false)
+		r.clock.advance(time.Minute)
+		if got := r.posts(); !slices.Equal(got, []string{"Your name? …\n\na. Bob\n" + offerLetterHint}) {
+			t.Fatalf("asked %q", got)
+		}
+		r.replyNamed(c.typed, "Bob Jones", "")
+		r.clock.advance(time.Minute)
+		if got := r.posts(); len(got) < 2 || got[0] != "**You**: _"+c.want+"_" || got[1] != "_Pick your icon for this chapter._" {
+			t.Errorf("%q: after the name %q", c.typed, got)
+		}
+		kept, _ := r.playOf(bobChat).Vars[chatstory.Kept].(string)
+		if !strings.Contains(kept, `"s:`+c.want+`"`) || !strings.Contains(kept, `"s:Bob"`) {
+			t.Errorf("%q: saved %s", c.typed, kept)
+		}
+	}
+}
+
+// TestChatNamesHint: with no names given, the names are asked as
+// before, offering none, and the log says once that the names
+// permission would give them.
 func TestChatNamesHint(t *testing.T) {
 	r, _ := namedRig(t)
 	r.storyDrafts(true)
 	r.clock.advance(time.Minute)
-	if p := r.posts(); !slices.Equal(p, []string{"Your name? …\n" + typeHint}) {
+	if p := r.posts(); !slices.Equal(p, []string{askedName}) {
 		t.Fatalf("asked %q", p)
 	}
 	r.reply("Alice", bobChat, bob)
+	r.clock.advance(time.Minute)
+	if p := r.posts(); !slices.Equal(p, []string{"**You**: _Alice_", "Your screen name? …\n" + typeHint}) {
+		t.Fatalf("after the name %q", p)
+	}
+	r.reply("bob99", bobChat, bob)
 	r.clock.advance(time.Minute)
 	if n := strings.Count(r.logs.String(), namesHint); n != 1 {
 		t.Errorf("%d hints:\n%s", n, r.logs)
 	}
 }
 
-// TestChatNamesResume: a play saved at the name question goes on with
-// the names the chat network gives once it does: typed, the name is
-// what was typed, and the screen name is not asked.
+// TestChatNamesResume: a play saved at either name question, asked
+// with nothing to offer, asks it again once resumed by a reader whose
+// chat network gives names, offering the answer: at the name, the
+// display name's first word, the username then the screen name; at the
+// screen name, the username, else that word.
 func TestChatNamesResume(t *testing.T) {
 	r, st := namedRig(t)
 	r.storyDrafts(true)
 	r.clock.advance(time.Minute)
 	r.ops()
 	r.restartWith(map[string]*story.Story{"chat": st})
-	r.storyNamed("", "Alice", "bob99")
+	r.storyNamed("", "Alice Liddell", "bob99")
 	r.clock.advance(time.Minute)
-	if p := r.posts(); !slices.Contains(p, "Your name? …\n"+typeHint) {
+	ops := r.ops()
+	if p := postsOf(ops); !slices.Contains(p, offeredName) {
 		t.Fatalf("resumed %q", p)
 	}
-	in := from(bobChat, bob, r.clock.Now())
-	in.Name, in.Handle = "Alice", "bob99"
-	r.c.tool(replyTool, map[string]string{"text": "Bob"}, in)
-	r.clock.advance(time.Minute)
-	if p := r.posts(); len(p) < 2 || p[0] != "**You**: _Bob_" || p[1] != "_Pick your icon for this chapter._" {
+	ops = r.answer(bobChat, ops, "Alice")
+	if p := postsOf(ops); len(p) < 2 || p[0] != "**You**: _Alice_" || p[1] != "_Pick your icon for this chapter._" {
 		t.Errorf("after the name %q", p)
+	}
+	if lines := r.chapterLines(ops); !slices.Contains(lines, "**bob99**: _Yes Alice_") {
+		t.Errorf("the chapter %q", lines)
+	}
+
+	r, st = namedRig(t)
+	r.storyDrafts(true)
+	r.clock.advance(time.Minute)
+	r.reply("Bob", bobChat, bob)
+	r.clock.advance(time.Minute)
+	r.ops()
+	r.restartWith(map[string]*story.Story{"chat": st})
+	r.storyNamed("", "Alice Liddell", "")
+	r.clock.advance(time.Minute)
+	ops = r.ops()
+	if p := postsOf(ops); !slices.Contains(p, "Your screen name? …\n"+offerHint) {
+		t.Fatalf("resumed at the screen name %q", p)
+	}
+	ops = r.answer(bobChat, ops, "Alice")
+	if lines := r.chapterLines(ops); !slices.Contains(lines, "**Alice:** Bob waves") || !slices.Contains(lines, "**Alice**: _Yes Alice_") {
+		t.Errorf("the chapter %q", lines)
 	}
 }
 
@@ -417,7 +517,8 @@ func (r *rig) storyDrafts(buttons bool) toolResult {
 // TestUnityChatNamesCached: a chat game read from the story cache, its
 // engine built again from the package in the background, takes the
 // reader's names from the chat network as one built fresh does: once
-// the engine is built, only the icon is asked.
+// the engine is built, the name is asked, offering the display name's
+// first word, and then the icon, the screen name not asked.
 func TestUnityChatNamesCached(t *testing.T) {
 	dir := iconsPackage(t)
 	r := newRig(t, nil)
@@ -435,27 +536,21 @@ func TestUnityChatNamesCached(t *testing.T) {
 		t.Fatalf("engine %T, want the cache's", st.Engine)
 	}
 	r.restartWith(map[string]*story.Story{"chat": st})
-	r.storyNamed("chat", "Alice", "bob99")
-	var posts []string
+	r.storyNamed("chat", "Alice Liddell", "bob99")
+	var ops []outboxOp
 	for range 20 {
 		r.clock.advance(time.Minute)
-		for _, o := range r.ops() {
-			if o.Op == "post" {
-				posts = append(posts, o.Text)
-			}
-		}
-		if slices.Contains(posts, "_Pick your icon for this chapter._") {
+		ops = append(ops, r.ops()...)
+		if slices.Contains(postsOf(ops), offeredName) {
 			break
 		}
 	}
-	for _, p := range posts {
-		if p != engineLoading && !strings.HasPrefix(p, "_") {
-			t.Errorf("asked %q", posts)
-			break
-		}
+	if got := slices.DeleteFunc(postsOf(ops), func(p string) bool { return p == "_"+engineLoading+"_" }); !slices.Equal(got, []string{offeredName}) {
+		t.Fatalf("asked %q", got)
 	}
-	if !slices.Contains(posts, "_Pick your icon for this chapter._") {
-		t.Errorf("no icon asked: %q", posts)
+	ops = r.answer(bobChat, ops, "Alice")
+	if got := postsOf(ops); len(got) < 2 || got[0] != "**You**: _Alice_" || got[1] != "_Pick your icon for this chapter._" {
+		t.Errorf("after the name %q", got)
 	}
 	if strings.Contains(r.logs.String(), namesHint) {
 		t.Errorf("hinted at the permission:\n%s", r.logs)
