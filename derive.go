@@ -59,9 +59,9 @@ func derive(v variant, st *story.Story) (story.Derived, []item) {
 	if !slices.ContainsFunc(items, func(it item) bool { return it.name == "StorySpeakers" }) { // the code names none
 		// The story in another language, whose speakers' names st's
 		// follow; a no-language story is one of its own.
-		var ref *story.Story
-		if _, ok := langOf(v.id); ok && v.ref != nil && v.ref.v.id != v.id {
-			ref = v.ref.get()
+		var ref *pkgRef
+		if _, ok := langOf(v.id); ok && v.ref != nil && v.ref.v.id != v.id && v.ref.get() != nil {
+			ref = v.ref
 		}
 		textSpeakers(app, st, ref, ids, &d, add)
 	}
@@ -203,8 +203,9 @@ func speakers(app *appCode, strs map[string]string, ids map[string]int, d *story
 // two or more of the story's tags, ids, in one method, the most of them,
 // st's speakers: each the text of st names (story.SpeakerNames); or, ref
 // being the package's story in another language, the strings of st
-// written where those of ref are (story.SameNames).
-func textSpeakers(app *appCode, st, ref *story.Story, ids map[string]int, d *story.Derived, add func(string, bool, string, ...any)) {
+// written where those of ref's story are (story.SameNames), its names
+// worked out once for all its other languages.
+func textSpeakers(app *appCode, st *story.Story, ref *pkgRef, ids map[string]int, d *story.Derived, add func(string, bool, string, ...any)) {
 	var found [][]string
 	for _, tags := range app.tags {
 		var have []string
@@ -228,16 +229,20 @@ func textSpeakers(app *appCode, st, ref *story.Story, ids map[string]int, d *sto
 		}
 		return
 	}
-	names := cmp.Or(ref, st).SpeakerNames(found[0])
+	var names []string
 	how := "the story's text names"
-	if ref != nil {
+	if ref == nil {
+		names = st.SpeakerNames(found[0])
+	} else {
+		var refLines *story.Lines
+		names, refLines = ref.speakerNames(found[0])
 		without := make([]string, len(names)) // a name found after its tag's word: its lines without it
 		for i, t := range found[0] {
 			if !strings.HasPrefix(strings.ToLower(names[i]), t) {
 				without[i] = t
 			}
 		}
-		names, how = st.SameNames(ref, names, without), "written where the names its story in another language has are"
+		names, how = st.Lines().SameNames(refLines, names, without), "written where the names its story in another language has are"
 	}
 	for i, t := range found[0] {
 		if names[i] != "" {

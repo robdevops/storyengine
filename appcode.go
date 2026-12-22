@@ -137,11 +137,17 @@ func (p *pkgApp) get() *appCode {
 
 // pkgRef is the Twee story of a package's English variant, else its
 // first with a language: the one the names of the speakers derived for its others follow
-// (textSpeakers). Read when first asked for.
+// (textSpeakers). Read when first asked for, with its lines, which
+// each of its other languages compares, and the names of its speakers
+// by each list of tags asked for, worked out once for them all.
 type pkgRef struct {
-	once sync.Once
-	v    variant
-	st   *story.Story
+	once  sync.Once
+	v     variant
+	st    *story.Story
+	lines *story.Lines
+
+	mu    sync.Mutex
+	names map[string][]string // SpeakerNames, by its tags joined by NUL
 }
 
 // get is r's story; nil if r is, or it can't be read.
@@ -154,8 +160,31 @@ func (r *pkgRef) get() *story.Story {
 			r.st, _ = story.Parse(f, r.v.title)
 			f.Close()
 		}
+		if r.st != nil {
+			r.lines = r.st.Lines()
+		}
 	})
 	return r.st
+}
+
+// speakerNames is r's story's SpeakerNames(tags), lines its Lines; nil
+// if r's story is.
+func (r *pkgRef) speakerNames(tags []string) (names []string, lines *story.Lines) {
+	if r.get() == nil {
+		return nil, nil
+	}
+	key := strings.Join(tags, "\x00")
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	names, ok := r.names[key]
+	if !ok {
+		names = r.lines.SpeakerNames(tags)
+		if r.names == nil {
+			r.names = map[string][]string{}
+		}
+		r.names[key] = names
+	}
+	return slices.Clone(names), r.lines
 }
 
 // libraryPrefixes start the names of classes of common libraries apps

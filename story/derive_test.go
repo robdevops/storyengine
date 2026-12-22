@@ -293,3 +293,37 @@ Alice knits.
 		t.Errorf("in Russian: %q", got)
 	}
 }
+
+// TestLinesShared: a story's Lines, worked out once and asked again and
+// again, by several stories in other languages, give the same names as
+// the stories do each time, as do the Lines of a passage whose lines
+// don't match one for one, its words, with typographic apostrophes,
+// taken from the passage line by line. A Lines doesn't follow a change
+// made to its story after it.
+func TestLinesShared(t *testing.T) {
+	en := parse(t, speakersStory+"\n:: Yard\nDave’s cap.\nDave runs.\nDave sleeps.\nDave eats.\n")
+	de := parse(t, ":: Yard\nDaves Mütze.\nDave rennt, Dave schläft und Dave isst.\n\n:: Start\n<al>Hallo? Ist der Doktor da? Hier ist Alicia.</al>\n<prof>Doktor Bernd hier.</prof>\n")
+	ru := parse(t, ":: Yard\nКепка Дэйва.\nДэйв бежит.\nДэйв спит.\nДэйв ест.\n\n:: Start\n<al>Алло? Это Алиса.</al>\n")
+	lines := en.Lines()
+	tags := []string{"al", "prof", "zed"}
+	for _, got := range [][]string{lines.SpeakerNames(tags), lines.SpeakerNames(tags), en.SpeakerNames(tags)} {
+		if want := []string{"Alice", "Bob", ""}; !slices.Equal(got, want) {
+			t.Errorf("speaker names %q, not %q", got, want)
+		}
+	}
+	names, without := []string{"Alice", "Bob", "Dave"}, []string{"", "prof", ""}
+	want := map[*Story][]string{de: {"Alicia", "", "schläft"}, ru: {"Алиса", "", "Дэйв"}, en: {"Alice", "Bob", "Dave"}}
+	for range 2 {
+		for _, s := range []*Story{de, ru, en} {
+			for _, got := range [][]string{s.Lines().SameNames(lines, names, without), s.SameNames(en, names, without)} {
+				if !slices.Equal(got, want[s]) {
+					t.Errorf("same names %q, not %q", got, want[s])
+				}
+			}
+		}
+	}
+	en.Passages["Yard"].Body = "Carol digs.\n"
+	if got := lines.SpeakerNames([]string{"dav"}); !slices.Equal(got, []string{"Dave"}) {
+		t.Errorf("after a change to the story: %q", got)
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/dex/dextest"
@@ -676,5 +677,53 @@ func TestDeriveTextSpeakers(t *testing.T) {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("check -v lacks %q:\n%s", want, out.String())
 		}
+	}
+}
+
+// TestDeriveTextSpeakersShared: the languages of a package that follow
+// its English story's speakers each get their own names, read at once,
+// from the English story's names worked out only once for them all; a
+// change to the names one is given changes no other's.
+func TestDeriveTextSpeakersShared(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "tide")
+	apk := zipOf(t, map[string]string{"classes.dex": tideDex(), "assets/StoryData_en.txt": tideGame,
+		"assets/StoryData_de.txt": tideGameDe, "assets/StoryData_fr.txt": tideGameDe, "assets/StoryData_it.txt": tideGameDe})
+	writeFiles(t, dir, map[string]string{"game.zip": apk})
+	vs, _ := scanFolder(dir)
+	if len(vs) != 4 {
+		t.Fatalf("variants %+v", vs)
+	}
+	sts := make([]*story.Story, len(vs))
+	var wg sync.WaitGroup
+	for i, v := range vs {
+		wg.Go(func() {
+			st, err := readVariant(v)
+			if err != nil {
+				t.Errorf("%s: %v", v.id, err)
+			}
+			sts[i] = st
+		})
+	}
+	wg.Wait()
+	for i, v := range vs {
+		want := map[string]string{"al": "Alicia", "prof": "Bernd"}
+		if v.id == "tide_en" {
+			want = map[string]string{"al": "Alice", "prof": "Bob"}
+		}
+		if sts[i] == nil || !maps.Equal(sts[i].Speakers, want) {
+			t.Errorf("%s: speakers %v", v.id, sts[i])
+		}
+	}
+	ref := vs[0].ref
+	if ref == nil || len(ref.names) != 1 {
+		t.Fatalf("names worked out %v", ref)
+	}
+	names, lines := ref.speakerNames([]string{"al", "prof", "red"})
+	if !slices.Equal(names, []string{"Alice", "Bob", ""}) || lines == nil {
+		t.Errorf("names %q", names)
+	}
+	names[0] = "Carol"
+	if names, _ = ref.speakerNames([]string{"al", "prof", "red"}); names[0] != "Alice" {
+		t.Errorf("after a change to a copy: %q", names)
 	}
 }

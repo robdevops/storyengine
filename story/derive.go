@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 )
@@ -366,10 +367,48 @@ var wordRE = regexp.MustCompile(`\p{L}+(?:['’]\p{L}+)*`)
 // not, and a name is written after it; else the name most often written
 // after a word starting with the tag, with only spaces between; "" if
 // none is written twice.
-func (s *Story) SpeakerNames(tags []string) []string {
+func (s *Story) SpeakerNames(tags []string) []string { return s.Lines().SpeakerNames(tags) }
+
+// Lines is a story's text, line by line (texts), worked out once for
+// SpeakerNames and SameNames to share, as a story another language's
+// follows is asked for its names again for each. It doesn't follow
+// changes made to the story after it.
+type Lines struct {
+	texts    map[string][]string   // texts
+	passages map[string]bool       // the names of all the story's passages
+	words    map[string][][]string // the words of each line of texts, with plain apostrophes; made when first asked for
+	once     sync.Once
+}
+
+// Lines is s's Lines, as s is now.
+func (s *Story) Lines() *Lines {
+	l := &Lines{texts: s.texts(), passages: make(map[string]bool, len(s.Passages))}
+	for name := range s.Passages {
+		l.passages[name] = true
+	}
+	return l
+}
+
+// lineWords is l's words.
+func (l *Lines) lineWords() map[string][][]string {
+	l.once.Do(func() {
+		l.words = make(map[string][][]string, len(l.texts))
+		for p, lines := range l.texts {
+			ws := make([][]string, len(lines))
+			for i, line := range lines {
+				ws[i] = wordRE.FindAllString(apostrophe.Replace(line), -1)
+			}
+			l.words[p] = ws
+		}
+	})
+	return l.words
+}
+
+// SpeakerNames is Story.SpeakerNames, of l's story.
+func (l *Lines) SpeakerNames(tags []string) []string {
 	used, lower := map[string]int{}, map[string]bool{}
 	var pairs [][2]string // each word, and the capitalised one after it with only spaces between
-	for _, text := range s.texts() {
+	for _, text := range l.texts {
 		text := strings.Join(text, "\n")
 		at := wordRE.FindAllStringIndex(text, -1)
 		for i, m := range at {
@@ -443,29 +482,37 @@ var scripts = []*unicode.RangeTable{unicode.Latin, unicode.Cyrillic, unicode.Gre
 // character, as nothing marks where a word of them ends), the one
 // written most so.
 func (s *Story) SameNames(ref *Story, names, without []string) []string {
-	const longest = 12                                       // the most letters a string may have
-	theirs, mine := map[string]string{}, map[string]string{} // the text of each line, or passage
-	ours := s.texts()
-	for p, lines := range ref.texts() {
+	return s.Lines().SameNames(ref.Lines(), names, without)
+}
+
+// SameNames is Story.SameNames, of l's story and ref's.
+func (l *Lines) SameNames(ref *Lines, names, without []string) []string {
+	const longest = 12 // a string's length limit, in letters
+	// The words of each line, or passage, of ref, and the text of l's.
+	theirs, mine := map[string][]string{}, map[string]string{}
+	ours, refWords := l.texts, ref.lineWords()
+	for p, lines := range ref.texts {
 		switch {
 		case len(ours[p]) == 0:
 		case len(ours[p]) != len(lines):
-			theirs[p], mine[p] = strings.Join(lines, "\n"), strings.Join(ours[p], "\n")
+			// A passage's words are those of its lines in turn, as no
+			// word goes over a line's end.
+			theirs[p], mine[p] = slices.Concat(refWords[p]...), strings.Join(ours[p], "\n")
 		default:
 			for i := range lines {
 				at := fmt.Sprintf("%s\x00%d", p, i)
-				theirs[at], mine[at] = lines[i], ours[p][i]
+				theirs[at], mine[at] = refWords[p][i], ours[p][i]
 			}
 		}
 	}
 	for p, lines := range ours {
-		if _, ok := ref.Passages[p]; !ok {
+		if !ref.passages[p] {
 			mine[p] = strings.Join(lines, "\n")
 		}
 	}
 	has, skip := make([][]string, len(names)), make([][]string, len(names)) // for each name, its lines, and those left out
 	for _, p := range slices.Sorted(maps.Keys(theirs)) {
-		ws := wordRE.FindAllString(apostrophe.Replace(theirs[p]), -1)
+		ws := theirs[p]
 		for i, n := range names {
 			switch {
 			case slices.ContainsFunc(ws, func(w string) bool { return without[i] != "" && strings.HasPrefix(strings.ToLower(w), without[i]) }):
