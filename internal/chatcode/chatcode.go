@@ -9,6 +9,8 @@
 package chatcode
 
 import (
+	"slices"
+
 	"github.com/robdevops/storyengine/internal/clr"
 )
 
@@ -79,11 +81,17 @@ func gameOf(a *clr.Assembly, d *clr.Domain, b *clr.Type) (*Game, bool) {
 			continue
 		}
 		g := &Game{Base: b, Answer: answer, Wait: w, WaitNext: next}
-		waits := 0
+		var subs []*clr.Type
 		for _, t := range a.Types {
-			if t == b || t.Abstract() || t.Interface() || !derives(d, t, b) {
-				continue
+			if t != b && !t.Abstract() && !t.Interface() && derives(d, t, b) {
+				subs = append(subs, t)
 			}
+		}
+		if g.Writer = g.writer(subs); g.Writer == nil {
+			continue
+		}
+		waits := 0
+		for _, t := range subs {
 			if c, ok := g.chapter(t); ok {
 				g.Chapters = append(g.Chapters, c)
 				waits += c.Waits
@@ -96,11 +104,9 @@ func gameOf(a *clr.Assembly, d *clr.Domain, b *clr.Type) (*Game, bool) {
 	return nil, false
 }
 
-// chapter is t as a chapter, if its iterators call the writer: the
-// first writer-shaped method called, which g takes as its writer if it
-// has none yet.
-func (g *Game) chapter(t *clr.Type) (Chapter, bool) {
-	c := Chapter{Type: t}
+// calls calls f with each iterator of t, its MoveNext, and the methods
+// of t's assembly that MoveNext calls, in order.
+func calls(t *clr.Type, f func(m, next *clr.Method, called []*clr.Method)) {
 	for _, m := range t.Methods {
 		next := moveNext(m)
 		if next == nil {
@@ -110,18 +116,86 @@ func (g *Game) chapter(t *clr.Type) (Chapter, bool) {
 		if err != nil {
 			continue
 		}
-		writes, waits := false, 0
+		var called []*clr.Method
 		for _, in := range ins {
 			if in.Op != clr.OpCall && in.Op != clr.OpCallvirt {
 				continue
 			}
-			def := calledDef(next.Type.Assembly, in)
-			switch {
-			case def == nil:
-			case def == g.Wait:
+			if def := calledDef(next.Type.Assembly, in); def != nil {
+				called = append(called, def)
+			}
+		}
+		f(m, next, called)
+	}
+}
+
+// writer is, of the writer-shaped methods that the iterators of the
+// subclasses subs call, other than those of the base class and of the
+// calling subclass and the types nested in it, the one whose callers
+// wait on the answer most often, then the one most iterators call,
+// then the first called; nil if none is called.
+func (g *Game) writer(subs []*clr.Type) *clr.Method {
+	type score struct{ waits, runners int }
+	scores := map[*clr.Method]*score{}
+	var order []*clr.Method
+	for _, t := range subs {
+		calls(t, func(_, _ *clr.Method, called []*clr.Method) {
+			waits := 0
+			var found []*clr.Method
+			for _, def := range called {
+				switch {
+				case def == g.Wait:
+					waits++
+				case isWriter(def, g.Base) && !within(def.Type, t) && !slices.Contains(found, def):
+					found = append(found, def)
+				}
+			}
+			for _, def := range found {
+				s := scores[def]
+				if s == nil {
+					s = &score{}
+					scores[def] = s
+					order = append(order, def)
+				}
+				s.waits += waits
+				s.runners++
+			}
+		})
+	}
+	var best *clr.Method
+	for _, m := range order {
+		if s, b := scores[m], scores[best]; b == nil || s.waits > b.waits || s.waits == b.waits && s.runners > b.runners {
+			best = m
+		}
+	}
+	return best
+}
+
+// within reports whether t is o or a type nested in it, through at most
+// maxDepth outer types.
+func within(t, o *clr.Type) bool {
+	for range maxDepth {
+		if t == nil {
+			return false
+		}
+		if t == o {
+			return true
+		}
+		t = t.Outer
+	}
+	return false
+}
+
+// chapter is t as a chapter, if its iterators call g's writer.
+func (g *Game) chapter(t *clr.Type) (Chapter, bool) {
+	c := Chapter{Type: t}
+	calls(t, func(m, next *clr.Method, called []*clr.Method) {
+		writes, waits := false, 0
+		for _, def := range called {
+			switch def {
+			case g.Wait:
 				waits++
-			case g.Writer == nil && isWriter(def, g.Base) || def == g.Writer:
-				g.Writer = def
+			case g.Writer:
 				writes = true
 			}
 		}
@@ -130,7 +204,7 @@ func (g *Game) chapter(t *clr.Type) (Chapter, bool) {
 			c.Next = append(c.Next, next)
 			c.Waits += waits
 		}
-	}
+	})
 	return c, len(c.Runners) > 0
 }
 
