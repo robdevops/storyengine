@@ -269,6 +269,9 @@ type Options struct {
 	// Years adds a static method that gives each chapter's year, by
 	// its index, as its code's switch does.
 	Years bool
+	// Away makes the second chapter, on its third answer, post a line
+	// saying Alice goes away before it ends.
+	Away bool
 }
 
 // Build writes a small chat game between Alice and Bob of the shape the
@@ -565,6 +568,11 @@ func Build(t testing.TB, o Options) *Game {
 			if o.Spin {
 				mmc.yield(c, 2, func(c *code) { c.op(ldnull) })
 				return
+			}
+			if o.Away {
+				mmc.this(c).tok(clrtest.Ldfld(storyT, "Answer", i4)).ldc(3).br(opBneUn, "stay")
+				start(mmc, c, func(c *code) { mwin(c).str("Alice is away").ldc(3).ldcR4(0).tok(postM) })
+				c.op(pop).label("stay")
 			}
 			finish(c, false).br(opBr, "end")
 		},

@@ -37,8 +37,13 @@ import (
 // values, as encoded text.
 const Kept = "prefs"
 
-// Ending is the id of the story's ending: the last chapter's end.
-const Ending = "\x01end"
+// The ids of the story's endings: the last chapter's end, and where
+// that chapter's code can post a line saying the player goes away, its
+// end once that line is posted (Away).
+const (
+	Ending = "\x01end:1"
+	Away   = "\x01end:2"
+)
 
 // The waits a draft's next state comes after: a draft shown, and a
 // draft edited with words struck through.
@@ -75,6 +80,7 @@ type Engine struct {
 	siteID map[clrvm.Caller]string
 	digest string
 	years  bool
+	away   bool // the last chapter posts a line about the player
 }
 
 // Errors of Step and Carry.
@@ -97,6 +103,7 @@ func New(g *chatvm.Game, o Options) (*Engine, error) {
 	e.digest = hex.EncodeToString(h.Sum(nil)[:8])
 	titles := g.Titles(len(e.order))
 	e.years = titles != nil
+	e.away = g.PostsPlayerNote(e.order[len(e.order)-1])
 	for p, i := range e.order {
 		label := "Chapter " + strconv.Itoa(p+1)
 		if titles != nil {
@@ -140,10 +147,12 @@ type state struct {
 	// A are the answers given in the chapter, 1 to 3 each.
 	A []int `json:"a,omitempty"`
 	// O are the answers the choices shown give, by choice: set at a
-	// choice. S is set once the chapter's start is posted, E at the end.
+	// choice. S is set once the chapter's start is posted, E at the end,
+	// and R too if the play ran out there rather than ending.
 	O []int `json:"o,omitempty"`
 	S bool  `json:"s,omitempty"`
 	E bool  `json:"e,omitempty"`
+	R bool  `json:"r,omitempty"`
 }
 
 func (s state) bytes() []byte {
@@ -179,11 +188,11 @@ func (e *Engine) fits(s state) bool {
 	case s.C >= len(e.order):
 		return false
 	case !s.S:
-		return len(s.A) == 0 && len(s.O) == 0 && !s.E
+		return len(s.A) == 0 && len(s.O) == 0 && !s.E && !s.R
 	case s.E:
-		return len(s.O) == 0 && s.C == len(e.order)-1
+		return len(s.O) == 0 && (s.R || s.C == len(e.order)-1)
 	}
-	return len(s.O) > 0
+	return len(s.O) > 0 && !s.R
 }
 
 // prefsOf is the saved values of items, as Prefs.Items gives them.
@@ -252,11 +261,17 @@ func keptVars(vars story.Vars) story.Vars {
 
 // Has reports whether id is one the engine gives out.
 func (e *Engine) Has(id string) bool {
-	return story.EngineToken(id) || id == story.EngineRanOut || id == Ending
+	return story.EngineToken(id) || id == story.EngineRanOut || id == Ending || e.away && id == Away
 }
 
-// Endings are the story's ending: the last chapter's end.
-func (e *Engine) Endings() []string { return []string{Ending} }
+// Endings are the story's endings: the last chapter's end, and its end
+// once the player has gone away if its code can say so.
+func (e *Engine) Endings() []string {
+	if e.away {
+		return []string{Ending, Away}
+	}
+	return []string{Ending}
+}
 
 // Sites are the story's choice points: in each chapter, each place its
 // code waits on an answer.
@@ -394,7 +409,7 @@ func (e *Engine) step(b []byte, target string, vars story.Vars) (story.Turn, str
 	switch {
 	case err != nil:
 		t.Choices, t.Next, t.End, t.Place = nil, "", true, story.EngineRanOut
-		next.E = true
+		next.E, next.R = true, true
 		t.Vars = keptVars(vars)
 		if m != nil {
 			t.Vars = story.Vars{Kept: keptText(m.Prefs)}
@@ -405,7 +420,7 @@ func (e *Engine) step(b []byte, target string, vars story.Vars) (story.Turn, str
 		next.O = offered(sp.Labels)
 		if len(next.O) == 0 {
 			t.End, t.Place = true, story.EngineRanOut
-			next.E = true
+			next.E, next.R = true, true
 			break
 		}
 		for j, a := range next.O {
@@ -418,10 +433,23 @@ func (e *Engine) step(b []byte, target string, vars story.Vars) (story.Turn, str
 	default:
 		next.E = true
 		t.End, t.Place = true, Ending
+		if e.away && wentAway(m.Events) {
+			t.Place = Away
+		}
 	}
 	t.State = next.bytes()
 	t.Vars = story.Vars{Kept: keptText(m.Prefs)}
 	return t, site, nil
+}
+
+// wentAway reports whether events hold a line about the player.
+func wentAway(events []chatvm.Event) bool {
+	for _, ev := range events {
+		if ev.Role == chatvm.RolePlayerNote {
+			return true
+		}
+	}
+	return false
 }
 
 // Run plays once with random choices, through Step.

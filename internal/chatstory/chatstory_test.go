@@ -1,6 +1,8 @@
 package chatstory_test
 
 import (
+	"encoding/json"
+	"errors"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -247,5 +249,93 @@ func TestCheck(t *testing.T) {
 	}
 	if p := e.Check(true); len(p) != 1 {
 		t.Errorf("check each %q", p)
+	}
+}
+
+// TestAway: where the last chapter can post a line saying Alice goes
+// away, the story has two endings, and plays reach each.
+func TestAway(t *testing.T) {
+	if e := engine(t, chatvmtest.Options{}); len(e.Endings()) != 1 || e.Has(chatstory.Away) {
+		t.Errorf("endings %q", e.Endings())
+	}
+	e := engine(t, chatvmtest.Options{Away: true})
+	if !slices.Equal(e.Endings(), []string{chatstory.Ending, chatstory.Away}) || !e.Has(chatstory.Away) {
+		t.Fatalf("endings %q", e.Endings())
+	}
+	turns := play(t, e, story.Vars{}, 2)
+	if last := turns[len(turns)-1]; last.Place != chatstory.Away || lineAt(last, "Alice is away") < 0 {
+		t.Errorf("away end %q at %q", last.Lines, last.Place)
+	}
+	if last := play(t, e, story.Vars{}, 0); last[len(last)-1].Place != chatstory.Ending {
+		t.Errorf("end at %q", last[len(last)-1].Place)
+	}
+	reached := map[string]bool{}
+	for seed := range uint64(20) {
+		r := e.Run(rand.New(rand.NewPCG(seed, 0)), 100, story.Vars{})
+		if r.Err != nil {
+			t.Fatal(r.Err)
+		}
+		reached[r.End] = true
+	}
+	if !reached[chatstory.Ending] || !reached[chatstory.Away] || len(reached) != 2 {
+		t.Errorf("runs reach %v", reached)
+	}
+	enginetest.Conformance(t, e, enginetest.Options{Kept: []string{chatstory.Kept}})
+}
+
+// TestRanOutCarries: a play that runs out in a chapter before the last
+// is a state of the story: it carries exactly.
+func TestRanOutCarries(t *testing.T) {
+	e := engine(t, chatvmtest.Options{Loader: true, Spin: true})
+	var tu story.Turn
+	for _, tu = range play(t, e, story.Vars{}, 0) {
+	}
+	if tu.Place != story.EngineRanOut {
+		t.Fatalf("ran out at %q", tu.Place)
+	}
+	if _, exact, at, err := e.Carry(tu.State); err != nil || !exact || at != nil {
+		t.Errorf("carried exact %v, at %v (%v)", exact, at, err)
+	}
+}
+
+// TestCarryChanged: a state of another build whose choices this build
+// shows otherwise carries to the start of its chapter, with the saved
+// values it had then; Step on it says the story changed.
+func TestCarryChanged(t *testing.T) {
+	gm := chatvmtest.Build(t, chatvmtest.Options{})
+	old, err := chatstory.New(gm.G, chatstory.Options{Code: []byte("an older build")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := chatstory.New(gm.G, chatstory.Options{Code: gm.Bytes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tu story.Turn
+	turns := play(t, old, story.Vars{}, 0)
+	for _, tu = range turns {
+		if tu.Mark != nil && tu.Mark.ID == story.EngineDay(2) {
+			break
+		}
+	}
+	var s map[string]any
+	if err := json.Unmarshal(tu.State, &s); err != nil || len(tu.Choices) != 3 {
+		t.Fatalf("second chapter's state %s (%v)", tu.State, err)
+	}
+	prefs, _ := json.Marshal(s["p"])
+	s["o"] = []int{1, 2}
+	changed, _ := json.Marshal(s)
+	now, exact, at, err := e.Carry(changed)
+	if err != nil || exact || now != nil || at == nil {
+		t.Fatalf("carried exact %v, at %v (%v)", exact, at, err)
+	}
+	if at.ID != story.EngineDay(2) || at.Vars[chatstory.Kept] != string(prefs) || len(s["p"].([]any)) == 0 {
+		t.Errorf("carried to %q with %v, want %s", at.ID, at.Vars, prefs)
+	}
+	if _, err := e.Step(changed, story.EngineChoice(0), tu.Vars); !errors.Is(err, story.ErrChanged) {
+		t.Errorf("step: %v", err)
+	}
+	if _, err := e.Step(at.State, at.ID, at.Vars); err != nil {
+		t.Errorf("step into the mark: %v", err)
 	}
 }

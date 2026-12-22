@@ -37,14 +37,10 @@ var errUnityChat = errors.New("a chat game whose story is its code, which storye
 // is built again from the package (lazyChat).
 var chatConf = []byte(`{"chat":1}`)
 
-// readUnityChat is the story of the chat game of build ub, whose
-// serialized files are b: its engine, its first chapter's mark, and
-// counts of what is left out.
-func readUnityChat(v variant, ub *unityBuild, b *unity.Build) (*story.Story, error) {
-	c, err := unityChatOf(ub)
-	if err != nil {
-		return nil, err
-	}
+// readUnityChat is the story of chat game c, whose serialized files
+// are b: its engine, its first chapter's mark, and counts of what is
+// left out.
+func readUnityChat(v variant, c *unityChat, b *unity.Build) (*story.Story, error) {
 	c.Build = b
 	e, notes, err := chatEngine(c)
 	if err != nil {
@@ -167,26 +163,37 @@ func openUnityChat(data string) (*unityChat, error) {
 // unityChatOf is the chat game of the build ub, its serialized files
 // not yet opened.
 func unityChatOf(ub *unityBuild) (*unityChat, error) {
-	c := &unityChat{Domain: &clr.Domain{}, ub: ub}
+	d := &clr.Domain{}
+	code := map[*clr.Assembly][]byte{}
 	for _, b := range ub.dlls {
 		a, err := clr.Read(b)
 		if err != nil {
 			continue
 		}
-		c.Domain.Add(a)
-		if c.Asm == nil && a.Name == unityScripts {
-			c.Code, c.Asm = b, a
-		}
+		d.Add(a)
+		code[a] = b
 	}
-	if c.Asm == nil {
+	c, err := unityChatIn(d, code)
+	if err != nil {
+		return nil, err
+	}
+	c.ub = ub
+	return c, nil
+}
+
+// unityChatIn is the chat game whose code is d, read from the bytes
+// code holds of each of its assemblies, its serialized files not yet
+// opened; an error if it isn't one.
+func unityChatIn(d *clr.Domain, code map[*clr.Assembly][]byte) (*unityChat, error) {
+	a, ok := d.Assembly(unityScripts)
+	if !ok {
 		return nil, fmt.Errorf("no %s.dll that can be read in its Managed/ folder", unityScripts)
 	}
-	g, ok := chatcode.Find(c.Asm, c.Domain)
+	g, ok := chatcode.Find(a, d)
 	if !ok {
 		return nil, errors.New("not a chat game whose story is its code")
 	}
-	c.Game = g
-	return c, nil
+	return &unityChat{Code: code[a], Asm: a, Domain: d, Game: g}, nil
 }
 
 // Close closes the build's files.
@@ -194,18 +201,9 @@ func (c *unityChat) Close() {
 	if c.Build != nil {
 		c.Build.Close()
 	}
-	c.ub.Close()
-}
-
-// unityChatShape reports whether the code d of a build is a chat
-// game's, its own scripts' assembly of the shape chatcode finds.
-func unityChatShape(d *clr.Domain) bool {
-	a, ok := d.Assembly(unityScripts)
-	if !ok {
-		return false
+	if c.ub != nil {
+		c.ub.Close()
 	}
-	_, ok = chatcode.Find(a, d)
-	return ok
 }
 
 // hasFlowchart reports whether a scene of g has a Fungus flowchart.

@@ -463,6 +463,7 @@ func readUnity(v variant) (*story.Story, error) {
 	}
 	defer ub.Close()
 	var d clr.Domain
+	code := map[*clr.Assembly][]byte{} // each assembly's bytes, for a chat game's (unitychat.go)
 	bad := 0
 	for _, b := range ub.dlls {
 		a, err := clr.Read(b)
@@ -472,6 +473,7 @@ func readUnity(v variant) (*story.Story, error) {
 			bad++
 		default:
 			d.Add(a)
+			code[a] = b
 		}
 	}
 	if len(d.Assemblies()) == 0 {
@@ -483,8 +485,10 @@ func readUnity(v variant) (*story.Story, error) {
 	}
 	defer b.Close()
 	g, err := fungus.Read(b, layout.CLR(&d), &d)
-	if (err != nil || !hasFlowchart(g)) && unityChatShape(&d) { // a chat game whose story is its code (unitychat.go)
-		return readUnityChat(v, ub, b)
+	if err != nil || !hasFlowchart(g) {
+		if c, cerr := unityChatIn(&d, code); cerr == nil { // a chat game whose story is its code (unitychat.go)
+			return readUnityChat(v, c, b)
+		}
 	}
 	if err != nil {
 		return nil, err

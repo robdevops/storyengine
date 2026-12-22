@@ -187,3 +187,21 @@ func (g *Game) numbers(m *clr.Method, n int) []string {
 	}
 	return out
 }
+
+// PostsPlayerNote reports whether chapter i, by the index of
+// Code.Chapters, posts a line about the player (RolePlayerNote) at a
+// site of its code, as a constant message type: an ending where the
+// player goes away, told apart from the chapter's other ending.
+func (g *Game) PostsPlayerNote(i int) bool {
+	if i < 0 || i >= len(g.Code.Chapters) {
+		return false
+	}
+	for _, n := range nestedMoveNexts(g.Asm, g.Code.Chapters[i].Type) {
+		for _, v := range g.postsWith(n) {
+			if _, role := g.Kind(v); role == RolePlayerNote {
+				return true
+			}
+		}
+	}
+	return false
+}
