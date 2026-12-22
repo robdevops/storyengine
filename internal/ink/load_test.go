@@ -74,8 +74,7 @@ func TestTokens(t *testing.T) {
 	check := func(i int, want Object) {
 		t.Helper()
 		g := *rest[i]
-		g.Parent, g.path, g.Index, g.num = nil, "", 0, 0
-		g.Content, g.Named, g.NamedOnly = nil, nil, nil
+		g.Parent, g.Index, g.num, g.Body = nil, 0, 0, nil
 		if !reflect.DeepEqual(g, want) {
 			t.Errorf("%d: got %+v, want %+v", n+i, g, want)
 		}
@@ -778,5 +777,45 @@ func TestCallKinds(t *testing.T) {
 	}
 	if off := unsafe.Offsetof(Object{}.Parent); off != 16 {
 		t.Errorf("the small fields take %d bytes", off)
+	}
+}
+
+// Containers and choice points have a Body of their own; every other
+// object shares noBody, reads its container fields as empty, and nothing
+// loading, walking or playing writes it.
+func TestBodies(t *testing.T) {
+	for _, f := range []string{"tokens.json", "nested.json", "unsupported.json", "prologue.json", "choice.json"} {
+		p := loadFile(t, f)
+		bodies := map[*Body]bool{}
+		p.Root.Walk(func(o *Object) bool {
+			switch {
+			case o.Body == nil:
+				t.Fatalf("%s: %v has no body", f, o)
+			case o.Kind == KContainer || o.Kind == KChoice:
+				if o.Body == noBody || bodies[o.Body] {
+					t.Errorf("%s: %v shares a body", f, o)
+				}
+				bodies[o.Body] = true
+			case o.Body != noBody:
+				t.Errorf("%s: %v has a body of its own", f, o)
+			case o.Name != "" || o.Content != nil || o.Named != nil || o.NamedOnly != nil:
+				t.Errorf("%s: %v has container fields", f, o)
+			}
+			return true
+		})
+		if s, err := New(p); err == nil {
+			for range 50 {
+				for s.CanContinue() {
+					s.Continue()
+				}
+				if len(s.Choices()) == 0 {
+					break
+				}
+				s.Choose(0)
+			}
+		}
+	}
+	if !reflect.DeepEqual(*noBody, Body{}) {
+		t.Errorf("noBody was written: %+v", *noBody)
 	}
 }

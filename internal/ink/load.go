@@ -468,7 +468,7 @@ func link(o, parent *Object, index int, n *int32) {
 // count flags), "#n" (the name) and the named-only children (Json.cs:
 // 527-556).
 func toContainer(arr []any, where string) (*Object, error) {
-	c := &Object{Kind: KContainer}
+	c := &Object{Kind: KContainer, Body: &Body{}}
 	if len(arr) == 0 {
 		return nil, fmt.Errorf("container at %s is empty, with no final null or meta", where)
 	}
@@ -482,6 +482,9 @@ func toContainer(arr []any, where string) (*Object, error) {
 		}
 		if o == nil {
 			return nil, fmt.Errorf("null content at %s/%d", where, i)
+		}
+		if o.Body == nil {
+			o.Body = noBody
 		}
 		c.Content = append(c.Content, o)
 		if o.Kind == KContainer && o.Name != "" {
@@ -658,7 +661,7 @@ func objectToken(m *jsonObject, where string) (*Object, error) {
 		if err != nil {
 			return nil, err
 		}
-		o := &Object{Kind: KChoice, Target: s, Flags: ChoiceOnceOnly}
+		o := &Object{Kind: KChoice, Target: s, Flags: ChoiceOnceOnly, Body: &Body{}}
 		if f, ok := m.get("flg"); ok {
 			if o.Flags, err = jsonInt(f); err != nil {
 				return nil, fmt.Errorf("flg at %s: %w", where, err)

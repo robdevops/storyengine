@@ -145,6 +145,22 @@ type Object struct {
 	// named-only child and for the root.
 	Index int
 
+	// Flags holds a container's count flags or a choice point's flags.
+	Flags int
+
+	Text   string  // text, command or native name, variable name, tag text
+	Target string  // a path: divert, divert target, choice point, read count
+	Int    int     // an int or bool value; a variable pointer's context index
+	Float  float64 // a float value
+
+	// Body holds the fields only containers use (a choice point uses its
+	// path). The loader gives all other objects the shared noBody, which
+	// reads as empty and must stay so.
+	*Body // Name, Content, Named, NamedOnly and the path
+}
+
+// Body is the part of an Object only containers use.
+type Body struct {
 	// Name is a container's name: its "#n", or its key as a named-only
 	// child. Empty for unnamed containers and other kinds.
 	Name string
@@ -157,17 +173,13 @@ type Object struct {
 	// NamedOnly is a container's named-only children, in file order.
 	NamedOnly []*Object
 
-	// Flags holds a container's count flags or a choice point's flags.
-	Flags int
-
-	Text   string  // text, command or native name, variable name, tag text
-	Target string  // a path: divert, divert target, choice point, read count
-	Int    int     // an int or bool value; a variable pointer's context index
-	Float  float64 // a float value
-
 	// path is a container's or choice point's path (Path); empty for others.
 	path string
 }
+
+// noBody is the Body of every loaded object but containers and choice
+// points. It is never written.
+var noBody = &Body{}
 
 // IsContainer reports whether o is a container.
 func (o *Object) IsContainer() bool { return o != nil && o.Kind == KContainer }
