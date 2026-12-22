@@ -440,6 +440,10 @@ type lazyEngine struct {
 
 var _ story.Engine = (*lazyEngine)(nil)
 
+// lazyBuilt, if set, is called after each lazy Engine is built, in its
+// build's goroutine, once waiting uses have it (settleMemory sets it).
+var lazyBuilt atomic.Pointer[func()]
+
 // lazyInk is the lazy Engine of v, a compiled-ink variant, from conf, its
 // stored Engine.Conf. It keeps of v's story files only its strings
 // table, for a configuration that turns out not to fit its parts.
@@ -474,6 +478,9 @@ func (l *lazyEngine) start() {
 			}
 			l.done.Store(true)
 			close(l.ready)
+			if f := lazyBuilt.Load(); f != nil && l.err == nil {
+				(*f)()
+			}
 		}()
 	})
 }

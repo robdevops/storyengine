@@ -10,11 +10,13 @@ import (
 	"maps"
 	"os"
 	"path"
+	"runtime"
 	"runtime/debug"
 	"runtime/metrics"
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 )
 
 // The Go runtime reads only the CPU limits of its cgroup, so the engine
@@ -203,7 +205,7 @@ func cgroupWalk(d cgroupDirs, cg string, version int, files []string) (memLimit,
 }
 
 // The engine's memory limit with no STORY_MEMLIMIT: at most 512MiB, and
-// at least the floor.
+// at least the floor, unless the cgroup's limit is below it.
 const (
 	maxDefaultMemLimit = 512 << 20
 	minDefaultMemLimit = 32 << 20
@@ -216,7 +218,7 @@ func defaultMemLimitFor(l int64) int64 {
 	if l <= 0 {
 		return maxDefaultMemLimit
 	}
-	return max(minDefaultMemLimit, min(maxDefaultMemLimit, l-max(128<<20, l/2)))
+	return min(l, max(minDefaultMemLimit, min(maxDefaultMemLimit, l-max(128<<20, l/2))))
 }
 
 // chooseMemLimit is the engine's memory limit: STORY_MEMLIMIT if it is set,
@@ -268,7 +270,9 @@ func cgroupSize(n int64) string {
 
 // settleMemory waits for the stories to be read and the engines started
 // meanwhile to be built, then hands the memory freed since back to the
-// kernel, and warns if what is left is near the limit.
+// kernel, once, and warns if what is left is near the limit. Engines
+// built later, as stories are first played, are checked as each is
+// built, until there has been a warning.
 func (s *server) settleMemory(ctx context.Context, limit int64, set bool, l memLimit) {
 	select {
 	case <-s.loaded:
@@ -279,21 +283,45 @@ func (s *server) settleMemory(ctx context.Context, limit int64, set bool, l memL
 	sts := slices.Collect(maps.Values(s.stories))
 	s.mu.Unlock()
 	waitStarted(sts)
-	debug.FreeOSMemory() // collects first
+	if ctx.Err() != nil {
+		return
+	}
+	var warned atomic.Bool
+	check := func(collect func()) {
+		if warned.Load() || ctx.Err() != nil {
+			return
+		}
+		collect()
+		live := liveHeap()
+		if live < 0 || ctx.Err() != nil {
+			return
+		}
+		if w := tightMemory(live, limit, set, l); w != "" && warned.CompareAndSwap(false, true) {
+			s.log.Log("warning", w)
+		}
+	}
+	// Set before the collection below, so that an engine built since
+	// waitStarted is in it or checks itself.
+	later := func() { check(runtime.GC) }
+	lazyBuilt.Store(&later)
+	check(debug.FreeOSMemory) // collects first
+}
+
+// liveHeap is the live heap at the last collection, in bytes; -1 if the
+// runtime doesn't say. Tests replace it.
+var liveHeap = func() int64 {
 	m := []metrics.Sample{{Name: "/gc/heap/live:bytes"}}
 	metrics.Read(m)
 	if m[0].Value.Kind() != metrics.KindUint64 {
-		return
+		return -1
 	}
-	if w := tightMemory(int64(m[0].Value.Uint64()), limit, set, l); w != "" {
-		s.log.Log("warning", w)
-	}
+	return int64(m[0].Value.Uint64())
 }
 
 // tightMemory is the warning when a live heap of live bytes, once the
-// stories are read, is above 0.8 of the limit: the garbage collector then
-// runs almost all the time. It names what to raise, to leave a third of
-// the limit free.
+// stories are read or an engine built, is above 0.8 of the limit: the
+// garbage collector then runs almost all the time. It names what to
+// raise, to leave a third of the limit free.
 func tightMemory(live, limit int64, set bool, l memLimit) string {
 	if live*5 <= limit*4 {
 		return ""
@@ -307,7 +335,7 @@ func tightMemory(live, limit int64, set bool, l memLimit) string {
 			break
 		}
 	}
-	msg := fmt.Sprintf("memory: the stories take %s once read, near the limit of %s, so the engine collects garbage almost all the time: ", mibText(live), mibText(limit))
+	msg := fmt.Sprintf("memory: the stories read and built take %s, near the limit of %s, so the engine collects garbage almost all the time: ", mibText(live), mibText(limit))
 	setting := "MemoryHigh and MemoryMax"
 	if l.Version == 1 {
 		setting = "MemoryMax (MemoryLimit on cgroup v1)"

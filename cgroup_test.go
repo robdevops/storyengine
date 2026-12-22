@@ -7,11 +7,13 @@ import (
 	"io/fs"
 	"log"
 	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
 
 	"github.com/robdevops/storyengine/story"
+	"github.com/robdevops/storyengine/story/enginetest"
 )
 
 const v2mount = "30 23 0:26 / /sys/fs/cgroup rw,nosuid - cgroup2 cgroup2 rw\n"
@@ -140,7 +142,7 @@ func TestDefaultMemLimitFor(t *testing.T) {
 		{8 << 30, 512 << 20},
 		{200 << 20, 72 << 20},
 		{100 << 20, 32 << 20}, // the floor
-		{16 << 20, 32 << 20},
+		{16 << 20, 16 << 20},  // never above the cgroup's
 	} {
 		if got := defaultMemLimitFor(c.l); got != c.want {
 			t.Errorf("defaultMemLimitFor(%d MiB) = %d MiB, want %d MiB", c.l>>20, got>>20, c.want>>20)
@@ -180,7 +182,7 @@ func TestTightMemory(t *testing.T) {
 	v1 := memLimit{Bytes: 300 << 20, Setting: "MemoryLimit", Unit: "alice.service", Version: 1}
 	box := memLimit{Bytes: 300 << 20, File: "sys/fs/cgroup/memory.max", Setting: "MemoryMax", Dir: "/", Root: true, Version: 2}
 	other := memLimit{Bytes: 300 << 20, File: "sys/fs/cgroup/a/memory.max", Setting: "MemoryMax", Dir: "/a", Version: 2}
-	const lead = "memory: the stories take 140MiB once read, near the limit of 150MiB, so the engine collects garbage almost all the time: "
+	const lead = "memory: the stories read and built take 140MiB, near the limit of 150MiB, so the engine collects garbage almost all the time: "
 	for _, c := range []struct {
 		name  string
 		live  int64
@@ -210,6 +212,7 @@ func TestTightMemory(t *testing.T) {
 // settleMemory waits for the engines being built when the stories are
 // read, not those never started, then warns of a heap near the limit.
 func TestSettleMemory(t *testing.T) {
+	t.Cleanup(func() { lazyBuilt.Store(nil) })
 	release := make(chan struct{})
 	building := &lazyEngine{ready: make(chan struct{}), build: func() (story.Engine, error) {
 		<-release
@@ -251,4 +254,86 @@ func TestSettleMemory(t *testing.T) {
 	if out.Len() != 0 {
 		t.Errorf("logged %q", out.String())
 	}
+}
+
+// An engine built after the stories are read, as one is first played, is
+// checked once built: a heap near the limit then is warned of, once.
+func TestSettleMemoryLater(t *testing.T) {
+	live := int64(1)
+	var mu sync.Mutex
+	liveHeap0 := liveHeap
+	liveHeap = func() int64 { mu.Lock(); defer mu.Unlock(); return live }
+	t.Cleanup(func() { liveHeap = liveHeap0; lazyBuilt.Store(nil) })
+	later := func() *lazyEngine {
+		return &lazyEngine{ready: make(chan struct{}), build: func() (story.Engine, error) {
+			return &enginetest.Fake{}, nil
+		}}
+	}
+	alice, bob := later(), later()
+	out := &lockedBuffer{}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := &server{loaded: make(chan struct{}), log: engineLogger{local: log.New(out, "", 0)},
+		stories: map[string]*story.Story{"alice": {Engine: alice}, "bob": {Engine: bob}}}
+	close(s.loaded)
+	s.settleMemory(ctx, 100<<20, true, memLimit{})
+	if out.String() != "" {
+		t.Fatalf("logged %q at ready", out.String())
+	}
+	mu.Lock()
+	live = 90 << 20
+	mu.Unlock()
+	for _, l := range []*lazyEngine{alice, bob} {
+		l.start()
+		<-l.ready
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for !strings.Contains(out.String(), "set STORY_MEMLIMIT to at least 150MiB") && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(50 * time.Millisecond) // for a second warning, if there were one
+	if got := out.String(); strings.Count(got, "set STORY_MEMLIMIT") != 1 {
+		t.Errorf("logged %q, want one warning", got)
+	}
+
+	// Once stopped, an engine built says nothing.
+	cancel()
+	lazyBuilt.Store(nil)
+	out.Reset()
+	s2 := &server{loaded: make(chan struct{}), log: engineLogger{local: log.New(out, "", 0)}}
+	ctx2, cancel2 := context.WithCancel(context.Background())
+	close(s2.loaded)
+	s2.settleMemory(ctx2, 1<<30, true, memLimit{})
+	cancel2()
+	carol := later()
+	carol.start()
+	<-carol.ready
+	time.Sleep(50 * time.Millisecond)
+	if out.String() != "" {
+		t.Errorf("logged %q after stopping", out.String())
+	}
+}
+
+// lockedBuffer is a bytes.Buffer safe to write and read at once.
+type lockedBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.b.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.b.String()
+}
+
+func (b *lockedBuffer) Reset() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.b.Reset()
 }
