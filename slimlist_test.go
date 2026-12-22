@@ -1,6 +1,10 @@
 package main
 
 import (
+	"archive/zip"
+	"encoding/binary"
+	"image"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -231,8 +235,9 @@ func TestSlimLeftOutUnity(t *testing.T) {
 }
 
 // withoutKept is the slim copy at made with gone, a file it kept, taken
-// out of it and added to its list, as a copy made by a storyengine that
-// left gone out would be, written to a new file.
+// out of it and added to its list, with what its contents tell, as a
+// copy made by a storyengine that left gone out would be, written to a
+// new file.
 func withoutKept(t *testing.T, made, gone string) string {
 	t.Helper()
 	b, _ := os.ReadFile(made)
@@ -243,6 +248,16 @@ func withoutKept(t *testing.T, made, gone string) string {
 	delete(files, gone)
 	l := listOf(t, made)
 	l.Files = append(l.Files, gone)
+	zr, err := zip.OpenReader(made)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zr.Close()
+	for _, f := range zr.File {
+		if f.Name == gone {
+			l.noteContents(f)
+		}
+	}
 	bad := filepath.Join(t.TempDir(), filepath.Base(made))
 	relisted(t, bad, files, l)
 	return bad
@@ -347,5 +362,94 @@ func TestSlimLeftOutNoStory(t *testing.T) {
 	logged := "alice.slim.zip: slim copy left out 1 file this storyengine reads (1 story file); " + slimRemake
 	if logs := r.logs.String(); strings.Count(logs, logged) != 1 {
 		t.Errorf("log:\n%s", logs)
+	}
+}
+
+// notTextures are invented .xnb files inkIndexOf leaves out of a
+// package's textures, as xnb.Header refuses them, each named as a
+// picture the ink story of inkSlimFiles shows: a font's, a texture
+// compressed with LZX, and one whose header is broken.
+func notTextures() map[string]string {
+	const font = "Microsoft.Xna.Framework.Content.SpriteFontReader"
+	p := []byte{1, byte(len(font))}
+	p = append(p, font...)
+	p = append(p, 0, 0, 0, 0, 0, 1)
+	p = append(p, make([]byte, 64)...)
+	b := []byte("XNBa\x05\x00")
+	b = binary.LittleEndian.AppendUint32(b, uint32(10+len(p)))
+	lzx := xnbOf(image.NewRGBA(image.Rect(0, 0, 4, 4)))
+	lzx[5] |= 0x80
+	return map[string]string{
+		"assets/x/fonts/sun.xnb":    string(append(b, p...)),
+		"assets/x/packed/moon.xnb":  string(lzx),
+		"assets/x/broken/beach.xnb": "XNBa\x05\x00\xff\xff\xff\xff",
+	}
+}
+
+// TestSlimListContents: slim lists, of the files it left out of a
+// compiled-ink package, the .xnb files the package's index reads as
+// textures and the JSON files findInk can read, and the copy is judged
+// with only those: an .xnb file that is no texture, or one that can't be
+// read, named as a picture its story shows, and a JSON file too big to
+// be read with the parts, are not noted, as nothing the copy is without
+// is read; a texture the story shows, left out, still is. A list
+// without them, of a copy made before slim wrote them, takes none as
+// read.
+func TestSlimListContents(t *testing.T) {
+	defer func(n uint64) { maxEntry = n }(maxEntry)
+	maxEntry = 64 << 10
+	files := inkSlimFiles(t)
+	maps.Copy(files, notTextures())
+	files["assets/x/data/large.json"] = `{"alice": "` + strings.Repeat("b", int(maxEntry)) + `"}`
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"g.apk": zipOf(t, files)})
+	made := filepath.Join(t.TempDir(), "g.slim.zip")
+	if out, code := slimOut(filepath.Join(dir, "g.apk"), "-o", made); code != 0 {
+		t.Fatalf("slim: %d\n%s", code, out)
+	}
+	l := listOf(t, made)
+	for name := range notTextures() {
+		if !slices.Contains(l.Files, name) || slices.Contains(l.Textures, name) {
+			t.Errorf("%s: listed %v, as a texture %v", name, slices.Contains(l.Files, name), slices.Contains(l.Textures, name))
+		}
+	}
+	if want := []string{"assets/x/pics/unused.xnb"}; !slices.Equal(l.Textures, want) {
+		t.Errorf("textures %q, want %q", l.Textures, want)
+	}
+	if !slices.Contains(l.Files, "assets/x/data/large.json") || slices.Contains(l.JSON, "assets/x/data/large.json") {
+		t.Errorf("large.json: listed %q, read %q", l.Files, l.JSON)
+	}
+	if out, _ := checkOut("-q", made); strings.Contains(out, "slim copy") {
+		t.Errorf("noted:\n%s", out)
+	}
+
+	split := filepath.Join(dir, "g.zip")
+	writeFiles(t, dir, map[string]string{"g.zip": zipOf(t, map[string]string{"base.apk": zipOf(t, files), "config.en.apk": zipOf(t, map[string]string{"res/values/x.xml": "x"})})})
+	madeSplit := filepath.Join(t.TempDir(), "g.slim.zip")
+	if out, code := slimOut(split, "-o", madeSplit); code != 0 {
+		t.Fatalf("slim of a zip of APKs: %d\n%s", code, out)
+	}
+	if ls := listOf(t, madeSplit); !slices.Equal(ls.Textures, l.Textures) || !slices.Equal(ls.JSON, l.JSON) || !slices.Contains(ls.In["base.apk"], "assets/x/fonts/sun.xnb") {
+		t.Errorf("zip of APKs: textures %q, JSON %q, left out of base.apk %q", ls.Textures, ls.JSON, ls.In["base.apk"])
+	}
+	if out, _ := checkOut("-q", madeSplit); strings.Contains(out, "slim copy") {
+		t.Errorf("zip of APKs noted:\n%s", out)
+	}
+
+	bad := withoutKept(t, made, "assets/x/pics/sun.xnb")
+	note := bad + ": slim copy left out 1 file this storyengine reads (1 picture); " + slimRemake
+	if out, _ := checkOut("-q", bad); !strings.Contains(out, note) {
+		t.Errorf("want %q\n%s", note, out)
+	}
+	if l := listOf(t, bad); !slices.Contains(l.Textures, "assets/x/pics/sun.xnb") {
+		t.Errorf("not a texture: %q", l.Textures)
+	}
+
+	b, _ := os.ReadFile(made)
+	l.Textures, l.JSON = nil, nil
+	old := filepath.Join(t.TempDir(), "g.slim.zip")
+	relisted(t, old, zipFiles(t, b), l)
+	if out, _ := checkOut("-q", old); strings.Contains(out, "slim copy") {
+		t.Errorf("a list without its contents noted:\n%s", out)
 	}
 }

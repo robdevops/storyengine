@@ -41,10 +41,37 @@ const maxSlimList = 16 << 20
 
 // slimList is the files slim left out of a copy, by their names in it:
 // Files, of the copy's own zip; In, of each APK it holds, by the APK's
-// name, the files left out of that APK.
+// name, the files left out of that APK. Of a package with a
+// compiled-ink story, it also holds what slim read of the files left out
+// of its app's APK (Files of an APK, or In of a zip of APKs' main APK)
+// that a compiled-ink story's reading judges by their contents: Textures,
+// each .xnb file whose header inkIndexOf reads as a texture's (xnbSize),
+// not a font's, a sound's or one it can't read; and JSON, each JSON file
+// findInk would sniff that it can read whole (readEntry, within
+// maxEntry). A list without them, of a copy made before they were
+// written, has none of either, and none is taken as read.
 type slimList struct {
-	Files []string            `json:"files"`
-	In    map[string][]string `json:"in,omitempty"`
+	Files    []string            `json:"files"`
+	In       map[string][]string `json:"in,omitempty"`
+	Textures []string            `json:"textures,omitempty"`
+	JSON     []string            `json:"json,omitempty"`
+}
+
+// noteContents adds to l what the contents of f, a file slim left out
+// of the app's APK of a package with a compiled-ink story, tell
+// (Textures, JSON).
+func (l *slimList) noteContents(f *zip.File) {
+	if strings.EqualFold(path.Ext(f.Name), ".xnb") {
+		one := &pkgFiles{byName: map[string]*zip.File{f.Name: f}}
+		if _, _, err := xnbSize(one, f.Name); err == nil {
+			l.Textures = append(l.Textures, f.Name)
+		}
+	}
+	if asset, ok := strings.CutPrefix(f.Name, assetsPrefix); ok && sniffsAsset(asset) {
+		if _, err := readEntry(f, maxEntry); err == nil {
+			l.JSON = append(l.JSON, f.Name)
+		}
+	}
 }
 
 // encode is l as the copy holds it, before its zip.
@@ -56,6 +83,8 @@ func (l slimList) encode() ([]byte, error) {
 	for k, v := range l.In {
 		l.In[k] = slices.Sorted(slices.Values(v))
 	}
+	l.Textures = slices.Sorted(slices.Values(l.Textures))
+	l.JSON = slices.Sorted(slices.Values(l.JSON))
 	js, err := json.Marshal(l) // its maps' keys sorted
 	if err != nil {
 		return nil, err
@@ -207,7 +236,7 @@ func slimLeftOut(pkg string, list slimList, vs []variant, sts []*story.Story, se
 	uses := storyUses(vs, sts)
 	none := func(string) bool { return false }
 	if slices.ContainsFunc(all, func(n string) bool { return strings.HasPrefix(n, assetsPrefix) }) {
-		inkListedUses(&uses, pkg, vs, sts, list.Files)
+		inkListedUses(&uses, pkg, vs, sts, list.Files, list)
 		code := hasCode(slices.Concat(readAssets(appNames(pkg)), readAssets(list.Files)))
 		for _, name := range list.Files {
 			need(name, apkKeep(name, true, code, uses, none))
@@ -215,7 +244,7 @@ func slimLeftOut(pkg string, list slimList, vs []variant, sts []*story.Story, se
 		return out
 	}
 	main := mainAPKOf(all)
-	inkListedUses(&uses, pkg, vs, sts, list.In[main])
+	inkListedUses(&uses, pkg, vs, sts, list.In[main], list)
 	for _, name := range list.Files {
 		if name == main {
 			need(name, keepStory)
@@ -302,17 +331,20 @@ func unityLeftOut(data, copyData string, kept, left []string, seen unityWatch) [
 // inkListedUses adds to uses, of the stories vs of the slim copy at pkg,
 // read as sts, what a compiled-ink package would read of the copy with
 // left, the files left out of its main APK, in it: each of them that
-// findInk would read with its parts, as a story file, a JSON file in no
-// language or a language of the copy's parts; and the textures and clips
-// among left that each compiled-ink story's engine, learnt again with
-// them in its package's index, can put up or consults (inkUsesWith).
+// findInk would read with its parts, as a story file, a JSON file the
+// list says can be read (list.JSON) in no language or a language of the
+// copy's parts; and the textures (those the list says are, list.Textures)
+// and clips among left that each compiled-ink story's engine, learnt
+// again with them in its package's index, can put up or consults
+// (inkUsesWith).
 // The engine's learning and its pictures' names resolve among the
 // package's textures and clips, so one left out is never seen in the
 // copy's own reading.
-func inkListedUses(uses *slimUses, pkg string, vs []variant, sts []*story.Story, left []string) {
+func inkListedUses(uses *slimUses, pkg string, vs []variant, sts []*story.Story, left []string, list slimList) {
+	textures, jsons := setOf(list.Textures), setOf(list.JSON)
 	if langs := inkPartLangs(pkg); langs != nil {
 		for _, n := range left {
-			if asset, ok := strings.CutPrefix(n, assetsPrefix); ok && sniffsAsset(asset) {
+			if asset, ok := strings.CutPrefix(n, assetsPrefix); ok && sniffsAsset(asset) && jsons[n] {
 				if lang := fileLang(stemOf(asset)); lang == "" || langs[lang] {
 					uses.story[n] = true
 				}
@@ -321,7 +353,12 @@ func inkListedUses(uses *slimUses, pkg string, vs []variant, sts []*story.Story,
 	}
 	var media []string
 	for _, n := range left {
-		if ext := strings.ToLower(path.Ext(n)); ext == ".xnb" || ext == ".mp3" {
+		switch strings.ToLower(path.Ext(n)) {
+		case ".xnb":
+			if textures[n] {
+				media = append(media, n)
+			}
+		case ".mp3":
 			media = append(media, n)
 		}
 	}
@@ -346,6 +383,15 @@ func inkListedUses(uses *slimUses, pkg string, vs []variant, sts []*story.Story,
 			uses.looked[f] = true
 		}
 	}
+}
+
+// setOf is names as a set.
+func setOf(names []string) map[string]bool {
+	s := make(map[string]bool, len(names))
+	for _, n := range names {
+		s[n] = true
+	}
+	return s
 }
 
 // inkPartLangs is the language of each compiled-ink part of the app in

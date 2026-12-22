@@ -115,11 +115,13 @@ func inkIndexOf(files *pkgFiles) *inkIndex {
 	return files.ink
 }
 
-// with is x, in a new index, with each of names, an .xnb or .mp3 file's
-// name not in its package, as inkIndexOf would index it, but with no
-// size, as the file isn't there to be read: a texture of no size is
-// resolved and learnt with as any other (only a map's tiles are chosen
-// by their sizes, among x's own).
+// with is x, in a new index, with each of names, the name of a file not
+// in its package, as inkIndexOf would index it: an .xnb file that is a
+// texture (one whose header it can't read, or that is a font's or a
+// sound's, is not to be among names) with no size, as the file isn't
+// there to be read, and an .mp3 file. A texture of no size is resolved
+// and learnt with as any other (only a map's tiles are chosen by their
+// sizes, among x's own).
 func (x *inkIndex) with(names []string) *inkIndex {
 	y := &inkIndex{pictures: inkchat.PictureIndex{}, voices: inkchat.VoiceIndex{}, sizes: x.sizes}
 	for k, es := range x.pictures {

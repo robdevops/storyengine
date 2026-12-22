@@ -1498,6 +1498,7 @@ func slimSplits(z *zip.Reader, zw *zip.Writer, uses slimUses) (slimKept, error) 
 		}
 		if f == main {
 			kept = k
+			left.Textures, left.JSON = k.left.Textures, k.left.JSON
 		}
 		if len(k.left.Files) > 0 {
 			if left.In == nil {
@@ -1547,6 +1548,9 @@ func slimAPK(z *zip.Reader, zw *zip.Writer, uses slimUses, main bool) (slimKept,
 		kind := apkKeep(f.Name, main, code, uses, func(asset string) bool { return keptInkPart(f, asset, uses) })
 		if kind == keepNone {
 			kept.left.Files = append(kept.left.Files, f.Name)
+			if main && len(uses.story) > 0 {
+				kept.left.noteContents(f)
+			}
 			continue
 		}
 		kept.count(kind)
