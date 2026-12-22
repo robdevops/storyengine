@@ -74,6 +74,8 @@ func canvasStory(v variant, d *canvasData) (*story.Story, error) {
 	code := cmp.Or(v.unityLang, "en")
 	langs, langNotes := canvasLangs(d.set)
 	var translate func(string) (string, bool)
+	var words story.SceneCanvasWords
+	var wordNotes []string
 	if len(d.set) > 0 {
 		i := slices.IndexFunc(langs, func(l canvasLang) bool { return l.code == code })
 		if i < 0 {
@@ -81,14 +83,16 @@ func canvasStory(v variant, d *canvasData) (*story.Story, error) {
 		}
 		set, raw := d.set, langs[i].raw
 		translate = func(term string) (string, bool) { return set.Text(term, raw) }
+		words, wordNotes = canvasWords(set, raw)
 	}
 	// NoRewind is not set: a day's restart and going back to an earlier
 	// choice are both offered after an ending.
-	st, err := story.ParseSceneCanvas(d.game, story.SceneCanvasOptions{Translate: translate, Title: v.title})
+	st, err := story.ParseSceneCanvas(d.game, story.SceneCanvasOptions{Translate: translate, Title: v.title, Words: words})
 	if err != nil {
 		return nil, err
 	}
 	st.Notes = append(st.Notes, d.notes...)
 	st.Notes = append(st.Notes, langNotes...)
+	st.Notes = append(st.Notes, wordNotes...)
 	return st, nil
 }
