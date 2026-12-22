@@ -21,6 +21,10 @@ that adds any of it.
       string table (a flat JSON object of 50 or more strings), every
       value, learnt as a line of a story is. An entry over 64 MB is
       skipped, and counted.
+      Words are runs of letters, digits and apostrophes in any script,
+      so Cyrillic and accented text are learnt too. Each text is also
+      learnt as the older ASCII-only words, and check looks for both,
+      so a guard built before keeps working.
   scripts/textguard.py selftest
       Check that build and check work, on an invented package, with a
       guard file of their own.
@@ -37,7 +41,7 @@ The guard file is $STORYENGINE_TEXTGUARD, else
 ~/.config/storyengine/textguard.json. Without one, check passes.
 Turn the hooks on with: git config core.hooksPath .githooks
 """
-import contextlib, hashlib, io, json, os, re, subprocess, sys, tempfile, zipfile
+import contextlib, hashlib, io, json, os, re, subprocess, sys, tempfile, unicodedata, zipfile
 
 RUN = 5  # words in a run of story text that may not be repeated
 TITLE_FILES = {"GAMES.md", "series.go"}  # the only files a game's title may appear in: the list of games, and the built-in headings and dates (the owner's exception)
@@ -52,8 +56,26 @@ def guard_path():
         os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "storyengine", "textguard.json")
 
 
+WORD = re.compile(r"(?:[^\W_]|')+")  # a word: letters and digits of any script, and apostrophes
+OLD_WORD = re.compile(r"[a-z0-9']+")  # a word as guards built before WORD learnt it: ASCII only
+
+
 def words(s):
-    return re.findall(r"[a-z0-9']+", s.lower().replace("’", "'"))
+    """The words of s, in any script, lower-cased."""
+    return WORD.findall(unicodedata.normalize("NFC", s).lower().replace("’", "'"))
+
+
+def old_words(s):
+    """The words of s as guards built before words() was Unicode found
+    them: ASCII letters, digits and apostrophes only."""
+    return OLD_WORD.findall(s.lower().replace("’", "'"))
+
+
+def tokenings(s):
+    """The ways s is split into words, words() and old_words(), each
+    once: a guard holds the hashes of both, and check tries both."""
+    new, old = words(s), old_words(s)
+    return [new] if new == old else [new, old]
 
 
 def h(ws):
@@ -70,8 +92,9 @@ def build(args):
             files.append(a)
     phrases, runs, single = set(), set(), set()
     for n in names:
-        ws = words(n)
-        (single if len(ws) == 1 else phrases).add(h(ws))
+        for ws in tokenings(n):
+            if ws:
+                (single if len(ws) == 1 else phrases).add(h(ws))
     for f in files:
         if zipfile.is_zipfile(f):
             try:
@@ -106,7 +129,9 @@ def learn_name(name, single):
     """Learns a passage's name, if it is long or has an underscore."""
     name = name.strip()
     if ("_" in name or len(name) >= 11) and not name.startswith("Story"):  # Story…: Twine's own
-        single.add(h(words(name.replace("_", ""))))
+        for ws in tokenings(name.replace("_", "")):
+            if ws:
+                single.add(h(ws))
 
 
 def learn_id(name, single, phrases):
@@ -115,22 +140,22 @@ def learn_id(name, single, phrases):
     8 characters, as those words (north_road as "north road"), the way
     code and prose write it."""
     learn_name(name, single)
-    ws = words(name)
-    if "_" in name and 2 <= len(ws) <= 13 and len(name.strip()) >= 8:
-        phrases.add(h(ws))
+    for ws in tokenings(name):
+        if "_" in name and 2 <= len(ws) <= 13 and len(name.strip()) >= 8:
+            phrases.add(h(ws))
 
 
 def learn_phrase(label, phrases):
     """Learns a choice's label, if it has 2 words or more and 10 characters."""
-    ws = words(label)
-    if len(ws) >= 2 and len(label.strip()) >= 10:
-        phrases.add(h(ws))
+    for ws in tokenings(label):
+        if len(ws) >= 2 and len(label.strip()) >= 10:
+            phrases.add(h(ws))
 
 
 def learn_runs(line, runs):
-    ws = words(re.sub(r"<<.*?>>|\[\[.*?\]\]", " ", line))
-    for i in range(len(ws) - RUN + 1):
-        runs.add(h(ws[i:i + RUN]))
+    for ws in tokenings(re.sub(r"<<.*?>>|\[\[.*?\]\]", " ", line)):
+        for i in range(len(ws) - RUN + 1):
+            runs.add(h(ws[i:i + RUN]))
 
 
 def learn_line(text, single, phrases, runs, choice=False):
@@ -144,7 +169,7 @@ def learn_line(text, single, phrases, runs, choice=False):
         if not choice:
             continue
         for whole in {line, PREFIX.sub("", line, count=1)}:
-            if len(words(whole)) <= 13:
+            if len(words(whole)) <= 13 or len(old_words(whole)) <= 13:
                 learn_phrase(whole, phrases)
 
 
@@ -249,15 +274,20 @@ def save(add):
 
 
 def title(args):
-    data = save({"titles": {h(words(t)) for t in args}})
+    data = save({"titles": {h(ws) for t in args for ws in tokenings(t) if ws}})
     where = " and ".join(sorted(TITLE_FILES))
     print(f"textguard: {len(data['titles'])} titles allowed in {where}")
 
 
 def hits(line, g, titles=False):
-    """Reports whether line holds private text; with titles, a game title
-    the guard allows (and the words in it) is not counted."""
-    ws = words(line)
+    """Reports whether line holds private text, split into words either
+    way (tokenings); with titles, a game title the guard allows (and the
+    words in it) is not counted."""
+    return any(hits_words(ws, g, titles) for ws in tokenings(line))
+
+
+def hits_words(ws, g, titles):
+    """Reports whether the words ws hold private text (hits)."""
     skip = [False] * len(ws)
     if titles:
         for start in range(len(ws)):
@@ -315,6 +345,8 @@ def selftest():
         "ev", "str", "^Alice = ", "^Pickled kites ahoy", "/str", "/ev", {"flg": 20, "*": ".^.c"},
         "^Alice = Fine thanks", "\n",
         "^Bob = The lanterns in the orchard are lit", "\n",
+        "^Bob = Фонари в старом саду горят всю ночь", "\n",
+        "ev", "str", "^Alice = Über die Brücke zum Bäcker", "/str", "/ev", {"flg": 20, "*": ".^.c"},
         {"VAR?": "lantern_count"}, "done",
         {"orchard_gate": [["^Alice = Meet me at the old mill", "\n", None]], "#f": 1}],
         "done", None], "listDefs": {"Kite_colours": {"sky_blue_tail": 1, "red": 2}}}
@@ -352,6 +384,15 @@ def selftest():
         "Bob paints a blue boat today": False,  # under 50 strings: no table
         "Bob paints a red boat today": False,  # not all strings: no table
         "Bob sings by the quiet river": False,  # no inkVersion: not ink
+        "Все знают: фонари в старом саду горят": True,  # a run of 5 in Cyrillic
+        "ФОНАРИ В СТАРОМ САДУ ГОРЯТ": True,
+        "Фонари горят": False,  # under 5 words, not a choice
+        "Собака спит в старом доме у реки": False,  # other Cyrillic words
+        "Sie rief: über die Brücke zum Bäcker!": True,  # an accented choice, whole
+        "ÜBER DIE BRÜCKE ZUM BÄCKER": True,
+        unicodedata.normalize("NFD", "über die Brücke zum Bäcker"): True,  # accents as combining marks
+        "über den Fluss zum Bäcker": False,
+        "Зоряна машет": True,  # a --word in Cyrillic
     }
     saved = os.environ.get("STORYENGINE_TEXTGUARD")
     failed = []
@@ -370,7 +411,7 @@ def selftest():
                 with open(path, "wb") as out:
                     out.write(b)
                 with contextlib.redirect_stdout(io.StringIO()):
-                    build([path, "--word", "Zanzibarra"])
+                    build([path, "--word", "Zanzibarra", "--word", "Зоряна"])
                 for text, refused in cases.items() | {("Zanzibarra waves", True)}:
                     msg = os.path.join(tmp, "msg")
                     with open(msg, "w") as out:
@@ -379,6 +420,22 @@ def selftest():
                         got = check([msg]) == 1
                     if got != refused:
                         failed.append(f"{kind}: {text!r} {'passed' if refused else 'refused'}")
+            # A guard built before words() was Unicode holds hashes of
+            # old_words() only: they still refuse what they did.
+            old = os.path.join(tmp, "old", "guard.json")
+            os.environ["STORYENGINE_TEXTGUARD"] = old
+            line = "Bob trägt den grünen Mantel heute Abend"
+            ws = old_words(line)
+            save({"runs": {h(ws[i:i + RUN]) for i in range(len(ws) - RUN + 1)}, "single": {h(["zanzibarra"])}})
+            for text, refused in (("Er sagt: Bob trägt den grünen Mantel heute", True), ("Zanzibarra waves", True),
+                                  ("Bob trägt den roten Hut", False)):
+                msg = os.path.join(tmp, "msg")
+                with open(msg, "w") as out:
+                    out.write(f"Fix the parser\n\n{text}\n")
+                with contextlib.redirect_stderr(io.StringIO()):
+                    got = check([msg]) == 1
+                if got != refused:
+                    failed.append(f"old guard: {text!r} {'passed' if refused else 'refused'}")
             os.environ["STORYENGINE_TEXTGUARD"] = os.path.join(tmp, "none", "guard.json")
             with zipfile.ZipFile(io.BytesIO(b"PK\x05\x06" + bytes(18))) as z:
                 if package_texts(z) is not None:
