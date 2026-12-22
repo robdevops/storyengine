@@ -107,7 +107,7 @@ func check(s *Story, each bool) []string {
 		var ifs []bool // each open <<if>>: whether its <<else>> was met
 		silent := 0
 		for i, line := range strings.Split(p.Body, "\n") {
-			for _, pc := range split(line) { // as played: a "<<choice" just before its link is dropped
+			for _, pc := range splitShared(line) { // as played: a "<<choice" just before its link is dropped
 				if pc.kind == "text" && strings.Contains(pc.text, "<<") {
 					out = append(out, fmt.Sprintf("%s: line %d has a \"<<\" with no \">>\": a macro must be on one line, else it is shown as text", where(p), p.Line+1+i))
 					break
@@ -119,7 +119,7 @@ func check(s *Story, each bool) []string {
 			}
 		}
 		out = append(out, checkAudioLines(p)...)
-		for _, pc := range split(p.Body) {
+		for _, pc := range splitShared(p.Body) {
 			switch pc.kind {
 			case "text":
 				if pc.stray {
@@ -258,7 +258,7 @@ func check(s *Story, each bool) []string {
 		if silent > 0 {
 			out = append(out, fmt.Sprintf("%s: a <<silently>> with no <<endsilently>>", where(p)))
 		}
-		pcs := split(p.Body)
+		pcs := splitShared(p.Body)
 		if len(s.linksIn(s.upToMark(pcs), false)) < len(s.linksIn(pcs, false)) {
 			out = append(out, fmt.Sprintf("%s: a link after the end marker, which is never taken", where(p)))
 		}
@@ -269,12 +269,13 @@ func check(s *Story, each bool) []string {
 			out = append(out, fmt.Sprintf("%s: its one link leads straight back to it, so it would loop forever", where(p)))
 		}
 	}
+	walked := s.walk() // once, for both what is unreachable and the endings
 	if each {
-		for _, name := range unreachable(s) {
+		for _, name := range unreachable(s, walked) {
 			out = append(out, fmt.Sprintf("%s: no path from %s reaches it", where(s.Passages[name]), clip(s.Start)))
 		}
 	} else {
-		for _, b := range blocks(s, unreachable(s)) {
+		for _, b := range blocks(s, unreachable(s, walked)) {
 			out = append(out, b.line(s))
 		}
 	}
@@ -301,7 +302,7 @@ func check(s *Story, each bool) []string {
 	for _, m := range oddOrder {
 		out = append(out, fmt.Sprintf("%s: .%s() is no method an expression knows: it reads as the value, as text (%s in all)", oddAt[m], clip(m), times(odd[m])))
 	}
-	if len(s.Endings()) == 0 {
+	if len(s.endingsIn(walked)) == 0 {
 		out = append(out, "no passage ends the story: every passage has a link")
 	}
 	return out
@@ -384,13 +385,14 @@ func loopsToItself(s *Story, p *Passage) bool {
 	return !delay
 }
 
-// unreachable is the passages no link leads to from Start, nor from
+// unreachable is, from s's walk w, the passages no link leads to from Start, nor from
 // an extra story's start (StoryExtras), whatever branches are taken, in
 // the file's order; special passages are left out. A passage that only
 // an ending StoryEndings lists leads to, like a last passage the
 // endings shared, is skipped on purpose, so it isn't one.
-func unreachable(s *Story) []string {
-	seen := s.Reachable()
+func unreachable(s *Story, w reached) []string {
+	seen := maps.Clone(w.linked) // as Reachable, from s's walk w
+	maps.Copy(seen, w.shown)
 	for i := range s.Extras {
 		maps.Copy(seen, s.Extra(i).Reachable())
 	}
@@ -551,7 +553,7 @@ func checkAudioLines(p *Passage) []string {
 	for i, line := range strings.Split(p.Body, "\n") {
 		audio, input := false, false // an <<audio>>, a <<textinput>>, since the last branch or break
 		dropped := false             // an <<audio>> on a <<textinput>>'s line was reported
-		for _, pc := range split(line) {
+		for _, pc := range splitShared(line) {
 			if pc.kind != "macro" {
 				continue
 			}

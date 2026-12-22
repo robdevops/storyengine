@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -227,7 +229,56 @@ var macroOrLink = regexp.MustCompile(`<<(.*?)>>|\[\[(.*?)\]\]|\x02([^\x03]*)\x03
 // <<choice>>, is dropped, and the text after it marked stray; so is a
 // "<<choice" just before a link whose ">>" is missing. A link starts at
 // the last "[[" before its "]]".
+//
+// The pieces of each body are kept (see splitMemo), since the analyses
+// split the same bodies many times over; every caller is handed a
+// separate copy, free to edit.
 func split(body string) []piece {
+	return slices.Clone(splitShared(body))
+}
+
+// splitShared is split's pieces of body, shared with every other caller,
+// so they are read only. The pieces are a function of the body alone,
+// so a body edited by a fix or by parsing is only a body not kept yet.
+func splitShared(body string) []piece {
+	m := splitMemo.Load()
+	if pcs, ok := m.pieces.Load(body); ok {
+		return pcs.([]piece)
+	}
+	body = strings.Clone(body) // its pieces keep only it, not a file it was cut from
+	pcs := splitBody(body)
+	if m.bytes.Add(int64(len(body)+len(pcs)*pieceSize)) > splitMemoBytes {
+		// Full: start again, rather than keep every body ever split,
+		// in a server that reads stories for days.
+		splitMemo.CompareAndSwap(m, &splitKept{})
+		return pcs
+	}
+	m.pieces.Store(body, slices.Clip(pcs))
+	return pcs
+}
+
+// splitKept is the pieces split has found, by body, and the bytes they
+// take, roughly.
+type splitKept struct {
+	pieces sync.Map // body → []piece
+	bytes  atomic.Int64
+}
+
+// splitMemo is the bodies split has cut, and their pieces: up to
+// splitMemoBytes of them, roughly, before it starts again.
+var splitMemo atomic.Pointer[splitKept]
+
+func init() { splitMemo.Store(&splitKept{}) }
+
+// splitMemoBytes bounds the bytes of bodies and pieces in splitMemo;
+// checking the largest story kept about half as much.
+const splitMemoBytes = 32 << 20
+
+// pieceSize is the bytes one piece takes, its text aside.
+const pieceSize = 48
+
+// splitBody is split, without splitMemo.
+func splitBody(body string) []piece {
 	var out []piece
 	text := func(t string, beforeLink bool) {
 		var stray bool
@@ -1259,7 +1310,7 @@ func scanLinks(body string) []Link {
 			out = append(out, c)
 		}
 	}
-	for _, pc := range split(body) {
+	for _, pc := range splitShared(body) {
 		switch pc.kind {
 		case "link":
 			add(parseLink(pc.text))
