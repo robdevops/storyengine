@@ -60,6 +60,7 @@ type Machine struct {
 	choose  Chooser
 	iters   map[*clr.Type]*iterator
 	broken  error
+	site    clrvm.Caller // of the choice put last
 }
 
 // New is a Machine for g, with no saved values.
@@ -172,6 +173,9 @@ func (m *Machine) awake(t *clr.Type) *clr.Method {
 // A task is a running coroutine: a game iterator, or a recorded one of
 // a stub, played by the host.
 type task struct {
+	// site is where it was started as a coroutine from the game's code;
+	// zero if not known.
+	site    clrvm.Caller
 	it      *clrvm.Object
 	host    *hostCo
 	done    bool
@@ -219,7 +223,12 @@ func (m *Machine) at(t *task, when int64) {
 // start makes a task of coroutine e and steps it at once, up to its
 // first yield, as Unity does.
 func (m *Machine) start(e clrvm.Value) (*task, error) {
-	t := &task{}
+	return m.startAt(e, clrvm.Caller{})
+}
+
+// startAt is start, of a coroutine started from site.
+func (m *Machine) startAt(e clrvm.Value, site clrvm.Caller) (*task, error) {
+	t := &task{site: site}
 	switch {
 	case e.AsObject() != nil:
 		t.it = e.AsObject()
@@ -340,6 +349,7 @@ func (m *Machine) maybeChoose(t *task) error {
 		return fmt.Errorf("a choice of %d labels", len(labels))
 	}
 	ls := [3]string{labels[0], labels[1], labels[2]}
+	m.site = t.site
 	if m.choose == nil {
 		return errors.New("a choice with no chooser")
 	}
@@ -350,7 +360,7 @@ func (m *Machine) maybeChoose(t *task) error {
 	if c < 1 || c > 3 {
 		return fmt.Errorf("answer %d of 3", c)
 	}
-	m.record(Event{Kind: "choice", Fields: []string{ls[0], ls[1], ls[2], itoa(int64(c))}})
+	m.record(Event{Kind: "choice", Fields: []string{ls[0], ls[1], ls[2], itoa(int64(c))}, Site: t.site})
 	_, err = m.vm.CallVirt(m.g.Press, clrvm.ObjectValue(m.chapter), clrvm.Int(int32(c)))
 	return err
 }

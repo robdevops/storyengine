@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	"io"
@@ -379,13 +380,12 @@ func readInk(v variant) (*story.Story, error) {
 // wait for it. A build that fails is told to failed, if set (before
 // start), and every Step, Carry, Check and Run gives its error.
 type lazyEngine struct {
-	v      variant
-	conf   []byte
+	build  func() (story.Engine, error)
 	failed func(error)
 	once   sync.Once
 	ready  chan struct{}
 	done   atomic.Bool
-	e      *inkchat.Engine
+	e      story.Engine
 	err    error
 }
 
@@ -400,17 +400,27 @@ func lazyInk(v variant, conf []byte) *lazyEngine {
 	} else {
 		v.pkg = nil
 	}
-	return &lazyEngine{v: v, conf: conf, ready: make(chan struct{})}
+	return &lazyEngine{ready: make(chan struct{}), build: func() (story.Engine, error) {
+		b, err := buildInk(v, conf)
+		if err != nil || b.e == nil {
+			return nil, err
+		}
+		return b.e, nil
+	}}
 }
 
 // start starts building the engine, in the background, once.
 func (l *lazyEngine) start() {
 	l.once.Do(func() {
 		go func() {
-			b, err := buildInk(l.v, l.conf)
-			l.e, l.err = b.e, err
-			if err != nil && l.failed != nil {
-				l.failed(err) // before any waiting use gives the error
+			l.e, l.err = l.build()
+			if l.err != nil {
+				l.e = nil
+			} else if l.e == nil {
+				l.err = errors.New("no engine")
+			}
+			if l.err != nil && l.failed != nil {
+				l.failed(l.err) // before any waiting use gives the error
 			}
 			l.done.Store(true)
 			close(l.ready)
@@ -426,14 +436,14 @@ func (l *lazyEngine) Ready() bool {
 }
 
 // wait waits for the engine and is it; nil with its error if it failed.
-func (l *lazyEngine) wait() (*inkchat.Engine, error) {
+func (l *lazyEngine) wait() (story.Engine, error) {
 	l.start()
 	<-l.ready
 	return l.e, l.err
 }
 
 // built is the engine if it is built, else nil.
-func (l *lazyEngine) built() *inkchat.Engine {
+func (l *lazyEngine) built() story.Engine {
 	if !l.done.Load() {
 		return nil
 	}

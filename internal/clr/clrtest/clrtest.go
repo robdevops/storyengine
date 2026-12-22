@@ -135,6 +135,7 @@ type member struct {
 	ret    T
 	args   []T
 	static bool
+	gen    []T // a generic method's type arguments, by a MethodSpec
 }
 
 func opBytes(op uint16) []byte {
@@ -165,6 +166,17 @@ func Ldstr(s string) Ins { return Ins{op: 0x72, str: s} }
 // Call calls method name of owner; static if static is set.
 func Call(owner T, name string, static bool, ret T, args ...T) Ins {
 	return Ins{op: 0x28, member: &member{owner: owner, name: name, ret: ret, args: args, static: static}}
+}
+
+// CallGeneric calls generic method name of owner, of as many type
+// parameters as gen gives, with the type arguments gen, by a MethodSpec;
+// static if static is set; virt for a callvirt.
+func CallGeneric(owner T, name string, static, virt bool, gen []T, ret T, args ...T) Ins {
+	op := uint16(0x28)
+	if virt {
+		op = 0x6f
+	}
+	return Ins{op: op, member: &member{owner: owner, name: name, ret: ret, args: args, static: static, gen: gen}}
 }
 
 // Callvirt calls instance method name of owner.
@@ -250,6 +262,7 @@ const (
 	tExportedType    = 0x27
 	tNestedClass     = 0x29
 	tGenericParam    = 0x2a
+	tMethodSpec      = 0x2b
 	codeRVA          = 0x2000 + 72 // the code follows the CLI header
 )
 
@@ -420,18 +433,31 @@ func (a *Asm) token(m *member) uint32 {
 		parent = c>>2<<3 | 4
 	}
 	var sig []byte
-	if m.field {
+	switch {
+	case m.field:
 		sig = a.sig([]byte{0x06}, m.typ)
-	} else {
+	case len(m.gen) > 0:
+		sig = a.methodSig(m.static, m.ret, m.args)
+		sig = append([]byte{sig[0] | 0x10}, compress(nil, uint32(len(m.gen)))...)
+		sig = append(sig, a.methodSig(m.static, m.ret, m.args)[1:]...)
+	default:
 		sig = a.methodSig(m.static, m.ret, m.args)
 	}
 	k := string(binary.LittleEndian.AppendUint32(nil, parent)) + m.name + "\x00" + string(sig)
-	if r, ok := a.memberRow[k]; ok {
+	r, ok := a.memberRow[k]
+	if !ok {
+		r = a.add(tMemberRef, parent, a.str(m.name), a.blobOf(sig))
+		a.memberRow[k] = r
+	}
+	if len(m.gen) == 0 {
 		return tMemberRef<<24 | r
 	}
-	r := a.add(tMemberRef, parent, a.str(m.name), a.blobOf(sig))
-	a.memberRow[k] = r
-	return tMemberRef<<24 | r
+	inst := []byte{0x0a}
+	inst = compress(inst, uint32(len(m.gen)))
+	for _, x := range m.gen {
+		inst = a.sig(inst, x)
+	}
+	return tMethodSpec<<24 | a.add(tMethodSpec, r<<1|1, a.blobOf(inst))
 }
 
 // attrCtor is the CustomAttributeType coded index of attribute type r's
@@ -636,6 +662,7 @@ var schema = map[int][]byte{ // per column: 2 or 4 a fixed size, else a kind bel
 	tExportedType:    {4, 4, cStr, cStr, cImplementation},
 	tNestedClass:     {cTypeDefIdx, cTypeDefIdx},
 	tGenericParam:    {2, 2, cTypeOrMethodDef, cStr},
+	tMethodSpec:      {cMethodDefOrRef, cBlob},
 }
 
 const (
@@ -653,6 +680,7 @@ const (
 	cCustomAttributeType
 	cImplementation
 	cTypeOrMethodDef
+	cMethodDefOrRef
 )
 
 // codedSets are each coded index's tables, by number, and its tag bits;
@@ -668,6 +696,7 @@ var codedSets = map[byte]struct {
 	cCustomAttributeType: {[]int{tMethod, tMemberRef}, 5},
 	cImplementation:      {[]int{tAssemblyRef, tExportedType}, 3},
 	cTypeOrMethodDef:     {[]int{tTypeDef, tMethod}, 2},
+	cMethodDefOrRef:      {[]int{tMethod, tMemberRef}, 2},
 }
 
 func (a *Asm) wide(c byte) bool {

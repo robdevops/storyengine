@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/robdevops/storyengine/internal/clrvm"
 	"github.com/robdevops/storyengine/internal/typedtext"
 )
 
@@ -36,6 +37,8 @@ type Event struct {
 	Typed *typedtext.Typed
 	// Spans are the pauses of a waits event, in order.
 	Spans []Span
+	// Site is where a choice's Wait was started, as Suspended's.
+	Site clrvm.Caller
 }
 
 // Span is one of the partner's pauses.

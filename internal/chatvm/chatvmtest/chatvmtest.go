@@ -1,4 +1,6 @@
-package chatvm_test
+// Package chatvmtest builds, for tests, a small invented chat game
+// between Alice and Bob, of the shape package chatvm plays.
+package chatvmtest
 
 import (
 	"encoding/binary"
@@ -222,14 +224,17 @@ func (mc machine) yield(c *code, next int32, load func(c *code)) {
 		op(ldarg0).ldc(next).tok(clrtest.Stfld(mc.it, "$PC", i4)).ldc(1).op(ret)
 }
 
-// game is the invented game's assembly and its parts.
-type game struct {
-	asm *clr.Assembly
-	g   *chatvm.Game
+// Game is the invented game: its assembly, as written and read, and
+// the game chatvm finds in it.
+type Game struct {
+	Bytes []byte
+	Asm   *clr.Assembly
+	G     *chatvm.Game
 }
 
-func (gm *game) method(t, name string) *clr.Method {
-	for _, ty := range gm.asm.Types {
+// Method is the method name of the invented type t.
+func (gm *Game) Method(t, name string) *clr.Method {
+	for _, ty := range gm.Asm.Types {
 		if ty.Name == t {
 			return ty.Method(name)
 		}
@@ -237,40 +242,47 @@ func (gm *game) method(t, name string) *clr.Method {
 	return nil
 }
 
-// options vary the invented game.
-type options struct {
-	// script is the reply Alice types on the first answer.
-	script string
-	// sideWait is how long, in seconds, the side coroutine waits.
-	sideWait float32
-	// spin makes the second chapter's coroutine yield null for ever.
-	spin bool
-	// keeps makes kept code keep state across chapters: 1, a static
+// Options vary the invented game.
+type Options struct {
+	// Script is the reply Alice types on the first answer.
+	Script string
+	// SideWait is how long, in seconds, the side coroutine waits.
+	SideWait float32
+	// Spin makes the second chapter's coroutine yield null for ever.
+	Spin bool
+	// Keeps makes kept code keep state across chapters: 1, a static
 	// field written outside a static constructor; 2, a field written on
 	// the window, a stubbed class's one object.
-	keeps int
-	// result, if set, is the result type of a stub the first chapter
+	Keeps int
+	// Result, if set, is the result type of a stub the first chapter
 	// calls first, dropping what it gives, of the game's struct type.
-	result func(spot clrtest.T) clrtest.T
-	// platform makes the method that calls the store also do more: 1,
+	Result func(spot clrtest.T) clrtest.T
+	// Platform makes the method that calls the store also do more: 1,
 	// call the saved values; 2, save a value itself.
-	platform int
-	// findErr, if set, takes Find's error and build returns nil.
-	findErr *error
+	Platform int
+	// FindErr, if set, takes Find's error and Build returns nil.
+	FindErr *error
+	// Loader adds a loader class whose method adds the chapters as
+	// components, the second first, and an unused third chapter that
+	// it doesn't add and that calls no end.
+	Loader bool
+	// Years adds a static method that gives each chapter's year, by
+	// its index, as its code's switch does.
+	Years bool
 }
 
-// build writes a small chat game between Alice and Bob of the shape the
+// Build writes a small chat game between Alice and Bob of the shape the
 // scheduler plays: a base class Story with an answer field and a wait
 // Ask for it; a chat window class Window whose coroutines and methods
 // are stubs played by role; a pause class and its kind; a static class
 // of saved values and a guarded one; and two chapters.
-func build(t *testing.T, o options) *game {
+func Build(t testing.TB, o Options) *Game {
 	t.Helper()
-	if o.script == "" {
-		o.script = "Yes Bob<<<Alice~"
+	if o.Script == "" {
+		o.Script = "Yes Bob<<<Alice~"
 	}
-	if o.sideWait == 0 {
-		o.sideWait = 1
+	if o.SideWait == 0 {
+		o.SideWait = 1
 	}
 	kind := &clrtest.Type{Name: "Kind", Flags: clr.TypeSealed | 1, Base: clrtest.Ptr(clrtest.Class(sysEnum)), Fields: []*clrtest.Field{
 		{Name: "value__", Flags: 0x606, Type: i4},
@@ -346,8 +358,8 @@ func build(t *testing.T, o options) *game {
 		{Name: "Count", Flags: public | static, Ret: i4, Code: newCode().ldc(7).op(ret).done()},
 	}
 	var big clrtest.T
-	if o.result != nil {
-		big = o.result(clrtest.ValueType(spot))
+	if o.Result != nil {
+		big = o.Result(clrtest.ValueType(spot))
 		hub.Methods = append(hub.Methods, &clrtest.Method{Name: "Big", Flags: public | static, Ret: big, Code: nothing})
 	}
 	hubT := clrtest.Class(hub)
@@ -360,7 +372,7 @@ func build(t *testing.T, o options) *game {
 	pp := clrtest.Class(prefsT)
 	strT := clrtest.Class(sysString)
 	meet := newCode().str("met").ldc(1).tok(clrtest.Call(pp, "SetInt", true, void, str, i4))
-	if o.keeps == 1 {
+	if o.Keeps == 1 {
 		meet.ldc(1).tok(clrtest.Stsfld(savedT, "times", i4))
 	}
 	saved.Methods = []*clrtest.Method{
@@ -414,11 +426,11 @@ func build(t *testing.T, o options) *game {
 		askMC.yield(c, 1, func(c *code) { c.op(ldnull) })
 	}))
 	awake := newCode().op(ldarg0).tok(clrtest.Call(hubT, "Screen", true, windowT)).tok(clrtest.Stfld(storyT, "window", windowT))
-	if o.keeps == 2 {
+	if o.Keeps == 2 {
 		awake.op(ldarg0).tok(clrtest.Ldfld(storyT, "window", windowT)).ldc(1).tok(clrtest.Stfld(windowT, "shown", i4))
 	}
 	award := newCode().str("done").tok(clrtest.Call(clrtest.Class(storeT), "Unlock", true, boolT, str)).op(pop)
-	switch o.platform {
+	switch o.Platform {
 	case 1:
 		award.tok(clrtest.Call(savedT, "Meet", true, void))
 	case 2:
@@ -462,7 +474,7 @@ func build(t *testing.T, o options) *game {
 	}
 	run.Methods = append(run.Methods, rmc.moveNext(
 		func(c *code) { // Bob says hello after half a second
-			if o.result != nil {
+			if o.Result != nil {
 				c.tok(clrtest.Call(hubT, "Big", true, big)).op(pop)
 			}
 			rmc.yield(c, 1, func(c *code) {
@@ -492,7 +504,7 @@ func build(t *testing.T, o options) *game {
 			rmc.this(c).tok(clrtest.Ldfld(storyT, "Answer", i4)).ldc(1).br(opBneUn, "other")
 			rmc.yield(c, 4, func(c *code) {
 				start(rmc, c, func(c *code) {
-					win(rmc, c).str(o.script).ldc(0).tok(clrtest.Callvirt(windowT, "Type", ienum, str, boolT))
+					win(rmc, c).str(o.Script).ldc(0).tok(clrtest.Callvirt(windowT, "Type", ienum, str, boolT))
 				})
 			})
 			c.label("other")
@@ -520,7 +532,7 @@ func build(t *testing.T, o options) *game {
 	))
 	side.Methods = append(side.Methods, smc.moveNext(
 		func(c *code) {
-			smc.yield(c, 1, func(c *code) { c.ldcR4(o.sideWait).tok(clrtest.Newobj(clrtest.Class(waitSecs), r4)) })
+			smc.yield(c, 1, func(c *code) { c.ldcR4(o.SideWait).tok(clrtest.Newobj(clrtest.Class(waitSecs), r4)) })
 		},
 		func(c *code) {
 			start(smc, c, func(c *code) { win(smc, c).str("Bob again").ldc(1).ldcR4(0).tok(postM) })
@@ -550,7 +562,7 @@ func build(t *testing.T, o options) *game {
 			})
 		},
 		func(c *code) {
-			if o.spin {
+			if o.Spin {
 				mmc.yield(c, 2, func(c *code) { c.op(ldnull) })
 				return
 			}
@@ -560,11 +572,55 @@ func build(t *testing.T, o options) *game {
 	mrun.Methods = append(mrun.Methods, mmc.moveNext(states...))
 	morning.Methods = []*clrtest.Method{iterMethod(morning, mrun, "Run"), press(morningT), ctor}
 
-	a := clrtest.Asm{Name: "Assembly-CSharp", Types: []*clrtest.Type{
+	types := []*clrtest.Type{
 		kind, line, pause, window, echo, fade, glow, ending, spot, hub, saved, vault,
 		story, ask, evening, run, side, morning, mrun,
-	}}
-	asm, err := clr.Read(a.Bytes())
+	}
+	if o.Loader {
+		// An unused chapter, which types a line and calls no end.
+		rehearsal := &clrtest.Type{Name: "Rehearsal", Flags: 0x100001, Base: clrtest.Ptr(storyT)}
+		rehearsalT := clrtest.Class(rehearsal)
+		rrun := iterType(rehearsal, "Run")
+		rmc := machine{clrtest.Class(rrun), rehearsalT}
+		rrun.Methods = append(rrun.Methods, rmc.moveNext(func(c *code) {
+			rmc.yield(c, 1, func(c *code) {
+				start(rmc, c, func(c *code) {
+					rmc.this(c).tok(clrtest.Ldfld(storyT, "window", windowT)).str("Hello~").ldc(0).tok(clrtest.Callvirt(windowT, "Type", ienum, str, boolT))
+				})
+			})
+		}, func(c *code) { c.br(opBr, "end") }))
+		rehearsal.Methods = []*clrtest.Method{iterMethod(rehearsal, rrun, "Run"), press(rehearsalT), ctor}
+		gameObject := clrtest.Class(&clrtest.Ext{Asm: unity, Namespace: "UnityEngine", Name: "GameObject"})
+		add := func(c *code, ch clrtest.T) *code {
+			return c.op(ldnull).tok(clrtest.CallGeneric(gameObject, "AddComponent", false, true, []clrtest.T{ch}, clrtest.MVar(0))).op(pop)
+		}
+		load := newCode()
+		add(add(load, morningT), eveningT).op(ret)
+		loader := &clrtest.Type{Name: "Loader", Flags: 0x100001, Base: clrtest.Ptr(clrtest.Class(mono)), Methods: []*clrtest.Method{
+			{Name: "Load", Flags: 0x86, Ret: void, Args: []clrtest.T{i4}, Code: load.done()},
+		}}
+		types = append(types, rehearsal, rrun, loader)
+	}
+	if o.Years {
+		pick := func(texts ...string) *clrtest.Method {
+			c := newCode().op(ldarg0)
+			var ls []string
+			for i := range texts {
+				ls = append(ls, "y"+string(rune('0'+i)))
+			}
+			c.sw(ls...).str("").op(ret)
+			for i, t := range texts {
+				c.label(ls[i]).str(t).op(ret)
+			}
+			return &clrtest.Method{Name: "Pick", Flags: public | static, Ret: str, Args: []clrtest.T{i4}, Code: c.done()}
+		}
+		year, about := pick("2001", "2002", "2003"), pick("Alice at home", "Bob at work", "Both")
+		year.Name, about.Name = "Year", "About"
+		types = append(types, &clrtest.Type{Name: "Calendar", Flags: 0x100181, Base: clrtest.Ptr(obj), Methods: []*clrtest.Method{year, about}})
+	}
+	a := clrtest.Asm{Name: "Assembly-CSharp", Types: types}
+	bytes := a.Bytes()
+	asm, err := clr.Read(bytes)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -577,12 +633,12 @@ func build(t *testing.T, o options) *game {
 		t.Fatal("chatcode finds no game")
 	}
 	g, err := chatvm.Find(asm, cg)
-	if o.findErr != nil {
-		*o.findErr = err
+	if o.FindErr != nil {
+		*o.FindErr = err
 		return nil
 	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &game{asm: asm, g: g}
+	return &Game{Bytes: bytes, Asm: asm, G: g}
 }

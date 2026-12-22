@@ -15,6 +15,7 @@ import (
 	"github.com/robdevops/storyengine/internal/chatcode"
 	"github.com/robdevops/storyengine/internal/chatvm"
 	"github.com/robdevops/storyengine/internal/clr"
+	"github.com/robdevops/storyengine/internal/clrvm"
 )
 
 // localGame is the chat game of the package STORYENGINE_LOCAL_PACKAGE
@@ -128,5 +129,47 @@ func TestLocalPlay(t *testing.T) {
 	}
 	if slowest > time.Second {
 		t.Errorf("a replay takes %v", slowest)
+	}
+}
+
+// TestLocalStory: the local game's story chapters, their titles and
+// choice sites, and that each choice played is at one of its chapter's
+// sites. Counts only.
+func TestLocalStory(t *testing.T) {
+	g := localGame(t)
+	order := g.Story()
+	titles := g.Titles(len(order))
+	t.Logf("%d story chapters of %d; %d titles", len(order), len(g.Code.Chapters), len(titles))
+	if len(order) == 0 || len(titles) != len(order) {
+		t.Fatalf("%d chapters, %d titles", len(order), len(titles))
+	}
+	for _, i := range order {
+		sites := map[clrvm.Caller]bool{}
+		for _, s := range g.Sites(i) {
+			sites[s] = true
+		}
+		if len(sites) != g.Code.Chapters[i].Waits {
+			t.Errorf("chapter %d: %d sites, %d waits", i, len(sites), g.Code.Chapters[i].Waits)
+		}
+		m := chatvm.New(g)
+		n := 0
+		if err := m.Run(i, i+1, func([3]string) (int, error) { n++; return 1 + n%3, nil }); err != nil {
+			t.Fatalf("chapter %d: %v", i, err)
+		}
+		at, off := 0, 0
+		for _, e := range m.Events {
+			if e.Kind != "choice" {
+				continue
+			}
+			if sites[e.Site] {
+				at++
+			} else {
+				off++
+			}
+		}
+		t.Logf("chapter %d: %d sites; %d choices at one, %d not", i, len(sites), at, off)
+		if off > 0 {
+			t.Errorf("chapter %d: %d choices at no site", i, off)
+		}
 	}
 }

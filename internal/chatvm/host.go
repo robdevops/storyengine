@@ -161,8 +161,9 @@ func (m *Machine) hostTable() map[string]clrvm.Func {
 			}
 			return clrvm.Handle(&waitFor{f}), nil
 		},
-		"UnityEngine.MonoBehaviour::StartCoroutine(System.Collections.IEnumerator)UnityEngine.Coroutine": func(_ *clrvm.VM, c *clrvm.Call) (clrvm.Value, error) {
-			t, err := m.start(arg(c, 0))
+		"UnityEngine.MonoBehaviour::StartCoroutine(System.Collections.IEnumerator)UnityEngine.Coroutine": func(vm *clrvm.VM, c *clrvm.Call) (clrvm.Value, error) {
+			site, _ := vm.Caller()
+			t, err := m.startAt(arg(c, 0), site)
 			if err != nil {
 				return clrvm.Null, err
 			}

@@ -62,6 +62,25 @@ type VM struct {
 	total   int64
 	depth   int
 	undo    []func()
+	callers []Caller
+}
+
+// Caller is a call site in a method's code: the method and the IL
+// offset of its call or callvirt.
+type Caller struct {
+	Method *clr.Method
+	Offset int
+}
+
+// Caller is the call site, in code the VM interprets, of the call being
+// made now: as from a host's Func, the call or callvirt that called it,
+// or that called the defined method that called it. False outside a
+// call from interpreted code.
+func (vm *VM) Caller() (Caller, bool) {
+	if len(vm.callers) == 0 {
+		return Caller{}, false
+	}
+	return vm.callers[len(vm.callers)-1], true
 }
 
 // New is a VM over the assemblies of d, calling h for what they don't
@@ -89,7 +108,7 @@ func (vm *VM) run(f func() (Value, error)) (Value, error) {
 	if vm.running {
 		return f()
 	}
-	vm.running, vm.steps, vm.depth, vm.undo = true, 0, 0, vm.undo[:0]
+	vm.running, vm.steps, vm.depth, vm.undo, vm.callers = true, 0, 0, vm.undo[:0], vm.callers[:0]
 	defer func() { vm.running = false }()
 	v, err := f()
 	if err != nil {

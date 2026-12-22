@@ -5,9 +5,13 @@ import (
 	"fmt"
 
 	"github.com/robdevops/storyengine/internal/chatcode"
+	"github.com/robdevops/storyengine/internal/chatstory"
+	"github.com/robdevops/storyengine/internal/chatvm"
 	"github.com/robdevops/storyengine/internal/clr"
 	"github.com/robdevops/storyengine/internal/fungus"
+	"github.com/robdevops/storyengine/internal/ngui"
 	"github.com/robdevops/storyengine/internal/unity"
+	"github.com/robdevops/storyengine/story"
 )
 
 // A Unity build made with Mono can also hold a chat game whose story is
@@ -15,16 +19,113 @@ import (
 // player's replies and wait on the player's answer, recognised by the
 // shape of that code (internal/chatcode), in the assembly of the game's
 // own scripts in its data folder's Managed/, wherever the build's
-// platform puts that folder (unity.go). Such a game is recognised, and
-// reported as one storyengine can't play yet.
+// platform puts that folder (unity.go). Such a game is played by its
+// own code (internal/chatvm), as a story of an Engine
+// (internal/chatstory): its chapters, the partner's lines, the player's
+// replies as drafts edited in place, and the notes it shows, the text
+// of the notes its scenes hold read from them (internal/ngui).
 
 // unityScripts is the name Unity gives the assembly of a game's own
 // scripts, Managed/Assembly-CSharp.dll.
 const unityScripts = "Assembly-CSharp"
 
-// errUnityChat is the error a recognised chat game is read with, until
-// storyengine can play it.
-var errUnityChat = errors.New("a chat game whose story is its code, which storyengine recognises but can't play yet")
+// errUnityChat is the error a recognised chat game is read with when
+// its code lacks a part its engine needs.
+var errUnityChat = errors.New("a chat game whose story is its code, which storyengine can't play")
+
+// chatConf is a chat game's EngineConf, which a cache keeps: its engine
+// is built again from the package (lazyChat).
+var chatConf = []byte(`{"chat":1}`)
+
+// readUnityChat is the story of the chat game of build ub, whose
+// serialized files are b: its engine, its first chapter's mark, and
+// counts of what is left out.
+func readUnityChat(v variant, ub *unityBuild, b *unity.Build) (*story.Story, error) {
+	c, err := unityChatOf(ub)
+	if err != nil {
+		return nil, err
+	}
+	c.Build = b
+	e, notes, err := chatEngine(c)
+	if err != nil {
+		return nil, err
+	}
+	st := &story.Story{
+		Title: v.title, Start: story.EngineStart, Engine: e, EngineConf: chatConf,
+		Passages: map[string]*story.Passage{}, Drafts: true, Kept: []string{chatstory.Kept},
+		Checkpoints: []story.Link{{Target: story.EngineStart, Text: e.FirstLabel()}},
+	}
+	st.Notes = append(st.Notes, fmt.Sprintf("chapters: %d, of %d chapter classes in its code", e.Chapters(), e.Classes()))
+	st.Notes = append(st.Notes, notes...)
+	if e.Titled() {
+		st.Derived = append(st.Derived, "derived chapter titles: a year each, as the game's code gives them")
+	}
+	return st, nil
+}
+
+// chatEngine is the engine of chat game c, with the notes on what of
+// its scenes' text it leaves out.
+func chatEngine(c *unityChat) (*chatstory.Engine, []string, error) {
+	g, err := chatvm.Find(c.Asm, c.Game)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%w: %w", errUnityChat, err)
+	}
+	o := chatstory.Options{Code: c.Code}
+	var notes []string
+	r := ngui.New(c.Build, c.Domain)
+	if g.Remember != nil {
+		text, err := sceneLabel(r, c.Domain, g.Remember)
+		if err == nil {
+			o.Remember = text
+		} else {
+			notes = append(notes, "left out: the note that a choice is remembered, whose text can't be read")
+		}
+	}
+	if g.End != nil {
+		f, err := ngui.OwnWidget(c.Domain, g.End)
+		var lines []string
+		if err == nil {
+			lines, err = r.PrefabTexts(f)
+		}
+		if err == nil {
+			o.Overlay = lines
+		} else {
+			notes = append(notes, "left out: the message an ending shows, which can't be read as text")
+		}
+	}
+	e, err := chatstory.New(g, o)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%w: %w", errUnityChat, err)
+	}
+	return e, notes, nil
+}
+
+// sceneLabel is the text of the label method m shows.
+func sceneLabel(r *ngui.Reader, d *clr.Domain, m *clr.Method) (string, error) {
+	f, err := ngui.OwnWidget(d, m)
+	if err != nil {
+		return "", err
+	}
+	return r.SceneLabel(f)
+}
+
+// lazyChat is the lazy Engine of v, a chat game's variant, on a cache
+// hit: built again from its package.
+func lazyChat(v variant) *lazyEngine {
+	data := v.unity
+	return &lazyEngine{ready: make(chan struct{}), build: func() (story.Engine, error) {
+		c, err := openUnityChat(data)
+		if err != nil {
+			return nil, err
+		}
+		defer c.Close()
+		e, _, err := chatEngine(c)
+		if err != nil {
+			return nil, err
+		}
+		return e, nil
+	}}
+}
 
 // unityChat is a Unity build of a chat game, opened: what an engine that
 // plays it needs.

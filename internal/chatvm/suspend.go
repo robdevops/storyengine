@@ -3,6 +3,8 @@ package chatvm
 import (
 	"errors"
 	"fmt"
+
+	"github.com/robdevops/storyengine/internal/clrvm"
 )
 
 // Suspended is the error a Replay chooser stops a run with when its
@@ -18,6 +20,9 @@ import (
 type Suspended struct {
 	Labels   [3]string
 	Answered int
+	// Site is where the choice's Wait was started as a coroutine, one
+	// of its chapter's Sites; zero if not known.
+	Site clrvm.Caller
 }
 
 func (s *Suspended) Error() string {
@@ -71,6 +76,7 @@ func Play(g *Game, s State) (*Machine, *Suspended, error) {
 	c, used := replay(s.Answers)
 	err := m.Run(s.Chapter, s.Number, c)
 	if sp, ok := err.(*Suspended); ok {
+		sp.Site = m.site
 		return m, sp, nil
 	}
 	if err == nil && *used < len(s.Answers) {

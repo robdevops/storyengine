@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/chatvm"
+	"github.com/robdevops/storyengine/internal/chatvm/chatvmtest"
 	"github.com/robdevops/storyengine/internal/clr"
 	"github.com/robdevops/storyengine/internal/clr/clrtest"
 	"github.com/robdevops/storyengine/internal/clrvm"
@@ -14,7 +15,7 @@ import (
 
 // TestShape: the roles are found by the code's shape.
 func TestShape(t *testing.T) {
-	g := build(t, options{}).g
+	g := chatvmtest.Build(t, chatvmtest.Options{}).G
 	for name, m := range map[string]string{
 		"sender": g.Sender.Name, "scripted": g.Scripted.Name, "waits": g.Waits.Name, "buttons": g.Buttons.Name,
 		"status": g.Status.Name, "remember": g.Remember.Name, "end": g.End.Name, "press": g.Press.Name,
@@ -117,7 +118,7 @@ func diff(t *testing.T, got, want []string) {
 // yields another waits for it, a fire-and-forget one runs beside, and a
 // choice is put when the wait yields with the buttons shown.
 func TestRun(t *testing.T) {
-	g := build(t, options{}).g
+	g := chatvmtest.Build(t, chatvmtest.Options{}).G
 	m := chatvm.New(g)
 	c, asked := choose(1)
 	if err := m.Run(0, 1, c); err != nil {
@@ -183,7 +184,7 @@ func TestRun(t *testing.T) {
 // TestScripted: a scripted reply waits as its '#' marks say and posts
 // at its '~'.
 func TestScripted(t *testing.T) {
-	g := build(t, options{}).g
+	g := chatvmtest.Build(t, chatvmtest.Options{}).G
 	m := chatvm.New(g)
 	c, _ := choose(2)
 	if err := m.Run(0, 1, c); err != nil {
@@ -201,7 +202,7 @@ func TestScripted(t *testing.T) {
 // TestTies: timers that end at once run first in, first out: a side
 // coroutine that wakes with the main one, queued before it, runs first.
 func TestTies(t *testing.T) {
-	g := build(t, options{sideWait: 2}).g
+	g := chatvmtest.Build(t, chatvmtest.Options{SideWait: 2}).G
 	m := chatvm.New(g)
 	c, _ := choose(1)
 	if err := m.Run(0, 1, c); err != nil {
@@ -219,7 +220,7 @@ func TestTies(t *testing.T) {
 // each starts its clock at 0; a chapter runs until no coroutine is
 // left, a fire-and-forget one after its end included.
 func TestChapters(t *testing.T) {
-	g := build(t, options{}).g
+	g := chatvmtest.Build(t, chatvmtest.Options{}).G
 	m := chatvm.New(g)
 	c, asked := choose(1, 3)
 	for i := range 2 {
@@ -255,18 +256,18 @@ func TestChapters(t *testing.T) {
 // TestPrefs: saved values set before a run are read, make no event, and
 // a string saved is kept as a string.
 func TestPrefs(t *testing.T) {
-	gm := build(t, options{})
-	m := chatvm.New(gm.g)
+	gm := chatvmtest.Build(t, chatvmtest.Options{})
+	m := chatvm.New(gm.G)
 	m.Prefs["name"] = chatvm.Pref{String: "Bob", IsString: true}
 	m.Prefs["met"] = chatvm.Pref{Int: 1}
 	vm := m.VM()
-	if v, err := vm.Call(gm.method("Saved", "Name")); err != nil || v != clrvm.String("Bob") {
+	if v, err := vm.Call(gm.Method("Saved", "Name")); err != nil || v != clrvm.String("Bob") {
 		t.Errorf("name %v %v", v, err)
 	}
-	if v, err := vm.Call(gm.method("Saved", "Met")); err != nil || v != clrvm.Int(1) {
+	if v, err := vm.Call(gm.Method("Saved", "Met")); err != nil || v != clrvm.Int(1) {
 		t.Errorf("met %v %v", v, err)
 	}
-	if _, err := vm.Call(gm.method("Saved", "Call"), clrvm.String("Ally")); err != nil {
+	if _, err := vm.Call(gm.Method("Saved", "Call"), clrvm.String("Ally")); err != nil {
 		t.Fatal(err)
 	}
 	if got := events(m); !slices.Equal(got, []string{"0 flag|nick|s:Ally"}) {
@@ -279,11 +280,11 @@ func TestPrefs(t *testing.T) {
 
 // TestStrings: .NET's string members, by the invariant culture.
 func TestStrings(t *testing.T) {
-	gm := build(t, options{})
-	vm := chatvm.New(gm.g).VM()
+	gm := chatvmtest.Build(t, chatvmtest.Options{})
+	vm := chatvm.New(gm.G).VM()
 	call := func(name string, args ...clrvm.Value) clrvm.Value {
 		t.Helper()
-		v, err := vm.Call(gm.method("Saved", name), args...)
+		v, err := vm.Call(gm.Method("Saved", name), args...)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -315,7 +316,7 @@ func TestStrings(t *testing.T) {
 // choice with its labels; played again with the answer it goes on, and
 // its events are those of a run given all the answers at once.
 func TestReplay(t *testing.T) {
-	g := build(t, options{}).g
+	g := chatvmtest.Build(t, chatvmtest.Options{}).G
 	s := chatvm.State{Prefs: chatvm.Prefs{}, Chapter: 0, Number: 1}
 	m, sp, err := chatvm.Play(g, s)
 	if err != nil || sp == nil {
@@ -359,7 +360,7 @@ func TestReplay(t *testing.T) {
 // reply the game couldn't type, and on a chapter that doesn't exist;
 // a machine that failed stays failed.
 func TestErrors(t *testing.T) {
-	g := build(t, options{spin: true}).g
+	g := chatvmtest.Build(t, chatvmtest.Options{Spin: true}).G
 	m := chatvm.New(g)
 	m.Budget = 1000
 	c, _ := choose(1)
@@ -370,7 +371,7 @@ func TestErrors(t *testing.T) {
 		t.Errorf("after: %v", err)
 	}
 	for _, script := range []string{"Bob", "<Bob~"} {
-		g := build(t, options{script: script}).g
+		g := chatvmtest.Build(t, chatvmtest.Options{Script: script}).G
 		c, _ := choose(1)
 		if err := chatvm.New(g).Run(0, 1, c); !errors.Is(err, chatvm.ErrTyped) {
 			t.Errorf("%q: %v", script, err)
@@ -387,15 +388,15 @@ func TestErrors(t *testing.T) {
 // the store. As the game is, chapter 2 played after chapter 1 on one
 // machine is chapter 2 played alone from the values chapter 1 left.
 func TestOwnState(t *testing.T) {
-	for _, o := range []options{{keeps: 1}, {keeps: 2}, {platform: 1}, {platform: 2}} {
+	for _, o := range []chatvmtest.Options{{Keeps: 1}, {Keeps: 2}, {Platform: 1}, {Platform: 2}} {
 		var err error
-		o.findErr = &err
-		build(t, o)
+		o.FindErr = &err
+		chatvmtest.Build(t, o)
 		if !errors.Is(err, chatvm.ErrShape) {
 			t.Errorf("%+v: %v", o, err)
 		}
 	}
-	g := build(t, options{}).g
+	g := chatvmtest.Build(t, chatvmtest.Options{}).G
 	m := chatvm.New(g)
 	if err := m.Run(0, 1, chatvm.Replay([]int{1})); err != nil {
 		t.Fatal(err)
@@ -420,13 +421,13 @@ func TestOwnState(t *testing.T) {
 func TestStubResults(t *testing.T) {
 	is := func(r clrtest.T) func(clrtest.T) clrtest.T { return func(clrtest.T) clrtest.T { return r } }
 	for i, r := range []func(clrtest.T) clrtest.T{is(clrtest.I8), is(clrtest.U8), is(clrtest.R8), is(clrtest.IntPtr), func(spot clrtest.T) clrtest.T { return spot }} {
-		g := build(t, options{result: r}).g
+		g := chatvmtest.Build(t, chatvmtest.Options{Result: r}).G
 		if err := chatvm.New(g).Run(0, 1, chatvm.Replay([]int{1})); !errors.Is(err, chatvm.ErrStubResult) {
 			t.Errorf("result %d: %v", i, err)
 		}
 	}
-	for i, r := range []clrtest.T{i4, r4, str, boolT} {
-		g := build(t, options{result: is(r)}).g
+	for i, r := range []clrtest.T{clrtest.I4, clrtest.R4, clrtest.String, clrtest.Bool} {
+		g := chatvmtest.Build(t, chatvmtest.Options{Result: is(r)}).G
 		if err := chatvm.New(g).Run(0, 1, chatvm.Replay([]int{1})); err != nil {
 			t.Errorf("result %d: %v", i, err)
 		}
