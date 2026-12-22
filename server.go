@@ -105,10 +105,6 @@ type server struct {
 
 	clips clipCache // the sound clips posted, read outside s.mu (audio.go)
 
-	// draftCaps, if set, says in place of the bot whether a network can
-	// play a story's drafts (canDraft): for tests.
-	draftCaps func(network string) bool
-
 	saveMu sync.Mutex // one save at a time, so the last one written is the newest
 }
 
@@ -254,6 +250,10 @@ func (s *server) finish(st saved) {
 				groups[id] = true
 			}
 			if p := c.Play; p != nil {
+				// signalbot holds editable posts in memory only: an
+				// unfinished draft goes on in a new post, never an edit of
+				// a post it forgot on its own restart.
+				p.DraftPosts = nil
 				mixed := p.Open && p.AskPost != "" && len(p.SpeechKeys) > 0
 				if mixed {
 					p.SpeechKeys = nil
