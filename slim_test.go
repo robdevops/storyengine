@@ -17,6 +17,8 @@ import (
 	"github.com/robdevops/storyengine/internal/axml/axmltest"
 	"github.com/robdevops/storyengine/internal/crunch"
 	"github.com/robdevops/storyengine/internal/fungus/fungustest"
+	"github.com/robdevops/storyengine/internal/i2"
+	"github.com/robdevops/storyengine/internal/i2/i2test"
 	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/unitytest"
 	"github.com/robdevops/storyengine/story"
@@ -348,8 +350,10 @@ func TestSlimFixFile(t *testing.T) {
 
 // TestSlimRefused: slim needs one package and at most one -o; it writes
 // no copy over the package itself, nor by a name storyengine wouldn't
-// read, of a package with no story, or of a Unity build made with IL2CPP
-// or for Android.
+// read, of a package with no story, or of a Unity build with no .NET
+// code whose IL2CPP code can't be copied: with no metadata, for a
+// computer or Android, an APK or a zip of split APKs; or without its
+// native library, in the APK or the ABI's split.
 func TestSlimRefused(t *testing.T) {
 	root := t.TempDir()
 	writeFiles(t, root, map[string]string{
@@ -358,6 +362,11 @@ func TestSlimRefused(t *testing.T) {
 		"il2cpp.zip":  string(zipTree(t, "Garden", map[string][]byte{gardenData + "/globalgamemanagers": []byte("gm"), gardenData + "/il2cpp_data/Metadata/global-metadata.dat": []byte("meta")}, false)),
 		"android.zip": zipOf(t, map[string]string{"base.apk": zipOf(t, map[string]string{"assets/bin/Data/data.unity3d": "data", "classes.dex": "dex"})}),
 		"android.apk": zipOf(t, map[string]string{"assets/bin/Data/data.unity3d": "data", "classes.dex": "dex"}),
+		"nolib.apk":   zipOf(t, map[string]string{"assets/bin/Data/data.unity3d": "data", "assets/bin/Data/Managed/Metadata/global-metadata.dat": "meta"}),
+		"nolib.zip": zipOf(t, map[string]string{
+			"base.apk":             zipOf(t, map[string]string{"assets/bin/Data/data.unity3d": "data", "assets/bin/Data/Managed/Metadata/global-metadata.dat": "meta"}),
+			"config.arm64_v8a.apk": zipOf(t, map[string]string{"lib/arm64-v8a/libunity.so": "so"}),
+		}),
 	})
 	pkg := filepath.Join(root, "g.apk")
 	for _, args := range [][]string{{pkg, pkg}, {pkg, "-x"}, {pkg, "-o"}, {pkg, "-o", "a.apk", "-o", "b.apk"}} {
@@ -374,8 +383,10 @@ func TestSlimRefused(t *testing.T) {
 		{[]string{filepath.Join(root, "g.txt")}, "not a game package file"},
 		{[]string{filepath.Join(root, "none.zip")}, "nothing to slim, as storyengine reads no story in it"},
 		{[]string{filepath.Join(root, "il2cpp.zip")}, "slim is not supported yet for this kind of package: a Unity build made with IL2CPP"},
-		{[]string{filepath.Join(root, "android.zip")}, "slim is not supported yet for this kind of package: a Unity build for Android\"\n"},
-		{[]string{filepath.Join(root, "android.apk")}, "slim is not supported yet for this kind of package: a Unity build for Android\"\n"},
+		{[]string{filepath.Join(root, "android.zip")}, "slim is not supported yet for this kind of package: a Unity build made with IL2CPP, with no .NET code in its Managed folder\"\n"},
+		{[]string{filepath.Join(root, "android.apk")}, "slim is not supported yet for this kind of package: a Unity build made with IL2CPP, with no .NET code in its Managed folder\"\n"},
+		{[]string{filepath.Join(root, "nolib.apk")}, "slim is not supported yet for this kind of package: a Unity build made with IL2CPP, without its native library, libil2cpp.so\"\n"},
+		{[]string{filepath.Join(root, "nolib.zip")}, "slim is not supported yet for this kind of package: a Unity build made with IL2CPP, without its native library, libil2cpp.so\"\n"},
 	} {
 		if out, code := slimOut(c.args...); code != 1 || !strings.Contains(out, c.want) {
 			t.Errorf("%q: %d\n%s", c.args, code, out)
@@ -695,9 +706,10 @@ func spoilZip(t *testing.T, p, base string) {
 	os.WriteFile(p, b.Bytes(), 0o600)
 }
 
-// TestSlimUnityFolderRefused: a Unity build in a folder made with IL2CPP,
-// or for Android, an app unpacked into a folder, is not slimmed, nor
-// a folder with no build in it.
+// TestSlimUnityFolderRefused: a Unity build in a folder with no .NET
+// code whose IL2CPP code can't be copied, as it has no native library
+// beside its data folder, or no metadata, as an app unpacked into a
+// folder, is not slimmed, nor a folder with no build in it.
 func TestSlimUnityFolderRefused(t *testing.T) {
 	root := t.TempDir()
 	writeTree(t, filepath.Join(root, "il2cpp"), map[string][]byte{
@@ -709,8 +721,8 @@ func TestSlimUnityFolderRefused(t *testing.T) {
 	writeTree(t, filepath.Join(root, "none"), map[string][]byte{"notes/readme.md": []byte("Alice")})
 	t.Chdir(t.TempDir())
 	for dir, want := range map[string]string{
-		"il2cpp":  "slim is not supported yet for this kind of build: a Unity build made with IL2CPP",
-		"android": "slim is not supported yet for this kind of build: a Unity build for Android\"\n",
+		"il2cpp":  "slim is not supported yet for this kind of build: a Unity build made with IL2CPP, without its native library, GameAssembly.so\"\n",
+		"android": "slim is not supported yet for this kind of build: a Unity build made with IL2CPP, with no .NET code in its Managed folder\"\n",
 		"none":    "no game package in it (.apk, .zip, .xapk, .apks or .apkm), nor a Unity build",
 	} {
 		if out, code := slimOut(filepath.Join(root, dir)); code != 1 || !strings.Contains(out, want) {
@@ -1253,5 +1265,226 @@ func TestSlimInkMapPrint(t *testing.T) {
 		if err != nil || err2 != nil || !bytes.Equal(a, c) {
 			t.Errorf("%q drawn differently: %v %v", fm.key(vars), err, err2)
 		}
+	}
+}
+
+// slimCanvasData is the bundle of an Android build of glueGraph made
+// with IL2CPP, with its terms in English and German and the game's words
+// (wordTerms).
+func slimCanvasData() []byte {
+	langs := glueLangs("en", "de")
+	var terms []i2test.Term
+	for i, k := range []string{"Tag1/hello", "Tag1/answer", "Tag1/bye"} {
+		terms = append(terms, i2test.Term{Key: k, Texts: []string{glueTexts["en"][i], glueTexts["de"][i]}})
+	}
+	terms = append(terms, wordTerms()...)
+	var bun unitytest.Bundle
+	fs := glueGraph().FS()
+	for _, name := range slices.Sorted(maps.Keys(fs)) {
+		bun.Add(name, fs[name], true)
+	}
+	src := i2test.Build{NoResources: true, Sources: []i2test.Source{{Name: i2.GlobalName, Body: i2test.Asset(langs, terms, i2test.Options{})}}}
+	bun.Add("resources.assets", src.FS()["resources.assets"], true)
+	return bun.Bytes()
+}
+
+// The files of an Android build made with IL2CPP that slim keeps.
+const (
+	slimBundle = glueAndroid + "/data.unity3d"
+	slimMeta   = glueAndroid + "/Managed/Metadata/global-metadata.dat"
+	slimLib    = "lib/arm64-v8a/libil2cpp.so"
+)
+
+// zipStoring is a zip of files, each deflated but those in stored.
+func zipStoring(t *testing.T, files map[string][]byte, stored ...string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		h := &zip.FileHeader{Name: name, Method: zip.Deflate}
+		if slices.Contains(stored, name) {
+			h.Method = zip.Store
+		}
+		w, err := z.CreateHeader(h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(files[name]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+// slimCanvasFiles are the files of an APK of glueGraph made with
+// IL2CPP, with the game's words, its manifest of the app
+// org.example.alice and its bundle stored, plus a library, the dex code
+// and another library no story reads; and its native library.
+func slimCanvasFiles(t *testing.T) (apk map[string][]byte, lib []byte) {
+	t.Helper()
+	bin, meta := glueIL2CPP(t)
+	return map[string][]byte{
+		manifestFile:                axmltest.Manifest("org.example.alice", true, false),
+		slimBundle:                  slimCanvasData(),
+		slimMeta:                    meta,
+		"lib/arm64-v8a/libunity.so": []byte("ELF unity"),
+		"lib/arm64-v8a/libextra.so": []byte("ELF extra"),
+		"classes.dex":               []byte("dex"),
+	}, bin
+}
+
+// slimCanvasKept checks that the slim copy at dest holds just the four
+// files of an IL2CPP build slim keeps, the bundle stored and the rest
+// deflated, and reads the same two stories as the package at pkg, the
+// game's words included, as the same app.
+func slimCanvasKept(t *testing.T, pkg, dest string) {
+	t.Helper()
+	zr, err := zip.OpenReader(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, f := range zr.File {
+		names = append(names, f.Name)
+		if want := f.Name == slimBundle; (f.Method == zip.Store) != want {
+			t.Errorf("%s: method %d", f.Name, f.Method)
+		}
+	}
+	zr.Close()
+	if want := []string{manifestFile, slimMeta, slimBundle, slimLib}; !slices.Equal(slices.Sorted(slices.Values(names)), want) {
+		t.Errorf("kept %q", names)
+	}
+	if got := unityZipData(dest); got != glueAndroid {
+		t.Errorf("the copy's data folder %q", got)
+	}
+	if a, b := readApp(pkg), readApp(dest); a != "org.example.alice" || b != a {
+		t.Errorf("apps %q and %q", a, b)
+	}
+	vs, notes := scanPackage(dest, "alice")
+	if got := ids(vs); !slices.Equal(got, []string{"alice_en", "alice_de"}) || len(notes) != 0 {
+		t.Fatalf("ids %v, notes %q", got, notes)
+	}
+	for i, v := range vs {
+		st, err := readVariant(v)
+		if err != nil {
+			t.Fatalf("%s: %v", v.id, err)
+		}
+		if !storyHas(st, glueTexts[v.unityLang][1]) {
+			t.Errorf("%s: not in its language", v.id)
+		}
+		if got, want := renderedLine(t, st, st.Busy), "["+wordTerms()[0].Texts[i]+"]"; got != want {
+			t.Errorf("%s: busy %q, want %q", v.id, got, want)
+		}
+		if len(st.Checkpoints) != 1 || st.Checkpoints[0].Text != wordTerms()[2].Texts[i]+" 1" {
+			t.Errorf("%s: checkpoints %+v", v.id, st.Checkpoints)
+		}
+	}
+}
+
+// TestSlimIL2CPP: an Android package of a Unity build made with IL2CPP
+// is slimmed: its copy keeps, whole, its bundle, stored, its metadata,
+// its native library and its manifest, and drops its other libraries
+// and dex code. It plays the same in both its languages, the game's
+// words included, and is the same app: beside the package, one of the
+// two is left out. A copy without its library is noted as one to
+// remake, as its reading looks for the library.
+func TestSlimIL2CPP(t *testing.T) {
+	resetCanvasGames(t)
+	files, lib := slimCanvasFiles(t)
+	files[slimLib] = lib
+	root := t.TempDir()
+	pkg := filepath.Join(root, "alice", "alice.apk")
+	writeTree(t, filepath.Dir(pkg), map[string][]byte{"alice.apk": zipStoring(t, files, slimBundle)})
+	dest := filepath.Join(root, "alice.slim.zip")
+	out, code := slimOut("-v", pkg, "-o", dest)
+	if want := "4 of its 7 files kept (1 scene and asset files, 2 code, 0 resource files of pictures)"; code != 0 || !strings.Contains(out, want) || !strings.Contains(out, "plays the same: 2 stories") {
+		t.Fatalf("slim: %d, want %q\n%s", code, want, out)
+	}
+	slimCanvasKept(t, pkg, dest)
+	sameCheck(t, pkg, dest)
+	if got := slices.Sorted(slices.Values(listOf(t, dest).Files)); !slices.Equal(got, []string{"classes.dex", "lib/arm64-v8a/libextra.so", "lib/arm64-v8a/libunity.so"}) {
+		t.Errorf("left out %q", got)
+	}
+	b, err := os.ReadFile(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTree(t, filepath.Dir(pkg), map[string][]byte{"alice.slim.zip": b})
+	_, notes := droppedIn(filepath.Dir(pkg), nil)
+	if len(notes) != 1 || !strings.Contains(notes[0], "left out: it is the same app as alice.apk, org.example.alice") {
+		t.Errorf("together: %q", notes)
+	}
+
+	bad := withoutKept(t, dest, slimLib)
+	note := bad + ": slim copy left out 1 file this storyengine reads (1 code file); " + slimRemake
+	if out, _ := checkOut("-q", bad); !strings.Contains(out, note) {
+		t.Errorf("check: want %q\n%s", note, out)
+	}
+	if out, _ := checkOut("-q", dest); strings.Contains(out, "slim copy") {
+		t.Errorf("check of the copy as made:\n%s", out)
+	}
+}
+
+// TestSlimIL2CPPSplit: a zip of split APKs of a Unity build made with
+// IL2CPP, as the Play Store gives one, its data folder in base.apk and
+// its native library in its ABI's split, is slimmed to one APK of the
+// files kept, at their places in their APKs, with base.apk's manifest:
+// it reads the same stories, the game's words included, as the same
+// app, and its list names the files left out as the one APK would.
+func TestSlimIL2CPPSplit(t *testing.T) {
+	resetCanvasGames(t)
+	base, lib := slimCanvasFiles(t)
+	abi := map[string][]byte{manifestFile: []byte("split"), slimLib: lib}
+	for _, n := range []string{"lib/arm64-v8a/libunity.so", "lib/arm64-v8a/libextra.so"} {
+		abi[n] = base[n]
+		delete(base, n)
+	}
+	root := t.TempDir()
+	pkg := filepath.Join(root, "alice.zip")
+	writeTree(t, root, map[string][]byte{"alice.zip": zipBytes(t, map[string][]byte{
+		"base.apk":             zipStoring(t, base, slimBundle),
+		"config.arm64_v8a.apk": zipBytes(t, abi, true),
+		"config.xxhdpi.apk":    zipBytes(t, map[string][]byte{"res/x.png": []byte("png")}, true),
+	}, true)})
+	dest := filepath.Join(t.TempDir(), "alice.slim.zip")
+	out, code := slimOut("-v", pkg, "-o", dest)
+	if want := "4 of its 9 files kept (1 scene and asset files, 2 code, 0 resource files of pictures)"; code != 0 || !strings.Contains(out, want) || !strings.Contains(out, "plays the same: 2 stories") {
+		t.Fatalf("slim: %d, want %q\n%s", code, want, out)
+	}
+	slimCanvasKept(t, pkg, dest)
+	if got := slices.Sorted(slices.Values(listOf(t, dest).Files)); !slices.Equal(got, []string{"classes.dex", "lib/arm64-v8a/libextra.so", "lib/arm64-v8a/libunity.so", "res/x.png"}) {
+		t.Errorf("left out %q", got)
+	}
+	if out, _ := checkOut("-q", dest); strings.Contains(out, "slim copy") {
+		t.Errorf("check of the copy:\n%s", out)
+	}
+}
+
+// TestSlimIL2CPPFolder: a computer's Unity build made with IL2CPP,
+// unpacked in a folder, is slimmed as a story in each of its languages:
+// the copy keeps its bundle, its metadata and the library beside its
+// data folder, at its place beside it, and not its player.
+func TestSlimIL2CPPFolder(t *testing.T) {
+	resetCanvasGames(t)
+	bin, meta := glueIL2CPP(t)
+	const data = "Bob_Data"
+	build := filepath.Join(t.TempDir(), "bob")
+	writeTree(t, build, map[string][]byte{
+		data + "/data.unity3d":                             slimCanvasData(),
+		data + "/il2cpp_data/Metadata/global-metadata.dat": meta,
+		"GameAssembly.so":                                  bin,
+		"UnityPlayer.so":                                   []byte("ELF player"),
+	})
+	t.Chdir(t.TempDir())
+	out, code := slimOut("-v", build)
+	dest, _ := filepath.Abs("bob.slim.zip")
+	if code != 0 || !strings.Contains(out, "3 of its 4 files kept (1 scene and asset files, 2 code,") || !strings.Contains(out, dest+": plays the same: 2 stories") {
+		t.Fatalf("slim: %d\n%s", code, out)
+	}
+	if got := zipNamesOf(t, dest); !slices.Equal(got, []string{data + "/data.unity3d", data + "/il2cpp_data/Metadata/global-metadata.dat", "GameAssembly.so"}) {
+		t.Errorf("kept %q", got)
 	}
 }
