@@ -120,7 +120,11 @@ func scanPackage(pkg, name string, report ...func(error)) ([]variant, []string) 
 	for i := range vs {
 		vs[i].archive = pkg
 	}
-	return vs, append(notes, fixNotes(pkg, meta, vs)...) // a Unity build's fix file has nothing to correct in it
+	notes = append(notes, fixNotes(pkg, meta, vs)...) // a Unity build's fix file has nothing to correct in it
+	if n := slimStaleNote(pkg); n != "" {
+		notes = append(notes, n)
+	}
+	return vs, notes
 }
 
 // packageStories is scanPackage without the package's fix files, and

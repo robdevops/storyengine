@@ -86,6 +86,78 @@ const (
 	unityCodeExt    = ".dll"
 )
 
+// slimRevision is the revision of what slim keeps, stamped on each copy
+// it writes (slimStamp). Bump it whenever slim starts keeping a file, or
+// a kind of file, it left out before: whenever what storyengine reads of
+// a package grows, so that a copy made before is missing it. A copy of an
+// older revision is then noted as one to remake (slimStaleNote). 1 is
+// the rules of the first copies, which carry no stamp.
+const slimRevision = 1
+
+// slimStampPrefix starts a slim copy's zip comment, followed by the
+// revision that made it.
+const slimStampPrefix = "storyengine slim revision "
+
+// slimStamp is the zip comment of a slim copy slim writes now.
+func slimStamp() string { return slimStampPrefix + strconv.Itoa(slimRevision) }
+
+// slimRevisionOf is the slim revision of the package at pkg, from its
+// zip comment, or 1 for an unstamped copy named as slim names one
+// (NAME.slim.zip); false for a package that is no slim copy, or can't
+// be read. Only the zip's end is read.
+func slimRevisionOf(pkg string) (int, bool) {
+	if comment, ok := zipComment(pkg); ok {
+		if n, err := strconv.Atoi(strings.TrimPrefix(comment, slimStampPrefix)); err == nil && strings.HasPrefix(comment, slimStampPrefix) {
+			return n, true
+		}
+	}
+	stem := strings.TrimSuffix(filepath.Base(pkg), filepath.Ext(pkg))
+	return 1, strings.HasSuffix(strings.ToLower(stem), slimSuffix)
+}
+
+// zipComment is the comment of the zip at path, if it has one short
+// enough to be a slim stamp; false else.
+func zipComment(path string) (string, bool) {
+	const eocd, eocdSize, maxComment = "PK\x05\x06", 22, 64
+	f, err := os.Open(path)
+	if err != nil {
+		return "", false
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return "", false
+	}
+	n := min(info.Size(), eocdSize+maxComment)
+	tail := make([]byte, n)
+	if _, err := f.ReadAt(tail, info.Size()-n); err != nil {
+		return "", false
+	}
+	for i := len(tail) - eocdSize; i >= 0; i-- {
+		if string(tail[i:i+4]) != eocd {
+			continue
+		}
+		size := int(tail[i+20]) | int(tail[i+21])<<8
+		if i+eocdSize+size == len(tail) {
+			return string(tail[i+eocdSize:]), size > 0
+		}
+	}
+	return "", false
+}
+
+// slimStaleNote is the note on the package at pkg if it is a slim copy
+// made by an older storyengine, without files this one can read; ""
+// else.
+func slimStaleNote(pkg string) string {
+	if rev, ok := slimRevisionOf(pkg); ok && rev < slimRevision {
+		return pkg + ": " + slimStaleText
+	}
+	return ""
+}
+
+// slimStaleText is what slimStaleNote says of a package.
+const slimStaleText = "slim copy from an older storyengine; remake it with storyengine slim on the full package"
+
 // unityStreamExts end the names of a Unity build's resource files.
 var unityStreamExts = []string{".ress", ".resource"}
 
@@ -1315,7 +1387,15 @@ func writeSlimStep(pkg string, w io.Writer, uses slimUses, step func(done, total
 	if err != nil {
 		return slimKept{}, err
 	}
-	return kept, zw.Close()
+	return kept, closeSlim(zw)
+}
+
+// closeSlim finishes the slim copy zw, stamped with slimRevision.
+func closeSlim(zw *zip.Writer) error {
+	if err := zw.SetComment(slimStamp()); err != nil {
+		return err
+	}
+	return zw.Close()
 }
 
 // stepReaderAt is r, of size bytes, calling step, if it isn't nil, with
@@ -1529,7 +1609,7 @@ func writeSlimBuild(dir, data, at string, w io.Writer, uses slimUses, step func(
 	if step != nil {
 		step(total, total)
 	}
-	return kept, zw.Close()
+	return kept, closeSlim(zw)
 }
 
 // slimUnsupportedDir is the kind of Unity build whose data folder is

@@ -902,6 +902,15 @@ map drawn the same, as pixels, for the first values tried, with each
 file the map draws with for any of them, or kept for values not tried, the same bytes. If anything
 differs, nothing is written, and slim says which story differs.
 
+Each copy is stamped, in its zip comment, with the revision of what
+slim keeps (`storyengine slim revision N`), which grows whenever slim
+starts keeping something it left out before; a copy with no stamp but
+named `NAME.slim.zip` is of the first revision. A copy from an older
+revision can be missing files this storyengine reads: the bot logs
+`NAME: slim copy from an older storyengine; remake it with storyengine
+slim on the full package` when it reads one, and `storyengine check`
+says the same, but it is read and played as before.
+
 By default the copy is written to the current folder, or to its
 `slim/` folder for a package in it, named for the package with
 `.slim.zip` in place of its extension (`game.apk` gives
