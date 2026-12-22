@@ -352,7 +352,7 @@ Or by hand:
        "pick": {"tool": "pick", "direct": true}
      },
      "addon": {"chats": ["<group ID>"], "dms": true, "post": true, "react": true,
-               "watch": true, "watch_max": "48h", "dm_from_groups": true, "names": true, "handles": true,
+               "watch": true, "watch_max": "48h", "dm_from_groups": true, "names": true, "handles": false,
                "model": {"per_hour": 60, "max_tokens": 300},
                "rate": {"per_minute": 40, "burst": 10}}
    }
@@ -393,11 +393,12 @@ Or by hand:
    then the screen name, not asked; without it (or with no username
    there) the screen name is the display name's first word, and is
    asked only where neither is known. Each works without the other;
-   the log says once which one would have helped. On Signal, a username
-   isn't shown on a profile or in a group, so leave `handles` off there
-   unless it is fine for a game to post it (signalbot's PRIVACY.md);
-   `handles` needs a signalbot that has it, and older ones refuse the
-   key, so leave it out for those.
+   the log says, once for each, when it would have helped. The example leaves
+   `handles` off: turn it on where usernames are public anyway, as on
+   Telegram, Discord and Slack. On Signal, a username isn't shown on a
+   profile or in a group, so keep it off there unless it is fine for a
+   game to post it (signalbot's PRIVACY.md). `handles` needs a signalbot
+   that has it, and older ones refuse the key, so leave it out for those.
    The names are kept in memory only, beyond what a game saves of them.
    `rate` is how many posts a minute signalbot lets it make in
    a chat, and how many at once: a post over it is dropped, so the engine

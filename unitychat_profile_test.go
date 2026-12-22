@@ -321,6 +321,32 @@ func TestChatNamesHintEach(t *testing.T) {
 	}
 }
 
+// TestChatNamesHintHandlesFirst: a missing username, logged first,
+// doesn't use up the names line: a later reader with no display name
+// still gets it, and each line is logged once.
+func TestChatNamesHintHandlesFirst(t *testing.T) {
+	r, _ := namedRig(t)
+	r.storyNamed("chat", "Alice Liddell", "")
+	r.clock.advance(time.Minute)
+	r.storyNamed("", "Alice Liddell", "")
+	r.clock.advance(time.Minute)
+	r.ops()
+	if l := r.logs.String(); strings.Count(l, handlesHint) != 1 || strings.Contains(l, namesHint) {
+		t.Fatalf("after a display name with no username:\n%s", l)
+	}
+	in := draftNets["signal"]
+	ctx := from(aliceDM, alice, r.clock.Now())
+	ctx.Buttons, ctx.Handle = true, "alice99"
+	ctx.Network, ctx.Edit, ctx.EditLimit, ctx.EditWindow, ctx.Styles = in.Network, in.Edit, in.EditLimit, in.EditWindow, in.Styles
+	r.c.tool(storyTool, map[string]string{"args": "chat"}, ctx)
+	r.clock.advance(time.Minute)
+	r.ops()
+	l := r.logs.String()
+	if n, h := strings.Count(l, namesHint), strings.Count(l, handlesHint); n != 1 || h != 1 || hintLines(l) != 2 {
+		t.Errorf("%d names hints, %d handles hints:\n%s", n, h, l)
+	}
+}
+
 // TestChatNamesResume: a play saved at either name question, asked
 // with nothing to offer, asks it again once resumed by a reader whose
 // chat network gives names, offering the answer: at the name, the
