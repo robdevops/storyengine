@@ -311,43 +311,46 @@ func (s *Story) HasPlayDelay() bool {
 // Imgs is the name of each picture the story's <<img>> macros show, once
 // each, in order; for an engine story, every picture its Engine can show.
 func (s *Story) Imgs() []string {
-	if s.Engine != nil {
-		pictures, _ := s.Engine.Assets()
-		return sortedOnce(pictures)
-	}
-	var out []string
-	for _, p := range s.Passages {
-		for _, pc := range split(p.Body) {
-			if m, rest := macroName(pc.text); pc.kind == "macro" && (m == "img" || m == "offerimg") {
-				if name := imgName(rest); name != "" && !slices.Contains(out, name) {
-					out = append(out, name)
-				}
-			}
-		}
-	}
-	slices.Sort(out)
-	return out
+	pictures, _ := s.Media()
+	return pictures
 }
 
 // Sounds is the name of each clip the story's <<audio>> macros play, once
 // each, in order; for an engine story, every clip its Engine can play.
 func (s *Story) Sounds() []string {
+	_, sounds := s.Media()
+	return sounds
+}
+
+// Media is Imgs and Sounds, the story read once for both.
+func (s *Story) Media() (pictures, sounds []string) {
 	if s.Engine != nil {
-		_, sounds := s.Engine.Assets()
-		return sortedOnce(sounds)
+		pictures, sounds := s.Engine.Assets()
+		return sortedOnce(pictures), sortedOnce(sounds)
 	}
-	var out []string
 	for _, p := range s.Passages {
 		for _, pc := range split(p.Body) {
-			if m, rest := macroName(pc.text); pc.kind == "macro" && m == "audio" {
-				if name := imgName(rest); name != "" && !slices.Contains(out, name) {
-					out = append(out, name)
-				}
+			if pc.kind != "macro" {
+				continue
+			}
+			m, rest := macroName(pc.text)
+			var to *[]string
+			switch m {
+			case "img", "offerimg":
+				to = &pictures
+			case "audio":
+				to = &sounds
+			default:
+				continue
+			}
+			if name := imgName(rest); name != "" && !slices.Contains(*to, name) {
+				*to = append(*to, name)
 			}
 		}
 	}
-	slices.Sort(out)
-	return out
+	slices.Sort(pictures)
+	slices.Sort(sounds)
+	return pictures, sounds
 }
 
 // sortedOnce is names sorted, each once, in a new slice, with no empty

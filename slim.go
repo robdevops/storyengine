@@ -823,7 +823,7 @@ func pictureCheck(b *bytes.Buffer, v variant, st *story.Story, pics map[string]b
 			fmt.Fprintf(b, "%q: %x\n", file, sha256.Sum256(data))
 		}
 	}
-	voices, files := storyPictures(v, st)
+	voices, files := storyPictures(v, st, st.Imgs())
 	for _, f := range voices {
 		check(f, st.Voices.Open)
 	}
@@ -843,8 +843,8 @@ func pictureCheck(b *bytes.Buffer, v variant, st *story.Story, pics map[string]b
 
 // storyPictures is the file of every picture that st, the story of
 // variant v, can put up, as pictureCheck reads them: the voices' ones,
-// if they have a reader, and the others.
-func storyPictures(v variant, st *story.Story) (voices, files []string) {
+// if they have a reader, and the others, of imgs, st's Imgs, among them.
+func storyPictures(v variant, st *story.Story, imgs []string) (voices, files []string) {
 	if vc := st.Voices; vc != nil && vc.Open != nil {
 		for _, f := range append([]string{vc.Call}, speakerPictures(vc)...) {
 			if f != "" {
@@ -852,7 +852,7 @@ func storyPictures(v variant, st *story.Story) (voices, files []string) {
 			}
 		}
 	}
-	files = st.Imgs()
+	files = imgs
 	if st.Engine != nil {
 		files = layers(files)
 	}

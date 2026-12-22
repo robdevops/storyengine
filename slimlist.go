@@ -268,11 +268,12 @@ func storyUses(vs []variant, sts []*story.Story) slimUses {
 				uses.looked[f] = true
 			}
 		}
-		voices, files := storyPictures(v, st)
+		imgs, sounds := st.Media()
+		voices, files := storyPictures(v, st, imgs)
 		for _, f := range slices.Concat(voices, files) {
 			uses.pics[f] = true
 		}
-		for _, f := range st.Sounds() {
+		for _, f := range sounds {
 			uses.sounds[f] = true
 		}
 		if m, ok := st.Map.(*storyMap); ok && m != nil {
