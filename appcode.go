@@ -87,8 +87,11 @@ var (
 type pkgApp struct {
 	id   string // the app's package id, "" if it has none
 	once sync.Once
-	dex  [][]byte
-	code appCode
+	dex  [][]byte // its code, if given here rather than by readDex
+	// readDex reads its code, its classes*.dex files, when first asked
+	// for; nil if it is given in dex.
+	readDex func() [][]byte
+	code    appCode
 	// open reads a file of the app beside its assets/, by its path in
 	// the app, "res/…", at most limit bytes; nil if it can't.
 	open  func(name string, limit uint64) ([]byte, error)
@@ -131,7 +134,13 @@ func (p *pkgApp) get() *appCode {
 	if p == nil {
 		return nil
 	}
-	p.once.Do(func() { p.code, p.screens, p.dex = readAppCode(p.dex), readScreenCode(p.dex), nil })
+	p.once.Do(func() {
+		dex := p.dex
+		if p.readDex != nil {
+			dex = p.readDex()
+		}
+		p.code, p.screens, p.dex, p.readDex = readAppCode(dex), readScreenCode(dex), nil, nil
+	})
 	return &p.code
 }
 

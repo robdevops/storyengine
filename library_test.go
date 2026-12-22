@@ -591,3 +591,63 @@ func TestPictureCacheEvictsLeastRecentlyUsedAttachment(t *testing.T) {
 		t.Fatalf("unexpected cache reads or size: %v, %d bytes", reads, s.pictureBytes)
 	}
 }
+
+// TestCodeOnDemand: a package's code is read only when asked for, so a
+// story from the story cache that uses none of it reads none of it, and
+// one that does still runs its macro and shows its pictures from it, as
+// one read afresh does.
+func TestCodeOnDemand(t *testing.T) {
+	for _, tc := range []struct {
+		name, game string
+		rules      bool
+	}{
+		{"rules", lightGame, true},
+		{"none", ":: Start\nAlice waits.\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			pkg := filepath.Join(dir, "game.zip")
+			writeFiles(t, dir, map[string]string{"game.zip": lightPackageOf(t, tc.game)})
+			vs, notes := scanPackage(pkg, "light")
+			if len(vs) != 1 || vs[0].app == nil || vs[0].app.dex != nil || vs[0].app.readDex == nil {
+				t.Fatalf("scanned %d variants, notes %q: its code is read before it is asked for", len(vs), notes)
+			}
+			if _, dex, _, err := readPackage(pkg); err != nil || len(dex) != 1 || len(vs[0].app.readDex()) != 1 || string(vs[0].app.readDex()[0]) != string(dex[0]) {
+				t.Fatalf("the code read on demand is not readPackage's: %v", err)
+			}
+			fresh := readVariants(vs)
+			key := packageKey(vs, readerCacheRevisions)
+			path := filepath.Join(dir, "state", "game.cache")
+			if err := saveReads(path, key, fresh); err != nil {
+				t.Fatal(err)
+			}
+			again, _ := scanPackage(pkg, "light")
+			if packageKey(again, readerCacheRevisions) != key {
+				t.Fatal("a second scan changed the cache key")
+			}
+			reads := cachedReads(path, key, again)
+			if reads == nil {
+				t.Fatal("cache miss")
+			}
+			st, want := reads[0].st, fresh[0].st
+			if got := again[0].app.readDex == nil; got != tc.rules {
+				t.Errorf("code read from a cache hit = %t, want %t", got, tc.rules)
+			}
+			if (st.Macros["glow"] != nil) != tc.rules || (st.Picture != nil) != tc.rules || (want.Macros["glow"] != nil) != tc.rules {
+				t.Fatalf("cached macros %v, picture %v; fresh macros %v", st.Macros, st.Picture, want.Macros)
+			}
+			if !tc.rules {
+				return
+			}
+			v := story.Vars{}
+			r, err := st.Render(st.Passages["Start"], v, story.Visits{})
+			if err != nil || r.Lines[0] != "Alice sees 8." || v["light"] != 8.0 {
+				t.Errorf("lines %q, light %#v, %v", r.Lines, v["light"], err)
+			}
+			r, err = st.Render(st.Passages["Win"], story.Vars{"won": 0.0}, story.Visits{})
+			if err != nil || len(r.Pictures) == 0 || r.Pictures[0] != "res/drawable/a.png" {
+				t.Errorf("pictures %v, %v", r.Pictures, err)
+			}
+		})
+	}
+}
