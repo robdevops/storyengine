@@ -146,7 +146,7 @@ func xnbPrefix(b []byte) []byte {
 	return c
 }
 
-// inkLearned counts the engines built by learning and calibrating, not
+// inkLearned counts the engines built by learning, not
 // from a stored configuration, for tests.
 var inkLearned atomic.Int64
 
@@ -162,8 +162,8 @@ type inkBuild struct {
 
 // buildInk builds the engine of v, a compiled-ink variant: its parts
 // loaded from its package's shared files in play order, then from conf,
-// a stored Engine.Conf, if it is one for them, else learned (Learn, the
-// detection and calibration of New) with the package's pictures and
+// a stored Engine.Conf, if it is one for them, else learned (Learn and
+// the detection of New) with the package's pictures and
 // clips and v's strings table. Learning, it also finds v's journey map
 // (inkMapOf), whose place global the engine follows. A part that
 // ink.Load or ink.New refuses refuses v.
@@ -198,7 +198,7 @@ func buildInk(v variant, conf []byte) (inkBuild, error) {
 	lang, _ := langOf(v.id)
 	table := inkStrings(v)
 	opt := inkchat.Options{Lang: lang, Strings: table, Pictures: x.pictures, Voices: x.voices}
-	m, mapNotes := inkMapOf(v, parts, TextureIndex{Size: x.sizes, Read: files.read}, table)
+	m, mapNotes := inkMapOf(v, parts, TextureIndex{Size: x.sizes, Read: files.read, tiles: &files.tiles}, table)
 	if m != nil {
 		opt.Track = m.variable()
 	}
@@ -261,7 +261,7 @@ func inkMapOf(v variant, parts []*ink.Program, textures TextureIndex, table map[
 // inkStored is what a compiled-ink story keeps as its EngineConf, which
 // a cache keeps: its engine's configuration (Engine.Conf) and its
 // journey map's layout, if it has one, so that a cache hit rebuilds both
-// with no learning, calibration or seam scoring.
+// with no learning or seam scoring.
 type inkStored struct {
 	Engine json.RawMessage `json:"engine"`
 	Map    *inkMapLayout   `json:"map,omitempty"`
@@ -372,7 +372,7 @@ func readInk(v variant) (*story.Story, error) {
 }
 
 // lazyEngine is a compiled-ink story's Engine on a cache hit: built
-// from its stored configuration, with no learning or calibration, in
+// from its stored configuration, with no learning, in
 // the background once start is called, never under the server's lock.
 // Until it is built (Ready), Has accepts what an Engine's ids look like,
 // and Endings, Sites and Assets are none; Step, Carry, Check and Run

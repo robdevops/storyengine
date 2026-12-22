@@ -159,10 +159,9 @@ func engine(t *testing.T, opt Options, tales ...tale) *Engine {
 	return e
 }
 
-// withK makes e play at the long-wait factor k, as if calibration had
-// found it.
+// withK makes e play at the long-wait factor k.
 func withK(e *Engine, k float64) *Engine {
-	e.k, e.sharp = k, true
+	e.k = k
 	e.SetCache(cacheSize)
 	return e
 }

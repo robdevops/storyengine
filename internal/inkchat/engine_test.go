@@ -419,8 +419,8 @@ func TestMarkAtMenu(t *testing.T) {
 	}
 }
 
-// calibTale has clock lines that agree with waits at k = 3.
-func calibTale(s set) tale {
+// clockTale has clock lines that agree with waits at k = 3.
+func clockTale(s set) tale {
 	root := []any{"Alice = Start", "{C} 0:00"}
 	for _, h := range []int{1, 7, 13} {
 		root = append(root, "{C} "+strconv.Itoa(h)+":00", "Alice = Waiting", "{W} 2h", "{C} "+strconv.Itoa(h+6)+":00", "Alice = There")
@@ -428,25 +428,37 @@ func calibTale(s set) tale {
 	return tale{s: s, root: append(root, finish())}
 }
 
-func TestEngineCalibrate(t *testing.T) {
-	e := engine(t, Options{}, calibTale(setA))
-	if k, sharp := e.K(); k != 3 || !sharp {
-		t.Errorf("k %v sharp %v", k, sharp)
+func TestEngineLongWaitFactor(t *testing.T) {
+	e := engine(t, Options{}, clockTale(setA))
+	if k := e.K(); k != longWaitFactor {
+		t.Errorf("k %v", k)
 	}
-	// From a snapshot: no calibration, the same findings.
+	// From a snapshot: the same findings.
 	again, err := New(e.parts, nil, Options{Conf: e.Conf()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if k, sharp := again.K(); k != 3 || !sharp || !bytes.Equal(again.Conf(), e.Conf()) {
-		t.Errorf("from the snapshot: k %v sharp %v", k, sharp)
+	if k := again.K(); k != longWaitFactor || !bytes.Equal(again.Conf(), e.Conf()) {
+		t.Errorf("from the snapshot: k %v", k)
 	}
 	if _, err := New([]*ink.Program{mainTale(setA).load(t)}, nil, Options{Conf: e.Conf()}); err == nil {
 		t.Error("a snapshot of other parts was taken")
 	}
-	// A story with no clock keeps waits at face value.
-	if k, sharp := engine(t, Options{}, statusTale(setA)).K(); k != 1 || sharp {
-		t.Errorf("no clock: k %v sharp %v", k, sharp)
+	// A story with waits but no clock lines keeps waits at face value:
+	// its host learned with the lexicon, which has clock lines, its
+	// parts without it.
+	h := engine(t, Options{}, statusTale(setA)).host
+	bare := statusTale(setA)
+	bare.bare = true
+	face, err := New([]*ink.Program{bare.load(t)}, h, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k := face.K(); k != 1 {
+		t.Errorf("no clock lines: k %v", k)
+	}
+	if !slices.Contains(face.Notes(), "long-wait factor k = 1.0 (no clock lines, waits at face value)") {
+		t.Errorf("no clock lines: notes %q", face.Notes())
 	}
 }
 
@@ -847,7 +859,7 @@ func TestCheckAndNotes(t *testing.T) {
 			t.Errorf("the notes hold %q", w)
 		}
 	}
-	for _, want := range []string{"day counter: found", "floor set: 1 globals", "k = 3.0 (sharp)", "journey: a place global is followed"} {
+	for _, want := range []string{"day counter: found", "floor set: 1 globals", "long-wait factor k = 3.0", "journey: a place global is followed"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the notes lack %q:\n%s", want, text)
 		}

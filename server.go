@@ -386,7 +386,7 @@ func (s *server) loadStories() error {
 		}
 		var ids []string
 		var sts []*story.Story
-		reads, hit := s.packageReads(vs)
+		reads, hit := s.packageReads(vs, func() { s.reading(in, len(vs)) })
 		for i, v := range vs {
 			file := in + "/" + filepath.Base(v.file())
 			if !s.loadOne(files, file, v.id, func() read { return reads[i] }) {
@@ -1847,14 +1847,17 @@ func holdsGame(dir string) bool {
 	})
 }
 
+// reading tells the bot's log that a folder or package with n stories
+// is being read, not taken from the story cache, so that a slow read
+// shows which one it is on.
+func (s *server) reading(name string, n int) {
+	s.log.Log("info", fmt.Sprintf("%s: reading (%s)…", name, plural(n, "story", "stories")))
+}
+
 // readIn tells the bot's log how long a folder or package took to read,
 // with how many stories it has.
 func (s *server) readIn(name string, n int, began time.Time, hit bool) {
-	noun := "stories"
-	if n == 1 {
-		noun = "story"
-	}
-	line := fmt.Sprintf("%s: (%d %s) %s", name, n, noun, time.Since(began).Round(100*time.Millisecond))
+	line := fmt.Sprintf("%s: (%s) %s", name, plural(n, "story", "stories"), time.Since(began).Round(100*time.Millisecond))
 	if hit {
 		line += " (cached)"
 	}

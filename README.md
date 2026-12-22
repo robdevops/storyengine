@@ -303,9 +303,11 @@ Or by hand:
    ```
 
    **Startup cache.** The first load converts and checks each story package,
-   including `.slim.zip` archives. Later starts log `(cached)` for unchanged
-   packages. Keep the original files in place. The engine still scans the
-   archives and reconnects resources such as pictures and maps. Changes to
+   including `.slim.zip` archives, and logs `NAME: reading (N stories)…`
+   as each one starts, so a slow first start shows what it is on. Later
+   starts log `(cached)` for unchanged packages. Keep the original files
+   in place. The engine still scans the archives and reconnects
+   resources such as pictures and maps. Changes to
    an archive or its translation fixes invalidate that package.
    Routine StoryEngine updates keep the cache. Reader revisions invalidate
    only packages that use the affected reader, and the Android revision

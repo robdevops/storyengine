@@ -30,14 +30,6 @@ const (
 // generic budget of story.Engine); a Step that uses it up cuts the turn.
 const stepBudget = 10000
 
-// The calibration replay: seeded runs to the end, each segment between
-// two choices bounded (engineering limits far above any story's).
-const (
-	calibRuns    = 10
-	calibSegment = 10000
-	calibMenus   = 10000
-)
-
 var (
 	errBadTarget = errors.New("inkchat: the play is not at that target")
 	errRanOut    = errors.New("inkchat: the story ran out or stopped on an error")
@@ -53,8 +45,7 @@ type Engine struct {
 	parts []*ink.Program
 	host  *Host
 
-	k      float64 // the long-wait factor
-	sharp  bool    // k won calibration clearly
+	k      float64 // the long-wait factor: longWaitFactor, or 1 with no clock lines
 	dayVar string  // the day counter the host sets, "" for none
 	dayWhy string  // why there is none
 	floor  map[string]bool
@@ -81,12 +72,10 @@ type Engine struct {
 }
 
 // conf is what Conf stores: everything New works out besides the static
-// scans, so that a snapshot skips calibration.
+// scans, so that a snapshot skips detection.
 type conf struct {
 	Rev    int      `json:"rev"`
 	Parts  string   `json:"parts"` // hex digest of the parts and Rev
-	K      float64  `json:"k"`
-	Sharp  bool     `json:"sharp"`
 	DayVar string   `json:"day_var"`
 	DayWhy string   `json:"day_why"`
 	Floor  []string `json:"floor"`
@@ -97,8 +86,7 @@ type conf struct {
 // New builds the engine for a variant's parts, in play order (prologues
 // first), with the host learned from them (Learn; nil to learn it here
 // from opt, or to take it from opt.Conf). It reads opt's Track, Kept,
-// Conf and Log. Without Conf it finds the day counter and the floor set
-// and calibrates k by seeded replays.
+// Conf and Log. Without Conf it finds the day counter and the floor set.
 func New(parts []*ink.Program, h *Host, opt Options) (*Engine, error) {
 	if len(parts) == 0 {
 		return nil, errNoParts
@@ -138,7 +126,7 @@ func New(parts []*ink.Program, h *Host, opt Options) (*Engine, error) {
 	e.scan()
 
 	if len(opt.Conf) > 0 {
-		e.k, e.sharp, e.dayVar, e.dayWhy = c.K, c.Sharp, c.DayVar, c.DayWhy
+		e.dayVar, e.dayWhy = c.DayVar, c.DayWhy
 		e.setFloor(c.Floor)
 		e.track = c.Track
 		if opt.Track != "" {
@@ -148,9 +136,6 @@ func New(parts []*ink.Program, h *Host, opt Options) (*Engine, error) {
 	}
 	e.track = opt.Track
 	e.detect()
-	if slices.Contains(e.clocked, true) {
-		e.k, e.sharp = Calibrate(e.score)
-	}
 	return e, nil
 }
 
@@ -184,6 +169,13 @@ func (e *Engine) scan() {
 			case KindWait, KindClock:
 				if !l.choice {
 					e.clocked[i] = true
+					if cl.Kind == KindClock {
+						// Clock lines say the story keeps the app's
+						// clock: its long waits move it longWaitFactor
+						// times as far. With waits alone they move it
+						// by their face value.
+						e.k = longWaitFactor
+					}
 				}
 			case KindPicture:
 				for _, a := range strings.Split(cl.Asset, " + ") {
@@ -305,46 +297,12 @@ func (e *Engine) setFloor(names []string) {
 	}
 }
 
-// score is Calibrate's scorer: calibRuns seeded runs at k, choosing
-// rng.IntN(n) at each menu, summing the forward clock jumps at clock
-// lines in minutes.
-func (e *Engine) score(k float64) (float64, int) {
-	var sum float64
-	var lines int
-	for seed := uint64(1); seed <= calibRuns; seed++ {
-		j, n := e.calibRun(rand.New(rand.NewPCG(seed, 0)), k)
-		sum += j.Minutes()
-		lines += n
-	}
-	return sum, lines
-}
-
-// calibRun is one run to the end at k.
-func (e *Engine) calibRun(rng *rand.Rand, k float64) (time.Duration, int) {
-	m, err := e.fresh(nil, k)
-	if err != nil {
-		return 0, 0
-	}
-	for menus := 0; menus < calibMenus; menus++ {
-		for n := 0; m.st.CanContinue() && n < calibSegment; n++ {
-			m.advance()
-		}
-		if !m.atMenu() {
-			break
-		}
-		if _, err := m.choose(rng.IntN(len(m.st.Choices()))); err != nil {
-			break
-		}
-	}
-	return m.jumps, m.clockLines
-}
-
-// Conf is the engine's configuration as bytes for a snapshot: k, the day
+// Conf is the engine's configuration as bytes for a snapshot: the day
 // counter, the floor set, the place global, the learned host and Rev.
-// New with it skips detection and calibration.
+// New with it skips detection.
 func (e *Engine) Conf() []byte {
 	b, err := json.Marshal(conf{
-		Rev: Rev, Parts: hex.EncodeToString(e.full[:]), K: e.k, Sharp: e.sharp,
+		Rev: Rev, Parts: hex.EncodeToString(e.full[:]),
 		DayVar: e.dayVar, DayWhy: e.dayWhy, Floor: e.floors, Track: e.track, Host: e.host,
 	})
 	if err != nil {
@@ -353,9 +311,8 @@ func (e *Engine) Conf() []byte {
 	return b
 }
 
-// K is the long-wait factor in use, and whether calibration found it
-// clearly.
-func (e *Engine) K() (float64, bool) { return e.k, e.sharp }
+// K is the long-wait factor in use.
+func (e *Engine) K() float64 { return e.k }
 
 // SetCache sets how many host states the engine keeps (cacheSize by
 // default), 0 for none; it drops every one kept.

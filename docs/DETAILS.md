@@ -12,7 +12,7 @@ from its environment file.
 | `STORY_STATE_DIR` | set by signalbot (`addons/story` in its state directory) | where `story.json` and the log are kept |
 | `STORY_DIR` | `stories` in `STORY_STATE_DIR` | the story files: `.twee`, `.tw` or `.txt`, one story each, game packages, and folder stories: a folder for each story, of an author's Twee files, or of a game's package or Unity build |
 | `STORY_SPEED` | `1` | every pause and wait is multiplied by it: `0.05` to test a story quickly |
-| `STORY_MEMLIMIT` | `64MiB` | the engine's memory limit |
+| `STORY_MEMLIMIT` | `512MiB` | the engine's memory limit |
 | `STORY_RATE` | `40` | the posts a minute signalbot lets the engine make in a chat: no higher than the addon block's `rate` `per_minute` |
 | `STORY_BURST` | `10` | how many of them at once: no higher than its `burst` |
 | `STORY_TRANSLATIONS` | none | an `https` address to fetch translation and corrections files from, for the game packages read ([details](FORMAT.md#downloaded-fix-files)); empty, nothing is fetched |
