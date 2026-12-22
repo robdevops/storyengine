@@ -995,23 +995,32 @@ app, and one is left out. Run as root, slim gives each file and folder
 it makes the owner and group of the folder it is in; run as another
 user, they are that user's.
 
-A zipped Unity build of a Fungus game made with Mono (Stories in Unity
-builds with Fungus) is made slim too: the copy is a zip of the same
-layout, its data folder by the same name, holding only the files of the
-data folder that storyengine opens while it reads the story and each
-picture the story may show, each whole and stored or compressed as it
-was:
+A zipped Unity build, or one in an Android package (Stories in Unity
+builds with Fungus, and with SceneCanvas graphs), is made slim too: the
+copy is a zip of the same layout, its data folder by the same name,
+holding only the files storyengine opens to read its story and its
+pictures, each kept whole, stored or compressed as in the package:
 
 - its bundle, `data.unity3d`, if it has one; else its
   `globalgamemanagers`, its scenes (`levelN`) and each asset file
   (`sharedassetsN.assets`, and the like) they refer to that is read;
-- its code, each `.dll` right in `Managed/`;
+- its code: for a build made with Mono, each `.dll` right in
+  `Managed/`; for one made with IL2CPP, its metadata
+  (`global-metadata.dat`) and its native library (`libil2cpp.so` in
+  `lib/ABI/`, or `GameAssembly.so` beside the data folder);
 - each resource file (`.resS`, `.resource`) a shown picture's pixels are
-  streamed from.
+  streamed from;
+- for Android, the package's `AndroidManifest.xml`, which holds the
+  app's id, so the copy is the same app.
 
-Its player and native libraries, `MonoBleedingEdge/`, `Plugins/`, its
-sounds', music's and videos' resource files, every other file, and
-macOS's copies are left out. No Unity file is cut or rewritten: a
+Its player and other native libraries, `MonoBleedingEdge/`, `Plugins/`,
+an APK's dex code, its sounds', music's and videos' resource files,
+every other file, and macOS's copies are left out. A zip of split APKs,
+its data folder in `base.apk` and its native library in its ABI's split
+(`config.arm64_v8a.apk`), becomes one APK: the files kept, each at its
+place in its APK, with `base.apk`'s manifest, so it is read as one
+APK is; its list names the files left out as they would be in that
+APK. No Unity file is cut or rewritten: a
 bundle is kept whole, sounds and all. The copy is checked as above,
 each story and picture against the full build's, and written only if
 they are the same; its fix files are copied beside it the same way.
@@ -1027,9 +1036,10 @@ from the package, so slim slims its packages, and not a build beside
 them. A build with only other zips beside it, of music, say, is
 slimmed.
 
-A Unity build for Android (`assets/bin/Data/`), which storyengine
-doesn't play, and one made with IL2CPP, with no `.dll` in `Managed/`,
-are not supported: slim says so, and writes nothing.
+A build with no `.dll` in `Managed/` whose IL2CPP code can't be
+copied, as it has no IL2CPP metadata, its native library is missing, or
+it is of a kind storyengine can't read (32-bit, Windows or macOS), is
+not supported: slim says so, and writes nothing.
 
 ## Stories in the waypoints/categories JSON format
 

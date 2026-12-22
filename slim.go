@@ -43,16 +43,20 @@ import (
 // out of it (slimList), for a later storyengine to tell whether it reads
 // one of them.
 //
-// A Unity build of a Fungus game, made with Mono, zipped or unpacked in
-// a folder (slimBuild), is slimmed the same way: the copy is a zip of the same layout holding only the files
-// of its data folder that storyengine opens to read its story and the
-// pictures it shows, each whole, as they are: its bundle data.unity3d,
-// or its globalgamemanagers, scenes and the asset files they refer to;
-// its code in Managed/; and the resource files a shown picture's pixels
-// are streamed from. Its player, native libraries, Mono's own files,
-// sounds, music, videos and every other file are left out. Nothing in a
-// Unity file is rewritten. A Unity build for Android, and one made with
-// IL2CPP, with no .NET code in Managed/, are not supported.
+// A Unity build, zipped, in an Android package, or unpacked in a folder
+// (slimBuild), is slimmed the same way: the copy is a zip of the same
+// layout holding only the files that storyengine opens to read its
+// story and the pictures it shows, each whole, as they are: its bundle
+// data.unity3d, or its globalgamemanagers, scenes and the asset files
+// they refer to; its code, in Managed/ if made with Mono, else its IL2CPP
+// metadata and native library; and the resource files a shown picture's
+// pixels are streamed from; and for Android its manifest, which holds the
+// app's id. Its player, other native libraries, Mono's own files, sounds,
+// music, videos and every other file are left out. Nothing in a Unity
+// file is rewritten. A zip of split APKs of one is copied as one APK,
+// its files at their places in their APKs (slimUnityAPKs). A build made
+// with IL2CPP without its metadata or a native library storyengine reads
+// is not supported.
 
 // The files of an APK that storyengine always reads.
 const (
@@ -61,14 +65,12 @@ const (
 )
 
 // The paths in an APK slim keeps by their start: its assets, its
-// layouts; a Unity build's data for Android, for which slim is not
-// supported; and a Unity build's resource files, whose pixels a picture
+// layouts; and a Unity build's resource files, whose pixels a picture
 // may stream.
 const (
 	assetsPrefix    = "assets/"
 	layoutPrefix    = "res/layout"
 	resPrefix       = "res/"
-	unityAndroid    = "assets/bin/Data/"
 	zipSep          = "/"
 	slimOutFlag     = "-o"
 	slimSuffix      = ".slim"    // before a slim copy's .zip
@@ -185,11 +187,12 @@ func slimPackage(args []string, out io.Writer) int {
 		fmt.Fprint(out, `usage: storyengine slim [-v] [-q] [PACKAGE|FOLDER] [-o OUT]
 
 Writes a slim copy of PACKAGE, an Android game package (.apk, .zip,
-.xapk, .apks or .apkm) or a zipped Unity build of a Fungus game made
-with Mono: the same layout, holding only what storyengine reads of it,
-its story files, code and the pictures its story shows, without its
-sounds, music, other pictures, or a build's player and libraries. storyengine reads it as
-it reads any package; the web player needs the full package for the
+.xapk, .apks or .apkm) or a zipped Unity build: the same layout,
+holding only what storyengine reads of it, its story files, code and
+the pictures its story shows, without its sounds, music, other
+pictures, or a build's player and libraries; a zip of split APKs of a
+Unity build is copied as one APK. storyengine reads it as it reads any
+package; the web player needs the full package for the
 app's look, music, sounds and fonts. It is written only if every story
 read from it plays the same as from PACKAGE; else nothing is written,
 and it exits 1.
@@ -199,10 +202,10 @@ by PACKAGE's name ending .slim.zip (game.apk gives game.slim.zip); by
 default the current folder, or its slim/ folder for a PACKAGE in it,
 but there OUT must be given if it is the stories folder itself. Its fix
 files (PACKAGE.fix.XX.json) are copied beside the copy, by its name, so
-they apply to it. Put the
-copy in place of the full package: the two in one stories folder are
-the same app, and one is left out. A Unity build for Android, or made
-with IL2CPP, is not supported. See docs/FORMAT.md.
+they apply to it. Put the copy in place of the full package: the two
+in one stories folder are the same app, and one is left out. A Unity
+build made with IL2CPP without its metadata or native library is not
+supported. See docs/FORMAT.md.
 
 It prints a line for each package: its size, and the copy's, or why no
 copy was written; -v also says what each copy keeps and how it plays.
@@ -338,8 +341,11 @@ func slimOne(pkg, dest string, verbose bool, out io.Writer, bar *progress) int {
 			return writeSlimStep(pkg, w, uses, step)
 		},
 		reread: func(copy string) ([]variant, []string) { return slimVariants(copy, pkg, name) }, bar: bar}
-	if unityZipData(pkg) != "" {
+	if data := unityZipData(pkg); data != "" {
 		job.trace = pkg
+		if apk, _, nested := strings.Cut(data, "!"); nested { // copied as one APK (slimUnityAPKs)
+			job.alias = []string{pkg + "!" + apk + "!", pkg + "!"}
+		}
 	}
 	return runSlim(job, verbose, out, fail)
 }
@@ -375,7 +381,7 @@ func slimBuild(dir, data, dest string, verbose bool, out io.Writer, bar *progres
 	if !ok {
 		return 1
 	}
-	job := slimJob{src: dir, size: total, dest: dest, full: []variant{unityVariant(data, name)}, trace: data,
+	job := slimJob{src: dir, size: total, dest: dest, full: unityVariants(data, name), trace: data,
 		paths: []string{dir}, alias: []string{data, slimCopy + "!" + at},
 		write: func(w io.Writer, uses slimUses, step func(done, total int64)) (slimKept, error) {
 			return writeSlimBuild(dir, data, at, w, uses, step)
@@ -603,31 +609,97 @@ func sameFile(pkg string, info os.FileInfo, dest string) (bool, error) {
 }
 
 // slimUnsupported is the kind of package pkg is, if slim doesn't
-// support it: a Unity build made with IL2CPP, with no .NET code in its
-// Managed/ folder, or a Unity build for Android; "" else.
+// support it: a Unity build with no .NET code in its Managed/ folder
+// whose IL2CPP code can't be copied (slimIL2CPPGap); "" else.
 func slimUnsupported(pkg string) string {
+	data := unityZipData(pkg)
+	if data == "" {
+		return ""
+	}
 	zr, err := zip.OpenReader(pkg)
 	if err != nil {
 		return ""
 	}
 	defer zr.Close()
-	if data := zipData(&zr.Reader); data != "" {
-		if strings.EqualFold(data+zipSep, unityAndroid) {
-			return "a Unity build for Android"
-		}
-		if !slices.ContainsFunc(zr.File, func(f *zip.File) bool { return isUnityCode(data, f.Name) }) {
-			return "a Unity build made with IL2CPP, with no .NET code in its Managed folder"
-		}
+	has := slimZipHas(pkg, &zr.Reader)
+	dir, names := data, has.top
+	if apk, in, nested := strings.Cut(data, "!"); nested {
+		dir, names = in, has.in(apk)
+	}
+	code := slices.ContainsFunc(names, func(n string) bool { return isUnityCode(dir, n) })
+	return slimIL2CPPGap(data, code, has.has)
+}
+
+// slimIL2CPPGap is why slim can't copy the code of the Unity build whose
+// data folder is data, if code, whether it has .NET code, is false, has
+// saying whether a file is there as il2cppFiles takes it: it has no
+// IL2CPP metadata, its native library is of a kind storyengine can't
+// read, or it isn't there; "" if it can.
+func slimIL2CPPGap(data string, code bool, has func(string) bool) string {
+	if code {
 		return ""
 	}
-	z, _, err := assetZip(&zr.Reader)
-	if err != nil {
-		return ""
-	}
-	if slices.ContainsFunc(z.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, unityAndroid) }) {
-		return "a Unity build for Android"
+	meta, bin, why := il2cppFiles(data, has)
+	switch {
+	case meta == "":
+		return "a Unity build made with IL2CPP, with no .NET code in its Managed folder"
+	case why != "":
+		return why
+	case !has(bin):
+		_, lib, _ := strings.Cut(bin, "!")
+		if lib == "" {
+			lib = bin
+		}
+		return "a Unity build made with IL2CPP, without its native library, " + path.Base(lib)
 	}
 	return ""
+}
+
+// slimZipNames is the files of the zip at pkg, z, by name: top, at its
+// top, and, for an APK in it, those of the APK, listed as splitNames
+// lists them, once each.
+type slimZipNames struct {
+	pkg  string
+	z    *zip.Reader
+	top  []string
+	apks map[string][]string
+}
+
+// slimZipHas is the names of the files of the zip at pkg, read as z.
+func slimZipHas(pkg string, z *zip.Reader) *slimZipNames {
+	n := &slimZipNames{pkg: pkg, z: z, apks: map[string][]string{}}
+	for _, f := range z.File {
+		n.top = append(n.top, f.Name)
+	}
+	return n
+}
+
+// in is the names of the files of the APK apk in the zip; nil if no
+// APK of that name, whatever its case, is in the zip, or its list can't
+// be read.
+func (n *slimZipNames) in(apk string) []string {
+	f := zipEntry(n.z, apk)
+	if f == nil {
+		return nil
+	}
+	names, ok := n.apks[f.Name]
+	if !ok {
+		names = splitNames(n.pkg, f)
+		n.apks[f.Name] = names
+	}
+	return names
+}
+
+// has reports whether the zip holds the file name, by its name at its
+// top, or as APK!ENTRY in an APK in it, its case ignored.
+func (n *slimZipNames) has(name string) bool {
+	fold := func(names []string, name string) bool {
+		return slices.ContainsFunc(names, func(s string) bool { return strings.EqualFold(s, name) })
+	}
+	if apk, entry, nested := strings.Cut(name, "!"); nested {
+		return !strings.Contains(entry, "!") && fold(n.in(apk), entry)
+	}
+	return fold(n.top, name)
 }
 
 // slimVariants is the variants of the package at path, named name, and
@@ -1429,6 +1501,8 @@ func writeSlimStep(pkg string, w io.Writer, uses slimUses, step func(done, total
 	var kept slimKept
 	if data := zipData(zr); data != "" {
 		kept, err = slimUnity(zr, zw, data, uses)
+	} else if data := unityZipData(pkg); strings.Contains(data, "!") {
+		kept, err = slimUnityAPKs(pkg, zr, zw, data, uses)
 	} else if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, assetsPrefix) }) {
 		kept, err = slimAPK(zr, zw, uses, true)
 	} else {
@@ -1608,11 +1682,14 @@ func apkKeep(name string, main, code bool, uses slimUses, inkPart func(asset str
 
 // unityKeep is what slim keeps the file name, by its place in a zip, of
 // a Unity build whose data folder is data there as, if its stories open
-// it: its code, a resource file of pictures, or else a scene or asset
-// file.
+// it: an Android build's manifest; its code, .NET's or IL2CPP's, its
+// metadata and native library; a resource file of pictures; or else a
+// scene or asset file.
 func unityKeep(data, name string) slimKind {
 	switch {
-	case isUnityCode(data, name):
+	case name == manifestFile:
+		return keepBase
+	case isUnityCode(data, name) || isIL2CPPCode(data, name):
 		return keepCode
 	case slices.Contains(unityStreamExts, strings.ToLower(path.Ext(name))):
 		return keepPicture
@@ -1632,40 +1709,152 @@ func keptInkPart(f *zip.File, asset string, uses slimUses) bool {
 // slimUnity writes to zw the files of z, a zipped Unity build whose
 // data folder is data, that its stories opened, uses.unity, in its
 // order, each whole: stored if it is stored in z, which storyengine
-// reads where it is, else deflated.
+// reads where it is, else deflated; and, of an Android package, its
+// manifest, which holds the app's id.
 func slimUnity(z *zip.Reader, zw *zip.Writer, data string, uses slimUses) (slimKept, error) {
 	var kept slimKept
+	android := strings.EqualFold(data, il2cppAndroidData)
 	for _, f := range z.File {
 		if strings.HasSuffix(f.Name, zipSep) {
 			continue
 		}
 		kept.total++
-		if !uses.unity[f.Name] {
+		if !uses.unity[f.Name] && !(android && f.Name == manifestFile) {
 			kept.left.Files = append(kept.left.Files, f.Name)
 			continue
 		}
 		kept.count(unityKeep(data, f.Name))
-		method := zip.Deflate
-		if f.Method == zip.Store {
-			method = zip.Store
-		}
-		r, err := f.Open()
-		if err != nil {
-			return slimKept{}, fmt.Errorf("%s: %w", f.Name, err)
-		}
-		err = copyEntryAs(zw, f.Name, method, r)
-		r.Close()
-		if err != nil {
-			return slimKept{}, fmt.Errorf("%s: %w", f.Name, err)
+		if err := copyWhole(zw, f.Name, f); err != nil {
+			return slimKept{}, err
 		}
 	}
 	return kept, nil
 }
 
+// copyWhole writes f to zw as name, whole: stored if it is stored,
+// which storyengine reads where it is, else deflated.
+func copyWhole(zw *zip.Writer, name string, f *zip.File) error {
+	method := zip.Deflate
+	if f.Method == zip.Store {
+		method = zip.Store
+	}
+	r, err := f.Open()
+	if err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	err = copyEntryAs(zw, name, method, r)
+	r.Close()
+	if err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	return nil
+}
+
+// slimUnityAPKs writes to zw the slim copy of z, the zip of split APKs
+// at pkg whose main APK holds the data folder of a Unity build, data
+// (APK!DIR): one APK, flat, of the files of its APKs that its stories
+// opened, uses.unity, by APK!NAME, each whole at its name in its APK, as
+// slimUnity copies them, and the main APK's manifest, which holds the
+// app's id. So the copy is read as an APK is, its data folder DIR. The
+// files left out are listed by the names they would have in it, as if
+// its APKs were one: of each APK, the main one first, each file not kept
+// there, and each of the zip's own files that is no APK.
+func slimUnityAPKs(pkg string, z *zip.Reader, zw *zip.Writer, data string, uses slimUses) (slimKept, error) {
+	main, dir, _ := strings.Cut(data, "!")
+	var kept slimKept
+	written, left := map[string]bool{}, map[string]bool{}
+	var leftOut []string
+	leave := func(name string) {
+		kept.total++
+		if !left[strings.ToLower(name)] {
+			left[strings.ToLower(name)] = true
+			leftOut = append(leftOut, name)
+		}
+	}
+	files := slices.Clone(z.File)
+	slices.SortStableFunc(files, func(a, b *zip.File) int { // the main APK first
+		return boolRank(!strings.EqualFold(a.Name, main)) - boolRank(!strings.EqualFold(b.Name, main))
+	})
+	for _, f := range files {
+		if strings.HasSuffix(f.Name, zipSep) {
+			continue
+		}
+		isMain := strings.EqualFold(f.Name, main)
+		if !strings.EqualFold(path.Ext(f.Name), ".apk") {
+			if !uses.unity[f.Name] {
+				leave(f.Name)
+				continue
+			}
+			kept.total++
+			kept.count(unityKeep(dir, f.Name))
+			written[strings.ToLower(f.Name)] = true
+			if err := copyWhole(zw, f.Name, f); err != nil {
+				return slimKept{}, err
+			}
+			continue
+		}
+		opened := isMain
+		for name := range uses.unity {
+			opened = opened || strings.HasPrefix(name, f.Name+"!")
+		}
+		if !opened {
+			names := splitNames(pkg, f)
+			if names == nil {
+				leave(f.Name)
+			}
+			for _, n := range names {
+				if !strings.HasSuffix(n, zipSep) {
+					leave(n)
+				}
+			}
+			continue
+		}
+		b, err := readEntry(f, maxNested)
+		if err != nil {
+			return slimKept{}, fmt.Errorf("%s: %w", f.Name, err)
+		}
+		in, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+		if err != nil {
+			return slimKept{}, fmt.Errorf("%s: can't be read as a package: %w", f.Name, err)
+		}
+		for _, e := range in.File {
+			if strings.HasSuffix(e.Name, zipSep) {
+				continue
+			}
+			if written[strings.ToLower(e.Name)] || !uses.unity[f.Name+"!"+e.Name] && !(isMain && e.Name == manifestFile) {
+				leave(e.Name)
+				continue
+			}
+			kept.total++
+			kept.count(unityKeep(dir, e.Name))
+			written[strings.ToLower(e.Name)] = true
+			if err := copyWhole(zw, e.Name, e); err != nil {
+				return slimKept{}, fmt.Errorf("%s: %w", f.Name, err)
+			}
+		}
+	}
+	for _, n := range leftOut {
+		if !written[strings.ToLower(n)] {
+			kept.left.Files = append(kept.left.Files, n)
+		}
+	}
+	return kept, nil
+}
+
+// boolRank is 1 for true, 0 for false.
+func boolRank(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
 // writeSlimBuild writes to w the slim copy of the Unity build unpacked
 // in the folder dir, whose data folder is data, at at in the copy: a
-// zip of the files of data its stories opened, uses.unity, each whole
-// and stored, so read where it is, as from the folder. Its total is of
+// zip of the files its stories opened, uses.unity, by their paths from
+// data, each whole and stored, so read where it is, as from the folder:
+// those of data, and those beside it, as an IL2CPP build's library, at
+// their places beside it in the copy. Its total is of
 // the files in dir, the build's folder or its macOS app.
 // It calls step, if it isn't nil, with the bytes of them copied, of
 // their total.
@@ -1698,7 +1887,10 @@ func writeSlimBuild(dir, data, at string, w io.Writer, uses slimUses, step func(
 		if step != nil {
 			step(copied, total)
 		}
-		name := at + zipSep + rel
+		name := path.Join(at, rel) // a file beside the data folder, as an IL2CPP build's library, by its place in the copy
+		if name == ".." || strings.HasPrefix(name, "../") {
+			return slimKept{}, fmt.Errorf("%s: outside the build's folder", rel)
+		}
 		kept.count(unityKeep(at, name))
 		f, err := os.Open(filepath.Join(data, filepath.FromSlash(rel)))
 		if err != nil {
@@ -1720,26 +1912,22 @@ func writeSlimBuild(dir, data, at string, w io.Writer, uses slimUses, step func(
 }
 
 // slimUnsupportedDir is the kind of Unity build whose data folder is
-// data, if slim doesn't support it: one for Android, an app unpacked, or
-// one made with IL2CPP, with no .NET code right in its Managed folder;
-// "" else.
+// data, if slim doesn't support it: one with no .NET code right in its
+// Managed folder whose IL2CPP code can't be copied (slimIL2CPPGap); ""
+// else.
 func slimUnsupportedDir(data string) string {
-	if strings.HasSuffix(strings.ToLower(filepath.ToSlash(data))+zipSep, strings.ToLower(unityAndroid)) {
-		return "a Unity build for Android"
-	}
 	entries, _ := os.ReadDir(data)
+	code := false
 	for _, e := range entries {
 		if !e.IsDir() || !strings.EqualFold(e.Name(), unityCode) {
 			continue
 		}
-		code, _ := os.ReadDir(filepath.Join(data, e.Name()))
-		if slices.ContainsFunc(code, func(c os.DirEntry) bool {
+		dlls, _ := os.ReadDir(filepath.Join(data, e.Name()))
+		code = code || slices.ContainsFunc(dlls, func(c os.DirEntry) bool {
 			return c.Type().IsRegular() && strings.EqualFold(filepath.Ext(c.Name()), unityCodeExt)
-		}) {
-			return ""
-		}
+		})
 	}
-	return "a Unity build made with IL2CPP, with no .NET code in its Managed folder"
+	return slimIL2CPPGap(filepath.ToSlash(data), code, dirHas(data))
 }
 
 // treeSize is the size of all the files under dir.
@@ -1782,6 +1970,21 @@ func cutSuffixFold(s, suffix string) (string, bool) {
 func isUnityCode(data, name string) bool {
 	rest, ok := strings.CutPrefix(strings.ToLower(name), strings.ToLower(data+zipSep+unityCode+zipSep))
 	return ok && !strings.Contains(rest, zipSep) && strings.HasSuffix(rest, unityCodeExt)
+}
+
+// isIL2CPPCode reports whether name, in a zip, is the IL2CPP code of
+// the Unity build whose data folder is data: its metadata, in the data
+// folder as il2cppFiles finds it, or a native library il2cppFiles reads,
+// anywhere in the zip.
+func isIL2CPPCode(data, name string) bool {
+	lower := strings.ToLower(name)
+	for _, m := range il2cppMetadata {
+		if lower == strings.ToLower(data+zipSep+m) {
+			return true
+		}
+	}
+	base := path.Base(lower)
+	return base == strings.ToLower(il2cppAndroidLib) || base == strings.ToLower(il2cppLinuxLib)
 }
 
 // copyEntry writes the file name, read from r, to zw: deflated, but a

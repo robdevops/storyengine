@@ -495,14 +495,17 @@ func TestUnityPlatforms(t *testing.T) {
 			t.Errorf("%s: %+v", c.data, vs)
 		}
 	}
-	// Android's is no build slim can copy.
+	// Android's, made with Mono, slim copies as any other.
 	root := t.TempDir()
 	apk := filepath.Join(root, "game.apk")
 	if err := os.WriteFile(apk, zipTree(t, "assets", gardenAt("bin/Data"), false), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := slimUnsupported(apk); got != "a Unity build for Android" {
+	if got := slimUnsupported(apk); got != "" {
 		t.Errorf("slim of an Android build: %q", got)
+	}
+	if out, code := slimOut(apk, "-o", filepath.Join(root, "game.slim.zip")); code != 0 {
+		t.Errorf("slim of an Android build: %d\n%s", code, out)
 	}
 	for data, want := range map[string]string{
 		"/games/Bob.app/Contents/Resources/Data": "Bob",
