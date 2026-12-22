@@ -15,7 +15,6 @@ var ErrVersion = errors.New("an IL2CPP metadata version this reader doesn't know
 const metadataMagic = 0xFAB11BAF
 
 const (
-	maxTypeDefs   = 1 << 20 // typedefs in a metadata file
 	maxMembers    = 1 << 23 // fields, and methods, in a metadata file
 	maxAttributes = 1 << 16 // attributes on one field or type
 	maxString     = 1024    // bytes of a name, without its NUL
