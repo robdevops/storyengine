@@ -227,18 +227,9 @@ func (r *rig) story(args, chat, user string, buttons bool) toolResult {
 	return r.c.tool(storyTool, map[string]string{"args": args}, ctx)
 }
 
-// pick is /pick args. A number is taken as the choice's place in the
-// story, as the tests write them, and sent as its shortcut on a text
-// menu, whose lines are listed by letter.
+// pick is /pick args.
 func (r *rig) pick(args, chat, user string) string {
 	r.t.Helper()
-	if n, err := strconv.Atoi(args); err == nil {
-		r.s.mu.Lock()
-		if ch := r.s.chats[chat]; ch != nil && ch.Play != nil && n >= 1 && n <= len(ch.Play.ChoiceKeys) {
-			args = ch.Play.ChoiceKeys[n-1]
-		}
-		r.s.mu.Unlock()
-	}
 	return words(r.c.tool(pickTool, map[string]string{"args": args}, from(chat, user, r.clock.Now())))
 }
 
@@ -287,7 +278,7 @@ func TestPlayDM(t *testing.T) {
 	}
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if len(ops) != 1 || ops[0].Text != "Line two.\n\ng. _Go left_\nh. _Go right_" || ops[0].Buttons != nil || ops[0].OnPress != "" {
+	if len(ops) != 1 || ops[0].Text != "Line two.\n\na. _Go left_\nb. _Go right_" || ops[0].Buttons != nil || ops[0].OnPress != "" {
 		t.Fatalf("the question %+v", ops)
 	}
 	if got := r.pick("3", aliceDM, alice); got != "Pick one of the choices shown above." {
@@ -994,7 +985,7 @@ func TestTyped(t *testing.T) {
 		return "0"
 	}
 	r.restart(nil)
-	const question = "Line two.\n\ng. _Go left_\nh. _Go right_"
+	const question = "Line two.\n\na. _Go left_\nb. _Go right_"
 
 	r.story("test", aliceDM, alice, false)
 	r.clock.advance(2 * time.Second)
@@ -2196,8 +2187,9 @@ func TestChoiceOf(t *testing.T) {
 	if choiceLetter(25) != "z" || choiceLetter(26) != "27" {
 		t.Errorf("past z: %q %q", choiceLetter(25), choiceLetter(26))
 	}
-	// A text menu lists its choices by shortcut: s, g shows g first, so
-	// "1" is the second choice in story order.
+	// A play saved while its menu showed keyed shortcuts (ChoiceKeys) is
+	// resolved by them: s, g listed g first, so "1" is the second choice
+	// in story order.
 	for text, want := range map[string]int{"s": 1, "g": 2, "1": 2, "2": 1, "3": 0} {
 		if got := choiceOf(text, 2, []string{"s", "g"}); got != want {
 			t.Errorf("menu %q: %d, want %d", text, got, want)
@@ -2465,7 +2457,11 @@ func TestOutgoingReplyKeysKeepMessagesIntact(t *testing.T) {
 	}
 }
 
-func TestTextMenuUsesInitialsAndUniqueShortcuts(t *testing.T) {
+// TestTextMenuLettersInStoryOrder: a text menu lists its choices in
+// the story's order, lettered a, b, c. A play saved while its menu
+// showed each choice's initial still takes those, typed or with /pick,
+// until its next menu, which is lettered a, b, c again.
+func TestTextMenuLettersInStoryOrder(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "shortcuts", `:: Start
 Which way?
@@ -2486,32 +2482,75 @@ Alice reaches the creek.
 :: Field
 Alice reaches the field.
 `)
+	const menu = "Which way?\n\na. _Barn_\nb. _Bridge_\nc. _Creek_\nd. _Field_"
 	r.restart(nil)
 	r.story("shortcuts", aliceDM, alice, false)
 	r.clock.advance(time.Minute)
-	if got := r.posts(); !slices.Contains(got, "Which way?\n\nb. _Barn_\nc. _Creek_\nd. _Bridge_\nf. _Field_") {
-		t.Fatalf("unexpected shortcut menu: %q", got)
+	if got := r.posts(); !slices.Contains(got, menu) {
+		t.Fatalf("menu %q, want %q", got, menu)
 	}
-
-	r.restart(nil)
-	r.reply("D", aliceDM, alice)
-	r.clock.advance(time.Minute)
-	if got := r.posts(); !slices.Contains(got, "Alice reaches the bridge.") {
-		t.Fatalf("reply did not use the saved shortcut: %q", got)
+	if keys := r.chatState(aliceDM).Play.ChoiceKeys; keys != nil {
+		t.Errorf("a new menu saved keys %q", keys)
 	}
-
-	r.story("restart", aliceDM, alice, false)
-	r.clock.advance(time.Minute)
-	r.posts()
-	r.pick("f", aliceDM, alice)
+	r.reply("d", aliceDM, alice)
 	r.clock.advance(time.Minute)
 	if got := r.posts(); !slices.Contains(got, "Alice reaches the field.") {
-		t.Fatalf("/pick did not use the displayed shortcut: %q", got)
+		t.Fatalf("d did not pick the fourth choice: %q", got)
+	}
+
+	// A play saved while its menu read b. Barn, c. Creek, d. Bridge,
+	// f. Field.
+	saved := func() {
+		t.Helper()
+		r.story("restart", aliceDM, alice, false)
+		r.clock.advance(time.Minute)
+		r.posts()
+		r.s.mu.Lock()
+		r.s.chats[aliceDM].Play.ChoiceKeys = []string{"b", "d", "c", "f"}
+		r.s.mu.Unlock()
+		r.restart(nil)
+	}
+	for _, c := range []struct {
+		typed string
+		pick  bool
+		want  string
+	}{
+		{"D", false, "Alice reaches the bridge."},
+		{"2", false, "Alice reaches the creek."}, // the second line as it was listed
+		{"f", true, "Alice reaches the field."},
+		{"b", true, "Alice reaches the barn."},
+	} {
+		saved()
+		if c.pick {
+			r.pick(c.typed, aliceDM, alice)
+		} else {
+			r.reply(c.typed, aliceDM, alice)
+		}
+		r.clock.advance(time.Minute)
+		if got := r.posts(); !slices.Contains(got, c.want) {
+			t.Fatalf("%q (pick %v) on a saved menu: %q, want %q", c.typed, c.pick, got, c.want)
+		}
+	}
+
+	// The next menu is lettered a, b, c again, and picks by them.
+	saved()
+	r.story("restart", aliceDM, alice, false)
+	r.clock.advance(time.Minute)
+	if got := r.posts(); !slices.Contains(got, menu) {
+		t.Fatalf("the next menu %q, want %q", got, menu)
+	}
+	if keys := r.chatState(aliceDM).Play.ChoiceKeys; keys != nil {
+		t.Errorf("the next menu kept keys %q", keys)
+	}
+	r.pick("d", aliceDM, alice) // d. Bridge on the saved menu
+	r.clock.advance(time.Minute)
+	if got := r.posts(); !slices.Contains(got, "Alice reaches the field.") {
+		t.Fatalf("/pick d on the next menu: %q", got)
 	}
 }
 
 // TestTypedNumberFollowsMenu: on a text menu, a typed number picks the
-// line listed at that place, as the menu is sorted by its letters.
+// line listed at that place, which is the choice's place in the story.
 func TestTypedNumberFollowsMenu(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "order", ":: Start\nWhich?\n<<choice [[Stay|Stay]]>>\n<<choice [[Go|Go]]>>\n:: Stay\nAlice stays.\n:: Go\nAlice goes.\n")
@@ -2519,12 +2558,12 @@ func TestTypedNumberFollowsMenu(t *testing.T) {
 	r.story("order", aliceDM, alice, false)
 	r.clock.advance(time.Minute)
 	posts := r.posts()
-	if !slices.ContainsFunc(posts, func(p string) bool { return strings.Contains(p, "g. _Go_\ns. _Stay_") }) {
-		t.Fatalf("menu not sorted by letter: %q", posts)
+	if !slices.ContainsFunc(posts, func(p string) bool { return strings.Contains(p, "a. _Stay_\nb. _Go_") }) {
+		t.Fatalf("menu not in story order: %q", posts)
 	}
-	r.c.tool(replyTool, map[string]string{"text": "1"}, from(aliceDM, alice, r.clock.Now()))
+	r.c.tool(replyTool, map[string]string{"text": "2"}, from(aliceDM, alice, r.clock.Now()))
 	r.clock.advance(time.Minute)
 	if posts := r.posts(); !slices.Contains(posts, "Alice goes.") {
-		t.Fatalf("1 didn't pick the first line listed: %q", posts)
+		t.Fatalf("2 didn't pick the second line listed: %q", posts)
 	}
 }

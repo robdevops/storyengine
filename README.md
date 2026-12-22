@@ -82,8 +82,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   with the speaker's name in bold too (**Alice:**), where the game
   names them. Set `STORYENGINE_KEYBOARD=on` to use reply keys on ordinary
   menus too, or `off` to disable reply keys.
-  On Signal, the message lists choices in italics with letter shortcuts.
-  The shortcuts use each choice’s initial when available.
+  On Signal, the message lists the choices, lettered a, b, c and in italics.
   Reply with a
   letter, or in your own words. `/pick` and the
   letter works everywhere too.
