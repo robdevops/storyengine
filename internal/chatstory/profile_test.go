@@ -75,7 +75,7 @@ func TestProfile(t *testing.T) {
 	}
 	icon := step(t, e, screen.State, story.EngineGo, answer(screen, " bob99 "))
 	if icon.Input != nil || len(icon.Choices) != 4 || icon.Choices[3].Text != "Keep current" || icon.Pictures[2] != "icon/2.png" ||
-		!icon.System[0] || !icon.System[2] || icon.Lines[2] != "2" {
+		!icon.System[0] || !icon.System[2] || icon.Lines[2] != "b" {
 		t.Fatalf("icon turn %+v", icon)
 	}
 	first := step(t, e, icon.State, icon.Choices[1].Target, icon.Vars)

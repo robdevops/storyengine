@@ -562,7 +562,7 @@ func (e *Engine) ask(s state, prefs chatvm.Prefs) story.Turn {
 		r.System = map[int]bool{0: true}
 		r.Pictures = map[int]string{}
 		for i, ic := range e.o.Icons[s.C] {
-			n := strconv.Itoa(i + 1)
+			n := iconKey(i)
 			r.Pictures[len(r.Lines)] = ic.Picture
 			r.System[len(r.Lines)] = true
 			r.Lines = append(r.Lines, n)
@@ -572,6 +572,17 @@ func (e *Engine) ask(s state, prefs chatvm.Prefs) story.Turn {
 		t.Choices = append(t.Choices, story.Link{Text: keepIconText, Target: story.EngineChoice(len(e.o.Icons[s.C]))})
 	}
 	return t
+}
+
+// iconKey is the caption of the ith icon offered, from 0, and its
+// choice's text: a letter in order, as a text menu keys it, the
+// choice to keep the icon, last, taking the next; so the caption, the
+// key and the place in the menu are one.
+func iconKey(i int) string {
+	if i < 26 {
+		return string(rune('a' + i))
+	}
+	return strconv.Itoa(i + 1)
 }
 
 // answer takes the answer to question s.Q, along target with vars,
