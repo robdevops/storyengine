@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/base64"
 	"errors"
@@ -121,13 +122,17 @@ func lightPackage(t *testing.T) string { return lightPackageOf(t, lightGame) }
 
 // lightPackageOf is lightPackage with game as its story.
 func lightPackageOf(t *testing.T, game string) string {
+	return zipOf(t, map[string]string{"base.apk": lightAPKOf(t, game), "config.en.apk": zipOf(t, map[string]string{"res/values/x.xml": "x"})})
+}
+
+// lightAPKOf is the APK in lightPackageOf.
+func lightAPKOf(t *testing.T, game string) string {
 	table := arsctest.Table(
 		arsctest.Entry{ID: picA, Type: "drawable", Path: "res/drawable/a.png"},
 		arsctest.Entry{ID: picB, Type: "drawable", Path: "res/drawable/b.png"},
 	)
-	apk := zipOf(t, map[string]string{"classes.dex": string(lightDex()), "assets/StoryData_en.txt": game,
+	return zipOf(t, map[string]string{"classes.dex": string(lightDex()), "assets/StoryData_en.txt": game,
 		"resources.arsc": string(table), "res/drawable/a.png": pngA, "res/drawable/b.png": pngB})
-	return zipOf(t, map[string]string{"base.apk": apk, "config.en.apk": zipOf(t, map[string]string{"res/values/x.xml": "x"})})
 }
 
 // TestCodeRules: a story read from its package runs the macro its app's
@@ -589,5 +594,84 @@ func TestPictureCacheEvictsLeastRecentlyUsedAttachment(t *testing.T) {
 	}
 	if reads["a"] != 1 || reads["b"] != 2 || s.pictureBytes > 16<<20 {
 		t.Fatalf("unexpected cache reads or size: %v, %d bytes", reads, s.pictureBytes)
+	}
+}
+
+// TestCodeOnDemand: an APK's code is read only when asked for, so a
+// story from the story cache that uses none of it reads none of it, and
+// one that does still runs its macro and shows its pictures from it, as
+// one read afresh does. An APK in a zip is inflated once a load, its
+// code read with its story files rather than inflating it again.
+func TestCodeOnDemand(t *testing.T) {
+	inflate := readNestedAPK
+	defer func() { readNestedAPK = inflate }()
+	inflated := 0
+	readNestedAPK = func(apk *zip.File) ([]byte, error) { inflated++; return inflate(apk) }
+	for _, tc := range []struct {
+		name, game, file string
+		rules            bool
+	}{
+		{"rules", lightGame, "game.zip", true},
+		{"none", ":: Start\nAlice waits.\n", "game.zip", false},
+		{"rules apk", lightGame, "game.apk", true},
+		{"none apk", ":: Start\nAlice waits.\n", "game.apk", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			pkg := filepath.Join(dir, tc.file)
+			src, nested := lightAPKOf(t, tc.game), tc.file == "game.zip"
+			if nested {
+				src = lightPackageOf(t, tc.game)
+			}
+			writeFiles(t, dir, map[string]string{tc.file: src})
+			inflated = 0
+			vs, notes := scanPackage(pkg, "light")
+			if len(vs) == 1 && vs[0].app != nil {
+				vs[0].app.get()
+			}
+			if want := map[bool]int{true: 1}[nested]; inflated != want {
+				t.Errorf("a scan and its code inflated the APK %d times, want %d", inflated, want)
+			}
+			vs, notes = scanPackage(pkg, "light")
+			if len(vs) != 1 || vs[0].app == nil || vs[0].app.dex != nil || vs[0].app.readDex == nil {
+				t.Fatalf("scanned %d variants, notes %q: its code is read before it is asked for", len(vs), notes)
+			}
+			if _, dex, _, err := readPackage(pkg); err != nil || len(dex) != 1 || len(vs[0].app.readDex()) != 1 || string(vs[0].app.readDex()[0]) != string(dex[0]) {
+				t.Fatalf("the code read on demand is not readPackage's: %v", err)
+			}
+			fresh := readVariants(vs)
+			key := packageKey(vs, readerCacheRevisions)
+			path := filepath.Join(dir, "state", "game.cache")
+			if err := saveReads(path, key, fresh); err != nil {
+				t.Fatal(err)
+			}
+			again, _ := scanPackage(pkg, "light")
+			if packageKey(again, readerCacheRevisions) != key {
+				t.Fatal("a second scan changed the cache key")
+			}
+			reads := cachedReads(path, key, again)
+			if reads == nil {
+				t.Fatal("cache miss")
+			}
+			st, want := reads[0].st, fresh[0].st
+			if got := again[0].app.readDex == nil; got != tc.rules {
+				t.Errorf("code read from a cache hit = %t, want %t", got, tc.rules)
+			}
+			if (st.Macros["glow"] != nil) != tc.rules || (st.Picture != nil) != tc.rules || (want.Macros["glow"] != nil) != tc.rules {
+				t.Fatalf("cached macros %v, picture %v; fresh macros %v", st.Macros, st.Picture, want.Macros)
+			}
+			if !tc.rules {
+				return
+			}
+			v := story.Vars{}
+			r, err := st.Render(st.Passages["Start"], v, story.Visits{})
+			if err != nil || r.Lines[0] != "Alice sees 8." || v["light"] != 8.0 {
+				t.Errorf("lines %q, light %#v, %v", r.Lines, v["light"], err)
+			}
+			r, err = st.Render(st.Passages["Win"], story.Vars{"won": 0.0}, story.Visits{})
+			if err != nil || len(r.Pictures) == 0 || r.Pictures[0] != "res/drawable/a.png" {
+				t.Errorf("pictures %v, %v", r.Pictures, err)
+			}
+		})
 	}
 }
