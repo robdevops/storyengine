@@ -126,7 +126,13 @@ func Find(a *clr.Assembly, g *chatcode.Game) (*Game, error) {
 		return nil, err
 	}
 	gm.keep()
+	if err := gm.ownState(); err != nil {
+		return nil, err
+	}
 	gm.platformCalls()
+	if err := gm.platformOnly(); err != nil {
+		return nil, err
+	}
 	gm.entries()
 	return gm, nil
 }
@@ -473,6 +479,46 @@ func (g *Game) keep() {
 	}
 }
 
+// ownState is ErrShape if kept code keeps state that a chapter's run
+// would share with the next: a static field written outside a static
+// constructor, or a field written on an object of a stubbed class (the
+// one object a stub gives, which lives as long as the Machine). A run
+// is resumed by playing its chapter again on a new Machine (see State),
+// so such state would be lost; the reference driver refuses static
+// writes the same way.
+func (g *Game) ownState() error {
+	for _, t := range g.Asm.Types {
+		if !g.kept[t] {
+			continue
+		}
+		for _, m := range t.Methods {
+			if m.Name == ".cctor" && m.Static() {
+				continue
+			}
+			ins, err := m.Instructions()
+			if err != nil {
+				continue
+			}
+			for _, in := range ins {
+				if in.Op != clr.OpStsfld && in.Op != clr.OpStfld {
+					continue
+				}
+				if in.Op == clr.OpStsfld {
+					return shapeErr("kept code writes a static field outside a static constructor")
+				}
+				mem, ok := t.Assembly.Member(in.Token())
+				if !ok {
+					continue
+				}
+				if f, ok := mem.Def.(*clr.Field); ok && f.Type != nil && f.Type.Assembly == g.Asm && !g.kept[f.Type] {
+					return shapeErr("kept code writes a field of a stubbed class")
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // platformCalls finds the methods of kept types that call into an
 // assembly other than the game's own, .NET's and Unity's: a platform's
 // wrapper, such as a store's achievements. They are stubbed, as the
@@ -490,6 +536,67 @@ func (g *Game) platformCalls() {
 			}
 		}
 	}
+}
+
+// platformOnly is ErrShape if a method stubbed for its platform calls
+// also do something the reference driver, which runs the method, would
+// record or keep: set a saved value, write a field, start a coroutine,
+// call a method of a role, or run kept code that isn't itself stubbed
+// so. A stub would drop it.
+func (g *Game) platformOnly() error {
+	roles := map[*clr.Method]bool{}
+	for _, r := range []*clr.Method{g.Code.Writer, g.Sender, g.Scripted, g.Waits, g.Buttons, g.Status, g.Remember, g.End} {
+		if r != nil {
+			roles[r] = true
+		}
+	}
+	for _, m := range g.platform {
+		ins, err := m.Instructions()
+		if err != nil {
+			continue
+		}
+		for _, in := range ins {
+			switch in.Op {
+			case clr.OpStfld, clr.OpStsfld, clr.OpCall, clr.OpCallvirt, clr.OpNewobj:
+			default:
+				continue
+			}
+			mem, ok := m.Type.Assembly.Member(in.Token())
+			if !ok || mem.Owner == nil {
+				continue
+			}
+			if in.Op == clr.OpStfld || in.Op == clr.OpStsfld {
+				// A closure's own fields, set as it is made, are the
+				// method's locals; any other field outlives the call.
+				if f, ok := mem.Def.(*clr.Field); !ok || in.Op == clr.OpStsfld || !closureOf(f.Type, m.Type) {
+					return shapeErr("a method stubbed for its platform calls writes a field")
+				}
+				continue
+			}
+			if o := mem.Owner.Named(); o.Is("UnityEngine", "PlayerPrefs") || o.Is("UnityEngine", "MonoBehaviour") && mem.Name == "StartCoroutine" {
+				return shapeErr("a method stubbed for its platform calls saves a value or starts a coroutine")
+			}
+			def, _ := mem.Def.(*clr.Method)
+			if def == nil || def.Name == ".ctor" {
+				continue
+			}
+			if roles[def] {
+				return shapeErr("a method stubbed for its platform calls shows something")
+			}
+			if g.kept[def.Type] {
+				if _, stubbed := g.platform[clrvm.MethodRef(def).String()]; !stubbed {
+					return shapeErr("a method stubbed for its platform calls runs other kept code")
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// closureOf reports whether t is a compiler's class nested in owner:
+// a closure or an iterator, whose name the compiler makes with '<'.
+func closureOf(t, owner *clr.Type) bool {
+	return t != nil && t.Outer == owner && strings.ContainsAny(t.Name, "<")
 }
 
 func (g *Game) callsPlatform(m *clr.Method) bool {

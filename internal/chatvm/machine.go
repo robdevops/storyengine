@@ -430,7 +430,7 @@ func (m *Machine) hostCoroutine(r *recorded) (*hostCo, error) {
 			if err != nil {
 				return err
 			}
-			typed := typedtext.Apply(text)
+			typed := typedOf(steps)
 			for _, s := range steps {
 				e := Event{Kind: s[0], Fields: s[1:]}
 				if s[0] == "you" {

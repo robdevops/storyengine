@@ -8,6 +8,7 @@ import (
 
 	"github.com/robdevops/storyengine/internal/chatvm"
 	"github.com/robdevops/storyengine/internal/clr"
+	"github.com/robdevops/storyengine/internal/clr/clrtest"
 	"github.com/robdevops/storyengine/internal/clrvm"
 )
 
@@ -148,9 +149,18 @@ func TestRun(t *testing.T) {
 	if m.Counts["guard.secrets"] != 1 || m.Counts["them"] != 2 || m.Counts["choice"] != 1 {
 		t.Errorf("counts %v", m.Counts)
 	}
-	for _, e := range m.Events {
+	for i, e := range m.Events {
 		if e.Kind == "you" && (e.Role != chatvm.RolePlayer || e.Typed == nil || e.Typed.Final != "Yes Alice") {
 			t.Errorf("reply %+v", e)
+		}
+		// The line as shown is its events: the draft, then the strike.
+		if e.Kind == "you" && e.Typed != nil {
+			st := e.Typed.States
+			mark := func(s string) string { return "[" + s + "]" }
+			if len(st) != 3 || m.Events[i-2].Kind != "draft" || st[0].Text(nil) != m.Events[i-2].Fields[0] ||
+				st[1].Text(mark) != "Yes [Bob] Alice" || st[1].LeftBehind || st[2].Text(nil) != e.Fields[0] {
+				t.Errorf("reply shown %+v", st)
+			}
 		}
 		if e.Kind == "them" && e.Role != chatvm.RolePartner {
 			t.Errorf("line %+v", e)
@@ -335,6 +345,11 @@ func TestReplay(t *testing.T) {
 	if !slices.Equal(events(m)[:len(before)], before) {
 		t.Error("a replay's events differ before the choice")
 	}
+	// One answer too many: the run ends with it left over.
+	s.Answers = append(s.Answers, 1)
+	if _, _, err := chatvm.Play(g, s); !errors.Is(err, chatvm.ErrUnused) {
+		t.Errorf("an answer left over: %v", err)
+	}
 	if _, _, err := chatvm.Play(g, chatvm.State{Answers: []int{4}}); err == nil {
 		t.Error("an answer of 4 is taken")
 	}
@@ -363,5 +378,57 @@ func TestErrors(t *testing.T) {
 	}
 	if err := chatvm.New(g).Run(5, 1, c); err == nil {
 		t.Error("no chapter 5 runs")
+	}
+}
+
+// TestOwnState: a game whose kept code would keep state from one
+// chapter to the next, which a replay of one chapter loses, is refused;
+// so is a method stubbed for its store calls that does more than call
+// the store. As the game is, chapter 2 played after chapter 1 on one
+// machine is chapter 2 played alone from the values chapter 1 left.
+func TestOwnState(t *testing.T) {
+	for _, o := range []options{{keeps: 1}, {keeps: 2}, {platform: 1}, {platform: 2}} {
+		var err error
+		o.findErr = &err
+		build(t, o)
+		if !errors.Is(err, chatvm.ErrShape) {
+			t.Errorf("%+v: %v", o, err)
+		}
+	}
+	g := build(t, options{}).g
+	m := chatvm.New(g)
+	if err := m.Run(0, 1, chatvm.Replay([]int{1})); err != nil {
+		t.Fatal(err)
+	}
+	prefs := m.Prefs.Clone()
+	n := len(m.Events)
+	if err := m.NewChapter(); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Run(1, 2, chatvm.Replay([]int{2})); err != nil {
+		t.Fatal(err)
+	}
+	alone, sp, err := chatvm.Play(g, chatvm.State{Prefs: prefs, Chapter: 1, Number: 2, Answers: []int{2}})
+	if err != nil || sp != nil {
+		t.Fatalf("suspended %v, error %v", sp, err)
+	}
+	diff(t, events(&chatvm.Machine{Events: m.Events[n:]}), events(alone))
+}
+
+// TestStubResults: a stub gives its type's zero, but for a result the
+// run can't hold (a long, a double, a struct), where the run stops.
+func TestStubResults(t *testing.T) {
+	is := func(r clrtest.T) func(clrtest.T) clrtest.T { return func(clrtest.T) clrtest.T { return r } }
+	for i, r := range []func(clrtest.T) clrtest.T{is(clrtest.I8), is(clrtest.U8), is(clrtest.R8), is(clrtest.IntPtr), func(spot clrtest.T) clrtest.T { return spot }} {
+		g := build(t, options{result: r}).g
+		if err := chatvm.New(g).Run(0, 1, chatvm.Replay([]int{1})); !errors.Is(err, chatvm.ErrStubResult) {
+			t.Errorf("result %d: %v", i, err)
+		}
+	}
+	for i, r := range []clrtest.T{i4, r4, str, boolT} {
+		g := build(t, options{result: is(r)}).g
+		if err := chatvm.New(g).Run(0, 1, chatvm.Replay([]int{1})); err != nil {
+			t.Errorf("result %d: %v", i, err)
+		}
 	}
 }

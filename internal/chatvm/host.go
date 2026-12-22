@@ -96,11 +96,20 @@ func arg(c *clrvm.Call, i int) clrvm.Value {
 	return clrvm.Null
 }
 
-// zero is what a stub of result type s returns.
+// ErrStubResult is a stub whose result type the interpreter can't
+// hold: a 64-bit or native number, a double, or a struct. The reference
+// driver gives that type's zero; a null in its place could send the
+// code another way, so the run stops instead.
+var ErrStubResult = errors.New("a stubbed method's result the run can't hold")
+
+// zero is what a stub of result type s returns: its type's zero, or,
+// for a class of the game's, the one object of that class.
 func (m *Machine) zero(s *clr.Sig) (clrvm.Value, error) {
 	switch s.Elem {
 	case clr.ElemVoid:
 		return clrvm.Null, nil
+	case clr.ElemI8, clr.ElemU8, clr.ElemR8, clr.ElemI, clr.ElemU, clr.ElemPtr, clr.ElemFnPtr, clr.ElemTypedByRef:
+		return clrvm.Null, ErrStubResult
 	case clr.ElemBool, clr.ElemChar, clr.ElemI1, clr.ElemU1, clr.ElemI2, clr.ElemU2, clr.ElemI4, clr.ElemU4:
 		return clrvm.Int(0), nil
 	case clr.ElemR4:
@@ -110,6 +119,11 @@ func (m *Machine) zero(s *clr.Sig) (clrvm.Value, error) {
 	case clr.ElemValueType:
 		if t, ok := m.g.dom.Resolve(s.Type); ok && m.g.dom.Derives(t, "System", "Enum") {
 			return clrvm.Int(0), nil
+		}
+		return clrvm.Null, ErrStubResult
+	case clr.ElemGenericInst:
+		if s.Value {
+			return clrvm.Null, ErrStubResult
 		}
 	case clr.ElemClass:
 		if t, ok := m.g.dom.Resolve(s.Type); ok {

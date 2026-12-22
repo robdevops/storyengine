@@ -31,7 +31,8 @@ type Event struct {
 	// Role is whose line it is, for a line; RoleNone for any other.
 	Role Role
 	// Typed is the reply played out, for the player's line the writer
-	// posts after its drafts; nil for any other.
+	// posts after its drafts, by the same rule as its draft, strike and
+	// wipe events (whose states it shows); nil for any other.
 	Typed *typedtext.Typed
 	// Spans are the pauses of a waits event, in order.
 	Spans []Span

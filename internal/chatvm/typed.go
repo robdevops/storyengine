@@ -159,3 +159,72 @@ func checkScripted(text string) error {
 	}
 	return nil
 }
+
+// typedOf is the reply of steps (replySteps') played out as message
+// states, so that the player's line shows by the same rule its events
+// follow: each draft D a state of D; each strike P S N Q the draft
+// edited, S struck and N inserted, shown as the reference driver
+// renders it (the spaces at S's ends outside the strike); each wipe D
+// the draft struck whole and left behind; and last the text sent.
+func typedOf(steps [][]string) typedtext.Typed {
+	var t typedtext.Typed
+	for _, s := range steps {
+		switch s[0] {
+		case "draft":
+			t.Drafts++
+			t.States = append(t.States, typedtext.State{Spans: []typedtext.Span{{Kind: typedtext.Plain, Text: s[1]}}, Draft: true})
+		case "strike":
+			t.States = append(t.States, typedtext.State{Spans: strikeSpans(s[1], s[2], s[3], s[4]), Draft: true})
+		case "wipe":
+			t.States = append(t.States, typedtext.State{Spans: strikeSpans("", s[1], "", ""), Draft: true, LeftBehind: true})
+		case "you":
+			t.Final, t.Sent = s[1], true
+			final := typedtext.State{}
+			if s[1] != "" {
+				final.Spans = []typedtext.Span{{Kind: typedtext.Plain, Text: s[1]}}
+			}
+			t.States = append(t.States, final)
+		}
+	}
+	return t
+}
+
+// strikeSpans are the spans of a strike P S N Q whose Text, with spans
+// joined by one space, is the reference driver's rendering: the
+// non-empty pieces of P, S, N and Q joined by one space, S struck but
+// for the spaces at its ends. Those spaces join the span before or
+// after the struck one, which, all spaces, keeps the text the same.
+func strikeSpans(p, s, n, q string) []typedtext.Span {
+	core := strings.Trim(s, " ")
+	if core == "" {
+		var out []typedtext.Span
+		for _, x := range []string{p, s, n, q} {
+			if x != "" {
+				out = append(out, typedtext.Span{Kind: typedtext.Plain, Text: x})
+			}
+		}
+		return out
+	}
+	i := strings.Index(s, core)
+	lead, trail := s[:i], s[i+len(core):]
+	var out []typedtext.Span
+	if p != "" {
+		out = append(out, typedtext.Span{Kind: typedtext.Plain, Text: p + lead})
+	} else if lead != "" {
+		out = append(out, typedtext.Span{Kind: typedtext.Plain, Text: lead[1:]})
+	}
+	out = append(out, typedtext.Span{Kind: typedtext.Struck, Text: core})
+	var after []typedtext.Span
+	if n != "" {
+		after = append(after, typedtext.Span{Kind: typedtext.Inserted, Text: n})
+	}
+	if q != "" {
+		after = append(after, typedtext.Span{Kind: typedtext.Plain, Text: q})
+	}
+	if len(after) > 0 {
+		after[0].Text = trail + after[0].Text
+	} else if trail != "" {
+		after = append(after, typedtext.Span{Kind: typedtext.Plain, Text: trail[1:]})
+	}
+	return append(out, after...)
+}

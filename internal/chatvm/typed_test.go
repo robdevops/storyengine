@@ -101,3 +101,56 @@ func TestMs(t *testing.T) {
 		}
 	}
 }
+
+// TestTypedOf: the player's line as shown (Event.Typed) follows the
+// same rule as its events: a state per draft, strike and wipe, in
+// order, a wipe's state alone left behind, and struck text shown as the
+// reference driver renders it.
+func TestTypedOf(t *testing.T) {
+	mark := func(s string) string { return "[" + s + "]" }
+	for text, want := range map[string][]string{
+		// a run into the first word of more words: left behind, and a
+		// new message starts
+		"cat dog<<<<<<x~":                    {"cat dog", "[cat dog] left", "cx"},
+		"cat<<x dog~":                        {"cat", "[cat]", "cx dog"},
+		"Hi Bob<<<Alice~":                    {"Hi Bob", "Hi [Bob] Alice", "Hi Alice"},
+		"I would live that<<<<<<<<ove that~": {"I would live that", "I would [live] love that", "I would love that"},
+		"a cat<<<<~":                         {"a cat", "a [cat]", "a"},
+		"Hi Bob <<<<Alice~":                  {"Hi Bob ", "Hi [Bob]  Alice", "Hi Alice"},
+		"hey  Bob<<<Alice~":                  {"hey  Bob", "hey  [Bob] Alice", "hey  Alice"},
+		"Hi Hellp<o~":                        {"Hi Hellp", "Hi [Hellp] Hello", "Hi Hello"},
+		"  Hello<<<y~":                       {"  Hello", "   [Hello]", "  Hey"},
+		"Hello <<<p~":                        {"Hello ", "[Hello] ", "Help"},
+		"  Hi Bob<<<<<<<<Yo~":                {"  Hi Bob", "  [Hi Bob] left", "Yo"},
+		"Hi Bob<<<Bob~":                      {"Hi Bob", "Hi Bob"},
+		"ok Bob<<<<<<sure<<<<fine~":          {"ok Bob", "[ok Bob] left", "sure", "[sure] left", "fine"},
+		"Bob<<<~":                            {"Bob", "[Bob] left", ""},
+	} {
+		steps, err := replySteps(text)
+		if err != nil {
+			t.Fatalf("%q: %v", text, err)
+		}
+		ty := typedOf(steps)
+		var got []string
+		for _, st := range ty.States {
+			s := st.Text(mark)
+			if st.LeftBehind {
+				s += " left"
+			}
+			got = append(got, s)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%q: %q, want %q", text, got, want)
+		}
+		// One state per event, in order; left behind just for a wipe.
+		if len(ty.States) != len(steps) || !ty.Sent || ty.Final != steps[len(steps)-1][1] {
+			t.Errorf("%q: %d states of %d events, final %q", text, len(ty.States), len(steps), ty.Final)
+			continue
+		}
+		for i, s := range steps {
+			if ty.States[i].LeftBehind != (s[0] == "wipe") || ty.States[i].Struck() != (s[0] == "wipe" || s[0] == "strike") {
+				t.Errorf("%q: state %d %+v for %q", text, i, ty.States[i], s)
+			}
+		}
+	}
+}
