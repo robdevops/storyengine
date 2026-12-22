@@ -119,7 +119,9 @@ const (
 )
 
 // Object is one runtime object. Which fields are set depends on Kind; the
-// comment on each kind says which.
+// comment on each kind says which. The container fields (Name, Content,
+// Named, NamedOnly) of an object that is not a container are shared by
+// every loaded Program and must never be written.
 type Object struct {
 	// The small fields come first, packed into the first 16 bytes.
 	Kind   ObjKind
@@ -153,14 +155,14 @@ type Object struct {
 	Int    int     // an int or bool value; a variable pointer's context index
 	Float  float64 // a float value
 
-	// Body holds the fields only containers use (a choice point uses its
+	// body holds the fields only containers use (a choice point uses its
 	// path). The loader gives all other objects the shared noBody, which
 	// reads as empty and must stay so.
-	*Body // Name, Content, Named, NamedOnly and the path
+	*body // Name, Content, Named, NamedOnly and the path
 }
 
-// Body is the part of an Object only containers use.
-type Body struct {
+// body is the part of an Object only containers use.
+type body struct {
 	// Name is a container's name: its "#n", or its key as a named-only
 	// child. Empty for unnamed containers and other kinds.
 	Name string
@@ -177,9 +179,9 @@ type Body struct {
 	path string
 }
 
-// noBody is the Body of every loaded object but containers and choice
+// noBody is the body of every loaded object but containers and choice
 // points. It is never written.
-var noBody = &Body{}
+var noBody = &body{}
 
 // IsContainer reports whether o is a container.
 func (o *Object) IsContainer() bool { return o != nil && o.Kind == KContainer }

@@ -241,6 +241,9 @@ func (r *restorer) bad(format string, args ...any) {
 // anyKind, given to obj, takes an object of any kind.
 const anyKind ObjKind = 255
 
+// Compile-time guard: every real kind stays below anyKind.
+var _ = [int(anyKind) - len(kindNames)]struct{}{}
+
 // obj returns object number n, which must be of kind k (anyKind for
 // any), or nil for -1.
 func (r *restorer) obj(n int, k ObjKind) *Object {
