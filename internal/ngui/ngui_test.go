@@ -33,7 +33,16 @@ type code struct {
 	note, status, banner, fade, picture *clr.Field
 }
 
-func newCode(t testing.TB, labelSet bool) code {
+// How code sets the note's text: not at all, in the note's runner, by
+// the board copying the status's text to it, or from another class.
+const (
+	setNone = iota
+	setRunner
+	setCopy
+	setOther
+)
+
+func newCode(t testing.TB, set int) code {
 	t.Helper()
 	obj := &clrtest.Type{Namespace: "System", Name: "Object"}
 	ca := clrtest.Asm{Name: corlib, Types: []*clrtest.Type{obj}}
@@ -55,7 +64,10 @@ func newCode(t testing.TB, labelSet bool) code {
 	}
 	widget := cls("", "UIWidget", ue("MonoBehaviour"), field("mDepth", clrtest.I4))
 	label := cls("", "UILabel", widget, field("mText", clrtest.String))
-	label.Methods = []*clrtest.Method{{Name: "set_text", Flags: pubM, Ret: clrtest.Void, Args: []clrtest.T{clrtest.String}, Code: []clrtest.Ins{clrtest.Ret}}}
+	label.Methods = []*clrtest.Method{
+		{Name: "set_text", Flags: pubM, Ret: clrtest.Void, Args: []clrtest.T{clrtest.String}, Code: []clrtest.Ins{clrtest.Ret}},
+		{Name: "get_text", Flags: pubM, Ret: clrtest.String, Code: []clrtest.Ins{clrtest.Ldstr("Alice"), clrtest.Ret}},
+	}
 	pic := cls("", "UI2DSprite", widget, field("mSprite", clrtest.Class(ue("Sprite"))))
 	W, L, P := clrtest.Class(widget), clrtest.Class(label), clrtest.Class(pic)
 	board := cls("", "Board", ue("MonoBehaviour"),
@@ -70,7 +82,7 @@ func newCode(t testing.TB, labelSet bool) code {
 	R := clrtest.Class(runner)
 	this := []clrtest.Ins{clrtest.Op(0x02), clrtest.Ldfld(R, "<>4__this", B)}
 	moveNext := append(append([]clrtest.Ins{}, this...), clrtest.Ldfld(B, "note", L), clrtest.Op(0x26))
-	if labelSet {
+	if set == setRunner {
 		moveNext = append(moveNext, this...)
 		moveNext = append(moveNext, clrtest.Ldfld(B, "note", L), clrtest.Ldstr("Bob"), clrtest.Callvirt(L, "set_text", clrtest.Void, clrtest.String))
 	}
@@ -80,6 +92,7 @@ func newCode(t testing.TB, labelSet bool) code {
 	}
 	banner := &clrtest.Method{Name: "BannerRunner", Flags: privM, Ret: clrtest.Void,
 		Code: append(append(ld("banner", W), ld("fade", W)...), clrtest.Ret)}
+	var other []*clrtest.Type
 	board.Methods = []*clrtest.Method{
 		{Name: "ShowNote", Flags: pubM, Ret: clrtest.Void, Code: []clrtest.Ins{clrtest.Newobj(R), clrtest.Op(0x26), clrtest.Ret}},
 		{Name: "ShowStatus", Flags: pubM, Ret: clrtest.Void, Args: []clrtest.T{clrtest.String}, Code: []clrtest.Ins{
@@ -93,7 +106,17 @@ func newCode(t testing.TB, labelSet bool) code {
 			clrtest.Ldstr("Boards/Main"), clrtest.Call(clrtest.Class(ue("Resources")), "Load", true, clrtest.Class(ue("Object")), clrtest.String),
 			clrtest.Op(0x26), clrtest.Op(0x14), clrtest.Ret}}, // pop, ldnull
 	}
-	ga := clrtest.Asm{Name: game, Types: []*clrtest.Type{widget, label, pic, board, runner}}
+	switch set {
+	case setCopy: // note.text = status.text
+		board.Methods = append(board.Methods, &clrtest.Method{Name: "CopyStatus", Flags: privM, Ret: clrtest.Void, Code: []clrtest.Ins{
+			clrtest.Op(0x02), clrtest.Ldfld(B, "note", L), clrtest.Op(0x02), clrtest.Ldfld(B, "status", L),
+			clrtest.Callvirt(L, "get_text", clrtest.String), clrtest.Callvirt(L, "set_text", clrtest.Void, clrtest.String), clrtest.Ret}})
+	case setOther: // board.note.text = "Bob", from another class
+		other = append(other, cls("", "Other", sysObject))
+		other[0].Methods = []*clrtest.Method{{Name: "Poke", Flags: pubM | 0x10, Ret: clrtest.Void, Args: []clrtest.T{B}, Code: []clrtest.Ins{
+			clrtest.Op(0x02), clrtest.Ldfld(B, "note", L), clrtest.Ldstr("Bob"), clrtest.Callvirt(L, "set_text", clrtest.Void, clrtest.String), clrtest.Ret}}}
+	}
+	ga := clrtest.Asm{Name: game, Types: append([]*clrtest.Type{widget, label, pic, board, runner}, other...)}
 
 	var d clr.Domain
 	for _, a := range []clrtest.Asm{ca, ua, ga} {
@@ -278,7 +301,7 @@ func build(t testing.TB, scene []*part, prefab []*part, path string) *unity.Buil
 func sceneBoard() []*part {
 	return []*part{
 		boardPart("note", "status", "", "", ""),
-		labelPart("note", "Alice will remember that."),
+		labelPart("note", "Bob saved the note."),
 		labelPart("status", "Bob left."),
 	}
 }
@@ -297,7 +320,7 @@ func method(t testing.TB, c code, name string) *clr.Method {
 }
 
 func TestOwnWidget(t *testing.T) {
-	c := newCode(t, false)
+	c := newCode(t, setNone)
 	for _, tc := range []struct {
 		method string
 		want   *clr.Field
@@ -327,14 +350,16 @@ func TestOwnWidget(t *testing.T) {
 }
 
 func TestOwnWidgetTextSet(t *testing.T) {
-	c := newCode(t, true)
-	if f, err := ngui.OwnWidget(c.d, method(t, c, "ShowNote")); !errors.Is(err, ngui.ErrFormat) {
-		t.Errorf("%v, %v; want ErrFormat", f, err)
+	for _, set := range []int{setRunner, setCopy, setOther} {
+		c := newCode(t, set)
+		if f, err := ngui.OwnWidget(c.d, method(t, c, "ShowNote")); !errors.Is(err, ngui.ErrFormat) {
+			t.Errorf("set %d: %v, %v; want ErrFormat", set, f, err)
+		}
 	}
 }
 
 func TestResourcePath(t *testing.T) {
-	c := newCode(t, false)
+	c := newCode(t, setNone)
 	if p, ok := ngui.ResourcePath(c.board); !ok || p != "Boards/Main" {
 		t.Errorf("%q, %v", p, ok)
 	}
@@ -344,10 +369,10 @@ func TestResourcePath(t *testing.T) {
 }
 
 func TestSceneLabel(t *testing.T) {
-	c := newCode(t, false)
+	c := newCode(t, setNone)
 	b := build(t, sceneBoard(), prefabBoard(widgetPart("banner", labelPart("a", "Alice"))), "boards/main")
 	r := ngui.New(b, c.d)
-	if s, err := r.SceneLabel(c.note); err != nil || s != "Alice will remember that." {
+	if s, err := r.SceneLabel(c.note); err != nil || s != "Bob saved the note." {
 		t.Errorf("note: %q, %v", s, err)
 	}
 	if s, err := r.SceneLabel(c.banner); !errors.Is(err, ngui.ErrFormat) {
@@ -366,7 +391,7 @@ func TestSceneLabel(t *testing.T) {
 }
 
 func TestPrefabTexts(t *testing.T) {
-	c := newCode(t, false)
+	c := newCode(t, setNone)
 	off := labelPart("off", "Bob is not shown")
 	off.active = false
 	disabled := labelPart("disabled", "Bob is not shown either")
@@ -387,6 +412,31 @@ func TestPrefabTexts(t *testing.T) {
 		t.Errorf("picture: %q, %v", lines, err)
 	}
 
+	hidden := picturePart("b")
+	hidden.enabled = []bool{false}
+	sleeping := widgetPart("banner", labelPart("a", "Alice"), hidden)
+	sleeping.active = false // turned on by code to be shown
+	quiet := build(t, sceneBoard(), prefabBoard(sleeping), "boards/main")
+	if lines, err := ngui.New(quiet, c.d).PrefabTexts(c.banner); err != nil || !slices.Equal(lines, []string{"Alice"}) {
+		t.Errorf("a disabled picture, an inactive root: %q, %v", lines, err)
+	}
+
+	// The board's code sets the status's text: refused when the status is
+	// a label of the banner, not when it is outside it.
+	for _, in := range []bool{true, false} {
+		banner := widgetPart("banner", labelPart("a", "Alice"))
+		prefab := []*part{boardPart("", "status", "banner", "fade", ""), banner, widgetPart("fade")}
+		if in {
+			banner.children = append(banner.children, labelPart("status", "Bob"))
+		} else {
+			prefab = append(prefab, labelPart("status", "Bob"))
+		}
+		lines, err := ngui.New(build(t, sceneBoard(), prefab, "boards/main"), c.d).PrefabTexts(c.banner)
+		if in && !errors.Is(err, ngui.ErrFormat) || !in && (err != nil || !slices.Equal(lines, []string{"Alice"})) {
+			t.Errorf("status in the banner %v: %q, %v", in, lines, err)
+		}
+	}
+
 	empty := build(t, sceneBoard(), prefabBoard(widgetPart("banner")), "boards/main")
 	if lines, err := ngui.New(empty, c.d).PrefabTexts(c.banner); !errors.Is(err, ngui.ErrFormat) {
 		t.Errorf("no text: %q, %v", lines, err)
@@ -399,7 +449,7 @@ func TestPrefabTexts(t *testing.T) {
 }
 
 func TestContainerCutShort(t *testing.T) {
-	c := newCode(t, false)
+	c := newCode(t, setNone)
 	var sc file
 	sc.tree(sceneBoard()...)
 	var gm unitytest.File

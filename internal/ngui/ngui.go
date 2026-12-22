@@ -146,7 +146,11 @@ func (r *Reader) SceneLabel(field *clr.Field) (string, error) {
 // label in the tree of the widget that field points at, in the tree's
 // order, the empty ones left out. The field's object is the one of its
 // class in the prefab that its class's code loads by Resources.Load.
-// ErrPicture if the tree shows a picture.
+// The widget's own game object is read whether or not it is saved
+// active, as code turns such a widget on to show it; its descendants
+// only if active. ErrPicture if the tree shows a picture, enabled;
+// ErrFormat if code sets the text of one of its labels through a field
+// of the holder.
 func (r *Reader) PrefabTexts(field *clr.Field) ([]string, error) {
 	p, ok := ResourcePath(field.Type)
 	if !ok {
@@ -172,19 +176,33 @@ func (r *Reader) PrefabTexts(field *clr.Field) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	type key struct {
+		f  *unity.SFile
+		id int64
+	}
 	var lines []string
+	shown := map[key]bool{}
 	err = r.walk(target.f, target.mb.GameObject, true, func(s script) error {
 		text, kind := classify(s)
 		switch {
+		case !s.mb.Enabled:
 		case kind == picture:
 			return ErrPicture
-		case kind == label && s.mb.Enabled && text != "":
+		case kind == label && text != "":
 			lines = append(lines, text)
+			shown[key{s.f, s.o.PathID}] = true
 		}
 		return nil
 	})
 	if err != nil {
 		return nil, err
+	}
+	// A label of the tree whose text code sets through a field of the
+	// holder doesn't show what the prefab saves.
+	for f := range textSet(r.d, field.Type) {
+		if l, err := r.follow(found[0], f.Name); err == nil && shown[key{l.f, l.o.PathID}] {
+			return nil, fmt.Errorf("%w: the code sets the text of a label of the widget", ErrFormat)
+		}
 	}
 	if len(lines) == 0 {
 		return nil, fmt.Errorf("%w: the widget holds no text", ErrFormat)
@@ -232,7 +250,7 @@ func classify(s script) (string, kind) {
 
 // walk calls fn on each script object of the tree of game object g of
 // f, depth first in the tree's order; with active, only on those of
-// active game objects.
+// active game objects, g itself aside.
 func (r *Reader) walk(f *unity.SFile, g unity.PPtr, active bool, fn func(script) error) error {
 	seen := 0
 	var visit func(f *unity.SFile, g unity.PPtr, depth int) error
@@ -248,7 +266,7 @@ func (r *Reader) walk(f *unity.SFile, g unity.PPtr, active bool, fn func(script)
 		if err != nil {
 			return err
 		}
-		if active && !obj.Active {
+		if active && depth > 0 && !obj.Active {
 			return nil
 		}
 		var children []unity.PPtr

@@ -101,7 +101,7 @@ func OwnWidget(d *clr.Domain, m *clr.Method) (*clr.Field, error) {
 	var f *clr.Field
 	for f = range mine {
 	}
-	if isLabel(d, f) && textSet(t)[f] {
+	if isLabel(d, f) && textSet(d, t)[f] {
 		return nil, fmt.Errorf("%w: the code sets the label's text", ErrFormat)
 	}
 	return f, nil
@@ -172,32 +172,96 @@ func isLabel(d *clr.Domain, f *clr.Field) bool {
 	return ok && d.Derives(t, "", labelClass)
 }
 
-// textSet are the label fields of t whose text t's code, or its nested
-// types', sets: each label text setter is taken to set the label last
-// loaded from a field of t before it.
-func textSet(t *clr.Type) map[*clr.Field]bool {
+// textSet are the label fields of t whose text code sets: t's code or
+// any other class's in the domain, through t's field. A label text
+// setter is taken to set each label of t's fields loaded since the
+// statement before it ended, and the label last loaded in the method
+// too, so that what is only read alongside is refused as well rather
+// than a set label let through. A statement is taken to end at a store,
+// a pop, a return, a throw, a leave, or a call that returns nothing;
+// not at a branch, which a conditional expression's statement holds.
+func textSet(d *clr.Domain, t *clr.Type) map[*clr.Field]bool {
 	set := map[*clr.Field]bool{}
-	for _, m := range methodsOf(t) {
-		ins, err := m.Instructions()
-		if err != nil {
-			continue
-		}
-		var last *clr.Field
-		for _, in := range ins {
-			switch in.Op {
-			case clr.OpLdfld, clr.OpLdflda:
-				if mem, ok := m.Type.Assembly.Member(in.Token()); ok {
-					if f, ok := mem.Def.(*clr.Field); ok && f.Type == t {
-						last = f
-					}
-				}
-			case clr.OpCall, clr.OpCallvirt:
-				if mem, ok := m.Type.Assembly.Member(in.Token()); ok && last != nil &&
-					mem.Name == textSetter && mem.Owner != nil && mem.Owner.Type != nil && mem.Owner.Type.Is("", labelClass) {
-					set[last] = true
-				}
+	for _, a := range d.Assemblies() {
+		for _, u := range a.Types {
+			for _, m := range u.Methods {
+				textSetIn(d, t, m, set)
 			}
 		}
 	}
 	return set
+}
+
+// textSetIn adds to set the label fields of t whose text method m sets.
+func textSetIn(d *clr.Domain, t *clr.Type, m *clr.Method, set map[*clr.Field]bool) {
+	ins, err := m.Instructions()
+	if err != nil {
+		return
+	}
+	a := m.Type.Assembly
+	var last *clr.Field
+	var pending []*clr.Field
+	for _, in := range ins {
+		switch {
+		case in.Op == clr.OpLdfld || in.Op == clr.OpLdflda:
+			if mem, ok := a.Member(in.Token()); ok {
+				if f := fieldOf(d, t, mem); f != nil && isLabel(d, f) {
+					last = f
+					pending = append(pending, f)
+				}
+			}
+		case in.Op == clr.OpCall || in.Op == clr.OpCallvirt:
+			mem, ok := a.Member(in.Token())
+			if !ok {
+				pending = pending[:0]
+				continue
+			}
+			if mem.Name == textSetter && mem.Owner != nil && mem.Owner.Type != nil && mem.Owner.Type.Is("", labelClass) {
+				for _, f := range pending {
+					set[f] = true
+				}
+				if last != nil {
+					set[last] = true
+				}
+				pending = pending[:0]
+			} else if mem.Method == nil || mem.Method.Ret == nil || mem.Method.Ret.Elem == clr.ElemVoid {
+				pending = pending[:0]
+			}
+		case ends(in.Op):
+			pending = pending[:0]
+		}
+	}
+}
+
+// fieldOf is the field of t that mem names, if it names one.
+func fieldOf(d *clr.Domain, t *clr.Type, mem *clr.Member) *clr.Field {
+	if f, ok := mem.Def.(*clr.Field); ok {
+		if f.Type == t {
+			return f
+		}
+		return nil
+	}
+	if mem.Field == nil || mem.Owner == nil || mem.Owner.Type == nil {
+		return nil
+	}
+	if u, ok := d.Resolve(mem.Owner.Type); ok && u == t {
+		return t.Field(mem.Name)
+	}
+	return nil
+}
+
+// ends reports whether op ends a statement: a store to a local, a
+// field, an array's element or through a pointer, a pop, a return, a
+// throw or a leave.
+func ends(op clr.Op) bool {
+	switch {
+	case op >= 0x0a && op <= 0x0d, op == clr.OpStlocS, op == 0xfe0e, // stloc
+		op == clr.OpStfld, op == clr.OpStsfld, op == 0x81, // stobj
+		op >= 0x51 && op <= 0x57, op == 0xdf, // stind
+		op >= 0x9b && op <= 0xa2, op == 0xa4, // stelem
+		op == clr.OpPop, op == clr.OpRet, op == 0x7a, // throw
+		op == clr.OpLeave, op == clr.OpLeaveS:
+		return true
+	}
+	return false
 }
