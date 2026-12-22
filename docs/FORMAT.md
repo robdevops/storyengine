@@ -1298,7 +1298,8 @@ in `Managed/Assembly-CSharp.dll`: a base class with an `int` field for
 the answer and an iterator that sets it to 0 and waits until it is
 set, and classes deriving from it whose iterators call a method taking
 a string and a bool that returns an `IEnumerator`. The build is found
-as below. Such a game can't be played yet, and check says so.
+as below, and played as its code plays (Chat games whose story is
+their code, below).
 
 - **Passages:** each block is a passage, `s1 Garden gate` for block
   `Garden gate` of the scene with build index 1. `s1` is the scene's
@@ -1759,6 +1760,63 @@ came from, the pictures and clips found and left out, the questions
 where a day might not be stable, the day counter, the floors, k and the
 map, and the sample's days, floors and endings on a voice message.
 Neither shows any of the story's text.
+
+## Chat games whose story is their code
+
+A Unity chat game whose story is its own C# code (recognised as in
+Stories in Unity builds with Fungus, above) is played by running that
+code: the chapters' own coroutines, as compiled, on a virtual clock,
+with nothing of the story turned into Twee. Only the chapters, their
+base class, the class of saved values and the pauses they build run as
+compiled; any other method of the game's is a stub, and the calls into
+Unity and .NET the chapters make are a fixed table. A call outside it
+fails the run, and check says so. Everything is found by the shape of
+the code, never by the names the game gives its classes, fields or
+methods.
+
+- **Chapters:** the chapters the game's loader plays, one after
+  another, each a checkpoint titled as the game's code titles it (a
+  year each, read at play time). A play's state is its chapter, the
+  saved values as the chapter started and the answers given in it:
+  each step plays the chapter again from its start with them, which
+  takes a few milliseconds.
+- **Saved values:** the game's PlayerPrefs are global, as in the game:
+  kept across plays (`kept:`), so a chapter played again sees what
+  later chapters set.
+- **Before a chapter:** the player is asked, as the game asks on its
+  own screens, for what its code saves: before the first, their name
+  and the name the chat shows their lines by, each typed and cut to 12
+  characters; before each chapter that has icons, the icon their lines
+  show, picked from that chapter's pictures, cut from the game's NGUI
+  atlas, or kept as it is. Icons the game hides are left out.
+- **Lines:** the partner's lines, each after the wait the code gives
+  it, with "typing…" where the code shows it; the game's notes
+  (sign-ins, aways, a decision's caption, a reminder that a choice is
+  remembered) as the app's own lines, in italics, their text read from
+  the game's scenes. An empty partner line is skipped.
+- **The player's replies:** typed as the code types them, `<` a
+  backspace and `~` send. Each run of backspaces ends a draft, posted
+  with a bold `Draft:` and then edited in place: words erased are
+  struck through, with the words typed in their place right after them;
+  a draft erased whole, or cut into its first word, is struck through
+  and left behind, and the next starts a message of its own; a one-word
+  draft cut back but not emptied stays one message. The sent line is
+  the last edit, with the player's bold name. A draft waits 1.5 s, a
+  strike 1 s, then the usual pace. A chat that can't edit the bot's
+  posts or show struck-through text can't play such a story, and the
+  reader is told why (README, Quick start).
+- **Choices:** labelled as the code labels them, at play time.
+- **Endings:** the last chapter's end, and where the last chapter has
+  the player go away.
+
+Left out: the side buddies, the clock, achievements, the game's own
+profiles and hints; a note whose text can't be read as text, and the
+icon picker where the pictures can't be read, each counted by check.
+
+`storyengine check -v` counts the chapters, of the chapter classes in
+the code, and, over its sample of 30 random plays, the endings reached,
+the chapters, choices, drafts, drafts left behind, icons picked and
+inputs given. Neither shows any of the story's text.
 
 ## Checking a story
 

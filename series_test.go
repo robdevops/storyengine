@@ -175,3 +175,18 @@ func TestKnownGamesTable(t *testing.T) {
 		t.Errorf("GAMES.md's table:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(rows, "\n"))
 	}
 }
+
+// TestKnownTitlesCased: a story whose title is a built-in game's English
+// title as a build's product name gives it, title-cased (unityVariant),
+// gets that game's heading and date.
+func TestKnownTitlesCased(t *testing.T) {
+	for _, g := range knownGames {
+		title := story.TitleCase(strings.ToLower(g.keys[0]))
+		sts := map[string]*story.Story{"alice_en": {Title: title}}
+		addKnown(sts, knownGames, map[string]bool{"alice_en": true})
+		date, _ := story.ParseDate(g.released)
+		if st := sts["alice_en"]; st.Category != g.heading || !st.Released.Equal(date) {
+			t.Errorf("%q: heading %q, released %v; want %q, %v", title, st.Category, st.Released, g.heading, date)
+		}
+	}
+}

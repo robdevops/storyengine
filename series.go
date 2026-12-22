@@ -37,6 +37,7 @@ var knownGames = []known{
 	{greenHeading, "2015-09-22", []string{"Lifeline 2: Bloodline", "Lifeline 2"}},
 	{greenHeading, "2016-08-01", []string{"Lifeline: Crisis Line"}},
 	{greenHeading, "2016-10-20", []string{"Lifeline: Flatline"}},
+	{otherHeading, "2015-11-20", []string{"Emily is Away"}},
 	{otherHeading, "2016-05-09", []string{"Lifeline: Whiteout"}},
 	{otherHeading, "2017-10-26", []string{"Bury Me, My Love", "emma"}},
 }
