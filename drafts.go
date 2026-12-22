@@ -32,7 +32,9 @@ const (
 
 // draftEditOp is the outbox's op that edits a post sent before (its Post,
 // in Chat) to Text. signalbot's add-on protocol has none yet (#47 S1):
-// draftCapable says where it has.
+// draftCapable says where it has. It is counted (rate.go) as a post, as
+// on Signal an edit is a new message: held behind posts held before it,
+// and taking a token. If S1 rates edits otherwise, counted follows it.
 const draftEditOp = "edit"
 
 // draftCapable is what a bot offers once its add-on protocol can say,
@@ -128,13 +130,33 @@ func lineSystem(text string) (string, bool) {
 }
 
 // draftText is d as posted: its prefix in bold, then its spans, each
-// struck one in "~~", its spaces outside them.
+// struck one in "~~", its spaces outside them. A sent one is the reader's
+// line as any other (outboundLine): its prefix, or "You", in bold, then
+// its text as a reply (asReply).
 func draftText(d story.Draft) string {
 	var b strings.Builder
+	if d.Sent {
+		who := d.Prefix
+		if who == "" {
+			who = "You"
+		}
+		b.WriteString("**" + who + "**: ")
+		var t strings.Builder
+		writeSpans(&t, d.Spans)
+		b.WriteString(asReply(t.String()))
+		return b.String()
+	}
 	if d.Prefix != "" {
 		b.WriteString("**" + d.Prefix + ":** ")
 	}
-	for _, sp := range d.Spans {
+	writeSpans(&b, d.Spans)
+	return b.String()
+}
+
+// writeSpans writes spans to b, each struck one in "~~", its spaces
+// outside them.
+func writeSpans(b *strings.Builder, spans []story.TextSpan) {
+	for _, sp := range spans {
 		if sp.Kind != story.SpanStruck {
 			b.WriteString(sp.Text)
 			continue
@@ -147,7 +169,6 @@ func draftText(d story.Draft) string {
 		lead := sp.Text[:strings.Index(sp.Text, core)]
 		b.WriteString(lead + "~~" + core + "~~" + sp.Text[len(lead)+len(core):])
 	}
-	return b.String()
 }
 
 // draftLine is d as a play keeps it (draftMark).
@@ -163,9 +184,13 @@ func draftLine(d story.Draft) string {
 }
 
 // lineDraft is line's draft, as a play keeps it: its message's handle,
-// its flag and its text as posted; ok is false if it isn't a draft.
+// its flag and its text as posted; ok is false if it isn't a draft. A
+// speaker's or the player's mark (playLines adds neither to a draft) is
+// passed over.
 func lineDraft(line string) (handle, flag, text string, ok bool) {
 	body, _, _ := lineParts(line)
+	body, _ = lineVoice(body)
+	body, _ = linePlayer(body)
 	rest, found := strings.CutPrefix(body, draftMark)
 	if !found {
 		return "", "", "", false

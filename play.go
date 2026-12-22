@@ -238,15 +238,20 @@ func playLines(r story.Result) []string {
 		tick[i] = true
 	}
 	for i := range out {
-		if d, ok := r.Drafts[i]; ok {
+		// A draft is the reader's own (playerLine) and speaks for itself,
+		// and the app's own line has no speaker: neither takes a player's
+		// or speaker's mark.
+		d, draft := r.Drafts[i]
+		switch {
+		case draft:
 			out[i] = draftLine(d)
-		} else if r.System[i] {
+		case r.System[i]:
 			out[i] = systemMark + out[i]
 		}
-		if r.Player[i] {
+		if r.Player[i] && !draft {
 			out[i] = playerMark + out[i]
 		}
-		if id, ok := r.Voices[i]; ok {
+		if id, ok := r.Voices[i]; ok && !draft && !r.System[i] {
 			out[i] = voiceMark + id + voiceMark + out[i]
 		}
 		if clip, ok := r.Audio[i]; ok {

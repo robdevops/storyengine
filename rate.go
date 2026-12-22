@@ -56,7 +56,9 @@ const readSlack = time.Second
 const holdFor = time.Hour
 
 // counted reports whether signalbot takes a token for op.
-func counted(op addon.Op) bool { return op.Op == "post" || op.Op == "react" }
+func counted(op addon.Op) bool {
+	return op.Op == "post" || op.Op == "react" || op.Op == draftEditOp
+}
 
 // every is the time signalbot takes to put back one token.
 func (s *server) every() time.Duration { return time.Minute / time.Duration(s.cfg.Rate) }

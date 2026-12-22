@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/robdevops/signalbot/addon"
 	"github.com/robdevops/storyengine/story"
 	"github.com/robdevops/storyengine/story/enginetest"
 )
@@ -63,7 +64,8 @@ func TestDraftText(t *testing.T) {
 		{story.Draft{Prefix: "Draft", Spans: []story.TextSpan{{Text: "I like "}, {Kind: story.SpanStruck, Text: "tea"}, {Kind: story.SpanInserted, Text: " cake"}}}, "**Draft:** I like ~~tea~~ cake"},
 		{story.Draft{Prefix: "Draft", Spans: []story.TextSpan{{Text: "I "}, {Kind: story.SpanStruck, Text: "bake "}, {Kind: story.SpanInserted, Text: "make "}, {Text: "bread"}}}, "**Draft:** I ~~bake~~ make bread"},
 		{story.Draft{Prefix: "Draft", Spans: []story.TextSpan{{Kind: story.SpanStruck, Text: "see you soon"}}, Left: true}, "**Draft:** ~~see you soon~~"},
-		{story.Draft{Prefix: "Bob", Spans: []story.TextSpan{{Text: "I like cake"}}, Sent: true}, "**Bob:** I like cake"},
+		{story.Draft{Prefix: "Bob", Spans: []story.TextSpan{{Text: "I like cake"}}, Sent: true}, "**Bob**: _I like cake_"},
+		{story.Draft{Spans: []story.TextSpan{{Text: "ok"}}, Sent: true}, "**You**: _ok_"},
 		{story.Draft{Spans: []story.TextSpan{{Text: "ok"}}}, "ok"},
 	} {
 		if got := draftText(c.d); got != c.want {
@@ -141,6 +143,60 @@ func TestSystemLines(t *testing.T) {
 	}
 }
 
+// TestDraftLineMarks: a draft that is also the player's or a speaker's
+// is still a draft, and a system line with a speaker is still the app's.
+func TestDraftLineMarks(t *testing.T) {
+	d := story.Draft{Message: "m1", Prefix: "Draft", Spans: []story.TextSpan{{Text: "hi"}}}
+	r := story.Result{Lines: []string{"hi", "Alice joins the chat."}, Drafts: map[int]story.Draft{0: d},
+		Player: map[int]bool{0: true}, Voices: map[int]string{0: "bob", 1: "alice"}, System: map[int]bool{1: true}}
+	lines := playLines(r)
+	if !isDraftLine(lines[0]) || !playerLine(lines[0]) {
+		t.Fatalf("draft %q", lines[0])
+	}
+	if lines[1] != systemMark+"Alice joins the chat." || !systemLine(lines[1]) {
+		t.Fatalf("system %q", lines[1])
+	}
+	// A draft kept with marks before them still reads as one.
+	for _, line := range []string{playerMark + draftLine(d), voiceMark + "bob" + voiceMark + draftLine(d)} {
+		if h, _, text, ok := lineDraft(line); !ok || h != "m1" || text != "**Draft:** hi" {
+			t.Errorf("lineDraft %q: %q %q %v", line, h, text, ok)
+		}
+	}
+}
+
+func TestSystemVoiced(t *testing.T) {
+	r := newDraftRig(t, false, func(t *story.Turn) {
+		t.Lines = []string{"Alice joins the chat."}
+		t.System = map[int]bool{0: true}
+		t.Voices = map[int]string{0: "alice"}
+	})
+	r.story("chat", bobChat, bob, true)
+	r.clock.advance(time.Minute)
+	if got := postsOf(r.ops()); len(got) == 0 || got[0] != "_Alice joins the chat._" {
+		t.Fatalf("posts %q", got)
+	}
+}
+
+// TestDraftEditHeld: an edit waits behind posts held before it, in
+// order, and takes a token as a post does.
+func TestDraftEditHeld(t *testing.T) {
+	if !counted(addon.Op{Op: draftEditOp}) {
+		t.Fatal("an edit not counted")
+	}
+	r := newDraftRig(t, false, func(t *story.Turn) {})
+	r.story("chat", bobChat, bob, true)
+	r.s.mu.Lock()
+	ch := r.s.chats[bobChat]
+	r.s.fillLocked(ch, r.clock.Now()).Tokens = 0 // the chat's tokens spent
+	ch.Held = append(ch.Held, heldOp{Op: addon.Op{Op: "post", Chat: bobChat, Text: "Hi Bob."}, At: r.clock.Now(), ID: heldPrefix + "99"})
+	id := r.s.gateLocked(addon.Op{Op: draftEditOp, Chat: bobChat, Post: "p1", Text: "hi"})
+	n := len(ch.Held)
+	r.s.mu.Unlock()
+	if !strings.HasPrefix(id, heldPrefix) || n != 2 {
+		t.Fatalf("edit sent ahead of a held post: %q, %d held", id, n)
+	}
+}
+
 // draftTurn is Bob typing a reply that he edits, then a draft he wipes
 // and a new one he sends.
 func draftTurn(t *story.Turn) {
@@ -174,8 +230,23 @@ func TestDraftsRefused(t *testing.T) {
 	}
 }
 
+// draftTurnMarked is draftTurn with Player and Voices also set on each
+// draft line.
+func draftTurnMarked(t *story.Turn) {
+	draftTurn(t)
+	t.Player, t.Voices = map[int]bool{}, map[int]string{}
+	for i := range t.Drafts {
+		t.Player[i], t.Voices[i] = true, "bob"
+	}
+}
+
 func TestDraftsEdited(t *testing.T) {
-	r := newDraftRig(t, true, draftTurn)
+	t.Run("plain", func(t *testing.T) { testDraftsEdited(t, draftTurn) })
+	t.Run("marked", func(t *testing.T) { testDraftsEdited(t, draftTurnMarked) })
+}
+
+func testDraftsEdited(t *testing.T, turn func(*story.Turn)) {
+	r := newDraftRig(t, true, turn)
 	r.s.mu.Lock()
 	r.s.draftCaps = func(string) bool { return true }
 	r.s.mu.Unlock()
@@ -198,10 +269,10 @@ func TestDraftsEdited(t *testing.T) {
 		"post **Alice:** Cake or tea?",
 		"post **Draft:** I like tea",
 		"edit **Draft:** I like tea > **Draft:** I like ~~tea~~ cake",
-		"edit **Draft:** I like tea > **Bob:** I like cake",
+		"edit **Draft:** I like tea > **Bob**: _I like cake_",
 		"post **Draft:** see you",
 		"edit **Draft:** see you > **Draft:** ~~see you~~",
-		"post **Bob:** bye",
+		"post **Bob**: _bye_",
 	}
 	if len(got) < len(want) || !slices.Equal(got[:len(want)], want) {
 		t.Fatalf("ops %q", got)
