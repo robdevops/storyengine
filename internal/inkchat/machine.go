@@ -39,6 +39,12 @@ type machine struct {
 	status   int // the texter's status word (from 1), 0 online
 	beat     time.Duration
 	reply    bool // a choice was taken and its reply is still to come
+	// first says a choice was taken and no posting line has come since:
+	// the next one is read whole for the reading time (Host.ReadLength).
+	first bool
+	// text is the line being read as the story wrote it, before Clean,
+	// for the reading time (Host.ReadLength).
+	text string
 
 	moved   bool // the journey has started
 	origin  int  // where the journey is
@@ -208,6 +214,7 @@ func (m *machine) advance() event {
 	m.n++
 	if err == nil {
 		if line := Clean(text); line != "" {
+			m.text = text
 			m.read(line, &ev)
 		}
 	}
@@ -261,13 +268,13 @@ func (m *machine) read(line string, ev *event) {
 	case KindCue:
 	default:
 		tok, _ := h.split(line)
-		m.post(cl, tok != "", ev)
+		m.post(line, cl, tok != "", ev)
 	}
 }
 
-// post applies the rules for a posting line: the day rule, the status
-// reset, the reply and the beat.
-func (m *machine) post(cl Class, prefixed bool, ev *event) {
+// post applies the rules for a posting line: the day rule, the reading
+// time, the status reset, the reply and the beat.
+func (m *machine) post(line string, cl Class, prefixed bool, ev *event) {
 	if m.clocked() {
 		if d := m.clock.Date(); d > m.lastDate {
 			m.lastDate = d
@@ -285,6 +292,12 @@ func (m *machine) post(cl Class, prefixed bool, ev *event) {
 		// nothing, as the game does.
 		m.status = 0
 	}
+	if m.clocked() && cl.Kind != KindTyping {
+		// The reading time: after the day rule, so the line itself is on
+		// the clock as it was, and before the next Continue.
+		m.clock.Read(m.e.host.ReadLength(m.text, m.first))
+	}
+	m.first = false
 	m.posted, m.lastPost = true, cl.Kind
 	switch {
 	case m.reply && cl.ReplyCandidate():
@@ -406,7 +419,7 @@ func (m *machine) choose(i int) (*Class, error) {
 	}
 	m.log = append(m.log, taken{i: i, h: h})
 	m.n = 0
-	m.reply = true
+	m.reply, m.first = true, true
 	m.menuDay = 0
 	if _, pic := m.e.host.Label(text); pic {
 		m.reply = false

@@ -5,22 +5,38 @@ import (
 	"time"
 )
 
-// longWait is the one story-behaviour number in the engine: waits over
-// five minutes move the story clock k times as far (k from Calibrate);
-// shorter ones move it by their face value. No content signal recovers
-// it: cut-offs of 0, one minute and five minutes score within 1% of each
-// other in calibration. Measured against the game rules it reproduces,
-// dropping it changes the day counter read in 8 of 300 runs and the
-// transcript in 2 of 300; with it, 0 of 1800 runs differ. It is clock
-// behaviour, not text or art.
+// longWait is one of the engine's two story-behaviour rules, with the
+// reading time below: waits over five minutes move the story clock k
+// times as far (k from Calibrate); shorter ones move it by their face
+// value. No content signal recovers it: cut-offs of 0, one minute and
+// five minutes score within 1% of each other in calibration. Measured
+// against the game rules it reproduces, dropping it changes the day
+// counter read in 8 of 300 runs and the transcript in 2 of 300; with it
+// and the reading time, 0 of 1800 runs differ. It is clock behaviour,
+// not text or art.
 const longWait = 5 * time.Minute
+
+// readChars and readTime are the story clock's reading time: the clock
+// gains readTime for every readChars characters of text posted, counted
+// across lines, the remainder carried to the next line, and a minute
+// gained only once the count is over readChars (501 characters move it,
+// 500 do not). Like longWait, it is the app's clock rule, which no
+// story's content gives away. Measured against the game rules it
+// reproduces, leaving it out moves a day break in 2 to 13 of 300 runs
+// per language and changes the day counter read in 2 to 4 of them.
+// Which characters count is Host.ReadLength's rule.
+const (
+	readChars = 500
+	readTime  = time.Minute
+)
 
 const clockDay = 24 * time.Hour
 
 // Clock is the story clock: the time since midnight of day 0. The zero
 // Clock is day 0 at 00:00.
 type Clock struct {
-	t time.Duration
+	t     time.Duration
+	chars int // characters read since the clock last gained readTime
 }
 
 // Wait moves the clock on by a wait of d: by k·d when d is over
@@ -33,6 +49,20 @@ func (c *Clock) Wait(d time.Duration, k float64) {
 		d = time.Duration(math.Round(float64(d) * k))
 	}
 	c.t += d
+}
+
+// Read counts n characters of posted text: the clock gains readTime
+// each time the count goes over readChars, readChars being taken off the
+// count each time, so the rest carries over. n of 0 or less does nothing.
+func (c *Clock) Read(n int) {
+	if n <= 0 {
+		return
+	}
+	c.chars += n
+	for c.chars > readChars {
+		c.chars -= readChars
+		c.t += readTime
+	}
 }
 
 // Set moves the clock to h:m on its current day, or on the next day if

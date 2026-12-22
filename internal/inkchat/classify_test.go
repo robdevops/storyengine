@@ -1027,3 +1027,40 @@ func TestStableBudget(t *testing.T) {
 		t.Errorf("full budget %+v", c)
 	}
 }
+
+// ReadLength counts what the app counted: the text after the speaker
+// prefix, one space after its "=", in UTF-16 units; the first line after
+// a choice whole.
+func TestReadLength(t *testing.T) {
+	h := learn(t, setA, "en")
+	for _, c := range []struct {
+		line  string
+		whole bool
+		want  int
+	}{
+		{"Alice = Hi", false, 2},
+		{"Alice = Hi", true, 10},
+		{"Bob = Hello there", false, 11},
+		{"Alice =  Hi", false, 3},           // the second space counts
+		{"Alice =Hi", false, 9},             // no space after "=": no prefix
+		{"Alice = \u00e9t\u00e9", false, 3}, // accents are one each
+		{"Alice = Hi \U0001F600", false, 5}, // an emoji is two
+		{"Alice = " + setA.pic + " beach", false, len(setA.pic) + 6},
+		// The app trims only spaces and line breaks, then turns tabs
+		// into spaces: the tab and the space before it count.
+		{"  Alice = Hi \t\n", false, 4},
+		{"Alice = Hi\u3000", false, 3}, // so does an ideographic space
+		{"\x00Alice = Hi\x00", false, 2},
+		{"Hi there", false, 8},
+		{"", false, 0},
+	} {
+		if got := h.ReadLength(c.line, c.whole); got != c.want {
+			t.Errorf("ReadLength(%q, %v) = %d, want %d", c.line, c.whole, got, c.want)
+		}
+	}
+	// Without a speaker convention there is no prefix to take off.
+	none := &Host{}
+	if got := none.ReadLength("Alice = Hi", false); got != 10 {
+		t.Errorf("no convention: %d", got)
+	}
+}
