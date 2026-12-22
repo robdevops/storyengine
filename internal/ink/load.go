@@ -46,6 +46,20 @@ var natives = map[string]bool{
 	"POW": true, "FLOOR": true, "CEILING": true, "INT": true, "FLOAT": true,
 }
 
+// commandNames and nativeNames map each name to one shared copy, so the
+// objects do not keep the decoder's strings.
+var commandNames, nativeNames = canon(commands), canon(natives)
+
+func canon(m map[string]bool) map[string]string {
+	out := make(map[string]string, len(m))
+	for k, ok := range m {
+		if ok {
+			out[k] = k
+		}
+	}
+	return out
+}
+
 // Decl is one global declared in "global decl", with its initial value.
 type Decl struct {
 	Name string
@@ -452,9 +466,12 @@ func link(o, parent *Object, index int, n *int32) {
 // count flags), "#n" (the name) and the named-only children (Json.cs:
 // 527-556).
 func toContainer(arr []any, where string) (*Object, error) {
-	c := &Object{Kind: KContainer, Named: map[string]*Object{}}
+	c := &Object{Kind: KContainer}
 	if len(arr) == 0 {
 		return nil, fmt.Errorf("container at %s is empty, with no final null or meta", where)
+	}
+	if len(arr) > 1 {
+		c.Content = make([]*Object, 0, len(arr)-1)
 	}
 	for i, tok := range arr[:len(arr)-1] {
 		o, err := toObject(tok, where+"/"+strconv.Itoa(i))
@@ -466,7 +483,7 @@ func toContainer(arr []any, where string) (*Object, error) {
 		}
 		c.Content = append(c.Content, o)
 		if o.Kind == KContainer && o.Name != "" {
-			c.Named[o.Name] = o
+			c.name(o.Name, o)
 		}
 	}
 	switch meta := arr[len(arr)-1].(type) {
@@ -498,13 +515,22 @@ func toContainer(arr []any, where string) (*Object, error) {
 				}
 				child.Name = k
 				c.NamedOnly = append(c.NamedOnly, child)
-				c.Named[k] = child
+				c.name(k, child)
 			}
 		}
 	default:
 		return nil, fmt.Errorf("the last element of the container at %s is neither null nor an object", where)
 	}
 	return c, nil
+}
+
+// name adds child to c.Named under name, making the map at the first
+// name: most containers have none.
+func (c *Object) name(name string, child *Object) {
+	if c.Named == nil {
+		c.Named = map[string]*Object{}
+	}
+	c.Named[name] = child
 }
 
 // toObject converts one JSON token (Json.cs:127-305).
@@ -560,14 +586,14 @@ func stringToken(s, where string) (*Object, error) {
 	case "G>":
 		return &Object{Kind: KGlue, Glue: GlueRight}, nil
 	}
-	if commands[s] {
-		return &Object{Kind: KCmd, Text: s}, nil
+	if name, ok := commandNames[s]; ok {
+		return &Object{Kind: KCmd, Text: name}, nil
 	}
 	if s == "L^" {
 		s = "^"
 	}
-	if natives[s] {
-		return &Object{Kind: KNative, Text: s}, nil
+	if name, ok := nativeNames[s]; ok {
+		return &Object{Kind: KNative, Text: name}, nil
 	}
 	return nil, fmt.Errorf("unknown token %q at %s", s, where)
 }

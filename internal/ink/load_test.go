@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"unsafe"
 )
 
 func loadFile(t *testing.T, name string) *Program {
@@ -665,5 +666,76 @@ func TestObjectNumbers(t *testing.T) {
 				t.Errorf("%s: objs[%d] is number %d", f, i, o.num)
 			}
 		}
+	}
+}
+
+// A container with no names has no Named map, and finding a name in it
+// fails as in one with names; a name in content and the named-only
+// children all land in Named; Content holds exactly its elements; and
+// command and native names are shared copies of the loader's own.
+func TestNamedAndContent(t *testing.T) {
+	p, err := Load([]byte(`{"inkVersion":21,"root":[
+["^Alice = Hi","\n",["^Bob = Hello",{"#n":"hello"}],"ev",1,2,"+","/ev","end",null],
+"done",
+{"meet":["^Alice = Bob?","\n",{"->":".^.wave"},{"wave":["^Bob = Bye","\n","end",null]}],
+ "plain":["^Bob = Plain",null]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	top := p.Root.Content[0]
+	if top.Named == nil || len(top.Named) != 1 || top.Named["hello"] != top.Content[2] {
+		t.Errorf("content name: %v", top.Named)
+	}
+	if len(top.Content) != 9 || cap(top.Content) != 9 {
+		t.Errorf("content len %d cap %d, want 9", len(top.Content), cap(top.Content))
+	}
+	if hello := top.Content[2]; hello.Named != nil || len(hello.Content) != 1 {
+		t.Errorf("hello: named %v, content %v", hello.Named, hello.Content)
+	}
+	plain := p.Knot("plain")
+	if plain == nil || plain.Named != nil {
+		t.Fatalf("plain knot %v", plain)
+	}
+	if _, err := ResolvePath(plain.Content[0], ".^.nowhere"); err == nil || !strings.Contains(err.Error(), `content "nowhere" not found`) {
+		t.Errorf("name in a container with no names: %v", err)
+	}
+	if _, err := p.At("plain.nowhere"); err == nil {
+		t.Error("plain.nowhere resolved")
+	}
+	meet := p.Knot("meet")
+	if meet.Named["wave"] == nil || meet.Named["wave"].Name != "wave" || len(meet.NamedOnly) != 1 {
+		t.Errorf("meet: named %v, named-only %v", meet.Named, meet.NamedOnly)
+	}
+	if got, err := ResolvePath(meet.Content[2], meet.Content[2].Target); err != nil || got != meet.Named["wave"] {
+		t.Errorf("divert to wave: %v, %v", got, err)
+	}
+	if p.Knot("nowhere") != nil || p.Root.Named["meet"] != meet {
+		t.Error("root names")
+	}
+	if empty, err := Load([]byte(`{"inkVersion":21,"root":[null]}`)); err != nil || empty.Root.Content != nil || empty.Root.Named != nil {
+		t.Errorf("empty root: %v, %v", empty, err)
+	}
+	s, err := New(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for s.CanContinue() {
+		line, err := s.Continue()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, line)
+	}
+	if want := []string{"Alice = Hi\n", "Bob = Hello"}; !reflect.DeepEqual(out, want) {
+		t.Errorf("play %q, want %q", out, want)
+	}
+	for _, o := range []*Object{top.Content[3], top.Content[8]} {
+		if o.Kind != KCmd || o.Text != commandNames[o.Text] || unsafe.StringData(o.Text) != unsafe.StringData(commandNames[o.Text]) {
+			t.Errorf("%v does not share the command name", o)
+		}
+	}
+	if add := top.Content[6]; add.Kind != KNative || unsafe.StringData(add.Text) != unsafe.StringData(nativeNames["+"]) {
+		t.Errorf("%v does not share the native name", add)
 	}
 }

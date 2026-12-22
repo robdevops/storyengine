@@ -120,7 +120,8 @@ type Object struct {
 	// Content is a container's content, in order.
 	Content []*Object
 	// Named maps a container's names to its children: the named-only ones
-	// and the content children carrying "#n" (Container.cs:136-144).
+	// and the content children carrying "#n" (Container.cs:136-144). It
+	// is nil for a container with no names.
 	Named map[string]*Object
 	// NamedOnly is a container's named-only children, in file order.
 	NamedOnly []*Object
