@@ -134,7 +134,7 @@ func packageStories(pkg, name string, report ...func(error)) ([]variant, []strin
 		return []variant{unityVariant(pkg+"!"+data, name)}, nil, appMeta{}
 	}
 	byPath, app := map[string][]byte{}, &pkgApp{}
-	files, code, meta, ink, err := readPackageInk(pkg)
+	files, readDex, meta, ink, err := readPackageInk(pkg)
 	if err != nil {
 		reportStoryError(err, report)
 		return nil, []string{fmt.Sprintf("%s: %v", pkg, err)}, appMeta{}
@@ -145,10 +145,7 @@ func packageStories(pkg, name string, report ...func(error)) ([]variant, []strin
 	}
 	names := slices.Sorted(maps.Keys(files))
 	app.id = meta.id
-	// Not inflated here: a story cache hit seldom runs the dex.
-	if code {
-		app.readDex = func() [][]byte { return readPackageDex(pkg) }
-	}
+	app.readDex = readDex // a top-level APK's not inflated here: a story cache hit seldom runs the dex
 	app.open = func(name string, limit uint64) ([]byte, error) { return readAppFile(pkg, name, limit) }
 	app.list = func(prefix string, limit uint64) [][]byte { return readAppFiles(pkg, prefix, limit) }
 	app.files = func() *appFiles { return openAppFiles(pkg) }
@@ -177,10 +174,10 @@ func packageStories(pkg, name string, report ...func(error)) ([]variant, []strin
 // the app's package id and version, from that zip's or APK's
 // AndroidManifest.xml, none if it has none that can be read.
 func readPackage(path string) (map[string][]byte, [][]byte, appMeta, error) {
-	out, code, app, _, err := readPackageInk(path)
+	out, readDex, app, _, err := readPackageInk(path)
 	var dexes [][]byte
-	if err == nil && code {
-		dexes = readPackageDex(path)
+	if err == nil && readDex != nil {
+		dexes = readDex()
 	}
 	return out, dexes, app, err
 }
@@ -188,17 +185,20 @@ func readPackage(path string) (map[string][]byte, [][]byte, appMeta, error) {
 // readPackageInk is readPackage, with the compiled-ink story files it
 // finds in assets/ (inkFiles): their names, by their paths in assets/.
 // Their parts are not read, only sniffed: readInk reads them. In place
-// of the code it reports whether there is code to read (hasCode), which
-// readPackageDex reads.
-func readPackageInk(path string) (map[string][]byte, bool, appMeta, inkFiles, error) {
+// of the code it gives readDex, which reads it, nil if there is no code
+// to read (hasCode). The code of an APK at path is read when readDex is
+// called, opening path again, which costs only its central directory;
+// that of an APK in a zip at path is read here, while the APK is
+// inflated, so as not to inflate it again, and readDex gives it.
+func readPackageInk(path string) (map[string][]byte, func() [][]byte, appMeta, inkFiles, error) {
 	zr, err := zip.OpenReader(path)
 	if err != nil {
-		return nil, false, appMeta{}, inkFiles{}, fmt.Errorf("can't be read as a package: %w", err)
+		return nil, nil, appMeta{}, inkFiles{}, fmt.Errorf("can't be read as a package: %w", err)
 	}
 	defer zr.Close()
 	z, in, err := assetZip(&zr.Reader)
 	if err != nil {
-		return nil, false, appMeta{}, inkFiles{}, err
+		return nil, nil, appMeta{}, inkFiles{}, err
 	}
 	out := map[string][]byte{}
 	var total uint64
@@ -208,21 +208,30 @@ func readPackageInk(path string) (map[string][]byte, bool, appMeta, inkFiles, er
 			continue
 		}
 		if total += f.UncompressedSize64; total > maxNested {
-			return nil, false, appMeta{}, inkFiles{}, fmt.Errorf("%sits story files are over %d MB in all", in, maxNested>>20)
+			return nil, nil, appMeta{}, inkFiles{}, fmt.Errorf("%sits story files are over %d MB in all", in, maxNested>>20)
 		}
 		if out[name], err = readEntry(f, maxEntry); err != nil {
-			return nil, false, appMeta{}, inkFiles{}, fmt.Errorf("%s%w", in, err)
+			return nil, nil, appMeta{}, inkFiles{}, fmt.Errorf("%s%w", in, err)
 		}
 	}
 	ink, err := findInk(z, out, &total)
 	if err != nil {
-		return nil, false, appMeta{}, inkFiles{}, fmt.Errorf("%s%w", in, err)
+		return nil, nil, appMeta{}, inkFiles{}, fmt.Errorf("%s%w", in, err)
 	}
 	var app appMeta
 	if b := manifestOf(z); b != nil {
 		app = manifestMeta(b)
 	}
-	return out, hasCode(slices.Collect(maps.Keys(out))), app, ink, nil
+	var readDex func() [][]byte
+	switch {
+	case !hasCode(slices.Collect(maps.Keys(out))):
+	case in != "": // z is an inflated APK: its code is read now
+		dexes := zipDex(z)
+		readDex = func() [][]byte { return dexes }
+	default:
+		readDex = func() [][]byte { return readPackageDex(path) }
+	}
+	return out, readDex, app, ink, nil
 }
 
 // readPackageDex is the code readPackage reads of the package at path:
@@ -238,6 +247,12 @@ func readPackageDex(path string) [][]byte {
 	if err != nil {
 		return nil
 	}
+	return zipDex(z)
+}
+
+// zipDex reads z's classes*.dex files, up to maxEntry each and maxNested
+// in all.
+func zipDex(z *zip.Reader) [][]byte {
 	var dexes [][]byte
 	var total uint64
 	for _, f := range z.File {
@@ -314,6 +329,10 @@ func readAppFile(path, name string, limit uint64) ([]byte, error) {
 	return nil, fmt.Errorf("%sno %s in it", in, name)
 }
 
+// readNestedAPK reads an APK in a package for assetZip, up to maxNested; a
+// variable so that tests can count how often a load inflates one.
+var readNestedAPK = func(apk *zip.File) ([]byte, error) { return readEntry(apk, maxNested) }
+
 // assetZip is z, or, if it has no assets/, the APK in it (mainAPK),
 // read, and what an error about that APK starts with.
 func assetZip(z *zip.Reader) (*zip.Reader, string, error) {
@@ -324,7 +343,7 @@ func assetZip(z *zip.Reader) (*zip.Reader, string, error) {
 	if apk == nil {
 		return nil, "", errors.New("no assets/ in it, and no base.apk or other .apk with one")
 	}
-	b, err := readEntry(apk, maxNested)
+	b, err := readNestedAPK(apk)
 	if err != nil {
 		return nil, "", err
 	}

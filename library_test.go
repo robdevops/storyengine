@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/base64"
 	"errors"
@@ -121,13 +122,17 @@ func lightPackage(t *testing.T) string { return lightPackageOf(t, lightGame) }
 
 // lightPackageOf is lightPackage with game as its story.
 func lightPackageOf(t *testing.T, game string) string {
+	return zipOf(t, map[string]string{"base.apk": lightAPKOf(t, game), "config.en.apk": zipOf(t, map[string]string{"res/values/x.xml": "x"})})
+}
+
+// lightAPKOf is the APK in lightPackageOf.
+func lightAPKOf(t *testing.T, game string) string {
 	table := arsctest.Table(
 		arsctest.Entry{ID: picA, Type: "drawable", Path: "res/drawable/a.png"},
 		arsctest.Entry{ID: picB, Type: "drawable", Path: "res/drawable/b.png"},
 	)
-	apk := zipOf(t, map[string]string{"classes.dex": string(lightDex()), "assets/StoryData_en.txt": game,
+	return zipOf(t, map[string]string{"classes.dex": string(lightDex()), "assets/StoryData_en.txt": game,
 		"resources.arsc": string(table), "res/drawable/a.png": pngA, "res/drawable/b.png": pngB})
-	return zipOf(t, map[string]string{"base.apk": apk, "config.en.apk": zipOf(t, map[string]string{"res/values/x.xml": "x"})})
 }
 
 // TestCodeRules: a story read from its package runs the macro its app's
@@ -592,23 +597,42 @@ func TestPictureCacheEvictsLeastRecentlyUsedAttachment(t *testing.T) {
 	}
 }
 
-// TestCodeOnDemand: a package's code is read only when asked for, so a
+// TestCodeOnDemand: an APK's code is read only when asked for, so a
 // story from the story cache that uses none of it reads none of it, and
 // one that does still runs its macro and shows its pictures from it, as
-// one read afresh does.
+// one read afresh does. An APK in a zip is inflated once a load, its
+// code read with its story files rather than inflating it again.
 func TestCodeOnDemand(t *testing.T) {
+	inflate := readNestedAPK
+	defer func() { readNestedAPK = inflate }()
+	inflated := 0
+	readNestedAPK = func(apk *zip.File) ([]byte, error) { inflated++; return inflate(apk) }
 	for _, tc := range []struct {
-		name, game string
-		rules      bool
+		name, game, file string
+		rules            bool
 	}{
-		{"rules", lightGame, true},
-		{"none", ":: Start\nAlice waits.\n", false},
+		{"rules", lightGame, "game.zip", true},
+		{"none", ":: Start\nAlice waits.\n", "game.zip", false},
+		{"rules apk", lightGame, "game.apk", true},
+		{"none apk", ":: Start\nAlice waits.\n", "game.apk", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
-			pkg := filepath.Join(dir, "game.zip")
-			writeFiles(t, dir, map[string]string{"game.zip": lightPackageOf(t, tc.game)})
+			pkg := filepath.Join(dir, tc.file)
+			src, nested := lightAPKOf(t, tc.game), tc.file == "game.zip"
+			if nested {
+				src = lightPackageOf(t, tc.game)
+			}
+			writeFiles(t, dir, map[string]string{tc.file: src})
+			inflated = 0
 			vs, notes := scanPackage(pkg, "light")
+			if len(vs) == 1 && vs[0].app != nil {
+				vs[0].app.get()
+			}
+			if want := map[bool]int{true: 1}[nested]; inflated != want {
+				t.Errorf("a scan and its code inflated the APK %d times, want %d", inflated, want)
+			}
+			vs, notes = scanPackage(pkg, "light")
 			if len(vs) != 1 || vs[0].app == nil || vs[0].app.dex != nil || vs[0].app.readDex == nil {
 				t.Fatalf("scanned %d variants, notes %q: its code is read before it is asked for", len(vs), notes)
 			}
