@@ -126,6 +126,25 @@ as "extra 1". Endings are those reached out of those listed.
 | e93890df2a43 | Lifeline, extra 1 | ko | 1/1 | 0 | 0 | 0 |
 | e93890df2a43 | Lifeline | ru | 3/3 | 0 | 0 | 48 |
 | e93890df2a43 | Lifeline, extra 1 | ru | 1/1 | 0 | 0 | 0 |
+| 92f5b2c5c5a5 | Lifeline 2: Bloodline | de | 3/3 | 0 | 0 | 76 |
+| 92f5b2c5c5a5 | Lifeline 2: Bloodline | en | 3/3 | 0 | 0 | 76 |
+| 92f5b2c5c5a5 | Lifeline 2: Bloodline | fr | 3/3 | 0 | 0 | 76 |
+| 92f5b2c5c5a5 | Lifeline 2: Bloodline | ja | 3/3 | 0 | 0 | 76 |
+| 92f5b2c5c5a5 | Lifeline 2: Bloodline | ru | 3/3 | 0 | 0 | 76 |
+| 02adf07dfa01 | Lifeline: Flatline | zh | 2/4 | 0 | 0 | 938 |
+| 02adf07dfa01 | Lifeline: Flatline | de | 2/4 | 0 | 0 | 934 |
+| 02adf07dfa01 | Lifeline: Flatline | en | 2/4 | 0 | 0 | 934 |
+| 02adf07dfa01 | Lifeline: Flatline | fr | 2/4 | 0 | 0 | 938 |
+| 02adf07dfa01 | Lifeline: Flatline | ja | 2/4 | 0 | 0 | 934 |
+| 02adf07dfa01 | Lifeline: Flatline | ru | 2/4 | 0 | 0 | 934 |
+| 22f26bdf925b | Lifeline: Whiteout | de | 10/27 | 0 | 0 | 138 |
+| 22f26bdf925b | Lifeline: Whiteout | en | 10/27 | 0 | 0 | 138 |
+| 22f26bdf925b | Lifeline: Whiteout | es | 10/27 | 0 | 0 | 138 |
+| 22f26bdf925b | Lifeline: Whiteout | fr | 10/27 | 0 | 0 | 138 |
+| 22f26bdf925b | Lifeline: Whiteout | it | 10/27 | 0 | 0 | 138 |
+| 22f26bdf925b | Lifeline: Whiteout | ja | 10/27 | 0 | 0 | 138 |
+| 22f26bdf925b | Lifeline: Whiteout | ru | 10/27 | 0 | 0 | 138 |
+| 22f26bdf925b | Lifeline: Whiteout | zh | 10/27 | 0 | 0 | 138 |
 
 Made with this command, run on a folder of packages:
 
