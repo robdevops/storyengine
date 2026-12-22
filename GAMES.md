@@ -73,6 +73,16 @@ limit its scenes' NGUI input fields hold) are all read from its
 package, by the shape of its code and scenes. The pauses after a draft
 (1.5 s) and a strike (1 s) are storyengine's own pacing, not the game's.
 
+### Dead City: none
+
+No game-specific data is in the code for Dead City. Its days, lines,
+waits, choices, deaths and retry points, items and the four languages
+are read from its package, by the shape of its IL2CPP code and its
+SceneCanvas graphs. storyengine's few words of its own (the away
+notice, the waiting reminder and the day word) are taken from the
+game's localization terms by their keys, which are code names, not
+text.
+
 ## Playthrough results
 
 Random playthroughs of the packages tested so far, with seed 1, 100
@@ -156,6 +166,14 @@ as "extra 1". Endings are those reached out of those listed.
 | 22f26bdf925b | Lifeline: Whiteout | ja | 10/27 | 0 | 0 | 138 |
 | 22f26bdf925b | Lifeline: Whiteout | ru | 10/27 | 0 | 0 | 138 |
 | 22f26bdf925b | Lifeline: Whiteout | zh | 10/27 | 0 | 0 | 138 |
+| 91344b3e0351 | Dead City | en | 2/2 | 0 | 0 | 0 |
+| 91344b3e0351 | Dead City | de | 2/2 | 0 | 0 | 0 |
+| 91344b3e0351 | Dead City | ru | 2/2 | 0 | 0 | 0 |
+| 91344b3e0351 | Dead City | pt | 2/2 | 0 | 0 | 0 |
+
+The Dead City package is a Play Store split zip (versionCode 26):
+91344b3e0351 is the zip as one owner saved it, and its `base.apk`,
+the same for every copy of that version, is c73f6f594043.
 
 Made with this command, run on a folder of packages:
 
