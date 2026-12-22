@@ -12,6 +12,7 @@ import (
 	"github.com/robdevops/storyengine/internal/chaticon"
 	"github.com/robdevops/storyengine/internal/clr"
 	"github.com/robdevops/storyengine/internal/clr/clrtest"
+	"github.com/robdevops/storyengine/internal/ngui"
 	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/unitytest"
 )
@@ -66,12 +67,21 @@ func coreAsm() []byte {
 // data and two element by element, and a method naming each pet's
 // sprite by a switch, a comparison and a default of String.Empty.
 type icons struct {
-	lists [][]int32 // as the code sets them
-	data  []int32   // the first list's, in the hidden field
+	lists  [][]int32 // as the code sets them
+	data   []int32   // the first list's, in the hidden field
+	bytes  bool      // whether the enum is a byte's, not an int's
+	beqVal int32     // the pet the comparison names, if not 7
 }
 
 func (c icons) asm() []byte {
-	pet := cls("", "Pet", clr.TypeSealed, sys("Enum"), &clrtest.Field{Name: "value__", Flags: enumValue, Type: clrtest.I4})
+	elem, beq := clrtest.I4, c.beqVal
+	if c.bytes {
+		elem = clrtest.U1
+	}
+	if beq == 0 {
+		beq = 7
+	}
+	pet := cls("", "Pet", clr.TypeSealed, sys("Enum"), &clrtest.Field{Name: "value__", Flags: enumValue, Type: elem})
 	petT := clrtest.ValueType(pet)
 	i4 := func(n string) *clrtest.Field { return &clrtest.Field{Name: n, Flags: public, Type: clrtest.I4} }
 	data := cls("", "SpriteData", ser, sys("Object"), &clrtest.Field{Name: "name", Flags: public, Type: clrtest.String},
@@ -85,7 +95,11 @@ func (c icons) asm() []byte {
 		&clrtest.Field{Name: "mPixelSize", Flags: private, Type: clrtest.R4, Attrs: sf})
 	var blob []byte
 	for _, v := range c.data {
-		blob = binary.LittleEndian.AppendUint32(blob, uint32(v))
+		if c.bytes {
+			blob = append(blob, byte(v))
+		} else {
+			blob = binary.LittleEndian.AppendUint32(blob, uint32(v))
+		}
 	}
 	hidden := &clrtest.Field{Name: "Alice", Flags: static | 0x3, Type: clrtest.I8, Data: blob}
 	impl := cls("", "Hidden", clr.TypeSealed, sys("Object"), hidden)
@@ -103,6 +117,10 @@ func (c icons) asm() []byte {
 		row += uint32(len(t.Fields))
 	}
 	hiddenTok := 0x04000000 | row
+	stelem := uint16(0x9e)
+	if c.bytes {
+		stelem = 0x9c
+	}
 	var cctor []clrtest.Ins
 	for i, l := range c.lists {
 		cctor = append(cctor, clrtest.LdcI4(int32(len(l))), clrtest.Op(0x8d, le32(petTok)...))
@@ -112,7 +130,7 @@ func (c icons) asm() []byte {
 					"InitializeArray", true, clrtest.Void, clrtest.Class(sys("Array")), clrtest.ValueType(sys("RuntimeFieldHandle"))))
 		} else {
 			for j, v := range l {
-				cctor = append(cctor, clrtest.Op(0x25), clrtest.LdcI4(int32(j)), clrtest.LdcI4(v), clrtest.Op(0x9e))
+				cctor = append(cctor, clrtest.Op(0x25), clrtest.LdcI4(int32(j)), clrtest.LdcI4(v), clrtest.Op(stelem))
 			}
 		}
 		cctor = append(cctor, clrtest.Stsfld(clrtest.Class(holder), names[i], arr))
@@ -121,10 +139,18 @@ func (c icons) asm() []byte {
 	str := func(s string) []clrtest.Ins { return []clrtest.Ins{clrtest.Ldstr(s), clrtest.Op(0x0a)} }
 	// offsets: 0 ldsfld, 5 stloc.0, 6 ldarg.0, 7 ldc.i4.1, 8 sub, 9 switch
 	// to 26, then ldarg.0, ldc.i4.7, beq.s at 28 to 56, br.s at 30 to 62;
-	// cases at 32, 40, 48 (each ldstr, stloc.0, br.s) and 56; 62 ldloc.0.
+	// cases at 32, 40, 48 (each ldstr, stloc.0, br.s) and 56; 62 ldloc.0;
+	// all after the switch later by the bytes ldc.i4 takes beyond one.
+	long := int32(0)
+	switch {
+	case beq < -128 || beq > 127:
+		long = 4
+	case beq < -1 || beq > 8:
+		long = 1
+	}
 	code := []clrtest.Ins{clrtest.Ldsfld(clrtest.Class(sys("String")), "Empty", clrtest.String), clrtest.Op(0x0a),
-		clrtest.Op(0x02), clrtest.LdcI4(1), clrtest.Op(0x59), clrtest.Switch(6, 14, 22),
-		clrtest.Op(0x02), clrtest.LdcI4(7), clrtest.Op(0x2e, 26), clrtest.Op(0x2b, 30)}
+		clrtest.Op(0x02), clrtest.LdcI4(1), clrtest.Op(0x59), clrtest.Switch(6+long, 14+long, 22+long),
+		clrtest.Op(0x02), clrtest.LdcI4(beq), clrtest.Op(0x2e, 26), clrtest.Op(0x2b, 30)}
 	code = append(code, str("alice_cat")...)
 	code = append(code, clrtest.Op(0x2b, 22))
 	code = append(code, str("bob_dog")...)
@@ -173,6 +199,20 @@ func TestScan(t *testing.T) {
 		if l.Names[id] != n {
 			t.Errorf("icon %d named %q, want %q", id, l.Names[id], n)
 		}
+	}
+}
+
+func TestScanByteEnum(t *testing.T) {
+	c := icons{lists: [][]int32{{200, 1}, {200, 3}}, data: []int32{200, 1}, bytes: true, beqVal: 200}
+	l, err := chaticon.Scan(domain(t, c))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.EqualFunc(l.Chapters, c.lists, slices.Equal) {
+		t.Errorf("chapters %v, want %v", l.Chapters, c.lists)
+	}
+	if l.Names[200] != "bob_owl" {
+		t.Errorf("icon 200 named %q, want bob_owl", l.Names[200])
 	}
 }
 
@@ -327,6 +367,19 @@ func TestRead(t *testing.T) {
 	}
 	if _, ok := s.Icon(9); ok {
 		t.Error("an icon with no sprite has a picture")
+	}
+}
+
+func TestReadOutsideTexture(t *testing.T) {
+	for _, bad := range []sprite{
+		{name: "bob_dog", x: 2, y: 1, w: 50000, h: 50000},
+		{name: "bob_dog", x: 2, y: 1, w: 3, h: 2, padL: 1 << 30},
+		{name: "bob_dog", x: 7, y: 3, w: 2, h: 1},
+	} {
+		b := build(t, []sprite{{name: "alice_cat", x: 0, y: 0, w: 2, h: 2}, bad})
+		if _, err := chaticon.Read(b, domain(t, standard)); !errors.Is(err, ngui.ErrAtlas) {
+			t.Errorf("%+v: %v, want ErrAtlas", bad, err)
+		}
 	}
 }
 

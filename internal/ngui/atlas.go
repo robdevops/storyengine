@@ -1,8 +1,9 @@
-// Package ngui reads what the story engine needs of a Unity build made
-// with NGUI, a third-party UI kit whose classes are compiled into the
-// game's own code: its atlases, each a list of named sprites in one
-// texture, as a UIAtlas saves them, and the sprites' pictures.
 package ngui
+
+// This file reads the atlases of a Unity build made with NGUI, a
+// third-party UI kit whose classes are compiled into the game's own
+// code: each a list of named sprites in one texture, as a UIAtlas saves
+// them, and the sprites' pictures.
 
 import (
 	"encoding/binary"
@@ -16,8 +17,8 @@ import (
 	"github.com/robdevops/storyengine/internal/unity/layout"
 )
 
-// ErrFormat is an atlas, material or texture that can't be read.
-var ErrFormat = errors.New("ngui: a damaged or unknown atlas")
+// ErrAtlas is an atlas, material, texture or sprite that can't be read.
+var ErrAtlas = errors.New("ngui: a damaged or unknown atlas")
 
 // classMaterial is a Material's class id.
 const classMaterial = 21
@@ -28,6 +29,10 @@ const maxTexture = 1 << 28
 
 // maxSprites is the most sprites an atlas is read with.
 const maxSprites = 1 << 16
+
+// maxSide is the most pixels a sprite's picture, with its padding, is
+// wide or high.
+const maxSide = 1 << 13
 
 // Sprite is a sprite of an atlas: its name, where it is in the texture,
 // in pixels from the texture's top left corner as NGUI counts them, and
@@ -60,7 +65,7 @@ type Atlas struct {
 // (mSprites, each with a name, x, y, width and height) and its material,
 // which names the texture. src describes the build's script classes, as
 // for layout. An atlas whose material or texture can't be found is left
-// out; one that stands in for another (mReplacement) is the other's.
+// out.
 func Atlases(b *unity.Build, src layout.Source) ([]*Atlas, error) {
 	v, ok := unity.ParseVersion(b.Unity())
 	if !ok {
@@ -139,7 +144,7 @@ func atlasOf(b *unity.Build, f *unity.SFile, o unity.Object, val layout.Value) (
 	a := &Atlas{File: f.Name, PathID: o.PathID, b: b, byName: map[string]int{}}
 	sp, _ := val.Field("mSprites")
 	if len(sp.Items) > maxSprites {
-		return nil, ErrFormat
+		return nil, ErrAtlas
 	}
 	for _, it := range sp.Items {
 		s := Sprite{Name: str(it, "name"), X: num(it, "x"), Y: num(it, "y"), W: num(it, "width"), H: num(it, "height"),
@@ -154,7 +159,7 @@ func atlasOf(b *unity.Build, f *unity.SFile, o unity.Object, val layout.Value) (
 		a.Sprites = append(a.Sprites, s)
 	}
 	if len(a.Sprites) == 0 {
-		return nil, fmt.Errorf("%w: no sprites", ErrFormat)
+		return nil, fmt.Errorf("%w: no sprites", ErrAtlas)
 	}
 	var mat unity.PPtr
 	for _, name := range []string{"material", "mMaterial"} {
@@ -175,7 +180,7 @@ func atlasOf(b *unity.Build, f *unity.SFile, o unity.Object, val layout.Value) (
 		return nil, err
 	}
 	if a.texObj.ClassID != unity.ClassTexture2D {
-		return nil, fmt.Errorf("%w: the material's texture is no texture", ErrFormat)
+		return nil, fmt.Errorf("%w: the material's texture is no texture", ErrAtlas)
 	}
 	return a, nil
 }
@@ -200,7 +205,7 @@ func num(v layout.Value, name string) int {
 // a multiple of 4 followed by the texture's reference.
 func mainTexture(f *unity.SFile, o unity.Object) (unity.PPtr, error) {
 	if o.ClassID != classMaterial {
-		return unity.PPtr{}, fmt.Errorf("%w: the atlas's material is no material", ErrFormat)
+		return unity.PPtr{}, fmt.Errorf("%w: the atlas's material is no material", ErrAtlas)
 	}
 	b, err := f.Read(o)
 	if err != nil {
@@ -220,7 +225,7 @@ func mainTexture(f *unity.SFile, o unity.Object) (unity.PPtr, error) {
 			return t, nil
 		}
 	}
-	return unity.PPtr{}, fmt.Errorf("%w: the material has no main texture", ErrFormat)
+	return unity.PPtr{}, fmt.Errorf("%w: the material has no main texture", ErrAtlas)
 }
 
 // Sprite is the atlas's sprite called name, the first if more.
@@ -251,7 +256,7 @@ func readTexture(b *unity.Build, f *unity.SFile, o unity.Object) (*image.NRGBA, 
 			return nil, err
 		}
 		if t.StreamOffset < 0 || t.StreamSize > maxTexture || t.StreamOffset > n || t.StreamSize > n-t.StreamOffset {
-			return nil, fmt.Errorf("%w: a texture past the end of %q", ErrFormat, t.Stream)
+			return nil, fmt.Errorf("%w: a texture past the end of %q", ErrAtlas, t.Stream)
 		}
 		data = make([]byte, t.StreamSize)
 		if _, err := r.ReadAt(data, t.StreamOffset); err != nil {
@@ -262,19 +267,34 @@ func readTexture(b *unity.Build, f *unity.SFile, o unity.Object) (*image.NRGBA, 
 }
 
 // Picture is sprite s's picture: its part of the atlas's texture, with
-// its trimmed border back as transparent pixels.
+// its trimmed border back as transparent pixels. A sprite whose
+// rectangle isn't inside the texture, or whose padding is wider or
+// higher than the texture, is ErrAtlas.
 func (a *Atlas) Picture(s Sprite) (*image.NRGBA, error) {
 	m, err := a.Texture()
 	if err != nil {
 		return nil, err
 	}
-	return Cut(m, s), nil
+	w, h := m.Rect.Dx(), m.Rect.Dy()
+	if s.X < 0 || s.Y < 0 || s.W > w-s.X || s.H > h-s.Y ||
+		max(s.PadLeft, s.PadRight) > w || max(s.PadTop, s.PadBottom) > h {
+		return nil, fmt.Errorf("%w: a sprite outside its %dx%d texture", ErrAtlas, w, h)
+	}
+	return Cut(m, s)
 }
 
 // Cut is sprite s's picture from upright texture m, as Atlas.Picture: the
 // part of its rectangle that is in m, at its place in a picture of the
-// sprite's size with its padding.
-func Cut(m *image.NRGBA, s Sprite) *image.NRGBA {
+// sprite's size with its padding. A sprite with a negative size or
+// padding, or whose picture would be over maxSide pixels wide or high,
+// is ErrAtlas.
+func Cut(m *image.NRGBA, s Sprite) (*image.NRGBA, error) {
+	if min(s.W, s.H, s.PadLeft, s.PadRight, s.PadTop, s.PadBottom) < 0 ||
+		s.W > maxSide || s.H > maxSide || s.PadLeft > maxSide-s.W || s.PadRight > maxSide-s.W-s.PadLeft ||
+		s.PadTop > maxSide-s.H || s.PadBottom > maxSide-s.H-s.PadTop {
+		return nil, fmt.Errorf("%w: a sprite of %dx%d with padding %d,%d,%d,%d", ErrAtlas,
+			s.W, s.H, s.PadLeft, s.PadRight, s.PadTop, s.PadBottom)
+	}
 	out := image.NewNRGBA(image.Rect(0, 0, s.PadLeft+s.W+s.PadRight, s.PadTop+s.H+s.PadBottom))
 	src := image.Rect(s.X, s.Y, s.X+s.W, s.Y+s.H).Intersect(m.Rect)
 	for y := src.Min.Y; y < src.Max.Y; y++ {
@@ -282,5 +302,5 @@ func Cut(m *image.NRGBA, s Sprite) *image.NRGBA {
 		to := out.Pix[(s.PadTop+y-s.Y)*out.Stride+4*(s.PadLeft+src.Min.X-s.X):]
 		copy(to, from)
 	}
-	return out
+	return out, nil
 }

@@ -113,7 +113,7 @@ func listsOf(d *clr.Domain, t *clr.Type, name *clr.Method, enum *clr.TypeName) (
 	if !ok || !d.Derives(et, "System", "Enum") {
 		return nil, errors.New("its icons' type is no enum of the code")
 	}
-	size, err := enumSize(et)
+	size, signed, err := enumSize(et)
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +121,7 @@ func listsOf(d *clr.Domain, t *clr.Type, name *clr.Method, enum *clr.TypeName) (
 	if cctor == nil {
 		return nil, errors.New("no static constructor")
 	}
-	set, err := staticArrays(t.Assembly, cctor, size)
+	set, err := staticArrays(t.Assembly, cctor, size, signed)
 	if err != nil {
 		return nil, err
 	}
@@ -149,23 +149,28 @@ func listsOf(d *clr.Domain, t *clr.Type, name *clr.Method, enum *clr.TypeName) (
 	return l, nil
 }
 
-// enumSize is the bytes of enum t's values.
-func enumSize(t *clr.Type) (int, error) {
+// enumSize is the bytes of enum t's values, and whether they are
+// signed.
+func enumSize(t *clr.Type) (int, bool, error) {
 	for _, f := range t.Fields {
 		if f.Static() || f.Sig == nil {
 			continue
 		}
 		switch f.Sig.Elem {
-		case clr.ElemI1, clr.ElemU1:
-			return 1, nil
-		case clr.ElemI2, clr.ElemU2:
-			return 2, nil
+		case clr.ElemI1:
+			return 1, true, nil
+		case clr.ElemU1:
+			return 1, false, nil
+		case clr.ElemI2:
+			return 2, true, nil
+		case clr.ElemU2:
+			return 2, false, nil
 		case clr.ElemI4, clr.ElemU4:
-			return 4, nil
+			return 4, true, nil
 		}
 		break
 	}
-	return 0, errors.New("an enum of a size this package doesn't read")
+	return 0, false, errors.New("an enum of a size this package doesn't read")
 }
 
 // Opcodes the code is read with, beyond those clr names.
@@ -209,13 +214,14 @@ type cval struct {
 	tok  uint32
 }
 
-// staticArrays are the arrays of numbers of size bytes each that the
+// staticArrays are the arrays of numbers of size bytes each, signed or
+// not, that the
 // static constructor m of assembly a stores in its type's static
 // fields, each made whole: by newarr, then either the elements one by
 // one or RuntimeHelpers.InitializeArray from a field's data. An
 // instruction it doesn't follow forgets the stack, so only a field set
 // straight from such an array is given.
-func staticArrays(a *clr.Assembly, m *clr.Method, size int) (map[*clr.Field][]int32, error) {
+func staticArrays(a *clr.Assembly, m *clr.Method, size int, signed bool) (map[*clr.Field][]int32, error) {
 	ins, err := m.Instructions()
 	if err != nil {
 		return nil, err
@@ -271,7 +277,7 @@ func staticArrays(a *clr.Assembly, m *clr.Method, size int) (map[*clr.Field][]in
 				continue
 			}
 			for i := range arr.arr.items {
-				arr.arr.items[i] = element(b[i*size:], size)
+				arr.arr.items[i] = element(b[i*size:], size, signed)
 				arr.arr.set[i] = true
 			}
 		case clr.OpStsfld:
@@ -298,13 +304,18 @@ func whole(a *array) bool {
 	return true
 }
 
-// element is the signed value of size bytes at b.
-func element(b []byte, size int) int32 {
-	switch size {
-	case 1:
+// element is the value of size bytes at b, signed or not. Four bytes
+// are read as the code's ldc.i4 loads them, whatever their sign.
+func element(b []byte, size int, signed bool) int32 {
+	switch {
+	case size == 1 && signed:
 		return int32(int8(b[0]))
-	case 2:
+	case size == 1:
+		return int32(b[0])
+	case size == 2 && signed:
 		return int32(int16(binary.LittleEndian.Uint16(b)))
+	case size == 2:
+		return int32(binary.LittleEndian.Uint16(b))
 	}
 	return int32(binary.LittleEndian.Uint32(b))
 }

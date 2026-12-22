@@ -1,6 +1,7 @@
 package ngui_test
 
 import (
+	"errors"
 	"image"
 	"image/color"
 	"testing"
@@ -28,7 +29,11 @@ func TestCut(t *testing.T) {
 		{"past the edge", ngui.Sprite{X: 3, Y: 2, W: 2, H: 2}, 2, 2,
 			map[image.Point]image.Point{{0, 0}: {3, 2}}},
 	} {
-		p := ngui.Cut(m, c.s)
+		p, err := ngui.Cut(m, c.s)
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
 		if p.Rect.Dx() != c.w || p.Rect.Dy() != c.h {
 			t.Errorf("%s: %v, want %dx%d", c.name, p.Rect, c.w, c.h)
 			continue
@@ -45,5 +50,23 @@ func TestCut(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestCutTooBig(t *testing.T) {
+	m := image.NewNRGBA(image.Rect(0, 0, 4, 3))
+	for _, s := range []ngui.Sprite{
+		{W: 50000, H: 50000},
+		{W: 1, H: 1, PadLeft: 1<<31 - 1, PadRight: 1<<31 - 1},
+		{W: 1, H: 1, PadTop: 1 << 13},
+		{W: 1, H: -1},
+		{W: 1, H: 1, PadBottom: -1},
+	} {
+		if p, err := ngui.Cut(m, s); !errors.Is(err, ngui.ErrAtlas) {
+			t.Errorf("%+v: %v and %v, want ErrAtlas", s, p.Bounds(), err)
+		}
+	}
+	if p, err := ngui.Cut(m, ngui.Sprite{W: 1, H: 1, PadLeft: 1<<13 - 1}); err != nil || p.Rect.Dx() != 1<<13 {
+		t.Errorf("a sprite as wide as allowed: %v", err)
 	}
 }
