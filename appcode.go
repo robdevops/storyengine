@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/robdevops/storyengine/internal/arsc"
 	"github.com/robdevops/storyengine/internal/dex"
@@ -87,7 +88,11 @@ var (
 type pkgApp struct {
 	id   string // the app's package id, "" if it has none
 	once sync.Once
+	// dex is the app's dex files, dropped once both its code (get) and
+	// its screens (screenCode) are read from them: each is read when
+	// first asked for, the screens only by a map.
 	dex  [][]byte
+	read atomic.Int32 // of get and screenCode, how many have read dex
 	code appCode
 	// open reads a file of the app beside its assets/, by its path in
 	// the app, "res/…", at most limit bytes; nil if it can't.
@@ -102,7 +107,9 @@ type pkgApp struct {
 	// files opens the app's files, its split APKs' too; nil if it can't.
 	files func() *appFiles
 	// screens is its code's buttons that open a screen of its own, and
-	// that code, kept for mapScreen; nil if it has none.
+	// that code, kept for mapScreen, read when first asked for; nil if
+	// it has none.
+	sOnce   sync.Once
 	screens *screenCode
 	mOnce   sync.Once
 	mapped  *mapScreen // its map screen, read when first asked for; nil if it has none
@@ -131,8 +138,26 @@ func (p *pkgApp) get() *appCode {
 	if p == nil {
 		return nil
 	}
-	p.once.Do(func() { p.code, p.screens, p.dex = readAppCode(p.dex), readScreenCode(p.dex), nil })
+	p.once.Do(func() { p.code = readAppCode(p.dex); p.doneDex() })
 	return &p.code
+}
+
+// screenCode is p's code's buttons that open a screen of its own; nil
+// if p is, or it has none.
+func (p *pkgApp) screenCode() *screenCode {
+	if p == nil {
+		return nil
+	}
+	p.sOnce.Do(func() { p.screens = readScreenCode(p.dex); p.doneDex() })
+	return p.screens
+}
+
+// doneDex notes that get or screenCode has read p.dex, and drops it once
+// both have: the second to finish runs after the first's read.
+func (p *pkgApp) doneDex() {
+	if p.read.Add(1) == 2 {
+		p.dex = nil
+	}
 }
 
 // pkgRef is the Twee story of a package's English variant, else its

@@ -78,7 +78,7 @@ const (
 // mapScreen is p's map screen, read when first asked for; nil if it has
 // none.
 func (p *pkgApp) mapScreen() *mapScreen {
-	if p == nil || p.get() == nil || p.screens == nil {
+	if p.screenCode() == nil {
 		return nil
 	}
 	p.mOnce.Do(func() { p.mapped = p.readMapScreen() })

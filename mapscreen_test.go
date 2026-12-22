@@ -7,13 +7,16 @@ import (
 	"image/color"
 	"image/png"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/arsc/arsctest"
 	"github.com/robdevops/storyengine/internal/axml/axmltest"
 	"github.com/robdevops/storyengine/internal/dex/dextest"
+	"github.com/robdevops/storyengine/internal/screen"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -354,5 +357,71 @@ func TestMapRender(t *testing.T) {
 	_, de := planMap(t, planApp{until: "Gate", language: "de"})
 	if got := pixel(de, story.Vars{"alice": "pond"}, 1000, 2100); got != (color.NRGBA{255, 255, 0, 255}) {
 		t.Errorf("the German marker %v", got)
+	}
+}
+
+// TestScreenCodeLazy pins that an app's screens are read apart from its
+// code, in either order or at once, each as readScreenCode and
+// readAppCode read them alone, and that its dex files are kept until both
+// have been read.
+func TestScreenCodeLazy(t *testing.T) {
+	dex := [][]byte{planDex(planApp{})}
+	wantCode, wantScreens := readAppCode(dex), readScreenCode(dex)
+	if wantScreens == nil || len(wantScreens.openers) == 0 {
+		t.Fatal("the plan app has no buttons that open a screen")
+	}
+	openers := func(s *screenCode) []screen.Opener {
+		var out []screen.Opener
+		for _, o := range s.openers {
+			out = append(out, o.Opener)
+		}
+		return out
+	}
+	check := func(name string, p *pkgApp) {
+		t.Helper()
+		if got := p.get(); !reflect.DeepEqual(got.consts, wantCode.consts) || !reflect.DeepEqual(got.macros, wantCode.macros) {
+			t.Errorf("%s: its code differs from readAppCode's", name)
+		}
+		if got := p.screenCode(); got == nil || !reflect.DeepEqual(openers(got), openers(wantScreens)) {
+			t.Errorf("%s: its screens differ from readScreenCode's", name)
+		}
+		if p.dex != nil {
+			t.Errorf("%s: its dex files kept after both were read", name)
+		}
+	}
+
+	p := &pkgApp{dex: dex}
+	p.get()
+	if p.screens != nil || p.dex == nil {
+		t.Error("reading the code read the screens, or dropped the dex files they need")
+	}
+	check("code first", p)
+
+	p = &pkgApp{dex: dex}
+	p.screenCode()
+	if p.dex == nil {
+		t.Error("reading the screens dropped the dex files the code needs")
+	}
+	check("screens first", p)
+
+	p = &pkgApp{dex: dex}
+	var wg sync.WaitGroup
+	for i := range 8 {
+		wg.Go(func() {
+			if i%2 == 0 {
+				p.get()
+			} else {
+				p.screenCode()
+			}
+		})
+	}
+	wg.Wait()
+	check("at once", p)
+
+	if (*pkgApp)(nil).screenCode() != nil || (*pkgApp)(nil).mapScreen() != nil {
+		t.Error("a nil app has screens")
+	}
+	if (&pkgApp{}).screenCode() != nil {
+		t.Error("an app without code has screens")
 	}
 }
