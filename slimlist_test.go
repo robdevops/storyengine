@@ -229,3 +229,123 @@ func TestSlimLeftOutUnity(t *testing.T) {
 		t.Errorf("check of the copy as made:\n%s", out)
 	}
 }
+
+// withoutKept is the slim copy at made with gone, a file it kept, taken
+// out of it and added to its list, as a copy made by a storyengine that
+// left gone out would be, written to a new file.
+func withoutKept(t *testing.T, made, gone string) string {
+	t.Helper()
+	b, _ := os.ReadFile(made)
+	files := zipFiles(t, b)
+	if files[gone] == nil {
+		t.Fatalf("%s not kept", gone)
+	}
+	delete(files, gone)
+	l := listOf(t, made)
+	l.Files = append(l.Files, gone)
+	bad := filepath.Join(t.TempDir(), filepath.Base(made))
+	relisted(t, bad, files, l)
+	return bad
+}
+
+// playsSame reports whether the packages a and b, slim copies of one
+// package, play the same, as slim compares them.
+func playsSame(a, b string) bool {
+	vs, notes := scanPackage(a, "g")
+	want, _ := playPrint(vs, notes, a)
+	vs, notes = scanPackage(b, "g")
+	got, _ := playPrint(vs, notes, b)
+	return printDiff(want, got) == ""
+}
+
+// TestSlimLeftOutChosen: of a slim copy of a compiled-ink package and of
+// a zipped Unity build, a file that its reading chooses by what is in
+// the package, not by name, is noted when the copy is without it and
+// its list names it, whenever that changes how the copy plays: an ink
+// story's pictures, voice clips and JSON files, which it learns and
+// resolves among the package's, and a build's assemblies of code and
+// the files that make it a Unity build. The one exception is a Unity
+// picture's pixels, looked for only once the picture is shown.
+func TestSlimLeftOutChosen(t *testing.T) {
+	root := t.TempDir()
+	_, unityAll, _ := slimBuildFiles()
+	writeFiles(t, filepath.Join(root, "ink"), map[string]string{"g.apk": zipOf(t, inkSlimFiles(t))})
+	writeTree(t, filepath.Join(root, "unity"), map[string][]byte{"game.zip": zipTree(t, "Garden", unityAll, false)})
+	data := "Garden/" + gardenData + "/"
+	for _, c := range []struct {
+		src  string
+		want []string // kept files that must be noted when left out
+	}{
+		{filepath.Join(root, "ink", "g.apk"), []string{"assets/x/strings/strings-en.json", "assets/x/pics/sun.xnb", "assets/x/faces/moon.xnb", "assets/x/pics/beach.xnb", "assets/x/audio/en/hello_1.mp3", "assets/x/data/places.json"}},
+		{filepath.Join(root, "unity", "game.zip"), []string{data + "Managed/Assembly-CSharp.dll", data + "Managed/UnityEngine.CoreModule.dll", data + "Managed/UnityEngine.UI.dll", data + "globalgamemanagers", data + "level0", data + "level1"}},
+	} {
+		made := filepath.Join(t.TempDir(), "g.slim.zip")
+		if out, code := slimOut(c.src, "-o", made); code != 0 {
+			t.Fatalf("%s: slim: %d\n%s", c.src, code, out)
+		}
+		b, _ := os.ReadFile(made)
+		files := zipFiles(t, b)
+		for _, gone := range zipNamesOf(t, made) {
+			bad := withoutKept(t, made, gone)
+			out, _ := checkOut("-q", bad)
+			noted := strings.Contains(out, bad+": slim copy left out 1 file this storyengine reads")
+			// judged as they were when the copy was made: a Unity
+			// picture's pixels, and an ink part, kept by its contents
+			asWas := slices.Contains(unityStreamExts, strings.ToLower(filepath.Ext(gone))) || sniffsInk(files[gone])
+			if !noted && (slices.Contains(c.want, gone) || !asWas && !playsSame(made, bad)) {
+				t.Errorf("%s: %s left out, not noted:\n%s", c.src, gone, out)
+			}
+		}
+		for _, w := range c.want {
+			if !slices.Contains(zipNamesOf(t, made), w) {
+				t.Errorf("%s: %s not kept", c.src, w)
+			}
+		}
+	}
+}
+
+// TestSlimLeftOutNoStory: a slim copy from which this storyengine reads
+// no story, as it left out the files the stories are read from, which
+// its list names, is noted as one to remake, at every level of check and
+// in the bot's log, beside the note that it has none: a story file of an
+// APK, and a zip of APKs' main APK.
+func TestSlimLeftOutNoStory(t *testing.T) {
+	root := t.TempDir()
+	writeFiles(t, filepath.Join(root, "a"), map[string]string{"alice.apk": withJunk(t, facesApp(t))})
+	writeFiles(t, filepath.Join(root, "b"), map[string]string{"bob.apk": withJunk(t, planPackage(t, planApp{}))})
+	writeFiles(t, filepath.Join(root, "c"), map[string]string{"game.zip": lightPackage(t)})
+	var bads []string
+	for _, c := range []struct{ src, gone string }{
+		{filepath.Join(root, "a", "alice.apk"), "assets/waypoints_en.json"},
+		{filepath.Join(root, "b", "bob.apk"), "assets/StoryData_en.txt"},
+		{filepath.Join(root, "c", "game.zip"), "base.apk"},
+	} {
+		made := filepath.Join(t.TempDir(), strings.TrimSuffix(filepath.Base(c.src), filepath.Ext(c.src))+".slim.zip")
+		if out, code := slimOut(c.src, "-o", made); code != 0 {
+			t.Fatalf("%s: slim: %d\n%s", c.src, code, out)
+		}
+		bad := withoutKept(t, made, c.gone)
+		if vs, _ := scanPackage(bad, "g"); len(vs) != 0 {
+			t.Fatalf("%s: %d stories without %s", c.src, len(vs), c.gone)
+		}
+		note := bad + ": slim copy left out 1 file this storyengine reads (1 story file); " + slimRemake
+		for _, flag := range []string{"-q", "-v"} {
+			if out, _ := checkOut(flag, bad); strings.Count(out, note) != 1 {
+				t.Errorf("check %s: want %q\n%s", flag, note, out)
+			}
+		}
+		bads = append(bads, bad)
+	}
+	r := newRig(t, nil)
+	data, _ := os.ReadFile(bads[0])
+	if err := os.WriteFile(filepath.Join(r.s.cfg.StoryDir, "alice.slim.zip"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.s.reload(); err != nil {
+		t.Fatal(err)
+	}
+	logged := "alice.slim.zip: slim copy left out 1 file this storyengine reads (1 story file); " + slimRemake
+	if logs := r.logs.String(); strings.Count(logs, logged) != 1 {
+		t.Errorf("log:\n%s", logs)
+	}
+}

@@ -453,7 +453,7 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 		dir = filepath.Dir(label)
 	}
 	for _, n := range notes {
-		if strings.HasSuffix(n, ": "+slimStaleText) { // shown at every level, as the copy should be remade
+		if strings.HasSuffix(n, slimRemake) { // a slim copy's, shown at every level, as the copy should be remade
 			shown(out, "%s\n", n)
 			continue
 		}

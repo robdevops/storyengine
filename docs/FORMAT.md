@@ -907,11 +907,21 @@ names in the package, before the zip itself, as a self-extracting
 zip's program is: no entry of the zip holds it, so no reader of the
 zip sees it, and the copy reads and plays as it did without it. When
 storyengine reads a copy with its list, it works out what slim would
-keep of the full package today, from the copy itself: each file kept
-by its name (story files, code and layouts, the manifest and resource
-table), each picture, sound clip and map file its stories name, and,
-for a Unity build, each file its story is read from that its reading
-looks for and doesn't find. If any of those is on the list, the bot
+keep of the full package today, from the copy and the names on its
+list, as if the files named were there: each file kept by its name
+(story files, code and layouts, the manifest and resource table, a zip
+of APKs' main APK), each picture, sound clip and map file its stories
+name, and, for a Unity build, each file its story is read from that its
+reading looks for and doesn't find, the files that make it a Unity
+build, and each assembly of its code it would choose among the copy's
+and the list's. A reader that chooses files by what is in the package
+would never see one left out in the copy's own reading, so a
+compiled-ink story is learnt a second time, with the list's textures
+and voice clips in the package, and its pictures and clips are taken
+from that; and each JSON file on the list that is read with its parts
+(in no language, or one of its parts') is a story file. A copy from
+which no story is read at all is judged by the same rules. If any of
+those is on the list, the bot
 logs, once each time it loads the stories, `NAME: slim copy left out N
 files this storyengine reads (KINDS); remake it with storyengine slim
 on the full package`, and `storyengine check` says the same at every
@@ -921,10 +931,14 @@ which can be a game's own words. Only that copy is noted, whatever
 storyengine is newer: one that reads nothing it left out is not. The
 bot works this out when it first reads the copy, and keeps the answer
 in its story cache with the stories, so a load from the cache costs
-nothing more. Two limits: a compiled-ink part, which slim keeps by
-its contents, is judged as it was when the copy was made, and a Unity
-build's file of a picture's pixels is not looked for until the picture
-is shown.
+nothing more. The limits, as the list holds names, not contents: a
+compiled-ink part, which slim keeps by its contents, and the tiles of
+a compiled-ink story's map, chosen by their sizes, are judged as they
+were when the copy was made; a JSON file on the list too big to be
+read with the parts is taken as read; a Unity build's assemblies past
+the most it reads are chosen in the copy's order, then the list's, as
+sizes are not on it; and a Unity build's file of a
+picture's pixels is not looked for until the picture is shown.
 
 Copies made before copies held their list are stamped, in their zip
 comment, with the revision of what slim keeps (`storyengine slim

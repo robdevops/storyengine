@@ -10,6 +10,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -162,15 +163,25 @@ type slimNeed struct {
 
 // slimLeftOut is each file the slim copy at pkg, of list, left out that
 // this storyengine reads of it, for its stories vs, read as sts (nil for
-// one that can't be read): what slim would keep of the full package
-// today, judged from the copy. For an Android package, each file its
-// rules keep by name (apkKeep), and each its stories name, as slim finds
-// them (storyUses); a compiled-ink part, kept by its contents, is judged
-// as it was when the copy was made. For a Unity build, each file its
-// reading looked for and didn't find, missed (watchUnityMisses), by its
-// name in the zip; a file of a picture's pixels is looked for only once
-// the picture is shown, so is not among them.
-func slimLeftOut(pkg string, list slimList, vs []variant, sts []*story.Story, missed map[string]bool) []slimNeed {
+// one that can't be read; none for a copy with no story): what slim
+// would keep of the full package today, judged from the copy and the
+// names in list. Readers choose some files by what is in the package,
+// so the names in list are taken as there:
+//   - For a Unity build, each file its reading looked for and didn't
+//     find (watchUnity), by its name in the zip; each assembly of code
+//     it read that it would choose among the copy's and the list's; and,
+//     if only the list's files make it a Unity build, the files that do.
+//     A file of a picture's pixels is looked for only once the picture
+//     is shown, so is not among them.
+//   - For an Android package, each file its rules keep by name (apkKeep),
+//     the main APK of a zip of APKs, and each its stories name, as slim
+//     finds them (storyUses). A compiled-ink story is learnt again with
+//     the list's textures and clips in its package (inkListedUses), and
+//     each JSON file of the list that findInk would read with its parts
+//     is a story file; a compiled-ink part, kept by its contents, is
+//     judged as it was when the copy was made, as are the tiles of its
+//     map, found by their sizes.
+func slimLeftOut(pkg string, list slimList, vs []variant, sts []*story.Story, seen unityWatch) []slimNeed {
 	zr, err := zip.OpenReader(pkg)
 	if err != nil {
 		return nil
@@ -182,31 +193,34 @@ func slimLeftOut(pkg string, list slimList, vs []variant, sts []*story.Story, mi
 			out = append(out, slimNeed{name, kind})
 		}
 	}
-	if data := zipData(&zr.Reader); data != "" {
-		for _, name := range list.Files {
-			for m := range missed {
-				if strings.EqualFold(m, name) {
-					need(name, unityKeep(data, name))
-					break
-				}
-			}
+	names := make([]string, len(zr.File))
+	for i, f := range zr.File {
+		names[i] = f.Name
+	}
+	all := slices.Concat(names, list.Files)
+	if data := zipDataOf(all); data != "" {
+		for _, n := range unityLeftOut(data, zipDataOf(names), names, list.Files, seen) {
+			need(n, unityKeep(data, n))
 		}
 		return out
 	}
 	uses := storyUses(vs, sts)
 	none := func(string) bool { return false }
-	if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, assetsPrefix) }) {
+	if slices.ContainsFunc(all, func(n string) bool { return strings.HasPrefix(n, assetsPrefix) }) {
+		inkListedUses(&uses, pkg, vs, sts, list.Files)
 		code := hasCode(slices.Concat(readAssets(appNames(pkg)), readAssets(list.Files)))
 		for _, name := range list.Files {
 			need(name, apkKeep(name, true, code, uses, none))
 		}
 		return out
 	}
-	main := ""
-	if f := mainAPK(&zr.Reader); f != nil {
-		main = f.Name
-	}
+	main := mainAPKOf(all)
+	inkListedUses(&uses, pkg, vs, sts, list.In[main])
 	for _, name := range list.Files {
+		if name == main {
+			need(name, keepStory)
+			continue
+		}
 		need(name, splitKeep(name, uses))
 	}
 	for _, apk := range slices.Sorted(maps.Keys(list.In)) {
@@ -217,6 +231,146 @@ func slimLeftOut(pkg string, list slimList, vs []variant, sts []*story.Story, mi
 		}
 	}
 	return out
+}
+
+// mainAPKOf is the name of the main APK of a zip of APKs whose files are
+// names, as mainAPK finds it; "" for none.
+func mainAPKOf(names []string) string {
+	var apks []string
+	for _, n := range names {
+		if strings.EqualFold(n, "base.apk") || strings.EqualFold(n, "splits/base-master.apk") {
+			return n
+		}
+		if !strings.Contains(n, "/") && strings.EqualFold(filepath.Ext(n), ".apk") && !isSplitConfig(n) {
+			apks = append(apks, n)
+		}
+	}
+	if len(apks) != 1 {
+		return ""
+	}
+	return apks[0]
+}
+
+// unityLeftOut is each of left, the files a slim copy of a Unity build
+// left out, that this storyengine reads of the build whose data folder
+// is data, with them, as the copy is read: its data folder there (""
+// for none) and its files kept. The reading saw of the copy seen: each
+// file it looked for and didn't find, and each data folder whose code it
+// read, whose assemblies are chosen among the kept and left out
+// (unityCodeKept). If the copy is no Unity build without them, the files
+// of left that make the data folder one are needed too.
+func unityLeftOut(data, copyData string, kept, left []string, seen unityWatch) []string {
+	var out []string
+	for _, name := range left {
+		if copyData != data && path.Dir(name) == data {
+			if base := strings.ToLower(path.Base(name)); base == unityBundle || base == unityManager {
+				out = append(out, name)
+				continue
+			}
+		}
+		for m := range seen.missed {
+			if strings.EqualFold(m, name) {
+				out = append(out, name)
+				break
+			}
+		}
+	}
+	for _, dir := range slices.Sorted(maps.Keys(seen.code)) {
+		var dlls []string
+		listed := map[int]bool{}
+		for _, n := range kept {
+			if isUnityCode(dir, n) {
+				dlls = append(dlls, n)
+			}
+		}
+		for _, n := range left {
+			if isUnityCode(dir, n) {
+				listed[len(dlls)] = true
+				dlls = append(dlls, n)
+			}
+		}
+		keep := unityCodeKept(len(dlls), func(i int) (string, uint64) { return path.Base(dlls[i]), 0 })
+		for i, n := range dlls {
+			if keep[i] && listed[i] && !slices.Contains(out, n) {
+				out = append(out, n)
+			}
+		}
+	}
+	return out
+}
+
+// inkListedUses adds to uses, of the stories vs of the slim copy at pkg,
+// read as sts, what a compiled-ink package would read of the copy with
+// left, the files left out of its main APK, in it: each of them that
+// findInk would read with its parts, as a story file, a JSON file in no
+// language or a language of the copy's parts; and the textures and clips
+// among left that each compiled-ink story's engine, learnt again with
+// them in its package's index, can put up or consults (inkUsesWith).
+// The engine's learning and its pictures' names resolve among the
+// package's textures and clips, so one left out is never seen in the
+// copy's own reading.
+func inkListedUses(uses *slimUses, pkg string, vs []variant, sts []*story.Story, left []string) {
+	if langs := inkPartLangs(pkg); langs != nil {
+		for _, n := range left {
+			if asset, ok := strings.CutPrefix(n, assetsPrefix); ok && sniffsAsset(asset) {
+				if lang := fileLang(stemOf(asset)); lang == "" || langs[lang] {
+					uses.story[n] = true
+				}
+			}
+		}
+	}
+	var media []string
+	for _, n := range left {
+		if ext := strings.ToLower(path.Ext(n)); ext == ".xnb" || ext == ".mp3" {
+			media = append(media, n)
+		}
+	}
+	if len(media) == 0 {
+		return
+	}
+	for i, v := range vs {
+		if v.readerEngine() != inkEngine || i >= len(sts) || sts[i] == nil {
+			continue
+		}
+		pics, sounds, looked, err := inkUsesWith(v, media)
+		if err != nil {
+			continue
+		}
+		for _, f := range pics {
+			uses.pics[f] = true
+		}
+		for _, f := range sounds {
+			uses.sounds[f] = true
+		}
+		for _, f := range looked {
+			uses.looked[f] = true
+		}
+	}
+}
+
+// inkPartLangs is the language of each compiled-ink part of the app in
+// the package at pkg, as findInk finds them, "" for one in none; nil if
+// it has none.
+func inkPartLangs(pkg string) map[string]bool {
+	files, err := sharedFiles(pkg)
+	if err != nil {
+		return nil
+	}
+	defer files.release()
+	var langs map[string]bool
+	for _, n := range files.names() {
+		asset, ok := strings.CutPrefix(n, assetsPrefix)
+		if !ok || !sniffsAsset(asset) {
+			continue
+		}
+		if b, _, err := files.readPrefix(n, inkSniff); err == nil && sniffsInk(b) {
+			if langs == nil {
+				langs = map[string]bool{}
+			}
+			langs[fileLang(stemOf(asset))] = true
+		}
+	}
+	return langs
 }
 
 // appNames is the name of each file of the app in the package at pkg,
@@ -345,41 +499,59 @@ func slimCopyCheck(vs []variant, read func() []*story.Story) []slimNeed {
 		read()
 		return nil
 	}
-	stop := watchUnityMisses(pkg)
+	stop := watchUnity(pkg)
 	sts := read()
 	return slimLeftOut(pkg, list, vs, sts, stop())
 }
 
-// unityMisses is, for each zipped Unity build watched, by the zip's
-// path as it is opened, each file of it storyengine looked for and did
-// not find, by its name in the zip.
-var unityMisses = struct {
-	sync.Mutex
-	zips map[string]map[string]bool
-}{zips: map[string]map[string]bool{}}
+// unityWatch is what storyengine did of a zipped Unity build watched
+// (watchUnity): each file of it looked for and not found, missed, by its
+// name in the zip, and each data folder, by its place in the zip, whose
+// code's assemblies it read, code.
+type unityWatch struct {
+	missed, code map[string]bool
+}
 
-// watchUnityMisses starts watching the zip at path for files looked for
-// and not found (missUnity); the stop it returns stops it, and is those
-// files.
-func watchUnityMisses(path string) (stop func() map[string]bool) {
-	unityMisses.Lock()
-	defer unityMisses.Unlock()
-	m := map[string]bool{}
-	unityMisses.zips[path] = m
-	return func() map[string]bool {
-		unityMisses.Lock()
-		defer unityMisses.Unlock()
-		delete(unityMisses.zips, path)
-		return m
+// unityWatches is the zipped Unity builds watched, by the zip's path as
+// it is opened.
+var unityWatches = struct {
+	sync.Mutex
+	zips map[string]unityWatch
+}{zips: map[string]unityWatch{}}
+
+// watchUnity starts watching the zip at path (missUnity, codeUnity); the
+// stop it returns stops it, and is what was seen.
+func watchUnity(path string) (stop func() unityWatch) {
+	unityWatches.Lock()
+	defer unityWatches.Unlock()
+	w := unityWatch{missed: map[string]bool{}, code: map[string]bool{}}
+	unityWatches.zips[path] = w
+	return func() unityWatch {
+		unityWatches.Lock()
+		defer unityWatches.Unlock()
+		delete(unityWatches.zips, path)
+		return w
 	}
 }
 
 // missUnity notes that the file name, by its name in the zip at path,
 // was looked for and not found, if that zip is watched.
 func missUnity(path, name string) {
-	unityMisses.Lock()
-	defer unityMisses.Unlock()
-	if m := unityMisses.zips[path]; m != nil {
-		m[name] = true
+	unityWatches.Lock()
+	defer unityWatches.Unlock()
+	if w, ok := unityWatches.zips[path]; ok {
+		w.missed[name] = true
+	}
+}
+
+// codeUnity notes that the code of the data folder dir, by its place in
+// the zip at path, was read, if that zip is watched: its assemblies are
+// found by listing the zip's files, not by name, so one left out is
+// never looked for.
+func codeUnity(path, dir string) {
+	unityWatches.Lock()
+	defer unityWatches.Unlock()
+	if w, ok := unityWatches.zips[path]; ok {
+		w.code[dir] = true
 	}
 }
