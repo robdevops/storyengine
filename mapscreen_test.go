@@ -7,13 +7,18 @@ import (
 	"image/color"
 	"image/png"
 	"path/filepath"
+	"reflect"
+	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/robdevops/storyengine/internal/arsc/arsctest"
 	"github.com/robdevops/storyengine/internal/axml/axmltest"
 	"github.com/robdevops/storyengine/internal/dex/dextest"
+	"github.com/robdevops/storyengine/internal/screen"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -355,4 +360,125 @@ func TestMapRender(t *testing.T) {
 	if got := pixel(de, story.Vars{"alice": "pond"}, 1000, 2100); got != (color.NRGBA{255, 255, 0, 255}) {
 		t.Errorf("the German marker %v", got)
 	}
+}
+
+// TestScreenCodeOnce pins that an app's screens are read with its code,
+// asked for first by either or both at once, each as readScreenCode and
+// readAppCode read them alone, and that its dex files are dropped as soon
+// as either is: an app none of whose stories has a map that mapFor reads
+// gets no screens, and keeps no dex files once its code is read.
+func TestScreenCodeOnce(t *testing.T) {
+	dex := [][]byte{planDex(planApp{})}
+	wantCode, wantScreens := readAppCode(dex), readScreenCode(dex)
+	if wantScreens == nil || len(wantScreens.openers) == 0 {
+		t.Fatal("the plan app has no buttons that open a screen")
+	}
+	openers := func(s *screenCode) []screen.Opener {
+		var out []screen.Opener
+		for _, o := range s.openers {
+			out = append(out, o.Opener)
+		}
+		return out
+	}
+	sameCode := func(name string, got *appCode) {
+		t.Helper()
+		if !reflect.DeepEqual(got.consts, wantCode.consts) || !reflect.DeepEqual(got.macros, wantCode.macros) {
+			t.Errorf("%s: its code differs from readAppCode's", name)
+		}
+	}
+	check := func(name string, p *pkgApp) {
+		t.Helper()
+		if p.dex != nil {
+			t.Errorf("%s: its dex files kept once one was read", name)
+		}
+		sameCode(name, p.get())
+		if got := p.screenCode(); got == nil || !reflect.DeepEqual(openers(got), openers(wantScreens)) {
+			t.Errorf("%s: its screens differ from readScreenCode's", name)
+		}
+	}
+
+	p := &pkgApp{dex: dex}
+	p.get()
+	check("code first", p)
+
+	p = &pkgApp{dex: dex}
+	p.screenCode()
+	check("screens first", p)
+
+	p = &pkgApp{dex: dex}
+	var wg sync.WaitGroup
+	for i := range 8 {
+		wg.Go(func() {
+			if i%2 == 0 {
+				p.get()
+			} else {
+				p.screenCode()
+			}
+		})
+	}
+	wg.Wait()
+	check("at once", p)
+
+	p = &pkgApp{dex: dex, noScreens: true}
+	sameCode("no screens", p.get())
+	if p.dex != nil || p.screens != nil || p.screenCode() != nil || p.mapScreen() != nil {
+		t.Error("an app with no story mapFor reads read its screens, or kept its dex files")
+	}
+
+	if (*pkgApp)(nil).screenCode() != nil || (*pkgApp)(nil).mapScreen() != nil {
+		t.Error("a nil app has screens")
+	}
+	if (&pkgApp{}).screenCode() != nil {
+		t.Error("an app without code has screens")
+	}
+}
+
+// TestScreensScanned pins which packages' apps read their screens: one
+// with a Twee story does, as mapFor reads its map; a waypoints game's
+// doesn't, and its read story, whose speakers' pictures are opened from
+// the app's files, keeps neither the app nor its dex files.
+func TestScreensScanned(t *testing.T) {
+	root := t.TempDir()
+	writeFiles(t, root, map[string]string{"garden.apk": planPackage(t, planApp{}), "g.apk": facesApp(t)})
+	vs, _ := scanPackage(filepath.Join(root, "garden.apk"), "garden")
+	if len(vs) == 0 || vs[0].app == nil || vs[0].app.noScreens || vs[0].app.dex == nil {
+		t.Fatalf("the Twee game's app reads no screens, or has no code: %d variant(s)", len(vs))
+	}
+	if st, m := planMap(t, planApp{}); st == nil || m == nil {
+		t.Error("the Twee game has no map")
+	}
+
+	vs, _ = scanPackage(filepath.Join(root, "g.apk"), "faces")
+	if len(vs) == 0 || vs[0].app == nil || !vs[0].app.noScreens {
+		t.Fatalf("the waypoints game's app reads screens: %d variant(s)", len(vs))
+	}
+	freed := make(chan bool, 1)
+	runtime.AddCleanup(vs[0].app, func(c chan bool) { c <- true }, freed)
+	var sts []*story.Story
+	for _, v := range vs {
+		st, err := readVariant(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v.app.dex != nil {
+			t.Error("the waypoints game's dex files kept once its code was read")
+		}
+		sts = append(sts, st)
+	}
+	if sts[0].Voices == nil || sts[0].Voices.Open == nil {
+		t.Fatal("the waypoints game has no speakers' pictures")
+	}
+	vs = nil
+	for range 20 {
+		runtime.GC()
+		select {
+		case <-freed:
+			if b, err := sts[0].Voices.Open(sts[0].Voices.Call); err != nil || string(b) != facePNG {
+				t.Errorf("the call's picture %q %v", b, err)
+			}
+			return
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	t.Error("the read story keeps the waypoints game's app")
 }

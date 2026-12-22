@@ -91,7 +91,8 @@ func (p *pkgApp) facesOf(styles []byte) (*story.Faces, string) {
 	if best == nil || 2*n < len(best) || n < 2 {
 		return nil, "the code maps no styles to pictures"
 	}
-	f := &story.Faces{Pictures: map[string]string{}, Open: func(name string) ([]byte, error) { return p.open(name, maxPicture) }}
+	open := p.open // retain only the file opener, not the app
+	f := &story.Faces{Pictures: map[string]string{}, Open: func(name string) ([]byte, error) { return open(name, maxPicture) }}
 	for key, num := range best {
 		if _, ok := ids[key]; !ok {
 			continue

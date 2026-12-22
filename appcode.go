@@ -94,11 +94,15 @@ func isJoined(s string) bool {
 type pkgApp struct {
 	id   string // the app's package id, "" if it has none
 	once sync.Once
-	dex  [][]byte // its code, if given here rather than by readDex
+	dex  [][]byte // its code, if given here rather than by readDex; dropped once its code is read (get)
 	// readDex reads its code, its classes*.dex files, when first asked
 	// for; nil if it is given in dex.
 	readDex func() [][]byte
-	code    appCode
+	// noScreens is whether none of its package's stories is one whose
+	// map mapFor reads, a Twee story: then get reads no screens, as no
+	// map asks for them, and screenCode is nil.
+	noScreens bool
+	code      appCode
 	// open reads a file of the app beside its assets/, by its path in
 	// the app, "res/…", at most limit bytes; nil if it can't.
 	open  func(name string, limit uint64) ([]byte, error)
@@ -112,7 +116,8 @@ type pkgApp struct {
 	// files opens the app's files, its split APKs' too; nil if it can't.
 	files func() *appFiles
 	// screens is its code's buttons that open a screen of its own, and
-	// that code, kept for mapScreen; nil if it has none.
+	// that code, kept for mapScreen, read with its code (get), from the
+	// same dex files; nil if it has none, or noScreens.
 	screens *screenCode
 	mOnce   sync.Once
 	mapped  *mapScreen // its map screen, read when first asked for; nil if it has none
@@ -136,7 +141,10 @@ func (p *pkgApp) resources() *arsc.Table {
 	return p.table
 }
 
-// get is p's appCode; nil if p is.
+// get is p's appCode; nil if p is. Its screens are read with it, unless
+// noScreens, and its dex files are then dropped: read apart, as two
+// lazy reads, a package that only ever asks for one would keep the dex
+// files for as long as its stories hold the app.
 func (p *pkgApp) get() *appCode {
 	if p == nil {
 		return nil
@@ -146,9 +154,22 @@ func (p *pkgApp) get() *appCode {
 		if p.readDex != nil {
 			dex = p.readDex()
 		}
-		p.code, p.screens, p.dex, p.readDex = readAppCode(dex), readScreenCode(dex), nil, nil
+		p.code = readAppCode(dex)
+		if !p.noScreens {
+			p.screens = readScreenCode(dex)
+		}
+		p.dex, p.readDex = nil, nil
 	})
 	return &p.code
+}
+
+// screenCode is p's code's buttons that open a screen of its own; nil
+// if p is, or it has none, or noScreens.
+func (p *pkgApp) screenCode() *screenCode {
+	if p.get() == nil {
+		return nil
+	}
+	return p.screens
 }
 
 // pkgRef is the Twee story of a package's English variant, else its
