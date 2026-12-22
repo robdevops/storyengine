@@ -86,8 +86,19 @@ func OpenBundle(r io.ReaderAt, size int64) (*Bundle, error) {
 	if c.err != nil {
 		return nil, ErrFormat
 	}
-	if format != 6 && format != 7 {
+	if format < 6 || format > 8 {
 		return nil, fmt.Errorf("%w: bundle format %d", ErrFormat, format)
+	}
+	// The flags are the blocks-info's compression (0x3f), whether the
+	// file list is combined with it (0x40), whether it comes last (0x80),
+	// the old web player's bit (0x100) and the padding before the blocks
+	// (0x200). Any other bit, such as the encryption bit some regional
+	// builds set, is refused, so such a bundle fails with a clear error
+	// instead of decoding nonsense. Bundles that UnityCN encrypts can set
+	// 0x200 too, as their own mark; they then fail when their blocks
+	// decode.
+	if flags&^0x3ff != 0 {
+		return nil, fmt.Errorf("%w: bundle flags %#x", ErrFormat, flags)
 	}
 	pos := int64(c.p)
 	if format >= 7 {

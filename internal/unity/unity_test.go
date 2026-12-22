@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/unity"
@@ -43,18 +44,21 @@ func readAll(t *testing.T, bn *unity.Bundle, name string) []byte {
 }
 
 // TestBundle: files read whole and across block boundaries, from stored,
-// LZ4 and mixed blocks, in each header layout; names match regardless of
-// case; LZMA blocks are refused.
+// LZ4 and mixed blocks, in each header layout and format 6 to 8; names
+// match regardless of case; LZMA blocks are refused.
 func TestBundle(t *testing.T) {
 	alice, bob := pattern(5000, 1), append(bytes.Repeat([]byte{9}, 3000), pattern(2000, 2)...)
 	for name, b := range map[string]unitytest.Bundle{
-		"stored":      {BlockSize: 1024, Modes: []uint16{0}},
-		"lz4":         {BlockSize: 1024, Modes: []uint16{3}, InfoLZ4: true},
-		"mixed":       {BlockSize: 700, Modes: []uint16{0, 2, 3}},
-		"info at end": {BlockSize: 1024, InfoAtEnd: true, InfoLZ4: true},
-		"padded":      {BlockSize: 1024, Pad: true},
-		"format 7":    {Format: 7, BlockSize: 1024, InfoLZ4: true},
-		"one block":   {},
+		"stored":                        {BlockSize: 1024, Modes: []uint16{0}},
+		"lz4":                           {BlockSize: 1024, Modes: []uint16{3}, InfoLZ4: true},
+		"mixed":                         {BlockSize: 700, Modes: []uint16{0, 2, 3}},
+		"info at end":                   {BlockSize: 1024, InfoAtEnd: true, InfoLZ4: true},
+		"padded":                        {BlockSize: 1024, Pad: true},
+		"format 7":                      {Format: 7, BlockSize: 1024, InfoLZ4: true},
+		"format 8":                      {Format: 8, BlockSize: 1024, InfoLZ4: true},
+		"format 8, padded, info at end": {Format: 8, BlockSize: 1024, InfoLZ4: true, Pad: true, InfoAtEnd: true},
+		"format 8, all LZ4HC":           {Format: 8, BlockSize: 256, Modes: []uint16{3}, InfoLZ4: true, Pad: true},
+		"one block":                     {},
 	} {
 		b.Add("alice.assets", alice, true)
 		b.Add("bob.resS", bob, false)
@@ -86,12 +90,14 @@ func TestBundle(t *testing.T) {
 	}
 }
 
-// TestNotABundle: other files, and bundles whose numbers don't fit, are
+// TestNotABundle: other files, bundles of a format after 8 or with flags
+// this package doesn't know, and bundles whose numbers don't fit, are
 // refused.
 func TestNotABundle(t *testing.T) {
 	var b unitytest.Bundle
 	b.Add("alice.assets", pattern(100, 0), true)
 	good := b.Bytes()
+	flagsAt := len("UnityFS\x00") + 4 + len("5.x.x\x002019.1.0f2\x00") + 8 + 4 + 4
 	bad := func(f func(b []byte)) []byte {
 		c := bytes.Clone(good)
 		f(c)
@@ -101,12 +107,19 @@ func TestNotABundle(t *testing.T) {
 		"empty":      nil,
 		"other":      []byte("PK\x03\x04 Alice's letter to Bob"),
 		"old format": bad(func(b []byte) { b[11] = 5 }),
+		"format 9":   bad(func(b []byte) { b[11] = 9 }),
+		"flag 0x400": bad(func(b []byte) { b[flagsAt+2] |= 0x04 }),
+		"high flag":  bad(func(b []byte) { b[flagsAt] |= 0x80 }),
 		"cut":        good[:len(good)-20],
 		"info size":  bad(func(b []byte) { b[len("UnityFS\x00")+4+len("5.x.x\x002019.1.0f2\x00")+8+3] = 0xff }),
 	} {
 		if _, err := unity.OpenBundle(bytes.NewReader(data), int64(len(data))); !errors.Is(err, unity.ErrFormat) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+	data := bad(func(b []byte) { b[flagsAt+2] |= 0x04 })
+	if _, err := unity.OpenBundle(bytes.NewReader(data), int64(len(data))); err == nil || !strings.Contains(err.Error(), "bundle flags 0x440") {
+		t.Errorf("unknown flag: %v", err)
 	}
 }
 
@@ -222,7 +235,7 @@ func TestBounded(t *testing.T) {
 }
 
 func FuzzBundle(f *testing.F) {
-	for _, b := range []unitytest.Bundle{{BlockSize: 64, Modes: []uint16{0, 3}}, {InfoLZ4: true, InfoAtEnd: true}, {Format: 7, Pad: true}} {
+	for _, b := range []unitytest.Bundle{{BlockSize: 64, Modes: []uint16{0, 3}}, {InfoLZ4: true, InfoAtEnd: true}, {Format: 7, Pad: true}, {Format: 8, Pad: true, InfoAtEnd: true, InfoLZ4: true}} {
 		var s unitytest.File
 		s.Add(1, 49, []byte("Alice"))
 		b.Add("alice.assets", s.Bytes(), true)
