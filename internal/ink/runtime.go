@@ -344,12 +344,11 @@ type target struct {
 	err string
 }
 
-// progInfo is what the runtime works out once per program: object
-// numbers (for identities and saved states), resolved paths, and the
+// progInfo is what the runtime works out once per program: the objects
+// by number (for saved states), resolved paths, and the
 // constructs it cannot run. It is never written after it is built.
 type progInfo struct {
 	objs    []*Object
-	num     map[*Object]int
 	targets map[*Object]target // diverts, choice points, read counts
 	paths   map[string]target  // divert target values, from the root
 	refuse  error
@@ -401,10 +400,9 @@ func resolveRoot(root *Object, path string) target {
 }
 
 func buildInfo(p *Program) *progInfo {
-	in := &progInfo{num: map[*Object]int{}, targets: map[*Object]target{}, paths: map[string]target{}}
+	in := &progInfo{objs: make([]*Object, 0, p.count), targets: map[*Object]target{}, paths: map[string]target{}}
 	refused := map[string]int{}
 	p.Root.Walk(func(o *Object) bool {
-		in.num[o] = len(in.objs)
 		in.objs = append(in.objs, o)
 		switch o.Kind {
 		case KDivert:
@@ -579,7 +577,7 @@ func (s *State) fresh(v Value) Value {
 
 // literal is the value of a program object pushed as it is.
 func (s *State) literal(o *Object) Value {
-	id := int64(s.info.num[o]) + 1
+	id := int64(o.num) + 1
 	switch o.Kind {
 	case KInt, KBool:
 		return Value{Kind: ValInt, Int: o.Int, id: id}

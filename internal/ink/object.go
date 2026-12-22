@@ -143,6 +143,11 @@ type Object struct {
 	// (as in "global decl"). A "VAR=" with "re" is a reassignment.
 	NewDecl bool
 
+	// num is the object's place in the depth-first walk from the root
+	// (Walk's order), set by the loader: the number saved states and
+	// value identities use.
+	num int32
+
 	path string
 }
 

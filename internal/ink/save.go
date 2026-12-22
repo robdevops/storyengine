@@ -89,7 +89,7 @@ func (s *State) objNum(o *Object) int {
 	if o == nil {
 		return -1
 	}
-	return s.info.num[o]
+	return int(o.num)
 }
 
 func (s *State) saveThread(th thread) savedThread {

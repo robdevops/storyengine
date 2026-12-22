@@ -73,7 +73,7 @@ func TestTokens(t *testing.T) {
 	check := func(i int, want Object) {
 		t.Helper()
 		g := *rest[i]
-		g.Parent, g.path, g.Index = nil, "", 0
+		g.Parent, g.path, g.Index, g.num = nil, "", 0, 0
 		g.Content, g.Named, g.NamedOnly = nil, nil, nil
 		if !reflect.DeepEqual(g, want) {
 			t.Errorf("%d: got %+v, want %+v", n+i, g, want)
@@ -637,5 +637,33 @@ func TestObjectString(t *testing.T) {
 	}
 	if (*Object)(nil).String() != "<nil>" || !p.Root.IsContainer() || at(t, p, "0").IsContainer() {
 		t.Error("nil, IsContainer")
+	}
+}
+
+// Load numbers every object in Walk's order, from 0, so the runtime's
+// object table and saved states use the same numbers as before.
+func TestObjectNumbers(t *testing.T) {
+	for _, f := range []string{"tokens.json", "nested.json", "unsupported.json", "prologue.json", "choice.json"} {
+		p := loadFile(t, f)
+		n := 0
+		p.Root.Walk(func(o *Object) bool {
+			if int(o.num) != n {
+				t.Errorf("%s: %v is number %d, want %d", f, o, o.num, n)
+			}
+			n++
+			return true
+		})
+		if p.count != n {
+			t.Errorf("%s: count %d, want %d", f, p.count, n)
+		}
+		info := p.runtime()
+		if len(info.objs) != n {
+			t.Fatalf("%s: %d numbered objects, want %d", f, len(info.objs), n)
+		}
+		for i, o := range info.objs {
+			if int(o.num) != i {
+				t.Errorf("%s: objs[%d] is number %d", f, i, o.num)
+			}
+		}
 	}
 }

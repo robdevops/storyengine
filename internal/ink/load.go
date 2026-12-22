@@ -80,6 +80,9 @@ type Program struct {
 	// reached is reach's answer, worked out once (analyze.go).
 	reachOnce sync.Once
 	reached   map[*Object]bool
+
+	// count is the number of objects, numbered 0 to count-1 by link.
+	count int
 }
 
 // Load reads a compiled ink JSON file. A UTF-8 byte order mark is
@@ -128,7 +131,9 @@ func Load(data []byte) (*Program, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ink: %w", err)
 	}
-	link(root, nil, -1)
+	var num int32
+	link(root, nil, -1, &num)
+	p.count = int(num)
 	p.Root = root
 	if err := p.analyse(); err != nil {
 		return nil, fmt.Errorf("ink: %w", err)
@@ -420,9 +425,12 @@ func parseDecls(gd *Object) ([]Decl, error) {
 	return out, nil
 }
 
-// link sets every object's parent, index and path.
-func link(o, parent *Object, index int) {
+// link sets every object's parent, index, path and number, numbering
+// from *n in Walk's order.
+func link(o, parent *Object, index int, n *int32) {
 	o.Parent, o.Index = parent, index
+	o.num = *n
+	*n++
 	switch {
 	case parent == nil:
 		o.path = ""
@@ -432,10 +440,10 @@ func link(o, parent *Object, index int) {
 		o.path = parent.path + "." + o.pathPart()
 	}
 	for i, c := range o.Content {
-		link(c, o, i)
+		link(c, o, i, n)
 	}
 	for _, c := range o.NamedOnly {
-		link(c, o, -1)
+		link(c, o, -1, n)
 	}
 }
 
