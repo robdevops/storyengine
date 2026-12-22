@@ -655,7 +655,9 @@ func (e *Engine) nameKey(q int) string {
 // neither.
 func (e *Engine) knownScreen(vars story.Vars) string {
 	h, _ := vars[story.ReaderHandle].(string)
-	if h := TrimName(h, e.o.NameLength); h != "" {
+	// The cut can leave an underscore at the end, which Markdown
+	// reads as closing italics: it is dropped too.
+	if h := strings.Trim(TrimName(h, e.o.NameLength), "_ "); h != "" {
 		return h
 	}
 	name, _ := vars[story.ReaderName].(string)

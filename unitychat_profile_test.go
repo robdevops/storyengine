@@ -321,6 +321,70 @@ func TestChatNamesResume(t *testing.T) {
 	}
 }
 
+// TestChatNamesOfferRestart: the answer a name question offers is kept
+// with the play, so that after a restart, before the reader's chat
+// network gives their names again, its button still answers with it,
+// and so does a typed a on a chat with no buttons.
+func TestChatNamesOfferRestart(t *testing.T) {
+	r, st := namedRig(t)
+	r.storyNamed("chat", "Bob Jones", "")
+	r.clock.advance(time.Minute)
+	ops := r.ops()
+	if got := postsOf(ops); !slices.Equal(got, []string{offeredName}) {
+		t.Fatalf("asked %q", got)
+	}
+	r.restartWith(map[string]*story.Story{"chat": st})
+	ops = r.answer(bobChat, ops, "Bob")
+	if got := postsOf(ops); len(got) < 1 || got[0] != "**You**: _Bob_" {
+		t.Errorf("pressed after a restart %q", got)
+	}
+
+	r, st = namedRig(t)
+	r.storyNamedHow("chat", "Bob Jones", "", false)
+	r.clock.advance(time.Minute)
+	if got := r.posts(); !slices.Equal(got, []string{"Your name? …\n\na. Bob\n" + offerLetterHint}) {
+		t.Fatalf("asked %q", got)
+	}
+	r.restartWith(map[string]*story.Story{"chat": st})
+	in := from(bobChat, bob, r.clock.Now()) // a reply the chat network gives no names with
+	r.c.tool(replyTool, map[string]string{"text": "a"}, in)
+	r.clock.advance(time.Minute)
+	if got := r.posts(); len(got) < 1 || got[0] != "**You**: _Bob_" {
+		t.Errorf("typed a after a restart %q", got)
+	}
+}
+
+// TestChatNamesHandleCut: a username cut to the game's name length
+// keeps no "_" at its end, as the screen name taken unasked and as
+// the one offered when a play saved at the screen name is resumed.
+func TestChatNamesHandleCut(t *testing.T) {
+	r, _ := namedRig(t)
+	r.storyNamed("chat", "Alice", "abcdefghijk_lm")
+	r.clock.advance(time.Minute)
+	ops := r.answer(bobChat, r.ops(), "Alice")
+	if lines := r.chapterLines(ops); !slices.Contains(lines, "**abcdefghijk**: _Yes Alice_") {
+		t.Errorf("the chapter %q", lines)
+	}
+
+	r, st := namedRig(t)
+	r.storyDrafts(true)
+	r.clock.advance(time.Minute)
+	r.reply("Bob", bobChat, bob)
+	r.clock.advance(time.Minute)
+	r.ops()
+	r.restartWith(map[string]*story.Story{"chat": st})
+	r.storyNamed("", "Alice", "abcdefghijk_lm")
+	r.clock.advance(time.Minute)
+	ops = r.ops()
+	if p := postsOf(ops); !slices.Contains(p, "Your screen name? …\n"+offerHint) {
+		t.Fatalf("resumed at the screen name %q", p)
+	}
+	ops = r.answer(bobChat, ops, "abcdefghijk")
+	if got := postsOf(ops); len(got) < 1 || got[0] != "**You**: _abcdefghijk_" {
+		t.Errorf("after the screen name %q", got)
+	}
+}
+
 // TestChatProfileTyped: on a chat with no buttons, each icon's caption
 // is its key on the text menu, the menu lists them in order with the
 // choice to keep the icon last, and a number typed is the icon of that

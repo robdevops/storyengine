@@ -72,6 +72,7 @@ type play struct {
 	Ask        string        `json:"ask,omitempty"`      // the text that asked the open choice
 	AskPost    string        `json:"askPost,omitempty"`  // the post op that asked it, with its buttons
 	AskText    string        `json:"askText,omitempty"`  // that post's text, sent again when its buttons change
+	Offer      string        `json:"offer,omitempty"`    // the answer the open typed question offers, as shown (offeredLocked)
 	Said       []string      `json:"said,omitempty"`     // the last lines sent, for the model reading a typed answer
 	Loud       bool          `json:"loud,omitempty"`     // a wait just ended: the next post notifies
 	Delay      time.Duration `json:"delay,omitempty"`    // a wait after the lines, before Next
@@ -192,7 +193,7 @@ func (s *server) offeredLocked(p *play) string {
 	if p.Input.Max > 0 {
 		name = cutUnits(name, p.Input.Max)
 	}
-	return strings.TrimSpace(name)
+	return strings.Trim(name, "_ ") // a cut username's ends, as handleText trims them
 }
 
 // mark is a checkpoint reached: the story, the passage and its label, and
@@ -641,7 +642,7 @@ func (s *server) enterLocked(p *play, name string, m *mapState) error {
 func (s *server) applyRenderLocked(st *story.Story, p *play, m *mapState, r story.Result) {
 	p.PictureDecision = r.Decision
 	p.SpeechKeys, p.ChoiceKeys = nil, nil
-	p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost, p.AskText = playLines(r), r.Choices, r.Input, false, "", "", ""
+	p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost, p.AskText, p.Offer = playLines(r), r.Choices, r.Input, false, "", "", "", ""
 	p.Lines = s.mapLinesLocked(st, p, m)
 	if own := len(r.Lines); own > 1 || own == 1 && !r.OwnBusy { // the speaker of its last line, its own busy line aside
 		p.Speaker = r.Speaker
@@ -1785,7 +1786,7 @@ func (s *server) inputLocked(chat string, p *play) {
 	}
 	p.Due, p.Typing = time.Time{}, time.Time{}
 	p.AskedAt, p.Reminded = s.clock.Now(), 0 // its reminders count from now
-	p.Ask, p.AskPost, p.AskText = p.Input.Ask, "", ""
+	p.Ask, p.AskPost, p.AskText, p.Offer = p.Input.Ask, "", "", ""
 	if s.ifNextLocked(chat, p); p.IFSave != "" && s.ifBusy[p.IFSave] { // a command typed meanwhile: sent now, unasked
 		return
 	}
@@ -1794,6 +1795,7 @@ func (s *server) inputLocked(chat string, p *play) {
 		ask = styled(a) + " …\n"
 	}
 	offer := s.offeredLocked(p)
+	p.Offer = offer // kept, as the reader's names are not: a press or a typed a after a restart takes it
 	switch {
 	case offer == "":
 		s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: ask + typeHint})
@@ -1866,11 +1868,12 @@ func cutUnits(s string, n int) string {
 // is held.
 //
 // On a chat with no buttons, the letter a takes the answer the question
-// offers, if it offers one (offeredLocked).
+// offers, if it offers one: the one shown (Offer), kept with the play,
+// so that it still does after a restart.
 func (s *server) answerLocked(c *addon.Context, p *play, text string) {
 	in := *p.Input
-	if offer := s.offeredLocked(p); offer != "" && !p.Buttons && strings.EqualFold(strings.TrimSpace(text), choiceLetter(0)) {
-		s.answerWithLocked(c, p, offer)
+	if p.Offer != "" && !p.Buttons && strings.EqualFold(strings.TrimSpace(text), choiceLetter(0)) {
+		s.answerWithLocked(c, p, p.Offer)
 		return
 	}
 	ans := answerText(text)
@@ -1891,6 +1894,7 @@ func (s *server) answerLocked(c *addon.Context, p *play, text string) {
 func (s *server) answerWithLocked(c *addon.Context, p *play, ans string) {
 	in := *p.Input
 	s.markLocked(c.Chat, p, chosenLabel([]story.Link{{Text: ans}}, 1))
+	p.Offer = ""
 	noteReader(c, p)
 	now := s.clock.Now()
 	p.Active = now
@@ -3710,8 +3714,8 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 		return "", ""
 	case p.Outgoing != "":
 		return "", "Send the outgoing message to continue."
-	case p.Input != nil && n == 1 && (step < 0 || step == p.Step) && s.offeredLocked(p) != "":
-		offer := s.offeredLocked(p)
+	case p.Input != nil && n == 1 && (step < 0 || step == p.Step) && p.Offer != "":
+		offer := p.Offer // as shown, kept with the play: the reader's names are not
 		s.answerWithLocked(c, p, offer)
 		return offer, ""
 	case p.Input != nil:
@@ -3737,7 +3741,7 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 		delete(p.PictureNotices, offer.Notice)
 		p.PictureOffer = nil
 		p.Choices, p.Input, p.Open = offer.Choices, offer.Input, false
-		p.Ask, p.AskPost, p.AskText = "", "", ""
+		p.Ask, p.AskPost, p.AskText, p.Offer = "", "", "", ""
 		if decision := p.PictureDecision; offer.Resumes && decision != nil {
 			st := s.stories[p.Story]
 			r, err := st.ResumePicture(st.Passages[p.Passage], p.Vars, p.Visits, p.Previous, decision, n == 1)
