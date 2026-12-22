@@ -8,18 +8,19 @@
 // Drafts. Each run of '<' ends a draft: the draft is the text in the
 // field when the run starts. What happens to it depends on the run:
 //
-//   - The run erases the whole field: the draft is shown, then shown
+//   - The run erases every word: the draft is shown, then shown
 //     struck through, and that message is left behind; the next draft
 //     (or the sent text) starts a new message.
 //   - The run erases only some of it: the draft is shown, then edited
-//     to a word-level diff of the draft against the text in the field
+//     to a word-level correction of the draft by the text in the field
 //     when the next run starts (or when the message is sent). Words
-//     erased or changed are struck, with the words typed in their place
-//     right after them; a word erased in part counts as erased whole
-//     and replaced; words erased and typed again the same stay plain.
+//     erased are struck, with the words typed in their place right
+//     after them, even where an erased word is typed again further on;
+//     a word erased in part counts as erased whole and replaced; only
+//     words typed again the same in the same place stay plain.
 //
-// A run that leaves the field as it was (erased and typed again the
-// same, word for word) shows nothing. The last state of the last
+// A run whose every erased word is typed again the same, in the same
+// place, shows nothing. The last state of the last
 // message is the sent text.
 //
 // The package is pure: it knows nothing of networks, pauses or bold
@@ -171,7 +172,7 @@ func apply(text string, scripted bool, waits *[]time.Duration) Typed {
 			if len(field) > 0 {
 				field = field[:len(field)-1]
 			}
-			runs[len(runs)-1].cleared = len(field) == 0
+			runs[len(runs)-1].cleared = len(words(string(field))) == 0
 			continue
 		}
 		inRun = false
@@ -213,7 +214,7 @@ func apply(text string, scripted bool, waits *[]time.Duration) Typed {
 
 type run struct {
 	draft   string // the field when the run starts
-	cleared bool   // the run left the field empty
+	cleared bool   // the run left no word in the field
 }
 
 func isDigit(r rune) bool { return r >= '0' && r <= '9' }
@@ -250,29 +251,26 @@ func join(s string, ws []word) string {
 	return s[ws[0].start:ws[len(ws)-1].end]
 }
 
-// diff is the draft-correction state of old edited into new: words in
-// both (a longest common subsequence) plain, words only in old struck,
-// words only in new inserted after the struck words they follow.
+// diff is the draft-correction state of old edited into new, where new
+// is what the player typed after erasing a tail of old: a word of old
+// stays plain only if new has the same word at the same place (the
+// same bytes at the same offset), which holds for the words before the
+// cut and for words erased and typed again the same. Every other word
+// of old is struck, and the words of new between the same plain words
+// come right after it as inserted. No word is matched across places,
+// so an erased word typed again further on is still struck.
 func diff(oldS, newS string) State {
 	a, b := words(oldS), words(newS)
-	eq := func(i, j int) bool { return oldS[a[i].start:a[i].end] == newS[b[j].start:b[j].end] }
-	// Lengths of the longest common subsequences of a[i:] and b[j:].
-	n, m := len(a), len(b)
-	l := make([][]int, n+1)
-	for i := range l {
-		l[i] = make([]int, m+1)
+	at := make(map[word]int, len(b)) // b's words by byte range
+	for j, w := range b {
+		at[w] = j
 	}
-	for i := n - 1; i >= 0; i-- {
-		for j := m - 1; j >= 0; j-- {
-			switch {
-			case eq(i, j):
-				l[i][j] = l[i+1][j+1] + 1
-			case l[i+1][j] >= l[i][j+1]:
-				l[i][j] = l[i+1][j]
-			default:
-				l[i][j] = l[i][j+1]
-			}
+	// twin is the index in b of a's word i kept in place, or -1.
+	twin := func(i int) int {
+		if j, ok := at[a[i]]; ok && oldS[a[i].start:a[i].end] == newS[b[j].start:b[j].end] {
+			return j
 		}
+		return -1
 	}
 	var st State
 	st.Draft = true
@@ -283,26 +281,23 @@ func diff(oldS, newS string) State {
 		st.Spans = append(st.Spans, Span{k, join(s, ws)})
 	}
 	i, j := 0, 0
-	for i < n || j < m {
+	for i < len(a) || j < len(b) {
 		// A run of plain words.
 		j0 := j
-		for i < n && j < m && eq(i, j) && l[i][j] == l[i+1][j+1]+1 {
+		for i < len(a) && j < len(b) && twin(i) == j {
 			i++
 			j++
 		}
 		add(Plain, newS, b[j0:j])
-		// A hunk of changes: the old words dropped, then the new ones.
-		i0 := i
-		j0 = j
-		for i < n || j < m {
-			if i < n && j < m && eq(i, j) && l[i][j] == l[i+1][j+1]+1 {
-				break
-			}
-			if i < n && (j == m || l[i+1][j] >= l[i][j+1]) {
-				i++
-			} else {
-				j++
-			}
+		// A hunk: old words up to the next kept one struck, then the
+		// new words up to its twin.
+		i0, j0 := i, j
+		for i < len(a) && twin(i) < 0 {
+			i++
+		}
+		j = len(b)
+		if i < len(a) {
+			j = twin(i)
 		}
 		add(Struck, oldS, a[i0:i])
 		add(Inserted, newS, b[j0:j])

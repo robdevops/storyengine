@@ -49,8 +49,23 @@ func TestApply(t *testing.T) {
 			states: []string{"D: hi Bpb", "D: hi ~Bpb~ Bob", "S: hi Bob"}, drafts: 1},
 		{name: "tail erased, nothing typed", in: "Alice runs fast" + bs(5) + "~", final: "Alice runs",
 			states: []string{"D: Alice runs fast", "D: Alice runs ~fast~", "S: Alice runs"}, drafts: 1},
-		{name: "words only inserted shows nothing", in: "Bob naps" + bs(4) + "often naps~", final: "Bob often naps",
-			states: []string{"S: Bob often naps"}},
+		// An erased word typed again further on is still struck.
+		{name: "erased word typed again later", in: "Bob naps" + bs(4) + "often naps~", final: "Bob often naps",
+			states: []string{"D: Bob naps", "D: Bob ~naps~ often naps", "S: Bob often naps"}, drafts: 1},
+		{name: "two erased words typed again later", in: "A my best" + bs(7) + "one of my best pals~", final: "A one of my best pals",
+			states: []string{"D: A my best", "D: A ~my best~ one of my best pals", "S: A one of my best pals"}, drafts: 1},
+		{name: "erased word typed again in the middle", in: "A like" + bs(4) + "seems like B~", final: "A seems like B",
+			states: []string{"D: A like", "D: A ~like~ seems like B", "S: A seems like B"}, drafts: 1},
+		{name: "erased word and space typed again later", in: "Bob is kind " + bs(5) + "a kind man~", final: "Bob is a kind man",
+			states: []string{"D: Bob is kind", "D: Bob is ~kind~ a kind man", "S: Bob is a kind man"}, drafts: 1},
+		{name: "word after a fixed one kept in place", in: "Bob saw tea" + bs(6) + "ew tea~", final: "Bob sew tea",
+			states: []string{"D: Bob saw tea", "D: Bob ~saw~ sew tea", "S: Bob sew tea"}, drafts: 1},
+		{name: "erased to white space counts as whole", in: " Bob" + bs(3) + "Alice~", final: " Alice",
+			states: []string{"D: Bob", "D: ~Bob~ |", "S: Alice"}, drafts: 1},
+		{name: "cut inside the first word strikes all", in: "Bob dog" + bs(6) + " Alice~", final: "B Alice",
+			states: []string{"D: Bob dog", "D: ~Bob dog~ B Alice", "S: B Alice"}, drafts: 1},
+		{name: "words erased back to a space", in: "Bob " + bs(4) + "  " + bs(1) + "Alice~", final: " Alice",
+			states: []string{"D: Bob", "D: ~Bob~ |", "S: Alice"}, drafts: 1},
 		{name: "two words struck, one typed", in: "Alice and Bob dance" + bs(13) + "sings~", final: "Alice sings",
 			states: []string{"D: Alice and Bob dance", "D: Alice ~and Bob dance~ sings", "S: Alice sings"}, drafts: 1},
 		{name: "two partial runs", in: "Alice met Bob" + bs(3) + "Carol at noon" + bs(4) + "dusk~", final: "Alice met Carol at dusk",
@@ -119,15 +134,17 @@ func TestSpans(t *testing.T) {
 	}
 }
 
-// TestDiff: a diff strikes whole words and keeps words found in
-// both, in order.
+// TestDiff: a diff strikes whole words and keeps only words found in
+// both at the same place.
 func TestDiff(t *testing.T) {
 	for _, c := range []struct{ old, new, want string }{
 		{"a b c", "a b c", "a b c"},
 		{"a b c", "a x c", "a ~b~ x c"},
-		{"a b c", "a c", "a ~b~ c"},
-		{"a c", "a b c", "a b c"},
-		{"a b a", "a b c a", "a b c a"},
+		{"a b c", "a c", "a ~b c~ c"},
+		{"a c", "a b c", "a ~c~ b c"},
+		{"a b a", "a b c a", "a b ~a~ c a"},
+		{"a b c", "a c b", "a ~b c~ c b"},
+		{"a b", "a b c", "a b c"},
 		{"x y", "p q", "~x y~ p q"},
 		{"a b c d", "a x c y", "a ~b~ x c ~d~ y"},
 		{"", "a", "a"},
