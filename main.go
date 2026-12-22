@@ -145,6 +145,9 @@ func run() int {
 		protocolLog(stdout, "error", fmt.Sprintf("can't start: %v", err))
 		return 1
 	}
+	cg, cgErr := cgroupLimit()
+	var memLevel, memNote string
+	cfg.MemLimit, memLevel, memNote = chooseMemLimit(cfg.MemLimitSet, cfg.MemLimit, cg, cgErr)
 	debug.SetMemoryLimit(cfg.MemLimit)
 	logger, closeLog, err := openLog(cfg.StateDir)
 	if err != nil {
@@ -157,6 +160,7 @@ func run() int {
 		protocolLog(stdout, "error", fmt.Sprintf("can't start: %v", err))
 		return 1
 	}
+	s.log.Log(memLevel, memNote)
 	if remote, err = newRemote(cfg.Translations, s.log.Printf); err != nil {
 		s.log.Log("warning", "invalid STORY_TRANSLATIONS: use an https address without credentials or query")
 	}
@@ -168,6 +172,7 @@ func run() int {
 		defer listener.Close()
 	}
 	go s.finish(st)
+	go s.settleMemory(ctx, cfg.MemLimit, cfg.MemLimitSet, cg)
 	err = s.srv.Run(ctx, os.Stdin, stdout)
 	if s.isLoaded() { // else nothing has changed, and finish may still be restoring
 		s.stopTimers()

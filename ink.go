@@ -434,16 +434,21 @@ func readInk(v variant) (*story.Story, error) {
 // wait for it. A build that fails is told to failed, if set (before
 // start), and every Step, Carry, Check and Run gives its error.
 type lazyEngine struct {
-	build  func() (story.Engine, error)
-	failed func(error)
-	once   sync.Once
-	ready  chan struct{}
-	done   atomic.Bool
-	e      story.Engine
-	err    error
+	build   func() (story.Engine, error)
+	failed  func(error)
+	once    sync.Once
+	ready   chan struct{}
+	started atomic.Bool
+	done    atomic.Bool
+	e       story.Engine
+	err     error
 }
 
 var _ story.Engine = (*lazyEngine)(nil)
+
+// lazyBuilt, if set, is called after each lazy Engine is built, in its
+// build's goroutine, once waiting uses have it (settleMemory sets it).
+var lazyBuilt atomic.Pointer[func()]
 
 // lazyInk is the lazy Engine of v, a compiled-ink variant, from conf, its
 // stored Engine.Conf. It keeps of v's story files only its strings
@@ -466,6 +471,7 @@ func lazyInk(v variant, conf []byte) *lazyEngine {
 // start starts building the engine, in the background, once.
 func (l *lazyEngine) start() {
 	l.once.Do(func() {
+		l.started.Store(true)
 		go func() {
 			l.e, l.err = l.build()
 			if l.err != nil {
@@ -478,6 +484,9 @@ func (l *lazyEngine) start() {
 			}
 			l.done.Store(true)
 			close(l.ready)
+			if f := lazyBuilt.Load(); f != nil && l.err == nil {
+				(*f)()
+			}
 		}()
 	})
 }
@@ -599,3 +608,14 @@ func (l *lazyEngine) Run(rng *rand.Rand, limit int, kept story.Vars) story.RunRe
 	}
 	return e.Run(rng, limit, kept)
 }
+
+// waitStarted waits for every lazy Engine of sts whose build has
+// started; those not started are left so.
+func waitStarted(sts []*story.Story) {
+	for _, st := range sts {
+		if l, ok := st.Engine.(*lazyEngine); ok && l.started.Load() {
+			<-l.ready
+		}
+	}
+}
+
