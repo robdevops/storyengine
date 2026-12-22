@@ -905,7 +905,10 @@ differs, nothing is written, and slim says which story differs.
 Each copy is stamped, in its zip comment, with the revision of what
 slim keeps (`storyengine slim revision N`), which grows whenever slim
 starts keeping something it left out before; a copy with no stamp but
-named `NAME.slim.zip` is of the first revision. A copy from an older
+named `NAME.slim.zip` is of the first revision. That name is the only
+mark such an older copy carries, so one renamed or written with `-o`
+to another name is read as a full package and never noted: remake it
+by hand when slim's revision grows. A copy from an older
 revision can be missing files this storyengine reads: the bot logs
 `NAME: slim copy from an older storyengine; remake it with storyengine
 slim on the full package` when it reads one, and `storyengine check`
