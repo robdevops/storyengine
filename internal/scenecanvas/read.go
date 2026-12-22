@@ -134,7 +134,9 @@ type reader struct {
 // contacts are the ContactItems, in file and path-id order, and the
 // items those of the OptionalLists, in their order. A canvas, node or
 // line that doesn't fit its class is an error; a node class the reader
-// doesn't know is passed through by its leadTo, and counted in Notes.
+// doesn't know is passed through by its leadTo, and counted in Notes. A
+// window that is null, listed a second time, or of a class that can't be
+// read is a node of kind Other with no Class, which plays as no node.
 // No title or other name of the graph is read into the Game.
 func Read(b *unity.Build, l *layout.Layouts) (*Game, error) {
 	r := &reader{b: b, l: l, objs: map[objKey]*object{}, classes: map[unity.MonoScript]*class{},
@@ -256,7 +258,6 @@ func Read(b *unity.Build, l *layout.Layouts) (*Game, error) {
 			if w := windows[k]; w.canvas != c || w.node != i {
 				continue // listed twice: the first place is the node
 			}
-			n.Class = o.script.Class
 			kind, known := kinds[o.script.Class]
 			cl := r.classOf(o.script)
 			switch {
@@ -266,7 +267,7 @@ func Read(b *unity.Build, l *layout.Layouts) (*Game, error) {
 				r.note("windows of a class that can't be laid out, made null: " + o.script.Class)
 				continue
 			case cl.node.Field(fieldContentOut) != nil && cl.node.Field(fieldLeadTo) == nil:
-				n.Kind = Content
+				n.Kind, n.Class = Content, o.script.Class
 				continue
 			}
 			v, err := r.decode(o)
@@ -279,6 +280,7 @@ func Read(b *unity.Build, l *layout.Layouts) (*Game, error) {
 			case !known:
 				r.note("windows of a node class not known, passed through: " + o.script.Class)
 			}
+			n.Class = o.script.Class
 			f := o.key.f
 			n.Next = ref(f, pptr(v, "leadTo"), c)
 			n.One = ref(f, pptr(v, "leadToOne"), c)
@@ -401,14 +403,17 @@ func (r *reader) order(objs, players []*object) ([]*canvas, error) {
 
 	first := -1
 	if p := r.player(players); p != nil {
+		// The PlayerHandler is a large component of the game's UI, read
+		// for one field: one whose data doesn't fit its class costs only
+		// the guess below.
 		v, err := r.decode(p)
-		if err != nil {
-			return nil, err
-		}
 		k, ok := r.target(p.key.f, pptr(v, "currentScene"))
-		if i, is := at[k]; ok && is {
+		switch i, is := at[k]; {
+		case err != nil:
+			r.note("PlayerHandler whose data doesn't fit its class: the first chapter is guessed")
+		case ok && is:
 			first = i
-		} else {
+		default:
 			r.note("PlayerHandler's currentScene is no canvas: the first chapter is guessed")
 		}
 	} else {

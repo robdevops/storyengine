@@ -202,8 +202,12 @@ func (c *scConv) clean() {
 			*r = scenecanvas.Null
 			return
 		}
-		if c.nodes[r.Canvas][r.Node].Kind == scenecanvas.Content {
+		switch n := &c.nodes[r.Canvas][r.Node]; {
+		case n.Kind == scenecanvas.Content:
 			c.skipped["links to a content node"]++
+			*r = scenecanvas.Null
+		case leftOut(n):
+			c.skipped["links to a node the reader left out"]++
 			*r = scenecanvas.Null
 		}
 	}
@@ -227,6 +231,9 @@ func (c *scConv) clean() {
 	for ci := range c.nodes {
 		for i := range c.nodes[ci] {
 			n := &c.nodes[ci][i]
+			if leftOut(n) {
+				continue // counted by the reader
+			}
 			switch n.Kind {
 			case scenecanvas.Start:
 				if c.starts[ci] < 0 {
@@ -265,6 +272,10 @@ func (c *scConv) clean() {
 	c.speaks = speakers
 	c.tagged = len(speakers) > 1
 }
+
+// leftOut reports whether n is a window the reader left out: one that
+// plays as no node, which the reader has counted.
+func leftOut(n *scenecanvas.Node) bool { return n.Kind == scenecanvas.Other && n.Class == "" }
 
 // node is the node r names; r is never null.
 func (c *scConv) node(r scenecanvas.Ref) *scenecanvas.Node { return &c.nodes[r.Canvas][r.Node] }

@@ -200,6 +200,8 @@ func TestChapterOrder(t *testing.T) {
 			ids: []int{0, 1, 2}, next: []int{-1, -1, 1}, note: "canvases on no chapter's way, put after"},
 		{name: "a null currentScene", b: sct.Build{Canvases: days(0, 1), Player: true},
 			ids: []int{1, 0}, next: []int{1, -1}, note: "PlayerHandler's currentScene is no canvas: the first chapter is guessed"},
+		{name: "a PlayerHandler cut short", b: sct.Build{Canvases: days(0, 1), Player: true, Current: 1, PlayerBody: []byte{1, 0}},
+			ids: []int{1, 0}, next: []int{1, -1}, note: "PlayerHandler whose data doesn't fit its class: the first chapter is guessed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := read(t, tc.b)
@@ -249,6 +251,43 @@ func TestOtherClasses(t *testing.T) {
 		"windows of a node class not known, passed through: HelperNode":       1,
 		"content that is no text, left out: ImageContentNode":                 1,
 		"content that is no text, left out: LinkContentNode":                  1,
+	}
+	if !reflect.DeepEqual(g.Notes, want) {
+		t.Errorf("notes %v", g.Notes)
+	}
+}
+
+// TestLeftOut: a window that is null, listed a second time, or of a
+// class not known whose data doesn't fit it is a node of kind Other with
+// no class, and noted; a link to a window listed twice is to its first
+// place.
+func TestLeftOut(t *testing.T) {
+	nodes := []sct.Node{
+		{Class: "StartNode", Next: sct.To(0, 1)},
+		{Class: "TextNode", Text: "Hi.", Next: sct.To(0, 2)},
+		{Class: "HelperNode", Body: []byte{1, 2, 3}},
+		{Class: "EndNode", Text: "Bye."},
+	}
+	windows := []unitytest.Ref{{Path: sct.NodePath(0, 0)}, {Path: sct.NodePath(0, 1)}, {Path: sct.NodePath(0, 2)},
+		{Path: sct.NodePath(0, 3)}, {}, {Path: sct.NodePath(0, 1)}}
+	for i := range 2 { // the two lines' content
+		windows = append(windows, unitytest.Ref{Path: sct.NodePath(0, len(nodes)+i)})
+	}
+	g := read(t, sct.Build{Player: true, Current: 1, Canvases: []sct.Canvas{{Nodes: nodes,
+		Body: sct.Body("SceneCanvas", sct.Fields{"windows": windows})}}})
+	ns := g.Canvases[0].Nodes
+	if len(ns) != 8 || ns[0].Next != at(0, 1) || ns[1].Kind != scenecanvas.Text || ns[1].Next != at(0, 2) {
+		t.Fatalf("nodes %+v", ns)
+	}
+	for _, i := range []int{2, 4, 5} {
+		if n := ns[i]; n.Kind != scenecanvas.Other || n.Class != "" || !n.Next.IsNull() {
+			t.Errorf("window %d: %+v", i, n)
+		}
+	}
+	want := map[string]int{
+		"windows of a node class not known whose data doesn't fit it, made null: HelperNode": 1,
+		"windows that are null or no script object":                                          1,
+		"windows listed twice: the first place is kept":                                      1,
 	}
 	if !reflect.DeepEqual(g.Notes, want) {
 		t.Errorf("notes %v", g.Notes)

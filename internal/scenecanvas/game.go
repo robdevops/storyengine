@@ -43,12 +43,15 @@ func (r Ref) IsNull() bool { return r.Node < 0 }
 // Node is one of a canvas's nodes, with the fields its kind uses; the
 // others are zero, or Null and -1.
 type Node struct {
-	Kind  Kind
-	Class string // the script class, for notes on Other
-	Next  Ref    // leadTo
-	One   Ref    // DecisionNode leadToOne
-	Two   Ref    // DecisionNode leadToTwo
-	Opti  Ref    // OptionalStoryNode leadToOpti
+	Kind Kind
+	// Class is the script class, for notes on Other; "" for a window
+	// the reader left out (null, listed twice, or not readable), a node
+	// of kind Other that plays as no node.
+	Class string
+	Next  Ref // leadTo
+	One   Ref // DecisionNode leadToOne
+	Two   Ref // DecisionNode leadToTwo
+	Opti  Ref // OptionalStoryNode leadToOpti
 	// The wait before the node plays, as the game saves it.
 	Hours, Minutes, Seconds float64
 	AddTyping               float32 // addiTypingTime, added to the typing time

@@ -437,6 +437,7 @@ func TestSceneCanvasPassThrough(t *testing.T) {
 	g := scGame(scn(scenecanvas.Start, "", at(0, 1)), scn(scenecanvas.StatAdd, "", at(0, 2)), scn(scenecanvas.AddContact, "", at(0, 3)),
 		scn(scenecanvas.Text, "hi", at(0, 4)), scn(scenecanvas.SwitchContact, "", at(0, 5)), scn(scenecanvas.StatCalc, "", at(0, 6)),
 		scn(scenecanvas.Other, "", at(0, 7)), scn(scenecanvas.End, "bye", scenecanvas.Null))
+	g.Canvases[0].Nodes[6].Class = "HelperNode"
 	g.Notes = map[string]int{"canvases off the chapter chain": 1}
 	s := parseSC(t, g, SceneCanvasWords{})
 	lines, end := gwalk(t, s, Vars{})
@@ -446,6 +447,25 @@ func TestSceneCanvasPassThrough(t *testing.T) {
 	want := []string{"left out: 1 canvases off the chapter chain", "left out: 2 contact panels, passed through",
 		"left out: 1 nodes of a class not known, passed through", "left out: 2 statistics nodes, passed through"}
 	if !slices.Equal(s.Notes, want) {
+		t.Errorf("notes %q", s.Notes)
+	}
+}
+
+// TestSceneCanvasLeftOut: a window the reader left out, of kind Other
+// with no class, is no node: a link to it is null and counted, and it is
+// not counted as a node of a class not known.
+func TestSceneCanvasLeftOut(t *testing.T) {
+	g := scGame(scn(scenecanvas.Start, "", at(0, 1)), scn(scenecanvas.Text, "hi", at(0, 2)), scn(scenecanvas.Other, "", at(0, 3)),
+		scn(scenecanvas.End, "bye", scenecanvas.Null))
+	g.Notes = map[string]int{"windows that are null or no script object": 1}
+	s := parseSC(t, g, SceneCanvasWords{})
+	if lines, end := gwalk(t, s, Vars{}); !slices.Equal(lines, []string{al("Hi, Bob.")}) || end != "Start" {
+		t.Errorf("lines %q at %q", lines, end)
+	}
+	if want := []string{"skipped: 1 links to a node the reader left out", "skipped: 1 nodes that lead nowhere"}; !slices.Equal(s.Skipped, want) {
+		t.Errorf("skipped %q", s.Skipped)
+	}
+	if want := []string{"left out: 1 windows that are null or no script object"}; !slices.Equal(s.Notes, want) {
 		t.Errorf("notes %q", s.Notes)
 	}
 }

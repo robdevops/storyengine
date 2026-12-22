@@ -423,6 +423,8 @@ type Build struct {
 	// Current is the canvas the PlayerHandler's currentScene is, by
 	// number from 1; 0 for none.
 	Current int
+	// PlayerBody, if not nil, is the PlayerHandler's data as it is.
+	PlayerBody []byte
 }
 
 // The path ids of Shared's objects.
@@ -568,10 +570,13 @@ func (b Build) FS() unitytest.FS {
 		if b.Current > 0 {
 			cur = unitytest.Ref{File: 2, Path: CanvasPath(b.Current - 1)}
 		}
+		body := b.PlayerBody
+		if body == nil {
+			body = Body("PlayerHandler", Fields{"enableLoading": true, "currentScene": cur,
+				"myContact": unitytest.Ref{File: 2, Path: ContactPath(0)}})
+		}
 		level.Add(playerPath, 114, unitytest.MonoBehaviour(unitytest.Ref{Path: playerPath + 1},
-			unitytest.Ref{File: 1, Path: scriptPath("PlayerHandler")}, "",
-			Body("PlayerHandler", Fields{"enableLoading": true, "currentScene": cur,
-				"myContact": unitytest.Ref{File: 2, Path: ContactPath(0)}})))
+			unitytest.Ref{File: 1, Path: scriptPath("PlayerHandler")}, "", body))
 		level.Add(playerPath+1, 1, unitytest.GameObject("Phone", unitytest.Ref{Path: playerPath}))
 	}
 	return unitytest.FS{Managers: gm.Bytes(), Scripts: scripts.Bytes(), Shared: shared.Bytes(), Scene: level.Bytes()}
