@@ -264,6 +264,8 @@ with the game's and the save folder's paths left out.
 
 You need signalbot with buttons on addon posts, renewable watches, typing and 48-hour watches (the `claude/addon-post-buttons` branch until it is merged) and Go 1.27 or newer.
 
+A story that shows the reader's replies as drafts, posted and then edited in place with words struck through, also needs a signalbot that takes edit ops (`edits`, branch `claude/busy-maxwell-jo5ojy` from 2add672) in a chat that can edit posts and show struck-through text (Signal, Telegram, Discord and Slack can); anywhere else it isn't started, and the reader is told why. A draft its message can no longer take, past the network's edit limit or window (Signal: 10 edits, a day), is posted as a message of its own.
+
 1. **Build it:**
 
    ```

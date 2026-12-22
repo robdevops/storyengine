@@ -122,11 +122,12 @@ type play struct {
 	Call  bool     `json:"call,omitempty"`
 	Shown []string `json:"shown,omitempty"`
 
-	// Network is the chat's network, for a story with drafts (canDraft);
-	// Drafts are the posts of its messages still being edited, by their
-	// handles (story.Draft's Message).
-	Network string            `json:"network,omitempty"`
-	Drafts  map[string]string `json:"drafts,omitempty"`
+	// Edits is what the chat can do with a story's drafts, as the call
+	// that started the play said (draftsIn); DraftPosts are the posts of
+	// its messages still being edited, by their handles (story.Draft's
+	// Message).
+	Edits      *editCaps             `json:"edits,omitempty"`
+	DraftPosts map[string]*draftPost `json:"draftPosts,omitempty"`
 
 	// State is where an engine story's play is (story.Turn's State),
 	// opaque bytes its Engine gave; nil for a story of passages.
@@ -680,12 +681,8 @@ func (s *server) newPlayLocked(c *addon.Context, id string, at *mark, before []m
 	now := s.clock.Now()
 	p := &play{Story: id, Vars: story.Vars{}, Buttons: c.Buttons, Keyboard: c.Keyboard, KeyMax: c.KeyboardMax,
 		Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36), ch: s.chats[c.Chat]}
-	if st.Drafts { // its drafts edit posts, struck through: only where the network can
-		p.Network = c.Network
-		if p.Network == "" && s.srv != nil {
-			p.Network = s.srv.Network()
-		}
-		if !s.canDraft(p.Network) {
+	if st.Drafts { // its drafts edit posts, struck through: only where the chat can
+		if p.Edits = s.draftsIn(c); p.Edits == nil {
 			return nil, errNoDrafts
 		}
 	}
@@ -1959,7 +1956,7 @@ func (s *server) tick(chat string) {
 		s.log.Printf("story %s paused: past the posting window", p.Story)
 		return
 	}
-	if p.posts() {
+	if p.posts() && !p.editsNext(now) {
 		// signalbot would drop a post now: the step waits for a token, its
 		// line typed meanwhile, as long as it takes (rate.go).
 		if wait := s.roomLocked(chat, now); wait > 0 {
