@@ -14,6 +14,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -589,12 +590,32 @@ func TestInkSharedOpener(t *testing.T) {
 	// story files.
 	forgetShared()
 	inflate := readNestedAPK
-	inMemory := 0
-	readNestedAPK = func(apk *zip.File) ([]byte, error) { inMemory++; return inflate(apk) }
+	var inMemory atomic.Int64
+	readNestedAPK = func(apk *zip.File) ([]byte, error) { inMemory.Add(1); return inflate(apk) }
 	r.restart(nil)
+	// A read in the same process, its files open (a reload): no
+	// inflating either, and the same story files as one in memory.
+	pkg := filepath.Join(stories, "garden", "garden.apks")
+	if !sharedOpen(pkg) {
+		t.Fatal("no open shared files after a cache hit")
+	}
+	hit, _, _, hitFiles, err := readPackageInk(pkg)
 	readNestedAPK = inflate
-	if inMemory != 0 {
-		t.Errorf("a cache hit inflated its APK into memory %d times", inMemory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := inMemory.Load(); n != 0 {
+		t.Errorf("a cache hit inflated its APK into memory %d times", n)
+	}
+	dir := apkDir()
+	setAPKDir("")
+	cold, _, _, coldFiles, err := readPackageInk(pkg)
+	setAPKDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(hit, cold) || !reflect.DeepEqual(hitFiles, coldFiles) {
+		t.Errorf("story files read from open files: %v %v, in memory: %v %v", slices.Sorted(maps.Keys(hit)), hitFiles, slices.Sorted(maps.Keys(cold)), coldFiles)
 	}
 	l, ok := r.s.stories["garden_en"].Engine.(*lazyEngine)
 	if !ok {
@@ -612,7 +633,6 @@ func TestInkSharedOpener(t *testing.T) {
 
 	// A new build of the package: its old inflated APK goes, and its old
 	// files are closed, their index with them, once no use holds them.
-	pkg := filepath.Join(stories, "garden", "garden.apks")
 	old := sharedOf(pkg)
 	if old == nil || old.isClosed() {
 		t.Fatal("no open shared files")
@@ -643,7 +663,7 @@ func TestInkSharedOpener(t *testing.T) {
 	}
 
 	// Stored, it is read where it is.
-	dir := filepath.Join(t.TempDir(), "garden")
+	dir = filepath.Join(t.TempDir(), "garden")
 	writeFiles(t, dir, map[string]string{"garden.apks": splitPackage(t, inkAPKFiles(), true)})
 	before = apkInflations.Load()
 	st, _ = readInkVariant(t, dir, "garden_en")
