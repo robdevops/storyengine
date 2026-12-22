@@ -39,7 +39,9 @@ import (
 // it, as storyengine check -v reports it and in every field, each
 // picture its story may show, and its map drawn for each value its
 // story gives the map's variables, must be what the full package gives.
-// Else nothing is written.
+// Else nothing is written. The copy holds the list of the files left
+// out of it (slimList), for a later storyengine to tell whether it reads
+// one of them.
 //
 // A Unity build of a Fungus game, made with Mono, zipped or unpacked in
 // a folder (slimBuild), is slimmed the same way: the copy is a zip of the same layout holding only the files
@@ -87,11 +89,15 @@ const (
 )
 
 // slimRevision is the revision of what slim keeps, stamped on each copy
-// it writes (slimStamp). Bump it whenever slim starts keeping a file, or
-// a kind of file, it left out before: whenever what storyengine reads of
-// a package grows, so that a copy made before is missing it. A copy of an
-// older revision is then noted as one to remake (slimStaleNote). 1 is
-// the rules of the first copies, which carry no stamp.
+// it writes (slimStamp). It matters only to copies made before copies
+// held the list of the files left out of them (slimList): such a copy of
+// an older revision is noted as one to remake (slimStaleNote). A copy
+// with its list is noted only if this storyengine reads a file it left
+// out (slimLeftOut), whatever its revision. So bumping it, whenever slim
+// starts keeping a file, or a kind of file, it left out before, only
+// notes every copy without a list; bump cacheVersion then too, as the
+// server keeps its finding on a copy with a list in its story cache. 1
+// is the rules of the first copies, which carry no stamp.
 const slimRevision = 1
 
 // slimStampPrefix starts a slim copy's zip comment, followed by the
@@ -146,10 +152,13 @@ func zipComment(path string) (string, bool) {
 }
 
 // slimStaleNote is the note on the package at pkg if it is a slim copy
-// made by an older storyengine, without files this one can read; ""
-// else.
+// made by an older storyengine, without files this one can read, and
+// without its list of them, which would tell (slimLeftOut); "" else.
 func slimStaleNote(pkg string) string {
 	if rev, ok := slimRevisionOf(pkg); ok && rev < slimRevision {
+		if _, listed := slimListOf(pkg); listed {
+			return ""
+		}
 		return pkg + ": " + slimStaleText
 	}
 	return ""
@@ -449,6 +458,10 @@ func runSlim(job slimJob, verbose bool, out io.Writer, fail func(string, ...any)
 	}
 	tmp, kept, err := writeSlimTemp(dest, func(w io.Writer) (slimKept, error) { return job.write(w, uses, step) })
 	if err != nil {
+		return fail("%s: not written: %v", dest, err)
+	}
+	if err := addSlimList(tmp, kept.left); err != nil {
+		os.Remove(tmp)
 		return fail("%s: not written: %v", dest, err)
 	}
 	if slimWritten != nil {
@@ -810,29 +823,11 @@ func pictureCheck(b *bytes.Buffer, v variant, st *story.Story, pics map[string]b
 			fmt.Fprintf(b, "%q: %x\n", file, sha256.Sum256(data))
 		}
 	}
-	if vc := st.Voices; vc != nil && vc.Open != nil {
-		files := []string{vc.Call}
-		for _, id := range slices.Sorted(maps.Keys(vc.Speakers)) {
-			files = append(files, vc.Speakers[id].Picture)
-		}
-		for _, f := range files {
-			if f != "" {
-				check(f, vc.Open)
-			}
-		}
-	}
-	files := st.Imgs()
-	if st.Engine != nil {
-		files = layers(files)
+	voices, files := storyPictures(v, st)
+	for _, f := range voices {
+		check(f, st.Voices.Open)
 	}
 	if p := st.Picture; p != nil && p.Open != nil {
-		if code := v.app.get(); code != nil {
-			for _, cp := range code.pics {
-				if cp.marker == p.Marker {
-					files = append(files, cp.files(v.app.resources())...)
-				}
-			}
-		}
 		for _, f := range files {
 			check(f, p.Open)
 		}
@@ -844,6 +839,43 @@ func pictureCheck(b *bytes.Buffer, v variant, st *story.Story, pics map[string]b
 		n, unreadable = n+len(files), unreadable+len(files)
 	}
 	return n, unreadable
+}
+
+// storyPictures is the file of every picture that st, the story of
+// variant v, can put up, as pictureCheck reads them: the voices' ones,
+// if they have a reader, and the others.
+func storyPictures(v variant, st *story.Story) (voices, files []string) {
+	if vc := st.Voices; vc != nil && vc.Open != nil {
+		for _, f := range append([]string{vc.Call}, speakerPictures(vc)...) {
+			if f != "" {
+				voices = append(voices, f)
+			}
+		}
+	}
+	files = st.Imgs()
+	if st.Engine != nil {
+		files = layers(files)
+	}
+	if p := st.Picture; p != nil && p.Open != nil {
+		if code := v.app.get(); code != nil {
+			for _, cp := range code.pics {
+				if cp.marker == p.Marker {
+					files = append(files, cp.files(v.app.resources())...)
+				}
+			}
+		}
+	}
+	return voices, files
+}
+
+// speakerPictures is the picture of each of vc's speakers, by their ids
+// in order.
+func speakerPictures(vc *story.Voices) []string {
+	var out []string
+	for _, id := range slices.Sorted(maps.Keys(vc.Speakers)) {
+		out = append(out, vc.Speakers[id].Picture)
+	}
+	return out
 }
 
 // confUsing is conf, an engine's stored configuration, as JSON, with
@@ -1271,6 +1303,24 @@ func dumpValue(b *bytes.Buffer, v reflect.Value, depth int, on map[uintptr]bool)
 type slimKept struct {
 	kept, total                           int
 	story, code, pictures, sounds, mapped int
+	left                                  slimList // the files left out
+}
+
+// count counts a file kept as kind.
+func (k *slimKept) count(kind slimKind) {
+	k.kept++
+	switch kind {
+	case keepStory:
+		k.story++
+	case keepCode:
+		k.code++
+	case keepPicture:
+		k.pictures++
+	case keepSound:
+		k.sounds++
+	case keepMap:
+		k.mapped++
+	}
 }
 
 // makeSlimDir creates missing destination directories with the same
@@ -1421,9 +1471,12 @@ func slimSplits(z *zip.Reader, zw *zip.Writer, uses slimUses) (slimKept, error) 
 		return slimKept{}, errors.New("no base.apk or other .apk with assets/ in it")
 	}
 	var kept slimKept
+	var left slimList
 	for _, f := range z.File {
-		split := f != main && !strings.Contains(f.Name, zipSep) && strings.EqualFold(filepath.Ext(f.Name), ".apk")
-		if f != main && (!split || uses.maps == 0) {
+		if f != main && splitKeep(f.Name, uses) == keepNone {
+			if !strings.HasSuffix(f.Name, zipSep) {
+				left.Files = append(left.Files, f.Name)
+			}
 			continue
 		}
 		b, err := readEntry(f, maxNested)
@@ -1446,11 +1499,28 @@ func slimSplits(z *zip.Reader, zw *zip.Writer, uses slimUses) (slimKept, error) 
 		if f == main {
 			kept = k
 		}
+		if len(k.left.Files) > 0 {
+			if left.In == nil {
+				left.In = map[string][]string{}
+			}
+			left.In[f.Name] = k.left.Files
+		}
 		if err := copyEntry(zw, f.Name, bytes.NewReader(apk.Bytes())); err != nil {
 			return slimKept{}, err
 		}
 	}
+	kept.left = left
 	return kept, nil
+}
+
+// splitKeep is what slim keeps the file name of a zip of split APKs as,
+// other than its main APK, for stories that read uses of it: a split
+// APK, at its top, if a story has a map.
+func splitKeep(name string, uses slimUses) slimKind {
+	if uses.maps > 0 && !strings.Contains(name, zipSep) && strings.EqualFold(filepath.Ext(name), ".apk") {
+		return keepMap
+	}
+	return keepNone
 }
 
 // slimAPK writes to zw the files of the APK z that its stories read,
@@ -1474,24 +1544,12 @@ func slimAPK(z *zip.Reader, zw *zip.Writer, uses slimUses, main bool) (slimKept,
 			continue
 		}
 		kept.total++
-		asset, isAsset := strings.CutPrefix(f.Name, assetsPrefix)
-		mapped := uses.maps > 0 && uses.mapFiles[f.Name]
-		switch {
-		case f.Name == manifestFile || f.Name == tableFile:
-		case main && (isAsset && readsAsset(asset) || uses.story[f.Name] || keptInkPart(f, asset, uses)):
-			kept.story++
-		case code && (isDex(f.Name) || strings.HasPrefix(f.Name, layoutPrefix)):
-			kept.code++
-		case main && (uses.pics[f.Name] || uses.looked[f.Name]):
-			kept.pictures++
-		case main && uses.sounds[f.Name]:
-			kept.sounds++
-		case mapped:
-			kept.mapped++
-		default:
+		kind := apkKeep(f.Name, main, code, uses, func(asset string) bool { return keptInkPart(f, asset, uses) })
+		if kind == keepNone {
+			kept.left.Files = append(kept.left.Files, f.Name)
 			continue
 		}
-		kept.kept++
+		kept.count(kind)
 		r, err := f.Open()
 		if err != nil {
 			return slimKept{}, fmt.Errorf("%s: %w", f.Name, err)
@@ -1503,6 +1561,59 @@ func slimAPK(z *zip.Reader, zw *zip.Writer, uses slimUses, main bool) (slimKept,
 		}
 	}
 	return kept, nil
+}
+
+// slimKind is what slim keeps a file of a package as, as slimKept
+// counts it, or keepNone for a file it leaves out.
+type slimKind int
+
+const (
+	keepNone    slimKind = iota
+	keepBase             // an APK's manifest and resource table
+	keepStory            // a story file, or a Unity build's scene or asset file
+	keepCode             // code, and an APK's layouts
+	keepPicture          // a picture, or a Unity build's resource file of pictures
+	keepSound            // a sound clip
+	keepMap              // a file a map draws with, or an APK split kept for one
+)
+
+// apkKeep is what slim keeps the file name of an APK as, for stories
+// that read uses of it: main if it is the package's main APK, code if
+// its story's code is read; inkPart, called only for a file of its
+// assets/ that none of the rules before it keeps, with its name in
+// them, reports whether it is a compiled-ink part kept (keptInkPart),
+// known by its contents.
+func apkKeep(name string, main, code bool, uses slimUses, inkPart func(asset string) bool) slimKind {
+	asset, isAsset := strings.CutPrefix(name, assetsPrefix)
+	switch {
+	case name == manifestFile || name == tableFile:
+		return keepBase
+	case main && (isAsset && readsAsset(asset) || uses.story[name] || inkPart(asset)):
+		return keepStory
+	case code && (isDex(name) || strings.HasPrefix(name, layoutPrefix)):
+		return keepCode
+	case main && (uses.pics[name] || uses.looked[name]):
+		return keepPicture
+	case main && uses.sounds[name]:
+		return keepSound
+	case uses.maps > 0 && uses.mapFiles[name]:
+		return keepMap
+	}
+	return keepNone
+}
+
+// unityKeep is what slim keeps the file name, by its place in a zip, of
+// a Unity build whose data folder is data there as, if its stories open
+// it: its code, a resource file of pictures, or else a scene or asset
+// file.
+func unityKeep(data, name string) slimKind {
+	switch {
+	case isUnityCode(data, name):
+		return keepCode
+	case slices.Contains(unityStreamExts, strings.ToLower(path.Ext(name))):
+		return keepPicture
+	}
+	return keepStory
 }
 
 // keptInkPart reports whether f, at asset in its APK's assets/ ("" if
@@ -1526,17 +1637,10 @@ func slimUnity(z *zip.Reader, zw *zip.Writer, data string, uses slimUses) (slimK
 		}
 		kept.total++
 		if !uses.unity[f.Name] {
+			kept.left.Files = append(kept.left.Files, f.Name)
 			continue
 		}
-		switch {
-		case isUnityCode(data, f.Name):
-			kept.code++
-		case slices.Contains(unityStreamExts, strings.ToLower(path.Ext(f.Name))):
-			kept.pictures++
-		default:
-			kept.story++
-		}
-		kept.kept++
+		kept.count(unityKeep(data, f.Name))
 		method := zip.Deflate
 		if f.Method == zip.Store {
 			method = zip.Store
@@ -1563,9 +1667,16 @@ func slimUnity(z *zip.Reader, zw *zip.Writer, data string, uses slimUses) (slimK
 // their total.
 func writeSlimBuild(dir, data, at string, w io.Writer, uses slimUses, step func(done, total int64)) (slimKept, error) {
 	var kept slimKept
-	err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+	root := data // the folder the copy holds, at at in it
+	for range strings.Split(at, zipSep) {
+		root = filepath.Dir(root)
+	}
+	err := filepath.WalkDir(dir, func(file string, d fs.DirEntry, err error) error {
 		if err == nil && d.Type().IsRegular() {
 			kept.total++
+			if rel, err := filepath.Rel(data, file); err != nil || !uses.unity[filepath.ToSlash(rel)] {
+				kept.left.Files = append(kept.left.Files, filepath.ToSlash(mustRel(root, file)))
+			}
 		}
 		return err
 	})
@@ -1584,15 +1695,7 @@ func writeSlimBuild(dir, data, at string, w io.Writer, uses slimUses, step func(
 			step(copied, total)
 		}
 		name := at + zipSep + rel
-		switch {
-		case isUnityCode(at, name):
-			kept.code++
-		case slices.Contains(unityStreamExts, strings.ToLower(path.Ext(name))):
-			kept.pictures++
-		default:
-			kept.story++
-		}
-		kept.kept++
+		kept.count(unityKeep(at, name))
 		f, err := os.Open(filepath.Join(data, filepath.FromSlash(rel)))
 		if err != nil {
 			return slimKept{}, fmt.Errorf("%s: %w", name, err)

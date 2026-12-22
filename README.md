@@ -186,9 +186,12 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   tens: its story files, code and the pictures its story shows,
   without its sounds and music, or a build's player and libraries. It is written only if
   every story plays the same from it, and storyengine reads it as any
-  package. A copy made by an older storyengine, without files a
-  newer one reads, is noted in the log and by `storyengine check`, to be
-  made again from the full package. It is for storyengine's own engine: the
+  package. Each copy lists the files it left out, so that a newer
+  storyengine that reads one of them notes that copy, and only that
+  one, in the log and in `storyengine check`, to be made again from
+  the full package. A copy made before copies held their list is noted
+  instead whenever slim starts keeping more; remake it once to give it
+  its list. It is for storyengine's own engine: the
   [web player](web/README.md) needs the full package for the app's
   look, music, sounds and fonts
   ([details](docs/FORMAT.md#slim-packages)).

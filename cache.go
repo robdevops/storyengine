@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/robdevops/storyengine/story"
 )
@@ -15,6 +16,10 @@ import (
 // Shared changes to snapshots, parsing or validation bump cacheVersion.
 // Changes confined to one reader or the Android package layer bump only
 // its revision. Zero revisions preserve keys written before this split.
+// What a slim copy left out that its stories read (slimLeftOut) is kept
+// with them, a cached result too: a change by which storyengine reads a
+// file of a package it didn't before bumps a revision, or cacheVersion,
+// so that it is found again.
 const cacheVersion = 12
 
 type cacheRevisions struct {
@@ -92,34 +97,48 @@ const cacheHeaderSize = 2*sha256.Size + 1 // hex digest and newline
 
 type cacheEntry struct {
 	Snapshot story.Snapshot
+	// LeftOut, of the first story only, is each file the package, a slim
+	// copy, left out that its stories read (slimLeftOut).
+	LeftOut []slimNeed `json:",omitempty"`
 }
 
 // The first line checks both the inputs and the entire payload. Verify it
 // before decoding or attaching callbacks. Bad or missing files are misses.
 func cachedReads(path, key string, vs []variant) []read {
+	reads, _ := cachedReadsLeft(path, key, vs)
+	return reads
+}
+
+// cachedReadsLeft is cachedReads, and what the package, a slim copy,
+// left out that its stories read, as saveReads kept it.
+func cachedReadsLeft(path, key string, vs []variant) ([]read, []slimNeed) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	defer f.Close()
 	var header [cacheHeaderSize]byte
 	if _, err = io.ReadFull(f, header[:]); err != nil {
-		return nil
+		return nil, nil
 	}
 	h := sha256.New()
 	io.WriteString(h, key)
 	if _, err = io.Copy(h, f); err != nil || string(header[:]) != fmt.Sprintf("%x\n", h.Sum(nil)) {
-		return nil
+		return nil, nil
 	}
 	if _, err = f.Seek(int64(len(header)), io.SeekStart); err != nil {
-		return nil
+		return nil, nil
 	}
 	dec := json.NewDecoder(f)
 	reads := make([]read, len(vs))
+	var left []slimNeed
 	for i, v := range vs {
 		var e cacheEntry
 		if dec.Decode(&e) != nil || e.Snapshot.Story == nil {
-			return nil
+			return nil, nil
+		}
+		if i == 0 {
+			left = e.LeftOut
 		}
 		x := e.Snapshot
 		st := x.Restore()
@@ -131,7 +150,7 @@ func cachedReads(path, key string, vs []variant) []read {
 			// shared files.
 			conf, layout, ok := storedInk(x.Engine)
 			if !ok || x.Map != (layout != nil) {
-				return nil
+				return nil, nil
 			}
 			st.Engine = lazyInk(v, conf)
 			if layout != nil {
@@ -156,7 +175,7 @@ func cachedReads(path, key string, vs []variant) []read {
 			// A chat game whose story is its code (unitychat.go): its
 			// engine is built again from the package, in the background.
 			if v.readerEngine() != unityEngine || !bytes.Equal(x.Engine, chatConf) || x.Sound || x.Map || x.Macros {
-				return nil
+				return nil, nil
 			}
 			lazy := lazyChat(v)
 			st.Engine = lazy
@@ -168,7 +187,7 @@ func cachedReads(path, key string, vs []variant) []read {
 		}
 		if x.Voices != nil && x.Voices.Open {
 			if v.app == nil || v.app.open == nil || st.Voices == nil {
-				return nil
+				return nil, nil
 			}
 			// Retain only the file opener, not the whole package and its assets.
 			open := v.app.open
@@ -176,7 +195,7 @@ func cachedReads(path, key string, vs []variant) []read {
 		}
 		if x.Sound {
 			if st.Sound = packageSound(v.app); st.Sound == nil {
-				return nil
+				return nil, nil
 			}
 		}
 		if x.Picture && v.unity != "" {
@@ -185,19 +204,19 @@ func cachedReads(path, key string, vs []variant) []read {
 		} else if x.Macros || x.Picture {
 			codeRules(v, st)
 			if x.Macros != (len(st.Macros) > 0) || x.Picture != (st.Picture != nil) {
-				return nil
+				return nil, nil
 			}
 		}
 		if x.Map {
 			m := mapFor(v, st)
 			if m == nil {
-				return nil
+				return nil, nil
 			}
 			st.Map = m
 		}
 		reads[i] = read{st: st}
 	}
-	return reads
+	return reads, left
 }
 
 // packageSound reads the sound clips of a story in app's package: clip
@@ -212,7 +231,10 @@ func packageSound(app *pkgApp) *story.Sound {
 	return &story.Sound{Open: func(name string) ([]byte, error) { return open(name, maxPicture) }}
 }
 
-func saveReads(path, key string, reads []read) error {
+// saveReads keeps reads, the stories of a package, read with key, at
+// path, with left, what the package, a slim copy, left out that they
+// read.
+func saveReads(path, key string, reads []read, left ...slimNeed) error {
 	for _, r := range reads {
 		if r.err != nil || r.st == nil {
 			return nil
@@ -235,8 +257,12 @@ func saveReads(path, key string, reads []read) error {
 	}
 	enc := json.NewEncoder(io.MultiWriter(f, h))
 	enc.SetEscapeHTML(false)
-	for _, r := range reads {
-		if err = enc.Encode(cacheEntry{r.st.Snapshot()}); err != nil {
+	for i, r := range reads {
+		e := cacheEntry{Snapshot: r.st.Snapshot()}
+		if i == 0 {
+			e.LeftOut = left
+		}
+		if err = enc.Encode(e); err != nil {
 			return err
 		}
 	}
@@ -253,11 +279,14 @@ func (s *server) packageReads(vs []variant, reading func()) ([]read, bool) {
 	key := packageKey(vs, readerCacheRevisions)
 	if key == "" {
 		reading()
-		return readVariants(vs), false
+		reads, left := readVariantsLeft(vs)
+		s.slimLeftOutLog(vs, left)
+		return reads, false
 	}
 	name := vs[0].archive
 	path := filepath.Join(s.cfg.StateDir, "story-cache", sha256Hex([]byte(name))+".cache")
-	if reads := cachedReads(path, key, vs); reads != nil {
+	if reads, left := cachedReadsLeft(path, key, vs); reads != nil {
+		s.slimLeftOutLog(vs, left)
 		for i, r := range reads {
 			if l, ok := r.st.Engine.(*lazyEngine); ok {
 				// The package no longer gives what was stored: say so,
@@ -273,9 +302,35 @@ func (s *server) packageReads(vs []variant, reading func()) ([]read, bool) {
 		return reads, true
 	}
 	reading()
-	reads := readVariants(vs)
-	if err := saveReads(path, key, reads); err != nil {
+	reads, left := readVariantsLeft(vs)
+	s.slimLeftOutLog(vs, left)
+	if err := saveReads(path, key, reads, left...); err != nil {
 		s.log.Printf("story cache: %v", err)
 	}
 	return reads, false
+}
+
+// readVariantsLeft is readVariants, and, if vs are a slim copy's
+// stories, each file the copy left out that they read (slimCopyCheck).
+func readVariantsLeft(vs []variant) ([]read, []slimNeed) {
+	var reads []read
+	left := slimCopyCheck(vs, func() []*story.Story {
+		reads = readVariants(vs)
+		sts := make([]*story.Story, len(reads))
+		for i, r := range reads {
+			sts[i] = r.st
+		}
+		return sts
+	})
+	return reads, left
+}
+
+// slimLeftOutLog logs, as a warning, the note on the package of vs, a
+// slim copy, if it left out left, files its stories read.
+func (s *server) slimLeftOutLog(vs []variant, left []slimNeed) {
+	if len(left) == 0 {
+		return
+	}
+	n := slimLeftOutNote(vs[0].archive, left)
+	s.log.Log("warning", strings.ReplaceAll(n, s.cfg.StoryDir+string(filepath.Separator), ""))
 }

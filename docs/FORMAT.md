@@ -902,17 +902,44 @@ map drawn the same, as pixels, for the first values tried, with each
 file the map draws with for any of them, or kept for values not tried, the same bytes. If anything
 differs, nothing is written, and slim says which story differs.
 
-Each copy is stamped, in its zip comment, with the revision of what
-slim keeps (`storyengine slim revision N`), which grows whenever slim
-starts keeping something it left out before; a copy with no stamp but
-named `NAME.slim.zip` is of the first revision. That name is the only
-mark such an older copy carries, so one renamed or written with `-o`
-to another name is read as a full package and never noted: remake it
-by hand when slim's revision grows. A copy from an older
-revision can be missing files this storyengine reads: the bot logs
-`NAME: slim copy from an older storyengine; remake it with storyengine
-slim on the full package` when it reads one, and `storyengine check`
-says the same, but it is read and played as before.
+Each copy holds the list of the files slim left out of it, by their
+names in the package, before the zip itself, as a self-extracting
+zip's program is: no entry of the zip holds it, so no reader of the
+zip sees it, and the copy reads and plays as it did without it. When
+storyengine reads a copy with its list, it works out what slim would
+keep of the full package today, from the copy itself: each file kept
+by its name (story files, code and layouts, the manifest and resource
+table), each picture, sound clip and map file its stories name, and,
+for a Unity build, each file its story is read from that its reading
+looks for and doesn't find. If any of those is on the list, the bot
+logs, once each time it loads the stories, `NAME: slim copy left out N
+files this storyengine reads (KINDS); remake it with storyengine slim
+on the full package`, and `storyengine check` says the same at every
+level; it is read and played as before. KINDS says how many of each
+kind (pictures, sound clips, story files, …), never the files' names,
+which can be a game's own words. Only that copy is noted, whatever
+storyengine is newer: one that reads nothing it left out is not. The
+bot works this out when it first reads the copy, and keeps the answer
+in its story cache with the stories, so a load from the cache costs
+nothing more. Two limits: a compiled-ink part, which slim keeps by
+its contents, is judged as it was when the copy was made, and a Unity
+build's file of a picture's pixels is not looked for until the picture
+is shown.
+
+Copies made before copies held their list are stamped, in their zip
+comment, with the revision of what slim keeps (`storyengine slim
+revision N`), which grows whenever slim starts keeping something it
+left out before; a copy with no stamp but named `NAME.slim.zip` is of
+the first revision. That name is the only mark such an older copy
+carries, so one renamed or written with `-o` to another name is read
+as a full package and never noted. A copy without its list, of an
+older revision, can be missing files this storyengine reads: the bot
+logs `NAME: slim copy from an older storyengine; remake it with
+storyengine slim on the full package` when it reads one, and
+`storyengine check` says the same, but it is read and played as
+before. Remake each such copy once, from the full package, to give it
+its list; from then on it is noted only if storyengine reads a file it
+left out.
 
 By default the copy is written to the current folder, or to its
 `slim/` folder for a package in it, named for the package with

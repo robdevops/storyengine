@@ -216,6 +216,7 @@ func (u *unityZipFS) entry(name string) *zip.File {
 func (u *unityZipFS) Open(name string) (io.ReaderAt, int64, error) {
 	f := u.entry(name)
 	if f == nil {
+		missUnity(u.path, u.dir+"/"+name)
 		return nil, 0, fmt.Errorf("%w: %q", unity.ErrMissing, name)
 	}
 	traceUnity(u.path, f.Name)

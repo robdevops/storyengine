@@ -2,6 +2,7 @@ package main
 
 import (
 	"archive/zip"
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,8 +23,33 @@ func restamp(t *testing.T, b []byte, comment string) []byte {
 	return append(out, comment...)
 }
 
+// unlisted is the slim copy b without its list of the files left out
+// (slimList), as copies were made before they held one.
+func unlisted(t *testing.T, b []byte) []byte {
+	t.Helper()
+	zr, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	zw := zip.NewWriter(&out)
+	for _, f := range zr.File {
+		if err := zw.Copy(f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.SetComment(zr.Comment); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
 // TestSlimRevision: a slim copy is stamped with slimRevision in its zip
-// comment, and plays the same as the full package. A copy of an older
+// comment, and plays the same as the full package. A copy without its
+// list of the files left out (made before copies held one) of an older
 // revision is noted, at every level of check and in the bot's log, once;
 // one of today's, an unstamped one named as slim names it (revision 1),
 // and a full package are not.
@@ -45,12 +71,14 @@ func TestSlimRevision(t *testing.T) {
 	}
 	z.Close()
 	sameCheck(t, full, copyPath)
-	b, _ := os.ReadFile(copyPath)
+	listed, _ := os.ReadFile(copyPath)
+	b := unlisted(t, listed)
 
-	older := filepath.Join(t.TempDir(), "bob.zip") // stamped, though not named as slim names a copy
+	older := filepath.Join(t.TempDir(), "bob.zip")        // stamped, though not named as slim names a copy
+	olderListed := filepath.Join(t.TempDir(), "erin.zip") // an older revision, with its list: not noted
 	unstamped := filepath.Join(t.TempDir(), "carol.slim.zip")
 	plain := filepath.Join(t.TempDir(), "dave.zip")
-	for path, data := range map[string][]byte{older: restamp(t, b, slimStampPrefix+"0"), unstamped: restamp(t, b, ""), plain: restamp(t, b, "")} {
+	for path, data := range map[string][]byte{older: restamp(t, b, slimStampPrefix+"0"), unstamped: restamp(t, b, ""), plain: restamp(t, b, ""), olderListed: restamp(t, listed, slimStampPrefix+"0")} {
 		if err := os.WriteFile(path, data, 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -59,7 +87,7 @@ func TestSlimRevision(t *testing.T) {
 		path      string
 		rev       int
 		slim, old bool
-	}{{copyPath, slimRevision, true, false}, {older, 0, true, true}, {unstamped, 1, true, false}, {plain, 1, false, false}, {full, 1, false, false}} {
+	}{{copyPath, slimRevision, true, false}, {older, 0, true, true}, {olderListed, 0, true, false}, {unstamped, 1, true, false}, {plain, 1, false, false}, {full, 1, false, false}} {
 		rev, slim := slimRevisionOf(c.path)
 		if slim != c.slim || slim && rev != c.rev {
 			t.Errorf("%s: revision %d %t, want %d %t", c.path, rev, slim, c.rev, c.slim)
@@ -77,7 +105,7 @@ func TestSlimRevision(t *testing.T) {
 	}
 
 	r := newRig(t, nil)
-	for name, data := range map[string][]byte{"bob.zip": restamp(t, b, slimStampPrefix+"0"), "alice.slim.zip": b} {
+	for name, data := range map[string][]byte{"bob.zip": restamp(t, b, slimStampPrefix+"0"), "alice.slim.zip": b, "carol.zip": restamp(t, listed, slimStampPrefix+"0")} {
 		if err := os.WriteFile(filepath.Join(r.s.cfg.StoryDir, name), data, 0o600); err != nil {
 			t.Fatal(err)
 		}
