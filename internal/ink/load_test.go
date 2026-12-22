@@ -456,8 +456,9 @@ func pathOf(o *Object) string {
 	return strings.Join(parts, ".")
 }
 
-// Every path is set by Load, so a Program can be read from many goroutines
-// at once (go test -race checks this one).
+// Every path is right, whether Load kept it (containers and choice
+// points) or Path builds it, and Path only reads, so a Program can be
+// read from many goroutines at once (go test -race checks this one).
 func TestPathsSetOnLoad(t *testing.T) {
 	p := loadFile(t, "nested.json")
 	n := 0
@@ -465,6 +466,9 @@ func TestPathsSetOnLoad(t *testing.T) {
 		n++
 		if got, want := o.Path(), pathOf(o); got != want {
 			t.Errorf("%v: path %q, want %q", o.Kind, got, want)
+		}
+		if kept := o.Kind == KContainer || o.Kind == KChoice; !kept && o.path != "" {
+			t.Errorf("%v keeps its path", o)
 		}
 		return true
 	})

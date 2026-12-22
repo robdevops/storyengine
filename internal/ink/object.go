@@ -149,6 +149,7 @@ type Object struct {
 	// value identities use.
 	num int32
 
+	// path is a container's or choice point's path (Path); empty for others.
 	path string
 }
 
@@ -158,9 +159,18 @@ func (o *Object) IsContainer() bool { return o != nil && o.Kind == KContainer }
 // Path is the object's path string, built as in Object.cs:28-60: from the
 // root down, each container's name if it has one, else the index in its
 // parent's content, joined with dots. The root's path is "". The loader
-// computes all paths up front; this getter never writes, which keeps a
-// loaded Program safe for concurrent readers.
-func (o *Object) Path() string { return o.path }
+// keeps the paths of containers and choice points, the ones play looks
+// up; the others are built here from the parent's. This getter never
+// writes, which keeps a loaded Program safe for concurrent readers.
+func (o *Object) Path() string {
+	if o.Kind == KContainer || o.Kind == KChoice || o.Parent == nil {
+		return o.path
+	}
+	if o.Parent.Parent == nil {
+		return o.pathPart()
+	}
+	return o.Parent.path + "." + o.pathPart()
+}
 
 // pathPart is o's own step in its path: a container's name if it has one,
 // else its index in its parent's content.

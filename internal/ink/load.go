@@ -439,13 +439,15 @@ func parseDecls(gd *Object) ([]Decl, error) {
 	return out, nil
 }
 
-// link sets every object's parent, index, path and number, numbering
-// from *n in Walk's order.
+// link sets every object's parent, index and number, numbering from *n
+// in Walk's order, and the path of containers and choice points; Path
+// works out the others' from their parent's.
 func link(o, parent *Object, index int, n *int32) {
 	o.Parent, o.Index = parent, index
 	o.num = *n
 	*n++
 	switch {
+	case o.Kind != KContainer && o.Kind != KChoice:
 	case parent == nil:
 		o.path = ""
 	case parent.Parent == nil:
