@@ -60,8 +60,8 @@ const (
 // The waits a draft's next state comes after: a draft shown, and a
 // draft edited with words struck through.
 const (
-	draftWait  = 1500 * time.Millisecond
-	strikeWait = time.Second
+	draftWait  = 3 * time.Second
+	strikeWait = 2 * time.Second
 )
 
 // version is the format of the engine's states; a state of another

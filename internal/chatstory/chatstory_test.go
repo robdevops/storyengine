@@ -104,7 +104,7 @@ func TestTurns(t *testing.T) {
 	if drafts[1].Spans[1] != (story.TextSpan{Kind: story.SpanStruck, Text: " Bob"}) {
 		t.Errorf("struck %+v", drafts[1].Spans)
 	}
-	if !slices.Equal(reply.Waits[1], []story.Span{{D: 1500 * time.Millisecond}}) || !slices.Equal(reply.Waits[2], []story.Span{{D: time.Second}}) {
+	if !slices.Equal(reply.Waits[1], []story.Span{{D: 3 * time.Second}}) || !slices.Equal(reply.Waits[2], []story.Span{{D: 2 * time.Second}}) {
 		t.Errorf("draft waits %v", reply.Waits)
 	}
 	if i := lineAt(reply, "Bob will remember that"); i < 0 || !reply.System[i] {
