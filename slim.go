@@ -194,14 +194,15 @@ the pictures its story shows, without its sounds, music, other
 pictures, or a build's player and libraries; a zip of split APKs of a
 Unity build is copied as one APK. storyengine reads it as it reads any
 package; the web player needs the full package for the
-app's look, music, sounds and fonts. It is written only if every story
+app's look, music and sounds. It is written only if every story
 read from it plays the same as from PACKAGE; else nothing is written,
 and it exits 1.
 
 OUT is the copy's file, or a folder, made if need be, to write it in
 by PACKAGE's name ending .slim.zip (game.apk gives game.slim.zip); by
-default the current folder, or its slim/ folder for a PACKAGE in it;
-but in the stories folder itself, beside PACKAGE. Its fix files
+default beside PACKAGE if it is in the stories folder or a game's
+folder in it, where the server reads the copy in its place; else the
+current folder, or its slim/ folder for a PACKAGE in it. Its fix files
 (PACKAGE.fix.XX.json) are copied beside the copy, by its name, so they
 apply to it. A file there already is replaced only if it is a copy of
 the same app, or OUT names it. A package and its slim copy in one folder are the same
@@ -216,11 +217,14 @@ It prints a line for each package: its size, and the copy's, or why no
 copy was written; -v also says what each copy keeps and how it plays.
 
 Once a package's copy is written, it gives the rm command that deletes
-the package, which only the web player's look, music and sounds need. With -delete, slim deletes
-each package whose copy was written, read back and found to hold the
-same stories, and says so; it keeps one, saying why, whose copy was
-not written, failed that check, or did not get all its fix files, and
-then exits 1, as it does if a package can't be deleted. It never
+the package, needed then only for the web player's look, music and
+sounds; but not for a package in the stories folder or a game's folder
+whose copy is not beside it, as the server would go on reading the
+package. With -delete, slim deletes each package whose copy was
+written, read back and found to hold the same stories, and says so; it
+keeps one, saying why, whose copy was not written, failed that check,
+did not get all its fix files, or is not beside a package the server
+reads, and then exits 1, as it does if a package can't be deleted. It never
 deletes a slim copy, a fix file, nor a Unity build's folder; of a
 package that is a symbolic link, it deletes the link, not the file it
 links to.
@@ -531,7 +535,7 @@ func runSlim(job slimJob, o slimFlags, out io.Writer, fail func(string, ...any) 
 		return fail("%s: not written, as the slim copy would not play the same: %s", dest, diff)
 	}
 
-	checked, err := os.Stat(tmp)
+	checked, err := statHeld(tmp)
 	if err != nil {
 		os.Remove(tmp)
 		return fail("%s: can't be written", dest)
@@ -615,13 +619,18 @@ func slimArgs(args []string) (pkg, dest string, ok bool) {
 }
 
 // slimDest is where the slim copy of pkg is written for an OUT of dest,
-// named by slimName unless dest names the file: if dest is "", the
-// current folder, or its slim/ folder if pkg is in it, but beside pkg
-// if the current folder is the stories folder, where a slim/ folder
-// would be a game folder of its own, and the server reads the copy in
-// place of the package (slimOrder); a folder if dest is one; else dest.
+// named by slimName unless dest names the file: if dest is "", beside
+// pkg if it is a package file the server reads (in the stories folder or
+// a game's folder in it, serverFolder), where the server reads the copy
+// in place of the package (slimOrder), from wherever slim is run; else
+// the current folder, or its slim/ folder if pkg is in it, but beside
+// pkg if the current folder is the stories folder, where a slim/ folder
+// would be a game folder of its own; a folder if dest is one; else dest.
 func slimDest(pkg, dest string) string {
 	if dest == "" {
+		if st, err := os.Stat(pkg); err == nil && st.Mode().IsRegular() && serverFolder(filepath.Dir(pkg)) {
+			return filepath.Join(filepath.Dir(pkg), slimName(pkg))
+		}
 		here, _ := filepath.Abs(".")
 		if inHere(pkg) && !isStoriesFolder(here) {
 			here = filepath.Join(here, slimFolder)

@@ -17,7 +17,10 @@ import (
 // copy plays the same, and is read in its place. With -delete, it
 // deletes the package itself, once the copy, in its place, reads back
 // with the same stories and nothing it left out that they read
-// (slimReadBack). It never deletes anything else: a slim copy is never
+// (slimReadBack). Of a package the server reads, whose copy is not
+// beside it (slimNotBeside), it says to keep it instead, and -delete
+// keeps it, as the server would go on reading the package and lose its
+// game without it. It never deletes anything else: a slim copy is never
 // slimmed, nor is a package whose copy would be the package itself; fix
 // files stay where they are, the package's beside it, the copy's beside
 // the copy; a Unity build's folder is kept whole; and of a package that
@@ -61,8 +64,12 @@ func slimAfter(job slimJob, checked os.FileInfo, fixNote []string, out io.Writer
 		return 0
 	}
 	target := slimLinkTarget(job.src)
+	away := slimNotBeside(job)
 	if !job.delete {
-		if len(fixNote) == 0 {
+		switch {
+		case away != "":
+			fmt.Fprintf(out, "%s: keep it, as %s\n", job.src, away)
+		case len(fixNote) == 0:
 			fmt.Fprintln(out, slimRmHint(job, target))
 		}
 		return 0
@@ -71,12 +78,16 @@ func slimAfter(job slimJob, checked os.FileInfo, fixNote []string, out io.Writer
 		fmt.Fprintf(out, "%s: not deleted, as %s\n", job.src, fmt.Sprintf(format, a...))
 		return 1
 	}
+	if away != "" {
+		return keep("%s", away)
+	}
 	if len(fixNote) > 0 {
 		return keep("not all its fix files are beside its copy")
 	}
 	if err := slimReadBack(job, checked); err != nil {
 		return keep("its copy %s does not read back the same: %v", job.dest, err)
 	}
+	forgetSharedPkg(job.src) // not held open: Windows deletes no open file
 	if err := slimRemove(job.src); err != nil {
 		fmt.Fprintf(out, "%s: can't be deleted: %v\n", job.src, err)
 		return 1
@@ -87,6 +98,46 @@ func slimAfter(job slimJob, checked os.FileInfo, fixNote []string, out io.Writer
 		fmt.Fprintf(out, "%s: deleted\n", job.src)
 	}
 	return 0
+}
+
+// serverFolder reports whether the server reads the package files in
+// dir: the stories folder, or a game's folder in it.
+func serverFolder(dir string) bool {
+	abs, err := filepath.Abs(dir)
+	return err == nil && (isStoriesFolder(abs) || isStoriesFolder(filepath.Dir(abs)))
+}
+
+// slimNotBeside is why job's package is still needed, though its copy
+// is written: it is in a folder the server reads (serverFolder) and the
+// copy is not beside it, so the server would not read the copy in its
+// place, and deleting the package would take its game away; "" if not.
+func slimNotBeside(job slimJob) string {
+	if !serverFolder(filepath.Dir(job.src)) {
+		return ""
+	}
+	a, err1 := os.Stat(filepath.Dir(job.src))
+	b, err2 := os.Stat(filepath.Dir(job.dest))
+	if err1 == nil && err2 == nil && os.SameFile(a, b) {
+		return ""
+	}
+	return fmt.Sprintf("its copy %s is not beside it, where the server would read the copy in its place", job.dest)
+}
+
+// statHeld is the FileInfo of the file at path, taken from the file
+// held open, so that os.SameFile can still tell it once it is renamed:
+// on Windows, os.Stat keeps only the path, and SameFile reads the file's
+// id later through it, when it names no file any more.
+func statHeld(path string) (os.FileInfo, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err == nil {
+		os.SameFile(info, info) // and its id read now, while path names it, where Stat leaves it for later
+	}
+	return info, err
 }
 
 // slimRmHint is the line that says job's package can now be deleted,
@@ -154,7 +205,7 @@ func slimReadBack(job slimJob, checked os.FileInfo) error {
 		if vs[i].id != job.full[i].id {
 			return errors.New("its stories are not the package's")
 		}
-		vs[i].archive = job.dest
+		vs[i].archive = job.dest // already read from it: this is the archive slimCopyCheck names
 	}
 	var bad error
 	needs := slimCopyCheck(vs, func() []*story.Story {

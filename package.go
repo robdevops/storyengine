@@ -1005,6 +1005,33 @@ func sharedFiles(pkg string) (*pkgFiles, error) {
 	return files, nil
 }
 
+// forgetSharedPkg retires the shared files of the package at pkg, by
+// any path naming it as pkg does, so that it is not held open as it is
+// deleted: Windows deletes no file that is open.
+func forgetSharedPkg(pkg string) {
+	abs, err := filepath.Abs(pkg)
+	if err != nil {
+		return
+	}
+	sharedMu.Lock()
+	var gone []*sharedPkg
+	for p, s := range sharedPkgs {
+		if a, err := filepath.Abs(p); err == nil && a == abs {
+			gone = append(gone, s)
+			delete(sharedPkgs, p)
+		}
+	}
+	sharedMu.Unlock()
+	for _, s := range gone {
+		s.mu.Lock()
+		if s.files != nil {
+			s.files.retire()
+			s.files = nil
+		}
+		s.mu.Unlock()
+	}
+}
+
 // forgetShared retires every package's files and empties the registry,
 // as a new process starts, for tests.
 func forgetShared() {

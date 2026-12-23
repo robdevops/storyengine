@@ -41,8 +41,19 @@ func TestSlimHint(t *testing.T) {
 	if out, code := slimOut(pkg); code != 0 || !strings.HasSuffix(out, slimHint(pkg)) || !exists(pkg) {
 		t.Errorf("elsewhere: %d\n%s", code, out)
 	}
-	if out, code := slimOut("-v", pkg, "-o", "x/"); code != 0 || !strings.HasSuffix(out, slimHint(pkg)) || !exists(pkg) {
+	if !exists(filepath.Join(root, "g.slim.zip")) || exists(slimFolder) {
+		t.Error("elsewhere: the copy is not beside the package")
+	}
+	// With -o elsewhere, the server would still read the package: no rm.
+	away := filepath.Join(elsewhere, "x", "g.slim.zip")
+	if out, code := slimOut("-v", pkg, "-o", "x/"); code != 0 || !strings.HasSuffix(out, pkg+": keep it, as its copy "+away+" is not beside it, where the server would read the copy in its place\n") || strings.Contains(out, "rm ") || !exists(pkg) {
 		t.Errorf("-v -o: %d\n%s", code, out)
+	}
+	// Away from the stories folder, wherever the copy goes.
+	pkg = filepath.Join(elsewhere, "h.apk")
+	writeFiles(t, elsewhere, map[string]string{"h.apk": appAPK(t, "org.example.alice", aliceAssets())})
+	if out, code := slimOut(pkg, "-o", t.TempDir()+"/"); code != 0 || !strings.HasSuffix(out, slimHint(pkg)) {
+		t.Errorf("-o, not the stories folder: %d\n%s", code, out)
 	}
 }
 
@@ -377,5 +388,93 @@ func TestSlimDeleteServer(t *testing.T) {
 	r.restart(nil)
 	if got := storyIDs(r); !slices.Equal(got, want) || r.chatState(aliceDM).Play == nil {
 		t.Errorf("restarted: ids %q\n%s", got, r.logs)
+	}
+}
+
+// TestSlimDeleteGameFolder: a package the server reads, in a game's
+// folder or the stories folder, has its copy written beside it, from
+// wherever slim is run, so -delete deletes it and the server reads the
+// same stories after a restart; one whose copy -o puts elsewhere, where
+// the server would not read it, is kept, and no rm is offered for it.
+func TestSlimDeleteGameFolder(t *testing.T) {
+	r := newRig(t, nil)
+	stories := filepath.Join(r.dir, "stories")
+	game := filepath.Join(stories, "Alice")
+	pkg := filepath.Join(game, "game.apk")
+	write := func() {
+		os.Remove(filepath.Join(game, "game.slim.zip"))
+		writeFiles(t, game, map[string]string{"game.apk": appAPK(t, "org.example.alice", aliceAssets())})
+	}
+	write()
+	r.restart(nil)
+	want := storyIDs(r)
+	if len(want) != 3 {
+		t.Fatalf("ids %q\n%s", want, r.logs)
+	}
+	t.Setenv("STORY_DIR", "")
+	restarted := func(name string) {
+		t.Helper()
+		r.restart(nil)
+		if got := storyIDs(r); !slices.Equal(got, want) {
+			t.Errorf("%s: ids %q, want %q\n%s", name, got, want, r.logs)
+		}
+	}
+
+	// From the game's folder.
+	t.Chdir(game)
+	if out, code := slimOut("-delete"); code != 0 || !strings.HasSuffix(out, "game.apk: deleted\n") || exists(pkg) || !exists("game.slim.zip") || exists(slimFolder) {
+		t.Errorf("game folder: %d\n%s", code, out)
+	}
+	restarted("game folder")
+	write()
+	if out, code := slimOut("-delete", "game.apk"); code != 0 || !strings.HasSuffix(out, "game.apk: deleted\n") || exists(pkg) || !exists("game.slim.zip") {
+		t.Errorf("game folder, named: %d\n%s", code, out)
+	}
+	restarted("game folder, named")
+
+	// From elsewhere.
+	write()
+	elsewhere := t.TempDir()
+	t.Chdir(elsewhere)
+	if out, code := slimOut("-delete", pkg); code != 0 || !strings.HasSuffix(out, pkg+": deleted\n") || exists(pkg) || !exists(filepath.Join(game, "game.slim.zip")) {
+		t.Errorf("elsewhere: %d\n%s", code, out)
+	}
+	restarted("elsewhere")
+
+	// -o elsewhere: kept, and still read.
+	write()
+	away := filepath.Join(elsewhere, "out", "game.slim.zip")
+	if out, code := slimOut("-delete", pkg, "-o", "out/"); code != 1 || !strings.HasSuffix(out, pkg+": not deleted, as its copy "+away+" is not beside it, where the server would read the copy in its place\n") || !exists(pkg) || !exists(away) {
+		t.Errorf("-o elsewhere: %d\n%s", code, out)
+	}
+	restarted("-o elsewhere")
+	// -o in the stories folder, beside the game's folder, not in it: kept too.
+	if out, code := slimOut("-delete", pkg, "-o", filepath.Join(stories, "alice.slim.zip")); code != 1 || !strings.Contains(out, "is not beside it") || !exists(pkg) {
+		t.Errorf("-o the stories folder: %d\n%s", code, out)
+	}
+	os.Remove(filepath.Join(stories, "alice.slim.zip"))
+	restarted("-o the stories folder")
+	// -o beside it, by another name: deleted.
+	if out, code := slimOut("-delete", pkg, "-o", filepath.Join(game, "bob.zip")); code != 0 || !strings.HasSuffix(out, pkg+": deleted\n") || exists(pkg) {
+		t.Errorf("-o beside: %d\n%s", code, out)
+	}
+	restarted("-o beside")
+}
+
+// TestForgetSharedPkg: a package -delete deletes is no longer held open
+// by the registry, as Windows deletes no open file, by whatever path it
+// was opened by.
+func TestForgetSharedPkg(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	writeFiles(t, dir, map[string]string{"g.apk": appAPK(t, "org.example.alice", aliceAssets())})
+	files, err := sharedFiles("g.apk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files.release()
+	forgetSharedPkg(filepath.Join(dir, "g.apk"))
+	if !files.isClosed() || sharedOpen("g.apk") {
+		t.Error("still open")
 	}
 }

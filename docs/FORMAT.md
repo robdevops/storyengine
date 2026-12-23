@@ -908,8 +908,8 @@ The copy is for storyengine's own engine. The
 [web player](../web/README.md) reads more of a package: its `res/`
 pictures and split APKs for the app's look, its music and sounds, its
 fonts, splash and launcher icon. Given a slim copy, it plays the story
-in its own plain look, without music, sounds or the app's icon; give it
-the full package for those.
+in its own plain look, without the app's look (its pictures, fonts and
+icon), music or sounds; give it the full package for those.
 
 The copy is checked before it is written: each story read from it must
 be what the full package gives, as `storyengine check -v` reports it and
@@ -980,14 +980,16 @@ before. Remake each such copy once, from the full package, to give it
 its list; from then on it is noted only if storyengine reads a file it
 left out.
 
-By default the copy is written to the current folder, or to its
-`slim/` folder for a package in it, named for the package with
+By default the copy of a package the server reads, in the stories
+folder or a game's folder in it, is written beside the package, from
+wherever slim is run, where the server reads it in the package's place
+(below); of any other package, to the current folder, or to its
+`slim/` folder for a package in it; named for the package with
 `.slim.zip` in place of its extension (`game.apk` gives
-`game.slim.zip`); `-o OUT` names its file, or, for a folder (an
+`game.slim.zip`). `-o OUT` names its file, or, for a folder (an
 existing one, or a name ending in `/`), the folder to write it in by
-that name. A folder that isn't there is made. For a package in the
-stories folder, run from there, the copy is written beside the package,
-as a `slim/` folder there would be read as a game folder of its own;
+that name. A folder that isn't there is made. In the stories folder,
+a `slim/` folder would be read as a game folder of its own;
 given the stories folder, slim writes each package's copy beside it,
 and skips the packages that are slim copies themselves (as it does in
 any folder it is given). Its name must be a package's (`.apk`, `.zip`,
@@ -1003,8 +1005,14 @@ fixes apply to it; one already there with other fixes is left as it is.
 
 Once a package's copy is written, slim says the package can go: `you
 can now safely run rm PACKAGE`, with PACKAGE as you would type it where
-slim was run, in single quotes if it holds a space, a quote or another
+slim was run, to a POSIX shell (sh, bash, zsh: the release builds are
+for Linux), in single quotes if it holds a space, a quote or another
 character a shell reads, and starting with `./` if it starts with `-`.
+Of a package in the stories folder or a game's folder whose copy `-o`
+put anywhere but beside it, it says instead `PACKAGE: keep it, as its
+copy COPY is not beside it, where the server would read the copy in its
+place`: the server would go on reading the package, and deleting it
+would take its game away.
 For a story the web player plays (a waypoints, Twee or node-graph one),
 it adds `(keep it if you want the web player to show the app's own
 look, music and sounds)`, as the web player plays a slim copy in its
@@ -1021,7 +1029,8 @@ copy was not written (refused, not playing the same, a copy of another
 app there, another package's copy of that name in a folder slimmed):
 `PACKAGE: not deleted, as no copy of it was written`; if the copy does
 not read back the same, or one of the package's fix files is not beside
-the copy: `PACKAGE: not deleted, as …`; and on an error removing it:
+the copy, or, of a package the server reads, the copy is not beside it
+(as above): `PACKAGE: not deleted, as …`; and on an error removing it:
 `PACKAGE: can't be deleted: …`. Then slim exits 1. Given a folder, it
 deletes each package whose copy was written and keeps the others. It
 never deletes a slim copy (which is never slimmed), a fix file, the
@@ -1029,9 +1038,9 @@ package's or the copy's, nor a Unity build's folder (`not deleted, as
 slim -delete deletes a package file, not a build's folder`); of a
 package that is a symbolic link it deletes the link only, and says so:
 `PACKAGE: deleted, the link only: FILE, which it linked to, is kept`.
-In the stories folder, the server already reads the copy in place of
-the full package, so deleting the package while it runs changes
-nothing: its next reload reads the same stories, by the same ids, and
+In the stories folder or a game's folder, the server already reads the
+copy beside it in place of the full package, so deleting the package
+while it runs changes nothing: its next reload reads the same stories, by the same ids, and
 saves go on.
 
 A package and its slim copy in one folder, the stories folder or a
