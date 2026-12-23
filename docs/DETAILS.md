@@ -417,7 +417,8 @@ buttons on the message that asks the question.
   the message's rows so. Under a heading the stories are in order of release, as
   above, an extra story just after its story, whatever its own
   category; the headings are in order of their oldest story, and
-  "Other", the stories with none or with `category: Other`, comes last.
+  "Other", the stories with none or with `category: Other`, comes last,
+  its stories by title, not by release.
   A story's languages are listed under the category most of them have,
   on a tie the English one's; when they differ, the log says so, as
   `storyengine check` of its folder does. With no category anywhere, or
