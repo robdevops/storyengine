@@ -311,7 +311,7 @@ func TestSlimFixFile(t *testing.T) {
 	writeFix(t, pkg, `[{"id": "W:Start#0", "en": "`+fp("Hello, Bob.")+`", "text": "Hallo again, Bob."}]`)
 	other := filepath.Join(t.TempDir(), "alice") // not there: made
 	out, code := slimOut(pkg, "-o", filepath.Join(other, "copy.apk"))
-	if code != 0 || !strings.HasSuffix(out, " MB OK, 1 fix file copied\n") {
+	if code != 0 || !strings.Contains(out, " MB OK, 1 fix file copied\n") {
 		t.Fatalf("slim: %d\n%s", code, out)
 	}
 	if _, err := os.Stat(filepath.Join(other, "copy.apk.fix.cn.json")); err != nil {
@@ -402,10 +402,10 @@ func TestSlimFolder(t *testing.T) {
 	}
 	elsewhere := t.TempDir()
 	t.Chdir(elsewhere) // from another folder, the copy is written in it
-	if out, code := slimOut(filepath.Join(root, "g.apk")); code != 0 || !strings.HasSuffix(out, " -> "+filepath.Join(elsewhere, "g.slim.zip")+": 0.0 MB OK\n") {
+	if out, code := slimOut(filepath.Join(root, "g.apk")); code != 0 || !strings.Contains(out, " -> "+filepath.Join(elsewhere, "g.slim.zip")+": 0.0 MB OK\n") {
 		t.Errorf("elsewhere: %d\n%s", code, out)
 	}
-	if out, code := slimOut(filepath.Join(root, "h.apk"), "-o", "."); code != 0 || !strings.HasSuffix(out, " -> "+filepath.Join(elsewhere, "h.slim.zip")+": 0.0 MB OK\n") {
+	if out, code := slimOut(filepath.Join(root, "h.apk"), "-o", "."); code != 0 || !strings.Contains(out, " -> "+filepath.Join(elsewhere, "h.slim.zip")+": 0.0 MB OK\n") {
 		t.Errorf("-o .: %d\n%s", code, out)
 	}
 	t.Chdir(t.TempDir())

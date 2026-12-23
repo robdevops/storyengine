@@ -69,7 +69,7 @@ func TestSlimStoriesFolder(t *testing.T) {
 	writeFiles(t, root, map[string]string{"g.apk": facesApp(t)})
 	t.Setenv("STORY_DIR", "")
 	t.Chdir(root)
-	if out, code := slimOut(filepath.Join(root, "g.apk")); code != 0 || !strings.HasSuffix(out, " -> "+filepath.Join(root, "g.slim.zip")+": 0.0 MB OK\n") {
+	if out, code := slimOut(filepath.Join(root, "g.apk")); code != 0 || !strings.Contains(out, " -> "+filepath.Join(root, "g.slim.zip")+": 0.0 MB OK\n") {
 		t.Errorf("%d\n%s", code, out)
 	}
 	if _, err := os.Stat(filepath.Join(root, slimFolder)); err == nil {
@@ -102,7 +102,7 @@ func TestSlimStoriesFolder(t *testing.T) {
 	other := t.TempDir()
 	writeFiles(t, other, map[string]string{"g.apk": facesApp(t)})
 	t.Chdir(other)
-	if out, code := slimOut(); code != 0 || !strings.HasSuffix(out, " -> "+filepath.Join(other, slimFolder, "g.slim.zip")+": 0.0 MB OK\n") {
+	if out, code := slimOut(); code != 0 || !strings.Contains(out, " -> "+filepath.Join(other, slimFolder, "g.slim.zip")+": 0.0 MB OK\n") {
 		t.Errorf("elsewhere: %d\n%s", code, out)
 	}
 
@@ -111,7 +111,7 @@ func TestSlimStoriesFolder(t *testing.T) {
 	writeFix(t, pkg, `[{"id": "W:Start#0", "en": "`+fp("Hello, Bob.")+`", "text": "Hallo again, Bob."}]`)
 	t.Setenv("STORY_DIR", dir)
 	t.Chdir(dir)
-	if out, code := slimOut("game.apk"); code != 0 || !strings.HasSuffix(out, " MB OK, 1 fix file copied\n") {
+	if out, code := slimOut("game.apk"); code != 0 || !strings.Contains(out, " MB OK, 1 fix file copied\n") {
 		t.Fatalf("fix: %d\n%s", code, out)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "game.slim.zip.fix.cn.json")); err != nil {

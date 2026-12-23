@@ -863,7 +863,7 @@ used from before or skipped, and why.
 
 #### Slim packages
 
-`storyengine slim [PACKAGE|FOLDER] [-o OUT]` writes a slim copy of an Android
+`storyengine slim [-delete] [PACKAGE|FOLDER] [-o OUT]` writes a slim copy of an Android
 game package, or of a Unity build, zipped or in a folder (below): a package of the same layout, the same APKs by the same
 names (a zip of split APKs of a Unity build becomes one APK, below), holding only what storyengine reads of it, so that it takes a
 few MB in place of tens. Given a folder, or nothing for the current
@@ -1000,6 +1000,39 @@ copy is not slimmed: slim its full package.
 slim copies each fix file of the package (`PACKAGE.fix.XX.json`) beside
 the copy, named for the copy's name (`OUT.fix.XX.json`), so the same
 fixes apply to it; one already there with other fixes is left as it is.
+
+Once a package's copy is written, slim says the package can go: `you
+can now safely run rm PACKAGE`, with PACKAGE as you would type it where
+slim was run, in single quotes if it holds a space, a quote or another
+character a shell reads, and starting with `./` if it starts with `-`.
+For a story the web player plays (a waypoints, Twee or node-graph one),
+it adds `(keep it if you want the web player to show the app's own
+look, music and sounds)`, as the web player plays a slim copy in its
+own plain look (above); for a package that is a symbolic link, that rm
+deletes the link, not the file it links to. It says nothing of rm for a
+package one of whose fix files was not copied beside the copy, nor for
+a Unity build's folder.
+
+`-delete` deletes each package whose copy was written, once the copy, in
+its place, is the file checked, holds the same stories by their ids,
+each read, and leaves out nothing they read (as a copy's list says,
+above): `PACKAGE: deleted`. It keeps the package, and says why, if its
+copy was not written (refused, not playing the same, a copy of another
+app there, another package's copy of that name in a folder slimmed):
+`PACKAGE: not deleted, as no copy of it was written`; if the copy does
+not read back the same, or one of the package's fix files is not beside
+the copy: `PACKAGE: not deleted, as …`; and on an error removing it:
+`PACKAGE: can't be deleted: …`. Then slim exits 1. Given a folder, it
+deletes each package whose copy was written and keeps the others. It
+never deletes a slim copy (which is never slimmed), a fix file, the
+package's or the copy's, nor a Unity build's folder (`not deleted, as
+slim -delete deletes a package file, not a build's folder`); of a
+package that is a symbolic link it deletes the link only, and says so:
+`PACKAGE: deleted, the link only: FILE, which it linked to, is kept`.
+In the stories folder, the server already reads the copy in place of
+the full package, so deleting the package while it runs changes
+nothing: its next reload reads the same stories, by the same ids, and
+saves go on.
 
 A package and its slim copy in one folder, the stories folder or a
 game's folder, are the same app, and storyengine reads the copy,

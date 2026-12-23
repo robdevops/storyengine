@@ -194,7 +194,11 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   instead whenever slim starts keeping more; remake it once to give it
   its list. It is for storyengine's own engine: the
   [web player](web/README.md) needs the full package for the app's
-  look, music, sounds and fonts
+  look, music, sounds and fonts. Once a copy is written, slim gives the
+  `rm` command that deletes the full package, which you no longer need
+  but for the web player; `storyengine slim -delete` deletes it
+  itself, once the copy reads back with the same stories, and keeps it,
+  saying why, if anything failed
   ([details](docs/FORMAT.md#slim-packages)).
 
 ## Supported formats
