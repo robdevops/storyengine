@@ -102,6 +102,15 @@ func (v variant) file() string {
 	return cmp.Or(v.twee, v.waypoints, v.nge, v.unity)
 }
 
+// label is v's file as check names it: with its language, if it is
+// another language's file, translated.
+func (v variant) label() string {
+	if v.fix != nil && v.fix.made {
+		return v.file() + " (" + v.fix.lang + ")"
+	}
+	return v.file()
+}
+
 // folderVariants is the variants of the folder story in dir, by id.
 func folderVariants(dir string) []variant {
 	vs, _ := scanFolder(dir)
@@ -364,15 +373,22 @@ func readVariant(v variant) (*story.Story, error) {
 		derived = append(derived, labelTitle(st, v.id, v.app, label))
 	}
 	st.Derived = append(st.Derived, derived...)
-	st.Derived = append(st.Derived, v.fetched...)
-	if v.fix != nil {
-		if line, warn := v.fix.report(); warn {
-			st.Notes = append(st.Notes, line)
-		} else {
-			st.Derived = append(st.Derived, line)
-		}
-	}
+	v.fixLines(st)
 	return st, nil
+}
+
+// fixLines adds to st, v's story, the lines check gives on what was
+// downloaded for it and on its fixes.
+func (v variant) fixLines(st *story.Story) {
+	st.Derived = append(st.Derived, v.fetched...)
+	if v.fix == nil {
+		return
+	}
+	if line, warn := v.fix.report(); warn {
+		st.Notes = append(st.Notes, line)
+	} else {
+		st.Derived = append(st.Derived, line)
+	}
 }
 
 // labelTitle titles st, package story id, which its app, app, names
@@ -457,6 +473,7 @@ func readTwee(v variant) (*story.Story, error) {
 		st.Notes = append(st.Notes, note)
 	}
 	st.Derived = append(detail, more...)
+	v.fixLines(st)
 	if len(st.Sounds()) > 0 {
 		st.Sound = packageSound(v.app)
 	}
@@ -512,7 +529,7 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 		for i, v := range vs {
 			l.story(i, len(vs))
 			st, err := readVariant(v)
-			code = max(code, report(v.file(), st, err, each, out))
+			code = max(code, report(v.label(), st, err, each, out))
 			if _, lang := langOf(v.id); st != nil && lang { // one with no language is listed apart
 				read[v.id] = st
 			}

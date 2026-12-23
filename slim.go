@@ -779,7 +779,8 @@ func (n *slimZipNames) has(name string) bool {
 // same fixes for a package and its slim copy.
 func slimVariants(path, fixesOf, name string) ([]variant, []string) {
 	vs, notes, _ := packageStories(path, name)
-	return vs, append(notes, fixNotes(fixesOf, appMeta{}, vs)...) // fix files only, nothing downloaded
+	vs, more := fixNotes(fixesOf, appMeta{}, vs) // fix files only, nothing downloaded
+	return vs, append(notes, more...)
 }
 
 // megabytes is n bytes in MB, to a tenth.

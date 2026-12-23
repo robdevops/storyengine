@@ -199,7 +199,7 @@ func TestFixApplied(t *testing.T) {
 
 // TestFixBroken: a fix file that isn't JSON, or is another language's,
 // is a warning, and the story is read without it; one beside a Twee
-// story's package isn't supported; one for a language the package hasn't
+// story's package is read too; one for a language the package hasn't
 // is ignored.
 func TestFixBroken(t *testing.T) {
 	dir, pkg := fixGame(t, t.TempDir())
@@ -222,7 +222,7 @@ func TestFixBroken(t *testing.T) {
 
 	root := t.TempDir()
 	writeFiles(t, filepath.Join(root, "bob"), map[string]string{"game.zip": splitZip(t, aliceAssets()), "game.zip.fix.de.json": `{"lang": "de", "fixes": []}`})
-	if out, _ := checkOut("-v", filepath.Join(root, "bob")); !strings.Contains(out, "game.zip.fix.de.json: fix file not supported for this package type, ignored\n") {
+	if out, _ := checkOut("-vv", filepath.Join(root, "bob")); !strings.Contains(out, "fixes de: 0 applied, 0 skipped") {
 		t.Errorf("Twee:\n%s", out)
 	}
 }

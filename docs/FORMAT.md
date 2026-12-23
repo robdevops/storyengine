@@ -720,10 +720,11 @@ the views shows no header, and gets none. The flag is the variable
 `$__flag` (another name if the story has that one), and its entry types
 are played as setting it. `storyengine check` notes why none was made.
 
-#### Fix files: corrections to a package's text
+#### Fix files: corrections and translations of a package's text
 
 A fix file holds corrections to a package's text in one language, made
-by the package's owner: a better translation of a line, say. It holds
+by the package's owner, a better translation of a line, say, or a whole
+translation into a language the package lacks (below). It holds
 the owner's own text, and, like the package, stays out of this repo.
 It goes where the package is found, beside it, named after the
 package's file and the language's code as the package's story files
@@ -740,9 +741,9 @@ in the stories folder itself. Each language may have one.
 ]}
 ```
 
-Only a waypoints story's package has these ids; a fix file beside any
-other package is noted by `storyengine check` as not supported, and
-left out.
+Only a waypoints or Twee story's package has these ids; a fix file
+beside any other package is noted by `storyengine check` as not
+supported, and left out.
 
 - **`id`** names a piece of text, the same in every language:
   - `W:WAYPOINT#N`, the Nth `text` entry of that waypoint, from 0,
@@ -755,6 +756,10 @@ left out.
     *English* categories file. The language's action is the one with
     the same `identifier` in its category of that `identifier`, as a
     language's file may order its categories and actions otherwise;
+  - `T:PASSAGE#N`, a Twee story's: the Nth line of that passage, from
+    0, counting neither empty lines nor `//` comments. N counts in the
+    English; where the language's passage has another number of lines,
+    the fix is skipped. Of a passage defined twice, the later one's;
   - `S:KEY`, the strings file's `KEY`. A `text` fix of a key the
     English has and the language's strings file lacks adds it.
 - **`en`** is the fingerprint of the English text the fix was made
@@ -762,7 +767,8 @@ left out.
   `Hello`, `185f8db32271fe25`). For a
   `W` id that is the text entry's `js`, with a trailing `;` and spaces
   taken off, decoded if it is then a single JSON string literal, and
-  else the `js` itself, trimmed; for `C` and `S`, the English value. A
+  else the `js` itself, trimmed; for `T`, the English line, the spaces
+  at its ends taken off; for `C` and `S`, the English value. A
   fix whose English has changed since is skipped.
   `storyengine fixstamp PACKAGE FIXFILE` fills in or refreshes each
   fix's `en` from the package's English, rewriting the file in its own
@@ -778,6 +784,16 @@ left out.
   looks up by (`x == "yes"`, `a["key"]`) can be changed too, so change
   only literals that are text. A double- or single-quoted literal may
   not span two lines; use `\n`.
+  For a `T` id, `text` is the whole line, with its code: the same
+  macros, links' targets, delays, speaker tags and `|`s in the same
+  order, else it is skipped, as is a line of the story's settings
+  (`StorySpeakers` and the like), but for its title, and an end marker.
+  What a link says (and its `^` reply, or what a delay says while it
+  waits), a
+  `<<print>>`'s string literals and a `<<textinput>>`'s texts can
+  change; a variable or a `<<print>>` can move among the words between
+  other code, and `<i>`, `<b>`, `<em>`, `<strong>` and `<u>` anywhere.
+  `[[Garden]]` can become `[[Garten|Garden]]`.
 - **`note`** is for the owner, and not read.
 
 The fixes are applied as the package's story files are read, before
@@ -789,6 +805,23 @@ an expression's code or gives `text` for one, its waypoint's lines don't
 line up with the English's, or another of the same id, or of the same
 text (two English actions of one identifier), was applied before it. The format names nothing of the engine's, so another player
 of the same packages, a web player say, could use them too.
+
+**A language the package lacks.** With `"kind": "translation"` beside
+its `lang`, a fix file for a language the package has no story in makes
+one: the English story with the file's fixes in it, listed and played
+as the package's other languages are. A text the file has no fix for,
+or whose fix is skipped, stays in English, and `storyengine check` says
+how many do. Its strings are those of the package's strings file in
+that language, if it has one, else the English ones. Without that
+`kind` such a file is ignored, so corrections to a language never make
+an almost wholly English story of a package without it.
+
+```json
+{"lang": "es", "kind": "translation", "fixes": [
+  {"id": "T:Start#0", "en": "…", "text": "Hola, Bob."},
+  {"id": "T:Start#1", "en": "…", "text": "[[Quédate|Stay]] | [[Vete|Go]]"}
+]}
+```
 
 #### Downloaded fix files
 
@@ -816,8 +849,8 @@ At `ADDRESS/index.json` is an index of the files there:
   digits, `-`, `_` and `.` between `/`, none starting with `.`, ending
   `.json`; any other entry is left out.
 - **`kind`** is `corrections`, a fix file (above) for a language the
-  game has, or `translation`, a whole language the game lacks, which
-  is not read yet: such an entry is skipped, and `check -v` says so.
+  game has, or `translation`, a whole language the game lacks, whose
+  file says so too (its own `kind`).
 - **`lang`** is the language's code as the game's story files have it.
 - **`sha256`** is the SHA-256 of the file's bytes, in hex: a download
   that doesn't match it isn't used or kept.
@@ -833,9 +866,10 @@ index over 1 MiB, and it isn't read at all.
 
 For each game package read, in the stories folder or in a game's
 folder, its app id and version are read from its manifest. For
-each language its waypoints story has, but English, with no fix file
-of the owner's beside the package, the corrections file is picked of
-those listing that app id: the one listed for its version (its build
+each language its waypoints or Twee story has, but English, with no fix
+file of the owner's beside the package, the corrections file is picked
+of those listing that app id, and for each other language those files
+have a translation into, the translation: the one listed for its version (its build
 too, if it can be), else the one made against another version, else
 the one most of whose fixes apply to another. A file made for another
 version does no harm: each fix checks its English, and those that

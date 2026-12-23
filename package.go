@@ -120,7 +120,8 @@ func scanPackage(pkg, name string, report ...func(error)) ([]variant, []string) 
 	for i := range vs {
 		vs[i].archive = pkg
 	}
-	notes = append(notes, fixNotes(pkg, meta, vs)...) // a Unity build's fix file has nothing to correct in it
+	vs, more := fixNotes(pkg, meta, vs)
+	notes = append(notes, more...) // a Unity build's fix file has nothing to correct in it
 	if n := slimStaleNote(pkg); n != "" {
 		notes = append(notes, n)
 	}

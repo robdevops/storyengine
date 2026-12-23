@@ -168,10 +168,11 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 - **Long waits:** the bot can post in a chat only within a day of someone
   using the story there: a command, a press or a typed answer. When a
   wait runs past that, the story says so and pauses, and `/story` carries on from where it was.
-- **Corrections:** a fix file beside a game package corrects its text in
-  one language, a line, a button or a string at a time, and
-  `storyengine check -vv` counts what it applied
-  ([details](docs/FORMAT.md#fix-files-corrections-to-a-packages-text)).
+- **Corrections and translations:** a fix file beside a game package
+  corrects its text in one language, a line, a button or a string at a
+  time, or adds a language it lacks, and `storyengine check -vv` counts
+  what it applied
+  ([details](docs/FORMAT.md#fix-files-corrections-and-translations-of-a-packages-text)).
   It holds your own text, and stays out of this repo, as packages do.
   With `STORY_TRANSLATIONS` set to an address to fetch translation and
   corrections files from, the engine downloads the ones listed there

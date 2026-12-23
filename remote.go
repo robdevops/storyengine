@@ -62,7 +62,7 @@ const (
 // The kinds of file an index lists.
 const (
 	kindCorrections = "corrections" // fixes to a language a game has
-	kindTranslation = "translation" // a language it lacks: not read yet
+	kindTranslation = "translation" // a language it lacks
 )
 
 // remote is the address to fetch fix files from, nil if the setting is
@@ -448,11 +448,11 @@ func fetchedFilesOf(pkg string) map[string]string {
 	return out
 }
 
-// pick is the corrections file, of the index's, for the language of
-// story id in the app meta: the one listed for its version, the build
+// pick is the file of kind, of the index's, for the language of story id
+// in the app meta: the one listed for its version, the build
 // too if it can be, else the one made against another version, else the
 // one most of whose fixes apply to another; false if none lists the app.
-func (idx *remoteIndex) pick(id string, meta appMeta) (remoteFile, remotePackage, bool) {
+func (idx *remoteIndex) pick(kind, id string, meta appMeta) (remoteFile, remotePackage, bool) {
 	var best remoteFile
 	var bestP remotePackage
 	rank := func(p remotePackage) [4]int {
@@ -470,7 +470,7 @@ func (idx *remoteIndex) pick(id string, meta appMeta) (remoteFile, remotePackage
 	}
 	found := false
 	for _, f := range idx.Files {
-		if f.Kind != kindCorrections || !sameLang(id, f.Lang) {
+		if f.Kind != kind || !sameLang(id, f.Lang) {
 			continue
 		}
 		for _, p := range f.Packages {
@@ -486,16 +486,17 @@ func (idx *remoteIndex) pick(id string, meta appMeta) (remoteFile, remotePackage
 }
 
 // fixesFor is, for the package at pkg, the app meta, with stories vs,
-// the downloaded fix file of each of its waypoints stories' languages
-// that has no fix file of the owner's, hand, beside it, by language
-// code, fetching what it must; it adds lines on what it did to each
+// the downloaded fix file of each of its stories' languages that has no
+// fix file of the owner's, hand, beside it, and of each language its app
+// has a translation into and the package lacks, by language code,
+// fetching what it must; it adds lines on what it did to each
 // story's fetched, for check -v, and logs them.
 func (r *remoteFixes) fixesFor(pkg string, meta appMeta, vs []variant, hand map[string]string) map[string]string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var want []int // the stories whose fixes are looked for
 	for i, v := range vs {
-		if _, lang := langOf(v.id); lang && v.waypoints != "" {
+		if _, lang := langOf(v.id); lang && v.fixable() {
 			want = append(want, i)
 		}
 	}
@@ -526,9 +527,6 @@ func (r *remoteFixes) fixesFor(pkg string, meta appMeta, vs []variant, hand map[
 		}
 		return false
 	})
-	if len(want) == 0 {
-		return nil
-	}
 	out := map[string]string{}
 	var idx *remoteIndex
 	if meta.id == "" {
@@ -541,8 +539,9 @@ func (r *remoteFixes) fixesFor(pkg string, meta appMeta, vs []variant, hand map[
 		}
 	}
 	kept := fetchedFilesOf(pkg)
-	for _, i := range want {
-		id := vs[i].id
+	// fetch gets the file of kind for the language of story id, its lines
+	// going to story i.
+	fetch := func(i int, kind, id string) {
 		keptCode := "" // a file kept from before, in this language
 		for _, c := range slices.Sorted(maps.Keys(kept)) {
 			if sameLang(id, c) {
@@ -555,12 +554,12 @@ func (r *remoteFixes) fixesFor(pkg string, meta appMeta, vs []variant, hand map[
 				out[keptCode] = kept[keptCode]
 				note(i, "%s: %s, downloaded before, is used", ownCode(id), filepath.Base(kept[keptCode]))
 			}
-			continue
+			return
 		}
-		f, p, ok := idx.pick(id, meta)
+		f, p, ok := idx.pick(kind, id, meta)
 		if !ok {
-			note(i, "%s: the index has no corrections for app %s", ownCode(id), meta.id)
-			continue
+			note(i, "%s: the index has no %s for app %s", ownCode(id), kind, meta.id)
+			return
 		}
 		path := fetchedPath(pkg, f.Lang)
 		why := ""
@@ -575,7 +574,7 @@ func (r *remoteFixes) fixesFor(pkg string, meta appMeta, vs []variant, hand map[
 		if b, err := os.ReadFile(path); err == nil && sha256Hex(b) == strings.ToLower(f.SHA256) {
 			out[strings.ToLower(f.Lang)] = path
 			note(i, "%s: %s (%s), downloaded before as %s, is used", ownCode(id), f.Path, why, filepath.Base(path))
-			continue
+			return
 		}
 		u := r.base + "/" + f.Path
 		key := u + "#" + f.SHA256
@@ -599,7 +598,7 @@ func (r *remoteFixes) fixesFor(pkg string, meta appMeta, vs []variant, hand map[
 		if err == nil {
 			out[strings.ToLower(f.Lang)] = path
 			note(i, "%s: %s (%s) was downloaded as %s", ownCode(id), f.Path, why, filepath.Base(path))
-			continue
+			return
 		}
 		if keptCode != "" {
 			out[keptCode] = kept[keptCode]
@@ -608,12 +607,44 @@ func (r *remoteFixes) fixesFor(pkg string, meta appMeta, vs []variant, hand map[
 			note(i, "%s: %s can't be had (%v): none is used", ownCode(id), f.Path, err)
 		}
 	}
-	if idx != nil && meta.id != "" {
+	for _, i := range want {
+		fetch(i, kindCorrections, vs[i].id)
+	}
+	if englishOf(vs) < 0 { // nothing to translate from
+		return out
+	}
+	// The languages the package lacks: those the index has a translation
+	// into, or, with no index, those of the files kept.
+	var lacks []string
+	lack := func(code string) {
+		in := func(id string) bool { return sameLang(id, code) }
+		_, ok := findLang(code)
+		if !ok {
+			note(first, "none for %s, as storyengine doesn't know that language code", code)
+			return
+		}
+		if slices.ContainsFunc(vs, func(v variant) bool { return in(v.id) }) || slices.ContainsFunc(lacks, in) {
+			return
+		}
+		if c := slices.IndexFunc(hand0, func(c string) bool { return in("_" + c) }); c >= 0 {
+			note(first, "none for %s, as %s, beside the package, is used", code, filepath.Base(hand[hand0[c]]))
+			return
+		}
+		lacks = append(lacks, "_"+code)
+	}
+	if idx == nil {
+		for _, c := range slices.Sorted(maps.Keys(kept)) {
+			lack(c)
+		}
+	} else {
 		for _, f := range idx.Files {
 			if f.Kind == kindTranslation && slices.ContainsFunc(f.Packages, func(p remotePackage) bool { return p.Platform == remotePlatform && p.ID == meta.id }) {
-				note(first, "%s: %s is a translation into a language the game lacks, which isn't read yet: skipped", strings.ToLower(f.Lang), f.Path)
+				lack(strings.ToLower(f.Lang))
 			}
 		}
+	}
+	for _, id := range lacks {
+		fetch(first, kindTranslation, id)
 	}
 	return out
 }

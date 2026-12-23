@@ -1,0 +1,294 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/robdevops/storyengine/story"
+)
+
+// tweeSrc is a story of Alice and Bob's as an app's Twee file.
+const tweeSrc = "\ufeff:: StoryTitle\r\nPicnic\r\n\r\n:: Start\r\nThe kettle whistles, $name.\r\n\r\n// a comment\r\n<<if $tea is \"mint\">>Mint it is.<<else>>Plain, then.<<endif>>\r\n" +
+	"[[Pour the tea|Pour]] | [[Open the hamper|Hamper]]\r\n\r\n:: Pour\r\nYou pour <i>two</i> cups.\r\n[[Hamper]]\r\n\r\n:: Hamper\r\nSandwiches for Bob.\r\n[[delay 13m|End]]\r\n\r\n:: End\r\nAll eaten.\r\n"
+
+// tweeGame writes a package with tweeSrc in English and is its path.
+func tweeGame(t *testing.T, more map[string]string) string {
+	files := map[string]string{
+		"StoryData_en.txt": tweeSrc,
+		"strings_en.xml":   `<resources><string name="story_bob_is_busy">Bob is busy</string><string name="ui_ok">OK</string></resources>`,
+		"strings_de.xml":   `<resources><string name="story_bob_is_busy">Bob hat zu tun</string></resources>`,
+	}
+	for k, v := range more {
+		files[k] = v
+	}
+	dir := filepath.Join(t.TempDir(), "picnic")
+	writeFiles(t, dir, map[string]string{"game.apk": apkOf(t, files)})
+	return filepath.Join(dir, "game.apk")
+}
+
+// putFix writes fixes as the package's translation into lang.
+func putFix(t *testing.T, pkg, lang, kind, fixes string) string {
+	t.Helper()
+	path := pkg + ".fix." + lang + ".json"
+	if err := os.WriteFile(path, []byte(`{"lang": "`+lang+`", "kind": "`+kind+`", "fixes": [`+fixes+`]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// storyIn is the package's story in language code, read, and its variant.
+func storyIn(t *testing.T, pkg, code string) (*story.Story, variant) {
+	t.Helper()
+	vs, _ := packageVariants(pkg)
+	i := slices.IndexFunc(vs, func(v variant) bool { return ownCode(v.id) == code })
+	if i < 0 {
+		return nil, variant{}
+	}
+	st, err := readVariant(vs[i])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st, vs[i]
+}
+
+func fixLine(id, en, text string) string {
+	return `{"id": "` + id + `", "en": "` + fp(en) + `", "text": ` + string(jsonString(text)) + `}`
+}
+
+// TestTweeTranslated: a translation of a Twee story makes one in its
+// language: the lines it has in it, the rest in English, the English
+// story as it was; its strings are the package's own in the language,
+// with the file's.
+func TestTweeTranslated(t *testing.T) {
+	pkg := tweeGame(t, nil)
+	enBefore, _ := storyIn(t, pkg, "en")
+	putFix(t, pkg, "de", "translation", strings.Join([]string{
+		fixLine("T:Start#0", "The kettle whistles, $name.", "$name, der Kessel pfeift."),
+		fixLine("T:Start#1", `<<if $tea is "mint">>Mint it is.<<else>>Plain, then.<<endif>>`, `<<if $tea is "mint">>Also Minze.<<else>>Dann eben ohne.<<endif>>`),
+		fixLine("T:Start#2", "[[Pour the tea|Pour]] | [[Open the hamper|Hamper]]", "[[Tee eingießen|Pour]] | [[Korb öffnen|Hamper]]"),
+		fixLine("T:Pour#0", "You pour <i>two</i> cups.", "Zwei Tassen gießt du ein."),
+		fixLine("T:Hamper#1", "[[delay 13m|End]]", "[[delay 17m|End]]"),
+		fixLine("T:End#0", "All eaten, sadly.", "Alles weg."),
+		fixLine("T:End#7", "All eaten.", "Alles weg."),
+		fixLine("S:ui_ok", "OK", `Gut "so", nicht?`),
+	}, ","))
+	st, v := storyIn(t, pkg, "de")
+	if st == nil {
+		t.Fatal("no story in de")
+	}
+	start := st.Passages["Start"].Body
+	for _, want := range []string{"$name, der Kessel pfeift.", ">>Also Minze.<<", "[[Tee eingießen|Pour]] | [[Korb öffnen|Hamper]]"} {
+		if !strings.Contains(start, want) {
+			t.Errorf("no %q in %q", want, start)
+		}
+	}
+	if b := st.Passages["Pour"].Body; !strings.HasPrefix(b, "Zwei Tassen") || !strings.Contains(b, "[[Hamper]]") {
+		t.Errorf("Pour %q", b)
+	}
+	if b := st.Passages["Hamper"].Body; !strings.HasPrefix(b, "Sandwiches") {
+		t.Errorf("Hamper %q", b)
+	}
+	f, err := v.open(v.strs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	strs, err := story.ReadStrings(v.strs, f)
+	f.Close()
+	if err != nil || strs["ui_ok"] != `Gut "so", nicht?` || strs["story_bob_is_busy"] != "Bob hat zu tun" {
+		t.Errorf("strings %v %v", strs, err)
+	}
+	enAfter, _ := storyIn(t, pkg, "en")
+	if enBefore.Passages["Start"].Body != enAfter.Passages["Start"].Body {
+		t.Error("the English changed")
+	}
+	out, _ := checkOut("-vv", pkg)
+	if want := "translation de: 5 applied, 3 skipped (1 changed source, 1 unknown id, 1 code mismatch, 0 other); 2 texts not translated, left in English"; !strings.Contains(out, want) {
+		t.Errorf("no %q in\n%s", want, out)
+	}
+	if !strings.Contains(out, "StoryData_en.txt (de)") {
+		t.Errorf("no label in\n%s", out)
+	}
+}
+
+// TestTranslationKind: a fix file that doesn't say it is a translation,
+// or can't be read, makes no story in a language the package lacks; nor
+// does a translation without English.
+func TestTranslationKind(t *testing.T) {
+	pkg := tweeGame(t, nil)
+	line := fixLine("T:End#0", "All eaten.", "Todo comido.")
+	path := putFix(t, pkg, "es", "corrections", line)
+	if st, _ := storyIn(t, pkg, "es"); st != nil {
+		t.Error("corrections made a story")
+	}
+	if out, _ := checkOut("-v", pkg); !strings.Contains(out, "ignored, as the package has no story in that language") {
+		t.Error(out)
+	}
+	os.WriteFile(path, []byte("{"), 0o600)
+	if out, _ := checkOut("-v", pkg); !strings.Contains(out, "can't be used, as it isn't valid JSON of a fix file") {
+		t.Error(out)
+	}
+	putFix(t, pkg, "es", "translation", line)
+	st, _ := storyIn(t, pkg, "es")
+	if st == nil || st.Passages["End"].Body != "Todo comido." {
+		t.Error("no story in es")
+	}
+}
+
+// TestTweeCorrected: a fix file for a language a Twee package has
+// corrects it, by the English lines, where the passage's lines line up.
+func TestTweeCorrected(t *testing.T) {
+	fr := strings.NewReplacer("All eaten.", "Tout est manger.", "Sandwiches for Bob.\r\n", "").Replace(tweeSrc)
+	pkg := tweeGame(t, map[string]string{"StoryData_fr.txt": fr})
+	path := putFix(t, pkg, "fr", "corrections", fixLine("T:End#0", "x", "Tout est mangé.")+","+fixLine("T:Hamper#0", "x", "Des sandwichs."))
+	if out, code := checkOut("-v", pkg); code != 0 || !strings.Contains(out, "2 changed source") {
+		t.Errorf("%d %s", code, out)
+	}
+	var b strings.Builder
+	if code := fixStamp([]string{pkg, path}, &b); code != 0 || !strings.Contains(b.String(), "2 stamped, 0 already up to date, 0 unknown id") {
+		t.Fatalf("%d %s", code, b.String())
+	}
+	st, _ := storyIn(t, pkg, "fr")
+	if st.Passages["End"].Body != "Tout est mangé." {
+		t.Errorf("End %q", st.Passages["End"].Body)
+	}
+	if out, _ := checkOut("-v", pkg); !strings.Contains(out, "fixes fr: 1 applied, 1 skipped (0 changed source, 0 unknown id, 0 code mismatch, 1 other)") {
+		t.Error(out)
+	}
+}
+
+// TestWaypointsTranslated: the same for a waypoints story.
+func TestWaypointsTranslated(t *testing.T) {
+	dir, pkg := fixGame(t, t.TempDir())
+	putFix(t, pkg, "es", "translation", strings.Join([]string{
+		fixLine("W:Start#0", "Hello, Bob.", "Hola, Bob."),
+		fixLine("C:next#1.title", "Go", "Vete a casa"),
+		fixLine("S:ui_ok", "OK", "Vale"),
+		fixLine("S:ui_none", "OK", "Vale"),
+	}, ","))
+	st, v := storyIn(t, dir, "es")
+	if st == nil {
+		t.Fatal("no story in es")
+	}
+	var all strings.Builder
+	for _, p := range st.Order {
+		all.WriteString(st.Passages[p].Body + "\n")
+	}
+	for _, want := range []string{"Hola, Bob.", "Vete a casa", "[[Stay|", "At the gate."} {
+		if !strings.Contains(all.String(), want) {
+			t.Errorf("no %q in %s", want, all.String())
+		}
+	}
+	line, warn := v.fix.report()
+	if want := "translation es: 3 applied, 1 skipped (0 changed source, 1 unknown id, 0 code mismatch, 0 other); 11 texts not translated, left in English"; line != want || !warn {
+		t.Errorf("%q, want %q", line, want)
+	}
+	if _, cn := cnFiles(t, dir); !strings.Contains(cn, "Halo Bob.") {
+		t.Error("cn changed")
+	}
+}
+
+// TestTranslationCached: a translation made, changed or taken away
+// changes the package's story cache key.
+func TestTranslationCached(t *testing.T) {
+	pkg := tweeGame(t, nil)
+	key := func() string { vs, _ := packageVariants(pkg); return packageKey(vs, readerCacheRevisions) }
+	none := key()
+	path := putFix(t, pkg, "es", "translation", fixLine("T:End#0", "All eaten.", "Todo comido."))
+	one := key()
+	putFix(t, pkg, "es", "translation", fixLine("T:End#0", "All eaten.", "No queda nada."))
+	two := key()
+	os.Remove(path)
+	if none == "" || none == one || one == two || none != key() {
+		t.Error("keys", none, one, two, key())
+	}
+}
+
+// TestRemoteTranslation: a translation the index lists for the app, into
+// a language the package lacks, is downloaded and read; one put beside
+// the package by hand wins; with the address gone, the one kept is used.
+func TestRemoteTranslation(t *testing.T) {
+	es := func(text string) string {
+		return `{"lang": "es", "kind": "translation", "fixes": [` + fixLine("W:Start#0", "Hello, Bob.", text) + `]}`
+	}
+	files := map[string]string{"a/translation.es.json": es("Hola, Bob.")}
+	entry := map[string]any{"path": "a/translation.es.json", "kind": "translation", "lang": "es", "packages": []map[string]any{pkgFor("1.0", 1, true)}}
+	pkg := remotePkg(t, t.TempDir(), remoteApp, "1.0")
+	site := remoteSite(t, files, entry)
+	site.use(t, nil)
+	has := func(want string) {
+		t.Helper()
+		st, _ := storyIn(t, pkg, "es")
+		if st == nil {
+			t.Fatal("no story in es")
+		}
+		if b := st.Passages[st.Order[0]].Body; !strings.Contains(b, want) {
+			t.Errorf("no %q in %q", want, b)
+		}
+	}
+	has("Hola, Bob.")
+	if out, _ := checkOut("-vv", pkg); !strings.Contains(out, "es: a/translation.es.json (listed for version 1.0)") {
+		t.Error(out)
+	}
+	hand := pkg + ".fix.es.json"
+	os.WriteFile(hand, []byte(es("Buenas, Bob.")), 0o600)
+	has("Buenas, Bob.")
+	os.Remove(hand)
+	site.srv.Close()
+	os.Remove(filepath.Join(filepath.Dir(pkg), remoteIndexCache))
+	remote.newRun()
+	has("Hola, Bob.")
+}
+
+// TestSlimTranslated: a slim copy of a package with a translation beside
+// it keeps the strings files the translation reads, and plays it as the
+// package does.
+func TestSlimTranslated(t *testing.T) {
+	pkg := tweeGame(t, nil)
+	putFix(t, pkg, "de", "translation", fixLine("T:End#0", "All eaten.", "Alles weg."))
+	dir := t.TempDir()
+	if out, code := slimOut("-v", pkg, "-o", dir); code != 0 || !strings.Contains(out, "1 fix files copied") {
+		t.Fatalf("%d\n%s", code, out)
+	}
+	slim := filepath.Join(dir, "game.slim.zip")
+	st, v := storyIn(t, slim, "de")
+	if st == nil || st.Passages["End"].Body != "Alles weg." {
+		t.Fatal("no story in de")
+	}
+	f, err := v.open(v.strs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if strs, err := story.ReadStrings(v.strs, f); err != nil || strs["story_bob_is_busy"] != "Bob hat zu tun" {
+		t.Errorf("strings %v %v", strs, err)
+	}
+}
+
+// TestTranslationLeft: the texts left in English are counted whatever
+// shows them, a story's settings can't be translated, its title aside,
+// and the package's strings in the language are read with no English
+// ones.
+func TestTranslationLeft(t *testing.T) {
+	src := ":: StoryTitle\nPicnic\n\n:: StoryWaiting\nLater.\n\n:: Start\n[[Garden]]\n[[Cellar]]\n\n:: Garden\n[[delay 13h^Bob is away|Storyteller]]\n\n" +
+		":: Cellar\n[[Storyteller]]\n\n:: Storyteller\nOnce, Alice slept.\ngame_over\n"
+	dir := filepath.Join(t.TempDir(), "picnic")
+	writeFiles(t, dir, map[string]string{"game.apk": apkOf(t, map[string]string{"StoryData_en.txt": src,
+		"strings_de.xml": `<resources><string name="story_bob_is_busy">Bob hat zu tun</string></resources>`})})
+	pkg := filepath.Join(dir, "game.apk")
+	putFix(t, pkg, "de", "translation", fixLine("T:StoryTitle#0", "Picnic", "Picknick")+","+fixLine("T:StoryWaiting#0", "Later.", "Bald."))
+	st, v := storyIn(t, pkg, "de")
+	if st == nil || st.Title != "Picknick" || !strings.HasSuffix(v.strs, "strings_de.xml") {
+		t.Fatalf("%+v", v)
+	}
+	line, _ := v.fix.report()
+	if want := "translation de: 1 applied, 1 skipped (0 changed source, 0 unknown id, 0 code mismatch, 1 other); 4 texts not translated, left in English"; line != want {
+		t.Errorf("%q, want %q", line, want)
+	}
+	putFix(t, pkg, "xq", "translation", "")
+	if out, _ := checkOut("-v", pkg); !strings.Contains(out, `game.apk.fix.xq.json: ignored, as storyengine doesn't know the language code "xq"`) {
+		t.Error(out)
+	}
+}

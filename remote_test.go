@@ -179,20 +179,19 @@ func TestRemoteVersions(t *testing.T) {
 }
 
 // TestRemoteNoMatch: an index with nothing for the app fetches nothing
-// and says so; a translation for it is skipped, as it isn't read yet.
+// and says so; a language the package has takes no translation.
 func TestRemoteNoMatch(t *testing.T) {
-	files := map[string]string{"a/one.json": remoteFix("Hallo."), "a/translation.fr.json": `{"lang": "fr", "fixes": []}`}
+	files := map[string]string{"a/one.json": remoteFix("Hallo."), "a/translation.cn.json": `{"lang": "cn", "kind": "translation", "fixes": []}`}
 	other := cnEntry("a/one.json", map[string]any{"platform": "android", "id": "org.example.other", "version": "1.0"})
-	tr := map[string]any{"path": "a/translation.fr.json", "kind": "translation", "lang": "fr", "packages": []map[string]any{pkgFor("1.0", 0, true)}}
+	tr := map[string]any{"path": "a/translation.cn.json", "kind": "translation", "lang": "cn", "packages": []map[string]any{pkgFor("1.0", 0, true)}}
 	pkg := remotePkg(t, t.TempDir(), remoteApp, "1.0")
 	site := remoteSite(t, files, other, tr)
 	site.use(t, nil)
 	out, code := checkOut("-vv", pkg)
-	if code != 0 || strings.Contains(out, "fixes cn") || !strings.Contains(out, "the index has no corrections for app "+remoteApp) ||
-		!strings.Contains(out, "a/translation.fr.json is a translation into a language the game lacks, which isn't read yet: skipped") {
+	if code != 0 || strings.Contains(out, "fixes cn") || !strings.Contains(out, "the index has no corrections for app "+remoteApp) {
 		t.Errorf("%d\n%s", code, out)
 	}
-	if site.count("a/one.json")+site.count("a/translation.fr.json") != 0 {
+	if site.count("a/one.json")+site.count("a/translation.cn.json") != 0 {
 		t.Errorf("fetched: %v", site.hits)
 	}
 	if _, err := os.Stat(pkg + ".fix.cn.fetched.json"); err == nil {
@@ -225,7 +224,8 @@ func TestRemoteHashMismatch(t *testing.T) {
 }
 
 // TestRemoteHandFileWins: a fix file put beside the package by hand is
-// used, and nothing is fetched for its language.
+// used, and nothing is fetched for its language: only the index, which
+// says what languages the package lacks there are translations into.
 func TestRemoteHandFileWins(t *testing.T) {
 	files := map[string]string{"a/one.json": remoteFix("Hallo von dort.")}
 	pkg := remotePkg(t, t.TempDir(), remoteApp, "1.0")
@@ -236,7 +236,7 @@ func TestRemoteHandFileWins(t *testing.T) {
 	if !strings.Contains(out, "fixes cn: 1 applied") || !strings.Contains(out, "none for cn, as game.apk.fix.cn.json, beside the package, is used") {
 		t.Errorf("%s", out)
 	}
-	if n := site.count(""); n != 0 {
+	if n := site.count(""); n != site.count("index.json") {
 		t.Errorf("%d requests", n)
 	}
 	vs, _ := packageVariants(filepath.Dir(pkg))

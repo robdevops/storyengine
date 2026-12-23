@@ -26,7 +26,8 @@ import (
 // text. The fixes are applied to the language's story files as they are
 // read, before the story is parsed, by replacing those strings' bytes
 // and nothing else; a fix whose English has changed since is skipped.
-// Only a waypoints story's packages have such ids. See docs/FORMAT.md.
+// Only a waypoints or Twee story's packages have such ids (fixtwee.go).
+// See docs/FORMAT.md.
 
 // The bytes the parsers and ids look for, by name.
 const (
@@ -50,6 +51,7 @@ const (
 	chUnder     = 0x5f
 	idC         = 0x43
 	idS         = 0x53
+	idT         = 0x54
 	idW         = 0x57
 )
 
@@ -79,18 +81,20 @@ func fixFilesOf(pkg string) map[string]string {
 }
 
 // fixNotes sets the fix set of each variant of vs, the package at pkg's,
-// that has a fix file, and is notes on the fix files it can't use. With
-// an address to fetch them from (remote.go), a language with no fix
+// that has a fix file, and is those stories, one added for each language
+// a translation is of that the package lacks (translated), and notes on
+// the fix files it can't use. With an address to fetch them from (remote.go), a language with no fix
 // file beside the package takes the one downloaded for meta, its app.
-func fixNotes(pkg string, meta appMeta, vs []variant) []string {
+func fixNotes(pkg string, meta appMeta, vs []variant) ([]variant, []string) {
 	files := fixFilesOf(pkg)
 	if remote != nil {
 		maps.Copy(files, remote.fixesFor(pkg, meta, vs, files))
 	}
 	if len(files) == 0 {
-		return nil
+		return vs, nil
 	}
-	en := slices.IndexFunc(vs, func(v variant) bool { code, _ := langOf(v.id); return code == "en" && v.waypoints != "" })
+	vs, made, broken := translated(vs, files)
+	en := englishOf(vs)
 	var notes []string
 	used := map[string]bool{}
 	shadowed := map[string]string{} // a file not used, as another of its language is: that one's name
@@ -119,13 +123,14 @@ func fixNotes(pkg string, meta appMeta, vs []variant) []string {
 				shadowed[c] = filepath.Base(path)
 			}
 		}
-		if vs[i].waypoints == "" {
+		if !vs[i].fixable() {
 			notes = append(notes, fmt.Sprintf("%s: %s: fix file not supported for this package type, ignored", pkg, filepath.Base(path)))
 			continue
 		}
-		f := &fixSet{path: path, lang: code, pkg: vs[i].pkg, tw: vs[i].waypoints, tc: vs[i].categories, ts: vs[i].strs}
+		f := &fixSet{path: path, lang: code, pkg: vs[i].pkg, tw: vs[i].waypoints, tc: vs[i].categories, ts: vs[i].strs, tt: vs[i].twee, made: made[vs[i].id]}
 		if en >= 0 {
 			f.ew, f.ec, f.es, f.hasEn = vs[en].waypoints, vs[en].categories, vs[en].strs, true
+			f.et = vs[en].twee
 		}
 		vs[i].fix = f
 	}
@@ -135,11 +140,13 @@ func fixNotes(pkg string, meta appMeta, vs []variant) []string {
 		}
 		if other, ok := shadowed[code]; ok {
 			notes = append(notes, fmt.Sprintf("%s: %s: ignored, as %s is used for that language", pkg, filepath.Base(files[code]), other))
+		} else if why, ok := broken[code]; ok {
+			notes = append(notes, fmt.Sprintf("%s: %s: %s", pkg, filepath.Base(files[code]), why))
 		} else {
 			notes = append(notes, fmt.Sprintf("%s: %s: ignored, as the package has no story in that language", pkg, filepath.Base(files[code])))
 		}
 	}
-	return notes
+	return vs, notes
 }
 
 // ownCode is the language code story id ends in, as its files have
@@ -163,11 +170,14 @@ type fixSet struct {
 	pkg        map[string][]byte // the package's files, as the variant's
 	tw, tc, ts string            // the language's waypoints, categories and strings files
 	ew, ec, es string            // the English ones
+	tt, et     string            // a Twee story's file, and the English one's, in place of the first two
 	hasEn      bool
+	made       bool // the story is the English one, translated: the package has none in its language
 
 	once    sync.Once
 	files   map[string][]byte // the fixed files, by path
 	counts  fixCounts
+	missing int    // of a story made by a translation, the texts with none
 	broken  string // why the fix file can't be used, "" if it can
 	applied bool
 }
@@ -182,18 +192,13 @@ func (c fixCounts) skipped() int { return c.changed + c.unknown + c.code + c.oth
 // rawOpen opens path, of the package's files or else the folder, as it
 // is, with no fixes.
 func (f *fixSet) rawOpen(path string) ([]byte, error) {
-	r, err := variant{pkg: f.pkg}.open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer r.Close()
-	return io.ReadAll(io.LimitReader(r, int64(maxEntry)))
+	return readAllOf(f.pkg, path)
 }
 
 // file is the file at path with the fixes in it, if path is one of the
 // files the fixes change.
 func (f *fixSet) file(path string) ([]byte, bool) {
-	if f == nil || path == "" || path != f.tw && path != f.tc && path != f.ts {
+	if f == nil || path == "" || path != f.tw && path != f.tc && path != f.ts && path != f.tt {
 		return nil, false
 	}
 	f.apply()
@@ -209,16 +214,28 @@ func (f *fixSet) report() (string, bool) {
 		return fmt.Sprintf("fixes %s: %s can't be used, as %s: the story is read without its fixes", f.lang, filepath.Base(f.path), f.broken), true
 	}
 	c := f.counts
-	return fmt.Sprintf("fixes %s: %d applied, %d skipped (%d changed source, %d unknown id, %d code mismatch, %d other)",
-		f.lang, c.applied, c.skipped(), c.changed, c.unknown, c.code, c.other), c.skipped() > 0
+	kind, more := "fixes", ""
+	if f.made {
+		kind = "translation"
+		if f.missing > 0 {
+			more = fmt.Sprintf("; %d texts not translated, left in English", f.missing)
+		}
+	}
+	return fmt.Sprintf("%s %s: %d applied, %d skipped (%d changed source, %d unknown id, %d code mismatch, %d other)%s",
+		kind, f.lang, c.applied, c.skipped(), c.changed, c.unknown, c.code, c.other, more), c.skipped()+f.missing > 0
 }
 
 // apply reads the fix file and applies its fixes, once.
 func (f *fixSet) apply() {
 	f.once.Do(func() {
-		fixes, err := readFixFile(f.path, f.lang)
+		ff, err := readFixFile(f.path, f.lang)
 		if err != nil {
 			f.broken = err.Error()
+			return
+		}
+		fixes := ff.Fixes
+		if f.tt != "" {
+			f.applyTwee(fixes)
 			return
 		}
 		target := wpDocs{}
@@ -250,6 +267,11 @@ func (f *fixSet) apply() {
 				*p.jf, _ = load(p.path) // an English file that can't be read has no ids
 			}
 		}
+		if f.made { // the same files: an id's action is the English one itself
+			if target.w, target.c = en.w, en.c; f.ts == f.es {
+				target.s = en.s
+			}
+		}
 		edits := map[*jfile][]fixEdit{}
 		seen := map[string]bool{}
 		hit := map[fixTarget]bool{}
@@ -275,6 +297,9 @@ func (f *fixSet) apply() {
 				f.files[path] = jf.edit(edits[jf])
 			}
 		}
+		if f.made {
+			f.missing = en.untranslated(seen)
+		}
 	})
 }
 
@@ -286,8 +311,16 @@ type fix struct {
 	JS   *string `json:"js"`
 }
 
+// fixFile is a fix file: its language, its kind, "translation" for one
+// of a whole language, and its fixes.
+type fixFile struct {
+	Lang  string `json:"lang"`
+	Kind  string `json:"kind"`
+	Fixes []fix  `json:"fixes"`
+}
+
 // readFixFile reads the fix file at path, for language lang.
-func readFixFile(path, lang string) ([]fix, error) {
+func readFixFile(path, lang string) (*fixFile, error) {
 	st, err := os.Stat(path)
 	if err != nil {
 		return nil, errors.New("it can't be read")
@@ -299,17 +332,14 @@ func readFixFile(path, lang string) ([]fix, error) {
 	if err != nil {
 		return nil, errors.New("it can't be read")
 	}
-	var ff struct {
-		Lang  string `json:"lang"`
-		Fixes []fix  `json:"fixes"`
-	}
+	var ff fixFile
 	if err := json.Unmarshal(bytes.TrimPrefix(b, []byte("\xef\xbb\xbf")), &ff); err != nil {
 		return nil, errors.New("it isn't valid JSON of a fix file")
 	}
 	if a, b := findLangCode(ff.Lang), findLangCode(lang); ff.Lang != "" && !strings.EqualFold(ff.Lang, lang) && (a == "" || a != b) {
 		return nil, fmt.Errorf("its lang is not %q, its name's", lang)
 	}
-	return ff.Fixes, nil
+	return &ff, nil
 }
 
 // findLangCode is the code langs has for code, "" if none.
@@ -424,9 +454,10 @@ func planOne(fx fix, target, en wpDocs, seen map[string]bool) (*jfile, fixEdit, 
 	return jf, fixEdit{n.start, n.end, jsonString(*fx.JS)}, fixApplied
 }
 
-// fixID is a parsed fix id: W:KEY#N, C:CATEGORY#I.FIELD or S:KEY.
+// fixID is a parsed fix id: W:KEY#N, C:CATEGORY#I.FIELD, T:PASSAGE#N or
+// S:KEY.
 type fixID struct {
-	kind  byte // idW, idC or idS
+	kind  byte // idW, idC, idT or idS
 	key   string
 	n     int
 	field string
@@ -442,7 +473,7 @@ func parseFixID(s string) (fixID, bool) {
 	switch id.kind {
 	case idS:
 		return id, true
-	case idW, idC:
+	case idW, idC, idT:
 		i := strings.LastIndex(rest, "#")
 		if i < 0 {
 			return fixID{}, false
@@ -913,8 +944,8 @@ func fixStamp(args []string, out io.Writer) int {
 		fmt.Fprint(out, `usage: storyengine fixstamp [-check] [-q] PACKAGE FIXFILE
 
 Fills in or refreshes the "en" fingerprint of each fix in FIXFILE, a fix
-file (PACKAGE.fix.XX.json) for the waypoints story in PACKAGE, from the
-package's English, and rewrites FIXFILE in place, in its own order. It
+file (PACKAGE.fix.XX.json) for the waypoints or Twee story in PACKAGE,
+from the package's English, and rewrites FIXFILE in place, in its own order. It
 prints counts only: fixes stamped, already up to date, and with an id the
 English doesn't have, which are left as they are. With -check it changes
 nothing, and exits 1 if any fix needs stamping or has an unknown id.
@@ -943,27 +974,13 @@ stderr not a terminal, shows none. See docs/FORMAT.md.
 	}
 	bar.Stage("reading "+filepath.Base(pkg), 0, fixStampReadShare)
 	vs, _ := packageVariants(pkg)
-	i := slices.IndexFunc(vs, func(v variant) bool { code, _ := langOf(v.id); return code == "en" && v.waypoints != "" })
+	i := englishOf(vs)
 	if i < 0 {
-		fmt.Fprintf(out, "%s: no waypoints story in English in it\n", pkg)
+		fmt.Fprintf(out, "%s: no waypoints or Twee story in English in it\n", pkg)
 		return 1
 	}
-	f := &fixSet{pkg: vs[i].pkg}
-	var en wpDocs
-	docs := []struct {
-		path string
-		jf   **jfile
-	}{{vs[i].waypoints, &en.w}, {vs[i].categories, &en.c}, {vs[i].strs, &en.s}}
 	bar.Stage("reading its English", fixStampReadShare, fixStampEnglishShare)
-	for j, p := range docs {
-		bar.Step(int64(j), int64(len(docs)))
-		if p.path == "" {
-			continue
-		}
-		if raw, err := f.rawOpen(p.path); err == nil {
-			*p.jf, _ = parseDoc(raw)
-		}
-	}
+	source := fixSources(vs[i])
 	var stamped, same, unknown int
 	fixes := jf.get(jf.root, "fixes")
 	if fixes != nil && fixes.kind == chArray {
@@ -978,7 +995,7 @@ stderr not a terminal, shows none. See docs/FORMAT.md.
 			id, ok := parseFixID(s)
 			var src string
 			if ok {
-				src, ok = en.source(id, en)
+				src, ok = source(id)
 			}
 			if !ok {
 				unknown++
