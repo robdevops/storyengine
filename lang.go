@@ -14,6 +14,7 @@ var langs = []lang{
 	{"de", "🇩🇪", "Deutsch"},
 	{"fr", "🇫🇷", "Français"},
 	{"es", "🇪🇸", "Español"},
+	{"es-419", "🌎", "Español (Latinoamérica)"},
 	{"it", "🇮🇹", "Italiano"},
 	{"pt", "🇵🇹", "Português"},
 	{"nl", "🇳🇱", "Nederlands"},

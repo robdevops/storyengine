@@ -292,3 +292,47 @@ func TestTranslationLeft(t *testing.T) {
 		t.Error(out)
 	}
 }
+
+// TestTranslationBase: a translation with a base is the package's story
+// in that language with the file's lines in it, beside the base, which
+// stays as it was, both listed; one whose base the package lacks is
+// ignored.
+func TestTranslationBase(t *testing.T) {
+	es := strings.NewReplacer("All eaten.", "Todo comido.", "You pour", "Sirves", "Sandwiches for Bob.", "Bocadillos para Bob.").Replace(tweeSrc)
+	pkg := tweeGame(t, map[string]string{"StoryData_es.txt": es,
+		"strings_es.xml": `<resources><string name="ui_ok">Vale</string><string name="story_bob_is_busy">Bob no puede</string></resources>`})
+	write := func(base string) {
+		t.Helper()
+		fixes := fixLine("T:Hamper#0", "Sandwiches for Bob.", "Emparedados para Bob.") + "," + fixLine("S:ui_ok", "OK", "Dale")
+		if err := os.WriteFile(pkg+".fix.es-419.json", []byte(`{"lang": "es-419", "kind": "translation", "base": "`+base+`", "fixes": [`+fixes+`]}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("es")
+	st, v := storyIn(t, pkg, "es-419")
+	if st == nil {
+		t.Fatal("no story in es-419")
+	}
+	if a, b := st.Passages["Hamper"].Body, st.Passages["End"].Body; !strings.HasPrefix(a, "Emparedados") || b != "Todo comido." {
+		t.Errorf("%q %q", a, b)
+	}
+	if strs := v.fix.readStrs(v.strs); strs["story_bob_is_busy"] != "Bob no puede" {
+		t.Errorf("strings %v", strs)
+	}
+	if was, _ := storyIn(t, pkg, "es"); !strings.HasPrefix(was.Passages["Hamper"].Body, "Bocadillos") {
+		t.Error("the base changed")
+	}
+	if line, warn := v.fix.report(); warn || line != "translation es-419: 2 applied, 0 skipped (0 changed source, 0 unknown id, 0 code mismatch, 0 other); the rest as in the package's es" {
+		t.Errorf("%v %q", warn, line)
+	}
+	if langLabel("es") == langLabel("es-419") || langFlag("es") == langFlag("es-419") {
+		t.Error("the two look the same in the menu")
+	}
+	write("fr")
+	if st, _ := storyIn(t, pkg, "es-419"); st != nil {
+		t.Error("a story with no base")
+	}
+	if out, _ := checkOut("-v", pkg); !strings.Contains(out, `ignored, as the package has no story in "fr", its base`) {
+		t.Error(out)
+	}
+}

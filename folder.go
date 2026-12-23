@@ -105,7 +105,7 @@ func (v variant) file() string {
 // label is v's file as check names it: with its language, if it is
 // another language's file, translated.
 func (v variant) label() string {
-	if v.fix != nil && v.fix.made {
+	if v.fix != nil && (v.fix.made || v.fix.base != "") {
 		return v.file() + " (" + v.fix.lang + ")"
 	}
 	return v.file()

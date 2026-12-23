@@ -30,8 +30,14 @@ func (v variant) fixable() bool {
 // vs is in: the English one's files, with the language's strings file if
 // the package has one. broken is why a file of such a language can't be
 // used, by language.
-func translated(vs []variant, files map[string]string) (out []variant, made map[string]bool, broken map[string]string) {
-	made, broken = map[string]bool{}, map[string]string{}
+//
+// A translation with a "base" is made from the package's story in that
+// language instead, as Latin American Spanish from its Spanish: what the
+// file leaves out is the base's. made is each story added's base, "" if
+// it is the English, by id.
+func translated(vs []variant, files map[string]string) (out []variant, made map[string]string, broken map[string]string) {
+	made, broken = map[string]string{}, map[string]string{}
+	given := vs
 	en := englishOf(vs)
 	for _, code := range slices.Sorted(maps.Keys(files)) {
 		if _, ok := findLang(code); !ok {
@@ -54,7 +60,17 @@ func translated(vs []variant, files map[string]string) (out []variant, made map[
 			broken[code] = "ignored, as the package has no story in English to translate"
 			continue
 		}
-		v := vs[en]
+		from, base := en, strings.ToLower(ff.Base)
+		if sameLang(vs[en].id, base) {
+			base = ""
+		}
+		if base != "" {
+			if from = slices.IndexFunc(given, func(v variant) bool { return v.fixable() && sameLang(v.id, base) }); from < 0 {
+				broken[code] = fmt.Sprintf("ignored, as the package has no story in %q, its base", ff.Base)
+				continue
+			}
+		}
+		v := given[from]
 		v.id = v.id[:len(v.id)-len(ownCode(v.id))] + code
 		v.old, v.older, v.fetched, v.fix = "", nil, nil, nil
 		dir, ext := filepath.Dir(cmp.Or(v.strs, v.twee, v.waypoints)), filepath.Ext(v.strs)
@@ -70,7 +86,7 @@ func translated(vs []variant, files map[string]string) (out []variant, made map[
 			}
 		}
 		vs = append(vs, v)
-		made[v.id] = true
+		made[v.id] = base
 	}
 	if len(made) > 0 {
 		slices.SortStableFunc(vs, func(a, b variant) int { return strings.Compare(a.id, b.id) })

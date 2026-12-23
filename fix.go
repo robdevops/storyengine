@@ -127,7 +127,10 @@ func fixNotes(pkg string, meta appMeta, vs []variant) ([]variant, []string) {
 			notes = append(notes, fmt.Sprintf("%s: %s: fix file not supported for this package type, ignored", pkg, filepath.Base(path)))
 			continue
 		}
-		f := &fixSet{path: path, lang: code, pkg: vs[i].pkg, tw: vs[i].waypoints, tc: vs[i].categories, ts: vs[i].strs, tt: vs[i].twee, made: made[vs[i].id]}
+		f := &fixSet{path: path, lang: code, pkg: vs[i].pkg, tw: vs[i].waypoints, tc: vs[i].categories, ts: vs[i].strs, tt: vs[i].twee}
+		if base, ok := made[vs[i].id]; ok {
+			f.made, f.base = base == "", base
+		}
 		if en >= 0 {
 			f.ew, f.ec, f.es, f.hasEn = vs[en].waypoints, vs[en].categories, vs[en].strs, true
 			f.et = vs[en].twee
@@ -172,7 +175,8 @@ type fixSet struct {
 	ew, ec, es string            // the English ones
 	tt, et     string            // a Twee story's file, and the English one's, in place of the first two
 	hasEn      bool
-	made       bool // the story is the English one, translated: the package has none in its language
+	base       string // the story is that language's, translated: the package has none in its own
+	made       bool   // the story is the English one, translated: the package has none in its language
 
 	once    sync.Once
 	files   map[string][]byte // the fixed files, by path
@@ -215,6 +219,9 @@ func (f *fixSet) report() (string, bool) {
 	}
 	c := f.counts
 	kind, more := "fixes", ""
+	if f.base != "" {
+		kind, more = "translation", fmt.Sprintf("; the rest as in the package's %s", f.base)
+	}
 	if f.made {
 		kind = "translation"
 		if f.missing > 0 {
@@ -312,10 +319,12 @@ type fix struct {
 }
 
 // fixFile is a fix file: its language, its kind, "translation" for one
-// of a whole language, and its fixes.
+// of a whole language, the language that one is made from, "" for
+// English, and its fixes.
 type fixFile struct {
 	Lang  string `json:"lang"`
 	Kind  string `json:"kind"`
+	Base  string `json:"base"`
 	Fixes []fix  `json:"fixes"`
 }
 

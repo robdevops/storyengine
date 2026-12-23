@@ -823,6 +823,21 @@ an almost wholly English story of a package without it.
 ]}
 ```
 
+**Made from another of the package's languages.** With a `base` too, a
+translation is made from the package's story in that language, not from
+the English: what the file leaves out is the base's, so Latin American
+Spanish (`es-419`) can be made from a package's Spanish by the lines
+that differ alone. The ids and `en` are the English ones, as ever, and
+a line's code has to match the base's. Both are then listed, each with
+its own button. A corrections file, in contrast, changes the language it
+is for.
+
+```json
+{"lang": "es-419", "kind": "translation", "base": "es", "fixes": [
+  {"id": "T:Start#0", "en": "…", "text": "Prende la computadora, Bob."}
+]}
+```
+
 #### Downloaded fix files
 
 `STORY_TRANSLATIONS` is an address to fetch translation and
