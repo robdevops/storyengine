@@ -35,9 +35,10 @@ import (
 // fixes apply to its version. That file is downloaded, checked against
 // its hash and kept beside the package as PACKAGE.fix.XX.fetched.json,
 // then used as a fix file is (fix.go). A fix file put there by hand
-// always wins. The index is kept beside the package too, in
-// .storyengine-fixes-index.json, and fetched again at most once a day.
-// Downloads happen while the packages are read, as the engine starts,
+// always wins. The index is fetched once each time the engine starts,
+// reloads or check runs, and kept beside the package too, in
+// .storyengine-fixes-index.json, as a copy to use offline. Downloads
+// happen while the packages are read, as the engine starts,
 // reloads or check runs: a request waits at most remoteTimeout, and all
 // of them at most remoteBudget a run, each reload being one (newRun).
 // After that, or when the address can't be reached, what was kept from
@@ -50,7 +51,6 @@ const (
 	remoteIndexCache = ".storyengine-fixes-index.json" // and kept, beside a package
 	fetchedExt       = ".fetched.json"                 // a downloaded fix file's name ends in it: PACKAGE.fix.XX.fetched.json
 	maxRemoteIndex   = 1 << 20                         // the most an index may hold
-	remoteIndexAge   = 24 * time.Hour                  // an index kept is fetched again once it is this old
 	remoteTimeout    = 10 * time.Second                // the most one request may take
 	remoteBudget     = 30 * time.Second                // and all of a run's
 	remoteFormat     = 1                               // the index's format, its "format"
@@ -114,8 +114,7 @@ func newRemote(raw string, logf func(string, ...any)) (*remoteFixes, error) {
 // newRun starts a new run of reading the packages, as a reload or scan
 // does in the same process: the time for requests, the index and the
 // files that couldn't be fetched start afresh, so a later run fetches
-// what an earlier one couldn't, and an index fetched long ago is
-// fetched again when it is due.
+// what an earlier one couldn't, and the index again.
 func (r *remoteFixes) newRun() {
 	if r == nil {
 		return
@@ -351,10 +350,9 @@ type keptIndex struct {
 	Index   json.RawMessage `json:"index"`
 }
 
-// indexFor is the index, for a package in dir: as fetched this run;
-// else as kept in dir, if it is less than a day old; else fetched now,
-// once a run; else as kept, however old; nil if there is none, with
-// lines on where it came from.
+// indexFor is the index, for a package in dir: as fetched this run, once
+// for all its packages; else, offline, the copy kept in dir, however
+// old; nil if there is none, with lines on where it came from.
 func (r *remoteFixes) indexFor(dir string) (*remoteIndex, []string) {
 	cache := filepath.Join(dir, remoteIndexCache)
 	var kept *keptIndex
@@ -379,9 +377,6 @@ func (r *remoteFixes) indexFor(dir string) (*remoteIndex, []string) {
 	}
 	if r.index != nil {
 		return r.index, keep()
-	}
-	if kept != nil && r.now().Sub(kept.Fetched) < remoteIndexAge && !kept.Fetched.After(r.now()) {
-		return keptIdx, []string{fmt.Sprintf("the index, fetched %s, is used: it is fetched again a day after", kept.Fetched.Format(time.DateOnly))}
 	}
 	var notes []string
 	if !r.tried {

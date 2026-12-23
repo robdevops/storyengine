@@ -829,12 +829,8 @@ the English: what the file leaves out is the base's, so Latin American
 Spanish (`es-419`) can be made from a package's Spanish by the lines
 that differ alone. The ids and `en` are the English ones, as ever, and
 a line's code has to match the base's. Both are then listed, each with
-its own button.
-
-A package's own translation with corrections is made the same way: a
-`lang` of `zh-fixed` with a `base` of `zh` is listed as 中文（修正版）,
-"corrected", beside the package's Chinese. A corrections file, one
-without the `kind`, instead changes the language it is for in place.
+its own button. A corrections file, in contrast, changes the language it
+is for.
 
 ```json
 {"lang": "es-419", "kind": "translation", "base": "es", "fixes": [
@@ -898,17 +894,18 @@ and kept beside the package as `PACKAGE.fix.XX.fetched.json`
 all of a fix file's checks. A fix file put beside the package by hand,
 `game.apk.fix.cn.json`, always wins: nothing is fetched for its
 language. The index is kept beside the package too, in
-`.storyengine-fixes-index.json` with the time it was fetched, and is
-fetched again at most once a day; a file is fetched again only when
-the index gives it another hash.
+`.storyengine-fixes-index.json`, as a copy to use offline. It is
+fetched each time the engine starts or reloads its stories, or
+`storyengine check` runs, once for all the packages, so a file added or
+changed there is had at the next start; a file is fetched again only
+when the index gives it another hash.
 
 Downloads happen while the packages are read, when the engine starts,
 reloads its stories or `storyengine check` runs, so a story is never
 read with fixes missing that were there before: each request waits at
 most 10 seconds, all of a run's at most 30, and a file may hold at most
 16 MiB. Each reload is a run of its own, so it tries again what an
-earlier one couldn't fetch. Usually nothing is fetched at all: the index is fresh and the
-files kept. When the address can't be reached, or answers with
+earlier one couldn't fetch. Usually only the index is fetched, the files being kept. When the address can't be reached, or answers with
 something that isn't valid, what was kept from before is used, else
 nothing, and the engine's log says why; nothing fetched is ever run.
 `storyengine check -v` gives a `downloads:` line for what was fetched,

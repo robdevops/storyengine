@@ -26,7 +26,6 @@ var langs = []lang{
 	{"ja", "🇯🇵", "日本語"},
 	{"ko", "🇰🇷", "한국어"},
 	{"zh", "🇨🇳", "中文"},
-	{"zh-fixed", "🇨🇳", "中文（修正版）"}, // the game's own, with corrections, beside it
 }
 
 // langAliases are other codes for a language, by the code langs has.

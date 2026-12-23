@@ -337,18 +337,14 @@ func TestTranslationBase(t *testing.T) {
 	}
 }
 
-// TestTranslationBaseWaypoints: a waypoints story's corrected Chinese is
-// listed beside the package's own, which stays as it was, downloaded or
-// put there by hand; a corrections file downloaded before, which the
-// index no longer has, changes nothing.
+// TestTranslationBaseWaypoints: a waypoints story made from another of
+// the package's languages is listed beside it, which stays as it was.
 func TestTranslationBaseWaypoints(t *testing.T) {
-	pkg := remotePkg(t, t.TempDir(), remoteApp, "1.0")
-	body := `{"lang": "zh-fixed", "kind": "translation", "base": "cn", "fixes": [` + fixLine("W:Start#0", "Hello, Bob.", "Hallo Bob!") + `]}`
-	if err := os.WriteFile(fetchedPath(pkg, "cn"), []byte(remoteFix("Moin.")), 0o600); err != nil {
+	_, pkg := fixGame(t, t.TempDir())
+	body := `{"lang": "es-419", "kind": "translation", "base": "cn", "fixes": [` + fixLine("W:Start#0", "Hello, Bob.", "Hola, Bob.") + `]}`
+	if err := os.WriteFile(pkg+".fix.es-419.json", []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	entry := map[string]any{"path": "a/translation.zh-fixed.json", "kind": "translation", "lang": "zh-fixed", "packages": []map[string]any{pkgFor("1.0", 1, true)}}
-	remoteSite(t, map[string]string{"a/translation.zh-fixed.json": body}, entry).use(t, nil)
 	text := func(code string) string {
 		t.Helper()
 		st, _ := storyIn(t, pkg, code)
@@ -357,10 +353,7 @@ func TestTranslationBaseWaypoints(t *testing.T) {
 		}
 		return st.Passages[st.Order[0]].Body
 	}
-	if was, now := text("cn"), text("zh-fixed"); !strings.Contains(was, "Halo Bob.") || strings.Contains(was, "Moin.") || !strings.Contains(now, "Hallo Bob!") {
-		t.Errorf("own %q\ncorrected %q", was, now)
-	}
-	if a, b := langLabel("cn"), langLabel("zh-fixed"); a == b || !strings.Contains(b, "修正版") {
-		t.Errorf("%q %q", a, b)
+	if was, now := text("cn"), text("es-419"); !strings.Contains(was, "Halo Bob.") || !strings.Contains(now, "Hola, Bob.") || !strings.Contains(now, "hier Bob.") {
+		t.Errorf("base %q\nmade from it %q", was, now)
 	}
 }

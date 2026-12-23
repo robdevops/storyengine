@@ -270,28 +270,32 @@ func TestRemoteOffline(t *testing.T) {
 	}
 }
 
-// TestRemoteIndexAge: the index kept is used for a day, then fetched
-// again; and once a run however many packages ask.
-func TestRemoteIndexAge(t *testing.T) {
+// TestRemoteIndexFresh: each run fetches the index, once however many
+// packages ask, so a file changed since is had at the next start; a file
+// that hasn't changed isn't fetched again.
+func TestRemoteIndexFresh(t *testing.T) {
 	files := map[string]string{"a/one.json": remoteFix("Hallo.")}
-	root := t.TempDir()
-	pkg := remotePkg(t, root, remoteApp, "1.0")
-	site := remoteSite(t, files, cnEntry("a/one.json", pkgFor("1.0", 1, true)))
-	start := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	for _, c := range []struct {
-		after time.Duration
-		want  int
-	}{{0, 1}, {time.Hour, 1}, {23 * time.Hour, 1}, {25 * time.Hour, 2}, {26 * time.Hour, 2}} {
-		site.use(t, func() time.Time { return start.Add(c.after) })
+	pkg := remotePkg(t, t.TempDir(), remoteApp, "1.0")
+	entry := func() map[string]any { return cnEntry("a/one.json", pkgFor("1.0", 1, true)) }
+	site := remoteSite(t, files, entry())
+	r := site.use(t, nil)
+	run := func(index, file int, text string) {
+		t.Helper()
+		r.newRun()
 		checkOut("-vv", pkg)
 		checkOut("-vv", pkg)
-		if n := site.count("index.json"); n != c.want {
-			t.Errorf("after %v: the index fetched %d times, want %d", c.after, n, c.want)
+		if a, b := site.count("index.json"), site.count("a/one.json"); a != index || b != file {
+			t.Errorf("the index fetched %d times, the file %d, want %d and %d", a, b, index, file)
+		}
+		if b, _ := os.ReadFile(pkg + ".fix.cn.fetched.json"); !strings.Contains(string(b), text) {
+			t.Errorf("no %q in %s", text, b)
 		}
 	}
-	if n := site.count("a/one.json"); n != 1 {
-		t.Errorf("the file fetched %d times", n)
-	}
+	run(1, 1, "Hallo.")
+	run(2, 1, "Hallo.")
+	files["a/one.json"] = remoteFix("Hallo, neu.")
+	files["index.json"] = indexOf(files, entry())
+	run(3, 2, "Hallo, neu.")
 }
 
 // TestRemoteUntrusted: an index entry whose path leaves the address, or
@@ -473,10 +477,11 @@ func TestRemoteTimes(t *testing.T) {
 	}
 
 	// The index takes all the run's time: the file isn't asked for.
+	slow := true
 	clock := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	site = remoteSite(t, files, cnEntry("a/one.json", pkgFor("1.0", 1, true)))
 	site.handle = func(w http.ResponseWriter, r *http.Request, p string) bool {
-		if p == "index.json" {
+		if p == "index.json" && slow {
 			clock = clock.Add(remoteBudget + time.Second) // as if it took that long
 		}
 		return false
@@ -492,13 +497,14 @@ func TestRemoteTimes(t *testing.T) {
 
 	// Next run, with time: the file is fetched; and the run after, out
 	// of time again, the kept one is used.
+	slow = false
 	site.use(t, func() time.Time { return clock })
 	if out, _ = checkOut("-vv", pkg); !strings.Contains(out, "fixes cn: 1 applied") {
 		t.Errorf("next run:\n%s", out)
 	}
+	slow = true
 	files["a/one.json"] = remoteFix("Hallo, neu.")
 	files["index.json"] = indexOf(files, cnEntry("a/one.json", pkgFor("1.0", 1, true)))
-	clock = clock.Add(remoteIndexAge + time.Hour)
 	site.use(t, func() time.Time { return clock })
 	if out, _ = checkOut("-vv", pkg); !strings.Contains(out, "the time for downloads this run is up): game.apk.fix.cn.fetched.json, downloaded before, is used") ||
 		!strings.Contains(out, "fixes cn: 1 applied") {
