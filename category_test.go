@@ -234,7 +234,7 @@ func TestAddKnown(t *testing.T) {
 		"aliceark_fr": {Title: "Bob"},
 		"bob_en":      {Title: "Bob"},
 	}
-	addKnown(sts, games, map[string]bool{"aliceark_de": true, "aliceark_en": true, "bob_en": true})
+	addKnown(sts, games, map[string]bool{"aliceark_de": true, "aliceark_en": true, "bob_en": true}, nil)
 	for id, want := range map[string]string{"aliceark_de": "Sea tales 2019", "ark_en": "Sea tales 2019", "ark_fr": " 1", "aliceark_en": "Mine 2001", "aliceark_fr": " 1", "bob_en": " 1"} {
 		if got := fmt.Sprintf("%s %d", sts[id].Category, sts[id].Released.Year()); got != want {
 			t.Errorf("%s: %q, want %q", id, got, want)

@@ -30,8 +30,20 @@ date. Neither is in the packages.
 | Bury Me, My Love | Other | 2017-10-26 |
 
 A game is matched by its English title, or by the id its package gives it
-if the story was read from a package: an author's own Twee file named
+if the story was read from a package (in a game folder of any name, the
+id its app would give it dropped in): an author's own Twee file named
 after that id is not taken for the game.
+
+### Full English titles (`series.go`, `knownGames`, `titled`)
+
+The apps of Lifeline: Crisis Line, Lifeline: Flatline and Lifeline:
+Whiteout name them without "Lifeline:", in English and in some other
+languages. Their English story takes the game's full title, as the table
+above has it, in place of the app's name, unless the story has a title
+of its own, and all their languages share that title: the story list,
+`/story` and every message show it. `/story` with the app's name finds
+them too. Their other languages keep their apps' own names where each
+language is shown on its own, in `check` and `playthrough`.
 
 ### Long-wait factor (`internal/inkchat/clock.go`, `longWaitFactor`)
 
