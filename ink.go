@@ -416,7 +416,7 @@ func readInk(v variant) (*story.Story, error) {
 	st.Derived = b.e.Derived()
 	if label := v.app.label(v.id); label != "" {
 		st.Title = label
-		st.Derived = append(st.Derived, "derived title: the app's name, from its manifest, in the story's language where it has one")
+		st.Derived = append(st.Derived, labelTitle(st, v.id, v.app, label))
 	}
 	return st, nil
 }

@@ -102,7 +102,7 @@ func TestKnownOtherPackage(t *testing.T) {
 	}
 	k := g.keys[1]
 	sts := map[string]*story.Story{k + "_de": {Title: "Alice und Bob"}, k + "_ja": {Title: "Bob"}, "alice_en": {Title: "Alice"}}
-	addKnown(sts, knownGames, map[string]bool{k + "_de": true, k + "_ja": true, "alice_en": true})
+	addKnown(sts, knownGames, map[string]bool{k + "_de": true, k + "_ja": true, "alice_en": true}, nil)
 	for id, want := range map[string]string{k + "_de": otherHeading + " " + date.Format("2006-01-02"), k + "_ja": otherHeading + " " + date.Format("2006-01-02"), "alice_en": " 0001-01-01"} {
 		if got := fmt.Sprintf("%s %s", sts[id].Category, sts[id].Released.Format("2006-01-02")); got != want {
 			t.Errorf("%s: %q, want %q", id, got, want)

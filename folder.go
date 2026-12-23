@@ -355,7 +355,7 @@ func readVariant(v variant) (*story.Story, error) {
 		return nil, err
 	}
 	if label != "" && st.Title == label { // the story's own StoryTitle wins: only then is the label its title
-		derived = append(derived, "derived title: the app's name, from its manifest, in the story's language where it has one")
+		derived = append(derived, labelTitle(st, v.id, v.app, label))
 	}
 	st.Derived = append(st.Derived, derived...)
 	st.Derived = append(st.Derived, v.fetched...)
@@ -367,6 +367,21 @@ func readVariant(v variant) (*story.Story, error) {
 		}
 	}
 	return st, nil
+}
+
+// labelTitle titles st, package story id, which its app, app, names
+// label, as appTitle says, and is the line for st.Derived that says how.
+func labelTitle(st *story.Story, id string, app *pkgApp, label string) string {
+	appID := ""
+	if app != nil {
+		appID = app.id
+	}
+	title, full := appTitle(knownGames, id, appID, label)
+	st.Title = title
+	if full {
+		return "derived title: the game's full English title, built in (GAMES.md), as the app's name is shorter"
+	}
+	return "derived title: the app's name, from its manifest, in the story's language where it has one"
 }
 
 // The files of a waypoints story's app beside its story files: its
@@ -506,7 +521,11 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 		shown(out, "%s\n", n)
 	}
 	if shareTitle(ids, sts) {
-		fmt.Fprintf(out, "%s: its languages' titles differ: each is listed with the title most of them have\n", label)
+		how := "the title most of them have"
+		if fullTitle(knownGames, sts[0].Title) {
+			how = "the English one's, the game's full title"
+		}
+		fmt.Fprintf(out, "%s: its languages' titles differ: each is listed with %s\n", label, how)
 	}
 	if l != nil && len(sts) > 0 {
 		l.title = sts[0].Title // the title they share
@@ -543,9 +562,10 @@ func clashes(dir string, vs []variant) []string {
 }
 
 // shareTitle gives a folder story's variants, sts with their ids,
-// one title, so they are listed as one: the title most of them have, on
-// a tie the English one's, else the first one's. It is true if they had
-// more than one.
+// one title, so they are listed as one: the English one's if it is a
+// built-in game's full title (fullTitle), else the title most of them
+// have, on a tie the English one's, else the first one's. It is true if
+// they had more than one.
 func shareTitle(ids []string, sts []*story.Story) bool {
 	if len(sts) < 2 {
 		return false
@@ -557,15 +577,17 @@ func shareTitle(ids []string, sts []*story.Story) bool {
 	if len(n) == 1 {
 		return false
 	}
-	best := sts[0].Title
+	best, english := sts[0].Title, false
 	for i, id := range ids {
 		if code, _ := langOf(id); code == "en" {
-			best = sts[i].Title
+			best, english = sts[i].Title, true
 		}
 	}
-	for _, st := range sts {
-		if n[st.Title] > n[best] {
-			best = st.Title
+	if !english || !fullTitle(knownGames, best) {
+		for _, st := range sts {
+			if n[st.Title] > n[best] {
+				best = st.Title
+			}
 		}
 	}
 	for _, st := range sts {

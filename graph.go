@@ -285,7 +285,7 @@ func readGraph(v variant) (*story.Story, error) {
 		return nil, err
 	}
 	if label != "" && st.Title == label { // the story's own StoryTitle wins: only then is the label its title
-		derived = append(derived, "derived title: the app's name, from its manifest, in the story's language where it has one")
+		derived = append(derived, labelTitle(st, v.id, v.app, label))
 	}
 	st.Derived = append(st.Derived, derived...)
 	return st, nil

@@ -387,8 +387,9 @@ func (s *server) loadStories() error {
 	}
 	top := maps.Clone(files) // the ids of story files here, read or not
 	s.formerly, s.named = map[string][]string{}, map[[2]string]bool{}
-	// packaged is the ids of stories read from a game's package.
-	packaged := map[string]bool{}
+	// packaged is the ids of stories read from a game's package, and appOf
+	// the package id of the app of each that has one.
+	packaged, appOf := map[string]bool{}, map[string]string{}
 	load := func(label, in string, vs []variant, notes []string, began time.Time) { // in: the folder or package file a file's name is shown in
 		for _, n := range notes {
 			if strings.Contains(n, "can't be read as a package") || strings.Contains(n, "permission denied") || strings.HasSuffix(n, ": no story files in its assets/") || strings.HasSuffix(n, slimRemake) {
@@ -409,6 +410,9 @@ func (s *server) loadStories() error {
 			}
 			ids, sts = append(ids, v.id), append(sts, s.stories[v.id])
 			packaged[v.id] = v.fromPackage()
+			if v.app != nil {
+				appOf[v.id] = v.app.id
+			}
 			for _, old := range append([]string{v.old}, v.older...) { // a file that remains keeps its saves, even if it can't be read
 				if _, here := top[old]; old != "" && old != v.id && !here {
 					s.formerly[old] = append(s.formerly[old], v.id)
@@ -453,7 +457,7 @@ func (s *server) loadStories() error {
 			}
 		}
 	}
-	addKnown(s.stories, knownGames, packaged)
+	addKnown(s.stories, knownGames, packaged, appOf)
 	s.addExtras(files)
 	for _, old := range slices.Sorted(maps.Keys(s.formerly)) { // an old id's extra stories' saves go to the new one's
 		for _, id := range s.formerly[old] {
@@ -1196,11 +1200,25 @@ func (s *server) resolveLocked(ch *chat, arg string) (id, code, why string) {
 	return found[0].ids[0], "", ""
 }
 
-// titled is the entries of es with title name, in any case and spacing.
+// titled is the entries of es with title name, in any case and spacing;
+// if none has it, those of built-in games whose app names them name
+// (shortTitle), as their title was before they took their full one.
 func titled(es []entry, name string) []entry {
+	f := fold(name)
+	if f == "" {
+		return nil
+	}
 	var out []entry
 	for _, e := range es {
-		if f := fold(name); f != "" && fold(e.title) == f {
+		if fold(e.title) == f {
+			out = append(out, e)
+		}
+	}
+	if len(out) > 0 {
+		return out
+	}
+	for _, e := range es {
+		if short := shortTitle(knownGames, e.title); short != "" && fold(short) == f {
 			out = append(out, e)
 		}
 	}
