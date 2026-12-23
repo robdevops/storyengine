@@ -635,6 +635,31 @@ func TestFungusScriptedExchangeUsesIncomingDialogue(t *testing.T) {
 	if !slices.Equal(got.lines, want) {
 		t.Errorf("lines %q, want %q", got.lines, want)
 	}
+	r, err := s.Render(s.Passages["s1 Start"], Vars{}, Visits{})
+	if err != nil || len(r.Unnamed) != 3 || r.Unnamed[3] {
+		t.Errorf("unnamed %v, %v", r.Unnamed, err)
+	}
+}
+
+// TestFungusExtendsItsOwnBox: a line that extends the one before it goes
+// on from its own speaker's, past the empty lines of another's box, with
+// one space between the parts.
+func TestFungusExtendsItsOwnBox(t *testing.T) {
+	g := &fgame{}
+	start := g.block("Start", enabled)
+	extend := func(class, text string) *fungus.Cmd {
+		return g.cmd(class, 0, ent("storyText", vStr(text)), ent("extendPrevious", vBool(true)))
+	}
+	start.Commands = []*fungus.Cmd{
+		g.say(aliceSays, 0, "Tea,"), g.say(bobSays, 0, ""), extend(aliceSays, " or cocoa?"),
+		g.say(bobSays, 0, "Cocoa"), extend(aliceSays, ""), extend(bobSays, " for two."),
+		g.say(aliceSays, 0, "Done."),
+	}
+	s := parseFungus(t, gateGame(g.flowchart(nil, start)), FungusOptions{})
+	got := playFungus(t, s, nil)
+	if want := []string{"Tea, or cocoa?", "**BobSays:** Cocoa for two.", "Done."}; !slices.Equal(got.lines, want) {
+		t.Errorf("lines %q, want %q", got.lines, want)
+	}
 }
 
 // TestFungusSpeakersFound: with no speakers given, the reader's own

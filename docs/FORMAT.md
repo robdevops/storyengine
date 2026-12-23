@@ -1584,6 +1584,11 @@ their code, below).
   the speaker for the lines said after it, until the scene is left or
   another `SetText`. A line play can reach both before and after one
   keeps the speaker's own name.
+  An exchange in which both the reader's lines and another's go on by
+  themselves, with no click between, is one overheard: its lines are
+  nobody's, marked `<<unnamed>>` and posted with no name, unless a
+  character says them. A line that extends the one before it goes on
+  from its own speaker's last, past empty lines of another's box.
 - **Endings:** loading a scene with no flowchart, as the title is,
   ends the story: at `ending N` for the achievement `N` the game last
   unlocked, else at `ending`. Once a block marks an ending, unlocking

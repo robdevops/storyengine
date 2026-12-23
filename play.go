@@ -282,6 +282,10 @@ const playerMark = "\x13"
 // thoughtMark identifies an inner dialogue line.
 const thoughtMark = "\x15"
 
+// unnamedMark starts a line of nobody the story names (story.Result's
+// Unnamed), in thoughtMark's place: no line has both.
+const unnamedMark = "\x1a"
+
 // beatMark starts a line with a beat (story.Result's Beats), the least
 // time it comes after the line before it, in milliseconds, between two
 // beatMarks, before any other mark.
@@ -294,7 +298,7 @@ const audioMark = "\x16"
 // playLines is r's lines as a play keeps them, each with its pace,
 // picture and clip (lineParts, lineAudio).
 func playLines(r story.Result) []string {
-	if r.Pace == nil && r.Pictures == nil && r.Audio == nil && r.PictureOffers == nil && r.PictureRequests == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil && r.Thoughts == nil &&
+	if r.Pace == nil && r.Pictures == nil && r.Audio == nil && r.PictureOffers == nil && r.PictureRequests == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil && r.Thoughts == nil && r.Unnamed == nil &&
 		r.Waits == nil && r.System == nil && r.Drafts == nil {
 		return r.Lines
 	}
@@ -332,8 +336,11 @@ func playLines(r story.Result) []string {
 		if tick[i] { // outside the pace, as lineParts reads them
 			out[i] = tickMark + out[i]
 		}
-		if r.Thoughts[i] {
+		switch {
+		case r.Thoughts[i]:
 			out[i] = thoughtMark + out[i]
+		case r.Unnamed[i]:
+			out[i] = unnamedMark + out[i]
 		}
 		if i < len(r.Waits) && r.Waits[i] != nil {
 			out[i] = waitMark + spansText(r.Waits[i]) + waitMark + out[i]
@@ -408,7 +415,7 @@ func lineSplit(line string) (text string, pace float64, picture, clip string) {
 	_, line = splitPictureRequest(line)
 	line, _ = lineBeat(line)
 	line, _, _ = lineWaits(line)
-	line = strings.TrimPrefix(line, thoughtMark)
+	line = strings.TrimPrefix(strings.TrimPrefix(line, thoughtMark), unnamedMark)
 	line = strings.TrimPrefix(line, tickMark)
 	if rest, ok := strings.CutPrefix(line, paceMark); ok {
 		if p, after, ok := strings.Cut(rest, paceMark); ok {
@@ -2158,7 +2165,7 @@ func (s *server) tick(chat string) {
 			break
 		}
 		p.Lines = p.Lines[1:]
-		unnamed := p.Unnamed
+		unnamed := p.Unnamed || strings.HasPrefix(lineUnpaced(line), unnamedMark)
 		p.Unnamed = false
 		if !mapped {
 			text, mine := linePlayer(text)

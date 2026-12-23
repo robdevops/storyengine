@@ -783,17 +783,48 @@ func mergeExtends(cmds []*fungus.Cmd) []*fungus.Cmd {
 	var out []*fungus.Cmd
 	for _, cm := range cmds {
 		if cm.Is(fcSay) && fBool(cm.F, "extendPrevious") && len(out) > 0 {
-			prev := out[len(out)-1]
-			if prev.Is(fcSay) && prev.Indent == cm.Indent {
-				m := *prev
-				m.F = withField(prev.F, "storyText", fStr(prev.F, "storyText")+" "+fStr(cm.F, "storyText"))
-				out[len(out)-1] = &m
+			if at := extended(out, cm); at >= 0 {
+				m := *out[at]
+				before, after := fStr(m.F, "storyText"), fStr(cm.F, "storyText")
+				switch {
+				case strings.TrimSpace(after) == "": // a pause, while another box is written in
+				case strings.TrimSpace(before) == "":
+					m.F = withField(m.F, "storyText", after)
+				default:
+					m.F = withField(m.F, "storyText", strings.TrimRight(before, " ")+" "+strings.TrimLeft(after, " "))
+				}
+				out[at] = &m
 				continue
 			}
 		}
 		out = append(out, cm)
 	}
 	return out
+}
+
+// extended is the place in cmds of the line that cm, a Say that extends
+// the one before it, goes on from: the last of its own class and
+// character, if only empty lines of others come between, for each has a
+// dialog box of its own; else the command just before, if it is a line;
+// -1 for none.
+func extended(cmds []*fungus.Cmd, cm *fungus.Cmd) int {
+	last := len(cmds) - 1
+	for i := last; i >= 0; i-- {
+		p := cmds[i]
+		if !p.Is(fcSay) || p.Indent != cm.Indent {
+			break
+		}
+		if p.Class == cm.Class && fRef(p.F, "character") == fRef(cm.F, "character") {
+			return i
+		}
+		if strings.TrimSpace(fStr(p.F, "storyText")) != "" {
+			break
+		}
+	}
+	if p := cmds[last]; p.Is(fcSay) && p.Indent == cm.Indent {
+		return last
+	}
+	return -1
 }
 
 // withField is v with field name's string set to s.
@@ -1087,14 +1118,19 @@ func (c *fConv) key(cm *fungus.Cmd) string {
 	return cm.Class
 }
 
-// tagOf is the tag of a command's lines, "" for plain.
+// unnamedTag stands for no speaker at all, not even the plain one.
+const unnamedTag = "<<unnamed>>"
+
+// tagOf is the tag of a command's lines, "" for plain. Those of an
+// exchange that borrows the speakers' boxes (findScriptedSpeech) are
+// nobody's, unless they are a character's.
 func (c *fConv) tagOf(fb *fBlock, cm *fungus.Cmd) string {
 	if tag, ok := c.renamed[cm]; ok {
 		return tag
 	}
 	tag := c.tags[c.key(cm)].Tag
-	if fb.scripted[cm.ID] && strings.EqualFold(tag, c.o.Player) {
-		return ""
+	if fb.scripted[cm.ID] && !strings.HasPrefix(c.key(cm), charKey) {
+		return unnamedTag
 	}
 	return tag
 }
@@ -2098,7 +2134,9 @@ func (w *fWriter) say(tag string, bubbles []fBubble, st *fState) {
 		} else {
 			w.owed(st)
 		}
-		if tag != "" {
+		if tag == unnamedTag {
+			w.p.line(tag + b.text)
+		} else if tag != "" {
 			w.p.line("<" + tag + ">" + b.text + "</" + tag + ">")
 		} else {
 			w.p.line(b.text)

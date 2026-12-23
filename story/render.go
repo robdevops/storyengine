@@ -85,6 +85,9 @@ type Result struct {
 	Player map[int]bool `json:",omitempty"`
 	// Thoughts marks inner dialogue, by its place in Lines.
 	Thoughts map[int]bool `json:",omitempty"`
+	// Unnamed are the lines of nobody the story names, by their place in
+	// Lines (<<unnamed>>): shown without the plain speaker's name.
+	Unnamed map[int]bool `json:",omitempty"`
 	// Ticks are the lines of a <<countdown>>, by their place in Lines:
 	// each comes a second after the line before it.
 	Ticks []int `json:",omitempty"`
@@ -662,7 +665,7 @@ func (s *Story) renderResult(p *Passage, v Vars, seen Visits, temp Vars, prev st
 	r, err := s.render(p, v, seen, temp, prev, sim, interactive, continuation)
 	if err == nil && r.Decision == nil {
 		if _, ok := s.Ending(p.Name); ok { // listed in StoryEndings: its links are not followed
-			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, Audio: r.Audio, PictureOffers: r.PictureOffers, PictureRequests: r.PictureRequests, Voices: r.Voices, Player: r.Player, Thoughts: r.Thoughts, Ticks: r.Ticks, Waits: r.Waits, System: r.System, Drafts: r.Drafts}
+			r = Result{Lines: r.Lines, End: true, Pace: r.Pace, Beats: r.Beats, Pictures: r.Pictures, Audio: r.Audio, PictureOffers: r.PictureOffers, PictureRequests: r.PictureRequests, Voices: r.Voices, Player: r.Player, Thoughts: r.Thoughts, Unnamed: r.Unnamed, Ticks: r.Ticks, Waits: r.Waits, System: r.System, Drafts: r.Drafts}
 		}
 	}
 	return r, err
@@ -695,7 +698,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	var waits [][]Span         // each line's own wait, a <<typing>>'s; nil for the pace's
 	var typing []Span          // a <<typing>>'s, for the next line
 	var pictured []int         // the lines that show a picture
-	offeredContent, thought := false, false
+	offeredContent, thought, unnamed := false, false, false
 	request := ""
 	img := ""       // the package's picture an <<img>> shows on the line being rendered
 	audio := ""     // the package's sound clip an <<audio>> plays on the line being rendered
@@ -744,8 +747,8 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 			t, who = bare, said
 		}
 		said = ""
-		pic, sound, offered, key, inner := img, audio, offeredContent, request, thought
-		img, audio, offeredContent, request, thought = "", "", false, "", false
+		pic, sound, offered, key, inner, nobody := img, audio, offeredContent, request, thought, unnamed
+		img, audio, offeredContent, request, thought, unnamed = "", "", false, "", false, false
 		if asking {
 			input.After, asking = entities(strings.TrimSpace(bare)), false
 			return
@@ -801,6 +804,12 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 						r.Thoughts = map[int]bool{}
 					}
 					r.Thoughts[len(r.Lines)] = true
+				}
+				if nobody {
+					if r.Unnamed == nil {
+						r.Unnamed = map[int]bool{}
+					}
+					r.Unnamed[len(r.Lines)] = true
 				}
 				switch {
 				case s.Player != "" && who == s.Player && voice == "": // the reader's own line, in no one's name
@@ -1045,6 +1054,10 @@ pieces:
 				if active() && silent == 0 {
 					thought = true
 				}
+			case "unnamed":
+				if active() && silent == 0 {
+					unnamed = true
+				}
 			case "offertext":
 				if active() && silent == 0 {
 					offeredContent = true
@@ -1263,6 +1276,7 @@ func (s *Story) picture(r *Result, paces *[]float64, beats *[]time.Duration, wai
 			r.PictureRequests = shifted(r.PictureRequests, k)
 			r.Player = shifted(r.Player, k)
 			r.Thoughts = shifted(r.Thoughts, k)
+			r.Unnamed = shifted(r.Unnamed, k)
 			r.Voices = shifted(r.Voices, k)
 			for i, n := range r.Ticks {
 				if n > k {

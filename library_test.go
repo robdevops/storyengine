@@ -529,6 +529,32 @@ func TestIncomingNoteOffer(t *testing.T) {
 	receive("", 0, []string{"Hello from Bob.", "That was unexpected.", "Next question."})
 }
 
+// TestUnnamedLine: a line marked <<unnamed>> is posted without the plain
+// speaker's name, and the lines around it with it.
+func TestUnnamedLine(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "garden", `:: Start
+Listen.
+<<unnamed>>Is it noon?
+<<beat 5s>>
+<<unnamed>>Nearly.
+Well?
+[[Go|End]]
+:: End
+Done.
+`)
+	r.restart(nil)
+	r.s.mu.Lock()
+	r.s.stories["garden"].Plain = "Bob"
+	r.s.mu.Unlock()
+	r.story("garden", aliceDM, alice, true)
+	r.clock.advance(5 * time.Minute)
+	want := []string{"**Bob:** Listen.", "Is it noon?", "Nearly.", "**Bob:** Well?"}
+	if got := r.posts(); len(got) < 4 || !slices.Equal(got[:3], want[:3]) || !strings.HasPrefix(got[3], want[3]) {
+		t.Errorf("posts %q, want %q", got, want)
+	}
+}
+
 // What an accepted notification holds isn't the plain speaker's: it has
 // no name, while the speaker's own lines around it keep theirs.
 func TestAcceptedOfferHasNoSpeaker(t *testing.T) {
