@@ -991,7 +991,12 @@ as a `slim/` folder there would be read as a game folder of its own;
 given the stories folder, slim writes each package's copy beside it,
 and skips the packages that are slim copies themselves (as it does in
 any folder it is given). Its name must be a package's (`.apk`, `.zip`,
-`.xapk`, `.apks`, `.apkm`), and it is never written over the package.
+`.xapk`, `.apks`, `.apkm`), and it is never written over the package,
+nor, unless `-o` names it, over a file there that is not a copy of the
+same app, such as another package's copy. Of packages in a folder
+whose copies would have one name (`g.apk` and `g.zip`), only the first
+is slimmed; slim each other alone, naming its copy with `-o`. A slim
+copy is not slimmed: slim its full package.
 slim copies each fix file of the package (`PACKAGE.fix.XX.json`) beside
 the copy, named for the copy's name (`OUT.fix.XX.json`), so the same
 fixes apply to it; one already there with other fixes is left as it is.
@@ -1005,10 +1010,13 @@ full package beside it is another version (the app was updated), the
 full package is read, and the server logs, as a warning, and `check`
 says, `COPY: left out: it is a slim copy of the app at VERSION, and PACKAGE
 beside it is at VERSION; remake it with storyengine slim on the full
-package`. A copy and its package give the same story ids, as both
+package`. So is a copy made by an older storyengine that has no list
+of what it left out: `COPY: left out: it is a slim copy from an older
+storyengine; remake it with storyengine slim on the full package`.
+A copy and its package give the same story ids, as both
 are of one app, so saves stay with the story whichever is read. Of two
-full packages of one app, or two copies, the first by name is read, as
-before. Run as root, slim gives each file and folder
+full packages of one app, or two copies, the first by name is read.
+Run as root, slim gives each file and folder
 it makes the owner and group of the folder it is in; run as another
 user, they are that user's.
 

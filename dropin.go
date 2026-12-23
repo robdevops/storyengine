@@ -299,11 +299,11 @@ const unityKey = "\x00unity "
 // version of the app, which its own manifest gives, and the full
 // package, and each other of that version, is left out, as the copy is
 // its slim copy. A copy of another version is left out, to be remade,
+// as is one from an older storyengine without its list (slimStaleNote),
 // and if all are, the full package is read. A package whose manifest
 // gives no version, as a Unity build's zip has none, is taken as of any
-// version. So which of two full packages, or two copies, is read is as
-// before, by their order, and a copy and its full package give the same
-// story ids, as their app's.
+// version. Of two full packages, or two copies, the first is read, and
+// a copy and its full package give the same story ids, as their app's.
 func slimOrder(pkgs, keys []string, metas []appMeta) ([]string, []string, map[string]string) {
 	groups := map[string][]int{}
 	for i, k := range keys {
@@ -331,21 +331,25 @@ func slimOrder(pkgs, keys []string, metas []appMeta) ([]string, []string, map[st
 		}
 		full, pick := fulls[0], -1
 		for _, s := range slims {
-			if sameVersion(metas[s], metas[full]) {
-				if pick < 0 {
-					pick = s
-				}
-				continue
+			switch {
+			case !sameVersion(metas[s], metas[full]):
+				why[pkgs[s]] = fmt.Sprintf("left out: it is a slim copy of the app at %s, and %s beside it is at %s; %s",
+					versionText(metas[s]), filepath.Base(pkgs[full]), versionText(metas[full]), slimRemake)
+			case slimStaleNote(pkgs[s]) != "": // without files this storyengine reads, and no list to tell
+				why[pkgs[s]] = "left out: it is a " + slimStaleText
+			case pick < 0:
+				pick = s
 			}
-			why[pkgs[s]] = fmt.Sprintf("left out: it is a slim copy of the app at %s, and %s beside it is at %s; %s",
-				versionText(metas[s]), filepath.Base(pkgs[full]), versionText(metas[full]), slimRemake)
 		}
 		if pick < 0 {
 			pick = full
 		} else {
 			for _, f := range fulls {
-				if sameVersion(metas[f], metas[pick]) {
+				switch {
+				case f == full:
 					why[pkgs[f]] = fmt.Sprintf("left out: %s is its slim copy", filepath.Base(pkgs[pick]))
+				case sameVersion(metas[f], metas[pick]):
+					why[pkgs[f]] = fmt.Sprintf("left out: %s, of the same app, is read", filepath.Base(pkgs[pick]))
 				}
 			}
 		}

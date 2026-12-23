@@ -150,11 +150,12 @@ func TestSlimPreferred(t *testing.T) {
 		}
 	}
 
-	// Two full packages, or two copies, of one app: the first by name, as before.
+	// Two full packages, or two copies, of one app: the first by name.
 	dir := filepath.Join(t.TempDir(), "stories")
 	writeFiles(t, dir, map[string]string{"b.apk": full, "a.apk": full, "d.slim.zip": copy, "c.slim.zip": copy})
 	if ds, notes := droppedIn(dir, nil); len(ds) != 1 || filepath.Base(ds[0].path) != "c.slim.zip" || len(notes) != 3 ||
 		notes[0] != filepath.Join(dir, "a.apk")+": left out: c.slim.zip is its slim copy" ||
+		notes[1] != filepath.Join(dir, "b.apk")+": left out: c.slim.zip, of the same app, is read" ||
 		notes[2] != filepath.Join(dir, "d.slim.zip")+": left out: it is the same app as c.slim.zip, "+app {
 		t.Errorf("both: %+v %q", ds, notes)
 	}
@@ -237,5 +238,72 @@ func TestSlimPreferredSaves(t *testing.T) {
 	r.restart(nil)
 	if got := storyIDs(r); !slices.Equal(got, want) || r.s.stories["alice_en"].Title != "Alice at the Gate, slim" || r.chatState(aliceDM).Play == nil {
 		t.Errorf("with the copy: ids %q\n%s", got, r.logs)
+	}
+}
+
+// TestSlimStemClash: of two packages of other apps whose copies would
+// have one name, g.apk and g.zip, slim given their folder slims g.apk
+// and tells why g.zip is not slimmed; g.zip slimmed alone does not
+// replace g.apk's copy, unless -o names it; g.apk slimmed again
+// replaces its own.
+func TestSlimStemClash(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "stories")
+	writeFiles(t, root, map[string]string{"g.apk": appAPK(t, "org.example.bob", aliceAssets()), "g.zip": appAPK(t, "org.example.alice", slimAssets())})
+	t.Setenv("STORY_DIR", "")
+	t.Chdir(root)
+	copied := filepath.Join(root, "g.slim.zip")
+	out, code := slimOut()
+	if code != 1 || strings.Count(out, " MB OK\n") != 1 || !strings.Contains(out, "g.zip: 0.0 MB Error: \"not written: g.apk's copy is also g.slim.zip; slim it alone, naming its copy with -o OUT\"\n") {
+		t.Errorf("folder: %d\n%s", code, out)
+	}
+	if app := readApp(copied); app != "org.example.bob" {
+		t.Errorf("g.slim.zip is of %q", app)
+	}
+	if out, code := slimOut("g.zip"); code != 1 || !strings.Contains(out, copied+": not written, as it is there, and not a copy of the same app; name it with -o OUT to replace it") {
+		t.Errorf("g.zip alone: %d\n%s", code, out)
+	}
+	if app := readApp(copied); app != "org.example.bob" {
+		t.Errorf("g.slim.zip is of %q, after g.zip alone", app)
+	}
+	if out, code := slimOut("g.apk"); code != 0 {
+		t.Errorf("g.apk again: %d\n%s", code, out)
+	}
+	if out, code := slimOut("g.zip", "-o", "g.slim.zip"); code != 0 || readApp(copied) != "org.example.alice" {
+		t.Errorf("-o: %d\n%s", code, out)
+	}
+}
+
+// TestSlimCopyNotSlimmed: a slim copy named alone, though not named as
+// one, is not slimmed: its full package is.
+func TestSlimCopyNotSlimmed(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"a.zip": stamped(t, appAPK(t, "org.example.alice", aliceAssets()))})
+	t.Chdir(dir)
+	if out, code := slimOut("a.zip"); code != 1 || !strings.Contains(out, "is a slim copy: slim its full package") {
+		t.Errorf("%d\n%s", code, out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, slimFolder)); err == nil {
+		t.Error("a slim folder was made")
+	}
+}
+
+// TestSlimPreferredStale: a slim copy from an older storyengine, with no
+// list of what it left out, is left out to be remade, as one of another
+// version is, and the full package read; one with its list is read.
+func TestSlimPreferredStale(t *testing.T) {
+	const app = "org.example.alice"
+	full := appAPK(t, app, aliceAssets())
+	older := string(restamp(t, []byte(stamped(t, appAPK(t, app, slimAssets()))), slimStampPrefix+"0"))
+	dir := filepath.Join(t.TempDir(), "stories")
+	writeFiles(t, dir, map[string]string{"game.apk": full, "game.slim.zip": older})
+	note := filepath.Join(dir, "game.slim.zip") + ": left out: it is a " + slimStaleText
+	if ds, notes := droppedIn(dir, nil); len(ds) != 1 || filepath.Base(ds[0].path) != "game.apk" || !slices.Equal(notes, []string{note}) {
+		t.Errorf("read %+v, notes %q", ds, notes)
+	}
+	game := filepath.Join(t.TempDir(), "mygame")
+	writeFiles(t, game, map[string]string{"game.apk": full, "game.slim.zip": older})
+	if vs, notes := scanFolder(game); len(vs) == 0 || filepath.Base(vs[0].archive) != "game.apk" ||
+		!slices.Contains(notes, filepath.Join(game, "game.slim.zip")+": left out: it is a "+slimStaleText) {
+		t.Errorf("folder: %d variants, notes %q", len(vs), notes)
 	}
 }

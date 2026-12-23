@@ -202,17 +202,20 @@ by PACKAGE's name ending .slim.zip (game.apk gives game.slim.zip); by
 default the current folder, or its slim/ folder for a PACKAGE in it;
 but in the stories folder itself, beside PACKAGE. Its fix files
 (PACKAGE.fix.XX.json) are copied beside the copy, by its name, so they
-apply to it. A package and its slim copy in one folder are the same
+apply to it. A file there already is replaced only if it is a copy of
+the same app, or OUT names it. A package and its slim copy in one folder are the same
 app: storyengine reads the copy and leaves the full package out, unless
-the copy was made from another version of the app, when it reads the
-full package and says to remake the copy. A Unity build made with
+the copy was made from another version of the app, or by an older
+storyengine with no list of what it left out, when it reads the full
+package and says to remake the copy. A Unity build made with
 IL2CPP without its metadata or native library is not supported. See
 docs/FORMAT.md.
 
 It prints a line for each package: its size, and the copy's, or why no
 copy was written; -v also says what each copy keeps and how it plays.
-A FOLDER slims each package in it, not in its folders, but a slim copy,
-and OUT is then a folder; with neither, the current folder. A FOLDER
+A FOLDER, by default the current folder, slims each package in it but
+slim copies, not those in its folders, and OUT is then a folder; of
+packages whose copies would have one name, only the first. A FOLDER
 with no package with a story in it but a Unity build unpacked, found as
 a game folder's is, has the build slimmed: its copy is a zip, by
 FOLDER's name ending .slim.zip.
@@ -247,7 +250,9 @@ const (
 
 // slimFolderOf slims each package in dir, not in its folders, to dest:
 // a folder, by default as slimDest gives it. A package that is itself a
-// slim copy (slimRevisionOf) is skipped. A folder with no package with
+// slim copy (slimRevisionOf) is skipped, and one whose copy's name
+// another's before it has, in any case, is not slimmed, as one copy
+// would be written over the other. A folder with no package with
 // a story in it, but a Unity build, has the build slimmed (slimBuild):
 // the same order a game's folder is read in, its packages first.
 func slimFolderOf(dir, dest string, verbose bool, out io.Writer, bar *progress) int {
@@ -274,11 +279,18 @@ func slimFolderOf(dir, dest string, verbose bool, out io.Writer, bar *progress) 
 		dest += string(filepath.Separator) // a folder, for more than one copy
 	}
 	code := 0
+	named := map[string]string{} // the package slimmed, by its copy's name
 	for _, p := range pkgs {
 		if _, ok := slimRevisionOf(p); ok { // its full package's copy is made again, beside it or in OUT
 			fmt.Fprintf(out, "%s: skipped, as it is a slim copy\n", p)
 			continue
 		}
+		name := slimName(p)
+		if first, ok := named[strings.ToLower(name)]; ok {
+			code = max(code, slimFail(p, fileSize(p), out)("not written: %s's copy is also %s; slim it alone, naming its copy with -o OUT", filepath.Base(first), name))
+			continue
+		}
+		named[strings.ToLower(name)] = p
 		code = max(code, slimOne(p, dest, verbose, out, bar))
 	}
 	return code
@@ -318,11 +330,7 @@ type slimJob struct {
 func slimOne(pkg, dest string, verbose bool, out io.Writer, bar *progress) int {
 	bar.Begin(filepath.Base(pkg))
 	info, err := os.Stat(pkg)
-	size := ""
-	if err == nil && info.Mode().IsRegular() {
-		size = " " + megabytes(info.Size()) + " MB"
-	}
-	fail := slimFail(pkg, size, out)
+	fail := slimFail(pkg, fileSize(pkg), out)
 	if err != nil || !info.Mode().IsRegular() || !isPackage(pkg) {
 		return fail("not a game package file (.apk, .zip, .xapk, .apks or .apkm)")
 	}
@@ -332,6 +340,9 @@ func slimOne(pkg, dest string, verbose bool, out io.Writer, bar *progress) int {
 	dest, ok := slimDestOf(pkg, dest, info, fail)
 	if !ok {
 		return 1
+	}
+	if _, copied := slimRevisionOf(pkg); copied {
+		return fail("is a slim copy: slim its full package")
 	}
 	name := strings.TrimSuffix(filepath.Base(pkg), filepath.Ext(pkg))
 	bar.Stage("reading", 0, 0)
@@ -394,6 +405,15 @@ func slimBuild(dir, data, dest string, verbose bool, out io.Writer, bar *progres
 	return runSlim(job, verbose, out, fail)
 }
 
+// fileSize is the size of the file at path, as slim's lines give it
+// (" N MB"); "" if it is no file.
+func fileSize(path string) string {
+	if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+		return " " + megabytes(info.Size()) + " MB"
+	}
+	return ""
+}
+
 // slimFail is the line for src not slimmed, of size (" N MB", or ""),
 // written to out, and its exit code.
 func slimFail(src, size string, out io.Writer) func(format string, a ...any) int {
@@ -405,8 +425,11 @@ func slimFail(src, size string, out io.Writer) func(format string, a ...any) int
 
 // slimDestOf is the copy's file for src, of info if it is a file, and
 // OUT dest, as slimDest gives it; false, the line written by fail, if it
-// can't be: not a package's name, or src itself.
+// can't be: not a package's name, src itself, or, unless dest names it,
+// a file there already that is not a copy of src's app (appKeys): it
+// could be a slim copy made from a different package, read instead of it.
 func slimDestOf(src, dest string, info os.FileInfo, fail func(string, ...any) int) (string, bool) {
+	named := dest != "" && slimDest(src, dest) == dest
 	dest = slimDest(src, dest)
 	if abs, err := filepath.Abs(dest); err == nil {
 		dest = abs // read the same from wherever it is run
@@ -419,6 +442,12 @@ func slimDestOf(src, dest string, info os.FileInfo, fail func(string, ...any) in
 		if same, err := sameFile(src, info, dest); err != nil || same {
 			fail("%s: not written, as it is the package itself", dest)
 			return "", false
+		}
+		if _, err := os.Stat(dest); err == nil && !named {
+			if keys, _ := appKeys([]string{src, dest}); keys[0] != keys[1] {
+				fail("%s: not written, as it is there, and not a copy of the same app; name it with -o OUT to replace it", dest)
+				return "", false
+			}
 		}
 	}
 	return dest, true
