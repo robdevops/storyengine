@@ -392,8 +392,13 @@ buttons on the message that asks the question.
   place on the keyboard. A keyboard saved before keys were tied to their
   question is taken as the current question's when the bot starts.
 - **The story list:** `/story` with no story on, or `/story list`, shows
-  each story as a button with its title, which starts it (up to 25,
-  packed into 5 rows; past that, and on Signal, a list of the titles,
+  each story as a button with its title, which starts it, a row
+  each, where they and the flags (Languages, below) fit in one message:
+  100 buttons on Telegram, in as many rows, and on Slack, in 25 rows;
+  25 on Discord, in 5 rows; a bot that doesn't say what its networks
+  take (the context's `maxButtons` and `buttonRows`) is sent at most 25,
+  in 5 rows off Telegram. More stories than rows share them. Past that,
+  and on Signal, it is a list of the titles,
   then "To start, type:" and `/story name`; no languages are listed:
   a story in several, named without one where the chat has none of
   them, is answered with its languages and how to pick one, and from a
@@ -408,8 +413,8 @@ buttons on the message that asks the question.
   has the heading in bold on a line of its own before its stories, and
   the list with buttons has, after "📚 Pick a story:", a line for each
   heading naming its stories' buttons, which follow in the same order,
-  a row of them never holding two headings' stories where they fit in 5
-  rows so. Under a heading the stories are in order of release, as
+  a row of them never holding two headings' stories where they fit in
+  the message's rows so. Under a heading the stories are in order of release, as
   above, an extra story just after its story, whatever its own
   category; the headings are in order of their oldest story, and
   "Other", the stories with none or with `category: Other`, comes last.

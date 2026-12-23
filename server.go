@@ -1257,14 +1257,14 @@ func langMenu(ch *chat, n int, e entry) [][]addon.Button {
 	for _, code := range e.codes {
 		rows = append(rows, []addon.Button{{Label: langLabel(code), Data: fmt.Sprintf("%s.%d.%s", langPress, n, code), Highlight: code == now}})
 	}
-	if len(rows) > 5 && !packRows(&rows) {
+	if len(rows) > 5 && !packRows(&rows, 5) {
 		return nil
 	}
 	return rows
 }
 
 // listResult is the stories there are, after lead: where c's chat shows
-// buttons, and there are at most 25, a button for each, by its title,
+// buttons, and they fit in a message, a button for each, by its title,
 // that starts it; else storyListLocked. A list with a story in several
 // languages is a post of its own, so its flag can open its language menu
 // in place, and the answer is lead alone.
@@ -1310,12 +1310,12 @@ func (s *server) listResult(c *addon.Context, lead string) addon.Result {
 func (s *server) listOpLocked(c *addon.Context, ch *chat, lead string) (op addon.Op, flags bool) {
 	es := s.entriesLocked()
 	var rows [][]addon.Button
-	if c.Buttons && len(es) > 0 && len(es) <= 25 {
+	if c.Buttons && len(es) > 0 {
 		n := 0
 		if ch != nil {
 			n = ch.Lists + 1
 		}
-		rows = pickerRows(ch, n, es, cmp.Or(c.Network, s.srv.Network()))
+		rows = pickerRows(c, cmp.Or(c.Network, s.srv.Network()), ch, n, es)
 	}
 	if rows == nil {
 		return addon.Op{Op: "post", Chat: c.Chat, Text: lead + s.storyListLocked()}, false
@@ -1358,37 +1358,48 @@ func (s *server) relistLocked(c *addon.Context, ch *chat) {
 		return
 	}
 	es := s.entriesLocked()
-	rows := pickerRows(ch, ch.Lists, es, cmp.Or(c.Network, s.srv.Network()))
+	rows := pickerRows(c, cmp.Or(c.Network, s.srv.Network()), ch, ch.Lists, es)
 	if len(rows) == 0 {
 		return
 	}
 	s.queue(addon.Op{Op: "buttons", Chat: c.Chat, Post: ch.ListPost, Text: listTextOf(es), Buttons: rows})
 }
 
-// Keep each Telegram title beside its own flag, including after language edits.
-func pickerRows(ch *chat, n int, es []entry, network string) [][]addon.Button {
+// pickerRows is the buttons of list n of es for c's chat, on
+// network: a row for each story, its title beside its own flag, or where
+// the chat takes fewer rows, packed into those (packList); nil if they
+// don't fit.
+func pickerRows(c *addon.Context, network string, ch *chat, n int, es []entry) [][]addon.Button {
+	most, maxRows := buttonLimits(c, network)
 	rows := listRows(ch, n, es)
-	if network == "telegram" {
-		total := 0
-		for _, row := range rows {
-			total += len(row)
-		}
-		if total > 25 {
-			return nil
-		}
-	} else if len(rows) > 5 && !packList(&rows, es) {
+	total := 0
+	for _, row := range rows {
+		total += len(row)
+	}
+	if total > most || len(rows) > maxRows && !packList(&rows, es, maxRows) {
 		return nil
 	}
 	return rows
 }
 
+// buttonLimits is the most buttons a message in c's chat, on network, can
+// hold, and the most rows of them: those the context gives, else those of
+// an older bot, whose context has none.
+func buttonLimits(c *addon.Context, network string) (total, rows int) {
+	rows = 5
+	if network == "telegram" {
+		rows = 25
+	}
+	return cmp.Or(c.MaxButtons, 25), cmp.Or(c.ButtonRows, rows)
+}
+
 // packList is packRows for the list's rows, one for each entry of es:
 // if the stories have categories, a row holds only entries of one
 // heading, at most per of them and 5 buttons, the fewest per for which
-// they fit in 5 rows, else as packRows has them.
-func packList(rows *[][]addon.Button, es []entry) bool {
+// they fit in most rows, else as packRows has them.
+func packList(rows *[][]addon.Button, es []entry, most int) bool {
 	if len(es) == 0 || es[0].cat == "" {
-		return packRows(rows)
+		return packRows(rows, most)
 	}
 	in := *rows
 	for per := 1; per <= 5; per++ {
@@ -1401,21 +1412,21 @@ func packList(rows *[][]addon.Button, es []entry) bool {
 				row = append(slices.Clip(row), in[j]...)
 			}
 			out, i = append(out, row), j
-			fits = len(row) <= 5 && len(out) <= 5
+			fits = len(row) <= 5 && len(out) <= most
 		}
 		if fits {
 			*rows = out
 			return true
 		}
 	}
-	return packRows(rows)
+	return packRows(rows, most)
 }
 
-// packRows puts more than 5 rows into at most 5 rows of at most 5
+// packRows puts more than most rows into at most most rows of at most 5
 // buttons, in order; false if they don't fit.
-func packRows(rows *[][]addon.Button) bool {
+func packRows(rows *[][]addon.Button, most int) bool {
 	in := *rows
-	per := (len(in) + 4) / 5
+	per := (len(in) + most - 1) / most
 	if per > 5 {
 		return false
 	}

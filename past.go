@@ -74,7 +74,7 @@ func choiceButtons(run, step int, cs []story.Link, chose int) [][]addon.Button {
 		return nil
 	}
 	if len(rows) > 5 {
-		packRows(&rows) // one button per input row and at most 25 buttons
+		packRows(&rows, 5) // one button per input row and at most 25 buttons
 	}
 	return rows
 }

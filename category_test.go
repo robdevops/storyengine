@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/robdevops/signalbot/addon"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -144,7 +145,7 @@ func TestPackList(t *testing.T) {
 	}
 	stories := entries("A:2 A:2 A:2 A:2 A:2 B:2 B:2 Other:2 Other:2")
 	for _, lang := range []string{"en", "de"} {
-		rows := pickerRows(&chat{Lang: lang}, 1, stories, "telegram")
+		rows := pickerRows(&addon.Context{}, "telegram", &chat{Lang: lang}, 1, stories)
 		if len(rows) != 9 {
 			t.Fatalf("got %d Telegram rows", len(rows))
 		}
@@ -163,7 +164,7 @@ func TestPackList(t *testing.T) {
 	} {
 		es := entries(spec)
 		rows := listRows(nil, 1, es)
-		if len(rows) > 5 && !packList(&rows, es) {
+		if len(rows) > 5 && !packList(&rows, es, 5) {
 			t.Errorf("%s: not packed", spec)
 			continue
 		}
@@ -180,6 +181,82 @@ func TestPackList(t *testing.T) {
 		if why := checkButtons(rows); why != "" || strings.Join(got, " / ") != want {
 			t.Errorf("%s: rows %q %s, want %q", spec, strings.Join(got, " / "), why, want)
 		}
+	}
+}
+
+// pickerRows keeps each title beside its flag as far as the chat's own
+// limits go, packs them past its rows, and gives none past its buttons;
+// a bot that doesn't say its limits is sent what an older one takes.
+func TestPickerLimits(t *testing.T) {
+	tg := addon.Context{Network: "telegram", MaxButtons: 100, ButtonRows: 100}
+	sl := addon.Context{Network: "slack", MaxButtons: 100, ButtonRows: 25}
+	dc := addon.Context{Network: "discord", MaxButtons: 25, ButtonRows: 5}
+	for _, c := range []struct {
+		in         addon.Context
+		n, rows    int // stories in two languages; rows wanted, 0 for no buttons
+		firstRow   int // the first row's buttons
+		categories bool
+	}{
+		{tg, 13, 13, 2, true}, {tg, 50, 50, 2, false}, {tg, 51, 0, 0, false},
+		{sl, 13, 13, 2, true}, {sl, 25, 25, 2, false}, {sl, 26, 13, 4, true}, {sl, 50, 25, 4, false}, {sl, 51, 0, 0, false},
+		{dc, 10, 5, 4, false}, {dc, 11, 0, 0, false}, {dc, 13, 0, 0, true},
+		{addon.Context{Network: "telegram"}, 12, 12, 2, true}, {addon.Context{Network: "telegram"}, 13, 0, 0, true},
+		{addon.Context{Network: "slack"}, 10, 5, 4, false}, {addon.Context{Network: "slack"}, 13, 0, 0, false},
+	} {
+		var es []entry
+		for i := range c.n {
+			e := entry{label: fmt.Sprint("S", i), ids: []string{fmt.Sprintf("s%d_de", i), fmt.Sprintf("s%d_en", i)}, codes: []string{"de", "en"}}
+			if c.categories {
+				e.cat = "Tales"
+			}
+			es = append(es, e)
+		}
+		rows := pickerRows(&c.in, c.in.Network, &chat{}, 1, es)
+		if len(rows) != c.rows || c.rows > 0 && len(rows[0]) != c.firstRow {
+			t.Errorf("%s (%d, %d), %d stories: %d rows", c.in.Network, c.in.MaxButtons, c.in.ButtonRows, c.n, len(rows))
+		}
+	}
+}
+
+// Thirteen stories in two languages, one more than 25 buttons hold, are
+// listed with their buttons where the bot says the chat takes them, also
+// from a group, whose list goes to the DM; picking a language keeps them.
+func TestListManyStories(t *testing.T) {
+	r := newRig(t, nil)
+	stories := filepath.Join(r.dir, "stories")
+	for i := range 13 {
+		title := fmt.Sprintf("Alice's Walk %c", 'A'+i)
+		writeFiles(t, filepath.Join(stories, fmt.Sprintf("walk%c", 'a'+i)), map[string]string{
+			"Story_en.txt": walkStory(title, "category: Walks"), "Story_de.txt": walkStory(title, "category: Walks")})
+	}
+	r.restart(nil)
+	ctx := from(aliceDM, alice, r.clock.Now())
+	ctx.Buttons, ctx.Network = true, "telegram"
+	if got := words(r.c.tool(storyTool, map[string]string{"args": "list"}, ctx)); !strings.Contains(got, "To start, type:") {
+		t.Fatalf("an older bot's list: %q", got)
+	}
+	ctx.MaxButtons, ctx.ButtonRows = 100, 100
+	r.ops()
+	r.c.tool(storyTool, map[string]string{"args": "list"}, ctx)
+	ops := r.ops()
+	if len(ops) != 1 || ops[0].Op != "post" || len(ops[0].Buttons) != 14 || len(ops[0].Buttons[0]) != 2 {
+		t.Fatalf("the list: %+v", ops)
+	}
+	flag := ops[0].Buttons[0][1].Data
+	press := func(data string) outboxOp {
+		r.c.tool(pressTool, map[string]string{"press": data}, ctx)
+		got := r.ops()
+		if len(got) != 1 || got[0].Op != "buttons" || got[0].Post != ops[0].ID {
+			t.Fatalf("after pressing %s: %+v", data, got)
+		}
+		return got[0]
+	}
+	menu := press(flag)
+	if again := press(menu.Buttons[0][0].Data); len(again.Buttons) != 14 || again.Buttons[0][1].Label != langFlag("de") {
+		t.Fatalf("the list in German: %+v", again)
+	}
+	if dc := dmContext(&addon.Context{DM: aliceDM, Buttons: true, MaxButtons: 100, ButtonRows: 25}); dc.MaxButtons != 100 || dc.ButtonRows != 25 {
+		t.Errorf("a group's DM: %+v", dc)
 	}
 }
 
