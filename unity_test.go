@@ -1860,6 +1860,15 @@ func TestUnityTitleFromManifest(t *testing.T) {
 		vs, _ := scanFolder(dir)
 		titles(t, vs, want)
 	})
+	t.Run("folder ending in a dot", func(t *testing.T) { // its own manifest, not its sibling's
+		resetCanvasGames(t)
+		parent := t.TempDir()
+		dir := filepath.Join(parent, "alice.")
+		writeTree(t, dir, apk)
+		writeTree(t, filepath.Join(parent, "alice"), map[string][]byte{"AndroidManifest.xml": []byte("manifest")})
+		vs, _ := scanFolder(dir)
+		titles(t, vs, map[string]string{"alice._en": want["alice_en"], "alice._de": want["alice_de"]})
+	})
 	t.Run("no name", func(t *testing.T) {
 		resetCanvasGames(t)
 		p := splitUnity(t, t.TempDir(), false, true)

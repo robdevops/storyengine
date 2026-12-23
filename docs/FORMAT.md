@@ -1437,10 +1437,11 @@ their code, below).
 - **Languages:** a build made with IL2CPP whose SceneCanvas lines are
   I2 Localization terms is a story in each of the I2 sources' languages
   storyengine has, `garden_en`, `garden_de`…, English first, then in the
-  sources' order, each titled in its language as above. A language's
-  I2 code is cut at its first `-` or `_`, so `pt-BR` is `garden_pt`; a second of the same
-  language, one storyengine has none for, and a disabled or unloaded one
-  are left out, and check notes each. With no I2 source it is one story,
+  sources' order, each titled in its language as above, but listed, as
+  an app's stories are, under the title most of them have. A language's
+  I2 code is cut at its first `-` or `_`, so `pt-BR` is `garden_pt`; a
+  second of the same language, one storyengine has none for, and a
+  disabled or unloaded one are left out, and check notes each. With no I2 source it is one story,
   `garden_en`, each line its term. Any other build, one made with Mono
   included, is one story, in English. A build's graphs and terms are
   read once for all its stories, and the codes of its languages are kept

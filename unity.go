@@ -1172,7 +1172,10 @@ func unityApp(data string) *pkgApp {
 	if !strings.EqualFold(path.Base(path.Dir(path.Dir(dir))), "assets") || !strings.EqualFold(path.Base(path.Dir(dir)), "bin") || !strings.EqualFold(path.Base(dir), "Data") {
 		return nil
 	}
-	root := strings.TrimSuffix(path.Dir(path.Dir(path.Dir(dir))), ".")
+	root := path.Dir(path.Dir(path.Dir(dir)))
+	if root == "." {
+		root = ""
+	}
 	if root != "" && !strings.HasSuffix(root, "/") {
 		root += "/"
 	}
