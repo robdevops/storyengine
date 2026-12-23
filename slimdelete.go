@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/robdevops/storyengine/story"
@@ -26,12 +25,6 @@ import (
 // the copy; a Unity build's folder is kept whole; and of a package that
 // is a symbolic link, only the link is deleted (os.Remove), so the file
 // it links to stays, which slim says.
-
-// slimWebKeep says what the full package is still good for, once its
-// slim copy is written, for a package whose stories the web player
-// plays (webPlays): it plays the copy too, but in its own plain look
-// (web/README.md).
-const slimWebKeep = "keep it if you want the web player to show the app's own look, music and sounds"
 
 // slimRemove deletes a package -delete deletes: a file, or a symbolic
 // link, not what it links to. Tests set it to fail.
@@ -149,23 +142,10 @@ func slimRmHint(job slimJob, target string) string {
 	if target != "" {
 		why = append(why, "it deletes the link, not "+target+", which it links to")
 	}
-	if slices.ContainsFunc(job.full, webPlays) {
-		why = append(why, slimWebKeep)
-	}
 	if len(why) > 0 {
 		line += " (" + strings.Join(why, "; ") + ")"
 	}
 	return line
-}
-
-// webPlays reports whether the web player plays v's story: a waypoints,
-// Twee or node-graph story; not one of a Unity build, nor compiled ink.
-func webPlays(v variant) bool {
-	switch v.readerEngine() {
-	case waypointsEngine, tweeEngine, graphEngine:
-		return true
-	}
-	return false
 }
 
 // slimLinkTarget is the file the symbolic link at path links to, as it

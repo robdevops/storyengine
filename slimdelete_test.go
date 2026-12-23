@@ -17,9 +17,9 @@ func exists(path string) bool {
 }
 
 // slimHint is the line slim prints for a package whose copy was
-// written, pkg as typed, of a story the web player plays.
+// written, pkg as typed.
 func slimHint(pkg string) string {
-	return "you can now safely run rm " + pkg + " (" + slimWebKeep + ")\n"
+	return "you can now safely run rm " + pkg + "\n"
 }
 
 // TestSlimHint: without -delete, each package whose copy was written is
@@ -95,13 +95,14 @@ func TestSlimHintQuoted(t *testing.T) {
 		t.Errorf("./b.apk: %d\n%s", code, out)
 	}
 
-	// A story the web player doesn't play: no word of it.
-	job := slimJob{src: "g.zip", full: []variant{{ink: []string{"part.json"}}}}
-	if got := slimRmHint(job, ""); got != "you can now safely run rm g.zip" {
-		t.Errorf("ink: %q", got)
+	// Of any engine, the line is the command alone.
+	for _, v := range []variant{{ink: []string{"part.json"}}, {waypoints: "w.json"}} {
+		if got := slimRmHint(slimJob{src: "g.zip", full: []variant{v}}, ""); got != "you can now safely run rm g.zip" {
+			t.Errorf("%+v: %q", v, got)
+		}
 	}
-	job.full = append(job.full, variant{waypoints: "w.json"})
-	if got := slimRmHint(job, "/b/real.apk"); got != "you can now safely run rm g.zip (it deletes the link, not /b/real.apk, which it links to; "+slimWebKeep+")" {
+	job := slimJob{src: "g.zip", full: []variant{{waypoints: "w.json"}}}
+	if got := slimRmHint(job, "/b/real.apk"); got != "you can now safely run rm g.zip (it deletes the link, not /b/real.apk, which it links to)" {
 		t.Errorf("link: %q", got)
 	}
 }
@@ -322,7 +323,7 @@ func TestSlimDeleteLink(t *testing.T) {
 	t.Setenv("STORY_DIR", "")
 	t.Chdir(root)
 	out, code := slimOut("g.apk")
-	if code != 0 || !strings.HasSuffix(out, "you can now safely run rm g.apk (it deletes the link, not "+target+", which it links to; "+slimWebKeep+")\n") {
+	if code != 0 || !strings.HasSuffix(out, "you can now safely run rm g.apk (it deletes the link, not "+target+", which it links to)\n") {
 		t.Errorf("hint: %d\n%s", code, out)
 	}
 	out, code = slimOut("-delete", "g.apk")

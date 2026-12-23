@@ -1013,11 +1013,8 @@ put anywhere but beside it, it says instead `PACKAGE: keep it, as its
 copy COPY is not beside it, where the server would read the copy in its
 place`: the server would go on reading the package, and deleting it
 would take its game away.
-For a story the web player plays (a waypoints, Twee or node-graph one),
-it adds `(keep it if you want the web player to show the app's own
-look, music and sounds)`, as the web player plays a slim copy in its
-own plain look (above); for a package that is a symbolic link, that rm
-deletes the link, not the file it links to. It says nothing of rm for a
+For a package that is a symbolic link, it adds that rm deletes the
+link, not the file it links to. It says nothing of rm for a
 package one of whose fix files was not copied beside the copy, nor for
 a Unity build's folder.
 
