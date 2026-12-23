@@ -244,25 +244,6 @@ func TestSlimMapBoth(t *testing.T) {
 	}
 }
 
-// TestSlimStoriesFolder: a package in the stories folder itself needs
-// -o, as slim/ there would be a game folder.
-func TestSlimStoriesFolder(t *testing.T) {
-	root := filepath.Join(t.TempDir(), "stories")
-	writeFiles(t, root, map[string]string{"g.apk": facesApp(t)})
-	t.Setenv("STORY_DIR", "")
-	t.Chdir(root)
-	if out, code := slimOut(filepath.Join(root, "g.apk")); code != 1 || !strings.Contains(out, "name where to write the copy with -o OUT") {
-		t.Errorf("%d\n%s", code, out)
-	}
-	if _, err := os.Stat(filepath.Join(root, slimFolder)); err == nil {
-		t.Error("a slim folder was made")
-	}
-	into := filepath.Join(t.TempDir(), "elsewhere", "g.apk")
-	if out, code := slimOut(filepath.Join(root, "g.apk"), "-o", into); code != 0 {
-		t.Errorf("-o: %d\n%s", code, out)
-	}
-}
-
 // TestSlimGraph: a node-graph game's slim copy keeps its story files;
 // its code, unread for such a game, is dropped.
 func TestSlimGraph(t *testing.T) {
@@ -330,7 +311,7 @@ func TestSlimFixFile(t *testing.T) {
 	writeFix(t, pkg, `[{"id": "W:Start#0", "en": "`+fp("Hello, Bob.")+`", "text": "Hallo again, Bob."}]`)
 	other := filepath.Join(t.TempDir(), "alice") // not there: made
 	out, code := slimOut(pkg, "-o", filepath.Join(other, "copy.apk"))
-	if code != 0 || !strings.HasSuffix(out, " MB OK, 1 fix file copied\n") {
+	if code != 0 || !strings.Contains(out, " MB OK, 1 fix file copied\n") {
 		t.Fatalf("slim: %d\n%s", code, out)
 	}
 	if _, err := os.Stat(filepath.Join(other, "copy.apk.fix.cn.json")); err != nil {
@@ -421,10 +402,10 @@ func TestSlimFolder(t *testing.T) {
 	}
 	elsewhere := t.TempDir()
 	t.Chdir(elsewhere) // from another folder, the copy is written in it
-	if out, code := slimOut(filepath.Join(root, "g.apk")); code != 0 || !strings.HasSuffix(out, " -> "+filepath.Join(elsewhere, "g.slim.zip")+": 0.0 MB OK\n") {
+	if out, code := slimOut(filepath.Join(root, "g.apk")); code != 0 || !strings.Contains(out, " -> "+filepath.Join(elsewhere, "g.slim.zip")+": 0.0 MB OK\n") {
 		t.Errorf("elsewhere: %d\n%s", code, out)
 	}
-	if out, code := slimOut(filepath.Join(root, "h.apk"), "-o", "."); code != 0 || !strings.HasSuffix(out, " -> "+filepath.Join(elsewhere, "h.slim.zip")+": 0.0 MB OK\n") {
+	if out, code := slimOut(filepath.Join(root, "h.apk"), "-o", "."); code != 0 || !strings.Contains(out, " -> "+filepath.Join(elsewhere, "h.slim.zip")+": 0.0 MB OK\n") {
 		t.Errorf("-o .: %d\n%s", code, out)
 	}
 	t.Chdir(t.TempDir())
@@ -1388,8 +1369,8 @@ func slimCanvasKept(t *testing.T, pkg, dest string) {
 // is slimmed: its copy keeps, whole, its bundle, stored, its metadata,
 // its native library and its manifest, and drops its other libraries
 // and dex code. It plays the same in both its languages, the game's
-// words included, and is the same app: beside the package, one of the
-// two is left out. A copy without its library is noted as one to
+// words included, and is the same app: beside the package, the package
+// is left out. A copy without its library is noted as one to
 // remake, as its reading looks for the library.
 func TestSlimIL2CPP(t *testing.T) {
 	resetCanvasGames(t)
@@ -1414,7 +1395,7 @@ func TestSlimIL2CPP(t *testing.T) {
 	}
 	writeTree(t, filepath.Dir(pkg), map[string][]byte{"alice.slim.zip": b})
 	_, notes := droppedIn(filepath.Dir(pkg), nil)
-	if len(notes) != 1 || !strings.Contains(notes[0], "left out: it is the same app as alice.apk, org.example.alice") {
+	if len(notes) != 1 || notes[0] != pkg+": left out: alice.slim.zip is its slim copy" {
 		t.Errorf("together: %q", notes)
 	}
 

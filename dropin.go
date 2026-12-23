@@ -101,7 +101,9 @@ type dropped struct {
 // two do, each takes its next, so an id depends on the apps there, not
 // on the files' names. A package with no manifest takes its file's name.
 // A package of an app a game folder there has, or a package before it
-// (by name, in any case) has, is left out, as is one with no id left.
+// (by name, in any case) has, is left out, as is one with no id left;
+// but a slim copy of a full package there is read in its place
+// (slimOrder), whatever their names.
 func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dropped, []string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -129,36 +131,44 @@ func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dro
 	}
 	pkgs := slices.DeleteFunc(slices.Clone(entries), func(e os.DirEntry) bool { return e.IsDir() || !isPackage(e.Name()) })
 	slices.SortStableFunc(pkgs, func(a, b os.DirEntry) int { return cmp.Compare(strings.ToLower(a.Name()), strings.ToLower(b.Name())) })
+	paths := make([]string, len(pkgs))
+	for i, e := range pkgs {
+		paths[i] = filepath.Join(dir, e.Name())
+	}
+	keys, metas := appKeys(paths)
+	paths, keys, why := slimOrder(paths, keys, metas)
 	var ps []dropped
 	var ids [][]string // each package's ids, best first
 	var notes []string
 	read := map[string]string{} // the package file read for each app
-	for _, e := range pkgs {
-		path := filepath.Join(dir, e.Name())
-		app := readApp(path)
+	for i, path := range paths {
+		key, name := keys[i], filepath.Base(path)
+		app, unity := key, ""
+		if id, ok := strings.CutPrefix(key, unityKey); ok {
+			app, unity = "", id
+		}
 		switch {
 		case app != "" && apps[app] != "":
 			notes = append(notes, fmt.Sprintf("%s: left out: it is the same app as the game folder %s/, %s", path, apps[app], app))
 			continue
-		case app != "" && read[app] != "":
-			notes = append(notes, fmt.Sprintf("%s: left out: it is the same app as %s, %s", path, read[app], app))
+		case key != "" && why[path] != "":
+			notes = append(notes, path+": "+why[path])
 			continue
-		case app != "":
-			read[app] = e.Name()
+		case app != "" && read[key] != "":
+			notes = append(notes, fmt.Sprintf("%s: left out: it is the same app as %s, %s", path, read[key], app))
+			continue
+		case unity != "" && read[key] != "": // the same game built for another system
+			notes = append(notes, fmt.Sprintf("%s: left out: it is the same Unity game as %s, %s", path, read[key], unity))
+			continue
+		case key != "":
+			read[key] = name
 		}
 		mine := appStoryIDs(app)
-		if app == "" { // a Unity build: its product name's
-			if id := unityID(unityZipData(path)); id != "" {
-				if read["\x00unity "+id] != "" { // the same game built for another system
-					notes = append(notes, fmt.Sprintf("%s: left out: it is the same Unity game as %s, %s", path, read["\x00unity "+id], id))
-					continue
-				}
-				read["\x00unity "+id] = e.Name()
-				mine = []string{id}
-			}
+		if unity != "" {
+			mine = []string{unity}
 		}
 		if len(mine) == 0 {
-			if id := cutID(cleanID(strings.TrimSuffix(e.Name(), filepath.Ext(e.Name())))); id != "" {
+			if id := cutID(cleanID(strings.TrimSuffix(name, filepath.Ext(name)))); id != "" {
 				mine = []string{id}
 			}
 		}
@@ -244,4 +254,143 @@ func droppedVariants(dir, path string) ([]variant, []string) {
 		}
 	}
 	return nil, notes
+}
+
+// appKeys is the app each of the package files pkgs is of, as
+// slimOrder groups them: its package id, else a Unity build's product
+// name after unityKey, else ""; and what each one's manifest gives.
+func appKeys(pkgs []string) ([]string, []appMeta) {
+	keys, metas := make([]string, len(pkgs)), make([]appMeta, len(pkgs))
+	for i, p := range pkgs {
+		metas[i] = readAppMeta(p)
+		keys[i] = metas[i].id
+		if keys[i] == "" {
+			if id := unityID(unityZipData(p)); id != "" {
+				keys[i] = unityKey + id
+			}
+		}
+	}
+	return keys, metas
+}
+
+// slimFirst is the package files pkgs of a game's folder, in the order
+// they are tried, in slimOrder's order, and why each is left out for a
+// slim copy; pkgs as they are, read no further, if none is a slim copy.
+func slimFirst(pkgs []string) ([]string, map[string]string) {
+	if len(pkgs) < 2 || !slices.ContainsFunc(pkgs, func(p string) bool { _, ok := slimRevisionOf(p); return ok }) {
+		return pkgs, nil
+	}
+	keys, metas := appKeys(pkgs)
+	pkgs, _, why := slimOrder(pkgs, keys, metas)
+	return pkgs, why
+}
+
+// unityKey starts the key slimOrder groups a Unity build with no
+// manifest by, before its product name (unityID).
+const unityKey = "\x00unity "
+
+// slimOrder is the package files pkgs, tried in this order, of the apps
+// keys gives ("" for none), with each app's package to read moved to
+// where that app's first package is, and keys in the same order; and,
+// by path, why each package is left out for a slim copy, the note's text
+// after "PATH: ". An app's package to read is its first, unless the
+// first full package of the app among them has a slim copy among them
+// (slimRevisionOf): then the first copy made from that full package's
+// version of the app, which its own manifest gives, and the full
+// package, and each other of that version, is left out, as the copy is
+// its slim copy. A copy of another version is left out, to be remade,
+// as is one from an older storyengine without its list (slimStaleNote),
+// and if all are, the full package is read. A package whose manifest
+// gives no version, as a Unity build's zip has none, is taken as of any
+// version. Of two full packages, or two copies, the first is read, and
+// a copy and its full package give the same story ids, as their app's.
+func slimOrder(pkgs, keys []string, metas []appMeta) ([]string, []string, map[string]string) {
+	groups := map[string][]int{}
+	for i, k := range keys {
+		if k != "" {
+			groups[k] = append(groups[k], i)
+		}
+	}
+	why := map[string]string{}
+	first := map[int]int{} // the package read, by where its app's first is
+	moved := map[int]bool{}
+	for _, is := range groups {
+		if len(is) < 2 {
+			continue
+		}
+		var fulls, slims []int
+		for _, i := range is {
+			if _, ok := slimRevisionOf(pkgs[i]); ok {
+				slims = append(slims, i)
+			} else {
+				fulls = append(fulls, i)
+			}
+		}
+		if len(fulls) == 0 || len(slims) == 0 {
+			continue
+		}
+		full, pick := fulls[0], -1
+		for _, s := range slims {
+			switch {
+			case !sameVersion(metas[s], metas[full]):
+				why[pkgs[s]] = fmt.Sprintf("left out: it is a slim copy of the app at %s, and %s beside it is at %s; %s",
+					versionText(metas[s]), filepath.Base(pkgs[full]), versionText(metas[full]), slimRemake)
+			case slimStaleNote(pkgs[s]) != "": // without files this storyengine reads, and no list to tell
+				why[pkgs[s]] = "left out: it is a " + slimStaleText
+			case pick < 0:
+				pick = s
+			}
+		}
+		if pick < 0 {
+			pick = full
+		} else {
+			for _, f := range fulls {
+				switch {
+				case f == full:
+					why[pkgs[f]] = fmt.Sprintf("left out: %s is its slim copy", filepath.Base(pkgs[pick]))
+				case sameVersion(metas[f], metas[pick]):
+					why[pkgs[f]] = fmt.Sprintf("left out: %s, of the same app, is read", filepath.Base(pkgs[pick]))
+				}
+			}
+		}
+		if pick != is[0] {
+			first[is[0]], moved[pick] = pick, true
+		}
+	}
+	if len(first) == 0 {
+		return pkgs, keys, why
+	}
+	var outPkgs, outKeys []string
+	for i := range pkgs {
+		if moved[i] {
+			continue
+		}
+		if p, ok := first[i]; ok {
+			outPkgs, outKeys = append(outPkgs, pkgs[p]), append(outKeys, keys[p])
+		}
+		outPkgs, outKeys = append(outPkgs, pkgs[i]), append(outKeys, keys[i])
+	}
+	return outPkgs, outKeys, why
+}
+
+// sameVersion reports whether two packages of one app, whose manifests
+// give the metas a and b, can be of one version of it: false only when
+// both name their version, and the names or the builds differ.
+func sameVersion(a, b appMeta) bool {
+	if a.version == "" && a.build == "" || b.version == "" && b.build == "" {
+		return true
+	}
+	return a.version == b.version && a.build == b.build
+}
+
+// versionText is the version of an app's package, of meta, as a note
+// gives it: its version name, and its build.
+func versionText(m appMeta) string {
+	switch {
+	case m.version == "":
+		return "build " + m.build
+	case m.build == "":
+		return "version " + m.version
+	}
+	return "version " + m.version + " (build " + m.build + ")"
 }

@@ -436,6 +436,11 @@ func (s *server) loadStories() error {
 	}
 	ds, notes := droppedIn(s.cfg.StoryDir, apps, s.warnStoryAccess)
 	scan.total = scan.done + 1 + len(ds) // those begun, and the packages
+	for _, n := range notes {
+		if strings.HasSuffix(n, slimRemake) { // a slim copy of another version than its full package's
+			s.log.Log("warning", strings.ReplaceAll(n, s.cfg.StoryDir+string(filepath.Separator), ""))
+		}
+	}
 	if len(notes) > 0 {
 		s.log.Printf("story packages in the stories folder: %s; run storyengine check -v for details", plural(len(notes), "package note", "package notes"))
 	}

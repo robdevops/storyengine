@@ -585,7 +585,10 @@ stays the same when the file is renamed:
   that package's saves stay under it: give the new one another name.
 - A second package of the same app is left out: the first by file name,
   in any case, is read, so to replace a game's package, remove the old
-  one. So is a package of an app a game folder's package is.
+  one; but a slim copy of the package is read in its place, whatever
+  their names, unless it was made from another version of the app (Slim
+  packages, below). So is a package of an app a game folder's package
+  is.
 - A package with no manifest, or one that can't be read, takes its
   file's name: `Alice Game.zip` is `alice-game`.
 - A zipped Unity build takes its product name, which its data folder or
@@ -860,7 +863,7 @@ used from before or skipped, and why.
 
 #### Slim packages
 
-`storyengine slim [PACKAGE|FOLDER] [-o OUT]` writes a slim copy of an Android
+`storyengine slim [-delete] [PACKAGE|FOLDER] [-o OUT]` writes a slim copy of an Android
 game package, or of a Unity build, zipped or in a folder (below): a package of the same layout, the same APKs by the same
 names (a zip of split APKs of a Unity build becomes one APK, below), holding only what storyengine reads of it, so that it takes a
 few MB in place of tens. Given a folder, or nothing for the current
@@ -905,8 +908,8 @@ The copy is for storyengine's own engine. The
 [web player](../web/README.md) reads more of a package: its `res/`
 pictures and split APKs for the app's look, its music and sounds, its
 fonts, splash and launcher icon. Given a slim copy, it plays the story
-in its own plain look, without music, sounds or the app's icon; give it
-the full package for those.
+in its own plain look, without the app's look (its pictures, fonts and
+icon), music or sounds; give it the full package for those.
 
 The copy is checked before it is written: each story read from it must
 be what the full package gives, as `storyengine check -v` reports it and
@@ -977,21 +980,82 @@ before. Remake each such copy once, from the full package, to give it
 its list; from then on it is noted only if storyengine reads a file it
 left out.
 
-By default the copy is written to the current folder, or to its
-`slim/` folder for a package in it, named for the package with
+By default the copy of a package the server reads, in the stories
+folder or a game's folder in it, is written beside the package, from
+wherever slim is run, where the server reads it in the package's place
+(below); of any other package, to the current folder, or to its
+`slim/` folder for a package in it; named for the package with
 `.slim.zip` in place of its extension (`game.apk` gives
-`game.slim.zip`); `-o OUT` names its file, or, for a folder (an
+`game.slim.zip`). `-o OUT` names its file, or, for a folder (an
 existing one, or a name ending in `/`), the folder to write it in by
-that name. A folder that isn't there is made. For a package
-in the stories folder, run from there, `-o` must be given, as a `slim/` folder
-there would be read as a game folder of its own. Its name must be a
-package's (`.apk`, `.zip`, `.xapk`, `.apks`, `.apkm`), and it is never
-written over the package. slim copies each fix file of the package
-(`PACKAGE.fix.XX.json`) beside the copy, named for the copy's name
-(`OUT.fix.XX.json`), so the same fixes apply to it; one already there
-with other fixes is left as it is. Put the copy in place of the full
-package, with its fix files: the two in one stories folder are the same
-app, and one is left out. Run as root, slim gives each file and folder
+that name. A folder that isn't there is made. In the stories folder,
+a `slim/` folder would be read as a game folder of its own;
+given the stories folder, slim writes each package's copy beside it,
+and skips the packages that are slim copies themselves (as it does in
+any folder it is given). Its name must be a package's (`.apk`, `.zip`,
+`.xapk`, `.apks`, `.apkm`), and it is never written over the package,
+nor, unless `-o` names it, over a file there that is not a copy of the
+same app, such as another package's copy. Of packages in a folder
+whose copies would have one name (`g.apk` and `g.zip`), only the first
+is slimmed; slim each other alone, naming its copy with `-o`. A slim
+copy is not slimmed: slim its full package.
+slim copies each fix file of the package (`PACKAGE.fix.XX.json`) beside
+the copy, named for the copy's name (`OUT.fix.XX.json`), so the same
+fixes apply to it; one already there with other fixes is left as it is.
+
+Once a package's copy is written, slim says the package can go: `you
+can now safely run rm PACKAGE`, with PACKAGE as you would type it where
+slim was run, to a POSIX shell (sh, bash, zsh: the release builds are
+for Linux), in single quotes if it holds a space, a quote or another
+character a shell reads, and starting with `./` if it starts with `-`.
+Of a package in the stories folder or a game's folder whose copy `-o`
+put anywhere but beside it, it says instead `PACKAGE: keep it, as its
+copy COPY is not beside it, where the server would read the copy in its
+place`: the server would go on reading the package, and deleting it
+would take its game away.
+For a package that is a symbolic link, it adds that rm deletes the
+link, not the file it links to. It says nothing of rm for a
+package one of whose fix files was not copied beside the copy, nor for
+a Unity build's folder.
+
+`-delete` deletes each package whose copy was written, once the copy, in
+its place, is the file checked, holds the same stories by their ids,
+each read, and leaves out nothing they read (as a copy's list says,
+above): `PACKAGE: deleted`. It keeps the package, and says why, if its
+copy was not written (refused, not playing the same, a copy of another
+app there, another package's copy of that name in a folder slimmed):
+`PACKAGE: not deleted, as no copy of it was written`; if the copy does
+not read back the same, or one of the package's fix files is not beside
+the copy, or, of a package the server reads, the copy is not beside it
+(as above): `PACKAGE: not deleted, as …`; and on an error removing it:
+`PACKAGE: can't be deleted: …`. Then slim exits 1. Given a folder, it
+deletes each package whose copy was written and keeps the others. It
+never deletes a slim copy (which is never slimmed), a fix file, the
+package's or the copy's, nor a Unity build's folder (`not deleted, as
+slim -delete deletes a package file, not a build's folder`); of a
+package that is a symbolic link it deletes the link only, and says so:
+`PACKAGE: deleted, the link only: FILE, which it linked to, is kept`.
+In the stories folder or a game's folder, the server already reads the
+copy beside it in place of the full package, so deleting the package
+while it runs changes nothing: its next reload reads the same stories, by the same ids, and
+saves go on.
+
+A package and its slim copy in one folder, the stories folder or a
+game's folder, are the same app, and storyengine reads the copy,
+whatever their names, leaving the full package out: `check` says
+`PACKAGE: left out: COPY is its slim copy`. The copy keeps the app's
+manifest, so it says which version of the app it was made from: if the
+full package beside it is another version (the app was updated), the
+full package is read, and the server logs, as a warning, and `check`
+says, `COPY: left out: it is a slim copy of the app at VERSION, and PACKAGE
+beside it is at VERSION; remake it with storyengine slim on the full
+package`. So is a copy made by an older storyengine that has no list
+of what it left out: `COPY: left out: it is a slim copy from an older
+storyengine; remake it with storyengine slim on the full package`.
+A copy and its package give the same story ids, as both
+are of one app, so saves stay with the story whichever is read. Of two
+full packages of one app, or two copies, the first by name is read.
+Run as root, slim gives each file and folder
 it makes the owner and group of the folder it is in; run as another
 user, they are that user's.
 

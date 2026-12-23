@@ -180,20 +180,28 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   ([details](docs/FORMAT.md#downloaded-fix-files)).
 - **Slim packages:** `storyengine slim PACKAGE` (or a folder, each
   package in it, or the Unity build in it; by default the current
-  folder) writes a copy of an Android game package, or of a Unity
-  build, zipped, in an Android package or in a folder,
-  holding only what storyengine reads of it, a few MB in place of
-  tens: its story files, code and the pictures its story shows,
-  without its sounds and music, or a build's player and libraries. It is written only if
-  every story plays the same from it, and storyengine reads it as any
-  package. Each copy lists the files it left out, so that a newer
+  folder, or beside the package in the stories folder, where the copy
+  is read and the full package left out) writes a copy of an Android
+  game package, or of a Unity build, zipped, in an Android package or
+  in a folder, holding only what storyengine reads of it, a few MB in
+  place of tens: its story files, code and the pictures its story
+  shows, without its sounds and music, or a build's player and
+  libraries. It is written only if every story plays the same from it,
+  and storyengine reads it as any package. Each copy lists the files it left out, so that a newer
   storyengine that reads one of them notes that copy, and only that
   one, in the log and in `storyengine check`, to be made again from
   the full package. A copy made before copies held their list is noted
   instead whenever slim starts keeping more; remake it once to give it
   its list. It is for storyengine's own engine: the
   [web player](web/README.md) needs the full package for the app's
-  look, music, sounds and fonts
+  look, music and sounds. For a package in the stories folder or a
+  game's folder, the copy is written beside it, from wherever slim is
+  run, and the server reads the copy in its place. Once a copy is
+  written, slim gives the `rm` command that deletes the full package,
+  which you no longer need but for the web player (none if `-o` put the
+  copy where the server would not read it); `storyengine slim -delete`
+  deletes it itself, once the copy reads back with the same stories,
+  and keeps it, saying why, if anything failed
   ([details](docs/FORMAT.md#slim-packages)).
 
 ## Supported formats

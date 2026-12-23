@@ -470,18 +470,22 @@ func manifestMeta(b []byte) appMeta {
 
 // readApp is the app's package id of the package file at path, as
 // readPackage gives it, without reading its story files.
-func readApp(path string) string {
+func readApp(path string) string { return readAppMeta(path).id }
+
+// readAppMeta is the app's package id and version of the package at
+// path, as readApp reads them; none if it has no manifest with an id.
+func readAppMeta(path string) appMeta {
 	zr, err := zip.OpenReader(path)
 	if err != nil {
-		return ""
+		return appMeta{}
 	}
 	defer zr.Close()
 	z, _, done, err := appZip(path, &zr.Reader)
 	if err != nil {
-		return ""
+		return appMeta{}
 	}
 	defer done()
-	return manifestApp(z)
+	return manifestMeta(manifestOf(z))
 }
 
 // mainAPK is the APK in a zip of split APKs with the game's assets:
@@ -999,6 +1003,33 @@ func sharedFiles(pkg string) (*pkgFiles, error) {
 		old.retire()
 	}
 	return files, nil
+}
+
+// forgetSharedPkg retires the shared files of the package at pkg, by
+// any path naming it as pkg does, so that it is not held open as it is
+// deleted: Windows deletes no file that is open.
+func forgetSharedPkg(pkg string) {
+	abs, err := filepath.Abs(pkg)
+	if err != nil {
+		return
+	}
+	sharedMu.Lock()
+	var gone []*sharedPkg
+	for p, s := range sharedPkgs {
+		if a, err := filepath.Abs(p); err == nil && a == abs {
+			gone = append(gone, s)
+			delete(sharedPkgs, p)
+		}
+	}
+	sharedMu.Unlock()
+	for _, s := range gone {
+		s.mu.Lock()
+		if s.files != nil {
+			s.files.retire()
+			s.files = nil
+		}
+		s.mu.Unlock()
+	}
 }
 
 // forgetShared retires every package's files and empties the registry,
