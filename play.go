@@ -3672,7 +3672,7 @@ func (s *server) langPress(c *addon.Context, kind, rest string) addon.Result {
 			s.mu.Unlock()
 			return addon.Text("That button is out of date.")
 		}
-		s.queue(addon.Op{Op: "buttons", Chat: c.Chat, Post: ch.ListPost, Text: menuText, Buttons: rows})
+		s.queue(addon.Op{Op: "buttons", Chat: c.Chat, Post: ch.ListPost, Text: fmt.Sprintf(menuText, e.title), Buttons: rows})
 	} else {
 		if !slices.Contains(codesOf(es), arg) {
 			s.mu.Unlock()

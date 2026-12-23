@@ -775,10 +775,11 @@ const (
 	langPress = "ll"
 )
 
-// The texts of a list's post: the list, and its language menu.
+// The texts of a list's post: the list, and the language menu of the
+// story whose title it is given.
 const (
 	listText = "📚 Pick a story:"
-	menuText = "🌐 Pick a language:"
+	menuText = "🌐 Pick a language for %s:"
 )
 
 // entry is a line of the story list: a story, or a story in several

@@ -126,7 +126,7 @@ func TestLangList(t *testing.T) {
 		{{Label: "🇩🇪 Deutsch", Data: "ll.1.de"}},
 		{{Label: "🇬🇧 English", Data: "ll.1.en", Highlight: true}},
 	}
-	if menu.Text != menuText || !reflect.DeepEqual(menu.Buttons, want) {
+	if menu.Text != "🌐 Pick a language for Alice and Bob:" || !reflect.DeepEqual(menu.Buttons, want) {
 		t.Fatalf("menu %+v", menu)
 	}
 
