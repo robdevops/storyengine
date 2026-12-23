@@ -1429,13 +1429,16 @@ their code, below).
   code need .NET code.
 - **Id and title:** in a game folder, the folder's name in English,
   `garden_en`; dropped into the stories folder, its product name's
-  (A package in the stories folder itself, above). Its title is the
-  product name, the data folder's or macOS app's name, in title case.
+  (A package in the stories folder itself, above). Its title is, in an
+  Android package, the app's name, as its manifest gives it, in the
+  story's language where it has one, as for an app's Twee or ink story;
+  else the product name, the data folder's or macOS app's name, in title
+  case; else the name of the folder or package it was found by.
 - **Languages:** a build made with IL2CPP whose SceneCanvas lines are
   I2 Localization terms is a story in each of the I2 sources' languages
   storyengine has, `garden_en`, `garden_de`…, English first, then in the
-  sources' order, all of the same title. A language's I2 code is cut at
-  its first `-` or `_`, so `pt-BR` is `garden_pt`; a second of the same
+  sources' order, each titled in its language as above. A language's
+  I2 code is cut at its first `-` or `_`, so `pt-BR` is `garden_pt`; a second of the same
   language, one storyengine has none for, and a disabled or unloaded one
   are left out, and check notes each. With no I2 source it is one story,
   `garden_en`, each line its term. Any other build, one made with Mono

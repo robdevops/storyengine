@@ -1138,3 +1138,97 @@ func sum(m map[string]int) int {
 	}
 	return n
 }
+
+// unityTitle titles st, the story of v, a Unity build's, as an app's
+// stories are titled (readInk): by the name its Android manifest gives
+// the app, in the story's language where it has one; a build with no
+// manifest, or none that can be read, keeps the title its variant has,
+// the product name of its data folder, or the name it was found by.
+func unityTitle(v variant, st *story.Story) {
+	if label := unityApp(v.unity).label(v.id); label != "" {
+		st.Title = label
+		st.Derived = append(st.Derived, "derived title: the app's name, from its manifest, in the story's language where it has one")
+	}
+}
+
+// unityAndroidData is where an Android package keeps a Unity build's
+// data folder, from the package's root.
+const unityAndroidData = "assets/bin/Data"
+
+// unityApp is the Android package that holds the Unity build whose data
+// folder is data, as v.unity has it, its files read from the package's
+// root: nil if the data folder isn't where an Android package keeps it.
+// Only its manifest and resource table are read (label), through the
+// build's files, so that slim keeps them.
+func unityApp(data string) *pkgApp {
+	_, dir, inZip := strings.Cut(data, "!")
+	if !inZip {
+		dir = filepath.ToSlash(data)
+	}
+	apk, dir, nested := strings.Cut(dir, "!")
+	if !nested {
+		dir, apk = apk, ""
+	}
+	if !strings.EqualFold(path.Base(path.Dir(path.Dir(dir))), "assets") || !strings.EqualFold(path.Base(path.Dir(dir)), "bin") || !strings.EqualFold(path.Base(dir), "Data") {
+		return nil
+	}
+	root := strings.TrimSuffix(path.Dir(path.Dir(path.Dir(dir))), ".")
+	if root != "" && !strings.HasSuffix(root, "/") {
+		root += "/"
+	}
+	if !inZip {
+		return &pkgApp{open: func(name string, limit uint64) ([]byte, error) {
+			return readFileUpTo(filepath.FromSlash(root+name), limit)
+		}}
+	}
+	return &pkgApp{open: func(name string, limit uint64) ([]byte, error) {
+		ub, err := openUnity(data, false)
+		if err != nil {
+			return nil, err
+		}
+		defer ub.Close()
+		u, ok := ub.fs.(*unityZipFS)
+		if !ok {
+			return nil, fmt.Errorf("%w: %q", unity.ErrMissing, name)
+		}
+		name = root + name
+		if apk != "" {
+			name = apk + "!" + name
+		}
+		if !u.has(name) { // not noted as missed: a build need not be an app's
+			return nil, fmt.Errorf("%w: %q", unity.ErrMissing, name)
+		}
+		r, n, err := u.openRoot(name)
+		if err != nil {
+			return nil, err
+		}
+		if c, ok := r.(io.Closer); ok {
+			defer c.Close()
+		}
+		if n < 0 || uint64(n) > limit {
+			return nil, fmt.Errorf("%s is over %d MB", name, limit>>20)
+		}
+		b := make([]byte, n)
+		if _, err := r.ReadAt(b, 0); err != nil && !(errors.Is(err, io.EOF) && n == 0) {
+			return nil, err
+		}
+		return b, nil
+	}}
+}
+
+// readFileUpTo reads the file at name, if it is no more than limit bytes.
+func readFileUpTo(name string, limit uint64) ([]byte, error) {
+	f, err := os.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))
+	if err != nil {
+		return nil, err
+	}
+	if uint64(len(b)) > limit {
+		return nil, fmt.Errorf("%s is over %d MB", filepath.Base(name), limit>>20)
+	}
+	return b, nil
+}

@@ -23,6 +23,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/robdevops/storyengine/internal/arsc/arsctest"
+	"github.com/robdevops/storyengine/internal/axml/axmltest"
 	"github.com/robdevops/storyengine/internal/clr"
 	"github.com/robdevops/storyengine/internal/crunch"
 	"github.com/robdevops/storyengine/internal/crunch/crunchtest"
@@ -1548,8 +1550,16 @@ func TestUnityMonoKept(t *testing.T) {
 // data.unity3d stored in base.apk if storeData.
 func splitUnity(t *testing.T, dir string, noLib, storeData bool) string {
 	t.Helper()
+	return splitUnityWith(t, dir, noLib, storeData, nil)
+}
+
+// splitUnityWith is splitUnity, with the files of app, by their names in
+// base.apk, in place of its own.
+func splitUnityWith(t *testing.T, dir string, noLib, storeData bool, app map[string][]byte) string {
+	t.Helper()
 	bin, meta := glueIL2CPP(t)
 	base := map[string][]byte{glueAndroid + "/Managed/Metadata/global-metadata.dat": meta, "AndroidManifest.xml": []byte("manifest")}
+	maps.Copy(base, app)
 	for n, b := range glueData(glueLangs("de", "en")) {
 		base[glueAndroid+"/"+n] = b
 	}
@@ -1781,4 +1791,79 @@ func TestSplitNames(t *testing.T) {
 	if n, err := r.ReadAt(b, 12); n != 2 || err != io.EOF {
 		t.Errorf("read past the end: %d %v", n, err)
 	}
+}
+
+// unityAppFiles are an Android package's manifest and resource table that
+// name the app "Alice and Bob", and "Alice und Bob" in German.
+func unityAppFiles() map[string][]byte {
+	manifest := axmltest.Tree(axmltest.Element{Name: "manifest"},
+		axmltest.Element{Name: "application", Attrs: []axmltest.Attr{{Res: 0x01010001, Type: 1, Data: 0x7f080001}}})
+	table := arsctest.Table(
+		arsctest.Entry{ID: 0x7f080001, Type: "string", Path: "Alice and Bob"},
+		arsctest.Entry{ID: 0x7f080001, Type: "string", Path: "Alice und Bob", Lang: "de"})
+	return map[string][]byte{"AndroidManifest.xml": manifest, "resources.arsc": table}
+}
+
+// TestUnityTitleFromManifest: a Unity build in an Android package is
+// titled as an app's stories are, by the name its manifest gives the
+// app, in the story's language where it has one: in a zip of split APKs,
+// in an APK, and in an APK unpacked into a folder. A build whose
+// manifest names nothing keeps the title its variant has.
+func TestUnityTitleFromManifest(t *testing.T) {
+	want := map[string]string{"alice_en": "Alice and Bob", "alice_de": "Alice und Bob"}
+	titles := func(t *testing.T, vs []variant, want map[string]string) {
+		t.Helper()
+		if len(vs) != len(want) {
+			t.Fatalf("ids %v", ids(vs))
+		}
+		for _, v := range vs {
+			st, err := readVariant(v)
+			if err != nil {
+				t.Fatalf("%s: %v", v.id, err)
+			}
+			if st.Title != want[v.id] {
+				t.Errorf("%s: title %q, want %q", v.id, st.Title, want[v.id])
+			}
+			derived := slices.ContainsFunc(st.Derived, func(d string) bool { return strings.HasPrefix(d, "derived title:") })
+			if derived != (want[v.id] != v.title) {
+				t.Errorf("%s: derived %q", v.id, st.Derived)
+			}
+		}
+	}
+	t.Run("split", func(t *testing.T) {
+		resetCanvasGames(t)
+		p := splitUnityWith(t, t.TempDir(), false, true, unityAppFiles())
+		stop := traceUnityStart(p)
+		vs, _ := scanPackage(p, "alice")
+		titles(t, vs, want)
+		if traced := stop(); !traced["base.apk!AndroidManifest.xml"] || !traced["base.apk!resources.arsc"] { // so slim keeps them
+			t.Errorf("traced %v", slices.Sorted(maps.Keys(traced)))
+		}
+	})
+	bin, meta := glueIL2CPP(t)
+	apk := map[string][]byte{glueAndroid + "/Managed/Metadata/global-metadata.dat": meta, "lib/arm64-v8a/libil2cpp.so": bin}
+	for n, b := range glueData(glueLangs("de", "en")) {
+		apk[glueAndroid+"/"+n] = b
+	}
+	maps.Copy(apk, unityAppFiles())
+	t.Run("apk", func(t *testing.T) {
+		resetCanvasGames(t)
+		dir := t.TempDir()
+		writeTree(t, dir, map[string][]byte{"alice.apk": zipBytes(t, apk, true)})
+		vs, _ := scanPackage(filepath.Join(dir, "alice.apk"), "alice")
+		titles(t, vs, want)
+	})
+	t.Run("folder", func(t *testing.T) {
+		resetCanvasGames(t)
+		dir := filepath.Join(t.TempDir(), "alice")
+		writeTree(t, dir, apk)
+		vs, _ := scanFolder(dir)
+		titles(t, vs, want)
+	})
+	t.Run("no name", func(t *testing.T) {
+		resetCanvasGames(t)
+		p := splitUnity(t, t.TempDir(), false, true)
+		vs, _ := scanPackage(p, "alice")
+		titles(t, vs, map[string]string{"alice_en": vs[0].title, "alice_de": vs[0].title})
+	})
 }

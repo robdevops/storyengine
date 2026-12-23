@@ -286,10 +286,15 @@ func passageIn(pkg map[string][]byte, path string) bool {
 func readVariant(v variant) (*story.Story, error) {
 	switch v.readerEngine() {
 	case unityEngine:
+		read := readUnity
 		if v.unityLang != "" {
-			return readUnityLang(v)
+			read = readUnityLang
 		}
-		return readUnity(v)
+		st, err := read(v)
+		if err == nil {
+			unityTitle(v, st)
+		}
+		return st, err
 	case tweeEngine:
 		return readTwee(v)
 	case graphEngine:
