@@ -170,7 +170,7 @@ func lineSystem(text string) (string, bool) {
 // draftText is d as posted: its prefix in bold, then its spans, each
 // struck one in "~~", its spaces outside them. A sent one is the reader's
 // line as any other (outboundLine): its prefix, or "You", in bold, then
-// its text as a reply (asReply).
+// its text.
 func draftText(d story.Draft) string {
 	var b strings.Builder
 	if d.Sent {
@@ -179,9 +179,7 @@ func draftText(d story.Draft) string {
 			who = "You"
 		}
 		b.WriteString("**" + who + "**: ")
-		var t strings.Builder
-		writeSpans(&t, d.Spans)
-		b.WriteString(asReply(t.String()))
+		writeSpans(&b, d.Spans)
 		return b.String()
 	}
 	if d.Prefix != "" {

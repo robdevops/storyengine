@@ -64,8 +64,8 @@ func TestDraftText(t *testing.T) {
 		{story.Draft{Prefix: "Draft", Spans: []story.TextSpan{{Text: "I like "}, {Kind: story.SpanStruck, Text: "tea"}, {Kind: story.SpanInserted, Text: " cake"}}}, "**Draft:** I like ~~tea~~ cake"},
 		{story.Draft{Prefix: "Draft", Spans: []story.TextSpan{{Text: "I "}, {Kind: story.SpanStruck, Text: "bake "}, {Kind: story.SpanInserted, Text: "make "}, {Text: "bread"}}}, "**Draft:** I ~~bake~~ make bread"},
 		{story.Draft{Prefix: "Draft", Spans: []story.TextSpan{{Kind: story.SpanStruck, Text: "bye for now"}}, Left: true}, "**Draft:** ~~bye for now~~"},
-		{story.Draft{Prefix: "Bob", Spans: []story.TextSpan{{Text: "I like cake"}}, Sent: true}, "**Bob**: _I like cake_"},
-		{story.Draft{Spans: []story.TextSpan{{Text: "ok"}}, Sent: true}, "**You**: _ok_"},
+		{story.Draft{Prefix: "Bob", Spans: []story.TextSpan{{Text: "I like cake"}}, Sent: true}, "**Bob**: I like cake"},
+		{story.Draft{Spans: []story.TextSpan{{Text: "ok"}}, Sent: true}, "**You**: ok"},
 		{story.Draft{Spans: []story.TextSpan{{Text: "ok"}}}, "ok"},
 	} {
 		if got := draftText(c.d); got != c.want {
@@ -343,10 +343,10 @@ func testDraftsEdited(t *testing.T, network string, turn func(*story.Turn)) {
 		"post **Alice:** Cake or tea?",
 		"post **Draft:** I like tea",
 		"edit **Draft:** I like tea > **Draft:** I like ~~tea~~ cake",
-		"edit **Draft:** I like tea > **Bob**: _I like cake_",
+		"edit **Draft:** I like tea > **Bob**: I like cake",
 		"post **Draft:** see you",
 		"edit **Draft:** see you > **Draft:** ~~see you~~",
-		"post **Bob**: _bye_",
+		"post **Bob**: bye",
 	}
 	if len(got) < len(want) || !slices.Equal(got[:len(want)], want) {
 		t.Fatalf("ops %q", got)
@@ -374,13 +374,13 @@ func TestDraftsEditLimits(t *testing.T) {
 			"post **Alice:** Cake or tea?",
 			"post **Draft:** I like tea",
 			"edit **Draft:** I like tea > **Draft:** I like ~~tea~~ cake",
-			"post **Bob**: _I like cake_",
+			"post **Bob**: I like cake",
 		}},
 		{"window", window, time.Second, []string{
 			"post **Alice:** Cake or tea?",
 			"post **Draft:** I like tea",
 			"post **Draft:** I like ~~tea~~ cake",
-			"post **Bob**: _I like cake_",
+			"post **Bob**: I like cake",
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -550,7 +550,7 @@ func TestDraftsRestarted(t *testing.T) {
 	}
 	r.clock.advance(time.Minute)
 	got = draftOps(r.ops(), ids)
-	if len(got) < 2 || got[0] != "post **Draft:** I like ~~tea~~ cake" || got[1] != "edit **Draft:** I like ~~tea~~ cake > **Bob**: _I like cake_" {
+	if len(got) < 2 || got[0] != "post **Draft:** I like ~~tea~~ cake" || got[1] != "edit **Draft:** I like ~~tea~~ cake > **Bob**: I like cake" {
 		t.Fatalf("after the restart %q", got)
 	}
 }

@@ -143,7 +143,7 @@ reports. Neither prints any of the text.
   line, wholly in square brackets ("[Bob is away]"), which nobody
   types: it comes 2 seconds after the line before. A line of the story's player speaker (`player speaker:` in
   `StorySettings`) is the reader's own: posted as a chosen reply is,
-  "You: _Hello, Bob._", with no "typing…", 2 seconds after the line
+  "You: Hello, Bob.", with no "typing…", 2 seconds after the line
   before, and the line after it waits the pace's first wait, as after
   a choice. One just before a choice is posted on its own, and the
   choice is asked as one with no line before it.
@@ -456,7 +456,7 @@ buttons on the message that asks the question.
   in the message too. Larger choice sets use multiple buttons per row.
   Beyond 25 choices, answer by typing a listed letter or number.
 - **After a choice:** by a press, `/pick` or a typed answer, a
-  choice answered with a reader's line of its own ("You: _…_") posts it,
+  choice answered with a reader's line of its own ("You: …") posts it,
   unless what was typed is that line already. The
   buttons stay, the one chosen highlighted as "✓ Go left". Pressing one
   is changing a past choice (below).
@@ -492,7 +492,7 @@ buttons on the message that asks the question.
 
 The engine decides by each chat's own context (`buttons`), never by
 network name. On Signal there are no buttons: the question lists the
-choices, lettered, each in italics as the player's own reply ("a. _Go
+choices, lettered, each in italics ("a. _Go
 left_"; plain if its text has `_` or `*`), and the player answers by typing a letter or in their
 own words (see Typed answers). `/pick a` works too (a number still works, counting the lines as
 listed), but isn't shown.
@@ -546,7 +546,7 @@ answers come to it rather than the bot's model.
     stands for what they said, so the story's voices stay the story's;
     `/pick` answers nothing either. A press in a DM of a choice whose
     reply (`[[Yes^Loud and clear|Next]]`) differs from its text posts the
-    reply, as the player's: "You: _Loud and clear_". One model request per
+    reply, as the player's: "You: Loud and clear". One model request per
     chat runs at a time.
 - **No choice open:** no answer: the other side is busy, so the message
   sits there unread. In a paused story, it carries on, as `/story` does.

@@ -296,7 +296,7 @@ func TestEnginePlay(t *testing.T) {
 	}
 	r.clock.advance(time.Minute)
 	ops := r.ops()
-	if got := postsOf(ops); !slices.Equal(got, []string{"**Alice:** Hi Bob, are you awake?", "**You**: _Barely._", "**Alice:** Look at this."}) {
+	if got := postsOf(ops); !slices.Equal(got, []string{"**Alice:** Hi Bob, are you awake?", "**You**: Barely.", "**Alice:** Look at this."}) {
 		t.Fatalf("the start %q", got)
 	}
 	if p := r.playOf(bobChat); p.Passage != story.EngineGo || p.State == nil || p.Visits != nil || p.Mark != nil {
@@ -304,7 +304,7 @@ func TestEnginePlay(t *testing.T) {
 	}
 	ops = r.answer(bobChat, ops, "Coffee?")
 	got := postsOf(ops)
-	if !slices.Equal(got, []string{"**You**: _Coffee, please._", "**Alice:** Coffee sounds good.", "**Alice:** Give me ten minutes.", "_[Alice is DOZING]_"}) {
+	if !slices.Equal(got, []string{"**You**: Coffee, please.", "**Alice:** Coffee suits Alice.", "**Alice:** The kettle wants ten more minutes.", "_[Alice is DOZING]_"}) {
 		t.Fatalf("after coffee %q", got)
 	}
 	if !slices.ContainsFunc(ops, func(o outboxOp) bool {
@@ -318,7 +318,7 @@ func TestEnginePlay(t *testing.T) {
 	}
 	r.clock.advance(10 * time.Minute)
 	ops = r.ops()
-	if got := postsOf(ops); !slices.Equal(got, []string{"**Alice:** Back. Did you sleep?", "**Alice:** Listen.", "**You**: _Nice._", "_[Choices]_"}) {
+	if got := postsOf(ops); !slices.Equal(got, []string{"**Alice:** Back. Has Bob napped?", "**Alice:** Listen.", "**You**: Nice.", "_[Choices]_"}) {
 		t.Fatalf("days two and three %q", got)
 	}
 	p := r.playOf(bobChat)
@@ -394,7 +394,7 @@ func TestEngineRewind(t *testing.T) {
 		t.Fatalf("the state %x, the mark's %x, want %x", p.State, at, want)
 	}
 	r.clock.advance(time.Minute)
-	if got := r.posts(); !slices.Equal(got, []string{"**Alice:** Back. Did you sleep?", "**Alice:** Listen.", "**You**: _Nice._", "a. _Stay._\nb. _Leave._"}) {
+	if got := r.posts(); !slices.Equal(got, []string{"**Alice:** Back. Has Bob napped?", "**Alice:** Listen.", "**You**: Nice.", "a. _Stay._\nb. _Leave._"}) {
 		t.Fatalf("after the rewind %q", got)
 	}
 	if p := r.playOf(bobChat); len(p.Reached) != 2 || p.Reached[1].Label != "Day 3" {

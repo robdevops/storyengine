@@ -67,7 +67,7 @@ type fakeChoice struct {
 // "start".
 func (f *Fake) script() map[string]*fakeNode {
 	v2 := f.Version >= 2
-	cafe := []fakeLine{{text: "Coffee sounds good."}, {text: "Give me ten minutes.", beat: 2 * time.Second}}
+	cafe := []fakeLine{{text: "Coffee suits Alice."}, {text: "The kettle wants ten more minutes.", beat: 2 * time.Second}}
 	if v2 {
 		cafe = append(cafe, fakeLine{text: "Maybe twenty."})
 	}
@@ -85,7 +85,7 @@ func (f *Fake) script() map[string]*fakeNode {
 			},
 		},
 		"cafe":  {lines: cafe, delay: 10 * time.Minute, to: "cafe2"},
-		"cafe2": {mark: 2, lines: []fakeLine{{text: "Back. Did you sleep?"}}, cut: true, to: "evening"},
+		"cafe2": {mark: 2, lines: []fakeLine{{text: "Back. Has Bob napped?"}}, cut: true, to: "evening"},
 		"evening": {
 			mark:  3,
 			lines: []fakeLine{{text: "Listen.", audio: "hello_1"}, {text: "Nice.", player: true}},

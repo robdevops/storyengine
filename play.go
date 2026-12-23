@@ -3031,11 +3031,11 @@ func (s *server) namedLocked(p *play, text string) string {
 
 // outboundLine formats a line posted by the bot on behalf of the player.
 func outboundLine(text string) string {
-	return "**You**: " + asReply(text)
+	return "**You**: " + text
 }
 
-// asReply is a listed choice's text in italics, as the player's own reply;
-// plain where it is empty or has a mark of its own (_ or *), which the
+// asReply is a listed choice's text in italics, to set it apart; plain
+// where it is empty or has a mark of its own (_ or *), which the
 // italics would break.
 func asReply(text string) string {
 	t := strings.TrimSpace(text)

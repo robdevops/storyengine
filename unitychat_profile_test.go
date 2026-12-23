@@ -52,7 +52,7 @@ func TestChatProfile(t *testing.T) {
 	}
 	r.reply("  Alice Liddell-Smith", bobChat, bob)
 	r.clock.advance(time.Minute)
-	if p := r.posts(); !slices.Equal(p, []string{"**You**: _Alice Liddel_", "Your screen name? …\n" + typeHint}) {
+	if p := r.posts(); !slices.Equal(p, []string{"**You**: Alice Liddel", "Your screen name? …\n" + typeHint}) {
 		t.Fatalf("the name cut to twelve %q", p)
 	}
 	r.reply("bob99", bobChat, bob)
@@ -64,7 +64,7 @@ func TestChatProfile(t *testing.T) {
 			got = append(got, fmt.Sprintf("%s %d", o.Text, len(o.Images)))
 		}
 	}
-	if !slices.Equal(got, []string{"**You**: _bob99_ 0", "_Pick your icon for this chapter._ 0", "_a_ 1", "_b_ 1"}) {
+	if !slices.Equal(got, []string{"**You**: bob99 0", "_Pick your icon for this chapter._ 0", "_a_ 1", "_b_ 1"}) {
 		t.Fatalf("the icons %q", got)
 	}
 	r.clock.advance(time.Minute)
@@ -79,7 +79,7 @@ func TestChatProfile(t *testing.T) {
 		}
 	}
 	if !slices.Contains(lines, "**Alice:** Nice hat") || !slices.Contains(lines, "**Alice:** Alice Liddel waves") ||
-		!slices.Contains(lines, "**bob99**: _Yes Alice_") {
+		!slices.Contains(lines, "**bob99**: Yes Alice") {
 		t.Errorf("the chapter %q", lines)
 	}
 }
@@ -188,14 +188,14 @@ func TestChatNamesGiven(t *testing.T) {
 	}
 	r.clock.advance(time.Minute)
 	ops = r.answer(bobChat, ops, "Alice")
-	if got := postsOf(ops); len(got) < 2 || got[0] != "**You**: _Alice_" || got[1] != "_Pick your icon for this chapter._" {
+	if got := postsOf(ops); len(got) < 2 || got[0] != "**You**: Alice" || got[1] != "_Pick your icon for this chapter._" {
 		t.Fatalf("after the name %q", got)
 	}
 	if !marked(ops, "✓ Alice") {
 		t.Errorf("the name's button not marked: %+v", ops)
 	}
 	lines := r.chapterLines(ops)
-	if !slices.Contains(lines, "**Alice:** Alice waves") || !slices.Contains(lines, "**bob_99**: _Yes Alice_") {
+	if !slices.Contains(lines, "**Alice:** Alice waves") || !slices.Contains(lines, "**bob_99**: Yes Alice") {
 		t.Errorf("the chapter %q", lines)
 	}
 	if l := r.logs.String(); strings.Contains(l, namesHint) || strings.Contains(l, handlesHint) {
@@ -225,14 +225,14 @@ func TestChatNamesTypedOver(t *testing.T) {
 	r.replyNamed("Alice", "Bobbington-Smythe Jones", "")
 	r.clock.advance(time.Minute)
 	ops = r.ops()
-	if got := postsOf(ops); len(got) < 2 || got[0] != "**You**: _Alice_" || got[1] != "_Pick your icon for this chapter._" {
+	if got := postsOf(ops); len(got) < 2 || got[0] != "**You**: Alice" || got[1] != "_Pick your icon for this chapter._" {
 		t.Fatalf("after the name %q", got)
 	}
 	if !marked(ops, "✓ Alice") {
 		t.Errorf("the name's button not marked: %+v", ops)
 	}
 	lines := r.chapterLines(ops)
-	if !slices.Contains(lines, "**Alice:** Alice waves") || !slices.Contains(lines, "**Bobbington-S**: _Yes Alice_") {
+	if !slices.Contains(lines, "**Alice:** Alice waves") || !slices.Contains(lines, "**Bobbington-S**: Yes Alice") {
 		t.Errorf("the chapter %q", lines)
 	}
 }
@@ -250,7 +250,7 @@ func TestChatNamesLetter(t *testing.T) {
 		}
 		r.replyNamed(c.typed, "Bob Jones", "")
 		r.clock.advance(time.Minute)
-		if got := r.posts(); len(got) < 2 || got[0] != "**You**: _"+c.want+"_" || got[1] != "_Pick your icon for this chapter._" {
+		if got := r.posts(); len(got) < 2 || got[0] != "**You**: "+c.want || got[1] != "_Pick your icon for this chapter._" {
 			t.Errorf("%q: after the name %q", c.typed, got)
 		}
 		kept, _ := r.playOf(bobChat).Vars[chatstory.Kept].(string)
@@ -272,7 +272,7 @@ func TestChatNamesHint(t *testing.T) {
 	}
 	r.reply("Alice", bobChat, bob)
 	r.clock.advance(time.Minute)
-	if p := r.posts(); !slices.Equal(p, []string{"**You**: _Alice_", "Your screen name? …\n" + typeHint}) {
+	if p := r.posts(); !slices.Equal(p, []string{"**You**: Alice", "Your screen name? …\n" + typeHint}) {
 		t.Fatalf("after the name %q", p)
 	}
 	r.reply("bob99", bobChat, bob)
@@ -365,10 +365,10 @@ func TestChatNamesResume(t *testing.T) {
 		t.Fatalf("resumed %q", p)
 	}
 	ops = r.answer(bobChat, ops, "Alice")
-	if p := postsOf(ops); len(p) < 2 || p[0] != "**You**: _Alice_" || p[1] != "_Pick your icon for this chapter._" {
+	if p := postsOf(ops); len(p) < 2 || p[0] != "**You**: Alice" || p[1] != "_Pick your icon for this chapter._" {
 		t.Errorf("after the name %q", p)
 	}
-	if lines := r.chapterLines(ops); !slices.Contains(lines, "**bob99**: _Yes Alice_") {
+	if lines := r.chapterLines(ops); !slices.Contains(lines, "**bob99**: Yes Alice") {
 		t.Errorf("the chapter %q", lines)
 	}
 
@@ -386,7 +386,7 @@ func TestChatNamesResume(t *testing.T) {
 		t.Fatalf("resumed at the screen name %q", p)
 	}
 	ops = r.answer(bobChat, ops, "Alice")
-	if lines := r.chapterLines(ops); !slices.Contains(lines, "**Alice:** Bob waves") || !slices.Contains(lines, "**Alice**: _Yes Alice_") {
+	if lines := r.chapterLines(ops); !slices.Contains(lines, "**Alice:** Bob waves") || !slices.Contains(lines, "**Alice**: Yes Alice") {
 		t.Errorf("the chapter %q", lines)
 	}
 }
@@ -405,7 +405,7 @@ func TestChatNamesOfferRestart(t *testing.T) {
 	}
 	r.restartWith(map[string]*story.Story{"chat": st})
 	ops = r.answer(bobChat, ops, "Bob")
-	if got := postsOf(ops); len(got) < 1 || got[0] != "**You**: _Bob_" {
+	if got := postsOf(ops); len(got) < 1 || got[0] != "**You**: Bob" {
 		t.Errorf("pressed after a restart %q", got)
 	}
 
@@ -419,7 +419,7 @@ func TestChatNamesOfferRestart(t *testing.T) {
 	in := from(bobChat, bob, r.clock.Now()) // a reply the chat network gives no names with
 	r.c.tool(replyTool, map[string]string{"text": "a"}, in)
 	r.clock.advance(time.Minute)
-	if got := r.posts(); len(got) < 1 || got[0] != "**You**: _Bob_" {
+	if got := r.posts(); len(got) < 1 || got[0] != "**You**: Bob" {
 		t.Errorf("typed a after a restart %q", got)
 	}
 }
@@ -432,7 +432,7 @@ func TestChatNamesHandleCut(t *testing.T) {
 	r.storyNamed("chat", "Alice", "abcdefghijk_lm")
 	r.clock.advance(time.Minute)
 	ops := r.answer(bobChat, r.ops(), "Alice")
-	if lines := r.chapterLines(ops); !slices.Contains(lines, "**abcdefghijk**: _Yes Alice_") {
+	if lines := r.chapterLines(ops); !slices.Contains(lines, "**abcdefghijk**: Yes Alice") {
 		t.Errorf("the chapter %q", lines)
 	}
 
@@ -450,7 +450,7 @@ func TestChatNamesHandleCut(t *testing.T) {
 		t.Fatalf("resumed at the screen name %q", p)
 	}
 	ops = r.answer(bobChat, ops, "abcdefghijk")
-	if got := postsOf(ops); len(got) < 1 || got[0] != "**You**: _abcdefghijk_" {
+	if got := postsOf(ops); len(got) < 1 || got[0] != "**You**: abcdefghijk" {
 		t.Errorf("after the screen name %q", got)
 	}
 }
@@ -683,7 +683,7 @@ func TestUnityChatNamesCached(t *testing.T) {
 		t.Fatalf("asked %q", got)
 	}
 	ops = r.answer(bobChat, ops, "Alice")
-	if got := postsOf(ops); len(got) < 2 || got[0] != "**You**: _Alice_" || got[1] != "_Pick your icon for this chapter._" {
+	if got := postsOf(ops); len(got) < 2 || got[0] != "**You**: Alice" || got[1] != "_Pick your icon for this chapter._" {
 		t.Errorf("after the name %q", got)
 	}
 	if l := r.logs.String(); strings.Contains(l, namesHint) || strings.Contains(l, handlesHint) {

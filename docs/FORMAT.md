@@ -197,7 +197,7 @@ It caught! The lights are coming back on.
   - `player speaker: me` makes the lines of the speaker `me`, by tag
     (`<me>…</me>`, named in `StorySpeakers` or not), `<<d me>>` or
     `default speaker:`, the reader's own: each is posted as a chosen
-    reply is, "You: _line_", with no name and no "typing…"
+    reply is, "You: line", with no name and no "typing…"
     (docs/DETAILS.md). `_speaker` is `me` after one. On a reply
     keyboard, lines of it in a row are one key, joined with a period
     where a line ends in no mark of its own.
@@ -1894,7 +1894,7 @@ the texter, the one the chat is with, and **every other line is the
 reader's own**: one with another word or with none, the word and `=`
 cut off. The texter's lines are posted with the texter's name as the
 story writes it (`**Alice:** Hi Bob!`), and the reader's as their own
-replies are, "**You**: _On my way._", with no "typing…". Two words starting
+replies are, "**You**: On my way.", with no "typing…". Two words starting
 the same number of lines, or no convention, make every line narration,
 and check says so.
 

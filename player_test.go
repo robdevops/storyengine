@@ -48,7 +48,7 @@ Done.
 			since += r.typing - before
 		}
 		for _, x := range p {
-			if (x == "**You**: _Hello, Bob._" || x == "**You**: _Nearly._") && since != 0 {
+			if (x == "**You**: Hello, Bob." || x == "**You**: Nearly.") && since != 0 {
 				t.Errorf("typing before %q", x)
 			}
 			at = append(at, i+1)
@@ -58,7 +58,7 @@ Done.
 		}
 		posts = append(posts, p...)
 	}
-	if len(posts) < 5 || !slices.Equal(posts[:4], []string{"**Bob:** Hi.", "**You**: _Hello, Bob._", "**Bob:** Ready?", "**You**: _Nearly._"}) {
+	if len(posts) < 5 || !slices.Equal(posts[:4], []string{"**Bob:** Hi.", "**You**: Hello, Bob.", "**Bob:** Ready?", "**You**: Nearly."}) {
 		t.Fatalf("posted %q", posts)
 	}
 	if at[1]-at[0] != 20 || at[3]-at[2] != 20 {
@@ -94,7 +94,7 @@ player speaker: me
 	r.clock.advance(time.Minute)
 	ops := r.ops()
 	if !slices.ContainsFunc(ops, func(op outboxOp) bool {
-		return len(op.Images) == 1 && len(op.Keyboard) == 0 && op.Text == "**You**: _Here is the garden._"
+		return len(op.Images) == 1 && len(op.Keyboard) == 0 && op.Text == "**You**: Here is the garden."
 	}) {
 		t.Fatal("outgoing picture missing its You caption")
 	}
@@ -278,7 +278,7 @@ func TestTelegramOffersFirstLineWhenCombinedReplyIsTooLong(t *testing.T) {
 	}
 	r.c.tool(replyTool, map[string]string{"text": next}, ctx)
 	r.clock.advance(time.Minute)
-	if got := r.posts(); len(got) < 2 || !slices.Equal(got[:2], []string{"**You**: _" + long + "_", "All right."}) {
+	if got := r.posts(); len(got) < 2 || !slices.Equal(got[:2], []string{"**You**: " + long, "All right."}) {
 		t.Fatalf("expected the long line to be attributed to the player: %q", got)
 	}
 }
@@ -408,7 +408,7 @@ func TestOutgoingLineWithoutItsKey(t *testing.T) {
 			}
 			r.clock.advance(time.Minute)
 			posts := r.posts()
-			if !slices.Contains(posts, "**You**: _I am here._") || !slices.Contains(posts, "Bob nods.") {
+			if !slices.Contains(posts, "**You**: I am here.") || !slices.Contains(posts, "Bob nods.") {
 				t.Fatalf("expected the line posted and the story to go on, got %q", posts)
 			}
 		})
@@ -435,7 +435,7 @@ func TestOutgoingLineOldPress(t *testing.T) {
 		t.Fatalf("an old press: %q", got)
 	}
 	r.clock.advance(time.Minute)
-	if posts := r.posts(); slices.Contains(posts, "**You**: _I am here._") {
+	if posts := r.posts(); slices.Contains(posts, "**You**: I am here.") {
 		t.Fatalf("an old press posted the staged line: %q", posts)
 	}
 }
