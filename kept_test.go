@@ -132,6 +132,47 @@ func TestResetErasesStoryProgress(t *testing.T) {
 	}
 }
 
+// TestResetAlone: /story reset with no name erases the story on, and
+// nothing with none on.
+func TestResetAlone(t *testing.T) {
+	r := newRig(t, nil)
+	stories := filepath.Join(r.dir, "stories")
+	writeStory(t, stories, "relay", ":: StoryTitle\nStart the Relay\n\n"+keptStory)
+	writeStory(t, stories, "garden", keptStory)
+	r.restart(nil)
+	for _, id := range []string{"garden", "relay"} {
+		r.story(id, aliceDM, alice, true)
+		r.clock.advance(time.Minute)
+		r.posts()
+		r.pick("1", aliceDM, alice)
+		r.clock.advance(time.Minute)
+		r.posts()
+	}
+	if got := words(r.story("reset", aliceDM, alice, true)); !strings.Contains(got, "No story is on") {
+		t.Fatalf("with no story on: %q", got)
+	}
+	if ch := r.chatState(aliceDM); len(ch.Found["relay"]) != 1 || len(ch.Found["garden"]) != 1 {
+		t.Fatalf("with no story on, it erased %v", ch.Found)
+	}
+	r.story("relay", aliceDM, alice, true)
+	if !empty(r.groupStory("reset", alice, aliceDM, "")) {
+		t.Fatal("a reset in a group has an answer")
+	}
+	if got := words(r.story(" Reset ", aliceDM, alice, true)); got != "_[Progress erased for Start the Relay. Start it again from /story.]_" {
+		t.Fatalf("reset: %q", got)
+	}
+	if ch := r.chatState(aliceDM); ch.Play != nil || len(ch.Found["relay"]) != 0 || len(ch.Kept["relay"]) != 0 || len(ch.Found["garden"]) != 1 {
+		t.Fatalf("reset erased the wrong progress: %+v", ch)
+	}
+	// A story titled with the word starts, as any title does.
+	writeStory(t, stories, "word", ":: StoryTitle\nReset\n\n"+keptStory)
+	r.restart(nil)
+	r.story("garden", aliceDM, alice, true)
+	if got := words(r.story("reset", aliceDM, alice, true)); !strings.HasPrefix(got, "Starting 📖 Reset") {
+		t.Fatalf("a story called Reset: %q", got)
+	}
+}
+
 // TestResetWordInTitle: a title that starts or ends with the word reset
 // starts its own story, never erasing another's progress; reset before
 // or after that title erases its own.

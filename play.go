@@ -48,6 +48,9 @@ type play struct {
 	PictureDecision *story.PictureDecision   `json:"pictureDecision,omitempty"`
 	PictureNotices  map[string]pictureNotice `json:"pictureNotices,omitempty"`
 	PictureSerial   int                      `json:"pictureSerial,omitempty"`
+	// Unnamed is set while Lines[0] is an accepted offer: it comes from a
+	// notification, not from the plain speaker, so it has no name.
+	Unnamed bool `json:"unnamed,omitempty"`
 
 	// A parser game's play: its autosave's folder, in STORY_STATE_DIR's
 	// ifSaves; the commands typed while its game was answering, or its
@@ -646,7 +649,7 @@ func (s *server) enterLocked(p *play, name string, m *mapState) error {
 }
 
 func (s *server) applyRenderLocked(st *story.Story, p *play, m *mapState, r story.Result) {
-	p.PictureDecision = r.Decision
+	p.PictureDecision, p.Unnamed = r.Decision, false
 	p.SpeechKeys, p.ChoiceKeys = nil, nil
 	p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost, p.AskText, p.Offer = playLines(r), r.Choices, r.Input, false, "", "", "", ""
 	p.Lines = s.mapLinesLocked(st, p, m)
@@ -803,6 +806,7 @@ func (s *server) installLocked(c *addon.Context, ch *chat, p *play) {
 // storyCommand is /story: with no story on, the list; else it resumes
 // the one on. /story <id> starts a story, /story stop ends the one on,
 // /story restart starts it again, /story reset <name> erases progress,
+// that of the story on without a name,
 // /story rewind goes back to the last
 // checkpoint reached, and /story rewind <label> to the one so labelled;
 // /story map shows the map of the story on, if it has one (mapCommand),
@@ -979,14 +983,17 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	return s.renew(watch, addon.Text(playNotice(verb, title))), nil
 }
 
+// resetWord is /story's word to erase a story's progress.
+const resetWord = "reset"
+
 // storyResetNames is each story name arg holds with reset before it,
 // then after it.
 func storyResetNames(arg string) []string {
 	var names []string
-	if i := strings.IndexFunc(arg, unicode.IsSpace); i > 0 && strings.EqualFold(arg[:i], "reset") {
+	if i := strings.IndexFunc(arg, unicode.IsSpace); i > 0 && strings.EqualFold(arg[:i], resetWord) {
 		names = append(names, strings.TrimSpace(arg[i:]))
 	}
-	if name, word := lastWord(arg); strings.EqualFold(word, "reset") {
+	if name, word := lastWord(arg); strings.EqualFold(word, resetWord) {
 		names = append(names, name)
 	}
 	return names
@@ -995,9 +1002,17 @@ func storyResetNames(arg string) []string {
 // resetNameLocked is the story name /story arg asks to reset in ch, or
 // "" if arg asks no reset: a title that starts or ends with the word
 // names its own story, even one that can't start as asked, and a reset
-// word before a title is read before one after it. s.mu is held.
+// word before a title is read before one after it. The word alone names
+// the story on, by its id, or is returned as it is with none on. s.mu is
+// held.
 func (s *server) resetNameLocked(ch *chat, arg string) string {
 	names := storyResetNames(arg)
+	if bare := strings.TrimSpace(arg); strings.EqualFold(bare, resetWord) {
+		names = []string{resetWord}
+		if ch.Play != nil {
+			names[0] = ch.Play.Story
+		}
+	}
 	if len(names) == 0 {
 		return ""
 	}
@@ -1031,6 +1046,9 @@ func (s *server) resetStoryLocked(c *addon.Context, ch *chat, name string) addon
 	}
 	if why != "" {
 		return addon.Text(commandNotice(why))
+	}
+	if id == "" && name == resetWord {
+		return addon.Text(statusLine("No story is on. To reset one, name it: /story reset name."))
 	}
 	if id == "" {
 		return addon.Text(statusLine("There's no story called " + clamp(unquote(name), 40) + "."))
@@ -2140,6 +2158,8 @@ func (s *server) tick(chat string) {
 			break
 		}
 		p.Lines = p.Lines[1:]
+		unnamed := p.Unnamed
+		p.Unnamed = false
 		if !mapped {
 			text, mine := linePlayer(text)
 			text, sys := lineSystem(text)
@@ -2151,7 +2171,7 @@ func (s *server) tick(chat string) {
 				text = "_[" + text + "]_"
 			} else if sys {
 				text = italicLine(text)
-			} else if !mine {
+			} else if !mine && !unnamed {
 				text = s.namedLocked(p, text)
 			}
 			op := addon.Op{Op: "post", Chat: chat, Text: styled(text)}
@@ -3771,7 +3791,7 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 		}
 
 		if n == 1 {
-			p.Lines = slices.Insert(p.Lines, 0, offer.Line)
+			p.Lines, p.Unnamed = slices.Insert(p.Lines, 0, offer.Line), true
 		}
 		s.dueFirst(p, s.fastLocked(c.Chat, p), now, "")
 		s.armLocked(c.Chat, p)

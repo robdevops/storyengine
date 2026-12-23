@@ -17,6 +17,7 @@ To play a game's own files (`engine.js` and its JSON) in a browser instead, open
 /story rewind Day 2  go back to a checkpoint reached, by its label
                      (both open once you've reached an ending of the story)
 /story restart       start this story again, at any time
+/story reset         erase all progress for the story you're in
 /story reset name    erase all progress for the named game in this DM
 /story fast          fast mode, once you've reached an ending (/story normal ends it)
 /story map           show the story's map, once it opens (stories whose app has one)
@@ -34,7 +35,8 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 - **Resetting:** `/story reset The Relay Station` or `/story "The Relay Station" reset`
   clears the game’s saved
   milestones, endings and rewind history for this DM, including its languages
-  and extras. If the game is running, reset stops it. Start it again from `/story`
+  and extras. `/story reset` alone does it for the story you're in. If the
+  game is running, reset stops it. Start it again from `/story`
   for a fresh playthrough. A title that itself starts or ends with the word
   reset starts its story; reset before or after it erases that story's progress.
 - **Starting:** on Telegram, Discord and Slack, `/story` shows the

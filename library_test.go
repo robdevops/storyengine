@@ -529,6 +529,56 @@ func TestIncomingNoteOffer(t *testing.T) {
 	receive("", 0, []string{"Hello from Bob.", "That was unexpected.", "Next question."})
 }
 
+// What an accepted notification holds isn't the plain speaker's: it has
+// no name, while the speaker's own lines around it keep theirs.
+func TestAcceptedOfferHasNoSpeaker(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, filepath.Join(r.dir, "stories"), "offers", `:: Start
+Look at your screen.
+<<picturerequest one>>
+<<picturerequest one>><<offertext>>A note from nobody.
+<<picturedecision _one>>
+Did it come?
+<<picturerequest two>>
+<<picturerequest two>><<offerimg a.png>>[Incoming Picture]
+<<picturedecision _two>>
+Well?
+<<choice [[Go|End]]>>
+:: End
+Done.
+`)
+	r.restart(nil)
+	r.s.mu.Lock()
+	r.s.stories["offers"].Plain = "Bob"
+	r.s.stories["offers"].Picture = &story.Picture{Open: func(string) ([]byte, error) { return []byte(pngA), nil }}
+	r.s.mu.Unlock()
+
+	r.story("offers", aliceDM, alice, true)
+	var got []string
+	for range 3 {
+		r.clock.advance(time.Minute)
+		accept := ""
+		for _, op := range r.ops() {
+			if op.Op != "post" {
+				continue
+			}
+			if len(op.Buttons) == 2 {
+				accept = op.Buttons[0][0].Data
+				continue
+			}
+			got = append(got, strings.Repeat("picture ", len(op.Images))+op.Text)
+		}
+		if accept != "" {
+			r.press(accept, aliceDM, alice)
+		}
+	}
+	want := []string{"**Bob:** Look at your screen.", "A note from nobody.", "**Bob:** Did it come?",
+		"picture _[Incoming Picture]_", "**Bob:** Well?"}
+	if !slices.Equal(got, want) {
+		t.Errorf("posts %q\nwant  %q", got, want)
+	}
+}
+
 func TestChoicesOnStoryPicture(t *testing.T) {
 	r := newRig(t, nil)
 	writeStory(t, filepath.Join(r.dir, "stories"), "picture", `:: Start

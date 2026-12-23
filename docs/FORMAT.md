@@ -1641,7 +1641,9 @@ by its shape, never by its name:
   `<<picturedecision _name>>` and resumes in the same block with the
   temporary variable set to 1 for Accept or 0 for Decline. Saves and
   message chains triggered by opening the offer run only on Accept.
-  Decline skips the offered content and opening effects. The picture is the
+  Decline skips the offered content and opening effects. What an
+  accepted offer holds is posted with no speaker's name, as it comes
+  from the notification, not from the plain speaker. The picture is the
   sprite's part of its texture: Unity's crunched DXT1 and DXT5 textures,
   plain DXT1 and DXT5, and 8-, 16-, 24- and 32-bit pixels are read, in
   the texture or streamed from a `.resS` file. Textures and sprites are

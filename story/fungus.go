@@ -2341,7 +2341,7 @@ func (w *fWriter) cmd(cm *fungus.Cmd, following []fNode, st *fState) (may, all b
 		if len(bs) == 0 && img != "" {
 			caption := ""
 			if pic.Offer {
-				caption = IncomingPicturePrompt
+				caption = "[" + IncomingPicturePrompt + "]"
 			}
 			bs = []fBubble{{text: img + caption}}
 		}

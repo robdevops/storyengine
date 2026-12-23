@@ -548,7 +548,7 @@ func TestFungusChain(t *testing.T) {
 		}
 	}
 	// With no package to show them, the pictures are left out.
-	want := []string{"I'll send you notes.", "Did you get it?", "The first.", "Incoming Picture", "The last."}
+	want := []string{"I'll send you notes.", "Did you get it?", "The first.", "[Incoming Picture]", "The last."}
 	if !slices.Equal(got.lines, want) || !slices.Equal(got.choices, []string{"Read again"}) {
 		t.Errorf("lines %q\nwant  %q\nchoices %q", got.lines, want, got.choices)
 	}
@@ -559,7 +559,7 @@ func TestFungusChain(t *testing.T) {
 	if b := s.Passages["s1 Start"].Body; !strings.Contains(b, "<<offerimg note.png>>The first.") {
 		t.Errorf("no picture in\n%s", b)
 	}
-	if b := s.Passages["s1 Note 1"].Body; !strings.Contains(b, "<<offerimg note.png>>Incoming Picture") {
+	if b := s.Passages["s1 Note 1"].Body; !strings.Contains(b, "<<offerimg note.png>>[Incoming Picture]") {
 		t.Errorf("missing caption in\n%s", b)
 	}
 	if b := s.Passages["s1 Note 1"].Body; strings.Contains(b, "Old note") || !strings.Contains(b, `<<display "s1 Note 2">>`) {
