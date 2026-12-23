@@ -829,8 +829,12 @@ the English: what the file leaves out is the base's, so Latin American
 Spanish (`es-419`) can be made from a package's Spanish by the lines
 that differ alone. The ids and `en` are the English ones, as ever, and
 a line's code has to match the base's. Both are then listed, each with
-its own button. A corrections file, in contrast, changes the language it
-is for.
+its own button.
+
+A package's own translation with corrections is made the same way: a
+`lang` of `zh-fixed` with a `base` of `zh` is listed as 中文（修正版）,
+"corrected", beside the package's Chinese. A corrections file, one
+without the `kind`, instead changes the language it is for in place.
 
 ```json
 {"lang": "es-419", "kind": "translation", "base": "es", "fixes": [
