@@ -97,7 +97,7 @@ func TestPlainSpeakerNamed(t *testing.T) {
 	for _, keyboard := range []bool{false, true} {
 		var vars map[string]string
 		if keyboard {
-			vars = map[string]string{"STORYENGINE_KEYBOARD": "on"}
+			vars = map[string]string{"STORY_KEYBOARD": "on"}
 		}
 		r := newRig(t, vars)
 		writeStory(t, filepath.Join(r.dir, "stories"), "named", namedStory)

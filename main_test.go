@@ -2199,7 +2199,7 @@ func TestChoiceOf(t *testing.T) {
 
 func TestTelegramInlineChoices(t *testing.T) {
 	for _, setting := range []string{"", "off"} {
-		r := newRig(t, map[string]string{"STORYENGINE_KEYBOARD": setting})
+		r := newRig(t, map[string]string{"STORY_KEYBOARD": setting})
 		ctx := from(aliceDM, alice, r.clock.Now())
 		ctx.Network, ctx.Buttons, ctx.Keyboard = "telegram", true, true
 		r.c.tool(storyTool, map[string]string{"args": "test"}, ctx)
@@ -2215,7 +2215,7 @@ func TestTelegramInlineChoices(t *testing.T) {
 // question show no choices. The question carries the keys; a typed
 // label picks the choice; the next post blanks the keys while the story is still playing.
 func TestKeyboard(t *testing.T) {
-	r := newRig(t, map[string]string{"STORYENGINE_KEYBOARD": "on"})
+	r := newRig(t, map[string]string{"STORY_KEYBOARD": "on"})
 	ctx := from(aliceDM, alice, r.clock.Now())
 	ctx.Buttons, ctx.Keyboard = true, true
 	r.c.tool(storyTool, map[string]string{"args": "test"}, ctx)
@@ -2255,7 +2255,7 @@ func TestKeyboardAsk(t *testing.T) {
 :: End
 Done.
 `)
-	r.restart(map[string]string{"STORYENGINE_KEYBOARD": "on"})
+	r.restart(map[string]string{"STORY_KEYBOARD": "on"})
 	ctx := from(aliceDM, alice, r.clock.Now())
 	ctx.Buttons, ctx.Keyboard = true, true
 	r.c.tool(storyTool, map[string]string{"args": "bare"}, ctx)
@@ -2287,7 +2287,7 @@ Which way?
 :: End
 Done.
 `)
-	r.restart(map[string]string{"STORYENGINE_KEYBOARD": "on"})
+	r.restart(map[string]string{"STORY_KEYBOARD": "on"})
 	ctx := from(aliceDM, alice, r.clock.Now())
 	ctx.Buttons, ctx.Keyboard = true, true
 	r.c.tool(storyTool, map[string]string{"args": "chain"}, ctx)
@@ -2319,7 +2319,7 @@ func TestKeyboardClearAtEnding(t *testing.T) {
 
 :: End
 `)
-	r.restart(map[string]string{"STORYENGINE_KEYBOARD": "on"})
+	r.restart(map[string]string{"STORY_KEYBOARD": "on"})
 	ctx := from(aliceDM, alice, r.clock.Now())
 	ctx.Buttons, ctx.Keyboard = true, true
 	r.c.tool(storyTool, map[string]string{"args": "short"}, ctx)
@@ -2406,7 +2406,7 @@ func TestTelegramSendsOutgoingChoiceAsPlayerMessage(t *testing.T) {
 		"<<choice [[Send a note^"+first+"\x1f1\x1f"+message+"|Send]]>>\n"+
 		":: Wait\nAlice waits outside.\n"+
 		":: Send\n<me>"+second+"</me>\nSee you there.\n")
-	r.restart(map[string]string{"STORYENGINE_KEYBOARD": "outgoing"})
+	r.restart(map[string]string{"STORY_KEYBOARD": "outgoing"})
 	ctx := from(aliceDM, alice, r.clock.Now())
 	ctx.Network, ctx.Buttons, ctx.Keyboard = "telegram", true, true
 	r.c.tool(storyTool, map[string]string{"args": "reply"}, ctx)

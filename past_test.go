@@ -190,7 +190,7 @@ func TestKeyboardAfterChoicePress(t *testing.T) {
 			writeStory(t, filepath.Join(r.dir, "stories"), "keyboard", ":: StorySettings\nplayer speaker: me\n\n:: Start\nReady?\n"+
 				"<<choice [[Continue|Continue]]>> <<choice [[Stop|End]]>>\n\n"+
 				":: Continue\n<me>"+line+"</me>\nThanks.\n\n:: End\nDone.\n")
-			r.restart(map[string]string{"STORYENGINE_KEYBOARD": "outgoing"})
+			r.restart(map[string]string{"STORY_KEYBOARD": "outgoing"})
 			ctx := from(aliceDM, alice, r.clock.Now())
 			ctx.Network, ctx.Buttons = "telegram", true
 			r.c.tool(storyTool, map[string]string{"args": "keyboard"}, ctx)

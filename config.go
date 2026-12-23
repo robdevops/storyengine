@@ -13,7 +13,7 @@ import (
 
 // config holds the story engine's environment settings.
 type config struct {
-	Keyboard             bool // STORYENGINE_KEYBOARD enables Telegram reply keys
+	Keyboard             bool // STORY_KEYBOARD enables Telegram reply keys
 	KeyboardOutgoingOnly bool
 	StateDir             string  // STORY_STATE_DIR: where story.json and the log are kept
 	StoryDir             string  // STORY_DIR: the story files; default the stories folder in StateDir
@@ -43,14 +43,14 @@ func loadConfig(getenv func(string) string) (config, error) {
 		Translations: strings.TrimSpace(getenv("STORY_TRANSLATIONS")),
 	}
 	var errs []error
-	switch strings.ToLower(strings.TrimSpace(getenv("STORYENGINE_KEYBOARD"))) {
+	switch strings.ToLower(strings.TrimSpace(getenv("STORY_KEYBOARD"))) {
 	case "", "outgoing":
 		c.Keyboard, c.KeyboardOutgoingOnly = true, true
 	case "off", "false", "0", "no":
 	case "on", "true", "1", "yes":
 		c.Keyboard = true
 	default:
-		errs = append(errs, errors.New("STORYENGINE_KEYBOARD must be outgoing, on, or off"))
+		errs = append(errs, errors.New("STORY_KEYBOARD must be outgoing, on, or off"))
 	}
 	if c.StateDir == "" {
 		errs = append(errs, errors.New("STORY_STATE_DIR is not set: signalbot sets it for an addon called story from its own state directory, or set it to a directory the story engine may create or write"))

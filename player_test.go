@@ -355,7 +355,7 @@ Alice picked tea.
 :: Coffee
 Alice picked coffee.
 `)
-	r.restart(map[string]string{"STORYENGINE_KEYBOARD": "on"})
+	r.restart(map[string]string{"STORY_KEYBOARD": "on"})
 	keyed := from(aliceDM, alice, r.clock.Now())
 	keyed.Network, keyed.Keyboard, keyed.Buttons = "telegram", true, true
 	r.c.tool(storyTool, map[string]string{"args": "first"}, keyed)
@@ -395,7 +395,7 @@ func TestOutgoingLineWithoutItsKey(t *testing.T) {
 			if ops := r.ops(); len(ops) != 1 || !slices.Equal(ops[0].Keyboard, []string{"I am here."}) {
 				t.Fatalf("expected the line on a reply key, got %+v", ops)
 			}
-			r.restart(map[string]string{"STORYENGINE_KEYBOARD": "off"})
+			r.restart(map[string]string{"STORY_KEYBOARD": "off"})
 			ctx = from(aliceDM, alice, r.clock.Now())
 			ctx.Network, ctx.Keyboard, ctx.Buttons, ctx.KeyboardMax = "telegram", true, true, 128
 			switch way {
@@ -427,7 +427,7 @@ func TestOutgoingLineOldPress(t *testing.T) {
 	r.c.tool(storyTool, map[string]string{"args": "send"}, ctx)
 	r.clock.advance(time.Minute)
 	r.ops()
-	r.restart(map[string]string{"STORYENGINE_KEYBOARD": "off"})
+	r.restart(map[string]string{"STORY_KEYBOARD": "off"})
 	r.s.mu.Lock()
 	old := r.s.chats[aliceDM].Play.Step + 1
 	r.s.mu.Unlock()
