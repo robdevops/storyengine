@@ -2096,8 +2096,8 @@ methods.
   a draft erased whole, or cut into its first word, is struck through
   and left behind, and the next starts a message of its own; a one-word
   draft cut back but not emptied stays one message. The sent line is
-  the last edit, with the player's bold name. A draft waits 3 s, a
-  strike 2 s, then the usual pace. A chat that can't edit the bot's
+  the last edit, with the player's bold name. Each state is shown for
+  2 s, "typing…" on throughout, then the usual pace. A chat that can't edit the bot's
   posts or show struck-through text can't play such a story, and the
   reader is told why (README, Quick start).
 - **Choices:** labelled as the code labels them, at play time.

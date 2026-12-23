@@ -57,12 +57,9 @@ const (
 	Away   = "\x01end:2"
 )
 
-// The waits a draft's next state comes after: a draft shown, and a
-// draft edited with words struck through.
-const (
-	draftWait  = 3 * time.Second
-	strikeWait = 2 * time.Second
-)
+// stateWait is how long each state of a draft is shown before the next,
+// "typing…" shown throughout.
+const stateWait = 2 * time.Second
 
 // version is the format of the engine's states; a state of another
 // version or another build of the game's code is carried (Carry).
@@ -962,11 +959,7 @@ func (b *builder) reply(ev chatvm.Event, text string) {
 		if k == 0 {
 			b.wait(i, b.waitTo(ev.T))
 		} else {
-			d := draftWait
-			if states[k-1].Struck() {
-				d = strikeWait
-			}
-			b.wait(i, []story.Span{{D: d}})
+			b.wait(i, []story.Span{{D: stateWait, Typing: true}})
 		}
 		d := story.Draft{Message: handle, Spans: textSpans(st.Spans), Sent: !st.Draft, Left: st.Draft && st.LeftBehind}
 		if st.Draft {
