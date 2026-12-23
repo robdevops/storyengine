@@ -148,7 +148,7 @@ func unityRules(d *clr.Domain, g *fungus.Game) (story.FungusOptions, []string) {
 	if len(o.Runs) > 0 {
 		n["run"] = len(o.Runs)
 	}
-	o.Dialogs = dialogsOf(d, g, used, says)
+	o.Dialogs, o.NameTexts = dialogsOf(d, g, used, says)
 	if len(o.Dialogs) > 0 {
 		named := 0
 		for _, dl := range o.Dialogs {
@@ -314,9 +314,11 @@ func runOf(m *clr.Method) (story.FungusRun, bool) {
 // its own code tells it: the code stores a dialog into its
 // setSayDialog field from a static property or field of a class whose
 // script sits on the dialog box's game object, in one of g's scenes.
-// It shows a name if it does so in any scene.
-func dialogsOf(d *clr.Domain, g *fungus.Game, used map[string]*clr.Type, says map[string]bool) map[string]story.FungusDialog {
+// It shows a name if it does so in any scene. With them, the game object
+// of the text that shows it, by scene.
+func dialogsOf(d *clr.Domain, g *fungus.Game, used map[string]*clr.Type, says map[string]bool) (map[string]story.FungusDialog, map[string]map[int]int64) {
 	var out map[string]story.FungusDialog
+	var labels map[string]map[int]int64
 	for _, name := range slices.Sorted(maps.Keys(says)) {
 		holder := dialogHolder(d, used[name])
 		if holder == "" {
@@ -324,12 +326,16 @@ func dialogsOf(d *clr.Domain, g *fungus.Game, used map[string]*clr.Type, says ma
 		}
 		var dl story.FungusDialog
 		found := false
+		at := map[int]int64{}
 		for _, s := range g.Scenes {
 			for _, sd := range s.Dialogs {
 				if !slices.Contains(sd.Scripts, holder) {
 					continue
 				}
 				found = true
+				if sd.Named {
+					at[s.Index] = sd.Label
+				}
 				if sd.Named && !dl.Named || sd.Named && dl.Name == "" {
 					dl = story.FungusDialog{Named: true, Name: sd.Name}
 				}
@@ -343,8 +349,11 @@ func dialogsOf(d *clr.Domain, g *fungus.Game, used map[string]*clr.Type, says ma
 			key = ""
 		}
 		out = setIn(out, key, dl)
+		if len(at) > 0 {
+			labels = setIn(labels, key, at)
+		}
 	}
-	return out
+	return out, labels
 }
 
 // dialogHolder is the full name of the class whose static property or

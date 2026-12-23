@@ -454,7 +454,7 @@ func TestDialogs(t *testing.T) {
 		{Scripts: []string{"Garden.AliceBox", "Fungus.Writer"}, Name: "Alice", Named: true},
 		{Scripts: []string{"Garden.ThoughtBox", "Fungus.Writer"}},
 	} {
-		if d := ds[i]; !slices.Equal(d.Scripts, want.Scripts) || d.Name != want.Name || d.Named != want.Named {
+		if d := ds[i]; !slices.Equal(d.Scripts, want.Scripts) || d.Name != want.Name || d.Named != want.Named || (d.Label != 0) != want.Named {
 			t.Errorf("dialog %d: %+v, want %+v", i, d, want)
 		}
 	}

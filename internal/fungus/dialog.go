@@ -28,11 +28,13 @@ const (
 // full name, and the name it shows beside each line. That is a text of
 // its own besides the one its lines are written in: its name text if it
 // has one, else another text in its tree. Named is false if it has no
-// such text; Name is the text's, if it is a name, short and on one line.
+// such text; Name is the text's, if it is a name, short and on one line,
+// and Label its game object's path id.
 type Dialog struct {
 	Scripts []string
 	Name    string
 	Named   bool
+	Label   int64
 }
 
 // dialogs finds the scene's dialog boxes, in the order the file has
@@ -103,7 +105,7 @@ func (r *reader) dialogs(s *Scene, tr *tree, objs []*object, byID map[int64]*obj
 		}
 		if label >= 0 {
 			if t := r.textOn(byGO[label]); t != nil {
-				d.Named = true
+				d.Named, d.Label = true, label
 				d.Name = r.labelOf(t)
 			}
 		}

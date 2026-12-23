@@ -673,6 +673,53 @@ func TestFungusSpeakersFound(t *testing.T) {
 	}
 }
 
+// TestFungusRenamedSpeaker: a SetText of the text that shows a speaker's
+// name renames their lines from there on, in the blocks reached after it
+// too, but not those before it, nor a line reached both ways; one of any
+// other text renames nobody.
+func TestFungusRenamedSpeaker(t *testing.T) {
+	g := &fgame{}
+	setText := func(id int64, text string) *fungus.Cmd {
+		return g.cmd("Fungus.SetText", 0, ent("targetTextObject", vRef(id)),
+			ent("text", vObj(ent("stringRef", vRef(0)), ent("stringVal", vStr(text)))))
+	}
+	const label, other = 9001, 9002
+	start := g.block("Start", enabled)
+	stay := g.block("Stay", none)
+	swap := g.block("Swap", none)
+	after := g.block("After", none)
+	both := g.block("Both", none)
+	start.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Hi, Bob."), setText(other, "Noon"), g.say(aliceSays, 0, "Stay?"),
+		g.menu("Stay", stay, false), g.menu("Go", swap, false)}
+	stay.Commands = []*fungus.Cmd{g.say(bobSays, 0, "I'll stay."), g.say(aliceSays, 0, "Good."), g.call(both, callWait, 0)}
+	swap.Commands = []*fungus.Cmd{g.say(bobSays, 0, "I'll go."), g.say(aliceSays, 0, "Bye."), setText(label, "Gardener"),
+		g.call(after, callWait, 0), g.say(aliceSays, 0, "Mind the roses."), g.call(both, callWait, 0)}
+	after.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "Who's there?"), g.say(bobSays, 0, "Me.")}
+	both.Commands = []*fungus.Cmd{g.say(aliceSays, 0, "It's late.")}
+	gm := gateGame(g.flowchart(nil, start, stay, swap, after, both))
+	o := FungusOptions{
+		Dialogs:   map[string]FungusDialog{aliceSays: {Named: true, Name: "Alice"}},
+		NameTexts: map[string]map[int]int64{aliceSays: {1: label}},
+	}
+	s := parseFungus(t, gm, o)
+	if s.Plain != "Alice" {
+		t.Errorf("plain %q", s.Plain)
+	}
+	got := playFungus(t, s, nil, "Go")
+	want := []string{"Hi, Bob.", "Stay?", "> I'll go.", "Bye.", "**Gardener:** Who's there?", "> Me.",
+		"**Gardener:** Mind the roses.", "It's late."}
+	if !slices.Equal(got.lines, want) {
+		t.Errorf("lines %q\nwant  %q", got.lines, want)
+	}
+	got = playFungus(t, s, nil, "Stay")
+	if want := []string{"Hi, Bob.", "Stay?", "> I'll stay.", "Good.", "It's late."}; !slices.Equal(got.lines, want) {
+		t.Errorf("lines %q\nwant  %q", got.lines, want)
+	}
+	if !slices.ContainsFunc(s.Notes, func(n string) bool { return strings.Contains(n, "1 Fungus.SetText commands") }) {
+		t.Errorf("notes %q", s.Notes)
+	}
+}
+
 // TestFungusOneSpeaker: with no speakers given, a story whose lines are
 // all of one class, as one with stock Say alone is, has them plain, even
 // where they start the blocks the choices lead to: the reader talks with

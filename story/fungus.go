@@ -41,6 +41,10 @@ type FungusOptions struct {
 	// Dialogs are the dialog boxes the lines of each speaker key are
 	// shown in, where the game's code tells them.
 	Dialogs map[string]FungusDialog
+	// NameTexts are the game objects of the texts that show each speaker
+	// key's name, by path id, by scene: a SetText of one renames the
+	// speaker from there on in that scene.
+	NameTexts map[string]map[int]int64
 	// Pictures are the game's commands that show a picture and a line,
 	// by full class name.
 	Pictures map[string]FungusPicture
@@ -179,6 +183,7 @@ type FungusSave struct {
 const (
 	fcSay          = "Fungus.Say"
 	fcMenu         = "Fungus.Menu"
+	fcSetText      = "Fungus.SetText"
 	fcClearMenu    = "Fungus.ClearMenu"
 	fcWait         = "Fungus.Wait"
 	fcWaitFrames   = "Fungus.WaitFrames"
@@ -355,6 +360,8 @@ type fConv struct {
 	prefs    map[string]string
 	prefKeys []string
 	tags     map[string]FungusSpeaker
+	renamed  map[*fungus.Cmd]string // the tag of each line said under a name a SetText gave
+	renames  map[*fungus.Cmd]bool   // the SetTexts that give one
 	chars    map[*fungus.Cmd]string // the character of each stock Say that names one
 	kept     []string
 	achs     []int64
@@ -442,6 +449,7 @@ func ParseFungus(g *fungus.Game, name string, o FungusOptions) (*Story, error) {
 	c.characters()
 	c.speakers()
 	c.findScriptedSpeech()
+	c.findRenames()
 	c.writeAll()
 	c.decide()
 	src := c.source()
@@ -1081,6 +1089,9 @@ func (c *fConv) key(cm *fungus.Cmd) string {
 
 // tagOf is the tag of a command's lines, "" for plain.
 func (c *fConv) tagOf(fb *fBlock, cm *fungus.Cmd) string {
+	if tag, ok := c.renamed[cm]; ok {
+		return tag
+	}
 	tag := c.tags[c.key(cm)].Tag
 	if fb.scripted[cm.ID] && strings.EqualFold(tag, c.o.Player) {
 		return ""
@@ -2568,6 +2579,10 @@ func (w *fWriter) cmd(cm *fungus.Cmd, following []fNode, st *fState) (may, all b
 		s.waits = true
 		p.line(phMark + phGuard + strconv.Itoa(s.id) + phMark)
 		return false, false, phMark + phClose + strconv.Itoa(s.id) + phMark
+	case fcSetText:
+		if !c.renames[cm] {
+			c.notes[cm.Class+" commands"]++
+		}
 	default:
 		if (cm.Class == fcSetActive || c.o.Actives[cm.Class] != nil) && w.hotspot(cm, st) {
 			return

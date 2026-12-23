@@ -274,6 +274,7 @@ func TestUnityRules(t *testing.T) {
 		"achievements": maps.Equal(o.Achievements, map[string]string{"Garden.Medal": "kind"}),
 		"dialogs": o.Speakers == nil && o.Player == "" && maps.Equal(o.Dialogs, map[string]story.FungusDialog{
 			"Garden.AliceSays": {Named: true, Name: "Alice"}, "Garden.BobThinks": {}}),
+		"name texts": len(o.NameTexts) == 1 && len(o.NameTexts["Garden.AliceSays"]) == 1,
 		"runs": maps.Equal(o.Runs, map[string]story.FungusRun{
 			"Garden.Keeper::Close": {Params: 1, Block: "Gate", BlockArg: -1, Stops: true},
 			"Garden.Keeper::Open":  {Params: 2, BlockArg: 1}}),

@@ -1580,6 +1580,10 @@ their code, below).
   that shows a name, a short text of its own, is named by it; any other
   class is named after itself. A character's lines are named by the
   character.
+  A `SetText` of the text in the dialog box that shows the name renames
+  the speaker for the lines said after it, until the scene is left or
+  another `SetText`. A line play can reach both before and after one
+  keeps the speaker's own name.
 - **Endings:** loading a scene with no flowchart, as the title is,
   ends the story: at `ending N` for the achievement `N` the game last
   unlocked, else at `ending`. Once a block marks an ending, unlocking
