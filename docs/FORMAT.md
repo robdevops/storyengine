@@ -970,7 +970,7 @@ most 10 seconds, all of a run's at most 30, and a file may hold at most
 earlier one couldn't fetch. Usually only the index is fetched, the files being kept. When the address can't be reached, or answers with
 something that isn't valid, what was kept from before is used, else
 nothing, and the engine's log says why; nothing fetched is ever run.
-`storyengine check -v` gives a `downloads:` line for what was fetched,
+`storyengine check -vv` gives a `downloads:` line for what was fetched,
 used from before or skipped, and why.
 
 #### Slim packages
