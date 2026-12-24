@@ -8,9 +8,9 @@
 // name's; and RENDITIONS holds each rendition, one picture of a name for
 // one kind of device, by its key.
 //
-// Pictures kept raw, in runs, by LZVN, by LZFSE, in a palette, or as a
-// JPEG are read, alone or packed with others into one; those in Apple's
-// deepmap compression are not (ErrFormat).
+// Pictures kept raw, in runs, by LZVN, by LZFSE, in a palette, in Apple's
+// deepmap compression, or as a JPEG are read, alone or packed with others
+// into one.
 package assetcar
 
 import (
@@ -436,7 +436,7 @@ func (r *Rendition) canRead() bool {
 	switch r.Compression {
 	case JPEG:
 		return true
-	case Raw, RLE, LZVN, LZFSE:
+	case Raw, RLE, LZVN, LZFSE, Deepmap, Deepmap2:
 		return pixelSize[r.Format] != 0
 	case Palette:
 		return pixelSize[r.Format] == 4
@@ -518,7 +518,7 @@ func (c *Catalog) cut(r *Rendition, at image.Rectangle) (image.Image, error) {
 func (r *Rendition) pixels() (*image.RGBA, error) {
 	size := pixelSize[r.Format]
 	switch r.Compression {
-	case Raw, RLE, LZVN, LZFSE, Palette:
+	case Raw, RLE, LZVN, LZFSE, Palette, Deepmap, Deepmap2:
 	case Unreadable:
 		return nil, ErrDamaged
 	default:
@@ -532,6 +532,9 @@ func (r *Rendition) pixels() (*image.RGBA, error) {
 	}
 	row := r.Width * size
 	stride := cmp.Or(r.stride, row)
+	if r.Compression == Deepmap || r.Compression == Deepmap2 {
+		stride = row // a deepmap's rows are always one after another
+	}
 	if stride < row || stride > row+1<<12 {
 		return nil, ErrDamaged
 	}
@@ -605,6 +608,8 @@ func (r *Rendition) unpackRows(d []byte, rows, size, stride int) ([]byte, error)
 		return unLZFSE(d, rows*stride)
 	case Palette:
 		return unPalette(d, rows, r.Width, size, stride)
+	case Deepmap, Deepmap2:
+		return unDeepmap(d, rows, r.Width, size)
 	}
 	return nil, ErrFormat
 }

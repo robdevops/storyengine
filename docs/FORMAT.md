@@ -593,9 +593,9 @@ for it, with these differences:
   plain ones of them as they are read. A picture with no file of its
   own is read out of the app's asset catalog, `Assets.car`, the
   sharpest made for a phone or any device. One kept raw, in runs, by
-  LZVN or LZFSE, in a palette or as a JPEG, alone or packed with
-  others, can be read; one in Apple's `deepmap` compression can't, and
-  counts as missing.
+  LZVN or LZFSE, in a palette, in Apple's `deepmap` compression or as a
+  JPEG, alone or packed with others, can be read; one in another way (a
+  HEIF, say) can't, and counts as missing.
 - **The web player** shows it in its own plain look: an iPhone app has
   no Android layouts and resources to draw its own from. (A node-graph
   story's screens are in its data files, and are drawn.)
