@@ -29,6 +29,36 @@ type Font struct {
 	glyf       []byte
 	nGlyphs    int
 	cff        *cff
+	name       string
+}
+
+// Name is the name f goes by, its PostScript name; "" for none.
+func (f *Font) Name() string { return f.name }
+
+// nameOf is the PostScript name in the font's table of names t.
+func nameOf(t []byte) string {
+	const postScript = 6
+	at := u16(t, 4)
+	for i := range u16(t, 2) {
+		r := 6 + 12*i
+		n, o := u16(t, r+8), at+u16(t, r+10)
+		if r+12 > len(t) {
+			break
+		}
+		if u16(t, r+6) != postScript || n == 0 || o+n > len(t) {
+			continue
+		}
+		b := t[o : o+n]
+		if u16(t, r) != 1 { // two bytes a letter, but on the Macintosh
+			var one []byte
+			for k := 1; k < n; k += 2 {
+				one = append(one, b[k])
+			}
+			b = one
+		}
+		return string(b)
+	}
+	return ""
 }
 
 func u16(b []byte, o int) int {
@@ -81,7 +111,7 @@ func parseAt(b []byte, base int) (*Font, error) {
 		}
 		tables[string(b[r:r+4])] = b[off : off+size]
 	}
-	f := &Font{b: b}
+	f := &Font{b: b, name: nameOf(tables["name"])}
 	head, hhea, maxp := tables["head"], tables["hhea"], tables["maxp"]
 	if len(head) < 54 || len(hhea) < 36 || len(maxp) < 6 {
 		return nil, ErrFormat

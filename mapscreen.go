@@ -64,8 +64,9 @@ type mapScreen struct {
 	layout uint32
 	vars   []string
 	until  []string
-	shown  bool // the code shows the button again
-	others int  // other screens that would do, left
+	shown  bool    // the code shows the button again
+	others int     // other screens that would do, left
+	ios    *ipaMap // an iPhone app's, in place of scr and layout (ipamap.go)
 }
 
 // The attributes of a view read: android:onClick, android:visibility.
@@ -78,6 +79,9 @@ const (
 // mapScreen is p's map screen, read when first asked for; nil if it has
 // none.
 func (p *pkgApp) mapScreen() *mapScreen {
+	if p.get() != nil && p.iphone {
+		return p.mapped
+	}
 	if p.screenCode() == nil {
 		return nil
 	}
@@ -180,6 +184,7 @@ type storyMap struct {
 	lang    string
 	strings map[string]string // the app's strings file in the story's language
 	tables  func() *arsc.Table
+	ipaLang string // the language as an iPhone app's files have it
 }
 
 // mapFor is story st's map, as variant v of the package reads it; nil
@@ -199,7 +204,7 @@ func mapFor(v variant, st *story.Story) *storyMap {
 		}
 	}
 	lang, _ := langOf(v.id)
-	m := &storyMap{ms: ms, lang: lang, strings: strs, tables: v.app.mapTable}
+	m := &storyMap{ms: ms, lang: lang, strings: strs, tables: v.app.mapTable, ipaLang: ipaLanguage(v.strs)}
 	for _, c := range ms.until {
 		if st.Passages[c] != nil {
 			m.unlock = append(m.unlock, c)
@@ -334,7 +339,26 @@ func (m *storyMap) run(vars story.Vars) *screen.Effects {
 // variable that is set and that a marker the screen shows depends on,
 // sorted; none if the screen can't be run.
 func (m *storyMap) places(vars story.Vars) []string {
-	return m.placesOf(m.run(vars), vars)
+	places, _ := m.seen(vars)
+	return places
+}
+
+// seen is places, and whether the screen's code runs and sets a picture
+// (setsPicture).
+func (m *storyMap) seen(vars story.Vars) (places []string, pictured bool) {
+	if m.ms.ios != nil {
+		return m.seenIPA(vars)
+	}
+	fx := m.run(vars)
+	return m.placesOf(fx, vars), setsPicture(fx)
+}
+
+// text is a variable's value as the app's code reads it.
+func (m *storyMap) text(v any) string {
+	if m.ms.ios != nil {
+		return story.Format(v)
+	}
+	return varText(v)
 }
 
 // placesOf is places, from fx, the screen's run on vars. A value too
@@ -356,12 +380,19 @@ func (m *storyMap) placesOf(fx *screen.Effects, vars story.Vars) []string {
 		if !ok || i >= 64 || taint&(1<<i) == 0 {
 			continue
 		}
-		if p := n + "=" + varText(x); len(p) <= maxPlace && !strings.ContainsFunc(p, unicode.IsControl) {
-			out = append(out, p)
-		}
+		out = addPlace(out, n+"="+varText(x))
 	}
 	slices.Sort(out)
 	return out
+}
+
+// addPlace adds the place p to places, if it is one a play's line can
+// carry.
+func addPlace(places []string, p string) []string {
+	if len(p) > maxPlace || strings.ContainsFunc(p, unicode.IsControl) {
+		return places
+	}
+	return append(places, p)
 }
 
 // maxPlace is the longest place, "var=value", in bytes.
@@ -374,11 +405,11 @@ func (m *storyMap) look(vars story.Vars, visits story.Visits) (bool, []string) {
 	if !m.open(visits) {
 		return false, nil
 	}
-	fx := m.run(vars)
-	if !setsPicture(fx) {
+	places, ok := m.seen(vars)
+	if !ok {
 		return false, nil
 	}
-	return true, m.placesOf(fx, vars)
+	return true, places
 }
 
 // setsPicture is whether fx, a screen's run, sets a picture: not 0.
@@ -401,7 +432,7 @@ func (m *storyMap) key(vars story.Vars) string {
 	for _, n := range m.ms.vars {
 		b.WriteString(n)
 		if x, ok := vars[n]; ok {
-			b.WriteString("=" + varText(x))
+			b.WriteString("=" + m.text(x))
 		}
 		b.WriteByte(0)
 	}
@@ -443,16 +474,26 @@ func (r mapRes) Open(path string) ([]byte, error) { return r.f.read(path, maxEnt
 // render draws the map screen as the app shows it on vars: the file and
 // its MIME type.
 func (m *storyMap) render(vars story.Vars) ([]byte, string, error) {
-	scr, done, err := m.screen(vars)
+	draw, done, err := m.draw(vars)
 	if err != nil {
 		return nil, "", err
 	}
 	defer done()
-	png, mime, ok := droid.Fit(func(w int) *image.RGBA { return droid.Draw(scr, w) }, mapWidth, mapMinWidth, maxPicture)
+	png, mime, ok := droid.Fit(draw, mapWidth, mapMinWidth, maxPicture)
 	if !ok {
 		return nil, "", fmt.Errorf("its picture is over %d MB even at %d pixels across", maxPicture>>20, mapMinWidth)
 	}
 	return png, mime, nil
+}
+
+// draw is the map screen as the app shows it on vars, to be drawn so many
+// pixels across before done is called.
+func (m *storyMap) draw(vars story.Vars) (draw func(width int) *image.RGBA, done func(), err error) {
+	if m.ms.ios != nil {
+		return m.drawIPA(vars)
+	}
+	scr, done, err := m.screen(vars)
+	return func(w int) *image.RGBA { return droid.Draw(scr, w) }, done, err
 }
 
 // screen is the map screen as the app shows it on vars, to be drawn
@@ -461,7 +502,7 @@ func (m *storyMap) screen(vars story.Vars) (droid.Screen, func(), error) {
 	fx := m.run(vars)
 	t := m.tables()
 	if fx == nil || t == nil || m.ms.app.files == nil {
-		return droid.Screen{}, nil, errors.New("the screen's code can't be run")
+		return droid.Screen{}, nil, errScreen
 	}
 	f := m.ms.app.files()
 	res := mapRes{t: t, lang: m.lang, f: f}

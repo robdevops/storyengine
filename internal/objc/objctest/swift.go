@@ -99,19 +99,10 @@ const (
 // $won is 1, else b.
 func Garden(odd bool) *File {
 	f := &File{}
-	// find is the place of the key x0, x1 in the dictionary x2, and in x1
-	// whether it is there.
-	find := f.Func().Op(0xa9b77bfd, 0xa90157f3, 0xa9025ff6, 0xf9001bf4, 0xaa0003f3, 0xaa0103f5, 0xaa0203f6, 0xf94016c0, 0x910103e8).
-		Call(seedCall).Op(0x910103e0, 0xaa1303e1, 0xaa1503e2).Call(hashCall).Op(0x910103f4).Call(finalizeCall).
-		Op(0xaa0003f7, 0x394082c9, 0x9280000a, 0x9ac9214a, 0x8a2a02f7, 0xd346fee9, 0x8b090ec9, 0xf9402129, 0x9ad72529, 0xd2800001, 0x36000189,
-			0xf9401ac9, 0x8b171129, 0xa9400d22, 0xaa1303e0, 0xaa1503e1, 0x52800004).Call(compareCall).
-		Op(0x52800021, 0x37000060, 0x910006f7, 0x17ffffec, 0xaa1703e0, 0xf9401bf4, 0xa9425ff6, 0xa94157f3, 0xa8c97bfd, 0xd65f03c0).At
+	find, get := f.dictionary()
 	// whole is the whole number the short string x0, x1 is of.
 	whole := f.Func().Op(0xd10043ff, 0xa90007e0, 0xd378ec29, 0x910003ea, 0x8b090149, 0xd2800000, 0x3940014c, 0x7100b59f, 0x54000041, 0x9100054a,
 		0xeb09015f, 0x540000c0, 0x3840154b, 0x5100c16b, 0x5280014d, 0x9b0d2c00, 0x17fffffa, 0x7100b59f, 0x54000041, 0xcb0003e0, 0x910043ff, 0xd65f03c0).At
-	// get is the variable x0, x1 of the object x20's, or nothing.
-	get := f.Func().Op(0xa9be7bfd, 0xf9000bf3, 0xf9400e93, 0xaa1303e2).CallAt(find).
-		Op(0xf9401e69, 0x8b001129, 0x37000081, 0xd2800000, 0xd2800001, 0x14000002, 0xa9400520, 0xf9400bf3, 0xa8c27bfd, 0xd65f03c0).At
 	// set makes it x2, x3.
 	set := f.Func().Op(0xa9bc7bfd, 0xa90157f3, 0xa9025ff6, 0xf9001bf8, 0xaa0003f3, 0xaa0103f5, 0xaa0203f6, 0xaa0303f7, 0xf9400e98, 0xaa1803e2).
 		CallAt(find).Op(0xf9401f09, 0x8b001129, 0xa9005d36, 0x370001c1, 0xf9401b09, 0x8b001129, 0xa9005533, 0xd346fc09, 0x8b090f09, 0xf940212a,
@@ -136,5 +127,91 @@ func Garden(odd bool) *File {
 		Text(0, "a.png").Op(0xa8c17bfd, 0xd65f03c0).Text(0, "b").Op(0xa8c17bfd, 0xd65f03c0).At
 	f.Func().Op(0xa9bf7bfd).Text(2, "showpic").Op(0x52800004).Call(compareCall).CallAt(pick).Call(bridgeCall).
 		Op(0xaa0003e2).Send("imageNamed:").Op(0xaa0003e2).Send("setImage:").Op(0xa8c17bfd, 0xd65f03c0)
+	return f
+}
+
+// dictionary writes the app's own code for a dictionary of strings by
+// strings, and is where its two functions are.
+func (f *File) dictionary() (find, get uint64) {
+	// find is the place of the key x0, x1 in the dictionary x2, and in x1
+	// whether it is there.
+	find = f.Func().Op(0xa9b77bfd, 0xa90157f3, 0xa9025ff6, 0xf9001bf4, 0xaa0003f3, 0xaa0103f5, 0xaa0203f6, 0xf94016c0, 0x910103e8).
+		Call(seedCall).Op(0x910103e0, 0xaa1303e1, 0xaa1503e2).Call(hashCall).Op(0x910103f4).Call(finalizeCall).
+		Op(0xaa0003f7, 0x394082c9, 0x9280000a, 0x9ac9214a, 0x8a2a02f7, 0xd346fee9, 0x8b090ec9, 0xf9402129, 0x9ad72529, 0xd2800001, 0x36000189,
+			0xf9401ac9, 0x8b171129, 0xa9400d22, 0xaa1303e0, 0xaa1503e1, 0x52800004).Call(compareCall).
+		Op(0x52800021, 0x37000060, 0x910006f7, 0x17ffffec, 0xaa1703e0, 0xf9401bf4, 0xa9425ff6, 0xa94157f3, 0xa8c97bfd, 0xd65f03c0).At
+	// get is the variable x0, x1 of the object x20's, or nothing.
+	get = f.Func().Op(0xa9be7bfd, 0xf9000bf3, 0xf9400e93, 0xaa1303e2).CallAt(find).
+		Op(0xf9401e69, 0x8b001129, 0x37000081, 0xd2800000, 0xd2800001, 0x14000002, 0xa9400520, 0xf9400bf3, 0xa8c27bfd, 0xd65f03c0).At
+	return find, get
+}
+
+// Swift adds a method whose code is the function at address at.
+func (f *File) Swift(class, name string, at uint64) {
+	c := f.class(class)
+	c.methods = append(c.methods, method{name, "v@:", at})
+}
+
+// Field adds a field to a class, far bytes in its objects, and is where
+// the file says how far that is.
+func (f *File) Field(class, name string, far uint32) uint64 {
+	at := tablesAt + put(&f.tables, uint64(far))
+	c := f.class(class)
+	c.fields = append(c.fields, field{name, at})
+	return at
+}
+
+// Load sets register r to what is at address at.
+func (c *Code) Load(r uint32, at uint64) *Code {
+	return c.Op(0x58000000 | uint32(at-c.pc())>>2&0x7ffff<<5 | r) // ldr
+}
+
+// Unless adds what body does, passed over if register r is 0.
+func (c *Code) Unless(r uint32, body func()) *Code {
+	at := len(c.f.text)
+	c.Op(0)
+	body()
+	binary.LittleEndian.PutUint32(c.f.text[at:], 0xb4000000|uint32(len(c.f.text)-at)>>2<<5|r) // cbz
+	return c
+}
+
+// Plan is an app written in Swift with two screens. Home's button, its
+// field planButton, sends it openPlan:, which opens the screen called
+// plan; the button is hidden until the passage until, if that is not "".
+// Plan, of that name, shows in its views aliceView and bobView the
+// pictures plan_alice_ and plan_bob_ with the place $alice and $bob is
+// after, if it is set, and in titleView the app's text plan_title; or,
+// if odd is set, calls a function the reader doesn't know too.
+func Plan(until string, odd bool) *File {
+	f := &File{}
+	_, get := f.dictionary()
+	const story, texts = tablesAt + 0x8000, tablesAt + 0x8008 // where the app keeps them once it runs
+	const load, append_, bridge = "_swift_unknownObjectWeakLoadStrong", "_$sSS6appendyySSF", bridgeCall
+	button := f.Field("Home", "planButton", 0x20)
+	open := f.Func().Op(0xa9bf7bfd).Text(0, "plan").Call(bridge).Op(0xaa0003e2).Send("instantiateViewControllerWithIdentifier:").
+		Op(0xa8c17bfd, 0xd65f03c0)
+	f.Swift("Home", "openPlan:", open.At)
+	if until != "" {
+		f.Func().Op(0xa9bf7bfd).Load(20, story).Text(0, until).CallAt(get).Load(8, button).Op(0x8b080280).Call(load).
+			Op(0x52800022).Send("setHidden:").Op(0xa8c17bfd, 0xd65f03c0)
+	}
+	show := f.Func().Op(0xa9bc7bfd, 0xa90153f3, 0xa9025bf5, 0xaa0003f3)
+	if odd {
+		show.Call("_lights")
+	}
+	for i, who := range []string{"alice", "bob"} {
+		view := f.Field("Plan", who+"View", 0x20+8*uint32(i))
+		show.Load(20, story).Text(0, "$"+who).CallAt(get).Unless(1, func() {
+			show.Op(0xaa0003f5, 0xaa0103f6).Text(8, "plan_"+who+"_").Op(0xa90327e8, 0xaa1503e0, 0xaa1603e1, 0x9100c3f4).Call(append_).
+				Op(0xa94307e0).Call(bridge).Op(0xaa0003e2).Send("imageNamed:").Op(0xaa0003f5).
+				Load(8, view).Op(0x8b080260).Call(load).Op(0xaa1503e2).Send("setImage:")
+		})
+	}
+	show.Load(20, texts).Text(0, "plan_title").CallAt(get).Unless(1, func() {
+		show.Call(bridge).Op(0xaa0003f5).Load(8, f.Field("Plan", "titleView", 0x30)).Op(0x8b080260).Call(load).
+			Op(0xaa1503e2).Send("setText:")
+	})
+	show.Op(0xa9425bf5, 0xa94153f3, 0xa8c47bfd, 0xd65f03c0)
+	f.Swift("Plan", "viewDidLoad", show.At)
 	return f
 }

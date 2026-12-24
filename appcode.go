@@ -128,7 +128,7 @@ type pkgApp struct {
 	// same dex files; nil if it has none, or noScreens.
 	screens *screenCode
 	mOnce   sync.Once
-	mapped  *mapScreen // its map screen, read when first asked for; nil if it has none
+	mapped  *mapScreen // its map screen, read when first asked for, an iPhone app's with its code; nil if it has none
 	rOnce   sync.Once
 	pOnce   sync.Once
 	pics    map[string]bool // an iPhone app's pictures' files, read when first asked for
@@ -169,6 +169,13 @@ func (p *pkgApp) get() *appCode {
 		p.code = readAppCode(dex)
 		if !p.noScreens {
 			p.screens = readScreenCode(dex)
+		}
+		if p.iphone && !p.noScreens {
+			for _, b := range dex {
+				if p.mapped == nil && isMach(b) {
+					p.mapped = p.readIPAMap(b)
+				}
+			}
 		}
 		p.dex, p.readDex = nil, nil
 	})

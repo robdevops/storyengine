@@ -639,6 +639,18 @@ func (s *state) step(w uint32, pc uint64) (next uint64, end bool, err error) {
 			}
 		}
 		s.set(rd, hi, true)
+	case w&0x7ffffc00 == 0x5ac00000, w&0x7ffffc00 == 0x5ac01000: // rbit, clz
+		a, err := s.num(rn, wide)
+		if err != nil {
+			return 0, false, err
+		}
+		size := 32 << (w >> 31)
+		if w>>12&1 == 1 {
+			a = uint64(bits.LeadingZeros64(a) - 64 + size)
+		} else {
+			a = bits.Reverse64(a) >> (64 - size)
+		}
+		s.set(rd, a, wide)
 	case w&0x7fe0f000 == 0x1ac00000 && w>>10&3 >= 2: // udiv, sdiv
 		a, b, err := two()
 		if err != nil {
@@ -709,14 +721,24 @@ func (s *state) step(w uint32, pc uint64) (next uint64, end bool, err error) {
 		}
 	case w&0x7e000000 == 0x36000000: // tbz, tbnz
 		v, err := s.num(rd, true)
+		bit := w>>31<<5 | w>>19&31
+		if bit == 63 && s.reg[rd].obj == nil && s.sw.blind(s.reg[rd].n) { // no address has it set
+			v, err = 0, nil
+		}
 		if err != nil {
 			return 0, false, err
 		}
-		if v>>(w>>31<<5|w>>19&31)&1 == uint64(w>>24&1) {
+		if v>>bit&1 == uint64(w>>24&1) {
 			next = pc + uint64(int64(w>>5&0x3fff)<<50>>48)
 		}
 	case w == 0xd65f03c0: // ret
 		return 0, true, nil
+	case s.sw != nil && w&0xfffffc00 == 0xc89ffc00: // stlr
+		v := s.reg[rd]
+		if rd == 31 {
+			v = value{}
+		}
+		return next, false, s.store(s.reg[rn], 0, 8, v)
 	case w&0x0a000000 == 0x08000000:
 		return next, false, s.memory(w, pc)
 	case w&0x7f000000 == 0x1e000000, w&0x7f000000 == 0x1f000000:

@@ -37,6 +37,12 @@ type File struct {
 type class struct {
 	name    string
 	methods []method
+	fields  []field
+}
+
+type field struct {
+	name string
+	at   uint64 // where how far in an object it is, is kept
 }
 
 type method struct {
@@ -53,13 +59,18 @@ type Code struct {
 
 // Method starts the method name of the class called class, of types.
 func (f *File) Method(class_, name, types string) *Code {
-	i := slices.IndexFunc(f.classes, func(c *class) bool { return c.name == class_ })
+	c := f.class(class_)
+	c.methods = append(c.methods, method{name, types, textAt + uint64(len(f.text))})
+	return &Code{f: f}
+}
+
+func (f *File) class(name string) *class {
+	i := slices.IndexFunc(f.classes, func(c *class) bool { return c.name == name })
 	if i < 0 {
 		i = len(f.classes)
-		f.classes = append(f.classes, &class{name: class_})
+		f.classes = append(f.classes, &class{name: name})
 	}
-	f.classes[i].methods = append(f.classes[i].methods, method{name, types, textAt + uint64(len(f.text))})
-	return &Code{f: f}
+	return f.classes[i]
 }
 
 // Block starts a function of no class, a block a method passes on, and
@@ -168,7 +179,11 @@ func (f *File) Bytes() []byte {
 			list = append(list, f.cstring(m.name), f.cstring(m.types), m.at)
 		}
 		methods := dataAt + put(&f.data, list...)
-		ro := dataAt + put(&f.data, [3]uint64{}, f.cstring(c.name), methods)
+		fields := []any{uint32(32), uint32(len(c.fields))}
+		for _, v := range c.fields {
+			fields = append(fields, v.at, f.cstring(v.name), [2]uint64{})
+		}
+		ro := dataAt + put(&f.data, [3]uint64{}, f.cstring(c.name), methods, uint64(0), dataAt+put(&f.data, fields...))
 		put(&f.list, dataAt+put(&f.data, [4]uint64{}, ro))
 	}
 	type section struct {

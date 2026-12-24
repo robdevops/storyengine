@@ -583,10 +583,11 @@ for it, with these differences:
   the `InfoPlist.strings` of the story's language where it has one.
 - **Its code** is compiled for the phone's processor, and tells less than
   an Android app's: checkpoints, speakers' names, which busy or
-  waiting line is shown, macros, picture rows and, of an app written in
-  Objective-C, speakers' pictures, but no status header or map screen.
+  waiting line is shown, macros, picture rows, of an app written in
+  Objective-C, speakers' pictures and, of one written in Swift, the map
+  screen, but no status header.
   What is derived, and how, is below (Passages derived from a package;
-  Speakers' pictures).
+  Speakers' pictures) and in DETAILS.md (Maps).
 - **Pictures** in the app's folder itself are those its picture rows
   use, the sharpest of each (`NAME@3x.png`, then `@2x`). Xcode keeps
   them as a kind of PNG only Apple's programs read; storyengine makes
@@ -1081,7 +1082,10 @@ An iPhone package's copy has the files storyengine takes them for, in
 `assets/`, with its `Info.plist`, `InfoPlist.strings` files and, where
 the story's code is read, its executable, as `app.macho`. Pictures it
 uses are in `pictures/`; if any is out of the asset catalog, the whole
-catalog is kept, as `pictures/Assets.car`.
+catalog is kept, as `pictures/Assets.car`. Where the story's code is
+read, its storyboards' interface files are in `nibs/`, and for a story
+with a map, the app's fonts in `fonts/`; past 512 ways to try, every
+picture in the app's folder is kept.
 
 Everything else is left out: other sounds, music, videos, native libraries,
 signatures, other densities' and other unused pictures, fonts, and an

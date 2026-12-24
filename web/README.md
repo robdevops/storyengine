@@ -40,7 +40,7 @@ its app's folder, `Payload/NAME.app/`, are taken for those in `assets/`,
 drafts and older copies of the story, are left out. A JSON file in it can
 have a comma after its last item.
 
-An iPhone app has no layouts and resources to draw its look from, and
+An iPhone app has no Android layouts and resources to draw its look from, and
 of its code only what docs/FORMAT.md says is read: its rewind points and
 its speakers' names, but no speakers' colours. So it plays in the
 player's own plain look, with the app's fonts, music and sounds where it

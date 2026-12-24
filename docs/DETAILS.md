@@ -375,6 +375,30 @@ by the shape of the app's code and layouts, never by a game's names:
   drawn at a time, and the last 6 are kept; a map not drawn within
   15 seconds of its turn is left out, and the log says so.
 
+An iPhone package's map is found the same way, if its app is written in
+Swift, for 64-bit phones, and not encrypted:
+
+- **Which screen:** a storyboard's button sends its screen a message
+  whose code opens another of the storyboard's screens by its name
+  (`instantiateViewController`), and that one's own code
+  (`viewDidLoad`) looks up a story variable. It opens from the start if
+  none of its code hides or shows the button (then a button hidden in the
+  storyboard has no map), else once a passage named in the code that
+  does has been played.
+- **The screen's run:** its `init(coder:)`, then its `viewDidLoad`, run
+  by the interpreter that runs macros, on the story's variables, the
+  app's strings file and the story's language. What they set is kept:
+  a view's picture (none, where the app has no picture by that name),
+  its text, and whether it is hidden. Code that calls what the
+  interpreter doesn't know has no map.
+- **Places:** the variables without which a picture would be another.
+- **Drawing:** the storyboard's views (`.nib` files) where it lays them
+  out, each `UIImageView`, `UILabel` and `UIButton` with its background,
+  colour, picture and font: the app's own font if it has it, else
+  Roboto. The size is the storyboard's own; the rules that move views
+  for other sizes of phone aren't followed, and what is empty on every
+  side of them is left out.
+
 ## Buttons
 
 On networks with buttons (Telegram, Discord, Slack), the choices are

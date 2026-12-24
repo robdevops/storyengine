@@ -32,6 +32,7 @@ type swift struct {
 	reads  map[string]uint64
 	looked *[]string // the array a string is looked up in, if it is wanted
 	dirty  []uint64  // where the app's code has changed what the run didn't make
+	scr    *showing  // the screen it opens, if it is one's
 }
 
 const pageSize = 1 << 12
@@ -47,6 +48,7 @@ type table struct {
 	at, place uint64 // its address, and where that was read from
 	end       uint64
 	was       map[string]string
+	get       func(string) (string, bool) // what it holds
 }
 
 // hash is a hasher of the code's: of a key looked up in the dictionary in.
@@ -73,6 +75,9 @@ func vague(n uint64) bool { return n >= libraryAt && n < vagueEnd }
 // unknown, but the story's variables'.
 func (sw *swift) blind(n uint64) bool {
 	if sw == nil || !vague(n) {
+		return false
+	}
+	if sw.scr != nil && n-sw.scr.obj < apart {
 		return false
 	}
 	for _, t := range sw.at {
@@ -381,6 +386,9 @@ func (sw *swift) load(at uint64, size int) (value, error) {
 		}
 		b = nil // a library's
 	}
+	if b == nil && size == 1 && at >= sw.f.base && at < heapAt && sw.scr != nil { // whether the app has read something, as it has by then
+		return value{n: 1}, nil
+	}
 	if b == nil { // the app's own, not set until it runs
 		if size != 8 || at < sw.f.base {
 			return value{}, runErr("an address out of the file")
@@ -422,6 +430,9 @@ func (sw *swift) library(name string) uint64 {
 	if !ok {
 		at = libraryAt + uint64(len(sw.reads))*apart
 		sw.reads[name], sw.names[at] = at, name
+		if sw.scr != nil {
+			sw.empty(at, name)
+		}
 	}
 	return at
 }
@@ -445,6 +456,9 @@ func (sw *swift) text(lo, hi uint64) (string, error) {
 	var b []byte
 	switch {
 	case vague(lo) || vague(hi):
+		if t, ok := sw.scr.language(sw, lo, hi); ok {
+			return t, nil
+		}
 		return "", runErr("a string it knows nothing of")
 	case hi&small != 0:
 		b = binary.LittleEndian.AppendUint64(nil, lo)
@@ -534,9 +548,9 @@ func hashOf(key string) uint64 {
 // variables makes the unknown thing at at the story's variables'
 // dictionary: with one entry more than the code can find, as the story
 // has set others.
-func (sw *swift) variables(at uint64) {
+func (sw *swift) variables(at uint64, get func(string) (string, bool)) {
 	const places = 1 << ownScale
-	t := &table{at: at, place: sw.from[at], end: at + tableTaken + places/8, was: map[string]string{}}
+	t := &table{at: at, place: sw.from[at], end: at + tableTaken + places/8, was: map[string]string{}, get: get}
 	sw.at[at] = t
 	sw.put64(at+tableCount, 1)
 	sw.put64(at+tableCapacity, places*3/4)
@@ -630,16 +644,20 @@ func (s *state) finish(h *hash) (uint64, error) {
 	key := *h.str
 	n := hashOf(key)
 	if vague(h.in) && s.sw.at[h.in] == nil {
-		if !strings.HasPrefix(key, "$") || s.sw.from[h.in] == 0 {
+		get := s.host.Get
+		if !strings.HasPrefix(key, "$") {
+			get = s.sw.scr.texts()
+		}
+		if s.sw.from[h.in] == 0 || get == nil && !strings.HasPrefix(key, "$") {
 			return 0, runErr("a dictionary it knows nothing of")
 		}
-		s.sw.variables(h.in)
+		s.sw.variables(h.in, get)
 	}
 	if t := s.sw.at[h.in]; t != nil {
-		if _, ok := t.was[key]; ok || s.host.Get == nil {
+		if _, ok := t.was[key]; ok || t.get == nil {
 			return n, nil
 		}
-		v, ok := s.host.Get(key)
+		v, ok := t.get(key)
 		if !ok {
 			return n, nil
 		}
@@ -674,6 +692,11 @@ func (s *state) swiftCall(name string) error {
 		return nil
 	}
 	sw := s.sw
+	if sw.scr != nil {
+		if known, err := s.screenCall(name); known {
+			return err
+		}
+	}
 	give := func(ns ...uint64) error {
 		s.clear(0, 17)
 		for i, n := range ns {

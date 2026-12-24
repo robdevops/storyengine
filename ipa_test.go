@@ -53,9 +53,10 @@ func TestIPAView(t *testing.T) {
 	for n := range ipaTwee() {
 		names = append(names, "Payload/Picnic.app/"+n)
 	}
-	names = append(names, "Payload/Picnic.app/Info.plist", "Payload/Picnic.app/StoryData_jp.txt", "iTunesArtwork")
+	names = append(names, "Payload/Picnic.app/Main.storyboardc/a.nib", "Payload/Picnic.app/Base.lproj/Tea.storyboardc/b.nib", "Payload/Picnic.app/de.lproj/Tea.storyboardc/b.nib",
+		"Payload/Picnic.app/Tea.storyboardc/Info.plist", "Payload/Picnic.app/tea.ttf", "Payload/Picnic.app/Watch/tea.ttf", "Payload/Picnic.app/Info.plist", "Payload/Picnic.app/StoryData_jp.txt", "iTunesArtwork")
 	got := slices.Sorted(maps.Values(ipaView(names)))
-	want := []string{"Info.plist", "app.macho", "assets/StoryData_de.txt", "assets/StoryData_en.txt", "assets/StoryData_ja.txt", "assets/strings_de.json", "assets/strings_en.json", "de.lproj/InfoPlist.strings", "en.lproj/InfoPlist.strings", "pictures/x.png"}
+	want := []string{"Info.plist", "app.macho", "assets/StoryData_de.txt", "assets/StoryData_en.txt", "assets/StoryData_ja.txt", "assets/Tea.storyboardc/Info.plist", "assets/de.lproj/Tea.storyboardc/b.nib", "assets/strings_de.json", "assets/strings_en.json", "de.lproj/InfoPlist.strings", "en.lproj/InfoPlist.strings", "fonts/tea.ttf", "nibs/Main.storyboardc/a.nib", "nibs/Tea.storyboardc/b.nib", "pictures/x.png"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q\nwant %q", got, want)
 	}

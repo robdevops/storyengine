@@ -25,7 +25,8 @@ type File struct {
 	stubs   map[uint64]string // the functions of libraries, by the address called
 	links   map[uint64]string // what of a library's the pointer at an address is filled in with
 	Methods []*Method
-	seen    int // the entries of method lists read
+	seen    int               // the entries of method lists read
+	classes map[string]uint64 // where what each class has is, by its name
 }
 
 type section struct {
@@ -281,6 +282,12 @@ func (f *File) readMethods(at uint64, static bool) {
 		return
 	}
 	name, list := f.cstring(f.ptr(ro+24)), f.ptr(ro+32)
+	if name != "" && !static {
+		if f.classes == nil {
+			f.classes = map[string]uint64{}
+		}
+		f.classes[name] = ro
+	}
 	if name == "" || list == 0 {
 		return
 	}
