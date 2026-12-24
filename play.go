@@ -3761,11 +3761,18 @@ func ownWords(text string, n int, keys []string) bool {
 	return t != "" && choiceOf(t, n, keys) == 0
 }
 
+// saysText reports whether c's reply is its text and no more, case and
+// punctuation aside.
+func saysText(c story.Link) bool {
+	r := fold(c.Reply)
+	return r == fold(c.Text) && (r != "" || strings.TrimSpace(c.Reply) == strings.TrimSpace(c.Text))
+}
+
 // chooseHowLocked is chooseLocked for a press, or, with typed, for a
 // typed answer or /pick ("" for /pick), whose choice's reply is posted
 // too (typedReply), except in a compiled-ink story when the reader's own
-// words picked it (ownWords): their message stands for the reply. s.mu
-// is held.
+// words picked it (ownWords) and the reply is only the choice's text
+// (saysText): their message stands for it. s.mu is held.
 func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, typed *string, sentKey ...bool) (string, string) {
 	ch := s.chats[c.Chat]
 	if ch == nil || ch.Play == nil {
@@ -3831,7 +3838,7 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 		s.armLocked(c.Chat, p)
 		return choice.Text, ""
 	}
-	said := typed != nil && compiledInk(s.stories[p.Story]) && ownWords(*typed, len(p.Choices), p.ChoiceKeys)
+	said := typed != nil && compiledInk(s.stories[p.Story]) && saysText(choice) && ownWords(*typed, len(p.Choices), p.ChoiceKeys)
 	s.chosenLocked(c.Chat, p, n)
 	if err := s.enterLocked(p, choice.Target, ch.mapOfChat(p.Story)); err != nil {
 		s.log.Printf("story %s stopped: %s", p.Story, errKind(err))

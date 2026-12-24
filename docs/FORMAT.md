@@ -2310,8 +2310,9 @@ seconds, at the story's speed:
 - **Choices** are the ink's choices, as buttons, each with the reply it
   posts: the first message after it, said once as the reader's. A
   choice picked by typing its text, or words the model matches to it,
-  posts none: the reader's message stands for it. A letter, a number
-  or `/pick` posts it.
+  posts none if the reply is only that text: the reader's message
+  stands for it. A reply that says anything else is posted, as is any
+  picked by a letter, a number or `/pick`.
 
 ### The journey map
 

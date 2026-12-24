@@ -216,30 +216,41 @@ func TestTypedMatchesPressed(t *testing.T) {
 
 // TestInkOwnWordsStandForReply: in a compiled-ink story, a choice picked
 // by its words, or by a message the model matches to it, posts no line
-// of the reader's own, as their message says it; a letter, a number or
-// /pick still posts it. It holds after a restart from the cache too.
+// of the reader's own where the reply is only the choice's text; one
+// that says more is posted, as is any picked by a letter, a number or
+// /pick. It holds after a restart from the cache too.
 func TestInkOwnWordsStandForReply(t *testing.T) {
-	line := outboundLine("Coffee, please")
+	coffee, tea := outboundLine("Coffee, please"), outboundLine("Tea!")
 	cases := []struct {
 		name, typed string
 		pick        bool
-		want        bool // the reader's line is posted
+		want        string // the reader's line posted, "" for none
 	}{
-		{"letter", "a", false, true},
-		{"letter in brackets", "(A)", false, true},
-		{"number", "1", false, true},
-		{"/pick", "a", true, true},
-		{"exact text", "coffee", false, false},
-		{"the line itself", "Coffee, please!", false, false},
-		{"part of the text", "coff", false, false},
-		{"the model's match", "something with beans in it", false, false},
+		{"letter", "b", false, tea},
+		{"letter in brackets", "(B)", false, tea},
+		{"number", "2", false, tea},
+		{"/pick", "b", true, tea},
+		{"exact text", "tea", false, ""},
+		{"the model's match", "something with leaves in it", false, ""},
+		{"a fuller reply, letter", "a", false, coffee},
+		{"a fuller reply, exact text", "coffee", false, coffee},
+		{"a fuller reply, part of the text", "coff", false, coffee},
+		{"a fuller reply, the model's match", "something with beans in it", false, coffee},
+		{"a fuller reply, typed itself", "Coffee, please!", false, ""},
 	}
 	for _, cached := range []bool{false, true} {
 		for _, c := range cases {
 			t.Run(fmt.Sprintf("%s, cached %v", c.name, cached), func(t *testing.T) {
 				r := newRig(t, nil)
-				r.model = func(string) string { return `{"choice": 1}` }
-				inkGame(t, filepath.Join(r.dir, "stories"))
+				r.model = func(prompt string) string {
+					if strings.Contains(prompt, "leaves") || strings.Contains(prompt, "(B)") {
+						return `{"choice": 2}`
+					}
+					return `{"choice": 1}`
+				}
+				files := inkAPKFiles()
+				files["assets/x/ink/talk-en.json"] = strings.ReplaceAll(files["assets/x/ink/talk-en.json"], "Tea, please", "Tea!")
+				writeFiles(t, filepath.Join(r.dir, "stories", "garden"), map[string]string{"garden.apks": splitPackage(t, files, false)})
 				r.restart(nil)
 				if cached {
 					r.restart(nil)
@@ -273,10 +284,16 @@ func TestInkOwnWordsStandForReply(t *testing.T) {
 				r.waitAsked(aliceDM)
 				r.clock.advance(time.Minute)
 				posts := r.posts()
-				if got := slices.Contains(posts, line); got != c.want {
-					t.Errorf("the reader's line posted: %v, want %v (posts %q)", got, c.want, posts)
+				got := ""
+				for _, p := range posts {
+					if strings.HasPrefix(p, "**You") {
+						got += p
+					}
 				}
-				if open() || !strings.Contains(strings.Join(posts, "|"), "Coins") {
+				if got != c.want {
+					t.Errorf("the reader's line %q, want %q (posts %q)", got, c.want, posts)
+				}
+				if open() || len(posts) == 0 || got != "" && len(posts) < 2 {
 					t.Errorf("the story didn't go on: %q", posts)
 				}
 			})
