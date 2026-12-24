@@ -79,11 +79,17 @@ func spots(n int) *image.NRGBA {
 // app's code runs, and shows, for a line with the marker its rows test
 // for, the picture the code chooses, the sharpest the app has, as a
 // plain PNG; a slim copy of it does the same, having only the pictures
-// the code names; and check tells of both rules.
+// the code names; and check tells of both rules. It is the same for code
+// written in Swift.
 func TestObjCRules(t *testing.T) {
+	t.Run("Objective-C", func(t *testing.T) { testAppRules(t, lightObjC()) })
+	t.Run("Swift", func(t *testing.T) { testAppRules(t, objctest.Garden(false)) })
+}
+
+func testAppRules(t *testing.T, app *objctest.File) {
 	root := t.TempDir()
 	pic := xcodePNG(spots(4))
-	files := map[string]string{"StoryData_en.txt": strings.ReplaceAll(lightGame, "showpic Bob waves.", "showpic"), "Picnic": string(lightObjC().Bytes()),
+	files := map[string]string{"StoryData_en.txt": strings.ReplaceAll(lightGame, "showpic Bob waves.", "showpic"), "Picnic": string(app.Bytes()),
 		"a.png": pic, "a@2x.png": pic, "b@2x.png": pic, "b@3x.png": pic, "other.png": pic}
 	writeFiles(t, filepath.Join(root, "whole"), map[string]string{"game.ipa": ipaOf(t, "com.example.lightaapl", files)})
 	var out strings.Builder
@@ -227,4 +233,20 @@ func FuzzPlainPNG(f *testing.F) {
 			t.Error(err)
 		}
 	})
+}
+
+// TestSwiftNotRunRule: a macro whose function calls one the run doesn't
+// know is left out of the story, and check says why.
+func TestSwiftNotRunRule(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "game")
+	writeFiles(t, dir, map[string]string{"game.ipa": ipaOf(t, "com.example.lightaapl",
+		map[string]string{"StoryData_en.txt": lightGame, "Picnic": string(objctest.Garden(true).Bytes())})})
+	if st := readOnly(t, dir); st.Macros["glow"] != nil {
+		t.Error("the macro is run")
+	}
+	var out bytes.Buffer
+	checkFiles([]string{"-vv", dir}, &out)
+	if !strings.Contains(out.String(), "derived macro <<glow>>: not made, as its code can't be run (") {
+		t.Errorf("check says:\n%s", out.String())
+	}
 }

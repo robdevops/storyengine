@@ -18,13 +18,17 @@ const (
 	namesAt    = base + 0x70000 // the messages' names'
 	dataAt     = base + 0x80000 // the classes'
 	listAt     = base + 0x90000 // the list of classes'
+	linksAt    = base + 0xa0000 // the pointers to libraries' things'
+	tablesAt   = base + 0xb0000 // the arrays' and tables of jumps'
 )
 
 // File is an executable being written.
 type File struct {
 	text, strs, constants, names, data, list []byte
 	at                                       map[string]uint64 // a string's, constant's or name's address
-	stubs                                    []string
+	stubs, links                             []string
+	starts                                   []uint64 // the functions'
+	tables                                   []byte
 	classes                                  []*class
 	// Encrypted marks its code so.
 	Encrypted bool
@@ -40,8 +44,12 @@ type method struct {
 	at          uint64
 }
 
-// Code is a method being written: the file's last.
-type Code struct{ f *File }
+// Code is a method or function being written: the file's last.
+type Code struct {
+	f *File
+	// At is a function's address.
+	At uint64
+}
 
 // Method starts the method name of the class called class, of types.
 func (f *File) Method(class_, name, types string) *Code {
@@ -51,7 +59,7 @@ func (f *File) Method(class_, name, types string) *Code {
 		f.classes = append(f.classes, &class{name: class_})
 	}
 	f.classes[i].methods = append(f.classes[i].methods, method{name, types, textAt + uint64(len(f.text))})
-	return &Code{f}
+	return &Code{f: f}
 }
 
 func (f *File) keep(key string, at uint64) uint64 {
@@ -157,9 +165,10 @@ func (f *File) Bytes() []byte {
 	}
 	stubs := make([]byte, 12*len(f.stubs))
 	secs := []section{{"__text", textAt, f.text}, {"__stubs", stubsAt, stubs}, {"__cstring", stringsAt, f.strs}, {"__cfstring", constantAt, f.constants},
-		{"__objc_selrefs", namesAt, f.names}, {"__objc_const", dataAt, f.data}, {"__objc_classlist", listAt, f.list}}
+		{"__objc_selrefs", namesAt, f.names}, {"__objc_const", dataAt, f.data}, {"__objc_classlist", listAt, f.list},
+		{"__got", linksAt, make([]byte, 8*len(f.links))}, {"__const", tablesAt, f.tables}}
 	const header = 32
-	size := 72 + 80*len(secs) + 24 + 80 + 24
+	size := 72 + 80*len(secs) + 24 + 80 + 24 + 72 + 16
 	off := uint32(header + size)
 	var cmds, data []byte
 	name := func(s string) (b [16]byte) { copy(b[:], s); return b }
@@ -170,30 +179,43 @@ func (f *File) Bytes() []byte {
 	put(&cmds, uint32(0x19), uint32(72+80*len(secs)), name("__TEXT"), uint64(base), uint64(1<<24), uint64(0), total, uint32(5), uint32(5), uint32(len(secs)), uint32(0))
 	for _, s := range secs {
 		var rest [7]uint32
-		if s.name == "__stubs" {
-			rest[2], rest[5] = 8, 12 // its kind and each one's size
+		switch s.name { // its kind, its place in the table of indirect symbols, and each one's size
+		case "__stubs":
+			rest[2], rest[5] = 8, 12
+		case "__got":
+			rest[2], rest[4] = 6, uint32(len(f.stubs))
 		}
 		put(&cmds, name(s.name), name("__TEXT"), s.at, uint64(len(s.data)), off+uint32(len(data)), rest)
 		data = append(data, s.data...)
 	}
 	symbols := []byte{0}
 	var syms, indirect []byte
-	for i, s := range f.stubs {
+	for i, s := range slices.Concat(f.stubs, f.links) {
 		put(&syms, uint32(len(symbols)), uint8(1), uint8(0), uint16(0), uint64(0))
 		symbols = append(append(symbols, s...), 0)
 		put(&indirect, uint32(i))
 	}
-	n, at := uint32(len(f.stubs)), off+uint32(len(data))
+	n, at := uint32(len(f.stubs)+len(f.links)), off+uint32(len(data))
 	put(&cmds, uint32(2), uint32(24), at, n, at+uint32(len(syms)+len(indirect)), uint32(len(symbols)))
 	var dy [18]uint32
 	dy[12], dy[13] = at+uint32(len(syms)), n
 	put(&cmds, uint32(0xb), uint32(80), dy)
+	var starts []byte
+	last := uint64(base)
+	for _, s := range f.starts {
+		starts = binary.AppendUvarint(starts, s-last)
+		last = s
+	}
+	starts = append(starts, 0)
+	from := at + uint32(len(syms)+len(indirect)+len(symbols))
+	put(&cmds, uint32(0x19), uint32(72), name("__LINKEDIT"), uint64(base+1<<24), uint64(1<<14), uint64(from), uint64(len(starts)), [4]uint32{1, 1})
+	put(&cmds, uint32(0x26), uint32(16), from, uint32(len(starts))) // LC_FUNCTION_STARTS
 	crypt := uint32(0)
 	if f.Encrypted {
 		crypt = 1
 	}
 	put(&cmds, uint32(0x2c), uint32(24), uint32(0), uint32(0), crypt, uint32(0)) // LC_ENCRYPTION_INFO_64
 	var out []byte
-	put(&out, [8]uint32{0xfeedfacf, 0x0100000c, 0, 2, 4, uint32(size), 0, 0})
-	return slices.Concat(out, cmds, data, syms, indirect, symbols)
+	put(&out, [8]uint32{0xfeedfacf, 0x0100000c, 0, 2, 6, uint32(size), 0, 0})
+	return slices.Concat(out, cmds, data, syms, indirect, symbols, starts)
 }

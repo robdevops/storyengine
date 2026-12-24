@@ -583,7 +583,7 @@ for it, with these differences:
   the `InfoPlist.strings` of the story's language where it has one.
 - **Its code** is compiled for the phone's processor, and tells less than
   an Android app's: checkpoints, speakers' names, which busy or
-  waiting line is shown and, of an app written in Objective-C, macros
+  waiting line is shown, macros
   and picture rows, but no status header or map screen. What is derived,
   and how, is below (Passages derived from a package).
 - **Pictures** in the app's folder itself are those its picture rows
@@ -720,10 +720,15 @@ makes nothing:
   have been reached for its last label; or loads
   `dialog_rewind_option_1`, one run of passages, and the pattern of the
   other labels' ids, as many as the passages. Macros and picture
-  rows (below) are read from Objective-C classes only, not from Swift:
-  the methods named as the macro is, and those whose result names the
-  image shown, run by an interpreter of the phone's instructions with
-  the same limits.
+  rows (below) are run by an interpreter of the phone's instructions. In
+  Objective-C they are the methods named as the macro is, and those whose
+  result names the image shown, with the same limits. In Swift a macro is
+  a word of an array the code looks strings up in; its function is the one
+  that, where the code goes for that word's number alone, is given the
+  whole number read there. The app's own code looks the variables up and
+  sets them, so a run can take 131,072 steps; one that would change
+  anything else, or calls a library's function the interpreter doesn't
+  know, makes no rule.
 - **Macros:** a macro the story uses, `<<NAME 3>>`, that the code
   matches with a regular expression `<<NAME (.+?)>>`, passing the whole
   number it reads to one method of its own, runs that method's

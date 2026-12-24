@@ -12,7 +12,9 @@ import (
 // An iPhone app written in Objective-C runs its macros and chooses its
 // picture rows in methods of its classes, as an Android app does in
 // those of its dex files: the shapes here are the same rules' as
-// appcode.go's, and package objc runs the methods.
+// appcode.go's, and package objc runs the methods. It finds the same
+// rules in one written in Swift, by shapes of its own, and runs their
+// functions (swiftRule).
 
 // ruleCode is a method of an app's code, an Android app's (dexvm) or an
 // iPhone app's (objcRule), run with a story's variables.
@@ -33,6 +35,61 @@ func (r objcRule) Run(h dexvm.Host, args ...any) (any, error) {
 		ns = append(ns, int64(n))
 	}
 	return r.m.Run(objc.Host{Get: h.Get, Set: h.Set}, ns...)
+}
+
+// swiftRule is a function of an iPhone app's written in Swift, as a
+// ruleCode: one that takes a macro's whole number, or gives a picture's
+// name.
+type swiftRule struct {
+	f     *objc.Func
+	macro bool
+}
+
+func (r swiftRule) Run(h dexvm.Host, args ...any) (any, error) {
+	host := objc.Host{Get: h.Get, Set: h.Set}
+	if !r.macro {
+		return r.f.Text(host)
+	}
+	if len(args) == 1 {
+		if n, ok := args[0].(int); ok {
+			return nil, r.f.Whole(host, int64(n))
+		}
+	}
+	return nil, objc.ErrRun
+}
+
+// readSwift adds to c the macros and picture rows of b, an iPhone app's
+// executable, that its functions written in Swift are for, but none it
+// has. One whose code can't be run has the error of trying it, with no
+// variable set and with each set to 1.
+func (c *appCode) readSwift(b []byte) {
+	app, err := objc.ReadSwift(b)
+	if err != nil {
+		return
+	}
+	try := func(r swiftRule, args ...any) error {
+		for _, set := range []bool{false, true} {
+			get := func(string) (string, bool) { return "1", set }
+			if _, err := r.Run(dexvm.Host{Get: get}, args...); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	macros, pics := app.Rules()
+	for _, m := range macros {
+		name := strings.ToLower(m.Name)
+		if !slices.ContainsFunc(c.macros, func(q codeMacro) bool { return q.name == name }) {
+			r := swiftRule{m.Run, true}
+			c.macros = append(c.macros, codeMacro{name, r, try(r, 1)})
+		}
+	}
+	for _, p := range pics {
+		if !slices.ContainsFunc(c.pics, func(q codePicture) bool { return q.marker == p.Marker }) {
+			r := swiftRule{p.Choose, false}
+			c.pics = append(c.pics, codePicture{marker: p.Marker, prog: r, err: try(r), names: p.Choose.Strings()})
+		}
+	}
 }
 
 // objcRuleOf is m as a ruleCode; the error says why none can be made.

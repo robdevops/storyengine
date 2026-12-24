@@ -274,6 +274,7 @@ func readAppCode(files [][]byte) appCode {
 			out.joined = out.joined || machJoined(b)
 			out.readMach(b)
 			out.readObjC(b)
+			out.readSwift(b)
 			continue
 		}
 		f, err := dex.Read(b)

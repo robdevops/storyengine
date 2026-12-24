@@ -55,11 +55,13 @@ type state struct {
 	f          *File
 	reg        [32]value
 	vec        [32]uint64 // the low 64 bits of each
+	high       [32]uint64 // the high ones, kept only in a run of a Swift app's
 	mem        map[place]value
 	n, z, c, v bool // the flags
 	host       Host
 	writes     map[string]string
 	order      []string
+	sw         *swift // a run of a Swift app's function; nil for a method's
 }
 
 const stack = 1 << 40 // where the stack starts: past the file's addresses
@@ -224,7 +226,7 @@ func (s *state) num(r uint32, wide bool) (uint64, error) {
 		return 0, nil
 	}
 	v := s.reg[r]
-	if v.obj != nil {
+	if v.obj != nil || s.sw.blind(v.n) {
 		return 0, runErr("a sum of an object")
 	}
 	if !wide {
@@ -380,6 +382,9 @@ func (s *state) step(w uint32, pc uint64) (next uint64, end bool, err error) {
 				return 0, false, runErr("a sum of an object")
 			}
 			break
+		}
+		if s.sw.blind(a.n) && (!wide || flags && n > 1) { // but whether it is nil, or -1
+			return 0, false, runErr("a sum of an object")
 		}
 		if sub {
 			n = s.add(a.n, ^n, true, wide, flags)
@@ -643,15 +648,33 @@ func (s *state) step(w uint32, pc uint64) (next uint64, end bool, err error) {
 	case w&0xfc000000 == 0x14000000: // b
 		to := pc + uint64(int64(w&0x3ffffff)<<38>>36)
 		if name, ok := s.f.stubs[to]; ok {
-			return 0, true, s.call(name)
+			return 0, true, s.library(name)
 		}
 		return to, false, nil
 	case w&0xfc000000 == 0x94000000: // bl
-		name, ok := s.f.stubs[pc+uint64(int64(w&0x3ffffff)<<38>>36)]
-		if !ok {
+		to := pc + uint64(int64(w&0x3ffffff)<<38>>36)
+		name, ok := s.f.stubs[to]
+		if s.sw != nil {
+			s.reg[30] = value{n: next}
+			if !ok {
+				return to, false, nil
+			}
+		} else if !ok {
 			return 0, false, runErr("a call of another function")
 		}
-		return next, false, s.call(name)
+		return next, false, s.library(name)
+	case s.sw != nil && w&0xffdffc1f == 0xd61f0000: // br, blr
+		to := s.reg[rn].n
+		call := w>>21&1 == 1
+		if call {
+			s.reg[30] = value{n: next}
+		}
+		if name, ok := s.f.stubs[to]; ok {
+			return next, !call, s.library(name)
+		}
+		return to, false, nil
+	case w&0xffe0001f == 0xd4200000: // brk
+		return 0, false, runErr("a stop of the code's own")
 	case w&0xff000010 == 0x54000000: // b.cond
 		if s.holds(w & 15) {
 			next = pc + uint64(int64(w>>5&0x7ffff)<<45>>43)
@@ -680,10 +703,49 @@ func (s *state) step(w uint32, pc uint64) (next uint64, end bool, err error) {
 		return next, false, s.memory(w, pc)
 	case w&0x7f000000 == 0x1e000000, w&0x7f000000 == 0x1f000000:
 		return next, false, s.float(w)
+	case w&0x9ff80c00 == 0x0f000400: // movi, mvni
+		n, ok := repeated(w)
+		if !ok {
+			return unknownOp()
+		}
+		s.vec[rd], s.high[rd] = n, 0
+		if w>>30&1 == 1 {
+			s.high[rd] = n
+		}
 	default:
 		return unknownOp()
 	}
 	return next, false, nil
+}
+
+// repeated is the 64 bits the instruction w, movi, sets each half of a
+// vector to: a small number, over and over; false if it isn't one known.
+func repeated(w uint32) (uint64, bool) {
+	n, kind, not := uint64(w>>16&7<<5|w>>5&31), w>>12&15, w>>29&1 == 1
+	switch {
+	case kind&9 == 0: // of 32 bits each
+		n <<= kind >> 1 & 3 * 8
+		n |= n << 32
+	case kind&13 == 8: // of 16
+		n <<= kind >> 1 & 1 * 8
+		n *= 0x0001000100010001
+	case kind == 14 && !not: // of 8
+		return n * 0x0101010101010101, true
+	case kind == 14: // each bit a byte
+		out := uint64(0)
+		for i := range 8 {
+			if n>>i&1 == 1 {
+				out |= 0xff << (8 * i)
+			}
+		}
+		return out, true
+	default:
+		return 0, false
+	}
+	if not {
+		n = ^n
+	}
+	return n, true
 }
 
 func extended(v uint64, kind uint32) uint64 {
@@ -730,6 +792,9 @@ func (s *state) logic(w, rd uint32, a, b uint64, wide bool) {
 // load is the size bytes at address at: of the stack, or of the file. A
 // class's or an object's own data is an object the run knows nothing of.
 func (s *state) load(from value, off uint64, size int) (value, error) {
+	if s.sw != nil {
+		return s.sw.load(from.n+off, size)
+	}
 	if from.obj != nil {
 		if size != 8 {
 			return value{}, runErr("a number of an object's own")
@@ -762,6 +827,9 @@ func (s *state) load(from value, off uint64, size int) (value, error) {
 }
 
 func (s *state) store(to value, off uint64, size int, v value) error {
+	if s.sw != nil {
+		return s.sw.store(to.n+off, size, v.n)
+	}
 	at := to.n + off
 	if to.obj != nil || at < stack/2 {
 		return runErr("a change outside the stack")
@@ -793,8 +861,12 @@ func (s *state) memory(w uint32, pc uint64) error {
 			if v.obj != nil {
 				return runErr("an object as a fraction")
 			}
-			s.vec[r] = v.n
-			return nil
+			s.vec[r], s.high[r] = v.n, 0
+			if size == 16 && s.sw != nil {
+				v, err = s.load(base, off+8, 8)
+				s.high[r] = v.n
+			}
+			return err
 		}
 		if signed {
 			by := 64 - 8*size
@@ -817,7 +889,15 @@ func (s *state) memory(w uint32, pc uint64) error {
 			v = s.reg[r]
 		}
 		if size < 8 {
+			if s.sw != nil && !vector && vague(v.n) {
+				return runErr("a part of an object")
+			}
 			v.n &= 1<<(8*size) - 1
+		}
+		if size == 16 && s.sw != nil {
+			if err := s.store(base, off+8, 8, value{n: s.high[r]}); err != nil {
+				return err
+			}
 		}
 		return s.store(base, off, min(size, 8), v)
 	}
@@ -1100,6 +1180,14 @@ func (s *state) float(w uint32) error {
 		return bad
 	}
 	return nil
+}
+
+// library does the call of a library's function name.
+func (s *state) library(name string) error {
+	if s.sw != nil {
+		return s.swiftCall(name)
+	}
+	return s.call(name)
 }
 
 // call does the call of the library's function name, its arguments in the
