@@ -498,7 +498,7 @@ function ipaView(names) {
     const rest = n.slice(root.length);
     if (/^(Watch|PlugIns|com\.apple\.WatchPlaceholder)\//.test(rest)) continue;
     if (rest === info[1]) { out.set(n, IPA_CODE); continue; }
-    if (rest === 'Info.plist' || /^[^/]+\.lproj\//.test(rest)) continue;
+    if (rest === 'Info.plist' || (/^[^/]+\.lproj\//.test(rest) && !NIB_SCREEN.test(rest))) continue;
     if (!rest.includes("/")) {
       const m = twee(rest);
       if (m && stem !== null && m[1].toLowerCase() !== stem) continue;
@@ -621,6 +621,7 @@ async function gather(list, progress) {
       if (!cls) {
         // a package's compiled layouts, drawables and manifest: read for the app's look (see readSkin), not kept
         if (/^res\/.+\.xml$/.test(en.name) || en.name === 'AndroidManifest.xml') cands.push({ name: ln, path: en.name, size: en.uncomp, cls: 'res', depth: depth + 1, pkg, get: () => extractZip(en) });
+        else if (view && (NIB_SCREEN.test(en.name) || NIB_ROWS.test(en.name) || ln === 'assets.car')) cands.push({ name: ln, path: en.name, size: en.uncomp, cls: 'res', phone, depth: depth + 1, pkg, get: () => extractZip(en) }); // (an iPhone app's: see readPhoneSkin)
         continue;
       }
       if (cls === 'archive') {
@@ -741,8 +742,14 @@ async function appCodeOf(all, progress, eng) {
   const code = all.filter((c) => c.cls === 'code');
   const dex = code.filter((c) => c.name !== 'resources.arsc' && c.name !== IPA_CODE);
   const mach = code.find((c) => c.name === IPA_CODE);
-  // (an iPhone app: only the rule its choices follow; the rest is the player's own)
-  if (!dex.length) return mach && !eng && await machJoined(await mach.get()) ? { v: 1, only: 'joined', joined: true } : null;
+  // (an iPhone app: only the rule its choices follow, and its look; the rest is the player's own)
+  if (!dex.length) {
+    if (!mach) return null;
+    const joined = !eng && await machJoined(await mach.get());
+    let look = null;
+    try { look = await readPhoneSkin(all, mach, progress); } catch (e) { /* no look read: the player's own */ }
+    return joined || look ? { v: 1, only: 'phone', joined, ...look } : null;
+  }
   const top = dex.reduce((a, c) => (c.depth < a.depth ? c : a));
   const mine = code.filter((c) => c.pkg === top.pkg);
   const arsc = mine.find((c) => c.name === 'resources.arsc');
@@ -762,6 +769,700 @@ async function appCodeOf(all, progress, eng) {
     if (eng) return app.skin && (app.skin.cell || app.skin.hdr) ? app : null;
     return app.music.length || app.speakers || app.joined || app.checkpoints.length || app.rawUsed.length || app.skin || app.macros || app.picRow ? app : null;
   } catch (e) { return null; } // unreadable code: the player's own rules apply
+}
+
+/* ----------------------------------------------------------------------
+   An iPhone package's own files, read for its look (see readPhoneSkin):
+   compiled layouts (a NIBArchive), pictures (Assets.car, and Apple's own
+   form of PNG). As internal/nib, internal/assetcar and internal/deepmap,
+   which say how each is laid out. What doesn't hold throws.
+   ---------------------------------------------------------------------- */
+const latin = (b) => { let s = ""; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return s; };
+const viewOf = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
+const utf8 = (b) => new TextDecoder().decode(b);
+
+// The objects of a compiled layout, each {cls, v: its values by key}: a value is a number, a boolean,
+// bytes, null or {ref: another object's place}.
+class Nib {
+  constructor(b) {
+    if (latin(b.subarray(0, 10)) !== "NIBArchive") throw new Error("not a compiled layout");
+    const dv = viewOf(b), head = [...Array(10)].map((x, k) => dv.getUint32(10 + 4 * k, true));
+    let at = 0;
+    const count = () => { let n = 0; for (let s = 0; s < 35; s += 7) { const x = dv.getUint8(at++); n += (x & 0x7f) * 2 ** s; if (x & 0x80) return n; } throw new Error("a damaged layout"); };
+    const take = (n) => { at += n; if (at > b.length) throw new Error("a damaged layout"); return b.subarray(at - n, at); };
+    const table = (k, each) => { const out = []; at = head[k + 1]; for (let i = 0; i < head[k]; i++) out.push(each()); return out; };
+    const num = (n, f) => { at += n; return f(at - n); };
+    const value = () => {
+      switch (dv.getUint8(at++)) {
+        case 0: return num(1, (i) => dv.getInt8(i));
+        case 1: return num(2, (i) => dv.getInt16(i, true));
+        case 2: return num(4, (i) => dv.getInt32(i, true));
+        case 3: return num(8, (i) => Number(dv.getBigInt64(i, true)));
+        case 4: return false;
+        case 5: return true;
+        case 6: return num(4, (i) => dv.getFloat32(i, true));
+        case 7: return num(8, (i) => dv.getFloat64(i, true));
+        case 8: return take(count());
+        case 9: return null;
+        case 10: return num(4, (i) => ({ ref: dv.getUint32(i, true) }));
+      }
+      throw new Error("a damaged layout");
+    };
+    const keys = table(4, () => utf8(take(count())));
+    const kinds = table(8, () => { const n = count(); take(4 * count()); return utf8(take(n)).replace(/\0+$/, ""); });
+    const all = table(6, () => [keys[count()], value()]);
+    this.objs = table(2, () => { const cls = kinds[count()], first = count(); return { cls, v: all.slice(first, first + count()) }; });
+  }
+  get(k, key) { const o = this.objs[k], e = o && o.v.find((x) => x[0] === key); return e ? e[1] : undefined; }
+  to(k, key) { const r = this.get(k, key); return r && r.ref < this.objs.length ? r.ref : -1; }
+  cls(k) { return this.objs[k] ? this.objs[k].cls : ""; }
+  text(k, key) { const b = this.get(this.to(k, key), "NS.bytes"); return b instanceof Uint8Array ? utf8(b) : null; }
+  list(k, key) { const o = this.objs[this.to(k, key)]; return o ? o.v.filter((x) => x[0] === "UINibEncoderEmptyKey" && x[1] && x[1].ref < this.objs.length).map((x) => x[1].ref) : []; }
+  // a run of doubles: a place, a size
+  nums(k, key, n) { const b = this.get(k, key); return b instanceof Uint8Array && b.length === 1 + 8 * n && b[0] === 7 ? [...Array(n)].map((x, i) => viewOf(b).getFloat64(1 + 8 * i, true)) : null; }
+  // the layouts kept in this one (a list's rows)
+  inner() {
+    return this.objs.map((o, k) => { const d = this.get(k, "archiveData"); return d instanceof Uint8Array ? d : d ? this.get(d.ref, "NS.bytes") : null; })
+      .filter((b) => b instanceof Uint8Array).map((b) => new Nib(b));
+  }
+}
+
+const damaged = () => new Error("a damaged picture");
+const BIG_PIC = 1 << 25; // the most pixels of a picture that is read
+// LZVN codes from d into out, at out.n, up to limit
+function unLZVN(d, out, limit) {
+  const start = out.n;
+  let i = 0, dist = 0;
+  while (out.n < limit) {
+    if (i >= d.length) throw damaged();
+    const op = d[i], b1 = d[i + 1] | 0, b2 = d[i + 2] | 0;
+    let l = op >> 6, m = (op >> 3 & 7) + 3, size = 1;
+    if (op === 6) return;
+    if (op === 0x0e || op === 0x16) { i++; continue; }
+    if (op >> 4 === 15) { l = 0; m = op & 15; if (!m) { m = b1 + 16; size = 2; } }
+    else if (op >> 4 === 14) { m = 0; l = op & 15; if (!l) { l = b1 + 16; size = 2; } }
+    else if (op >> 4 === 7 || op >> 4 === 13) throw damaged();
+    else if (op >> 5 === 5) { const n = b1 | b2 << 8; l = op >> 3 & 3; m = ((op & 7) << 2 | n & 3) + 3; dist = n >> 2; size = 3; }
+    else if ((op & 7) === 7) { dist = b1 | b2 << 8; size = 3; }
+    else if ((op & 7) !== 6) { dist = (op & 7) << 8 | b1; size = 2; }
+    else if (!l) throw damaged();
+    i += size;
+    if (i + l > d.length) throw damaged();
+    out.add(d, i, Math.min(l, limit - out.n));
+    i += l;
+    if (m) out.again(dist, Math.min(m, limit - out.n), start);
+  }
+}
+class Unpacked {
+  constructor(max) { this.b = new Uint8Array(max); this.n = 0; }
+  add(d, at, n) { this.b.set(d.subarray(at, at + n), this.n); this.n += n; }
+  again(dist, n, start) {
+    if (n > 0 && (dist < 1 || dist > this.n - start)) throw damaged();
+    for (; n > 0; n--, this.n++) this.b[this.n] = this.b[this.n - dist];
+  }
+}
+// LZFSE's blocks, no more than limit bytes of them
+function unLZFSE(d, limit) {
+  const out = new Unpacked(limit), dv = viewOf(d);
+  for (let i = 0; out.n < limit;) {
+    const kind = latin(d.subarray(i, 4 + i));
+    if (kind === "bvx$") break;
+    const to = Math.min(limit, out.n + dv.getUint32(i + 4, true));
+    if (kind === "bvx-") { out.add(d, i + 8, to - out.n); i += 8 + dv.getUint32(i + 4, true); }
+    else if (kind === "bvxn") { const n = dv.getUint32(i + 8, true); unLZVN(d.subarray(i + 12, i + 12 + n), out, to); i += 12 + n; }
+    else if (kind === "bvx2") i += unBVX2(d.subarray(i), out, to);
+    else throw damaged();
+    if (out.n < to) throw damaged();
+  }
+  return out.b.subarray(0, out.n);
+}
+const FSE_L = [...Array(16).fill(0), 2, 3, 5, 8], FSE_M = [...Array(16).fill(0), 3, 5, 8, 11], FSE_D = [...Array(64).keys()].map((x) => x >> 2);
+// an FSE table of n states: what each gives, and the state after it
+function fseTable(n, freq, extra) {
+  const out = [];
+  let base = 0;
+  freq.forEach((f, sym) => {
+    const x = extra ? extra[sym] : 0;
+    if (f > n - out.length) throw damaged();
+    const k = Math.clz32(f) - Math.clz32(n), split = (2 * n >> k) - f;
+    for (let j = 0; j < f; j++) out.push(j < split ? { base, x, k, d: (f + j << k) - n } : { base, x, k: k - 1, d: j - split << k - 1 });
+    base += 2 ** x;
+  });
+  return out.length === n ? out : null;
+}
+function unBVX2(d, out, limit) {
+  const dv = viewOf(d), v = [8, 16, 24].map((i) => dv.getBigUint64(i, true));
+  const field = (i, at, n) => Number(v[i] >> BigInt(at) & (1n << BigInt(n)) - 1n);
+  const lits = field(0, 0, 20), litSize = field(0, 20, 20), matches = field(0, 40, 20), matchSize = field(1, 40, 20), size = field(2, 0, 32);
+  if (lits > 40000 || lits % 4 || matches > 10000 || size < 32 || size + litSize + matchSize > d.length) throw damaged();
+  const freq = [];
+  for (let i = 32, word = 0, have = 0; freq.length < 360;) {
+    for (; have <= 16 && i < size; have += 8) word |= d[i++] << have;
+    const [f, n] = (word & 15) === 15 ? [24 + (word >> 4 & 0x3ff), 14] : (word & 7) === 7 ? [8 + (word >> 4 & 15), 8] : (word & 7) === 3 ? [4 + (word >> 3 & 3), 5] : (word & 3) === 1 ? [2 + (word >> 2 & 1), 3] : [word >> 1 & 1, 2];
+    if (n > have) throw damaged();
+    freq.push(f); word >>>= n; have -= n;
+  }
+  const tl = fseTable(64, freq.slice(0, 20), FSE_L), tm = fseTable(64, freq.slice(20, 40), FSE_M), td = fseTable(256, freq.slice(40, 104), FSE_D), tu = fseTable(1024, freq.slice(104));
+  if (lits && !tu || matches && !(tl && tm && td)) throw damaged();
+  let from, left; // the bits, read from the end back
+  const bits = (n) => {
+    if ((left -= n) < 0) throw damaged();
+    const i = from + (left >> 3);
+    return ((d[i] | d[i + 1] << 8 | d[i + 2] << 16) >>> (left & 7)) & (1 << n) - 1;
+  };
+  const next = (t, st, i) => { const s = t[st[i]]; st[i] = s.d + bits(s.k); return s.base + bits(s.x); };
+  const text = new Uint8Array(lits), four = [0, 10, 20, 30].map((k) => field(1, k, 10)), st = [32, 42, 52].map((k) => field(2, k, 10));
+  if (st[0] > 63 || st[1] > 63 || st[2] > 255) throw damaged();
+  from = size; left = 8 * litSize + field(0, 60, 3) - 7;
+  for (let i = 0; i < lits; i++) text[i] = next(tu, four, i % 4);
+  from = size + litSize; left = 8 * matchSize + field(1, 60, 3) - 7;
+  let dist = 0, at = 0;
+  for (let i = 0; i < matches && out.n < limit; i++) {
+    const l = next(tl, st, 0), m = next(tm, st, 1), far = next(td, st, 2);
+    if (far) dist = far;
+    if (at + l > lits) throw damaged();
+    out.add(text, at, Math.min(l, limit - out.n));
+    at += l;
+    out.again(dist, Math.min(m, limit - out.n), 0);
+  }
+  return size + litSize + matchSize;
+}
+// a deepmap, of either form: [its pixels, the bytes of each]
+function unDeepmap(b, width, rows) {
+  const dv = viewOf(b), form = latin(b.subarray(16, 20)), tiled = form === "dmap", kind = b[20], size = b[23];
+  if (!tiled && (form !== "dmp2" || dv.getUint16(24, true) !== width) || size < 1 || size > 4 || kind < 1 || kind > 4) throw damaged();
+  const colour = size - 1 + (size & 1), out = new Uint8Array(width * rows * size), stride = width * size;
+  let at = tiled && kind !== 1 ? 24 : 28, list = null, apart = 0;
+  const number = () => { at += 4; return dv.getUint32(at - 4, true); };
+  if (kind === 1) { out.set(b.subarray(at, at + out.length)); return [out, size]; }
+  if (kind === 4) {
+    const n = number(), m = n & 0xffff;
+    apart = size - (n >>> 16 || colour);
+    list = b.subarray(at, at += m * size);
+    if (!m || m > 256 || apart < 0) throw damaged();
+  }
+  for (let x = 0, y = 0; y < rows;) {
+    const w = tiled ? Math.min(width - x, 256) : width, n = number(), d = b.subarray(at, at += n);
+    let h = tiled ? Math.min(rows - y, 256) : rows - y;
+    const each = kind === 2 ? w * (size - colour) + 1 + 2 * w * colour : kind === 4 ? w * (apart + 1) : w * size;
+    let t;
+    if (latin(d.subarray(0, 3)) === "bvx") t = unLZFSE(d, each * h + 15);
+    else { const o = new Unpacked(each * h + 15); unLZVN(d, o, o.b.length); t = o.b.subarray(0, o.n); }
+    const got = Math.floor(t.length / each);
+    if (got < 1 || got > h || tiled && got !== h) throw damaged();
+    h = got;
+    let to = (y * width + x) * size;
+    if (kind === 3) for (let r = 0; r < h; r++) out.set(t.subarray(r * w * size, (r + 1) * w * size), to + r * stride);
+    else if (kind === 4) {
+      for (let r = 0, i = 0; r < h; r++) for (let c = 0; c < w; c++, i++) {
+        const from = t[apart * w * h + i] * size, p = to + r * stride + c * size;
+        if (from >= list.length) throw damaged();
+        for (let k = 0; k < size; k++) out[p + k] = k < size - apart ? list[from + k] : t[(k - size + apart) * w * h + i];
+      }
+    } else { // how far each is from what those around it foretell
+      const area = w * h, solid = area * (size - colour), high = solid + h, low = high + area * colour, wide = w * colour;
+      let row = new Int32Array(wide), up = new Int32Array(wide);
+      for (let r = 0; r < h; r++, to += stride) {
+        const way = t[solid + r];
+        for (let k = 0; k < wide; k++) {
+          const v = t[high + r * wide + k] << 8 | t[low + r * wide + k];
+          let q = v & 1 ? -(v >> 1) : v >> 1;
+          if (k < colour) q += way && way !== 2 ? up[k] : 0;
+          else if (way === 3) q += up[k];
+          else if (way === 2) q += row[k - colour];
+          else if (way === 4) q += Math.trunc((row[k - colour] + up[k] + 1) / 2);
+          else if (way) { const e = k - k % colour, corner = up[e - colour]; q += Math.abs(up[e] - corner) > Math.abs(row[e - colour] - corner) ? up[k] : row[k - colour]; }
+          row[k] = q;
+        }
+        for (let c = 0; c < w; c++) {
+          const p = to + c * size, k = c * colour, a = row[k], g = row[k + 1], e = row[k + 2];
+          if (colour === 1) out[p] = a; else { out[p] = a - e + g; out[p + 1] = a + e; out[p + 2] = a - e - g; }
+          if (size > colour) out[p + colour] = t[r * w + c];
+        }
+        [row, up] = [up, row];
+      }
+    }
+    if ((x += w) === width) { x = 0; y += h; }
+  }
+  return [out, size];
+}
+
+// The pictures of an asset catalog (Assets.car), by the names the app's code calls them.
+class AssetCar {
+  constructor(b) {
+    const dv = viewOf(b), u32 = (i) => dv.getUint32(i);
+    if (latin(b.subarray(0, 8)) !== "BOMStore") throw new Error("not a catalog of pictures");
+    const index = u32(16), names = {};
+    const block = (i) => { if (i >= u32(index)) throw damaged(); const e = index + 4 + 8 * i; return b.subarray(u32(e), u32(e) + u32(e + 4)); };
+    for (let n = u32(u32(24)), p = u32(24) + 4; n > 0; n--) { const end = p + 5 + b[p + 4]; names[latin(b.subarray(p + 5, end))] = u32(p); p = end; }
+    const tree = (name, each) => {
+      const seen = new Set();
+      for (let at = viewOf(block(names[name])).getUint32(8), leaf = false; at || !leaf;) {
+        const page = viewOf(block(at));
+        if (seen.has(at)) throw damaged();
+        seen.add(at);
+        if (!page.getUint16(0)) { at = page.getUint32(12); continue; }
+        leaf = true;
+        for (let k = 0; k < page.getUint16(2); k++) each(block(page.getUint32(16 + 8 * k)), block(page.getUint32(12 + 8 * k)));
+        at = page.getUint32(4);
+      }
+    };
+    const form = viewOf(block(names.KEYFORMAT)), attrs = [...Array(form.getUint32(8, true))].map((x, k) => form.getUint32(12 + 4 * k, true));
+    const facets = {};
+    tree("FACETKEYS", (k, v) => {
+      const d = viewOf(v), f = {};
+      for (let n = d.getUint16(4, true), i = 6; n > 0 && i + 4 <= v.length; n--, i += 4) f[d.getUint16(i, true)] = d.getUint16(i + 2, true);
+      facets[[f[17] | 0, f[1] | 0, f[2] | 0]] = utf8(k);
+    });
+    this.byKey = {}; this.named = Object.create(null); this.last = null;
+    tree("RENDITIONS", (k, v) => {
+      if (v.length < 184 || latin(v.subarray(0, 4)) !== "ISTC") return;
+      const d = viewOf(v), at = {};
+      attrs.forEach((a, i) => { at[a] = viewOf(k).getUint16(2 * i, true); });
+      const r = { key: attrs.map((a) => at[a]).join(), w: d.getUint32(12, true), h: d.getUint32(16, true), sc: d.getUint32(20, true) / 100 || 1, form: latin(v.subarray(24, 28)).split("").reverse().join(""), slices: [] };
+      const layout = d.getUint16(36, true), end = 184 + d.getUint32(168, true);
+      for (let i = 184; i + 8 <= end;) {
+        const kind = d.getUint32(i, true), n = d.getUint32(i + 4, true), box = (p) => [0, 4, 8, 12].map((x) => d.getUint32(p + x, true));
+        i += 8;
+        if (kind === 1001) for (let j = 0; j < d.getUint32(i, true) && j < 64; j++) r.slices.push(box(i + 4 + 16 * j)); // [x, y from the bottom, w, h]
+        else if (kind === 1007) r.stride = d.getUint32(i, true);
+        else if (kind === 1010 && layout === 1003) {
+          const to = {};
+          for (let j = 30; j + 4 <= n; j += 4) to[d.getUint16(i + j, true)] = d.getUint16(i + j + 2, true);
+          r.link = { box: box(i + 8), key: attrs.map((a) => to[a] | 0).join() };
+        }
+        i += n;
+      }
+      const data = v.subarray(end), mark = latin(data.subarray(0, 4));
+      if (mark === "MLEC") r.pack = viewOf(data).getUint32(8, true) & 0xffff; else if (mark === "DWAR" && r.form === "JPEG") r.jpeg = data.subarray(12); else if (!r.link) return;
+      r.data = data;
+      this.byKey[r.key] = r;
+      const name = at[17] ? facets[[at[17], at[1] | 0, at[2] | 0]] : null;
+      if (!name) return;
+      r.rank = at[15] < 2 || at[15] === undefined ? 0 : at[15] === 2 ? 1 : 2; // (a picture for any device or a phone's, then an iPad's)
+      r.extra = attrs.filter((a) => ![1, 2, 12, 15, 17].includes(a) && at[a]).length;
+      (this.named[name] = this.named[name] || []).push(r);
+    });
+    for (const l of Object.values(this.named)) l.sort((x, y) => x.rank - y.rank || y.sc - x.sc || x.extra - y.extra);
+  }
+  // the pixels of one: {w, h, px}, each red, green, blue (as much as it is seen) and how opaque
+  pixels(r) {
+    if (this.last && this.last.r === r) return this.last.m;
+    const size = { ARGB: 4, "GA8 ": 2 }[r.form], w = r.w, h = r.h;
+    if (!size || !w || !h || w * h > BIG_PIC) throw damaged();
+    const row = w * size, stride = r.pack >= 10 ? row : r.stride || row, all = new Uint8Array(stride * h), dv = viewOf(r.data);
+    if (stride < row) throw damaged();
+    const rows = (d, n) => {
+      if (r.pack === 0) return d;
+      if (r.pack === 1) return this.runs(d, n, w, size, stride);
+      if (r.pack === 3) { const o = new Unpacked(n * stride); unLZVN(d, o, n * stride); return o.b.subarray(0, o.n); }
+      if (r.pack === 4) return unLZFSE(d, n * stride);
+      if (r.pack === 8) return this.palette(d, n, w, size, stride);
+      const [px, s] = r.pack === 10 || r.pack === 11 ? unDeepmap(d, w, n) : [];
+      if (s !== size) throw damaged();
+      return px;
+    };
+    let i = 16;
+    if (latin(r.data.subarray(16, 20)) !== "KCBC") all.set(rows(r.data.subarray(16, 16 + dv.getUint32(12, true)), h).subarray(0, all.length));
+    else for (let y = 0; y < h;) {
+      const n = dv.getUint32(i + 12, true), len = dv.getUint32(i + 16, true);
+      if (!n || y + n > h) throw damaged();
+      all.set(rows(r.data.subarray(i + 20, i += 20 + len), n).subarray(0, n * stride), y * stride);
+      y += n;
+    }
+    const px = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0, q = 0; y < h; y++) for (let x = 0, p = y * stride; x < w; x++, p += size, q += 4) {
+      px[q] = all[size === 4 ? p + 2 : p]; px[q + 1] = all[size === 4 ? p + 1 : p]; px[q + 2] = all[p]; px[q + 3] = all[p + size - 1];
+    }
+    const m = { w, h, px };
+    this.last = { r, m };
+    return m;
+  }
+  runs(d, n, w, size, stride) {
+    const dv = viewOf(d), out = new Uint8Array(n * stride);
+    for (let y = 0; y < n; y++) for (let i = dv.getUint32(12 + 4 * y, true), at = y * stride, left = w; left > 0;) {
+      const c = dv.getUint32(i, true), k = c & 0x7fffffff;
+      if (!k || k > left) throw damaged();
+      left -= k; i += 4;
+      if (c >>> 31) { for (let j = 0; j < k * size; j++) out[at++] = d[i + j % size]; i += size; }
+      else { out.set(d.subarray(i, k * size + i), at); i += k * size; at += k * size; }
+    }
+    return out;
+  }
+  palette(d, n, w, size, stride) {
+    const b = unLZFSE(d, 10 + 4 * 4096 + 2 * n * w), dv = viewOf(b), many = dv.getUint16(8, true), at = 10 + 4 * many, two = many > 256, out = new Uint8Array(n * stride);
+    if (size !== 4 || dv.getUint32(0, true) !== 0xcafef00d) throw damaged();
+    for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < w; x++, i++) { // (bytes two by two, the second first)
+      const c = 10 + 4 * (two ? dv.getUint16(at + 2 * i, true) : b[at + ((i ^ 1) < n * w ? i ^ 1 : i)]);
+      for (let k = 0; k < 4; k++) out[y * stride + 4 * x + k] = b[c + 3 - k]; // (kept opacity first)
+    }
+    return out;
+  }
+  // the picture called name, in the best form there is: {w, h, px or jpeg, sc, slices}
+  picture(name) {
+    for (const r of this.named[name] || []) {
+      try {
+        const to = r.link ? this.byKey[r.link.key] : r, own = { sc: r.sc, slices: r.slices };
+        if (r.jpeg) return { w: r.w, h: r.h, jpeg: r.jpeg, ...own };
+        const m = this.pixels(to);
+        if (!r.link) return { ...m, ...own };
+        const [x, y0, w, h] = r.link.box, y = m.h - y0 - h, px = new Uint8ClampedArray(w * h * 4);
+        if (y < 0 || x + w > m.w || !w || !h) throw damaged();
+        for (let k = 0; k < h; k++) px.set(m.px.subarray(4 * ((y + k) * m.w + x), 4 * ((y + k) * m.w + x + w)), 4 * k * w);
+        return { w, h, px, ...own };
+      } catch (e) { /* the next form */ }
+    }
+    return null;
+  }
+}
+// pixels as kept (each colour as much as it is seen) made a PNG file
+async function pngOf(m) {
+  const px = new Uint8ClampedArray(m.px.length);
+  for (let i = 0; i < px.length; i += 4) { const a = m.px[i + 3], k = a ? 255 / a : 0; px[i] = m.px[i] * k; px[i + 1] = m.px[i + 1] * k; px[i + 2] = m.px[i + 2] * k; px[i + 3] = a; }
+  const cv = document.createElement("canvas");
+  cv.width = m.w; cv.height = m.h;
+  cv.getContext("2d").putImageData(new ImageData(px, m.w, m.h), 0, 0);
+  return new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(damaged())), "image/png"));
+}
+// Apple's own form of PNG (its first chunk is CgBI): packed without a header, blue first, each colour as much as it is seen
+async function applePng(b) {
+  const dv = viewOf(b), idat = [];
+  let w = 0, h = 0;
+  for (let i = 8; i + 8 <= b.length;) {
+    const n = dv.getUint32(i), kind = latin(b.subarray(i + 4, i + 8)), d = b.subarray(i + 8, i + 8 + n);
+    if (kind === "IHDR") { w = dv.getUint32(i + 8); h = dv.getUint32(i + 12); if (d[8] !== 8 || d[9] !== 6 || d[12] || w * h > BIG_PIC) throw damaged(); }
+    if (kind === "IDAT") idat.push(d);
+    i += 12 + n;
+  }
+  const t = new Uint8Array(await new Response(new Blob(idat).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+  const wide = 4 * w, px = new Uint8ClampedArray(wide * h), raw = new Uint8Array(wide * h);
+  if (!w || t.length < (wide + 1) * h) throw damaged();
+  for (let y = 0; y < h; y++) for (let x = 0, way = t[y * (wide + 1)]; x < wide; x++) {
+    const p = y * wide + x, a = x > 3 ? raw[p - 4] : 0, u = y ? raw[p - wide] : 0, c = x > 3 && y ? raw[p - wide - 4] : 0, e = a + u - c;
+    const pa = Math.abs(e - a), pu = Math.abs(e - u), pc = Math.abs(e - c);
+    raw[p] = t[y * (wide + 1) + 1 + x] + (way === 1 ? a : way === 2 ? u : way === 3 ? a + u >> 1 : way === 4 ? (pa <= pu && pa <= pc ? a : pu <= pc ? u : c) : 0);
+  }
+  for (let i = 0; i < raw.length; i += 4) { px[i] = raw[i + 2]; px[i + 1] = raw[i + 1]; px[i + 2] = raw[i]; px[i + 3] = raw[i + 3]; }
+  return { w, h, px };
+}
+
+/* ----------------------------------------------------------------------
+   An iPhone app's look, of a Lifeline game (a skin of the first kind, skin.nib): its screen and the
+   rows of its list, from its compiled layouts, each view a picture, a text or a button in a box.
+   A box's edges are [part, more] of the box it is in: part of its size, and dp more. The layout's own
+   constraints say so; what the app's code sets later (names, times, what is hidden) isn't known.
+   ---------------------------------------------------------------------- */
+const NIB_SCREEN = /(^|\/)Main\.storyboardc\/[^/]*-view-[^/]*\.nib$/, NIB_ROWS = /(^|\/)CellContentTemplates\.nib$/;
+const nibColour = (n, k) => {
+  const g = (x) => n.get(k, x), w = g("UIWhite"), c = w != null ? [w, w, w] : [g("UIRed"), g("UIGreen"), g("UIBlue")];
+  return c.some((x) => typeof x !== "number") ? null : "#" + [g("UIAlpha") == null ? 1 : g("UIAlpha"), ...c].map((x) => Math.round(Math.min(1, Math.max(0, x)) * 255).toString(16).padStart(2, "0")).join("");
+};
+// The views in view top of layout n, each with its edges on both axes (0 across, 1 down), solved from the
+// layout's constraints. how: grows, a row as high as its text; off and on, constraints left out or put
+// first; size, others' sizes; hide and show, views
+function nibViews(n, top, how) {
+  const { grows, off = [], on = [], size = {}, hide = [], show = [] } = how || {}, views = new Map();
+  (function walk(k, up, shown) {
+    if (views.has(k)) return;
+    const [w, h] = n.nums(k, "UIBounds", 4).slice(2), c = n.nums(k, "UICenter", 2) || [w / 2, h / 2], p = views.get(up);
+    const at = [0, 1].map((a) => (p ? p.at[a][0] + c[a] - [w, h][a] / 2 : 0));
+    shown = shown && !hide.includes(k) && (!n.get(k, "UIHidden") || show.includes(k));
+    views.set(k, { k, up, shown, at: at.map((x, a) => [x, x + [w, h][a]]), kids: n.list(k, "UISubviews").filter((x) => n.nums(x, "UIBounds", 4) && !/LayoutGuide$/.test(n.cls(x))), mask: n.get(k, "UIAutoresizingMask") | 0 });
+    for (const x of views.get(k).kids) walk(x, k, shown);
+  })(top, null, true);
+  const links = n.objs.map((o, k) => k).filter((k) => n.cls(k) === "NSLayoutConstraint" && !off.includes(k)).map((k) => {
+    const g = (x) => { const v = n.get(k, x + "V2"); return v == null ? n.get(k, x) : v; };
+    return { k, a: n.to(k, "NSFirstItem"), b: n.to(k, "NSSecondItem"), aa: g("NSFirstAttribute") | 0, ba: g("NSSecondAttribute") | 0, by: n.get(k, "NSMultiplier") || 1, add: g("NSConstant") || 0, rel: n.get(k, "NSRelation") | 0, pri: on.includes(k) ? 2e3 : n.get(k, "NSPriority") || 1e3 };
+  }).sort((x, y) => y.pri - x.pri);
+  // an edge as a sum: {c, and how many times each unknown}: "12e", view 12's end; "P", the outer size
+  const plus = (x, y, m) => { const o = { ...x }; for (const v in y) if (Math.abs(o[v] = (o[v] || 0) + m * y[v]) < 1e-6 && v !== "c") delete o[v]; return o; };
+  for (const a of [0, 1]) {
+    const known = {}, text = grows && a;
+    const now = (x) => { let o = { c: x.c || 0 }; for (const v in x) if (v !== "c") o = plus(o, known[v] || { c: 0, [v]: 1 }, x[v]); return o; };
+    const same = (x, y) => { // one place, if what is known allows it
+      const d = now(plus(x, y, -1)), v = Object.keys(d).find((q) => q !== "c" && q !== "P" && q !== "T");
+      if (!v) return;
+      const is = plus({ c: 0 }, plus(d, { c: 0, [v]: 1 }, -d[v]), -1 / d[v]);
+      for (const q in known) if (known[q][v]) known[q] = plus(plus(known[q], { c: 0, [v]: 1 }, -known[q][v]), is, known[q][v]);
+      known[v] = is;
+    };
+    const s = (k) => ({ c: 0, [k + "s"]: 1 }), e = (k) => ({ c: 0, [k + "e"]: 1 });
+    const edge = (k, attr) => { // [the place an attribute names, whether it is a margin's]
+      const x = attr > 12, i = x ? attr - 12 : attr, w = [[1, 5], [3]][a].includes(i) ? s : [[2, 6], [4]][a].includes(i) ? e : null;
+      const guide = !views.has(k), old = n.cls(k) === "_UILayoutGuide"; // (the space the system's bars leave: here, all of it)
+      if (i === 7 + a) return guide ? null : [plus(e(k), s(k), -1), x];
+      if (i === 9 + a) return guide ? null : [plus(plus({ c: 0 }, s(k), 0.5), e(k), 0.5), x];
+      return !w ? null : [guide ? ((w === s) !== old ? s(top) : e(top)) : w(k), x];
+    };
+    same(s(top), { c: 0 });
+    if (!text) same(e(top), { c: 0, P: 1 });
+    const was = (x) => { let o = x.c; for (const v in x) if (v !== "c") { const w = views.get(parseInt(v, 10)); o += x[v] * w.at[a][v.endsWith("e") ? 1 : 0]; } return o; };
+    // each constraint as the two places it makes one: those the layout was drawn by before any it wasn't
+    const pairs = links.filter((l) => views.has(l.a) || views.has(l.b)).map((l) => {
+      const x = edge(l.a, l.aa), y = l.ba ? edge(l.b, l.ba) : [{ c: 0 }], own = size[l.k] != null;
+      if (!x || !y) return null;
+      const to = plus({ c: own ? size[l.k] : l.add }, y[0], l.by), out = was(x[0]) - was(to);
+      if (x[1] || y[1]) to.c += out; // (from a margin the system sets)
+      return { l, x: x[0], to, off: own || x[1] || y[1] || Math.abs(out) <= 1.5 ? 0 : Math.abs(out), size: l.aa === 7 + a };
+    }).filter((q) => q && !(q.off && !q.l.ba && !q.l.rel)); // (a size put there by the layout's editor, not kept)
+    for (const q of pairs.filter((x) => !x.l.rel).sort((x, y) => y.l.pri - x.l.pri || x.off - y.off)) same(q.x, q.to);
+    if (text) { // the row's text: how far down it ends is unknown (T), and what hangs on it follows
+      const label = [...views.values()].find((v) => v.shown && (n.cls(v.k) === "UILabel" || nibButton(n, v.k).title));
+      if (label) { same(s(label.k), { c: label.at[1][0] }); same(e(label.k), { T: 1, c: 0 }); }
+    }
+    // (at least so far apart: as near as that, if nothing else says; from a fixed place first)
+    const least = pairs.filter((q) => q.l.rel === 1);
+    const open = (x) => Object.keys(now(x)).filter((v) => !["c", "P", "T"].includes(v)).length;
+    if (!a || text) for (const T of [false, true]) for (const q of least) if (!q.size && (!a || (open(q.x) && !open(q.to) && "T" in now(q.to) === T))) same(q.x, q.to);
+    // the rest as the layout was drawn: from the start of what holds it, or from both its edges
+    const wide = (v) => same(e(v.k), plus(s(v.k), { c: 1 }, v.at[a][1] - v.at[a][0]));
+    for (const v of views.values()) if (/Image|Button/.test(n.cls(v.k)) && !(v.mask & (a ? 16 : 2))) wide(v);
+    for (const v of views.values()) if (v.k !== top) {
+      const p = views.get(v.up), [f, w, r] = a ? [8, 16, 32] : [1, 2, 4];
+      const end = () => same(e(v.k), plus(e(v.up), { c: 1 }, v.at[a][1] - p.at[a][1])), start = () => same(s(v.k), plus(s(v.up), { c: 1 }, v.at[a][0] - p.at[a][0]));
+      if (v.mask & f && !(v.mask & r)) end(); else start();
+      if (v.mask & w) end();
+      if (!v.kids.length) wide(v);
+    }
+    for (const v of views.values()) {
+      const at = [now(s(v.k)), now(e(v.k))].map((x) => [x[text ? "T" : "P"] || 0, x.c, open(x)]);
+      v.free = at.some((x) => x[2]);
+      if (a) views.least = least.filter((q) => q.size).map((q) => [q.l.a, now(q.to)]).filter((q) => Object.keys(q[1]).length === 1).map((q) => [q[0], q[1].c]);
+      v["xy"[a]] = v.free ? v.at[a].map((x) => [0, x]) : at.map((x) => [Math.round(x[0] * 1e4) / 1e4, Math.round(x[1] * 100) / 100]);
+    }
+  }
+  return views;
+}
+// What a button shows, as it is and while pressed
+function nibButton(n, k) {
+  const l = n.list(k, "UIButtonStatefulContent"), of = (state) => { for (let i = 0; i + 1 < l.length; i += 2) if ((n.get(l[i], "NS.intval") | 0) === state) return l[i + 1]; return -1; };
+  const up = of(0), down = of(1), pic = (s, key) => n.text(n.to(s, key), "UIResourceName");
+  const rich = {}, at = n.to(up, "UIAttributedTitle"), al = n.list(at, "NSAttributes");
+  for (let i = 0; i + 1 < al.length; i += 2) rich[utf8(n.get(al[i], "NS.bytes") || new Uint8Array())] = al[i + 1];
+  return { title: at >= 0 || !!n.text(up, "UITitle"), pic: pic(up, "UIBackgroundImage"), down: pic(down, "UIBackgroundImage"), sign: pic(up, "UIImage"), signDown: pic(down, "UIImage"),
+    colour: rich.NSColor != null ? nibColour(n, rich.NSColor) : nibColour(n, n.to(up, "UITitleColor")), colourDown: nibColour(n, n.to(down, "UITitleColor")), font: rich.NSFont != null ? rich.NSFont : n.to(k, "UIFont") };
+}
+
+// How much of the bottom of a frame's picture can't be seen through, down its middle
+async function foot(file, im) {
+  const bm = await createImageBitmap(file), cv = document.createElement("canvas"), g = cv.getContext("2d");
+  cv.width = 1; cv.height = bm.height;
+  g.drawImage(bm, -Math.floor(bm.width / 2), 0);
+  const d = g.getImageData(0, 0, 1, bm.height).data;
+  let n = 0;
+  while (n < bm.height && d[(bm.height - n) * 4 - 1] > 200) n++;
+  return n < bm.height / 3 ? n * im.sc : 0;
+}
+// Whether a text of colour c can't be read on the picture in file
+async function hidden(c, file) {
+  const cv = document.createElement("canvas"), g = cv.getContext("2d");
+  cv.width = cv.height = 1;
+  g.fillRect(0, 0, 1, 1);
+  g.drawImage(await createImageBitmap(file), 0, 0, 1, 1);
+  if (!c) return false;
+  const lum = (l) => luminance({ r: l[0], g: l[1], b: l[2] }) + 0.05, a = lum(g.getImageData(0, 0, 1, 1).data), b = lum([3, 5, 7].map((i) => parseInt(c.slice(i, 2 + i), 16)));
+  return Math.max(a, b) / Math.min(a, b) < 3;
+}
+// The look of the game's app, from its files: {skin, images: [{name, blob}]}, or null
+async function readPhoneSkin(all, mach, progress) {
+  const mine = all.filter((c) => c.phone), bytes = async (c) => new Uint8Array(await (await c.get()).arrayBuffer());
+  const near = (re) => mine.filter((c) => re.test(c.path)).sort((a, b) => a.depth - b.depth);
+  let n = null, listAt = -1;
+  for (const c of near(NIB_SCREEN)) {
+    const x = new Nib(await bytes(c)), k = x.objs.findIndex((o, i) => o.cls === "UICollectionView" || o.cls === "UITableView" || /TableView$/.test(x.text(i, "UIClassName") || ""));
+    if (k >= 0 && x.nums(k, "UIBounds", 4)) { n = x; listAt = k; break; }
+  }
+  if (!n) return null;
+  progress("Reading the app's look …");
+  const own = near(NIB_ROWS)[0], rowsIn = own ? [new Nib(await bytes(own))] : n.inner();
+  const carOf = near(/(^|\/)Assets\.car$/)[0];
+  let car = null;
+  if (carOf) try { car = new AssetCar(await bytes(carOf)); } catch (e) { /* its pictures as files, if any */ }
+  // the pictures, by name: from the catalog, else a file of that name for the finest screen
+  const imgs = [], images = [], had = new Map();
+  const keep = async (blob, w, h, sc, np) => {
+    if (!w || !h) { const bm = await createImageBitmap(blob); w = bm.width; h = bm.height; }
+    images.push({ name: "skin~" + imgs.length + (blob.type === "image/jpeg" ? ".jpg" : ".png"), blob });
+    return imgs.push({ file: "skin~" + imgs.length, w: w / sc, h: h / sc, sc: 1 / sc, ...(np ? { np } : {}) }) - 1;
+  };
+  async function readPic(name) {
+    const stem = name.replace(/\.(png|jpe?g)$/i, ""), m = car && (car.picture(stem) || car.picture(name));
+    if (m) {
+      const cuts = (i, flip) => { const l = [...new Map(m.slices.map((s) => [s[i], s[i + 2]]))].sort((x, y) => (x[0] - y[0]) * (flip ? -1 : 1)); return l.length === 3 ? [l[0][1], l[2][1]] : [0, 0]; };
+      const [l, r] = cuts(0), [t, b] = cuts(1, true);
+      return keep(m.jpeg ? new Blob([m.jpeg], { type: "image/jpeg" }) : await pngOf(m), m.w, m.h, m.sc, l + r + t + b ? { l, t, r, b, pad: [0, 0, 0, 0] } : null);
+    }
+    for (const sc of [3, 2, 1]) {
+      const c = mine.find((x) => x.cls === "image" && [stem + (sc > 1 ? "@" + sc + "x" : ""), stem + (sc > 1 ? "@" + sc + "x" : "") + "~iphone"].some((y) => stemOf(x.name) === y.toLowerCase()));
+      if (!c) continue;
+      const file = await c.get();
+      if (await isApplePng(file)) { const p = await applePng(await bytes(c)); return keep(await pngOf(p), p.w, p.h, sc); }
+      return keep(file.slice(0, file.size, MIME[extOf(c.name)]), 0, 0, sc);
+    }
+    return null;
+  }
+  const pic = async (name) => {
+    if (!name) return null;
+    if (!had.has(name)) had.set(name, await readPic(name).catch(() => null));
+    return had.get(name);
+  };
+  const fonts = [], font = (m, k) => {
+    const name = m.text(k, "UIFontName") || ".SFUI", size = m.get(k, "UIFontPointSize") || 18;
+    if (!fonts.includes(name)) fonts.push(name);
+    return { font: fonts.indexOf(name), size };
+  };
+  // what is drawn of the views, back to front
+  async function drawn(m, views) {
+    const out = [];
+    for (const v of views.values()) {
+      const cls = m.cls(v.k), it = { x: v.x, y: v.y, k: v.k }, p = views.get(v.up);
+      if (!v.shown) continue;
+      // (a view that clips its content: how much of each edge is cut)
+      if (p && p.up != null && m.get(p.k, "UIClipsToBounds")) {
+        const cut = [[1, 0], [0, 1], [1, 1], [0, 0]].map(([a, i]) => { const d = (p["xy"[a]][i][1] - v["xy"[a]][i][1]) * (i ? -1 : 1); return p["xy"[a]][i][0] === v["xy"[a]][i][0] && d > 0 ? d : 0; });
+        if (cut.some((x) => x)) it.cut = cut;
+      }
+      if (cls === "UIImageView") {
+        it.pic = await pic(m.text(m.to(v.k, "UIImage"), "UIResourceName"));
+        it.name = m.text(m.to(v.k, "UIImage"), "UIResourceName");
+        it.mode = m.get(v.k, "UIContentMode") | 0;
+        // (the part of a picture that stretches, set on its view)
+        const st = m.nums(v.k, "UIContentStretch", 4), im = imgs[it.pic];
+        if (st && im && !im.np && st[2] < 1) { const W = im.w / im.sc, H = im.h / im.sc; im.np = { l: st[0] * W, r: (1 - st[0] - st[2]) * W, t: st[1] * H, b: (1 - st[1] - st[3]) * H, pad: [0, 0, 0, 0] }; }
+      } else if (cls === "UILabel") {
+        Object.assign(it, { text: 1, align: m.get(v.k, "UITextAlignment") | 0, colour: nibColour(m, m.to(v.k, "UITextColor")) }, font(m, m.to(v.k, "UIFont")));
+      } else if (cls === "UIButton" || /Button$/.test(m.text(v.k, "UIClassName") || "")) {
+        const b = nibButton(m, v.k), inset = ["UIContentEdgeInsets", "UITitleEdgeInsets"].map((x) => m.nums(v.k, x, 4) || [0, 0, 0, 0]);
+        Object.assign(it, { btn: 1, name: b.pic || b.sign, sign: !b.pic, pic: await pic(b.pic || b.sign), down: await pic(b.pic ? b.down : b.signDown) });
+        if (b.title) Object.assign(it, { text: 1, align: 1, colour: b.colour || "#ffffffff", colourDown: b.colourDown, pad: [0, 1, 2, 3].map((i) => inset[0][i] + inset[1][i]) }, font(m, b.font));
+      }
+      const im = imgs[it.pic]; // (a view is as high as its picture, if it was drawn so)
+      if (im && !it.sign && v.at[1][1] - v.at[1][0] > im.h - 1) it.low = im.h;
+      if (it.pic != null || it.text) out.push(it);
+    }
+    return out;
+  }
+  // a row's box: [how high it is at least, what is drawn in it]
+  const boxed = async (m, top, how) => {
+    const views = nibViews(m, top, { grows: true, ...how }), end = views.get(top).y[1], items = await drawn(m, views);
+    const low = Math.max(0, ...items.filter((x) => x.y[1][0] === 1).map((x) => x.y[1][1]));
+    let h = end[0] || (views.get(top).free && items.some((x) => x.text)) ? 0 : end[1];
+    for (const [k, high] of views.least) { const v = views.get(k); if (v && v.y[1][0] === 1 && !v.y[0][0]) h = Math.max(h, high + v.y[0][1] + (end[0] === 1 ? end[1] : low) - v.y[1][1]); }
+    if (!h && items.some((x) => x.btn && x.text)) h = views.get(top).at[1][1]; // (nothing says how high: as drawn)
+    return { items, end: end[0] === 1 ? end[1] : low, tied: end[0] === 1, h };
+  };
+  const rowsOf = {};
+  for (const m of rowsIn) m.objs.forEach((o, k) => {
+    const t = /(\w*?)(Text|Choice|Button|Response|Spinner)(CellContent|TableViewCell)$/.exec(m.text(k, "UIClassName") || "");
+    if (!t || !m.nums(k, "UIBounds", 4)) return;
+    const name = /\d$|^$/.test(t[1]) ? t[2] : t[1] + t[2], inside = m.list(k, "UISubviews").find((x) => m.cls(x) === "UITableViewCellContentView");
+    if (!rowsOf[name]) rowsOf[name] = { m, top: inside == null ? k : inside, k };
+  });
+  const { Text, Choice, Button, Response, Spinner } = rowsOf;
+  if (!Text || !Choice || !Button) return null;
+  // the parts of a row its code calls by name
+  const part = (r, name) => { const m = r.m, o = m.objs.findIndex((x, i) => x.cls === "UIRuntimeOutletConnection" && m.to(i, "UISource") === r.k && m.text(i, "UILabel") === name); return o < 0 ? null : m.to(o, "UIDestination"); };
+  const parts = (r, name) => { const k = part(r, name); return k == null ? [] : r.m.objs[k].v.filter((x) => x[1] && x[1].ref != null).map((x) => x[1].ref); };
+  const some = (...l) => l.filter((x) => x != null), row = (r, how) => boxed(r.m, r.top, how);
+  const skin = { v: 1, nib: true, imgs, fonts, gap: n.get(n.to(listAt, "UICollectionLayout"), "UILineSpacing") || 0 };
+  // the lines: with a picture to the left, to the right, or none
+  const T = skin.rows = {}, lw = part(Text, "constraintLeftAvatarWidth"), rw = part(Text, "constraintRightAvatarWidth"), mid = parts(Text, "centeredConstraints");
+  const faces = { left: part(Text, "leftAvatar"), right: part(Text, "rightAvatar"), one: part(Text, "avatar") }, beaks = { left: part(Text, "leftSpeakEdge"), right: part(Text, "rightSpeakEdge") };
+  T.left = await row(Text, lw != null && rw != null ? { size: { [rw]: 0 }, hide: some(faces.right, beaks.right) } : {});
+  if (lw != null && rw != null) {
+    T.right = await row(Text, { size: { [lw]: 0 }, hide: some(faces.left, beaks.left), show: some(beaks.right) });
+    // (a line after one of the same style: its picture's place is kept, not its height, nor the row's gap)
+    const gap = part(Text, "constraintTopSpacer"), high = (x) => ({ ...(gap != null ? { [gap]: 0 } : {}), ...(part(Text, x) != null ? { [part(Text, x)]: 0 } : {}) }), none = some(...Object.values(faces), ...Object.values(beaks));
+    T.leftMore = await row(Text, { size: { [rw]: 0, ...high("constraintLeftAvatarHeight") }, hide: none });
+    T.rightMore = await row(Text, { size: { [lw]: 0, ...high("constraintRightAvatarHeight") }, hide: none });
+    T.none = await row(Text, { size: { [lw]: 0, [rw]: 0 }, hide: some(...Object.values(faces), ...Object.values(beaks)) });
+  } else if (mid.length) {
+    T.none = await row(Text, { off: parts(Text, "leftAlignedConstraints"), on: mid, hide: parts(Text, "hideOnCentered") });
+    T.none.fit = true;
+  }
+  // (a kind of line of its own with no picture: the lines that have none)
+  const plain = Object.keys(rowsOf).find((x) => /.Text$/.test(x));
+  if (plain) T.none = await row(rowsOf[plain]);
+  for (const r of Object.values(T)) for (const it of r.items) if (Object.values(faces).includes(it.k)) it.face = 1;
+  // the choices, and the one made: two rows, or the two halves of one
+  const ask = part(Choice, "inputContainer"), told = part(Choice, "readonlyContainer"), tell = Response || (told != null ? Choice : null);
+  T.choice = await row(Choice, { off: parts(Choice, "readonlyConstraints"), hide: some(told) });
+  if (!T.choice.items.some((x) => x.btn && x.text)) return null;
+  if (tell) {
+    const how = { off: parts(tell, "choiceConstraints"), hide: tell === Choice ? some(ask) : [] };
+    T.back = await row(tell, how);
+    const sign = T.back.items.filter((x) => /rewind/i.test(x.name || "")).map((x) => x.k), low = part(tell, "rewindHeightConstraint");
+    T.made = await row(tell, { ...how, size: low != null ? { [low]: 0 } : {}, on: some(part(tell, "rewindHiddenConstraint")), hide: [...how.hide, ...sign] });
+    skin.made = {};
+  }
+  T.end = await row(Button);
+  // (the pictures of a choice made and one not, named as the app's Android one's are)
+  const on = await pic("choice-btn-chosen-stretchable"), no = await pic("choice-btn-unchosen-stretchable");
+  skin.choice = { past: { on, off: no } };
+  if (!tell && (on == null || no == null)) return null;
+  skin.end = {};
+  if (Spinner) {
+    const views = nibViews(Spinner.m, Spinner.top), v = [...views.values()].find((x) => Spinner.m.cls(x.k) === "UIImageView"), names = car ? Object.keys(car.named) : mine.filter((c) => c.cls === "image").map((c) => stemOf(c.name).replace(/@\dx$/, ""));
+    const frames = [...new Set(names.filter((x) => /^spinner\d+$/.test(x)))].sort((x, y) => x.slice(7) - y.slice(7)), ids = [];
+    for (const f of frames) { const i = await pic(f); if (i != null) ids.push(i); }
+    // (an image view's own time: a frame every thirtieth of a second)
+    if (v && ids.length) skin.spin = { h: views.get(Spinner.top).at[1][1], w: v.at[0][1] - v.at[0][0], ph: v.at[1][1] - v.at[1][0], frames: ids.map((img) => ({ img, ms: 1000 / 30 })) };
+  }
+  // the screen: what is behind the list, before it, and its buttons
+  const root = n.objs.findIndex((o, k) => o.cls === "UIView" && n.nums(k, "UIBounds", 4) && !n.objs.some((x, j) => n.list(j, "UISubviews").includes(k)));
+  const views = nibViews(n, root), at = views.get(listAt), order = [...views.keys()], S = skin.screen = { back: [], front: [], list: { x: at.x, y: at.y } };
+  const inside = (k, p) => { for (let u = k; u != null; u = views.get(u).up) if (u === p) return true; return false; };
+  const cover = (a, b) => a.x[0][1] <= b.x[0][1] && a.y[0][1] <= b.y[0][1] && a.x[1][1] >= b.x[1][1] && a.y[1][1] >= b.y[1][1] && a.x[1][0] === 1 && a.y[1][0] === 1;
+  // (a plain sheet over the pictures before it: shown by the code at times, not from the start)
+  let seen = [];
+  for (const v of views.values()) {
+    if (n.cls(v.k) === "UIImageView" && v.shown) seen.push(v);
+    const c = n.cls(v.k) === "UIView" && n.get(v.k, "UIOpaque") && nibColour(n, n.to(v.k, "UIBackgroundColor"));
+    if (c && c.startsWith("#ff") && v.kids.length && !inside(listAt, v.k) && seen.some((x) => cover(v, x))) for (const x of views.values()) if (inside(x.k, v.k)) x.shown = false;
+  }
+  // (a panel at the screen's bottom, more of it below: its top, with the menu's button, is what shows)
+  const items = await drawn(n, views), grip = items.find((x) => x.btn && /menu/i.test(x.name || "") && x.pic != null), slab = grip && views.get(grip.k).up;
+  if (slab != null && slab !== root && views.get(slab).at[1][1] > views.get(root).at[1][1]) {
+    const box = views.get(slab), of = items.filter((x) => inside(x.k, slab)), b = views.get(grip.k), bg = of.find((x) => !x.btn && x.pic != null), sign = of.find((x) => !x.btn && x !== bg && x.pic != null && /menu/i.test(x.name || ""));
+    const as = (x) => { const [w, h] = [0, 1].map((a) => views.get(x.k).at[a][1] - views.get(x.k).at[a][0]); return imgs.push({ ...imgs[x.pic], w, h }) - 1; };
+    skin.menu = { w: box.at[0][1] - box.at[0][0], h: box.at[1][1] - box.at[1][0], top: b.at[1][0] - box.at[1][0], btn: as(grip), bg: bg ? bg.pic : null, press: grip.down, icon: sign ? as(sign) : null };
+    for (const x of of) items.splice(items.indexOf(x), 1);
+  }
+  let tiled = false;
+  for (const it of items) {
+    const v = views.get(it.k), before = order.indexOf(it.k) < order.indexOf(listAt);
+    let u = v.up;
+    while (u != null && n.cls(u) !== "UIScrollView") u = views.get(u).up;
+    if (it.text && !it.btn) continue; // (a label the code fills in)
+    if (u != null) { // a picture that repeats down a scrolled background
+      if (tiled || it.pic == null) continue;
+      tiled = it.tile = true; it.y = views.get(u).y;
+    }
+    if (it.pic == null) continue;
+    if (it.btn && /setting/i.test(it.name || "")) it.menu = 1;
+    if (it.y[0][0] === it.y[1][0] && it.y[1][1] <= it.y[0][1]) continue;
+    S[before ? "back" : "front"].push(it);
+  }
+  if (!S.back.length) return null;
+  const first = T.left.items.find((x) => x.text);
+  // (a line its background hides: the code writes it, in a colour of its own, here the player's; and in
+  // the fonts it names, if not the layout's)
+  for (const R of all.some((c) => c.cls === "styles") ? [] : [T.left, T.right, T.none]) for (const x of R && !R.items.some((y) => y.pic != null) ? R.items : []) if (await hidden(x.colour, images[S.back[0].pic].blob)) {
+    const said = new TextDecoder("latin1").decode(await bytes(mach)), names = mine.filter((c) => c.cls === "font").map((c) => c.path.replace(/^.*\/|\.\w+$/g, "")), its = names.find((f) => said.includes(f));
+    x.colour = null; x.align = 0;
+    const f = its && !said.includes(fonts[x.font]) && names.find((y) => y === its.replace(/-.*/, "") || y === its.replace(/-.*/, "-Regular"));
+    if (f) x.font = fonts.includes(f) ? fonts.indexOf(f) : fonts.push(f) - 1;
+  }
+  for (const x of [...T.choice.items, ...T.end.items]) if (x.text && x.pic != null && await hidden(x.colour, images[x.pic].blob)) x.colour = null;
+  // (how far up the frame before the list hides it: its picture's part at the bottom that can't be seen through)
+  for (const it of S.front) if (it.y[1][0] === 1 && !it.y[0][0] && at.y[1][0] === 1) S.foot = Math.max(0, await foot(images[it.pic].blob, imgs[it.pic]) + at.y[1][1] - it.y[1][1]);
+  skin.text = { size: first ? first.size : 14, colour: first && first.colour };
+  // the pictures of the lines' styles
+  const st = all.filter((c) => c.cls === "styles").sort((a, b) => b.size - a.size)[0], styles = st ? parseJson(await (await st.get()).text()) : {};
+  skin.faces = {};
+  for (const k in styles) { const f = styles[k] && styles[k].avatar && stemOf(String(styles[k].avatar)), i = f ? await pic(f) : null; if (i != null) skin.faces[f] = i; }
+  for (const l of [S.back, S.front, ...Object.values(T).map((r) => r.items)]) for (const it of l) { delete it.k; delete it.name; }
+  return { skin, images };
 }
 
 // Twee stories by language: storydata_XX.txt, or storydata.txt alone as "default".
@@ -7633,6 +8334,8 @@ async function setupFonts() {
     if (sk && (n === sk || (n.startsWith(stem) && /^[-_ ]?bold\.[a-z0-9]+$/.test(n.slice(stem.length))))) fams.push("SkinFont");
     // (the fonts the code sets on lines of one kind or another, each as a family of its own)
     ((G.app && G.app.skin && G.app.skin.lines && G.app.skin.lines.fonts) || []).forEach((x, i) => { if (n === x) fams.push("SkinLine" + i); });
+    // (an iPhone app's look: the fonts its layouts name, by their files' names)
+    ((G.app && G.app.skin && G.app.skin.fonts) || []).forEach((x, i) => { if (stemOf(n) === x.toLowerCase()) fams.push("SkinNib" + i); });
     if (sk && n === sk) {
       // Android's font padding (a Button's includeFontPadding): the font's box past its ascent and descent
       const fp = fontPadding(await f.blob.arrayBuffer());
@@ -7649,7 +8352,7 @@ async function setupFonts() {
     for (const fam of fams) {
       try {
         const ff = new FontFace(fam, await f.blob.arrayBuffer(), fam.startsWith("SkinLine") ? Object.assign({ weight: "400", style: "normal" }, lineFace) : fam === "SkinFont" ? Object.assign({ weight: n === sk ? "400" : "700", style: "normal" },
-          hh ? { ascentOverride: (hh[0] * 100).toFixed(3) + "%", descentOverride: (hh[1] * 100).toFixed(3) + "%", lineGapOverride: "0%" } : {}) : { weight, style });
+          hh ? { ascentOverride: (hh[0] * 100).toFixed(3) + "%", descentOverride: (hh[1] * 100).toFixed(3) + "%", lineGapOverride: "0%" } : {}) : fam.startsWith("SkinNib") ? {} : { weight, style });
         await ff.load();
         document.fonts.add(ff);
         G.fontFaces.push(ff);
@@ -8015,7 +8718,7 @@ function skNine(e, up, down) {
 }
 
 function applySkin() {
-  SK = G.app && G.app.skin && (G.app.skin.v === 1 || G.app.skin.v === 2) && G.app.skin.imgs && (G.twee ? !G.app.skin.cell && !G.app.skin.hdr : G.app.skin.cell || G.app.skin.hdr) ? G.app.skin : null;
+  SK = G.app && G.app.skin && (G.app.skin.v === 1 || G.app.skin.v === 2) && G.app.skin.imgs && (G.app.skin.nib || (G.twee ? !G.app.skin.cell && !G.app.skin.hdr : G.app.skin.cell || G.app.skin.hdr)) ? G.app.skin : null;
   G.skLocked = false;
   skdCloseAll();
   skdLoad();
@@ -8057,7 +8760,7 @@ function applySkin() {
   // buttons share the row by weight as on Android, where padding is inside a view's share.)
   const fgs = {};
   for (const [k, r] of [["choice", SK.choice], ["end", SK.end], ["made", SK.made], ["name", SK.name]]) {
-    if (!r) continue;
+    if (!r || SK.nib) continue;
     R.push(".sk-" + k + " { " + (r.h ? "height: " + dpx(r.h) + ";" : "") + " margin: " + [1, 2, 3, 0].map((x) => dpx(nth(r.m, x, 0))).join(" ") + "; }");
     // (a choice made: the colour its code sets, else the story's, over a dark box)
     const fg = k === "made" && !r.codeColour ? skColour(cs.def) || skColour(T.colour) : skColour(r.colour);
@@ -8076,6 +8779,7 @@ function applySkin() {
   if (SK.cell) skCellCss(R);
   if (SK.lines) skLinesCss(R);
   if (SK.hdr) hudCss(R);
+  if (SK.nib) nibCss(R);
   R.push(".sk-corner, .sk-light { position: absolute; z-index: 3; box-sizing: content-box; background: center / contain no-repeat; }");
   sheet.textContent = R.join("\n");
   skContrast(fgs);
@@ -8107,7 +8811,7 @@ function applySkin() {
   }
   // the buttons on the frame, each in its box (its padding around the picture) at its gravity's corner;
   // one that opens a dialog in the app opens the menu, the others are only drawn
-  let corner = false;
+  let corner = SK.nib ? nibScreen(phone) : false;
   for (const c of SK.corners || []) {
     if (!skImg(c.pic)) continue;
     const opens = c.menu && !(M && skImg(M.btn));
@@ -9880,6 +10584,7 @@ function skPick(w, n, i, a) {
 }
 // A line of the story in the app's look
 function skLine(text, sys, speaker, sid) {
+  if (SK.nib) return nibLine(text, sys ? G.roles.system : null);
   if (SK.lines) return skLineCoded(text, speaker, sid);
   const d = el("div", "sk-text" + (sys ? " sys" : "") + (SK.text && SK.text.bg != null ? " ski-" + SK.text.bg : ""));
   const t = el("div", "sk-t");
@@ -9895,6 +10600,7 @@ function skLine(text, sys, speaker, sid) {
 }
 // A row of buttons (with the pictures beside them): kind 'choice', 'end' or 'made'
 function skButtons(kind, labels, look) {
+  if (SK.nib) return nibButtons(kind, labels, look);
   const r = SK[kind], stack = !!(r.rules || r.badge || r.hm), row = el("div", "sk-row" + (stack ? "" : " sk-" + kind));
   const btns = [];
   let li = 0;
@@ -9960,6 +10666,123 @@ function skButtons(kind, labels, look) {
     row.appendChild(badge);
   }
   return { row: box, btns, badge };
+}
+
+/* An iPhone app's look, drawn (skin.nib: see readPhoneSkin): boxes whose edges are [part, more] */
+const nibLen = (p, more) => "calc(" + Math.round(p * 1e4) / 100 + "% + " + Math.round(more * 100) / 100 + " * var(--dp))";
+function nibFont(i) {
+  const name = SK.fonts[i].replace(/[^\w .-]/g, "");
+  if (name.startsWith(".")) return "font-family: -apple-system, system-ui, Roboto, sans-serif;" + (/bold/i.test(name) ? " font-weight: 700;" : "");
+  return "font-family: SkinNib" + i + ", \"" + name + "\", \"" + name.replace(/-.*$/, "").replace(/([a-z])([A-Z])/g, "$1 $2") + "\", var(--font);" + (/bold/i.test(name) ? " font-weight: 700;" : /medium/i.test(name) ? " font-weight: 500;" : "");
+}
+// one box's element: its picture (stretched over it, or as its view shows it), and its text
+function nibBox(it, tag, look) {
+  const e = el(tag || "div", it.btn && tag === "button" ? "sk-btn" : ""), pic = look && look.pic != null ? look.pic : it.pic, down = look && look.down != null ? look.down : it.down, im = SK.imgs[pic], s = e.style;
+  if (im && it.sign) {
+    const d = el("span", "sk-sign");
+    d.style.cssText = "width: min(100%, " + dpx(im.w) + "); height: min(100%, " + dpx(im.h) + "); --up: url(\"" + skImg(pic) + "\"); --down: url(\"" + (skImg(down) || skImg(pic)) + "\");";
+    e.appendChild(d);
+    s.display = "flex"; s.alignItems = s.justifyContent = "center";
+  } else if (im && it.tile) s.background = "url(\"" + skImg(pic) + "\") 0 0 / 100% auto repeat-y";
+  else if (im && it.mode) s.background = "url(\"" + skImg(pic) + "\") center / " + (it.mode === 1 ? "contain" : it.mode === 2 ? "cover" : dpx(im.w) + " " + dpx(im.h)) + " no-repeat";
+  else if (im) { e.classList.add("ski-" + pic); if (down != null) e.classList.add("skp-" + down); skNine(e, pic, down); }
+  if (it.cut) s.clipPath = "inset(" + it.cut.map((x) => dpx(x)).join(" ") + ")";
+  if (it.text) {
+    e.classList.add("txt");
+    s.cssText += nibFont(it.font);
+    s.textAlign = it.align === 1 ? "center" : it.align === 2 ? "right" : "left";
+    if (it.pad) s.padding = [0, 3, 2, 1].map((k) => dpx(it.pad[k])).join(" ");
+    s.setProperty("--fz", it.size); if (it.colour) s.setProperty("--fg", skColour(it.colour));
+    if (it.colourDown) s.setProperty("--fg-down", skColour(it.colourDown));
+  }
+  return e;
+}
+// a row of the list, as its layout has it; fill gives what a box is: {tag, look, text, to: an edge further right}, or null for one not drawn
+function nibRow(R, kind, fill) {
+  const row = el("div", "sk-nib sk-" + kind + (R.fit ? " fit" : ""));
+  row.style.gridTemplateRows = R.tied || !R.items.some((x) => x.y[1][0]) ? "auto" : "auto 1fr";
+  if (R.h) row.style.minHeight = dpx(R.h);
+  for (const it of R.items) {
+    const f = fill(it);
+    if (!f) continue;
+    const e = nibBox(it, f.tag, f.look), s = e.style, [l, r] = [it.x[0], f.to || it.x[1]], [t, b] = it.y;
+    s.marginLeft = nibLen(l[0], l[1]);
+    if (r[0] === 1) s.marginRight = dpx(-r[1]); else { s.width = nibLen(r[0] - l[0], r[1] - l[1]); s.justifySelf = "start"; }
+    if (t[0] === b[0]) { // (of a height of its own: from the top, from the text's end, or about its middle)
+      s.height = dpx(b[1] - t[1]);
+      if (!t[0]) { s.gridRow = "1 / -1"; s.alignSelf = "start"; s.marginTop = dpx(t[1]); }
+      else if (t[0] === 1) { s.alignSelf = "end"; s.marginBottom = dpx(R.end - b[1]); }
+      else { s.alignSelf = "center"; s.translate = "0 " + dpx((t[1] + b[1] - R.end) / 2); }
+    } else {
+      s.marginTop = dpx(t[1]); s.marginBottom = dpx(R.end - b[1]);
+      if (it.low) s.minHeight = dpx(it.low);
+    }
+    if (f.text != null) { const x = el("div", "sk-t"); appendRich(x, f.text); e.appendChild(x); }
+    if (f.done) f.done(e);
+    row.appendChild(e);
+  }
+  return row;
+}
+// a line of the story: in its style's colour, with its picture if it has one; more: the line before is of the same style
+function nibLine(text, key, more) {
+  const st = styleOf(key), T = SK.rows, i = SK.faces[stemOf(String(st.avatar || ""))], al = st.alignment && !G.twee ? alignOf(st) : null, c = parseColor(st["phone-color"]);
+  const side = i == null && Object.keys(SK.faces).length ? "none" : al === "right" && T.right ? "right" : "left";
+  return nibRow((more && T[side + "More"]) || T[side] || T.left, "line", (it) => (it.text ? { text, done: (e) => {
+    if (it.align !== 1 || al) e.style.textAlign = al || "left";
+    if (c) e.style.setProperty("--fg", css(c));
+    if (truthy(st.bold)) e.classList.add("bold");
+    if (truthy(st["upper-case"])) e.classList.add("upper");
+  } } : { look: it.face ? { pic: i } : null }));
+}
+// the buttons of a row (skButtons)
+function nibButtons(kind, labels, look) {
+  const T = SK.rows, btns = [], put = (e) => btns.push(e);
+  if (kind === "made") {
+    const c = parseColor(styleOf(G.roles.choiceAfter)["phone-color"]), of = (R) => nibRow(R, "made", (it) => (it.text ? { tag: "button", text: labels[0], done: (e) => { e.classList.add("sk-btn", "sk-made-l"); if (c) e.style.setProperty("--fg", css(c)); put(e); } } : {}));
+    const box = el("div"), plain = of(T.made);
+    box.appendChild(plain);
+    // (the sign that a choice can be gone back to has a place of its own in the row)
+    return { row: box, btns, badge: { set hidden(v) { btns.length = 0; box.replaceChildren(of(v ? T.made : T.back)); } } };
+  }
+  const R = T[kind], slots = R.items.filter((x) => x.btn && x.text).sort((a, b) => a.x[0][0] - b.x[0][0] || a.x[0][1] - b.x[0][1]), box = el("div");
+  for (let at = 0; at < labels.length; at += slots.length) {
+    const n = Math.min(slots.length, labels.length - at);
+    box.appendChild(nibRow(R, kind, (it) => {
+      const k = slots.indexOf(it);
+      if (k < 0) return {};
+      if (k >= n) return null;
+      const l = look(at + k); // (one alone, or the last of an odd number, has the room of the two)
+      return { tag: "button", text: labels[at + k], look: { pic: l.up, down: l.down }, to: k === n - 1 ? slots[slots.length - 1].x[1] : null, done: put };
+    }));
+  }
+  return { row: box, btns };
+}
+// the screen: the pictures behind the list, those before it, and the buttons; whether one opens the menu
+function nibScreen(phone) {
+  const S = SK.screen, back = el("div", "sk-frame back"), front = el("div", "sk-frame");
+  let menu = false;
+  for (const [l, box] of [[S.back, back], [S.front, front]]) for (const it of l) {
+    const e = nibBox(it, it.menu ? "button" : "div"), place = "left: " + nibLen(...it.x[0]) + "; top: " + nibLen(...it.y[0]) + "; width: " + nibLen(it.x[1][0] - it.x[0][0], it.x[1][1] - it.x[0][1]) + "; height: " + nibLen(it.y[1][0] - it.y[0][0], it.y[1][1] - it.y[0][1]) + ";";
+    e.style.cssText += place;
+    if (!it.btn) { box.appendChild(e); continue; }
+    e.className += " sk-corner";
+    if (it.menu) { e.setAttribute("aria-label", "Menu"); e.title = "Menu"; e.addEventListener("click", () => { playSfx("tap"); openMenu(); }); menu = true; } else e.setAttribute("aria-hidden", "true");
+    phone.appendChild(e);
+  }
+  phone.append(back, front);
+  return menu;
+}
+function nibCss(R) {
+  const { x, y } = SK.screen.list;
+  R.push("body.skin #scroll { left: " + nibLen(...x[0]) + "; top: " + nibLen(...y[0]) + "; right: " + nibLen(1 - x[1][0], -x[1][1]) + "; bottom: " + nibLen(1 - y[1][0], -y[1][1]) + "; padding: 0 0 " + dpx(SK.screen.foot || 0) + "; }");
+  R.push(".sk-frame.back { z-index: 0; overflow: hidden; } .sk-frame > div { position: absolute; isolation: isolate; }");
+  R.push(".sk-nib { display: grid; grid-template-columns: minmax(0, 1fr); margin-bottom: " + dpx(SK.gap) + "; line-height: normal; } .sk-nib.fit { width: fit-content; margin-left: auto; margin-right: auto; }");
+  R.push(".sk-nib > * { grid-area: 1 / 1; position: relative; isolation: isolate; box-sizing: border-box; min-width: 0; color: var(--fg); display: grid; align-content: center; overflow-wrap: anywhere; line-height: normal; }");
+  R.push(".sk-nib > .sk-btn { display: flex; } .sk-nib > .sk-btn:active { color: var(--fg-down, var(--fg)); } .sk-nib > .sk-made-l { display: grid; justify-content: stretch; }");
+  R.push(".sk-nib .bold { font-weight: 700; } .sk-nib .upper { text-transform: uppercase; }");
+  R.push(".sk-nib > .txt { font-size: calc(var(--fz) * var(--dp)); } .sk-line > .txt { font-size: calc(var(--sk-fs) * var(--dp)); }");
+  R.push(".sk-sign { background: var(--up) center / contain no-repeat; } :active > .sk-sign { background-image: var(--down); }");
+  R.push(".sk-corner { position: absolute; z-index: 3; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; isolation: isolate; } button.sk-corner { cursor: pointer; }");
 }
 
 // The rows the app's look draws its own way (undefined: the player's own)
@@ -10863,7 +11686,7 @@ function hudPast(n, w, col) {
   }
   return w;
 }
-function skinNode(n, i, isLive, w) {
+function skinNode(n, i, isLive, w, beforeEl) {
   const type = typeName(n.type);
   if (type === "text" && n.pic !== undefined && SK.picRow) {
     // the picture row, as its layout has it: the picture its chooser gave (at its own size), then the text
@@ -10882,6 +11705,10 @@ function skinNode(n, i, isLive, w) {
       + (T.colour ? " color: " + skColour(T.colour) + ";" : G.appSpeakers ? " color: " + css(parseColor(G.app.speakers.def)) + ";" : "");
     d.appendChild(t);
     w.appendChild(d);
+  } else if (type === "text" && SK.nib) {
+    const prev = skPrevRow(beforeEl), raw = String(n.styleKey || "");
+    w.dataset.sk = "text"; w.dataset.raw = raw;
+    w.appendChild(nibLine(lineText(n), skKey(n), !!prev && prev.kind === "text" && prev.raw === raw));
   } else if (type === "text") {
     w.appendChild(skLine(lineText(n), n.styleKey === "system", n.speaker, n.sid));
   } else if (type === "choice" && SK.choice) {
@@ -10946,7 +11773,7 @@ function skinNode(n, i, isLive, w) {
 }
 // The ending button's label: the strings' display_system_message (an engine.js game's strings, or a look of the second or third kind's, may prefix it)
 function skEndLabel() {
-  if (S("display_system_message") || (!SK.cell && !SK.hdr)) return S("display_system_message");
+  if (S("display_system_message") || (!SK.cell && !SK.hdr && !SK.nib)) return S("display_system_message");
   const k = Object.keys(G.strings || {}).find((x) => /_display_system_message$/.test(x));
   return k ? S(k) : null;
 }
@@ -11214,7 +12041,7 @@ function makeNode(n, i, isLive, beforeEl) {
   const w = el('div', 'node');
   w.dataset.i = i;
   if (G.scn) return scnNode(n, i, isLive, w);
-  if (SK) { const r = SK.cell ? skCellNode(n, i, isLive, w, beforeEl) : (SK.hdr && hudRowNode(n, i, isLive, w)) || skinNode(n, i, isLive, w); if (r !== undefined) return r; }
+  if (SK) { const r = SK.cell ? skCellNode(n, i, isLive, w, beforeEl) : (SK.hdr && hudRowNode(n, i, isLive, w)) || skinNode(n, i, isLive, w, beforeEl); if (r !== undefined) return r; }
   const type = typeName(n.type);
   const prev = prevSpeaker(beforeEl);
   switch (type) {
@@ -11343,7 +12170,7 @@ async function pickCheckpoint() {
    line's. With the app's code, every line and a choice with no sound of its own sound as a message (the
    apps sound a row by its kind, not by its side). While the story is hidden or a screen of the app covers
    it, rows sound nothing; they sound once it is back (as the app lays them out then), one sound for all. */
-function appSounds() { return G.sfxCode || !!(G.twee && G.app); } // (rows and answers sound by the app's rules: its code was read)
+function appSounds() { return G.sfxCode || !!(G.twee && G.app && !G.app.phone); } // (rows and answers sound by the app's rules: its code was read)
 function storyCovered() { return document.hidden || !!skScreenEl; }
 function rowSounds(r) {
   if (r && (r.asking || r.incoming || r.outgoing || r.lost || r.pic)) G.held = G.held ? { asking: G.held.asking || r.asking, incoming: G.held.incoming || r.incoming, outgoing: G.held.outgoing || r.outgoing, lost: G.held.lost || r.lost, pic: G.held.pic || r.pic } : r;
@@ -11395,7 +12222,7 @@ function refresh(opts) {
       if (lostText && String(n.processedValue == null ? '' : n.processedValue).trim().toLowerCase() === lostText) lost = true;
       else if (alignOf(styleOf(n.styleKey || G.roles.def)) === 'right') outgoing = true; else incoming = true;
     } else if (t === 'choice' && n.input_value == null) asking = true;
-    else if (t === 'game_over' && G.twee && G.app) incoming = true; // the app's ending row sounds as a message
+    else if (t === 'game_over' && G.twee && G.app && !G.app.phone) incoming = true; // the app's ending row sounds as a message
     k++;
   }
   const added = k - G.shown;
@@ -12062,9 +12889,9 @@ async function startGame(files, stored) {
   G.title = null;
   G.app = null;
   if (files.has(APPCODE)) { try { G.app = JSON.parse(await files.get(APPCODE).blob.text()); } catch (e) { G.app = null; } }
-  G.joined = !!(G.app && G.app.only === 'joined');
-  if (G.joined) G.app = null; // (an iPhone app: its choices' rule only)
-  if (!G.twee && G.app) G.app = G.app.skin && (G.app.skin.cell || G.app.skin.hdr) ? { skin: G.app.skin, played: G.app.played, music: G.app.music } : null; // (an engine.js game: its app's look and sounds only)
+  G.joined = !!(G.app && G.app.only && G.app.joined);
+  if (G.app && G.app.only) G.app = G.app.skin ? { skin: G.app.skin, phone: true } : null; // (an iPhone app: its choices' rule and its look only)
+  else if (!G.twee && G.app) G.app = G.app.skin && (G.app.skin.cell || G.app.skin.hdr) ? { skin: G.app.skin, played: G.app.played, music: G.app.music } : null; // (an engine.js game: its app's look and sounds only)
   if (G.twee) return startTwee(files, stored);
   const engineText = stripBom(await files.get('engine.js').blob.text());
   let stylesText = '';
