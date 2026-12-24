@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/robdevops/storyengine/internal/machocode/machtest"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -208,6 +209,61 @@ func TestDroppedInIPhone(t *testing.T) {
 	}
 }
 
+// TestIPhoneBeside: a game's iPhone package beside its Android one is no
+// error: check says why it is left out and passes, and the log says so.
+// In a game's folder the Android one is read too, whatever their names,
+// with the folder's ids; the order by name stays for other packages, and
+// the iPhone one is read when the Android one has no story.
+func TestIPhoneBeside(t *testing.T) {
+	const why = "left out: it is the iPhone app of the same game as b.apk"
+	ipa := ipaOf(t, "com.example2.alicepicnicaapl", ipaTwee())
+	droid := remoteApk("com.example.alicepicnicgoog", "1.0")
+	apk := zipOf(t, droid)
+	for folder, id := range map[string]string{"": "alicepicnic_en", "outing": "outing_en"} {
+		r := newRig(t, nil)
+		dir := filepath.Join(r.dir, "stories", folder)
+		writeFiles(t, dir, map[string]string{"a.ipa": ipa, "b.apk": apk})
+		r.restart(nil)
+		if line := filepath.Join(folder, "a.ipa") + ": " + why; r.s.stories[id] == nil || strings.Count(r.logs.String(), line) != 1 {
+			t.Errorf("folder %q: story %v, log\n%s", folder, r.s.stories[id] != nil, r.logs)
+		}
+		path := filepath.Join(dir, "a.ipa")
+		if out, code := checkOut("-q", path); code != 0 || !strings.HasPrefix(out, path+": "+why+"\n") || strings.Contains(out, "no story in it") || strings.Contains(out, "error") {
+			t.Errorf("check %s: %d, %q", path, code, out)
+		}
+	}
+
+	noStory := map[string]string{"assets/picture.bin": "none"}
+	for n, b := range droid {
+		if !strings.HasPrefix(n, "assets/") {
+			noStory[n] = b
+		}
+	}
+	other := zipOf(t, remoteApk("com.example.bobpicnic", "1.0"))
+	for _, c := range []struct {
+		name  string
+		files map[string]string
+		read  string
+	}{
+		{"the same game", map[string]string{"a.ipa": ipa, "b.apk": apk}, "b.apk"},
+		{"two Android ones", map[string]string{"a.ipa": ipa, "b.apk": apk, "c.apk": apk}, "b.apk"},
+		{"another game's", map[string]string{"a.ipa": ipa, "b.apk": other}, "a.ipa"},
+		{"another game's first", map[string]string{"a.apk": other, "b.ipa": ipa, "c.apk": apk}, "a.apk"},
+		{"no story in the Android one", map[string]string{"a.ipa": ipa, "b.apk": zipOf(t, noStory)}, "a.ipa"},
+		{"Android ones only", map[string]string{"a.apk": apk, "b.apk": apk}, "a.apk"},
+	} {
+		dir := filepath.Join(t.TempDir(), "picnic")
+		writeFiles(t, dir, c.files)
+		vs, notes := scanFolder(dir)
+		if len(vs) == 0 || filepath.Base(vs[0].archive) != c.read || !strings.HasPrefix(vs[0].id, "picnic_") {
+			t.Errorf("%s: %d stories, notes %q", c.name, len(vs), notes)
+		}
+		if got := slices.ContainsFunc(notes, isIPhoneBesideNote); got != (c.read == "b.apk") {
+			t.Errorf("%s: notes %q", c.name, notes)
+		}
+	}
+}
+
 // TestTranslationOver: a translation put beside a package takes the
 // place of its own story in that language, untranslated lines in
 // English; corrections only change it.
@@ -225,5 +281,125 @@ func TestTranslationOver(t *testing.T) {
 		if filepath.Base(v.strs) != "strings_de.xml" {
 			t.Errorf("%s: strings %q", kind, v.strs)
 		}
+	}
+}
+
+// ipaWith is an iPhone package of ipaTwee's story whose executable is code.
+func ipaWith(t *testing.T, app string, code []byte) string {
+	t.Helper()
+	files := ipaTwee()
+	files["Picnic"] = string(code)
+	return ipaOf(t, app, files)
+}
+
+// arm64Code is an executable with 64-bit code, encrypted or not.
+func arm64Code(encrypted bool) []byte {
+	f := machtest.File{Encrypted: encrypted}
+	f.Func().Ret()
+	return f.Bytes()
+}
+
+// TestIPA32Bit: an iPhone app with 32-bit code only is refused, in one
+// plain line, by check, slim, playthrough and the server, as is a slim
+// copy of one with its executable; one with 64-bit code too, one
+// encrypted, and one or a slim copy whose executable isn't there, are read.
+func TestIPA32Bit(t *testing.T) {
+	const app = "com.example.alicepicnicaapl"
+	arm := machtest.Only32()
+	bare := ipaTwee()
+	delete(bare, "Picnic")
+	renamed := ipaTwee()
+	delete(renamed, "Picnic")
+	renamed["Tea"] = string(arm)
+	renamed["Info.plist"] = strings.Replace(ipaInfoOf(app, "1.0", "1"), "<dict>", "<dict><key>CFBundleExecutable</key><string>Tea</string>", 1)
+	slim := func(code string) string {
+		files := map[string]string{"Info.plist": ipaInfoOf(app, "1.0", "1"), "assets/StoryData_en.txt": tweeSrc}
+		if code != "" {
+			files["app.macho"] = code
+		}
+		return zipOf(t, files)
+	}
+	apk := remoteApk("com.example.alicepicnicgoog", "1.0")
+	apk["app.macho"] = string(arm)
+	for _, c := range []struct {
+		name, file, pkg string
+		refused         bool
+	}{
+		{"32-bit", "a.ipa", ipaWith(t, app, arm), true},
+		{"32-bit, in a file for several", "a.ipa", ipaWith(t, app, machtest.Fat(arm)), true},
+		{"32-bit, its executable by another name", "a.ipa", ipaOf(t, app, renamed), true},
+		{"a slim copy of a 32-bit one", "a.slim.zip", slim(string(arm)), true},
+		{"both", "a.ipa", ipaWith(t, app, machtest.Fat(arm, arm64Code(false))), false},
+		{"both, encrypted", "a.ipa", ipaWith(t, app, machtest.Fat(arm, arm64Code(true))), false},
+		{"64-bit, encrypted", "a.ipa", ipaWith(t, app, arm64Code(true)), false},
+		{"no executable", "a.ipa", ipaOf(t, app, bare), false},
+		{"a slim copy with no executable", "a.slim.zip", slim(""), false},
+		{"an Android app", "a.apk", zipOf(t, apk), false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			pkg := filepath.Join(dir, c.file)
+			writeFiles(t, dir, map[string]string{c.file: c.pkg})
+			vs, notes := packageVariants(pkg)
+			line := pkg + ": a 32-bit iPhone app: storyengine needs a 64-bit one"
+			if !c.refused {
+				if len(vs) == 0 || slices.ContainsFunc(notes, isOnly32Note) {
+					t.Errorf("%d stories, notes %q", len(vs), notes)
+				}
+				return
+			}
+			if len(vs) != 0 || !slices.Equal(notes, []string{line}) {
+				t.Errorf("%d stories, notes %q", len(vs), notes)
+			}
+			for _, path := range []string{pkg, dir} {
+				if out, code := checkOut("-q", "-v", path); out != line+"\n" || code != 1 {
+					t.Errorf("check %s: %d, %q", path, code, out)
+				}
+				var out, errs strings.Builder
+				if code := playthrough([]string{path, "-runs", "1", "-q"}, &out, &errs); out.String() != line+"\n" || code != 1 {
+					t.Errorf("playthrough %s: %d, %q", path, code, out.String())
+				}
+			}
+			var out strings.Builder
+			if code := slimOne(pkg, filepath.Join(dir, "copy.zip"), slimFlags{}, &out, nil); code != 1 || !strings.Contains(out.String(), only32Text) {
+				t.Errorf("slim: %d, %q", code, out.String())
+			}
+			if _, err := os.Stat(filepath.Join(dir, "copy.zip")); err == nil {
+				t.Error("a slim copy written")
+			}
+		})
+	}
+}
+
+// TestIPA32BitBeside: a 32-bit iPhone app beside a package of the same
+// game that is read takes nothing from it, whatever their names and in a
+// game's folder too: neither its place nor its id. A reload says it again.
+func TestIPA32BitBeside(t *testing.T) {
+	const app = "com.example.alicepicnicaapl"
+	old := ipaWith(t, app, machtest.Only32())
+	oldCopy := zipOf(t, map[string]string{"Info.plist": ipaInfoOf(app, "1.0", "1"), "assets/StoryData_en.txt": tweeSrc, "app.macho": string(machtest.Only32())})
+	for name, pkg := range map[string]string{"b.ipa": ipaWith(t, app, arm64Code(false)), "b.apk": zipOf(t, remoteApk("com.example.alicepicnicgoog", "1.0"))} {
+		dir := t.TempDir()
+		writeFiles(t, dir, map[string]string{"a.ipa": old, "a.slim.zip": oldCopy, name: pkg})
+		want := []string{filepath.Join(dir, "a.ipa") + ": " + only32Text, filepath.Join(dir, "a.slim.zip") + ": " + only32Text}
+		if ds, notes := droppedIn(dir, nil); len(ds) != 1 || filepath.Base(ds[0].path) != name || ds[0].id != "alicepicnic" || !slices.Equal(notes, want) {
+			t.Errorf("%s: %+v, %q", name, ds, notes)
+		}
+		if vs, notes := scanFolder(dir); len(vs) == 0 || filepath.Base(vs[0].archive) != name || !slices.Equal(notes[:min(2, len(notes))], want) {
+			t.Errorf("%s, a game's folder: %d stories, %q", name, len(vs), notes)
+		}
+	}
+
+	r := newRig(t, nil)
+	stories := filepath.Join(r.dir, "stories")
+	writeFiles(t, stories, map[string]string{"a.ipa": old})
+	r.restart(nil)
+	line := "a.ipa: " + only32Text
+	if r.s.stories["alicepicnic_en"] != nil || strings.Count(r.logs.String(), line) != 1 {
+		t.Errorf("alone: log\n%s", r.logs)
+	}
+	writeFiles(t, stories, map[string]string{"b.ipa": ipaWith(t, app, arm64Code(false))})
+	if n, err := r.s.reload(); err != nil || n != 2 || r.s.stories["alicepicnic_en"] == nil || strings.Count(r.logs.String(), line) != 2 {
+		t.Errorf("reload: %d, %v, log\n%s", n, err, r.logs)
 	}
 }

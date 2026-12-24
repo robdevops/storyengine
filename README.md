@@ -214,7 +214,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 |---|---|---|
 | [Twee](docs/FORMAT.md), the text format of Twine 1 and Tweego, with delays, choices and the rest added | Supported | [The story format](docs/FORMAT.md) |
 | Android game packages (`.apk`, `.xapk`, `.apks`, `.apkm`, or a zip of split APKs) that keep their story in `assets/` in one of the formats below | Supported, read as they are | [Game packages](docs/FORMAT.md#game-packages) |
-| iPhone game packages (`.ipa`) that keep their story in Twee, waypoints or `.nge` files | Supported, read as they are, but with less of what the app's code tells than an Android one's; in the [web player](web/README.md#iphone-packages) in its plain look, but for `.nge` games | [iPhone packages](docs/FORMAT.md#iphone-packages) |
+| iPhone (64-bit) game packages (`.ipa`) that keep their story in Twee, waypoints or `.nge` files | Supported, read as they are, but with less of what the app's code tells than an Android one's; in the [web player](web/README.md#iphone-packages) in its plain look, but for `.nge` games | [iPhone packages](docs/FORMAT.md#iphone-packages) |
 | Twee story files in a package, `StoryData_XX.txt` for each language | Supported | [Game packages](docs/FORMAT.md#game-packages) |
 | Waypoints/categories JSON, with the app's `engine.js` | Supported, also in the [web player](web/README.md) | [Waypoints/categories JSON](docs/FORMAT.md#stories-in-the-waypointscategories-json-format) |
 | The `.nge` node-graph XML format | Supported | [The `.nge` format](docs/FORMAT.md#stories-in-the-nge-node-graph-xml-format) |
@@ -485,8 +485,8 @@ For a game whose Android package keeps its story in `assets/`, as
 `.nge` files in folders of `assets/` (docs/FORMAT.md, Stories in
 the `.nge` node-graph XML format), put
 the package itself in the stories folder: a zip of split APKs, an
-`.apk`, `.xapk`, `.apks` or `.apkm`, its iPhone package, an `.ipa`, or a
-slim copy of one. Its id is
+`.apk`, `.xapk`, `.apks` or `.apkm`, its iPhone package, an `.ipa`
+(64-bit: a 32-bit one is refused), or a slim copy of one. Its id is
 made from the app's own
 package id, so the file's name doesn't matter: `org.example.alice.google`
 is `/story alice_en`, `alice_de` (docs/FORMAT.md, A package in the
@@ -636,7 +636,8 @@ titles, names or paths. Messages and the comparison then go to stderr.
   `check`. A conditional ending outside that list can still finish a run.
 - Errors count failed runs, including broken links. A story that cannot
   load has zero runs and one error. Stuck runs reached the step limit.
-  Either condition gives exit status 1 after reporting.
+  Either condition gives exit status 1 after reporting. So does a 32-bit
+  iPhone package: a message names it and it has no row.
 - Never offered counts potential buttons in reachable passages that no
   run showed. A button shown counts even if never picked. A button in a
   passage that others show with `<<display>>` counts once, where it is

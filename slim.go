@@ -357,6 +357,9 @@ func slimOne(pkg, dest string, o slimFlags, out io.Writer, bar *progress) int {
 	if err != nil || !info.Mode().IsRegular() || !isPackage(pkg) {
 		return fail("not a game package file (.apk, .zip, .xapk, .apks, .apkm or .ipa)")
 	}
+	if isOnly32(pkg) {
+		return fail(only32Text)
+	}
 	if kind := slimUnsupported(pkg); kind != "" {
 		return fail("slim is not supported yet for this kind of package: %s", kind)
 	}

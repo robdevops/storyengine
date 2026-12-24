@@ -176,3 +176,34 @@ func (f *File) Bytes() []byte {
 	out.Write(data.Bytes())
 	return out.Bytes()
 }
+
+// Only32 returns the Mach-O header of a 32-bit ARM executable, and
+// nothing after it.
+func Only32() []byte {
+	var b []byte
+	for _, v := range []uint32{0xfeedface, 12, 11, 2, 0, 0, 0} {
+		b = binary.LittleEndian.AppendUint32(b, v)
+	}
+	return b
+}
+
+// Fat is one file of the executables given, one for each kind of
+// processor.
+func Fat(files ...[]byte) []byte {
+	const align = 4 << 10
+	b := binary.BigEndian.AppendUint32(nil, 0xcafebabe)
+	b = binary.BigEndian.AppendUint32(b, uint32(len(files)))
+	at := align
+	for _, f := range files {
+		cpu, sub := binary.LittleEndian.Uint32(f[4:]), binary.LittleEndian.Uint32(f[8:])
+		for _, v := range []uint32{cpu, sub, uint32(at), uint32(len(f)), 12} {
+			b = binary.BigEndian.AppendUint32(b, v)
+		}
+		at += (len(f) + align - 1) / align * align
+	}
+	for _, f := range files {
+		b = append(b, make([]byte, (align-len(b)%align)%align)...)
+		b = append(b, f...)
+	}
+	return b
+}

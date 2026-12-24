@@ -38,7 +38,9 @@ its app's folder, `Payload/NAME.app/`, are taken for those in `assets/`,
 `lle.js` for `engine.js`, `_jp` for `_ja`, and a Twee story's
 `strings_XX.json` for its `strings_XX.xml`; a watch app inside it, and
 drafts and older copies of the story, are left out. A JSON file in it can
-have a comma after its last item.
+have a comma after its last item. A 32-bit app, one whose executable has
+no 64-bit code, is refused, as storyengine refuses it: `a 32-bit iPhone
+app: storyengine needs a 64-bit one`.
 
 An iPhone app has no layouts and resources to draw its look from, and
 of its code only what docs/FORMAT.md says is read: its rewind points and

@@ -102,7 +102,8 @@ runs per story and at most 10000 steps per run (README, "Random
 playthroughs"). A package is named by the first 12 digits of its
 SHA-256, and has a row per story: each language, and each extra story
 as "extra 1". Endings are those reached out of those listed. An iPhone
-package (`.ipa`) is marked so; the others are for Android or a computer.
+package (`.ipa`, 64-bit) is marked so; the others are for Android or a
+computer.
 
 | Checksum | Game | Language | Endings | Errors | Stuck | Never offered |
 |----------|------|----------|--------:|-------:|------:|--------------:|
@@ -257,30 +258,6 @@ package (`.ipa`) is marked so; the others are for Android or a computer.
 | 52577eaf8ef4 | Lifeline (iPhone), extra 1 | ko | 1/1 | 0 | 0 | 0 |
 | 52577eaf8ef4 | Lifeline (iPhone) | ru | 3/3 | 0 | 0 | 48 |
 | 52577eaf8ef4 | Lifeline (iPhone), extra 1 | ru | 1/1 | 0 | 0 | 0 |
-| eaf05722b53b | Lifeline (iPhone) | zh | 2/3 | 0 | 0 | 48 |
-| eaf05722b53b | Lifeline (iPhone), extra 1 | zh | 1/1 | 0 | 0 | 0 |
-| eaf05722b53b | Lifeline (iPhone) | de | 2/3 | 0 | 0 | 48 |
-| eaf05722b53b | Lifeline (iPhone), extra 1 | de | 1/1 | 0 | 0 | 0 |
-| eaf05722b53b | Lifeline (iPhone) | en | 2/3 | 0 | 0 | 48 |
-| eaf05722b53b | Lifeline (iPhone), extra 1 | en | 1/1 | 0 | 0 | 0 |
-| eaf05722b53b | Lifeline (iPhone) | fr | 2/3 | 0 | 0 | 48 |
-| eaf05722b53b | Lifeline (iPhone), extra 1 | fr | 1/1 | 0 | 0 | 0 |
-| eaf05722b53b | Lifeline (iPhone) | ja | 2/3 | 0 | 0 | 48 |
-| eaf05722b53b | Lifeline (iPhone), extra 1 | ja | 1/1 | 0 | 0 | 0 |
-| eaf05722b53b | Lifeline (iPhone) | ru | 2/3 | 0 | 0 | 48 |
-| eaf05722b53b | Lifeline (iPhone), extra 1 | ru | 1/1 | 0 | 0 | 0 |
-| 9fca5bc68878 | Lifeline (iPhone) | zh | 2/3 | 0 | 0 | 48 |
-| 9fca5bc68878 | Lifeline (iPhone), extra 1 | zh | 1/1 | 0 | 0 | 0 |
-| 9fca5bc68878 | Lifeline (iPhone) | de | 2/3 | 0 | 0 | 48 |
-| 9fca5bc68878 | Lifeline (iPhone), extra 1 | de | 1/1 | 0 | 0 | 0 |
-| 9fca5bc68878 | Lifeline (iPhone) | en | 2/3 | 0 | 0 | 48 |
-| 9fca5bc68878 | Lifeline (iPhone), extra 1 | en | 1/1 | 0 | 0 | 0 |
-| 9fca5bc68878 | Lifeline (iPhone) | fr | 2/3 | 0 | 0 | 48 |
-| 9fca5bc68878 | Lifeline (iPhone), extra 1 | fr | 1/1 | 0 | 0 | 0 |
-| 9fca5bc68878 | Lifeline (iPhone) | ja | 2/3 | 0 | 0 | 48 |
-| 9fca5bc68878 | Lifeline (iPhone), extra 1 | ja | 1/1 | 0 | 0 | 0 |
-| 9fca5bc68878 | Lifeline (iPhone) | ru | 2/3 | 0 | 0 | 48 |
-| 9fca5bc68878 | Lifeline (iPhone), extra 1 | ru | 1/1 | 0 | 0 | 0 |
 
 The Dead City package is a Play Store split zip (versionCode 26):
 91344b3e0351 is the zip as one owner saved it, and its `base.apk`,

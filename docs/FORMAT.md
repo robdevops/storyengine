@@ -528,7 +528,7 @@ of split APKs (`base.apk` and `config.*.apk`), an `.xapk`, `.apks` or
 them (Slim packages, below). Its story files are read from the top of
 `assets/`: of the zip, else of its `base.apk` or
 `splits/base-master.apk`, else of its only other `.apk` but a config's.
-It can hold the game's iPhone package instead, an `.ipa` (iPhone
+It can hold the game's iPhone package instead, a 64-bit `.ipa` (iPhone
 packages, below).
 
 - **Ids, titles and saves:** each language is a story, its id the
@@ -550,8 +550,9 @@ packages, below).
 - A game folder holds the game only: a Twee file beside
   the package is left out, with a note; put a story of your own in a
   folder of its own. Of two packages, the first with story files is
-  read: `base.apk`, then the others by name. Hidden files, like
-  `._game.zip`, are not packages.
+  read: `base.apk`, then the others by name, but a game's Android
+  package before its iPhone one (the same game's as in the stories
+  folder, below). Hidden files, like `._game.zip`, are not packages.
 - A package file can also go in the stories folder itself, with no
   folder of its own (below).
 - A game for a computer made in Unity with Fungus is a package too: its
@@ -594,9 +595,16 @@ for it, with these differences:
   no Android layouts and resources to draw its own from. (A node-graph
   story's screens are in its data files, and are drawn.)
 
+**A 32-bit app is not read:** an `.ipa` whose executable has no 64-bit
+code, as those for old iPhones had, is refused, and so is a slim copy
+of one that has its executable. `storyengine check`, `slim` and
+`playthrough`, and the log at a start or a reload, say `a 32-bit iPhone
+app: storyengine needs a 64-bit one`, as the web player does. One with both 32- and 64-bit code
+is read. A refused package counts for nothing beside others: a 64-bit
+or Android package of the same game in the folder is read.
+
 The executable of an app from the App Store is encrypted; its story
-files are not. From the code of an encrypted one, or of one for 32-bit
-phones only, nothing is found but, if not encrypted, `choices: joined`. If you have a game's Android package too, use that one.
+files are not. From the code of an encrypted one nothing is found. If you have a game's Android package too, use that one.
 
 #### A package in the stories folder itself
 
@@ -629,7 +637,9 @@ stays the same when the file is renamed:
   is.
 - An iPhone package whose first id is also an Android package's there,
   or a game folder's package's, is the same game's: it is left out and
-  the Android one read, as more is read from that.
+  the Android one read, as more is read from that. The log and
+  `storyengine check` say so in a line, `game.ipa: left out: it is the
+  iPhone app of the same game as game.apk`, and it is no error.
 - A package with no manifest, or one that can't be read, takes its
   file's name: `Alice Game.zip` is `alice-game`.
 - A zipped Unity build takes its product name, which its data folder or

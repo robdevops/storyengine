@@ -4,10 +4,12 @@ import (
 	"archive/zip"
 	"bytes"
 	"cmp"
+	"io"
 	"path"
 	"slices"
 	"strings"
 
+	"github.com/robdevops/storyengine/internal/machocode"
 	"github.com/robdevops/storyengine/internal/plist"
 	"github.com/robdevops/storyengine/story"
 )
@@ -187,6 +189,120 @@ func appView(z *zip.Reader) *zip.Reader {
 		}
 	}
 	return out
+}
+
+// only32Text is why an iPhone app with 32-bit code only is not read; each
+// note that one is refused is its path, ": " and this.
+const only32Text = "a 32-bit iPhone app: storyengine needs a 64-bit one"
+
+// isOnly32Note reports whether the note n says a package is refused as a
+// 32-bit iPhone app.
+func isOnly32Note(n string) bool { return strings.HasSuffix(n, ": "+only32Text) }
+
+// isOnly32 reports whether the package at path is an iPhone app, or a
+// slim copy of one, whose executable has 32-bit code only: such an app is
+// not read. One with 64-bit code too is, and one whose executable is not
+// there, as slim leaves it out where no story needs it, or can't be told.
+func isOnly32(path string) bool {
+	zr, err := zip.OpenReader(path)
+	if err != nil {
+		return false
+	}
+	defer zr.Close()
+	find := func(name string) *zip.File {
+		if i := slices.IndexFunc(zr.File, func(f *zip.File) bool { return f.Name == name }); i >= 0 {
+			return zr.File[i]
+		}
+		return nil
+	}
+	root := ipaRoot(zipNames(&zr.Reader))
+	info := find(root + ipaInfo)
+	if info == nil {
+		return false // no iPhone app
+	}
+	code := find(ipaCode) // a slim copy's
+	if root != "" {
+		code = nil
+		if b, err := readEntry(info, maxPlist); err == nil {
+			if m, err := plist.Strings(b); err == nil && m["CFBundleExecutable"] != "" {
+				code = find(root + m["CFBundleExecutable"])
+			}
+		}
+		if code == nil {
+			code = find(root + strings.TrimSuffix(strings.TrimPrefix(root, ipaPayload), ipaApp+zipSep))
+		}
+	}
+	if code == nil {
+		return false
+	}
+	r, err := code.Open()
+	if err != nil {
+		return false
+	}
+	defer r.Close()
+	head := make([]byte, machocode.HeadSize)
+	n, _ := io.ReadFull(r, head)
+	return machocode.Only32(head[:n])
+}
+
+// without32 is the package files pkgs but for those isOnly32 refuses, and
+// a note on each of those.
+func without32(pkgs []string) ([]string, []string) {
+	var out, notes []string
+	for _, p := range pkgs {
+		if isOnly32(p) {
+			notes = append(notes, p+": "+only32Text)
+			continue
+		}
+		out = append(out, p)
+	}
+	return out, notes
+}
+
+// iphoneBeside is why an iPhone package is left out beside its game's
+// Android one, before that package's name.
+const iphoneBeside = "left out: it is the iPhone app of the same game as "
+
+// iphoneBesideNote is the note that the iPhone package at path is left
+// out for the package or game folder by, of the same game.
+func iphoneBesideNote(path, by string) string { return path + ": " + iphoneBeside + by }
+
+// isIPhoneBesideNote reports whether the note n is an iphoneBesideNote.
+func isIPhoneBesideNote(n string) bool { return strings.Contains(n, ": "+iphoneBeside) }
+
+// androidFirst is the package files pkgs of a game's folder, in the order
+// they are tried, with the Android packages of an iPhone one's game, told
+// by their apps' first ids as in droppedIn, moved to just before it, and
+// the rest as they are; and those Android packages, by the iPhone one's
+// path.
+func androidFirst(pkgs []string) ([]string, map[string][]string) {
+	if len(pkgs) < 2 {
+		return pkgs, nil
+	}
+	iphone, android := map[string]string{}, map[string][]string{} // the game of each, and the packages of each game
+	for _, p := range pkgs {
+		m := readAppMeta(p)
+		if id := appGame(m.id); m.platform == iosPlatform {
+			iphone[p] = id
+		} else if id != "" {
+			android[id] = append(android[id], p)
+		}
+	}
+	var out []string
+	beside := map[string][]string{}
+	for _, p := range pkgs {
+		if as := android[iphone[p]]; len(as) > 0 {
+			beside[p] = as
+			out = append(out, as...)
+		}
+		out = append(out, p)
+	}
+	seen := map[string]bool{}
+	return slices.DeleteFunc(out, func(p string) bool {
+		was := seen[p]
+		seen[p] = true
+		return was
+	}), beside
 }
 
 // isAPK reports whether z has an app's own files, an APK's or an iPhone

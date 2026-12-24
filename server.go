@@ -399,10 +399,11 @@ func (s *server) loadStories() error {
 	packaged, appOf := map[string]bool{}, map[string]string{}
 	load := func(label, in string, vs []variant, notes []string, began time.Time) { // in: the folder or package file a file's name is shown in
 		for _, n := range notes {
-			if strings.Contains(n, "can't be read as a package") || strings.Contains(n, "permission denied") || strings.HasSuffix(n, ": no story files in its assets/") || strings.HasSuffix(n, slimRemake) {
+			if strings.Contains(n, "can't be read as a package") || strings.Contains(n, "permission denied") || strings.HasSuffix(n, ": no story files in its assets/") || strings.HasSuffix(n, slimRemake) || isOnly32Note(n) {
 				msg := strings.ReplaceAll(n, s.cfg.StoryDir+string(filepath.Separator), "")
 				s.log.Log("warning", msg)
 			}
+			s.logIPhoneBeside(n)
 		}
 		if len(notes) > 0 {
 			s.log.Printf("%s: %s; run storyengine check -v for details", label, plural(len(notes), "package note", "package notes"))
@@ -444,9 +445,10 @@ func (s *server) loadStories() error {
 	ds, notes := droppedIn(s.cfg.StoryDir, apps, s.warnStoryAccess)
 	scan.total = scan.done + 1 + len(ds) // those begun, and the packages
 	for _, n := range notes {
-		if strings.HasSuffix(n, slimRemake) { // a slim copy of another version than its full package's
+		if strings.HasSuffix(n, slimRemake) || isOnly32Note(n) { // a slim copy of another version than its full package's, or a 32-bit iPhone app
 			s.log.Log("warning", strings.ReplaceAll(n, s.cfg.StoryDir+string(filepath.Separator), ""))
 		}
+		s.logIPhoneBeside(n)
 	}
 	if len(notes) > 0 {
 		s.log.Printf("story packages in the stories folder: %s; run storyengine check -v for details", plural(len(notes), "package note", "package notes"))
@@ -492,6 +494,14 @@ func (s *server) loadStories() error {
 	s.logReleased()
 	s.gamesLocked()
 	return nil
+}
+
+// logIPhoneBeside logs the note n if it says an iPhone package is left
+// out for the Android one of its game.
+func (s *server) logIPhoneBeside(n string) {
+	if isIPhoneBesideNote(n) {
+		s.log.Printf("%s", strings.ReplaceAll(n, s.cfg.StoryDir+string(filepath.Separator), ""))
+	}
 }
 
 // scanSteps counts what loadStories reads of the stories folder's
