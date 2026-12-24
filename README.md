@@ -82,7 +82,8 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   itself and the story goes on. Outgoing lines posted by the bot use the bold **You**:
   prefix. Without the reply keyboard, the other side's lines start
   with the speaker's name in bold too (**Alice:**), where the game
-  names them. Set `STORY_KEYBOARD=on` to use reply keys on ordinary
+  names them. A story whose replies are edited in place has the names
+  with the keyboard too. Set `STORY_KEYBOARD=on` to use reply keys on ordinary
   menus too, or `off` to disable reply keys.
   On Signal, the message lists the choices, lettered a, b, c and in italics.
   Reply with a

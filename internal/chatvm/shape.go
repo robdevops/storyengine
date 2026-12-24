@@ -85,6 +85,9 @@ type Game struct {
 	You, Them int32
 	kinds     []string
 	roles     []Role
+	// Partner is the name the game shows the partner's lines by, from
+	// its code; "" if the code doesn't say (partner).
+	Partner string
 
 	// Entries are the chapters' first coroutines, by the index of
 	// Code.Chapters: of a chapter's runners, the first that none of its
@@ -134,6 +137,7 @@ func Find(a *clr.Assembly, g *chatcode.Game) (*Game, error) {
 		return nil, err
 	}
 	gm.entries()
+	gm.Partner = gm.partner()
 	return gm, nil
 }
 

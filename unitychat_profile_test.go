@@ -690,3 +690,35 @@ func TestUnityChatNamesCached(t *testing.T) {
 		t.Errorf("hinted at a permission:\n%s", r.logs)
 	}
 }
+
+// TestChatNamedByKeyboard: with Telegram's reply keyboard in use, where
+// other stories' lines have no name, a chat game's partner is still
+// named, as the bot posts the player's lines too; the questions before
+// a chapter are nobody's.
+func TestChatNamedByKeyboard(t *testing.T) {
+	r, _ := namedRig(t)
+	r.s.cfg.Keyboard = true
+	ctx := func() callContext {
+		in := draftNets["signal"]
+		c := from(bobChat, bob, r.clock.Now())
+		c.Buttons, c.Keyboard, c.Name, c.Handle = true, true, "Bob", "bob99"
+		c.Network, c.Edit, c.EditLimit, c.EditWindow, c.Styles = in.Network, in.Edit, in.EditLimit, in.EditWindow, in.Styles
+		return c
+	}
+	r.c.tool(storyTool, map[string]string{"args": "chat"}, ctx())
+	r.clock.advance(time.Minute)
+	ops := r.ops()
+	if got := postsOf(ops); len(got) != 1 || !strings.HasPrefix(got[0], "Your name?") {
+		t.Fatalf("asked %q", got)
+	}
+	r.c.tool(replyTool, map[string]string{"text": "Bob"}, ctx())
+	r.clock.advance(time.Minute)
+	r.c.tool(replyTool, map[string]string{"text": "b"}, ctx())
+	r.clock.advance(time.Minute)
+	if p := r.playOf(bobChat); p == nil || !p.Keyboard {
+		t.Fatalf("no keyboard in the play %+v", p)
+	}
+	if got := postsOf(r.ops()); !slices.Contains(got, "**Alice:** Hi Alice") {
+		t.Errorf("the chapter %q", got)
+	}
+}

@@ -279,7 +279,18 @@ type Options struct {
 	// saved values read, that the first chapter answers with a line
 	// ("Nice hat" for the second face) after its notice.
 	Profile bool
+	// Partner gives Bob his name in the code: static fields of the
+	// saved values that their static constructor sets, a roster the
+	// chapters add him and Carol to by them, and a row that sets up a
+	// line on the screen from his, with its colour. 2 has the row load
+	// Carol's too, and the window's coroutines his; 3, the row Carol's
+	// and the window neither.
+	Partner int
 }
+
+// PartnerName is Bob's name as the invented game's code has it
+// (Options.Partner).
+const PartnerName = "Bob"
 
 // The keys of the invented game's profile (Options.Profile), as its
 // code saves them.
@@ -339,6 +350,9 @@ func Build(t testing.TB, o Options) *Game {
 	fadeMC := machine{clrtest.Class(fade), windowT}
 	glowMC := machine{clrtest.Class(glow), windowT}
 	echo.Methods = append(echo.Methods, echoMC.moveNext(func(c *code) {
+		if o.Partner == 2 {
+			c.str(PartnerName).op(pop)
+		}
 		echoMC.this(c).str("").ldc(0).ldcR4(0).tok(postM).op(pop).br(opBr, "end")
 	}))
 	fade.Methods = append(fade.Methods, fadeMC.moveNext(func(c *code) {
@@ -379,6 +393,9 @@ func Build(t testing.TB, o Options) *Game {
 	if o.Result != nil {
 		big = o.Result(clrtest.ValueType(spot))
 		hub.Methods = append(hub.Methods, &clrtest.Method{Name: "Big", Flags: public | static, Ret: big, Code: nothing})
+	}
+	if o.Partner > 0 {
+		hub.Methods = append(hub.Methods, &clrtest.Method{Name: "Add", Flags: public | static, Ret: void, Args: []clrtest.T{str, str}, Code: newCode().op(ret).done()})
 	}
 	hubT := clrtest.Class(hub)
 
@@ -423,12 +440,38 @@ func Build(t testing.TB, o Options) *Game {
 		{Name: "Tally", Flags: public | static, Ret: i4, Code: newCode().
 			tok(clrtest.Call(hubT, "Count", true, i4)).op(ret).done()},
 	}
+	// constants are the static fields the saved values' static
+	// constructor sets.
+	var constants [][2]string
+	if o.Profile {
+		constants = append(constants, [2]string{"screenKey", ScreenKey})
+	}
+	if o.Partner > 0 {
+		constants = append(constants, [2]string{"partner", PartnerName}, [2]string{"friend", "Carol"}, [2]string{"colour", "[0000ff]"})
+	}
+	if len(constants) > 0 {
+		cctor := newCode()
+		for _, f := range constants {
+			saved.Fields = append(saved.Fields, &clrtest.Field{Name: f[0], Flags: 0x16, Type: str})
+			cctor.str(f[1]).tok(clrtest.Stsfld(savedT, f[0], str))
+		}
+		saved.Methods = append(saved.Methods, &clrtest.Method{Name: ".cctor", Flags: 0x1891, Ret: void, Code: cctor.op(ret).done()})
+	}
+	var row *clrtest.Type
+	if o.Partner > 0 {
+		show := newCode().tok(clrtest.Ldsfld(savedT, "colour", str)).op(pop)
+		if o.Partner > 1 {
+			show.tok(clrtest.Ldsfld(savedT, "friend", str)).op(pop)
+		}
+		show.tok(clrtest.Ldsfld(savedT, "partner", str)).str(": ").op(ldarg1).
+			tok(clrtest.Call(strT, "Concat", true, str, str, str, str)).op(pop).op(ret)
+		row = &clrtest.Type{Name: "Row", Flags: 0x100001, Base: clrtest.Ptr(clrtest.Class(mono)), Methods: []*clrtest.Method{
+			{Name: "Show", Flags: 0x86, Ret: void, Args: []clrtest.T{str, lineT}, Code: show.done()},
+		}}
+	}
 	var signIn *clrtest.Type
 	if o.Profile {
-		saved.Fields = append(saved.Fields, &clrtest.Field{Name: "screenKey", Flags: 0x16, Type: str})
 		saved.Methods = append(saved.Methods,
-			&clrtest.Method{Name: ".cctor", Flags: 0x1891, Ret: void, Code: newCode().
-				str(ScreenKey).tok(clrtest.Stsfld(savedT, "screenKey", str)).op(ret).done()},
 			&clrtest.Method{Name: "Handle", Flags: public | static, Ret: str, Code: newCode().
 				tok(clrtest.Ldsfld(savedT, "screenKey", str)).str("bob").tok(clrtest.Call(pp, "GetString", true, str, str, str)).op(ret).done()},
 			&clrtest.Method{Name: "Look", Flags: public | static, Ret: faceT, Code: newCode().
@@ -519,6 +562,12 @@ func Build(t testing.TB, o Options) *Game {
 		func(c *code) { // Bob says hello after half a second
 			if o.Result != nil {
 				c.tok(clrtest.Call(hubT, "Big", true, big)).op(pop)
+			}
+			if o.Partner > 0 {
+				for _, f := range []string{"partner", "friend"} {
+					c.tok(clrtest.Ldsfld(savedT, f, str)).tok(clrtest.Ldsfld(savedT, "colour", str)).
+						tok(clrtest.Call(hubT, "Add", true, void, str, str))
+				}
 			}
 			rmc.yield(c, 1, func(c *code) {
 				start(rmc, c, func(c *code) { win(rmc, c).str("Hi Alice").ldc(1).ldcR4(0.5).tok(postM) })
@@ -631,6 +680,9 @@ func Build(t testing.TB, o Options) *Game {
 	}
 	if o.Profile {
 		types = append(types, face, signIn)
+	}
+	if o.Partner > 0 {
+		types = append(types, row)
 	}
 	if o.Loader {
 		// An unused chapter, which types a line and calls no end.

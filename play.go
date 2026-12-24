@@ -3032,12 +3032,13 @@ func styled(text string) string {
 // name in bold, as the reader's own are after "You:", where the story
 // knows the name and the reader's lines are posted with them: not where
 // they are sent from Telegram's reply keyboard, which keeps the two
-// apart. A line in brackets, one already named, or a picture alone is
-// as it is. s.mu is held.
+// apart, unless the reader's lines are drafts, which the bot posts even
+// then. A line in brackets, one already named, or a picture alone is as
+// it is. s.mu is held.
 func (s *server) namedLocked(p *play, text string) string {
 	st := s.stories[p.Story]
 	t := strings.TrimSpace(text)
-	if st == nil || st.Plain == "" || t == "" || (s.cfg.Keyboard && p.Keyboard) ||
+	if st == nil || st.Plain == "" || t == "" || (s.cfg.Keyboard && p.Keyboard && !st.Drafts) ||
 		strings.HasPrefix(t, "**") || systemLine(t) {
 		return text
 	}

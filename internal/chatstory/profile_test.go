@@ -368,3 +368,37 @@ func TestNamesRun(t *testing.T) {
 		t.Errorf("run %+v", r)
 	}
 }
+
+// TestNotesNamed: a note about the partner starts with his name, as the
+// game's code has it, and one about the player with her screen name; the
+// partner's own lines are as they are.
+func TestNotesNamed(t *testing.T) {
+	gm := chatvmtest.Build(t, chatvmtest.Options{Profile: true, Partner: 1, Away: true})
+	e, err := chatstory.New(gm.G, chatstory.Options{Code: gm.Bytes, Profile: gm.G.Profile()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.Partner() != chatvmtest.PartnerName {
+		t.Errorf("partner %q", e.Partner())
+	}
+	tu := step(t, e, nil, story.EngineStart, story.Vars{})
+	system := map[string]bool{}
+	for !tu.End {
+		target, vars := story.EngineGo, tu.Vars
+		switch {
+		case tu.Input != nil:
+			vars = answer(tu, "ann_1")
+		case len(tu.Choices) > 0:
+			target = tu.Choices[len(tu.Choices)-1].Target
+		}
+		tu = step(t, e, tu.State, target, vars)
+		for i, l := range tu.Lines {
+			system[l] = tu.System[i]
+		}
+	}
+	for l, want := range map[string]bool{"Hi Alice": false, "Bob Hi again": true, "ann_1 Alice is away": true} {
+		if sys, ok := system[l]; !ok || sys != want {
+			t.Errorf("line %q: posted %v, a note %v; want a note %v", l, ok, sys, want)
+		}
+	}
+}

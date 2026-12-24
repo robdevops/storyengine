@@ -52,6 +52,10 @@ func readUnityChat(v variant, c *unityChat, b *unity.Build) (*story.Story, error
 		Passages: map[string]*story.Passage{}, Drafts: true, Kept: []string{chatstory.Kept},
 		Checkpoints: []story.Link{{Target: story.EngineStart, Text: e.FirstLabel()}},
 		Picture:     chatPicture(e),
+		Plain:       e.Partner(),
+	}
+	if st.Plain == "" {
+		st.Notes = append(st.Notes, "left out: the partner's name, which the game's code doesn't say")
 	}
 	st.Notes = append(st.Notes, fmt.Sprintf("chapters: %d, of %d chapter classes in its code", e.Chapters(), e.Classes()))
 	st.Notes = append(st.Notes, notes...)

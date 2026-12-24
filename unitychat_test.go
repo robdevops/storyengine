@@ -92,7 +92,7 @@ func TestUnityChat(t *testing.T) {
 // no problems, played to its end, and read again from the story cache
 // with its engine built again from the package.
 func TestUnityChatPlays(t *testing.T) {
-	gm := chatvmtest.Build(t, chatvmtest.Options{Loader: true, Years: true})
+	gm := chatvmtest.Build(t, chatvmtest.Options{Loader: true, Years: true, Partner: 1})
 	files := chatFiles("Alice_Data", chattest.Options{})
 	files["Alice_Data/Managed/"+chattest.Name+".dll"] = gm.Bytes
 	root := t.TempDir()
@@ -115,7 +115,7 @@ func TestUnityChatPlays(t *testing.T) {
 	}
 	st := fresh[0].st
 	if _, ok := st.Engine.(*chatstory.Engine); !ok || !st.Drafts || !slices.Equal(st.Kept, []string{chatstory.Kept}) ||
-		len(st.Checkpoints) != 1 || st.Checkpoints[0].Text != "2001" {
+		len(st.Checkpoints) != 1 || st.Checkpoints[0].Text != "2001" || st.Plain != chatvmtest.PartnerName {
 		t.Fatalf("story %+v", st)
 	}
 	vs, _ = scanFolder(filepath.Join(root, "zipped"))
@@ -124,7 +124,7 @@ func TestUnityChatPlays(t *testing.T) {
 		t.Fatalf("want a hit: %v %d", hit, len(reads))
 	}
 	l, ok := reads[0].st.Engine.(*lazyEngine)
-	if !ok || !reads[0].st.Drafts {
+	if !ok || !reads[0].st.Drafts || reads[0].st.Plain != chatvmtest.PartnerName {
 		t.Fatalf("engine %T", reads[0].st.Engine)
 	}
 	if l.Built() {

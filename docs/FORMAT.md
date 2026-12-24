@@ -2150,6 +2150,12 @@ methods.
   (sign-ins, aways, a decision's caption, a reminder that a choice is
   remembered) as the app's own lines, in italics, their text read from
   the game's scenes. An empty partner line is skipped.
+- **Names:** the partner's lines start with their name in bold, with a
+  Telegram reply keyboard too, as the bot posts both sides' lines. A
+  sign-in or away note starts with the name of who it is about. The
+  partner's name is the text constant that both the code that sets up a
+  line on the screen and the chapters load; if there isn't exactly one,
+  the lines have no name and check says so.
 - **The player's replies:** typed as the code types them, `<` a
   backspace and `~` send. Each run of backspaces ends a draft, posted
   with a bold `Draft:` and then edited in place: words erased are

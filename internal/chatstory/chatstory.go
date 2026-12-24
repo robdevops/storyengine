@@ -178,6 +178,10 @@ func (e *Engine) Classes() int { return len(e.g.Code.Chapters) }
 // its code gives them, rather than numbers.
 func (e *Engine) Titled() bool { return e.years }
 
+// Partner is the name the game shows the partner's lines by; "" if its
+// code doesn't say.
+func (e *Engine) Partner() string { return e.g.Partner }
+
 // FirstLabel is the first chapter's title, the story's checkpoint.
 func (e *Engine) FirstLabel() string { return e.labels[0] }
 
@@ -866,8 +870,10 @@ func (b *builder) event(ev chatvm.Event) {
 		b.reply(ev, text)
 	case ev.Role == chatvm.RolePartner, ev.Role == chatvm.RoleOther:
 		b.line(ev.T, text, false)
-	case ev.Role == chatvm.RolePartnerNote, ev.Role == chatvm.RolePlayerNote:
-		b.line(ev.T, text, true)
+	case ev.Role == chatvm.RolePartnerNote:
+		b.line(ev.T, about(b.e.g.Partner, text), true)
+	case ev.Role == chatvm.RolePlayerNote:
+		b.line(ev.T, about(b.prefix, text), true)
 	case ev.Kind == "status" && text != "":
 		b.line(ev.T, text, true)
 	case ev.Kind == "remember" && b.e.o.Remember != "":
@@ -877,6 +883,15 @@ func (b *builder) event(ev chatvm.Event) {
 			b.line(ev.T, l, true)
 		}
 	}
+}
+
+// about is text, a note of the game's on who called name, as the game
+// shows it: after the name.
+func about(name, text string) string {
+	if name == "" || text == "" {
+		return text
+	}
+	return name + " " + text
 }
 
 // line posts text at time t on the chapter's clock: the app's own if
