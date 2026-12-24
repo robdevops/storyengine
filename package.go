@@ -810,6 +810,9 @@ type pkgFiles struct {
 	ink     *inkIndex // the textures and clips, indexed once (inkIndexOf)
 	tiles   tileMemo  // the map tiles tileGrid read, for every variant
 
+	datesOnce sync.Once
+	dates     []time.Time // the dates in the app's code, read once (appDates)
+
 	mu      sync.Mutex
 	uses    int
 	retired bool

@@ -84,6 +84,15 @@ func (e *Engine) Notes() []string {
 	default:
 		out = append(out, "long-wait factor k = "+strconv.FormatFloat(e.k, 'f', 1, 64))
 	}
+	screens := 0
+	for _, c := range e.host.d.Cards {
+		screens += len(c)
+	}
+	if e.dates() != nil {
+		out = append(out, fmt.Sprintf("dates: the start of each part, from the app's code; its own screens: %d", screens))
+	} else {
+		out = append(out, fmt.Sprintf("dates: none found, days are numbered; its own screens: %d", screens))
+	}
 	out = append(out, fmt.Sprintf("assets: %d pictures, %d clips", len(e.pics), len(e.sounds)))
 	return out
 }

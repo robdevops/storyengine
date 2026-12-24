@@ -809,6 +809,7 @@ type slimUses struct {
 	sounds             map[string]bool
 	mapFiles           map[string]bool
 	maps               int
+	dated              bool // a compiled-ink story dates its days by the app's code (appDates)
 	unreadablePictures int
 	unity              map[string]bool // of a zipped Unity build, each file of it opened, by its name in the zip; nil for others
 }
@@ -865,6 +866,7 @@ func playPrintStep(step func(done, total int64), alias []string, vs []variant, n
 			fmt.Fprintf(&b, "%q %x\n", k, sha256.Sum256(v.pkg[k]))
 		}
 		if v.readerEngine() == inkEngine {
+			uses.dated = true
 			inkFilesCheck(&b, v, uses.story)
 		}
 	}
@@ -1663,8 +1665,12 @@ func slimSplits(z *zip.Reader, zw *zip.Writer, uses slimUses) (slimKept, error) 
 
 // splitKeep is what slim keeps the file name of a zip of split APKs as,
 // other than its main APK, for stories that read uses of it: a split
-// APK, at its top, if a story has a map.
+// APK, at its top, if a story has a map, or a processor's if a
+// compiled-ink story's dates are in the app's code.
 func splitKeep(name string, uses slimUses) slimKind {
+	if uses.dated && isABISplit(name) {
+		return keepCode
+	}
 	if uses.maps > 0 && !strings.Contains(name, zipSep) && strings.EqualFold(filepath.Ext(name), ".apk") {
 		return keepMap
 	}
@@ -1677,7 +1683,8 @@ func splitKeep(name string, uses slimUses) slimKind {
 // read with them, of a package with a compiled-ink story), code and
 // layouts if its story's code is read, pictures (and the textures a
 // compiled-ink story's picture names resolve among), and sound clips;
-// and of any APK, the files of a map.
+// and of any APK, the files of a map, and the code a compiled-ink story's
+// dates are in.
 func slimAPK(z *zip.Reader, zw *zip.Writer, uses slimUses, main bool) (slimKept, error) {
 	var names []string
 	for _, f := range z.File {
@@ -1742,6 +1749,8 @@ func apkKeep(name string, main, code bool, uses slimUses, inkPart func(asset str
 	case main && (isAsset && readsAsset(asset) || uses.story[name] || inkPart(asset)):
 		return keepStory
 	case code && (isDex(name) || strings.HasPrefix(name, layoutPrefix)):
+		return keepCode
+	case uses.dated && isAssemblyStore(name):
 		return keepCode
 	case main && (uses.pics[name] || uses.looked[name]):
 		return keepPicture

@@ -247,7 +247,11 @@ func buildInkWith(v variant, conf []byte, more []string) (inkBuild, error) {
 	}
 	lang, _ := langOf(v.id)
 	table := inkStrings(v)
-	opt := inkchat.Options{Lang: lang, Strings: table, Pictures: x.pictures, Voices: x.voices}
+	opt := inkchat.Options{Lang: lang, Strings: table, Pictures: x.pictures, Voices: x.voices,
+		Title: v.title, Dates: appDates(v.archive, files)}
+	if label := v.app.label(v.id); label != "" {
+		opt.Title = label
+	}
 	m, mapNotes := inkMapOf(v, parts, TextureIndex{Size: x.sizes, Read: files.read, tiles: &files.tiles}, table)
 	if m != nil {
 		opt.Track = m.variable()

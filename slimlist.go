@@ -452,6 +452,7 @@ func storyUses(vs []variant, sts []*story.Story) slimUses {
 	uses := slimUses{story: map[string]bool{}, pics: map[string]bool{}, looked: map[string]bool{}, sounds: map[string]bool{}, mapFiles: map[string]bool{}}
 	for i, v := range vs {
 		if v.readerEngine() == inkEngine {
+			uses.dated = true
 			for _, k := range slices.Sorted(maps.Keys(v.pkg)) {
 				uses.story[inkEntry(v, k)] = true
 			}

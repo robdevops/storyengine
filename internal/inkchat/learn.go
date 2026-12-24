@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/robdevops/storyengine/internal/ink"
 )
@@ -22,6 +23,11 @@ type Options struct {
 	// Pictures and Voices index the package's textures and clips.
 	Pictures PictureIndex
 	Voices   VoiceIndex
+	// Title is the story's title, shown with its title screen.
+	Title string
+	// Dates are the dates and times the app's code holds, in any order:
+	// one for each part, they are when each starts.
+	Dates []time.Time
 
 	// Track is the place global whose changes make the journey (main's
 	// PLACEVAR), "" for none.
@@ -108,7 +114,11 @@ type hostData struct {
 	FolderScore map[string]int    `json:"folder_score"`
 	Unstable    map[string]bool   `json:"unstable"`
 	Counts      Counts            `json:"counts"`
-	Rejected    map[string]string `json:"rejected"` // head → why, for check -vv
+	Rejected    map[string]string `json:"rejected"`             // head → why, for check -vv
+	Dates       []time.Time       `json:"dates,omitempty"`      // each part's start, in play order
+	Months      []string          `json:"months,omitempty"`     // the month names of the strings table
+	Cards       [][]Card          `json:"cards,omitempty"`      // the app's screens before each part
+	CardsFrom   []string          `json:"cards_from,omitempty"` // the textures they were chosen from
 }
 
 // Host is the learned reading of a variant's lines. It is read-only once
@@ -144,7 +154,10 @@ func Learn(parts []*ink.Program, opt Options) (*Host, error) {
 		Heads:    map[string]*head{},
 		Unstable: map[string]bool{},
 		Rejected: map[string]string{},
+		Dates:    startDates(opt.Dates, len(parts)),
+		Months:   monthNames(opt.Strings),
 	}}
+	h.d.Cards, h.d.CardsFrom = cardsOf(opt, len(parts))
 	if h.d.Pictures == nil {
 		h.d.Pictures = PictureIndex{}
 	}

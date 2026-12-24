@@ -36,6 +36,8 @@ type machine struct {
 	days     int // story dates so far: Day N
 	marked   int // the latest day whose mark has been given
 	menuDay  int // the day whose mark is the menu now on offer, 0 for none
+	dated    int // the latest day whose date has been given, with a line or a menu
+	opened   int // the parts whose first posting line has come
 	status   int // the texter's status word (from 1), 0 online
 	beat     time.Duration
 	reply    bool // a choice was taken and its reply is still to come
@@ -81,6 +83,11 @@ type event struct {
 	// given at this line.
 	day  int
 	mark bool
+	// date is the app's own line that says the day the line started, ""
+	// for none; opens says the line is the first of its part, part.
+	date  string
+	opens bool
+	part  int
 	// reply says the line is a choice's reply.
 	reply bool
 	// cut says the turn stops after this Continue, after delay; status
@@ -106,6 +113,9 @@ func (e *Engine) fresh(kb []byte, k float64) (*machine, error) {
 		return nil, err
 	}
 	m := &machine{e: e, k: k, st: st, keptB: kb, kept: kept, lastDate: -1}
+	if at, ok := e.clockBase(); ok {
+		m.clock.t = time.Duration(at.Hour())*time.Hour + time.Duration(at.Minute())*time.Minute + time.Duration(at.Second())*time.Second
+	}
 	for _, name := range sortedNames(kept) {
 		m.setKept(st, name, kept[name])
 	}
@@ -263,6 +273,10 @@ func (m *machine) read(line string, ev *event) {
 // post applies the rules for a posting line: the day rule, the reading
 // time, the status reset, the reply and the beat.
 func (m *machine) post(line string, cl Class, prefixed bool, ev *event) {
+	if m.part >= m.opened {
+		ev.opens, ev.part = true, m.part
+		m.opened = m.part + 1
+	}
 	if m.clocked() {
 		if d := m.clock.Date(); d > m.lastDate {
 			m.lastDate = d
@@ -271,6 +285,10 @@ func (m *machine) post(line string, cl Class, prefixed bool, ev *event) {
 			if m.days >= 2 && m.days > m.marked {
 				ev.mark = true
 				m.marked = m.days
+			}
+			if m.days > m.dated {
+				ev.date = m.e.dayLine(m.days, m.clock)
+				m.dated = m.days
 			}
 			m.bumpDay()
 		}
@@ -334,6 +352,7 @@ func (m *machine) settle(ev *event) {
 			// starts the new date: the mark labels the menu.
 			m.menuDay = next
 			m.marked = next
+			m.dated = next
 			ev.menu = true
 		}
 		return

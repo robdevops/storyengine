@@ -320,7 +320,7 @@ func TestDays(t *testing.T) {
 	if day.Mark == nil || day.Mark.ID != story.EngineDay(2) || day.Mark.Label != "Day 2" {
 		t.Fatalf("day 2 has no mark: %+v", day)
 	}
-	if !slices.Equal(day.Lines[:2], []string{"Day 1", "Now 2"}) {
+	if !slices.Equal(day.Lines[:3], []string{"[Day 2, 00:20]", "Day 1", "Now 2"}) || !day.System[0] || day.Beats[0] != cardBeat {
 		t.Errorf("the counter's line shows the old value, the next the new: %q", day.Lines)
 	}
 	if ts[0].Mark != nil {
@@ -358,7 +358,7 @@ func TestDays(t *testing.T) {
 	if mk := ts[1].Mark; mk == nil || mk.ID != story.EngineDay(2) || !bytes.Equal(mk.State, ts[0].State) {
 		t.Fatalf("day 2's mark: %+v", ts[1].Mark)
 	}
-	if !slices.Equal(ts[1].Lines, []string{"Past midnight", "Day 2"}) || !slices.Equal(ts[1].Beats, []time.Duration{2 * time.Minute, 0}) {
+	if !slices.Equal(ts[1].Lines, []string{"[Day 2, 00:01]", "Past midnight", "Day 2"}) || !slices.Equal(ts[1].Beats, []time.Duration{2 * time.Minute, 0, 0}) {
 		t.Errorf("day 2: %q %v", ts[1].Lines, ts[1].Beats)
 	}
 	again, err = mid.Step(ts[1].Mark.State, ts[1].Mark.ID, ts[1].Mark.Vars)
@@ -397,7 +397,7 @@ func TestMarkAtMenu(t *testing.T) {
 		t.Fatalf("turns: %+v", ts)
 	}
 	at := ts[1]
-	if at.Mark == nil || at.Mark.ID != story.EngineDay(2) || !bytes.Equal(at.Mark.State, at.State) || len(at.Choices) != 2 {
+	if at.Mark == nil || at.Mark.ID != story.EngineDay(2) || !bytes.Equal(at.Mark.State, at.State) || len(at.Choices) != 2 || !slices.Equal(at.Lines, []string{"[Day 2, 00:35]"}) || !at.System[0] {
 		t.Fatalf("the menu's mark: %+v", at)
 	}
 	if ts[2].Mark != nil || !slices.Equal(ts[2].Lines, []string{"Day 2"}) {

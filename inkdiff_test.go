@@ -115,11 +115,15 @@ func inkDiffName(asset string) string {
 	return strings.Join(out, "+")
 }
 
-// inkDiffLines are a Turn's lines as items, its busy line left out:
+// inkDiffLines are a Turn's lines as items, its busy line and the app's
+// own lines left out:
 // busy holds the story's busy lines, each text in brackets.
 func inkDiffLines(t story.Turn, busy map[string]bool) []string {
 	var out []string
 	for i, l := range t.Lines {
+		if t.System[i] { // a screen or a date of the app's, not of the story
+			continue
+		}
 		_, pic := t.Pictures[i]
 		_, clip := t.Audio[i]
 		if i == len(t.Lines)-1 && t.OwnBusy && !pic && !clip && busy[l] {

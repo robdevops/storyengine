@@ -20,7 +20,7 @@ import (
 // Rev is the revision of the host's rules. Bump it whenever a rule here
 // changes what a line becomes: saved play paths hash it, so every saved
 // play is carried onto the new rules.
-const Rev = 3
+const Rev = 4
 
 // Kind is what the host makes of a line.
 type Kind int

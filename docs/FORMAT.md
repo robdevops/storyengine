@@ -1965,7 +1965,8 @@ A story can count days by its own clock, the time of day its waits and
 clock lines make, as the app did. The engine keeps that clock apart from
 the chat's real time:
 
-- **The clock** starts at midnight of day 0 and runs on through the
+- **The clock** starts at midnight of day 0, or, where the app's code
+  gives a start (below), at that time of day, and runs on through the
   parts that have waits or clock lines; a part with neither leaves it
   alone, and its lines count toward no day. A clock line `h:m` sets it to that time
   of its day, or of the next day if that is earlier. A wait moves it
@@ -2018,8 +2019,38 @@ story sees the right day.
 
 Checkpoints are reached and kept from the start, but, as for every
 story, `/story rewind` and the ending's ⏪ buttons offer them only once
-the story has reached an ending (Rewinding, docs/DETAILS.md). No "Day N"
-line is posted in the chat: the checkpoint's label is all.
+the story has reached an ending (Rewinding, docs/DETAILS.md).
+
+### Dates and the app's own screens
+
+What the app shows between the story's parts and days is posted as the
+app's own lines, in italics and with no name, each after a pause of 7
+seconds, at the story's speed:
+
+- **Dates:** each part, and each new day, opens with its date and time
+  in square brackets, "_[June 14, 2031, 8:40 AM]_", and a later day
+  without the year, "_[June 15, 12:20 AM]_". On a "Day N" checkpoint it
+  comes first, before the question where the checkpoint is one. The
+  time is the story clock's. The months are the strings table's keys
+  `…month…01` to `…12`, and the order of day, month and year is the
+  language's.
+- **Where the dates are from:** only the app's code has them. It is a
+  .NET for Android app, whose assemblies are in a store,
+  `lib/ABI/libassemblies.ABI.blob.so`, in the main APK or a split for a
+  processor. In those that name ink's runtime, a date is six numbers in
+  a row, a real year, month, day, hour, minute and second, given to a
+  constructor. If there is one for each part, they are the parts'
+  starts, in order. Otherwise, or with no month names, a new day after
+  the first is posted as "_[Day 2, 00:20]_".
+- **Screens,** if the package has a title screen in the story's
+  language, one texture `…title…_LANG`: before the first part, the
+  notice, the texture `…disclaimer…_LANG`; before the second, the first
+  line of the table's `credits`; before the last, the table's
+  `intro-distribution` with the name of the one logo, `Logo_NAME`, that
+  `credits` doesn't name, the rest of `credits`, and the title with its
+  picture, drawn over the one square texture beside it that is a full
+  screen's. A screen whose files are missing, or ambiguous, is left out.
+  The words of a screen that is a picture are posted as that picture.
 
 ### Pictures and voice messages
 
@@ -2084,14 +2115,14 @@ check says why, by counts.
 - The app's picture effects, its scale, blur and tilt, and its fades:
   pictures are posted as they are.
 - The app's own timing of bubbles, pictures and typing: the bot's pace
-  stands in. An app's clock can also start at another time of day:
-  measured, that changes no day, so it is not played.
+  stands in.
 
 `storyengine check` says what it can't play: a part that can't run, no
 ending, and, for a check alone, which plays a sample of 30 random
 plays, those that end in an error, run out or stick; with none of
 these it prints `ok, interpreted, N endings`. `storyengine check -v`
-counts what it learned: the speakers' lines, each direction's uses, the status words and where the busy text
+counts what it learned: whether the parts' dates were found, the app's
+own screens, the speakers' lines, each direction's uses, the status words and where the busy text
 came from, the pictures and clips found and left out, the questions
 where a day might not be stable, the day counter, the floors, k and the
 map, and the sample's days, floors and endings on a voice message.

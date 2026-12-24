@@ -204,6 +204,19 @@ func (e *Engine) scan() {
 			e.endSet[endPrefix+id] = true
 		}
 	}
+	for _, f := range e.host.d.CardsFrom {
+		looked[f] = true
+	}
+	for _, cards := range e.host.d.Cards {
+		for _, c := range cards {
+			if c.Picture == "" {
+				continue
+			}
+			for _, a := range strings.Split(c.Picture, " + ") {
+				pics[a], looked[a] = true, true
+			}
+		}
+	}
 	slices.Sort(e.sites)
 	e.sites = slices.Compact(e.sites)
 	e.endings = sortedNames(e.endSet)
@@ -655,6 +668,22 @@ func (e *Engine) play(m *machine, first *Class) (story.Turn, *machine) {
 			r.Speaker = strings.ToLower(e.host.Tag())
 		}
 	}
+	// own posts a line of the app's own, its screens and dates: in
+	// italics, nobody's, and not the last speaker's either. It comes
+	// after a pause of beat.
+	own := func(c Card, beat time.Duration) {
+		who := r.Speaker
+		cl := &Class{}
+		if c.Picture != "" {
+			cl = &Class{Kind: KindPicture, Asset: c.Picture}
+		}
+		if r.System == nil {
+			r.System = map[int]bool{}
+		}
+		r.System[len(r.Lines)] = true
+		post(cl, c.Text, false, beat)
+		r.Speaker = who
+	}
 	finish := func(m *machine) (story.Turn, *machine) {
 		if r.Beats != nil {
 			for len(r.Beats) < len(r.Lines) {
@@ -692,6 +721,7 @@ func (e *Engine) play(m *machine, first *Class) (story.Turn, *machine) {
 					return finish(m)
 				}
 				mark = &story.Mark{ID: story.EngineDay(m.menuDay), Label: dayLabel(m.menuDay), State: m.path(), Vars: m.vars()}
+				own(Card{Text: e.dayLine(m.menuDay, m.clock)}, cardBeat)
 			}
 			r.Choices = e.links(m)
 			return finish(m)
@@ -713,6 +743,32 @@ func (e *Engine) play(m *machine, first *Class) (story.Turn, *machine) {
 				return finish(pre)
 			}
 			mark = &story.Mark{ID: story.EngineDay(ev.day), Label: dayLabel(ev.day), State: pre.path(), Vars: preVars}
+		}
+		if ev.opens || ev.date != "" {
+			first := ev.part == 0 && ev.opens // nothing is before the play's first
+			var cards []Card
+			date := ev.date
+			if ev.opens {
+				var d string
+				if cards, d = e.opening(ev.part); d != "" {
+					date = d
+				}
+			}
+			if date != "" {
+				cards = append(slices.Clone(cards), Card{Text: date})
+			}
+			for i, c := range cards {
+				beat := cardBeat
+				if i == 0 {
+					// The wait the story put before its line comes before
+					// what is posted ahead of it.
+					if beat = max(beat, ev.beat); first {
+						beat = ev.beat
+					}
+					ev.beat = 0
+				}
+				own(c, beat)
+			}
 		}
 		if cl := ev.line; cl != nil {
 			switch {
