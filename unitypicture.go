@@ -350,8 +350,8 @@ func unitySprite(data string, x *unity.Index, file string, ref unity.PPtr) (imag
 	return crunch.Cut(m, rect.X, rect.Y, rect.W, rect.H), nil
 }
 
-// openUnityFile opens the file name of the data folder data, in a folder
-// or a zip, and nothing else of the build. A file compressed in the zip
+// openUnityFile opens the file name of the data folder data, in a folder,
+// a zip or an APK in a zip, and nothing else of the build. A file compressed in the zip
 // is read as it is decompressed, never whole: its reader reads forward
 // best (forwardReader).
 func openUnityFile(data, name string) (io.ReaderAt, int64, io.Closer, error) {
@@ -372,22 +372,33 @@ func openUnityFile(data, name string) (io.ReaderAt, int64, io.Closer, error) {
 		return nil, 0, nil, err
 	}
 	u := &unityZipFS{path: zipPath, z: &zr.Reader, dir: dir}
+	var pkg io.Closer = zr
+	if apk, in, nested := strings.Cut(dir, "!"); nested {
+		shared, err := openSplitData(zipPath, apk)
+		if err != nil {
+			zr.Close()
+			return nil, 0, nil, err
+		}
+		a := shared.apk
+		u.apk, u.apkF, u.apkSize, u.apkZ, u.dir = a.name, a.r, a.size, a.z, in
+		pkg = closeBoth{zr, releaser{shared}}
+	}
 	f := u.entry(name)
 	if f == nil {
-		missUnity(zipPath, dir+"/"+name)
-		zr.Close()
+		missUnity(zipPath, u.named(u.dir+"/"+name))
+		pkg.Close()
 		return nil, 0, nil, fmt.Errorf("%w: %q", unity.ErrMissing, name)
 	}
-	traceUnity(zipPath, f.Name)
+	traceUnity(zipPath, u.named(f.Name))
 	if f.Method == zip.Store && f.CompressedSize64 == f.UncompressedSize64 {
 		if raw, err := f.OpenRaw(); err == nil {
 			if ra, ok := raw.(io.ReaderAt); ok {
-				return ra, int64(f.UncompressedSize64), zr, nil
+				return ra, int64(f.UncompressedSize64), pkg, nil
 			}
 		}
 	}
 	fr := &forwardReader{f: f}
-	return fr, int64(f.UncompressedSize64), closeBoth{fr, zr}, nil
+	return fr, int64(f.UncompressedSize64), closeBoth{fr, pkg}, nil
 }
 
 // closeBoth closes both its closers.
