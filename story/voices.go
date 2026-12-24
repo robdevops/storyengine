@@ -96,11 +96,13 @@ func capitalised(id string) string {
 // voices is the Voices c's story is shown with, from its app's faces: its
 // default speaker named by the strings file, else by their id; another
 // by the initials of their picture, else its built-in mark
-// (pictureMarks), else their id.
+// (pictureMarks), else their id. An app that names no service has the one
+// speaker marked as one (serviceMark).
 func (c *conv) voices() *Voices {
 	f := c.faces
 	v := &Voices{Default: strings.ToLower(f.Default), Service: strings.ToLower(f.Service), Call: f.Pictures[f.Default],
 		Speakers: map[string]Voice{}, Open: f.Open}
+	var robots []string
 	for _, id := range c.speakers {
 		if id == "" || id == "system" || f.unpictured(id) {
 			continue
@@ -127,6 +129,12 @@ func (c *conv) voices() *Voices {
 			vc.Caption = name
 		}
 		v.Speakers[strings.ToLower(id)] = vc
+		if vc.Mark == serviceMark {
+			robots = append(robots, strings.ToLower(id))
+		}
+	}
+	if v.Service == "" && len(robots) == 1 {
+		v.Service = robots[0]
 	}
 	return v
 }

@@ -35,6 +35,7 @@ type appCode struct {
 	macros  []codeMacro        // each macro the code runs, <<name n>>
 	pics    []codePicture      // each rule by which the list shows a picture
 	status  statusCode         // the header above the story
+	styled  []styleFace        // each rule by which an iPhone app's list shows a picture for a line's style
 	faces   []map[string]int64 // in each method that puts two or more, the numbers it puts in a map, by their string keys
 	gets    map[string]bool    // the strings the code gets from a map by
 	titled  map[string]bool    // the strings the code looks up, alone, where it titles a notification
@@ -131,6 +132,8 @@ type pkgApp struct {
 	rOnce   sync.Once
 	pOnce   sync.Once
 	pics    map[string]bool // an iPhone app's pictures' files, read when first asked for
+	cOnce   sync.Once
+	named   map[string]bool // the pictures an iPhone app's asset catalog has, read when first asked for
 	rTable  *arsc.Table     // its resource table with its split APKs', read when first asked for
 }
 

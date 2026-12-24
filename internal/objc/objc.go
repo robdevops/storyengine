@@ -201,6 +201,48 @@ func (f *File) constant(a uint64) (string, bool) {
 	return f.cstring(f.ptr(a + 16)), true
 }
 
+// maxBlocks limits the blocks listed.
+const maxBlocks = 1 << 16
+
+// Blocks is the functions whose address the app's code takes, each once,
+// in the order it does: the blocks its methods pass on among them, which
+// are in no class's list. They have no name, class or types.
+func (f *File) Blocks() []*Method {
+	var out []*Method
+	for _, t := range f.secs {
+		if t.name != "__text" {
+			continue
+		}
+		seen := map[uint64]bool{}
+		for _, m := range f.Methods {
+			seen[m.At] = true
+		}
+		var page [32]uint64 // the page each register was last set to
+		for i := 0; i+4 <= len(t.data) && len(out) < maxBlocks; i += 4 {
+			w, pc := binary.LittleEndian.Uint32(t.data[i:]), t.addr+uint64(i)
+			far := uint64(int64(w>>5&0x7ffff<<2|w>>29&3) << 43 >> 43)
+			at := uint64(0)
+			switch {
+			case w&0x9f000000 == 0x90000000: // adrp
+				page[w&31] = pc&^4095 + far<<12
+			case w&0x9f000000 == 0x10000000: // adr
+				at = pc + far
+			case w&0xffc00000 == 0x91000000 && page[w>>5&31] != 0: // add, a number
+				at = page[w>>5&31] + uint64(w>>10&4095)
+			case w&0xfffffc1f == 0xd65f0000: // ret
+				page = [32]uint64{}
+			}
+			if at%4 != 0 || at < t.addr || at-t.addr >= uint64(len(t.data)) || seen[at] {
+				continue
+			}
+			seen[at] = true
+			code := t.data[at-t.addr:]
+			out = append(out, &Method{At: at, f: f, code: code[:min(len(code), maxCode)]})
+		}
+	}
+	return out
+}
+
 // readClasses lists the methods of the app's classes.
 func (f *File) readClasses() {
 	for _, s := range f.secs {

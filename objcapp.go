@@ -62,6 +62,7 @@ func (c *appCode) readObjC(b []byte) {
 			}
 		}
 	}
+	c.styled = objcStyleFaces(f, byName)
 }
 
 // objcMacros is the macros the app's classes run: a class with a
@@ -167,8 +168,8 @@ func isIPAPicture(name string) bool {
 }
 
 // pictureNamed is the file of the picture an iPhone app's code calls
-// name, the one with most pixels of those for each kind of screen; ""
-// if it has none.
+// name, the one with most pixels of those for each kind of screen, else
+// the one its asset catalog has (catalogPicture); "" if it has none.
 func (p *pkgApp) pictureNamed(name string) string {
 	if p == nil || p.files == nil || name == "" {
 		return ""
@@ -197,7 +198,10 @@ func (p *pkgApp) pictureNamed(name string) string {
 			}
 		}
 	}
-	return ""
+	if len(exts) == 1 { // a file's name is none of a catalog's
+		return ""
+	}
+	return p.catalogPicture(name)
 }
 
 // ruleFile is the file of the app the picture x is, as a rule's code

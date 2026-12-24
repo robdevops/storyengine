@@ -583,13 +583,19 @@ for it, with these differences:
   the `InfoPlist.strings` of the story's language where it has one.
 - **Its code** is compiled for the phone's processor, and tells less than
   an Android app's: checkpoints, speakers' names, which busy or
-  waiting line is shown and, of an app written in Objective-C, macros
-  and picture rows, but no status header or map screen. What is derived,
-  and how, is below (Passages derived from a package).
+  waiting line is shown and, of an app written in Objective-C, macros,
+  picture rows and speakers' pictures, but no status header or map
+  screen. What is derived, and how, is below (Passages derived from a
+  package; Speakers' pictures).
 - **Pictures** in the app's folder itself are those its picture rows
   use, the sharpest of each (`NAME@3x.png`, then `@2x`). Xcode keeps
   them as a kind of PNG only Apple's programs read; storyengine makes
-  plain ones of them as they are read.
+  plain ones of them as they are read. A picture with no file of its
+  own is read out of the app's asset catalog, `Assets.car`, the
+  sharpest made for a phone or any device. One kept raw, in runs, by
+  LZVN or LZFSE, in a palette or as a JPEG, alone or packed with
+  others, can be read; one in Apple's `deepmap` compression can't, and
+  counts as missing.
 - **The web player** shows it in its own plain look: an iPhone app has
   no Android layouts and resources to draw its own from. (A node-graph
   story's screens are in its data files, and are drawn.)
@@ -1067,8 +1073,10 @@ slimmed. It keeps:
   the split APKs after the main one are left out.
 
 An iPhone package's copy has the files storyengine takes them for, in
-`assets/`, with its `Info.plist`, `InfoPlist.strings` files and, for a
-Twee story, its executable, as `app.macho`.
+`assets/`, with its `Info.plist`, `InfoPlist.strings` files and, where
+the story's code is read, its executable, as `app.macho`. Pictures it
+uses are in `pictures/`; if any is out of the asset catalog, the whole
+catalog is kept, as `pictures/Assets.car`.
 
 Everything else is left out: other sounds, music, videos, native libraries,
 signatures, other densities' and other unused pictures, fonts, and an
@@ -1414,7 +1422,19 @@ picture of the package (`resources.arsc`) or a number for none; and a
 key `ID_typing` of a style's that the code gets from the map by name,
 for a line in no style, which makes `ID` the default speaker. The style
 the app looks up by name where it titles its notifications is the
-story's service. Then, in chat:
+story's service.
+
+An iPhone app's `styles.json` names the pictures itself. The key it
+does so under is found in the code: a method puts up the image named
+by what it looks up under that key, or by what a method of the app's,
+which storyengine runs, makes of that and the language. A style naming
+`""` has no picture. The style of a line in none is the one with a key
+on that the code tests before it sets what that first method gets
+(`ID` again, for a style `ID_typing`). The code says nothing of a
+service: it is the one speaker, if any, with the built-in mark of a
+service's picture (below, and GAMES.md).
+
+Then, in chat:
 
 - A line in no style is the default speaker's, posted plainly: the only
   lines not in italics.
@@ -1427,7 +1447,8 @@ story's service. Then, in chat:
   another's initials in bold, `**BO:**`, their picture's file name upper-cased
   where it has two or three letters (after any `_talking` or
   `_typing`), else a built-in emoji where storyengine knows the picture
-  (by its file's SHA-256), else the ID.
+  (by the SHA-256 of its file, or of the pixels of one out of an asset
+  catalog), else the ID.
 - These lines are heard as on a phone's speaker, a **call**: a call
   starts with such a line after a wait (a `delay` entry), the start or
   a rewind, and lasts till the next wait. As it starts, the default

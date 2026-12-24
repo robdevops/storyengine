@@ -28,9 +28,13 @@ var errPNG = errors.New("a picture that can't be read")
 // pngStart starts a PNG file.
 const pngStart = "\x89PNG\r\n\x1a\n"
 
-// ipaOpener is open with each picture of an iPhone app's made plain.
+// ipaOpener is open with each picture of an iPhone app's made plain, one
+// of its asset catalog's among them.
 func ipaOpener(open func(string, uint64) ([]byte, error)) func(string, uint64) ([]byte, error) {
 	return func(name string, limit uint64) ([]byte, error) {
+		if in, ok := strings.CutPrefix(name, ipaCatalogFile+zipSep); ok {
+			return openCatalogPicture(open, strings.TrimSuffix(in, catalogPictureExt), limit)
+		}
 		b, err := open(name, limit)
 		if err != nil || !strings.HasPrefix(name, ipaPictures) {
 			return b, err
