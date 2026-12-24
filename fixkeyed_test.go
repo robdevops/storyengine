@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/robdevops/storyengine/internal/axml/axmltest"
 	"github.com/robdevops/storyengine/internal/chatcode/chattest"
+	"github.com/robdevops/storyengine/internal/unity/unitytest"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -426,6 +428,105 @@ func TestUnityDownloads(t *testing.T) {
 		}
 		if got := unityMeta(filepath.Join(dir, "game.slim.zip") + "!" + c.data); got != want {
 			t.Errorf("%s: its slim copy: %+v", c.data, got)
+		}
+	}
+}
+
+// playerZip is the garden game's build for a computer, made by Alice &
+// Bob, with its data folder at data, the files beside beside it, and the
+// version given; "" for a build whose version isn't certain.
+func playerZip(t *testing.T, data, version string, beside ...string) string {
+	t.Helper()
+	files := gardenAt(data)
+	var gm unitytest.File
+	gm.Add(1, 141, unitytest.BuildSettings("Assets/Title.unity", "Assets/Garden.unity"))
+	gm.Add(2, 129, unitytest.PlayerSettings{Company: "Alice & Bob", Product: "Alice at the Gate.", Version: version}.Bytes())
+	files[data+"/globalgamemanagers"] = gm.Bytes()
+	for _, name := range beside {
+		files[path.Join(path.Dir(data), name)] = []byte("program")
+	}
+	p := filepath.Join(t.TempDir(), "garden", "game.zip")
+	writeTree(t, filepath.Dir(p), map[string][]byte{"game.zip": zipBytes(t, files, true)})
+	return p
+}
+
+// TestPlayerDownloads: a zipped Windows or Linux build is told by its
+// player settings and the files beside its data folder, so a translation
+// listed for it is downloaded, one for another version if its own isn't
+// certain; its slim copy is told the same. How packages are grouped, by
+// readAppMeta, knows nothing of it.
+func TestPlayerDownloads(t *testing.T) {
+	const id = "com.AliceBob.AliceattheGate"
+	for _, c := range []struct {
+		name, data, version, want string
+		beside                    []string
+	}{
+		{"Linux", "Garden/Garden_Data", "1.2", "linux", []string{"Garden.x86_64"}},
+		{"Linux, its player", "Garden_Data", "1.2", "linux", []string{"Garden", "UnityPlayer.so"}},
+		{"Linux, 32-bit, no version", "Garden_Data", "first", "linux", []string{"Garden.x86"}},
+		{"Windows", "Garden./Garden._Data", "1.2", "windows", []string{"Garden..exe", "UnityPlayer.dll"}},
+		{"Windows, no version", "Garden_Data", "", "windows", []string{"Garden.EXE"}},
+		{"both", "Garden_Data", "1.2", "", []string{"Garden.exe", "Garden.x86_64"}},
+		{"neither", "Garden_Data", "1.2", "", []string{"readme.txt", "more/Garden.exe"}},
+		{"no such data folder", "Garden/Data", "1.2", "", []string{"Garden.exe"}},
+	} {
+		pkg := playerZip(t, c.data, c.version, c.beside...)
+		want := appMeta{}
+		if c.want != "" {
+			want = appMeta{platform: c.want, id: id}
+			if c.version == "1.2" {
+				want.version = "1.2"
+			}
+		}
+		if got := unityMeta(pkg + "!" + c.data); got != want {
+			t.Errorf("%s: %+v", c.name, got)
+		}
+		if got := readAppMeta(pkg); got != (appMeta{}) {
+			t.Errorf("%s: readAppMeta gives %+v", c.name, got)
+		}
+		made := "1.2"
+		if want.version == "" {
+			made = "1.1"
+		}
+		entry := map[string]any{"path": "a/translation.de.json", "kind": "translation", "lang": "de", "packages": []map[string]any{
+			{"platform": cmp.Or(c.want, "windows"), "id": id, "version": made, "applied": 4, "made_against": true}}}
+		site := remoteSite(t, map[string]string{"a/translation.de.json": `{"lang": "de", "kind": "translation", "fixes": [` + gardenFixes + `]}`}, entry)
+		site.use(t, nil)
+		st, _ := storyIn(t, pkg, "de")
+		if (st != nil) != (c.want != "") || st != nil && !storyHas(st, "Hallo, Bob.") {
+			t.Errorf("%s: story in de %v", c.name, st != nil)
+		}
+		if c.want == "" {
+			continue
+		}
+		dir := t.TempDir()
+		if out, code := slimOut(pkg, "-o", dir); code != 0 {
+			t.Fatalf("%s: slim %d\n%s", c.name, code, out)
+		}
+		if got := unityMeta(filepath.Join(dir, "game.slim.zip") + "!" + c.data); got != want {
+			t.Errorf("%s: its slim copy: %+v", c.name, got)
+		}
+	}
+}
+
+// TestDefaultAppID: the id is as Unity makes it, by the version of Unity,
+// and none where that isn't certain.
+func TestDefaultAppID(t *testing.T) {
+	for _, c := range []struct{ company, product, unity, want string }{
+		{"Alice", "Gate2", "", "com.Alice.Gate2"},
+		{"Alice", "Gate2", "6000.0.1f1", "com.Alice.Gate2"},
+		{"Alice & Bob", "The Gate.", "2019.1.0f2", "com.AliceBob.TheGate"},
+		{"Alice-Bob", "Gate_2", "2020.3.40f1", "com.AliceBob.Gate2"},
+		{"Alice", "Gâte", "2020.3.40f1", ""},
+		{"Alice Bob", "The Gate", "2022.3.4f1", "com.Alice-Bob.The-Gate"},
+		{"Alice Bob", "The Gate", "2021.1.0f1", ""},
+		{"Alice Bob", "The Gate", "", ""},
+		{"Alice Bob", "The  Gate", "2022.3.4f1", ""},
+		{"Alice", "The Gate!", "2022.3.4f1", ""},
+		{"Alice", "…", "2019.1.0f2", ""},
+	} {
+		if got := defaultAppID(c.company, c.product, c.unity); got != c.want {
+			t.Errorf("%q, %q, Unity %q: %q, want %q", c.company, c.product, c.unity, got, c.want)
 		}
 	}
 }

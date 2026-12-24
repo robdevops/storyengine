@@ -175,3 +175,55 @@ func (t Transform) Bytes() []byte {
 	}
 	return w.Out()
 }
+
+// PlayerSettings is a build's player settings, as a player build of
+// Unity 2019.1 has them, or of the version Unity names, one of 2017.1,
+// 2019.1 and 2022.3 (its last patch releases, which give visionOS and
+// tvOS versions of their own, always 1.0 here).
+type PlayerSettings struct {
+	Unity                     string // "2019.1" if empty
+	Company, Product, Version string
+	Category                  string // for the Mac App Store; "public.app-category.games" if empty
+	Logos                     int    // of the splash screen
+}
+
+// Bytes is the object's data.
+func (p PlayerSettings) Bytes() []byte {
+	before, strs, between, after := 76, false, 52, 104
+	switch p.Unity {
+	case "2017.1":
+		between = 44
+	case "2022.3":
+		before, strs, between, after = 124, true, 80, 144
+	}
+	category := p.Category
+	if category == "" {
+		category = "public.app-category.games"
+	}
+	var w W
+	ints := func(size int) { // numbers and flags, none of them text
+		for i := range size / 4 {
+			w.I32(int32(i % 3 * 1024))
+		}
+	}
+	ints(36)
+	w.Str(p.Company).Str(p.Product)
+	ints(104)
+	w.I32(int32(p.Logos))
+	ints(16 * p.Logos)
+	ints(before)
+	if strs {
+		w.I32(0)
+	}
+	w.I32(6)
+	ints(24)
+	ints(between)
+	w.Str(category)
+	ints(after)
+	if p.Unity == "2022.3" {
+		w.Str("1.0").Str("1.0")
+	}
+	w.Str(p.Version).I32(0)
+	ints(100)
+	return w.Str("").I32(0).Str(p.Product).Str("alice").Out()
+}

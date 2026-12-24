@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/zip"
 	"cmp"
 	"errors"
 	"fmt"
@@ -10,8 +11,10 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/robdevops/storyengine/internal/fungus"
+	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/layout"
 	"github.com/robdevops/storyengine/story"
 )
@@ -291,13 +294,21 @@ func unitySources(v variant) func(id fixID) (string, bool) {
 	}
 }
 
-// macPlatform is the platform of a macOS app in the index of fix files
-// to download (remote.go).
-const macPlatform = "macos"
+// The platforms of a build for a computer in the index of fix files to
+// download (remote.go).
+const (
+	macPlatform     = "macos"
+	windowsPlatform = "windows"
+	linuxPlatform   = "linux"
+)
 
-// unityMeta is the id and version of the app that the Unity build in a
-// package, whose data folder is data, is in: an Android build's
-// manifest's, or a macOS app's own Info.plist's; none for any other.
+// unityMeta is the platform, id and version of the app that the Unity
+// build in a package, whose data folder is data, is in: an Android
+// build's manifest's, or a macOS app's own Info.plist's; of a Windows or
+// Linux build, which has neither, by its player settings (playerMeta);
+// none for any other. It is only for looking fix files up: slim copies,
+// story ids and which packages are of one app go by readAppMeta, which
+// gives a Windows, Linux or macOS build none.
 func unityMeta(data string) appMeta {
 	ub, err := openUnity(data, false)
 	if err != nil {
@@ -316,8 +327,11 @@ func unityMeta(data string) appMeta {
 		}
 		return appMeta{}
 	}
+	if about == "" {
+		return playerMeta(ub.fs, u.dir, besideUnity(z, u.path, u.dir))
+	}
 	f := zipEntry(z, about)
-	if about == "" || f == nil {
+	if f == nil {
 		return appMeta{}
 	}
 	b, err := readEntry(f, maxEntry)
@@ -343,4 +357,116 @@ func unityAppInfo(data string) string {
 		return app + "/Contents/" + ipaInfo
 	}
 	return ""
+}
+
+// playerMeta is the platform, id and version of the Windows or Linux
+// build whose data folder in its zip is dir, read by fs, with the files
+// named names beside it: none unless its platform, company and product
+// are all certain, and no version unless that is.
+func playerMeta(fs unity.FS, dir string, names []string) appMeta {
+	platform := unityPlatform(names)
+	if platform == "" || !strings.HasSuffix(strings.ToLower(dir), unityDataSuffix) {
+		return appMeta{}
+	}
+	b, err := unity.OpenBuild(fs)
+	if err != nil {
+		return appMeta{}
+	}
+	defer b.Close()
+	ps, err := b.PlayerSettings()
+	if err != nil {
+		return appMeta{}
+	}
+	id := defaultAppID(ps.Company, ps.Product, b.Unity())
+	if id == "" {
+		return appMeta{}
+	}
+	return appMeta{platform: platform, id: id, version: ps.Version}
+}
+
+// besideUnity is the names of the files beside the data folder dir of z,
+// the zip at pkg; of a slim copy, those slim left out of it too, as its
+// list has them.
+func besideUnity(z *zip.Reader, pkg, dir string) []string {
+	var out []string
+	add := func(name string) {
+		if strings.EqualFold(path.Dir(name), path.Dir(dir)) {
+			out = append(out, path.Base(name))
+		}
+	}
+	for _, f := range z.File {
+		if !strings.HasSuffix(f.Name, zipSep) {
+			add(f.Name)
+		}
+	}
+	if list, ok := slimListOf(pkg); ok {
+		for _, name := range list.Files {
+			add(name)
+		}
+	}
+	return out
+}
+
+// unityPlatform is the platform of the build with the files named names
+// beside its data folder, by its program and Unity's player; "" if they
+// are of neither Windows nor Linux, or of both.
+func unityPlatform(names []string) string {
+	windows, linux := false, false
+	for _, name := range names {
+		name = strings.ToLower(name)
+		switch path.Ext(name) {
+		case ".exe":
+			windows = true
+		case ".x86_64", ".x86":
+			linux = true
+		}
+		windows = windows || name == "unityplayer.dll"
+		linux = linux || name == "unityplayer.so"
+	}
+	switch {
+	case windows && !linux:
+		return windowsPlatform
+	case linux && !windows:
+		return linuxPlatform
+	}
+	return ""
+}
+
+// defaultAppID is the bundle identifier Unity itself gives a build for a
+// computer of the game product by company, where its maker set no other:
+// com.COMPANY.PRODUCT, which the game's macOS app has. Up to 2020.3 every
+// character of the two that isn't a letter or digit is left out; from
+// 2021.3 a space is a hyphen in its place. How a later version treats
+// anything else, which of the two 2021.1 and 2021.2 do, and what becomes
+// of a letter outside ASCII isn't known, so a name that needs it gives
+// "", no id.
+func defaultAppID(company, product, version string) string {
+	hyphens, removes := false, false
+	if v, ok := unity.ParseVersion(version); ok {
+		hyphens = v.Major > 2021 || v.Major == 2021 && v.Minor >= 3
+		removes = v.Major < 2021
+	}
+	part := func(name string) string {
+		var out []byte
+		for i := range len(name) {
+			b := name[i]
+			switch {
+			case b >= utf8.RuneSelf:
+				return ""
+			case plainRune(rune(b)) && b != chHyphen && b != chUnder:
+				out = append(out, b)
+			case removes:
+			case hyphens && b == chSpace && len(out) > 0 && out[len(out)-1] != chHyphen && i+1 < len(name):
+				out = append(out, chHyphen)
+			default:
+				return ""
+			}
+		}
+		return string(out)
+	}
+	company, product = part(company), part(product)
+	if company == "" || product == "" {
+		return ""
+	}
+	return "com." + company + "." + product
 }
