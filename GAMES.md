@@ -78,6 +78,16 @@ for it (`serviceMark`).
 
 A speaker whose picture isn't in the table is marked by their style id.
 
+### Signal sticker pack (`stickerpacks.json`)
+
+On Signal, the seals of Lifeline 2: Bloodline are sent as stickers from
+a pack published there. The code holds the pack's id and key and a hash
+of each seal, not the pictures.
+
+| Game | Stickers | Pack |
+|------|---------:|------|
+| Lifeline 2: Bloodline | 5 | <https://signal.art/addstickers/#pack_id=c172f13021886fd9f45a2ddb27fcc00a&pack_key=53943cf73d983c8a317647f0463d2bf63dcb2d41c7e09d593653b2d2ed31734b> |
+
 ### Emily is Away: none
 
 No game-specific data is in the code for Emily is Away. Its chapters,
