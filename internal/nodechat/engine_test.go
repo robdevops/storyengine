@@ -1,0 +1,322 @@
+package nodechat
+
+import (
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/robdevops/storyengine/story"
+	"github.com/robdevops/storyengine/story/enginetest"
+)
+
+// graph makes an episode: each node's links are given by to, one below
+// 0 the other way, counted from 1, and path is its Progress node's.
+type graph struct{ ep Episode }
+
+func (g *graph) add(path int, n Node, to ...int) {
+	n.Path, n.Who = path-1, n.Who-1
+	for _, t := range to {
+		n.Links = append(n.Links, Link{max(t, -t) - 1, t < 0})
+	}
+	for i := range n.Group {
+		n.Group[i]--
+	}
+	n.ID = "n" + string(rune('a'+len(g.ep.Nodes)))
+	g.ep.Nodes = append(g.ep.Nodes, n)
+}
+
+func (g *graph) done() Episode {
+	for i, n := range g.ep.Nodes {
+		for _, l := range n.Links {
+			g.ep.Nodes[l.To].From = append(g.ep.Nodes[l.To].From, i)
+		}
+	}
+	return g.ep
+}
+
+func starts(flag string) Node     { return Node{Kind: Progress, Flag: flag} }
+func says(who int, s string) Node { return Node{Kind: Chat, Who: who, Term: s} }
+func reply(s string) Node         { return Node{Kind: Reply, Term: s} }
+
+// made is an engine of episodes, whose terms are their texts.
+func made(t *testing.T, eps ...Episode) *Engine {
+	t.Helper()
+	e, err := New(&Game{Episodes: eps, Marks: []string{"[reader]"}, Dates: map[string]int{"[date]": -1, "[date]2": 1},
+		People: []Person{{Ref: "al", Name: "Alice"}, {Ref: "bo", Name: "Bob"}}},
+		Options{Text: func(s string) (string, bool) { return s, s != "" && !strings.HasPrefix(s, "Scripted/") }, Lang: "en", Now: time.Date(2020, 3, 31, 0, 0, 0, 0, time.UTC)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+// played is a play by a script of what is chosen or typed: every line,
+// each set of choices as "? a / b", and "! ask".
+func played(t *testing.T, e *Engine, script ...string) string {
+	t.Helper()
+	var out []string
+	var b []byte
+	target, vars := story.EngineStart, story.Vars{story.ReaderName: "Bob"}
+	for range 200 {
+		r, err := e.Step(b, target, vars)
+		if err != nil {
+			t.Fatalf("%v after:\n%s", err, strings.Join(out, "\n"))
+		}
+		out = append(out, r.Lines...)
+		if r.End {
+			if r.Place != Ending {
+				out = append(out, "ran out")
+			}
+			break
+		}
+		b, vars, target = r.State, nil, r.Next
+		next := func() string {
+			if len(script) == 0 {
+				t.Fatalf("no more script after:\n%s", strings.Join(out, "\n"))
+			}
+			s := script[0]
+			script = script[1:]
+			return s
+		}
+		if r.Input != nil {
+			out = append(out, "! "+r.Input.Ask)
+			target, vars = r.Input.Target, story.Vars{r.Input.Var: next()}
+		} else if len(r.Choices) > 0 {
+			var l []string
+			for _, c := range r.Choices {
+				l = append(l, c.Text)
+			}
+			out = append(out, "? "+strings.Join(l, " / "))
+			s := next()
+			i := slices.Index(l, s)
+			if i < 0 {
+				t.Fatalf("no choice %q after:\n%s", s, strings.Join(out, "\n"))
+			}
+			target = r.Choices[i].Target
+		}
+	}
+	if len(script) > 0 {
+		out = append(out, "left: "+strings.Join(script, ", "))
+	}
+	return strings.Join(out, "\n")
+}
+
+func same(t *testing.T, got string, want ...string) {
+	t.Helper()
+	if w := strings.Join(want, "\n"); got != w {
+		t.Errorf("got:\n%s\nwant:\n%s", got, w)
+	}
+}
+
+// TestLoop: a loop's answers are each offered once, and its other way is
+// taken when none is left.
+func TestLoop(t *testing.T) {
+	var g graph
+	g.add(1, starts("a"), 2)
+	g.add(1, Node{Kind: Loop, Op: loopStart, Flag: "ask", Group: []int{3, 4}}, -11)
+	g.add(1, Node{Kind: Loop, Op: loopBranch, Flag: "", Group: []int{2}}, 5)
+	g.add(1, Node{Kind: Loop, Op: loopBranch, Flag: "", Group: []int{2}}, 6)
+	g.add(1, reply("Tea?"), 7)
+	g.add(1, reply("Cake?"), 8)
+	g.add(1, says(1, "Yes, tea."), 9)
+	g.add(1, says(1, "No cake."), 10)
+	g.add(1, Node{Kind: Loop, Op: loopRewind, Flag: "ask", Group: []int{3}})
+	g.add(1, Node{Kind: Loop, Op: loopRewind, Flag: "ask", Group: []int{4}})
+	g.add(1, says(1, "That's all."), 12)
+	g.add(1, Node{Kind: Chapter})
+	e := made(t, g.done())
+	same(t, played(t, e, "Cake?", "Tea?"), "? Tea? / Cake?", "**Alice:** No cake.", "? Tea?", "**Alice:** Yes, tea.", "**Alice:** That's all.")
+	enginetest.Conformance(t, e, enginetest.Options{Seeds: 5})
+}
+
+// TestTyped: a puzzle the story answers wrongly typed words to asks
+// again, and can be skipped after a few; one it has no answer to says so
+// and can be skipped at once.
+func TestTyped(t *testing.T) {
+	var g graph
+	g.ep.Contacts = map[string]Contact{
+		"word": {Class: "Asker", Input: true, Answer: "Teapot", Start: []Call{{Method: "EnableGenericInputContacter"}}},
+		"dial": {Start: []Call{{Method: "SetCallTrigger", Text: "555-0100"}}},
+		"name": {Start: []Call{{Method: "EnableNameEntering"}}},
+	}
+	g.add(1, starts("a"), 2)
+	g.add(1, Node{Kind: Callback, Flag: "name"}, 3)
+	g.add(1, says(1, "Hi [reader]"), 4)
+	g.add(1, Node{Kind: Callback, Flag: "word"}, 6, -5)
+	g.add(1, says(1, "No."), 4)
+	g.add(1, says(1, "Now ring Bob."), 7)
+	g.add(1, Node{Kind: Callback, Flag: "dial"}, 8)
+	g.add(1, Node{Kind: Chapter})
+	e := made(t, g.done())
+	same(t, played(t, e, "teapot", "5550199", againText, "555 0100"),
+		"**Alice:** Hi Bob", "! "+askAnyText, "**Alice:** Now ring Bob.", "! "+askDialText, wrongText, "? "+againText+" / "+skipText, "! "+askDialText)
+	same(t, played(t, e, "a", "b", "c", skipText, "no digits", skipText),
+		"**Alice:** Hi Bob", "! "+askAnyText, "**Alice:** No.", "! "+askAnyText, "**Alice:** No.", "! "+askAnyText, "**Alice:** No.",
+		"? "+againText+" / "+skipText, "**Alice:** Now ring Bob.", "! "+askDialText, wrongText, "? "+againText+" / "+skipText)
+	enginetest.Conformance(t, e, enginetest.Options{Seeds: 5})
+
+	// With no name from the chat program, the story's question is asked.
+	r, err := e.Step(nil, story.EngineStart, nil)
+	if err != nil || r.Input == nil || e.NameAsked(r.State) != story.AsksName {
+		t.Fatalf("%v: %+v", err, r)
+	}
+	if r, err = e.Step(r.State, r.Input.Target, story.Vars{AnswerVar: " Carol   Ann "}); err != nil || r.Lines[0] != "**Alice:** Hi Carol Ann" {
+		t.Errorf("%v: %q", err, r.Lines)
+	}
+}
+
+// TestPuzzles: a puzzle that can't be played is passed with a line once
+// nothing else is left to do; one of things to look at offers each, and
+// going on once its count is met.
+func TestPuzzles(t *testing.T) {
+	var g graph
+	g.ep.Contacts = map[string]Contact{"draw": {Class: "GenericContactWatcher", Ref: "x"}, "desk": {Class: "GenericContactSubStateWatcher"}}
+	g.add(1, starts("a"), 2)
+	g.add(1, Node{Kind: Callback, Flag: "draw"}, 3)
+	g.add(1, Node{Kind: Callback, Flag: "desk"}, 4, 5, -8)
+	g.add(1, says(1, "A lamp."), 6)
+	g.add(1, says(1, "A key."), 7)
+	g.add(1, Node{Kind: Condition, Op: condComplexRemember, Flag: "seen", Arg: "+_1"}, 3)
+	g.add(1, Node{Kind: Condition, Op: condComplexRemember, Flag: "seen", Arg: "+_1"}, 3)
+	g.add(1, Node{Kind: Void, Arg: "seen>0"}, 9)
+	g.add(1, Node{Kind: Chapter})
+	e := made(t, g.done())
+	same(t, played(t, e, lookText+"2", leaveText), puzzleText, "? "+lookText+"1 / "+lookText+"2", "**Alice:** A key.", "? "+lookText+"1 / "+leaveText)
+	enginetest.Conformance(t, e, enginetest.Options{Seeds: 5})
+}
+
+// TestChats: chats opened together each wait for an answer, told apart
+// by who they are with; the one taken up closes the others.
+func TestChats(t *testing.T) {
+	var g graph
+	g.add(1, starts("al"), 2)
+	g.add(1, Node{Kind: Pearl, Op: pearlOpen, Flag: "p", Group: []int{3, 4}})
+	g.add(1, Node{Kind: Pearl, Op: pearlBranch, Flag: "p", Group: []int{2}}, 5)
+	g.add(1, Node{Kind: Pearl, Op: pearlBranch, Flag: "p", Group: []int{2}}, 9)
+	alice, bob := starts("one"), starts("two")
+	alice.Props.Partners, bob.Props.Partners = []int{0}, []int{1}
+	g.add(5, alice, 6)
+	g.add(5, reply("Hello"), 7)
+	g.add(5, Node{Kind: Pearl, Op: pearlOccupy, Flag: "p", Group: []int{3}}, 8)
+	g.add(5, says(1, "Hello yourself."), 13)
+	g.add(9, bob, 10)
+	g.add(9, reply("(Wave)"), 11)
+	g.add(9, Node{Kind: Pearl, Op: pearlOccupy, Flag: "p", Group: []int{4}}, 12)
+	g.add(9, says(2, "I see you."), 13)
+	g.add(5, Node{Kind: Chapter})
+	e := made(t, g.done())
+	same(t, played(t, e, "Bob: (Wave)"), "? Alice: Hello / Bob: (Wave)", "**Bob:** I see you.")
+	r, err := e.Step(nil, story.EngineStart, nil)
+	if err != nil || r.Choices[0].Reply != "Hello" || r.Choices[1].Reply != "" {
+		t.Errorf("%v: %+v", err, r.Choices)
+	}
+	enginetest.Conformance(t, e, enginetest.Options{Seeds: 5})
+}
+
+// TestMarks: what is remembered decides an answer and a branch, a
+// renamed character keeps the name in the next episode, and so does the
+// reader's.
+func TestMarks(t *testing.T) {
+	var g graph
+	g.ep.Events = map[string][]Call{"unmask": {{Method: "ChangeIngameCharName", Text: "Carol", Who: 0}}}
+	g.add(1, starts("a"), 2)
+	g.add(1, Node{Kind: Decision}, 3, 4, 5)
+	g.add(1, reply("Yes"), 6)
+	g.add(1, reply("No"), 7)
+	hid := reply("Never seen")
+	hid.Props.Ask = &Ask{Op: askIf, Flag: "nothing"}
+	g.add(1, hid, 7)
+	g.add(1, Node{Kind: Condition, Op: condRemember, Flag: womanFlag}, 7)
+	g.add(1, Node{Kind: Events, Events: []Event{{Kind: EventGeneric, Arg: "unmask", Who: -1, Path: -1}}}, 8)
+	g.add(1, Node{Kind: Chapter})
+	var h graph
+	h.add(1, starts("a"), 2)
+	h.add(1, Node{Kind: Condition, Op: condIf, Flag: womanFlag}, 3, -4)
+	h.add(1, says(1, "{♂}He is [reader]{♀}She is [reader]"), 5)
+	h.add(1, says(1, "Neither, [reader]"), 5)
+	h.add(1, Node{Kind: Chapter})
+	e := made(t, g.done(), h.done())
+	same(t, played(t, e, "Yes"), "? Yes / No", "**Carol:** She is Bob")
+	same(t, played(t, e, "No"), "? Yes / No", "**Carol:** Neither, Bob")
+	enginetest.Conformance(t, e, enginetest.Options{Seeds: 5})
+}
+
+// TestCarry: a play goes on exactly between episodes on a changed graph,
+// and within one starts the episode again.
+func TestCarry(t *testing.T) {
+	ep := func(s string) Episode {
+		var g graph
+		g.add(1, starts("a"), 2)
+		g.add(1, reply(s), 3)
+		g.add(1, Node{Kind: Chapter})
+		return g.done()
+	}
+	e, f := made(t, ep("Hi"), ep("Bye")), made(t, ep("Hello"), ep("Goodbye"))
+	r, err := e.Step(nil, story.EngineStart, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, exact, at, err := f.Carry(r.State); exact || at == nil || at.ID != story.EngineDay(1) || err != nil {
+		t.Errorf("mid-episode: %v %+v %v", exact, at, err)
+	}
+	if _, err := f.Step(r.State, r.Choices[0].Target, nil); !errors.Is(err, story.ErrChanged) {
+		t.Errorf("step: %v", err)
+	}
+	if r, err = e.Step(r.State, r.Choices[0].Target, nil); err != nil {
+		t.Fatal(err)
+	}
+	now, exact, _, err := f.Carry(r.State)
+	if !exact || err != nil {
+		t.Fatalf("between episodes: %v %v", exact, err)
+	}
+	if r, err = f.Step(now, story.EngineGo, nil); err != nil || r.Choices[0].Text != "Goodbye" {
+		t.Errorf("%v: %+v", err, r)
+	}
+	// A state that names nodes the graph hasn't is refused.
+	var s map[string]any
+	if err := json.Unmarshal(r.State, &s); err != nil {
+		t.Fatal(err)
+	}
+	s["l"] = map[string][]int{"x": {99}}
+	b, _ := json.Marshal(s)
+	if _, err := f.Step(b, r.Choices[0].Target, nil); err == nil {
+		t.Error("a broken state is played")
+	}
+}
+
+// TestClean: a text's emoji, styles, breaks, names and dates.
+func TestClean(t *testing.T) {
+	m := &machine{e: made(t, func() Episode { var g graph; g.add(1, starts("a")); return g.done() }()), s: &state{N: "Bob"}}
+	for in, want := range map[string]string{
+		`Hi <b>[reader]</b><br> there`:                   "Hi Bob\nthere",
+		`<sprite name="1F600">`:                          "😀",
+		`<sprite name="1F600.png"> <sprite name="FE0F">`: "😀 ☹️",
+		`<sprite name="zz">Tea`:                          "Tea",
+		`Since [date], till [date]2`:                     "Since 02/2020, till 04/2020",
+		`Meet <Alice>`:                                   "Meet <Alice>",
+	} {
+		if got := m.clean(in); got != want {
+			t.Errorf("%q: %q, not %q", in, got, want)
+		}
+	}
+}
+
+// TestCheck: texts and media that are missing, and a chat that stops,
+// are told.
+func TestCheck(t *testing.T) {
+	var g graph
+	g.add(1, starts("a"), 2)
+	g.add(1, says(1, ""), 3)
+	g.add(1, Node{Kind: Events, Events: []Event{{Kind: EventMedia, Arg: "none", Who: 0, Path: -1}}})
+	e := made(t, g.done())
+	want := []string{"1 messages with no text", "1 events of media that isn't there", "3 of 3 sample plays stop before the end"}
+	if got := e.Check(false); !slices.Equal(got, want) {
+		t.Errorf("%q", got)
+	}
+	if _, err := New(&Game{}, Options{}); !errors.Is(err, ErrNoStory) {
+		t.Errorf("no episodes: %v", err)
+	}
+}
