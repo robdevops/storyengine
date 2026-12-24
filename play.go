@@ -502,7 +502,8 @@ const (
 // typed the same way; after a delay, afterDelay, none. A line's beat
 // makes the wait at least as long, in fast mode at most fastDelay, as a
 // delay is; its typing stays at the end. After a line that plays a
-// clip, the wait lasts at least the clip (clipPauseLocked).
+// clip, the wait lasts at least the clip (clipPauseLocked). The reader's
+// own line waits as any other, with no "typing…".
 func (s *server) linePause(id string, fast bool, prev, line string) (wait, typing time.Duration) {
 	wait, typing = s.lineWait(id, fast, prev, line)
 	return max(wait, s.clipPauseLocked(id, fast, prev)), typing
@@ -526,13 +527,17 @@ func (s *server) lineWait(id string, fast bool, prev, line string) (wait, typing
 	if _, spans, ok := lineWaits(line); ok { // the story's own, in place of the pace's
 		return s.authoredWait(fast, spans)
 	}
-	if _, _, pic := lineParts(line); systemLine(line) || pic == unlockPicture || playerLine(line) {
-		return s.scale(systemGap), 0 // the app's own, or the reader's, typed by nobody
+	if _, _, pic := lineParts(line); systemLine(line) || pic == unlockPicture {
+		return s.scale(systemGap), 0 // the app's own, typed by nobody
 	}
 	if strings.HasPrefix(line, tickMark) { // a countdown's: a second, as the app's counts
 		return s.scale(time.Second), 0
 	}
+	mine := playerLine(line) // the reader's own: a line's wait, with no "typing…"
 	if fast {
+		if mine {
+			return s.scale(fastLine), 0
+		}
 		return s.scale(fastLine), s.scale(fastLine)
 	}
 	if prev == afterDelay { // its "typing…" was the delay's end
@@ -540,6 +545,9 @@ func (s *server) lineWait(id string, fast bool, prev, line string) (wait, typing
 	}
 	t := s.timingOf(id)
 	wait = s.readWait(t, prev)
+	if mine {
+		return wait, 0
+	}
 	return wait, min(wait, s.pause(t, line))
 }
 

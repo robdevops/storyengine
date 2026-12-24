@@ -12,8 +12,8 @@ import (
 )
 
 // TestPlayerLines: a line of StorySettings' player speaker is posted as
-// the reader's own, "**You**: " and in italics, with no "typing…" before it,
-// 2 seconds after the line before; the line after it waits only the
+// the reader's own, "**You**: " and plain, with no "typing…" before it,
+// once the line before has been read, as any line; the line after it waits only the
 // pace's First, as after a pick. One just before a choice is posted on its own, not as the
 // question.
 func TestPlayerLines(t *testing.T) {
@@ -25,7 +25,7 @@ player speaker: me
 bob: Bob
 
 :: Start
-<bob>Hi.</bob>
+<bob>Hi. I have been waiting at the gate since the rain began.</bob>
 <me>Hello, Bob.</me>
 <bob>Ready?</bob>
 <me>Nearly.</me>
@@ -58,11 +58,14 @@ Done.
 		}
 		posts = append(posts, p...)
 	}
-	if len(posts) < 5 || !slices.Equal(posts[:4], []string{"**Bob:** Hi.", "**You**: Hello, Bob.", "**Bob:** Ready?", "**You**: Nearly."}) {
+	if len(posts) < 5 || !slices.Equal(posts[:4], []string{"**Bob:** Hi. I have been waiting at the gate since the rain began.", "**You**: Hello, Bob.", "**Bob:** Ready?", "**You**: Nearly."}) {
 		t.Fatalf("posted %q", posts)
 	}
-	if at[1]-at[0] != 20 || at[3]-at[2] != 20 {
-		t.Errorf("player lines not 2 seconds after the line before: %v", at)
+	for _, i := range []int{1, 3} {
+		read := r.s.pause(story.DefaultTiming, posts[i-1])
+		if got := time.Duration(at[i]-at[i-1]) * 100 * time.Millisecond; got < read || got > read+100*time.Millisecond {
+			t.Errorf("player line %q %v after the line before, which takes %v to read", posts[i], got, read)
+		}
 	}
 	// "**Bob:** Ready?" after the reader's line: the pace's First, as
 	// after a pick.

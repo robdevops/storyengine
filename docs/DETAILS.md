@@ -143,8 +143,8 @@ reports. Neither prints any of the text.
   line, wholly in square brackets ("[Bob is away]"), which nobody
   types: it comes 2 seconds after the line before. A line of the story's player speaker (`player speaker:` in
   `StorySettings`) is the reader's own: posted as a chosen reply is,
-  "You: Hello, Bob.", with no "typing…", 2 seconds after the line
-  before, and the line after it waits the pace's first wait, as after
+  "You: Hello, Bob.", with no "typing…", after the same wait as any
+  other line there (the time to read the line before), and the line after it waits the pace's first wait, as after
   a choice. One just before a choice is posted on its own, and the
   choice is asked as one with no line before it.
 - **At a delay:** the story's `StoryBusy` passage is posted as a wait of
