@@ -243,12 +243,14 @@ type Macro func(v Vars, n int) error
 // picture from a game's build does: a server then reads a picture ahead
 // of its line, and not while it holds its lock. Only a line's own
 // picture is read ahead, so a story with Slow set is to have no Voices,
-// whose pictures would be posted without them.
+// whose pictures would be posted without them. Files, if known,
+// lists the results Choose can give.
 type Picture struct {
 	Marker string
 	Choose func(v Vars) (string, error)
 	Open   func(name string) ([]byte, error)
 	Slow   bool
+	Files  []string
 }
 
 // Sound reads the sound clips the story's <<audio NAME>> macros play:

@@ -301,6 +301,43 @@ reports. Neither prints any of the text.
   playthrough at a time: starting it, like starting any story, ends the
   one on, and the story's ending's rewinds with it.
 
+### Stickers
+
+A line's own picture, if a still PNG and see-through in a tenth or more
+of its pixels, as an emblem is, is posted as a sticker, its text a
+message after it. A photo, a map, a speaker's picture and a call's are
+pictures as before, and so is a WebP, which the engine can't read. The
+engine only marks the picture; signalbot sends it as the chat's network
+can: as a sticker on Telegram, and on Discord and Slack, or wherever the
+sticker is refused, as a picture on dark grey (`#333333`), so that light
+art shows. That needs a signalbot whose addon images take `sticker`; an
+older one sends the picture as it is in the package.
+
+**On Signal** a sticker comes only from a published pack, so only the
+pictures an app's code chooses a line's from ([picture
+rows](FORMAT.md)) can be stickers there: they are one fixed set, which a
+pack can hold whole. All others are on dark grey. For one of the set,
+the engine looks in `stickerpacks.json`, built into it:
+
+- `packs` lists the packs published so far, each as signalbot logs one:
+  `set`, `packId`, `packKey` and `stickers`, each picture's hash and its
+  sticker's number. Every bot uses them, and never publishes a set with a
+  picture in one. While it is empty, a bot uses the pack it published
+  itself, if it did, else dark grey.
+- `same` lists the hashes of one picture that apps hold in different
+  sizes, so that one pack serves the Android and the iPhone copy.
+
+A hash is of a picture's pixels (`addon.PictureHash`), not of its file,
+so a release with other art is never given the wrong sticker.
+
+**To add a pack:** one bot's owner publishes it, with signalbot's
+`SIGNAL_STICKER_DIR` set only until then (its docs/CONFIGURATION.md,
+Signal sticker packs), by playing to a line with one of the pictures, in
+a Signal chat. Publish from one copy of a game only, the iPhone one if
+there is a choice, as its pictures are larger. signalbot logs `sticker
+pack published: {…}`; put the `{…}` in `packs`, and build again. A pack
+can't be deleted, and anyone who gets one of its stickers can open it.
+
 ## Maps
 
 A story read from a package whose app has a map screen gets its map in

@@ -73,7 +73,8 @@ func codeRules(v variant, st *story.Story) (made []string, detail []string) {
 				}
 				return f, nil
 			},
-			Open: func(name string) ([]byte, error) { return app.open(name, maxPicture) },
+			Open:  func(name string) ([]byte, error) { return app.open(name, maxPicture) },
+			Files: files,
 		}
 		made = append(made, "picture rows")
 		detail = append(detail, fmt.Sprintf("derived picture rows: a line with the marker the code's list tests for, %q, shows the picture the code chooses by the story's variables, of %d; %d lines", cp.marker, len(files), n))

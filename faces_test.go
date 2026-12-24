@@ -153,10 +153,11 @@ func TestVoicedPlay(t *testing.T) {
 	writeStory(t, filepath.Join(r.dir, "stories"), "calls", callStory)
 	r.restart(nil)
 	r.s.mu.Lock()
+	face := emblem(t, 40, 1) // see-through, but no sticker
 	r.s.stories["calls"].Voices = &story.Voices{Default: "alice", Service: "robot", Call: "call.png",
 		Speakers: map[string]story.Voice{"alice": {Mark: "**Alice:**"}, "bob": {Mark: "**BO:**", Picture: "bo.png", Caption: "BO"},
 			"robot": {Mark: "🤖", Picture: "robot.png", Caption: "🤖"}},
-		Open: func(name string) ([]byte, error) { return []byte("\x89PNG " + name), nil }}
+		Open: func(string) ([]byte, error) { return face, nil }}
 	r.s.mu.Unlock()
 	r.story("calls", aliceDM, alice, false)
 	var got []string
@@ -168,7 +169,9 @@ func TestVoicedPlay(t *testing.T) {
 			}
 			s := o.Text
 			for _, img := range o.Images {
-				s = "[" + img.Name + "] " + s
+				if s = "[" + img.Name + "] " + s; img.Sticker {
+					t.Errorf("%s is a sticker", img.Name)
+				}
 			}
 			got = append(got, s)
 		}
