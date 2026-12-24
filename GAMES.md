@@ -82,7 +82,7 @@ their titles, the partner's lines and waits, the player's typed replies,
 the choices, the notes, the icons and their pictures, where its names
 and icon are saved, and the most a typed name keeps (the character
 limit its scenes' NGUI input fields hold) are all read from its
-package, by the shape of its code and scenes. The 2 s pause after
+package, by the shape of its code and scenes. The 4 s pause after
 each draft and each strike is storyengine's own pacing, not the game's.
 
 ### Dead City: none

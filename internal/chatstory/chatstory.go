@@ -59,7 +59,7 @@ const (
 
 // stateWait is how long each state of a draft is shown before the next,
 // "typing…" shown throughout.
-const stateWait = 2 * time.Second
+const stateWait = 4 * time.Second
 
 // version is the format of the engine's states; a state of another
 // version or another build of the game's code is carried (Carry).
