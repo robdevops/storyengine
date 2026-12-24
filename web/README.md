@@ -22,12 +22,32 @@ Any of these, onto the drop area or through the buttons:
   `.apkm` holding its split APKs (it is unpacked in the browser);
 - a `.zip` of the split APKs, or a slim copy of the package;
 - an `.obb` expansion file, dropped with its `.apk`;
+- the game's iPhone package, an `.ipa`, or a slim copy of it (see iPhone
+  packages);
 - a Twee story file of your own, `.twee`, `.tw` or `.txt`: one whose
   name ends in a language, `_XX` or `.XX`, is that language's story, and
   one with none is the story in one language. It plays with the
   player's own look and rules.
 
 Drop the package itself. A dropped folder is left out.
+
+### iPhone packages
+
+An `.ipa` is read as the Android package of the same game: the files of
+its app's folder, `Payload/NAME.app/`, are taken for those in `assets/`,
+`lle.js` for `engine.js`, `_jp` for `_ja`, and a Twee story's
+`strings_XX.json` for its `strings_XX.xml`; a watch app inside it, and
+drafts and older copies of the story, are left out. A JSON file in it can
+have a comma after its last item.
+
+An iPhone app has no layouts and resources to draw its look from, and
+its code isn't read but for whether its choices are only links joined
+by `|`. So it plays in the player's own plain look, with the app's
+fonts, music and sounds where it has them, and without rewind points or
+speakers' colours from the code. A scene-engine game's look is in its
+data files, so it is drawn from them as an Android package's is, its
+atlas pages being `.png` in place of `.pkm`. Pictures in Apple's own
+form of PNG, which other systems don't draw, are left out.
 
 Files are matched by name, in any folder of the package:
 

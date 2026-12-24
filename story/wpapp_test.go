@@ -142,6 +142,10 @@ func TestWaypointsStyledSpeakers(t *testing.T) {
 	if !strings.HasPrefix(got[1], "_") {
 		t.Errorf("the system voice: %q", got[1])
 	}
+	// an iPhone app's can have a comma after the last entry
+	styles = []byte(`{"system": {}, "bob": {"alignment": "left",}, "default": {},
+}`)
+	same(t, "last commas", walk(t, parseWPO(t, w, cats(nil), WaypointsOptions{Styles: styles}), Vars{}), got)
 }
 
 // Between interface and endinterface the app shows choices in capitals;

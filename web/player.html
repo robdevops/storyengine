@@ -11,7 +11,8 @@
   own package. Nothing game-specific is built in. Everything (the engine,
   waypoints, choices, styles, strings, fonts, music, images) is read at run
   time from the package the user drops in: an .apk (with its .obb, if any),
-  an .xapk, .apks or .apkm, or a .zip of its split APKs (a slim copy too).
+  an .xapk, .apks or .apkm, a .zip of its split APKs (a slim copy too), or its
+  iPhone package, an .ipa (see ipaView).
   Or it plays a Twee story file of an author's own (.twee, .tw or .txt). See
   README.md next to this file.
 
@@ -290,15 +291,15 @@ body.scn #chat, body.scn #live { display: block; }
 <div id="start" hidden>
   <div class="card">
     <h1>Story player</h1>
-    <p>Plays a chat-style story game from the game's own package. Drop in the game's Android package (<b>.apk</b>, <b>.xapk</b>, <b>.apks</b> or <b>.apkm</b>), or a <b>.zip</b> of its split APKs. Or drop a Twee story of your own (<b>.twee</b>, <b>.tw</b> or <b>.txt</b>).</p>
+    <p>Plays a chat-style story game from the game's own package. Drop in the game's Android package (<b>.apk</b>, <b>.xapk</b>, <b>.apks</b> or <b>.apkm</b>), or a <b>.zip</b> of its split APKs, or its iPhone package (<b>.ipa</b>). Or drop a Twee story of your own (<b>.twee</b>, <b>.tw</b> or <b>.txt</b>).</p>
     <div class="drop" id="drop">
       <strong>Drop the game's package here</strong>
       <p>The package's story, for each language <code>XX</code>: a Twee story, <code>StoryData_XX.txt</code>, or <code>engine.js</code> with <code>waypoints_XX.json</code> and <code>categories_XX.json</code>. Used if present: the strings files, <code>styles.json</code>, fonts, music, images, and the app's own code and resources, for its look. A story file of your own ending <code>_XX</code> is that language's.</p>
       <div class="btns">
-        <label class="btn primary" for="pickArchive">Choose .apk / .zip</label>
+        <label class="btn primary" for="pickArchive">Choose .apk / .ipa / .zip</label>
         <label class="btn" for="pickFiles">Choose story files</label>
       </div>
-      <input type="file" id="pickArchive" accept=".apk,.zip,.xapk,.apks,.apkm,.obb" hidden>
+      <input type="file" id="pickArchive" accept=".apk,.zip,.xapk,.apks,.apkm,.obb,.ipa" hidden>
       <input type="file" id="pickFiles" accept=".twee,.tw,.txt" multiple hidden>
     </div>
     <div id="startMsg" role="status"></div>
@@ -360,7 +361,7 @@ const AUDIO = ['mp3', 'ogg', 'oga', 'm4a', 'aac', 'wav'];
 const IMAGE = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
 const FONT = ['ttf', 'otf', 'woff', 'woff2'];
 const ARCHIVE = ['apk', 'zip', 'xapk', 'apks', 'apkm', 'obb'];
-const PACKAGE = ['apk', 'zip', 'xapk', 'apks', 'apkm', 'obb']; // a game's package, as dropped: an .obb is an APK's expansion file
+const PACKAGE = ['apk', 'zip', 'xapk', 'apks', 'apkm', 'obb', 'ipa']; // a game's package, as dropped: an .obb is an APK's expansion file
 const TWEE = ['twee', 'tw', 'txt']; // an author's story file, as dropped
 
 /* Native names of languages, for the language menu (codes as used in file names). */
@@ -471,13 +472,53 @@ async function extractZip(entry) {
 /* ======================================================================
    Gathering the files the user dropped / picked
    ====================================================================== */
+// An iPhone package's files by the names an Android package of the same game gives them, as the bot's
+// (ipaView in ipa.go): a file of its app's folder, Payload/NAME.app/, is one of assets/. A file left
+// out has none; null for a package of another kind.
+const IPA_CODE = 'app.macho'; // the app's compiled code, the file named as its folder
+function ipaView(names) {
+  const info = names.map((n) => /^Payload\/([^/]+)\.app\/Info\.plist$/.exec(n)).find(Boolean);
+  if (!info) return null;
+  const root = 'Payload/' + info[1] + '.app/', out = new Map(), stems = new Map();
+  const twee = (n) => /^(.+)[_.]([a-z]{2})\.txt$/i.exec(n);
+  const top = names.filter((n) => n.startsWith(root) && !n.slice(root.length).includes("/")).map((n) => n.slice(root.length));
+  for (const n of top.slice().sort()) { const m = twee(n); if (m && LANG_NAMES[m[2].toLowerCase()]) stems.set(m[1].toLowerCase(), (stems.get(m[1].toLowerCase()) || 0) + 1); }
+  let stem = null;
+  for (const [k, v] of stems) if (stem === null || v > stems.get(stem)) stem = k;
+  const engine = top.includes('lle.js') || top.includes('engine.js');
+  for (const n of names) {
+    if (!n.startsWith(root)) continue;
+    const rest = n.slice(root.length);
+    if (/^(Watch|PlugIns|com\.apple\.WatchPlaceholder)\//.test(rest)) continue;
+    if (rest === info[1]) { out.set(n, IPA_CODE); continue; }
+    if (rest === 'Info.plist' || /^[^/]+\.lproj\//.test(rest)) continue;
+    if (!rest.includes("/")) {
+      const m = twee(rest);
+      if (m && stem !== null && m[1].toLowerCase() !== stem) continue;
+      if (stem !== null && !engine && /^(waypoints|categories)_/i.test(rest)) continue; // an older form of the same story
+    }
+    out.set(n, 'assets/' + (rest === 'lle.js' ? 'engine.js' : rest === 'data/game_iphone.cfg' ? 'data/game.cfg' : rest.includes("/") ? rest : rest.replace(/_jp(\.[^.]+)$/, '_ja$1')));
+  }
+  return out;
+}
+// Whether an iPhone app's compiled code has the expression of choices joined by "|" among its texts
+// (as readAppCode looks for it in an Android app's).
+async function machJoined(blob) {
+  const t = new TextDecoder('latin1').decode(await blob.arrayBuffer());
+  for (let i = t.indexOf("\\[\\["); i >= 0; i = t.indexOf("\\[\\[", i + 1)) {
+    const end = t.indexOf('\0', i);
+    if (end >= 0 && end - i <= 1024 && JOINED_RE.test(t.slice(i, end))) return true;
+  }
+  return false;
+}
+
 function classify(lname) {
   const e = extOf(lname);
   if (lname === 'engine.js') return 'engine';
   if (lname === 'styles.json') return 'styles';
   if (/^(waypoints|categories|strings)_[a-z0-9_\-]+\.json$/.test(lname)) return 'lang';
   if (/^storydata(_[a-z0-9\-]+)?\.txt$/.test(lname) || /^strings_[a-z0-9_\-]+\.xml$/.test(lname)) return 'twee';
-  if (/^classes\d*\.dex$/.test(lname) || lname === 'resources.arsc') return 'code';
+  if (/^classes\d*\.dex$/.test(lname) || lname === 'resources.arsc' || lname === IPA_CODE) return 'code';
   if (AUDIO.includes(e)) return 'audio';
   if (FONT.includes(e)) return 'font';
   if (IMAGE.includes(e)) return 'image';
@@ -498,8 +539,10 @@ async function gather(list, progress) {
   const cands = [];
   async function addArchive(blob, label, depth, pkg) {
     progress('Reading ' + label + ' …');
-    const entries = await listZip(blob);
+    const entries = await listZip(blob), view = ipaView(entries.map((en) => en.name));
+    const phone = !!view || entries.some((en) => en.name === 'Info.plist'); // (or a slim copy of one)
     for (const en of entries) {
+      if (view) { if (!view.has(en.name)) continue; en.name = view.get(en.name); }
       const bn = baseName(en.name), ln = bn.toLowerCase(), cls = classify(ln);
       // (the data of a scene engine, under assets/data/: kept by path, see selectFiles)
       const sp = SCN_PATH.exec(en.name);
@@ -510,10 +553,10 @@ async function gather(list, progress) {
         continue;
       }
       if (cls === 'archive') {
-        if (depth < 2) { try { await addArchive(await extractZip(en), bn, depth + 1, pkg + "/" + en.name); } catch (e) { /* not an archive we can read */ } }
+        if (depth < 2 && !phone) { try { await addArchive(await extractZip(en), bn, depth + 1, pkg + "/" + en.name); } catch (e) { /* not an archive we can read */ } }
         continue;
       }
-      cands.push({ name: ln, path: en.name, size: en.uncomp, cls, depth: depth + 1, pkg, get: () => extractZip(en) });
+      cands.push({ name: ln, path: en.name, size: en.uncomp, cls, phone, depth: depth + 1, pkg, get: () => extractZip(en) });
     }
   }
   let pkgs = 0, own = 0;
@@ -521,7 +564,7 @@ async function gather(list, progress) {
     const bn = baseName(it.file.name), e = extOf(bn), f = it.file;
     if (PACKAGE.includes(e)) {
       try {
-        if (e === 'zip' && !(await isPackageZip(f))) throw new Error('not a game\'s package: it holds no AndroidManifest.xml and no .apk');
+        if (e === 'zip' && !(await isPackageZip(f))) throw new Error('not a game\'s package: it holds no AndroidManifest.xml or Info.plist and no .apk');
         await addArchive(f, bn, 0, bn);
       } catch (err) { throw new Error(bn + ': ' + err.message); }
       pkgs++;
@@ -535,11 +578,14 @@ async function gather(list, progress) {
 }
 
 // isPackageZip reports whether a .zip is a game's package: an APK's own layout (a slim copy of one,
-// say), with its AndroidManifest.xml at the top, or a zip of split APKs.
+// say), with its AndroidManifest.xml at the top (an iPhone package's copy, its Info.plist), or a zip of split APKs.
 async function isPackageZip(blob) {
   const entries = await listZip(blob);
-  return entries.some((en) => en.name === 'AndroidManifest.xml' || extOf(en.name) === 'apk');
+  return entries.some((en) => en.name === 'AndroidManifest.xml' || en.name === 'Info.plist' || /^Payload\/[^/]+\.app\/Info\.plist$/.test(en.name) || extOf(en.name) === 'apk');
 }
+
+// isApplePng reports whether a picture is in Apple's own form of PNG, which only its systems draw.
+async function isApplePng(blob) { return blob.size > 16 && new TextDecoder('latin1').decode(await readBytes(blob, 12, 4)) === 'CgBI'; }
 
 async function selectFiles(cands, progress) {
   // a scene engine's game: its data files only, by path (and the package's name, from its manifest); with
@@ -550,7 +596,7 @@ async function selectFiles(cands, progress) {
   const stylesC = cands.filter((c) => c.cls === 'styles').sort((a, b) => b.size - a.size)[0];
   if (stylesC) {
     try {
-      const st = JSON.parse(stripBom(await (await stylesC.get()).text()));
+      const st = parseJson(await (await stylesC.get()).text());
       for (const k in st) if (st[k] && st[k].avatar) avatarStems.add(stemOf(String(st[k].avatar)).toLowerCase());
     } catch (e) { /* reported later */ }
   }
@@ -559,7 +605,8 @@ async function selectFiles(cands, progress) {
     if (c.cls === 'code' || c.cls === 'res') continue; // read below, not kept
     if (c.cls === 'image') {
       const stem = stemOf(c.name);
-      const keep = /(^|\/)assets\//i.test(c.path) || avatarStems.has(stem) ||
+      // (an iPhone app's other pictures, its launch and advert ones among them, are left: the player's own look)
+      const keep = c.phone ? avatarStems.has(stem) || /waiting/.test(stem) : /(^|\/)assets\//i.test(c.path) || avatarStems.has(stem) ||
         /splash|background|^bg|loading|waiting|cursor|avatar|portrait/.test(stem);
       if (!keep) continue;
     }
@@ -575,6 +622,7 @@ async function selectFiles(cands, progress) {
     let blob = await c.get();
     const type = MIME[extOf(c.name)];
     if (type && blob.type !== type) blob = blob.slice(0, blob.size, type);
+    if (type === 'image/png' && await isApplePng(blob)) continue;
     files.set(c.name, { name: c.name, path: c.path, blob });
   }
   // A Twee game's app keeps some of its rules in its code: read them now, and keep only what was found.
@@ -620,8 +668,10 @@ const LOST_SFX = /conn(ection)?_?lost|disconnect/; // a sound named for a lost c
 const APPCODE = 'app-code.json'; // made here, never a game's own file (classify() keeps no such name)
 async function appCodeOf(all, progress, eng) {
   const code = all.filter((c) => c.cls === 'code');
-  const dex = code.filter((c) => c.name !== 'resources.arsc');
-  if (!dex.length) return null;
+  const dex = code.filter((c) => c.name !== 'resources.arsc' && c.name !== IPA_CODE);
+  const mach = code.find((c) => c.name === IPA_CODE);
+  // (an iPhone app: only the rule its choices follow; the rest is the player's own)
+  if (!dex.length) return mach && !eng && await machJoined(await mach.get()) ? { v: 1, only: 'joined', joined: true } : null;
   const top = dex.reduce((a, c) => (c.depth < a.depth ? c : a));
   const mine = code.filter((c) => c.pkg === top.pkg);
   const arsc = mine.find((c) => c.name === 'resources.arsc');
@@ -658,7 +708,7 @@ function validate(files) {
     return { missing, langs, partial: [], twee: true, scn: true };
   }
   if (!files.has('engine.js') && tweeLangs(files).length) return { missing, langs: tweeLangs(files), partial: [], twee: true };
-  if (!files.has('engine.js')) missing.push('engine.js: the story engine script (in an Android package: assets/engine.js)');
+  if (!files.has('engine.js')) missing.push('engine.js: the story engine script (in an Android package: assets/engine.js; in an iPhone one: lle.js)');
   const wl = [];
   for (const n of files.keys()) { const m = /^waypoints_(.+)\.json$/.exec(n); if (m) wl.push(m[1]); }
   wl.sort();
@@ -798,10 +848,16 @@ function engineCall(what, fn) {
 }
 const lastWarning = () => (G.warnings.length ? ' (' + G.warnings[G.warnings.length - 1] + ')' : '');
 
+// JSON, with a comma after the last item of a list or an object if it has one: an iPhone app's files can.
+function parseJson(text) {
+  text = stripBom(text);
+  try { return JSON.parse(text); } catch (e) { /* perhaps such a comma */ }
+  return JSON.parse(text.replace(/("(?:[^"\\]|\\[^])*")|,(?=\s*[}\]])/g, (m, q) => q || ''));
+}
 async function readJson(name) {
   const f = G.files.get(name);
   if (!f) return null;
-  try { return JSON.parse(stripBom(await f.blob.text())); }
+  try { return parseJson(await f.blob.text()); }
   catch (e) { throw new Error(name + ' is not valid JSON: ' + e.message); }
 }
 async function loadLangData(lang) {
@@ -813,8 +869,9 @@ async function loadLangData(lang) {
   }
   if (G.twee) {
     const xml = G.files.get('strings_' + lang + '.xml') || G.files.get('strings_en.xml');
-    const [text, x] = await Promise.all([G.files.get(tweeFile(lang)).blob.text(), xml ? xml.blob.text() : '']);
-    return { w: appStory(parseTwee(text), lang), c: null, s: x ? parseStringsXml(x) : {} };
+    const json = xml ? null : ['strings_' + lang + '.json', 'strings_en.json'].find((n) => G.files.has(n)); // (an iPhone app's)
+    const [text, x, j] = await Promise.all([G.files.get(tweeFile(lang)).blob.text(), xml ? xml.blob.text() : '', json ? readJson(json) : null]);
+    return { w: appStory(parseTwee(text), lang), c: null, s: x ? parseStringsXml(x) : j || {} };
   }
   const [w, c, s] = await Promise.all([readJson('waypoints_' + lang + '.json'), readJson('categories_' + lang + '.json'), readJson('strings_' + lang + '.json')]);
   return { w, c, s: s || {} };
@@ -2625,7 +2682,10 @@ async function scnPage(stem) {
   if (SCP.pages.has(stem)) return SCP.pages.get(stem);
   const pr = (async () => {
     const c = scnFile(stem + '.pkm');
-    if (!c) return null;
+    if (!c) { // (an iPhone app's page: a plain picture)
+      const f = scnFile(stem + '.png');
+      return f ? await createImageBitmap(f.blob).catch(() => null) : null;
+    }
     const cb = new Uint8Array(await c.blob.arrayBuffer()), inf = pkmInfo(cb);
     if (!inf) return null;
     const px = new Uint8ClampedArray(inf.w * inf.h * 4).fill(255);
@@ -4363,6 +4423,7 @@ function dexPaceOf(dx, list) {
   return len && by && first ? { first, ja, superfast, paced } : null;
 }
 
+const JOINED_RE = /\\\[\\\[[^]*\\\]\\\][^]*\\\|[^]*\\\[\\\[[^]*\\\]\\\]/; // an expression of two links joined by "|"
 function readAppCode(dexBufs, arscBuf) {
   let res = new Map();
   if (arscBuf) try { res = readArsc(arscBuf); } catch (e) { /* a bad table: no ids resolve, the rest is still read */ }
@@ -4403,7 +4464,7 @@ function readAppCode(dexBufs, arscBuf) {
               strs.push(s);
               if (s === 'dialog_rewind_option_1') hasRewindKey = true;
               // a regular expression of two links joined by "|": the app's choice, as StorySettings' "choices: joined"
-              if (/\\\[\\\[[^]*\\\]\\\][^]*\\\|[^]*\\\[\\\[[^]*\\\]\\\]/.test(s)) out.joined = true;
+              if (JOINED_RE.test(s)) out.joined = true;
               if (rawNames.has(s)) { used.add(s); if (LOST_SFX.test(s)) lostAt(strs.slice(0, -1)); } // a sound looked up by its name
             } else if (op === 0x14 || op === 0x15) {
               const v = op === 0x14 ? dx.u32(x.i + 2) : (dx.u16(x.i + 2) << 16) >>> 0;
@@ -4938,7 +4999,7 @@ function appStory(story, lang) {
   // (only if they fit the story: one of its names is a tag or a <<d>> speaker in it)
   G.appSpeakers = !!(G.app && G.app.speakers && appSpeakersFit(story, G.app.speakers.names));
   if (G.appSpeakers) { story.speakers = null; story.appNames = G.app.speakers.names.map((x) => String(x).toLowerCase()); }
-  if (G.app && G.app.joined) story.joined = true;
+  if (G.joined || G.app && G.app.joined) story.joined = true;
   // the macros and the picture row its code adds to its engine (appCodeShapes): run on the story's variables
   story.macros = null; story.picRow = null;
   for (const mc of (G.app && G.app.macros) || []) (story.macros = story.macros || Object.create(null))[mc.name] = (e, arg) => appMacro(mc, e, arg, story);
@@ -11930,6 +11991,8 @@ async function startGame(files, stored) {
   G.title = null;
   G.app = null;
   if (files.has(APPCODE)) { try { G.app = JSON.parse(await files.get(APPCODE).blob.text()); } catch (e) { G.app = null; } }
+  G.joined = !!(G.app && G.app.only === 'joined');
+  if (G.joined) G.app = null; // (an iPhone app: its choices' rule only)
   if (!G.twee && G.app) G.app = G.app.skin && (G.app.skin.cell || G.app.skin.hdr) ? { skin: G.app.skin, played: G.app.played, music: G.app.music } : null; // (an engine.js game: its app's look and sounds only)
   if (G.twee) return startTwee(files, stored);
   const engineText = stripBom(await files.get('engine.js').blob.text());
@@ -11939,7 +12002,7 @@ async function startGame(files, stored) {
   for (const l of langs) h = fnv(l + ':' + files.get('waypoints_' + l + '.json').blob.size, h);
   G.gameId = h.toString(36);
   let styles = {};
-  if (stylesText) { try { styles = JSON.parse(stylesText); } catch (e) { toast('styles.json is not valid JSON; using plain styles.'); } }
+  if (stylesText) { try { styles = parseJson(stylesText); } catch (e) { toast('styles.json is not valid JSON; using plain styles.'); } }
   setupStyles(styles);
   await setupAssets();
   applySkin();
@@ -12018,7 +12081,7 @@ async function handleInput(list) {
   startMsg('Reading files …');
   try {
     const cands = await gather(list, (t) => startMsg(t));
-    if (!cands.length) throw new Error('None of these files is a story. Drop the game\'s package (.apk, .xapk, .apks or .apkm, or a .zip of its split APKs), or a Twee story file of your own (.twee, .tw or .txt).');
+    if (!cands.length) throw new Error('None of these files is a story. Drop the game\'s package (.apk, .xapk, .apks or .apkm, a .zip of its split APKs, or an .ipa), or a Twee story file of your own (.twee, .tw or .txt).');
     const files = await selectFiles(cands, (t) => startMsg(t));
     const v = validate(files);
     if (v.missing.length) throw new Error('Some required files are missing:\n• ' + v.missing.join('\n• '));

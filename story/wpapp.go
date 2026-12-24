@@ -72,7 +72,7 @@ func (c *conv) options(opt WaypointsOptions) {
 	}
 	if opt.Styles != nil {
 		var m map[string]json.RawMessage
-		if json.Unmarshal(opt.Styles, &m) == nil {
+		if json.Unmarshal(NoLastCommas(opt.Styles), &m) == nil {
 			c.styles = map[string]bool{}
 			for k := range m {
 				c.styles[k] = true

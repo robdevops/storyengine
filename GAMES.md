@@ -101,7 +101,8 @@ Random playthroughs of the packages tested so far, with seed 1, 100
 runs per story and at most 10000 steps per run (README, "Random
 playthroughs"). A package is named by the first 12 digits of its
 SHA-256, and has a row per story: each language, and each extra story
-as "extra 1". Endings are those reached out of those listed.
+as "extra 1". Endings are those reached out of those listed. An iPhone
+package (`.ipa`) is marked so; the others are for Android or a computer.
 
 | Checksum | Game | Language | Endings | Errors | Stuck | Never offered |
 |----------|------|----------|--------:|-------:|------:|--------------:|
@@ -182,6 +183,104 @@ as "extra 1". Endings are those reached out of those listed.
 | 91344b3e0351 | Dead City | de | 2/2 | 0 | 0 | 0 |
 | 91344b3e0351 | Dead City | ru | 2/2 | 0 | 0 | 0 |
 | 91344b3e0351 | Dead City | pt | 2/2 | 0 | 0 | 0 |
+| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | zh | 3/3 | 0 | 0 | 77 |
+| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | de | 3/3 | 0 | 0 | 78 |
+| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | en | 3/3 | 0 | 0 | 78 |
+| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | fr | 3/3 | 0 | 0 | 78 |
+| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | ja | 3/3 | 0 | 0 | 78 |
+| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | ru | 3/3 | 0 | 0 | 78 |
+| 48a352ad48a5 | Lifeline: Halfway to Infinity (iPhone) | zh | 1/3 | 0 | 0 | 726 |
+| 48a352ad48a5 | Lifeline: Halfway to Infinity (iPhone) | de | 1/3 | 0 | 0 | 726 |
+| 48a352ad48a5 | Lifeline: Halfway to Infinity (iPhone) | en | 1/3 | 0 | 0 | 726 |
+| 48a352ad48a5 | Lifeline: Halfway to Infinity (iPhone) | es | 1/3 | 0 | 0 | 726 |
+| 48a352ad48a5 | Lifeline: Halfway to Infinity (iPhone) | fr | 1/3 | 0 | 0 | 726 |
+| 48a352ad48a5 | Lifeline: Halfway to Infinity (iPhone) | it | 1/3 | 0 | 0 | 726 |
+| 48a352ad48a5 | Lifeline: Halfway to Infinity (iPhone) | ja | 1/3 | 0 | 0 | 726 |
+| 48a352ad48a5 | Lifeline: Halfway to Infinity (iPhone) | ru | 1/3 | 0 | 0 | 726 |
+| 43328ce25f66 | Lifeline: Crisis Line (iPhone) | zh | 1/3 | 0 | 0 | 776 |
+| 43328ce25f66 | Lifeline: Crisis Line (iPhone) | de | 1/3 | 0 | 0 | 776 |
+| 43328ce25f66 | Lifeline: Crisis Line (iPhone) | en | 1/3 | 0 | 0 | 776 |
+| 43328ce25f66 | Lifeline: Crisis Line (iPhone) | fr | 1/3 | 0 | 0 | 776 |
+| 43328ce25f66 | Lifeline: Crisis Line (iPhone) | ja | 1/3 | 0 | 0 | 776 |
+| 43328ce25f66 | Lifeline: Crisis Line (iPhone) | ru | 1/3 | 0 | 0 | 776 |
+| f4fe0a06e5b5 | Lifeline (iPhone) | zh | 3/3 | 0 | 0 | 48 |
+| f4fe0a06e5b5 | Lifeline (iPhone), extra 1 | zh | 1/1 | 0 | 0 | 0 |
+| f4fe0a06e5b5 | Lifeline (iPhone) | de | 3/3 | 0 | 0 | 48 |
+| f4fe0a06e5b5 | Lifeline (iPhone), extra 1 | de | 1/1 | 0 | 0 | 0 |
+| f4fe0a06e5b5 | Lifeline (iPhone) | en | 3/3 | 0 | 0 | 48 |
+| f4fe0a06e5b5 | Lifeline (iPhone), extra 1 | en | 1/1 | 0 | 0 | 0 |
+| f4fe0a06e5b5 | Lifeline (iPhone) | es | 3/3 | 0 | 0 | 48 |
+| f4fe0a06e5b5 | Lifeline (iPhone), extra 1 | es | 1/1 | 0 | 0 | 0 |
+| f4fe0a06e5b5 | Lifeline (iPhone) | fr | 3/3 | 0 | 0 | 48 |
+| f4fe0a06e5b5 | Lifeline (iPhone), extra 1 | fr | 1/1 | 0 | 0 | 0 |
+| f4fe0a06e5b5 | Lifeline (iPhone) | ja | 3/3 | 0 | 0 | 48 |
+| f4fe0a06e5b5 | Lifeline (iPhone), extra 1 | ja | 1/1 | 0 | 0 | 0 |
+| f4fe0a06e5b5 | Lifeline (iPhone) | ko | 3/3 | 0 | 0 | 48 |
+| f4fe0a06e5b5 | Lifeline (iPhone), extra 1 | ko | 1/1 | 0 | 0 | 0 |
+| f4fe0a06e5b5 | Lifeline (iPhone) | ru | 3/3 | 0 | 0 | 48 |
+| f4fe0a06e5b5 | Lifeline (iPhone), extra 1 | ru | 1/1 | 0 | 0 | 0 |
+| 50cd40351cae | Lifeline: Beside You in Time (iPhone) | en | 2 of 2 | 0 | 0 | 216 |
+| fbb8afbbf5cf | Lifeline: Flatline (iPhone) | zh | 2/4 | 0 | 0 | 942 |
+| fbb8afbbf5cf | Lifeline: Flatline (iPhone) | de | 2/4 | 0 | 0 | 938 |
+| fbb8afbbf5cf | Lifeline: Flatline (iPhone) | en | 2/4 | 0 | 0 | 938 |
+| fbb8afbbf5cf | Lifeline: Flatline (iPhone) | fr | 2/4 | 0 | 0 | 942 |
+| fbb8afbbf5cf | Lifeline: Flatline (iPhone) | ja | 2/4 | 0 | 0 | 938 |
+| fbb8afbbf5cf | Lifeline: Flatline (iPhone) | ru | 2/4 | 0 | 0 | 938 |
+| 50c83d0242ea | Lifeline: Whiteout (iPhone) | de | 10/27 | 0 | 0 | 138 |
+| 50c83d0242ea | Lifeline: Whiteout (iPhone) | en | 10/27 | 0 | 0 | 138 |
+| 50c83d0242ea | Lifeline: Whiteout (iPhone) | es | 10/27 | 0 | 0 | 138 |
+| 50c83d0242ea | Lifeline: Whiteout (iPhone) | fr | 10/27 | 0 | 0 | 138 |
+| 50c83d0242ea | Lifeline: Whiteout (iPhone) | it | 10/27 | 0 | 0 | 138 |
+| 50c83d0242ea | Lifeline: Whiteout (iPhone) | ja | 10/27 | 0 | 0 | 138 |
+| 50c83d0242ea | Lifeline: Whiteout (iPhone) | ru | 10/27 | 0 | 0 | 138 |
+| 50c83d0242ea | Lifeline: Whiteout (iPhone) | zh | 10/27 | 0 | 0 | 138 |
+| 09347a640a71 | Lifeline: Silent Night (iPhone) | zh | 4/5 | 0 | 0 | 52 |
+| 09347a640a71 | Lifeline: Silent Night (iPhone) | de | 4/5 | 0 | 0 | 52 |
+| 09347a640a71 | Lifeline: Silent Night (iPhone) | en | 4/5 | 0 | 0 | 52 |
+| 09347a640a71 | Lifeline: Silent Night (iPhone) | fr | 4/5 | 0 | 0 | 52 |
+| 09347a640a71 | Lifeline: Silent Night (iPhone) | ja | 4/5 | 0 | 0 | 52 |
+| 09347a640a71 | Lifeline: Silent Night (iPhone) | ko | 4/5 | 0 | 0 | 52 |
+| 09347a640a71 | Lifeline: Silent Night (iPhone) | ru | 4/5 | 0 | 0 | 52 |
+| 52577eaf8ef4 | Lifeline (iPhone) | zh | 3/3 | 0 | 0 | 48 |
+| 52577eaf8ef4 | Lifeline (iPhone), extra 1 | zh | 1/1 | 0 | 0 | 0 |
+| 52577eaf8ef4 | Lifeline (iPhone) | de | 3/3 | 0 | 0 | 48 |
+| 52577eaf8ef4 | Lifeline (iPhone), extra 1 | de | 1/1 | 0 | 0 | 0 |
+| 52577eaf8ef4 | Lifeline (iPhone) | en | 3/3 | 0 | 0 | 48 |
+| 52577eaf8ef4 | Lifeline (iPhone), extra 1 | en | 1/1 | 0 | 0 | 0 |
+| 52577eaf8ef4 | Lifeline (iPhone) | es | 3/3 | 0 | 0 | 48 |
+| 52577eaf8ef4 | Lifeline (iPhone), extra 1 | es | 1/1 | 0 | 0 | 0 |
+| 52577eaf8ef4 | Lifeline (iPhone) | fr | 3/3 | 0 | 0 | 48 |
+| 52577eaf8ef4 | Lifeline (iPhone), extra 1 | fr | 1/1 | 0 | 0 | 0 |
+| 52577eaf8ef4 | Lifeline (iPhone) | ja | 3/3 | 0 | 0 | 48 |
+| 52577eaf8ef4 | Lifeline (iPhone), extra 1 | ja | 1/1 | 0 | 0 | 0 |
+| 52577eaf8ef4 | Lifeline (iPhone) | ko | 3/3 | 0 | 0 | 48 |
+| 52577eaf8ef4 | Lifeline (iPhone), extra 1 | ko | 1/1 | 0 | 0 | 0 |
+| 52577eaf8ef4 | Lifeline (iPhone) | ru | 3/3 | 0 | 0 | 48 |
+| 52577eaf8ef4 | Lifeline (iPhone), extra 1 | ru | 1/1 | 0 | 0 | 0 |
+| eaf05722b53b | Lifeline (iPhone) | zh | 2/3 | 0 | 0 | 48 |
+| eaf05722b53b | Lifeline (iPhone), extra 1 | zh | 1/1 | 0 | 0 | 0 |
+| eaf05722b53b | Lifeline (iPhone) | de | 2/3 | 0 | 0 | 48 |
+| eaf05722b53b | Lifeline (iPhone), extra 1 | de | 1/1 | 0 | 0 | 0 |
+| eaf05722b53b | Lifeline (iPhone) | en | 2/3 | 0 | 0 | 48 |
+| eaf05722b53b | Lifeline (iPhone), extra 1 | en | 1/1 | 0 | 0 | 0 |
+| eaf05722b53b | Lifeline (iPhone) | fr | 2/3 | 0 | 0 | 48 |
+| eaf05722b53b | Lifeline (iPhone), extra 1 | fr | 1/1 | 0 | 0 | 0 |
+| eaf05722b53b | Lifeline (iPhone) | ja | 2/3 | 0 | 0 | 48 |
+| eaf05722b53b | Lifeline (iPhone), extra 1 | ja | 1/1 | 0 | 0 | 0 |
+| eaf05722b53b | Lifeline (iPhone) | ru | 2/3 | 0 | 0 | 48 |
+| eaf05722b53b | Lifeline (iPhone), extra 1 | ru | 1/1 | 0 | 0 | 0 |
+| 9fca5bc68878 | Lifeline (iPhone) | zh | 2/3 | 0 | 0 | 48 |
+| 9fca5bc68878 | Lifeline (iPhone), extra 1 | zh | 1/1 | 0 | 0 | 0 |
+| 9fca5bc68878 | Lifeline (iPhone) | de | 2/3 | 0 | 0 | 48 |
+| 9fca5bc68878 | Lifeline (iPhone), extra 1 | de | 1/1 | 0 | 0 | 0 |
+| 9fca5bc68878 | Lifeline (iPhone) | en | 2/3 | 0 | 0 | 48 |
+| 9fca5bc68878 | Lifeline (iPhone), extra 1 | en | 1/1 | 0 | 0 | 0 |
+| 9fca5bc68878 | Lifeline (iPhone) | fr | 2/3 | 0 | 0 | 48 |
+| 9fca5bc68878 | Lifeline (iPhone), extra 1 | fr | 1/1 | 0 | 0 | 0 |
+| 9fca5bc68878 | Lifeline (iPhone) | ja | 2/3 | 0 | 0 | 48 |
+| 9fca5bc68878 | Lifeline (iPhone), extra 1 | ja | 1/1 | 0 | 0 | 0 |
+| 9fca5bc68878 | Lifeline (iPhone) | ru | 2/3 | 0 | 0 | 48 |
+| 9fca5bc68878 | Lifeline (iPhone), extra 1 | ru | 1/1 | 0 | 0 | 0 |
 
 The Dead City package is a Play Store split zip (versionCode 26):
 91344b3e0351 is the zip as one owner saved it, and its `base.apk`,

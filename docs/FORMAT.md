@@ -575,8 +575,8 @@ for it, with these differences:
   most of them have (`StoryData_XX.txt`), not drafts by other names, nor
   waypoints and categories files left beside them with no `lle.js`. A
   watch app or extension inside the app is left out.
-- **Strings files** are JSON, not Android XML, and can end in a comma
-  after the last entry.
+- **Strings files** are JSON, not Android XML; they and `styles.json`
+  can have a comma after the last entry.
 - **App id, version and build** are its `Info.plist`'s
   `CFBundleIdentifier`, `CFBundleShortVersionString` and
   `CFBundleVersion`. The app's own name is `CFBundleDisplayName`, from
@@ -586,7 +586,8 @@ for it, with these differences:
   rows, status header or map screen. What is still derived is below
   (Passages derived from a package).
 - **The web player** shows it in its own plain look: an iPhone app has
-  no Android layouts and resources to draw its own from.
+  no Android layouts and resources to draw its own from. (A node-graph
+  story's screens are in its data files, and are drawn.)
 
 The executable of an app from the App Store is encrypted; its story
 files are not. With an encrypted one, `choices: joined` isn't found
