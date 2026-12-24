@@ -150,7 +150,8 @@ func reportStoryError(err error, report []func(error)) {
 // scanFolder is the variants of the folder story in dir, by id, and
 // notes on the files in it that it leaves out. A folder with a game in
 // it is read from the game: the first of its game packages that has a
-// story, a slim copy before its full package (slimFirst), else its Unity
+// story, a slim copy before its full package (slimFirst) and a game's
+// Android package before its iPhone one (androidFirst), else its Unity
 // build; story files beside the game are left out.
 // A folder with no game is read from its own story files.
 func scanFolder(dir string, report ...func(error)) ([]variant, []string) {
@@ -175,7 +176,12 @@ func scanFolder(dir string, report ...func(error)) ([]variant, []string) {
 	pkgs, refused := without32(packagesIn(dir, entries))
 	notes = append(notes, refused...)
 	pkgs, why := slimFirst(pkgs)
+	pkgs, android := androidFirst(pkgs)
 	for _, p := range pkgs {
+		if slices.Contains(android[p], used) {
+			notes = append(notes, iphoneBesideNote(p, filepath.Base(used)))
+			continue
+		}
 		if used != "" && why[p] != "" {
 			notes = append(notes, p+": "+why[p])
 			continue
@@ -503,7 +509,13 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 		dir = filepath.Dir(label)
 	}
 	refused := false // vs is empty as its package is a 32-bit iPhone app
+	beside := false  // or as it is the iPhone app of a game whose Android package is read: nothing is wrong
 	for _, n := range notes {
+		if len(vs) == 0 && isIPhoneBesideNote(n) {
+			beside = true
+			shown(out, "%s\n", n)
+			continue
+		}
 		if isOnly32Note(n) {
 			if refused = len(vs) == 0; refused {
 				critical(out, "%s\n", n)
@@ -525,6 +537,9 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 	}
 	if refused {
 		return 1
+	}
+	if beside {
+		return 0
 	}
 	if len(vs) == 0 {
 		if isPackage(label) && dir != "" {

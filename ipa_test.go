@@ -209,6 +209,61 @@ func TestDroppedInIPhone(t *testing.T) {
 	}
 }
 
+// TestIPhoneBeside: a game's iPhone package beside its Android one is no
+// error: check says why it is left out and passes, and the log says so.
+// In a game's folder the Android one is read too, whatever their names,
+// with the folder's ids; the order by name stays for other packages, and
+// the iPhone one is read when the Android one has no story.
+func TestIPhoneBeside(t *testing.T) {
+	const why = "left out: it is the iPhone app of the same game as b.apk"
+	ipa := ipaOf(t, "com.example2.alicepicnicaapl", ipaTwee())
+	droid := remoteApk("com.example.alicepicnicgoog", "1.0")
+	apk := zipOf(t, droid)
+	for folder, id := range map[string]string{"": "alicepicnic_en", "outing": "outing_en"} {
+		r := newRig(t, nil)
+		dir := filepath.Join(r.dir, "stories", folder)
+		writeFiles(t, dir, map[string]string{"a.ipa": ipa, "b.apk": apk})
+		r.restart(nil)
+		if line := filepath.Join(folder, "a.ipa") + ": " + why; r.s.stories[id] == nil || strings.Count(r.logs.String(), line) != 1 {
+			t.Errorf("folder %q: story %v, log\n%s", folder, r.s.stories[id] != nil, r.logs)
+		}
+		path := filepath.Join(dir, "a.ipa")
+		if out, code := checkOut("-q", path); code != 0 || !strings.HasPrefix(out, path+": "+why+"\n") || strings.Contains(out, "no story in it") || strings.Contains(out, "error") {
+			t.Errorf("check %s: %d, %q", path, code, out)
+		}
+	}
+
+	noStory := map[string]string{"assets/picture.bin": "none"}
+	for n, b := range droid {
+		if !strings.HasPrefix(n, "assets/") {
+			noStory[n] = b
+		}
+	}
+	other := zipOf(t, remoteApk("com.example.bobpicnic", "1.0"))
+	for _, c := range []struct {
+		name  string
+		files map[string]string
+		read  string
+	}{
+		{"the same game", map[string]string{"a.ipa": ipa, "b.apk": apk}, "b.apk"},
+		{"two Android ones", map[string]string{"a.ipa": ipa, "b.apk": apk, "c.apk": apk}, "b.apk"},
+		{"another game's", map[string]string{"a.ipa": ipa, "b.apk": other}, "a.ipa"},
+		{"another game's first", map[string]string{"a.apk": other, "b.ipa": ipa, "c.apk": apk}, "a.apk"},
+		{"no story in the Android one", map[string]string{"a.ipa": ipa, "b.apk": zipOf(t, noStory)}, "a.ipa"},
+		{"Android ones only", map[string]string{"a.apk": apk, "b.apk": apk}, "a.apk"},
+	} {
+		dir := filepath.Join(t.TempDir(), "picnic")
+		writeFiles(t, dir, c.files)
+		vs, notes := scanFolder(dir)
+		if len(vs) == 0 || filepath.Base(vs[0].archive) != c.read || !strings.HasPrefix(vs[0].id, "picnic_") {
+			t.Errorf("%s: %d stories, notes %q", c.name, len(vs), notes)
+		}
+		if got := slices.ContainsFunc(notes, isIPhoneBesideNote); got != (c.read == "b.apk") {
+			t.Errorf("%s: notes %q", c.name, notes)
+		}
+	}
+}
+
 // TestTranslationOver: a translation put beside a package takes the
 // place of its own story in that language, untranslated lines in
 // English; corrections only change it.

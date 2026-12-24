@@ -178,14 +178,14 @@ func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dro
 		case app != "" && apps[app] != "":
 			notes = append(notes, fmt.Sprintf("%s: left out: it is the same app as the game folder %s/, %s", path, apps[app], app))
 			continue
+		case iphone[path] && games[appGame(app)] != "": // the game's Android package keeps the id, and the saves
+			notes = append(notes, iphoneBesideNote(path, games[appGame(app)]))
+			continue
 		case key != "" && why[path] != "":
 			notes = append(notes, path+": "+why[path])
 			continue
 		case app != "" && read[key] != "":
 			notes = append(notes, fmt.Sprintf("%s: left out: it is the same app as %s, %s", path, read[key], app))
-			continue
-		case iphone[path] && games[appGame(app)] != "": // the game's Android package keeps the id, and the saves
-			notes = append(notes, fmt.Sprintf("%s: left out: it is the iPhone app of the same game as %s", path, games[appGame(app)]))
 			continue
 		case unity != "" && read[key] != "": // the same game built for another system
 			notes = append(notes, fmt.Sprintf("%s: left out: it is the same Unity game as %s, %s", path, read[key], unity))

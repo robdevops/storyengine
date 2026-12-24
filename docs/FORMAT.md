@@ -550,8 +550,9 @@ packages, below).
 - A game folder holds the game only: a Twee file beside
   the package is left out, with a note; put a story of your own in a
   folder of its own. Of two packages, the first with story files is
-  read: `base.apk`, then the others by name. Hidden files, like
-  `._game.zip`, are not packages.
+  read: `base.apk`, then the others by name, but a game's Android
+  package before its iPhone one (the same game's as in the stories
+  folder, below). Hidden files, like `._game.zip`, are not packages.
 - A package file can also go in the stories folder itself, with no
   folder of its own (below).
 - A game for a computer made in Unity with Fungus is a package too: its
@@ -598,7 +599,7 @@ for it, with these differences:
 code, as those for old iPhones had, is refused, and so is a slim copy
 of one that has its executable. `storyengine check`, `slim` and
 `playthrough`, and the log at a start or a reload, say `a 32-bit iPhone
-app: storyengine needs a 64-bit one`. One with both 32- and 64-bit code
+app: storyengine needs a 64-bit one`, as the web player does. One with both 32- and 64-bit code
 is read. A refused package counts for nothing beside others: a 64-bit
 or Android package of the same game in the folder is read.
 
@@ -636,7 +637,9 @@ stays the same when the file is renamed:
   is.
 - An iPhone package whose first id is also an Android package's there,
   or a game folder's package's, is the same game's: it is left out and
-  the Android one read, as more is read from that.
+  the Android one read, as more is read from that. The log and
+  `storyengine check` say so in a line, `game.ipa: left out: it is the
+  iPhone app of the same game as game.apk`, and it is no error.
 - A package with no manifest, or one that can't be read, takes its
   file's name: `Alice Game.zip` is `alice-game`.
 - A zipped Unity build takes its product name, which its data folder or

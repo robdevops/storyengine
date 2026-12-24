@@ -259,6 +259,52 @@ func without32(pkgs []string) ([]string, []string) {
 	return out, notes
 }
 
+// iphoneBeside is why an iPhone package is left out beside its game's
+// Android one, before that package's name.
+const iphoneBeside = "left out: it is the iPhone app of the same game as "
+
+// iphoneBesideNote is the note that the iPhone package at path is left
+// out for the package or game folder by, of the same game.
+func iphoneBesideNote(path, by string) string { return path + ": " + iphoneBeside + by }
+
+// isIPhoneBesideNote reports whether the note n is an iphoneBesideNote.
+func isIPhoneBesideNote(n string) bool { return strings.Contains(n, ": "+iphoneBeside) }
+
+// androidFirst is the package files pkgs of a game's folder, in the order
+// they are tried, with the Android packages of an iPhone one's game, told
+// by their apps' first ids as in droppedIn, moved to just before it, and
+// the rest as they are; and those Android packages, by the iPhone one's
+// path.
+func androidFirst(pkgs []string) ([]string, map[string][]string) {
+	if len(pkgs) < 2 {
+		return pkgs, nil
+	}
+	iphone, android := map[string]string{}, map[string][]string{} // the game of each, and the packages of each game
+	for _, p := range pkgs {
+		m := readAppMeta(p)
+		if id := appGame(m.id); m.platform == iosPlatform {
+			iphone[p] = id
+		} else if id != "" {
+			android[id] = append(android[id], p)
+		}
+	}
+	var out []string
+	beside := map[string][]string{}
+	for _, p := range pkgs {
+		if as := android[iphone[p]]; len(as) > 0 {
+			beside[p] = as
+			out = append(out, as...)
+		}
+		out = append(out, p)
+	}
+	seen := map[string]bool{}
+	return slices.DeleteFunc(out, func(p string) bool {
+		was := seen[p]
+		seen[p] = true
+		return was
+	}), beside
+}
+
 // isAPK reports whether z has an app's own files, an APK's or an iPhone
 // app's (appView): else it can be a zip of APKs.
 func isAPK(z *zip.Reader) bool {
