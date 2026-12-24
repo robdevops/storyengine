@@ -31,6 +31,8 @@ import (
 // playthrough and the endings it has found. srv speaks to the bot, and
 // holds the outbox it reads.
 type server struct {
+	reloading sync.Mutex // held while the stories are reloaded: scans never overlap
+
 	cfg   config
 	clock clock
 	log   engineLogger
@@ -223,7 +225,7 @@ func openServer(cfg config, clk clock, logger *log.Logger) (*server, saved, erro
 	}
 	setAPKDir(filepath.Join(cfg.StateDir, "story-cache", "apk"))
 	setUnityLangDir(filepath.Join(cfg.StateDir, "story-cache", "unity-langs"))
-	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Tools: s.tools(), Now: clk.Now, Changed: s.saveLoaded})
+	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Tools: s.tools(), Now: clk.Now, Changed: s.saveLoaded, Reload: s.botReload})
 	s.log = engineLogger{srv: s.srv, local: logger}
 	var st saved
 	if _, err := s.doc.Load(&st); err != nil {

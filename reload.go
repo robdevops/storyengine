@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -142,7 +143,7 @@ func reloadDir(dir string) (string, error) {
 	return dir, nil
 }
 
-// Serve one local request at a time so scans never overlap.
+// Serve one local request at a time.
 func (s *server) listenReload() (net.Listener, error) {
 	path := filepath.Join(s.cfg.StateDir, reloadSocket)
 	l, err := net.Listen("unix", path)
@@ -255,9 +256,28 @@ func (s *server) reload() (int, error) {
 	return done.added, err
 }
 
+// botReload is a reload the bot asked for, being told to reload itself
+// (systemctl reload signalbot): what it did goes to the bot's log.
+func (s *server) botReload(ctx context.Context) error {
+	select {
+	case <-s.loaded:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	done, err := s.reloadProgress(nil)
+	if err != nil {
+		s.log.Log("warning", "reload failed: "+err.Error())
+		return err
+	}
+	s.log.Log("notice", "reload: "+done.String())
+	return nil
+}
+
 // reloadProgress is reload, calling progress, if it isn't nil, as the
 // scan reads each thing in the stories folder (loadStories).
 func (s *server) reloadProgress(progress func(done, total int, name string)) (reloaded, error) {
+	s.reloading.Lock()
+	defer s.reloading.Unlock()
 	next := &server{cfg: s.cfg, log: s.log, srv: s.srv, clock: s.clock, stories: map[string]*story.Story{}, progress: progress}
 	if err := next.loadStories(); err != nil {
 		return reloaded{}, err
