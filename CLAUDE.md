@@ -126,3 +126,16 @@ runtime from the game's own decompiled copy, not the latest release,
 since versions differ in small ways. The driver prints only hashes and
 counts, never story text, and pins its number formatting to one
 culture.
+
+## Stop only what the owner names
+
+When the owner says "stop", "hold that" or the like, stop only the
+piece of work they named; everything else keeps running.
+
+- If it could mean more than one piece of work, ask which one before
+  stopping anything.
+- If a stop also ends other work, say so at once and name it. Resume
+  it from its saved progress when the owner has said to carry on, and
+  never report it as still running.
+- Holding a push or a publish holds only that step, not the work
+  leading up to it.
