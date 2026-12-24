@@ -837,7 +837,8 @@ in a folder, not a zip, has none.
     before a part's first knot has no name, so no fix can name it, nor
     can that of a name two parts have. N counts in the English; where
     the language's knot has another number of pieces, the fix is
-    skipped;
+    skipped, but in a translation with a `base` that translates the
+    whole knot (below);
   - `S:KEY`, the strings file's `KEY`. A `text` fix of a key the
     English has and the language's strings file lacks adds it. In a
     Unity build, the key the game itself has for a text:
@@ -930,6 +931,31 @@ that differ alone. The ids and `en` are the English ones, as ever, and
 a line's code has to match the base's. Both are then listed, each with
 its own button. A corrections file, in contrast, changes the language it
 is for.
+
+Compiled ink: where a knot's pieces are more, or fewer, in the base
+than in the English, ids can't tell which piece of the base is meant.
+The file's fixes of such a knot are used only all together: if there is
+one that can be applied for every piece of the English knot a
+translation needs (each with a letter in it, its speaker's name included, that is
+neither a direction to the app nor a string the story compares or
+keeps), the story has the English knot, with those fixes in it, in
+place of the base's. Their code has then to match the English. A piece
+with no letters, an emoji say, needs no fix and is the English one.
+If any piece lacks its fix, the knot stays the base's and all its fixes
+are skipped, counted as other. So they are if the English knot would
+not fit in the base's story, that is, where:
+
+- the base has no such knot, or none with text in it, or its knots of
+  one part are those of two English parts;
+- the English knot leads to, or counts the visits of, a knot, stitch or
+  label the base lacks, or other knots of the base lead to, or count, a
+  stitch or label of that knot which the English one lacks, unless both
+  knots are taken from the English;
+- a variable the English knot uses is not one of the base's, or is of
+  another kind, or the base's knot sets one that the English doesn't;
+- the two compare or keep different strings;
+- the two parts are of different ink versions, or either can't be
+  played.
 
 **In place of a language the package has.** A `"kind": "translation"`
 file for a language the package has a story in, but English, replaces

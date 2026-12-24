@@ -3,12 +3,14 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"unicode"
 
+	"github.com/robdevops/storyengine/internal/ink"
 	"github.com/robdevops/storyengine/internal/inkchat"
 )
 
@@ -16,7 +18,9 @@ import (
 // T:KNOT#N replaces the Nth piece of text of the knot the author named
 // KNOT, and one of S:KEY a string of its strings table. What of a piece
 // is the story's code, its speaker prefix or a direction to the app,
-// stays. See docs/FORMAT.md.
+// stays. In a translation made from another of the package's languages, a
+// knot with another number of pieces there is the English one, if it is
+// translated whole. See docs/FORMAT.md.
 
 // inkText is a "^text" string of an ink part: its node, and whether it
 // is a value the story computes with, not one it shows.
@@ -29,6 +33,7 @@ type inkText struct {
 // ones left out, and the part they are in.
 type inkKnot struct {
 	doc   *jfile
+	n     *jnode
 	path  string
 	texts []inkText
 }
@@ -61,7 +66,7 @@ func inkKnots(paths []string, read func(string) ([]byte, error)) (map[string]ink
 		}
 		top := root.kids[len(root.kids)-1]
 		for i, name := range top.keys {
-			k := inkKnot{doc: doc, path: p}
+			k := inkKnot{doc: doc, n: top.kids[i], path: p}
 			k.collect(top.kids[i])
 			if len(k.texts) == 0 {
 				continue
@@ -234,6 +239,121 @@ func spaced(was, text string) string {
 	return was[:i] + strings.TrimSpace(text) + was[i+len(in):]
 }
 
+// needsFix reports whether piece n of k says something a translation
+// translates.
+func (k inkKnot) needsFix(n int, directives inkchat.Directives) bool {
+	s, _ := k.text(n)
+	_, words := directives.Code(s)
+	return words && !k.texts[n].value && hasLetter(s)
+}
+
+// fixText is the edit of piece n of k that gives it text, or false if it
+// can't have it: the piece's code would change, or it is one the story
+// computes with.
+func (k inkKnot) fixText(n int, text string, directives inkchat.Directives) (fixEdit, bool) {
+	was, _ := k.text(n)
+	code, words := directives.Code(was)
+	if now, _ := directives.Code(text); !words || k.texts[n].value || now != code || strings.ContainsAny(text, "\r\n\x00") {
+		return fixEdit{}, false
+	}
+	x := k.texts[n].n
+	return fixEdit{x.start, x.end, jsonString("^" + spaced(was, text))}, true
+}
+
+// values is the set of strings k computes with, sorted.
+func (k inkKnot) values() []string {
+	var out []string
+	for n, t := range k.texts {
+		if t.value {
+			s, _ := k.text(n)
+			out = append(out, s)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// inkSwap is the fixes of a knot that has another number of pieces of
+// text in the language a translation is made from than in English: they
+// can be used only in the English knot, taken whole in place of that
+// language's.
+type inkSwap struct {
+	edits map[int]fixEdit // by piece, of the English file
+	code  int             // fixes that would change a piece's code
+	other int             // second fixes of a piece
+}
+
+// add adds a fix of piece n of k, the English knot.
+func (s *inkSwap) add(k inkKnot, n int, text string, directives inkchat.Directives) {
+	if _, ok := s.edits[n]; ok {
+		s.other++
+	} else if e, ok := k.fixText(n, text, directives); ok {
+		s.edits[n] = e
+	} else {
+		s.code++
+	}
+}
+
+// skipped is how many fixes s has, none of them used.
+func (s *inkSwap) skipped() int { return len(s.edits) + s.code + s.other }
+
+// knot is k, the English knot, with the fixes in it.
+func (s *inkSwap) knot(k inkKnot) []byte {
+	var edits []fixEdit
+	for _, e := range s.edits {
+		edits = append(edits, fixEdit{e.start - k.n.start, e.end - k.n.start, e.value})
+	}
+	return (&jfile{b: k.doc.b[k.n.start:k.n.end]}).edit(edits)
+}
+
+// swappable is which of swaps, by knot, can be made in target, the
+// language's knots: those with a fix for every piece of the English
+// knot, of en, that needs one, whose strings the story computes with are
+// the language's too, and whose English knot fits in the language's
+// story (ink.Program.Exchange).
+func swappable(swaps map[string]*inkSwap, target, en map[string]inkKnot, directives inkchat.Directives) map[string]bool {
+	names := map[string][]string{} // by the language's part
+	for name, s := range swaps {
+		k, t := en[name], target[name]
+		whole := t.n != nil && name != ink.GlobalDeclName && len(s.edits) > 0
+		for n := 0; whole && n < len(k.texts); n++ {
+			_, ok := s.edits[n]
+			whole = ok || !k.needsFix(n, directives)
+		}
+		if whole && slices.Equal(k.values(), t.values()) {
+			names[t.path] = append(names[t.path], name)
+		}
+	}
+	out := map[string]bool{}
+	if len(names) == 0 {
+		return out
+	}
+	from := map[string]*jfile{} // each part's English one, by its knots' names; nil if they are in two
+	for name, t := range target {
+		if k, ok := en[name]; ok {
+			if was, ok := from[t.path]; ok && was != k.doc {
+				k.doc = nil
+			}
+			from[t.path] = k.doc
+		}
+	}
+	for path, names := range names {
+		if from[path] == nil {
+			continue
+		}
+		theirs, err := ink.Load(from[path].b)
+		if err != nil {
+			continue
+		}
+		ours, err := ink.Load(target[names[0]].doc.b)
+		if err != nil {
+			continue
+		}
+		maps.Copy(out, ours.Exchange(theirs, names))
+	}
+	return out
+}
+
 // applyInk is apply for a compiled-ink story's fixes.
 func (f *fixSet) applyInk(fixes []fix) {
 	target, err := inkKnots(f.ti, f.read)
@@ -252,6 +372,7 @@ func (f *fixSet) applyInk(fixes []fix) {
 	edits := map[string][]fixEdit{}
 	docs := map[string]*jfile{}
 	seen := map[string]bool{}
+	swaps := map[string]*inkSwap{}
 	fixedStrs := false
 	for _, fx := range fixes {
 		id, ok := parseFixID(fx.ID)
@@ -278,21 +399,39 @@ func (f *fixSet) applyInk(fixes []fix) {
 		} else {
 			k := target[id.key]
 			if len(k.texts) != len(en[id.key].texts) { // its Nth is perhaps another piece
-				f.counts.other++
+				if f.base == "" {
+					f.counts.other++
+					continue
+				}
+				if swaps[id.key] == nil {
+					swaps[id.key] = &inkSwap{edits: map[int]fixEdit{}}
+				}
+				swaps[id.key].add(en[id.key], id.n, text, directives)
 				continue
 			}
-			was, _ := k.text(id.n)
-			code, words := directives.Code(was)
-			if now, _ := directives.Code(text); !words || k.texts[id.n].value || now != code || strings.ContainsAny(text, "\r\n\x00") {
+			e, ok := k.fixText(id.n, text, directives)
+			if !ok {
 				f.counts.code++
 				continue
 			}
-			n := k.texts[id.n].n
 			docs[k.path] = k.doc
-			edits[k.path] = append(edits[k.path], fixEdit{n.start, n.end, jsonString("^" + spaced(was, text))})
+			edits[k.path] = append(edits[k.path], e)
 		}
 		seen[fx.ID] = true
 		f.counts.applied++
+	}
+	swapped := swappable(swaps, target, en, directives)
+	for name, s := range swaps {
+		if !swapped[name] {
+			f.counts.other += s.skipped()
+			continue
+		}
+		k := target[name]
+		docs[k.path] = k.doc
+		edits[k.path] = append(edits[k.path], fixEdit{k.n.start, k.n.end, s.knot(en[name])})
+		f.counts.applied += len(s.edits)
+		f.counts.code += s.code
+		f.counts.other += s.other
 	}
 	f.files = map[string][]byte{}
 	for path, es := range edits {
@@ -305,9 +444,8 @@ func (f *fixSet) applyInk(fixes []fix) {
 		return
 	}
 	for name, k := range en {
-		for n, t := range k.texts {
-			s, _ := k.text(n)
-			if _, words := directives.Code(s); words && !t.value && hasLetter(s) && !seen[fmt.Sprintf("T:%s#%d", name, n)] {
+		for n := range k.texts {
+			if k.needsFix(n, directives) && !seen[fmt.Sprintf("T:%s#%d", name, n)] {
 				f.missing++
 			}
 		}
