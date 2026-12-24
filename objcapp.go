@@ -43,16 +43,22 @@ func objcRuleOf(m *objc.Method) (ruleCode, error) {
 	return objcRule{m}, nil
 }
 
-// readObjC adds to c the macros and picture rows of b, an iPhone app's
+// readObjC adds to c the macros, picture rows and header of b, an iPhone app's
 // executable; nothing if it has no Objective-C class that can be read.
 func (c *appCode) readObjC(b []byte) {
 	f, err := objc.Read(b)
 	if err != nil {
+		if c.status.rule == nil {
+			c.status.why = "it has no Objective-C code that can be read"
+		}
 		return
 	}
 	byName := map[string][]*objc.Method{}
 	for _, m := range f.Methods {
 		byName[m.Name] = append(byName[m.Name], m)
+	}
+	if c.status.rule == nil {
+		c.status = objcStatus(f)
 	}
 	c.macros = append(c.macros, objcMacros(f, byName)...)
 	for _, m := range f.Methods {

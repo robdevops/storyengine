@@ -357,12 +357,12 @@ func (p *pkgApp) statusOf() (*story.StatusRule, string) {
 	if code == nil {
 		return nil, "no app code"
 	}
-	if p.iphone {
-		return nil, "an iPhone app's code isn't read for one"
-	}
 	sc := code.status
 	if sc.rule == nil {
 		return nil, cmp.Or(sc.why, "the app has no code that can be read")
+	}
+	if p.iphone { // its screen's own code fills the views, found by running it
+		return sc.rule, ""
 	}
 	ids := map[uint32]bool{}
 	for _, b := range p.layouts() {

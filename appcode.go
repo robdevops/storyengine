@@ -343,7 +343,9 @@ func readAppCode(files [][]byte) appCode {
 		out.macros = append(out.macros, sh.macros(f)...)
 		out.pics = append(out.pics, sh.pictures(f)...)
 	}
-	out.status = ss.finish()
+	if out.status.why == "" && out.status.rule == nil { // no iPhone app's
+		out.status = ss.finish()
+	}
 	return out
 }
 

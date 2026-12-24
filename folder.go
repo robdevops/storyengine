@@ -350,7 +350,11 @@ func readVariant(v variant) (*story.Story, error) {
 		if opt.Status, why = v.app.statusOf(); opt.Status == nil {
 			derived = append(derived, "derived StoryStatus: not made, as "+why)
 		} else {
-			derived = append(derived, "derived StoryStatus: the header the code shows above the story, its views in the app's layouts")
+			what := "derived StoryStatus: the header the code shows above the story"
+			if !v.app.iphone {
+				what += ", its views in the app's layouts"
+			}
+			derived = append(derived, what)
 		}
 		if opt.Styles != nil {
 			if f, why := v.app.facesOf(opt.Styles); f != nil {

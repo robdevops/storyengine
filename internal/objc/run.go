@@ -26,8 +26,12 @@ func runErr(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrRun, fmt.Sprintf(format, args...))
 }
 
-// maxSteps limits a run's instructions.
-const maxSteps = 10000
+// maxSteps limits a run's instructions, and maxPlaces the places on the
+// stack it keeps values in.
+const (
+	maxSteps  = 10000
+	maxPlaces = 1 << 12
+)
 
 const object = 64 // an object's type, an at sign
 
@@ -38,12 +42,13 @@ type value struct {
 	obj any
 }
 
-// For an object a value is a string if text, else a number or
-// unknown: an object, not nil, of which no more is known.
-type (
-	number  struct{ text string }
-	unknown struct{}
-)
+// For an object a value is a string if text, else a number or an
+// Object; in an App, a dictionary or a notification too.
+type number struct{ text string }
+
+// Object is an object, not nil, of which no more is known than what it
+// is called, if anything.
+type Object string
 
 type place struct {
 	at   uint64
@@ -58,6 +63,7 @@ type state struct {
 	mem        map[place]value
 	n, z, c, v bool // the flags
 	host       Host
+	app        *App // the app it runs in; nil for a run of one method
 	writes     map[string]string
 	order      []string
 }
@@ -72,7 +78,7 @@ func (m *Method) Run(host Host, args ...int64) (any, error) {
 		return nil, runErr("a method taking what a run can't give")
 	}
 	s := &state{f: m.f, mem: map[place]value{}, host: host, writes: map[string]string{}}
-	s.reg[0], s.reg[1], s.reg[31] = value{obj: unknown{}}, value{n: 1}, value{n: stack}
+	s.reg[0], s.reg[1], s.reg[31] = value{obj: Object("")}, value{n: 1}, value{n: stack}
 	for i, a := range args {
 		if !strings.ContainsRune("qQiIlLsScCB", rune(shape[i+1])) {
 			return nil, runErr("a method taking what a run can't give")
@@ -204,6 +210,11 @@ func (s *state) run(m *Method) error {
 	for pc, steps := 0, 0; ; steps++ {
 		if steps >= maxSteps {
 			return runErr("more than %d steps", maxSteps)
+		}
+		if s.app != nil {
+			if *s.app.steps++; *s.app.steps > maxAppSteps {
+				return runErr("more than %d steps in all", maxAppSteps)
+			}
 		}
 		if pc < 0 || pc+4 > len(code) {
 			return runErr("a jump past the code")
@@ -389,6 +400,8 @@ func (s *state) step(w uint32, pc uint64) (next uint64, end bool, err error) {
 		if rd != 31 || !flags {
 			s.reg[rd] = value{n: n}
 		}
+	case w&0x7f20fc00 == 0x4b000000 && wide && same(s.reg[rn], s.reg[rm]): // an object less itself
+		s.set(rd, s.add(0, math.MaxUint64, true, true, w>>29&1 == 1), true)
 	case w&0x1f200000 == 0x0b000000, w&0x1fe00000 == 0x0b200000: // add, sub, a register
 		var a, b uint64
 		stackToo := w>>21&1 == 1 // extended: of the stack's pointer too
@@ -680,10 +693,23 @@ func (s *state) step(w uint32, pc uint64) (next uint64, end bool, err error) {
 		return next, false, s.memory(w, pc)
 	case w&0x7f000000 == 0x1e000000, w&0x7f000000 == 0x1f000000:
 		return next, false, s.float(w)
+	case w&0xbfe0fc00 == 0x0ea01c00 && rn == rm: // mov, a vector
+		s.vec[rd] = s.vec[rn]
+	case w&0x9fffffe0 == 0x0f00e400: // movi, 0
+		s.vec[rd] = 0
+	case w&0xffffffe0&^(31<<5) == 0x4e181c00: // mov, to the high half, which isn't kept
 	default:
 		return unknownOp()
 	}
 	return next, false, nil
+}
+
+// same is whether a and b are one object, as far as is known: two
+// called the same.
+func same(a, b value) bool {
+	x, ok := a.obj.(Object)
+	y, ok2 := b.obj.(Object)
+	return ok && ok2 && x != "" && x == y
 }
 
 func extended(v uint64, kind uint32) uint64 {
@@ -730,11 +756,16 @@ func (s *state) logic(w, rd uint32, a, b uint64, wide bool) {
 // load is the size bytes at address at: of the stack, or of the file. A
 // class's or an object's own data is an object the run knows nothing of.
 func (s *state) load(from value, off uint64, size int) (value, error) {
+	if s.app != nil {
+		if v, ok := s.app.load(from, off, size); ok {
+			return v, nil
+		}
+	}
 	if from.obj != nil {
 		if size != 8 {
 			return value{}, runErr("a number of an object's own")
 		}
-		return value{obj: unknown{}}, nil
+		return value{obj: Object("")}, nil
 	}
 	at := from.n + off
 	if at >= stack/2 {
@@ -749,7 +780,7 @@ func (s *state) load(from value, off uint64, size int) (value, error) {
 		case sec.name == "__objc_selrefs":
 			return value{n: s.f.ptr(at)}, nil
 		case sec.name == "__objc_classrefs", sec.name == "__got", sec.name == "__objc_superrefs":
-			return value{obj: unknown{}}, nil
+			return value{obj: Object("")}, nil
 		}
 	}
 	b := s.f.bytes(at, size)
@@ -763,6 +794,9 @@ func (s *state) load(from value, off uint64, size int) (value, error) {
 
 func (s *state) store(to value, off uint64, size int, v value) error {
 	at := to.n + off
+	if s.app != nil && s.app.store(to, off, size, v) {
+		return nil
+	}
 	if to.obj != nil || at < stack/2 {
 		return runErr("a change outside the stack")
 	}
@@ -773,6 +807,9 @@ func (s *state) store(to value, off uint64, size int, v value) error {
 	}
 	if v.obj != nil && size != 8 {
 		return runErr("a part of an object")
+	}
+	if len(s.mem) > maxPlaces {
+		return runErr("too much on the stack")
 	}
 	s.mem[place{at, size}] = v
 	return nil
@@ -1105,6 +1142,11 @@ func (s *state) float(w uint32) error {
 // call does the call of the library's function name, its arguments in the
 // registers: what comes back is in register 0.
 func (s *state) call(name string) error {
+	if s.app != nil {
+		if done, err := s.app.call(s, name); done {
+			return err
+		}
+	}
 	switch name {
 	case "_objc_msgSend":
 		return s.send()
@@ -1117,7 +1159,7 @@ func (s *state) call(name string) error {
 		s.after(s.reg[0])
 		return nil
 	case "_objc_autoreleasePoolPush":
-		s.after(value{obj: unknown{}})
+		s.after(value{obj: Object("")})
 		return nil
 	}
 	return runErr("a call it doesn't know, %s", strings.TrimPrefix(name, "_"))
@@ -1158,7 +1200,7 @@ func (s *state) send() error {
 		return nil
 	}
 	own, isText := s.text(to)
-	_, known := to.obj.(unknown)
+	_, known := to.obj.(Object)
 	arg := func(r int) (string, error) {
 		t, ok := s.text(s.reg[r])
 		if !ok {
@@ -1180,7 +1222,7 @@ func (s *state) send() error {
 			return runErr("%s of no dictionary", sel)
 		}
 		if !strings.HasPrefix(k, "$") { // a dictionary of a dictionary's
-			s.after(value{obj: unknown{}})
+			s.after(value{obj: Object("")})
 			return nil
 		}
 		v, ok := s.writes[k]
@@ -1291,7 +1333,7 @@ func (s *state) send() error {
 	if sel == "" || strings.Contains(sel, ":") || !known {
 		return runErr("a message it doesn't know, %s", sel)
 	}
-	s.after(value{obj: unknown{}}) // an object's own, as a property's
+	s.after(value{obj: Object("")}) // an object's own, as a property's
 	return nil
 }
 

@@ -583,8 +583,8 @@ for it, with these differences:
   the `InfoPlist.strings` of the story's language where it has one.
 - **Its code** is compiled for the phone's processor, and tells less than
   an Android app's: checkpoints, speakers' names, which busy or
-  waiting line is shown and, of an app written in Objective-C, macros
-  and picture rows, but no status header or map screen. What is derived,
+  waiting line is shown and, of an app written in Objective-C, macros,
+  picture rows and the status header, but no map screen. What is derived,
   and how, is below (Passages derived from a package).
 - **Pictures** in the app's folder itself are those its picture rows
   use, the sharpest of each (`NAME@3x.png`, then `@2x`). Xcode keeps
@@ -784,6 +784,23 @@ be in the app's layouts, and not gone: an app with the code but not
 the views shows no header, and gets none. The flag is the variable
 `$__flag` (another name if the story has that one), and its entry types
 are played as setting it. `storyengine check` notes why none was made.
+
+In an iPhone package the header is found, in an app written in
+Objective-C, by running its code with the limits above, not by its
+shapes: the screen's `viewDidLoad`; then the method that reads the
+save's `story` object, given each value of a variable from -64 to 256;
+then the method that takes the story's entries, given one of each type,
+numbered as in an Android app. The number's label is the
+one showing a level multiplied by a constant, with another added, over a
+range from 0 or more, independent of the level before; the second variable is the one that, at
+1, has it show one number whatever the first is; and the flag is the
+label whose text in capitals some types change and others change back,
+though not every type. The two titles are the other labels given texts
+in capitals, the number's first. Any other shape makes no header. Three
+details are simplified: an app can keep its previous level on screen when
+the variable leaves its range, where storyengine shows the range's nearest; a number it varies a little at random as it is shown keeps
+still; and the fixed number is shown whenever the second variable is 1,
+also where an app does so only once.
 
 #### Fix files: corrections and translations of a package's text
 

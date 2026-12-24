@@ -102,14 +102,16 @@ func (c *Code) Str(r uint32, s string) *Code {
 }
 
 // Send sends the message sel to register 0.
-func (c *Code) Send(sel string) *Code {
+func (c *Code) Send(sel string) *Code { return c.Sel(1, sel).Call("_objc_msgSend") }
+
+// Sel sets register r to the name of the message sel.
+func (c *Code) Sel(r uint32, sel string) *Code {
 	at := c.f.at["m"+sel]
 	if at == 0 {
 		at = c.f.keep("m"+sel, namesAt+uint64(len(c.f.names)))
 		c.f.names = binary.LittleEndian.AppendUint64(c.f.names, c.f.cstring(sel))
 	}
-	c.Op(0x58000000 | uint32(at-c.pc())>>2&0x7ffff<<5 | 1) // ldr x1
-	return c.Call("_objc_msgSend")
+	return c.Op(0x58000000 | uint32(at-c.pc())>>2&0x7ffff<<5 | r) // ldr
 }
 
 // Call calls the function name of a library's.
