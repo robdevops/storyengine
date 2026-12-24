@@ -160,6 +160,7 @@ func (f *fixSet) applyTwee(fixes []fix) {
 	} else if b, err := f.rawOpen(f.et); f.hasEn && err == nil {
 		en = newTweeDoc(b)
 	}
+	shown := story.ShownVars(target.src)
 	enStrs, strs := f.readStrs(f.es), f.readStrs(f.ts)
 	var edits []fixEdit
 	seen := map[string]bool{}
@@ -199,7 +200,7 @@ func (f *fixSet) applyTwee(fixes []fix) {
 			}
 			text := strings.TrimSpace(*fx.Text)
 			was, _ := target.line(id.key, id.n)
-			if !sameLineCode(was, text) {
+			if !sameLineCode(was, text, shown) {
 				f.counts.code++
 				continue
 			}
@@ -222,6 +223,7 @@ func (f *fixSet) applyTwee(fixes []fix) {
 	if !f.made {
 		return
 	}
+	shown = story.ShownVars(en.src)
 	for p, ls := range en.lines {
 		if story.SettingPassage(p) {
 			continue
@@ -234,7 +236,7 @@ func (f *fixSet) applyTwee(fixes []fix) {
 		}
 		for n := range ls {
 			l, _ := en.line(p, n)
-			if _, words := story.LineCode(l); (words || buttons > 1 && story.OnlyLink(l)) && !seen[fmt.Sprintf("T:%s#%d", p, n)] {
+			if _, words := story.LineCodeShown(l, shown); (words || buttons > 1 && story.OnlyLink(l)) && !seen[fmt.Sprintf("T:%s#%d", p, n)] {
 				f.missing++
 			}
 		}
@@ -242,13 +244,14 @@ func (f *fixSet) applyTwee(fixes []fix) {
 }
 
 // sameLineCode reports whether text can take the place of was, a line of
-// a Twee passage: one line, its code the same.
-func sameLineCode(was, text string) bool {
+// a Twee passage: one line, its code the same, but for the words it sets
+// variables of shown to, which the story only shows.
+func sameLineCode(was, text string, shown map[string]bool) bool {
 	if strings.ContainsAny(text, "\r\n\x02\x03\x04\x05\x06\x1f") || strings.HasPrefix(text, "::") || strings.HasPrefix(text, "//") {
 		return false
 	}
-	a, _ := story.LineCode(was)
-	b, _ := story.LineCode(text)
+	a, _ := story.LineCodeShown(was, shown)
+	b, _ := story.LineCodeShown(text, shown)
 	return slices.Equal(a, b)
 }
 

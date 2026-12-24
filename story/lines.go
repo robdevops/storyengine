@@ -163,6 +163,80 @@ func LineCode(line string) (code []string, words bool) {
 	return code, words
 }
 
+// ShownVars returns the variables that Twee source src sets to strings
+// and only displays: $v in a line, <<$v>> or <<print $v>>. Conditions and
+// other macros must not mention them. Variables without any display are
+// excluded, since the app might use those itself.
+func ShownVars(src []byte) map[string]bool {
+	set, seen, used := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	names := func(re *regexp.Regexp, s string, in map[string]bool) {
+		for _, m := range re.FindAllStringSubmatch(s, -1) {
+			in[m[1]] = true
+		}
+	}
+	for name, ls := range SourceLines(src) {
+		for _, l := range ls {
+			line := string(src[l.Start:l.End])
+			if SettingPassage(name) {
+				names(nameInCode, line, used)
+				continue
+			}
+			for _, p := range splitBody(line) {
+				if p.kind != "macro" {
+					in := used
+					if p.kind == "text" && !strings.Contains(p.text, "<<") { // else a macro that isn't closed
+						in = seen
+					}
+					names(varInCode, p.text, in)
+					continue
+				}
+				if e, ok := printed(p.text); ok && varOnly.MatchString(strings.TrimSpace(e)) {
+					names(varInCode, e, seen)
+					continue
+				}
+				if m := setWords.FindStringSubmatch(p.text); m != nil {
+					set[m[2]] = true
+					continue
+				}
+				names(varInCode, p.text, used)
+				bare := quotedRE.ReplaceAllString(linkInMacro.ReplaceAllString(p.text, ""), "")
+				names(nameInCode, bare, used) // a $ can be left out
+			}
+		}
+	}
+	maps.DeleteFunc(set, func(v string, _ bool) bool { return used[v] || !seen[v] })
+	return set
+}
+
+var (
+	varOnly    = regexp.MustCompile(`^\$[A-Za-z_][A-Za-z0-9_]*$`)
+	varInCode  = regexp.MustCompile(`\$([A-Za-z_][A-Za-z0-9_]*)`)
+	nameInCode = regexp.MustCompile(`\b([A-Za-z_][A-Za-z0-9_]*)`)
+	// setWords is a <<set>> of one variable to a string and nothing else.
+	setWords = regexp.MustCompile(`^(\s*(?i:set)\s+\$([A-Za-z_][A-Za-z0-9_]*)\s*(?:=|\s(?i:to)\s)\s*)("[^"]*"|\x27[^\x27]*\x27)(\s*;?\s*)$`)
+)
+
+// LineCodeShown is LineCode with the words that line sets variables of
+// shown, a story's ShownVars, to taken as words: they aren't in its code.
+// A string with code in it, a tag or a variable, stays code.
+func LineCodeShown(line string, shown map[string]bool) (code []string, words bool) {
+	said := false
+	line = macroOrLink.ReplaceAllStringFunc(line, func(c string) string {
+		in, ok := strings.CutPrefix(c, "<<")
+		if in, ok = strings.CutSuffix(in, ">>"); !ok {
+			return c
+		}
+		m := setWords.FindStringSubmatch(in)
+		if m == nil || !shown[m[2]] || codeInText.MatchString(m[3]) || strings.TrimSpace(m[3][1:len(m[3])-1]) == "" {
+			return c
+		}
+		said = said || strings.ContainsFunc(m[3], unicode.IsLetter)
+		return "<<" + m[1] + "\"\x00\"" + m[4] + ">>"
+	})
+	code, words = LineCode(line)
+	return code, words || said
+}
+
 // codeInText is what is code in a line's text: a tag, a variable, or
 // the | between links.
 var codeInText = regexp.MustCompile(`</?([A-Za-z][A-Za-z0-9-]*)\s*/?>|\$[A-Za-z_][A-Za-z0-9_]*|\||\[\[|\]\]|<<|>>`)

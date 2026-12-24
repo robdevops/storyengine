@@ -293,6 +293,30 @@ func TestTranslationLeft(t *testing.T) {
 	}
 }
 
+// TestTranslationSetWords: the words a story only shows, set in a line
+// of code, are translated, and counted as left while they aren't.
+func TestTranslationSetWords(t *testing.T) {
+	set := `<<if $rain is 1>><<set $drink = "tea">><<else>><<set $drink = "juice">><<endif>>`
+	src := ":: StoryTitle\nPicnic\n\n:: Start\n" + set + "\nAlice pours the <<$drink>>.\ngame_over\n"
+	dir := filepath.Join(t.TempDir(), "picnic")
+	writeFiles(t, dir, map[string]string{"game.apk": apkOf(t, map[string]string{"StoryData_en.txt": src})})
+	pkg := filepath.Join(dir, "game.apk")
+	most := fixLine("T:StoryTitle#0", "Picnic", "Picknick") + "," + fixLine("T:Start#1", "Alice pours the <<$drink>>.", "Alice gießt <<$drink>> ein.")
+	putFix(t, pkg, "de", "translation", most)
+	_, v := storyIn(t, pkg, "de")
+	if line, _ := v.fix.report(); !strings.HasSuffix(line, "; 1 texts not translated, left in English") {
+		t.Error(line)
+	}
+	putFix(t, pkg, "de", "translation", most+","+fixLine("T:Start#0", set, strings.NewReplacer("tea", "Tee", "juice", "Saft").Replace(set)))
+	st, v := storyIn(t, pkg, "de")
+	if line, _ := v.fix.report(); line != "translation de: 3 applied, 0 skipped (0 changed source, 0 unknown id, 0 code mismatch, 0 other)" {
+		t.Error(line)
+	}
+	if b := st.Passages["Start"].Body; !strings.Contains(b, `"Tee"`) || !strings.Contains(b, `"Saft"`) || strings.Contains(b, "juice") {
+		t.Errorf("%q", b)
+	}
+}
+
 // TestTranslationBase: a translation with a base is the package's story
 // in that language with the file's lines in it, beside the base, which
 // stays as it was, both listed; one whose base the package lacks is

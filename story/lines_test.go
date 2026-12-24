@@ -80,3 +80,38 @@ func TestStringsXML(t *testing.T) {
 		t.Errorf("%q %v", got, err)
 	}
 }
+
+// TestShownVars: the words a line sets a variable to are a translation's
+// to change only where the story does nothing but show the variable.
+func TestShownVars(t *testing.T) {
+	src := ":: StoryTitle\nPicnic\n\n:: StorySettings\nsnack: $kite\n\n:: Start\n" +
+		`<<if $rain>><<set $drink = "tea">><<else>><<set $drink to 'juice'>><<endif>>` + "\n" +
+		`<<set $cake = "plum">><<set $hat = "red">><<set $game = "chess">><<set $kite = "blue">><<set $n = 2>><<set $jam = "fig">><<set $sky = "grey">>` + "\n" +
+		"Alice has $drink, <<$drink>> and <<print $drink>>, $cake, $hat and $game.\n" +
+		`<<if $cake is "plum">>Bob smiles.<<endif>><<if hat is "red">>He waves.<<endif>><<set $lunch = $game + "!">>` + "\n" +
+		"<<choice [[What drink is it?|Start]]>> | <<choice [[$jam|Start]]>>\n"
+	shown := ShownVars([]byte(src))
+	if len(shown) != 1 || !shown["drink"] {
+		t.Fatal(shown)
+	}
+	for _, c := range []struct {
+		a, b        string
+		same, words bool
+	}{
+		{`<<if $rain>><<set $drink = "tea">><<endif>>`, `<<if $rain>><<set $drink = "Tee">><<endif>>`, true, true},
+		{`<<set $drink to 'juice'>>`, `<<set $drink to 'Saft'>>`, true, true},
+		{`<<set $drink = "tea">>`, `<<set $drink = "$n">>`, false, true},
+		{`<<set $drink = "tea">>`, `<<set $drink = "<bob>">>`, false, true},
+		{`<<set $drink = "tea">>`, `<<set $drink = "">>`, false, true},
+		{`<<set $drink = "tea">>`, `<<set $drink = $cake>>`, false, true},
+		{`<<set $drink = "tea">>`, `<<set $cake = "tea">>`, false, true},
+		{`<<set $cake = "plum">>`, `<<set $cake = "Pflaume">>`, false, false},
+		{`<<set $drink = "tea", $n = 3>>`, `<<set $drink = "Tee", $n = 3>>`, false, false},
+	} {
+		a, words := LineCodeShown(c.a, shown)
+		b, _ := LineCodeShown(c.b, shown)
+		if slices.Equal(a, b) != c.same || words != c.words {
+			t.Errorf("%q %q, %q %q: words %v", c.a, a, c.b, b, words)
+		}
+	}
+}
