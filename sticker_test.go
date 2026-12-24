@@ -82,7 +82,7 @@ func TestStickerPacksFile(t *testing.T) {
 	k := readStickerPacks(stickerPacksFile)
 	seen := map[string]bool{}
 	for _, p := range k.Packs {
-		if !hash.MatchString(p.Set) || !id.MatchString(p.PackID) || !hash.MatchString(p.PackKey) || len(p.Stickers) == 0 {
+		if !id.MatchString(p.PackID) || !hash.MatchString(p.PackKey) || len(p.Stickers) == 0 {
 			t.Errorf("a pack %+v", p)
 		}
 		for h, n := range p.Stickers {
@@ -104,63 +104,44 @@ func TestStickerPacksFile(t *testing.T) {
 }
 
 // TestStickerPost: a see-through picture of a line's own is posted as a
-// sticker, and one the app's code chooses with the set it is of. Set
-// Pictures are filled in with uploads on, unless stickerpacks.json lists
-// one, in whichever size. A
-// picture that isn't see-through is posted as before, and a set with one
-// is none.
+// sticker, with the pack stickerpacks.json has it in, in whichever size, if
+// it has. A picture that isn't see-through is posted as before.
 func TestStickerPost(t *testing.T) {
-	files := map[string][]byte{"a.png": emblem(t, 40, 1), "b.png": emblem(t, 40, 2), "c.png": emblem(t, 40, 3), "d.png": emblem(t, 40, 4)}
-	var hashes, all []string
-	for _, f := range []string{"a.png", "b.png", "c.png"} {
-		h, err := addon.PictureHash(files[f])
-		if err != nil {
-			t.Fatal(err)
-		}
-		hashes, all = append(hashes, h), append(all, base64.StdEncoding.EncodeToString(files[f]))
-	}
-	set := []string{"a.png", "b.png", "c.png"}
-	other := strings.Repeat("0f", 32) // the picture in another size
-	packs := func(sticker string) stickerPacks {
-		return stickerPacks{Packs: []stickerPack{{Set: strings.Repeat("0a", 32), PackID: strings.Repeat("0b", 16), PackKey: strings.Repeat("0c", 32), Stickers: map[string]int{sticker: 7}}}}
-	}
-	twoSizes := packs(other)
-	twoSizes.Same = [][]string{{other, hashes[1]}}
 	photo := image.NewNRGBA(image.Rect(0, 0, 4, 4))
 	for i := range 16 {
 		photo.SetNRGBA(i%4, i/4, color.NRGBA{1, 2, 3, 255})
 	}
-	files["photo.png"] = encoded(t, photo)
+	files := map[string][]byte{"a.png": emblem(t, 40, 1), "b.png": emblem(t, 40, 2), "photo.png": encoded(t, photo)}
+	hash := func(file string) string {
+		h, err := pictureHash(files[file])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	packs := func(hash string) stickerPacks {
+		return stickerPacks{Packs: []stickerPack{{PackID: strings.Repeat("0b", 16), PackKey: strings.Repeat("0c", 32), Stickers: map[string]int{hash: 7}}}}
+	}
+	other := strings.Repeat("0f", 32) // the picture in another size
+	twoSizes := packs(other)
+	twoSizes.Same = [][]string{{other, hash("b.png")}}
 
 	for _, tc := range []struct {
-		name     string
-		upload   bool
-		shown    string
-		files    []string
-		packs    stickerPacks
-		sticker  bool
-		set      bool
-		pictures int
-		pack     bool
+		name, shown   string
+		packs         stickerPacks
+		sticker, pack bool
 	}{
-		{"uploads on", true, "b.png", set, stickerPacks{}, true, true, 3, false},
-		{"uploads off", false, "b.png", set, stickerPacks{}, true, true, 0, false},
-		{"known pack, uploads on", true, "b.png", set, packs(hashes[1]), true, true, 0, true},
-		{"known pack, uploads off", false, "b.png", set, packs(hashes[1]), true, true, 0, true},
-		{"known pack, other size", true, "b.png", set, twoSizes, true, true, 0, true},
-		{"known pack, other picture", true, "b.png", set, packs(hashes[0]), true, true, 0, false},
-		{"outside Files", true, "d.png", set, stickerPacks{}, true, false, 0, false},
-		{"no Files", true, "b.png", nil, stickerPacks{}, true, false, 0, false},
-		{"set with photo", true, "b.png", append(set[:3:3], "photo.png"), stickerPacks{}, true, false, 0, false},
-		{"a photo", true, "photo.png", set, stickerPacks{}, false, false, 0, false},
+		{"in a pack", "b.png", packs(hash("b.png")), true, true},
+		{"in a pack in another size", "b.png", twoSizes, true, true},
+		{"in no pack", "b.png", packs(hash("a.png")), true, false},
+		{"a photo", "photo.png", packs(hash("photo.png")), false, false},
 	} {
 		withPacks(t, tc.packs)
 		r := newRig(t, nil)
-		r.caps.StickerUpload = tc.upload
 		writeStory(t, filepath.Join(r.dir, "stories"), "pic", ":: Start\nHello.\nshowpic Alice waves.\nBye.\n")
 		r.restart(nil)
 		r.s.mu.Lock()
-		r.s.stories["pic"].Picture = &story.Picture{Marker: "showpic", Files: tc.files,
+		r.s.stories["pic"].Picture = &story.Picture{Marker: "showpic", Files: []string{"a.png", "b.png"},
 			Choose: func(story.Vars) (string, error) { return tc.shown, nil },
 			Open:   func(name string) ([]byte, error) { return files[name], nil }}
 		r.s.mu.Unlock()
@@ -172,12 +153,40 @@ func TestStickerPost(t *testing.T) {
 				img = &o.Images[0]
 			}
 		}
-		if img == nil || img.Data != base64.StdEncoding.EncodeToString(files[tc.shown]) || img.Sticker != tc.sticker || (img.Set != nil) != tc.set {
+		if img == nil || img.Data != base64.StdEncoding.EncodeToString(files[tc.shown]) || img.Sticker != tc.sticker || (img.Pack != nil) != tc.pack || tc.pack && img.Pack.Number != 7 {
 			t.Errorf("%s: posted %+v", tc.name, img)
-			continue
 		}
-		if s := img.Set; s != nil && (s.ID != addon.StickerSetID(hashes) || s.Picture != hashes[1] || len(s.Pictures) != tc.pictures || tc.pictures > 0 && !slices.Equal(s.Pictures, all) || (s.Pack != nil) != tc.pack || s.Pack != nil && s.Pack.Number != 7) {
-			t.Errorf("%s: of the set %+v, pack %+v", tc.name, s, s.Pack)
+	}
+}
+
+// TestPictureHash: the hash is of what a picture shows, not of how its file
+// holds it.
+func TestPictureHash(t *testing.T) {
+	straight, deep := image.NewNRGBA(image.Rect(0, 0, 3, 2)), image.NewNRGBA64(image.Rect(0, 0, 3, 2))
+	straight.SetNRGBA(1, 1, color.NRGBA{10, 20, 30, 128})
+	deep.SetNRGBA64(1, 1, color.NRGBA64{10 * 0x101, 20 * 0x101, 30 * 0x101, 128 * 0x101})
+	straight.SetNRGBA(2, 0, color.NRGBA{9, 9, 9, 0}) // a colour nobody sees
+	hash := func(m image.Image, level png.CompressionLevel) string {
+		var b bytes.Buffer
+		if err := (&png.Encoder{CompressionLevel: level}).Encode(&b, m); err != nil {
+			t.Fatal(err)
 		}
+		h, err := pictureHash(b.Bytes())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	a, b, c := hash(straight, png.BestCompression), hash(straight, png.NoCompression), hash(deep, png.DefaultCompression)
+	const want = "5141e777c320fae83364c9b514a6da8b87e2a1ceae97ca71954a4a8efedc6fd6"
+	if a != want || b != want || c != want {
+		t.Errorf("hashes %s, %s and %s", a, b, c)
+	}
+	other := hash(image.NewNRGBA(image.Rect(0, 0, 2, 3)), png.DefaultCompression)
+	if other == a {
+		t.Error("another picture has the same hash")
+	}
+	if _, err := pictureHash([]byte("not a picture")); err == nil {
+		t.Error("something else has a hash")
 	}
 }
