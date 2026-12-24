@@ -422,11 +422,11 @@ func TestUnityCheck(t *testing.T) {
 			t.Errorf("%s -v:\n%s", c.arg, out.String())
 		}
 	}
-	// A fix file has nothing to correct in a build, and check says so.
+	// A fix file beside a build is read, and check says so.
 	writeTree(t, root, map[string][]byte{"zipped/game.zip.fix.en.json": []byte(`{"lang": "en", "fixes": []}`)})
 	var fixOut bytes.Buffer
-	checkFiles([]string{"-v", zipped}, &fixOut)
-	if !strings.Contains(fixOut.String(), "game.zip.fix.en.json: fix file not supported for this package type, ignored") {
+	checkFiles([]string{"-vv", zipped}, &fixOut)
+	if !strings.Contains(fixOut.String(), "fixes en: 0 applied, 0 skipped") {
 		t.Errorf("fix file beside a build:\n%s", fixOut.String())
 	}
 	writeTree(t, root, map[string][]byte{"other/game.zip": zipTree(t, "Game", map[string][]byte{"readme.md": []byte("Alice")}, false)})

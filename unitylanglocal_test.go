@@ -84,7 +84,7 @@ func TestUnityLangLocal(t *testing.T) {
 			}
 		}
 		t.Logf("%s: %d of %d terms resolved, %d with '<', %d bracketed", l.code, resolved, len(terms), angled, bracketed)
-		w, wordNotes := canvasWords(d.set, l.raw)
+		w, wordNotes := wordsIn(d.set, l.raw)
 		t.Logf("%s: the game's words: busy line %t, reminder %t, day labels %t; %d left in storyengine's English",
 			l.code, w.Busy != "", w.Waiting != "", w.Day != "", len(wordNotes))
 	}

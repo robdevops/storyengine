@@ -81,9 +81,19 @@ func canvasStory(v variant, d *canvasData) (*story.Story, error) {
 		if i < 0 {
 			return nil, fmt.Errorf("no language %s in this build", code)
 		}
-		set, raw := d.set, langs[i].raw
-		translate = func(term string) (string, bool) { return set.Text(term, raw) }
-		words, wordNotes = canvasWords(set, raw)
+		in := func(raw string) func(string) (string, bool) {
+			return func(term string) (string, bool) { return d.set.Text(term, raw) }
+		}
+		en := func(string) (string, bool) { return "", false }
+		if e := slices.IndexFunc(langs, func(l canvasLang) bool { return l.code == "en" }); e >= 0 {
+			en = in(langs[e].raw)
+		}
+		var done func()
+		translate, done = termTexts(v.fix, en, in(langs[i].raw))
+		defer done()
+		words, wordNotes = canvasWords(d.set, translate)
+	} else if err := v.fix.refuse(errNoKeys); err != nil {
+		return nil, err
 	}
 	// NoRewind is not set: a day's restart and going back to an earlier
 	// choice are both offered after an ending.

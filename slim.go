@@ -1764,12 +1764,12 @@ func apkKeep(name string, main, code bool, uses slimUses, inkPart func(asset str
 
 // unityKeep is what slim keeps the file name, by its place in a zip, of
 // a Unity build whose data folder is data there as, if its stories open
-// it: an Android build's manifest; its code, .NET's or IL2CPP's, its
+// it: an Android build's manifest or a macOS app's Info.plist; its code, .NET's or IL2CPP's, its
 // metadata and native library; a resource file of pictures; or else a
 // scene or asset file.
 func unityKeep(data, name string) slimKind {
 	switch {
-	case name == manifestFile:
+	case name == manifestFile, path.Base(name) == ipaInfo:
 		return keepBase
 	case isUnityCode(data, name) || isIL2CPPCode(data, name):
 		return keepCode
@@ -1791,17 +1791,20 @@ func keptInkPart(f *zip.File, asset string, uses slimUses) bool {
 // slimUnity writes to zw the files of z, a zipped Unity build whose
 // data folder is data, that its stories opened, uses.unity, in its
 // order, each whole: stored if it is stored in z, which storyengine
-// reads where it is, else deflated; and, of an Android package, its
-// manifest, which holds the app's id.
+// reads where it is, else deflated; and the file that holds the app's id
+// and version (unityMeta), an Android package's manifest or a macOS
+// app's Info.plist. A copy without the latter, made before slim kept it,
+// plays the same, and only gets no downloaded fix files, so it raised no
+// slimRevision.
 func slimUnity(z *zip.Reader, zw *zip.Writer, data string, uses slimUses) (slimKept, error) {
 	var kept slimKept
-	android := strings.EqualFold(data, il2cppAndroidData)
+	about := unityAppInfo(data)
 	for _, f := range z.File {
 		if strings.HasSuffix(f.Name, zipSep) {
 			continue
 		}
 		kept.total++
-		if !uses.unity[f.Name] && !(android && f.Name == manifestFile) {
+		if !uses.unity[f.Name] && (about == "" || !strings.EqualFold(f.Name, about)) {
 			kept.left.Files = append(kept.left.Files, f.Name)
 			continue
 		}

@@ -18,6 +18,9 @@ import (
 type Options struct {
 	// Lang is the variant's language, which names its voice folder.
 	Lang string
+	// Assets is the language of the package's clips and pictures a
+	// translation is played with, "" for Lang.
+	Assets string
 	// Strings is the variant's strings table (key to text), or nil.
 	Strings map[string]string
 	// Pictures and Voices index the package's textures and clips.
@@ -109,6 +112,7 @@ type hostData struct {
 	Status      []string          `json:"status"`
 	Busy        []string          `json:"busy"`
 	Lang        string            `json:"lang"`
+	Assets      string            `json:"assets,omitempty"` // Options.Assets
 	Pictures    PictureIndex      `json:"pictures"`
 	Voices      VoiceIndex        `json:"voices"`
 	FolderScore map[string]int    `json:"folder_score"`
@@ -149,6 +153,7 @@ func Learn(parts []*ink.Program, opt Options) (*Host, error) {
 	}
 	h := &Host{d: hostData{
 		Lang:     opt.Lang,
+		Assets:   opt.Assets,
 		Pictures: opt.Pictures,
 		Voices:   opt.Voices,
 		Heads:    map[string]*head{},

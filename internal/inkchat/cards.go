@@ -1,6 +1,7 @@
 package inkchat
 
 import (
+	"cmp"
 	"fmt"
 	"path"
 	"slices"
@@ -89,7 +90,7 @@ func cardsOf(opt Options, n int) (out [][]Card, looked []string) {
 	screen := func(word string) (PictureEntry, bool) {
 		var found []PictureEntry
 		for b, es := range opt.Pictures {
-			if opt.Lang != "" && strings.Contains(b, word) && strings.HasSuffix(b, "_"+opt.Lang) {
+			if lang := cmp.Or(opt.Assets, opt.Lang); lang != "" && strings.Contains(b, word) && strings.HasSuffix(b, "_"+lang) {
 				found = append(found, es...)
 			}
 		}
@@ -204,7 +205,8 @@ func (h *Host) dateLine(t time.Time, year bool) string {
 		y = strconv.Itoa(t.Year())
 	}
 	clock := t.Format("15:04")
-	switch h.d.Lang {
+	lang, _, _ := strings.Cut(h.d.Lang, "-") // es-419 as es
+	switch lang {
 	case "ja", "zh":
 		if y != "" {
 			y += "年"

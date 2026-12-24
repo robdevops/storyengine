@@ -369,6 +369,7 @@ func inkListedUses(uses *slimUses, pkg string, vs []variant, sts []*story.Story,
 		if v.readerEngine() != inkEngine || i >= len(sts) || sts[i] == nil {
 			continue
 		}
+		v.fix = v.fix.afresh()
 		pics, sounds, looked, err := inkUsesWith(v, media)
 		if err != nil {
 			continue

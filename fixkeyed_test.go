@@ -1,0 +1,336 @@
+package main
+
+import (
+	"bytes"
+	"cmp"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/robdevops/storyengine/internal/axml/axmltest"
+	"github.com/robdevops/storyengine/internal/chatcode/chattest"
+	"github.com/robdevops/storyengine/story"
+)
+
+// inkFixes are fixes, of invented text, of the pieces of
+// the garden's lines a play of one ending shows.
+var inkFixes = strings.Join([]string{
+	fixLine("T:happy#1", "Alice = See you", "Alice = Hasta luego"),
+	fixLine("T:sad#0", "Alice = Bye then", "Alice = Pues adiós"),
+	fixLine("S:presence-dozing", "Dozing", "Dormida"),
+}, ",")
+
+// inkLines is every line the story st plays, choice taken at
+// each menu.
+func inkLines(t *testing.T, st *story.Story, choice int) string {
+	t.Helper()
+	tr, err := st.Engine.Step(nil, story.EngineStart, story.Vars{})
+	var out []string
+	for range 100 {
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, joinTurn(tr))
+		next := tr.Next
+		if len(tr.Choices) > choice {
+			next = tr.Choices[choice].Target
+		}
+		if tr.End || next == "" {
+			break
+		}
+		tr, err = st.Engine.Step(tr.State, next, tr.Vars)
+	}
+	return strings.Join(out, "\n")
+}
+
+// TestInkTranslated: a translation of a compiled-ink story makes one in
+// its language: its lines and strings in it, what it lacks in English,
+// its pictures and clips the English one's, and the English as it was.
+func TestInkTranslated(t *testing.T) {
+	setAPKDir(t.TempDir())
+	defer setAPKDir("")
+	_, pkg := inkGame(t, t.TempDir())
+	putFix(t, pkg, "es-419", "translation", inkFixes)
+	st, v := storyIn(t, pkg, "es-419")
+	if st == nil {
+		t.Fatal("no story in es-419")
+	}
+	got := inkLines(t, st, 0)
+	for _, want := range []string{"Hasta luego", "dormida", "Morning Bob"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %q", want, got)
+		}
+	}
+	if strings.Contains(got, "See you") {
+		t.Errorf("English left: %q", got)
+	}
+	if n := strings.Join(st.Notes, "\n"); !strings.Contains(n, "translation es-419: 3 applied, 0 skipped") || !strings.Contains(n, "not translated, left in English") {
+		t.Errorf("notes %q", st.Notes)
+	}
+	pics, sounds := st.Engine.Assets()
+	if !slices.Equal(pics, []string{"assets/x/pics/beach.xnb"}) || !slices.Equal(sounds, []string{"assets/x/audio/en/hello_1.mp3"}) {
+		t.Errorf("assets %q %q", pics, sounds)
+	}
+	if len(v.fix.files) != 0 {
+		t.Error("the fixed parts are kept")
+	}
+	// On a cache hit the engine is built again from its configuration.
+	conf, _, _ := storedInk(st.EngineConf)
+	again := *st
+	again.Engine = lazyInk(v, conf)
+	if inkLines(t, &again, 0) != got {
+		t.Error("built from its configuration, it plays otherwise")
+	}
+	if en, _ := storyIn(t, pkg, "en"); !strings.Contains(inkLines(t, en, 0), "See you") {
+		t.Error("the English story is changed")
+	}
+	dir := t.TempDir()
+	if out, code := slimOut("-v", pkg, "-o", dir); code != 0 || !strings.Contains(out, "1 fix files copied") {
+		t.Fatalf("slim: %d\n%s", code, out)
+	}
+}
+
+// TestInkFixSkips: a fix that would change a line's speaker or a
+// direction to the app, of a line that isn't there, or whose English has
+// changed is skipped, as is one of a knot that has another number of
+// lines in the language; and a translation can be made from another of
+// the package's languages.
+func TestInkFixSkips(t *testing.T) {
+	setAPKDir(t.TempDir())
+	defer setAPKDir("")
+	files := inkAPKFiles()
+	fr := strings.Replace(talkPart("Bonjour Bob"), "Alice = See you", "Alice = À plus", 1)
+	fr = strings.Replace(fr, `"^Alice = Bye then","\n"`, `"^Alice = Bon","\n","^Alice = Bonne nuit Bob","\n"`, 1)
+	files["assets/x/ink/talk-fr.json"] = fr
+	dir := filepath.Join(t.TempDir(), "garden")
+	writeFiles(t, dir, map[string]string{"garden.apks": splitPackage(t, files, false)})
+	pkg := filepath.Join(dir, "garden.apks")
+	os.WriteFile(pkg+".fix.de.json", []byte(`{"lang": "de", "kind": "translation", "base": "fr", "fixes": [`+strings.Join([]string{
+		fixLine("T:happy#0", "Alice = PLAY hello_1", "Alice = SPIEL hallo"), // code
+		fixLine("T:happy#1", "Alice = See you", "Bob = Bis bald"),           // code
+		fixLine("T:happy#1", "Alice = See you", "Alice = Bis bald"),
+		fixLine("T:happy#1", "Alice = See you", "Alice = Zweimal"), // other
+		fixLine("T:happy#9", "Alice = See you", "Alice = Mehr"),    // unknown
+		fixLine("T:sad#0", "Alice = Bye then", "Alice = Weg"),      // other: the French has two lines
+		fixLine("S:note-1", "Note 9", "Notiz"),                     // changed
+		fixLine("W:happy#1", "Alice = See you", "Alice = Nein"),    // unknown
+	}, ",")+`]}`), 0o600)
+	st, _ := storyIn(t, pkg, "de")
+	if st == nil {
+		t.Fatal("no story in de")
+	}
+	if n := strings.Join(st.Notes, "\n"); !strings.Contains(n, "translation de: 1 applied, 7 skipped (1 changed source, 2 unknown id, 2 code mismatch, 2 other); the rest as in the package's fr") {
+		t.Errorf("notes %q", st.Notes)
+	}
+	if got := inkLines(t, st, 0); !strings.Contains(got, "Bis bald") || !strings.Contains(got, "Bonjour Bob") {
+		t.Errorf("lines %q", got)
+	}
+}
+
+// TestInkKnots: a knot's pieces of text are counted through its weave,
+// blank ones left out; a string the story computes with is no text to
+// translate, one it shows, a choice's or one printed, is; and a knot
+// named in two parts is neither's.
+func TestInkKnots(t *testing.T) {
+	str := func(s string) []any { return []any{"str", "^" + s, "/str"} }
+	ops := slices.Concat([]any{"ev"}, str("mint"), []any{map[string]any{"VAR=": "tea", "re": true}}, // kept
+		str("green"), []any{map[string]any{"VAR?": "tea"}, "==", map[string]any{"->": "end", "c": true}, "/ev"}, // compared
+		[]any{"ev"}, str("Shown."), []any{"out", "/ev", "#", "^mood: calm", "/#"},
+		[]any{"ev"}, str("Take it"), str("[Pour the mint]"), []any{1, "/ev", map[string]any{"*": ".^.c-0", "flg": 7}}) // start, only, condition
+	parts := map[string]string{
+		"a": inkPart(nil, map[string][]any{"tea": {"One", " ", ops, []any{[]any{"^Deep", nil}}}, "both": {"A"}}, nil),
+		"b": inkPart(nil, map[string][]any{"both": {"B"}}, nil),
+	}
+	knots, err := inkKnots([]string{"a", "b"}, func(p string) ([]byte, error) { return []byte(parts[p]), nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := slices.Collect(maps.Keys(knots)); !slices.Equal(got, []string{"tea"}) {
+		t.Fatalf("knots %q", got)
+	}
+	want := []struct {
+		text  string
+		value bool
+	}{{"One", false}, {"mint", true}, {"green", true}, {"Shown.", false}, {"mood: calm", true}, {"Take it", false}, {"[Pour the mint]", false}, {"Deep", false}}
+	k := knots["tea"]
+	if len(k.texts) != len(want) {
+		t.Fatalf("%d texts", len(k.texts))
+	}
+	for i, w := range want {
+		if s, _ := k.text(i); s != w.text || k.texts[i].value != w.value {
+			t.Errorf("%d: %q %v, want %v", i, s, k.texts[i].value, w)
+		}
+	}
+}
+
+// gardenZip writes the Fungus game of gardenFiles, zipped, its data
+// folder at data, with more files, and is its path.
+func gardenZip(t *testing.T, data string, more map[string][]byte) string {
+	t.Helper()
+	files := gardenAt(data)
+	maps.Copy(files, more)
+	p := filepath.Join(t.TempDir(), "garden", "game.zip")
+	writeTree(t, filepath.Dir(p), map[string][]byte{"game.zip": zipBytes(t, files, true)})
+	return p
+}
+
+// gardenFixes are fixes of the garden's lines, a button, a picture's
+// words and a speaker's name.
+var gardenFixes = strings.Join([]string{
+	fixLine("S:Garden/Garden.1", "Hello, Bob.", "Hallo, Bob."),
+	fixLine("S:Garden/Garden.3", "Open the gate", "Das Tor öffnen"),
+	fixLine("S:Garden/Garden.5", "A card for you.", "Eine Karte für dich."),
+	fixLine("S:CHARACTER.Alice", "Alice", "Alicia"),
+}, ",")
+
+// TestFungusTranslated: a translation of a Fungus game makes a story in
+// its language, each text by its scene, its flowchart and its item id;
+// what it lacks is in English; a corrections file changes the English.
+func TestFungusTranslated(t *testing.T) {
+	pkg := gardenZip(t, gardenData, nil)
+	putFix(t, pkg, "de", "translation", gardenFixes+","+strings.Join([]string{
+		fixLine("S:Garden/Garden.4", "I open the gate.", "Ich {b}öffne{/b} das Tor."), // code
+		fixLine("S:Garden/Garden.40", "I open the gate.", "Ich öffne das Tor."),       // unknown
+		fixLine("S:Garden/Garden.6", "That was my last card.", "Das war sie."),        // changed
+	}, ","))
+	st, _ := storyIn(t, pkg, "de")
+	if st == nil {
+		t.Fatal("no story in de")
+	}
+	for text, want := range map[string]bool{"Hallo, Bob.": true, "Das Tor öffnen": true, "Eine Karte für dich.": true, "I open the gate.": true,
+		"Hello, Bob.": false, "Open the gate": false, "A card for you.": false} {
+		if storyHas(st, text) != want {
+			t.Errorf("%q: %v", text, !want)
+		}
+	}
+	names := append(slices.Collect(maps.Values(st.Speakers)), st.Plain)
+	if !slices.Contains(names, "Alicia") || slices.Contains(names, "Alice") {
+		t.Errorf("speakers %q", names)
+	}
+	if n := strings.Join(st.Notes, "\n"); !strings.Contains(n, "translation de: 4 applied, 3 skipped (1 changed source, 1 unknown id, 1 code mismatch, 0 other); 4 texts not translated, left in English") {
+		t.Errorf("notes %q", st.Notes)
+	}
+	en, _ := storyIn(t, pkg, "en")
+	if !storyHas(en, "Hello, Bob.") || len(en.Passages) != len(st.Passages) || len(en.Endings()) != len(st.Endings()) {
+		t.Error("the English story is changed, or the German one's shape is not its")
+	}
+	putFix(t, pkg, "en", "corrections", fixLine("S:Garden/Garden.1", "Hello, Bob.", "Good day, Bob."))
+	if en, _ = storyIn(t, pkg, "en"); !storyHas(en, "Good day, Bob.") {
+		t.Error("the English is not corrected")
+	}
+}
+
+// TestTermsTranslated: a translation of a game of I2 terms makes a story
+// in its language by its terms' keys, from the English, or the language
+// it names as its base.
+func TestTermsTranslated(t *testing.T) {
+	resetCanvasGames(t)
+	pkg := glueAPK(t, t.TempDir(), "alice", glueLangs("en", "de"))
+	putFix(t, pkg, "fr", "translation", fixLine("S:Tag1/hello", "Hello, Bob.", "Salut, Bob.")+","+
+		fixLine("S:Tag1/answer", "Hi, Alice.", "Salut, <b>Alice</b>.")+","+fixLine("S:Tag1/none", "Hi, Alice.", "Rien."))
+	st, _ := storyIn(t, pkg, "fr")
+	if st == nil || !storyHas(st, "Salut, Bob.") || !storyHas(st, "Hi, Alice.") || storyHas(st, "Hello, Bob.") {
+		t.Fatalf("no story in fr, or not its text: %v", st)
+	}
+	if n := strings.Join(st.Notes, "\n"); !strings.Contains(n, "translation fr: 1 applied, 2 skipped (0 changed source, 1 unknown id, 1 code mismatch, 0 other); 2 texts not translated") {
+		t.Errorf("notes %q", st.Notes)
+	}
+	os.WriteFile(pkg+".fix.es.json", []byte(`{"lang": "es", "kind": "translation", "base": "de", "fixes": [`+
+		fixLine("S:Tag1/hello", "Hello, Bob.", "Hola, Bob.")+`]}`), 0o600)
+	if st, _ = storyIn(t, pkg, "es"); st == nil || !storyHas(st, "Hola, Bob.") || !storyHas(st, glueTexts["de"][2]) {
+		t.Error("no story in es made from the German")
+	}
+}
+
+// TestChatNoFixes: a chat game whose story is its code has no names for
+// its lines, so a fix file beside it is of no use, and check says why.
+func TestChatNoFixes(t *testing.T) {
+	files := chatFiles("Alice at the Gate_Data", chattest.Options{Chapters: 2})
+	pkg := filepath.Join(t.TempDir(), "chat", "game.zip")
+	writeTree(t, filepath.Dir(pkg), map[string][]byte{"game.zip": zipBytes(t, files, true)})
+	putFix(t, pkg, "de", "translation", fixLine("S:one", "Hello", "Hallo"))
+	if out, code := checkOut("-v", pkg); code == 0 || !strings.Contains(out, "(de): no fix file can be used: "+errNoKeys.Error()) {
+		t.Errorf("%d\n%s", code, out)
+	}
+}
+
+// TestFixStampKeyed: fixstamp fills in the English of the ids of
+// compiled ink and of Unity builds.
+func TestFixStampKeyed(t *testing.T) {
+	setAPKDir(t.TempDir())
+	defer setAPKDir("")
+	resetCanvasGames(t)
+	_, ink := inkGame(t, t.TempDir())
+	for _, c := range []struct{ pkg, id, en string }{
+		{ink, "T:happy#1", "Alice = See you"},
+		{ink, "S:presence-dozing", "Dozing"},
+		{gardenZip(t, gardenData, nil), "S:Garden/Garden.3", "Open the gate"},
+		{glueAPK(t, t.TempDir(), "alice", glueLangs("en")), "S:Tag1/hello", "Hello, Bob."},
+	} {
+		path := putFix(t, c.pkg, "de", "translation", `{"id": "`+c.id+`", "text": "x"}, {"id": "S:no such", "text": "x"}`)
+		var out bytes.Buffer
+		if code := fixStamp([]string{c.pkg, path}, &out); code != 0 || !strings.Contains(out.String(), "1 stamped, 0 already up to date, 1 unknown id") {
+			t.Errorf("%s: %d %s", c.id, code, out.String())
+		}
+		if b, _ := os.ReadFile(path); !strings.Contains(string(b), fp(c.en)) {
+			t.Errorf("%s: not its English's fingerprint", c.id)
+		}
+	}
+}
+
+// macInfo is a macOS app's Info.plist of app id.
+func macInfo(id string) []byte {
+	return []byte(`<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>` + id +
+		`</string><key>CFBundleShortVersionString</key><string>1.2</string><key>CFBundleVersion</key><string>7</string></dict></plist>`)
+}
+
+// TestUnityDownloads: a Unity build in a package is told by its app's id
+// and version, an Android build's manifest's or a macOS app's own
+// Info.plist's, so a translation listed for it is downloaded; a slim
+// copy keeps that file.
+func TestUnityDownloads(t *testing.T) {
+	const mac = "Alice at the Gate.app/Contents/"
+	manifest := axmltest.Tree(axmltest.Element{Name: "manifest", Attrs: []axmltest.Attr{
+		{Name: "package", Type: 0x03, Str: remoteApp},
+		{Res: 0x0101021b, Type: 0x10, Data: 7},
+		{Res: 0x0101021c, Type: 0x03, Str: "1.2"},
+	}})
+	for _, c := range []struct {
+		platform, data string
+		more           map[string][]byte
+	}{
+		{"macos", mac + "Resources/Data", map[string][]byte{mac + "Info.plist": macInfo(remoteApp), mac + "Plugins/a.bundle/Contents/Info.plist": macInfo("org.example.plugin")}},
+		{"android", "assets/bin/Data", map[string][]byte{"AndroidManifest.xml": manifest}},
+		{"", gardenData, map[string][]byte{"Info.plist": macInfo(remoteApp)}},
+	} {
+		pkg := gardenZip(t, c.data, c.more)
+		want := appMeta{}
+		if c.platform != "" {
+			want = appMeta{platform: c.platform, id: remoteApp, version: "1.2", build: "7"}
+		}
+		if got := unityMeta(pkg + "!" + c.data); got != want {
+			t.Errorf("%s: %+v", c.data, got)
+		}
+		entry := map[string]any{"path": "a/translation.de.json", "kind": "translation", "lang": "de", "packages": []map[string]any{
+			{"platform": cmp.Or(c.platform, "macos"), "id": remoteApp, "version": "1.2", "build": "7", "applied": 4, "made_against": true}}}
+		site := remoteSite(t, map[string]string{"a/translation.de.json": `{"lang": "de", "kind": "translation", "fixes": [` + gardenFixes + `]}`}, entry)
+		site.use(t, nil)
+		st, _ := storyIn(t, pkg, "de")
+		if (st != nil) != (c.platform != "") || st != nil && !storyHas(st, "Hallo, Bob.") {
+			t.Errorf("%s: story in de %v", c.data, st != nil)
+		}
+		if c.platform == "" {
+			continue
+		}
+		dir := t.TempDir()
+		if out, code := slimOut(pkg, "-o", dir); code != 0 {
+			t.Fatalf("%s: slim %d\n%s", c.data, code, out)
+		}
+		if got := unityMeta(filepath.Join(dir, "game.slim.zip") + "!" + c.data); got != want {
+			t.Errorf("%s: its slim copy: %+v", c.data, got)
+		}
+	}
+}

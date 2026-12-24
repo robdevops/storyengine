@@ -2978,6 +2978,10 @@ type fBubble struct {
 // Unity rich text tag.
 var fungusTag = regexp.MustCompile(`\{(/?)([^{}=]*)(?:=([^{}]*))?\}|</?(?i:b|i|color|size)(?:=[^<>]*)?>|\r?\n`)
 
+// FungusTags are the tags and line breaks of a Fungus line, which its
+// translation keeps, in order.
+func FungusTags(text string) []string { return fungusTag.FindAllString(text, -1) }
+
 // The Fungus text tags by what the converter does with them.
 var (
 	fungusSplits  = map[string]bool{"wc": true, "wi": true, "wp": true, "c": true, "x": true}
