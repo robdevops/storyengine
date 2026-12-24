@@ -172,7 +172,9 @@ func scanFolder(dir string, report ...func(error)) ([]variant, []string) {
 	own, notes := scanFiles(dir, name, names, nil, inkFiles{}) // an author's story files
 	var out []variant
 	used := "" // the game the story is read from: a package, else a Unity build
-	pkgs, why := slimFirst(packagesIn(dir, entries))
+	pkgs, refused := without32(packagesIn(dir, entries))
+	notes = append(notes, refused...)
+	pkgs, why := slimFirst(pkgs)
 	for _, p := range pkgs {
 		if used != "" && why[p] != "" {
 			notes = append(notes, p+": "+why[p])
@@ -500,7 +502,16 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 	} else if err == nil && isPackage(label) {
 		dir = filepath.Dir(label)
 	}
+	refused := false // vs is empty as its package is a 32-bit iPhone app
 	for _, n := range notes {
+		if isOnly32Note(n) {
+			if refused = len(vs) == 0; refused {
+				critical(out, "%s\n", n)
+			} else {
+				shown(out, "%s\n", n)
+			}
+			continue
+		}
 		if strings.HasSuffix(n, slimRemake) { // a slim copy's, shown at every level, as the copy should be remade
 			shown(out, "%s\n", n)
 			continue
@@ -511,6 +522,9 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 		for _, n := range clashes(dir, vs) {
 			fmt.Fprintln(out, n)
 		}
+	}
+	if refused {
+		return 1
 	}
 	if len(vs) == 0 {
 		if isPackage(label) && dir != "" {

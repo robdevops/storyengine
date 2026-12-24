@@ -55,6 +55,9 @@ type trialReport struct {
 	Steps  int        `json:"steps"`
 	Rows   []trialRow `json:"results"`
 	walk   trialBar   // not saved
+	// refused is a note on each 32-bit iPhone app left out (isOnly32), not
+	// saved.
+	refused []string
 }
 
 // playthroughUsage is playthrough's usage line.
@@ -130,6 +133,12 @@ func playthrough(args []string, out, errOut io.Writer) int {
 	r.measure(path, info.IsDir())
 	err = r.collect(path, info.IsDir())
 	bar.End()
+	for _, n := range r.refused {
+		fmt.Fprintln(msgs, n)
+	}
+	if err == nil && len(r.Rows) == 0 && len(r.refused) > 0 {
+		return 1
+	}
 	if err != nil || len(r.Rows) == 0 {
 		fmt.Fprintln(msgs, "cannot read story collection or no stories found")
 		return 1
@@ -154,7 +163,7 @@ func playthrough(args []string, out, errOut io.Writer) int {
 			return 1
 		}
 	}
-	return 0
+	return min(1, len(r.refused))
 }
 
 // encode writes the results as the results file holds them.
@@ -317,6 +326,10 @@ func (r *trialReport) leaf(path string, job func() error) error {
 		b.bar.Stage(b.file+": reading", b.lo, b.lo)
 	}
 	b.leaves++
+	if isPackage(path) && isOnly32(path) {
+		r.refused = append(r.refused, path+": "+only32Text)
+		return nil
+	}
 	return job()
 }
 

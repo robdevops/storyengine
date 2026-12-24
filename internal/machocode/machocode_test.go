@@ -119,3 +119,43 @@ func TestStoredTwice(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// TestOnly32: a file for 32-bit processors only is told by its header,
+// alone or in one of several; one with 64-bit code too, encrypted or
+// not, is none, nor is what is no executable or is cut short.
+func TestOnly32(t *testing.T) {
+	var f machtest.File
+	f.Func().Ret()
+	arm64 := f.Bytes()
+	f.Encrypted = true
+	locked := f.Bytes()
+	arm := machtest.Only32()
+	if _, err := Read(machtest.Fat(arm, arm64)); err != nil {
+		t.Errorf("both kinds: not read: %v", err)
+	}
+	fat64 := append([]byte{0xca, 0xfe, 0xba, 0xbf, 0, 0, 0, 1, 1, 0, 0, 12}, make([]byte, 28)...)
+	fat32 := append([]byte{0xca, 0xfe, 0xba, 0xbf, 0, 0, 0, 1, 0, 0, 0, 12}, make([]byte, 28)...)
+	for name, c := range map[string]struct {
+		b    []byte
+		want bool
+	}{
+		"32-bit":              {arm, true},
+		"32-bit, one of one":  {machtest.Fat(arm), true},
+		"two of 32 bits":      {machtest.Fat(arm, arm), true},
+		"64-bit":              {arm64, false},
+		"encrypted":           {locked, false},
+		"both":                {machtest.Fat(arm, arm64), false},
+		"both, 64-bit first":  {machtest.Fat(arm64, arm), false},
+		"both, encrypted":     {machtest.Fat(arm, locked), false},
+		"long header, 64-bit": {fat64, false},
+		"long header, 32-bit": {fat32, true},
+		"none":                {nil, false},
+		"text":                {[]byte("Alice and Bob"), false},
+		"of none":             {machtest.Fat(), false},
+		"cut short":           {machtest.Fat(arm)[:20], false},
+	} {
+		if got := Only32(c.b[:min(len(c.b), HeadSize)]); got != c.want {
+			t.Errorf("%s: %t", name, got)
+		}
+	}
+}

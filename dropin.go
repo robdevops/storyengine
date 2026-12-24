@@ -114,7 +114,8 @@ type dropped struct {
 // and an iPhone package whose app's first id is that of an Android
 // package's or a game folder's app there: the same game's;
 // but a slim copy of a full package there is read in its place
-// (slimOrder), whatever their names.
+// (slimOrder), whatever their names. A 32-bit iPhone app (isOnly32) is
+// left out first, so it keeps no id, nor its game, from another package.
 func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dropped, []string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -146,6 +147,7 @@ func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dro
 	for i, e := range pkgs {
 		paths[i] = filepath.Join(dir, e.Name())
 	}
+	paths, notes := without32(paths)
 	keys, metas := appKeys(paths)
 	games := map[string]string{} // what has each game of an Android package or a folder here, by its app's first id
 	for app, folder := range apps {
@@ -164,8 +166,7 @@ func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dro
 	}
 	paths, keys, why := slimOrder(paths, keys, metas)
 	var ps []dropped
-	var ids [][]string // each package's ids, best first
-	var notes []string
+	var ids [][]string          // each package's ids, best first
 	read := map[string]string{} // the package file read for each app
 	for i, path := range paths {
 		key, name := keys[i], filepath.Base(path)

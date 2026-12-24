@@ -528,7 +528,7 @@ of split APKs (`base.apk` and `config.*.apk`), an `.xapk`, `.apks` or
 them (Slim packages, below). Its story files are read from the top of
 `assets/`: of the zip, else of its `base.apk` or
 `splits/base-master.apk`, else of its only other `.apk` but a config's.
-It can hold the game's iPhone package instead, an `.ipa` (iPhone
+It can hold the game's iPhone package instead, a 64-bit `.ipa` (iPhone
 packages, below).
 
 - **Ids, titles and saves:** each language is a story, its id the
@@ -594,9 +594,16 @@ for it, with these differences:
   no Android layouts and resources to draw its own from. (A node-graph
   story's screens are in its data files, and are drawn.)
 
+**A 32-bit app is not read:** an `.ipa` whose executable has no 64-bit
+code, as those for old iPhones had, is refused, and so is a slim copy
+of one that has its executable. `storyengine check`, `slim` and
+`playthrough`, and the log at a start or a reload, say `a 32-bit iPhone
+app: storyengine needs a 64-bit one`. One with both 32- and 64-bit code
+is read. A refused package counts for nothing beside others: a 64-bit
+or Android package of the same game in the folder is read.
+
 The executable of an app from the App Store is encrypted; its story
-files are not. From the code of an encrypted one, or of one for 32-bit
-phones only, nothing is found but, if not encrypted, `choices: joined`. If you have a game's Android package too, use that one.
+files are not. From the code of an encrypted one nothing is found. If you have a game's Android package too, use that one.
 
 #### A package in the stories folder itself
 

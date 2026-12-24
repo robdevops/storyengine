@@ -91,6 +91,45 @@ func Read(b []byte) ([]Func, error) {
 	return out, nil
 }
 
+// HeadSize is how much of an executable's start Only32 needs.
+const HeadSize = 4 << 10
+
+// Only32 reports whether the executable that starts with head, its first
+// HeadSize bytes or all of it, holds code for 32-bit processors only, as
+// its header says: encrypted or not. It is false for what is no such
+// file, or is cut short in its header.
+func Only32(head []byte) bool {
+	const (
+		fatHeader, fatArch     = 8, 20
+		fatHeader64, fatArch64 = 0xcafebabf, 32
+		cpu64                  = 1 << 24 // the bit of a processor's number that says it is a 64-bit one
+	)
+	if len(head) < fatHeader {
+		return false
+	}
+	if binary.LittleEndian.Uint32(head) == macho.Magic32 {
+		return true
+	}
+	size := fatArch
+	switch binary.BigEndian.Uint32(head) {
+	case macho.MagicFat:
+	case fatHeader64:
+		size = fatArch64
+	default:
+		return false
+	}
+	n, list := binary.BigEndian.Uint32(head[4:]), head[fatHeader:]
+	if n == 0 || uint64(n)*uint64(size) > uint64(len(list)) {
+		return false
+	}
+	for i := range int(n) {
+		if binary.BigEndian.Uint32(list[i*size:])&cpu64 != 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // open is b's 64-bit ARM executable, its code not encrypted.
 func open(b []byte) (*macho.File, error) {
 	var f *macho.File
