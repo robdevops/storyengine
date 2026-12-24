@@ -178,12 +178,12 @@ func (s *server) listenReload() (net.Listener, error) {
 				if req == reloadProgressRequest {
 					progress = reloadProgressTo(c)
 				}
-				n, err := s.reloadProgress(progress)
+				done, err := s.reloadProgress(progress)
 				wait := time.Duration(0) // a plain reload's one line, into an empty buffer, can't block
 				if progress != nil {
 					wait = reloadWriteWait // a client that stopped reading must not hold up later reloads
 				}
-				answerReload(c, n, err, wait)
+				answerReload(c, done, err, wait)
 			}
 			c.Close()
 		}
@@ -191,9 +191,29 @@ func (s *server) listenReload() (net.Listener, error) {
 	return l, nil
 }
 
+// reloaded is what a reload did: how many stories it added, in how many
+// it changed the text, and what it couldn't get of the translations at
+// STORY_TRANSLATIONS, "" for nothing.
+type reloaded struct {
+	added, updated int
+	trouble        string
+}
+
+// String is a reload's answer, one line.
+func (r reloaded) String() string {
+	out := "Added " + plural(r.added, "story", "stories")
+	if r.updated > 0 {
+		out += ", updated the text of " + strconv.Itoa(r.updated)
+	}
+	if r.trouble != "" {
+		out += "; " + printable(r.trouble)
+	}
+	return out
+}
+
 // answerReload writes a reload's answer to c: within wait if it isn't
 // 0, else with no deadline, as a plain reload always has.
-func answerReload(c net.Conn, n int, err error, wait time.Duration) {
+func answerReload(c net.Conn, done reloaded, err error, wait time.Duration) {
 	deadline := time.Time{}
 	if wait > 0 {
 		deadline = time.Now().Add(wait)
@@ -202,7 +222,7 @@ func answerReload(c net.Conn, n int, err error, wait time.Duration) {
 	if err != nil {
 		fmt.Fprintln(c, "error:", err)
 	} else {
-		fmt.Fprintf(c, "Added %s\n", plural(n, "story", "stories"))
+		fmt.Fprintln(c, done)
 	}
 }
 
@@ -222,27 +242,37 @@ func reloadProgressTo(c net.Conn) func(done, total int, name string) {
 
 // Scan off the play lock. Keep existing stories and their extras together:
 // running plays may still refer to passages from the original version.
-// A story whose lazy Engine failed to build, though, is replaced with
-// the one read now, and its extras with it (buildFailed).
-func (s *server) reload() (int, error) { return s.reloadProgress(nil) }
+// Two kinds, though, are replaced with the one read now, and their extras
+// with them: a story whose lazy Engine failed to build (buildFailed), and
+// one whose package is the same but for its fix files, as when a
+// translation has changed at STORY_TRANSLATIONS (textStamp.refixed). Fixes
+// change text only, so the passages and choices a play is at are in the
+// new one too, as they are after a restart: what the play has still to
+// post of its passage keeps its old text, and the next is in the new.
+// reload is how many stories were added.
+func (s *server) reload() (int, error) {
+	done, err := s.reloadProgress(nil)
+	return done.added, err
+}
 
 // reloadProgress is reload, calling progress, if it isn't nil, as the
 // scan reads each thing in the stories folder (loadStories).
-func (s *server) reloadProgress(progress func(done, total int, name string)) (int, error) {
+func (s *server) reloadProgress(progress func(done, total int, name string)) (reloaded, error) {
 	next := &server{cfg: s.cfg, log: s.log, srv: s.srv, clock: s.clock, stories: map[string]*story.Story{}, progress: progress}
 	if err := next.loadStories(); err != nil {
-		return 0, err
+		return reloaded{}, err
 	}
 	next.unbuildLocked() // no play is on a story the reload adds
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	n := 0 // ids new to s.stories
+	n, updated := 0, 0 // ids new to s.stories, and those with new text
 	for id, st := range next.stories {
 		if next.extraOf[id] != "" {
 			continue
 		}
 		old := s.stories[id]
-		if old != nil && (s.extraOf[id] != "" || !buildFailed(old)) {
+		refixed := old != nil && s.texts[id].refixed(next.texts[id])
+		if old != nil && (s.extraOf[id] != "" || !refixed && !buildFailed(old)) {
 			continue
 		}
 		// No play is part-way on an Engine that never built: its plays
@@ -252,7 +282,11 @@ func (s *server) reloadProgress(progress func(done, total int, name string)) (in
 		if old == nil {
 			n++
 		}
-		s.stories[id] = st
+		if refixed {
+			updated++
+			s.mapImages.drop(id) // drawn with the old names
+		}
+		s.stories[id], s.texts[id] = st, next.texts[id]
 		for _, x := range next.extras[id] {
 			if prev := s.stories[x]; prev != nil && (old == nil || s.extraOf[x] != id) {
 				continue
@@ -265,8 +299,8 @@ func (s *server) reloadProgress(progress func(done, total int, name string)) (in
 		}
 	}
 	s.gamesLocked()
-	s.log.Printf("reload: added %d stories, %d total", n, len(s.stories))
-	return n, nil
+	s.log.Printf("reload: added %d stories, updated the text of %d, %d total", n, updated, len(s.stories))
+	return reloaded{added: n, updated: updated, trouble: remote.trouble()}, nil
 }
 
 // buildFailed reports whether st's Engine is a lazy one whose build

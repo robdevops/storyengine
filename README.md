@@ -435,9 +435,14 @@ The command looks for the engine's private Unix socket, `reload.sock`,
 in the current directory and then its parent. Set `STORY_STATE_DIR` to
 select a specific engine or run from elsewhere. When set, only that
 directory is checked. The command reports how
-many new story IDs were added. Active games continue. Restart to replace
-or remove existing IDs. If a package shows zero stories, check the log
-and run `storyengine check PACKAGE` as the service user to verify access.
+many new story IDs were added. Active games continue. It also checks the
+address in `STORY_TRANSLATIONS`: a new language is added, and a changed
+translation goes into the stories already loaded, so a game in progress
+carries on in the new text from its next passage. The command says how
+many were updated, and if the address couldn't be reached. Restart to
+replace a story whose own file or package changed, or to remove one. If a
+package shows zero stories, check the log and run `storyengine check
+PACKAGE` as the service user to verify access.
 
 For a story in several languages, name each file after its language,
 `mystory_en.twee`, `mystory_de.twee` or `mystory.de.twee`, each with the

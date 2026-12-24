@@ -60,6 +60,9 @@ type server struct {
 	extras  map[string][]string
 	extraOf map[string]string
 	extraAt map[string]int
+	// texts is what each story's text was read from, by id, for a
+	// package's stories: a reload replaces one whose fixes have changed.
+	texts map[string]textStamp
 	// unplayed is the compiled-ink stories read afresh by loadStories,
 	// their engines built as they learned, each with the lazy engine
 	// that takes the place of its built one once the saved plays are
@@ -357,6 +360,7 @@ func (s *server) finish(st saved) {
 // sharing a title.
 func (s *server) loadStories() error {
 	s.extras, s.extraOf, s.extraAt = map[string][]string{}, map[string]string{}, map[string]int{}
+	s.texts = map[string]textStamp{}
 	remote.newRun()
 	entries, err := os.ReadDir(s.cfg.StoryDir)
 	if err != nil {
@@ -600,15 +604,18 @@ func (s *server) loadOne(files map[string]string, file, id string, readIt func()
 		s.log.Printf("story %s: %d problems; run storyengine check", id, r.problems)
 	}
 	s.stories[id] = r.st
+	s.texts[id] = r.text
 	return true
 }
 
 // read is a story file read and checked: the story, its number of
-// problems, or why it can't be read.
+// problems, or the error reading it; a package's story has a stamp of
+// its text's sources too.
 type read struct {
 	st       *story.Story
 	problems int
 	err      error
+	text     textStamp
 }
 
 // checked is st read and checked.

@@ -897,8 +897,13 @@ language. The index is kept beside the package too, in
 `.storyengine-fixes-index.json`, as a copy to use offline. It is
 fetched each time the engine starts or reloads its stories, or
 `storyengine check` runs, once for all the packages, so a file added or
-changed there is had at the next start; a file is fetched again only
-when the index gives it another hash.
+changed there is had at the next start or `storyengine reload`; a file
+is fetched again only when the index gives it another hash. A reload
+puts a changed file's text, or that of one put beside the package by
+hand, into the story already loaded, so long as the package itself is
+the same; a playthrough on it goes on from where it is, in the new text
+from its next passage. A language whose file is gone stays until a
+restart.
 
 Downloads happen while the packages are read, when the engine starts,
 reloads its stories or `storyengine check` runs, so a story is never

@@ -104,7 +104,7 @@ func TestAnswerReloadDeadline(t *testing.T) {
 	defer client.Close()
 	done := make(chan struct{})
 	go func() {
-		answerReload(server, 2, nil, 50*time.Millisecond)
+		answerReload(server, reloaded{added: 2}, nil, 50*time.Millisecond)
 		close(done)
 	}()
 	select {
@@ -117,7 +117,7 @@ func TestAnswerReloadDeadline(t *testing.T) {
 	for _, wait := range []time.Duration{0, time.Second} {
 		server, client := net.Pipe()
 		go func() {
-			answerReload(server, 1, nil, wait)
+			answerReload(server, reloaded{added: 1}, nil, wait)
 			server.Close()
 		}()
 		b, err := io.ReadAll(client)
@@ -128,7 +128,7 @@ func TestAnswerReloadDeadline(t *testing.T) {
 	}
 	server, client = net.Pipe()
 	go func() {
-		answerReload(server, 0, errors.New("no stories"), 0)
+		answerReload(server, reloaded{added: 0}, errors.New("no stories"), 0)
 		server.Close()
 	}()
 	if b, _ := io.ReadAll(client); string(b) != "error: no stories\n" {

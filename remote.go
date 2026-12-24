@@ -39,7 +39,8 @@ import (
 // reloads or check runs, and kept beside the package too, in
 // .storyengine-fixes-index.json, as a copy to use offline. Downloads
 // happen while the packages are read, as the engine starts,
-// reloads or check runs: a request waits at most remoteTimeout, and all
+// reloads or check runs, and a reload gives a story already read the
+// text that changed: a request waits at most remoteTimeout, and all
 // of them at most remoteBudget a run, each reload being one (newRun).
 // After that, or when the address can't be reached, what was kept from
 // before is used, else nothing. Nothing fetched is run: a downloaded
@@ -124,6 +125,23 @@ func (r *remoteFixes) newRun() {
 	r.deadline, r.tried = time.Time{}, false
 	r.index, r.indexRaw, r.indexAt, r.indexErr = nil, nil, time.Time{}, ""
 	r.failed, r.logged = map[string]string{}, map[string]bool{}
+}
+
+// trouble is what couldn't be had from the address this run, in a few
+// words; "" if nothing was missed.
+func (r *remoteFixes) trouble() string {
+	if r == nil {
+		return ""
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	switch {
+	case r.indexErr != "":
+		return fmt.Sprintf("the translations' index can't be had (%s)", r.indexErr)
+	case len(r.failed) > 0:
+		return plural(len(r.failed), "translation file", "translation files") + " can't be had; the log says why"
+	}
+	return ""
 }
 
 // remoteIndex is an index of the files at an address.

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/robdevops/storyengine/story"
@@ -67,6 +68,15 @@ func packageKey(vs []variant, revisions cacheRevisions) string {
 	if len(vs) == 0 || vs[0].archive == "" {
 		return ""
 	}
+	return packageKeyOf(vs, revisions, fileDigest(vs[0].archive))
+}
+
+// packageKeyOf is packageKey given archive, the package file's digest; an
+// empty digest, of an unreadable file, gives an empty key.
+func packageKeyOf(vs []variant, revisions cacheRevisions, archive string) string {
+	if archive == "" {
+		return ""
+	}
 	h := sha256.New()
 	fmt.Fprintf(h, "story-cache-v%d\n", cacheVersion)
 	add := func(path string) bool {
@@ -74,9 +84,7 @@ func packageKey(vs []variant, revisions cacheRevisions) string {
 		fmt.Fprintf(h, "%q %s\n", path, digest)
 		return digest != ""
 	}
-	if !add(vs[0].archive) {
-		return ""
-	}
+	fmt.Fprintf(h, "%q %s\n", vs[0].archive, archive)
 	for _, v := range vs {
 		engine := v.readerEngine()
 		if revision := revisions.reader(engine); revision != 0 {
@@ -275,8 +283,64 @@ func saveReads(path, key string, reads []read, left ...slimNeed) error {
 	return os.Rename(f.Name(), path)
 }
 
+// textStamp is what the text of a package's story comes from: the
+// package, by its digest, "" if that isn't known, and the digests of the
+// fix files in it, "" for none.
+type textStamp struct{ archive, fixes string }
+
+// refixed reports whether a story stamped now is the one stamped t with
+// other fixes in it: the same package's, so that all that differs is
+// its text.
+func (t textStamp) refixed(now textStamp) bool {
+	return t.archive != "" && t.archive == now.archive && t.fixes != now.fixes
+}
+
+// textStamps is the stamp of each of vs, a package's stories, archive the
+// package's digest. The fixes in a translation made from another of its
+// languages than English are its own and that language's.
+func textStamps(vs []variant, archive string) []textStamp {
+	digests := map[string]string{} // by path
+	digest := func(f *fixSet) string {
+		d, ok := digests[f.path]
+		if !ok {
+			d = fileDigest(f.path)
+			digests[f.path] = d
+		}
+		return d
+	}
+	out := make([]textStamp, len(vs))
+	for i, v := range vs {
+		out[i].archive = archive
+		if v.fix == nil {
+			continue
+		}
+		out[i].fixes = digest(v.fix)
+		if v.fix.base == "" {
+			continue
+		}
+		if b := slices.IndexFunc(vs, func(b variant) bool { return b.fix != nil && sameLang(b.id, v.fix.base) }); b >= 0 {
+			out[i].fixes += " " + digest(vs[b].fix)
+		}
+	}
+	return out
+}
+
+// packageReads is the stories of vs, a package's, read, each with its
+// stamp, and whether they were in the story cache.
 func (s *server) packageReads(vs []variant, reading func()) ([]read, bool) {
-	key := packageKey(vs, readerCacheRevisions)
+	archive := ""
+	if len(vs) > 0 && vs[0].archive != "" {
+		archive = fileDigest(vs[0].archive)
+	}
+	reads, hit := s.packageReadsOf(vs, archive, reading)
+	for i, stamp := range textStamps(vs, archive) {
+		reads[i].text = stamp
+	}
+	return reads, hit
+}
+
+func (s *server) packageReadsOf(vs []variant, archive string, reading func()) ([]read, bool) {
+	key := packageKeyOf(vs, readerCacheRevisions, archive)
 	if key == "" {
 		reading()
 		reads, left := readVariantsLeft(vs)

@@ -300,6 +300,17 @@ func (c *mapCache) get(key string) (addon.Image, bool) {
 	return img, ok
 }
 
+// drop forgets the maps of story id.
+func (c *mapCache) drop(id string) {
+	c.keys = slices.DeleteFunc(c.keys, func(k string) bool {
+		if !strings.HasPrefix(k, id+"\x00") {
+			return false
+		}
+		delete(c.imgs, k)
+		return true
+	})
+}
+
 func (c *mapCache) put(key string, img addon.Image) {
 	if c.imgs == nil {
 		c.imgs = map[string]addon.Image{}
