@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"cmp"
+	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -95,9 +96,8 @@ func TestInkTranslated(t *testing.T) {
 
 // TestInkFixSkips: a fix that would change a line's speaker or a
 // direction to the app, of a line that isn't there, or whose English has
-// changed is skipped, as is one of a knot that has another number of
-// lines in the language; and a translation can be made from another of
-// the package's languages.
+// changed is skipped; and a translation can be made from another of the
+// package's languages.
 func TestInkFixSkips(t *testing.T) {
 	setAPKDir(t.TempDir())
 	defer setAPKDir("")
@@ -114,7 +114,7 @@ func TestInkFixSkips(t *testing.T) {
 		fixLine("T:happy#1", "Alice = See you", "Alice = Bis bald"),
 		fixLine("T:happy#1", "Alice = See you", "Alice = Zweimal"), // other
 		fixLine("T:happy#9", "Alice = See you", "Alice = Mehr"),    // unknown
-		fixLine("T:sad#0", "Alice = Bye then", "Alice = Weg"),      // other: the French has two lines
+		fixLine("T:sad#0", "Alice = Bye then", "Alice = Weg"),      // the French has two lines: the English knot
 		fixLine("S:note-1", "Note 9", "Notiz"),                     // changed
 		fixLine("W:happy#1", "Alice = See you", "Alice = Nein"),    // unknown
 	}, ",")+`]}`), 0o600)
@@ -122,11 +122,106 @@ func TestInkFixSkips(t *testing.T) {
 	if st == nil {
 		t.Fatal("no story in de")
 	}
-	if n := strings.Join(st.Notes, "\n"); !strings.Contains(n, "translation de: 1 applied, 7 skipped (1 changed source, 2 unknown id, 2 code mismatch, 2 other); the rest as in the package's fr") {
+	if n := strings.Join(st.Notes, "\n"); !strings.Contains(n, "translation de: 2 applied, 6 skipped (1 changed source, 2 unknown id, 2 code mismatch, 1 other); the rest as in the package's fr") {
 		t.Errorf("notes %q", st.Notes)
 	}
 	if got := inkLines(t, st, 0); !strings.Contains(got, "Bis bald") || !strings.Contains(got, "Bonjour Bob") {
 		t.Errorf("lines %q", got)
+	}
+}
+
+// TestInkKnotSwap: in a translation made from another of the package's
+// languages, a knot with another number of pieces of text there is the
+// English one, with the fixes in it, if every piece that needs one has
+// one and it fits in that language's story; else it stays that language's.
+// Corrections never swap one.
+func TestInkKnotSwap(t *testing.T) {
+	setAPKDir(t.TempDir())
+	defer setAPKDir("")
+	bye := func(items ...any) string { // the story, its knot sad items
+		s := inkPart([]any{"Alice = Morning Bob", inkMenu{{"Coffee", []any{inkGo("happy")}}, {"Tea", []any{"Bob = Tea, please", inkGo("sad")}}}},
+			map[string][]any{"happy": {"Alice = See you", []any{"end"}}, "sad": items, "lexicon": inkLexicon()}, [][2]any{{"today", 0}, {"coins", 10}})
+		return s
+	}
+	end := []any{"end"}
+	menu := inkMenu{{"Wave", []any{end}}, {"\u2615", []any{"Bob = One cup", "Alice = Two for me", end}}}
+	en := bye("Alice = Bye then", "Alice = Sleep well", menu)
+	frItems := []any{"Alice = Bonne nuit", inkMenu{{"Salut", []any{end}}}}
+	fixes := []string{
+		fixLine("T:happy#0", "Alice = See you", "Alice = Bis bald"),
+		fixLine("T:sad#0", "Alice = Bye then", "Alice = Also tschüss"),
+		fixLine("T:sad#1", "Alice = Sleep well", "Alice = Schlaf \"gut\""),
+		fixLine("T:sad#2", "Wave", "Winken"),
+		fixLine("T:sad#4", "Bob = One cup", "Bob = Eine Tasse"),
+		fixLine("T:sad#5", "Alice = Two for me", "Alice = Zwei für mich"),
+	}
+	stitched := func(stitch string, items ...any) string {
+		var doc map[string]any
+		if err := json.Unmarshal([]byte(bye(items...)), &doc); err != nil {
+			t.Fatal(err)
+		}
+		root := doc["root"].([]any)
+		sad := root[len(root)-1].(map[string]any)["sad"].([]any)
+		sad[len(sad)-1] = map[string]any{stitch: append(inkItems([]any{"Alice = Out by the pond", end}), nil)}
+		b, _ := json.Marshal(doc)
+		return string(b)
+	}
+	toStitch := inkGo("sad.pond")
+	pond := fixLine("T:sad#1", "Alice = Out by the pond", "Alice = Am Teich")
+	const swapped, kept = "Also tschüss", "Bonne nuit"
+	for _, c := range []struct {
+		name    string
+		en, fr  string
+		kind    string
+		fixes   []string
+		counts  fixCounts
+		has, no string // of the lines played, tea taken
+	}{
+		{"whole", en, bye(frItems...), "translation", fixes, fixCounts{applied: 6}, swapped, kept},
+		{"a second fix, and one of the code", en, bye(frItems...), "translation",
+			append([]string{fixLine("T:sad#1", "Alice = Sleep well", "Bob = Schlaf gut")}, append(slices.Clone(fixes), fixes[1])...),
+			fixCounts{applied: 6, code: 1, other: 1}, swapped, kept},
+		{"one missing", en, bye(frItems...), "translation", fixes[:5], fixCounts{applied: 1, other: 4}, kept, swapped},
+		{"one not usable", en, bye(frItems...), "translation", append(slices.Clone(fixes[:5]), fixLine("T:sad#5", "Alice = Two for me", "Bob = Zwei")),
+			fixCounts{applied: 1, other: 5}, kept, swapped},
+		{"one changed", en, bye(frItems...), "translation", append(slices.Clone(fixes[:5]), fixLine("T:sad#5", "Alice = Three for me", "Alice = Drei")),
+			fixCounts{applied: 1, changed: 1, other: 4}, kept, swapped},
+		{"corrections", en, bye(frItems...), "corrections", fixes, fixCounts{applied: 1, other: 5}, kept, swapped},
+		{"a way out not there", strings.Replace(en, `"sad":[`, `"nook":["end",null],"sad":["ev",0,"/ev",{"->":"nook","c":true},`, 1), bye(frItems...),
+			"translation", fixes, fixCounts{applied: 1, other: 5}, kept, swapped},
+		{"a string kept, another there", bye("Alice = Bye then", []any{"ev", "str", "^mint", "/str", "/ev", map[string]any{"temp=": "tea"}}, end),
+			bye("Alice = Bonne nuit", []any{"ev", "str", "^menthe", "/str", "/ev", map[string]any{"temp=": "tea"}}, "Alice = Oui", end),
+			"translation", fixes[:2], fixCounts{applied: 1, other: 1}, kept, swapped},
+		{"stitches", stitched("pond", "Alice = Bye then", toStitch), stitched("pond", "Alice = Bonne nuit", "Alice = Oui", toStitch),
+			"translation", []string{fixes[1], pond}, fixCounts{applied: 2}, "Am Teich", kept},
+		{"a stitch the rest leads to, not there", bye("Alice = Bye then", end),
+			strings.Replace(stitched("pond", "Alice = Bonne nuit", toStitch), `"happy":[`, `"happy":["ev",0,"/ev",{"->":"sad.pond","c":true},`, 1),
+			"translation", fixes[1:2], fixCounts{other: 1}, kept, swapped},
+	} {
+		files := inkAPKFiles()
+		files["assets/x/ink/talk-en.json"], files["assets/x/ink/talk-fr.json"] = c.en, c.fr
+		dir := filepath.Join(t.TempDir(), "garden")
+		writeFiles(t, dir, map[string]string{"garden.apks": splitPackage(t, files, false)})
+		pkg := filepath.Join(dir, "garden.apks")
+		lang, base := "de", `, "base": "fr"`
+		if c.kind == "corrections" {
+			lang, base = "fr", ""
+		}
+		os.WriteFile(pkg+".fix."+lang+".json", []byte(`{"lang": "`+lang+`", "kind": "`+c.kind+`"`+base+`, "fixes": [`+strings.Join(c.fixes, ",")+`]}`), 0o600)
+		st, v := storyIn(t, pkg, lang)
+		if st == nil {
+			t.Fatalf("%s: no story", c.name)
+		}
+		if v.fix.apply(); v.fix.broken != "" || v.fix.counts != c.counts || v.fix.missing != 0 {
+			t.Errorf("%s: %+v, missing %d %s, want %+v", c.name, v.fix.counts, v.fix.missing, v.fix.broken, c.counts)
+		}
+		got := inkLines(t, st, 1)
+		if !strings.Contains(got, c.has) || strings.Contains(got, c.no) {
+			t.Errorf("%s: lines %q", c.name, got)
+		}
+		if c.name == "whole" && (!strings.Contains(got, `Schlaf "gut"`) || !strings.Contains(got, "Zwei für mich")) {
+			t.Errorf("lines %q", got)
+		}
 	}
 }
 
