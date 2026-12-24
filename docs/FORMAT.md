@@ -806,9 +806,14 @@ in the stories folder itself. Each language may have one.
 ]}
 ```
 
-Only a waypoints or Twee story's package has these ids; a fix file
-beside any other package is noted by `storyengine check` as not
-supported, and left out.
+The packages of waypoints, Twee and compiled-ink stories have these
+ids, and so do Unity builds in a zip or an Android package whose game is
+made with Fungus or keeps its text as I2 Localization terms. Each id is
+made of names the game's own files give. A game that gives its lines
+none, as a chat game whose story is its code, can have no fix file, and
+`storyengine check` says so; beside any other package, a node-graph
+story's say, a fix file is noted as not supported, and left out. A build
+in a folder, not a zip, has none.
 
 - **`id`** names a piece of text, the same in every language:
   - `W:WAYPOINT#N`, the Nth `text` entry of that waypoint, from 0,
@@ -825,16 +830,35 @@ supported, and left out.
     0, counting neither empty lines nor `//` comments. N counts in the
     English; where the language's passage has another number of lines,
     the fix is skipped. Of a passage defined twice, the later one's;
+  - `T:KNOT#N`, a compiled-ink story's: the Nth piece of text, from 0,
+    of the knot (or function) the author named KNOT, in any of its
+    parts: the `"^…"` strings of the compiled knot in the order of the
+    file, those of its choices and gathers too, but not blank ones. Text
+    before a part's first knot has no name, so no fix can name it, nor
+    can that of a name two parts have. N counts in the English; where
+    the language's knot has another number of pieces, the fix is
+    skipped;
   - `S:KEY`, the strings file's `KEY`. A `text` fix of a key the
-    English has and the language's strings file lacks adds it.
+    English has and the language's strings file lacks adds it. In a
+    Unity build, the key the game itself has for a text:
+    - `S:CATEGORY/KEY`, of a game with I2 Localization: the term;
+    - of a Fungus game, `S:SCENE/FLOWCHART.ITEMID`: the line of the Say
+      or picture command, or the label of the Menu command, with that
+      item id in that flowchart, as Fungus's own localisation names it,
+      in the scene of that file name (`Garden` for `Garden.unity`);
+      `S:SCENE/MESSAGE`, the label of the thing to click that sends that
+      message there; `S:SCENE/CLASS`, the notice shown there before the
+      pictures of that command of the game's, by its class; and
+      `S:CHARACTER.NAME`, the name of the speaker shown as NAME. A key
+      that two texts have is neither's.
 - **`en`** is the fingerprint of the English text the fix was made
   against: the first 16 hex digits of the SHA-256 of its UTF-8 (of
   `Hello`, `185f8db32271fe25`). For a
   `W` id that is the text entry's `js`, with a trailing `;` and spaces
   taken off, decoded if it is then a single JSON string literal, and
   else the `js` itself, trimmed; for `T`, the English line, the spaces
-  at its ends taken off; for `C` and `S`, the English value. A
-  fix whose English has changed since is skipped.
+  at its ends taken off, and so for a piece of ink; for `C` and `S`,
+  the English value. A fix whose English has changed since is skipped.
   `storyengine fixstamp PACKAGE FIXFILE` fills in or refreshes each
   fix's `en` from the package's English, rewriting the file in its own
   order, its letters left unescaped, and prints counts only;
@@ -859,6 +883,14 @@ supported, and left out.
   change; a variable or a `<<print>>` can move among the words between
   other code, and `<i>`, `<b>`, `<em>`, `<strong>` and `<u>` anywhere.
   `[[Garden]]` can become `[[Garten|Garden]]`.
+  For a compiled-ink story's `T` id, `text` is the whole piece, one
+  line: its speaker, `Alice =`, as it is, else it is skipped, as is a
+  fix of a direction to the app (`PAUSE 10m`) or of a string the story
+  compares or keeps in a variable. The spaces at the piece's ends are
+  kept. For an `S` id of a compiled-ink story or a term, the places
+  values go (`{0}`, `%d`) and the tags (`<b>`) must be the same, in any
+  order, and in ink's the number of lines too; for one of a Fungus game,
+  its tags (`{w=1}`, `<i>`) and line breaks, in the same order.
 - **`note`** is for the owner, and not read.
 
 The fixes are applied as the package's story files are read, before
@@ -877,8 +909,10 @@ one: the English story with the file's fixes in it, listed and played
 as the package's other languages are. A text the file has no fix for,
 or whose fix is skipped, stays in English, and `storyengine check` says
 how many do. Its strings are those of the package's strings file in
-that language, if it has one, else the English ones. Without that
-`kind` such a file is ignored, so corrections to a language never make
+that language, if it has one, else the English ones; a compiled-ink
+story's are the English ones, and its pictures and clips those of the
+story it is made from. A speaker's name left in English isn't counted.
+Without that `kind` such a file is ignored, so corrections to a language never make
 an almost wholly English story of a package without it.
 
 ```json
@@ -943,9 +977,11 @@ At `ADDRESS/index.json` is an index of the files there:
 - **`sha256`** is the SHA-256 of the file's bytes, in hex: a download
   that doesn't match it isn't used or kept.
 - **`packages`** are the packages the file is meant for: the platform,
-  `android` or `ios`, the app id and version (`versionName`, and
-  `versionCode` as `build`) from the package's manifest, or an iPhone
-  package's `Info.plist`, how many of its fixes apply to that
+  `android`, `ios` or `macos`, the app id and version (`versionName`, and
+  `versionCode` as `build`) from the package's manifest, or the
+  `Info.plist` of an iPhone package, or of the macOS app a zipped Unity
+  build is in (a build for Windows or Linux has no such id, so nothing
+  is downloaded for it), how many of its fixes apply to that
   package, and whether the file was made against it. `game` and
   `fixes` are for people.
 
@@ -955,8 +991,9 @@ index over 1 MiB, and it isn't read at all.
 
 For each game package read, in the stories folder or in a game's
 folder, its platform, app id and version are read from it. For
-each language its waypoints or Twee story has, but English, with no fix
-file of the owner's beside the package, a translation is picked if one
+each language its story has, but English, if it is of a kind fix files
+are for, with no fix file of the owner's beside the package, a
+translation is picked if one
 lists that very package, its app id, version and, where both are known,
 build: whoever keeps the index says by that to read it in place of the
 game's own text. With none, the corrections file is picked
@@ -1211,7 +1248,8 @@ pictures, each kept whole, stored or compressed as in the package:
 - each resource file (`.resS`, `.resource`) a shown picture's pixels are
   streamed from;
 - for Android, the package's `AndroidManifest.xml`, which holds the
-  app's id, so the copy is the same app.
+  app's id, so the copy is the same app; for a zipped macOS app, its
+  `Info.plist`, for the same.
 
 Its player and other native libraries, `MonoBleedingEdge/`, `Plugins/`,
 an APK's dex code, its sounds', music's and videos' resource files,

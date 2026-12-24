@@ -28,7 +28,8 @@ import (
 // text. The fixes are applied to the language's story files as they are
 // read, before the story is parsed, by replacing those strings' bytes
 // and nothing else; a fix whose English has changed since is skipped.
-// Only a waypoints or Twee story's packages have such ids (fixtwee.go).
+// Waypoints, Twee (fixtwee.go), compiled-ink (fixink.go) and Unity
+// (fixunity.go) stories' packages have such ids.
 // See docs/FORMAT.md.
 
 // The bytes the parsers and ids look for, by name.
@@ -90,6 +91,9 @@ func fixFilesOf(pkg string) map[string]string {
 func fixNotes(pkg string, meta appMeta, vs []variant) ([]variant, []string) {
 	files := fixFilesOf(pkg)
 	if remote != nil {
+		if len(vs) > 0 && vs[0].unity != "" {
+			meta = unityMeta(vs[0].unity)
+		}
 		maps.Copy(files, remote.fixesFor(pkg, meta, vs, files))
 	}
 	if len(files) == 0 {
@@ -130,12 +134,19 @@ func fixNotes(pkg string, meta appMeta, vs []variant) ([]variant, []string) {
 			continue
 		}
 		f := &fixSet{path: path, lang: code, pkg: vs[i].pkg, tw: vs[i].waypoints, tc: vs[i].categories, ts: vs[i].strs, tt: vs[i].twee}
+		if v := vs[i]; len(v.ink) > 0 { // of its files, only its tables are kept
+			f.ti, f.ts, f.read, f.pkg = v.ink, v.inkStrings, inkReader(v), map[string][]byte{v.inkStrings: v.pkg[v.inkStrings]}
+		}
 		if base, ok := made[vs[i].id]; ok {
 			f.made, f.base = base == "", base
 		}
 		if en >= 0 {
 			f.ew, f.ec, f.es, f.hasEn = vs[en].waypoints, vs[en].categories, vs[en].strs, true
 			f.et = vs[en].twee
+		}
+		if len(vs[i].ink) > 0 && en >= 0 {
+			f.ei, f.es = vs[en].ink, vs[en].inkStrings
+			f.pkg[f.es] = vs[en].pkg[f.es]
 		}
 		vs[i].fix = f
 	}
@@ -177,8 +188,12 @@ type fixSet struct {
 	ew, ec, es string            // the English ones
 	tt, et     string            // a Twee story's file, and the English one's, in place of the first two
 	hasEn      bool
-	base       string // the story is that language's, translated: the package has none in its own
-	made       bool   // the story is the English one, translated: the package has none in its language
+	ti, ei     []string                          // a compiled-ink story's parts, and the English ones, in place of a Twee's
+	read       func(name string) ([]byte, error) // reads them
+	english    func(key string) (string, bool)   // fixSources': a keyed text's English
+	keyed      map[string]string                 // a Unity story's fixed texts, by key
+	base       string                            // the story is that language's, translated: the package has none in its own
+	made       bool                              // the story is the English one, translated: the package has none in its language
 
 	once    sync.Once
 	files   map[string][]byte // the fixed files, by path
@@ -204,7 +219,7 @@ func (f *fixSet) rawOpen(path string) ([]byte, error) {
 // file is the file at path with the fixes in it, if path is one of the
 // files the fixes change.
 func (f *fixSet) file(path string) ([]byte, bool) {
-	if f == nil || path == "" || path != f.tw && path != f.tc && path != f.ts && path != f.tt {
+	if f == nil || path == "" || path != f.tw && path != f.tc && path != f.ts && path != f.tt && !slices.Contains(f.ti, path) {
 		return nil, false
 	}
 	f.apply()
@@ -243,8 +258,12 @@ func (f *fixSet) apply() {
 			return
 		}
 		fixes := ff.Fixes
-		if f.tt != "" {
+		switch {
+		case f.tt != "":
 			f.applyTwee(fixes)
+			return
+		case len(f.ti) > 0:
+			f.applyInk(fixes)
 			return
 		}
 		target := wpDocs{}
@@ -958,8 +977,8 @@ func fixStamp(args []string, out io.Writer) int {
 		fmt.Fprint(out, `usage: storyengine fixstamp [-check] [-q] PACKAGE FIXFILE
 
 Fills in or refreshes the "en" fingerprint of each fix in FIXFILE, a fix
-file (PACKAGE.fix.XX.json) for the waypoints or Twee story in PACKAGE,
-from the package's English, and rewrites FIXFILE in place, in its own order. It
+file (PACKAGE.fix.XX.json) for the story in PACKAGE, from the package's
+English, and rewrites FIXFILE in place, in its own order. It
 prints counts only: fixes stamped, already up to date, and with an id the
 English doesn't have, which are left as they are. With -check it changes
 nothing, and exits 1 if any fix needs stamping or has an unknown id.
@@ -990,7 +1009,7 @@ stderr not a terminal, shows none. See docs/FORMAT.md.
 	vs, _ := packageVariants(pkg)
 	i := englishOf(vs)
 	if i < 0 {
-		fmt.Fprintf(out, "%s: no waypoints or Twee story in English in it\n", pkg)
+		fmt.Fprintf(out, "%s: no story in English with text a fix file can name in it\n", pkg)
 		return 1
 	}
 	bar.Stage("reading its English", fixStampReadShare, fixStampEnglishShare)

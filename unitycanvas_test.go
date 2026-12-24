@@ -364,3 +364,8 @@ func TestUnityCanvasFolder(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// wordsIn is canvasWords of set's terms in lang, an I2 language code.
+func wordsIn(set i2.Set, lang string) (story.SceneCanvasWords, []string) {
+	return canvasWords(set, func(term string) (string, bool) { return set.Text(term, lang) })
+}

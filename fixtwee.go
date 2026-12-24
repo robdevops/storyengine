@@ -22,7 +22,7 @@ import (
 
 // fixable reports whether v is of a kind fix files are for.
 func (v variant) fixable() bool {
-	return v.pkg != nil && (v.waypoints != "" || v.twee != "")
+	return v.unity != "" || v.pkg != nil && (v.waypoints != "" || v.twee != "" || len(v.ink) > 0)
 }
 
 // translated adds to vs, a package's stories, one for each of files, the
@@ -348,7 +348,12 @@ func readAllOf(pkg map[string][]byte, path string) ([]byte, error) {
 // fixSources is, for the English story v, what gives the text a fix's id
 // names, for its fingerprint.
 func fixSources(v variant) func(id fixID) (string, bool) {
-	if v.twee == "" {
+	switch {
+	case v.unity != "":
+		return unitySources(v)
+	case len(v.ink) > 0:
+		return inkSources(v)
+	case v.twee == "":
 		var en wpDocs
 		for _, p := range []struct {
 			path string

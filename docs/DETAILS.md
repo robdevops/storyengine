@@ -90,7 +90,7 @@ A game package's text can be corrected, a language at a time, with a
 fix file beside it, `game.apk.fix.cn.json` (docs/FORMAT.md). It holds
 the owner's own text, and stays out of this repo, as packages do. It is
 read when the stories are read, at start, and its fixes applied to the
-language's story files before its story is made from them, so restart
+language's text before its story is made from it, so restart
 signalbot after changing one. A fix made against English that has
 changed since is skipped. `storyengine check -v` gives a line for each
 language with a fix file: how many fixes were applied, and how many

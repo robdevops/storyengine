@@ -1,6 +1,7 @@
 package inkchat
 
 import (
+	"cmp"
 	"path"
 	"sort"
 	"strings"
@@ -198,7 +199,7 @@ func (h *Host) resolveVoice(arg string) (e VoiceEntry, other, ok bool) {
 		return VoiceEntry{}, false, false
 	}
 	sort.Slice(es, func(i, j int) bool { return es[i].Path < es[j].Path })
-	lang := strings.ToLower(h.d.Lang)
+	lang := strings.ToLower(cmp.Or(h.d.Assets, h.d.Lang))
 	for _, want := range []string{lang, "en"} {
 		if want == "" {
 			continue

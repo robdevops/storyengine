@@ -979,6 +979,9 @@ func readUnity(v variant) (*story.Story, error) {
 	g, err := fungus.Read(b, layout.CLR(&d), &d)
 	if err != nil || !hasFlowchart(g) {
 		if c, cerr := unityChatIn(&d, code); cerr == nil { // a chat game whose story is its code (unitychat.go)
+			if err := v.fix.refuse(errNoKeys); err != nil {
+				return nil, err
+			}
 			return readUnityChat(v, c, b)
 		}
 	}
@@ -988,7 +991,7 @@ func readUnity(v variant) (*story.Story, error) {
 	opts, derived := unityRules(&d, g)
 	opts.PictureName = unityPictureName
 	opts.ViewPictureName = unityViewPictureName
-	st, err := story.ParseFungus(g, v.title, opts)
+	st, err := parseFungus(g, v.title, opts, v.fix)
 	if err != nil {
 		return orCanvas(err)
 	}

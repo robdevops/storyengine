@@ -86,12 +86,12 @@ func TestCanvasWords(t *testing.T) {
 		{"en", story.SceneCanvasWords{Busy: "[Alice is out with Bob]", Waiting: "[Alice waits for your word]", Day: "Round"}},
 		{"de", story.SceneCanvasWords{Busy: "[Alice ist mit Bob weg]", Waiting: "[Alice wartet auf dich]", Day: "Runde"}},
 	} {
-		got, notes := canvasWords(set, tc.lang)
+		got, notes := wordsIn(set, tc.lang)
 		if got != tc.want || len(notes) != 0 {
 			t.Errorf("%s: %+v, notes %q", tc.lang, got, notes)
 		}
 	}
-	if got, notes := canvasWords(nil, "en"); got != (story.SceneCanvasWords{}) || notes != nil {
+	if got, notes := wordsIn(nil, "en"); got != (story.SceneCanvasWords{}) || notes != nil {
 		t.Errorf("no source: %+v, %q", got, notes)
 	}
 }
@@ -103,12 +103,12 @@ func TestCanvasWordsMissing(t *testing.T) {
 	terms := wordTerms()
 	terms[1].Texts[1] = ""
 	set := wordsSet(t, glueLangs("en", "de"), terms, i2test.Options{Missing: i2.MissingFallback})
-	if got, notes := canvasWords(set, "de"); got.Waiting != "[Alice waits for your word]" || len(notes) != 0 {
+	if got, notes := wordsIn(set, "de"); got.Waiting != "[Alice waits for your word]" || len(notes) != 0 {
 		t.Errorf("fallback: %+v, %q", got, notes)
 	}
 	for _, missing := range []int32{i2.MissingEmpty, i2.MissingShowWarning} {
 		set = wordsSet(t, glueLangs("en", "de"), terms, i2test.Options{Missing: missing})
-		got, notes := canvasWords(set, "de")
+		got, notes := wordsIn(set, "de")
 		if got.Waiting != "" || got.Busy == "" || got.Day == "" || len(notes) != 1 || !strings.HasPrefix(notes[0], "storyengine's English for the reminder: ") {
 			t.Errorf("missing %d: %+v, %q", missing, got, notes)
 		}
@@ -123,17 +123,17 @@ func TestCanvasWordsMissing(t *testing.T) {
 func TestCanvasWordsBusy(t *testing.T) {
 	status := i2test.Term{Key: wordStatus, Texts: []string{"Away", "Weg"}}
 	two := append(wordTerms(), i2test.Term{Key: "Others/Bob AwayText", Texts: []string{"Bob is out", "Bob ist weg"}}, status)
-	if got, notes := canvasWords(wordsSet(t, glueLangs("en", "de"), two, i2test.Options{}), "de"); got.Busy != "[Weg]" || len(notes) != 0 {
+	if got, notes := wordsIn(wordsSet(t, glueLangs("en", "de"), two, i2test.Options{}), "de"); got.Busy != "[Weg]" || len(notes) != 0 {
 		t.Errorf("two away texts: %+v, %q", got, notes)
 	}
 	elsewhere := wordTerms()
 	elsewhere[0].Key = "Tag1/Alice AwayText"
-	got, notes := canvasWords(wordsSet(t, glueLangs("en", "de"), elsewhere, i2test.Options{}), "en")
+	got, notes := wordsIn(wordsSet(t, glueLangs("en", "de"), elsewhere, i2test.Options{}), "en")
 	if want := "storyengine's English for the busy line: no Others term ending in AwayText; no term Others/status_away"; got.Busy != "" || got.Waiting == "" || len(notes) != 1 || notes[0] != want {
 		t.Errorf("neither: %+v, %q", got, notes)
 	}
 	checkWordNotes(t, notes, elsewhere)
-	if got, _ := canvasWords(wordsSet(t, glueLangs("en", "de"), append(elsewhere, status), i2test.Options{}), "en"); got.Busy != "[Away]" {
+	if got, _ := wordsIn(wordsSet(t, glueLangs("en", "de"), append(elsewhere, status), i2test.Options{}), "en"); got.Busy != "[Away]" {
 		t.Errorf("status alone: %+v", got)
 	}
 }
@@ -159,7 +159,7 @@ func TestCanvasWordsShape(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			terms := wordTerms()
 			terms[tc.term].Texts[0] = tc.text
-			got, notes := canvasWords(wordsSet(t, glueLangs("en", "de"), terms, i2test.Options{}), "en")
+			got, notes := wordsIn(wordsSet(t, glueLangs("en", "de"), terms, i2test.Options{}), "en")
 			want := story.SceneCanvasWords{Busy: "[Alice is out with Bob]", Waiting: "[Alice waits for your word]", Day: "Round"}
 			name := []string{"the busy line", "the reminder", "the day labels"}[tc.term]
 			switch tc.term {

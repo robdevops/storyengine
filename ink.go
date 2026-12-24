@@ -222,9 +222,11 @@ func buildInkWith(v variant, conf []byte, more []string) (inkBuild, error) {
 	defer files.release()
 	var progs []*ink.Program
 	for _, file := range v.ink {
-		b, err := files.read(inkEntry(v, file), maxEntry)
-		if err != nil {
-			return inkBuild{}, err
+		b, fixed := v.fix.file(file)
+		if !fixed {
+			if b, err = files.read(inkEntry(v, file), maxEntry); err != nil {
+				return inkBuild{}, err
+			}
 		}
 		p, err := ink.Load(b)
 		if err != nil {
@@ -249,6 +251,9 @@ func buildInkWith(v variant, conf []byte, more []string) (inkBuild, error) {
 	table := inkStrings(v)
 	opt := inkchat.Options{Lang: lang, Strings: table, Pictures: x.pictures, Voices: x.voices,
 		Title: v.title, Dates: appDates(v.archive, files)}
+	if assets := fileLang(stemOf(v.ink[0])); assets != lang { // a translation's: the parts it is made from are another's
+		opt.Assets = assets
+	}
 	if label := v.app.label(v.id); label != "" {
 		opt.Title = label
 	}
@@ -401,6 +406,7 @@ func inkSound(pkg string) *story.Sound {
 // says, and the story it plays, titled by the app's name where it has
 // one in the story's language, with its journey map, if it has one.
 func readInk(v variant) (*story.Story, error) {
+	v.fix = v.fix.afresh()
 	b, err := buildInk(v, nil)
 	if err != nil {
 		return nil, err
@@ -422,6 +428,7 @@ func readInk(v variant) (*story.Story, error) {
 		st.Title = label
 		st.Derived = append(st.Derived, labelTitle(st, v.id, v.app, label))
 	}
+	v.fixLines(st)
 	return st, nil
 }
 
@@ -464,6 +471,8 @@ func lazyInk(v variant, conf []byte) *lazyEngine {
 		v.pkg = nil
 	}
 	return &lazyEngine{ready: make(chan struct{}), build: func() (story.Engine, error) {
+		v := v
+		v.fix = v.fix.afresh()
 		b, err := buildInk(v, conf)
 		if err != nil || b.e == nil {
 			return nil, err

@@ -52,11 +52,11 @@ var canvasTerms = []canvasWord{
 		set:   func(w *story.SceneCanvasWords, t string) { w.Day = t }},
 }
 
-// canvasWords picks the words from the game's I2 terms in lang, an I2
-// language code, by canvasTerms, and notes each one left in
+// canvasWords picks the words from the game's I2 terms, whose text in
+// the story's language in gives, by canvasTerms, and notes each one left in
 // storyengine's English and why, with code names and counts only. With
 // no I2 source there are no words and no notes.
-func canvasWords(set i2.Set, lang string) (story.SceneCanvasWords, []string) {
+func canvasWords(set i2.Set, in func(term string) (string, bool)) (story.SceneCanvasWords, []string) {
 	var words story.SceneCanvasWords
 	var notes []string
 	if len(set) == 0 {
@@ -65,7 +65,7 @@ func canvasWords(set i2.Set, lang string) (story.SceneCanvasWords, []string) {
 	for _, w := range canvasTerms {
 		var why []string
 		for _, ct := range w.terms {
-			text, reason := ct.text(set, lang)
+			text, reason := ct.text(set, in)
 			if reason == "" {
 				text, reason = w.shape(text)
 			}
@@ -83,8 +83,8 @@ func canvasWords(set i2.Set, lang string) (story.SceneCanvasWords, []string) {
 	return words, notes
 }
 
-// text is ct's term's text in lang, or why there is none.
-func (ct canvasTerm) text(set i2.Set, lang string) (text, why string) {
+// text is ct's term's text, as in gives it, or why there is none.
+func (ct canvasTerm) text(set i2.Set, in func(term string) (string, bool)) (text, why string) {
 	key, what, none := ct.key, "term "+ct.key, "no term "+ct.key
 	if key == "" {
 		what, none = "the "+ct.category+" term ending in"+ct.suffix, "no "+ct.category+" term ending in"+ct.suffix
@@ -104,7 +104,7 @@ func (ct canvasTerm) text(set i2.Set, lang string) (text, why string) {
 			return "", fmt.Sprintf("%d %s", len(found), many)
 		}
 	}
-	text, ok := set.Text(key, lang)
+	text, ok := in(key)
 	if !ok {
 		if !setHasKey(set, key) {
 			return "", none

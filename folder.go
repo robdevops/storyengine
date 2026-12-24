@@ -308,6 +308,7 @@ func readVariant(v variant) (*story.Story, error) {
 		st, err := read(v)
 		if err == nil {
 			unityTitle(v, st)
+			v.fixLines(st)
 		}
 		return st, err
 	case tweeEngine:
@@ -381,7 +382,7 @@ func readVariant(v variant) (*story.Story, error) {
 // downloaded for it and on its fixes.
 func (v variant) fixLines(st *story.Story) {
 	st.Derived = append(st.Derived, v.fetched...)
-	if v.fix == nil {
+	if v.fix == nil || v.fix.path == "" {
 		return
 	}
 	if line, warn := v.fix.report(); warn {
