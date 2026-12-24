@@ -30,6 +30,7 @@ type appCode struct {
 	choices []varChoice        // each choice of two strings by a story variable
 	dialogs [][]string         // each method's rewind dialog's label ids, by number
 	resets  [][]string         // in each method, the one string passed before each call of a callee given none, "" for none first
+	fills   [][2]string        // each "$word" of a string an iPhone app's code puts another in the place of, with that one's id
 	tags    [][]string         // each method's strings it compares another with, two or more
 	macros  []codeMacro        // each macro the code runs, <<name n>>
 	pics    []codePicture      // each rule by which the list shows a picture
@@ -68,6 +69,10 @@ type rewindCode struct {
 	keys   []string    // the label ids it loads, in order
 	pairs  [][2]string // a label id and the string passed with it to one call
 	arrays [][]string  // the String[] arrays it fills
+	// loose is, in an iPhone app's, the strings it loads between the
+	// first label's id and the pattern of the others', an array's of
+	// passages among them.
+	loose []string
 }
 
 // rewindPrefix starts a rewind label's id in a strings file.
@@ -102,7 +107,7 @@ type pkgApp struct {
 	// map mapFor reads, a Twee story: then get reads no screens, as no
 	// map asks for them, and screenCode is nil.
 	noScreens bool
-	iphone    bool // whether it is an iPhone app, of whose code only what machJoined says is read
+	iphone    bool // whether it is an iPhone app, of whose code less is read (machapp.go)
 	code      appCode
 	// open reads a file of the app beside its assets/, by its path in
 	// the app, "res/…", at most limit bytes; nil if it can't.
@@ -264,6 +269,7 @@ func readAppCode(files [][]byte) appCode {
 	for _, b := range files {
 		if isMach(b) {
 			out.joined = out.joined || machJoined(b)
+			out.readMach(b)
 			continue
 		}
 		f, err := dex.Read(b)

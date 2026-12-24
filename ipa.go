@@ -18,10 +18,11 @@ import (
 // of that folder named as the Android app would have it, in assets/. So
 // every reader of a package's files reads an iPhone's too, and the same
 // text of a story has the same place in both, for its saves and its fix
-// files. The app's id, name and version are in its Info.plist. Of its
-// compiled code only the text in it is read (machJoined): the story's
-// other rules that an Android package's code gives (appcode.go) are taken
-// from the story itself where it says them (derive), or not derived.
+// files. The app's id, name and version are in its Info.plist. Its
+// compiled code gives fewer of the story's rules than an Android
+// package's (appcode.go): how choices are joined (machJoined), and those
+// of machapp.go. The others are taken from the story itself where it
+// says them (derive), or not derived.
 
 // The platforms of the packages the engine reads, as an index of fix
 // files names them (remote.go).

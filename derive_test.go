@@ -275,7 +275,7 @@ func TestDeriveRules(t *testing.T) {
 	keys := map[string]string{"al": "alice", "bo": "bob", "bb": "bob"}
 	want := []story.Said{{Speaker: "bb", Text: "[Bob's busy]"}, {Text: "[Alice is busy]"}}
 	for range 50 {
-		if got := said(strs, story.BusyKey, keys, map[string]int{"al": 2}, nil, "StoryBusy", func(string, bool, string, ...any) {}); !slices.Equal(got, want) {
+		if got := said(&appCode{}, strs, story.BusyKey, keys, map[string]int{"al": 2}, nil, "StoryBusy", func(string, bool, string, ...any) {}); !slices.Equal(got, want) {
 			t.Fatalf("busy %+v", got)
 		}
 	}

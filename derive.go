@@ -64,7 +64,7 @@ func derive(v variant, st *story.Story) (story.Derived, []item) {
 		if _, ok := langOf(v.id); ok && v.ref != nil && v.ref.v.id != v.id && v.ref.get() != nil {
 			ref = v.ref
 		}
-		if iphone { // its code's tags aren't read
+		if iphone { // the tags its code compares aren't read
 			taggedSpeakers(st, ref, ids, &d, add)
 		} else {
 			textSpeakers(app, st, ref, ids, &d, add)
@@ -76,9 +76,9 @@ func derive(v variant, st *story.Story) (story.Derived, []item) {
 			choices = append(choices, c)
 		}
 	}
-	d.Busy = said(strs, story.BusyKey, names, ids, choices, "StoryBusy", add)
-	d.BusyLong = said(strs, story.BusyLongKey, names, ids, choices, "StoryBusyLong", add)
-	d.Waiting = said(strs, story.WaitingKey, names, ids, choices, "StoryWaiting", add)
+	d.Busy = said(app, strs, story.BusyKey, names, ids, choices, "StoryBusy", add)
+	d.BusyLong = said(app, strs, story.BusyLongKey, names, ids, choices, "StoryBusyLong", add)
+	d.Waiting = said(app, strs, story.WaitingKey, names, ids, choices, "StoryWaiting", add)
 	checkpoints(app, strs, st, &d, add)
 	reach := st.Reachable()
 	var extra []string // the passages no path reaches the code names, but from another of them
@@ -213,11 +213,15 @@ func speakers(app *appCode, strs map[string]string, ids map[string]int, d *story
 	if len(found) != 1 {
 		return nil
 	}
+	generic := len(app.fills) > 0 && slices.ContainsFunc([]*regexp.Regexp{story.BusyKey, story.WaitingKey}, func(re *regexp.Regexp) bool { // a line for each speaker
+		ids := story.Keyed(strs, re)
+		return len(ids) == 1 && fillRE.MatchString(strs[ids[0]])
+	})
 	var unused []string // who has no tag in the story, but a busy or waiting line
 	for _, sp := range found[0] {
-		if ids[sp[0]] == 0 && slices.ContainsFunc([]*regexp.Regexp{story.BusyKey, story.BusyLongKey, story.WaitingKey}, func(re *regexp.Regexp) bool {
+		if ids[sp[0]] == 0 && (generic || slices.ContainsFunc([]*regexp.Regexp{story.BusyKey, story.BusyLongKey, story.WaitingKey}, func(re *regexp.Regexp) bool {
 			return slices.ContainsFunc(story.Keyed(strs, re), func(id string) bool { return re.FindStringSubmatch(id)[1] == sp[1] })
-		}) {
+		})) {
 			unused = append(unused, sp[0])
 		}
 	}
@@ -327,9 +331,14 @@ func taggedSpeakers(st *story.Story, ref *pkgRef, ids map[string]int, d *story.D
 // that of the speaker the story tags most, by ids, for any; or, if the
 // code chooses between two of them by a variable the story sets equal to
 // the number it compares, one of choices, the line it chooses if equal,
-// else the other.
-func said(strs map[string]string, re *regexp.Regexp, keys map[string]string, tagged map[string]int, choices []varChoice, name string, add func(string, bool, string, ...any)) []story.Said {
+// else the other. A "$word" in the one's text, which an iPhone app's code
+// puts another string in the place of, is that string; or, if that is a
+// speaker's name, each speaker's own.
+func said(app *appCode, strs map[string]string, re *regexp.Regexp, keys map[string]string, tagged map[string]int, choices []varChoice, name string, add func(string, bool, string, ...any)) []story.Said {
 	ids := story.Keyed(strs, re)
+	if len(ids) == 1 && fillRE.MatchString(strs[ids[0]]) {
+		return filled(app, strs, ids[0], keys, tagged, name, add)
+	}
 	if len(ids) == 1 && strings.TrimSpace(strs[ids[0]]) != "" {
 		add(name, true, "its one id in the strings file")
 		return []story.Said{{Text: strs[ids[0]]}}
@@ -351,10 +360,57 @@ func said(strs map[string]string, re *regexp.Regexp, keys map[string]string, tag
 		}
 		out = append(out, story.Said{Speaker: tag, Text: strs[id]})
 	}
-	most := slices.MaxFunc(out, func(a, b story.Said) int { return cmp.Compare(tagged[a.Speaker], tagged[b.Speaker]) })
-	out = append(slices.DeleteFunc(out, func(s story.Said) bool { return s == most }), story.Said{Text: most.Text})
 	add(name, true, "%d ids, one for each speaker", len(ids))
-	return out
+	return mostLast(out, tagged)
+}
+
+// mostLast is lines, one for each speaker, that of the speaker the story
+// tags most, by tagged, last and for any.
+func mostLast(lines []story.Said, tagged map[string]int) []story.Said {
+	most := slices.MaxFunc(lines, func(a, b story.Said) int { return cmp.Compare(tagged[a.Speaker], tagged[b.Speaker]) })
+	return append(slices.DeleteFunc(lines, func(s story.Said) bool { return s == most }), story.Said{Text: most.Text})
+}
+
+// filled is name's lines, from the text of id in strs, each "$word" in it
+// replaced as app's code does: see said. A text with one the code puts
+// nothing known in the place of is none.
+func filled(app *appCode, strs map[string]string, id string, keys map[string]string, tagged map[string]int, name string, add func(string, bool, string, ...any)) []story.Said {
+	speakers := slices.Sorted(maps.Keys(keys))
+	bySpeaker, known := false, true
+	fill := func(tag string) string {
+		return fillRE.ReplaceAllStringFunc(strs[id], func(w string) string {
+			var with []string
+			for _, f := range app.fills {
+				if f[0] == w && strs[f[1]] != "" && !slices.Contains(with, f[1]) {
+					with = append(with, f[1])
+				}
+			}
+			if len(with) != 1 {
+				known = false
+				return w
+			}
+			if slices.ContainsFunc(speakers, func(t string) bool { return keys[t] == with[0] }) {
+				bySpeaker = true
+				return strs[cmp.Or(keys[tag], with[0])]
+			}
+			return strs[with[0]]
+		})
+	}
+	text := fill("")
+	switch {
+	case !known:
+		add(name, false, "its one id's text has a word the code puts another in the place of, which isn't known")
+		return nil
+	case !bySpeaker:
+		add(name, true, "its one id in the strings file, with the string the code puts in it")
+		return []story.Said{{Text: text}}
+	}
+	var out []story.Said
+	for _, t := range speakers {
+		out = append(out, story.Said{Speaker: t, Text: fill(t)})
+	}
+	add(name, true, "its one id in the strings file, with each speaker's name in it, as the code puts it")
+	return mostLast(out, tagged)
 }
 
 // chosen is name's lines, from the one of choices between ids, two with
@@ -383,7 +439,8 @@ func chosen(strs map[string]string, ids []string, choices []varChoice, name stri
 // checkpoints sets d's checkpoints, from the one method of the code that
 // loads rewind labels' ids and either passes each with a passage's name,
 // or fills one array of passages, labelled by its place, from the second;
-// a label id loaded alone is Start's. Or from the one rewind dialog's
+// a label id loaded alone is Start's; in an iPhone app's, the array is the
+// one run of passages among the strings it loads there. Or from the one rewind dialog's
 // labels, in order, each with the passage the one method resetting to
 // as many passed, in order, Start for none first: paired by order alone.
 func checkpoints(app *appCode, strs map[string]string, st *story.Story, d *story.Derived, add func(string, bool, string, ...any)) {
@@ -414,6 +471,15 @@ func checkpoints(app *appCode, strs map[string]string, st *story.Story, d *story
 				ok = strs[key] != ""
 				cps = append(cps, story.Link{Text: strs[key], Target: arrs[0][i]})
 			}
+		}
+		if len(rw.loose) > 0 {
+			ok, start, cps = false, rewindPrefix+"1", nil
+			runs := passageRuns(rw.loose, st)
+			for i := 0; len(runs) == 1 && i < len(runs[0]); i++ {
+				cps = append(cps, story.Link{Text: strs[fmt.Sprintf("%s%d", rewindPrefix, i+2)], Target: runs[0][i]})
+			}
+			// as many labels as passages, and no more
+			ok = len(cps) > 0 && !slices.ContainsFunc(cps, func(c story.Link) bool { return c.Text == "" }) && strs[fmt.Sprintf("%s%d", rewindPrefix, len(cps)+2)] == ""
 		}
 		if ok {
 			if strs[start] != "" {
@@ -462,6 +528,24 @@ func checkpoints(app *appCode, strs map[string]string, st *story.Story, d *story
 	case len(app.rewinds) > 0:
 		add("StoryCheckpoints", false, "the code's rewind labels go with no list of passages")
 	}
+}
+
+// passageRuns is the runs of two or more of names, one after another, that
+// are passages of st.
+func passageRuns(names []string, st *story.Story) [][]string {
+	var out [][]string
+	var run []string
+	for _, n := range append(slices.Clone(names), "") {
+		if n != "" && st.Passages[n] != nil {
+			run = append(run, n)
+			continue
+		}
+		if len(run) > 1 {
+			out = append(out, run)
+		}
+		run = nil
+	}
+	return out
 }
 
 // deriveNotes is the note check prints of what derive made, items, and

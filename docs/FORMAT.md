@@ -581,17 +581,18 @@ for it, with these differences:
   `CFBundleIdentifier`, `CFBundleShortVersionString` and
   `CFBundleVersion`. The app's own name is `CFBundleDisplayName`, from
   the `InfoPlist.strings` of the story's language where it has one.
-- **Its code** is compiled for the phone's processor, so what an Android
-  app's code tells isn't read from it: no checkpoints, macros, picture
-  rows, status header or map screen. What is still derived is below
-  (Passages derived from a package).
+- **Its code** is compiled for the phone's processor, and tells less than
+  an Android app's: checkpoints, speakers' names and which busy or
+  waiting line is shown, but no macros, picture rows, status header or
+  map screen. What is derived, and how, is below (Passages derived from a
+  package).
 - **The web player** shows it in its own plain look: an iPhone app has
   no Android layouts and resources to draw its own from. (A node-graph
   story's screens are in its data files, and are drawn.)
 
 The executable of an app from the App Store is encrypted; its story
-files are not. With an encrypted one, `choices: joined` isn't found
-either. If you have a game's Android package too, use that one.
+files are not. From the code of an encrypted one, or of one for 32-bit
+phones only, nothing is found but, if not encrypted, `choices: joined`. If you have a game's Android package too, use that one.
 
 #### A package in the stories folder itself
 
@@ -695,7 +696,10 @@ makes nothing:
   the one method calling one callee as many times, with no string,
   names before that call, in order: `Start` for none first. Nothing in
   the code ties the two methods but this order.
-- **In an iPhone package**, whose code isn't read, `StorySpeakers` are
+- **In an iPhone package**, 64-bit code that isn't encrypted is read for
+  these. An app written in Swift numbers its strings file's ids, and its
+  code is followed from the number to the id. `StorySpeakers` are the
+  one table of the code from tags to names' ids; else
   the tags the story itself has, but those that only style text, each
   named by the text as above, if that names two or more differently;
   `StoryExtras` is the one passage that no other leads to and that leads
@@ -703,7 +707,16 @@ makes nothing:
   `…_upsell`, a watch's aside; `choices:
   joined` is set if one of the executable's texts is that regular
   expression; `StoryBusy` and the like are made where there is one id
-  for each; and there are no `StoryCheckpoints`, macros or picture rows.
+  for each, a `$word` in it being the string the code puts there (if a
+  speaker's name, each speaker's own; if not known, no line is made), or
+  two the code chooses between by comparing a `$variable` with a word,
+  `true` say. `StoryCheckpoints` are from the one function that loads
+  each label but the first after its passage; or lists the labels again
+  and again, one fewer each time, each list after the passage that must
+  have been reached for its last label; or loads
+  `dialog_rewind_option_1`, one run of passages, and the pattern of the
+  other labels' ids, as many as the passages. There are no macros or
+  picture rows.
 - **Macros:** a macro the story uses, `<<NAME 3>>`, that the code
   matches with a regular expression `<<NAME (.+?)>>`, passing the whole
   number it reads to one method of its own, runs that method's

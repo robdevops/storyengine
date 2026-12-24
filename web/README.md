@@ -41,10 +41,10 @@ drafts and older copies of the story, are left out. A JSON file in it can
 have a comma after its last item.
 
 An iPhone app has no layouts and resources to draw its look from, and
-its code isn't read but for whether its choices are only links joined
-by `|`. So it plays in the player's own plain look, with the app's
-fonts, music and sounds where it has them, and without rewind points or
-speakers' colours from the code. A scene-engine game's look is in its
+of its code only what docs/FORMAT.md says is read: its rewind points and
+its speakers' names, but no speakers' colours. So it plays in the
+player's own plain look, with the app's fonts, music and sounds where it
+has them. A scene-engine game's look is in its
 data files, so it is drawn from them as an Android package's is, its
 atlas pages being `.png` in place of `.pkm`. Pictures in Apple's own
 form of PNG, which other systems don't draw, are left out.
