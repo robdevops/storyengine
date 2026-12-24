@@ -2111,6 +2111,13 @@ or more than one answer, makes nothing.
   by name; the last part's `done` is an ending, as `end` is anywhere.
   Every `end` has an ending id made from the text around it, so the
   endings found keep counting when the package is updated.
+- **A missing link:** a choice whose branch just stops, with nowhere to
+  go on to, would end the play on an error. If the same choice goes on
+  in the package's other languages, it is given their link. The knot
+  must have the same choices there, leading to the same places, the
+  other languages must agree on the link, and the knot it leads to must
+  be in this language too. Nothing else is changed, saves carry on, and
+  check says how many choices were mended and how many are left.
 
 ### Who speaks
 

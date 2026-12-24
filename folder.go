@@ -38,27 +38,28 @@ import (
 type variant struct {
 	archive    string // package path for startup caching
 	id, title  string
-	waypoints  string            // "" for a Twee file's
-	categories string            // "" if it has none
-	strs       string            // its strings file, "" if it has none
-	engine     string            // a waypoints story's app's engine.js, "" if it has none
-	styles     string            // and its styles.json
-	twee       string            // its Twee file, "" for waypoints
-	nge        string            // its node-graph file (graph.go), "" for others
-	loc        string            // a node-graph story's strings table in its language, "" if it has none
-	locDefault string            // and in the default language
-	old        string            // an author's Twee file's id were it in the stories folder itself
-	older      []string          // the ids of the Twee file in no language that is an older copy of this one, if any (dropOlderCopy)
-	pkg        map[string][]byte // its files, by path, if they are a package's
-	app        *pkgApp           // its package's code, if it is a package's
-	ref        *pkgRef           // its package's story other languages' speaker names follow, if it is a package's
-	fix        *fixSet           // its fix file's fixes, if it is a package's and has one (fix.go)
-	fetched    []string          // lines on the fix files downloaded for it (remote.go), for check -v
-	unity      string            // its Unity build's data folder, or ZIP!DIR for one in a zip (unity.go); "" for others
-	unityLang  string            // the language of its Unity build made with IL2CPP, one story of the build's each (unitylang.go); "" for others
-	ink        []string          // a compiled-ink story's parts (ink.go), by name; readInk plays them in play order
-	inkStrings string            // and its strings table in its language
-	inkOther   []string          // and its package's other JSON files, read for what else they hold
+	waypoints  string              // "" for a Twee file's
+	categories string              // "" if it has none
+	strs       string              // its strings file, "" if it has none
+	engine     string              // a waypoints story's app's engine.js, "" if it has none
+	styles     string              // and its styles.json
+	twee       string              // its Twee file, "" for waypoints
+	nge        string              // its node-graph file (graph.go), "" for others
+	loc        string              // a node-graph story's strings table in its language, "" if it has none
+	locDefault string              // and in the default language
+	old        string              // an author's Twee file's id were it in the stories folder itself
+	older      []string            // the ids of the Twee file in no language that is an older copy of this one, if any (dropOlderCopy)
+	pkg        map[string][]byte   // its files, by path, if they are a package's
+	app        *pkgApp             // its package's code, if it is a package's
+	ref        *pkgRef             // its package's story other languages' speaker names follow, if it is a package's
+	fix        *fixSet             // its fix file's fixes, if it is a package's and has one (fix.go)
+	fetched    []string            // lines on the fix files downloaded for it (remote.go), for check -v
+	unity      string              // its Unity build's data folder, or ZIP!DIR for one in a zip (unity.go); "" for others
+	unityLang  string              // the language of its Unity build made with IL2CPP, one story of the build's each (unitylang.go); "" for others
+	ink        []string            // a compiled-ink story's parts (ink.go), by name; readInk plays them in play order
+	inkStrings string              // and its strings table in its language
+	inkPeers   map[string][]string // by part, the same part in the package's other languages (inkPeersOf)
+	inkOther   []string            // and its package's other JSON files, read for what else they hold
 }
 
 // variantEngine identifies the reader that produces a variant's story.

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image"
 	"io"
+	"iter"
 	"maps"
 	"math/rand/v2"
 	"path"
@@ -64,7 +65,49 @@ func inkVariants(dir, name string, pkg map[string][]byte, ink inkFiles) ([]varia
 		out = append(out, variant{id: strings.ToLower(name + "_" + lang), title: name, archive: filepath.Dir(dir), pkg: pkg,
 			ink: parts[lang], inkStrings: tables[lang], inkOther: others})
 	}
+	for i, v := range out {
+		out[i].inkPeers = inkPeersOf(v, out)
+	}
 	return out, notes
+}
+
+// inkPeersOf is, by each part of v, the files of the same name but for
+// the language in all, the variants of its package.
+func inkPeersOf(v variant, all []variant) map[string][]string {
+	name := func(file string) string {
+		stem := stemOf(file)
+		return filepath.Join(filepath.Dir(file), stem[:strings.LastIndexAny(stem, "-_.")])
+	}
+	out := map[string][]string{}
+	for _, part := range v.ink {
+		for _, o := range all {
+			if o.id == v.id {
+				continue
+			}
+			for _, file := range o.ink {
+				if name(file) == name(part) {
+					out[part] = append(out[part], file)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// inkPeers is the programs of the parts at paths, read from files one at
+// a time as they are asked for; any that can't be read is left out.
+func inkPeers(v variant, paths []string, files *pkgFiles) iter.Seq[*ink.Program] {
+	return func(yield func(*ink.Program) bool) {
+		for _, file := range paths {
+			b, err := files.read(inkEntry(v, file), maxEntry)
+			if err != nil {
+				continue
+			}
+			if p, err := ink.Load(b); err == nil && !yield(p) {
+				return
+			}
+		}
+	}
 }
 
 // inkEntry is the name in its package of a variant's file at path, one
@@ -199,6 +242,9 @@ type inkBuild struct {
 	// mapNotes are check's notes on the map, or on why there is none:
 	// counts only.
 	mapNotes []string
+	// mended and dead are how many choices with nowhere to go were given
+	// their link from the package's other languages, and how many weren't.
+	mended, dead int
 }
 
 // buildInk builds the engine of v, a compiled-ink variant: its parts
@@ -207,7 +253,8 @@ type inkBuild struct {
 // the detection of New) with the package's pictures and
 // clips and v's strings table. Learning, it also finds v's journey map
 // (inkMapOf), whose place global the engine follows. A part that
-// ink.Load or ink.New refuses refuses v.
+// ink.Load or ink.New refuses refuses v. A choice that leads nowhere is
+// given the link it has in the package's other languages (ink.Mend).
 func buildInk(v variant, conf []byte) (inkBuild, error) {
 	return buildInkWith(v, conf, nil)
 }
@@ -221,6 +268,7 @@ func buildInkWith(v variant, conf []byte, more []string) (inkBuild, error) {
 	}
 	defer files.release()
 	var progs []*ink.Program
+	mended, dead := 0, 0
 	for _, file := range v.ink {
 		b, fixed := v.fix.file(file)
 		if !fixed {
@@ -232,6 +280,8 @@ func buildInkWith(v variant, conf []byte, more []string) (inkBuild, error) {
 		if err != nil {
 			return inkBuild{}, fmt.Errorf("%s can't be read: %v", filepath.Base(file), err)
 		}
+		m, d := p.Mend(inkPeers(v, v.inkPeers[file], files))
+		mended, dead = mended+m, dead+d
 		if _, err := ink.New(p); err != nil {
 			return inkBuild{}, fmt.Errorf("%s can't run: %v", filepath.Base(file), err)
 		}
@@ -240,7 +290,7 @@ func buildInkWith(v variant, conf []byte, more []string) (inkBuild, error) {
 	parts := playOrder(progs)
 	if len(conf) > 0 {
 		if e, err := inkchat.New(parts, nil, inkchat.Options{Conf: conf}); err == nil {
-			return inkBuild{e: e}, nil
+			return inkBuild{e: e, mended: mended, dead: dead}, nil
 		}
 	}
 	x := inkIndexOf(files)
@@ -270,7 +320,7 @@ func buildInkWith(v variant, conf []byte, more []string) (inkBuild, error) {
 		return inkBuild{}, err
 	}
 	inkLearned.Add(1)
-	return inkBuild{e: e, host: h, m: m, mapNotes: mapNotes}, nil
+	return inkBuild{e: e, host: h, m: m, mapNotes: mapNotes, mended: mended, dead: dead}, nil
 }
 
 // inkMapOf is the journey map of v, a compiled-ink variant whose parts
@@ -423,6 +473,12 @@ func readInk(v variant) (*story.Story, error) {
 		st.Map = b.m
 	}
 	st.Notes = append(b.e.Notes(), b.mapNotes...)
+	if b.mended > 0 {
+		st.Notes = append(st.Notes, fmt.Sprintf("choices that led nowhere: %d given the link the package's other languages have", b.mended))
+	}
+	if b.dead > 0 {
+		st.Notes = append(st.Notes, fmt.Sprintf("choices that lead nowhere: %d, with no link in the package's other languages to give them", b.dead))
+	}
 	st.Derived = b.e.Derived()
 	if label := v.app.label(v.id); label != "" {
 		st.Title = label
