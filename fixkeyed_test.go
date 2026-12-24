@@ -107,6 +107,8 @@ func TestInkFixSkips(t *testing.T) {
 	fr := strings.Replace(talkPart("Bonjour Bob"), "Alice = See you", "Alice = À plus", 1)
 	fr = strings.Replace(fr, `"^Alice = Bye then","\n"`, `"^Alice = Bon","\n","^Alice = Bonne nuit Bob","\n"`, 1)
 	files["assets/x/ink/talk-fr.json"] = fr
+	// The French note 2 has a trailing newline, the English none.
+	files["assets/x/strings/strings-fr.json"] = strings.Replace(files["assets/x/strings/strings-fr.json"], `"Note 2"`, `"Note 2\n"`, 1)
 	dir := filepath.Join(t.TempDir(), "garden")
 	writeFiles(t, dir, map[string]string{"garden.apks": splitPackage(t, files, false)})
 	pkg := filepath.Join(dir, "garden.apks")
@@ -118,13 +120,14 @@ func TestInkFixSkips(t *testing.T) {
 		fixLine("T:happy#9", "Alice = See you", "Alice = Mehr"),    // unknown
 		fixLine("T:sad#0", "Alice = Bye then", "Alice = Weg"),      // the French has two lines: the English knot
 		fixLine("S:note-1", "Note 9", "Notiz"),                     // changed
-		fixLine("W:happy#1", "Alice = See you", "Alice = Nein"),    // unknown
+		fixLine("S:note-2", "Note 2", "Notiz zwei"),
+		fixLine("W:happy#1", "Alice = See you", "Alice = Nein"), // unknown
 	}, ",")+`]}`), 0o600)
 	st, _ := storyIn(t, pkg, "de")
 	if st == nil {
 		t.Fatal("no story in de")
 	}
-	if n := strings.Join(st.Notes, "\n"); !strings.Contains(n, "translation de: 2 applied, 6 skipped (1 changed source, 2 unknown id, 2 code mismatch, 1 other); the rest as in the package's fr") {
+	if n := strings.Join(st.Notes, "\n"); !strings.Contains(n, "translation de: 3 applied, 6 skipped (1 changed source, 2 unknown id, 2 code mismatch, 1 other); the rest as in the package's fr") {
 		t.Errorf("notes %q", st.Notes)
 	}
 	if got := inkLines(t, st, 0); !strings.Contains(got, "Bis bald") || !strings.Contains(got, "Bonjour Bob") {

@@ -391,7 +391,7 @@ func (f *fixSet) applyInk(fixes []fix) {
 		text := strings.TrimSpace(*fx.Text)
 		if id.kind == idS {
 			was := cmp.Or(strs[id.key], src)
-			if !sameMarks(was, text) || strings.Count(was, "\n") != strings.Count(text, "\n") {
+			if !sameMarks(was, text) || strings.Count(strings.TrimSpace(was), "\n") != strings.Count(text, "\n") {
 				f.counts.code++
 				continue
 			}
