@@ -97,7 +97,7 @@ func colours(n, w, h int) (packed []byte, m *image.RGBA) {
 	at := func(i int) color.RGBA { return color.RGBA{uint8(i), uint8(i >> 8), 7, 255} }
 	for i := range n {
 		c := at(i)
-		b = append(b, c.B, c.G, c.R, c.A)
+		b = append(b, c.A, c.R, c.G, c.B)
 	}
 	m = image.NewRGBA(image.Rect(0, 0, w, h))
 	numbers := make([]int, w*h)

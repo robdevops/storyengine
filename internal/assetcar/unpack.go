@@ -54,7 +54,8 @@ func unRLE(d []byte, rows, width, size, stride int) ([]byte, error) {
 // unPalette unpacks pixels that are each the number of one of up to
 // maxColours colours listed before them, of two bytes if there are over
 // 256, all packed by LZFSE. Those of one byte are kept as if two made a
-// number of two bytes, its high one first.
+// number of two bytes, its high one first. A colour is its opacity, then
+// its red, green and blue: a pixel's bytes from the last to the first.
 func unPalette(d []byte, rows, width, size, stride int) ([]byte, error) {
 	const mark, head, maxColours = 0xcafef00d, 10, 1 << 12
 	if size != 4 {
@@ -91,7 +92,8 @@ func unPalette(d []byte, rows, width, size, stride int) ([]byte, error) {
 			if i >= n {
 				return nil, ErrDamaged
 			}
-			copy(out[y*stride+x*4:], colours[i*4:][:4])
+			c := colours[i*4:]
+			copy(out[y*stride+x*4:], []byte{c[3], c[2], c[1], c[0]})
 		}
 	}
 	return out, nil
