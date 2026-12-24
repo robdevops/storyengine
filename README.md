@@ -439,7 +439,9 @@ many new story IDs were added. Active games continue. It also checks the
 address in `STORY_TRANSLATIONS`: a new language is added, and a changed
 translation goes into the stories already loaded, so a game in progress
 carries on in the new text from its next passage. The command says how
-many were updated, and if the address couldn't be reached. Restart to
+many were updated, and if the address couldn't be reached. `sudo systemctl
+reload signalbot` does the same, with the answer in signalbot's log: a
+signalbot that can reload passes it on to the engine. Restart to
 replace a story whose own file or package changed, or to remove one. If a
 package shows zero stories, check the log and run `storyengine check
 PACKAGE` as the service user to verify access.

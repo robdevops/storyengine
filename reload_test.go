@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/robdevops/signalbot/addon"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -118,5 +119,20 @@ func TestTextStampBase(t *testing.T) {
 	after := stamp()
 	if !before["es"].refixed(after["es"]) || !before["es-419"].refixed(after["es-419"]) || before["en"].refixed(after["en"]) {
 		t.Errorf("%v, then %v", before, after)
+	}
+}
+
+// TestBotReload: the bot's own reload has the engine read its stories
+// again, and says in the bot's log what it found.
+func TestBotReload(t *testing.T) {
+	r := newRig(t, nil)
+	writeStory(t, r.s.cfg.StoryDir, "second", strings.Replace(testStory, "The Test", "Second", 1))
+	var got struct{}
+	r.c.result(addon.MethodReload, nil, &got)
+	if len(r.s.stories) != 2 {
+		t.Fatalf("%d stories, want 2", len(r.s.stories))
+	}
+	if !strings.Contains(r.logs.String(), "reload: Added 1 story") {
+		t.Fatalf("log %q", r.logs.String())
 	}
 }
