@@ -20,6 +20,9 @@ const (
 	BGRA32       = 14
 	DXT1Crunched = 28
 	DXT5Crunched = 29
+	ETCRGB4      = 34
+	ETC2RGB      = 45
+	ETC2RGBA8    = 47
 )
 
 // Texture decodes the first level of a Unity texture of format, width w
@@ -50,6 +53,15 @@ func Texture(format, w, h int, data []byte) (*image.NRGBA, error) {
 			return nil, ErrFormat
 		}
 		m = decodeDXT(data, w, h, dxt5)
+	case ETCRGB4, ETC2RGB, ETC2RGBA8:
+		bs := 8
+		if format == ETC2RGBA8 {
+			bs = 16
+		}
+		if len(data) < ((w+3)/4)*((h+3)/4)*bs {
+			return nil, ErrFormat
+		}
+		m = decodeETC(data, w, h, format == ETC2RGBA8)
 	default:
 		px, ok := plain[format]
 		if !ok {
