@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,8 +23,9 @@ import (
 
 // A game package is an Android app as its store ships it: a zip of split
 // APKs (base.apk and config.*.apk, also as .xapk, .apks or .apkm), one
-// .apk, or a slim copy of one (slim.go). Its story files are in assets/,
-// and are read from there: see scanFolder. A zip of a Unity build is a
+// .apk, or a slim copy of one (slim.go); or an iPhone app, an .ipa, seen as
+// an APK (ipa.go). Its story files are in assets/, and are read from there:
+// see scanFolder. A zip of a Unity build is a
 // package too, read as unity.go says. An app unpacked into a folder, with
 // assets/ in it, is no package.
 
@@ -42,7 +44,7 @@ func isPackage(name string) bool {
 		return false
 	}
 	switch filepath.Ext(lower) {
-	case ".zip", ".xapk", ".apks", ".apkm":
+	case ".zip", ".xapk", ".apks", ".apkm", ipaExt:
 		return true
 	case ".apk":
 		return !isSplitConfig(lower)
@@ -152,7 +154,7 @@ func packageStories(pkg, name string, report ...func(error)) ([]variant, []strin
 		byPath[filepath.Join(dir, n)] = b
 	}
 	names := slices.Sorted(maps.Keys(files))
-	app.id = meta.id
+	app.id, app.iphone = meta.id, meta.platform == iosPlatform
 	app.readDex = readDex // a top-level APK's not inflated here: a story cache hit seldom runs the dex
 	app.open = func(name string, limit uint64) ([]byte, error) { return readAppFile(pkg, name, limit) }
 	app.list = func(prefix string, limit uint64) [][]byte { return readAppFiles(pkg, prefix, limit) }
@@ -228,10 +230,7 @@ func readPackageInk(path string) (map[string][]byte, func() [][]byte, appMeta, i
 	if err != nil {
 		return nil, nil, appMeta{}, inkFiles{}, fmt.Errorf("%s%w", in, err)
 	}
-	var app appMeta
-	if b := manifestOf(z); b != nil {
-		app = manifestMeta(b)
-	}
+	app := metaOf(z)
 	var readDex func() [][]byte
 	switch {
 	case !hasCode(slices.Collect(maps.Keys(out))):
@@ -261,13 +260,13 @@ func readPackageDex(path string) [][]byte {
 	return zipDex(z)
 }
 
-// zipDex reads z's classes*.dex files, up to maxEntry each and maxNested
+// zipDex reads z's classes*.dex files, or an iPhone app's code, up to maxEntry each and maxNested
 // in all.
 func zipDex(z *zip.Reader) [][]byte {
 	var dexes [][]byte
 	var total uint64
 	for _, f := range z.File {
-		if !isDex(f.Name) || f.UncompressedSize64 > maxEntry {
+		if !isDex(f.Name) && f.Name != ipaCode || f.UncompressedSize64 > maxEntry {
 			continue
 		}
 		if total += f.UncompressedSize64; total > maxNested {
@@ -349,7 +348,7 @@ var readNestedAPK = func(apk *zip.File) ([]byte, error) { return readEntry(apk, 
 // assetZip is z, or, if it has no assets/, the APK in it (mainAPK),
 // read, and what an error about that APK starts with.
 func assetZip(z *zip.Reader) (*zip.Reader, string, error) {
-	if slices.ContainsFunc(z.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, "assets/") }) {
+	if z = appView(z); isAPK(z) {
 		return z, "", nil
 	}
 	apk := mainAPK(z)
@@ -388,7 +387,7 @@ func appZip(path string, z *zip.Reader) (*zip.Reader, string, func(), error) {
 // apkDir it is always nil.
 func sharedInflated(pkg string, z *zip.Reader) *pkgFiles {
 	dir := apkDir()
-	if dir == "" || slices.ContainsFunc(z.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, "assets/") }) {
+	if dir == "" || isAPK(appView(z)) {
 		return nil
 	}
 	apk := mainAPK(z)
@@ -443,7 +442,13 @@ func manifestApp(z *zip.Reader) string {
 // manifestOf is z's AndroidManifest.xml, nil if it has none that can be
 // read.
 func manifestOf(z *zip.Reader) []byte {
-	i := slices.IndexFunc(z.File, func(f *zip.File) bool { return f.Name == "AndroidManifest.xml" })
+	return topFile(z, manifestFile)
+}
+
+// topFile is z's file name, a manifest, nil if it has none that can be
+// read.
+func topFile(z *zip.Reader, name string) []byte {
+	i := slices.IndexFunc(z.File, func(f *zip.File) bool { return f.Name == name })
 	if i < 0 {
 		return nil
 	}
@@ -454,9 +459,25 @@ func manifestOf(z *zip.Reader) []byte {
 	return b
 }
 
-// appMeta is an app's package id and version, as its manifest gives
-// them: its versionName and its versionCode, the build.
-type appMeta struct{ id, version, build string }
+// appMeta is an app's platform, package id and version, as its manifest
+// gives them: its versionName and its versionCode, the build; of an
+// iPhone app, as its Info.plist does.
+type appMeta struct{ platform, id, version, build string }
+
+// on is the platform m's app is for, as an index of fix files names it.
+func (m appMeta) on() string { return cmp.Or(m.platform, androidPlatform) }
+
+// metaOf is the id and version of the app whose files are z, an APK's or
+// an iPhone app's; none if it has no manifest with an id.
+func metaOf(z *zip.Reader) appMeta {
+	if b := manifestOf(z); b != nil {
+		return manifestMeta(b)
+	}
+	if b := topFile(z, ipaInfo); b != nil {
+		return infoMeta(b)
+	}
+	return appMeta{}
+}
 
 // manifestMeta is the app's id and version in the binary manifest b,
 // none if it has no id.
@@ -466,7 +487,7 @@ func manifestMeta(b []byte) appMeta {
 		return appMeta{}
 	}
 	name, code, _ := axml.Version(b)
-	return appMeta{id: id, version: name, build: code}
+	return appMeta{platform: androidPlatform, id: id, version: name, build: code}
 }
 
 // readApp is the app's package id of the package file at path, as
@@ -486,7 +507,7 @@ func readAppMeta(path string) appMeta {
 		return appMeta{}
 	}
 	defer done()
-	return manifestMeta(manifestOf(z))
+	return metaOf(z)
 }
 
 // mainAPK is the APK in a zip of split APKs with the game's assets:
@@ -588,8 +609,8 @@ func openAppFiles(path string) *appFiles {
 		return &appFiles{}
 	}
 	a := &appFiles{closer: zr}
-	if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, "assets/") }) {
-		a.zips = []*zip.Reader{&zr.Reader} // an APK itself
+	if z := appView(&zr.Reader); isAPK(z) {
+		a.zips = []*zip.Reader{z} // an APK itself
 		return a
 	}
 	main := mainAPK(&zr.Reader)
@@ -1078,8 +1099,8 @@ func openPkgFiles(pkg, digest string) (*pkgFiles, error) {
 	if err != nil {
 		return nil, fmt.Errorf("can't be read as a package: %w", err)
 	}
-	if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, "assets/") }) {
-		return indexFiles(&zr.Reader, zr), nil
+	if z := appView(&zr.Reader); isAPK(z) {
+		return indexFiles(z, zr), nil
 	}
 	defer zr.Close()
 	apk := mainAPK(&zr.Reader)

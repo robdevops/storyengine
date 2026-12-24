@@ -188,8 +188,8 @@ func slimPackage(args []string, out io.Writer) int {
 		fmt.Fprint(out, `usage: storyengine slim [-v] [-q] [-delete] [PACKAGE|FOLDER] [-o OUT]
 
 Writes a slim copy of PACKAGE, an Android game package (.apk, .zip,
-.xapk, .apks or .apkm) or a zipped Unity build: the same layout,
-holding only what storyengine reads of it, its story files, code and
+.xapk, .apks or .apkm), an iPhone one (.ipa) or a zipped Unity build:
+the same layout (an iPhone app's as an Android one's), holding only what storyengine reads of it, its story files, code and
 the pictures its story shows, without its sounds, music, other
 pictures, or a build's player and libraries; a zip of split APKs of a
 Unity build is copied as one APK. storyengine reads it as it reads any
@@ -294,7 +294,7 @@ func slimFolderOf(dir, dest string, o slimFlags, out io.Writer, bar *progress) i
 		return slimBuild(dir, data, dest, o, out, bar)
 	}
 	if len(pkgs) == 0 {
-		fmt.Fprintf(out, "%s: no game package in it (.apk, .zip, .xapk, .apks or .apkm), nor a Unity build\n", dir)
+		fmt.Fprintf(out, "%s: no game package in it (.apk, .zip, .xapk, .apks, .apkm or .ipa), nor a Unity build\n", dir)
 		return 1
 	}
 	if dest != "" && !strings.HasSuffix(dest, string(filepath.Separator)) {
@@ -355,7 +355,7 @@ func slimOne(pkg, dest string, o slimFlags, out io.Writer, bar *progress) int {
 	info, err := os.Stat(pkg)
 	fail := slimKeepOnFail(pkg, o, out, slimFail(pkg, fileSize(pkg), out))
 	if err != nil || !info.Mode().IsRegular() || !isPackage(pkg) {
-		return fail("not a game package file (.apk, .zip, .xapk, .apks or .apkm)")
+		return fail("not a game package file (.apk, .zip, .xapk, .apks, .apkm or .ipa)")
 	}
 	if kind := slimUnsupported(pkg); kind != "" {
 		return fail("slim is not supported yet for this kind of package: %s", kind)
@@ -458,7 +458,7 @@ func slimDestOf(src, dest string, info os.FileInfo, fail func(string, ...any) in
 		dest = abs // read the same from wherever it is run
 	}
 	if !isPackage(dest) {
-		fail("%s: not a package's name: storyengine reads .apk, .zip, .xapk, .apks or .apkm, but no config.*.apk", dest)
+		fail("%s: not a package's name: storyengine reads .apk, .zip, .xapk, .apks, .apkm or .ipa, but no config.*.apk", dest)
 		return "", false
 	}
 	if info != nil {
@@ -1578,8 +1578,8 @@ func writeSlimStep(pkg string, w io.Writer, uses slimUses, step func(done, total
 		kept, err = slimUnity(zr, zw, data, uses)
 	} else if data := unityZipData(pkg); strings.Contains(data, "!") {
 		kept, err = slimUnityAPKs(pkg, zr, zw, data, uses)
-	} else if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, assetsPrefix) }) {
-		kept, err = slimAPK(zr, zw, uses, true)
+	} else if z := appView(zr); isAPK(z) { // an iPhone app's copy is in an APK's layout, which reads the same
+		kept, err = slimAPK(z, zw, uses, true)
 	} else {
 		kept, err = slimSplits(zr, zw, uses)
 	}
@@ -1744,11 +1744,11 @@ const (
 func apkKeep(name string, main, code bool, uses slimUses, inkPart func(asset string) bool) slimKind {
 	asset, isAsset := strings.CutPrefix(name, assetsPrefix)
 	switch {
-	case name == manifestFile || name == tableFile:
+	case name == manifestFile || name == tableFile || main && (name == ipaInfo || strings.HasSuffix(name, ipaLang+zipSep+ipaNames)):
 		return keepBase
 	case main && (isAsset && readsAsset(asset) || uses.story[name] || inkPart(asset)):
 		return keepStory
-	case code && (isDex(name) || strings.HasPrefix(name, layoutPrefix)):
+	case code && (isDex(name) || name == ipaCode || strings.HasPrefix(name, layoutPrefix)):
 		return keepCode
 	case uses.dated && isAssemblyStore(name):
 		return keepCode

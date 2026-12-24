@@ -272,7 +272,7 @@ func scanFiles(dir, name string, names []string, pkg map[string][]byte, ink inkF
 			}
 			v := variant{id: id, title: name, twee: path, pkg: pkg}
 			if pkg != nil {
-				v.strs = find("strings_" + code + ".xml")
+				v.strs = cmp.Or(find("strings_"+code+".xml"), find("strings_"+code+".json"))
 			} else {
 				v.old = strings.ToLower(stem) // an author's file, moved here from the stories folder, keeps its saves
 			}

@@ -102,6 +102,7 @@ type pkgApp struct {
 	// map mapFor reads, a Twee story: then get reads no screens, as no
 	// map asks for them, and screenCode is nil.
 	noScreens bool
+	iphone    bool // whether it is an iPhone app, of whose code only what machJoined says is read
 	code      appCode
 	// open reads a file of the app beside its assets/, by its path in
 	// the app, "res/…", at most limit bytes; nil if it can't.
@@ -261,6 +262,10 @@ func readAppCode(files [][]byte) appCode {
 	var ss statusShapes
 	seen := map[string]bool{}
 	for _, b := range files {
+		if isMach(b) {
+			out.joined = out.joined || machJoined(b)
+			continue
+		}
 		f, err := dex.Read(b)
 		if err != nil {
 			continue

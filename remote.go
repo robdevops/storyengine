@@ -35,7 +35,9 @@ import (
 // fixes apply to its version. That file is downloaded, checked against
 // its hash and kept beside the package as PACKAGE.fix.XX.fetched.json,
 // then used as a fix file is (fix.go). A fix file put there by hand
-// always wins. The index is fetched once each time the engine starts,
+// always wins. A language the package lacks takes a translation, picked
+// the same way; and so does one it has, in place of its own, if the
+// index lists a translation for that very version and build. The index is fetched once each time the engine starts,
 // reloads or check runs, and kept beside the package too, in
 // .storyengine-fixes-index.json, as a copy to use offline. Downloads
 // happen while the packages are read, as the engine starts,
@@ -55,7 +57,6 @@ const (
 	remoteTimeout    = 10 * time.Second                // the most one request may take
 	remoteBudget     = 30 * time.Second                // and all of a run's
 	remoteFormat     = 1                               // the index's format, its "format"
-	remotePlatform   = "android"                       // the platform of the packages the engine reads
 	maxRemotePath    = 200                             // the longest path in an index
 	maxRedirects     = 3
 )
@@ -63,7 +64,7 @@ const (
 // The kinds of file an index lists.
 const (
 	kindCorrections = "corrections" // fixes to a language a game has
-	kindTranslation = "translation" // a language it lacks
+	kindTranslation = "translation" // a whole story in a language, one it lacks or has
 )
 
 // remote is the address to fetch fix files from, nil if the setting is
@@ -487,7 +488,7 @@ func (idx *remoteIndex) pick(kind, id string, meta appMeta) (remoteFile, remoteP
 			continue
 		}
 		for _, p := range f.Packages {
-			if p.Platform != remotePlatform || p.ID != meta.id {
+			if p.Platform != meta.on() || p.ID != meta.id {
 				continue
 			}
 			if a, b := rank(p), rank(bestP); !found || slices.Compare(a[:], b[:]) > 0 {
@@ -496,6 +497,13 @@ func (idx *remoteIndex) pick(kind, id string, meta appMeta) (remoteFile, remoteP
 		}
 	}
 	return best, bestP, found
+}
+
+// translates reports whether idx lists a translation into story id's
+// language for the very package meta is of: its app, version and build.
+func (idx *remoteIndex) translates(id string, meta appMeta) bool {
+	_, p, ok := idx.pick(kindTranslation, id, meta)
+	return ok && meta.version != "" && p.Version == meta.version && (p.Build == "" || meta.build == "" || p.Build == meta.build)
 }
 
 // fixesFor is, for the package at pkg, the app meta, with stories vs,
@@ -621,7 +629,11 @@ func (r *remoteFixes) fixesFor(pkg string, meta appMeta, vs []variant, hand map[
 		}
 	}
 	for _, i := range want {
-		fetch(i, kindCorrections, vs[i].id)
+		kind := kindCorrections
+		if idx != nil && idx.translates(vs[i].id, meta) && englishOf(vs) >= 0 {
+			kind = kindTranslation
+		}
+		fetch(i, kind, vs[i].id)
 	}
 	if englishOf(vs) < 0 { // nothing to translate from
 		return out
@@ -651,7 +663,7 @@ func (r *remoteFixes) fixesFor(pkg string, meta appMeta, vs []variant, hand map[
 		}
 	} else {
 		for _, f := range idx.Files {
-			if f.Kind == kindTranslation && slices.ContainsFunc(f.Packages, func(p remotePackage) bool { return p.Platform == remotePlatform && p.ID == meta.id }) {
+			if f.Kind == kindTranslation && slices.ContainsFunc(f.Packages, func(p remotePackage) bool { return p.Platform == meta.on() && p.ID == meta.id }) {
 				lack(strings.ToLower(f.Lang))
 			}
 		}

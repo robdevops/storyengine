@@ -357,6 +357,9 @@ func (p *pkgApp) statusOf() (*story.StatusRule, string) {
 	if code == nil {
 		return nil, "no app code"
 	}
+	if p.iphone {
+		return nil, "an iPhone app's code isn't read for one"
+	}
 	sc := code.status
 	if sc.rule == nil {
 		return nil, cmp.Or(sc.why, "the app has no code that can be read")
@@ -389,9 +392,12 @@ func (p *pkgApp) label(id string) string {
 	if p == nil || p.open == nil {
 		return ""
 	}
+	b, err := p.open(manifestFile, maxManifest)
+	if err != nil {
+		return p.ipaLabel(id)
+	}
 	t := p.resources()
-	b, err := p.open("AndroidManifest.xml", maxManifest)
-	if t == nil || err != nil {
+	if t == nil {
 		return ""
 	}
 	ref, err := axml.Label(b)

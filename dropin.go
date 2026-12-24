@@ -21,14 +21,14 @@ const maxAppID = 28
 
 // storeWords are the words an app's package id may end in that name the
 // store it is built for, not the game: org.example.alice.google is alice.
-// The first four are cut off the end of its last part too: alicegoog.
-var storeWords = []string{"google", "goog", "android", "amazon", "play", "gp", "app"}
+// The first five are cut off the end of its last part too: alicegoog.
+var storeWords = []string{"google", "goog", "android", "amazon", "aapl", "play", "gp", "app"}
 
 // appStoryIDs is the story ids an app's package id gives, best first:
 // its last part, lowercased, then its last two joined by "-", and so on;
 // none for "". Its last parts are left out while each is a word in
-// storeWords, and the last part loses google, goog, android or amazon
-// stuck to its end if 3 letters are left: org.example.alicegoog is alice
+// storeWords, and the last part loses google, goog, android, amazon
+// or aapl stuck to its end if 3 letters are left: org.example.alicegoog is alice
 // too. A character that can't be in an id is "-" (so _ is, and an id
 // never looks like a language), and an id is cut to maxAppID characters:
 // its last part's end, or the start of parts joined.
@@ -38,7 +38,7 @@ func appStoryIDs(app string) []string {
 		parts = parts[:len(parts)-1]
 	}
 	last := parts[len(parts)-1]
-	for _, w := range storeWords[:4] {
+	for _, w := range storeWords[:5] {
 		if rest, ok := strings.CutSuffix(last, w); ok && len(rest) >= 3 {
 			parts[len(parts)-1] = rest
 			break
@@ -55,6 +55,15 @@ func appStoryIDs(app string) []string {
 		}
 	}
 	return out
+}
+
+// appGame is the first of the ids an app's package id gives, "" if none:
+// the same for one game's apps for Android and iPhone.
+func appGame(app string) string {
+	if ids := appStoryIDs(app); len(ids) > 0 {
+		return ids[0]
+	}
+	return ""
 }
 
 // cleanID is s as an id made from an app's package id or a file's name:
@@ -101,7 +110,9 @@ type dropped struct {
 // two do, each takes its next, so an id depends on the apps there, not
 // on the files' names. A package with no manifest takes its file's name.
 // A package of an app a game folder there has, or a package before it
-// (by name, in any case) has, is left out, as is one with no id left;
+// (by name, in any case) has, is left out, as is one with no id left,
+// and an iPhone package whose app's first id is that of an Android
+// package's or a game folder's app there: the same game's;
 // but a slim copy of a full package there is read in its place
 // (slimOrder), whatever their names.
 func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dropped, []string) {
@@ -136,6 +147,21 @@ func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dro
 		paths[i] = filepath.Join(dir, e.Name())
 	}
 	keys, metas := appKeys(paths)
+	games := map[string]string{} // what has each game of an Android package or a folder here, by its app's first id
+	for app, folder := range apps {
+		if id := appGame(app); id != "" {
+			games[id] = "the game folder " + folder + "/"
+		}
+	}
+	iphone := map[string]bool{}
+	for i, path := range paths {
+		if iphone[path] = metas[i].platform == iosPlatform; iphone[path] {
+			continue
+		}
+		if id := appGame(metas[i].id); id != "" && games[id] == "" {
+			games[id] = filepath.Base(path)
+		}
+	}
 	paths, keys, why := slimOrder(paths, keys, metas)
 	var ps []dropped
 	var ids [][]string // each package's ids, best first
@@ -156,6 +182,9 @@ func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dro
 			continue
 		case app != "" && read[key] != "":
 			notes = append(notes, fmt.Sprintf("%s: left out: it is the same app as %s, %s", path, read[key], app))
+			continue
+		case iphone[path] && games[appGame(app)] != "": // the game's Android package keeps the id, and the saves
+			notes = append(notes, fmt.Sprintf("%s: left out: it is the iPhone app of the same game as %s", path, games[appGame(app)]))
 			continue
 		case unity != "" && read[key] != "": // the same game built for another system
 			notes = append(notes, fmt.Sprintf("%s: left out: it is the same Unity game as %s, %s", path, read[key], unity))

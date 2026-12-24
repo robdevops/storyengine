@@ -528,6 +528,8 @@ of split APKs (`base.apk` and `config.*.apk`), an `.xapk`, `.apks` or
 them (Slim packages, below). Its story files are read from the top of
 `assets/`: of the zip, else of its `base.apk` or
 `splits/base-master.apk`, else of its only other `.apk` but a config's.
+It can hold the game's iPhone package instead, an `.ipa` (iPhone
+packages, below).
 
 - **Ids, titles and saves:** each language is a story, its id the
   folder's name, `_` and the language its story file's name ends in, as
@@ -560,6 +562,36 @@ them (Slim packages, below). Its story files are read from the top of
 - `storyengine check stories/mygame`, or `stories/mygame/game.zip`,
   says why a package is not read, or can't be.
 
+#### iPhone packages
+
+An `.ipa` is read as the Android package of the same game would be: the
+files at the top of its app's folder, `Payload/NAME.app/`, are taken for
+those at the top of `assets/`, so all of this page about packages holds
+for it, with these differences:
+
+- **Names:** a file for `jp` is one for `ja`, and a waypoints app's
+  `lle.js` is its `engine.js`. Of an app's Twee
+  files only those named alike but for the language are read, the name
+  most of them have (`StoryData_XX.txt`), not drafts by other names, nor
+  waypoints and categories files left beside them with no `lle.js`. A
+  watch app or extension inside the app is left out.
+- **Strings files** are JSON, not Android XML, and can end in a comma
+  after the last entry.
+- **App id, version and build** are its `Info.plist`'s
+  `CFBundleIdentifier`, `CFBundleShortVersionString` and
+  `CFBundleVersion`. The app's own name is `CFBundleDisplayName`, from
+  the `InfoPlist.strings` of the story's language where it has one.
+- **Its code** is compiled for the phone's processor, so what an Android
+  app's code tells isn't read from it: no checkpoints, macros, picture
+  rows, status header or map screen. What is still derived is below
+  (Passages derived from a package).
+- **The web player** shows it in its own plain look: an iPhone app has
+  no Android layouts and resources to draw its own from.
+
+The executable of an app from the App Store is encrypted; its story
+files are not. With an encrypted one, `choices: joined` isn't found
+either. If you have a game's Android package too, use that one.
+
 #### A package in the stories folder itself
 
 A package file put straight in the stories folder, `stories/game.zip`,
@@ -569,9 +601,9 @@ stays the same when the file is renamed:
 
 - **Id:** the package id's last part, in lower case: `org.example.alice`
   is `alice`, its stories `alice_en`, `alice_de`. Last parts that only
-  name a store, `google`, `goog`, `android`, `amazon`, `play`, `gp` or
-  `app`, are dropped first, and the last part loses a `google`, `goog`,
-  `android` or `amazon` it ends in, if 3 letters are left:
+  name a store, `google`, `goog`, `android`, `amazon`, `aapl`, `play`,
+  `gp` or `app`, are dropped first, and the last part loses a `google`,
+  `goog`, `android`, `amazon` or `aapl` it ends in, if 3 letters are left:
   `org.example.alice.google` and `org.example.alicegoog` are `alice`
   too. A character other than a letter or digit is `-`, and an id is
   cut to 28 characters.
@@ -589,6 +621,9 @@ stays the same when the file is renamed:
   their names, unless it was made from another version of the app (Slim
   packages, below). So is a package of an app a game folder's package
   is.
+- An iPhone package whose first id is also an Android package's there,
+  or a game folder's package's, is the same game's: it is left out and
+  the Android one read, as more is read from that.
 - A package with no manifest, or one that can't be read, takes its
   file's name: `Alice Game.zip` is `alice-game`.
 - A zipped Unity build takes its product name, which its data folder or
@@ -659,6 +694,15 @@ makes nothing:
   the one method calling one callee as many times, with no string,
   names before that call, in order: `Start` for none first. Nothing in
   the code ties the two methods but this order.
+- **In an iPhone package**, whose code isn't read, `StorySpeakers` are
+  the tags the story itself has, but those that only style text, each
+  named by the text as above, if that names two or more differently;
+  `StoryExtras` is the one passage that no other leads to and that leads
+  to all of those with a later `StoryTitle`, if the strings file has one
+  `…_upsell`, a watch's aside; `choices:
+  joined` is set if one of the executable's texts is that regular
+  expression; `StoryBusy` and the like are made where there is one id
+  for each; and there are no `StoryCheckpoints`, macros or picture rows.
 - **Macros:** a macro the story uses, `<<NAME 3>>`, that the code
   matches with a regular expression `<<NAME (.+?)>>`, passing the whole
   number it reads to one method of its own, runs that method's
@@ -806,7 +850,7 @@ line up with the English's, or another of the same id, or of the same
 text (two English actions of one identifier), was applied before it. The format names nothing of the engine's, so another player
 of the same packages, a web player say, could use them too.
 
-**A language the package lacks.** With `"kind": "translation"` beside
+**A whole translation.** With `"kind": "translation"` beside
 its `lang`, a fix file for a language the package has no story in makes
 one: the English story with the file's fixes in it, listed and played
 as the package's other languages are. A text the file has no fix for,
@@ -831,6 +875,13 @@ that differ alone. The ids and `en` are the English ones, as ever, and
 a line's code has to match the base's. Both are then listed, each with
 its own button. A corrections file, in contrast, changes the language it
 is for.
+
+**In place of a language the package has.** A `"kind": "translation"`
+file for a language the package has a story in, but English, replaces
+it: the story is made from the English (or the `base`) and the file, as
+above, with nothing of the package's own text in that language but its
+strings file's, under the same id, so saves carry on. A `corrections`
+file changes the package's own text instead.
 
 ```json
 {"lang": "es-419", "kind": "translation", "base": "es", "fixes": [
@@ -864,14 +915,16 @@ At `ADDRESS/index.json` is an index of the files there:
   digits, `-`, `_` and `.` between `/`, none starting with `.`, ending
   `.json`; any other entry is left out.
 - **`kind`** is `corrections`, a fix file (above) for a language the
-  game has, or `translation`, a whole language the game lacks, whose
-  file says so too (its own `kind`).
+  game has, or `translation`, a whole language, one the game lacks or
+  one to read in place of its own, whose file says so too (its own
+  `kind`).
 - **`lang`** is the language's code as the game's story files have it.
 - **`sha256`** is the SHA-256 of the file's bytes, in hex: a download
   that doesn't match it isn't used or kept.
 - **`packages`** are the packages the file is meant for: the platform,
-  the app id and version (`versionName`, and `versionCode` as `build`)
-  from the package's manifest, how many of its fixes apply to that
+  `android` or `ios`, the app id and version (`versionName`, and
+  `versionCode` as `build`) from the package's manifest, or an iPhone
+  package's `Info.plist`, how many of its fixes apply to that
   package, and whether the file was made against it. `game` and
   `fixes` are for people.
 
@@ -880,10 +933,13 @@ in another letter case or twice in one object, another format, or an
 index over 1 MiB, and it isn't read at all.
 
 For each game package read, in the stories folder or in a game's
-folder, its app id and version are read from its manifest. For
+folder, its platform, app id and version are read from it. For
 each language its waypoints or Twee story has, but English, with no fix
-file of the owner's beside the package, the corrections file is picked
-of those listing that app id, and for each other language those files
+file of the owner's beside the package, a translation is picked if one
+lists that very package, its app id, version and, where both are known,
+build: whoever keeps the index says by that to read it in place of the
+game's own text. With none, the corrections file is picked
+of those listing that platform and app id, and for each other language those files
 have a translation into, the translation: the one listed for its version (its build
 too, if it can be), else the one made against another version, else
 the one most of whose fixes apply to another. A file made for another
@@ -919,7 +975,7 @@ used from before or skipped, and why.
 #### Slim packages
 
 `storyengine slim [-delete] [PACKAGE|FOLDER] [-o OUT]` writes a slim copy of an Android
-game package, or of a Unity build, zipped or in a folder (below): a package of the same layout, the same APKs by the same
+or iPhone game package, or of a Unity build, zipped or in a folder (below): a package of the same layout, the same APKs by the same
 names (a zip of split APKs of a Unity build becomes one APK, below), holding only what storyengine reads of it, so that it takes a
 few MB in place of tens. Given a folder, or nothing for the current
 one, it slims each package in it, not in its folders, and OUT is a
@@ -951,6 +1007,10 @@ slimmed. It keeps:
   every resource the screen's code holds as a number is kept too, and
   every drawable if the code looks pictures up by name. Without a map,
   the split APKs after the main one are left out.
+
+An iPhone package's copy has the files storyengine takes them for, in
+`assets/`, with its `Info.plist`, `InfoPlist.strings` files and, for a
+Twee story, its executable, as `app.macho`.
 
 Everything else is left out: other sounds, music, videos, native libraries,
 signatures, other densities' and other unused pictures, fonts, and an

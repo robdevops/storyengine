@@ -50,6 +50,9 @@ func SourceLines(src []byte) map[string][]SourceLine {
 // put elsewhere in its line; any other could name who speaks.
 var styleTags = map[string]bool{"i": true, "b": true, "em": true, "strong": true, "u": true}
 
+// IsStyleTag reports whether tag, in lower case, only styles words.
+func IsStyleTag(tag string) bool { return styleTags[tag] }
+
 var (
 	// quotedRE is a string in an expression, which has no escapes.
 	quotedRE    = regexp.MustCompile(`"[^"]*"|\x27[^\x27]*\x27`)

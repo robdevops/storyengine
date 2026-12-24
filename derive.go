@@ -55,6 +55,7 @@ func derive(v variant, st *story.Story) (story.Derived, []item) {
 		add("choices", true, "the code's regular expression of links joined by |")
 	}
 	ids := st.SpeakerIDs()
+	iphone := v.app != nil && v.app.iphone
 	names := speakers(app, strs, ids, &d, add)
 	if !slices.ContainsFunc(items, func(it item) bool { return it.name == "StorySpeakers" }) { // the code names none
 		// The story in another language, whose speakers' names st's
@@ -63,7 +64,11 @@ func derive(v variant, st *story.Story) (story.Derived, []item) {
 		if _, ok := langOf(v.id); ok && v.ref != nil && v.ref.v.id != v.id && v.ref.get() != nil {
 			ref = v.ref
 		}
-		textSpeakers(app, st, ref, ids, &d, add)
+		if iphone { // its code's tags aren't read
+			taggedSpeakers(st, ref, ids, &d, add)
+		} else {
+			textSpeakers(app, st, ref, ids, &d, add)
+		}
 	}
 	var choices []varChoice // those of a variable the story sets equal to their number
 	for _, c := range app.choices {
@@ -82,6 +87,10 @@ func derive(v variant, st *story.Story) (story.Derived, []item) {
 			extra = append(extra, c)
 		}
 	}
+	named := "the code names"
+	if iphone { // what its code names isn't read: those the story titles again
+		extra, named = retitled(st, reach), "a later StoryTitle is for"
+	}
 	played := maps.Clone(reach) // the passages a play reaches: from Start, or from a passage the code names
 	from := map[string]map[string]bool{}
 	for _, c := range extra {
@@ -97,6 +106,9 @@ func derive(v variant, st *story.Story) (story.Derived, []item) {
 		return slices.ContainsFunc(extra, func(c string) bool { return c != x && from[c][x] && !from[x][c] })
 	})
 	title, offer := story.Keyed(strs, upsellButton), story.Keyed(strs, upsell)
+	if iphone {
+		offer = slices.DeleteFunc(offer, func(id string) bool { return strings.Contains(id, "_watch_") }) // its watch app's
+	}
 	switch {
 	case len(extra) == 1 && len(title) == 1 && len(offer) == 1 && strs[title[0]] != "":
 		name, how := strs[title[0]], "titled and offered as "+filepath.Base(v.strs)+" says"
@@ -104,11 +116,38 @@ func derive(v variant, st *story.Story) (story.Derived, []item) {
 			name, how = t, "titled by the story's later StoryTitle, offered as "+filepath.Base(v.strs)+" says"
 		}
 		d.Extras = []story.Link{{Text: name, Target: extra[0], Reply: strs[offer[0]]}}
-		add("StoryExtras", true, "the one passage no path reaches the code names, %s", how)
+		add("StoryExtras", true, "the one passage no path reaches %s, %s", named, how)
 	case len(extra) > 1:
-		add("StoryExtras", false, "the code names %d passages no path reaches", len(extra))
+		add("StoryExtras", false, "%s %d passages no path reaches", named, len(extra))
 	}
 	return d, items
+}
+
+// retitled is the passages reach doesn't have that lead to all of an extra
+// story's, one st gives a later StoryTitle (extraTitle): each no other
+// passage leads to.
+func retitled(st *story.Story, reach map[string]bool) []string {
+	if !slices.Contains(st.Twice, "StoryTitle") {
+		return nil
+	}
+	led := map[string]bool{} // those another leads to
+	from := map[string]map[string]bool{}
+	for n := range st.Passages {
+		if reach[n] || strings.HasPrefix(n, "Story") {
+			continue
+		}
+		s := *st
+		s.Start = n
+		from[n] = s.Reachable()
+		for to := range from[n] {
+			if to != n {
+				led[to] = true
+			}
+		}
+	}
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(from)), func(n string) bool {
+		return led[n] || extraTitle(st, reach, from[n]) == ""
+	})
 }
 
 // extraTitle is the title of the extra story whose passages are from,
@@ -229,21 +268,7 @@ func textSpeakers(app *appCode, st *story.Story, ref *pkgRef, ids map[string]int
 		}
 		return
 	}
-	var names []string
-	how := "the story's text names"
-	if ref == nil {
-		names = st.SpeakerNames(found[0])
-	} else {
-		var refLines *story.Lines
-		names, refLines = ref.speakerNames(found[0])
-		without := make([]string, len(names)) // a name found after its tag's word: its lines without it
-		for i, t := range found[0] {
-			if !strings.HasPrefix(strings.ToLower(names[i]), t) {
-				without[i] = t
-			}
-		}
-		names, how = st.Lines().SameNames(refLines, names, without), "written where the names its story in another language has are"
-	}
+	names, how := tagNames(st, ref, found[0])
 	for i, t := range found[0] {
 		if names[i] != "" {
 			d.Speakers = append(d.Speakers, [2]string{t, names[i]})
@@ -252,6 +277,48 @@ func textSpeakers(app *appCode, st *story.Story, ref *pkgRef, ids map[string]int
 	if len(d.Speakers) > 0 {
 		add("StorySpeakers", true, "%d of the %d tags the code compares that the story has, named as %s", len(d.Speakers), len(found[0]), how)
 	}
+}
+
+// tagNames is the names of the speakers of st's tags, as textSpeakers
+// says, "" for one with none, and how they were found.
+func tagNames(st *story.Story, ref *pkgRef, tags []string) ([]string, string) {
+	if ref == nil {
+		return st.SpeakerNames(tags), "the story's text names"
+	}
+	names, refLines := ref.speakerNames(tags)
+	without := make([]string, len(names)) // a name found after its tag's word: its lines without it
+	for i, t := range tags {
+		if !strings.HasPrefix(strings.ToLower(names[i]), t) {
+			without[i] = t
+		}
+	}
+	return st.Lines().SameNames(refLines, names, without), "written where the names its story in another language has are"
+}
+
+// taggedSpeakers sets d's speakers for an iPhone app's story, the tags
+// whose code is not read: those of the story's own tags, ids, but one
+// that only styles words, whose speaker its text names (textSpeakers),
+// if two or more are named, each by a name of its own.
+func taggedSpeakers(st *story.Story, ref *pkgRef, ids map[string]int, d *story.Derived, add func(string, bool, string, ...any)) {
+	tags := slices.DeleteFunc(slices.Sorted(maps.Keys(ids)), story.IsStyleTag)
+	if len(tags) < 2 {
+		return
+	}
+	names, how := tagNames(st, ref, tags)
+	var sp [][2]string
+	seen := map[string]bool{}
+	for i, t := range tags {
+		if names[i] != "" {
+			sp = append(sp, [2]string{t, names[i]})
+			seen[names[i]] = true
+		}
+	}
+	if len(sp) < 2 || len(seen) < len(sp) {
+		add("StorySpeakers", false, "the story's text names %d of its %d tags, by %d names", len(sp), len(tags), len(seen))
+		return
+	}
+	d.Speakers = sp
+	add("StorySpeakers", true, "%d of the story's %d tags, named as %s", len(sp), len(tags), how)
 }
 
 // said is StoryBusy's, StoryBusyLong's or StoryWaiting's lines, name, from

@@ -139,7 +139,7 @@ func unityZipData(p string) string {
 	if d := zipData(&zr.Reader); d != "" {
 		return d
 	}
-	if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasPrefix(f.Name, "assets/") }) {
+	if isAPK(appView(&zr.Reader)) {
 		return ""
 	}
 	apk := mainAPK(&zr.Reader)

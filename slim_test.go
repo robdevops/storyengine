@@ -704,7 +704,7 @@ func TestSlimUnityFolderRefused(t *testing.T) {
 	for dir, want := range map[string]string{
 		"il2cpp":  "slim is not supported yet for this kind of build: a Unity build made with IL2CPP, without its native library, GameAssembly.so\"\n",
 		"android": "slim is not supported yet for this kind of build: a Unity build made with IL2CPP, with no .NET code in its Managed folder\"\n",
-		"none":    "no game package in it (.apk, .zip, .xapk, .apks or .apkm), nor a Unity build",
+		"none":    "no game package in it (.apk, .zip, .xapk, .apks, .apkm or .ipa), nor a Unity build",
 	} {
 		if out, code := slimOut(filepath.Join(root, dir)); code != 1 || !strings.Contains(out, want) {
 			t.Errorf("%s: %d\n%s", dir, code, out)

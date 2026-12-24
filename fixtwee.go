@@ -17,8 +17,8 @@ import (
 // Fix files for a Twee story's package: a fix of T:PASSAGE#N replaces
 // that passage's Nth line that says something, its code the same, and
 // one of S:KEY a string of its strings file. And translations: a fix
-// file whose "kind" is "translation" makes a story in a language the
-// package lacks, from its English one. See docs/FORMAT.md.
+// file whose "kind" is "translation" makes a story in a language,
+// from its English one, whether or not the package has one. See docs/FORMAT.md.
 
 // fixable reports whether v is of a kind fix files are for.
 func (v variant) fixable() bool {
@@ -26,18 +26,18 @@ func (v variant) fixable() bool {
 }
 
 // translated adds to vs, a package's stories, one for each of files, the
-// fix files by language, that is a translation into a language none of
-// vs is in: the English one's files, with the language's strings file if
-// the package has one. broken is why a file of such a language can't be
-// used, by language.
+// fix files by language, that is a translation: the English one's files,
+// with the language's strings file if the package has one. In a language
+// one of vs is in, it takes that story's place, its id kept. broken is
+// why a file of a language none is in can't be used, by language.
 //
 // A translation with a "base" is made from the package's story in that
 // language instead, as Latin American Spanish from its Spanish: what the
-// file leaves out is the base's. made is each story added's base, "" if
+// file leaves out is the base's. made is each such story's base, "" if
 // it is the English, by id.
 func translated(vs []variant, files map[string]string) (out []variant, made map[string]string, broken map[string]string) {
 	made, broken = map[string]string{}, map[string]string{}
-	given := vs
+	given := slices.Clone(vs)
 	en := englishOf(vs)
 	for _, code := range slices.Sorted(maps.Keys(files)) {
 		if _, ok := findLang(code); !ok {
@@ -46,10 +46,15 @@ func translated(vs []variant, files map[string]string) (out []variant, made map[
 			}
 			continue
 		}
-		if slices.ContainsFunc(vs, func(v variant) bool { return sameLang(v.id, code) }) {
-			continue
+		has := slices.IndexFunc(given, func(v variant) bool { return sameLang(v.id, code) })
+		if has < 0 && len(vs) > len(given) && slices.ContainsFunc(vs[len(given):], func(v variant) bool { return sameLang(v.id, code) }) {
+			continue // another file of the language has made its story
 		}
 		ff, err := readFixFile(files[code], code)
+		if has >= 0 && (err != nil || ff.Kind != kindTranslation || en < 0 || has == en || !given[has].fixable() ||
+			code != ownCode(given[has].id) && files[ownCode(given[has].id)] != "") {
+			continue // corrections to the package's own
+		}
 		switch {
 		case err != nil:
 			broken[code] = "can't be used, as " + err.Error()
@@ -73,6 +78,9 @@ func translated(vs []variant, files map[string]string) (out []variant, made map[
 		v := given[from]
 		v.id = v.id[:len(v.id)-len(ownCode(v.id))] + code
 		v.old, v.older, v.fetched, v.fix = "", nil, nil, nil
+		if has >= 0 {
+			v.id, v.old, v.older, v.fetched = given[has].id, given[has].old, given[has].older, given[has].fetched
+		}
 		dir, ext := filepath.Dir(cmp.Or(v.strs, v.twee, v.waypoints)), filepath.Ext(v.strs)
 		if v.strs == "" && v.twee == "" {
 			ext = ".json" // waypoints' strings are always JSON
@@ -85,7 +93,11 @@ func translated(vs []variant, files map[string]string) (out []variant, made map[
 				v.strs = p
 			}
 		}
-		vs = append(vs, v)
+		if has >= 0 {
+			vs[has] = v
+		} else {
+			vs = append(vs, v)
+		}
 		made[v.id] = base
 	}
 	if len(made) > 0 {

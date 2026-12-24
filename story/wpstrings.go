@@ -1,6 +1,7 @@
 package story
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -32,7 +33,11 @@ func readStrings(r io.Reader) (map[string]string, error) {
 		return nil, fmt.Errorf("it can't be read")
 	}
 	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(b, &raw); err != nil || raw == nil {
+	err = json.Unmarshal(b, &raw)
+	if err != nil {
+		err = json.Unmarshal(NoLastCommas(b), &raw)
+	}
+	if err != nil || raw == nil {
 		if json.Valid(b) {
 			return nil, fmt.Errorf("it isn't a JSON object")
 		}
@@ -47,6 +52,34 @@ func readStrings(r io.Reader) (map[string]string, error) {
 		out[k] = *s
 	}
 	return out, nil
+}
+
+// NoLastCommas is JSON b without each comma before a closing brace or
+// bracket, blank in its place: iPhone apps' files have them, which
+// their reader takes.
+func NoLastCommas(b []byte) []byte {
+	const quote, escape, spaces = 0x22, 0x5c, " \t\r\n"
+	out := bytes.Clone(b)
+	comma, quoted := -1, false // comma: where the last one is, if only space follows it
+	for i := 0; i < len(out); i++ {
+		switch c := out[i]; {
+		case quoted && c == escape:
+			i++
+		case c == quote:
+			quoted, comma = !quoted, -1
+		case quoted:
+		case c == 0x2c:
+			comma = i
+		case strings.IndexByte("}]", c) >= 0:
+			if comma >= 0 {
+				out[comma] = spaces[0]
+			}
+			comma = -1
+		case strings.IndexByte(spaces, c) < 0:
+			comma = -1
+		}
+	}
+	return out
 }
 
 // fromStrings is what a converted story takes from its strings file.

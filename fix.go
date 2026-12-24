@@ -17,6 +17,8 @@ import (
 	"sync"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/robdevops/storyengine/story"
 )
 
 // A fix file holds the owner's own corrections to a game package's text
@@ -81,8 +83,8 @@ func fixFilesOf(pkg string) map[string]string {
 }
 
 // fixNotes sets the fix set of each variant of vs, the package at pkg's,
-// that has a fix file, and is those stories, one added for each language
-// a translation is of that the package lacks (translated), and notes on
+// that has a fix file, and is those stories, one made for each language
+// a translation is of (translated), and notes on
 // the fix files it can't use. With an address to fetch them from (remote.go), a language with no fix
 // file beside the package takes the one downloaded for meta, its app.
 func fixNotes(pkg string, meta appMeta, vs []variant) ([]variant, []string) {
@@ -736,6 +738,9 @@ func parseDoc(b []byte) (*jfile, error) {
 	i := 0
 	if bytes.HasPrefix(b, []byte("\xef\xbb\xbf")) {
 		i = 3
+	}
+	if !json.Valid(b[i:]) {
+		b = story.NoLastCommas(b)
 	}
 	if !json.Valid(b[i:]) {
 		return nil, errors.New("it isn't valid JSON")

@@ -173,8 +173,8 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   wait runs past that, the story says so and pauses, and `/story` carries on from where it was.
 - **Corrections and translations:** a fix file beside a game package
   corrects its text in one language, a line, a button or a string at a
-  time, or adds a language it lacks, and `storyengine check -vv` counts
-  what it applied
+  time, or adds a language it lacks or a better translation in place of
+  its own, and `storyengine check -vv` counts what it applied
   ([details](docs/FORMAT.md#fix-files-corrections-and-translations-of-a-packages-text)).
   It holds your own text, and stays out of this repo, as packages do.
   With `STORY_TRANSLATIONS` set to an address to fetch translation and
@@ -186,7 +186,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   package in it, or the Unity build in it; by default the current
   folder, or beside the package in the stories folder, where the copy
   is read and the full package left out) writes a copy of an Android
-  game package, or of a Unity build, zipped, in an Android package or
+  or iPhone game package, or of a Unity build, zipped, in an Android package or
   in a folder, holding only what storyengine reads of it, a few MB in
   place of tens: its story files, code and the pictures its story
   shows, without its sounds and music, or a build's player and
@@ -214,6 +214,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 |---|---|---|
 | [Twee](docs/FORMAT.md), the text format of Twine 1 and Tweego, with delays, choices and the rest added | Supported | [The story format](docs/FORMAT.md) |
 | Android game packages (`.apk`, `.xapk`, `.apks`, `.apkm`, or a zip of split APKs) that keep their story in `assets/` in one of the formats below | Supported, read as they are | [Game packages](docs/FORMAT.md#game-packages) |
+| iPhone game packages (`.ipa`) that keep their story in Twee, waypoints or `.nge` files | Supported, read as they are, but without what only the Android app's code tells, its checkpoints for one; in the web player in its plain look | [iPhone packages](docs/FORMAT.md#iphone-packages) |
 | Twee story files in a package, `StoryData_XX.txt` for each language | Supported | [Game packages](docs/FORMAT.md#game-packages) |
 | Waypoints/categories JSON, with the app's `engine.js` | Supported, also in the [web player](web/README.md) | [Waypoints/categories JSON](docs/FORMAT.md#stories-in-the-waypointscategories-json-format) |
 | The `.nge` node-graph XML format | Supported | [The `.nge` format](docs/FORMAT.md#stories-in-the-nge-node-graph-xml-format) |
@@ -222,7 +223,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 | Unity chat games made with IL2CPP whose story is SceneCanvas node graphs, their lines I2 Localization terms, in an Android package or a zip of split APKs | Supported, read from the build, a story in each of the game's languages | [Unity builds with SceneCanvas graphs](docs/FORMAT.md#stories-in-unity-builds-with-scenecanvas-graphs) |
 | [ink](https://www.inklestudios.com/ink/) chat games, compiled to JSON in an Android package, with XNB pictures and MP3 voice messages | Supported, interpreted as it plays; not in the web player | [Compiled ink packages](docs/FORMAT.md#compiled-ink-packages) |
 
-Any of the Android packages above, and a Unity build, zipped, in an
+Any of the Android and iPhone packages above, and a Unity build, zipped, in an
 Android package or in a folder, can be made slim with `storyengine slim` ([Slim
 packages](docs/FORMAT.md#slim-packages)).
 
@@ -480,14 +481,17 @@ For a game whose Android package keeps its story in `assets/`, as
 `.nge` files in folders of `assets/` (docs/FORMAT.md, Stories in
 the `.nge` node-graph XML format), put
 the package itself in the stories folder: a zip of split APKs, an
-`.apk`, `.xapk`, `.apks` or `.apkm`, or a slim copy of one. Its id is
+`.apk`, `.xapk`, `.apks` or `.apkm`, its iPhone package, an `.ipa`, or a
+slim copy of one. Its id is
 made from the app's own
 package id, so the file's name doesn't matter: `org.example.alice.google`
 is `/story alice_en`, `alice_de` (docs/FORMAT.md, A package in the
 stories folder itself, has the rule); `storyengine check
 stories/game.zip` and the log show it. Of two packages of one app, only
 the first by file name is read: remove the old one when you add a new
-one.
+one. Of a game's Android and iPhone packages, the Android one is read,
+as more of the game can be read from it (docs/FORMAT.md, iPhone
+packages).
 
 Or put the package in a folder of its own: the folder's name is then
 its id, `/story mygame_en`. A game's folder holds the game only: story

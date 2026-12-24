@@ -179,11 +179,12 @@ func TestRemoteVersions(t *testing.T) {
 }
 
 // TestRemoteNoMatch: an index with nothing for the app fetches nothing
-// and says so; a language the package has takes no translation.
+// and says so; a language the package has takes no translation listed
+// for another version of it.
 func TestRemoteNoMatch(t *testing.T) {
 	files := map[string]string{"a/one.json": remoteFix("Hallo."), "a/translation.cn.json": `{"lang": "cn", "kind": "translation", "fixes": []}`}
 	other := cnEntry("a/one.json", map[string]any{"platform": "android", "id": "org.example.other", "version": "1.0"})
-	tr := map[string]any{"path": "a/translation.cn.json", "kind": "translation", "lang": "cn", "packages": []map[string]any{pkgFor("1.0", 0, true)}}
+	tr := map[string]any{"path": "a/translation.cn.json", "kind": "translation", "lang": "cn", "packages": []map[string]any{pkgFor("0.9", 0, true)}}
 	pkg := remotePkg(t, t.TempDir(), remoteApp, "1.0")
 	site := remoteSite(t, files, other, tr)
 	site.use(t, nil)
@@ -196,6 +197,37 @@ func TestRemoteNoMatch(t *testing.T) {
 	}
 	if _, err := os.Stat(pkg + ".fix.cn.fetched.json"); err == nil {
 		t.Error("a file kept")
+	}
+}
+
+// TestRemoteTranslationOver: a translation the index lists for the very
+// package, its platform, version and build, takes the place of the
+// package's own story in the language, over corrections to it, the story
+// keeping its id; one for the other platform or another build doesn't.
+func TestRemoteTranslationOver(t *testing.T) {
+	files := map[string]string{"a/one.json": remoteFix("Hallo."), "a/all.json": `{"lang": "cn", "kind": "translation", "fixes": [{"id": "W:Start#0", "en": "` + fp("Hello, Bob.") + `", "text": "Ganz neu, Bob."}]}`}
+	on := func(platform, build string) map[string]any {
+		p := pkgFor("1.0", 1, true)
+		p["platform"], p["build"] = platform, build
+		return map[string]any{"path": "a/all.json", "kind": "translation", "lang": "cn", "packages": []map[string]any{p}}
+	}
+	for _, c := range []struct {
+		platform, build string
+		over            bool
+	}{{"android", "1", true}, {"android", "2", false}, {"ios", "1", false}} {
+		pkg := remotePkg(t, t.TempDir(), remoteApp, "1.0")
+		remoteSite(t, files, cnEntry("a/one.json", pkgFor("1.0", 1, true)), on(c.platform, c.build)).use(t, nil)
+		st, v := storyIn(t, pkg, "cn")
+		if st == nil || !strings.HasSuffix(v.id, "_cn") {
+			t.Fatalf("%+v: no story: %+v", c, v)
+		}
+		body := st.Passages["Start"].Body
+		if got := strings.Contains(body, "Ganz neu, Bob."); got != c.over || strings.Contains(body, "hier Bob") == c.over {
+			t.Errorf("%+v: %q", c, body)
+		}
+		if vs, _ := packageVariants(pkg); len(vs) != 2 {
+			t.Errorf("%+v: %d stories", c, len(vs))
+		}
 	}
 }
 
