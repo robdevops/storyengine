@@ -62,6 +62,19 @@ func (f *File) Method(class_, name, types string) *Code {
 	return &Code{f: f}
 }
 
+// Block starts a function of no class, a block a method passes on, and
+// is its address too, for Address.
+func (f *File) Block() (*Code, uint64) {
+	return &Code{f: f}, textAt + uint64(len(f.text))
+}
+
+// Address sets register r to the address at, as a block's is taken: its
+// page, then its place in it.
+func (c *Code) Address(r uint32, at uint64) *Code {
+	n := uint32(int64(at>>12) - int64(c.pc()>>12))
+	return c.Op(0x90000000|n&3<<29|n>>2&0x7ffff<<5|r, 0x91000000|uint32(at&4095)<<10|r<<5|r)
+}
+
 func (f *File) keep(key string, at uint64) uint64 {
 	if f.at == nil {
 		f.at = map[string]uint64{}

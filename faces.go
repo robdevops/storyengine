@@ -65,8 +65,12 @@ func (a *appCode) readFaces(ops []dex.Op) {
 // story whose styles file is styles: the map its code fills, of which
 // at least half the keys are style ids, each a picture in the package
 // or a number for none, with a "<id>_typing" key of a style the code gets
-// by name; nil, and why, if there is none such.
-func (p *pkgApp) facesOf(styles []byte) (*story.Faces, string) {
+// by name; nil, and why, if there is none such. An iPhone app's are
+// those its styles name (styleFaces), for the story's id.
+func (p *pkgApp) facesOf(styles []byte, id string) (*story.Faces, string) {
+	if p.iphone {
+		return p.styleFaces(styles, id)
+	}
 	var ids map[string]json.RawMessage
 	if json.Unmarshal(styles, &ids) != nil || len(ids) == 0 {
 		return nil, "the app has no styles"

@@ -1735,6 +1735,17 @@ const (
 	keepMap              // a file a map draws with, or an APK split kept for one
 )
 
+// catalog is whether any used picture comes out of an iPhone app's asset
+// catalog, then kept whole.
+func (u slimUses) catalog() bool {
+	for f := range u.pics {
+		if strings.HasPrefix(f, ipaCatalogFile+zipSep) {
+			return true
+		}
+	}
+	return false
+}
+
 // apkKeep is what slim keeps the file name of an APK as, for stories
 // that read uses of it: main if it is the package's main APK, code if
 // its story's code is read; inkPart, called only for a file of its
@@ -1752,7 +1763,7 @@ func apkKeep(name string, main, code bool, uses slimUses, inkPart func(asset str
 		return keepCode
 	case uses.dated && isAssemblyStore(name):
 		return keepCode
-	case main && (uses.pics[name] || uses.looked[name]):
+	case main && (uses.pics[name] || uses.looked[name] || name == ipaCatalogFile && uses.catalog()):
 		return keepPicture
 	case main && uses.sounds[name]:
 		return keepSound

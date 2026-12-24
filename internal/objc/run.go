@@ -69,6 +69,24 @@ const stack = 1 << 40 // where the stack starts: past the file's addresses
 // Run runs m with args, each a whole number. It is the method's result,
 // by its type: an int64, a float64, a string, or nil for none or nil.
 func (m *Method) Run(host Host, args ...int64) (any, error) {
+	vs := make([]value, len(args))
+	for i, a := range args {
+		vs[i] = value{n: uint64(a)}
+	}
+	return m.runWith(host, "qQiIlLsScCB", vs)
+}
+
+// RunText is Run with args each a string.
+func (m *Method) RunText(host Host, args ...string) (any, error) {
+	vs := make([]value, len(args))
+	for i, a := range args {
+		vs[i] = value{obj: a}
+	}
+	return m.runWith(host, string(rune(object)), vs)
+}
+
+// runWith runs m with args, each of one of the types takes.
+func (m *Method) runWith(host Host, takes string, args []value) (any, error) {
 	shape := m.Shape()
 	if shape == "" || shape == "?" || len(shape) != len(args)+1 || len(args) > 5 {
 		return nil, runErr("a method taking what a run can't give")
@@ -76,10 +94,10 @@ func (m *Method) Run(host Host, args ...int64) (any, error) {
 	s := &state{f: m.f, mem: map[place]value{}, host: host, writes: map[string]string{}}
 	s.reg[0], s.reg[1], s.reg[31] = value{obj: unknown{}}, value{n: 1}, value{n: stack}
 	for i, a := range args {
-		if !strings.ContainsRune("qQiIlLsScCB", rune(shape[i+1])) {
+		if !strings.ContainsRune(takes, rune(shape[i+1])) {
 			return nil, runErr("a method taking what a run can't give")
 		}
-		s.reg[i+2] = value{n: uint64(a)}
+		s.reg[i+2] = a
 	}
 	if err := s.run(m); err != nil {
 		return nil, err

@@ -151,6 +151,51 @@ func TestSends(t *testing.T) {
 	}
 }
 
+// TestRunText: a method given strings gives one it makes of them; one
+// that takes a number, or another count of them, isn't run.
+func TestRunText(t *testing.T) {
+	var f objctest.File
+	f.Method("Names", "nameOf:in:", "@32@0:8@16@24").Move(19, 2).Move(20, 3).Move(0, 19).Str(2, "me").Send("isEqualToString:").
+		Zero(0, 3).Move(0, 20).Ret().Move(0, 19).Ret()
+	m := method(t, &f, "nameOf:in:")
+	for in, want := range map[string]string{"bob": "bob", "me": "en"} {
+		if r, err := m.RunText(objc.Host{}, in, "en"); r != want || err != nil {
+			t.Errorf("%s: %v, %v, want %s", in, r, err, want)
+		}
+	}
+	if _, err := m.RunText(objc.Host{}, "bob"); !errors.Is(err, objc.ErrRun) {
+		t.Errorf("run without the second: %v", err)
+	}
+	if _, err := m.Run(objc.Host{}, 1, 2); !errors.Is(err, objc.ErrRun) {
+		t.Errorf("run with numbers: %v", err)
+	}
+	if _, err := method(t, lamp(), "glow:").RunText(objc.Host{}, "3"); !errors.Is(err, objc.ErrRun) {
+		t.Errorf("a string for a number: %v", err)
+	}
+}
+
+// TestBlocks: a function of no class whose address a method takes is
+// one of the blocks, once, and the messages it sends are read.
+func TestBlocks(t *testing.T) {
+	f := lamp()
+	c, at := f.Block()
+	c.Str(2, "sound").Send("objectForKey:").Send("boolValue").Ret()
+	unused, _ := f.Block()
+	unused.Ret()
+	f.Method("Lamp", "start", "v16@0:8").Address(9, at).Send("each:").Address(10, at).Send("each:").Ret()
+	got, err := objc.Read(f.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	bs := got.Blocks()
+	if len(bs) != 1 || bs[0].At != at {
+		t.Fatalf("blocks %+v", bs)
+	}
+	if s := bs[0].Sends(); len(s) != 2 || s[0].Str[0] != "sound" || s[1].Sel != "boolValue" || s[1].From != 0 {
+		t.Errorf("sends %+v", s)
+	}
+}
+
 // TestReadNone: a file encrypted, or no executable, has no classes.
 func TestReadNone(t *testing.T) {
 	f := lamp()
@@ -170,6 +215,9 @@ func FuzzRead(f *testing.F) {
 		got, err := objc.Read(b)
 		if err != nil {
 			return
+		}
+		for _, m := range got.Blocks()[:min(len(got.Blocks()), 20)] {
+			m.Sends()
 		}
 		for _, m := range got.Methods[:min(len(got.Methods), 20)] {
 			m.Sends()

@@ -22,8 +22,8 @@ func (c *Code) CallAt(to uint64) *Code {
 	return c.Op(0x94000000 | uint32(int64(to-c.pc())>>2)&0x3ffffff) // bl
 }
 
-// Address sets register r to address at.
-func (c *Code) Address(r uint32, at uint64) *Code {
+// Near is Address in one instruction, of an address not far off.
+func (c *Code) Near(r uint32, at uint64) *Code {
 	n := uint32(at - c.pc())
 	return c.Op(0x10000000 | n&3<<29 | n>>2&0x7ffff<<5 | r) // adr
 }
@@ -48,7 +48,7 @@ func (c *Code) Text(r uint32, s string) *Code {
 		return c
 	}
 	num(r, 0xd000<<48|uint64(len(s)))
-	return c.Address(r+1, c.f.cstring(s)-32).Op(0xb2410000 | (r+1)<<5 | (r + 1)) // orr, 1<<63
+	return c.Near(r+1, c.f.cstring(s)-32).Op(0xb2410000 | (r+1)<<5 | (r + 1)) // orr, 1<<63
 }
 
 // Link sets register r to the address of what the library's name is.
@@ -125,12 +125,12 @@ func Garden(odd bool) *File {
 		Link(0, "_$sSiN").Link(1, "_$sSis23CustomStringConvertiblesWP").Op(0x910083f4).Call(describeCall).
 		Op(0xaa0003e2, 0xaa0103e3, 0xf9400ff4).Text(0, "$light").CallAt(set).Op(0xa94153f3, 0xa8c37bfd, 0xd65f03c0)
 	// word is the number of the macro called x0, x1.
-	word := f.Func().Op(0xa9be7bfd, 0xa90157f3, 0xaa0003f3, 0xaa0103f5).Address(1, f.Cases("dim", "glow", "a macro of a long name")).Call(staticCall).
+	word := f.Func().Op(0xa9be7bfd, 0xa90157f3, 0xaa0003f3, 0xaa0103f5).Near(1, f.Cases("dim", "glow", "a macro of a long name")).Call(staticCall).
 		Op(0xaa1303e1, 0xaa1503e2).Call(casesCall).Op(0xf1000c1f, 0x52800069, 0x1a893000, 0xa94157f3, 0xa8c27bfd, 0xd65f03c0).At
 	// The macro called x0, x1 is run with the number x2, x3 is of.
 	line := f.Func().Op(0xa9be7bfd, 0xa90157f3, 0xaa0203f3, 0xaa0303f5).CallAt(word).Op(0x7100081f, 0x540000e8, 0x92401c08)
 	end := line.At + 13*4
-	line.Address(9, f.Table(end, end, end+3*4, end)).Op(0x1000008a, 0xb8a8792b, 0x8b0b014a, 0xd61f0140, 0xa94157f3, 0xa8c27bfd, 0xd65f03c0,
+	line.Near(9, f.Table(end, end, end+3*4, end)).Op(0x1000008a, 0xb8a8792b, 0x8b0b014a, 0xd61f0140, 0xa94157f3, 0xa8c27bfd, 0xd65f03c0,
 		0xaa1303e0, 0xaa1503e1).CallAt(whole).CallAt(glow.At).Op(0x17fffff9)
 	pick := f.Func().Op(0xa9bf7bfd).Text(0, "$won").CallAt(get).Op(0xb40001c1).Text(2, "1").Op(0x52800004).Call(compareCall).Op(0x36000100).
 		Text(0, "a.png").Op(0xa8c17bfd, 0xd65f03c0).Text(0, "b").Op(0xa8c17bfd, 0xd65f03c0).At
