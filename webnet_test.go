@@ -1,0 +1,225 @@
+package main
+
+import (
+	"cmp"
+	"encoding/json"
+	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/robdevops/storyengine/internal/clr/clrtest"
+)
+
+// webNet runs script in Node with the web player's own code for the games
+// made with MonoGame before it, and gives what it prints, as JSON, to
+// out. The test is skipped where there is no Node.
+func webNet(t *testing.T, script string, out any, args ...string) {
+	t.Helper()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node")
+	}
+	page, err := os.ReadFile(filepath.Join("web", "player.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, code, ok := strings.Cut(string(page), "/* ---------- LZ4 blocks, ")
+	code, _, ok2 := strings.Cut(code, "\nconst NET_PATH = ")
+	if !ok || !ok2 {
+		t.Fatal("the player's code for these games isn't where it was")
+	}
+	file := filepath.Join(t.TempDir(), "run.js")
+	if err := os.WriteFile(file, []byte("/* "+code+"\n"+script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(node, append([]string{file}, args...)...)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	b, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("node: %v\n%s", err, stderr.String())
+	}
+	if err := json.Unmarshal(b, out); err != nil {
+		t.Fatalf("%v in %q", err, b)
+	}
+}
+
+// TestWebNetRuns: the web player reads the programs in an assembly store,
+// packed or not, and runs their code: numbers of 32 and 64 bits as .NET
+// has them, branches, switches, fields, inheritance and strings.
+func TestWebNetRuns(t *testing.T) {
+	op, ret := clrtest.Op, clrtest.Ret
+	arg0, arg1 := op(0x02), op(0x03)
+	object := clrtest.Class(&clrtest.Ext{Asm: "System.Runtime", Namespace: "System", Name: "Object"})
+	str := clrtest.Class(&clrtest.Ext{Asm: "System.Runtime", Namespace: "System", Name: "String"})
+	const static, virtual, override = 0x0096, 0x01c6, 0x00c6
+	seed := &clrtest.Type{Namespace: "Garden", Name: "Seed", Flags: 1, Base: &object}
+	oak := &clrtest.Type{Namespace: "Garden", Name: "Oak", Flags: 1, Base: clrtest.Ptr(clrtest.Class(seed))}
+	own, sums := clrtest.Class(seed), &clrtest.Type{Namespace: "Garden", Name: "Sums", Flags: 1, Base: &object}
+	seed.Fields = []*clrtest.Field{{Name: "height", Flags: 6, Type: clrtest.I4}}
+	seed.Methods = []*clrtest.Method{
+		{Name: ".ctor", Flags: 0x1886, Ret: clrtest.Void, Args: []clrtest.T{clrtest.I4}, Code: []clrtest.Ins{
+			arg0, clrtest.Call(object, ".ctor", false, clrtest.Void), arg0, arg1, clrtest.Stfld(own, "height", clrtest.I4), ret}},
+		{Name: "Name", Flags: virtual, Ret: clrtest.String, Code: []clrtest.Ins{clrtest.Ldstr("seed"), ret}},
+		{Name: "Tell", Flags: 0x86, Ret: clrtest.String, Code: []clrtest.Ins{
+			clrtest.Ldstr("Alice's "), arg0, clrtest.Callvirt(own, "Name", clrtest.String),
+			clrtest.Call(str, "Concat", true, clrtest.String, clrtest.String, clrtest.String), ret}},
+		{Name: "Height", Flags: 0x86, Ret: clrtest.I4, Code: []clrtest.Ins{arg0, clrtest.Ldfld(own, "height", clrtest.I4), ret}},
+	}
+	oak.Methods = []*clrtest.Method{
+		{Name: ".ctor", Flags: 0x1886, Ret: clrtest.Void, Args: []clrtest.T{clrtest.I4}, Code: []clrtest.Ins{
+			arg0, arg1, clrtest.LdcI4(100), op(0x58), clrtest.Call(own, ".ctor", false, clrtest.Void, clrtest.I4), ret}},
+		{Name: "Name", Flags: override, Ret: clrtest.String, Code: []clrtest.Ins{clrtest.Ldstr("oak"), ret}},
+	}
+	two := []clrtest.T{clrtest.I4, clrtest.I4}
+	sums.Methods = []*clrtest.Method{
+		{Name: "To", Flags: static, Ret: clrtest.I4, Args: two[:1], Code: []clrtest.Ins{
+			arg0, op(0x2d, 2), clrtest.LdcI4(0), ret, // 0 for 0
+			arg0, arg0, clrtest.LdcI4(1), op(0x59), clrtest.Call(clrtest.Class(sums), "To", true, clrtest.I4, clrtest.I4), op(0x58), ret}},
+		{Name: "Times", Flags: static, Ret: clrtest.I4, Args: two, Code: []clrtest.Ins{arg0, arg1, op(0x5a), ret}},
+		{Name: "Wide", Flags: static, Ret: clrtest.I8, Args: two, Code: []clrtest.Ins{arg0, op(0x6a), arg1, op(0x6a), op(0x5a), ret}},
+		{Name: "Over", Flags: static, Ret: clrtest.I4, Args: two, Code: []clrtest.Ins{arg0, arg1, op(0x5b), ret}},
+		{Name: "Pick", Flags: static, Ret: clrtest.String, Args: two[:1], Code: []clrtest.Ins{
+			arg0, clrtest.Switch(6, 12), clrtest.Ldstr("neither"), ret,
+			clrtest.Ldstr("kite"), ret, clrtest.Ldstr("lantern"), ret}},
+	}
+	dll := string((&clrtest.Asm{Name: "Garden.Code", Types: []*clrtest.Type{seed, oak, sums}}).Bytes())
+	other := string((&clrtest.Asm{Name: "Other.Code", Types: []*clrtest.Type{{Namespace: "Other", Name: "Thing", Flags: 1, Base: &object}}}).Bytes())
+	for _, order := range [][]string{{dll, other}, {other, dll}} { // packed, then not
+		lib := filepath.Join(t.TempDir(), "lib.so")
+		if err := os.WriteFile(lib, []byte(storeOf(order...)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]any{}
+		webNet(t, `
+const all = netAssemblies(new Uint8Array(require("fs").readFileSync(process.argv[2]))).map((f) => new CLR.Asm(f()));
+const env = { files: new Map(), saveFile() {}, now: () => 0, zone: () => 0 };
+const $ = netRun(all.filter((a) => a.name === "Garden.Code"), netBase(env)), S = "Garden.Sums", oak = $.make("Garden.Oak", 7), seed = $.make("Garden.Seed", 7);
+let fault = ""; try { $.call(S, "Over", 7, 0); } catch (e) { fault = "fault"; }
+const bad = $.compileAll().bad;
+console.log(JSON.stringify({ names: all.map((a) => a.name).sort(), to: $.call(S, "To", 10), times: $.call(S, "Times", 123456789, 1000), wide: String($.call(S, "Wide", 123456789, 1000)),
+  over: $.call(S, "Over", -7, 2), fault, pick: [0, 1, 2, -1].map((n) => $.call(S, "Pick", n)), oak: $.call("Garden.Seed", "Tell", oak), seed: $.call("Garden.Seed", "Tell", seed),
+  height: $.call("Garden.Seed", "Height", oak), bad, missing: [...$.missing] }));`, &got, lib)
+		want := map[string]any{
+			"names": []any{"Garden.Code", "Other.Code"}, "to": 55.0, "times": -1097262584.0, "wide": "123456789000",
+			"over": -3.0, "fault": "fault", "pick": []any{"kite", "lantern", "neither", "neither"},
+			"oak": "Alice's oak", "seed": "Alice's seed", "height": 107.0, "bad": []any{}, "missing": []any{},
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("got  %v\nwant %v", got, want)
+		}
+	}
+}
+
+// TestWebInkTranslate: the web player makes the same texts from a
+// compiled-ink game's translation as storyengine does, and skips the same
+// fixes.
+func TestWebInkTranslate(t *testing.T) {
+	setAPKDir(t.TempDir())
+	defer setAPKDir("")
+	files := inkAPKFiles()
+	fr := strings.Replace(talkPart("Bonjour Bob"), "Alice = See you", "Alice = À plus", 1)
+	files["assets/x/ink/talk-fr.json"] = strings.Replace(fr, `"^Alice = Bye then","\n"`, `"^Alice = Bon","\n","^Alice = Bonne nuit Bob","\n"`, 1)
+	files["assets/x/strings/strings-fr.json"] = strings.Replace(files["assets/x/strings/strings-fr.json"], `"Note 2"`, `"Note 2\n"`, 1)
+	dir := filepath.Join(t.TempDir(), "garden")
+	writeFiles(t, dir, map[string]string{"garden.apks": splitPackage(t, files, false)})
+	pkg := filepath.Join(dir, "garden.apks")
+	fixes := strings.Join([]string{
+		fixLine("T:happy#0", "Alice = PLAY hello_1", "Alice = SPIEL hallo"), // code
+		fixLine("T:happy#1", "Alice = See you", "Bob = Bis bald"),           // code
+		fixLine("T:happy#1", "Alice = See you", "Alice = Bis bald"),
+		fixLine("T:happy#1", "Alice = See you", "Alice = Zweimal"), // a second
+		fixLine("T:happy#9", "Alice = See you", "Alice = Mehr"),    // unknown
+		fixLine("T:sad#0", "Alice = Bye then", "Alice = Weg"),      // the French has two lines here
+		fixLine("S:note-1", "Note 9", "Notiz"),                     // changed
+		fixLine("S:note-2", "Note 2", "Notiz zwei"),
+		fixLine("S:presence-dozing", "Dozing", "Schläft"),
+	}, ",")
+	for lang, base := range map[string]string{"it": "", "es": "fr"} {
+		fixed := `{"lang": "` + lang + `", "kind": "translation", "base": "` + base + `", "fixes": [` + fixes + `]}`
+		if err := os.WriteFile(pkg+".fix."+lang+".json", []byte(fixed), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		st, v := storyIn(t, pkg, lang)
+		if st == nil {
+			t.Fatalf("no story in %s", lang)
+		}
+		f := v.fix.afresh()
+		f.apply()
+		text := func(path string) string {
+			b, err := f.read(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return strings.TrimSpace(strings.TrimPrefix(string(b), "\ufeff"))
+		}
+		type pair struct {
+			En   string `json:"en"`
+			Base string `json:"base"`
+		}
+		in := struct {
+			Fix   json.RawMessage `json:"fix"`
+			Parts []pair          `json:"parts"`
+			Strs  pair            `json:"strs"`
+		}{Fix: json.RawMessage(fixed), Strs: pair{files["assets/x/strings/strings-en.json"], files["assets/x/strings/strings-"+cmp.Or(base, "en")+".json"]}}
+		for i := range f.ti {
+			in.Parts = append(in.Parts, pair{text(f.ei[i]), text(f.ti[i])})
+		}
+		b, err := json.Marshal(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		file := filepath.Join(t.TempDir(), "in.json")
+		if err := os.WriteFile(file, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var got struct {
+			Parts         []string
+			Strs          string
+			Applied, Left int
+		}
+		webNet(t, `
+const x = JSON.parse(require("fs").readFileSync(process.argv[2], "utf8"));
+console.log(JSON.stringify(inkTranslate(x.fix, x.parts, x.strs)));`, &got, file)
+		if got.Applied != f.counts.applied || f.made && got.Left != f.missing || f.counts.applied < 3 {
+			t.Errorf("%s: %d applied, %d left; storyengine's %d, %d", lang, got.Applied, got.Left, f.counts.applied, f.missing)
+		}
+		same := func(name, js string, b []byte) {
+			var a, c any
+			if err := json.Unmarshal([]byte(js), &a); err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(b, &c); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(a, c) {
+				t.Errorf("%s: %s is not storyengine's:\n%s\n%s", lang, name, js, b)
+			}
+		}
+		if len(got.Parts) != len(f.ti) {
+			t.Fatalf("%d parts of %d", len(got.Parts), len(f.ti))
+		}
+		for i, p := range f.ti {
+			b, ok := f.files[p]
+			if !ok {
+				b = []byte(text(p))
+			}
+			same(p, got.Parts[i], b)
+		}
+		strs := map[string]string{}
+		if err := json.Unmarshal(f.files[f.ts], &strs); err != nil {
+			t.Fatal(err)
+		}
+		all := map[string]string{} // storyengine writes the package's strings with the fixed ones
+		if err := json.Unmarshal([]byte(in.Strs.Base), &all); err != nil {
+			t.Fatal(err)
+		}
+		maps.Copy(all, strs)
+		b, _ = json.Marshal(all)
+		same("strings", got.Strs, b)
+	}
+}

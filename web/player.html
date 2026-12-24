@@ -627,7 +627,7 @@ async function gather(list, progress) {
       if (sp && SCN_EXT.test(ln)) { cands.push({ name: 'scn/' + sp[1].toLowerCase(), path: en.name, size: en.uncomp, cls: 'scn', alt: cls, depth: depth + 1, pkg, get: () => extractZip(en) }); continue; }
       // (the content of a .NET game, and the library its program is in: kept by path too)
       const np = NET_PATH.exec(en.name);
-      if (np || NET_CODE.test(en.name)) { cands.push({ name: np ? 'net/' + np[1] : 'net/code', path: en.name, size: en.uncomp, cls: 'net', alt: cls === 'archive' ? null : cls, depth: depth + 1, pkg, get: () => extractZip(en) }); continue; }
+      if (np || NET_CODE.test(en.name) || NET_OLD.test(en.name)) { cands.push({ name: np ? 'net/' + np[1] : NET_OLD.test(en.name) ? 'net/old' : 'net/code', path: en.name, size: en.uncomp, cls: 'net', alt: cls === 'archive' ? null : cls, depth: depth + 1, pkg, get: () => extractZip(en) }); continue; }
       if (!cls) {
         // a package's compiled layouts, drawables and manifest: read for the app's look (see readSkin), not kept
         if (/^res\/.+\.xml$/.test(en.name) || en.name === 'AndroidManifest.xml') cands.push({ name: ln, path: en.name, size: en.uncomp, cls: 'res', depth: depth + 1, pkg, get: () => extractZip(en) });
@@ -1497,7 +1497,7 @@ function validate(files) {
     return { missing, langs, partial: [], twee: true, scn: true };
   }
   if (isNet([...files.keys()])) {
-    if (!files.has('net/code')) missing.push('libassemblies.*.blob.so: the game\'s program, in the package\'s split for a kind of processor (for example split_config.arm64_v8a.apk). Drop the whole .xapk, .apks or .apkm, or a .zip of all the split APKs');
+    if (!files.has('net/code')) missing.push(files.has('net/old') ? 'a newer version of the game: this one keeps its program in an older form, which the player cannot run' : 'libassemblies.*.blob.so: the game\'s program, in the package\'s split for a kind of processor (for example split_config.arm64_v8a.apk). Drop the whole .xapk, .apks or .apkm, or a .zip of all the split APKs');
     return { missing, langs: netLangs(files), partial: [], net: true };
   }
   if (!files.has('engine.js') && tweeLangs(files).length) return { missing, langs: tweeLangs(files), partial: [], twee: true };
@@ -13008,9 +13008,7 @@ function netAssemblies(b) {
   const at = (s, p) => { for (let i = p; i + 4 <= b.length; i++) if (b[i] === s[0] && b[i + 1] === s[1] && b[i + 2] === s[2] && b[i + 3] === s[3]) return i; return -1; };
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength), o0 = at([88, 65, 66, 65], 0), out = [];
   if (o0 < 0) return out;
-  const ver = v.getUint32(o0 + 4, true), n = v.getUint32(o0 + 8, true), nIdx = v.getUint32(o0 + 12, true);
-  const wide = ver >>> 31, d0 = o0 + 20 + nIdx * (v.getUint32(o0 + 16, true) / nIdx);
-  void wide;
+  const n = v.getUint32(o0 + 8, true), d0 = o0 + 20 + v.getUint32(o0 + 16, true); // (past the index)
   for (let i = 0; i < n; i++) {
     const off = v.getUint32(d0 + i * 28 + 4, true) + o0, len = v.getUint32(d0 + i * 28 + 8, true);
     if (off + len > b.length || len < 16) continue;
@@ -14182,7 +14180,7 @@ function netGame(env, O) {
     const e = gt.e; gt.e = new Span2(166667n * BigInt(n)); try { g.Draw(gt); } finally { flush(); gt.e = e; } return true;
   };
   O.$back = 0; O.$touch = (k, s, x, y) => { evq.push([k, { down: PRESS, move: MOVE, up: REL }[s], x, y]); }; O.$wheel = (x, y, d) => { if (TP.on & GT.FreeDrag) { add(GT.FreeDrag, TP.now, new Vec(x, y), null, new Vec(0, -d)); } };
-  O.$lost = () => { for (const t of live) t.g = null; live.clear(); mem = 0; init(); }; O.$reset = () => { last = null; acc = 0; }; O.$mem = () => mem;
+  O.$reset = () => { last = null; acc = 0; }; O.$mem = () => mem;
 
   /* sounds: short ones as samples, music from the package's own files */
   let ac = null; const AC = () => ac || (typeof AudioContext === "undefined" ? null : ac = new AudioContext()), waiting = new Set();
@@ -14430,7 +14428,7 @@ function inkTranslate(fix, parts, strs) {
 }
 
 /* ---------- such a game, started and kept by the player ---------- */
-const NET_PATH = /(?:^|\/)assets\/(Content\/.+)$/, NET_CODE = /(?:^|\/)lib\/[^/]+\/libassemblies\.[^/]+\.blob\.so$/;
+const NET_PATH = /(?:^|\/)assets\/(Content\/.+)$/, NET_CODE = /(?:^|\/)lib\/[^/]+\/libassemblies\.[^/]+\.blob\.so$/, NET_OLD = /(?:^|\/)assemblies\/MonoGame\.Framework\.dll$/;
 const NET_TEXT = /^net\/(Content\/(?:.*\/)?[^/]+)-([a-z]{2})\.json$/;
 const NET = { on: false, fs: new Map(), tr: new Map() };
 // The languages of the game's texts, <name>-XX.json: those of the name that has the most.
@@ -14676,8 +14674,9 @@ function netBind() {
   for (const n of ["pointerup", "pointercancel"]) cv.addEventListener(n, (e) => { clearTimeout(held); O.$awake(); O.$touch(e.pointerId, "up", ...pt(e)); });
   cv.addEventListener("contextmenu", (e) => e.preventDefault());
   cv.addEventListener("wheel", (e) => { e.preventDefault(); const [x, y] = pt(e); O.$wheel(x, y, e.deltaY * (e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? innerHeight : 1) * cv.height / cv.clientHeight); }, { passive: false });
-  cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); NET.lost = true; });
-  cv.addEventListener("webglcontextrestored", () => { NET.lost = false; O.$lost(); });
+  cv.addEventListener("webglcontextlost", (e) => { if (cv === NET.cv) e.preventDefault(); });
+  // the browser took the drawing away and gave it back empty, the pictures the game drew itself too: it is opened again from its saves
+  cv.addEventListener("webglcontextrestored", () => { if (cv === NET.cv) try { netStart(); } catch (e) { showStart(e.message, true); } });
 }
 // Seen or not: the game is told, as a phone tells it, and its saving is finished before the page can go.
 function netShow() {

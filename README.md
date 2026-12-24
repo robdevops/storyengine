@@ -221,7 +221,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 | Unity builds made with [Fungus](https://github.com/snozbot/fungus) (Mono builds, whose code is .NET IL) | Supported, read from the build | [Unity builds with Fungus](docs/FORMAT.md#stories-in-unity-builds-with-fungus) |
 | Unity chat games whose story is their own C# code (Mono builds) | Supported, played by running that code; needs a chat that can edit posts and show struck-through text; not in the web player | [Chat games whose story is their code](docs/FORMAT.md#chat-games-whose-story-is-their-code) |
 | Unity chat games made with IL2CPP whose story is SceneCanvas node graphs, their lines I2 Localization terms, in an Android package or a zip of split APKs | Supported, read from the build, a story in each of the game's languages | [Unity builds with SceneCanvas graphs](docs/FORMAT.md#stories-in-unity-builds-with-scenecanvas-graphs) |
-| [ink](https://www.inklestudios.com/ink/) chat games, compiled to JSON in an Android package, with XNB pictures and MP3 voice messages | Supported, interpreted as it plays; not in the web player | [Compiled ink packages](docs/FORMAT.md#compiled-ink-packages) |
+| [ink](https://www.inklestudios.com/ink/) chat games, compiled to JSON in an Android package, with XNB pictures and MP3 voice messages | Supported, interpreted as it plays; those made with MonoGame also in the [web player](web/README.md), with their own look | [Compiled ink packages](docs/FORMAT.md#compiled-ink-packages) |
 
 Any of the Android and iPhone packages above, and a Unity build, zipped, in an
 Android package or in a folder, can be made slim with `storyengine slim` ([Slim
