@@ -2,10 +2,12 @@ package main
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"slices"
 
 	"github.com/robdevops/storyengine/internal/i2"
+	"github.com/robdevops/storyengine/internal/nodechat"
 	"github.com/robdevops/storyengine/internal/scenecanvas"
 	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/layout"
@@ -24,6 +26,7 @@ import (
 // of them is left out, with counts and code names only.
 type canvasData struct {
 	game  *scenecanvas.Game
+	nodes *nodechat.Game // a chat story of node graphs instead (unitynodes.go), if not nil
 	set   i2.Set
 	notes []string
 }
@@ -37,6 +40,10 @@ func canvasDataOf(b *unity.Build, src layout.Source) (*canvasData, error) {
 	}
 	l := layout.NewFor(src, ver)
 	g, err := scenecanvas.Read(b, l)
+	var nodes *nodechat.Game
+	if errors.Is(err, scenecanvas.ErrNone) && nodechat.Is(b, l) {
+		nodes, err = nodechat.Read(b, l)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +51,7 @@ func canvasDataOf(b *unity.Build, src layout.Source) (*canvasData, error) {
 	if err != nil {
 		return nil, fmt.Errorf("its I2 sources: %w", err)
 	}
-	d := &canvasData{game: g, set: i2.Set(srcs), notes: notes}
+	d := &canvasData{game: g, nodes: nodes, set: i2.Set(srcs), notes: notes}
 	for _, s := range srcs {
 		for _, n := range s.Notes {
 			d.notes = append(d.notes, "an I2 source: "+n)
@@ -71,6 +78,9 @@ func readUnityCanvas(v variant, ub *unityBuild, b *unity.Build, src layout.Sourc
 // canvasStory is the story of v, in its language, English if it names
 // none, of the graphs and terms d.
 func canvasStory(v variant, d *canvasData) (*story.Story, error) {
+	if d.nodes != nil {
+		return nodesStory(v, d)
+	}
 	code := cmp.Or(v.unityLang, "en")
 	langs, langNotes := canvasLangs(d.set)
 	var translate func(string) (string, bool)

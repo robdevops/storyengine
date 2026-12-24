@@ -108,6 +108,17 @@ notice, the waiting reminder and the day word) are taken from the
 game's localization terms by their keys, which are code names, not
 text.
 
+### Duskwood (`internal/nodechat/say.go`)
+
+Duskwood's episodes, chats, characters, lines, waits, choices, puzzles,
+pictures and ten languages are read from its package, by the classes of
+its story kit and its localization terms. Three small facts are in the
+code: `oddSprites`, the emoji of the few emoji pictures whose names
+aren't their emoji's code; `womanFlag`, the flag by which a line picks
+its form for a woman; and `skipped`, the classes of the puzzles passed
+rather than played. Most of its videos are not in the package: the game
+downloads them later, and storyengine doesn't.
+
 ## Playthrough results
 
 Random playthroughs of the packages tested so far, with seed 1, 100

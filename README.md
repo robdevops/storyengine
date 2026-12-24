@@ -30,7 +30,7 @@ In a group, only `/story` (or `/story list`) and starting a story work:
 the bot reacts 📩 (👌 on Telegram) and the list or the story comes to you
 in a DM; other story commands get no answer there.
 
-Unity games support starting over with `/story restart`. Checkpoint rewinds and revisiting past choices are unavailable for Unity games made with Fungus or whose story is their code; a Unity game of SceneCanvas graphs has both after an ending, as a Twee story does.
+Unity games support starting over with `/story restart`. Checkpoint rewinds and revisiting past choices are unavailable for Unity games made with Fungus or whose story is their code; a Unity game of SceneCanvas graphs or of chat node components has both after an ending, as a Twee story does.
 
 - **Resetting:** `/story reset The Relay Station` or `/story "The Relay Station" reset`
   clears the game’s saved
@@ -221,6 +221,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 | Unity builds made with [Fungus](https://github.com/snozbot/fungus) (Mono builds, whose code is .NET IL) | Supported, read from the build | [Unity builds with Fungus](docs/FORMAT.md#stories-in-unity-builds-with-fungus) |
 | Unity chat games whose story is their own C# code (Mono builds) | Supported, played by running that code; needs a chat that can edit posts and show struck-through text; not in the web player | [Chat games whose story is their code](docs/FORMAT.md#chat-games-whose-story-is-their-code) |
 | Unity chat games made with IL2CPP whose story is SceneCanvas node graphs, their lines I2 Localization terms, in an Android package or a zip of split APKs | Supported, read from the build, a story in each of the game's languages | [Unity builds with SceneCanvas graphs](docs/FORMAT.md#stories-in-unity-builds-with-scenecanvas-graphs) |
+| Unity chat games made with IL2CPP whose story is a graph of node components, a scene an episode, several chats at once, their lines I2 Localization terms | Supported, interpreted as it plays, a story in each of the game's languages; mini-games are skipped, and videos and voice messages shown as text; not in the web player | [Unity builds with chat node components](docs/FORMAT.md#stories-in-unity-builds-with-chat-node-components) |
 | [ink](https://www.inklestudios.com/ink/) chat games, compiled to JSON in an Android package, with XNB pictures and MP3 voice messages | Supported, interpreted as it plays; not in the web player | [Compiled ink packages](docs/FORMAT.md#compiled-ink-packages) |
 
 Any of the Android and iPhone packages above, and a Unity build, zipped, in an
@@ -563,6 +564,19 @@ with SceneCanvas graphs). Its lines come with the game's own waits and
 typing time, in real time; the busy line, the reminder of a question
 unanswered and the day labels are the game's own words in the story's
 language, where the game has them.
+
+**A Unity game of chat node components.** An Android game made in Unity
+with IL2CPP whose story is a graph of node components, one scene an
+episode, is read from its package in the same way, a story in each of
+its languages. Several of its chats can go on at once: a line in a
+group starts with `[group chat]`, one the reader only looks in on with
+`[private chat]`, and when more than one chat waits for an answer, each
+choice says whose it is. It calls the player by the first name of their
+name in the chat, and asks for one where there is none. Mini-games are
+skipped with a line; a puzzle that takes a word, a number or a contact's
+name is typed. Videos, calls and voice messages aren't sent: a line says
+so, with the picture and the subtitles the package has for them
+(docs/FORMAT.md, Stories in Unity builds with chat node components).
 
 **Moving a game's package out of its folder.** A game folder's stories
 take the folder's name as their id; the same package in the stories
