@@ -365,10 +365,10 @@ func readVariant(v variant) (*story.Story, error) {
 			derived = append(derived, what)
 		}
 		if opt.Styles != nil {
-			if f, why := v.app.facesOf(opt.Styles); f != nil {
+			if f, why := v.app.facesOf(opt.Styles, v.id); f != nil {
 				opt.Faces = f
 				derived = append(derived, fmt.Sprintf("derived speakers' pictures: %d styles' pictures, as the code maps them, a line in no style shown as one style's", len(f.Pictures)))
-			} else if len(v.app.get().faces) > 0 && !strings.Contains(why, "maps no styles") {
+			} else if code := v.app.get(); len(code.faces)+len(code.styled) > 0 && !strings.Contains(why, "maps no styles") {
 				derived = append(derived, "derived speakers' pictures: not made, as "+why)
 			}
 		}

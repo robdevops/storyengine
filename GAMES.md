@@ -64,7 +64,10 @@ the shape of its contents.
 In a chat, each speaker's lines start with a mark. When a speaker's
 picture file has no initials in its name, a known picture gets an emoji
 like the picture. The picture is matched by the SHA-256 of its file, as
-the package holds it.
+the package holds it, or, in the iPhone package, whose asset catalog
+holds no file of it, of its pixels. The iPhone app's code doesn't say
+which speaker is the app's service, so there the one marked 🤖 is taken
+for it (`serviceMark`).
 
 | Game | Picture | Mark |
 |------|---------|------|

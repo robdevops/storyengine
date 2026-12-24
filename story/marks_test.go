@@ -1,9 +1,13 @@
 package story
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"image"
+	"image/color"
+	"image/png"
 	"testing"
 )
 
@@ -44,5 +48,37 @@ func TestPictureMarks(t *testing.T) {
 	}
 	if got := v.Speakers["bird"].Caption; got != "🐦" {
 		t.Errorf("bird: caption %q", got)
+	}
+}
+
+// TestPixelMarks: a picture's mark by its pixels is the same however its
+// PNG is packed, and the speaker marked as the app's service is it, if
+// the app names none and there is one such.
+func TestPixelMarks(t *testing.T) {
+	m := image.NewNRGBA(image.Rect(0, 0, 3, 2))
+	m.SetNRGBA(1, 1, color.NRGBA{200, 10, 20, 128})
+	files := map[string][]byte{}
+	for name, level := range map[string]png.CompressionLevel{"robot.png": png.BestCompression, "robot2.png": png.NoCompression} {
+		var b bytes.Buffer
+		(&png.Encoder{CompressionLevel: level}).Encode(&b, m)
+		files[name] = b.Bytes()
+	}
+	files["bob.png"] = []byte("no picture")
+	sum := pixelSum(files["robot.png"])
+	if sum == "" || sum != pixelSum(files["robot2.png"]) || pixelSum(files["bob.png"]) != "" {
+		t.Fatalf("sums %q, %q", sum, pixelSum(files["robot2.png"]))
+	}
+	pictureMarks[sum] = serviceMark
+	defer delete(pictureMarks, sum)
+	open := func(name string) ([]byte, error) { return files[name], nil }
+	for _, c := range []struct {
+		speakers      []string
+		service, want string
+	}{{[]string{"alice", "bobby", "Robot"}, "", "robot"}, {[]string{"robot", "Robot"}, "", ""}, {[]string{"bobby", "robot"}, "bobby", "bobby"}, {[]string{"bobby"}, "", ""}} {
+		v := (&conv{speakers: c.speakers, faces: &Faces{Default: "alice", Service: c.service, Open: open, Pictures: map[string]string{
+			"alice": "ab.png", "bobby": "bob2.png", "robot": "robot2.png", "Robot": "robot.png"}}}).voices()
+		if v.Service != c.want {
+			t.Errorf("%q: service %q, want %q", c.speakers, v.Service, c.want)
+		}
 	}
 }

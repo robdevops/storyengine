@@ -67,8 +67,8 @@ func ipaRoot(names []string) string {
 // ipaView is the names appView gives the files of an iPhone package,
 // names, by their own; nil if it is none. A file left out has none.
 // Info.plist, each language's InfoPlist.strings and the app's code
-// (ipaCode) are at the top, and the pictures at the top of its folder in
-// ipaPictures.
+// (ipaCode) are at the top, and the pictures at the top of its folder,
+// and its asset catalog, which holds others, in ipaPictures.
 //
 // Of the Twee files, those are read that the app's languages have, their
 // names alike but for the language (tweeStem): apps ship drafts and old
@@ -104,6 +104,9 @@ func ipaView(names []string) map[string]string {
 			continue
 		case dir == "" && isIPAPicture(base):
 			out[n] = ipaPictures + base
+			continue
+		case rest == ipaCatalog:
+			out[n] = ipaCatalogFile
 			continue
 		case dir != "" || !isStoryAsset(base) && base != ipaEngine:
 		case base == ipaEngine:
