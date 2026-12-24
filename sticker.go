@@ -2,15 +2,17 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	_ "embed"
-	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"image"
+	"image/color"
 	"image/png"
 	"slices"
 
 	"github.com/robdevops/signalbot/addon"
-	"github.com/robdevops/storyengine/story"
 )
 
 // A story's still picture that is see-through around what it shows, such
@@ -19,35 +21,26 @@ import (
 // decides. Only a line's own picture is: not a speaker's or a call's,
 // nor a map.
 //
-// Signal's stickers come only from a published pack. The one set of
-// pictures an app's code chooses a line's from (story.Picture.Files) is
-// offered as one: of a pack in stickerpacks.json if it has the picture,
-// so that every bot uses the same one, else for the bot to use its own,
-// or to publish if its owner lets it.
+// Signal's stickers come only from a pack published there, so a picture goes
+// as one only if stickerpacks.json has the pack (addon.Image.Pack).
 
 // minSeeThrough is how much of a picture, one part in so many, nothing
 // shows in if it is a sticker: more than a photo's rounded corners.
 const minSeeThrough = 10
 
-// maxSetSize limits the bytes of a sticker set's pictures in a post, with
-// the post's own: signalbot's limit too, and small enough, in base64, for
-// one op.
-const maxSetSize = 2 << 20
-
-// stickerPack is a pack of stickers published on Signal, as signalbot
-// logs it once it has published one. Its pictures go by what they show
-// (addon.PictureHash), so another release's art is never taken for it.
+// stickerPack is a pack of stickers published on Signal. Its pictures go by
+// what they show (pictureHash), so another release's art is never taken
+// for it.
 type stickerPack struct {
-	Set      string         `json:"set"` // the set it was published for
 	PackID   string         `json:"packId"`
 	PackKey  string         `json:"packKey"`
 	Stickers map[string]int `json:"stickers"` // each picture's hash: its number in the pack
 }
 
 // stickerPacks is stickerpacks.json: Packs, the packs every bot uses,
-// never published twice, and Same, the hashes of one
-// picture that apps hold in different sizes, as an Android and an iPhone
-// one do, so that a pack made from either serves both.
+// and Same, the hashes of one picture that apps hold in different sizes,
+// as an Android and an iPhone one do, so that a pack made from either
+// serves both.
 type stickerPacks struct {
 	Packs []stickerPack `json:"packs"`
 	Same  [][]string    `json:"same"`
@@ -115,75 +108,36 @@ func seeThrough(b []byte) bool {
 	return empty*minSeeThrough >= r.Dx()*r.Dy()
 }
 
-// stickerSet is the set of stickers a story's code chooses its lines'
-// pictures from, read once.
-type stickerSet struct {
-	of       *story.Picture
-	id       string            // "" if it isn't one
-	hashes   map[string]string // file: what it shows
-	pictures []string          // in base64
-	size     int               // in bytes
-	known    bool              // a picture of it is in a known pack
-}
-
-// stickerSetLocked is the set of stickers that the picture file of story
-// id's package is one of, for a post; nil if none. Its Pictures
-// are filled in when signalbot has uploads on and stickerpacks.json lists
-// none of the hashes. s.mu is held.
-func (s *server) stickerSetLocked(id, file string) *addon.StickerSet {
-	st := s.stories[id]
-	if st == nil || st.Picture == nil || !slices.Contains(st.Picture.Files, file) {
-		return nil
+// pictureHash names what a PNG shows, in stickerpacks.json: the SHA-256, in
+// hex, of its size as "WIDTHxHEIGHT\n" and its pixels in rows, 4 bytes a
+// pixel (RGBA, not premultiplied; all zero where nothing shows). So two
+// files that hold the same pixels have the same hash, however each was
+// compressed.
+func pictureHash(data []byte) (string, error) {
+	m, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return "", err
 	}
-	set := s.stickerSets[id]
-	if set == nil || set.of != st.Picture {
-		set = readStickerSet(st.Picture)
-		if s.stickerSets == nil {
-			s.stickerSets = map[string]*stickerSet{}
+	b := m.Bounds()
+	h := sha256.New()
+	fmt.Fprintf(h, "%dx%d\n", b.Dx(), b.Dy())
+	row := make([]byte, 0, 4*b.Dx())
+	straight, _ := m.(*image.NRGBA)
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		row = row[:0]
+		for x := b.Min.X; x < b.Max.X; x++ {
+			var c color.NRGBA
+			if straight != nil {
+				c = straight.NRGBAAt(x, y)
+			} else {
+				c = color.NRGBAModel.Convert(m.At(x, y)).(color.NRGBA)
+			}
+			if c.A == 0 {
+				c = color.NRGBA{}
+			}
+			row = append(row, c.R, c.G, c.B, c.A)
 		}
-		s.stickerSets[id] = set
+		h.Write(row)
 	}
-	hash := set.hashes[file]
-	if set.id == "" || hash == "" {
-		return nil
-	}
-	out := &addon.StickerSet{ID: set.id, Picture: hash, Pack: knownPacks.sticker(hash)}
-	if !set.known && s.srv != nil && s.srv.StickerUpload() {
-		out.Pictures = set.pictures
-	}
-	return out
-}
-
-// readStickerSet is the set of p's Files; its id is "" unless each can be
-// read and is a sticker, and all fit in a post.
-func readStickerSet(p *story.Picture) *stickerSet {
-	set, none := &stickerSet{of: p, hashes: map[string]string{}}, &stickerSet{of: p}
-	var hashes []string
-	largest := 0
-	for _, f := range p.Files {
-		b, err := p.Open(f)
-		if err != nil || !seeThrough(b) {
-			return none
-		}
-		hash, err := addon.PictureHash(b)
-		if err != nil {
-			return none
-		}
-		set.hashes[f] = hash
-		set.known = set.known || knownPacks.sticker(hash) != nil
-		if slices.Contains(hashes, hash) {
-			continue // two files of one picture
-		}
-		hashes = append(hashes, hash)
-		set.pictures = append(set.pictures, base64.StdEncoding.EncodeToString(b))
-		set.size, largest = set.size+len(b), max(largest, len(b))
-	}
-	if len(hashes) == 0 {
-		return none
-	}
-	if set.size+largest > maxSetSize {
-		set.pictures = nil
-	}
-	set.id = addon.StickerSetID(hashes)
-	return set
+	return hex.EncodeToString(h.Sum(nil)), nil
 }

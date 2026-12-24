@@ -2192,9 +2192,6 @@ func (s *server) tick(chat string) {
 			op := addon.Op{Op: "post", Chat: chat, Text: styled(text)}
 			if pic != "" {
 				if img, ok := s.pictureLocked(p.Story, pic); ok {
-					if img.Sticker {
-						img.Set = s.stickerSetLocked(p.Story, pic)
-					}
 					op.Images = []addon.Image{img}
 				}
 			}
@@ -2448,7 +2445,7 @@ func (s *server) voicedLocked(chat string, p *play, text string) string {
 	show := func(file, caption string) {
 		op := addon.Op{Op: "post", Chat: chat, Text: caption}
 		if img, ok := s.pictureLocked(p.Story, file); ok {
-			img.Sticker = false // a face, or the call's own picture
+			img.Sticker, img.Pack = false, nil // a face, or the call's own picture
 			op.Images = []addon.Image{img}
 		}
 		s.postLocked(p, op)
@@ -2524,7 +2521,14 @@ func (s *server) pictureOf(id, file string, b []byte, err error) addon.Image {
 		s.log.Printf("story %s: a picture is over %d MB: its line is posted without it", id, maxPicture>>20)
 	default:
 		mime, name := pictureType(file, b)
-		return addon.Image{Data: base64.StdEncoding.EncodeToString(b), MimeType: mime, Name: name, Sticker: mime == "image/png" && seeThrough(b)}
+		img := addon.Image{Data: base64.StdEncoding.EncodeToString(b), MimeType: mime, Name: name}
+		if mime == "image/png" && seeThrough(b) {
+			img.Sticker = true
+			if hash, err := pictureHash(b); err == nil {
+				img.Pack = knownPacks.sticker(hash)
+			}
+		}
+		return img
 	}
 	return addon.Image{}
 }
