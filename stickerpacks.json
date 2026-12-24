@@ -1,5 +1,18 @@
 {
-  "packs": [],
+  "packs": [
+    {
+      "set": "93140789b0ba390066eca5abae9e14237ff5917f4f6ae2be180d47ed83c75980",
+      "packId": "c172f13021886fd9f45a2ddb27fcc00a",
+      "packKey": "53943cf73d983c8a317647f0463d2bf63dcb2d41c7e09d593653b2d2ed31734b",
+      "stickers": {
+        "834976d872c2e06b4e96d4ec8a7c6e9d5ad4b303f2b44981ae69bac0d6a180c6": 0,
+        "f5f0af6dceca133b66bac1a2fc1e79ae48c66687a187e6df40e519eaf308b8bb": 1,
+        "ded18a4c3a1784e3bab08c6360a2991725f972755e4a6f1a2c48cfa9f4a2f984": 2,
+        "f5c6ef72def19d9b7dadbed04c9e498f3c7471f3b6c8472eade71ed74f3837b8": 3,
+        "deb1c52cf0ef7a682179fcc40ed19d72f46f74e927b02b3093c4156a561bb9b9": 4
+      }
+    }
+  ],
   "same": [
     ["a9309e610e909448aae1eab5b78b7ecb92bddc2e931b54bd457c7a2e1509cd13",
      "834976d872c2e06b4e96d4ec8a7c6e9d5ad4b303f2b44981ae69bac0d6a180c6",
