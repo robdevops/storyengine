@@ -21,8 +21,8 @@ import (
 // files. The app's id, name and version are in its Info.plist. Its
 // compiled code gives fewer of the story's rules than an Android
 // package's (appcode.go): how choices are joined (machJoined), and those
-// of machapp.go. The others are taken from the story itself where it
-// says them (derive), or not derived.
+// of machapp.go and objcapp.go. The others are taken from the story
+// itself where it says them (derive), or not derived.
 
 // The platforms of the packages the engine reads, as an index of fix
 // files names them (remote.go).
@@ -65,7 +65,8 @@ func ipaRoot(names []string) string {
 // ipaView is the names appView gives the files of an iPhone package,
 // names, by their own; nil if it is none. A file left out has none.
 // Info.plist, each language's InfoPlist.strings and the app's code
-// (ipaCode) are at the top.
+// (ipaCode) are at the top, and the pictures at the top of its folder in
+// ipaPictures.
 //
 // Of the Twee files, those are read that the app's languages have, their
 // names alike but for the language (tweeStem): apps ship drafts and old
@@ -98,6 +99,9 @@ func ipaView(names []string) map[string]string {
 			continue
 		case rest == ipaInfo, strings.HasSuffix(dir, ipaLang+zipSep) && strings.Count(dir, zipSep) == 1 && base == ipaNames:
 			out[n] = rest
+			continue
+		case dir == "" && isIPAPicture(base):
+			out[n] = ipaPictures + base
 			continue
 		case dir != "" || !isStoryAsset(base) && base != ipaEngine:
 		case base == ipaEngine:

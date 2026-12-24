@@ -1007,7 +1007,7 @@ func storyPictures(v variant, st *story.Story, imgs []string) (voices, files []s
 		if code := v.app.get(); code != nil {
 			for _, cp := range code.pics {
 				if cp.marker == p.Marker {
-					files = append(files, cp.files(v.app.resources())...)
+					files = append(files, cp.files(v.app)...)
 				}
 			}
 		}

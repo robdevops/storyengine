@@ -46,18 +46,19 @@ type appCode struct {
 // isn't nil, one that can't be run.
 type codeMacro struct {
 	name string
-	prog *dexvm.Program
+	prog ruleCode
 	err  error
 }
 
 // codePicture is a rule by which the app's list shows a picture: a line
 // with marker in it, its text with the marker replaced by nothing, and
-// the picture whose resource id the method prog returns, or, if err
-// isn't nil, one that can't be run.
+// the picture whose resource id, or in an iPhone app name, the method
+// prog returns, or, if err isn't nil, one that can't be run.
 type codePicture struct {
 	marker string
-	prog   *dexvm.Program
+	prog   ruleCode
 	err    error
+	names  []string // the strings an iPhone app's holds, the pictures' names among them
 }
 
 // varChoice is code that reads a story variable, name, compares it with
@@ -128,7 +129,9 @@ type pkgApp struct {
 	mOnce   sync.Once
 	mapped  *mapScreen // its map screen, read when first asked for; nil if it has none
 	rOnce   sync.Once
-	rTable  *arsc.Table // its resource table with its split APKs', read when first asked for
+	pOnce   sync.Once
+	pics    map[string]bool // an iPhone app's pictures' files, read when first asked for
+	rTable  *arsc.Table     // its resource table with its split APKs', read when first asked for
 }
 
 // maxTable is the most an app's resources.arsc may hold.
@@ -270,6 +273,7 @@ func readAppCode(files [][]byte) appCode {
 		if isMach(b) {
 			out.joined = out.joined || machJoined(b)
 			out.readMach(b)
+			out.readObjC(b)
 			continue
 		}
 		f, err := dex.Read(b)
@@ -459,13 +463,22 @@ func (sh *shapes) macros(f *dex.File) []codeMacro {
 		}
 		cm := codeMacro{name: strings.ToLower(name)}
 		if m, ok := sh.methods[found[name]+"(I)V"]; ok {
-			cm.prog, cm.err = dexvm.Load(f, m)
+			cm.prog, cm.err = dexRule(f, m)
 		} else {
 			cm.err = errNoCode
 		}
 		out = append(out, cm)
 	}
 	return out
+}
+
+// dexRule is the method m of f as a ruleCode; the error says why none can be made.
+func dexRule(f *dex.File, m dex.Method) (ruleCode, error) {
+	p, err := dexvm.Load(f, m)
+	if err != nil {
+		return nil, err
+	}
+	return p, nil
 }
 
 // errNoCode is a method found in the code's shapes that has no code.
@@ -481,7 +494,7 @@ func (sh *shapes) pictures(f *dex.File) []codePicture {
 		}
 		cp := codePicture{marker: r.marker}
 		if m, ok := sh.methods[r.cls+"->"+r.chooser+integerSig]; ok {
-			cp.prog, cp.err = dexvm.Load(f, m)
+			cp.prog, cp.err = dexRule(f, m)
 		} else {
 			cp.err = errNoCode
 		}

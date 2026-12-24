@@ -55,7 +55,7 @@ func TestIPAView(t *testing.T) {
 	}
 	names = append(names, "Payload/Picnic.app/Info.plist", "Payload/Picnic.app/StoryData_jp.txt", "iTunesArtwork")
 	got := slices.Sorted(maps.Values(ipaView(names)))
-	want := []string{"Info.plist", "app.macho", "assets/StoryData_de.txt", "assets/StoryData_en.txt", "assets/StoryData_ja.txt", "assets/strings_de.json", "assets/strings_en.json", "assets/x.png", "de.lproj/InfoPlist.strings", "en.lproj/InfoPlist.strings"}
+	want := []string{"Info.plist", "app.macho", "assets/StoryData_de.txt", "assets/StoryData_en.txt", "assets/StoryData_ja.txt", "assets/strings_de.json", "assets/strings_en.json", "de.lproj/InfoPlist.strings", "en.lproj/InfoPlist.strings", "pictures/x.png"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q\nwant %q", got, want)
 	}

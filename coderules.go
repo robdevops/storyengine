@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/robdevops/storyengine/internal/arsc"
 	"github.com/robdevops/storyengine/internal/dexvm"
 	"github.com/robdevops/storyengine/story"
 )
@@ -13,7 +12,7 @@ import (
 // the story's text holds, <<name n>>, that changes its variables, or a
 // line the app's list shows as a picture, chosen by them (appcode.go).
 // codeRules gives a story read from a package each of these that it
-// uses, run from the code itself by package dexvm.
+// uses, run from the code itself by package dexvm or, an iPhone app's, objc.
 
 // codeRules sets st's Macros and Picture from v's package's code, each
 // that st uses, and is a line for each, made or not, for check -v.
@@ -48,8 +47,7 @@ func codeRules(v variant, st *story.Story) (made []string, detail []string) {
 		if n == 0 {
 			continue
 		}
-		table := v.app.resources()
-		files := cp.files(table)
+		files := cp.files(v.app)
 		switch {
 		case cp.err != nil:
 			detail = append(detail, fmt.Sprintf("derived picture rows: not made, as the code choosing the picture can't be run (%v); %d lines are shown as text", cp.err, n))
@@ -58,7 +56,7 @@ func codeRules(v variant, st *story.Story) (made []string, detail []string) {
 			detail = append(detail, fmt.Sprintf("derived picture rows: not made, as no picture the code may choose is in the package's resources; %d lines are shown as text", n))
 			continue
 		}
-		prog, open := cp.prog, v.app.open
+		prog, app := cp.prog, v.app
 		st.Picture = &story.Picture{
 			Marker: cp.marker,
 			Choose: func(vars story.Vars) (string, error) {
@@ -66,38 +64,22 @@ func codeRules(v variant, st *story.Story) (made []string, detail []string) {
 				if err != nil {
 					return "", err
 				}
-				id, ok := r.(int64)
-				if !ok {
+				if r == nil {
 					return "", fmt.Errorf("the code chose no picture")
 				}
-				f, ok := table.File(uint32(id))
-				if !ok {
+				f := app.ruleFile(r)
+				if f == "" {
 					return "", fmt.Errorf("the code chose a picture the package hasn't")
 				}
 				return f, nil
 			},
-			Open: func(name string) ([]byte, error) { return open(name, maxPicture) },
+			Open: func(name string) ([]byte, error) { return app.open(name, maxPicture) },
 		}
 		made = append(made, "picture rows")
 		detail = append(detail, fmt.Sprintf("derived picture rows: a line with the marker the code's list tests for, %q, shows the picture the code chooses by the story's variables, of %d; %d lines", cp.marker, len(files), n))
 		break
 	}
 	return made, detail
-}
-
-// files is the pictures cp's code may choose, as table has them: each
-// picture whose resource id its code holds; none if it can't be run.
-func (cp codePicture) files(table *arsc.Table) []string {
-	var out []string
-	if cp.err != nil || table == nil {
-		return nil
-	}
-	for _, id := range cp.prog.Consts() {
-		if f, ok := table.File(uint32(id)); ok && table.Type(uint32(id)) == drawableType {
-			out = append(out, f)
-		}
-	}
-	return out
 }
 
 // host is vars as a run of the app's code sees them: each by its name

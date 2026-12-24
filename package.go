@@ -157,6 +157,9 @@ func packageStories(pkg, name string, report ...func(error)) ([]variant, []strin
 	app.id, app.iphone = meta.id, meta.platform == iosPlatform
 	app.readDex = readDex // a top-level APK's not inflated here: a story cache hit seldom runs the dex
 	app.open = func(name string, limit uint64) ([]byte, error) { return readAppFile(pkg, name, limit) }
+	if app.iphone {
+		app.open = ipaOpener(app.open)
+	}
 	app.list = func(prefix string, limit uint64) [][]byte { return readAppFiles(pkg, prefix, limit) }
 	app.files = func() *appFiles { return openAppFiles(pkg) }
 	vs, notes := scanFiles(dir, name, names, byPath, ink)

@@ -183,12 +183,12 @@ package (`.ipa`) is marked so; the others are for Android or a computer.
 | 91344b3e0351 | Dead City | de | 2/2 | 0 | 0 | 0 |
 | 91344b3e0351 | Dead City | ru | 2/2 | 0 | 0 | 0 |
 | 91344b3e0351 | Dead City | pt | 2/2 | 0 | 0 | 0 |
-| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | zh | 3/3 | 0 | 0 | 77 |
-| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | de | 3/3 | 0 | 0 | 78 |
-| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | en | 3/3 | 0 | 0 | 78 |
-| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | fr | 3/3 | 0 | 0 | 78 |
-| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | ja | 3/3 | 0 | 0 | 78 |
-| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | ru | 3/3 | 0 | 0 | 78 |
+| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | zh | 3/3 | 0 | 0 | 83 |
+| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | de | 3/3 | 0 | 0 | 84 |
+| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | en | 3/3 | 0 | 0 | 84 |
+| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | fr | 3/3 | 0 | 0 | 84 |
+| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | ja | 3/3 | 0 | 0 | 84 |
+| d92a7a00de92 | Lifeline 2: Bloodline (iPhone) | ru | 3/3 | 0 | 0 | 84 |
 | 48a352ad48a5 | Lifeline: Halfway to Infinity (iPhone) | zh | 1/3 | 0 | 0 | 726 |
 | 48a352ad48a5 | Lifeline: Halfway to Infinity (iPhone) | de | 1/3 | 0 | 0 | 726 |
 | 48a352ad48a5 | Lifeline: Halfway to Infinity (iPhone) | en | 1/3 | 0 | 0 | 726 |

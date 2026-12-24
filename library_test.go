@@ -207,6 +207,7 @@ func TestCodeRulesUnused(t *testing.T) {
 // picture rows, or running them, panic.
 func FuzzCodeRules(f *testing.F) {
 	f.Add(lightDex())
+	f.Add(lightObjC().Bytes())
 	f.Fuzz(func(t *testing.T, b []byte) {
 		app := readAppCode([][]byte{b})
 		for _, m := range app.macros {

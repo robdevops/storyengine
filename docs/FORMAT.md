@@ -582,10 +582,14 @@ for it, with these differences:
   `CFBundleVersion`. The app's own name is `CFBundleDisplayName`, from
   the `InfoPlist.strings` of the story's language where it has one.
 - **Its code** is compiled for the phone's processor, and tells less than
-  an Android app's: checkpoints, speakers' names and which busy or
-  waiting line is shown, but no macros, picture rows, status header or
-  map screen. What is derived, and how, is below (Passages derived from a
-  package).
+  an Android app's: checkpoints, speakers' names, which busy or
+  waiting line is shown and, of an app written in Objective-C, macros
+  and picture rows, but no status header or map screen. What is derived,
+  and how, is below (Passages derived from a package).
+- **Pictures** in the app's folder itself are those its picture rows
+  use, the sharpest of each (`NAME@3x.png`, then `@2x`). Xcode keeps
+  them as a kind of PNG only Apple's programs read; storyengine makes
+  plain ones of them as they are read.
 - **The web player** shows it in its own plain look: an iPhone app has
   no Android layouts and resources to draw its own from. (A node-graph
   story's screens are in its data files, and are drawn.)
@@ -715,8 +719,11 @@ makes nothing:
   and again, one fewer each time, each list after the passage that must
   have been reached for its last label; or loads
   `dialog_rewind_option_1`, one run of passages, and the pattern of the
-  other labels' ids, as many as the passages. There are no macros or
-  picture rows.
+  other labels' ids, as many as the passages. Macros and picture
+  rows (below) are read from Objective-C classes only, not from Swift:
+  the methods named as the macro is, and those whose result names the
+  image shown, run by an interpreter of the phone's instructions with
+  the same limits.
 - **Macros:** a macro the story uses, `<<NAME 3>>`, that the code
   matches with a regular expression `<<NAME (.+?)>>`, passing the whole
   number it reads to one method of its own, runs that method's
