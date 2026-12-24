@@ -551,7 +551,7 @@ func (r *remoteFixes) fixesFor(pkg string, meta appMeta, vs []variant, hand map[
 	out := map[string]string{}
 	var idx *remoteIndex
 	if meta.id == "" {
-		note(first, "the package's manifest has no app id, so none are looked for")
+		note(first, "the package gives no app id that is certain, so none are looked for")
 	} else {
 		var lines []string
 		idx, lines = r.indexFor(filepath.Dir(pkg))

@@ -46,16 +46,17 @@ type Object struct {
 
 // Class ids of the native classes this package reads.
 const (
-	ClassGameObject    = 1
-	ClassTransform     = 4
-	ClassTexture2D     = 28
-	ClassTextAsset     = 49
-	ClassMonoBehaviour = 114
-	ClassMonoScript    = 115
-	ClassBuildSettings = 141
-	ClassSprite        = 213
-	ClassCanvas        = 223
-	ClassRectTransform = 224
+	ClassGameObject     = 1
+	ClassTransform      = 4
+	ClassTexture2D      = 28
+	ClassTextAsset      = 49
+	ClassMonoBehaviour  = 114
+	ClassMonoScript     = 115
+	ClassPlayerSettings = 129
+	ClassBuildSettings  = 141
+	ClassSprite         = 213
+	ClassCanvas         = 223
+	ClassRectTransform  = 224
 )
 
 // ReadSerialized reads the header and object table of the serialized file

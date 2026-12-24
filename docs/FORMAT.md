@@ -977,13 +977,26 @@ At `ADDRESS/index.json` is an index of the files there:
 - **`sha256`** is the SHA-256 of the file's bytes, in hex: a download
   that doesn't match it isn't used or kept.
 - **`packages`** are the packages the file is meant for: the platform,
-  `android`, `ios` or `macos`, the app id and version (`versionName`, and
-  `versionCode` as `build`) from the package's manifest, or the
-  `Info.plist` of an iPhone package, or of the macOS app a zipped Unity
-  build is in (a build for Windows or Linux has no such id, so nothing
-  is downloaded for it), how many of its fixes apply to that
+  `android`, `ios`, `macos`, `windows` or `linux`, the app id and
+  version (`versionName`, and `versionCode` as `build`) from the
+  package's manifest, or the `Info.plist` of an iPhone package, or of
+  the macOS app a zipped Unity build is in, or, for a zipped Unity build
+  for Windows or Linux, its settings (below); how many of its fixes apply to that
   package, and whether the file was made against it. `game` and
   `fixes` are for people.
+
+A Unity build for Windows or Linux has no manifest, so its id is the
+one Unity gives a game by default, `com.COMPANY.PRODUCT`, as the game's
+macOS app has unless its maker set another: from the company and product
+in its player settings, with every character but letters and digits left
+out up to Unity 2020.3, and spaces made hyphens from 2021.3 on. Its
+version is the settings' own; there is no `build`. The platform is
+told by the files beside the data folder: a `.exe` or `UnityPlayer.dll`
+for `windows`; a `.x86_64` or `.x86` file or `UnityPlayer.so` for
+`linux`. A version that isn't certain is left out, so a file made for
+some version is picked; and with an id or platform that isn't, nothing
+is looked for. The id is used only here: it changes no story's id, nor
+which packages are taken as the same game's.
 
 The index is read strictly: a field it doesn't know, a key written
 in another letter case or twice in one object, another format, or an
