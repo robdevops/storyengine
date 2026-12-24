@@ -598,9 +598,10 @@ for it, with these differences:
   LZVN or LZFSE, in a palette, in Apple's `deepmap` compression or as a
   JPEG, alone or packed with others, can be read; one in another way (a
   HEIF, say) can't, and counts as missing.
-- **The web player** shows it in its own plain look: an iPhone app has
-  no Android layouts and resources to draw its own from. (A node-graph
-  story's screens are in its data files, and are drawn.)
+- **The web player** draws its look from the app's compiled layouts and
+  asset catalog, and in the player's own plain look where they are
+  missing or can't be read. (A node-graph story's screens are in its
+  data files, and are drawn.)
 
 **A 32-bit app is not read:** an `.ipa` whose executable has no 64-bit
 code, as those for old iPhones had, is refused, and so is a slim copy

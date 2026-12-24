@@ -214,7 +214,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 |---|---|---|
 | [Twee](docs/FORMAT.md), the text format of Twine 1 and Tweego, with delays, choices and the rest added | Supported | [The story format](docs/FORMAT.md) |
 | Android game packages (`.apk`, `.xapk`, `.apks`, `.apkm`, or a zip of split APKs) that keep their story in `assets/` in one of the formats below | Supported, read as they are | [Game packages](docs/FORMAT.md#game-packages) |
-| iPhone (64-bit) game packages (`.ipa`) that keep their story in Twee, waypoints or `.nge` files | Supported, read as they are, but with less of what the app's code tells than an Android one's; in the [web player](web/README.md#iphone-packages) in its plain look, but for `.nge` games | [iPhone packages](docs/FORMAT.md#iphone-packages) |
+| iPhone (64-bit) game packages (`.ipa`) that keep their story in Twee, waypoints or `.nge` files | Supported, read as they are, but with less of what the app's code tells than an Android one's; in the [web player](web/README.md#iphone-packages) with the look its layouts and pictures give | [iPhone packages](docs/FORMAT.md#iphone-packages) |
 | Twee story files in a package, `StoryData_XX.txt` for each language | Supported | [Game packages](docs/FORMAT.md#game-packages) |
 | Waypoints/categories JSON, with the app's `engine.js` | Supported, also in the [web player](web/README.md) | [Waypoints/categories JSON](docs/FORMAT.md#stories-in-the-waypointscategories-json-format) |
 | The `.nge` node-graph XML format | Supported | [The `.nge` format](docs/FORMAT.md#stories-in-the-nge-node-graph-xml-format) |

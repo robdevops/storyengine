@@ -42,14 +42,29 @@ have a comma after its last item. A 32-bit app, one whose executable has
 no 64-bit code, is refused, as storyengine refuses it: `a 32-bit iPhone
 app: storyengine needs a 64-bit one`.
 
-An iPhone app has no Android layouts and resources to draw its look from, and
-of its code only what docs/FORMAT.md says is read: its rewind points and
-its speakers' names, but no speakers' colours. So it plays in the
-player's own plain look, with the app's fonts, music and sounds where it
-has them. A scene-engine game's look is in its
-data files, so it is drawn from them as an Android package's is, its
-atlas pages being `.png` in place of `.pkm`. Pictures in Apple's own
-form of PNG, which other systems don't draw, are left out.
+Its look is drawn from the app's own files, as an Android package's is:
+
+- its compiled layouts (`Main.storyboardc` and the `.nib` files of its
+  list's rows, in the `NIBArchive` form) give the places, sizes, colours
+  and fonts of the screen, the lines, the choices and the buttons. They
+  are laid out again for the player's window by the layouts' own rules;
+  where those don't settle a place, it is the one the layout was drawn
+  with;
+- its pictures come from the asset catalog, `Assets.car`, the sharpest
+  made for a phone, with their stretching parts, or from loose `.png`
+  files, Apple's own form of PNG too.
+
+What the app does only in its code is not had: labels it fills in,
+panels it slides, lights it switches, its map and settings screens. Of
+the code only what docs/FORMAT.md says is read: its rewind points and
+its speakers' names, but no speakers' colours. A font of the system, not
+in the package, is replaced by the player's. A package whose layouts or
+catalog are missing or can't be read plays in the player's own plain
+look, with the app's fonts, music and sounds where it has them.
+
+A scene-engine game's look is in its data files, so it is drawn from
+them as an Android package's is, its atlas pages being `.png` in place
+of `.pkm`.
 
 Files are matched by name, in any folder of the package:
 
