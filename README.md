@@ -285,6 +285,8 @@ You need signalbot with buttons on addon posts, renewable watches, typing and 48
 
 A story that shows the reader's replies as drafts, posted and then edited in place with words struck through, also needs a signalbot that takes edit ops (`edits`, branch `claude/busy-maxwell-jo5ojy` from 2add672) in a chat that can edit posts and show struck-through text (Signal, Telegram, Discord and Slack can); anywhere else it isn't started, and the reader is told why. A draft its message can no longer take, past the network's edit limit or window (Signal: 10 edits, a day; elsewhere signalbot's own 100 edits, a day), is posted as a message of its own, as is a draft in flight when storyengine restarts, since signalbot forgets its posts then.
 
+Emblems and other see-through pictures go out as [stickers](docs/DETAILS.md#stickers), or on dark grey, with a signalbot that takes them (`sticker` on addon images); an older one sends them as plain pictures.
+
 **The quick way**, with signalbot `29bba8b` or newer, on Linux amd64 or arm64:
 
 ```

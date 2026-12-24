@@ -89,6 +89,7 @@ type server struct {
 	ifTurns      sync.WaitGroup         // those commands under way, their saves included
 	pictures     map[string]addon.Image // by story and file; empty Data records a failed read
 	pictureOrder []string               // least recently used first
+	stickerSets  map[string]*stickerSet // by story, once one is posted
 	pictureBytes int                    // total encoded attachment bytes
 	// The pictures of stories whose pictures are slow to read
 	// (story.Picture.Slow), read outside s.mu (picture.go): those being

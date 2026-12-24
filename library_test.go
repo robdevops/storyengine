@@ -144,7 +144,7 @@ func TestCodeRules(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "light")
 	writeFiles(t, dir, map[string]string{"game.zip": lightPackage(t)})
 	st := readOnly(t, dir)
-	if st.Macros["glow"] == nil || st.Picture == nil || st.Picture.Marker != "showpic" {
+	if st.Macros["glow"] == nil || st.Picture == nil || st.Picture.Marker != "showpic" || !slices.Equal(st.Picture.Files, []string{"res/drawable/a.png", "res/drawable/b.png"}) {
 		t.Fatalf("macros %v, picture %+v", st.Macros, st.Picture)
 	}
 	v := story.Vars{}
