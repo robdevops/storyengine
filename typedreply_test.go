@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -209,6 +210,76 @@ func TestTypedMatchesPressed(t *testing.T) {
 		}
 		if !slices.Equal(end(typed), end(pressed)) {
 			t.Errorf("mask %d:\n typed   %q\n pressed %q", mask, typed, pressed)
+		}
+	}
+}
+
+// TestInkOwnWordsStandForReply: in a compiled-ink story, a choice picked
+// by its words, or by a message the model matches to it, posts no line
+// of the reader's own, as their message says it; a letter, a number or
+// /pick still posts it. It holds after a restart from the cache too.
+func TestInkOwnWordsStandForReply(t *testing.T) {
+	line := outboundLine("Coffee, please")
+	cases := []struct {
+		name, typed string
+		pick        bool
+		want        bool // the reader's line is posted
+	}{
+		{"letter", "a", false, true},
+		{"letter in brackets", "(A)", false, true},
+		{"number", "1", false, true},
+		{"/pick", "a", true, true},
+		{"exact text", "coffee", false, false},
+		{"the line itself", "Coffee, please!", false, false},
+		{"part of the text", "coff", false, false},
+		{"the model's match", "something with beans in it", false, false},
+	}
+	for _, cached := range []bool{false, true} {
+		for _, c := range cases {
+			t.Run(fmt.Sprintf("%s, cached %v", c.name, cached), func(t *testing.T) {
+				r := newRig(t, nil)
+				r.model = func(string) string { return `{"choice": 1}` }
+				inkGame(t, filepath.Join(r.dir, "stories"))
+				r.restart(nil)
+				if cached {
+					r.restart(nil)
+				}
+				r.story("garden_en", aliceDM, alice, false)
+				l, ok := r.s.stories["garden_en"].Engine.(*lazyEngine)
+				if !ok {
+					t.Fatal("no lazy engine")
+				}
+				if _, err := l.wait(); err != nil {
+					t.Fatal(err)
+				}
+				open := func() bool {
+					r.s.mu.Lock()
+					defer r.s.mu.Unlock()
+					p := r.s.chats[aliceDM].Play
+					return p != nil && p.Open && len(p.Choices) == 2
+				}
+				for n := 0; !open(); n++ {
+					if n > 60 {
+						t.Fatal("no question")
+					}
+					r.clock.advance(time.Minute)
+				}
+				r.posts()
+				if c.pick {
+					r.pick(c.typed, aliceDM, alice)
+				} else {
+					r.reply(c.typed, aliceDM, alice)
+				}
+				r.waitAsked(aliceDM)
+				r.clock.advance(time.Minute)
+				posts := r.posts()
+				if got := slices.Contains(posts, line); got != c.want {
+					t.Errorf("the reader's line posted: %v, want %v (posts %q)", got, c.want, posts)
+				}
+				if open() || !strings.Contains(strings.Join(posts, "|"), "Coins") {
+					t.Errorf("the story didn't go on: %q", posts)
+				}
+			})
 		}
 	}
 }

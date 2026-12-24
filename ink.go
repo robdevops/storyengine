@@ -501,6 +501,7 @@ func readInk(v variant) (*story.Story, error) {
 // wait for it. A build that fails is told to failed, if set (before
 // start), and every Step, Carry, Check and Run gives its error.
 type lazyEngine struct {
+	ink     bool // a compiled-ink story's, not a Unity chat game's
 	build   func() (story.Engine, error)
 	failed  func(error)
 	once    sync.Once
@@ -526,7 +527,7 @@ func lazyInk(v variant, conf []byte) *lazyEngine {
 	} else {
 		v.pkg = nil
 	}
-	return &lazyEngine{ready: make(chan struct{}), build: func() (story.Engine, error) {
+	return &lazyEngine{ink: true, ready: make(chan struct{}), build: func() (story.Engine, error) {
 		v := v
 		v.fix = v.fix.afresh()
 		b, err := buildInk(v, conf)
@@ -535,6 +536,18 @@ func lazyInk(v variant, conf []byte) *lazyEngine {
 		}
 		return b.e, nil
 	}}
+}
+
+// compiledInk reports whether st is a compiled-ink story, its engine
+// built or not.
+func compiledInk(st *story.Story) bool {
+	switch e := st.Engine.(type) {
+	case *inkchat.Engine:
+		return true
+	case *lazyEngine:
+		return e.ink
+	}
+	return false
 }
 
 // start starts building the engine, in the background, once.

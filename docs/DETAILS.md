@@ -510,6 +510,9 @@ buttons on the message that asks the question.
   unless what was typed is that line already. The
   buttons stay, the one chosen highlighted as "✓ Go left". Pressing one
   is changing a past choice (below).
+- **Compiled ink:** typing a choice's text, or words the model matches
+  to a choice, posts no "You: …" line there; a letter, a number or
+  `/pick` still does.
 - **Stopping:** `/story stop`, `/story restart` or another story marks an
   open question "■ Stopped" or "■ Restarted"; a rewind, or going back to
   a past choice, "■ Rewound".

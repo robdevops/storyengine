@@ -2308,7 +2308,10 @@ seconds, at the story's speed:
   line waits as long as the clip plays, up to a
   minute, at the story's speed.
 - **Choices** are the ink's choices, as buttons, each with the reply it
-  posts: the first message after it, said once as the reader's.
+  posts: the first message after it, said once as the reader's. A
+  choice picked by typing its text, or words the model matches to it,
+  posts none: the reader's message stands for it. A letter, a number
+  or `/pick` posts it.
 
 ### The journey map
 
