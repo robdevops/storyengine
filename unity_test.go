@@ -673,6 +673,39 @@ func TestUnityPictureFits(t *testing.T) {
 	}
 }
 
+// TestUnityPictureSplit: a picture is read from a build in an APK of a
+// zip of split APKs, its files stored or compressed.
+func TestUnityPictureSplit(t *testing.T) {
+	const w, h = 8, 4
+	s := &fungustest.Scene{Path: "Assets/Pictures.unity"}
+	tex := s.Raw(unity.ClassTexture2D, unitytest.Texture{Name: "a", Width: w, Height: h, Format: crunch.RGBA32, Data: noise(w, h)}.Bytes())
+	r := [4]float32{0, 0, w, h}
+	id := s.Raw(unity.ClassSprite, unitytest.Sprite{Name: "s", Rect: r, TextureRect: r, Texture: fungustest.Ref(tex)}.Bytes())
+	files := map[string][]byte{"AndroidManifest.xml": []byte("x")}
+	for name, b := range fungustest.Build(s) {
+		files[glueAndroid+"/"+name] = b
+	}
+	for _, deflate := range []bool{true, false} {
+		dir := t.TempDir()
+		writeTree(t, dir, map[string][]byte{"game.zip": zipBytes(t, map[string][]byte{
+			"base.apk":             zipBytes(t, files, deflate),
+			"config.arm64_v8a.apk": zipBytes(t, map[string][]byte{"lib/arm64-v8a/libmain.so": []byte("x")}, true),
+		}, false)})
+		data := filepath.Join(dir, "game.zip") + "!base.apk!" + glueAndroid
+		b, err := unityPicture(data, fmt.Sprintf("level0/0/%d.png", id))
+		if err != nil {
+			t.Fatalf("deflate %v: %v", deflate, err)
+		}
+		if len(b) == 0 {
+			t.Errorf("deflate %v: no picture", deflate)
+		}
+		if _, err := unityPicture(data, "level9/0/1.png"); err == nil {
+			t.Errorf("deflate %v: a picture of no file", deflate)
+		}
+		forgetSharedPkg(filepath.Join(dir, "game.zip"))
+	}
+}
+
 // TestFitPicture: an opaque picture is a JPEG, one that isn't, on its
 // edge or inside, a PNG; a picture that fits is kept as it is, one that
 // doesn't is shrunk, its shape kept, in the same form; one that can't

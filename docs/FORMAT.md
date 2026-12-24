@@ -1761,9 +1761,9 @@ their code, below).
   (`config.arm64_v8a.apk`, `split_config.arm64_v8a.apk`), and for Linux
   `GameAssembly.so` beside the data folder. A 32-bit Android build, and a
   Windows or macOS one, can't be read, and check says so. Such a build is
-  read only for SceneCanvas graphs (Stories in Unity builds with
-  SceneCanvas graphs, below): Fungus and chat games whose story is their
-  code need .NET code.
+  read only for SceneCanvas graphs and chat node components (Stories in
+  Unity builds with SceneCanvas graphs, and with chat node components,
+  below): Fungus and chat games whose story is their code need .NET code.
 - **Id and title:** in a game folder, the folder's name in English,
   `garden_en`; dropped into the stories folder, its product name's
   (A package in the stories folder itself, above). Its title is, in an
@@ -1771,8 +1771,8 @@ their code, below).
   story's language where it has one, as for an app's Twee or ink story;
   else the product name, the data folder's or macOS app's name, in title
   case; else the name of the folder or package it was found by.
-- **Languages:** a build made with IL2CPP whose SceneCanvas lines are
-  I2 Localization terms is a story in each of the I2 sources' languages
+- **Languages:** a build made with IL2CPP whose SceneCanvas or chat node
+  lines are I2 Localization terms is a story in each of the I2 sources' languages
   storyengine has, `garden_en`, `garden_de`…, English first, then in the
   sources' order, each titled in its language as above, but listed, as
   an app's stories are, under the title most of them have. A language's
@@ -1877,7 +1877,8 @@ by its shape, never by its name:
   accepted offer holds is posted with no speaker's name, as it comes
   from the notification, not from the plain speaker. The picture is the
   sprite's part of its texture: Unity's crunched DXT1 and DXT5 textures,
-  plain DXT1 and DXT5, and 8-, 16-, 24- and 32-bit pixels are read, in
+  plain DXT1 and DXT5, ETC1 and ETC2 with and without alpha, and 8-,
+  16-, 24- and 32-bit pixels are read, in
   the texture or streamed from a `.resS` file. Textures and sprites are
   read as their build's version of Unity lays them out, from
   Unity 5.5 for textures and 5.6 for sprites; the layouts were checked on
@@ -2070,6 +2071,68 @@ the story's notes say which and why, with code names only.
 
 `storyengine check` counts what was left out, by kind, and the links
 it could not follow. It shows none of the game's text.
+
+## Stories in Unity builds with chat node components
+
+Some chat games are made in Unity with a story kit whose nodes are
+components of a scene's game objects: one scene an episode, one
+`ProgressNode` object a chat, that chat's nodes below it, and links from
+node to node. Several chats go on at once, each with a queue of its own,
+so the story is not turned into passages: it is interpreted as it plays,
+as compiled ink is, and can't be played in the web player. A build is
+known by a `ChapterManager` in one of its scenes; its `chapters` name,
+in order, the `GameHolder` of each episode, and that the episode's
+scene. The classes' field layouts come from the package's own IL2CPP
+metadata, and each line is an I2 term. An episode's start is a
+checkpoint, `Episode 1`, `Episode 2`…, and the last one's end is the
+story's one ending.
+
+| Node | What it does |
+|---|---|
+| `ChatNode` | a character's message |
+| `ReplyNode`, `EmptyDecisionNode` | answers to choose from, in the order the game places them, one with a condition only if it is met |
+| `TimeNode` | a wait: one of a minute or more is a delay |
+| `ConditionNode` | remembers something, counts, or goes one of two ways |
+| `EventNode` | media sent, someone joining or leaving, a group's name, a character's new name, a profile's news, each a line of its own; online and offline changes are left out |
+| `ProgressNode` | starts a chat |
+| `LoopNode` | answers offered again till each is used |
+| `PearlChainNode` | chats opened together, of which taking one up closes the others |
+| `TeleportNode` | on |
+| `CallbackNode` | a call, or a puzzle (below) |
+| `BlockadeNode` | a level to pass: skipped, with the line "Mini-game skipped." |
+| `ChapterNode` | the episode's end |
+
+**Chats.** A line is `**Name:** text`, in a group `[group chat]` before
+it, and in a chat the reader only looks in on `[private chat]`. When
+answers wait in more than one chat, each choice starts with its chat.
+When all chats wait for nothing but a puzzle that can't be played here,
+that puzzle is passed.
+
+**Calls and media.** Pictures are posted from the package. Videos and
+voice messages aren't sent: the line says so, with a video's still
+picture, and a call or video with subtitles in the package has them
+posted at their pace. A picture the package lacks, as those a game
+downloads later, is a line that says so. storyengine downloads nothing.
+
+**Puzzles.**
+
+| Puzzle | Played as |
+|---|---|
+| the player's name | their first name in the chat, else typed |
+| a number to call, a contact to add, a word to find | typed; case and spaces don't matter. After a wrong one it can be skipped: at once where the story has no answer of its own to it, else after three |
+| several things to look at | a choice of "Look at item 1", 2…, and "Go on" once the game allows it |
+| anything drawn, dragged, searched for in a picture or timed | passed, with the line "Puzzle skipped." |
+
+A question the game asks about its own shop or hearts is answered as for
+a player who has bought nothing; an answer the game gives by itself when
+none comes in time is not given, as the chat waits.
+
+**Timing.** A message comes its reading and typing time after the one
+before it, by the game's own speeds and its character's, at the middle
+of a range the game picks at random from.
+
+`storyengine check` counts each kind of node, chat and puzzle, and what
+was left out. It shows none of the game's text.
 
 ## Compiled ink packages
 

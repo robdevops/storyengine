@@ -1,0 +1,400 @@
+// Package nodechattest writes small builds of a chat story kept as node
+// components for tests: the .NET assembly with the graph kit's classes,
+// of the field names package nodechat reads, and the serialized files of
+// a build that holds the scenes.
+package nodechattest
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/robdevops/storyengine/internal/clr"
+	"github.com/robdevops/storyengine/internal/clr/clrtest"
+	sct "github.com/robdevops/storyengine/internal/scenecanvas/scenecanvastest"
+	"github.com/robdevops/storyengine/internal/unity/unitytest"
+)
+
+// Game is the assembly the kit's classes are in.
+const Game = "Assembly-CSharp"
+
+// The build's files: the first scene, "level0", holds the
+// ChapterManager, and those after it an episode each.
+const (
+	managers = "globalgamemanagers"
+	scripts  = "globalgamemanagers.assets"
+	shared   = "sharedassets0.assets"
+)
+
+// A field's kind.
+const (
+	kStr = iota
+	kBool
+	kInt
+	kFloat
+	kRef    // a reference to any object
+	kRefs   // a List of them
+	kStruct // a value of class to
+	kList   // a List of values of class to
+)
+
+type field struct {
+	name string
+	kind int
+	to   string
+}
+
+type class struct {
+	name   string
+	base   string // "" for a MonoBehaviour, "-" for a plain saved class
+	fields []field
+}
+
+func fields(kind int, names ...string) []field {
+	out := make([]field, len(names))
+	for i, n := range names {
+		out[i] = field{name: n, kind: kind}
+	}
+	return out
+}
+
+func of(kind int, to string, names ...string) []field {
+	out := fields(kind, names...)
+	for i := range out {
+		out[i].to = to
+	}
+	return out
+}
+
+// classes are the kit's, a class before those that hold or extend it.
+var classes = []class{
+	{"Range", "-", fields(kFloat, "min", "max")},
+	{"Timing", "-", slices.Concat(of(kStruct, "Range", "useableTime"), fields(kFloat, "timePerLetter"))},
+	{"Speed", "-", of(kStruct, "Timing", "typingTiming", "textReactionTiming")},
+	{"GlobalSettingsScript", "", slices.Concat(of(kList, "Speed", "textSpeeds"), fields(kInt, "useableSpeed"),
+		of(kStruct, "Range", "regularActionTime", "regularReactionTime", "regularTextReactAddition"), fields(kFloat, "selfWrittenReactionModi"))},
+	{"TPHC_UsernameContainer", "", fields(kStr, "placeHolderTrigger")},
+	{"CharacterSheet", "", slices.Concat(fields(kStr, "yedName", "gameName"), fields(kFloat, "writingSpeedModi"), fields(kRef, "defaultIcon"))},
+	{"CharacterRelatedPackageContainer", "", slices.Concat(fields(kStr, "yedName", "title"), fields(kInt, "mediaType"), fields(kRef, "relatedCharacter", "mediaTarget"))},
+	{"CharacterMottoContainer", "", fields(kStr, "headline", "motto")},
+	{"Subtitle", "-", slices.Concat(fields(kStr, "nameRef", "subtitleRef"), fields(kFloat, "startTime", "endTime"))},
+	{"SubtitleHolder", "", of(kList, "Subtitle", "eventList")},
+	{"Video", "-", slices.Concat(fields(kStr, "videoUrl"), fields(kRef, "thumbnail", "subtitle"), fields(kBool, "forcedStreamingAssets"))},
+	{"VideoLanguage", "-", slices.Concat(fields(kStr, "langCode"), of(kStruct, "Video", "target"))},
+	{"VideoLanguages", "-", slices.Concat(of(kList, "VideoLanguage", "targets"), of(kStruct, "Video", "defaultTarget"))},
+	{"VideoHolder", "", of(kStruct, "VideoLanguages", "languageTargets")},
+	{"Argument", "-", slices.Concat(fields(kRef, "m_ObjectArgument"), fields(kInt, "m_IntArgument"), fields(kStr, "m_StringArgument"), fields(kBool, "m_BoolArgument"))},
+	{"Called", "-", slices.Concat(fields(kRef, "m_Target"), fields(kStr, "m_MethodName"), of(kStruct, "Argument", "m_Arguments"))},
+	{"Calls", "-", of(kList, "Called", "m_Calls")},
+	{"Happening", "-", of(kStruct, "Calls", "m_PersistentCalls")},
+	{"NamedName", "-", fields(kStr, "flagReference", "locReference")},
+	{"NamedEvent", "-", slices.Concat(fields(kStr, "reference"), of(kStruct, "Happening", "onEvent"))},
+	{"NamedContact", "-", slices.Concat(fields(kStr, "reference"), fields(kRef, "contactOnStart"), of(kStruct, "Happening", "onStart", "useableEventOne"))},
+	{"GameHolder", "", slices.Concat(fields(kStr, "sceneRefName"), of(kList, "NamedName", "localizeReturns"),
+		of(kList, "NamedEvent", "events"), of(kList, "NamedContact", "contacts"))},
+	{"ChapterEntry", "-", fields(kRef, "chapterTarget")},
+	{"ChapterManager", "", of(kList, "ChapterEntry", "chapters")},
+	{"GameChapterPrefabManager", "", fields(kRef, "startNode")},
+	{"GenericInputOutputData", "", slices.Concat(fields(kStr, "validAnswer"), fields(kBool, "localizedAnswer"))},
+	{"ChangeIngameCharNameHandler", "", fields(kRef, "targetCharacter")},
+	{"GenericContactWatcher", "", nil},
+	{"Target", "-", slices.Concat(fields(kRef, "connection"), fields(kBool, "isAlt"))},
+	{"Targets", "-", of(kList, "Target", "targets")},
+	{"BaseNode", "", slices.Concat(fields(kStr, "id"), of(kStruct, "Targets", "connections"))},
+	{"ChatNode", "BaseNode", slices.Concat(fields(kStr, "textContent"), fields(kRef, "character"))},
+	{"ReplyNode", "BaseNode", slices.Concat(fields(kStr, "textContent"), fields(kFloat, "xPos"))},
+	{"EmptyDecisionNode", "BaseNode", nil},
+	{"TimeNode", "BaseNode", fields(kFloat, "waitTime")},
+	{"ConditionNode", "BaseNode", slices.Concat(fields(kInt, "conditionType"), fields(kStr, "trigger", "additionalCondition"))},
+	{"EventNode", "BaseNode", fields(kRefs, "attachedEvents")},
+	{"ProgressNode", "BaseNode", fields(kStr, "progressFlag")},
+	{"LoopNode", "BaseNode", slices.Concat(fields(kInt, "loopType"), fields(kStr, "flag"), fields(kRefs, "loopTargets"))},
+	{"PearlChainNode", "BaseNode", slices.Concat(fields(kInt, "pearlType"), fields(kStr, "flag"), fields(kRefs, "pearlTargets"))},
+	{"TeleportNode", "BaseNode", slices.Concat(fields(kInt, "portType"), fields(kStr, "flag"))},
+	{"CallbackNode", "BaseNode", fields(kStr, "flag")},
+	{"BlockadeNode", "BaseNode", slices.Concat(fields(kInt, "blockadeType"), fields(kFloat, "stageNeed"))},
+	{"ChapterNode", "BaseNode", nil},
+	{"VoidNode", "BaseNode", fields(kStr, "content")},
+	{"SendMediaEventComponent", "", slices.Concat(fields(kRef, "character"), fields(kStr, "mediaName"))},
+	{"GenericEventComponent", "", fields(kStr, "flag")},
+	{"NewContactEventComponent", "", fields(kRef, "character", "progressReference")},
+	{"ChatAddEventComponent", "", slices.Concat(fields(kRef, "character"), fields(kRefs, "charsToAdd"))},
+	{"ChatLeaveEventComponent", "", fields(kRef, "character")},
+	{"ChangeGroupNameEventComponent", "", slices.Concat(fields(kRef, "character"), fields(kStr, "flag"))},
+	{"IfConditionPropertyComponent", "", slices.Concat(fields(kInt, "conditionType"), fields(kStr, "condition"))},
+	{"SinglePartnerPropertyComponent", "", fields(kRef, "character")},
+	{"MultiPartnersPropertyComponent", "", fields(kRefs, "characters")},
+	{"HiddenChatPropertyComponent", "", nil},
+}
+
+func find(name string) (int, class) {
+	i := slices.IndexFunc(classes, func(c class) bool { return c.name == name })
+	if i < 0 {
+		panic("nodechattest: no class " + name)
+	}
+	return i, classes[i]
+}
+
+// Assemblies are the build's assemblies, by name.
+func Assemblies() map[string][]byte {
+	out := sct.Assemblies()
+	out[Game] = game()
+	return out
+}
+
+// Domain is the assemblies, read.
+func Domain() (*clr.Domain, error) {
+	var d clr.Domain
+	as := Assemblies()
+	for _, name := range []string{sct.Corlib, sct.Core, Game} {
+		a, err := clr.Read(as[name])
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		if err := d.Add(a); err != nil {
+			return nil, err
+		}
+	}
+	return &d, nil
+}
+
+func game() []byte {
+	ext := func(asm, ns, name string) *clrtest.Ext { return &clrtest.Ext{Asm: asm, Namespace: ns, Name: name} }
+	list := ext(sct.Corlib, "System.Collections.Generic", "List`1")
+	object := clrtest.Class(ext(sct.Core, "UnityEngine", "Object"))
+	types := map[string]*clrtest.Type{}
+	var all []*clrtest.Type
+	for _, c := range classes {
+		var base clrtest.Ref
+		switch c.base {
+		case "":
+			base = ext(sct.Core, "UnityEngine", "MonoBehaviour")
+		case "-":
+			base = ext(sct.Corlib, "System", "Object")
+		default:
+			base = types[c.base]
+		}
+		t := &clrtest.Type{Name: c.name, Flags: clr.TypeSerializable, Base: clrtest.Ptr(clrtest.Class(base))}
+		for _, f := range c.fields {
+			var typ clrtest.T
+			switch f.kind {
+			case kStr:
+				typ = clrtest.String
+			case kBool:
+				typ = clrtest.Bool
+			case kInt:
+				typ = clrtest.I4
+			case kFloat:
+				typ = clrtest.R4
+			case kRef:
+				typ = object
+			case kRefs:
+				typ = clrtest.Generic(list, object)
+			case kStruct:
+				typ = clrtest.Class(types[f.to])
+			case kList:
+				typ = clrtest.Generic(list, clrtest.Class(types[f.to]))
+			}
+			t.Fields = append(t.Fields, &clrtest.Field{Name: f.name, Flags: clr.FieldPublic, Type: typ})
+		}
+		types[c.name] = t
+		all = append(all, t)
+	}
+	a := clrtest.Asm{Name: Game, Types: all}
+	return a.Bytes()
+}
+
+// Fields are an object's values by field: a string, bool, int, float64,
+// Ref, []Ref, Fields or []Fields. One not given is empty.
+type Fields map[string]any
+
+// Ref is a reference: to the shared object, or the node of the same
+// episode, of this number from 1. The zero Ref is none.
+type Ref struct{ Shared, Node int }
+
+// Object is a script object.
+type Object struct {
+	Class  string
+	Fields Fields
+}
+
+// Node is a node of an episode, on a game object of its own.
+type Node struct {
+	Object
+	To    []int    // the nodes it leads to, from 1, one below 0 the other way
+	Under int      // the node it is below, from 1, 0 for none
+	Props []Object // the components beside it
+	// Events are an EventNode's.
+	Events []Object
+}
+
+// Episode is a scene, whose first node starts it, and its GameHolder.
+type Episode struct {
+	Nodes  []Node
+	Holder Fields
+}
+
+// Build is a build of episodes and the objects they share.
+type Build struct {
+	Shared   []Object
+	Episodes []Episode
+}
+
+// stride is how far a node's objects are from the next's, and
+// classObject a GameObject's class.
+const (
+	stride      = 1000
+	classObject = 1
+)
+
+func nodePath(n int) int64 { return int64(n)*stride + 3 }
+
+// ref is r as a file sees it: a scene, or the shared file.
+func (r Ref) ref(scene bool) unitytest.Ref {
+	switch {
+	case r.Node > 0:
+		return unitytest.Ref{Path: nodePath(r.Node)}
+	case r.Shared > 0 && scene:
+		return unitytest.Ref{File: 2, Path: int64(r.Shared)}
+	}
+	return unitytest.Ref{Path: int64(r.Shared)}
+}
+
+func write(w *unitytest.W, name string, v Fields, scene bool) {
+	_, c := find(name)
+	if c.base != "" && c.base != "-" {
+		write(w, c.base, v, scene)
+	}
+	for _, f := range c.fields {
+		x := v[f.name]
+		switch f.kind {
+		case kStr:
+			s, _ := x.(string)
+			w.Str(s)
+		case kBool:
+			var u uint8
+			if b, _ := x.(bool); b {
+				u = 1
+			}
+			w.U8(u).Align()
+		case kInt:
+			i, _ := x.(int)
+			w.I32(int32(i))
+		case kFloat:
+			n, _ := x.(float64)
+			w.F32(float32(n))
+		case kRef:
+			r, _ := x.(Ref)
+			w.PPtr(r.ref(scene))
+		case kRefs:
+			l, _ := x.([]Ref)
+			w.I32(int32(len(l)))
+			for _, r := range l {
+				w.PPtr(r.ref(scene))
+			}
+		case kStruct:
+			s, _ := x.(Fields)
+			write(w, f.to, s, scene)
+		case kList:
+			l, _ := x.([]Fields)
+			w.I32(int32(len(l)))
+			for _, s := range l {
+				write(w, f.to, s, scene)
+			}
+		}
+	}
+}
+
+func component(on int64, o Object, scene bool) []byte {
+	i, _ := find(o.Class)
+	var w unitytest.W
+	write(&w, o.Class, o.Fields, scene)
+	return unitytest.MonoBehaviour(unitytest.Ref{Path: on}, unitytest.Ref{File: 1, Path: int64(i + 1)}, "", w.Out())
+}
+
+// FS is the build's data folder.
+func (b Build) FS() unitytest.FS {
+	names := []string{"Assets/Scenes/Menu.unity"}
+	for i := range b.Episodes {
+		names = append(names, fmt.Sprintf("Assets/Scenes/Day%d.unity", i+1))
+	}
+	gm := unitytest.File{Unity: sct.Unity, Externals: []string{scripts}}
+	gm.Add(1, 141, unitytest.BuildSettings(names...))
+	sc := unitytest.File{Unity: sct.Unity}
+	for i, c := range classes {
+		if c.base != "-" {
+			sc.Add(int64(i+1), 115, unitytest.MonoScript(c.name, c.name, "", Game+".dll"))
+		}
+	}
+	all := slices.Clone(b.Shared)
+	var chapters []Fields
+	for i, e := range b.Episodes {
+		h := Fields{"sceneRefName": fmt.Sprintf("Day%d", i+1)}
+		for k, v := range e.Holder {
+			h[k] = v
+		}
+		all = append(all, Object{"GameHolder", h})
+		chapters = append(chapters, Fields{"chapterTarget": Ref{Shared: len(all)}})
+	}
+	sh := unitytest.File{Unity: sct.Unity, Externals: []string{scripts}}
+	for i, o := range all {
+		sh.Add(int64(i+1), 114, component(0, o, false))
+	}
+	out := unitytest.FS{managers: gm.Bytes(), scripts: sc.Bytes(), shared: sh.Bytes()}
+	scene := func() unitytest.File { return unitytest.File{Unity: sct.Unity, Externals: []string{scripts, shared}} }
+	menu := scene()
+	menu.Add(1, classObject, unitytest.GameObject("Menu", unitytest.Ref{Path: 2}))
+	menu.Add(2, 114, component(1, Object{"ChapterManager", Fields{"chapters": chapters}}, true))
+	out["level0"] = menu.Bytes()
+	for i, e := range b.Episodes {
+		f := scene()
+		f.Add(1, classObject, unitytest.GameObject("Graph", unitytest.Ref{Path: 2}))
+		f.Add(2, 114, component(1, Object{"GameChapterPrefabManager", Fields{"startNode": Ref{Node: 1}}}, true))
+		for j, n := range e.Nodes {
+			at := int64(j+1) * stride
+			v := Fields{"id": fmt.Sprintf("n%d", j+1)}
+			for k, x := range n.Fields {
+				v[k] = x
+			}
+			var to []Fields
+			for _, t := range n.To {
+				to = append(to, Fields{"connection": Ref{Node: max(t, -t)}, "isAlt": t < 0})
+			}
+			v["connections"] = Fields{"targets": to}
+			parts := []unitytest.Ref{{Path: at + 2}, {Path: at + 3}}
+			for k, p := range n.Props {
+				id := at + 10 + int64(k)
+				f.Add(id, 114, component(at+1, p, true))
+				parts = append(parts, unitytest.Ref{Path: id})
+			}
+			body := component(at+1, Object{n.Class, v}, true)
+			if len(n.Events) > 0 {
+				body = events(at, n, v)
+				for k, x := range n.Events {
+					f.Add(at+100+int64(k), 114, component(at+1, x, true))
+				}
+			}
+			f.Add(at+1, classObject, unitytest.GameObject(fmt.Sprintf("Node %d", j+1), parts...))
+			tr := unitytest.Transform{GameObject: unitytest.Ref{Path: at + 1}}
+			if n.Under > 0 {
+				tr.Father = unitytest.Ref{Path: int64(n.Under)*stride + 2}
+			}
+			f.Add(at+2, 4, tr.Bytes())
+			f.Add(at+3, 114, body)
+		}
+		out[fmt.Sprintf("level%d", i+1)] = f.Bytes()
+	}
+	return out
+}
+
+// events is an EventNode's component, whose events are objects of the
+// scene that are no nodes.
+func events(at int64, n Node, v Fields) []byte {
+	i, _ := find(n.Class)
+	var w unitytest.W
+	write(&w, "BaseNode", v, true)
+	w.I32(int32(len(n.Events)))
+	for k := range n.Events {
+		w.PPtr(unitytest.Ref{Path: at + 100 + int64(k)})
+	}
+	return unitytest.MonoBehaviour(unitytest.Ref{Path: at + 1}, unitytest.Ref{File: 1, Path: int64(i + 1)}, "", w.Out())
+}
