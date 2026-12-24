@@ -27,7 +27,7 @@ type cacheRevisions struct {
 	unity, twee, graph, waypoints, ink, android int
 }
 
-var readerCacheRevisions = cacheRevisions{unity: 39, twee: 2, ink: 11, android: 7}
+var readerCacheRevisions = cacheRevisions{unity: 39, twee: 2, ink: 11, android: 8}
 
 func (r cacheRevisions) reader(engine variantEngine) int {
 	switch engine {

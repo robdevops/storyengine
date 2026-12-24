@@ -104,6 +104,9 @@ func TestDraw(t *testing.T) {
 	if sys == nil || !sys.Has('Z') {
 		t.Fatal("no system font")
 	}
+	if sys.Name() != "Roboto-Regular" || f.Name() != "" {
+		t.Errorf("names %q, %q", sys.Name(), f.Name())
+	}
 	img = image.NewRGBA(image.Rect(0, 0, 200, 100))
 	Draw(img, []*Font{f, sys}, "AZ", 0, 80, 100, color.Black, img.Bounds())
 	ink := 0

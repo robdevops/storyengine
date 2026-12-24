@@ -23,8 +23,10 @@ type File struct {
 	secs    []section
 	base    uint64
 	stubs   map[uint64]string // the functions of libraries, by the address called
+	links   map[uint64]string // what of a library's the pointer at an address is filled in with
 	Methods []*Method
-	seen    int // the entries of method lists read
+	seen    int               // the entries of method lists read
+	classes map[string]uint64 // where what each class has is, by its name
 }
 
 type section struct {
@@ -57,6 +59,19 @@ var errNoCode = errors.New("no Objective-C class whose 64-bit ARM code can be re
 // Read gives the classes of the executable b. One encrypted, or for
 // other processors only, has none that can be read.
 func Read(b []byte) (*File, error) {
+	f, _, err := open(b)
+	if err != nil {
+		return nil, err
+	}
+	f.readClasses()
+	if len(f.Methods) == 0 {
+		return nil, errNoCode
+	}
+	return f, nil
+}
+
+// open is the executable b, but for its classes, and its 64-bit ARM part.
+func open(b []byte) (*File, *macho.File, error) {
 	var m *macho.File
 	if fat, err := macho.NewFatFile(bytes.NewReader(b)); err == nil {
 		for _, a := range fat.Arches {
@@ -65,18 +80,18 @@ func Read(b []byte) (*File, error) {
 			}
 		}
 	} else if m, err = macho.NewFile(bytes.NewReader(b)); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if m == nil || m.Cpu != macho.CpuArm64 {
-		return nil, errNoCode
+		return nil, nil, errNoCode
 	}
 	const encryption = 0x2c // LC_ENCRYPTION_INFO_64
 	for _, l := range m.Loads {
 		if raw := l.Raw(); len(raw) >= 20 && m.ByteOrder.Uint32(raw) == encryption && m.ByteOrder.Uint32(raw[16:]) != 0 {
-			return nil, errNoCode
+			return nil, nil, errNoCode
 		}
 	}
-	f := &File{order: m.ByteOrder, stubs: map[uint64]string{}}
+	f := &File{order: m.ByteOrder, stubs: map[uint64]string{}, links: map[uint64]string{}}
 	if s := m.Segment("__TEXT"); s != nil {
 		f.base = s.Addr
 	}
@@ -87,21 +102,21 @@ func Read(b []byte) (*File, error) {
 		if d, err := s.Data(); err == nil {
 			f.secs = append(f.secs, section{s.Name, s.Addr, d})
 		}
-		if s.Name == "__stubs" {
-			f.readStubs(m, s)
+		switch s.Name {
+		case "__stubs":
+			f.readStubs(m, s, 0, f.stubs)
+		case "__got":
+			f.readStubs(m, s, 8, f.links)
 		}
 	}
-	f.readClasses()
-	if len(f.Methods) == 0 {
-		return nil, errNoCode
-	}
-	return f, nil
+	return f, m, nil
 }
 
-// readStubs names the functions the stubs in s jump to: s's place in the
-// table of indirect symbols and each one's size aren't among what
-// debug/macho gives, so they are read from its load command.
-func (f *File) readStubs(m *macho.File, s *macho.Section) {
+// readStubs names in into the functions the stubs in s jump to, or what its
+// pointers, each of the size each if it isn't 0, are filled in with: s's
+// place in the table of indirect symbols and each stub's size aren't
+// among what debug/macho gives, so they are read from its load command.
+func (f *File) readStubs(m *macho.File, s *macho.Section, each uint64, into map[uint64]string) {
 	if m.Symtab == nil || m.Dysymtab == nil {
 		return
 	}
@@ -115,13 +130,16 @@ func (f *File) readStubs(m *macho.File, s *macho.Section) {
 			if m.ByteOrder.Uint64(sec[32:]) != s.Addr || string(bytes.TrimRight(sec[:16], "\x00")) != s.Name {
 				continue
 			}
-			first, each := int(m.ByteOrder.Uint32(sec[68:])), uint64(m.ByteOrder.Uint32(sec[72:]))
+			first := int(m.ByteOrder.Uint32(sec[68:]))
+			if each == 0 {
+				each = uint64(m.ByteOrder.Uint32(sec[72:]))
+			}
 			for i := 0; each > 0 && uint64(i) < s.Size/each; i++ {
 				if first+i >= len(m.Dysymtab.IndirectSyms) {
 					return
 				}
 				if n := m.Dysymtab.IndirectSyms[first+i]; int64(n) < int64(len(m.Symtab.Syms)) {
-					f.stubs[s.Addr+uint64(i)*each] = m.Symtab.Syms[n].Name
+					into[s.Addr+uint64(i)*each] = m.Symtab.Syms[n].Name
 				}
 			}
 		}
@@ -264,6 +282,12 @@ func (f *File) readMethods(at uint64, static bool) {
 		return
 	}
 	name, list := f.cstring(f.ptr(ro+24)), f.ptr(ro+32)
+	if name != "" && !static {
+		if f.classes == nil {
+			f.classes = map[string]uint64{}
+		}
+		f.classes[name] = ro
+	}
 	if name == "" || list == 0 {
 		return
 	}

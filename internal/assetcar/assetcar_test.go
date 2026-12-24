@@ -75,6 +75,21 @@ func stored(b []byte) []byte {
 	return append(append(out, codes...), "bvx$"...)
 }
 
+// deep is the pixels px, 4 bytes each, w in a row and of so many rows, in
+// deepmap compression, all one piece packed by pack: in the second form,
+// or in the first.
+func deep(px []byte, w, rows int, second bool, pack func([]byte) []byte) []byte {
+	b := append(make([]byte, 16), "dmap\x03\x01\x0a\x04"...)
+	if second {
+		copy(b[16:], "dmp2")
+		b = le.AppendUint16(le.AppendUint16(b, uint16(w)), uint16(rows))
+	}
+	d := pack(px)
+	b = append(le.AppendUint32(b, uint32(len(d))), d...)
+	le.PutUint64(b[8:], uint64(len(b)-16))
+	return b
+}
+
 // colours is a palette of n colours, and m drawn in the first of them.
 func colours(n, w, h int) (packed []byte, m *image.RGBA) {
 	b := append(le.AppendUint32(nil, 0xcafef00d), 1, 0, 0, 0)
@@ -146,14 +161,15 @@ func TestKinds(t *testing.T) {
 	photo := cartest.Picture{Name: "photo", Format: "JPEG", Whole: append([]byte("DWAR\x00\x00\x00\x00\x00\x00\x00\x00"), file.Bytes()...)}
 	c := open(t, of("raw", Raw, px), of("rle", RLE, append(head, runs...)), of("lzvn", LZVN, literally(px)), of("lzfse", LZFSE, stored(px)),
 		of("blocks", LZVN, blocks(px)), strided, of("few", Palette, few), cartest.Picture{Name: "many", Width: 40, Height: 9, Kind: uint32(Palette), Data: many},
-		grey, photo, of("deep", Deepmap2, px), cartest.Picture{Name: "colour", Whole: []byte("RLOC")}, of("short", Raw, px[:50]))
-	for name, want := range map[string]*image.RGBA{"raw": m, "rle": flat, "lzvn": m, "lzfse": m, "blocks": m, "strided": m, "few": fewM, "many": manyM, "grey": greyM} {
+		grey, photo, of("deep", Deepmap2, px), of("tiles", Deepmap, deep(px, 7, 5, false, literally)), of("rows", Deepmap2, deep(px, 7, 5, true, stored)),
+		cartest.Picture{Name: "colour", Whole: []byte("RLOC")}, of("short", Raw, px[:50]))
+	for name, want := range map[string]*image.RGBA{"raw": m, "rle": flat, "lzvn": m, "lzfse": m, "blocks": m, "strided": m, "tiles": m, "rows": m, "few": fewM, "many": manyM, "grey": greyM} {
 		same(t, c, name, want)
 	}
 	if p, err := c.Image("photo"); err != nil || p.Bounds().Dx() != 16 || !c.CanRead("photo") {
 		t.Errorf("photo: %v", err)
 	}
-	for name, want := range map[string]error{"deep": ErrFormat, "colour": ErrFormat, "nobody": ErrFormat, "short": ErrDamaged} {
+	for name, want := range map[string]error{"deep": ErrDamaged, "colour": ErrFormat, "nobody": ErrFormat, "short": ErrDamaged} {
 		if _, err := c.Image(name); !errors.Is(err, want) {
 			t.Errorf("%s: %v, want %v", name, err, want)
 		}
@@ -162,14 +178,14 @@ func TestKinds(t *testing.T) {
 				t.Errorf("%s: a picture %v, %v", name, m, err)
 			}
 		}
-		if name != "short" && c.CanRead(name) {
+		if want == ErrFormat && c.CanRead(name) {
 			t.Errorf("%s: said to be read", name)
 		}
 	}
 	if got := c.Named("deep")[0].Compression.String(); got != "deepmap2" {
 		t.Errorf("kind %q", got)
 	}
-	want := []string{"blocks", "colour", "deep", "few", "grey", "lzfse", "lzvn", "many", "photo", "raw", "rle", "short", "strided"}
+	want := []string{"blocks", "colour", "deep", "few", "grey", "lzfse", "lzvn", "many", "photo", "raw", "rle", "rows", "short", "strided", "tiles"}
 	if got := c.Names(); !slices.Equal(got, want) {
 		t.Errorf("names %q", got)
 	}
@@ -271,7 +287,9 @@ func FuzzRead(f *testing.F) {
 	atlas := cartest.Raw("", dots(9, 8))
 	r := image.Rect(1, 1, 4, 4)
 	f.Add(cartest.Catalog(cartest.Raw("raw", dots(7, 5)), cartest.Picture{Name: "lzvn", Width: 7, Height: 5, Kind: uint32(LZVN), Data: literally(px)},
-		cartest.Picture{Name: "lzfse", Width: 7, Height: 5, Kind: uint32(LZFSE), Data: stored(px)}, cartest.Picture{Name: "few", Width: 7, Height: 5, Kind: uint32(Palette), Data: few}))
+		cartest.Picture{Name: "lzfse", Width: 7, Height: 5, Kind: uint32(LZFSE), Data: stored(px)}, cartest.Picture{Name: "few", Width: 7, Height: 5, Kind: uint32(Palette), Data: few},
+		cartest.Picture{Name: "tiles", Width: 7, Height: 5, Kind: uint32(Deepmap), Data: deep(px, 7, 5, false, literally)},
+		cartest.Picture{Name: "rows", Width: 7, Height: 5, Kind: uint32(Deepmap2), Data: deep(px, 7, 5, true, stored)}))
 	f.Add(cartest.Catalog(atlas, cartest.Picture{Name: "part", Layout: layoutLink, Part: &r}))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		if len(b) > 1<<16 {

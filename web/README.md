@@ -42,7 +42,7 @@ have a comma after its last item. A 32-bit app, one whose executable has
 no 64-bit code, is refused, as storyengine refuses it: `a 32-bit iPhone
 app: storyengine needs a 64-bit one`.
 
-An iPhone app has no layouts and resources to draw its look from, and
+An iPhone app has no Android layouts and resources to draw its look from, and
 of its code only what docs/FORMAT.md says is read: its rewind points and
 its speakers' names, but no speakers' colours. So it plays in the
 player's own plain look, with the app's fonts, music and sounds where it

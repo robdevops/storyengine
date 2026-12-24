@@ -21,7 +21,6 @@ import (
 	"time"
 
 	"github.com/robdevops/storyengine/internal/axml"
-	"github.com/robdevops/storyengine/internal/droid"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -1117,12 +1116,12 @@ func mapCheck(b *bytes.Buffer, m *storyMap, st *story.Story, files map[string]bo
 	fmt.Fprintf(b, "%d probes, all: %t\n", len(probes), all)
 	for _, vars := range probes[:min(len(probes), maxMapRenders)] {
 		fmt.Fprintf(b, "%q ", m.key(vars))
-		scr, done, err := m.screen(vars)
+		draw, done, err := m.draw(vars)
 		if err != nil {
 			fmt.Fprintf(b, "%v\n", err)
 			continue
 		}
-		img := droid.Draw(scr, mapWidth)
+		img := draw(mapWidth)
 		done()
 		fmt.Fprintf(b, "%v %x\n", img.Bounds(), sha256.Sum256(img.Pix))
 	}
@@ -1263,6 +1262,9 @@ func nextPick(pick []int, values [][]any) bool {
 // number, and, if the code looks pictures up by name, every drawable:
 // what values never tried may show.
 func mapFiles(m *storyMap, probes []story.Vars, all bool) map[string]bool {
+	if m.ms.ios != nil {
+		return m.ipaMapFiles(probes, all)
+	}
 	out := map[string]bool{}
 	t := m.tables()
 	if t == nil || m.ms.app.files == nil {
@@ -1762,7 +1764,7 @@ func apkKeep(name string, main, code bool, uses slimUses, inkPart func(asset str
 		return keepBase
 	case main && (isAsset && readsAsset(asset) || uses.story[name] || inkPart(asset)):
 		return keepStory
-	case code && (isDex(name) || name == ipaCode || strings.HasPrefix(name, layoutPrefix)):
+	case code && (isDex(name) || name == ipaCode || strings.HasPrefix(name, layoutPrefix) || strings.HasPrefix(name, ipaNibs)):
 		return keepCode
 	case uses.dated && isAssemblyStore(name):
 		return keepCode

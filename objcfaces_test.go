@@ -143,8 +143,8 @@ func TestIPANoFaces(t *testing.T) {
 	car := faceCar("ab_talking", "ab_typing", "bo", "robot")
 	var none objctest.File
 	none.Method("Row", "show:", "v24@0:8@16").Str(2, "bo").Send("imageNamed:").Move(2, 0).Send("setImage:").Ret()
-	deep := cartest.Raw("robot", image.NewNRGBA(image.Rect(0, 0, 1, 1)))
-	deep.Kind = 11
+	unread := cartest.Raw("robot", image.NewNRGBA(image.Rect(0, 0, 1, 1)))
+	unread.Kind = 99
 	for name, c := range map[string]struct {
 		code   *objctest.File
 		styles string
@@ -152,7 +152,7 @@ func TestIPANoFaces(t *testing.T) {
 		why    string
 	}{
 		"none of its own": {facesObjC(true), facesStyles, faceCar("ab_talking", "ab_typing", "bo"), `"robot", is not in the package`},
-		"not read":        {facesObjC(true), facesStyles, cartest.Catalog(cartest.Raw("ab_talking", spots(3)), cartest.Raw("ab_typing", spots(3)), cartest.Raw("bo", spots(3)), deep), `"robot", is not in the package`},
+		"not read":        {facesObjC(true), facesStyles, cartest.Catalog(cartest.Raw("ab_talking", spots(3)), cartest.Raw("ab_typing", spots(3)), cartest.Raw("bo", spots(3)), unread), `"robot", is not in the package`},
 		"damaged":         {facesObjC(true), facesStyles, car[:len(car)-20], "is not in the package"},
 		"no catalog":      {facesObjC(true), facesStyles, nil, "is not in the package"},
 		"no usual one":    {facesObjC(true), strings.Replace(facesStyles, `"usual": 1`, `"usual": 0`, 1), car, "no style with a picture for a line in none"},
