@@ -261,8 +261,36 @@ computer.
 | 52577eaf8ef4 | Lifeline (iPhone), extra 1 | ko | 1/1 | 0 | 0 | 0 |
 | 52577eaf8ef4 | Lifeline (iPhone) | ru | 3/3 | 0 | 0 | 48 |
 | 52577eaf8ef4 | Lifeline (iPhone), extra 1 | ru | 1/1 | 0 | 0 | 0 |
+| fb86ec51ee72 | Missed Messages | en | 4/4 | 0 | 0 | 37 |
+| a1fbe3c96305 | Missed Messages | en | 4/4 | 0 | 0 | 37 |
+| a0159ca4652c | Bury Me, My Love | de | 12/32 | 0 | 0 | 435 |
+| a0159ca4652c | Bury Me, My Love | en | 12/32 | 0 | 0 | 435 |
+| a0159ca4652c | Bury Me, My Love | es | 12/32 | 0 | 0 | 435 |
+| a0159ca4652c | Bury Me, My Love | fr | 12/32 | 0 | 0 | 435 |
+| a0159ca4652c | Bury Me, My Love | it | 12/32 | 0 | 0 | 435 |
+| 3e5e78f5120a | Dead City | en | 2 of 2 | 0 | 0 | 0 |
+| 3e5e78f5120a | Dead City | de | 2 of 2 | 0 | 0 | 0 |
+| 3e5e78f5120a | Dead City | ru | 2 of 2 | 0 | 0 | 0 |
+| 3e5e78f5120a | Dead City | pt | 2 of 2 | 0 | 0 | 0 |
+| 6405991f7a3a | Lifeline 2: Bloodline (iPhone) | zh | 3/3 | 0 | 0 | 83 |
+| 6405991f7a3a | Lifeline 2: Bloodline (iPhone) | de | 3/3 | 0 | 0 | 84 |
+| 6405991f7a3a | Lifeline 2: Bloodline (iPhone) | en | 3/3 | 0 | 0 | 84 |
+| 6405991f7a3a | Lifeline 2: Bloodline (iPhone) | fr | 3/3 | 0 | 0 | 84 |
+| 6405991f7a3a | Lifeline 2: Bloodline (iPhone) | ja | 3/3 | 0 | 0 | 84 |
+| 6405991f7a3a | Lifeline 2: Bloodline (iPhone) | ru | 3/3 | 0 | 0 | 84 |
+| a15e772af0b2 | Lifeline: Silent Night (iPhone) | zh | 4/5 | 0 | 0 | 52 |
+| a15e772af0b2 | Lifeline: Silent Night (iPhone) | de | 4/5 | 0 | 0 | 52 |
+| a15e772af0b2 | Lifeline: Silent Night (iPhone) | en | 4/5 | 0 | 0 | 52 |
+| a15e772af0b2 | Lifeline: Silent Night (iPhone) | fr | 4/5 | 0 | 0 | 52 |
+| a15e772af0b2 | Lifeline: Silent Night (iPhone) | ja | 4/5 | 0 | 0 | 52 |
+| a15e772af0b2 | Lifeline: Silent Night (iPhone) | ko | 4/5 | 0 | 0 | 52 |
+| a15e772af0b2 | Lifeline: Silent Night (iPhone) | ru | 4/5 | 0 | 0 | 52 |
 
-The Dead City package is a Play Store split zip (versionCode 26):
+Missed Messages packages: 3f7f6e5cfc88 (Linux), a1fbe3c96305 (Windows)
+and fb86ec51ee72 (Mac). Older versions: a0159ca4652c, Bury Me, My Love
+1.0.27, and 3e5e78f5120a, Dead City 1.7.14, a single APK.
+
+The other Dead City package is a Play Store split zip (versionCode 26):
 91344b3e0351 is the zip as one owner saved it, and its `base.apk`,
 the same for every copy of that version, is c73f6f594043.
 
