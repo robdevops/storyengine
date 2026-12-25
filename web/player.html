@@ -2464,6 +2464,15 @@ function tweeRender(story, p, e) {
     if (said) { who = said; by = true; } // <<d id>>: the whole line is id's
     said = '';
     if (asking) { input.after = t; asking = false; return; }
+    if (e.chat) { // a chat story's "[ask pet …]" line: its answer is there, or the passage stops at it
+      const m = /^\s*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?\]\s*$/.exec(t);
+      if (m) {
+        if (story.neverAsk[m[1]]) return;
+        if (e.chat.answers.length) e.vars[m[1]] = e.chat.answers.shift(); else e.chat.asked = true;
+        r.lines.push(t); r.speakers.push(null); r.said.push(false); r.pace.push(1);
+        return;
+      }
+    }
     if (!who && story.defSpeaker && !tweeBracketed(t.replace(/<\/?[bi]>/g, '').trim())) { who = story.defSpeaker; by = true; }
     t = t.replace(/[| \t]+$/, ''); // a "|" between or after choices is no text
     if (t) {
@@ -2482,6 +2491,7 @@ function tweeRender(story, p, e) {
   let pcs = tweeSplit(body);
   if (story.joined) pcs = tweeJoinedCut(pcs); // up to and including its first line with a link outside any <<if>>
   for (const pc of pcs) {
+    if (e.chat && e.chat.asked) break;
     if ((pc.kind === 'text' || pc.kind === 'verbatim') && active()) between.push(pc.text);
     if (pc.kind === 'text') {
       // a "[[" with no "]]" on its line, a link broken by a typo, is left out with the rest of its line
@@ -2500,9 +2510,11 @@ function tweeRender(story, p, e) {
       }
       if (!active() || silent > 0) continue;
       let t = tweeTags(text, paired, true, sp);
-      t = t.replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (m, nm) => (Object.prototype.hasOwnProperty.call(e.vars, nm) ? tweeFormat(e.vars[nm]) : m));
+      const valued = (t) => t.replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (m, nm) => (Object.prototype.hasOwnProperty.call(e.vars, nm) ? tweeFormat(e.vars[nm]) : m));
+      if (!e.chat) t = valued(t);
       t.split('\n').forEach((part, i) => {
         if (i > 0) flush();
+        if (e.chat) part = e.chat.asked ? '' : valued(part.replace(/^(\s*\[ask )\$/, '$1')); // each line after the [ask] before it
         line += part;
       });
     } else if (pc.kind === 'verbatim') {
@@ -2623,7 +2635,7 @@ const APP_END_MARK = /^(game_?over|게임 ?오버)$/iu;
 function tweeEndMark(story, t) {
   const x = t.replace(/<\/?[bi]>/g, '').trim();
   const words = x.replace(/\s+/g, " ");
-  if (APP_END_MARK.test(words)) return true;
+  if (!story.chat && APP_END_MARK.test(words)) return true;
   const lx = x.toLowerCase();
   return story.endMarks.some((m) => m.toLowerCase() === lx);
 }
@@ -16649,6 +16661,1016 @@ function uniMediaIn(r, e, m) {
 }
 // A picture that fills its frame, and no more, whatever its shape.
 function uniFill(im) { const up = im.n.up; im.n.sc.fill(1); im.n.hook = (n, x) => { const q = UC.ui.picture(im); if (!x || !q || !q.w || !up) return; const k = Math.max(up.w / q.w, up.h / q.h); n.w = q.w * k; n.h = q.h * k; n.x = (up.w - n.w) / 2; n.y = (up.h - n.h) / 2; }; }
+
+/* CHATS-BEGIN */
+/* ---------- chat stories: a player of compiled ink (inkVersion 16 to 21), a port of storyengine's internal/ink ----------
+   As there: no functions, tunnels, threads, lists, shuffles or random numbers. Tags are left out of the text, and each
+   line stops at its end, so that a variable set then is seen by all that comes after. */
+const INKPLAY = (() => {
+  const CMD = new Set(["ev", "out", "/ev", "du", "pop", "~ret", "->->", "str", "/str", "nop", "choiceCnt", "turns", "turn", "readc", "rnd", "srnd", "visit", "seq", "thread", "done", "end", "listInt", "range", "lrnd", "#", "/#", "void"]);
+  const NATIVE = new Set(["+", "-", "*", "/", "%", "_", "==", ">", "<", ">=", "<=", "!=", "!", "&&", "||", "MAX", "MIN", "?", "!?", "^", "LIST_INVERT", "LIST_ALL", "LIST_MIN", "LIST_MAX", "LIST_COUNT", "LIST_VALUE", "POW", "FLOOR", "CEILING", "INT", "FLOAT"]);
+  // what an author's ink can't have, and what to call it
+  const NOT = { "~ret": "function", "->->": "tunnel", thread: "thread", rnd: "random", srnd: "random", seq: "sequence-shuffle", turn: "turns", listInt: "list", range: "list", lrnd: "list",
+    "?": "list", "!?": "list", "^": "list", LIST_INVERT: "list", LIST_ALL: "list", LIST_MIN: "list", LIST_MAX: "list", LIST_COUNT: "list", LIST_VALUE: "list", POW: "float", FLOOR: "float", CEILING: "float", INT: "float", FLOAT: "float" };
+  const DECL = "global decl", MAX_STEPS = 1e6;
+  const INT = 0, FLOAT = 1, STR = 2, DIVERT = 3, VOID = 4;
+  class InkError extends Error {}
+  const fail = (m) => { throw new InkError(m); };
+
+  // JSON with its whole and other numbers told apart: 1.0 is {"\x01f": 1}.
+  const parseJson = (text) => JSON.parse(stripBom(text).replace(/"(?:\\[^]|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, (m) => (/^[^"]*[.eE]/.test(m) ? `{"\\u0001f":${m}}` : m)));
+
+  // The program: a tree of objects {k: kind, p: parent, i: place in it, -1 for a part only named, …}.
+  function load(doc) {
+    if (!doc || typeof doc !== "object" || Array.isArray(doc)) throw new Error("the file is not an ink story");
+    const v = doc.inkVersion;
+    if (!Number.isInteger(v)) throw new Error("ink: no inkVersion");
+    if (v < 16 || v > 21) throw new Error("ink: inkVersion " + v + " is not supported (only 16 to 21)");
+    if (!Array.isArray(doc.root)) throw new Error("ink: no root");
+    const refused = {}, choices = [];
+    const no = (k) => { refused[k] = (refused[k] || 0) + 1; };
+    const container = (arr) => {
+      if (!arr.length) throw new Error("ink: a container with no end");
+      const c = { k: "box", c: [], named: new Map(), only: [], f: 0, name: "" };
+      for (const t of arr.slice(0, -1)) {
+        const o = object(t);
+        o.p = c; o.i = c.c.length; c.c.push(o);
+        if (o.k === "box" && o.name) c.named.set(o.name, o);
+      }
+      const meta = arr[arr.length - 1];
+      if (meta && typeof meta === "object") for (const k of Object.keys(meta)) {
+        if (k === "#f") c.f = meta[k] | 0;
+        else if (k === "#n") c.name = String(meta[k]);
+        else {
+          if (!Array.isArray(meta[k])) throw new Error("ink: a part that is no container");
+          const o = container(meta[k]);
+          o.name = k; o.p = c; o.i = -1; c.only.push(o); c.named.set(k, o);
+        }
+      }
+      return c;
+    };
+    const object = (t) => {
+      if (Array.isArray(t)) return container(t);
+      if (typeof t === "number") return { k: "val", v: { t: INT, v: t | 0 } };
+      if (typeof t === "boolean") return { k: "val", bool: true, v: { t: INT, v: t ? 1 : 0 } };
+      if (typeof t === "string") {
+        if (t[0] === "^" && t.length >= 1 && t !== "^") return { k: "text", v: { t: STR, v: t.slice(1) } };
+        if (t === "^") return { k: "text", v: { t: STR, v: "" } };
+        if (t === "\n") return { k: "text", nl: true, v: { t: STR, v: "\n" } };
+        if (t === "<>" || t === "G<" || t === "G>") return { k: "glue", g: t };
+        if (CMD.has(t)) { if (NOT[t]) no(NOT[t]); return { k: "cmd", n: t }; }
+        if (t === "L^") t = "^";
+        if (NATIVE.has(t)) { if (NOT[t]) no(NOT[t]); return { k: "op", n: t }; }
+        throw new Error("ink: an unknown token " + JSON.stringify(t.slice(0, 20)));
+      }
+      if (!t) throw new Error("ink: an empty token");
+      if ("\x01f" in t) return { k: "val", v: { t: FLOAT, v: Math.fround(t["\x01f"]) } };
+      if ("^->" in t) return { k: "val", v: { t: DIVERT, v: String(t["^->"]) } };
+      if ("^var" in t) { no("function"); return { k: "bad" }; }
+      if ("->" in t) return { k: "go", to: t.var ? null : String(t["->"]), v: t.var ? String(t["->"]) : null, cond: !!t.c };
+      if ("f()" in t) { no("function"); return { k: "bad" }; }
+      if ("->t->" in t) { no("tunnel"); return { k: "bad" }; }
+      if ("x()" in t) { no("external"); return { k: "bad" }; }
+      if ("*" in t) { const o = { k: "choice", to: String(t["*"]), f: t.flg === undefined ? 16 : t.flg | 0 }; choices.push(o); return o; }
+      if ("VAR?" in t) return { k: "get", n: String(t["VAR?"]) };
+      if ("CNT?" in t) return { k: "count", to: String(t["CNT?"]) };
+      if ("VAR=" in t || "temp=" in t) return { k: "set", n: String("VAR=" in t ? t["VAR="] : t["temp="]), global: "VAR=" in t, fresh: !t.re };
+      if ("#" in t) return { k: "tag", text: String(t["#"]) };
+      if ("list" in t) { no("list"); return { k: "bad" }; }
+      throw new Error("ink: an unknown object");
+    };
+    const root = container(doc.root);
+    const what = Object.keys(refused).sort().map((k) => k + " (" + refused[k] + ")");
+    if (what.length) throw new Error("ink: the player cannot play " + what.join(", "));
+    const link = (o) => {
+      o.path = !o.p ? "" : (o.p.p ? o.p.path + "." : "") + (o.name || o.i);
+      if (o.k === "box") { o.c.forEach(link); o.only.forEach(link); }
+    };
+    link(root);
+    // resolve is the object a path names, seen from o; from the root with none
+    const resolve = (path, o) => {
+      const rel = path[0] === "." && !!o, steps = path.replace(/^\./, "").split(".").filter(Boolean);
+      let at = root;
+      if (rel) { at = o; if (o.k !== "box") { if (steps[0] !== "^") return null; at = o.p; steps.shift(); } }
+      for (const s of steps) {
+        if (!at || at.k !== "box") return null;
+        at = /^\d+$/.test(s) ? at.c[+s] : s === "^" ? at.p : at.named.get(s);
+      }
+      return at || null;
+    };
+    const walk = (o) => {
+      if (o.k === "go" ? o.to !== null : o.k === "choice" || o.k === "count") o.at = resolve(o.to, o);
+      if (o.k === "box") { o.c.forEach(walk); o.only.forEach(walk); }
+    };
+    walk(root);
+    const decl = new Map(), gd = root.named.get(DECL);
+    if (gd) { let last = null; for (const o of gd.c) { if (o.k === "val") last = o.v.t; else if (o.k === "cmd" && o.n === "str") last = STR; else if (o.k === "set") decl.set(o.n, last); } }
+    return { root, resolve, decl, choices };
+  }
+
+  // The tags the file begins with.
+  function topTags(p) {
+    let at = p.root;
+    while (at.c.length && at.c[0].k === "box") at = at.c[0];
+    const out = [];
+    let tag = null;
+    for (const o of at.c) {
+      if (o.k === "tag") out.push(o.text.trim());
+      else if (o.k === "cmd" && o.n === "#") tag = "";
+      else if (o.k === "cmd" && o.n === "/#") { out.push((tag || "").trim()); tag = null; }
+      else if (tag !== null && o.k === "text") tag += o.v.v;
+      else if (tag === null && o.k === "text" && !o.v.v.trim()) continue;
+      else break;
+    }
+    return out;
+  }
+
+  /* values */
+  const floatText = (f) => {
+    if (Number.isNaN(f)) return "NaN";
+    if (!isFinite(f)) return f > 0 ? "Infinity" : "-Infinity";
+    if (f === 0) return "0";
+    let [m, e] = f.toExponential(6).split("e");
+    e = +e;
+    if (e < -5 || e >= 7) return m.replace(/\.?0+$/, "") + "E" + (e < 0 ? "-" : "+") + String(Math.abs(e)).padStart(2, "0");
+    return String(Number(f.toPrecision(7)).toFixed(Math.max(0, 6 - e))).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+  };
+  const text = (v) => (v.t === FLOAT ? floatText(v.v) : v.t === VOID ? "" : v.t === DIVERT ? "DivertTargetValue(" + v.v + ")" : String(v.v));
+  const truthy = (v) => { if (v.t === DIVERT) fail("a divert target used as a condition"); return v.t === VOID ? false : v.t === STR ? v.v !== "" : v.v !== 0; };
+  const cast = (v, t) => (v.t === t ? v : t === FLOAT && v.t === INT ? { t, v: Math.fround(v.v) } : t === STR && v.t < STR ? { t, v: text(v) } : fail("a value of the wrong kind"));
+  const bool = (b) => ({ t: INT, v: b ? 1 : 0 });
+  function native(name, args) {
+    let top = INT;
+    for (const a of args) { if (a.t === VOID) fail("an operation on nothing"); top = Math.max(top, a.t); }
+    const [x, y] = args.map((a) => cast(a, top).v);
+    const cannot = () => fail("cannot perform " + name);
+    if (top === INT || top === FLOAT) {
+      const n = (v) => ({ t: top, v: top === INT ? v | 0 : Math.fround(v) });
+      if (args.length === 1) return name === "_" ? n(-x) : name === "!" ? bool(x === 0) : cannot();
+      switch (name) {
+        case "+": return n(x + y);
+        case "-": return n(x - y);
+        case "*": return top === INT ? { t: INT, v: Math.imul(x, y) } : n(x * y);
+        case "/": if (top === INT && y === 0) fail("division by zero"); return top === INT ? n(Math.trunc(x / y)) : n(x / y);
+        case "%": if (top === INT && y === 0) fail("division by zero"); return n(x % y);
+        case "==": return bool(x === y);
+        case "!=": return bool(x !== y);
+        case ">": return bool(x > y);
+        case "<": return bool(x < y);
+        case ">=": return bool(x >= y);
+        case "<=": return bool(x <= y);
+        case "&&": return bool(x !== 0 && y !== 0);
+        case "||": return bool(x !== 0 || y !== 0);
+        case "MAX": return n(Math.max(x, y));
+        case "MIN": return n(Math.min(x, y));
+      }
+      return cannot();
+    }
+    if (args.length !== 2) return cannot();
+    if (top === STR) return name === "+" ? { t: STR, v: x + y } : name === "==" ? bool(x === y) : name === "!=" ? bool(x !== y) : cannot();
+    return name === "==" ? bool(x === y) : cannot();
+  }
+
+  /* one play: s is all of it, copied whole for the look past a line's end and for clone() */
+  const spaces = (t) => /^[ \t]*$/.test(t);
+  const isNL = (it) => it.k === "text" && it.t === "\n", says = (it) => it.k === "text" && it.t !== "\n" && !spaces(it.t);
+  const copy = (s) => Object.assign({}, s, { temps: new Map(s.temps), ev: s.ev.slice(), out: s.out.slice(), choices: s.choices.slice(), visits: new Map(s.visits), turns: new Map(s.turns), vars: new Map(s.vars) });
+  class Play {
+    constructor(p) {
+      this.p = p;
+      this.s = { box: p.root, i: 0, inEx: false, temps: new Map(), prev: null, ev: [], out: [], choices: [], visits: new Map(), turns: new Map(), turn: -1, vars: new Map(), to: null, safe: false, tag: 0, err: null, end: "" };
+      const gd = p.root.named.get(DECL);
+      if (gd) {
+        const { box, i } = this.s;
+        this.goto(gd); this.run();
+        if (this.s.err) throw new Error("ink: " + this.s.err);
+        Object.assign(this.s, { box, i });
+      }
+      this.s.end = ""; this.s.out = [];
+    }
+    clone() { const o = Object.create(Play.prototype); o.p = this.p; o.s = copy(this.s); return o; }
+    get cur() { const s = this.s; return s.box && s.i < s.box.c.length ? s.box.c[s.i] : null; }
+    point(o) {
+      const s = this.s;
+      if (!o) { s.box = null; s.i = 0; } else if (o.p && o.i >= 0) { s.box = o.p; s.i = o.i; } else if (o.k === "box") { s.box = o; s.i = 0; } else { s.box = null; s.i = 0; }
+    }
+    get more() { return !!this.cur && !this.s.err; }
+    // error is what stopped the play, other than running out of content
+    get error() { return this.s.err && this.s.end !== "ran out" ? this.s.err : null; }
+    get offered() { return this.more ? [] : this.s.choices.filter((c) => !(c.cp.f & 8)); }
+    choose(i) {
+      const c = this.offered[i], s = this.s;
+      if (!c) throw new Error("ink: no such choice");
+      Object.assign(s, { box: c.box, i: c.i, inEx: c.inEx, prev: c.prev, temps: new Map(c.temps), end: "" });
+      this.goto(c.cp.at);
+    }
+    goto(o) { const s = this.s; s.choices = []; this.point(o); s.turn++; this.entered(); }
+    // next is the next line, its end included; null if there is none
+    next() { if (!this.more) return null; const t = this.run(); if (this.error) throw new Error("ink: " + this.error); return t; }
+    run() {
+      this.s.out = []; this.s.safe = false;
+      try {
+        let snap = null;
+        for (let n = 0; ; n++) {
+          if (n === MAX_STEPS) fail("no line in " + MAX_STEPS + " steps: a loop with no way out");
+          this.step();
+          if (!this.more) this.followDefault();
+          if (!this.s.out.some((it) => it.k === "str")) {
+            if (snap) {
+              const t = this.text(), was = snap.was;
+              if (t !== was) {
+                if (t.length >= was.length && t[was.length - 1] === "\n") { this.s = snap.s; snap = null; break; }
+                snap = null;
+              }
+            }
+            if (this.endsLine() && this.more && !snap) snap = { s: copy(this.s), was: this.text() };
+          }
+          if (!this.more) break;
+        }
+        if (snap) this.s = snap.s;
+        if (!this.more && !this.s.choices.length && !this.s.safe) { this.s.end = "ran out"; fail("ran out of content"); }
+      } catch (e) {
+        if (!(e instanceof InkError)) throw e;
+        this.s.err = e.message;
+        if (!this.s.end) this.s.end = "error";
+        this.stop();
+      }
+      this.s.safe = false;
+      return this.text();
+    }
+    stop() { const s = this.s; s.choices = []; this.point(null); s.prev = null; s.safe = true; }
+    followDefault() {
+      const cs = this.s.choices;
+      if (cs.length && cs.every((c) => c.cp.f & 8)) this.goto(this.target(cs[0].cp));
+    }
+    target(cp) { return cp.at && cp.at.k === "box" ? cp.at : fail("a choice that leads nowhere"); }
+    step() {
+      let o = this.cur;
+      if (!o) return;
+      const s = this.s;
+      while (o.k === "box") {
+        this.visit(o, true);
+        if (!o.c.length) break;
+        s.box = o; s.i = 0; o = o.c[0];
+      }
+      let push = !this.logic(o);
+      if (!this.cur) return;
+      if (o.k === "choice") { const c = this.choice(o); if (c) s.choices.push(c); push = false; }
+      if (o.k === "box") push = false;
+      if (push) {
+        if (s.inEx) { if (!o.v) fail("a value that is none"); s.ev.push(o.v); }
+        else if (o.k === "text") this.write(o.v.v);
+        else if (o.k === "glue") this.put({ k: "glue", o });
+        else this.put({ k: "value" });
+      }
+      // on to what comes next
+      s.prev = this.cur;
+      if (s.to) { const t = s.to; s.to = null; this.point(t); this.entered(); if (this.cur) return; }
+      if (!s.box) return;
+      s.i++;
+      while (s.i >= s.box.c.length) {
+        if (!s.box.p || s.box.i < 0) { s.box = null; return; }
+        s.i = s.box.i + 1; s.box = s.box.p;
+      }
+    }
+    visit(o, start) {
+      const s = this.s;
+      if ((o.f & 4) && !start) return;
+      if (o.f & 1) s.visits.set(o, (s.visits.get(o) || 0) + 1);
+      if (o.f & 2) s.turns.set(o, s.turn);
+    }
+    entered() {
+      const cur = this.cur, around = new Set();
+      if (!cur) return;
+      let p = this.s.prev;
+      if (p && p.k !== "box") p = p.p;
+      for (; p; p = p.p) around.add(p);
+      let o = cur;
+      for (p = o.p; p && !around.has(p); p = p.p) { this.visit(p, p.c.length > 0 && p.c[0] === o); o = p; }
+    }
+    pop() { const s = this.s; return s.ev.length ? s.ev.pop() : fail("nothing on the evaluation stack"); }
+    visits(o) { return o.f & 1 ? this.s.visits.get(o) || 0 : fail("visits that are not counted"); }
+    choice(cp) {
+      const s = this.s, str = () => { const v = this.pop(); return v.t === STR ? v.v : fail("a choice whose text is no text"); };
+      let show = !(cp.f & 1) || truthy(this.pop()), only = "", start = "";
+      if (cp.f & 4) only = str();
+      if (cp.f & 2) start = str();
+      if ((cp.f & 16) && this.visits(this.target(cp)) > 0) show = false;
+      return show ? { cp, text: start + only, box: s.box, i: s.i, inEx: s.inEx, temps: new Map(s.temps), prev: s.prev } : null;
+    }
+    value(path) { return this.p.resolve(path) || fail("a divert to nowhere: " + path); }
+    box(v) { if (v.t !== DIVERT) fail("a divert target was expected"); const o = this.value(v.v); return o.k === "box" ? o : fail("a divert target that is no container"); }
+    logic(o) {
+      const s = this.s;
+      switch (o.k) {
+        case "go":
+          if (o.cond && !truthy(this.pop())) return true;
+          if (o.v !== null) { const v = this.get(o.v); if (v.t !== DIVERT) fail("a divert to a variable that holds no target"); s.to = this.value(v.v); }
+          else s.to = o.at || fail("a divert to nowhere: " + o.to);
+          return true;
+        case "cmd": this.command(o); return true;
+        case "tag": return true;
+        case "set": {
+          const v = this.pop(), global = o.fresh ? o.global : s.vars.has(o.n);
+          if (global) s.vars.set(o.n, v);
+          else { if (!o.fresh && !s.temps.has(o.n)) fail("no variable " + o.n); s.temps.set(o.n, v); }
+          return true;
+        }
+        case "get": s.ev.push(this.get(o.n)); return true;
+        case "count": if (!o.at || o.at.k !== "box") fail("a count of nothing"); s.ev.push({ t: INT, v: this.visits(o.at) }); return true;
+        case "op": {
+          const n = ["_", "!"].includes(o.n) ? 1 : 2;
+          if (s.ev.length < n) fail("too few values");
+          s.ev.push(native(o.n, s.ev.splice(-n)));
+          return true;
+        }
+      }
+      return false;
+    }
+    get(n) { const s = this.s; return s.vars.get(n) || s.temps.get(n) || fail("no variable " + n); }
+    command(o) {
+      const s = this.s, num = (v) => s.ev.push({ t: INT, v });
+      switch (o.n) {
+        case "ev": if (s.inEx) fail("already in an expression"); s.inEx = true; break;
+        case "/ev": if (!s.inEx) fail("not in an expression"); s.inEx = false; break;
+        case "out": if (s.ev.length) { const v = s.ev.pop(); if (v.t !== VOID) this.write(text(v)); } break;
+        case "du": if (!s.ev.length) fail("nothing on the evaluation stack"); s.ev.push(s.ev[s.ev.length - 1]); break;
+        case "pop": this.pop(); break;
+        case "str": this.put({ k: "str" }); if (!s.inEx) fail("a string outside an expression"); s.inEx = false; break;
+        case "/str": {
+          let i = s.out.length - 1;
+          while (i >= 0 && s.out[i].k !== "str") i--;
+          const t = s.out.slice(i + 1).filter((it) => it.k === "text").map((it) => it.t).join("");
+          s.out.length = Math.max(i, 0);
+          s.inEx = true; s.ev.push({ t: STR, v: t });
+          break;
+        }
+        case "choiceCnt": num(s.choices.length); break;
+        case "turns": { const b = this.box(this.pop()); if (!(b.f & 2)) fail("turns that are not counted"); num(s.turns.has(b) ? s.turn - s.turns.get(b) : -1); break; }
+        case "readc": num(this.visits(this.box(this.pop()))); break;
+        case "visit": num(this.visits(s.box) - 1); break;
+        case "done": s.safe = true; this.point(null); s.end = "done"; break;
+        case "end": this.stop(); s.end = "end"; break;
+        case "void": s.ev.push({ t: VOID }); break;
+        case "nop": break;
+        case "#": s.tag = 1 + s.out.filter((it) => it.k === "str").length; break;
+        case "/#": s.tag = 0; break;
+        default: fail("a command it can't run: " + o.n);
+      }
+    }
+    /* the output: text, line ends and glue */
+    text() { return this.s.out.filter((it) => it.k === "text").map((it) => it.t).join(""); }
+    glueAt() { const out = this.s.out; for (let i = out.length - 1; i >= 0; i--) { if (out[i].k === "glue") return i; if (out[i].k === "str") return -1; } return -1; }
+    endsLine() { const out = this.s.out; for (let i = out.length - 1; i >= 0; i--) { if (out[i].k === "str") return false; if (isNL(out[i])) return true; if (says(out[i])) return false; } return false; }
+    write(t) {
+      const s = this.s;
+      if (s.tag > 0 && s.tag === 1 + s.out.filter((it) => it.k === "str").length) return;
+      const m = /^[ \t]*\n[ \t\n]*/.exec(t); // the spaces it starts with, if they have a line end: apart
+      if (!m) return this.put({ k: "text", t });
+      const first = t.indexOf("\n"); // (what follows is dropped, as ink's own runtime has it)
+      if (first > 0) this.put({ k: "text", t: t.slice(0, first) });
+      this.put({ k: "text", t: "\n" });
+    }
+    put(it) {
+      const s = this.s;
+      if (it.k === "glue") {
+        const g = it.o.g;
+        let right = null;
+        if (g === "G<") for (let i = s.out.length - 1; i >= 0; i--) { const x = s.out[i]; if (x.k === "glue" && x.o.g === "G>" && x.o.p === it.o.p) { right = x.o; break; } if (x.k === "str") break; }
+        if (g !== "G>") this.trimLines(right);
+        if (g === "G<") return;
+      } else if (it.k === "text") {
+        const g = this.glueAt();
+        if (g !== -1) {
+          if (it.t === "\n") { s.out = s.out.filter((x, k) => k < g || x.k !== "text" || says(x)); return; }
+          if (says(it)) for (let i = s.out.length - 1; i >= 0 && s.out[i].k !== "str"; i--) if (s.out[i].k === "glue") s.out.splice(i, 1);
+        } else if (it.t === "\n" && (this.endsLine() || !s.out.some((x) => x.k === "text"))) return;
+      }
+      s.out.push(it);
+    }
+    trimLines(right) {
+      const s = this.s;
+      let line = -1, at = -1, seen = false;
+      for (let i = s.out.length - 1; i >= 0; i--) {
+        const x = s.out[i];
+        if (x.k === "str" || says(x)) { seen = true; if (!right) break; continue; }
+        if (right && x.k === "glue" && x.o === right) { at = i; break; }
+        if (isNL(x) && !seen) line = i;
+      }
+      if (line >= 0) s.out = s.out.filter((x, k) => k < line || x.k !== "text");
+      if (right && at > -1) s.out = s.out.filter((x, k) => k < at || !(x.k === "glue" && x.o.g === "G>"));
+    }
+  }
+  return { parseJson, load, topTags, Play, floatText, DECL, INT, FLOAT, STR };
+})();
+
+/* ---------- chat stories: the engine, a port of storyengine's story/chat.go, chattwee.go and chatink.go ----------
+   A story whose lines are messages, "Alice: text", and bracket lines, "[picture gate.png]" (docs/FORMAT.md, "The
+   chat format"), the same from Twee and from ink. webchat_test.go plays both this and storyengine's own. */
+const CHATS = (() => {
+  const ME = "Me", UNKNOWN = "\x01", MAX_SKIP = 5000, BUDGET = 10000, HOPS = 1000, MIN_BUSY = 30000, DAY = 86400;
+  const LENGTH = /^(?:[0-9]+(?:\.[0-9]+)?[smhd])+$/, ASK_LINE = /^\s*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?\]\s*$/, ASK_VAR = /^(\s*\[ask )\$/;
+  // "X is busy", by language, as storyengine's chatBusy has it
+  const BUSY = { "": "X is busy", en: "X is busy", de: "X ist beschäftigt", fr: "X n'est pas disponible", es: "X no puede responder ahora", "es-419": "X no puede responder ahora", it: "X non può rispondere ora", pt: "X não pode responder agora",
+    nl: "X is bezig", pl: "X nie może teraz odpisać", sv: "X är upptagen", tr: "X meşgul", ru: "X не может сейчас ответить", uk: "X не може зараз відповісти", ja: "Xは取り込み中です", ko: "X 님은 지금 바빠요", zh: "X正在忙" };
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  // a length, 5s or 1h30m, in milliseconds; null for none
+  function span(s) {
+    if (!LENGTH.test(s)) return null;
+    let n = 0;
+    for (const m of s.matchAll(/([0-9.]+)([smhd])/g)) n += Number(m[1]) * { s: 1e3, m: 6e4, h: 36e5, d: 864e5 }[m[2]];
+    return n > 30 * 864e5 ? null : n;
+  }
+  const inner = (s) => s.substring(1, s.length - 1);
+  const cut = (s, by) => { const i = s.indexOf(by); return i < 0 ? [s, "", false] : [s.slice(0, i), s.slice(i + by.length), true]; };
+  const shown = (t) => t.replace(/\t/g, " ").replace(/[\x00-\x1f\x7f-\x9f]/g, "");
+
+  // A line, read: {k: a bracket line's word, or say, joined, left, status; who, text, file, name, people, wait, waits, clock}.
+  function readLine(line, cast) {
+    line = line.trim();
+    let who = "";
+    const m = /^([^:\[\]]{1,40}):\s+(.+)$/u.exec(line);
+    if (m) { const n = m[1].trim(); if (n === ME || cast(n)) { who = n; line = m[2].trim(); } }
+    const say = { k: "say", who, text: line };
+    if (!tweeBracketed(line)) return say;
+    const inside = inner(line).trim(), [word, more] = cut(inside, " "), rest = more.trim();
+    let [title, after, colon] = cut(rest, ":");
+    title = title.trim(); after = after.trim();
+    if (rest) {
+      if (word === "picture" || word === "voice" || word === "video") return { k: word, who, file: title, text: after };
+      if (word === "location") return { k: word, who, text: rest };
+    }
+    if (who) return say; // any other line of a speaker's is what they say
+    if (rest) switch (word) {
+      case "chat": return { k: word, text: rest };
+      case "group": return { k: word, text: title, people: colon ? after.split(",").map((n) => n.trim()).filter(Boolean) : null };
+      case "delay": case "later": return { k: word, wait: span(rest) || 0 };
+      case "time": { const t = /^([01]?[0-9]|2[0-3]):([0-5][0-9])$/.exec(rest); if (t) return { k: word, clock: t[1] * 60 + +t[2] }; break; }
+      case "day": case "question": case "checkpoint": return { k: word, text: rest };
+      case "ask": { const a = /^\$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?$/.exec(rest); if (a) return { k: word, name: a[1], text: (a[2] || "").trim() }; break; }
+      case "ending": return { k: word, name: title, text: after };
+    }
+    for (const move of ["joined", "left"]) if (inside.endsWith(" " + move)) {
+      const n = inside.slice(0, -move.length - 1).trim();
+      if (move === "joined" || cast(n)) return { k: move, name: n, text: inside };
+    }
+    const i = inside.lastIndexOf(" "), w = i > 0 ? span(inside.slice(i + 1)) : null;
+    return w === null ? { k: "status", text: inside } : { k: "status", text: inside.slice(0, i).trim(), wait: w, waits: true };
+  }
+
+  /* a Twee story as a source of lines */
+  const html = (t) => t.replace(/<\/?b>/g, "**").replace(/<\/?i>/g, "_").replace(/&(?:amp|lt|gt|quot|apos|nbsp|#[0-9]{1,7}|#x[0-9a-f]{1,6});/gi, (m) => {
+    const n = inner(m).toLowerCase(), named = { amp: "&", lt: "<", gt: ">", quot: "\x22", apos: "\x27", nbsp: "\u00a0" }[n];
+    if (named) return named;
+    const c = n[1] === "x" ? parseInt(n.slice(2), 16) : +n.slice(1);
+    return c > 0 && c < 0x110000 && !(c >= 0xd800 && c < 0xe000) ? String.fromCodePoint(c) : m;
+  });
+  const settingsOf = (s) => (s.passages.has("StorySettings") ? s.passages.get("StorySettings").body.split("\n") : []);
+  const isChat = (lines) => { let on = false; for (const l of lines) { const [k, v] = cut(l, ":"); if (k.trim().toLowerCase() === "format") on = v.trim().toLowerCase() === "chat"; } return on; };
+  function twee(text) {
+    const s = parseTwee(text), settings = settingsOf(s);
+    if (!isChat(settings)) return null;
+    if (!s.passages.has("Start") && s.passages.has("StoryData")) { // Twine names the first passage there
+      let d = "";
+      try { d = JSON.parse(s.passages.get("StoryData").body).start; } catch (e) { /* none */ }
+      if (s.passages.has(d) && !TWEE_SPECIAL.has(d)) { s.checkpoints = s.checkpoints.filter((c) => c.target !== s.start && c.target !== d); s.start = d; }
+    }
+    s.chat = true; s.speakers = null; s.defSpeaker = "";
+    const marks = new Map(), ends = new Map();
+    for (const c of s.checkpoints) if (c.target !== s.start) marks.set(c.target, (c.text || "").trim());
+    const es = s.passages.get("StoryEndings");
+    if (es) for (const l of tweeScanLinks(es.body)) if (s.passages.has(l.target)) {
+      let t = l.target;
+      while (s.cont[t]) t = s.cont[t];
+      if (!ends.has(t)) ends.set(t, l.text.trim() === l.target ? "" : l.text.trim());
+    }
+    const written = () => {
+      const out = [];
+      for (const name of s.order) {
+        if (TWEE_SPECIAL.has(name)) continue;
+        let b = "";
+        for (const pc of tweeSplit(s.passages.get(name).body)) {
+          if (pc.kind === "text") b += pc.text;
+          else if (pc.kind === "macro") {
+            if (tweePrinted(pc.text) !== null) b += UNKNOWN;
+            else { const [m, rest] = tweeMacroName(pc.text), inp = m === "textinput" && tweeInput(rest); if (inp) b += "[ask " + inp.v + " " + inp.text + "]"; }
+          }
+        }
+        for (const l of b.split("\n")) { const t = l.replace(ASK_VAR, "$1").trim().replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, UNKNOWN); if (t) out.push(t); }
+        if (marks.has(name)) out.push("[checkpoint " + marks.get(name) + "]");
+        if (ends.get(name)) out.push("[ending " + ends.get(name) + "]");
+      }
+      return out;
+    };
+    const lines = written();
+    return { title: s.title, settings, lines, hasVar: () => true, open: (seed, kept) => new TweePlay({ s, marks, ends }, seed, kept),
+      digest: textPrint(s.start + "\0" + Array.from(s.passages.keys()).sort().filter((n) => n !== "StoryTitle" && n !== "StoryData").map((n) => n + "\0" + s.passages.get(n).body).join("\0\0")) };
+  }
+  class TweePlay {
+    constructor(c, seed, kept) {
+      Object.assign(this, { c, seed: seed >>> 0, vars: {}, visits: {}, prev: "", entered: 0, here: "", answers: [], line: 0, at: null });
+      const init = c.s.passages.get("StoryInit");
+      if (init) this.render(init, this.vars, null);
+      this.setKept(kept);
+      this.enter(c.s.start);
+    }
+    clone() { return Object.assign(Object.create(TweePlay.prototype), this); }
+    render(p, vars, chat) {
+      const rand = tweeRng({ r: (this.seed + Math.imul(this.entered, 0x9E3779B1)) >>> 0 });
+      return tweeRender(this.c.s, p, { vars, seen: Object.assign({}, this.visits), temp: {}, here: p.name, rand, prev: this.prev, chat });
+    }
+    enter(name) {
+      this.visits = Object.assign({}, this.visits, { [name]: (this.visits[name] || 0) + 1 });
+      this.entered++; this.here = name; this.answers = []; this.line = 0; this.at = null;
+    }
+    leave(name) {
+      const { cont, origin } = this.c.s;
+      this.vars = this.at.vars;
+      if (cont[this.here] !== name) this.prev = origin[this.here] || this.here;
+      this.enter(name);
+    }
+    show() {
+      if (this.at) return this.at;
+      const { s, marks, ends } = this.c, p = s.passages.get(this.here);
+      if (!p) throw new Error('a link to "' + this.here.slice(0, 60) + '", which isn\'t a passage');
+      const at = { vars: Object.assign({}, this.vars), lines: [] }, chat = { answers: this.answers.slice(), asked: false };
+      let r = this.render(p, at.vars, chat);
+      at.asked = chat.asked;
+      if (marks.has(this.here)) at.lines.push("[checkpoint " + marks.get(this.here) + "]");
+      let busy = null;
+      if (r.ownBusy && !at.asked) busy = r.lines.pop();
+      for (const l of r.lines) if (l.trim()) at.lines.push(html(l));
+      if (!at.asked && ends.has(this.here)) { r = { end: true }; busy = null; if (ends.get(this.here)) at.lines.push("[ending " + ends.get(this.here) + "]"); }
+      const secs = (ms) => String(ms / 1000) + "s";
+      if (!at.asked) {
+        if (r.input) at.lines.push(("[ask " + r.input.v + " " + html(r.input.ask || r.input.text)).trim() + "]");
+        else if (busy !== null) at.lines.push(html(busy).replace(/\]$/, "") + " " + secs(r.delay) + "]"); // [[delay 25m^Alice is busy|Next]]
+        else if (r.delay > 0) at.lines.push("[delay " + secs(r.delay) + "]");
+      }
+      at.r = r;
+      return (this.at = at);
+    }
+    next() {
+      for (let n = 0; n < HOPS; n++) {
+        const at = this.show();
+        if (this.line < at.lines.length) return at.lines[this.line++];
+        if (at.asked || !at.r.next) return null;
+        this.leave(at.r.next);
+      }
+      throw new Error('passage "' + this.here.slice(0, 60) + '": links that lead on with no line to show');
+    }
+    choices() { const at = this.show(); return at.asked || !at.r.choices ? [] : at.r.choices.map((c) => ({ text: html(c.text), reply: html(c.reply || "") })); }
+    choose(i) { this.leave(this.show().r.choices[i].target); }
+    set(name, value) {
+      const at = this.show(), inp = at.r.input;
+      if (!at.asked && inp && inp.v === name) { // a <<textinput>>
+        this.at = Object.assign({}, at, { vars: Object.assign({}, at.vars, { [name]: value }) });
+        this.leave(inp.target);
+        return;
+      }
+      this.answers = this.answers.concat([value]); this.at = null;
+    }
+    kept(names) { return keptOf(names, this.show().vars); }
+    setKept(kept) { this.vars = Object.assign({}, this.vars, kept); this.at = null; }
+    rekeep(kept) {
+      const was = this.show();
+      if (!this.line) { this.setKept(kept); return; }
+      const line = was.lines[this.line - 1];
+      let nth = was.lines.slice(0, this.line).filter((l) => l === line).length;
+      this.setKept(kept);
+      const now = this.show();
+      for (let i = 0; i < now.lines.length; i++) if (now.lines[i] === line && --nth === 0) { this.line = i + 1; return; }
+      this.line = Math.min(this.line, now.lines.length);
+    }
+  }
+
+  /* an ink story, exported to JSON, as a source of lines */
+  function ink(doc, title) {
+    const p = INKPLAY.load(doc), tags = INKPLAY.topTags(p);
+    for (const t of tags) { const [k, v] = cut(t, ":"); if (k.trim().toLowerCase() === "title" && v.trim()) title = v.trim(); }
+    if (!isChat(tags)) return null;
+    new INKPLAY.Play(p);
+    return { title, settings: tags, lines: inkLines(p), hasVar: (n) => p.decl.has(n), open: (seed, kept) => new InkRun(p, kept), digest: textPrint(JSON.stringify(doc)) };
+  }
+  // The story's lines as written, "\x01" for what only playing shows.
+  function inkLines(p) {
+    const out = [], w = { line: "", broken: false, ex: 0, quiet: 0 };
+    const flush = () => { if (w.line.trim()) out.push(w.line.trim()); w.line = ""; };
+    const knot = (o) => { while (o && o.p) { if (!o.p.p && o.i < 0) return o; o = o.p; } return null; };
+    const read = (c) => {
+      for (const o of c.c) {
+        if (o.k === "box") { const last = o.c[o.c.length - 1]; if (last && last.k === "go" && last.v !== null) continue; read(o); }
+        else if (o.k === "text") { if (!w.quiet && !w.ex) { if (o.nl) { flush(); w.broken = true; } else w.line += o.v.v; } }
+        else if (o.k === "cmd") {
+          if (o.n === "ev") w.ex++; else if (o.n === "/ev") w.ex--;
+          else if (o.n === "str" || o.n === "#") w.quiet++; else if (o.n === "/str" || o.n === "/#") w.quiet--;
+          else if (o.n === "out" && !w.quiet) w.line += UNKNOWN;
+        }
+      }
+      for (const o of c.only) {
+        if (o.name === INKPLAY.DECL) continue;
+        let outer = w.line;
+        const was = w.broken;
+        w.line = ""; w.broken = false;
+        read(o);
+        if (w.broken || (!outer.trim() && knot(o) !== knot(c))) flush();
+        else if (w.line) outer += UNKNOWN;
+        w.line = outer; w.broken = w.broken || was;
+      }
+    };
+    read(p.root); flush();
+    return out;
+  }
+  const single = (t) => t.replace(/[ \t]+/g, " ").trim();
+  class InkRun {
+    constructor(p, kept) { this.p = p; this.st = new INKPLAY.Play(p); this.echo = ""; this.rekeep(kept || {}); }
+    clone() { return Object.assign(Object.create(InkRun.prototype), this, { st: this.st.clone() }); }
+    next() {
+      while (this.st.more) {
+        let line = single(this.st.next());
+        if (!line) continue;
+        const e = this.echo; // the text of the choice just taken, which ink can show again at the start of its next line
+        this.echo = "";
+        if (e && line.startsWith(e) && (line === e || line[e.length] === " ")) line = line.slice(e.length).trim();
+        if (line) return line;
+      }
+      if (this.st.error) throw new Error("ink: " + this.st.error);
+      return null;
+    }
+    choices() { return this.st.offered.map((c) => ({ text: single(c.text), reply: "" })); }
+    choose(i) { const c = this.st.offered[i]; if (c && (c.cp.f & 6) === 2) this.echo = single(c.text); this.st.choose(i); }
+    set(name, value) {
+      const d = this.p.decl.get(name), n = value.trim();
+      if (!this.p.decl.has(name)) throw new Error("ink: no variable " + name);
+      if (d === INKPLAY.INT || d === INKPLAY.FLOAT) { // one that starts as a number takes only a number
+        const v = Number(n);
+        if (/^[+-]?\d+$/.test(n) && Math.abs(v) < 2 ** 31) this.st.s.vars.set(name, { t: INKPLAY.INT, v });
+        else if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(n) && isFinite(Math.fround(v))) this.st.s.vars.set(name, { t: INKPLAY.FLOAT, v: Math.fround(v) });
+        return;
+      }
+      this.st.s.vars.set(name, { t: INKPLAY.STR, v: value });
+    }
+    kept(names) { const out = {}; for (const n of names) { const v = this.st.s.vars.get(n); if (v && v.t <= INKPLAY.STR) out[n] = v.v; } return out; }
+    rekeep(kept) {
+      for (const n of Object.keys(kept)) {
+        if (!this.p.decl.has(n)) continue;
+        const x = kept[n];
+        if (typeof x === "number") this.st.s.vars.set(n, Number.isInteger(x) && this.p.decl.get(n) !== INKPLAY.FLOAT ? { t: INKPLAY.INT, v: x } : { t: INKPLAY.FLOAT, v: Math.fround(x) });
+        else if (typeof x === "string") this.st.s.vars.set(n, { t: INKPLAY.STR, v: x });
+      }
+    }
+  }
+
+  const keptOf = (names, vars) => { const out = {}; for (const n of names) if (has(vars, n)) out[n] = vars[n]; return out; };
+  // The words of a text, in lower case, a space around each.
+  const words = (t) => " " + (t.toLowerCase().match(/[\p{L}\p{Nd}\p{M}]+/gu) || []).join(" ") + " ";
+  // The reader's own line for a choice just taken: a "Me:" line with the choice's words in it; else null.
+  function ownLine(ev, text) {
+    if (ev.k !== "say" || ev.who !== ME) return null;
+    const w = words(text);
+    return (w === "  " ? ev.text.includes(text.trim()) : words(ev.text).includes(w)) ? ev.text : null;
+  }
+
+  /* A story to play, of a source. A play st is {at: the script, path, open, ask, mark, chat, last, told, groups, day,
+     clock: the story's own, in seconds from its first midnight}; play() takes a step and reads on to where it stops. */
+  class Story {
+    constructor(src, lang) {
+      Object.assign(this, { src, title: src.title, digest: src.digest, lang: lang || "", kept: [], cast: [], chats: [], groups: [], ends: [], labels: [], countdown: false, away: false, skip: false, quiet: false, always: false });
+      for (const l of src.settings) {
+        const i = l.indexOf(":");
+        if (i < 0) continue;
+        const k = l.slice(0, i).trim().split(/\s+/).join(" ").toLowerCase(), v = l.slice(i + 1).trim(), on = v.toLowerCase() === "on";
+        if (k === "kept") { for (const n of v.split(/[\s,]+/)) { const x = n.replace(/^\$/, ""); if (x && !this.kept.includes(x)) this.kept.push(x); } }
+        else if (k === "show countdown") this.countdown = on;
+        else if (k === "show time away") this.away = on;
+        else if (k === "skip delays") this.skip = on;
+        else if (k === "busy") { const w = v.split(/\s+/).join(" ").toLowerCase(); this.always = w === "every delay"; this.quiet = w === "own only"; }
+      }
+      const add = (list, n) => { if (n && !n.includes(UNKNOWN) && !list.includes(n)) list.push(n); }, nobody = () => false;
+      for (const l of src.lines) {
+        const e = readLine(l, nobody);
+        if (e.k === "group") { add(this.groups, e.text); add(this.chats, e.text); for (const n of e.people || []) add(this.cast, n); }
+        else if (e.k === "joined") add(this.cast, e.name);
+      }
+      for (const l of src.lines) { const e = readLine(l, nobody); if (e.k === "chat") { add(this.chats, e.text); if (!this.groups.includes(e.text)) add(this.cast, e.text); } }
+      for (const l of src.lines) { const e = readLine(l, (n) => this.speaks(n)); if (e.k === "ending") add(this.ends, e.name); else if (e.k === "checkpoint") add(this.labels, e.text); }
+    }
+    speaks(n) { return this.cast.includes(n); }
+    start(seed, kept) {
+      const at = this.src.open(seed, keptOf(this.kept, kept || {}));
+      return { at, seed, start: at.kept(this.kept), path: [], open: null, ask: "", mark: "", chat: "", last: "", told: false, groups: {}, day: "", clock: 0 };
+    }
+    // play takes step: {} at the start, {c: a choice, from 0}, {a: an answer} or {g: 1}, on past a wait or a checkpoint;
+    // {k: variables} is that too, just gone back to a checkpoint with what the story kept since. The turn it gives:
+    // {events, choices, input, wait: ms or null, ownBusy, on: whether it goes on by itself, mark, end: a title or null}.
+    play(st, step) {
+      let said = "";
+      const t = { events: [], choices: null, input: null, wait: null, ownBusy: false, on: false, mark: null, end: null, broken: false }, before = st.path.slice();
+      if (has(step, "c")) {
+        if (!st.open || !(step.c in st.open)) throw new Error("the story has changed");
+        said = st.open[step.c];
+        st.path.push({ c: step.c, t: said }); st.at.choose(step.c);
+      } else if (has(step, "a")) {
+        if (!st.ask) throw new Error("the story has changed");
+        st.path.push({ a: step.a }); st.at.set(st.ask, step.a.replace(/\[/g, "(").replace(/\]/g, ")").replace(/\n/g, " "));
+      } else if (has(step, "k")) st.path.push({ k: step.k });
+      else if (has(step, "g")) { const p = st.path[st.path.length - 1]; if (p && p.g) st.path[st.path.length - 1] = { g: p.g + 1 }; else st.path.push({ g: 1 }); }
+      if (st.mark) {
+        if (has(step, "k")) st.at.rekeep(keptOf(this.kept, step.k));
+        t.mark = { label: st.mark, path: before, kept: st.at.kept(this.kept) };
+      }
+      st.open = null; st.ask = ""; st.mark = "";
+      this.read(st, t, said);
+      t.kept = st.at.kept(this.kept);
+      return t;
+    }
+    read(st, t, said) {
+      const add = (e) => { e.chat = st.chat; e.clock = st.clock; t.events.push(e); };
+      for (let n = 0; n < BUDGET; n++) {
+        const raw = st.at.next();
+        if (raw === null) {
+          const cs = st.at.choices();
+          if (!cs.length) { t.end = ""; return; }
+          st.open = cs.map((c) => shown(c.text));
+          t.choices = cs.map((c, i) => ({ text: st.open[i], reply: this.reply(st, i, shown(c.reply)) }));
+          return;
+        }
+        const e = readLine(shown(raw), (x) => this.speaks(x) || this.inChat(st, x));
+        if (said) { const own = ownLine(e, said); said = ""; if (own !== null) continue; }
+        st.clock += Math.trunc((e.wait || 0) / 1000);
+        switch (e.k) {
+          case "say": case "picture": case "voice": case "video": case "location": this.message(st, e, add); break;
+          case "chat": case "group": this.enterChat(st, e, add); break;
+          case "joined": case "left": {
+            const g = st.groups[st.chat];
+            if (g) st.groups = Object.assign({}, st.groups, { [st.chat]: e.k === "left" ? g.filter((x) => x !== e.name) : this.inChat(st, e.name) ? g : g.concat([e.name]) });
+            add({ k: e.k, text: e.text, name: e.name, people: (st.groups[st.chat] || []).slice() });
+            break;
+          }
+          case "day": st.day = e.text; add({ k: "day", text: e.text }); break;
+          case "question": add({ k: "question", text: e.text }); break;
+          case "time": { const now = st.clock % DAY; st.clock = Math.floor(st.clock / DAY) * DAY + (e.clock * 60 < now ? DAY : 0) + e.clock * 60; break; } // the next time it is that late
+          case "later": break;
+          case "delay": case "status": {
+            if (e.k === "status") {
+              add({ k: "status", text: e.text, waits: !!e.waits });
+              st.told = true;
+              if (!e.waits) break;
+              t.ownBusy = true;
+            } else { const b = this.busy(st, e.wait); if (b) { add({ k: "status", text: b, waits: true, busy: true }); st.told = t.ownBusy = true; } }
+            t.wait = this.skip ? Math.min(e.wait, MAX_SKIP) : e.wait; t.full = e.wait; t.on = true;
+            return;
+          }
+          case "ask": st.ask = e.name; t.input = { name: e.name, text: e.text }; return;
+          case "checkpoint": st.mark = e.text; t.on = true; return;
+          case "ending": if (e.text) add({ k: "last", text: e.text }); t.end = e.name; return;
+        }
+      }
+      t.end = ""; t.broken = true; // round in circles
+    }
+    // The line a [delay] shows by itself: "" for none.
+    busy(st, d) {
+      if (this.quiet || d <= 0 || (d < MIN_BUSY && !this.always) || st.told) return "";
+      if (st.groups[st.chat]) return ""; // only in a private chat
+      const who = st.last || (this.cast.length === 1 ? this.cast[0] : "");
+      return who && has(BUSY, this.lang) ? BUSY[this.lang].replace("X", () => who) : "";
+    }
+    inChat(st, name) { return Object.values(st.groups).some((g) => g.includes(name)); }
+    enterChat(st, e, add) {
+      st.told = st.told && st.chat === e.text; st.chat = e.text;
+      if (e.k === "group" && (e.people || !st.groups[e.text])) st.groups = Object.assign({}, st.groups, { [e.text]: (e.people || []).slice() });
+      const g = st.groups[e.text];
+      if (!g) st.last = e.text; else if (!g.includes(st.last)) st.last = "";
+      add({ k: "open", people: g ? g.slice() : null });
+    }
+    message(st, e, add) {
+      let who = e.who;
+      if (!who) who = e.k !== "say" && st.last ? st.last : this.cast.length === 1 ? this.cast[0] : "";
+      if (who && who !== ME) { st.last = who; st.told = false; }
+      add({ k: e.k, who, me: who === ME, text: e.text, file: e.file || "" });
+    }
+    // What the reader says on taking choice i: the story's next line, if it is their own and has the choice's words; else its text.
+    reply(st, i, reply) {
+      const s = st.at.clone();
+      try {
+        s.choose(i);
+        const l = s.next(), own = l === null ? null : ownLine(readLine(shown(l), (x) => this.speaks(x)), st.open[i]);
+        if (own !== null) return own;
+      } catch (e) { /* its text */ }
+      return reply || st.open[i];
+    }
+    // replay plays a saved play's path again, on this build of the story or another: {st, t: its last turn, turns, exact}.
+    // On another, a choice is found by its text, or else by its place; waits put in or taken out don't matter.
+    replay(seed, start, path, same, each) {
+      let st = this.start(seed, start), t = this.play(st, {}), exact = true;
+      if (each) each(t, null);
+      const go = (step) => { t = this.play(st, step); if (each) each(t, step); };
+      const reach = () => { for (let n = 0; n < BUDGET && t.on; n++) go({ g: 1 }); return !t.on && t.end === null; };
+      try {
+        path.forEach((p, i) => {
+          if (!exact) return;
+          if (p.g) { if (same || i === path.length - 1) for (let n = 0; n < p.g && t.on; n++) go({ g: 1 }); }
+          else if (has(p, "k")) { if (same) go(p); else { while (t.on && !st.mark) go({ g: 1 }); if (st.mark) go(p); } }
+          else if (has(p, "c")) {
+            if (!same && !reach()) { exact = false; return; }
+            let k = st.open ? st.open.indexOf(p.t) : -1;
+            if (k < 0) k = p.c;
+            if (!st.open || k >= st.open.length) exact = false; else go({ c: k });
+          } else if (!same && !reach()) exact = false;
+          else if (!st.ask) exact = false;
+          else go({ a: p.a });
+        });
+      } catch (e) { exact = false; }
+      return { st, t, exact };
+    }
+  }
+
+  /* files: an author's story files and their translations (ownstory.go, fixown.go) */
+  const CODES = { en: 1, de: 1, fr: 1, es: 1, "es-419": 1, it: 1, pt: 1, nl: 1, pl: 1, sv: 1, tr: 1, ru: 1, uk: 1, ja: 1, ko: 1, zh: 1 };
+  const langCode = (c) => { c = c.toLowerCase(); c = c === "cn" ? "zh" : c; return has(CODES, c) ? c : ""; };
+  // A file's name without its extension, cut into the story's and its language's code, "" for none.
+  function cutLang(stem) { const i = Math.max(stem.lastIndexOf("_"), stem.lastIndexOf(".")), c = i >= 0 ? langCode(stem.slice(i + 1)) : ""; return c ? [stem.slice(0, i), c, stem.slice(i + 1).toLowerCase()] : [stem, "", ""]; }
+  const isInk = (text) => /^\ufeff?\s*\{\s*"inkVersion"\s*:/.test(text);
+  // Whether text is a chat story's file: Twee or ink with "format: chat"; any other file is not for this part.
+  function sniff(name, text) {
+    try {
+      if (/\.json$/i.test(name)) return isInk(text) ? (isChat(INKPLAY.topTags(INKPLAY.load(INKPLAY.parseJson(text)))) ? "ink" : "") : "";
+      if (!/^::[ \t]*StorySettings\b/m.test(text)) return "";
+      return isChat(settingsOf(parseTwee(text))) ? "twee" : "";
+    } catch (e) { return /\.json$/i.test(name) && isInk(text) && /\bformat\s*:\s*chat\b/i.test(text.slice(0, 4000)) ? "ink" : ""; }
+  }
+
+  // What of a line, or a piece of one, a translation keeps: its word, file, variable and length; and whether it says anything.
+  function chatCode(line) {
+    line = line.trim();
+    let at = line, code = "";
+    const m = /^([^:\[\]]{1,40}):\s+(.+)$/u.exec(line), letters = (s) => /\p{L}/u.test(s), count = (c) => line.split(c).length - 1;
+    if (m) at = m[2].trim();
+    if (at.startsWith("[[") || !at.startsWith("[")) return [count("]") > count("[") && line.endsWith("]") ? "]" : "", letters(line)];
+    if (!at.endsWith("]")) { code = "["; at += "…]"; }
+    const e = readLine(at, () => true);
+    code += e.k;
+    if (e.k === "picture" || e.k === "voice" || e.k === "video") return [code + " " + e.file, letters(e.text)];
+    if (e.k === "delay" || e.k === "time" || e.k === "later") return [at, false];
+    if (e.k === "ask") return [code + " " + e.name, letters(e.text)];
+    if (e.k === "chat" || e.k === "joined" || e.k === "left") return [code, false];
+    return [code + " " + (e.wait || 0), letters(at)];
+  }
+  // The code in a line of Twee, two lines of the same code differing only in what they say (LineCode in story/lines.go).
+  const STYLE = /^(?:i|b|em|strong|u)$/i, QUOTED = /(["'])[^]*?\1/g, IN_TEXT = /<\/?([A-Za-z][A-Za-z0-9-]*)\s*\/?>|\$[A-Za-z_][A-Za-z0-9_]*|\||\[\[|\]\]|<<|>>/g;
+  const SET_WORDS = /^(\s*set\s+\$([A-Za-z_][A-Za-z0-9_]*)\s*(?:=|\sto\s)\s*)("[^"]*"|\x27[^\x27]*\x27)(\s*;?\s*)$/i;
+  function lineCode(line, words) {
+    line = line.replace(/<<(.*?)>>/g, (c, inside) => { const m = SET_WORDS.exec(inside); return m && words.has(m[2]) && inner(m[3]).trim() && !m[3].match(IN_TEXT) ? "<<" + m[1] + "\0" + m[4] + ">>" : c; });
+    const out = [];
+    let run = [];
+    const fixed = (c) => { out.push(...run.sort(), c); run = []; }, link = (inside) => {
+      const l = tweeLink(inside), d = tweeDelayLink(l.text);
+      return d !== null ? "delay " + d + (l.reply ? "^" : "") + " " + (l.text === l.target ? "" : l.target) : "link " + l.target;
+    };
+    for (const p of tweeSplit(line)) {
+      if (p.kind === "macro") {
+        const m = p.text.trim().split(/\s+/).join(" "), x = tweePrinted(m);
+        if (x !== null) { run.push("print " + x.replace(QUOTED, "\0")); continue; }
+        const [n, rest] = tweeMacroName(m), inp = n === "textinput" && tweeInput(rest);
+        fixed(inp ? "textinput " + inp.v + " " + inp.target : "macro " + m.replace(/\[\[(.*?)\]\]/g, (c, l) => "[[" + link(l) + "]]"));
+      } else if (p.kind === "link") fixed(link(p.text));
+      else for (const c of p.text.matchAll(IN_TEXT)) { if (c[0][0] === "$") run.push("print " + c[0]); else if (!(c[1] && STYLE.test(c[1]))) fixed(c[0]); }
+    }
+    return out.concat(run.sort()).join("\n");
+  }
+  // The variables a Twee story sets to words and only shows (ShownVars).
+  function shownVars(doc) {
+    const set = new Set(), seen = new Set(), used = new Set();
+    const names = (re, s, to) => { for (const m of s.matchAll(re)) to.add(m[1]); }, VAR = /\$([A-Za-z_][A-Za-z0-9_]*)/g, NAME = /\b([A-Za-z_][A-Za-z0-9_]*)/g;
+    for (const [name, ls] of doc.lines) for (const n of ls) {
+      const line = doc.src[n].trim();
+      if (TWEE_SPECIAL.has(name)) { names(NAME, line, used); continue; }
+      for (const p of tweeSplit(line)) {
+        if (p.kind !== "macro") { names(VAR, p.text, p.kind === "text" && !p.text.includes("<<") ? seen : used); continue; }
+        const x = tweePrinted(p.text), m = SET_WORDS.exec(p.text);
+        if (x !== null && /^\$[A-Za-z_][A-Za-z0-9_]*$/.test(x.trim())) names(VAR, x, seen);
+        else if (m) set.add(m[2]);
+        else { names(VAR, p.text, used); names(NAME, p.text.replace(/\[\[(.*?)\]\]/g, "").replace(QUOTED, ""), used); }
+      }
+    }
+    return new Set([...set].filter((v) => seen.has(v) && !used.has(v)));
+  }
+  // A Twee file's lines, and which of them each passage's are (SourceLines).
+  function tweeDoc(text) {
+    const src = stripBom(text).split("\n"), lines = new Map();
+    let name = "";
+    src.forEach((l, i) => {
+      if (l.startsWith("::")) {
+        name = l.slice(2).trim();
+        if (name.startsWith("[[")) name = name.slice(2).trim().replace("]]", "");
+        const k = name.search(/[\[{]/);
+        if (k >= 0) name = name.slice(0, k).trim();
+        if (name) lines.set(name, []);
+      } else if (name && l.trim() && !l.trim().startsWith("//")) lines.get(name).push(i);
+    });
+    return { src, lines };
+  }
+  const idOf = (id) => { const m = /^T:([^]*)#(0|[1-9]\d*)$/.exec(String(id)); return m ? [m[1], +m[2]] : null; };
+  // The fixes that can be used, each [passage or knot, place, text], once each: found and its words as they were.
+  function usable(fixes, find) {
+    const seen = new Set(), out = [];
+    for (const f of Array.isArray(fixes) ? fixes : []) {
+      const id = f && idOf(f.id);
+      if (!id || typeof f.text !== "string" || !f.text.trim() || f.js !== undefined || seen.has(f.id)) continue;
+      const src = find(id[0], id[1]);
+      if (src === undefined || typeof f.en !== "string" || f.en.toLowerCase() !== textPrint(src)) continue;
+      out.push([id[0], id[1], f.text.trim(), f.id]);
+    }
+    return { out, seen };
+  }
+  function translateTwee(text, of, fixes) {
+    const doc = tweeDoc(text), from = of === text ? doc : tweeDoc(of), words = shownVars(doc);
+    const { out, seen } = usable(fixes, (p, n) => { const l = from.lines.get(p); return l && n < l.length ? from.src[l[n]].trim() : undefined; });
+    for (const [p, n, t, id] of out) {
+      const ls = doc.lines.get(p);
+      if (seen.has(id) || (TWEE_SPECIAL.has(p) && p !== "StoryTitle") || !ls || ls.length !== from.lines.get(p).length) continue;
+      const line = doc.src[ls[n]], was = line.trim();
+      if (/[\r\n\x02-\x06\x1f]/.test(t) || t.startsWith("::") || t.startsWith("//") || chatCode(t)[0] !== chatCode(was)[0] || lineCode(was, words) !== lineCode(t, words)) continue;
+      doc.src[ls[n]] = line.replace(was, () => t); seen.add(id);
+    }
+    return doc.src.join("\n");
+  }
+  function inkKnots(doc) {
+    const out = inkPieces(doc);
+    if (doc && Array.isArray(doc.root) && Array.isArray(doc.root[0])) { const first = inkPieces({ root: [{ start: doc.root[0] }] }).get("start"); if (first) out.set("", first); }
+    return out;
+  }
+  // doc is a story's own copy, changed in place; of the one the fixes' ids are of.
+  function translateInk(doc, of, fixes) {
+    const to = inkKnots(doc), from = of === doc ? to : inkKnots(of);
+    const { out, seen } = usable(fixes, (k, n) => { const l = from.get(k); return l && n < l.length ? pieceText(l[n]).trim() : undefined; });
+    const edits = [];
+    for (const [k, n, t, id] of out) {
+      const ls = to.get(k);
+      if (seen.has(id) || !ls || ls.length !== from.get(k).length) continue;
+      const was = pieceText(ls[n]), [kept, says] = chatCode(was);
+      if (!says || ls[n].value || chatCode(t)[0] !== kept || /[\r\n\0]/.test(t)) continue;
+      edits.push([ls[n], "^" + was.replace(was.trim(), () => t)]); seen.add(id);
+    }
+    for (const [p, t] of edits) p.at[p.i] = t;
+    return doc;
+  }
+
+  // The stories of a set of files, [{name, text}]: [{id, title, langs: [{code, name: its file, make(): a Story}]}], and
+  // notes on the files left out. A Twee file is taken before an ink one of its name.
+  function stories(files) {
+    const by = new Map(), notes = [], fixes = [];
+    for (const f of files) {
+      const m = /^([^]*)\.fix\.([a-z0-9-]+)\.json$/i.exec(f.name);
+      if (m) { fixes.push({ f, of: m[1].toLowerCase(), code: m[2] }); continue; }
+      const kind = f.kind || sniff(f.name, f.text);
+      if (!kind) continue;
+      const [stem, code, raw] = cutLang(f.name.replace(/\.[^.]*$/, ""));
+      const id = stem.toLowerCase();
+      if (!by.has(id)) by.set(id, { id, title: stem, langs: [] });
+      by.get(id).langs.push({ code, raw, name: f.name, kind, text: f.text, own: true });
+    }
+    for (const s of by.values()) {
+      s.langs.sort((a, b) => (a.kind === "ink") - (b.kind === "ink"));
+      s.langs = s.langs.filter((v, i) => s.langs.findIndex((o) => o.code === v.code) === i);
+      const own = s.langs.slice(), made = [];
+      for (const v of own) for (const x of fixes) {
+        if (x.of !== v.name.toLowerCase()) continue;
+        const code = langCode(x.code), note = (t) => notes.push(x.f.name + ": left out, as " + t);
+        x.used = true;
+        let d;
+        try { d = JSON.parse(stripBom(x.f.text)); } catch (e) { note("it isn't JSON"); continue; }
+        if (!d || typeof d !== "object" || d.kind !== "translation") { note("it isn't a translation: correct the story file itself"); continue; }
+        if (typeof d.lang === "string" && d.lang.toLowerCase() !== x.code.toLowerCase()) { note("its \"lang\" isn't the language in its name"); continue; }
+        if (!code) { note("the player doesn't know the language code " + x.code); continue; }
+        if (!v.code) { note(v.name + " doesn't say its own language: name it, say, " + v.name.replace(/(\.[^.]*)$/, "_en$1")); continue; }
+        if (own.some((o) => o.code === code) || made.some((o) => o.code === code)) { note("there is the story in that language"); continue; }
+        const base = typeof d.base === "string" && d.base ? langCode(d.base) : v.code, t = base === v.code ? v : own.find((o) => o.code === base && o.kind === v.kind);
+        if (!t) { note("the story has no file in its base language, " + d.base); continue; }
+        made.push({ code, raw: x.code.toLowerCase(), name: x.f.name, kind: v.kind, text: t.text, of: v.text, fixes: d.fixes });
+      }
+      s.langs = own.concat(made);
+      for (const v of s.langs) v.make = () => make(v, s.title);
+    }
+    for (const x of fixes) if (!x.used) notes.push(x.f.name + ": left out, as there is no story file " + x.of);
+    return { stories: Array.from(by.values()), notes };
+  }
+  function make(v, title) {
+    let src;
+    if (v.kind === "ink") {
+      const doc = INKPLAY.parseJson(v.text);
+      if (v.fixes) translateInk(doc, v.of === v.text ? doc : INKPLAY.parseJson(v.of), v.fixes);
+      src = ink(doc, title);
+    } else src = twee(v.fixes ? translateTwee(v.text, v.of, v.fixes) : v.text);
+    if (!src) throw new Error("not a chat story");
+    if (!src.title) src.title = title;
+    return new Story(src, v.code);
+  }
+  return { ME, stories, sniff, Story, twee, ink, readLine, span, chatCode, cutLang, langCode, MAX_SKIP };
+})();
+
+/* ---------- chat stories: the look, as a chat app ---------- */
+/* CHATS-END */
 
 /* ======================================================================
    Start screen
