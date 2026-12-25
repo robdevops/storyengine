@@ -336,10 +336,3 @@ func (e *Episode) Path(name string) int {
 	}
 	return -1
 }
-
-// Marks are numbers to draw on a picture turned Turn quarter turns to the
-// left, each At how far from its left and top, as parts of its size.
-type Marks struct {
-	Turn int
-	At   [][2]float64
-}

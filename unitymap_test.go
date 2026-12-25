@@ -527,3 +527,18 @@ func TestDrawSheet(t *testing.T) {
 		drawSheet(page(), pic(nodechat.Sheet{}, 8, 8, white), m, src)
 	}
 }
+
+func TestTurnLeft(t *testing.T) {
+	red := color.RGBA{255, 0, 0, 255}
+	m := image.NewRGBA(image.Rect(0, 0, 3, 2))
+	m.SetRGBA(2, 0, red) // at its top right
+	for n, want := range []image.Point{{X: 2}, {}, {Y: 1}, {X: 1, Y: 2}} {
+		got := turnLeft(m, n)
+		if n%2 == 1 && got.Rect != image.Rect(0, 0, 2, 3) || got.RGBAAt(want.X, want.Y) != red {
+			t.Errorf("%d turns: %v", n, got)
+		}
+	}
+	if m.RGBAAt(2, 0) != red || m.RGBAAt(0, 0) == red {
+		t.Error("the picture itself was turned")
+	}
+}

@@ -508,3 +508,18 @@ func fitPicture(m image.Image, limit int) ([]byte, error) {
 		at = resample.Scale(m, w, h) // from m each time, not the last step's
 	}
 }
+
+// turnLeft is a copy of m turned n quarter turns to the left, from (0, 0).
+func turnLeft(m *image.RGBA, n int) *image.RGBA {
+	out := image.NewRGBA(image.Rect(0, 0, m.Rect.Dx(), m.Rect.Dy()))
+	draw.Draw(out, out.Rect, m, m.Rect.Min, draw.Src)
+	for range n {
+		m, out = out, image.NewRGBA(image.Rect(0, 0, out.Rect.Dy(), out.Rect.Dx()))
+		for y := range out.Rect.Dy() {
+			for x := range out.Rect.Dx() {
+				out.SetRGBA(x, y, m.RGBAAt(m.Rect.Dx()-1-y, x))
+			}
+		}
+	}
+	return out
+}
