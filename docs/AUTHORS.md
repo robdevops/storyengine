@@ -141,7 +141,7 @@ is in [A skin](FORMAT.md#a-skin).
 
 ## 5. Try it
 
-- **Check it:** `storyengine check gate` lists misspelt lines, missing
+- **Check it:** `storyengine check -v gate` lists misspelt lines, missing
   files and passages nobody can reach.
 - **In a browser:** open [`web/player.html`](../web/player.html) from
   disk and drop the folder, or a `.zip` of it, on it. Turn *Delays* off

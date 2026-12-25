@@ -1775,7 +1775,9 @@ wait has left and how long the reader was away. `StoryExtras` and `StoryAfterEnd
 - a word that is perhaps a misspelt keyword (`[pictrue gate.png]`), and a
   keyword with something missing after it;
 - a length that isn't one, as in `[delay 20 min]`, or in `reminders`;
-- a name before a colon that no `chat`, `group` or `joined` line has;
+- a name before a colon that no `chat`, `group` or `joined` line has, if
+  it is used more than once, is like one that a line has, or has a
+  picture or the like after it: any other is taken for plain text;
 - a picture, voice message, video, music, font or sound that is missing, too large or not of
   its kind;
 - a wrong value in a skin setting, and a Twee passage tagged `stylesheet`;
