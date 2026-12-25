@@ -314,6 +314,11 @@ body.scn #chat, body.scn #live { display: block; }
 #uni .ask p, #uni .look p { margin: 0; white-space: pre-wrap; }
 #uni .ask input { font: inherit; padding: 10px; }
 #uni .look img, #uni .look video { max-width: 100%; max-height: 100%; }
+#uni .days { display: flex; flex-direction: column; background: #111; color: #eee; font: 16px/1.4 sans-serif; }
+#uni .talk { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; user-select: text; -webkit-user-select: text; }
+#uni .talk p { margin: 0 auto 0 0; padding: 8px 12px; border-radius: 12px; background: #2a2a2a; max-width: 85%; white-space: pre-wrap; }
+#uni .talk .me { margin: 0 0 0 auto; background: #24476b; } #uni .talk .note { margin: 0 auto; background: none; text-align: center; opacity: .8; }
+#uni .ways { display: grid; gap: 8px; padding: 12px; }
 #uni .look p { color: #eee; font: 16px/1.4 sans-serif; max-height: 100%; overflow: auto; user-select: text; -webkit-user-select: text; }
 @keyframes uniDot { 0%, 60%, 100% { opacity: .35; } 30% { opacity: 1; } }
 @keyframes scn-dot { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
@@ -15776,6 +15781,7 @@ const DAYS = (() => {
         const n = this.node(i); if (MAIN.has(n.k)) { s.p = i; return; }
         seen.add(i);
         if (n.k === "obtain" && n.i !== undefined && !s.items.includes(n.i)) s.items.push(n.i);
+        if (n.k === "switch") this.tip = true; // (for the screens, which show a tip there)
         if (n.k === "add" && n.c !== undefined && this.live) { s.stop = "add"; s.h = i; return; }
         i = n.k === "optional" && n.i !== undefined && s.items.includes(n.i) ? n.o : n.n;
       }
@@ -15964,6 +15970,12 @@ const UGUI = (() => {
     return (f.ui = { go, tr });
   }
 
+  // A text of Unity's older kind, with its settings as the newer kind has them.
+  function old(c) {
+    const v = c.v, d = v.m_FontData, al = d.m_Alignment || 0; c.raw = c.cls; c.cls = "TextMeshPro";
+    Object.assign(v, { m_text: v.m_Text, m_fontColor: v.m_Color, m_fontSize: d.m_FontSize, m_fontStyle: d.m_FontStyle, m_isRichText: d.m_RichText, m_HorizontalAlignment: [1, 2, 4][al % 3], m_VerticalAlignment: 256 << Math.floor(al / 3), m_enableWordWrapping: !d.m_HorizontalOverflow, m_enableAutoSizing: d.m_BestFit, m_fontSizeMin: d.m_MinSize, m_fontSizeMax: d.m_MaxSize });
+  }
+
   class Node {
     constructor(ui, f, g, up, own) {
       const t = g.tr, r = t.r || [..."0011000055"].map((x) => (x === "5" ? 0.5 : +x));
@@ -15971,9 +15983,10 @@ const UGUI = (() => {
       own.set(f.name + ":" + g.id, this); own.set(f.name + ":" + t.id, this);
       for (const id of g.comps) {
         const o = f.byId.get(id); if (!o) continue; let c = null;
-        if (o.cls === 114) { const m = f.mono(o), s = ui.b.script(f, m.script); if (s) { let v = null; try { v = IL2.decode(ui.lay(s), m.c); } catch (e) { continue; } c = { cls: s.cls, on: m.on, v, up: ui.line(s) }; } }
+        if (o.cls === 114) { const m = f.mono(o), s = ui.b.script(f, m.script); if (s) { let v = null; try { v = IL2.decode(ui.lay(s), m.c); } catch (e) { continue; } c = { cls: s.cls, on: m.on, v, up: ui.line(s) }; if (ui.legacy && s.cls === "Text" && v.m_FontData) old(c); } }
         else if (o.cls === 223) { const q = f.cur(o); q.ptr(); c = { cls: "Canvas", on: !!q.u8(), v: {} }; }
         else if (o.cls === 225) { const q = f.cur(o); q.ptr(); this.alpha = q.f32(); c = { cls: "CanvasGroup", on: true, v: {} }; }
+        else if (ui.legacy && (o.cls === 95 || o.cls === 82)) { const q = f.cur(o); q.ptr(); c = { cls: o.cls === 95 ? "Animator" : "AudioSource", on: !!q.u8(), v: {} }; }
         if (c) { c.id = id; c.n = this; c.f = f; this.comps.push(c); own.set(f.name + ":" + id, c); }
       }
       for (const k of t.kids) { const q = index(f).tr.get(k), h = q && index(f).go.get(q.go); if (h) this.kids.push(new Node(ui, f, h, this, own)); }
@@ -16032,7 +16045,8 @@ const UGUI = (() => {
     // The font of a text: the package's own font file its font asset was made from, else the player's plain font.
     font(t) {
       if (t.st) return t.st;
-      const v = t.v, f = t.from || t.f, a = this.b.at(f, v.m_fontAsset), as = a && this.asset({ f }, v.m_fontAsset), fam = [], seen = new Set();
+      const v = t.v, f = t.from || t.f; if (t.raw) { const d = v.m_FontData, q = this.pictures.plain(f, d.m_Font); return (t.st = { fam: (q ? q.name + "," : "") + "sans-serif", line: ((q && q.line) || 1.15) * (d.m_LineSpacing || 1), h: v.m_HorizontalAlignment, v: v.m_VerticalAlignment, bold: v.m_fontStyle & 1 ? 700 : 400, it: !!(v.m_fontStyle & 2), up: "none", under: false }); }
+      const a = this.b.at(f, v.m_fontAsset), as = a && this.asset({ f }, v.m_fontAsset), fam = [], seen = new Set();
       const take = (x, main) => { if (!x || seen.has(x)) return; seen.add(x); const n = this.pictures.font(x.f, x.v, x.name, main); if (n) fam.push(n); for (const q of x.v.m_FallbackFontAssetTable || x.v.fallbackFontAssets || []) take(this.asset(x, q), false); };
       take(as, true);
       const face = as && as.v.m_FaceInfo, ps = (face && face.m_PointSize) || 1, plain = face && face.m_FamilyName ? JSON.stringify(face.m_FamilyName) + "," : "";
@@ -16192,7 +16206,7 @@ const UGUI = (() => {
         if (v.m_enableAutoSizing && h) { let lo = v.m_fontSizeMin || 1, hi = v.m_fontSizeMax || size; for (let i = 0; i < 9 && hi - lo > 0.25; i++) { const mid = (lo + hi) / 2, r = this.fit(g, this.wraps(g) ? w : null, mid); if (r[1] <= H + 0.5 && r[0] <= w + 0.5) lo = mid; else hi = mid; } size = lo; }
         const f = st.h === 2 ? ["center", "center"] : st.h === 4 ? ["flex-end", "right"] : ["flex-start", st.h === 8 ? "justify" : "left"], up = st.v === 512 || st.v === 4096 || st.v === 8192 ? "center" : st.v === 1024 || st.v === 2048 ? "flex-end" : "flex-start", o = v.m_overflowMode || 0;
         s = "left:" + P(m.x || 0) + ";top:" + P(m.y || 0) + ";width:" + P(w) + ";height:" + P(H) + ";display:flex;flex-direction:column;justify-content:" + up + ";align-items:" + f[0] + ";text-align:" + f[1] + ";color:" + css(this.tinted(g, rgba(v.m_fontColor))) + ";" + this.style(g, size, this.q) + ";white-space:" + (this.wraps(g) ? "pre-wrap" : "pre");
-        const sh = n.comps.find((c) => c.cls === "Shadow" || c.cls === "UIShadow"); if (sh && sh.on) { const d = V(sh.v.m_EffectDistance); s += ";text-shadow:" + P(d[0]) + " " + P(-d[1]) + " " + P(sh.v.m_BlurFactor || 0) + " " + css(rgba(sh.v.m_EffectColor)); }
+        const sh = n.comps.find((c) => c.cls === "Shadow" || c.cls === "UIShadow"); if (sh && sh.on) { const d = V(sh.v.m_EffectDistance); s += ";text-shadow:" + P(d[0]) + " " + P(-d[1]) + " " + P(sh.v.m_BlurFactor || 0) + " " + css(rgba(sh.v.m_EffectColor)); } else s += this.lined(n, true);
         h = h && `<span class="t" style="${o === 1 || o === 3 ? "overflow:hidden;max-height:100%;max-width:100%;text-overflow:" + (o === 1 ? "ellipsis" : "clip") : ""}">${h}</span>`;
       } else {
         const c = this.tinted(g, rgba(v.m_Color)), q = g.cls === "RawImage" ? this.raw(g) : this.picture(g), gr = n.comps.find((y) => y.cls === "UIGradient" && y.on);
@@ -16205,10 +16219,15 @@ const UGUI = (() => {
           else if (u) s += "background:url(" + u + ") center / " + (v.m_Type === 2 ? P(q.w * this.scale(g, q)) : v.m_PreserveAspect ? "contain" : "100% 100%") + (v.m_Type === 2 ? " repeat" : " no-repeat");
           if (v.m_Type === 3) s += this.filled(v);
         }
-        const sh = n.comps.find((y) => (y.cls === "Shadow" || y.cls === "UIShadow") && y.on); if (sh && c[3]) { const d = V(sh.v.m_EffectDistance); s += ";filter:drop-shadow(" + P(d[0]) + " " + P(-d[1]) + " " + P((sh.v.m_BlurFactor || 0) / 2) + " " + css(rgba(sh.v.m_EffectColor)) + ")"; }
+        const sh = n.comps.find((y) => (y.cls === "Shadow" || y.cls === "UIShadow") && y.on); if (sh && c[3]) { const d = V(sh.v.m_EffectDistance); s += ";filter:drop-shadow(" + P(d[0]) + " " + P(-d[1]) + " " + P((sh.v.m_BlurFactor || 0) / 2) + " " + css(rgba(sh.v.m_EffectColor)) + ")"; } else if (c[3]) s += this.lined(n);
       }
       if (n.gcss !== s) { n.gcss = s; x.style.cssText = s; }
       if (n.ghtml !== h) { n.ghtml = h; x.innerHTML = h; }
+    }
+    // An outline: the same drawn again at each corner round it.
+    lined(n, text) {
+      const o = this.legacy && n.comps.find((c) => /Outline$/.test(c.cls) && c.on); if (!o) return ""; const d = V(o.v.m_EffectDistance), col = css(rgba(o.v.m_EffectColor)), at = [...new Set([[d[0], d[1]], [d[0], -d[1]], [-d[0], d[1]], [-d[0], -d[1]]].map(([x, y]) => px(x * this.q) + " " + px(-y * this.q)))];
+      return text ? ";text-shadow:" + at.map((a) => a + " " + col).join() : ";filter:" + at.map((a) => "drop-shadow(" + a + " " + col + ")").join(" ");
     }
     raw(g) { const x = this.b.at(g.f, g.v.m_Texture); return g.blob || (x && x[1].cls === 28 ? this.pictures.whole(x[0], x[1]) : null); }
     // A picture filled in part: a line across or up, or round from an edge.
@@ -16221,6 +16240,39 @@ const UGUI = (() => {
     masked(g) { const q = this.picture(g); if (!q) return ""; const u = q.url(WHITE); if (!u) { if (q.wait) q.wait.then(() => this.stale(), () => {}); return ""; } const z = this.scale(g, q), [l, b, r, t] = q.border; return g.v.m_Type === 1 && q.border.some((y) => y) ? "-webkit-mask-box-image:url(" + u + ") " + [t, r, b, l].join(" ") + " fill / " + [t, r, b, l].map((y) => this.dot(y * z)).join(" ") + " stretch" : "-webkit-mask:url(" + u + ") center/100% 100% no-repeat;mask:url(" + u + ") center/100% 100% no-repeat"; }
   }
   return { UI, Node, index, rgba, css };
+})();
+
+/* ---------- a Unity build's animations: what a clip sets over time, and the states a controller goes through ---------- */
+const ANI = (() => {
+  const F = (c, n) => { const o = []; while (n--) o.push(c.f32()); return o; }, floats = (c) => c.list(4, () => c.f32()), ints = (c) => c.list(4, () => c.i32()), u32 = (c) => c.i32() >>> 0, flags = (c, n) => { const o = []; while (n--) o.push(!!c.u8()); c.align(); return o; };
+  function clip(f, o) {
+    const c = f.cur(o), q = { name: c.str(), curves: [] }; flags(c, 3);
+    for (let i = 0; i < 7; i++) if (c.i32()) return null; // (curves of the older kind)
+    c.skip(4 + 4 + 24 + 4);
+    const hand = () => { c.skip(40); floats(c); c.skip(16); };
+    c.skip(40 + 12 + 16); c.list(4, () => c.skip(40 + 8 + 12 + 4)); hand(); hand(); floats(c); c.list(12, () => c.skip(12)); c.skip(160 + 12);
+    const at = c.p, words = c.list(4, () => 0 * c.skip(4)).length, end = c.p; const sN = u32(c), sc = (sN & 0xffff) + (sN >>> 16);
+    const dn = c.i32(), dc = c.i32(), rate = c.f32(), from = c.f32(), dense = floats(c), fixed = floats(c);
+    q.from = c.f32(); q.to = c.f32(); c.skip(16); ints(c); c.list(8, () => c.skip(8)); floats(c); const fl = flags(c, 11); q.loop = fl[1];
+    const e = c.p; c.p = at + 4; const keys = Array.from({ length: sc }, () => []); // each frame: a time, and for some curves the polynomial from there on
+    while (c.p < end) { const t = c.f32(), n = c.i32(); for (let i = 0; i < n; i++) { const k = c.i32(), w = F(c, 4); if (keys[k]) keys[k].push([t, w]); } }
+    c.p = e; void words;
+    const all = []; for (const k of keys) all.push({ k }); for (let i = 0; i < dc; i++) all.push({ d: Array.from({ length: dn }, (_, j) => dense[j * dc + i]), rate, from }); for (const v of fixed) all.push({ v });
+    let at = 0; q.binds = c.list(24, () => { const b = { path: u32(c), attr: u32(c), script: c.ptr(), type: c.i32(), custom: c.u8(), pptr: c.u8() }; c.skip(2); const w = (!b.pptr && (b.type === 4 || b.type === 224) && [0, 3, 4, 3, 3][b.attr]) || 1; b.at = all.slice(at, (at += w)); return b; });
+    q.pics = c.list(12, () => c.ptr()); q.left = all.length - i; return q;
+  }
+  const value = (x, t) => { if (x.v !== undefined) return x.v; if (x.d) { const p = Math.max(0, Math.min((t - x.from) * x.rate, x.d.length - 1)), i = Math.floor(p), n = Math.min(i + 1, x.d.length - 1); return x.d[i] + (x.d[n] - x.d[i]) * (p - i); } let k = x.k[0]; for (const y of x.k) { if (y[0] > t) break; k = y; } if (!k) return 0; const s = Number.isFinite(k[0]) ? t - k[0] : 0, w = k[1]; return ((w[0] * s + w[1]) * s + w[2]) * s + w[3]; };
+  function controller(f, o) {
+    const c = f.cur(o), q = { name: c.str() }; c.skip(4);
+    const trans = () => c.list(20, () => { const t = { if: c.list(16, () => ({ mode: c.i32(), id: u32(c), than: c.f32(), exit: c.f32() })), to: u32(c) }; c.skip(12); t.len = c.f32(); t.off = c.f32(); t.exit = c.f32(); [t.hasExit, t.fixed] = flags(c, 2); c.skip(4); flags(c, 2); return t; });
+    const node = () => { const n = {}; c.skip(12); n.kids = ints(c); floats(c); c.list(8, () => c.skip(8)); floats(c); c.list(8, () => c.skip(8)); floats(c); c.list(4, () => ints(c)); ints(c); flags(c, 1); n.clip = u32(c); c.skip(8); flags(c, 1); return n; };
+    q.layers = c.list(30, () => { const l = { sm: c.i32() }; c.skip(4 + 12); c.list(8, () => c.skip(8)); c.skip(8); l.weight = c.f32(); flags(c, 2); return l; });
+    q.machines = c.list(12, () => { const m = { states: c.list(50, () => { const s = { trans: trans() }; ints(c); s.trees = c.list(4, () => c.list(20, node)); s.name = u32(c); c.skip(28); s.speed = c.f32(); c.skip(4); flags(c, 4); return s; }), any: trans() }; c.list(12, () => { c.list(16, () => { c.skip(4); c.list(16, () => c.skip(16)); }); c.skip(4); flags(c, 1); }); m.start = c.i32(); c.skip(4); return m; });
+    q.params = c.list(12, () => ({ id: u32(c), type: c.i32(), i: c.i32() }));
+    c.list(12, () => c.skip(12)); c.list(16, () => c.skip(16)); c.list(12, () => c.skip(12)); const fs = floats(c), is = ints(c), bs = c.list(1, () => !!c.u8()); c.align(); q.def = { fs, is, bs };
+    q.names = Object.fromEntries(c.list(8, () => [u32(c), c.str()])); q.clips = c.list(12, () => c.ptr()); q.end = c.p; return q;
+  }
+  return { clip, value, controller };
 })();
 
 /* ---------- the sounds of a Unity build: Vorbis packets in FMOD's banks, whose decoder's tables are in the engine's own library; written out as Ogg, which the browser plays ---------- */
@@ -16314,8 +16366,8 @@ const uniLangs = (names) => names.map((n) => /^uni\/lang\/(.+)\.json$/.exec(n)).
 async function uniSelect(cands, progress) {
   const own = cands.filter((c) => c.cls === "uni").sort((a, b) => a.depth - b.depth), one = (n) => own.find((c) => c.name === n), data = one("uni/data.unity3d"); if (!data) return null;
   const files = new Map(), keep = (name, blob) => files.set(name, { name, path: name, blob }), json = (x) => new Blob([JSON.stringify(x)], { type: "application/json" });
-  let blob, b;
-  try { blob = await data.get(); b = await UNI.Build.open(new Map([["data.unity3d", blob]])); const f = await b.load("globalgamemanagers.assets"); if (!f.objects.some((o) => o.cls === 115 && f.cur(o).str() === "GameChapterPrefabManager")) return null; } catch (e) { return null; }
+  let blob, b, days;
+  try { blob = await data.get(); b = await UNI.Build.open(new Map([["data.unity3d", blob]])); const f = await b.load("globalgamemanagers.assets"), has = new Set(f.objects.filter((o) => o.cls === 115).map((o) => f.cur(o).str())); days = !has.has("GameChapterPrefabManager"); if (days && !has.has("SceneCanvas")) return null; } catch (e) { return null; }
   keep("uni/data.unity3d", blob);
   const code = one("uni/libil2cpp.so"), meta = one("uni/Managed/Metadata/global-metadata.dat"); if (!code || !meta) return files; // (said by validate)
   progress("Reading the game's data …");
@@ -16323,12 +16375,14 @@ async function uniSelect(cands, progress) {
   const lay = (s) => { const k = id(s); return k in nodes ? nodes[k] : (nodes[k] = L.script(s)); };
   for (const n of b.list()) await b.load(n);
   progress("Reading the story …"); await new Promise((r) => setTimeout(r));
-  const game = new NODES.Reader(b, lay).read(), set = NODES.tables(b, lay), langs = NODES.languages(set); let scene = "", most = 0;
-  for (const n of b.list()) { const f = b.file(n), has = new Set(); for (const o of f.objects) if (o.cls === 114) { const s = b.script(f, f.mono(o).script); if (!s) continue; const k = id(s); if (!(k in lines)) { lines[k] = L.line(s); try { lay(s); } catch (e) { nodes[k] = null; } } if (UNI_SCREENS.has(s.cls)) has.add(s.cls); } if (has.size > most) { most = has.size; scene = n; } } // (the scene with most of the chat's screens)
-  if (most < UNI_SCREENS.size) throw new Error("The package lacks some of this game's chat screens, or has them in another shape. The player can't show the game.");
+  if (days && !DAYS.is(b)) return null;
+  const screens = days ? new Set(DAY_SCREENS) : UNI_SCREENS, game = days ? DAYS.read(b, lay) : new NODES.Reader(b, lay).read(), set = NODES.tables(b, lay), langs = NODES.languages(set); let scene = "", most = 0;
+  for (const n of b.list()) { const f = b.file(n), has = new Set(); for (const o of f.objects) if (o.cls === 114) { const s = b.script(f, f.mono(o).script); if (!s) continue; const k = id(s); if (!(k in lines)) { lines[k] = L.line(s); try { lay(s); } catch (e) { nodes[k] = null; } } if (screens.has(s.cls)) has.add(s.cls); } if (has.size > most) { most = has.size; scene = n; } } // (the scene with most of the chat's screens)
+  if (days && most < screens.size) scene = ""; // (its talk is shown in the player's own plain look)
+  else if (most < screens.size) throw new Error("The package lacks some of this game's chat screens, or has them in another shape. The player can't show the game.");
   let pkg = ""; const man = cands.filter((c) => c.cls === "res" && c.path === "AndroidManifest.xml").sort((a, c) => a.depth - c.depth)[0];
   if (man) { try { const x = readAxml(await (await man.get()).arrayBuffer()); pkg = x && x.a.package && x.a.package.s || ""; } catch (e) { /* told apart by its story */ } }
-  keep("uni/story.json", json({ v: 1, pkg: pkg || fnv(JSON.stringify(game.episodes[0])).toString(36), scene, game, nodes, lines }));
+  keep("uni/story.json", json({ v: 1, pkg: pkg || fnv(JSON.stringify(days ? game.days[0] : game.episodes[0])).toString(36), scene, game, nodes, lines, days }));
   for (const [c, raw, name] of langs) keep("uni/lang/" + c + ".json", json({ name, ...NODES.texts(set, raw) }));
   progress("Reading the sounds …"); await new Promise((r) => setTimeout(r));
   const lib = one("uni/libunity.so"), need = new Set(), here = new Set(own.map((c) => c.name.slice(4)));
@@ -16371,11 +16425,13 @@ class UniPictures {
     return q;
   }
   // The family of a font asset: the font file it was made from. Those of other scripts, which are large, are read only for a language that needs them.
-  font(f, v, name, main) {
-    const x = this.b.at(f, v.m_SourceFontFile); if (!x || x[1].cls !== 128) return null; const k = x[0].name + ":" + x[1].id; let q = this.fonts.get(k); if (q !== undefined) return q && q.name;
-    const c = x[0].cur(x[1]); c.str(); c.f32(); c.ptr(); c.f32(); c.ptr(); c.skip(20); let d = null; if (!c.i32() && !c.i32()) { c.f32(); d = c.bytes(); } // (no pictures of its letters kept beside it)
+  font(f, v, name, main) { const q = this.plain(f, v.m_SourceFontFile, main); return q && q.name; }
+  // A font file of the build: {name, line: how high its lines are, for a size of 1}, or null.
+  plain(f, p, main = true) {
+    const x = this.b.at(f, p); if (!x || x[1].cls !== 128) return null; const k = x[0].name + ":" + x[1].id; let q = this.fonts.get(k); if (q !== undefined) return q;
+    const c = x[0].cur(x[1]); c.str(); const high = c.f32(); c.ptr(); const size = c.f32(); c.ptr(); c.skip(20); let d = null; if (!c.i32()) { c.list(8, () => c.skip(8)); c.f32(); d = c.bytes(); } // (no pictures of its letters kept beside it; its pairs of letters passed over)
     if (!d || d.length < 1000 || (d.length > 2e6 && !main && !/^(ja|ko|zh|ar|he|th)/.test(this.lang))) { this.fonts.set(k, null); return null; }
-    q = { name: "uni" + this.fonts.size, face: new FontFace("uni" + this.fonts.size, d.slice()) }; this.fonts.set(k, q); document.fonts.add(q.face); q.face.load().then(() => this.done(), () => {}); return q.name;
+    q = { name: "uni" + this.fonts.size, line: size > 0 && high > 0 ? high / size : 0, face: new FontFace("uni" + this.fonts.size, d.slice()) }; this.fonts.set(k, q); document.fonts.add(q.face); q.face.load().then(() => this.done(), () => {}); return q;
   }
 }
 
@@ -16405,11 +16461,14 @@ async function startUni(files, stored) {
 }
 
 const uniLangName = (l) => (UC.names && UC.names[l]) || netLangName(l);
-async function uniStart(kept, lang) {
-  uniStop(true); UC.snd = new UniSounds(UC.b, UC.tables || {});
+function uniPick(lang) {
   if (!lang) { const l = (navigator.languages || [navigator.language || "en"]).map((x) => netCode(String(x).split("-")[0])).find((x) => UC.langs.includes(x)); lang = l || "en"; }
-  if (!UC.langs.includes(lang)) lang = UC.langs[0];
-  const t = JSON.parse(await UC.files.get("uni/lang/" + lang + ".json").blob.text()); UC.lang = lang; UC.term = NODES.lookup(t); document.documentElement.lang = lang;
+  return (UC.lang = UC.langs.includes(lang) ? lang : UC.langs[0]);
+}
+async function uniTexts() { const t = JSON.parse(await UC.files.get("uni/lang/" + UC.lang + ".json").blob.text()); UC.term = NODES.lookup(t); document.documentElement.lang = UC.lang; return t; }
+async function uniStart(kept, lang) {
+  if (UC.st.days) return dayStart(kept, lang);
+  uniStop(true); UC.snd = new UniSounds(UC.b, UC.tables || {}); lang = uniPick(lang); await uniTexts();
   UC.E = new NODES.Engine(UC.st.game, { text: UC.term, lang, now: new Date(), live: true });
   const S = (UC.S = kept || { v: 1, s: undefined, now: 0, at: Date.now(), log: {}, read: {}, talk: {}, pics: {}, prof: {}, state: {} }); S.lang = lang;
   const P = (UC.P = UC.E.play(S.s)); if (S.s) { P.now = P.last = S.now; UC.from = S.at - S.now; } else { UC.from = Date.now(); P.begin(); }
@@ -16418,14 +16477,14 @@ async function uniStart(kept, lang) {
 }
 function uniStop(again) {
   if (UC.on) uniKeep(true);
-  UC.on = false; clearTimeout(UC.timer); clearTimeout(UC.saver); UC.saver = 0; uniQuiet();
+  dayStop(); UC.on = false; clearTimeout(UC.timer); clearTimeout(UC.saver); UC.saver = 0; uniQuiet();
   if (UC.pics) UC.pics.stop(); if (UC.snd) UC.snd.close(); UC.snd = null; if (UC.box) UC.box.remove(); Object.assign(UC, { pics: null, box: null, ui: null, P: null, E: null, S: null, L: null, call: null, note: null, look: null, noted: null, shelf: null, shelved: null, over: 0, overH: 0 });
   if (!again) Object.assign(UC, { files: null, st: null, b: null });
 }
 // The game goes on in real time, also while the page is closed, as a phone's messages do.
 const uniNow = () => Date.now() - UC.from;
 function uniKeep(now) {
-  if (!UC.on) return; clearTimeout(UC.saver); const put = () => { UC.saver = 0; if (!UC.on) return; const S = UC.S; S.s = UC.P.s; S.now = UC.P.now; S.at = UC.from + UC.P.now; kvSet(UC.key, S).catch(() => {}); };
+  if (!UC.on) return; clearTimeout(UC.saver); const put = () => { UC.saver = 0; if (!UC.on) return; const S = UC.S; S.s = UC.P.s; if (UC.day) { kvSet(UC.key, S).catch(() => {}); return; } S.now = UC.P.now; S.at = UC.from + UC.P.now; kvSet(UC.key, S).catch(() => {}); };
   if (now) put(); else UC.saver = setTimeout(put, 400);
 }
 function uniTick() {
@@ -16475,13 +16534,21 @@ function uniTake(o, words) { const P = UC.P; uniTick(); P.now = Math.max(P.now, 
 
 /* its screens: the game's own, from its main scene */
 const uniText = (term) => { const t = UC.term(term); return t == null ? "" : UC.P.clean(t); };
-function uniScreen() {
+// The page's part for its screens, and what draws them there.
+function uniBox() {
   const box = (UC.box = el("div")); box.id = "uni"; document.body.insertBefore(box, $("#menu"));
   const probe = el("div", "probe"); box.appendChild(probe); const frame = (UC.frame = el("div", "frame")); box.appendChild(frame);
   const pics = (UC.pics = new UniPictures(UC.b, UC.lang, () => { ui.sizes.clear(); ui.stale(); }));
   const ui = (UC.ui = new UGUI.UI({ b: UC.b, lay: UC.lay, line: UC.line, pictures: pics, doc: document, dpr: devicePixelRatio || 1, box: frame, later: (f) => requestAnimationFrame(f), space: () => [frame.clientWidth, frame.clientHeight],
     measure(html, style, w) { probe.style.cssText = style + ";white-space:" + (w == null ? "pre" : "pre-wrap") + ";width:" + (w == null ? "max-content" : Math.max(0, w) + "px"); probe.innerHTML = html; const r = probe.getBoundingClientRect(); if (w == null) return [r.width, r.height]; return [Math.min(w, r.width), r.height]; } }));
   uniSize();
+  frame.addEventListener("click", (e) => { for (let q = e.target; q && q !== frame; q = q.parentNode) if (q.$n && q.$n.tap) { uniClick(q.$n); q.$n.tap(e); return; } });
+  let held = 0; box.addEventListener("click", () => UC.snd.wake(), true); frame.addEventListener("pointerdown", () => { clearTimeout(held); held = setTimeout(() => { if (UC.on && $("#start").hidden) openMenu(); }, 1100); }); for (const n of ["pointerup", "pointercancel", "scroll"]) frame.addEventListener(n, () => clearTimeout(held), true);
+  frame.addEventListener("contextmenu", (e) => e.preventDefault());
+  return ui;
+}
+function uniScreen() {
+  const ui = uniBox();
   // the main scene's roots that hold the screens, what lies behind them, and the note of a new message
   const f = UC.b.file(UC.st.scene), x = UGUI.index(f), top = (id) => { let t = x.go.get(id).tr; while (x.tr.get(t.up)) t = x.tr.get(t.up); return t.go; }, find = (cls) => { for (const o of f.objects) if (o.cls === 114) { const m = f.mono(o), s = UC.b.script(f, m.script); if (s && s.cls === cls) return { cls, f, go: m.go.id, v: IL2.decode(UC.lay(s), m.c), n: { own: new Map() } }; } return null; };
   const V = (UC.V = {}); for (const [k, cls] of [["game", "GameUI"], ["list", "ContactOverviewUI"], ["one", "SingleChatUI"], ["group", "GroupChatUI"], ["bubbles", "ChatPoolManager"], ["rows", "OverviewPoolManager"], ["words", "DecissionPoolManager"], ["theme", "ThemeTemplateGameHandler"], ["phone", "PhoneCallUI"], ["ring", "PhoneCallState"], ["media", "InspectingMediaUI"], ["who", "InspectingProfileUI"], ["shelf", "MediaProfilContentManager"], ["note", "OverlayNotationHandler"], ["subs", "SubtitleHandler"], ["sound", "GameSound"], ["own", "PlayerProfileUI"]]) V[k] = find(cls);
@@ -16499,9 +16566,6 @@ function uniScreen() {
   const H = (UC.H = ui.ref(V.game, V.game.v.headerManager)); if (H) { ui.node(V.game, V.game.v.headerManager).show(true); if (H.v.headerCanvas) uniOn(ui.node(H, H.v.headerCanvas)); uniTap(H, H.v.backButton, uniBack); uniTap(H, H.v.sectionButton, () => { const v = UC.view; if (v.at === "chat" && !uniMany(v.k)) uniVisit(uniTalk(v.k).w); }); }
   uniOn(ui.node(V.game, V.game.v.contentCanvas)); uniOn(ui.node(V.game, V.game.v.footerCanvas));
   const D = (UC.D = ui.ref(V.game, V.game.v.chatFooterManager)); if (D) { ui.node(D, D.v.defaultActiveObject).find("Button").n.tap = () => { UC.answers = true; uniDraw(); }; const x = ui.node(D, D.v.answeringActiveObject), grid = ui.node(D, D.v.targetRectTransform); if (grid) x.pre = (q, y) => { UC.over = 0; if (y) { const more = Math.max(0, grid.pref(1) - q.h); q.h += more; q.y -= more; UC.over = more; } }; } // (the answers are as high as they need, over the chat)
-  frame.addEventListener("click", (e) => { for (let q = e.target; q && q !== frame; q = q.parentNode) if (q.$n && q.$n.tap) { uniClick(q.$n); q.$n.tap(e); return; } });
-  let held = 0; box.addEventListener("click", () => UC.snd.wake(), true); frame.addEventListener("pointerdown", () => { clearTimeout(held); held = setTimeout(() => { if (UC.on && $("#start").hidden) openMenu(); }, 1100); }); for (const n of ["pointerup", "pointercancel", "scroll"]) frame.addEventListener(n, () => clearTimeout(held), true);
-  frame.addEventListener("contextmenu", (e) => e.preventDefault());
   UC.L = null; UC.ui.after = uniAfter;
 }
 // (a canvas drawn by a camera, so behind those drawn over all: its picture is the background)
@@ -16642,10 +16706,12 @@ function uniAfter() {
   if (L && L.stick) e.scrollTop = e.scrollHeight;
 }
 function uniSize() { if (!UC.on || !UC.frame) return; const w = innerWidth, h = innerHeight, tall = h / w >= 1.2, W = tall ? w : Math.round(h * 9 / 16); UC.frame.style.width = W + "px"; if (UC.ui) UC.ui.stale(); }
-function uniShow() { if (!UC.on) return; UC.box.hidden = !$("#start").hidden; if (document.hidden) uniKeep(true); else { if (UC.view.at === "chat" && !UC.box.hidden) UC.S.read[UC.view.k] = (UC.S.log[UC.view.k] || []).length; uniTick(); } }
+function uniShow() { if (!UC.on) return; if (UC.day) return dayShow(); UC.box.hidden = !$("#start").hidden; if (document.hidden) uniKeep(true); else { if (UC.view.at === "chat" && !UC.box.hidden) UC.S.read[UC.view.k] = (UC.S.log[UC.view.k] || []).length; uniTick(); } }
+const uniRow = (sh) => (title, cls, bs) => { sh.appendChild(el("h2", null, title)); const d = el("div", cls); for (const [t, f, c] of bs) { const b = el("button", "btn" + (c ? " " + c : ""), t); b.addEventListener("click", f); d.appendChild(b); } sh.appendChild(d); };
 function uniMenu() {
+  if (UC.day) return dayMenu();
   const sh = $("#sheet"); sh.textContent = ""; const now = UC.P.next(), wait = now && now.due - uniNow();
-  const row = (title, cls, bs) => { sh.appendChild(el("h2", null, title)); const d = el("div", cls); for (const [t, f, c] of bs) { const b = el("button", "btn" + (c ? " " + c : ""), t); b.addEventListener("click", f); d.appendChild(b); } sh.appendChild(d); };
+  const row = uniRow(sh);
   if (wait > 20000) row("Next message in " + (wait > 5400e3 ? Math.round(wait / 3600e3) + " hours" : Math.max(1, Math.round(wait / 60000)) + " min"), "list", [["Skip the wait", () => { UC.from -= UC.P.next().due - uniNow(); closeMenu(); uniTick(); }]]);
   if (UC.langs.length > 1) row("Language", "seg", UC.langs.map((l) => [uniLangName(l) + " (" + l + ")", async () => { closeMenu(); uniKeep(true); await uniStart(UC.S, l); uniKeep(); }, l === UC.lang ? "on" : ""]));
   row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => { prefs.sound = !prefs.sound; savePrefs(); if (!prefs.sound) uniQuiet(); uniMenu(); }, prefs.sound ? "on" : ""]]);
@@ -16656,7 +16722,7 @@ function uniMenu() {
 window.addEventListener("resize", uniSize);
 window.addEventListener("pagehide", () => uniKeep(true));
 document.addEventListener("visibilitychange", uniShow);
-document.addEventListener("keydown", (e) => { if (!UC.on || !$("#start").hidden || !$("#modalWrap").hidden) return; if (e.key === "F2") { e.preventDefault(); if ($("#menu").hidden) openMenu(); else closeMenu(); } else if (e.key === "Escape" && $("#menu").hidden) { const a = UC.box.querySelector(".ask"); if (a) { UC.P.s.i = ""; a.remove(); uniDraw(); } else if (UC.look) uniShut(); else if (!UC.call) uniBack(); } });
+document.addEventListener("keydown", (e) => { if (!UC.on || !$("#start").hidden || !$("#modalWrap").hidden) return; if (e.key === "F2") { e.preventDefault(); if ($("#menu").hidden) openMenu(); else closeMenu(); } else if (e.key === "Escape" && $("#menu").hidden && UC.day) { const w = UC.day.w, t = w && UC.ui.ref(w.set, w.set.v.settingsToggle); if (t && t.v.m_IsOn) dayToggle(t, false); } else if (e.key === "Escape" && $("#menu").hidden) { const a = UC.box.querySelector(".ask"); if (a) { UC.P.s.i = ""; a.remove(); uniDraw(); } else if (UC.look) uniShut(); else if (!UC.call) uniBack(); } });
 
 /* what the scene's buttons do here, by the method of the game each calls */
 const UNI_ACTS = {
@@ -16679,7 +16745,7 @@ const uniTell = (t) => { if (![...$("#toasts").children].some((x) => x.textConte
 
 /* its sounds, by the name each has in the game's list of them */
 function uniSound(name) { const V = UC.V, l = V && V.sound && prefs.sound ? (V.sound.v.soundeffects || []) : [], s = l.find((x) => x.name === name); if (s) UC.snd.play(UC.b.at(V.sound.f, s.clip), { vol: s.volume }); }
-function uniClick(n) { const c = n.comps.find((x) => x.cls === "EverSoundComponent" && x.v.type === 2), l = c && UC.V.sound && UC.V.sound.v.soundeffects, s = l && l[c.v.soundEffectId]; if (s) uniSound(s.name); }
+function uniClick(n) { if (!UC.V) return; const c = n.comps.find((x) => x.cls === "EverSoundComponent" && x.v.type === 2), l = c && UC.V.sound && UC.V.sound.v.soundeffects, s = l && l[c.v.soundEffectId]; if (s) uniSound(s.name); }
 // A sound source of the scene turned on: its clip, again and again if it is set so.
 function uniSource(id) { const f = UC.V.game.f, o = f.byId.get(id); if (!o || o.cls !== 82) return null; const c = f.cur(o); c.ptr(); c.u8(); c.align(); c.ptr(); const clip = c.ptr(); c.u8(); c.align(); const vol = c.f32(); c.f32(); return { clip: UC.b.at(f, clip), o: { vol, loop: !!c.u8() } }; }
 
@@ -16778,6 +16844,284 @@ function uniMediaIn(r, e, m) {
 }
 // A picture that fills its frame, and no more, whatever its shape.
 function uniFill(im) { const up = im.n.up; im.n.sc.fill(1); im.n.hook = (n, x) => { const q = UC.ui.picture(im); if (!x || !q || !q.w || !up) return; const k = Math.max(up.w / q.w, up.h / q.h); n.w = q.w * k; n.h = q.h * k; n.x = (up.w - n.w) / 2; n.y = (up.h - n.h) / 2; }; }
+
+/* ---------- a chat game made with Unity whose story is a canvas of nodes for each day: its scene's own screens, driven as the scene's own events have it ---------- */
+const DAY_SCREENS = ["PlayerUI", "PlayerManager", "PlayerLoading", "SettingsHandler"], DAY_HELD = 25 * 60000; // (how long a choice waits before the game's reminder of it)
+const dayTerm = (t) => { const x = UC.term(t); return x == null ? "" : DAYS.flat(x); };
+const dayWord = () => dayTerm("Statistics/Stats_Header") || "Day";
+const dayWho = (l) => (l.who >= 0 && UC.st.game.people[l.who]) || "";
+async function dayStart(kept, lang) {
+  uniStop(true); UC.snd = new UniSounds(UC.b, UC.tables || {}); uniPick(lang); const tx = await uniTexts(), off = Object.keys(tx.t).filter((k) => /^Others\/[^/]*AwayText$/.test(k)); UC.busy = off.length === 1 ? dayTerm(off[0]) : "";
+  const S = (UC.S = kept || { v: 1, s: null }), P = (UC.P = new DAYS.Play(UC.st.game, UC.term, S.s)); S.lang = UC.lang; P.live = true; if (!S.s) P.begin(0, Date.now()); S.s = P.s;
+  const D = (UC.day = { opened: Date.now(), more: 0, stick: true, rows: new Map(), anims: new Map(), runs: new Set(), audio: new Map(), news: -1 }); UC.on = true; UC.view = { at: "day" };
+  uniBox();
+  if (UC.st.scene) { try { dayScreen(); } catch (e) { console.warn("screens:", e && e.message); D.w = null; D.anims.clear(); UC.ui.roots = []; UC.frame.textContent = ""; } }
+  if (!D.w) dayPlain();
+  $("#start").hidden = true; $("#app").hidden = true; D.first = true; dayTick(); D.first = false; uniShow();
+}
+function dayStop() { const D = UC.day; if (!D) return; cancelAnimationFrame(D.raf); clearTimeout(D.off); if (D.song) D.song.stop(); UC.day = null; }
+
+/* the scene's parts turned on and off, and what its events call */
+const dayLive = (n) => { for (; n; n = n.up) if (!n.on) return false; return true; };
+function daySet(n, yes) {
+  if (!n || n.on === !!yes || n.turning) return; const above = !n.up || dayLive(n.up);
+  n.turning = true; // (as in Unity, what its own events ask of it meanwhile is ignored)
+  if (yes) { n.on = true; if (above) dayWake(n); } else { if (above) dayWake(n, true); n.on = false; }
+  n.turning = false; UC.ui.stale();
+}
+// Every part of n seen (or no longer): its animator starts, its sound plays, its event is called.
+function dayWake(n, off) {
+  for (const c of n.comps) {
+    if (!c.on) continue;
+    if (c.cls === "Animator") { if (off) dayStill(c); else dayAnim(c); }
+    else if (c.cls === "AudioSource") dayAudio(c, off);
+    else if (c.cls === "GenericOnEnable") dayFire(c, off ? c.v.onDisable : c.v.onEnable);
+  }
+  for (const k of n.kids.slice()) if (k.on) dayWake(k, off);
+}
+function dayFire(c, ev, val) {
+  for (const q of (ev && ev.m_PersistentCalls && ev.m_PersistentCalls.m_Calls) || []) {
+    const t = UC.ui.ref(c, q.m_Target), a = q.m_Arguments || {}, arg = [val, undefined, a.m_ObjectArgument, a.m_IntArgument, a.m_FloatArgument, a.m_StringArgument, !!a.m_BoolArgument][q.m_Mode], m = q.m_MethodName; if (!t || q.m_CallState === 0) continue;
+    if (m === "SetActive") daySet(t.n || t, arg);
+    else if (m === "set_enabled") { if (t.on !== !!arg) { t.on = !!arg; if (t.cls === "Animator" && dayLive(t.n)) { if (arg) dayAnim(t); else dayStill(t); } UC.ui.stale(); } }
+    else if (m === "set_interactable") { t.v.m_Interactable = !!arg; UC.ui.stale(); }
+    else if (m === "set_isOn") dayToggle(t, arg);
+    else if (m === "Stop" && t.cls === "AudioSource") dayAudio(t, true);
+    else if (m === "CallEvent" && t.cls === "GenericOnEnable") dayFire(t, arg ? t.v.onEnable : t.v.onDisable);
+    else if (DAY_ACTS[m]) DAY_ACTS[m](arg, c);
+  }
+}
+function dayToggle(c, yes, quiet) {
+  yes = !!yes; if (!c || !c.v || c.v.m_IsOn === yes) return; const g = c.v.m_Group && c.v.m_Group.id; c.v.m_IsOn = yes; dayTicks(c); UC.ui.stale();
+  if (yes && g) for (const t of UC.day.toggles) if (t !== c && t.v.m_Group && t.v.m_Group.id === g && t.v.m_IsOn) dayToggle(t, false, quiet);
+  if (!quiet) dayFire(c, c.v.onValueChanged, yes);
+}
+const dayTicks = (c) => { const g = c.tick; if (g) g.on = c.v.m_IsOn; };
+// A tap on n: its press, its release, then its click, each if it takes them now.
+function dayTap(n) {
+  for (let u = n; u; u = u.up) if (u.dead) return;
+  const x = n.comps.find((c) => c.cls === "UISelectableExtension"), b = n.comps.find((c) => c.cls === "Button" || c.cls === "Toggle"); if (b && (!b.on || !b.v.m_Interactable)) return;
+  if (x && x.on) { dayFire(x, x.v.OnButtonPress); dayFire(x, x.v.OnButtonRelease); }
+  if (b && b.cls === "Button") dayFire(b, b.v.m_OnClick); else if (b) dayToggle(b, !b.v.m_IsOn);
+}
+
+/* its animators: a state's clip at a time, over the parts it names; another state puts a part's own values back */
+const DAY_PROPS = new Map(["m_Color.r", "m_Color.g", "m_Color.b", "m_Color.a", "m_Alpha", "m_IsActive", "m_Enabled", "m_Interactable", "m_Sprite", "m_AnchoredPosition.x", "m_AnchoredPosition.y", "m_SizeDelta.x", "m_SizeDelta.y"].map((s) => [SND.crc32(new TextEncoder().encode(s)), s]));
+function dayProp(root, q, clip, f, paths) {
+  const n = paths.get(q.path); if (!n) return null; const k = DAY_PROPS.get(q.attr), at = (o, i, fix) => ({ get: () => o[i], set: (v) => { if (fix) v = fix(v); if (o[i] !== v) { o[i] = v; return true; } } });
+  if (q.type === 1) return k === "m_IsActive" ? { get: () => n.on, set: (v) => { v = v === true || v > 0.5; if (n.on !== v) { daySet(n, v); return true; } } } : null;
+  if (q.type === 225) return k === "m_Alpha" ? at(n, "alpha", (v) => Math.max(0, Math.min(1, Math.round(v * 1000) / 1000))) : k === "m_Interactable" ? { get: () => !n.dead, set: (v) => { n.dead = !(v === true || v > 0.5); } } : null;
+  if (q.type === 4 || q.type === 224) { if (k) { const o = k[2] === "A" ? n.pos : n.size; return at(o, k.endsWith("x") ? 0 : 1, (v) => Math.round(v * 100) / 100); } return q.attr === 3 ? { get: () => n.sc.slice(), set: (v) => { const w = [v[0], v[1]].map((y) => Math.round(y * 1000) / 1000); if (w[0] !== n.sc[0] || w[1] !== n.sc[1]) { n.sc = w; return true; } } } : null; }
+  if (q.type !== 114 || !k) return null;
+  const s = UC.b.script(f, q.script), c = s && n.comps.find((x) => x.raw === s.cls || x.cls === s.cls); if (!c) return null;
+  if (k.startsWith("m_Color.")) { const o = (c.raw ? c.v.m_fontColor : c.v.m_Color); return o ? at(o, k.slice(8), (v) => Math.max(0, Math.min(1, Math.round(v * 250) / 250))) : null; }
+  if (k === "m_Enabled") return at(c, "on", (v) => v === true || v > 0.5);
+  if (k === "m_Interactable") return at(c.v, k, (v) => v === true || v > 0.5);
+  if (k === "m_Sprite") return { get: () => c.spr, set: (v) => { const x = typeof v === "number" ? UC.b.at(f, clip.pics[Math.round(v)]) : v; if (c.spr !== x && (typeof v !== "number" || x)) { UC.ui.put(c, x); return true; } } };
+  return null;
+}
+function dayAnim(c, end) {
+  const D = UC.day; dayStill(c); let ctl = c.ctl;
+  if (ctl === undefined) {
+    c.ctl = ctl = null; try { const q = c.f.cur(c.f.byId.get(c.id)); q.ptr(); q.u8(); q.align(); q.ptr(); const x = UC.b.at(c.f, q.ptr()); if (x && x[1].cls === 91) { ctl = ANI.controller(x[0], x[1]); ctl.f = x[0]; c.ctl = ctl; } } catch (e) { /* it stays still */ }
+  }
+  if (!ctl || !ctl.machines.length) return; const m = ctl.machines[0], a = { c, ctl, m, base: new Map(), binds: [] }; D.anims.set(c, a); dayState(a, m.start || 0, end);
+}
+function dayStill(c) { const D = UC.day, a = D.anims.get(c); if (!a) return; D.anims.delete(c); D.runs.delete(a); for (const [p, v] of a.base) p.set(v); UC.ui.stale(); }
+function dayState(a, i, end) {
+  const { ctl, c, m } = a, s = m.states[i]; for (const [p, v] of a.base) p.set(v); if (!s) return;
+  const x = s.trees[0] && s.trees[0].find((n) => ctl.clips[n.clip]), z = x && UC.b.at(ctl.f, ctl.clips[x.clip]); a.binds = []; a.at = performance.now(); a.speed = s.speed || 1; a.clip = null; if (!z) return;
+  if (!a.paths) { a.paths = new Map(); const go = (n, p) => { a.paths.set(SND.crc32(new TextEncoder().encode(p)), n); for (const k of n.kids) go(k, (p ? p + "/" : "") + k.name); }; go(c.n, ""); }
+  const clip = z[1].clip || (z[1].clip = ANI.clip(z[0], z[1])); if (!clip) return; a.clip = clip;
+  if (!a.known) a.known = new Map();
+  for (const q of clip.binds) { const k = [q.path, q.attr, q.type, q.script.id].join(); let p = a.known.get(k); if (p === undefined) { p = dayProp(c.n, q, clip, z[0], a.paths); a.known.set(k, p); if (p) a.base.set(p, p.get()); } if (p && q.at.every(Boolean)) a.binds.push([p, q]); }
+  UC.day.runs.add(a); if (end) a.at -= 1e7; dayFrame(performance.now());
+}
+function dayTrigger(c, name) { const a = c && UC.day.anims.get(c); if (!a) return; const id = SND.crc32(new TextEncoder().encode(name)), t = a.m.any.find((x) => x.if.some((q) => q.id === id)); if (t) dayState(a, t.to); }
+function dayFrame(now) {
+  const D = UC.day; if (!D) return; cancelAnimationFrame(D.raf); D.raf = 0; if (document.hidden || !D.runs.size) return;
+  if (now - (D.drew || 0) >= 30 || [...D.runs].some((a) => !a.clip.loop)) { D.drew = now;
+    for (const a of [...D.runs]) { if (!D.runs.has(a)) continue; const q = a.clip, len = q.to - q.from; let t = Math.max(0, (now - a.at) / 1000 * a.speed); let over = false; if (!q.loop && t >= len) { t = len; over = true; D.runs.delete(a); } else if (q.loop && len > 0) t %= len; let any = false; for (const [p, b] of a.binds) { const v = b.at.map((x) => ANI.value(x, q.from + t)); if (p.set(b.at.length > 1 ? v : v[0])) any = true; } if (any) UC.ui.stale(); if (over) dayOver(a.c.n); } }
+  if (D.runs.size) D.raf = requestAnimationFrame(dayFrame);
+}
+
+// The credits' buttons come up once they have run: the game's own code does it, not their animation.
+function dayOver(n) { if (n.get("CreditHandler")) for (const c of n.all("Button")) for (let u = c.n; u !== n; u = u.up) if (u.alpha < 0.01 && u.up.alpha > 0.5) { u.alpha = 1; UC.ui.stale(); } }
+
+/* its sounds: effects, a source of the scene, and its music, one piece after the other */
+const dayRead = (c) => { const q = c.f.cur(c.f.byId.get(c.id)); q.ptr(); q.u8(); q.align(); q.ptr(); const clip = q.ptr(), awake = !!q.u8(); q.align(); const vol = q.f32(); q.f32(); return { clip: UC.b.at(c.f, clip), awake, vol, loop: !!q.u8() }; };
+function dayAudio(c, off) {
+  const D = UC.day, was = D.audio.get(c); if (was) { was.off = true; if (was.h) was.h.stop(); D.audio.delete(c); } if (off) return dayMusic(); const s = dayRead(c); if (!s.awake || !s.clip) return;
+  const x = { off: false, h: null }; D.audio.set(c, x); dayMusic(); if (prefs.sound) UC.snd.play(s.clip, { vol: s.vol, loop: s.loop }).then((h) => { x.h = h; if (h && x.off) h.stop(); });
+}
+function daySound(k) { const s = UC.day.w && UC.day.w.sounds, p = s && s.v[k]; if (p && p.id && prefs.sound && !document.hidden) UC.snd.play(UC.b.at(s.f, p)); }
+function dayMusic() {
+  const D = UC.day, w = D && D.w, l = (w && w.music && w.music.v.trackList) || []; if (!l.length) return; const want = prefs.music && !document.hidden && $("#start").hidden && !D.audio.size;
+  if (!want) { D.tune = (D.tune || 0) + 1; if (D.song) D.song.pause(); D.asked = false; return; }
+  if (D.song) { D.song.go(); return; } if (D.asked || !UC.snd.ac || UC.snd.ac.state !== "running") return; D.asked = true; const mine = (D.tune = (D.tune || 0) + 1), src = w.music.n.get("AudioSource"), i = (D.track || 0) % l.length;
+  UC.snd.play(UC.b.at(w.music.f, l[i]), { vol: src ? dayRead(src).vol : 1, done: () => { if (UC.day !== D) return; D.song = null; D.asked = false; D.track = i + 1; dayMusic(); } }).then((h) => { if (UC.day !== D || D.tune !== mine) { if (h) h.stop(); if (UC.day === D && !D.song) D.asked = false; return; } D.song = h; if (!h) D.asked = false; });
+}
+
+/* what the scene's events call in the game's own code, by its name there */
+const DAY_ACTS = {
+  InstantReward: () => daySkip(), ReloadDay: () => { UC.day.more = 0; UC.P.retry(Date.now()); dayWent(); },
+  HistBtnPressed: () => { UC.day.more++; UC.day.old = true; dayDraw(); }, NewOneBtnPressed: () => { UC.day.more = 0; UC.day.stick = true; dayDraw(); },
+  AddContactPressed: () => { if (UC.P.s.stop === "add") { UC.P.accept(Date.now()); dayWent(); } }, PhoneBtnPressed: () => { if (UC.P.s.stop === "end") daySet(UC.day.w.call, true); },
+  RestartTheGame: () => dayReset(), ResetWholeGame: () => dayReset(), QuitTheGame: () => { uniKeep(true); showStart(); },
+  DecisionOnePressed: () => dayChoose(1), DecisionTwoPressed: () => dayChoose(2),
+  ToggleSettings: () => { const s = UC.day.w.set; daySet(UC.ui.node(s, s.v.settingsPanel), UC.ui.ref(s, s.v.settingsToggle).v.m_IsOn); },
+  ToggleColorSheme: () => { const t = UC.day.w.tints, i = t.findIndex((c) => c.v.m_IsOn); UC.S.tint = i < 0 ? undefined : i; dayTint(); uniKeep(); },
+  ToggleLang: (i, c) => { const l = UC.day.w.set.v.availableLang[i]; if (c.v.m_IsOn && l !== UC.lang && UC.langs.includes(l)) { uniKeep(true); uniStart(UC.S, l).then(() => { uniKeep(); }); } else Promise.resolve().then(() => { if (UC.day && UC.day.w) dayLangs(); }); },
+  OnSoundToggleChanged: () => { prefs.sound = UC.ui.ref(UC.day.w.set, UC.day.w.set.v.sound).v.m_IsOn; savePrefs(); if (!prefs.sound) for (const x of UC.day.audio.values()) if (x.h) x.h.stop(); },
+  OnMusicToggleChanged: () => { prefs.music = UC.ui.ref(UC.day.w.set, UC.day.w.set.v.music).v.m_IsOn; savePrefs(); dayMusic(); },
+};
+async function dayReset() {
+  const t = (k) => dayTerm("Others/Settings_Restart_" + k); closeMenu();
+  if (!(await confirmBox([t("Header"), t("Info")].filter(Boolean).join("\n\n") || "Erase all progress in this story and start again?", t("Yes") || "Reset", t("No") || null, true)) || !UC.day) return;
+  const l = UC.lang, S = UC.S, was = { v: 1, s: null }; if (S.tint != null) was.tint = S.tint; await uniStart(was, l); uniKeep(true);
+}
+function dayChoose(k) { const P = UC.P; if (P.s.stop !== "ask" || !P.choices().some((c) => c[0] === k)) return; UC.day.news = -1; UC.day.stick = true; UC.day.more = 0; P.choose(k, Date.now()); daySound("m_selected"); dayWent(); }
+function daySkip() { const P = UC.P, t = P.times(); if (!t || P.s.stop) return; const left = P.s.at + t.delay - Date.now(); if (left > 0) P.s.at -= left; dayWent(); }
+function dayWent() { uniKeep(); dayTick(); }
+const dayTint = () => { const w = UC.day.w, i = UC.S.tint, c = w && i != null && w.tints[i] && UC.ui.ref(w.tints[i], w.tints[i].v.m_TargetGraphic), b = w && UC.ui.ref(w.set, w.set.v.background); if (b) { b.v.m_Color = c && c.v.m_Color ? { ...c.v.m_Color } : w.plain; UC.ui.stale(); } };
+const dayLangs = () => { const s = UC.day.w.set; for (const [c, i] of UC.day.w.langs) dayToggle(c, s.v.availableLang[i] === UC.lang, true); };
+
+/* the main scene, read and set as its own code sets it at the start */
+function dayScreen() {
+  const D = UC.day, ui = UC.ui, f = UC.b.file(UC.st.scene), x = UGUI.index(f), roots = []; ui.legacy = true;
+  for (const t of x.tr.values()) if (!t.up && x.go.get(t.go)) roots.push(ui.make(f, t.go, ui.own));
+  const comps = [...new Set(ui.own.values())].filter((c) => c.cls), one = (cls) => comps.find((c) => c.cls === cls) || null, ref = (c, k) => (c ? ui.ref(c, c.v[k]) : null), node = (c, k) => (c ? ui.node(c, c.v[k]) : null), top = (n) => { while (n.up) n = n.up; return n; };
+  const pui = one("PlayerUI"), pm = one("PlayerManager"), load = one("PlayerLoading"), set = one("SettingsHandler"), ads = one("AdsListener"), fx = one("FXHandler"), left = one("TimeLeftTrackingHandler"), splash = one("DestroyTimed"), M = pm.v.mainContact;
+  const at = (p) => ui.ref(pm, p), nodeAt = (p) => ui.node(pm, p), A = M.awnserField, main = { feed: nodeAt(M.textTarget), body: nodeAt(M.msgBody), head: nodeAt(M.msgHeader), name: at(M.contactName), add: nodeAt(M.contactAdding), typing: nodeAt(M.typingGO), panel: at(A.buttonPanel), one: at(A.textOne), two: at(A.textTwo), cursor: nodeAt(A.btnCursor), state: at(M.status), anim: at(M.statusAnim), older: nodeAt(M.historyBtn), latest: nodeAt(M.newOnesBtn) };
+  for (const k of ["feed", "body", "typing", "panel", "one", "two"]) if (!main[k]) throw new Error("no " + k);
+  const w = { ...main, pui, pm, set, ads, left, most: load.v.maxMessageSpawn || 13, head: main.head, line: node(pui, "headLineObject"), word: ref(pui, "headLineText"), bar: node(pui, "newMsgBar"), slider: ref(left, "waitSlider"), sounds: one("SoundHandler"), music: one("MusicPlayer"), dead: node(fx, "gameOverPanel"), call: node(pui, "phoneCallObject"), phone: ref(pui, "feat_PhoneCallBtn"), credits: node(pui, "feat_DeadEnd"), tip: node(pui, "feat_Tipp"), splash, status: pui.v.hisStatus || [] };
+  // (what waits: the part of the typing row with the time left; what types: the one its animator moves the parts of)
+  w.away = left && w.typing.kids.find((k) => k.find("TimeLeftTrackingHandler")); w.dots = w.typing.kids.find((k) => k.kids.length > 1 && k.kids.every((q) => q.get("Image") && !q.kids.length)) || null;
+  D.toggles = comps.filter((c) => c.cls === "Toggle"); for (const c of D.toggles) { c.tick = ref(c, "graphic"); }
+  const canvas = top(set.n); ui.roots = [canvas];
+  if (splash && !UC.splashed && top(splash.n) !== canvas) { UC.splashed = true; const n = top(splash.n), a = n.get("Animator"); ui.roots.push(n); n.extra = "pointer-events:auto"; n.on = true; D.splash = n; const end = () => { if (UC.day === D && ui.roots.length > 1) { if (a) dayStill(a); n.on = false; ui.gone(n); ui.roots.length = 1; ui.stale(); } }; n.tap = end; D.leave = () => { if (UC.day !== D) return; if (a) { a.on = true; dayAnim(a); } D.off = setTimeout(end, 1000 * (splash.v.delay || 2)); }; }
+  // what the page has no use for: buttons to shops, sites and purchases, and the panels of adverts and data
+  const panel = node(set, "settingsPanel"), drop = (n) => { n.kids = n.kids.filter((k) => !k.comps.some((c) => /^(IAPButton|CrossPromoHandler|DisableWhileOffline|DataPrivacyButton)$/.test(c.cls)) && k !== node(set, "vibrate") && !(n === panel && k.get("Canvas"))); n.kids.forEach(drop); }; drop(canvas);
+  const calls = (c) => ((c.v.onValueChanged && c.v.onValueChanged.m_PersistentCalls || {}).m_Calls || []).find((q) => q.m_MethodName === "ToggleLang"), had = new Set(); w.langs = [];
+  for (const c of D.toggles) { const q = calls(c); if (!q) continue; const i = q.m_Arguments.m_IntArgument, l = set.v.availableLang[i]; if (!c.n.on || had.has(i) || !UC.langs.includes(l)) { c.n.on = false; continue; } had.add(i); w.langs.push([c, i]); const k = c.n.kids.find((y) => y.get("Image")); if (k) c.tick = k.get("Image"); }
+  for (const c of D.toggles) if (calls(c) && !c.n.up.kids.some((k) => k.on)) c.n.up.on = false; // (a row with none left)
+  D.w = w; w.tints = (set.v.colorShemeToggles || []).map((p) => ui.ref(set, p)).filter(Boolean); w.plain = { ...(ref(set, "background") || { v: { m_Color: { r: 1, g: 1, b: 1, a: 1 } } }).v.m_Color };
+  for (const r of ui.roots) { ui.dress(r); dayWords(r); uniScroll(r); }
+  for (const c of comps) if (/^(Button|Toggle|UISelectableExtension)$/.test(c.cls) && !c.n.tap) c.n.tap = () => dayTap(c.n);
+  // (what lies over the rest takes the taps that fall on it)
+  for (const k of canvas.kids) if (k !== top2(w.body, canvas)) k.extra = "pointer-events:auto"; if (panel) panel.extra = "pointer-events:auto";
+  if (w.sound !== null) for (const [k, v] of [["sound", prefs.sound], ["music", prefs.music]]) { const c = ref(set, k); if (c) c.v.m_IsOn = !!v; }
+  w.tints.forEach((c, i) => { c.v.m_IsOn = UC.S.tint === i; }); for (const c of D.toggles) dayTicks(c); dayTint(); dayLangs();
+  const who = ui.asset(pm, M.contact); w.who = (who && who.v.contactName) || ""; const asked = w.add && w.add.find("TextMeshPro"), ask = dayTerm("Others/Contact_Protagonist"); if (asked && ask) ui.say(asked, ask);
+  if (w.phone) w.phone.v.m_Interactable = false;
+  w.base = w.feed.kids.slice(); w.see = w.feed.up; for (const k of [w.older, w.latest, w.add, w.bar, w.typing, w.away, w.dots, w.dead, w.call, w.credits, w.tip]) if (k) k.on = false; w.typing.on = false;
+  for (const r of ui.roots) if (r.on && r !== D.splash) dayWake(r);
+  ui.after = dayAfter;
+}
+const top2 = (n, root) => { while (n.up && n.up !== root) n = n.up; return n; };
+function dayWords(n) { for (const c of n.comps) if (c.cls === "Localize") { const t = n.get("TextMeshPro"), s = t && c.v.mTerm && UC.term(c.v.mTerm); if (s) UC.ui.say(t, s.replace(/<br\s*\/?>/g, "\n")); } for (const k of n.kids) dayWords(k); }
+
+// What has come by now, in turn; then when to look again.
+function dayTick() {
+  if (!UC.on || !UC.day) return; clearTimeout(UC.timer); const P = UC.P, D = UC.day, now = Date.now(), news = [], was = P.s.log.length, day = P.s.d; let any = false;
+  while (!P.s.stop && P.due() <= now && news.length < 5000) { any = true; const k = P.node(P.s.p).k, at = P.due(), l = P.step(); if (l) news.push({ l, k, at }); }
+  if (P.s.d !== day) D.more = 0;
+  if (P.s.stop === "end") UC.S.done = true;
+  if (any) uniKeep();
+  if (news.length) {
+    if ((document.hidden || (D.first && was)) && D.news < 0) D.news = was; else if (!document.hidden && !D.first && D.news >= 0 && D.stick && P.s.log.length - D.news > 40) D.news = -1;
+    notifyLines(news.filter((x) => x.at >= D.opened).map((x) => ({ who: dayWho(x.l), text: DAYS.plain(x.l.text) })));
+    const x = news[news.length - 1]; if (now - x.at < 5000) daySound(x.k === "ask" ? "m_decision" : "m_samMsg");
+  }
+  if (P.tip) { P.tip = false; if (D.w && D.w.tip && !D.first) daySet(D.w.tip, true); }
+  // the game's reminder of a choice left waiting, if it comes up while the page is open and out of sight
+  let next = Infinity; const s = P.s; if (s.stop === "ask") { const at = s.at + DAY_HELD; if (at > now) next = at; else if (at >= D.opened && D.held !== at) { D.held = at; const t = dayTerm("Others/NotiReminder"); if (t) notifyLines([{ who: (D.w && D.w.who) || "", text: t }], true); } }
+  if (!s.stop) { const t = P.times(), a = s.at + t.delay, m = [P.due(), a, a + t.idle].concat(t.delay ? [s.at + Math.min(2000, t.delay)] : []).filter((x) => x > now); next = Math.min(...m, a > now && !document.hidden ? now + 1000 : Infinity); }
+  dayDraw(); if (next < Infinity) UC.timer = setTimeout(dayTick, Math.max(15, Math.min(next - now + 5, 3600e3)));
+}
+// how things stand: "away" (and how far through the wait), "typing", or "" for quiet
+function dayPhase() {
+  const P = UC.P, s = P.s, now = Date.now(); if (s.stop) return { on: s.stop === "ask", dead: s.stop === "dead" }; const t = P.times(); if (!t) return {};
+  if (t.delay && now < s.at + t.delay) return { away: true, bar: now >= s.at + 2000, part: (now - s.at) / t.delay }; return { on: true, typing: t.typing > 0 && now >= s.at + t.delay + t.idle - 50 };
+}
+// what the log's entry i says: {me, note, text}
+function dayEntry(e) {
+  const P = UC.P, n = P.node(e[1], e[0]); if (!n) return null; if (e[2]) { const t = e[2] === 1 ? n.ta : n.tb; return { me: true, text: DAYS.flat((t && P.tr(t)) || "") || "…" }; }
+  const l = P.line(n); return l && { note: n.k !== "text" && n.k !== "ask", text: l.text };
+}
+function dayRow(key, make) { const D = UC.day; let r = D.rows.get(key); if (!r) D.rows.set(key, (r = make())); r.kept = true; return r.n; }
+function dayHead(text) { const { ui, day: D } = UC, w = D.w, n = ui.make(w.line.f, w.line.id); n.on = true; const t = n.find("TextMeshPro"); ui.dress(n); if (t) ui.say(t, text); return n; }
+function dayDraw() {
+  const D = UC.day; if (!D) return; if (!D.w) return dayPlainDraw(); const { ui, P } = UC, w = D.w, s = P.s, log = s.log, p = dayPhase();
+  // its messages: the last of them, more each time older ones are asked for, under the day they are of
+  const from = Math.max(0, log.length - w.most * (1 + D.more)), kids = []; let day = -1; for (const r of D.rows.values()) r.kept = false; if (w.older) daySet(w.older, from > 0); if (w.latest) daySet(w.latest, D.more > 0);
+  const head = (d) => { day = d; const t = dayWord() + " " + (d + 1); if (!kids.length && w.line) { kids.push(w.line); if (w.word) ui.say(w.word, t); if (w.older) kids.push(w.older); } else if (w.line) kids.push(dayRow("d" + d, () => ({ n: dayHead(t) }))); };
+  head(log[from] ? log[from][0] : s.d);
+  for (let i = from; i < log.length; i++) {
+    const e = log[i]; if (e[0] !== day) head(e[0]); if (i === D.news && w.bar) kids.push(w.bar); const x = dayEntry(e); if (!x) continue;
+    kids.push(dayRow([i, e[0], e[1], e[2]].join(), () => { if (x.note && w.line) return { n: dayHead(x.text) }; const n = ui.copy(w.pui, x.me ? w.pui.v.myTextPrefab : w.pui.v.textPrefab); ui.say(n.find("TextMeshPro"), x.text); return { n }; }));
+  }
+  if (s.d !== day && !s.stop && !kids.includes(w.line)) head(s.d);
+  for (const [k, r] of D.rows) if (!r.kept) { D.rows.delete(k); r.n.up = null; ui.gone(r.n); }
+  if (w.bar) w.bar.on = D.news >= from && D.news < log.length && D.news > 0;
+  for (const k of w.base) if (!kids.includes(k)) kids.push(k); for (const k of kids) k.up = w.feed; w.feed.kids = kids; ui.stale();
+  // who is there, and what can be done
+  const st = p.dead ? 3 : p.away ? 2 : p.on ? 1 : 0; if (D.state !== st) { D.state = st; const t = (st === 2 && UC.busy) || (w.status[st] ? dayTerm("Others/" + w.status[st]) : ""); if (w.state) ui.say(w.state, t); dayTrigger(w.anim, st === 1 ? "On" : "Off"); }
+  const bar = !!(p.away && p.bar); if (!!D.bar !== bar) { D.bar = bar; const l = w.ads && w.ads.v.onNoAds; if (l) dayFire(w.ads, bar ? l.onEnter : l.onLeave); }
+  if (bar && w.slider) { const n = ui.node(w.slider, w.slider.v.m_FillRect); if (n) n.aM[0] = Math.min(1, Math.max(0, 1 - p.part)); }
+  if (w.away) daySet(w.away, bar); if (w.dots) daySet(w.dots, !!p.typing); daySet(w.typing, bar || !!p.typing);
+  const ask = s.stop === "ask"; if (ask !== D.ask || (ask && D.asked1 !== s.log.length)) {
+    D.ask = ask; D.asked1 = s.log.length; const c = ask ? P.choices() : []; w.panel.on = ask; if (w.cursor) daySet(w.cursor, ask);
+    if (!ask) { const ext = w.panel.v.OnButtonPress; for (const q of (ext && ext.m_PersistentCalls.m_Calls) || []) if (q.m_MethodName === "SetActive") daySet(ui.node(w.panel, q.m_Target), false); }
+    ui.say(w.one, c[0] ? DAYS.flat(c[0][2]) || "…" : ""); ui.say(w.two, c[1] ? DAYS.flat(c[1][2]) || "…" : ""); const lone = w.two.n.up; lone.alpha = c[1] || !ask ? 1 : 0;
+  }
+  daySet(w.add, s.stop === "add"); if (w.name) ui.say(w.name, (s.stop === "add" && dayTerm("Others/Contact_UnknownUser")) || w.who); if (w.dead) daySet(w.dead, s.stop === "dead");
+  const end = s.stop === "end", last = end && (s.e || !w.call || !w.phone || (P.node(s.h) || {}).k !== "end"); if (w.phone && w.phone.v.m_Interactable !== (end && !last)) { w.phone.v.m_Interactable = end && !last; ui.stale(); }
+  if (!end) { if (D.ended) { D.ended = false; for (const k of [w.call, w.credits]) if (k) daySet(k, false); } } else D.ended = true;
+  if (!end) return; if (last && w.credits && !w.credits.on) { daySet(w.credits, true); const a = w.credits.get("Animator"); if (a && D.first) dayAnim(a, true); }
+}
+function dayAfter() {
+  const D = UC.day, w = D && D.w; if (!w) return; const e = w.see && w.see.el; if (D.leave) { const go = D.leave; D.leave = null; UC.pics.queue.then(() => setTimeout(go, 50)); } if (!e) return;
+  const hold = () => { for (const k of w.see.kids) if (k !== w.feed && k.el) k.el.style.transform = e.scrollTop ? "translateY(" + e.scrollTop + "px)" : ""; }; // (what lies over the messages stays where it is)
+  if (!D.bound) { D.bound = true; e.addEventListener("scroll", () => { hold(); if (UC.day === D && !D.still) D.stick = e.scrollHeight - e.scrollTop - e.clientHeight < 40; D.top = e.scrollHeight - e.scrollTop; }); }
+  if (D.old) { D.old = false; D.stick = false; e.scrollTop = e.scrollHeight - (D.top || e.clientHeight); } else if (D.stick) e.scrollTop = e.scrollHeight;
+  hold();
+}
+
+/* a build without the screens: the talk in the player's own plain look */
+function dayPlain() { const D = UC.day; UC.frame.classList.add("days"); D.list = el("div", "talk"); D.foot = el("div", "ways"); UC.frame.append(D.list, D.foot); }
+function dayPlainDraw() {
+  const D = UC.day, P = UC.P, s = P.s, p = dayPhase(), low = D.list.scrollHeight - D.list.scrollTop - D.list.clientHeight < 60; D.list.textContent = D.foot.textContent = ""; let day = -1; const from = Math.max(0, s.log.length - 200);
+  s.log.slice(from).forEach((e) => { if (e[0] !== day) { day = e[0]; D.list.appendChild(el("p", "note", dayWord() + " " + (day + 1))); } const x = dayEntry(e); if (x) D.list.appendChild(el("p", x.me ? "me" : x.note ? "note" : "", DAYS.plain(x.text))); });
+  const say = (t) => D.foot.appendChild(el("span", null, t)), way = (t, f) => { const b = el("button", "btn", t); b.addEventListener("click", f); D.foot.appendChild(b); };
+  if (p.away) { say(UC.busy || dayTerm("Others/status_away") || "[user is away]"); way("Skip the wait", daySkip); } else if (p.typing) say("…");
+  if (s.stop === "ask") for (const [k, t] of P.choices()) way(t, () => dayChoose(k)); else if (s.stop === "add") way("Add the contact", () => DAY_ACTS.AddContactPressed()); else if (s.stop === "dead") way("Back to the last safe point", () => DAY_ACTS.ReloadDay()); else if (s.stop === "end") { say("The story is over."); way("Start again", dayReset); }
+  if (low || D.first) D.list.scrollTop = D.list.scrollHeight;
+}
+
+/* the player's own menu, and coming and going */
+function dayShow() {
+  UC.box.hidden = !$("#start").hidden; const D = UC.day; if (document.hidden) uniKeep(true); else { dayTick(); if (D.w) dayFrame(performance.now()); } dayMusic();
+  if (document.hidden) for (const x of D.audio.values()) { if (x.h) x.h.pause(); } else for (const x of D.audio.values()) if (x.h && prefs.sound) x.h.go();
+}
+function dayMenu() {
+  const sh = $("#sheet"), row = uniRow(sh), P = UC.P, D = UC.day, S = UC.S, t = P.times(), wait = t && !P.s.stop ? P.s.at + t.delay - Date.now() : 0; sh.textContent = "";
+  if (wait > 0) row("Next message in " + (wait > 5400e3 ? Math.round(wait / 3600e3) + " hours" : Math.max(1, Math.round(wait / 60000)) + " min"), "list", [["Skip the wait", () => { closeMenu(); daySkip(); }]]);
+  if (UC.langs.length > 1) row("Language", "seg", UC.langs.map((l) => [uniLangName(l) + " (" + l + ")", async () => { closeMenu(); uniKeep(true); await uniStart(S, l); uniKeep(); }, l === UC.lang ? "on" : ""]));
+  const flip = (k) => { prefs[k] = !prefs[k]; savePrefs(); const c = D.w && UC.ui.ref(D.w.set, D.w.set.v[k]); if (c) dayToggle(c, prefs[k], true); if (k === "sound" && !prefs.sound) for (const x of D.audio.values()) if (x.h) x.h.stop(); dayMusic(); dayMenu(); }, on = notifyMode() !== "off";
+  row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => flip("sound"), prefs.sound ? "on" : ""]].concat(D.w && D.w.music ? [["Music: " + (prefs.music ? "on" : "off"), () => flip("music"), prefs.music ? "on" : ""]] : []));
+  row("Notifications", "seg", [["Notifications: " + (on ? "on" : "off"), () => { setNotifyMode(on ? "off" : "grouped", true); dayMenu(); }, on ? "on" : ""]]);
+  const days = Object.keys(P.s.days).map(Number).filter((d) => d <= P.s.d).sort((a, b) => a - b); if (S.done && days.length) row("Go back to", "seg", days.map((d) => [dayWord() + " " + (d + 1), () => dayBack(d)]));
+  row("Game files", "list", [["Load different files", () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")], ["Reset progress", dayReset, "danger"]]);
+  const c = el("button", "btn close", "Close"); c.addEventListener("click", closeMenu); sh.appendChild(c); $("#menu").hidden = false;
+}
+// Once the story has been to an end: the start of a day, or any of its questions so far.
+function dayBack(d) {
+  const sh = $("#sheet"), row = uniRow(sh), P = UC.P, back = (f) => () => { closeMenu(); f(); UC.day.news = -1; UC.day.more = 0; UC.day.stick = true; dayWent(); }; sh.textContent = "";
+  const asks = P.s.asks.map((a, k) => [a, k]).filter(([a]) => a[1] === d);
+  row(dayWord() + " " + (d + 1), "list", [["Its start", back(() => P.day(d, Date.now()))]].concat(asks.map(([a, k]) => { const l = P.line(P.node(a[2], d)), t = l ? DAYS.plain(l.text) : "…"; return [t.length > 80 ? t.slice(0, 78) + "…" : t, back(() => P.ask(k, Date.now()))]; })));
+  const c = el("button", "btn close", "Back"); c.addEventListener("click", dayMenu); sh.appendChild(c);
+}
 
 /* ======================================================================
    Start screen
