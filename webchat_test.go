@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -397,3 +398,50 @@ Tom: There.
 Tom: Well.
 game over
 `
+
+// TestWebChatWords checks that the player's own words are there in every
+// language, with the same things to fill in.
+func TestWebChatWords(t *testing.T) {
+	var bad []string
+	webChat(t, `
+const { LANGS, ALL } = CHATWORDS, bad = [], holes = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
+for (const [k, l] of Object.entries(ALL)) {
+  if (l.length !== LANGS.length) bad.push(k + ": " + l.length + " words");
+  const want = holes(typeof l[0] === "string" ? l[0] : l[0].other);
+  LANGS.forEach((lang, i) => {
+    const w = l[i], rules = new Intl.PluralRules(lang), forms = w && typeof w === "object" ? w : { other: w };
+    if (typeof w === "object") for (let n = 0; n <= 200; n++) if (!(rules.select(n) in forms)) { bad.push(k + " " + lang + ": no form for " + n); break; }
+    for (const f of Object.values(forms)) if (!f || f !== f.trim() || holes(f) !== want) bad.push(k + " " + lang + ": " + f);
+  });
+}
+for (const lang of [...LANGS, "es-419", "zh-TW", "xx"]) {
+  CHATWORDS.use(lang); const as = lang === "xx" ? 0 : LANGS.indexOf(lang.split("-")[0]);
+  if (word("settings") !== ALL.settings[as]) bad.push(lang + ": other words");
+  if (CHATWORDS.time(9, 5) !== "09:05") bad.push(lang + ": " + CHATWORDS.time(9, 5));
+  for (const m of [0.2, 1, 25, 480]) if (!/\S/.test(CHATWORDS.long(m * 60000))) bad.push(lang + ": no length");
+}
+console.log(JSON.stringify(bad));`, &bad)
+	if len(bad) > 0 {
+		t.Errorf("the player's words:\n%s", strings.Join(bad, "\n"))
+	}
+	b, err := os.ReadFile(filepath.Join("web", "player.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(b)
+	// every word asked for is in the table, and so is each of the Unity engine's own
+	_, table, _ := strings.Cut(page, "\nconst CHATWORDS = ")
+	table, _, _ = strings.Cut(table, "\n})();")
+	for _, m := range regexp.MustCompile(`\b(?:word|chatSay|chatGuess)\("(\w+)"`).FindAllStringSubmatch(page, -1) {
+		if !strings.Contains(table, "\n    "+m[1]+": [") {
+			t.Errorf("no words for %q", m[1])
+		}
+	}
+	_, say, _ := strings.Cut(page, "\n  const SAY = {")
+	say, _, _ = strings.Cut(say, "};")
+	for _, m := range regexp.MustCompile(`(\w+): "([^"]+)"`).FindAllStringSubmatch(say, -1) {
+		if want := strings.ReplaceAll(m[2], "\x27", "\u2019"); m[1] != "group" && m[1] != "hidden" && !strings.Contains(table, `: ["`+want) {
+			t.Errorf("no words for the engine's %s, %q", m[1], want)
+		}
+	}
+}

@@ -34,7 +34,8 @@ that adds any of it.
       nowhere else. Each is still refused in every other file
       and in commit messages, and nothing else from a game is let through.
       The one other file let through is the font licence, web/OFL.txt,
-      and only as the exact text whose checksum is below.
+      and only as the exact text whose checksum is below; web/player.html
+      carries that same text, and only those lines of it are let through.
   scripts/textguard.py check [MESSAGE_FILE]
       Check what is staged (or a commit message file). Exits 1, naming
       each line that matches.
@@ -48,6 +49,7 @@ import contextlib, hashlib, io, json, os, re, subprocess, sys, tempfile, unicode
 RUN = 5  # words in a run of story text that may not be repeated
 TITLE_FILES = {"GAMES.md", "series.go"}  # the only files a game's title may appear in: the list of games, and the built-in headings and dates (the owner's exception)
 LICENCES = {"web/OFL.txt": "dce72de979588d992f65e4a21d3474b07c7422c88da7562dbe2507686905888f"}  # the published font licence, let through as this exact file only, by its SHA-256 (the owner's exception)
+LICENCE_IN = {"web/player.html": "web/OFL.txt"}  # a file that carries a file of LICENCES inside it, word for word (the owner's exception)
 KINDS = ("single", "phrases", "runs", "titles")
 TABLE = 50  # strings a flat JSON object holds, at least, to be read as a string table
 MAX_ENTRY = 64 << 20  # the largest JSON entry of a package read, in bytes (package.go: maxEntry)
@@ -314,6 +316,21 @@ def is_licence(name, blob):
     return name in LICENCES and hashlib.sha256(blob).hexdigest() == LICENCES[name]
 
 
+def staged(name):
+    """The staged bytes of name, empty without one."""
+    return subprocess.run(["git", "cat-file", "blob", ":" + name], capture_output=True).stdout
+
+
+def licence_lines(name, blob, licence):
+    """The numbers of the lines licence fills in blob, a staged page
+    that LICENCE_IN names; none unless it is there whole."""
+    before, found, _ = blob.partition(b"\n" + licence)
+    if not found or not is_licence(LICENCE_IN.get(name), licence):
+        return range(0)
+    skip = len(before.split(b"\n"))
+    return range(skip + 1, skip + len(licence.split(b"\n")))
+
+
 def check(args):
     path = guard_path()
     if not os.path.exists(path):
@@ -327,17 +344,17 @@ def check(args):
                 found.append(f"commit message line {n}")
     else:
         diff = subprocess.run(["git", "diff", "--cached", "-U0", "--no-color"], capture_output=True, text=True, check=True).stdout
-        name, n, licence = "", 0, False
+        name, n, licence, inside = "", 0, False, range(0)
         for line in diff.splitlines():
             if line.startswith("+++ "):
                 name = line[6:] if line.startswith("+++ b/") else line[4:]
-                licence = name in LICENCES and is_licence(name, subprocess.run(
-                    ["git", "show", ":" + name], capture_output=True, check=True).stdout)
+                licence = name in LICENCES and is_licence(name, staged(name))
+                inside = licence_lines(name, staged(name), staged(LICENCE_IN[name])) if name in LICENCE_IN else range(0)
             elif line.startswith("@@"):
                 m = re.search(r"\+(\d+)", line)
                 n = int(m.group(1)) if m else 0
             elif line.startswith("+"):
-                if not licence and hits(line[1:], g, name in TITLE_FILES):
+                if not licence and n not in inside and hits(line[1:], g, name in TITLE_FILES):
                     found.append(f"{name}:{n}")
                 n += 1
     if found:
@@ -465,6 +482,13 @@ def selftest():
             blob = subprocess.run(["git", "cat-file", "blob", ":" + name], capture_output=True, check=True).stdout
             if not is_licence(name, blob) or is_licence(name, blob + b"x") or is_licence("web/other.txt", blob):
                 failed.append("LICENCES: wrong file passed, or right one refused")
+            page, whole = next(iter(LICENCE_IN)), b"one\ntwo\n" + blob + b"end\n"
+            size = blob.count(b"\n")
+            if licence_lines(page, whole, blob) != range(3, 3 + size):
+                failed.append("LICENCE_IN: wrong lines passed")
+            if licence_lines(page, whole.replace(b"PERMISSION", b"PERMIT", 1), blob) or licence_lines("web/other.html", whole, blob) \
+                    or licence_lines(page, whole + b"x", blob + b"x"):
+                failed.append("LICENCE_IN: changed words or another file passed")
             path = os.path.join(tmp, "big.zip")
             with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
                 z.writestr("assets/big.json", b" " * (MAX_ENTRY + 1))

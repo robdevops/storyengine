@@ -302,6 +302,12 @@ body.scn #chat, body.scn #live { display: block; }
 #uni .ask input { font: inherit; padding: 10px; }
 #uni .u > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: auto; background: #000; }
 @keyframes uniDown { from { transform: translateY(-100%); } }
+@keyframes uniSide { from { transform: translateX(var(--x)); } }
+@keyframes uniFade { from { opacity: var(--a); } to { opacity: var(--b); } }
+@keyframes uniGrow { from { scale: var(--c); } to { scale: var(--d); } }
+#uni .map, #uni .over { position: absolute; inset: 0; overflow: hidden; }
+#uni .map { touch-action: none; cursor: grab; } #uni .over { pointer-events: none; }
+#uni .world { position: absolute; }
 @keyframes uniDot { 0%, 60%, 100% { opacity: .35; } 30% { opacity: 1; } }
 #uni { position: fixed; inset: 0; background: #000; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: none; text-size-adjust: none; }
 #uni .frame { position: absolute; top: 0; bottom: 0; left: 0; right: 0; margin: 0 auto; overflow: hidden; }
@@ -546,12 +552,12 @@ body.scn #chat, body.scn #live { display: block; }
 #panel .psw2{flex:none;color:var(--live,#5b8cff);visibility:hidden}
 #panel [aria-checked=true] .psw2{visibility:visible}
 #panel .psrc{color:var(--mut,#8b92a3);font-size:14px;padding:6px 16px}
-#panel .psrc button{display:flex;align-items:center;gap:6px;min-height:40px}
+#panel .psrc button{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 6px;margin-left:-6px;border-radius:8px}
 #panel .psrc button svg{transition:transform .15s}
 #panel .psrc [aria-expanded=true] svg{transform:rotate(90deg)}
 #panel .psrc ul{list-style:none;margin:0;padding:0 0 0 14px}
 #panel .psrc p{margin:0 0 8px;overflow-wrap:anywhere}
-#panel .psrc>button:not([aria-expanded]){margin-left:14px;text-decoration:underline}
+#panel .psrc>button:not([aria-expanded]){margin-left:8px;text-decoration:underline}
 #panel .plic{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;padding:0 6px}
 #panel svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 #panel :focus-visible{outline:3px solid var(--live,#5b8cff);outline-offset:-3px}
@@ -623,6 +629,106 @@ body.scn #chat, body.scn #live { display: block; }
 <div class="overlay" id="modalWrap" hidden><div class="modal" role="alertdialog"><p id="modalText"></p><div class="btns" id="modalBtns"></div></div></div>
 <div id="toasts" aria-live="polite"></div>
 
+<!-- The fonts' licence, which every copy of this page must carry: web/OFL.txt, word for word. -->
+<script type="text/plain" id="ofl">
+The fonts in web/player.html, cut down to their Latin letters:
+
+Figtree: Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
+Bricolage Grotesque: Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+Inter: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+</script>
 <script>
 (function () {
 'use strict';
@@ -14238,7 +14344,7 @@ function netBase(env) { // env: {files: Map of path -> text, saveFile(path, text
 }
 
 /* ---------- the MonoGame framework and the parts of Android its games use, over WebGL ---------- */
-// env, besides netBase's: read(path) -> bytes or null, url(path) -> address, canvas, w and h (the back buffer), lang, stamp(), open(address)
+// env, besides netBase's: read(path) -> bytes or null, url(path) -> address, canvas, w and h (the back buffer), lang, stamp(), open(address), receive(class, context, intent): an alarm of the game's, notify(id, notification or null)
 function netGame(env, O) {
   const { Obj, def, err, Span2 } = O, X = "Microsoft.Xna.Framework.", G = X + "Graphics.", T = X + "Input.Touch.", f32 = Math.fround;
   const nop = (n, names, base) => { const c = class extends (base || Obj) {}; for (const m of names || []) c.prototype[m] = function () { return this; }; return def(n, c); };
@@ -14531,17 +14637,21 @@ function netGame(env, O) {
   const AFD = def(C + "Res.AssetFileDescriptor", class extends JO { get_FileDescriptor() { return this.p; } get_StartOffset() { return 0n; } get_Length() { return BigInt(this.n); } Close() {} });
   const Ast = def(C + "Res.AssetManager", class extends JO { Open(p) { const b = env.read(p); if (!b) throw err("IO.FileNotFoundException", p); return new O.Stream(b); } OpenFd(p) { const b = env.read(p); if (!b) throw err("IO.FileNotFoundException", p); const f = new AFD(); f.p = p; f.n = b.length; return f; } });
   const Info = def(C + "PM.PackageItemInfo", class extends JO { LoadLabel() { return env.title || ""; } }), AI = def(C + "PM.ApplicationInfo", class extends Info {}); nop(C + "PM.PackageManager", [], JO);
-  const sys = { alarm: nop(A + "App.AlarmManager", ["Cancel", "Set"], JO), notification: nop(A + "App.NotificationManager", ["Cancel"], JO), sensor: def(A + "Hardware.SensorManager", class extends JO { GetDefaultSensor() { return null; } RegisterListener() { return false; } UnregisterListener() {} }), vibrator: def(A + "OS.Vibrator", class extends JO { Vibrate(n) { if (navigator.vibrate) navigator.vibrate(Number(n)); } }) };
+  // its alarms: timers of the page's, each by the class and number of what it is for, which runs that class of the game's
+  const alarms = new Map(), drop = (p) => { if (p && alarms.has(p.key)) { clearTimeout(alarms.get(p.key)); alarms.delete(p.key); } };
+  const alarm = (at, p) => { drop(p); if (!p || !p.key) return; const left = Number(at) - env.now(); alarms.set(p.key, setTimeout(() => { if (left > 18e5) return alarm(at, p); alarms.delete(p.key); env.receive(p.intent.cls, act, p.intent); }, Math.max(0, Math.min(left, 18e5)))); };
+  O.$alarms = alarms; O.$still = () => { for (const t of alarms.values()) clearTimeout(t); alarms.clear(); };
+  const sys = { alarm: def(A + "App.AlarmManager", class extends JO { Cancel(p) { drop(p); } Set(k, at, p) { alarm(at, p); } }), notification: def(A + "App.NotificationManager", class extends JO { Cancel(id) { env.notify(id, null); } }), sensor: def(A + "Hardware.SensorManager", class extends JO { GetDefaultSensor() { return null; } RegisterListener() { return false; } UnregisterListener() {} }), vibrator: def(A + "OS.Vibrator", class extends JO { Vibrate(n) { if (navigator.vibrate) navigator.vibrate(Number(n)); } }) };
   const Ctx = def(C + "Context", class extends JO { get_ApplicationInfo() { return new AI(); } get_Assets() { return new Ast(); } get_PackageManager() { return null; } get_PackageName() { return ""; } get_Resources() { return new Rs(); } GetSystemService(n) { return sys[n] ? new sys[n]() : null; } StartActivity(i) { if (i && /^https?:/.test(i.u || "")) env.open(i.u); } });
   const view = new (nop(W + "View", ["set_SystemUiFlags"], JO))(), lp = new (nop(W + "WindowManagerLayoutParams", ["set_LayoutInDisplayCutoutMode"], JO))(), wn = new (def(W + "Window", class extends JO { AddFlags() {} get_Attributes() { return lp; } get_DecorView() { return view; } }))();
   const Act = def(A + "App.Activity", class extends Ctx { get_Window() { return wn; } MoveTaskToBack() { return true; } OnStart() {} OnStop() {} OnWindowFocusChanged() {} SetContentView() {} }); let act = null; def(X + "AndroidGameActivity", class extends Act { ctor() { act = this; } OnCreate() {} OnPause() {} OnResume() {} });
-  def(A + "App.Application", { get_Context: () => act }); nop("_Microsoft.Android.Resource.Designer.ResourceConstant"); nop(A + "App.AlertDialog/Builder", ["SetCancelable", "SetMessage", "SetNeutralButton", "Show"], JO); nop(A + "App.NotificationChannel", ["EnableVibration"], JO); nop(C + "BroadcastReceiver", [], JO);
-  def(A + "App.PendingIntent", class extends JO { static GetActivity() { return new this(); } static GetBroadcast() { return new this(); } });
-  def(C + "Intent", class extends JO { ctor(a, u) { this.x = {}; this.u = u && u.u; } AddFlags() { return this; } GetIntExtra(k, d) { return k in this.x ? this.x[k] : d; } GetStringExtra(k) { return k in this.x ? this.x[k] : null; } PutExtra(k, v) { this.x[k] = v; return this; } }); def(A + "Net.Uri", class extends JO { static Parse(u) { const r = new this(); r.u = u; return r; } });
+  def(A + "App.Application", { get_Context: () => act }); nop("_Microsoft.Android.Resource.Designer.ResourceConstant"); nop(A + "App.AlertDialog/Builder", ["SetCancelable", "SetMessage", "SetNeutralButton", "Show"], JO); nop(A + "App.NotificationChannel", ["EnableVibration"], JO); def(C + "BroadcastReceiver", class extends JO { OnReceive() {} });
+  def(A + "App.PendingIntent", class extends JO { static GetActivity() { return new this(); } static GetBroadcast(ctx, id, intent) { const o = new this(); if (intent && intent.cls) Object.assign(o, { key: intent.cls + " " + id, intent }); return o; } });
+  def(C + "Intent", class extends JO { ctor(a, u) { this.x = {}; this.u = u && u.u; this.cls = u && u.C && u.name || ""; } AddFlags() { return this; } GetIntExtra(k, d) { return k in this.x ? this.x[k] : d; } GetStringExtra(k) { return k in this.x ? this.x[k] : null; } PutExtra(k, v) { this.x[k] = v; return this; } }); def(A + "Net.Uri", class extends JO { static Parse(u) { const r = new this(); r.u = u; return r; } });
   const Ach = nop(A + "Gms.Games.IAchievementsClient", ["Unlock"], JO), Task = def(A + "Gms.Tasks.Task", class extends JO { get_IsSuccessful() { return false; } }), Sign = def(A + "Gms.Games.IGamesSignInClient", class extends JO { IsAuthenticated() { return new Task(); } }); def(A + "Gms.Games.PlayGames", { GetAchievementsClient: () => new Ach(), GetGamesSignInClient: () => new Sign() }); def(A + "Gms.Games.PlayGamesSdk", { Initialize() {} });
   def(A + "Graphics.BitmapFactory", { DecodeStream: () => null }); def(A + "Hardware.Sensor", class extends JO { get_Type() { return 0; } }); def(A + "Hardware.SensorEvent", class extends JO { get_Sensor() { return null; } get_Values() { return null; } });
-  def(A + "OS.Build", { get_Model: () => "" }); def(A + "OS.Build/VERSION", { get_SdkInt: () => 0 }); def(A + "OS.VibrationEffect", { CreateOneShot: () => null }); def(A + "Util.Log", { Info: () => 0 });
-  def(N + "ActivityCompat", { RequestPermissions() {} }); nop(N + "NotificationCompat/BigPictureStyle", ["BigPicture"], JO); nop(N + "NotificationCompat/Builder", ["Build", "SetAutoCancel", "SetColor", "SetContentIntent", "SetContentText", "SetContentTitle", "SetDefaults", "SetSmallIcon", "SetStyle"], JO); const NM = nop(N + "NotificationManagerCompat", ["CreateNotificationChannel", "Notify"], JO); NM.From = () => new NM();
+  def(A + "OS.Build", { get_Model: () => "" }); def(A + "OS.Build/VERSION", { get_SdkInt: () => 33 }); def(A + "OS.VibrationEffect", { CreateOneShot: (ms) => ms }); def(A + "Util.Log", { Info: () => 0 });
+  def(N + "ActivityCompat", { RequestPermissions() {} }); nop(N + "NotificationCompat/BigPictureStyle", ["BigPicture"], JO); const NB = nop(N + "NotificationCompat/Builder", ["Build", "SetAutoCancel", "SetColor", "SetContentIntent", "SetDefaults", "SetSmallIcon", "SetStyle"], JO); NB.prototype.SetContentText = function (t) { this.text = t; return this; }; NB.prototype.SetContentTitle = function (t) { this.title = t; return this; }; const NM = nop(N + "NotificationManagerCompat", ["CreateNotificationChannel"], JO); NM.prototype.Notify = (id, n) => env.notify(id, n); NM.From = () => new NM();
   def("AndroidX.Core.Content.ContextCompat", { CheckSelfPermission: () => 0 }); def("AndroidX.Core.View.DisplayCutoutCompat", class extends JO { get_SafeInsetTop() { return 0; } }); def("AndroidX.Core.View.WindowInsetsCompat", class extends JO { get_DisplayCutout() { return null; } }); def("AndroidX.Core.View.ViewCompat", { GetRootWindowInsets: () => null });
   return O;
 }
@@ -14942,6 +15052,13 @@ function netStart(lang) {
   const env = { files: NET.fs, saveFile() { NET.dirty = true; if (!NET.saver) netKeep(); }, now: () => Date.now(), zone: (ms) => -new Date(ms).getTimezoneOffset(),
     later(f) { NET.jobs.push(f); setTimeout(() => { if (NET.run === mine) netDrain(); }, 0); }, debug() {}, canvas: cv, w, h, lang: first || "en", muted: !prefs.sound, read: netGet,
     url(p) { if (!netHas(p)) p = netStandIn(p) || p; if (!urls.has(p)) { const f = NET.files.get("net/" + p); urls.set(p, f ? URL.createObjectURL(f.blob.slice(0, f.blob.size, MIME[extOf(p)] || "")) : ""); } return urls.get(p); },
+    // what a class of the game's does when its alarm goes off, and the notification it makes: its first since the page
+    // was hidden is what the story has next, and any after that, with the story at a stand, a reminder
+    receive(cls, ctx, intent) { try { NET.$.make(cls).OnReceive(ctx, intent); } catch (e) { console.error(e, e && e.msg); } },
+    notify(id, n) {
+      if (!n) { if (NET.note && NET.note.id === id) { try { NET.note.n.close(); } catch (e) { /* gone */ } NET.note = null; } return; }
+      const was = NT.open; notifyLines([{ who: n.title, text: n.text }], !!NET.note && NET.note.n === was); if (NT.open && NT.open !== was) NET.note = { id, n: NT.open };
+    },
     open(u) { window.open(u, "_blank", "noopener"); }, glyphs: () => NET.tr.size > 0,
     // a picture with a language's words on it, for a translation made from a language other than English
     name(n) { const t = NET.cls && NET.tr.get(NET.cls.s[NET.cls.cur]); if (!t || t.base === "en" || !n.endsWith("_en")) return n; const q = n.slice(0, -2) + t.base; return netHas("Content/" + q + ".xnb") ? q : n; },
@@ -14999,6 +15116,7 @@ function netShow() {
 function netStop(again) {
   if (NET.on) { if (NET.shown && !NET.dead) { netTry(() => netCall("OnPause")); netDrain(); } netKeep(true); }
   NET.on = false; NET.run = null; clearTimeout(NET.saver); NET.saver = 0;
+  if (NET.O) NET.O.$still(); NET.note = null;
   if (NET.O) { try { NET.O.$quiet(); } catch (e) { /* no sound */ } }
   if (NET.cv) { const g = NET.cv.getContext("webgl2") || NET.cv.getContext("webgl"), x = g && g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
   if (NET.box) NET.box.remove();
@@ -15013,6 +15131,7 @@ function netMenu() {
   const row = (title, cls, bs) => { sh.appendChild(el("h2", null, title)); const d = el("div", cls); for (const [t, f, c] of bs) { const b = el("button", "btn" + (c ? " " + c : ""), t); b.addEventListener("click", f); d.appendChild(b); } sh.appendChild(d); };
   row("Translations" + (NET.tr.size ? ": " + [...NET.tr.keys()].map(netLangName).join(", ") : ""), "list", [["Add a translation file", () => $("#pickFiles").click()]]);
   row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => { prefs.sound = !prefs.sound; savePrefs(); NET.O.$mute(!prefs.sound); netMenu(); }, prefs.sound ? "on" : ""]]);
+  uniNotify(row, netMenu);
   row("Game files", "list", [["Load different files", () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")],
     ["Reset progress", async () => { closeMenu(); if (!(await confirmBox("Erase all progress in this story and start again?", "Reset", null, true))) return; netStop(true); NET.fs.clear(); NET.dirty = true; netKeep(true); try { netStart(); } catch (e) { showStart(e.message, true); } }, "danger"]]);
   const c = el("button", "btn close", "Close"); c.addEventListener("click", closeMenu); sh.appendChild(c);
@@ -15593,7 +15712,7 @@ const NODES = (() => {
   const lookup = (x) => (term) => { const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k); return has(x.t, term) ? x.t[term] : has(x.fold, (term || "").toLowerCase()) ? x.fold[term.toLowerCase()] : null; };
 
   /* ---------- the engine: a play of the graph, one chat a lane, each with a queue of its own ---------- */
-  const LONG = 60000, STEPS = 20000, NAME = 30, PATIENCE = 3, FINISH = "CallFinalContactDecision";
+  const LONG = 60000, STEPS = 20000, NAME = 30, PATIENCE = 3, FINISH = "CallFinalContactDecision", PLACES = { AddAndShowMapUpdateOverlay: false, OnlyAddMapUpdate: true, AddMapSpot: false };
   // the engine's own words, where the game's tables have none
   const SAY = { group: "[group chat] ", hidden: "[private chat] ", level: "Mini-game skipped.", puzzle: "Puzzle skipped.", name: "Your name?", dial: "Type the number to call.", add: "Type the ID of the contact to add.", text: "Type your answer.",
     wrong: "That isn't it.", again: "Answer again", skip: "Skip this puzzle", type: "Type an answer", look: "Look at item ", leave: "Go on", you: "you" };
@@ -15643,6 +15762,11 @@ const NODES = (() => {
     fileOf(m) { const rest = m.files[""] || {}, f = m.files[this.o.lang]; return !f ? rest : (f.said || []).length ? f : { ...f, said: rest.said || [] }; }
     // a new play, or the one of state s
     play(s) { return new Play(this, s || { e: 0, n: "", b: {}, r: {}, on: false, p: [], l: {}, o: {}, i: "" }); }
+    // the places of the map that node n of a chapter opens: {place, quiet: with no note of it}
+    opens(ep, n) {
+      const calls = n.kind === "callback" ? (ep.contacts[n.flag] || {}).start || [] : (n.events || []).flatMap((v) => (v.kind === "generic" && ep.events[v.arg]) || []);
+      return calls.filter((c) => c.text && c.method in PLACES).map((c) => ({ place: c.text, quiet: PLACES[c.method] }));
+    }
     /* What callback n asks of the player: kind is name, dial, add, text (typed), solve (a puzzle, passed once nothing else is left to do)
        or hub (which of several things to look at, till going on), or "": it goes on. */
     puzzle(ep, n) {
@@ -15807,6 +15931,7 @@ const NODES = (() => {
     run(p, x) {
       const n = this.node(x.n);
       if (n.kind !== "reply") { p.cur = x.n + 1; this.passed(n); }
+      if (this.e.o.live) for (const q of this.e.opens(this.ep, n)) this.line("", 0, q);
       const first = firstOf(n), alt = altOf(n), both = () => { this.goOn(x, first); if (alt >= 0 && !this.node(alt).p.timed) this.goOn(x, alt); };
       switch (n.kind) {
         case "reply": p.a = x; break;
@@ -16744,17 +16869,18 @@ function uniPick(lang) {
 async function uniTexts() { const t = JSON.parse(await UC.files.get("uni/lang/" + UC.lang + ".json").blob.text()); UC.term = NODES.lookup(t); document.documentElement.lang = UC.lang; return t; }
 async function uniStart(kept, lang) {
   if (UC.st.days) return dayStart(kept, lang);
-  uniStop(true); UC.snd = new UniSounds(UC.b, UC.tables || {}); lang = uniPick(lang); if (!UC.st.scene) CHATWORDS.use(lang); await uniTexts();
+  uniStop(true); UC.snd = new UniSounds(UC.b, UC.tables || {}); lang = uniPick(lang); CHATWORDS.use(lang); await uniTexts();
   UC.E = new NODES.Engine(UC.st.game, { text: UC.term, lang, now: new Date(), live: true, words: UC.st.scene ? null : CHATWORDS.own });
   const S = (UC.S = kept || { v: 1, s: undefined, now: 0, at: Date.now(), log: {}, read: {}, talk: {}, pics: {}, prof: {}, state: {} }); S.lang = lang;
   const P = (UC.P = UC.E.play(S.s)); if (S.s) { P.now = P.last = S.now; UC.from = S.at - S.now; } else { UC.from = Date.now(); P.begin(); }
-  S.s = P.s; UC.on = true; UC.view = { at: "list" }; UC.shut = false;
-  if (UC.st.scene) uniScreen(); else uniPlain(); $("#start").hidden = true; $("#app").hidden = true; uniTick(); uniShow();
+  if (!S.places) S.places = uniPlaces(); S.s = P.s; UC.on = true; UC.view = { at: "list" }; UC.shut = false; UC.placed = 0;
+  if (UC.st.scene) { await uniMapRead(); if (UC.S !== S) return; }
+  UC.opened = Date.now(); UC.news = null; if (UC.st.scene) uniScreen(); else uniPlain(); $("#start").hidden = true; $("#app").hidden = true; uniTick(); uniShow();
 }
 function uniStop(again) {
   if (UC.on) uniKeep(true);
   dayStop(); if (UC.plain) { UC.plain = null; CHATLOOK.stop(); } UC.on = false; clearTimeout(UC.timer); clearTimeout(UC.saver); UC.saver = 0; uniQuiet();
-  if (UC.pics) UC.pics.stop(); if (UC.snd) UC.snd.close(); UC.snd = null; if (UC.box) UC.box.remove(); Object.assign(UC, { pics: null, box: null, ui: null, P: null, E: null, S: null, L: null, call: null, note: null, look: null, noted: null, shelf: null, shelved: null, over: 0, overH: 0 });
+  if (UC.pics) UC.pics.stop(); if (UC.snd) UC.snd.close(); UC.snd = null; if (UC.box) UC.box.remove(); Object.assign(UC, { pics: null, box: null, ui: null, P: null, E: null, S: null, L: null, call: null, note: null, look: null, noted: null, shelf: null, shelved: null, map: null, over: 0, overH: 0 });
   if (!again) Object.assign(UC, { files: null, st: null, b: null });
 }
 // The game goes on in real time, also while the page is closed, as a phone's messages do.
@@ -16773,7 +16899,7 @@ function uniTick() {
     dirty = true; const end = P.step(p); uniLines();
     if (end) { if (P.chapter()) { UC.S.s = P.s; P.begin(); uniChapter(); } else uniEnd(); }
   }
-  if (dirty) uniKeep();
+  if (dirty) uniKeep(); uniNews();
   const p = P.next(); uniDraw();
   if (p && !UC.call) { const [, typing] = P.times(p, P.node(p.q[0].n)), t = uniNow(), at = P.s.p.filter((q) => q.q.length).map((q) => { const ty = P.times(q, P.node(q.q[0].n))[1]; return q.due - ty > t ? q.due - ty : q.due; }).reduce((a, c) => Math.min(a, c)); void typing; UC.timer = setTimeout(uniTick, Math.max(15, Math.min(at - t, 3600e3))); }
 }
@@ -16782,6 +16908,7 @@ function uniLines() {
   const P = UC.P, S = UC.S, l = P.lines; P.lines = [];
   for (const x of l) {
     if (x.status !== undefined) { if (x.who >= 0) S.state[x.who] = x.status; continue; }
+    if (x.place) { if (!(x.place in S.places)) { S.places[x.place] = 1; if (!x.quiet && uniNow() - x.at < 60000) UC.placed = Date.now() + 1000 * UC.stay; } continue; }
     const k = (x.ev && x.ev.path >= 0 ? UC.E.key(P.ep, x.ev.path) : x.k) || "", e = { say: x.words == null ? "" : x.words, at: UC.from + x.at }; if (x.who != null && !x.sys) e.w = x.who;
     if (x.media) { e.m = UC.st.game.media.indexOf(x.media); if (x.media.kind === "profile" && x.profile == null && x.who >= 0) { /* a picture sent */ } }
     if (x.pic) e.p = x.pic; if (x.me) e.me = 1;
@@ -16790,9 +16917,16 @@ function uniLines() {
     if (x.profile != null) { uniProfile(x); continue; }
     if (!k) { (S.hold || (S.hold = [])).push(e); continue; } // (of no chat: put in the next that goes on)
     for (const h of S.hold || []) uniPut(k, h); S.hold = null;
-    uniPut(k, e);
+    uniPut(k, e); if (!UC.plain && document.hidden && e.at >= UC.opened && (x.call ? !x.dialled : !(e.v || e.me)) && !l.some((y) => y.skip && y.k === x.k)) (UC.news || (UC.news = [])).push({ k, e, w: x.who, call: x.call });
     if (x.call) { S.log[k][S.log[k].length - 1].m = UC.st.game.media.indexOf(x.call); if (!document.hidden && UC.V && UC.V.phone && Date.now() - e.at < 60000 && $("#start").hidden) uniCallStarts(x, k); }
   }
+}
+// The browser's notification of what has just come while the page was hidden: who wrote and what, as its own
+// note of a message has it, or who calls, with the game's own words for that. A click opens the chat.
+function uniNews() {
+  const all = UC.news || []; UC.news = null; if (!all.length) return; const { k, w } = all[all.length - 1], S = UC.S, was = NT.open, c = UC.V && UC.V.phone;
+  notifyLines(all.filter((x) => x.k === k && x.w === w).map((x) => ({ who: uniName(w) || uniTitle(k), text: x.call ? (c && uniText(x.call.kind === "video" ? c.v.videoPhonecallText : c.v.regularPhonecallText)) || "\u2026" : uniShort(x.e) })));
+  const n = NT.open; if (n && n !== was) { const back = n.onclick; n.onclick = () => { back(); if (UC.on && UC.S === S && S.log[k] && !UC.call) { uniShut(true); uniOpen(k); } }; }
 }
 function uniPut(k, e) {
   const S = UC.S, P = UC.P, c = P.ep.chats.get(k), q = S.talk[k] || (S.talk[k] = {}); if (c) { q.g = q.g || c.group; q.h = q.h || c.hidden; if (!(q.w >= 0) || q.g !== true) q.w = c.partner >= 0 ? c.partner : q.w; if (c.partners.length) q.all = c.partners; }
@@ -16804,7 +16938,7 @@ function uniProfile(x) {
   const S = UC.S, m = x.media, w = x.profile; if (!(w >= 0)) return; const q = S.prof[w] || (S.prof[w] = []); q.push(UC.st.game.media.indexOf(m));
   if (m.kind === "profile" && x.pic) S.pics[w] = x.pic; if (UC.ui && Date.now() - UC.from - x.at < 60000) UC.note = { w, m, till: Date.now() + 1000 * UC.stay };
 }
-function uniChapter() { uniSound("EpisodeComplete"); toast(UC.plain ? word("chapter", { num: UC.P.s.e + 1 }) : "Chapter " + (UC.P.s.e + 1), true); }
+function uniChapter() { uniSound("EpisodeComplete"); toast(word("chapter", { num: UC.P.s.e + 1 }), true); }
 function uniEnd() { toast(chatSay("over", "The story is over. The player's menu can start it again."), true); }
 function uniTake(o, words) { const P = UC.P; uniTick(); P.now = Math.max(P.now, uniNow()); if (o.kind === "reply" || o.kind === "look" || o.kind === "leave") uniPut(o.p.k, { me: 1, say: words, at: Date.now() }); P.take(o); UC.answers = false; uniLines(); uniKeep(); uniTick(); }
 
@@ -16828,10 +16962,10 @@ function uniScreen() {
   const ui = uniBox();
   // the main scene's roots that hold the screens, what lies behind them, and the note of a new message
   const f = UC.b.file(UC.st.scene), x = UGUI.index(f), top = (id) => { let t = x.go.get(id).tr; while (x.tr.get(t.up)) t = x.tr.get(t.up); return t.go; }, find = (cls) => { for (const o of f.objects) if (o.cls === 114) { const m = f.mono(o), s = UC.b.script(f, m.script); if (s && s.cls === cls) return { cls, f, go: m.go.id, v: IL2.decode(UC.lay(s), m.c), n: { own: new Map() } }; } return null; };
-  const V = (UC.V = {}); for (const [k, cls] of [["game", "GameUI"], ["list", "ContactOverviewUI"], ["one", "SingleChatUI"], ["group", "GroupChatUI"], ["bubbles", "ChatPoolManager"], ["rows", "OverviewPoolManager"], ["words", "DecissionPoolManager"], ["theme", "ThemeTemplateGameHandler"], ["phone", "PhoneCallUI"], ["ring", "PhoneCallState"], ["media", "InspectingMediaUI"], ["who", "InspectingProfileUI"], ["shelf", "MediaProfilContentManager"], ["note", "OverlayNotationHandler"], ["subs", "SubtitleHandler"], ["sound", "GameSound"], ["own", "PlayerProfileUI"]]) V[k] = find(cls);
+  const V = (UC.V = {}); for (const [k, cls] of [["game", "GameUI"], ["list", "ContactOverviewUI"], ["one", "SingleChatUI"], ["group", "GroupChatUI"], ["bubbles", "ChatPoolManager"], ["rows", "OverviewPoolManager"], ["words", "DecissionPoolManager"], ["theme", "ThemeTemplateGameHandler"], ["phone", "PhoneCallUI"], ["ring", "PhoneCallState"], ["media", "InspectingMediaUI"], ["who", "InspectingProfileUI"], ["shelf", "MediaProfilContentManager"], ["note", "OverlayNotationHandler"], ["subs", "SubtitleHandler"], ["sound", "GameSound"], ["own", "PlayerProfileUI"], ["map", "MapStateUI"], ["more", "MoreAppsUI"]]) V[k] = find(cls);
   if (V.theme) ui.theme = uniTheme(ui, V.theme);
   const goOf = (c, p) => { const o = f.byId.get(p.id); return o.cls === 1 ? o.id : o.cls === 114 ? f.mono(o).go.id : f.cur(o).ptr().id; };
-  const ids = [top(goOf(V.game, V.game.v.mainCanvas))], note = V.game.v.overlayNotification; if (note && note.id) ids.push(top(goOf(V.game, note))); if (V.subs) ids.push(top(V.subs.go));
+  const ids = [top(goOf(V.game, V.game.v.mainCanvas))], note = V.game.v.overlayNotification; if (note && note.id) ids.push(top(goOf(V.game, note))); if (V.subs) ids.push(top(V.subs.go)); if (V.map && V.map.v.mapOverlayReference.id) ids.push(top(goOf(V.map, V.map.v.mapOverlayReference)));
   for (const o of f.objects) if (o.cls === 114) { const m = f.mono(o), s = UC.b.script(f, m.script); if (s && s.cls === "ImageSchemeTarget") { const id = top(m.go.id), g = x.go.get(id); if (!ids.includes(id) && g.comps.some((c) => f.byId.get(c).cls === 223) && f.byId.get(g.comps.find((c) => f.byId.get(c).cls === 223)) && uniByCamera(f, g)) ids.unshift(id); } }
   ui.roots = ids.map((id) => { const n = ui.make(f, id, ui.own); return n; });
   for (const r of ui.roots) { ui.dress(r); uniWords(r); uniScroll(r); uniPress(r); }
@@ -16842,6 +16976,7 @@ function uniScreen() {
   for (const r of ui.roots) uniOn(r); uniSubs("");
   const H = (UC.H = ui.ref(V.game, V.game.v.headerManager)); if (H) { ui.node(V.game, V.game.v.headerManager).show(true); if (H.v.headerCanvas) uniOn(ui.node(H, H.v.headerCanvas)); uniTap(H, H.v.backButton, uniBack); uniTap(H, H.v.sectionButton, () => { const v = UC.view; if (v.at === "chat" && !uniMany(v.k)) uniVisit(uniTalk(v.k).w); }); }
   uniOn(ui.node(V.game, V.game.v.contentCanvas)); uniOn(ui.node(V.game, V.game.v.footerCanvas));
+  UC.behind = ui.roots.slice(0, ids.indexOf(top(goOf(V.game, V.game.v.mainCanvas))));
   const D = (UC.D = ui.ref(V.game, V.game.v.chatFooterManager)); if (D) { ui.node(D, D.v.defaultActiveObject).find("Button").n.tap = () => { UC.answers = true; uniDraw(); }; const x = ui.node(D, D.v.answeringActiveObject), grid = ui.node(D, D.v.targetRectTransform); if (grid) x.pre = (q, y) => { UC.over = 0; if (y) { const more = Math.max(0, grid.pref(1) - q.h); q.h += more; q.y -= more; UC.over = more; } }; } // (the answers are as high as they need, over the chat)
   UC.L = null; UC.ui.after = uniAfter;
 }
@@ -16861,11 +16996,20 @@ function uniScroll(n) {
     k.hook = (q, x) => { const s = x ? see.h : see.w; if (x) { if (q.h > s) q.y = 0; } else if (q.w > s) q.x = 0; };
   }
 }
-// The colours, pictures and settings of the theme the game starts with, over its plain ones.
+// The colours, pictures and settings of the theme chosen, or the one the game starts with, over its plain ones.
 function uniTheme(ui, h) {
-  const out = new Map(); for (const p of [h.v.defaultSettings, h.v.currentRealTemplate]) { const a = ui.asset(h, p); if (!a) continue; for (const l of ["colorTargets", "imageTargets", "compTargets"]) for (const q of a.v[l] || []) { const k = ui.key(a, q.callReference), v = q.target; if (k && v && (l === "colorTargets" || v.id)) out.set(k, { f: a.f, v }); } }
+  const own = uniThemes().find((t) => t.on), out = new Map(); for (const a of [ui.asset(h, h.v.defaultSettings), own ? own.a : ui.asset(h, h.v.currentRealTemplate)]) { if (!a) continue; for (const l of ["colorTargets", "imageTargets", "compTargets"]) for (const q of a.v[l] || []) { const k = ui.key(a, q.callReference), v = q.target; if (k && v && (l === "colorTargets" || v.id)) out.set(k, { f: a.f, v }); } }
   return out;
 }
+// The themes to choose from, those of the game's list that are not marked as premium or kept out of its shop:
+// {id, name, on: it is the one in use}. uniSetTheme takes the id of one, keeps it in the save and shows it.
+function uniThemes() {
+  const { ui, V, S } = UC, h = V && V.theme, l = h && ui.asset(h, h.v.themes), first = h && ui.asset(h, h.v.currentRealTemplate); if (!l || !first) return [];
+  const all = (l.v.dataList || []).map((p) => ui.asset(l, p)).filter((a) => a && !a.v.isPremium && a.v.allowInStore), at = all.find((a) => a.name === S.theme) || first;
+  return all.map((a) => ({ id: a.name, name: uniText(a.v.displayableName) || a.name, on: a === at, a }));
+}
+async function uniSetTheme(id) { const v = UC.view, S = UC.S; S.theme = id; await uniStart(S, UC.lang); if (UC.S !== S) return; UC.view = v; uniKeep(); uniDraw(); }
+function uniThemeRow(row) { const l = uniThemes(); if (l.length > 1) row(chatSay("theme", "Theme"), "seg", l.map((t) => [t.name, () => { closeMenu(); uniSetTheme(t.id); }, t.on ? "on" : ""])); } // (a part of a menu; row as uniRow gives)
 // Turns off each screen of the scene that its own code turns on.
 function uniOff(n) { if (n.comps.some((c) => /(UI|Manager)$/.test(c.cls) && c.cls !== "CanvasManager" && c.cls !== "GameUI")) { /* (its own) */ } if (n.get("CanvasManager") && n.up) n.show(false); for (const k of n.kids) uniOff(k); }
 
@@ -16886,7 +17030,7 @@ const uniTyping = (k) => { const p = UC.P.s.p.find((q) => q.k === k); if (!p || 
 function uniDraw() {
   if (uniPlainOn()) return CHATLOOK.draw(); if (!UC.on || !UC.ui) return; const { ui, V, H, D, S, view } = UC, g = V.game, chat = view.at === "chat" || (view.at === "profile" && !!view.from && view.from.at === "chat"), k = chat && view.at !== "chat" ? view.from.k : view.k, q0 = chat && uniTalk(k), w0 = chat && !uniMany(k) ? q0.w : -1;
   const lc = ui.node(V.list, V.list.v.mainCanvas), cc = ui.node(V.one, V.one.v.mainCanvas);
-  for (const q of ["contentCanvas", "footerCanvas", "headerManager"]) { const n = ui.node(g, g.v[q]); if (n) n.show(!UC.call); } // (a call has the screen to itself)
+  for (const q of ["contentCanvas", "footerCanvas", "headerManager"]) { const n = ui.node(g, g.v[q]); if (n) n.show(!UC.call && (view.at !== "map" || q === "footerCanvas")); } // (a call has the screen to itself, and a map all but its foot)
   if (lc) lc.show(!chat); if (cc) cc.show(chat);
   const nav = ui.node(g, g.v.mainFooterCanvas); if (nav) nav.show(!chat);
   if (H) {
@@ -16900,7 +17044,7 @@ function uniDraw() {
     const o = chat ? uniOffers().filter((x) => x.p.k === k) : [], n = ui.node(D, D.v.targetCanvas); n.show(chat); ui.node(D, D.v.defaultActiveObject).show(!(UC.answers && o.length)); ui.node(D, D.v.answeringActiveObject).show(!!(UC.answers && o.length));
     { const w = ui.node(D, D.v.answerCursor); if (w) w.show(o.length > 0); } if (!o.length) UC.answers = false; if (o.length) uniAnswers(o); for (const q of ["timedAnswerCircle", "timedAnswerDetailCircle"]) { const m = ui.node(D, D.v[q]); if (m) m.show(false); }
   }
-  uniProfileDraw(view.at === "profile" ? view.w : -1); uniCallDraw(); uniNote(); ui.stale();
+  uniProfileDraw(view.at === "profile" ? view.w : -1); uniCallDraw(); uniNote(); uniMapDraw(view.at === "map" && !UC.call); ui.stale();
 }
 function uniState(w) { const s = UC.S.state[w]; return s || ""; }
 
@@ -16982,29 +17126,35 @@ function uniAfter() {
   if (!see.bound) { see.bound = true; e.addEventListener("scroll", () => { if (!UC.L) return; UC.L.stick = e.scrollHeight - e.scrollTop - e.clientHeight < 40; if (e.scrollTop < 40 && UC.L.from > 0) { const h = e.scrollHeight; UC.more += 60; uniDraw(); UC.ui.draw(); e.scrollTop += e.scrollHeight - h; } }); }
   if (L && L.stick) e.scrollTop = e.scrollHeight;
 }
-function uniSize() { if (!UC.on || !UC.frame) return; const w = innerWidth, h = innerHeight, tall = h / w >= 1.2, W = tall ? w : Math.round(h * 9 / 16); UC.frame.style.width = W + "px"; if (UC.ui) UC.ui.stale(); }
+function uniSize() { if (!UC.on || !UC.frame) return; const w = innerWidth, h = innerHeight, tall = h / w >= 1.2, W = tall ? w : Math.round(h * 9 / 16); UC.frame.style.width = W + "px"; if (UC.ui) UC.ui.stale(); if (UC.map) uniMapPlace(); }
 function uniShow() { if (!UC.on) return; if (UC.day) return dayShow(); if (UC.plain) return uniPlainShow(); UC.box.hidden = !$("#start").hidden; if (document.hidden) uniKeep(true); else { if (UC.view.at === "chat" && !UC.box.hidden) UC.S.read[UC.view.k] = (UC.S.log[UC.view.k] || []).length; uniTick(); } }
 const uniRow = (sh) => (title, cls, bs) => { sh.appendChild(el("h2", null, title)); const d = el("div", cls); for (const [t, f, c] of bs) { const b = el("button", "btn" + (c ? " " + c : ""), t); b.addEventListener("click", f); d.appendChild(b); } sh.appendChild(d); };
+// The player's own switch of the notifications, for a game whose settings have none: a row of PANEL, and the same in a menu.
+const notifyRow = () => ({ label: chatSay("notify", "Notifications"), note: chatSay("notifyWhen", "When a message comes while this page is hidden"), on: notifyMode() !== "off", set: (v) => setNotifyMode(v ? "grouped" : "off", v) });
+const chatOn = (on) => (on ? chatSay("on", "on") : chatSay("off", "off"));
+const uniNotify = (row, again) => { const r = notifyRow(); row(r.label + ": " + r.note[0].toLowerCase() + r.note.slice(1), "seg", [[r.label + ": " + chatOn(r.on), () => { r.set(!r.on); again(); }, r.on ? "on" : ""]]); };
 function uniMenu() {
   if (UC.day) return dayMenu(); if (UC.plain) return UPM.settings();
   const sh = $("#sheet"); sh.textContent = ""; const now = UC.P.next(), wait = now && now.due - uniNow();
   const row = uniRow(sh);
-  if (wait > 20000) row("Next message in " + (wait > 5400e3 ? Math.round(wait / 3600e3) + " hours" : Math.max(1, Math.round(wait / 60000)) + " min"), "list", [["Skip the wait", () => { UC.from -= UC.P.next().due - uniNow(); closeMenu(); uniTick(); }]]);
-  if (UC.langs.length > 1) row("Language", "seg", UC.langs.map((l) => [uniLangName(l) + " (" + l + ")", async () => { closeMenu(); uniKeep(true); await uniStart(UC.S, l); uniKeep(); }, l === UC.lang ? "on" : ""]));
-  row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => { prefs.sound = !prefs.sound; savePrefs(); if (!prefs.sound) uniQuiet(); uniMenu(); }, prefs.sound ? "on" : ""]]);
-  row("Game files", "list", [["Load different files", () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")],
-    ["Reset progress", async () => { closeMenu(); if (!(await confirmBox("Erase all progress in this story and start again?", "Reset", null, true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); }, "danger"]]);
-  const c = el("button", "btn close", "Close"); c.addEventListener("click", closeMenu); sh.appendChild(c); $("#menu").hidden = false;
+  if (wait > 20000) row(CHATWORDS.english ? "Next message in " + (wait > 5400e3 ? Math.round(wait / 3600e3) + " hours" : Math.max(1, Math.round(wait / 60000)) + " min") : word("nextIn", { time: CHATWORDS.long(wait) }), "list", [[chatSay("skipWait", "Skip the wait"), () => { UC.from -= UC.P.next().due - uniNow(); closeMenu(); uniTick(); }]]);
+  if (UC.langs.length > 1) row(chatSay("language", "Language"), "seg", UC.langs.map((l) => [uniLangName(l) + " (" + l + ")", async () => { closeMenu(); uniKeep(true); await uniStart(UC.S, l); uniKeep(); }, l === UC.lang ? "on" : ""]));
+  row(chatSay("sound", "Audio"), "seg", [[chatSay("sound", "Sound") + ": " + chatOn(prefs.sound), () => { prefs.sound = !prefs.sound; savePrefs(); if (!prefs.sound) uniQuiet(); uniMenu(); }, prefs.sound ? "on" : ""]]);
+  uniThemeRow(row); uniNotify(row, uniMenu); if (Object.keys(UC.S.places).length && uniMapOf()) row(chatSay("map", "Map"), "list", [[chatSay("openMap", "Open the map"), () => { closeMenu(); uniMap(); }]]);
+  row(chatSay("files", "Game files"), "list", [[chatSay("other", "Load different files"), () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")],
+    [chatSay("restart", "Reset progress"), async () => { closeMenu(); if (!(await confirmBox(chatSay("eraseAsk", "Erase all progress in this story and start again?"), chatSay("restartYes", "Reset"), chatSay("cancel", ""), true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); }, "danger"]]);
+  const c = el("button", "btn close", chatSay("close", "Close")); c.addEventListener("click", closeMenu); sh.appendChild(c); $("#menu").hidden = false;
 }
 window.addEventListener("resize", uniSize);
 window.addEventListener("pagehide", () => uniKeep(true));
 document.addEventListener("visibilitychange", uniShow);
-document.addEventListener("keydown", (e) => { if (!UC.on || !$("#start").hidden || !$("#modalWrap").hidden) return; if (e.key === "F2") { e.preventDefault(); if ($("#menu").hidden) openMenu(); else closeMenu(); } else if (e.key === "Escape" && $("#menu").hidden && UC.day) { const w = UC.day.w, t = w && UC.ui.ref(w.set, w.set.v.settingsToggle); if (t && t.v.m_IsOn) dayToggle(t, false); } else if (e.key === "Escape" && $("#menu").hidden) { const a = UC.box.querySelector(".ask"); if (a) { UC.P.s.i = ""; a.remove(); uniDraw(); } else if (UC.look) uniShut(); else if (!UC.call) uniBack(); } });
+document.addEventListener("keydown", (e) => { if (!UC.on || !$("#start").hidden || !$("#modalWrap").hidden) return; if (e.key === "F2") { e.preventDefault(); if ($("#menu").hidden) openMenu(); else closeMenu(); } else if (e.key === "Escape" && $("#menu").hidden && UC.day) { const w = UC.day.w, t = w && UC.ui.ref(w.set, w.set.v.settingsToggle); if (t && t.v.m_IsOn) dayToggle(t, false); } else if (e.key === "Escape" && $("#menu").hidden) { const a = UC.box.querySelector(".ask"); if (a) { UC.P.s.i = ""; a.remove(); uniDraw(); } else if (UC.look) uniShut(); else if (UC.map && UC.map.card) UC.map.shut(); else if (!UC.call) uniBack(); } });
 
 /* what the scene's buttons do here, by the method of the game each calls */
 const UNI_ACTS = {
   OnNavigationButtonPressed: (n) => uniNav(n), OnHardNavigationButtonPressed: (n) => uniNav(n), EnableRegularShop: () => uniNav(null),
   DenyCallPressed: () => uniHangUp(), AcceptCallPressed: () => uniAccept(), ForceLeaveInspectingView: () => uniShut(), ForcePreviousState: () => uniShut(), OnSectionBackButtonPressed: () => uniBack(),
+  OpenTheMap: () => { UC.placed = 0; uniMap(); },
   OnNotationPressed: () => { const n = UC.note; UC.note = null; if (n) { if (n.k == null) uniVisit(n.w); else uniOpen(n.k); } },
 };
 function uniPress(root) {
@@ -17014,6 +17164,7 @@ function uniPress(root) {
 function uniNav(n) {
   const { ui, V } = UC; if (n && n === ui.node(V.list, V.list.v.navigationBarButton)) { UC.view = { at: "list" }; uniDraw(); }
   else if (n && V.own && n === ui.node(V.own, V.own.v.navigationBarButton)) openMenu(); // (its settings: the player's own)
+  else if (n && V.more && n === ui.node(V.more, V.more.v.navigationBarButton) && Object.keys(UC.S.places).length && uniMapOf()) uniMap(); // (of the apps it lists, the one shown here)
   else uniTell("That part of the game is not in this player.");
 }
 function uniBack() { UC.view = UC.view.from || { at: "list" }; uniDraw(); }
@@ -17047,6 +17198,111 @@ function uniVoice(e, m, r) {
   const ui = UC.ui, was = UC.voice, show = (p, icon) => { const s = r && ui.ref(r, r.v.progressBar), n = s && ui.node(s, s.v.m_FillRect), i = r && ui.ref(r, r.v.svgTarget); if (n) { n.aM[0] = p; ui.stale(); } if (i) { const q = UC.b.at(r.f, icon); if (q && i.spr !== q) ui.put(i, q); } };
   if (was) { was.x.stop(); was.show(0, r && r.v.playIcon); UC.voice = null; if (was.r === r) return; }
   const v = (UC.voice = { r, show, x: null }); v.x = uniSpeak(UC.E.fileOf(m), { tick: (p) => show(p, r && r.v.pauseIcon), done: () => { show(0, r && r.v.playIcon); if (UC.voice === v) UC.voice = null; } });
+}
+
+/* its map: the game's own scene of it, seen as its camera sees it, with the places the story has opened */
+// Reads the scene of it, by the name the main scene has for it, and its manager, if its places are those the story opens.
+async function uniMapRead() {
+  const { st, b, lay } = UC; if (st.mapOf !== undefined) return; st.mapOf = null;
+  const want = new Set(st.game.episodes.flatMap((ep) => ep.nodes.flatMap((n) => UC.E.opens(ep, n).map((q) => q.place)))), found = (f, cls) => { for (const o of f.objects) if (o.cls === 114) { const m = f.mono(o), s = b.script(f, m.script); if (s && s.cls === cls) return { cls, f, v: IL2.decode(lay(s), m.c), n: { own: new Map() } }; } return null; };
+  try {
+    const to = want.size && found(b.file(st.scene), "MapState"), sc = to && b.scenes().find((x) => x.path.endsWith("/" + to.v.mapSceneToLoad + ".unity")); if (!sc) return; await b.load(sc.file); const f = b.file(sc.file), M = found(f, "MapManager"), ui = new UGUI.UI({ b, lay }), l = ui.asset(M, M.v.mapSpots);
+    M.spots = l.v.dataList.map((p) => ui.asset(l, p)).filter((x) => x && want.has(x.v.reference)); if (M.spots.length) st.mapOf = M;
+  } catch (e) { console.warn("map:", e && e.message); }
+}
+// null if the package has none.
+const uniMapOf = () => UC.st.mapOf || null;
+// The places a save from before the map was shown here had opened by then: those that stand between messages that are
+// in its chats, of those with words no other has there.
+function uniPlaces() {
+  const out = {}, S = UC.S, P = UC.P; if (!S.s) return out; const said = {}, many = {}, eps = UC.E.eps.slice(0, P.s.e + 1), key = (ep, j) => { const n = ep.nodes[j], t = n.term && P.text(n.term); return t ? UC.E.key(ep, j) + "\0" + t : ""; };
+  for (const k in S.log) for (const e of S.log[k]) said[k + "\0" + e.say] = true; for (const ep of eps) ep.nodes.forEach((n, j) => { const t = key(ep, j); many[t] = (many[t] || 0) + 1; });
+  for (const ep of eps) {
+    const now = ep === P.ep, wait = new Set(now ? P.s.p.flatMap((p) => p.q.map((x) => x.n).concat(p.a ? [p.a.n] : [], p.w ? [p.w - 1] : [])) : []), on = ep.nodes.map((n) => n.links.map((x) => x[0]).filter((j) => j >= 0)), back = on.map(() => []); on.forEach((l, i) => l.forEach((j) => back[j].push(i)));
+    // (whether one of the nearest messages from node i along to was sent, or is about to be; undefined where there are none)
+    const sent = (i, to) => { const seen = new Set([i]), l = [...to[i]]; let near; for (let j; (j = l.pop()) !== undefined;) { if (seen.has(j)) continue; seen.add(j); if (to === on && wait.has(j)) return true; const t = key(ep, j); if (!t || many[t] > 1) l.push(...to[j]); else if (said[t]) return true; else near = false; } return near; };
+    ep.nodes.forEach((n, i) => { const l = UC.E.opens(ep, n); if (!l.length || wait.has(i)) return; const a = sent(i, on), z = sent(i, back); if (a === false || z === false || (!a && now)) return; for (const x of l) out[x.place] = 1; });
+  }
+  return out;
+}
+function uniMap() { const v = UC.view; uniShut(true); UC.view = { at: "map", from: v.at === "map" ? v.from : v }; uniDraw(); }
+// Does what a list of calls of the game's says, of those that show, hide or move something.
+const UNI_EASE = { 1: "linear", 2: "cubic-bezier(.47,0,.745,.715)", 3: "cubic-bezier(.39,.575,.565,1)" };
+function uniRun(ui, c, ev) {
+  for (const q of (ev && ev.m_PersistentCalls && ev.m_PersistentCalls.m_Calls) || []) {
+    const t = ui.ref(c, q.m_Target), a = q.m_Arguments || {}, v = t && t.v, g = v && v.targetRenderer && ui.ref(t, v.targetRenderer); if (!t) continue;
+    const on = (how, x) => { const e = (n, d, l, i, w) => w + " " + n + "s " + (UNI_EASE[i] || "cubic-bezier(.445,.05,.55,.95)") + " " + d + "s infinite " + (l === 1 ? "alternate" : "normal") + " both"; const n = g.n; g.v.m_Color.a = 1; n.extra = "transform-origin:" + n.piv[0] * 100 + "% " + (1 - n.piv[1]) * 100 + "%;--a:" + v.fadeDefaultValue + ";--b:" + v.fadeTargetValue + ";--c:" + v.scaleDefaultValue + ";--d:" + v.scaleTargetValue + ";animation:" + e(v.fadeSpeed, v.fadeDelay, v.fadeLoopType, v.fadeEase, "uniFade") + (x ? "," + e(v.scaleSpeed, v.scaleDelay, v.scaleLoopType, v.scaleEase, "uniGrow") : ""); };
+    switch (q.m_MethodName) {
+      case "SetActive": t.show(a.m_BoolArgument); break;
+      case "CallEvent": uniRun(ui, t, a.m_BoolArgument ? v.onEnable : v.onDisable); break;
+      case "StartBlinking": if (g) on(); break;
+      case "StartLoopingAnim": if (g) on(0, true); break;
+      case "StopFading": case "StopTween": case "StopAndResetFading": if (g) g.n.extra = ""; break;
+      case "SetAlpha": if (g) g.v.m_Color.a = a.m_FloatArgument;
+    }
+  }
+}
+// The note that a place is new on it, and the mark on the button that leads there.
+function uniMapNote() {
+  const { ui, V } = UC, c = V.map && V.map.v.mapOverlayReference.id ? ui.ref(V.map, V.map.v.mapOverlayReference) : null, on = UC.placed > Date.now() && UC.view.at !== "map" && !UC.call && !!uniMapOf(), b = V.more && ui.ref(V.more, V.more.v.navigationBarButton), rib = b && ui.node(b, b.v.redRibbon);
+  if (rib) rib.show(Object.values(UC.S.places).some((x) => x) && !!uniMapOf()); if (!c || c.n.on === on) return;
+  uniRun(ui, c, on ? c.v.onEnable : c.v.onDisable); c.n.show(on); if (!on) return;
+  const t = c.n.find("ToastNotification"); if (t) { t.n.pos = [0, 0]; t.n.extra = "--x:" + 100 * ((t.v.startHideModification || {}).x || 0) + "%;animation:uniSide " + (t.v.animationTime || 0) + "s"; } uniSaid(c.n); // (kept in the scene where it waits, off the screen)
+  setTimeout(() => { if (UC.on && !UC.day) uniMapNote(); }, UC.placed - Date.now() + 30);
+}
+function uniSaid(n) { const e = n.get("EverSoundComponent"), l = UC.V.sound && UC.V.sound.v.soundeffects, x = e && l && l[e.v.soundEffectId]; if (x) uniSound(x.name); }
+function uniMapDraw(on) {
+  uniMapNote(); for (const r of UC.behind) r.show(!on); const key = JSON.stringify(Object.keys(UC.S.places)); if (UC.map && (!on || UC.map.key !== key)) { UC.map.box.remove(); UC.map = null; }
+  if (on && !UC.map) { UC.map = uniMapMake(); UC.map.key = key; UC.frame.insertBefore(UC.map.box, UC.frame.firstChild); uniMapPlace(); }
+}
+function uniMapMake() {
+  const M = uniMapOf(), { b, lay, line, pics, frame } = UC, f = M.f, x = UGUI.index(f), own = new Map(), box = el("div", "map"), world = el("div", "world"), over = el("div", "over"); box.append(world, over);
+  const like = { b, lay, line, pictures: pics, doc: document, dpr: UC.ui.dpr, later: UC.ui.later, measure: UC.ui.measure, space: UC.ui.space }, W = new UGUI.UI({ ...like, box: world }), O = new UGUI.UI({ ...like, box: over }), m = { M, box, world, W, O, q: 1 }; W.own = O.own = own; O.theme = UC.ui.theme;
+  // the scene's canvases: those that stand in its world, under the camera, and those over all
+  const all = []; for (const o of f.objects) if (o.cls === 223) { const c = f.cur(o), g = c.ptr().id; c.u8(); c.align(); const mode = c.i32(); let t = x.tr.get(x.go.get(g).tr.up); while (t && !x.go.get(t.go).comps.some((id) => f.byId.get(id).cls === 223)) t = x.tr.get(t.up); if (!t) all.push({ g, mode, z: (c.b[c.b.length - 3] | (c.b[c.b.length - 2] << 8)) << 16 >> 16 }); }
+  for (const c of all.sort((p, q) => p.z - q.z)) { const u = c.mode === 2 ? W : O, n = u.make(f, c.g, own), s = n.get("CanvasScaler"); if (c.mode === 2 && s) s.v.m_UiScaleMode = 0; u.dress(n); u.roots.push(n); }
+  for (const r of O.roots) { uniWords(r); for (const c of r.all("CanvasManager")) c.n.show(false); }
+  W.draw = () => { for (const r of W.roots) { W.root(r, r.size[0], r.size[1]); W.paint(r, world, m.q); } };
+  const cam = f.byId.get(M.v.mapCamera.id); if (cam) { const c = f.cur(cam); c.ptr(); c.u8(); c.align(); c.i32(); const [R, G, B] = c.floats(4); box.style.background = UGUI.css([R, G, B, 1]); c.skip(88); m.see = 2 * Math.tan(c.f32() * Math.PI / 360); } // (how much is seen from a height of 1)
+  const mv = f.mono(f.byId.get(M.v.movement.id)), ms = IL2.decode(lay(b.script(f, mv.script)), mv.c); m.mv = ms; m.at = { x: ms.camResetPos.x, y: ms.camResetPos.z, h: ms.camResetPos.y };
+  uniRun(W, M, M.v.onRegularUIEnable); m.spots = [];
+  const news = () => { for (const e of M.v.additionalReferenceEvents || []) { const s = UC.S.places[e.reference]; if (s !== undefined) uniRun(W, M, s ? e.genericEvents.firstUseableEvent : e.genericEvents.secondUseableEvent); } }; news();
+  const pre = W.node(M, M.v.spotButtonPool.prefab), home = pre && pre.up;
+  for (const s of M.spots.filter((q) => q.v.reference in UC.S.places).sort((p, q) => q.v.spotPos.y - p.v.spotPos.y)) {
+    const c = W.copy(M, M.v.spotButtonPool.prefab), n = c.n, ev = W.ref(c, c.v.isNewEvents), k = s.v.reference, mark = () => { if (ev) uniRun(W, ev, UC.S.places[k] ? ev.v.onEnable : ev.v.onDisable); }; n.pos = [s.v.spotPos.x, s.v.spotPos.y]; mark(); home.add(n); m.spots.push(n);
+    (n.find("Button") || c).n.tap = () => { if (UC.S.places[k]) { UC.S.places[k] = 0; uniKeep(); mark(); news(); W.stale(); } uniMapCard(m, s); };
+  }
+  uniMapMoves(m); return m;
+}
+// Where the camera is, kept within the bounds the game has for that height; and what it then sees, drawn.
+function uniMapPlace() {
+  const m = UC.map, { at, mv, M } = m, z = mv.zoomRange, w = UC.frame.clientWidth, h = UC.frame.clientHeight, [n, r] = [mv.camNearClampRect, mv.camFarClampRect], mix = (a, b, t) => a + (b - a) * t, fit = (v, a, b) => Math.max(a, Math.min(b, v)); if (!h) return;
+  at.h = fit(at.h, z.min, z.max); const t = (at.h - z.min) / (z.max - z.min); at.x = fit(at.x, mix(n.x, r.x, t), mix(n.width, r.width, t)); at.y = fit(at.y, mix(n.y, r.y, t), mix(n.height, r.height, t));
+  const q = h / (at.h * m.see), k = mix(M.v.spotScaleRange.min, M.v.spotScaleRange.max, t), [sw, sh] = m.W.roots[0].size; m.world.style.left = Math.round(w / 2 - (sw / 2 + at.x) * q) + "px"; m.world.style.top = Math.round(h / 2 - (sh / 2 - at.y) * q) + "px";
+  if (m.q !== q || !m.drawn) { m.q = q; m.drawn = true; for (const s of m.spots) s.sc = [k, k]; m.W.stale(); } m.O.stale();
+}
+function uniMapMoves(m) {
+  const on = new Map(), e = m.box; let far = 0, was = null; const spot = () => { const l = [...on.values()], r = UC.frame.getBoundingClientRect(); return { x: l.reduce((a, p) => a + p.x, 0) / l.length - r.left - r.width / 2, y: r.top + r.height / 2 - l.reduce((a, p) => a + p.y, 0) / l.length, d: l.length > 1 ? Math.hypot(l[0].x - l[1].x, l[0].y - l[1].y) : 0 }; };
+  const zoom = (p, k) => { const { at, mv } = m, z = mv.zoomRange, h = Math.max(z.min, Math.min(z.max, at.h * k)), d = (at.h - h) / (at.h * m.q); at.x += p.x * d; at.y += p.y * d; at.h = h; };
+  e.addEventListener("pointerdown", (v) => { if (m.card) return; v.stopPropagation(); if (!on.size) far = 0; on.set(v.pointerId, { x: v.clientX, y: v.clientY }); was = spot(); });
+  e.addEventListener("pointermove", (v) => { const p = on.get(v.pointerId); if (!p) return; far += Math.abs(v.clientX - p.x) + Math.abs(v.clientY - p.y); p.x = v.clientX; p.y = v.clientY; const s = spot(); if (far > 8) { if (!e.hasPointerCapture(v.pointerId)) e.setPointerCapture(v.pointerId); m.at.x -= (s.x - was.x) / m.q; m.at.y -= (s.y - was.y) / m.q; if (s.d && was.d) zoom(s, was.d / s.d); uniMapPlace(); } was = s; });
+  const up = (v) => { on.delete(v.pointerId); if (on.size) was = spot(); }; for (const n of ["pointerup", "pointercancel"]) e.addEventListener(n, up);
+  e.addEventListener("click", (v) => { if (far > 8) { v.stopPropagation(); far = 0; } }, true);
+  e.addEventListener("wheel", (v) => { v.preventDefault(); if (m.card) return; const r = UC.frame.getBoundingClientRect(); zoom({ x: v.clientX - r.left - r.width / 2, y: r.top + r.height / 2 - v.clientY }, Math.exp(v.deltaY * (v.deltaMode ? 0.05 : 0.002))); uniMapPlace(); }, { passive: false });
+}
+// What the game says of a place, with its pictures.
+function uniMapCard(m, s) {
+  const { O, M } = m, D = O.ref(M, M.v.modularCardDialogManager); if (!D) return; const n = D.n, pop = O.ref(D, D.v.popupTarget), pics = s.v.mapPictures || [], im = O.ref(M, M.v.picTarget), fit = O.ref(M, M.v.picAspectRatioTarget), ar = O.ref(M, M.v.picArrowEnabler); let which = 0;
+  const show = () => {
+    const p = pics[which]; if (!im || !p) return; const r = p.pictureRect || {}, wide = !r.x && !r.y && !r.width; O.put(im, UC.b.at(s.f, p.sprite)); // (a rectangle of its own, by the edges it goes past; or else how wide it is for its height)
+    if (fit) { fit.on = wide && r.height > 0; if (fit.on) fit.v.m_AspectRatio = r.height; } im.n.pos = wide ? [0, 0] : [(r.x - r.width) / 2, r.y]; if (!wide) im.n.size = [-r.x - r.width, r.height]; O.stale();
+  };
+  O.say(O.ref(D, D.v.headline), uniText(s.v.spotName)); O.say(O.ref(D, D.v.mainContent), uniText(s.v.detailTextContent)); show();
+  const shut = () => { m.card = false; n.show(false); };
+  if (ar) { uniRun(O, ar, pics.length > 1 ? ar.v.onEnable : ar.v.onDisable); const turn = (by) => () => { which = (which + by) % pics.length; show(); }, [back, on] = ar.n.all("Button"); if (back) back.n.tap = turn(pics.length - 1); if (on) on.n.tap = turn(1); }
+  if (pop) { const g = O.ref(pop, pop.v.fadeTarget), bg = O.ref(pop, pop.v.backgroundTarget); if (g) g.n.alpha = 1; if (bg) { bg.v.m_Color.a = pop.v.backgroundFadeDest / 255; bg.n.extra = "animation:sk-in .2s"; } }
+  const b = O.ref(D, D.v.button), card = n.find("Mask"); if (b) b.n.tap = shut; if (card) card.n.tap = () => {}; // (a tap beside it puts it away)
+  m.shut = shut; m.card = true; uniOn(n); uniSaid(n); O.stale();
 }
 
 /* a picture, a video or something to read, on the game's own screen for it */
@@ -17825,7 +18081,7 @@ const CHATWORDS = (() => {
     typing: ["typing", "schreibt", "écrit", "escribiendo", "sta scrivendo", "digitando", "aan het typen", "pisze", "skriver", "yazıyor", "печатает", "пише", "入力中", "입력 중", "正在输入"],
     typingWho: ["{name} is typing", "{name} schreibt", "{name} écrit", "{name} está escribiendo", "{name} sta scrivendo", "{name} está digitando", "{name} is aan het typen", "{name} pisze", "{name} skriver", "{name} yazıyor", "{name} печатает", "{name} пише", "{name}が入力中", "{name} 님이 입력 중", "{name}正在输入"],
     unread: [{ one: "{n} unread message", other: "{n} unread messages" }, { one: "{n} ungelesene Nachricht", other: "{n} ungelesene Nachrichten" }, { one: "{n} message non lu", other: "{n} messages non lus" }, { one: "{n} mensaje sin leer", other: "{n} mensajes sin leer" }, { one: "{n} messaggio non letto", other: "{n} messaggi non letti" },
-      { one: "{n} mensagem não lida", other: "{n} mensagens não lidas" }, { one: "{n} ongelezen bericht", other: "{n} ongelezen berichten" }, { one: "{n} nieprzeczytana wiadomość", few: "{n} nieprzeczytane wiadomości", many: "{n} nieprzeczytanych wiadomości", other: "{n} nieprzeczytanej wiadomości" }, { one: "{n} oläst meddelande", other: "{n} olästa meddelanden" }, { other: "{n} okunmamış mesaj" },
+      { one: "{n} mensagem não lida", other: "{n} mensagens não lidas" }, { one: "{n} ongelezen bericht", other: "{n} ongelezen berichten" }, { one: "{n} nieprzeczytana wiadomość", few: "{n} nieprzeczytane wiadomości", many: "{n} nieprzeczytanych wiadomości", other: "{n} nieprzeczytanej wiadomości" }, { one: "{n} oläst meddelande", other: "{n} olästa meddelanden" }, { one: "{n} okunmamış mesaj", other: "{n} okunmamış mesaj" },
       { one: "{n} непрочитанное сообщение", few: "{n} непрочитанных сообщения", many: "{n} непрочитанных сообщений", other: "{n} непрочитанного сообщения" }, { one: "{n} непрочитане повідомлення", few: "{n} непрочитані повідомлення", many: "{n} непрочитаних повідомлень", other: "{n} непрочитаного повідомлення" }, { other: "未読{n}件" }, { other: "읽지 않은 메시지 {n}개" }, { other: "{n}条未读消息" }],
     turn: ["Your turn", "Du bist dran", "À toi", "Te toca", "Tocca a te", "Sua vez", "Jouw beurt", "Twoja kolej", "Din tur", "Sıra sende", "Ваш ход", "Ваша черга", "あなたの番", "내 차례", "轮到你了"],
     search: ["Search messages", "Nachrichten suchen", "Rechercher un message", "Buscar mensajes", "Cerca nei messaggi", "Buscar mensagens", "Berichten zoeken", "Szukaj wiadomości", "Sök meddelanden", "Mesajlarda ara", "Поиск сообщений", "Пошук повідомлень", "メッセージを検索", "메시지 검색", "搜索消息"],
@@ -17834,7 +18090,7 @@ const CHATWORDS = (() => {
     messages: ["Messages", "Nachrichten", "Messages", "Mensajes", "Messaggi", "Mensagens", "Berichten", "Wiadomości", "Meddelanden", "Mesajlar", "Сообщения", "Повідомлення", "メッセージ", "메시지", "消息"],
     fresh: ["New message", "Neue Nachricht", "Nouveau message", "Mensaje nuevo", "Nuovo messaggio", "Nova mensagem", "Nieuw bericht", "Nowa wiadomość", "Nytt meddelande", "Yeni mesaj", "Новое сообщение", "Нове повідомлення", "新着メッセージ", "새 메시지", "新消息"],
     toChats: ["Back to chats", "Zurück zu den Chats", "Retour aux discussions", "Volver a los chats", "Torna alle chat", "Voltar às conversas", "Terug naar chats", "Wróć do czatów", "Tillbaka till chattarna", "Sohbetlere dön", "Назад к чатам", "Назад до чатів", "トーク一覧に戻る", "채팅 목록으로", "返回聊天列表"],
-    details: ["{name}: details", "{name}: Details", "{name} : détails", "{name}: detalles", "{name}: dettagli", "{name}: detalhes", "{name}: details", "{name}: szczegóły", "{name}: detaljer", "{name}: ayrıntılar", "{name}: подробнее", "{name}: докладніше", "{name}：詳細", "{name}: 정보", "{name}：详情"],
+    details: ["{name}: details", "{name}: Details", "{name} : détails", "{name}: detalles", "{name}: dettagli", "{name}: detalhes", "{name}: details", "{name}: szczegóły", "{name}: detaljer", "{name}: ayrıntılar", "{name}: подробнее", "{name}: докладніше", "{name}：詳細", "{name}: 정보", "{name}：详情"],
     online: ["online", "online", "en ligne", "en línea", "online", "online", "online", "online", "online", "çevrimiçi", "в сети", "у мережі", "オンライン", "온라인", "在线"],
     you: ["You", "Du", "Toi", "Tú", "Tu", "Você", "Jij", "Ty", "Du", "Sen", "Вы", "Ви", "あなた", "나", "你"],
     andYou: ["you", "du", "toi", "tú", "tu", "você", "jij", "ty", "du", "sen", "вы", "ви", "あなた", "나", "你"],
@@ -17845,7 +18101,7 @@ const CHATWORDS = (() => {
     video: ["Video", "Video", "Vidéo", "Video", "Video", "Vídeo", "Video", "Film", "Video", "Video", "Видео", "Відео", "動画", "동영상", "视频"],
     voice: ["Voice message", "Sprachnachricht", "Message vocal", "Mensaje de voz", "Messaggio vocale", "Mensagem de voz", "Spraakbericht", "Wiadomość głosowa", "Röstmeddelande", "Sesli mesaj", "Голосовое сообщение", "Голосове повідомлення", "ボイスメッセージ", "음성 메시지", "语音消息"],
     location: ["Location", "Standort", "Position", "Ubicación", "Posizione", "Localização", "Locatie", "Lokalizacja", "Plats", "Konum", "Геопозиция", "Геопозиція", "位置情報", "위치", "位置"],
-    locationAt: ["Location: {place}", "Standort: {place}", "Position : {place}", "Ubicación: {place}", "Posizione: {place}", "Localização: {place}", "Locatie: {place}", "Lokalizacja: {place}", "Plats: {place}", "Konum: {place}", "Геопозиция: {place}", "Геопозиція: {place}", "位置情報：{place}", "위치: {place}", "位置：{place}"],
+    locationAt: ["Location: {place}", "Standort: {place}", "Position : {place}", "Ubicación: {place}", "Posizione: {place}", "Localização: {place}", "Locatie: {place}", "Lokalizacja: {place}", "Plats: {place}", "Konum: {place}", "Геопозиция: {place}", "Геопозиція: {place}", "位置情報：{place}", "위치: {place}", "位置：{place}"],
     locationMine: ["Your location", "Dein Standort", "Ta position", "Tu ubicación", "La tua posizione", "Sua localização", "Jouw locatie", "Twoja lokalizacja", "Din plats", "Konumun", "Ваша геопозиция", "Ваша геопозиція", "あなたの位置情報", "내 위치", "你的位置"],
     locationOf: ["{name}’s location", "Standort von {name}", "Position partagée par {name}", "Ubicación de {name}", "Posizione di {name}", "Localização de {name}", "Locatie van {name}", "Lokalizacja: {name}", "Plats: {name}", "Konum: {name}", "Геопозиция: {name}", "Геопозиція: {name}", "{name}の位置情報", "{name} 님의 위치", "{name}的位置"],
     openPicture: ["Open picture", "Bild öffnen", "Ouvrir l’image", "Abrir imagen", "Apri immagine", "Abrir imagem", "Foto openen", "Otwórz zdjęcie", "Öppna bilden", "Resmi aç", "Открыть картинку", "Відкрити зображення", "画像を開く", "사진 열기", "打开图片"],
@@ -17855,26 +18111,26 @@ const CHATWORDS = (() => {
     send: ["Send", "Senden", "Envoyer", "Enviar", "Invia", "Enviar", "Versturen", "Wyślij", "Skicka", "Gönder", "Отправить", "Надіслати", "送信", "보내기", "发送"],
     close: ["Close", "Schließen", "Fermer", "Cerrar", "Chiudi", "Fechar", "Sluiten", "Zamknij", "Stäng", "Kapat", "Закрыть", "Закрити", "閉じる", "닫기", "关闭"],
     // answering
-    ask: ["What do you say?", "Was sagst du?", "Que réponds-tu ?", "¿Qué respondes?", "Che cosa rispondi?", "O que você responde?", "Wat zeg je?", "Co odpowiesz?", "Vad svarar du?", "Yanıtın ne?", "Что ответите?", "Що відповісте?", "なんて返す？", "뭐라고 답할까요?", "你怎么回？"],
+    ask: ["What do you say?", "Was sagst du?", "Que réponds-tu ?", "¿Qué respondes?", "Che cosa rispondi?", "O que você responde?", "Wat zeg je?", "Co odpowiesz?", "Vad svarar du?", "Yanıtın ne?", "Что ответите?", "Що відповісте?", "なんて返す？", "뭐라고 답할까요?", "你怎么回？"],
     ownWay: ["or say it your own way", "oder mit eigenen Worten", "ou avec tes propres mots", "o dilo a tu manera", "o dillo a modo tuo", "ou diga do seu jeito", "of in je eigen woorden", "albo własnymi słowami", "eller med egna ord", "ya da kendi sözlerinle", "или своими словами", "або своїми словами", "自分の言葉でもOK", "직접 써도 돼요", "或者用自己的话说"],
     ownWords: ["Your own words", "Eigene Worte", "Tes propres mots", "Tus propias palabras", "Parole tue", "Suas próprias palavras", "Je eigen woorden", "Własne słowa", "Egna ord", "Kendi sözlerin", "Свои слова", "Свої слова", "自分の言葉", "직접 쓰기", "自己的话"],
     typeIt: ["Type your answer", "Antwort eingeben", "Écris ta réponse", "Escribe tu respuesta", "Scrivi la tua risposta", "Digite sua resposta", "Typ je antwoord", "Wpisz odpowiedź", "Skriv ditt svar", "Yanıtını yaz", "Введите ответ", "Введіть відповідь", "答えを入力", "답을 입력하세요", "输入回答"],
     unclear: ["That could mean more than one thing here. Try other words, or pick a choice.", "Das ist nicht eindeutig. Sag es anders oder wähle eine Antwort aus.", "Ce n’est pas assez clair. Dis-le autrement ou fais un choix.", "No queda claro. Dilo de otra forma o elige una respuesta.", "Non è abbastanza chiaro. Dillo in un altro modo o scegli una risposta.", "Não ficou claro. Diga de outro jeito ou escolha uma resposta.", "Dat is niet duidelijk genoeg. Zeg het anders of kies een antwoord.", "To nie jest jasne. Powiedz to inaczej albo wybierz odpowiedź.", "Det är inte tydligt nog. Säg det på ett annat sätt eller välj ett svar.", "Bu yeterince açık değil. Başka türlü söyle ya da bir yanıt seç.", "Можно понять по-разному. Скажите иначе или выберите ответ.", "Не зовсім зрозуміло. Скажіть інакше або виберіть відповідь.", "うまく伝わりません。別の言い方をするか、選択肢から選んでください。", "뜻이 분명하지 않아요. 다르게 말하거나 답을 골라 주세요.", "意思不太清楚。换个说法，或选一个回答。"],
-    waitsIn: ["{name}: waiting for your answer", "{name}: wartet auf deine Antwort", "{name} : attend ta réponse", "{name}: espera tu respuesta", "{name}: aspetta la tua risposta", "{name}: aguarda sua resposta", "{name}: wacht op je antwoord", "{name}: czeka na odpowiedź", "{name}: väntar på ditt svar", "{name}: yanıtını bekliyor", "{name}: ждёт ответа", "{name}: чекає на відповідь", "{name}：返事を待っています", "{name}: 답장을 기다리고 있어요", "{name}：在等你回复"],
+    waitsIn: ["{name}: waiting for your answer", "{name}: wartet auf deine Antwort", "{name} : attend ta réponse", "{name}: espera tu respuesta", "{name}: aspetta la tua risposta", "{name}: aguarda sua resposta", "{name}: wacht op je antwoord", "{name}: czeka na odpowiedź", "{name}: väntar på ditt svar", "{name}: yanıtını bekliyor", "{name}: ждёт ответа", "{name}: чекає на відповідь", "{name}：返事を待っています", "{name}: 답장을 기다리고 있어요", "{name}：在等你回复"],
     // an ending
     end: ["The end", "Ende", "Fin", "Fin", "Fine", "Fim", "Einde", "Koniec", "Slut", "Son", "Конец", "Кінець", "おわり", "끝", "结局"],
-    endIs: ["The end: {title}", "Ende: {title}", "Fin : {title}", "Fin: {title}", "Fine: {title}", "Fim: {title}", "Einde: {title}", "Koniec: {title}", "Slut: {title}", "Son: {title}", "Конец: {title}", "Кінець: {title}", "エンディング：{title}", "엔딩: {title}", "结局：{title}"],
-    found: ["You’ve found {n} of {of} endings.", "{n} von {of} Enden gefunden.", "Fins trouvées : {n} sur {of}.", "Finales encontrados: {n} de {of}.", "Finali trovati: {n} su {of}.", "Finais encontrados: {n} de {of}.", "{n} van de {of} eindes gevonden.", "Odkryte zakończenia: {n} z {of}.", "{n} av {of} slut hittade.", "Bulunan sonlar: {n}/{of}.", "Найдено концовок: {n} из {of}.", "Знайдено кінцівок: {n} з {of}.", "見つけたエンディング：{n}/{of}", "찾은 엔딩: {n}/{of}", "已找到的结局：{n}/{of}"],
-    backTo: ["Back to {place}", "Zurück: {place}", "Retour : {place}", "Volver: {place}", "Torna a: {place}", "Voltar: {place}", "Terug: {place}", "Wróć: {place}", "Tillbaka: {place}", "Geri dön: {place}", "Назад: {place}", "Назад: {place}", "戻る：{place}", "돌아가기: {place}", "回到：{place}"],
+    endIs: ["The end: {title}", "Ende: {title}", "Fin : {title}", "Fin: {title}", "Fine: {title}", "Fim: {title}", "Einde: {title}", "Koniec: {title}", "Slut: {title}", "Son: {title}", "Конец: {title}", "Кінець: {title}", "エンディング：{title}", "엔딩: {title}", "结局：{title}"],
+    found: ["You’ve found {n} of {of} endings.", "{n} von {of} Enden gefunden.", "Fins trouvées : {n} sur {of}.", "Finales encontrados: {n} de {of}.", "Finali trovati: {n} su {of}.", "Finais encontrados: {n} de {of}.", "{n} van de {of} eindes gevonden.", "Odkryte zakończenia: {n} z {of}.", "{n} av {of} slut hittade.", "Bulunan sonlar: {n}/{of}.", "Найдено концовок: {n} из {of}.", "Знайдено кінцівок: {n} з {of}.", "見つけたエンディング：{n}/{of}", "찾은 엔딩: {n}/{of}", "已找到的结局：{n}/{of}"],
+    backTo: ["Back to {place}", "Zurück: {place}", "Retour : {place}", "Volver: {place}", "Torna a: {place}", "Voltar: {place}", "Terug: {place}", "Wróć: {place}", "Tillbaka: {place}", "Geri dön: {place}", "Назад: {place}", "Назад: {place}", "戻る：{place}", "돌아가기: {place}", "回到：{place}"],
     again: ["Play again", "Noch mal spielen", "Rejouer", "Jugar de nuevo", "Gioca di nuovo", "Jogar de novo", "Opnieuw spelen", "Zagraj ponownie", "Spela igen", "Yeniden oyna", "Играть снова", "Грати знову", "もう一度プレイ", "다시 플레이", "再玩一次"],
     restart: ["Start the story again", "Geschichte neu starten", "Recommencer l’histoire", "Reiniciar la historia", "Ricomincia la storia", "Recomeçar a história", "Verhaal opnieuw starten", "Zacznij historię od nowa", "Börja om berättelsen", "Hikâyeyi baştan başlat", "Начать историю заново", "Почати історію спочатку", "最初からやり直す", "이야기 처음부터 시작", "重新开始故事"],
-    restartAsk: ["Start the story again from its beginning?", "Die Geschichte von vorn beginnen?", "Recommencer l’histoire depuis le début ?", "¿Empezar la historia desde el principio?", "Ricominciare la storia dall’inizio?", "Recomeçar a história do início?", "Het verhaal opnieuw beginnen?", "Zacząć historię od początku?", "Börja om berättelsen från början?", "Hikâye baştan başlasın mı?", "Начать историю с начала?", "Почати історію з початку?", "物語を最初からやり直しますか？", "이야기를 처음부터 다시 시작할까요?", "从头重新开始故事吗？"],
-    eraseAsk: ["Erase all progress in this story and start again?", "Den Spielstand löschen und von vorn beginnen?", "Effacer la progression et recommencer ?", "¿Borrar el progreso y empezar de nuevo?", "Cancellare i progressi e ricominciare?", "Apagar o progresso e recomeçar?", "De voortgang wissen en opnieuw beginnen?", "Usunąć postępy i zacząć od nowa?", "Radera allt du gjort och börja om?", "İlerleme silinip baştan başlansın mı?", "Удалить прогресс и начать заново?", "Видалити прогрес і почати спочатку?", "進行状況を消して最初から始めますか？", "진행 상황을 지우고 처음부터 시작할까요?", "清除进度并重新开始吗？"],
+    restartAsk: ["Start the story again from its beginning?", "Die Geschichte von vorn beginnen?", "Recommencer l’histoire depuis le début ?", "¿Empezar la historia desde el principio?", "Ricominciare la storia dall’inizio?", "Recomeçar a história do início?", "Het verhaal opnieuw beginnen?", "Zacząć historię od początku?", "Börja om berättelsen från början?", "Hikâye baştan başlasın mı?", "Начать историю с начала?", "Почати історію з початку?", "物語を最初からやり直しますか？", "이야기를 처음부터 다시 시작할까요?", "从头重新开始故事吗？"],
+    eraseAsk: ["Erase all progress in this story and start again?", "Den Spielstand löschen und von vorn beginnen?", "Effacer la progression et recommencer ?", "¿Borrar el progreso y empezar de nuevo?", "Cancellare i progressi e ricominciare?", "Apagar o progresso e recomeçar?", "De voortgang wissen en opnieuw beginnen?", "Usunąć postępy i zacząć od nowa?", "Radera allt du gjort och börja om?", "İlerleme silinip baştan başlansın mı?", "Удалить прогресс и начать заново?", "Видалити прогрес і почати спочатку?", "進行状況を消して最初から始めますか？", "진행 상황을 지우고 처음부터 시작할까요?", "清除进度并重新开始吗？"],
     restartYes: ["Start again", "Neu starten", "Recommencer", "Reiniciar", "Ricomincia", "Recomeçar", "Opnieuw starten", "Zacznij od nowa", "Börja om", "Baştan başla", "Начать заново", "Почати спочатку", "やり直す", "다시 시작", "重新开始"],
     cancel: ["Cancel", "Abbrechen", "Annuler", "Cancelar", "Annulla", "Cancelar", "Annuleren", "Anuluj", "Avbryt", "Vazgeç", "Отмена", "Скасувати", "キャンセル", "취소", "取消"],
     other: ["Open another story", "Andere Geschichte öffnen", "Ouvrir une autre histoire", "Abrir otra historia", "Apri un’altra storia", "Abrir outra história", "Ander verhaal openen", "Otwórz inną historię", "Öppna en annan berättelse", "Başka bir hikâye aç", "Открыть другую историю", "Відкрити іншу історію", "別の物語を開く", "다른 이야기 열기", "打开其他故事"],
-    whichStory: ["Which story?", "Welche Geschichte?", "Quelle histoire ?", "¿Qué historia?", "Quale storia?", "Qual história?", "Welk verhaal?", "Która historia?", "Vilken berättelse?", "Hangi hikâye?", "Какая история?", "Яка історія?", "どの物語にしますか？", "어떤 이야기인가요?", "选择哪个故事？"],
-    whichLang: ["Which language?", "Welche Sprache?", "Quelle langue ?", "¿Qué idioma?", "Quale lingua?", "Qual idioma?", "Welke taal?", "W jakim języku?", "Vilket språk?", "Hangi dil?", "На каком языке?", "Якою мовою?", "どの言語にしますか？", "어떤 언어로 할까요?", "选择哪种语言？"],
+    whichStory: ["Which story?", "Welche Geschichte?", "Quelle histoire ?", "¿Qué historia?", "Quale storia?", "Qual história?", "Welk verhaal?", "Która historia?", "Vilken berättelse?", "Hangi hikâye?", "Какая история?", "Яка історія?", "どの物語にしますか？", "어떤 이야기인가요?", "选择哪个故事？"],
+    whichLang: ["Which language?", "Welche Sprache?", "Quelle langue ?", "¿Qué idioma?", "Quale lingua?", "Qual idioma?", "Welke taal?", "W jakim języku?", "Vilket språk?", "Hangi dil?", "На каком языке?", "Якою мовою?", "どの言語にしますか？", "어떤 언어로 할까요?", "选择哪种语言？"],
     // settings
     settings: ["Settings", "Einstellungen", "Réglages", "Ajustes", "Impostazioni", "Configurações", "Instellingen", "Ustawienia", "Inställningar", "Ayarlar", "Настройки", "Налаштування", "設定", "설정", "设置"],
     goBack: ["Back", "Zurück", "Retour", "Volver", "Indietro", "Voltar", "Terug", "Wstecz", "Tillbaka", "Geri", "Назад", "Назад", "戻る", "뒤로", "返回"],
@@ -17883,19 +18139,25 @@ const CHATWORDS = (() => {
     notify: ["Notifications", "Mitteilungen", "Notifications", "Notificaciones", "Notifiche", "Notificações", "Meldingen", "Powiadomienia", "Notiser", "Bildirimler", "Уведомления", "Сповіщення", "通知", "알림", "通知"],
     notifyWhen: ["When a message comes while this page is hidden", "Bei neuen Nachrichten, wenn die Seite nicht zu sehen ist", "Pour les nouveaux messages, quand la page est masquée", "Cuando llega un mensaje y la página está oculta", "Quando arriva un messaggio e la pagina è nascosta", "Quando chega uma mensagem e a página está oculta", "Bij nieuwe berichten als de pagina niet zichtbaar is", "Gdy przyjdzie wiadomość, a strona jest ukryta", "När ett meddelande kommer och sidan är dold", "Sayfa gizliyken mesaj geldiğinde", "О новых сообщениях, когда страница скрыта", "Про нові повідомлення, коли сторінка прихована", "ページが隠れているときに届いたメッセージ", "페이지가 가려져 있을 때 메시지가 오면", "页面隐藏时有新消息就通知"],
     delays: ["Delays", "Wartezeiten", "Temps d’attente", "Esperas", "Attese", "Esperas", "Wachttijden", "Czas oczekiwania", "Väntetider", "Beklemeler", "Ожидание", "Очікування", "待ち時間", "대기 시간", "等待时间"],
-    delaysOff: ["Off: no wait is longer than 5 seconds", "Aus: höchstens 5 Sekunden", "Désactivé : 5 secondes au plus", "Desactivado: 5 segundos como máximo", "Disattivato: al massimo 5 secondi", "Desativado: no máximo 5 segundos", "Uit: hoogstens 5 seconden", "Wyłączone: najwyżej 5 sekund", "Av: högst 5 sekunder", "Kapalı: en fazla 5 saniye", "Выкл.: не дольше 5 секунд", "Вимк.: не довше 5 секунд", "オフ：最長5秒", "끄면 길어야 5초", "关闭后最多等5秒"],
+    delaysOff: ["Off: no wait is longer than 5 seconds", "Aus: höchstens 5 Sekunden", "Désactivé : 5 secondes au plus", "Desactivado: 5 segundos como máximo", "Disattivato: al massimo 5 secondi", "Desativado: no máximo 5 segundos", "Uit: hoogstens 5 seconden", "Wyłączone: najwyżej 5 sekund", "Av: högst 5 sekunder", "Kapalı: en fazla 5 saniye", "Выкл.: не дольше 5 секунд", "Вимк.: не довше 5 секунд", "オフ：最長5秒", "끄면 길어야 5초", "关闭后最多等5秒"],
     theme: ["Theme", "Design", "Thème", "Tema", "Tema", "Tema", "Thema", "Motyw", "Tema", "Tema", "Тема", "Тема", "テーマ", "테마", "主题"],
     standard: ["Standard", "Standard", "Standard", "Estándar", "Standard", "Padrão", "Standaard", "Standardowy", "Standard", "Standart", "Стандартная", "Стандартна", "スタンダード", "기본", "标准"],
     classic: ["Classic", "Klassisch", "Classique", "Clásico", "Classico", "Clássico", "Klassiek", "Klasyczny", "Klassiskt", "Klasik", "Классическая", "Класична", "クラシック", "클래식", "经典"],
     ownTheme: ["The story’s own", "Aus der Geschichte", "Celui de l’histoire", "El de la historia", "Quello della storia", "O da história", "Van het verhaal", "Motyw historii", "Berättelsens eget", "Hikâyenin kendi teması", "Из истории", "З історії", "この物語のテーマ", "이야기 전용", "故事自带"],
     language: ["Language", "Sprache", "Langue", "Idioma", "Lingua", "Idioma", "Taal", "Język", "Språk", "Dil", "Язык", "Мова", "言語", "언어", "语言"],
     skipWait: ["Skip the wait", "Warten überspringen", "Passer l’attente", "Saltar la espera", "Salta l’attesa", "Pular a espera", "Wachten overslaan", "Pomiń czekanie", "Hoppa över väntan", "Beklemeyi atla", "Пропустить ожидание", "Пропустити очікування", "待ち時間をスキップ", "기다리지 않고 넘기기", "跳过等待"],
+    on: ["on", "an", "activé", "activado", "attivo", "ativado", "aan", "wł.", "på", "açık", "вкл.", "увімк.", "オン", "켬", "开"],
+    off: ["off", "aus", "désactivé", "desactivado", "non attivo", "desativado", "uit", "wył.", "av", "kapalı", "выкл.", "вимк.", "オフ", "끔", "关"],
+    nextIn: ["Next message: {time}", "Nächste Nachricht: {time}", "Prochain message : {time}", "Próximo mensaje: {time}", "Prossimo messaggio: {time}", "Próxima mensagem: {time}", "Volgend bericht: {time}", "Następna wiadomość: {time}", "Nästa meddelande: {time}", "Sonraki mesaj: {time}", "Следующее сообщение: {time}", "Наступне повідомлення: {time}", "次のメッセージ：{time}", "다음 메시지: {time}", "下一条消息：{time}"],
+    map: ["Map", "Karte", "Carte", "Mapa", "Mappa", "Mapa", "Kaart", "Mapa", "Karta", "Harita", "Карта", "Карта", "地図", "지도", "地图"],
+    openMap: ["Open the map", "Karte öffnen", "Ouvrir la carte", "Abrir el mapa", "Apri la mappa", "Abrir o mapa", "Kaart openen", "Otwórz mapę", "Öppna kartan", "Haritayı aç", "Открыть карту", "Відкрити карту", "地図を開く", "지도 열기", "打开地图"],
+    files: ["Game files", "Spieldateien", "Fichiers du jeu", "Archivos del juego", "File del gioco", "Arquivos do jogo", "Spelbestanden", "Pliki gry", "Spelfiler", "Oyun dosyaları", "Файлы игры", "Файли гри", "ゲームファイル", "게임 파일", "游戏文件"],
     thirdParty: ["Third party components", "Komponenten von Dritten", "Composants tiers", "Componentes de terceros", "Componenti di terze parti", "Componentes de terceiros", "Onderdelen van derden", "Komponenty innych firm", "Komponenter från tredje part", "Üçüncü taraf bileşenler", "Сторонние компоненты", "Сторонні компоненти", "サードパーティ製コンポーネント", "타사 구성 요소", "第三方组件"],
     licence: ["View licence", "Lizenz anzeigen", "Voir la licence", "Ver licencia", "Mostra licenza", "Ver licença", "Licentie bekijken", "Zobacz licencję", "Visa licensen", "Lisansı göster", "Показать лицензию", "Показати ліцензію", "ライセンスを表示", "라이선스 보기", "查看许可证"],
     licenceIs: ["Licence", "Lizenz", "Licence", "Licencia", "Licenza", "Licença", "Licentie", "Licencja", "Licens", "Lisans", "Лицензия", "Ліцензія", "ライセンス", "라이선스", "许可证"],
     // problems
     changed: ["The story has changed since you last played; it goes on from the last place it still has.", "Die Geschichte wurde geändert. Es geht an der letzten Stelle weiter, die es noch gibt.", "L’histoire a changé. Elle reprend au dernier passage qui existe encore.", "La historia cambió. Sigue desde el último punto que aún existe.", "La storia è cambiata. Riprende dall’ultimo punto che esiste ancora.", "A história mudou. Ela continua do último ponto que ainda existe.", "Het verhaal is veranderd. Het gaat verder vanaf het laatste punt dat er nog is.", "Historia się zmieniła. Toczy się dalej od ostatniego miejsca, które w niej zostało.", "Berättelsen har ändrats. Den fortsätter från det sista stället som finns kvar.", "Hikâye değişti. Hâlâ var olan son yerden devam ediyor.", "История изменилась. Она продолжится с последнего сохранившегося места.", "Історія змінилася. Вона продовжиться з останнього місця, яке збереглося.", "物語が変更されました。残っている最後の場面から続きます。", "이야기가 바뀌었어요. 남아 있는 마지막 지점부터 이어져요.", "故事有改动，将从仍保留的最后一处继续。"],
-    stuck: ["The story can’t go on: {error}", "Die Geschichte kann nicht weitergehen: {error}", "L’histoire ne peut pas continuer : {error}", "La historia no puede continuar: {error}", "La storia non può continuare: {error}", "Não dá para continuar a história: {error}", "Het verhaal kan niet verder: {error}", "Historia nie może toczyć się dalej: {error}", "Berättelsen kan inte fortsätta: {error}", "Hikâye devam edemiyor: {error}", "История не может продолжиться: {error}", "Історія не може продовжитися: {error}", "物語を続けられません：{error}", "이야기를 이어갈 수 없어요: {error}", "故事无法继续：{error}"],
+    stuck: ["The story can’t go on: {error}", "Die Geschichte kann nicht weitergehen: {error}", "L’histoire ne peut pas continuer : {error}", "La historia no puede continuar: {error}", "La storia non può continuare: {error}", "Não dá para continuar a história: {error}", "Het verhaal kan niet verder: {error}", "Historia nie może toczyć się dalej: {error}", "Berättelsen kan inte fortsätta: {error}", "Hikâye devam edemiyor: {error}", "История не может продолжиться: {error}", "Історія не може продовжитися: {error}", "物語を続けられません：{error}", "이야기를 이어갈 수 없어요: {error}", "故事无法继续：{error}"],
     circles: ["The story goes round in circles here, so it ends.", "Die Geschichte dreht sich hier im Kreis und endet deshalb.", "L’histoire tourne en rond ici et s’arrête donc.", "La historia se repite sin fin aquí, así que termina.", "Qui la storia si ripete all’infinito, quindi finisce.", "Aqui a história se repete sem fim, então ela termina.", "Het verhaal blijft zich hier herhalen en stopt daarom.", "Historia zapętla się w tym miejscu, więc się kończy.", "Berättelsen upprepar sig här utan slut, så den avslutas.", "Hikâye burada sonsuza dek tekrarlandığı için bitiyor.", "Здесь история повторяется без конца, поэтому она завершается.", "Тут історія повторюється без кінця, тому вона завершується.", "ここから物語が繰り返しになるため、終了します。", "여기서 이야기가 끝없이 반복되어 끝낼게요.", "故事在这里无限循环，因此结束。"],
     over: ["The story is over. The settings can start it again.", "Die Geschichte ist zu Ende. In den Einstellungen kannst du sie neu starten.", "L’histoire est finie. Relance-la dans les réglages.", "La historia terminó. Puedes reiniciarla en los ajustes.", "La storia è finita. Puoi ricominciarla dalle impostazioni.", "A história acabou. Você pode recomeçá-la nas configurações.", "Het verhaal is afgelopen. Je kunt het opnieuw starten via de instellingen.", "To koniec historii. Możesz zacząć ją od nowa w ustawieniach.", "Berättelsen är slut. Du kan börja om i inställningarna.", "Hikâye bitti. Ayarlardan baştan başlatabilirsin.", "История закончилась. Начать её заново можно в настройках.", "Історія закінчилася. Почати її спочатку можна в налаштуваннях.", "物語はこれで終わりです。設定から最初に戻れます。", "이야기가 끝났어요. 설정에서 다시 시작할 수 있어요.", "故事结束了。可以在设置中重新开始。"],
     chapter: ["Chapter {num}", "Kapitel {num}", "Chapitre {num}", "Capítulo {num}", "Capitolo {num}", "Capítulo {num}", "Hoofdstuk {num}", "Rozdział {num}", "Kapitel {num}", "Bölüm {num}", "Глава {num}", "Розділ {num}", "第{num}章", "{num}장", "第{num}章"],
@@ -17905,11 +18167,11 @@ const CHATWORDS = (() => {
     noFont: ["The theme’s font {file} can’t be used", "Die Schrift {file} des Designs ist nicht nutzbar", "Impossible d’utiliser la police {file} du thème", "No se puede usar la fuente {file} del tema", "Impossibile usare il font {file} del tema", "Não é possível usar a fonte {file} do tema", "Het lettertype {file} van het thema werkt niet", "Nie można użyć czcionki motywu: {file}", "Temats typsnitt {file} kan inte användas", "Temanın {file} yazı tipi kullanılamıyor", "Не удаётся использовать шрифт темы {file}", "Не вдається використати шрифт теми {file}", "テーマのフォント{file}を使えません", "테마 글꼴 {file}을(를) 쓸 수 없어요", "无法使用主题字体 {file}"],
     noNotify: ["This browser has no notifications", "Dieser Browser hat keine Mitteilungen", "Ce navigateur n’a pas de notifications", "Este navegador no tiene notificaciones", "Questo browser non ha le notifiche", "Este navegador não tem notificações", "Deze browser heeft geen meldingen", "Ta przeglądarka nie obsługuje powiadomień", "Webbläsaren har inga notiser", "Bu tarayıcıda bildirim yok", "В этом браузере нет уведомлений", "У цьому браузері немає сповіщень", "このブラウザは通知に対応していません", "이 브라우저는 알림을 지원하지 않아요", "此浏览器不支持通知"],
     notifyBlocked: ["Notifications are blocked for this page in the browser’s settings", "Der Browser blockiert Mitteilungen für diese Seite", "Le navigateur bloque les notifications de cette page", "El navegador bloquea las notificaciones de esta página", "Il browser blocca le notifiche di questa pagina", "O navegador bloqueia as notificações desta página", "De browser blokkeert meldingen van deze pagina", "Przeglądarka blokuje powiadomienia z tej strony", "Webbläsaren blockerar notiser från sidan", "Tarayıcı bu sayfanın bildirimlerini engelliyor", "Браузер блокирует уведомления этой страницы", "Браузер блокує сповіщення цієї сторінки", "ブラウザの設定でこのページの通知がブロックされています", "브라우저에서 이 페이지의 알림이 차단되어 있어요", "浏览器已屏蔽此页面的通知"],
-    notifyNo: ["Notifications were not allowed: the story goes on without them", "Mitteilungen nicht erlaubt: Es geht ohne weiter", "Notifications refusées : l’histoire continue sans", "Notificaciones no permitidas: la historia sigue sin ellas", "Notifiche non consentite: la storia continua senza", "Notificações não permitidas: a história continua sem elas", "Meldingen niet toegestaan: het verhaal gaat zonder verder", "Brak zgody na powiadomienia: historia toczy się bez nich", "Notiser tilläts inte: berättelsen fortsätter utan dem", "Bildirimlere izin verilmedi: hikâye onlarsız devam ediyor", "Уведомления не разрешены: история продолжится без них", "Сповіщення не дозволено: історія продовжиться без них", "通知は許可されませんでした。通知なしで続きます", "알림이 허용되지 않았어요. 알림 없이 이어져요", "未允许通知，故事会继续"],
+    notifyNo: ["Notifications were not allowed: the story goes on without them", "Mitteilungen nicht erlaubt: Es geht ohne weiter", "Notifications refusées : l’histoire continue sans", "Notificaciones no permitidas: la historia sigue sin ellas", "Notifiche non consentite: la storia continua senza", "Notificações não permitidas: a história continua sem elas", "Meldingen niet toegestaan: het verhaal gaat zonder verder", "Brak zgody na powiadomienia: historia toczy się bez nich", "Notiser tilläts inte: berättelsen fortsätter utan dem", "Bildirimlere izin verilmedi: hikâye onlarsız devam ediyor", "Уведомления не разрешены: история продолжится без них", "Сповіщення не дозволено: історія продовжиться без них", "通知は許可されませんでした。通知なしで続きます", "알림이 허용되지 않았어요. 알림 없이 이어져요", "未允许通知，故事会继续"],
     // what a Unity chat game's story says by itself, where its own tables have no words
     level: ["Mini-game skipped.", "Minispiel übersprungen.", "Mini-jeu passé.", "Minijuego omitido.", "Minigioco saltato.", "Minijogo pulado.", "Minigame overgeslagen.", "Minigra pominięta.", "Minispelet hoppades över.", "Mini oyun atlandı.", "Мини-игра пропущена.", "Мінігру пропущено.", "ミニゲームをスキップしました", "미니게임을 건너뛰었어요.", "已跳过小游戏"],
     puzzle: ["Puzzle skipped.", "Rätsel übersprungen.", "Énigme passée.", "Acertijo omitido.", "Enigma saltato.", "Enigma pulado.", "Puzzel overgeslagen.", "Zagadka pominięta.", "Gåtan hoppades över.", "Bulmaca atlandı.", "Головоломка пропущена.", "Головоломку пропущено.", "謎解きをスキップしました", "퍼즐을 건너뛰었어요.", "已跳过谜题"],
-    askName: ["Your name?", "Wie heißt du?", "Comment t’appelles-tu ?", "¿Cómo te llamas?", "Come ti chiami?", "Qual é o seu nome?", "Hoe heet je?", "Jak masz na imię?", "Vad heter du?", "Adın ne?", "Как вас зовут?", "Як вас звати?", "名前は？", "이름이 뭐예요?", "你叫什么名字？"],
+    askName: ["Your name?", "Wie heißt du?", "Comment t’appelles-tu ?", "¿Cómo te llamas?", "Come ti chiami?", "Qual é o seu nome?", "Hoe heet je?", "Jak masz na imię?", "Vad heter du?", "Adın ne?", "Как вас зовут?", "Як вас звати?", "名前は？", "이름이 뭐예요?", "你叫什么名字？"],
     askDial: ["Type the number to call.", "Gib die Nummer ein, die du anrufen willst.", "Écris le numéro à appeler.", "Escribe el número al que quieres llamar.", "Scrivi il numero da chiamare.", "Digite o número para ligar.", "Typ het nummer dat je wilt bellen.", "Wpisz numer, pod który chcesz zadzwonić.", "Skriv numret du vill ringa.", "Aranacak numarayı yaz.", "Введите номер для звонка.", "Введіть номер для дзвінка.", "電話番号を入力", "전화할 번호를 입력하세요.", "输入要拨打的号码"],
     askAdd: ["Type the ID of the contact to add.", "Gib die ID des neuen Kontakts ein.", "Écris l’ID du contact à ajouter.", "Escribe el ID del contacto que quieres agregar.", "Scrivi l’ID del contatto da aggiungere.", "Digite o ID do contato para adicionar.", "Typ de ID van het nieuwe contact.", "Wpisz ID nowego kontaktu.", "Skriv den nya kontaktens ID.", "Eklenecek kişinin kimliğini yaz.", "Введите ID нового контакта.", "Введіть ID нового контакту.", "追加する連絡先のIDを入力", "추가할 연락처의 ID를 입력하세요.", "输入要添加的联系人ID"],
     askText: ["Type your answer.", "Gib deine Antwort ein.", "Écris ta réponse.", "Escribe tu respuesta.", "Scrivi la tua risposta.", "Digite sua resposta.", "Typ je antwoord.", "Wpisz odpowiedź.", "Skriv ditt svar.", "Yanıtını yaz.", "Введите ответ.", "Введіть відповідь.", "答えを入力", "답을 입력하세요.", "输入回答"],
@@ -17919,15 +18181,15 @@ const CHATWORDS = (() => {
     typeOne: ["Type an answer", "Antwort eingeben", "Écris ta réponse", "Escribir una respuesta", "Scrivi una risposta", "Digitar uma resposta", "Antwoord typen", "Wpisz odpowiedź", "Skriv ett svar", "Yanıt yaz", "Ввести ответ", "Ввести відповідь", "答えを入力する", "답 입력하기", "输入回答"],
     look: ["Look at item {num}", "Gegenstand {num} ansehen", "Regarder l’objet {num}", "Mirar el objeto {num}", "Guarda l’oggetto {num}", "Olhar o item {num}", "Voorwerp {num} bekijken", "Obejrzyj przedmiot {num}", "Titta på föremål {num}", "{num}. nesneye bak", "Осмотреть предмет {num}", "Оглянути предмет {num}", "{num}番のアイテムを見る", "{num}번 물건 보기", "查看物品{num}"],
     leave: ["Go on", "Weiter", "Continuer", "Continuar", "Continua", "Continuar", "Verder", "Dalej", "Fortsätt", "Devam et", "Дальше", "Далі", "次へ", "계속하기", "继续"],
-    youAdded: ["You added {0}.", "Neuer Kontakt: {0}.", "Nouveau contact : {0}.", "Contacto nuevo: {0}.", "Nuovo contatto: {0}.", "Novo contato: {0}.", "Nieuw contact: {0}.", "Nowy kontakt: {0}.", "Ny kontakt: {0}.", "Yeni kişi: {0}.", "Новый контакт: {0}.", "Новий контакт: {0}.", "{0}を追加しました", "{0} 님을 추가했어요.", "你添加了{0}"],
+    youAdded: ["You added {0}.", "Neuer Kontakt: {0}.", "Nouveau contact : {0}.", "Contacto nuevo: {0}.", "Nuovo contatto: {0}.", "Novo contato: {0}.", "Nieuw contact: {0}.", "Nowy kontakt: {0}.", "Ny kontakt: {0}.", "Yeni kişi: {0}.", "Новый контакт: {0}.", "Новий контакт: {0}.", "{0}を追加しました", "{0} 님을 추가했어요.", "你添加了{0}"],
     addedYou: ["{0} added you.", "{0} hat dich hinzugefügt.", "{0} t’a dans ses contacts.", "{0} te agregó.", "{0} ti ha tra i contatti.", "{0} adicionou você.", "{0} heeft je toegevoegd.", "{0} dodaje cię do kontaktów.", "{0} lade till dig.", "{0} seni ekledi.", "{0} добавляет вас в контакты.", "{0} додає вас до контактів.", "{0}があなたを追加しました", "{0} 님이 나를 추가했어요.", "{0}添加了你"],
     startsGroup: ["{0} started a group chat.", "{0} hat einen Gruppenchat gestartet.", "{0} a créé un groupe.", "{0} creó un grupo.", "{0} ha creato un gruppo.", "{0} criou um grupo.", "{0} heeft een groep gemaakt.", "{0} tworzy grupę.", "{0} skapade en grupp.", "{0} bir grup kurdu.", "{0} создаёт группу.", "{0} створює групу.", "{0}がグループを作成しました", "{0} 님이 그룹을 만들었어요.", "{0}创建了群聊"],
     adds: ["{0} added {1}.", "{0} hat {1} hinzugefügt.", "{0} a ajouté {1}.", "{0} agregó a {1}.", "{0} ha aggiunto {1}.", "{0} adicionou {1}.", "{0} heeft {1} toegevoegd.", "{0} dodaje do czatu: {1}.", "{0} lade till {1}.", "{0} gruba ekledi: {1}.", "{0} добавляет в чат: {1}.", "{0} додає до чату: {1}.", "{0}が{1}を追加しました", "{0} 님이 {1} 님을 추가했어요.", "{0}添加了{1}"],
     removes: ["{0} removed {1}.", "{0} hat {1} entfernt.", "{0} a retiré {1}.", "{0} eliminó a {1}.", "{0} ha rimosso {1}.", "{0} removeu {1}.", "{0} heeft {1} verwijderd.", "{0} usuwa z czatu: {1}.", "{0} tog bort {1}.", "{0} gruptan çıkardı: {1}.", "{0} удаляет из чата: {1}.", "{0} видаляє з чату: {1}.", "{0}が{1}を退出させました", "{0} 님이 {1} 님을 내보냈어요.", "{0}移除了{1}"],
     leaves: ["{0} left.", "{0} hat die Gruppe verlassen.", "{0} a quitté le groupe.", "{0} salió del grupo.", "{0} lascia il gruppo.", "{0} saiu do grupo.", "{0} heeft de groep verlaten.", "{0} opuszcza grupę.", "{0} lämnade gruppen.", "{0} gruptan ayrıldı.", "{0} выходит из группы.", "{0} виходить із групи.", "{0}が退出しました", "{0} 님이 나갔어요.", "{0}退出了群聊"],
     names: ["{0} named the group {1}.", "{0} hat die Gruppe „{1}“ genannt.", "{0} a nommé le groupe « {1} ».", "{0} le puso al grupo el nombre «{1}».", "{0} ha chiamato il gruppo «{1}».", "{0} deu ao grupo o nome “{1}”.", "{0} heeft de groep ‘{1}’ genoemd.", "{0} zmienia nazwę grupy: {1}.", "{0} döpte gruppen till ”{1}”.", "{0} grubun adını değiştirdi: {1}.", "{0} меняет название группы: {1}.", "{0} змінює назву групи: {1}.", "{0}がグループ名を「{1}」にしました", "{0} 님이 그룹 이름을 바꿨어요: {1}", "{0}将群名改为“{1}”"],
-    missedFrom: ["Missed call from {0}.", "Verpasster Anruf: {0}.", "Appel manqué : {0}.", "Llamada perdida: {0}.", "Chiamata persa: {0}.", "Chamada perdida: {0}.", "Gemiste oproep: {0}.", "Nieodebrane połączenie: {0}.", "Missat samtal: {0}.", "Cevapsız arama: {0}.", "Пропущенный звонок: {0}.", "Пропущений дзвінок: {0}.", "不在着信：{0}", "부재중 전화: {0}", "未接来电：{0}"],
-    undelivered: ["Not delivered to {0}.", "Nicht zugestellt: {0}.", "Non distribué : {0}.", "No entregado: {0}.", "Non consegnato: {0}.", "Não entregue: {0}.", "Niet bezorgd: {0}.", "Nie dostarczono: {0}.", "Inte levererat: {0}.", "Teslim edilmedi: {0}.", "Не доставлено: {0}.", "Не доставлено: {0}.", "未送信：{0}", "전송 실패: {0}", "未送达：{0}"],
+    missedFrom: ["Missed call from {0}.", "Verpasster Anruf: {0}.", "Appel manqué : {0}.", "Llamada perdida: {0}.", "Chiamata persa: {0}.", "Chamada perdida: {0}.", "Gemiste oproep: {0}.", "Nieodebrane połączenie: {0}.", "Missat samtal: {0}.", "Cevapsız arama: {0}.", "Пропущенный звонок: {0}.", "Пропущений дзвінок: {0}.", "不在着信：{0}", "부재중 전화: {0}", "未接来电：{0}"],
+    undelivered: ["Not delivered to {0}.", "Nicht zugestellt: {0}.", "Non distribué : {0}.", "No entregado: {0}.", "Non consegnato: {0}.", "Não entregue: {0}.", "Niet bezorgd: {0}.", "Nie dostarczono: {0}.", "Inte levererat: {0}.", "Teslim edilmedi: {0}.", "Не доставлено: {0}.", "Не доставлено: {0}.", "未送信：{0}", "전송 실패: {0}", "未送达：{0}"],
     missed: ["Missed call", "Verpasster Anruf", "Appel manqué", "Llamada perdida", "Chiamata persa", "Chamada perdida", "Gemiste oproep", "Nieodebrane połączenie", "Missat samtal", "Cevapsız arama", "Пропущенный звонок", "Пропущений дзвінок", "不在着信", "부재중 전화", "未接来电"],
     failed: ["Not delivered", "Nicht zugestellt", "Non distribué", "No entregado", "Non consegnato", "Não entregue", "Niet bezorgd", "Nie dostarczono", "Inte levererat", "Teslim edilmedi", "Не доставлено", "Не доставлено", "未送信", "전송 실패", "未送达"],
     phoneCall: ["Phone call", "Anruf", "Appel", "Llamada", "Chiamata", "Ligação", "Oproep", "Połączenie", "Samtal", "Arama", "Звонок", "Дзвінок", "通話", "전화", "电话"],
@@ -17953,7 +18215,7 @@ const CHATWORDS = (() => {
     of: (k, code) => ALL[k][at(code)],
     get(k, o) { const t = ALL[k][L]; return fill(typeof t === "string" ? t : t[rules.select(o.n)] || t.other, o); },
     // the same for words given in English, where the list has them: a Unity chat game's reader's own
-    own(en) { for (const k in ALL) if (ALL[k][0] === en) return ALL[k][L]; return en; },
+    own(en) { for (const k in ALL) if (ALL[k][0] === en.replace(/\x27/, "\u2019")) return ALL[k][L]; return en; },
     // a length of time in words, and a time of day
     long(ms) { const n = ms / 60000, h = n >= 90 ? Math.round(n / 6) / 10 : 0; return h ? unit(h, "hour") : n < 1 ? this.get("minute") : unit(Math.round(n), "minute"); },
     unit, time: (h, m) => new Intl.DateTimeFormat(tag, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }).format(Date.UTC(2000, 0, 1, h, m)),
@@ -17961,8 +18223,9 @@ const CHATWORDS = (() => {
   };
 })();
 const word = (k, o) => CHATWORDS.get(k, o);
-// A message of the player's own that other games have too, in their English: in the story's language on the chats' screens.
-const chatSay = (k, en) => (CS.on || uniPlainOn() ? word(k) : en);
+// The player's own words that other games have too, in their English: in the story's language for a chat story and a
+// Unity chat game of nodes.
+const chatSay = (k, en) => (CS.on || uniPlainOn() || (UC.on && !UC.day && !CHATWORDS.english) ? word(k) : en);
 /* ---------- chat stories: the engine, a port of storyengine's story/chat.go, chattwee.go and chatink.go ----------
    A story whose lines are messages, "Alice: text", and bracket lines, "[picture gate.png]" (docs/FORMAT.md, "The
    chat format"), the same from Twee and from ink. webchat_test.go plays both this and storyengine's own. */
@@ -18665,7 +18928,7 @@ const PANEL = (() => {
     rows = [];
     $("#panel").style.cssText = Object.entries((typeof spec.vars === "function" ? spec.vars() : spec.vars) || {}).map(([k, v]) => k + ":" + v).join(";");
     box().setAttribute("aria-label", p.title);
-    box().innerHTML = `<header><button class="pback" aria-label="${escHtml(word("goBack"))}">${arrow()}</button><h1>${escHtml(p.title)}</h1></header><main>${p.groups().filter((g) => g.length).map((g) => `<section${g[0].pick ? ' role="radiogroup"' : ""}>${g.map((r) => html(r, rows.push(r) - 1)).join("")}</section>`).join("")}${p.text ? `<div class="plic" lang="en" tabindex="0">${escHtml(p.text)}</div>` : stack.length === 1 ? sources() : ""}</main>`;
+    box().innerHTML = `<header><button class="pback" aria-label="${escHtml(word("goBack"))}">${arrow()}</button><h1>${escHtml(p.title)}</h1></header><main>${p.groups().filter((g) => g.length).map((g) => `<section${g[0].pick ? ' role="radiogroup"' : ""}>${g.map((r) => html(r, rows.push(r) - 1)).join("")}</section>`).join("")}${p.text ? `<div class="plic" lang="en" tabindex="0">${escHtml(p.text.replace(/^([^-\n].{55,})\n(?=[^-\n])(?!.*: Copyright)/gm, "$1 "))}</div>` : stack.length === 1 ? sources() : ""}</main>`;
     $("#panel main").scrollTop = p.text ? 0 : at;
     const b = $("#panel").querySelector(focus == null ? ".pback" : typeof focus === "string" ? `[data-src="${focus}"]` : `[data-row="${focus}"]`);
     if (b) b.focus({ preventScroll: true });
@@ -18690,7 +18953,7 @@ const PANEL = (() => {
     if (spec) draw(i);
   });
   $("#panel").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); NAV.go(); }
-    if (e.key === "Tab") { const bs = [...box().querySelectorAll("button")], at = bs.indexOf(document.activeElement); if (e.shiftKey ? at <= 0 : at === bs.length - 1) { e.preventDefault(); bs[e.shiftKey ? bs.length - 1 : 0].focus(); } } });
+    if (e.key === "Tab") { const bs = [...box().querySelectorAll("button,[tabindex='0']")], at = bs.indexOf(document.activeElement); if (e.shiftKey ? at <= 0 : at === bs.length - 1) { e.preventDefault(); bs[e.shiftKey ? bs.length - 1 : 0].focus(); } } });
   return {
     open(s) { spec = s; stack = []; src.clear(); $("#panel").hidden = false; into(s); },
     draw() { if (spec) draw(); },
@@ -19324,7 +19587,7 @@ function chatSettings(o) {
   const flip = (l, k, after) => ({ label: l, get on() { return prefs[k]; }, set(v) { prefs[k] = v; savePrefs(); if (after) after(); } });
   PANEL.open({ title: word("settings"), vars: CHATLOOK.vars, groups: () => [
     [flip(word("sound"), "sound"), ...(o.music ? [flip(word("music"), "music", () => (prefs.music ? playMusic() : musicEl.pause()))] : []),
-      { label: word("notify"), note: word("notifyWhen"), on: notifyMode() !== "off", set: (v) => setNotifyMode(v ? "grouped" : "off", v) }],
+      notifyRow()],
     o.delays ? [{ label: word("delays"), note: word("delaysOff"), on: o.delays.on, set(v) { o.delays.on = v; o.delays.set(v); } }] : [],
     [{ label: word("theme"), value: named(), page: { title: word("theme"), groups: () => [[...Object.keys(LOOKS).map((k) => ({ label: word(k), picked: is(k), pick: () => pick(k) })), ...(o.theme ? [{ label: o.theme.name || word("ownTheme"), note: o.theme.name ? word("ownTheme") : "", picked: is("own"), pick: () => pick("own") }] : [])]] } }],
     ...(o.more || []),

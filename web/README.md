@@ -406,15 +406,26 @@ full example: drop that folder on the page.
 - **Not played:** `StoryExtras` and `StoryAfterEnd`, and of ink what
   storyengine doesn't play.
 
-The words of the player itself are in English in every language, as in the
-rest of the player.
+**The player's own words** follow the story's language: English, German,
+French, Spanish (one for both), Italian, Portuguese, Dutch, Polish,
+Swedish, Turkish, Russian, Ukrainian, Japanese, Korean and Chinese; any
+other gets English. They are the same as the bots' where both say a thing.
+The start screen, errors in loading a story and notes to its author stay
+in English. So do typed answers' little words ("not", "the"): the player
+knows only the English ones, as storyengine does.
+
+**Third party components**, the last line of the settings panel in every
+game that opens it, lists what of others' work is in the page. A new one
+is one line in `THIRD_PARTY`, with its licence in a block of the page.
 
 The looks' fonts are in the page, Latin letters only: Figtree, Bricolage
-Grotesque and Inter. [OFL.txt](OFL.txt) has their authors and licence:
-send it along with `player.html`. Other letters use the device's font.
+Grotesque and Inter. [OFL.txt](OFL.txt) has their authors and licence,
+and the page carries the same text, so it can be passed on alone.
+Other letters use the device's font.
 
 **In the code**, these parts lie together near the end of the page's
-script: `INKPLAY` (ink), `CHATS` (the story, no page needed), `PANEL` (the
+script: `INKPLAY` (ink), `CHATWORDS` (the player's words, one table: a test
+checks each language has them all), `CHATS` (the story, no page needed), `PANEL` (the
 settings panel, which any game can open with rows of its own), `LOOKS` and
 `readTheme`, `CHATLOOK` (the screens, drawn from a small model any game
 can give) and `CS` (files, time, saving).
@@ -1389,12 +1400,21 @@ missing. An older package, its program in `assemblies/*.dll`, isn't played.
   the wheel are touches, Page Up, Page Down and the arrow keys scroll,
   and Escape is Android's back button.
 - **The player's own menu** (hold the screen for a second, or F2) has
-  the translations, the sound, a reset of the progress and other files.
+  the translations, the sound, the notifications, a reset of the
+  progress and other files.
   Everything else, the language and the speed included, is in the
   game's own settings.
 - **Saves** are the game's own files, kept in this browser. A story that
   runs in real time goes on by the clock while the page is closed, as in
-  the app, but no notification is shown.
+  the app.
+- **Notifications** (see above) are the game's own, off until turned on
+  in the player's menu: when the page is hidden the game sets its alarms
+  as it does when a phone puts it away, each a timer of the page's here,
+  which runs the game's own code for it when due, and what that makes is
+  shown with the game's title and text. The game cancels them when the
+  page is back. The first is of the story's next message; one after it,
+  with the story at a stand till the reader is back, counts as a
+  reminder. With the page closed there are none.
 - **Fan translations** join the languages in the game's own settings. The
   fix file is applied as storyengine applies it, and the texts it leaves
   out stay in the language it was made from. The first start is in a
@@ -1449,12 +1469,34 @@ package it needs are read from it.
   is asked for in the player's own form.
 - **A language** picked in the menu changes the screens, names and what
   comes next; messages already in a chat stay as they came.
+- **Notifications** (see above) are off until turned on in the player's
+  menu. One names who wrote and gives the message, or, for a picture and
+  the like, the game's own words for it; an incoming call has the
+  caller's name and the game's words for a call. When several come at
+  once it is of the last one's chat and sender. Notes that a level was
+  passed, what such a level leaves, and the news of a profile or a group
+  give none. A click opens the chat; a call that came while the page was
+  hidden waits there, to be tapped.
+- **The map** is the game's own scene of it, with its camera's height and
+  bounds, its places, their marks, and the card each opens. A place is
+  there once the story has opened it, with the game's note that it is
+  new; the note, the bar's button for the apps and the player's menu
+  lead to it. Drag to move, pinch or turn the wheel for a closer look. A
+  save from before the page had a map gets the places by what its chats
+  hold. A place whose card leads to the shop is left out. Where the
+  story waits for the reader to look at the map, it goes on without.
+- **Themes** are picked in the player's menu, by the names the game has
+  for them: those of the game's list that are not marked premium and are
+  offered in its shop. One changes the colours, pictures and settings of
+  the screens as the game's own data says, and is kept with the save.
+  Another panel can offer them too: `uniThemes()` lists them,
+  `uniSetTheme(id)` picks one, and `uniThemeRow(row)` adds the menu's row.
 - A package that lacks one of these screens, or has it in another shape, is
   played in the player's own look for chat stories (see Chat stories),
   with the game's own pictures, sounds and films, as far as they are there.
   Its settings panel also has the game's languages and *Start the story
-  again*. Without the theme, the note of a new message or the sounds, the
-  game's own screens are used without them.
+  again*. Without the theme, the map, the note of a new message or the
+  sounds, the game's own screens are used without them.
 
 ### Stories with a canvas for each day
 
@@ -1492,8 +1534,8 @@ and drawn with the same code, with these differences.
 
 - Unity chat games: tried with one game of each kind so far. In the one
   of chat node components, the shop, its start
-  screen, the music played there and the other apps on its made-up phone
-  are not in the player, nor are its screens' animations and shader
+  screen, the music played there and the apps on its made-up phone other
+  than the map are not in the player, nor are its screens' animations and shader
   effects. Only textures of the kinds above are drawn. Voice messages
   need a browser that decodes Ogg Vorbis (Safari only in recent
   versions).
