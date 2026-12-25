@@ -14422,7 +14422,7 @@ function netRun(own, out) {
     if (v !== v) return "NaN"; if (v === Infinity) return "Infinity"; if (v === -Infinity) return "-Infinity"; if (Object.is(v, -0)) return "-0";
     let s = String(v); if (single) for (let p = 1; p <= 9; p++) { s = v.toPrecision(p); if (Math.fround(+s) === v) { s = String(+s); break; } }
     let [m, e] = Number(s).toExponential().split("e"); e = +e; const neg = m[0] === "-", d = m.replace(/[-.]/g, "");
-    let r; if (e >= (single ? 9 : 15) || e < -5) r = d[0] + (d.length > 1 ? "." + d.slice(1) : "") + "E" + (e < 0 ? "-" : "+") + String(Math.abs(e)).padStart(2, "0");
+    let r; if (e >= (single ? 9 : 17) || e < -4) r = d[0] + (d.length > 1 ? "." + d.slice(1) : "") + "E" + (e < 0 ? "-" : "+") + String(Math.abs(e)).padStart(2, "0");
     else r = e < 0 ? "0." + "0".repeat(-e - 1) + d : d.length > e + 1 ? d.slice(0, e + 1) + "." + d.slice(e + 1) : d.padEnd(e + 1, "0");
     return (neg ? "-" : "") + r;
   };
@@ -14919,7 +14919,14 @@ function netBase(env) { // env: {files: Map of path -> text, saveFile(path, text
   def("System.Threading.Interlocked", { CompareExchange: (r, v, c) => { const o = r.v; if (o === c || $.same(o, c)) r.v = v; return o; } });
   def("System.Threading.Monitor", { Enter: (o, r) => { if (r) r.v = 1; }, Exit() {} });
   def("System.Threading.Thread", class extends Obj { ctor(f) { this.f = f; } set_Priority() {} set_IsBackground() {} Start() { env.later(this.f); } static Sleep() {} });
-  class Re extends Obj { ctor(p) { this.r = new RegExp(p.replace(/\(\?<(\w+)>/g, "(?<$1>"), "u" in RegExp.prototype && !/\\[^\w\s^$\\.*+?()[\]{}|/-]/.test(p) ? "u" : ""); } IsMatch(s) { return this.r.test(s); } Match(s) { return new Mt(this.r.exec(s)); } }
+  // a pattern as .NET reads it: \w and \d are any language's letters and digits (but \W in a class of characters, which has no such form here)
+  const WORD = "\\p{L}\\p{Mn}\\p{Nd}\\p{Pc}";
+  const pattern = (p) => {
+    let set = false; const q = p.replace(/\\[^]|[[\]]/g, (x) => { if (x === "[" || x === "]") set = x === "["; return x === "\\w" ? (set ? WORD : "[" + WORD + "]") : x === "\\W" && !set ? "[^" + WORD + "]" : x === "\\d" ? "\\p{Nd}" : x === "\\D" ? "\\P{Nd}" : /^\\[^\w^$\\.*+?()[\]{}|/-]$/.test(x) || x === "\\-" && !set ? x[1] : x; });
+    if (/\\p\{/i.test(q)) try { return new RegExp(q, "u"); } catch (e) { /* the browser's own reading */ }
+    return new RegExp(p);
+  };
+  class Re extends Obj { ctor(p) { this.r = pattern(p); } IsMatch(s) { return this.r.test(s); } Match(s) { return new Mt(this.r.exec(s)); } }
   class Mt extends Obj { constructor(m) { super(); this.m = m; } get_Groups() { return { get_Item: (i) => new Gr(this.m ? this.m[i] : undefined) }; } get_Success() { return !!this.m; } get_Value() { return this.m ? this.m[0] : ""; } get_Index() { return this.m ? this.m.index : 0; } }
   class Gr extends Obj { constructor(v) { super(); this.v = v; } get_Success() { return this.v !== undefined; } get_Value() { return this.v ?? ""; } }
   const RX = "System.Text.RegularExpressions."; def(RX + "Regex", Re); def(RX + "Match", Mt); def(RX + "Group", Gr); O[RX + "Capture"] = Gr; O[RX + "GroupCollection"] = class extends Obj { get_Item() {} };
@@ -15435,7 +15442,10 @@ function inkExchange(ours, from, names) {
 // fix put into a story: parts, its ink files, each {en, base} (their JSON texts: base's is the language the translation stands on), and its strings {en, base}.
 // Gives {parts: their new texts, strs, applied, left: pieces with no fix of theirs}.
 function inkTranslate(fix, parts, strs) {
-  const own = !fix.base || fix.base === "en", E = parts.map((p) => JSON.parse(p.en)), T = parts.map((p, i) => (own ? E[i] : JSON.parse(p.base)));
+  // (JSON turns 1.0 into 1, a whole number to the game's runtime: every literal with a point or an exponent is swapped for a tiny number that holds its place in literals, and put back)
+  const literals = [], tiny = (token) => (/^[^"]*[.eE]/.test(token) ? "1." + literals.push(token) + "1e-300" : token);
+  const read = (json) => JSON.parse(json.replace(/"[^"\\]*(?:\\.[^"\\]*)*"|-?\d[-+.\deE]*/g, tiny)), write = (doc) => JSON.stringify(doc).replace(/\b1\.\d+1e-300\b/g, (token) => literals[token.slice(2, -6) - 1] ?? token);
+  const own = !fix.base || fix.base === "en", E = parts.map((p) => read(p.en)), T = parts.map((p, i) => (own ? E[i] : read(p.base)));
   const gather = (docs) => { const m = new Map(), twice = new Set(); docs.forEach((d, i) => { for (const [n, k] of inkPieces(d)) { if (m.has(n)) twice.add(n); k.part = i; m.set(n, k); } }); for (const n of twice) m.delete(n); return m; };
   const en = gather(E), to = own ? en : gather(T), dirs = inkDirectives(en), es = JSON.parse(strs.en), ts = own ? es : JSON.parse(strs.base), enS = { ...es };
   const src = new Map(); for (const [n, k] of en) src.set(n, k.map(pieceText)); // (before any is changed)
@@ -15479,7 +15489,7 @@ function inkTranslate(fix, parts, strs) {
   }
   let left = 0; for (const [n, k] of src) k.forEach((t, i) => { const p = en.get(n)[i]; if (!p.value && inkCode(dirs, t)[1] && letter.test(t) && !seen.has("T:" + n + "#" + i)) left++; });
   for (const k of Object.keys(enS)) if (typeof enS[k] === "string" && letter.test(enS[k]) && !seen.has("S:" + k)) left++;
-  return { parts: T.map((d) => JSON.stringify(d)), strs: JSON.stringify(ts), applied, left };
+  return { parts: T.map(write), strs: JSON.stringify(ts), applied, left };
 }
 
 /* ---------- such a game, started and kept by the player ---------- */
@@ -17417,7 +17427,8 @@ class UniSounds {
   }
   // Plays clip x: {stop(), pause(), go(), at()}, or null if this browser has no way to. o.done runs after the last of it.
   async play(x, o = {}) {
-    if (!x || !this.ac || this.ac.state !== "running") return null; let a; try { a = await this.samples(x); } catch (e) { return null; } if (!a || !this.ac) return null;
+    if (!x || !this.ac) return null; if (this.ac.state === "suspended") await Promise.race([this.ac.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1000))]); // (it is till it has started)
+    if (!this.ac || this.ac.state !== "running") return null; let a; try { a = await this.samples(x); } catch (e) { return null; } if (!a || !this.ac) return null;
     const ac = this.ac, gain = ac.createGain(); gain.gain.value = o.vol == null ? 1 : o.vol; gain.connect(ac.destination); let src = null, from = 0, off = 0;
     const h = { s: a.duration, going: false, at: () => { const t = h.going ? off + ac.currentTime - from : off; return o.loop ? t % a.duration : Math.min(a.duration, t); }, go: () => { if (h.going) return; src = ac.createBufferSource(); src.buffer = a; src.loop = !!o.loop; src.connect(gain); from = ac.currentTime; const me = src; src.onended = () => { if (src === me && h.going) { h.going = false; off = 0; this.on.delete(h); if (o.done) o.done(); } }; src.start(0, off); h.going = true; this.on.add(h); }, pause: () => { if (!h.going) return; off = h.at(); h.going = false; const s = src; src = null; s.stop(); }, stop: () => { h.pause(); this.on.delete(h); gain.disconnect(); }, music: !!o.music,
       // fades out over s seconds, fast at first, and stops
@@ -17673,7 +17684,7 @@ async function uniSelect(cands, progress) {
   else if (most < screens.size) scene = ""; // (likewise: uniPlain)
   let pkg = ""; const man = cands.filter((c) => c.cls === "res" && c.path === "AndroidManifest.xml").sort((a, c) => a.depth - c.depth)[0];
   if (man) { try { const x = readAxml(await (await man.get()).arrayBuffer()); pkg = x && x.a.package && x.a.package.s || ""; } catch (e) { /* told apart by its story */ } }
-  keep("uni/story.json", json({ v: 3, pkg: pkg || fnv(JSON.stringify(days ? game.days[0] : game.episodes[0])).toString(36), scene, game, nodes, lines, days }));
+  keep("uni/story.json", json({ v: UNI_READ, pkg: pkg || fnv(JSON.stringify(days ? game.days[0] : game.episodes[0])).toString(36), scene, game, nodes, lines, days }));
   for (const [c, raw, name] of langs) keep("uni/lang/" + c + ".json", json({ name, ...NODES.texts(set, raw) }));
   progress("Reading the sounds …"); await new Promise((r) => setTimeout(r));
   const lib = one("uni/libunity.so"), need = new Set(), here = new Set(own.map((c) => c.name.slice(4)));
@@ -17737,12 +17748,13 @@ async function uniVideos(cands) {
   toast((cands.length === 1 ? "A video" : cands.length + " videos") + " added.", true); $("#start").hidden = true; uniShow();
 }
 
+const UNI_READ = 3; // how a game's story is read: one kept with less is read again
 // Reads the story of a game kept by an older page again, for what that one passed over; its places and numbers stay.
 async function uniAgain(files, st, b) {
   try {
     for (const n of b.list()) await b.load(n);
     const g = new NODES.Reader(b, (s) => st.nodes[s.cls + "|" + s.ns + "|" + s.asm]).read(); if (!g || g.media.length !== st.game.media.length || g.people.length !== st.game.people.length) return;
-    st.game = g; st.v = 2; const f = { ...files.get("uni/story.json"), blob: new Blob([JSON.stringify(st)], { type: "application/json" }) }; files.set(f.name, f); await dbRun("files", "readwrite", (s) => { s.put(f, f.name); });
+    st.game = g; st.v = UNI_READ; const f = { ...files.get("uni/story.json"), blob: new Blob([JSON.stringify(st)], { type: "application/json" }) }; files.set(f.name, f); await dbRun("files", "readwrite", (s) => { s.put(f, f.name); });
   } catch (e) { console.warn("story:", e && e.message); } // (it plays as it was kept)
 }
 
@@ -17755,7 +17767,7 @@ async function startUni(files, stored) {
   const fs = new Map(); for (const [n, f] of files) if (/^uni\/[^/]+\.(unity3d|resource)$/.test(n)) fs.set(n.slice(4), f.blob);
   const b = await UNI.Build.open(fs), chapters = new Set(st.chapters || []);
   for (const n of b.list()) if (!chapters.has(n) && (n === st.scene || !/^level\d+$/.test(n))) await b.load(n);
-  if (!st.days && !(st.v > 2)) await uniAgain(files, st, b);
+  if (!st.days && !(st.v >= UNI_READ)) await uniAgain(files, st, b);
   Object.assign(UC, { files, st, b, key: "uni:" + st.pkg, langs: uniLangs([...files.keys()]), lay: (s) => st.nodes[s.cls + "|" + s.ns + "|" + s.asm], line: (s) => st.lines[s.cls + "|" + s.ns + "|" + s.asm] || [] });
   UC.tables = {}; const tb = files.get("uni/sounds.json"); if (tb) for (const [k, x] of Object.entries(JSON.parse(await tb.blob.text()))) UC.tables[k] = Uint8Array.from(x);
   G.langs = UC.langs; let kept = null; try { kept = await kvGet(UC.key); } catch (e) { toast(UC.st.scene || UC.st.days ? "This browser would not store the progress; it will be lost when the page is closed." : CHATWORDS.of("unsaved", navigator.language)); }
@@ -17883,8 +17895,10 @@ function uniBox() {
     measure(html, style, w) { probe.style.cssText = style + ";white-space:" + (w == null ? "pre" : "pre-wrap") + ";width:" + (w == null ? "max-content" : Math.max(0, w) + "px"); probe.innerHTML = html; const r = probe.getBoundingClientRect(); if (w == null) return [r.width, r.height]; return [Math.min(w, r.width), r.height]; } }));
   uniSize();
   frame.addEventListener("click", (e) => { for (let q = e.target; q && q !== frame; q = q.parentNode) if (q.$n && q.$n.tap) { uniClick(q.$n); q.$n.tap(e); return; } });
-  let held = 0; box.addEventListener("click", () => UC.snd.wake(), true); if (navigator.userActivation && navigator.userActivation.hasBeenActive) UC.snd.wake(); // (a browser lets nothing sound before the first tap)
-  box.addEventListener("pointerdown", () => { clearTimeout(held); held = setTimeout(() => { if (UC.on && $("#start").hidden) openMenu(); }, 1100); }); for (const n of ["pointerup", "pointercancel", "scroll"]) box.addEventListener(n, () => clearTimeout(held), true);
+  let held = 0, at = [0, 0]; box.addEventListener("click", () => UC.snd.wake(), true); if (navigator.userActivation && navigator.userActivation.hasBeenActive) UC.snd.wake(); // (a browser lets nothing sound before the first tap)
+  // (a press kept up opens the player's menu, unless it moves, is in a field to type in or is taken by the scene)
+  box.addEventListener("pointermove", (e) => { if (Math.hypot(e.clientX - at[0], e.clientY - at[1]) > 12) clearTimeout(held); }, true);
+  box.addEventListener("pointerdown", (e) => { clearTimeout(held); if (e.target.tagName === "INPUT") return; at = [e.clientX, e.clientY]; held = setTimeout(() => { if (UC.on && $("#start").hidden) openMenu(); }, 1100); }); for (const n of ["pointerup", "pointercancel", "scroll"]) box.addEventListener(n, () => clearTimeout(held), true);
   frame.addEventListener("contextmenu", (e) => e.preventDefault());
   return ui;
 }
@@ -18087,7 +18101,7 @@ const UNI_ACTS = {
   OnNavigationButtonPressed: (n) => uniNav(n), OnHardNavigationButtonPressed: (n) => uniNav(n), EnableRegularShop: () => uniNav(null),
   DenyCallPressed: () => uniHangUp(), AcceptCallPressed: () => uniAccept(), ForceLeaveInspectingView: () => uniShut(), ForcePreviousState: () => uniShut(), OnSectionBackButtonPressed: () => uniBack(),
   OpenTheMap: () => { UC.placed = 0; uniMap(); },
-  OnNotationPressed: () => { const n = UC.note; UC.note = null; if (n) { if (n.k == null) uniVisit(n.w); else uniOpen(n.k); } },
+  OnNotationPressed: () => { const n = UC.note; UC.note = null; if (n) { uniShut(true); if (n.k == null) uniVisit(n.w); else uniOpen(n.k); } },
 };
 function uniPress(root) {
   for (const b of root.all("Button")) { const l = ((b.v.m_OnClick && b.v.m_OnClick.m_PersistentCalls || {}).m_Calls || []).map((q) => UNI_ACTS[q.m_MethodName]).filter(Boolean); if (l.length && !b.n.tap) b.n.tap = () => l[0](b.n); }
@@ -18134,9 +18148,9 @@ function uniClick(n) { if (!UC.V) return; const c = n.comps.find((x) => x.cls ==
 // A sound source of the scene turned on: its clip, again and again if it is set so.
 function uniSource(id, f = UC.V.game.f) { const o = f.byId.get(id); if (!o || o.cls !== 82) return null; const c = f.cur(o); c.ptr(); c.u8(); c.align(); c.ptr(); const clip = c.ptr(); c.u8(); c.align(); const vol = c.f32(); c.f32(); return { clip: UC.b.at(f, clip), o: { vol, loop: !!c.u8() } }; }
 
-/* a clip with its subtitles, or the subtitles alone, at their own pace */
+/* a clip with its subtitles, or the subtitles alone, at their own pace; with neither, it lasts on.least seconds */
 function uniSpeak(f, on) {
-  const said = (f.said || []).map((s) => ({ at: s.at, to: s.to, t: UC.P.text(s.term), who: UC.P.speaker(s) })).filter((s) => s.t), t0 = performance.now(), len = said.length ? said[said.length - 1].to : 0, x = { h: null, off: false, own: on.own || null };
+  const said = (f.said || []).map((s) => ({ at: s.at, to: s.to, t: UC.P.text(s.term), who: UC.P.speaker(s) })).filter((s) => s.t), t0 = performance.now(), len = said.length ? said[said.length - 1].to : on.least || 0, x = { h: null, off: false, own: on.own || null };
   const at = () => (x.own ? x.own.currentTime : x.h ? x.h.at() : x.wait ? 0 : ((x.held || performance.now()) - x.t0) / 1000); let was = null;
   const end = () => { if (x.off) return; x.off = true; clearInterval(x.timer); uniSubs(""); if (on.done) on.done(); };
   x.stop = () => { if (x.off) return; x.off = true; clearInterval(x.timer); if (x.h) x.h.stop(); uniSubs(""); };
@@ -18324,7 +18338,7 @@ function uniCallDraw() {
 function uniAccept() {
   const { call, V, ui } = UC; if (!call || call.state === "on") return; if (UC.ring) UC.ring.stop(); UC.ring = null; call.state = "on"; const f = UC.E.fileOf(call.m);
   if (call.m.kind === "video") { call.v = uniVideo(f); if (call.v) { const n = ui.node(V.phone, V.phone.v.videoTarget); if (n) { uniHold(n, call.v); call.v.controls = false; } } else uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); }
-  call.x = uniSpeak(f, { own: call.v, done: () => uniCallOver(call) }); uniDraw(); if (!call.v && !f.sound && !(f.said || []).length) setTimeout(() => { if (UC.call === call) uniCallOver(call); }, 3000);
+  call.x = uniSpeak(f, { own: call.v, least: 3, done: () => uniCallOver(call) }); uniDraw();
 }
 // What there is of a call has been heard. Where the game has a sound go on after it, the line stays open till the player hangs up.
 function uniCallOver(call) {
@@ -18486,7 +18500,7 @@ function sideRows(row) {
 function sideOpen(a, asked) {
   const M = UC.side, L = M.links.find((x) => x.on === a); if (!L) return; sideSaves().seen[L.kind] = 1; if (M.quiet) return;
   if (!asked && (M.late || UC.call || document.hidden)) { uniTell(sideName(L) + ": " + chatSay("sceneNew", "Something new is there. The menu opens it.")); return; }
-  if (L.path) { if (UC.S.log[L.path]) uniOpen(L.path); return; }
+  if (L.path) { if (UC.S.log[L.path]) { uniShut(true); uniOpen(L.path); } return; }
   if (M.app) { if (M.app.L === L) return; sideClose(); } setTimeout(() => { if (UC.side !== M || M.app) return; sideNoted(); if (M.where) { const k = M.where; M.where = ""; M.w.leave(k); } M.app = sideShow(L); M.w.enter({ on: a }); M.w.run(L.h, L.h.v.onConnectedEvent); M.app.ready(); uniQuietTune(); sideOn(); });
 }
 // The game's own note over the chats that there is something new in one of them: a tap on it opens that.
@@ -18596,13 +18610,13 @@ function sideSlider(A, c) {
   const { ui, w } = A, v = c.v, h = ui.node(c, v.m_HandleRect), fill = ui.node(c, v.m_FillRect), lo = v.m_MinValue || 0, hi = v.m_MaxValue || 1; if (!h) return; let on = false;
   c.set = (x, quiet) => { v.m_Value = SIDE.clamp(x, lo, hi); const t = (v.m_Value - lo) / (hi - lo || 1); h.am[0] = h.aM[0] = t; if (fill) fill.aM[0] = t; ui.stale(); if (!quiet) w.run(c, v.m_OnValueChanged, v.m_Value); }; c.set(v.m_Value || 0, true); sideStyle(A, c.n, "drag", "touch-action:none");
   const to = (e) => { const r = h.up && h.up.el && h.up.el.getBoundingClientRect(); if (r && r.width) c.set(lo + (hi - lo) * (e.clientX - r.left) / r.width); };
-  A.box.addEventListener("pointerdown", (e) => { if (w.live(c.n) && c.n.el && c.n.el.contains(e.target) && v.m_Interactable !== 0 && sideFree(c.n)) { on = true; to(e); } }); A.box.addEventListener("pointermove", (e) => { if (on) to(e); });
+  A.box.addEventListener("pointerdown", (e) => { if (w.live(c.n) && c.n.el && c.n.el.contains(e.target) && v.m_Interactable !== 0 && sideFree(c.n)) { on = true; e.stopPropagation(); to(e); } }); A.box.addEventListener("pointermove", (e) => { if (on) to(e); });
   for (const k of ["pointerup", "pointercancel"]) A.box.addEventListener(k, () => { if (!on) return; on = false; const t = c.n.get("EventTrigger"); for (const x of (t && t.v.m_Delegates) || []) if (x.eventID === 3) w.run(t, x.callback, null); });
 }
 // What pressing something down does, and letting go of it.
 function sidePress(A, c) {
-  const { w } = A, n = c.n, does = (id) => { for (const x of c.v.m_Delegates || []) if (x.eventID === id) w.run(c, x.callback, null); }; let on = false;
-  A.box.addEventListener("pointerdown", (e) => { const q = w.live(n) && n.el && n.el.contains(e.target) && sideHit(A, e.clientX, e.clientY); if (q && (q === n || n.el.contains(q.el)) && sideFree(n)) { on = true; does(2); } });
+  const { w } = A, n = c.n, does = (id) => { for (const x of c.v.m_Delegates || []) if (x.eventID === id) w.run(c, x.callback, null); }; let on = false; if (!(c.v.m_Delegates || []).some((x) => x.eventID === 2 || x.eventID === 3)) return;
+  A.box.addEventListener("pointerdown", (e) => { const q = w.live(n) && n.el && n.el.contains(e.target) && sideHit(A, e.clientX, e.clientY); if (q && (q === n || n.el.contains(q.el)) && sideFree(n)) { on = true; e.stopPropagation(); does(2); } });
   for (const k of ["pointerup", "pointercancel"]) A.box.addEventListener(k, () => { if (on) { on = false; does(3); } });
 }
 // A menu drawn in over the edge it hangs from, by its handle; a tap beside it puts it away.
@@ -19378,7 +19392,7 @@ const INKPLAY = (() => {
     if (f === 0) return "0";
     let [m, e] = f.toExponential(6).split("e");
     e = +e;
-    if (e < -5 || e >= 7) return m.replace(/\.?0+$/, "") + "E" + (e < 0 ? "-" : "+") + String(Math.abs(e)).padStart(2, "0");
+    if (e < -4 || e >= 7) return m.replace(/\.?0+$/, "") + "E" + (e < 0 ? "-" : "+") + String(Math.abs(e)).padStart(2, "0");
     return String(Number(f.toPrecision(7)).toFixed(Math.max(0, 6 - e))).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
   };
   const text = (v) => (v.t === FLOAT ? floatText(v.v) : v.t === VOID ? "" : v.t === DIVERT ? "DivertTargetValue(" + v.v + ")" : String(v.v));
@@ -21589,6 +21603,7 @@ async function handleInput(list) {
   if (loading) return;
   if (!list.length) return;
   loading = true;
+  const was = G.files;
   startMsg('Reading files …');
   try {
     const chat = await chatGather(list, (t) => startMsg(t));
@@ -21613,6 +21628,8 @@ async function handleInput(list) {
     await startGame(files, false);
     startMsg('');
   } catch (e) {
+    // (the open story was put away before the new one failed: it is started again from the files kept, if any were)
+    if (G.files !== was || (!E && !NET.on && !UC.on && !CS.on)) { E = null; try { const old = await loadStoredFiles(); if (old.size) await startGame(old, true); } catch (x) { /* no way back */ } showStart(); }
     startMsg(e && e.message ? e.message : String(e), true);
   } finally {
     loading = false;

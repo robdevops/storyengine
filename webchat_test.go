@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/robdevops/storyengine/internal/ink"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -743,5 +744,28 @@ Alice: $found apples.
 	}
 	if s := strings.Join(got[len(cases)], " "); s != "Apples! 2 apples." {
 		t.Errorf("a play saved before: %q", s)
+	}
+}
+
+// TestWebInkNumbers: the web player's own ink engine writes a number with
+// a point as storyengine's does.
+func TestWebInkNumbers(t *testing.T) {
+	const doc = `{"inkVersion":21,"root":[["ev",0.0001,"out","/ev","^ ","ev",0.00001,"out","/ev","^ ","ev",0.000015,"out","/ev","^ ","ev",1234567.0,"out","/ev","^ ","ev",12345678.0,"out","/ev","\n","end",null],"done",null],"listDefs":{}}`
+	p, err := ink.Load([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := ink.New(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := s.Continue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	webChat(t, "console.log(JSON.stringify(new INKPLAY.Play(INKPLAY.load(INKPLAY.parseJson(process.argv[2]))).next()));", &got, doc)
+	if got != want || !strings.Contains(got, "0.0001 1E-05 1.5E-05 1234567 1.234568E+07") {
+		t.Errorf("got %q, want storyengine's %q", got, want)
 	}
 }
