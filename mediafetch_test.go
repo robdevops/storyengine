@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -143,7 +144,7 @@ func (r *rig) media(s *mediaSite) {
 	r.s.mu.Lock()
 	defer r.s.mu.Unlock()
 	r.s.media = s.fetcher(r.s.log.Printf)
-	r.s.media.ended = r.s.mediaExpire
+	r.s.media.ended = func() { r.s.mediaExpire() }
 }
 
 // english is the story in English.
@@ -606,8 +607,9 @@ func mediaEnv(v string) func(string) string {
 }
 
 // TestMediaExpire: a zip the engine downloaded, finished or not, goes
-// once it is 30 days unused and no play is at its chapter; one put there by hand never does, nor any if a play's place
-// isn't known.
+// once it is 30 days unused and no play is at its chapter, that of a
+// package no longer there too; one put there by hand never does, nor any
+// if a play's place isn't known.
 func TestMediaExpire(t *testing.T) {
 	s := newMediaSite(t)
 	r := mediaRig(t, s)
@@ -622,7 +624,7 @@ func TestMediaExpire(t *testing.T) {
 	lost.State = []byte("?")
 	gone := *at(9)
 	gone.Story = "none"
-	dir := filepath.Dir(r.mediaFile())
+	here := filepath.Dir(r.mediaFile())
 	hand := filepath.Join(r.dir, "stories", mediaDir)
 	const days = 24 * time.Hour
 	for name, x := range map[string]struct {
@@ -632,6 +634,7 @@ func TestMediaExpire(t *testing.T) {
 		size int64 // the note's
 		busy bool  // being read
 		job  bool  // being downloaded
+		away bool  // of a package no longer there
 		want bool  // whether it is kept
 	}{
 		"nobody plays":        {age: 31 * days, note: true, size: 3},
@@ -640,17 +643,25 @@ func TestMediaExpire(t *testing.T) {
 		"before it":           {play: at(4), age: 31 * days, note: true, size: 3},
 		"past it":             {play: at(6), age: 31 * days, note: true, size: 3},
 		"a place not known":   {play: &lost, age: 31 * days, note: true, size: 3, want: true},
-		"of a story not read": {play: &gone, age: 31 * days, note: true, size: 3, want: true},
+		"of a story not read": {play: &gone, age: 31 * days, note: true, size: 3, away: true, want: true},
+		"beside it":           {play: &gone, age: 31 * days, note: true, size: 3},
+		"moved away":          {play: at(5), age: 31 * days, note: true, size: 3, away: true},
+		"away, used lately":   {age: 29 * days, note: true, size: 3, away: true, want: true},
+		"away, by hand":       {age: 31 * days, away: true, want: true},
 		"by hand":             {age: 31 * days, want: true},
 		"replaced by hand":    {age: 31 * days, note: true, size: 4, want: true},
 		"being read":          {age: 31 * days, note: true, size: 3, busy: true, want: true},
 		"being downloaded":    {age: 31 * days, note: true, size: 3, job: true, want: true},
 	} {
+		dir := here
+		if x.away {
+			dir = mediaStore("elsewhere.apk!assets/bin/Data")
+		}
 		files := []string{filepath.Join(dir, "a.zip"), filepath.Join(dir, "b.zip"+partExt)}
 		if name == "replaced by hand" {
 			files = files[:1]
 		}
-		os.RemoveAll(dir)
+		os.RemoveAll(filepath.Dir(here))
 		os.MkdirAll(dir, 0o700)
 		os.MkdirAll(hand, 0o700)
 		then := time.Now().Add(-x.age)
@@ -688,6 +699,107 @@ func TestMediaExpire(t *testing.T) {
 			t.Errorf("%s: the user's own is gone", name)
 		}
 		ch.Play = nil
+	}
+}
+
+// oldZip puts b at the file name as a zip downloaded of a chapter, and
+// not used for 31 days.
+func oldZip(t *testing.T, name string, b []byte, chapter int) {
+	t.Helper()
+	os.MkdirAll(filepath.Dir(name), 0o700)
+	note, _ := json.Marshal(mediaNote{URL: "https://example.com/" + filepath.Base(name), Total: int64(len(b)), Chapter: chapter})
+	then := time.Now().Add(-31 * 24 * time.Hour)
+	if err := errors.Join(os.WriteFile(name, b, 0o600), os.WriteFile(name+noteExt, note, 0o600), os.Chtimes(name, then, then)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestMediaExpireShared: an earlier chapter's old zip stays while a play
+// is at a chapter with a video in it, and while that can't be told as the
+// engine isn't built; one with none of its videos goes.
+func TestMediaExpireShared(t *testing.T) {
+	s := newMediaSite(t)
+	r := mediaRig(t, s)
+	r.toChapter(t)
+	dir := filepath.Dir(r.mediaFile())
+	shared, other := filepath.Join(dir, "shared.zip"), filepath.Join(dir, "other.zip")
+	oldZip(t, shared, s.zip, 0)
+	oldZip(t, other, mediaZipOf(t, "tea.mp4", []byte("tea")), 0)
+	st := r.s.stories[r.english()]
+	e, hold := st.Engine, make(chan struct{})
+	defer close(hold)
+	st.Engine = &lazyEngine{ready: make(chan struct{}), build: func() (story.Engine, error) { <-hold; return nil, errors.New("gone") }}
+	for _, built := range []bool{false, true} {
+		if built {
+			st.Engine = e
+		}
+		if all := r.s.mediaExpire(); all != built {
+			t.Errorf("built %v: all told %v", built, all)
+		}
+		if _, err := os.Stat(shared); err != nil {
+			t.Errorf("built %v: the shared one: %v", built, err)
+		}
+		if _, err := os.Stat(other); (err != nil) != built {
+			t.Errorf("built %v: the other: %v", built, err)
+		}
+	}
+}
+
+// TestMediaDaily: old zips are looked for as the engine starts, and each
+// day it runs, or an hour after one was being read, until it stops.
+func TestMediaDaily(t *testing.T) {
+	r := newRig(t, nil)
+	s, st, err := openServer(config{StoryDir: filepath.Join(r.dir, "stories"), StateDir: r.dir}, r.clock, log.New(r.logs, "", 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.media = newMediaFetcher(t.Logf)
+	name := filepath.Join(mediaStore("garden.apk!assets/bin/Data"), "a.zip")
+	there := func() bool { _, err := os.Stat(name); return err == nil }
+	oldZip(t, name, []byte("zip"), 0)
+	s.finish(st)
+	if there() {
+		t.Error("kept at the start")
+	}
+	oldZip(t, name, []byte("zip"), 0)
+	if r.clock.advance(23 * time.Hour); !there() {
+		t.Error("looked for within the day")
+	}
+	mediaUse.RLock()
+	r.clock.advance(time.Hour)
+	mediaUse.RUnlock()
+	if !there() {
+		t.Error("gone while one is read")
+	}
+	if r.clock.advance(time.Hour); there() {
+		t.Error("kept an hour later")
+	}
+	oldZip(t, name, []byte("zip"), 0)
+	s.stopTimers()
+	if r.clock.advance(48 * time.Hour); !there() {
+		t.Error("looked for once stopped")
+	}
+}
+
+// TestMediaEnded: a zip asked for just as the last one is done is
+// downloaded once.
+func TestMediaEnded(t *testing.T) {
+	s := newMediaSite(t)
+	f, dir, ends := s.fetcher(t.Logf), t.TempDir(), make(chan int, 9)
+	job := func(name string) mediaJob {
+		return mediaJob{path: "two/own.zip", mb: 1, to: filepath.Join(dir, name), mediaFrom: mediaFrom{base: nct.MediaHost + "/files"}}
+	}
+	s.set(func(http.ResponseWriter, *http.Request) bool { time.Sleep(50 * time.Millisecond); return false })
+	f.ended = func() {
+		n := len(s.asked())
+		if n == 1 {
+			f.start(job("b.zip"))
+		}
+		ends <- n
+	}
+	f.start(job("a.zip"))
+	if a, b := <-ends, <-ends; a != 1 || b != 2 {
+		t.Errorf("%d requests, then %d", a, b)
 	}
 }
 
@@ -731,6 +843,12 @@ func TestMediaGet(t *testing.T) {
 			w.Header().Set("Content-Length", "60000000")
 			return true
 		}, want: "where the game says"},
+		"cut off, never to go on": {handle: func(w http.ResponseWriter, _ *http.Request) bool {
+			w.Header().Set("Content-Length", fmt.Sprint(len(s.zip)))
+			w.Write(s.zip[:1000])
+			w.(http.Flusher).Flush()
+			panic(http.ErrAbortHandler)
+		}, want: "given up after 8 tries"},
 		"always down":  {handle: status(503), want: "given up after 8 tries"},
 		"other answer": {handle: status(403), want: "403"},
 	} {

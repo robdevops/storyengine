@@ -191,7 +191,7 @@ func (m *machine) clean(t string) string {
 	}
 	for _, k := range slices.Backward(slices.Sorted(maps.Keys(m.e.g.Dates))) { // the longer of two that start alike first
 		if months := m.e.g.Dates[k]; strings.Contains(t, k) {
-			d := m.e.o.Now
+			d := m.e.o.Now()
 			d = time.Date(d.Year(), d.Month()+time.Month(months), 1, 0, 0, 0, 0, time.UTC)
 			t = strings.ReplaceAll(t, k, d.Format("01/2006"))
 		}

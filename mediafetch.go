@@ -34,8 +34,8 @@ import (
 // which then waits for it. The servers, paths and sizes all come from the
 // game's own files, as they are played (nodechat.Online). The zips are
 // kept whole in a folder of the package's own in the state directory, each
-// video read straight out of its zip as it is posted, until no play is
-// at its chapter and none was read for mediaKeep. One is downloaded at a time,
+// video read straight out of its zip as it is posted, until no play
+// needs it and none was read for mediaKeep. One is downloaded at a time,
 // whatever chats wait for it, on across turns; one cut off, even by a
 // restart, goes on from where it was. Only run makes a downloader: check
 // and playthrough never have one.
@@ -48,7 +48,9 @@ const (
 	mediaMaxFiles = 20000            // the most files in a zip
 	mediaPoll     = 10 * time.Second // how often a waiting play looks
 
-	mediaKeep = 30 * 24 * time.Hour // how long a zip no play is at the chapter of is kept after its last use
+	mediaKeep    = 30 * 24 * time.Hour // how long a zip no play needs is kept after its last use
+	mediaCheck   = 24 * time.Hour      // how often those are looked for
+	mediaRecheck = time.Hour           // and after a look that couldn't tell of all of them
 )
 
 // mediaStores is the folder of the packages' downloaded media, "" for
@@ -200,12 +202,12 @@ func (f *mediaFetcher) work() {
 		}
 		f.mu.Lock()
 		j.done, j.err = true, err
-		f.queue = f.queue[1:]
 		if f.ended != nil {
 			f.mu.Unlock()
 			f.ended()
 			f.mu.Lock()
 		}
+		f.queue = f.queue[1:] // only now: start works on an empty one itself
 	}
 }
 
@@ -386,9 +388,9 @@ func (f *mediaFetcher) get(raw string, j *mediaJob) error {
 		return err
 	}
 	part := j.to + partExt
-	wait := f.wait
+	wait, most := f.wait, int64(0) // most is the largest the unfinished file was
 	for try := 1; ; try++ {
-		got, final, err := f.more(at, part, j)
+		final, err := f.more(at, part, j)
 		var full mediaNoSpace
 		switch {
 		case err == nil:
@@ -409,8 +411,8 @@ func (f *mediaFetcher) get(raw string, j *mediaJob) error {
 		case final:
 			return withoutURL(err)
 		}
-		if got {
-			try, wait = 1, f.wait
+		if st, err := os.Stat(part); err == nil && st.Size() > most { // else it only brought again what a try before did
+			try, wait, most = 1, f.wait, st.Size()
 		}
 		if try >= mediaTries {
 			return fmt.Errorf("given up after %d tries: %w", try, withoutURL(err))
@@ -420,16 +422,16 @@ func (f *mediaFetcher) get(raw string, j *mediaJob) error {
 	}
 }
 
-// more adds to part what it lacks of the file at the address at: whether
-// any came, and whether another try can't help.
-func (f *mediaFetcher) more(at, part string, j *mediaJob) (got, final bool, err error) {
+// more adds to part what it lacks of the file at the address at; final is
+// whether another try can't help.
+func (f *mediaFetcher) more(at, part string, j *mediaJob) (final bool, err error) {
 	was := noteOf(part)
 	have := int64(0)
 	if st, err := os.Stat(part); err == nil && was.URL == at && was.Tag != "" {
 		have = st.Size()
 	}
 	if have > 0 && have == was.Total {
-		return false, true, nil
+		return true, nil
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -437,7 +439,7 @@ func (f *mediaFetcher) more(at, part string, j *mediaJob) (got, final bool, err 
 	defer stall.Stop()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, at, nil)
 	if err != nil {
-		return false, true, err
+		return true, err
 	}
 	req.Header.Set("Accept-Encoding", "identity") // the file's own bytes
 	if have > 0 {
@@ -446,7 +448,7 @@ func (f *mediaFetcher) more(at, part string, j *mediaJob) (got, final bool, err 
 	}
 	r, err := f.client.Do(req)
 	if err != nil {
-		return false, false, err
+		return false, err
 	}
 	defer r.Body.Close()
 	now, flag := mediaNote{URL: at, Tag: r.Header.Get("ETag"), Total: r.ContentLength, Chapter: j.chapter}, os.O_TRUNC
@@ -460,31 +462,31 @@ func (f *mediaFetcher) more(at, part string, j *mediaJob) (got, final bool, err 
 		var from, to, total int64
 		if n, _ := fmt.Sscanf(r.Header.Get("Content-Range"), "bytes %d-%d/%d", &from, &to, &total); n != 3 || from != have || total != was.Total {
 			os.Remove(part)
-			return false, false, errors.New("the server sent another part than was asked for")
+			return false, errors.New("the server sent another part than was asked for")
 		}
 		now, flag = was, os.O_APPEND
 	case code == http.StatusRequestedRangeNotSatisfiable && have > 0:
 		os.Remove(part)
-		return false, false, errors.New("the server has another file now")
+		return false, errors.New("the server has another file now")
 	case code == http.StatusNotFound || code == http.StatusGone:
-		return false, true, errMediaGone
+		return true, errMediaGone
 	default:
-		return false, code < 500 && code != http.StatusRequestTimeout && code != http.StatusTooManyRequests, fmt.Errorf("the server answered %d", code)
+		return code < 500 && code != http.StatusRequestTimeout && code != http.StatusTooManyRequests, fmt.Errorf("the server answered %d", code)
 	}
 	most := int64(j.mb*1.5e6) + mediaSpare // the game gives its size roughly
 	if now.Total > most {
-		return false, true, fmt.Errorf("a file of %s, where the game says %.0f MB", inMB(float64(now.Total)), j.mb)
+		return true, fmt.Errorf("a file of %s, where the game says %.0f MB", inMB(float64(now.Total)), j.mb)
 	}
 	if err := f.room(filepath.Dir(part), max(now.Total, 0)-have+mediaSpare); err != nil {
-		return false, true, err
+		return true, err
 	}
 	b, _ := json.Marshal(now)
 	if err := os.WriteFile(part+noteExt, b, 0o600); err != nil {
-		return false, true, err
+		return true, err
 	}
 	w, err := os.OpenFile(part, os.O_WRONLY|os.O_CREATE|flag, 0o600)
 	if err != nil {
-		return false, true, err
+		return true, err
 	}
 	defer w.Close()
 	buf := make([]byte, 256<<10)
@@ -494,24 +496,23 @@ func (f *mediaFetcher) more(at, part string, j *mediaJob) (got, final bool, err 
 			stall.Reset(f.stall)
 			if have += int64(n); have > most || now.Total > 0 && have > now.Total {
 				os.Remove(part)
-				return got, true, errors.New("the server sent more than it said")
+				return true, errors.New("the server sent more than it said")
 			}
 			if _, err := f.write(w, buf[:n]); err != nil {
-				return got, true, err
+				return true, err
 			}
-			got = true
 		}
 		switch {
 		case rerr == io.EOF && now.Total < 0: // it is whole if it is a zip, and this long
 			now.Total = have
 			b, _ := json.Marshal(now)
-			return got, true, errors.Join(w.Close(), os.WriteFile(part+noteExt, b, 0o600))
+			return true, errors.Join(w.Close(), os.WriteFile(part+noteExt, b, 0o600))
 		case rerr == io.EOF && have == now.Total:
-			return got, true, w.Close()
+			return true, w.Close()
 		case rerr == io.EOF:
-			return got, false, io.ErrUnexpectedEOF
+			return false, io.ErrUnexpectedEOF
 		case rerr != nil:
-			return got, false, rerr
+			return false, rerr
 		}
 	}
 }
@@ -649,22 +650,46 @@ func (s *server) mediaTickLocked(chat string, p *play, fast bool, now time.Time)
 	return true
 }
 
-// mediaExpire removes each downloaded zip, finished or not, that no play
-// is at the chapter of, and that wasn't used for mediaKeep. It removes only what the engine downloaded, as its note
-// says, and nothing of a package while a play's place in it isn't known.
-func (s *server) mediaExpire() {
+// mediaDaily is mediaExpire now and each mediaCheck from now on, or
+// sooner if it couldn't tell of all of them, until the timers stop.
+func (s *server) mediaDaily() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.media == nil || !mediaUse.TryLock() { // one is being read: another time
+	off := s.stopped || s.media == nil
+	s.mu.Unlock()
+	if off {
 		return
 	}
+	next := mediaCheck
+	if !s.mediaExpire() {
+		next = mediaRecheck
+	}
+	s.clock.AfterFunc(next, s.mediaDaily)
+}
+
+// mediaExpire removes each downloaded zip, finished or not, that wasn't
+// used for mediaKeep, unless a play is at its chapter, or at another with
+// a video in it. It removes only what the engine downloaded, as its note
+// says, of packages no longer there too, and nothing of a package while a
+// play's place in it isn't known. all is whether it could tell of each:
+// not while one is read, or an engine it needs is being built.
+func (s *server) mediaExpire() (all bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.media == nil || !mediaUse.TryLock() {
+		return false
+	}
 	defer mediaUse.Unlock()
-	at := map[string][]int{} // the chapters plays are at, by folder
+	type place struct {
+		e       story.Engine
+		chapter int
+	}
+	at := map[string][]place{} // where plays are, by folder, for each story read
 	for _, st := range s.stories {
 		if st.Videos != nil && st.Videos.Source != "" {
 			at[mediaStore(st.Videos.Source)] = nil
 		}
 	}
+	unsure, unread := map[string]bool{}, false // the folders of plays whose place isn't known, and whether one is of a package that isn't read
 	for _, ch := range s.chats {
 		p := ch.Play
 		if p == nil {
@@ -674,21 +699,26 @@ func (s *server) mediaExpire() {
 		if p.State != nil {
 			i = nodechat.ChapterOf(p.State)
 		}
-		switch {
-		case st == nil && i >= 0 && p.State != nil:
-			return // of a package that isn't read
-		case st == nil || st.Videos == nil || st.Videos.Source == "":
+		if st == nil {
+			unread = unread || i >= 0 && p.State != nil
 			continue
-		case i < 0:
-			delete(at, mediaStore(st.Videos.Source))
+		}
+		if st.Videos == nil || st.Videos.Source == "" {
 			continue
 		}
 		dir := mediaStore(st.Videos.Source)
-		if _, known := at[dir]; known {
-			at[dir] = append(at[dir], i)
-		}
+		unsure[dir] = unsure[dir] || i < 0
+		at[dir] = append(at[dir], place{st.Engine, i})
 	}
-	for dir, chapters := range at {
+	all = true
+	store, _ := mediaStores.Load().(string)
+	dirs, _ := os.ReadDir(store)
+	for _, in := range dirs {
+		dir := filepath.Join(store, in.Name())
+		places, read := at[dir]
+		if unsure[dir] || unread && !read {
+			continue
+		}
 		files, _ := os.ReadDir(dir)
 		for _, d := range files {
 			name := filepath.Join(dir, d.Name())
@@ -699,7 +729,21 @@ func (s *server) mediaExpire() {
 			}
 			note := noteOf(name)
 			ours := note.URL != "" && path.Base(note.URL) == filepath.Base(to) && (part || st.Size() == note.Total)
-			if j := s.media.look(to); !ours || j != nil && !j.done || slices.Contains(chapters, note.Chapter) {
+			if j := s.media.look(to); !ours || j != nil && !j.done {
+				continue
+			}
+			if slices.ContainsFunc(places, func(p place) bool {
+				if p.chapter == note.Chapter {
+					return true
+				}
+				e := nodesOf(p.e)
+				if e == nil {
+					all = false
+					return true
+				}
+				videos, _ := e.Chapter(p.chapter)
+				return zipHasAny(name, videos)
+			}) {
 				continue
 			}
 			if os.Remove(name) == nil {
@@ -708,6 +752,7 @@ func (s *server) mediaExpire() {
 			}
 		}
 	}
+	return all
 }
 
 // mediaGoLocked ends p's wait for videos, or its question, and lets it go

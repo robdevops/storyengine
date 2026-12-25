@@ -362,7 +362,7 @@ func (s *server) finish(st saved) {
 	s.log.Log("notice", fmt.Sprintf("ready: %d stories, %d playthroughs, in %s", len(s.stories), n, time.Since(began).Round(100*time.Millisecond)))
 	close(s.loaded)
 	s.save()
-	s.mediaExpire()
+	s.mediaDaily()
 }
 
 // loadStories reads every .twee, .tw and .txt file in the story

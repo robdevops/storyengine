@@ -53,8 +53,9 @@ type Options struct {
 	// Sound names a sound clip of the build, for Result.Audio; nil plays
 	// none.
 	Sound func(Pic) string
-	// Now is when the story is played, for the dates its texts name.
-	Now time.Time
+	// Now is the time as the story is played, for the dates its texts
+	// name.
+	Now func() time.Time
 }
 
 // Engine plays a Game. It is safe for concurrent use: it keeps nothing
