@@ -224,6 +224,24 @@ return out;`
 	}
 }
 
+// TestWebChatFit checks two pictures: a profile's fills the page in the skin
+// where it is that wide, and the one over a chat stays beside the list in a
+// wide window.
+func TestWebChatFit(t *testing.T) {
+	const script = `
+await story(":: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: Hello.\n"); CHATLOOK.go("Alice"); const box = (d, s) => d.querySelector(s).getBoundingClientRect();
+const small = document.createElement("canvas").toDataURL(); Object.defineProperty(CSM, "face", { value: () => small });
+CS.skin = { id: "telegrim", own: null }; CHATLOOK.dress(); CHATLOOK.draw(); $("#csFace").click(); await sleep(20000); const out = [box(document, ".kprof").width - box(document, ".kbig").width];
+const f = document.createElement("iframe"); f.style.width = "900px"; f.srcdoc = document.documentElement.outerHTML.replace(/<script[^]*?<\/script>/g, ""); await new Promise((r) => { f.onload = r; document.body.append(f); });
+for (const id in LOOKS) { f.contentDocument.querySelector("#cs").className = id + " open"; if (box(f.contentDocument, "#csFace").x < box(f.contentDocument, "#csChat").x + 4) out.push(id); }
+return out;`
+	var got []any
+	webPage(t, "", script, &got)
+	if !reflect.DeepEqual(got, []any{0.0}) {
+		t.Errorf("the profile's picture is %v px too narrow, and over the list in %v", got[0], got[1:])
+	}
+}
+
 // TestWebPickStory checks that the button for story files offers every kind
 // of file the player reads beside a chat story.
 func TestWebPickStory(t *testing.T) {
