@@ -441,6 +441,92 @@ UC.V = {}; out.none = uniThemes(); console.log(JSON.stringify(out));`
 	}
 }
 
+// TestWebUniSilentCall: a call with nothing to see or hear stays for its
+// three seconds, and one with subtitles for as long as they do.
+func TestWebUniSilentCall(t *testing.T) {
+	var got []string
+	webParts(t, []string{"function uniSpeak(", "function uniCallOver(", "function uniHangUp(", "function uniAccept("}, `
+let now = 0, look = null; const performance = { now: () => now }, setInterval = (f) => { look = f; return 1; }, clearInterval = () => { look = null; }, setTimeout = () => {};
+const prefs = { sound: true }, uniVideo = () => null, uniTell = () => {}, uniDraw = () => {}, uniSubs = () => {}, uniTick = () => {}, uniKeep = () => {}, uniPic = () => null, out = [];
+let file; const UC = { on: true, V: { game: { f: { name: "scene" } } }, P: { text: (t) => t, speaker: () => "Alice" }, E: { fileOf: () => file, called() {} }, from: 0 };
+for (const [kind, said] of [["video", []], ["phone", []], ["phone", [{ at: 0, to: 5, term: "Hello Bob" }]]]) {
+  now = 0; file = { said }; UC.call = { m: { kind }, w: 0, k: "a", state: "ring", since: 0, again: true }; const l = []; uniAccept();
+  for (const t of [0, 2900, 3100, 5100]) { now = t; if (look) look(); l.push(UC.call ? "on" : "over"); }
+  out.push(l.join(" "));
+}
+console.log(JSON.stringify(out));`, &got)
+	if want := []string{"on on over over", "on on over over", "on on on over"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// TestWebUniNote: the note of a new message, tapped, puts away the picture
+// that is open over the chats before it goes to its chat.
+func TestWebUniNote(t *testing.T) {
+	var got []string
+	webParts(t, []string{"const UNI_ACTS = "}, `
+const did = [], uniShut = (quiet) => did.push("shut " + quiet), uniOpen = (k) => did.push("chat " + k), uniVisit = (w) => did.push("person " + w), UC = {};
+for (const n of [{ k: "alice" }, { w: 1 }, null]) { UC.note = n; UNI_ACTS.OnNotationPressed(); }
+console.log(JSON.stringify(did));`, &got)
+	if want := []string{"shut true", "chat alice", "shut true", "person 1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// TestWebUniHeld: a press kept up for a second opens the player's menu,
+// but not one that moves, one in a field or one a side scene has taken.
+func TestWebUniHeld(t *testing.T) {
+	var got []string
+	webParts(t, []string{"function uniBox(", "function sideSlider(", "function sidePress("}, `
+class Node { constructor(tag, up) { this.tagName = tag; this.up = up; this.on = []; } addEventListener(n, f, first) { this.on.push([n, f, !!first]); } appendChild(x) { x.up = this; } contains(x) { for (; x; x = x.up) if (x === this) return true; return false; } getBoundingClientRect() { return { left: 0, width: 100 }; } }
+const send = (at, n, x) => { let stop = false; const e = { target: at, clientX: x, clientY: 0, stopPropagation() { stop = true; } }, path = []; for (let q = at; q; q = q.up) path.push(q);
+  for (const [l, first] of [[path.slice().reverse(), true], [path, false]]) for (const q of l) { for (const [m, f, g] of q.on) if (m === n && g === first) f(e); if (stop) return; } };
+let due = null, menu = 0; const setTimeout = (f) => { due = f; return 1; }, clearTimeout = () => { due = null; }, openMenu = () => { menu++; };
+const el = () => new Node("DIV"), navigator = {}, $ = () => ({ hidden: true }), document = { body: { insertBefore() {} } }, UC = { on: true, snd: { wake() {} } }, uniSize = () => {}, devicePixelRatio = 1;
+class UniPictures {} const UGUI = { UI: class {} }, SIDE = { clamp: (x) => x }, sideStyle = () => {}, sideFree = () => true, sideHit = (A, x) => A.hit;
+uniBox(); const box = el(); UC.frame.appendChild(box); const inBox = (tag) => { const n = new Node(tag); box.appendChild(n); return n; };
+const A = { box, ui: { node: (c, p) => p, stale() {} }, w: { live: () => true, run() {} } }, scene = (v) => ({ v, n: { el: inBox("DIV"), get: () => null } });
+const slide = scene({ m_HandleRect: { am: [], aM: [] } }), press = scene({ m_Delegates: [{ eventID: 2 }] }), tap = scene({ m_Delegates: [{ eventID: 4 }] });
+sideSlider(A, slide); sidePress(A, press); sidePress(A, tap); const out = [];
+for (const [what, at, to] of [["still", inBox("DIV"), 3], ["moved", inBox("DIV"), 40], ["field", inBox("INPUT"), 0], ["slider", slide.n.el, 0], ["held", press.n.el, 0], ["tapped", tap.n.el, 0]]) {
+  A.hit = [press, tap].map((c) => c.n).find((n) => n.el === at); menu = 0; send(at, "pointerdown", 0); send(at, "pointermove", to); if (due) due(); send(at, "pointerup", to); out.push(what + " " + menu);
+}
+console.log(JSON.stringify(out));`, &got)
+	if want := []string{"still 1", "moved 0", "field 0", "slider 0", "held 0", "tapped 1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// TestWebUniAgain: a game kept by an older page is read again once, not
+// each time it is opened.
+func TestWebUniAgain(t *testing.T) {
+	var got []string
+	webParts(t, []string{"const UNI_READ = ", "async function uniAgain(", "async function startUni("}, `
+let read = 0; const NODES = { Reader: class { read() { read++; return { media: [], people: [] }; } } }, b = { list: () => [] }, UNI = { Build: { open: async () => b } }, dbRun = async () => {};
+const none = () => {}, netStop = none, uniStop = none, setupStyles = none, setupAssets = async () => {}, applySkin = none, uniLangs = () => [], kvGet = async () => null, uniStart = async () => {}, SC = {}, G = {}, UC = {}; let E;
+(async () => { const reads = []; for (const v of [1, 2, 3]) {
+  read = 0; const files = new Map([["uni/story.json", { name: "uni/story.json", blob: new Blob([JSON.stringify({ v, pkg: "garden", scene: "", game: { media: [], people: [] }, nodes: {}, lines: {} })]) }]]);
+  for (const stored of [true, true, true]) await startUni(files, stored); reads.push(read === 0 ? "never" : read === 1 ? "once" : "often");
+} console.log(JSON.stringify(reads)); })();`, &got)
+	if want := []string{"once", "once", "never"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("read again %q, want %q", got, want)
+	}
+}
+
+// TestWebUniWakes: a sound asked for by the tap that starts the browser's
+// sound is played once that has started, and given up if it never does.
+func TestWebUniWakes(t *testing.T) {
+	var got []bool
+	webUni(t, `
+const wait = setTimeout; globalThis.setTimeout = (f, ms) => wait(f, ms / 10);
+let starts = true; const part = () => ({ gain: {}, connect() {}, start() {}, stop() {}, disconnect() {} });
+globalThis.AudioContext = class { constructor() { this.state = "suspended"; this.currentTime = 0; } resume() { return new Promise((r) => { if (starts) wait(() => { this.state = "running"; r(); }, 5); }); } createGain() { return part(); } createBufferSource() { return part(); } };
+(async () => { const out = []; for (starts of [true, false]) { const s = new UniSounds(null, {}); s.samples = async () => ({ duration: 1 }); s.wake(); out.push(!!(await s.play([]))); } console.log(JSON.stringify(out)); })();`, &got)
+	if want := []bool{true, false}; !reflect.DeepEqual(got, want) {
+		t.Errorf("played %v, want %v", got, want)
+	}
+}
+
 // TestWebUniStore checks which place of the map leads to a game's
 // merchandise, that it comes with the first other place, and that only an
 // https address of the game's own data is opened, and only by its button.
