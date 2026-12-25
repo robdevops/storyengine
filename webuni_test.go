@@ -477,6 +477,62 @@ console.log(JSON.stringify(out));`, &got)
 	}
 }
 
+// uniSoundStubs are a browser's sound with a clock of its own, a clip of five
+// seconds and what the page's functions of a Unity game's sound use of it.
+const uniSoundStubs = `
+let clock = 0; const looks = new Set(), sources = new Set(), performance = { now: () => clock * 1000 }, setInterval = (f) => { looks.add(f); return f; }, clearInterval = (f) => looks.delete(f);
+class AudioContext { constructor() { this.state = "running"; this.destination = { heard: () => 1 }; } get currentTime() { return clock; } close() { return Promise.resolve(); }
+  createGain() { const g = { gain: { value: 1 }, connect(to) { g.to = to; }, disconnect() { g.to = null; }, heard: () => (g.to ? g.gain.value * g.to.heard() : 0) }; return g; }
+  createBufferSource() { const s = { connect(to) { s.to = to; }, start(_, at) { s.end = clock + s.buffer.duration - at; sources.add(s); }, stop() { sources.delete(s); } }; return s; } }
+const rest = () => new Promise((r) => setImmediate(r)), pass = async (secs) => { clock += secs; for (const s of [...sources].filter((s) => !s.loop && s.end <= clock)) { sources.delete(s); s.onended(); }
+  looks.forEach((look) => look()); await rest(); };
+const heard = () => [...sources].filter((s) => s.to.heard() > 0).map((s) => s.buffer.name).sort().join("+") || "nothing";
+UniSounds.prototype.samples = async (x) => x; const prefs = { sound: true, music: true }, savePrefs = () => {}, start = { hidden: true }, document = { hidden: false }, out = [];
+`
+
+// TestWebUniMuted: a call goes on when its sound is turned off, unheard, with
+// its subtitles and its end, and is heard again when it is turned on.
+func TestWebUniMuted(t *testing.T) {
+	var got []string
+	webParts(t, []string{"class UniSounds {", "function uniMenu(", "function uniSpeak(", "function uniHush(", "function uniQuiet(", "function uniCallOver(", "function uniHangUp(", "function uniCallShut(", "function uniAccept("}, uniSoundStubs+`
+const page = { appendChild() {}, addEventListener() {} }, $ = () => page, el = () => page, closeMenu = () => {}, none = () => {}, uniThemeRow = none, uniNotify = none, sideRows = none, uniMapOf = none, uniDraw = none, uniTick = none, uniTune = none, uniTell = none;
+let flip, words = ""; const chatSay = (k, t) => t, chatOn = (x) => (x ? "on" : "off"), uniNow = () => 0, uniRow = () => (h, k, l) => { for (const [t, f] of l) if (/^Sound/.test(t)) flip = f; }, uniSubs = (t) => { words = t; }, uniPic = (x) => x;
+const film = { film: true, currentTime: 0, duration: 5, muted: false, addEventListener(n, f) { this.over = f; }, pause: none, remove: none }, uniVideo = () => film, uniHold = none;
+const UC = { on: true, langs: [], box: { querySelectorAll: () => (UC.call && UC.call.v ? [film] : []) }, S: { places: {} }, V: { phone: { v: {} }, game: { f: { name: "scene" } } }, ui: { node: () => ({}) }, P: { next: () => null, text: (t) => t, speaker: () => "" }, E: { fileOf: () => ({ sound: { name: "call", duration: 5 }, said: [{ at: 0, to: 2, term: "Hello Bob" }, { at: 2, to: 4, term: "Bye" }] }) }, from: 0 };
+(async () => {
+  const say = (what) => out.push(what + ": " + (UC.call ? "on, " + (UC.call.v ? (film.muted ? "nothing" : "film") : heard()) + ", " + words : "over"));
+  UC.snd = new UniSounds(null, {}); UC.snd.wake();
+  for (const kind of ["phone", "video"]) {
+    film.currentTime = 0; UC.call = { m: { kind }, w: 0, k: "a", state: "ring", since: 0 }; uniAccept(); const go = (t) => { film.currentTime += t; return pass(t); }; await rest(); await go(1); uniMenu(); say(kind); flip(); say("off"); await go(2); say("later"); flip(); say("on"); await go(2); if (kind === "video") film.over(); say("end");
+  }
+  console.log(JSON.stringify(out));
+})();`, &got)
+	want := []string{"phone: on, call, Hello Bob", "off: on, nothing, Hello Bob", "later: on, nothing, Bye", "on: on, call, Bye", "end: over"}
+	want = append(want, "video: on, film, Hello Bob", "off: on, nothing, Hello Bob", "later: on, nothing, Bye", "on: on, film, Bye", "end: over")
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+// TestWebDaySounds: in a game told in days, a scene's own sound comes back
+// when sound is turned on again, and the music plays while nothing else is
+// heard.
+func TestWebDaySounds(t *testing.T) {
+	var got []string
+	webParts(t, []string{"class UniSounds {", "function uniHush(", "function dayAudio(", "function dayMusic(", "const DAY_ACTS = {"}, uniSoundStubs+`
+const $ = () => start, clips = { rain: { name: "rain", duration: 3 }, bell: { name: "bell", duration: 3 }, song: { name: "song", duration: 500 } }, dayRead = (c) => ({ clip: clips[c], awake: true, vol: 1, loop: c === "rain" }), toggle = { v: { m_IsOn: true } };
+const D = { audio: new Map(), w: { set: { v: { sound: 1, music: 1 } }, music: { v: { trackList: ["song"] }, n: { get: () => null } } } }, UC = { day: D, box: { querySelectorAll: () => [] }, ui: { ref: () => toggle }, b: { at: (f, k) => clips[k] }, snd: new UniSounds(null, {}) };
+(async () => {
+  UC.snd.wake(); const flip = async (yes) => { toggle.v.m_IsOn = yes; DAY_ACTS.OnSoundToggleChanged(); await rest(); out.push((yes ? "on: " : "off: ") + heard()); };
+  dayAudio("rain"); await rest(); out.push("rain: " + heard()); await flip(false); await flip(true); dayAudio("rain", true); await rest(); out.push("dry: " + heard());
+  dayAudio("bell"); await rest(); out.push("bell: " + heard()); await pass(4); out.push("rung: " + heard());
+  console.log(JSON.stringify(out));
+})();`, &got)
+	if want := []string{"rain: rain", "off: song", "on: rain", "dry: song", "bell: bell", "rung: song"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
 // TestWebUniNoTexts: a game with no texts to read is refused as it is dropped,
 // before the open one is closed.
 func TestWebUniNoTexts(t *testing.T) {
