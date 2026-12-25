@@ -294,6 +294,11 @@ body.scn #chat, body.scn #live { display: block; }
 #uni .frame { position: absolute; top: 0; bottom: 0; left: 0; right: 0; margin: 0 auto; overflow: hidden; }
 #uni .u, #uni .g { position: absolute; box-sizing: border-box; pointer-events: none; scrollbar-width: none; }
 #uni .u::-webkit-scrollbar { display: none; }
+/* a side scene, over the chats */
+#uni .side { position: absolute; inset: 0; overflow: hidden; }
+#uni .side.note { pointer-events: none; }
+#uni .side[hidden] { display: none; }
+#uni .side input { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; margin: 0; padding: 0 2%; border: 0; border-radius: 0; background: none; outline: none; pointer-events: auto; user-select: text; -webkit-user-select: text; }
 #uni .g { inset: 0; }
 #uni .t { flex: none; }
 #uni .probe { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
@@ -16272,7 +16277,7 @@ const NODES = (() => {
           break;
         }
         case "status": if (this.e.o.live) this.line("", 0, { status: v.arg, who: v.who, k: p.k }); break;
-        case "generic": for (const c of this.ep.events[v.arg] || []) {
+        case "generic": if (this.e.o.live) this.line("", 0, { side: { event: v.arg } }); for (const c of this.ep.events[v.arg] || []) {
           if (c.method === "ChangeIngameCharName" && c.text && c.who >= 0) this.s.r[this.e.g.people[c.who].ref] = c.text; else if (c.method === FINISH) this.finished(c.ref);
         }
       }
@@ -16382,7 +16387,7 @@ const NODES = (() => {
     }
 
     callback(p, x, n) {
-      const z = this.puzzle(n), c = this.contact(n); let yes = true;
+      const z = this.puzzle(n), c = this.contact(n); let yes = true; if (this.e.o.live) this.line("", 0, { side: { contact: n.flag, arg: n.arg } });
       if (z.kind === "name" && this.s.n) { /* known already */ }
       else if (z.kind === "hub") { if (this.hub(x.n).length) { p.w = x.n + 1; p.z = false; return; } delete this.s.l["\x02hub" + x.n]; yes = false; }
       else if (z.kind === "solve" && !n.links.length) { /* nothing follows */ }
@@ -16393,12 +16398,12 @@ const NODES = (() => {
       this.settle(p, x, yes);
     }
     wrong(i) { return "\x02wrong" + this.s.e + "_" + i; }
-    settle(p, x, yes) { const n = this.node(x.n), alt = altOf(n); let to = firstOf(n); if ((!yes && alt >= 0) || to < 0) to = alt; this.goOn(x, to); }
+    settle(p, x, yes) { const n = this.node(x.n); if (this.e.o.live) this.line("", 0, { side: { end: n.flag } }); const alt = altOf(n); let to = firstOf(n); if ((!yes && alt >= 0) || to < 0) to = alt; this.goOn(x, to); }
     // goes on from the callbacks waiting for the component ref
-    finished(ref) { for (const p of this.s.p) if (p.w && ref && this.contact(this.node(p.w - 1)).ref === ref) this.solved(p, true); }
-    // passes the first puzzle that waits, with nothing left to play before it
-    release() {
-      const p = this.s.p.find((x) => x.w); if (!p) return false;
+    finished(ref, yes = true) { for (const p of this.s.p) if (p.w && ref && this.contact(this.node(p.w - 1)).ref === ref) this.solved(p, yes); }
+    // passes the first puzzle that waits, with nothing left to play before it, but those of the components held
+    release(held) {
+      const p = this.s.p.find((x) => x.w && !(held && held.has(this.contact(this.node(x.w - 1)).ref))); if (!p) return false;
       const n = this.node(p.w - 1); if (this.puzzle(n).skip) this.own(p, this.ours(SAY.puzzle), { skip: true });
       if (this.contact(n).cls === "GenericContactWithAlternativeWatcher" && firstOf(n) >= 0) { // the other way is what is written elsewhere meanwhile
         const stop = firstOf(n), seen = new Set(); for (let at = altOf(n); at >= 0 && at !== stop && !seen.has(at); at = firstOf(this.node(at))) { seen.add(at); if (this.node(at).kind === "chat") this.say(this.lane(this.e.key(this.ep, at)), this.node(at)); }
@@ -16706,11 +16711,23 @@ const PIX = (() => {
   // A sprite: its size, its borders (left, bottom, right, top), pixels a unit, and its texture's part, or its triangles.
   function sprite(f, o) {
     const c = f.cur(o), v = (a, b) => f.v >= a * 100 + b, s = { name: c.str(), rect: c.floats(4) }; c.skip(8);
-    s.border = c.floats(4); s.ppu = c.f32() || 100; s.pivot = c.floats(2); c.u32(); c.u8(); c.align(); c.skip(24); c.list(4, () => c.str()); c.ptr();
+    s.border = c.floats(4); s.ppu = c.f32() || 100; s.pivot = c.floats(2); c.u32(); c.u8(); c.align(); s.key = [c.u32(), c.u32(), c.u32(), c.u32(), c.u64()].join(); c.list(4, () => c.str()); s.atlas = c.ptr();
     s.tex = c.ptr(); c.ptr(); if (v(2019, 1)) c.list(16, () => { c.ptr(); c.str(); });
     s.subs = c.list(48, () => { const m = { at: c.u32(), n: c.u32() }; c.u32(); m.base = c.u32(); c.skip(32); return m; }); s.index = c.bytes();
     s.count = c.u32(); s.chans = c.list(4, () => [c.u8(), c.u8(), c.u8(), c.u8()]); s.verts = c.bytes(); c.skip(64 * c.count(64)); s.part = c.floats(4); s.w = s.rect[2]; s.h = s.rect[3];
     return s;
+  }
+  // A sheet that sprites were packed on: for each, by its key, the texture and the part of it, and where in the sprite that part goes.
+  function atlas(f, o) {
+    const c = f.cur(o), v = (a, b) => f.v >= a * 100 + b, out = new Map(); c.str(); c.list(12, () => c.ptr()); c.list(4, () => c.str());
+    for (let n = c.i32(); n > 0; n--) { const key = [c.u32(), c.u32(), c.u32(), c.u32(), c.u64()].join(), x = { tex: c.ptr() }; c.ptr(); x.part = c.floats(4); x.off = c.floats(2); c.skip(24); x.k = c.f32() || 1; x.how = c.u32(); if (v(2020, 2)) c.list(16, () => { c.ptr(); c.str(); }); out.set(key, x); }
+    return out;
+  }
+  // A picture whose empty edges were cut off, with them again.
+  function pad(p, w, h, x, y) {
+    if (!p || (p.w >= w && p.h >= h)) return p; const px = new Uint8ClampedArray(w * h * 4), top = h - y - p.h;
+    for (let r = 0; r < p.h; r++) { const to = r + top; if (to < 0 || to >= h) continue; px.set(p.px.subarray(r * p.w * 4, (r * p.w + Math.min(p.w, w - x)) * 4), (to * w + x) * 4); }
+    return { w, h, px, solid: false };
   }
   const SIZES = [..."421122112244"].map(Number); // the bytes of a vertex format's number (from Unity 2019 on)
   // A sprite of triangles (one made from an SVG picture) as an SVG picture again: a path for each run of one colour.
@@ -16733,7 +16750,7 @@ const PIX = (() => {
     return '<svg xmlns="http://www.w3.org/2000/svg" width="' + s.w + '" height="' + s.h + '" viewBox="0 0 ' + s.w + " " + s.h + '" preserveAspectRatio="none">' +
       runs.map((r) => { const [f, o] = r.key.split("|"); return `<path fill="${f}" fill-opacity="${o}" d="${r.d}"/>`; }).join("") + "</svg>";
   }
-  return { texture, part, sprite, drawing, pixels };
+  return { texture, part, sprite, drawing, pixels, atlas, pad };
 })();
 
 /* ---------- Unity's own screens (uGUI): a scene's or a prefab's game objects, laid out as Unity lays them out, shown as elements ---------- */
@@ -16770,7 +16787,7 @@ const UGUI = (() => {
         const o = f.byId.get(id); if (!o) continue; let c = null;
         if (o.cls === 114) { const m = f.mono(o), s = ui.b.script(f, m.script); if (s) { let v = null; try { v = IL2.decode(ui.lay(s), m.c); } catch (e) { continue; } c = { cls: s.cls, on: m.on, v, up: ui.line(s) }; if (ui.legacy && s.cls === "Text" && v.m_FontData) old(c); } }
         else if (o.cls === 223) { const q = f.cur(o); q.ptr(); c = { cls: "Canvas", on: !!q.u8(), v: {} }; }
-        else if (o.cls === 225) { const q = f.cur(o); q.ptr(); this.alpha = q.f32(); c = { cls: "CanvasGroup", on: true, v: {} }; }
+        else if (o.cls === 225) { const q = f.cur(o); q.ptr(); if (o.size > 21) q.skip(4); this.alpha = q.f32(); c = { cls: "CanvasGroup", on: true, v: {} }; }
         else if (ui.legacy && (o.cls === 95 || o.cls === 82)) { const q = f.cur(o); q.ptr(); c = { cls: o.cls === 95 ? "Animator" : "AudioSource", on: !!q.u8(), v: {} }; }
         if (c) { c.id = id; c.n = this; c.f = f; this.comps.push(c); own.set(f.name + ":" + id, c); }
       }
@@ -17143,6 +17160,210 @@ class UniSounds {
   close() { this.quiet(true); this.kept.clear(); if (this.ac) this.ac.close().catch(() => {}); this.ac = null; }
 }
 
+/* ---------- the side scenes of such a game (a forum, a phone): what their own events and handlers do ---------- */
+const SIDE = (() => {
+  const list = (ev) => (ev && ev.m_PersistentCalls && ev.m_PersistentCalls.m_Calls) || [];
+  const is = (t, re) => !!t && (re.test(t.cls || "") || (t.up || []).some((x) => re.test(x)));
+  const DONE = /^(?:Try)?Call(Alternative)?FinalContactDecision$/, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const fill = (s, ...a) => a.reduce((t, x, i) => t.split("{" + i + "}").join(x), s || "");
+  const same = (a, b) => String(a) === String(b);
+
+  /* The things of a scene and what their events do to each other. A thing is a component {cls, up: its base classes, on, v: its fields, f, id,
+     n: its game object} or a game object {name, on, up, kids, comps, f, id}. o gives what only the page can do:
+     ref(c, p) the thing a reference of c's is to; after(seconds, f) -> stop(); text(term); say(text component, words); glide(node, seconds) before
+     a change that is to be seen; blink(node, {what, a, b, secs, times} or null); saves: {main, chap}, the values kept by key;
+     does: methods of the scene's own handlers; only: the methods let through; and calls that tell the page: stale, woke, sound, effect, open,
+     leave, note, link, send, final, miss. */
+  class World {
+    constructor(o) { this.o = o; this.cool = new Map(); this.hung = new Set(); this.deep = 0; this.st = null; this.link = ""; this.over = false; }
+    tell(name, ...a) { const f = this.o[name]; return f ? f(...a) : undefined; }
+    ref(c, p) { return p && p.id ? this.o.ref(c, p) || null : null; }
+    node(t) { return t ? (t.comps ? t : t.n || null) : null; }
+    key(t) { return t.f.name + ":" + t.id; }
+    keyOf(c, p) { const f = p && p.id && (p.f ? c.f.ext[p.f - 1] : c.f.name); return f ? f + ":" + p.id : ""; }
+    live(n) { for (; n; n = n.up) if (!n.on) return false; return true; }
+    after(t, secs, f) { this.stop(t); const stop = this.o.after(Math.max(0, secs || 0), () => { this.cool.delete(t); if (!this.over) f(); }); this.cool.set(t, stop); }
+    stop(t) { const s = this.cool.get(t); if (s) { s(); this.cool.delete(t); } return !!s; }
+    end() { this.over = true; for (const s of this.cool.values()) s(); this.cool.clear(); }
+
+    // Makes the calls of event ev, one of c's; given is the value it is raised with.
+    run(c, ev, given) {
+      if (this.over || this.deep > 60) return; this.deep++;
+      try {
+        for (const q of list(ev)) {
+          if (q.m_CallState === 0) continue; const t = this.ref(c, q.m_Target), a = q.m_Arguments || {}; if (!t) continue;
+          this.call(t, q.m_MethodName, q.m_Mode === 0 ? given : q.m_Mode === 2 ? this.ref(c, a.m_ObjectArgument) || { from: c, p: a.m_ObjectArgument } : q.m_Mode === 3 ? a.m_IntArgument : q.m_Mode === 4 ? a.m_FloatArgument : q.m_Mode === 5 ? a.m_StringArgument : q.m_Mode === 6 ? !!a.m_BoolArgument : undefined);
+        }
+      } finally { this.deep--; }
+    }
+    call(t, m, a) { if (this.o.only && !this.o.only.test(m)) return; const own = this.o.does || {}, f = Object.prototype.hasOwnProperty.call(own, m) ? own[m] : Object.prototype.hasOwnProperty.call(DO, m) ? DO[m] : null; if (f) f(this, t, a); else this.tell("miss", m, t); }
+    // What the thing t does when it is called: one of the kinds of events the game keeps as components.
+    event(t, a) {
+      const v = (t && t.v) || {};
+      if (is(t, /^GenericOnEnable$/)) { if (v.alwaysAllowEventCall || t.on) this.run(t, a === false || a === undefined ? v.onDisable : v.onEnable); }
+      else if (is(t, /^GenericSwitch$/)) this.run(t, v.isOn ? v.onTrue : v.onFalse);
+      else if (is(t, /^EmptyReceiverEvent$/)) this.run(t, v.onCall, a);
+      else if (is(t, /IfEvent$/)) { const holds = (x) => { const n = this.node(this.ref(t, x.target)); return !n || n.on === !x.isInverted; }, l = v.statementsToPass || []; this.run(t, (v.questionStatement ? l.some(holds) : l.every(holds)) ? v.onSuccess : v.onFail); }
+      else this.tell("signal", t, a);
+    }
+    // The event a receiver keeps for a reference, or its default.
+    hard(t, r, given) { if (!t || !t.v) return; const x = (t.v.targetEvents || []).find((y) => same(y.reference, r)); this.run(t, x ? x.genericEvent || x.onEvent : t.v.defaultReaction, given === undefined ? r : given); }
+    // Turns a game object on or off, and tells what is under it.
+    active(n, yes) { yes = !!yes; if (!n || n.on === yes) return; n.on = yes; if (!n.up || this.live(n.up)) this.woke(n, yes); this.tell("stale"); }
+    woke(n, yes) { for (const c of n.comps) this.enabled(c, yes); for (const k of n.kids || []) if (k.on) this.woke(k, yes); }
+    enabled(c, yes) {
+      const v = c.v || {};
+      if (is(c, /^GenericOnEnable$/)) { if (v.useUnityFunctionality && c.on) this.run(c, yes ? v.onEnable : v.onDisable); }
+      else if (is(c, /CoolDownHelper$/)) { if (!yes && !v.ignoreDisablingWhileCooldown) this.stop(c); }
+      this.tell("woke", c, yes);
+    }
+    // Hangs a game object under another, or under none.
+    move(n, up) { if (!n) return; const was = this.live(n); if (n.up) n.up.kids.splice(n.up.kids.indexOf(n), 1); n.up = up || null; if (up) up.kids.push(n); if (this.live(n) !== was) this.woke(n, !was); this.tell("stale"); }
+    canvas(t, yes) {
+      const n = this.node(t), v = t.v, k = this.ref(t, v.canvas) || (n && n.comps.find((c) => c.cls === "Canvas")); if (k && k.cls === "Canvas") k.on = !!yes;
+      if (yes) this.active(v.allowGameObjectHandling ? n : this.node(k) || n, v.enableOnEnable !== 0 && v.enableOnEnable !== false); else if (v.allowGameObjectHandling) this.active(n, false);
+      const g = this.node(this.ref(t, v.canvasGroupTarget)); if (g && yes) g.alpha = 1; const more = this.ref(t, v.additionalEnableCalls); if (more) this.event(more, !!yes); else if (v.additionalEnableCalls) this.run(t, v.additionalEnableCalls, !!yes); this.tell("stale");
+    }
+    smooth(t, yes, secs) { const g = this.node(this.ref(t, t.v.canvasGroupTarget)) || this.node(t); this.stop(t); this.tell("glide", g, secs, yes ? 0 : undefined); if (yes) { this.canvas(t, true); return; } if (g) g.alpha = 0; this.after(t, secs, () => { this.canvas(t, false); }); this.tell("stale"); }
+    cooldown(t, secs) {
+      const v = t.v; if (!v.ignoreActiveSelf && !this.node(t).on) return; if (this.cool.has(t) && !v.allowMultiCooldown) return;
+      this.run(t, v.onCooldownStart); this.after(t, secs, () => { if (v.allowFinishOnDisabled || this.live(this.node(t))) { this.run(t, v.onCooldownUpdate, 1); this.run(t, v.onCooldownEnd); } });
+    }
+    /* what moves or fades goes to where it ends, which the page lets glide */
+    paint(t, a) { const g = t && t.v; if (g && g.m_fontColor) g.m_fontColor.a = a; else if (g && g.m_Color) g.m_Color.a = a; else if (t && this.node(t)) this.node(t).alpha = a; this.tell("stale"); }
+    tween(t, i) {
+      const x = (t.v.tweens || [])[i | 0]; if (!x) return; const on = this.ref(t, t.v.targetRenderer || t.v.targetObject || t.v.targetAudioSource), n = this.node(on), secs = x.duration || x.speed || 0, c = x.tweenMainCalls || {}; this.stop(t);
+      this.run(t, c.firstUseableEvent);
+      if (is(t, /ReferenceTweener$/)) { const to = this.node(this.ref(t, x.targetReference)); if (n && to) { this.tell("glide", n, secs); place(n, to); } }
+      else if (is(t, /VolumeTweener$/)) this.tell("sound", on, "to", x.fadeTargetValue, secs);
+      else if (is(t, /CanvasGroupTweener$/)) { this.tell("glide", n, secs, x.setStartValueOnStart ? x.fadeStartValue : undefined); if (n) n.alpha = x.fadeTargetValue; }
+      else if (is(t, /GraphicTweener$/)) { this.tell("glide", n, secs); this.paint(on, x.fadeTargetValue); }
+      this.tell("stale"); this.after(t, (x.delay || 0) + secs, () => this.run(t, c.secondUseableEvent));
+    }
+    // A plain tweener's fade or growth: times goes there (and back), -1 for ever; both: there and back again.
+    blink(t, times, both) {
+      const v = t.v, scale = /ScaleTweener$/.test(t.cls), on = this.ref(t, v.targetGroup || v.targetRenderer || v.targetRect || v.targetAudioSource), n = this.node(on); if (!n || /PosTweener|RotTweener/.test(t.cls)) return;
+      const k = scale ? "scale" : "fade", num = (x) => (typeof x === "object" && x ? x.x : x), a = num(v[k + "DefaultValue"]) || 0, b = num(v[k + "TargetValue"]) || 0, back = both || (v[k + "LoopType"] === 1 && times % 2 === 0), last = times < 0 || back ? a : b;
+      if (/Audio/.test(t.cls)) { this.tell("sound", on, "to", last, v.fadeSpeed); return; }
+      if (scale) n.sc = [last, last]; else this.paint(on.cls === "CanvasGroup" ? n : on, last); this.tell("blink", n, { what: scale ? "scale" : "opacity", a, b, secs: v[k + "Speed"] || 0, wait: v[k + "Delay"] || 0, times: both ? 2 : times }); this.tell("stale");
+    }
+    still(t, reset) {
+      const v = t.v, scale = /ScaleTweener$/.test(t.cls), on = this.ref(t, v.targetGroup || v.targetRenderer || v.targetRect), n = this.node(on); if (!n || /PosTweener|RotTweener/.test(t.cls)) return; this.tell("blink", n, null);
+      if (reset) { const x = scale ? v.scaleDefaultValue : v.fadeDefaultValue, a = typeof x === "object" && x ? x.x : x || 0; if (scale) n.sc = [a, a]; else this.paint(on.cls === "CanvasGroup" ? n : on, a); } this.tell("stale");
+    }
+
+    /* what is kept: a value of the whole game, or of its chapter */
+    box(t) { return this.o.saves[t.v.saveTarget ? "main" : "chap"]; }
+    get(t) { return this.box(t)[t.v.useableSaveReferenceTag] || ""; }
+    set(t, s) { this.box(t)[t.v.useableSaveReferenceTag] = s; }
+
+    /* from one scene to the other: the value goes to the other's receivers of the same link */
+    transmit(t, link) { const k = link.from ? this.keyOf(link.from, link.p) : this.key(link); for (const x of (t.v && t.v.transmitterList) || []) if (this.keyOf(t, x.linkReference) === k) { const was = this.link; this.link = k; this.run(t, x.targetEvent); this.link = was; } }
+    receive(t, kind, link, value) { for (const x of (t.v && t.v[kind + "Receivers"]) || []) if (this.keyOf(t, x.linkReference) === link) this.run(t, x.targetEvent, value); }
+
+    /* a contact of the story that waits for something: sub is what it was started with, given back once it comes */
+    start(t, arg) { t.sub = arg || ""; this.tell("sub", this.key(t), t.sub); this.hard(this.ref(t, t.v && t.v.onStartAddition), t.sub); }
+    try(t, r, yes) { if (!t.sub || (r !== undefined && r !== t.sub)) return; this.hard(this.ref(t, t.v && t.v.onFinalCallAddition), t.sub); this.final(t, yes); }
+    final(t, yes) { t.sub = ""; this.tell("sub", this.key(t), ""); this.tell("final", this.key(t), yes); }
+
+    /* its states: what hangs on the coming to one, or on its leaving */
+    enter(st) { this.st = st; for (const t of [...this.hung]) this.attached(t, "enableContainer"); }
+    leave() { this.st = null; for (const t of [...this.hung]) this.attached(t, "disableContainer"); }
+    attached(t, k) { const x = t.v[k]; if (x) this.run(t, x.eventToAttach); }
+    asks(t) { const v = t.v, st = this.st || {}; return is(t, /InspectRelatedEnableCondition$/) ? !!st.on && this.ref(t, v.targetEnabler) === st.on : is(t, /PathRelatedEnableCondition$/) ? st.path !== undefined && st.path === v.trackablePathReference : !this.st; }
+
+    // The waiting contacts of the story, by key, that the events of these things can come to end.
+    reach(from) {
+      const out = new Set(), seen = new Set(), todo = [...from], into = /GenericOnEnable|Receiver|GenericSwitch|CoolDown|ContactSubStateWatcher|StateAttachment|EnableCondition|IfEvent|LinkHandler|Countdown/;
+      const events = (v, f, deep) => { if (!v || typeof v !== "object" || deep > 6) return; if (v.m_PersistentCalls) f(v); else for (const x of Array.isArray(v) ? v : Object.values(v)) events(x, f, deep + 1); };
+      const add = (t) => { if (t && t.cls && !seen.has(t) && is(t, into)) { seen.add(t); todo.push(t); } };
+      for (const t of from) seen.add(t);
+      while (todo.length) { const t = todo.pop(); events(t.v || t, (ev) => { for (const q of list(ev)) { const x = this.ref(t.c || t, q.m_Target), a = q.m_Arguments || {}; if (!x) continue; if (DONE.test(q.m_MethodName)) out.add(this.key(x)); add(x); if (q.m_Mode === 2) add(this.ref(t.c || t, a.m_ObjectArgument)); } }, 0); if (is(t, /ContactSubStateWatcher$/)) for (const k of ["onStartAddition", "onFinalCallAddition"]) add(this.ref(t, t.v[k])); }
+      return out;
+    }
+  }
+
+  const place = (n, to) => { for (const k of ["am", "aM", "pos", "size", "piv", "sc", "rot"]) n[k] = Array.isArray(to[k]) ? to[k].slice() : to[k]; };
+  const texts = (w, t) => (t.v.useTranslation === false ? t.v.locaReference : w.tell("text", t.v.locaReference)) || "{0}", put = (w, t, s) => w.tell("say", w.ref(t, t.v.textTarget), s);
+  const saved = (f) => (w, t, a) => { const s = f(w.get(t), a == null ? "" : String(a), w); if (s != null) w.set(t, s); };
+  const pass = (kind) => (w, t, a) => w.tell("send", t, kind, w.link, a && typeof a === "object" && "help" in a ? a.help : a);
+  /* The methods the events call, by name: (the world, the thing, the value). */
+  const DO = {
+    SetActive: (w, t, a) => w.active(w.node(t), a), CallEvent: (w, t, a) => w.event(t, a), CallEvents: (w, t, a) => w.event(t, a),
+    CallListedGenericEnables: (w, t) => { for (const x of t.v.goeTargets || []) { const g = w.ref(t, x.target); if (g) w.event(g, !!x.callBool); } },
+    set_IsOn: (w, t, a) => { t.v.isOn = !!a; }, set_enabled: (w, t, a) => { t.on = !!a; w.tell("stale"); }, set_UsesUntyFunctionality: (w, t, a) => { t.v.useUnityFunctionality = !!a; },
+    set_interactable: (w, t, a) => { if (t.cls === "CanvasGroup") t.off = !a; else t.v.m_Interactable = !!a; w.tell("stale"); }, set_blocksRaycasts: (w, t, a) => { t.through = !a; }, set_alpha: (w, t, a) => { const n = w.node(t); if (n) n.alpha = a; w.tell("stale"); },
+    set_text: (w, t, a) => w.tell("say", t, a), set_sprite: (w, t, a) => w.tell("sprite", t, a), set_isOn: (w, t, a) => { if (t.v.m_IsOn === !!a) return; t.v.m_IsOn = !!a; w.tell("stale"); w.run(t, t.v.onValueChanged, !!a); },
+    EnableCanvas: (w, t, a) => w.canvas(t, a), SmoothEnable: (w, t, a) => w.smooth(t, true, a), SmoothDisable: (w, t, a) => w.smooth(t, false, a),
+    StartCooldown: (w, t, a) => w.cooldown(t, a), KillCooldown: (w, t) => { w.stop(t); }, TryRestartCooldown: (w, t, a) => { w.stop(t); w.cooldown(t, a); },
+    StartTweenWithId: (w, t, a) => w.tween(t, a), StopResetStartWithId: (w, t, a) => w.tween(t, a), StopTweens: (w, t) => { w.stop(t); }, StopTweensWithIdReset: (w, t) => { w.stop(t); },
+    StopResetStart: (w, t, a) => w.blink(t, a === undefined ? 1 : a), StopResetStartFade: (w, t, a) => w.blink(t, a === undefined ? 1 : a), StartBlinking: (w, t, a) => w.blink(t, a === undefined ? 1 : a), StartScaling: (w, t, a) => w.blink(t, a === undefined ? 1 : a),
+    OneTimeTimedRewindFade: (w, t) => w.blink(t, 1, true), OneTimeTimedBoth: (w, t) => w.blink(t, 1, true), StopAndResetFading: (w, t) => w.still(t, true), StopAndResetScaling: (w, t) => w.still(t, true), StopTween: (w, t, a) => w.still(t, !!a),
+    Count: (w, t) => { const v = t.v; t.count = (t.count || v.counter || 0) + 1; if (t.count >= (v.countDown || 5) && !t.done) { if (v.clearEventOnFinish) t.done = true; w.run(t, v.onFinish); } },
+    // (one kind has each of its events once before any comes again)
+    TryCallRndEvent: (w, t) => { const l = t.v.eventList || [], once = is(t, /GuaranteedFullRandom/); if (!l.length) return; if (!t.left || !t.left.length) t.left = [...l]; const i = Math.floor((w.tell("rnd") || 0) * t.left.length), x = t.left[i]; if (once) t.left.splice(i, 1); w.run(t, x.onEvent || x); },
+    ManuallyHardCallFromReferences: (w, t, a) => w.hard(t, a), ManuallyCallFromReferences: (w, t, a) => w.hard(t, a), ManuallyCallFromList: (w, t, a) => w.hard(t, a),
+    FillTextTarget: (w, t, a) => put(w, t, fill(texts(w, t), a == null ? "" : a)), FillTextTargetWithExpliciteTerm: (w, t, a) => put(w, t, w.tell("text", a)), FillLocalizedTextTargetWithAdditionalLocRef: (w, t, a) => put(w, t, fill(texts(w, t), w.tell("text", a))),
+    UseTypeWritingTextTween: (w, t) => { put(w, t, w.tell("text", t.v.locaReference)); w.active(w.node(w.ref(t, t.v.textTarget)), true); },
+    SetParent: (w, t, a) => w.move(w.node(t), a && a.from ? null : w.node(a)), ApplyFrom: (w, t, a) => { const n = w.node(w.ref(t, t.v.rectTransTarget)), to = a && a.v && w.node(w.ref(a, a.v.rectTransTarget)); if (n && to) { place(n, to); w.tell("stale"); } },
+    CallButtonClickViaScript: (w, t, a) => { if (a && a.v) w.run(a, a.v.m_OnClick); },
+    Play: (w, t) => w.tell("sound", t, "play"), Pause: (w, t) => w.tell("sound", t, "pause"), Stop: (w, t) => w.tell("sound", t, "stop"), TryPlayAudioSource: (w, t, a) => w.tell("sound", a, "play"), CallSoundEffect: (w, t) => w.tell("effect", t),
+
+    set_CommunicationHelp: (w, t, a) => { t.help = a; }, CallTransmission: (w, t, a) => { if (a) w.transmit(t, a); }, ContactLinkedString: pass("string"), ContactLinkedInt: pass("int"), ContactLinkedBool: pass("bool"), ContactLinkedUnityObject: pass("object"),
+    CallGenericEnableWithConnectionStatus: (w, t, a) => { if (a && a.v) w.event(a, !!w.tell("joined", t)); }, StartLinkingSceneProcess: (w, t) => w.tell("link", t, true), StartRemovingSceneProcess: (w, t) => w.tell("link", t, false), StartEnablingToast: (w, t) => w.tell("note", t),
+    TryStartTheState: (w, t, a) => w.tell("open", a, false), SoftTryStartTheState: (w, t, a) => w.tell("open", a, true), ForcePreviousState: (w, t) => w.tell("leave", t),
+    AttachEvents: (w, t) => { w.hung.add(t); }, DetatchEvents: (w, t) => { w.hung.delete(t); }, TryCallEnableEventsManually: (w, t) => { if (w.st) w.attached(t, "enableContainer"); }, TryCallStateRelatedEvent: (w, t) => { if (w.asks(t)) w.run(t, t.v.onSuccess); },
+
+    SetChapterSaveData: saved((s, a) => a), TryCreateSpecialForumContent: saved((s, a) => (s ? null : a)),
+    ManipulateMainSaveString: saved((s, a, w) => (!s && !w.old ? null : s.includes(";") ? a + s.slice(s.indexOf(";")) : a)),
+    ManipulateFirstSubSaveString: saved((s, a, w) => (!s && !w.old ? null : (s.includes(";") ? s.slice(0, s.indexOf(";")) : s) + ";" + a)),
+    ManipulateSpecialForumContent: saved((s, a, w) => (!s && !w.old ? null : a + s.slice(1))),
+    FillSceneLinkStringCommunicationHelper: (w, t, a) => { if (a) a.help = w.get(t); },
+    CallFinalContactDecision: (w, t, a) => w.final(t, a !== false), TryCallFinalContactDecision: (w, t, a) => w.try(t, a, true), TryCallAlternativeFinalContactDecision: (w, t, a) => w.try(t, a, false),
+    CallUsableContactEvent: (w, t) => w.tell("again", w.key(t)),
+  };
+
+  /* The talk of a side scene: its own graph, played by the main story's engine, each of its paths a lane. s is kept: {play, log: what was said on each}.
+     o: {start(contact), event(name), now()}: a contact waits till pass(yes). */
+  class Talk {
+    constructor(E, s, o) {
+      this.E = E; this.s = s; this.o = o; const P = (this.P = E.play(s.play)); if (!s.log) s.log = {}; P.times = (p, n) => [n.kind === "wait" ? n.secs * 1000 : 0, 0];
+      P.callback = (p, x, n) => { p.w = x.n + 1; this.at = p; o.start(n.flag, n.arg); };
+      this.paths = [...P.ep.nodes.keys()].filter((k) => P.ep.nodes[k].kind === "progress");
+      if (!s.play) { P.now = P.last = o.now(); P.begin(); }
+      s.play = P.s;
+    }
+    path(k) { return this.paths.find((i) => this.P.ep.nodes[i].flag === k); }
+    lane(k) { return this.P.s.p.find((p) => p.k === k) || null; }
+    // Puts the paths that its start does not lead to where they begin.
+    open() { for (const i of this.paths) if (!this.lane(this.P.ep.nodes[i].flag)) this.P.add({ n: i, from: -1, prev: -1 }); }
+    // Goes on with all whose time has come: true if something was said.
+    go() { const P = this.P, now = this.o.now(); P.now = Math.max(P.now, now); let n = 0, any = false; for (;;) { const p = P.next(); if (!p || p.due > now || ++n > 5000) break; P.step(p); any = this.take() || any; } return any; }
+    // Goes on in one path till it has said one thing more: false at its end.
+    step(k) { const P = this.P, p = this.lane(k); P.now = Math.max(P.now, this.o.now()); for (let n = 0; p && p.q.length && n < 500; n++) { P.step(p); if (this.take()) return true; } return false; }
+    ended(k) { const p = this.lane(k); return !!p && !p.q.length && !p.a && !p.w; }
+    // (when the next thing comes, or 0)
+    next() { const p = this.P.next(); return p ? p.due : 0; }
+    take() {
+      const l = this.P.lines; this.P.lines = []; let any = false;
+      for (const x of l) {
+        if (x.side) { if (x.side.event && this.o.event(x.side.event)) any = true; if (x.side.end) this.o.end(x.side.end); continue; }
+        if (!x.k || x.sys || (x.words == null && !x.media)) continue; any = true; const e = { say: x.words == null ? "" : x.words, at: x.at }; if (x.who >= 0) e.w = x.who; if (x.media) e.m = this.E.g.media.indexOf(x.media); if (x.pic) e.p = x.pic; if (x.me) e.me = 1; (this.s.log[x.k] || (this.s.log[x.k] = [])).push(e);
+      }
+      return any;
+    }
+    offers(k) { return this.P.offers().filter((o) => o.p.k === k && o.kind === "reply"); }
+    answer(o) { const P = this.P, now = this.o.now(); P.now = Math.max(P.now, now); (this.s.log[o.p.k] || (this.s.log[o.p.k] = [])).push({ me: 1, say: P.offerText(o), at: now }); P.take(o); this.go(); }
+    // The contact asked for now is over, or each that waits is asked again.
+    pass(yes) { const p = this.at; if (p && p.w) { this.at = null; this.P.solved(p, yes); } }
+    again(f) { for (const p of [...this.P.s.p]) if (p.w) { this.at = p; f(this.P.node(p.w - 1).flag); } this.go(); }
+  }
+
+  // The state of the forum in what is kept of it: the first digit; what follows the first ";" is left as it is.
+  const stage = (s) => { const n = parseInt((s || "")[0], 10); return n >= 0 ? n : 0; };
+  return { World, Talk, DO, stage, list, is, fill, clamp };
+})();
+
 /* ---------- a chat game made with Unity (its story a graph of nodes), started and kept by the player ---------- */
 const UNI_PATH = /(?:^|\/)assets\/(?:bin\/Data\/(data\.unity3d|[^/]+\.resource|Managed\/Metadata\/global-metadata\.dat)|(.+\.mp4))$/, UNI_CODE = /(?:^|\/)lib\/arm64-v8a\/lib(il2cpp|unity)\.so$/, UNI_MEDIA = /(?:^|\/)media\/([^/]+\/.+\.mp4)$/i; // (the last: the folder of videos the app downloads)
 const UNI_SCREENS = new Set(["GameUI", "ContactOverviewUI", "SingleChatUI", "GroupChatUI", "ChatPoolManager", "OverviewPoolManager", "DecissionPoolManager", "PhoneCallUI", "InspectingMediaUI", "InspectingProfileUI", "MediaProfilContentManager", "PlayerProfileUI"]);
@@ -17185,16 +17406,21 @@ async function uniSelect(cands, progress) {
 
 /* its pictures and fonts, read from its files when they are first shown */
 class UniPictures {
-  constructor(b, lang, done) { this.b = b; this.lang = lang; this.done = done; this.made = new Map(); this.fonts = new Map(); this.urls = []; this.queue = Promise.resolve(); }
+  constructor(b, lang, done) { this.b = b; this.lang = lang; this.done = done; this.made = new Map(); this.sheets = new Map(); this.fonts = new Map(); this.urls = []; this.queue = Promise.resolve(); }
   link(blob) { const u = URL.createObjectURL(blob); this.urls.push(u); return u; }
   stop() { for (const u of this.urls) URL.revokeObjectURL(u); for (const f of this.fonts.values()) if (f && f.face) document.fonts.delete(f.face); this.made.clear(); }
   emoji(s) { return s; }
   sprite(f, o) {
     const k = f.name + ":" + o.id; let q = this.made.get(k); if (q) return q;
     let s; try { s = PIX.sprite(f, o); } catch (e) { return null; }
-    const x = s.tex.id ? this.b.at(f, s.tex) : null; if (!x && !s.count) return null;
-    q = x ? this.shown({ w: s.w, h: s.h, border: s.border, ppu: s.ppu }, () => PIX.part(this.b, x[0], x[1], s.part)) : { w: s.w, h: s.h, border: s.border, ppu: s.ppu, tints: new Map(), url: (c) => { const t = c.slice(0, 3).join(); if (!q.tints.has(t)) q.tints.set(t, this.link(new Blob([PIX.drawing(s, [c[0], c[1], c[2], 1])], { type: "image/svg+xml" }))); return q.tints.get(t); } };
+    const on = s.tex.id ? null : this.sheet(f, s), x = s.tex.id ? this.b.at(f, s.tex) : on && this.b.at(on.f, on.tex); if (!x && !s.count) return null;
+    q = x ? this.shown({ w: s.w, h: s.h, border: s.border, ppu: s.ppu }, on ? async () => PIX.pad(await PIX.part(this.b, x[0], x[1], on.part), ...[s.w * on.k, s.h * on.k, on.off[0] * on.k, on.off[1] * on.k].map(Math.round)) : () => PIX.part(this.b, x[0], x[1], s.part)) : { w: s.w, h: s.h, border: s.border, ppu: s.ppu, tints: new Map(), url: (c) => { const t = c.slice(0, 3).join(); if (!q.tints.has(t)) q.tints.set(t, this.link(new Blob([PIX.drawing(s, [c[0], c[1], c[2], 1])], { type: "image/svg+xml" }))); return q.tints.get(t); } };
     this.made.set(k, q); return q;
+  }
+  // Where a sprite is on the sheet it was packed on; null when it is not, or lies turned there or among others' corners.
+  sheet(f, s) {
+    const x = s.atlas && s.atlas.id ? this.b.at(f, s.atlas) : null; if (!x) return null; const k = x[0].name + ":" + x[1].id; if (!this.sheets.has(k)) { let m = null; try { m = PIX.atlas(x[0], x[1]); } catch (e) { /* drawn from its triangles */ } this.sheets.set(k, m); }
+    const m = this.sheets.get(k), d = m && m.get(s.key); return d && (d.how & 63) === 3 ? { ...d, f: x[0] } : null; // (packed, as a rectangle, not turned)
   }
   whole(f, o) { const k = f.name + ":" + o.id; let q = this.made.get(k); if (!q) { const t = PIX.texture(f, o); this.made.set(k, (q = t.w && t.h ? this.shown({ w: t.w, h: t.h, border: [0, 0, 0, 0], ppu: 100 }, () => PIX.part(this.b, f, o, null)) : null)); } return q; }
   // A picture of pixels: read once, one after the other, and coloured as asked.
@@ -17271,12 +17497,12 @@ async function uniStart(kept, lang) {
   const S = (UC.S = kept || { v: 1, s: undefined, now: 0, at: Date.now(), log: {}, read: {}, talk: {}, pics: {}, prof: {}, state: {} }); S.lang = lang;
   const P = (UC.P = UC.E.play(S.s)); if (S.s) { P.now = P.last = S.now; UC.from = S.at - S.now; } else { UC.from = Date.now(); P.begin(); }
   if (!S.places) S.places = uniPlaces(); uniShelfOld(); S.s = P.s; UC.on = true; UC.view = { at: "list" }; UC.shut = false; UC.placed = 0;
-  if (UC.st.scene) { await uniMapRead(); if (UC.S !== S) return; uniStoreAdd(); }
+  if (UC.st.scene) { await uniMapRead(); if (UC.S !== S) return; uniStoreAdd(); await sideRead(); if (UC.S !== S) return; }
   UC.opened = Date.now(); UC.news = null; if (UC.st.scene) uniScreen(); else uniPlain(); $("#start").hidden = true; $("#app").hidden = true; uniTick(); uniShow();
 }
 function uniStop(again) {
   if (UC.on) uniKeep(true);
-  dayStop(); if (UC.plain) { UC.plain = null; CHATLOOK.stop(); } UC.on = false; clearTimeout(UC.timer); clearTimeout(UC.saver); UC.saver = 0; uniQuiet();
+  dayStop(); sideStop(); if (UC.plain) { UC.plain = null; CHATLOOK.stop(); } UC.on = false; clearTimeout(UC.timer); clearTimeout(UC.saver); UC.saver = 0; uniQuiet();
   if (UC.pics) UC.pics.stop(); if (UC.snd) UC.snd.close(); UC.snd = null; if (UC.box) UC.box.remove(); Object.assign(UC, { pics: null, box: null, ui: null, P: null, E: null, S: null, L: null, call: null, note: null, look: null, noted: null, shelf: null, shelved: null, map: null, over: 0, overH: 0 });
   UC.tune = null; if (!again) Object.assign(UC, { files: null, st: null, b: null, begun: false });
 }
@@ -17291,7 +17517,7 @@ function uniTick() {
   for (;;) {
     if (UC.call) break; // (a call is on: the story goes on after it)
     const p = P.next();
-    if (!p) { if (!P.offers().length && !P.s.d) { if (P.release()) { dirty = true; uniLines(); continue; } } break; }
+    if (!p) { if (!P.offers().length && !P.s.d) { if (P.release(sideHeld())) { dirty = true; uniLines(); continue; } } break; }
     if (p.due > now || ++n > 5000) break;
     dirty = true; const end = P.step(p); uniLines();
     if (end) { if (P.chapter()) { UC.S.s = P.s; P.begin(); uniChapter(); } else uniEnd(); }
@@ -17307,6 +17533,7 @@ function uniLines() {
     if (x.status !== undefined) { if (x.who >= 0) S.state[x.who] = x.status; continue; }
     if (x.shelf) { uniShelve(x.shelf); continue; }
     if (x.place) { if (!(x.place in S.places)) { S.places[x.place] = 1; uniStoreAdd(); if (!x.quiet && uniNow() - x.at < 60000) UC.placed = Date.now() + 1000 * UC.stay; } continue; }
+    if (x.side) { sideLine(x.side, UC.from + x.at); continue; }
     if (x.glitch) { (S.cues || (S.cues = {}))[x.glitch.k] = x.glitch.sound; continue; }
     const k = (x.ev && x.ev.path >= 0 ? UC.E.key(P.ep, x.ev.path) : x.k) || "", e = { say: x.words == null ? "" : x.words, at: UC.from + x.at }; if (x.who != null && !x.sys) e.w = x.who;
     if (x.media) { e.m = UC.st.game.media.indexOf(x.media); if (x.profile == null && x.who >= 0 && !x.me) uniShelve({ w: x.who, m: e.m, sent: true }); }
@@ -17319,6 +17546,7 @@ function uniLines() {
     uniPut(k, e); if (!UC.plain && document.hidden && e.at >= UC.opened && (x.call ? !x.dialled : !(e.v || e.me)) && !l.some((y) => y.skip && y.k === x.k)) (UC.news || (UC.news = [])).push({ k, e, w: x.who, call: x.call });
     if (x.call) { S.log[k][S.log[k].length - 1].m = UC.st.game.media.indexOf(x.call); if (!document.hidden && UC.V && UC.V.phone && Date.now() - e.at < 60000 && $("#start").hidden) uniCallStarts(x, k); }
   }
+  if (P.lines.length) uniLines();
 }
 // The browser's notification of what has just come while the page was hidden: who wrote and what, as its own
 // note of a message has it, or who calls, with the game's own words for that. A click opens the chat.
@@ -17464,7 +17692,7 @@ function uniDraw() {
     const o = chat ? uniOffers().filter((x) => x.p.k === k) : [], n = ui.node(D, D.v.targetCanvas); n.show(chat); ui.node(D, D.v.defaultActiveObject).show(!(UC.answers && o.length)); ui.node(D, D.v.answeringActiveObject).show(!!(UC.answers && o.length));
     { const w = ui.node(D, D.v.answerCursor); if (w) w.show(o.length > 0); } if (!o.length) UC.answers = false; if (o.length) uniAnswers(o); for (const q of ["timedAnswerCircle", "timedAnswerDetailCircle"]) { const m = ui.node(D, D.v[q]); if (m) m.show(false); }
   }
-  uniProfileDraw(view.at === "profile" ? view.w : -1); uniCallDraw(); uniNote(); uniMapDraw(view.at === "map" && !UC.call); ui.stale(); uniTune(); if (view.at === "chat" && !UC.call) uniCue(k);
+  uniProfileDraw(view.at === "profile" ? view.w : -1); uniCallDraw(); uniNote(); uniMapDraw(view.at === "map" && !UC.call); ui.stale(); sideHide(); uniTune(); if (view.at === "chat" && !UC.call) uniCue(k);
 }
 function uniState(w) { const s = UC.S.state[w]; return s || ""; }
 
@@ -17562,6 +17790,7 @@ function uniMenu() {
   row(chatSay("sound", "Audio"), "seg", [[chatSay("sound", "Sound") + ": " + chatOn(prefs.sound), () => { prefs.sound = !prefs.sound; savePrefs(); if (!prefs.sound) uniQuiet(); uniMenu(); }, prefs.sound ? "on" : ""],
     [chatSay("music", "Music") + ": " + chatOn(prefs.music), () => { prefs.music = !prefs.music; savePrefs(); uniTune(); uniMenu(); }, prefs.music ? "on" : ""]]);
   uniThemeRow(row); uniNotify(row, uniMenu); if (Object.keys(UC.S.places).length && uniMapOf()) row(chatSay("map", "Map"), "list", [[chatSay("openMap", "Open the map"), () => { closeMenu(); uniMap(); }]]);
+  sideRows(row);
   row(chatSay("files", "Game files"), "list", [[chatSay("other", "Load different files"), () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")],
     [chatSay("restart", "Reset progress"), async () => { closeMenu(); if (!(await confirmBox(chatSay("eraseAsk", "Erase all progress in this story and start again?"), chatSay("restartYes", "Reset"), chatSay("cancel", ""), true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); }, "danger"]]);
   const c = el("button", "btn close", chatSay("close", "Close")); c.addEventListener("click", closeMenu); sh.appendChild(c); $("#menu").hidden = false;
@@ -17586,6 +17815,7 @@ function uniNav(n) {
   const { ui, V } = UC; if (n && n === ui.node(V.list, V.list.v.navigationBarButton)) { UC.view = { at: "list" }; uniDraw(); }
   else if (n && V.own && n === ui.node(V.own, V.own.v.navigationBarButton)) openMenu(); // (its settings: the player's own)
   else if (n && V.more && n === ui.node(V.more, V.more.v.navigationBarButton) && Object.keys(UC.S.places).length && uniMapOf()) uniMap(); // (of the apps it lists, the one shown here)
+  else if (n && V.more && n === ui.node(V.more, V.more.v.navigationBarButton) && sideWaits()) sideOpen(sideWaits().L.on);
   else uniTell("That part of the game is not in this player.");
 }
 function uniBack() { UC.view = UC.view.from || { at: "list" }; uniDraw(); }
@@ -17620,7 +17850,7 @@ function uniTune() {
 function uniCue(k) { const q = UC.S.cues; if (!q || !q[k] || document.hidden || !$("#start").hidden) return; const x = uniPic(q[k]); delete q[k]; uniKeep(); if (x && prefs.sound) UC.snd.play(x); }
 function uniClick(n) { if (!UC.V) return; const c = n.comps.find((x) => x.cls === "EverSoundComponent" && x.v.type === 2), l = c && UC.V.sound && UC.V.sound.v.soundeffects, s = l && l[c.v.soundEffectId]; if (s) uniSound(s.name); }
 // A sound source of the scene turned on: its clip, again and again if it is set so.
-function uniSource(id) { const f = UC.V.game.f, o = f.byId.get(id); if (!o || o.cls !== 82) return null; const c = f.cur(o); c.ptr(); c.u8(); c.align(); c.ptr(); const clip = c.ptr(); c.u8(); c.align(); const vol = c.f32(); c.f32(); return { clip: UC.b.at(f, clip), o: { vol, loop: !!c.u8() } }; }
+function uniSource(id, f = UC.V.game.f) { const o = f.byId.get(id); if (!o || o.cls !== 82) return null; const c = f.cur(o); c.ptr(); c.u8(); c.align(); c.ptr(); const clip = c.ptr(); c.u8(); c.align(); const vol = c.f32(); c.f32(); return { clip: UC.b.at(f, clip), o: { vol, loop: !!c.u8() } }; }
 
 /* a clip with its subtitles, or the subtitles alone, at their own pace */
 function uniSpeak(f, on) {
@@ -17729,8 +17959,7 @@ function uniMapMake() {
   for (const c of all.sort((p, q) => p.z - q.z)) { const u = c.mode === 2 ? W : O, n = u.make(f, c.g, own), s = n.get("CanvasScaler"); if (c.mode === 2 && s) s.v.m_UiScaleMode = 0; u.dress(n); u.roots.push(n); }
   for (const r of O.roots) { uniWords(r); for (const c of r.all("CanvasManager")) c.n.show(false); }
   W.draw = () => { for (const r of W.roots) { W.root(r, r.size[0], r.size[1]); W.paint(r, world, m.q); } };
-  const cam = f.byId.get(M.v.mapCamera.id); if (cam) { const c = f.cur(cam); c.ptr(); c.u8(); c.align(); c.i32(); const [R, G, B] = c.floats(4); box.style.background = UGUI.css([R, G, B, 1]); c.skip(88); m.see = 2 * Math.tan(c.f32() * Math.PI / 360); } // (how much is seen from a height of 1)
-  const mv = f.mono(f.byId.get(M.v.movement.id)), ms = IL2.decode(lay(b.script(f, mv.script)), mv.c); m.mv = ms; m.at = { x: ms.camResetPos.x, y: ms.camResetPos.z, h: ms.camResetPos.y };
+  uniMapSee(m, f);
   uniRun(W, M, M.v.onRegularUIEnable); m.spots = [];
   const news = () => { for (const e of M.v.additionalReferenceEvents || []) { const s = UC.S.places[e.reference]; if (s !== undefined) uniRun(W, M, s ? e.genericEvents.firstUseableEvent : e.genericEvents.secondUseableEvent); } }; news();
   const pre = W.node(M, M.v.spotButtonPool.prefab), home = pre && pre.up;
@@ -17740,9 +17969,14 @@ function uniMapMake() {
   }
   uniMapMoves(m); return m;
 }
+// What the camera of a map's scene is like, and where it can go.
+function uniMapSee(m, f) {
+  const { b, lay } = UC, { M, box } = m, cam = f.byId.get(M.v.mapCamera.id); if (cam) { const c = f.cur(cam); c.ptr(); c.u8(); c.align(); c.i32(); const [R, G, B] = c.floats(4); box.style.background = UGUI.css([R, G, B, 1]); c.skip(88); m.see = 2 * Math.tan(c.f32() * Math.PI / 360); } // (how much is seen from a height of 1)
+  const mv = f.mono(f.byId.get(M.v.movement.id)), ms = IL2.decode(lay(b.script(f, mv.script)), mv.c); m.mv = ms; m.at = { x: ms.camResetPos.x, y: ms.camResetPos.z, h: ms.camResetPos.y };
+}
 // Where the camera is, kept within the bounds the game has for that height; and what it then sees, drawn.
-function uniMapPlace() {
-  const m = UC.map, { at, mv, M } = m, z = mv.zoomRange, w = UC.frame.clientWidth, h = UC.frame.clientHeight, [n, r] = [mv.camNearClampRect, mv.camFarClampRect], mix = (a, b, t) => a + (b - a) * t, fit = (v, a, b) => Math.max(a, Math.min(b, v)); if (!h) return;
+function uniMapPlace(m = UC.map) {
+  const { at, mv, M } = m, z = mv.zoomRange, w = UC.frame.clientWidth, h = UC.frame.clientHeight, [n, r] = [mv.camNearClampRect, mv.camFarClampRect], mix = (a, b, t) => a + (b - a) * t, fit = (v, a, b) => Math.max(a, Math.min(b, v)); if (!h) return;
   at.h = fit(at.h, z.min, z.max); const t = (at.h - z.min) / (z.max - z.min); at.x = fit(at.x, mix(n.x, r.x, t), mix(n.width, r.width, t)); at.y = fit(at.y, mix(n.y, r.y, t), mix(n.height, r.height, t));
   const q = h / (at.h * m.see), k = mix(M.v.spotScaleRange.min, M.v.spotScaleRange.max, t), [sw, sh] = m.W.roots[0].size; m.world.style.left = Math.round(w / 2 - (sw / 2 + at.x) * q) + "px"; m.world.style.top = Math.round(h / 2 - (sh / 2 - at.y) * q) + "px";
   if (m.q !== q || !m.drawn) { m.q = q; m.drawn = true; for (const s of m.spots) s.sc = [k, k]; m.W.stale(); } m.O.stale();
@@ -17751,10 +17985,10 @@ function uniMapMoves(m) {
   const on = new Map(), e = m.box; let far = 0, was = null; const spot = () => { const l = [...on.values()], r = UC.frame.getBoundingClientRect(); return { x: l.reduce((a, p) => a + p.x, 0) / l.length - r.left - r.width / 2, y: r.top + r.height / 2 - l.reduce((a, p) => a + p.y, 0) / l.length, d: l.length > 1 ? Math.hypot(l[0].x - l[1].x, l[0].y - l[1].y) : 0 }; };
   const zoom = (p, k) => { const { at, mv } = m, z = mv.zoomRange, h = Math.max(z.min, Math.min(z.max, at.h * k)), d = (at.h - h) / (at.h * m.q); at.x += p.x * d; at.y += p.y * d; at.h = h; };
   e.addEventListener("pointerdown", (v) => { if (m.card) return; v.stopPropagation(); if (!on.size) far = 0; on.set(v.pointerId, { x: v.clientX, y: v.clientY }); was = spot(); });
-  e.addEventListener("pointermove", (v) => { const p = on.get(v.pointerId); if (!p) return; far += Math.abs(v.clientX - p.x) + Math.abs(v.clientY - p.y); p.x = v.clientX; p.y = v.clientY; const s = spot(); if (far > 8) { if (!e.hasPointerCapture(v.pointerId)) e.setPointerCapture(v.pointerId); m.at.x -= (s.x - was.x) / m.q; m.at.y -= (s.y - was.y) / m.q; if (s.d && was.d) zoom(s, was.d / s.d); uniMapPlace(); } was = s; });
+  e.addEventListener("pointermove", (v) => { const p = on.get(v.pointerId); if (!p) return; far += Math.abs(v.clientX - p.x) + Math.abs(v.clientY - p.y); p.x = v.clientX; p.y = v.clientY; const s = spot(); if (far > 8) { if (!e.hasPointerCapture(v.pointerId)) e.setPointerCapture(v.pointerId); m.at.x -= (s.x - was.x) / m.q; m.at.y -= (s.y - was.y) / m.q; if (s.d && was.d) zoom(s, was.d / s.d); uniMapPlace(m); } was = s; });
   const up = (v) => { on.delete(v.pointerId); if (on.size) was = spot(); }; for (const n of ["pointerup", "pointercancel"]) e.addEventListener(n, up);
   e.addEventListener("click", (v) => { if (far > 8) { v.stopPropagation(); far = 0; } }, true);
-  e.addEventListener("wheel", (v) => { v.preventDefault(); if (m.card) return; const r = UC.frame.getBoundingClientRect(); zoom({ x: v.clientX - r.left - r.width / 2, y: r.top + r.height / 2 - v.clientY }, Math.exp(v.deltaY * (v.deltaMode ? 0.05 : 0.002))); uniMapPlace(); }, { passive: false });
+  e.addEventListener("wheel", (v) => { v.preventDefault(); if (m.card) return; const r = UC.frame.getBoundingClientRect(); zoom({ x: v.clientX - r.left - r.width / 2, y: r.top + r.height / 2 - v.clientY }, Math.exp(v.deltaY * (v.deltaMode ? 0.05 : 0.002))); uniMapPlace(m); }, { passive: false });
 }
 // What the game says of a place, with its pictures.
 function uniMapCard(m, s) {
@@ -17851,10 +18085,421 @@ function uniMediaIn(r, e, m) {
   const ui = UC.ui, own = ui.ref(r, r.v.thisGameObject) || r.n; own.show(!!m); if (!m) return; for (const q of ["premiumDisplay", "additionalPremiumBlock"]) { const z = ui.node(r, r.v[q]); if (z) z.show(false); }
   const im = ui.ref(r, r.v.pictureTarget) || ui.ref(r, r.v.previewTarget), s = uniPic(e.p); if (im && s) ui.put(im, s); if (im) uniFill(im);
   const title = UC.P.text(m.title), t = UC.P.written(m); if (r.v.headerTarget) ui.say(ui.ref(r, r.v.headerTarget), title || t.split("\n")[0]); const sl = ui.ref(r, r.v.progressBar), fill = sl && ui.node(sl, sl.v.m_FillRect); if (fill) fill.aM[0] = 0;
-  const go = m.kind === "audio" ? () => uniVoice(e, m, r) : () => uniLook(e, m); for (const b of own.all("Button")) b.n.tap = go; own.tap = go;
+  const go = m.kind === "audio" ? () => uniVoice(e, m, r) : () => { uniLook(e, m); sideHide(); }; for (const b of own.all("Button")) b.n.tap = go; own.tap = go;
 }
 // A picture that fills its frame, and no more, whatever its shape.
 function uniFill(im) { const up = im.n.up; im.n.sc.fill(1); im.n.hook = (n, x) => { const q = UC.ui.picture(im); if (!x || !q || !q.w || !up) return; const k = Math.max(up.w / q.w, up.h / q.h); n.w = q.w * k; n.h = q.h * k; n.x = (up.w - n.w) / 2; n.y = (up.h - n.h) / 2; }; }
+
+/* ---------- the side scenes of such a game: a forum and a phone, each a scene of its own, shown over the chats ---------- */
+// The main scene has a handler for each of them: what the story sends there and hears back. SIDES are those shown here, by the class
+// of their own handler; the story passes the others over, as Engine.puzzle says.
+const SIDES = [[/ForumMainHandler$/, "forum", (A, h) => sideForum(A, h)], [/PhoneMainHandler$/, "phone", (A, h) => sidePhone(A, h)]];
+const SIDE_CALLS = /^(CallEvents?|ManuallyHardCallFromReferences|set_CommunicationHelp|CallTransmission|ContactLinked\w+|(Try)?Call(Alternative)?FinalContactDecision|SetChapterSaveData|\w+SaveString|\w+SpecialForumContent|FillSceneLinkString\w+|(Soft)?Try(Start)TheState|ForcePreviousState|(Attach|Detatch)Events|TryCallEnableEventsManually|TryCallStateRelatedEvent|\w+LinkingSceneProcess|StartRemovingSceneProcess|CallGenericEnableWithConnectionStatus|StartEnablingToast|CallSoundEffect|set_IsOn|SetActive|(Start|Kill|TryRestart)Cooldown|CallUsableContactEvent)$/;
+const sideAfter = (secs, f) => { const t = setTimeout(f, secs * 1000); return () => clearTimeout(t); };
+// The things of a scene that none of the player's screens has made, by file and id: components and game objects, read as they are asked for.
+function sideThings(b, more) {
+  const got = new Map();
+  const at = (f, id) => {
+    const k = f.name + ":" + id; if (got.has(k)) return got.get(k); const o = f.byId.get(id), x = UGUI.index(f); if (!o) return null; let t = null;
+    if (o.cls === 1) { const g = x.go.get(id), u = g && g.tr && x.tr.get(g.tr.up); t = { f, id, name: g.name, on: g.on, up: null, kids: [], comps: [] }; got.set(k, t); t.up = u ? at(f, u.go) : null; }
+    else if (o.cls === 4 || o.cls === 224) t = at(f, x.tr.get(id).go);
+    else if (o.cls === 114) { const m = f.mono(o), s = b.script(f, m.script); if (!s) return null; let v = {}; try { v = IL2.decode(UC.lay(s), m.c); } catch (e) { return null; } t = { cls: s.cls, up: UC.line(s), on: m.on, v, f, id, c: null }; delete t.c; if (m.go.id) Object.defineProperty(t, "n", { get: () => at(f, m.go.id) }); }
+    else { t = { cls: "Native" + o.cls, on: true, v: {}, f, id }; if (o.cls < 400 && ![21, 28, 74, 83, 213, 49].includes(o.cls)) { const g = f.cur(o).ptr().id; Object.defineProperty(t, "n", { get: () => (more && more.get(f.name + ":" + g)) || at(f, g) }); } }
+    got.set(k, t); return t;
+  };
+  return { at, ref: (c, p) => { const f = p && p.id ? (p.f ? b.file(c.f.ext[p.f - 1] || "") : c.f) : null; return f ? at(f, p.id) : null; } };
+}
+const sideSaves = () => UC.S.side || (UC.S.side = { main: {}, chap: {}, sub: {}, kept: {}, seen: {}, e: UC.P.s.e });
+// Finds the side scenes of the game, and which contacts of each chapter wait for them.
+async function sideRead() {
+  UC.side = null; const { b, st, S } = UC, f = b.file(st.scene), T = sideThings(b), links = [], asks = [];
+  for (const o of f.objects) if (o.cls === 114) { const s = b.script(f, f.mono(o).script); if (s && s.cls === "GenericMainSceneLinkHandler") links.push(T.at(f, o.id)); else if (s && s.cls === "GenericInspectRelatedEnableCondition") asks.push(T.at(f, o.id)); }
+  const all = [];
+  for (const h of links) {
+    const sc = b.scenes().find((x) => x.path.endsWith("/" + h.v.sceneToLoad + ".unity")); if (!sc) continue; try { await b.load(sc.file); } catch (e) { continue; } const g = b.file(sc.file); if (!g) continue;
+    for (const o of g.objects) if (o.cls === 114) { const s = b.script(g, g.mono(o).script), k = s && SIDES.find((x) => x[0].test(s.cls)); if (k) { all.push({ h, f: g, kind: k[1], make: k[2], main: o.id }); break; } }
+  }
+  if (UC.S !== S || !all.length) return;
+  const R = new NODES.Reader(b, UC.lay), man = R.manager(), M = (UC.side = { all, T, eps: [], app: null });
+  const w = (M.w = new SIDE.World({ ref: T.ref, only: SIDE_CALLS, after: sideAfter, text: uniText, get saves() { return sideSaves(); }, open: (a, soft) => sideOpen(a, soft), leave: () => sideClose(), link: () => {}, joined: (t) => !!M.app && M.app.L.h === t,
+    send: (t, kind, link, v) => { if (M.app && M.app.L.h === t) M.app.hear(kind, link, v); }, sub: (k, v) => { const s = sideSaves().sub; if (v) s[k] = v; else delete s[k]; }, final: (k, yes) => { if (!w.old) UC.P.finished(k, yes); },
+    note: (t) => sideNote(t), effect: (t) => { if (!M.quiet && !M.late) uniEffect(t.v.soundEffectId); } }));
+  // what turns each on: the helper beside its handler
+  for (const L of all) { L.on = null; for (const id of UGUI.index(f).go.get(L.h.n.id).comps) { const t = T.at(f, id); if (t && t.cls === "GenericOnEnable" && SIDE.list(t.v.onEnable).some((q) => q.m_MethodName === "StartLinkingSceneProcess")) L.on = t; } }
+  M.links = all.filter((L) => L.on);
+  st.game.episodes.forEach((ep, e) => {
+    const c = R.at(man[0].f, man[1].chapters[e] && man[1].chapters[e].chapterTarget), h = c && T.at(c.f, c.id), refs = new Set(Object.values(ep.contacts).map((x) => x.ref).filter(Boolean)), of = (l) => new Set([...l].filter((k) => refs.has(k)));
+    const q = (M.eps[e] = { h, first: new Set(), held: new Set(), of: {} }); if (!h) return;
+    for (const L of M.links) for (const k of of(w.reach([L.h, ...asks.filter((t) => T.ref(t, t.v.targetEnabler) === L.on)]))) { q.first.add(k); q.of[k] = L; }
+    if (q.first.size) q.held = new Set([...q.first, ...of(w.reach((h.v.contacts || []).map((x) => ({ c: h, cls: "", v: { a: x.onStart, b: x.onEnd } })).concat((h.v.events || []).map((x) => ({ c: h, cls: "", v: { a: x.onEvent } })))))]);
+  });
+  for (const [k, v] of Object.entries((S.side || {}).sub || {})) { const i = k.lastIndexOf(":"), t = T.at(b.file(k.slice(0, i)), +k.slice(i + 1)); if (t) t.sub = v; }
+  const q = M.eps[UC.P.s.e]; if (S.s && q && q.first.size && (!S.side || S.side.e !== UC.P.s.e || !S.side.on)) sideOld(q);
+}
+// A game kept by an older page: what its chapter has sent to the side scenes so far is done over, quietly.
+function sideOld(q) {
+  const M = UC.side, w = M.w, S = sideSaves(), P = UC.P, wait = P.s.p.filter((p) => p.w).map((p) => P.node(p.w - 1)); const still = new Set(wait.map((n) => n.flag)); w.old = true; S.e = P.s.e; S.on = 1; M.quiet = true;
+  for (const x of uniWent((ep, n) => (ep !== P.ep ? [] : n.kind === "callback" ? [JSON.stringify({ contact: n.flag, arg: n.arg }), JSON.stringify({ end: n.flag })] : (n.events || []).filter((v) => v.kind === "generic").map((v) => JSON.stringify({ event: v.arg }))))) { const y = JSON.parse(x); if (still.has(y.contact || y.end)) continue; if (y.contact) { const t = sideContact(y.contact); if (t) t.sub = ""; } sideLine(y, 0); }
+  for (const k of Object.keys(S.sub)) { const i = k.lastIndexOf(":"); M.T.at(UC.b.file(k.slice(0, i)), +k.slice(i + 1)).sub = ""; delete S.sub[k]; }
+  for (const n of wait) sideLine({ contact: n.flag, arg: n.arg }, 0);
+  w.old = M.quiet = false; w.hung = new Set(wait.length ? w.hung : []);
+}
+const sideContact = (name) => { const h = UC.side.eps[UC.P.s.e].h, c = (h.v.contacts || []).find((x) => x.reference === name); return c ? UC.side.T.ref(h, c.contactOnStart) : null; };
+// What the story has just done that the side scenes can hear of: an event raised, a contact started, or one that is over.
+function sideLine(x, at) {
+  const M = UC.side, q = M && M.eps[UC.P.s.e]; if (!q || !q.first.size) return; const { w } = M, h = q.h, S = sideSaves(); if (S.e !== UC.P.s.e) { S.e = UC.P.s.e; S.chap = {}; S.sub = {}; } S.on = 1; M.late = !!at && uniNow() - at > 60000;
+  if (x.event) { const e = (h.v.events || []).find((y) => y.reference === x.event); if (e) w.run(h, e.onEvent); }
+  else { const c = (h.v.contacts || []).find((y) => y.reference === (x.contact || x.end)); if (!c) return; if (x.end) { w.run(h, c.onEnd); return; } w.run(h, c.onStart); const t = M.T.ref(h, c.contactOnStart); if (SIDE.is(t, /ContactSubStateWatcher$/)) w.start(t, x.arg); }
+}
+// The callbacks not to be passed yet: those a side scene ends, and those that end with another. Once only the latter are left, none.
+function sideHeld() { const q = UC.side && UC.side.eps[UC.P.s.e]; return q && q.first.size && (UC.P.s.p.some((p) => p.w && q.first.has(UC.P.contact(UC.P.node(p.w - 1)).ref)) || UC.P.s.p.some((p) => p.w && !q.held.has(UC.P.contact(UC.P.node(p.w - 1)).ref))) ? q.held : null; }
+const sideWaits = () => { const q = UC.side && UC.side.eps[UC.P.s.e]; if (!q || UC.P.next() || !q.first.size) return null; for (const p of UC.P.s.p) if (p.w) { const k = UC.P.contact(UC.P.node(p.w - 1)).ref; if (q.first.has(k)) return { p, k, L: q.of[k] }; } return null; };
+// Passes the one the story waits for, just as finishing it would.
+function sideSkip() { const x = sideWaits(), M = UC.side; if (!x) return; const w = M.w, i = x.k.lastIndexOf(":"), t = M.T.at(UC.b.file(x.k.slice(0, i)), +x.k.slice(i + 1)); w.old = true; if (t.sub) w.hard(w.ref(t, t.v.onFinalCallAddition), t.sub); t.sub = ""; delete sideSaves().sub[x.k]; w.old = false; UC.P.finished(x.k, true); sideOn(); }
+function sideOn() { uniLines(); uniKeep(); uniTick(); }
+const sideHide = () => { const A = UC.side && UC.side.app; if (!A) return; A.box.hidden = !!((UC.look && UC.look.n.on) || UC.call); if (A.main) A.main(); };
+function sideStop() { const M = UC.side; if (!M) return; if (M.app) M.app.end(); sideNoted(); M.w.end(); UC.side = null; }
+const sideName = (L) => (L.kind === "forum" ? chatSay("forum", "Forum") : chatSay("phone", "Phone"));
+function sideRows(row) {
+  const M = UC.side, l = M ? M.links.filter((L) => (UC.S.side || { seen: {} }).seen[L.kind]) : [], w = M && sideWaits(); if (!l.length && !w) return; if (w && !l.includes(w.L)) l.push(w.L);
+  row(chatSay("scenes", "More of the story"), "list", l.map((L) => [chatSay("openScene", "Open") + ": " + sideName(L), () => { closeMenu(); sideOpen(L.on, true); }, w && w.L === L ? "on" : ""]).concat(w ? [[chatSay("skipPuzzle", "Skip this puzzle"), () => { closeMenu(); sideSkip(); }]] : []));
+}
+function sideOpen(a) {
+  const M = UC.side, L = M.links.find((x) => x.on === a); if (!L) return; sideSaves().seen[L.kind] = 1; if (M.quiet) return;
+  if (M.late || UC.call || document.hidden) { uniTell(sideName(L) + ": " + chatSay("sceneNew", "Something new is there. The menu opens it.")); return; }
+  if (M.app) { if (M.app.L === L) return; sideClose(); } setTimeout(() => { if (UC.side !== M || M.app) return; sideNoted(); M.app = sideShow(L); M.w.enter({ on: a }); M.w.run(L.h, L.h.v.onConnectedEvent); M.app.ready(); uniQuietTune(); sideOn(); });
+}
+// The game's own note over the chats that there is something new in one of them: a tap on it opens that.
+function sideNote(t) {
+  const M = UC.side; let top = null; for (let n = t.n; n; n = n.up) if (n.comps.some((c) => c.cls === "Canvas") || UGUI.index(n.f).go.get(n.id).comps.some((i) => n.f.byId.get(i).cls === 223)) top = n; if (!top || M.quiet || M.late || M.app || document.hidden || (M.note && M.note.of === top)) return; sideNoted();
+  const { b, lay, line, pics } = UC, box = el("div", "side note"), ui = new UGUI.UI({ b, lay, line, pictures: pics, doc: document, dpr: UC.ui.dpr, box, later: (g) => requestAnimationFrame(g), measure: UC.ui.measure, space: UC.ui.space }), n = ui.make(top.f, top.id); ui.theme = UC.ui.theme; n.on = true; for (const c of n.all("Canvas")) c.on = true;
+  ui.dress(n); uniWords(n); ui.roots = [n]; for (const c of n.all("Button")) c.n.tap = () => { sideNoted(); uniSound("ButtonClick"); M.w.run(c, c.v.m_OnClick); }; UC.frame.appendChild(box); M.note = { of: top, box, off: setTimeout(sideNoted, 1000 * Math.max(t.v.stayTime || 0, UC.stay)) }; ui.stale();
+}
+function sideNoted() { const q = UC.side && UC.side.note; if (q) { clearTimeout(q.off); q.box.remove(); UC.side.note = null; } }
+function sideClose() { const M = UC.side, A = M && M.app; if (!A) return; M.app = null; A.end(); if (!UC.on) return; M.w.leave(); setTimeout(() => { if (UC.side === M) sideOn(); }); }
+function uniQuietTune() { UC.begun = true; uniTune(); }
+
+// Makes the scene L: its game objects, what they do, and its canvases drawn over the chats.
+function sideShow(L) {
+  const { b, lay, line, pics } = UC, f = L.f, x = UGUI.index(f), box = el("div", "side"), own = new Map(), T = sideThings(b, own), A = { L, f, box, does: {}, sounds: new Map(), snaps: [], fields: [], saves: sideSaves() };
+  const ui = (A.ui = new UGUI.UI({ b, lay, line, pictures: pics, doc: document, dpr: UC.ui.dpr, box, later: (g) => requestAnimationFrame(() => { if (!A.over) g(); }), measure: UC.ui.measure, space: UC.ui.space })); ui.own = own; ui.theme = UC.ui.theme;
+  A.stale = () => { ui.stale(); if (A.map) A.map.W.stale(); };
+  const roots = []; for (const t of x.tr.values()) if (!x.tr.has(t.up)) { const n = ui.make(f, t.go, own); if (n) roots.push(n); } A.roots = roots;
+  const ref = (A.ref = (c, p) => (c.n || c.own ? ui.ref(c, p) : null) || ui.asset(c, p) || T.ref(c, p)), w = (A.w = new SIDE.World({ ref, does: A.does, after: sideAfter, text: uniText, saves: A.saves, rnd: Math.random, stale: () => A.stale(), final: (k, yes) => { if (A.talk && A.talk.asks() === k) A.talk.pass(yes); }, say: (t, s) => { if (t) { ui.say(t, s); A.stir = true; } },
+    sprite: (t, a) => ui.put(t, a && a.from ? b.at(a.from.f, a.p) : null), glide: (n, secs, from) => sideGlide(A, n, secs, from), blink: (n, q) => sideBlink(A, n, q), sound: (t, how, v, secs) => sideSound(A, t, how, v, secs), effect: (t) => uniEffect(t.v.soundEffectId),
+    send: (t, kind, link, v) => setTimeout(() => { if (!UC.on || UC.side !== A.M) return; A.M.w.receive(L.h, kind, link, v); sideOn(); }), woke: (c, yes) => { if (A.woke) A.woke(c, yes); }, link: () => {} }));
+  A.M = UC.side; A.find = (re) => { for (const c of own.values()) if (c.cls && c.f === f && re.test(c.cls)) return c; return null; }; A.all = (re) => [...new Set(own.values())].filter((c) => c.cls && re.test(c.cls));
+  A.wire = (n) => sideWire(A, n); for (const r of roots) { ui.dress(r); uniWords(r); A.wire(r); }
+  // its canvases that have no other above them, the lowest first
+  const tops = []; for (const o of f.objects) if (o.cls === 223) { const c = f.cur(o), g = c.ptr().id; c.u8(); const n = own.get(f.name + ":" + g); let u = n && n.up; while (u && !u.get("Canvas")) u = u.up; if (!n || u) continue; c.align(); if (c.i32() === 2) { (A.worlds || (A.worlds = [])).push(n); continue; } tops.push({ n, z: (c.b[c.b.length - 3] | (c.b[c.b.length - 2] << 8)) << 16 >> 16 }); }
+  ui.roots = tops.sort((p, q) => p.z - q.z).map((t) => t.n); ui.roots.forEach((n, i) => sideStyle(A, n, "z", "z-index:" + (i + 1))); // (one shown again keeps its place)
+  for (const n of ui.roots) if (n.up) Object.defineProperty(n, "seen", { get() { return w.live(n) && n.get("Canvas").on; } });
+  A.hear = (kind, link, v) => { for (const h of A.all(/^GenericSubSceneLinkHandler$/)) w.receive(h, kind, link, v); };
+  A.ready = () => { if (A.over) return; for (const h of A.all(/^GenericSubSceneLinkHandler$/)) w.run(h, h.v.onConnectedEvent); if (A.draw) A.draw(); ui.stale(); };
+  A.end = () => { A.over = true; if (A.stop) A.stop(); w.end(); for (const h of A.sounds.values()) if (h.stop) h.stop(); else h.off = true; box.remove(); };
+  ui.after = () => { for (const i of A.fields) i.fit(); if (A.after) A.after(); };
+  box.addEventListener("click", (e) => { e.stopPropagation(); UC.snd.wake(); const q = sideHit(A, e.clientX, e.clientY); if (q && !A.swiped) { uniClick(q); q.tap(e); } A.swiped = false; });
+  L.make(A, own.get(f.name + ":" + L.main)); for (const r of roots) if (r.on) w.woke(r, true);
+  UC.frame.appendChild(box); return A;
+}
+const uniEffect = (i) => { const l = UC.V && UC.V.sound && UC.V.sound.v.soundeffects, s = l && l[i]; if (s) uniSound(s.name); };
+// What of n's own style changes, put together.
+function sideStyle(A, n, k, s) { const x = n.styles || (n.styles = {}); x[k] = s; n.extra = Object.values(x).filter(Boolean).join(";"); A.stale(); }
+function sideGlide(A, n, secs, from) {
+  if (!n || !(secs > 0.02)) return; clearTimeout(n.gliding); sideStyle(A, n, "glide", from === undefined ? "transition:opacity " + secs + "s,left " + secs + "s,top " + secs + "s,width " + secs + "s,height " + secs + "s,transform " + secs + "s" : "--a:" + from + ";--b:1;animation:uniFade " + secs + "s");
+  n.gliding = setTimeout(() => { if (!A.over) sideStyle(A, n, "glide", ""); }, secs * 1000 + 60);
+}
+function sideBlink(A, n, q) { clearTimeout(n.blinking); if (!q || !(q.secs > 0.02)) { sideStyle(A, n, "blink", ""); return; } const top = q.what === "scale" ? 1 : Math.max(q.a, q.b, 0.001), now = q.what === "scale" ? n.sc[0] || 1 : top; const [a, b] = [q.a / now, q.b / now], v = q.what === "scale" ? ["--c:" + a + ";--d:" + b, "uniGrow"] : ["--a:" + a + ";--b:" + b, "uniFade"];
+  sideStyle(A, n, "blink", v[0] + ";animation:" + v[1] + " " + q.secs + "s ease-in-out " + q.wait + "s " + (q.times < 0 ? "infinite" : q.times) + " alternate both"); if (q.times >= 0) n.blinking = setTimeout(() => { if (!A.over) sideStyle(A, n, "blink", ""); }, 1000 * (q.wait + q.secs * q.times) + 30); }
+async function sideSound(A, t, how, vol, secs) {
+  if (!t || t.cls !== "Native82") return; const had = A.sounds.get(t);
+  if (how === "to") { if (had && had.fade && vol < 0.01) { had.fade(secs); A.sounds.delete(t); } return; }
+  if (how !== "play") { if (had) { if (had.stop) had.stop(); else had.off = true; A.sounds.delete(t); } return; }
+  if (had && had.stop) had.stop(); const s = uniSource(t.id, t.f); if (!s || !s.clip || !prefs.sound) return; const mark = { off: false }; A.sounds.set(t, mark); const h = await UC.snd.play(s.clip, s.o); if (!h) return; if (mark.off || A.over || A.sounds.get(t) !== mark) { h.stop(); return; } A.sounds.set(t, h);
+}
+
+/* what is tapped, typed in, swiped or scrolled there */
+// The node at a spot that a tap goes to, as the game finds it: the first picture there that takes taps, and what is above that.
+function sideHit(A, x, y) {
+  for (const e of document.elementsFromPoint(x, y)) {
+    if (!A.box.contains(e)) break; const n = e.$n; if (!n) { if (e.tagName === "INPUT") return null; continue; } let through = false; if (!(n.ray ? n.ray.on : n.tap)) continue;
+    for (let u = n; u; u = u.up) if (u.comps.some((c) => c.cls === "CanvasGroup" && c.through)) { through = true; break; } if (through) continue;
+    for (let u = n; u; u = u.up) if (u.tap) return u; if (n.ray) return null;
+  }
+  return null;
+}
+const sideFree = (n) => { for (let u = n; u; u = u.up) if (u.comps.some((c) => c.cls === "CanvasGroup" && c.off)) return false; return true; };
+function sideWire(A, n) {
+  const { ui, w } = A;
+  for (const c of n.comps) {
+    const v = c.v;
+    if (c.cls === "CanvasGroup") { const o = c.f.byId.get(c.id), q = c.f.cur(o); q.ptr(); if (o.size > 21) q.skip(4); q.f32(); c.off = !q.u8(); c.through = !q.u8(); }
+    else if (v.m_OnClick && !n.tap) n.tap = () => { if (v.m_Interactable && sideFree(n)) w.run(c, v.m_OnClick); };
+    else if (c.cls === "Toggle") sideToggle(A, c);
+    else if (c.cls === "TMP_InputField") sideField(A, c);
+    else if (c.cls === "SimpleScrollSnap") sideSnap(A, c);
+    else if (c.cls === "DotAnimatedTextMeshProHelper") sideDots(A, c);
+    else if (c.cls === "ScrollRect" && !n.comps.some((q) => q.cls === "SimpleScrollSnap")) { const see = ui.node(c, v.m_Viewport) || n, k = ui.node(c, v.m_Content); if (k) { see.scrolls = ";overflow:" + (v.m_Horizontal ? "auto" : "hidden") + " " + (v.m_Vertical ? "auto" : "hidden") + ";pointer-events:auto"; k.hook = (q, x) => { const s = x ? see.h : see.w; if (x) { if (q.h > s || v.m_Vertical) q.y = 0; } else if (q.w > s) q.x = 0; }; } }
+    else if (c.cls === "ChatLayoutHandler") { const list = ui.node(c, v.historyRect), page = ui.node(c, v.thisRect); if (list && page) { page.pre = (q, x) => { if (x) q.h = Math.max(q.up.h, list.pref(1)); }; list.hook = (q, x) => { if (x) q.y = q.up.h - q.h; }; } } // (as long as what is said in it, which stands at its foot)
+    if (v.m_RaycastTarget && /^(Image|SVGImageCustom|RawImage|NonDrawingGraphic|TextMeshPro.*)$/.test(c.cls)) { n.ray = c; sideStyle(A, n, "ray", "pointer-events:auto"); }
+  }
+  for (const c of n.comps) {
+    if (c.cls === "Slider") sideSlider(A, c); else if (c.cls === "SimpleSideMenu") sideDrawer(A, c);
+    else if (c.cls === "SimpleTMPInputHelpHandler") { const into = ui.ref(c, c.v.targetInputField); if (into) into.enter = () => { const said = into.said; if (!said) return; if (c.v.resetContentOnSubmit) into.set(""); w.run(c, c.v.onSuccessfullSubmit, said); }; }
+  }
+  for (const k of n.kids) sideWire(A, k);
+}
+// Where the middle of a node is from the middle of the canvas it is on, before anything is laid out.
+function sideSpot(n) {
+  const size = (n, i) => (n.up ? size(n.up, i) * (n.aM[i] - n.am[i]) : 0) + n.size[i], at = (n, i) => (n.up ? at(n.up, i) + size(n.up, i) * (n.am[i] + (n.aM[i] - n.am[i]) * n.piv[i] - 0.5) + n.pos[i] + (0.5 - n.piv[i]) * size(n, i) : 0);
+  return [at(n, 0), at(n, 1)];
+}
+// A bar with a handle to drag from one end to the other; letting go of it can be an event of its own.
+function sideSlider(A, c) {
+  const { ui, w } = A, v = c.v, h = ui.node(c, v.m_HandleRect), fill = ui.node(c, v.m_FillRect), lo = v.m_MinValue || 0, hi = v.m_MaxValue || 1; if (!h) return; let on = false;
+  c.set = (x, quiet) => { v.m_Value = SIDE.clamp(x, lo, hi); const t = (v.m_Value - lo) / (hi - lo || 1); h.am[0] = h.aM[0] = t; if (fill) fill.aM[0] = t; ui.stale(); if (!quiet) w.run(c, v.m_OnValueChanged, v.m_Value); }; c.set(v.m_Value || 0, true); sideStyle(A, c.n, "drag", "touch-action:none");
+  const to = (e) => { const r = h.up && h.up.el && h.up.el.getBoundingClientRect(); if (r && r.width) c.set(lo + (hi - lo) * (e.clientX - r.left) / r.width); };
+  A.box.addEventListener("pointerdown", (e) => { if (w.live(c.n) && c.n.el && c.n.el.contains(e.target) && v.m_Interactable !== 0 && sideFree(c.n)) { on = true; to(e); } }); A.box.addEventListener("pointermove", (e) => { if (on) to(e); });
+  for (const k of ["pointerup", "pointercancel"]) A.box.addEventListener(k, () => { if (!on) return; on = false; const t = c.n.get("EventTrigger"); for (const x of (t && t.v.m_Delegates) || []) if (x.eventID === 3) w.run(t, x.callback, null); });
+}
+// A menu drawn in over the edge it hangs from, by its handle; a tap beside it puts it away.
+function sideDrawer(A, c) {
+  const { ui, w } = A, v = c.v, n = c.n, grip = ui.node(c, v.handle), side = v.placement; let y0 = null; c.open = false; const was = n.hook;
+  n.hook = (q, x) => { if (was) was(q, x); if (c.open) return; if (x && side === 2) q.y -= q.h; if (x && side === 3) q.y += q.h; if (!x && side === 0) q.x -= q.w; if (!x && side === 1) q.x += q.w; };
+  c.go = (open) => { if (c.open === open) return; w.run(c, v.onStateSelecting); c.open = open; sideGlide(A, n, 2 / (v.transitionSpeed || 10)); sideStyle(A, n, "veil", open && v.useOverlay ? "box-shadow:0 0 0 200vmax " + UGUI.css(UGUI.rgba(v.overlayColour)) : ""); w.run(c, v.onStateSelected); };
+  if (grip) grip.tap = () => { if (v.handleToggleStateOnPressed) c.go(!c.open); };
+  A.box.addEventListener("click", (e) => { if (!c.open || !v.overlayCloseOnPressed || !w.live(n) || !n.el || n.el.contains(e.target)) return; e.stopPropagation(); c.go(false); }, true);
+  A.box.addEventListener("pointerdown", (e) => { y0 = w.live(n) && n.el && n.el.contains(e.target) ? e.clientY : null; }); A.box.addEventListener("pointerup", (e) => { if (y0 === null || side < 2) return; const by = e.clientY - y0, d = side === 2 ? by : -by; y0 = null; if (Math.abs(d) < 30) return; A.swiped = true; setTimeout(() => { A.swiped = false; }, 50); c.go(d > 0); });
+}
+// A text that goes round through a few.
+function sideDots(A, c) {
+  const t = A.ui.ref(c, c.v.targetText), l = c.v.behaviours || []; if (!t || !l.length) return; const s = A.ui.words(t); let i = -1;
+  const next = () => { if (A.over) return; if (++i >= l.length) i = 0; A.ui.say(t, s.includes("{0}") ? SIDE.fill(s, l[i]) : l[i]); if (l.length > 1) sideAfter(Math.max(0.1, (c.v.fullIntervalTime || 1) / l.length), next); }; next();
+}
+function sideToggle(A, c) {
+  const { ui, w } = A, v = c.v, g = ui.ref(c, v.graphic || v.m_Graphic), mark = () => { if (g) { g.on = !!v.m_IsOn; ui.stale(); } }; mark(); c.mark = mark;
+  c.n.tap = () => { if (!v.m_Interactable || !sideFree(c.n)) return; const k = v.m_Group && v.m_Group.id ? w.keyOf(c, v.m_Group) : ""; if (k && v.m_IsOn) return; v.m_IsOn = !v.m_IsOn; mark();
+    if (k) for (const o of A.all(/^Toggle$/)) if (o !== c && o.v.m_IsOn && w.keyOf(o, o.v.m_Group) === k) { o.v.m_IsOn = 0; o.mark(); w.run(o, o.v.onValueChanged, false); } w.run(c, v.onValueChanged, !!v.m_IsOn); };
+}
+// A field to type in: the browser's own, in the place and the letters of the game's.
+function sideField(A, c) {
+  const { ui, w } = A, v = c.v, t = ui.ref(c, v.m_TextComponent), hint = ui.ref(c, v.m_Placeholder); if (!t) return; const i = el("input"); i.type = v.m_ContentType === 7 ? "password" : "text"; i.autocomplete = "off"; i.setAttribute("autocapitalize", "off"); i.spellcheck = false; i.setAttribute("aria-label", hint ? ui.words(hint) : ""); if (v.m_CharacterLimit > 0) i.maxLength = v.m_CharacterLimit; c.input = i; t.on = false; t.n.holds = i; c.said = "";
+  c.set = (s) => { c.said = i.value = s; if (hint) hint.on = !s; ui.stale(); }; i.addEventListener("click", (e) => e.stopPropagation());
+  i.addEventListener("input", () => { c.said = i.value; if (hint) hint.on = !i.value; ui.stale(); w.run(c, v.m_OnValueChanged, i.value); }); i.addEventListener("focus", () => w.run(c, v.m_OnSelect, i.value)); i.addEventListener("blur", () => w.run(c, v.m_OnDeselect, i.value));
+  i.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { i.blur(); w.run(c, v.m_OnSubmit, i.value); if (c.enter) c.enter(); } }); c.n.tap = () => i.focus();
+  A.fields.push({ fit() { const s = ui.style(t, t.v.m_fontSize || 1, ui.q) + ";color:" + UGUI.css(UGUI.rgba(t.v.m_fontColor)) + ";text-align:" + ({ 2: "center", 4: "right" }[ui.font(t).h] || "left"); if (i.look !== s) { i.look = s; i.style.cssText = s; } } });
+}
+// Pages beside each other, swiped or stepped through one at a time.
+function sideSnap(A, c) {
+  const { ui, w } = A, v = c.v, r = c.n.get("ScrollRect"), home = r && ui.node(r, r.v.m_Content), see = (r && ui.node(r, r.v.m_Viewport)) || c.n; if (!home) return;
+  const up = v.movementAxis === 1, pages = () => home.kids.filter((k) => k.on), q = (c.snap = { at: v.startingPanel || 0, home, see, pages }), dots = ui.node(c, v.pagination), far = () => (up ? see.h : see.w);
+  home.hook = (n, x) => { if (x) { n.y = 0; n.h = see.h; } else { n.x = 0; n.w = see.w; } }; see.scrolls = ";overflow:hidden;touch-action:" + (up ? "pan-x" : "pan-y") + ";pointer-events:auto";
+  const place = () => pages().forEach((k, i) => { if (!k.paged) { k.paged = true; const was = k.hook; k.hook = (n, x) => { const i2 = pages().indexOf(n) - q.at; if (x) { n.h = Math.min(n.h || see.h, see.h) || see.h; if (v.automaticallyLayout) n.h = see.h; n.y = (see.h - n.h) / 2 + (up ? -i2 * see.h : 0); } else { if (v.automaticallyLayout) n.w = see.w; n.x = (see.w - n.w) / 2 + (up ? 0 : i2 * see.w); } if (was) was(n, x); }; } if (q.slid) sideGlide(A, k, 0.25); void i; });
+  q.mark = () => { place(); if (dots) dots.kids.filter((k) => k.on).forEach((k, i) => { const t = k.find("Toggle"); if (t) { t.v.m_IsOn = i === q.at ? 1 : 0; if (t.mark) t.mark(); if (v.toggleNavigation) t.n.tap = () => q.go(i); } }); for (const [p, d] of [[v.previousButton, -1], [v.nextButton, 1]]) { const b = ui.ref(c, p); if (b) { b.v.m_Interactable = v.infinitelyScroll || (q.at + d >= 0 && q.at + d < pages().length); b.n.tap = () => q.go(q.at + d); } } ui.stale(); };
+  q.go = (i) => { const n = pages().length; if (!n) return; i = v.infinitelyScroll ? (i + n) % n : Math.max(0, Math.min(n - 1, i)); if (i === q.at) return; q.at = i; q.slid = true; q.mark(); q.slid = false; for (const e of ["onPanelChanging", "onPanelSelecting", "onPanelChanged", "onPanelSelected"]) w.run(c, v[e]); if (q.after) q.after(i); };
+  A.snaps.push(q); q.mark(); let on = null; const reach = (e) => { const a = c.n.el; return a && a.contains(e.target); };
+  A.box.addEventListener("pointerdown", (e) => { on = v.swipeGestures !== 0 && w.live(c.n) && reach(e) ? { x: e.clientX, y: e.clientY } : null; });
+  A.box.addEventListener("pointerup", (e) => { if (!on) return; const d = up ? on.y - e.clientY : on.x - e.clientX, side = up ? on.x - e.clientX : on.y - e.clientY; on = null; if (Math.abs(d) > Math.min(50, far() * ui.q / 6) && Math.abs(d) > Math.abs(side)) { A.swiped = true; setTimeout(() => { A.swiped = false; }, 50); q.go(q.at + Math.sign(d)); } });
+}
+
+// The talk of a side scene: its graph, with the characters and media of the game it belongs to.
+function sideTalk(A, holder, key, extra) {
+  const { b, st } = UC, g = st.game, R = new NODES.Reader(b, UC.lay), who = new Map(g.people.map((p, i) => [p.ref, i])), w = A.w; R.person = (o) => { const v = o && o.cls === "CharacterSheet" && R.decode(o); return v && who.has(v.yedName) ? who.get(v.yedName) : -1; }; R.pack = () => -1;
+  const ep = R.episode(A.f); R.holder(ep, A.f, holder.v); const E = new NODES.Engine({ ...g, episodes: [ep] }, { text: UC.term, lang: UC.lang, now: new Date(), live: true }), kept = A.saves.kept[key] || (A.saves.kept[key] = {}), by = (l, n) => (holder.v[l] || []).find((x) => x.reference === n);
+  const T = new SIDE.Talk(E, kept, { now: () => Date.now(), start: (n) => { const c = by("contacts", n); if (c) w.run(holder, c.onStart); }, event: (n) => { const e = by("events", n); if (e) w.run(holder, e.onEvent); }, end: (n) => { const c = by("contacts", n); if (c) w.run(holder, c.onEnd); }, ...extra });
+  T.P.s.n = UC.P.s.n; T.kept = kept; T.contact = (n) => by("contacts", n);
+  T.asks = () => { const c = T.at && T.at.w && T.contact(T.P.node(T.at.w - 1).flag), t = c && UC.side.T.ref(holder, c.contactOnStart); return t ? w.key(t) : ""; }; return T;
+}
+
+// What both have of the chats' own ways: where copies of a kind go, a character's picture, and the like.
+const sideHome = (A, pool, kind) => { const c = A.ui.ref(pool, pool.v[kind].prefab), h = c.n.up; if (h.base === undefined) { for (const k of h.kids) k.on = false; h.base = h.kids.length; } return h; };
+function sideCopy(A, pool, kind, at) { const { ui } = A, h = sideHome(A, pool, kind), c = ui.copy(pool, pool.v[kind].prefab); uniWords(c.n); A.wire(c.n); h.add(c.n, at); return c; }
+const sideFace = (A, c, w) => { const s = w >= 0 ? uniIcon(w) : null, im = A.ui.ref(c, c.v.characterImageTarget); if (s && im) A.ui.put(im, s); };
+const sideFold = (s) => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
+// A name and a password to log in with: each can be kept as one of the game's texts, or as what the player once typed.
+function sideLogin(A, t, saves) {
+  const { ui, w } = A, v = t.v, of = (p) => { const into = ui.ref(t, p); return (into && into.said) || ""; }, name = of(v.usernameInputField), pass = of(v.passwordInputField), right = (x, y) => !!y && [y, v.useLocalizationOnValidation ? uniText(y) : ""].some((z) => z && sideFold(z) === sideFold(x));
+  w.run(t, !name || !pass ? v.nothingFilledEvent : right(name, v.validUsername) && right(pass, saves.chap[v.validPasswordSaveRef]) ? v.successEvent : v.failureEvent);
+}
+// Its talk goes on in real time while it is shown: draw follows all that is said.
+function sideRuns(A, talk, draw) {
+  let timer = 0; const turn = () => { clearTimeout(timer); if (A.over) return; talk.go(); draw(); uniKeep(); const t = talk.next(); if (t) timer = setTimeout(turn, Math.max(15, Math.min(t - Date.now(), 3600e3))); }; const was = A.stop; A.stop = () => { clearTimeout(timer); if (was) was(); }; return turn;
+}
+
+// The forum: its threads, what is said in each, and the answers to give, in the order of its own states: a login till it was once
+// opened, the list of threads, and a thread. What its main handler keeps begins with how far the story has come there.
+function sideForum(A, m) {
+  const { ui, w } = A, S = A.saves, key = m.v.useableSaveKey, holder = ui.ref(m, m.v.targetContent), login = ui.ref(m, m.v.loginMngr), rows = A.find(/^OverviewPoolManager$/), bubbles = A.find(/^ChatPoolManager$/), words = A.find(/^DecissionPoolManager$/), reply = A.find(/ThreadDecissionManager$/), head = A.find(/^MainHeaderManager$/);
+  const state = { list: A.find(/^ContactOverviewState$/), thread: A.find(/^GroupChatState$/) }, known = new Set(); let talk = null, view = null, at = "", L = null, turn = null;
+  const stage = () => SIDE.stage(S.main[key]), title = (k) => uniText(talk.P.ep.names[k]) || "\u2026", read = () => talk.kept.read || (talk.kept.read = {}), log = (k) => talk.s.log[k] || [];
+  // (a thread that begins with a thing of the main story's is there only once that is)
+  const seen = (i) => { const l = talk.P.ep.nodes[i].links[0], n = l && talk.P.ep.nodes[l[0]]; return !(n && n.kind === "void" && n.arg) || UC.P.has(n.arg); };
+  const page = (s, yes) => w.canvas(ui.ref(state[s], ui.ref(state[s], state[s].v.ui).v.mainCanvas), yes);
+  const go = (to, k) => {
+    if (at === to && view === k) return; if (at) { page(at, false); w.run(state[at], state[at].v.onState.exit); } w.leave(); at = to; view = k; if (k && head) ui.say(ui.ref(head, head.v.sectionSubTitle), title(k)); page(to, true); w.run(state[to], state[to].v.onState.enter);
+    if (L) { for (const c of L.nodes) c.drop(); L = null; } draw(); w.enter(k ? { path: k } : {}); if (k) A.see = "top"; turn();
+  };
+  function list() {
+    const had = rows.rows || (rows.rows = new Map()), home = sideHome(A, rows, "group"); let j = 0;
+    for (const i of talk.paths) {
+      const k = talk.P.ep.nodes[i].flag, l = log(k), yes = seen(i) && !!l.length; let c = had.get(k); if (!c) { if (!yes) continue; c = sideCopy(A, rows, "group"); had.set(k, c); const b = c.n.find("Button"); (b ? b.n : c.n).tap = () => go("thread", k); } c.n.show(yes); if (!yes) continue;
+      home.kids.splice(home.kids.indexOf(c.n), 1); home.kids.splice(home.base + j++, 0, c.n);
+      const e = l[l.length - 1], n = l.length - Math.min(l.length, read()[k] || 0), set = (f, t) => ui.say(ui.ref(c, c.v[f]), t), o = ui.ref(c, c.v.messageCountObject), help = ui.ref(c, c.v.answerDisplayHelp), bold = ui.ref(c, c.v.boldMarkAdditions), waits = talk.offers(k).length > 0;
+      set("headline", title(k)); set("preview", uniShort(e)); set("messageCountText", String(n)); if (o) o.show(n > 0); if (c.waits !== waits && help) { c.waits = waits; w.event(help, waits); } if (c.bold !== n > 0 && bold) { c.bold = n > 0; w.event(bold, c.bold); }
+    }
+    for (const [i, c] of home.kids.slice(home.base).filter((n) => n.on).entries()) { const g = c.kids[0] && c.kids[0].get("Image"); if (g) g.on = i % 2 === 1; }
+  }
+  function post(k, e) {
+    const x = e.m >= 0 ? UC.st.game.media[e.m] : null, kind = x && !(e.say && !e.p && x.kind !== "link" && x.kind !== "story") ? (e.me ? "playerMedia" : "media") : e.me ? "playerText" : "opponent", c = sideCopy(A, bubbles, kind, L.home.base + L.nodes.length), set = (f, t) => ui.say(ui.ref(c, c.v[f]), t), g = UC.st.game.people[e.w];
+    set("contentTarget", e.say); set("timeStamp", uniClock(e.at)); if (e.w >= 0) sideFace(A, c, e.w);
+    if (g && c.v.nameTarget) { // (a character's rank and signature are kept as one: "rank;signature")
+      const [rank, sign] = (g.status || "").split(";").map((t) => uniText(t)), has = !!sign && sign.replace(/<[^>]*>/g, "") !== "-", s = ui.ref(c, c.v.signatureTarget), h = ui.ref(c, c.v.hasSignatureHelper);
+      set("nameTarget", uniName(e.w)); set("rankTarget", rank || ""); set("onlineTarget", uniText(uniState(e.w))); if (h) w.event(h, has); if (s && has) w.call(s, "FillTextTarget", sign);
+    }
+    if (x && /edia/.test(kind)) { const as = { picture: "picture", profile: "picture", video: "video", audio: "audio", link: "link", links: "link" }[x.kind] || "note"; for (const kd of ["picture", "video", "audio", "note", "link"]) { const r = ui.ref(c, c.v[kd + "Target"]); if (r) uniMediaIn(r, e, kd === as ? x : null); } const t = ui.ref(c, c.v.contentTarget); if (t && !e.say) t.n.show(false); }
+    return c.n;
+  }
+  function thread(k) {
+    if (!L) L = { home: sideHome(A, bubbles, "opponent"), nodes: [] }; const l = log(k); while (L.nodes.length < l.length) L.nodes.push(post(k, l[L.nodes.length])); read()[k] = l.length; const box = reply.n, o = talk.offers(k), sig = o.map((x) => x.node).join();
+    L.home.kids.splice(L.home.kids.indexOf(box), 1); L.home.kids.push(box); if (L.sig === sig) return; L.sig = sig; w.canvas(ui.ref(reply, reply.v.targetCanvas), o.length > 0); const cur = ui.ref(reply, reply.v.answerCursor); if (cur) w.active(cur, o.length > 0); if (!o.length) return;
+    const snap = ui.ref(reply, reply.v.scrollSnap), q = snap.snap, home = sideHome(A, words, "answers"), dots = ui.node(snap, snap.v.pagination), size = ui.ref(reply, reply.v.textParentRect), hint = ui.ref(reply, reply.v.pendantTextHelp); for (const n of home.kids.slice(home.base)) n.drop();
+    reply.answers = o; let high = 0; for (const x of o) { const c = sideCopy(A, words, "answers"), z = ui.node(c, c.v.vipIcon), t = talk.P.offerText(x); ui.say(ui.ref(c, c.v.contentTarget), t); if (z) z.show(false); const b = ui.node(c, c.v.answerButton); if (b) b.tap = null; if (hint) { const g = hint.v.m_margin || {}, n = hint.n.w || hint.n.size[0]; ui.say(hint, t); high = Math.max(high, ui.fit(hint, n > 0 ? n - (g.x || 0) - (g.z || 0) : null)[1] + (g.y || 0) + (g.w || 0)); } } if (high && size) size.size[1] = high;
+    if (dots) { const first = dots.kids[0]; dots.kids.forEach((n, i) => n.show(i < o.length && o.length > 1)); while (first && dots.kids.length < o.length) { const n = ui.make(first.f, first.id); n.on = true; ui.dress(n); A.wire(n); dots.add(n); } if (first) first.show(o.length > 1); }
+    q.at = 0; q.mark();
+  }
+  function draw() { if (!talk || !at) return; if (at === "list") list(); else thread(view); const c = ui.ref(m, m.v.postCountTxtTarget); if (c) ui.say(c, (m.v.basePostCount + Object.values(talk.s.log).reduce((n, l) => n + l.length, 0)).toLocaleString(UC.lang)); ui.stale(); }
+  const start = () => { const T = sideTalk(A, holder, "forum"); talk = A.talk = T; turn = sideRuns(A, T, draw); w.run(m, m.v.onInitFinish); T.open(); T.again((n) => { const c = T.contact(n); if (c) w.run(holder, c.onStart); }); go("list"); };
+  const enter = (yes) => { for (const i of [login.v.usernameInputField, login.v.passwordInputField]) { const c = yes && ui.ref(login, i); if (c && c.set) c.set(""); } w.canvas(ui.ref(login, login.v.canvasManager), yes); };
+  Object.assign(A.does, {
+    InitializeForumWithMainGame: () => { if (talk) return; if (S.main[key]) start(); else enter(true); },
+    OnInputEntered: (q, t) => sideLogin(A, t, S), HandleSuccessfullLogin: () => { enter(false); if (!S.main[key]) S.main[key] = "0"; start(); },
+    CallContinueWhileOpened: (q, t, n) => { S.main[key] = n + (S.main[key] || "0").slice(1); if (!talk) return; talk.again((f) => { const c = talk.contact(f); if (c) w.run(holder, c.useableEventOne); }); turn(); },
+    TryToContinueOnCallback: (q, t, n) => { if (stage() >= n) talk.pass(true); }, StartFakeRemember: (q, t, n) => { known.add(n); }, CheckFakeRemember: (q, t, n) => talk.pass(known.has(n)),
+    ChooceCurrentDecission: () => { const o = reply.answers, x = o && o[ui.ref(reply, reply.v.scrollSnap).snap.at]; if (!x || !talk.offers(view).some((y) => y.node === x.node)) return; reply.answers = null; talk.answer(x); turn(); },
+    OnSectionBackButtonPressed: () => { if (at === "thread") go("list"); }, ChangeContactOverviewChildImages: () => {},
+  });
+  A.after = () => { if (A.see !== "top") return; A.see = ""; const r = bubbles && L && (() => { for (let n = L.home; n; n = n.up) { const c = n.get("ScrollRect"); if (c) return ui.node(c, c.v.m_Viewport); } return null; })(); if (r && r.el) r.el.scrollTop = 0; };
+  A.go = go; A.state = () => ({ at, view }); A.draw = draw;
+}
+
+// The phone: its screens, each a canvas of its own, the states the story puts it in, and what is on it. What is kept of it is the
+// state, and after a ";" how far each of its chats is.
+function sidePhone(A, m) {
+  const { ui, w } = A, { does } = A, S = A.saves, key = m.v.savedStateReference, of = (c, k) => (c && c.v[k] ? A.ref(c, c.v[k]) : null), two = (c, ev, yes) => { if (ev) w.run(c, yes ? ev.firstUseableEvent : ev.secondUseableEvent); };
+  const say = (c, k, t) => { const x = of(c, k); if (x) ui.say(x, t || ""); }, show = (c, k, yes) => { const n = c.v[k] && ui.node(c, c.v[k]); if (n) w.active(n, yes); }, call = (t, name, a) => { if (t) w.call(t, name, a); };
+  const person = (c, k) => { const t = of(c, k); return t && t.v ? UC.st.game.people.findIndex((p) => p.ref === t.v.yedName) : -1; };
+
+  /* its screens */
+  const block = of(m, "transitionHelper"), apps = (m.v.canvasReferences || []).map((p) => ui.ref(m, p)).filter(Boolean), start = { app: "", first: m.v.initialAppReference }; let app = null, linked = false;
+  const change = (r) => { const c = apps.find((x) => x.v.shortcutRef === r), s = m.v.appChangeFadeSpeed; if (!c || c === app) return; if (app) { if (block) { w.canvas(block, true); sideAfter(s, () => { if (!A.over) w.canvas(block, false); }); } w.smooth(app, false, s); w.smooth(c, true, s); } else w.canvas(c, true); app = c; };
+  const state = (n, loaded) => { const g = (m.v.genericStateTargets || []).map((p) => ui.ref(m, p)).find((t) => t && t.n.name === n); if (g) w.event(g, !loaded); };
+  w.o.link = (t, yes) => { if (yes) setTimeout(() => { if (A.over) return; uniTell("That part of the game is not in the player yet."); change(start.app); }); }; // (a scene of its own that can be started there)
+
+  /* what is said there: the chats of the phone itself, gone through one message at a time, and its text messages */
+  const C = A.find(/PhoneChatHandler$/), M = A.find(/PhoneSMSHandler$/), holder = of(C, "chatHolder"), mine = Object.keys(C.v).find((k) => /BubblePool$/.test(k) && !/^(opponent|event)/.test(k)), own = person(C, "mainCharacter"), other = person(M, "mainChatPartner");
+  let lane = ""; const talk = (A.talk = sideTalk(A, holder, "phone", { start: () => {}, end: () => {}, event: () => { (talk.s.log[lane] || (talk.s.log[lane] = [])).push({ ev: 1, at: Date.now() }); return true; } })); talk.open();
+  const log = (k) => talk.s.log[k] || [], step = (k) => { lane = k; return talk.step(k); }, all = (k) => { while (step(k)); }, view = { chat: null, sms: null };
+  const row = (c, prefix, l) => { const e = [...l].reverse().find((x) => !x.ev); say(c, "preview", e ? prefix(e) + uniShort(e) : ""); };
+  function bubble(H, kind, e, home, i) {
+    const c = sideCopy(A, H, kind, home.base + i), x = e.m >= 0 ? UC.st.game.media[e.m] : null; if (e.ev) return c.n; say(c, "contentTarget", e.say); if (e.at && H === M && view.sms.live) say(c, "timeStamp", uniClock(e.at)); else show(c, "timeStamp", false); if (e.w >= 0 && c.v.characterImageTarget) sideFace(A, c, e.w);
+    const as = x && ({ picture: "picture", profile: "picture", video: "video", audio: "audio", link: "link", links: "link" }[x.kind] || "note"); for (const k of ["picture", "video", "audio", "note", "link"]) { const r = of(c, k + "Target"); if (r) uniMediaIn(r, e, k === as ? x : null); } if (x && !e.say) { const t = of(c, "contentTarget"); if (t) t.n.show(false); }
+    return c.n;
+  }
+  const fill = (H, v) => { while (v.nodes.length < v.log.length) { const e = v.log[v.nodes.length]; v.nodes.push(bubble(H, e.ev ? "eventBubblePool" : v.right(e) ? v.pool : "opponentBubblePool", e, v.home, v.nodes.length)); A.see = v.home; } ui.stale(); };
+  const clear = (v) => { if (v) for (const n of v.nodes) n.drop(); };
+  const go = (H, r) => { if (H.at) { const x = (H.v.states || []).find((y) => y.reference === H.at); if (x) two(H, x.genericEvents, false); } H.at = r; const x = (H.v.states || []).find((y) => y.reference === r); if (x) two(H, x.genericEvents, true); };
+  // The room of the messages above what is under them: taller again with none.
+  const room = (H, k, size) => { const c = of(H, k), n = c && c.n; if (!n) return; if (n.high === undefined) n.high = n.size[1]; sideGlide(A, n, 0.45); n.size[1] = size === undefined ? n.high : size; A.see = H.home; ui.stale(); }, tall = (n) => (n ? n.h || n.size[1] : 0);
+
+  const chats = (C.v.chats || []).map((x) => ({ k: x.progressTag, c: ui.ref(C, x.target), code: "0" })).filter((x) => x.c);
+  const keep = () => { call(of(C, "chatStateSaver"), "ManipulateFirstSubSaveString", "chat" + chats.map((x) => x.code).join("")); uniKeep(); };
+  const who = (k) => { const i = talk.path(k), p = i === undefined ? null : talk.P.ep.nodes[i].p.partners; return p && p.length ? p[0] : -1; }, help = (x) => { const g = of(x.c, "answerDisplayHelp"); if (g) w.event(g, x.code !== "2"); }, prefix = (e) => (e.w === own ? uniText(C.v.localizedMainCharMention) : uniName(e.w)) + ": ";
+  function chat(x) {
+    const yes = x.code !== "0"; w.active(ui.node(x.c, x.c.v.thisGameObject) || x.c.n, yes); if (!yes) return; w.run(x.c, x.c.v.onAccessGranted); const p = who(x.k); if (p >= 0) { say(x.c, "headline", uniName(p)); for (const q of x.c.v.profilePicsTargets || []) { const im = ui.ref(x.c, q), s = uniIcon(p); if (im && s) ui.put(im, s); } }
+    if (x.code === "2") all(x.k); else if (!log(x.k).length) step(x.k); help(x); row(x.c, prefix, log(x.k));
+  }
+  const codes = (s) => { chats.forEach((x, i) => { x.code = s[i] || "0"; chat(x); }); };
+  const answer = (yes) => { const g = of(C, "continueButtonHelper"); if (g) w.event(g, yes); room(C, "chatCanvas"); A.grown = yes ? () => room(C, "chatCanvas", 20 - tall(of(C, "answerCanvas").n)) : null; }, ready = (yes) => { const b = of(C, "answerButtonTarget"); if (b) w.call(b, "set_interactable", yes); };
+
+  /* the text messages: one is a chat of the story itself, the others are over */
+  const texts = (M.v.chatTargets || []).map((x) => ({ k: x.progressTag, c: ui.ref(M, x.target), live: !!x.progressIsInMainGame })).filter((x) => x.c), main = (k) => UC.S.log[k] || [], offers = (k) => uniOffers().filter((o) => o.p.k === k);
+  function text(x) {
+    const l = x.live ? main(x.k) : (all(x.k), log(x.k)); w.active(x.c.n, l.length > 0); if (!l.length) return; row(x.c, (e) => (e.me || (!x.live && e.w === other) ? uniText(M.v.localizedPlayerMention) + ": " : ""), l); if (!x.live) return;
+    const g = of(x.c, "answerDisplayHelp"), waits = offers(x.k).length > 0, n = uniUnread(x.k); if (g && x.waits !== waits) { x.waits = waits; w.event(g, waits); } show(x.c, "messageCountObject", n > 0); say(x.c, "messageCountText", String(n));
+  }
+  function answers(x) {
+    const o = offers(x.k), sig = o.map((q) => q.node).join(), home = sideHome(A, M, "playerAnswerPool"); if (x.sig === sig) return; x.sig = sig; for (const n of home.kids.slice(home.base)) n.drop(); show(M, "answerPoolEnabler", o.length > 0); if (!o.length) { does.EnableAnswerButtonsWithTween(w, M, false); return; }
+    for (const q of o) { const c = sideCopy(A, M, "playerAnswerPool"), z = ui.node(c, c.v.vipIcon), b = of(c, "answerButton"); say(c, "contentTarget", UC.P.offerText(q)); if (z) z.show(false); (b || c).n.tap = () => { if (!offers(x.k).some((y) => y.node === q.node)) return; if (q.kind === "type") { uniAsk(q); return; } does.EnableAnswerButtonsWithTween(w, M, false); uniTake(q, UC.P.offerText(q)); }; }
+  }
+  // (what the story says in the meantime)
+  A.main = () => { if (!M.ready) return; for (const x of texts) if (x.live) text(x); const v = view.sms; if (!v || !v.live || M.at !== "chat") return; v.log = main(v.x.k); fill(M, v); UC.S.read[v.x.k] = v.log.length; answers(v.x); };
+  Object.assign(does, {
+    InitializeWithMainGame: () => { if (linked) return; linked = true; const s = S.main[key] || "", i = s.indexOf(";"); codes(i < 0 ? "" : s.slice(i + 1).replace(/^chat/, "")); if (s) state(i < 0 ? s : s.slice(0, i), true); else state(m.v.startStateReference, false); change(start.first); },
+    CallNextStateWhileOpened: (q, t, s) => { if (linked) state(s, false); }, ChangeCurrentApp: (q, t, r) => change(r), set_StartAppShortCut: (q, t, r) => { start.app = r; }, set_InitialAppReference: (q, t, r) => { start.first = r; },
+    ScreenLockSlideUpdate: (q, t, x) => { if (typeof x === "number") { const g = of(m, "lockTextGraphic"); if (g) w.paint(g, 1 - x); } else if (x && x.v) { if (x.v.m_Value > 0.9) change(start.app); else x.set(0); } },
+    CheckForMapSavedExtraHelp: (q, t, c) => { if (c && c.v) two(m, m.v.onExtraHelpNeeded, String(S.main[c.v.saveTag] || c.v.defaultValue || "") === "1"); }, HandleGalleryScrollSnapPanelChange: (q, t, c) => { const g = of(m, "pageFlipTarget"); if (g && c && c.snap) w.hard(g, c.snap.at); }, TryToVibrate: () => { if (navigator.vibrate) navigator.vibrate(200); },
+
+    ChangeState: (q, t, r) => { if (t === M || t === C) go(t, r); },
+    SetupFirstTimeChats: (q, t, s) => { if (/^2+$/.test(s || "")) { for (const x of chats) { delete talk.s.log[x.k]; const l = talk.P.s.p, p = talk.lane(x.k); if (p) l.splice(l.indexOf(p), 1); } talk.open(); s = "11101"; codes(s); w.run(C, C.v.extraSpecialResetTrigger); } else codes(s || ""); keep(); },
+    EnableChatWithProgressRef: (q, t, c) => { const x = chats.find((y) => y.c === c || y.k === c); if (!x) return; if (x.code === "0") x.code = "1"; chat(x); keep(); },
+    TryContinueIfAllAccessablesAreFinished: (q, t, g) => { if (chats.every((x) => x.code !== "1")) w.event(g); },
+    OnChatNotationPressed: (q, t, c) => {
+      if (t === C) { const x = chats.find((y) => y.c === c); if (!x) return; clear(view.chat); C.home = sideHome(A, C, "opponentBubblePool"); view.chat = { x, home: C.home, nodes: [], log: log(x.k), pool: mine, right: (e) => e.w === own }; say(C, "chatHeaderTextTarget", uniName(who(x.k))); room(C, "chatCanvas"); go(C, "chat"); fill(C, view.chat); answer(x.code !== "2"); ready(true); return; }
+      const x = texts.find((y) => y.c === c), h = x && of(x.c, "headline"); if (!x) return; clear(view.sms); M.home = sideHome(A, M, "opponentBubblePool"); x.sig = null; view.sms = { x, live: x.live, home: M.home, nodes: [], log: x.live ? main(x.k) : log(x.k), pool: "playerBubblePool", right: (e) => !!e.me };
+      if (h) say(M, "chatHeaderTextTarget", ui.words(h)); room(M, "chatCanvas"); room(M, "answerCanvas"); go(M, "chat"); two(M, M.v.playerAnswerActivation, x.live); fill(M, view.sms); if (x.live) { A.main(); uniKeep(); }
+    },
+    OnContinueChatPressed: () => { const v = view.chat, x = v && v.x; if (!x || x.code === "2") return; ready(false); step(x.k); fill(C, v); if (!talk.ended(x.k)) { ready(true); row(x.c, prefix, v.log); uniKeep(); return; } x.code = "2"; answer(false); row(x.c, prefix, v.log); help(x); keep(); const g = of(C, "onChatFinishReceiver"); if (g) w.hard(g, x.k); },
+    HandleFirstTimeEnable: () => { if (!M.ready) { M.ready = true; texts.forEach(text); } }, UpdateTargetPathNotaionRef: () => { for (const x of texts) if (x.live && M.ready) text(x); }, OnChatBackbuttonPressed: () => { if (view.sms) view.sms.live = false; },
+    TweenChatCanvasSizeViaRect: (q, t, r) => { const n = r && w.node(r); if (!n) return; A.grown = () => room(M, "chatCanvas", -tall(n)); ui.stale(); },
+    EnableAnswerButtonsWithTween: (q, t, yes) => { const n = ui.node(M, M.v.answerBubbleRectParent), c = of(M, "answerCanvas"); if (yes) { A.grown = () => { const h = tall(n); room(M, "answerCanvas", h - 40); room(M, "chatCanvas", -h); }; ui.stale(); return; } A.grown = null; w.canvas(c, true); room(M, "answerCanvas"); if (view.sms && view.sms.live) { const x = n && n.up; if (x) w.active(x, false); A.grown = () => room(M, "chatCanvas", -tall(c.n)); ui.stale(); } },
+
+    /* the lock, what is new, and the apps that come */
+    EnablePinPad: (q, t, yes) => { t.said = ""; pin(t, yes); const g = of(t, "onPinEntered"); if (g) w.hard(g, -5); }, set_CurrentTrys: (q, t, n) => { t.tries = n; }, RemoveLastNumber: (q, t) => { t.said = (t.said || "").slice(0, -1); pin(t, true); },
+    AddNewNumber: (q, t, s) => { const g = of(t, "dialCanvasGroup"); if ((g && g.off) || (t.said || "").length >= 4) return; t.said = (t.said || "") + s; const full = t.said.length === 4; pin(t, !full); if (full) { const r = of(t, "onPinEntered"); if (r) w.hard(r, t.tries); } },
+    EnableWithStringRef: (q, t, s) => note(t, (x) => x.reference === s, true), DisableWithStringRef: (q, t, s) => note(t, (x) => x.reference === s, false), DisableWithGameObjectRef: (q, t, n) => note(t, (x) => ui.node(t, x.gameObjectTarget) === w.node(n), false),
+    OnEnablingRelatedCanvas: (q, t, yes) => { const c = of(t, "dropDownMenu"); if (!yes && c && c.go) c.go(false); }, HandleGenericOnEnableViaOpenState: (q, t, g) => { if (g && g.v) w.event(g, !!t.open); }, HandleGOEViaOpenState: (q, t, g) => { if (g && g.v) w.event(g, !!t.open); }, TryCallForceRebuildViaPointerEvent: () => ui.stale(),
+    EnableAppReveal: (q, t, yes) => { if (yes) { const [im, name, from, word] = ["appImageTarget", "appNameTarget", "appIcon2CopyFrom", "appName2CopyFrom"].map((k) => of(t, k)); if (im && from && im !== from) { im.v.m_Sprite = from.v.m_Sprite; im.pic = from.pic; } if (name && word) ui.say(name, ui.words(word)); } two(t, t.v.onActivation, yes); },
+    StartTheSequence: (q, t) => { if (t.runs) return; t.runs = true; two(t, t.v.onRevealAnimPlays, true); const x = t.v, n = ui.node(t, x.mainRectTarget), s = (x.firstSeqTime + x.transitionSeq1ToSeq2Time + x.secondSeqTime + x.transitionSeq2toSeq3Time + x.thirdSeqTime) * (x.wholeSequenceTimeModifier || 1); if (n) sideBlink(A, n, { what: "scale", a: 1, b: 11 / 10, secs: s / 8, wait: x.wholeSequenceDelay, times: 8 }); w.after(t, x.wholeSequenceDelay + s, () => { t.runs = false; two(t, x.onRevealAnimPlays, false); }); },
+
+    /* dates, films, and the map */
+    FillTmpLocalizerWithDetailedDateTime: (q, t, c) => { const d = new Date(); call(c, "FillTextTarget", d.toLocaleDateString(UC.lang) + " " + d.toLocaleTimeString(UC.lang)); }, FillTmpLocalizerWithShortDate: (q, t, c) => call(c, "FillTextTarget", new Date().toLocaleDateString(UC.lang)),
+    TrySetFormat: (q, t) => { const c = of(t, "textTarget") || t.n.comps.find((x) => /^TextMeshPro/.test(x.cls)); if (c) ui.say(c, SIDE.fill(t.v.usageFormat, uniText(M.v.localizedPlayerMention))); },
+    InizializePlayer: () => {}, SetDownloadedVideoViaShortRef: (q, t, s) => { t.film = s; }, PlayOnPrepare: (q, t) => film(t), LeaveView: (q, t) => stop(t), OnEndReached: () => {},
+    set_verticalNormalizedPosition: (q, t, x) => { if (!x) { A.see = ui.node(t, t.v.m_Content); ui.stale(); } },
+    RandomizeImageDistortionmaterial: () => {}, set_OverAllDistortionFadeValue: () => {}, set_material: () => {}, EnableEventTracking: () => {}, // (shaders the page has none of, and a phone's own back key)
+    EnableMapFeatures: (q, t, yes) => map(t, yes), HandleMapButtonPressed: () => {}, OnMapSpotPressed: () => {}, RemoteForcedMovementTo: (q, t, n) => { if (!A.map || !n || !n.up) return; const [x, y] = sideSpot(n); Object.assign(A.map.at, { x, y }); uniMapPlace(A.map); }, ClampZoom: () => { if (A.map) uniMapPlace(A.map); }, ButtonControlledZoom: (q, t, x) => { if (A.map) { const z = A.map.mv.zoomRange; A.map.at.h -= x * (z.max - z.min); } }, RemoteResetCameraPos: () => { if (A.map) { const c = A.map.mv.camResetPos; Object.assign(A.map.at, { x: c.x, y: c.z, h: c.y }); uniMapPlace(A.map); } },
+  });
+  const pin = (t, on) => { const s = t.said || "", g = of(t, "dialCanvasGroup"), b = of(t, "numberCorrection"); say(t, "numberTarget", s); if (g) w.call(g, "set_interactable", on); if (b) w.call(b, "set_interactable", s.length > 0); show(t, "defaultHeader", !s); };
+  const note = (t, is, yes) => { const l = t.v.notifications || []; for (const x of l) if (is(x)) show({ ...t, v: x }, "gameObjectTarget", yes); two(t, t.v.onNotificationsListUpdate, l.some((x) => { const n = ui.node(t, x.gameObjectTarget); return n && n.on; })); };
+
+  // A film goes round till another is asked for, but one with something to come after it. What is not in the package is passed over.
+  let told = false; const stop = (t) => { if (t.film0) { t.film0.pause(); t.film0.remove(); t.n.holds = null; t.film0 = null; ui.stale(); } }, screen = (t) => t.n.comps.find((c) => c.cls === "RawImage"), ends = (t) => SIDE.list(t.v.onEndReached).length > 0;
+  function film(t) {
+    stop(t); const im = screen(t); if (im) im.on = false; const v = t.film ? uniVideo({ video: t.film }) : null; if (!v) { if (!told) { told = true; uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); } sideAfter(0, () => { if (!A.over && w.live(t.n)) w.run(t, t.v.onEndReached); }); return; }
+    v.playsInline = true; v.muted = !prefs.sound; v.loop = !ends(t); v.onended = () => { stop(t); if (!A.over) w.run(t, t.v.onEndReached); }; v.style.cssText = "width:100%;height:100%;object-fit:cover"; v.onloadedmetadata = () => { const r = of(t, "videoRectChanger"), x = r && (v.videoWidth > v.videoHeight ? r.v.horizontalModi : r.v.normalModi), n = r && ui.node(r, r.v.targetRect); if (n && x) { n.sc = [x.scale.x, x.scale.y]; n.rot = x.rotation.z; ui.stale(); } };
+    t.film0 = v; t.n.holds = v; const p = v.play(); if (p) p.catch(() => {}); ui.stale();
+  }
+  { const was = A.woke; A.woke = (c, yes) => { if (was) was(c, yes); if (!yes && c.film0) stop(c); }; }
+
+  // The map, of the kind the main scene has: its own places, each new till it was looked at.
+  function map(H, yes) {
+    two(H, H.v.onEnabling, yes); const K = of(H, "mapManager"), known = H.known || (H.known = (H.v.availableMapSpots || []).map((x) => ({ k: x.spotRef, fresh: !!x.isNew })));
+    const left = () => { const n = known.filter((x) => !x.fresh).length; w.run(H, H.v.onMapSpotCheckingEvent, SIDE.fill(H.v.adventureCheckFormat, n, known.length)); return n < known.length; }; if (!yes) { if (A.map) A.map.box.hidden = true; two(H, H.v.onDisablingAndHasAdventuresLeft, left()); return; }
+    if (!A.map) A.map = make(); A.map.box.hidden = false; uniMapPlace(A.map); two(H, H.v.onEnablingAndHasAdventuresLeft, left()); const p = H.v.firstPopupTarget && ui.node(H, H.v.firstPopupTarget); if (p && p.on) w.run(H, H.v.extraCallIfFirstPopupIsEnabled);
+    function make() {
+      const { b, lay, line, pics } = UC, box = el("div", "map"), world = el("div", "world"), W = new UGUI.UI({ b, lay, line, pictures: pics, doc: document, dpr: UC.ui.dpr, box: world, later: (g) => requestAnimationFrame(() => { if (!A.over) g(); }), measure: UC.ui.measure, space: UC.ui.space }), a = { box, world, W, O: ui, q: 1, spots: [], M: { f: K.f, v: K.v, n: K.n } }; box.append(world); A.box.prepend(box); W.own = ui.own; W.theme = ui.theme;
+      const mine = (n) => { n.ui = W; n.kids.forEach(mine); }; for (const n of A.worlds || []) { mine(n); const s = n.get("CanvasScaler"); if (s) s.v.m_UiScaleMode = 0; W.roots.push(n); } W.draw = () => { for (const r of W.roots) { W.root(r, r.size[0], r.size[1]); W.paint(r, world, a.q); } }; uniMapSee(a, K.f);
+      const pre = ui.node(K, K.v.spotButtonPool.prefab), home = pre.up, spots = new Map(); pre.on = false; const list = of(K, "mapSpots"); for (const p of (list && list.v.dataList) || []) { const s = A.ref(list, p); if (s && s.v) spots.set(s.v.reference, s); }
+      for (const x of known.map((x) => ({ x, s: spots.get(x.k) })).filter((x) => x.s).sort((p, q) => q.s.v.spotPos.y - p.s.v.spotPos.y)) {
+        const c = W.copy(K, K.v.spotButtonPool.prefab), n = c.n, ev = W.ref(c, c.v.isNewEvents), mark = () => { if (ev) w.event(ev, x.x.fresh); }; mine(n); A.wire(n); n.pos = [x.s.v.spotPos.x, x.s.v.spotPos.y]; home.add(n); mark(); a.spots.push(n);
+        (n.find("Button") || c).n.tap = () => { x.x.fresh = false; mark(); left(); const D = of(K, "modularCardDialogManager"); uniMapCard(a, { f: x.s.f, v: x.s.v }); const cv = D && of(D, "mainCanvas"); if (cv) w.canvas(cv, true); A.stale(); };
+      }
+      uniMapMoves(a); return a;
+    }
+  }
+  { const was = A.after; A.after = () => { if (was) was(); if (A.grown) { const f = A.grown; A.grown = null; f(); return; } if (A.see && A.see.up) { for (let n = A.see; n; n = n.up) { const c = n.get("ScrollRect"), r = c && ui.node(c, c.v.m_Viewport); if (r && r.el) { const e = r.el; A.see = null; e.scrollTop = e.scrollHeight; requestAnimationFrame(() => { e.scrollTop = e.scrollHeight; }); break; } if (c) break; } } }; }
+  A.phone = { state, change, chats, texts, start, get app() { return app && app.v.shortcutRef; }, step };
+}
 
 /* ---------- a chat game made with Unity whose story is a canvas of nodes for each day: its scene's own screens, driven as the scene's own events have it ---------- */
 const DAY_SCREENS = ["PlayerUI", "PlayerManager", "PlayerLoading", "SettingsHandler"], DAY_HELD = 25 * 60000; // (how long a choice waits before the game's reminder of it)
@@ -18634,6 +19279,11 @@ const CHATWORDS = (() => {
     off: ["off", "aus", "désactivé", "desactivado", "non attivo", "desativado", "uit", "wył.", "av", "kapalı", "выкл.", "вимк.", "オフ", "끔", "关"],
     nextIn: ["Next message: {time}", "Nächste Nachricht: {time}", "Prochain message : {time}", "Próximo mensaje: {time}", "Prossimo messaggio: {time}", "Próxima mensagem: {time}", "Volgend bericht: {time}", "Następna wiadomość: {time}", "Nästa meddelande: {time}", "Sonraki mesaj: {time}", "Следующее сообщение: {time}", "Наступне повідомлення: {time}", "次のメッセージ：{time}", "다음 메시지: {time}", "下一条消息：{time}"],
     map: ["Map", "Karte", "Carte", "Mapa", "Mappa", "Mapa", "Kaart", "Mapa", "Karta", "Harita", "Карта", "Карта", "地図", "지도", "地图"],
+    scenes: ["More of the story", "Mehr von der Geschichte", "Suite de l’histoire", "Más de la historia", "Altro della storia", "Mais da história", "Meer van het verhaal", "Więcej historii", "Mer av berättelsen", "Hikâyenin devamı", "Другие части истории", "Інші частини історії", "物語の続き", "이야기 더 보기", "更多故事"],
+    openScene: ["Open", "Öffnen", "Ouvrir", "Abrir", "Apri", "Abrir", "Openen", "Otwórz", "Öppna", "Aç", "Открыть", "Відкрити", "開く", "열기", "打开"],
+    forum: ["Forum", "Forum", "Forum", "Foro", "Forum", "Fórum", "Forum", "Forum", "Forum", "Forum", "Форум", "Форум", "掲示板", "게시판", "论坛"],
+    phone: ["Phone", "Telefon", "Téléphone", "Teléfono", "Telefono", "Telefone", "Telefoon", "Telefon", "Telefon", "Telefon", "Телефон", "Телефон", "電話", "전화", "手机"],
+    sceneNew: ["Something new is there. The menu opens it.", "Dort gibt es etwas Neues. Es lässt sich über das Menü öffnen.", "Du nouveau vous attend là. Le menu permet de l’ouvrir.", "Hay algo nuevo. Se abre desde el menú.", "C’è qualcosa di nuovo. Si apre dal menu.", "Há algo novo. Abre-se pelo menu.", "Er is iets nieuws. Je opent het via het menu.", "Jest tam coś nowego. Otworzysz to z menu.", "Det finns något nytt. Öppna det från menyn.", "Yeni bir şey var. Menüden açılır.", "Там что-то новое. Откройте через меню.", "Там щось нове. Відкрийте через меню.", "新しい動きがあります。メニューから開けます。", "새로운 내용이 있어요. 메뉴에서 열 수 있어요.", "有新内容，可从菜单打开。"],
     openMap: ["Open the map", "Karte öffnen", "Ouvrir la carte", "Abrir el mapa", "Apri la mappa", "Abrir o mapa", "Kaart openen", "Otwórz mapę", "Öppna kartan", "Haritayı aç", "Открыть карту", "Відкрити карту", "地図を開く", "지도 열기", "打开地图"],
     files: ["Game files", "Spieldateien", "Fichiers du jeu", "Archivos del juego", "File del gioco", "Arquivos do jogo", "Spelbestanden", "Pliki gry", "Spelfiler", "Oyun dosyaları", "Файлы игры", "Файли гри", "ゲームファイル", "게임 파일", "游戏文件"],
     thirdParty: ["Third party components", "Komponenten von Dritten", "Composants tiers", "Componentes de terceros", "Componenti di terze parti", "Componentes de terceiros", "Onderdelen van derden", "Komponenty innych firm", "Komponenter från tredje part", "Üçüncü taraf bileşenler", "Сторонние компоненты", "Сторонні компоненти", "サードパーティ製コンポーネント", "타사 구성 요소", "第三方组件"],
