@@ -888,3 +888,28 @@ func TestMediaGet(t *testing.T) {
 		t.Error("a server that never answers")
 	}
 }
+
+// TestMediaNoVideos: a play waiting for its videos goes on without them
+// after a restart onto a bot that takes none.
+func TestMediaNoVideos(t *testing.T) {
+	s := newMediaSite(t)
+	stop := make(chan struct{})
+	defer close(stop)
+	s.set(func(w http.ResponseWriter, q *http.Request) bool { return s.startZip(w, q, stop) })
+	r := mediaRig(t, s)
+	r.toChapter(t)
+	r.mediaPosts(time.Second)
+	if r.playOf(aliceDM).Media == "" {
+		t.Fatal("not waiting")
+	}
+	r.caps = addon.Capability{Network: "telegram"}
+	r.restart(nil)
+	r.media(s)
+	r.ops()
+	for !engineReady(r.s.stories[r.english()].Engine) {
+		time.Sleep(time.Millisecond)
+	}
+	if posts, _, _ := r.mediaPosts(time.Minute); !goesOn(posts) {
+		t.Errorf("after the restart: %q", posts)
+	}
+}

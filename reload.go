@@ -304,7 +304,7 @@ func (s *server) reloadProgress(progress func(done, total int, name string)) (re
 		}
 		if refixed {
 			updated++
-			s.mapImages.drop(id) // drawn with the old names
+			s.mapImages = mapCache{} // drawn with the old names
 		}
 		s.stories[id], s.texts[id] = st, next.texts[id]
 		for _, x := range next.extras[id] {

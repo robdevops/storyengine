@@ -625,7 +625,7 @@ func (s *server) mediaAskLocked(chat string, p *play, err error) {
 // changed. After a restart it takes the download up again. s.mu is held.
 func (s *server) mediaTickLocked(chat string, p *play, fast bool, now time.Time) bool {
 	st := s.stories[p.Story]
-	off := s.media == nil || fast || st == nil
+	off := s.media == nil || fast || st == nil || s.srv.Network() != "" && s.srv.Video() <= 0 // a bot that is there, and takes none
 	if !off && (s.srv.Video() <= 0 || nodesOf(st.Engine) == nil && !engineBuilt(st.Engine)) {
 		return false // just started: the bot or the engine isn't ready
 	}

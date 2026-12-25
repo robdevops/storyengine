@@ -290,7 +290,7 @@ func (s *server) renderLocked(id string, mp mapper, vars story.Vars) {
 		img := s.draw(id, mp, vars)
 		s.mu.Lock()
 		delete(s.mapDrawing, key)
-		s.mapImages.put(key, img)
+		s.keepMapLocked(id, mp, key, img)
 		s.mu.Unlock()
 	}()
 }
@@ -305,10 +305,18 @@ func (s *server) mapImage(id string, mp mapper, vars story.Vars) addon.Image {
 	if img.Data == "" {
 		img = s.draw(id, mp, vars)
 		s.mu.Lock()
-		s.mapImages.put(key, img)
+		s.keepMapLocked(id, mp, key, img)
 		s.mu.Unlock()
 	}
 	return img
+}
+
+// keepMapLocked keeps img, story id's map mp as drawn, unless a reload
+// has replaced mp meanwhile. s.mu is held.
+func (s *server) keepMapLocked(id string, mp mapper, key string, img addon.Image) {
+	if mapOf(s.stories[id]) == mp {
+		s.mapImages.put(key, img)
+	}
 }
 
 // draw is story id's map mp on vars, as a post's picture, drawn one at a
@@ -348,17 +356,6 @@ func (c *mapCache) get(key string) (addon.Image, bool) {
 		c.keys = append(slices.DeleteFunc(c.keys, func(k string) bool { return k == key }), key)
 	}
 	return img, ok
-}
-
-// drop forgets the maps of story id.
-func (c *mapCache) drop(id string) {
-	c.keys = slices.DeleteFunc(c.keys, func(k string) bool {
-		if !strings.HasPrefix(k, id+"\x00") {
-			return false
-		}
-		delete(c.imgs, k)
-		return true
-	})
 }
 
 func (c *mapCache) put(key string, img addon.Image) {

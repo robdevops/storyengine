@@ -747,3 +747,19 @@ func TestMapCaption(t *testing.T) {
 		t.Errorf("posted %q, want %q", got, want)
 	}
 }
+
+// TestMapReloaded: a map drawn while a reload replaces it isn't kept.
+func TestMapReloaded(t *testing.T) {
+	old := &fakeMap{vars: []string{"alice", "bob"}, marks: gardenMarks, gate: make(chan struct{})}
+	r := mapRig(t, old)
+	r.story("garden", aliceDM, alice, false)
+	r.clock.advance(5 * time.Second) // it is being drawn
+	r.setMap(&fakeMap{vars: old.vars, marks: old.marks})
+	close(old.gate)
+	r.s.mapRenders.Wait()
+	r.s.mu.Lock()
+	defer r.s.mu.Unlock()
+	if n := len(r.s.mapImages.imgs); n != 0 {
+		t.Errorf("%d old maps kept", n)
+	}
+}
