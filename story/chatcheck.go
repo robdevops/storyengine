@@ -138,7 +138,7 @@ func (e *ChatEngine) Check(each bool) []string {
 // pictures, and its colours, all as web/player.html has them (LOOKS,
 // LOOK_VARS).
 var (
-	chatSkins   = []string{"default", "umessage", "whazzup", "bookface", "instasham", "wegossip", "snitchat", "telegrim"}
+	chatSkins   = []string{"default", "umessage", "whazzup", "bookface", "instasham", "wegossip", "crapchat", "telegrim"}
 	chatShapes  = []string{"round", "soft", "square"}
 	chatColours = []string{"background", "panel", "text", "muted", "line", "button", "bubble", "bubble text", "mine", "mine text",
 		"accent", "accent text", "active", "wait", "wait text"}

@@ -416,7 +416,7 @@ full example: drop that folder on the page.
   *Theme*. Light or dark follows the device.
 - **Skins:** *Default*, seven inspired by chat apps people know
   (*uMessage*, *Whazzup*, *Bookface*, *InstaSham*, *WeGossip*,
-  *Snitchat* and *Telegrim*), and the story's own, if its
+  *Crapchat* and *Telegrim*), and the story's own, if its
   settings make one ([A skin](../docs/FORMAT.md#a-skin)); a story starts
   with its own. What the reader picks is kept. Its own can have a
   [style sheet](../docs/FORMAT.md#a-style-sheet), which reaches the chats

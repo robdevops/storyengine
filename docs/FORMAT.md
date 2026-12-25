@@ -1571,7 +1571,7 @@ message sound: tap.mp3
 
 | Setting | What it is |
 |---|---|
-| `skin` | The skin the story starts with: `default`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `snitchat` or `telegrim`. Any other name is the default one |
+| `skin` | The skin the story starts with: `default`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `crapchat` or `telegrim`. Any other name is the default one |
 | `skin name` | Makes it the story's own, listed by this name beside those eight. The settings below do so too, by the story's title if it has no such name. It is `skin` with their changes |
 | `light NAME`, `dark NAME` | One of the colours below, for light or dark mode: `rgb` or `rrggbb`, with no `#`, which begins a tag in ink |
 | `bubbles`, `pictures` | The corners of the messages and of profile pictures: `round`, `soft` or `square` |
