@@ -213,6 +213,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 | Format | Status | Details |
 |---|---|---|
 | [Twee](docs/FORMAT.md), the text format of Twine 1 and Tweego, with delays, choices and the rest added | Supported | [The story format](docs/FORMAT.md) |
+| Your own chat stories, in Twee (from Twine) or ink (from Inky, exported to JSON), with pictures, voice messages, videos, groups, waits, typed answers and translations | Supported by the bots; the web player has no support for it so far | [The chat format](docs/FORMAT.md#the-chat-format) |
 | Android game packages (`.apk`, `.xapk`, `.apks`, `.apkm`, or a zip of split APKs) that keep their story in `assets/` in one of the formats below | Supported, read as they are | [Game packages](docs/FORMAT.md#game-packages) |
 | iPhone (64-bit) game packages (`.ipa`) that keep their story in Twee, waypoints or `.nge` files | Supported, read as they are, but with less of what the app's code tells than an Android one's; in the [web player](web/README.md#iphone-packages) with the look its layouts and pictures give | [iPhone packages](docs/FORMAT.md#iphone-packages) |
 | Twee story files in a package, `StoryData_XX.txt` for each language | Supported | [Game packages](docs/FORMAT.md#game-packages) |
@@ -345,7 +346,9 @@ Or by hand:
    space, including entries for removed packages. Keep `story.json`, which
    contains player saves. A missing or damaged cache rebuilds automatically.
 
-2. **Add stories.** Put `.twee`, `.tw` or `.txt` files in the stories
+2. **Add stories.** Put `.twee`, `.tw` or `.txt` files, or ink stories
+   in [the chat format](docs/FORMAT.md#the-chat-format) exported to
+   `.json`, in the stories
    folder, `addons/story/stories` in signalbot's state directory
    (`/var/lib/private/signalbot` under systemd), or set `STORY_DIR`, with
    or a folder for each story or game (below). The folders must belong to the
@@ -452,7 +455,8 @@ PACKAGE` as the service user to verify access.
 
 For a story in several languages, name each file after its language,
 `mystory_en.twee`, `mystory_de.twee` or `mystory.de.twee`, each with the
-same `StoryTitle`: the list shows them as one story.
+same `StoryTitle`: the list shows them as one story. A story of your
+own can have [translation files](docs/FORMAT.md#translations) instead.
 
 ### A folder for each story
 
