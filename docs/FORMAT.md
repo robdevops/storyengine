@@ -2455,6 +2455,22 @@ profile is public (`publicProfile`, `SetCharacterProfilePublic`), and
 goes with `RemovePackageViaContainer`. A rewind takes them back to what
 they were there.
 
+**Map.** A place is opened by an event's or a call's `AddMapSpot`,
+`OnlyAddMapUpdate` or `AddAndShowMapUpdateOverlay`, which names it. The
+main scene's `MapState` names the map's scene (`mapSceneToLoad`), whose
+`MapManager` has the places (`mapSpots`), each with its `reference`,
+`spotName`, `detailTextContent`, `spotPos` and `mapPictures`; one that
+the story never opens is left out. The map is drawn from that scene
+alone, seen from above by `mapCamera`: its canvases that stand in the
+world, in their order, with their `Image`s (stretched, sliced or tiled)
+and `SVGImageCustom`s (a sprite's own mesh and colours); then a copy of
+the mark (`spotButtonPool`'s `prefab`) for each open place, as it is once
+looked at. What a place's `additionalReferenceEvents` turn on or off, or
+fade, is so once it is open. The picture takes in every place, open or
+not, so that it never tells of more to come by growing. A map whose
+scene, camera or mark can't be read is left out, with a note in
+`storyengine check -v`.
+
 **Videos.** A video in a message, a call or a profile is posted as one,
 from one of two places the build names for it: the package's
 `StreamingAssets`, or a folder `media` in the game's folder, beside the

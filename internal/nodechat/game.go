@@ -92,6 +92,7 @@ type Game struct {
 	Dates map[string]int
 	// Online is where the app gets the media its package lacks.
 	Online Online
+	Map    *Map // of the places the story opens, nil for none
 	// Notes count what the reader passed over.
 	Notes map[string]int
 }

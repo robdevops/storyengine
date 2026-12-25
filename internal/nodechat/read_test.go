@@ -369,3 +369,64 @@ func TestSideThings(t *testing.T) {
 		t.Errorf("pages %q, want %q", pages, want)
 	}
 }
+
+// TestReadMap: a build's map is read from its scene, with the places the
+// story opens alone, and drawn with those open: the canvases in order,
+// each mark as one looked at, and what an open place takes away gone.
+func TestReadMap(t *testing.T) {
+	b, l := open(t, nct.WithMap().FS())
+	g, err := nodechat.Read(b, l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.Map == nil || len(g.Notes) > 0 {
+		t.Fatalf("map %v, notes %v", g.Map, g.Notes)
+	}
+	var refs []string
+	for _, p := range g.Map.Places {
+		refs = append(refs, p.Ref)
+	}
+	if !slices.Equal(refs, []string{"mill", "pond"}) || len(g.Map.Places[0].Pics) != 2 {
+		t.Errorf("places %+v", g.Map.Places)
+	}
+	kinds := func(open ...string) (out string) {
+		for _, d := range g.Map.Draw(open) {
+			switch {
+			case d.Mesh != nil:
+				out += "m"
+			case d.Border[0] > 0:
+				out += "g"
+			default:
+				out += "h"
+			}
+		}
+		return out
+	}
+	if a, b, c := kinds(), kinds("mill"), kinds("pond", "mill"); a != "gh" || b != "ghm" || c != "gmm" || kinds("mill") != b {
+		t.Errorf("drawn %q, %q, %q", a, b, c)
+	}
+	// Marks half a unit square, their lower middles at the places, and the
+	// edge.
+	x0, y0, x1, y1 := g.Map.Frame()
+	if e := 2.5 / 16; x0 != -1.25-e || y0 != -1-e || x1 != 1.25+e || y1 != 1.5+e {
+		t.Errorf("frame %v %v %v %v", x0, y0, x1, y1)
+	}
+	// Seen from 1.4 or so, the marks are between their two sizes.
+	d := g.Map.Draw([]string{"pond"})[1]
+	if w := d.W * d.At[0]; w <= 0.25 || w >= 0.5 || d.At[2] != 1-w/2 || d.At[5] != -1 {
+		t.Errorf("a mark %v by %v at %v", d.W, d.H, d.At)
+	}
+
+	s := nct.WithMap()
+	s.Sides = nil
+	b, l = open(t, s.FS())
+	if g, err := nodechat.Read(b, l); err != nil || g.Map != nil {
+		t.Errorf("with no scene: %v", err)
+	}
+	s = nct.WithMap()
+	s.Sides[0].Things[6].Parts = nil // its camera
+	b, l = open(t, s.FS())
+	if g, err := nodechat.Read(b, l); err != nil || g.Map != nil || len(g.Notes) != 1 {
+		t.Errorf("with no camera: %v %+v", err, g.Notes)
+	}
+}

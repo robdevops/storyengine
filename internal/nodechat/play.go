@@ -159,6 +159,11 @@ func (e *Engine) Terms(each func(term string)) {
 			tell(s.Name, s.Term)
 		}
 	}
+	if e.g.Map != nil {
+		for _, p := range e.g.Map.Places {
+			tell(p.Name, p.Text)
+		}
+	}
 	for _, ep := range e.eps {
 		for _, n := range ep.Nodes {
 			if n.Kind == Chat || n.Kind == Reply {

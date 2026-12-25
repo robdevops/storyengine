@@ -5,12 +5,14 @@
 package nodechattest
 
 import (
+	"bytes"
 	"fmt"
 	"slices"
 
 	"github.com/robdevops/storyengine/internal/clr"
 	"github.com/robdevops/storyengine/internal/clr/clrtest"
 	sct "github.com/robdevops/storyengine/internal/scenecanvas/scenecanvastest"
+	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/internal/unity/unitytest"
 )
 
@@ -149,7 +151,23 @@ var classes = []class{
 	{"SendingSetup", "", slices.Concat(fields(kStr, "collectionTrigger"), fields(kInt, "rightContainerToSendId"), fields(kRefs, "containerToDisplay"))},
 	{"SendingItem", "", slices.Concat(fields(kRef, "content"), fields(kStr, "fakeFileName"))},
 	{"Localize", "", fields(kStr, "mTerm")},
-	{"Image", "", fields(kRef, "m_Sprite")},
+	{"Tint", "-", fields(kFloat, "r", "g", "b", "a")},
+	{"Image", "", slices.Concat(fields(kRef, "m_Sprite"), of(kStruct, "Tint", "m_Color"), fields(kInt, "m_Type"), fields(kBool, "m_PreserveAspect"), fields(kFloat, "m_PixelsPerUnitMultiplier"))},
+	{"SVGImageCustom", "", slices.Concat(fields(kRef, "m_Sprite"), of(kStruct, "Tint", "m_Color"))},
+	{"Point", "-", fields(kFloat, "x", "y")},
+	{"SpotPicture", "-", fields(kRef, "sprite")},
+	{"Spot", "", slices.Concat(fields(kStr, "reference", "spotName", "detailTextContent"), of(kStruct, "Point", "spotPos"), of(kList, "SpotPicture", "mapPictures"))},
+	{"SpotList", "", fields(kRefs, "dataList")},
+	{"MapState", "", fields(kStr, "mapSceneToLoad")},
+	{"Pool", "-", fields(kRef, "prefab")},
+	{"TwoEvents", "-", of(kStruct, "Happening", "firstUseableEvent", "secondUseableEvent")},
+	{"PlaceEvents", "-", slices.Concat(fields(kStr, "reference"), of(kStruct, "TwoEvents", "genericEvents"))},
+	{"MapManager", "", slices.Concat(fields(kRef, "mapSpots", "mapCamera", "movement"), of(kStruct, "Range", "spotScaleRange"), of(kStruct, "Pool", "spotButtonPool"),
+		of(kStruct, "Happening", "onRegularUIEnable"), of(kList, "PlaceEvents", "additionalReferenceEvents"))},
+	{"MapMovement", "", of(kStruct, "Range", "zoomRange")},
+	{"MapMark", "", fields(kRef, "isNewEvents")},
+	{"OnAndOff", "", of(kStruct, "Happening", "onEnable", "onDisable")},
+	{"Fader", "", fields(kRef, "targetRenderer")},
 	{"AspectRatioFitter", "", nil},
 	{"Button", "", nil},
 }
@@ -238,8 +256,23 @@ const (
 	ClassSource = "AudioSource"
 )
 
-// ClassSprite is the Class of a shared picture.
-const ClassSprite = "Sprite"
+// ClassSprite is the Class of a shared picture, whose Fields, if any, are
+// its "texture", a shared one it is all of, or its "mesh", a []float32
+// (unitytest.Sprite), its "tint", a [4]uint8, its "size", a square's side,
+// and its "border", all four the same. ClassTexture is that of a shared
+// texture, a square whose Fields are its "size" and "tint".
+const (
+	ClassSprite  = "Sprite"
+	ClassTexture = "Texture2D"
+)
+
+// ClassCanvas is the Class of a canvas that stands in the world, whose
+// Fields are its "order", and ClassCamera that of a camera, whose Fields
+// are its "back", a [4]float32, and "view".
+const (
+	ClassCanvas = "Canvas"
+	ClassCamera = "Camera"
+)
 
 // Fields are an object's values by field: a string, bool, int, float64,
 // Ref, []Ref, Fields or []Fields. One not given is empty.
@@ -252,8 +285,8 @@ type Fields map[string]any
 type Ref struct{ Shared, Node, Thing, Part int }
 
 // Object is a script object, or one of ClassClip: a sound clip, whose
-// Fields are its "source", "offset" and "size"; or one of ClassSprite,
-// with none.
+// Fields are its "source", "offset" and "size"; or one of the other
+// Class constants.
 type Object struct {
 	Class  string
 	Fields Fields
@@ -277,13 +310,15 @@ type Episode struct {
 
 // Thing is a game object of a scene, and its parts. It can be Off, and
 // is In another thing of its scene, from 1, 0 for none, whose edges it
-// lies Over.
+// lies Over. At, if given, is where it is on that: its anchors, least and
+// most, position, size and pivot, across and up each.
 type Thing struct {
 	Name  string
 	Parts []Object
 	Off   bool
 	In    int
 	Over  bool
+	At    []float32
 }
 
 // Scene is a scene of things, for what is beside the story.
@@ -330,7 +365,17 @@ func things(f *unitytest.File, l []Thing) {
 				f.Add(id, classSource, b)
 				continue
 			}
-			f.Add(id, 114, component(at, p, true))
+			switch on := (unitytest.Ref{Path: at}); p.Class {
+			case ClassCanvas:
+				order, _ := p.Fields["order"].(int)
+				f.Add(id, unity.ClassCanvas, unitytest.Canvas(on, unity.CanvasWorld, int16(order)))
+			case ClassCamera:
+				back, _ := p.Fields["back"].([4]float32)
+				view, _ := p.Fields["view"].(float32)
+				f.Add(id, unity.ClassCamera, unitytest.Camera(on, back, view))
+			default:
+				f.Add(id, 114, component(at, p, true))
+			}
 		}
 		tr := unitytest.Transform{GameObject: unitytest.Ref{Path: at}, Rect: true}
 		if x.In > 0 {
@@ -338,6 +383,9 @@ func things(f *unitytest.File, l []Thing) {
 		}
 		if x.Over {
 			tr.Anchors = []float32{-0.2, -0.3, 1.2, 1.3}
+		}
+		if x.At != nil {
+			tr.Anchors = x.At
 		}
 		for k, y := range l {
 			if y.In == i+1 {
@@ -420,6 +468,23 @@ func component(on int64, o Object, scene bool) []byte {
 	return unitytest.MonoBehaviour(unitytest.Ref{Path: on}, unitytest.Ref{File: 1, Path: int64(i + 1)}, "", w.Out())
 }
 
+// sprite is the shared picture v.
+func sprite(v Fields) unitytest.Sprite {
+	s := unitytest.Sprite{Unity: "2022.3"}
+	texture, _ := v["texture"].(Ref)
+	size, _ := v["size"].(int)
+	border, _ := v["border"].(int)
+	s.Texture.Path = int64(texture.Shared)
+	s.Rect = [4]float32{0, 0, float32(size), float32(size)}
+	s.TextureRect = s.Rect
+	for i := range s.Border {
+		s.Border[i] = float32(border)
+	}
+	s.Mesh, _ = v["mesh"].([]float32)
+	s.Tint, _ = v["tint"].([4]uint8)
+	return s
+}
+
 // FS is the build's data folder.
 func (b Build) FS() unitytest.FS {
 	names := []string{"Assets/Scenes/Menu.unity"}
@@ -457,7 +522,14 @@ func (b Build) FS() unitytest.FS {
 			continue
 		}
 		if o.Class == ClassSprite {
-			sh.Add(int64(i+1), 213, unitytest.Sprite{}.Bytes())
+			sh.Add(int64(i+1), 213, sprite(o.Fields).Bytes())
+			continue
+		}
+		if o.Class == ClassTexture {
+			size, _ := o.Fields["size"].(int)
+			tint, _ := o.Fields["tint"].([4]uint8)
+			sh.Add(int64(i+1), unity.ClassTexture2D, unitytest.Texture{Unity: "2022.3", Width: int32(size), Height: int32(size), Format: 4, // RGBA32
+				Data: bytes.Repeat(tint[:], size*size)}.Bytes())
 			continue
 		}
 		sh.Add(int64(i+1), 114, component(0, o, false))

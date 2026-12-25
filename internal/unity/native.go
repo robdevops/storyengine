@@ -78,12 +78,17 @@ type Texture2D struct {
 	dataAt                   int64 // where Data starts in the object's data
 }
 
-// Sprite is a picture cut from a texture.
+// Sprite is a picture cut from a texture, or drawn as a mesh of coloured
+// triangles, with no texture (mesh.go).
 type Sprite struct {
 	Name        string
 	Rect        Rect
+	Border      [4]float32 // left, bottom, right and top: what stretching keeps
+	PerUnit     float32    // pixels a unit
+	Pivot       [2]float32
 	Texture     PPtr
 	TextureRect Rect
+	mesh        spriteMesh
 }
 
 // read reads object o's data and calls fn on a cursor over it; fn's
@@ -319,10 +324,13 @@ func (f *SFile) Sprite(o Object) (Sprite, error) {
 		s.Name = c.str()
 		s.Rect = c.rect()
 		c.skip(4 * 2) // offset
-		c.skip(4 * 4) // border
-		c.skip(4 * 3) // pixels to units, pivot
-		c.u32()       // extrude
-		c.u8()        // polygon
+		for i := range s.Border {
+			s.Border[i] = c.f32()
+		}
+		s.PerUnit = c.f32()
+		s.Pivot = [2]float32{c.f32(), c.f32()}
+		c.u32() // extrude
+		c.u8()  // polygon
 		c.align()
 		if since(Unity2017) {
 			c.skip(16 + 8) // render data key
@@ -343,14 +351,15 @@ func (f *SFile) Sprite(o Object) (Sprite, error) {
 		if since(Unity2017_3) {
 			sub += subMeshBaseVertex
 		}
-		c.skip(sub * c.count(sub)) // submeshes
-		c.bytes()                  // index buffer
+		s.mesh.subs = c.take(sub * c.count(sub))
+		s.mesh.index = c.bytes()
 		if !since(Unity2018) {
 			c.u32() // current channels
 		}
-		c.u32()                // vertex count
-		c.skip(4 * c.count(4)) // channels
-		c.bytes()              // vertex data
+		s.mesh.count = int(c.u32())
+		s.mesh.channels = c.take(4 * c.count(4))
+		s.mesh.vertices = c.bytes()
+		s.mesh.sub, s.mesh.order, s.mesh.floats = sub, c.order, since(Unity2019)
 		if since(Unity2018) {
 			c.skip(matrixSize * c.count(matrixSize)) // bind poses
 			if !since(Unity2018_2) {
