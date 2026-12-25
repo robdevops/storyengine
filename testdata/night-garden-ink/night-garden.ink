@@ -2,6 +2,7 @@
 # format: chat
 # show countdown: on
 # show time away: on
+# music: night.mp3
 VAR has_key = 0
 VAR bob = 0
 VAR pet = ""
@@ -86,6 +87,7 @@ Bob: Best news all day. Night.
 [chat Alice]
 Alice: Back. I can hear something moving behind the tomato plants.
 Alice: I need a plan.
+[checkpoint the noise in the greenhouse]
 [question What should Alice do?]
 * [Go in and look] -> go_in
 * [Wait for Bob] -> wait_for_bob
@@ -93,6 +95,7 @@ Alice: I need a plan.
 
 === go_in ===
 Alice: Going in. If I scream, I’m being brave.
+[music heartbeat.mp3 once]
 [Alice is in the greenhouse 4m]
 Alice: [picture hedgehog.png]
 Alice: It’s a hedgehog. A very offended hedgehog.
@@ -100,9 +103,25 @@ Alice: It ate half a tomato and it’s staring at me.
 [question It needs a name.]
 [ask pet Name the hedgehog]
 Alice: {pet}. Yes. It looks like a {pet}.
+[question Where will {pet} sleep?]
+* [picture straw-box.png: A box of straw] -> box
+* [picture flowerpot.png: The big flowerpot] -> flowerpot
+
+=== box ===
+Me: [picture straw-box.png]
+Alice: I have one by the door.
+-> stay
+
+=== flowerpot ===
+Me: The big flowerpot, it has a view.
+Alice: And a roof, if I turn it round.
+-> stay
+
+=== stay ===
 Alice: {pet} can stay until spring. Good night.
 [Alice is asleep 8h]
 [day Day 3, morning]
+[music morning.mp3]
 Alice: [video hedgehog.mp4: Breakfast.]
 [ending The new tenant: {pet} moves in behind the tomato plants.]
 -> END
@@ -144,6 +163,7 @@ Alice: [picture greenhouse-lit.png]
 
 === light_off ===
 Alice: Okay. Off.
+[music off]
 Alice: [picture greenhouse-dark.png]
 Alice: It’s still in there. Now it’s eating in the dark.
 Alice: Fine, let it have them.

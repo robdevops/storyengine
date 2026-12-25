@@ -78,6 +78,7 @@ for (const s of stories) for (const v of s.langs) for (let seed = 1; seed <= +se
   let r = seed, st = S.start(0, {}), t = S.play(st, {}), back = false;
   for (let n = 0; n < 300; n++) {
     for (const e of t.events) { const l = line(S, st, e); if (l !== null) rows.push(l); }
+    for (const c of t.choices || []) if (c.pic) rows.push(c.label + " <picture " + c.pic.file + ">"); // (the player shows it as the choice)
     if (t.mark) rows.push("mark " + t.mark.label);
     if (t.choices || t.input) rows.push("reminder " + S.waiting(st));
     if (t.end !== null) { rows.push(t.broken ? "ran out" : "end " + t.end); break; }
@@ -87,7 +88,7 @@ for (const s of stories) for (const v of s.langs) for (let seed = 1; seed <= +se
     else if (t.choices) {
       r = Number((BigInt(r) * 1103515245n + 12345n) % 2147483648n);
       const i = Math.floor(r / 256) % t.choices.length;
-      rows.push("choose " + t.choices.map((c) => c.text + "^" + c.reply).join("|")); step = { c: i };
+      rows.push("choose " + t.choices.map((c) => c.label + "^" + c.reply).join("|")); step = { c: i };
     } else rows.push("checkpoint");
     // a play saved and read again goes on the same
     const x = S.replay(0, st.start, JSON.parse(JSON.stringify(st.path)), true);
@@ -278,6 +279,8 @@ func TestWebChatPlays(t *testing.T) {
 	busy("quiet_de", "reminders: Off", "[group Team: Alice, Bob] / [[On|Two]] / [[Off|Two]]")
 	busy("tooshort", "reminders: 20m, 59s", "[group Team: Alice, Bob] / Bob: Hi / [[On|Two]] / [[Off|Two]]")
 	busy("toomany", "reminders: 1m,2m,3m,4m,5m,6m,7m,8m,9m,10m,11m", "[chat Alice] / [[On|Two]] / [[Off|Two]]")
+	// choices that are pictures
+	busy("picks", "", "[chat Alice] / Alice: Which? / [[picture gate.png|Gate]] / [[Picture gate_two.jpeg|Gate]] / [[Neither|Two]] / [[picture notes.txt|Two]]\n\n:: Gate / Me: [picture gate.png] / Alice: And? / [[picture one.png: Our gate|Third]] / [[picture two.png : The pond^By the pond|Third]] / [[picture three.jpg|Third]]\n\n:: Third / Me: Our gate, please. / Alice: Good. / [[picture gate.png|Two]] / [[On|Two]]")
 	// what bracket lines do instead isn't read in a chat story
 	files["ignored.twee"] = ":: StorySettings\nformat: chat\ndefault speaker: Tom\n\n:: StoryBusy\n[Tom is out]\n\n:: StoryBusyLong\n[Tom is away]\n\n:: StoryWaiting\n[Tom waits]\n\n:: StoryStatus\nHP 3\n\n" +
 		":: StorySpeakers\nalice: Alice\n\n:: StoryExtras\n[[A note|Two]]\n\n:: StoryAfterEnd\nBye\n\n:: Start\n[chat Alice]\nAlice: One<<beat 5s>> two\n<<beat 5s>>\n<<typing 1s>>\n<<slow>>Alice: Slow<<fast>>\n" +

@@ -1,0 +1,411 @@
+{
+  "lang": "de",
+  "kind": "translation",
+  "fixes": [
+    {
+      "id": "T:Start#2",
+      "en": "b3667cac7bd59065",
+      "text": "[day Tag 2, Abend]"
+    },
+    {
+      "id": "T:Start#3",
+      "en": "4238349c5156af0a",
+      "text": "[Alice ist draußen]"
+    },
+    {
+      "id": "T:Start#4",
+      "en": "b829f0815c6c32a1",
+      "text": "Alice: Bist du wach?"
+    },
+    {
+      "id": "T:Start#5",
+      "en": "bc550645d67250b9",
+      "text": "Alice: Im Gewächshaus brennt Licht. Da war seit Juni niemand mehr drin."
+    },
+    {
+      "id": "T:Start#6",
+      "en": "a22fd0fac7a8d725",
+      "text": "[[Bin da. Stehst du drinnen?|inside]]"
+    },
+    {
+      "id": "T:Start#7",
+      "en": "b845107d48f2fb62",
+      "text": "[[Bestimmt nur die Zeitschaltuhr|timer]]"
+    },
+    {
+      "id": "T:inside#0",
+      "en": "d386fd6ce8ad9336",
+      "text": "Alice: Draußen. Bei der Regentonne."
+    },
+    {
+      "id": "T:timer#0",
+      "en": "11309e8b535b878e",
+      "text": "Alice: Es gibt keine Zeitschaltuhr. Den Stecker habe ich selbst gezogen."
+    },
+    {
+      "id": "T:look#2",
+      "en": "b8a24caf69b0d6b7",
+      "text": "Alice: Jetzt hör dir das an."
+    },
+    {
+      "id": "T:look#5",
+      "en": "bc0ec6ce5e39b2b2",
+      "text": "Alice: Ich frage die anderen. Gib mir kurz Zeit."
+    },
+    {
+      "id": "T:look#7",
+      "en": "555b0c667159d44c",
+      "text": "[group Gartenwache: Alice]"
+    },
+    {
+      "id": "T:look#8",
+      "en": "5cb1b28e5119bf23",
+      "text": "Alice: Im Gewächshaus ist jemand."
+    },
+    {
+      "id": "T:look#10",
+      "en": "304f9f712122c436",
+      "text": "Bob: Wer hatte zuletzt den Ersatzschlüssel?"
+    },
+    {
+      "id": "T:look#11",
+      "en": "9277ee80a0e83b4f",
+      "text": "Bob: [location Nordtor]"
+    },
+    {
+      "id": "T:look#12",
+      "en": "a29c1ac4662edf6d",
+      "text": "Bob: Da habe ich ihn gelassen. Am Haken."
+    },
+    {
+      "id": "T:look#13",
+      "en": "58df12ecd6e8db37",
+      "text": "[question Hattest du den Schlüssel?]"
+    },
+    {
+      "id": "T:look#14",
+      "en": "ab0fdd2d227c1bb1",
+      "text": "[[Ich nicht|nokey]]"
+    },
+    {
+      "id": "T:look#15",
+      "en": "a23a1fcfc99a21ed",
+      "text": "[[Den habe ich noch|key]]"
+    },
+    {
+      "id": "T:nokey#0",
+      "en": "a9770a1bba8dfdf6",
+      "text": "Me: Ich nicht. Ich habe ihn im Frühling zurückgegeben."
+    },
+    {
+      "id": "T:nokey#2",
+      "en": "fb925449143619c9",
+      "text": "Alice: Wer hat ihn dann?"
+    },
+    {
+      "id": "T:key#1",
+      "en": "66013c433c42bd43",
+      "text": "Me: Den habe ich noch. Er steckt in meinem Mantel."
+    },
+    {
+      "id": "T:key#2",
+      "en": "3f9a5ff609bbaf2d",
+      "text": "Alice: Also brauchte niemand einen Schlüssel. Na toll."
+    },
+    {
+      "id": "T:between us#0",
+      "en": "ae69a4ee68913623",
+      "text": "[checkpoint Gespräch mit Bob]"
+    },
+    {
+      "id": "T:between us#4",
+      "en": "77a7b3b93c0b7a9e",
+      "text": "Bob: Du hattest den Schlüssel die ganze Zeit? Dann ist es der Wind."
+    },
+    {
+      "id": "T:between us#6",
+      "en": "c7eab4d7b0ab25e7",
+      "text": "Bob: Unter uns, es ist der Wind. Es ist immer der Wind."
+    },
+    {
+      "id": "T:between us#8",
+      "en": "4f4f98269deb1da7",
+      "text": "Bob: Soll ich trotzdem vorbeikommen?"
+    },
+    {
+      "id": "T:between us#9",
+      "en": "2a06a3186ba4254c",
+      "text": "[question Soll Bob kommen?]"
+    },
+    {
+      "id": "T:between us#10",
+      "en": "535a9192f19d94aa",
+      "text": "[[Ja, komm vorbei|come]]"
+    },
+    {
+      "id": "T:between us#11",
+      "en": "38420bf112779bd3",
+      "text": "[[Nein, schlaf ruhig|sleep]]"
+    },
+    {
+      "id": "T:come#1",
+      "en": "3ebe6e6991000175",
+      "text": "Me: Ja, komm vorbei. Sie ist ganz allein da draußen."
+    },
+    {
+      "id": "T:come#2",
+      "en": "9cb24df3f6ed058e",
+      "text": "Bob: Na gut. Stiefel an."
+    },
+    {
+      "id": "T:sleep#0",
+      "en": "c0c085522fcf4782",
+      "text": "Bob: Beste Nachricht des Tages. Nacht."
+    },
+    {
+      "id": "T:sleep#1",
+      "en": "fbe022a6e1929506",
+      "text": "[Bob ist offline]"
+    },
+    {
+      "id": "T:noise#2",
+      "en": "c61d1a28d09cc753",
+      "text": "Alice: Wieder da. Hinter den Tomaten raschelt etwas."
+    },
+    {
+      "id": "T:noise#3",
+      "en": "f9d062008c50f614",
+      "text": "Alice: Ich brauche einen Plan."
+    },
+    {
+      "id": "T:noise#4",
+      "en": "b49871f07b94b7f0",
+      "text": "[checkpoint Geräusch im Gewächshaus]"
+    },
+    {
+      "id": "T:noise#5",
+      "en": "007c5cff374e619f",
+      "text": "[question Was soll Alice tun?]"
+    },
+    {
+      "id": "T:noise#6",
+      "en": "43499fb91862d8dd",
+      "text": "[[Reingehen und nachsehen|go in]]"
+    },
+    {
+      "id": "T:noise#7",
+      "en": "fcb00091b2ed6ba3",
+      "text": "[[Auf Bob warten|wait]]"
+    },
+    {
+      "id": "T:noise#8",
+      "en": "51feac5148a1ba04",
+      "text": "[[Licht aus|off]]"
+    },
+    {
+      "id": "T:go in#0",
+      "en": "5d645bed1a279645",
+      "text": "Alice: Also los. Falls ich schreie, bin ich gerade tapfer."
+    },
+    {
+      "id": "T:go in#2",
+      "en": "491511df429c1bd0",
+      "text": "[Alice ist im Gewächshaus 4m]"
+    },
+    {
+      "id": "T:go in#4",
+      "en": "0ea46472e521c528",
+      "text": "Alice: Es ist ein Igel. Ein sehr beleidigter Igel."
+    },
+    {
+      "id": "T:go in#5",
+      "en": "a54960c8fc72837c",
+      "text": "Alice: Er hat eine halbe Tomate gefressen und starrt mich an."
+    },
+    {
+      "id": "T:go in#6",
+      "en": "ce2b6edb638ccef5",
+      "text": "[question Er braucht einen Namen.]"
+    },
+    {
+      "id": "T:go in#7",
+      "en": "7fea9798c4b7ac51",
+      "text": "[ask pet Wie heißt der Igel?]"
+    },
+    {
+      "id": "T:go in#8",
+      "en": "97dc30f650172036",
+      "text": "Alice: $pet. Ja. Er sieht aus wie $pet."
+    },
+    {
+      "id": "T:go in#9",
+      "en": "c498ae35696b61c5",
+      "text": "[question Wo schläft $pet?]"
+    },
+    {
+      "id": "T:go in#10",
+      "en": "8daa8d737a6dfc83",
+      "text": "[[picture straw-box.png: Eine Kiste Stroh|box]]"
+    },
+    {
+      "id": "T:go in#11",
+      "en": "d79a797c4587540a",
+      "text": "[[picture flowerpot.png: Der große Blumentopf|flowerpot]]"
+    },
+    {
+      "id": "T:box#1",
+      "en": "af604a7db43268c7",
+      "text": "Alice: So eine steht neben der Tür."
+    },
+    {
+      "id": "T:flowerpot#0",
+      "en": "3fbadad71a5b1fbe",
+      "text": "Me: Der große Blumentopf, mit Aussicht."
+    },
+    {
+      "id": "T:flowerpot#1",
+      "en": "0a3f7e9ac4a6a32e",
+      "text": "Alice: Und mit Dach, wenn ich ihn umdrehe."
+    },
+    {
+      "id": "T:stay#0",
+      "en": "49b1e9a3cbfa74c8",
+      "text": "Alice: $pet darf bis zum Frühling bleiben. Gute Nacht."
+    },
+    {
+      "id": "T:stay#1",
+      "en": "7079d366fc125679",
+      "text": "[Alice schläft 8h]"
+    },
+    {
+      "id": "T:stay#2",
+      "en": "84af5f3dc86e9583",
+      "text": "[day Tag 3, Morgen]"
+    },
+    {
+      "id": "T:stay#4",
+      "en": "8adb38b37e87931a",
+      "text": "Alice: [video hedgehog.mp4: Frühstück.]"
+    },
+    {
+      "id": "T:stay#5",
+      "en": "b726a4b61dbbc838",
+      "text": "[ending Der neue Mieter: $pet zieht hinter den Tomaten ein.]"
+    },
+    {
+      "id": "T:both#0",
+      "en": "d5e36141eedf5f94",
+      "text": "[Bob ist unterwegs 12m]"
+    },
+    {
+      "id": "T:both#1",
+      "en": "daeb84f45ca5150e",
+      "text": "[chat Gartenwache]"
+    },
+    {
+      "id": "T:both#2",
+      "en": "c688ee26be160cfe",
+      "text": "Bob: Bin am Gewächshaus. Ich habe die große Lampe dabei."
+    },
+    {
+      "id": "T:both#4",
+      "en": "683cfcc4e2e8a1f2",
+      "text": "Bob: Das ist dein Einbrecher?"
+    },
+    {
+      "id": "T:both#5",
+      "en": "631f77c47ce8a01a",
+      "text": "Alice: Er hat eine halbe Tomate gefressen."
+    },
+    {
+      "id": "T:both#6",
+      "en": "ce2b6edb638ccef5",
+      "text": "[question Er braucht einen Namen.]"
+    },
+    {
+      "id": "T:both#7",
+      "en": "7fea9798c4b7ac51",
+      "text": "[ask pet Wie heißt der Igel?]"
+    },
+    {
+      "id": "T:both#8",
+      "en": "97d57c2e57f8d512",
+      "text": "Bob: $pet, der Igel. Soll mir recht sein."
+    },
+    {
+      "id": "T:both#9",
+      "en": "3b0ed88e9682eb59",
+      "text": "Alice: Ich suche ihm eine Kiste."
+    },
+    {
+      "id": "T:both#10",
+      "en": "31e91d462119bac7",
+      "text": "[Alice ist beschäftigt 20m]"
+    },
+    {
+      "id": "T:both#11",
+      "en": "33aa70d87ee26ddb",
+      "text": "Alice: [video hedgehog.mp4: Er mag die Kiste.]"
+    },
+    {
+      "id": "T:both#12",
+      "en": "e86a48283de4ff57",
+      "text": "Alice: Also Nachtschicht zu dritt. Du, Bob und $pet."
+    },
+    {
+      "id": "T:both#13",
+      "en": "f6ca64f2babd9dce",
+      "text": "Bob: Für $pet stehe ich nicht früh auf."
+    },
+    {
+      "id": "T:both#15",
+      "en": "21d89186c73c4f60",
+      "text": "[ending Drei Wächter: Bob steht die ganze Woche früh für $pet auf.]"
+    },
+    {
+      "id": "T:alone#0",
+      "en": "dce21c70435923ae",
+      "text": "Alice: Ist er nicht ins Bett gegangen?"
+    },
+    {
+      "id": "T:alone#1",
+      "en": "1212dc07e249a2c9",
+      "text": "[Alice wartet an der Regentonne 40m]"
+    },
+    {
+      "id": "T:alone#2",
+      "en": "772fc3e126e85e2c",
+      "text": "Alice: Er kommt nicht, oder."
+    },
+    {
+      "id": "T:alone#3",
+      "en": "0999a1c9c31d7ba0",
+      "text": "Alice: Ich gehe nach Hause. Das Licht brennt noch."
+    },
+    {
+      "id": "T:alone#5",
+      "en": "22152d5e41e25563",
+      "text": "[ending Noch an: Niemand hat je erfahren, wer da drin war.]"
+    },
+    {
+      "id": "T:off#0",
+      "en": "cbc949e59af4fecf",
+      "text": "Alice: Gut. Aus."
+    },
+    {
+      "id": "T:off#3",
+      "en": "9544bf3a4056aec4",
+      "text": "Alice: Es ist noch da drin. Jetzt frisst es im Dunkeln."
+    },
+    {
+      "id": "T:off#4",
+      "en": "fba448cca2977258",
+      "text": "Alice: Na schön, soll es sie haben."
+    },
+    {
+      "id": "T:off#6",
+      "en": "ebac23f2675de780",
+      "text": "[ending Ein Mitternachtsimbiss: Am Morgen fehlen vier Tomaten.]"
+    }
+  ]
+}

@@ -429,6 +429,11 @@ body.scn #chat, body.scn #live { display: block; }
 #cs .kopt {background:var(--opt);border-radius:16px;min-height:48px;display:flex;align-items:center;gap:12px;padding:6px 12px 6px 9px;font-weight:600;width:100%}
 #cs .kopt>span:first-child {flex:1}
 #cs .kopt:hover {box-shadow:inset 0 0 0 2px var(--key)}
+#cs .kpicks {display:flex;flex-wrap:wrap;gap:8px}
+#cs .kopt.kpk {flex-grow:1;flex-basis:130px;max-width:260px;width:auto;min-height:0;position:relative;flex-direction:column;align-items:stretch;gap:0;padding:4px;text-align:center;font-size:14px;border-radius:16px}
+#cs .kpk img {display:block;width:100%;height:118px;object-fit:cover;border-radius:12px}
+#cs .kpk kbd {position:absolute;left:10px;top:10px}
+#cs .kpk>span {padding:5px 4px 3px}
 #cs .kopt:active {background:var(--key);color:var(--keyink)}
 #cs kbd {font:750 15px var(--ktext);width:30px;height:30px;border-radius:var(--rkey);background:var(--key);color:var(--keyink);display:grid;place-items:center;flex:none}
 #cs .kown {display:flex;gap:6px;align-items:center;margin:0}
@@ -493,6 +498,8 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.classic .kopt {width:auto;margin-left:auto;background:none;border:1.3px solid var(--key);color:var(--live);border-radius:22px;min-height:44px;padding:6px 16px;font-weight:400}
 #cs.classic .kopt:active {color:var(--keyink)}
 #cs.classic .kopt kbd {display:none}
+#cs.classic .kopt.kpk {padding:4px;margin-left:0;border-radius:18px}
+#cs.classic .kpicks {justify-content:flex-end}
 #cs.classic .kown input {height:40px;border-radius:20px;border:1px solid var(--line)}
 #cs.classic .kown button {width:40px;height:40px;border-radius:50%;background:var(--key);color:var(--keyink)}
 #cs.classic .kwait {border-radius:18px;font-size:15px}
@@ -17815,6 +17822,14 @@ const CHATS = (() => {
     const out = [...new Set(at)].sort((a, b) => a - b);
     return out.length > MAX_REMIND ? REMIND : out;
   }
+  // the file and caption of a choice that is a picture, "picture gate.png: Our gate"; null for one in words
+  function pickOf(text) { const m = /^picture\s+([^:\[\]]+\.(?:png|jpe?g))\s*(?::\s*(.*))?$/i.exec(text.trim()); return m && { file: m[1], text: (m[2] || "").trim() }; }
+  // What the bots call each choice: a picture "📷" and its caption, or, of several with none, its number.
+  function labels(texts) {
+    const bare = texts.filter((t) => { const p = pickOf(t); return p && !p.text; }).length;
+    let n = 0;
+    return texts.map((t) => { const p = pickOf(t); return !p ? t : p.text ? "📷 " + p.text : bare === 1 ? "📷" : "📷 " + ++n; });
+  }
   const isMusic = (f) => /[^]\.mp3$/i.test(f);
   const inner = (s) => s.substring(1, s.length - 1);
   const cut = (s, by) => { const i = s.indexOf(by); return i < 0 ? [s, "", false] : [s.slice(0, i), s.slice(i + by.length), true]; };
@@ -18106,13 +18121,13 @@ const CHATS = (() => {
     }
     // play takes step: {} at the start, {c: a choice, from 0}, {a: an answer} or {g: 1}, on past a wait or a checkpoint;
     // {k: variables} is that too, just gone back to a checkpoint with what the story kept since. The turn it gives:
-    // {events, choices, input, wait: ms or null, ownBusy, on: whether it goes on by itself, mark, end: a title or null, chat, clock}.
+    // {events, choices: [{text, label: as the bots name it, pic: {file, text} or null, reply, own: the reply isn't the label}], input, wait: ms or null, ownBusy, on: whether it goes on by itself, mark, end: a title or null, chat, clock}.
     play(st, step) {
-      let said = "";
+      let said = "", label = "";
       const t = { events: [], choices: null, input: null, wait: null, ownBusy: false, on: false, mark: null, end: null, broken: false }, before = st.path.slice();
       if (has(step, "c")) {
         if (!st.open || !(step.c in st.open)) throw new Error("the story has changed");
-        said = st.open[step.c];
+        said = st.open[step.c]; label = labels(st.open)[step.c];
         st.path.push({ c: step.c, t: said }); st.at.choose(step.c);
       } else if (has(step, "a")) {
         if (!st.ask) throw new Error("the story has changed");
@@ -18125,11 +18140,11 @@ const CHATS = (() => {
       }
       if (st.dawn) { st.day = st.dawn; t.events.push({ k: "day", text: st.day, chat: st.chat, clock: st.clock }); }
       st.open = null; st.ask = st.mark = st.dawn = "";
-      this.read(st, t, said);
+      this.read(st, t, said, label);
       t.kept = st.at.kept(this.kept); t.chat = st.chat; t.clock = st.clock;
       return t;
     }
-    read(st, t, said) {
+    read(st, t, said, label) {
       const add = (e) => { e.chat = st.chat; e.clock = st.clock; t.events.push(e); };
       for (let n = 0; n < BUDGET; n++) {
         const raw = st.at.next();
@@ -18137,11 +18152,12 @@ const CHATS = (() => {
           const cs = st.at.choices();
           if (!cs.length) { t.end = ""; return; }
           st.open = cs.map((c) => shown(c.text));
-          t.choices = cs.map((c, i) => ({ text: st.open[i], reply: this.reply(st, i, shown(c.reply)) }));
+          const names = labels(st.open);
+          t.choices = cs.map((c, i) => ({ text: st.open[i], label: names[i], pic: pickOf(st.open[i]), ...this.reply(st, i, names[i], shown(c.reply)) }));
           return;
         }
         const e = readLine(shown(raw), (x) => this.speaks(x) || this.inChat(st, x));
-        if (said) { const own = ownLine(e, said); said = ""; if (own !== null) continue; }
+        if (said) { const own = ownLine(e, label), p = pickOf(said); said = ""; if (own !== null || (p && e.k === "picture" && e.who === ME && e.file === p.file)) continue; }
         st.clock += Math.trunc((e.wait || 0) / 1000);
         switch (e.k) {
           case "say": case "picture": case "voice": case "video": case "location": this.message(st, e, add); break;
@@ -18213,14 +18229,14 @@ const CHATS = (() => {
       add({ k: e.k, who, me: who === ME, text: e.text, file: e.file || "" });
     }
     // What the reader says on taking choice i: the story's next line, if it is their own and has the choice's words; else its text.
-    reply(st, i, reply) {
+    reply(st, i, label, reply) {
       const s = st.at.clone();
       try {
         s.choose(i);
-        const l = s.next(), own = l === null ? null : ownLine(readLine(shown(l), (x) => this.speaks(x)), st.open[i]);
-        if (own !== null) return own;
+        const l = s.next(), own = l === null ? null : ownLine(readLine(shown(l), (x) => this.speaks(x)), label);
+        if (own !== null) return { reply: own, own: true };
       } catch (e) { /* its text */ }
-      return reply || st.open[i];
+      return { reply: reply || label, own: !!reply };
     }
     // replay plays a saved play's path again, on this build of the story or another: {st, t: its last turn, turns, exact}.
     // On another, a choice is found by its text, or else by its place; waits put in or taken out don't matter.
@@ -18556,7 +18572,7 @@ function readTheme(text, have) {
 
 /* The chats' screens. The model M it is given has: title, day, chats: [{id, title, people, group, state}],
    log(id): [{id, k: say, picture, voice, video, location, sys, day or gap, who, me, text, file, time}], read: {id: how many
-   were seen}, typing: {id: who}, wait: {who, text, from, until, back} or null, asks: [{chat, question, choices or null, input or null}],
+   were seen}, typing: {id: who}, wait: {who, text, from, until, back} or null, asks: [{chat, question, choices or null, pics: the files of those that are pictures, input or null}],
    end: {title, text, found, of, marks} or null, countdown, look: {id, theme}, url(file, kind), face(name),
    answer(i, words), play(entry, done): plays a voice message, where url gives no address, mark(i), again(), foot: [[label, act]], settings(), changed(). */
 const CHATLOOK = (() => {
@@ -18673,13 +18689,22 @@ const CHATLOOK = (() => {
   // A status beside the name it starts with: "Alice is busy" is "busy".
   const bare = (t, n) => (t.startsWith(n + " ") ? t.slice(n.length + 1).replace(/^is /, "") : t);
   const endLine = () => (M.end.title ? "The end: " + M.end.title : "The end");
+  // The choices, those that are pictures side by side.
+  function options(Q) {
+    let row = false;
+    return (Q.choices || []).map((t, i) => {
+      const u = Q.pics && Q.pics[i] && M.url(Q.pics[i], "picture"), key = `<kbd aria-hidden="true">${"abcdefghijklmnopqrstuvwxyz"[i] || 1 + i}</kbd>`, edge = !!u === row ? "" : u ? `<div class="kpicks">` : "</div>"; row = !!u;
+      if (!u) return `${edge}<button class="kopt" data-pick="${i}">${key}<span>${esc(t)}</span></button>`;
+      return `${edge}<button class="kopt kpk" data-pick="${i}" aria-label="${esc(t)}"><img src="${esc(u)}" alt="">${key}${/^Picture \d+$/.test(t) ? "" : `<span>${esc(t)}</span>`}</button>`;
+    }).join("") + (row ? "</div>" : "");
+  }
   function drawTray() {
     if (hold()) return;
     const c = chatOf(open), Q = askOf(open) || M.asks[0]; let h = "";
     if (!c) h = "";
     else if (Q && Q.chat === open) {
       const say = Q.input != null ? Q.input || "Type your answer" : "or say it your own way";
-      h = `${Q.question || Q.input == null ? `<h2 class="kq">${esc(Q.question || "What do you say?")}</h2>` : ""}${(Q.choices || []).map((t, i) => `<button class="kopt" data-pick="${i}"><kbd aria-hidden="true">${"abcdefghijklmnopqrstuvwxyz"[i] || 1 + i}</kbd><span>${esc(t)}</span></button>`).join("")}${Q.own === false ? "" : `<form class="kown"><input id="csOwn" maxlength="${Q.input != null ? 60 : 200}" autocomplete="off" enterkeyhint="send" placeholder="${esc(say)}" aria-label="${esc(Q.input != null ? say : "Your own words")}"><button aria-label="Send">${chatIcon("up")}</button></form><p class="khint" id="csHint" role="status" ${hint ? "" : "hidden"}>${esc(hint)}</p>`}`;
+      h = `${Q.question || Q.input == null ? `<h2 class="kq">${esc(Q.question || "What do you say?")}</h2>` : ""}${options(Q)}${Q.own === false ? "" : `<form class="kown"><input id="csOwn" maxlength="${Q.input != null ? 60 : 200}" autocomplete="off" enterkeyhint="send" placeholder="${esc(say)}" aria-label="${esc(Q.input != null ? say : "Your own words")}"><button aria-label="Send">${chatIcon("up")}</button></form><p class="khint" id="csHint" role="status" ${hint ? "" : "hidden"}>${esc(hint)}</p>`}`;
     } else if (Q && chatOf(Q.chat)) h = `<button class="kopt" data-open="${M.chats.indexOf(chatOf(Q.chat))}"><span>${esc(chatOf(Q.chat).title)}: waiting for your answer</span><span class="kbad">Your turn</span></button>`;
     else if (M.end) h = `<h2 class="kq">${esc(endLine())}</h2><p class="khint">${esc([M.end.text, M.end.of > 1 ? `You’ve found ${M.end.found} of ${M.end.of} endings.` : ""].filter(Boolean).join(" "))}</p><div class="kact">${M.end.marks.map((t, i) => `<button data-mark="${i}">Back to ${esc(t)}</button>`).join("")}<button class="pri" data-again>Play again</button></div>`;
     else if (M.wait) h = waitCard(M.wait);
@@ -18988,10 +19013,14 @@ function csPut(e) {
     default: { const c = csOpen(e.chat); if (!e.me) c.state = ""; return csAdd(e.chat, { k: e.k, who: e.me ? "Me" : e.who, me: e.me, text: e.text, file: e.file, time: csTime(e.clock) }); }
   }
 }
+// What choices are called: a picture by its caption, or its number of those with none.
+const csNames = (cs) => { let n = 0; return cs.map((c) => (c.pic ? c.pic.text || "Picture " + ++n : c.text)); };
 // The reader's answer to a turn's question, put in its chat.
 function csSaid(t, step, own) {
   const c = "c" in step, text = c ? own || (t.choices && t.choices[step.c] ? t.choices[step.c].reply : step.t || "") : step.a; if (!c && !("a" in step)) return null;
-  CS.said++; CS.q = ""; return csAdd(t.chat, { k: "say", who: "Me", me: true, text, time: csTime(t.clock) });
+  CS.said++; CS.q = ""; const o = c && t.choices && t.choices[step.c];
+  if (o && o.pic) return csAdd(t.chat, { k: "picture", who: "Me", me: true, text: own || (o.own ? o.reply : o.pic.text), file: o.pic.file, time: csTime(t.clock) });
+  return csAdd(t.chat, { k: "say", who: "Me", me: true, text, time: csTime(t.clock) });
 }
 // Back from a wait that said so, where the story shows it.
 function csBack(t) {
@@ -19080,7 +19109,7 @@ document.addEventListener("visibilitychange", () => { if (CS.on && $("#start").h
 const CSM = {
   get title() { return CS.S.title; }, get lang() { return CS.code; }, get day() { return CS.day; }, get chats() { return CS.chats; }, get read() { return CS.K.read; }, get typing() { return CS.typing; }, get wait() { return CS.wait; }, get end() { return CS.end; }, get countdown() { return CS.S.countdown; },
   log: (id) => CS.log[id] || [],
-  get asks() { const t = CS.T; if (!t || CS.K.n < t.events.length || !(t.choices || t.input)) return []; csOpen(t.chat); return [{ chat: t.chat, question: CS.q, choices: t.choices ? t.choices.map((c) => c.text) : null, input: t.input ? t.input.text : null }]; },
+  get asks() { const t = CS.T; if (!t || CS.K.n < t.events.length || !(t.choices || t.input)) return []; csOpen(t.chat); return [{ chat: t.chat, question: CS.q, choices: t.choices ? csNames(t.choices) : null, pics: t.choices ? t.choices.map((c) => (c.pic ? c.pic.file : "")) : [], input: t.input ? t.input.text : null }]; },
   get look() { return csLook(); },
   url(name, kind) { const m = csMedia(name || ""); if (!m || m.kind !== (kind === "voice" ? "sound" : kind)) return null; return m.url || (m.url = URL.createObjectURL(m.blob.slice(0, m.blob.size, { sound: "audio/mpeg", video: "video/mp4", picture: /png$/i.test(name) ? "image/png" : "image/jpeg" }[m.kind]))); },
   blob: (name) => csMedia(name).blob,

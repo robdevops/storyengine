@@ -6,5 +6,5 @@
   "bubbles": "soft",
   "pictures": "round",
   "sounds": {"message": "tap.mp3"},
-  "faces": {"Alice": "alice.png", "Bob": "bob.png", "Garden keepers": "keepers.png"}
+  "faces": {"Alice": "alice.png", "Bob": "bob.png", "Garden keepers": "keepers.png", "Gartenwache": "keepers.png"}
 }
