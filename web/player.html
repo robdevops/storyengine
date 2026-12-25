@@ -471,50 +471,280 @@ body.scn #chat, body.scn #live { display: block; }
 @keyframes kpop{from{opacity:0;transform:translateY(10px)}}
 @keyframes kshake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 @keyframes kdrop{from{transform:translateY(-120%)}}
-/* the classic look, where it is not only a matter of colour */
-#cs.classic {font-weight:400;font-size:17px;line-height:1.29;letter-spacing:-.022em}
-#cs.classic h1 {font-size:34px;letter-spacing:-.03em}
-#cs.classic .kib, #cs.classic .kfoot button {color:var(--live)}
-#cs.classic #csQ {height:38px;border-radius:10px;background:var(--opt)}
-#cs.classic .kcard {border-radius:0;padding:0;margin:0 -12px}
-#cs.classic .krow {border-radius:0;padding:0 14px 0 25px;min-height:78px;gap:11px}
-#cs.classic .krow>span.kin {height:100%;display:flex;flex-direction:column;justify-content:center;border-bottom:.5px solid var(--line);margin-right:-14px;padding-right:14px}
-#cs.classic .krow.un::before {content:"";position:absolute;left:8px;width:10px;height:10px;border-radius:50%;background:var(--key)}
-#cs.classic .krow.un .kbad.num {display:none}
-#cs.classic .kbad {border-radius:12px}
-#cs.classic .kduo {border-radius:50%;background:var(--opt)}
-#cs.classic .kduo .kface {right:3px;top:auto;bottom:3px}
-#cs.classic .kduo .kface+.kface {left:3px;top:4px;bottom:auto}
-#cs.classic #csChat>header {background:var(--opt);border-bottom:.5px solid var(--line)}
-#cs.classic #csWho {flex-direction:column;gap:2px;text-align:center;padding:0}
-#cs.classic #csWho b {font:600 14px/1.2 var(--ktext)}
-#cs.classic #csWho small {font-size:12px}
-#cs.classic #csMsgs {gap:7px}
-#cs.classic .kg>.kface, #cs.classic .kg>.kduo {display:none}
-#cs.classic .kgrp .kg>.kface {display:block}
-#cs.classic .kg>div {gap:2px;padding:0 5px}
-#cs.classic .km {border-radius:var(--r)!important;padding:7px 13px 8px;position:relative}
-#cs.classic .km em {font-size:12.5px;opacity:.8}
-#cs.classic .km time {font-size:11.5px}
-#cs.classic .km.pic {padding:4px}
-#cs.classic .kg .km:last-child:not(.pic,.big)::before {content:"";position:absolute;bottom:0;left:-6px;width:20px;height:18px;background:var(--in);border-bottom-right-radius:16px 14px;clip-path:path("M0 18C5 17 7 13 7 7L20 0V18Z");z-index:-1}
-#cs.classic .kg.me .km:last-child:not(.pic,.big)::before {left:auto;right:-6px;background:var(--out);border-radius:0 0 0 16px;clip-path:path("M20 18C15 17 13 13 13 7L0 0V18Z")}
-#cs.classic .kg>div {position:relative;z-index:0}
-#cs.classic #csTray {background:none;border-radius:0;padding-top:6px;border-top:.5px solid var(--line)}
-#cs.classic .kq {font:400 13px/1.3 var(--ktext);color:var(--mut);text-align:center}
-#cs.classic .kopt {width:auto;margin-left:auto;background:none;border:1.3px solid var(--key);color:var(--live);border-radius:22px;min-height:44px;padding:6px 16px;font-weight:400}
-#cs.classic .kopt:active {color:var(--keyink)}
-#cs.classic .kopt kbd {display:none}
-#cs.classic .kopt.kpk {padding:4px;margin-left:0;border-radius:18px}
-#cs.classic .kpicks {justify-content:flex-end}
-#cs.classic .kown input {height:40px;border-radius:20px;border:1px solid var(--line)}
-#cs.classic .kown button {width:40px;height:40px;border-radius:50%;background:var(--key);color:var(--keyink)}
-#cs.classic .kwait {border-radius:18px;font-size:15px}
-#cs.classic .ksys {font-size:12.5px}
-#cs.classic .kpl {background:none;color:var(--live)}
-#cs.classic .me .kpl {color:inherit}
-#cs.classic .pic .kpl {background:#0008;color:#fff}
-#cs.classic .vm .kpl {margin:-6px -8px -6px -12px}
+/* uMessage, where it is not only a matter of colour */
+#cs.umessage {font-weight:400;font-size:17px;line-height:1.29;letter-spacing:-.022em}
+#cs.umessage h1 {font-size:34px;letter-spacing:-.03em}
+#cs.umessage .kib, #cs.umessage .kfoot button {color:var(--live)}
+#cs.umessage #csQ {height:38px;border-radius:10px;background:var(--opt)}
+#cs.umessage .kcard {border-radius:0;padding:0;margin:0 -12px;background:none}
+#cs.umessage .krow {border-radius:0;padding:0 14px 0 25px;min-height:78px;gap:11px}
+#cs.umessage .krow>span.kin {height:100%;display:flex;flex-direction:column;justify-content:center;border-bottom:.5px solid var(--line);margin-right:-14px;padding-right:14px}
+#cs.umessage .krow.un::before {content:"";position:absolute;left:8px;width:10px;height:10px;border-radius:50%;background:var(--key)}
+#cs.umessage .krow.un .kbad.num {display:none}
+#cs.umessage .kbad {border-radius:12px}
+#cs.umessage .kduo {border-radius:50%;background:var(--opt)}
+#cs.umessage .kduo .kface {right:3px;top:auto;bottom:3px}
+#cs.umessage .kduo .kface+.kface {left:3px;top:4px;bottom:auto}
+#cs.umessage #csChat>header {background:var(--opt);border-bottom:.5px solid var(--line)}
+#cs.umessage #csWho {flex-direction:column;gap:2px;text-align:center;padding:0}
+#cs.umessage #csWho b {font:600 14px/1.2 var(--ktext)}
+#cs.umessage #csWho small {font-size:12px}
+#cs.umessage #csMsgs {gap:7px}
+#cs.umessage .kg>.kface, #cs.umessage .kg>.kduo {display:none}
+#cs.umessage .kgrp .kg>.kface {display:block}
+#cs.umessage .kg>div {gap:2px;padding:0 5px}
+#cs.umessage .kg .km:last-child:not(.pic,.big) {border-bottom-left-radius:5px!important}
+#cs.umessage .kg.me .km:last-child:not(.pic,.big) {border-bottom-left-radius:var(--r)!important;border-bottom-right-radius:5px!important}
+#cs.umessage .km {border-radius:var(--r)!important;padding:7px 13px 8px;position:relative}
+#cs.umessage .km em {font-size:12.5px;opacity:.8}
+#cs.umessage .km time {font-size:11.5px}
+#cs.umessage .km.pic {padding:4px}
+#cs.umessage .kg>div {position:relative;z-index:0}
+#cs.umessage #csTray {background:none;border-radius:0;padding-top:6px;border-top:.5px solid var(--line)}
+#cs.umessage .kq {font:400 13px/1.3 var(--ktext);color:var(--mut);text-align:center}
+#cs.umessage .kopt {width:auto;margin-left:auto;background:none;border:1.3px solid var(--key);color:var(--live);border-radius:22px;min-height:44px;padding:6px 16px;font-weight:400}
+#cs.umessage .kopt:active {color:var(--keyink)}
+#cs.umessage .kopt kbd {display:none}
+#cs.umessage .kopt.kpk {padding:4px;margin-left:0;border-radius:18px}
+#cs.umessage .kpicks {justify-content:flex-end}
+#cs.umessage .kown input {height:40px;border-radius:20px;border:1px solid var(--line)}
+#cs.umessage .kown button {width:40px;height:40px;border-radius:50%;background:var(--key);color:var(--keyink)}
+#cs.umessage .kwait {border-radius:18px;font-size:15px}
+#cs.umessage .ksys {font-size:12.5px;justify-content:center}
+#cs.umessage .kpl {background:none;color:var(--live)}
+#cs.umessage .me .kpl {color:inherit}
+#cs.umessage .pic .kpl {background:#0008;color:#fff}
+#cs.umessage .vm .kpl {margin:-6px -8px -6px -12px}
+/* Whazzup: a plain list, a header of its own over a patterned chat, the time and a dot in a message */
+#cs.whazzup {font-weight:430;line-height:1.33}
+#cs.whazzup #csList, #cs.whazzup #csChat>header, #cs.whazzup #csTray {background:var(--card)}
+#cs.whazzup h1 {font-size:27px;color:var(--live)}
+#cs.whazzup #csQ {height:42px;border-radius:21px;background:var(--opt)}
+#cs.whazzup .kcard {border-radius:0;padding:0;margin:0 -12px}
+#cs.whazzup .krow {border-radius:0;padding:0 16px 0 18px;min-height:76px;gap:14px}
+#cs.whazzup .krow.un time {color:var(--live);font-weight:650}
+#cs.whazzup .kbad {border-radius:12px}
+#cs.whazzup #csChat>header {border-bottom:1px solid var(--line)}
+#cs.whazzup #csWho b {font-size:17px}
+#cs.whazzup #csWho small {font-size:13px}
+#cs.whazzup #csWho u {display:none}
+#cs.whazzup .kmid {background:radial-gradient(circle at 9px 11px,var(--dot) 1.6px,#0000 2.2px) 0 0/44px 38px,radial-gradient(circle at 31px 28px,#0000 3.4px,var(--dot) 3.8px 4.8px,#0000 5.2px) 0 0/44px 38px;--dot:color-mix(in srgb,var(--ink) 6%,transparent)}
+#cs.whazzup #csMsgs {gap:8px}
+#cs.whazzup .kg {align-items:flex-start}
+#cs.whazzup .kg>.kface, #cs.whazzup .kg>.kduo {display:none}
+#cs.whazzup .kgrp .kg>.kface {display:block}
+#cs.whazzup .kg>div {max-width:min(82%,460px)}
+#cs.whazzup .km {border-radius:9px;padding:6px 9px 7px 10px;position:relative;box-shadow:0 1px 1px #0000001c}
+#cs.whazzup .kg .km:first-child:not(.big) {border-top-left-radius:0}
+#cs.whazzup .kg.me .km:first-child:not(.big) {border-top-left-radius:9px;border-top-right-radius:0}
+#cs.whazzup .km time {font-size:12px;top:6px}
+#cs.whazzup .km.pic time {top:auto}
+#cs.whazzup .km.pic .kcap time {top:6px}
+#cs.whazzup .km.pic {padding:4px}
+#cs.whazzup .km.pic img, #cs.whazzup .km.pic video {border-radius:6px}
+#cs.whazzup .km.big {box-shadow:none}
+#cs.whazzup .me .km time::after {content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-left:5px;vertical-align:1px;background:var(--live)}
+#cs.whazzup .me .km.pic>time::after {background:#fff}
+#cs.whazzup .ksys {justify-content:center}
+#cs.whazzup .ksys>span {background:var(--card);border-radius:9px;padding:4px 11px;font-size:13px;box-shadow:0 1px 1px #0000001c}
+#cs.whazzup #csTray {border-radius:0;padding-top:10px;border-top:1px solid var(--line)}
+#cs.whazzup .kq {font:600 15px/1.3 var(--ktext)}
+#cs.whazzup .kopt {justify-content:center;text-align:center;color:var(--live);border-radius:12px}
+#cs.whazzup .kopt:not(.kpk)>span:first-of-type {flex:0 1 auto}
+#cs.whazzup .kopt:not(.kpk) kbd {display:none}
+#cs.whazzup .kopt:active {color:var(--keyink)}
+#cs.whazzup .kown input {border-radius:23px;border:0;background:var(--opt)}
+#cs.whazzup .kown button {border-radius:50%;background:var(--key);color:var(--keyink)}
+#cs.whazzup .kwait {border-radius:12px}
+/* Bookface: faces by the name, messages that run together, the reader's from teal to indigo, no time but the last's */
+#cs.bookface {font-weight:420;line-height:1.32}
+#cs.bookface h1 {font-size:28px;letter-spacing:-.03em}
+#cs.bookface .kib, #cs.bookface .kfoot button {color:var(--live)}
+#cs.bookface #csQ {height:40px;border-radius:20px;background:var(--opt)}
+#cs.bookface .kcard {border-radius:0;padding:0;margin:0 -4px;background:none}
+#cs.bookface .krow {border-radius:12px;min-height:74px;padding:6px 10px;gap:12px}
+#cs.bookface .krow b.kn {font-size:16px;font-weight:500}
+#cs.bookface .krow.un b.kn, #cs.bookface .krow.un .kp {font-weight:700}
+#cs.bookface .kbad {border-radius:12px}
+#cs.bookface .kbad.num {min-width:12px;width:12px;height:12px;padding:0;overflow:hidden;color:#0000}
+#cs.bookface #csChat>header {border-bottom:1px solid var(--line);box-shadow:0 1px 5px #0000000f}
+#cs.bookface #csWho b {font-size:17px}
+#cs.bookface #csWho small {font-size:13px}
+#cs.bookface #csWho u {border-radius:50%;background:#2fae4e}
+#cs.bookface #csWho u.off {background:var(--mut)}
+#cs.bookface #csMsgs {gap:12px}
+#cs.bookface .kg>div {gap:2px}
+#cs.bookface .km {border-radius:18px;padding:8px 13px 9px}
+#cs.bookface .kg:not(.me) .km:not(:first-child) {border-top-left-radius:5px}
+#cs.bookface .kg:not(.me) .km:not(:last-child) {border-bottom-left-radius:5px}
+#cs.bookface .kg.me .km:not(:first-child) {border-top-right-radius:5px}
+#cs.bookface .kg.me .km:not(:last-child) {border-bottom-right-radius:5px}
+#cs.bookface .me .km:not(.big) {background:linear-gradient(170deg,var(--key),var(--out) 85%)}
+#cs.bookface .km.pic {padding:0;background:none!important}
+#cs.bookface .km.pic img, #cs.bookface .km.pic video {border-radius:18px}
+#cs.bookface .km em {font-size:12.5px}
+#cs.bookface .km:not(:last-child)>time {display:none}
+#cs.bookface .km time {font-size:12px}
+#cs.bookface .ksys {justify-content:center;font-size:13px}
+#cs.bookface #csTray {border-radius:0;padding-top:8px}
+#cs.bookface .kq {font:400 13px/1.3 var(--ktext);color:var(--mut);text-align:center}
+#cs.bookface .kopt:not(.kpk) {color:var(--live);border-radius:22px;padding:6px 17px;min-height:44px;margin-left:auto;width:auto}
+#cs.bookface .kopt:not(.kpk):active {color:var(--keyink)}
+#cs.bookface .kopt:not(.kpk) kbd {display:none}
+#cs.bookface .kpicks {justify-content:flex-end}
+#cs.bookface .kown input {height:42px;border-radius:21px;border:0;background:var(--opt)}
+#cs.bookface .kown button {width:42px;height:42px;border-radius:50%;background:none;color:var(--live)}
+#cs.bookface .kwait {border-radius:18px}
+#cs.bookface .kpl {background:#0002;color:inherit}
+#cs.bookface .pic .kpl {background:#0008;color:#fff}
+/* InstaSham: ringed faces, the reader's messages from plum to brick, a line round what is typed in */
+#cs.instasham {font-weight:430;line-height:1.32}
+#cs.instasham h1 {font-size:26px}
+#cs.instasham #csQ {height:40px;border-radius:12px;background:var(--opt)}
+#cs.instasham .kcard {border-radius:0;padding:0;margin:0 -12px;background:none}
+#cs.instasham .krow {border-radius:0;min-height:78px;padding:6px 16px;gap:14px}
+#cs.instasham .krow b.kn {font-size:16px;font-weight:500}
+#cs.instasham .krow.un b.kn, #cs.instasham .krow.un .kp {font-weight:700}
+#cs.instasham .krow>.kface {padding:3px;border:2px solid var(--line)}
+#cs.instasham .krow.un>.kface {border-color:#0000;background:linear-gradient(var(--bg),var(--bg)) padding-box,linear-gradient(40deg,#dd9a2e,var(--key) 50%,var(--out)) border-box}
+#cs.instasham .krow>.kface, #cs.instasham .krow>img.kface {clip-path:none;border-radius:34%}
+#cs.instasham .kbad {border-radius:12px}
+#cs.instasham #csChat>header {border-bottom:1px solid var(--line)}
+#cs.instasham #csWho b {font-size:16px}
+#cs.instasham #csWho small {font-size:13px}
+#cs.instasham #csWho u {border-radius:50%;background:#2fae4e}
+#cs.instasham #csWho u.off {background:var(--mut)}
+#cs.instasham .kg>div {gap:3px}
+#cs.instasham .km, #cs.instasham .me .km {border-radius:20px;padding:9px 14px 10px}
+#cs.instasham .me .km:not(.big) {background:linear-gradient(165deg,var(--out),var(--key))}
+#cs.instasham .km.pic, #cs.instasham .me .km.pic {padding:0;background:none!important}
+#cs.instasham .km.pic img, #cs.instasham .km.pic video {border-radius:20px}
+#cs.instasham .km em {font-size:12.5px}
+#cs.instasham .km time {font-size:12px}
+#cs.instasham .km:not(:last-child)>time {display:none}
+#cs.instasham .ksys {justify-content:center;font-size:13px}
+#cs.instasham #csTray {border-radius:0;padding-top:8px}
+#cs.instasham .kq {font:600 14px/1.3 var(--ktext);text-align:center}
+#cs.instasham .kopt:not(.kpk) {border-radius:24px;background:none;border:1px solid var(--line);justify-content:center;text-align:center;font-weight:550}
+#cs.instasham .kopt:not(.kpk)>span:first-of-type {flex:0 1 auto}
+#cs.instasham .kopt:not(.kpk) kbd {display:none}
+#cs.instasham .kopt:not(.kpk):active {background:var(--key)}
+#cs.instasham .kown input {border-radius:23px;border:1px solid var(--line)}
+#cs.instasham .kown button {border-radius:50%;background:linear-gradient(165deg,var(--out),var(--key))}
+/* WeGossip: grey all over, square faces, messages with one cut corner */
+#cs.wegossip {font-weight:400;line-height:1.38}
+#cs.wegossip h1 {font-size:20px;text-align:center;padding-left:44px;letter-spacing:0}
+#cs.wegossip .ktop p {text-align:center;padding-left:44px;font-size:13px}
+#cs.wegossip #csQ {height:38px;border-radius:6px;background:var(--opt);text-align:center}
+#cs.wegossip .kcard {border-radius:0;padding:0;margin:0 -12px}
+#cs.wegossip .krow {border-radius:0;padding:0 0 0 14px;min-height:74px;gap:12px}
+#cs.wegossip .krow>span.kin {min-height:74px;display:flex;flex-direction:column;justify-content:center;border-bottom:1px solid var(--line);padding-right:14px}
+#cs.wegossip .krow b.kn {font-weight:450}
+#cs.wegossip .krow time {font-size:12.5px}
+#cs.wegossip .kbad {border-radius:12px}
+#cs.wegossip .kbad.num {position:absolute;left:54px;top:4px;min-width:20px;height:20px;padding:0 5px;font-size:12px;background:#c92a2a;color:#fff}
+#cs.wegossip #csChat>header {border-bottom:1px solid var(--line)}
+#cs.wegossip #csWho {justify-content:center;text-align:center}
+#cs.wegossip #csWho>.kface, #cs.wegossip #csWho>.kduo {display:none}
+#cs.wegossip #csWho b {font-size:17px;font-weight:600}
+#cs.wegossip #csWho small {font-size:12.5px}
+#cs.wegossip #csMsgs {gap:14px}
+#cs.wegossip .kg {align-items:flex-start;gap:11px}
+#cs.wegossip .kg>div {gap:6px}
+#cs.wegossip .kg .km:first-child:not(.pic,.big) {border-top-left-radius:0}
+#cs.wegossip .kg.me .km:first-child:not(.pic,.big) {border-top-left-radius:10px;border-top-right-radius:0}
+#cs.wegossip .km, #cs.wegossip .me .km {border-radius:10px;padding:9px 11px;position:relative}
+#cs.wegossip .km em {font-weight:500;font-size:12.5px}
+#cs.wegossip .km time {font-size:12px}
+#cs.wegossip .km.pic, #cs.wegossip .me .km.pic {padding:0;background:none}
+#cs.wegossip .ksys {justify-content:center;font-size:13px}
+#cs.wegossip #csTray {border-radius:0;padding-top:10px;border-top:1px solid var(--line)}
+#cs.wegossip .kq {font:500 14px/1.3 var(--ktext);color:var(--mut)}
+#cs.wegossip .kopt {border-radius:6px;font-weight:450}
+#cs.wegossip .kpk img, #cs.wegossip .kact button {border-radius:5px}
+#cs.wegossip .kown input {height:44px;border-radius:6px;border:0;background:var(--opt)}
+#cs.wegossip .kown button {border-radius:6px;background:var(--key);color:var(--keyink)}
+#cs.wegossip .kwait {border-radius:6px}
+/* Snitchat: no bubbles but a line beside what is said, one colour for the reader and one for the others; marigold */
+#cs.snitchat {font-weight:480;line-height:1.35;--me:#8b3d8f;--them:#0d7280}
+@media (prefers-color-scheme:dark) {#cs.snitchat {--me:#dd92e0;--them:#55c6d6}}
+#cs.snitchat #csList .ktop {margin:-14px -12px 10px;padding:max(14px,env(safe-area-inset-top)) 12px 12px 22px;background:var(--key);color:var(--keyink)}
+#cs.snitchat .ktop p {color:inherit}
+#cs.snitchat .ktop .kib:hover {background:#0001}
+#cs.snitchat h1 {font-size:26px}
+#cs.snitchat #csQ {height:42px;border-radius:21px;background:var(--opt)}
+#cs.snitchat .kcard {border-radius:0;padding:0;margin:0 -12px;background:none}
+#cs.snitchat .krow {border-radius:0;min-height:74px;padding:4px 16px;border-bottom:1px solid var(--line)}
+#cs.snitchat .krow.un .kp {color:var(--them);font-weight:650}
+#cs.snitchat .kbad {border-radius:12px}
+#cs.snitchat #csChat>header {border-bottom:1px solid var(--line)}
+#cs.snitchat #csWho b {font-size:18px}
+#cs.snitchat #csMsgs {gap:14px}
+#cs.snitchat .kg {justify-content:flex-start;align-items:flex-start}
+#cs.snitchat .kg>.kface, #cs.snitchat .kg>.kduo {display:none}
+#cs.snitchat .kg>div, #cs.snitchat .kg.me>div {width:100%;max-width:100%;align-items:stretch;gap:0;border-left:3px solid var(--them);border-radius:2px;padding:1px 0 1px 2px}
+#cs.snitchat .kg.me>div {border-color:var(--me)}
+#cs.snitchat .km, #cs.snitchat .me .km {background:none;border-radius:0;padding:3px 9px}
+#cs.snitchat .km em {font-size:12.5px;letter-spacing:.03em;text-transform:uppercase;color:var(--them)!important}
+#cs.snitchat .km time {font-size:12px;top:0}
+#cs.snitchat .km.pic {width:min(280px,70vw)}
+#cs.snitchat .km.pic img, #cs.snitchat .km.pic video {border-radius:10px}
+#cs.snitchat .km.pic>time {right:18px;top:auto;bottom:11px}
+#cs.snitchat .km.loc, #cs.snitchat .km.typ {width:fit-content}
+#cs.snitchat .ksys {justify-content:center;font-size:13px}
+#cs.snitchat #csTray {border-radius:0;border-top:1px solid var(--line);padding-top:11px}
+#cs.snitchat .kopt {border-radius:24px}
+#cs.snitchat .kopt.kpk {border-radius:16px}
+#cs.snitchat .kown input {border-radius:23px;border:0;background:var(--opt)}
+#cs.snitchat .kown button {border-radius:50%;background:var(--key);color:var(--keyink)}
+/* Telegrim: a dusk sky behind the chat, rounded messages with a small point below, answers as a bot's row of buttons */
+#cs.telegrim {font-weight:420;line-height:1.33}
+#cs.telegrim #csList, #cs.telegrim #csChat>header {background:var(--card)}
+#cs.telegrim h1 {font-size:24px}
+#cs.telegrim .ktop .kib, #cs.telegrim #csBack {color:var(--live)}
+#cs.telegrim #csQ {height:40px;border-radius:12px;background:var(--opt)}
+#cs.telegrim .kcard {border-radius:0;padding:0;margin:0 -12px}
+#cs.telegrim .krow {border-radius:0;padding:0 0 0 12px;min-height:76px;gap:11px}
+#cs.telegrim .krow>span.kin {min-height:76px;display:flex;flex-direction:column;justify-content:center;border-bottom:1px solid var(--line);padding-right:14px}
+#cs.telegrim .krow b.kn {font-size:16px;font-weight:600}
+#cs.telegrim .krow .kp>b {color:var(--ink);font-weight:450}
+#cs.telegrim .kbad {border-radius:12px}
+#cs.telegrim #csChat>header {border-bottom:1px solid var(--line)}
+#cs.telegrim #csWho b {font-size:16.5px;font-weight:650}
+#cs.telegrim #csWho small {font-size:13px}
+#cs.telegrim #csWho u {display:none}
+#cs.telegrim #csChat {background:linear-gradient(155deg,var(--bg),color-mix(in srgb,var(--bg) 74%,#a98ad0) 55%,color-mix(in srgb,var(--bg) 74%,#e0a07a))}
+#cs.telegrim .kg>.kface, #cs.telegrim .kg>.kduo {display:none}
+#cs.telegrim .kgrp .kg>.kface {display:block}
+#cs.telegrim .kg>div {gap:3px;max-width:min(80%,460px)}
+#cs.telegrim .km {border-radius:15px 15px 15px 6px;padding:7px 11px 8px;position:relative}
+#cs.telegrim .me .km {border-radius:15px 15px 6px 15px}
+#cs.telegrim .kg .km:last-child:not(.pic,.big) {border-bottom-left-radius:0}
+#cs.telegrim .kg.me .km:last-child:not(.pic,.big) {border-bottom-left-radius:15px;border-bottom-right-radius:0}
+#cs.telegrim .kg .km:last-child:not(.pic,.big)::before {content:"";position:absolute;bottom:0;left:-6px;width:7px;height:12px;background:var(--in);clip-path:path("M7 0C7 7 5 10 0 12H7Z")}
+#cs.telegrim .kg.me .km:last-child:not(.pic,.big)::before {left:auto;right:-6px;background:var(--out);clip-path:path("M0 0C0 7 2 10 7 12H0Z")}
+#cs.telegrim .km time {font-size:12px;top:5px}
+#cs.telegrim .km.pic time {top:auto}
+#cs.telegrim .km.pic .kcap time {top:5px}
+#cs.telegrim .km.pic {padding:3px}
+#cs.telegrim .km.pic img, #cs.telegrim .km.pic video {border-radius:12px}
+#cs.telegrim .ksys {justify-content:center}
+#cs.telegrim .ksys>span {background:#2a2c4cc0;color:#fff;border-radius:13px;padding:4px 11px;font-size:13px}
+#cs.telegrim .ksys .kring {color:var(--ink)}
+#cs.telegrim #csTray {background:none;border-radius:0;padding-top:6px}
+#cs.telegrim .kq {font:600 14px/1.3 var(--ktext);color:var(--ink);text-align:center}
+#cs.telegrim .khint {color:var(--ink)}
+#cs.telegrim .kopt {background:#2a2c4cc0;color:#fff;border-radius:10px;justify-content:center;text-align:center;font-weight:550;min-height:46px}
+#cs.telegrim .kopt:not(.kpk)>span:first-of-type {flex:0 1 auto}
+#cs.telegrim .kopt:not(.kpk) kbd {display:none}
+#cs.telegrim .kopt:active, #cs.telegrim .kopt:hover {background:var(--key);box-shadow:none}
+#cs.telegrim .kown input {border-radius:23px;border:0;background:var(--card)}
+#cs.telegrim .kown button {border-radius:50%;background:var(--key);color:var(--keyink)}
+/* (its send button: a paper dart of our own, folded down the middle, from above) */
+#cs.telegrim .kown button {position:relative}
+#cs.telegrim .kown button>* {opacity:0}
+#cs.telegrim .kown button::before {content:"";position:absolute;inset:0;margin:auto;width:46px;height:46px;background:linear-gradient(90deg,currentColor 50%,color-mix(in srgb,currentColor 62%,#0000) 50%);clip-path:path("M23 10L35 30L26.4 28.2L23 36L19.6 28.2L11 30Z")}
+#cs.telegrim .kact button:not(.pri) {background:var(--card)}
 @media(min-width:760px){
 #cs {grid-template-columns:340px minmax(0,1fr)}
 #cs:not(.open) #csChat, #cs.open #csList {display:flex}
@@ -18166,8 +18396,7 @@ const CHATWORDS = (() => {
     delays: ["Delays", "Wartezeiten", "Temps d’attente", "Esperas", "Attese", "Esperas", "Wachttijden", "Czas oczekiwania", "Väntetider", "Beklemeler", "Ожидание", "Очікування", "待ち時間", "대기 시간", "等待时间"],
     delaysOff: ["Off: no wait is longer than 5 seconds", "Aus: höchstens 5 Sekunden", "Désactivé : 5 secondes au plus", "Desactivado: 5 segundos como máximo", "Disattivato: al massimo 5 secondi", "Desativado: no máximo 5 segundos", "Uit: hoogstens 5 seconden", "Wyłączone: najwyżej 5 sekund", "Av: högst 5 sekunder", "Kapalı: en fazla 5 saniye", "Выкл.: не дольше 5 секунд", "Вимк.: не довше 5 секунд", "オフ：最長5秒", "끄면 길어야 5초", "关闭后最多等5秒"],
     theme: ["Theme", "Design", "Thème", "Tema", "Tema", "Tema", "Thema", "Motyw", "Tema", "Tema", "Тема", "Тема", "テーマ", "테마", "主题"],
-    standard: ["Standard", "Standard", "Standard", "Estándar", "Standard", "Padrão", "Standaard", "Standardowy", "Standard", "Standart", "Стандартная", "Стандартна", "スタンダード", "기본", "标准"],
-    classic: ["Classic", "Klassisch", "Classique", "Clásico", "Classico", "Clássico", "Klassiek", "Klasyczny", "Klassiskt", "Klasik", "Классическая", "Класична", "クラシック", "클래식", "经典"],
+    standard: ["Default", "Standard", "Par défaut", "Predeterminado", "Predefinito", "Padrão", "Standaard", "Domyślny", "Standard", "Varsayılan", "По умолчанию", "За замовчуванням", "デフォルト", "기본", "默认"],
     ownTheme: ["The story’s own", "Aus der Geschichte", "Celui de l’histoire", "El de la historia", "Quello della storia", "O da história", "Van het verhaal", "Motyw historii", "Berättelsens eget", "Hikâyenin kendi teması", "Из истории", "З історії", "この物語のテーマ", "이야기 전용", "故事自带"],
     language: ["Language", "Sprache", "Langue", "Idioma", "Lingua", "Idioma", "Taal", "Język", "Språk", "Dil", "Язык", "Мова", "言語", "언어", "语言"],
     skipWait: ["Skip the wait", "Warten überspringen", "Passer l’attente", "Saltar la espera", "Salta l’attesa", "Pular a espera", "Wachten overslaan", "Pomiń czekanie", "Hoppa över väntan", "Beklemeyi atla", "Пропустить ожидание", "Пропустити очікування", "待ち時間をスキップ", "기다리지 않고 넘기기", "跳过等待"],
@@ -18987,14 +19216,32 @@ const PANEL = (() => {
   };
 })();
 
-/* The looks: Standard and Classic, and what a story's theme.json changes of one (docs/FORMAT.md, "A theme"). */
+/* The looks to choose from, by name (Default's is translated), and what a story's theme.json changes of one (docs/FORMAT.md, "A theme"). */
 const LOOKS = {
-  standard: { name: "Standard", bubbles: "round", pictures: "soft", text: "ChatFig", title: "ChatBri",
+  default: { name: "Default", bubbles: "round", pictures: "soft", text: "ChatFig", title: "ChatBri",
     light: { background: "#dfe9e6", panel: "#fbfdfc", text: "#16282c", muted: "#50666a", line: "#c5d5d1", button: "#e9f1ee", bubble: "#fbfdfc", bubbleText: "#16282c", mine: "#0f5f59", mineText: "#ffffff", accent: "#ffc247", accentText: "#2b1d00", active: "#0c6f67", wait: "#16282c", waitText: "#ffffff" },
     dark: { background: "#10191c", panel: "#1b282b", text: "#e8f0ee", muted: "#9db1b0", line: "#2f4144", button: "#27373a", bubble: "#203033", bubbleText: "#e8f0ee", mine: "#1b7a70", mineText: "#ffffff", accent: "#ffc247", accentText: "#2b1d00", active: "#6fd3c6", wait: "#22363a", waitText: "#ffffff" } },
-  classic: { name: "Classic", bubbles: "round", pictures: "round", text: "ChatInt", title: "ChatInt",
-    light: { background: "#ffffff", panel: "#ffffff", text: "#000000", muted: "#6c6c72", line: "#c9c9cc", button: "#f1f1f3", bubble: "#e9e9eb", bubbleText: "#000000", mine: "#0070f0", mineText: "#ffffff", accent: "#0070f0", accentText: "#ffffff", active: "#0068de", wait: "#ececef", waitText: "#000000" },
-    dark: { background: "#000000", panel: "#161618", text: "#ffffff", muted: "#9a9aa0", line: "#38383b", button: "#1e1e20", bubble: "#28282b", bubbleText: "#ffffff", mine: "#0f6fe0", mineText: "#ffffff", accent: "#2b87f5", accentText: "#ffffff", active: "#5aa5ff", wait: "#28282b", waitText: "#ffffff" } },
+  umessage: { name: "uMessage", bubbles: "round", pictures: "round", key: "50%", face: "#8b93a1", text: "ChatInt", title: "ChatInt",
+    light: { background: "#ffffff", panel: "#ffffff", text: "#000000", muted: "#6c6c72", line: "#c9c9cc", button: "#f3f2f7", bubble: "#ecebf2", bubbleText: "#000000", mine: "#4059cf", mineText: "#ffffff", accent: "#4059cf", accentText: "#ffffff", active: "#3a52c4", wait: "#ececef", waitText: "#000000" },
+    dark: { background: "#0c0c10", panel: "#191920", text: "#ffffff", muted: "#9a9aa0", line: "#38383b", button: "#22222a", bubble: "#2a2a33", bubbleText: "#ffffff", mine: "#4a62d6", mineText: "#ffffff", accent: "#4a62d6", accentText: "#ffffff", active: "#9aaaff", wait: "#2a2a33", waitText: "#ffffff" } },
+  whazzup: { name: "Whazzup", bubbles: "soft", pictures: "round", key: "50%", text: "ChatFig", title: "ChatFig",
+    light: { background: "#e7ece2", panel: "#ffffff", text: "#13201b", muted: "#5b6964", line: "#e2e3df", button: "#eef1ee", bubble: "#ffffff", bubbleText: "#13201b", mine: "#d3ead9", mineText: "#13201b", accent: "#1c7a63", accentText: "#ffffff", active: "#176a56", wait: "#fdf3cd", waitText: "#3b3420" },
+    dark: { background: "#0d1412", panel: "#141c19", text: "#e7ece9", muted: "#97a59f", line: "#25302b", button: "#212c27", bubble: "#212c28", bubbleText: "#e7ece9", mine: "#1d5547", mineText: "#eefaf5", accent: "#45c3a0", accentText: "#062012", active: "#5ad0af", wait: "#2a2a1d", waitText: "#f1e7c2" } },
+  bookface: { name: "Bookface", bubbles: "round", pictures: "round", key: "50%", text: "ChatInt", title: "ChatInt",
+    light: { background: "#ffffff", panel: "#ffffff", text: "#0b0c0f", muted: "#63666c", line: "#e3e5e9", button: "#eff1f4", bubble: "#eff1f4", bubbleText: "#0b0c0f", mine: "#4a4fd0", mineText: "#ffffff", accent: "#0c7a90", accentText: "#ffffff", active: "#0b6f84", wait: "#eff1f4", waitText: "#0b0c0f" },
+    dark: { background: "#000000", panel: "#1b1c1f", text: "#eceef1", muted: "#a5a8ae", line: "#2d2f33", button: "#2a2c30", bubble: "#2c2e33", bubbleText: "#eceef1", mine: "#5257d6", mineText: "#ffffff", accent: "#0c7a90", accentText: "#ffffff", active: "#58c3d8", wait: "#2a2c30", waitText: "#eceef1" } },
+  instasham: { name: "InstaSham", bubbles: "round", pictures: "round", key: "50%", text: "ChatFig", title: "ChatFig",
+    light: { background: "#ffffff", panel: "#ffffff", text: "#121014", muted: "#6d6870", line: "#dedbe0", button: "#f3f1f4", bubble: "#f0eef1", bubbleText: "#121014", mine: "#93307f", mineText: "#ffffff", accent: "#c03f28", accentText: "#ffffff", active: "#93307f", wait: "#f3f1f4", waitText: "#121014" },
+    dark: { background: "#0a090b", panel: "#1a181c", text: "#f1eff2", muted: "#a49fa8", line: "#343037", button: "#262329", bubble: "#29262c", bubbleText: "#f1eff2", mine: "#93307f", mineText: "#ffffff", accent: "#c03f28", accentText: "#ffffff", active: "#ee94d6", wait: "#262329", waitText: "#f1eff2" } },
+  wegossip: { name: "WeGossip", bubbles: "soft", pictures: "square", key: "6px", text: "ChatInt", title: "ChatInt",
+    light: { background: "#eceae6", panel: "#f7f7f6", text: "#161716", muted: "#646664", line: "#d6d7d5", button: "#ffffff", bubble: "#ffffff", bubbleText: "#161716", mine: "#bfe3d2", mineText: "#0d211a", accent: "#2a7566", accentText: "#ffffff", active: "#246658", wait: "#ffffff", waitText: "#161716" },
+    dark: { background: "#121312", panel: "#1c1d1c", text: "#dfe1df", muted: "#959895", line: "#2f312f", button: "#2a2c2a", bubble: "#2a2c2a", bubbleText: "#dfe1df", mine: "#2d6e5d", mineText: "#f0faf6", accent: "#62bda4", accentText: "#04130a", active: "#6cc7ae", wait: "#2a2c2a", waitText: "#dfe1df" } },
+  snitchat: { name: "Snitchat", bubbles: "soft", pictures: "round", key: "50%", text: "ChatFig", title: "ChatFig",
+    light: { background: "#ffffff", panel: "#ffffff", text: "#17181a", muted: "#66696e", line: "#e4e5e8", button: "#f2f3f5", bubble: "#ffffff", bubbleText: "#17181a", mine: "#ffffff", mineText: "#17181a", accent: "#ffc64a", accentText: "#1c1a00", active: "#0d7280", wait: "#ffefc9", waitText: "#1c1a00" },
+    dark: { background: "#111213", panel: "#1b1c1e", text: "#eeeff1", muted: "#a0a3a8", line: "#303236", button: "#292b2e", bubble: "#111213", bubbleText: "#eeeff1", mine: "#111213", mineText: "#eeeff1", accent: "#ffc64a", accentText: "#1c1a00", active: "#55c6d6", wait: "#382d17", waitText: "#fff4a8" } },
+  telegrim: { name: "Telegrim", bubbles: "round", pictures: "round", key: "50%", text: "ChatInt", title: "ChatInt",
+    light: { background: "#dedff0", panel: "#ffffff", text: "#11181d", muted: "#565d70", line: "#dde3e8", button: "#eef3f6", bubble: "#ffffff", bubbleText: "#11181d", mine: "#dcdcfb", mineText: "#141736", accent: "#4d63b5", accentText: "#ffffff", active: "#465aa6", wait: "#ffffff", waitText: "#11181d" },
+    dark: { background: "#0e151a", panel: "#18222a", text: "#e9eef1", muted: "#93a3ae", line: "#27343e", button: "#24313b", bubble: "#1e2a33", bubbleText: "#e9eef1", mine: "#3d4a86", mineText: "#f4f9fc", accent: "#5a70c4", accentText: "#ffffff", active: "#9fb0f5", wait: "#1e2a33", waitText: "#e9eef1" } },
 };
 const LOOK_VARS = { background: "bg", panel: "card", text: "ink", muted: "mut", line: "line", button: "opt", bubble: "in", bubbleText: "inx", mine: "out", mineText: "outx", accent: "key", accentText: "keyink", active: "live", wait: "wait", waitText: "waitink" };
 const LOOK_SHAPES = { round: ["18px", "6px"], soft: ["12px", "4px"], square: ["3px", "3px"] }, FACE_SHAPES = { round: "50%", soft: "35%", square: "6px" };
@@ -19016,7 +19263,7 @@ function chatFont(name) {
 /* A theme file, read strictly: known keys only, colours as #rrggbb, files by name from the media folder. Anything else
    in it is left out and told in notes. have: whether the media folder has a file of a kind. */
 function readTheme(text, have) {
-  const notes = [], out = { name: "", look: "standard", light: {}, dark: {}, fonts: {}, faces: {}, sounds: {}, bubbles: "", pictures: "" };
+  const notes = [], out = { name: "", look: "default", light: {}, dark: {}, fonts: {}, faces: {}, sounds: {}, bubbles: "", pictures: "" };
   let d; try { d = JSON.parse(stripBom(text)); } catch (e) { return { theme: null, notes: ["theme.json isn't JSON: " + e.message] }; }
   const plain = (x) => !!x && typeof x === "object" && !Array.isArray(x);
   if (!plain(d)) return { theme: null, notes: ["theme.json isn't a theme"] };
@@ -19025,7 +19272,7 @@ function readTheme(text, have) {
   const each = (k, v, f) => { if (plain(v)) for (const [n, x] of Object.entries(v)) f(n, x); else notes.push(`theme.json: "${k}" should be in { }`); };
   for (const [k, v] of Object.entries(d)) {
     if (k === "name") { if (typeof v === "string") out.name = v.trim().slice(0, 40); }
-    else if (k === "look") out.look = one(k, v, LOOKS) || "standard";
+    else if (k === "look") out.look = one(k, v, LOOKS) || "default";
     else if (k === "light" || k === "dark") each(k, v, (n, c) => {
       if (!Object.prototype.hasOwnProperty.call(LOOK_VARS, n)) notes.push(`theme.json: no colour is called "${n}"`);
       else if (typeof c !== "string" || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)) notes.push(`theme.json: "${n}" isn't a colour like #0f5f59`);
@@ -19052,13 +19299,13 @@ const CHATLOOK = (() => {
   const fold = (s) => (String(s).toLowerCase().replace(/[’']/g, "").match(/[\p{L}\p{M}\p{N}]+/gu) || []).join(" ");
   const ring = (f, s) => `<svg class="ki kring" width="${s}" height="${s}" viewBox="0 0 36 36" style="stroke-width:4" aria-hidden="true"><circle cx="18" cy="18" r="15" opacity=".25"/><circle class="karc" cx="18" cy="18" r="15" stroke-dasharray="${94.2 * f} 95" transform="rotate(-90 18 18)"/></svg>`;
   const DOTS = '<span class="kdots">' + "<i class=kd></i>".repeat(3) + "</span>";
-  let M = null, open = null, stick = true, draft = "", hint = "", q = "", shown = "", tray = "", blocks = [], more = 80, held = false, late = false, banT = 0, dark = false, L = LOOKS.standard, fonts = [];
+  let M = null, open = null, stick = true, draft = "", hint = "", q = "", shown = "", tray = "", blocks = [], more = 80, held = false, late = false, banT = 0, dark = false, L = LOOKS.default, fonts = [];
 
   const hue = (p) => ((([...p].reduce((n, c) => (Math.imul(n, 31) + c.codePointAt(0)) | 0, 7) % 360) + 360) % 360);
   const face = (p, s) => {
     const u = M.face(p); if (u) return `<img class="kface" src="${esc(u)}" width="${s}" height="${s}" alt="">`;
     const letter = esc(([...String(p).trim()][0] || "?").toUpperCase());
-    return `<svg class="kface" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="${M.look.id === "classic" ? "#8b93a1" : `hsl(${hue(p)} 45% 38%)`}"/><text x="24" y="33" text-anchor="middle" font-size="25" font-weight="700" fill="#fff" style="font-family:var(--ktext)">${letter}</text></svg>`;
+    return `<svg class="kface" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="${L.face || `hsl(${hue(p)} 45% 38%)`}"/><text x="24" y="33" text-anchor="middle" font-size="25" font-weight="700" fill="#fff" style="font-family:var(--ktext)">${letter}</text></svg>`;
   };
   const icon = (c, s) => (!c.group ? face(c.people[0] || c.title, s) : M.face(c.title) || c.people.length < 2 ? face(M.face(c.title) || !c.people.length ? c.title : c.people[0], s) : `<span class="kduo" style="width:${s}px;height:${s}px">${face(c.people[1], s * 0.66)}${face(c.people[0], s * 0.66)}</span>`);
   const nameOf = (m) => (m.me ? word("you") : m.who);
@@ -19076,14 +19323,14 @@ const CHATLOOK = (() => {
     const t = M.look.theme || {}, c = Object.assign({}, L[dark ? "dark" : "light"], t.light && !dark ? t.light : t.dark && dark ? t.dark : {}), v = {};
     for (const k of Object.keys(LOOK_VARS)) v["--" + LOOK_VARS[k]] = c[k];
     const [r, rs] = LOOK_SHAPES[t.bubbles || L.bubbles], sys = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif", own = (k) => (t.fonts && t.fonts[k] && fonts.includes(k) ? "ChatOwn" + k + ", " : "");
-    v["--r"] = r; v["--rs"] = rs; v["--rface"] = FACE_SHAPES[t.pictures || L.pictures]; v["--rkey"] = (t.bubbles || L.bubbles) === "square" ? "3px" : M.look.id === "classic" ? "50%" : "12px";
+    v["--r"] = r; v["--rs"] = rs; v["--rface"] = FACE_SHAPES[t.pictures || L.pictures]; v["--rkey"] = (t.bubbles || L.bubbles) === "square" ? "3px" : L.key || "12px";
     v["--ktext"] = own("text") + L.text + ", " + sys; v["--khead"] = own("title") + (own("text") && !own("title") ? own("text") : "") + L.title + ", " + sys;
     v["color-scheme"] = dark ? "dark" : "light";
     return v;
   }
   function dress() {
-    dark = night.matches; L = LOOKS[M.look.id] || LOOKS.standard; chatFont(L.text); chatFont(L.title);
-    root.classList.toggle("classic", M.look.id === "classic"); root.style.cssText = "";
+    dark = night.matches; L = LOOKS[M.look.id] || LOOKS.default; chatFont(L.text); chatFont(L.title);
+    for (const k of Object.keys(LOOKS)) root.classList.toggle(k, LOOKS[k] === L); root.style.cssText = "";
     for (const [k, v] of Object.entries(vars())) root.style.setProperty(k, v);
     PANEL.draw();
   }
@@ -19598,7 +19845,7 @@ const CSM = {
   get foot() { return [[word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], [word("other"), () => showStart("Choose the new story or game. The current one stays until the new one loads.")]]; },
   settings() { chatSettings({ music: csHasMusic(), theme: CS.theme, delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
 };
-const LOOK_DEFAULT = "standard";
+const LOOK_DEFAULT = "default", lookName = (k) => (k === LOOK_DEFAULT ? word("standard") : LOOKS[k].name);
 // The look chosen for a game: a story's own is the one it starts with, if it has one.
 function csLook() {
   const t = CS.on ? CS.theme : null, p = prefs.look && prefs.look[G.gameId], id = p === "own" ? (t ? "own" : LOOK_DEFAULT) : p && LOOKS[p] ? p : t ? "own" : LOOK_DEFAULT;
@@ -19608,13 +19855,13 @@ function csLook() {
 // if it has music, o.theme its own theme, o.more its own rows.
 function chatSettings(o) {
   const pick = (v) => { prefs.look = prefs.look || {}; prefs.look[G.gameId] = v; savePrefs(); CHATLOOK.dress(); }, is = (v) => { const l = csLook(); return v === "own" ? l.own : !l.own && l.id === v; };
-  const named = () => { const l = csLook(); return l.own ? o.theme.name || word("ownTheme") : word(l.id); };
+  const named = () => { const l = csLook(); return l.own ? o.theme.name || word("ownTheme") : lookName(l.id); };
   const flip = (l, k, after) => ({ label: l, get on() { return prefs[k]; }, set(v) { prefs[k] = v; savePrefs(); if (after) after(); } });
   PANEL.open({ title: word("settings"), vars: CHATLOOK.vars, groups: () => [
     [flip(word("sound"), "sound"), ...(o.music ? [flip(word("music"), "music", () => (prefs.music ? playMusic() : musicEl.pause()))] : []),
       notifyRow()],
     o.delays ? [{ label: word("delays"), note: word("delaysOff"), on: o.delays.on, set(v) { o.delays.on = v; o.delays.set(v); } }] : [],
-    [{ label: word("theme"), value: named(), page: { title: word("theme"), groups: () => [[...Object.keys(LOOKS).map((k) => ({ label: word(k), picked: is(k), pick: () => pick(k) })), ...(o.theme ? [{ label: o.theme.name || word("ownTheme"), note: o.theme.name ? word("ownTheme") : "", picked: is("own"), pick: () => pick("own") }] : [])]] } }],
+    [{ label: word("theme"), value: named(), page: { title: word("theme"), groups: () => [[...Object.keys(LOOKS).map((k) => ({ label: lookName(k), picked: is(k), pick: () => pick(k) })), ...(o.theme ? [{ label: o.theme.name || word("ownTheme"), note: o.theme.name ? word("ownTheme") : "", picked: is("own"), pick: () => pick("own") }] : [])]] } }],
     ...(o.more || []),
   ] });
 }

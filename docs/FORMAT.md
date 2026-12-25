@@ -1556,7 +1556,7 @@ it. Every line of it is optional:
 ```json
 {
   "name": "Greenhouse",
-  "look": "standard",
+  "look": "default",
   "light": {"background": "#e6ecd9", "mine": "#3c6b2f"},
   "dark": {"background": "#12190f", "mine": "#477d38"},
   "bubbles": "soft",
@@ -1570,7 +1570,7 @@ it. Every line of it is optional:
 | Key | What it is |
 |---|---|
 | `name` | The theme's name in the player's settings |
-| `look` | The look it changes: `standard` or `classic` |
+| `look` | The look it changes: `default`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `snitchat` or `telegrim` |
 | `light`, `dark` | Colours for each mode, as `#rgb` or `#rrggbb`: `background`, `panel`, `text`, `muted` (small text), `line`, `button`, `bubble` and `bubbleText` (others' messages), `mine` and `mineText` (the reader's), `accent` and `accentText` (letters and marks to notice), `active` (links and who is online), `wait` and `waitText` (the card of a wait) |
 | `bubbles`, `pictures` | The corners of the messages and of profile pictures: `round`, `soft` or `square` |
 | `fonts` | For the text and the titles: WOFF2, WOFF, TTF or OTF, up to 2 MB |

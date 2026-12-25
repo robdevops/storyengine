@@ -397,7 +397,9 @@ full example: drop that folder on the page.
 - **Settings** open with the gear over the list of chats: *Sound*,
   *Music* (only in a story that has some), *Notifications*, *Delays* and
   *Theme*. Light or dark follows the device.
-- **Themes:** *Standard*, *Classic*, and the story's own, if it has a
+- **Themes:** *Default*, seven inspired by chat apps people know
+  (*uMessage*, *Whazzup*, *Bookface*, *InstaSham*, *WeGossip*,
+  *Snitchat* and *Telegrim*), and the story's own, if it has a
   `theme.json` ([its format](../docs/FORMAT.md#a-theme)); its own is the
   one it starts with. A theme can only set what that format lists: no
   styles, scripts or web addresses.
