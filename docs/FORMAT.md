@@ -2140,8 +2140,11 @@ own plays the one in the build's default language.
   takes, or the bot takes none, the line says there is a video, with its
   still picture, and its subtitles in the package are posted at their
   pace.
-- Videos are read one at a time, each shortly before it is posted, and
-  none are kept. One the bot has yet to fetch when storyengine restarts
+- A bot on several networks takes a video as large as the largest of
+  them does. A chat on a network that takes less gets the line's text
+  alone, without the subtitles.
+- Videos are read one at a time, each shortly before it is posted and
+  once the bot has fetched the one before, and none are kept. One the bot has yet to fetch when storyengine restarts
   is posted without the video.
 
 **Voice messages** and calls that are only sound are text: a line says

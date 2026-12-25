@@ -20,10 +20,9 @@ import (
 // than the bot takes or is no MP4, the line is posted as it is in a story
 // with no videos: its own text, its picture and the lines after it.
 const (
-	// videosQueued is the most videos left in the outbox, unread by the
-	// bot, as another is read: a bot that is away doesn't fill the memory.
-	// It lets go of one only as it reads the outbox again, so it is over 1.
-	videosQueued = 2
+	// videosQueued is how many videos in the outbox, unread by the bot,
+	// hold back the next: with 1, only one is in memory at any time.
+	videosQueued = 1
 	// videoHold is how long a video read waits for its line's tick, which
 	// looks each pictureRetry. Then another chat's video can be read.
 	videoHold = 2 * time.Second
