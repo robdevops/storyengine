@@ -65,9 +65,10 @@ var (
 // can be said in another order, the variables and what <<print>>s show,
 // is sorted between one piece of other code and the next. words reports
 // whether the line says anything a translation would change. An end
-// marker of the apps' is code too, as the ending is known by it.
-func LineCode(line string) (code []string, words bool) {
-	if (&Story{}).endMark(htmlTag.ReplaceAllString(line, "")) {
+// marker of the apps' is code too, as the ending is known by it, but not
+// in a chat story, which has none.
+func LineCode(line string, chat bool) (code []string, words bool) {
+	if (&Story{chat: chat}).endMark(htmlTag.ReplaceAllString(line, "")) {
 		return []string{"end " + line}, false
 	}
 	run := 0 // where the pieces that can move, last in code, start
@@ -219,7 +220,7 @@ var (
 // LineCodeShown is LineCode with the words that line sets variables of
 // shown, a story's ShownVars, to taken as words: they aren't in its code.
 // A string with code in it, a tag or a variable, stays code.
-func LineCodeShown(line string, shown map[string]bool) (code []string, words bool) {
+func LineCodeShown(line string, shown map[string]bool, chat bool) (code []string, words bool) {
 	said := false
 	line = macroOrLink.ReplaceAllStringFunc(line, func(c string) string {
 		in, ok := strings.CutPrefix(c, "<<")
@@ -233,7 +234,7 @@ func LineCodeShown(line string, shown map[string]bool) (code []string, words boo
 		said = said || strings.ContainsFunc(m[3], unicode.IsLetter)
 		return "<<" + m[1] + "\"\x00\"" + m[4] + ">>"
 	})
-	code, words = LineCode(line)
+	code, words = LineCode(line, chat)
 	return code, words || said
 }
 

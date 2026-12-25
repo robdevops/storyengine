@@ -48,11 +48,16 @@ func TestLineCode(t *testing.T) {
 		{"<bob>Hi</bob> <i>there</i>", "<bob>Hallo</bob>", true, true},
 		{"<bob>Hi</bob>", "<alice>Hi</alice>", false, true},
 	} {
-		a, words := LineCode(c.a)
-		b, _ := LineCode(c.b)
+		a, words := LineCode(c.a, false)
+		b, _ := LineCode(c.b, false)
 		if slices.Equal(a, b) != c.same || words != c.words {
 			t.Errorf("%q %q, %q %q: words %v", c.a, a, c.b, b, words)
 		}
+	}
+	// a chat story has no end marker of the apps'
+	a, words := LineCode("game_over", true)
+	if b, _ := LineCode("Spiel vorbei", true); !words || !slices.Equal(a, b) {
+		t.Errorf("in a chat story: %q, %q: words %v", a, b, words)
 	}
 }
 
@@ -108,8 +113,8 @@ func TestShownVars(t *testing.T) {
 		{`<<set $cake = "plum">>`, `<<set $cake = "Pflaume">>`, false, false},
 		{`<<set $drink = "tea", $n = 3>>`, `<<set $drink = "Tee", $n = 3>>`, false, false},
 	} {
-		a, words := LineCodeShown(c.a, shown)
-		b, _ := LineCodeShown(c.b, shown)
+		a, words := LineCodeShown(c.a, shown, false)
+		b, _ := LineCodeShown(c.b, shown, false)
 		if slices.Equal(a, b) != c.same || words != c.words {
 			t.Errorf("%q %q, %q %q: words %v", c.a, a, c.b, b, words)
 		}
