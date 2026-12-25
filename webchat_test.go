@@ -59,7 +59,7 @@ func webChat(t *testing.T, script string, out any, args ...string) {
 const webChatPlay = `
 const fs = require("fs"), path = require("path"), [dir, seeds] = process.argv.slice(2);
 const line = (S, st, e, said) => {
-  if (e.k === "open" || e.k === "music") return null;
+  if (e.k === "open" || e.k === "music" || e.k === "bio") return null;
   if (["day", "joined", "left", "status"].includes(e.k)) return "[" + e.text + "]";
   if (e.k === "question" || e.k === "last") return e.text;
   let t = (e.k === "location" ? "📍 " : "") + e.text;
@@ -277,6 +277,7 @@ func TestWebChatPlays(t *testing.T) {
 	busy("days", "", "[day Day 1] / [chat Alice] / Alice: Hi / [day Day 2] / Alice: Up? / [checkpoint Noon] / [day Day 3] / Me: Yes / [day Day 4] / [checkpoint The gate] / Alice: Go / [day Day 4] / [checkpoint Dusk] / Alice: Now / [chat Bob] / [day Day 5] / [[On|Two]] / [[Off|Two]]")
 	busy("firstday", "", "[chat Alice] / [checkpoint Here] / [music rain.mp3] / [day Day 1] / [day Day 2] / Alice: Hi / [checkpoint Then] / [music off] / [day Day 3] / [question So?] / [ask n Name?]")
 	busy("music", "music: rain.mp3\nreminders: 6h, 20m, 6h", "[chat Alice] / [music chase.mp3 once] / Alice: Hi / [music chase.mp3] / [music .mp3] / [music loud] / [music off] / [[On|Two]] / [[Off|Two]]")
+	busy("bio", "", "[bio Alice: First] / [chat Alice] / [checkpoint Here] / [bio Alice: Up late] / [day Day 1] / Alice: Hi / [bio Alcie: No one's] / [bio class starts 5m] / Alice: [bio Alice: Said] / [bio Alice:] / [[On|Two]] / [[Off|Two]]")
 	busy("quiet_de", "reminders: Off", "[group Team: Alice, Bob] / [[On|Two]] / [[Off|Two]]")
 	busy("tooshort", "reminders: 20m, 59s", "[group Team: Alice, Bob] / Bob: Hi / [[On|Two]] / [[Off|Two]]")
 	busy("toomany", "reminders: 1m,2m,3m,4m,5m,6m,7m,8m,9m,10m,11m", "[chat Alice] / [[On|Two]] / [[Off|Two]]")
@@ -301,6 +302,22 @@ func TestWebChatPlays(t *testing.T) {
 		rows += sameChats(t, filepath.Join("testdata", demo), 12)
 	}
 	t.Log(rows, "rows the same")
+}
+
+// The web player has each bio as the story has come to it, also gone back
+// to a checkpoint, and does without the ones of nobody in the story.
+func TestWebChatBios(t *testing.T) {
+	var got []string
+	webChat(t, `
+const S = CHATS.stories([{ name: "a.twee", text: process.argv[2] }]).stories[0].langs[0].make(), out = [];
+const bios = (t) => t.events.filter((e) => e.k === "bio").map((e) => e.name + "=" + e.text).join();
+let st = S.start(0, {}), t = S.play(st, {}), path; out.push(bios(t));
+t = S.play(st, { g: 1 }); path = t.mark.path; out.push(bios(t));
+const seen = []; S.replay(0, st.start, path, true, (x) => seen.push(bios(x))); out.push("back: " + seen.join(";"));
+console.log(JSON.stringify(out));`, &got, ":: StorySettings\nformat: chat\n\n:: Start\n[bio Alice: One: early]\n[chat Alice]\nAlice: Hi\n[bio Alcie: No]\n[checkpoint Noon]\n[bio Alice: Two]\n[bio Alice]\nAlice: Bye\n[ending Done]\n")
+	if want := []string{"Alice=One: early", "Alice=Two,Alice=", "back: Alice=One: early"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
 }
 
 // The web player finds a chat story among other files, a Twee file before

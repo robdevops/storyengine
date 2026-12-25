@@ -11,6 +11,8 @@ VAR pet = ""
 === start ===
 [time 21:14]
 [chat Alice]
+[bio Alice: Tomatoes, mostly. Awake too late.]
+[bio Bob: Keeper of the spare key.]
 [day Day 2, evening]
 [Alice is outside]
 Alice: Are you awake?
@@ -122,6 +124,7 @@ Alice: {pet} can stay until spring. Good night.
 [Alice is asleep 8h]
 [day Day 3, morning]
 [music morning.mp3]
+[bio Alice: Tomatoes, and one hedgehog.]
 Alice: [video hedgehog.mp4: Breakfast.]
 [ending The new tenant: {pet} moves in behind the tomato plants.]
 -> END

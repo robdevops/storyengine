@@ -216,6 +216,10 @@ func TestReadChat(t *testing.T) {
 		{"[music far away.MP3 once]", chatEvent{kind: "music", file: "far away.MP3", once: true}},
 		{"[music off]", chatEvent{kind: "music"}},
 		{"[music fades 7s]", chatEvent{kind: "status", text: "music fades", wait: 7 * time.Second, waits: true}},
+		{"[bio Alice: Up late: always.]", chatEvent{kind: "bio", name: "Alice", text: "Up late: always."}},
+		{"[bio Alice]", chatEvent{kind: "bio", name: "Alice"}},
+		{"[bio class: starts 5m]", chatEvent{kind: "status", text: "bio class: starts", wait: 5 * time.Minute, waits: true}},
+		{"Alice: [bio Bob: Hm]", chatEvent{kind: "say", who: "Alice", text: "[bio Bob: Hm]"}},
 		{"[Alice is busy 20m]", chatEvent{kind: "status", text: "Alice is busy", wait: 20 * time.Minute, waits: true}},
 		{"[Alice est occupée 1d]", chatEvent{kind: "status", text: "Alice est occupée", wait: 24 * time.Hour, waits: true}},
 		{"[signal lost 5m]", chatEvent{kind: "status", text: "signal lost", wait: 5 * time.Minute, waits: true}},
@@ -527,6 +531,19 @@ func TestChatMusicAndReminders(t *testing.T) {
 		}
 		if got := chatLines(chatWalk(t, st, "")); !slices.Equal(got, []string{"**Alice:** Run!", "**Alice:** Safe."}) {
 			t.Errorf("%q: %q", set, got)
+		}
+	}
+}
+
+// A bio of nobody's is said by Check, and a translation keeps whose it is.
+func TestChatBio(t *testing.T) {
+	st := chatOf(t, ":: Start\n[chat Alice]\n[bio Alice: Up late.]\n[bio Alcie: Up late.]\n[bio $who: Hm]\n[bio Alice]\nAlice: Hi.\n[ending Done]\n")
+	if got := st.Engine.(*ChatEngine).Check(false); len(got) != 1 || !strings.Contains(got[0], "with the name of someone who can speak") {
+		t.Errorf("%q", got)
+	}
+	for line, want := range map[string]string{"[bio Alice: Up late.]": "bio Alice", "[bio Alice]": "bio Alice"} {
+		if code, words := ChatCode(line); code != want || words != strings.Contains(line, ":") {
+			t.Errorf("%s: %q %v", line, code, words)
 		}
 	}
 }

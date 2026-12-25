@@ -393,6 +393,10 @@ body.scn #chat, body.scn #live { display: block; }
 /* a conversation */
 #cs #csChat>header {display:flex;align-items:center;gap:6px;padding:max(8px,env(safe-area-inset-top)) 8px 8px 6px;flex:none;background:none;border:0}
 #cs #csWho {flex:1;display:flex;gap:11px;align-items:center;border-radius:16px;padding:3px}
+#cs #csFace {flex:none;margin-left:3px;border-radius:var(--rface)}
+#cs #csFace, #cs .kwho {position:relative}
+#cs #csFace::after, #cs .kwho::after {content:"";position:absolute;inset:-7px}
+#cs .kwho {flex:none;border-radius:var(--rface)}
 #cs #csWho b {font:700 19px/1.15 var(--khead);display:block}
 #cs #csWho small {font-size:14px;color:var(--mut)}
 #cs #csWho u {display:inline-block;width:8px;height:8px;border-radius:3px;background:var(--live);margin-right:6px}
@@ -463,12 +467,28 @@ body.scn #chat, body.scn #live { display: block; }
 #cs dialog h2 {font:700 23px/1.15 var(--khead);margin-bottom:12px;padding-right:44px;overflow-wrap:anywhere}
 #cs dialog h3 {font-size:16px;font-weight:650;margin:14px 0 8px}
 #cs dialog .kx {position:absolute;right:12px;top:12px}
-#cs .kmem {display:flex;gap:12px;align-items:center;padding:7px 0}
+#cs .kmem {display:flex;gap:12px;align-items:center;padding:7px 0;width:100%;overflow-wrap:anywhere}
 #cs .kshots {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #cs .kshots img {display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
 #cs #csView {width:100%;height:100%;max-height:none;border-radius:0;margin:0;background:#070d0f;color:#fff;padding:0;align-items:center;justify-content:center}
 #cs #csView[open] {display:flex}
-#cs #csView img, #cs #csView video {max-width:100vw;max-height:100vh;display:block}
+#cs #csView video {max-width:100vw;max-height:100vh;display:block}
+#cs #csView .kback {position:absolute;z-index:1;left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));background:#0009;border-radius:50%}
+#cs .kzoom {position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:zoom-in}
+#cs .kzoom.in {cursor:grab}
+#cs .kzoom img {display:block;width:100%;height:100%;object-fit:contain;-webkit-touch-callout:none}
+/* a profile: a page of its own on a phone, a card on a wide window */
+#cs .kprof {width:100%;height:100%;max-height:none;border-radius:0;margin:0;background:var(--bg);padding:0 18px max(24px,env(safe-area-inset-bottom));text-align:center}
+#cs .kprof[open] {animation:kpop .18s ease-out}
+#cs .kprof>header {display:flex;margin:0 -12px;padding:max(8px,env(safe-area-inset-top)) 0 4px;background:none;border:0}
+#cs .kprof .kback {color:var(--live)}
+#cs .kbig {display:block;width:min(56vw,232px);margin:6px auto 0;border-radius:var(--rface);position:relative}
+#cs button.kbig {cursor:zoom-in}
+#cs .kbig .kface {width:100%;height:auto;aspect-ratio:1}
+#cs .kbig .kduo {width:100%!important;height:auto!important;aspect-ratio:1}
+#cs .kbig .kduo .kface {width:66%}
+#cs .kprof h2 {font-size:28px;margin:18px 0 0;padding:0 4px}
+#cs .kbio {background:var(--card);border-radius:20px;padding:13px 16px;margin:18px auto 0;max-width:440px;white-space:pre-line;overflow-wrap:anywhere;text-align:start}
 #cs #csBan {position:fixed;z-index:5;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;max-width:440px;margin:auto;background:var(--wait);color:var(--waitink);border-radius:22px;padding:11px 15px 11px 11px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 30px #0006;animation:kdrop .25s ease-out}
 #cs #csBan>span:last-child {flex:1}
 #cs #csBan b {display:block}
@@ -478,6 +498,13 @@ body.scn #chat, body.scn #live { display: block; }
 @keyframes kshake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 @keyframes kdrop{from{transform:translateY(-120%)}}
 /* uMessage, where it is not only a matter of colour */
+#cs.umessage #csChat>header {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:2px 6px}
+#cs.umessage #csBack {grid-row:1/3}
+#cs.umessage #csFace {grid-column:2;grid-row:1;margin:0 auto}
+#cs.umessage #csWho {grid-column:2;grid-row:2;margin:0 auto}
+#cs.umessage .kprof {background:var(--opt)}
+#cs.umessage .kprof h2 {font-weight:600}
+#cs.umessage .kbio {border-radius:12px;background:var(--bg)}
 #cs.umessage {font-weight:400;font-size:17px;line-height:1.29;letter-spacing:-.022em}
 #cs.umessage h1 {font-size:34px;letter-spacing:-.03em}
 #cs.umessage .kib, #cs.umessage .kfoot button {color:var(--live)}
@@ -496,8 +523,8 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.umessage #csWho b {font:600 14px/1.2 var(--ktext)}
 #cs.umessage #csWho small {font-size:12px}
 #cs.umessage #csMsgs {gap:7px}
-#cs.umessage .kg>.kface, #cs.umessage .kg>.kduo {display:none}
-#cs.umessage .kgrp .kg>.kface {display:block}
+#cs.umessage .kg>.kwho {display:none}
+#cs.umessage .kgrp .kg>.kwho {display:block}
 #cs.umessage .kg>div {gap:2px;padding:0 5px}
 #cs.umessage .kg .km:last-child:not(.pic,.big) {border-bottom-left-radius:5px!important}
 #cs.umessage .kg.me .km:last-child:not(.pic,.big) {border-bottom-left-radius:var(--r)!important;border-bottom-right-radius:5px!important}
@@ -534,11 +561,13 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.whazzup #csWho b {font-size:17px}
 #cs.whazzup #csWho small {font-size:13px}
 #cs.whazzup #csWho u {display:none}
+#cs.whazzup .kprof {background:linear-gradient(var(--card),var(--card)) 0 0/100% calc(min(56vw,232px) + 126px) no-repeat,var(--bg)}
+#cs.whazzup .kbio {border-radius:0;max-width:none;margin:32px -18px 0;padding:15px 20px;border-block:1px solid var(--line)}
 #cs.whazzup .kmid {background:radial-gradient(circle at 9px 11px,var(--dot) 1.6px,#0000 2.2px) 0 0/44px 38px,radial-gradient(circle at 31px 28px,#0000 3.4px,var(--dot) 3.8px 4.8px,#0000 5.2px) 0 0/44px 38px;--dot:color-mix(in srgb,var(--ink) 6%,transparent)}
 #cs.whazzup #csMsgs {gap:8px}
 #cs.whazzup .kg {align-items:flex-start}
-#cs.whazzup .kg>.kface, #cs.whazzup .kg>.kduo {display:none}
-#cs.whazzup .kgrp .kg>.kface {display:block}
+#cs.whazzup .kg>.kwho {display:none}
+#cs.whazzup .kgrp .kg>.kwho {display:block}
 #cs.whazzup .kg>div {max-width:min(82%,460px)}
 #cs.whazzup .km {border-radius:9px;padding:6px 9px 7px 10px;position:relative;box-shadow:0 1px 1px #0000001c}
 #cs.whazzup .kg .km:first-child:not(.big) {border-top-left-radius:0}
@@ -579,6 +608,10 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.bookface #csWho u {border-radius:50%;background:#2fae4e}
 #cs.bookface #csWho u.off {background:var(--mut)}
 #cs.bookface #csMsgs {gap:12px}
+#cs.bookface .kprof {background:linear-gradient(170deg,var(--key),var(--out)) 0 0/100% 168px no-repeat,var(--bg)}
+#cs.bookface .kprof .kback {background:var(--bg);border-radius:50%}
+#cs.bookface .kbig .kface {box-shadow:0 0 0 5px var(--bg)}
+#cs.bookface .kbio {background:none;padding:0 4px;margin-top:10px;text-align:center}
 #cs.bookface .kg>div {gap:2px}
 #cs.bookface .km {border-radius:18px;padding:8px 13px 9px}
 #cs.bookface .kg:not(.me) .km:not(:first-child) {border-top-left-radius:5px}
@@ -617,6 +650,9 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.instasham .kbad {border-radius:12px}
 #cs.instasham #csChat>header {border-bottom:1px solid var(--line)}
 #cs.instasham #csWho b {font-size:16px}
+#cs.instasham .kprof:not(.duo) .kbig {padding:9px;border-radius:50%;background:linear-gradient(var(--bg),var(--bg)) content-box,linear-gradient(40deg,#dd9a2e,var(--key) 50%,var(--out));box-shadow:inset 0 0 0 9px #0000}
+#cs.instasham .kprof:not(.duo) .kbig .kface {box-shadow:0 0 0 5px var(--bg)}
+#cs.instasham .kbio {background:none;padding:0 4px;margin-top:8px;text-align:center}
 #cs.instasham #csWho small {font-size:13px}
 #cs.instasham #csWho u {border-radius:50%;background:#2fae4e}
 #cs.instasham #csWho u.off {background:var(--mut)}
@@ -651,7 +687,12 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.wegossip .kbad.num {position:absolute;left:54px;top:4px;min-width:20px;height:20px;padding:0 5px;font-size:12px;background:#c92a2a;color:#fff}
 #cs.wegossip #csChat>header {border-bottom:1px solid var(--line)}
 #cs.wegossip #csWho {justify-content:center;text-align:center}
-#cs.wegossip #csWho>.kface, #cs.wegossip #csWho>.kduo {display:none}
+#cs.wegossip #csFace {order:1;margin:0 4px}
+#cs.wegossip #csFace>.kface {width:36px;height:36px}
+#cs.wegossip #csFace~i {display:none}
+#cs.wegossip .kprof {text-align:start;background:var(--card)}
+#cs.wegossip .kbig {margin:6px 0 0;width:min(46vw,190px)}
+#cs.wegossip .kbio {border-radius:0;background:none;border-top:1px solid var(--line);margin:18px 0 0;padding:14px 0;max-width:none}
 #cs.wegossip #csWho b {font-size:17px;font-weight:600}
 #cs.wegossip #csWho small {font-size:12.5px}
 #cs.wegossip #csMsgs {gap:14px}
@@ -687,7 +728,10 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.snitchat #csWho b {font-size:18px}
 #cs.snitchat #csMsgs {gap:14px}
 #cs.snitchat .kg {justify-content:flex-start;align-items:flex-start}
-#cs.snitchat .kg>.kface, #cs.snitchat .kg>.kduo {display:none}
+#cs.snitchat .kg>.kwho {display:none}
+#cs.snitchat .kprof {background:var(--key)}
+#cs.snitchat .kprof .kback, #cs.snitchat .kprof h2 {color:var(--keyink)}
+#cs.snitchat .kbig .kface {box-shadow:0 0 0 6px var(--bg)}
 #cs.snitchat .kg>div, #cs.snitchat .kg.me>div {width:100%;max-width:100%;align-items:stretch;gap:0;border-left:3px solid var(--them);border-radius:2px;padding:1px 0 1px 2px}
 #cs.snitchat .kg.me>div {border-color:var(--me)}
 #cs.snitchat .km, #cs.snitchat .me .km {background:none;border-radius:0;padding:3px 9px}
@@ -719,9 +763,16 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.telegrim #csWho b {font-size:16.5px;font-weight:650}
 #cs.telegrim #csWho small {font-size:13px}
 #cs.telegrim #csWho u {display:none}
+#cs.telegrim .kprof:not(.duo)>header {position:absolute;z-index:1;margin:0;left:8px}
+#cs.telegrim .kprof:not(.duo) .kback {color:#fff;background:#0007;border-radius:50%}
+#cs.telegrim .kprof:not(.duo) .kbig {width:auto;margin:0 -18px;border-radius:0}
+#cs.telegrim .kprof:not(.duo) .kbig .kface {border-radius:0;max-height:62vh}
+#cs.telegrim .kprof:not(.duo) .kbig::after {content:"";position:absolute;inset:55% 0 0;background:linear-gradient(#0000,#000a)}
+#cs.telegrim .kprof:not(.duo) h2 {position:relative;margin:-50px 0 0;padding:0;min-height:50px;text-align:start;color:#fff;text-shadow:0 1px 4px #0008;pointer-events:none}
+#cs.telegrim .kbio {margin:14px 0 0;border-radius:14px;max-width:none}
 #cs.telegrim #csChat {background:linear-gradient(155deg,var(--bg),color-mix(in srgb,var(--bg) 74%,#a98ad0) 55%,color-mix(in srgb,var(--bg) 74%,#e0a07a))}
-#cs.telegrim .kg>.kface, #cs.telegrim .kg>.kduo {display:none}
-#cs.telegrim .kgrp .kg>.kface {display:block}
+#cs.telegrim .kg>.kwho {display:none}
+#cs.telegrim .kgrp .kg>.kwho {display:block}
 #cs.telegrim .kg>div {gap:3px;max-width:min(80%,460px)}
 #cs.telegrim .km {border-radius:15px 15px 15px 6px;padding:7px 11px 8px;position:relative}
 #cs.telegrim .me .km {border-radius:15px 15px 6px 15px}
@@ -757,9 +808,10 @@ body.scn #chat, body.scn #live { display: block; }
 #cs #csList {border-right:1.5px solid var(--line)}
 #cs #csBack {display:none}
 #cs #csChat>header {padding-left:16px}
-#cs #csBack+#csWho+i {display:none}
+#cs #csBack+#csFace+#csWho+i {display:none}
 #cs dialog {margin:auto;border-radius:26px}
 #cs #csBan {left:auto;right:16px;width:360px}
+#cs .kprof {width:420px;height:fit-content;max-height:88%;margin:auto;border-radius:26px}
 }
 @media(prefers-reduced-motion:reduce){
 #cs *, #cs ::before {animation:none!important;scroll-behavior:auto!important}
@@ -850,7 +902,7 @@ body.scn #chat, body.scn #live { display: block; }
     <div class="kfoot" id="csFoot"></div>
   </nav>
   <section id="csChat" aria-label="Conversation">
-    <header><button class="kib" id="csBack" aria-label="Back to chats"></button><button id="csWho"></button><i class="kib"></i></header>
+    <header><button class="kib" id="csBack" aria-label="Back to chats"></button><button id="csFace"></button><button id="csWho"></button><i class="kib"></i></header>
     <div class="kmid"><div id="csLog" tabindex="0" aria-label="Messages"><div id="csMsgs"></div></div><button id="csDown" hidden>New message</button></div>
     <div id="csTray"></div>
   </section>
@@ -19220,6 +19272,7 @@ const CHATWORDS = (() => {
     messages: ["Messages", "Nachrichten", "Messages", "Mensajes", "Messaggi", "Mensagens", "Berichten", "Wiadomości", "Meddelanden", "Mesajlar", "Сообщения", "Повідомлення", "メッセージ", "메시지", "消息"],
     fresh: ["New message", "Neue Nachricht", "Nouveau message", "Mensaje nuevo", "Nuovo messaggio", "Nova mensagem", "Nieuw bericht", "Nowa wiadomość", "Nytt meddelande", "Yeni mesaj", "Новое сообщение", "Нове повідомлення", "新着メッセージ", "새 메시지", "新消息"],
     toChats: ["Back to chats", "Zurück zu den Chats", "Retour aux discussions", "Volver a los chats", "Torna alle chat", "Voltar às conversas", "Terug naar chats", "Wróć do czatów", "Tillbaka till chattarna", "Sohbetlere dön", "Назад к чатам", "Назад до чатів", "トーク一覧に戻る", "채팅 목록으로", "返回聊天列表"],
+    profile: ["{name}: profile", "{name}: Profil", "{name} : profil", "{name}: perfil", "{name}: profilo", "{name}: perfil", "{name}: profiel", "{name}: profil", "{name}: profil", "{name}: profil", "{name}: профиль", "{name}: профіль", "{name}：プロフィール", "{name}: 프로필", "{name}：资料"],
     details: ["{name}: details", "{name}: Details", "{name} : détails", "{name}: detalles", "{name}: dettagli", "{name}: detalhes", "{name}: details", "{name}: szczegóły", "{name}: detaljer", "{name}: ayrıntılar", "{name}: подробнее", "{name}: докладніше", "{name}：詳細", "{name}: 정보", "{name}：详情"],
     online: ["online", "online", "en ligne", "en línea", "online", "online", "online", "online", "online", "çevrimiçi", "в сети", "у мережі", "オンライン", "온라인", "在线"],
     you: ["You", "Du", "Toi", "Tú", "Tu", "Você", "Jij", "Ty", "Du", "Sen", "Вы", "Ви", "あなた", "나", "你"],
@@ -19428,6 +19481,7 @@ const CHATS = (() => {
         if (rest === "off") return { k: word, file: "", once: false };
         break;
       }
+      case "bio": if (cast(title)) return { k: word, name: title, text: after }; break;
     }
     for (const move of ["joined", "left"]) if (inside.endsWith(" " + move)) {
       const n = inside.slice(0, -move.length - 1).trim();
@@ -19732,6 +19786,7 @@ const CHATS = (() => {
             break;
           }
           case "music": add({ k: "music", file: e.file, once: e.once }); break;
+          case "bio": add({ k: "bio", name: e.name, text: e.text }); break;
           case "day": { const label = this.dawn(st, t, e.text); if (label) { st.mark = label; st.dawn = e.text; t.on = true; return; } } st.day = e.text; add({ k: "day", text: e.text }); break;
           case "question": add({ k: "question", text: e.text }); break;
           case "time": { const now = st.clock % DAY; st.clock = Math.floor(st.clock / DAY) * DAY + (e.clock * 60 < now ? DAY : 0) + e.clock * 60; break; } // the next time it is that late
@@ -19756,7 +19811,7 @@ const CHATS = (() => {
     // The label of the checkpoint a new day is: its own text, or a [checkpoint]'s right after it; "" where it makes none:
     // the day the story opens with, one just after a checkpoint, and the day it is already.
     dawn(st, t, day) {
-      if (!st.begun || day === st.day || (t.mark && !t.events.some((e) => e.k !== "open" && e.k !== "music"))) return "";
+      if (!st.begun || day === st.day || (t.mark && !t.events.some((e) => e.k !== "open" && e.k !== "music" && e.k !== "bio"))) return "";
       const s = st.at.clone();
       try {
         const l = s.next(), e = l === null ? null : readLine(shown(l), (x) => this.speaks(x));
@@ -19854,7 +19909,7 @@ const CHATS = (() => {
     code += e.k;
     if (e.k === "picture" || e.k === "voice" || e.k === "video") return [code + " " + e.file, letters(e.text)];
     if (e.k === "delay" || e.k === "time" || e.k === "later" || e.k === "music") return [at, false];
-    if (e.k === "ask") return [code + " " + e.name, letters(e.text)];
+    if (e.k === "ask" || e.k === "bio") return [code + " " + e.name, letters(e.text)];
     if (e.k === "chat" || e.k === "joined" || e.k === "left") return [code, false];
     return [code + " " + (e.wait || 0), letters(at)];
   }
@@ -20172,7 +20227,7 @@ function readTheme(text, have) {
 /* The chats' screens. The model M it is given has: title, day, chats: [{id, title, people, group, state}],
    log(id): [{id, k: say, picture, voice, video, location, sys, day or gap, who, me, text, file, time}], read: {id: how many
    were seen}, typing: {id: who}, wait: {who, text, from, until, back} or null, asks: [{chat, question, choices or null, pics: the files of those that are pictures, input or null}],
-   end: {title, text, found, of, marks} or null, countdown, look: {id, theme}, url(file, kind), face(name),
+   end: {title, text, found, of, marks} or null, countdown, look: {id, theme}, url(file, kind), face(name), bio(name) if people have one,
    answer(i, words), play(entry, done): plays a voice message, where url gives no address, mark(i), again(), foot: [[label, act]], settings(), changed(). */
 const CHATLOOK = (() => {
   const ID = (n) => document.getElementById(n), root = ID("cs"), esc = escHtml;
@@ -20189,6 +20244,7 @@ const CHATLOOK = (() => {
     return `<svg class="kface" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="${L.face || `hsl(${hue(p)} 45% 38%)`}"/><text x="24" y="33" text-anchor="middle" font-size="25" font-weight="700" fill="#fff" style="font-family:var(--ktext)">${letter}</text></svg>`;
   };
   const icon = (c, s) => (!c.group ? face(c.people[0] || c.title, s) : M.face(c.title) || c.people.length < 2 ? face(M.face(c.title) || !c.people.length ? c.title : c.people[0], s) : `<span class="kduo" style="width:${s}px;height:${s}px">${face(c.people[1], s * 0.66)}${face(c.people[0], s * 0.66)}</span>`);
+  const who = (p, s) => `<button class="kwho" data-who="${esc(p)}" aria-label="${esc(word("profile", { name: p }))}">${face(p, s)}</button>`; // a picture that opens the profile
   const nameOf = (m) => (m.me ? word("you") : m.who);
   const brief = (m) => ({ picture: m.text || word("picture"), video: m.text || word("video"), voice: word("voice"), location: word("locationAt", { place: m.text }) })[m.k] || m.text;
   const numOf = (id) => M.chats.findIndex((c) => c.id === id);
@@ -20264,7 +20320,7 @@ const CHATLOOK = (() => {
   function drawLog(fresh) {
     const c = chatOf(open), box = ID("csMsgs"); if (!c) { box.innerHTML = ""; blocks = []; return; } if (hold()) return;
     const all = M.log(open), l = all.slice(-more), out = []; let g = null;
-    const shut = () => { if (g) { out.push(`<div class="kg ${g.me ? "me" : ""}">${g.me || !g.who ? "" : face(g.who, 30)}<div>${g.b.join("")}</div></div>`); g = null; } };
+    const shut = () => { if (g) { out.push(`<div class="kg ${g.me ? "me" : ""}">${g.me || !g.who ? "" : who(g.who, 30)}<div>${g.b.join("")}</div></div>`); g = null; } };
     for (const m of l) {
       if (m.k === "sys" && !m.text) continue;
       if (m.k === "sys" || m.k === "day" || m.k === "gap" || (!m.who && !m.file && m.k === "say")) { shut(); out.push(`<div class="ksys ${m.k === "day" ? "day" : ""}" id="csm${m.id}">${m.k === "gap" ? ring(1, 15) : ""}<span>${esc(m.text)}</span></div>`); continue; }
@@ -20272,7 +20328,7 @@ const CHATLOOK = (() => {
       g.b.push(bubble(m, c, !g.b.length));
     }
     shut();
-    if (M.typing[open]) out.push(`<div class="kg">${face(M.typing[open], 30)}<div><div class="km typ" aria-label="${esc(word("typingWho", { name: M.typing[open] }))}">${DOTS}</div></div></div>`);
+    if (M.typing[open]) out.push(`<div class="kg">${who(M.typing[open], 30)}<div><div class="km typ" aria-label="${esc(word("typingWho", { name: M.typing[open] }))}">${DOTS}</div></div></div>`);
     box.classList.toggle("kgrp", !!c.group);
     // only what has changed, so a picture or a sound being played is left alone
     const y = ID("csLog").scrollTop;
@@ -20283,7 +20339,8 @@ const CHATLOOK = (() => {
     ID("csLog").scrollTop = stick ? 1e9 : y; paintVoice(); lengths();
     const w = M.wait && M.wait.who && c.people.includes(M.wait.who) ? M.wait : null, state = w ? w.text : c.state;
     const small = c.group ? esc([...c.people, word("andYou")].join(", ")) : M.typing[open] ? esc(word("typing")) : state ? `<u class="off"></u>${esc(bare(state, c.title))}` : "<u></u>" + esc(word("online"));
-    ID("csWho").innerHTML = `${icon(c, 42)}<span><b>${esc(c.title)}</b><small>${small}</small></span>`;
+    ID("csFace").innerHTML = icon(c, 42); ID("csFace").setAttribute("aria-label", word("profile", { name: c.title }));
+    ID("csWho").innerHTML = `<span><b>${esc(c.title)}</b><small>${small}</small></span>`;
     ID("csWho").setAttribute("aria-label", word("details", { name: c.title }));
   }
   // A status beside the name it starts with: "Alice is busy" is "busy".
@@ -20314,7 +20371,7 @@ const CHATLOOK = (() => {
     if (stick) ID("csLog").scrollTop = 1e9;
   }
   function foot() { ID("csFoot").innerHTML = M.foot.map(([t], i) => `<button data-foot="${i}">${esc(t)}</button>`).join(""); }
-  function draw(fresh) { if (!M) return; drawRows(); drawLog(fresh); drawTray(); }
+  function draw(fresh) { if (!M) return; drawRows(); drawLog(fresh); drawTray(); if (!held) for (const d of root.querySelectorAll(".kprof")) d.draw(); }
   function toEnd() { stick = true; ID("csLog").scrollTop = 1e9; ID("csDown").hidden = true; }
   const seen = (id) => { const n = M.log(id).length; if (M.read[id] !== n) { M.read[id] = n; return true; } return false; };
   function show(id, msg) {
@@ -20394,33 +20451,74 @@ const CHATLOOK = (() => {
     ID("csQ").placeholder = word("search"); ID("csDown").textContent = word("fresh");
   }
 
-  /* sheets */
-  function sheet(h) { ID("csSheet").innerHTML = `<button class="kib kx" data-close aria-label="${esc(word("close"))}">${chatIcon("x")}</button>${h}`; if (!ID("csSheet").open) ID("csSheet").showModal(); }
+  /* sheets and pages over the chat: each a step into the screen, undone one at a time by its button, Escape and back */
+  function into(d) { if (d.open) return; d.showModal(); d.up = true; NAV.push(() => { d.up = false; d.close(); }); }
+  root.addEventListener("close", (e) => { const d = e.target; if (d.classList.contains("kprof")) d.remove(); if (d.id === "csView") d.innerHTML = ""; if (d.up) { d.up = false; NAV.go(); } }, true);
+  const backKey = () => `<button class="kib kback" data-close aria-label="${esc(word("goBack"))}">${chatIcon("back")}</button>`;
+  // A person's profile, or a group's: the picture, the name, the bio or the members.
+  function profile(name, c) {
+    const d = document.createElement("dialog"), src = () => M.face(name) || (c && c.people.length === 1 && M.face(c.people[0])); let was = "";
+    d.className = "kprof"; d.setAttribute("aria-label", word("profile", { name }));
+    d.draw = () => {
+      const bio = !c && M.bio && M.bio(name), u = src(), pic = c ? icon(c, 176) : face(name, 176);
+      const h = `<header>${backKey()}</header>${u ? `<button class="kbig" data-zoom aria-label="${esc(word("openPicture"))}">${pic}</button>` : `<span class="kbig">${pic}</span>`}<h2>${esc(name)}</h2>${bio ? `<p class="kbio">${esc(bio)}</p>` : ""}${c ? `<div class="kbio">${c.people.map((p) => `<button class="kmem" data-who="${esc(p)}">${face(p, 44)}<b>${esc(p)}</b></button>`).join("")}</div>` : ""}`;
+      if (h !== was) { d.innerHTML = was = h; d.classList.toggle("duo", pic.includes("kduo")); } // (two people's, for a group with none of its own)
+    };
+    d.zoom = () => view(src(), "picture", name);
+    d.draw(); root.append(d); into(d);
+  }
+  function sheet(h) { ID("csSheet").innerHTML = `<button class="kib kx" data-close aria-label="${esc(word("close"))}">${chatIcon("x")}</button>${h}`; into(ID("csSheet")); }
   function details() {
     const c = chatOf(open); if (!c) return; const ps = M.log(open).filter((m) => m.k === "picture" && M.url(m.file, "picture"));
-    sheet(`<h2>${esc(c.title)}</h2>${c.people.map((p) => `<div class="kmem">${face(p, 44)}<b>${esc(p)}</b></div>`).join("")}${ps.length ? `<h3>${esc(word("pictures"))}</h3><div class="kshots">${ps.map((m) => `<button data-see="${m.id}" aria-label="${esc(word("openPicture"))}${m.text ? ": " + esc(m.text) : ""}"><img src="${esc(M.url(m.file, "picture"))}" alt=""></button>`).join("")}</div>` : ""}`);
+    sheet(`<h2>${esc(c.title)}</h2>${c.people.map((p) => `<button class="kmem" data-who="${esc(p)}">${face(p, 44)}<b>${esc(p)}</b></button>`).join("")}${ps.length ? `<h3>${esc(word("pictures"))}</h3><div class="kshots">${ps.map((m) => `<button data-see="${m.id}" aria-label="${esc(word("openPicture"))}${m.text ? ": " + esc(m.text) : ""}"><img src="${esc(M.url(m.file, "picture"))}" alt=""></button>`).join("")}</div>` : ""}`);
   }
   function see(id) {
-    const m = M.chats.flatMap((c) => M.log(c.id)).find((x) => x.id === id), u = m && M.url(m.file, m.k); if (!u) return; stopVoice(); ID("csSheet").close();
-    ID("csView").setAttribute("aria-label", word(m.k === "video" ? "video" : "picture"));
-    ID("csView").innerHTML = `<button class="kib kx" data-close aria-label="${esc(word("close"))}" style="z-index:1">${chatIcon("x")}</button>${m.k === "video" ? `<video src="${esc(u)}" controls autoplay playsinline></video>` : `<img src="${esc(u)}" alt="${esc(m.text)}">`}`; ID("csView").showModal();
+    const m = M.chats.flatMap((c) => M.log(c.id)).find((x) => x.id === id), u = m && M.url(m.file, m.k); if (u) view(u, m.k, m.text); }
+  function view(u, k, text) {
+    if (!u) return; stopVoice();
+    ID("csView").setAttribute("aria-label", word(k === "video" ? "video" : "picture"));
+    ID("csView").innerHTML = backKey() + (k === "video" ? `<video src="${esc(u)}" controls autoplay playsinline></video>` : `<div class="kzoom"><img src="${esc(u)}" alt="${esc(text)}" draggable="false"></div>`); if (k !== "video") zoom(ID("csView").lastElementChild); into(ID("csView"));
   }
-  ID("csView").addEventListener("close", () => { ID("csView").innerHTML = ""; });
+  // Looking closer at the picture in box: two fingers, a double tap, the wheel or + and -; a drag moves it, never past its edges.
+  function zoom(box) {
+    const img = box.firstElementChild, at = new Map(); let s = 1, x = 0, y = 0, from = null, tap = null;
+    const put = (slow) => {
+      const W = box.clientWidth, H = box.clientHeight, w = img.naturalWidth || W, h = img.naturalHeight || H, k = Math.min(W / w, H / h) * s, X = Math.max(0, (w * k - W) / 2), Y = Math.max(0, (h * k - H) / 2);
+      x = Math.min(X, Math.max(-X, x)); y = Math.min(Y, Math.max(-Y, y)); img.style.transition = slow && !matchMedia("(prefers-reduced-motion:reduce)").matches ? "transform .2s" : "none"; img.style.transform = `translate(${x}px,${y}px) scale(${s})`; box.classList.toggle("in", s > 1);
+    };
+    const by = (k, cx, cy, slow) => { const r = box.getBoundingClientRect(), n = Math.min(6, Math.max(1, s * k)), px = cx - r.left - r.width / 2, py = cy - r.top - r.height / 2; x = px - (px - x) * n / s; y = py - (py - y) * n / s; s = n; put(slow); };
+    const hold = () => { const [a = [0, 0], b = a] = at.values(); return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; };
+    box.addEventListener("pointerdown", (e) => { if (e.button) return; box.setPointerCapture(e.pointerId); at.set(e.pointerId, [e.clientX, e.clientY]); from = at.size === 1 ? [e.clientX, e.clientY] : null; });
+    box.addEventListener("pointermove", (e) => {
+      if (!at.has(e.pointerId)) return; const a = hold(); at.set(e.pointerId, [e.clientX, e.clientY]); const b = hold();
+      if (from && 10 < Math.hypot(e.clientX - from[0], e.clientY - from[1])) from = null;
+      x += b.x - a.x; y += b.y - a.y; if (a.d && b.d) by(b.d / a.d, b.x, b.y); else put();
+    });
+    for (const t of ["pointerup", "pointercancel"]) box.addEventListener(t, (e) => {
+      if (!at.delete(e.pointerId) || at.size) return; if (!from || t !== "pointerup") { tap = null; return; }
+      const two = tap && e.timeStamp - tap[2] < 350 && Math.hypot(from[0] - tap[0], from[1] - tap[1]) < 40; tap = two ? null : [from[0], from[1], e.timeStamp]; if (two) by(s > 1 ? 0 : 2.5, e.clientX, e.clientY, true);
+    });
+    box.addEventListener("wheel", (e) => { e.preventDefault(); by(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : e.ctrlKey ? 0.01 : 0.002)), e.clientX, e.clientY); }, { passive: false });
+    box.parentElement.onkeydown = (e) => { const k = /^[+=]$/.test(e.key) ? 1.5 : e.key === "-" ? 2 / 3 : 0, to = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key]; if (e.ctrlKey || e.metaKey || (!k && !to)) return; e.preventDefault(); if (k) by(k, box.clientWidth / 2, box.clientHeight / 2, true); else { x += to[0]; y += to[1]; put(true); } };
+    if (window.ResizeObserver) new ResizeObserver(() => put()).observe(box);
+  }
 
   /* input */
   root.addEventListener("click", (e) => {
     if (!M) return; const b = e.target.closest("button");
-    if (!b) { if (e.target.id === "csSheet" || (e.target.closest("#csView") && !e.target.closest("video"))) e.target.closest("dialog").close(); return; }
+    if (!b) { if (e.target.id === "csSheet" || (e.target.closest("#csView") && !e.target.closest("video,.kzoom"))) e.target.closest("dialog").close(); return; }
     const d = b.dataset;
     if (d.open) { if (q) { q = ID("csQ").value = ""; } go(M.chats[+d.open].id, +d.msg || 0); }
     else if (d.pick) answer(+d.pick, null);
     else if (d.play) playVoice(+d.play);
     else if (d.see) see(+d.see);
+    else if (d.who) profile(d.who);
+    else if ("zoom" in d) b.closest("dialog").zoom();
     else if (d.mark) M.mark(+d.mark);
     else if ("again" in d) M.again();
     else if (d.foot) M.foot[+d.foot][1]();
     else if ("close" in d) b.closest("dialog").close();
-    else if (b.id === "csBack") up(); else if (b.id === "csGear") M.settings(); else if (b.id === "csWho") details(); else if (b.id === "csDown") toEnd();
+    else if (b.id === "csBack") up(); else if (b.id === "csGear") M.settings(); else if (b.id === "csWho") details(); else if (b.id === "csFace") { const c = chatOf(open); if (c) profile(c.group ? c.title : c.people[0] || c.title, c.group ? c : null); } else if (b.id === "csDown") toEnd();
     else if (b.id === "csFind") { const s = ID("csQ"); s.hidden = !s.hidden; b.setAttribute("aria-expanded", !s.hidden); if (s.hidden) { q = s.value = ""; drawRows(); } else s.focus(); }
   });
   const up = () => { const was = open; NAV.go(); setTimeout(() => { if (M && open === was && was != null && !wide.matches) show(null); }, 250); }; // (at once where the page has no history)
@@ -20449,7 +20547,7 @@ const CHATLOOK = (() => {
       this.stop(); M = m; shown = tray = "\0"; blocks = []; lens.clear(); asked.clear(); draft = hint = q = ID("csQ").value = ""; ID("csQ").hidden = true; root.hidden = false; root.lang = $("#panel").lang = m.lang || ""; labels(); dress(); foot(); ownFonts();
       if (at != null && chatOf(at)) go(at); else show(wide.matches && m.chats.length ? m.chats[0].id : null);
     },
-    stop() { if (!M) return; stopVoice(); PANEL.close(); NAV.clear(); for (const d of root.querySelectorAll("dialog")) if (d.open) d.close(); if (ID("csBan")) ID("csBan").remove(); M = null; open = null; ID("csMsgs").innerHTML = ID("csTray").innerHTML = ID("csRows").innerHTML = ""; root.hidden = true; },
+    stop() { if (!M) return; stopVoice(); PANEL.close(); NAV.clear(); for (const d of root.querySelectorAll("dialog")) { d.up = false; if (d.open) d.close(); } if (ID("csBan")) ID("csBan").remove(); M = null; open = null; ID("csMsgs").innerHTML = ID("csTray").innerHTML = ID("csRows").innerHTML = ""; root.hidden = true; },
     hide(x) { if (M) { root.hidden = x; if (x) stopVoice(); else { shown = tray = "\0"; draw(); } } },
     dress() { if (!M) return; dress(); ownFonts(); blocks = []; shown = tray = "\0"; draw(); },
     draw() { if (M) draw(); },
@@ -20575,7 +20673,7 @@ const csDelays = () => { const p = prefs.delays && prefs.delays[G.gameId]; retur
 
 /* the play */
 const csTime = (c) => (CS.timed ? CHATWORDS.time(Math.floor(c / 3600) % 24, Math.floor(c / 60) % 60) : "");
-function csClean() { Object.assign(CS, { log: {}, chats: [], day: "", q: "", at: "", clock: 0, next: 1, loop: CS.S.music, cue: "", nudge: null, marks: [], typing: {}, wait: null, end: null, last: "", said: 0, pend: [], timed: CS.S.src.lines.some((l) => /^\s*\[time /.test(l)) }); }
+function csClean() { Object.assign(CS, { log: {}, chats: [], day: "", q: "", at: "", clock: 0, next: 1, loop: CS.S.music, cue: "", nudge: null, marks: [], typing: {}, bios: new Map(), wait: null, end: null, last: "", said: 0, pend: [], timed: CS.S.src.lines.some((l) => /^\s*\[time /.test(l)) }); }
 // K is what is kept: seed, start (the variables brought into it), path, n (lines of the last turn shown), at (when the
 // last of them was, or the answer), read (messages seen, by chat), own (answers in the reader's own words, by number).
 function csBegin(vars) {
@@ -20613,6 +20711,7 @@ function csPut(e) {
   if (!e.chat && CS.S.chats.length && (e.k === "day" || e.k === "status")) { CS.pend.push(e); if (e.k === "day") CS.day = e.text; return null; } // (before the first chat: shown in it)
   switch (e.k) {
     case "music": if (e.once) CS.cue = e.file; else { CS.loop = e.file; CS.cue = ""; } return null;
+    case "bio": CS.bios.set(e.name, e.text); return null;
     case "day": CS.day = e.text; return csAdd(e.chat, { k: "day", text: e.text });
     case "question": CS.q = e.text; return null;
     case "last": CS.last = e.text; return null;
@@ -20637,7 +20736,7 @@ function csBack(t) {
   csAdd(e.chat, { k: "gap", text: m ? `${m[1]} was ${m[2]} for ${time}` : CHATWORDS.state(e.text, name) ? word("back", { name, time }) : `${e.text} (${time})` });
 }
 // How long after the last one a thing comes: a pause, then for a message, its typing.
-const csPace = (e) => (e.k === "open" || e.k === "question" || e.k === "last" || e.k === "music" ? [0, 0] : e.me ? [600, 0] : e.who || e.file ? [800, Math.min(3200, 700 + (e.text || "").length * 32)] : [500, 0]);
+const csPace = (e) => (e.k === "open" || e.k === "question" || e.k === "last" || e.k === "music" || e.k === "bio" ? [0, 0] : e.me ? [600, 0] : e.who || e.file ? [800, Math.min(3200, 700 + (e.text || "").length * 32)] : [500, 0]);
 // The music that is on: a [music FILE once] until it ends, or else the one that goes round, and round again after it.
 function csMusic() {
   const of = (n) => { const m = n ? csMedia(n) : null; return m && (m.kind === "sound" || m.kind === "music") ? m : null; }, cue = of(CS.cue), m = cue || of(CS.loop);
@@ -20657,7 +20756,7 @@ function csRun() {
       const x = t.events[K.n], [gap, typing] = csPace(x), due = K.at + gap + typing;
       if (now < K.at + gap) { later(K.at + gap); break; }
       if (now < due) { if (CS.typing[x.chat] !== x.who) { CS.typing = { [x.chat]: x.who }; CHATLOOK.draw(); } later(due); break; }
-      CS.typing = {}; K.at = due; K.n++; dirty = true; const m = csPut(x), live = now - due < 4000; if (x.k === "music") { if (x.once && now - due > 60000) CS.cue = ""; csMusic(); continue; } if (x.k === "open" || (x.k === "day" && !m)) { CHATLOOK.draw(); continue; }
+      CS.typing = {}; K.at = due; K.n++; dirty = true; const m = csPut(x), live = now - due < 4000; if (x.k === "music") { if (x.once && now - due > 60000) CS.cue = ""; csMusic(); continue; } if (x.k === "open" || x.k === "bio" || (x.k === "day" && !m)) { CHATLOOK.draw(); continue; }
       if (m) { CHATLOOK.came(x.chat, m, live); if (m.who && !m.me && document.hidden) { const c = csChat(x.chat); told.push({ who: c.title, text: (c.group ? m.who + ": " : "") + CHATLOOK.brief(m) }); } }
     } else if (t.on) {
       if (t.wait !== null) {
@@ -20722,6 +20821,7 @@ const CSM = {
   url(name, kind) { const m = csMedia(name || ""); if (!m || m.kind !== (kind === "voice" ? "sound" : kind)) return null; return m.url || (m.url = URL.createObjectURL(m.blob.slice(0, m.blob.size, { sound: "audio/mpeg", video: "video/mp4", picture: /png$/i.test(name) ? "image/png" : "image/jpeg" }[m.kind]))); },
   blob: (name) => csMedia(name).blob,
   face(n) { const t = CS.theme, f = t && Object.prototype.hasOwnProperty.call(t.faces, n) ? t.faces[n] : ""; return f ? CSM.url(f, "picture") : null; },
+  bio: (n) => CS.bios.get(n) || "",
   answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; csSave(); },
   get foot() { return [[word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], [word("other"), () => showStart("Choose the new story or game. The current one stays until the new one loads.")]]; },
   settings() { chatSettings({ music: csHasMusic(), theme: CS.theme, delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },

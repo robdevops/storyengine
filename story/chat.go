@@ -127,7 +127,7 @@ type chatEvent struct {
 	who    string // the speaker, chatMe the reader; "" for none
 	text   string // the message, caption, place, title, label or status
 	file   string // a picture's, voice message's or video's
-	name   string // an [ask]'s variable
+	name   string // an [ask]'s variable; whose a [bio] is
 	people []string
 	wait   time.Duration // a wait's, or how far the story's clock moves
 	waits  bool          // a status that ends in a length
@@ -146,7 +146,7 @@ var (
 	chatAskLine  = regexp.MustCompile(`^\s*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?\]\s*$`)
 	chatAskVar   = regexp.MustCompile(`^(\s*\[ask )\$`)
 	chatKeywords = []string{"picture", "voice", "video", "location", "chat", "group", "delay", "day", "time", "later",
-		"question", "ask", "checkpoint", "ending", "music"}
+		"question", "ask", "checkpoint", "ending", "music", "bio"}
 )
 
 // chatSpan is a length as a bracket line writes it: 5s, 20m, 3h, 1h30m, 1d.
@@ -269,6 +269,10 @@ func readChat(line string, cast func(string) bool) chatEvent {
 			}
 			if rest == "off" {
 				return chatEvent{kind: word}
+			}
+		case "bio": // of someone in the story; with no text, none from here on
+			if cast(title) {
+				return chatEvent{kind: word, name: title, text: after}
 			}
 		}
 	}
@@ -657,7 +661,7 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said, label string) (sites []s
 				day++
 			}
 			st.Clock = day*86400 + ev.clock*60
-		case "later", "music": // music is for a player: the bots have none
+		case "later", "music", "bio": // music and profiles are for a player: the bots have none
 		case "delay", "status":
 			if ev.kind == "status" {
 				add("[" + ev.text + "]")

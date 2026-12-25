@@ -76,6 +76,7 @@ Lines you'll want soon:
 | `[ask name What's your name?]` | A typed answer, shown later with `$name` in Twine, `{name}` in ink (there, declare it first: `VAR name = ""`) |
 | `[[picture gate.png: This gate\|home]]`, in ink `* [picture gate.png: This gate] -> home` | A choice that is a picture |
 | `[day Day 2]` | A new day |
+| `[bio Alice: Keeps the garden.]` | What Alice's profile says from then on (in the browser) |
 | `[checkpoint The gate]` | A place to go back to from an ending |
 
 - **Busy.** In a private chat, a `[delay …]` of 30 seconds or more shows

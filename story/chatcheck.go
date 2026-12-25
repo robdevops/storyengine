@@ -153,12 +153,16 @@ var chatUses = map[string]string{
 	"chat": "[chat Alice]", "group": "[group Garden keepers: Alice, Bob]", "delay": "[delay 8s]", "day": "[day Day 2, evening]",
 	"time": "[time 21:14]", "later": "[later 3h]", "question": "[question Did you have the key?]", "ask": "[ask pet Name the hedgehog]",
 	"checkpoint": "[checkpoint Day 2]", "music": "[music rain.mp3], [music rain.mp3 once] or [music off]", "ending": "[ending Still on: Nobody found out.]",
+	"bio": "[bio Alice: Keeps the garden.], with the name of someone who can speak",
 }
 
 // badKeyword is why in, the inside of a bracket line read as no more than
 // text, was perhaps meant as one with a keyword.
 func (e *ChatEngine) badKeyword(in string) string {
 	word, rest, _ := strings.Cut(strings.TrimSpace(in), " ")
+	if name, _, _ := strings.Cut(rest, ":"); word == "bio" && strings.Contains(name, Unknown) { // only playing shows whose
+		return ""
+	}
 	if slices.Contains(chatKeywords, word) {
 		return "not written like " + chatUses[word] + ", so it is shown as text"
 	}
@@ -242,7 +246,7 @@ func ChatCode(line string) (code string, words bool) {
 		return code + " " + ev.file, hasLetters(ev.text)
 	case "delay", "time", "later", "music":
 		return at, false
-	case "ask":
+	case "ask", "bio":
 		return code + " " + ev.name, hasLetters(ev.text)
 	case "chat", "joined", "left":
 		return code, false

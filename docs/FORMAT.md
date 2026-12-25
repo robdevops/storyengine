@@ -1454,6 +1454,7 @@ Me: Go and see. I'll stay on the line.
 | `[ask pet Name the hedgehog]` | Asks for a typed answer, kept in `$pet` (in ink, `pet`) |
 | `[music chase.mp3]`, `[music chase.mp3 once]` | From here on, this music plays, over and over; or once, and then the music before it again |
 | `[music off]` | No music from here on |
+| `[bio Alice: Keeps the garden.]` | What Alice's profile says from here on, in a player that has profiles. `[bio Alice]` clears it. Someone who can't speak in the story has none, so the line is then shown as a status |
 | `[checkpoint The gate]` | One more place an ending can go back to |
 | `[ending Still on: Nobody found out.]` | An ending: its title, and its last words, if any |
 
@@ -1637,9 +1638,9 @@ does, with the same ids, `en` and `base`. What differs:
   night-walk_en.twee.fix.fr.json` fills them in. A line with no
   translation, or changed since, stays as it is in the story's file, and
   `storyengine check` says how many do.
-- A bracket line keeps its first word, its file, its variable and its
-  length: only a caption, a title, a name of a group or a status can
-  change.
+- A bracket line keeps its first word, its file, its variable, its
+  length and whose `bio` it is: only a caption, a title, a name of a group, a status or a
+  bio's text can change.
 - The story's file must name its language (`_en`), and a story file in a
   language is used over a translation into it. Only `"kind":
   "translation"` works: to correct a line, change the story itself.

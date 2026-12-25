@@ -393,6 +393,14 @@ full example: drop that folder on the page.
 - **Answers:** a choice can be tapped, picked by its letter, or typed in
   the reader's own words. Words that fit no single choice are not posted:
   a line only the reader sees asks again.
+- **Profiles:** a tap on a picture, in a chat's header or beside a
+  message, opens that person's: the picture, the name and the bio the
+  story has given them so far (`[bio Alice: …]`); a group's has its
+  members. A tap on the name in the header still lists the chat's people
+  and pictures. A picture, a profile's or one sent, opens full screen and
+  can be looked at closer: two fingers, a double tap, the wheel, or `+`,
+  `-` and the arrow keys. The button at the top left, Escape and the
+  device's back button go back a step at a time.
 - **Going back** is offered at an ending only: to the days and
   checkpoints passed, or to the start.
 - **Reminders** of an open question come at the story's times, 1 and 24
