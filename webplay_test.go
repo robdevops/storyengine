@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -137,5 +138,23 @@ return out;`
 		if !reflect.DeepEqual(got[k], w) {
 			t.Errorf("%s: %q, want %q", k, got[k], w)
 		}
+	}
+}
+
+// TestWebPlayOwnWords checks that words typed for an answer a changed story
+// has no more are not shown for the answer given in its place.
+func TestWebPlayOwnWords(t *testing.T) {
+	const script = `
+const text = (cs) => ":: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: One?\n[[Left|Two]]\n[[Right|Two]]\n\n:: Two\nAlice: Two?\n" + cs.map((c) => "[[" + c + "|Three]]\n").join("") + "\n:: Three\nAlice: Three?\n[[Yes|Four]]\n[[No|Four]]\n\n:: Four\nAlice: Bye.\n";
+await story(text(["Milk", "Water", "Tea"])); csAnswer(0, "the left one"); await sleep(9000); csAnswer(2, "a nice cup of tea"); await sleep(9000); const out = [said()];
+await story(text(["Milk", "Water"])); out.push(said()); csAnswer(1); await sleep(9000); out.push(said());
+await story(text(["Milk", "Water"])); out.push(said());
+return out;`
+	var got [][]string
+	webPage(t, "", script, &got)
+	cut := []string{"One?", "Me: the left one", "Two?"}
+	want := [][]string{append(slices.Clip(cut), "Me: a nice cup of tea", "Three?"), cut, append(slices.Clip(cut), "Me: Water", "Three?"), append(slices.Clip(cut), "Me: Water", "Three?")}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%q, want %q", got, want)
 	}
 }

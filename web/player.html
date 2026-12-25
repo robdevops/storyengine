@@ -21307,6 +21307,7 @@ function csRestore(K) {
   CS.st = r.st; CS.T = r.t; CS.K = K; Object.assign(K, { digest: S.digest, lang: CS.code, path: r.st.path, n: r.exact ? Math.min(K.n, r.t.events.length) : r.t.events.length });
   if (!r.exact) { K.at = Date.now(); toast(word("changed"), true); }
   for (let i = 0; i < K.n; i++) csPut(r.t.events[i]);
+  for (const n of Object.keys(K.own)) if (n >= CS.said) delete K.own[n]; // (of answers no longer in the play)
   CS.cue = K.cue || "";
   return true;
 }
