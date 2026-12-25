@@ -8583,6 +8583,7 @@ async function readSkin(cands, dexBufs, basePkg, progress, eng, picRow) {
       if (e.c.sup) sup[cls] = e.c.sup;
       for (const o of d.list) {
         if (o.op === 0x22 && follows(o.ref) && o.ref !== root) wantAll(o.ref);
+        else if (o.r && o.ref.name === "bind" && /ButterKnife;$/.test(o.ref.cls)) wantAll(skdBinder(cls)); // (its views and listeners set by a class made for it)
         else if (o.r && follows(o.ref.cls)) { if (o.ref.cls !== root) wantAll(o.ref.cls); else want(root, o.ref.name + o.ref.proto); }
         else if (o.r && idx.has(o.ref.cls) && !/^L(android|androidx|java|javax|kotlin|kotlinx)\//.test(o.ref.cls)) keepExt(o.ref.cls, o.ref.name + o.ref.proto);
       }
@@ -10407,6 +10408,8 @@ function skdProps(ctx, v) {
   }
   return (v.root.views[v.id] = v.root.views[v.id] || {});
 }
+// the class ButterKnife makes to give another its views and their listeners
+const skdBinder = (cls) => cls.slice(0, -1) + "$$ViewBinder;";
 function skdRoot(lid, ctx) { return { k: "root", lid, views: {}, lis: {}, seek: {}, ctx }; }
 const skdRootOf = (v) => (v && v.k === "root" ? v : v && v.k === "view" ? v.root : v && v.k === "dlg" ? v.root : null);
 
@@ -10636,7 +10639,9 @@ function skdInvoke(ctx, ref, vals, st, sweep, virt) {
   if (n === "getColor" && A.map(skdRes).some((x) => x != null && SKD.set.col[x])) { const o = parseColor(SKD.set.col[A.map(skdRes).find((x) => x != null && SKD.set.col[x])]); return o ? ((Math.round((o.a == null ? 1 : o.a) * 255) << 24) | (o.r << 16) | (o.g << 8) | o.b) | 0 : undefined; }
   // layouts and views
   if (n === "inflate" && skdRes(A[0]) != null && SKD.set.layouts[skdRes(A[0])]) return skdRoot(skdRes(A[0]), ctx);
-  if (/^(findViewById|findChildViewById|requireViewById)$/.test(n)) {
+  if (n === "bind" && /ButterKnife;$/.test(c) && A[0] && A[0].k === "obj") return skdExec(ctx, skdBinder(A[0].cls), "bind(" + c.slice(0, -1) + "$Finder;" + A[0].cls + "Ljava/lang/Object;)V", [undefined, { k: "opq", cls: c }, A[0], A[1]]);
+  if (n === "castView" && A[0] && A[0].k === "view") return A[0];
+  if (/^(findViewById|findChildViewById|requireViewById|findRequiredView|findOptionalView)$/.test(n)) {
     const id = A.map(skdRes).find((x) => x != null), root = skdRootOf(self) || skdRootOf(A[0]) || (self && self === SKD.act ? SKD.panel : null);
     return id != null && root ? skdView(root, id) : undefined;
   }
@@ -10651,6 +10656,7 @@ function skdInvoke(ctx, ref, vals, st, sweep, virt) {
     const d = self.dlg, w = !ctx.dry || d.ctx === ctx;
     if (n === "setBackgroundDrawable" && w) d.winBg = A[0] && A[0].args && typeof A[0].args[0] === "number" ? A[0].args[0] : A[0] && A[0].k === "opq" ? "img" : null;
     if (n === "setLayout" && w) d.full = A[0] === -1 && A[1] === -1;
+    if (n === "getDecorView") return d.root || undefined;
     return undefined;
   }
   if (self && self.k === "obj") { // (a method of Android's a class of the app's inherits)
@@ -11501,7 +11507,7 @@ function skdOpen() {
     const c = skdCtx({ dry: true });
     try { skdOpenRun(c); } catch (e) { /* */ }
     const d = c.fx.map((f) => f.show).find((x) => x && x.root);
-    if (!d) return false;
+    if (!d || !Object.keys(d.root.lis).length) return false; // (nor for one with no button that does anything: the player's own menu)
     d.tree = SKD.set.layouts[d.root.lid];
     try { skdRoles(d); } catch (e) { SKD.done = true; }
   }
