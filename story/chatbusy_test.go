@@ -50,12 +50,15 @@ func TestChatBusy(t *testing.T) {
 			t.Errorf("%s: the delay shows %q, want %q", c.name, got, c.want)
 		}
 	}
-	// Every language's words have the place for the name.
+	// Every language's words have the place for the name, and both lines.
 	var bad []string
 	for code, w := range chatBusy {
-		if strings.Count(w, "X") != 1 {
+		if strings.Count(w, "X") != 1 || strings.Count(chatWaiting[code], "X") != 1 {
 			bad = append(bad, code)
 		}
+	}
+	if len(chatWaiting) != len(chatBusy) {
+		t.Errorf("%d languages have a reminder, %d a busy line", len(chatWaiting), len(chatBusy))
 	}
 	if slices.Sort(bad); bad != nil {
 		t.Errorf("no one place for the name in %v", bad)

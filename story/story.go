@@ -495,6 +495,7 @@ func Parse(r io.Reader, name string) (*Story, error) {
 // they replace any of the same name.
 func ParseLayered(r io.Reader, name string, derived io.Reader) (*Story, error) {
 	s := &Story{Title: name, Passages: map[string]*Passage{}}
+	s.chatConf.setReminders("")
 	var title *Passage // the first StoryTitle, or the derived one
 	if err := s.read(r, "", &title); err != nil {
 		return nil, err
@@ -678,6 +679,10 @@ func (s *Story) setting(line string) {
 		s.chatConf.TimeAway = settingOn(v)
 	case k == "skip delays":
 		s.chatConf.SkipDelays = settingOn(v)
+	case k == "reminders":
+		s.chatConf.setReminders(v)
+	case k == "music":
+		s.chatConf.Music = v
 	}
 }
 
