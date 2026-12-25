@@ -1444,8 +1444,8 @@ Me: Go and see. I'll stay on the line.
 | `[group Garden keepers: Alice, Bob]` | What follows is in that group, of those people. Later, `[group Garden keepers]` goes back to it |
 | `[Bob joined]`, `[Bob left]` | Someone comes into the group, or goes |
 | `[delay 8s]` | A wait. From 30 seconds, in a private chat, it shows `[Alice is busy]` (below) |
-| `[Alice is asleep 8h]` | A status of your own, shown while it waits: any words that end in a length. For "is busy", a plain `[delay …]` is enough |
-| `[Alice is offline]` | A status with no length: shown, with no wait |
+| `[Alice is asleep 8h]` | A status of your own, shown while it waits: any words that end in a length. In a private chat, a plain `[delay …]` says "is busy" by itself; in a group, write `[Alice is busy 25m]` |
+| `[Alice is offline]`, `[Alice is busy]` | A status with no length: shown, with no wait, in a private chat or a group |
 | `[day Day 2, evening]` | A new day, shown |
 | `[time 21:14]`, `[later 3h]` | Sets the story's own clock, or moves it on, with no wait. Waits move it too. The bots don't show the clock |
 | `[question Did you have the key?]` | A question, shown over the choices below it |
