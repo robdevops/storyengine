@@ -18498,7 +18498,7 @@ function sideRows(row) {
 function sideOpen(a, asked) {
   const M = UC.side, L = M.links.find((x) => x.on === a); if (!L) return; sideSaves().seen[L.kind] = 1; if (M.quiet) return;
   if (!asked && (M.late || UC.call || document.hidden)) { uniTell(sideName(L) + ": " + chatSay("sceneNew", "Something new is there. The menu opens it.")); return; }
-  if (L.path) { if (UC.S.log[L.path]) uniOpen(L.path); return; }
+  if (L.path) { if (UC.S.log[L.path]) { uniShut(true); uniOpen(L.path); } return; }
   if (M.app) { if (M.app.L === L) return; sideClose(); } setTimeout(() => { if (UC.side !== M || M.app) return; sideNoted(); if (M.where) { const k = M.where; M.where = ""; M.w.leave(k); } M.app = sideShow(L); M.w.enter({ on: a }); M.w.run(L.h, L.h.v.onConnectedEvent); M.app.ready(); uniQuietTune(); sideOn(); });
 }
 // The game's own note over the chats that there is something new in one of them: a tap on it opens that.
@@ -21584,6 +21584,7 @@ async function handleInput(list) {
   if (loading) return;
   if (!list.length) return;
   loading = true;
+  const was = G.files;
   startMsg('Reading files …');
   try {
     const chat = await chatGather(list, (t) => startMsg(t));
@@ -21608,8 +21609,8 @@ async function handleInput(list) {
     await startGame(files, false);
     startMsg('');
   } catch (e) {
-    // (the open story was put away before the new one failed: it is started again from the files kept)
-    if (!E && !NET.on && !UC.on && !CS.on) try { const old = await loadStoredFiles(); if (old.size) { await startGame(old, true); showStart(); } } catch (x) { /* there was none */ }
+    // (the open story was put away before the new one failed: it is started again from the files kept, if any were)
+    if (G.files !== was || (!E && !NET.on && !UC.on && !CS.on)) { E = null; try { const old = await loadStoredFiles(); if (old.size) await startGame(old, true); } catch (x) { /* no way back */ } showStart(); }
     startMsg(e && e.message ? e.message : String(e), true);
   } finally {
     loading = false;
