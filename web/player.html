@@ -3441,7 +3441,9 @@ function tweeRender(story, p, e) {
   // The line's speaker: the first speaker's tag opened in it, else the one left open before it;
   // closing a tag goes back to the one open before the line, if still open. An end marker's line
   // is never shown: the links taken before it are the passage's.
-  const own = (t) => { r.lines.push(t); r.speakers.push(null); r.said.push(false); r.pace.push(1); };
+  const own = (t) => { r.lines.push(t); r.speakers.push(null); r.said.push(false); r.pace.push(1); given(t); };
+  // a chat story's line, counted unless it is blank, and the variables set after it (TweePlay's rekept)
+  const given = (t) => { if (e.chat && t.trim()) Object.assign(e.vars, e.chat.rekept[++e.chat.lines]); };
   const flush = () => {
     let who = null, marks = [];
     if (e.chat) [marks, line] = tweeFiles(line.replace(/&(?:nbsp|#160|#xa0);/gi, '\u00a0')); // (a space, as any other)
@@ -3476,7 +3478,7 @@ function tweeRender(story, p, e) {
     t = t.replace(/[| \t]+$/, ''); // a "|" between or after choices is no text
     if (t) {
       if (tweeEndMark(story, t)) { if (marked < 0) marked = links.length; }
-      else { r.lines.push(t); r.speakers.push(who); r.said.push(by); r.speaker = who || ''; r.pace.push((slow ? 3 : 1) / (quick ? 3 : 1)); }
+      else { r.lines.push(t); r.speakers.push(who); r.said.push(by); r.speaker = who || ''; r.pace.push((slow ? 3 : 1) / (quick ? 3 : 1)); given(t); }
     }
   };
   // a link's text and reply as shown: tags too, a speaker's dropped, as a passage's lines show them
@@ -20019,11 +20021,11 @@ const CHATS = (() => {
   }
   class TweePlay {
     constructor(c, seed, kept) {
-      Object.assign(this, { c, seed: seed >>> 0, vars: {}, visits: {}, prev: "", entered: 0, here: "", answers: [], line: 0, at: null });
+      Object.assign(this, { c, seed: seed >>> 0, vars: {}, visits: {}, prev: "", entered: 0, here: "", answers: [], line: 0, rekept: {}, at: null }); // rekept: the variables set after a line of the passage, by its number from 1
       const init = c.s.passages.get("StoryInit");
       if (init) this.render(init, this.vars, null);
       this.counts = new Set(Object.keys(this.vars).filter((n) => typeof this.vars[n] === "number")); // the variables that start as numbers
-      this.setKept(kept);
+      Object.assign(this.vars, kept);
       this.enter(c.s.start);
     }
     clone() { return Object.assign(Object.create(TweePlay.prototype), this); }
@@ -20033,7 +20035,7 @@ const CHATS = (() => {
     }
     enter(name) {
       this.visits = Object.assign({}, this.visits, { [name]: (this.visits[name] || 0) + 1 });
-      this.entered++; this.here = name; this.answers = []; this.line = 0; this.at = null;
+      this.entered++; this.here = name; this.answers = []; this.line = 0; this.rekept = {}; this.at = null;
     }
     leave(name) {
       const { cont, origin } = this.c.s;
@@ -20045,10 +20047,10 @@ const CHATS = (() => {
       if (this.at) return this.at;
       const { s, marks, ends } = this.c, p = s.passages.get(this.here);
       if (!p) throw new Error('a link to "' + this.here.slice(0, 60) + '", which isn\'t a passage');
-      const at = { vars: Object.assign({}, this.vars), lines: [] }, chat = { answers: this.answers.slice(), asked: false, counts: this.counts };
+      const at = { vars: Object.assign({}, this.vars), lines: [] }, chat = { answers: this.answers.slice(), asked: false, counts: this.counts, lines: 0, rekept: this.rekept };
+      if (marks.has(this.here)) { at.lines.push("[checkpoint " + marks.get(this.here) + "]"); Object.assign(at.vars, this.rekept[++chat.lines]); }
       let r = this.render(p, at.vars, chat);
       at.asked = chat.asked;
-      if (marks.has(this.here)) at.lines.push("[checkpoint " + marks.get(this.here) + "]");
       let busy = null;
       if (r.ownBusy && !at.asked) busy = r.lines.pop();
       for (const l of r.lines) if (l.trim()) at.lines.push(lineHtml(l));
@@ -20083,17 +20085,7 @@ const CHATS = (() => {
       this.answers = this.answers.concat([value]); this.at = null;
     }
     kept(names) { return keptOf(names, this.show().vars); }
-    setKept(kept) { this.vars = Object.assign({}, this.vars, kept); this.at = null; }
-    rekeep(kept) {
-      const was = this.show();
-      if (!this.line) { this.setKept(kept); return; }
-      const line = was.lines[this.line - 1];
-      let nth = was.lines.slice(0, this.line).filter((l) => l === line).length;
-      this.setKept(kept);
-      const now = this.show();
-      for (let i = 0; i < now.lines.length; i++) if (now.lines[i] === line && --nth === 0) { this.line = i + 1; return; }
-      this.line = Math.min(this.line, now.lines.length);
-    }
+    rekeep(kept) { this.rekept = Object.assign({}, this.rekept, { [this.line]: kept }); this.at = null; } // set after the last line given out, so that a <<set>> above it is not run again on them
   }
 
   /* an ink story, exported to JSON, as a source of lines */
@@ -20221,8 +20213,8 @@ const CHATS = (() => {
     }
     speaks(n) { return this.cast.includes(n); }
     start(seed, kept) {
-      const at = this.src.open(seed, keptOf(this.kept, kept || {}));
-      return { at, seed, start: at.kept(this.kept), path: [], open: null, ask: "", mark: "", chat: "", last: "", told: false, groups: {}, day: "", dawn: "", begun: false, clock: 0 };
+      const start = keptOf(this.kept, kept || {}), at = this.src.open(seed, start); // (as brought in: replay plays the first passage again)
+      return { at, seed, start, path: [], open: null, ask: "", mark: "", chat: "", last: "", told: false, groups: {}, day: "", dawn: "", begun: false, clock: 0 };
     }
     // play takes step: {} at the start, {c: a choice, from 0}, {a: an answer} or {g: 1}, on past a wait or a checkpoint;
     // {k: variables} is that too, just gone back to a checkpoint with what the story kept since. The turn it gives:

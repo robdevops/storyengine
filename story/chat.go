@@ -485,7 +485,7 @@ type chatStep struct {
 type chatState struct {
 	Digest string              `json:"d"`
 	Seed   uint64              `json:"seed"`
-	Start  Vars                `json:"start,omitempty"` // the kept variables it started with
+	Start  Vars                `json:"start,omitempty"` // the kept variables brought into it
 	Path   []chatStep          `json:"path,omitempty"`
 	Script json.RawMessage     `json:"s"`
 	Open   []string            `json:"open,omitempty"` // the choices on offer
@@ -533,11 +533,12 @@ func (e *ChatEngine) enter(state []byte, target string, vars Vars) (*chatState, 
 
 // start is a new play.
 func (e *ChatEngine) start(seed uint64, kept Vars) (*chatState, error) {
-	script, err := e.src.Open(seed, keptOf(e.kept, kept))
+	kept = keptOf(e.kept, kept)
+	script, err := e.src.Open(seed, kept)
 	if err != nil {
 		return nil, err
 	}
-	return &chatState{Digest: e.src.Digest(), Seed: seed, Start: script.Kept(e.kept), script: script}, nil
+	return &chatState{Digest: e.src.Digest(), Seed: seed, Start: kept, script: script}, nil
 }
 
 // load reads state; the script of one of another build is left out.

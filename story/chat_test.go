@@ -30,6 +30,16 @@ func chatOf(t *testing.T, passages string) *Story {
 	return st
 }
 
+// keptChat is chatOf with variables kept.
+func keptChat(t *testing.T, kept, passages string) *Story {
+	t.Helper()
+	st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\nkept: "+kept+"\n\n"+passages), "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
 // chatWalk plays st, taking picks at its choices and answer at its
 // questions, and returns each Turn.
 func chatWalk(t *testing.T, st *Story, answer string, picks ...int) []Turn {
@@ -394,6 +404,26 @@ Alice: Not gone?
 	}
 }
 
+// Gone back to a checkpoint inside a passage, the kept variables are as
+// last saved: a <<set>> above it doesn't change them again, one after it
+// does, also in a play saved since.
+func TestChatKeptMidPassage(t *testing.T) {
+	st := keptChat(t, "$count, $late", ":: Start\n<<set $count = $count + 1>>\n[chat Alice]\nAlice: Hi.\n[checkpoint Noon]\nAlice: Count $count\n[delay 1s]\n<<set $late = $late + 1>>Alice: Late $late\n[ending Done]\n")
+	turns := chatWalk(t, st, "")
+	mark, kept := turns[1].Mark, turns[len(turns)-1].Vars
+	for i := range 3 {
+		back, err := st.Engine.Step(mark.State, mark.ID, kept)
+		if err != nil || !slices.Equal(back.Lines, []string{"**Alice:** Count 1"}) {
+			t.Fatalf("back %d: %q, %v", i, back.Lines, err)
+		}
+		next, err := st.Engine.Step(back.State, EngineGo, nil)
+		if want := fmt.Sprintf("**Alice:** Late %d", i+2); err != nil || !slices.Equal(next.Lines, []string{want}) {
+			t.Fatalf("back %d: then %q, want %q, %v", i, next.Lines, want, err)
+		}
+		kept = next.Vars
+	}
+}
+
 // A play saved at each step goes on in another process, and, carried to
 // an edited story, at the same place.
 func TestChatSaves(t *testing.T) {
@@ -434,6 +464,24 @@ func TestChatSaves(t *testing.T) {
 	}
 	if _, err := short.Engine.Step(turns[len(turns)-2].State, EngineGo, nil); err != ErrChanged {
 		t.Errorf("a step from it: %v", err)
+	}
+}
+
+// A kept variable the first passage changes is changed once, also when the
+// play is carried to an edited story.
+func TestChatCarryKeptStart(t *testing.T) {
+	src := ":: Start\n<<set $plays = $plays + 1>>\n[chat Alice]\nAlice: Hi.\n[delay 1s]\nAlice: Play $plays\n[ending Done]\n"
+	turn, err := keptChat(t, "$plays", src).Engine.Step(nil, EngineStart, Vars{"plays": 4.0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := keptChat(t, "$plays", strings.Replace(src, "Hi.", "Hi!", 1)).Engine
+	state, exact, _, err := edited.Carry(turn.State)
+	if err != nil || !exact {
+		t.Fatal(exact, err)
+	}
+	if turn, err = edited.Step(state, EngineGo, nil); err != nil || !slices.Equal(turn.Lines, []string{"**Alice:** Play 5"}) || turn.Vars["plays"] != 5.0 {
+		t.Errorf("%q, %v, %v", turn.Lines, turn.Vars, err)
 	}
 }
 

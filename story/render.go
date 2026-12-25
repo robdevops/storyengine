@@ -735,6 +735,9 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	var ticks []int // the lines of a countdown
 	add := func(t string) {
 		r.Lines = append(r.Lines, t)
+		if sim != nil && sim.chat != nil {
+			sim.chat.line(t, v)
+		}
 		pace := 1.0
 		if slow != fast {
 			if pace = 3; fast {
