@@ -1,0 +1,70 @@
+package io.github.robdevops.campfireengine;
+
+import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Build;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * Shows the notifications of a list, {at, title, body} in order of time, each when it is due, also with the app closed
+ * or the phone restarted. All have one id, so each takes the place of the one before.
+ */
+public class NoteReceiver extends BroadcastReceiver {
+    private static final String LIST = "list", CHANNEL = "messages";
+    private static final int ID = 1;
+
+    static synchronized void set(Context c, JSONArray list) {
+        c.getSystemService(NotificationManager.class).cancel(ID);
+        plan(c, list);
+    }
+
+    @Override
+    public void onReceive(Context c, Intent in) {
+        synchronized (NoteReceiver.class) {
+            try {
+                JSONArray list = new JSONArray(kept(c).getString(LIST, "[]"));
+                JSONObject due = null;
+                while (list.length() > 0 && list.getJSONObject(0).getLong("at") <= System.currentTimeMillis()) due = (JSONObject) list.remove(0);
+                if (due != null) show(c, due);
+                plan(c, list);
+            } catch (JSONException e) {
+                plan(c, new JSONArray());
+            }
+        }
+    }
+
+    private static SharedPreferences kept(Context c) {
+        return c.getSharedPreferences("notes", Context.MODE_PRIVATE);
+    }
+
+    // Keeps the list, and wakes the receiver when its first is due.
+    private static void plan(Context c, JSONArray list) {
+        kept(c).edit().putString(LIST, list.toString()).commit();
+        AlarmManager alarms = c.getSystemService(AlarmManager.class);
+        PendingIntent wake = PendingIntent.getBroadcast(c, 0, new Intent(c, NoteReceiver.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        alarms.cancel(wake);
+        if (list.length() == 0) return;
+        long at = list.optJSONObject(0).optLong("at");
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake);
+        else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake);
+    }
+
+    private static void show(Context c, JSONObject n) {
+        NotificationManager notes = c.getSystemService(NotificationManager.class);
+        notes.createNotificationChannel(new NotificationChannel(CHANNEL, c.getString(R.string.messages), NotificationManager.IMPORTANCE_HIGH));
+        Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+        String body = n.optString("body");
+        notes.notify(ID, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.flame).setColor(c.getColor(R.color.ember))
+            .setContentTitle(n.optString("title")).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body))
+            .setContentIntent(PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE)).setAutoCancel(true).build());
+    }
+}

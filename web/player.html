@@ -13468,6 +13468,7 @@ function updateDock(seq, k, now) {
    back closes it. Unlike the apps, no other is shown until the page has been in view again, but for a
    reminder, which takes its place. The setting is the app's own (its notification settings, see
    skdRoles), else the player's menu's, per game. Only while the page is open: no service worker, no buttons. */
+const APP = window.STORY_APP; // in the mobile app (mobile/app.js): its notifications, saves and default story
 const NT = { open: null, warned: false, seen: new Set(), icon: null, iconOf: null, endTimer: 0 };
 // whether the app's settings have a row for its notifications: once they are read (skdRoles), the
 // "notify" role; before, whether their code names notifications at all
@@ -13486,7 +13487,7 @@ function appNotifyRow() {
 function notifyMode() {
   const v = prefs.notify && prefs.notify[G.gameId];
   if (v === 'grouped' || v === 'separate' || v === 'off') return v;
-  return appNotifyRow() ? 'grouped' : 'off';
+  return APP || appNotifyRow() ? 'grouped' : 'off';
 }
 // (asking the browser's permission only from a tap that chose it)
 function setNotifyMode(v, ask) {
@@ -13530,6 +13531,7 @@ function notifyShow(title, o) {
 }
 // lines just delivered while the page is hidden: [{who, text}]; reminder: shown even after another
 function notifyLines(items, reminder) {
+  if (APP && CS.on) return; // (told ahead: csAhead)
   if ((NT.open && !reminder) || !items.length || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
   const mode = notifyMode();
   if (mode === 'off') return;
@@ -20581,6 +20583,8 @@ const THIRD_PARTY = [ // what is in this page by others: its name and the id of 
   { name: "Bricolage Grotesque", text: "ofl" },
   { name: "Inter", text: "ofl" },
   { name: "ink", text: "inklicence" },
+  { name: "Capacitor", text: "capacitorlicence" }, // (this and the next: in the mobile app only, put in by mobile/build.sh)
+  ...["AndroidX", "Kotlin", "Apache Cordova"].map((name) => ({ name, text: "apachelicence" })),
 ];
 const PANEL = (() => {
   let stack = [], spec = null, rows = [], src = new Set();
@@ -21416,7 +21420,26 @@ function csAgain(path) {
 }
 function csShow() { if (!CS.on) return; const away = !$("#start").hidden; CHATLOOK.hide(away); if (away) { clearTimeout(CS.timer); clearTimeout(CS.reminder); csSave(); } else { csMusic(); csRun(); } }
 addEventListener("pagehide", csSave);
-document.addEventListener("visibilitychange", () => { if (CS.on && $("#start").hidden) { if (document.hidden) csSave(); else csRun(); } });
+document.addEventListener("visibilitychange", () => { if (CS.on && $("#start").hidden) { if (!document.hidden) return csRun(); csSave(); if (APP) APP.ahead(notifyMode() === "off" ? [] : csAhead()); } });
+// What the app is to notify of while it is away, [{at, title, body}] by time: the next message to come, and the
+// reminders of the question the story then stops at. The play is read ahead on a copy.
+function csAhead() {
+  const S = CS.S, K = CS.K, out = [], groups = new Set(CS.chats.filter((c) => c.group).map((c) => c.id));
+  const tell = (at, chat, text) => out.push({ at: Math.round(at), title: oneLine((csChat(chat) || {}).title || chat || S.title || "Story"), body: notifyText(text) });
+  let t = CS.T, n = K.n, at = K.at, rem = K.rem || 0, st = null;
+  for (let i = 0; i < 1000; i++, n = 0) {
+    for (const line of t.events.slice(n)) {
+      at = csPace(line).reduce((x, ms) => x + ms, at); if (line.k === "open" && line.people) groups.add(line.chat);
+      if (!out.length && line.who && !line.me && line.k !== "status") tell(at, line.chat, (groups.has(line.chat) ? line.who + ": " : "") + CHATLOOK.brief(line));
+    }
+    if (!t.on) break;
+    if (t.wait !== null) at += csWaitLen(t);
+    st = st || S.replay(K.seed, K.start, CS.st.path, true).st; t = S.play(st, { g: 1 }); rem = 0;
+  }
+  const text = !t.on && t.end === null && (t.choices || t.input) ? S.waiting(st || CS.st) : "";
+  if (text) for (const x of S.reminders.slice(rem)) tell(at + x, t.chat, text);
+  return out;
+}
 
 // What the chats' screens show of the story.
 const CSM = {
@@ -21429,7 +21452,7 @@ const CSM = {
   face(n) { const p = CS.who.get(n); return p && p.file ? CSM.url(p.file, "picture") : null; },
   bio(n) { const p = CS.who.get(n); return p ? p.text : ""; },
   answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; csSave(); },
-  get foot() { return [[word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], [word("other"), () => showStart("Choose the new story or game. The current one stays until the new one loads.")]]; },
+  get foot() { return [[word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...(APP && APP.only ? [] : [[word("other"), () => showStart("Choose the new story or game. The current one stays until the new one loads.")]])]; },
   settings() { chatSettings({ music: csHasMusic(), own: CS.skin.own, more: CSM.look.own && CSM.look.own.layout ? [CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } }))] : [], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
 };
 const LOOK_DEFAULT = "default", lookName = (k) => (k === LOOK_DEFAULT ? word("standard") : LOOKS[k].name);
@@ -21717,6 +21740,10 @@ async function boot() {
   try { if (history.state && history.state.skScreen) history.back(); } catch (e) { /* no history here */ }
   bindStart();
   let files = null;
+  if (APP) { // the app's default story, if it has one, and then no other
+    try { await APP.ready; const f = await APP.story(); if (f) { APP.only = true; await startGame(await chatGather([{ file: f }], () => {}), true); return; } }
+    catch (e) { showStart(e.message, true); return; }
+  }
   try { files = await loadStoredFiles(); } catch (e) { files = null; }
   if (files && files.size) {
     $('#start').hidden = false;

@@ -178,6 +178,8 @@ shown comes again only after the page has been in view; with the page
 closed there are none (see *Limitations*). The browser shows them at
 the app's times, day or night.
 
+- **In the mobile app** ([mobile/README.md](../mobile/README.md)) a chat
+  story's come with the app closed, too, and are on until turned off.
 - **One at a time.** Unlike the apps, once a notification has been shown
   no other is, whatever comes in, until the page has been in view again.
   Reminders are the exception: of a question left open, or after an
@@ -444,6 +446,7 @@ knows only the English ones, as storyengine does.
 **Third party components**, the last line of the settings panel in every
 game that opens it, lists what of others' work is in the page. A new one
 is one line in `THIRD_PARTY`, with its licence in a block of the page.
+Those whose block isn't there (the mobile app's) aren't listed.
 
 The looks' fonts are in the page, Latin letters only: Figtree, Bricolage
 Grotesque and Inter. [OFL.txt](OFL.txt) has their authors and licence,

@@ -1,0 +1,38 @@
+#!/bin/sh
+# Builds the Android app: the web player, and STORY_FOLDER as its default story (none: the example night-garden; -: no
+# story, so that the app opens with the player's file picker). Needs Node 22, a JDK 21 and ANDROID_HOME. See README.md.
+set -eu
+story=${1:-}
+[ -z "$story" ] || [ "$story" = - ] || story=$(cd "$story" && pwd)
+cd "$(dirname "$0")"
+[ -n "$story" ] || story=$(cd ../testdata/night-garden && pwd)
+
+[ -d node_modules ] || npm install --no-package-lock
+rm -rf build/www && mkdir -p build/www
+cp app.js build/www/
+licences=build/licences.html
+{
+  echo '<script type="text/plain" id="capacitorlicence">'
+  echo 'Capacitor: Copyright 2017-present Drifty Co.; its plugins 2020-present Ionic. Licensed under the MIT License.'
+  cat node_modules/@capacitor/core/LICENSE
+  echo '</script><script type="text/plain" id="apachelicence">'
+  echo 'AndroidX: Copyright The Android Open Source Project'
+  echo 'Kotlin: Copyright 2010-present JetBrains s.r.o. and Kotlin Programming Language contributors'
+  echo 'Apache Cordova: Copyright 2015-present The Apache Software Foundation'
+  echo 'Licensed under the Apache License, Version 2.0.'
+  cat node_modules/xcode/LICENSE # (a tool of Capacitor's under the same licence, whole)
+  echo '</script><script src="app.js"></script>'
+} > $licences
+sed "/^<script>\$/e cat $licences" ../web/player.html > build/www/index.html
+[ "$story" = - ] || jar -c -M -f build/www/default.zip -C "$story" .
+
+# the project is made anew, from Capacitor's template and the files in android/
+rm -rf build/android && npx cap add android
+app=build/android/app/src/main
+rm -rf $app/java $app/res/drawable* $app/res/mipmap* $app/res/values/styles.xml $app/res/values/ic_launcher_background.xml $app/res/layout $app/res/xml/file_paths.xml
+cp -r android/* $app/
+sed -i "s/versionCode 1\$/versionCode $(git rev-list --count HEAD)/" build/android/app/build.gradle
+sed -i 's/minSdkVersion = .*/minSdkVersion = 26/' build/android/variables.gradle
+(cd build/android && ./gradlew -q assembleDebug)
+cp build/android/app/build/outputs/apk/debug/app-debug.apk build/campfire-engine.apk
+echo "mobile/build/campfire-engine.apk"

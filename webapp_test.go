@@ -1,0 +1,108 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// TestWebAhead checks what the web player tells the mobile app to notify of
+// while it is away: the next message to come, once, also after a wait, and
+// the reminders of the question the story stops at; nothing of the player's
+// own lines, nor of a story that has ended.
+func TestWebAhead(t *testing.T) {
+	stubs := webCode(t, []string{"function csAhead(", "const csPace = ", "const csWaitLen = "})
+	script := stubs + `
+const oneLine = (s) => s, notifyText = (s) => s, CHATLOOK = { brief: (m) => m.text }, csChat = (id) => CS.chats.find((c) => c.id === id);
+const S = CHATS.stories([{ name: "gate.twee", text: ` + "`" + `:: StorySettings
+format: chat
+
+:: Start
+[chat Alice]
+Alice: The gate is open.
+Me: Which one?
+[delay 1200s]
+[group Keepers: Alice, Bob]
+Bob: Both of them.
+Alice: Oh no.
+[[Shut it|End]]
+[[Prop it|End]]
+
+:: End
+Me: Done.
+[ending Shut]
+` + "`" + ` }]).stories[0].langs[0].make();
+let CS; const now = 1e12, out = [];
+const see = (st, T, n) => { CS = { S, st, T, chats: [{ id: "Alice", title: "Alice" }, { id: "Keepers", title: "Keepers", group: true }], K: { n, at: now, seed: 1, start: 0 } }; const path = JSON.stringify(st.path); out.push(csAhead().map((x) => [Math.round((x.at - now) / 60000), x.title, x.body].join(" / "))); if (JSON.stringify(st.path) !== path) out.push(["the play moved"]); };
+let st = S.start(0, {}), T = S.play(st, {}); see(st, T, 0); see(st, T, T.events.length);
+T = S.play(st, { g: 1 }); see(st, T, T.events.length); CS.K.rem = 1; out.push(csAhead().map((x) => x.title));
+T = S.play(st, { c: 0 }); see(st, T, T.events.length);
+console.log(JSON.stringify(out));
+`
+	var got [][]string
+	webChat(t, script, &got)
+	hour, day := "80 / Keepers / Alice is waiting for you", "1460 / Keepers / Alice is waiting for you"
+	want := [][]string{{"0 / Alice / The gate is open.", hour, day}, {"20 / Keepers / Bob: Both of them.", hour, day},
+		{"60 / Keepers / Alice is waiting for you", "1440 / Keepers / Alice is waiting for you"}, {"Keepers"}, {}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// TestMobileSaves checks the mobile app's saves: each of the player's writes
+// is kept in the app's own storage too, and put back when the page has lost
+// it, before the player starts; and that one notification is asked for as a
+// list of one, and dropped when the app is back on the screen.
+func TestMobileSaves(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node")
+	}
+	app, err := os.ReadFile(filepath.Join("mobile", "app.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const before = `
+const kept = JSON.parse(process.argv[2]), log = [], on = {};
+class Storage { constructor(o) { Object.assign(this, o); } getItem(k) { return k in this ? this[k] : null; } setItem(k, v) { this[k] = v; } removeItem(k) { delete this[k]; } }
+globalThis.Storage = Storage;
+globalThis.window = globalThis; globalThis.localStorage = new Storage(JSON.parse(process.argv[3]));
+globalThis.document = { hidden: false, addEventListener: (k, f) => { on[k] = f; } }; globalThis.addEventListener = () => {}; globalThis.location = { reload: () => log.push("reload") };
+globalThis.Capacitor = { addListener() {}, nativePromise: async (p, m, o) => { if (m === "keys") return { keys: Object.keys(kept) }; if (m === "get") return { value: kept[o.key] }; if (m === "set" && p === "Preferences") kept[o.key] = o.value; if (m === "remove") delete kept[o.key]; if (o.list) log.push("notes " + o.list.map((n) => n.title + ": " + n.body)); return { display: "granted" }; } };
+`
+	const after = `
+(async () => {
+  await Promise.race([STORY_APP.ready, new Promise((r) => setTimeout(r, 50))]);
+  if (!log.includes("reload")) { localStorage.setItem("save", "2"); localStorage.removeItem("old"); }
+  new Notification("Alice", { body: "Hi" }); on.visibilitychange();
+  console.log(JSON.stringify({ kept, page: { ...localStorage }, log }));
+})();
+`
+	file := filepath.Join(t.TempDir(), "run.js")
+	if err := os.WriteFile(file, []byte(before+string(app)+after), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []struct{ name, kept, page, want string }{
+		{"same", `{"old":"1"}`, `{"old":"1"}`, `{"kept":{"save":"2"},"page":{"save":"2"},"log":["notes ","notes Alice: Hi","notes "]}`},
+		{"lost", `{"save":"1"}`, `{"other":"1"}`, `{"kept":{"save":"1"},"page":{"save":"1"},"log":["notes ","reload","notes Alice: Hi","notes "]}`},
+	} {
+		b, err := exec.Command(node, file, x.kept, x.page).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", x.name, err, b)
+		}
+		var got, want any
+		if err := json.Unmarshal(b, &got); err != nil {
+			t.Fatalf("%s: %v in %q", x.name, err, b)
+		}
+		if err := json.Unmarshal([]byte(x.want), &want); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %s, want %s", x.name, strings.TrimSpace(string(b)), x.want)
+		}
+	}
+}

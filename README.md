@@ -11,7 +11,7 @@ honour the original writers, artists, musicians and developers, who deserve
 full credit for their work. No game files are included: you play from your
 own copy. If a game is still on sale, please buy it and support its makers.
 
-To play a game's own files (`engine.js` and its JSON) in a browser instead, open [`web/player.html`](web/player.html); see [`web/README.md`](web/README.md).
+To play a game's own files (`engine.js` and its JSON) in a browser instead, open [`web/player.html`](web/player.html); see [`web/README.md`](web/README.md). A chat story of your own can also be built into an [Android app](mobile/README.md).
 
 To write a story of your own, start with [Write a chat story](docs/AUTHORS.md).
 

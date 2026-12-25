@@ -1,0 +1,6 @@
+{
+  "appId": "io.github.robdevops.campfireengine",
+  "appName": "campfire engine",
+  "webDir": "build/www",
+  "android": { "path": "build/android" }
+}

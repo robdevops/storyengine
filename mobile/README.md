@@ -1,0 +1,41 @@
+# campfire engine for Android
+
+The web player as an Android app, with one story in it. It opens on that
+story; built without one, it opens on the player's file picker.
+
+## Build
+
+It needs Linux, Node 22, a JDK 21 and the Android SDK (platform 36), with
+`ANDROID_HOME` set to the SDK's folder.
+
+```sh
+mobile/build.sh STORY_FOLDER
+```
+
+This makes `mobile/build/campfire-engine.apk`, a test build to copy to a
+phone (Android 8 or later) and open there. `STORY_FOLDER` holds a chat story
+as in [docs/AUTHORS.md](../docs/AUTHORS.md): its `.twee` or ink `.json`, its
+translations and its `media` folder. The story starts in the phone's
+language where it has it. Without a folder the app gets the example story,
+and with `-` none.
+
+A new build opens over the old one and keeps the saves, if it is signed on
+the same computer: a test build is signed with that computer's own key
+(`~/.android/debug.keystore`).
+
+## What the app adds
+
+- **Saves** are kept in the app's own storage as well as the page's, and
+  are put back if the phone clears the page's.
+- **Notifications** come with the app closed, too: the next message, once,
+  and then no more until the app has been opened again, but for the
+  reminders of a waiting question. There is never more than one: each takes
+  the place of the one before. The switch is in the settings panel.
+- **The back button** goes back a step, and from the first screen leaves the
+  app open behind the others.
+
+`app.js` is the page's side of these, and `android/` the app's own files. The
+rest of the Android project is made anew by each build, in `build/`.
+
+For a store: `USE_EXACT_ALARM` in the manifest is allowed there only for
+clocks and calendars. Without it notifications can come some minutes late.
