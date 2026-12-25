@@ -141,14 +141,22 @@ func (b *Build) pixels(f *SFile, o Object) (Pixels, bool) {
 		p.At, p.Size = f.src.at+f.data+o.Start+t.dataAt, int64(len(t.Data))
 		return p, true
 	}
-	p.In, p.At, p.Size = t.Stream, t.StreamOffset, t.StreamSize // a file of the data folder, not opened till read
+	at, ok := b.streamed(t.Stream, t.StreamOffset, t.StreamSize)
+	p.In, p.Bundled, p.At, p.Size = at.In, at.Bundled, at.At, at.Size
+	return p, ok
+}
+
+// streamed is where size bytes from offset of the file named name are:
+// one of the data folder, not opened till read, or one in the bundle.
+func (b *Build) streamed(name string, offset, size int64) (Pixels, bool) {
+	p := Pixels{In: name, At: offset, Size: size}
 	if b.bundle != nil {
-		for _, c := range candidates(t.Stream) {
+		for _, c := range candidates(name) {
 			if nd, ok := b.bundle.node(c); ok {
-				if t.StreamOffset < 0 || t.StreamOffset > nd.Size || t.StreamSize > nd.Size-t.StreamOffset {
+				if offset < 0 || offset > nd.Size || size > nd.Size-offset {
 					return Pixels{}, false
 				}
-				p.In, p.Bundled, p.At = bundleName, true, nd.Offset+t.StreamOffset
+				p.In, p.Bundled, p.At = bundleName, true, nd.Offset+offset
 				break
 			}
 		}

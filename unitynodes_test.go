@@ -1,14 +1,18 @@
 package main
 
 import (
+	"bytes"
 	"maps"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/robdevops/storyengine/internal/clr"
+	"github.com/robdevops/storyengine/internal/fsb"
+	"github.com/robdevops/storyengine/internal/fsb/fsbtest"
 	"github.com/robdevops/storyengine/internal/i2"
 	"github.com/robdevops/storyengine/internal/i2/i2test"
 	"github.com/robdevops/storyengine/internal/il2cpp/il2cpptest"
@@ -20,8 +24,8 @@ import (
 )
 
 // nodesAPK writes an Android package, made with IL2CPP, of the sample
-// chat story of node graphs, its terms in English and German and the
-// German video in it, as dir/chat.apk, and is its path.
+// chat story of node graphs, its terms in English and German, and the
+// German video and its sound clip in it, as dir/chat.apk, and is its path.
 func nodesAPK(t *testing.T, dir string) string {
 	t.Helper()
 	as := nct.Assemblies()
@@ -55,6 +59,7 @@ func nodesAPK(t *testing.T, dir string) string {
 		"lib/arm64-v8a/libil2cpp.so":                          bin,
 		glueAndroid + "/data.unity3d":                         bun.Bytes(),
 		"assets/garten.mp4":                                   []byte("de"),
+		glueAndroid + "/" + nct.SoundFile:                     nct.SoundBytes(),
 	}, true)})
 	return filepath.Join(dir, "chat.apk")
 }
@@ -141,6 +146,22 @@ func TestUnityNodes(t *testing.T) {
 				t.Errorf("%s: its video %q, %v", code, b, err)
 			}
 		}
+		// Its voice message is the build's own sound in an Ogg container.
+		sounds := st.Sounds()
+		if len(sounds) != 1 {
+			t.Fatalf("%s: its sounds %q", code, sounds)
+		}
+		for _, st := range []*story.Story{st, reads[i].st} {
+			b, err := st.Sound.Open(sounds[0])
+			if err != nil || !fsb.IsOgg(b) || fsb.Duration(b) != 209*time.Millisecond || !bytes.Contains(b, fsbtest.Packets(10, 30)[9]) {
+				t.Errorf("%s: its sound clip: %d bytes, %v", code, len(b), err)
+			}
+			for _, bad := range []string{"", "a.ogg", "level0/x/1.ogg", "level0/0/x.ogg", "level0/0/1.ogg", "level9/0/1.ogg", "../level0/0/1.ogg"} {
+				if _, err := st.Sound.Open(bad); err == nil {
+					t.Errorf("%s: opened %q", code, bad)
+				}
+			}
+		}
 		got, err := l.Step(nil, story.EngineStart, vars)
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: first turn from the cache %+v, want %+v (%v)", code, got, want, err)
@@ -149,7 +170,7 @@ func TestUnityNodes(t *testing.T) {
 }
 
 // TestSlimUnityNodes: a slim copy of a package of a chat story of node
-// graphs keeps the video in it.
+// graphs keeps the video and the sound in it.
 func TestSlimUnityNodes(t *testing.T) {
 	resetCanvasGames(t)
 	dir := t.TempDir()
@@ -159,5 +180,8 @@ func TestSlimUnityNodes(t *testing.T) {
 	}
 	if !slices.Contains(zipNamesOf(t, dest), "assets/garten.mp4") {
 		t.Error("the slim copy lost its video")
+	}
+	if !slices.Contains(zipNamesOf(t, dest), glueAndroid+"/"+nct.SoundFile) {
+		t.Error("the slim copy lost its sound")
 	}
 }

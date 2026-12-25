@@ -195,7 +195,7 @@ func packedVideos(st *story.Story) []string {
 
 // reportVideos writes to out, for the story at path, how many of its
 // videos are in the package and beside it, how many aren't, and how many
-// sound clips it has, which aren't played.
+// sound clips it has, and how many of those can't be read.
 func reportVideos(path string, v variant, st *story.Story, out io.Writer) {
 	if st == nil || st.Videos == nil {
 		return
@@ -222,7 +222,13 @@ func reportVideos(path string, v variant, st *story.Story, out io.Writer) {
 	if len(all) > 0 {
 		fmt.Fprintf(out, "%s: videos: %d, %d in the package, %d in the %s folder beside it, %d not found\n", path, len(all), packed, beside, mediaDir, missing)
 	}
-	if n := e.Sounds(); n > 0 {
-		fmt.Fprintf(out, "%s: voice messages and calls that are only sound: %d, posted as text, as their sound is in a format that isn't sent\n", path, n)
+	if sounds := st.Sounds(); len(sounds) > 0 {
+		bad := 0
+		for _, name := range sounds {
+			if _, err := st.Sound.Open(name); err != nil {
+				bad++
+			}
+		}
+		fmt.Fprintf(out, "%s: voice messages and calls that are only sound: %d, posted as Ogg Vorbis, %d can't be read\n", path, len(sounds), bad)
 	}
 }

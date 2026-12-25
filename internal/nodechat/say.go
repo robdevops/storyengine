@@ -90,6 +90,20 @@ func (m *machine) video(i int, x *Media, text string) {
 	m.r.Videos[i] = v
 }
 
+// sound makes line i, whose subtitles are the lines after it, play media
+// x's sound clip where it can be, posted with text.
+func (m *machine) sound(i int, x *Media, text string) {
+	name := m.e.sound(m.e.fileOf(x).Sound)
+	if name == "" {
+		return
+	}
+	if m.r.Audio == nil {
+		m.r.Audio, m.r.Clips = map[int]string{}, map[int]story.Clip{}
+	}
+	m.r.Audio[i] = name
+	m.r.Clips[i] = story.Clip{Text: text, Along: len(m.r.Lines)-1 > i}
+}
+
 // tag is what a chat's lines start with: nothing in a chat with one.
 func (m *machine) tag(k string) string {
 	switch c := m.ep.chats[k]; {
@@ -329,6 +343,7 @@ func (m *machine) media(p *lane, who int, x *Media) {
 	case MediaAudio:
 		i = m.line(by+"[voice message, not played here]", typing)
 		m.said(f.Said)
+		m.sound(i, x, by+"[voice message]")
 	default:
 		if t := m.written(x); t != "" {
 			i = m.line(by+t, typing)
@@ -639,6 +654,7 @@ func (m *machine) call(p *lane, ref string) {
 	m.show(l, f.Pic)
 	m.said(f.Said)
 	m.video(l, x, what)
+	m.sound(l, x, what)
 }
 
 // The questions of a proof, as the game numbers them.

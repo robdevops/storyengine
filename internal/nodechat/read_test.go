@@ -53,7 +53,7 @@ func TestRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(g.Notes) > 0 || len(g.Episodes) != 2 || len(g.People) != 2 || len(g.Media) != 1 || !slices.Equal(g.Marks, []string{"[reader]"}) {
+	if len(g.Notes) > 0 || len(g.Episodes) != 2 || len(g.People) != 2 || len(g.Media) != 2 || g.Media[1].Files[""].Sound.None() || !slices.Equal(g.Marks, []string{"[reader]"}) {
 		t.Fatalf("notes %v, %d episodes, people %+v, media %+v, marks %v", g.Notes, len(g.Episodes), g.People, g.Media, g.Marks)
 	}
 	if g.Times.PerTyping != 0.125 || g.Times.Own != 0.5 || g.Times.Action.Max != 3 {

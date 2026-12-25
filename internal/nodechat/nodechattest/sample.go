@@ -1,5 +1,17 @@
 package nodechattest
 
+import "github.com/robdevops/storyengine/internal/fsb/fsbtest"
+
+// SoundFile is the file of the Sample's sound: its one clip, which no
+// chat plays, after five bytes of another's.
+const SoundFile = "sharedassets0.resource"
+
+// Clip is the Sample's sound clip.
+func Clip() []byte { return fsbtest.Clip(fsbtest.Setup, 9*1024, fsbtest.Packets(10, 30)...) }
+
+// SoundBytes is SoundFile.
+func SoundBytes() []byte { return append([]byte("other"), Clip()...) }
+
 // Sample is a story of two days: Alice writes, the reader answers, she
 // calls, asks for a word, and Bob writes in a group.
 func Sample() Build {
@@ -27,6 +39,9 @@ func Sample() Build {
 			{"GlobalSettingsScript", Fields{"selfWrittenReactionModi": 0.5, "regularActionTime": Fields{"min": 1.0, "max": 3.0},
 				"textSpeeds": []Fields{{"typingTiming": Fields{"useableTime": Fields{"min": 1.0, "max": 5.0}, "timePerLetter": 0.125},
 					"textReactionTiming": Fields{"useableTime": Fields{"min": 1.0, "max": 4.0}, "timePerLetter": 0.0625}}}}},
+			{ClassClip, Fields{"source": SoundFile, "offset": 5, "size": len(Clip())}},
+			{"VideoHolder", Fields{"languageTargets": Fields{"defaultTarget": Fields{"audioClip": Ref{Shared: 9}}}}},
+			{"CharacterRelatedPackageContainer", Fields{"yedName": "hum", "mediaType": 3, "relatedCharacter": alice, "mediaTarget": Ref{Shared: 10}}},
 		},
 		Episodes: []Episode{{
 			Holder: Fields{"contacts": []Fields{

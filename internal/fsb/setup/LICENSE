@@ -1,0 +1,6 @@
+The setup headers in this folder (*.bin) are made by libvorbis's encoder for
+mono sound at 44.1 kHz, each named by its CRC-32.
+
+Copyright (c) 2002-2020 Xiph.org Foundation
+SPDX-License-Identifier: BSD-3-Clause
+The licence in full: https://github.com/xiph/vorbis/blob/master/COPYING
