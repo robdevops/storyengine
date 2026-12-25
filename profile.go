@@ -314,28 +314,30 @@ func (s *server) itemResult(c *addon.Context, id string, st *story.Story, r stor
 		}
 	})
 	if why != "" {
-		return addon.Text(why)
+		res.Content = append(res.Content, addon.Content{Type: "text", Text: why})
 	}
 	return res
 }
 
 // itemOps gives post the posts of r, an item of story id, in c's chat, a
-// gallery's pictures in one, in order; or is why there are no more.
+// gallery's pictures in one, in order; or is why there are no more. Its
+// own videos don't hold each other back.
 func (s *server) itemOps(c *addon.Context, id string, st *story.Story, r story.Result, post func(addon.Op)) string {
-	lines := playLines(r)
+	lines, videos := playLines(r), 0
 	for i := 0; i < len(lines); i++ {
 		text, _, pic, name, vid := lineSplit(lines[i])
 		text, _ = linePlayer(text)
 		text, _ = lineSystem(text)
 		op := addon.Op{Op: "post", Chat: c.Chat, Silent: true}
 		if vid != nil {
-			v, why := s.videoNow(id, st, vid.File)
+			v, why := s.videoNow(id, st, vid.File, videos)
 			if why != "" {
 				return why
 			}
 			if op.Video = v; v != nil {
 				text, pic = vid.Text, ""
 				i += vid.Heard
+				videos++
 			}
 		}
 		if name != "" {
@@ -406,13 +408,14 @@ func (s *server) clipNow(id string, st *story.Story, name string) (addon.Audio, 
 }
 
 // videoNow is the video file of story id, st, read now: nil if it can't
-// be posted, and why if it is only not its turn (videoTurnLocked).
-func (s *server) videoNow(id string, st *story.Story, file string) (*addon.Video, string) {
+// be posted, and why if it is only not its turn (videoTurnLocked), own
+// videos before it being of the same item.
+func (s *server) videoNow(id string, st *story.Story, file string, own int) (*addon.Video, string) {
 	if st.Videos == nil || st.Videos.Open == nil || s.srv.Video() <= 0 {
 		return nil, ""
 	}
 	s.mu.Lock()
-	if !s.videoTurnLocked("", s.clock.Now()) {
+	if !s.videoTurnLocked("", s.clock.Now(), own) {
 		s.mu.Unlock()
 		return nil, "Busy with another video. Please retry shortly."
 	}

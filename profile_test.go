@@ -42,6 +42,9 @@ func (keeping) ContactItem(state []byte, left, n int) (story.Result, bool) {
 			r.Pictures[i] = "gate.png"
 		}
 		return r, true
+	case 5:
+		return story.Result{Lines: []string{"A folder", "**Bob:** One", "**Bob:** Two", "Last"},
+			Videos: map[int]story.Video{1: {File: "one", Text: "**Bob:** [one]"}, 2: {File: "two", Text: "**Bob:** [two]"}}}, true
 	}
 	return story.Result{}, false
 }
@@ -111,6 +114,15 @@ func TestProfileCommand(t *testing.T) {
 	res = ask("evidence #3")
 	if ops := r.ops(); len(res.Content) != 0 || len(ops) != 1 || ops[0].Audio == nil || ops[0].Text != "**Alice Green:** [voice message]" {
 		t.Errorf("the voice message: %+v, %+v", res, ops)
+	}
+	res = ask("evidence 5")
+	again := ask("evidence 5") // the bot hasn't taken the first's videos yet
+	ops := r.ops()
+	if got := postsOf(ops); words(res) != "A folder" || !slices.Equal(got, []string{"**Bob:** [one]", "**Bob:** [two]", "Last"}) || ops[0].Video == nil || ops[1].Video == nil {
+		t.Errorf("two videos: %+v, %q", res, got)
+	}
+	if len(again.Content) != 2 || again.Content[0].Text != "A folder" || !strings.HasPrefix(again.Content[1].Text, "Busy") {
+		t.Errorf("while they wait: %+v", again)
 	}
 	if after := r.chatState(aliceDM).Play; after.Step != before.Step || after.Run != before.Run || after.Open != before.Open || !slices.Equal(after.State, before.State) {
 		t.Errorf("the play changed: %+v", after)

@@ -21,7 +21,8 @@ import (
 // with no videos: its own text, its picture and the lines after it.
 const (
 	// videosQueued is how many videos in the outbox, unread by the bot,
-	// hold back the next: with 1, only one is in memory at any time.
+	// hold back the next: with 1, only one is in memory at any time, but
+	// for those of one item shown again (itemOps).
 	videosQueued = 1
 	// videoHold is how long a video read waits for its line's tick, which
 	// looks each pictureRetry. Then another chat's video can be read.
@@ -78,7 +79,7 @@ func (s *server) videoWaitLocked(chat string, p *play, v *story.Video, now time.
 		s.log.Printf("story %s: a video took too long to read, or the bot hasn't read the ones before: its line is posted without it", p.Story)
 		r.done, r.at = true, now
 		return false
-	case !r.loading && s.videoTurnLocked(chat, now):
+	case !r.loading && s.videoTurnLocked(chat, now, 0):
 		s.loadVideoLocked(p.Story, v.File, r, st.Videos.Open)
 	}
 	return true
@@ -86,8 +87,8 @@ func (s *server) videoWaitLocked(chat string, p *play, v *story.Video, now time.
 
 // videoTurnLocked is whether chat's video can be read: no other is being
 // read, none read for another chat is still to be posted, and few wait
-// for the bot. s.mu is held.
-func (s *server) videoTurnLocked(chat string, now time.Time) bool {
+// for the bot, own aside. s.mu is held.
+func (s *server) videoTurnLocked(chat string, now time.Time, own int) bool {
 	vr := &s.videos
 	if vr.busy {
 		return false
@@ -107,7 +108,7 @@ func (s *server) videoTurnLocked(chat string, now time.Time) bool {
 			n++
 		}
 	}
-	return n < videosQueued
+	return n < videosQueued+own
 }
 
 // loadVideoLocked starts reading story id's video file for r, outside
