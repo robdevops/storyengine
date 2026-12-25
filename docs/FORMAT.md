@@ -1401,7 +1401,7 @@ Alice: Its lantern is lit, though.
 
 :: Go
 Me: Go and see. I'll stay on the line.
-[Alice is busy 20m]
+[delay 25m]
 [group Garden keepers: Alice, Bob]
 Bob: Who left the gate open?
 [ending Three keepers]
@@ -1444,7 +1444,7 @@ Me: Go and see. I'll stay on the line.
 | `[group Garden keepers: Alice, Bob]` | What follows is in that group, of those people. Later, `[group Garden keepers]` goes back to it |
 | `[Bob joined]`, `[Bob left]` | Someone comes into the group, or goes |
 | `[delay 8s]` | A wait. From 30 seconds, in a private chat, it shows `[Alice is busy]` (below) |
-| `[Alice is busy 20m]` | A status, shown while it waits: any words that end in a length |
+| `[Alice is asleep 8h]` | A status of your own, shown while it waits: any words that end in a length. For "is busy", a plain `[delay …]` is enough |
 | `[Alice is offline]` | A status with no length: shown, with no wait |
 | `[day Day 2, evening]` | A new day, shown |
 | `[time 21:14]`, `[later 3h]` | Sets the story's own clock, or moves it on, with no wait. Waits move it too. The bots don't show the clock |
@@ -1591,7 +1591,7 @@ In a chat, on Signal, Telegram, Discord or Slack:
 | A picture, a video | The picture or video, with its caption |
 | A voice message | A voice message; on Slack, an audio file |
 | A place | `**Alice:** 📍 North gate` |
-| A status, who joined or left, a day | A line of its own in italics, `[Alice is busy]`, with no length |
+| A status, who joined or left, a day | A line of its own in italics, `[Alice is asleep]`, with no length |
 | Choices | Buttons; on Signal, letters |
 | `[ask …]` | The question; the reader's next message is the answer |
 
