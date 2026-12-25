@@ -41,6 +41,17 @@ func TextAsset(name string, data []byte) []byte {
 	return w.Str(name).Bytes(data).Out()
 }
 
+// Font is the data of a font whose file is file, with one character on
+// its texture and one kerned pair.
+func Font(name string, file []byte) []byte {
+	var w W
+	w.Str(name).F32(1).PPtr(Ref{}).F32(16).PPtr(Ref{}) // line spacing, material, size, texture
+	w.Raw(make([]byte, 4*5))                           // first character, tracking, spacing, padding, case
+	w.I32(1).Raw(make([]byte, 44))
+	w.I32(1).Raw(make([]byte, 8))
+	return w.F32(1).Bytes(file).F32(12).Out() // pixel scale, the file, ascent
+}
+
 // BuildSettings is the data of a build's settings, its scenes in order.
 func BuildSettings(scenes ...string) []byte {
 	var w W

@@ -136,7 +136,9 @@ type Node struct {
 	Shows, Views []int
 	View         int
 	Pick         *Pick
-	Album        *Album
+	// Spots are where the things to look at are on the pictures it shows.
+	Spots []Spot
+	Album *Album
 }
 
 // Album is the pages a side scene has the player go through: their

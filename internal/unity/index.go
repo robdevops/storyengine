@@ -16,7 +16,8 @@ type Index struct {
 	files  map[string]*indexFile // by name in lower case
 	blocks []block               // of the build's bundle, if it has one
 	total  int64                 // the bundle's uncompressed bytes
-	build  *Build                // for one read as it is used (Build.Lazy)
+	fonts  []Font
+	build  *Build // for one read as it is used (Build.Lazy)
 }
 
 type indexFile struct {
@@ -59,7 +60,7 @@ func (b *Build) Index() *Index {
 	if b.bundle != nil {
 		x.blocks, x.total = b.bundle.blocks, b.bundle.total
 	}
-	queue := b.Files()
+	queue := append(b.Files(), fontsFirst) // which can go unreferenced
 	tried := map[string]bool{}
 	for len(queue) > 0 && len(tried) < maxIndexFiles {
 		name := queue[0]
@@ -84,6 +85,8 @@ func (b *Build) Index() *Index {
 				if p, ok := b.pixels(f, o); ok {
 					xf.textures[o.PathID] = p
 				}
+			case ClassFont:
+				x.fonts = append(x.fonts, f.font(o))
 			}
 		}
 		x.files[strings.ToLower(name)] = xf

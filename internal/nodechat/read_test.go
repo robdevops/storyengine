@@ -2,6 +2,7 @@ package nodechat_test
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -540,5 +541,92 @@ func TestAlbum(t *testing.T) {
 	}
 	if x := read(0, pages()[:5]); x != nil {
 		t.Errorf("one page: %+v", x)
+	}
+}
+
+// TestSpots: the things to look at in a state have their places on the
+// picture it shows, by the anchors of what they are in; on a picture laid
+// over the frame, turned, on that as it is seen. One that is off the
+// picture, shifted by a length or in a frame with no such picture has
+// none.
+func TestSpots(t *testing.T) {
+	b := nct.Sample()
+	first := len(b.Shared) + 1
+	part := func(class string, f nct.Fields) nct.Object { return nct.Object{Class: class, Fields: f} }
+	b.Shared = append(b.Shared, part(nct.ClassSprite, nil), part(nct.ClassSprite, nil), part(nct.ClassSprite, nil))
+	image := func(n int) nct.Object {
+		return part("Image", nct.Fields{"m_Sprite": nct.Ref{Shared: first + n}})
+	}
+	shaped := part("AspectRatioFitter", nct.Fields{"m_AspectRatio": 2.0})
+	event := func(calls ...nct.Fields) nct.Fields {
+		return nct.Fields{"m_PersistentCalls": nct.Fields{"m_Calls": calls}}
+	}
+	desk := func(state string, things ...int) nct.Object {
+		var l []nct.Fields
+		for i, x := range things {
+			l = append(l, nct.Fields{"reference": fmt.Sprint("thing", i+1), "uiTargetPosRef": nct.Ref{Thing: x, Part: nct.PartRect}})
+		}
+		return part("DeskWindow", nct.Fields{"contactTriggerContent": state, "possibleCallbackHooks": l})
+	}
+	shows := func(state string, thing int) nct.Thing {
+		return nct.Thing{Name: state, Parts: []nct.Object{part("GenericOnEnable", nct.Fields{"onEnable": event(nct.Fields{
+			"m_Target": nct.Ref{Thing: thing}, "m_MethodName": "SetActive", "m_CallState": 2, "m_Mode": 6, "m_Arguments": nct.Fields{"m_BoolArgument": true}})})}}
+	}
+	at := func(x, y float32) []float32 { return []float32{x, y, x, y, 0, 0, 30, 30} }
+	from := func(low float32) []float32 {
+		return append([]float32{0, low}, slices.Concat(slices.Repeat([]float32{1}, 2), make([]float32, 4))...)
+	}
+	whole := from(0)
+	b.Main = []nct.Thing{
+		{Name: "watch", Parts: []nct.Object{part("GenericContactSubStateWatcher", nil)}},
+		{Name: "link", Parts: []nct.Object{part("GenericMainSceneLinkHandler", nct.Fields{"sceneToLoad": "Yard",
+			"onEnded": event(nct.Fields{"m_Target": nct.Ref{Thing: 1, Part: 1}, "m_MethodName": "TryCallFinalContactDecision", "m_CallState": 2, "m_Mode": 5})})}},
+	}
+	b.Sides = []nct.Scene{{Name: "Yard", Things: []nct.Thing{
+		{Name: "desk", Parts: []nct.Object{desk("plain", 5, 6, 7, 8, 13), desk("turned", 12)}},
+		shows("plain", 3),
+		{Name: "photo", At: whole, Parts: []nct.Object{image(0), shaped}},
+		{Name: "half", In: 3, At: from(0.5)},
+		{Name: "pond", In: 4, At: at(0.25, 0.5)},
+		{Name: "gate", In: 3, At: at(1, 0)},
+		{Name: "off it", In: 3, At: at(1.5, 0.5)},
+		{Name: "shifted", In: 3, At: []float32{0.5, 0.5, 0.5, 0.5, 40, 0, 30, 30}},
+		shows("turned", 10),
+		{Name: "frame", At: whole, Parts: []nct.Object{image(1), shaped}},
+		// 1.2 frame heights wide and 2 high, turned a quarter to the left,
+		// about its middle, it is 2 wide and 1.2 high.
+		{Name: "over", In: 10, At: []float32{0.2, -0.5, 0.8, 1.5, 0, 0, 0, 0}, Turn: 90, Parts: []nct.Object{image(2)}},
+		{Name: "shed", In: 10, At: at(0.75, 0.8)},
+		{Name: "elsewhere", At: at(0.5, 0.5)},
+	}}}
+	ep := &b.Episodes[1]
+	ep.Holder = nct.Fields{"contacts": []nct.Fields{{"reference": "yard", "contactOnStart": nct.Ref{Thing: 1, Part: 1}}}}
+	ep.Nodes = ep.Nodes[:1]
+	for i, s := range []string{"plain", "turned"} {
+		ep.Nodes = append(ep.Nodes, nct.Node{Object: part("CallbackNode", nct.Fields{"flag": "yard~" + s}), Under: 1, To: []int{i + 3}})
+	}
+	ep.Nodes = append(ep.Nodes, nct.Node{Object: part("ChapterNode", nil), Under: 1})
+	g, err := nodechat.Read(open(t, b.FS()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The same package read again is the same, its media in the same order.
+	for range 5 {
+		again, err := nodechat.Read(open(t, b.FS()))
+		if err != nil || !reflect.DeepEqual(again, g) {
+			t.Fatalf("read again: %v, %+v, want %+v", err, again, g)
+		}
+	}
+	for i, want := range []string{
+		fmt.Sprintf("thing1 %d 0 0.25 0.25, thing2 %d 0 1.00 1.00", first, first),
+		fmt.Sprintf("thing1 %d 1 0.75 0.25", first+2),
+	} {
+		var got []string
+		for _, s := range g.Episodes[1].Nodes[i+1].Spots {
+			got = append(got, fmt.Sprintf("%s %d %d %.2f %.2f", s.Word, g.Media[s.Media].Files[""].Pic.ID, s.Turn, s.X, s.Y))
+		}
+		if strings.Join(got, ", ") != want {
+			t.Errorf("state %d: %q, want %q", i, got, want)
+		}
 	}
 }

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/robdevops/storyengine/internal/crunch"
+	"github.com/robdevops/storyengine/internal/nodechat"
 	"github.com/robdevops/storyengine/internal/resample"
 	"github.com/robdevops/storyengine/internal/unity"
 )
@@ -221,7 +222,8 @@ func sweepUnityIndexesNow() {
 // texture, or a composite's sprite over its backdrop, drawn no larger
 // than unityPictureSide and fitted to maxPicture, without its outer ring
 // if only that isn't opaque (cropRing), and turned as nodesPictureName
-// says. It is a JPEG if it is opaque, else a PNG, whatever its name says.
+// says, with the labels of labelledName if there is a font for them all.
+// It is a JPEG if it is opaque, else a PNG, whatever its name says.
 func unityPicture(data, name string) ([]byte, error) {
 	parts := strings.Split(strings.TrimSuffix(name, ".png"), "/")
 	if len(parts) < 3 {
@@ -229,10 +231,14 @@ func unityPicture(data, name string) ([]byte, error) {
 	}
 	file := strings.Join(parts[:len(parts)-2], "/")
 	fileID, err1 := strconv.ParseInt(parts[len(parts)-2], 10, 32)
-	last, turns, turned := strings.Cut(parts[len(parts)-1], "@")
-	turn, err := strconv.Atoi(turns)
-	if turned && (err != nil || turn < 1 || turn > 3) {
-		return nil, fmt.Errorf("invalid turn of a Unity picture")
+	last, more, some := strings.Cut(parts[len(parts)-1], "@")
+	var turn int
+	var labels []nodechat.Label
+	if some {
+		var err error
+		if turn, labels, err = readLabels(more); err != nil {
+			return nil, err
+		}
 	}
 	layer := strings.Split(last, "~")
 	pathID, err2 := strconv.ParseInt(layer[0], 10, 64)
@@ -279,8 +285,12 @@ func unityPicture(data, name string) ([]byte, error) {
 		sprite = dst
 	}
 	m := shrinkTo(cropRing(sprite), unityPictureSide)
-	if turned {
-		m = turnLeft(resample.RGBA(m), turn)
+	if some {
+		out := turnLeft(resample.RGBA(m), turn)
+		if fonts := labelFonts(data, x, labels); fonts != nil {
+			drawLabels(out, labels, fonts)
+		}
+		m = out
 	}
 	return fitPicture(m, maxPicture)
 }

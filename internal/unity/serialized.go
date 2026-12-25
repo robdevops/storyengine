@@ -53,6 +53,7 @@ const (
 	ClassAudioClip      = 83
 	ClassMonoBehaviour  = 114
 	ClassMonoScript     = 115
+	ClassFont           = 128
 	ClassPlayerSettings = 129
 	ClassBuildSettings  = 141
 	ClassSprite         = 213

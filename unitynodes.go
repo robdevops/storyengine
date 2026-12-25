@@ -50,8 +50,8 @@ func nodesEngine(v variant, d *canvasData) (*nodechat.Engine, []string, error) {
 	text, done := termTexts(v.fix, en, in(langs[i].raw))
 	defer done()
 	e, err := nodechat.New(d.nodes, nodechat.Options{Text: text, Lang: langs[i].code, Now: time.Now(),
-		Picture: nodesPictureName,
-		Video:   nodesVideoName, Sound: nodesSoundName})
+		Picture: nodesPictureName, Labelled: labelledName,
+		Video: nodesVideoName, Sound: nodesSoundName})
 	if err != nil {
 		return nil, nil, err
 	}

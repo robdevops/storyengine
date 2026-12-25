@@ -2652,6 +2652,14 @@ had to show at them. More is read from such scenes:
   others are storyengine's own, for the few words it knows
   (`internal/nodechat/spotwords.go`). A picture the scene shows turned is
   posted turned too.
+- *Names on the picture.* Each thing to look at has a small circle on the
+  posted picture where the scene has the thing, and beside it its name as
+  its choice has it, or its number if it has none. The circles and labels
+  are storyengine's own, plain and sized to the picture. A picture is
+  posted without them if the scene doesn't say where one of its things is,
+  if the names don't fit on it, or if no font has all their letters.
+  storyengine's own font has Latin and Cyrillic letters; for others, such
+  as Korean or Japanese, a font is read from the build as it is played.
 - *Photos on pages.* Where a scene ends once the reader comes to the last
   of its pages, the photos on them are posted at once, each once, as the
   fewest galleries the chat takes. The words on the pages, in order, are

@@ -388,3 +388,41 @@ func indexChecks(t *testing.T, name, form string, fsys unitytest.FS, x *unity.In
 		t.Errorf("%s: a file not in the build", name)
 	}
 }
+
+// TestFonts: a build's fonts are found, those of its resources first, and
+// the file in each is read from the file of the build it is in; one that
+// has none is empty, and one cut short an error.
+func TestFonts(t *testing.T) {
+	fsys := unitytest.FS(game())
+	var res, other unitytest.File
+	res.Add(1, unity.ClassFont, unitytest.Font("Alice", []byte("Alice's")))
+	res.Add(2, unity.ClassFont, unitytest.Font("system", nil))
+	other.Add(1, unity.ClassFont, unitytest.Font("Bob", []byte("Bob's")))
+	other.Add(2, unity.ClassFont, unitytest.Font("cut", []byte("Bob's"))[:40])
+	fsys["resources.assets"], fsys["level1"] = res.Bytes(), other.Bytes()
+	b, err := unity.OpenBuild(fsys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	for name, x := range map[string]*unity.Index{"index": b.Index(), "lazy": b.Lazy()} {
+		var got []string
+		for f := range x.Fonts() {
+			r, n, err := fsys.Open(f.In())
+			if err != nil {
+				t.Fatal(err)
+			}
+			file, err := x.ReadFont(r, n, f, 1<<20)
+			if err != nil {
+				file = []byte("an error")
+			}
+			got = append(got, string(file))
+		}
+		if want := []string{"Alice's", "", "Bob's", "an error"}; !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+		for range x.Fonts() {
+			break // stops there
+		}
+	}
+}

@@ -384,7 +384,7 @@ func (s *side) image(x unity.Object) (i int, shaped bool) {
 		case !o.mb.Enabled:
 		case o.s.Class == "Image":
 			i = s.picture(s.f, field(s.value(o), "m_Sprite").PPtr)
-		case o.s.Class == "AspectRatioFitter":
+		case o.s.Class == classShape:
 			shaped = true
 		}
 	}
@@ -403,8 +403,7 @@ func (g *shown) pictures(x unity.Object, deep int) {
 	if i >= 0 && shaped {
 		for k, y := range under {
 			r := at[k]
-			past := func(axis int) bool { return r.AnchorMin[axis] < 0 && r.AnchorMax[axis] > 1 }
-			if r == nil || !past(0) && !past(1) {
+			if !covers(r) {
 				continue
 			}
 			if over, _ := g.s.image(y); over >= 0 {
@@ -477,6 +476,7 @@ func (s *side) shows(n *Node) {
 		}
 	}
 	n.Shows = g.list()
+	n.Spots = s.spots(n)
 	if n.Album = s.album(home); n.Album != nil {
 		return
 	}

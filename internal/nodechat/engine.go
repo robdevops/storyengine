@@ -45,6 +45,9 @@ type Options struct {
 	// Picture names a picture of the build, for Result.Pictures; nil
 	// shows none.
 	Picture func(Pic) string
+	// Labelled names a picture of the build with labels on it, as Picture
+	// does; nil shows it without them.
+	Labelled func(Pic, []Label) string
 	// Video names a file's video, for Result.Videos; nil plays none.
 	Video func(File) string
 	// Sound names a sound clip of the build, for Result.Audio; nil plays
@@ -66,6 +69,7 @@ type Engine struct {
 	asked  map[string]bool // the nodes a condition asks of, as CHAPTER_ID
 	pics   []string
 	sounds []string
+	on     map[*Media][]spotted // the things to look at on each picture
 }
 
 // episode is what the engine works out of an Episode.
@@ -143,6 +147,7 @@ func New(g *Game, o Options) (*Engine, error) {
 		return nil, ErrNoStory
 	}
 	e.digest = hex.EncodeToString(h.Sum(nil)[:8])
+	e.place()
 	e.scan()
 	return e, nil
 }
@@ -277,9 +282,11 @@ func (ep *episode) contact(n *Node) Contact { return ep.Contacts[n.Flag] }
 // play.
 func (e *Engine) scan() {
 	pics, sounds := map[string]bool{}, map[string]bool{}
-	for _, m := range e.g.Media {
-		f := e.fileOf(&m)
-		if s := e.picture(f.Pic); s != "" {
+	start := &machine{e: e, s: &state{}}
+	for i := range e.g.Media {
+		m := &e.g.Media[i]
+		f := e.fileOf(m)
+		if s := start.shot(m); s != "" {
 			pics[s] = true
 		}
 		if s := e.sound(f.Sound); s != "" {
