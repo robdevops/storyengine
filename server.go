@@ -392,6 +392,7 @@ func (s *server) loadStories() error {
 		path := filepath.Join(s.cfg.StoryDir, e.Name())
 		s.loadOne(files, e.Name(), id, func() read { return checked(readStory(path, id)) })
 	}
+	s.loadInkAndTranslations(files, entries)
 	top := maps.Clone(files) // the ids of story files here, read or not
 	s.formerly, s.named = map[string][]string{}, map[[2]string]bool{}
 	// packaged is the ids of stories read from a game's package, and appOf
@@ -501,6 +502,31 @@ func (s *server) loadStories() error {
 func (s *server) logIPhoneBeside(n string) {
 	if isIPhoneBesideNote(n) {
 		s.log.Printf("%s", strings.ReplaceAll(n, s.cfg.StoryDir+string(filepath.Separator), ""))
+	}
+}
+
+// loadInkAndTranslations adds the ink stories in the stories folder
+// itself, whose entries are given, and the stories that translations
+// beside the story files there make.
+func (s *server) loadInkAndTranslations(files map[string]string, entries []os.DirEntry) {
+	var names []string
+	for _, e := range entries {
+		if !e.IsDir() {
+			names = append(names, e.Name())
+		}
+	}
+	vs, notes := looseVariants(s.cfg.StoryDir, names)
+	for _, n := range notes {
+		s.log.Printf("%s", strings.ReplaceAll(n, s.cfg.StoryDir+string(filepath.Separator), ""))
+	}
+	for _, v := range vs {
+		if v.inkOwn != "" || v.fix != nil {
+			file := v.file()
+			if v.fix != nil {
+				file = v.fix.path
+			}
+			s.loadOne(files, filepath.Base(file), v.id, func() read { return checked(readOwn(v)) })
+		}
 	}
 }
 
@@ -729,12 +755,7 @@ func (s *server) shareExtraTitles() {
 
 // readStory parses the story file at path.
 func readStory(path, id string) (*story.Story, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	return story.Parse(f, id)
+	return readOwn(variant{id: id, title: id, twee: path})
 }
 
 // validStoryID reports whether id can name a story in a command: a . only
@@ -1709,8 +1730,17 @@ func checkPath(path string, dropped, each bool, out io.Writer) int {
 			}
 		}
 	}
-	st, err := readStory(path, id)
-	return report(path, st, err, each, out)
+	vs, notes := fileVariants(path)
+	for _, n := range notes {
+		fmt.Fprintln(out, n)
+	}
+	code := 0
+	for _, v := range vs {
+		v.title = id
+		st, err := readOwn(v)
+		code = max(code, report(v.label(), st, err, each, out))
+	}
+	return code
 }
 
 // checkLog is check's output, out, at a level: 0 shows only critical
@@ -1918,7 +1948,7 @@ func inStoriesFolder(path string) []string {
 		switch {
 		case !stories && (strings.HasPrefix(e.Name(), ".") || e.IsDir() && !holdsGame(p)):
 			// another folder's things: only its games are checked
-		case e.IsDir() || isPackage(e.Name()) || isTwee(e.Name()):
+		case e.IsDir() || isPackage(e.Name()) || isOwnStory(p):
 			paths = append(paths, p)
 		}
 	}

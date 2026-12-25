@@ -43,7 +43,7 @@ type ChatSource interface {
 	// Lines are the story's lines as written, Unknown for what only
 	// playing shows.
 	Lines() []ChatLine
-	// Sites are the ids of the choice points Site can give.
+	// Sites are the ids of what a play can offer, for Offered.
 	Sites() []string
 	// Check is what is wrong with the story as its format has it.
 	Check(each bool) []string
@@ -58,13 +58,13 @@ type ChatScript interface {
 	Next() (line string, ok bool, err error)
 	Choices() []Link // each its Text, and its Reply, if it has one of its own
 	Choose(i int) error
-	// Site is the id of the choice point the Choices are at.
-	Site() string
+	// Offered is which of the source's Sites the Choices are.
+	Offered() []string
 	// Set gives variable name the reader's answer, just after Next gave
 	// the [ask] line for it.
 	Set(name, value string) error
-	// Kept is the kept variables' values, Rekeep gives them others.
-	Kept() Vars
+	// Kept is the named variables' values, Rekeep gives them others.
+	Kept(names []string) Vars
 	Rekeep(kept Vars) error
 	Clone() ChatScript
 	Save() ([]byte, error)
@@ -192,6 +192,7 @@ func readChat(line string, cast func(string) bool) chatEvent {
 type ChatEngine struct {
 	src    ChatSource
 	conf   ChatFormat
+	kept   []string // the variables the story keeps
 	cast   []string // who the story's [chat], [group] and [joined] lines name
 	chats  []string // the chats it opens
 	ends   []string // its endings' titles
@@ -222,7 +223,7 @@ func NewChat(title string, settings []string, src ChatSource) *Story {
 // chatEngine makes s, a story in the chat format, play src.
 func (s *Story) chatEngine(src ChatSource) {
 	s.Chat = &s.chatConf
-	e := &ChatEngine{src: src, conf: s.chatConf}
+	e := &ChatEngine{src: src, conf: s.chatConf, kept: s.Kept}
 	groups := map[string]bool{}
 	add := func(list *[]string, name string) {
 		if name != "" && !strings.Contains(name, Unknown) && !slices.Contains(*list, name) {
@@ -337,11 +338,11 @@ func (e *ChatEngine) enter(state []byte, target string, vars Vars) (*chatState, 
 
 // start is a new play.
 func (e *ChatEngine) start(seed uint64, kept Vars) (*chatState, error) {
-	script, err := e.src.Open(seed, kept)
+	script, err := e.src.Open(seed, keptOf(e.kept, kept))
 	if err != nil {
 		return nil, err
 	}
-	return &chatState{Digest: e.src.Digest(), Seed: seed, Start: script.Kept(), script: script}, nil
+	return &chatState{Digest: e.src.Digest(), Seed: seed, Start: script.Kept(e.kept), script: script}, nil
 }
 
 // load reads state; the script of one of another build is left out.
@@ -369,25 +370,25 @@ func (st *chatState) save() ([]byte, error) {
 }
 
 // play takes target from st and reads on to where the play next stops:
-// the Turn, and the id of the choice point it offers.
-func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, string, error) {
+// the Turn, and which of the story's Sites it offers.
+func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []string, error) {
 	said := ""
 	switch i, isChoice := choiceOf(target); {
 	case target == EngineStart:
 	case isChoice:
 		if i >= len(st.Open) {
-			return Turn{}, "", ErrChanged
+			return Turn{}, nil, ErrChanged
 		}
 		said = st.Open[i]
 		st.Path = append(st.Path, chatStep{Choice: i + 1, Text: said})
 		if err := st.script.Choose(i); err != nil {
-			return Turn{}, "", err
+			return Turn{}, nil, err
 		}
 	case st.Ask != "":
 		a, _ := vars[st.Ask].(string)
 		st.Path = append(st.Path, chatStep{Answer: a})
 		if err := st.script.Set(st.Ask, unbracketed.Replace(a)); err != nil {
-			return Turn{}, "", err
+			return Turn{}, nil, err
 		}
 	default:
 		if n := len(st.Path); n > 0 && st.Path[n-1].Goes > 0 {
@@ -399,8 +400,8 @@ func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, string
 	var t Turn
 	if st.Mark != "" {
 		if target != EngineGo { // gone back to: with what the story kept since
-			if err := st.script.Rekeep(vars); err != nil {
-				return Turn{}, "", err
+			if err := st.script.Rekeep(keptOf(e.kept, vars)); err != nil {
+				return Turn{}, nil, err
 			}
 		}
 		before := *st
@@ -410,20 +411,20 @@ func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, string
 		}
 		b, err := before.save()
 		if err != nil {
-			return Turn{}, "", err
+			return Turn{}, nil, err
 		}
-		t.Mark = &Mark{ID: e.markID(st.Mark), Label: st.Mark, State: b, Vars: st.script.Kept()}
+		t.Mark = &Mark{ID: e.markID(st.Mark), Label: st.Mark, State: b, Vars: st.script.Kept(e.kept)}
 	}
 	st.Open, st.Ask, st.Mark = nil, "", ""
-	site, err := e.read(st, &t, said)
+	sites, err := e.read(st, &t, said)
 	if err != nil {
-		return Turn{}, "", err
+		return Turn{}, nil, err
 	}
-	t.Vars = st.script.Kept()
+	t.Vars = st.script.Kept(e.kept)
 	if t.State, err = st.save(); err != nil {
-		return Turn{}, "", err
+		return Turn{}, nil, err
 	}
-	return t, site, nil
+	return t, sites, nil
 }
 
 // unbracketed is an answer as the story has it: with no square brackets,
@@ -452,7 +453,7 @@ func (e *ChatEngine) markID(label string) string {
 // read reads st's lines into t up to a wait, a question, choices, a
 // checkpoint or the end. said is the choice just taken, whose own line,
 // if it is the next, was posted with it (reply).
-func (e *ChatEngine) read(st *chatState, t *Turn, said string) (site string, err error) {
+func (e *ChatEngine) read(st *chatState, t *Turn, said string) (sites []string, err error) {
 	t.Place = EngineGo
 	add := func(text string) int {
 		t.Lines = append(t.Lines, text)
@@ -461,19 +462,19 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said string) (site string, err
 	for range chatBudget {
 		line, ok, err := st.script.Next()
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		if !ok {
 			cs := st.script.Choices()
 			if len(cs) == 0 {
 				t.End, t.Place = true, chatEnd
-				return "", nil
+				return nil, nil
 			}
 			for i, c := range cs {
 				st.Open = append(st.Open, c.Text)
 				t.Choices = append(t.Choices, Link{Text: c.Text, Target: EngineChoice(i), Choice: true, Reply: e.reply(st, i, c)})
 			}
-			return st.script.Site(), nil
+			return st.script.Offered(), nil
 		}
 		ev := readChat(line, func(n string) bool { return e.speaks(n) || st.inChat(n) })
 		if said != "" {
@@ -523,24 +524,24 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said string) (site string, err
 			if e.conf.SkipDelays {
 				t.Delay = min(t.Delay, maxSkipped)
 			}
-			return "", nil
+			return nil, nil
 		case "ask":
 			st.Ask = ev.name
 			t.Input = &Input{Var: ev.name, Text: ev.text, Target: EngineGo, Ask: ev.text, Reply: "$" + ev.name}
-			return "", nil
+			return nil, nil
 		case "checkpoint":
 			st.Mark, t.Next = ev.text, EngineGo
-			return "", nil
+			return nil, nil
 		case "ending":
 			if ev.text != "" {
 				add(ev.text)
 			}
 			t.End, t.Place = true, chatEnd+ev.name
-			return "", nil
+			return nil, nil
 		}
 	}
 	t.End, t.Place = true, EngineRanOut
-	return "", nil
+	return nil, nil
 }
 
 // inChat reports whether name is in a group of the play's.
@@ -645,20 +646,16 @@ func (e *ChatEngine) reply(st *chatState, i int, l Link) string {
 }
 
 // ownLine is the line ev, the first after choice text is taken, if it is
-// the reader's saying of it: a "Me:" line with the text in it, or the
-// text alone, which ink shows after a choice not written in brackets.
+// the reader's saying of it: a "Me:" line with the text in it.
 func ownLine(ev chatEvent, text string) (string, bool) {
-	switch {
-	case ev.kind != "say":
+	if ev.kind != "say" || ev.who != chatMe {
 		return "", false
-	case ev.who == chatMe:
-		said, words := chatWords(ev.text), chatWords(text)
-		if words == "  " { // no letters: an emoji, say
-			return ev.text, strings.Contains(ev.text, strings.TrimSpace(text))
-		}
-		return ev.text, strings.Contains(said, words)
 	}
-	return ev.text, ev.who == "" && ev.text == strings.TrimSpace(text)
+	said, words := chatWords(ev.text), chatWords(text)
+	if words == "  " { // no letters: an emoji, say
+		return ev.text, strings.Contains(ev.text, strings.TrimSpace(text))
+	}
+	return ev.text, strings.Contains(said, words)
 }
 
 // chatWords is the words of t, in lower case, a space around each.
@@ -797,8 +794,8 @@ func (e *ChatEngine) Run(rng *rand.Rand, limit int, kept Vars) (r RunResult) {
 			return r
 		}
 		var t Turn
-		var site string
-		if t, site, err = e.play(st, target, vars); err != nil {
+		var sites []string
+		if t, sites, err = e.play(st, target, vars); err != nil {
 			continue
 		}
 		r.Kept, target, vars = t.Vars, EngineGo, Answered(t)
@@ -813,7 +810,7 @@ func (e *ChatEngine) Run(rng *rand.Rand, limit int, kept Vars) (r RunResult) {
 			}
 			return r
 		case len(t.Choices) > 0:
-			r.Offered = append(r.Offered, site)
+			r.Offered = append(r.Offered, sites...)
 			r.Counts["choices"]++
 			target = EngineChoice(rng.IntN(len(t.Choices)))
 		case t.Input != nil:

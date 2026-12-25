@@ -244,7 +244,7 @@ func TestInkKnots(t *testing.T) {
 		"a": inkPart(nil, map[string][]any{"tea": {"One", " ", ops, []any{[]any{"^Deep", nil}}}, "both": {"A"}}, nil),
 		"b": inkPart(nil, map[string][]any{"both": {"B"}}, nil),
 	}
-	knots, err := inkKnots([]string{"a", "b"}, func(p string) ([]byte, error) { return []byte(parts[p]), nil })
+	knots, err := inkKnots([]string{"a", "b"}, func(p string) ([]byte, error) { return []byte(parts[p]), nil }, false)
 	if err != nil {
 		t.Fatal(err)
 	}

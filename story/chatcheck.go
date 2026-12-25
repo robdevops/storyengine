@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // chatLengthOf is d as a bracket line writes a length.
@@ -192,3 +193,39 @@ func near(a, b string) bool {
 	}
 	return d[len(x)][len(y)] <= most
 }
+
+// ChatCode is what of a chat story's line, or of a piece of one, a
+// translation keeps: its keyword, file, variable and length. words is
+// whether it says anything to translate.
+func ChatCode(line string) (code string, words bool) {
+	line = strings.TrimSpace(line)
+	at := line
+	if m := chatSpeaker.FindStringSubmatch(line); m != nil {
+		at = strings.TrimSpace(m[2])
+	}
+	if strings.HasPrefix(at, "[[") || !strings.HasPrefix(at, "[") {
+		if n := strings.Count(line, "]") - strings.Count(line, "["); n > 0 && strings.HasSuffix(line, "]") { // the end of a bracket line
+			code = "]"
+		}
+		return code, hasLetters(line)
+	}
+	if !strings.HasSuffix(at, "]") { // the start of one
+		code, at = "[", at+"…]"
+	}
+	ev := readChat(at, func(string) bool { return true })
+	code += ev.kind
+	switch ev.kind {
+	case "picture", "voice", "video":
+		return code + " " + ev.file, hasLetters(ev.text)
+	case "delay", "time", "later":
+		return at, false
+	case "ask":
+		return code + " " + ev.name, hasLetters(ev.text)
+	case "chat", "joined", "left":
+		return code, false
+	}
+	return code + " " + ev.wait.String(), hasLetters(at)
+}
+
+// hasLetters reports whether s says something in letters.
+func hasLetters(s string) bool { return strings.ContainsFunc(s, unicode.IsLetter) }

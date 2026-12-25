@@ -48,6 +48,25 @@ func (s *Story) asChat() *Story {
 	return &x
 }
 
+// chatStart is the passage a story in the chat format starts at, by the
+// "start" of its StoryData, which Twine writes in its Twee export: the
+// passages are in order of name there. "" for none, or any other story.
+func (s *Story) chatStart() string {
+	data, set := s.Passages["StoryData"], s.Passages["StorySettings"]
+	if data == nil || set == nil {
+		return ""
+	}
+	var x Story
+	for l := range strings.SplitSeq(set.Body, "\n") {
+		x.setting(l)
+	}
+	var d struct{ Start string }
+	if !x.chat || json.Unmarshal([]byte(data.Body), &d) != nil || s.Passages[d.Start] == nil || special[d.Start] {
+		return ""
+	}
+	return d.Start
+}
+
 // tweeChat is what s plays, if it is a Twee story in the chat format.
 func (s *Story) tweeChat() *tweeChat {
 	if e, ok := s.Engine.(*ChatEngine); ok {
@@ -308,7 +327,7 @@ func (p *tweePlay) Choose(i int) error {
 	return nil
 }
 
-func (p *tweePlay) Site() string { return "T:" + p.Passage }
+func (p *tweePlay) Offered() []string { return []string{"T:" + p.Passage} }
 
 // Set is ChatScript's.
 func (p *tweePlay) Set(name, value string) error {
@@ -329,11 +348,11 @@ func (p *tweePlay) Set(name, value string) error {
 }
 
 // Kept is ChatScript's.
-func (p *tweePlay) Kept() Vars {
+func (p *tweePlay) Kept(names []string) Vars {
 	if at, err := p.show(); err == nil {
-		return keptOf(p.c.s.Kept, at.vars)
+		return keptOf(names, at.vars)
 	}
-	return keptOf(p.c.s.Kept, p.Vars)
+	return keptOf(names, p.Vars)
 }
 
 // Rekeep is ChatScript's: the passage is entered again with kept, and
@@ -368,11 +387,7 @@ func (p *tweePlay) Rekeep(kept Vars) error {
 
 func (p *tweePlay) rekeep(kept Vars) {
 	p.Vars, p.at = maps.Clone(p.Vars), nil
-	for _, k := range p.c.s.Kept {
-		if x, ok := kept[k]; ok {
-			p.Vars[k] = x
-		}
-	}
+	maps.Copy(p.Vars, kept)
 }
 
 var _ ChatSource = (*tweeChat)(nil)

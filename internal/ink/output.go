@@ -121,8 +121,22 @@ func (c *core) inStringEvaluation() bool {
 	return false
 }
 
+// openStrings is how many "str"s are open in the output.
+func (c *core) openStrings() int {
+	n := 0
+	for _, it := range c.out {
+		if it.kind == outBegin {
+			n++
+		}
+	}
+	return n
+}
+
 // pushText is PushToOutputStream for a string value.
 func (c *core) pushText(s string) {
+	if c.tag > 0 && c.tag == 1+c.openStrings() {
+		return
+	}
 	if parts := splitHeadTailWhitespace(s); parts != nil {
 		for _, p := range parts {
 			c.pushIndividual(outItem{kind: outText, text: p})

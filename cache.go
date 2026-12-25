@@ -255,7 +255,7 @@ func packageSound(app *pkgApp) *story.Sound {
 // read.
 func saveReads(path, key string, reads []read, left ...slimNeed) error {
 	for _, r := range reads {
-		if r.err != nil || r.st == nil {
+		if r.err != nil || r.st == nil || r.st.Chat != nil { // a chat story's engine isn't kept
 			return nil
 		}
 	}

@@ -184,7 +184,7 @@ func TestFolderCheck(t *testing.T) {
 		t.Errorf("no categories: %d\n%s", code, out.String())
 	}
 	out.Reset()
-	if code := checkFiles([]string{"-v", t.TempDir()}, &out); code != 1 || !strings.Contains(out.String(), "no game package, Unity build or Twee story file in it") {
+	if code := checkFiles([]string{"-v", t.TempDir()}, &out); code != 1 || !strings.Contains(out.String(), "no game package, Unity build, or Twee or ink story file in it") {
 		t.Errorf("an empty folder: %d\n%s", code, out.String())
 	}
 }
@@ -263,7 +263,7 @@ func TestLooseFiles(t *testing.T) {
 	var out bytes.Buffer
 	for _, dir := range []string{loose, unpacked} {
 		out.Reset()
-		if code := checkFiles([]string{"-v", dir}, &out); code != 1 || out.String() != dir+": no game package, Unity build or Twee story file in it\n" {
+		if code := checkFiles([]string{"-v", dir}, &out); code != 1 || out.String() != dir+": no game package, Unity build, or Twee or ink story file in it\n" {
 			t.Errorf("check %s: %d\n%s", dir, code, out.String())
 		}
 	}

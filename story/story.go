@@ -527,7 +527,7 @@ func ParseLayered(r io.Reader, name string, derived io.Reader) (*Story, error) {
 	}
 	if s.Passages["Start"] != nil {
 		s.Start = "Start"
-	} else {
+	} else if s.Start = s.chatStart(); s.Start == "" {
 		for _, name := range s.Order {
 			if !special[name] {
 				s.Start = name

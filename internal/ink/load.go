@@ -87,6 +87,8 @@ type Program struct {
 	linear      bool
 	unsupported map[string]map[string]int // knot name ("" for the root) → kind → count
 
+	hosted bool // Hosted was called
+
 	// rt is what the runtime works out once per program (runtime.go).
 	rtOnce sync.Once
 	rt     *progInfo
@@ -158,6 +160,42 @@ func Load(data []byte) (*Program, error) {
 // Digest is the hex SHA-256 of the file as given to Load, its byte order
 // mark included.
 func (p *Program) Digest() string { return p.digest }
+
+// Hosted has p played for a host that acts on each line as it comes: tags
+// are left out of its text, not refused, and each Continue stops at its
+// line's end, even if no other follows, so that a variable set then is
+// seen by all that comes after, the next choices too. It must be called
+// before the program is first played.
+func (p *Program) Hosted() { p.hosted = true }
+
+// TopTags is the tags the file begins with, before anything else, as
+// the runtime's global tags are.
+func (p *Program) TopTags() []string {
+	at := p.Root
+	for len(at.Content) > 0 && at.Content[0].Kind == KContainer {
+		at = at.Content[0]
+	}
+	var out []string
+	var tag strings.Builder
+	in := false
+	for _, o := range at.Content {
+		switch {
+		case o.Kind == KTag:
+			out = append(out, strings.TrimSpace(o.Text))
+		case o.Kind == KCmd && o.Text == "#":
+			in = true
+		case o.Kind == KCmd && o.Text == "/#":
+			out, in = append(out, strings.TrimSpace(tag.String())), false
+			tag.Reset()
+		case in && o.Kind == KText:
+			tag.WriteString(o.Text)
+		case !in && (o.Kind == KNewline || o.Kind == KText && strings.TrimSpace(o.Text) == ""):
+		default:
+			return out
+		}
+	}
+	return out
+}
 
 // Knots lists the root's named-only children, in file order, without the
 // global declarations.

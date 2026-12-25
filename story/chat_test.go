@@ -485,3 +485,19 @@ func TestChatNoSwitchLoops(t *testing.T) {
 		t.Error("a loop with no lines ends without an error")
 	}
 }
+
+// Twine writes a story's passages in order of name, and its first in
+// StoryData.
+func TestChatTwineStart(t *testing.T) {
+	src := ":: StoryData\n{\n  \"format\": \"Harlowe\",\n  \"start\": \"Opening\"\n}\n\n:: Attic\n[ending Attic]\n\n:: Opening\n[chat Alice]\nAlice: Morning.\n[[Up|Attic]]\n"
+	st, err := Parse(strings.NewReader(src+"\n:: StorySettings\nformat: chat\n"), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := chatLines(chatWalk(t, st, "", 0)); len(got) != 1 || got[0] != "**Alice:** Morning." {
+		t.Errorf("%q", got)
+	}
+	if st, err = Parse(strings.NewReader(src), "x"); err != nil || st.Start != "Attic" {
+		t.Errorf("without the switch: %v, %v", st, err)
+	}
+}
