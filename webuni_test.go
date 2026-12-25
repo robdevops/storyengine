@@ -418,6 +418,23 @@ console.log(JSON.stringify(out));`
 	}
 }
 
+// TestWebUniShelfRedraws: a profile seen again shows what the story put on it
+// in the place of something it took away.
+func TestWebUniShelfRedraws(t *testing.T) {
+	var got []string
+	webParts(t, []string{"function uniShelve(", "const uniOpenTo = ", "function uniShelf(", "function uniProfileDraw("}, `
+const media = ["one", "two"].map((ref) => ({ ref, kind: "story", who: 0, parts: [] })), node = () => ({ on: true, show() {}, kids: [], add() {}, drop() { row.length = 0; } }), row = [], out = [];
+const pre = node(); pre.up = node(); const ui = { node: (c, p) => (p === "place" ? pre : node()), ref: () => null, say() {}, put() {}, copy: () => ({ n: node(), v: {} }) }, shelf = { v: { stories: { prefab: "place" } } };
+const UC = { lang: "en", ui, V: { who: { v: { relationField: {}, statusField: {} } }, shelf }, S: { prof: {} }, E: { fileOf: () => ({}) }, P: {}, st: { game: { media, people: [{ open: true }] } } };
+for (const f of ["pictures", "videos", "audios", "links"]) shelf.v[f] = {};
+const uniOn = () => {}, uniPic = () => null, uniIcon = () => null, uniName = () => "Alice", uniText = () => "", uniWords = () => {}, uniMediaIn = (r, e, m) => row.push(m.ref);
+uniShelve({ w: 0, m: 0 }); uniProfileDraw(0); out.push(row.join()); uniShelve({ w: 0, m: 0, off: true }); uniShelve({ w: 0, m: 1 }); uniProfileDraw(0); out.push(row.join());
+console.log(JSON.stringify(out));`, &got)
+	if want := []string{"one", "two"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 // TestWebUniThemes checks which of a game's themes can be picked, and that
 // the one a save names, or else the game's own first one, is used over the
 // plain settings.
