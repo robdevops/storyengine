@@ -156,8 +156,8 @@ type play struct {
 	Look      int          `json:"look,omitempty"`
 	ViewClip  bool         `json:"viewClip,omitempty"`
 	lookSince time.Time    // when Look began to wait: not kept
-	// mediaSeen is the chapter, from 1, whose videos were seen to be
-	// there, those of the one after it then asked for.
+	// mediaSeen is the chapter, from 1, whose videos were seen to need no
+	// download.
 	mediaSeen int
 	// ch is the chat whose States table the play's marks keep their
 	// states in, once known (stateChatLocked): not kept. loading is
@@ -2274,9 +2274,6 @@ func (s *server) tick(chat string) {
 		}
 	}
 	fast := s.fastLocked(chat, p)
-	if !fast {
-		s.mediaEarlyLocked(p)
-	}
 	switch {
 	case len(p.Lines) > 0 && isDraftLine(p.Lines[0]):
 		line := p.Lines[0]

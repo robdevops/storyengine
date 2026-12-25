@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -255,8 +256,8 @@ func (r *rig) mediaPosts(d time.Duration) (texts, labels, data []string) {
 }
 
 const (
-	mediaWaitText = "_[Downloading this episode's videos, about 2 MB. Check back later: the story waits for them.]_"
-	mediaHereText = "_[The videos are here. The story goes on.]_"
+	mediaWaitText = "_[Please wait: the story will continue when this episode is downloaded (about 2 MB).]_"
+	mediaHereText = "_[The episode is downloaded. The story continues.]_"
 	mediaFullText = "_[The videos for this episode need 500 MB of free disk space, and there isn't that much. Some of the story is only in them.]_"
 	mediaFailText = "_[The videos for this episode couldn't be downloaded. Some of the story is only in them.]_"
 	secondChapter = "Bye Bob"
@@ -268,7 +269,9 @@ func hasLine(posts []string, text string) bool {
 
 // goesOn is whether posts are the second chapter's, saying nothing of
 // videos.
-func goesOn(posts []string) bool { return hasLine(posts, secondChapter) && !hasLine(posts, "videos") }
+func goesOn(posts []string) bool {
+	return hasLine(posts, secondChapter) && !hasLine(posts, "videos") && !hasLine(posts, "download")
+}
 
 // TestMediaDownload: a play reaching a chapter whose video isn't there
 // waits, saying so, while the chapter's own zip is downloaded, as the
@@ -358,6 +361,13 @@ func TestMediaEarlier(t *testing.T) {
 func TestMediaRestart(t *testing.T) {
 	s := newMediaSite(t)
 	r := mediaRig(t, s)
+	var gone atomic.Bool // whether the first engine is, which then writes no more
+	r.s.media.write = func(w *os.File, b []byte) (int, error) {
+		if gone.Load() {
+			return 0, errors.New("gone")
+		}
+		return w.Write(b)
+	}
 	stop := make(chan struct{})
 	s.set(func(w http.ResponseWriter, q *http.Request) bool { return s.startZip(w, q, stop) })
 	r.toChapter(t)
@@ -366,11 +376,7 @@ func TestMediaRestart(t *testing.T) {
 		st, err := os.Stat(r.mediaFile() + partExt)
 		return err == nil && st.Size() == 1000
 	})
-	old := r.s.media
-	old.mu.Lock()
-	old.stop() // as if it were gone
-	old.queue = nil
-	old.mu.Unlock()
+	gone.Store(true)
 	close(stop)
 	r.restart(nil)
 	r.media(s)
@@ -494,107 +500,51 @@ func TestMediaFails(t *testing.T) {
 	}
 }
 
-// TestMediaEarly: the next chapter's videos are downloaded while a play
-// is in the one before, saying nothing, and so when they can't be; they
-// are then tried again once it is reached. A play that goes on without
-// videos downloads none.
-func TestMediaEarly(t *testing.T) {
+// TestMediaOnlyThen: while a play is in the chapter before, nothing is
+// asked for.
+func TestMediaOnlyThen(t *testing.T) {
 	s := newMediaSite(t)
 	r := mediaRig(t, s)
 	r.begin(t)
-	var data []string
 	for range 60 {
-		posts, _, d := r.mediaPosts(time.Second)
-		if len(d) > 0 {
-			data = d
-		}
-		if hasLine(posts, "videos") {
+		if posts, _, _ := r.mediaPosts(time.Second); hasLine(posts, "download") {
 			t.Fatalf("said: %q", posts)
 		}
 	}
-	r.press(data[0], aliceDM, alice)
-	if err := r.fetched(t); err != nil {
-		t.Fatal(err)
-	}
-	if posts, _, _ := r.mediaPosts(time.Minute); hasLine(posts, "videos") {
-		t.Errorf("said: %q", posts)
-	}
-	n := len(s.asked())
-	r.toChapter(t)
-	if posts, _, _ := r.mediaPosts(time.Minute); !goesOn(posts) || len(s.asked()) != n {
-		t.Errorf("once reached: %q", posts)
-	}
-
-	for _, without := range []bool{false, true} {
-		s = newMediaSite(t)
-		r = mediaRig(t, s)
-		s.set(func(w http.ResponseWriter, _ *http.Request) bool { w.WriteHeader(403); return true })
-		p, e := r.begin(t)
-		if e == nil {
-			t.Fatal("no engine")
-		}
-		p.NoMedia = without
-		if posts, _, _ := r.mediaPosts(5 * time.Second); hasLine(posts, "videos") {
-			t.Errorf("said: %q", posts)
-		}
-		if without {
-			if r.s.media.look(r.mediaFile()) != nil {
-				t.Error("downloads for a play that goes on without")
-			}
-			continue
-		}
-		if r.fetched(t) == nil {
-			t.Error("it doesn't fail")
-		}
-		s.set(nil)
-		r.toChapter(t)
-		if posts, _, _ := r.mediaPosts(time.Second); len(posts) == 0 || posts[0] != mediaWaitText {
-			t.Errorf("once reached: %q", posts)
-		}
+	if got := s.asked(); len(got) != 0 || r.s.media.look(r.mediaFile()) != nil {
+		t.Errorf("asked %q", got)
 	}
 }
 
-// TestMediaOrder: one is downloaded at a time, one a play waits for
-// before the others: an early one breaks off for it, to go on after it.
+// TestMediaOrder: one is downloaded at a time, as they were asked for,
+// and one two chats wait for once.
 func TestMediaOrder(t *testing.T) {
 	s := newMediaSite(t)
 	f := s.fetcher(t.Logf)
-	never := make(chan struct{})
-	first := true
+	more := make(chan struct{})
 	s.set(func(w http.ResponseWriter, q *http.Request) bool {
-		s.mu.Lock()
-		cut := first && strings.HasSuffix(q.URL.Path, "/early.zip")
-		first = first && !cut
-		s.mu.Unlock()
-		if cut {
-			select {
-			case <-never:
-			case <-q.Context().Done():
-			}
-			return true
+		if !strings.HasSuffix(q.URL.Path, ".zip") {
+			return false
 		}
-		if strings.HasSuffix(q.URL.Path, ".zip") {
-			w.Write(s.zip)
-			return true
-		}
-		return false
+		<-more
+		w.Write(s.zip)
+		return true
 	})
-	defer close(never)
 	dir := t.TempDir()
-	job := func(name string, waited bool) mediaJob {
-		return mediaJob{mediaFrom: mediaFrom{base: nct.MediaHost + "/base/"}, path: name, mb: 1, to: filepath.Join(dir, name), waited: waited}
+	job := func(name string) mediaJob {
+		return mediaJob{mediaFrom: mediaFrom{base: nct.MediaHost + "/base/"}, path: name, mb: 1, to: filepath.Join(dir, name)}
 	}
-	f.start(job("early.zip", false))
+	f.start(job("one.zip"))
+	f.start(job("two.zip"))
+	f.start(job("one.zip")) // another chat's: the same one
 	waitFor(t, "the first request", func() bool { return len(s.asked()) == 1 })
-	f.start(job("late.zip", false))
-	f.start(job("now.zip", true))
-	f.start(job("now.zip", true)) // another chat's: the same one
-	waitFor(t, "all of them", func() bool { j := f.look(filepath.Join(dir, "late.zip")); return j != nil && j.done })
+	close(more)
+	waitFor(t, "both of them", func() bool { j := f.look(filepath.Join(dir, "two.zip")); return j != nil && j.done })
 	var got []string
 	for _, q := range s.asked() {
 		got = append(got, strings.Fields(q)[0])
 	}
-	if want := []string{"/base/early.zip", "/base/now.zip", "/base/early.zip", "/base/late.zip"}; !slices.Equal(got, want) {
+	if want := []string{"/base/one.zip", "/base/two.zip"}; !slices.Equal(got, want) {
 		t.Errorf("asked %q", got)
 	}
 }
@@ -656,8 +606,7 @@ func mediaEnv(v string) func(string) string {
 }
 
 // TestMediaExpire: a zip the engine downloaded, finished or not, goes
-// once it is 30 days unused and no play is at its chapter or the one
-// before; one put there by hand never does, nor any if a play's place
+// once it is 30 days unused and no play is at its chapter; one put there by hand never does, nor any if a play's place
 // isn't known.
 func TestMediaExpire(t *testing.T) {
 	s := newMediaSite(t)
@@ -688,8 +637,7 @@ func TestMediaExpire(t *testing.T) {
 		"nobody plays":        {age: 31 * days, note: true, size: 3},
 		"used lately":         {age: 29 * days, note: true, size: 3, want: true},
 		"at its chapter":      {play: at(5), age: 31 * days, note: true, size: 3, want: true},
-		"at the one before":   {play: at(4), age: 31 * days, note: true, size: 3, want: true},
-		"two before":          {play: at(3), age: 31 * days, note: true, size: 3},
+		"before it":           {play: at(4), age: 31 * days, note: true, size: 3},
 		"past it":             {play: at(6), age: 31 * days, note: true, size: 3},
 		"a place not known":   {play: &lost, age: 31 * days, note: true, size: 3, want: true},
 		"of a story not read": {play: &gone, age: 31 * days, note: true, size: 3, want: true},
@@ -796,7 +744,7 @@ func TestMediaGet(t *testing.T) {
 		if x.at == "" {
 			x.at = at
 		}
-		err := f.get(context.Background(), x.at, &mediaJob{to: to, mb: 1, chapter: 7})
+		err := f.get(x.at, &mediaJob{to: to, mb: 1, chapter: 7})
 		b, _ := os.ReadFile(to)
 		if x.want != "" {
 			if err == nil || !strings.Contains(err.Error(), x.want) || b != nil {
@@ -811,14 +759,14 @@ func TestMediaGet(t *testing.T) {
 	s.set(nil)
 	j := &mediaJob{to: filepath.Join(t.TempDir(), "a.zip"), mb: 1}
 	f.free = func(string) (int64, bool) { return 40e6, true }
-	if err := f.get(context.Background(), at, j); !errors.As(err, new(mediaNoSpace)) {
+	if err := f.get(at, j); !errors.As(err, new(mediaNoSpace)) {
 		t.Errorf("no room for it: %v", err)
 	}
 	f.free, f.stall = func(string) (int64, bool) { return 0, false }, 20*time.Millisecond
 	hold := make(chan struct{})
 	defer close(hold)
 	s.set(func(http.ResponseWriter, *http.Request) bool { <-hold; return true })
-	if err := f.get(context.Background(), at, j); err == nil {
+	if err := f.get(at, j); err == nil {
 		t.Error("a server that never answers")
 	}
 }
