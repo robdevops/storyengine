@@ -184,6 +184,9 @@ the app's times, day or night.
   no other is, whatever comes in, until the page has been in view again.
   Reminders are the exception: of a question left open, or after an
   ending, each is shown when due, in place of the one before it.
+- **With the page in view** a chat story notifies of a message to another
+  chat than the open one, if its balloon goes away without a click. It
+  stays until that chat is opened.
 - **A tap** brings the page up, and in a chat story opens the message's
   chat.
 - **Separate**: the notification is of the line that came in, the last

@@ -26,7 +26,7 @@ public class Notes extends Plugin {
 
     @PluginMethod
     public void set(PluginCall call) {
-        NoteReceiver.set(getContext(), call.getArray("list", new JSArray()));
+        NoteReceiver.set(getContext(), call.getArray("list", new JSArray()), call.getBoolean("keep", false));
         call.resolve();
     }
 

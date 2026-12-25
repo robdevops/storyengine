@@ -22,24 +22,29 @@ public class NoteReceiver extends BroadcastReceiver {
     private static final String LIST = "list", CHANNEL = "messages";
     private static final int ID = 1;
 
-    static synchronized void set(Context c, JSONArray list) {
-        c.getSystemService(NotificationManager.class).cancel(ID);
-        plan(c, list);
+    // keep: the one shown stays until the list's next takes its place.
+    static synchronized void set(Context c, JSONArray list, boolean keep) {
+        if (!keep) c.getSystemService(NotificationManager.class).cancel(ID);
+        next(c, list);
     }
 
     @Override
     public void onReceive(Context c, Intent in) {
         synchronized (NoteReceiver.class) {
             try {
-                JSONArray list = new JSONArray(kept(c).getString(LIST, "[]"));
-                JSONObject due = null;
-                while (list.length() > 0 && list.getJSONObject(0).getLong("at") <= System.currentTimeMillis()) due = (JSONObject) list.remove(0);
-                if (due != null) show(c, due);
-                plan(c, list);
+                next(c, new JSONArray(kept(c).getString(LIST, "[]")));
             } catch (JSONException e) {
                 plan(c, new JSONArray());
             }
         }
+    }
+
+    // Shows the last of those due by now, and plans the rest.
+    private static void next(Context c, JSONArray list) {
+        JSONObject due = null;
+        while (list.length() > 0 && list.optJSONObject(0).optLong("at") <= System.currentTimeMillis()) due = (JSONObject) list.remove(0);
+        if (due != null) show(c, due);
+        plan(c, list);
     }
 
     private static SharedPreferences kept(Context c) {

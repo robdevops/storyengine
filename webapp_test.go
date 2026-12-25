@@ -106,3 +106,24 @@ globalThis.Capacitor = { addListener() {}, nativePromise: async (p, m, o) => { i
 		}
 	}
 }
+
+// TestWebMissed checks the notification of a message whose balloon went
+// untouched: one, of the message's chat, until it is cleared, and none with
+// the page away, with notifications off or without the permission.
+func TestWebMissed(t *testing.T) {
+	script := webCode(t, []string{"function csMissed("}) + `
+const out = [], window = { Notification: 1 }, Notification = { permission: "granted" }, document = { hidden: false }, NT = { open: null, here: null }, G = { gameId: "gate" };
+const oneLine = (s) => s, notifyText = (s) => s, notifyIcon = () => "", CHATLOOK = { brief: (m) => m.text }, notifyMode = () => mode; let mode = "off", now = [];
+const notifyShow = (title, o) => { now.push(title + " / " + o.body + " / " + o.data); NT.open = 1; NT.here = null; };
+const say = () => { now = []; csMissed({ id: "Keepers", title: "The keepers", group: true }, { who: "Bob", text: "Hello?" }); out.push([...now, String(NT.here)]); };
+say(); mode = "grouped"; document.hidden = true; say(); document.hidden = false; Notification.permission = "denied"; say();
+Notification.permission = "granted"; say(); say();
+console.log(JSON.stringify(out));
+`
+	var got [][]string
+	webChat(t, script, &got)
+	want := [][]string{{"null"}, {"null"}, {"null"}, {"The keepers / Bob: Hello? / Keepers", "Keepers"}, {"Keepers"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

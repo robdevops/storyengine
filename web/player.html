@@ -13469,7 +13469,7 @@ function updateDock(seq, k, now) {
    reminder, which takes its place. The setting is the app's own (its notification settings, see
    skdRoles), else the player's menu's, per game. Only while the page is open: no service worker, no buttons. */
 const APP = window.STORY_APP; // in the mobile app (mobile/app.js): its notifications, saves and default story
-const NT = { open: null, warned: false, seen: new Set(), icon: null, iconOf: null, endTimer: 0 };
+const NT = { open: null, here: null, warned: false, seen: new Set(), icon: null, iconOf: null, endTimer: 0 };
 // whether the app's settings have a row for its notifications: once they are read (skdRoles), the
 // "notify" role; before, whether their code names notifications at all
 function appNotifyRow() {
@@ -13524,7 +13524,7 @@ function notifyShow(title, o, open) {
   try {
     const n = new Notification(title, o);
     n.onclick = () => { try { window.focus(); } catch (e) { /* */ } n.close(); if (open) open(); };
-    NT.open = n;
+    NT.open = n; NT.here = null;
   } catch (e) { // (Chrome on Android shows them only from a service worker)
     if (!NT.warned) { NT.warned = true; toast(chatSay('noNotify', 'This browser shows no notifications from this page'), true); }
   }
@@ -13533,7 +13533,7 @@ function notifyShow(title, o, open) {
 // open: what a tap on it does, besides bringing the page up
 function notifyLines(items, reminder, open) {
   if (APP && CS.on) return; // (told ahead: csAhead)
-  if ((NT.open && !reminder) || !items.length || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
+  if ((NT.open && NT.here === null && !reminder) || !items.length || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
   const mode = notifyMode();
   if (mode === 'off') return;
   items = items.map((x) => ({ title: oneLine(x.who || (G.app && G.app.skin && G.app.skin.label) || G.title || 'Story'), body: notifyText(x.text) })).filter((x) => x.body);
@@ -13543,7 +13543,7 @@ function notifyLines(items, reminder, open) {
 }
 function notifyClear() {
   if (NT.open) { try { NT.open.close(); } catch (e) { /* */ } }
-  NT.open = null;
+  NT.open = NT.here = null;
 }
 // An engine's reminders after an ending (a scene-engine game's: its end notifications), as its app
 // schedules them when it goes to the background: from the moment the page is hidden (or the ending, if
@@ -20797,7 +20797,7 @@ function skinSheet(css, out, file) {
    log(id): [{id, k: say, picture, voice, video, location, sys, day or gap, who, me, text, file, time}], read: {id: how many
    were seen}, typing: {id: who}, wait: {who, text, from, until, back} or null, asks: [{chat, question, choices or null, pics: the files of those that are pictures, input or null}],
    end: {title, text, found, of, marks} or null, countdown, look: {id, own: a story's changes of it, or null}, url(file, kind), face(name), bio(name) if people have one,
-   answer(i, words), play(entry, done): plays a voice message, where url gives no address, mark(i), again(), foot: [[label, act]], settings(), changed(). */
+   answer(i, words), play(entry, done): plays a voice message, where url gives no address, mark(i), again(), foot: [[label, act]], settings(), changed(), and missed(chat, message), of one whose balloon went untouched. */
 const CHATLOOK = (() => {
   const ID = (n) => document.getElementById(n), root = ID("cs"), esc = escHtml;
   const wide = matchMedia("(min-width:760px)"), night = matchMedia("(prefers-color-scheme:dark)");
@@ -20994,7 +20994,7 @@ const CHATLOOK = (() => {
     if (ID("csBan")) ID("csBan").remove(); clearTimeout(banT); if (open == null && !wide.matches) return;
     const b = document.createElement("button"); b.id = "csBan"; b.dataset.open = numOf(c.id);
     b.innerHTML = `${icon(c, 44)}<span><b>${esc(c.title)}</b><i>${c.group && m.who ? esc(m.who) + ": " : ""}${esc(brief(m))}</i></span>`;
-    root.append(b); banT = setTimeout(() => b.remove(), 4500);
+    root.append(b); const was = M; banT = setTimeout(() => { b.remove(); if (M === was && M.missed && open !== c.id && (open != null || wide.matches) && (M.read[c.id] || 0) < M.log(c.id).length) M.missed(c, m); }, 4500);
   }
 
   /* answering: words shared with one choice pick it */
@@ -21423,7 +21423,13 @@ function csAgain(path) {
 }
 function csShow() { if (!CS.on) return; const away = !$("#start").hidden; CHATLOOK.hide(away); if (away) { clearTimeout(CS.timer); clearTimeout(CS.reminder); csSave(); } else { csMusic(); csRun(); } }
 addEventListener("pagehide", csSave);
-document.addEventListener("visibilitychange", () => { if (CS.on && $("#start").hidden) { if (!document.hidden) return csRun(); csSave(); if (APP) APP.ahead(notifyMode() === "off" ? [] : csAhead()); } });
+document.addEventListener("visibilitychange", () => { if (CS.on && $("#start").hidden) { if (!document.hidden) return csRun(); csSave(); if (APP) APP.ahead(notifyMode() === "off" ? [] : csAhead(), NT.here !== null); } });
+// A message come to another chat than the open one, its balloon gone untouched: a notification, with the page in view,
+// until its chat is opened. One at a time, too, but the next to come while the page is away takes its place.
+function csMissed(c, m) {
+  if (document.hidden || NT.open || notifyMode() === "off" || !("Notification" in window) || Notification.permission !== "granted") return;
+  notifyShow(oneLine(c.title), { body: notifyText((c.group ? m.who + ": " : "") + CHATLOOK.brief(m)), icon: notifyIcon(), tag: "story-" + G.gameId, renotify: true, data: c.id }, () => csGo(c.id)); if (NT.open) NT.here = c.id;
+}
 // A notification tapped: its chat, once the lines due by now are in.
 function csGo(chat) { csRun(); if (CS.on && csChat(chat)) CHATLOOK.jump(chat); }
 // What the app is to notify of while it is away, [{at, title, body, chat}] by time: the next message to come, and the
@@ -21456,7 +21462,7 @@ const CSM = {
   blob: (name) => csMedia(name).blob,
   face(n) { const p = CS.who.get(n); return p && p.file ? CSM.url(p.file, "picture") : null; },
   bio(n) { const p = CS.who.get(n); return p ? p.text : ""; },
-  answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; csSave(); },
+  answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; if (NT.here !== null && NT.here === CHATLOOK.at) notifyClear(); csSave(); }, missed: csMissed,
   get foot() { return [[word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], ...(APP && APP.only ? [] : [[word("other"), () => showStart("Choose the new story or game. The current one stays until the new one loads.")]])]; },
   settings() { chatSettings({ music: csHasMusic(), own: CS.skin.own, more: CSM.look.own && CSM.look.own.layout ? [CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } }))] : [], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
 };
