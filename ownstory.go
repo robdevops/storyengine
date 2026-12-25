@@ -170,7 +170,11 @@ func (m ownMedia) open(name string) (io.ReaderAt, int64, io.Closer, error) {
 			return r, n, c, nil
 		}
 	}
-	return openInFolder(m.dir, mediaDir+"/"+name)
+	r, n, c, err := openInFolder(m.dir, mediaDir+"/"+name)
+	if name == story.ChatSheet && errors.Is(err, story.ErrNoVideo) { // media goes first
+		return openInFolder(m.dir, name)
+	}
+	return r, n, c, err
 }
 
 // read reads the file name, of at most most bytes.
@@ -249,9 +253,14 @@ func (m ownMedia) wrong(kind, file string) string {
 		instead = ": the first letter of the name is shown"
 	}
 	switch {
+	case kind == "style" && errors.Is(err, story.ErrNoVideo): // a story need have none
+		return ""
 	case errors.Is(err, story.ErrNoVideo):
 		return "no such file in the story's media folder" + instead
 	case errors.Is(err, story.ErrLargeVideo):
+		if kind == "style" {
+			return "the file is over 256 KB" + instead
+		}
 		return fmt.Sprintf("the file is over %d MB", most>>20) + instead
 	case err != nil:
 		return "the file can't be read" + instead

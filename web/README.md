@@ -386,7 +386,7 @@ full example: drop that folder on the page.
 - **Files:** a story is one Twee or ink file and its `media` folder
   (pictures, voice messages, music, videos, fonts). Drop the folder, a
   `.zip` of it, or the files themselves. Of a folder,
-  media is read from its `media` folder. With several stories the player
+  media is read from its `media` folder, and `skin.css` from either. With several stories the player
   asks which one, and with several languages, which language, once.
   Translation files and media can also be dropped later, on
   the story that is open.
@@ -422,10 +422,11 @@ full example: drop that folder on the page.
   (*uMessage*, *Whazzup*, *Bookface*, *InstaSham*, *WeGossip*,
   *Crapchat*, *Telegrim* and *Xitter*), each with a layout and a doodle
   of its own, and the story's own, if its
-  settings make one ([A skin](../docs/FORMAT.md#a-skin)); a story starts
-  with its own. What the reader picks is kept. Its own can have a
-  [style sheet](../docs/FORMAT.md#a-style-sheet), which reaches the chats
-  only and loads nothing from elsewhere; the gear is then outside them, at
+  settings or a `skin.css` in its folder or `media` make one
+  ([A skin](../docs/FORMAT.md#a-skin)); a story starts
+  with its own. What the reader picks is kept. The
+  [style sheet](../docs/FORMAT.md#a-style-sheet) reaches the chats
+  only and loads nothing from elsewhere; with one, the gear is then outside them, at
   the top right.
 - **If the story file changes** while it is being played, the play goes on
   from the last place the new file still has.

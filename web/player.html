@@ -20186,7 +20186,7 @@ const CHATS = (() => {
   }
 
   // The settings of a story's look, which readSkin reads.
-  const SKIN = /^(?:skin(?: name)?|bubbles|pictures|(?:text|title) font|(?:message|sent|choice) sound|stylesheet|layout|(?:light|dark) .+)$/;
+  const SKIN = /^(?:skin(?: name)?|bubbles|pictures|(?:text|title) font|(?:message|sent|choice) sound|layout|(?:light|dark) .+)$/;
 
   /* A story to play, of a source. A play st is {at: the script, path, open, ask, mark, chat, last, told, groups, day,
      dawn: the day the next step opens with, begun: a message was shown, clock: the story's own, in seconds from its first midnight}; play() takes a step and reads on to where it stops. */
@@ -20699,7 +20699,8 @@ function chatFont(name) {
   document.fonts.add(face); face.load().catch(() => {});
 }
 
-/* A story's skin, of its settings [[key, value]]: {id: the look it starts with, own: what it changes of it, or null if
+const SHEET = "skin.css"; // a story's style sheet, used if it is there: in its media folder, or beside the story
+/* A story's skin, of its settings [[key, value]] and its style sheet: {id: the look it starts with, own: what it changes of it, or null if
    nothing}. What they can't be is left out and told in notes. have: whether the media folder has a file of a kind. */
 function readSkin(set, title, have) {
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), notes = [], own = { name: "", light: {}, dark: {}, fonts: {}, sounds: {}, bubbles: "", pictures: "", sheet: "", layout: "" };
@@ -20709,7 +20710,6 @@ function readSkin(set, title, have) {
     if (k === "skin") { if (has(LOOKS, lo)) id = lo; else why = `"${v}" is no skin, so it is the default one; there are ${Object.keys(LOOKS).join(", ")}`; }
     else if (k === "skin name") { own.name = v.slice(0, 40); any = any || !!v; }
     else if (k === "bubbles" || k === "pictures") { if (has(LOOK_SHAPES, lo)) own[k] = lo; else why = `"${v}" isn't ${Object.keys(LOOK_SHAPES).join(", ")}`; }
-    else if (k === "stylesheet") { if (have(v, "style")) own.sheet = v; else why = `"${v}" isn't a style sheet in the media folder`; }
     else if (k === "layout") { if (lo === "log") own.layout = lo; else why = `"${v}" isn't log, the only one there is`; }
     else if (b === "font" || b === "sound") { if (have(v, b)) own[b + "s"][a] = v; else why = `"${v}" isn't a ${b} file in the media folder`; }
     else {
@@ -20718,6 +20718,7 @@ function readSkin(set, title, have) {
     }
     if (why) notes.push(k + ": " + why); else if (k !== "skin" && k !== "skin name") any = true;
   }
+  if (have(SHEET, "style")) { own.sheet = SHEET; any = true; }
   own.name = own.name || title;
   return { id, own: any ? own : null, notes };
 }
@@ -21211,8 +21212,9 @@ async function chatGather(list, progress) {
   let x = found[0]; if (found.length > 1) x = found[await ask(chatGuess("whichStory"), found.map((y, i) => ({ label: titled(y), value: i })))];
   const files = new Map(), names = new Set(x.s.langs.map((v) => v.name)), under = x.dir ? x.dir + "/" : "", media = under + "media/";
   for (const f of x.fs) { const n = baseName(f.path); if (names.has(n)) await keep(files, "cst/" + n, f); }
-  // its media: of its folder, only what is in the folder media, as storyengine; files dropped loose are taken too
-  for (const f of all) { const e = extOf(f.path); if (!Object.values(CHAT_MEDIA).flat().includes(e)) continue; if (dirOf(f.path) + "/" === media || (!x.dir && !f.path.includes("/"))) await keep(files, "cst/media/" + baseName(f.path), f); }
+  // its media: of its folder, only what is in the folder media, as storyengine, and the style sheet; files dropped loose are taken too
+  const last = (f) => dirOf(f.path) + "/" === media; // (so that media's own come before others of the name)
+  for (const f of all.sort((a, b) => last(a) - last(b))) { const e = extOf(f.path); if (!Object.values(CHAT_MEDIA).flat().includes(e)) continue; if (last(f) || f.path === under + SHEET || (!x.dir && !f.path.includes("/"))) await keep(files, "cst/media/" + baseName(f.path), f); }
   for (const n of notes) toast(n, true);
   return files;
 }
@@ -21258,7 +21260,7 @@ async function startChat(files, stored) {
   const media = new Map(); for (const [n, f] of files) if (n.startsWith("cst/media/")) { const k = await chatMediaKind(f.blob, n); if (k) media.set(n.slice(10), { kind: k, blob: f.blob, url: null }); }
   Object.assign(CS, { on: true, files, media, S, id, code: v.code, raw: v.raw });
   const there = (n, kind) => { const m = csMedia(n); return !!m && m.kind === kind; };
-  CS.skin = readSkin(S.skin, S.title.slice(0, 40), there); CS.notes = [...notes, ...CS.skin.notes, ...S.faces.filter((n) => !there(n, "picture")).map((n) => `[profile ${n}]: no such picture in the media folder`)];
+  CS.skin = readSkin(S.skin, S.title.slice(0, 40), there); CS.notes = [...notes, ...CS.skin.notes, ...(files.has("cst/media/" + SHEET) && !media.has(SHEET) ? [SHEET + ": it is over 256 KB, so the skin is shown without it"] : []), ...S.faces.filter((n) => !there(n, "picture")).map((n) => `[profile ${n}]: no such picture in the media folder`)];
   document.documentElement.lang = v.code || "en"; document.title = S.title || "Story player";
   S.skip = !csDelays();
   let kept = null; try { kept = JSON.parse(lsGet("play:" + id) || "null"); } catch (e) { kept = null; }

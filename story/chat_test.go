@@ -560,11 +560,11 @@ func TestChatProfile(t *testing.T) {
 // Check names the settings of a story's look that can't be.
 func TestChatSkin(t *testing.T) {
 	for set, want := range map[string]string{
-		"skin: Whazzup\nskin name: Greenhouse\nlight background: e6ecd9\nDark Bubble Text: #FFF\nlight mineText: 000\nbubbles: soft\npictures: round\ntext font: hand.woff2\nsent sound: tap.mp3\nchoice sound: tap.mp3\nlayout: log\nstylesheet: skin.css": "",
+		"skin: Whazzup\nskin name: Greenhouse\nlight background: e6ecd9\nDark Bubble Text: #FFF\nlight mineText: 000\nbubbles: soft\npictures: round\ntext font: hand.woff2\nsent sound: tap.mp3\nchoice sound: tap.mp3\nlayout: log": "",
 		"skin: chatty": `skin: "chatty" is no skin`, "bubbles: oval": `bubbles: "oval" isn't round, soft, square`,
 		"light sky: fff": `light sky: no colour is called "sky"`, "dark mine: red": `dark mine: "red" isn't a colour`, "dark mine:": "in ink, with no #",
 		"title font: hand.css": `title font: "hand.css" isn't a font file's name`, "message sound: gone.mp3": "message sound: gone.mp3: gone",
-		"stylesheet: skin.txt": `stylesheet: "skin.txt" isn't`, "layout: grid": `layout: "grid" isn't log`,
+		"layout: grid": `layout: "grid" isn't log`,
 	} {
 		st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\n"+set+"\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending Done]\n"), "x")
 		if err != nil {
@@ -585,7 +585,7 @@ func TestChatStylesheetPassage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := st.Engine.(*ChatEngine).Check(false); len(got) != 1 || !strings.Contains(got[0], `"Look"`) || !strings.Contains(got[0], "stylesheet: skin.css") || st.Passages["Look"] != nil {
+	if got := st.Engine.(*ChatEngine).Check(false); len(got) != 1 || !strings.Contains(got[0], `"Look"`) || !strings.Contains(got[0], "skin.css, beside the story") || st.Passages["Look"] != nil {
 		t.Errorf("%q", got)
 	}
 }
@@ -736,7 +736,12 @@ Me: %s
 	}
 
 	st := parse(t, fmt.Sprintf(src, "<<img gone.png>>", "<<audio gone.mp3>>", "<<img two words.png>>Look"))
-	st.Engine.(*ChatEngine).Media = func(kind, file string) string { return "no such file" }
+	st.Engine.(*ChatEngine).Media = func(kind, file string) string {
+		if kind == "style" {
+			return ""
+		}
+		return "no such file"
+	}
 	pictures, sounds := st.Engine.Assets()
 	if !slices.Equal(pictures, []string{"gone.png"}) || !slices.Equal(sounds, []string{"gone.mp3"}) {
 		t.Errorf("assets %q, %q", pictures, sounds)

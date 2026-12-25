@@ -98,7 +98,7 @@ func (c *tweeChat) Lines() []ChatLine { return c.lines() }
 func (c *tweeChat) Check(each bool) []string {
 	out := c.s.check(each)
 	for _, name := range c.s.sheets {
-		out = append(out, fmt.Sprintf("%q: a passage tagged stylesheet is ignored: the story's style sheet is a file in its media folder, named in the settings, as in stylesheet: skin.css", clip(name)))
+		out = append(out, fmt.Sprintf("%q: a passage tagged stylesheet is ignored: the story's style sheet is a file, skin.css, beside the story or in its media folder", clip(name)))
 	}
 	return out
 }

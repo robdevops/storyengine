@@ -47,6 +47,11 @@ func (e *ChatEngine) Check(each bool) []string {
 			out = append(out, s[0]+": "+why)
 		}
 	}
+	if e.Media != nil {
+		if why := e.Media("style", ChatSheet); why != "" {
+			out = append(out, ChatSheet+": "+why)
+		}
+	}
 	for _, l := range lines {
 		ev := readChat(l.Text, e.speaks, e.chats...)
 		switch ev.kind {
@@ -150,6 +155,9 @@ var (
 	chatFont   = regexp.MustCompile(`(?i).\.(?:woff2?|ttf|otf)$`)
 )
 
+// ChatSheet is the name of a story's style sheet, which it need not have.
+const ChatSheet = "skin.css"
+
 // badSkin is what is wrong with a setting of the story's look, "" if
 // nothing is.
 func (e *ChatEngine) badSkin(k, v string) string {
@@ -172,8 +180,6 @@ func (e *ChatEngine) badSkin(k, v string) string {
 			return fmt.Sprintf("%q is no skin, so it is the default one; there are %s", clip(v), strings.Join(chatSkins, ", "))
 		}
 	case k == "skin name":
-	case k == "stylesheet":
-		return file("style", "a style sheet", strings.HasSuffix(strings.ToLower(v), ".css"))
 	case k == "layout":
 		if strings.ToLower(v) != "log" {
 			return fmt.Sprintf("%q isn't log, the only one there is", clip(v))

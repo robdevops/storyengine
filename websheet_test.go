@@ -192,8 +192,22 @@ func TestOwnSheet(t *testing.T) {
 	}
 	for _, bad := range []string{strings.Repeat("a{}\n", 1<<16) + "b{}", "a{}\x00", "\xff"} {
 		writeFiles(t, filepath.Join(dir, "media"), map[string]string{"skin.css": bad})
-		if out, _ := checkOut(dir, "-v"); !strings.Contains(out, "skin.css") {
+		if out, _ := checkOut(dir, "-v"); !strings.Contains(out, "skin.css: the file is") {
 			t.Errorf("%.8q: %s", bad, out)
+		}
+	}
+	// Beside the story, it is read only if media has none.
+	writeFiles(t, dir, map[string]string{"skin.css": "a{}"})
+	if out, _ := checkOut(dir, "-v"); !strings.Contains(out, "skin.css: the file is") {
+		t.Errorf("both: %s", out)
+	}
+	for body, bad := range map[string]bool{"a{}": false, "\xff": true} {
+		if err := os.RemoveAll(filepath.Join(dir, "media", "skin.css")); err != nil {
+			t.Fatal(err)
+		}
+		writeFiles(t, dir, map[string]string{"skin.css": body})
+		if out, _ := checkOut(dir, "-v"); strings.Contains(out, "skin.css") != bad {
+			t.Errorf("beside, %q: %s", body, out)
 		}
 	}
 }

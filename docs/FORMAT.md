@@ -1593,7 +1593,6 @@ message sound: tap.mp3
 | `text font`, `title font` | WOFF2, WOFF, TTF or OTF, up to 2 MB |
 | `message sound`, `sent sound`, `choice sound` | For a message that comes, one that is sent, and choices that appear: MP3, up to 2 MB |
 | `layout` | `log`: one column of text in place of a list of chats, with no header, and the choices under it. The messages of all chats are in it, in order, so it suits a story with one chat |
-| `stylesheet` | A style sheet, a `.css` file up to 256 KB ([below](#a-style-sheet)) |
 
 The colours: `background`, `panel`, `text`, `muted` (small text), `line`,
 `button`, `bubble` and `bubble text` (others' messages), `mine` and
@@ -1601,18 +1600,20 @@ The colours: `background`, `panel`, `text`, `muted` (small text), `line`,
 notice), `active` (links, who is online), `wait` and `wait text` (a
 wait's card).
 
-Fonts, sounds and the style sheet are read from `media` only. A setting that can't be is
+Fonts and sounds are read from `media` only. A setting that can't be is
 left out, with a note on opening the story, and `storyengine check` says
 so. The reader can pick another skin at any time, and keeps it. People's
 pictures are in [`[profile …]` lines](#messages-and-bracket-lines).
 
 ### A style sheet
 
-`stylesheet: skin.css` gives the story's own skin a style sheet from
-`media`, so that it can look nothing like a messenger.
-[An example](../testdata/field-notes) is a page of a notebook. It is
-written the same way in Twee and ink, and goes on top of `skin`; a skin
-the reader picks instead is shown without it. A Twee passage tagged
+A file named `skin.css`, up to 256 KB, in `media` or beside the story,
+gives the story a skin of its own with that style sheet, so that it can
+look nothing like a messenger. No setting names it: it is used if it is
+there, the one in `media` if both are, by every story in the folder.
+[An example](../testdata/field-notes) is a page of a notebook. It
+goes on top of `skin`; a skin the reader picks instead is shown without
+it. The pictures and fonts it uses are in `media`. A Twee passage tagged
 `stylesheet`, where Twine keeps its own, is ignored.
 
 These classes are the parts it can style, and will stay. Tags and

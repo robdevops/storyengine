@@ -5,7 +5,6 @@ Field notes
 format: chat
 skin name: Notebook
 layout: log
-stylesheet: skin.css
 light background: f4eedd
 light text: 2b2a33
 light panel: fffdf6
