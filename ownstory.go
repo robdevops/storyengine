@@ -149,6 +149,7 @@ func readOwn(v variant) (*story.Story, error) {
 		st.Sound = &story.Sound{Open: m.clip}
 		st.Videos = &story.Videos{Open: m.read}
 		e.Media = m.wrong
+		e.Lang, _ = langOf(v.id)
 	}
 	return st, nil
 }

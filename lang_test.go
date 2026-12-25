@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/robdevops/signalbot/addon"
+	"github.com/robdevops/storyengine/story"
 )
 
 // The variants of the language tests' story, by id: one title, a line in
@@ -513,5 +515,23 @@ func TestLangQuestionLeavesStoryReplies(t *testing.T) {
 	r.c.tool(replyTool, map[string]string{"text": "de"}, from(aliceDM, alice, r.clock.Now()))
 	if p := r.chatState(aliceDM).Play; p == nil || p.Story != "tale_de" {
 		t.Fatalf("the language answer didn't start the story: %+v", p)
+	}
+}
+
+// Every language a story can be in has words for a chat story's busy line.
+func TestChatBusyLangs(t *testing.T) {
+	for _, l := range langs {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "walk_"+l.code+".twee")
+		os.WriteFile(path, []byte(":: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: 1\n"+"[delay 45s]\n[ending 2]\n"), 0o600)
+		vs, _ := fileVariants(path)
+		st, err := readOwn(vs[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		turn, err := st.Engine.Step(nil, story.EngineStart, nil)
+		if err != nil || len(turn.Lines) != 2 || !strings.Contains(turn.Lines[1], "Alice") || (l.code != "en") != (turn.Lines[1] != "[Alice is busy]") {
+			t.Errorf("%s: %q, %v", l.code, turn.Lines, err)
+		}
 	}
 }

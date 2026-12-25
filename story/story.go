@@ -857,6 +857,9 @@ type ExtraStory struct {
 func (s *Story) Extra(i int) *Story {
 	if t := s.tweeChat(); t != nil {
 		x := t.s.Extra(i).asChat()
+		if e, ok := s.Engine.(*ChatEngine); ok {
+			x.Engine.(*ChatEngine).Lang = e.Lang
+		}
 		x.Picture, x.Sound, x.Videos = s.Picture, s.Sound, s.Videos
 		return x
 	}

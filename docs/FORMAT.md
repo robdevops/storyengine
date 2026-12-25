@@ -1401,7 +1401,7 @@ Alice: Its lantern is lit, though.
 
 :: Go
 Me: Go and see. I'll stay on the line.
-[Alice is busy 20m]
+[delay 25m]
 [group Garden keepers: Alice, Bob]
 Bob: Who left the gate open?
 [ending Three keepers]
@@ -1443,9 +1443,9 @@ Me: Go and see. I'll stay on the line.
 | `[chat Alice]` | What follows is in the private chat with Alice |
 | `[group Garden keepers: Alice, Bob]` | What follows is in that group, of those people. Later, `[group Garden keepers]` goes back to it |
 | `[Bob joined]`, `[Bob left]` | Someone comes into the group, or goes |
-| `[delay 8s]` | A wait with nothing shown |
-| `[Alice is busy 20m]` | A status, shown while it waits: any words that end in a length |
-| `[Alice is offline]` | A status with no length: shown, with no wait |
+| `[delay 8s]` | A wait. From 30 seconds, in a private chat, it shows `[Alice is busy]` (below) |
+| `[Alice is asleep 8h]` | A status of your own, shown while it waits: any words that end in a length. In a private chat, a plain `[delay …]` says "is busy" by itself; in a group, write `[Alice is busy 25m]` |
+| `[Alice is offline]`, `[Alice is busy]` | A status with no length: shown, with no wait, in a private chat or a group |
 | `[day Day 2, evening]` | A new day, shown |
 | `[time 21:14]`, `[later 3h]` | Sets the story's own clock, or moves it on, with no wait. Waits move it too. The bots don't show the clock |
 | `[question Did you have the key?]` | A question, shown over the choices below it |
@@ -1454,6 +1454,12 @@ Me: Go and see. I'll stay on the line.
 | `[ending Still on: Nobody found out.]` | An ending: its title, and its last words, if any |
 
 - **Lengths** are `5s`, `20m`, `3h`, `1h30m`, `1d`, up to 30 days.
+- **A delay's busy line** names who the private chat is with; a group
+  shows none, unless you write a status there. It is in the story's language, by the end of its
+  file's name (`_de`), or English with none. A status shown since they
+  last spoke, like `[Alice is offline]`, stands in its place. In
+  `StorySettings`, `busy: own only` shows none, and `busy: every delay`
+  one at shorter delays too.
 - **The words that start a line** (`picture`, `chat`, `ending`) are
   English in every language, in small letters. A status can be in any:
   `[signal lost 5m]`.
@@ -1585,7 +1591,7 @@ In a chat, on Signal, Telegram, Discord or Slack:
 | A picture, a video | The picture or video, with its caption |
 | A voice message | A voice message; on Slack, an audio file |
 | A place | `**Alice:** 📍 North gate` |
-| A status, who joined or left, a day | A line of its own in italics, `[Alice is busy]`, with no length |
+| A status, who joined or left, a day | A line of its own in italics, `[Alice is asleep]`, with no length |
 | Choices | Buttons; on Signal, letters |
 | `[ask …]` | The question; the reader's next message is the answer |
 
