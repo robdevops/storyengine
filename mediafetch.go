@@ -202,12 +202,12 @@ func (f *mediaFetcher) work() {
 		}
 		f.mu.Lock()
 		j.done, j.err = true, err
-		f.queue = f.queue[1:]
 		if f.ended != nil {
 			f.mu.Unlock()
 			f.ended()
 			f.mu.Lock()
 		}
+		f.queue = f.queue[1:] // only now: start works on an empty one itself
 	}
 }
 
@@ -733,8 +733,8 @@ func (s *server) mediaExpire() (all bool) {
 				continue
 			}
 			if slices.ContainsFunc(places, func(p place) bool {
-				if p.chapter == note.Chapter || part {
-					return p.chapter == note.Chapter
+				if p.chapter == note.Chapter {
+					return true
 				}
 				e := nodesOf(p.e)
 				if e == nil {

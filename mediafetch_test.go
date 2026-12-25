@@ -781,6 +781,28 @@ func TestMediaDaily(t *testing.T) {
 	}
 }
 
+// TestMediaEnded: a zip asked for just as the last one is done is
+// downloaded once.
+func TestMediaEnded(t *testing.T) {
+	s := newMediaSite(t)
+	f, dir, ends := s.fetcher(t.Logf), t.TempDir(), make(chan int, 9)
+	job := func(name string) mediaJob {
+		return mediaJob{path: "two/own.zip", mb: 1, to: filepath.Join(dir, name), mediaFrom: mediaFrom{base: nct.MediaHost + "/files"}}
+	}
+	s.set(func(http.ResponseWriter, *http.Request) bool { time.Sleep(50 * time.Millisecond); return false })
+	f.ended = func() {
+		n := len(s.asked())
+		if n == 1 {
+			f.start(job("b.zip"))
+		}
+		ends <- n
+	}
+	f.start(job("a.zip"))
+	if a, b := <-ends, <-ends; a != 1 || b != 2 {
+		t.Errorf("%d requests, then %d", a, b)
+	}
+}
+
 // TestMediaGet: what a server can send, and what of it is kept.
 func TestMediaGet(t *testing.T) {
 	s := newMediaSite(t)
