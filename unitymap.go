@@ -1,8 +1,7 @@
 package main
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
+	"cmp"
 	"errors"
 	"image"
 	"image/color"
@@ -11,7 +10,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/robdevops/signalbot/addon"
 	"github.com/robdevops/storyengine/internal/font"
@@ -137,24 +135,14 @@ func placesText(l []nodechat.Opened) string {
 	return strings.Join(append(out, "/story map A shows place A."), "\n")
 }
 
-// placePress starts the data of a place's button under a map:
-// place.<story>.<place>, each a hash (placeData), so that it is of the
-// same place whatever its letter, in any of the chat's plays of the story.
+// placePress starts the data of a place's button under a map (pressData).
 const placePress = "place"
 
-func placeData(story, ref string) string {
-	h := func(s string) string {
-		sum := sha256.Sum256([]byte(s))
-		return hex.EncodeToString(sum[:8])
-	}
-	return placePress + "." + h(story) + "." + h(ref)
-}
-
-// rowWidth is about how many characters go across a phone in a row of
-// buttons, a button's own edges taking some, as large as the others'.
+// The start of the label of a place's button, and the button from a
+// place back to the map.
 const (
-	rowWidth   = 36
-	buttonEdge = 1
+	placePin = "📍 "
+	mapGlobe = "🌍"
 )
 
 // placesUnder is the text and the buttons for the map of story id under
@@ -166,41 +154,72 @@ func placesUnder(c *addon.Context, network, id string, l []nodechat.Opened) (tex
 	if len(l) == 0 || len(l) > most {
 		return "", nil
 	}
-	labels := make([]string, len(l))
+	bs := make([]addon.Button, len(l))
 	for i, p := range l {
-		labels[i] = fitLabel(placeLetter(i) + ". " + p.Name)
+		bs[i] = addon.Button{Label: fitLabel(placePin + placeLetter(i) + ". " + p.Name), Data: pressData(placePress, id, p.Ref)}
 	}
-	all := make([][]addon.Button, len(l))
-	wide := 0 // the longest label in the last row
-	for i, p := range l {
-		all[i] = []addon.Button{{Label: labels[i], Data: placeData(id, p.Ref)}}
-		n := utf8.RuneCountInString(labels[i]) + buttonEdge
-		if last := len(rows) - 1; i > 0 && len(rows[last]) < 5 && (len(rows[last])+1)*max(wide, n) <= rowWidth {
-			rows[last], wide = append(rows[last], all[i][0]), max(wide, n)
-			continue
-		}
-		rows, wide = append(rows, slices.Clone(all[i])), n
-	}
-	if len(rows) > maxRows {
-		if !packRows(&all, maxRows) {
-			return "", nil
-		}
-		rows = all
+	if rows = buttonRows(bs, maxRows); rows == nil {
+		return "", nil
 	}
 	return placesHead, rows
 }
+
+// mapView is what swap post tag, in c's chat, of the map mp of story id,
+// st, on vars, shows for a button's data and n: a place's picture n, over
+// turnRow's buttons; for a place without pictures, the map, its text and
+// its button highlighted; for any other data, the plain map.
+func (s *server) mapView(c *addon.Context, id string, st *story.Story, mp placer, vars story.Vars, data string, tag, n int) addon.Op {
+	l := mp.places(vars)
+	i := slices.IndexFunc(l, func(x nodechat.Opened) bool { return pressData(placePress, id, x.Ref) == data })
+	if i >= 0 && len(l[i].Pictures) > 0 {
+		p := l[i]
+		n = min(n, len(p.Pictures)-1)
+		op := addon.Op{Text: placeCaption(p), Buttons: [][]addon.Button{
+			turnRow(addon.Button{Label: mapGlobe, Data: homeData(placePress, id)}, data, tag, n, len(p.Pictures))}}
+		img, ok := s.pictureNow(id, st, p.Pictures[n])
+		if !ok { // the map in its place, as the post must have one
+			img = s.mapImage(id, mp.(mapper), vars)
+		}
+		op.Images = withData(img)
+		return op
+	}
+	text, rows := placesUnder(c, cmp.Or(c.Network, s.srv.Network()), id, l)
+	op := addon.Op{Text: text, Buttons: swapRows(rows, tag, data), Images: withData(s.mapImage(id, mp.(mapper), vars))}
+	switch {
+	case i >= 0:
+		op.Text = placeCaption(l[i])
+	case rows == nil: // more have opened than there is room for
+		op.Text = placesText(l)
+	}
+	return op
+}
+
+// withData is img as an op's, none if there is none.
+func withData(img addon.Image) []addon.Image {
+	if img.Data == "" {
+		return nil
+	}
+	return []addon.Image{img}
+}
+
+// placeCaption is what is said of p under a picture, cut to fit there.
+func placeCaption(p nodechat.Opened) string { return clamp(styled(p.Caption()), maxViewText) }
 
 // placeWait is how long a press of a place's button waits for a story's
 // engine still being built: a press has 5 seconds in all.
 const placeWait = 3 * time.Second
 
-// placePressed is a press of the button data under a map: the place's
-// pictures, as /story map PLACE has them, are posted, if the story on is
-// the map's and the place is open now. It changes nothing in the play.
+// placePressed is a press of the button data under a map, if the story on
+// is the map's and the place is open now. In a swap post
+// (swap.go) what the post shows changes (mapView); a place shown under
+// the map, pressed again, goes back to the map alone. Else, or in a post
+// too old to be known, the place's pictures, as /story map PLACE has
+// them, or the map, are posted. It changes nothing in the play.
 func (s *server) placePressed(c *addon.Context, data string) addon.Result {
+	data, tag, n, ok := swapOf(data)
 	s.mu.Lock()
 	ch := s.chats[c.Chat]
-	if ch == nil || ch.Play == nil {
+	if !ok || ch == nil || ch.Play == nil {
 		s.mu.Unlock()
 		return addon.Text(outOfDate)
 	}
@@ -222,15 +241,31 @@ func (s *server) placePressed(c *addon.Context, data string) addon.Result {
 		return addon.Text("The story is still loading. Press again in a moment.")
 	}
 	s.mu.Lock()
+	ch = s.chats[c.Chat]
 	var l []nodechat.Opened
-	if ch := s.chats[c.Chat]; ch != nil && ch.Play != nil && ch.Play.Story == id {
-		l = mp.places(mp.with(ch.Play.State, ch.Play.linesLeft()))
+	var vars story.Vars
+	if ch != nil && ch.Play != nil && ch.Play.Story == id {
+		vars = mp.with(ch.Play.State, ch.Play.linesLeft())
+		l = mp.places(vars)
 	}
 	watch := s.watchLocked(c.Chat)
-	i := slices.IndexFunc(l, func(x nodechat.Opened) bool { return placeData(id, x.Ref) == data })
-	if i < 0 {
+	home := data == homeData(placePress, id)
+	i := slices.IndexFunc(l, func(x nodechat.Opened) bool { return pressData(placePress, id, x.Ref) == data })
+	if len(l) == 0 || i < 0 && !home {
 		s.mu.Unlock()
 		return addon.Text(outOfDate)
+	}
+	if x := ch.swapLocked(tag); x != nil && s.swaps(c.Buttons, c.EditImages) {
+		if home || x.What == data && len(l[i].Pictures) == 0 {
+			data = ""
+		}
+		s.swapTo(c.Chat, x, data, n, func() addon.Op {
+			return s.mapView(c, id, st, mp, vars, data, tag, n)
+		})
+		return s.renew(watch, addon.Result{})
+	}
+	if home {
+		return s.mapCommand(c, ch)
 	}
 	s.mapRenders.Add(1)
 	s.mu.Unlock()

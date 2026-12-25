@@ -148,6 +148,11 @@ type chat struct {
 	// for none.
 	Map *mapState `json:"map,omitempty"`
 
+	// Swaps are the latest swap posts, oldest first, and
+	// SwapTag the number of the last one made (swap.go).
+	Swaps   []swapPost `json:"swaps,omitempty"`
+	SwapTag int        `json:"swapTag,omitempty"`
+
 	// After is what the latest ending's story has still to post after
 	// it (StoryAfterEnd), while no story is on; nil for none.
 	After *afterEnd `json:"after,omitempty"`

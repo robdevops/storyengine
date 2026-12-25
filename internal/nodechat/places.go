@@ -2,6 +2,7 @@ package nodechat
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/robdevops/storyengine/story"
 )
@@ -133,6 +134,7 @@ func (ep *Episode) ahead(s *state) map[int]bool {
 type Opened struct {
 	Ref, Name, Text string
 	Pictures        []string
+	head            string // Caption's heading
 }
 
 // Places are the places of the map opened by state b, of whose last turn
@@ -179,7 +181,7 @@ func (e *Engine) opened(refs []string, s *state) []Opened {
 			continue
 		}
 		p := &e.g.Map.Places[i]
-		o := Opened{Ref: p.Ref, Name: m.text(p.Name), Text: m.text(p.Text)}
+		o := Opened{Ref: p.Ref, Name: m.text(p.Name), Text: m.text(p.Text), head: locationHead(e.o.Lang)}
 		for _, x := range p.Pics {
 			if s := e.picture(x); s != "" {
 				o.Pictures = append(o.Pictures, s)
@@ -209,3 +211,17 @@ func (o Opened) Look() story.Result {
 	}
 	return r
 }
+
+// Caption is place o as told under one of its pictures, or the map: its
+// name after a heading, and what the map says of it.
+func (o Opened) Caption() string {
+	text := o.head + " " + unmarked.Replace(o.Name)
+	if o.Text != "" {
+		text += "\n" + o.Text
+	}
+	return text
+}
+
+// unmarked puts look-alikes for the characters a chat's Markdown could
+// read as marks in a name, as it has no escape for them.
+var unmarked = strings.NewReplacer("*", "∗", "_", "ˍ", "~", "∼", "`", "ˋ", "|", "∣", "[", "［", "]", "］")

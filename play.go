@@ -95,6 +95,7 @@ type play struct {
 	Outgoing   string        `json:"outgoing,omitempty"` // a player line waiting to be sent
 	KeyMax     int           `json:"keyMax,omitempty"`
 	EditVideo  bool          `json:"editVideo,omitempty"`  // the chat can put another video in a post's place, as last given (noteReader)
+	EditImages bool          `json:"editImages,omitempty"` // or another picture
 	MaxButtons int           `json:"maxButtons,omitempty"` // the most buttons a post in the chat has, and rows of them, as last given (noteReader); 0 for an older bot's
 	ButtonRows int           `json:"buttonRows,omitempty"`
 	MaxImages  int           `json:"maxImages,omitempty"`  // the chat's limit of pictures per post, as last given (noteReader); 0 for an older bot's two
@@ -193,7 +194,7 @@ func noteReader(c *addon.Context, p *play) {
 	if c == nil || p == nil {
 		return
 	}
-	p.MaxImages, p.EditVideo = cmp.Or(c.MaxImages, p.MaxImages), c.EditVideo
+	p.MaxImages, p.EditVideo, p.EditImages = cmp.Or(c.MaxImages, p.MaxImages), c.EditVideo, c.EditImages
 	p.MaxButtons, p.ButtonRows = cmp.Or(c.MaxButtons, p.MaxButtons), cmp.Or(c.ButtonRows, p.ButtonRows)
 	if n := (readerNames{name: answerText(c.Name), handle: handleText(c.Handle)}); n != (readerNames{}) {
 		p.reader = n

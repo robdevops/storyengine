@@ -140,3 +140,18 @@ func TestShownMoved(t *testing.T) {
 		t.Errorf("pictures %q, want the second only", pics)
 	}
 }
+
+// TestCaption: a place's name comes after a heading in the story's
+// language, and what is in it can't end the heading's bold.
+func TestCaption(t *testing.T) {
+	if len(locationHeads) != len(spotLangs) || locationHead("fr") != "**Lieu\u00a0:**" || locationHead("xx") != "**Location:**" {
+		t.Errorf("%q", locationHeads)
+	}
+	o := Opened{Name: "The **old** mill_", head: locationHead("en")}
+	if got := o.Caption(); got != "**Location:** The ∗∗old∗∗ millˍ" {
+		t.Errorf("%q", got)
+	}
+	if o.Text = "It grinds oats."; !strings.HasSuffix(o.Caption(), "ˍ\nIt grinds oats.") {
+		t.Errorf("%q", o.Caption())
+	}
+}

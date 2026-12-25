@@ -371,7 +371,7 @@ func (s *server) carryLocked(id string, ch *chat, p *play) *play {
 	if err != nil {
 		at = nil
 	}
-	c := &addon.Context{Chat: id, Buttons: p.Buttons, Keyboard: p.Keyboard, KeyboardMax: p.KeyMax, MaxImages: p.MaxImages, EditVideo: p.EditVideo}
+	c := &addon.Context{Chat: id, Buttons: p.Buttons, Keyboard: p.Keyboard, KeyboardMax: p.KeyMax, MaxImages: p.MaxImages, EditVideo: p.EditVideo, EditImages: p.EditImages}
 	np, how, err := s.carriedPlayLocked(c, ch, st, p, at)
 	if err != nil {
 		s.log.Printf("story %s can't carry over: %s", p.Story, errKind(err))
@@ -400,7 +400,7 @@ func (s *server) carryOnLocked(st *story.Story, ch *chat, p *play) error {
 			break
 		}
 	}
-	c := &addon.Context{Chat: id, Buttons: p.Buttons, Keyboard: p.Keyboard, KeyboardMax: p.KeyMax, MaxImages: p.MaxImages, EditVideo: p.EditVideo}
+	c := &addon.Context{Chat: id, Buttons: p.Buttons, Keyboard: p.Keyboard, KeyboardMax: p.KeyMax, MaxImages: p.MaxImages, EditVideo: p.EditVideo, EditImages: p.EditImages}
 	var np *play
 	var how string
 	if p.rewoundUnsure {

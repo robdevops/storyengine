@@ -247,6 +247,9 @@ func (s *server) renameLocked(ch *chat, id, to string) {
 	for i := range ch.Asked {
 		swap(&ch.Asked[i].Post)
 	}
+	for i := range ch.Swaps {
+		swap(&ch.Swaps[i].Post)
+	}
 	for i := range ch.Held {
 		swap(&ch.Held[i].Op.Post)
 		swap(&ch.Held[i].Op.ReplyTo)

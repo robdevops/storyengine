@@ -159,7 +159,7 @@ func TestPlaceMapButtons(t *testing.T) {
 		}
 	}
 	first, others := play(2)
-	if len(first) != 1 || first[0].Text != placesHead || first[0].OnPress != pressTool || !slices.Equal(labels(first[0]), []string{"A. The mill"}) {
+	if len(first) != 1 || first[0].Text != placesHead || first[0].OnPress != pressTool || !slices.Equal(labels(first[0]), []string{"📍 A. The mill"}) {
 		t.Fatalf("the first place's map: %d, %q", len(first), labels(first[0]))
 	}
 	if last := others[len(others)-1]; len(last.Keyboard) == 0 || first[0].NoKeyboard || slices.ContainsFunc(others, func(o outboxOp) bool { return strings.Contains(o.Text, "keyboard") }) {
@@ -179,7 +179,7 @@ func TestPlaceMapButtons(t *testing.T) {
 
 	r.toChapter(t)
 	second, _ := play(5)
-	want := []string{"A. The mill", "B. The pond"}
+	want := []string{"📍 A. The mill", "📍 B. The pond"}
 	if len(second) != 1 || !slices.Equal(labels(second[0]), want) || second[0].Buttons[0][0].Data != mill {
 		t.Fatalf("the second place's maps: %d", len(second))
 	}
@@ -208,7 +208,7 @@ func TestPlaceMapButtons(t *testing.T) {
 	p.State = state
 	r.s.mu.Unlock()
 	press(pond, 1)
-	for _, data := range []string{"place", "place.", placeData(p.Story, "shop"), placeData("bob", "mill"), pond + "0"} {
+	for _, data := range []string{"place", "place.", pressData(placePress, p.Story, "shop"), pressData(placePress, "bob", "mill"), pond + "0"} {
 		if got := r.press(data, aliceDM, alice); got != outOfDate {
 			t.Errorf("%s: %q", data, got)
 		}
@@ -268,7 +268,7 @@ func TestPlacesUnder(t *testing.T) {
 		for _, row := range rows {
 			got += strconv.Itoa(len(row))
 			for _, b := range row {
-				if n := len([]rune(b.Label)); n > maxLabel || len(b.Data) > 64 || seen[b.Data] || !strings.HasPrefix(b.Label, placeLetter(len(seen))) {
+				if n := len([]rune(b.Label)); n > maxLabel || len(b.Data) > 64 || seen[b.Data] || !strings.HasPrefix(b.Label, placePin+placeLetter(len(seen))+". ") {
 					t.Errorf("a button %+v", b)
 				}
 				seen[b.Data] = true
@@ -282,7 +282,7 @@ func TestPlacesUnder(t *testing.T) {
 		}
 	}
 	_, rows := placesUnder(&addon.Context{MaxButtons: 100, ButtonRows: 100}, "telegram", "alice", one)
-	if a, b, c := rows[0][0].Label, rows[1][0].Label, rows[2][0].Label; a != "A. Mill" || b != "B. mill mill mill mill mill mill mill m…" || c != "C. Mill" {
+	if a, b, c := rows[0][0].Label, rows[1][0].Label, rows[2][0].Label; a != "📍 A. Mill" || b != "📍 B. mill mill mill mill mill mill mill…" || c != "📍 C. Mill" {
 		t.Errorf("a long name among short: %q, %q, %q", a, b, c)
 	}
 }
@@ -546,5 +546,194 @@ func TestTurnLeft(t *testing.T) {
 	}
 	if m.RGBAAt(2, 0) != red || m.RGBAAt(0, 0) == red {
 		t.Error("the picture itself was turned")
+	}
+}
+
+// swapRig is a rig with the sample chat story of a map, whose pond has no
+// picture, both its places open, and a bot that can swap a post's
+// picture. tap presses what is labelled so under o, and is the one op it
+// brings; labels are a post's buttons, a highlighted one starred.
+type swapRig struct {
+	*rig
+	play *play
+}
+
+func newSwapRig(t *testing.T) *swapRig {
+	t.Helper()
+	resetCanvasGames(t)
+	r := newRig(t, nil)
+	b := nct.WithMap()
+	for _, o := range b.Shared {
+		if o.Fields["reference"] == "pond" {
+			o.Fields["mapPictures"] = []nct.Fields{}
+		}
+	}
+	nodesAPKOf(t, filepath.Join(r.dir, "stories"), b)
+	r.caps = addon.Capability{EditImages: true}
+	r.restart(nil)
+	r.toChapter(t)
+	x := &swapRig{r, r.playOf(aliceDM)}
+	r.s.mu.Lock()
+	x.play.EditImages = true
+	r.s.mu.Unlock()
+	return x
+}
+
+func (r *swapRig) context(swaps bool) callContext {
+	c := from(aliceDM, alice, r.clock.Now())
+	c.Buttons, c.EditImages = true, swaps
+	return c
+}
+
+func (r *swapRig) tapData(data string, swaps bool) (ops []outboxOp, said string) {
+	r.t.Helper()
+	said = words(r.c.tool(pressTool, map[string]string{"press": data}, r.context(swaps)))
+	r.s.mapRenders.Wait()
+	return r.ops(), said
+}
+
+func (r *swapRig) data(o outboxOp, label string) string {
+	r.t.Helper()
+	for _, row := range o.Buttons {
+		for _, b := range row {
+			if b.Label == label {
+				return b.Data
+			}
+		}
+	}
+	r.t.Fatalf("no button %q in %+v", label, o.Buttons)
+	return ""
+}
+
+func (r *swapRig) tap(o outboxOp, label string) outboxOp {
+	r.t.Helper()
+	ops, said := r.tapData(r.data(o, label), true)
+	if len(ops) != 1 || said != "" || ops[0].Op != "buttons" || len(ops[0].Images) != 1 {
+		r.t.Fatalf("%s: %q, %d ops", label, said, len(ops))
+	}
+	return ops[0]
+}
+
+func labelsOf(o outboxOp) string {
+	var out []string
+	for _, row := range o.Buttons {
+		for _, b := range row {
+			if b.Highlight {
+				b.Label = "*" + b.Label
+			}
+			out = append(out, b.Label)
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
+// TestPlaceMapSwap: where the chat can swap a post's picture, the map is
+// one post: a place's pictures come one at a time in the map's stead, a
+// place with none is told of under it, and nothing else changes.
+func TestPlaceMapSwap(t *testing.T) {
+	const both, mill, pond = "📍 A. The mill, 📍 B. The pond", "📍 A. The mill", "📍 B. The pond"
+	r := newSwapRig(t)
+	var maps []outboxOp
+	for range 5 * 60 {
+		r.s.mapRenders.Wait()
+		r.clock.advance(time.Second)
+		for _, o := range r.ops() {
+			if len(o.Images) == 1 && strings.HasPrefix(o.Images[0].Name, "map.") {
+				maps = append(maps, o)
+			}
+		}
+	}
+	if len(maps) != 1 || maps[0].Text != placesHead || labelsOf(maps[0]) != both {
+		t.Fatalf("the map: %d", len(maps))
+	}
+	m := maps[0]
+	r.s.mu.Lock()
+	open, step, asked := r.play.Open, r.play.Step, r.play.AskPost
+	r.s.mu.Unlock()
+	is := func(o outboxOp, text, labels string, isMap bool) {
+		t.Helper()
+		if o.Post != m.ID || o.Text != text || labelsOf(o) != labels || (o.Images[0].Data == m.Images[0].Data) != isMap {
+			t.Errorf("post %s of %s, %q, %q, the map %v", o.Post, m.ID, o.Text, labelsOf(o), o.Images[0].Data == m.Images[0].Data)
+		}
+	}
+	const said = "**Location:** The mill\nIt grinds oats."
+	one := r.tap(m, mill)
+	is(one, said, "🌍, ➡️", false)
+	if ops, _ := r.tapData(r.data(m, mill), true); len(ops) != 0 {
+		t.Errorf("the one shown: %d ops", len(ops))
+	}
+	two := r.tap(one, nextArrow)
+	is(two, said, "🌍, ⬅️", false)
+	if one.Images[0].Data == two.Images[0].Data {
+		t.Error("the same picture")
+	}
+	is(r.tap(two, backArrow), said, "🌍, ➡️", false)
+	home := r.tap(two, mapGlobe)
+	is(home, placesHead, both, true)
+	at := r.tap(home, pond)
+	is(at, "**Location:** The pond", mill+", *"+pond, true)
+	is(r.tap(at, pond), placesHead, both, true)
+	is(r.tap(at, pond), "**Location:** The pond", mill+", *"+pond, true)
+	is(r.tap(at, mill), said, "🌍, ➡️", false)
+
+	// After a restart; another map; a chat that can't.
+	r.restart(nil)
+	for !engineReady(r.s.stories[r.playOf(aliceDM).Story].Engine) {
+		time.Sleep(time.Millisecond)
+	}
+	r.ops()
+	is(r.tap(two, mapGlobe), placesHead, both, true)
+	r.clock.advance(5 * time.Second)
+	r.ops()
+	r.c.tool(storyTool, map[string]string{"args": "map"}, r.context(true))
+	ops := r.ops()
+	if len(ops) != 1 || ops[0].Op != "post" || labelsOf(ops[0]) != both || r.data(ops[0], mill) == r.data(m, mill) {
+		t.Fatalf("/story map: %d ops", len(ops))
+	}
+	if o := r.tap(ops[0], mill); o.Post != ops[0].ID {
+		t.Errorf("the second map's button changed %s", o.Post)
+	}
+	is(r.tap(m, mill), said, "🌍, ➡️", false)
+	if ops, said := r.tapData(r.data(m, mill), false); said != "" || len(ops) != 1 || ops[0].Op != "post" || len(ops[0].Buttons) != 0 {
+		t.Errorf("no swap: %q, %d ops", said, len(ops))
+	}
+
+	// A post no longer known posts anew.
+	r.s.mu.Lock()
+	ch := r.s.chats[aliceDM]
+	ch.Swaps = nil
+	p := ch.Play
+	if p.Open != open || p.Step != step || p.AskPost != asked {
+		t.Error("the buttons changed the question")
+	}
+	r.s.mu.Unlock()
+	r.clock.advance(time.Minute)
+	r.ops()
+	for _, x := range []struct {
+		data string
+		pics int
+	}{{r.data(m, mill), 2}, {r.data(two, mapGlobe), 1}} {
+		ops, said := r.tapData(x.data, true)
+		if said != "" || len(ops) != 1 || ops[0].Op != "post" || len(ops[0].Images) != x.pics {
+			t.Errorf("a post not known: %q, %d ops", said, len(ops))
+		}
+		r.clock.advance(time.Minute)
+	}
+	for _, data := range []string{r.data(m, mill) + ".0", r.data(m, mill) + "x", pressData(placePress, "bob", "mill") + ".1.0"} {
+		if _, said := r.tapData(data, true); said != outOfDate {
+			t.Errorf("%s: %q", data, said)
+		}
+	}
+}
+
+// TestSwapsKept: a chat keeps its latest swap posts.
+func TestSwapsKept(t *testing.T) {
+	ch := &chat{}
+	ch.keepSwapLocked(swapPost{Tag: ch.newSwapLocked()}) // refused
+	for range maxSwaps + 1 {
+		ch.keepSwapLocked(swapPost{Tag: ch.newSwapLocked(), Post: "op"})
+	}
+	if len(ch.Swaps) != maxSwaps || ch.swapLocked(2) != nil || ch.swapLocked(maxSwaps+2) == nil {
+		t.Errorf("%d kept, from %d", len(ch.Swaps), ch.Swaps[0].Tag)
 	}
 }

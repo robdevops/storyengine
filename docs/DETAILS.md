@@ -407,12 +407,24 @@ by the shape of the app's code and layouts, never by a game's names:
   opened, so a place keeps its letter as more open. The letters are
   storyengine's own, not the app's. `/story map` shows the same.
   - Where the chat shows buttons, there is one under the map for each
-    open place, with its letter and name, a name too long for a button
-    cut short with "…". A button
-    posts what the map says of the place and its pictures, as one
-    gallery. It leaves the question asked as it is, and goes on working,
-    under an older map too, while the place is open and its story on;
-    else a press does nothing but say so.
+    open place, "📍 A. Name", a name too long for a button cut short with
+    "…". It leaves the question asked as it is, and goes on working, under
+    an older map too, while the place is open and its story on; else a
+    press does nothing but say so.
+  - Where the chat can also change a post's picture (Telegram, Slack and
+    Discord, with a bot new enough), a place's button changes the map's
+    own post. A place with pictures shows them one at a time, under
+    "**Location:** Name" and what the map says of it, with buttons for the
+    map (🌍) and the picture before (⬅️) and after (➡️), each only where
+    there is one. A place with none is told of the same way under the map
+    itself, its button highlighted; pressed again, it leaves the map
+    alone. "Location" is storyengine's own word, in the story's language,
+    or English if storyengine lacks it. The map always shows the places
+    open now. Text over 1000 characters is cut, to fit a caption; `/story
+    map A` shows it all. Each chat's latest 50 maps change so; the
+    buttons of an older one post anew.
+  - Where it can't, a button posts what the map says of the place and its
+    pictures, as one gallery.
   - Elsewhere the places are listed under the map, each after its letter.
   - `/story map A`, in either case, shows a place anywhere, and so does
     `/story map PLACE`: the name can be a part of one, as a contact's

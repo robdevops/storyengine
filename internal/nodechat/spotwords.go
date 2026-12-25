@@ -59,3 +59,12 @@ func (m *machine) spotName(word string) string {
 	}
 	return l[at]
 }
+
+// locationHeads are storyengine's own heading over a place's name, in
+// each of spotLangs, with the language's own colon.
+var locationHeads = []string{"Location:", "Ort:", "Local:", "Место:", "Lugar:", "Luogo:", "Lieu\u00a0:", "장소:", "Miejsce:", "場所："}
+
+// locationHead is the heading in lang, in bold; in English for any other.
+func locationHead(lang string) string {
+	return "**" + locationHeads[max(slices.Index(spotLangs, lang), 0)] + "**"
+}

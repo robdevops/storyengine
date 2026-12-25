@@ -204,7 +204,7 @@ func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string
 	}
 	p := &play{Story: a.Story, Passage: a.Passage, Vars: maps.Clone(a.Vars), Visits: maps.Clone(a.Visits), Choices: slices.Clone(a.Choices),
 		Open: true, Ask: a.Ask, Said: slices.Clone(a.Said), Step: a.Step, Buttons: c.Buttons,
-		Keyboard: c.Keyboard, KeyMax: c.KeyboardMax, MaxImages: c.MaxImages, EditVideo: c.EditVideo,
+		Keyboard: c.Keyboard, KeyMax: c.KeyboardMax, MaxImages: c.MaxImages, EditVideo: c.EditVideo, EditImages: c.EditImages,
 		Reached: reachedAt(ch, a), Watch: watchID + "." + strconv.FormatInt(now.UnixNano(), 36), Active: now,
 		State: stateOfLocked(ch, a.State), ch: ch}
 	if p.Vars == nil {

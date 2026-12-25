@@ -242,18 +242,26 @@ func (s *server) mapLineLocked(chat string, ch *chat, p *play, text, pic string,
 	if c, ok := mp.(captioner); ok {
 		op.Text = c.caption(vars)
 	}
+	tag := 0
 	if x, ok := mp.(placer); ok && p.Buttons {
 		l := x.places(vars)
 		text, rows := placesUnder(&addon.Context{MaxButtons: p.MaxButtons, ButtonRows: p.ButtonRows}, s.srv.Network(), p.Story, l)
 		if rows != nil {
 			op.Text, op.Buttons, op.OnPress = text, rows, pressTool
+			if s.swaps(p.Buttons, p.EditImages) {
+				tag = ch.newSwapLocked()
+				swapRows(rows, tag, "")
+			}
 		}
 	}
 	if op.Buttons == nil {
 		s.postLocked(p, op)
 	} else { // any change to the reply keys is the next post's, as one with buttons can't have them
 		op.Silent, p.Loud = !p.Loud, false
-		s.queueLoud(op)
+		post := s.queueLoud(op)
+		if tag > 0 {
+			ch.keepSwapLocked(swapPost{Tag: tag, Post: post})
+		}
 	}
 	ch.mapPostedLocked(p.Story, true, places)
 	return true, false
@@ -285,6 +293,22 @@ func (s *server) renderLocked(id string, mp mapper, vars story.Vars) {
 		s.mapImages.put(key, img)
 		s.mu.Unlock()
 	}()
+}
+
+// mapImage is story id's map mp on vars, drawn now if it isn't kept or
+// couldn't be drawn last time.
+func (s *server) mapImage(id string, mp mapper, vars story.Vars) addon.Image {
+	key := id + "\x00" + mp.key(vars)
+	s.mu.Lock()
+	img, _ := s.mapImages.get(key)
+	s.mu.Unlock()
+	if img.Data == "" {
+		img = s.draw(id, mp, vars)
+		s.mu.Lock()
+		s.mapImages.put(key, img)
+		s.mu.Unlock()
+	}
+	return img
 }
 
 // draw is story id's map mp on vars, as a post's picture, drawn one at a
@@ -354,8 +378,9 @@ const noMapYet = "The map isn't available yet."
 
 // mapCommand is /story map in c's chat, ch: the map of the story on, as
 // it is, if it is available, with its places' names where the play's
-// engine keeps them: with a button for each where the chat shows buttons,
-// in a post of its own then, as the bot keeps the buttons of one answer
+// engine keeps them: with a button for each where the chat shows buttons
+// (a swap post, where it can be: swap.go), in a post of its
+// own then, as the bot keeps the buttons of one answer
 // alone for each watch, and an older map's are to go on working. It
 // changes nothing in the play. s.mu is held, and let go.
 func (s *server) mapCommand(c *addon.Context, ch *chat) addon.Result {
@@ -389,15 +414,8 @@ func (s *server) mapCommand(c *addon.Context, ch *chat) addon.Result {
 		return s.renew(watch, addon.Text(why))
 	}
 	id := p.Story
-	key := id + "\x00" + mp.key(vars)
-	img, _ := s.mapImages.get(key)
 	s.mu.Unlock()
-	if img.Data == "" { // not drawn, or not drawn last time: drawn now
-		img = s.draw(id, mp, vars)
-		s.mu.Lock()
-		s.mapImages.put(key, img)
-		s.mu.Unlock()
-	}
+	img := s.mapImage(id, mp, vars)
 	if img.Data == "" {
 		return s.renew(watch, addon.Text("The map can't be drawn right now."))
 	}
@@ -407,7 +425,15 @@ func (s *server) mapCommand(c *addon.Context, ch *chat) addon.Result {
 		if c.Buttons {
 			if text, rows := placesUnder(c, cmp.Or(c.Network, s.srv.Network()), id, l); rows != nil {
 				s.mu.Lock()
+				tag := 0
+				if s.swaps(c.Buttons, c.EditImages) {
+					tag = ch.newSwapLocked()
+					swapRows(rows, tag, "")
+				}
 				post := s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: text, Images: []addon.Image{img}, Buttons: rows, OnPress: pressTool})
+				if tag > 0 {
+					ch.keepSwapLocked(swapPost{Tag: tag, Post: post})
+				}
 				s.mu.Unlock()
 				if post != "" {
 					s.save()
