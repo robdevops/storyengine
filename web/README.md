@@ -8,6 +8,11 @@ story from Twine or Inky (see Chat stories). It is a single file: no
 server, no network, no libraries. Open it from disk (`file://`) in a current Chrome,
 Firefox or Safari.
 
+On a web server, `robots.txt` belongs in the root folder of the site:
+crawlers look for it only there (`https://example.com/robots.txt`), and
+it asks them to stay off the whole site. The page itself also asks not
+to be indexed, for a copy in a folder of a larger site.
+
 A third kind, games built on a native scene engine, keep their story as
 a node graph and their screens as scenes and scripts; the player reads
 those too (see Scene-engine games). A fourth kind, chat games made with

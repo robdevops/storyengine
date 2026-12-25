@@ -1,0 +1,3 @@
+# No crawler should index the player.
+User-agent: *
+Disallow: /
