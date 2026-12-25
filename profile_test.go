@@ -121,6 +121,37 @@ func TestProfileCommand(t *testing.T) {
 	}
 }
 
+// TestUnlockedOnce: a rewind made as the engine loads doesn't tell again
+// of the commands unlocked before its checkpoint.
+func TestUnlockedOnce(t *testing.T) {
+	e := struct {
+		*chainEngine
+		story.Keeper
+	}{&chainEngine{questions: 4, days: 2, version: 1}, keeping{}}
+	r := newEngineRig(t, e)
+	r.story("chat", bobChat, bob, true)
+	r.clock.advance(time.Minute)
+	ops := r.ops()
+	if got := strings.Join(postsOf(ops), "\n"); strings.Count(got, "command unlocked: ") != 2 {
+		t.Fatalf("the first time: %q", got)
+	}
+	for range e.questions {
+		ops = r.answer(bobChat, ops, "Yes.")
+	}
+	hold := make(chan struct{})
+	r.restartWith(map[string]*story.Story{"chat": engineStory("Chat", &lazyEngine{ready: make(chan struct{}),
+		build: func() (story.Engine, error) { <-hold; return e, nil }})})
+	r.story("rewind day 2", bobChat, bob, false)
+	r.clock.advance(time.Minute)
+	close(hold)
+	r.s.stories["chat"].Engine.(*lazyEngine).wait()
+	r.clock.advance(time.Minute)
+	got := postsOf(r.ops())
+	if len(got) != 2 || got[0] != "_[The story is loading.]_" || !strings.HasPrefix(got[1], "**Alice:** Question 3?\n") {
+		t.Errorf("after the rewind: %q", got)
+	}
+}
+
 // TestEvidenceLatest: a long list shows its latest, all of it on asking.
 func TestEvidenceLatest(t *testing.T) {
 	var x story.Contact

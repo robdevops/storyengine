@@ -900,7 +900,6 @@ func (s *server) playWithLocked(c *addon.Context, id string, at *mark, before []
 	if at != nil && at.Story == id && st.Has(at.Passage) {
 		p.Vars, p.Visits, start, p.Reached, p.Speaker, p.Previous = maps.Clone(at.Vars), maps.Clone(at.Visits), at.Passage, slices.Clone(before), at.Speaker, at.Previous
 		p.State = stateOfLocked(p.ch, at.State)
-		p.Told = s.keptNowLocked(p) // (said before it, so not again)
 		if p.Vars == nil {
 			p.Vars = story.Vars{}
 		}

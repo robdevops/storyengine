@@ -94,6 +94,9 @@ func (s *server) engineEnterLocked(st *story.Story, p *play, name string, m *map
 		engineLoadingLocked(p, name)
 		return nil
 	}
+	if p.Passage == "" {
+		p.Told = s.keptNowLocked(p) // (said before its mark, so not again)
+	}
 	if p.Passage == "" && p.Next == "" { // new, at a mark: its next step waits for the chapter's videos, or enters it
 		if _, ok := s.mediaNeedLocked(p); ok {
 			p.Next = name

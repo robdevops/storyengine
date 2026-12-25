@@ -72,11 +72,12 @@ func (s *server) keptNowLocked(p *play) (words []string) {
 
 // keepsUnlockedLocked queues, first in p's lines and so ahead of any menu,
 // the notice of each command unlocked by line, which has just left p's
-// lines to be posted. Each notice comes once a play, and none follows a
-// player line, which chat apps can leave for the reader to type. s.mu is held.
+// lines to be posted. Each notice comes once a play, none before its first
+// turn, as its engine loads, and none follows a player line, which chat
+// apps can leave for the reader to type. s.mu is held.
 func (s *server) keepsUnlockedLocked(p *play, line string) {
 	text, _, _, _, _ := lineSplit(line)
-	if _, mine := linePlayer(text); mine || len(p.Told) == len(keepTexts) {
+	if _, mine := linePlayer(text); mine || p.Passage == "" || len(p.Told) == len(keepTexts) {
 		return
 	}
 	var add []string
