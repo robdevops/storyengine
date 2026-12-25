@@ -15336,7 +15336,7 @@ function inkPieces(doc) {
         if (i === c.length - 1) { for (const n of Object.keys(x)) knot(x[n], k); return; }
         if ("*" in x) { const f = x.flg || 0; if (f & 1) pop(); if (f & 4) shown(pop()); if (f & 2) shown(pop()); }
         else if ("VAR=" in x || "temp=" in x) pop();
-        else if ("CNT?" in x || "VAR?" in x || "^->" in x || "^var" in x || "list" in x) stack.push([]);
+        else if ("CNT?" in x || "VAR?" in x || "^->" in x || "^var" in x || "list" in x || "\x01f" in x) stack.push([]); // ("\x01f": INKPLAY.parseJson's number with a point)
         else if (!("->" in x || "#" in x)) stack = [];
       } else if (typeof x !== "string") stack.push([]);
       else if (x[0] === "^") {
@@ -19370,7 +19370,7 @@ const INKPLAY = (() => {
     };
     walk(root);
     const decl = new Map(), gd = root.named.get(DECL);
-    if (gd) { let last = null; for (const o of gd.c) { if (o.k === "val") last = o.v.t; else if (o.k === "cmd" && o.n === "str") last = STR; else if (o.k === "set") decl.set(o.n, last); } }
+    if (gd) { let last = null; for (const o of gd.c) { if (o.k === "val") last = o.bool ? null : o.v.t; else if (o.k === "cmd" && o.n === "str") last = STR; else if (o.k === "set") decl.set(o.n, last); } }
     return { root, resolve, decl, choices };
   }
 
