@@ -34,10 +34,21 @@ func (e *ChatEngine) Check(each bool) []string {
 	others := map[string]*unknown{} // names before a colon that nobody has
 	var order []string
 	files := map[string]bool{}
+	if m := e.conf.Music; m != "" && !chatMusic(m) {
+		out = append(out, fmt.Sprintf("music: %q isn't an MP3 file's name, like rain.mp3: the story starts with no music", clip(m)))
+	} else if m != "" && e.Media != nil {
+		files["music "+m] = true
+		if why := e.Media("music", m); why != "" {
+			out = append(out, fmt.Sprintf("music: %s: %s", clip(m), why))
+		}
+	}
 	for _, l := range lines {
 		ev := readChat(l.Text, e.speaks)
 		switch ev.kind {
-		case "picture", "voice", "video":
+		case "picture", "voice", "video", "music":
+			if ev.file == "" { // [music off]
+				continue
+			}
 			if key := ev.kind + " " + ev.file; e.Media != nil && !files[key] && !strings.Contains(ev.file, Unknown) {
 				files[key] = true
 				if why := e.Media(ev.kind, ev.file); why != "" {
@@ -83,6 +94,15 @@ func (e *ChatEngine) Check(each bool) []string {
 			u.media = u.media || Bracketed(strings.TrimSpace(m[2]))
 		}
 	}
+	for _, l := range e.src.Offers() {
+		file, _, ok := pickOf(l.Text)
+		if key := "picture " + file; ok && e.Media != nil && !files[key] && !strings.Contains(file, Unknown) {
+			files[key] = true
+			if why := e.Media("picture", file); why != "" {
+				report(l, "a choice, picture %s: %s", clip(file), why)
+			}
+		}
+	}
 	for _, name := range order {
 		u, like := others[name], ""
 		for _, c := range append([]string{chatMe}, e.cast...) {
@@ -96,6 +116,9 @@ func (e *ChatEngine) Check(each bool) []string {
 		case u.n > 1 || u.media:
 			report(u.at, "%q is no one who can speak (%s): no [chat], [group] or [… joined] line names them, so it is shown as text", clip(name), times(u.n))
 		}
+	}
+	if e.conf.badReminders != "" {
+		out = append(out, fmt.Sprintf("reminders: %q isn't off, or up to %d lengths like 20m or 1h30m, of a minute or more, a comma between two: the reminders come as with no such setting", clip(e.conf.badReminders), maxChatReminders))
 	}
 	if len(e.cast) == 0 {
 		out = append(out, "no [chat …], [group …] or [… joined] line names anyone, so nobody can speak")
@@ -129,7 +152,7 @@ var chatUses = map[string]string{
 	"picture": "[picture gate.png]", "voice": "[voice steps.mp3]", "video": "[video fox.mp4]", "location": "[location North gate]",
 	"chat": "[chat Alice]", "group": "[group Garden keepers: Alice, Bob]", "delay": "[delay 8s]", "day": "[day Day 2, evening]",
 	"time": "[time 21:14]", "later": "[later 3h]", "question": "[question Did you have the key?]", "ask": "[ask pet Name the hedgehog]",
-	"checkpoint": "[checkpoint Day 2]", "ending": "[ending Still on: Nobody found out.]",
+	"checkpoint": "[checkpoint Day 2]", "music": "[music rain.mp3], [music rain.mp3 once] or [music off]", "ending": "[ending Still on: Nobody found out.]",
 }
 
 // badKeyword is why in, the inside of a bracket line read as no more than
@@ -217,7 +240,7 @@ func ChatCode(line string) (code string, words bool) {
 	switch ev.kind {
 	case "picture", "voice", "video":
 		return code + " " + ev.file, hasLetters(ev.text)
-	case "delay", "time", "later":
+	case "delay", "time", "later", "music":
 		return at, false
 	case "ask":
 		return code + " " + ev.name, hasLetters(ev.text)

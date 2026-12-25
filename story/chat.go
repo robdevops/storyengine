@@ -1,6 +1,7 @@
 package story
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -25,6 +26,48 @@ type ChatFormat struct {
 	Countdown  bool `json:",omitempty"` // "show countdown: on"
 	TimeAway   bool `json:",omitempty"` // "show time away: on"
 	SkipDelays bool `json:",omitempty"` // "skip delays: on": each wait at most maxSkipped
+	// Reminders is how long after a question is asked each reminder of it
+	// comes, in order, by "reminders: 1h, 24h"; none for "reminders: off".
+	Reminders    []time.Duration `json:",omitempty"`
+	badReminders string          // the setting "reminders", if it is unreadable
+	// Music is the file that plays over and over under the story, by
+	// "music: rain.mp3", until a [music …] line says otherwise.
+	Music string `json:",omitempty"`
+}
+
+// chatReminders are the times of a story that gives none, and
+// maxChatReminders is the most one can give.
+var chatReminders = []time.Duration{time.Hour, 24 * time.Hour}
+
+const maxChatReminders = 10
+
+// setReminders reads the setting "reminders": "off", or lengths of a
+// minute or more, a comma between two. One it can't read leaves the
+// times as they are without it.
+func (c *ChatFormat) setReminders(v string) {
+	c.Reminders, c.badReminders = slices.Clone(chatReminders), ""
+	if v == "" || strings.EqualFold(v, "on") {
+		return
+	}
+	if strings.EqualFold(v, "off") {
+		c.Reminders = nil
+		return
+	}
+	var at []time.Duration
+	for l := range strings.SplitSeq(v, ",") {
+		d, ok := chatSpan(strings.TrimSpace(l))
+		if !ok || d < time.Minute {
+			c.badReminders = v
+			return
+		}
+		at = append(at, d)
+	}
+	slices.Sort(at)
+	if at = slices.Compact(at); len(at) > maxChatReminders {
+		c.badReminders = v
+		return
+	}
+	c.Reminders = at
 }
 
 // maxSkipped is the longest wait of a story with "skip delays: on".
@@ -43,6 +86,8 @@ type ChatSource interface {
 	// Lines are the story's lines as written, Unknown for what only
 	// playing shows.
 	Lines() []ChatLine
+	// Offers are the texts of the choices written in the story.
+	Offers() []ChatLine
 	// Sites are the ids of what a play can offer, for Offered.
 	Sites() []string
 	// Check is what is wrong with the story as its format has it.
@@ -86,6 +131,7 @@ type chatEvent struct {
 	people []string
 	wait   time.Duration // a wait's, or how far the story's clock moves
 	waits  bool          // a status that ends in a length
+	once   bool          // a [music]'s, played once; one with no file is silence
 	clock  int           // a [time]'s, in minutes
 }
 
@@ -100,7 +146,7 @@ var (
 	chatAskLine  = regexp.MustCompile(`^\s*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?\]\s*$`)
 	chatAskVar   = regexp.MustCompile(`^(\s*\[ask )\$`)
 	chatKeywords = []string{"picture", "voice", "video", "location", "chat", "group", "delay", "day", "time", "later",
-		"question", "ask", "checkpoint", "ending"}
+		"question", "ask", "checkpoint", "ending", "music"}
 )
 
 // chatSpan is a length as a bracket line writes it: 5s, 20m, 3h, 1h30m, 1d.
@@ -110,6 +156,50 @@ func chatSpan(s string) (time.Duration, bool) {
 	}
 	d, err := parseDelay(s, 0)
 	return d, err == nil
+}
+
+// chatMusic reports whether file is named as music is.
+func chatMusic(file string) bool {
+	return len(file) > len(".mp3") && strings.EqualFold(file[len(file)-len(".mp3"):], ".mp3")
+}
+
+// chatPick is a choice that is a picture: "picture gate.png", or with a
+// caption, "picture gate.png: Our gate".
+var chatPick = regexp.MustCompile(`(?i)^picture\s+([^:\[\]]+\.(?:png|jpe?g))\s*(?::\s*(.*))?$`)
+
+// pickOf is the file and caption of a choice that is a picture.
+func pickOf(text string) (file, caption string, ok bool) {
+	m := chatPick.FindStringSubmatch(strings.TrimSpace(text))
+	if m == nil {
+		return "", "", false
+	}
+	return m[1], strings.TrimSpace(m[2]), true
+}
+
+// pickLabels are what the choices texts are called: each its own text; a
+// picture "📷" and its caption, or, of several with none, its number.
+func pickLabels(texts []string) []string {
+	bare, n := 0, 0
+	for _, t := range texts {
+		if _, caption, ok := pickOf(t); ok && caption == "" {
+			bare++
+		}
+	}
+	out := slices.Clone(texts)
+	for i, t := range texts {
+		_, caption, ok := pickOf(t)
+		switch {
+		case !ok:
+		case caption != "":
+			out[i] = "📷 " + caption
+		case bare == 1:
+			out[i] = "📷"
+		default:
+			n++
+			out[i] = fmt.Sprintf("📷 %d", n)
+		}
+	}
+	return out
 }
 
 // readChat reads a line of a chat story; cast tells who can speak.
@@ -172,6 +262,14 @@ func readChat(line string, cast func(string) bool) chatEvent {
 			}
 		case "ending":
 			return chatEvent{kind: word, name: title, text: after}
+		case "music":
+			file, once := strings.CutSuffix(rest, " once")
+			if file = strings.TrimSpace(file); chatMusic(file) {
+				return chatEvent{kind: word, file: file, once: once}
+			}
+			if rest == "off" {
+				return chatEvent{kind: word}
+			}
 		}
 	}
 	for _, move := range []string{"joined", "left"} {
@@ -201,7 +299,7 @@ type ChatEngine struct {
 	voices []string
 	videos []string
 	// Media says what is wrong with a file of the story's, "picture",
-	// "voice" or "video", for Check; "" if nothing. Nil if the story has
+	// "voice", "video" or "music", for Check; "" if nothing. Nil if the story has
 	// no media folder.
 	Media func(kind, file string) string
 	// Lang is the story's language, by its code, for the words of its
@@ -218,6 +316,7 @@ var _ Engine = (*ChatEngine)(nil)
 // line as StorySettings has it.
 func NewChat(title string, settings []string, src ChatSource) *Story {
 	s := &Story{Title: title, Start: EngineStart, Passages: map[string]*Passage{}, chat: true}
+	s.chatConf.setReminders("")
 	s.Checkpoints = []Link{{Text: startLabel, Target: s.Start}}
 	for _, l := range settings {
 		s.setting(l)
@@ -268,8 +367,13 @@ func (s *Story) chatEngine(src ChatSource) {
 			add(&e.videos, ev.file)
 		case "ending":
 			add(&e.ends, ev.name)
-		case "checkpoint":
+		case "checkpoint", "day":
 			add(&e.labels, ev.text)
+		}
+	}
+	for _, l := range src.Offers() {
+		if file, _, ok := pickOf(l.Text); ok {
+			add(&e.pics, file)
 		}
 	}
 	for _, t := range e.ends {
@@ -310,6 +414,8 @@ type chatState struct {
 	Told   bool                `json:"told,omitempty"` // a status was shown since anyone but the reader spoke
 	Groups map[string][]string `json:"groups,omitempty"`
 	Day    string              `json:"day,omitempty"`
+	Dawn   string              `json:"dawn,omitempty"`  // the day the next Step opens with, at Mark
+	Begun  bool                `json:"begun,omitempty"` // a message was shown
 	Clock  int                 `json:"clock,omitempty"` // the story's own, in seconds from its first midnight
 
 	script ChatScript
@@ -379,14 +485,14 @@ func (st *chatState) save() ([]byte, error) {
 // play takes target from st and reads on to where the play next stops:
 // the Turn, and which of the story's Sites it offers.
 func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []string, error) {
-	said := ""
+	said, label := "", "" // the choice taken, as the story has it and as its button does
 	switch i, isChoice := choiceOf(target); {
 	case target == EngineStart:
 	case isChoice:
 		if i >= len(st.Open) {
 			return Turn{}, nil, ErrChanged
 		}
-		said = st.Open[i]
+		said, label = st.Open[i], pickLabels(st.Open)[i]
 		st.Path = append(st.Path, chatStep{Choice: i + 1, Text: said})
 		if err := st.script.Choose(i); err != nil {
 			return Turn{}, nil, err
@@ -422,8 +528,12 @@ func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []stri
 		}
 		t.Mark = &Mark{ID: e.markID(st.Mark), Label: st.Mark, State: b, Vars: st.script.Kept(e.kept)}
 	}
-	st.Open, st.Ask, st.Mark = nil, "", ""
-	sites, err := e.read(st, &t, said)
+	if st.Dawn != "" {
+		st.Day = st.Dawn
+		t.Lines = append(t.Lines, "["+st.Day+"]")
+	}
+	st.Open, st.Ask, st.Mark, st.Dawn = nil, "", "", ""
+	sites, err := e.read(st, &t, said, label)
 	if err != nil {
 		return Turn{}, nil, err
 	}
@@ -472,9 +582,9 @@ func (e *ChatEngine) markID(label string) string {
 }
 
 // read reads st's lines into t up to a wait, a question, choices, a
-// checkpoint or the end. said is the choice just taken, whose own line,
-// if it is the next, was posted with it (reply).
-func (e *ChatEngine) read(st *chatState, t *Turn, said string) (sites []string, err error) {
+// checkpoint or the end. said is the choice just taken, label what its
+// button says; the choice's own line, if it is the next, was posted with it (reply).
+func (e *ChatEngine) read(st *chatState, t *Turn, said, label string) (sites []string, err error) {
 	t.Place = EngineGo
 	add := func(text string) int {
 		t.Lines = append(t.Lines, text)
@@ -491,17 +601,26 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said string) (sites []string, 
 				t.End, t.Place = true, chatEnd
 				return nil, nil
 			}
+			for _, c := range cs {
+				st.Open = append(st.Open, shown(c.Text))
+			}
+			labels := pickLabels(st.Open)
 			for i, c := range cs {
-				c.Text, c.Reply = shown(c.Text), shown(c.Reply)
-				st.Open = append(st.Open, c.Text)
-				t.Choices = append(t.Choices, Link{Text: c.Text, Target: EngineChoice(i), Choice: true, Reply: e.reply(st, i, c)})
+				if file, _, ok := pickOf(st.Open[i]); ok { // shown before the choices, under what its button says
+					t.Pictures = put(t.Pictures, add(labels[i]), file)
+				}
+				t.Choices = append(t.Choices, Link{Text: labels[i], Target: EngineChoice(i), Choice: true,
+					Reply: e.reply(st, i, Link{Text: labels[i], Reply: shown(c.Reply)})})
 			}
 			return st.script.Offered(), nil
 		}
 		line = shown(line)
 		ev := readChat(line, func(n string) bool { return e.speaks(n) || st.inChat(n) })
 		if said != "" {
-			_, own := ownLine(ev, said)
+			_, own := ownLine(ev, label)
+			if file, _, ok := pickOf(said); ok && ev.kind == "picture" && ev.who == chatMe && ev.file == file {
+				own = true
+			}
 			said = ""
 			if own {
 				continue
@@ -524,6 +643,10 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said string) (sites []string, 
 			}
 			add("[" + ev.text + "]")
 		case "day":
+			if label := e.dawn(st, t, ev.text); label != "" {
+				st.Mark, st.Dawn, t.Next = label, ev.text, EngineGo
+				return nil, nil
+			}
 			st.Day = ev.text
 			add("[" + ev.text + "]")
 		case "question":
@@ -534,7 +657,7 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said string) (sites []string, 
 				day++
 			}
 			st.Clock = day*86400 + ev.clock*60
-		case "later":
+		case "later", "music": // music is for a player: the bots have none
 		case "delay", "status":
 			if ev.kind == "status" {
 				add("[" + ev.text + "]")
@@ -571,13 +694,30 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said string) (sites []string, 
 	return nil, nil
 }
 
+// dawn is the label of the checkpoint that a new day is: the day's own
+// text, or that of a [checkpoint] right after it, which it takes. It is
+// "" where the day makes none: the one the story opens with, one just
+// after a checkpoint, and the day it is already.
+func (e *ChatEngine) dawn(st *chatState, t *Turn, day string) string {
+	if !st.Begun || day == st.Day || t.Mark != nil && len(t.Lines) == 0 {
+		return ""
+	}
+	s := st.script.Clone()
+	if line, ok, err := s.Next(); ok && err == nil {
+		if ev := readChat(shown(line), e.speaks); ev.kind == "checkpoint" {
+			st.script = s
+			return ev.text
+		}
+	}
+	return day
+}
+
 // minChatBusy is the shortest [delay] that shows a busy line of itself.
 const minChatBusy = 30 * time.Second
 
 // chatBusy is the busy line of a [delay], by language: X stands for the
 // name. None says whether X is a man or a woman, which the story doesn't.
 var chatBusy = map[string]string{
-	"":       "X is busy",
 	"en":     "X is busy",
 	"de":     "X ist beschäftigt",
 	"fr":     "X n'est pas disponible",
@@ -603,15 +743,54 @@ func (e *ChatEngine) busy(st *chatState, d time.Duration) string {
 	if e.quiet || d <= 0 || d < minChatBusy && !e.always || st.Told || st.Groups[st.Chat] != nil {
 		return ""
 	}
+	return e.naming(chatBusy, st)
+}
+
+// chatWaiting is the reminder of a question left unanswered, by language,
+// as chatBusy.
+var chatWaiting = map[string]string{
+	"en":     "X is waiting for you",
+	"de":     "X wartet auf dich",
+	"fr":     "X attend ta réponse",
+	"es":     "X espera tu respuesta",
+	"es-419": "X espera tu respuesta",
+	"it":     "X aspetta la tua risposta",
+	"pt":     "X aguarda uma resposta",
+	"nl":     "X wacht op je antwoord",
+	"pl":     "X czeka na odpowiedź",
+	"sv":     "X väntar på ditt svar",
+	"tr":     "X yanıtını bekliyor",
+	"ru":     "X ждёт ответа",
+	"uk":     "X чекає на відповідь",
+	"ja":     "Xが返事を待っています",
+	"ko":     "X 님이 답장을 기다리고 있어요",
+	"zh":     "X在等你",
+}
+
+// Waiting is the reminder of the question the play saved as state has
+// open: that whoever spoke last, in a private chat or a group, waits for
+// the reader. It is "" with nobody to name, or in a language with no
+// words for it.
+func (e *ChatEngine) Waiting(state []byte) string {
+	var st chatState
+	if json.Unmarshal(state, &st) != nil {
+		return ""
+	}
+	return e.naming(chatWaiting, &st)
+}
+
+// naming is words' line in the story's language, English for none, for
+// who spoke last, or a cast's single member; "" with no name or no words.
+func (e *ChatEngine) naming(words map[string]string, st *chatState) string {
 	who := st.Last
 	if who == "" && len(e.cast) == 1 {
 		who = e.cast[0]
 	}
-	words := chatBusy[e.Lang]
-	if who == "" || words == "" {
+	line := words[cmp.Or(e.Lang, "en")]
+	if who == "" || line == "" {
 		return ""
 	}
-	return strings.Replace(words, "X", who, 1)
+	return strings.Replace(line, "X", who, 1)
 }
 
 // inChat reports whether name is in a group of the play's.
@@ -646,6 +825,7 @@ func (st *chatState) enterChat(ev chatEvent) {
 // of a story with more than one chat, the group's name.
 func (e *ChatEngine) message(st *chatState, t *Turn, ev chatEvent, add func(string) int) {
 	who, text := ev.who, ev.text
+	st.Begun = true
 	switch {
 	case who != "":
 	case ev.kind != "say" && st.Last != "":

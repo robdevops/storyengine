@@ -212,6 +212,10 @@ func TestReadChat(t *testing.T) {
 		{"[checkpoint Day 2]", chatEvent{kind: "checkpoint", text: "Day 2"}},
 		{"[ending Still on: Nobody found out: ever.]", chatEvent{kind: "ending", name: "Still on", text: "Nobody found out: ever."}},
 		{"[ending Still on]", chatEvent{kind: "ending", name: "Still on"}},
+		{"[music chase.mp3]", chatEvent{kind: "music", file: "chase.mp3"}},
+		{"[music far away.MP3 once]", chatEvent{kind: "music", file: "far away.MP3", once: true}},
+		{"[music off]", chatEvent{kind: "music"}},
+		{"[music fades 7s]", chatEvent{kind: "status", text: "music fades", wait: 7 * time.Second, waits: true}},
 		{"[Alice is busy 20m]", chatEvent{kind: "status", text: "Alice is busy", wait: 20 * time.Minute, waits: true}},
 		{"[Alice est occupée 1d]", chatEvent{kind: "status", text: "Alice est occupée", wait: 24 * time.Hour, waits: true}},
 		{"[signal lost 5m]", chatEvent{kind: "status", text: "signal lost", wait: 5 * time.Minute, waits: true}},
@@ -221,7 +225,7 @@ func TestReadChat(t *testing.T) {
 	} {
 		got := readChat(c.line, cast)
 		if got.kind != c.want.kind || got.who != c.want.who || got.text != c.want.text || got.file != c.want.file || got.name != c.want.name ||
-			got.wait != c.want.wait || got.waits != c.want.waits || got.clock != c.want.clock || !slices.Equal(got.people, c.want.people) {
+			got.wait != c.want.wait || got.waits != c.want.waits || got.once != c.want.once || got.clock != c.want.clock || !slices.Equal(got.people, c.want.people) {
 			t.Errorf("%q: %+v, want %+v", c.line, got, c.want)
 		}
 	}
@@ -499,5 +503,138 @@ func TestChatTwineStart(t *testing.T) {
 	}
 	if st, err = Parse(strings.NewReader(src), "x"); err != nil || st.Start != "Attic" {
 		t.Errorf("without the switch: %v, %v", st, err)
+	}
+}
+
+// Music posts nothing, and Check looks at its files, and at the settings
+// of music and reminders.
+func TestChatMusicAndReminders(t *testing.T) {
+	for set, want := range map[string]int{"": 0, "music: rain.mp3\nreminders: 20m, 6h": 0, "music: rain.mp3\nreminders: off": 0,
+		"music: rain.mp3\nreminders: soon": 1, "music: rain.mp3\nreminders: 5s": 1, "music: rain": 1, "music: gone.mp3": 1} {
+		st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\n"+set+"\n\n:: Start\n[chat Alice]\nAlice: Run!\n[music chase.mp3 once]\nAlice: Safe.\n[music off]\n[ending Done]\n"), "x")
+		if err != nil {
+			t.Fatal(err)
+		}
+		e := st.Engine.(*ChatEngine)
+		e.Media = func(_, file string) string {
+			if file == "gone.mp3" {
+				return "gone"
+			}
+			return ""
+		}
+		if got := e.Check(false); len(got) != want {
+			t.Errorf("%q: %q", set, got)
+		}
+		if got := chatLines(chatWalk(t, st, "")); !slices.Equal(got, []string{"**Alice:** Run!", "**Alice:** Safe."}) {
+			t.Errorf("%q: %q", set, got)
+		}
+	}
+}
+
+// Each day but the one that opens the story is a checkpoint, by its text
+// or by that of a [checkpoint] beside it; others are still their own.
+func TestChatDaysAreCheckpoints(t *testing.T) {
+	st := chatOf(t, `:: Start
+[chat Alice]
+[delay 2s]
+[day Monday]
+Alice: One.
+[day Tuesday]
+Alice: Two.
+[chat Alice]
+[day Tuesday]
+[day Wednesday]
+[checkpoint The storm]
+Alice: Three.
+[checkpoint The gate]
+[day Thursday]
+Alice: Four.
+[checkpoint The last choice]
+Alice: Now?
+[[Go|Out]]
+
+:: Out
+[ending Out]
+`)
+	turns := chatWalk(t, st, "", 0)
+	want := []string{"[Monday]", "**Alice:** One.", "[Tuesday]", "**Alice:** Two.", "[Tuesday]", "[Wednesday]", "**Alice:** Three.",
+		"[Thursday]", "**Alice:** Four.", "**Alice:** Now?"}
+	if got := chatLines(turns); !slices.Equal(got, want) {
+		t.Errorf("lines %q", got)
+	}
+	var labels []string
+	first := map[string]string{"Tuesday": "[Tuesday]", "The storm": "[Wednesday]", "The gate": "[Thursday]", "The last choice": "**Alice:** Now?"}
+	for _, turn := range turns {
+		if turn.Mark == nil {
+			continue
+		}
+		labels = append(labels, turn.Mark.Label)
+		back, err := st.Engine.Step(turn.Mark.State, turn.Mark.ID, nil)
+		if err != nil || len(back.Lines) == 0 || back.Lines[0] != first[turn.Mark.Label] || back.Mark == nil || back.Mark.ID != turn.Mark.ID {
+			t.Errorf("back to %q: %+v, %v", turn.Mark.Label, back.Result, err)
+		}
+	}
+	if !slices.Equal(labels, []string{"Tuesday", "The storm", "The gate", "The last choice"}) {
+		t.Errorf("checkpoints %q", labels)
+	}
+}
+
+// A choice that is a picture is shown before the choices, under what its
+// button says, and isn't shown again once taken.
+func TestChatPictureChoices(t *testing.T) {
+	st := chatOf(t, `:: Start
+[chat Alice]
+Alice: Pick a spot.
+[[picture gate.png|Gate]]
+[[picture path/oak tree.JPG|Oak]]
+[[picture shed.png: Our shed|Shed]]
+[[Neither|Out]]
+
+:: Gate
+Me: [picture gate.png]
+Alice: The gate.
+[[picture lamp.png|Out]]
+[[Leave|Out]]
+
+:: Oak
+Me: [picture other.png]
+[ending Oak]
+
+:: Shed
+Me: Our shed. It has a roof.
+[ending Shed]
+
+:: Out
+[ending Out]
+`)
+	turns := chatWalk(t, st, "", 0, 0)
+	first := turns[0]
+	if want := []string{"**Alice:** Pick a spot.", "📷 1", "📷 2", "📷 Our shed"}; !slices.Equal(first.Lines, want) {
+		t.Errorf("lines %q", first.Lines)
+	}
+	if p := first.Pictures; len(p) != 3 || p[1] != "gate.png" || p[2] != "path/oak tree.JPG" || p[3] != "shed.png" {
+		t.Errorf("pictures %v", p)
+	}
+	for i, want := range []Link{{Text: "📷 1"}, {Text: "📷 2"}, {Text: "📷 Our shed", Reply: "Our shed. It has a roof."}, {Text: "Neither"}} {
+		if c := first.Choices[i]; c.Text != want.Text || c.Said() != want.Said() {
+			t.Errorf("choice %d: %q, said as %q", i, c.Text, c.Said())
+		}
+	}
+	if next := turns[1]; !slices.Equal(next.Lines, []string{"**Alice:** The gate.", "📷"}) || next.Choices[0].Text != "📷" {
+		t.Errorf("after: %q", next.Lines)
+	}
+	if turns = chatWalk(t, st, "", 1); len(turns[1].Pictures) != 1 {
+		t.Errorf("another picture of the reader's: %+v", turns[1].Result)
+	}
+	if turns = chatWalk(t, st, "", 2); len(turns[1].Lines) != 0 {
+		t.Errorf("the line said on the choice: %q", turns[1].Lines)
+	}
+	e := st.Engine.(*ChatEngine)
+	e.Media = func(_, file string) string { return map[string]string{"shed.png": "gone"}[file] }
+	if pics, _ := e.Assets(); !slices.Equal(pics, []string{"gate.png", "other.png", "path/oak tree.JPG", "shed.png", "lamp.png"}) {
+		t.Errorf("files %q", pics)
+	}
+	if got := e.Check(false); len(got) != 1 || !strings.Contains(got[0], "shed.png: gone") {
+		t.Errorf("check %q", got)
 	}
 }
