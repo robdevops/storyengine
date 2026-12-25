@@ -2529,7 +2529,20 @@ it is posted there: its recordings with their subtitles, the sounds it
 plays once, and its videos. They are found by following the events that
 the story raises through the scene's own objects; sounds that go round
 and round are left out. "Go on" at the cameras still posts what the story
-had to show at them.
+had to show at them. More is read from such scenes:
+
+- *Things to send on.* Where a scene waits for the reader to choose from
+  the things it lists, the chat offers them as a choice, each named by
+  the scene's own text for it. A wrong one is answered as the story has
+  it and the choice comes again; after three it can be skipped.
+- *Pictures shown in turn.* Where the story switches a scene's pictures on
+  one by one, each is posted as a picture message at its step, once. A
+  line of theirs that follows a picture by itself is its caption;
+  any other line keeps its own message, as does one too long for a
+  caption. Of a picture and one laid over it past its edges, the one on
+  top is posted. A text laid over a picture is left out.
+- *A page behind a link.* A page that only shows things is one line in the
+  chat with the words on it, and no picture.
 
 A question the game asks about its own shop or hearts is answered as for
 a player who has bought nothing; an answer the game gives by itself when

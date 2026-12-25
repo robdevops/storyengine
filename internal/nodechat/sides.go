@@ -17,6 +17,8 @@ import (
 const (
 	classLink  = "GenericMainSceneLinkHandler"
 	classState = "GenericContactSubStateWatcher"
+	classReact = "GenericMediaReactionHandler" // what each media package it has does
+	classSend  = "EvidenceSendingMainHandler"  // where a thing is picked to be sent
 )
 
 const (
@@ -49,10 +51,11 @@ func (r *reader) sides(f *unity.SFile, files map[string]string) {
 			}
 		}
 	}
+	main := &side{r: r, f: f, values: map[key]layout.Value{}}
+	r.pages(main, files)
 	if len(want) == 0 {
 		return
 	}
-	main := &side{r: r, f: f, values: map[key]layout.Value{}}
 	for o := range r.objects(f) {
 		if o.s.Class != classLink {
 			continue
@@ -72,6 +75,127 @@ func (r *reader) sides(f *unity.SFile, files map[string]string) {
 			delete(want, ref)
 		}
 	}
+}
+
+// linkEvent is what the text of a link starts with that opens a scene.
+const linkEvent = "!event_"
+
+// pages gives the links that open a page, a side scene, the words on it:
+// the main scene has an event for each such link, which says by a number
+// how the page then stands. A scene that the story waits for is shown as
+// it comes to it instead.
+func (r *reader) pages(main *side, files map[string]string) {
+	open := map[string]*side{}
+	for o := range r.objects(main.f) {
+		if o.s.Class != classReact {
+			continue
+		}
+		for _, q := range field(main.value(o), "charPackageReactions").Items {
+			i := r.pack(r.at(o.key.f, field(q, "reference").PPtr))
+			if i < 0 || !strings.HasPrefix(r.g.Media[i].Text, linkEvent) {
+				continue
+			}
+			state, scene := -1.0, ""
+			for _, ev := range events(q) {
+				for _, q := range ev {
+					if num(q, "m_Mode") == modeInt {
+						state = num(field(q, "m_Arguments"), "m_IntArgument")
+					}
+					if x := r.at(o.key.f, field(q, "m_Target").PPtr); x != nil && x.s.Class == classLink && len(main.reach(x)) == 0 {
+						scene = str(main.value(x), "sceneToLoad")
+					}
+				}
+			}
+			s := open[scene]
+			if s == nil {
+				g, err := r.b.File(files[scene])
+				if err != nil {
+					continue // not in the package
+				}
+				s = r.side(g)
+				open[scene] = s
+			}
+			r.g.Media[i].Page = s.words(state)
+		}
+	}
+}
+
+// words are the terms of the texts on page s as it stands in state n:
+// those with nothing off above them but the page itself, which waits to
+// be shown, and not a button's.
+func (s *side) words(n float64) []string {
+	on := map[int64]bool{} // the game objects the state turns on or off
+	some := false
+	for _, o := range s.all {
+		for _, q := range field(s.value(o), "targetEvents").Items {
+			if _, ok := q.Field("genericEvent"); !ok || num(q, "reference") != n {
+				continue
+			}
+			some = true
+			for _, ev := range events(q) {
+				for _, q := range ev {
+					if str(q, "m_MethodName") == "SetActive" && num(q, "m_Mode") == modeBool {
+						on[field(q, "m_Target").PPtr.PathID] = field(q, "m_Arguments", "m_BoolArgument").Bool
+					}
+				}
+			}
+		}
+	}
+	if !some {
+		return nil
+	}
+	var out []string
+	for _, o := range s.all {
+		if term := str(s.value(o), "mTerm"); o.s.Class == "Localize" && term != "" && s.off(o.mb.GameObject.PathID, on) <= 1 {
+			out = append(out, term)
+		}
+	}
+	return out
+}
+
+// off is how many of game object id and those above it are off, where on
+// says for some what they are; maxDeep for what is on a button.
+func (s *side) off(id int64, on map[int64]bool) int {
+	n := 0
+	for range maxDeep {
+		x, ok := s.f.Find(id)
+		if !ok {
+			break
+		}
+		g, err := s.f.GameObject(x)
+		if err != nil {
+			break
+		}
+		if slices.ContainsFunc(s.on[key{s.f, id}], func(o *object) bool { return o.s.Class == "Button" }) {
+			return maxDeep
+		}
+		is, said := on[id]
+		if said && !is || !said && !g.Active {
+			n++
+		}
+		t, ok := s.transform(g)
+		if !ok {
+			break
+		}
+		o, _ := s.f.Find(t.Father.PathID)
+		up, err := s.f.Transform(o)
+		if err != nil {
+			break
+		}
+		id = up.GameObject.PathID
+	}
+	return n
+}
+
+// transform is where game object g is in the scene's tree.
+func (s *side) transform(g unity.GameObject) (unity.Transform, bool) {
+	for _, p := range g.Components {
+		if o, ok := s.f.Find(p.PathID); ok && (o.ClassID == unity.ClassTransform || o.ClassID == unity.ClassRectTransform) {
+			t, err := s.f.Transform(o)
+			return t, err == nil
+		}
+	}
+	return unity.Transform{}, false
 }
 
 func (r *reader) side(f *unity.SFile) *side {
@@ -130,6 +254,7 @@ func events(v layout.Value) [][]layout.Value {
 // The argument a saved call is made with, as Unity numbers them.
 const (
 	modeObject = 2
+	modeInt    = 3
 	modeString = 5
 	modeBool   = 6
 )
@@ -208,7 +333,8 @@ func (g *shown) play(o *object, ev []layout.Value) {
 		case method == "CallEvent" || method == "StartCooldown":
 			g.raise(x)
 		case method == "SetActive" && mode == modeBool && field(a, "m_BoolArgument").Bool:
-			if f, x, err := s.r.b.Resolve(o.key.f, to); err == nil && x.ClassID == classGameObject {
+			if f, x, err := s.r.b.Resolve(o.key.f, to); err == nil && x.ClassID == classGameObject && f == s.f {
+				g.pictures(x, 0)
 				for _, x := range s.on[key{f, x.PathID}] {
 					g.raise(x)
 				}
@@ -221,12 +347,96 @@ func (g *shown) play(o *object, ev []layout.Value) {
 	}
 }
 
+// maxDeep is how far down a scene's game objects are looked through.
+const maxDeep = 16
+
+// below are the game objects right below x that are on, and where they
+// are in it.
+func (s *side) below(x unity.Object) (out []unity.Object, at []*unity.UIRect) {
+	it, err := s.f.GameObject(x)
+	if err != nil {
+		return nil, nil
+	}
+	t, _ := s.transform(it)
+	for _, k := range t.Children {
+		o, _ := s.f.Find(k.PathID)
+		c, err := s.f.Transform(o)
+		if err != nil {
+			continue
+		}
+		if y, ok := s.f.Find(c.GameObject.PathID); ok {
+			if g, err := s.f.GameObject(y); err == nil && g.Active {
+				out, at = append(out, y), append(at, c.Rect)
+			}
+		}
+	}
+	return out, at
+}
+
+// image is the picture that game object x draws, and whether it keeps
+// its own shape, as pictures to look at do and the parts of a screen
+// don't; -1 for none.
+func (s *side) image(x unity.Object) (i int, shaped bool) {
+	i = -1
+	for _, o := range s.on[key{s.f, x.PathID}] {
+		switch {
+		case !o.mb.Enabled:
+		case o.s.Class == "Image":
+			i = s.picture(s.f, field(s.value(o), "m_Sprite").PPtr)
+		case o.s.Class == "AspectRatioFitter":
+			shaped = true
+		}
+	}
+	return i, shaped
+}
+
+// pictures adds the pictures to look at that game object x shows as it
+// is turned on. One that lies over such a picture and past its edges is
+// what is seen of the two.
+func (g *shown) pictures(x unity.Object, deep int) {
+	if deep > maxDeep {
+		return
+	}
+	i, shaped := g.s.image(x)
+	under, at := g.s.below(x)
+	if i >= 0 && shaped {
+		for k, y := range under {
+			r := at[k]
+			past := func(axis int) bool { return r.AnchorMin[axis] < 0 && r.AnchorMax[axis] > 1 }
+			if r == nil || !past(0) && !past(1) {
+				continue
+			}
+			if over, _ := g.s.image(y); over >= 0 {
+				i = over
+			}
+		}
+		g.add(i, false)
+	}
+	for _, y := range under {
+		g.pictures(y, deep+1)
+	}
+}
+
+// list is all of it. A picture beside a video or sound is only what that
+// starts from.
+func (g *shown) list() []int {
+	l := append(slices.Clone(g.out), g.loops...)
+	still := func(i int) bool { return g.s.r.g.Media[i].Kind == MediaPicture }
+	if !slices.ContainsFunc(l, func(i int) bool { return !still(i) }) {
+		return l
+	}
+	return slices.DeleteFunc(l, still)
+}
+
 // shows gives callback n what its state shows: what an entry of a list
 // with the state's name holds, and what the events play that report it or
 // are those of the game object named so, videos that go round after those
 // that end. Where the scene is a row of views, one of which reports the
 // state, n has them too.
 func (s *side) shows(n *Node) {
+	if n.Pick = s.pick(n.Arg); n.Pick != nil {
+		return
+	}
 	g := &shown{s: s, seen: map[key]bool{}}
 	var home []*object // what reports it
 	for _, o := range s.all {
@@ -255,12 +465,47 @@ func (s *side) shows(n *Node) {
 			g.raise(o)
 		}
 	}
-	n.Shows = append(g.out, g.loops...)
+	n.Shows = g.list()
 	for _, o := range home {
 		if n.Views, n.View = s.views(o.mb.GameObject.PathID); len(n.Views) > 0 {
 			return
 		}
 	}
+}
+
+// pick is what is there to be sent in the state, nil for nothing.
+func (s *side) pick(state string) *Pick {
+	for _, o := range s.all {
+		if o.s.Class != classSend {
+			continue
+		}
+		v := s.value(o)
+		for _, h := range field(v, "possibleSetups").Items {
+			x := s.r.at(o.key.f, h.PPtr)
+			if x == nil || str(s.value(x), "collectionTrigger") != state {
+				continue
+			}
+			h := s.value(x)
+			out := &Pick{Right: int(num(h, "rightContainerToSendId")), Chat: str(v, "useableSendingPath")}
+			for _, c := range field(h, "containerToDisplay").Items {
+				y := s.r.at(x.key.f, c.PPtr)
+				if y == nil {
+					return nil
+				}
+				c := s.value(y)
+				i := s.r.pack(s.r.at(y.key.f, field(c, "content").PPtr))
+				if i < 0 {
+					return nil
+				}
+				out.Things = append(out.Things, Thing{str(c, "fakeFileName"), i})
+			}
+			if out.Right < 0 || out.Right >= len(out.Things) {
+				return nil
+			}
+			return out
+		}
+	}
+	return nil
 }
 
 // views are what each view of the row shows that game object at is one
@@ -276,7 +521,7 @@ func (s *side) views(at int64) (out []int, view int) {
 				}
 				g := &shown{s: s, seen: map[key]bool{}}
 				g.raise(x)
-				l := append(g.loops, g.out...)
+				l := append(g.loops, slices.DeleteFunc(g.out, func(i int) bool { return s.r.g.Media[i].Kind == MediaPicture })...)
 				if len(l) == 0 {
 					break
 				}
@@ -349,6 +594,19 @@ func (s *side) clip(f *unity.SFile, p unity.PPtr) int {
 		return i
 	}
 	return s.keep(key{g, o.PathID}, Media{Who: -1, Kind: MediaAudio, Files: map[string]File{"": {Sound: pic(f, p)}}})
+}
+
+// picture is the index of the picture p of f, a piece of media of its
+// own.
+func (s *side) picture(f *unity.SFile, p unity.PPtr) int {
+	g, o, err := s.r.b.Resolve(f, p)
+	if p.Null() || err != nil {
+		return -1
+	}
+	if i, ok := s.r.media[key{g, o.PathID}]; ok {
+		return i
+	}
+	return s.keep(key{g, o.PathID}, Media{Who: -1, Kind: MediaPicture, Files: map[string]File{"": {Pic: pic(f, p)}}})
 }
 
 // once is whether the audio source p of f plays a sound to its end, and

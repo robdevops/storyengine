@@ -203,6 +203,115 @@ const out = { packs: sidePacks(shed).join(), has: [3, 4, 7].map(sideHas), other:
 	sideEqual(t, got, `{"packs": "3,4", "has": [true, false, true], "other": "now", "first": "opens shed, now", "again": "shuts, opens shed, late", "idle": 1}`)
 }
 
+// TestWebSidePick: a scene where a file is picked to be sent: its files by
+// name, the button on only while one is picked, and what the scene does for
+// a wrong one and for the right one, each posted in the chat it goes to.
+func TestWebSidePick(t *testing.T) {
+	var got map[string]any
+	webUni(t, sideStubs+webCode(t, []string{"function sidePick("})+`
+const top = go("top"), out = {}, told = [], media = [{ kind: "picture" }, { kind: "story", text: "A long story" }, { kind: "video" }], keys = ["pond", "note", "clip"];
+const UC = { lang: "en", voice: null, st: { game: { media } }, E: { media: new Map(keys.map((k, i) => [k, i])), fileOf: () => ({}) }, P: { now: 0, lane: (k) => k, post: (k, who, m) => told.push("sent " + keys[media.indexOf(m)] + " in " + k), written: (m) => m.text } };
+const uniText = (x) => x, uniNow = () => 1, uniLines = () => {}, uniMediaIn = (c, e, m) => { if (m) told.push("shows " + m.kind); }, sideHome = () => top, sideCopy = () => { const n = go("row", top); n.drop = () => { n.gone = true; }; return thing("Row", n, { nameTarget: at(thing("Text", n)) }); };
+const w = world({ miss: () => {} }), ui = { ref: (c, p) => (p ? all.get(p.id) || null : null), node: (c, p) => (p && all.get(p.id)) || null, say: (t, s) => { if (t) t.said = s; }, stale: () => {} };
+const label = thing("Text", go("label", top)), story = go("story", top, false), film = thing("Film", go("film", top)), send = thing("Button", go("send", top)), puts = (s) => call(label, "set_text", s); w.o.say = (t, s) => told.push(s);
+const pack = (k) => thing("Package", go(k, top), { yedName: k }), file = (k, name) => thing("Item", go(k, top), { content: at(pack(k)), fakeFileName: name });
+const files = [file("pond", "Pond"), file("note", "A note"), file("clip", "Film")], setup = (on, l, right) => thing("Setup", go(on, top), { collectionTrigger: on, containerToDisplay: l.map(at), rightContainerToSendId: right });
+const m = thing("Sender", top, { possibleSetups: [setup("one", files, 1), setup("two", files.slice(0, 2), 0)].map(at), sortAlphabetic: 1, sendingButton: at(send), storyGameObject: at(story), storyTarget: at(label), videoRep: at(film), pictureRep: at(film), useableSendingPath: "alice", onSendingEvents: { firstUseableEvent: event(puts("right")), secondUseableEvent: event(puts("wrong")) } });
+const open = () => { const A = { ui, w, does: {}, all: () => [] }; sidePick(A, m); return A; }, can = () => !!send.v.m_Interactable, pick = (A, name) => A.does.OnFileButtonPressed(null, null, A.rows.find((x) => x.name === name).c), heard = () => told.splice(0);
+let A = open(); A.does.InitializeEvidenceSetup(null, null, "one"); out.files = A.rows.map((x) => x.name); A.does.OnSendButtonPressed(); out.none = [can(), heard()];
+pick(A, "A note"); out.note = [can(), story.on, label.said]; pick(A, "A note"); out.again = [can(), story.on]; pick(A, "Pond"); heard(); A.does.OnSendButtonPressed(); A.does.OnSendButtonPressed(); out.wrong = heard();
+A = open(); A.does.InitializeEvidenceSetup(null, null, "one"); pick(A, "A note"); heard(); A.does.OnSendButtonPressed(); out.right = heard();
+A = open(); A.does.InitializeEvidenceSetup(null, null, "two"); out.two = A.rows.length; A.does.InitializeEvidenceSetup(null, null, "three"); out.left = [!!A.set(), can()];
+console.log(JSON.stringify(out));`, &got)
+	sideEqual(t, got, `{
+		"files": ["A note", "Film", "Pond"], "none": [false, []],
+		"note": [true, true, "A long story"], "again": [false, false],
+		"wrong": ["sent pond in alice", "wrong"], "right": ["sent note in alice", "right"],
+		"two": 2, "left": [false, false]}`)
+}
+
+// TestWebSideHub: a place with things to look at waits also after the last
+// of them where a side scene shows it, which has a button to go on, and is
+// passed by itself elsewhere.
+func TestWebSideHub(t *testing.T) {
+	var got map[string]any
+	webUni(t, sideStubs+`
+const ep = () => chapter([node("progress", 0, [1], { flag: "chat" }), node("callback", 0, [2, 3, [6, true]], { flag: "desk", arg: "lamp" }), node("chat", 0, [4], { who: 0, term: "A lamp." }), node("chat", 0, [5], { who: 0, term: "A key." }),
+  node("condition", 0, [1], { op: 3, flag: "seen", arg: "+_1" }), node("condition", 0, [1], { op: 3, flag: "seen", arg: "+_1" }), node("void", 0, [7], { arg: "seen>0" }), node("chat", 0, [], { who: 0, term: "On we go." })], { desk: { cls: "GenericContactSubStateWatcher", ref: "scene:7", start: [] } });
+const play = (shown) => {
+  const E = new NODES.Engine(game(ep()), { text: (t) => t, lang: "en", now: new Date(2025, 5, 1), live: true, ...(shown ? { shown: (k) => k === "scene:7" } : {}) }), p = E.play(), run = () => { while (p.next()) p.step(p.next()); }, l = []; p.begin(); run();
+  for (let i = 0; i < 5; i++) { const o = p.offers(); l.push(o.map((x) => x.kind).join(" ")); if (!o.length) break; p.take(o[0]); run(); } return [l, p.lines.filter((x) => x.words).map((x) => x.words)];
+};
+say({ shown: play(true), plain: play(false) });`, &got)
+	sideEqual(t, got, `{
+		"shown": [["look look", "look leave", "leave", ""], ["A lamp.", "A key.", "On we go."]],
+		"plain": [["look look", "look leave", ""], ["A lamp.", "A key.", "On we go."]]}`)
+}
+
+// TestWebSideDesk: another's desktop: the state the story is at, the spots
+// to tap there, each with what is said of it, the button to go on, and the
+// lines and answers of the chat in its window.
+func TestWebSideDesk(t *testing.T) {
+	var got map[string]any
+	webUni(t, sideStubs+webCode(t, []string{"function sideDesk("})+`
+const top = go("top"), told = [], heard = () => told.splice(0), out = {}, nodes = { 1: { kind: "callback", arg: "lamp", links: [] }, 2: { kind: "reply", arg: "left", links: [] }, 3: { kind: "chat", arg: "right", links: [] }, 4: { kind: "void", links: [] } };
+let offers = []; const lane = { k: "desk", q: [] }, log = [{ say: "Hello Bob." }];
+const UC = { more: 50, S: { log: { desk: log }, read: {} }, P: { s: { p: [lane], n: "Bob" }, offers: () => offers, node: (i) => nodes[i], offerText: (o) => o.words } };
+const uniWords = () => {}, uniTyping = () => -1, uniNow = () => 0, uniTake = (o) => told.push("took " + o.kind + " " + o.node), sideFormat = () => () => {};
+const w = world({ miss: (m) => told.push("no " + m), say: (t, s) => told.push(s) }), copy = (cls, up, v) => { const n = go(cls, up); n.drop = () => up.kids.splice(up.kids.indexOf(n), 1); n.show = (yes) => { n.on = yes; }; n.get = () => null; n.add = (k) => {}; return thing(cls, n, v); };
+const label = thing("Text", go("label", top)), says = (s) => event(call(label, "set_text", s)), home = go("home", top), place = go("place", top), said = []; place.add = () => {}; home.get = () => null;
+const ui = { ref: (c, p) => (p ? all.get(p.id) || null : null), node: (c, p) => (p && all.get(p.id)) || null, say: (t, s) => said.push(s), stale: () => {}, copy: () => copy("Spot", top, { enableAdditions: { firstUseableEvent: says("spot"), secondUseableEvent: says("spot off") } }) };
+const sideHome = () => home, sideCopy = (A, m, kind) => copy(kind, home, { contentTarget: at(label) });
+const nexts = copy("Next", top, { enableAdditions: { firstUseableEvent: says("button"), secondUseableEvent: says("button off") } }), pool = thing("Pool", top, { poolHolder: { prefab: at(label) } });
+const cb = thing("Multi", top, { contactTriggerContent: "lamp", monoPoolManager: at(pool), continueButtonTarget: at(nexts), possibleCallbackHooks: ["left", "right"].map((r) => ({ reference: r, uiTargetPosRef: at(place) })), onCallbackContinue: says("on") });
+const states = ["dawn", "dusk"].map((n) => thing("State", go(n, top), {})), m = thing("Desk", top, { gamePathReference: "desk", savedStateReference: "at", startStateReference: "dawn", genericStateTargets: states.map(at) }); w.event = (t) => told.push(t.n.name);
+const A = { ui, w, does: {}, wire: () => {}, saves: { chap: {} } }; sideDesk(A, m); const d = A.does;
+d.InitializeWithMainGame(); d.InitializeWithMainGame(); out.start = heard(); out.said = said.splice(0);
+const look = (node) => ({ kind: "look", site: 1, node, p: lane }), leave = { kind: "leave", site: 1, node: 4, p: lane };
+offers = [look(2), look(3)]; d.InitAdvancedMultiCallbackHandler(null, null, cb); out.two = [heard(), A.spots().length, !!A.go()]; A.spots()[1].act(); out.tap = [heard(), A.spots().length];
+offers = [look(2), leave]; A.main(); out.one = [heard(), A.spots().length, !!A.go()]; A.go().act(); out.go = [heard(), A.go() === null];
+offers = [{ kind: "reply", site: 5, node: 2, p: lane, words: "Yes, Alice." }]; log.push({ say: "Is it you?" }); A.main(); out.asks = [said.splice(0), A.answers().length]; d.OnAnswerBubblePressed(null, null, A.answers()[0]); out.answer = heard(); offers = []; A.main(); out.over = A.answers().length;
+d.CallNextStateWhileOpened(null, null, "dusk"); out.next = heard(); A.saves.chap.at = "dusk"; const B = { ...A, does: {} }; sideDesk(B, m); B.does.InitializeWithMainGame(); out.again = heard(); say(out);`, &got)
+	sideEqual(t, got, `{
+		"start": ["dawn"], "said": ["Hello Bob."],
+		"two": [["spot", "spot"], 2, false], "tap": [["spot off", "spot off", "button off", "took look 3"], 0],
+		"one": [["spot", "button"], 1, true], "go": [["spot off", "button off", "on"], true],
+		"asks": [["Is it you?", "Yes, Alice."], 1], "answer": ["took reply 2"], "over": 0,
+		"next": ["dusk"], "again": ["dusk"]}`)
+}
+
+// TestWebSideLinks: a link in a chat opens its scene through the chapter
+// that has it: the one played as the story's own event, another as asked.
+func TestWebSideLinks(t *testing.T) {
+	var got map[string]any
+	webUni(t, sideStubs+webCode(t, []string{"function sideLink("})+`
+const top = go("top"), told = [], on = thing("GenericOnEnable", top), other = thing("GenericOnEnable", top), holder = (l) => thing("GameHolder", top, { events: l.map(([s, t]) => ({ reference: s, onEvent: event(call(top, "Open", t)) })) });
+const UC = { P: { s: { e: 1 } }, side: { T: { ref: (c, p) => all.get((p || {}).id) || null }, links: [{ on }], eps: [{ h: holder([["!event_page", on]]), first: new Set() }, { h: holder([["!event_yard", on], ["!event_none", other]]), first: new Set(["x"]) }, { h: null }] } };
+const sideLine = (x) => told.push(x.event), sideOpen = (t, asked) => told.push([t === on, asked]), look = (s) => [sideLink(s), told.splice(0)];
+say({ now: look("!event_yard"), before: look("!event_page"), none: look("!event_none"), web: look("example.com") });`, &got)
+	sideEqual(t, got, `{"now": [true, ["!event_yard"]], "before": [true, [[true, true]]], "none": [false, []], "web": [false, []]}`)
+}
+
+// TestWebSideMoves: steps that follow each other, what slides by its own
+// size, one that goes from a place to another, a thing that is never put
+// into itself, and the word a scene was told, that it keeps.
+func TestWebSideMoves(t *testing.T) {
+	var got map[string]any
+	webUni(t, sideStubs+`
+const out = {}, told = [], heard = () => told.splice(0), w = world({ say: (t, s) => told.push(s), miss: (m) => told.push("no " + m), helped: (t, a) => told.push(t.cls + " " + a) }), top = go("top"), label = thing("Text", go("label", top)), says = (s) => event(call(label, "set_text", s));
+const run = (t, name, a) => w.run(label, event(call(t, name, a)));
+const steps = thing("StepsHandler", top, { sequenceItems: [1, 2].map((i) => ({ duration: i, onStartNEnd: { firstUseableEvent: says("start " + i), secondUseableEvent: says("end " + i) } })) });
+run(steps, "StartTween"); out.steps = [heard(), (pass(), heard()), (pass(), heard()), (pass(), heard())];
+const bar = go("bar", top); Object.assign(bar, { size: [200, 10], w: 0, h: 0, pos: [0, 0] }); const slide = thing("RectTransformPosTweener", bar, { targetRect: at(bar), moveDefaultValue: { x: -1, y: 0 }, moveTargetValue: { x: 0.5, y: 0 } });
+run(slide, "StopResetStart", 1); out.slide = [bar.pos, (pass(), bar.pos), (run(slide, "StopTween", true), bar.pos)].map((p) => p.map((x) => x || 0));
+const inner = go("inner", bar); w.move(bar, inner); out.up = [bar.up === top, inner.up === bar]; w.move(inner, top); out.moved = inner.up === top;
+run(thing("Link", top), "set_CommunicationHelp", 3); out.help = heard(); say(out);`, &got)
+	sideEqual(t, got, `{
+		"steps": [["start 1"], ["end 1", "start 2"], ["end 2"], []],
+		"slide": [[-200, 0], [100, 0], [-200, 0]],
+		"up": [true, true], "moved": true, "help": ["Link 3"]}`)
+}
+
 // TestWebSideHolds: which waits of the story a side scene holds back: those
 // it ends, and those that end with another of them, but none once only
 // these are left.

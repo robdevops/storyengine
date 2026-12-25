@@ -31,6 +31,7 @@ const (
 	lookText    = "Look at item "
 	leaveText   = "Go on"
 	viewText    = "View "
+	pageText    = "The page: "
 	defaultName = "you"
 )
 
@@ -145,7 +146,10 @@ func (m *machine) say(p *lane, n *Node) {
 	}
 	m.met(n.Who)
 	_, typing := m.times(p, n)
-	m.line(m.by(p.K, n.Who)+text, typing)
+	i := m.line(m.by(p.K, n.Who)+text, typing)
+	if x := m.captioned(n); x >= 0 && m.fresh(x) {
+		m.show(i, m.e.fileOf(&m.e.g.Media[x]).Pic)
+	}
 }
 
 // text is a term's text as it is shown.
@@ -366,6 +370,7 @@ func (m *machine) post(p *lane, who int, x *Media) {
 			i = m.line(by+t, typing)
 			m.show(i, f.Pic)
 		}
+		m.page(x)
 		for _, j := range x.Parts {
 			m.post(p, who, &m.e.g.Media[j])
 		}
@@ -377,6 +382,19 @@ func (m *machine) post(p *lane, who int, x *Media) {
 		m.r.Player[i] = true
 	}
 	p.By, p.Len = who+1, 0
+}
+
+// page posts the words on the page that link x opens.
+func (m *machine) page(x *Media) {
+	var out []string
+	for _, t := range x.Page {
+		if t = m.text(t); t != "" {
+			out = append(out, t)
+		}
+	}
+	if len(out) > 0 {
+		m.own(pageText + strings.Join(out, " "))
+	}
 }
 
 // written is a link's or note's headline and text.
@@ -423,6 +441,7 @@ func (m *machine) profile(who int, x *Media) {
 	i := m.own(text)
 	m.show(i, m.e.fileOf(x).Pic)
 	m.video(i, x, text)
+	m.page(x)
 	for _, j := range x.Parts {
 		if pic := m.e.fileOf(&m.e.g.Media[j]).Pic; !pic.None() {
 			m.show(m.line("", 0), pic)
@@ -478,6 +497,7 @@ const (
 	asksSolve // a puzzle, passed once nothing else is left to do
 	asksHub   // which of several things to look at, till going on
 	asksView  // which of several views to look at, till the one that counts
+	asksPick  // which of several things to send, till the right one
 )
 
 // puzzle is a callback as it is played here.
@@ -518,6 +538,9 @@ func (ep *episode) puzzle(n *Node) puzzle {
 	if len(n.Views) > 0 {
 		z.kind, z.skip = asksView, false
 	}
+	if n.Pick != nil {
+		z.kind, z.skip = asksPick, false
+	}
 	return z
 }
 
@@ -534,11 +557,11 @@ func (m *machine) callback(p *lane, x item, n *Node) {
 	z := m.ep.puzzle(n)
 	c := m.ep.contact(n)
 	m.quiet(c.Start)
-	if z.kind == asksView {
+	if z.kind == asksView || z.kind == asksPick {
 		p.W, p.Z = x.N+1, false
 		return
 	}
-	m.scene(n)
+	m.scene(p, n)
 	yes := true
 	switch {
 	case z.kind == asksName && m.s.N != "":
@@ -564,12 +587,88 @@ func (m *machine) callback(p *lane, x item, n *Node) {
 	m.settle(p, x, yes)
 }
 
-// scene posts what the side scene callback n waits for shows.
-func (m *machine) scene(n *Node) {
+// shownKey is where the state keeps that a side scene's picture i was
+// shown.
+func shownKey(i int) string { return "\x02shown" + strconv.Itoa(i) }
+
+// fresh is whether a side scene's picture i wasn't shown yet, and keeps
+// that it is now.
+func (m *machine) fresh(i int) bool {
+	if _, ok := m.s.get(shownKey(i)); ok {
+		return false
+	}
+	m.s.set(shownKey(i), 1)
+	return true
+}
+
+// maxCaption is the longest message that is a picture's caption, in
+// characters, which every network takes.
+const maxCaption = 1000
+
+// captions is the message that says what callback n's one picture is: its
+// partner's, that comes by itself once the picture is there, with nothing
+// but time between; nil for none.
+func (m *machine) captions(n *Node) *Node {
+	if n.Kind != Callback || n.Pick != nil || len(n.Views) > 0 || len(n.Shows) != 1 {
+		return nil
+	}
+	x := &m.e.g.Media[n.Shows[0]]
+	if x.Kind != MediaPicture || m.e.picture(m.e.fileOf(x).Pic) == "" {
+		return nil
+	}
+	for y := n; len(y.Links) == 1; {
+		at := y.Links[0].To
+		y = &m.ep.Nodes[at]
+		switch {
+		case len(y.From) != 1:
+			return nil
+		case y.Kind == Wait:
+			continue
+		case y.Kind != Chat || y.Who < 0 || y.Who != m.ep.chats[m.ep.key(at)].partner:
+			return nil
+		}
+		if l := len([]rune(m.text(y.Term))); l == 0 || l > maxCaption {
+			return nil
+		}
+		return y
+	}
+	return nil
+}
+
+// captioned is the side scene's picture that chat n is the caption of,
+// -1 for none.
+func (m *machine) captioned(n *Node) int {
+	for y := n; len(y.From) == 1; {
+		if y = &m.ep.Nodes[y.From[0]]; y.Kind == Wait {
+			continue
+		}
+		if m.captions(y) == n {
+			return y.Shows[0]
+		}
+		break
+	}
+	return -1
+}
+
+// scene posts what the side scene callback n of chat p waits for shows:
+// a picture as the partner's, once, even if the scene comes back to it,
+// and with the message about it if that follows by itself.
+func (m *machine) scene(p *lane, n *Node) {
+	if m.captions(n) != nil {
+		return
+	}
 	for _, i := range n.Shows {
 		x := &m.e.g.Media[i]
 		what := "Recording"
-		if x.Kind == MediaVideo {
+		switch who := m.ep.chats[p.K].partner; {
+		case x.Kind == MediaPicture && !m.fresh(i):
+			continue
+		case x.Kind == MediaPicture && who >= 0:
+			m.post(p, who, x)
+			continue
+		case x.Kind == MediaPicture:
+			what = "Picture"
+		case x.Kind == MediaVideo:
 			what = "Video"
 		}
 		m.play(x, what)
@@ -621,6 +720,60 @@ func (m *machine) release() bool {
 
 // hubKey is where the state keeps what was looked at from callback i.
 func hubKey(i int) string { return "\x02hub" + strconv.Itoa(i) }
+
+// keep adds i to the state's list k.
+func (m *machine) keep(k string, i int) {
+	if m.s.L == nil {
+		m.s.L = map[string][]int{}
+	}
+	m.s.L[k] = append(slices.Clone(m.s.L[k]), i)
+}
+
+// pickKey is where the state keeps what was wrongly sent at callback i.
+func pickKey(i int) string { return "\x02pick" + strconv.Itoa(i) }
+
+// picks are the things left to send at callback i, by name.
+func (m *machine) picks(i int) []int {
+	z := m.ep.Nodes[i].Pick
+	var out []int
+	for t := range z.Things {
+		if !slices.Contains(m.s.L[pickKey(i)], t) {
+			out = append(out, t)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b int) int {
+		return cmp.Compare(fold(m.thing(z.Things[a])), fold(m.thing(z.Things[b])))
+	})
+	return out
+}
+
+// thing is the name of something to send.
+func (m *machine) thing(t Thing) string { return cmp.Or(m.text(t.Term), m.clean(t.Term)) }
+
+// send posts thing t of callback i as the player's, and goes on as the
+// story does for it.
+func (m *machine) send(p *lane, i, t int) {
+	z := m.ep.Nodes[i].Pick
+	to := p
+	if _, ok := m.ep.chats[z.Chat]; ok {
+		to = m.lane(z.Chat)
+	}
+	n := len(m.r.Lines)
+	if m.post(to, -1, &m.e.g.Media[z.Things[t].Media]); len(m.r.Lines) == n {
+		// Something the game draws itself.
+		m.line(m.tag(to.K)+m.thing(z.Things[t]), 0)
+		if m.r.Player == nil {
+			m.r.Player = map[int]bool{}
+		}
+		m.r.Player[n] = true
+	}
+	if t != z.Right {
+		m.keep(pickKey(i), t)
+	} else {
+		delete(m.s.L, pickKey(i))
+	}
+	m.solved(p, t == z.Right)
+}
 
 // hub are the things left to look at from callback i, each once.
 func (m *machine) hub(i int) []int {
@@ -740,6 +893,7 @@ const (
 	offerLeave
 	offerView
 	offerOn
+	offerPick
 )
 
 // offer is one thing the player can do.
@@ -771,6 +925,13 @@ func (m *machine) offers() []offer {
 					out = append(out, offer{p, offerView, v, i})
 				}
 				out = append(out, offer{p, offerOn, 0, i})
+			case asksPick:
+				for _, t := range m.picks(i) {
+					out = append(out, offer{p, offerPick, t, i})
+				}
+				if len(m.s.L[pickKey(i)]) >= patience {
+					out = append(out, offer{p, offerSkip, 0, i})
+				}
 			default:
 				if p.Z {
 					out = append(out, offer{p: p, kind: offerAgain}, offer{p: p, kind: offerSkip})
@@ -885,6 +1046,8 @@ func (m *machine) offerText(o offer) string {
 		return leaveText
 	case offerView:
 		return viewText + strconv.Itoa(o.node+1)
+	case offerPick:
+		return cmp.Or(m.thing(m.ep.Nodes[o.site].Pick.Things[o.node]), lookText+strconv.Itoa(o.node+1))
 	}
 	return cmp.Or(m.text(m.ep.Nodes[o.node].Term), "…")
 }
@@ -898,13 +1061,17 @@ func (m *machine) take(o offer) {
 		m.s.I = "+" + p.K
 		return
 	case offerSkip:
+		if z := m.ep.Nodes[p.W-1].Pick; z != nil {
+			m.send(p, p.W-1, z.Right)
+			return
+		}
 		m.solved(p, true)
 		return
+	case offerPick:
+		m.send(p, o.site, o.node)
+		return
 	case offerLook:
-		if m.s.L == nil {
-			m.s.L = map[string][]int{}
-		}
-		m.s.L[hubKey(o.site)] = append(slices.Clone(m.s.L[hubKey(o.site)]), o.node)
+		m.keep(hubKey(o.site), o.node)
 		p.W = 0
 		m.goOn(alone(o.site), o.node)
 		return
@@ -918,16 +1085,16 @@ func (m *machine) take(o offer) {
 			m.play(&m.e.g.Media[n.Views[o.node]], m.offerText(o))
 			return
 		}
-		m.scene(&m.ep.Nodes[o.site])
+		m.scene(p, &m.ep.Nodes[o.site])
 		m.solved(p, true)
 		return
 	case offerOn:
 		// What is left to find there is shown all the same.
 		n := &m.ep.Nodes[o.site]
-		m.scene(n)
+		m.scene(p, n)
 		for to := n.first(); to >= 0 && len(m.ep.Nodes[to].Views) > 0 && m.ep.Nodes[to].Flag == n.Flag; to = n.first() {
 			n, p.W = &m.ep.Nodes[to], to+1
-			m.scene(n)
+			m.scene(p, n)
 		}
 		m.solved(p, true)
 		return
