@@ -164,6 +164,10 @@ func run() int {
 	if remote, err = newRemote(cfg.Translations, s.log.Printf); err != nil {
 		s.log.Log("warning", "invalid STORY_TRANSLATIONS: use an https address without credentials or query")
 	}
+	if cfg.Media {
+		s.media = newMediaFetcher(s.log.Printf)
+		s.media.ended = s.mediaExpire
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 	if listener, err := s.listenReload(); err != nil {

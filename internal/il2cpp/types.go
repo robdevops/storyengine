@@ -3,6 +3,7 @@ package il2cpp
 import (
 	"fmt"
 	"io"
+	"iter"
 	"strings"
 	"sync"
 )
@@ -171,6 +172,9 @@ func Open(bin io.ReaderAt, binSize int64, meta []byte) (*Image, error) {
 	}
 	return im, nil
 }
+
+// Literals are the strings written in the build's code.
+func (im *Image) Literals() iter.Seq[string] { return im.md.Literals() }
 
 // Version is the metadata version, 29 or 31.
 func (im *Image) Version() int { return im.md.Version }

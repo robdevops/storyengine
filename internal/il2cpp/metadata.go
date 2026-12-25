@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"iter"
 	"sort"
 )
 
@@ -23,6 +24,8 @@ const (
 // The header's sections this reader uses, by index. They are the same in
 // every version it reads.
 const (
+	secLiterals      = 0 // the code's strings: each its length and place in secLiteralData
+	secLiteralData   = 1
 	secStrings       = 2
 	secMethods       = 5
 	secFields        = 11
@@ -171,6 +174,23 @@ func (m *Metadata) record(sec, i int) []byte {
 func i32(b []byte, at int) int32  { return int32(binary.LittleEndian.Uint32(b[at:])) }
 func u32(b []byte, at int) uint32 { return binary.LittleEndian.Uint32(b[at:]) }
 func u16(b []byte, at int) uint16 { return binary.LittleEndian.Uint16(b[at:]) }
+
+// Literals are the strings written in the build's code.
+func (m *Metadata) Literals() iter.Seq[string] {
+	return func(yield func(string) bool) {
+		at, data := m.sec[secLiterals], m.sec[secLiteralData]
+		text := m.b[data.off : data.off+data.size]
+		for r := m.b[at.off : at.off+at.size]; len(r) >= 8; r = r[8:] {
+			n, off := int64(u32(r, 0)), int64(i32(r, 4))
+			if off < 0 || off+n > int64(len(text)) {
+				continue
+			}
+			if !yield(string(text[off : off+n])) {
+				return
+			}
+		}
+	}
+}
 
 // TypeDefs is the number of typedefs.
 func (m *Metadata) TypeDefs() int { return m.sec[secTypeDefs].n }

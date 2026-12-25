@@ -26,7 +26,10 @@ import (
 // nodesAPK writes an Android package, made with IL2CPP, of the sample
 // chat story of node graphs, its terms in English and German, and the
 // German video and its sound clip in it, as dir/chat.apk, and is its path.
-func nodesAPK(t *testing.T, dir string) string {
+func nodesAPK(t *testing.T, dir string) string { return nodesAPKOf(t, dir, nct.Sample()) }
+
+// nodesAPKOf is nodesAPK of the story sample.
+func nodesAPKOf(t *testing.T, dir string, sample nct.Build) string {
 	t.Helper()
 	as := nct.Assemblies()
 	i2as := i2test.Assemblies("")
@@ -42,13 +45,14 @@ func nodesAPK(t *testing.T, dir string) string {
 		}
 	}
 	bin, meta := il2cpptest.FromDomain(&d)
+	meta = il2cpptest.WithLiterals(meta, nct.Literals...)
 	langs := glueLangs("de", "en")
 	terms := make([]i2test.Term, len(nct.Keys))
 	for i, k := range nct.Keys {
 		terms[i] = i2test.Term{Key: k, Texts: []string{nct.Texts["de"][i], nct.Texts["en"][i]}}
 	}
 	var bun unitytest.Bundle
-	fs := nct.Sample().FS()
+	fs := sample.FS()
 	for _, name := range slices.Sorted(maps.Keys(fs)) {
 		bun.Add(name, fs[name], true)
 	}

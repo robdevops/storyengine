@@ -2441,8 +2441,8 @@ When all chats wait for nothing but a puzzle that can't be played here,
 that puzzle is passed.
 
 **Calls and media.** Pictures are posted from the package. A picture the
-package lacks, as those a game downloads later, is a line that says so.
-storyengine downloads nothing.
+package lacks is a line that says so, but for videos, which are
+[downloaded](#downloaded-videos).
 
 **Profiles.** The play keeps whom the reader has met, by a message or an
 event, and what each gave: media sent in a chat or put on their profile.
@@ -2489,6 +2489,7 @@ own plays the one in the build's default language.
 - Videos are read one at a time, each shortly before it is posted and
   once the bot has fetched the one before, and none are kept. One the bot has yet to fetch when storyengine restarts
   is posted without the video.
+- A `.zip` of such files put in the `media` folder is read too, as it is.
 
 **Voice messages** and calls that are only sound are posted as the
 app's own sound.
@@ -2532,6 +2533,32 @@ of a range the game picks at random from.
 left out, the videos in the package, in the `media` folder and in
 neither, and the voice messages, with how many of those can't be read.
 It shows none of the game's text.
+
+### Downloaded videos
+
+The videos an app downloads for later chapters are downloaded by the
+engine too, unless they are there already or `STORY_MEDIA` is `off`. The
+servers, paths and sizes are read from the game's own files. Nothing
+about the bot or its users is sent.
+
+- **When:** a chapter's own zip, while a play is in the chapter before
+  it. If it isn't there when a play reaches the chapter, the story waits:
+  a line gives the size of the download and asks to check back later. Once
+  it is done the chat is told, and the story goes on. The reader can skip
+  the videos at any time.
+- **If it fails**, or less than 500 MB is free on the disk of
+  `STORY_STATE_DIR`, the story asks whether to retry or skip the
+  videos, and the log says why. Skipping holds for the rest of that play;
+  videos that are there later are posted all the same.
+- **Where:** in `media` in `STORY_STATE_DIR`, a folder for each package.
+  The zips are not unpacked. One is downloaded at a time, for all chats,
+  and one cut off goes on from where it was, after a restart too.
+- **How long:** a zip is removed once none of its videos was posted for 30
+  days and no play is at its chapter or the one before. It is downloaded
+  again if it is needed. Files you put there yourself, or in the `media`
+  folder beside the package, are never removed.
+- Only with a bot that takes videos, for games made with IL2CPP, and
+  never in fast mode, `check` or `playthrough`.
 
 ## Compiled ink packages
 

@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"iter"
 	"strconv"
 	"sync"
 
@@ -17,6 +18,9 @@ type il2Source struct {
 	mu    sync.Mutex
 	types map[int]*il2Type // by typedef index
 }
+
+// Literals are the strings written in the build's code.
+func (s *il2Source) Literals() iter.Seq[string] { return s.im.Literals() }
 
 func (s *il2Source) Lookup(asm, ns, name string) (Type, bool) {
 	i, ok := s.im.Lookup(asm, ns, name)

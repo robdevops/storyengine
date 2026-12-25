@@ -94,6 +94,12 @@ func (s *server) engineEnterLocked(st *story.Story, p *play, name string, m *map
 		engineLoadingLocked(p, name)
 		return nil
 	}
+	if p.Passage == "" && p.Next == "" { // new, at a mark: its next step waits for the chapter's videos, or enters it
+		if _, ok := s.mediaNeedLocked(p); ok {
+			p.Next = name
+			return nil
+		}
+	}
 	t, err := st.Engine.Step(p.State, name, readerVars(st.Engine, p))
 	if err != nil {
 		if ch := s.stateChatLocked(p); errChanged(err) && p.State != nil && ch != nil && ch.Play == p {

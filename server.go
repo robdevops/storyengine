@@ -113,8 +113,9 @@ type server struct {
 	mapTurn    chan struct{}
 	mapRenders sync.WaitGroup
 
-	clips  clipCache  // the sound clips posted, read outside s.mu (audio.go)
-	videos videoReads // the videos posted, read outside s.mu (video.go)
+	clips  clipCache     // the sound clips posted, read outside s.mu (audio.go)
+	media  *mediaFetcher // downloads the videos packages lack (mediafetch.go); nil for none
+	videos videoReads    // the videos posted, read outside s.mu (video.go)
 
 	// namesHinted and handlesHinted are whether the log has said, once
 	// each, that an add-on permission would give a story the reader's
@@ -225,6 +226,7 @@ func openServer(cfg config, clk clock, logger *log.Logger) (*server, saved, erro
 		pictureLoads: map[string]bool{}, pictureWaits: map[string]mapWait{}, pictureTurn: make(chan struct{}, 1),
 	}
 	setAPKDir(filepath.Join(cfg.StateDir, "story-cache", "apk"))
+	setMediaStore(filepath.Join(cfg.StateDir, mediaDir))
 	setUnityLangDir(filepath.Join(cfg.StateDir, "story-cache", "unity-langs"))
 	s.srv = addon.New(addon.Config{Name: "storyengine", Title: "Story engine", Tools: s.tools(), Now: clk.Now, Changed: s.saveLoaded, Reload: s.botReload})
 	s.log = engineLogger{srv: s.srv, local: logger}
@@ -351,6 +353,7 @@ func (s *server) finish(st saved) {
 	s.log.Log("notice", fmt.Sprintf("ready: %d stories, %d playthroughs, in %s", len(s.stories), n, time.Since(began).Round(100*time.Millisecond)))
 	close(s.loaded)
 	s.save()
+	s.mediaExpire()
 }
 
 // loadStories reads every .twee, .tw and .txt file in the story

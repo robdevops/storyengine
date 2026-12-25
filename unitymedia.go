@@ -1,6 +1,7 @@
 package main
 
 import (
+	"archive/zip"
 	"errors"
 	"fmt"
 	"io"
@@ -10,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/robdevops/storyengine/internal/nodechat"
 	"github.com/robdevops/storyengine/story"
@@ -20,6 +23,9 @@ import (
 // folder "media" of the app's data, which the app downloads. The owner
 // puts a copy of that folder beside the package, in the game's folder; it
 // is looked in each time a video is posted, so one added later is found.
+// A zip of that folder's files in it is read too, each video straight out
+// of the zip, and so are the zips the engine downloads (mediafetch.go),
+// after the folder.
 
 // mediaDir is the folder of the app's downloaded media beside a package.
 const mediaDir = "media"
@@ -47,8 +53,11 @@ func nodesVideoName(f nodechat.File) string {
 // nodesVideos reads the videos of v's build.
 func nodesVideos(v variant) *story.Videos {
 	data := v.unity
-	return &story.Videos{Open: func(name string, most int64) ([]byte, error) {
+	return &story.Videos{Source: data, Open: func(name string, most int64) ([]byte, error) {
 		r, n, c, err := openUnityVideo(data, name)
+		if errors.Is(err, story.ErrNoVideo) {
+			return zippedVideo(data, name, most)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -62,6 +71,118 @@ func nodesVideos(v variant) *story.Videos {
 		}
 		return b, nil
 	}}
+}
+
+// mediaZip is an open zip of media, the file name. mediaUse is held for
+// reading while a video is read out of one, and for writing while old
+// ones are removed (mediaExpire).
+type mediaZip struct {
+	*zip.ReadCloser
+	name string
+}
+
+var mediaUse sync.RWMutex
+
+// mediaZips opens the zips of downloaded media of the build whose data
+// folder is data: those in the folder beside it, then those the engine
+// downloaded, each by name.
+func mediaZips(data string) (zips []mediaZip, done func()) {
+	zipPath, _, zipped := strings.Cut(data, "!")
+	home := filepath.Dir(zipPath)
+	if !zipped {
+		home = unityHome(data)
+	}
+	for _, dir := range []string{filepath.Join(home, mediaDir), mediaStore(data)} {
+		if dir == "" {
+			continue
+		}
+		files, _ := os.ReadDir(dir)
+		for _, f := range files {
+			if !f.Type().IsRegular() || !strings.EqualFold(filepath.Ext(f.Name()), ".zip") {
+				continue
+			}
+			if z, err := zip.OpenReader(filepath.Join(dir, f.Name())); err == nil {
+				zips = append(zips, mediaZip{z, filepath.Join(dir, f.Name())})
+			}
+		}
+	}
+	return zips, func() {
+		for _, z := range zips {
+			z.Close()
+		}
+	}
+}
+
+// inZip is the file of z that is the video name (nodesVideoName),
+// whatever the case of its letters, nil if none.
+func inZip(z mediaZip, name string) *zip.File {
+	in, ok := strings.CutPrefix(name, videoMedia)
+	if !ok {
+		return nil
+	}
+	for _, f := range z.File {
+		if f.UncompressedSize64 > 0 && strings.EqualFold(strings.ReplaceAll(f.Name, `\`, "/"), in) {
+			return f
+		}
+	}
+	return nil
+}
+
+// zippedVideo reads the video name, of at most most bytes, out of the
+// build's zips of media (mediaZips).
+func zippedVideo(data, name string, most int64) ([]byte, error) {
+	mediaUse.RLock()
+	defer mediaUse.RUnlock()
+	zips, done := mediaZips(data)
+	defer done()
+	for _, z := range zips {
+		f := inZip(z, name)
+		if f == nil {
+			continue
+		}
+		if f.UncompressedSize64 > uint64(max(most, 0)) {
+			return nil, story.ErrLargeVideo
+		}
+		r, err := f.Open()
+		if err != nil {
+			return nil, errors.New("a video that can't be read out of its zip")
+		}
+		defer r.Close()
+		b := make([]byte, f.UncompressedSize64)
+		if _, err := io.ReadFull(r, b); err != nil {
+			return nil, errors.New("a video damaged in its zip")
+		}
+		if n, err := r.Read(make([]byte, 1)); n != 0 || err != io.EOF { // its checksum is checked at its end
+			return nil, errors.New("a video damaged in its zip")
+		}
+		if noteOf(z.name).URL != "" { // downloaded: used now (mediaExpire)
+			now := time.Now()
+			os.Chtimes(z.name, now, now)
+		}
+		return b, nil
+	}
+	return nil, story.ErrNoVideo
+}
+
+// missingVideos is those of the videos names that the build whose data
+// folder is data has nowhere.
+func missingVideos(data string, names []string) []string {
+	var out []string
+	for _, name := range names {
+		if _, _, c, err := openUnityVideo(data, name); err != nil {
+			out = append(out, name)
+		} else {
+			c.Close()
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	zips, done := mediaZips(data)
+	defer done()
+	return slices.DeleteFunc(out, func(name string) bool {
+		return slices.ContainsFunc(zips, func(z mediaZip) bool { return inZip(z, name) != nil })
+	})
 }
 
 // openUnityVideo opens the video name (nodesVideoName) of the build whose
@@ -204,22 +325,16 @@ func reportVideos(path string, v variant, st *story.Story, out io.Writer) {
 	if !ok {
 		return
 	}
-	packed, beside, missing := 0, 0, 0
+	packed := 0
 	all := e.Videos()
+	gone := missingVideos(v.unity, all)
 	for _, name := range all {
-		_, _, c, err := openUnityVideo(v.unity, name)
-		if err != nil {
-			missing++
-			continue
-		}
-		c.Close()
-		if strings.HasPrefix(name, videoPacked) {
+		if strings.HasPrefix(name, videoPacked) && !slices.Contains(gone, name) {
 			packed++
-		} else {
-			beside++
 		}
 	}
-	if len(all) > 0 {
+	if missing := len(gone); len(all) > 0 {
+		beside := len(all) - missing - packed
 		fmt.Fprintf(out, "%s: videos: %d, %d in the package, %d in the %s folder beside it, %d not found\n", path, len(all), packed, beside, mediaDir, missing)
 	}
 	if sounds := st.Sounds(); len(sounds) > 0 {

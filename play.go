@@ -140,6 +140,14 @@ type play struct {
 	// State is where an engine story's play is (story.Turn's State),
 	// opaque bytes its Engine gave; nil for a story of passages.
 	State []byte `json:"state,omitempty"`
+	// Media is set while the open question is about videos of the
+	// chapter to come, which aren't there (mediafetch.go), and NoMedia
+	// once the reader chose to go on without them.
+	Media   string `json:"media,omitempty"`
+	NoMedia bool   `json:"noMedia,omitempty"`
+	// mediaSeen is the chapter, from 1, whose videos were seen to be
+	// there, those of the one after it then asked for.
+	mediaSeen int
 	// ch is the chat whose States table the play's marks keep their
 	// states in, once known (stateChatLocked): not kept. loading is
 	// whether "The story is loading." has been posted for the engine's
@@ -1908,7 +1916,7 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	if buttons {
 		p.AskPost = post
 	}
-	if ch := s.chats[chat]; ch != nil && p.PictureOffer == nil {
+	if ch := s.chats[chat]; ch != nil && p.PictureOffer == nil && p.Media == "" {
 		s.rememberLocked(ch, p, p.AskPost, p.AskText)
 	}
 }
@@ -2127,6 +2135,9 @@ func (s *server) armLocked(chat string, p *play) {
 	due := p.Due
 	if p.Open {
 		due = s.remindAtLocked(p)
+		if p.Media == mediaWaits {
+			due = s.clock.Now().Add(mediaPoll)
+		}
 	}
 	if s.stopped || due.IsZero() || p.Paused {
 		return
@@ -2191,6 +2202,15 @@ func (s *server) tick(chat string) {
 	}
 	p := ch.Play
 	now := s.clock.Now()
+	if p.Open && p.Media == mediaWaits {
+		changed := s.mediaTickLocked(chat, p, s.fastLocked(chat, p), now)
+		s.armLocked(chat, p)
+		s.mu.Unlock()
+		if changed {
+			s.save()
+		}
+		return
+	}
 	if p.Open {
 		s.remindLocked(chat, p, now)
 		s.mu.Unlock()
@@ -2222,6 +2242,9 @@ func (s *server) tick(chat string) {
 		}
 	}
 	fast := s.fastLocked(chat, p)
+	if !fast {
+		s.mediaEarlyLocked(p)
+	}
 	switch {
 	case len(p.Lines) > 0 && isDraftLine(p.Lines[0]):
 		line := p.Lines[0]
@@ -2406,6 +2429,7 @@ func (s *server) tick(chat string) {
 		if !p.Due.Before(p.Active.Add(postWindow)) {
 			s.queue(addon.Op{Op: "post", Chat: chat, Text: statusLine("The story goes on in " + humanDuration(wait) + ". If nobody here has used it since, send /story then to carry on.")})
 		}
+	case s.mediaHoldLocked(chat, p, fast): // its chapter's videos aren't there
 	case p.Next != "":
 		prev := p.Last // the line on screen, read before the next passage's first
 		if p.Waiting { // back from a wait: the next post notifies, at once
@@ -4012,6 +4036,9 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 		s.dueFirst(p, s.fastLocked(c.Chat, p), now, "")
 		s.armLocked(c.Chat, p)
 		return choice.Text, ""
+	}
+	if p.Media != "" {
+		return s.mediaChoseLocked(c.Chat, p, n, now), ""
 	}
 	said := typed != nil && (compiledInk(s.stories[p.Story]) || chatStory(s.stories[p.Story])) && saysText(choice) && ownWords(*typed, len(p.Choices), p.ChoiceKeys)
 	s.chosenLocked(c.Chat, p, n)

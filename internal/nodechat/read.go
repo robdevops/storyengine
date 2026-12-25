@@ -67,6 +67,7 @@ type reader struct {
 	people  map[key]int
 	media   map[key]int
 	pending map[key]bool
+	libs    []library // each chapter's, in their order
 }
 
 // Is reports whether b holds such a story: a ChapterManager in a scene
@@ -225,6 +226,9 @@ func Read(b *unity.Build, l *layout.Layouts) (*Game, error) {
 			return nil, fmt.Errorf("chapter %d: %w", i+1, err)
 		}
 		r.holder(ep, h.key.f, hv)
+		if i < len(r.libs) {
+			ep.library = r.libs[i]
+		}
 		r.g.Episodes = append(r.g.Episodes, *ep)
 	}
 	if len(r.g.Episodes) == 0 {
@@ -247,6 +251,14 @@ func (r *reader) shared() {
 				r.person(o)
 			case "CharacterRelatedPackageContainer":
 				r.pack(o)
+			case "GameLibrary":
+				if len(r.libs) == 0 {
+					r.libraries(o)
+				}
+			case "MultiLanguageLinkManager":
+				if r.g.Online.Info == nil {
+					r.links(o)
+				}
 			case "GlobalSettingsScript":
 				if r.g.Times.PerTyping < 0.001 { // the first of the real ones: another is for tests, with next to no time
 					r.times(o)

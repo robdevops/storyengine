@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"iter"
 	"slices"
 
 	"github.com/robdevops/storyengine/internal/i2"
@@ -43,6 +44,9 @@ func canvasDataOf(b *unity.Build, src layout.Source) (*canvasData, error) {
 	var nodes *nodechat.Game
 	if errors.Is(err, scenecanvas.ErrNone) && nodechat.Is(b, l) {
 		nodes, err = nodechat.Read(b, l)
+		if code, ok := src.(interface{ Literals() iter.Seq[string] }); ok && err == nil {
+			nodes.Online.FromCode(code.Literals())
+		}
 	}
 	if err != nil {
 		return nil, err

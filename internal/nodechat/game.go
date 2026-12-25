@@ -90,6 +90,8 @@ type Game struct {
 	// Dates are the texts replaced by a month and year, so many months
 	// from today.
 	Dates map[string]int
+	// Online is where the app gets the media its package lacks.
+	Online Online
 	// Notes count what the reader passed over.
 	Notes map[string]int
 }
@@ -101,6 +103,7 @@ type Episode struct {
 	Contacts map[string]Contact
 	Names    map[string]string // a name given to a group: its term
 	Events   map[string][]Call
+	library  // its media, and the zips the app fetches it in
 }
 
 // Link is a way on from a node.

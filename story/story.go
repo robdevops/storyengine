@@ -284,6 +284,9 @@ type Clip struct {
 // error is ErrNoVideo, ErrLargeVideo or another.
 type Videos struct {
 	Open func(name string, most int64) ([]byte, error)
+	// Source is the package they are of, as the program that made the
+	// Videos names it.
+	Source string
 }
 
 // Errors of Videos.Open.

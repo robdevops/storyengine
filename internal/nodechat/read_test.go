@@ -70,6 +70,11 @@ func TestRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for i, want := range []nodechat.Pack{{}, {Path: "two/own.zip", MB: 2}, {}} {
+		if _, p := e.Chapter(i); p != want {
+			t.Errorf("chapter %d's zip %+v", i, p)
+		}
+	}
 	enginetest.Conformance(t, e, enginetest.Options{Seeds: 10})
 
 	var lines, asks []string
@@ -135,5 +140,38 @@ func TestReadBroken(t *testing.T) {
 	b, l = open(t, s.FS())
 	if _, err := nodechat.Read(b, l); !errors.Is(err, nodechat.ErrNone) {
 		t.Errorf("read: %v", err)
+	}
+}
+
+// TestOnline: where the app gets its media is read by language, and
+// nothing is guessed from code with two strings alike.
+func TestOnline(t *testing.T) {
+	b, l := open(t, nct.Sample().FS())
+	g, err := nodechat.Read(b, l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for lang, want := range map[string][]string{"en": {"/first/", "/second/"}, "de": {"/second/"}} {
+		g.Online.Page, g.Online.Word = "", ""
+		g.Online.FromCode(slices.Values(append(slices.Clone(nct.Literals), "two.php?key=")))
+		e, err := nodechat.New(g, nodechat.Options{Text: texts(lang), Lang: lang, Video: func(f nodechat.File) string { return f.Video }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, pages, _, _ := e.Online(); pages != nil {
+			t.Errorf("guessed %q", pages)
+		}
+		g.Online.FromCode(slices.Values(nct.Literals))
+		for i := range want {
+			want[i] = nct.MediaHost + want[i] + "where.php?key="
+		}
+		if code, pages, word, base := e.Online(); code != lang || !slices.Equal(pages, want) || word != "askDownloadPlaceOfServer" || base != nct.MediaHost+"/base/" {
+			t.Errorf("%s: %q %q %q", lang, pages, word, base)
+		}
+		if lang == "de" {
+			if v, p := e.Chapter(1); !slices.Equal(v, []string{"garten"}) || p != (nodechat.Pack{Path: "two/all_de.zip", MB: 3}) {
+				t.Errorf("chapter 2: %q, %+v", v, p)
+			}
+		}
 	}
 }

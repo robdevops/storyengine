@@ -25,6 +25,9 @@ type config struct {
 	// STORY_TRANSLATIONS: an address to fetch translation and corrections
 	// files from (remote.go); "" for none. newRemote checks it.
 	Translations string
+	// STORY_MEDIA: whether to download the videos a game's package lacks,
+	// as its app does (mediafetch.go).
+	Media bool
 }
 
 // The defaults of the settings. With STORY_MEMLIMIT unset, run sets the
@@ -51,6 +54,13 @@ func loadConfig(getenv func(string) string) (config, error) {
 		c.Keyboard = true
 	default:
 		errs = append(errs, errors.New("STORY_KEYBOARD must be outgoing, on, or off"))
+	}
+	switch strings.ToLower(strings.TrimSpace(getenv("STORY_MEDIA"))) {
+	case "", "on", "true", "1", "yes":
+		c.Media = true
+	case "off", "false", "0", "no":
+	default:
+		errs = append(errs, errors.New("STORY_MEDIA must be on or off"))
 	}
 	if c.StateDir == "" {
 		errs = append(errs, errors.New("STORY_STATE_DIR is not set: signalbot sets it for an addon called story from its own state directory, or set it to a directory the story engine may create or write"))

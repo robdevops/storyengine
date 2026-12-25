@@ -12,6 +12,12 @@ func Clip() []byte { return fsbtest.Clip(fsbtest.Setup, 9*1024, fsbtest.Packets(
 // SoundBytes is SoundFile.
 func SoundBytes() []byte { return append([]byte("other"), Clip()...) }
 
+// MediaHost is the Sample's server of the videos its package lacks, and
+// Literals the strings of its app's code, those it asks it with among them.
+const MediaHost = "https://example.com"
+
+var Literals = []string{"some text", "where.php?key=", "https://example.com/other.php?key=", "askDownloadPlaceOfServer"}
+
 // Sample is a story of two days: Alice writes, the reader answers, she
 // calls, asks for a word, and Bob writes in a group.
 func Sample() Build {
@@ -42,6 +48,15 @@ func Sample() Build {
 			{ClassClip, Fields{"source": SoundFile, "offset": 5, "size": len(Clip())}},
 			{"VideoHolder", Fields{"languageTargets": Fields{"defaultTarget": Fields{"audioClip": Ref{Shared: 9}}}}},
 			{"CharacterRelatedPackageContainer", Fields{"yedName": "hum", "mediaType": 3, "relatedCharacter": alice, "mediaTarget": Ref{Shared: 10}}},
+			{"CharacterRelatedPackageManager", Fields{"dataList": []Ref{{Shared: 11}}}},
+			{"CharacterRelatedPackageManager", Fields{"dataList": []Ref{{Shared: 5}}, "languageTargets": Fields{
+				"langTargets":   []Fields{{"langCode": "de", "target": Fields{"fullMediaUrl": "two/all_de.zip", "fullMediaMbSize": 3}}},
+				"defaultTarget": Fields{"fullMediaUrl": "two/all.zip", "fullMediaMbSize": 3, "episodeMediaUrl": "two/own.zip", "episodeMediaMbSize": 2}}}},
+			{"GameLibrary", Fields{"mediaLibs": []Ref{{Shared: 12}, {Shared: 13}}}},
+			{"MultiLanguageLinkTargetItem", Fields{"linkTarget": MediaHost, "triggerAdditions": []Fields{{"a": "download_info", "b": "/first/"}}}},
+			{"MultiLanguageLinkTargetItem", Fields{"linkTarget": MediaHost, "triggerAdditions": []Fields{{"a": "download_info", "b": "/second/"}, {"a": "media_download", "b": "/base/"}}}},
+			{"MultiLanguageLinkManager", Fields{"targetLangLinks": []Fields{{"langRef": "de", "langLinksToContact": []Ref{{Shared: 16}}}},
+				"defaultLangLinks": Fields{"langLinksToContact": []Ref{{Shared: 15}, {Shared: 16}}}}},
 		},
 		Episodes: []Episode{{
 			Holder: Fields{"contacts": []Fields{

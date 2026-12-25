@@ -241,7 +241,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 | Unity builds made with [Fungus](https://github.com/snozbot/fungus) (Mono builds, whose code is .NET IL) | Supported, read from the build | [Unity builds with Fungus](docs/FORMAT.md#stories-in-unity-builds-with-fungus) |
 | Unity chat games whose story is their own C# code (Mono builds) | Supported, played by running that code; needs a chat that can edit posts and show struck-through text; not in the web player | [Chat games whose story is their code](docs/FORMAT.md#chat-games-whose-story-is-their-code) |
 | Unity chat games made with IL2CPP whose story is SceneCanvas node graphs, their lines I2 Localization terms, in an Android package or a zip of split APKs | Supported, read from the build, a story in each of the game's languages | [Unity builds with SceneCanvas graphs](docs/FORMAT.md#stories-in-unity-builds-with-scenecanvas-graphs) |
-| Unity chat games made with IL2CPP whose story is a graph of node components, a scene an episode, several chats at once, their lines I2 Localization terms | Supported, interpreted as it plays, a story in each of the game's languages; its videos posted from the package or a `media` folder beside it; its voice messages posted as Ogg Vorbis; mini-games are skipped; also in the [web player](web/README.md), with their own look | [Unity builds with chat node components](docs/FORMAT.md#stories-in-unity-builds-with-chat-node-components) |
+| Unity chat games made with IL2CPP whose story is a graph of node components, a scene an episode, several chats at once, their lines I2 Localization terms | Supported, interpreted as it plays, a story in each of the game's languages; its videos posted from the package, a `media` folder beside it, or the game's servers; its voice messages posted as Ogg Vorbis; mini-games are skipped; also in the [web player](web/README.md), with their own look | [Unity builds with chat node components](docs/FORMAT.md#stories-in-unity-builds-with-chat-node-components) |
 | [ink](https://www.inklestudios.com/ink/) chat games, compiled to JSON in an Android package, with XNB pictures and MP3 voice messages | Supported, interpreted as it plays; those made with MonoGame also in the [web player](web/README.md), with their own look | [Compiled ink packages](docs/FORMAT.md#compiled-ink-packages) |
 
 Any of the Android and iPhone packages above, and a Unity build, zipped, in an
@@ -598,9 +598,12 @@ choice says whose it is. It calls the player by the first name of their
 name in the chat, and asks for one where there is none. Mini-games are
 skipped with a line; a puzzle that takes a word, a number or a contact's
 name is typed. Videos and video calls are posted as videos where the package has them.
-Those the game downloads later are found in a folder named `media` in
-the game's folder, beside the package: a copy of the app's own `media`
-folder from a phone, which can be added at any time. A video that isn't
+Those the game downloads later are looked for in a folder named `media`
+in the game's folder, beside the package: a copy of the app's own `media`
+folder from a phone, which can be added at any time. The engine downloads
+those that aren't there from the game's own servers, an episode at a
+time, and the story waits for them; `STORY_MEDIA=off` stops that
+([details](docs/FORMAT.md#downloaded-videos)). A video that isn't
 there, is larger than the bot takes, or goes to a bot too old for videos
 is a line that says so, with the picture and the subtitles the package
 has for it, as every voice message is (docs/FORMAT.md, Stories in Unity
