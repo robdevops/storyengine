@@ -616,17 +616,23 @@ func (m *machine) callback(p *lane, x item, n *Node) {
 	m.settle(p, x, yes)
 }
 
-// shownKey is where the state keeps that a side scene's picture i was
-// shown.
-func shownKey(i int) string { return "\x02shown" + strconv.Itoa(i) }
+// shownKey is where the state keeps that a side scene's picture x was
+// shown: by its place in the build, as its number among the media is
+// another once more of them are read. Saves from before have the number,
+// which says nothing now, so that one of theirs can be posted once more.
+func shownKey(x *Media) string {
+	p := x.Files[""].Pic
+	return fmt.Sprintf("\x02shown:%s/%d/%d", p.File, p.Index, p.ID)
+}
 
 // fresh is whether a side scene's picture i wasn't shown yet, and keeps
 // that it is now.
 func (m *machine) fresh(i int) bool {
-	if _, ok := m.s.get(shownKey(i)); ok {
+	k := shownKey(&m.e.g.Media[i])
+	if _, ok := m.s.get(k); ok {
 		return false
 	}
-	m.s.set(shownKey(i), 1)
+	m.s.set(k, 1)
 	return true
 }
 

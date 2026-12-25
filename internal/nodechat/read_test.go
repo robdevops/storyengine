@@ -3,6 +3,7 @@ package nodechat_test
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -436,6 +437,13 @@ func TestSpots(t *testing.T) {
 	g, err := nodechat.Read(open(t, b.FS()))
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The same package read again is the same, its media in the same order.
+	for range 5 {
+		again, err := nodechat.Read(open(t, b.FS()))
+		if err != nil || !reflect.DeepEqual(again, g) {
+			t.Fatalf("read again: %v, %+v, want %+v", err, again, g)
+		}
 	}
 	for i, want := range []string{
 		fmt.Sprintf("thing1 %d 0 0.25 0.25, thing2 %d 0 1.00 1.00", first, first),

@@ -149,3 +149,53 @@ func TestSpotWords(t *testing.T) {
 		}
 	}
 }
+
+// TestShownMoved: a play goes on where more media are read than when it was
+// saved, and so have other numbers: a picture it has shown isn't posted
+// again, and one it hasn't is, even with a number an old save kept.
+func TestShownMoved(t *testing.T) {
+	g, o := spotsGraph("fern")
+	e, err := New(g, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := e.Step(nil, story.EngineStart, nil)
+	if err != nil || len(r.Pictures) != 1 {
+		t.Fatalf("%v, pictures %v", err, r.Pictures)
+	}
+	s, err := decode(r.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.set("\x02shown2", 1) // where the second picture is now
+
+	more, _ := spotsGraph("fern")
+	more.Media = append([]Media{{Kind: MediaStory, Who: -1}}, more.Media...)
+	for i := range more.Episodes[0].Nodes {
+		n := &more.Episodes[0].Nodes[i]
+		for k := range n.Shows {
+			n.Shows[k]++
+		}
+		for k := range n.Spots {
+			n.Spots[k].Media++
+		}
+	}
+	if e, err = New(more, o); err != nil {
+		t.Fatal(err)
+	}
+	state := s.bytes()
+	if _, exact, _, err := e.Carry(state); err != nil || !exact {
+		t.Fatalf("exact %v, %v", exact, err)
+	}
+	var pics []string
+	for _, leave := range []int{3, 2} {
+		r, err := e.Step(state, fmt.Sprintf("\x01c%d", leave), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pics, state = append(pics, slices.Collect(maps.Values(r.Pictures))...), r.State
+	}
+	if !slices.Equal(pics, []string{"p2"}) {
+		t.Errorf("pictures %q, want the second only", pics)
+	}
+}
