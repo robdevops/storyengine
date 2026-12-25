@@ -127,6 +127,53 @@ type ChatLine struct{ Where, Text string }
 // Unknown stands in a ChatLine for text only playing shows.
 const Unknown = "\x01"
 
+// chatMark brackets, first in a line, what an <<img>> or <<audio>> of a
+// Twee chat story shows, "picture gate.png": a character no text has.
+const chatMark = "\uFDD0"
+
+var (
+	chatMarked = regexp.MustCompile(chatMark + "(picture|voice) ([^" + chatMark + "]*)" + chatMark)
+	// chatNamed is chatSpeaker for a line whose file is taken out, which
+	// can leave the name alone.
+	chatNamed = regexp.MustCompile(`^([^:\[\]]{1,40}):(?:\s+(.*))?$`)
+)
+
+// chatMacro is the mark of a macro, name and its argument rest, that
+// shows a file as [picture …] or [voice …] does; "" for any other.
+func chatMacro(name, rest string) string {
+	kind := map[string]string{"img": "picture", "audio": "voice"}[name]
+	file := imgName(rest)
+	if kind == "" || file == "" {
+		return ""
+	}
+	return chatMark + kind + " " + file + chatMark
+}
+
+// chatFiles is the marks in line, pictures first, and line without them.
+func chatFiles(line string) (marks []string, rest string) {
+	if !strings.Contains(line, chatMark) {
+		return nil, line
+	}
+	marks = chatMarked.FindAllString(line, -1)
+	slices.SortStableFunc(marks, func(a, b string) int { return strings.Compare(a[:len(chatMark)+1], b[:len(chatMark)+1]) }) // (picture, voice), each kind as written
+	return marks, strings.TrimSpace(chatMarked.ReplaceAllString(line, ""))
+}
+
+// chatFileLines is the lines that show marks' files, one each: the first
+// says text, whoever speaks it, and the rest are from the same person.
+func chatFileLines(marks []string, text string) []string {
+	out := slices.Clone(marks)
+	m := chatNamed.FindStringSubmatch(text)
+	for i := range out {
+		if i == 0 {
+			out[i] += text
+		} else if m != nil && strings.TrimSpace(m[1]) == chatMe { // a line with no name is from who spoke last, never the reader
+			out[i] += chatMe + ":"
+		}
+	}
+	return out
+}
+
 // chatEvent is a chat story's line, read.
 type chatEvent struct {
 	kind   string // a bracket line's keyword; "say", "joined", "left", "status"
@@ -215,6 +262,15 @@ func pickLabels(texts []string) []string {
 // chats are the groups that can have a [profile] too.
 func readChat(line string, cast func(string) bool, chats ...string) chatEvent {
 	line = strings.TrimSpace(line)
+	if at := chatMarked.FindStringSubmatchIndex(line); at != nil && at[0] == 0 { // <<img gate.png>>, <<audio steps.mp3>>
+		e := chatEvent{kind: line[at[2]:at[3]], file: line[at[4]:at[5]], text: strings.TrimSpace(line[at[1]:])}
+		if m := chatNamed.FindStringSubmatch(e.text); m != nil {
+			if name := strings.TrimSpace(m[1]); name == chatMe || cast(name) {
+				e.who, e.text = name, strings.TrimSpace(m[2])
+			}
+		}
+		return e
+	}
 	who := ""
 	if m := chatSpeaker.FindStringSubmatch(line); m != nil {
 		if name := strings.TrimSpace(m[1]); name == chatMe || cast(name) {

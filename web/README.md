@@ -254,6 +254,9 @@ tracks (in an `.apk` they are in `res/raw/`):
   assigns and a name without its `$` is the variable
   (`<<set count = 2>>`); a variable never set prints as nothing
   (`<<print $name>>`), though it still counts as 0.
+- Text that is wholly a number, a typed `10` say, is compared with a
+  number as one (`$age gt 9`), as in Twine; two texts are compared as
+  text, and `+` with a text on either side joins them.
 - `<<display Name>>` (the name quoted or not) shows passage Name in its
   place, as if written there, up to 8 deep; one naming no passage shows
   nothing.
@@ -392,8 +395,9 @@ full example: drop that folder on the page.
   *Delays* off in the settings, none is over 5 seconds.
   `show countdown: on` in the story shows how long a wait has left, and
   `show time away: on` how long the reader was gone.
-- **Answers:** a choice can be tapped, picked by its letter, or typed in
-  the reader's own words. Words that fit no single choice are not posted:
+- **Answers:** a choice can be tapped or typed in the reader's own words.
+  On a keyboard, the key A picks the first, B the second and so on,
+  though no letters are shown. Words that fit no single choice are not posted:
   a line only the reader sees asks again.
 - **Profiles:** a tap on a picture, in a chat's header or beside a
   message, opens that person's: the picture, the name and the bio the
@@ -1519,8 +1523,9 @@ package it needs are read from it.
   that chat is on the screen and no call is on. The picture's distortion
   that goes with it is not drawn, and the story doesn't wait for it.
 - **Side scenes:** a forum, a found phone, a folder of recordings, a live
-  stream with cameras and a sound from afar that a chapter sends the
-  reader to are played here too, on the game's own screens, by the
+  stream with cameras, a sound from afar, a screen to choose things to
+  send on, a shared desktop and a page of uploads that a chapter sends
+  the reader to are played here too, on the game's own screens, by the
   scene's own graph of lines and answers and the events its things raise.
   - Such a scene opens when the story opens it. If a call is on, the page
     is hidden or more than a minute has passed, a note says so instead.
@@ -1544,6 +1549,12 @@ package it needs are read from it.
     goes on with the story. A camera's picture stays till another is
     chosen. A sound from afar is heard over the chat it belongs to, while
     that chat is open.
+  - On the screen where things are chosen to send, what was asked for goes
+    on with the story and anything else gets the story's own reply, and
+    can be tried again.
+  - A shared desktop goes on as the reader taps what it asks for, and its
+    lines are the chat's too. A page of uploads opens from its link in
+    the chat; nothing waits for it.
 - **Not played:** the other side scenes and levels, and the puzzles
   docs/FORMAT.md says are passed.
   The chat says "Mini-game skipped." or "Puzzle skipped." A typed answer

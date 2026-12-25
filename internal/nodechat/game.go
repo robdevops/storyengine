@@ -134,6 +134,29 @@ type Node struct {
 	// shows, and which one is to be found.
 	Shows, Views []int
 	View         int
+	Pick         *Pick
+	Album        *Album
+}
+
+// Album is the pages a side scene has the player go through: their
+// photos, each once, and the terms of the words on them, in order.
+type Album struct {
+	Photos []int
+	Words  []string
+}
+
+// Pick is what the player sends in a side scene that a Callback waits
+// for: one of several things, of which one goes on along its first way.
+type Pick struct {
+	Things []Thing
+	Right  int
+	Chat   string // the chat it is sent in
+}
+
+// Thing is a thing to send: its name, a term or a text, and its media.
+type Thing struct {
+	Term  string
+	Media int
 }
 
 // Props are the properties attached to a node.
@@ -270,6 +293,8 @@ type Media struct {
 	Files map[string]File
 	// Parts are the media in this one.
 	Parts []int
+	// Page are the terms of the words on the page a link opens.
+	Page []string
 }
 
 // File is a media package's file in one language.

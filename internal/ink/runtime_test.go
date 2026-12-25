@@ -636,7 +636,7 @@ func TestRefused(t *testing.T) {
 		`{"inkVersion":16,"root":[{"f()":"fn"},"done",{"fn":["~ret",null]}]}`,
 		`{"inkVersion":16,"root":[{"->t->":"tn"},"done",{"tn":["->->",null]}]}`,
 		`{"inkVersion":16,"root":["thread",{"->":"x"},"done",{"x":["done",null]}]}`,
-		`{"inkVersion":16,"root":["ev",1,3,"rnd","/ev","done",null]}`,
+		`{"inkVersion":16,"root":["ev","turn","/ev","done",null]}`,
 		`{"inkVersion":16,"root":[{"#":"an invented tag"},"done",null]}`,
 		`{"inkVersion":21,"root":["ev",{"list":{}},"/ev","done",null]}`,
 		`{"inkVersion":21,"root":["ev",1.5,"FLOOR","/ev","done",null]}`,

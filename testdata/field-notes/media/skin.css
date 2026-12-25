@@ -20,7 +20,7 @@
 .wait { background: none; color: var(--muted); font-style: italic; padding: 0 0 0 62px; }
 .choices { background: none; padding: 12px 22px 28px 76px; max-height: 70%; }
 .choices > div { max-width: 620px; margin: 0; flex-flow: row wrap; gap: 16px; }
-.key, .answer { display: none; }
+.answer { display: none; }
 .question { font: bold 19px/32px Georgia, serif; flex: 1 0 100%; padding: 0; }
 .choice {
   flex: auto; width: 200px; min-height: 84px; padding: 12px 18px; border-radius: 2px;

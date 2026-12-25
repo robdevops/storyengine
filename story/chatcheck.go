@@ -57,7 +57,11 @@ func (e *ChatEngine) Check(each bool) []string {
 			if key := ev.kind + " " + ev.file; e.Media != nil && !files[key] && !strings.Contains(ev.file, Unknown) {
 				files[key] = true
 				if why := e.Media(ev.kind, ev.file); why != "" {
-					report(l, "[%s %s]: %s", ev.kind, clip(ev.file), why)
+					as := "[" + ev.kind + " " + clip(ev.file) + "]"
+					if strings.HasPrefix(l.Text, chatMark) {
+						as = map[string]string{"picture": "<<img ", "voice": "<<audio "}[ev.kind] + clip(ev.file) + ">>"
+					}
+					report(l, "%s: %s", as, why)
 				}
 			}
 		case "delay", "later":

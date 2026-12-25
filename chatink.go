@@ -67,11 +67,12 @@ func (c *inkChat) decl(name string) ink.Decl { // of a variable, the zero Decl o
 	return ink.Decl{}
 }
 
-func (c *inkChat) Open(_ uint64, kept story.Vars) (story.ChatScript, error) {
+func (c *inkChat) Open(seed uint64, kept story.Vars) (story.ChatScript, error) {
 	st, err := ink.New(c.p)
 	if err != nil {
 		return nil, err
 	}
+	st.SetSeed(seed)
 	p := &inkPlay{c: c, st: st}
 	return p, p.Rekeep(kept)
 }
@@ -94,7 +95,7 @@ func (c *inkChat) Offers() []story.ChatLine {
 			if n := ink.Named(o); n != "" {
 				where = fmt.Sprintf("knot %q", n)
 			}
-			out = append(out, story.ChatLine{Where: where, Text: strings.TrimSpace(o.Text)})
+			out = append(out, story.ChatLine{Where: where, Text: story.Plain(strings.TrimSpace(o.Text))})
 		}
 		return true
 	})
@@ -135,7 +136,7 @@ type inkWritten struct {
 
 // flush ends the line, in o.
 func (w *inkWritten) flush(o *ink.Object) {
-	if text := strings.TrimSpace(w.line.String()); text != "" {
+	if text := story.Plain(strings.TrimSpace(w.line.String())); text != "" {
 		where := "the start"
 		if n := ink.Named(o); n != "" {
 			where = fmt.Sprintf("knot %q", n)
@@ -212,6 +213,10 @@ type inkPlay struct {
 // inkSpaces is a run of spaces in a line, one as ink shows it.
 var inkSpaces = regexp.MustCompile(`[ \t]+`)
 
+// inkLine is t, a line or a choice, with one space where it has several
+// and none at its ends.
+func inkLine(t string) string { return strings.TrimSpace(inkSpaces.ReplaceAllString(t, " ")) }
+
 // takeEcho cuts echo off line, if it starts with it.
 func (p *inkPlay) takeEcho(line string) string {
 	rest, ok := strings.CutPrefix(line, p.echo)
@@ -228,11 +233,11 @@ func (p *inkPlay) Next() (string, bool, error) {
 		if err != nil {
 			return "", false, err
 		}
-		if line = strings.TrimSpace(inkSpaces.ReplaceAllString(line, " ")); line == "" {
+		if line = inkLine(line); line == "" {
 			continue
 		}
 		if line = p.takeEcho(line); line != "" {
-			return line, true, nil
+			return story.Plain(line), true, nil
 		}
 	}
 	return "", false, p.st.Err()
@@ -241,7 +246,7 @@ func (p *inkPlay) Next() (string, bool, error) {
 func (p *inkPlay) Choices() []story.Link {
 	var out []story.Link
 	for _, c := range p.st.Choices() {
-		out = append(out, story.Link{Text: strings.TrimSpace(inkSpaces.ReplaceAllString(c.Text, " "))})
+		out = append(out, story.Link{Text: story.Plain(inkLine(c.Text))})
 	}
 	return out
 }
@@ -249,7 +254,7 @@ func (p *inkPlay) Choices() []story.Link {
 func (p *inkPlay) Choose(i int) error {
 	if cs := p.st.Choices(); i >= 0 && i < len(cs) {
 		if o, err := p.c.p.At(cs[i].Path); err == nil && o.Flags&(ink.ChoiceHasStartContent|ink.ChoiceHasChoiceOnly) == ink.ChoiceHasStartContent {
-			p.echo = p.Choices()[i].Text
+			p.echo = inkLine(cs[i].Text)
 		}
 	}
 	return p.st.Choose(i)

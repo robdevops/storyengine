@@ -479,11 +479,9 @@ body.scn #chat, body.scn #live { display: block; }
 #cs .kopt {background:var(--opt);border-radius:16px;min-height:46px;display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 14px;font-weight:600;width:100%;text-align:center;overflow-wrap:anywhere}
 #cs .kopt:hover {box-shadow:inset 0 0 0 2px var(--key)}
 #cs .kopt:active {background:var(--key);color:var(--keyink)}
-#cs .kopt kbd {font:750 15px var(--ktext);width:30px;height:30px;border-radius:var(--rkey);background:var(--key);color:var(--keyink);display:none;place-items:center;flex:none}
 #cs .kpicks {display:flex;flex-wrap:wrap;gap:8px}
 #cs .kopt.kpk {flex-grow:1;flex-basis:130px;max-width:260px;width:auto;min-height:0;position:relative;flex-direction:column;align-items:stretch;gap:0;padding:4px;font-size:14px}
 #cs .kpk img {display:block;width:100%;height:118px;object-fit:cover;border-radius:12px}
-#cs .kpk kbd {position:absolute;left:10px;top:10px;display:grid}
 #cs .kpk>span {padding:5px 4px 3px}
 #cs .kown {display:flex;gap:6px;align-items:center;margin:0}
 #cs .kown input {flex:1;height:46px;border-radius:23px;border:1.5px solid var(--line);background:none;padding:0 16px}
@@ -562,8 +560,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.default #csFace {order:1;margin:0 4px}
 #cs.default #csFace~i {display:none}
 #cs.default #csTray {border-radius:26px 26px 0 0;padding-top:14px}
-#cs.default .kopt:not(.kpk) {justify-content:flex-start;text-align:start;padding:6px 12px 6px 9px;min-height:48px}
-#cs.default .kopt kbd {display:grid}
+#cs.default .kopt:not(.kpk) {justify-content:flex-start;text-align:start;padding:8px 18px;min-height:48px}
 #cs.default .kown input, #cs.default .kown button {border-radius:16px}
 /* uMessage: the first chats as big faces, the search below them all; the name under the face; times between messages */
 #cs.umessage {font-weight:400;font-size:17px;line-height:1.29;letter-spacing:-.022em}
@@ -804,8 +801,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.wegossip #csTray>div {gap:0}
 #cs.wegossip .kq {font:500 14px/1.3 var(--ktext);color:var(--mut);padding:10px 18px}
 #cs.wegossip .kopt:not(.kpk) {border-radius:0;font-weight:450;justify-content:flex-start;text-align:start;gap:10px;padding:6px 18px;border-top:1px solid var(--line)}
-#cs.wegossip .kopt:not(.kpk) kbd {display:block;width:auto;height:auto;background:none;color:inherit;font-weight:600}
-#cs.wegossip .kopt:not(.kpk) kbd::after {content:"."}
 #cs.wegossip .kopt.kpk, #cs.wegossip .kpk img, #cs.wegossip .kact button {border-radius:5px}
 #cs.wegossip :is(.kpicks,.kact,.kwait) {margin:8px 12px;border-radius:6px}
 #cs.wegossip .kown {padding:9px 12px 0;border-top:1px solid var(--line)}
@@ -907,10 +902,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.telegrim .kopt:active, #cs.telegrim .kopt:hover {background:var(--key);box-shadow:none}
 #cs.telegrim .kown {margin:4px -8px -8px;padding:3px 6px;background:var(--card);min-width:calc(100% + 16px)}
 #cs.telegrim .kown input {border:0;border-radius:0;background:none}
-/* (its send button: a paper dart of our own, folded down the middle, from above) */
-#cs.telegrim .kown button {position:relative;background:none;color:var(--live)}
-#cs.telegrim .kown button>* {opacity:0}
-#cs.telegrim .kown button::before {content:"";position:absolute;inset:0;margin:auto;width:46px;height:46px;background:linear-gradient(90deg,currentColor 50%,color-mix(in srgb,currentColor 62%,#0000) 50%);clip-path:path("M23 10L35 30L26.4 28.2L23 36L19.6 28.2L11 30Z")}
+#cs.telegrim .kown button {background:none;color:var(--live)}
 #cs.telegrim .kact button:not(.pri) {background:var(--card)}
 #cs.telegrim .kprof:not(.duo)>header {position:absolute;z-index:1;margin:0;left:8px}
 #cs.telegrim .kprof:not(.duo) .kback {color:#fff;background:#0007;border-radius:50%}
@@ -2693,14 +2685,24 @@ function tweeNum(x) {
   return 0;
 }
 const tweeBool = (b) => (b ? 1 : 0);
+// A text that is wholly a number, as it; null for any other.
+function tweeNumber(t) { const n = Number(t); return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(t.trim()) && isFinite(n) ? n : null; }
+// Two values as numbers to compare: both numbers, or one of them and the other a text that is wholly
+// a number, as Twine compares them ("10" gt 9); null for any others, compared as text.
+function tweeNumbers(a, b) {
+  const as = typeof a === 'string', bs = typeof b === 'string';
+  if (!as && !bs) return [tweeNum(a), tweeNum(b)];
+  const x = as ? tweeNumber(a) : a, y = bs ? tweeNumber(b) : b;
+  return as && bs || typeof x !== 'number' || typeof y !== 'number' ? null : [x, y];
+}
 function tweeEqual(a, b) {
   // two lists are equal item by item; a list never equals a single value
   if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => tweeEqual(x, b[i]));
-  return typeof a !== 'string' && typeof b !== 'string' ? tweeNum(a) === tweeNum(b) : tweeFormat(a) === tweeFormat(b);
+  const n = tweeNumbers(a, b);
+  return n ? n[0] === n[1] : tweeFormat(a) === tweeFormat(b);
 }
 function tweeCompare(a, b) {
-  if (typeof a !== 'string' && typeof b !== 'string') { const x = tweeNum(a), y = tweeNum(b); return x < y ? -1 : x > y ? 1 : 0; }
-  const x = tweeFormat(a), y = tweeFormat(b); return x < y ? -1 : x > y ? 1 : 0;
+  const [x, y] = tweeNumbers(a, b) || [tweeFormat(a), tweeFormat(b)]; return x < y ? -1 : x > y ? 1 : 0;
 }
 
 const TWEE_WORDS = { is: '==', eq: '==', isnot: '!=', neq: '!=', gt: '>', gte: '>=', lt: '<', lte: '<=', and: 'and', or: 'or', not: 'not', true: 'true', false: 'false', to: 'to' };
@@ -3393,6 +3395,23 @@ function parseTwee(text) {
 // the default speaker), speaker the last line's, and ownBusy when the delay's link has its busy line.
 // input, a <<textinput>>: { v, text, target, ask, after }.
 const TWEE_PACE_MARK = /^[ \t]*<<[ \t]*((?:end)?(?:slow|fast))[ \t]*>>[ \t]*$/gim;
+// Of a chat story, an <<img>> or <<audio>> marks its line with its file, "picture gate.png" between two of a
+// character no text has, for CHATS to read as [picture …] and [voice …] (chatFiles and the rest in story/chat.go).
+const TWEE_FILE = /\uFDD0(picture|voice) ([^\uFDD0]*)\uFDD0/g, TWEE_FILE_AT = /^\uFDD0(picture|voice) ([^\uFDD0]*)\uFDD0/, TWEE_NAMED = /^([^:\[\]]{1,40}):(?:\s+(.*))?$/u;
+function tweeFileMark(name, rest) {
+  const quoted = /^\s*"([^"]*)"\s*$/.exec(rest), bare = /^\s*([^\s"]\S*)\s*$/.exec(rest), file = ((quoted || bare || [])[1] || '').trim();
+  return file && '\uFDD0' + (name === 'img' ? 'picture ' : 'voice ') + file + '\uFDD0';
+}
+// The marks in a line, pictures first, and the line without them.
+function tweeFiles(line) {
+  const all = line.match(TWEE_FILE);
+  return all ? [all.filter((m) => m[1] === 'p').concat(all.filter((m) => m[1] !== 'p')), line.replace(TWEE_FILE, '').trim()] : [[], line];
+}
+// The lines that show marks' files: the first says text, and the rest are from the same person.
+function tweeFileLines(marks, text) {
+  const m = TWEE_NAMED.exec(text);
+  return marks.map((k, i) => k + (!i ? text : m && m[1].trim() === 'Me' ? 'Me:' : ''));
+}
 function tweeRender(story, p, e) {
   const r = { lines: [], speakers: [], said: [], speaker: '', pace: [] };
   let slow = false, quick = false; // <<slow>> … <<endslow>>: each line's own time three times as long; <<fast>>: a third
@@ -3416,8 +3435,10 @@ function tweeRender(story, p, e) {
   // The line's speaker: the first speaker's tag opened in it, else the one left open before it;
   // closing a tag goes back to the one open before the line, if still open. An end marker's line
   // is never shown: the links taken before it are the passage's.
+  const own = (t) => { r.lines.push(t); r.speakers.push(null); r.said.push(false); r.pace.push(1); };
   const flush = () => {
-    let who = null;
+    let who = null, marks = [];
+    if (e.chat) [marks, line] = tweeFiles(line);
     const carried = open;
     let before = open;
     let t = line.replace(/\x01(\/?)([^\x02]*)\x02/g, (m, close, nm) => {
@@ -3430,15 +3451,20 @@ function tweeRender(story, p, e) {
     let by = false;
     if (said) { who = said; by = true; } // <<d id>>: the whole line is id's
     said = '';
-    if (asking) { input.after = t; asking = false; return; }
+    if (asking) { input.after = t; asking = false; marks.forEach(own); return; }
     if (e.chat) { // a chat story's "[ask pet …]" line: its answer is there, or the passage stops at it
       const m = /^\s*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?\]\s*$/.exec(t);
       if (m) {
+        marks.forEach(own);
         if (story.neverAsk[m[1]]) return;
-        if (e.chat.answers.length) e.vars[m[1]] = e.chat.answers.shift(); else e.chat.asked = true;
-        r.lines.push(t); r.speakers.push(null); r.said.push(false); r.pace.push(1);
+        if (e.chat.answers.length) { // (a number is kept as one in a variable that starts as one)
+          const a = e.chat.answers.shift(), n = e.chat.counts.has(m[1]) ? tweeNumber(a) : null;
+          e.vars[m[1]] = n === null ? a : n;
+        } else e.chat.asked = true;
+        own(t);
         return;
       }
+      if (marks.length) { tweeFileLines(marks, t.replace(/[| \t]+$/, '')).forEach(own); return; }
     }
     if (!who && story.defSpeaker && !tweeBracketed(t.replace(/<\/?[bi]>/g, '').trim())) { who = story.defSpeaker; by = true; }
     t = t.replace(/[| \t]+$/, ''); // a "|" between or after choices is no text
@@ -3536,6 +3562,7 @@ function tweeRender(story, p, e) {
         case '\x05slow': case '\x05endslow': if (active()) slow = name === '\x05slow'; break;
         case '\x05fast': case '\x05endfast': if (active()) quick = name === '\x05fast'; break;
         case 'beat': case 'typing': if (e.chat && active() && silent === 0 && /^\s*[\d.]+\s*(ms|s|m|h)/i.test(rest)) flush(); break; // of a chat story, only a new line
+        case 'img': case 'audio': if (e.chat && active() && silent === 0) line += tweeFileMark(name, rest); break;
         case 'silently': silent++; break;
         case 'endsilently': if (silent > 0) silent--; break;
         case 'set': {
@@ -3556,6 +3583,7 @@ function tweeRender(story, p, e) {
           const inp = tweeInput(rest);
           if (!active() || silent > 0 || input || !inp || story.neverAsk[inp.v]) break; // left out, as if declined
           // the line's text so far asks; the rest of it frames the answer
+          if (e.chat) { const [marks, l] = tweeFiles(line); marks.forEach(own); line = l; }
           input = Object.assign(inp, { ask: line.replace(/\x01[^\x02]*\x02/g, '').trim(), after: '' });
           input.text = shown({ text: inp.text, target: inp.target }).text;
           line = ''; asking = true;
@@ -16618,7 +16646,8 @@ const NODES = (() => {
     callback(p, x, n) {
       const z = this.puzzle(n), c = this.contact(n); let yes = true; if (this.e.o.live) this.line("", 0, { side: { contact: n.flag, arg: n.arg } });
       if (z.kind === "name" && this.s.n) { /* known already */ }
-      else if (z.kind === "hub") { if (this.hub(x.n).length) { p.w = x.n + 1; p.z = false; return; } delete this.s.l["\x02hub" + x.n]; yes = false; }
+      else if (z.kind === "hub") { if (this.hub(x.n).length || (this.e.o.shown && this.e.o.shown(c.ref) && this.mayLeave(x.n))) { // (a scene that shows it has a button of its own to go on)
+        p.w = x.n + 1; p.z = false; return; } delete this.s.l["\x02hub" + x.n]; yes = false; }
       else if (z.kind === "solve" && !n.links.length) { /* nothing follows */ }
       else if (z.kind) { p.w = x.n + 1; p.z = (this.get(this.wrong(x.n)) || 0) >= PATIENCE; return; }
       else if (c.cls === "GivenMetaProofContacter") yes = this.proof(c);
@@ -16709,7 +16738,7 @@ const NODES = (() => {
       else if (z.kind === "text" && altOf(n) >= 0) { this.s.b[this.wrong(i)] = (this.get(this.wrong(i)) || 0) + 1; this.solved(p, false); }
       else { this.own(p, this.ours(SAY.wrong), { wrong: true }); p.z = true; }
     }
-    solved(p, yes) { const i = p.w - 1, z = this.puzzle(this.node(i)); Object.assign(p, { w: 0, z: false, by: 0, len: 0 }); if (yes && z.media) this.call(p, z.media, true); this.settle(p, { n: i, from: -1, prev: -1 }, yes); }
+    solved(p, yes) { const i = p.w - 1, z = this.puzzle(this.node(i)); Object.assign(p, { w: 0, z: false, by: 0, len: 0 }); if (z.kind === "hub") delete this.s.l["\x02hub" + i]; if (yes && z.media) this.call(p, z.media, true); this.settle(p, { n: i, from: -1, prev: -1 }, yes); }
   }
   const firstIn = (n) => (n.group && n.group.length ? n.group[0] : -1);
   return { Reader, tables, languages, texts, lookup, Engine, SAY, isAside };
@@ -17120,7 +17149,7 @@ const UGUI = (() => {
         if (!c.on) continue; const v = c.v;
         if (c.cls === "LayoutElement") { const p = num(v.m_LayoutPriority, 1); put(0, num(x ? v.m_MinHeight : v.m_MinWidth, 0), p); put(1, num(x ? v.m_PreferredHeight : v.m_PreferredWidth, 0), p); put(2, num(x ? v.m_FlexibleHeight : v.m_FlexibleWidth, 0), p); }
         else if (n.gr && c === n.gr.c) { put(0, n.gr.a[x][0], 0); put(1, n.gr.a[x][1], 0); put(2, n.gr.a[x][2], 0); }
-        else if (c.cls === "Image" || c.cls === "SVGImageCustom") { const s = this.picture(c); if (s) { put(0, 0, 0); put(1, c.v.m_Type === 1 || c.v.m_Type === 2 ? (x ? s.border[1] + s.border[3] : s.border[0] + s.border[2]) * this.scale(c, s) : (x ? s.h : s.w) * this.scale(c, s), 0); } }
+        else if (c.cls === "Image" || c.cls === "SVGImageCustom") { const s = this.picture(c); if (s) { put(0, 0, 0); put(1, c.v.m_Type === 1 || c.v.m_Type === 2 ? (x ? s.border[1] + s.border[3] : s.border[0] + s.border[2]) * this.scale(c, s) * (c.v.m_PixelsPerUnitMultiplier || 1) : (x ? s.h : s.w) * this.scale(c, s), 0); } }
         else if (x && v.pendantText && v.heightAddition != null) { put(0, v.defaultTextMinHeight || 0, 2); }
         else if (/^TextMeshPro/.test(c.cls)) { const m = v.m_margin || {}; put(1, x ? this.fit(c, this.wraps(c) ? n.w - (m.x || 0) - (m.z || 0) : null)[1] + (m.y || 0) + (m.w || 0) : this.fit(c, null)[0] + (m.x || 0) + (m.z || 0), 0); }
       }
@@ -17447,7 +17476,7 @@ const SIDE = (() => {
       this.tell("woke", c, yes);
     }
     // Hangs a game object under another, or under none.
-    move(n, up) { if (!n) return; const was = this.live(n); if (n.up) n.up.kids.splice(n.up.kids.indexOf(n), 1); n.up = up || null; if (up) up.kids.push(n); if (this.live(n) !== was) this.woke(n, !was); this.tell("stale"); }
+    move(n, up) { for (let u = up; u; u = u.up) if (u === n) return; if (!n) return; const was = this.live(n); if (n.up) n.up.kids.splice(n.up.kids.indexOf(n), 1); n.up = up || null; if (up) up.kids.push(n); if (this.live(n) !== was) this.woke(n, !was); this.tell("stale"); }
     canvas(t, yes) {
       const n = this.node(t), v = t.v, k = this.ref(t, v.canvas) || (n && n.comps.find((c) => c.cls === "Canvas")); if (k && k.cls === "Canvas") k.on = !!yes;
       if (yes) this.active(v.allowGameObjectHandling ? n : this.node(k) || n, v.enableOnEnable !== 0 && v.enableOnEnable !== false); else if (v.allowGameObjectHandling) this.active(n, false);
@@ -17463,7 +17492,7 @@ const SIDE = (() => {
     tween(t, i) {
       const x = (t.v.tweens || [])[i | 0]; if (!x) return; const on = this.ref(t, t.v.targetRenderer || t.v.targetObject || t.v.targetAudioSource), n = this.node(on), secs = x.duration || x.speed || 0, c = x.tweenMainCalls || {}; this.stop(t);
       this.run(t, c.firstUseableEvent);
-      if (is(t, /ReferenceTweener$/)) { const to = this.node(this.ref(t, x.targetReference)); if (n && to) { this.tell("glide", n, secs); place(n, to); } }
+      if (is(t, /ReferenceTweener$/)) { const at = this.node(this.ref(t, x.startReference)); if (n && at) place(n, at); const to = this.node(this.ref(t, x.targetReference)); if (n && to) { this.tell("glide", n, secs); place(n, to); } }
       else if (is(t, /VolumeTweener$/)) this.tell("sound", on, "to", x.fadeTargetValue, secs);
       else if (is(t, /CanvasGroupTweener$/)) { this.tell("glide", n, secs, x.setStartValueOnStart ? x.fadeStartValue : undefined); if (n) n.alpha = x.fadeTargetValue; }
       else if (is(t, /GraphicTweener$/)) { this.tell("glide", n, secs); this.paint(on, x.fadeTargetValue); }
@@ -17477,6 +17506,10 @@ const SIDE = (() => {
       if (/Audio/.test(t.cls)) { this.tell("sound", on, "to", last, v.fadeSpeed); return; }
       if (scale) n.sc = [last, last]; else this.paint(on.cls === "CanvasGroup" ? n : on, last); this.tell("blink", n, { what: scale ? "scale" : "opacity", a, b, secs: v[k + "Speed"] || 0, wait: v[k + "Delay"] || 0, times: both ? 2 : times }); this.tell("stale");
     }
+    // Steps one after the other, each with an event at its start and at its end.
+    steps(t) { const l = t.v.sequenceItems || [], go = (i) => { const x = l[i], e = (x && x.onStartNEnd) || {}; if (!x) return; this.run(t, e.firstUseableEvent); this.after(t, x.duration, () => { this.run(t, e.secondUseableEvent); go(i + 1); }); }; go(0); }
+    // What moves by its own size: from one place to another, or back to the first at once.
+    slide(t, back) { const v = t.v, n = this.node(this.ref(t, v.targetRect)), at = (p) => [0, 1].map((i) => ((p || {})["xy"[i]] || 0) * ((i ? n.h : n.w) || n.size[i])); if (!n) return; this.stop(t); n.pos = at(v.moveDefaultValue); this.tell("stale"); if (!back) this.after(t, Math.max(0.05, v.moveDelay || 0), () => { this.tell("glide", n, v.moveSpeed || 0); n.pos = at(v.moveTargetValue); this.tell("stale"); }); }
     still(t, reset) {
       const v = t.v, scale = /ScaleTweener$/.test(t.cls), on = this.ref(t, v.targetGroup || v.targetRenderer || v.targetRect), n = this.node(on); if (!n || /PosTweener|RotTweener/.test(t.cls)) return; this.tell("blink", n, null);
       if (reset && !/RotAnim/.test(t.cls)) { const x = scale ? v.scaleDefaultValue : v.fadeDefaultValue, a = typeof x === "object" && x ? x.x : x || 0; if (scale) n.sc = [a, a]; else this.paint(on.cls === "CanvasGroup" ? n : on, a); } this.tell("stale");
@@ -17527,8 +17560,9 @@ const SIDE = (() => {
     EnableCanvas: (w, t, a) => w.canvas(t, a), SmoothEnable: (w, t, a) => w.smooth(t, true, a), SmoothDisable: (w, t, a) => w.smooth(t, false, a),
     StartCooldown: (w, t, a) => w.cooldown(t, a), KillCooldown: (w, t) => { w.stop(t); }, TryRestartCooldown: (w, t, a) => { w.stop(t); w.cooldown(t, a); },
     StartTweenWithId: (w, t, a) => w.tween(t, a), StopResetStartWithId: (w, t, a) => w.tween(t, a), StopTweens: (w, t) => { w.stop(t); }, StopTweensWithIdReset: (w, t) => { w.stop(t); },
-    StopResetStart: (w, t, a) => w.blink(t, a === undefined ? 1 : a), StopResetStartFade: (w, t, a) => w.blink(t, a === undefined ? 1 : a), StartBlinking: (w, t, a) => w.blink(t, a === undefined ? 1 : a), StartScaling: (w, t, a) => w.blink(t, a === undefined ? 1 : a),
-    OneTimeTimedRewindFade: (w, t) => w.blink(t, 1, true), OneTimeTimedBoth: (w, t) => w.blink(t, 1, true), StopAndResetFading: (w, t) => w.still(t, true), StopAndResetScaling: (w, t) => w.still(t, true), StopTween: (w, t, a) => w.still(t, !!a),
+    StartTween: (w, t) => w.steps(t),
+    StopResetStart: (w, t, a) => (is(t, /^RectTransformPosTweener$/) ? w.slide(t) : t.v.tweens ? w.tween(t, 0) : w.blink(t, a === undefined ? 1 : a)), StopResetStartFade: (w, t, a) => w.blink(t, a === undefined ? 1 : a), StartBlinking: (w, t, a) => w.blink(t, a === undefined ? 1 : a), StartScaling: (w, t, a) => w.blink(t, a === undefined ? 1 : a),
+    OneTimeTimedRewindFade: (w, t) => w.blink(t, 1, true), OneTimeTimedBoth: (w, t) => w.blink(t, 1, true), StopAndResetFading: (w, t) => w.still(t, true), StopAndResetScaling: (w, t) => w.still(t, true), StopTween: (w, t, a) => { if (!is(t, /^RectTransformPosTweener$/)) w.still(t, !!a); else if (a) w.slide(t, true); else w.stop(t); },
     Count: (w, t) => { const v = t.v; t.count = (t.count || v.counter || 0) + 1; if (t.count >= (v.countDown || 5) && !t.done) { if (v.clearEventOnFinish) t.done = true; w.run(t, v.onFinish); } },
     // (one kind has each of its events once before any comes again)
     TryCallRndEvent: (w, t) => { const l = t.v.eventList || [], once = is(t, /GuaranteedFullRandom/); if (!l.length) return; if (!t.left || !t.left.length) t.left = [...l]; const i = Math.floor((w.tell("rnd") || 0) * t.left.length), x = t.left[i]; if (once) t.left.splice(i, 1); w.run(t, x.onEvent || x); },
@@ -17539,7 +17573,7 @@ const SIDE = (() => {
     CallButtonClickViaScript: (w, t, a) => { if (a && a.v) w.run(a, a.v.m_OnClick); },
     Play: (w, t) => w.tell("sound", t, "play"), Pause: (w, t) => w.tell("sound", t, "pause"), Stop: (w, t) => w.tell("sound", t, "stop"), TryPlayAudioSource: (w, t, a) => w.tell("sound", a, "play"), CallSoundEffect: (w, t) => w.tell("effect", t),
 
-    set_CommunicationHelp: (w, t, a) => { t.help = a; }, CallTransmission: (w, t, a) => { if (a) w.transmit(t, a); }, ContactLinkedString: pass("string"), ContactLinkedInt: pass("int"), ContactLinkedBool: pass("bool"), ContactLinkedUnityObject: pass("object"),
+    set_CommunicationHelp: (w, t, a) => { t.help = a; w.tell("helped", t, a); }, CallTransmission: (w, t, a) => { if (a) w.transmit(t, a); }, ContactLinkedString: pass("string"), ContactLinkedInt: pass("int"), ContactLinkedBool: pass("bool"), ContactLinkedUnityObject: pass("object"),
     CallGenericEnableWithConnectionStatus: (w, t, a) => { if (a && a.v) w.event(a, !!w.tell("joined", t)); }, StartLinkingSceneProcess: (w, t) => w.tell("link", t, true), StartRemovingSceneProcess: (w, t) => w.tell("link", t, false), StartEnablingToast: (w, t) => w.tell("note", t),
     TryStartTheState: (w, t, a) => w.tell("open", a, false), SoftTryStartTheState: (w, t, a) => w.tell("open", a, true), ForcePreviousState: (w, t) => w.tell("leave", t),
     AttachEvents: (w, t) => { w.hung.add(t); w.tell("hung"); }, DetatchEvents: (w, t) => { w.hung.delete(t); w.tell("hung"); }, TryCallEnableEventsManually: (w, t) => { if (w.st) w.attached(t, "enableContainer"); }, TryCallStateRelatedEvent: (w, t) => { if (w.asks(t)) w.run(t, t.v.onSuccess); },
@@ -17730,7 +17764,7 @@ async function uniTexts() { const t = JSON.parse(await UC.files.get("uni/lang/" 
 async function uniStart(kept, lang) {
   if (UC.st.days) return dayStart(kept, lang);
   uniStop(true); UC.snd = new UniSounds(UC.b, UC.tables || {}); UC.snd.awake = uniTune; lang = uniPick(lang); CHATWORDS.use(lang); await uniTexts();
-  UC.E = new NODES.Engine(UC.st.game, { text: UC.term, lang, now: new Date(), live: true, words: UC.st.scene ? null : CHATWORDS.own });
+  UC.E = new NODES.Engine(UC.st.game, { text: UC.term, lang, now: new Date(), live: true, words: UC.st.scene ? null : CHATWORDS.own, shown: (ref) => !!UC.side && UC.side.all.some((L) => L.kind === "desktop") && !!(UC.side.eps[UC.P.s.e] || { first: new Set() }).first.has(ref) });
   const S = (UC.S = kept || { v: 1, s: undefined, now: 0, at: Date.now(), log: {}, read: {}, talk: {}, pics: {}, prof: {}, state: {} }); S.lang = lang;
   const P = (UC.P = UC.E.play(S.s)); if (S.s) { P.now = P.last = S.now; UC.from = S.at - S.now; } else { UC.from = Date.now(); P.begin(); }
   if (!S.places) S.places = uniPlaces(); uniShelfOld(); S.s = P.s; UC.on = true; UC.view = { at: "list" }; UC.shut = false; UC.placed = 0;
@@ -17824,7 +17858,7 @@ function uniShelfOld() {
 }
 function uniChapter() { uniSound("EpisodeComplete"); toast(word("chapter", { num: UC.P.s.e + 1 }), true); }
 function uniEnd() { toast(chatSay("over", "The story is over. The player's menu can start it again."), true); }
-function uniTake(o, words) { const P = UC.P; uniTick(); P.now = Math.max(P.now, uniNow()); if (o.kind === "reply" || o.kind === "look" || o.kind === "leave") uniPut(o.p.k, { me: 1, say: words, at: Date.now() }); P.take(o); UC.answers = false; uniLines(); uniKeep(); uniTick(); }
+function uniTake(o, words) { const P = UC.P; uniTick(); P.now = Math.max(P.now, uniNow()); if (words && (o.kind === "reply" || o.kind === "look" || o.kind === "leave")) uniPut(o.p.k, { me: 1, say: words, at: Date.now() }); P.take(o); UC.answers = false; uniLines(); uniKeep(); uniTick(); }
 
 
 /* its screens: the game's own, from its main scene */
@@ -17839,7 +17873,7 @@ function uniBox() {
   uniSize();
   frame.addEventListener("click", (e) => { for (let q = e.target; q && q !== frame; q = q.parentNode) if (q.$n && q.$n.tap) { uniClick(q.$n); q.$n.tap(e); return; } });
   let held = 0; box.addEventListener("click", () => UC.snd.wake(), true); if (navigator.userActivation && navigator.userActivation.hasBeenActive) UC.snd.wake(); // (a browser lets nothing sound before the first tap)
-  frame.addEventListener("pointerdown", () => { clearTimeout(held); held = setTimeout(() => { if (UC.on && $("#start").hidden) openMenu(); }, 1100); }); for (const n of ["pointerup", "pointercancel", "scroll"]) frame.addEventListener(n, () => clearTimeout(held), true);
+  box.addEventListener("pointerdown", () => { clearTimeout(held); held = setTimeout(() => { if (UC.on && $("#start").hidden) openMenu(); }, 1100); }); for (const n of ["pointerup", "pointercancel", "scroll"]) box.addEventListener(n, () => clearTimeout(held), true);
   frame.addEventListener("contextmenu", (e) => e.preventDefault());
   return ui;
 }
@@ -18011,7 +18045,7 @@ function uniAfter() {
   if (!see.bound) { see.bound = true; e.addEventListener("scroll", () => { if (!UC.L) return; UC.L.stick = e.scrollHeight - e.scrollTop - e.clientHeight < 40; if (e.scrollTop < 40 && UC.L.from > 0) { const h = e.scrollHeight; UC.more += 60; uniDraw(); UC.ui.draw(); e.scrollTop += e.scrollHeight - h; } }); }
   if (L && L.stick) e.scrollTop = e.scrollHeight;
 }
-function uniSize() { if (!UC.on || !UC.frame) return; const w = innerWidth, h = innerHeight, tall = h / w >= 1.2, W = tall ? w : Math.round(h * 9 / 16); UC.frame.style.width = W + "px"; if (UC.ui) UC.ui.stale(); if (UC.map) uniMapPlace(); }
+function uniSize() { if (!UC.on || !UC.frame) return; const w = innerWidth, h = innerHeight, tall = h / w >= 1.2, W = tall ? w : Math.round(h * 9 / 16); UC.frame.style.width = W + "px"; if (UC.ui) UC.ui.stale(); if (UC.map) uniMapPlace(); if (UC.side && UC.side.app) UC.side.app.fit(); }
 function uniShow() { if (!UC.on) return; if (UC.day) return dayShow(); if (UC.plain) return uniPlainShow(); UC.box.hidden = !$("#start").hidden; uniTune(); if (document.hidden) uniKeep(true); else { if (UC.view.at === "chat" && !UC.box.hidden) UC.S.read[UC.view.k] = (UC.S.log[UC.view.k] || []).length; uniTick(); } }
 const uniRow = (sh) => (title, cls, bs) => { sh.appendChild(el("h2", null, title)); const d = el("div", cls); for (const [t, f, c] of bs) { const b = el("button", "btn" + (c ? " " + c : ""), t); b.addEventListener("click", f); d.appendChild(b); } sh.appendChild(d); };
 // The player's own switch of the notifications, for a game whose settings have none: a row of PANEL, and the same in a menu.
@@ -18332,8 +18366,10 @@ function uniFill(im) { const up = im.n.up; im.n.sc.fill(1); im.n.hook = (n, x) =
 // The main scene has a handler for each of them: what the story sends there and hears back. SIDES are those shown here, by the class
 // of their own handler; the story passes the others over, as Engine.puzzle says. (true: the game leaves the reader to open them, so that they open here when the story starts one of their contacts)
 const SIDES = [[/ForumMainHandler$/, "forum", (A, h) => sideForum(A, h)], [/PhoneMainHandler$/, "phone", (A, h) => sidePhone(A, h)],
-  [/FilesMainHandler$/, "documents", (A, h) => sideFiles(A, h), true], [/LiveStreamMainHandler$/, "stream", (A, h) => sideStream(A, h), true], [/^SimpleSceneLinkStateHandler$/, "wire", (A, h) => sideStates(A, h), true]];
-const SIDE_NAMES = { forum: "Forum", phone: "Phone", documents: "Documents", stream: "Live stream", wire: "Audio stream" };
+  [/FilesMainHandler$/, "documents", (A, h) => sideFiles(A, h), true], [/LiveStreamMainHandler$/, "stream", (A, h) => sideStream(A, h), true], [/^SimpleSceneLinkStateHandler$/, "wire", (A, h) => sideStates(A, h), true],
+  [/^EvidenceSendingMainHandler$/, "evidence", (A, h) => sidePick(A, h)], [/RemoteMainHandler$/, "desktop", (A, h) => sideDesk(A, h)]];
+const SIDE_PAGE = [null, "page", (A) => sidePage(A)]; // (one with no handler of its own, opened by a link in a chat: how it looks goes by the last such link)
+const SIDE_NAMES = { forum: "Forum", phone: "Phone", documents: "Documents", stream: "Live stream", wire: "Audio stream", evidence: "Files to send", desktop: "Desktop", page: "Web page" };
 const SIDE_CALLS = /^(CallEvents?|ManuallyHardCallFromReferences|set_CommunicationHelp|CallTransmission|ContactLinked\w+|(Try)?Call(Alternative)?FinalContactDecision|SetChapterSaveData|\w+SaveString|\w+SpecialForumContent|FillSceneLinkString\w+|(Soft)?Try(Start)TheState|ForcePreviousState|(Attach|Detatch)Events|TryCallEnableEventsManually|TryCallStateRelatedEvent|\w+LinkingSceneProcess|StartRemovingSceneProcess|CallGenericEnableWithConnectionStatus|StartEnablingToast|CallSoundEffect|set_IsOn|SetActive|(Start|Kill|TryRestart)Cooldown|CallUsableContactEvent|TryCallReactionEvent|(Set|Remove)PackageViaContainer|ExactCopyFrom|ChangeGameState)$/;
 const sideAfter = (secs, f) => { const t = setTimeout(f, secs * 1000); return () => clearTimeout(t); };
 // The things of a scene that none of the player's screens has made, by file and id: components and game objects, read as they are asked for.
@@ -18358,13 +18394,14 @@ async function sideRead() {
   for (const h of links) {
     const sc = b.scenes().find((x) => x.path.endsWith("/" + h.v.sceneToLoad + ".unity")); if (!sc) continue; try { await b.load(sc.file); } catch (e) { continue; } const g = b.file(sc.file); if (!g) continue;
     for (const o of g.objects) if (o.cls === 114) { const s = b.script(g, g.mono(o).script), k = s && SIDES.find((x) => x[0].test(s.cls)); if (k) { all.push({ h, f: g, kind: k[1], make: k[2], told: !!k[3], main: o.id }); break; } }
+    if (!all.some((L) => L.h === h) && SIDE.list(h.v.onConnectedEvent).some((q) => q.m_MethodName === "TryCallReactionEvent")) all.push({ h, f: g, kind: SIDE_PAGE[1], make: SIDE_PAGE[2], told: false, main: 0 });
   }
   if (UC.S !== S || !all.length) return;
   const R = new NODES.Reader(b, UC.lay), man = R.manager(), M = (UC.side = { all, T, eps: [], app: null, over: null, where: "", paths: new Set() }), index = (a) => (a && a.v ? UC.E.media.get(a.v.yedName) : undefined);
   const w = (M.w = new SIDE.World({ ref: T.ref, only: SIDE_CALLS, after: sideAfter, text: uniText, get saves() { return sideSaves(); }, open: (a) => sideOpen(a), leave: () => sideClose(), link: (t, yes) => sideOver(t, yes), joined: (t) => !!sideApp(t), home: () => { UC.view = { at: "list" }; uniDraw(); }, hung: () => { sideSaves().hung = [...w.hung].map((t) => w.key(t)); },
     has: (a) => { const i = index(a); return i !== undefined && sideHas(i); }, pack: (a, yes) => { const i = index(a); if (i === undefined) return; if (yes) uniShelve({ w: st.game.media[i].who, m: i }); else for (const k in UC.S.prof) if (UC.S.prof[k].includes(i)) uniShelve({ w: k, m: i, off: true }); },
     fit: (t, a) => { const of = (x) => { const y = x && UC.ui && UC.ui.own.get(x.f.name + ":" + x.id); return y ? y.n || y : null; }, n = of(T.ref(t, t.v.rectTransTarget)), to = of(a); if (n && to) { SIDE.place(n, to); UC.ui.stale(); } },
-    send: (t, kind, link, v) => { const A = sideApp(t); if (A) A.hear(kind, link, v); }, sub: (k, v) => { const s = sideSaves().sub; if (v) s[k] = v; else delete s[k]; }, final: (k, yes) => { if (!w.old) UC.P.finished(k, yes); },
+    send: (t, kind, link, v) => { const A = sideApp(t); if (A) A.hear(kind, link, v); }, sub: (k, v) => { const s = sideSaves().sub; if (v) s[k] = v; else delete s[k]; }, final: (k, yes) => { if (!w.old) UC.P.finished(k, yes); }, helped: (t, a) => { const s = sideSaves(); (s.help || (s.help = {}))[w.key(t)] = a; },
     note: (t) => sideNote(t), effect: (t) => { if (!M.quiet && !M.late) uniEffect(t.v.soundEffectId); } }));
   // what turns each on: the helper beside its handler
   for (const L of all) { L.on = null; for (const id of UGUI.index(f).go.get(L.h.n.id).comps) { const t = T.at(f, id); if (t && t.cls === "GenericOnEnable" && SIDE.list(t.v.onEnable).some((q) => q.m_MethodName === "StartLinkingSceneProcess")) L.on = t; } }
@@ -18377,8 +18414,8 @@ async function sideRead() {
     for (const L of M.links) for (const k of of(w.reach([L.h, ...asks.filter((t) => t.v.targetEnabler && T.ref(t, t.v.targetEnabler) === L.on)]))) { q.first.add(k); q.of[k] = L; }
     if (q.first.size) q.held = new Set([...q.first, ...of(w.reach((h.v.contacts || []).map((x) => ({ c: h, cls: "", v: { a: x.onStart, b: x.onEnd } })).concat((h.v.events || []).map((x) => ({ c: h, cls: "", v: { a: x.onEvent } })))))]);
   });
-  for (const [k, v] of Object.entries((S.side || {}).sub || {})) { const t = sideThing(k); if (t) t.sub = v; } for (const k of (S.side || {}).hung || []) { const t = sideThing(k); if (t) w.hung.add(t); }
-  const q = M.eps[UC.P.s.e]; if (S.s && q && q.first.size && (!S.side || S.side.e !== UC.P.s.e || !S.side.on || (S.side.on < 2 && Object.values(q.of).some((L) => L.told)))) sideOld(q);
+  for (const [k, v] of Object.entries((S.side || {}).sub || {})) { const t = sideThing(k); if (t) t.sub = v; } for (const [k, v] of Object.entries((S.side || {}).help || {})) { const t = sideThing(k); if (t) t.help = v; } for (const k of (S.side || {}).hung || []) { const t = sideThing(k); if (t) w.hung.add(t); }
+  const q = M.eps[UC.P.s.e]; if (S.s && q && q.first.size && (!S.side || S.side.e !== UC.P.s.e || !S.side.on || (S.side.on < 2 && Object.values(q.of).some((L) => !/^(forum|phone)$/.test(L.kind))))) sideOld(q);
 }
 const sideThing = (k) => { const i = k.lastIndexOf(":"); return UC.side.T.at(UC.b.file(k.slice(0, i)), +k.slice(i + 1)); };
 const sideApp = (h) => [UC.side.app, UC.side.over].find((A) => A && A.L.h === h) || null;
@@ -18413,7 +18450,7 @@ function sideLine(x, at) {
 function sideHeld() { const q = UC.side && UC.side.eps[UC.P.s.e]; return q && q.first.size && (UC.P.s.p.some((p) => p.w && q.first.has(UC.P.contact(UC.P.node(p.w - 1)).ref)) || UC.P.s.p.some((p) => p.w && !q.held.has(UC.P.contact(UC.P.node(p.w - 1)).ref))) ? q.held : null; }
 const sideWaits = () => { const q = UC.side && UC.side.eps[UC.P.s.e]; if (!q || UC.P.next() || !q.first.size) return null; for (const p of UC.P.s.p) if (p.w) { const k = UC.P.contact(UC.P.node(p.w - 1)).ref; if (q.first.has(k)) return { p, k, L: q.of[k] }; } return null; };
 // Passes the one the story waits for, just as finishing it would.
-function sideSkip() { const x = sideWaits(), M = UC.side; if (!x) return; const w = M.w, t = sideThing(x.k); w.old = true; if (t.sub) w.hard(w.ref(t, t.v.onFinalCallAddition), t.sub); t.sub = ""; delete sideSaves().sub[x.k]; w.old = false; UC.P.finished(x.k, true); sideOn(); }
+function sideSkip() { const x = sideWaits(), M = UC.side; if (!x) return; const w = M.w, t = sideThing(x.k), hub = UC.P.offers().filter((o) => o.p === x.p && /^(look|leave)$/.test(o.kind)).pop(); if (hub) { sideClose(); t.sub = ""; delete sideSaves().sub[x.k]; uniTake(hub); return; } w.old = true; if (t.sub) w.hard(w.ref(t, t.v.onFinalCallAddition), t.sub); t.sub = ""; delete sideSaves().sub[x.k]; w.old = false; UC.P.finished(x.k, true); sideOn(); }
 function sideOn() { uniLines(); uniKeep(); uniTick(); }
 const sideHide = () => { if (!UC.side) return; sideWhere(); for (const A of [UC.side.app, UC.side.over]) if (A) { A.box.hidden = !!((UC.look && UC.look.n.on) || UC.call); if (A.main) A.main(); } };
 // Tells the side scenes which chat is seen now, if none of them covers it.
@@ -18424,7 +18461,10 @@ function sideOver(h, yes) {
   sideSaves().seen[L.kind] = 1; const B = (M.over = sideShow(L)); B.box.classList.add("over"); M.w.run(L.h, L.h.v.onConnectedEvent); B.ready();
 }
 // A link that raises an event of the chapter, which opens a side scene: true if there is one.
-function sideLink(s) { const M = UC.side, q = M && M.eps[UC.P.s.e], e = q && q.first.size && /^!event_/.test(s) && (q.h.v.events || []).find((y) => y.reference === s); if (!e || !SIDE.list(e.onEvent).some((x) => M.links.some((L) => L.on === M.T.ref(q.h, (x.m_Arguments || {}).m_ObjectArgument)))) return false; sideLine({ event: s }, 0); return true; }
+function sideLink(s) {
+  const M = UC.side; if (!M || !/^!event_/.test(s)) return false;
+  for (const q of [M.eps[UC.P.s.e], ...M.eps]) { const e = q && q.h && (q.h.v.events || []).find((y) => y.reference === s), L = e && SIDE.list(e.onEvent).map((x) => M.links.find((y) => y.on === M.T.ref(q.h, (x.m_Arguments || {}).m_ObjectArgument))).find(Boolean); if (L) { if (q === M.eps[UC.P.s.e] && q.first.size) { M.late = false; sideLine({ event: s }, 0); } else sideOpen(L.on, true); return true; } } return false;
+}
 function sideStop() { const M = UC.side; if (!M) return; for (const A of [M.app, M.over]) if (A) A.end(); sideNoted(); M.w.end(); UC.side = null; }
 const sideName = (L) => chatSay(L.kind, SIDE_NAMES[L.kind]);
 function sideRows(row) {
@@ -18455,15 +18495,15 @@ function uniQuietTune() { UC.begun = true; uniTune(); }
 
 // Makes the scene L: its game objects, what they do, and its canvases drawn over the chats.
 function sideShow(L) {
-  const { b, lay, line, pics } = UC, f = L.f, x = UGUI.index(f), box = el("div", "side"), own = new Map(), T = sideThings(b, own), A = { L, f, box, does: {}, sounds: new Map(), snaps: [], fields: [], saves: sideSaves() };
-  const ui = (A.ui = new UGUI.UI({ b, lay, line, pictures: pics, doc: document, dpr: UC.ui.dpr, box, later: (g) => requestAnimationFrame(() => { if (!A.over) g(); }), measure: UC.ui.measure, space: UC.ui.space })); ui.own = own; ui.theme = UC.ui.theme;
+  const { b, lay, line, pics } = UC, f = L.f, x = UGUI.index(f), box = el("div", "side"), own = new Map(), T = sideThings(b, own), wide = sideIsWide(f), A = { L, f, box, does: {}, sounds: new Map(), snaps: [], fields: [], saves: sideSaves() };
+  const ui = (A.ui = new UGUI.UI({ b, lay, line, pictures: pics, doc: document, dpr: UC.ui.dpr, box, later: (g) => requestAnimationFrame(() => { if (!A.over) g(); }), measure: UC.ui.measure, space: () => (wide ? A.room : UC.ui.space()) })); ui.own = own; ui.theme = UC.ui.theme;
   A.stale = () => { ui.stale(); if (A.map) A.map.W.stale(); };
   const roots = []; for (const t of x.tr.values()) if (!x.tr.has(t.up)) { const n = ui.make(f, t.go, own); if (n) roots.push(n); } A.roots = roots;
   const ref = (A.ref = (c, p) => (c.n || c.own ? ui.ref(c, p) : null) || ui.asset(c, p) || T.ref(c, p)), w = (A.w = new SIDE.World({ ref, does: A.does, after: sideAfter, text: uniText, saves: A.saves, rnd: Math.random, stale: () => A.stale(), final: (k, yes) => { if (A.talk && A.talk.asks() === k) A.talk.pass(yes); }, say: (t, s) => { if (t) { ui.say(t, s); A.stir = true; } },
     sprite: (t, a) => ui.put(t, a && a.from ? b.at(a.from.f, a.p) : null), glide: (n, secs, from) => sideGlide(A, n, secs, from), blink: (n, q) => sideBlink(A, n, q), sound: (t, how, v, secs) => sideSound(A, t, how, v, secs), effect: (t) => uniEffect(t.v.soundEffectId),
     send: (t, kind, link, v) => setTimeout(() => { if (!UC.on || UC.side !== A.M) return; A.M.w.receive(L.h, kind, link, v); sideOn(); }), woke: (c, yes) => { if (A.woke) A.woke(c, yes); }, link: () => {}, miss: (m, t) => { if (A.missed) A.missed.add((t.cls || "GO") + "." + m); } }));
   A.M = UC.side; A.find = (re) => { for (const c of own.values()) if (c.cls && c.f === f && re.test(c.cls)) return c; return null; }; A.all = (re) => [...new Set(own.values())].filter((c) => c.cls && re.test(c.cls));
-  A.wire = (n) => sideWire(A, n); for (const r of roots) { ui.dress(r); uniWords(r); A.wire(r); }
+  sideClear(roots, UC.b); A.wire = (n) => sideWire(A, n); for (const r of roots) { ui.dress(r); uniWords(r); A.wire(r); }
   // its canvases that have no other above them, the lowest first
   const tops = []; for (const o of f.objects) if (o.cls === 223) { const c = f.cur(o), g = c.ptr().id; c.u8(); const n = own.get(f.name + ":" + g); let u = n && n.up; while (u && !u.get("Canvas")) u = u.up; if (!n || u) continue; c.align(); if (c.i32() === 2) { (A.worlds || (A.worlds = [])).push(n); continue; } tops.push({ n, z: (c.b[c.b.length - 3] | (c.b[c.b.length - 2] << 8)) << 16 >> 16 }); }
   ui.roots = tops.sort((p, q) => p.z - q.z).map((t) => t.n); ui.roots.forEach((n, i) => sideStyle(A, n, "z", "z-index:" + (i + 1))); // (one shown again keeps its place)
@@ -18473,9 +18513,12 @@ function sideShow(L) {
   A.end = () => { A.over = true; if (A.stop) A.stop(); w.end(); for (const h of A.sounds.values()) if (h.stop) h.stop(); else h.off = true; box.remove(); };
   ui.after = () => { for (const i of A.fields) i.fit(); if (A.after) A.after(); };
   box.addEventListener("click", (e) => { e.stopPropagation(); UC.snd.wake(); const q = sideHit(A, e.clientX, e.clientY); if (q && !A.swiped) { uniClick(q); q.tap(e); } A.swiped = false; });
-  L.make(A, own.get(f.name + ":" + L.main)); for (const r of roots) if (r.on) w.woke(r, true);
-  UC.frame.appendChild(box); if (UC.lift) UC.frame.appendChild(UC.lift.box); return A; // (the subtitles stay above it)
+  L.make(A, L.main ? own.get(f.name + ":" + L.main) : null); for (const r of roots) if (r.on) w.woke(r, true);
+  // (one laid out for a phone held sideways has the whole of a wide window; on a phone held upright it lies on its side)
+  A.fit = () => { if (!wide) return; const w = innerWidth, h = innerHeight, up = h > w; A.room = up ? [h, w] : [w, h]; box.style.cssText = "right:auto;bottom:auto;width:" + A.room[0] + "px;height:" + A.room[1] + "px" + (up ? ";transform-origin:0 0;transform:translateX(" + w + "px) rotate(90deg)" : ""); ui.stale(); }; A.fit();
+  (wide ? UC.box : UC.frame).appendChild(box); if (UC.lift) UC.frame.appendChild(UC.lift.box); return A; // (the subtitles stay above it)
 }
+function sideIsWide(f) { for (const o of f.objects) if (o.cls === 114) { const m = f.mono(o), s = UC.b.script(f, m.script); if (s && s.cls === "CanvasScaler") { const v = IL2.decode(UC.lay(s), m.c), r = v.m_ReferenceResolution || {}; if (v.m_UiScaleMode === 1) return r.x > r.y; } } return false; }
 const uniEffect = (i) => { const l = UC.V && UC.V.sound && UC.V.sound.v.soundeffects, s = l && l[i]; if (s) uniSound(s.name); };
 // What of n's own style changes, put together.
 function sideStyle(A, n, k, s) { const x = n.styles || (n.styles = {}); x[k] = s; n.extra = Object.values(x).filter(Boolean).join(";"); A.stale(); }
@@ -18503,6 +18546,13 @@ function sideHit(A, x, y) {
   return null;
 }
 const sideFree = (n) => { for (let u = n; u; u = u.up) if (u.comps.some((c) => c.cls === "CanvasGroup" && c.off)) return false; return true; };
+// A sheet over the whole screen that only a shader draws, bending what is under it as a scene's helper
+// sets how much: the page has no such shader, and drawn as a plain picture it would hide the screen.
+function sideClear(roots, b) {
+  const all = []; const walk = (n) => { all.push(...n.comps); n.kids.forEach(walk); }; roots.forEach(walk);
+  const of = (c, k) => { const p = c.v && c.v[k], x = p && b.at(c.f, p); return x ? x[1] : null; }, bends = new Set(all.map((c) => of(c, "overAllDistortionMaterial")).filter(Boolean));
+  if (bends.size) for (const c of all) if (/^(Image|RawImage)$/.test(c.cls) && bends.has(of(c, "m_Material"))) c.on = false;
+}
 function sideWire(A, n) {
   const { ui, w } = A;
   for (const c of n.comps) {
@@ -18513,7 +18563,9 @@ function sideWire(A, n) {
     else if (c.cls === "TMP_InputField") sideField(A, c);
     else if (c.cls === "SimpleScrollSnap") sideSnap(A, c);
     else if (c.cls === "DotAnimatedTextMeshProHelper") sideDots(A, c);
-    else if (c.cls === "ScrollRect" && !n.comps.some((q) => q.cls === "SimpleScrollSnap")) { const see = ui.node(c, v.m_Viewport) || n, k = ui.node(c, v.m_Content); if (k) { see.scrolls = ";overflow:" + (v.m_Horizontal ? "auto" : "hidden") + " " + (v.m_Vertical ? "auto" : "hidden") + ";pointer-events:auto"; k.hook = (q, x) => { const s = x ? see.h : see.w; if (x) { if (q.h > s || v.m_Vertical) q.y = 0; } else if (q.w > s) q.x = 0; }; } }
+    else if (c.cls === "ScrollRect" && !n.comps.some((q) => q.cls === "SimpleScrollSnap")) { const see = ui.node(c, v.m_Viewport) || n, k = ui.node(c, v.m_Content), bar = (p, how, i, gap) => { const q = how === 2 && see.up === n && ui.node(c, p); return q ? q.size[i] + (gap || 0) : null; }, up = bar(v.m_VerticalScrollbar, v.m_VerticalScrollbarVisibility, 0, v.m_VerticalScrollbarSpacing), side = bar(v.m_HorizontalScrollbar, v.m_HorizontalScrollbarVisibility, 1, v.m_HorizontalScrollbarSpacing);
+      // (a list with a scroll bar that comes and goes sizes the part that is seen itself)
+      if (up !== null || side !== null) Object.assign(see, { am: [0, 0], aM: Array(2).fill(1), pos: [0, 0], size: [-(up || 0), -(side || 0)] }); if (k) { see.scrolls = ";overflow:" + (v.m_Horizontal ? "auto" : "hidden") + " " + (v.m_Vertical ? "auto" : "hidden") + ";pointer-events:auto"; k.hook = (q, x) => { const s = x ? see.h : see.w; if (x) { if (q.h > s || v.m_Vertical) q.y = 0; } else if (q.w > s) q.x = 0; }; } }
     else if (c.cls === "ChatLayoutHandler") { const list = ui.node(c, v.historyRect), page = ui.node(c, v.thisRect); if (list && page) { page.pre = (q, x) => { if (x) q.h = Math.max(q.up.h, list.pref(1)); }; list.hook = (q, x) => { if (x) q.y = q.up.h - q.h; }; } } // (as long as what is said in it, which stands at its foot)
     if (v.m_RaycastTarget && /^(Image|SVGImageCustom|RawImage|NonDrawingGraphic|TextMeshPro.*)$/.test(c.cls)) { n.ray = c; sideStyle(A, n, "ray", "pointer-events:auto"); }
   }
@@ -18710,6 +18762,85 @@ function sideStates(A, m) {
   const { w } = A, to = (s, yes) => { const g = (m.v.genericStateTargets || []).map((p) => w.ref(m, p)).find((x) => x && w.node(x).name === s); if (g) w.event(g, yes); };
   Object.assign(A.does, { InitializeWithState: (q, t, s) => to(s || m.v.startStateReference, false), CallNextStateWhileOpened: (q, t, s) => to(s, true), OnQuitting: () => {} });
 }
+
+// Things to send: the player looks at them, chooses one and sends it, and the story says whether it was the one asked for.
+function sidePick(A, m) {
+  const { ui, w } = A, v = m.v, help = ui.ref(m, v.stringFinalizerTarget), send = ui.ref(m, v.sendingButton), rows = [], KIND = { picture: "PICTURE", profile: "PICTURE", video: "VIDEO", audio: "AUDIO" }; let set = null, now = null;
+  const mark = (x, yes) => w.run(x.c, (x.c.v.toggleHelper || {})[yes ? "firstUseableEvent" : "secondUseableEvent"]), phone = ui.node(m, v.telefonGameObject), paper = ui.node(m, v.storyGameObject);
+  function see(x) {
+    const M = x && x.m, k = M && KIND[M.kind], s = (M && !k && M.text) || "", solved = /^!solved:/.test(s); if (UC.voice) { UC.voice.x.stop(); UC.voice = null; }
+    for (const [r, q] of [[v.pictureRep, "PICTURE"], [v.videoRep, "VIDEO"], [v.audioRep, "AUDIO"]]) { const c = ui.ref(m, r); if (c) uniMediaIn(c, x && x.e, k === q ? M : null); }
+    const words = !!s && (solved || s[0] !== "!"); if (phone) w.active(phone, !!s && !words); if (paper) w.active(paper, words);
+    if (words) ui.say(ui.ref(m, v.storyTarget), (solved ? uniText(s.slice(8) + "_txt") : UC.P.written(M)).replace(/<\/?marking[^>]*>/g, ""));
+    A.see = words ? paper : null; ui.stale();
+  }
+  const choose = (x) => { if (now) mark(now, false); now = now === x ? null : x; if (now) mark(now, true); if (send) w.call(send, "set_interactable", !!now); see(now); };
+  Object.assign(A.does, {
+    InitializeEvidenceSendingWithMainGame: () => {},
+    InitializeEvidenceSetup: (q, t, s) => {
+      set = (v.possibleSetups || []).map((p) => w.ref(m, p)).find((x) => x && x.v.collectionTrigger === s) || null; if (now) choose(now); for (const x of rows.splice(0)) x.c.n.drop(); sideHome(A, m, "fileButtonPool"); if (!set) return;
+      (set.v.containerToDisplay || []).forEach((p, i) => { const h = w.ref(set, p), c = h && w.ref(h, h.v.content), at = c ? UC.E.media.get(c.v.yedName) : -1; if (at >= 0) rows.push({ i, at, m: UC.st.game.media[at], e: { m: at, p: UC.E.fileOf(UC.st.game.media[at]).pic }, name: h.v.useLocalization ? uniText(h.v.fakeFileName) : h.v.fakeFileName, size: h.v.fakeFileSize }); });
+      if (v.sortAlphabetic) rows.sort((x, y) => x.name.localeCompare(y.name, UC.lang));
+      for (const x of rows) { const c = (x.c = sideCopy(A, m, "fileButtonPool")), size = ui.ref(c, c.v.sizeTextTarget); ui.say(ui.ref(c, c.v.nameTarget), x.name); if (size) w.call(size, "FillTextTarget", x.size); w.hard(ui.ref(c, c.v.imagePicker), KIND[x.m.kind] || "STORY"); mark(x, false); }
+      if (send) w.call(send, "set_interactable", false); see(null); A.rows = rows;
+    },
+    OnFileButtonPressed: (q, t, c) => { const x = rows.find((y) => y.c === c); if (x) choose(x); },
+    OnSendButtonPressed: () => {
+      const x = now, P = UC.P; if (!x || !set || A.sent) return; A.sent = true; if (help) help.help = set.v.collectionTrigger; if (UC.voice) { UC.voice.x.stop(); UC.voice = null; }
+      P.now = Math.max(P.now, uniNow()); P.post(P.lane(v.useableSendingPath), -1, x.m); uniLines(); w.run(m, (v.onSendingEvents || {})[x.i === set.v.rightContainerToSendId ? "firstUseableEvent" : "secondUseableEvent"]);
+    },
+  });
+  A.after = () => { if (!A.see) return; for (const c of A.all(/^ScrollRect$/)) { let n = ui.ref(m, v.storyTarget).n; while (n && n !== c.n) n = n.up; const q = n && ui.node(c, c.v.m_Viewport); if (q && q.el) q.el.scrollTop = 0; } A.see = null; };
+  A.stop = () => { if (UC.voice) { UC.voice.x.stop(); UC.voice = null; } }; A.set = () => set;
+}
+
+// Another's desktop, seen from afar: what lies open there goes by the story's states; some have spots to tap, each with something said of
+// it, and a button to go on. One chat of the story goes on in a window there.
+function sideDesk(A, m) {
+  const { ui, w } = A, v = m.v, path = v.gamePathReference, two = (c, e, yes) => { if (e) w.run(c, yes ? e.firstUseableEvent : e.secondUseableEvent); }, answers = [], said = []; let cb = null, up = null, spots = [], asked = "", skip = false, home = null, on = false;
+  const to = (s, loaded) => { const g = (v.genericStateTargets || []).map((p) => ui.ref(m, p)).find((x) => x && x.n.name === s), more = ui.ref(m, v.onStateCallAddition); if (g) w.event(g, !loaded); if (more) w.hard(more, s); };
+  // the tap spots and the button of the state the story waits at
+  const offers = () => { const o = cb ? UC.P.offers().filter((x) => /^(look|leave)$/.test(x.kind) && UC.P.node(x.site).arg === cb.v.contactTriggerContent) : []; return o; };
+  function off() { if (!up) return; const f = ui.ref(cb, cb.v.interactiveCanvasField), go = ui.ref(cb, cb.v.continueButtonTarget); for (const c of spots) { two(c, c.v.enableAdditions, false); c.n.drop(); } spots = []; if (f) w.canvas(f, false); if (go) two(go, go.v.enableAdditions, false); two(cb, cb.v.enableAdditions, false); two(cb, cb.v.continueEnableHandling, false); up = null; }
+  function hub() {
+    const o = offers(), sig = o.map((x) => x.node).join(); if ((up || "") === sig) return; off(); if (!o.length) return; up = sig;
+    const f = ui.ref(cb, cb.v.interactiveCanvasField), go = ui.ref(cb, cb.v.continueButtonTarget), pool = ui.ref(cb, cb.v.monoPoolManager), leave = o.find((x) => x.kind === "leave"); if (f) w.canvas(f, true); two(cb, cb.v.enableAdditions, true);
+    for (const x of o) {
+      const h = x.kind === "look" && (cb.v.possibleCallbackHooks || []).find((y) => y.reference === UC.P.node(x.node).arg), at = h && ui.node(cb, h.uiTargetPosRef); if (!at || !pool) continue;
+      const c = ui.copy(pool, pool.v.poolHolder.prefab), z = c.v.defaultAnchorSize || {}; uniWords(c.n); A.wire(c.n); w.active(at, true); at.add(c.n); Object.assign(c.n, { am: [0.5, 0.5], aM: [0.5, 0.5], piv: [0.5, 0.5], pos: [0, 0], size: [z.x || 0, z.y || 0] }); c.n.show(true); two(c, c.v.enableAdditions, true); spots.push(c);
+      c.act = () => { const s = UC.P.offers().find((y) => y.node === x.node && y.site === x.site); if (!s) return; const n = UC.P.node(x.node), next = n.links.length ? UC.P.node(n.links[0][0]) : null; if (next && next.kind === "reply") w.run(cb, cb.v.subIsDecissionExtraCall); off(); uniTake(s); };
+    }
+    if (spots.length) two(cb, cb.v.onButtonSpawnAdditions, true); if (leave && go) { two(cb, cb.v.continueEnableHandling, true); w.canvas(go.n.get("CanvasManager") || go, true); go.n.show(true); two(go, go.v.enableAdditions, true); const c = cb; go.act = () => { off(); w.run(c, c.v.onCallbackContinue); }; } ui.stale();
+  }
+  // the line that is being written there, letter by letter, over the time its writing takes
+  function type(n) {
+    const x = n.comps.find((c) => /TypeWriting/.test(c.cls)), t = x && ui.ref(x, x.v.textTarget), p = UC.P.s.p.find((q) => q.k === path); if (!t || !p || !p.q.length) return; const i = p.q[0].n, z = UC.P.node(i), all = [...UC.P.text(z.term)], took = Math.max(0.001, UC.P.times(p, z)[1] || 0), due = p.due;
+    const step = () => { if (p.due !== due || !p.q.length || p.q[0].n !== i) return; const k = Math.ceil(all.length * Math.min(1 - (due - uniNow()) / took, 1)); ui.say(t, all.slice(0, Math.max(1, k)).join("")); A.see = true; ui.stale(); if (k < all.length) w.after(x, Math.max(0.04, x.v.defaultTimePerLetter || 0), step); }; step();
+  }
+  // the chat in its window
+  function draw() {
+    if (!on || A.over) return; const log = UC.S.log[path] || [], typing = uniTyping(path), wait = ui.node(m, v.typeWritingGameObject); if (!home) home = sideHome(A, m, "opponentBubbles"); let new_ = false;
+    if (!said.length && log.length > UC.more) said.push(log.length - UC.more); else if (!said.length) said.push(0);
+    for (; said[0] < log.length; said[0]++) { const e = log[said[0]]; if (!e.say || e.v) continue; const c = sideCopy(A, m, e.me ? "playerBubbles" : "opponentBubbles"); ui.say(ui.ref(c, c.v.contentTarget), e.say); new_ = true; } if (new_ || (typing >= 0) !== !!A.types) A.see = true; UC.S.read[path] = log.length;
+    if (wait && wait.up) { wait.up.kids.splice(wait.up.kids.indexOf(wait), 1); home.kids.push(wait); wait.up = home; A.types = typing >= 0; if (A.types) type(wait); w.active(wait, A.types); }
+    const o = UC.P.offers().filter((x) => x.p.k === path && x.kind === "reply"), sig = o.map((x) => x.site + "_" + x.node).join(); if (sig !== asked) {
+      asked = sig; for (const c of answers.splice(0)) c.n.drop(); two(m, v.playerAnswerActivation, o.length > 0); const b = ui.ref(m, v.playerAnswerDisplayButtonRef); if (o.length && skip && b) w.run(b, b.v.m_OnClick); if (o.length) skip = false; sideHome(A, m, "playerAnswers");
+      for (const x of o) { const c = sideCopy(A, m, "playerAnswers"), z = ui.node(c, c.v.vipIcon), t = UC.P.offerText(x); ui.say(ui.ref(c, c.v.contentTarget), t); if (z) z.show(false); c.offer = x; answers.push(c); }
+    }
+    hub(); ui.stale();
+  }
+  A.main = draw; A.after = () => { if (!A.see || !home) return; for (let n = home; n; n = n.up) { const c = n.get("ScrollRect"), q = c && ui.node(c, c.v.m_Viewport); if (q && q.el && q.el.scrollHeight > 0) { A.see = false; q.el.scrollTop = q.el.scrollHeight; break; } } };
+  Object.assign(A.does, {
+    InitializeWithMainGame: () => { if (on) return; on = true; const s = A.saves.chap[v.savedStateReference]; if (s) to(s, true); else to(v.startStateReference, false); draw(); }, CallNextStateWhileOpened: (q, t, s) => { off(); cb = null; to(s, false); draw(); },
+    InitAdvancedMultiCallbackHandler: (q, t, c) => { off(); cb = c; draw(); }, set_SkipNextAnswerDisplayButtonStep: (q, t, yes) => { skip = !!yes; }, CallStoredAction: (q, t) => { if (t.act) t.act(); },
+    OnAnswerBubblePressed: (q, t, c) => { const x = c && c.offer; if (!x || !UC.P.offers().some((y) => y.node === x.node && y.site === x.site)) return; uniTake(x, UC.P.offerText(x)); draw(); }, OnQuitting: () => {}, EnableEventTracking: () => {}, TrySetFormat: sideFormat(A),
+  });
+  A.state = () => ({ cb: cb && cb.v.contactTriggerContent, spots: spots.length, up }); A.spots = () => spots; A.answers = () => answers; A.go = () => { const g = up && cb && ui.ref(cb, cb.v.continueButtonTarget); return g && g.act ? g : null; };
+}
+// A text with the player's name in it.
+const sideFormat = (A) => (q, t) => { const v = t.v, c = A.ui.ref(t, v.textTarget) || t.n.comps.find((x) => /^TextMeshPro/.test(x.cls)), s = v.useLoc ? uniText(v.usageFormat) : v.usageFormat; if (c) A.ui.say(c, SIDE.fill(s || "{0}", UC.P.s.n || "")); };
+// A page of the game's web: what its own objects make of the state it is opened in.
+function sidePage(A) { Object.assign(A.does, { TrySetFormat: sideFormat(A) }); }
 
 // The phone: its screens, each a canvas of its own, the states the story puts it in, and what is on it. What is kept of it is the
 // state, and after a ";" how far each of its chats is.
@@ -19108,13 +19239,13 @@ function dayBack(d) {
 
 /* CHATS-BEGIN */
 /* ---------- chat stories: a player of compiled ink (inkVersion 16 to 21), a port of storyengine's internal/ink ----------
-   As there: no functions, tunnels, threads, lists, shuffles or random numbers. Tags are left out of the text, and each
+   As there: no functions, tunnels, threads or lists. Tags are left out of the text, and each
    line stops at its end, so that a variable set then is seen by all that comes after. */
 const INKPLAY = (() => {
   const CMD = new Set(["ev", "out", "/ev", "du", "pop", "~ret", "->->", "str", "/str", "nop", "choiceCnt", "turns", "turn", "readc", "rnd", "srnd", "visit", "seq", "thread", "done", "end", "listInt", "range", "lrnd", "#", "/#", "void"]);
   const NATIVE = new Set(["+", "-", "*", "/", "%", "_", "==", ">", "<", ">=", "<=", "!=", "!", "&&", "||", "MAX", "MIN", "?", "!?", "^", "LIST_INVERT", "LIST_ALL", "LIST_MIN", "LIST_MAX", "LIST_COUNT", "LIST_VALUE", "POW", "FLOOR", "CEILING", "INT", "FLOAT"]);
   // what an author's ink can't have, and what to call it
-  const NOT = { "~ret": "function", "->->": "tunnel", thread: "thread", rnd: "random", srnd: "random", seq: "sequence-shuffle", turn: "turns", listInt: "list", range: "list", lrnd: "list",
+  const NOT = { "~ret": "function", "->->": "tunnel", thread: "thread", turn: "turns", listInt: "list", range: "list", lrnd: "list",
     "?": "list", "!?": "list", "^": "list", LIST_INVERT: "list", LIST_ALL: "list", LIST_MIN: "list", LIST_MAX: "list", LIST_COUNT: "list", LIST_VALUE: "list", POW: "float", FLOOR: "float", CEILING: "float", INT: "float", FLOAT: "float" };
   const DECL = "global decl", MAX_STEPS = 1e6;
   const INT = 0, FLOAT = 1, STR = 2, DIVERT = 3, VOID = 4;
@@ -19275,14 +19406,34 @@ const INKPLAY = (() => {
     return name === "==" ? bool(x === y) : cannot();
   }
 
+  // .NET's System.Random with a seed, which ink's own runtime draws its random numbers from (RANDOM, SEED_RANDOM and
+  // shuffles are worked out as it does, so the same seed gives what the bots give): its Next().
+  const MAX_RANDOM = 2147483647;
+  function netRandom(seed) {
+    seed |= 0;
+    const a = new Int32Array(56);
+    let last = 161803398 - (seed === -2147483648 ? MAX_RANDOM : Math.abs(seed)) | 0, next = 1, i = 0, j = 21;
+    a[55] = last;
+    for (let k = 1; k < 55; k++) { const at = 21 * k % 55; a[at] = next; next = last - next | 0; if (next < 0) next += MAX_RANDOM; last = a[at]; }
+    for (let n = 0; n < 4; n++) for (let k = 1; k < 56; k++) { a[k] -= a[1 + (k + 30) % 55]; if (a[k] < 0) a[k] += MAX_RANDOM; }
+    return () => {
+      if (++i > 55) i = 1; if (++j > 55) j = 1;
+      let n = a[i] - a[j] | 0;
+      if (n === MAX_RANDOM) n--;
+      if (n < 0) n += MAX_RANDOM;
+      return (a[i] = n);
+    };
+  }
+
   /* one play: s is all of it, copied whole for the look past a line's end and for clone() */
   const spaces = (t) => /^[ \t]*$/.test(t);
   const isNL = (it) => it.k === "text" && it.t === "\n", says = (it) => it.k === "text" && it.t !== "\n" && !spaces(it.t);
   const copy = (s) => Object.assign({}, s, { temps: new Map(s.temps), ev: s.ev.slice(), out: s.out.slice(), choices: s.choices.slice(), visits: new Map(s.visits), turns: new Map(s.turns), vars: new Map(s.vars) });
   class Play {
-    constructor(p) {
+    // seed is what its random picks follow: the low 32 bits of it
+    constructor(p, seed) {
       this.p = p;
-      this.s = { box: p.root, i: 0, inEx: false, temps: new Map(), prev: null, ev: [], out: [], choices: [], visits: new Map(), turns: new Map(), turn: -1, vars: new Map(), to: null, safe: false, tag: 0, err: null, end: "" };
+      this.s = { seed: seed | 0, random: 0, box: p.root, i: 0, inEx: false, temps: new Map(), prev: null, ev: [], out: [], choices: [], visits: new Map(), turns: new Map(), turn: -1, vars: new Map(), to: null, safe: false, tag: 0, err: null, end: "" };
       const gd = p.root.named.get(DECL);
       if (gd) {
         const { box, i } = this.s;
@@ -19392,6 +19543,7 @@ const INKPLAY = (() => {
       let o = cur;
       for (p = o.p; p && !around.has(p); p = p.p) { this.visit(p, p.c.length > 0 && p.c[0] === o); o = p; }
     }
+    int() { const v = this.pop(); return v.t === INT ? v.v : fail("a whole number was expected"); }
     pop() { const s = this.s; return s.ev.length ? s.ev.pop() : fail("nothing on the evaluation stack"); }
     visits(o) { return o.f & 1 ? this.s.visits.get(o) || 0 : fail("visits that are not counted"); }
     choice(cp) {
@@ -19457,6 +19609,24 @@ const INKPLAY = (() => {
         case "end": this.stop(); s.end = "end"; break;
         case "void": s.ev.push({ t: VOID }); break;
         case "nop": break;
+        case "rnd": {
+          const most = this.int(), least = this.int(), n = most - least + 1;
+          if (n <= 0 || n > MAX_RANDOM) fail("RANDOM from " + least + " to " + most);
+          s.random = netRandom(s.seed + s.random)();
+          num(s.random % n + least);
+          break;
+        }
+        case "srnd": s.seed = this.int(); s.random = 0; s.ev.push({ t: VOID }); break;
+        case "seq": { // which part of a shuffle to show: each comes once before any comes again
+          const n = this.int(), count = this.int();
+          if (n <= 0 || count < 0 || !s.box) fail("a shuffle of " + n + " parts, shown " + count + " times");
+          let hash = Math.trunc(count / n) + s.seed;
+          for (let i = 0; i < s.box.path.length; i++) hash += s.box.path.charCodeAt(i);
+          const rand = netRandom(hash), left = Array.from({ length: n }, (x, k) => k);
+          for (let i = count % n; i > 0; i--) left.splice(rand() % left.length, 1);
+          num(left[rand() % left.length]);
+          break;
+        }
         case "#": s.tag = 1 + s.out.filter((it) => it.k === "str").length; break;
         case "/#": s.tag = 0; break;
         default: fail("a command it can't run: " + o.n);
@@ -19612,6 +19782,9 @@ const CHATWORDS = (() => {
     openScene: ["Open", "Öffnen", "Ouvrir", "Abrir", "Apri", "Abrir", "Openen", "Otwórz", "Öppna", "Aç", "Открыть", "Відкрити", "開く", "열기", "打开"],
     forum: ["Forum", "Forum", "Forum", "Foro", "Forum", "Fórum", "Forum", "Forum", "Forum", "Forum", "Форум", "Форум", "掲示板", "게시판", "论坛"],
     phone: ["Phone", "Telefon", "Téléphone", "Teléfono", "Telefono", "Telefone", "Telefoon", "Telefon", "Telefon", "Telefon", "Телефон", "Телефон", "電話", "전화", "手机"],
+    evidence: ["Files to send", "Dateien zum Senden", "Fichiers à envoyer", "Archivos para enviar", "File da inviare", "Ficheiros para enviar", "Bestanden om te sturen", "Pliki do wysłania", "Filer att skicka", "Gönderilecek dosyalar", "Файлы для отправки", "Файли для надсилання", "送るファイル", "보낼 파일", "要发送的文件"],
+    desktop: ["Desktop", "Desktop", "Bureau", "Escritorio", "Desktop", "Ambiente de trabalho", "Bureaublad", "Pulpit", "Skrivbord", "Masaüstü", "Рабочий стол", "Робочий стіл", "デスクトップ", "데스크톱", "桌面"],
+    page: ["Web page", "Webseite", "Page web", "Página web", "Pagina web", "Página web", "Webpagina", "Strona internetowa", "Webbsida", "Web sayfası", "Веб-страница", "Вебсторінка", "ウェブページ", "웹페이지", "网页"],
     documents: ["Documents", "Dokumente", "Documents", "Documentos", "Documenti", "Documentos", "Documenten", "Dokumenty", "Dokument", "Belgeler", "Документы", "Документи", "書類", "문서", "文件"],
     stream: ["Live stream", "Livestream", "Direct", "Transmisión en directo", "Diretta", "Transmissão ao vivo", "Livestream", "Transmisja na żywo", "Livesändning", "Canlı yayın", "Прямая трансляция", "Пряма трансляція", "ライブ配信", "실시간 방송", "直播"],
     wire: ["Audio stream", "Audiostream", "Flux audio", "Transmisión de audio", "Flusso audio", "Transmissão de áudio", "Audiostream", "Transmisja dźwięku", "Ljudström", "Ses yayını", "Аудиотрансляция", "Аудіотрансляція", "音声配信", "음성 방송", "音频流"],
@@ -19735,6 +19908,11 @@ const CHATS = (() => {
   function readLine(line, cast, chats = []) {
     line = line.trim();
     let who = "";
+    const f = TWEE_FILE_AT.exec(line);
+    if (f) { // <<img gate.png>>, <<audio steps.mp3>>
+      const text = line.slice(f[0].length).trim(), m = TWEE_NAMED.exec(text), n = m ? m[1].trim() : "", named = m && (n === ME || cast(n));
+      return { k: f[1], who: named ? n : "", file: f[2], text: named ? (m[2] || "").trim() : text };
+    }
     const m = /^([^:\[\]]{1,40}):\s+(.+)$/u.exec(line);
     if (m) { const n = m[1].trim(); if (n === ME || cast(n)) { who = n; line = m[2].trim(); } }
     const say = { k: "say", who, text: line };
@@ -19776,7 +19954,9 @@ const CHATS = (() => {
   }
 
   /* a Twee story as a source of lines */
-  const html = (t) => t.replace(/<\/?b>/g, "**").replace(/<\/?i>/g, "_").replace(/&(?:amp|lt|gt|quot|apos|nbsp|#[0-9]{1,7}|#x[0-9a-f]{1,6});/gi, (m) => {
+  const html = (t) => codes(t.replace(/<\/?b>/g, "**").replace(/<\/?i>/g, "_"));
+  const lineHtml = (l) => { const f = TWEE_FILE_AT.exec(l); return f ? f[0] + html(l.slice(f[0].length)) : html(l); };
+  const codes = (t) => t.replace(/&(?:amp|lt|gt|quot|apos|nbsp|#[0-9]{1,7}|#x[0-9a-f]{1,6});/gi, (m) => {
     const n = inner(m).toLowerCase(), named = { amp: "&", lt: "<", gt: ">", quot: "\x22", apos: "\x27", nbsp: "\u00a0" }[n];
     if (named) return named;
     const c = n[1] === "x" ? parseInt(n.slice(2), 16) : +n.slice(1);
@@ -19811,10 +19991,14 @@ const CHATS = (() => {
           if (pc.kind === "text") b += pc.text;
           else if (pc.kind === "macro") {
             if (tweePrinted(pc.text) !== null) b += UNKNOWN;
-            else { const [m, rest] = tweeMacroName(pc.text), inp = m === "textinput" && tweeInput(rest); if (inp) b += "[ask " + inp.v + " " + inp.text + "]"; }
+            else { const [m, rest] = tweeMacroName(pc.text), inp = m === "textinput" && tweeInput(rest); if (inp) b += "[ask " + inp.v + " " + inp.text + "]"; else if (m === "img" || m === "audio") b += tweeFileMark(m, rest); }
           }
         }
-        for (const l of b.split("\n")) { const t = l.replace(ASK_VAR, "$1").trim().replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, UNKNOWN); if (t) out.push(t); }
+        for (const l of b.split("\n")) {
+          const [marks, rest] = tweeFiles(l), t = rest.replace(ASK_VAR, "$1").trim().replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, UNKNOWN), ask = ASK_LINE.test(t);
+          out.push(...tweeFileLines(marks, ask ? "" : t));
+          if (t && (ask || !marks.length)) out.push(t);
+        }
         if (marks.has(name)) out.push("[checkpoint " + marks.get(name) + "]");
         if (ends.get(name)) out.push("[ending " + ends.get(name) + "]");
       }
@@ -19829,6 +20013,7 @@ const CHATS = (() => {
       Object.assign(this, { c, seed: seed >>> 0, vars: {}, visits: {}, prev: "", entered: 0, here: "", answers: [], line: 0, at: null });
       const init = c.s.passages.get("StoryInit");
       if (init) this.render(init, this.vars, null);
+      this.counts = new Set(Object.keys(this.vars).filter((n) => typeof this.vars[n] === "number")); // the variables that start as numbers
       this.setKept(kept);
       this.enter(c.s.start);
     }
@@ -19851,13 +20036,13 @@ const CHATS = (() => {
       if (this.at) return this.at;
       const { s, marks, ends } = this.c, p = s.passages.get(this.here);
       if (!p) throw new Error('a link to "' + this.here.slice(0, 60) + '", which isn\'t a passage');
-      const at = { vars: Object.assign({}, this.vars), lines: [] }, chat = { answers: this.answers.slice(), asked: false };
+      const at = { vars: Object.assign({}, this.vars), lines: [] }, chat = { answers: this.answers.slice(), asked: false, counts: this.counts };
       let r = this.render(p, at.vars, chat);
       at.asked = chat.asked;
       if (marks.has(this.here)) at.lines.push("[checkpoint " + marks.get(this.here) + "]");
       let busy = null;
       if (r.ownBusy && !at.asked) busy = r.lines.pop();
-      for (const l of r.lines) if (l.trim()) at.lines.push(html(l));
+      for (const l of r.lines) if (l.trim()) at.lines.push(lineHtml(l));
       if (!at.asked && ends.has(this.here)) { r = { end: true }; busy = null; if (ends.get(this.here)) at.lines.push("[ending " + ends.get(this.here) + "]"); }
       const secs = (ms) => String(ms / 1000) + "s";
       if (!at.asked) {
@@ -19908,12 +20093,12 @@ const CHATS = (() => {
     for (const t of tags) { const [k, v] = cut(t, ":"); if (k.trim().toLowerCase() === "title" && v.trim()) title = v.trim(); }
     if (!isChat(tags)) return null;
     new INKPLAY.Play(p);
-    return { title, settings: tags, lines: inkLines(p), hasVar: (n) => p.decl.has(n), open: (seed, kept) => new InkRun(p, kept), digest: textPrint(JSON.stringify(doc)) };
+    return { title, settings: tags, lines: inkLines(p), hasVar: (n) => p.decl.has(n), open: (seed, kept) => new InkRun(p, seed, kept), digest: textPrint(JSON.stringify(doc)) };
   }
   // The story's lines as written, "\x01" for what only playing shows.
   function inkLines(p) {
     const out = [], w = { line: "", broken: false, ex: 0, quiet: 0 };
-    const flush = () => { if (w.line.trim()) out.push(w.line.trim()); w.line = ""; };
+    const flush = () => { if (w.line.trim()) out.push(plain(w.line.trim())); w.line = ""; };
     const knot = (o) => { while (o && o.p) { if (!o.p.p && o.i < 0) return o; o = o.p; } return null; };
     const read = (c) => {
       for (const o of c.c) {
@@ -19939,9 +20124,14 @@ const CHATS = (() => {
     read(p.root); flush();
     return out;
   }
+  // An ink line or choice with the tags paired in it and its character codes shown as a Twee one's are.
+  const plain = (t) => {
+    const paired = tweePaired(t);
+    return codes(t.replace(TWEE_TAG, (m, close, name) => { name = name.toLowerCase(); return name === "br" ? " " : name === "hr" ? "" : !paired.has(name) ? m : name === "i" || name === "em" ? "_" : "**"; }));
+  };
   const single = (t) => t.replace(/[ \t]+/g, " ").trim();
   class InkRun {
-    constructor(p, kept) { this.p = p; this.st = new INKPLAY.Play(p); this.echo = ""; this.rekeep(kept || {}); }
+    constructor(p, seed, kept) { this.p = p; this.st = new INKPLAY.Play(p, seed); this.echo = ""; this.rekeep(kept || {}); }
     clone() { return Object.assign(Object.create(InkRun.prototype), this, { st: this.st.clone() }); }
     next() {
       while (this.st.more) {
@@ -19950,12 +20140,12 @@ const CHATS = (() => {
         const e = this.echo; // the text of the choice just taken, which ink can show again at the start of its next line
         this.echo = "";
         if (e && line.startsWith(e) && (line === e || line[e.length] === " ")) line = line.slice(e.length).trim();
-        if (line) return line;
+        if (line) return plain(line);
       }
       if (this.st.error) throw new Error("ink: " + this.st.error);
       return null;
     }
-    choices() { return this.st.offered.map((c) => ({ text: single(c.text), reply: "" })); }
+    choices() { return this.st.offered.map((c) => ({ text: plain(single(c.text)), reply: "" })); }
     choose(i) { const c = this.st.offered[i]; if (c && (c.cp.f & 6) === 2) this.echo = single(c.text); this.st.choose(i); }
     set(name, value) {
       const d = this.p.decl.get(name), n = value.trim();
@@ -20370,8 +20560,10 @@ const NAV = (() => {
 })();
 
 const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
-const CHAT_ICONS = { chats: "M5 4.500h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7L7 20.500v-4H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM8 10.500h8", back: "M15 4l-8 8 8 8", next: "M9 5l7 7-7 7", x: "M6 6l12 12M18 6L6 18", tick: "M5 12.5l4.500 4.500L19 7.500", search: "M11 4.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM16 16l4.500 4.500", up: "M12 19V6M6 11.500L12 5.500l6 6", pin: "M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 7.200a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600z",
+const CHAT_ICONS = { chats: "M5 4.500h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7L7 20.500v-4H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM8 10.500h8", back: "M15 4l-8 8 8 8", next: "M9 5l7 7-7 7", x: "M6 6l12 12M18 6L6 18", tick: "M5 12.5l4.500 4.500L19 7.500", search: "M11 4.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM16 16l4.500 4.500", pin: "M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 7.200a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600z",
   gear: "M12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM10.300 3h3.400l.6 2.500 2 1.200 2.500-.8 1.700 3-1.900 1.700v2.800l1.900 1.700-1.700 3-2.500-.8-2 1.200-.6 2.500h-3.400l-.6-2.500-2-1.200-2.500.8-1.700-3 1.900-1.700v-2.800L3.500 8.900l1.700-3 2.500.8 2-1.200z", play: "M8 5.500v13l10.500-6.500z", pause: "M8.500 6v12M15.500 6v12" };
+// the send button of every skin: a paper plane of our own, two wings and the fold between them
+const PLANE = `<svg width="28" height="28" viewBox="0 0 240 240" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="5" stroke-linejoin="round"><path d="M230 66L10 76L82 125ZM230 66L127 141L176 183Z"/><path opacity=".6" d="M230 66L82 125L98 196L127 141Z"/></svg>`;
 const chatIcon = (n, w = 23) => `<svg class="ki" width="${w}" height="${w}" viewBox="0 0 24 24" aria-hidden="true"><path d="${CHAT_ICONS[n]}"${n === "play" ? ' fill="currentColor"' : ""}/></svg>`;
 
 /* The settings panel: a full screen on a phone, at the side of a wide window. A game opens it with its own rows and
@@ -20526,7 +20718,7 @@ function readSkin(set, title, have) {
 
 /* The parts a story's style sheet can name, as classes (docs/FORMAT.md, "A style sheet"), and what they are here. */
 const SKIN_PARTS = { story: "#cs", chats: "#csList", "chat-row": ".krow", chat: "#csChat", header: "#csChat>header", title: "#csTitle", search: "#csQ", filters: "#csTabs", people: "#csFaces", buttons: "#csBar", scroll: "#csLog", messages: "#csMsgs", turn: ".kg", "turn-body": ".kg>div",
-  message: ".km,.ksys", name: ".km em", time: ".km time", photo: ".km.pic img,.km.pic video", face: ".kface", typing: ".km.typ", intro: ".kint", stamp: ".kat", sent: ".ksent", choices: "#csTray", question: ".kq", choice: ".kopt", key: ".kopt kbd", answer: ".kown", wait: ".kwait", ending: ".kact",
+  message: ".km,.ksys", name: ".km em", time: ".km time", photo: ".km.pic img,.km.pic video", face: ".kface", typing: ".km.typ", intro: ".kint", stamp: ".kat", sent: ".ksent", choices: "#csTray", question: ".kq", choice: ".kopt", answer: ".kown", wait: ".kwait", ending: ".kact",
   profile: ".kprof", "profile-photo": ".kbig", bio: ".kbio" };
 /* A story's style sheet, css, put into the sheet out: only rules for the chats' screens, with no address but of a file in
    media, which file(name) gives. What is left out is told in the notes returned. Each rule is made anew: its selector
@@ -20611,7 +20803,7 @@ const CHATLOOK = (() => {
   const icon = (c, s) => (!c.group ? face(c.people[0] || c.title, s) : M.face(c.title) || c.people.length < 2 ? face(M.face(c.title) || !c.people.length ? c.title : c.people[0], s) : `<span class="kduo" style="--s:${s}px">${face(c.people[1], s * 0.66)}${face(c.people[0], s * 0.66)}</span>`);
   const who = (p, s) => `<button class="kwho" data-who="${esc(p)}" aria-label="${esc(word("profile", { name: p }))}">${face(p, s)}</button>`; // a picture that opens the profile
   const nameOf = (m) => (m.me ? word("you") : m.who);
-  const brief = (m) => ({ picture: m.text || word("picture"), video: m.text || word("video"), voice: word("voice"), location: word("locationAt", { place: m.text }) })[m.k] || m.text;
+  const brief = (m) => ({ picture: m.text || word("picture"), video: m.text || word("video"), voice: (!UC.on && m.text) || word("voice"), location: word("locationAt", { place: m.text }) })[m.k] || m.text;
   const numOf = (id) => M.chats.findIndex((c) => c.id === id);
   const askOf = (id) => M.asks.find((a) => a.chat === id);
   const chatOf = (id) => M.chats.find((c) => c.id === id);
@@ -20751,9 +20943,9 @@ const CHATLOOK = (() => {
   function options(Q) {
     let row = false;
     return (Q.choices || []).map((t, i) => {
-      const u = Q.pics && Q.pics[i] && M.url(Q.pics[i], "picture"), key = `<kbd aria-hidden="true">${"abcdefghijklmnopqrstuvwxyz"[i] || 1 + i}</kbd>`, edge = !!u === row ? "" : u ? `<div class="kpicks">` : "</div>"; row = !!u;
-      if (!u) return `${edge}<button class="kopt" data-pick="${i}">${key}<span>${esc(t)}</span></button>`;
-      return `${edge}<button class="kopt kpk" data-pick="${i}" aria-label="${esc(t)}"><img src="${esc(u)}" alt="">${key}${Q.bare && Q.bare[i] ? "" : `<span>${esc(t)}</span>`}</button>`;
+      const u = Q.pics && Q.pics[i] && M.url(Q.pics[i], "picture"), edge = !!u === row ? "" : u ? `<div class="kpicks">` : "</div>"; row = !!u;
+      if (!u) return `${edge}<button class="kopt" data-pick="${i}"><span>${esc(t)}</span></button>`;
+      return `${edge}<button class="kopt kpk" data-pick="${i}" aria-label="${esc(t)}"><img src="${esc(u)}" alt="">${Q.bare && Q.bare[i] ? "" : `<span>${esc(t)}</span>`}</button>`;
     }).join("") + (row ? "</div>" : "");
   }
   function drawTray() {
@@ -20762,7 +20954,7 @@ const CHATLOOK = (() => {
     if (!c) h = "";
     else if (Q && Q.chat === open) {
       const say = Q.input != null ? Q.input || word("typeIt") : word("ownWay");
-      h = `${Q.question || Q.input == null ? `<h2 class="kq">${esc(Q.question || word("ask"))}</h2>` : ""}${options(Q)}${Q.own === false ? "" : `<form class="kown"><input id="csOwn" maxlength="${Q.input != null ? 60 : 200}" autocomplete="off" enterkeyhint="send" placeholder="${esc(say)}" aria-label="${esc(Q.input != null ? say : word("ownWords"))}"><button aria-label="${esc(word("send"))}">${chatIcon("up")}</button></form><p class="khint" id="csHint" role="status" ${hint ? "" : "hidden"}>${esc(hint)}</p>`}`;
+      h = `${Q.question || Q.input == null ? `<h2 class="kq">${esc(Q.question || word("ask"))}</h2>` : ""}${options(Q)}${Q.own === false ? "" : `<form class="kown"><input id="csOwn" maxlength="${Q.input != null ? 60 : 200}" autocomplete="off" enterkeyhint="send" placeholder="${esc(say)}" aria-label="${esc(Q.input != null ? say : word("ownWords"))}"><button aria-label="${esc(word("send"))}">${PLANE}</button></form><p class="khint" id="csHint" role="status" ${hint ? "" : "hidden"}>${esc(hint)}</p>`}`;
     } else if (Q && chatOf(Q.chat)) h = `<button class="kopt" data-open="${numOf(Q.chat)}"><span>${esc(word("waitsIn", { name: chatOf(Q.chat).title }))}</span><span class="kbad">${esc(word("turn"))}</span></button>`;
     else if (M.end) h = `<h2 class="kq">${esc(endLine())}</h2><p class="khint">${esc([M.end.text, M.end.of > 1 ? word("found", { n: M.end.found, of: M.end.of }) : ""].filter(Boolean).join(" "))}</p><div class="kact">${M.end.marks.map((t, i) => `<button data-mark="${i}">${esc(word("backTo", { place: t }))}</button>`).join("")}<button class="pri" data-again>${esc(word("again"))}</button></div>`;
     else if (M.wait) h = waitCard(M.wait);

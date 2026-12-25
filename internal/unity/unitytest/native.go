@@ -161,12 +161,14 @@ func (s Sprite) Bytes() []byte {
 
 // Transform is a Transform's data: its game object, its children's
 // transforms and its parent's. Rect adds the rest of a RectTransform,
-// whose class is 224.
+// whose class is 224, with its Anchors, least and most, all in the middle
+// if there are none.
 type Transform struct {
 	GameObject Ref
 	Children   []Ref
 	Father     Ref
 	Rect       bool
+	Anchors    []float32
 }
 
 // Bytes is the transform's data.
@@ -179,7 +181,11 @@ func (t Transform) Bytes() []byte {
 	}
 	w.PPtr(t.Father)
 	if t.Rect {
-		for range 10 { // anchors, position, size and pivot
+		for i := range 10 { // anchors, position, size and pivot
+			if i < len(t.Anchors) {
+				w.F32(t.Anchors[i])
+				continue
+			}
 			w.F32(0.5)
 		}
 	}

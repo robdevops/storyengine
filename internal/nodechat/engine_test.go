@@ -325,6 +325,9 @@ func TestShows(t *testing.T) {
 			t.Fatalf("%q, videos %v, %v", r.Lines, r.Videos, err)
 		}
 		for _, p := range strings.Fields(x.picks) {
+			if v := r.Views; v == nil || len(v.Clips) != 3 || v.Clips[1] != (story.Video{File: "gate", Text: viewText + "2"}) || v.Counts != 1 && v.Counts != 2 {
+				t.Fatalf("%s: views %+v", x.picks, v)
+			}
 			if len(r.Choices) != 4 || r.Choices[1].Text != viewText+"2" || r.Choices[3].Text != leaveText {
 				t.Fatalf("%s: choices %+v", x.picks, r.Choices)
 			}
@@ -336,6 +339,140 @@ func TestShows(t *testing.T) {
 		if strings.Join(got, " | ") != x.want || r.Lines[len(r.Lines)-1] != "**Alice:** Seen it." {
 			t.Errorf("%s: %q, then %q", x.picks, got, r.Lines)
 		}
+	}
+}
+
+// TestPick: where one of several things is to be sent, each is a choice by
+// its name, a wrong one is answered and isn't offered again, and only the
+// right one goes on; after a few wrong ones it can be skipped.
+func TestPick(t *testing.T) {
+	var g graph
+	g.ep.Contacts = map[string]Contact{"desk": {Class: "GenericContactSubStateWatcher"}}
+	z := &Pick{Things: []Thing{{Term: "Pond"}, {Term: "Barn", Media: 1}, {Term: "Lane", Media: 2}, {Term: "Gate", Media: 3}, {Term: "Attic", Media: 4}}, Right: 2, Chat: "a"}
+	g.add(1, starts("a"), 2)
+	g.add(1, Node{Kind: Callback, Flag: "desk", Pick: z}, 3, -4)
+	g.add(1, says(1, "That is it."), 5)
+	g.add(1, says(1, "Not that one."), 2)
+	g.add(1, Node{Kind: Chapter})
+	var media []Media
+	for i := range 5 {
+		media = append(media, Media{Kind: MediaPicture, Who: -1, Files: map[string]File{"": {Pic: Pic{ID: int64(i + 1)}}}})
+	}
+	media[4] = Media{Kind: MediaStory, Who: -1, Text: "!drawn"} // one the game draws itself
+	e, err := New(&Game{Episodes: []Episode{g.done()}, Media: media, People: []Person{{Ref: "al", Name: "Alice"}}},
+		Options{Text: func(s string) (string, bool) { return s, len(s) > 0 && !strings.HasPrefix(s, "!") }, Lang: "en", Picture: func(p Pic) string { return fmt.Sprint("p", p.ID) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	enginetest.Conformance(t, e, enginetest.Options{Seeds: 8})
+	play := func(picks ...string) (got []string) {
+		r, err := e.Step(nil, story.EngineStart, nil)
+		for _, p := range picks {
+			var names []string
+			next := ""
+			for _, c := range r.Choices {
+				if names = append(names, c.Text); c.Text == p {
+					next = c.Target
+				}
+			}
+			if got = append(got, strings.Join(names, " ")); err != nil || next == "" {
+				t.Fatalf("%s: %q, %v", p, got, err)
+			}
+			r, err = e.Step(r.State, next, nil)
+			for i, l := range r.Lines {
+				if r.Player[i] {
+					l = "> " + l
+				}
+				if p := r.Pictures[i]; p != "" {
+					l += "(" + p + ")"
+				}
+				got = append(got, l)
+			}
+		}
+		return got
+	}
+	same(t, strings.Join(play("Pond", "Lane"), "\n"), "Attic Barn Gate Lane Pond", "> (p1)", "**Alice:** Not that one.", "Attic Barn Gate Lane", "> (p3)", "**Alice:** That is it.")
+	same(t, strings.Join(play("Attic", "Barn", "Gate", skipText), "\n"), "Attic Barn Gate Lane Pond", "> Attic", "**Alice:** Not that one.", "Barn Gate Lane Pond", "> (p2)", "**Alice:** Not that one.",
+		"Gate Lane Pond", "> (p4)", "**Alice:** Not that one.", "Lane Pond "+skipText, "> (p3)", "**Alice:** That is it.")
+}
+
+// TestScenePictures: a picture that a side scene shows is posted once, as
+// the partner's, with what the partner says next as its caption where that
+// comes by itself, and apart from it where it is too long for one.
+func TestScenePictures(t *testing.T) {
+	long := strings.Repeat("so long ", 130) + "a line"
+	media := []Media{}
+	for i := range 4 {
+		media = append(media, Media{Kind: MediaPicture, Who: -1, Files: map[string]File{"": {Pic: Pic{ID: int64(i + 1)}}}})
+	}
+	var g graph
+	g.ep.Contacts = map[string]Contact{"desk": {Class: "GenericContactSubStateWatcher"}}
+	at := func(n int) Node { return Node{Kind: Callback, Flag: "desk", Shows: []int{n}} }
+	p := starts("a")
+	g.add(1, p, 2)
+	g.add(1, at(0), 3)
+	g.add(1, Node{Kind: Wait}, 4)
+	g.add(1, says(1, "The pond."), 5)
+	g.add(1, at(1), 6)
+	g.add(1, says(1, long), 7)
+	g.add(1, at(0), 8) // the first again
+	g.add(1, says(1, "As I said."), 9)
+	g.add(1, at(2), 10, 15, -16) // two spots to look at, which lead back
+	g.add(1, says(1, "It is a barn."), 9)
+	g.add(1, says(1, "And that is all."), 12)
+	g.add(1, at(3), 13)
+	g.add(1, says(2, "Hello from me."), 14)
+	g.add(1, Node{Kind: Chapter})
+	g.add(1, says(1, "It is an owl."), 9)
+	g.add(1, Node{Kind: Void}, 11)
+	e, err := New(&Game{Episodes: []Episode{g.done()}, Media: media, People: []Person{{Ref: "al", Name: "Alice"}, {Ref: "bo", Name: "Bob"}}},
+		Options{Text: func(s string) (string, bool) { return s, s != "" }, Lang: "en", Picture: func(p Pic) string { return fmt.Sprint("p", p.ID) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	enginetest.Conformance(t, e, enginetest.Options{Seeds: 5})
+	var got []string
+	r, err := e.Step(nil, story.EngineStart, nil)
+	for range 30 {
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, l := range r.Lines {
+			if l == "**Alice:** "+long {
+				l = "long"
+			}
+			if p := r.Pictures[i]; p != "" {
+				l += "(" + p + ")"
+			}
+			got = append(got, l)
+		}
+		if r.End {
+			break
+		}
+		next := r.Next
+		if len(r.Choices) > 0 {
+			next = r.Choices[0].Target // each spot, then on
+		}
+		r, err = e.Step(r.State, next, nil)
+	}
+	same(t, strings.Join(got, "\n"), "**Alice:** The pond.(p1)", "**Alice:**(p2)", "long", "**Alice:** As I said.", "**Alice:**(p3)", "**Alice:** It is a barn.", "**Alice:** It is an owl.", "**Alice:** And that is all.", "**Alice:**(p4)", "**Bob:** Hello from me.")
+}
+
+// TestPage: a link that opens a page is posted with the words on it.
+func TestPage(t *testing.T) {
+	var g graph
+	g.add(1, starts("a"), 2)
+	g.add(1, Node{Kind: Events, Who: 1, Events: []Event{{Kind: EventMedia, Arg: "page"}}}, 3)
+	g.add(1, Node{Kind: Chapter})
+	media := []Media{{Ref: "page", Kind: MediaLink, Title: "Garden", Text: "!event_page", Page: []string{"Bob's garden.", "", "Come and see."}}}
+	e, err := New(&Game{Episodes: []Episode{g.done()}, Media: media, People: []Person{{Ref: "al", Name: "Alice"}}},
+		Options{Text: func(s string) (string, bool) { return s, s != "" }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := e.Step(nil, story.EngineStart, nil)
+	if err != nil || len(r.Lines) != 2 || r.Lines[1] != pageText+"Bob's garden. Come and see." {
+		t.Errorf("%q, %v", r.Lines, err)
 	}
 }
 
@@ -470,4 +607,47 @@ func TestCheck(t *testing.T) {
 	if _, err := New(&Game{}, Options{}); !errors.Is(err, ErrNoStory) {
 		t.Errorf("no episodes: %v", err)
 	}
+}
+
+// TestAlbum: the photos of a side scene's pages come at once, the words on
+// the pages with the first; one that can't be shown is left out, and with
+// no words the photos come alone.
+func TestAlbum(t *testing.T) {
+	var media []Media
+	for i := range 4 {
+		media = append(media, Media{Kind: MediaPicture, Who: -1, Files: map[string]File{"": {Pic: Pic{ID: int64(i + 1)}}}})
+	}
+	var g graph
+	g.ep.Contacts = map[string]Contact{"attic": {Class: "GenericContactSubStateWatcher"}}
+	g.add(1, starts("a"), 2)
+	g.add(1, says(1, "Have a look."), 3)
+	g.add(1, Node{Kind: Callback, Flag: "attic", Album: &Album{Photos: []int{0, 1, 2}, Words: []string{"A pond.", "", "A gate."}}}, 4)
+	g.add(1, says(1, "And these."), 5)
+	g.add(1, Node{Kind: Callback, Flag: "attic", Album: &Album{Photos: []int{2, 3}}}, 6)
+	g.add(1, says(1, "Well?"), 7)
+	g.add(1, Node{Kind: Chapter})
+	e, err := New(&Game{Episodes: []Episode{g.done()}, Media: media, People: []Person{{Ref: "al", Name: "Alice"}}},
+		Options{Text: func(s string) (string, bool) { return s, s != "" }, Picture: func(p Pic) string {
+			if p.ID == 2 {
+				return ""
+			}
+			return fmt.Sprint("p", p.ID)
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	enginetest.Conformance(t, e, enginetest.Options{Seeds: 3})
+	r, err := e.Step(nil, story.EngineStart, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for i, l := range r.Lines {
+		if w, _ := story.SpansWait(r.Waits[i]); r.Pictures[i] != "" {
+			l += fmt.Sprint("(", r.Pictures[i], ", ", w, ", ", r.System[i], ")")
+		}
+		got = append(got, l)
+	}
+	same(t, strings.Join(got, "\n"), "**Alice:** Have a look.", "A pond.\nA gate.(p1, 0s, true)", "(p3, 0s, false)",
+		"**Alice:** And these.", "(p3, 0s, false)", "(p4, 0s, false)", "**Alice:** Well?")
 }

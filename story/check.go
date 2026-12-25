@@ -46,7 +46,7 @@ func (s *Story) check(each bool) []string {
 	if s.BadBusy != "" {
 		out = append(out, fmt.Sprintf("%s: busy: %q is neither \"every delay\" nor \"own only\"; the busy line is posted at delays of 30s or more", where(s.Passages["StorySettings"]), clip(s.BadBusy)))
 	}
-	if n := s.AudioLines(); n > 0 && (s.Sound == nil || s.Sound.Open == nil) {
+	if n := s.AudioLines(); n > 0 && !s.chat && (s.Sound == nil || s.Sound.Open == nil) {
 		lines := "lines"
 		if n == 1 {
 			lines = "line"
@@ -123,7 +123,9 @@ func (s *Story) check(each bool) []string {
 				}
 			}
 		}
-		out = append(out, checkAudioLines(p)...)
+		if !s.chat {
+			out = append(out, checkAudioLines(p)...)
+		}
 		for _, pc := range splitShared(p.Body) {
 			switch pc.kind {
 			case "text":

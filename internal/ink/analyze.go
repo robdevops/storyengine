@@ -315,9 +315,7 @@ func (sc *usesScan) command(name string) {
 		sc.push(sym{})
 	case "readc", "turn", "srnd", "lrnd":
 		sc.other(sc.pop())
-		if name != "srnd" {
-			sc.push(sym{})
-		}
+		sc.push(sym{})
 	case "rnd", "seq", "listInt":
 		sc.other(sc.pop())
 		sc.other(sc.pop())

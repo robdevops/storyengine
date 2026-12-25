@@ -85,6 +85,7 @@ var classes = []class{
 	{"LanguageLinks", "-", slices.Concat(fields(kStr, "langRef"), fields(kRefs, "langLinksToContact"))},
 	{"MultiLanguageLinkManager", "", slices.Concat(of(kList, "LanguageLinks", "targetLangLinks"), of(kStruct, "LanguageLinks", "defaultLangLinks"))},
 	{"CharacterMottoContainer", "", fields(kStr, "headline", "motto")},
+	{"CharacterLinkContainer", "", fields(kStr, "headline", "link")},
 	{"Subtitle", "-", slices.Concat(fields(kStr, "nameRef", "subtitleRef"), fields(kFloat, "startTime", "endTime"))},
 	{"SubtitleHolder", "", of(kList, "Subtitle", "eventList")},
 	{"Video", "-", slices.Concat(fields(kStr, "videoUrl"), fields(kRef, "thumbnail", "subtitle", "audioClip"), fields(kBool, "forcedStreamingAssets"))},
@@ -140,6 +141,22 @@ var classes = []class{
 	{"ViewsHandler", "", fields(kRefs, "library")},
 	{"NamedMedia", "-", slices.Concat(fields(kStr, "name"), fields(kRef, "target"))},
 	{"FilesHandler", "", of(kList, "NamedMedia", "files")},
+	{"NumberedEvent", "-", slices.Concat(fields(kInt, "reference"), of(kStruct, "Happening", "genericEvent"))},
+	{"NumberReceiver", "", of(kList, "NumberedEvent", "targetEvents")},
+	{"MediaEvent", "-", slices.Concat(fields(kRef, "reference"), of(kStruct, "Happening", "genericEvent"))},
+	{"GenericMediaReactionHandler", "", of(kList, "MediaEvent", "charPackageReactions")},
+	{"EvidenceSendingMainHandler", "", slices.Concat(fields(kRefs, "possibleSetups"), fields(kStr, "useableSendingPath"))},
+	{"SendingSetup", "", slices.Concat(fields(kStr, "collectionTrigger"), fields(kInt, "rightContainerToSendId"), fields(kRefs, "containerToDisplay"))},
+	{"SendingItem", "", slices.Concat(fields(kRef, "content"), fields(kStr, "fakeFileName"))},
+	{"Localize", "", fields(kStr, "mTerm")},
+	{"Image", "", fields(kRef, "m_Sprite")},
+	{"AspectRatioFitter", "", nil},
+	{"Mask", "", nil},
+	{"ScrollRect", "", fields(kRef, "m_Content")},
+	{"Pager", "", of(kStruct, "Happening", "onPage")},
+	{"PageHandler", "", fields(kRef, "turned")},
+	{"Words", "", slices.Concat(fields(kStr, "locaReference"), fields(kBool, "useTranslation"))},
+	{"Button", "", nil},
 }
 
 func find(name string) (int, class) {
@@ -226,6 +243,9 @@ const (
 	ClassSource = "AudioSource"
 )
 
+// ClassSprite is the Class of a shared picture.
+const ClassSprite = "Sprite"
+
 // Fields are an object's values by field: a string, bool, int, float64,
 // Ref, []Ref, Fields or []Fields. One not given is empty.
 type Fields map[string]any
@@ -236,8 +256,12 @@ type Fields map[string]any
 // 1. The zero Ref is none.
 type Ref struct{ Shared, Node, Thing, Part int }
 
+// PartPlace is the Part of a thing that is where it is in the scene.
+const PartPlace = partRect
+
 // Object is a script object, or one of ClassClip: a sound clip, whose
-// Fields are its "source", "offset" and "size".
+// Fields are its "source", "offset" and "size"; or one of ClassSprite,
+// with none.
 type Object struct {
 	Class  string
 	Fields Fields
@@ -259,10 +283,15 @@ type Episode struct {
 	Holder Fields
 }
 
-// Thing is a game object of a scene, and its parts.
+// Thing is a game object of a scene, and its parts. It can be Off, and
+// is In another thing of its scene, from 1, 0 for none, whose edges it
+// lies Over.
 type Thing struct {
 	Name  string
 	Parts []Object
+	Off   bool
+	In    int
+	Over  bool
 }
 
 // Scene is a scene of things, for what is beside the story.
@@ -286,6 +315,8 @@ const (
 	stride      = 1000
 	classObject = 1
 	classSource = 82
+	classRect   = 224
+	partRect    = 900 // the part that is where a thing is
 )
 
 func nodePath(n int) int64        { return int64(n)*stride + 3 }
@@ -309,7 +340,24 @@ func things(f *unitytest.File, l []Thing) {
 			}
 			f.Add(id, 114, component(at, p, true))
 		}
-		f.Add(at, classObject, unitytest.GameObject(x.Name, parts...))
+		tr := unitytest.Transform{GameObject: unitytest.Ref{Path: at}, Rect: true}
+		if x.In > 0 {
+			tr.Father.Path = thingPath(x.In, partRect)
+		}
+		if x.Over {
+			tr.Anchors = []float32{-0.2, -0.3, 1.2, 1.3}
+		}
+		for k, y := range l {
+			if y.In == i+1 {
+				tr.Children = append(tr.Children, unitytest.Ref{Path: thingPath(k+1, partRect)})
+			}
+		}
+		f.Add(thingPath(i+1, partRect), classRect, tr.Bytes())
+		b := unitytest.GameObject(x.Name, append(parts, unitytest.Ref{Path: thingPath(i+1, partRect)})...)
+		if x.Off {
+			b[len(b)-1] = 0 // the last it says is whether it is on
+		}
+		f.Add(at, classObject, b)
 	}
 }
 
@@ -414,6 +462,10 @@ func (b Build) FS() unitytest.FS {
 			offset, _ := o.Fields["offset"].(int)
 			size, _ := o.Fields["size"].(int)
 			sh.Add(int64(i+1), 83, unitytest.AudioClip("", source, uint64(offset), uint64(size)))
+			continue
+		}
+		if o.Class == ClassSprite {
+			sh.Add(int64(i+1), 213, unitytest.Sprite{}.Bytes())
 			continue
 		}
 		sh.Add(int64(i+1), 114, component(0, o, false))

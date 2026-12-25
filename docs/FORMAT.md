@@ -421,6 +421,10 @@ long. They change only the pace.
   - `not` and `!`, which bind tighter than the rest, as in JavaScript:
     `!$a == 1` is `(!$a) == 1`;
   - `+`, `-`, `*`, `/`, `%` and brackets.
+- **Text that is a number:** compared with a number, text that is wholly
+  one counts as that number, as in Twine: with `$age` a typed `10`,
+  `$age gt 9` is true. Two texts are compared as text, and so is text
+  that is no number; `+` with a text on either side joins them.
 - **Unset variables:** a variable that was never set is 0.
 - **Kept variables:** `kept: $count` in `StorySettings` (below) makes
   `$count` remembered across playthroughs, like a game's count of
@@ -1438,8 +1442,8 @@ Me: Go and see. I'll stay on the line.
 |---|---|
 | `Alice: Are you awake?` | A message. A name is a speaker's only if a `chat`, `group` or `joined` line anywhere in the story has it; before any other, the line is text |
 | `Me: Fetching my torch.` | The reader's own message |
-| `[picture gate.png]`, `[picture gate.png: Look!]` | A picture, and its caption. From whoever spoke last, or, after a name (`Bob: [picture gate.png]`), from them; so for the next three |
-| `[voice steps.mp3]` | A voice message |
+| `[picture gate.png]`, `[picture gate.png: Look!]` | A picture, and its caption. From whoever spoke last, or, after a name (`Bob: [picture gate.png]`), from them; so for the next three. In Twee, `<<img gate.png>>` does the same |
+| `[voice steps.mp3]`, `[voice steps.mp3: I can hear steps]` | A voice message, and its words. The player shows them under it; the bots post them with it, as its caption or as a message right after, whichever the network has |
 | `[video fox.mp4]` | A video; it can have a caption, as a picture can |
 | `[location North gate]` | A place on the map |
 | `[chat Alice]` | What follows is in the private chat with Alice |
@@ -1493,7 +1497,14 @@ Me: Go and see. I'll stay on the line.
   `StoryExtras`, `StoryAfterEnd`. What bracket lines do instead is
   ignored: `StorySpeakers`, `default speaker`, `StoryBusy`,
   `StoryBusyLong`, `StoryWaiting`, `StoryStatus`, `<<beat>>`,
-  `<<typing>>`, `<<slow>>`, `<<fast>>`, `<<img>>` and `<<audio>>`.
+  `<<typing>>`, `<<slow>>` and `<<fast>>`.
+- **`<<img NAME>>` and `<<audio NAME>>`** work in Twee, as elsewhere in
+  this file, but with the story's own files: they are
+  `[picture NAME]` and `[voice NAME]`, a name with a space in double
+  quotes. The rest of the line is the caption, or the voice message's
+  words: `Bob: <<img gate.png>>Look!` is `Bob: [picture gate.png: Look!]`.
+  On a line with both, the picture comes first and has the caption. In
+  ink, write the bracket lines.
 
 ### Settings
 
@@ -1544,10 +1555,14 @@ with media its own folder, as all stories there share one `media`.
   named `Start`.
 - **From Inky**, use *File → Export to JSON*. A `.json` file that
   isn't an exported ink story is ignored. storyengine plays knots,
-  stitches, choices, gathers, variables, conditions, sequences and
-  cycles; it doesn't play functions, tunnels, threads, lists, shuffles,
-  `RANDOM` or external functions, and `storyengine check` says so of a
-  story that has them. Of a Twee and an ink file with one name, the Twee
+  stitches, choices, gathers, variables, conditions, sequences, cycles,
+  shuffles, `RANDOM` and `SEED_RANDOM`; it doesn't play functions,
+  tunnels, threads, lists or external functions, and `storyengine check`
+  says so of a story that has them. Random picks follow ink's own rules:
+  a shuffle shows each of its parts once before any comes again, and a
+  play loaded again goes the same way. Bold and italic tags
+  (`<b>`, `<i>`) and character codes like `&amp;` in a line, a choice or a question are
+  shown as in Twee. Of a Twee and an ink file with one name, the Twee
   one is read.
 
 ### A skin
@@ -1620,7 +1635,7 @@ attributes work too, but only the ones here are sure to stay:
 | `.face` | A profile picture, anywhere |
 | `.typing` | The dots of someone typing |
 | `.choices`, `.question` | What is under the messages, and the question over the choices |
-| `.choice`, `.key` | A choice, and its letter |
+| `.choice` | A choice |
 | `.answer` | The field for a typed answer. Where a story has `[ask …]`, keep it in sight |
 | `.wait` | The card of a wait |
 | `.ending` | The buttons after an ending |
@@ -1670,6 +1685,12 @@ A line can't start with `==`, `TODO:`, `INCLUDE` or `VAR`, even with a
   twice.
 - **An answer's variable** has to be declared: `VAR pet = ""` for
   `[ask pet Name the hedgehog]`.
+
+An `[ask …]` whose variable starts as a number, `<<set $age = 0>>` in
+`StoryInit` or ink's `VAR age = 0`, keeps an answer that is a number as
+one, so `$age + 1` adds. In Twee any other answer is kept as text; in
+ink it leaves the variable as it was. A `<<textinput>>`'s answer is
+always text, as in Twine.
 
 ### Translations
 
@@ -2585,7 +2606,7 @@ app's own sound.
 | the player's name | their first name in the chat, else typed |
 | a number to call, a contact to add, a word to find | typed; case and spaces don't matter. After a wrong one it can be skipped: at once where the story has no answer of its own to it, else after three |
 | several things to look at | a choice of "Look at item 1", 2…, and "Go on" once the game allows it |
-| several cameras to look through | a choice of "View 1", 2…, each posting its video as often as it is picked, and "Go on"; the one the story waits for, or "Go on", ends it |
+| several cameras to look through | a choice of "View 1", 2…, each posting its video as often as it is picked, and "Go on"; the one the story waits for, or "Go on", ends it. On Telegram, one post whose video changes in place ([below](#cameras-in-one-post)) |
 | anything drawn, dragged, searched for in a picture or timed | passed, with the line "Puzzle skipped." |
 
 **Side scenes.** Some chapters have scenes with their own screens: a folder
@@ -2595,7 +2616,34 @@ it is posted there: its recordings with their subtitles, the sounds it
 plays once, and its videos. They are found by following the events that
 the story raises through the scene's own objects; sounds that go round
 and round are left out. "Go on" at the cameras still posts what the story
-had to show at them.
+had to show at them. More is read from such scenes:
+
+- *Things to send on.* Where a scene waits for the reader to choose from
+  the things it lists, the chat offers them as a choice, each named by
+  the scene's own text for it. A wrong one is answered as the story has
+  it and the choice comes again; after three it can be skipped.
+- *Pictures shown in turn.* Where the story switches a scene's pictures on
+  one by one, each is posted as a picture message at its step, once. A
+  line of theirs that follows a picture by itself is its caption;
+  any other line keeps its own message, as does one too long for a
+  caption. Of a picture and one laid over it past its edges, the one on
+  top is posted. A text laid over a picture is left out.
+- *Photos on pages.* Where a scene ends once the reader comes to the last
+  of its pages, the photos on them are posted at once, each once, as the
+  fewest galleries the chat takes. The words on the pages, in order, are
+  the first one's text.
+- *A page behind a link.* A page that only shows things is one line in the
+  chat with the words on it, and no picture.
+
+<a id="cameras-in-one-post"></a>**Cameras in one post.** Where a post's
+video can be swapped (Telegram, with a signalbot that offers it), the
+cameras are one post: the video of the one shown, the cameras' numbers
+under it with that one highlighted, then "◀ Back", "Next ▶" and "Go on".
+A press, a typed number, "next" or "back" changes the video in that post.
+The camera the story waits for posts what the story shows there once, as
+anywhere else, and the cameras then come again in a new post below it. A
+video that isn't there, or is too large, is said to be so, and the buttons
+still work. /story posts them again, at the camera last shown.
 
 A question the game asks about its own shop or hearts is answered as for
 a player who has bought nothing; an answer the game gives by itself when
@@ -2665,11 +2713,13 @@ or more than one answer, makes nothing.
   manifest has one. Parts in no language, or in a language with no
   table, are left out, and check says so.
 - **What plays:** the part of ink such stories use: text, choices,
-  diverts, conditions, variables and visit counts. A part that can't
-  be read, or that uses functions, tunnels, threads, random numbers,
-  shuffles, turn counts, lists, tags or rounding, leaves its story
-  out, and check says why, naming each kind it met: a play is saved as its choices
-  and replayed from them, so the story must play the same each time.
+  diverts, conditions, variables, visit counts, random numbers and
+  shuffles. A part that can't be read, or that uses functions, tunnels,
+  threads, turn counts, lists, tags or rounding, leaves its story out,
+  and check says why, naming each kind it met. A play is saved as its
+  choices and replayed from them, so the story must play the same each
+  time: its random numbers follow one fixed seed, and two plays with the
+  same choices get the same ones.
 - **Parts:** a story's parts play one after another: first those with
   no choice, by name (introductions), then the others, by name. A part
   that reaches `done` goes on into the next, its globals carried over

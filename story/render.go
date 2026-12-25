@@ -113,6 +113,19 @@ type Result struct {
 	// place in Lines (see Draft): their Lines are the text as it stands.
 	// Only a Story with Drafts has them.
 	Drafts map[int]Draft `json:",omitempty"`
+	// Views says that Choices are views to look round at, and one that
+	// goes on; nil if they aren't.
+	Views *Views `json:",omitempty"`
+}
+
+// Views is a Result's Choices that are views to look at, in any order and
+// as often as the reader likes, but for the last, which goes on. A chat
+// that can show them otherwise need not take the choice of a view that
+// changes nothing: any but the one Counts names only shows its clip, the
+// same Choices then open again.
+type Views struct {
+	Clips  []Video // what each view shows, in the Choices' order
+	Counts int     // the view the story waits for, from 0
 }
 
 // IncomingPicturePrompt is the chat's label for a picture awaiting consent.
@@ -565,6 +578,13 @@ func tags(text string, paired map[string]bool, speakers map[string]string) strin
 	})
 }
 
+// Plain is t, a line or choice of a source other than Twee, with the tags
+// paired in it and the HTML entities shown as Twee's are: <b> as bold,
+// <i> as italics, &amp; as "&".
+func Plain(t string) string {
+	return entities(strings.ReplaceAll(tags(t, pairedTags(t), nil), "\n", " "))
+}
+
 // speakerOpen and speakerClose, then the tag's name and speakerEnd, mark
 // where a speaker's tag opens and closes in a line being rendered:
 // control characters no Twee text has (see verbatimMarks).
@@ -746,6 +766,10 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	flush := func() {
 		raw := line.String()
 		line.Reset()
+		var marks []string // a chat story's pictures and clips on the line
+		if sim != nil && sim.chat != nil {
+			marks, raw = chatFiles(raw)
+		}
 		bare := speakerMark.ReplaceAllString(raw, "") // an end marker is one before a speaker's name is added
 		t, who, after := spoken(raw, open)
 		open = after
@@ -761,6 +785,9 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 		img, audio, offeredContent, request, thought, unnamed = "", "", false, "", false, false
 		if asking {
 			input.After, asking = entities(strings.TrimSpace(bare)), false
+			for _, m := range marks { // before the question
+				add(m)
+			}
 			return
 		}
 		if s.Picture != nil && s.Picture.Marker != "" && strings.Contains(bare, s.Picture.Marker) {
@@ -777,11 +804,23 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 			return
 		}
 		if sim != nil && sim.chat != nil {
-			if m := chatAskLine.FindStringSubmatch(t); m != nil { // [ask pet …]
+			m := chatAskLine.FindStringSubmatch(t) // [ask pet …]
+			if marks != nil {
+				said := ""
+				if m == nil {
+					said = entities(strings.TrimRight(strings.TrimSpace(t), "| \t"))
+				}
+				for _, l := range chatFileLines(marks, said) {
+					add(l)
+				}
+			}
+			if m != nil {
 				if !s.NeverAsk[m[1]] {
 					sim.chat.ask(m[1], v)
 					add(entities(strings.TrimSpace(t)))
 				}
+			}
+			if m != nil || marks != nil {
 				return
 			}
 		}
@@ -1100,11 +1139,15 @@ pieces:
 					request = strings.TrimSpace(rest)
 				}
 			case "img", "offerimg": // <<img NAME>>: the line shows the package's picture NAME
-				if file := imgName(rest); file != "" && active() && silent == 0 && s.Picture != nil && s.Picture.Open != nil {
+				if sim != nil && sim.chat != nil && active() && silent == 0 {
+					line.WriteString(chatMacro(name, rest))
+				} else if file := imgName(rest); file != "" && active() && silent == 0 && s.Picture != nil && s.Picture.Open != nil {
 					img, offeredContent = file, name == "offerimg"
 				}
 			case "audio": // <<audio NAME>>: the line plays the package's sound clip NAME
-				if file := imgName(rest); file != "" && active() && silent == 0 && s.Sound != nil && s.Sound.Open != nil {
+				if sim != nil && sim.chat != nil && active() && silent == 0 {
+					line.WriteString(chatMacro(name, rest))
+				} else if file := imgName(rest); file != "" && active() && silent == 0 && s.Sound != nil && s.Sound.Open != nil {
 					audio = file
 				}
 			case "d": // <<d id>>…<<endd>>: the line is id's
@@ -1119,6 +1162,13 @@ pieces:
 				// The line's text so far asks; the rest of it frames the answer.
 				ask, _, _ := spoken(line.String(), open)
 				line.Reset()
+				if sim != nil && sim.chat != nil {
+					var marks []string
+					marks, ask = chatFiles(ask)
+					for _, m := range marks {
+						add(m)
+					}
+				}
 				in.Ask = strings.TrimSpace(ask)
 				in.Text = shown(Link{Text: in.Text, Target: in.Target}).Text
 				input, asking = &in, true

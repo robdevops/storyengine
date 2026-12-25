@@ -128,7 +128,7 @@ func (e *Engine) Counts() map[string]int {
 				out["calls"]++
 			case z.skip:
 				out["puzzles skipped"]++
-			case z.kind == asksHub, z.kind == asksView:
+			case z.kind == asksHub, z.kind == asksView, z.kind == asksPick:
 				out["puzzles as choices"]++
 			case z.kind == asksDial, z.kind == asksAdd, z.kind == asksText:
 				out["typed answers"]++
@@ -154,6 +154,7 @@ func (e *Engine) Terms(each func(term string)) {
 	for i := range e.g.Media {
 		m := &e.g.Media[i]
 		tell(m.Head, m.Text)
+		tell(m.Page...)
 		for _, s := range e.fileOf(m).Said {
 			tell(s.Name, s.Term)
 		}
@@ -162,6 +163,14 @@ func (e *Engine) Terms(each func(term string)) {
 		for _, n := range ep.Nodes {
 			if n.Kind == Chat || n.Kind == Reply {
 				tell(n.Term)
+			}
+			if n.Album != nil {
+				tell(n.Album.Words...)
+			}
+			if n.Pick != nil {
+				for _, t := range n.Pick.Things {
+					tell(t.Term)
+				}
 			}
 		}
 		for _, t := range ep.Names {
