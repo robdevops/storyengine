@@ -16,6 +16,7 @@ package story
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"regexp"
@@ -160,6 +161,9 @@ type Story struct {
 	// Sound is how the story's app plays a sound clip, set by the caller,
 	// from the game package; nil for none, when an <<audio>> is left out.
 	Sound *Sound `json:"-"`
+	// Videos is how the videos of an Engine's lines are read, set by the
+	// caller; nil for none, when its lines are posted without them.
+	Videos *Videos `json:"-"`
 	// Engine plays the story, for a story interpreted while it is
 	// played, set by the caller from the game package; nil for a story
 	// of passages. Such a story has no Passages: its play, checks and
@@ -257,6 +261,34 @@ type Picture struct {
 // Open reads clip NAME's file from the game package.
 type Sound struct {
 	Open func(name string) ([]byte, error)
+}
+
+// Videos reads the videos an Engine's lines play (Result's Videos): Open
+// reads the video named, of at most most bytes, whole into memory. It is
+// called anew each time, so a video put in place since is found. Its
+// error is ErrNoVideo, ErrLargeVideo or another.
+type Videos struct {
+	Open func(name string, most int64) ([]byte, error)
+}
+
+// Errors of Videos.Open.
+var (
+	ErrNoVideo    = errors.New("no such video")
+	ErrLargeVideo = errors.New("a video larger than asked for")
+)
+
+// Video is a video a line plays, where it can be shown.
+type Video struct {
+	File string `json:"f"` // as Story.Videos opens it
+	// Text is the line's text when the video is posted, in place of its
+	// own, whose picture is then left out.
+	Text string `json:"t,omitempty"`
+	// Heard is how many of the lines after it are what is said in it,
+	// left out when it is posted.
+	Heard int `json:"h,omitempty"`
+	// Along is set if the lines after it are read along with it, as
+	// subtitles in another language than its own: they don't wait for it.
+	Along bool `json:"a,omitempty"`
 }
 
 // Origin is the passage the passage name was split from at a pause, or

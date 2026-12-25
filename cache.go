@@ -186,7 +186,7 @@ func cachedReadsLeft(path, key string, vs []variant) ([]read, []slimNeed) {
 				return nil, nil
 			}
 			st.Engine = lazyNodes(v)
-			st.Picture = nodesPicture(v)
+			st.Picture, st.Videos = nodesPicture(v), nodesVideos(v)
 			reads[i] = read{st: st}
 			continue
 		}

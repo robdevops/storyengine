@@ -917,6 +917,17 @@ func playPrintStep(step func(done, total int64), alias []string, vs []variant, n
 			soundCheck(&b, st, clips, uses.sounds)
 			out = append(out, slimCheck{label: fmt.Sprintf("%d sound clips of the story %s", len(clips), v.id), sum: sha256.Sum256(b.Bytes())})
 		}
+		if names := packedVideos(st); len(names) > 0 {
+			b.Reset()
+			for _, name := range names {
+				if data, err := st.Videos.Open(name, int64(maxNested)); err != nil {
+					fmt.Fprintf(&b, "%q: can't be read\n", name)
+				} else {
+					fmt.Fprintf(&b, "%q: %x\n", name, sha256.Sum256(data))
+				}
+			}
+			out = append(out, slimCheck{label: fmt.Sprintf("%d videos of the story %s", len(names), v.id), sum: sha256.Sum256(b.Bytes())})
+		}
 		if m, ok := st.Map.(*storyMap); ok && m != nil {
 			uses.maps++
 			b.Reset()

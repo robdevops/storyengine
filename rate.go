@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"math"
 	"slices"
 	"strconv"
@@ -40,6 +41,15 @@ type heldOp struct {
 	ID  string    `json:"id,omitempty"`
 	At  time.Time `json:"at"`            // when it was held
 	Run int       `json:"run,omitempty"` // the play on then, if one was
+}
+
+// MarshalJSON leaves out h's video, too large to write with each change:
+// after a restart its post goes without it, as one in the outbox does
+// (server.save).
+func (h heldOp) MarshalJSON() ([]byte, error) {
+	type plain heldOp
+	h.Op.Video = nil
+	return json.Marshal(plain(h))
 }
 
 // heldPrefix begins the ID a held post goes by until it is queued.

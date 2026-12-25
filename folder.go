@@ -564,6 +564,7 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 		for i, v := range vs {
 			l.story(i, len(vs))
 			st, err := readVariant(v)
+			reportVideos(v.label(), v, st, out)
 			code = max(code, report(v.label(), st, err, each, out))
 			if _, lang := langOf(v.id); st != nil && lang { // one with no language is listed apart
 				read[v.id] = st

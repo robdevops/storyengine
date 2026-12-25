@@ -3,6 +3,7 @@ package nodechat
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -51,6 +52,39 @@ func made(t *testing.T, eps ...Episode) *Engine {
 		t.Fatal(err)
 	}
 	return e
+}
+
+// TestVideos: a video says what it is posted as where it can be shown,
+// and that the lines after it are heard in it, unless its language isn't
+// the story's.
+func TestVideos(t *testing.T) {
+	said := []Said{{Name: "Alice", Term: "Hello there", At: 1, To: 2}}
+	g := graph{}
+	g.add(1, starts("a"), 2)
+	g.add(1, Node{Kind: Events, Who: 1, Events: []Event{{Kind: EventMedia, Who: 0, Arg: "walk"}, {Kind: EventMedia, Who: 0, Arg: "both"}, {Kind: EventStory, Who: 0, Arg: "quiet"}}})
+	media := []Media{
+		{Ref: "walk", Kind: MediaVideo, Files: map[string]File{"en": {Video: "en"}, "de": {Video: "de"}, "": {Video: "en", Said: said}}},
+		{Ref: "both", Kind: MediaVideo, Files: map[string]File{"en": {Video: "all"}, "de": {Video: "all"}, "": {Video: "all", Said: said}}},
+		{Ref: "quiet", Kind: MediaVideo, Files: map[string]File{"": {Video: "quiet", Packed: true}}},
+	}
+	for lang, want := range map[string]map[int]story.Video{
+		"en": {0: {File: "en", Text: "**Alice:** [video]", Heard: 1}, 2: {File: "all", Text: "**Alice:** [video]", Along: true}, 4: {File: "quiet", Text: "Alice added a video to their profile."}},
+		"de": {0: {File: "de", Text: "**Alice:** [video]", Heard: 1}, 2: {File: "all", Text: "**Alice:** [video]", Along: true}, 4: {File: "quiet", Text: "Alice added a video to their profile."}},
+		"fr": {0: {File: "en", Text: "**Alice:** [video]", Along: true}, 2: {File: "all", Text: "**Alice:** [video]", Along: true}, 4: {File: "quiet", Text: "Alice added a video to their profile."}},
+	} {
+		e, err := New(&Game{Episodes: []Episode{g.done()}, Media: media, People: []Person{{Ref: "al", Name: "Alice"}}},
+			Options{Text: func(s string) (string, bool) { return s, true }, Lang: lang, Video: func(f File) string { return f.Video }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := e.Step(nil, story.EngineStart, nil)
+		if err != nil || !maps.Equal(r.Videos, want) || len(r.Lines) != 5 || r.Lines[0] != "**Alice:** [video, not shown here]" {
+			t.Errorf("%s: %q, videos %+v, %v", lang, r.Lines, r.Videos, err)
+		}
+		if got := e.Videos(); len(got) != 3 || !slices.Contains(got, want[0].File) {
+			t.Errorf("%s: its videos %q", lang, got)
+		}
+	}
 }
 
 // played is a play by a script of what is chosen or typed: every line,
