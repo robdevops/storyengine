@@ -3299,12 +3299,24 @@ func (s *server) storyLineLocked(p *play, ps *story.Passage, def string) string 
 	return def
 }
 
-// plainPick is the choice text picks without the model, from 1: its
+// typedAs is text without the space around it and the marks that say how
+// an emoji is drawn, which keyboards differ in.
+func typedAs(text string) string {
+	return strings.TrimSpace(strings.NewReplacer("\uFE0E", "", "\uFE0F", "").Replace(text))
+}
+
+// plainPick is the choice text picks without the model, from 1: the one
+// whose text it is exactly, a number or an emoji too; else its letter or
 // number, or its words or its reply's, case and punctuation aside; else the
 // one choice whose words start with or hold text's (of 4 letters or more);
 // 0 if none, or several. A message that holds a choice's words and more is
 // left to the model, as the rest of it may say no.
 func plainPick(text string, cs []story.Link, keys []string) int {
+	typed := typedAs(text)
+	exact := func(c story.Link) bool { return typed != "" && typedAs(c.Text) == typed }
+	if i := slices.IndexFunc(cs, exact); i >= 0 && !slices.ContainsFunc(cs[i+1:], exact) {
+		return i + 1
+	}
 	if n := choiceOf(text, len(cs), keys); n > 0 {
 		return n
 	}
@@ -3937,7 +3949,7 @@ func (s *server) chooseLocked(c *addon.Context, step, n int, pressed bool, sentK
 // /pick or an answer the model reads says only which choice, so the
 // line is posted even then: no line of the story is missed.
 func typedReply(c story.Link, text string, sentKey bool) string {
-	if c.Reply == "" || sentKey || fold(c.Reply) == fold(text) {
+	if c.Reply == "" || sentKey || sameWords(c.Reply, text) {
 		return ""
 	}
 	return c.Reply
@@ -3951,11 +3963,15 @@ func ownWords(text string, n int, keys []string) bool {
 	return t != "" && choiceOf(t, n, keys) == 0
 }
 
-// saysText reports whether c's reply is its text and no more, case and
-// punctuation aside.
-func saysText(c story.Link) bool {
-	r := fold(c.Reply)
-	return r == fold(c.Text) && (r != "" || strings.TrimSpace(c.Reply) == strings.TrimSpace(c.Text))
+// saysText reports whether c's reply is its text and no more, as
+// sameWords has it.
+func saysText(c story.Link) bool { return sameWords(c.Reply, c.Text) }
+
+// sameWords reports whether a and b say the same, case and punctuation
+// aside, or, with no words, are the same.
+func sameWords(a, b string) bool {
+	f := fold(a)
+	return f == fold(b) && (f != "" || typedAs(a) == typedAs(b))
 }
 
 // chooseHowLocked is chooseLocked for a press, or, with typed, for a
@@ -4056,7 +4072,7 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 		if s.cfg.Keyboard && p.Keyboard && p.validReplyKey(strings.TrimSpace(choice.Reply)) {
 			// The menu selected the action. Let the player send its dialogue next.
 			p.Lines = slices.Insert(p.Lines, 0, playerMark+choice.Reply)
-		} else if fold(choice.Reply) != fold(choice.Text) {
+		} else if !saysText(choice) {
 			s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: outboundLine(choice.Reply)})
 		}
 	} else if typed != nil && !said {

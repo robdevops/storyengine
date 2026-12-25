@@ -631,8 +631,9 @@ answers come to it rather than the bot's model.
 
 - **What it takes:** in the DM, every message. Commands are never taken.
 - **At a choice:**
-  - a choice's letter (or number), or its words (case and punctuation aside), picks
-    it at once; so do words of 4 letters or more that start only one
+  - a choice's exact text picks it at once, a number, a letter or an emoji
+    too, unless two choices share it; else so does a choice's letter (or
+    number), or its words (case and punctuation aside); so do words of 4 letters or more that start only one
     choice or are found in only one. A message holding a choice's words
     and more goes to the model, as the rest may say no to it;
   - anything else goes to the bot's model (MCP sampling, charged to the

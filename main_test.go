@@ -1585,6 +1585,29 @@ func TestPlainPick(t *testing.T) {
 			t.Errorf("reply %q: %d, want %d", text, got, want)
 		}
 	}
+	// A choice's exact text comes before a letter or number, unless two share it.
+	for choices, picks := range map[string]map[string]int{
+		"3 cats 2":  {"3": 1, " 2 ": 3, "a": 1},
+		"B A":       {"A": 2, "B": 1, "b": 2},
+		"2 owl owl": {"2": 1, "owl": 2, "b": 2},
+		"👍 ❤️":      {"👍": 1, "❤": 2, "😀": 0},
+		"👍 👍":       {"👍": 0},
+	} {
+		var cs []story.Link
+		for _, x := range strings.Fields(choices) {
+			cs = append(cs, story.Link{Text: x})
+		}
+		for text, want := range picks {
+			if got := plainPick(text, cs, nil); got != want {
+				t.Errorf("%q of %q: %d, want %d", text, choices, got, want)
+			}
+		}
+	}
+	// An emoji typed that isn't what the choice says is told apart from it.
+	c := story.Link{Text: "👍", Reply: "🎉"}
+	if saysText(c) || typedReply(c, "👍", false) != "🎉" || typedReply(c, "🎉", false) != "" {
+		t.Error("an emoji reply isn't told from the emoji typed")
+	}
 }
 
 // TestTypedButtons: where the question has buttons, a typed answer marks
