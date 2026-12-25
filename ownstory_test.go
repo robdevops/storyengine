@@ -160,6 +160,12 @@ func TestOwnTranslationNotes(t *testing.T) {
 			t.Fatalf("notes %q", notes)
 		}
 	}
+	for _, path := range []string{filepath.Join(dir, "garden_en.twee"), dir + "/./garden_en.twee", dir + "//garden_en.twee"} {
+		vs, notes := fileVariants(path)
+		if ids := ownIDs(vs); !slices.Equal(ids, []string{"garden_en"}) || len(notes) != 4 {
+			t.Errorf("%s: stories %q, notes %q", path, ids, notes)
+		}
+	}
 	fr, _ := readOwnID(t, vs, "garden_fr")
 	if lines, _ := chatPlay(t, fr, ""); !slices.Equal(lines, []string{"**Alice:** Hallo.", "**Alice:** Salut."}) {
 		t.Errorf("fr, from de: %q", lines)

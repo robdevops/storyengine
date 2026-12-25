@@ -100,6 +100,7 @@ func cutLang(id string) (string, string) {
 // fileVariants is the stories of the story file at path alone: its own,
 // and those its translations make; and notes on the files left out.
 func fileVariants(path string) ([]variant, []string) {
+	path = filepath.Clean(path) // as looseVariants has it: ./FILE is FILE
 	entries, _ := os.ReadDir(filepath.Dir(path))
 	var names []string
 	for _, e := range entries {
