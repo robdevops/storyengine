@@ -2519,7 +2519,17 @@ app's own sound.
 | the player's name | their first name in the chat, else typed |
 | a number to call, a contact to add, a word to find | typed; case and spaces don't matter. After a wrong one it can be skipped: at once where the story has no answer of its own to it, else after three |
 | several things to look at | a choice of "Look at item 1", 2…, and "Go on" once the game allows it |
+| several cameras to look through | a choice of "View 1", 2…, each posting its video as often as it is picked, and "Go on"; the one the story waits for, or "Go on", ends it |
 | anything drawn, dragged, searched for in a picture or timed | passed, with the line "Puzzle skipped." |
+
+**Side scenes.** Some chapters have scenes with their own screens: a folder
+of recordings, a live stream, sound from afar. Such a
+scene isn't played in a chat, but what it shows when the story comes to
+it is posted there: its recordings with their subtitles, the sounds it
+plays once, and its videos. They are found by following the events that
+the story raises through the scene's own objects; sounds that go round
+and round are left out. "Go on" at the cameras still posts what the story
+had to show at them.
 
 A question the game asks about its own shop or hearts is answered as for
 a player who has bought nothing; an answer the game gives by itself when

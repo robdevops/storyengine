@@ -128,7 +128,7 @@ func (e *Engine) Counts() map[string]int {
 				out["calls"]++
 			case z.skip:
 				out["puzzles skipped"]++
-			case z.kind == asksHub:
+			case z.kind == asksHub, z.kind == asksView:
 				out["puzzles as choices"]++
 			case z.kind == asksDial, z.kind == asksAdd, z.kind == asksText:
 				out["typed answers"]++

@@ -162,6 +162,47 @@ A.talk = sideTalk(A, holder, "board"); A.talk.go(); A.talk.go(); say({ said: A.t
 	sideEqual(t, got, `{"said": ["Hi Bob."], "main": 1, "over": false, "kept": ["board"]}`)
 }
 
+// TestWebSideShows: scenes that hold recordings, cameras or states: what
+// can be heard so far, the row of cameras with an end at each side, and the
+// state that comes in place of another.
+func TestWebSideShows(t *testing.T) {
+	var got map[string]any
+	webUni(t, sideStubs+webCode(t, []string{"function sideFiles(", "function sideStream(", "function sideStates("})+`
+const top = go("top"), told = [], out = {}, heard = () => told.splice(0).join(", ");
+const UC = { V: {}, ui: { say: () => {}, ref: (c, p) => all.get(p.id) } }, uniText = (x) => x, uniSubs = () => {}, sideStyle = () => {}, sideFilms = () => {}, sideAfter = () => {}, sideFile = (c) => c.n.name;
+let ended = null; const uniSpeak = (f, o) => { const does = (x) => () => told.push(x); ended = o.done; does("play " + f)(); return { stop: does("quiet"), hold: (yes) => told.push(yes ? "held" : "on") }; };
+const app = () => ({ ui: UC.ui, w: world({}), does: {}, all: () => [] });
+const files = app(), book = thing("Book", top, { possTargetLibrary: ["Alice", "Bob"].map((n) => ({ targetName: n, targetAudio: at(thing("Sound", go(n, top))), onFinishTrigger: n })) }); sideFiles(files, book); const f = files.does;
+f.OnStartingSceneWithCurrentState(null, null, 1); f.PlayPressed(); f.PausePressed(); f.PlayPressed(); ended(); f.ChangeCurrentTrack(null, null, 1); f.PlayPressed(); f.StopPressed(); out.one = heard();
+f.OnUpdateScene(null, null, 2); f.ChangeCurrentTrack(null, null, 1); f.PlayPressed(); f.ChangeCurrentTrack(null, null, -1); out.two = heard();
+const cams = ["pond", "barn", "lane"].map((n) => go(n, top, false)), [left, right] = ["left", "right"].map((n) => thing("Button", go(n, top))), stream = app();
+stream.w.event = (t, yes) => { t.on = yes; }; const show = thing("Show", top, { surveillanceLibrary: cams.map(at), lastCamViewBtn: at(left), nextCamViewBtn: at(right) }); sideStream(stream, show); const c = stream.does;
+const look = () => [cams.map((n) => (n.on ? "on" : "off")).join(" "), left.v.m_Interactable ? "back" : "", right.v.m_Interactable ? "ahead" : ""].join("/"), move = (d) => { c.ChangeCurrentSurveillanceCam(null, null, d); return look(); };
+c.StartSurveillanceCams(); out.cams = [look(), move(-1), move(1), move(1), move(1), move(-1)];
+const wire = app(), marks = ["dawn", "dusk"].map((n) => go(n, top)); wire.w.event = (t, yes) => told.push(t.name + (yes ? " comes" : " was")); sideStates(wire, thing("States", top, { startStateReference: "dawn", genericStateTargets: marks.map(at) }));
+wire.does.InitializeWithState(null, null, ""); wire.does.CallNextStateWhileOpened(null, null, "dusk"); wire.does.CallNextStateWhileOpened(null, null, "noon"); out.states = heard();
+say(out);`, &got)
+	sideEqual(t, got, `{
+		"one": "play Alice, held, on, play Alice, quiet",
+		"two": "play Bob, quiet",
+		"cams": ["on off off//ahead", "on off off//ahead", "off on off/back/ahead", "off off on/back/", "off off on/back/", "off on off/back/ahead"],
+		"states": "dawn was, dusk comes"}`)
+}
+
+// TestWebSideGiven: a scene the story waits for is opened when the medium
+// that tells it how far the story is has come, from whomever, and not before.
+func TestWebSideGiven(t *testing.T) {
+	var got map[string]any
+	webUni(t, sideStubs+webCode(t, []string{"const sideHas = ", "function sidePacks(", "function sideGiven("})+`
+const top = go("top"), key = thing("Pack", top, { yedName: "key" }), map = thing("Pack", top, { yedName: "map" }), told = [];
+const by = thing("Reactions", top, { charPackageReactions: [{ reference: at(key) }, { reference: at(map) }] }), shed = { told: true, on: "shed", h: thing("Links", top, { onConnectedEvent: event(call(by, "TryCallReactionEvent")) }) };
+let wait = { L: shed }; const sideWaits = () => wait, sideOpen = (on) => { told.push("opens " + on); UC.side.app = { L: shed }; }, sideClose = () => { told.push("shuts"); UC.side.app = null; }, uniNow = () => 90000;
+const UC = { S: { prof: { 0: [7], 1: [3] } }, E: { media: new Map([["key", 3], ["map", 4], ["hat", 7]]) }, side: { T: { ref: (c, p) => all.get(p.id) || null } } };
+const come = (i, when) => { sideGiven(i, when); return [...told.splice(0), UC.side.late ? "late" : "now"].join(", "); };
+const out = { packs: sidePacks(shed).join(), has: [3, 4, 7].map(sideHas), other: come(7, 89000), first: come(3, 89000), again: come(4, 1000) }; wait = null; out.idle = come(3, 89000).split(", ").length; say(out);`, &got)
+	sideEqual(t, got, `{"packs": "3,4", "has": [true, false, true], "other": "now", "first": "opens shed, now", "again": "shuts, opens shed, late", "idle": 1}`)
+}
+
 // TestWebSideHolds: which waits of the story a side scene holds back: those
 // it ends, and those that end with another of them, but none once only
 // these are left.

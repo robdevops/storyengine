@@ -284,6 +284,61 @@ func TestPuzzles(t *testing.T) {
 	enginetest.Conformance(t, e, enginetest.Options{Seeds: 5})
 }
 
+// TestShows: what a side scene shows is posted in its place. Of several
+// views to look at each shows its video as often as asked, the one that
+// counts goes on, and so does going on, with all that was left to find.
+func TestShows(t *testing.T) {
+	var g graph
+	g.ep.Contacts = map[string]Contact{"yard": {Class: "GenericContactSubStateWatcher"}}
+	views := []int{1, 2, 3}
+	g.add(1, starts("a"), 2)
+	g.add(1, Node{Kind: Callback, Flag: "yard", Arg: "note", Shows: []int{0}}, 3)
+	g.add(1, Node{Kind: Callback, Flag: "yard", Arg: "find", Shows: []int{4}, Views: views, View: 1}, 4)
+	g.add(1, Node{Kind: Callback, Flag: "yard", Arg: "more", Shows: []int{5}, Views: views, View: 2}, 5)
+	g.add(1, says(1, "Seen it."), 6)
+	g.add(1, Node{Kind: Chapter})
+	media := []Media{{Kind: MediaAudio, Files: map[string]File{"": {Said: []Said{{Name: "Bob", Term: "Hello", To: 1}}}}}}
+	for _, v := range []string{"pond", "gate", "shed", "fox", "owl"} {
+		media = append(media, Media{Kind: MediaVideo, Files: map[string]File{"": {Video: v}}})
+	}
+	e, err := New(&Game{Episodes: []Episode{g.done()}, Media: media, People: []Person{{Ref: "al", Name: "Alice"}}},
+		Options{Text: func(s string) (string, bool) { return s, true }, Lang: "en", Video: func(f File) string { return f.Video }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	enginetest.Conformance(t, e, enginetest.Options{Seeds: 5})
+	for _, x := range []struct{ picks, want string }{
+		{"0 0 1 0 2", "pond | pond | fox | pond | owl"},
+		{"3", "fox owl"},
+		{"1 3", "fox | owl"},
+	} {
+		r, err := e.Step(nil, story.EngineStart, nil)
+		var got []string
+		tell := func() {
+			var l []string
+			for _, i := range slices.Sorted(maps.Keys(r.Videos)) {
+				l = append(l, r.Videos[i].File)
+			}
+			got = append(got, strings.Join(l, " "))
+		}
+		if err != nil || !slices.Equal(r.Lines, []string{"Recording (as text)", "**Bob:** Hello"}) || len(r.Videos) > 0 {
+			t.Fatalf("%q, videos %v, %v", r.Lines, r.Videos, err)
+		}
+		for _, p := range strings.Fields(x.picks) {
+			if len(r.Choices) != 4 || r.Choices[1].Text != viewText+"2" || r.Choices[3].Text != leaveText {
+				t.Fatalf("%s: choices %+v", x.picks, r.Choices)
+			}
+			if r, err = e.Step(r.State, r.Choices[p[0]-'0'].Target, nil); err != nil {
+				t.Fatal(err)
+			}
+			tell()
+		}
+		if strings.Join(got, " | ") != x.want || r.Lines[len(r.Lines)-1] != "**Alice:** Seen it." {
+			t.Errorf("%s: %q, then %q", x.picks, got, r.Lines)
+		}
+	}
+}
+
 // TestChats: chats opened together each wait for an answer, told apart
 // by who they are with; the one taken up closes the others.
 func TestChats(t *testing.T) {

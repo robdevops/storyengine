@@ -164,6 +164,10 @@ func (e *Engine) Chapter(i int) (videos []string, p Pack) {
 		}
 	}
 	add(e.eps[i].media)
+	for _, n := range e.eps[i].Nodes {
+		add(n.Shows)
+		add(n.Views)
+	}
 	return videos, inLang(e.eps[i].packs, e.o.Lang)
 }
 

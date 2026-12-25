@@ -295,8 +295,8 @@ body.scn #chat, body.scn #live { display: block; }
 #uni .u, #uni .g { position: absolute; box-sizing: border-box; pointer-events: none; scrollbar-width: none; }
 #uni .u::-webkit-scrollbar { display: none; }
 /* a side scene, over the chats */
-#uni .side { position: absolute; inset: 0; overflow: hidden; }
-#uni .side.note { pointer-events: none; }
+#uni .side { position: absolute; inset: 0; overflow: hidden; isolation: isolate; }
+#uni .side.note, #uni .side.over { pointer-events: none; }
 #uni .side[hidden] { display: none; }
 #uni .side input { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; margin: 0; padding: 0 2%; border: 0; border-radius: 0; background: none; outline: none; pointer-events: auto; user-select: text; -webkit-user-select: text; }
 #uni .g { inset: 0; }
@@ -310,6 +310,7 @@ body.scn #chat, body.scn #live { display: block; }
 @keyframes uniDown { from { transform: translateY(-100%); } }
 @keyframes uniSide { from { transform: translateX(var(--x)); } }
 @keyframes uniFade { from { opacity: var(--a); } to { opacity: var(--b); } }
+@keyframes uniTurn { to { rotate: var(--d); } }
 @keyframes uniGrow { from { scale: var(--c); } to { scale: var(--d); } }
 #uni .map, #uni .over { position: absolute; inset: 0; overflow: hidden; }
 #uni .map { touch-action: none; cursor: grab; } #uni .over { pointer-events: none; }
@@ -15937,12 +15938,17 @@ const NODES = (() => {
             if (a && a.cls === "CharacterRelatedPackageContainer") m.parts.push(this.pack(a));
             else if (!a && !none(q)) { g.media.push({ ref: "", title: "", kind: "picture", who: m.who, head: "", text: "", files: { "": { pic: pic(t.f, q) } }, parts: [] }); m.parts.push(g.media.length - 1); }
           }
-        } else for (const [k, y] of Object.entries(x.languageTargets || {})) { // one target a language, and one for the rest
-          if (Array.isArray(y)) { for (const z of y) if (z.target !== undefined) m.files[z.langCode] = this.file(t.f, z.target); }
-          else if (k === "defaultTarget") m.files[""] = this.file(t.f, y);
-        }
+        } else this.langs(t.f, x, m.files);
       }
       g.media[i] = m; return i;
+    }
+    // the files of a container: one target a language, and one for the rest
+    langs(f, x, files = {}) {
+      for (const [k, y] of Object.entries((x && x.languageTargets) || {})) {
+        if (Array.isArray(y)) { for (const z of y) if (z.target !== undefined) files[z.langCode] = this.file(f, z.target); }
+        else if (k === "defaultTarget") files[""] = this.file(f, y);
+      }
+      return files;
     }
     file(f, t) {
       if (!t || typeof t !== "object") return {};
@@ -17171,9 +17177,9 @@ const SIDE = (() => {
   /* The things of a scene and what their events do to each other. A thing is a component {cls, up: its base classes, on, v: its fields, f, id,
      n: its game object} or a game object {name, on, up, kids, comps, f, id}. o gives what only the page can do:
      ref(c, p) the thing a reference of c's is to; after(seconds, f) -> stop(); text(term); say(text component, words); glide(node, seconds) before
-     a change that is to be seen; blink(node, {what, a, b, secs, times} or null); saves: {main, chap}, the values kept by key;
+     a change that is to be seen; blink(node, {what, a, b, secs, times} or null: it fades, grows or turns); saves: {main, chap}, the values kept by key;
      does: methods of the scene's own handlers; only: the methods let through; and calls that tell the page: stale, woke, sound, effect, open,
-     leave, note, link, send, final, miss. */
+     leave, note, link, send, final, miss; has(package), pack(package, yes), fit(thing, node), home and hung. */
   class World {
     constructor(o) { this.o = o; this.cool = new Map(); this.hung = new Set(); this.deep = 0; this.st = null; this.link = ""; this.over = false; }
     tell(name, ...a) { const f = this.o[name]; return f ? f(...a) : undefined; }
@@ -17242,6 +17248,7 @@ const SIDE = (() => {
     }
     // A plain tweener's fade or growth: times goes there (and back), -1 for ever; both: there and back again.
     blink(t, times, both) {
+      if (/RotAnim/.test(t.cls)) { const v = t.v, n = this.node(this.ref(t, v.targetRect)); if (n) this.tell("blink", n, { what: "turn", deg: (v.rotationTargetValue || {}).z || 0, secs: v.rotationSpeed || 0, times }); return; }
       const v = t.v, scale = /ScaleTweener$/.test(t.cls), on = this.ref(t, v.targetGroup || v.targetRenderer || v.targetRect || v.targetAudioSource), n = this.node(on); if (!n || /PosTweener|RotTweener/.test(t.cls)) return;
       const k = scale ? "scale" : "fade", num = (x) => (typeof x === "object" && x ? x.x : x), a = num(v[k + "DefaultValue"]) || 0, b = num(v[k + "TargetValue"]) || 0, back = both || (v[k + "LoopType"] === 1 && times % 2 === 0), last = times < 0 || back ? a : b;
       if (/Audio/.test(t.cls)) { this.tell("sound", on, "to", last, v.fadeSpeed); return; }
@@ -17249,7 +17256,7 @@ const SIDE = (() => {
     }
     still(t, reset) {
       const v = t.v, scale = /ScaleTweener$/.test(t.cls), on = this.ref(t, v.targetGroup || v.targetRenderer || v.targetRect), n = this.node(on); if (!n || /PosTweener|RotTweener/.test(t.cls)) return; this.tell("blink", n, null);
-      if (reset) { const x = scale ? v.scaleDefaultValue : v.fadeDefaultValue, a = typeof x === "object" && x ? x.x : x || 0; if (scale) n.sc = [a, a]; else this.paint(on.cls === "CanvasGroup" ? n : on, a); } this.tell("stale");
+      if (reset && !/RotAnim/.test(t.cls)) { const x = scale ? v.scaleDefaultValue : v.fadeDefaultValue, a = typeof x === "object" && x ? x.x : x || 0; if (scale) n.sc = [a, a]; else this.paint(on.cls === "CanvasGroup" ? n : on, a); } this.tell("stale");
     }
 
     /* what is kept: a value of the whole game, or of its chapter */
@@ -17263,14 +17270,14 @@ const SIDE = (() => {
 
     /* a contact of the story that waits for something: sub is what it was started with, given back once it comes */
     start(t, arg) { t.sub = arg || ""; this.tell("sub", this.key(t), t.sub); this.hard(this.ref(t, t.v && t.v.onStartAddition), t.sub); }
-    try(t, r, yes) { if (!t.sub || (r !== undefined && r !== t.sub)) return; this.hard(this.ref(t, t.v && t.v.onFinalCallAddition), t.sub); this.final(t, yes); }
+    try(t, r, yes) { if (!t.sub || (r !== undefined && r !== t.sub)) return; this.hard(this.ref(t, t.v && t.v.onFinalCallAddition), t.sub); t.was = t.sub; this.final(t, yes); }
     final(t, yes) { t.sub = ""; this.tell("sub", this.key(t), ""); this.tell("final", this.key(t), yes); }
 
     /* its states: what hangs on the coming to one, or on its leaving */
     enter(st) { this.st = st; for (const t of [...this.hung]) this.attached(t, "enableContainer"); }
-    leave() { this.st = null; for (const t of [...this.hung]) this.attached(t, "disableContainer"); }
+    leave(path) { this.st = null; this.left = path || ""; for (const t of [...this.hung]) this.attached(t, "disableContainer"); }
     attached(t, k) { const x = t.v[k]; if (x) this.run(t, x.eventToAttach); }
-    asks(t) { const v = t.v, st = this.st || {}; return is(t, /InspectRelatedEnableCondition$/) ? !!st.on && this.ref(t, v.targetEnabler) === st.on : is(t, /PathRelatedEnableCondition$/) ? st.path !== undefined && st.path === v.trackablePathReference : !this.st; }
+    asks(t) { const v = t.v, st = this.st || {}; return is(t, /InspectRelatedEnableCondition$/) ? !!st.on && this.ref(t, v.targetEnabler) === st.on : is(t, /PathRelatedEnableCondition$/) ? st.path !== undefined && st.path === v.trackablePathReference : !this.st && (!this.left || !v.targetState || is(this.ref(t, v.targetState), /Chat/)); }
 
     // The waiting contacts of the story, by key, that the events of these things can come to end.
     reach(from) {
@@ -17312,7 +17319,7 @@ const SIDE = (() => {
     set_CommunicationHelp: (w, t, a) => { t.help = a; }, CallTransmission: (w, t, a) => { if (a) w.transmit(t, a); }, ContactLinkedString: pass("string"), ContactLinkedInt: pass("int"), ContactLinkedBool: pass("bool"), ContactLinkedUnityObject: pass("object"),
     CallGenericEnableWithConnectionStatus: (w, t, a) => { if (a && a.v) w.event(a, !!w.tell("joined", t)); }, StartLinkingSceneProcess: (w, t) => w.tell("link", t, true), StartRemovingSceneProcess: (w, t) => w.tell("link", t, false), StartEnablingToast: (w, t) => w.tell("note", t),
     TryStartTheState: (w, t, a) => w.tell("open", a, false), SoftTryStartTheState: (w, t, a) => w.tell("open", a, true), ForcePreviousState: (w, t) => w.tell("leave", t),
-    AttachEvents: (w, t) => { w.hung.add(t); }, DetatchEvents: (w, t) => { w.hung.delete(t); }, TryCallEnableEventsManually: (w, t) => { if (w.st) w.attached(t, "enableContainer"); }, TryCallStateRelatedEvent: (w, t) => { if (w.asks(t)) w.run(t, t.v.onSuccess); },
+    AttachEvents: (w, t) => { w.hung.add(t); w.tell("hung"); }, DetatchEvents: (w, t) => { w.hung.delete(t); w.tell("hung"); }, TryCallEnableEventsManually: (w, t) => { if (w.st) w.attached(t, "enableContainer"); }, TryCallStateRelatedEvent: (w, t) => { if (w.asks(t)) w.run(t, t.v.onSuccess); },
 
     SetChapterSaveData: saved((s, a) => a), TryCreateSpecialForumContent: saved((s, a) => (s ? null : a)),
     ManipulateMainSaveString: saved((s, a, w) => (!s && !w.old ? null : s.includes(";") ? a + s.slice(s.indexOf(";")) : a)),
@@ -17321,6 +17328,13 @@ const SIDE = (() => {
     FillSceneLinkStringCommunicationHelper: (w, t, a) => { if (a) a.help = w.get(t); },
     CallFinalContactDecision: (w, t, a) => w.final(t, a !== false), TryCallFinalContactDecision: (w, t, a) => w.try(t, a, true), TryCallAlternativeFinalContactDecision: (w, t, a) => w.try(t, a, false),
     CallUsableContactEvent: (w, t) => w.tell("again", w.key(t)),
+
+    // (of the packages with an event, the last that the story has given counts)
+    TryCallReactionEvent: (w, t) => { const x = (t.v.charPackageReactions || []).filter((y) => w.tell("has", w.ref(t, y.reference))).pop(); if (x) w.run(t, x.genericEvent); },
+    SetPackageViaContainer: (w, t, a) => w.tell("pack", a, true), RemovePackageViaContainer: (w, t, a) => w.tell("pack", a, false), ExactCopyFrom: (w, t, a) => w.tell("fit", t, a), ChangeGameState: (w, t) => w.tell("home", t),
+    set_clip: (w, t, a) => { t.clip = a; }, SetRandomClipTime: () => {}, StartFading: (w, t, a) => w.blink(t, a === undefined ? 1 : a), EnableDotAnimatedText: (w, t, a) => { t.still = !a; },
+    FireIntEvent: (w, t, a) => { const x = (t.v.intEvents || [])[a]; if (x) w.run(t, x.genericEvent); },
+    CallReferenceWithId: (w, t, a) => { const x = a < 0 ? t.v.defaultReference : (t.v.references || [])[a], on = w.ref(t, t.v.targetText || t.v.targetGraphic); if (!x || !on) return; if (x.color) on.v[on.v.m_fontColor ? "m_fontColor" : "m_Color"] = { ...x.color }; if (x.sprite && x.sprite.id) w.tell("sprite", on, { from: t, p: x.sprite }); else if (x.content) w.tell("say", on, x.useLocalization ? w.tell("text", x.content) : x.content); w.tell("stale"); },
   };
 
   /* The talk of a side scene: its own graph, played by the main story's engine, each of its paths a lane. s is kept: {play, log: what was said on each}.
@@ -17361,7 +17375,7 @@ const SIDE = (() => {
 
   // The state of the forum in what is kept of it: the first digit; what follows the first ";" is left as it is.
   const stage = (s) => { const n = parseInt((s || "")[0], 10); return n >= 0 ? n : 0; };
-  return { World, Talk, DO, stage, list, is, fill, clamp };
+  return { World, Talk, DO, stage, list, is, fill, clamp, place };
 })();
 
 /* ---------- a chat game made with Unity (its story a graph of nodes), started and kept by the player ---------- */
@@ -17531,12 +17545,12 @@ function uniLines() {
   const P = UC.P, S = UC.S, l = P.lines; P.lines = [];
   for (const x of l) {
     if (x.status !== undefined) { if (x.who >= 0) S.state[x.who] = x.status; continue; }
-    if (x.shelf) { uniShelve(x.shelf); continue; }
+    if (x.shelf) { uniShelve(x.shelf); if (!x.shelf.off) sideGiven(x.shelf.m, UC.from + x.at); continue; }
     if (x.place) { if (!(x.place in S.places)) { S.places[x.place] = 1; uniStoreAdd(); if (!x.quiet && uniNow() - x.at < 60000) UC.placed = Date.now() + 1000 * UC.stay; } continue; }
     if (x.side) { sideLine(x.side, UC.from + x.at); continue; }
     if (x.glitch) { (S.cues || (S.cues = {}))[x.glitch.k] = x.glitch.sound; continue; }
     const k = (x.ev && x.ev.path >= 0 ? UC.E.key(P.ep, x.ev.path) : x.k) || "", e = { say: x.words == null ? "" : x.words, at: UC.from + x.at }; if (x.who != null && !x.sys) e.w = x.who;
-    if (x.media) { e.m = UC.st.game.media.indexOf(x.media); if (x.profile == null && x.who >= 0 && !x.me) uniShelve({ w: x.who, m: e.m, sent: true }); }
+    if (x.media) { e.m = UC.st.game.media.indexOf(x.media); if (x.profile == null && x.who >= 0 && !x.me) uniShelve({ w: x.who, m: e.m, sent: true }); sideGiven(e.m, e.at); }
     if (x.pic) e.p = x.pic; if (x.me) e.me = 1;
     if (x.sys) e.v = x.call ? "call" : x.skip ? "skip" : x.wrong ? "wrong" : x.ev ? (x.ev.kind === "system" ? x.ev.arg : x.ev.kind) : "note";
     if (x.ev && x.ev.kind === "groupName") S.talk[k] = { ...S.talk[k], name: P.text(P.ep.names[x.ev.arg]) };
@@ -17815,7 +17829,7 @@ function uniNav(n) {
   const { ui, V } = UC; if (n && n === ui.node(V.list, V.list.v.navigationBarButton)) { UC.view = { at: "list" }; uniDraw(); }
   else if (n && V.own && n === ui.node(V.own, V.own.v.navigationBarButton)) openMenu(); // (its settings: the player's own)
   else if (n && V.more && n === ui.node(V.more, V.more.v.navigationBarButton) && Object.keys(UC.S.places).length && uniMapOf()) uniMap(); // (of the apps it lists, the one shown here)
-  else if (n && V.more && n === ui.node(V.more, V.more.v.navigationBarButton) && sideWaits()) sideOpen(sideWaits().L.on);
+  else if (n && V.more && n === ui.node(V.more, V.more.v.navigationBarButton) && sideWaits()) sideOpen(sideWaits().L.on, true);
   else uniTell("That part of the game is not in this player.");
 }
 function uniBack() { UC.view = UC.view.from || { at: "list" }; uniDraw(); }
@@ -17855,9 +17869,10 @@ function uniSource(id, f = UC.V.game.f) { const o = f.byId.get(id); if (!o || o.
 /* a clip with its subtitles, or the subtitles alone, at their own pace */
 function uniSpeak(f, on) {
   const said = (f.said || []).map((s) => ({ at: s.at, to: s.to, t: UC.P.text(s.term), who: UC.P.speaker(s) })).filter((s) => s.t), t0 = performance.now(), len = said.length ? said[said.length - 1].to : 0, x = { h: null, off: false, own: on.own || null };
-  const at = () => (x.own ? x.own.currentTime : x.h ? x.h.at() : x.wait ? 0 : (performance.now() - x.t0) / 1000); let was = null;
+  const at = () => (x.own ? x.own.currentTime : x.h ? x.h.at() : x.wait ? 0 : ((x.held || performance.now()) - x.t0) / 1000); let was = null;
   const end = () => { if (x.off) return; x.off = true; clearInterval(x.timer); uniSubs(""); if (on.done) on.done(); };
   x.stop = () => { if (x.off) return; x.off = true; clearInterval(x.timer); if (x.h) x.h.stop(); uniSubs(""); };
+  x.hold = (yes) => { if (x.h) { if (yes) x.h.pause(); else x.h.go(); } else if (yes) x.held = performance.now(); else if (x.held) { x.t0 += performance.now() - x.held; x.held = 0; } };
   x.s = () => (x.own ? x.own.duration || len : x.h ? x.h.s : len); x.t0 = t0; x.wait = true;
   const look = () => { if (x.off || !UC.on) return x.stop(); const t = at(), s = said.find((q) => t >= q.at && t < q.to), w = s ? (s.who ? "<b>" + s.who + ":</b> " : "") + s.t : ""; if (w !== was) { was = w; uniSubs(w); } if (on.tick) on.tick(Math.min(1, t / (x.s() || 1))); if (!x.own && !x.h && !x.wait && t >= len) end(); };
   const go = () => { x.wait = false; x.t0 = performance.now(); if (!x.h && !x.own && !said.length) { x.silent = true; } x.timer = setInterval(look, 100); look(); };
@@ -17865,7 +17880,7 @@ function uniSpeak(f, on) {
   else { const id = f.sound, c = prefs.sound && id ? uniPic(id) : null; if (!c) go(); else UC.snd.play(c, { done: end }).then((h) => { if (x.off) { if (h) h.stop(); return; } x.h = h; if (!h && prefs.sound && !UC.mute) { UC.mute = true; uniTell("This browser cannot play the sound; its words are shown instead."); } go(); }); }
   return x;
 }
-function uniSubs(t) { const { ui, V } = UC, c = V && V.subs; if (!c || !ui) return; const q = (c.v.possSubtitleTargets || [])[0], n = q && ui.node(c, q.subtitleTargetGameObject); if (!n) return; for (const y of c.v.possSubtitleTargets) { const z = ui.node(c, y.subtitleTargetGameObject); if (z) z.show(false); } if (t) uniOn(n); else { n.show(false); } ui.say(ui.ref(c, q.textTarget), t); }
+function uniSubs(t) { const { V, lift } = UC, ui = lift ? lift.ui : UC.ui, c = lift ? lift.n.all("SubtitleHandler")[0] : V && V.subs; if (!c || !ui) return; const q = (c.v.possSubtitleTargets || [])[0], n = q && ui.node(c, q.subtitleTargetGameObject); if (!n) return; for (const y of c.v.possSubtitleTargets) { const z = ui.node(c, y.subtitleTargetGameObject); if (z) z.show(false); } if (t) uniOn(n); else { n.show(false); } ui.say(ui.ref(c, q.textTarget), t); }
 function uniQuiet() { if (UC.voice) UC.voice.x.stop(); UC.voice = null; if (UC.call && UC.call.x) UC.call.x.stop(); if (UC.ring) UC.ring.stop(); UC.ring = null; if (UC.snd) UC.snd.quiet(); }
 
 // A voice message, played and stopped where it is.
@@ -18085,16 +18100,18 @@ function uniMediaIn(r, e, m) {
   const ui = UC.ui, own = ui.ref(r, r.v.thisGameObject) || r.n; own.show(!!m); if (!m) return; for (const q of ["premiumDisplay", "additionalPremiumBlock"]) { const z = ui.node(r, r.v[q]); if (z) z.show(false); }
   const im = ui.ref(r, r.v.pictureTarget) || ui.ref(r, r.v.previewTarget), s = uniPic(e.p); if (im && s) ui.put(im, s); if (im) uniFill(im);
   const title = UC.P.text(m.title), t = UC.P.written(m); if (r.v.headerTarget) ui.say(ui.ref(r, r.v.headerTarget), title || t.split("\n")[0]); const sl = ui.ref(r, r.v.progressBar), fill = sl && ui.node(sl, sl.v.m_FillRect); if (fill) fill.aM[0] = 0;
-  const go = m.kind === "audio" ? () => uniVoice(e, m, r) : () => { uniLook(e, m); sideHide(); }; for (const b of own.all("Button")) b.n.tap = go; own.tap = go;
+  const go = m.kind === "audio" ? () => uniVoice(e, m, r) : () => { if (m.kind === "link" && sideLink(m.text)) return; uniLook(e, m); sideHide(); }; for (const b of own.all("Button")) b.n.tap = go; own.tap = go;
 }
 // A picture that fills its frame, and no more, whatever its shape.
 function uniFill(im) { const up = im.n.up; im.n.sc.fill(1); im.n.hook = (n, x) => { const q = UC.ui.picture(im); if (!x || !q || !q.w || !up) return; const k = Math.max(up.w / q.w, up.h / q.h); n.w = q.w * k; n.h = q.h * k; n.x = (up.w - n.w) / 2; n.y = (up.h - n.h) / 2; }; }
 
-/* ---------- the side scenes of such a game: a forum and a phone, each a scene of its own, shown over the chats ---------- */
+/* ---------- the side scenes of such a game: a forum, a phone, files, a live stream and a sound from afar, each a scene of its own, shown over the chats ---------- */
 // The main scene has a handler for each of them: what the story sends there and hears back. SIDES are those shown here, by the class
-// of their own handler; the story passes the others over, as Engine.puzzle says.
-const SIDES = [[/ForumMainHandler$/, "forum", (A, h) => sideForum(A, h)], [/PhoneMainHandler$/, "phone", (A, h) => sidePhone(A, h)]];
-const SIDE_CALLS = /^(CallEvents?|ManuallyHardCallFromReferences|set_CommunicationHelp|CallTransmission|ContactLinked\w+|(Try)?Call(Alternative)?FinalContactDecision|SetChapterSaveData|\w+SaveString|\w+SpecialForumContent|FillSceneLinkString\w+|(Soft)?Try(Start)TheState|ForcePreviousState|(Attach|Detatch)Events|TryCallEnableEventsManually|TryCallStateRelatedEvent|\w+LinkingSceneProcess|StartRemovingSceneProcess|CallGenericEnableWithConnectionStatus|StartEnablingToast|CallSoundEffect|set_IsOn|SetActive|(Start|Kill|TryRestart)Cooldown|CallUsableContactEvent)$/;
+// of their own handler; the story passes the others over, as Engine.puzzle says. (true: the game leaves the reader to open them, so that they open here when the story starts one of their contacts)
+const SIDES = [[/ForumMainHandler$/, "forum", (A, h) => sideForum(A, h)], [/PhoneMainHandler$/, "phone", (A, h) => sidePhone(A, h)],
+  [/FilesMainHandler$/, "documents", (A, h) => sideFiles(A, h), true], [/LiveStreamMainHandler$/, "stream", (A, h) => sideStream(A, h), true], [/^SimpleSceneLinkStateHandler$/, "wire", (A, h) => sideStates(A, h), true]];
+const SIDE_NAMES = { forum: "Forum", phone: "Phone", documents: "Documents", stream: "Live stream", wire: "Audio stream" };
+const SIDE_CALLS = /^(CallEvents?|ManuallyHardCallFromReferences|set_CommunicationHelp|CallTransmission|ContactLinked\w+|(Try)?Call(Alternative)?FinalContactDecision|SetChapterSaveData|\w+SaveString|\w+SpecialForumContent|FillSceneLinkString\w+|(Soft)?Try(Start)TheState|ForcePreviousState|(Attach|Detatch)Events|TryCallEnableEventsManually|TryCallStateRelatedEvent|\w+LinkingSceneProcess|StartRemovingSceneProcess|CallGenericEnableWithConnectionStatus|StartEnablingToast|CallSoundEffect|set_IsOn|SetActive|(Start|Kill|TryRestart)Cooldown|CallUsableContactEvent|TryCallReactionEvent|(Set|Remove)PackageViaContainer|ExactCopyFrom|ChangeGameState)$/;
 const sideAfter = (secs, f) => { const t = setTimeout(f, secs * 1000); return () => clearTimeout(t); };
 // The things of a scene that none of the player's screens has made, by file and id: components and game objects, read as they are asked for.
 function sideThings(b, more) {
@@ -18113,70 +18130,104 @@ const sideSaves = () => UC.S.side || (UC.S.side = { main: {}, chap: {}, sub: {},
 // Finds the side scenes of the game, and which contacts of each chapter wait for them.
 async function sideRead() {
   UC.side = null; const { b, st, S } = UC, f = b.file(st.scene), T = sideThings(b), links = [], asks = [];
-  for (const o of f.objects) if (o.cls === 114) { const s = b.script(f, f.mono(o).script); if (s && s.cls === "GenericMainSceneLinkHandler") links.push(T.at(f, o.id)); else if (s && s.cls === "GenericInspectRelatedEnableCondition") asks.push(T.at(f, o.id)); }
+  for (const o of f.objects) if (o.cls === 114) { const s = b.script(f, f.mono(o).script); if (s && s.cls === "GenericMainSceneLinkHandler") links.push(T.at(f, o.id)); else if (s && /(Inspect|Path)RelatedEnableCondition$/.test(s.cls)) asks.push(T.at(f, o.id)); }
   const all = [];
   for (const h of links) {
     const sc = b.scenes().find((x) => x.path.endsWith("/" + h.v.sceneToLoad + ".unity")); if (!sc) continue; try { await b.load(sc.file); } catch (e) { continue; } const g = b.file(sc.file); if (!g) continue;
-    for (const o of g.objects) if (o.cls === 114) { const s = b.script(g, g.mono(o).script), k = s && SIDES.find((x) => x[0].test(s.cls)); if (k) { all.push({ h, f: g, kind: k[1], make: k[2], main: o.id }); break; } }
+    for (const o of g.objects) if (o.cls === 114) { const s = b.script(g, g.mono(o).script), k = s && SIDES.find((x) => x[0].test(s.cls)); if (k) { all.push({ h, f: g, kind: k[1], make: k[2], told: !!k[3], main: o.id }); break; } }
   }
   if (UC.S !== S || !all.length) return;
-  const R = new NODES.Reader(b, UC.lay), man = R.manager(), M = (UC.side = { all, T, eps: [], app: null });
-  const w = (M.w = new SIDE.World({ ref: T.ref, only: SIDE_CALLS, after: sideAfter, text: uniText, get saves() { return sideSaves(); }, open: (a, soft) => sideOpen(a, soft), leave: () => sideClose(), link: () => {}, joined: (t) => !!M.app && M.app.L.h === t,
-    send: (t, kind, link, v) => { if (M.app && M.app.L.h === t) M.app.hear(kind, link, v); }, sub: (k, v) => { const s = sideSaves().sub; if (v) s[k] = v; else delete s[k]; }, final: (k, yes) => { if (!w.old) UC.P.finished(k, yes); },
+  const R = new NODES.Reader(b, UC.lay), man = R.manager(), M = (UC.side = { all, T, eps: [], app: null, over: null, where: "", paths: new Set() }), index = (a) => (a && a.v ? UC.E.media.get(a.v.yedName) : undefined);
+  const w = (M.w = new SIDE.World({ ref: T.ref, only: SIDE_CALLS, after: sideAfter, text: uniText, get saves() { return sideSaves(); }, open: (a) => sideOpen(a), leave: () => sideClose(), link: (t, yes) => sideOver(t, yes), joined: (t) => !!sideApp(t), home: () => { UC.view = { at: "list" }; uniDraw(); }, hung: () => { sideSaves().hung = [...w.hung].map((t) => w.key(t)); },
+    has: (a) => { const i = index(a); return i !== undefined && sideHas(i); }, pack: (a, yes) => { const i = index(a); if (i === undefined) return; if (yes) uniShelve({ w: st.game.media[i].who, m: i }); else for (const k in UC.S.prof) if (UC.S.prof[k].includes(i)) uniShelve({ w: k, m: i, off: true }); },
+    fit: (t, a) => { const of = (x) => { const y = x && UC.ui && UC.ui.own.get(x.f.name + ":" + x.id); return y ? y.n || y : null; }, n = of(T.ref(t, t.v.rectTransTarget)), to = of(a); if (n && to) { SIDE.place(n, to); UC.ui.stale(); } },
+    send: (t, kind, link, v) => { const A = sideApp(t); if (A) A.hear(kind, link, v); }, sub: (k, v) => { const s = sideSaves().sub; if (v) s[k] = v; else delete s[k]; }, final: (k, yes) => { if (!w.old) UC.P.finished(k, yes); },
     note: (t) => sideNote(t), effect: (t) => { if (!M.quiet && !M.late) uniEffect(t.v.soundEffectId); } }));
   // what turns each on: the helper beside its handler
   for (const L of all) { L.on = null; for (const id of UGUI.index(f).go.get(L.h.n.id).comps) { const t = T.at(f, id); if (t && t.cls === "GenericOnEnable" && SIDE.list(t.v.onEnable).some((q) => q.m_MethodName === "StartLinkingSceneProcess")) L.on = t; } }
   M.links = all.filter((L) => L.on);
+  // (one that a chat turns on is shown over that chat, which stays in use)
+  for (const t of asks) if (t.v.trackablePathReference) for (const q of SIDE.list(t.v.onSuccess)) { const L = M.links.find((x) => x.on === T.ref(t, q.m_Target)); if (L) { L.path = t.v.trackablePathReference; M.paths.add(t); } }
   st.game.episodes.forEach((ep, e) => {
     const c = R.at(man[0].f, man[1].chapters[e] && man[1].chapters[e].chapterTarget), h = c && T.at(c.f, c.id), refs = new Set(Object.values(ep.contacts).map((x) => x.ref).filter(Boolean)), of = (l) => new Set([...l].filter((k) => refs.has(k)));
     const q = (M.eps[e] = { h, first: new Set(), held: new Set(), of: {} }); if (!h) return;
-    for (const L of M.links) for (const k of of(w.reach([L.h, ...asks.filter((t) => T.ref(t, t.v.targetEnabler) === L.on)]))) { q.first.add(k); q.of[k] = L; }
+    for (const L of M.links) for (const k of of(w.reach([L.h, ...asks.filter((t) => t.v.targetEnabler && T.ref(t, t.v.targetEnabler) === L.on)]))) { q.first.add(k); q.of[k] = L; }
     if (q.first.size) q.held = new Set([...q.first, ...of(w.reach((h.v.contacts || []).map((x) => ({ c: h, cls: "", v: { a: x.onStart, b: x.onEnd } })).concat((h.v.events || []).map((x) => ({ c: h, cls: "", v: { a: x.onEvent } })))))]);
   });
-  for (const [k, v] of Object.entries((S.side || {}).sub || {})) { const i = k.lastIndexOf(":"), t = T.at(b.file(k.slice(0, i)), +k.slice(i + 1)); if (t) t.sub = v; }
-  const q = M.eps[UC.P.s.e]; if (S.s && q && q.first.size && (!S.side || S.side.e !== UC.P.s.e || !S.side.on)) sideOld(q);
+  for (const [k, v] of Object.entries((S.side || {}).sub || {})) { const t = sideThing(k); if (t) t.sub = v; } for (const k of (S.side || {}).hung || []) { const t = sideThing(k); if (t) w.hung.add(t); }
+  const q = M.eps[UC.P.s.e]; if (S.s && q && q.first.size && (!S.side || S.side.e !== UC.P.s.e || !S.side.on || (S.side.on < 2 && Object.values(q.of).some((L) => L.told)))) sideOld(q);
 }
+const sideThing = (k) => { const i = k.lastIndexOf(":"); return UC.side.T.at(UC.b.file(k.slice(0, i)), +k.slice(i + 1)); };
+const sideApp = (h) => [UC.side.app, UC.side.over].find((A) => A && A.L.h === h) || null;
 // A game kept by an older page: what its chapter has sent to the side scenes so far is done over, quietly.
 function sideOld(q) {
-  const M = UC.side, w = M.w, S = sideSaves(), P = UC.P, wait = P.s.p.filter((p) => p.w).map((p) => P.node(p.w - 1)); const still = new Set(wait.map((n) => n.flag)); w.old = true; S.e = P.s.e; S.on = 1; M.quiet = true;
-  for (const x of uniWent((ep, n) => (ep !== P.ep ? [] : n.kind === "callback" ? [JSON.stringify({ contact: n.flag, arg: n.arg }), JSON.stringify({ end: n.flag })] : (n.events || []).filter((v) => v.kind === "generic").map((v) => JSON.stringify({ event: v.arg }))))) { const y = JSON.parse(x); if (still.has(y.contact || y.end)) continue; if (y.contact) { const t = sideContact(y.contact); if (t) t.sub = ""; } sideLine(y, 0); }
-  for (const k of Object.keys(S.sub)) { const i = k.lastIndexOf(":"); M.T.at(UC.b.file(k.slice(0, i)), +k.slice(i + 1)).sub = ""; delete S.sub[k]; }
+  const M = UC.side, w = M.w, S = sideSaves(), P = UC.P, wait = P.s.p.filter((p) => p.w).map((p) => P.node(p.w - 1)); const still = new Set(wait.map((n) => n.flag)); w.old = true; S.e = P.s.e; S.on = 2; M.quiet = true;
+  for (const x of uniWent((ep, n) => (ep !== P.ep ? [] : n.kind === "callback" ? [JSON.stringify({ contact: n.flag, arg: n.arg }), JSON.stringify({ end: n.flag })] : (n.events || []).filter((v) => v.kind === "generic").map((v) => JSON.stringify({ event: v.arg }))))) { const y = JSON.parse(x); if (still.has(y.contact || y.end)) continue; if (y.contact) { const t = sideContact(y.contact); if (t) t.sub = ""; } else if (y.end) { const t = sideContact(y.end); if (t && t.sub && (q.of[w.key(t)] || {}).told) { w.hard(w.ref(t, t.v.onFinalCallAddition), t.sub); t.sub = ""; } } sideLine(y, 0); }
+  for (const k of Object.keys(S.sub)) { sideThing(k).sub = ""; delete S.sub[k]; }
   for (const n of wait) sideLine({ contact: n.flag, arg: n.arg }, 0);
-  w.old = M.quiet = false; w.hung = new Set(wait.length ? w.hung : []);
+  w.old = M.quiet = false; w.hung = new Set([...w.hung].filter((t) => wait.length || SIDE.list((t.v.enableContainer || {}).eventToAttach).some((x) => M.paths.has(M.T.ref(t, x.m_Target))))); w.tell("hung");
 }
 const sideContact = (name) => { const h = UC.side.eps[UC.P.s.e].h, c = (h.v.contacts || []).find((x) => x.reference === name); return c ? UC.side.T.ref(h, c.contactOnStart) : null; };
+// Whether the story has given media i, whoever it came from.
+const sideHas = (i) => Object.values(UC.S.prof).some((l) => l.includes(i));
+// The media that tell scene L how far the story is, by the reactions it is opened with.
+function sidePacks(L) {
+  const { T } = UC.side, by = SIDE.list(L.h.v.onConnectedEvent).map((x) => T.ref(L.h, x.m_Target)), l = by.flatMap((t) => ((t && t.v && t.v.charPackageReactions) || []).map((y) => T.ref(t, y.reference)));
+  const found = []; for (const pack of l) { const at = pack ? UC.E.media.get(pack.v.yedName) : -1; if (at >= 0) found.push(at); } return found;
+}
+// The story has given media i: a scene that waits for it can be opened now, and one that is open is opened anew.
+function sideGiven(i, at) { const M = UC.side, x = M && !M.quiet && sideWaits(), L = x && x.L; if (!L || !L.told || L.path || !sidePacks(L).includes(i)) return; M.late = uniNow() - at > 60000; if (M.app && M.app.L === L) sideClose(); sideOpen(L.on); }
 // What the story has just done that the side scenes can hear of: an event raised, a contact started, or one that is over.
 function sideLine(x, at) {
-  const M = UC.side, q = M && M.eps[UC.P.s.e]; if (!q || !q.first.size) return; const { w } = M, h = q.h, S = sideSaves(); if (S.e !== UC.P.s.e) { S.e = UC.P.s.e; S.chap = {}; S.sub = {}; } S.on = 1; M.late = !!at && uniNow() - at > 60000;
+  const M = UC.side, q = M && M.eps[UC.P.s.e]; if (!q || !q.first.size) return; const { w } = M, h = q.h, S = sideSaves(); if (S.e !== UC.P.s.e) { S.e = UC.P.s.e; S.chap = {}; S.sub = {}; } S.on = 2; M.late = !!at && uniNow() - at > 60000;
   if (x.event) { const e = (h.v.events || []).find((y) => y.reference === x.event); if (e) w.run(h, e.onEvent); }
-  else { const c = (h.v.contacts || []).find((y) => y.reference === (x.contact || x.end)); if (!c) return; if (x.end) { w.run(h, c.onEnd); return; } w.run(h, c.onStart); const t = M.T.ref(h, c.contactOnStart); if (SIDE.is(t, /ContactSubStateWatcher$/)) w.start(t, x.arg); }
+  else { const c = (h.v.contacts || []).find((y) => y.reference === (x.contact || x.end)); if (!c) return; if (x.end) { w.run(h, c.onEnd); return; } w.run(h, c.onStart); const t = M.T.ref(h, c.contactOnStart); if (!SIDE.is(t, /ContactSubStateWatcher$/)) return; const was = t.was; w.start(t, x.arg); const L = q.of[w.key(t)], A = L && sideApp(L.h); if (!L || !L.told || !t.sub || M.quiet) return;
+    // (one still open from before hears of what comes next only if its last contact told it; else it is opened anew)
+    if (A) { if (A !== M.app || ((w.ref(t, t.v.onFinalCallAddition) || { v: {} }).v.targetEvents || []).some((y) => y.reference === was)) return; sideClose(); }
+    const l = sidePacks(L); if (!l.length || l.some(sideHas)) sideOpen(L.on); }
 }
 // The callbacks not to be passed yet: those a side scene ends, and those that end with another. Once only the latter are left, none.
 function sideHeld() { const q = UC.side && UC.side.eps[UC.P.s.e]; return q && q.first.size && (UC.P.s.p.some((p) => p.w && q.first.has(UC.P.contact(UC.P.node(p.w - 1)).ref)) || UC.P.s.p.some((p) => p.w && !q.held.has(UC.P.contact(UC.P.node(p.w - 1)).ref))) ? q.held : null; }
 const sideWaits = () => { const q = UC.side && UC.side.eps[UC.P.s.e]; if (!q || UC.P.next() || !q.first.size) return null; for (const p of UC.P.s.p) if (p.w) { const k = UC.P.contact(UC.P.node(p.w - 1)).ref; if (q.first.has(k)) return { p, k, L: q.of[k] }; } return null; };
 // Passes the one the story waits for, just as finishing it would.
-function sideSkip() { const x = sideWaits(), M = UC.side; if (!x) return; const w = M.w, i = x.k.lastIndexOf(":"), t = M.T.at(UC.b.file(x.k.slice(0, i)), +x.k.slice(i + 1)); w.old = true; if (t.sub) w.hard(w.ref(t, t.v.onFinalCallAddition), t.sub); t.sub = ""; delete sideSaves().sub[x.k]; w.old = false; UC.P.finished(x.k, true); sideOn(); }
+function sideSkip() { const x = sideWaits(), M = UC.side; if (!x) return; const w = M.w, t = sideThing(x.k); w.old = true; if (t.sub) w.hard(w.ref(t, t.v.onFinalCallAddition), t.sub); t.sub = ""; delete sideSaves().sub[x.k]; w.old = false; UC.P.finished(x.k, true); sideOn(); }
 function sideOn() { uniLines(); uniKeep(); uniTick(); }
-const sideHide = () => { const A = UC.side && UC.side.app; if (!A) return; A.box.hidden = !!((UC.look && UC.look.n.on) || UC.call); if (A.main) A.main(); };
-function sideStop() { const M = UC.side; if (!M) return; if (M.app) M.app.end(); sideNoted(); M.w.end(); UC.side = null; }
-const sideName = (L) => (L.kind === "forum" ? chatSay("forum", "Forum") : chatSay("phone", "Phone"));
+const sideHide = () => { if (!UC.side) return; sideWhere(); for (const A of [UC.side.app, UC.side.over]) if (A) { A.box.hidden = !!((UC.look && UC.look.n.on) || UC.call); if (A.main) A.main(); } };
+// Tells the side scenes which chat is seen now, if none of them covers it.
+function sideWhere() { const M = UC.side, k = UC.view.at === "chat" ? UC.view.k : "", was = M.where; if (M.app || was === k) return; M.where = k; if (was) M.w.leave(was); if (k) M.w.enter({ path: k }); }
+// Shows the scene that a chat turns on over that chat, or takes it away.
+function sideOver(h, yes) {
+  const M = UC.side, L = M.links.find((x) => x.h === h && x.path); if (!L || M.quiet) return; const A = M.over; if (!yes) { if (A && A.L === L) { M.over = null; A.end(); } return; } if (A) return;
+  sideSaves().seen[L.kind] = 1; const B = (M.over = sideShow(L)); B.box.classList.add("over"); M.w.run(L.h, L.h.v.onConnectedEvent); B.ready();
+}
+// A link that raises an event of the chapter, which opens a side scene: true if there is one.
+function sideLink(s) { const M = UC.side, q = M && M.eps[UC.P.s.e], e = q && q.first.size && /^!event_/.test(s) && (q.h.v.events || []).find((y) => y.reference === s); if (!e || !SIDE.list(e.onEvent).some((x) => M.links.some((L) => L.on === M.T.ref(q.h, (x.m_Arguments || {}).m_ObjectArgument)))) return false; sideLine({ event: s }, 0); return true; }
+function sideStop() { const M = UC.side; if (!M) return; for (const A of [M.app, M.over]) if (A) A.end(); sideNoted(); M.w.end(); UC.side = null; }
+const sideName = (L) => chatSay(L.kind, SIDE_NAMES[L.kind]);
 function sideRows(row) {
   const M = UC.side, l = M ? M.links.filter((L) => (UC.S.side || { seen: {} }).seen[L.kind]) : [], w = M && sideWaits(); if (!l.length && !w) return; if (w && !l.includes(w.L)) l.push(w.L);
   row(chatSay("scenes", "More of the story"), "list", l.map((L) => [chatSay("openScene", "Open") + ": " + sideName(L), () => { closeMenu(); sideOpen(L.on, true); }, w && w.L === L ? "on" : ""]).concat(w ? [[chatSay("skipPuzzle", "Skip this puzzle"), () => { closeMenu(); sideSkip(); }]] : []));
 }
-function sideOpen(a) {
+// (asked: by the reader, not the story)
+function sideOpen(a, asked) {
   const M = UC.side, L = M.links.find((x) => x.on === a); if (!L) return; sideSaves().seen[L.kind] = 1; if (M.quiet) return;
-  if (M.late || UC.call || document.hidden) { uniTell(sideName(L) + ": " + chatSay("sceneNew", "Something new is there. The menu opens it.")); return; }
-  if (M.app) { if (M.app.L === L) return; sideClose(); } setTimeout(() => { if (UC.side !== M || M.app) return; sideNoted(); M.app = sideShow(L); M.w.enter({ on: a }); M.w.run(L.h, L.h.v.onConnectedEvent); M.app.ready(); uniQuietTune(); sideOn(); });
+  if (!asked && (M.late || UC.call || document.hidden)) { uniTell(sideName(L) + ": " + chatSay("sceneNew", "Something new is there. The menu opens it.")); return; }
+  if (L.path) { if (UC.S.log[L.path]) uniOpen(L.path); return; }
+  if (M.app) { if (M.app.L === L) return; sideClose(); } setTimeout(() => { if (UC.side !== M || M.app) return; sideNoted(); if (M.where) { const k = M.where; M.where = ""; M.w.leave(k); } M.app = sideShow(L); M.w.enter({ on: a }); M.w.run(L.h, L.h.v.onConnectedEvent); M.app.ready(); uniQuietTune(); sideOn(); });
 }
 // The game's own note over the chats that there is something new in one of them: a tap on it opens that.
 function sideNote(t) {
-  const M = UC.side; let top = null; for (let n = t.n; n; n = n.up) if (n.comps.some((c) => c.cls === "Canvas") || UGUI.index(n.f).go.get(n.id).comps.some((i) => n.f.byId.get(i).cls === 223)) top = n; if (!top || M.quiet || M.late || M.app || document.hidden || (M.note && M.note.of === top)) return; sideNoted();
+  const M = UC.side, top = sideTop(t.n); if (!top || M.quiet || M.late || M.app || document.hidden || (M.note && M.note.of === top)) return; sideNoted(); const { ui, box, n } = sideLift(top);
+  for (const c of n.all("Button")) c.n.tap = () => { sideNoted(); uniSound("ButtonClick"); M.w.run(c, c.v.m_OnClick); }; M.note = { of: top, box, off: setTimeout(sideNoted, 1000 * Math.max(t.v.stayTime || 0, UC.stay)) }; ui.stale();
+}
+const sideTop = (n) => { let top = null; for (; n; n = n.up) if (UGUI.index(n.f).go.get(n.id).comps.some((i) => n.f.byId.get(i).cls === 223)) top = n; return top; };
+// One canvas of the main scene, shown over a side scene.
+function sideLift(top) {
   const { b, lay, line, pics } = UC, box = el("div", "side note"), ui = new UGUI.UI({ b, lay, line, pictures: pics, doc: document, dpr: UC.ui.dpr, box, later: (g) => requestAnimationFrame(g), measure: UC.ui.measure, space: UC.ui.space }), n = ui.make(top.f, top.id); ui.theme = UC.ui.theme; n.on = true; for (const c of n.all("Canvas")) c.on = true;
-  ui.dress(n); uniWords(n); ui.roots = [n]; for (const c of n.all("Button")) c.n.tap = () => { sideNoted(); uniSound("ButtonClick"); M.w.run(c, c.v.m_OnClick); }; UC.frame.appendChild(box); M.note = { of: top, box, off: setTimeout(sideNoted, 1000 * Math.max(t.v.stayTime || 0, UC.stay)) }; ui.stale();
+  ui.dress(n); uniWords(n); ui.roots = [n]; UC.frame.appendChild(box); return { ui, box, n };
 }
 function sideNoted() { const q = UC.side && UC.side.note; if (q) { clearTimeout(q.off); q.box.remove(); UC.side.note = null; } }
-function sideClose() { const M = UC.side, A = M && M.app; if (!A) return; M.app = null; A.end(); if (!UC.on) return; M.w.leave(); setTimeout(() => { if (UC.side === M) sideOn(); }); }
+function sideClose() { const M = UC.side, A = M && M.app; if (!A) return; M.app = null; A.end(); if (!UC.on) return; M.w.leave(); sideWhere(); setTimeout(() => { if (UC.side === M) sideOn(); }); }
 function uniQuietTune() { UC.begun = true; uniTune(); }
 
 // Makes the scene L: its game objects, what they do, and its canvases drawn over the chats.
@@ -18187,7 +18238,7 @@ function sideShow(L) {
   const roots = []; for (const t of x.tr.values()) if (!x.tr.has(t.up)) { const n = ui.make(f, t.go, own); if (n) roots.push(n); } A.roots = roots;
   const ref = (A.ref = (c, p) => (c.n || c.own ? ui.ref(c, p) : null) || ui.asset(c, p) || T.ref(c, p)), w = (A.w = new SIDE.World({ ref, does: A.does, after: sideAfter, text: uniText, saves: A.saves, rnd: Math.random, stale: () => A.stale(), final: (k, yes) => { if (A.talk && A.talk.asks() === k) A.talk.pass(yes); }, say: (t, s) => { if (t) { ui.say(t, s); A.stir = true; } },
     sprite: (t, a) => ui.put(t, a && a.from ? b.at(a.from.f, a.p) : null), glide: (n, secs, from) => sideGlide(A, n, secs, from), blink: (n, q) => sideBlink(A, n, q), sound: (t, how, v, secs) => sideSound(A, t, how, v, secs), effect: (t) => uniEffect(t.v.soundEffectId),
-    send: (t, kind, link, v) => setTimeout(() => { if (!UC.on || UC.side !== A.M) return; A.M.w.receive(L.h, kind, link, v); sideOn(); }), woke: (c, yes) => { if (A.woke) A.woke(c, yes); }, link: () => {} }));
+    send: (t, kind, link, v) => setTimeout(() => { if (!UC.on || UC.side !== A.M) return; A.M.w.receive(L.h, kind, link, v); sideOn(); }), woke: (c, yes) => { if (A.woke) A.woke(c, yes); }, link: () => {}, miss: (m, t) => { if (A.missed) A.missed.add((t.cls || "GO") + "." + m); } }));
   A.M = UC.side; A.find = (re) => { for (const c of own.values()) if (c.cls && c.f === f && re.test(c.cls)) return c; return null; }; A.all = (re) => [...new Set(own.values())].filter((c) => c.cls && re.test(c.cls));
   A.wire = (n) => sideWire(A, n); for (const r of roots) { ui.dress(r); uniWords(r); A.wire(r); }
   // its canvases that have no other above them, the lowest first
@@ -18200,7 +18251,7 @@ function sideShow(L) {
   ui.after = () => { for (const i of A.fields) i.fit(); if (A.after) A.after(); };
   box.addEventListener("click", (e) => { e.stopPropagation(); UC.snd.wake(); const q = sideHit(A, e.clientX, e.clientY); if (q && !A.swiped) { uniClick(q); q.tap(e); } A.swiped = false; });
   L.make(A, own.get(f.name + ":" + L.main)); for (const r of roots) if (r.on) w.woke(r, true);
-  UC.frame.appendChild(box); return A;
+  UC.frame.appendChild(box); if (UC.lift) UC.frame.appendChild(UC.lift.box); return A; // (the subtitles stay above it)
 }
 const uniEffect = (i) => { const l = UC.V && UC.V.sound && UC.V.sound.v.soundeffects, s = l && l[i]; if (s) uniSound(s.name); };
 // What of n's own style changes, put together.
@@ -18209,13 +18260,13 @@ function sideGlide(A, n, secs, from) {
   if (!n || !(secs > 0.02)) return; clearTimeout(n.gliding); sideStyle(A, n, "glide", from === undefined ? "transition:opacity " + secs + "s,left " + secs + "s,top " + secs + "s,width " + secs + "s,height " + secs + "s,transform " + secs + "s" : "--a:" + from + ";--b:1;animation:uniFade " + secs + "s");
   n.gliding = setTimeout(() => { if (!A.over) sideStyle(A, n, "glide", ""); }, secs * 1000 + 60);
 }
-function sideBlink(A, n, q) { clearTimeout(n.blinking); if (!q || !(q.secs > 0.02)) { sideStyle(A, n, "blink", ""); return; } const top = q.what === "scale" ? 1 : Math.max(q.a, q.b, 0.001), now = q.what === "scale" ? n.sc[0] || 1 : top; const [a, b] = [q.a / now, q.b / now], v = q.what === "scale" ? ["--c:" + a + ";--d:" + b, "uniGrow"] : ["--a:" + a + ";--b:" + b, "uniFade"];
+function sideBlink(A, n, q) { clearTimeout(n.blinking); if (!q || !(q.secs > 0.02)) { sideStyle(A, n, "blink", ""); return; } if (q.what === "turn") { sideStyle(A, n, "blink", "--d:" + -q.deg + "deg;animation:uniTurn " + q.secs + "s linear " + (q.times < 0 ? "infinite" : q.times)); return; } const top = q.what === "scale" ? 1 : Math.max(q.a, q.b, 0.001), now = q.what === "scale" ? n.sc[0] || 1 : top; const [a, b] = [q.a / now, q.b / now], v = q.what === "scale" ? ["--c:" + a + ";--d:" + b, "uniGrow"] : ["--a:" + a + ";--b:" + b, "uniFade"];
   sideStyle(A, n, "blink", v[0] + ";animation:" + v[1] + " " + q.secs + "s ease-in-out " + q.wait + "s " + (q.times < 0 ? "infinite" : q.times) + " alternate both"); if (q.times >= 0) n.blinking = setTimeout(() => { if (!A.over) sideStyle(A, n, "blink", ""); }, 1000 * (q.wait + q.secs * q.times) + 30); }
 async function sideSound(A, t, how, vol, secs) {
   if (!t || t.cls !== "Native82") return; const had = A.sounds.get(t);
   if (how === "to") { if (had && had.fade && vol < 0.01) { had.fade(secs); A.sounds.delete(t); } return; }
   if (how !== "play") { if (had) { if (had.stop) had.stop(); else had.off = true; A.sounds.delete(t); } return; }
-  if (had && had.stop) had.stop(); const s = uniSource(t.id, t.f); if (!s || !s.clip || !prefs.sound) return; const mark = { off: false }; A.sounds.set(t, mark); const h = await UC.snd.play(s.clip, s.o); if (!h) return; if (mark.off || A.over || A.sounds.get(t) !== mark) { h.stop(); return; } A.sounds.set(t, h);
+  if (had && had.stop) had.stop(); const s = uniSource(t.id, t.f); if (s && t.clip) s.clip = t.clip.from ? UC.b.at(t.clip.from.f, t.clip.p) : null; if (!s || !s.clip || !prefs.sound) return; const mark = { off: false }; A.sounds.set(t, mark); const h = await UC.snd.play(s.clip, s.o); if (!h) return; if (mark.off || A.over || A.sounds.get(t) !== mark) { h.stop(); return; } A.sounds.set(t, h);
 }
 
 /* what is tapped, typed in, swiped or scrolled there */
@@ -18244,7 +18295,7 @@ function sideWire(A, n) {
     if (v.m_RaycastTarget && /^(Image|SVGImageCustom|RawImage|NonDrawingGraphic|TextMeshPro.*)$/.test(c.cls)) { n.ray = c; sideStyle(A, n, "ray", "pointer-events:auto"); }
   }
   for (const c of n.comps) {
-    if (c.cls === "Slider") sideSlider(A, c); else if (c.cls === "SimpleSideMenu") sideDrawer(A, c);
+    if (c.cls === "Slider") sideSlider(A, c); else if (c.cls === "EventTrigger" && !n.get("Slider")) sidePress(A, c); else if (c.cls === "SimpleSideMenu") sideDrawer(A, c);
     else if (c.cls === "SimpleTMPInputHelpHandler") { const into = ui.ref(c, c.v.targetInputField); if (into) into.enter = () => { const said = into.said; if (!said) return; if (c.v.resetContentOnSubmit) into.set(""); w.run(c, c.v.onSuccessfullSubmit, said); }; }
   }
   for (const k of n.kids) sideWire(A, k);
@@ -18262,6 +18313,12 @@ function sideSlider(A, c) {
   A.box.addEventListener("pointerdown", (e) => { if (w.live(c.n) && c.n.el && c.n.el.contains(e.target) && v.m_Interactable !== 0 && sideFree(c.n)) { on = true; to(e); } }); A.box.addEventListener("pointermove", (e) => { if (on) to(e); });
   for (const k of ["pointerup", "pointercancel"]) A.box.addEventListener(k, () => { if (!on) return; on = false; const t = c.n.get("EventTrigger"); for (const x of (t && t.v.m_Delegates) || []) if (x.eventID === 3) w.run(t, x.callback, null); });
 }
+// What pressing something down does, and letting go of it.
+function sidePress(A, c) {
+  const { w } = A, n = c.n, does = (id) => { for (const x of c.v.m_Delegates || []) if (x.eventID === id) w.run(c, x.callback, null); }; let on = false;
+  A.box.addEventListener("pointerdown", (e) => { const q = w.live(n) && n.el && n.el.contains(e.target) && sideHit(A, e.clientX, e.clientY); if (q && (q === n || n.el.contains(q.el)) && sideFree(n)) { on = true; does(2); } });
+  for (const k of ["pointerup", "pointercancel"]) A.box.addEventListener(k, () => { if (on) { on = false; does(3); } });
+}
 // A menu drawn in over the edge it hangs from, by its handle; a tap beside it puts it away.
 function sideDrawer(A, c) {
   const { ui, w } = A, v = c.v, n = c.n, grip = ui.node(c, v.handle), side = v.placement; let y0 = null; c.open = false; const was = n.hook;
@@ -18273,8 +18330,8 @@ function sideDrawer(A, c) {
 }
 // A text that goes round through a few.
 function sideDots(A, c) {
-  const t = A.ui.ref(c, c.v.targetText), l = c.v.behaviours || []; if (!t || !l.length) return; const s = A.ui.words(t); let i = -1;
-  const next = () => { if (A.over) return; if (++i >= l.length) i = 0; A.ui.say(t, s.includes("{0}") ? SIDE.fill(s, l[i]) : l[i]); if (l.length > 1) sideAfter(Math.max(0.1, (c.v.fullIntervalTime || 1) / l.length), next); }; next();
+  const t = A.ui.ref(c, c.v.targetText), l = c.v.behaviours || []; if (!t || !l.length) return; let s = A.ui.words(t), i = -1, was = null;
+  const next = () => { if (A.over) return; if (++i >= l.length) i = 0; if (was !== null && A.ui.words(t) !== was) s = A.ui.words(t); if (!c.still) A.ui.say(t, (was = s.includes("{0}") ? SIDE.fill(s, l[i]) : SIDE.fill(l[i], s))); if (l.length > 1) sideAfter(Math.max(0.1, (c.v.fullIntervalTime || 1) / l.length), next); }; next();
 }
 function sideToggle(A, c) {
   const { ui, w } = A, v = c.v, g = ui.ref(c, v.graphic || v.m_Graphic), mark = () => { if (g) { g.on = !!v.m_IsOn; ui.stale(); } }; mark(); c.mark = mark;
@@ -18382,10 +18439,60 @@ function sideForum(A, m) {
   A.go = go; A.state = () => ({ at, view }); A.draw = draw;
 }
 
+// The films of a scene: one goes round till another is asked for, but one with something to come after it. What is not in the package is passed over.
+function sideFilms(A) {
+  const { ui, w } = A, stop = (t) => { if (t.none) t.none = t.none(); if (t.film0) { t.film0.pause(); t.film0.remove(); t.n.holds = null; t.film0 = null; ui.stale(); } }, was = A.woke; let told = false;
+  const film = (t) => {
+    stop(t); const im = t.n.get("RawImage"); if (im) im.on = false; const v = t.film ? uniVideo(t.film) : null; if (!v) { if (!told) { told = true; uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); } t.none = sideAfter(0, () => { t.none = null; if (!A.over) w.run(t, t.v.onEndReached); }); return; }
+    v.playsInline = true; v.muted = !prefs.sound; v.loop = !SIDE.list(t.v.onEndReached).length; v.onended = () => { stop(t); if (!A.over) w.run(t, t.v.onEndReached); }; v.style.cssText = "width:100%;height:100%;object-fit:cover"; v.onloadedmetadata = () => { const r = ui.ref(t, t.v.videoRectChanger), x = r && (v.videoWidth > v.videoHeight ? r.v.horizontalModi : r.v.normalModi), n = r && ui.node(r, r.v.targetRect); if (n && x) { n.sc = [x.scale.x, x.scale.y]; n.rot = x.rotation.z; ui.stale(); } };
+    t.film0 = v; t.n.holds = v; w.run(t, t.v.onVideoStart); const p = v.play(); if (p) p.catch(() => {}); ui.stale();
+  };
+  A.woke = (c, yes) => { if (was) was(c, yes); if (!yes && c.film0) stop(c); };
+  Object.assign(A.does, { InizializePlayer: () => {}, SetDownloadedVideoViaShortRef: (q, t, s) => { t.film = { video: s }; }, SetVideoViaCharContainer: (q, t, c) => { t.film = sideFile(c); }, PlayOnPrepare: (q, t) => film(t), LeaveView: (q, t) => stop(t), OnEndReached: () => {} });
+}
+// What a scene's container of a sound or a film holds for the language chosen.
+const sideFile = (c) => (c && c.v ? UC.E.fileOf({ files: new NODES.Reader(UC.b, UC.lay).langs(c.f, c.v) }) : {});
+
+// Files with a recording each: as many as the story has come to can be heard, one after the other or as the buttons go, and each heard to its end tells the story so.
+function sideFiles(A, m) {
+  const { ui, w } = A, l = m.v.possTargetLibrary || [], V = UC.V.subs, two = (e, first) => w.run(m, (e || {})[first ? "firstUseableEvent" : "secondUseableEvent"]); let n = 0, at = 0, x = null, held = false;
+  const button = (k, yes) => { const b = m.v[k + "FileBtn"], g = b && w.ref(m, b.targetButtonFunctionality); if (g) w.event(g, yes); if (b) two(b.extraEnableHelp, yes); };
+  const look = () => { const on = !!x && !held; button("last", at > 0); button("next", at < n - 1); button("play", !on); button("stop", !!x); button("pause", on); l.forEach((q, i) => { const t = w.ref(m, q.targetTMPText); if (t) sideStyle(A, t.n, "now", i === at ? "text-decoration:underline" : ""); }); };
+  const stop = () => { if (x) { x.stop(); x = null; two(m.v.onPlayPauseExtra, false); } held = false; };
+  const open = (k) => { for (let i = n; i < Math.min(k, l.length); i++) { const g = w.ref(m, l[i].isAllowedCanvasGrp); if (g) w.blink(g, 1); } n = Math.max(n, Math.min(k, l.length)); look(); };
+  for (const q of l) { const t = w.ref(m, q.targetTMPText); if (t) ui.say(t, uniText(q.targetName)); }
+  const top = V && UC.ui.node(V, (V.v.possSubtitleTargets[0] || {}).subtitleTargetGameObject), up = top && sideTop(top); if (up) UC.lift = sideLift(up); uniSubs("");
+  A.stop = () => { if (x) x.stop(); if (UC.lift) UC.lift.box.remove(); UC.lift = null; };
+  Object.assign(A.does, {
+    OnStartingSceneWithSubtitles: () => {}, OnLeavingScene: () => stop(), OnUpdateScene: (q, t, k) => open(k), OnStartingSceneWithCurrentState: (q, t, k) => { at = SIDE.clamp(k, 1, l.length) - 1; open(k); w.run(m, m.v.onSceneStartHappens); },
+    ChangeCurrentTrack: (q, t, d) => { stop(); at = SIDE.clamp(at + d, 0, Math.max(0, n - 1)); look(); }, DisabledChangeButtonPressed: () => {}, StopPressed: () => { stop(); look(); }, PausePressed: () => { if (!x || held) return; held = true; x.hold(true); two(m.v.onPlayPauseExtra, false); look(); },
+    PlayPressed: () => {
+      if (!l[at] || at >= n || (x && !held)) return; if (UC.voice) { UC.voice.x.stop(); UC.voice = null; } two(m.v.onPlayPauseExtra, true); if (x) { held = false; x.hold(false); look(); return; }
+      const q = l[at], y = (x = uniSpeak(sideFile(w.ref(m, q.targetAudio)), { done: () => { if (x !== y || A.over) return; x = null; two(m.v.onPlayPauseExtra, false); look(); w.run(m, m.v.onFinishTriggered, q.onFinishTrigger); } })); look();
+    },
+  });
+}
+// A live stream, then each camera's pictures in turn.
+function sideStream(A, m) {
+  const { ui, w } = A, l = m.v.surveillanceLibrary || [], cam = (yes) => { const g = w.ref(m, l[at]); if (g) w.event(g, yes); }, stamp = (k) => { const d = new Date(), t = w.ref(m, m.v["realTime" + k + "TextTarget"]), p = (n) => String(n).padStart(2, "0"), of = { HH: p(d.getHours()), mm: p(d.getMinutes()), ss: p(d.getSeconds()), dd: p(d.getDate()), MM: p(d.getMonth() + 1), yyyy: d.getFullYear() }; if (t) ui.say(t, (m.v["realTime" + k + "Format"] || "").replace(/HH|mm|ss|dd|MM|yyyy/g, (x) => of[x])); };
+  const ends = () => [["last", at > 0], ["next", at < l.length - 1]].forEach(([k, yes]) => { const b = w.ref(m, m.v[k + "CamViewBtn"]); if (b) w.call(b, "set_interactable", yes); });
+  let at = -1; sideFilms(A); const tick = () => { if (A.over) return; for (const c of A.all(/LateUpdateCaller$/)) if (w.live(c.n)) w.run(c, c.v.onLateUpdateCall); sideAfter(1, tick); }; sideAfter(0, tick);
+  Object.assign(A.does, {
+    OnStartingSceneWithCurrentState: () => w.run(m, m.v.onSceneHandling.firstUseableEvent), OnLeavingScene: () => w.run(m, m.v.onSceneHandling.secondUseableEvent), UpdateLiveStreamStampContent: () => { stamp("Clock"); stamp("Date"); },
+    StartSurveillanceCams: () => { if (at >= 0) return; at = 0; cam(true); ends(); }, ChangeCurrentSurveillanceCam: (q, t, d) => { if (!l.length) return; if (at >= 0) cam(false); at = Math.max(0, Math.min(l.length - 1, at + d)); ends(); cam(true); },
+  });
+}
+// A scene of states, one after the other as the story goes on: each a thing of that name, turned on when it comes and off when it was there before.
+function sideStates(A, m) {
+  const { w } = A, to = (s, yes) => { const g = (m.v.genericStateTargets || []).map((p) => w.ref(m, p)).find((x) => x && w.node(x).name === s); if (g) w.event(g, yes); };
+  Object.assign(A.does, { InitializeWithState: (q, t, s) => to(s || m.v.startStateReference, false), CallNextStateWhileOpened: (q, t, s) => to(s, true), OnQuitting: () => {} });
+}
+
 // The phone: its screens, each a canvas of its own, the states the story puts it in, and what is on it. What is kept of it is the
 // state, and after a ";" how far each of its chats is.
 function sidePhone(A, m) {
   const { ui, w } = A, { does } = A, S = A.saves, key = m.v.savedStateReference, of = (c, k) => (c && c.v[k] ? A.ref(c, c.v[k]) : null), two = (c, ev, yes) => { if (ev) w.run(c, yes ? ev.firstUseableEvent : ev.secondUseableEvent); };
+  sideFilms(A);
   const say = (c, k, t) => { const x = of(c, k); if (x) ui.say(x, t || ""); }, show = (c, k, yes) => { const n = c.v[k] && ui.node(c, c.v[k]); if (n) w.active(n, yes); }, call = (t, name, a) => { if (t) w.call(t, name, a); };
   const person = (c, k) => { const t = of(c, k); return t && t.v ? UC.st.game.people.findIndex((p) => p.ref === t.v.yedName) : -1; };
 
@@ -18464,22 +18571,12 @@ function sidePhone(A, m) {
     /* dates, films, and the map */
     FillTmpLocalizerWithDetailedDateTime: (q, t, c) => { const d = new Date(); call(c, "FillTextTarget", d.toLocaleDateString(UC.lang) + " " + d.toLocaleTimeString(UC.lang)); }, FillTmpLocalizerWithShortDate: (q, t, c) => call(c, "FillTextTarget", new Date().toLocaleDateString(UC.lang)),
     TrySetFormat: (q, t) => { const c = of(t, "textTarget") || t.n.comps.find((x) => /^TextMeshPro/.test(x.cls)); if (c) ui.say(c, SIDE.fill(t.v.usageFormat, uniText(M.v.localizedPlayerMention))); },
-    InizializePlayer: () => {}, SetDownloadedVideoViaShortRef: (q, t, s) => { t.film = s; }, PlayOnPrepare: (q, t) => film(t), LeaveView: (q, t) => stop(t), OnEndReached: () => {},
     set_verticalNormalizedPosition: (q, t, x) => { if (!x) { A.see = ui.node(t, t.v.m_Content); ui.stale(); } },
     RandomizeImageDistortionmaterial: () => {}, set_OverAllDistortionFadeValue: () => {}, set_material: () => {}, EnableEventTracking: () => {}, // (shaders the page has none of, and a phone's own back key)
     EnableMapFeatures: (q, t, yes) => map(t, yes), HandleMapButtonPressed: () => {}, OnMapSpotPressed: () => {}, RemoteForcedMovementTo: (q, t, n) => { if (!A.map || !n || !n.up) return; const [x, y] = sideSpot(n); Object.assign(A.map.at, { x, y }); uniMapPlace(A.map); }, ClampZoom: () => { if (A.map) uniMapPlace(A.map); }, ButtonControlledZoom: (q, t, x) => { if (A.map) { const z = A.map.mv.zoomRange; A.map.at.h -= x * (z.max - z.min); } }, RemoteResetCameraPos: () => { if (A.map) { const c = A.map.mv.camResetPos; Object.assign(A.map.at, { x: c.x, y: c.z, h: c.y }); uniMapPlace(A.map); } },
   });
   const pin = (t, on) => { const s = t.said || "", g = of(t, "dialCanvasGroup"), b = of(t, "numberCorrection"); say(t, "numberTarget", s); if (g) w.call(g, "set_interactable", on); if (b) w.call(b, "set_interactable", s.length > 0); show(t, "defaultHeader", !s); };
   const note = (t, is, yes) => { const l = t.v.notifications || []; for (const x of l) if (is(x)) show({ ...t, v: x }, "gameObjectTarget", yes); two(t, t.v.onNotificationsListUpdate, l.some((x) => { const n = ui.node(t, x.gameObjectTarget); return n && n.on; })); };
-
-  // A film goes round till another is asked for, but one with something to come after it. What is not in the package is passed over.
-  let told = false; const stop = (t) => { if (t.film0) { t.film0.pause(); t.film0.remove(); t.n.holds = null; t.film0 = null; ui.stale(); } }, screen = (t) => t.n.comps.find((c) => c.cls === "RawImage"), ends = (t) => SIDE.list(t.v.onEndReached).length > 0;
-  function film(t) {
-    stop(t); const im = screen(t); if (im) im.on = false; const v = t.film ? uniVideo({ video: t.film }) : null; if (!v) { if (!told) { told = true; uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); } sideAfter(0, () => { if (!A.over && w.live(t.n)) w.run(t, t.v.onEndReached); }); return; }
-    v.playsInline = true; v.muted = !prefs.sound; v.loop = !ends(t); v.onended = () => { stop(t); if (!A.over) w.run(t, t.v.onEndReached); }; v.style.cssText = "width:100%;height:100%;object-fit:cover"; v.onloadedmetadata = () => { const r = of(t, "videoRectChanger"), x = r && (v.videoWidth > v.videoHeight ? r.v.horizontalModi : r.v.normalModi), n = r && ui.node(r, r.v.targetRect); if (n && x) { n.sc = [x.scale.x, x.scale.y]; n.rot = x.rotation.z; ui.stale(); } };
-    t.film0 = v; t.n.holds = v; const p = v.play(); if (p) p.catch(() => {}); ui.stale();
-  }
-  { const was = A.woke; A.woke = (c, yes) => { if (was) was(c, yes); if (!yes && c.film0) stop(c); }; }
 
   // The map, of the kind the main scene has: its own places, each new till it was looked at.
   function map(H, yes) {
@@ -19283,6 +19380,9 @@ const CHATWORDS = (() => {
     openScene: ["Open", "Öffnen", "Ouvrir", "Abrir", "Apri", "Abrir", "Openen", "Otwórz", "Öppna", "Aç", "Открыть", "Відкрити", "開く", "열기", "打开"],
     forum: ["Forum", "Forum", "Forum", "Foro", "Forum", "Fórum", "Forum", "Forum", "Forum", "Forum", "Форум", "Форум", "掲示板", "게시판", "论坛"],
     phone: ["Phone", "Telefon", "Téléphone", "Teléfono", "Telefono", "Telefone", "Telefoon", "Telefon", "Telefon", "Telefon", "Телефон", "Телефон", "電話", "전화", "手机"],
+    documents: ["Documents", "Dokumente", "Documents", "Documentos", "Documenti", "Documentos", "Documenten", "Dokumenty", "Dokument", "Belgeler", "Документы", "Документи", "書類", "문서", "文件"],
+    stream: ["Live stream", "Livestream", "Direct", "Transmisión en directo", "Diretta", "Transmissão ao vivo", "Livestream", "Transmisja na żywo", "Livesändning", "Canlı yayın", "Прямая трансляция", "Пряма трансляція", "ライブ配信", "실시간 방송", "直播"],
+    wire: ["Audio stream", "Audiostream", "Flux audio", "Transmisión de audio", "Flusso audio", "Transmissão de áudio", "Audiostream", "Transmisja dźwięku", "Ljudström", "Ses yayını", "Аудиотрансляция", "Аудіотрансляція", "音声配信", "음성 방송", "音频流"],
     sceneNew: ["Something new is there. The menu opens it.", "Dort gibt es etwas Neues. Es lässt sich über das Menü öffnen.", "Du nouveau vous attend là. Le menu permet de l’ouvrir.", "Hay algo nuevo. Se abre desde el menú.", "C’è qualcosa di nuovo. Si apre dal menu.", "Há algo novo. Abre-se pelo menu.", "Er is iets nieuws. Je opent het via het menu.", "Jest tam coś nowego. Otworzysz to z menu.", "Det finns något nytt. Öppna det från menyn.", "Yeni bir şey var. Menüden açılır.", "Там что-то новое. Откройте через меню.", "Там щось нове. Відкрийте через меню.", "新しい動きがあります。メニューから開けます。", "새로운 내용이 있어요. 메뉴에서 열 수 있어요.", "有新内容，可从菜单打开。"],
     openMap: ["Open the map", "Karte öffnen", "Ouvrir la carte", "Abrir el mapa", "Apri la mappa", "Abrir o mapa", "Kaart openen", "Otwórz mapę", "Öppna kartan", "Haritayı aç", "Открыть карту", "Відкрити карту", "地図を開く", "지도 열기", "打开地图"],
     files: ["Game files", "Spieldateien", "Fichiers du jeu", "Archivos del juego", "File del gioco", "Arquivos do jogo", "Spelbestanden", "Pliki gry", "Spelfiler", "Oyun dosyaları", "Файлы игры", "Файли гри", "ゲームファイル", "게임 파일", "游戏文件"],

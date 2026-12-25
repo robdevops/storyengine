@@ -1505,7 +1505,8 @@ package it needs are read from it.
   (a glitch) in a chat goes with the other sounds: it is heard once, when
   that chat is on the screen and no call is on. The picture's distortion
   that goes with it is not drawn, and the story doesn't wait for it.
-- **Side scenes:** a forum and a found phone that a chapter sends the
+- **Side scenes:** a forum, a found phone, a folder of recordings, a live
+  stream with cameras and a sound from afar that a chapter sends the
   reader to are played here too, on the game's own screens, by the
   scene's own graph of lines and answers and the events its things raise.
   - Such a scene opens when the story opens it. If a call is on, the page
@@ -1526,6 +1527,10 @@ package it needs are read from it.
     taken up where it was, where the game starts it over. The phone's
     links to shops and websites do nothing, and its picture is not
     distorted.
+  - Recordings are heard with their subtitles, and each heard to its end
+    goes on with the story. A camera's picture stays till another is
+    chosen. A sound from afar is heard over the chat it belongs to, while
+    that chat is open.
 - **Not played:** the other side scenes and levels, and the puzzles
   docs/FORMAT.md says are passed.
   The chat says "Mini-game skipped." or "Puzzle skipped." A typed answer
