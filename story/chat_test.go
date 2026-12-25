@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -644,6 +645,23 @@ func TestChatSkin(t *testing.T) {
 		if got := e.Check(false); (len(got) == 0) != (want == "") || len(got) > 1 || !strings.Contains(strings.Join(got, ""), want) {
 			t.Errorf("%q: %q", set, got)
 		}
+	}
+}
+
+// Each look of the web player is a skin a story can name.
+func TestChatSkinsArePlayers(t *testing.T) {
+	b, err := os.ReadFile("../web/player.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, looks, _ := strings.Cut(string(b), "\nconst LOOKS = {\n")
+	looks, _, _ = strings.Cut(looks, "\n};")
+	var got []string
+	for _, m := range regexp.MustCompile(`(?m)^  (\w+): \{`).FindAllStringSubmatch(looks, -1) {
+		got = append(got, m[1])
+	}
+	if !slices.Equal(got, chatSkins) {
+		t.Errorf("the player has %q, check %q", got, chatSkins)
 	}
 }
 
