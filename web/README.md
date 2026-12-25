@@ -12,8 +12,9 @@ a node graph and their screens as scenes and scripts; the player reads
 those too (see Scene-engine games). A fourth kind, chat games made with
 MonoGame whose story is compiled ink, draws everything in its own
 program, which the player runs (see MonoGame games). A fifth kind, chat
-games made in Unity whose story is chat node components, is drawn from
-the screens in the game's own files (see Unity chat games).
+games made in Unity whose story is chat node components, or a canvas of
+nodes for each day, is drawn from the screens in the game's own files
+(see Unity chat games).
 
 Nothing from any game is built in. The engine, story, choices, styles,
 strings, fonts, music and images all come from the package you drop in.
@@ -152,8 +153,9 @@ the window minimised), an incoming line the story delivers after a
 wait is shown by the browser's notifications (the Web Notifications
 API), one until the page is in view again (see below); the player's own lines and an ending's row are not, nor anything
 shown while the page is in view, nor the lines that came due while the
-page was closed (on loading or restoring). A Twee story's reminder of a
-question left open is notified too.
+page was closed (on loading or restoring). The reminder of a question
+left open, in a Twee story or a Unity one of day canvases, is notified
+too.
 
 A scene-engine game's reminders after an ending are notified as its app
 schedules them when it goes to the background: from the ending's line
@@ -1394,9 +1396,42 @@ package it needs are read from it.
   refused with a message: there is no plain look for these games. Without
   the theme, the note of a new message or the sounds it plays without them.
 
+### Stories with a canvas for each day
+
+A chat game made in Unity whose story is SceneCanvas graphs
+(docs/FORMAT.md, Stories in Unity builds with SceneCanvas graphs) is read
+and drawn with the same code, with these differences.
+
+- **The screens** are one scene, and it says itself what its parts do: a
+  button's events, what is called when a part is turned on, and the
+  animators with their clips are read from it and followed. What they
+  call in the game's own code is matched by its name: skip a wait, answer,
+  go back to the last safe point, see older or later messages, the
+  settings (sound, music, language, colour), the credits, start over.
+  Its opening picture is shown once each time the page is opened.
+- **Time:** waits are as long as the game's and go on while the page is
+  closed. The game's own button skips one, as does the player's menu.
+- **The player's menu** (a long press, a right click or F2) has the
+  language, sound, music, notifications, different files and a reset,
+  and, once the story has been to an end, each day and each question so
+  far to go back to.
+- **Notifications** are off until turned on there (see *Notifications*).
+  A choice left waiting for 25 minutes is reminded of in the game's words.
+- **Music:** the scene's pieces, one after another, from the first tap.
+- **A language** picked changes the whole talk, old messages too.
+- **Left out:** adverts, purchases, links to shops and sites, the
+  statistics, vibration and the glitch over the picture.
+- **A build without these screens** is still played, in a plain look of
+  the player's own.
+- What the game's code does with some of the parts can't be read from
+  the scene, and is a guess: that a colour picked tints the background,
+  that the bar of a wait runs down, that the buttons after the credits
+  come up when these end.
+
 ## Limitations
 
-- Unity chat games: tried with one game so far. Its shop, its start
+- Unity chat games: tried with one game of each kind so far. In the one
+  of chat node components, the shop, its start
   screen, the music played there and the other apps on its made-up phone
   are not in the player, nor are its screens' animations and shader
   effects. Only textures of the kinds above are drawn. Voice messages
@@ -1470,7 +1505,8 @@ top of the repo: they run it in Node, where there is one, on programs and
 translations made up in the test. `webuni_test.go` does the same for Unity chat games:
 a made-up build is played by storyengine and by the player, and must give
 the same lines and answers; its pictures, layouts and sounds are checked
-too. The rest has no automated tests: a
+too. `webdays_test.go` does so for a story with a canvas for each day, and
+reads an animation made up in the test. The rest has no automated tests: a
 change is checked by hand, in a headless Chromium (Playwright) at a phone's size: each game
 is loaded through the file picker, played at the fastest speed with
 choices picked at random (a typed answer gets `Alice`) to several
