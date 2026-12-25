@@ -4,24 +4,17 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"image/color"
 	"image/draw"
 	"math"
 	"strconv"
 	"strings"
 
-	"github.com/robdevops/storyengine/internal/font"
 	"github.com/robdevops/storyengine/internal/nodechat"
 	"github.com/robdevops/storyengine/internal/resample"
 )
 
-// The numbers on a picture with things to look at, in storyengine's own
-// plain style: a white disc with a dark edge, and the number in it.
-
-var (
-	markDisc = color.RGBA{0xff, 0xff, 0xff, 0xff}
-	markInk  = color.RGBA{0x20, 0x20, 0x20, 0xff}
-)
+// The numbers on a picture with things to look at, each in a disc as a
+// map's letters are (drawMark).
 
 const (
 	markSide = 15.0 // how many of a number's discs go along the picture's longer side
@@ -61,28 +54,13 @@ func readMarks(s string) (z nodechat.Marks, err error) {
 	return z, nil
 }
 
-// drawMarks is m turned as z says, with its numbers on it. A disc by the
-// edge is moved in to be seen whole.
+// drawMarks is m turned as z says, with its numbers on it.
 func drawMarks(m image.Image, z nodechat.Marks) *image.RGBA {
 	dst := turnLeft(resample.RGBA(m), z.Turn)
 	w, h := float64(dst.Rect.Dx()), float64(dst.Rect.Dy())
 	r := max(w, h) / markSide / 2
-	in := func(v, side float64) float64 { return min(max(v*side, r+1), max(side-r-1, side/2)) }
-	fonts := []*font.Font{font.System()}
 	for i, at := range z.At {
-		x, y := in(at[0], w), in(at[1], h)
-		disc(dst, x, y, r, 0, markInk)
-		disc(dst, x, y, r*0.88, 0, markDisc)
-		num, px := strconv.Itoa(i+1), r*1.5
-		if len(num) > 1 {
-			px = r * 1.2
-		}
-		// The font's digits are 0.71 of its size high. Drawn twice, a
-		// little apart, they are bold.
-		bold := px / 24
-		left, base := x-(font.Width(fonts, num, px)+bold)/2, y+0.71*px/2
-		font.Draw(dst, fonts, num, left, base, px, markInk, dst.Rect)
-		font.Draw(dst, fonts, num, left+bold, base, px, markInk, dst.Rect)
+		drawMark(dst, at[0]*w, at[1]*h, r, strconv.Itoa(i+1))
 	}
 	return dst
 }

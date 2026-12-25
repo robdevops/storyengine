@@ -2543,7 +2543,10 @@ and `SVGImageCustom`s (a sprite's own mesh and colours); then a copy of
 the mark (`spotButtonPool`'s `prefab`) for each open place, as it is once
 looked at. What a place's `additionalReferenceEvents` turn on or off, or
 fade, is so once it is open. The picture takes in every place, open or
-not, so that it never tells of more to come by growing. A map whose
+not, so that it never tells of more to come by growing. storyengine
+then puts a letter of its own on the top of each mark, by the order the
+places were opened in, on a disc small enough that no two places' touch.
+A map whose
 scene, camera or mark can't be read is left out, with a note in
 `storyengine check -v`.
 

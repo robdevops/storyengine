@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"image"
 	"image/color"
@@ -8,8 +10,11 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/robdevops/signalbot/addon"
+	"github.com/robdevops/storyengine/internal/font"
 	"github.com/robdevops/storyengine/internal/nodechat"
 	"github.com/robdevops/storyengine/internal/resample"
 	"github.com/robdevops/storyengine/internal/unity"
@@ -18,7 +23,9 @@ import (
 
 // The map of a chat story of node graphs (unitynodes.go): the build's own
 // scene drawn from its own pictures (internal/nodechat's Map), with a
-// mark for each place the play has opened, which its engine keeps.
+// mark for each place the play has opened, which its engine keeps, and on
+// the mark, in storyengine's own plain style, a white disc with a dark
+// edge, the place's letter: A for the first opened, and so on.
 
 // placer is a map whose places the play's engine keeps, not its
 // variables: optional on a mapper, all of whose methods then take those
@@ -89,10 +96,8 @@ func (m *unityMap) look(vars story.Vars, _ story.Visits) (bool, []string) {
 	return len(refs) > 0, refs
 }
 
-// key is the places sorted, as the picture is the same in any order.
-func (m *unityMap) key(vars story.Vars) string {
-	return strings.Join(slices.Sorted(slices.Values(placesIn(vars))), "\x00")
-}
+// key is the places in their order, as their letters go by it.
+func (m *unityMap) key(vars story.Vars) string { return strings.Join(placesIn(vars), "\x00") }
 
 func (m *unityMap) places(vars story.Vars) []nodechat.Opened {
 	e := m.nodes(false)
@@ -109,19 +114,152 @@ func (m *unityMap) places(vars story.Vars) []nodechat.Opened {
 	return out
 }
 
-// caption names the places, as the map itself doesn't.
-func (m *unityMap) caption(vars story.Vars) string { return placesText(m.places(vars)) }
+// caption names the places by their letters, as the map itself doesn't.
+func (m *unityMap) caption(vars story.Vars) string { return placesText(m.places(vars), true) }
 
-// placesText lists the places on a map, in the order they were opened.
-func placesText(l []nodechat.Opened) string {
+// placeLetter is the letter of the place opened i-th, from 0, as the map
+// has it: A to Z, then its number.
+func placeLetter(i int) string { return strings.ToUpper(choiceLetter(i)) }
+
+// placesHead heads a map's places.
+const placesHead = "**Places**"
+
+// placesText lists the places on a map, in the order they were opened,
+// each after its letter; and, with hint, how to see one.
+func placesText(l []nodechat.Opened, hint bool) string {
 	if len(l) == 0 {
 		return ""
 	}
-	names := make([]string, len(l))
+	out := []string{placesHead}
 	for i, p := range l {
-		names[i] = p.Name
+		out = append(out, placeLetter(i)+". "+p.Name)
 	}
-	return "**Places:** " + strings.Join(names, ", ") + "\n/story map PLACE shows one."
+	if hint {
+		out = append(out, "/story map A shows place A.")
+	}
+	return strings.Join(out, "\n")
+}
+
+// placePress starts the data of a place's button under a map:
+// place.<story>.<place>, each a hash (placeData), so that it is of the
+// same place whatever its letter, in any of the chat's plays of the story.
+const placePress = "place"
+
+func placeData(story, ref string) string {
+	h := func(s string) string {
+		sum := sha256.Sum256([]byte(s))
+		return hex.EncodeToString(sum[:8])
+	}
+	return placePress + "." + h(story) + "." + h(ref)
+}
+
+// rowWidth is about how many characters go across a phone in a row of
+// buttons, a button's own edges taking some, as large as the others'.
+const (
+	rowWidth   = 36
+	buttonEdge = 1
+)
+
+// placesUnder is the text and the buttons for the map of story id under
+// which go l, its places, in c's chat, on network: a button for each with
+// its letter and name, and the names not said again; if one's name is too
+// long for a button, their letters alone, and the list. The rows are nil
+// if so many buttons don't fit.
+func placesUnder(c *addon.Context, network, id string, l []nodechat.Opened) (text string, rows [][]addon.Button) {
+	most, maxRows := buttonLimits(c, network)
+	if len(l) == 0 || len(l) > most {
+		return "", nil
+	}
+	text = placesHead
+	labels, long := make([]string, len(l)), false
+	for i, p := range l {
+		labels[i] = strings.TrimSpace(placeLetter(i) + ". " + p.Name)
+		long = long || utf8.RuneCountInString(labels[i]) > maxLabel
+	}
+	if long {
+		text = placesText(l, false)
+		for i := range l {
+			labels[i] = placeLetter(i)
+		}
+	}
+	all := make([][]addon.Button, len(l))
+	wide := 0 // the longest label in the last row
+	for i, p := range l {
+		all[i] = []addon.Button{{Label: labels[i], Data: placeData(id, p.Ref)}}
+		n := utf8.RuneCountInString(labels[i]) + buttonEdge
+		if last := len(rows) - 1; i > 0 && len(rows[last]) < 5 && (len(rows[last])+1)*max(wide, n) <= rowWidth {
+			rows[last], wide = append(rows[last], all[i][0]), max(wide, n)
+			continue
+		}
+		rows, wide = append(rows, slices.Clone(all[i])), n
+	}
+	if len(rows) > maxRows {
+		if !packRows(&all, maxRows) {
+			return "", nil
+		}
+		rows = all
+	}
+	return text, rows
+}
+
+// placeWait is how long a press of a place's button waits for a story's
+// engine still being built: a press has 5 seconds in all.
+const placeWait = 3 * time.Second
+
+// placePressed is a press of the button data under a map: the place's
+// pictures, as /story map PLACE has them, are posted, if the story on is
+// the map's and the place is open now. It changes nothing in the play.
+func (s *server) placePressed(c *addon.Context, data string) addon.Result {
+	s.mu.Lock()
+	ch := s.chats[c.Chat]
+	if ch == nil || ch.Play == nil {
+		s.mu.Unlock()
+		return addon.Text(outOfDate)
+	}
+	id := ch.Play.Story
+	st := s.stories[id]
+	s.mu.Unlock()
+	mp, ok := mapOf(st).(placer)
+	if !ok {
+		return addon.Text(outOfDate)
+	}
+	built := make(chan struct{})
+	go func() {
+		mp.wait()
+		close(built)
+	}()
+	select {
+	case <-built:
+	case <-time.After(placeWait):
+		return addon.Text("The story is still loading. Press again in a moment.")
+	}
+	s.mu.Lock()
+	var l []nodechat.Opened
+	if ch := s.chats[c.Chat]; ch != nil && ch.Play != nil && ch.Play.Story == id {
+		l = mp.places(mp.with(ch.Play.State, ch.Play.linesLeft()))
+	}
+	watch := s.watchLocked(c.Chat)
+	i := slices.IndexFunc(l, func(x nodechat.Opened) bool { return placeData(id, x.Ref) == data })
+	if i < 0 {
+		s.mu.Unlock()
+		return addon.Text(outOfDate)
+	}
+	s.mapRenders.Add(1)
+	s.mu.Unlock()
+	go func() { // its pictures can take a while to read
+		defer s.mapRenders.Done()
+		if why := s.itemOps(c, id, st, l[i].Look(), func(op addon.Op) {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			s.galleryLocked(c.MaxImages, op)
+		}); why != "" {
+			s.mu.Lock()
+			s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: why})
+			s.mu.Unlock()
+		}
+		s.save()
+	}()
+	return s.renew(watch, addon.Result{})
 }
 
 // mapVars are the variables p's map mp is looked at with, left of its
@@ -194,18 +332,35 @@ func (s *server) placeCommand(c *addon.Context, ch *chat, name string) addon.Res
 	if len(l) == 0 {
 		return s.renew(watch, addon.Text(noMapYet))
 	}
-	names := make([]string, len(l))
-	for i, x := range l {
-		names[i] = x.Name
-	}
-	i, some := oneNamed(names, placeWord(name))
+	i, some := placeNamed(l, placeWord(name))
 	switch {
 	case i >= 0:
 		return s.renew(watch, s.itemResult(c, id, st, l[i].Look()))
 	case len(some) > 0:
-		return s.renew(watch, addon.Text("Which one: "+strings.Join(some, ", ")+"?"))
+		return s.renew(watch, addon.Text("Which one: "+strings.Join(some, ", ")+"? Its letter will do."))
 	}
-	return s.renew(watch, addon.Text("There is no such place on the map. /story map shows it."))
+	return s.renew(watch, addon.Text("There is no such place on the map. /story map shows it, with each place's letter."))
+}
+
+// placeNamed is the place in l that name asks for: by its letter, in
+// either case, else by its name (oneNamed); -1 if there is no one such,
+// with all that fit, each after its letter.
+func placeNamed(l []nodechat.Opened, name string) (int, []string) {
+	letter := unquote(name)
+	names := make([]string, len(l))
+	for i, x := range l {
+		if strings.EqualFold(letter, placeLetter(i)) {
+			return i, nil
+		}
+		names[i] = x.Name
+	}
+	i, some := oneNamed(names, name)
+	at := 0
+	for j, n := range some { // in the order of names, and two can be the same
+		at += slices.Index(names[at:], n) + 1
+		some[j] = placeLetter(at-1) + ". " + n
+	}
+	return i, some
 }
 
 // unityMapSide is the longer side of the map's picture, in pixels.
@@ -226,7 +381,15 @@ func (m *unityMap) render(vars story.Vars) ([]byte, string, error) {
 
 var errNoMap = errors.New("no map")
 
-// picture draws the map with refs, its places, opened.
+// How large the discs of the letters are: so many go along the picture's
+// longer side, but no two touch, whichever places are open, down to
+// a size still seen.
+const (
+	letterSide  = 20.0
+	letterLeast = 60.0
+)
+
+// picture draws the map with refs, its places, opened, in that order.
 func (m *unityMap) picture(refs []string) (*image.RGBA, error) {
 	e := m.nodes(true)
 	if e == nil || e.Map() == nil {
@@ -269,7 +432,54 @@ func (m *unityMap) picture(refs []string) (*image.RGBA, error) {
 		at := [6]float64{d.At[0] * k, d.At[1] * k, (d.At[2] - x0) * k, -d.At[3] * k, -d.At[4] * k, (y1 - d.At[5]) * k}
 		drawSheet(out, d, at, src)
 	}
+	// Each letter's disc is on the top of its mark, whose tip still shows
+	// where the place is.
+	heads := g.Heads()
+	for ref, p := range heads {
+		heads[ref] = [2]float64{(p[0] - x0) * k, (y1 - p[1]) * k}
+	}
+	r := unityMapSide / letterSide / 2
+	for a, p := range heads {
+		for b, q := range heads {
+			if a != b {
+				r = min(r, math.Hypot(p[0]-q[0], p[1]-q[1])/2-1)
+			}
+		}
+	}
+	r = max(r, unityMapSide/letterLeast/2)
+	open := m.places(placeVars(refs)) // as the caption lists them
+	for i, x := range open {
+		if p, ok := heads[x.Ref]; ok {
+			drawMark(out, p[0], p[1], r, placeLetter(i))
+		}
+	}
 	return out, nil
+}
+
+// The colours of a mark's disc, and of its edge and letter.
+var (
+	markDisc = color.RGBA{0xff, 0xff, 0xff, 0xff}
+	markInk  = color.RGBA{0x20, 0x20, 0x20, 0xff}
+)
+
+// drawMark draws a disc of radius r at (x, y) of dst, from (0, 0), with
+// text, a letter or a number, in it. One by the edge is moved in to be
+// seen whole.
+func drawMark(dst *image.RGBA, x, y, r float64, text string) {
+	in := func(v, side float64) float64 { return min(max(v, r+1), max(side-r-1, side/2)) }
+	x, y = in(x, float64(dst.Rect.Dx())), in(y, float64(dst.Rect.Dy()))
+	disc(dst, x, y, r, 0, markInk)
+	disc(dst, x, y, r*0.88, 0, markDisc)
+	fonts, px := []*font.Font{font.System()}, r*1.5
+	if len(text) > 1 {
+		px = r * 1.2
+	}
+	// The font's digits and capitals are 0.71 of its size high. Drawn
+	// twice, a little apart, they are bold.
+	bold := px / 24
+	left, base := x-(font.Width(fonts, text, px)+bold)/2, y+0.71*px/2
+	font.Draw(dst, fonts, text, left, base, px, markInk, dst.Rect)
+	font.Draw(dst, fonts, text, left+bold, base, px, markInk, dst.Rect)
 }
 
 // maxSheet bounds a side of a sheet as it is drawn, in pixels.
