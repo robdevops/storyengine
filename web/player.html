@@ -16259,7 +16259,7 @@ const ANI = (() => {
     c.p = e; void words;
     const all = []; for (const k of keys) all.push({ k }); for (let i = 0; i < dc; i++) all.push({ d: Array.from({ length: dn }, (_, j) => dense[j * dc + i]), rate, from }); for (const v of fixed) all.push({ v });
     let next = 0; q.binds = c.list(24, () => { const b = { path: u32(c), attr: u32(c), script: c.ptr(), type: c.i32(), custom: c.u8(), pptr: c.u8() }; c.skip(2); const w = (!b.pptr && (b.type === 4 || b.type === 224) && [0, 3, 4, 3, 3][b.attr]) || 1; b.at = all.slice(next, (next += w)); return b; });
-    q.pics = c.list(12, () => c.ptr()); q.left = all.length - i; return q;
+    q.pics = c.list(12, () => c.ptr()); q.left = all.length - next; return q;
   }
   const value = (x, t) => { if (x.v !== undefined) return x.v; if (x.d) { const p = Math.max(0, Math.min((t - x.from) * x.rate, x.d.length - 1)), i = Math.floor(p), n = Math.min(i + 1, x.d.length - 1); return x.d[i] + (x.d[n] - x.d[i]) * (p - i); } let k = x.k[0]; for (const y of x.k) { if (y[0] > t) break; k = y; } if (!k) return 0; const s = Number.isFinite(k[0]) ? t - k[0] : 0, w = k[1]; return ((w[0] * s + w[1]) * s + w[2]) * s + w[3]; };
   function controller(f, o) {
