@@ -550,6 +550,10 @@ Bob waits.
 	if r := render(t, s, "B", Vars{}); r.Delay != 7*time.Minute || r.OwnBusy || !slices.Equal(r.Lines, []string{"Bob waits."}) {
 		t.Errorf("delay: %+v", r)
 	}
+	s.Ends = []Link{{Target: "A"}}
+	if r := render(t, s, "A", Vars{}); r.OwnBusy || !slices.Equal(r.Lines, []string{"Alice is off."}) {
+		t.Errorf("a listed ending's delay: %+v", r)
+	}
 	if r := render(t, s, "C", Vars{}); r.Next != "a^b" {
 		t.Errorf("a link with no text of its own is not cut: %+v", r)
 	}

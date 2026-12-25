@@ -1241,7 +1241,7 @@ pieces:
 				d = max(d-time.Duration(len(ticks)-1)*time.Second, 0)
 			}
 			r.Delay, r.Next = d, l.Target
-			if l.Reply != "" { // the busy line it shows, in brackets like any
+			if _, end := s.Ending(p.Name); l.Reply != "" && !end { // the busy line it shows, in brackets like any; none at a listed ending, which doesn't wait
 				r.Lines = append(r.Lines, "["+l.Reply+"]")
 				r.OwnBusy = true
 			}
