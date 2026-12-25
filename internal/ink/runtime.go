@@ -110,9 +110,12 @@ type core struct {
 	// endAt is the last "end" or "done" command run, for EndedAt.
 	endAt    *Object
 	safeExit bool
-	errs     []string
-	stop     EndKind
-	serial   int64
+	// tag is, inside a tag, one more than the strings open where it
+	// began, else 0: a tag's text is never output.
+	tag    int
+	errs   []string
+	stop   EndKind
+	serial int64
 
 	// The variable-change batch of one Continue.
 	batch   bool
@@ -404,6 +407,9 @@ func buildInfo(p *Program) *progInfo {
 	refused := map[string]int{}
 	p.Root.Walk(func(o *Object) bool {
 		in.objs = append(in.objs, o)
+		if p.hosted && unsupportedKind(o) == UnsupTag {
+			return true
+		}
 		switch o.Kind {
 		case KDivert:
 			if o.Call != CallNone {
@@ -445,7 +451,7 @@ func buildInfo(p *Program) *progInfo {
 // ResetGlobals does (Story.cs:160-170), and points at the start of the
 // root. It refuses programs with constructs outside the runtime:
 // functions, tunnels, threads, externals, randomness, shuffles, lists,
-// tags and the natives of later runtimes.
+// tags (but see Hosted) and the natives of later runtimes.
 func New(p *Program) (*State, error) {
 	info := p.runtime()
 	if info.refuse != nil {
@@ -687,6 +693,10 @@ func (s *State) Continue() (string, error) {
 	return text, nil
 }
 
+// maxSteps is the most steps a Continue takes, so that a story that goes
+// round in circles ends in an error.
+const maxSteps = 1_000_000
+
 // continueInternal is ContinueInternal; it reports whether a runtime
 // error other than running out stopped the play.
 func (s *State) continueInternal() (text string, failed bool) {
@@ -711,7 +721,10 @@ func (s *State) continueInternal() (text string, failed bool) {
 			}
 		}()
 		var snap *core
-		for {
+		for n := 0; ; n++ {
+			if n == maxSteps {
+				fail("no line in %d steps: a loop with no way out", maxSteps)
+			}
 			s.step()
 			if !s.c.canContinue() {
 				s.tryFollowDefaultInvisibleChoice()
@@ -735,7 +748,7 @@ func (s *State) continueInternal() (text string, failed bool) {
 						if snap == nil {
 							snap, s.spare = s.c.mark(s.spare), nil
 						}
-					} else if snap != nil {
+					} else if snap != nil && !s.p.hosted {
 						s.c.unmark()
 						s.spare, snap = snap, nil
 					}
@@ -1091,6 +1104,8 @@ func (s *State) logic(o *Object) bool {
 	case KCmd:
 		s.command(o)
 		return true
+	case KTag:
+		return true
 	case KAssign:
 		s.assign(o, s.pop())
 		return true
@@ -1194,6 +1209,10 @@ func (s *State) command(o *Object) {
 	case "void":
 		s.push(s.fresh(Value{Kind: ValVoid}))
 	case "nop":
+	case "#":
+		c.tag = 1 + c.openStrings()
+	case "/#":
+		c.tag = 0
 	default:
 		fail("unhandled control command %q", o.Text)
 	}

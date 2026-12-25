@@ -203,9 +203,8 @@ func (r *trialReport) collect(path string, dir bool) error {
 			})
 		}
 		return r.leaf(path, func() error {
-			id := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-			st, err := readStory(path, id)
-			return r.add(fileDigest(path), filepath.Base(path), id, st, err)
+			vs, _ := fileVariants(path)
+			return r.variants(path, vs)
 		})
 	}
 	entries, err := os.ReadDir(path)
@@ -263,7 +262,7 @@ func (r *trialReport) collect(path string, dir bool) error {
 			if strings.HasPrefix(e.Name(), ".") {
 				continue
 			}
-		} else if !e.Type().IsRegular() || !isTwee(e.Name()) || strings.EqualFold(filepath.Ext(p), ".txt") && !passageIn(nil, p) {
+		} else if !e.Type().IsRegular() || !isOwnStory(p) || strings.EqualFold(filepath.Ext(p), ".txt") && !passageIn(nil, p) {
 			continue
 		}
 		if err := r.collect(p, e.IsDir()); err != nil {

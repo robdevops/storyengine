@@ -1,0 +1,866 @@
+package story
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"hash/crc32"
+	"math/rand/v2"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+)
+
+// The chat format: a story whose lines are messages, "Alice: text", and
+// bracket lines, "[picture gate.png]", the same whether it is written in
+// Twee or ink. ChatEngine plays it; a ChatSource gives it the lines,
+// Twee's (chattwee.go) or a compiled ink story's. See docs/FORMAT.md.
+
+// ChatFormat is a chat story's own settings.
+type ChatFormat struct {
+	Countdown  bool `json:",omitempty"` // "show countdown: on"
+	TimeAway   bool `json:",omitempty"` // "show time away: on"
+	SkipDelays bool `json:",omitempty"` // "skip delays: on": each wait at most maxSkipped
+}
+
+// maxSkipped is the longest wait of a story with "skip delays: on".
+const maxSkipped = 5 * time.Second
+
+// ChatSource is a chat story as written: its lines, and how to play them.
+type ChatSource interface {
+	// Digest is a hash of the story: a play saved by one with another is
+	// carried over (Carry).
+	Digest() string
+	// Open starts a play, whose random picks follow seed, with the kept
+	// variables as given.
+	Open(seed uint64, kept Vars) (ChatScript, error)
+	// Restore is the play Save saved, of a story with the same Digest.
+	Restore(b []byte) (ChatScript, error)
+	// Lines are the story's lines as written, Unknown for what only
+	// playing shows.
+	Lines() []ChatLine
+	// Sites are the ids of what a play can offer, for Offered.
+	Sites() []string
+	// Check is what is wrong with the story as its format has it.
+	Check(each bool) []string
+	// HasVar reports whether an [ask] can keep its answer in name.
+	HasVar(name string) bool
+}
+
+// ChatScript is one play of a ChatSource.
+type ChatScript interface {
+	// Next is the next line, blank ones left out; ok is false at choices
+	// and at the end.
+	Next() (line string, ok bool, err error)
+	Choices() []Link // each its Text, and its Reply, if it has one of its own
+	Choose(i int) error
+	// Offered is which of the source's Sites the Choices are.
+	Offered() []string
+	// Set gives variable name the reader's answer, just after Next gave
+	// the [ask] line for it.
+	Set(name, value string) error
+	// Kept is the named variables' values, Rekeep gives them others.
+	Kept(names []string) Vars
+	Rekeep(kept Vars) error
+	Clone() ChatScript
+	Save() ([]byte, error)
+}
+
+// ChatLine is a line of a chat story as written, and where it is.
+type ChatLine struct{ Where, Text string }
+
+// Unknown stands in a ChatLine for text only playing shows.
+const Unknown = "\x01"
+
+// chatEvent is a chat story's line, read.
+type chatEvent struct {
+	kind   string // a bracket line's keyword; "say", "joined", "left", "status"
+	who    string // the speaker, chatMe the reader; "" for none
+	text   string // the message, caption, place, title, label or status
+	file   string // a picture's, voice message's or video's
+	name   string // an [ask]'s variable
+	people []string
+	wait   time.Duration // a wait's, or how far the story's clock moves
+	waits  bool          // a status that ends in a length
+	clock  int           // a [time]'s, in minutes
+}
+
+// chatMe is the reader's name before their own lines.
+const chatMe = "Me"
+
+var (
+	chatSpeaker  = regexp.MustCompile(`^([^:\[\]]{1,40}):\s+(.+)$`)
+	chatLength   = regexp.MustCompile(`^(?:[0-9]+(?:\.[0-9]+)?[smhd])+$`)
+	chatTime     = regexp.MustCompile(`^([01]?[0-9]|2[0-3]):([0-5][0-9])$`)
+	chatAsk      = regexp.MustCompile(`^\$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?$`)
+	chatAskLine  = regexp.MustCompile(`^\s*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?\]\s*$`)
+	chatAskVar   = regexp.MustCompile(`^(\s*\[ask )\$`)
+	chatKeywords = []string{"picture", "voice", "video", "location", "chat", "group", "delay", "day", "time", "later",
+		"question", "ask", "checkpoint", "ending"}
+)
+
+// chatSpan is a length as a bracket line writes it: 5s, 20m, 3h, 1h30m, 1d.
+func chatSpan(s string) (time.Duration, bool) {
+	if !chatLength.MatchString(s) {
+		return 0, false
+	}
+	d, err := parseDelay(s, 0)
+	return d, err == nil
+}
+
+// readChat reads a line of a chat story; cast tells who can speak.
+func readChat(line string, cast func(string) bool) chatEvent {
+	line = strings.TrimSpace(line)
+	who := ""
+	if m := chatSpeaker.FindStringSubmatch(line); m != nil {
+		if name := strings.TrimSpace(m[1]); name == chatMe || cast(name) {
+			who, line = name, strings.TrimSpace(m[2])
+		}
+	}
+	say := chatEvent{kind: "say", who: who, text: line}
+	if !Bracketed(line) {
+		return say
+	}
+	in := strings.TrimSpace(line[1 : len(line)-1])
+	word, rest, _ := strings.Cut(in, " ")
+	rest = strings.TrimSpace(rest)
+	title, after, colon := strings.Cut(rest, ":")
+	title, after = strings.TrimSpace(title), strings.TrimSpace(after)
+	if rest != "" {
+		switch word {
+		case "picture", "voice", "video":
+			return chatEvent{kind: word, who: who, file: title, text: after}
+		case "location":
+			return chatEvent{kind: word, who: who, text: rest}
+		}
+	}
+	if who != "" { // any other line of a speaker's is what they say
+		return say
+	}
+	if rest != "" {
+		switch word {
+		case "chat":
+			return chatEvent{kind: word, text: rest}
+		case "group":
+			e := chatEvent{kind: word, text: title}
+			if colon {
+				for n := range strings.SplitSeq(after, ",") {
+					if n = strings.TrimSpace(n); n != "" {
+						e.people = append(e.people, n)
+					}
+				}
+			}
+			return e
+		case "delay", "later":
+			d, _ := chatSpan(rest) // Check says so where it is none
+			return chatEvent{kind: word, wait: d}
+		case "time":
+			if m := chatTime.FindStringSubmatch(rest); m != nil {
+				h, _ := strconv.Atoi(m[1])
+				min, _ := strconv.Atoi(m[2])
+				return chatEvent{kind: word, clock: h*60 + min}
+			}
+		case "day", "question", "checkpoint":
+			return chatEvent{kind: word, text: rest}
+		case "ask":
+			if m := chatAsk.FindStringSubmatch(rest); m != nil {
+				return chatEvent{kind: word, name: m[1], text: strings.TrimSpace(m[2])}
+			}
+		case "ending":
+			return chatEvent{kind: word, name: title, text: after}
+		}
+	}
+	for _, move := range []string{"joined", "left"} {
+		if name, ok := strings.CutSuffix(in, " "+move); ok && (move == "joined" || cast(strings.TrimSpace(name))) {
+			return chatEvent{kind: move, name: strings.TrimSpace(name), text: in}
+		}
+	}
+	e := chatEvent{kind: "status", text: in}
+	if i := strings.LastIndex(in, " "); i > 0 {
+		if d, ok := chatSpan(in[i+1:]); ok {
+			e.text, e.wait, e.waits = strings.TrimSpace(in[:i]), d, true
+		}
+	}
+	return e
+}
+
+// ChatEngine is the Engine of a story in the chat format.
+type ChatEngine struct {
+	src    ChatSource
+	conf   ChatFormat
+	kept   []string // the variables the story keeps
+	cast   []string // who the story's [chat], [group] and [joined] lines name
+	chats  []string // the chats it opens
+	ends   []string // its endings' titles
+	labels []string // its checkpoints'
+	pics   []string // its pictures, voice messages and videos
+	voices []string
+	videos []string
+	// Media says what is wrong with a file of the story's, "picture",
+	// "voice" or "video", for Check; "" if nothing. Nil if the story has
+	// no media folder.
+	Media func(kind, file string) string
+}
+
+var _ Engine = (*ChatEngine)(nil)
+
+// NewChat is a story in the chat format from src, with settings, each a
+// line as StorySettings has it.
+func NewChat(title string, settings []string, src ChatSource) *Story {
+	s := &Story{Title: title, Start: EngineStart, Passages: map[string]*Passage{}, chat: true}
+	s.Checkpoints = []Link{{Text: startLabel, Target: s.Start}}
+	for _, l := range settings {
+		s.setting(l)
+	}
+	s.chatEngine(src)
+	return s
+}
+
+// chatEngine makes s, a story in the chat format, play src.
+func (s *Story) chatEngine(src ChatSource) {
+	s.Chat = &s.chatConf
+	e := &ChatEngine{src: src, conf: s.chatConf, kept: s.Kept}
+	groups := map[string]bool{}
+	add := func(list *[]string, name string) {
+		if name != "" && !strings.Contains(name, Unknown) && !slices.Contains(*list, name) {
+			*list = append(*list, name)
+		}
+	}
+	nobody := func(string) bool { return false }
+	lines := src.Lines()
+	for _, l := range lines {
+		switch ev := readChat(l.Text, nobody); ev.kind {
+		case "group":
+			groups[ev.text] = true
+			add(&e.chats, ev.text)
+			for _, n := range ev.people {
+				add(&e.cast, n)
+			}
+		case "joined":
+			add(&e.cast, ev.name)
+		}
+	}
+	for _, l := range lines {
+		if ev := readChat(l.Text, nobody); ev.kind == "chat" {
+			add(&e.chats, ev.text)
+			if !groups[ev.text] {
+				add(&e.cast, ev.text)
+			}
+		}
+	}
+	for _, l := range lines {
+		switch ev := readChat(l.Text, e.speaks); ev.kind {
+		case "picture":
+			add(&e.pics, ev.file)
+		case "voice":
+			add(&e.voices, ev.file)
+		case "video":
+			add(&e.videos, ev.file)
+		case "ending":
+			add(&e.ends, ev.name)
+		case "checkpoint":
+			add(&e.labels, ev.text)
+		}
+	}
+	for _, t := range e.ends {
+		s.Ends = append(s.Ends, Link{Text: t, Target: chatEnd + t})
+	}
+	s.BusyOwn, s.BusyAlways = true, false
+	s.Engine = e
+}
+
+// speaks reports whether name is one the story gives a speaker.
+func (e *ChatEngine) speaks(name string) bool { return slices.Contains(e.cast, name) }
+
+// chatEnd starts an ending's id, then its title: "" for an end with no
+// [ending] line.
+const chatEnd = "\x01end:"
+
+// chatStep is a step of a play's way through its story: a choice taken,
+// an answer typed, or a number of waits and cuts gone past.
+type chatStep struct {
+	Choice int    `json:"c,omitempty"` // from 1
+	Text   string `json:"t,omitempty"` // the choice's text
+	Answer string `json:"a,omitempty"`
+	Goes   int    `json:"g,omitempty"`
+}
+
+// chatState is a play of a chat story, its State.
+type chatState struct {
+	Digest string              `json:"d"`
+	Seed   uint64              `json:"seed"`
+	Start  Vars                `json:"start,omitempty"` // the kept variables it started with
+	Path   []chatStep          `json:"path,omitempty"`
+	Script json.RawMessage     `json:"s"`
+	Open   []string            `json:"open,omitempty"` // the choices on offer
+	Ask    string              `json:"ask,omitempty"`  // the variable of the question on offer
+	Mark   string              `json:"mark,omitempty"` // the checkpoint the next Step enters
+	Chat   string              `json:"chat,omitempty"` // the chat its lines are in
+	Last   string              `json:"last,omitempty"` // who spoke last
+	Groups map[string][]string `json:"groups,omitempty"`
+	Day    string              `json:"day,omitempty"`
+	Clock  int                 `json:"clock,omitempty"` // the story's own, in seconds from its first midnight
+
+	script ChatScript
+}
+
+// chatBudget is the most lines one Step reads.
+const chatBudget = 10000
+
+// Step is Engine's.
+func (e *ChatEngine) Step(state []byte, target string, vars Vars) (Turn, error) {
+	st, err := e.enter(state, target, vars)
+	if err != nil {
+		return Turn{}, err
+	}
+	t, _, err := e.play(st, target, vars)
+	return t, err
+}
+
+// enter is the play saved as state, on this build, or a new one.
+func (e *ChatEngine) enter(state []byte, target string, vars Vars) (*chatState, error) {
+	if state == nil || target == EngineStart {
+		return e.start(rand.Uint64(), vars)
+	}
+	st, err := e.load(state)
+	if err == nil && st.Digest != e.src.Digest() {
+		var exact bool
+		if st, exact, _ = e.replay(st); !exact {
+			err = ErrChanged
+		}
+	}
+	return st, err
+}
+
+// start is a new play.
+func (e *ChatEngine) start(seed uint64, kept Vars) (*chatState, error) {
+	script, err := e.src.Open(seed, keptOf(e.kept, kept))
+	if err != nil {
+		return nil, err
+	}
+	return &chatState{Digest: e.src.Digest(), Seed: seed, Start: script.Kept(e.kept), script: script}, nil
+}
+
+// load reads state; the script of one of another build is left out.
+func (e *ChatEngine) load(state []byte) (*chatState, error) {
+	st := &chatState{}
+	if err := json.Unmarshal(state, st); err != nil {
+		return nil, malformed("a saved play that can't be read", "a saved play of a chat story: %v", err)
+	}
+	if st.Digest != e.src.Digest() {
+		return st, nil
+	}
+	var err error
+	st.script, err = e.src.Restore(st.Script)
+	return st, err
+}
+
+// save is st as Step gives it out.
+func (st *chatState) save() ([]byte, error) {
+	b, err := st.script.Save()
+	if err != nil {
+		return nil, err
+	}
+	st.Script = b
+	return json.Marshal(st)
+}
+
+// play takes target from st and reads on to where the play next stops:
+// the Turn, and which of the story's Sites it offers.
+func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []string, error) {
+	said := ""
+	switch i, isChoice := choiceOf(target); {
+	case target == EngineStart:
+	case isChoice:
+		if i >= len(st.Open) {
+			return Turn{}, nil, ErrChanged
+		}
+		said = st.Open[i]
+		st.Path = append(st.Path, chatStep{Choice: i + 1, Text: said})
+		if err := st.script.Choose(i); err != nil {
+			return Turn{}, nil, err
+		}
+	case st.Ask != "":
+		a, _ := vars[st.Ask].(string)
+		st.Path = append(st.Path, chatStep{Answer: a})
+		if err := st.script.Set(st.Ask, unbracketed.Replace(a)); err != nil {
+			return Turn{}, nil, err
+		}
+	default:
+		if n := len(st.Path); n > 0 && st.Path[n-1].Goes > 0 {
+			st.Path[n-1].Goes++
+		} else {
+			st.Path = append(st.Path, chatStep{Goes: 1})
+		}
+	}
+	var t Turn
+	if st.Mark != "" {
+		if target != EngineGo { // gone back to: with what the story kept since
+			if err := st.script.Rekeep(keptOf(e.kept, vars)); err != nil {
+				return Turn{}, nil, err
+			}
+		}
+		before := *st
+		before.Path = before.Path[:len(before.Path)-1]
+		if n := st.Path[len(st.Path)-1].Goes; n > 1 {
+			before.Path = append(slices.Clone(before.Path), chatStep{Goes: n - 1})
+		}
+		b, err := before.save()
+		if err != nil {
+			return Turn{}, nil, err
+		}
+		t.Mark = &Mark{ID: e.markID(st.Mark), Label: st.Mark, State: b, Vars: st.script.Kept(e.kept)}
+	}
+	st.Open, st.Ask, st.Mark = nil, "", ""
+	sites, err := e.read(st, &t, said)
+	if err != nil {
+		return Turn{}, nil, err
+	}
+	t.Vars = st.script.Kept(e.kept)
+	if t.State, err = st.save(); err != nil {
+		return Turn{}, nil, err
+	}
+	return t, sites, nil
+}
+
+// shown is text without control characters, which mark a line as a play
+// keeps it.
+func shown(text string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\t':
+			return 0x20
+		case unicode.IsControl(r):
+			return -1
+		}
+		return r
+	}, text)
+}
+
+// unbracketed is an answer as the story has it: with no square brackets,
+// so that none makes a bracket line.
+var unbracketed = strings.NewReplacer("[", "(", "]", ")", "\n", " ")
+
+// choiceOf is the choice target takes, from 0, if it takes one.
+func choiceOf(target string) (int, bool) {
+	n, ok := strings.CutPrefix(target, "\x01c")
+	if !ok || !plainNumber(n) {
+		return 0, false
+	}
+	i, err := strconv.Atoi(n)
+	return i, err == nil
+}
+
+// markID is the id of the checkpoint labelled label: its place among the
+// story's, or, for one whose label only playing shows, a number of its own.
+func (e *ChatEngine) markID(label string) string {
+	if i := slices.Index(e.labels, label); i >= 0 {
+		return EngineDay(i + 1)
+	}
+	return EngineDay(maxPassages + int(crc32.ChecksumIEEE([]byte(label))%100_000_000))
+}
+
+// read reads st's lines into t up to a wait, a question, choices, a
+// checkpoint or the end. said is the choice just taken, whose own line,
+// if it is the next, was posted with it (reply).
+func (e *ChatEngine) read(st *chatState, t *Turn, said string) (sites []string, err error) {
+	t.Place = EngineGo
+	add := func(text string) int {
+		t.Lines = append(t.Lines, text)
+		return len(t.Lines) - 1
+	}
+	for range chatBudget {
+		line, ok, err := st.script.Next()
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			cs := st.script.Choices()
+			if len(cs) == 0 {
+				t.End, t.Place = true, chatEnd
+				return nil, nil
+			}
+			for i, c := range cs {
+				c.Text, c.Reply = shown(c.Text), shown(c.Reply)
+				st.Open = append(st.Open, c.Text)
+				t.Choices = append(t.Choices, Link{Text: c.Text, Target: EngineChoice(i), Choice: true, Reply: e.reply(st, i, c)})
+			}
+			return st.script.Offered(), nil
+		}
+		line = shown(line)
+		ev := readChat(line, func(n string) bool { return e.speaks(n) || st.inChat(n) })
+		if said != "" {
+			_, own := ownLine(ev, said)
+			said = ""
+			if own {
+				continue
+			}
+		}
+		st.Clock += int(ev.wait / time.Second)
+		switch ev.kind {
+		case "say", "picture", "voice", "video", "location":
+			e.message(st, t, ev, add)
+		case "chat", "group":
+			st.enterChat(ev)
+		case "joined":
+			if st.Groups[st.Chat] != nil && !st.inChat(ev.name) {
+				st.Groups[st.Chat] = append(st.Groups[st.Chat], ev.name)
+			}
+			add("[" + ev.text + "]")
+		case "left":
+			if g := st.Groups[st.Chat]; g != nil {
+				st.Groups[st.Chat] = slices.DeleteFunc(g, func(n string) bool { return n == ev.name })
+			}
+			add("[" + ev.text + "]")
+		case "day":
+			st.Day = ev.text
+			add("[" + ev.text + "]")
+		case "question":
+			add(ev.text)
+		case "time": // the next time it is that late
+			day := st.Clock / 86400
+			if now := st.Clock % 86400; ev.clock*60 < now {
+				day++
+			}
+			st.Clock = day*86400 + ev.clock*60
+		case "later":
+		case "delay", "status":
+			if ev.kind == "status" {
+				add("[" + ev.text + "]")
+				if !ev.waits {
+					continue
+				}
+				t.OwnBusy = true
+			}
+			t.Delay, t.Next = ev.wait, EngineGo
+			if e.conf.SkipDelays {
+				t.Delay = min(t.Delay, maxSkipped)
+			}
+			return nil, nil
+		case "ask":
+			st.Ask = ev.name
+			t.Input = &Input{Var: ev.name, Text: ev.text, Target: EngineGo, Ask: ev.text, Reply: "$" + ev.name}
+			return nil, nil
+		case "checkpoint":
+			st.Mark, t.Next = ev.text, EngineGo
+			return nil, nil
+		case "ending":
+			if ev.text != "" {
+				add(ev.text)
+			}
+			t.End, t.Place = true, chatEnd+ev.name
+			return nil, nil
+		}
+	}
+	t.End, t.Place = true, EngineRanOut
+	return nil, nil
+}
+
+// inChat reports whether name is in a group of the play's.
+func (st *chatState) inChat(name string) bool {
+	for _, g := range st.Groups {
+		if slices.Contains(g, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// enterChat goes to the chat a [chat] or [group] line names.
+func (st *chatState) enterChat(ev chatEvent) {
+	st.Chat = ev.text
+	if ev.kind == "group" && (ev.people != nil || st.Groups[ev.text] == nil) {
+		if st.Groups == nil {
+			st.Groups = map[string][]string{}
+		}
+		st.Groups[ev.text] = append([]string{}, ev.people...)
+	}
+	switch g := st.Groups[ev.text]; {
+	case g == nil:
+		st.Last = ev.text
+	case !slices.Contains(g, st.Last):
+		st.Last = ""
+	}
+}
+
+// message adds a message to t: named after its speaker, and, in a group
+// of a story with more than one chat, the group's name.
+func (e *ChatEngine) message(st *chatState, t *Turn, ev chatEvent, add func(string) int) {
+	who, text := ev.who, ev.text
+	switch {
+	case who != "":
+	case ev.kind != "say" && st.Last != "":
+		who = st.Last
+	case len(e.cast) == 1:
+		who = e.cast[0]
+	}
+	if ev.kind == "location" {
+		text = "📍 " + text
+	}
+	if who != "" && who != chatMe {
+		st.Last = who
+	}
+	named := func(text string) string {
+		if who != "" && who != chatMe {
+			text = strings.TrimSpace("**" + who + ":** " + text)
+		}
+		if st.Groups[st.Chat] != nil && len(e.chats) > 1 && who != "" && who != chatMe {
+			text = "[" + st.Chat + "] " + text
+		}
+		return text
+	}
+	i := add(named(text))
+	if who == chatMe {
+		t.Player = put(t.Player, i, true)
+	}
+	if ev.file == "" {
+		return
+	}
+	switch ev.kind {
+	case "picture":
+		t.Pictures = put(t.Pictures, i, ev.file)
+	case "voice":
+		t.Audio = put(t.Audio, i, ev.file)
+	case "video":
+		t.Videos = put(t.Videos, i, Video{File: ev.file, Text: named(text)})
+	}
+	if text == "" {
+		t.Without = put(t.Without, i, named("["+chatMedia[ev.kind]+"]"))
+	}
+}
+
+// chatMedia is what a message with no caption says in place of a file
+// that can't be posted.
+var chatMedia = map[string]string{"picture": "picture", "voice": "voice message", "video": "video"}
+
+// put is m with v at i, made if it is nil.
+func put[T any](m map[int]T, i int, v T) map[int]T {
+	if m == nil {
+		m = map[int]T{}
+	}
+	m[i] = v
+	return m
+}
+
+// reply is what the reader says on taking choice i, text: the story's
+// next line, if it is their own and has the choice's text in it; else
+// the text.
+func (e *ChatEngine) reply(st *chatState, i int, l Link) string {
+	s := st.script.Clone()
+	if s.Choose(i) == nil {
+		if line, ok, err := s.Next(); ok && err == nil {
+			if r, own := ownLine(readChat(shown(line), e.speaks), l.Text); own {
+				return r
+			}
+		}
+	}
+	return l.Said()
+}
+
+// ownLine is the line ev, the first after choice text is taken, if it is
+// the reader's saying of it: a "Me:" line with the text in it.
+func ownLine(ev chatEvent, text string) (string, bool) {
+	if ev.kind != "say" || ev.who != chatMe {
+		return "", false
+	}
+	said, words := chatWords(ev.text), chatWords(text)
+	if words == "  " { // no letters: an emoji, say
+		return ev.text, strings.Contains(ev.text, strings.TrimSpace(text))
+	}
+	return ev.text, strings.Contains(said, words)
+}
+
+// chatWords is the words of t, in lower case, a space around each.
+func chatWords(t string) string {
+	return " " + strings.Join(strings.FieldsFunc(strings.ToLower(t), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r)
+	}), " ") + " "
+}
+
+// Carry is Engine's.
+func (e *ChatEngine) Carry(state []byte) ([]byte, bool, *Mark, error) {
+	st, err := e.load(state)
+	if err != nil {
+		return nil, false, nil, err
+	}
+	if st.Digest == e.src.Digest() {
+		return state, true, nil, nil
+	}
+	now, exact, at := e.replay(st)
+	if !exact {
+		return nil, false, at, nil
+	}
+	b, err := now.save()
+	return b, err == nil, nil, err
+}
+
+// replay plays old, a play of another build, again on this one: exact
+// when each choice it took is still offered where it took it, by its
+// text, or, where none says so, by its place among as many; at is the
+// last checkpoint passed. Waits put in or left out since don't matter.
+func (e *ChatEngine) replay(old *chatState) (now *chatState, exact bool, at *Mark) {
+	st, err := e.start(old.Seed, old.Start)
+	if err != nil {
+		return nil, false, nil
+	}
+	var t Turn
+	do := func(target string, vars Vars) bool {
+		t, _, err = e.play(st, target, vars)
+		if err == nil && t.Mark != nil {
+			at = t.Mark
+		}
+		return err == nil
+	}
+	if !do(EngineStart, nil) {
+		return nil, false, nil
+	}
+	reach := func() bool { // past the waits before a question
+		for range chatBudget {
+			if t.Next != EngineGo {
+				return !t.End
+			}
+			if !do(EngineGo, nil) {
+				return false
+			}
+		}
+		return false
+	}
+	for i, step := range old.Path {
+		switch {
+		case step.Goes > 0:
+			if i < len(old.Path)-1 {
+				continue // reach goes past them
+			}
+			for n := 0; n < step.Goes && t.Next == EngineGo; n++ {
+				if !do(EngineGo, nil) {
+					return nil, false, at
+				}
+			}
+		case step.Choice > 0:
+			if !reach() || len(t.Choices) == 0 {
+				return nil, false, at
+			}
+			k := slices.Index(st.Open, step.Text)
+			if k < 0 {
+				k = step.Choice - 1
+			}
+			if k >= len(st.Open) || !do(EngineChoice(k), nil) {
+				return nil, false, at
+			}
+		default:
+			if !reach() || t.Input == nil || !do(EngineGo, Vars{t.Input.Var: step.Answer}) {
+				return nil, false, at
+			}
+		}
+	}
+	if (old.Open != nil || old.Ask != "") && !reach() {
+		return nil, false, at
+	}
+	// The question it has open must be this one, its choices in their places.
+	if old.Ask != st.Ask || len(old.Open) != len(st.Open) {
+		return nil, false, at
+	}
+	for i, c := range old.Open {
+		if k := slices.Index(st.Open, c); k >= 0 && k != i {
+			return nil, false, at
+		}
+	}
+	if old.Mark != "" && st.Mark == "" {
+		return nil, false, at
+	}
+	return st, true, at
+}
+
+// Has is Engine's.
+func (e *ChatEngine) Has(id string) bool {
+	return EngineToken(id) || id == EngineRanOut || strings.HasPrefix(id, chatEnd)
+}
+
+// Endings is Engine's: the titles of the story's [ending] lines, or, in
+// one with none, its end.
+func (e *ChatEngine) Endings() []string {
+	if len(e.ends) == 0 {
+		return []string{chatEnd}
+	}
+	out := make([]string, len(e.ends))
+	for i, t := range e.ends {
+		out[i] = chatEnd + t
+	}
+	return out
+}
+
+// Sites is Engine's.
+func (e *ChatEngine) Sites() []string { return e.src.Sites() }
+
+// Assets is Engine's.
+func (e *ChatEngine) Assets() (pictures, sounds []string) { return e.pics, e.voices }
+
+// Run is Engine's.
+func (e *ChatEngine) Run(rng *rand.Rand, limit int, kept Vars) (r RunResult) {
+	st, err := e.start(rng.Uint64(), kept)
+	target, vars := EngineStart, kept
+	r.Counts = map[string]int{}
+	for range limit {
+		if err != nil {
+			r.Err = err
+			return r
+		}
+		var t Turn
+		var sites []string
+		if t, sites, err = e.play(st, target, vars); err != nil {
+			continue
+		}
+		r.Kept, target, vars = t.Vars, EngineGo, Answered(t)
+		switch {
+		case t.End && t.Place == EngineRanOut:
+			r.Err = malformed("no end of lines", "a chat story read %d lines with no wait or question", chatBudget)
+			return r
+		case t.End:
+			r.End = t.Place
+			if t.Place == chatEnd {
+				r.Counts["ends with no [ending] line"]++
+			}
+			return r
+		case len(t.Choices) > 0:
+			r.Offered = append(r.Offered, sites...)
+			r.Counts["choices"]++
+			target = EngineChoice(rng.IntN(len(t.Choices)))
+		case t.Input != nil:
+			r.Counts["typed answers"]++
+		case t.Delay > 0:
+			r.Counts["waits"]++
+		}
+	}
+	r.Stuck = true
+	return r
+}
+
+// chatDigest is a hash of parts.
+func chatDigest(parts ...string) string {
+	h := sha256.New()
+	for _, p := range parts {
+		fmt.Fprintf(h, "%d\x00%s", len(p), p)
+	}
+	return hex.EncodeToString(h.Sum(nil))[:16]
+}
+
+// keptOf is the variables of v named in kept.
+func keptOf(kept []string, v Vars) Vars {
+	out := Vars{}
+	for _, k := range kept {
+		if x, ok := v[k]; ok {
+			out[k] = x
+		}
+	}
+	return out
+}
+
+// Videos is every video the story can play, once each.
+func (e *ChatEngine) Videos() []string { return slices.Clone(e.videos) }
+
+// Cast is who can speak in the story.
+func (e *ChatEngine) Cast() []string { return slices.Clone(e.cast) }

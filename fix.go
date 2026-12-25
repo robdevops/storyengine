@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -194,6 +195,7 @@ type fixSet struct {
 	keyed      map[string]string                 // a Unity story's fixed texts, by key
 	base       string                            // the story is that language's, translated: the package has none in its own
 	made       bool                              // the story is the English one, translated: the package has none in its language
+	from       string                            // an author's own file (fixown.go) that has the texts with no fix, by name; "" for a package's
 
 	once    sync.Once
 	files   map[string][]byte // the fixed files, by path
@@ -202,6 +204,9 @@ type fixSet struct {
 	broken  string // why the fix file can't be used, "" if it can
 	applied bool
 }
+
+// own reports whether f is a translation of an author's own story file.
+func (f *fixSet) own() bool { return f.from != "" }
 
 // fixCounts counts the fixes applied, and those skipped, by why.
 type fixCounts struct {
@@ -237,16 +242,25 @@ func (f *fixSet) report() (string, bool) {
 	c := f.counts
 	kind, more := "fixes", ""
 	if f.base != "" {
-		kind, more = "translation", fmt.Sprintf("; the rest as in the package's %s", f.base)
+		kind, more = "translation", fmt.Sprintf("; the rest as in %s", cmp.Or(f.from, "the package's "+f.base))
 	}
 	if f.made {
 		kind = "translation"
 		if f.missing > 0 {
-			more = fmt.Sprintf("; %d texts not translated, left in English", f.missing)
+			more = fmt.Sprintf("; %d texts not translated, left %s", f.missing, cmp.Or(f.leftAs(), "in English"))
 		}
 	}
 	return fmt.Sprintf("%s %s: %d applied, %d skipped (%d changed source, %d unknown id, %d code mismatch, %d other)%s",
 		kind, f.lang, c.applied, c.skipped(), c.changed, c.unknown, c.code, c.other, more), c.skipped()+f.missing > 0
+}
+
+// leftAs is how a text an author's translation leaves out is, "" for a
+// package's.
+func (f *fixSet) leftAs() string {
+	if f.own() {
+		return "as in " + f.from
+	}
+	return ""
 }
 
 // apply reads the fix file and applies its fixes, once.
@@ -975,11 +989,13 @@ func fixStamp(args []string, out io.Writer) int {
 	paths := slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "-check" })
 	if len(paths) != 2 || slices.ContainsFunc(paths, func(a string) bool { return strings.HasPrefix(a, "-") }) {
 		fmt.Fprint(out, `usage: storyengine fixstamp [-check] [-q] PACKAGE FIXFILE
+       storyengine fixstamp [-check] [-q] STORYFILE FIXFILE
 
 Fills in or refreshes the "en" fingerprint of each fix in FIXFILE, a fix
 file (PACKAGE.fix.XX.json) for the story in PACKAGE, from the package's
-English, and rewrites FIXFILE in place, in its own order. It
-prints counts only: fixes stamped, already up to date, and with an id the
+English, and rewrites FIXFILE in place, in its own order. For your own
+story, STORYFILE is its Twee file, or its ink exported to JSON, and
+FIXFILE its translation (STORYFILE.fix.XX.json). It prints counts only: fixes stamped, already up to date, and with an id the
 English doesn't have, which are left as they are. With -check it changes
 nothing, and exits 1 if any fix needs stamping or has an unknown id.
 On a terminal it shows its progress on stderr, a bar on one line,
@@ -1006,8 +1022,15 @@ stderr not a terminal, shows none. See docs/FORMAT.md.
 		return 1
 	}
 	bar.Stage("reading "+filepath.Base(pkg), 0, fixStampReadShare)
-	vs, _ := packageVariants(pkg)
-	i := englishOf(vs)
+	var vs []variant
+	i := 0
+	if st, err := os.Stat(pkg); err == nil && !st.IsDir() && !isPackage(pkg) && isOwnStory(pkg) { // an author's file, in whatever language
+		vs, _ = fileVariants(pkg)
+		i = slices.IndexFunc(vs, func(v variant) bool { return v.fix == nil })
+	} else {
+		vs, _ = packageVariants(pkg)
+		i = englishOf(vs)
+	}
 	if i < 0 {
 		fmt.Fprintf(out, "%s: no story in English with text a fix file can name in it\n", pkg)
 		return 1

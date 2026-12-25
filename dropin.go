@@ -129,7 +129,7 @@ func droppedIn(dir string, apps map[string]string, report ...func(error)) ([]dro
 	for _, e := range entries {
 		id := strings.ToLower(e.Name())
 		if !e.IsDir() {
-			if !isTwee(id) {
+			if !isOwnStory(filepath.Join(dir, e.Name())) {
 				continue
 			}
 			id = strings.TrimSuffix(id, filepath.Ext(id))

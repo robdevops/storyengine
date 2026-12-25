@@ -27,6 +27,10 @@ Heading out now. Back soon.
 It caught! The lights are coming back on.
 ```
 
+A story can also be written as a chat, with pictures, groups and waits
+on lines of their own, in Twee or in ink: see [The chat
+format](#the-chat-format).
+
 ## Passages
 
 - **`:: Name`** starts a passage. Anything after the name in `[tags]` or
@@ -1364,6 +1368,244 @@ A build with no `.dll` in `Managed/` whose IL2CPP code can't be
 copied, as it has no IL2CPP metadata, its native library is missing, or
 it is of a kind storyengine can't read (32-bit, Windows or macOS), is
 not supported: slim says so, and writes nothing.
+
+## The chat format
+
+A story told as a chat: each line is a message, `Alice: text`, or a
+line in square brackets for the rest, a picture, a wait, an ending. The
+lines are the same in Twee, so in Twine, and in
+[ink](https://www.inklestudios.com/ink/), so in Inky.
+
+In Twee, `format: chat` in `StorySettings` turns it on; with no such
+line, nothing below applies to a story.
+
+```
+:: StoryTitle
+Night walk
+
+:: StorySettings
+format: chat
+
+:: Start
+[chat Alice]
+[day Day 1, evening]
+Alice: Are you awake?
+[picture gate.png: Look at this!]
+[[Some hedgehog, surely]]
+[[Go and see|Go]]
+
+:: Some hedgehog, surely
+Alice: Its lantern is lit, though.
+[Alice is asleep 8h]
+[ending A quiet night: Nothing happened.]
+
+:: Go
+Me: Go and see. I'll stay on the line.
+[Alice is busy 20m]
+[group Garden keepers: Alice, Bob]
+Bob: Who left the gate open?
+[ending Three keepers]
+```
+
+In ink, the settings are tags that open the file, `title` its
+title:
+
+```
+# title: Night walk
+# format: chat
+
+[chat Alice]
+Alice: Are you awake?
+* [Some hedgehog, surely] -> quiet
+* [Go and see] -> go
+
+== quiet
+Alice: Its lantern is lit, though.
+[ending A quiet night: Nothing happened.]
+-> END
+
+== go
+Me: Go and see. I'll stay on the line.
+[ending Three keepers]
+-> END
+```
+
+### Messages and bracket lines
+
+| Line | What it does |
+|---|---|
+| `Alice: Are you awake?` | A message. A name is a speaker's only if a `chat`, `group` or `joined` line anywhere in the story has it; before any other, the line is text |
+| `Me: Fetching my torch.` | The reader's own message |
+| `[picture gate.png]`, `[picture gate.png: Look!]` | A picture, and its caption. From whoever spoke last, or, after a name (`Bob: [picture gate.png]`), from them; so for the next three |
+| `[voice steps.mp3]` | A voice message |
+| `[video fox.mp4]` | A video; it can have a caption, as a picture can |
+| `[location North gate]` | A place on the map |
+| `[chat Alice]` | What follows is in the private chat with Alice |
+| `[group Garden keepers: Alice, Bob]` | What follows is in that group, of those people. Later, `[group Garden keepers]` goes back to it |
+| `[Bob joined]`, `[Bob left]` | Someone comes into the group, or goes |
+| `[delay 8s]` | A wait with nothing shown |
+| `[Alice is busy 20m]` | A status, shown while it waits: any words that end in a length |
+| `[Alice is offline]` | A status with no length: shown, with no wait |
+| `[day Day 2, evening]` | A new day, shown |
+| `[time 21:14]`, `[later 3h]` | Sets the story's own clock, or moves it on, with no wait. Waits move it too. The bots don't show the clock |
+| `[question Did you have the key?]` | A question, shown over the choices below it |
+| `[ask pet Name the hedgehog]` | Asks for a typed answer, kept in `$pet` (in ink, `pet`) |
+| `[checkpoint Day 2]` | A place an ending can go back to |
+| `[ending Still on: Nobody found out.]` | An ending: its title, and its last words, if any |
+
+- **Lengths** are `5s`, `20m`, `3h`, `1h30m`, `1d`, up to 30 days.
+- **The words that start a line** (`picture`, `chat`, `ending`) are
+  English in every language, in small letters. A status can be in any:
+  `[signal lost 5m]`.
+- **Choices** are the format's own: Twee's links, ink's `*` and `+`.
+  The one picked is posted as the reader's message; if the next line is
+  a `Me:` line with the choice's words in it, that line is posted
+  in its place. Square brackets in a typed answer become round ones.
+- **An end with no `[ending]` line** counts as an ending of its own only
+  if the story has no `[ending]` line at all.
+- In Twee, everything else in this file that isn't about who speaks still
+  works: variables, `<<if>>`, links that wait, `StoryCheckpoints`,
+  `StoryEndings`. `StorySpeakers` and `default speaker` are ignored.
+
+### Settings
+
+Lines of `StorySettings`, or tags that open an ink file. The
+others of `StorySettings`, like `kept` and `released`, work in both. All
+three are off unless `on`:
+
+- `skip delays: on`: no wait is over 5 seconds. The story's own clock
+  still moves by the whole length.
+- `show countdown: on`, `show time away: on`: for a player that shows how
+  long a wait has left, or how long the reader was away. The bots don't.
+
+### Files
+
+```
+stories/night-walk/
+  night-walk_en.twee      or night-walk_en.json, exported from Inky
+  night-walk_de.twee
+  media/
+    gate.png
+    gate_de.png           shown in the German story in place of gate.png
+    steps.mp3
+```
+
+A story can also be a file in the stories folder itself, but give one
+with media its own folder, as all stories there share one `media`.
+
+- **Pictures** are PNG or JPEG files up to 2 MB, **voice messages** MP3
+  files up to 2 MB, and **videos** MP4 files, up to what the chat service
+  takes. A file missing, too large or of another kind is left out: its
+  caption is posted alone, or `[picture]` if it has none, and the log
+  says why. Only files in `media` are read.
+- **From Twine**, use *Build → Export As Twee* (Twine 2.4 or later). The
+  file starts at the passage Twine marks as the start, unless one is
+  named `Start`.
+- **From Inky**, use *File → Export to JSON*. A `.json` file that
+  isn't an exported ink story is ignored. storyengine plays knots,
+  stitches, choices, gathers, variables, conditions, sequences and
+  cycles; it doesn't play functions, tunnels, threads, lists, shuffles,
+  `RANDOM` or external functions, and `storyengine check` says so of a
+  story that has them. Of a Twee and an ink file with one name, the Twee
+  one is read.
+
+### Characters to take care with
+
+Square brackets, colons and letters with accents are safe in both
+editors. In Twine, a line can't start with `::`, and what looks like a
+macro (`<<`) or a link (`[[`) is one. In ink, some characters have a
+meaning of their own; write a `\` before each to show it:
+
+| In a line | ink reads it as | Write |
+|---|---|---|
+| `#` | the start of a tag, not shown | `\#` |
+| `//` | a comment: it cuts a web address short | `\/\/` |
+| `\|` | an error, but in `{ }` | `\\|` |
+| `{`, `}` | code | `\{`, `\}` |
+| `->` | a jump to a knot | `\->` |
+| `*`, `+`, `-`, `~` as the first character | a choice, a gather, code | `\*`, `\+`, `\-`, `\~` |
+
+A line can't start with `==`, `TODO:`, `INCLUDE` or `VAR`, even with a
+`\`; with a speaker's name before them, it can.
+
+- **A choice's square brackets** are ink's: `* [Go and see]` shows the
+  words on the button. `* Go and see` does as well, and is not posted
+  twice.
+- **An answer's variable** has to be declared: `VAR pet = ""` for
+  `[ask pet Name the hedgehog]`.
+
+### Translations
+
+Either of these, in Twee and in ink. The story is listed once, with a
+button for each language.
+
+**A story file for each language**, `night-walk_en.twee` and
+`night-walk_de.twee`, each with the same title (see
+[Languages](#languages)).
+
+**A translation file** beside the story's file, named after the whole of
+its name: `night-walk_en.twee.fix.fr.json`.
+
+```json
+{"lang": "fr", "kind": "translation", "fixes": [
+  {"id": "T:Start#2", "en": "…", "text": "Alice: Tu dors ?"},
+  {"id": "T:Start#4", "en": "…", "text": "[[Un hérisson, sûrement|Some hedgehog, surely]]"}
+]}
+```
+
+It works as [a package's](#fix-files-corrections-and-translations-of-a-packages-text)
+does, with the same ids, `en` and `base`. What differs:
+
+- `T:Start#2` is the third line of the passage `Start`: lines count
+  from 0, empty ones left out. In ink it is the third piece of text of
+  that knot, its choices' and tags' counted too, and `T:#N` is one of
+  the text before the first knot.
+- `en` is the fingerprint of the line in the story's file, whatever
+  language that is in. `storyengine fixstamp night-walk_en.twee
+  night-walk_en.twee.fix.fr.json` fills them in. A line with no
+  translation, or changed since, stays as it is in the story's file, and
+  `storyengine check` says how many do.
+- A bracket line keeps its first word, its file, its variable and its
+  length: only a caption, a title, a name of a group or a status can
+  change.
+- The story's file must name its language (`_en`), and a story file in a
+  language is used over a translation into it. Only `"kind":
+  "translation"` works: to correct a line, change the story itself.
+- `STORY_TRANSLATIONS` can't fetch one: its index names game packages
+  only.
+
+### What readers see
+
+In a chat, on Signal, Telegram, Discord or Slack:
+
+| In the story | Posted |
+|---|---|
+| A message in a private chat | `**Alice:** Are you awake?` |
+| A message in a group | `[Garden keepers] **Bob:** Who left the gate open?`, with no group name if the story has only that chat |
+| A picture, a video | The picture or video, with its caption |
+| A voice message | A voice message; on Slack, an audio file |
+| A place | `**Alice:** 📍 North gate` |
+| A status, who joined or left, a day | A line of its own in italics, `[Alice is busy]`, with no length |
+| Choices | Buttons; on Signal, letters |
+| `[ask …]` | The question; the reader's next message is the answer |
+
+While a play goes on, choices already made stay closed. An ending offers
+the checkpoints the play has passed, and to start again.
+
+### Checking a chat story
+
+`storyengine check` also reports, with the line or the knot:
+
+- a word that is perhaps a misspelt keyword (`[pictrue gate.png]`), and a
+  keyword with something missing after it;
+- a length that isn't one, as in `[delay 20 min]`;
+- a name before a colon that no `chat`, `group` or `joined` line has;
+- a picture, voice message or video that is missing, too large or not of
+  its kind;
+- in ink, an `[ask]` whose variable isn't declared;
+- a story with no `[ending]` line, or where nobody can speak;
+- a translation file it ignored, and why, and how many lines of a
+  translation are left in the first language.
 
 ## Stories in the waypoints/categories JSON format
 

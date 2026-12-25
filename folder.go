@@ -28,7 +28,8 @@ import (
 // one, or a node-graph story (graph.go). Story files beside the game are
 // left out. A game's files copied out of its package are no story.
 //
-// An author's folder holds Twee files (.twee, .tw or .txt) and no game:
+// An author's folder holds Twee files (.twee, .tw or .txt), or ink
+// exported to JSON (ownstory.go), and no game:
 // a file whose name ends in a language, FILE_XX.txt or FILE.XX.txt, is
 // the story NAME_XX, and one with none is the story NAME, so an author's
 // files keep their own names in a folder named after the story. A .txt
@@ -43,7 +44,7 @@ type variant struct {
 	strs       string              // its strings file, "" if it has none
 	engine     string              // a waypoints story's app's engine.js, "" if it has none
 	styles     string              // and its styles.json
-	twee       string              // its Twee file, "" for waypoints
+	twee       string              // its Twee file, "" for others
 	nge        string              // its node-graph file (graph.go), "" for others
 	loc        string              // a node-graph story's strings table in its language, "" if it has none
 	locDefault string              // and in the default language
@@ -56,6 +57,7 @@ type variant struct {
 	fetched    []string            // lines on the fix files downloaded for it (remote.go), for check -v
 	unity      string              // its Unity build's data folder, or ZIP!DIR for one in a zip (unity.go); "" for others
 	unityLang  string              // the language of its Unity build made with IL2CPP, one story of the build's each (unitylang.go); "" for others
+	inkOwn     string              // an author's own ink story, exported to JSON (ownstory.go)
 	ink        []string            // a compiled-ink story's parts (ink.go), by name; readInk plays them in play order
 	inkStrings string              // and its strings table in its language
 	inkPeers   map[string][]string // by part, the same part in the package's other languages (inkPeersOf)
@@ -71,10 +73,13 @@ const (
 	graphEngine     variantEngine = "graph"
 	waypointsEngine variantEngine = "waypoints"
 	inkEngine       variantEngine = "ink"
+	ownEngine       variantEngine = "own" // an author's own file
 )
 
 func (v variant) readerEngine() variantEngine {
 	switch {
+	case v.own():
+		return ownEngine
 	case v.unity != "":
 		return unityEngine
 	case v.twee != "":
@@ -89,10 +94,8 @@ func (v variant) readerEngine() variantEngine {
 }
 
 // fromPackage is whether the variant is a game's own story, read from its
-// package or its app's files, not an author's Twee file in a folder.
-func (v variant) fromPackage() bool {
-	return v.pkg != nil || v.app != nil || v.archive != "" || v.readerEngine() != tweeEngine
-}
+// package or its app's files, not an author's file in a folder.
+func (v variant) fromPackage() bool { return !v.own() }
 
 // file is the variant's story file: its waypoints or Twee file, or its
 // first ink part.
@@ -100,7 +103,7 @@ func (v variant) file() string {
 	if len(v.ink) > 0 {
 		return cmp.Or(v.twee, v.waypoints, v.nge, v.unity, v.ink[0])
 	}
-	return cmp.Or(v.twee, v.waypoints, v.nge, v.unity)
+	return cmp.Or(v.twee, v.waypoints, v.nge, v.unity, v.inkOwn)
 }
 
 // label is v's file as check names it: with its language, if it is
@@ -205,7 +208,9 @@ func scanFolder(dir string, report ...func(error)) ([]variant, []string) {
 		return own, notes
 	}
 	for _, v := range own { // a game's folder holds the game alone
-		notes = append(notes, fmt.Sprintf("%s: ignored, as the folder's story is its game, %s; put a story of your own in a folder of its own", v.twee, filepath.Base(used)))
+		if v.fix == nil {
+			notes = append(notes, fmt.Sprintf("%s: ignored, as the folder's story is its game, %s; put a story of your own in a folder of its own", v.file(), filepath.Base(used)))
+		}
 	}
 	return out, notes
 }
@@ -255,8 +260,17 @@ func scanFiles(dir, name string, names []string, pkg map[string][]byte, ink inkF
 		}
 	}
 	if len(out) == 0 {
-		for _, n := range names { // in order of name
-			if !isTwee(n) {
+		var inks []string // an author's ink files, after the Twee ones
+		if pkg == nil {
+			for _, n := range names {
+				if isInk(filepath.Join(dir, n)) {
+					inks = append(inks, n)
+				}
+			}
+		}
+		for i, n := range slices.Concat(names, inks) { // in order of name
+			ink := i >= len(names)
+			if !ink && !isTwee(n) {
 				continue
 			}
 			path := filepath.Join(dir, n)
@@ -272,7 +286,7 @@ func scanFiles(dir, name string, names []string, pkg map[string][]byte, ink inkF
 				id += "_" + strings.ToLower(stem[strings.LastIndexAny(stem, "_.")+1:])
 			}
 			if i := slices.IndexFunc(out, func(v variant) bool { return v.id == id }); i >= 0 {
-				notes = append(notes, fmt.Sprintf("%s: left out: %s is story %s too", path, filepath.Base(out[i].twee), id))
+				notes = append(notes, fmt.Sprintf("%s: left out: %s is story %s too", path, filepath.Base(out[i].file()), id))
 				continue
 			}
 			code := "en" // a file in no language takes the English strings
@@ -280,6 +294,9 @@ func scanFiles(dir, name string, names []string, pkg map[string][]byte, ink inkF
 				code = strings.ToLower(stem[strings.LastIndexAny(stem, "_.")+1:])
 			}
 			v := variant{id: id, title: name, twee: path, pkg: pkg}
+			if ink {
+				v.twee, v.inkOwn = "", path
+			}
 			if pkg != nil {
 				v.strs = cmp.Or(find("strings_"+code+".xml"), find("strings_"+code+".json"))
 			} else {
@@ -290,6 +307,11 @@ func scanFiles(dir, name string, names []string, pkg map[string][]byte, ink inkF
 	}
 	slices.SortFunc(out, func(a, b variant) int { return strings.Compare(a.id, b.id) })
 	out, notes = dropOlderCopy(out, notes)
+	if pkg == nil {
+		var more []string
+		out, more = ownTranslations(out)
+		notes = append(notes, more...)
+	}
 	return out, notes
 }
 
@@ -320,6 +342,8 @@ func readVariant(v variant) (*story.Story, error) {
 			v.fixLines(st)
 		}
 		return st, err
+	case ownEngine:
+		return readOwn(v)
 	case tweeEngine:
 		return readTwee(v)
 	case graphEngine:
@@ -449,17 +473,13 @@ func (v variant) small(path string) []byte {
 	return b
 }
 
-// readTwee parses a folder story's Twee file, plus, for a package's
-// story, the passages it derives.
+// readTwee parses a package's Twee file, plus the passages it derives.
 func readTwee(v variant) (*story.Story, error) {
 	f, err := v.open(v.twee)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	if v.pkg == nil {
-		return story.Parse(f, v.title)
-	}
 	src, err := io.ReadAll(io.LimitReader(f, int64(maxEntry)+1)) // read twice: alone, to derive, then layered
 	if err != nil {
 		return nil, err
@@ -550,7 +570,7 @@ func checkVariants(label string, vs []variant, notes []string, each bool, out io
 		if isPackage(label) && dir != "" {
 			critical(out, "%s: no story in it\n", label)
 		} else {
-			critical(out, "%s: no game package, Unity build or Twee story file in it\n", label)
+			critical(out, "%s: no game package, Unity build, or Twee or ink story file in it\n", label)
 		}
 		return 1
 	}
@@ -609,7 +629,7 @@ func clashes(dir string, vs []variant) []string {
 	entries, _ := os.ReadDir(filepath.Dir(abs))
 	var out []string
 	for _, e := range entries {
-		if e.IsDir() || !isTwee(e.Name()) {
+		if e.IsDir() || !isOwnStory(filepath.Join(filepath.Dir(abs), e.Name())) {
 			continue
 		}
 		id := strings.ToLower(strings.TrimSuffix(e.Name(), filepath.Ext(e.Name())))

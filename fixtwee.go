@@ -129,6 +129,17 @@ func (d tweeDoc) line(p string, n int) (string, bool) {
 	return string(d.src[ls[n].Start:ls[n].End]), true
 }
 
+// chat reports whether d is in the chat format.
+func (d tweeDoc) chat() bool {
+	for n := range d.lines["StorySettings"] {
+		l, _ := d.line("StorySettings", n)
+		if k, v, _ := strings.Cut(l, ":"); strings.EqualFold(strings.TrimSpace(k), "format") {
+			return strings.EqualFold(strings.TrimSpace(v), "chat")
+		}
+	}
+	return false
+}
+
 // readStrs is the strings of the strings file at path, nil if there is
 // none, or it isn't readable.
 func (f *fixSet) readStrs(path string) map[string]string {
@@ -161,6 +172,7 @@ func (f *fixSet) applyTwee(fixes []fix) {
 		en = newTweeDoc(b)
 	}
 	shown := story.ShownVars(target.src)
+	chat := f.own() && target.chat()
 	enStrs, strs := f.readStrs(f.es), f.readStrs(f.ts)
 	var edits []fixEdit
 	seen := map[string]bool{}
@@ -200,7 +212,8 @@ func (f *fixSet) applyTwee(fixes []fix) {
 			}
 			text := strings.TrimSpace(*fx.Text)
 			was, _ := target.line(id.key, id.n)
-			if !sameLineCode(was, text, shown) {
+			kept, _ := story.ChatCode(was)
+			if now, _ := story.ChatCode(text); !sameLineCode(was, text, shown) || chat && now != kept {
 				f.counts.code++
 				continue
 			}
@@ -236,7 +249,11 @@ func (f *fixSet) applyTwee(fixes []fix) {
 		}
 		for n := range ls {
 			l, _ := en.line(p, n)
-			if _, words := story.LineCodeShown(l, shown); (words || buttons > 1 && story.OnlyLink(l)) && !seen[fmt.Sprintf("T:%s#%d", p, n)] {
+			_, words := story.LineCodeShown(l, shown)
+			if _, says := story.ChatCode(l); chat && !says {
+				words = false
+			}
+			if (words || buttons > 1 && story.OnlyLink(l)) && !seen[fmt.Sprintf("T:%s#%d", p, n)] {
 				f.missing++
 			}
 		}
@@ -354,7 +371,7 @@ func fixSources(v variant) func(id fixID) (string, bool) {
 	switch {
 	case v.unity != "":
 		return unitySources(v)
-	case len(v.ink) > 0:
+	case len(v.ink) > 0, v.inkOwn != "":
 		return inkSources(v)
 	case v.twee == "":
 		var en wpDocs
