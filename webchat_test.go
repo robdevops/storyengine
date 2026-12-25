@@ -58,7 +58,7 @@ func webChat(t *testing.T, script string, out any, args ...string) {
 const webChatPlay = `
 const fs = require("fs"), path = require("path"), [dir, seeds] = process.argv.slice(2);
 const line = (S, st, e, said) => {
-  if (e.k === "open") return null;
+  if (e.k === "open" || e.k === "music") return null;
   if (["day", "joined", "left", "status"].includes(e.k)) return "[" + e.text + "]";
   if (e.k === "question" || e.k === "last") return e.text;
   let t = (e.k === "location" ? "📍 " : "") + e.text;
@@ -74,10 +74,12 @@ for (const s of stories) for (const v of s.langs) for (let seed = 1; seed <= +se
   const rows = [];
   let S;
   try { S = v.make(); } catch (e) { out[s.id + (v.code ? "_" + v.code : "") + " " + seed] = ["" + e]; continue; }
+  rows.push("reminders " + S.reminders.map((n) => n / 1000).join() + " music " + S.music);
   let r = seed, st = S.start(0, {}), t = S.play(st, {}), back = false;
   for (let n = 0; n < 300; n++) {
     for (const e of t.events) { const l = line(S, st, e); if (l !== null) rows.push(l); }
     if (t.mark) rows.push("mark " + t.mark.label);
+    if (t.choices || t.input) rows.push("reminder " + S.waiting(st));
     if (t.end !== null) { rows.push(t.broken ? "ran out" : "end " + t.end); break; }
     let step = { g: 1 };
     if (t.wait) rows.push("wait " + t.wait);
@@ -107,6 +109,11 @@ func chatRows(t *testing.T, st *story.Story, seed uint64) (out []string) {
 	t.Helper()
 	var state []byte
 	target, vars := story.EngineStart, story.Vars{}
+	var after []string
+	for _, d := range st.Chat.Reminders {
+		after = append(after, fmt.Sprint(d.Seconds()))
+	}
+	out = append(out, "reminders "+strings.Join(after, ",")+" music "+st.Chat.Music)
 	r, back := seed, false
 	for range 300 {
 		turn, err := st.Engine.Step(state, target, vars)
@@ -130,6 +137,9 @@ func chatRows(t *testing.T, st *story.Story, seed uint64) (out []string) {
 		}
 		if turn.Mark != nil {
 			out = append(out, "mark "+turn.Mark.Label)
+		}
+		if turn.Input != nil || len(turn.Choices) > 0 {
+			out = append(out, "reminder "+st.Engine.(*story.ChatEngine).Waiting(turn.State))
 		}
 		state, target, vars = turn.State, story.EngineGo, nil
 		switch {
@@ -261,8 +271,19 @@ func TestWebChatPlays(t *testing.T) {
 	busy("group", "", "[group Team: Alice, Bob] / Alice: Hi / Bob: Hi / [delay 130m] / [chat Bob] / [delay 130m] / [chat Team] / Alice: Yes / [delay 130m] / [chat Bob] / [delay 61m]")
 	busy("left", "", "[group Team: Alice, Bob] / Bob: Bye / [Bob left] / [delay 130m]")
 	busy("link", "", "[chat Alice] / Alice: Hi / [[delay 25m|Two]]")
+	// a day is a checkpoint, but for the first; one beside it names it
+	busy("days", "", "[day Day 1] / [chat Alice] / Alice: Hi / [day Day 2] / Alice: Up? / [checkpoint Noon] / [day Day 3] / Me: Yes / [day Day 4] / [checkpoint The gate] / Alice: Go / [day Day 4] / [checkpoint Dusk] / Alice: Now / [chat Bob] / [day Day 5] / [[On|Two]] / [[Off|Two]]")
+	busy("firstday", "", "[chat Alice] / [checkpoint Here] / [music rain.mp3] / [day Day 1] / [day Day 2] / Alice: Hi / [checkpoint Then] / [music off] / [day Day 3] / [question So?] / [ask n Name?]")
+	busy("music", "music: rain.mp3\nreminders: 6h, 20m, 6h", "[chat Alice] / [music chase.mp3 once] / Alice: Hi / [music chase.mp3] / [music .mp3] / [music loud] / [music off] / [[On|Two]] / [[Off|Two]]")
+	busy("quiet_de", "reminders: Off", "[group Team: Alice, Bob] / [[On|Two]] / [[Off|Two]]")
+	busy("tooshort", "reminders: 20m, 59s", "[group Team: Alice, Bob] / Bob: Hi / [[On|Two]] / [[Off|Two]]")
+	busy("toomany", "reminders: 1m,2m,3m,4m,5m,6m,7m,8m,9m,10m,11m", "[chat Alice] / [[On|Two]] / [[Off|Two]]")
+	// what bracket lines do instead isn't read in a chat story
+	files["ignored.twee"] = ":: StorySettings\nformat: chat\ndefault speaker: Tom\n\n:: StoryBusy\n[Tom is out]\n\n:: StoryBusyLong\n[Tom is away]\n\n:: StoryWaiting\n[Tom waits]\n\n:: StoryStatus\nHP 3\n\n" +
+		":: StorySpeakers\nalice: Alice\n\n:: StoryExtras\n[[A note|Two]]\n\n:: StoryAfterEnd\nBye\n\n:: Start\n[chat Alice]\nAlice: One<<beat 5s>> two\n<<beat 5s>>\n<<typing 1s>>\n<<slow>>Alice: Slow<<fast>>\n" +
+		"<<img gate.png>>\n<<audio steps.mp3>>\n[delay 50m]\nAlice: So?\n[[On|Two]]\n[[Off|Two]]\n\n:: Two\n[ending Done]\n"
 	for _, l := range langs { // in each language's own words
-		busy("words_"+l.code, "", "[chat Alice] / Alice: Hi / [delay 130m]")
+		busy("words_"+l.code, "", "[chat Alice] / Alice: Hi / [delay 130m] / [[On|Two]] / [[Off|Two]]")
 	}
 	files["garden_en.twee.fix.fr.json"] = `{"lang":"fr","kind":"translation","fixes":[` + fixLine("T:Start#3", "Alice: Are you awake?", "Alice: Tu dors ?") + "," +
 		fixLine("T:Start#5", "[[I’m here. Are you inside?|inside]]", "[[Dehors ?|inside]]") + "," + fixLine("T:Start#6", "[[It’s probably just the timer|timer]]", "[[Le minuteur|look]]") + "," +
@@ -272,6 +293,9 @@ func TestWebChatPlays(t *testing.T) {
 	files["window_de.json.fix.fr.json"] = `{"kind":"translation","fixes":[` + fixLine("T:#1", "Alice: Who shut the window?", "Alice: Qui a fermé la fenêtre ?") + "," + fixLine("T:named#3", "Bob: A young cat, then.", "Bob: Un jeune chat.") + "]}"
 	writeFiles(t, dir, files)
 	rows := sameChats(t, dir, 12)
+	for _, demo := range []string{"night-garden", "night-garden-ink"} {
+		rows += sameChats(t, filepath.Join("testdata", demo), 12)
+	}
 	t.Log(rows, "rows the same")
 }
 
@@ -283,7 +307,7 @@ func TestWebChatNotes(t *testing.T) {
 	writeFiles(t, dir, map[string]string{"night-garden.twee": exampleFile(t, "night-garden.twee"), "night-garden.json": "{}", "plain.twee": ":: Start\nAlice: Hi\n",
 		"night-garden.twee.fix.fr.json": `{"kind":"translation","fixes":[]}`, "lost_en.twee.fix.fr.json": `{"kind":"translation","fixes":[]}`})
 	webChat(t, webChatPlay, &got, dir, "1")
-	if want := []string{"night-garden / Night garden / Garden keepers,Alice,Bob / Alice,Bob / The new tenant,Three keepers,Still on,A midnight snack / "}; !slices.Equal(got.Chats, want) || len(got.Notes) != 2 {
+	if want := []string{"night-garden / Night garden / Garden keepers,Alice,Bob / Alice,Bob / The new tenant,Three keepers,Still on,A midnight snack / Day 2, evening"}; !slices.Equal(got.Chats, want) || len(got.Notes) != 2 {
 		t.Errorf("stories %q, want %q; notes %q", got.Chats, want, got.Notes)
 	}
 }

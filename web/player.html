@@ -1960,7 +1960,8 @@ async function loadLangData(lang) {
    engine.js games. Text and choices come only from the dropped files.
    ====================================================================== */
 const TWEE_SPECIAL = new Set(['StoryTitle', 'StoryAuthor', 'StorySubtitle', 'StoryIncludes', 'StoryInit', 'StoryMenu', 'StorySettings',
-  'StoryData', 'StoryBusy', 'StoryWaiting', 'StoryCheckpoints', 'StoryEndings', 'StorySpeakers', 'StoryEndMarker', 'StoryBusyLong']);
+  'StoryData', 'StoryBusy', 'StoryWaiting', 'StoryCheckpoints', 'StoryEndings', 'StorySpeakers', 'StoryEndMarker', 'StoryBusyLong',
+  'StoryExtras', 'StoryStatus', 'StoryAfterEnd']);
 
 function tweeFormat(x) {
   if (typeof x === 'string') return x;
@@ -2816,6 +2817,7 @@ function tweeRender(story, p, e) {
           break;
         case '\x05slow': case '\x05endslow': if (active()) slow = name === '\x05slow'; break;
         case '\x05fast': case '\x05endfast': if (active()) quick = name === '\x05fast'; break;
+        case 'beat': case 'typing': if (e.chat && active() && silent === 0 && /^\s*[\d.]+\s*(ms|s|m|h)/i.test(rest)) flush(); break; // of a chat story, only a new line
         case 'silently': silent++; break;
         case 'endsilently': if (silent > 0) silent--; break;
         case 'set': {
@@ -8779,7 +8781,7 @@ function findDefaultMusic() {
   return c.length === 1 ? c[0].stem : null;
 }
 
-function musicWanted() { return prefs.music && !document.hidden && !$('#app').hidden && !!G.musicFile; }
+function musicWanted() { return prefs.music && !document.hidden && !$(CS.on ? '#cs' : '#app').hidden && !!G.musicFile; }
 function playMusic() {
   if (!musicWanted()) { musicEl.pause(); return; }
   if (!musicEl.paused) return;
@@ -17789,8 +17791,12 @@ const CHATS = (() => {
   const ME = "Me", UNKNOWN = "\x01", MAX_SKIP = 5000, BUDGET = 10000, HOPS = 1000, MIN_BUSY = 30000, DAY = 86400;
   const LENGTH = /^(?:[0-9]+(?:\.[0-9]+)?[smhd])+$/, ASK_LINE = /^\s*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?\]\s*$/, ASK_VAR = /^(\s*\[ask )\$/;
   // "X is busy", by language, as storyengine's chatBusy has it
-  const BUSY = { "": "X is busy", en: "X is busy", de: "X ist beschäftigt", fr: "X n'est pas disponible", es: "X no puede responder ahora", "es-419": "X no puede responder ahora", it: "X non può rispondere ora", pt: "X não pode responder agora",
+  const BUSY = { en: "X is busy", de: "X ist beschäftigt", fr: "X n'est pas disponible", es: "X no puede responder ahora", "es-419": "X no puede responder ahora", it: "X non può rispondere ora", pt: "X não pode responder agora",
     nl: "X is bezig", pl: "X nie może teraz odpisać", sv: "X är upptagen", tr: "X meşgul", ru: "X не может сейчас ответить", uk: "X не може зараз відповісти", ja: "Xは取り込み中です", ko: "X 님은 지금 바빠요", zh: "X正在忙" };
+  // the reminder of a question left open, as its chatWaiting
+  const WAITING = { en: "X is waiting for you", de: "X wartet auf dich", fr: "X attend ta réponse", es: "X espera tu respuesta", "es-419": "X espera tu respuesta", it: "X aspetta la tua risposta", pt: "X aguarda uma resposta",
+    nl: "X wacht op je antwoord", pl: "X czeka na odpowiedź", sv: "X väntar på ditt svar", tr: "X yanıtını bekliyor", ru: "X ждёт ответа", uk: "X чекає на відповідь", ja: "Xが返事を待っています", ko: "X 님이 답장을 기다리고 있어요", zh: "X在等你" };
+  const REMIND = [3600000, 24 * 3600000], MAX_REMIND = 10;
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   // a length, 5s or 1h30m, in milliseconds; null for none
   function span(s) {
@@ -17799,6 +17805,17 @@ const CHATS = (() => {
     for (const m of s.matchAll(/([0-9.]+)([smhd])/g)) n += Number(m[1]) * { s: 1e3, m: 6e4, h: 36e5, d: 864e5 }[m[2]];
     return n > 30 * 864e5 ? null : n;
   }
+  // the setting "reminders": how long after a question each reminder of it comes, in milliseconds
+  function reminders(v) {
+    const lo = v.toLowerCase();
+    if (!v || lo === "on") return REMIND;
+    if (lo === "off") return [];
+    const at = v.split(",").map((l) => span(l.trim()));
+    if (at.some((n) => n === null || n < 60000)) return REMIND;
+    const out = [...new Set(at)].sort((a, b) => a - b);
+    return out.length > MAX_REMIND ? REMIND : out;
+  }
+  const isMusic = (f) => /[^]\.mp3$/i.test(f);
   const inner = (s) => s.substring(1, s.length - 1);
   const cut = (s, by) => { const i = s.indexOf(by); return i < 0 ? [s, "", false] : [s.slice(0, i), s.slice(i + by.length), true]; };
   const shown = (t) => t.replace(/\t/g, " ").replace(/[\x00-\x1f\x7f-\x9f]/g, "");
@@ -17827,6 +17844,12 @@ const CHATS = (() => {
       case "day": case "question": case "checkpoint": return { k: word, text: rest };
       case "ask": { const a = /^\$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?$/.exec(rest); if (a) return { k: word, name: a[1], text: (a[2] || "").trim() }; break; }
       case "ending": return { k: word, name: title, text: after };
+      case "music": {
+        const once = rest.endsWith(" once"), file = (once ? rest.slice(0, -5) : rest).trim();
+        if (isMusic(file)) return { k: word, file, once };
+        if (rest === "off") return { k: word, file: "", once: false };
+        break;
+      }
     }
     for (const move of ["joined", "left"]) if (inside.endsWith(" " + move)) {
       const n = inside.slice(0, -move.length - 1).trim();
@@ -18050,10 +18073,10 @@ const CHATS = (() => {
   }
 
   /* A story to play, of a source. A play st is {at: the script, path, open, ask, mark, chat, last, told, groups, day,
-     clock: the story's own, in seconds from its first midnight}; play() takes a step and reads on to where it stops. */
+     dawn: the day the next step opens with, begun: a message was shown, clock: the story's own, in seconds from its first midnight}; play() takes a step and reads on to where it stops. */
   class Story {
     constructor(src, lang) {
-      Object.assign(this, { src, title: src.title, digest: src.digest, lang: lang || "", kept: [], cast: [], chats: [], groups: [], ends: [], labels: [], countdown: false, away: false, skip: false, quiet: false, always: false });
+      Object.assign(this, { src, title: src.title, digest: src.digest, lang: lang || "", kept: [], cast: [], chats: [], groups: [], ends: [], labels: [], countdown: false, away: false, skip: false, quiet: false, always: false, reminders: REMIND, music: "", tracks: [] });
       for (const l of src.settings) {
         const i = l.indexOf(":");
         if (i < 0) continue;
@@ -18062,6 +18085,8 @@ const CHATS = (() => {
         else if (k === "show countdown") this.countdown = on;
         else if (k === "show time away") this.away = on;
         else if (k === "skip delays") this.skip = on;
+        else if (k === "reminders") this.reminders = reminders(v);
+        else if (k === "music") this.music = v;
         else if (k === "busy") { const w = v.split(/\s+/).join(" ").toLowerCase(); this.always = w === "every delay"; this.quiet = w === "own only"; }
       }
       const add = (list, n) => { if (n && !n.includes(UNKNOWN) && !list.includes(n)) list.push(n); }, nobody = () => false;
@@ -18071,12 +18096,13 @@ const CHATS = (() => {
         else if (e.k === "joined") add(this.cast, e.name);
       }
       for (const l of src.lines) { const e = readLine(l, nobody); if (e.k === "chat") { add(this.chats, e.text); if (!this.groups.includes(e.text)) add(this.cast, e.text); } }
-      for (const l of src.lines) { const e = readLine(l, (n) => this.speaks(n)); if (e.k === "ending") add(this.ends, e.name); else if (e.k === "checkpoint") add(this.labels, e.text); }
+      for (const l of src.lines) { const e = readLine(l, (n) => this.speaks(n)); if (e.k === "ending") add(this.ends, e.name); else if (e.k === "checkpoint" || e.k === "day") add(this.labels, e.text); else if (e.k === "music") add(this.tracks, e.file); }
+      add(this.tracks, this.music);
     }
     speaks(n) { return this.cast.includes(n); }
     start(seed, kept) {
       const at = this.src.open(seed, keptOf(this.kept, kept || {}));
-      return { at, seed, start: at.kept(this.kept), path: [], open: null, ask: "", mark: "", chat: "", last: "", told: false, groups: {}, day: "", clock: 0 };
+      return { at, seed, start: at.kept(this.kept), path: [], open: null, ask: "", mark: "", chat: "", last: "", told: false, groups: {}, day: "", dawn: "", begun: false, clock: 0 };
     }
     // play takes step: {} at the start, {c: a choice, from 0}, {a: an answer} or {g: 1}, on past a wait or a checkpoint;
     // {k: variables} is that too, just gone back to a checkpoint with what the story kept since. The turn it gives:
@@ -18097,7 +18123,8 @@ const CHATS = (() => {
         if (has(step, "k")) st.at.rekeep(keptOf(this.kept, step.k));
         t.mark = { label: st.mark, path: before, kept: st.at.kept(this.kept) };
       }
-      st.open = null; st.ask = ""; st.mark = "";
+      if (st.dawn) { st.day = st.dawn; t.events.push({ k: "day", text: st.day, chat: st.chat, clock: st.clock }); }
+      st.open = null; st.ask = st.mark = st.dawn = "";
       this.read(st, t, said);
       t.kept = st.at.kept(this.kept); t.chat = st.chat; t.clock = st.clock;
       return t;
@@ -18125,7 +18152,8 @@ const CHATS = (() => {
             add({ k: e.k, text: e.text, name: e.name, people: (st.groups[st.chat] || []).slice() });
             break;
           }
-          case "day": st.day = e.text; add({ k: "day", text: e.text }); break;
+          case "music": add({ k: "music", file: e.file, once: e.once }); break;
+          case "day": { const label = this.dawn(st, t, e.text); if (label) { st.mark = label; st.dawn = e.text; t.on = true; return; } } st.day = e.text; add({ k: "day", text: e.text }); break;
           case "question": add({ k: "question", text: e.text }); break;
           case "time": { const now = st.clock % DAY; st.clock = Math.floor(st.clock / DAY) * DAY + (e.clock * 60 < now ? DAY : 0) + e.clock * 60; break; } // the next time it is that late
           case "later": break;
@@ -18146,12 +18174,28 @@ const CHATS = (() => {
       }
       t.end = ""; t.broken = true; // round in circles
     }
+    // The label of the checkpoint a new day is: its own text, or a [checkpoint]'s right after it; "" where it makes none:
+    // the day the story opens with, one just after a checkpoint, and the day it is already.
+    dawn(st, t, day) {
+      if (!st.begun || day === st.day || (t.mark && !t.events.some((e) => e.k !== "open" && e.k !== "music"))) return "";
+      const s = st.at.clone();
+      try {
+        const l = s.next(), e = l === null ? null : readLine(shown(l), (x) => this.speaks(x));
+        if (e && e.k === "checkpoint") { st.at = s; return e.text; }
+      } catch (e) { /* its own */ }
+      return day;
+    }
     // The line a [delay] shows by itself: "" for none.
     busy(st, d) {
       if (this.quiet || d <= 0 || (d < MIN_BUSY && !this.always) || st.told) return "";
       if (st.groups[st.chat]) return ""; // only in a private chat
-      const who = st.last || (this.cast.length === 1 ? this.cast[0] : "");
-      return who && has(BUSY, this.lang) ? BUSY[this.lang].replace("X", () => who) : "";
+      return this.naming(BUSY, st);
+    }
+    // The reminder of the question a play has open: "" with nobody to name.
+    waiting(st) { return this.naming(WAITING, st); }
+    naming(words, st) {
+      const who = st.last || (this.cast.length === 1 ? this.cast[0] : ""), l = this.lang || "en";
+      return who && has(words, l) ? words[l].replace("X", () => who) : "";
     }
     inChat(st, name) { return Object.values(st.groups).some((g) => g.includes(name)); }
     enterChat(st, e, add) {
@@ -18163,6 +18207,7 @@ const CHATS = (() => {
     }
     message(st, e, add) {
       let who = e.who;
+      st.begun = true;
       if (!who) who = e.k !== "say" && st.last ? st.last : this.cast.length === 1 ? this.cast[0] : "";
       if (who && who !== ME) { st.last = who; st.told = false; }
       add({ k: e.k, who, me: who === ME, text: e.text, file: e.file || "" });
@@ -18229,7 +18274,7 @@ const CHATS = (() => {
     const e = readLine(at, () => true);
     code += e.k;
     if (e.k === "picture" || e.k === "voice" || e.k === "video") return [code + " " + e.file, letters(e.text)];
-    if (e.k === "delay" || e.k === "time" || e.k === "later") return [at, false];
+    if (e.k === "delay" || e.k === "time" || e.k === "later" || e.k === "music") return [at, false];
     if (e.k === "ask") return [code + " " + e.name, letters(e.text)];
     if (e.k === "chat" || e.k === "joined" || e.k === "left") return [code, false];
     return [code + " " + (e.wait || 0), letters(at)];
@@ -18795,7 +18840,7 @@ const CHATLOOK = (() => {
    again) and how far its last lines have been shown, so it goes on where it was, also over the time the page was shut. */
 const CS = { on: false };
 const isChatFiles = (files) => [...files.keys()].some((n) => n.startsWith("cst/"));
-const CHAT_MEDIA = { picture: ["png", "jpg", "jpeg"], sound: ["mp3"], voice: ["mp3"], video: ["mp4"], font: ["woff2", "woff", "ttf", "otf"] };
+const CHAT_MEDIA = { picture: ["png", "jpg", "jpeg"], sound: ["mp3"], voice: ["mp3"], music: ["mp3"], video: ["mp4"], font: ["woff2", "woff", "ttf", "otf"] };
 
 // The files of the author's chat story among those dropped, by the names they are kept as; null if none is one. Of
 // several stories, the reader is asked which. A .zip or a folder can hold the story with its media.
@@ -18849,12 +18894,12 @@ async function chatMediaKind(f, name) {
   const e = extOf(name), b = await readBytes(f, 0, 12), tag = String.fromCharCode(...b);
   if (CHAT_MEDIA.font.includes(e)) return f.size <= 2097152 && (/^wOF[F2]/.test(tag) || tag.startsWith("OTTO") || tag.startsWith("true") || tag.startsWith("\0\x01")) ? "font" : "";
   if (CHAT_MEDIA.picture.includes(e)) return f.size <= 2097152 && (tag.slice(1, 4) === "PNG" || (b[0] === 0xff && b[1] === 0xd8)) ? "picture" : "";
-  if (e === "mp3") return f.size <= 2097152 && (tag.startsWith("ID3") || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) ? "sound" : "";
+  if (e === "mp3") return f.size <= 20971520 && (tag.startsWith("ID3") || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) ? (f.size <= 2097152 ? "sound" : "music") : "";
   return e === "mp4" && tag.slice(4, 8) === "ftyp" ? "video" : "";
 }
 
 function chatStop() {
-  if (!CS.on) return; csSave(); CS.on = false; clearTimeout(CS.timer); clearTimeout(CS.reminder); CHATLOOK.stop();
+  if (!CS.on) return; csSave(); CS.on = false; clearTimeout(CS.timer); clearTimeout(CS.reminder); CHATLOOK.stop(); stopFade(false); setMusic(null, null, {}); musicEl.loop = true;
   for (const m of CS.media.values()) if (m.url) URL.revokeObjectURL(m.url); Object.assign(CS, { files: null, media: null, S: null, st: null, T: null });
 }
 
@@ -18884,7 +18929,7 @@ async function startChat(files, stored) {
   let kept = null; try { kept = JSON.parse(lsGet("play:" + id) || "null"); } catch (e) { kept = null; }
   try { if (!kept || !csRestore(kept)) csBegin(null); } catch (e) { csBegin(null); }
   $("#start").hidden = true; $("#app").hidden = true;
-  CHATLOOK.start(CSM, kept && CS.K === kept ? kept.open : null); csRun();
+  CHATLOOK.start(CSM, kept && CS.K === kept ? kept.open : null); csMusic(); csRun();
   for (const n of CS.notes) toast(n, true);
   if (!stored) {
     try { await storeFiles(files); }
@@ -18897,7 +18942,7 @@ const csDelays = () => { const p = prefs.delays && prefs.delays[G.gameId]; retur
 
 /* the play */
 const csTime = (c) => (CS.timed ? String(Math.floor(c / 3600) % 24).padStart(2, "0") + ":" + String(Math.floor(c / 60) % 60).padStart(2, "0") : "");
-function csClean() { Object.assign(CS, { log: {}, chats: [], day: "", q: "", at: "", clock: 0, next: 1, marks: [], typing: {}, wait: null, end: null, last: "", said: 0, pend: [], timed: CS.S.src.lines.some((l) => /^\s*\[time /.test(l)) }); }
+function csClean() { Object.assign(CS, { log: {}, chats: [], day: "", q: "", at: "", clock: 0, next: 1, loop: CS.S.music, cue: "", nudge: null, marks: [], typing: {}, wait: null, end: null, last: "", said: 0, pend: [], timed: CS.S.src.lines.some((l) => /^\s*\[time /.test(l)) }); }
 // K is what is kept: seed, start (the variables brought into it), path, n (lines of the last turn shown), at (when the
 // last of them was, or the answer), read (messages seen, by chat), own (answers in the reader's own words, by number).
 function csBegin(vars) {
@@ -18913,11 +18958,12 @@ function csRestore(K) {
   CS.st = r.st; CS.T = r.t; CS.K = K; Object.assign(K, { digest: S.digest, lang: CS.code, path: r.st.path, n: r.exact ? Math.min(K.n, r.t.events.length) : r.t.events.length });
   if (!r.exact) { K.at = Date.now(); toast("The story has changed since you last played; it goes on from the last place it still has.", true); }
   for (let i = 0; i < K.n; i++) csPut(r.t.events[i]);
+  CS.cue = K.cue || "";
   return true;
 }
 function csSave() { if (!CS.on || !CS.K) return; CS.K.path = CS.st.path; if (!lsSet("play:" + CS.id, JSON.stringify(CS.K)) && !G.saveWarned) { G.saveWarned = true; toast("This browser would not store the progress; it will be lost when the page is closed."); } }
 function csMark(t) { if (t.mark) { CS.marks = CS.marks.filter((m) => m.label !== t.mark.label); CS.marks.push(t.mark); } }
-function csTurn(t) { CS.T = t; csMark(t); CS.K.n = 0; CS.K.path = CS.st.path; CS.K.rem = 0; }
+function csTurn(t) { CS.T = t; csMark(t); CS.K.n = 0; CS.K.path = CS.st.path; CS.K.rem = 0; CS.nudge = null; }
 function csStep(step) { try { csTurn(CS.S.play(CS.st, step)); } catch (e) { toast("The story can't go on: " + e.message); CS.T = { events: [], end: "", on: false, wait: null, choices: null, input: null, chat: CS.at, clock: CS.clock, broken: true, kept: {} }; CS.K.n = 0; } }
 const csChat = (title) => CS.chats.find((c) => c.id === title);
 function csOpen(title, people) {
@@ -18933,6 +18979,7 @@ function csPut(e) {
   if (e.k === "open") { csOpen(e.chat, e.people); const p = CS.pend.splice(0); for (const x of p) csPut(Object.assign({}, x, { chat: e.chat })); return null; }
   if (!e.chat && CS.S.chats.length && (e.k === "day" || e.k === "status")) { CS.pend.push(e); if (e.k === "day") CS.day = e.text; return null; } // (before the first chat: shown in it)
   switch (e.k) {
+    case "music": if (e.once) CS.cue = e.file; else { CS.loop = e.file; CS.cue = ""; } return null;
     case "day": CS.day = e.text; return csAdd(e.chat, { k: "day", text: e.text });
     case "question": CS.q = e.text; return null;
     case "last": CS.last = e.text; return null;
@@ -18953,7 +19000,16 @@ function csBack(t) {
   csAdd(e.chat, { k: "gap", text: m ? `${m[1]} was ${m[2]} for ${long}` : `${e.text} (${long})` });
 }
 // How long after the last one a thing comes: a pause, then for a message, its typing.
-const csPace = (e) => (e.k === "open" || e.k === "question" || e.k === "last" ? [0, 0] : e.me ? [600, 0] : e.who || e.file ? [800, Math.min(3200, 700 + (e.text || "").length * 32)] : [500, 0]);
+const csPace = (e) => (e.k === "open" || e.k === "question" || e.k === "last" || e.k === "music" ? [0, 0] : e.me ? [600, 0] : e.who || e.file ? [800, Math.min(3200, 700 + (e.text || "").length * 32)] : [500, 0]);
+// The music that is on: a [music FILE once] until it ends, or else the one that goes round, and round again after it.
+function csMusic() {
+  const of = (n) => { const m = n ? csMedia(n) : null; return m && (m.kind === "sound" || m.kind === "music") ? m : null; }, cue = of(CS.cue), m = cue || of(CS.loop);
+  if (!cue) CS.cue = ""; CS.K.cue = CS.cue;
+  if (m && !m.track) m.track = { file: { blob: m.blob.slice(0, m.blob.size, "audio/mpeg") } };
+  musicEl.loop = !cue; if (G.musicFile !== (m ? m.track : null)) setMusic(null, m ? m.track : null, { out: 0.8, in: cue ? 0 : 0.8 }); else playMusic();
+}
+musicEl.addEventListener("ended", () => { if (!CS.on || !CS.cue) return; const m = csMedia(CS.cue); if (!m || G.musicFile !== m.track) return; CS.cue = ""; csMusic(); csSave(); });
+const csHasMusic = () => CS.S.tracks.some((n) => { const m = csMedia(n); return !!m && (m.kind === "sound" || m.kind === "music"); });
 const csWaitLen = (t) => (CS.S.skip ? Math.min(t.full, CHATS.MAX_SKIP) : t.full);
 function csRun() {
   if (!CS.on) return; clearTimeout(CS.timer); const K = CS.K, told = []; let dirty = false;
@@ -18964,7 +19020,7 @@ function csRun() {
       const x = t.events[K.n], [gap, typing] = csPace(x), due = K.at + gap + typing;
       if (now < K.at + gap) { later(K.at + gap); break; }
       if (now < due) { if (CS.typing[x.chat] !== x.who) { CS.typing = { [x.chat]: x.who }; CHATLOOK.draw(); } later(due); break; }
-      CS.typing = {}; K.at = due; K.n++; dirty = true; const m = csPut(x), live = now - due < 4000; if (x.k === "open" || (x.k === "day" && !m)) { CHATLOOK.draw(); continue; }
+      CS.typing = {}; K.at = due; K.n++; dirty = true; const m = csPut(x), live = now - due < 4000; if (x.k === "music") { if (x.once && now - due > 60000) CS.cue = ""; csMusic(); continue; } if (x.k === "open" || (x.k === "day" && !m)) { CHATLOOK.draw(); continue; }
       if (m) { CHATLOOK.came(x.chat, m, live); if (m.who && !m.me && document.hidden) { const c = csChat(x.chat); told.push({ who: c.title, text: (c.group ? m.who + ": " : "") + CHATLOOK.brief(m) }); } }
     } else if (t.on) {
       if (t.wait !== null) {
@@ -18987,18 +19043,22 @@ function csEnd(t) {
   CS.end = { title: t.end, text: CS.last, found: Math.min(f.length, of), of, marks: CS.marks.map((m) => m.label) };
   if (t.broken) toast("The story goes round in circles here, so it ends.", true);
 }
-// The reminders of a question left open, an hour after it and 23 hours after it, as storyengine's.
+// The reminders of a question left open: its line in the chat, shown once, and a notification for each time.
 function csRemind() {
-  clearTimeout(CS.reminder); const K = CS.K, t = CS.T; if (!CS.on || t.end !== null || !(t.choices || t.input)) return;
-  while ((K.rem || 0) < REMIND_AT.length) {
-    const at = K.at + REMIND_AT[K.rem || 0], left = at - Date.now(); if (left > 0) { CS.reminder = setTimeout(csRemind, Math.min(left + 15, 1800000)); return; }
-    K.rem = (K.rem || 0) + 1; csSave(); const c = csChat(t.chat); if (left > -7200000 && c) notifyLines([{ who: c.title, text: "Waiting for your answer." }], true);
+  clearTimeout(CS.reminder); const K = CS.K, t = CS.T, at = CS.S.reminders, text = CS.S.waiting(CS.st); if (!CS.on || t.end !== null || !(t.choices || t.input) || !text) return;
+  const nudge = () => { if (!CS.nudge) { CS.nudge = csAdd(t.chat, { k: "sys", text }); CHATLOOK.came(t.chat, CS.nudge, false); } };
+  if (K.rem > 0) nudge();
+  while ((K.rem || 0) < at.length) {
+    const left = K.at + at[K.rem || 0] - Date.now(); if (left > 0) { CS.reminder = setTimeout(csRemind, Math.min(left + 15, 1800000)); return; }
+    K.rem = (K.rem || 0) + 1; csSave(); nudge(); if (left > -7200000) notifyLines([{ who: csChat(t.chat).title, text }], true);
   }
 }
+// (an answer takes the reminder away again)
+function csNudged() { const l = CS.nudge && CS.log[CS.T.chat]; if (l) { l.splice(l.indexOf(CS.nudge), 1); CS.K.read[CS.T.chat] = Math.min(CS.K.read[CS.T.chat] || 0, l.length); } CS.nudge = null; }
 function csAnswer(i, words) {
   const t = CS.T, K = CS.K; if (!CS.on || !(t.choices || t.input) || K.n < t.events.length) return;
   const step = t.choices ? { c: i } : { a: words }; if (t.choices && words) K.own[CS.said] = words;
-  clearTimeout(CS.reminder); const m = csSaid(t, step, words); K.at = Date.now(); csStep(step); csSave(); CHATLOOK.came(t.chat, m, true); CHATLOOK.ask(); csRun();
+  clearTimeout(CS.reminder); csNudged(); const m = csSaid(t, step, words); K.at = Date.now(); csStep(step); csSave(); CHATLOOK.came(t.chat, m, true); CHATLOOK.ask(); csRun();
 }
 function csAgain(path) {
   const S = CS.S, K = CS.K, kept = Object.assign({}, CS.T.kept), read = {};
@@ -19007,12 +19067,12 @@ function csAgain(path) {
     csClean(); let T = null; const own = K.own; K.own = {};
     const flush = () => { if (T) { for (const e of T.events) csPut(e); if (T.wait !== null && T.on) csBack(T); } };
     const r = S.replay(K.seed, K.start, path, true, (t, step) => { flush(); if (step) { if (own[CS.said] && "c" in step) K.own[CS.said] = own[CS.said]; csSaid(T, step, own[CS.said]); } T = t; csMark(t); });
-    flush(); CS.st = r.st; for (const c of CS.chats) read[c.id] = CS.log[c.id].length; K.read = read; csTurn(S.play(CS.st, { k: kept })); K.at = Date.now();
+    flush(); CS.cue = ""; CS.st = r.st; for (const c of CS.chats) read[c.id] = CS.log[c.id].length; K.read = read; csTurn(S.play(CS.st, { k: kept })); K.at = Date.now();
   }
-  CS.end = null; CS.shown = false; csSave();
+  CS.end = null; CS.shown = false; csMusic(); csSave();
   const at = CHATLOOK.at; CHATLOOK.start(CSM, at != null && csChat(at) ? at : CS.at && csChat(CS.at) ? CS.at : null); csRun();
 }
-function csShow() { if (!CS.on) return; const away = !$("#start").hidden; CHATLOOK.hide(away); if (away) { clearTimeout(CS.timer); clearTimeout(CS.reminder); csSave(); } else csRun(); }
+function csShow() { if (!CS.on) return; const away = !$("#start").hidden; CHATLOOK.hide(away); if (away) { clearTimeout(CS.timer); clearTimeout(CS.reminder); csSave(); } else { csMusic(); csRun(); } }
 addEventListener("pagehide", csSave);
 document.addEventListener("visibilitychange", () => { if (CS.on && $("#start").hidden) { if (document.hidden) csSave(); else csRun(); } });
 
@@ -19027,7 +19087,7 @@ const CSM = {
   face(n) { const t = CS.theme, f = t && Object.prototype.hasOwnProperty.call(t.faces, n) ? t.faces[n] : ""; return f ? CSM.url(f, "picture") : null; },
   answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; csSave(); },
   foot: [["Start the story again", async () => { if (await confirmBox("Start the story again from its beginning?", "Start again", null, true)) csAgain(null); }], ["Open another story", () => showStart("Choose the new story or game. The current one stays until the new one loads.")]],
-  settings() { chatSettings({ music: !!CS.S.music, theme: CS.theme, delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
+  settings() { chatSettings({ music: csHasMusic(), theme: CS.theme, delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
 };
 const LOOK_DEFAULT = "standard";
 // The look chosen for a game: a story's own is the one it starts with, if it has one.
