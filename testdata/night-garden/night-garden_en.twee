@@ -1,0 +1,143 @@
+:: StoryTitle
+Night garden
+
+:: StorySettings
+format: chat
+show countdown: on
+show time away: on
+
+:: Start
+[time 21:14]
+[chat Alice]
+[day Day 2, evening]
+[Alice is outside]
+Alice: Are you awake?
+Alice: The greenhouse light is on. Nobody’s been in there since June.
+[[I’m here. Are you inside?|inside]]
+[[It’s probably just the timer|timer]]
+
+:: inside
+Alice: Outside. By the water barrel.
+[[look]]
+
+:: timer
+Alice: There’s no timer. I unplugged it myself.
+[[look]]
+
+:: look
+[later 1m]
+Alice: [picture greenhouse-lit.png]
+Alice: Now listen to this.
+Alice: [voice rustle.mp3]
+[delay 2s]
+Alice: I’ll ask the others. Give me a bit.
+[delay 25m]
+[group Garden keepers: Alice]
+Alice: Someone’s in the greenhouse.
+[Bob joined]
+Bob: Who had the spare key last?
+Bob: [location North gate]
+Bob: That’s where I left it. On the hook.
+[question Did you have the key?]
+[[Not me|nokey]]
+[[I’ve still got it|key]]
+
+:: nokey
+Me: Not me. I gave it back in spring.
+Me: 🔑🤷
+Alice: Then who took it?
+[[between us]]
+
+:: key
+<<set $has_key = 1>>
+Me: I’ve still got it. It’s in my coat.
+Alice: So nobody needed a key to get in. Great.
+[[between us]]
+
+:: between us
+[checkpoint the talk with Bob]
+[later 3m]
+[chat Bob]
+<<if $has_key is 1>>
+Bob: You had the key all along? Then it’s the wind.
+<<else>>
+Bob: Between us, it’s the wind. It’s always the wind.
+<<endif>>
+Bob: Should I come over anyway?
+[question Do you want Bob there?]
+[[Yes, come over|come]]
+[[No, get some sleep|sleep]]
+
+:: come
+<<set $bob = 1>>
+Me: Yes, come over. She’s alone out there.
+Bob: Fine. Boots on.
+Bob: [voice steps.mp3]
+[[noise]]
+
+:: sleep
+Bob: Best news all day. Night.
+[Bob is offline]
+[[noise]]
+
+:: noise
+[later 3m]
+[chat Alice]
+Alice: Back. I can hear something moving behind the tomato plants.
+Alice: I need a plan.
+[question What should Alice do?]
+[[Go in and look|go in]]
+[[Wait for Bob|wait]]
+[[Lights out|off]]
+
+:: go in
+Alice: Going in. If I scream, I’m being brave.
+[Alice is in the greenhouse 4m]
+Alice: [picture hedgehog.png]
+Alice: It’s a hedgehog. A very offended hedgehog.
+Alice: It ate half a tomato and it’s staring at me.
+[question It needs a name.]
+[ask pet Name the hedgehog]
+Alice: $pet. Yes. It looks like a $pet.
+Alice: $pet can stay until spring. Good night.
+[Alice is asleep 8h]
+[day Day 3, morning]
+Alice: [video hedgehog.mp4: Breakfast.]
+[ending The new tenant: $pet moves in behind the tomato plants.]
+
+:: wait
+<<if $bob is 1>>[[both]]<<else>>[[alone]]<<endif>>
+
+:: both
+[Bob is on the way 12m]
+[chat Garden keepers]
+Bob: At the greenhouse. I brought the big torch.
+Alice: [picture hedgehog.png]
+Bob: That’s your burglar?
+Alice: It ate half a tomato.
+[question It needs a name.]
+[ask pet Name the hedgehog]
+Bob: $pet the hedgehog. Fine by me.
+Alice: I’ll find it a box.
+[Alice is busy 20m]
+Alice: [video hedgehog.mp4: It likes the box.]
+Alice: Night shift for three, then. You, Bob and $pet.
+Bob: I’m not getting up early for $pet.
+[Bob left]
+[ending Three keepers: Bob gets up early for $pet every day that week.]
+
+:: alone
+Alice: Didn’t he go to bed?
+[Alice is waiting by the barrel 40m]
+Alice: He’s not coming, is he.
+Alice: I’m going home. The light’s still on.
+Alice: [picture greenhouse-lit.png]
+[ending Still on: Nobody ever found out who was in there.]
+
+:: off
+Alice: Okay. Off.
+Alice: [picture greenhouse-dark.png]
+Alice: It’s still in there. Now it’s eating in the dark.
+Alice: Fine, let it have them.
+[Alice left]
+[ending A midnight snack: By morning, four tomatoes are gone.]
