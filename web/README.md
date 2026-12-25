@@ -150,7 +150,7 @@ waits carry on across reloads.
 As the apps notify, while the page is open but hidden (another tab, or
 the window minimised), an incoming line the story delivers after a
 wait is shown by the browser's notifications (the Web Notifications
-API), one until the page is in view again; the player's own lines and an ending's row are not, nor anything
+API), one until the page is in view again (see below); the player's own lines and an ending's row are not, nor anything
 shown while the page is in view, nor the lines that came due while the
 page was closed (on loading or restoring). A Twee story's reminder of a
 question left open is notified too.
@@ -163,12 +163,13 @@ its own delay added to those before it (a text's delay in half seconds,
 as for a line). They are armed each time the page is hidden at an
 ending and dropped when it comes back into view, so a reminder already
 shown comes again only after the page has been in view; with the page
-closed there are none (see *Limitations*), and with a notification
-already shown none until then either. The browser shows them at
+closed there are none (see *Limitations*). The browser shows them at
 the app's times, day or night.
 
 - **One at a time.** Unlike the apps, once a notification has been shown
   no other is, whatever comes in, until the page has been in view again.
+  Reminders are the exception: of a question left open, or after an
+  ending, each is shown when due, in place of the one before it.
 - **Separate**: the notification is of the line that came in, the last
   one when the browser's slowed timers bring more at once.
 - **Grouped** (the apps' default): it lists the lines that came in

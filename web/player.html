@@ -12451,7 +12451,8 @@ function updateDock(seq, k, now) {
    As the apps notify: new lines the story delivers after a wait while the page is hidden (another tab,
    or the window minimised), as one notification, of the last of them (separate) or listing the last four
    with their count, up to five (grouped, the apps' default); a click comes back to the page, and coming
-   back closes it. Unlike the apps, no other is shown until the page has been in view again. The setting is the app's own (its notification settings, see
+   back closes it. Unlike the apps, no other is shown until the page has been in view again, but for a
+   reminder, which takes its place. The setting is the app's own (its notification settings, see
    skdRoles), else the player's menu's, per game. Only while the page is open: no service worker, no buttons. */
 const NT = { open: null, warned: false, seen: new Set(), icon: null, iconOf: null, endTimer: 0 };
 // whether the app's settings have a row for its notifications: once they are read (skdRoles), the
@@ -12513,9 +12514,9 @@ function notifyShow(title, o) {
     if (!NT.warned) { NT.warned = true; toast('This browser shows no notifications from this page', true); }
   }
 }
-// lines just delivered while the page is hidden: [{who, text}]
-function notifyLines(items) {
-  if (NT.open || !items.length || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
+// lines just delivered while the page is hidden: [{who, text}]; reminder: shown even after another
+function notifyLines(items, reminder) {
+  if ((NT.open && !reminder) || !items.length || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
   const mode = notifyMode();
   if (mode === 'off') return;
   items = items.map((x) => ({ title: oneLine(x.who || (G.app && G.app.skin && G.app.skin.label) || G.title || 'Story'), body: notifyText(x.text) })).filter((x) => x.body);
@@ -12540,7 +12541,7 @@ function notifyEndArm() {
   const base = Math.max(Date.now(), last.availableTime || 0) + 2000;
   const tick = () => {
     const now = Date.now();
-    while (list.length && base + list[0].after <= now) notifyLines([{ text: list.shift().text }]);
+    while (list.length && base + list[0].after <= now) notifyLines([{ text: list.shift().text }], true);
     if (list.length) NT.endTimer = setTimeout(tick, Math.min(base + list[0].after - now + 15, 1800000));
   };
   tick();
@@ -12556,7 +12557,7 @@ function remindLater(last, now) {
     const left = last.availableTime + after - now;
     if (left > 0) { G.timer = setTimeout(() => refresh(), Math.min(left + 15, 1800000)); return; }
     const key = G.gameId + ":" + last.availableTime + ":" + after; // (notified once, when it comes due while hidden)
-    if (!NT.seen.has(key)) { NT.seen.add(key); if (G.started) notifyLines([{ text }]); }
+    if (!NT.seen.has(key)) { NT.seen.add(key); if (G.started) notifyLines([{ text }], true); }
     if (G.scn) scnBusy(text);
     else if (SK) live.appendChild(SK.cell ? skCellSys(text) : skLine(text, true));
     else {
