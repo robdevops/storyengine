@@ -414,12 +414,8 @@ func (m *machine) said(l []Said) {
 			at = s.At
 		}
 		name := ""
-		if s.Name != "" {
-			name = s.Name
-			if t, ok := m.e.o.Text(s.Name); ok {
-				name = t
-			}
-			name = "**" + m.clean(name) + ":** "
+		if t, ok := m.e.o.Text(s.Name); ok && t != "" { // (else no more than a mark)
+			name = "**" + m.clean(t) + ":** "
 		}
 		m.line(name+text, 0)
 	}
