@@ -55,7 +55,7 @@ type Engine interface {
 // Turn is what one Step of an Engine posts, and where the play is after
 // it.
 type Turn struct {
-	// Result is what to post: Lines, Player, Pictures, Audio, Beats,
+	// Result is what to post: Lines, Player, Pictures, Audio, Videos, Beats,
 	// Waits, System, Drafts (only in a Story with Drafts), Choices,
 	// Input, Delay, Next, End, OwnBusy, Speaker. Exactly one of
 	// Choices, Input, Delay with Next, Next alone, or End describes what

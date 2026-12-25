@@ -113,7 +113,8 @@ type server struct {
 	mapTurn    chan struct{}
 	mapRenders sync.WaitGroup
 
-	clips clipCache // the sound clips posted, read outside s.mu (audio.go)
+	clips  clipCache  // the sound clips posted, read outside s.mu (audio.go)
+	videos videoReads // the videos posted, read outside s.mu (video.go)
 
 	// namesHinted and handlesHinted are whether the log has said, once
 	// each, that an add-on permission would give a story the reader's
@@ -756,7 +757,11 @@ func (s *server) save() {
 	s.saveMu.Lock()
 	defer s.saveMu.Unlock()
 	s.mu.Lock()
-	data, err := json.Marshal(saved{Chats: s.chats, Outbox: s.srv.Outbox()})
+	outbox := s.srv.Outbox()
+	for i := range outbox {
+		outbox[i].Op.Video = nil // too large to write with each change: after a restart its post goes without it
+	}
+	data, err := json.Marshal(saved{Chats: s.chats, Outbox: outbox})
 	s.mu.Unlock()
 	if err == nil {
 		err = s.doc.Save(json.RawMessage(data))

@@ -295,10 +295,14 @@ const beatMark = "\x11"
 // after its picture, if any (lineParts, lineAudio).
 const audioMark = "\x16"
 
+// videoMark brackets the video a line plays (story.Result's Videos), as
+// JSON, just after its clip, if any (lineVideo).
+const videoMark = "\x1b"
+
 // playLines is r's lines as a play keeps them, each with its pace,
-// picture and clip (lineParts, lineAudio).
+// picture, clip and video (lineParts, lineAudio, lineVideo).
 func playLines(r story.Result) []string {
-	if r.Pace == nil && r.Pictures == nil && r.Audio == nil && r.PictureOffers == nil && r.PictureRequests == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil && r.Thoughts == nil && r.Unnamed == nil &&
+	if r.Pace == nil && r.Pictures == nil && r.Audio == nil && r.Videos == nil && r.PictureOffers == nil && r.PictureRequests == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil && r.Thoughts == nil && r.Unnamed == nil &&
 		r.Waits == nil && r.System == nil && r.Drafts == nil {
 		return r.Lines
 	}
@@ -323,6 +327,11 @@ func playLines(r story.Result) []string {
 		}
 		if id, ok := r.Voices[i]; ok && !draft && !r.System[i] {
 			out[i] = voiceMark + id + voiceMark + out[i]
+		}
+		if v, ok := r.Videos[i]; ok {
+			if b, err := json.Marshal(v); err == nil { // its control characters are escaped
+				out[i] = videoMark + string(b) + videoMark + out[i]
+			}
 		}
 		if clip, ok := r.Audio[i]; ok {
 			out[i] = audioMark + clip + audioMark + out[i]
@@ -393,23 +402,33 @@ func lineBeat(line string) (string, time.Duration) {
 const maxBeat = time.Hour
 
 // lineParts is a line as a play keeps it (playLines): its text, its pace
-// and its picture, "" for none. Its clip, if any, is not in its text:
-// lineAudio reads it.
+// and its picture, "" for none. Its clip and video, if any, are not in
+// its text: lineAudio and lineVideo read them.
 func lineParts(line string) (text string, pace float64, picture string) {
-	text, pace, picture, _ = lineSplit(line)
+	text, pace, picture, _, _ = lineSplit(line)
 	return text, pace, picture
 }
 
 // lineAudio is the clip a line as a play keeps it plays (playLines),
 // "" for none.
 func lineAudio(line string) string {
-	_, _, _, clip := lineSplit(line)
+	_, _, _, clip, _ := lineSplit(line)
 	return clip
 }
 
-// lineSplit is a line as a play keeps it: its text, pace, picture and
-// clip, as lineParts and lineAudio give them.
-func lineSplit(line string) (text string, pace float64, picture, clip string) {
+// lineVideo is the video a line as a play keeps it plays (playLines),
+// nil for none.
+func lineVideo(line string) *story.Video {
+	if !strings.Contains(line, videoMark) {
+		return nil
+	}
+	_, _, _, _, video := lineSplit(line)
+	return video
+}
+
+// lineSplit is a line as a play keeps it: its text, pace, picture,
+// clip and video, as lineParts, lineAudio and lineVideo give them.
+func lineSplit(line string) (text string, pace float64, picture, clip string, video *story.Video) {
 	pace = 1
 	line = strings.TrimPrefix(strings.TrimPrefix(line, pictureOfferMark), pictureDecisionMark)
 	_, line = splitPictureRequest(line)
@@ -435,7 +454,16 @@ func lineSplit(line string) (text string, pace float64, picture, clip string) {
 			clip, line = c, after
 		}
 	}
-	return line, pace, picture, clip
+	if rest, ok := strings.CutPrefix(line, videoMark); ok {
+		if j, after, ok := strings.Cut(rest, videoMark); ok {
+			var v story.Video
+			if json.Unmarshal([]byte(j), &v) == nil && v.File != "" {
+				video = &v
+			}
+			line = after
+		}
+	}
+	return line, pace, picture, clip, video
 }
 
 // lineVoice is a line's text, as lineParts gives it, without its
@@ -576,10 +604,11 @@ const systemGap = 2 * time.Second
 
 // systemLine is whether line, as a play keeps it, is the app's own
 // rather than anyone's message: text wholly in square brackets, as
-// "[Bob is away]", in italics or not, with no picture or clip.
+// "[Bob is away]", in italics or not, with no picture, clip
+// or video.
 func systemLine(line string) bool {
-	text, _, pic, clip := lineSplit(line)
-	if pic != "" || clip != "" {
+	text, _, pic, clip, video := lineSplit(line)
+	if pic != "" || clip != "" || video != nil {
 		return false
 	}
 	text, _ = lineVoice(text)
@@ -2156,13 +2185,21 @@ func (s *server) tick(chat string) {
 			}
 			break
 		}
-		text, _, pic, clip := lineSplit(line)
+		text, _, pic, clip, vid := lineSplit(line)
 		s.readAheadLocked(p)
 		s.readClipsAheadLocked(p)
 		mapped, wait := s.mapLineLocked(chat, ch, p, text, pic, now)
 		if wait { // its map's picture, still being drawn: no "typing…" meanwhile
 			p.Due, p.Typing = now.Add(mapRetry), now.Add(mapRetry)
 			break
+		}
+		if s.videoWaitLocked(chat, p, vid, now) { // its video, still being read
+			p.Due, p.Typing = now.Add(pictureRetry), now.Add(pictureRetry)
+			break
+		}
+		shown := vid != nil && s.videos.next[chat].video != nil
+		if shown { // in place of its picture
+			pic = ""
 		}
 		if !mapped && s.pictureWaitLocked(chat, p, pic, now) { // its picture, still being read
 			p.Due, p.Typing = now.Add(pictureRetry), now.Add(pictureRetry)
@@ -2175,9 +2212,16 @@ func (s *server) tick(chat string) {
 		p.Lines = p.Lines[1:]
 		unnamed := p.Unnamed || strings.HasPrefix(lineUnpaced(line), unnamedMark)
 		p.Unnamed = false
+		video := s.takeVideoLocked(chat, p, vid)
+		if video != nil {
+			p.Lines = p.Lines[min(vid.Heard, len(p.Lines)):]
+		}
 		if !mapped {
 			text, mine := linePlayer(text)
 			text, sys := lineSystem(text)
+			if video != nil {
+				text = vid.Text
+			}
 			text = s.voicedLocked(chat, p, text)
 			if text != "" && strings.HasPrefix(lineUnpaced(line), thoughtMark) {
 				if inner, ok := strings.CutPrefix(text, "_"); ok && strings.HasSuffix(inner, "_") {
@@ -2195,6 +2239,10 @@ func (s *server) tick(chat string) {
 					op.Images = []addon.Image{img}
 				}
 			}
+			if video != nil {
+				op.Video = video
+				p.ClipUntil = now.Add(s.clipPauseLocked(p.Story, fast, line)) // as a clip's, below
+			}
 			if clip != "" {
 				if a, ok := s.clipLocked(p.Story, clip); ok {
 					op.Audio = &a
@@ -2205,19 +2253,19 @@ func (s *server) tick(chat string) {
 				}
 			}
 			if mine && strings.TrimSpace(text) != "" {
-				if pic == "" && clip == "" && s.openOutgoingLocked(p, line, text, p.Lines) {
+				if pic == "" && clip == "" && video == nil && s.openOutgoingLocked(p, line, text, p.Lines) {
 					s.offerLocked(chat, p, "")
 					break
 				}
 				text = outboundLine(text)
 				op.Text = text
-			} else if mine && (op.Images != nil || op.Audio != nil) {
-				// The reader's own picture or clip with no caption: theirs
+			} else if mine && (op.Images != nil || op.Audio != nil || op.Video != nil) {
+				// The reader's own picture, clip or video with no caption: theirs
 				// all the same.
 				op.Text = strings.TrimSpace(outboundLine(""))
 			}
-			if op.Audio != nil && !mine && (len(p.Lines) == 0 && len(p.Choices) > 0 || s.stageNextLocked(p)) {
-				// A clip is posted on its own, never with the menu or the
+			if (op.Audio != nil || op.Video != nil) && !mine && (len(p.Lines) == 0 && len(p.Choices) > 0 || s.stageNextLocked(p)) {
+				// A clip or video is posted on its own, never with the menu or the
 				// keyboard: then the menu or the staged reply, as below.
 				s.postLocked(p, op)
 				if text != "" {
@@ -2237,7 +2285,7 @@ func (s *server) tick(chat string) {
 				s.offerLocked(chat, p, op.Text, op.Images...)
 				break
 			}
-			if op.Text != "" || op.Images != nil || op.Audio != nil {
+			if op.Text != "" || op.Images != nil || op.Audio != nil || op.Video != nil {
 				s.postLocked(p, op)
 			}
 			if text != "" {
@@ -2331,9 +2379,9 @@ func (s *server) openOutgoingLocked(p *play, line, text string, following []stri
 	lines := []string{key}
 	for _, next := range following {
 		_, beat := lineBeat(next)
-		body, _, attachment, clip := lineSplit(next)
+		body, _, attachment, clip, video := lineSplit(next)
 		body, own := linePlayer(body)
-		if !own || attachment != "" || clip != "" || beat > 0 || strings.TrimSpace(body) == "" {
+		if !own || attachment != "" || clip != "" || video != nil || beat > 0 || strings.TrimSpace(body) == "" {
 			break
 		}
 		lines = append(lines, strings.TrimSpace(body))
@@ -2356,9 +2404,9 @@ func (s *server) stageNextLocked(p *play) bool {
 	}
 	upcoming := p.Lines[0]
 	_, beat := lineBeat(upcoming)
-	body, _, attachment, clip := lineSplit(upcoming)
+	body, _, attachment, clip, video := lineSplit(upcoming)
 	body, own := linePlayer(body)
-	return own && beat == 0 && attachment == "" && clip == "" && s.openOutgoingLocked(p, upcoming, body, p.Lines[1:])
+	return own && beat == 0 && attachment == "" && clip == "" && video == nil && s.openOutgoingLocked(p, upcoming, body, p.Lines[1:])
 }
 
 // sendOutgoingLocked sends p's staged player line and goes on: sent is
@@ -2888,6 +2936,7 @@ func (s *server) renew(id string, res addon.Result) addon.Result {
 // unwatchLocked ends p's watch in chat, so its messages go to the model
 // again. s.mu is held.
 func (s *server) unwatchLocked(chat string, p *play) {
+	delete(s.videos.next, chat) // read, but its line won't come
 	if s.srv.WatchReplies() {
 		s.queue(addon.Op{Op: "unwatch", Chat: chat, Watch: p.watchName()})
 	}

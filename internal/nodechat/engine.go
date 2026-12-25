@@ -45,6 +45,8 @@ type Options struct {
 	// Picture names a picture of the build, for Result.Pictures; nil
 	// shows none.
 	Picture func(Pic) string
+	// Video names a file's video, for Result.Videos; nil plays none.
+	Video func(File) string
 	// Now is when the story is played, for the dates its texts name.
 	Now time.Time
 }
@@ -297,6 +299,52 @@ func (e *Engine) fileOf(m *Media) File {
 		f.Said = rest.Said
 	}
 	return f
+}
+
+// video names f's video, "" for none.
+func (e *Engine) video(f File) string {
+	if f.Video == "" || e.o.Video == nil {
+		return ""
+	}
+	return e.o.Video(f)
+}
+
+// native is whether media m's file is in the story's language: made for
+// it, and for no other.
+func (e *Engine) native(m *Media) bool {
+	f, ok := m.Files[e.o.Lang]
+	if !ok || e.o.Lang == "" {
+		return false
+	}
+	for l, o := range m.Files {
+		if l != "" && l != e.o.Lang && o.Video == f.Video {
+			return false
+		}
+	}
+	return true
+}
+
+// Videos is each video of the story in its language, once, as
+// Result.Videos name it.
+func (e *Engine) Videos() []string {
+	seen := map[string]bool{}
+	for i := range e.g.Media {
+		if s := e.video(e.fileOf(&e.g.Media[i])); s != "" {
+			seen[s] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(seen))
+}
+
+// Sounds is how many sound clips the story has in its language.
+func (e *Engine) Sounds() int {
+	seen := map[Pic]bool{}
+	for i := range e.g.Media {
+		if s := e.fileOf(&e.g.Media[i]).Sound; !s.None() {
+			seen[s] = true
+		}
+	}
+	return len(seen)
 }
 
 // state is a play as Step gives and takes it.

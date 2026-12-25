@@ -19,7 +19,7 @@ func Sample() Build {
 			{"CharacterSheet", Fields{"yedName": "bo", "gameName": "who/bob", "writingSpeedModi": 2.0}},
 			{"SubtitleHolder", Fields{"eventList": []Fields{{"nameRef": "who/alice", "subtitleRef": "call/hello", "startTime": 1.0, "endTime": 3.0}}}},
 			{"VideoHolder", Fields{"languageTargets": Fields{"targets": []Fields{{"langCode": "en", "target": Fields{"videoUrl": "garden"}},
-				{"langCode": "de", "target": Fields{"videoUrl": "garten", "subtitle": Ref{Shared: 3}}}},
+				{"langCode": "de", "target": Fields{"videoUrl": "garten", "subtitle": Ref{Shared: 3}, "forcedStreamingAssets": true}}},
 				"defaultTarget": Fields{"videoUrl": "garden", "subtitle": Ref{Shared: 3}}}}},
 			{"CharacterRelatedPackageContainer", Fields{"yedName": "garden", "mediaType": 2, "relatedCharacter": alice, "mediaTarget": Ref{Shared: 4}}},
 			{"GenericInputOutputData", Fields{"validAnswer": "d1/key", "localizedAnswer": true}},

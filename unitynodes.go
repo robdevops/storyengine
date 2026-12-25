@@ -46,7 +46,8 @@ func nodesEngine(v variant, d *canvasData) (*nodechat.Engine, []string, error) {
 	text, done := termTexts(v.fix, en, in(langs[i].raw))
 	defer done()
 	e, err := nodechat.New(d.nodes, nodechat.Options{Text: text, Lang: langs[i].code, Now: time.Now(),
-		Picture: func(p nodechat.Pic) string { return fmt.Sprintf("%s/%d/%d.png", p.File, p.Index, p.ID) }})
+		Picture: func(p nodechat.Pic) string { return fmt.Sprintf("%s/%d/%d.png", p.File, p.Index, p.ID) },
+		Video:   nodesVideoName})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -64,7 +65,7 @@ func nodesStory(v variant, d *canvasData) (*story.Story, error) {
 		Title: v.title, Start: story.EngineStart, Engine: e, EngineConf: nodesConf,
 		Passages:    map[string]*story.Passage{},
 		Checkpoints: []story.Link{{Target: story.EngineStart, Text: e.FirstLabel()}},
-		Picture:     nodesPicture(v),
+		Picture:     nodesPicture(v), Videos: nodesVideos(v),
 	}
 	counts := e.Counts()
 	var out []string

@@ -2108,11 +2108,46 @@ answers wait in more than one chat, each choice starts with its chat.
 When all chats wait for nothing but a puzzle that can't be played here,
 that puzzle is passed.
 
-**Calls and media.** Pictures are posted from the package. Videos and
-voice messages aren't sent: the line says so, with a video's still
-picture, and a call or video with subtitles in the package has them
-posted at their pace. A picture the package lacks, as those a game
-downloads later, is a line that says so. storyengine downloads nothing.
+**Calls and media.** Pictures are posted from the package. A picture the
+package lacks, as those a game downloads later, is a line that says so.
+storyengine downloads nothing.
+
+**Videos.** A video in a message, a call or a profile is posted as one,
+from one of two places the build names for it: the package's
+`StreamingAssets`, or a folder `media` in the game's folder, beside the
+package, laid out as the app's own `media` folder is on a phone:
+
+```
+stories/mygame/
+  mygame.zip
+  media/
+    en/Chapter_2/garden_en.mp4
+    de/Chapter_2/garden_de.mp4
+    universal/Chapter_2/sunset.mp4
+```
+
+Names are matched whatever their case, and no name or link leads out of
+the folder. The folder can be added or filled at any time, with no need
+to read the story again. A story in a language that has no video of its
+own plays the one in the build's default language.
+
+- The next line waits for the video's length, as its file gives it, for
+  a minute at most (a few seconds in fast mode).
+- A posted video has no still picture, and its subtitles are left out,
+  unless they are in the reader's language and the video isn't: those
+  are posted along with it.
+- Where the video isn't there, isn't an MP4, or is larger than the bot
+  takes, or the bot takes none, the line says there is a video, with its
+  still picture, and its subtitles in the package are posted at their
+  pace.
+- Videos are read one at a time, each shortly before it is posted, and
+  none are kept. One the bot has yet to fetch when storyengine restarts
+  is posted without the video.
+
+**Voice messages** and calls that are only sound are text: a line says
+so, and their subtitles are posted at their pace. Unity keeps their
+sound as Vorbis in its own container, and storyengine sends MP3 only and
+doesn't convert.
 
 **Puzzles.**
 
@@ -2131,8 +2166,9 @@ none comes in time is not given, as the chat waits.
 before it, by the game's own speeds and its character's, at the middle
 of a range the game picks at random from.
 
-`storyengine check` counts each kind of node, chat and puzzle, and what
-was left out. It shows none of the game's text.
+`storyengine check` counts each kind of node, chat and puzzle, what was
+left out, the videos in the package, in the `media` folder and in
+neither, and the voice messages. It shows none of the game's text.
 
 ## Compiled ink packages
 
