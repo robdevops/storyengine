@@ -366,14 +366,23 @@ for (const live of [true, false]) for (const way of [0, 1]) {
   const look = () => { for (const x of P.lines.splice(0)) if (x.place) got.push(x.place + (x.quiet ? " quietly" : "")); else if (x.words) S.log.alice.push({ say: x.words }); const w = got.join() + " / " + Object.keys(uniPlaces()).join(); if (l[l.length - 1] !== w) l.push(w); };
   P.begin(); for (let i = 0, q; i < 30 && (q = P.next()); i++) { P.step(q); look(); if (!P.next()) { const o = P.offers(); if (o.length) { S.log.alice.push({ say: words[["yes", "no"][way]] }); P.take(o[way]); look(); } } }
 }
+// (a place on one way of a check whose two ways meet again before any message: what the save remembers tells which was gone)
+const fork = { start: 0, names: {}, contacts: {}, events: { mill: spot("AddMapSpot", "mill") }, nodes: [node("progress", [1], { flag: "alice", p: { partners: [0] } }), node("chat", [2], { who: 0, term: "hello" }),
+  node("condition", [], { op: 2, flag: "key", links: [[3, false], [4, true]] }), node("events", [4], { events: [{ kind: "generic", arg: "mill", path: -1 }] }), node("chat", [5], { who: 0, term: "bye" }), node("chat", [], { who: 0, term: "same" })] };
+for (const key of [false, true]) {
+  const E = (UC.E = new NODES.Engine({ ...g, episodes: [fork] }, { text: (x) => words[x], lang: "en", now: new Date(), live: true })), P = (UC.P = E.play()), S = (UC.S = { s: P.s, log: { alice: [] } }), got = []; if (key) P.s.b.key = 1;
+  P.begin(); for (let i = 0, q; i < 9 && (q = P.next()); i++) { P.step(q); for (const x of P.lines.splice(0)) if (x.place) got.push(x.place); else if (x.words) S.log.alice.push({ say: x.words }); } out["check " + key] = [got.join() + " / " + Object.keys(uniPlaces()).join()];
+}
 console.log(JSON.stringify(out));`
 	var got map[string][]string
 	webUni(t, script, &got, filepath.Join("web", "player.html"))
 	want := map[string][]string{
-		"page 0": {" / ", "gate / gate", "gate,mill / gate,mill"},
-		"page 1": {" / ", "gate / gate", "gate,pond quietly / gate,pond"},
-		"text 0": {" / ", " / gate", " / gate,mill"},
-		"text 1": {" / ", " / gate", " / gate,pond"},
+		"check false": {" / "},
+		"check true":  {"mill / mill"},
+		"page 0":      {" / ", "gate / gate", "gate,mill / gate,mill"},
+		"page 1":      {" / ", "gate / gate", "gate,pond quietly / gate,pond"},
+		"text 0":      {" / ", " / gate", " / gate,mill"},
+		"text 1":      {" / ", " / gate", " / gate,pond"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)

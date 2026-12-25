@@ -17236,8 +17236,10 @@ function uniPlaces() {
   for (const k in S.log) for (const e of S.log[k]) said[k + "\0" + e.say] = true; for (const ep of eps) ep.nodes.forEach((n, j) => { const t = key(ep, j); many[t] = (many[t] || 0) + 1; });
   for (const ep of eps) {
     const now = ep === P.ep, wait = new Set(now ? P.s.p.flatMap((p) => p.q.map((x) => x.n).concat(p.a ? [p.a.n] : [], p.w ? [p.w - 1] : [])) : []), on = ep.nodes.map((n) => n.links.map((x) => x[0]).filter((j) => j >= 0)), back = on.map(() => []); on.forEach((l, i) => l.forEach((j) => back[j].push(i)));
+    // (whether the check at node p, of something the save remembers, went another way than to node c)
+    const other = (p, c) => { const n = ep.nodes[p], l = n.links.filter((x) => x[0] === c); return n.kind === "condition" && n.op === 2 && !n.p.forget && n.links.some((x) => x[1]) && l.length === 1 && l[0][1] === P.asks(n); };
     // (whether one of the nearest messages from node i along to was sent, or is about to be; undefined where there are none)
-    const sent = (i, to) => { const seen = new Set([i]), l = [...to[i]]; let near; for (let j; (j = l.pop()) !== undefined;) { if (seen.has(j)) continue; seen.add(j); if (to === on && wait.has(j)) return true; const t = key(ep, j); if (!t || many[t] > 1) l.push(...to[j]); else if (said[t]) return true; else near = false; } return near; };
+    const sent = (i, to) => { const seen = new Set([i]), l = []; let near; const go = (j) => { for (const x of to[j]) if (to === back && other(x, j)) near = false; else l.push(x); }; go(i); for (let j; (j = l.pop()) !== undefined;) { if (seen.has(j)) continue; seen.add(j); if (to === on && wait.has(j)) return true; const t = key(ep, j); if (!t || many[t] > 1) go(j); else if (said[t]) return true; else near = false; } return near; };
     ep.nodes.forEach((n, i) => { const l = UC.E.opens(ep, n); if (!l.length || wait.has(i)) return; const a = sent(i, on), z = sent(i, back); if (a === false || z === false || (!a && now)) return; for (const x of l) out[x.place] = 1; });
   }
   return out;
