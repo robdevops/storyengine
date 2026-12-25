@@ -463,6 +463,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs .km.loc time {margin-top:auto;top:0}
 #cs .km em.kow {display:none}
 #cs .km.big, #cs .me .km.big {background:none;color:inherit;font-size:42px;line-height:1.12;padding:2px 0 0}
+#cs .km.big time {margin-top:20px}
 #cs .km.typ {padding:15px}
 #cs .ksys {text-align:center;color:var(--mut);font-size:14px;display:flex;gap:8px;align-items:center;padding:2px 10px}
 #cs .ksys.day {font-weight:650}
@@ -20937,23 +20938,23 @@ const CHATLOOK = (() => {
     }
     if (m.k === "voice") {
       if (!M.url(m.file, "sound")) return `<div class="km" ${at}>${who}${esc(m.text || "[" + word("voice") + "]")}${t}</div>`;
-      return `<div class="km" ${at}>${who}<span class="vm" style="display:flex;align-items:center;gap:10px"><button class="kpl" data-play="${m.id}" aria-label="${esc(word("play"))}">${chatIcon("play", 19)}</button><span class="kwave" aria-hidden="true">${bars(m.id)}</span><small data-len="${esc(m.file)}">${lens.has(m.file) ? secs(lens.get(m.file)) : ""}</small></span>${m.text ? `<span class="kcap">${esc(m.text)}</span>` : ""}</div>`;
+      return `<div class="km" ${at}>${who}<span class="vm" style="display:flex;align-items:center;gap:10px"><button class="kpl" data-play="${m.id}" aria-label="${esc(word("play"))}">${chatIcon("play", 19)}</button><span class="kwave" aria-hidden="true">${bars(m.id)}</span><small data-len="${esc(m.file)}">${lens.has(m.file) ? secs(lens.get(m.file)) : ""}</small></span>${m.text ? `<span class="kcap">${esc(m.text)}</span>` : ""}${t}</div>`;
     }
     if (m.k === "location") return `<div class="km loc" ${at}><span class="kpin">${chatIcon("pin", 22)}</span><span><b>${esc(m.text)}</b><br>${esc(m.me ? word("locationMine") : m.who ? word("locationOf", { name: m.who }) : word("location"))}</span>${t}</div>`;
-    if (isBig(m.text)) return `<div class="km big" ${at}>${esc(m.text)}</div>`;
+    if (isBig(m.text)) return `<div class="km big" ${at}>${who}${esc(m.text)}${t}</div>`;
     return `<div class="km" ${at}>${who}${esc(m.text)}${t}</div>`;
   }
   function drawLog(fresh) {
     const c = chatOf(open), box = ID("csMsgs"); if (!c) { box.innerHTML = ""; blocks = []; return; } if (hold()) return;
     const all = M.log(open), l = all.slice(-more), out = []; let g = null, last = "";
     // a time between messages, where five minutes or more have gone by since the one before it
-    const mins = (t) => { const x = /(\d+):(\d+)/.exec(t); return x ? x[1] * 60 + +x[2] : NaN; }, stamp = (t) => { if (t && t !== last && !(Math.abs(mins(t) - mins(last)) < 5)) { out.push(`<div class="kat">${esc(t)}</div>`); last = t; } };
+    const mins = (t) => { const x = /(\d+):(\d+)/.exec(t); return x ? x[1] * 60 + +x[2] : NaN; }, far = (t) => t && t !== last && !(Math.abs(mins(t) - mins(last)) < 5), stamp = (t) => { if (far(t)) { out.push(`<div class="kat">${esc(t)}</div>`); last = t; } };
     if (l.length === all.length && M === base) { const bio = !c.group && M.bio && M.bio(c.people[0] || c.title); out.push(`<div class="kint">${icon(c, 96)}<b>${esc(c.title)}</b>${bio ? `<p>${esc(bio)}</p>` : ""}<button data-face>${esc(word("seeProfile"))}</button></div>`); }
     const shut = () => { if (g) { out.push(`<div class="kg ${g.me ? "me" : ""}">${g.me || !g.who ? "" : who(g.who, 30)}<div>${g.b.join("")}</div></div>`); g = null; } };
     for (const m of l) {
       if (m.k === "sys" && !m.text) continue;
       if (m.k === "sys" || m.k === "day" || m.k === "gap" || (!m.who && !m.file && m.k === "say")) { shut(); out.push(`<div class="ksys ${m.k === "day" ? "day" : ""}" id="csm${m.id}" ${from(m.k === "say" ? { k: "sys" } : m)}>${m.k === "gap" ? ring(1, 15) : ""}<span>${esc(m.text)}</span></div>`); continue; }
-      if (!g || g.who !== m.who || g.me !== !!m.me || g.b.length > 11) { shut(); stamp(m.time); g = { who: m.who, me: !!m.me, b: [] }; }
+      if (!g || g.who !== m.who || g.me !== !!m.me || g.b.length > 11 || far(m.time)) { shut(); stamp(m.time); g = { who: m.who, me: !!m.me, b: [] }; }
       g.b.push(bubble(m, c, !g.b.length));
     }
     shut();

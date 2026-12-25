@@ -205,6 +205,25 @@ return out;`
 	}
 }
 
+// TestWebChatTimes checks, in each skin, what tells when a message came and
+// from whom: a time by messages hours apart, also by one person, and by a
+// voice message and an emoji, and the name over an emoji in a group.
+func TestWebChatTimes(t *testing.T) {
+	const script = `
+const text = ":: StorySettings\nformat: chat\nskip delays: on\n\n:: Start\n[time 22:00]\n[chat Alice]\nAlice: The gate is shut.\nAlice: The lamp is out too.\n[Alice is asleep 8h]\nAlice: The gate is open again.\n[Alice is on the ladder 4h]\nAlice: [voice steps.mp3]\n[group Keepers: Alice, Bob]\nAlice: Who has the ladder?\nBob: ❤️\nBob: My heart, that is.\n";
+await startChat(new Map([["cst/gate.twee", { blob: new Blob([text]) }], ["cst/media/steps.mp3", { blob: new Blob(["x"]) }]]), true); await sleep(60000);
+const out = {}, seen = (of) => [...document.querySelectorAll(of)].filter((e) => e.getClientRects().length).map((e) => e.textContent).join();
+for (const id in LOOKS) { CS.skin = { id, own: null }; CHATLOOK.dress(); const l = []; for (const c of CS.chats) { CHATLOOK.go(c.id); l.push(seen("#csMsgs :is(.kat, .km time)"), seen("#csMsgs .km em")); } out[id] = l.join(" / "); }
+return out;`
+	var got map[string]string
+	webPage(t, "", script, &got)
+	const each, last, stamps = "22:00,22:00,06:00,10:00 /  / 10:00,10:00,10:00 / Alice,Bob", "22:00,06:00,10:00 /  / 10:00,10:00 / Alice,Bob", "22:00,06:00,10:00 /  / 10:00 / Alice,Bob"
+	want := map[string]string{"default": each, "whazzup": each, "telegrim": each, "crapchat": strings.Replace(each, " /  / ", " / Alice,Alice,Alice / ", 1), "xitter": last, "umessage": stamps, "bookface": stamps, "instasham": stamps, "wegossip": stamps}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
 // TestWebPickStory checks that the button for story files offers every kind
 // of file the player reads beside a chat story.
 func TestWebPickStory(t *testing.T) {
