@@ -3197,7 +3197,7 @@ function tweeTags(text, paired, mark, speakers) {
     if (speakers && speakers[name]) return mark ? "\x01" + (slash ? "/" : "") + name + "\x02" : "";
     if (speakers && paired.has(name) && name !== 'i' && name !== 'em') return "<" + (slash ? "/" : "") + "b>";
     if (paired.has(name) && (name === 'i' || name === 'em')) return "<" + (slash ? "/" : "") + "i>";
-    if (!paired.has(name)) return t;
+    if (!paired.has(name)) return /^(?:[bi]|em|strong)$/.test(name) ? t.replace("<", "&lt;") : t; // (else styled where it is shown)
     const sl = slash ? "/" : ""; // a closing tag
     const speaker = mark && !TWEE_HTML.has(name) ? "\x01" + sl + name + "\x02" : "";
     return speaker + "<" + sl + "b>";
@@ -3410,7 +3410,8 @@ function parseTwee(text) {
 
 // Renders passage p: { lines, choices } or { lines, input } or { lines, delay, next } or { lines, next }
 // or { lines, end }, with speakers[i] the speaker of lines[i], if any (said[i] when it is by <<d>> or
-// the default speaker), speaker the last line's, and ownBusy when the delay's link has its busy line.
+// the default speaker), speaker the last line's, ticks the places of a <<countdown>>'s lines in lines,
+// and ownBusy when the delay's link has its busy line.
 // input, a <<textinput>>: { v, text, target, ask, after }.
 const TWEE_PACE_MARK = /^[ \t]*<<[ \t]*((?:end)?(?:slow|fast))[ \t]*>>[ \t]*$/gim;
 // Of a chat story, an <<img>> or <<audio>> marks its line with its file, "picture gate.png" between two of a
@@ -3431,7 +3432,7 @@ function tweeFileLines(marks, text) {
   return marks.map((k, i) => k + (!i ? text : m && m[1].trim() === 'Me' ? 'Me:' : ''));
 }
 function tweeRender(story, p, e) {
-  const r = { lines: [], speakers: [], said: [], speaker: '', pace: [] };
+  const r = { lines: [], speakers: [], said: [], speaker: '', pace: [], ticks: new Set() };
   let slow = false, quick = false; // <<slow>> … <<endslow>>: each line's own time three times as long; <<fast>>: a third
   let said = ''; // the speaker <<d>> names for the line being rendered
   let input = null, asking = false; // a <<textinput>> met; the line's text after it is its After
@@ -3582,6 +3583,11 @@ function tweeRender(story, p, e) {
         case '\x05slow': case '\x05endslow': if (active()) slow = name === '\x05slow'; break;
         case '\x05fast': case '\x05endfast': if (active()) quick = name === '\x05fast'; break;
         case 'beat': case 'typing': if (e.chat && active() && silent === 0 && /^\s*[\d.]+\s*(ms|s|m|h)/i.test(rest)) flush(); break; // of a chat story, only a new line
+        case 'countdown': // the seconds left, one line a second, down to 0
+          if (!active() || silent > 0 || !/^[+-]?\d+$/.test(rest) || rest < 0 || rest > 36e5) break;
+          flush();
+          for (let n = Math.floor((+rest + 900) / 1000); n >= 0; n--) { r.ticks.add(r.lines.length); own(String(n)); }
+          break;
         case 'img': case 'audio': if (e.chat && active() && silent === 0) line += tweeFileMark(name, rest); break;
         case 'silently': silent++; break;
         case 'endsilently': if (silent > 0) silent--; break;
@@ -3631,7 +3637,7 @@ function tweeRender(story, p, e) {
   for (const l of plain) {
     const d = tweeDelayLink(l.text);
     if (d != null) {
-      r.delay = d; r.next = l.target;
+      r.delay = Math.max(d - Math.max(r.ticks.size - 1, 0) * 1000, 0); r.next = l.target; // (a countdown's seconds pass in it)
       if (l.reply) { r.lines.push("[" + l.reply + "]"); r.speakers.push(null); r.ownBusy = true; } // the busy line it shows
       return r;
     }
@@ -3730,6 +3736,7 @@ function tweeGap(node, p, speed, pace) {
   if (node.type === 'text') {
     if (speed === 'instant') return 0;
     if (speed === 'fast') return 400;
+    if (node.tick) return 1000; // a <<countdown>>'s
     if (p && p.type === 'delay') return 0;
     if (!p || p.type !== 'text') return pace.first;
     return tweeRead(p, pace);
@@ -3863,6 +3870,7 @@ function newTweeEngine(story, opts) {
       r.lines.forEach((l, li) => {
         // (an end marker's line is not among them: tweeRender ends the passage there, see tweeEndMark)
         const n = { type: 'text', processedValue: l, styleKey: tweeBracketed(l.replace(/<\/?[bi]>/g, '').trim()) ? 'system' : 'story' };
+        if (r.ticks.has(li)) n.tick = true;
         if (r.pace[li] && r.pace[li] !== 1) n.pace = r.pace[li]; // (<<slow>>, <<fast>>)
         // the picture row (story.picRow): the picture its chooser gives for the variables as the passage leaves
         // them, over the line with its marker taken out
