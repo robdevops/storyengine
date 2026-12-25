@@ -5,6 +5,12 @@ A story arrives in a DM with the bot a line at a time, with real pauses
 between lines, some of them minutes or hours long. When it reaches a choice, the
 reader picks what happens next.
 
+This is a preservation project: its aim is to keep interactive stories
+playable after their apps, servers and phones are gone. It also aims to
+honour the original writers, artists, musicians and developers, who deserve
+full credit for their work. No game files are included: you play from your
+own copy. If a game is still on sale, please buy it and support its makers.
+
 To play a game's own files (`engine.js` and its JSON) in a browser instead, open [`web/player.html`](web/player.html); see [`web/README.md`](web/README.md).
 
 To write a story of your own, start with [Write a chat story](docs/AUTHORS.md).
