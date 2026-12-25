@@ -1,6 +1,8 @@
 package arsc_test
 
 import (
+	"bytes"
+	"encoding/binary"
 	"testing"
 
 	"github.com/robdevops/storyengine/internal/arsc"
@@ -143,4 +145,36 @@ func FuzzRead(f *testing.F) {
 			tb.Name(0x7f020000)
 		}
 	})
+}
+
+// TestRepeated: a string pool with one long string at every index is
+// refused, not decoded whole.
+func TestRepeated(t *testing.T) {
+	const units = 1 << 15
+	read := func(n int) string { // the first string of a pool of n
+		b := arsctest.Table(arsctest.Entry{ID: 0x7f020000, Type: "drawable", Path: "alice.png"})
+		o := int(binary.LittleEndian.Uint16(b[2:])) // its values' pool, the first chunk
+		rest := b[o+int(binary.LittleEndian.Uint32(b[o+4:])):]
+		var pool []byte
+		start := 28 + 4*n
+		for _, x := range []int{0x1c0001, start + 2*units + 2, n, 0, 0, start, 0} {
+			pool = binary.LittleEndian.AppendUint32(pool, uint32(x))
+		}
+		pool = append(pool, make([]byte, 4*n)...)
+		pool = append(binary.LittleEndian.AppendUint16(pool, units-1), bytes.Repeat([]byte{'a', 0}, units)...)
+		b = append(append(b[:o:o], pool...), rest...)
+		binary.LittleEndian.PutUint32(b[4:], uint32(len(b)))
+		tb, err := arsc.Read(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, _ := tb.File(0x7f020000)
+		return s
+	}
+	if s := read(8); len(s) != units-1 {
+		t.Errorf("a string of %d", len(s))
+	}
+	if s := read(1000); s != "" {
+		t.Errorf("a string of %d, of a thousand the same", len(s))
+	}
 }

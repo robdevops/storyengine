@@ -25,6 +25,9 @@ const (
 	kindInt   = 0x1
 	// longCount is the count of an object whose own count follows it.
 	longCount = 0xf
+	// maxText is the most text read of a binary list, whose keys and
+	// values can all be one long string.
+	maxText = 16 << 20
 )
 
 // Strings is each string of the dictionary the property list b
@@ -213,11 +216,14 @@ func readBinary(b []byte) (map[string]string, error) {
 	if !ok || kind != kindDict || count > uint64(len(body))/uint64(2*refs) {
 		return nil, errFormat
 	}
-	out := map[string]string{}
+	out, total := map[string]string{}, 0
 	ref := func(i uint64) uint64 { return number(body[i*uint64(refs) : (i+1)*uint64(refs)]) }
 	for i := range count {
 		k, ok1 := l.text(ref(i))
 		v, ok2 := l.text(ref(count + i))
+		if total += len(k) + len(v); total > maxText {
+			return nil, errFormat
+		}
 		if ok1 && ok2 {
 			out[k] = v
 		}
