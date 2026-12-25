@@ -272,3 +272,16 @@ func TestPlaythroughJSON(t *testing.T) {
 		t.Fatal("a bad flag before -json:", out.String(), errOut.String())
 	}
 }
+
+// TestPlaythroughKeys: rows of one package and language each have a key
+// of their own, however many there are, so none counts as added.
+func TestPlaythroughKeys(t *testing.T) {
+	row := trialRow{SHA256: "ab", Variant: "en"}
+	seen := map[rowKey]bool{}
+	for _, k := range keys([]trialRow{row, row, row, row}, true) {
+		seen[k] = true
+	}
+	if len(seen) != 4 {
+		t.Errorf("%d keys for 4 rows", len(seen))
+	}
+}

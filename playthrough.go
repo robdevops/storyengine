@@ -418,8 +418,9 @@ func keys(rows []trialRow, byVariant bool) []rowKey {
 		} else {
 			k.index = v.Index
 		}
-		k.n = seen[k]
+		n := seen[k]
 		seen[k]++
+		k.n = n
 		out[i] = k
 	}
 	return out
