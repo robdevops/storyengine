@@ -1035,7 +1035,7 @@ body.scn #chat, body.scn #live { display: block; }
         <label class="btn" for="pickFolder">Choose a story folder</label>
       </div>
       <input type="file" id="pickArchive" accept=".apk,.zip,.xapk,.apks,.apkm,.obb,.ipa,.json" multiple hidden>
-      <input type="file" id="pickFiles" accept=".twee,.tw,.txt,.json,.zip,.png,.jpg,.jpeg,.mp3,.mp4,.woff2,.woff,.ttf,.otf" multiple hidden>
+      <input type="file" id="pickFiles" accept=".twee,.tw,.txt,.json,.zip,.png,.jpg,.jpeg,.mp3,.mp4,.woff2,.woff,.ttf,.otf,.css" multiple hidden>
       <input type="file" id="pickFolder" webkitdirectory hidden>
     </div>
     <div id="startMsg" role="status"></div>
@@ -20220,9 +20220,14 @@ const CHATS = (() => {
     // play takes step: {} at the start, {c: a choice, from 0}, {a: an answer} or {g: 1}, on past a wait or a checkpoint;
     // {k: variables} is that too, just gone back to a checkpoint with what the story kept since: the path has its label, m, and st.passed, n, with them. The turn it gives:
     // {events, choices: [{text, label: as the bots name it, pic: {file, text} or null, reply, own: the reply isn't the label}], input, wait: ms or null, ownBusy, on: whether it goes on by itself, mark, end: a title or null, chat, clock}.
+    // An error in the story is thrown, with st as it was before the step.
     play(st, step) {
+      const before = st.path.slice();
+      try { return this.turn(st, step, before); } catch (e) { if (Object.keys(step).length) Object.assign(st, this.replay(st.seed, st.start, before, true).st); throw e; }
+    }
+    turn(st, step, before) {
       let said = "", label = "";
-      const t = { events: [], choices: null, input: null, wait: null, ownBusy: false, on: false, mark: null, end: null, broken: false }, before = st.path.slice();
+      const t = { events: [], choices: null, input: null, wait: null, ownBusy: false, on: false, mark: null, end: null, broken: false };
       if (has(step, "c")) {
         if (!st.open || !(step.c in st.open)) throw new Error("the story has changed");
         said = st.open[step.c]; label = labels(st.open)[step.c];
@@ -20561,12 +20566,17 @@ const CHATS = (() => {
 
 // Steps into a screen, undone one by one by the browser's (or the phone's) back button and by go().
 const NAV = (() => {
-  const undo = [], depth = () => (history.state && history.state.nav) || 0;
-  addEventListener("popstate", () => { const to = depth(); while (undo.length > to) undo.pop()(); });
+  const undo = [], depth = () => (history.state && history.state.nav) || 0; let own = false;
+  const add = () => { if (!own) for (let n = depth(); n < undo.length;) { try { history.pushState({ nav: ++n }, ""); } catch (e) { return; /* no history here */ } } };
+  // the browser's steps that undo nothing here, as after a reload or a restart, are gone back over (a step into a screen meanwhile is added after)
+  const trim = () => { const n = depth() - undo.length; if (own || n <= 0) return; try { history.go(-n); own = true; } catch (e) { /* no history here */ } };
+  addEventListener("popstate", () => { if (own) { own = false; add(); return; } const to = depth(); while (undo.length > to) undo.pop()(); });
   return {
-    push(f) { undo.push(f); if (depth() < undo.length) { try { history.pushState({ nav: undo.length }, ""); } catch (e) { /* no history here */ } } },
+    push(f) { undo.push(f); add(); },
     go() { if (!undo.length) return; if (depth() === undo.length) { try { history.back(); return; } catch (e) { /* at once */ } } undo.pop()(); },
-    clear() { undo.length = 0; },
+    clear() { undo.length = 0; }, trim,
+    // out of every screen at once, and into another by f
+    out(f) { while (undo.length) undo.pop()(); f(); trim(); },
   };
 })();
 
@@ -20818,7 +20828,6 @@ const CHATLOOK = (() => {
   const who = (p, s) => `<button class="kwho" data-who="${esc(p)}" aria-label="${esc(word("profile", { name: p }))}">${face(p, s)}</button>`; // a picture that opens the profile
   const nameOf = (m) => (m.me ? word("you") : m.who);
   const brief = (m) => ({ picture: m.text || word("picture"), video: m.text || word("video"), voice: (!UC.on && m.text) || word("voice"), location: word("locationAt", { place: m.text }) })[m.k] || m.text;
-  const numOf = (id) => M.chats.findIndex((c) => c.id === id);
   const askOf = (id) => M.asks.find((a) => a.chat === id);
   const chatOf = (id) => M.chats.find((c) => c.id === id);
   const unread = (id) => M.log(id).slice(M.read[id] || 0).filter((m) => m.who && !m.me).length;
@@ -20884,17 +20893,17 @@ const CHATLOOK = (() => {
     };
     const row = (c) => {
       const { m, u, t, p, n } = of(c), sort = u ? "fresh" : m && m.me ? "sent" : "got", st = !t && m && m.who ? `<span class="kst ${{ fresh: "kfresh", sent: "kmine" }[sort] || ""}">${esc([word(sort), m.time].filter(Boolean).join(" · "))}</span>` : "";
-      return `<button class="krow ${u ? "un" : ""} ${open === c.id && wide.matches ? "on" : ""}" data-open="${numOf(c.id)}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${t ? esc(word("now")) : m ? esc(m.time || "") : ""}</time></span><span class="kl">${st}${p}${n}</span></span></button>`;
+      return `<button class="krow ${u ? "un" : ""} ${open === c.id && wide.matches ? "on" : ""}" data-open="${esc(c.id)}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${t ? esc(word("now")) : m ? esc(m.time || "") : ""}</time></span><span class="kl">${st}${p}${n}</span></span></button>`;
     };
     // a face that opens its chat; .kdo is a group's, .here someone who is there now, .knt what they say of themselves
-    const fav = (c) => { const { u, p, n } = of(c), bio = !c.group && M.bio && M.bio(c.people[0] || c.title); return `<button class="kfav ${u ? "un" : ""} ${c.group ? "kdo" : c.state || (M.wait && c.people.includes(M.wait.who)) ? "" : "here"} ${open === c.id && wide.matches ? "on" : ""}" data-open="${numOf(c.id)}">${icon(c, 56)}<b>${esc(c.title)}</b>${bio ? `<span class="knt">${esc(bio)}</span>` : ""}${p}${n}</button>`; };
+    const fav = (c) => { const { u, p, n } = of(c), bio = !c.group && M.bio && M.bio(c.people[0] || c.title); return `<button class="kfav ${u ? "un" : ""} ${c.group ? "kdo" : c.state || (M.wait && c.people.includes(M.wait.who)) ? "" : "here"} ${open === c.id && wide.matches ? "on" : ""}" data-open="${esc(c.id)}">${icon(c, 56)}<b>${esc(c.title)}</b>${bio ? `<span class="knt">${esc(bio)}</span>` : ""}${p}${n}</button>`; };
     const many = M.chats.length > 3, faces = M.chats.length > 4 && !s ? M.chats.map(fav).join("") : "", tabs = !many || s ? [] : ["all", "unread", ...(M.chats.some((c) => c.group) && !M.chats.every((c) => c.group) ? ["groups"] : [])];
     if (!s && !tabs.includes(tab)) tab = "all";
     const wanted = (c) => tab === "all" || (tab === "groups" ? c.group : unread(c.id) || open === c.id), them = M.chats.filter(wanted);
     let h;
     if (s) {
-      const hits = M.chats.flatMap((c, i) => M.log(c.id).filter((m) => m.who && fold(brief(m)).includes(s)).map((m) => [c, i, m])).reverse().slice(0, 40);
-      h = hits.length ? `<div class="kcard">${hits.map(([c, i, m]) => `<button class="krow" data-open="${i}" data-msg="${m.id}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${esc(m.time || "")}</time></span><span class="kl"><span class="kp"><b>${esc(nameOf(m))}</b> ${esc(brief(m))}</span></span></span></button>`).join("")}</div>` : `<p class="knote">${esc(word("noHits"))}</p>`;
+      const hits = M.chats.flatMap((c) => M.log(c.id).filter((m) => m.who && fold(brief(m)).includes(s)).map((m) => [c, m])).reverse().slice(0, 40);
+      h = hits.length ? `<div class="kcard">${hits.map(([c, m]) => `<button class="krow" data-open="${esc(c.id)}" data-msg="${m.id}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${esc(m.time || "")}</time></span><span class="kl"><span class="kp"><b>${esc(nameOf(m))}</b> ${esc(brief(m))}</span></span></span></button>`).join("")}</div>` : `<p class="knote">${esc(word("noHits"))}</p>`;
     } else h = (them.length ? `<div class="kcard ${tab === "all" ? "kall" : ""}">${them.map(row).join("")}</div>` : `<p class="knote">${esc(word(M.chats.length ? "noneHere" : "empty"))}</p>`) + (M.wait && !(wide.matches && open != null) ? waitCard(M.wait) : "") + (M.end && !wide.matches ? `<p class="knote">${esc(endLine())}</p>` : "");
     const top = (M.look.own ? "" : doodle(M.look.id, 30)) + `<span>${esc(M.title || word("chats"))}${news ? `<span class="kall" aria-hidden="true"> (${news})</span>` : ""}</span>`;
     const all = [top, faces, tab, tabs.join(), news, h].join("\0"); if (all === shown) return; shown = all;
@@ -20952,7 +20961,7 @@ const CHATLOOK = (() => {
   }
   // A status beside the name it starts with: "Alice is busy" is "busy".
   const bare = (t, n) => CHATWORDS.state(t, n) || t;
-  const endLine = () => (M.end.title ? word("endIs", { title: M.end.title }) : word("end"));
+  const endLine = () => M.end.stuck || (M.end.title ? word("endIs", { title: M.end.title }) : word("end"));
   // The choices, those that are pictures side by side.
   function options(Q) {
     let row = false;
@@ -20969,7 +20978,7 @@ const CHATLOOK = (() => {
     else if (Q && Q.chat === open) {
       const say = Q.input != null ? Q.input || word("typeIt") : word("ownWay");
       h = `${Q.question || Q.input == null ? `<h2 class="kq">${esc(Q.question || word("ask"))}</h2>` : ""}${options(Q)}${Q.own === false ? "" : `<form class="kown"><input id="csOwn" maxlength="${Q.input != null ? 60 : 200}" autocomplete="off" enterkeyhint="send" placeholder="${esc(say)}" aria-label="${esc(Q.input != null ? say : word("ownWords"))}"><button aria-label="${esc(word("send"))}">${PLANE}</button></form><p class="khint" id="csHint" role="status" ${hint ? "" : "hidden"}>${esc(hint)}</p>`}`;
-    } else if (Q && chatOf(Q.chat)) h = `<button class="kopt" data-open="${numOf(Q.chat)}"><span>${esc(word("waitsIn", { name: chatOf(Q.chat).title }))}</span><span class="kbad">${esc(word("turn"))}</span></button>`;
+    } else if (Q && chatOf(Q.chat)) h = `<button class="kopt" data-open="${esc(Q.chat)}"><span>${esc(word("waitsIn", { name: chatOf(Q.chat).title }))}</span><span class="kbad">${esc(word("turn"))}</span></button>`;
     else if (M.end) h = `<h2 class="kq">${esc(endLine())}</h2><p class="khint">${esc([M.end.text, M.end.of > 1 ? word("found", { n: M.end.found, of: M.end.of }) : ""].filter(Boolean).join(" "))}</p><div class="kact">${M.end.marks.map((t, i) => `<button data-mark="${i}">${esc(word("backTo", { place: t }))}</button>`).join("")}<button class="pri" data-again>${esc(word("again"))}</button></div>`;
     else if (M.wait) h = waitCard(M.wait);
     if (h === tray) return;
@@ -20994,7 +21003,7 @@ const CHATLOOK = (() => {
   function go(id, msg) { const from = open; show(id, msg); if (M === base && !wide.matches && from == null && open != null) NAV.push(() => { if (M && M === base) show(null); }); }
   function banner(c, m) {
     if (ID("csBan")) ID("csBan").remove(); clearTimeout(banT); if (open == null && !wide.matches) return;
-    const b = document.createElement("button"); b.id = "csBan"; b.dataset.open = numOf(c.id);
+    const b = document.createElement("button"); b.id = "csBan"; b.dataset.open = c.id;
     b.innerHTML = `${icon(c, 44)}<span><b>${esc(c.title)}</b><i>${c.group && m.who ? esc(m.who) + ": " : ""}${esc(brief(m))}</i></span>`;
     root.append(b); const was = M; banT = setTimeout(() => { b.remove(); if (M === was && M.missed && open !== c.id && (open != null || wide.matches) && (M.read[c.id] || 0) < M.log(c.id).length) M.missed(c, m); }, 4500);
   }
@@ -21116,7 +21125,7 @@ const CHATLOOK = (() => {
     if (!M) return; const b = e.target.closest("button");
     if (!b) { if (e.target.id === "csSheet" || (e.target.closest("#csView") && !e.target.closest("video,.kzoom"))) e.target.closest("dialog").close(); return; }
     const d = b.dataset;
-    if (d.open) { if (q) { q = ID("csQ").value = ""; } go(M.chats[+d.open].id, +d.msg || 0); }
+    if ("open" in d) { if (q) { q = ID("csQ").value = ""; } go(d.open, +d.msg || 0); }
     else if (d.pick) answer(+d.pick, null);
     else if (d.play) playVoice(+d.play);
     else if (d.see) see(+d.see);
@@ -21157,6 +21166,7 @@ const CHATLOOK = (() => {
     start(m, at) {
       this.stop(); M = base = m; shown = tray = "\0"; blocks = []; lens.clear(); asked.clear(); draft = hint = q = ID("csQ").value = ""; ID("csQ").classList.add("koff"); root.hidden = false; root.lang = $("#panel").lang = m.lang || ""; labels(); dress(); foot(); ownFonts(); ownSheet();
       if (at != null && chatOf(at)) go(at); else show(wide.matches && m.chats.length ? m.chats[0].id : null);
+      NAV.trim();
     },
     stop() { if (!M) return; stopVoice(); PANEL.close(); NAV.clear(); for (const d of root.querySelectorAll("dialog")) { d.up = false; if (d.open) d.close(); } if (ID("csBan")) ID("csBan").remove(); M = base = null; open = null; ID("csOut").hidden = true; ID("csMsgs").innerHTML = ID("csTray").innerHTML = ID("csRows").innerHTML = ""; root.hidden = true; },
     hide(x) { if (M) { root.hidden = x; if (x) ID("csOut").hidden = true; else dress(); if (x) stopVoice(); else { shown = tray = "\0"; draw(); } } },
@@ -21173,7 +21183,7 @@ const CHATLOOK = (() => {
     ask(live) { draft = hint = ""; if (M) { draw(); if (live && M.asks.length) sound("choice"); } },
     brief, vars, go(id) { if (M) go(id); },
     // straight to a chat, from whatever is open over it
-    jump(id) { if (!M) return; PANEL.close(); for (const d of root.querySelectorAll("dialog[open]")) { d.up = false; d.close(); } if (open !== id) go(id); },
+    jump(id) { if (M) NAV.out(() => { if (open !== id) go(id); }); },
     get at() { return open; }, get wide() { return wide.matches; },
   };
 })();
@@ -21304,13 +21314,19 @@ function csRestore(K) {
   CS.st = r.st; CS.T = r.t; CS.K = K; Object.assign(K, { digest: S.digest, lang: CS.code, path: r.st.path, n: r.exact ? Math.min(K.n, r.t.events.length) : r.t.events.length });
   if (!r.exact) { K.at = Date.now(); toast(word("changed"), true); }
   for (let i = 0; i < K.n; i++) csPut(r.t.events[i]);
+  for (const n of Object.keys(K.own)) if (n >= CS.said) delete K.own[n]; // (of answers no longer in the play)
   CS.cue = K.cue || "";
   return true;
 }
 function csSave() { if (!CS.on || !CS.K) return; CS.K.path = CS.st.path; if (!lsSet("play:" + CS.id, JSON.stringify(CS.K)) && !G.saveWarned) { G.saveWarned = true; toast(word("unsaved")); } }
 function csMark(t) { if (t.mark) { CS.marks = CS.marks.filter((m) => m.label !== t.mark.label); CS.marks.push(t.mark); } }
 function csTurn(t) { CS.T = t; csMark(t); CS.K.n = 0; CS.K.path = CS.st.path; CS.K.rem = 0; CS.nudge = null; }
-function csStep(step) { try { csTurn(CS.S.play(CS.st, step)); } catch (e) { toast(word("stuck", { error: e.message })); CS.T = { events: [], end: "", on: false, wait: null, choices: null, input: null, chat: CS.at, clock: CS.clock, broken: true, kept: {} }; CS.K.n = 0; } }
+// One step on: whether the story could take it. An error in it is told, not an ending: a question stays open for another
+// answer, and else the play stops where it is, to try the step again after a reload.
+function csStep(step) {
+  try { csTurn(CS.S.play(CS.st, step)); return true; }
+  catch (e) { const stuck = word("stuck", { error: e.message }); if (CS.T.on) CS.T = { ...CS.T, end: "", on: false, broken: true, stuck }; else toast(stuck); return false; }
+}
 const csChat = (title) => CS.chats.find((c) => c.id === title);
 function csOpen(title, people) {
   let c = csChat(title);
@@ -21377,9 +21393,9 @@ function csRun() {
       if (t.wait !== null) {
         const due = K.at + csWaitLen(t);
         if (now < due) { const said = t.events.filter((x) => x.k === "status" && x.waits), e = said[said.length - 1], w = t.ownBusy && e ? { chat: e.chat, who: csWho(e), text: e.text, from: K.at, until: due, back: CS.timed && !CS.S.skip ? word("backAt", { time: csTime(t.clock) }) : "" } : null; if (JSON.stringify(w) !== JSON.stringify(CS.wait)) { CS.wait = w; CHATLOOK.draw(); } later(due); break; }
-        K.at = due; CS.wait = null; csBack(t);
-      }
-      csStep({ g: 1 }); dirty = true; CHATLOOK.draw();
+        CS.wait = null; if (csStep({ g: 1 })) { K.at = due; csBack(t); }
+      } else csStep({ g: 1 });
+      dirty = true; CHATLOOK.draw();
     } else { if (t.end !== null && !CS.end) csEnd(t); if (dirty || !CS.shown) CHATLOOK.ask(dirty && Date.now() - K.at < 4000); CS.shown = true; csRemind(); break; }
   }
   if (told.length) notifyLines(told, false, () => csGo(told[told.length - 1].chat));
@@ -21389,10 +21405,10 @@ function csRun() {
 const csWho = (e) => { const c = csChat(e.chat); return CS.S.cast.filter((n) => e.text.startsWith(n)).sort((a, b) => b.length - a.length)[0] || (c && !c.group ? c.people[0] : ""); };
 function csEnd(t) {
   let f = []; try { f = JSON.parse(lsGet("ends:" + CS.id) || "[]"); } catch (e) { f = []; }
-  if (!f.includes(t.end)) { f.push(t.end); lsSet("ends:" + CS.id, JSON.stringify(f)); }
+  if (!t.broken && !f.includes(t.end)) { f.push(t.end); lsSet("ends:" + CS.id, JSON.stringify(f)); }
   const of = Math.max(CS.S.ends.length, f.length);
-  CS.end = { title: t.end, text: CS.last, found: Math.min(f.length, of), of, marks: CS.marks.map((m) => m.label) };
-  if (t.broken) toast(word("circles"), true);
+  CS.end = { title: t.end, stuck: t.stuck, text: CS.last, found: Math.min(f.length, of), of, marks: CS.marks.map((m) => m.label) };
+  if (t.broken && !t.stuck) toast(word("circles"), true);
 }
 // The reminders of a question left open: its line in the chat, shown once, and a notification for each time.
 function csRemind() {
@@ -21408,8 +21424,9 @@ function csRemind() {
 function csNudged() { const l = CS.nudge && CS.log[CS.T.chat]; if (l) { l.splice(l.indexOf(CS.nudge), 1); CS.K.read[CS.T.chat] = Math.min(CS.K.read[CS.T.chat] || 0, l.length); } CS.nudge = null; }
 function csAnswer(i, words) {
   const t = CS.T, K = CS.K; if (!CS.on || !(t.choices || t.input) || K.n < t.events.length) return;
-  const step = t.choices ? { c: i } : { a: words }; if (t.choices && words) K.own[CS.said] = words;
-  clearTimeout(CS.reminder); csNudged(); const m = csSaid(t, step, words); K.at = Date.now(); csStep(step); csSave(); CHATLOOK.came(t.chat, m, true); CHATLOOK.ask(); csRun();
+  const step = t.choices ? { c: i } : { a: words };
+  clearTimeout(CS.reminder); csNudged(); if (!csStep(step)) { CHATLOOK.ask(); csRemind(); return; }
+  if (t.choices && words) K.own[CS.said] = words; const m = csSaid(t, step, words); K.at = Date.now(); csSave(); CHATLOOK.came(t.chat, m, true); CHATLOOK.ask(); csRun();
 }
 function csAgain(path) {
   const S = CS.S, K = CS.K, kept = Object.assign({}, CS.T.kept), read = {};
@@ -21418,7 +21435,7 @@ function csAgain(path) {
     csClean(); let T = null; const own = K.own; K.own = {};
     const flush = () => { if (T) { for (const e of T.events) csPut(e); if (T.wait !== null && T.on) csBack(T); } };
     const r = S.replay(K.seed, K.start, path, true, (t, step) => { flush(); if (step) { if (own[CS.said] && "c" in step) K.own[CS.said] = own[CS.said]; csSaid(T, step, own[CS.said]); } T = t; csMark(t); });
-    flush(); CS.cue = ""; CS.st = r.st; for (const c of CS.chats) read[c.id] = CS.log[c.id].length; K.read = read; csTurn(S.play(CS.st, { k: kept })); K.at = Date.now();
+    flush(); CS.cue = ""; CS.st = r.st; for (const c of CS.chats) read[c.id] = CS.log[c.id].length; K.read = read; CS.T = { ...r.t, kept }; K.n = r.t.events.length; csStep({ k: kept }); K.at = Date.now();
   }
   CS.end = null; CS.shown = false; csMusic(); csSave();
   const at = CHATLOOK.at; CHATLOOK.start(CSM, at != null && csChat(at) ? at : CS.at && csChat(CS.at) ? CS.at : null); csRun();
@@ -21447,7 +21464,7 @@ function csAhead() {
     }
     if (!t.on) break;
     if (t.wait !== null) at += csWaitLen(t);
-    st = st || S.replay(K.seed, K.start, CS.st.path, true).st; t = S.play(st, { g: 1 }); rem = 0;
+    st = st || S.replay(K.seed, K.start, CS.st.path, true).st; rem = 0; try { t = S.play(st, { g: 1 }); } catch (e) { break; /* told when it is reached */ }
   }
   const text = !t.on && t.end === null && (t.choices || t.input) ? S.waiting(st || CS.st) : "";
   if (text) for (const x of S.reminders.slice(rem)) tell(at + x, t.chat, text);

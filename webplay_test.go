@@ -1,0 +1,226 @@
+package main
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+// webPage runs script in the whole web player, in a real browser with a
+// phone's window, once the page is up, and decodes what it gives into out.
+// The page's clock goes 50 times as fast. The script has sleep(ms) and
+// story(text), which plays a chat story, or goes on with it as after a
+// reload; before runs ahead of the player.
+func webPage(t *testing.T, before, script string, out any) {
+	t.Helper()
+	chrome := ""
+	for _, n := range []string{"google-chrome", "chromium", "chromium-browser", "chrome"} {
+		if p, err := exec.LookPath(n); err == nil {
+			chrome = p
+			break
+		}
+	}
+	if chrome == "" {
+		t.Skip("no Chrome")
+	}
+	b, err := os.ReadFile(filepath.Join("web", "player.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, tail, ok := strings.Cut(string(b), "\nboot();\n")
+	if !ok {
+		t.Fatal("the player has no boot()")
+	}
+	page := strings.Replace(head, "<head>", `<head><script>{
+const now = Date.now, from = now(), later = setTimeout; Date.now = () => from + (now() - from) * 50; window.setTimeout = (f, ms, ...a) => later(f, ms / 50, ...a);
+`+before+`}</script>`, 1) + `
+const sleep = async (ms) => { await new Promise((r) => setTimeout(r, ms)); csRun(); };
+const story = async (text) => { chatStop(); prefs.lang = {}; await startChat(new Map([["cst/gate.twee", { blob: new Blob([text]) }]]), true); await sleep(9000); };
+const said = () => CS.chats.flatMap((c) => CS.log[c.id]).map((m) => (m.me ? "Me: " : "") + m.text), kept = () => JSON.parse(lsGet("play:" + CS.id));
+(async () => {` + script + `})().catch((e) => String(e.stack)).then((x) => fetch("/result", { method: "POST", body: JSON.stringify(x) }));
+` + tail
+	result := make(chan []byte, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/result" {
+			b, _ := io.ReadAll(r.Body)
+			result <- b
+		} else if r.URL.Path == "/" {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			io.WriteString(w, page)
+		} else {
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	cmd := exec.Command(chrome, "--headless", "--no-sandbox", "--disable-gpu", "--disable-background-networking", "--window-size=500,800", "--lang=en", "--user-data-dir="+t.TempDir(), "--remote-debugging-port=0", srv.URL)
+	cmd.WaitDelay = 5 * time.Second
+	if err := cmd.Start(); err != nil {
+		t.Skipf("Chrome doesn't run here: %v", err)
+	}
+	defer func() { cmd.Process.Signal(os.Interrupt); cmd.Wait() }()
+	select {
+	case b := <-result:
+		if err := json.Unmarshal(b, out); err != nil {
+			t.Fatalf("%v: %.600q", err, b)
+		}
+	case <-time.After(time.Minute):
+		t.Fatal("the page gave no result in a minute")
+	}
+}
+
+// deadEndStory has a choice that leads nowhere, a wait that does, and a
+// checkpoint that does once the garden is seen.
+const deadEndStory = `:: StorySettings
+format: chat
+kept: $won $seen
+
+:: StoryInit
+<<set $won = 0>>
+<<set $seen = 0>>
+
+:: Start
+[chat Alice]
+Alice: Ready?
+[[Yes|Two]]
+[[No|Two]]
+
+:: Two
+<<set $won = 5>>
+[checkpoint The gate]
+<<if $seen is 1>>
+[[Nowhere]]
+<<else>>
+Alice: Which way?
+[[Left|Nowhere]]
+[[Right|Three]]
+[[Wait|Four]]
+<<endif>>
+
+:: Three
+<<set $seen = 1>>
+Alice: Here we are.
+[ending The garden]
+
+:: Four
+Alice: Bob waters the garden.
+[delay 100s]
+[[Nowhere]]
+`
+
+// TestWebPlayError checks a chat story with an error in it: it is not an
+// ending, the question it came after can be answered again, also after a
+// reload, what the story kept stays, and the app is told of what comes before
+// the error.
+func TestWebPlayError(t *testing.T) {
+	const script = `
+const text = ` + "`" + deadEndStory + "`" + `, out = {}, see = () => { const q = CSM.asks[0]; return [q ? q.choices.join() : "", CS.end ? CS.end.title + "|" + (CS.end.stuck ? "stuck" : "") : "", lsGet("ends:" + CS.id) || "", CS.S && kept().path.map((p) => p.t || "g").join(), said().pop()].join(" / "); };
+const toasts = () => [...document.querySelectorAll(".toast")].map((e) => (/can.t go on/.test(e.textContent) ? "error" : e.textContent));
+await story(text); CHATLOOK.go("Alice"); csAnswer(0); await sleep(9000);
+csAnswer(0, "to the left"); out.toasts = toasts(); await sleep(9000); out.wrong = see();
+await story(text); out.again = see();
+csAnswer(2); out.ahead = csAhead().map((x) => x.body); await sleep(150000); out.wait = see(); out.kept = CS.T.kept.won; out.tray = $("#csTray h2").textContent.replace(/:.*/, "");
+await story(text); out.reload = see();
+csAgain(CS.marks[0].path); await sleep(9000); out.back = see(); csAnswer(1); await sleep(9000); out.right = see();
+csAgain(CS.marks[0].path); out.bad = [CS.T.stuck ? "stuck" : "", CS.T.kept.seen].join();
+return out;`
+	var got map[string]any
+	webPage(t, "", script, &got)
+	want := map[string]any{
+		"toasts": []any{"error"},
+		"wrong":  "Left,Right,Wait /  /  / Yes,g / Which way?",
+		"again":  "Left,Right,Wait /  /  / Yes,g / Which way?",
+		"wait":   " / |stuck /  / Yes,g,Wait / Bob waters the garden.", "kept": 5.0, "tray": "The story can’t go on",
+		"reload": " / |stuck /  / Yes,g,Wait / Bob waters the garden.",
+		"ahead":  []any{"Bob waters the garden."}, "bad": "stuck,1",
+		"back":  "Left,Right,Wait /  /  / Yes,g / Which way?",
+		"right": ` / The garden| / ["The garden"] / Yes,g,Right / Here we are.`,
+	}
+	for k, w := range want {
+		if !reflect.DeepEqual(got[k], w) {
+			t.Errorf("%s: %q, want %q", k, got[k], w)
+		}
+	}
+}
+
+// TestWebPlayOwnWords checks that words typed for an answer a changed story
+// has no more are not shown for the answer given in its place.
+func TestWebPlayOwnWords(t *testing.T) {
+	const script = `
+const text = (cs) => ":: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: One?\n[[Left|Two]]\n[[Right|Two]]\n\n:: Two\nAlice: Two?\n" + cs.map((c) => "[[" + c + "|Three]]\n").join("") + "\n:: Three\nAlice: Three?\n[[Yes|Four]]\n[[No|Four]]\n\n:: Four\nAlice: Bye.\n";
+await story(text(["Milk", "Water", "Tea"])); csAnswer(0, "the left one"); await sleep(9000); csAnswer(2, "a nice cup of tea"); await sleep(9000); const out = [said()];
+await story(text(["Milk", "Water"])); out.push(said()); csAnswer(1); await sleep(9000); out.push(said());
+await story(text(["Milk", "Water"])); out.push(said());
+return out;`
+	var got [][]string
+	webPage(t, "", script, &got)
+	cut := []string{"One?", "Me: the left one", "Two?"}
+	want := [][]string{append(slices.Clip(cut), "Me: a nice cup of tea", "Three?"), cut, append(slices.Clip(cut), "Me: Water", "Three?"), append(slices.Clip(cut), "Me: Water", "Three?")}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
+// TestWebChatBanner checks that the banner of a new message opens the chat
+// it came to, where another message has since put the chats in another order.
+func TestWebChatBanner(t *testing.T) {
+	const script = `
+const logs = { Alice: [], Bob: [] }; let n = 0;
+const M = { title: "Chats", lang: "en", day: "", read: {}, typing: {}, wait: null, end: null, asks: [], foot: [], look: csLook(), log: (id) => logs[id], url: () => null, face: () => null, changed() {},
+  get chats() { const at = (id) => (logs[id].length ? logs[id][logs[id].length - 1].id : 0); return Object.keys(logs).sort((a, b) => at(b) - at(a)).map((id) => ({ id, title: id, people: [id], group: false, state: "" })); } };
+const come = (id) => { const m = { id: ++n, k: "say", who: id, text: "Hello " + n, file: "", time: "" }; logs[id].push(m); CHATLOOK.came(id, m, true); };
+CHATLOOK.start(M, "Alice"); come("Bob"); const says = $("#csBan b").textContent; come("Alice"); $("#csBan").click();
+return [says, CHATLOOK.at];`
+	var got []string
+	webPage(t, "", script, &got)
+	if want := []string{"Bob", "Bob"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
+// TestWebChatBack checks that each press of the back button does something:
+// after a reload or a restart with screens open, and after a notification has
+// closed them.
+func TestWebChatBack(t *testing.T) {
+	const script = `
+const out = [], see = async () => { await sleep(9000); out.push([CHATLOOK.at || "list", PANEL.on ? "settings" : "", (history.state && history.state.nav) || 0].join()); };
+const text = ":: StorySettings\nformat: chat\n\n:: Start\n[chat Bob]\nBob: Hello.\n[chat Alice]\nAlice: Hello.\n[[Yes|Two]]\n[[No|Two]]\n\n:: Two\nBye.\n"; await story(text); await see();
+CHATLOOK.go("Alice"); CSM.settings(); await see(); csGo("Bob"); await see(); history.back(); await see();
+CSM.settings(); await see(); csGo("Bob"); await see(); CSM.settings(); await see(); history.back(); await see(); history.back(); await see();
+CHATLOOK.go("Alice"); CSM.settings(); await see(); await story(text); await see(); csAgain(null); await see();
+return out;`
+	var got []string
+	webPage(t, `history.replaceState({ nav: 0 }, ""); history.pushState({ nav: 1 }, ""); history.pushState({ nav: 2 }, "");`, script, &got)
+	want := []string{"list,,0", "Alice,settings,2", "Bob,,1", "list,,0", "list,settings,1", "Bob,,1", "Bob,settings,2", "Bob,,1", "list,,0", "Alice,settings,2", "Alice,,1", "list,,0"}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
+// TestWebPickStory checks that the button for story files offers every kind
+// of file the player reads beside a chat story.
+func TestWebPickStory(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("web", "player.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, accept, _ := strings.Cut(string(b), `id="pickFiles" accept="`)
+	accept, _, _ = strings.Cut(accept, `"`)
+	var media map[string][]string
+	webParts(t, []string{"const CHAT_MEDIA = "}, `console.log(JSON.stringify(CHAT_MEDIA));`, &media)
+	for _, kinds := range media {
+		for _, k := range kinds {
+			if !slices.Contains(strings.Split(accept, ","), "."+k) {
+				t.Errorf(".%s is not offered", k)
+			}
+		}
+	}
+}

@@ -416,6 +416,10 @@ full example: drop that folder on the page.
   device's back button go back a step at a time.
 - **Going back** is offered at an ending only: to the days and
   checkpoints passed, or to the start.
+- **Errors** in a story, for instance a link whose passage is missing,
+  are told and are no ending. After an answer, the question can be
+  answered again; after a wait, the play stops there, offers the ways
+  back an ending has, and tries again on a reload.
 - **Reminders** of an open question come at the story's times, 1 and 24
   hours if it gives none, as a line in the chat, and as a notification if
   those are on.
