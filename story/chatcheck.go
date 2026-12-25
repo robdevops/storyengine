@@ -138,7 +138,7 @@ func (e *ChatEngine) Check(each bool) []string {
 // pictures, and its colours, all as web/player.html has them (LOOKS,
 // LOOK_VARS).
 var (
-	chatSkins   = []string{"default", "umessage", "whazzup", "bookface", "instasham", "wegossip", "snitchat", "telegrim"}
+	chatSkins   = []string{"default", "umessage", "whazzup", "bookface", "instasham", "wegossip", "crapchat", "telegrim"}
 	chatShapes  = []string{"round", "soft", "square"}
 	chatColours = []string{"background", "panel", "text", "muted", "line", "button", "bubble", "bubble text", "mine", "mine text",
 		"accent", "accent text", "active", "wait", "wait text"}
@@ -168,6 +168,12 @@ func (e *ChatEngine) badSkin(k, v string) string {
 			return fmt.Sprintf("%q is no skin, so it is the default one; there are %s", clip(v), strings.Join(chatSkins, ", "))
 		}
 	case k == "skin name":
+	case k == "stylesheet":
+		return file("style", "a style sheet", strings.HasSuffix(strings.ToLower(v), ".css"))
+	case k == "layout":
+		if strings.ToLower(v) != "log" {
+			return fmt.Sprintf("%q isn't log, the only one there is", clip(v))
+		}
 	case k == "bubbles" || k == "pictures":
 		if !slices.Contains(chatShapes, strings.ToLower(v)) {
 			return fmt.Sprintf("%q isn't %s", clip(v), strings.Join(chatShapes, ", "))

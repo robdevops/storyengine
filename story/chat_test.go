@@ -559,10 +559,11 @@ func TestChatProfile(t *testing.T) {
 // Check names the settings of a story's look that can't be.
 func TestChatSkin(t *testing.T) {
 	for set, want := range map[string]string{
-		"skin: Whazzup\nskin name: Greenhouse\nlight background: e6ecd9\nDark Bubble Text: #FFF\nlight mineText: 000\nbubbles: soft\npictures: round\ntext font: hand.woff2\nsent sound: tap.mp3": "",
+		"skin: Whazzup\nskin name: Greenhouse\nlight background: e6ecd9\nDark Bubble Text: #FFF\nlight mineText: 000\nbubbles: soft\npictures: round\ntext font: hand.woff2\nsent sound: tap.mp3\nchoice sound: tap.mp3\nlayout: log\nstylesheet: skin.css": "",
 		"skin: chatty": `skin: "chatty" is no skin`, "bubbles: oval": `bubbles: "oval" isn't round, soft, square`,
 		"light sky: fff": `light sky: no colour is called "sky"`, "dark mine: red": `dark mine: "red" isn't a colour`, "dark mine:": "in ink, with no #",
 		"title font: hand.css": `title font: "hand.css" isn't a font file's name`, "message sound: gone.mp3": "message sound: gone.mp3: gone",
+		"stylesheet: skin.txt": `stylesheet: "skin.txt" isn't`, "layout: grid": `layout: "grid" isn't log`,
 	} {
 		st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\n"+set+"\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending Done]\n"), "x")
 		if err != nil {
@@ -573,6 +574,18 @@ func TestChatSkin(t *testing.T) {
 		if got := e.Check(false); (len(got) == 0) != (want == "") || len(got) > 1 || !strings.Contains(strings.Join(got, ""), want) {
 			t.Errorf("%q: %q", set, got)
 		}
+	}
+}
+
+// The passage Twine keeps its own style sheet in is no part of a chat
+// story: Check says where a skin's goes.
+func TestChatStylesheetPassage(t *testing.T) {
+	st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\n\n:: Look [stylesheet] {\"position\":\"0,0\"}\n.a { color: red }\n[[b]]\n\n:: Start [style]\n[chat Alice]\nAlice: Hi.\n[ending Done]\n"), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := st.Engine.(*ChatEngine).Check(false); len(got) != 1 || !strings.Contains(got[0], `"Look"`) || !strings.Contains(got[0], "stylesheet: skin.css") || st.Passages["Look"] != nil {
+		t.Errorf("%q", got)
 	}
 }
 

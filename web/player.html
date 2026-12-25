@@ -341,6 +341,13 @@ body.scn #chat, body.scn #live { display: block; }
 <style id="skinCss"></style>
 <style id="csCss">
 /* CS-BEGIN */
+#csBox {position:fixed;inset:0;contain:strict}
+#csBox:has(>#cs[hidden]) {display:none}
+#csOut {position:fixed;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));width:44px;height:44px;border:1px solid #fff6;border-radius:50%;background:#000a;color:#fff;display:grid;place-items:center;padding:0;cursor:pointer}
+#csBox:has(+#csOut:not([hidden])) #csGear {display:none}
+#csBox:has(+#csOut:not([hidden])) .kbar {right:56px}
+#csBox:has(+#csOut:not([hidden])) :is(.ktop,#csChat>header) {padding-right:60px}
+#csOut svg {fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 /* ---------- chat stories: the look (its colours, fonts and shapes are set from the theme) ---------- */
 #cs {position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);background:var(--bg);color:var(--ink);font:450 16px/1.36 var(--ktext);-webkit-tap-highlight-color:transparent}
 #cs *, #cs ::before, #cs ::after {min-width:0}
@@ -350,7 +357,9 @@ body.scn #chat, body.scn #live { display: block; }
 #cs :focus-visible, #cs :focus-visible {outline:3px solid var(--live);outline-offset:2px}
 #cs .ksr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #cs #csList, #cs #csChat {height:100%;min-height:0;display:flex;flex-direction:column}
-#cs:not(.open) #csChat, #cs.open #csList {display:none}
+#cs.log #csList, #cs.log #csChat>header {display:none!important}
+@media(max-width:759.98px){#cs:not(.open) #csChat, #cs.open #csList {display:none!important}}
+#cs.log #csChat {display:flex;grid-column:1/span 2}
 #cs h1 {font:700 30px/1.12 var(--khead);letter-spacing:-.02em;overflow-wrap:anywhere}
 #cs h1 {display:flex;gap:9px;align-items:center}
 #cs svg.kdoo, #panel svg.kdoo {fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
@@ -524,6 +533,8 @@ body.scn #chat, body.scn #live { display: block; }
 @keyframes kshake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 @keyframes kdrop{from{transform:translateY(-120%)}}
 /* ---------- the skins: each its own style sheet over the rules above ---------- */
+/* Each is also an example of what a story's style sheet can do (docs/FORMAT.md, "A style sheet"). The parts not every skin
+   shows are hidden above: .khd, .kst, .kat, .ksent, .kint, .kow, #csTabs, #csFaces, #csHome and the words in .kbar. */
 /* What several share: a bar of buttons below the list, a search field that is always there, times between messages */
 #cs:is(.whazzup,.bookface,.wegossip) .kbar {position:static;order:9;justify-content:space-around;padding:4px 8px max(4px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card)}
 #cs:is(.whazzup,.bookface,.wegossip) .kbar button {position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:1;max-width:130px;height:52px;border-radius:12px;color:var(--mut);font-size:12px;line-height:1.2}
@@ -724,11 +735,11 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.instasham h1 {font-size:21px;letter-spacing:0}
 #cs.instasham #csQ {height:44px;border-radius:12px;background:var(--opt)}
 #cs.instasham #csFaces:has(.kfav:not(.kdo)) {display:flex;gap:8px;overflow-x:auto;padding:6px 12px 10px}
-#cs.instasham .kfav {width:94px;flex:none;padding:36px 0 6px;border-radius:14px}
+#cs.instasham .kfav {width:94px;flex:none;padding:34px 0 6px;border-radius:14px}
 #cs.instasham .kfav>.kface {width:72px;height:72px;padding:3px;border:2px solid var(--line)}
 #cs.instasham .krow>.kface {width:62px;height:62px;padding:3px;border:2px solid #0000}
 #cs.instasham .kfav.un>.kface, #cs.instasham .krow.un>.kface {border-color:#0000;background:linear-gradient(var(--bg),var(--bg)) padding-box,var(--ring) border-box}
-#cs.instasham .kfav>.knt {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;position:absolute;z-index:1;left:0;right:0;top:2px;max-height:35px;border-bottom:5px solid var(--opt);background:var(--opt);border-radius:13px;padding:4px 7px 0;font-size:12px;line-height:1.25;text-align:center;box-shadow:0 1px 4px #0003}
+#cs.instasham .kfav>.knt {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;position:absolute;z-index:1;left:0;right:0;top:0;max-height:38px;background:var(--opt);border-radius:13px;padding:4px 7px;font-size:12px;line-height:15px;text-align:center;box-shadow:0 1px 4px #0003}
 #cs.instasham .khd {display:block}
 #cs.instasham .krow {min-height:80px;padding:6px 16px;gap:14px}
 #cs.instasham .krow>.kduo {width:60px;height:60px}
@@ -961,7 +972,6 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.xitter .kbio {background:none;padding:0;margin:8px 0 0}
 @media(min-width:760px){
 #cs {grid-template-columns:340px minmax(0,1fr)}
-#cs:not(.open) #csChat, #cs.open #csList {display:flex}
 #cs #csList {border-right:1.5px solid var(--line)}
 #cs #csBack {display:none}
 #cs #csChat>header {padding-left:16px}
@@ -1052,10 +1062,10 @@ body.scn #chat, body.scn #live { display: block; }
 
 <!-- CS-BEGIN -->
 <!-- a chat story's screens (see "chat stories: the look") and the settings panel -->
-<div id="cs" hidden>
+<div id="csBox"><div id="cs" hidden>
   <nav id="csList" aria-label="Chats">
     <div class="ktop"><h1 id="csTitle"></h1><p id="csDay"></p></div>
-    <div class="kbar"><button id="csHome" aria-current="page"></button><button class="kib" id="csFind" aria-expanded="false"></button><button class="kib" id="csGear"></button></div>
+    <div class="kbar" id="csBar"><button id="csHome" aria-current="page"></button><button class="kib" id="csFind" aria-expanded="false"></button><button class="kib" id="csGear"></button></div>
     <input id="csQ" type="search" placeholder="Search messages" aria-label="Search messages" autocomplete="off" class="koff">
     <div id="csTabs" role="group"></div>
     <div class="kscr"><div id="csFaces"></div><h2 class="khd" id="csHead"></h2><div id="csRows"></div>
@@ -1069,7 +1079,8 @@ body.scn #chat, body.scn #live { display: block; }
   <div class="ksr" id="csLive" aria-live="polite"></div>
   <dialog id="csSheet"></dialog>
   <dialog id="csView" aria-label="Picture"></dialog>
-</div>
+</div></div>
+<button id="csOut" hidden></button>
 <div id="panel" hidden><div class="pbox" role="dialog" aria-modal="true"></div></div>
 <!-- CS-END -->
 
@@ -3296,7 +3307,7 @@ function tweeAnswer(text) {
 // A Twee story from text. A passage replaces an earlier one of the same name. The first StoryTitle
 // names the story.
 function parseTwee(text) {
-  const s = { title: '', passages: new Map(), order: [], skipped: [] };
+  const s = { title: '', passages: new Map(), order: [], skipped: [], sheets: [] }; // (sheets: the passages of Twine's own style sheet)
   let titleP = null;
   const read = (text) => {
     let cur = null, body = [];
@@ -3321,6 +3332,7 @@ function parseTwee(text) {
         if (!name) { s.skipped.push(where + ': a passage with no name, left out with its text'); cur = null; continue; }
         if (fixed) s.skipped.push(where + ': a passage\'s name starts with "[[", read without it');
         cur = { name, body: '' };
+        if (/\[(?:[^\]]*\s)?stylesheet(?:\s[^\]]*)?\]/.test(line)) s.sheets.push(name);
         if (name === 'StoryTitle' && !titleP) titleP = cur;
         if (!s.passages.has(name)) s.order.push(name);
         s.passages.set(name, cur);
@@ -19775,6 +19787,7 @@ const CHATS = (() => {
   function twee(text) {
     const s = parseTwee(text), settings = settingsOf(s);
     if (!isChat(settings)) return null;
+    for (const n of s.sheets) { s.passages.delete(n); s.order = s.order.filter((x) => x !== n); }
     if (!s.passages.has("Start") && s.passages.has("StoryData")) { // Twine names the first passage there
       let d = "";
       try { d = JSON.parse(s.passages.get("StoryData").body).start; } catch (e) { /* none */ }
@@ -19977,7 +19990,7 @@ const CHATS = (() => {
   }
 
   // The settings of a story's look, which readSkin reads.
-  const SKIN = /^(?:skin(?: name)?|bubbles|pictures|(?:text|title) font|(?:message|sent) sound|(?:light|dark) .+)$/;
+  const SKIN = /^(?:skin(?: name)?|bubbles|pictures|(?:text|title) font|(?:message|sent|choice) sound|stylesheet|layout|(?:light|dark) .+)$/;
 
   /* A story to play, of a source. A play st is {at: the script, path, open, ask, mark, chat, last, told, groups, day,
      dawn: the day the next step opens with, begun: a message was shown, clock: the story's own, in seconds from its first midnight}; play() takes a step and reads on to where it stops. */
@@ -20491,13 +20504,15 @@ function chatFont(name) {
 /* A story's skin, of its settings [[key, value]]: {id: the look it starts with, own: what it changes of it, or null if
    nothing}. What they can't be is left out and told in notes. have: whether the media folder has a file of a kind. */
 function readSkin(set, title, have) {
-  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), notes = [], own = { name: "", light: {}, dark: {}, fonts: {}, sounds: {}, bubbles: "", pictures: "" };
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), notes = [], own = { name: "", light: {}, dark: {}, fonts: {}, sounds: {}, bubbles: "", pictures: "", sheet: "", layout: "" };
   let id = "default", any = false;
   for (const [k, v] of set) {
     const at = k.indexOf(" "), a = k.slice(0, at), b = k.slice(at + 1).replace(/ /g, ""), lo = v.toLowerCase(); let why = "";
     if (k === "skin") { if (has(LOOKS, lo)) id = lo; else why = `"${v}" is no skin, so it is the default one; there are ${Object.keys(LOOKS).join(", ")}`; }
     else if (k === "skin name") { own.name = v.slice(0, 40); any = any || !!v; }
     else if (k === "bubbles" || k === "pictures") { if (has(LOOK_SHAPES, lo)) own[k] = lo; else why = `"${v}" isn't ${Object.keys(LOOK_SHAPES).join(", ")}`; }
+    else if (k === "stylesheet") { if (have(v, "style")) own.sheet = v; else why = `"${v}" isn't a style sheet in the media folder`; }
+    else if (k === "layout") { if (lo === "log") own.layout = lo; else why = `"${v}" isn't log, the only one there is`; }
     else if (b === "font" || b === "sound") { if (have(v, b)) own[b + "s"][a] = v; else why = `"${v}" isn't a ${b} file in the media folder`; }
     else {
       const c = Object.keys(LOOK_VARS).find((n) => n.toLowerCase() === b);
@@ -20507,6 +20522,71 @@ function readSkin(set, title, have) {
   }
   own.name = own.name || title;
   return { id, own: any ? own : null, notes };
+}
+
+/* The parts a story's style sheet can name, as classes (docs/FORMAT.md, "A style sheet"), and what they are here. */
+const SKIN_PARTS = { story: "#cs", chats: "#csList", "chat-row": ".krow", chat: "#csChat", header: "#csChat>header", title: "#csTitle", search: "#csQ", filters: "#csTabs", people: "#csFaces", buttons: "#csBar", scroll: "#csLog", messages: "#csMsgs", turn: ".kg", "turn-body": ".kg>div",
+  message: ".km,.ksys", name: ".km em", time: ".km time", photo: ".km.pic img,.km.pic video", face: ".kface", typing: ".km.typ", intro: ".kint", stamp: ".kat", sent: ".ksent", choices: "#csTray", question: ".kq", choice: ".kopt", key: ".kopt kbd", answer: ".kown", wait: ".kwait", ending: ".kact",
+  profile: ".kprof", "profile-photo": ".kbig", bio: ".kbio" };
+/* A story's style sheet, css, put into the sheet out: only rules for the chats' screens, with no address but of a file in
+   media, which file(name) gives. What is left out is told in the notes returned. Each rule is made anew: its selector
+   can choose only what is in #cs, and its declarations are set one by one, so none can end the rule it is in. */
+function skinSheet(css, out, file) {
+  const notes = new Set(), src = new CSSStyleSheet(), BASE = "#cs#cs#cs", quoted = /(?<mark>[\x22\x27])(?:\\[^]|(?!\k<mark>)[^\\])*\k<mark>/g, plain = (n) => n.trim().replace(/^[\x22\x27]|[\x22\x27]$/g, "");
+  // the parts of a text between marks that stand in no string or bracket; null if one is left open
+  const split = (t, mark) => {
+    const all = [""]; let deep = 0;
+    for (const [part] of t.matchAll(RegExp(`${quoted.source}|\\\\[^]|[^]`, "g"))) {
+      if (/^["']$/.test(part)) return null;
+      if (/^[([{]$/.test(part)) deep++;
+      if (/^[)\]}]$/.test(part) && --deep < 0) return null;
+      if (part === mark && !deep) all.push(""); else all[all.length - 1] += part;
+    }
+    return deep ? null : all;
+  };
+  // a declaration with its files' own addresses; null if it has any other, or could hide one
+  const clean = (d) => {
+    const was = d.trim(); let bad = false;
+    d = d.replace(RegExp(quoted.source + String.raw`|\burl\(\s*([\x22\x27]?)([^\x22\x27()\\\s]*)\2\s*\)`, "gi"), (whole, text, mark, name) => {
+      if (text) return whole;
+      const own = file(name.replace(/^(?:\.\/)?(?:media\/)?/, "")); bad = bad || !own;
+      return `\0${own}\0`;
+    });
+    const bare = d.replace(/\0[^\0]*\0/g, "").replace(quoted, " ");
+    if (bad || /["'\\]|\/\*|\b(?:url|src|image|image-set)\s*\(/i.test(bare)) { notes.add(`left out, as only files in media can be named: ${was.slice(0, 60)}`); return null; }
+    return d.replace(/\0([^\0]*)\0/g, 'url("$1")');
+  };
+  const OWN = new Set(), own = (n) => (OWN.has(plain(n)) ? "skin-" + plain(n) : n), family = (r) => plain(r.style.getPropertyValue("font-family"));
+  const fill = (to, from) => {
+    to.cssText = (split(from.cssText, ";") || []).map(clean).filter(Boolean).join(";");
+    for (const p of ["animation-name", "font-family"]) { const v = to.getPropertyValue(p); if (v) to.setProperty(p, v.split(",").map(own).join(","), to.getPropertyPriority(p)); }
+  };
+  const choose = (sel) => {
+    let no = ""; const l = (split(sel, ",") || []).map((s) => {
+      s = s.trim().replace(/"(?:\\[^]|[^"\\])*"|\\[^]|([.#])((?:[-\w]|[^\0-\x7f]|\\[^])+)/g, (x, dot, n) => { if (!dot) return x; if (dot === "." && Object.prototype.hasOwnProperty.call(SKIN_PARTS, n)) return n === "story" ? "\0" : `:where(${SKIN_PARTS[n]}):not(._)`; no = x; return x; });
+      return s.startsWith("\0") ? BASE + s.slice(1).replace(/\0/g, "#cs") : BASE + " " + s.replace(/\0/g, "#cs");
+    });
+    if (no) notes.add(`"${no}" is no part of the chats: ${sel.slice(0, 60)}`); return no ? "" : l.join(",");
+  };
+  const add = (to, text, then) => { try { const r = to.cssRules[to.insertRule(text, to.cssRules.length)]; if (then) then(r); } catch (e) { notes.add("not read: " + text.slice(0, 60)); } };
+  const walk = (rules, to) => {
+    for (const r of rules) {
+      const kind = r.constructor.name;
+      if (kind === "CSSStyleRule") { const s = choose(r.selectorText); if (s) add(to, s + "{}", (x) => fill(x.style, r.style)); if (r.cssRules && r.cssRules.length) notes.add("a rule in another rule is left out: " + r.selectorText.slice(0, 60)); }
+      else if ((kind === "CSSMediaRule" || kind === "CSSSupportsRule") && clean(r.conditionText) === r.conditionText) add(to, `@${kind === "CSSMediaRule" ? "media" : "supports"} ${r.conditionText}{}`, (x) => walk(r.cssRules, x));
+      else if (kind === "CSSKeyframesRule" && to === out) add(to, `@keyframes ${CSS.escape("skin-" + r.name)}{}`, (x) => { for (const f of r.cssRules) { x.appendRule(f.keyText + "{}"); fill(x.cssRules[x.cssRules.length - 1].style, f.style); } });
+      else if (kind === "CSSFontFaceRule" && to === out) {
+        const v = (p) => r.style.getPropertyValue(p) && clean(`${p}:${r.style.getPropertyValue(p)}`);
+        if (v("src")) add(to, `@font-face{font-family:"${CSS.escape("skin-" + family(r))}";${["src", "font-weight", "font-style", "font-stretch", "unicode-range"].map(v).filter(Boolean).join(";")}}`);
+      } else notes.add("left out: " + r.cssText.slice(0, 60));
+    }
+  };
+  if (/@import\b/i.test(css)) notes.add("left out: @import");
+  src.replaceSync(css);
+  for (const r of src.cssRules) OWN.add(r.constructor.name === "CSSKeyframesRule" ? r.name : r.constructor.name === "CSSFontFaceRule" ? family(r) : "");
+  OWN.delete("");
+  walk(src.cssRules, out);
+  return [...notes];
 }
 
 /* The chats' screens. The model M it is given has: title, day, chats: [{id, title, people, group, state}],
@@ -20520,7 +20600,7 @@ const CHATLOOK = (() => {
   const fold = (s) => (String(s).toLowerCase().replace(/[’']/g, "").match(/[\p{L}\p{M}\p{N}]+/gu) || []).join(" ");
   const ring = (f, s) => `<svg class="ki kring" width="${s}" height="${s}" viewBox="0 0 36 36" style="stroke-width:4" aria-hidden="true"><circle cx="18" cy="18" r="15" opacity=".25"/><circle class="karc" cx="18" cy="18" r="15" stroke-dasharray="${94.2 * f} 95" transform="rotate(-90 18 18)"/></svg>`;
   const DOTS = '<span class="kdots">' + "<i class=kd></i>".repeat(3) + "</span>";
-  let M = null, open = null, stick = true, draft = "", hint = "", q = "", shown = "", tray = "", blocks = [], more = 80, held = false, late = false, banT = 0, dark = false, L = LOOKS.default, fonts = [], tab = "all";
+  let M = null, base = null, told = null, open = null, stick = true, draft = "", hint = "", q = "", shown = "", tray = "", blocks = [], more = 80, held = false, late = false, banT = 0, dark = false, L = LOOKS.default, fonts = [], tab = "all";
 
   const hue = (p) => ((([...p].reduce((n, c) => (Math.imul(n, 31) + c.codePointAt(0)) | 0, 7) % 360) + 360) % 360);
   const face = (p, s) => {
@@ -20540,6 +20620,14 @@ const CHATLOOK = (() => {
   const seeing = (id) => on() && open === id && !document.hidden;
   const secs = (n) => Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
 
+  // layout: log, all chats of the model b as one
+  const ALL = "\0log", thread = (b) => Object.create(b, {
+    chats: { get: () => [{ id: ALL, title: b.title, people: [...new Set(b.chats.flatMap((c) => c.people))], group: true, state: "" }] },
+    log: { value: () => b.chats.flatMap((c) => b.log(c.id)).sort((x, y) => x.id - y.id) },
+    typing: { get: () => { const w = Object.values(b.typing)[0]; return w ? { [ALL]: w } : {}; } },
+    asks: { get: () => b.asks.map((a) => ({ ...a, chat: ALL })) },
+  });
+
   /* colours, shapes and fonts */
   function vars() {
     const t = M.look.own || {}, c = Object.assign({}, L[dark ? "dark" : "light"], t.light && !dark ? t.light : t.dark && dark ? t.dark : {}), v = {};
@@ -20554,7 +20642,14 @@ const CHATLOOK = (() => {
     dark = night.matches; L = LOOKS[M.look.id] || LOOKS.default; chatFont(L.text); chatFont(L.title);
     for (const k of Object.keys(LOOKS)) root.classList.toggle(k, LOOKS[k] === L); root.style.cssText = ""; tab = "all";
     for (const [k, v] of Object.entries(vars())) root.style.setProperty(k, v);
+    for (const [k, v] of Object.entries(LOOK_VARS)) if (k !== v) root.style.setProperty("--" + k.replace(/[A-Z]/g, (x) => "-" + x.toLowerCase()), `var(--${v})`); // (their names for a style sheet)
+    const o = M.look.own, log = !!o && o.layout === "log"; ID("csOut").hidden = !(o && (o.sheet || log)); if (root.classList.toggle("log", log) !== (M !== base)) { M = log ? thread(base) : base; if (open != null) open = log ? ALL : null; }
     PANEL.draw();
+  }
+  async function ownSheet() { // the skin's style sheet
+    if (ID("csSheetCss")) ID("csSheetCss").remove(); const e = document.head.appendChild(Object.assign(document.createElement("style"), { id: "csSheetCss" })), me = M, o = M.look.own;
+    if (!o || !o.sheet) return; const css = await (await M.blob(o.sheet)).text(); if (M !== me || M.look.own !== o || !e.sheet) return;
+    const notes = skinSheet(css, e.sheet, (n) => M.url(n, "picture") || M.url(n, "font")); if (told !== o) for (const n of notes.slice(0, 4)) toast(o.sheet + ": " + n, true); told = o; if (stick) ID("csLog").scrollTop = 1e9;
   }
   async function ownFonts() { // the skin's, from the story's media
     for (const f of [...document.fonts]) if (/^"?ChatOwn/.test(f.family)) document.fonts.delete(f);
@@ -20603,8 +20698,9 @@ const CHATLOOK = (() => {
   }
   const bars = (id, n = 24) => Array.from({ length: n }, (_, x) => `<i style="height:${(5 + Math.abs(Math.sin(x * 1.7 + id) * 11 + Math.cos(x * 0.6) * 9)).toFixed(0)}px"></i>`).join("");
   const isBig = (t) => /^(?:[\p{Extended_Pictographic}\p{Emoji_Component}\s])+$/u.test(t) && /\p{Extended_Pictographic}/u.test(t) && [...t].length < 14;
+  const from = (m) => `data-from="${m.me ? "me" : m.who ? "other" : "notice"}" data-kind="${m.k === "sys" ? "status" : m.k}"${m.who && !m.me ? ` data-name="${esc(m.who)}"` : ""}`; // (for a story's style sheet)
   function bubble(m, c, first) {
-    const t = m.time ? `<time>${esc(m.time)}</time>` : "", at = `id="csm${m.id}"`, who = first && m.who ? `<em class="${c.group && !m.me ? "" : "kow"}" style="--who:hsl(${hue(m.who)} ${dark ? "75% 74%" : "62% 33%"})">${esc(nameOf(m))}</em>` : "";
+    const t = m.time ? `<time>${esc(m.time)}</time>` : "", at = `id="csm${m.id}" ${from(m)}`, who = first && m.who ? `<em class="${c.group && !m.me ? "" : "kow"}" style="--who:hsl(${hue(m.who)} ${dark ? "75% 74%" : "62% 33%"})">${esc(nameOf(m))}</em>` : "";
     if (m.k === "picture" || m.k === "video") {
       const u = M.url(m.file, m.k), cap = m.text ? `<span class="kcap">${esc(m.text)}${t}</span>` : t;
       if (u) return `<button class="km pic" ${at} data-see="${m.id}" aria-label="${esc(word(m.k === "video" ? "openVideo" : "openPicture"))}${m.text ? ": " + esc(m.text) : ""}">${who}${m.k === "picture" ? `<img src="${esc(u)}" alt="">` : `<video src="${esc(u)}#t=0.1" preload="metadata" muted playsinline></video><span class="kpl">${chatIcon("play", 26)}</span>`}${cap}</button>`;
@@ -20623,17 +20719,17 @@ const CHATLOOK = (() => {
     const all = M.log(open), l = all.slice(-more), out = []; let g = null, last = "";
     // a time between messages, where five minutes or more have gone by since the one before it
     const mins = (t) => { const x = /(\d+):(\d+)/.exec(t); return x ? x[1] * 60 + +x[2] : NaN; }, stamp = (t) => { if (t && t !== last && !(Math.abs(mins(t) - mins(last)) < 5)) { out.push(`<div class="kat">${esc(t)}</div>`); last = t; } };
-    if (l.length === all.length) { const bio = !c.group && M.bio && M.bio(c.people[0] || c.title); out.push(`<div class="kint">${icon(c, 96)}<b>${esc(c.title)}</b>${bio ? `<p>${esc(bio)}</p>` : ""}<button data-face>${esc(word("seeProfile"))}</button></div>`); }
+    if (l.length === all.length && M === base) { const bio = !c.group && M.bio && M.bio(c.people[0] || c.title); out.push(`<div class="kint">${icon(c, 96)}<b>${esc(c.title)}</b>${bio ? `<p>${esc(bio)}</p>` : ""}<button data-face>${esc(word("seeProfile"))}</button></div>`); }
     const shut = () => { if (g) { out.push(`<div class="kg ${g.me ? "me" : ""}">${g.me || !g.who ? "" : who(g.who, 30)}<div>${g.b.join("")}</div></div>`); g = null; } };
     for (const m of l) {
       if (m.k === "sys" && !m.text) continue;
-      if (m.k === "sys" || m.k === "day" || m.k === "gap" || (!m.who && !m.file && m.k === "say")) { shut(); out.push(`<div class="ksys ${m.k === "day" ? "day" : ""}" id="csm${m.id}">${m.k === "gap" ? ring(1, 15) : ""}<span>${esc(m.text)}</span></div>`); continue; }
+      if (m.k === "sys" || m.k === "day" || m.k === "gap" || (!m.who && !m.file && m.k === "say")) { shut(); out.push(`<div class="ksys ${m.k === "day" ? "day" : ""}" id="csm${m.id}" ${from(m.k === "say" ? { k: "sys" } : m)}>${m.k === "gap" ? ring(1, 15) : ""}<span>${esc(m.text)}</span></div>`); continue; }
       if (!g || g.who !== m.who || g.me !== !!m.me || g.b.length > 11) { shut(); stamp(m.time); g = { who: m.who, me: !!m.me, b: [] }; }
       g.b.push(bubble(m, c, !g.b.length));
     }
     shut();
     if (l.length && l[l.length - 1].me) out.push(`<div class="ksent">${esc(word("sent"))}</div>`);
-    if (M.typing[open]) out.push(`<div class="kg">${who(M.typing[open], 30)}<div><div class="km typ" aria-label="${esc(word("typingWho", { name: M.typing[open] }))}">${DOTS}</div></div></div>`);
+    if (M.typing[open]) out.push(`<div class="kg">${who(M.typing[open], 30)}<div><div class="km typ" ${from({ k: "typing", who: M.typing[open] })} aria-label="${esc(word("typingWho", { name: M.typing[open] }))}">${DOTS}</div></div></div>`);
     box.classList.toggle("kgrp", !!c.group);
     // only what has changed, so a picture or a sound being played is left alone
     const y = ID("csLog").scrollTop;
@@ -20678,9 +20774,9 @@ const CHATLOOK = (() => {
   function foot() { ID("csFoot").innerHTML = M.foot.map(([t], i) => `<button data-foot="${i}">${esc(t)}</button>`).join(""); }
   function draw(fresh) { if (!M) return; drawRows(); drawLog(fresh); drawTray(); if (!held) for (const d of root.querySelectorAll(".kprof")) d.draw(); }
   function toEnd() { stick = true; ID("csLog").scrollTop = 1e9; ID("csDown").hidden = true; }
-  const seen = (id) => { const n = M.log(id).length; if (M.read[id] !== n) { M.read[id] = n; return true; } return false; };
+  const seen = (id) => { if (id === ALL) for (const c of base.chats) M.read[c.id] = base.log(c.id).length; const n = M.log(id).length; if (M.read[id] !== n) { M.read[id] = n; return true; } return false; };
   function show(id, msg) {
-    if (id != null && !chatOf(id)) id = null;
+    if (M !== base) id = ALL; else if (id != null && !chatOf(id)) id = null;
     open = id; more = 80; blocks = []; ID("csMsgs").innerHTML = ""; tray = "\0"; hint = ""; root.classList.toggle("open", id != null); if (ID("csBan")) ID("csBan").remove();
     if (id != null) { seen(id); stick = true; ID("csDown").hidden = true; }
     if (msg) more = Math.max(more, M.log(id).length);
@@ -20689,7 +20785,7 @@ const CHATLOOK = (() => {
     M.changed();
   }
   // into a chat: on a phone, back leads to the list
-  function go(id, msg) { const from = open; show(id, msg); if (!wide.matches && from == null && open != null) NAV.push(() => { if (M) show(null); }); }
+  function go(id, msg) { const from = open; show(id, msg); if (M === base && !wide.matches && from == null && open != null) NAV.push(() => { if (M && M === base) show(null); }); }
   function banner(c, m) {
     if (ID("csBan")) ID("csBan").remove(); clearTimeout(banT); if (open == null && !wide.matches) return;
     const b = document.createElement("button"); b.id = "csBan"; b.dataset.open = numOf(c.id);
@@ -20752,7 +20848,7 @@ const CHATLOOK = (() => {
 
   // the words that stay on the screen
   function labels() {
-    for (const [id, k] of [["csList", "chats"], ["csFind", "search"], ["csGear", "settings"], ["csTabs", "chats"], ["csQ", "search"], ["csChat", "talk"], ["csBack", "toChats"], ["csLog", "messages"], ["csView", "picture"]]) ID(id).setAttribute("aria-label", word(k));
+    for (const [id, k] of [["csList", "chats"], ["csFind", "search"], ["csGear", "settings"], ["csOut", "settings"], ["csTabs", "chats"], ["csQ", "search"], ["csChat", "talk"], ["csBack", "toChats"], ["csLog", "messages"], ["csView", "picture"]]) ID(id).setAttribute("aria-label", word(k));
     ID("csQ").placeholder = word("search"); ID("csDown").textContent = word("fresh");
     ID("csFind").innerHTML = `${chatIcon("search")}<span>${esc(word("find"))}</span>`; ID("csGear").innerHTML = `${chatIcon("gear")}<span>${esc(word("settings"))}</span>`;
   }
@@ -20829,7 +20925,7 @@ const CHATLOOK = (() => {
     else if (b.id === "csBack") up(); else if (b.id === "csGear") M.settings(); else if (b.id === "csWho") details(); else if (b.id === "csFace" || "face" in d) { const c = chatOf(open); if (c) profile(c.group ? c.title : c.people[0] || c.title, c.group ? c : null); } else if (b.id === "csDown") toEnd();
     else if (b.id === "csFind") { const s = ID("csQ"), off = s.classList.toggle("koff"); b.setAttribute("aria-expanded", !off); if (off) { q = s.value = ""; drawRows(); } else s.focus(); }
   });
-  const up = () => { const was = open; NAV.go(); setTimeout(() => { if (M && open === was && was != null && !wide.matches) show(null); }, 250); }; // (at once where the page has no history)
+  const up = () => { if (M !== base) return; const was = open; NAV.go(); setTimeout(() => { if (M && open === was && was != null && !wide.matches) show(null); }, 250); }; // (at once where the page has no history)
   root.addEventListener("submit", (e) => { e.preventDefault(); send(ID("csOwn").value); });
   ID("csQ").addEventListener("input", (e) => { q = e.target.value; drawRows(); });
   document.addEventListener("keydown", (e) => {
@@ -20844,30 +20940,31 @@ const CHATLOOK = (() => {
   if (window.ResizeObserver) new ResizeObserver(() => { if (stick) ID("csLog").scrollTop = 1e9; }).observe(ID("csLog"));
   ID("csMsgs").addEventListener("load", () => { if (stick) ID("csLog").scrollTop = 1e9; }, true);
   document.addEventListener("visibilitychange", () => { if (on() && !document.hidden && open != null && seen(open)) { drawRows(); M.changed(); } });
-  wide.addEventListener("change", () => { if (!M) return; if (wide.matches && open == null && M.chats.length) show(M.asks.length ? M.asks[0].chat : M.chats[0].id); else draw(); });
+  wide.addEventListener("change", () => { if (!M || M !== base) return; if (wide.matches && open == null && M.chats.length) show(M.asks.length ? M.asks[0].chat : M.chats[0].id); else draw(); });
   night.addEventListener("change", () => { if (M) { dress(); blocks = []; shown = ""; draw(); } });
   setInterval(() => { if (on() && M.wait && M.countdown) { for (const a of root.querySelectorAll(".kwait .karc")) a.setAttribute("stroke-dasharray", `${94.2 * left(M.wait)} 95`); if (!M.wait.back) for (const p of root.querySelectorAll(".kwait p")) p.textContent = remain(M.wait); } }, 500);
-  for (const [id, n] of [["csBack", "back"]]) ID(id).innerHTML = chatIcon(n);
+  for (const [id, n] of [["csBack", "back"], ["csOut", "gear"]]) ID(id).innerHTML = chatIcon(n);
+  ID("csOut").onclick = () => { if (M) M.settings(); }; // outside #cs: no style sheet reaches it
 
   return {
     // start shows a model's chats, with chat at open
     start(m, at) {
-      this.stop(); M = m; shown = tray = "\0"; blocks = []; lens.clear(); asked.clear(); draft = hint = q = ID("csQ").value = ""; ID("csQ").classList.add("koff"); root.hidden = false; root.lang = $("#panel").lang = m.lang || ""; labels(); dress(); foot(); ownFonts();
+      this.stop(); M = base = m; shown = tray = "\0"; blocks = []; lens.clear(); asked.clear(); draft = hint = q = ID("csQ").value = ""; ID("csQ").classList.add("koff"); root.hidden = false; root.lang = $("#panel").lang = m.lang || ""; labels(); dress(); foot(); ownFonts(); ownSheet();
       if (at != null && chatOf(at)) go(at); else show(wide.matches && m.chats.length ? m.chats[0].id : null);
     },
-    stop() { if (!M) return; stopVoice(); PANEL.close(); NAV.clear(); for (const d of root.querySelectorAll("dialog")) { d.up = false; if (d.open) d.close(); } if (ID("csBan")) ID("csBan").remove(); M = null; open = null; ID("csMsgs").innerHTML = ID("csTray").innerHTML = ID("csRows").innerHTML = ""; root.hidden = true; },
-    hide(x) { if (M) { root.hidden = x; if (x) stopVoice(); else { shown = tray = "\0"; draw(); } } },
-    dress() { if (!M) return; dress(); ownFonts(); blocks = []; shown = tray = "\0"; draw(); },
+    stop() { if (!M) return; stopVoice(); PANEL.close(); NAV.clear(); for (const d of root.querySelectorAll("dialog")) { d.up = false; if (d.open) d.close(); } if (ID("csBan")) ID("csBan").remove(); M = base = null; open = null; ID("csOut").hidden = true; ID("csMsgs").innerHTML = ID("csTray").innerHTML = ID("csRows").innerHTML = ""; root.hidden = true; },
+    hide(x) { if (M) { root.hidden = x; if (x) ID("csOut").hidden = true; else dress(); if (x) stopVoice(); else { shown = tray = "\0"; draw(); } } },
+    dress() { if (!M) return; const was = M; dress(); ownFonts(); ownSheet(); blocks = []; shown = tray = "\0"; if (was !== M) show(wide.matches && M.chats.length ? M.chats[0].id : null); else draw(); },
     draw() { if (M) draw(); },
     // a message has come to a chat: live, as it is seen to come
     came(id, m, live) {
-      if (!M) return; const c = chatOf(id), at = seeing(id); if (at) seen(id);
+      if (!M) return; if (M !== base) id = ALL; const c = chatOf(id), at = seeing(id); if (at) seen(id);
       if (open == null && wide.matches) show(id);
       if (live && m.who && !m.me) { ID("csLive").textContent = m.who + ": " + brief(m); sound("message"); if (!at && !document.hidden && !root.hidden) banner(c, m); }
       if (live && m.me) sound("sent");
       drawRows(); if (open === id) { drawLog(live ? m.id : 0); if (!stick && m.who && !m.me) ID("csDown").hidden = false; }
     },
-    ask() { draft = hint = ""; if (M) draw(); },
+    ask(live) { draft = hint = ""; if (M) { draw(); if (live && M.asks.length) sound("choice"); } },
     brief, vars, go(id) { if (M) go(id); },
     get at() { return open; }, get wide() { return wide.matches; },
   };
@@ -20879,7 +20976,7 @@ const CS = { on: false };
 // A question asked before the story's language is known: in the browser's.
 const chatGuess = (k) => CHATWORDS.of(k, navigator.language);
 const isChatFiles = (files) => [...files.keys()].some((n) => n.startsWith("cst/"));
-const CHAT_MEDIA = { picture: ["png", "jpg", "jpeg"], sound: ["mp3"], voice: ["mp3"], music: ["mp3"], video: ["mp4"], font: ["woff2", "woff", "ttf", "otf"] };
+const CHAT_MEDIA = { picture: ["png", "jpg", "jpeg"], sound: ["mp3"], voice: ["mp3"], music: ["mp3"], video: ["mp4"], font: ["woff2", "woff", "ttf", "otf"], style: ["css"] };
 
 // The files of the author's chat story among those dropped, by the names they are kept as; null if none is one. Of
 // several stories, the reader is asked which. A .zip or a folder can hold the story with its media.
@@ -20932,6 +21029,7 @@ async function folderFiles(entry, at, out) {
 async function chatMediaKind(f, name) {
   const e = extOf(name), b = await readBytes(f, 0, 12), tag = String.fromCharCode(...b);
   if (CHAT_MEDIA.font.includes(e)) return f.size <= 2097152 && (/^wOF[F2]/.test(tag) || tag.startsWith("OTTO") || tag.startsWith("true") || tag.startsWith("\0\x01")) ? "font" : "";
+  if (CHAT_MEDIA.style.includes(e)) return f.size <= 262144 ? "style" : "";
   if (CHAT_MEDIA.picture.includes(e)) return f.size <= 2097152 && (tag.slice(1, 4) === "PNG" || (b[0] === 0xff && b[1] === 0xd8)) ? "picture" : "";
   if (e === "mp3") return f.size <= 20971520 && (tag.startsWith("ID3") || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) ? (f.size <= 2097152 ? "sound" : "music") : "";
   return e === "mp4" && tag.slice(4, 8) === "ftyp" ? "video" : "";
@@ -21073,7 +21171,7 @@ function csRun() {
         K.at = due; CS.wait = null; csBack(t);
       }
       csStep({ g: 1 }); dirty = true; CHATLOOK.draw();
-    } else { if (t.end !== null && !CS.end) csEnd(t); if (dirty || !CS.shown) CHATLOOK.ask(); CS.shown = true; csRemind(); break; }
+    } else { if (t.end !== null && !CS.end) csEnd(t); if (dirty || !CS.shown) CHATLOOK.ask(dirty && Date.now() - K.at < 4000); CS.shown = true; csRemind(); break; }
   }
   if (told.length) notifyLines(told);
   if (dirty) csSave();
@@ -21132,7 +21230,7 @@ const CSM = {
   bio(n) { const p = CS.who.get(n); return p ? p.text : ""; },
   answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; csSave(); },
   get foot() { return [[word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], [word("other"), () => showStart("Choose the new story or game. The current one stays until the new one loads.")]]; },
-  settings() { chatSettings({ music: csHasMusic(), own: CS.skin.own, delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
+  settings() { chatSettings({ music: csHasMusic(), own: CS.skin.own, more: CSM.look.own && CSM.look.own.layout ? [CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } }))] : [], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
 };
 const LOOK_DEFAULT = "default", lookName = (k) => (k === LOOK_DEFAULT ? word("standard") : LOOKS[k].name);
 // The look chosen for a game: the reader's, or else the one the story starts with.

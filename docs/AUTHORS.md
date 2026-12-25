@@ -103,7 +103,7 @@ End the file's name with the story's language: `gate_en.twee` or
 ## 3. Add pictures and sounds
 
 A story is one Twee or ink file and its media. Give it a folder, with the
-pictures, voice messages, music, videos and fonts in one called `media`:
+pictures, sounds, music, videos, fonts and style sheet in one called `media`:
 
 ```
 gate/
@@ -134,7 +134,10 @@ dark background: 1a1118
 dark mine: 8d4a7e
 ```
 
-All of them are in [A skin](FORMAT.md#a-skin).
+For a story that shouldn't look like a messenger at all, there are
+`layout: log` and a style sheet of your own, `stylesheet: skin.css`, in
+`media`: [this example](../testdata/field-notes) is a notebook. All of it
+is in [A skin](FORMAT.md#a-skin).
 
 ## 5. Try it
 
