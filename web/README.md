@@ -1332,12 +1332,21 @@ missing. An older package, its program in `assemblies/*.dll`, isn't played.
   the wheel are touches, Page Up, Page Down and the arrow keys scroll,
   and Escape is Android's back button.
 - **The player's own menu** (hold the screen for a second, or F2) has
-  the translations, the sound, a reset of the progress and other files.
+  the translations, the sound, the notifications, a reset of the
+  progress and other files.
   Everything else, the language and the speed included, is in the
   game's own settings.
 - **Saves** are the game's own files, kept in this browser. A story that
   runs in real time goes on by the clock while the page is closed, as in
-  the app, but no notification is shown.
+  the app.
+- **Notifications** (see above) are the game's own, off until turned on
+  in the player's menu: when the page is hidden the game sets its alarms
+  as it does when a phone puts it away, each a timer of the page's here,
+  which runs the game's own code for it when due, and what that makes is
+  shown with the game's title and text. The game cancels them when the
+  page is back. The first is of the story's next message; one after it,
+  with the story at a stand till the reader is back, counts as a
+  reminder. With the page closed there are none.
 - **Fan translations** join the languages in the game's own settings. The
   fix file is applied as storyengine applies it, and the texts it leaves
   out stay in the language it was made from. The first start is in a

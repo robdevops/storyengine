@@ -13963,7 +13963,7 @@ function netBase(env) { // env: {files: Map of path -> text, saveFile(path, text
 }
 
 /* ---------- the MonoGame framework and the parts of Android its games use, over WebGL ---------- */
-// env, besides netBase's: read(path) -> bytes or null, url(path) -> address, canvas, w and h (the back buffer), lang, stamp(), open(address)
+// env, besides netBase's: read(path) -> bytes or null, url(path) -> address, canvas, w and h (the back buffer), lang, stamp(), open(address), receive(class, context, intent): an alarm of the game's, notify(id, notification or null)
 function netGame(env, O) {
   const { Obj, def, err, Span2 } = O, X = "Microsoft.Xna.Framework.", G = X + "Graphics.", T = X + "Input.Touch.", f32 = Math.fround;
   const nop = (n, names, base) => { const c = class extends (base || Obj) {}; for (const m of names || []) c.prototype[m] = function () { return this; }; return def(n, c); };
@@ -14256,17 +14256,21 @@ function netGame(env, O) {
   const AFD = def(C + "Res.AssetFileDescriptor", class extends JO { get_FileDescriptor() { return this.p; } get_StartOffset() { return 0n; } get_Length() { return BigInt(this.n); } Close() {} });
   const Ast = def(C + "Res.AssetManager", class extends JO { Open(p) { const b = env.read(p); if (!b) throw err("IO.FileNotFoundException", p); return new O.Stream(b); } OpenFd(p) { const b = env.read(p); if (!b) throw err("IO.FileNotFoundException", p); const f = new AFD(); f.p = p; f.n = b.length; return f; } });
   const Info = def(C + "PM.PackageItemInfo", class extends JO { LoadLabel() { return env.title || ""; } }), AI = def(C + "PM.ApplicationInfo", class extends Info {}); nop(C + "PM.PackageManager", [], JO);
-  const sys = { alarm: nop(A + "App.AlarmManager", ["Cancel", "Set"], JO), notification: nop(A + "App.NotificationManager", ["Cancel"], JO), sensor: def(A + "Hardware.SensorManager", class extends JO { GetDefaultSensor() { return null; } RegisterListener() { return false; } UnregisterListener() {} }), vibrator: def(A + "OS.Vibrator", class extends JO { Vibrate(n) { if (navigator.vibrate) navigator.vibrate(Number(n)); } }) };
+  // its alarms: timers of the page's, each by the class and number of what it is for, which runs that class of the game's
+  const alarms = new Map(), drop = (p) => { if (p && alarms.has(p.key)) { clearTimeout(alarms.get(p.key)); alarms.delete(p.key); } };
+  const alarm = (at, p) => { drop(p); if (!p || !p.key) return; const left = Number(at) - env.now(); alarms.set(p.key, setTimeout(() => { if (left > 18e5) return alarm(at, p); alarms.delete(p.key); env.receive(p.intent.cls, act, p.intent); }, Math.max(0, Math.min(left, 18e5)))); };
+  O.$alarms = alarms; O.$still = () => { for (const t of alarms.values()) clearTimeout(t); alarms.clear(); };
+  const sys = { alarm: def(A + "App.AlarmManager", class extends JO { Cancel(p) { drop(p); } Set(k, at, p) { alarm(at, p); } }), notification: def(A + "App.NotificationManager", class extends JO { Cancel(id) { env.notify(id, null); } }), sensor: def(A + "Hardware.SensorManager", class extends JO { GetDefaultSensor() { return null; } RegisterListener() { return false; } UnregisterListener() {} }), vibrator: def(A + "OS.Vibrator", class extends JO { Vibrate(n) { if (navigator.vibrate) navigator.vibrate(Number(n)); } }) };
   const Ctx = def(C + "Context", class extends JO { get_ApplicationInfo() { return new AI(); } get_Assets() { return new Ast(); } get_PackageManager() { return null; } get_PackageName() { return ""; } get_Resources() { return new Rs(); } GetSystemService(n) { return sys[n] ? new sys[n]() : null; } StartActivity(i) { if (i && /^https?:/.test(i.u || "")) env.open(i.u); } });
   const view = new (nop(W + "View", ["set_SystemUiFlags"], JO))(), lp = new (nop(W + "WindowManagerLayoutParams", ["set_LayoutInDisplayCutoutMode"], JO))(), wn = new (def(W + "Window", class extends JO { AddFlags() {} get_Attributes() { return lp; } get_DecorView() { return view; } }))();
   const Act = def(A + "App.Activity", class extends Ctx { get_Window() { return wn; } MoveTaskToBack() { return true; } OnStart() {} OnStop() {} OnWindowFocusChanged() {} SetContentView() {} }); let act = null; def(X + "AndroidGameActivity", class extends Act { ctor() { act = this; } OnCreate() {} OnPause() {} OnResume() {} });
-  def(A + "App.Application", { get_Context: () => act }); nop("_Microsoft.Android.Resource.Designer.ResourceConstant"); nop(A + "App.AlertDialog/Builder", ["SetCancelable", "SetMessage", "SetNeutralButton", "Show"], JO); nop(A + "App.NotificationChannel", ["EnableVibration"], JO); nop(C + "BroadcastReceiver", [], JO);
-  def(A + "App.PendingIntent", class extends JO { static GetActivity() { return new this(); } static GetBroadcast() { return new this(); } });
-  def(C + "Intent", class extends JO { ctor(a, u) { this.x = {}; this.u = u && u.u; } AddFlags() { return this; } GetIntExtra(k, d) { return k in this.x ? this.x[k] : d; } GetStringExtra(k) { return k in this.x ? this.x[k] : null; } PutExtra(k, v) { this.x[k] = v; return this; } }); def(A + "Net.Uri", class extends JO { static Parse(u) { const r = new this(); r.u = u; return r; } });
+  def(A + "App.Application", { get_Context: () => act }); nop("_Microsoft.Android.Resource.Designer.ResourceConstant"); nop(A + "App.AlertDialog/Builder", ["SetCancelable", "SetMessage", "SetNeutralButton", "Show"], JO); nop(A + "App.NotificationChannel", ["EnableVibration"], JO); def(C + "BroadcastReceiver", class extends JO { OnReceive() {} });
+  def(A + "App.PendingIntent", class extends JO { static GetActivity() { return new this(); } static GetBroadcast(ctx, id, intent) { const o = new this(); if (intent && intent.cls) Object.assign(o, { key: intent.cls + " " + id, intent }); return o; } });
+  def(C + "Intent", class extends JO { ctor(a, u) { this.x = {}; this.u = u && u.u; this.cls = u && u.C && u.name || ""; } AddFlags() { return this; } GetIntExtra(k, d) { return k in this.x ? this.x[k] : d; } GetStringExtra(k) { return k in this.x ? this.x[k] : null; } PutExtra(k, v) { this.x[k] = v; return this; } }); def(A + "Net.Uri", class extends JO { static Parse(u) { const r = new this(); r.u = u; return r; } });
   const Ach = nop(A + "Gms.Games.IAchievementsClient", ["Unlock"], JO), Task = def(A + "Gms.Tasks.Task", class extends JO { get_IsSuccessful() { return false; } }), Sign = def(A + "Gms.Games.IGamesSignInClient", class extends JO { IsAuthenticated() { return new Task(); } }); def(A + "Gms.Games.PlayGames", { GetAchievementsClient: () => new Ach(), GetGamesSignInClient: () => new Sign() }); def(A + "Gms.Games.PlayGamesSdk", { Initialize() {} });
   def(A + "Graphics.BitmapFactory", { DecodeStream: () => null }); def(A + "Hardware.Sensor", class extends JO { get_Type() { return 0; } }); def(A + "Hardware.SensorEvent", class extends JO { get_Sensor() { return null; } get_Values() { return null; } });
-  def(A + "OS.Build", { get_Model: () => "" }); def(A + "OS.Build/VERSION", { get_SdkInt: () => 0 }); def(A + "OS.VibrationEffect", { CreateOneShot: () => null }); def(A + "Util.Log", { Info: () => 0 });
-  def(N + "ActivityCompat", { RequestPermissions() {} }); nop(N + "NotificationCompat/BigPictureStyle", ["BigPicture"], JO); nop(N + "NotificationCompat/Builder", ["Build", "SetAutoCancel", "SetColor", "SetContentIntent", "SetContentText", "SetContentTitle", "SetDefaults", "SetSmallIcon", "SetStyle"], JO); const NM = nop(N + "NotificationManagerCompat", ["CreateNotificationChannel", "Notify"], JO); NM.From = () => new NM();
+  def(A + "OS.Build", { get_Model: () => "" }); def(A + "OS.Build/VERSION", { get_SdkInt: () => 33 }); def(A + "OS.VibrationEffect", { CreateOneShot: (ms) => ms }); def(A + "Util.Log", { Info: () => 0 });
+  def(N + "ActivityCompat", { RequestPermissions() {} }); nop(N + "NotificationCompat/BigPictureStyle", ["BigPicture"], JO); const NB = nop(N + "NotificationCompat/Builder", ["Build", "SetAutoCancel", "SetColor", "SetContentIntent", "SetDefaults", "SetSmallIcon", "SetStyle"], JO); NB.prototype.SetContentText = function (t) { this.text = t; return this; }; NB.prototype.SetContentTitle = function (t) { this.title = t; return this; }; const NM = nop(N + "NotificationManagerCompat", ["CreateNotificationChannel"], JO); NM.prototype.Notify = (id, n) => env.notify(id, n); NM.From = () => new NM();
   def("AndroidX.Core.Content.ContextCompat", { CheckSelfPermission: () => 0 }); def("AndroidX.Core.View.DisplayCutoutCompat", class extends JO { get_SafeInsetTop() { return 0; } }); def("AndroidX.Core.View.WindowInsetsCompat", class extends JO { get_DisplayCutout() { return null; } }); def("AndroidX.Core.View.ViewCompat", { GetRootWindowInsets: () => null });
   return O;
 }
@@ -14667,6 +14671,13 @@ function netStart(lang) {
   const env = { files: NET.fs, saveFile() { NET.dirty = true; if (!NET.saver) netKeep(); }, now: () => Date.now(), zone: (ms) => -new Date(ms).getTimezoneOffset(),
     later(f) { NET.jobs.push(f); setTimeout(() => { if (NET.run === mine) netDrain(); }, 0); }, debug() {}, canvas: cv, w, h, lang: first || "en", muted: !prefs.sound, read: netGet,
     url(p) { if (!netHas(p)) p = netStandIn(p) || p; if (!urls.has(p)) { const f = NET.files.get("net/" + p); urls.set(p, f ? URL.createObjectURL(f.blob.slice(0, f.blob.size, MIME[extOf(p)] || "")) : ""); } return urls.get(p); },
+    // what a class of the game's does when its alarm goes off, and the notification it makes: its first since the page
+    // was hidden is what the story has next, and any after that, with the story at a stand, a reminder
+    receive(cls, ctx, intent) { try { NET.$.make(cls).OnReceive(ctx, intent); } catch (e) { console.error(e, e && e.msg); } },
+    notify(id, n) {
+      if (!n) { if (NET.note && NET.note.id === id) { try { NET.note.n.close(); } catch (e) { /* gone */ } NET.note = null; } return; }
+      const was = NT.open; notifyLines([{ who: n.title, text: n.text }], !!NET.note && NET.note.n === was); if (NT.open && NT.open !== was) NET.note = { id, n: NT.open };
+    },
     open(u) { window.open(u, "_blank", "noopener"); }, glyphs: () => NET.tr.size > 0,
     // a picture with a language's words on it, for a translation made from a language other than English
     name(n) { const t = NET.cls && NET.tr.get(NET.cls.s[NET.cls.cur]); if (!t || t.base === "en" || !n.endsWith("_en")) return n; const q = n.slice(0, -2) + t.base; return netHas("Content/" + q + ".xnb") ? q : n; },
@@ -14724,6 +14735,7 @@ function netShow() {
 function netStop(again) {
   if (NET.on) { if (NET.shown && !NET.dead) { netTry(() => netCall("OnPause")); netDrain(); } netKeep(true); }
   NET.on = false; NET.run = null; clearTimeout(NET.saver); NET.saver = 0;
+  if (NET.O) NET.O.$still(); NET.note = null;
   if (NET.O) { try { NET.O.$quiet(); } catch (e) { /* no sound */ } }
   if (NET.cv) { const g = NET.cv.getContext("webgl2") || NET.cv.getContext("webgl"), x = g && g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); }
   if (NET.box) NET.box.remove();
@@ -14738,6 +14750,7 @@ function netMenu() {
   const row = (title, cls, bs) => { sh.appendChild(el("h2", null, title)); const d = el("div", cls); for (const [t, f, c] of bs) { const b = el("button", "btn" + (c ? " " + c : ""), t); b.addEventListener("click", f); d.appendChild(b); } sh.appendChild(d); };
   row("Translations" + (NET.tr.size ? ": " + [...NET.tr.keys()].map(netLangName).join(", ") : ""), "list", [["Add a translation file", () => $("#pickFiles").click()]]);
   row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => { prefs.sound = !prefs.sound; savePrefs(); NET.O.$mute(!prefs.sound); netMenu(); }, prefs.sound ? "on" : ""]]);
+  uniNotify(row, netMenu);
   row("Game files", "list", [["Load different files", () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")],
     ["Reset progress", async () => { closeMenu(); if (!(await confirmBox("Erase all progress in this story and start again?", "Reset", null, true))) return; netStop(true); NET.fs.clear(); NET.dirty = true; netKeep(true); try { netStart(); } catch (e) { showStart(e.message, true); } }, "danger"]]);
   const c = el("button", "btn close", "Close"); c.addEventListener("click", closeMenu); sh.appendChild(c);
