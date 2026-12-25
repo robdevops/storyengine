@@ -407,8 +407,8 @@ by the shape of the app's code and layouts, never by a game's names:
   opened, so a place keeps its letter as more open. The letters are
   storyengine's own, not the app's. `/story map` shows the same.
   - Where the chat shows buttons, there is one under the map for each
-    open place, with its letter and name; a name too long for a button
-    leaves the letters alone, with the names listed above them. A button
+    open place, with its letter and name, a name too long for a button
+    cut short with "…". A button
     posts what the map says of the place and its pictures, as one
     gallery. It leaves the question asked as it is, and goes on working,
     under an older map too, while the place is open and its story on;

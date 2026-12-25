@@ -232,7 +232,7 @@ func TestPlaceMapButtons(t *testing.T) {
 }
 
 // TestPlacesUnder: the buttons fit what each network takes, short names
-// side by side; a name too long for one leaves the letters, and the list.
+// side by side; a name too long for one is cut, and only that one.
 func TestPlacesUnder(t *testing.T) {
 	many := func(n int, name string) (l []nodechat.Opened) {
 		for i := range n {
@@ -243,22 +243,24 @@ func TestPlacesUnder(t *testing.T) {
 	long := strings.Repeat("mill ", 8) + "mill"
 	mixed := many(3, "Mill")
 	mixed[1].Name = "The mill by the pond"
+	one := many(3, "Mill")
+	one[1].Name = long
 	for _, c := range []struct {
 		total, rows int
 		network     string
 		places      []nodechat.Opened
 		want        string // how many in each row
-		list        bool
 	}{
-		{100, 100, "telegram", many(1, "Mill"), "1", false},
-		{100, 100, "telegram", many(13, "The old mill"), "2222221", false},
-		{100, 25, "slack", many(4, "The mill by the pond"), "1111", false},
-		{100, 25, "slack", mixed, "111", false},
-		{25, 5, "discord", many(13, "The mill by the pond"), "33331", false},
-		{0, 0, "discord", many(6, "The mill by the pond"), "222", false},
-		{100, 100, "telegram", many(13, long), "553", true},
-		{25, 5, "discord", many(26, "Mill"), "", false},
-		{25, 5, "discord", nil, "", false},
+		{100, 100, "telegram", many(1, "Mill"), "1"},
+		{100, 100, "telegram", many(13, "The old mill"), "2222221"},
+		{100, 25, "slack", many(4, "The mill by the pond"), "1111"},
+		{100, 25, "slack", mixed, "111"},
+		{25, 5, "discord", many(13, "The mill by the pond"), "33331"},
+		{0, 0, "discord", many(6, "The mill by the pond"), "222"},
+		{100, 100, "telegram", many(3, long), "111"},
+		{100, 100, "telegram", one, "111"},
+		{25, 5, "discord", many(26, "Mill"), ""},
+		{25, 5, "discord", nil, ""},
 	} {
 		text, rows := placesUnder(&addon.Context{MaxButtons: c.total, ButtonRows: c.rows}, c.network, "alice", c.places)
 		var got string
@@ -275,9 +277,13 @@ func TestPlacesUnder(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%d places on %s: rows of %v, want %v", len(c.places), c.network, got, c.want)
 		}
-		if rows != nil && (text != placesHead) != c.list || strings.Contains(text, "/story") {
+		if rows != nil && text != placesHead {
 			t.Errorf("%d places on %s: %q", len(c.places), c.network, text)
 		}
+	}
+	_, rows := placesUnder(&addon.Context{MaxButtons: 100, ButtonRows: 100}, "telegram", "alice", one)
+	if a, b, c := rows[0][0].Label, rows[1][0].Label, rows[2][0].Label; a != "A. Mill" || b != "B. mill mill mill mill mill mill mill m…" || c != "C. Mill" {
+		t.Errorf("a long name among short: %q, %q, %q", a, b, c)
 	}
 }
 

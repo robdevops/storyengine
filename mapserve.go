@@ -415,7 +415,7 @@ func (s *server) mapCommand(c *addon.Context, ch *chat) addon.Result {
 				}
 			}
 		}
-		res = addon.Text(placesText(l, true))
+		res = addon.Text(placesText(l))
 	}
 	res.Content = append(res.Content, addon.Content{Type: "image", Data: img.Data, MimeType: img.MimeType})
 	return s.renew(watch, res)

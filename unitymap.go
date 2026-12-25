@@ -115,7 +115,7 @@ func (m *unityMap) places(vars story.Vars) []nodechat.Opened {
 }
 
 // caption names the places by their letters, as the map itself doesn't.
-func (m *unityMap) caption(vars story.Vars) string { return placesText(m.places(vars), true) }
+func (m *unityMap) caption(vars story.Vars) string { return placesText(m.places(vars)) }
 
 // placeLetter is the letter of the place opened i-th, from 0, as the map
 // has it: A to Z, then its number.
@@ -125,8 +125,8 @@ func placeLetter(i int) string { return strings.ToUpper(choiceLetter(i)) }
 const placesHead = "**Places**"
 
 // placesText lists the places on a map, in the order they were opened,
-// each after its letter; and, with hint, how to see one.
-func placesText(l []nodechat.Opened, hint bool) string {
+// each after its letter, and says how to see one.
+func placesText(l []nodechat.Opened) string {
 	if len(l) == 0 {
 		return ""
 	}
@@ -134,10 +134,7 @@ func placesText(l []nodechat.Opened, hint bool) string {
 	for i, p := range l {
 		out = append(out, placeLetter(i)+". "+p.Name)
 	}
-	if hint {
-		out = append(out, "/story map A shows place A.")
-	}
-	return strings.Join(out, "\n")
+	return strings.Join(append(out, "/story map A shows place A."), "\n")
 }
 
 // placePress starts the data of a place's button under a map:
@@ -162,25 +159,16 @@ const (
 
 // placesUnder is the text and the buttons for the map of story id under
 // which go l, its places, in c's chat, on network: a button for each with
-// its letter and name, and the names not said again; if one's name is too
-// long for a button, their letters alone, and the list. The rows are nil
-// if so many buttons don't fit.
+// its letter and name, a name too long for a button cut short, and the
+// names not said again. The rows are nil if so many buttons don't fit.
 func placesUnder(c *addon.Context, network, id string, l []nodechat.Opened) (text string, rows [][]addon.Button) {
 	most, maxRows := buttonLimits(c, network)
 	if len(l) == 0 || len(l) > most {
 		return "", nil
 	}
-	text = placesHead
-	labels, long := make([]string, len(l)), false
+	labels := make([]string, len(l))
 	for i, p := range l {
-		labels[i] = strings.TrimSpace(placeLetter(i) + ". " + p.Name)
-		long = long || utf8.RuneCountInString(labels[i]) > maxLabel
-	}
-	if long {
-		text = placesText(l, false)
-		for i := range l {
-			labels[i] = placeLetter(i)
-		}
+		labels[i] = fitLabel(placeLetter(i) + ". " + p.Name)
 	}
 	all := make([][]addon.Button, len(l))
 	wide := 0 // the longest label in the last row
@@ -199,7 +187,7 @@ func placesUnder(c *addon.Context, network, id string, l []nodechat.Opened) (tex
 		}
 		rows = all
 	}
-	return text, rows
+	return placesHead, rows
 }
 
 // placeWait is how long a press of a place's button waits for a story's
