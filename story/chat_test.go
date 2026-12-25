@@ -467,6 +467,24 @@ func TestChatSaves(t *testing.T) {
 	}
 }
 
+// A checkpoint reached before the story was edited is still that one, not
+// another put in before it since, or a wait.
+func TestChatCarryMark(t *testing.T) {
+	src := ":: Start\n[chat Alice]\nAlice: Tomatoes are up.\n[checkpoint Noon]\nAlice: Beans next.\n[delay 1s]\n[checkpoint Dusk]\nAlice: Peas last.\n[ending Done]\n"
+	mark := chatWalk(t, chatOf(t, src), "")[3].Mark
+	for old, edit := range map[string]string{
+		"[checkpoint Dusk]": "[checkpoint Tea]\nAlice: Radishes.\n[checkpoint Dusk]",
+		"[delay 1s]":        "[delay 1s]\nAlice: Radishes.\n[delay 1s]",
+		"[delay 1s]\n":      "",
+		"Dusk":              "Evening",
+	} {
+		turn, err := chatOf(t, strings.Replace(src, old, edit, 1)).Engine.Step(mark.State, mark.ID, nil)
+		if err != nil || !slices.Equal(turn.Lines, []string{"**Alice:** Peas last."}) {
+			t.Errorf("%q: %q, %v", edit, turn.Lines, err)
+		}
+	}
+}
+
 // A kept variable the first passage changes is changed once, also when the
 // play is carried to an edited story.
 func TestChatCarryKeptStart(t *testing.T) {

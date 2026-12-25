@@ -713,6 +713,8 @@ Alice: $found apples.
 		{"not taken yet", carriedChat{Story: ways, Edited: edit(ways, "Which", "What"), After: []string{"1", "."}}, "At the pond. Pond it is."},
 		{"moved", carriedChat{Story: edit(ways, "[[Wait|Gate]]", "[[Go|Gate]]"), Edited: edit(ways, "[[Wait|Gate]]", "[[Go|Gate]]\n[[Stay|Gate]]"), Before: []string{"1"}, After: []string{"."}}, "Pond it is."},
 		{"one of two", carriedChat{Story: ways, Edited: edit(ways, "[[Wait|Gate]]", "[[Go|Gate]]\n[[Wait|Gate]]", "[[Wait|Pond]]", "[[Wait|Pond]]"), Before: []string{"0"}}, "not exact"},
+		{"the other put in before", carriedChat{Story: ways, Edited: edit(ways, "[[Wait|Gate]]", "[[Go|Gate]]\n[[Wait|Gate]]"), Before: []string{"1"}}, "not exact"},
+		{"itself reworded", carriedChat{Story: ways, Edited: edit(ways, "[[Wait|Pond]]", "[[Stay|Pond]]"), Before: []string{"1"}}, "not exact"},
 		{"reworded", carriedChat{Story: ways, Edited: edit(ways, "[[Wait|Pond]]", "[[Stay|Pond]]"), Before: []string{"0"}, After: []string{"."}}, "Gate it is."},
 		{"back", carriedChat{Story: days, Edited: edit(days, "Two.", "Two!"), Before: back, After: []string{"0"}}, "2 apples."},
 		{"back twice", carriedChat{Story: days, Edited: edit(days, "Two.", "Two!"), Before: append(slices.Clone(back), "1", "<Day 2", ".", "."), After: []string{"0"}}, "3 apples."},

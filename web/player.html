@@ -20226,7 +20226,8 @@ const CHATS = (() => {
       if (has(step, "c")) {
         if (!st.open || !(step.c in st.open)) throw new Error("the story has changed");
         said = st.open[step.c]; label = labels(st.open)[step.c];
-        st.path.push({ c: step.c, t: said }); st.passed = 0; st.at.choose(step.c);
+        st.path.push(Object.assign({ c: step.c, t: said }, st.open.filter((t) => t === said).length > 1 && { o: st.open.length })); st.passed = 0; // (o: how many, if another has that text too)
+        st.at.choose(step.c);
       } else if (has(step, "a")) {
         if (!st.ask) throw new Error("the story has changed");
         st.path.push({ a: step.a }); st.passed = 0; st.at.set(st.ask, step.a.replace(/\[/g, "(").replace(/\]/g, ")").replace(/\n/g, " "));
@@ -20359,8 +20360,9 @@ const CHATS = (() => {
           }
           else if (has(p, "c")) {
             if (!same && !reach()) { exact = false; return; }
-            const open = st.open || [], i = same || open[p.c] === p.t ? -1 : open.indexOf(p.t), k = i < 0 ? p.c : i;
-            if (k >= open.length || (i >= 0 && open.includes(p.t, i + 1))) exact = false; else go({ c: k }); // (of two others alike, which isn't told)
+            const open = st.open || [], i = same ? -1 : open.indexOf(p.t), here = i < 0 || open[p.c] === p.t, k = here ? p.c : i;
+            const told = i < 0 || (here ? !p.o || p.o === open.length : !p.o && !open.includes(p.t, i + 1)); // which of two alike it was
+            if (told && k < open.length) go({ c: k }); else exact = false;
           } else if (!same && !reach()) exact = false;
           else if (!st.ask) exact = false;
           else go({ a: p.a });

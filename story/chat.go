@@ -478,6 +478,7 @@ const chatEnd = "\x01end:"
 type chatStep struct {
 	Choice int    `json:"c,omitempty"` // from 1
 	Text   string `json:"t,omitempty"` // the choice's text
+	Of     int    `json:"o,omitempty"` // how many were on offer, if another has that text too
 	Answer string `json:"a,omitempty"`
 	Goes   int    `json:"g,omitempty"`
 	Mark   string `json:"m,omitempty"` // the checkpoint's label
@@ -581,7 +582,11 @@ func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []stri
 			return Turn{}, nil, ErrChanged
 		}
 		said, label, st.Passed = st.Open[i], pickLabels(st.Open)[i], 0
-		st.Path = append(st.Path, chatStep{Choice: i + 1, Text: said})
+		step := chatStep{Choice: i + 1, Text: said}
+		if slices.Index(st.Open, said) < i || slices.Contains(st.Open[i+1:], said) {
+			step.Of = len(st.Open)
+		}
+		st.Path = append(st.Path, step)
 		if err := st.script.Choose(i); err != nil {
 			return Turn{}, nil, err
 		}
@@ -1061,10 +1066,11 @@ func (e *ChatEngine) replay(old *chatState) (now *chatState, exact bool, at *Mar
 		return false
 	}
 	reach := func() bool { return walk(func() bool { return t.Next != EngineGo }) && !t.End } // a question
+	named := func(mark string) bool { return slices.Contains(e.labels, mark) }
 	for i, step := range old.Path {
 		switch {
 		case step.Goes > 0:
-			if i < len(old.Path)-1 {
+			if i < len(old.Path)-1 || named(old.Mark) {
 				continue // walk goes past them
 			}
 			for n := 0; n < step.Goes && t.Next == EngineGo; n++ {
@@ -1077,21 +1083,26 @@ func (e *ChatEngine) replay(old *chatState) (now *chatState, exact bool, at *Mar
 				return nil, false, at
 			}
 			k := step.Choice - 1
-			if i := slices.Index(st.Open, step.Text); i >= 0 && (k >= len(st.Open) || st.Open[k] != step.Text) {
-				if k = i; slices.Contains(st.Open[i+1:], step.Text) {
-					return nil, false, at // which of them isn't told
-				}
+			switch i := slices.Index(st.Open, step.Text); {
+			case i < 0:
+			case step.Of > 0 && step.Of != len(st.Open):
+				return nil, false, at // which of them isn't told
+			case k < len(st.Open) && st.Open[k] == step.Text:
+			case step.Of > 0 || slices.Contains(st.Open[i+1:], step.Text):
+				return nil, false, at
+			default:
+				k = i
 			}
 			if k >= len(st.Open) || !do(EngineChoice(k), nil) {
 				return nil, false, at
 			}
 		case step.Mark != "":
-			named, n := slices.Contains(e.labels, step.Mark), step.Nth
+			n := step.Nth
 			if !walk(func() bool {
 				switch {
 				case st.Mark == "":
 					return false
-				case named:
+				case named(step.Mark):
 					return st.Mark == step.Mark
 				}
 				n--
@@ -1117,7 +1128,7 @@ func (e *ChatEngine) replay(old *chatState) (now *chatState, exact bool, at *Mar
 			return nil, false, at
 		}
 	}
-	if old.Mark != "" && st.Mark == "" {
+	if named(old.Mark) && !walk(func() bool { return st.Mark == old.Mark }) || old.Mark != "" && st.Mark == "" {
 		return nil, false, at
 	}
 	return st, true, at
