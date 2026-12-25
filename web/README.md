@@ -410,8 +410,8 @@ The words of the player itself are in English in every language, as in the
 rest of the player.
 
 The looks' fonts are in the page, Latin letters only: Figtree, Bricolage
-Grotesque and Inter. [OFL.txt](OFL.txt) has their authors and licence:
-send it along with `player.html`. Other letters use the device's font.
+Grotesque and Inter. [OFL.txt](OFL.txt) has their authors and licence,
+and the page carries the same text, so it can be passed on alone. Other letters use the device's font.
 
 **In the code**, these parts lie together near the end of the page's
 script: `INKPLAY` (ink), `CHATS` (the story, no page needed), `PANEL` (the
