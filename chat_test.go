@@ -206,7 +206,7 @@ func TestInkRecognised(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{
 		"a.json":                "\ufeff{\"inkVersion\":21,\"root\":[[\"done\",null],\"done\",null],\"listDefs\":{}}",
-		"theme.json":            `{"name":"x"}`,
+		"notes.json":            `{"name":"x"}`,
 		"index.json":            `{"format":1,"inkVersion":21}`,
 		"a_en.json.fix.fr.json": `{"inkVersion":21}`,
 		"list.json":             `[1]`, "empty.json": ``, "ink.txt": `{"inkVersion":21}`,

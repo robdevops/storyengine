@@ -1458,6 +1458,7 @@ Me: Go and see. I'll stay on the line.
 | `[ask pet Name the hedgehog]` | Asks for a typed answer, kept in `$pet` (in ink, `pet`) |
 | `[music chase.mp3]`, `[music chase.mp3 once]` | From here on, this music plays, over and over; or once, and then the music before it again |
 | `[music off]` | No music from here on |
+| `[profile Alice alice.png: Keeps the garden.]` | What the profile of a person or a group shows from here on, in a player that has profiles: the picture, the words after the colon, or both. What a line doesn't name stays as it was, so `[profile Alice night.png]` changes only the picture; `[profile Alice:]` takes the words away. A name that is no group's and can't speak in the story has none: the line is then shown as a status |
 | `[checkpoint The gate]` | One more place an ending can go back to |
 | `[ending Still on: Nobody found out.]` | An ending: its title, and its last words, if any |
 
@@ -1527,11 +1528,14 @@ The last three are off unless `on`:
 
 ### Files
 
+A story is one Twee or ink file, which defines all of it, its look too,
+and a folder `media` with its pictures, voice messages, music, videos and
+fonts. Another language can be a file of its own:
+
 ```
 stories/night-walk/
   night-walk_en.twee      or night-walk_en.json, exported from Inky
   night-walk_de.twee
-  theme.json              optional: its look in the web player (A theme, below)
   media/
     gate.png
     gate_de.png           shown in the German story in place of gate.png
@@ -1541,7 +1545,7 @@ stories/night-walk/
 A story can also be a file in the stories folder itself, but give one
 with media its own folder, as all stories there share one `media`.
 
-- **Pictures** are PNG or JPEG files up to 2 MB, **voice messages** MP3
+- **Pictures**, profile pictures too, are PNG or JPEG files up to 2 MB, **voice messages** MP3
   files up to 2 MB, **music** MP3 files up to 20 MB, and **videos** MP4
   files, up to what the chat service takes. A file missing, too large or of another kind is left out: its
   caption is posted alone, or `[picture]` if it has none, and the log
@@ -1561,40 +1565,90 @@ with media its own folder, as all stories there share one `media`.
   shown as in Twee. Of a Twee and an ink file with one name, the Twee
   one is read.
 
-### A theme
+### A skin
 
-`theme.json` in the story's folder gives it a look of its own in the
-[web player](../web/README.md#chat-stories). For a story that is a file on
-its own, name it after the story: `night-walk.theme.json`. The bots ignore
-it. Every line of it is optional:
+These settings, in `StorySettings` or as tags that open an ink file, give
+the story a look of its own in the
+[web player](../web/README.md#chat-stories). The bots ignore them, and
+every one is optional:
 
-```json
-{
-  "name": "Greenhouse",
-  "look": "default",
-  "light": {"background": "#e6ecd9", "mine": "#3c6b2f"},
-  "dark": {"background": "#12190f", "mine": "#477d38"},
-  "bubbles": "soft",
-  "pictures": "round",
-  "fonts": {"text": "hand.woff2", "title": "sign.woff2"},
-  "sounds": {"message": "tap.mp3", "sent": "tick.mp3"},
-  "faces": {"Alice": "alice.png", "Garden keepers": "keepers.png"}
-}
+```
+skin: default
+skin name: Greenhouse
+light background: e6ecd9
+light mine: 3c6b2f
+dark background: 12190f
+dark mine: 477d38
+bubbles: soft
+text font: hand.woff2
+message sound: tap.mp3
 ```
 
-| Key | What it is |
+| Setting | What it is |
 |---|---|
-| `name` | The theme's name in the player's settings |
-| `look` | The look it changes: `default`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `snitchat` or `telegrim` |
-| `light`, `dark` | Colours for each mode, as `#rgb` or `#rrggbb`: `background`, `panel`, `text`, `muted` (small text), `line`, `button`, `bubble` and `bubbleText` (others' messages), `mine` and `mineText` (the reader's), `accent` and `accentText` (letters and marks to notice), `active` (links and who is online), `wait` and `waitText` (the card of a wait) |
+| `skin` | The skin the story starts with: `default`, `umessage`, `whazzup`, `bookface`, `instasham`, `wegossip`, `crapchat` or `telegrim`. Any other name is the default one |
+| `skin name` | Makes it the story's own, listed by this name beside those eight. The settings below do so too, by the story's title if it has no such name. It is `skin` with their changes |
+| `light NAME`, `dark NAME` | One of the colours below, for light or dark mode: `rgb` or `rrggbb`, with no `#`, which begins a tag in ink |
 | `bubbles`, `pictures` | The corners of the messages and of profile pictures: `round`, `soft` or `square` |
-| `fonts` | For the text and the titles: WOFF2, WOFF, TTF or OTF, up to 2 MB |
-| `sounds` | For a message that comes and one that is sent: MP3, up to 2 MB |
-| `faces` | The profile pictures of people and groups, by their name in the story: PNG or JPEG, up to 2 MB. In a translation that changes a group's name, add that name too |
+| `text font`, `title font` | WOFF2, WOFF, TTF or OTF, up to 2 MB |
+| `message sound`, `sent sound`, `choice sound` | For a message that comes, one that is sent, and choices that appear: MP3, up to 2 MB |
+| `layout` | `log`: one column of text in place of a list of chats, with no header, and the choices under it. The messages of all chats are in it, in order, so it suits a story with one chat |
+| `stylesheet` | A style sheet, a `.css` file up to 256 KB ([below](#a-style-sheet)) |
 
-Files are named as in the story and read from `media` only. What the
-player doesn't know, a web address or a style sheet for one, is left out,
-with a note on opening the story.
+The colours: `background`, `panel`, `text`, `muted` (small text), `line`,
+`button`, `bubble` and `bubble text` (others' messages), `mine` and
+`mine text` (the reader's), `accent` and `accent text` (letters, marks to
+notice), `active` (links, who is online), `wait` and `wait text` (a
+wait's card).
+
+Fonts, sounds and the style sheet are read from `media` only. A setting that can't be is
+left out, with a note on opening the story, and `storyengine check` says
+so. The reader can pick another skin at any time, and keeps it. People's
+pictures are in [`[profile …]` lines](#messages-and-bracket-lines).
+
+### A style sheet
+
+`stylesheet: skin.css` gives the story's own skin a style sheet from
+`media`, so that it can look nothing like a messenger.
+[An example](../testdata/field-notes) is a page of a notebook. It is
+written the same way in Twee and ink, and goes on top of `skin`; a skin
+the reader picks instead is shown without it. A Twee passage tagged
+`stylesheet`, where Twine keeps its own, is ignored.
+
+These classes are the parts it can style, and will stay. Tags and
+attributes work too, but only the ones here are sure to stay:
+
+| Class | What it is |
+|---|---|
+| `.story` | The whole screen |
+| `.chats`, `.chat-row` | The list of chats, and one of them |
+| `.chat`, `.header` | The open chat, and its top line with the name |
+| `.scroll`, `.messages` | What scrolls in the chat, and the column of messages in it |
+| `.turn`, `.turn-body` | Messages in a row by one person, with the picture; and without it |
+| `.message` | A message, or a line of the story's: `data-from` is `me`, `other` or `notice`, `data-name` who sent it, and `data-kind` one of `say`, `picture`, `video`, `voice`, `location`, `typing`, `status`, `day`, `gap` |
+| `.name`, `.time`, `.photo` | The sender's name, the time, and a picture or video, in a message |
+| `.face` | A profile picture, anywhere |
+| `.typing` | The dots of someone typing |
+| `.choices`, `.question` | What is under the messages, and the question over the choices |
+| `.choice`, `.key` | A choice, and its letter |
+| `.answer` | The field for a typed answer. Where a story has `[ask …]`, keep it in sight |
+| `.wait` | The card of a wait |
+| `.ending` | The buttons after an ending |
+| `.profile`, `.profile-photo`, `.bio` | A profile's page, its picture and its words |
+
+The colours are there as `var(--background)`, `var(--bubble-text)` and so
+on, with a `-` for each space. Over a skin other than `default`, some
+rules need `!important`. A rule can be for the classes above, in `@media` or
+`@supports` or in neither, and `@keyframes` and `@font-face` work; a rule
+inside another rule doesn't. A file is named as in
+`url(stars.png)`: a picture, or a font for `@font-face`.
+
+Everything else is left out, with a note on opening the story: `@import`,
+web addresses, `data:`, `image-set()`, and classes and ids that aren't
+above. Anyone can write a story file, so its style sheet can't contact
+another computer, which would learn of the reader, nor change or cover
+what isn't the story's: the settings always stay in reach, in the top
+right corner.
 
 ### Characters to take care with
 
@@ -1658,9 +1712,9 @@ does, with the same ids, `en` and `base`. What differs:
   night-walk_en.twee.fix.fr.json` fills them in. A line with no
   translation, or changed since, stays as it is in the story's file, and
   `storyengine check` says how many do.
-- A bracket line keeps its first word, its file, its variable and its
-  length: only a caption, a title, a name of a group or a status can
-  change.
+- A bracket line keeps its first word, its file, its variable, its
+  length: only a caption, a title, a name of a group, a status or a
+  profile's words can change.
 - The story's file must name its language (`_en`), and a story file in a
   language is used over a translation into it. Only `"kind":
   "translation"` works: to correct a line, change the story itself.
@@ -1699,7 +1753,7 @@ the checkpoints the play has passed, and to start again.
 
 The [web player](../web/README.md#chat-stories) shows a list of chats and
 the messages in bubbles, with the story's clock beside them, and what the
-bots leave out: music, themes, and, if the story turns them on, how long a
+bots leave out: profiles, music, skins, and, if the story turns them on, how long a
 wait has left and how long the reader was away. `StoryExtras` and `StoryAfterEnd` are for the bots only.
 
 ### Checking a chat story
@@ -1710,8 +1764,9 @@ wait has left and how long the reader was away. `StoryExtras` and `StoryAfterEnd
   keyword with something missing after it;
 - a length that isn't one, as in `[delay 20 min]`, or in `reminders`;
 - a name before a colon that no `chat`, `group` or `joined` line has;
-- a picture, voice message, video or music that is missing, too large or not of
+- a picture, voice message, video, music, font or sound that is missing, too large or not of
   its kind;
+- a wrong value in a skin setting, and a Twee passage tagged `stylesheet`;
 - in ink, an `[ask]` whose variable isn't declared;
 - a story with no `[ending]` line, or where nobody can speak;
 - a translation file it ignored, and why, and how many lines of a

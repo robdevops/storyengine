@@ -5,7 +5,7 @@ A short guide for a first story. You need one free program:
 Every line and setting is in [The chat format](FORMAT.md#the-chat-format).
 
 A finished example is in the repo: [the Twee story](../testdata/night-garden)
-with its pictures, sounds, theme and German translation, and
+with its pictures, sounds, skin and German translation, and
 [the same story in ink](../testdata/night-garden-ink).
 
 ## 1. Write
@@ -76,6 +76,7 @@ Lines you'll want soon:
 | `[ask name What's your name?]` | A typed answer, shown later with `$name` in Twine, `{name}` in ink (there, declare it first: `VAR name = ""`) |
 | `[[picture gate.png: This gate\|home]]`, in ink `* [picture gate.png: This gate] -> home` | A choice that is a picture |
 | `[day Day 2]` | A new day |
+| `[profile Alice alice.png: Keeps the garden.]` | Alice's picture and what her profile says, from then on (in the browser). A group can have one too |
 | `[checkpoint The gate]` | A place to go back to from an ending |
 
 - **Busy.** In a private chat, a `[delay …]` of 30 seconds or more shows
@@ -101,12 +102,12 @@ End the file's name with the story's language: `gate_en.twee` or
 
 ## 3. Add pictures and sounds
 
-Give the story a folder, with its files in one called `media`:
+A story is one Twee or ink file and its media. Give it a folder, with the
+pictures, sounds, music, videos, fonts and style sheet in one called `media`:
 
 ```
 gate/
   gate_en.twee
-  theme.json          (optional)
   media/
     gate.png
     hum.mp3
@@ -122,19 +123,21 @@ gate/
 
 ## 4. Choose a look (optional)
 
-In the browser, a `theme.json` beside the story changes its colours,
-shapes, fonts and sounds, and gives people their pictures:
+In the browser, the story can start in one of the player's skins, and
+have its own colours, shapes, fonts and sounds. These are settings too:
 
-```json
-{
-  "name": "Dusk",
-  "light": {"background": "#f3e9f0", "mine": "#6b2f5f"},
-  "dark": {"background": "#1a1118", "mine": "#8d4a7e"},
-  "faces": {"Alice": "alice.png", "Neighbours": "street.png"}
-}
+```
+skin: whazzup
+skin name: Dusk
+light background: f3e9f0
+dark background: 1a1118
+dark mine: 8d4a7e
 ```
 
-All it can hold is in [A theme](FORMAT.md#a-theme).
+For a story that shouldn't look like a messenger at all, there are
+`layout: log` and a style sheet of your own, `stylesheet: skin.css`, in
+`media`: [this example](../testdata/field-notes) is a notebook. All of it
+is in [A skin](FORMAT.md#a-skin).
 
 ## 5. Try it
 

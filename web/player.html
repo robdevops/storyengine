@@ -15,8 +15,8 @@
   an .xapk, .apks or .apkm, a .zip of its split APKs (a slim copy too), or its
   iPhone package, an .ipa (see ipaView).
   Or it plays a Twee story file of an author's own (.twee, .tw or .txt), or a
-  chat story of theirs, in Twee or in ink exported to JSON, with its media and
-  theme. See README.md next to this file.
+  chat story of theirs, in Twee or in ink exported to JSON, with its
+  media. See README.md next to this file.
 
   Files the player reads in a package (all names matched by base name, any folder):
     engine.js              the story engine script, run unmodified as a classic script
@@ -341,6 +341,11 @@ body.scn #chat, body.scn #live { display: block; }
 <style id="skinCss"></style>
 <style id="csCss">
 /* CS-BEGIN */
+#csBox {position:fixed;inset:0;contain:strict}
+#csBox:has(>#cs[hidden]) {display:none}
+#csOut {position:fixed;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));width:44px;height:44px;border:1px solid #fff6;border-radius:50%;background:#000a;color:#fff;display:grid;place-items:center;padding:0;cursor:pointer}
+#csBox:has(+#csOut:not([hidden])) #csGear {visibility:hidden}
+#csOut svg {fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 /* ---------- chat stories: the look (its colours, fonts and shapes are set from the theme) ---------- */
 #cs {position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);background:var(--bg);color:var(--ink);font:450 16px/1.36 var(--ktext);-webkit-tap-highlight-color:transparent}
 #cs *, #cs ::before, #cs ::after {min-width:0}
@@ -350,7 +355,9 @@ body.scn #chat, body.scn #live { display: block; }
 #cs :focus-visible, #cs :focus-visible {outline:3px solid var(--live);outline-offset:2px}
 #cs .ksr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #cs #csList, #cs #csChat {height:100%;min-height:0;display:flex;flex-direction:column}
-#cs:not(.open) #csChat, #cs.open #csList {display:none}
+#cs.log #csList, #cs.log #csChat>header {display:none!important}
+@media(max-width:759.98px){#cs:not(.open) #csChat, #cs.open #csList {display:none!important}}
+#cs.log #csChat {display:flex;grid-column:1/span 2}
 #cs h1 {font:700 30px/1.12 var(--khead);letter-spacing:-.02em;overflow-wrap:anywhere}
 #cs .kib {width:44px;height:44px;border-radius:15px;display:grid;place-items:center;flex:none}
 #cs button.kib:hover {background:var(--opt)}
@@ -394,6 +401,10 @@ body.scn #chat, body.scn #live { display: block; }
 /* a conversation */
 #cs #csChat>header {display:flex;align-items:center;gap:6px;padding:max(8px,env(safe-area-inset-top)) 8px 8px 6px;flex:none;background:none;border:0}
 #cs #csWho {flex:1;display:flex;gap:11px;align-items:center;border-radius:16px;padding:3px}
+#cs #csFace {flex:none;margin-left:3px;border-radius:var(--rface)}
+#cs #csFace, #cs .kwho {position:relative}
+#cs #csFace::after, #cs .kwho::after {content:"";position:absolute;inset:-7px}
+#cs .kwho {flex:none;border-radius:var(--rface)}
 #cs #csWho b {font:700 19px/1.15 var(--khead);display:block}
 #cs #csWho small {font-size:14px;color:var(--mut)}
 #cs #csWho u {display:inline-block;width:8px;height:8px;border-radius:3px;background:var(--live);margin-right:6px}
@@ -410,7 +421,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs .me .km {background:var(--out);color:var(--outx);border-radius:var(--r) var(--r) var(--rs) var(--r)}
 #cs .me .km+.km {border-top-left-radius:var(--r);border-top-right-radius:var(--rs)}
 #cs .km time {font-size:13px;opacity:.75;margin-left:9px;float:right;position:relative;top:4px;line-height:20px}
-#cs .km em {display:block;font-style:normal;font-weight:700;font-size:14px}
+#cs .km em {color:var(--who);display:block;font-style:normal;font-weight:700;font-size:14px}
 #cs .knew {animation:kpop .22s ease-out}
 #cs .km.pic {padding:4px;width:min(272px,66vw);position:relative}
 #cs .km.pic img, #cs .km.pic video {display:block;width:100%;max-height:340px;object-fit:cover;border-radius:max(0px,calc(var(--r) - 3px))}
@@ -464,12 +475,28 @@ body.scn #chat, body.scn #live { display: block; }
 #cs dialog h2 {font:700 23px/1.15 var(--khead);margin-bottom:12px;padding-right:44px;overflow-wrap:anywhere}
 #cs dialog h3 {font-size:16px;font-weight:650;margin:14px 0 8px}
 #cs dialog .kx {position:absolute;right:12px;top:12px}
-#cs .kmem {display:flex;gap:12px;align-items:center;padding:7px 0}
+#cs .kmem {display:flex;gap:12px;align-items:center;padding:7px 0;width:100%;overflow-wrap:anywhere}
 #cs .kshots {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 #cs .kshots img {display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
 #cs #csView {width:100%;height:100%;max-height:none;border-radius:0;margin:0;background:#070d0f;color:#fff;padding:0;align-items:center;justify-content:center}
 #cs #csView[open] {display:flex}
-#cs #csView img, #cs #csView video {max-width:100vw;max-height:100vh;display:block}
+#cs #csView video {max-width:100vw;max-height:100vh;display:block}
+#cs #csView .kback {position:absolute;z-index:1;left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));background:#0009;border-radius:50%}
+#cs .kzoom {position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:zoom-in}
+#cs .kzoom.in {cursor:grab}
+#cs .kzoom img {display:block;width:100%;height:100%;object-fit:contain;-webkit-touch-callout:none}
+/* a profile: a page of its own on a phone, a card on a wide window */
+#cs .kprof {width:100%;height:100%;max-height:none;border-radius:0;margin:0;background:var(--bg);padding:0 18px max(24px,env(safe-area-inset-bottom));text-align:center}
+#cs .kprof[open] {animation:kpop .18s ease-out}
+#cs .kprof>header {display:flex;margin:0 -12px;padding:max(8px,env(safe-area-inset-top)) 0 4px;background:none;border:0}
+#cs .kprof .kback {color:var(--live)}
+#cs .kbig {display:block;width:min(56vw,232px);margin:6px auto 0;border-radius:var(--rface);position:relative}
+#cs button.kbig {cursor:zoom-in}
+#cs .kbig .kface {width:100%;height:auto;aspect-ratio:1}
+#cs .kbig .kduo {width:100%!important;height:auto!important;aspect-ratio:1}
+#cs .kbig .kduo .kface {width:66%}
+#cs .kprof h2 {font-size:28px;margin:18px 0 0;padding:0 4px}
+#cs .kbio {background:var(--card);border-radius:20px;padding:13px 16px;margin:18px auto 0;max-width:440px;white-space:pre-line;overflow-wrap:anywhere;text-align:start}
 #cs #csBan {position:fixed;z-index:5;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;max-width:440px;margin:auto;background:var(--wait);color:var(--waitink);border-radius:22px;padding:11px 15px 11px 11px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 30px #0006;animation:kdrop .25s ease-out}
 #cs #csBan>span:last-child {flex:1}
 #cs #csBan b {display:block}
@@ -479,6 +506,13 @@ body.scn #chat, body.scn #live { display: block; }
 @keyframes kshake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 @keyframes kdrop{from{transform:translateY(-120%)}}
 /* uMessage, where it is not only a matter of colour */
+#cs.umessage #csChat>header {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:2px 6px}
+#cs.umessage #csBack {grid-row:1/3}
+#cs.umessage #csFace {grid-column:2;grid-row:1;margin:0 auto}
+#cs.umessage #csWho {grid-column:2;grid-row:2;margin:0 auto}
+#cs.umessage .kprof {background:var(--opt)}
+#cs.umessage .kprof h2 {font-weight:600}
+#cs.umessage .kbio {border-radius:12px;background:var(--bg)}
 #cs.umessage {font-weight:400;font-size:17px;line-height:1.29;letter-spacing:-.022em}
 #cs.umessage h1 {font-size:34px;letter-spacing:-.03em}
 #cs.umessage .kib, #cs.umessage .kfoot button {color:var(--live)}
@@ -497,8 +531,8 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.umessage #csWho b {font:600 14px/1.2 var(--ktext)}
 #cs.umessage #csWho small {font-size:12px}
 #cs.umessage #csMsgs {gap:7px}
-#cs.umessage .kg>.kface, #cs.umessage .kg>.kduo {display:none}
-#cs.umessage .kgrp .kg>.kface {display:block}
+#cs.umessage .kg>.kwho {display:none}
+#cs.umessage .kgrp .kg>.kwho {display:block}
 #cs.umessage .kg>div {gap:2px;padding:0 5px}
 #cs.umessage .kg .km:last-child:not(.pic,.big) {border-bottom-left-radius:5px!important}
 #cs.umessage .kg.me .km:last-child:not(.pic,.big) {border-bottom-left-radius:var(--r)!important;border-bottom-right-radius:5px!important}
@@ -535,11 +569,13 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.whazzup #csWho b {font-size:17px}
 #cs.whazzup #csWho small {font-size:13px}
 #cs.whazzup #csWho u {display:none}
+#cs.whazzup .kprof {background:linear-gradient(var(--card),var(--card)) 0 0/100% calc(min(56vw,232px) + 126px) no-repeat,var(--bg)}
+#cs.whazzup .kbio {border-radius:0;max-width:none;margin:32px -18px 0;padding:15px 20px;border-block:1px solid var(--line)}
 #cs.whazzup .kmid {background:radial-gradient(circle at 9px 11px,var(--dot) 1.6px,#0000 2.2px) 0 0/44px 38px,radial-gradient(circle at 31px 28px,#0000 3.4px,var(--dot) 3.8px 4.8px,#0000 5.2px) 0 0/44px 38px;--dot:color-mix(in srgb,var(--ink) 6%,transparent)}
 #cs.whazzup #csMsgs {gap:8px}
 #cs.whazzup .kg {align-items:flex-start}
-#cs.whazzup .kg>.kface, #cs.whazzup .kg>.kduo {display:none}
-#cs.whazzup .kgrp .kg>.kface {display:block}
+#cs.whazzup .kg>.kwho {display:none}
+#cs.whazzup .kgrp .kg>.kwho {display:block}
 #cs.whazzup .kg>div {max-width:min(82%,460px)}
 #cs.whazzup .km {border-radius:9px;padding:6px 9px 7px 10px;position:relative;box-shadow:0 1px 1px #0000001c}
 #cs.whazzup .kg .km:first-child:not(.big) {border-top-left-radius:0}
@@ -580,6 +616,10 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.bookface #csWho u {border-radius:50%;background:#2fae4e}
 #cs.bookface #csWho u.off {background:var(--mut)}
 #cs.bookface #csMsgs {gap:12px}
+#cs.bookface .kprof {background:linear-gradient(170deg,var(--key),var(--out)) 0 0/100% 168px no-repeat,var(--bg)}
+#cs.bookface .kprof .kback {background:var(--bg);border-radius:50%}
+#cs.bookface .kbig .kface {box-shadow:0 0 0 5px var(--bg)}
+#cs.bookface .kbio {background:none;padding:0 4px;margin-top:10px;text-align:center}
 #cs.bookface .kg>div {gap:2px}
 #cs.bookface .km {border-radius:18px;padding:8px 13px 9px}
 #cs.bookface .kg:not(.me) .km:not(:first-child) {border-top-left-radius:5px}
@@ -618,6 +658,9 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.instasham .kbad {border-radius:12px}
 #cs.instasham #csChat>header {border-bottom:1px solid var(--line)}
 #cs.instasham #csWho b {font-size:16px}
+#cs.instasham .kprof:not(.duo) .kbig {padding:9px;border-radius:50%;background:linear-gradient(var(--bg),var(--bg)) content-box,linear-gradient(40deg,#dd9a2e,var(--key) 50%,var(--out));box-shadow:inset 0 0 0 9px #0000}
+#cs.instasham .kprof:not(.duo) .kbig .kface {box-shadow:0 0 0 5px var(--bg)}
+#cs.instasham .kbio {background:none;padding:0 4px;margin-top:8px;text-align:center}
 #cs.instasham #csWho small {font-size:13px}
 #cs.instasham #csWho u {border-radius:50%;background:#2fae4e}
 #cs.instasham #csWho u.off {background:var(--mut)}
@@ -652,7 +695,12 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.wegossip .kbad.num {position:absolute;left:54px;top:4px;min-width:20px;height:20px;padding:0 5px;font-size:12px;background:#c92a2a;color:#fff}
 #cs.wegossip #csChat>header {border-bottom:1px solid var(--line)}
 #cs.wegossip #csWho {justify-content:center;text-align:center}
-#cs.wegossip #csWho>.kface, #cs.wegossip #csWho>.kduo {display:none}
+#cs.wegossip #csFace {order:1;margin:0 4px}
+#cs.wegossip #csFace>.kface {width:36px;height:36px}
+#cs.wegossip #csFace~i {display:none}
+#cs.wegossip .kprof {text-align:start;background:var(--card)}
+#cs.wegossip .kbig {margin:6px 0 0;width:min(46vw,190px)}
+#cs.wegossip .kbio {border-radius:0;background:none;border-top:1px solid var(--line);margin:18px 0 0;padding:14px 0;max-width:none}
 #cs.wegossip #csWho b {font-size:17px;font-weight:600}
 #cs.wegossip #csWho small {font-size:12.5px}
 #cs.wegossip #csMsgs {gap:14px}
@@ -672,38 +720,41 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.wegossip .kown input {height:44px;border-radius:6px;border:0;background:var(--opt)}
 #cs.wegossip .kown button {border-radius:6px;background:var(--key);color:var(--keyink)}
 #cs.wegossip .kwait {border-radius:6px}
-/* Snitchat: no bubbles but a line beside what is said, one colour for the reader and one for the others; marigold */
-#cs.snitchat {font-weight:480;line-height:1.35;--me:#8b3d8f;--them:#0d7280}
-@media (prefers-color-scheme:dark) {#cs.snitchat {--me:#dd92e0;--them:#55c6d6}}
-#cs.snitchat #csList .ktop {margin:-14px -12px 10px;padding:max(14px,env(safe-area-inset-top)) 12px 12px 22px;background:var(--key);color:var(--keyink)}
-#cs.snitchat .ktop p {color:inherit}
-#cs.snitchat .ktop .kib:hover {background:#0001}
-#cs.snitchat h1 {font-size:26px}
-#cs.snitchat #csQ {height:42px;border-radius:21px;background:var(--opt)}
-#cs.snitchat .kcard {border-radius:0;padding:0;margin:0 -12px;background:none}
-#cs.snitchat .krow {border-radius:0;min-height:74px;padding:4px 16px;border-bottom:1px solid var(--line)}
-#cs.snitchat .krow.un .kp {color:var(--them);font-weight:650}
-#cs.snitchat .kbad {border-radius:12px}
-#cs.snitchat #csChat>header {border-bottom:1px solid var(--line)}
-#cs.snitchat #csWho b {font-size:18px}
-#cs.snitchat #csMsgs {gap:14px}
-#cs.snitchat .kg {justify-content:flex-start;align-items:flex-start}
-#cs.snitchat .kg>.kface, #cs.snitchat .kg>.kduo {display:none}
-#cs.snitchat .kg>div, #cs.snitchat .kg.me>div {width:100%;max-width:100%;align-items:stretch;gap:0;border-left:3px solid var(--them);border-radius:2px;padding:1px 0 1px 2px}
-#cs.snitchat .kg.me>div {border-color:var(--me)}
-#cs.snitchat .km, #cs.snitchat .me .km {background:none;border-radius:0;padding:3px 9px}
-#cs.snitchat .km em {font-size:12.5px;letter-spacing:.03em;text-transform:uppercase;color:var(--them)!important}
-#cs.snitchat .km time {font-size:12px;top:0}
-#cs.snitchat .km.pic {width:min(280px,70vw)}
-#cs.snitchat .km.pic img, #cs.snitchat .km.pic video {border-radius:10px}
-#cs.snitchat .km.pic>time {right:18px;top:auto;bottom:11px}
-#cs.snitchat .km.loc, #cs.snitchat .km.typ {width:fit-content}
-#cs.snitchat .ksys {justify-content:center;font-size:13px}
-#cs.snitchat #csTray {border-radius:0;border-top:1px solid var(--line);padding-top:11px}
-#cs.snitchat .kopt {border-radius:24px}
-#cs.snitchat .kopt.kpk {border-radius:16px}
-#cs.snitchat .kown input {border-radius:23px;border:0;background:var(--opt)}
-#cs.snitchat .kown button {border-radius:50%;background:var(--key);color:var(--keyink)}
+/* Crapchat: no bubbles but a line beside what is said, one colour for the reader and one for the others; marigold */
+#cs.crapchat {font-weight:480;line-height:1.35;--me:#8b3d8f;--them:#0d7280}
+@media (prefers-color-scheme:dark) {#cs.crapchat {--me:#dd92e0;--them:#55c6d6}}
+#cs.crapchat #csList .ktop {margin:-14px -12px 10px;padding:max(14px,env(safe-area-inset-top)) 12px 12px 22px;background:var(--key);color:var(--keyink)}
+#cs.crapchat .ktop p {color:inherit}
+#cs.crapchat .ktop .kib:hover {background:#0001}
+#cs.crapchat h1 {font-size:26px}
+#cs.crapchat #csQ {height:42px;border-radius:21px;background:var(--opt)}
+#cs.crapchat .kcard {border-radius:0;padding:0;margin:0 -12px;background:none}
+#cs.crapchat .krow {border-radius:0;min-height:74px;padding:4px 16px;border-bottom:1px solid var(--line)}
+#cs.crapchat .krow.un .kp {color:var(--them);font-weight:650}
+#cs.crapchat .kbad {border-radius:12px}
+#cs.crapchat #csChat>header {border-bottom:1px solid var(--line)}
+#cs.crapchat #csWho b {font-size:18px}
+#cs.crapchat #csMsgs {gap:14px}
+#cs.crapchat .kg {justify-content:flex-start;align-items:flex-start}
+#cs.crapchat .kg>.kwho {display:none}
+#cs.crapchat .kprof {background:var(--key)}
+#cs.crapchat .kprof .kback, #cs.crapchat .kprof h2 {color:var(--keyink)}
+#cs.crapchat .kbig .kface {box-shadow:0 0 0 6px var(--bg)}
+#cs.crapchat .kg>div, #cs.crapchat .kg.me>div {width:100%;max-width:100%;align-items:stretch;gap:0;border-left:3px solid var(--them);border-radius:2px;padding:1px 0 1px 2px}
+#cs.crapchat .kg.me>div {border-color:var(--me)}
+#cs.crapchat .km, #cs.crapchat .me .km {background:none;border-radius:0;padding:3px 9px}
+#cs.crapchat .km em {font-size:12.5px;letter-spacing:.03em;text-transform:uppercase;color:var(--them)!important}
+#cs.crapchat .km time {font-size:12px;top:0}
+#cs.crapchat .km.pic {width:min(280px,70vw)}
+#cs.crapchat .km.pic img, #cs.crapchat .km.pic video {border-radius:10px}
+#cs.crapchat .km.pic>time {right:18px;top:auto;bottom:11px}
+#cs.crapchat .km.loc, #cs.crapchat .km.typ {width:fit-content}
+#cs.crapchat .ksys {justify-content:center;font-size:13px}
+#cs.crapchat #csTray {border-radius:0;border-top:1px solid var(--line);padding-top:11px}
+#cs.crapchat .kopt {border-radius:24px}
+#cs.crapchat .kopt.kpk {border-radius:16px}
+#cs.crapchat .kown input {border-radius:23px;border:0;background:var(--opt)}
+#cs.crapchat .kown button {border-radius:50%;background:var(--key);color:var(--keyink)}
 /* Telegrim: a dusk sky behind the chat, rounded messages with a small point below, answers as a bot's row of buttons */
 #cs.telegrim {font-weight:420;line-height:1.33}
 #cs.telegrim #csList, #cs.telegrim #csChat>header {background:var(--card)}
@@ -720,9 +771,16 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.telegrim #csWho b {font-size:16.5px;font-weight:650}
 #cs.telegrim #csWho small {font-size:13px}
 #cs.telegrim #csWho u {display:none}
+#cs.telegrim .kprof:not(.duo)>header {position:absolute;z-index:1;margin:0;left:8px}
+#cs.telegrim .kprof:not(.duo) .kback {color:#fff;background:#0007;border-radius:50%}
+#cs.telegrim .kprof:not(.duo) .kbig {width:auto;margin:0 -18px;border-radius:0}
+#cs.telegrim .kprof:not(.duo) .kbig .kface {border-radius:0;max-height:62vh}
+#cs.telegrim .kprof:not(.duo) .kbig::after {content:"";position:absolute;inset:55% 0 0;background:linear-gradient(#0000,#000a)}
+#cs.telegrim .kprof:not(.duo) h2 {position:relative;margin:-50px 0 0;padding:0;min-height:50px;text-align:start;color:#fff;text-shadow:0 1px 4px #0008;pointer-events:none}
+#cs.telegrim .kbio {margin:14px 0 0;border-radius:14px;max-width:none}
 #cs.telegrim #csChat {background:linear-gradient(155deg,var(--bg),color-mix(in srgb,var(--bg) 74%,#a98ad0) 55%,color-mix(in srgb,var(--bg) 74%,#e0a07a))}
-#cs.telegrim .kg>.kface, #cs.telegrim .kg>.kduo {display:none}
-#cs.telegrim .kgrp .kg>.kface {display:block}
+#cs.telegrim .kg>.kwho {display:none}
+#cs.telegrim .kgrp .kg>.kwho {display:block}
 #cs.telegrim .kg>div {gap:3px;max-width:min(80%,460px)}
 #cs.telegrim .km {border-radius:15px 15px 15px 6px;padding:7px 11px 8px;position:relative}
 #cs.telegrim .me .km {border-radius:15px 15px 6px 15px}
@@ -754,13 +812,13 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.telegrim .kact button:not(.pri) {background:var(--card)}
 @media(min-width:760px){
 #cs {grid-template-columns:340px minmax(0,1fr)}
-#cs:not(.open) #csChat, #cs.open #csList {display:flex}
 #cs #csList {border-right:1.5px solid var(--line)}
 #cs #csBack {display:none}
 #cs #csChat>header {padding-left:16px}
-#cs #csBack+#csWho+i {display:none}
+#cs #csBack+#csFace+#csWho+i {display:none}
 #cs dialog {margin:auto;border-radius:26px}
 #cs #csBan {left:auto;right:16px;width:360px}
+#cs .kprof {width:420px;height:fit-content;max-height:88%;margin:auto;border-radius:26px}
 }
 @media(prefers-reduced-motion:reduce){
 #cs *, #cs ::before {animation:none!important;scroll-behavior:auto!important}
@@ -843,7 +901,7 @@ body.scn #chat, body.scn #live { display: block; }
 
 <!-- CS-BEGIN -->
 <!-- a chat story's screens (see "chat stories: the look") and the settings panel -->
-<div id="cs" hidden>
+<div id="csBox"><div id="cs" hidden>
   <nav id="csList" aria-label="Chats">
     <div class="ktop"><div><h1 id="csTitle"></h1><p id="csDay"></p></div><button class="kib" id="csFind" aria-label="Search messages" aria-expanded="false"></button><button class="kib" id="csGear" aria-label="Settings"></button></div>
     <input id="csQ" type="search" placeholder="Search messages" aria-label="Search messages" autocomplete="off" hidden>
@@ -851,14 +909,15 @@ body.scn #chat, body.scn #live { display: block; }
     <div class="kfoot" id="csFoot"></div>
   </nav>
   <section id="csChat" aria-label="Conversation">
-    <header><button class="kib" id="csBack" aria-label="Back to chats"></button><button id="csWho"></button><i class="kib"></i></header>
+    <header><button class="kib" id="csBack" aria-label="Back to chats"></button><button id="csFace"></button><button id="csWho"></button><i class="kib"></i></header>
     <div class="kmid"><div id="csLog" tabindex="0" aria-label="Messages"><div id="csMsgs"></div></div><button id="csDown" hidden>New message</button></div>
     <div id="csTray"></div>
   </section>
   <div class="ksr" id="csLive" aria-live="polite"></div>
   <dialog id="csSheet"></dialog>
   <dialog id="csView" aria-label="Picture"></dialog>
-</div>
+</div></div>
+<button id="csOut" hidden></button>
 <div id="panel" hidden><div class="pbox" role="dialog" aria-modal="true"></div></div>
 <!-- CS-END -->
 
@@ -3095,7 +3154,7 @@ function tweeAnswer(text) {
 // A Twee story from text. A passage replaces an earlier one of the same name. The first StoryTitle
 // names the story.
 function parseTwee(text) {
-  const s = { title: '', passages: new Map(), order: [], skipped: [] };
+  const s = { title: '', passages: new Map(), order: [], skipped: [], sheets: [] }; // (sheets: the passages of Twine's own style sheet)
   let titleP = null;
   const read = (text) => {
     let cur = null, body = [];
@@ -3120,6 +3179,7 @@ function parseTwee(text) {
         if (!name) { s.skipped.push(where + ': a passage with no name, left out with its text'); cur = null; continue; }
         if (fixed) s.skipped.push(where + ': a passage\'s name starts with "[[", read without it');
         cur = { name, body: '' };
+        if (/\[(?:[^\]]*\s)?stylesheet(?:\s[^\]]*)?\]/.test(line)) s.sheets.push(name);
         if (name === 'StoryTitle' && !titleP) titleP = cur;
         if (!s.passages.has(name)) s.order.push(name);
         s.passages.set(name, cur);
@@ -19495,6 +19555,7 @@ const CHATWORDS = (() => {
     messages: ["Messages", "Nachrichten", "Messages", "Mensajes", "Messaggi", "Mensagens", "Berichten", "Wiadomości", "Meddelanden", "Mesajlar", "Сообщения", "Повідомлення", "メッセージ", "메시지", "消息"],
     fresh: ["New message", "Neue Nachricht", "Nouveau message", "Mensaje nuevo", "Nuovo messaggio", "Nova mensagem", "Nieuw bericht", "Nowa wiadomość", "Nytt meddelande", "Yeni mesaj", "Новое сообщение", "Нове повідомлення", "新着メッセージ", "새 메시지", "新消息"],
     toChats: ["Back to chats", "Zurück zu den Chats", "Retour aux discussions", "Volver a los chats", "Torna alle chat", "Voltar às conversas", "Terug naar chats", "Wróć do czatów", "Tillbaka till chattarna", "Sohbetlere dön", "Назад к чатам", "Назад до чатів", "トーク一覧に戻る", "채팅 목록으로", "返回聊天列表"],
+    profile: ["{name}: profile", "{name}: Profil", "{name} : profil", "{name}: perfil", "{name}: profilo", "{name}: perfil", "{name}: profiel", "{name}: profil", "{name}: profil", "{name}: profil", "{name}: профиль", "{name}: профіль", "{name}：プロフィール", "{name}: 프로필", "{name}：资料"],
     details: ["{name}: details", "{name}: Details", "{name} : détails", "{name}: detalles", "{name}: dettagli", "{name}: detalhes", "{name}: details", "{name}: szczegóły", "{name}: detaljer", "{name}: ayrıntılar", "{name}: подробнее", "{name}: докладніше", "{name}：詳細", "{name}: 정보", "{name}：详情"],
     online: ["online", "online", "en ligne", "en línea", "online", "online", "online", "online", "online", "çevrimiçi", "в сети", "у мережі", "オンライン", "온라인", "在线"],
     you: ["You", "Du", "Toi", "Tú", "Tu", "Você", "Jij", "Ty", "Du", "Sen", "Вы", "Ви", "あなた", "나", "你"],
@@ -19679,8 +19740,9 @@ const CHATS = (() => {
   const cut = (s, by) => { const i = s.indexOf(by); return i < 0 ? [s, "", false] : [s.slice(0, i), s.slice(i + by.length), true]; };
   const shown = (t) => t.replace(/\t/g, " ").replace(/[\x00-\x1f\x7f-\x9f]/g, "");
 
-  // A line, read: {k: a bracket line's word, or say, joined, left, status; who, text, file, name, people, wait, waits, clock}.
-  function readLine(line, cast) {
+  const FACE = /^(.*\S)\s+(\S+\.(?:png|jpe?g))$/i; // whose a [profile] line is, and the picture after the name
+  // A line, read, by who can speak and the chats there are: {k: a bracket line's word, or say, joined, left, status; who, text, file, name, people, wait, waits, clock}.
+  function readLine(line, cast, chats = []) {
     line = line.trim();
     let who = "";
     const f = TWEE_FILE_AT.exec(line);
@@ -19714,6 +19776,11 @@ const CHATS = (() => {
         if (rest === "off") return { k: word, file: "", once: false };
         break;
       }
+      case "profile": { // file and text: "" and null for what it doesn't name, which stays as it was
+        const m = FACE.exec(title), name = m ? m[1] : title;
+        if ((colon || m) && (cast(name) || chats.includes(name))) return { k: word, name, file: m ? m[2] : "", text: colon ? after : null };
+        break;
+      }
     }
     for (const move of ["joined", "left"]) if (inside.endsWith(" " + move)) {
       const n = inside.slice(0, -move.length - 1).trim();
@@ -19737,6 +19804,7 @@ const CHATS = (() => {
   function twee(text) {
     const s = parseTwee(text), settings = settingsOf(s);
     if (!isChat(settings)) return null;
+    for (const n of s.sheets) { s.passages.delete(n); s.order = s.order.filter((x) => x !== n); }
     if (!s.passages.has("Start") && s.passages.has("StoryData")) { // Twine names the first passage there
       let d = "";
       try { d = JSON.parse(s.passages.get("StoryData").body).start; } catch (e) { /* none */ }
@@ -19948,11 +20016,14 @@ const CHATS = (() => {
     return (w === "  " ? ev.text.includes(text.trim()) : words(ev.text).includes(w)) ? ev.text : null;
   }
 
+  // The settings of a story's look, which readSkin reads.
+  const SKIN = /^(?:skin(?: name)?|bubbles|pictures|(?:text|title) font|(?:message|sent|choice) sound|stylesheet|layout|(?:light|dark) .+)$/;
+
   /* A story to play, of a source. A play st is {at: the script, path, open, ask, mark, chat, last, told, groups, day,
      dawn: the day the next step opens with, begun: a message was shown, clock: the story's own, in seconds from its first midnight}; play() takes a step and reads on to where it stops. */
   class Story {
     constructor(src, lang) {
-      Object.assign(this, { src, title: src.title, digest: src.digest, lang: lang || "", kept: [], cast: [], chats: [], groups: [], ends: [], labels: [], countdown: false, away: false, skip: false, quiet: false, always: false, reminders: REMIND, music: "", tracks: [] });
+      Object.assign(this, { src, title: src.title, digest: src.digest, lang: lang || "", kept: [], cast: [], chats: [], groups: [], ends: [], labels: [], countdown: false, away: false, skip: false, quiet: false, always: false, reminders: REMIND, music: "", tracks: [], faces: [], skin: [] });
       for (const l of src.settings) {
         const i = l.indexOf(":");
         if (i < 0) continue;
@@ -19963,6 +20034,7 @@ const CHATS = (() => {
         else if (k === "skip delays") this.skip = on;
         else if (k === "reminders") this.reminders = reminders(v);
         else if (k === "music") this.music = v;
+        else if (SKIN.test(k)) this.skin.push([k, v]);
         else if (k === "busy") { const w = v.split(/\s+/).join(" ").toLowerCase(); this.always = w === "every delay"; this.quiet = w === "own only"; }
       }
       const add = (list, n) => { if (n && !n.includes(UNKNOWN) && !list.includes(n)) list.push(n); }, nobody = () => false;
@@ -19972,7 +20044,7 @@ const CHATS = (() => {
         else if (e.k === "joined") add(this.cast, e.name);
       }
       for (const l of src.lines) { const e = readLine(l, nobody); if (e.k === "chat") { add(this.chats, e.text); if (!this.groups.includes(e.text)) add(this.cast, e.text); } }
-      for (const l of src.lines) { const e = readLine(l, (n) => this.speaks(n)); if (e.k === "ending") add(this.ends, e.name); else if (e.k === "checkpoint" || e.k === "day") add(this.labels, e.text); else if (e.k === "music") add(this.tracks, e.file); }
+      for (const l of src.lines) { const e = readLine(l, (n) => this.speaks(n), this.chats); if (e.k === "ending") add(this.ends, e.name); else if (e.k === "checkpoint" || e.k === "day") add(this.labels, e.text); else if (e.k === "music") add(this.tracks, e.file); else if (e.k === "profile") add(this.faces, e.file); }
       add(this.tracks, this.music);
     }
     speaks(n) { return this.cast.includes(n); }
@@ -20017,7 +20089,7 @@ const CHATS = (() => {
           t.choices = cs.map((c, i) => ({ text: st.open[i], label: names[i], pic: pickOf(st.open[i]), ...this.reply(st, i, names[i], shown(c.reply)) }));
           return;
         }
-        const e = readLine(shown(raw), (x) => this.speaks(x) || this.inChat(st, x));
+        const e = readLine(shown(raw), (x) => this.speaks(x) || this.inChat(st, x), this.chats);
         if (said) { const own = ownLine(e, label), p = pickOf(said); said = ""; if (own !== null || (p && e.k === "picture" && e.who === ME && e.file === p.file)) continue; }
         st.clock += Math.trunc((e.wait || 0) / 1000);
         switch (e.k) {
@@ -20030,6 +20102,7 @@ const CHATS = (() => {
             break;
           }
           case "music": add({ k: "music", file: e.file, once: e.once }); break;
+          case "profile": add({ k: "profile", name: e.name, file: e.file, text: e.text }); break;
           case "day": { const label = this.dawn(st, t, e.text); if (label) { st.mark = label; st.dawn = e.text; t.on = true; return; } } st.day = e.text; add({ k: "day", text: e.text }); break;
           case "question": add({ k: "question", text: e.text }); break;
           case "time": { const now = st.clock % DAY; st.clock = Math.floor(st.clock / DAY) * DAY + (e.clock * 60 < now ? DAY : 0) + e.clock * 60; break; } // the next time it is that late
@@ -20054,7 +20127,7 @@ const CHATS = (() => {
     // The label of the checkpoint a new day is: its own text, or a [checkpoint]'s right after it; "" where it makes none:
     // the day the story opens with, one just after a checkpoint, and the day it is already.
     dawn(st, t, day) {
-      if (!st.begun || day === st.day || (t.mark && !t.events.some((e) => e.k !== "open" && e.k !== "music"))) return "";
+      if (!st.begun || day === st.day || (t.mark && !t.events.some((e) => e.k !== "open" && e.k !== "music" && e.k !== "profile"))) return "";
       const s = st.at.clone();
       try {
         const l = s.next(), e = l === null ? null : readLine(shown(l), (x) => this.speaks(x));
@@ -20150,7 +20223,7 @@ const CHATS = (() => {
     if (!at.endsWith("]")) { code = "["; at += "…]"; }
     const e = readLine(at, () => true);
     code += e.k;
-    if (e.k === "picture" || e.k === "voice" || e.k === "video") return [code + " " + e.file, letters(e.text)];
+    if (e.k === "picture" || e.k === "voice" || e.k === "video" || e.k === "profile") return [code + " " + e.file, letters(e.text || "")];
     if (e.k === "delay" || e.k === "time" || e.k === "later" || e.k === "music") return [at, false];
     if (e.k === "ask") return [code + " " + e.name, letters(e.text)];
     if (e.k === "chat" || e.k === "joined" || e.k === "left") return [code, false];
@@ -20395,7 +20468,7 @@ const PANEL = (() => {
   };
 })();
 
-/* The looks to choose from, by name (Default's is translated), and what a story's theme.json changes of one (docs/FORMAT.md, "A theme"). */
+/* The looks to choose from, by name (Default's is translated), and what a story's settings change of one (docs/FORMAT.md, "A skin"). */
 const LOOKS = {
   default: { name: "Default", bubbles: "round", pictures: "soft", text: "ChatFig", title: "ChatBri",
     light: { background: "#dfe9e6", panel: "#fbfdfc", text: "#16282c", muted: "#50666a", line: "#c5d5d1", button: "#e9f1ee", bubble: "#fbfdfc", bubbleText: "#16282c", mine: "#0f5f59", mineText: "#ffffff", accent: "#ffc247", accentText: "#2b1d00", active: "#0c6f67", wait: "#16282c", waitText: "#ffffff" },
@@ -20415,7 +20488,7 @@ const LOOKS = {
   wegossip: { name: "WeGossip", bubbles: "soft", pictures: "square", key: "6px", text: "ChatInt", title: "ChatInt",
     light: { background: "#eceae6", panel: "#f7f7f6", text: "#161716", muted: "#646664", line: "#d6d7d5", button: "#ffffff", bubble: "#ffffff", bubbleText: "#161716", mine: "#bfe3d2", mineText: "#0d211a", accent: "#2a7566", accentText: "#ffffff", active: "#246658", wait: "#ffffff", waitText: "#161716" },
     dark: { background: "#121312", panel: "#1c1d1c", text: "#dfe1df", muted: "#959895", line: "#2f312f", button: "#2a2c2a", bubble: "#2a2c2a", bubbleText: "#dfe1df", mine: "#2d6e5d", mineText: "#f0faf6", accent: "#62bda4", accentText: "#04130a", active: "#6cc7ae", wait: "#2a2c2a", waitText: "#dfe1df" } },
-  snitchat: { name: "Snitchat", bubbles: "soft", pictures: "round", key: "50%", text: "ChatFig", title: "ChatFig",
+  crapchat: { name: "Crapchat", bubbles: "soft", pictures: "round", key: "50%", text: "ChatFig", title: "ChatFig",
     light: { background: "#ffffff", panel: "#ffffff", text: "#17181a", muted: "#66696e", line: "#e4e5e8", button: "#f2f3f5", bubble: "#ffffff", bubbleText: "#17181a", mine: "#ffffff", mineText: "#17181a", accent: "#ffc64a", accentText: "#1c1a00", active: "#0d7280", wait: "#ffefc9", waitText: "#1c1a00" },
     dark: { background: "#111213", panel: "#1b1c1e", text: "#eeeff1", muted: "#a0a3a8", line: "#303236", button: "#292b2e", bubble: "#111213", bubbleText: "#eeeff1", mine: "#111213", mineText: "#eeeff1", accent: "#ffc64a", accentText: "#1c1a00", active: "#55c6d6", wait: "#382d17", waitText: "#fff4a8" } },
   telegrim: { name: "Telegrim", bubbles: "round", pictures: "round", key: "50%", text: "ChatInt", title: "ChatInt",
@@ -20439,38 +20512,98 @@ function chatFont(name) {
   document.fonts.add(face); face.load().catch(() => {});
 }
 
-/* A theme file, read strictly: known keys only, colours as #rrggbb, files by name from the media folder. Anything else
-   in it is left out and told in notes. have: whether the media folder has a file of a kind. */
-function readTheme(text, have) {
-  const notes = [], out = { name: "", look: "default", light: {}, dark: {}, fonts: {}, faces: {}, sounds: {}, bubbles: "", pictures: "" };
-  let d; try { d = JSON.parse(stripBom(text)); } catch (e) { return { theme: null, notes: ["theme.json isn't JSON: " + e.message] }; }
-  const plain = (x) => !!x && typeof x === "object" && !Array.isArray(x);
-  if (!plain(d)) return { theme: null, notes: ["theme.json isn't a theme"] };
-  const one = (k, v, of) => { if (typeof v === "string" && Object.prototype.hasOwnProperty.call(of, v)) return v; notes.push(`theme.json: "${k}" can be ${Object.keys(of).join(", ")}`); return ""; };
-  const file = (k, v, kind) => { if (typeof v === "string" && have(v, kind)) return v; notes.push(`theme.json: "${k}" isn't a ${kind} file in the media folder`); return ""; };
-  const each = (k, v, f) => { if (plain(v)) for (const [n, x] of Object.entries(v)) f(n, x); else notes.push(`theme.json: "${k}" should be in { }`); };
-  for (const [k, v] of Object.entries(d)) {
-    if (k === "name") { if (typeof v === "string") out.name = v.trim().slice(0, 40); }
-    else if (k === "look") out.look = one(k, v, LOOKS) || "default";
-    else if (k === "light" || k === "dark") each(k, v, (n, c) => {
-      if (!Object.prototype.hasOwnProperty.call(LOOK_VARS, n)) notes.push(`theme.json: no colour is called "${n}"`);
-      else if (typeof c !== "string" || !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)) notes.push(`theme.json: "${n}" isn't a colour like #0f5f59`);
-      else out[k][n] = c;
-    });
-    else if (k === "bubbles") out.bubbles = one(k, v, LOOK_SHAPES);
-    else if (k === "pictures") out.pictures = one(k, v, FACE_SHAPES);
-    else if (k === "fonts") each(k, v, (n, f) => { if (n !== "text" && n !== "title") notes.push('theme.json: "fonts" has "text" and "title"'); else if ((f = file(n, f, "font"))) out.fonts[n] = f; });
-    else if (k === "sounds") each(k, v, (n, f) => { if (n !== "message" && n !== "sent") notes.push('theme.json: "sounds" has "message" and "sent"'); else if ((f = file(n, f, "sound"))) out.sounds[n] = f; });
-    else if (k === "faces") each(k, v, (n, f) => { if ((f = file(n, f, "picture"))) out.faces[n] = f; });
-    else notes.push(`theme.json: nothing is called "${k}"`);
+/* A story's skin, of its settings [[key, value]]: {id: the look it starts with, own: what it changes of it, or null if
+   nothing}. What they can't be is left out and told in notes. have: whether the media folder has a file of a kind. */
+function readSkin(set, title, have) {
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), notes = [], own = { name: "", light: {}, dark: {}, fonts: {}, sounds: {}, bubbles: "", pictures: "", sheet: "", layout: "" };
+  let id = "default", any = false;
+  for (const [k, v] of set) {
+    const at = k.indexOf(" "), a = k.slice(0, at), b = k.slice(at + 1).replace(/ /g, ""), lo = v.toLowerCase(); let why = "";
+    if (k === "skin") { if (has(LOOKS, lo)) id = lo; else why = `"${v}" is no skin, so it is the default one; there are ${Object.keys(LOOKS).join(", ")}`; }
+    else if (k === "skin name") { own.name = v.slice(0, 40); any = any || !!v; }
+    else if (k === "bubbles" || k === "pictures") { if (has(LOOK_SHAPES, lo)) own[k] = lo; else why = `"${v}" isn't ${Object.keys(LOOK_SHAPES).join(", ")}`; }
+    else if (k === "stylesheet") { if (have(v, "style")) own.sheet = v; else why = `"${v}" isn't a style sheet in the media folder`; }
+    else if (k === "layout") { if (lo === "log") own.layout = lo; else why = `"${v}" isn't log, the only one there is`; }
+    else if (b === "font" || b === "sound") { if (have(v, b)) own[b + "s"][a] = v; else why = `"${v}" isn't a ${b} file in the media folder`; }
+    else {
+      const c = Object.keys(LOOK_VARS).find((n) => n.toLowerCase() === b);
+      if (!c) why = `no colour is called "${k.slice(at + 1)}"`; else if (!/^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/.test(lo)) why = `"${v}" isn't a colour like e6ecd9 (in ink, with no # before it)`; else own[a][c] = "#" + lo.replace("#", "");
+    }
+    if (why) notes.push(k + ": " + why); else if (k !== "skin" && k !== "skin name") any = true;
   }
-  return { theme: out, notes };
+  own.name = own.name || title;
+  return { id, own: any ? own : null, notes };
+}
+
+/* The parts a story's style sheet can name, as classes (docs/FORMAT.md, "A style sheet"), and what they are here. */
+const SKIN_PARTS = { story: "#cs", chats: "#csList", "chat-row": ".krow", chat: "#csChat", header: "#csChat>header", scroll: "#csLog", messages: "#csMsgs", turn: ".kg", "turn-body": ".kg>div",
+  message: ".km,.ksys", name: ".km em", time: ".km time", photo: ".km.pic img,.km.pic video", face: ".kface", typing: ".km.typ", choices: "#csTray", question: ".kq", choice: ".kopt", key: ".kopt kbd", answer: ".kown", wait: ".kwait", ending: ".kact",
+  profile: ".kprof", "profile-photo": ".kbig", bio: ".kbio" };
+/* A story's style sheet, css, put into the sheet out: only rules for the chats' screens, with no address but of a file in
+   media, which file(name) gives. What is left out is told in the notes returned. Each rule is made anew: its selector
+   can choose only what is in #cs, and its declarations are set one by one, so none can end the rule it is in. */
+function skinSheet(css, out, file) {
+  const notes = new Set(), src = new CSSStyleSheet(), BASE = "#cs#cs#cs", quoted = /(?<mark>[\x22\x27])(?:\\[^]|(?!\k<mark>)[^\\])*\k<mark>/g, plain = (n) => n.trim().replace(/^[\x22\x27]|[\x22\x27]$/g, "");
+  // the parts of a text between marks that stand in no string or bracket; null if one is left open
+  const split = (t, mark) => {
+    const all = [""]; let deep = 0;
+    for (const [part] of t.matchAll(RegExp(`${quoted.source}|\\\\[^]|[^]`, "g"))) {
+      if (/^["']$/.test(part)) return null;
+      if (/^[([{]$/.test(part)) deep++;
+      if (/^[)\]}]$/.test(part) && --deep < 0) return null;
+      if (part === mark && !deep) all.push(""); else all[all.length - 1] += part;
+    }
+    return deep ? null : all;
+  };
+  // a declaration with its files' own addresses; null if it has any other, or could hide one
+  const clean = (d) => {
+    const was = d.trim(); let bad = false;
+    d = d.replace(RegExp(quoted.source + String.raw`|\burl\(\s*([\x22\x27]?)([^\x22\x27()\\\s]*)\2\s*\)`, "gi"), (whole, text, mark, name) => {
+      if (text) return whole;
+      const own = file(name.replace(/^(?:\.\/)?(?:media\/)?/, "")); bad = bad || !own;
+      return `\0${own}\0`;
+    });
+    const bare = d.replace(/\0[^\0]*\0/g, "").replace(quoted, " ");
+    if (bad || /["'\\]|\/\*|\b(?:url|src|image|image-set)\s*\(/i.test(bare)) { notes.add(`left out, as only files in media can be named: ${was.slice(0, 60)}`); return null; }
+    return d.replace(/\0([^\0]*)\0/g, 'url("$1")');
+  };
+  const OWN = new Set(), own = (n) => (OWN.has(plain(n)) ? "skin-" + plain(n) : n), family = (r) => plain(r.style.getPropertyValue("font-family"));
+  const fill = (to, from) => {
+    to.cssText = (split(from.cssText, ";") || []).map(clean).filter(Boolean).join(";");
+    for (const p of ["animation-name", "font-family"]) { const v = to.getPropertyValue(p); if (v) to.setProperty(p, v.split(",").map(own).join(","), to.getPropertyPriority(p)); }
+  };
+  const choose = (sel) => {
+    let no = ""; const l = (split(sel, ",") || []).map((s) => {
+      s = s.trim().replace(/"(?:\\[^]|[^"\\])*"|\\[^]|([.#])((?:[-\w]|[^\0-\x7f]|\\[^])+)/g, (x, dot, n) => { if (!dot) return x; if (dot === "." && Object.prototype.hasOwnProperty.call(SKIN_PARTS, n)) return n === "story" ? "\0" : `:where(${SKIN_PARTS[n]}):not(._)`; no = x; return x; });
+      return s.startsWith("\0") ? BASE + s.slice(1).replace(/\0/g, "#cs") : BASE + " " + s.replace(/\0/g, "#cs");
+    });
+    if (no) notes.add(`"${no}" is no part of the chats: ${sel.slice(0, 60)}`); return no ? "" : l.join(",");
+  };
+  const add = (to, text, then) => { try { const r = to.cssRules[to.insertRule(text, to.cssRules.length)]; if (then) then(r); } catch (e) { notes.add("not read: " + text.slice(0, 60)); } };
+  const walk = (rules, to) => {
+    for (const r of rules) {
+      const kind = r.constructor.name;
+      if (kind === "CSSStyleRule") { const s = choose(r.selectorText); if (s) add(to, s + "{}", (x) => fill(x.style, r.style)); if (r.cssRules && r.cssRules.length) notes.add("a rule in another rule is left out: " + r.selectorText.slice(0, 60)); }
+      else if ((kind === "CSSMediaRule" || kind === "CSSSupportsRule") && clean(r.conditionText) === r.conditionText) add(to, `@${kind === "CSSMediaRule" ? "media" : "supports"} ${r.conditionText}{}`, (x) => walk(r.cssRules, x));
+      else if (kind === "CSSKeyframesRule" && to === out) add(to, `@keyframes ${CSS.escape("skin-" + r.name)}{}`, (x) => { for (const f of r.cssRules) { x.appendRule(f.keyText + "{}"); fill(x.cssRules[x.cssRules.length - 1].style, f.style); } });
+      else if (kind === "CSSFontFaceRule" && to === out) {
+        const v = (p) => r.style.getPropertyValue(p) && clean(`${p}:${r.style.getPropertyValue(p)}`);
+        if (v("src")) add(to, `@font-face{font-family:"${CSS.escape("skin-" + family(r))}";${["src", "font-weight", "font-style", "font-stretch", "unicode-range"].map(v).filter(Boolean).join(";")}}`);
+      } else notes.add("left out: " + r.cssText.slice(0, 60));
+    }
+  };
+  if (/@import\b/i.test(css)) notes.add("left out: @import");
+  src.replaceSync(css);
+  for (const r of src.cssRules) OWN.add(r.constructor.name === "CSSKeyframesRule" ? r.name : r.constructor.name === "CSSFontFaceRule" ? family(r) : "");
+  OWN.delete("");
+  walk(src.cssRules, out);
+  return [...notes];
 }
 
 /* The chats' screens. The model M it is given has: title, day, chats: [{id, title, people, group, state}],
    log(id): [{id, k: say, picture, voice, video, location, sys, day or gap, who, me, text, file, time}], read: {id: how many
    were seen}, typing: {id: who}, wait: {who, text, from, until, back} or null, asks: [{chat, question, choices or null, pics: the files of those that are pictures, input or null}],
-   end: {title, text, found, of, marks} or null, countdown, look: {id, theme}, url(file, kind), face(name),
+   end: {title, text, found, of, marks} or null, countdown, look: {id, own: a story's changes of it, or null}, url(file, kind), face(name), bio(name) if people have one,
    answer(i, words), play(entry, done): plays a voice message, where url gives no address, mark(i), again(), foot: [[label, act]], settings(), changed(). */
 const CHATLOOK = (() => {
   const ID = (n) => document.getElementById(n), root = ID("cs"), esc = escHtml;
@@ -20478,7 +20611,7 @@ const CHATLOOK = (() => {
   const fold = (s) => (String(s).toLowerCase().replace(/[’']/g, "").match(/[\p{L}\p{M}\p{N}]+/gu) || []).join(" ");
   const ring = (f, s) => `<svg class="ki kring" width="${s}" height="${s}" viewBox="0 0 36 36" style="stroke-width:4" aria-hidden="true"><circle cx="18" cy="18" r="15" opacity=".25"/><circle class="karc" cx="18" cy="18" r="15" stroke-dasharray="${94.2 * f} 95" transform="rotate(-90 18 18)"/></svg>`;
   const DOTS = '<span class="kdots">' + "<i class=kd></i>".repeat(3) + "</span>";
-  let M = null, open = null, stick = true, draft = "", hint = "", q = "", shown = "", tray = "", blocks = [], more = 80, held = false, late = false, banT = 0, dark = false, L = LOOKS.default, fonts = [];
+  let M = null, base = null, told = null, open = null, stick = true, draft = "", hint = "", q = "", shown = "", tray = "", blocks = [], more = 80, held = false, late = false, banT = 0, dark = false, L = LOOKS.default, fonts = [];
 
   const hue = (p) => ((([...p].reduce((n, c) => (Math.imul(n, 31) + c.codePointAt(0)) | 0, 7) % 360) + 360) % 360);
   const face = (p, s) => {
@@ -20487,6 +20620,7 @@ const CHATLOOK = (() => {
     return `<svg class="kface" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="${L.face || `hsl(${hue(p)} 45% 38%)`}"/><text x="24" y="33" text-anchor="middle" font-size="25" font-weight="700" fill="#fff" style="font-family:var(--ktext)">${letter}</text></svg>`;
   };
   const icon = (c, s) => (!c.group ? face(c.people[0] || c.title, s) : M.face(c.title) || c.people.length < 2 ? face(M.face(c.title) || !c.people.length ? c.title : c.people[0], s) : `<span class="kduo" style="width:${s}px;height:${s}px">${face(c.people[1], s * 0.66)}${face(c.people[0], s * 0.66)}</span>`);
+  const who = (p, s) => `<button class="kwho" data-who="${esc(p)}" aria-label="${esc(word("profile", { name: p }))}">${face(p, s)}</button>`; // a picture that opens the profile
   const nameOf = (m) => (m.me ? word("you") : m.who);
   const brief = (m) => ({ picture: m.text || word("picture"), video: m.text || word("video"), voice: (!UC.on && m.text) || word("voice"), location: word("locationAt", { place: m.text }) })[m.k] || m.text;
   const numOf = (id) => M.chats.findIndex((c) => c.id === id);
@@ -20497,9 +20631,17 @@ const CHATLOOK = (() => {
   const seeing = (id) => on() && open === id && !document.hidden;
   const secs = (n) => Math.floor(n / 60) + ":" + String(Math.floor(n % 60)).padStart(2, "0");
 
+  // layout: log, all chats of the model b as one
+  const ALL = "\0log", thread = (b) => Object.create(b, {
+    chats: { get: () => [{ id: ALL, title: b.title, people: [...new Set(b.chats.flatMap((c) => c.people))], group: true, state: "" }] },
+    log: { value: () => b.chats.flatMap((c) => b.log(c.id)).sort((x, y) => x.id - y.id) },
+    typing: { get: () => { const w = Object.values(b.typing)[0]; return w ? { [ALL]: w } : {}; } },
+    asks: { get: () => b.asks.map((a) => ({ ...a, chat: ALL })) },
+  });
+
   /* colours, shapes and fonts */
   function vars() {
-    const t = M.look.theme || {}, c = Object.assign({}, L[dark ? "dark" : "light"], t.light && !dark ? t.light : t.dark && dark ? t.dark : {}), v = {};
+    const t = M.look.own || {}, c = Object.assign({}, L[dark ? "dark" : "light"], t.light && !dark ? t.light : t.dark && dark ? t.dark : {}), v = {};
     for (const k of Object.keys(LOOK_VARS)) v["--" + LOOK_VARS[k]] = c[k];
     const [r, rs] = LOOK_SHAPES[t.bubbles || L.bubbles], sys = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif", own = (k) => (t.fonts && t.fonts[k] && fonts.includes(k) ? "ChatOwn" + k + ", " : "");
     v["--r"] = r; v["--rs"] = rs; v["--rface"] = FACE_SHAPES[t.pictures || L.pictures]; v["--rkey"] = (t.bubbles || L.bubbles) === "square" ? "3px" : L.key || "12px";
@@ -20511,12 +20653,19 @@ const CHATLOOK = (() => {
     dark = night.matches; L = LOOKS[M.look.id] || LOOKS.default; chatFont(L.text); chatFont(L.title);
     for (const k of Object.keys(LOOKS)) root.classList.toggle(k, LOOKS[k] === L); root.style.cssText = "";
     for (const [k, v] of Object.entries(vars())) root.style.setProperty(k, v);
+    for (const [k, v] of Object.entries(LOOK_VARS)) root.style.setProperty("--" + k.replace(/[A-Z]/g, (x) => "-" + x.toLowerCase()), `var(--${v})`); // (their names for a style sheet)
+    const o = M.look.own, log = !!o && o.layout === "log"; ID("csOut").hidden = !(o && (o.sheet || log)); if (root.classList.toggle("log", log) !== (M !== base)) { M = log ? thread(base) : base; if (open != null) open = log ? ALL : null; }
     PANEL.draw();
   }
-  async function ownFonts() { // the theme's, from the story's media
+  async function ownSheet() { // the skin's style sheet
+    if (ID("csSheetCss")) ID("csSheetCss").remove(); const e = document.head.appendChild(Object.assign(document.createElement("style"), { id: "csSheetCss" })), me = M, o = M.look.own;
+    if (!o || !o.sheet) return; const css = await (await M.blob(o.sheet)).text(); if (M !== me || M.look.own !== o || !e.sheet) return;
+    const notes = skinSheet(css, e.sheet, (n) => M.url(n, "picture") || M.url(n, "font")); if (told !== o) for (const n of notes.slice(0, 4)) toast(o.sheet + ": " + n, true); told = o; if (stick) ID("csLog").scrollTop = 1e9;
+  }
+  async function ownFonts() { // the skin's, from the story's media
     for (const f of [...document.fonts]) if (/^"?ChatOwn/.test(f.family)) document.fonts.delete(f);
-    fonts = []; const me = M, t = M.look.theme;
-    if (t) for (const [k, n] of Object.entries(t.fonts || {})) { try { const f = new FontFace("ChatOwn" + k, await (await M.blob(n)).arrayBuffer()); await f.load(); if (M !== me || M.look.theme !== t) return; document.fonts.add(f); fonts.push(k); } catch (e) { toast(word("noFont", { file: n }), true); } }
+    fonts = []; const me = M, t = M.look.own;
+    if (t) for (const [k, n] of Object.entries(t.fonts || {})) { try { const f = new FontFace("ChatOwn" + k, await (await M.blob(n)).arrayBuffer()); await f.load(); if (M !== me || M.look.own !== t) return; document.fonts.add(f); fonts.push(k); } catch (e) { toast(word("noFont", { file: n }), true); } }
     if (fonts.length) dress();
   }
 
@@ -20544,8 +20693,9 @@ const CHATLOOK = (() => {
   }
   const bars = (id, n = 24) => Array.from({ length: n }, (_, x) => `<i style="height:${(5 + Math.abs(Math.sin(x * 1.7 + id) * 11 + Math.cos(x * 0.6) * 9)).toFixed(0)}px"></i>`).join("");
   const isBig = (t) => /^(?:[\p{Extended_Pictographic}\p{Emoji_Component}\s])+$/u.test(t) && /\p{Extended_Pictographic}/u.test(t) && [...t].length < 14;
+  const from = (m) => `data-from="${m.me ? "me" : m.who ? "other" : "notice"}" data-kind="${m.k === "sys" ? "status" : m.k}"${m.who && !m.me ? ` data-name="${esc(m.who)}"` : ""}`; // (for a story's style sheet)
   function bubble(m, c, first) {
-    const t = m.time ? `<time>${esc(m.time)}</time>` : "", at = `id="csm${m.id}"`, who = first && c.group && !m.me && m.who ? `<em style="color:hsl(${hue(m.who)} ${dark ? "75% 74%" : "62% 33%"})">${esc(m.who)}</em>` : "";
+    const t = m.time ? `<time>${esc(m.time)}</time>` : "", at = `id="csm${m.id}" ${from(m)}`, who = first && c.group && !m.me && m.who ? `<em style="--who:hsl(${hue(m.who)} ${dark ? "75% 74%" : "62% 33%"})">${esc(m.who)}</em>` : "";
     if (m.k === "picture" || m.k === "video") {
       const u = M.url(m.file, m.k), cap = m.text ? `<span class="kcap">${esc(m.text)}${t}</span>` : t;
       if (u) return `<button class="km pic" ${at} data-see="${m.id}" aria-label="${esc(word(m.k === "video" ? "openVideo" : "openPicture"))}${m.text ? ": " + esc(m.text) : ""}">${who}${m.k === "picture" ? `<img src="${esc(u)}" alt="">` : `<video src="${esc(u)}#t=0.1" preload="metadata" muted playsinline></video><span class="kpl">${chatIcon("play", 26)}</span>`}${cap}</button>`;
@@ -20562,15 +20712,15 @@ const CHATLOOK = (() => {
   function drawLog(fresh) {
     const c = chatOf(open), box = ID("csMsgs"); if (!c) { box.innerHTML = ""; blocks = []; return; } if (hold()) return;
     const all = M.log(open), l = all.slice(-more), out = []; let g = null;
-    const shut = () => { if (g) { out.push(`<div class="kg ${g.me ? "me" : ""}">${g.me || !g.who ? "" : face(g.who, 30)}<div>${g.b.join("")}</div></div>`); g = null; } };
+    const shut = () => { if (g) { out.push(`<div class="kg ${g.me ? "me" : ""}">${g.me || !g.who ? "" : who(g.who, 30)}<div>${g.b.join("")}</div></div>`); g = null; } };
     for (const m of l) {
       if (m.k === "sys" && !m.text) continue;
-      if (m.k === "sys" || m.k === "day" || m.k === "gap" || (!m.who && !m.file && m.k === "say")) { shut(); out.push(`<div class="ksys ${m.k === "day" ? "day" : ""}" id="csm${m.id}">${m.k === "gap" ? ring(1, 15) : ""}<span>${esc(m.text)}</span></div>`); continue; }
+      if (m.k === "sys" || m.k === "day" || m.k === "gap" || (!m.who && !m.file && m.k === "say")) { shut(); out.push(`<div class="ksys ${m.k === "day" ? "day" : ""}" id="csm${m.id}" ${from(m.k === "say" ? { k: "sys" } : m)}>${m.k === "gap" ? ring(1, 15) : ""}<span>${esc(m.text)}</span></div>`); continue; }
       if (!g || g.who !== m.who || g.me !== !!m.me || g.b.length > 11) { shut(); g = { who: m.who, me: !!m.me, b: [] }; }
       g.b.push(bubble(m, c, !g.b.length));
     }
     shut();
-    if (M.typing[open]) out.push(`<div class="kg">${face(M.typing[open], 30)}<div><div class="km typ" aria-label="${esc(word("typingWho", { name: M.typing[open] }))}">${DOTS}</div></div></div>`);
+    if (M.typing[open]) out.push(`<div class="kg">${who(M.typing[open], 30)}<div><div class="km typ" ${from({ k: "typing", who: M.typing[open] })} aria-label="${esc(word("typingWho", { name: M.typing[open] }))}">${DOTS}</div></div></div>`);
     box.classList.toggle("kgrp", !!c.group);
     // only what has changed, so a picture or a sound being played is left alone
     const y = ID("csLog").scrollTop;
@@ -20581,7 +20731,8 @@ const CHATLOOK = (() => {
     ID("csLog").scrollTop = stick ? 1e9 : y; paintVoice(); lengths();
     const w = M.wait && M.wait.who && c.people.includes(M.wait.who) ? M.wait : null, state = w ? w.text : c.state;
     const small = c.group ? esc([...c.people, word("andYou")].join(", ")) : M.typing[open] ? esc(word("typing")) : state ? `<u class="off"></u>${esc(bare(state, c.title))}` : "<u></u>" + esc(word("online"));
-    ID("csWho").innerHTML = `${icon(c, 42)}<span><b>${esc(c.title)}</b><small>${small}</small></span>`;
+    ID("csFace").innerHTML = icon(c, 42); ID("csFace").setAttribute("aria-label", word("profile", { name: c.title }));
+    ID("csWho").innerHTML = `<span><b>${esc(c.title)}</b><small>${small}</small></span>`;
     ID("csWho").setAttribute("aria-label", word("details", { name: c.title }));
   }
   // A status beside the name it starts with: "Alice is busy" is "busy".
@@ -20612,11 +20763,11 @@ const CHATLOOK = (() => {
     if (stick) ID("csLog").scrollTop = 1e9;
   }
   function foot() { ID("csFoot").innerHTML = M.foot.map(([t], i) => `<button data-foot="${i}">${esc(t)}</button>`).join(""); }
-  function draw(fresh) { if (!M) return; drawRows(); drawLog(fresh); drawTray(); }
+  function draw(fresh) { if (!M) return; drawRows(); drawLog(fresh); drawTray(); if (!held) for (const d of root.querySelectorAll(".kprof")) d.draw(); }
   function toEnd() { stick = true; ID("csLog").scrollTop = 1e9; ID("csDown").hidden = true; }
-  const seen = (id) => { const n = M.log(id).length; if (M.read[id] !== n) { M.read[id] = n; return true; } return false; };
+  const seen = (id) => { if (id === ALL) for (const c of base.chats) M.read[c.id] = base.log(c.id).length; const n = M.log(id).length; if (M.read[id] !== n) { M.read[id] = n; return true; } return false; };
   function show(id, msg) {
-    if (id != null && !chatOf(id)) id = null;
+    if (M !== base) id = ALL; else if (id != null && !chatOf(id)) id = null;
     open = id; more = 80; blocks = []; ID("csMsgs").innerHTML = ""; tray = "\0"; hint = ""; root.classList.toggle("open", id != null); if (ID("csBan")) ID("csBan").remove();
     if (id != null) { seen(id); stick = true; ID("csDown").hidden = true; }
     if (msg) more = Math.max(more, M.log(id).length);
@@ -20625,7 +20776,7 @@ const CHATLOOK = (() => {
     M.changed();
   }
   // into a chat: on a phone, back leads to the list
-  function go(id, msg) { const from = open; show(id, msg); if (!wide.matches && from == null && open != null) NAV.push(() => { if (M) show(null); }); }
+  function go(id, msg) { const from = open; show(id, msg); if (M === base && !wide.matches && from == null && open != null) NAV.push(() => { if (M && M === base) show(null); }); }
   function banner(c, m) {
     if (ID("csBan")) ID("csBan").remove(); clearTimeout(banT); if (open == null && !wide.matches) return;
     const b = document.createElement("button"); b.id = "csBan"; b.dataset.open = numOf(c.id);
@@ -20676,7 +20827,7 @@ const CHATLOOK = (() => {
   }
   function tick() { if (!V) return; paintVoice(); requestAnimationFrame(tick); }
   function sound(kind) {
-    if (!prefs.sound || document.hidden) return; const t = M.look.theme, f = t && t.sounds && t.sounds[kind], u = f && M.url(f, "sound");
+    if (!prefs.sound || document.hidden) return; const t = M.look.own, f = t && t.sounds && t.sounds[kind], u = f && M.url(f, "sound");
     if (u) { if (chime) chime.pause(); chime = new Audio(u); chime.play().catch(() => {}); return; }
     if (kind !== "message") return;
     try {
@@ -20688,40 +20839,81 @@ const CHATLOOK = (() => {
 
   // the words that stay on the screen
   function labels() {
-    for (const [id, k] of [["csList", "chats"], ["csFind", "search"], ["csGear", "settings"], ["csQ", "search"], ["csChat", "talk"], ["csBack", "toChats"], ["csLog", "messages"], ["csView", "picture"]]) ID(id).setAttribute("aria-label", word(k));
+    for (const [id, k] of [["csList", "chats"], ["csFind", "search"], ["csGear", "settings"], ["csOut", "settings"], ["csQ", "search"], ["csChat", "talk"], ["csBack", "toChats"], ["csLog", "messages"], ["csView", "picture"]]) ID(id).setAttribute("aria-label", word(k));
     ID("csQ").placeholder = word("search"); ID("csDown").textContent = word("fresh");
   }
 
-  /* sheets */
-  function sheet(h) { ID("csSheet").innerHTML = `<button class="kib kx" data-close aria-label="${esc(word("close"))}">${chatIcon("x")}</button>${h}`; if (!ID("csSheet").open) ID("csSheet").showModal(); }
+  /* sheets and pages over the chat: each a step into the screen, undone one at a time by its button, Escape and back */
+  function into(d) { if (d.open) return; d.showModal(); d.up = true; NAV.push(() => { d.up = false; d.close(); }); }
+  root.addEventListener("close", (e) => { const d = e.target; if (d.classList.contains("kprof")) d.remove(); if (d.id === "csView") d.innerHTML = ""; if (d.up) { d.up = false; NAV.go(); } }, true);
+  const backKey = () => `<button class="kib kback" data-close aria-label="${esc(word("goBack"))}">${chatIcon("back")}</button>`;
+  // A person's profile, or a group's: the picture, the name, the bio or the members.
+  function profile(name, c) {
+    const d = document.createElement("dialog"), src = () => M.face(name) || (c && c.people.length === 1 && M.face(c.people[0])); let was = "";
+    d.className = "kprof"; d.setAttribute("aria-label", word("profile", { name }));
+    d.draw = () => {
+      const bio = M.bio && M.bio(name), u = src(), pic = c ? icon(c, 176) : face(name, 176);
+      const h = `<header>${backKey()}</header>${u ? `<button class="kbig" data-zoom aria-label="${esc(word("openPicture"))}">${pic}</button>` : `<span class="kbig">${pic}</span>`}<h2>${esc(name)}</h2>${bio ? `<p class="kbio">${esc(bio)}</p>` : ""}${c ? `<div class="kbio">${c.people.map((p) => `<button class="kmem" data-who="${esc(p)}">${face(p, 44)}<b>${esc(p)}</b></button>`).join("")}</div>` : ""}`;
+      if (h !== was) { d.innerHTML = was = h; d.classList.toggle("duo", pic.includes("kduo")); } // (two people's, for a group with none of its own)
+    };
+    d.zoom = () => view(src(), "picture", name);
+    d.draw(); root.append(d); into(d);
+  }
+  function sheet(h) { ID("csSheet").innerHTML = `<button class="kib kx" data-close aria-label="${esc(word("close"))}">${chatIcon("x")}</button>${h}`; into(ID("csSheet")); }
   function details() {
     const c = chatOf(open); if (!c) return; const ps = M.log(open).filter((m) => m.k === "picture" && M.url(m.file, "picture"));
-    sheet(`<h2>${esc(c.title)}</h2>${c.people.map((p) => `<div class="kmem">${face(p, 44)}<b>${esc(p)}</b></div>`).join("")}${ps.length ? `<h3>${esc(word("pictures"))}</h3><div class="kshots">${ps.map((m) => `<button data-see="${m.id}" aria-label="${esc(word("openPicture"))}${m.text ? ": " + esc(m.text) : ""}"><img src="${esc(M.url(m.file, "picture"))}" alt=""></button>`).join("")}</div>` : ""}`);
+    sheet(`<h2>${esc(c.title)}</h2>${c.people.map((p) => `<button class="kmem" data-who="${esc(p)}">${face(p, 44)}<b>${esc(p)}</b></button>`).join("")}${ps.length ? `<h3>${esc(word("pictures"))}</h3><div class="kshots">${ps.map((m) => `<button data-see="${m.id}" aria-label="${esc(word("openPicture"))}${m.text ? ": " + esc(m.text) : ""}"><img src="${esc(M.url(m.file, "picture"))}" alt=""></button>`).join("")}</div>` : ""}`);
   }
   function see(id) {
-    const m = M.chats.flatMap((c) => M.log(c.id)).find((x) => x.id === id), u = m && M.url(m.file, m.k); if (!u) return; stopVoice(); ID("csSheet").close();
-    ID("csView").setAttribute("aria-label", word(m.k === "video" ? "video" : "picture"));
-    ID("csView").innerHTML = `<button class="kib kx" data-close aria-label="${esc(word("close"))}" style="z-index:1">${chatIcon("x")}</button>${m.k === "video" ? `<video src="${esc(u)}" controls autoplay playsinline></video>` : `<img src="${esc(u)}" alt="${esc(m.text)}">`}`; ID("csView").showModal();
+    const m = M.chats.flatMap((c) => M.log(c.id)).find((x) => x.id === id), u = m && M.url(m.file, m.k); if (u) view(u, m.k, m.text); }
+  function view(u, k, text) {
+    if (!u) return; stopVoice();
+    ID("csView").setAttribute("aria-label", word(k === "video" ? "video" : "picture"));
+    ID("csView").innerHTML = backKey() + (k === "video" ? `<video src="${esc(u)}" controls autoplay playsinline></video>` : `<div class="kzoom"><img src="${esc(u)}" alt="${esc(text)}" draggable="false"></div>`); if (k !== "video") zoom(ID("csView").lastElementChild); into(ID("csView"));
   }
-  ID("csView").addEventListener("close", () => { ID("csView").innerHTML = ""; });
+  // Looking closer at the picture in box: two fingers, a double tap, the wheel or + and -; a drag moves it, never past its edges.
+  function zoom(box) {
+    const img = box.firstElementChild, at = new Map(); let s = 1, x = 0, y = 0, from = null, tap = null;
+    const put = (slow) => {
+      const W = box.clientWidth, H = box.clientHeight, w = img.naturalWidth || W, h = img.naturalHeight || H, k = Math.min(W / w, H / h) * s, X = Math.max(0, (w * k - W) / 2), Y = Math.max(0, (h * k - H) / 2);
+      x = Math.min(X, Math.max(-X, x)); y = Math.min(Y, Math.max(-Y, y)); img.style.transition = slow && !matchMedia("(prefers-reduced-motion:reduce)").matches ? "transform .2s" : "none"; img.style.transform = `translate(${x}px,${y}px) scale(${s})`; box.classList.toggle("in", s > 1);
+    };
+    const by = (k, cx, cy, slow) => { const r = box.getBoundingClientRect(), n = Math.min(6, Math.max(1, s * k)), px = cx - r.left - r.width / 2, py = cy - r.top - r.height / 2; x = px - (px - x) * n / s; y = py - (py - y) * n / s; s = n; put(slow); };
+    const hold = () => { const [a = [0, 0], b = a] = at.values(); return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; };
+    box.addEventListener("pointerdown", (e) => { if (e.button) return; box.setPointerCapture(e.pointerId); at.set(e.pointerId, [e.clientX, e.clientY]); from = at.size === 1 ? [e.clientX, e.clientY] : null; });
+    box.addEventListener("pointermove", (e) => {
+      if (!at.has(e.pointerId)) return; const a = hold(); at.set(e.pointerId, [e.clientX, e.clientY]); const b = hold();
+      if (from && 10 < Math.hypot(e.clientX - from[0], e.clientY - from[1])) from = null;
+      x += b.x - a.x; y += b.y - a.y; if (a.d && b.d) by(b.d / a.d, b.x, b.y); else put();
+    });
+    for (const t of ["pointerup", "pointercancel"]) box.addEventListener(t, (e) => {
+      if (!at.delete(e.pointerId) || at.size) return; if (!from || t !== "pointerup") { tap = null; return; }
+      const two = tap && e.timeStamp - tap[2] < 350 && Math.hypot(from[0] - tap[0], from[1] - tap[1]) < 40; tap = two ? null : [from[0], from[1], e.timeStamp]; if (two) by(s > 1 ? 0 : 2.5, e.clientX, e.clientY, true);
+    });
+    box.addEventListener("wheel", (e) => { e.preventDefault(); by(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : e.ctrlKey ? 0.01 : 0.002)), e.clientX, e.clientY); }, { passive: false });
+    box.parentElement.onkeydown = (e) => { const k = /^[+=]$/.test(e.key) ? 1.5 : e.key === "-" ? 2 / 3 : 0, to = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key]; if (e.ctrlKey || e.metaKey || (!k && !to)) return; e.preventDefault(); if (k) by(k, box.clientWidth / 2, box.clientHeight / 2, true); else { x += to[0]; y += to[1]; put(true); } };
+    if (window.ResizeObserver) new ResizeObserver(() => put()).observe(box);
+  }
 
   /* input */
   root.addEventListener("click", (e) => {
     if (!M) return; const b = e.target.closest("button");
-    if (!b) { if (e.target.id === "csSheet" || (e.target.closest("#csView") && !e.target.closest("video"))) e.target.closest("dialog").close(); return; }
+    if (!b) { if (e.target.id === "csSheet" || (e.target.closest("#csView") && !e.target.closest("video,.kzoom"))) e.target.closest("dialog").close(); return; }
     const d = b.dataset;
     if (d.open) { if (q) { q = ID("csQ").value = ""; } go(M.chats[+d.open].id, +d.msg || 0); }
     else if (d.pick) answer(+d.pick, null);
     else if (d.play) playVoice(+d.play);
     else if (d.see) see(+d.see);
+    else if (d.who) profile(d.who);
+    else if ("zoom" in d) b.closest("dialog").zoom();
     else if (d.mark) M.mark(+d.mark);
     else if ("again" in d) M.again();
     else if (d.foot) M.foot[+d.foot][1]();
     else if ("close" in d) b.closest("dialog").close();
-    else if (b.id === "csBack") up(); else if (b.id === "csGear") M.settings(); else if (b.id === "csWho") details(); else if (b.id === "csDown") toEnd();
+    else if (b.id === "csBack") up(); else if (b.id === "csGear") M.settings(); else if (b.id === "csWho") details(); else if (b.id === "csFace") { const c = chatOf(open); if (c) profile(c.group ? c.title : c.people[0] || c.title, c.group ? c : null); } else if (b.id === "csDown") toEnd();
     else if (b.id === "csFind") { const s = ID("csQ"); s.hidden = !s.hidden; b.setAttribute("aria-expanded", !s.hidden); if (s.hidden) { q = s.value = ""; drawRows(); } else s.focus(); }
   });
-  const up = () => { const was = open; NAV.go(); setTimeout(() => { if (M && open === was && was != null && !wide.matches) show(null); }, 250); }; // (at once where the page has no history)
+  const up = () => { if (M !== base) return; const was = open; NAV.go(); setTimeout(() => { if (M && open === was && was != null && !wide.matches) show(null); }, 250); }; // (at once where the page has no history)
   root.addEventListener("submit", (e) => { e.preventDefault(); send(ID("csOwn").value); });
   ID("csQ").addEventListener("input", (e) => { q = e.target.value; drawRows(); });
   document.addEventListener("keydown", (e) => {
@@ -20736,30 +20928,31 @@ const CHATLOOK = (() => {
   if (window.ResizeObserver) new ResizeObserver(() => { if (stick) ID("csLog").scrollTop = 1e9; }).observe(ID("csLog"));
   ID("csMsgs").addEventListener("load", () => { if (stick) ID("csLog").scrollTop = 1e9; }, true);
   document.addEventListener("visibilitychange", () => { if (on() && !document.hidden && open != null && seen(open)) { drawRows(); M.changed(); } });
-  wide.addEventListener("change", () => { if (!M) return; if (wide.matches && open == null && M.chats.length) show(M.asks.length ? M.asks[0].chat : M.chats[0].id); else draw(); });
+  wide.addEventListener("change", () => { if (!M || M !== base) return; if (wide.matches && open == null && M.chats.length) show(M.asks.length ? M.asks[0].chat : M.chats[0].id); else draw(); });
   night.addEventListener("change", () => { if (M) { dress(); blocks = []; shown = ""; draw(); } });
   setInterval(() => { if (on() && M.wait && M.countdown) { for (const a of root.querySelectorAll(".kwait .karc")) a.setAttribute("stroke-dasharray", `${94.2 * left(M.wait)} 95`); if (!M.wait.back) for (const p of root.querySelectorAll(".kwait p")) p.textContent = remain(M.wait); } }, 500);
-  for (const [id, n] of [["csFind", "search"], ["csGear", "gear"], ["csBack", "back"]]) ID(id).innerHTML = chatIcon(n);
+  for (const [id, n] of [["csFind", "search"], ["csGear", "gear"], ["csBack", "back"], ["csOut", "gear"]]) ID(id).innerHTML = chatIcon(n);
+  ID("csOut").onclick = () => { if (M) M.settings(); }; // outside #cs: no style sheet reaches it
 
   return {
     // start shows a model's chats, with chat at open
     start(m, at) {
-      this.stop(); M = m; shown = tray = "\0"; blocks = []; lens.clear(); asked.clear(); draft = hint = q = ID("csQ").value = ""; ID("csQ").hidden = true; root.hidden = false; root.lang = $("#panel").lang = m.lang || ""; labels(); dress(); foot(); ownFonts();
+      this.stop(); M = base = m; shown = tray = "\0"; blocks = []; lens.clear(); asked.clear(); draft = hint = q = ID("csQ").value = ""; ID("csQ").hidden = true; root.hidden = false; root.lang = $("#panel").lang = m.lang || ""; labels(); dress(); foot(); ownFonts(); ownSheet();
       if (at != null && chatOf(at)) go(at); else show(wide.matches && m.chats.length ? m.chats[0].id : null);
     },
-    stop() { if (!M) return; stopVoice(); PANEL.close(); NAV.clear(); for (const d of root.querySelectorAll("dialog")) if (d.open) d.close(); if (ID("csBan")) ID("csBan").remove(); M = null; open = null; ID("csMsgs").innerHTML = ID("csTray").innerHTML = ID("csRows").innerHTML = ""; root.hidden = true; },
-    hide(x) { if (M) { root.hidden = x; if (x) stopVoice(); else { shown = tray = "\0"; draw(); } } },
-    dress() { if (!M) return; dress(); ownFonts(); blocks = []; shown = tray = "\0"; draw(); },
+    stop() { if (!M) return; stopVoice(); PANEL.close(); NAV.clear(); for (const d of root.querySelectorAll("dialog")) { d.up = false; if (d.open) d.close(); } if (ID("csBan")) ID("csBan").remove(); M = base = null; open = null; ID("csOut").hidden = true; ID("csMsgs").innerHTML = ID("csTray").innerHTML = ID("csRows").innerHTML = ""; root.hidden = true; },
+    hide(x) { if (M) { root.hidden = x; if (x) ID("csOut").hidden = true; else dress(); if (x) stopVoice(); else { shown = tray = "\0"; draw(); } } },
+    dress() { if (!M) return; const was = M; dress(); ownFonts(); ownSheet(); blocks = []; shown = tray = "\0"; if (was !== M) show(wide.matches && M.chats.length ? M.chats[0].id : null); else draw(); },
     draw() { if (M) draw(); },
     // a message has come to a chat: live, as it is seen to come
     came(id, m, live) {
-      if (!M) return; const c = chatOf(id), at = seeing(id); if (at) seen(id);
+      if (!M) return; if (M !== base) id = ALL; const c = chatOf(id), at = seeing(id); if (at) seen(id);
       if (open == null && wide.matches) show(id);
       if (live && m.who && !m.me) { ID("csLive").textContent = m.who + ": " + brief(m); sound("message"); if (!at && !document.hidden && !root.hidden) banner(c, m); }
       if (live && m.me) sound("sent");
       drawRows(); if (open === id) { drawLog(live ? m.id : 0); if (!stick && m.who && !m.me) ID("csDown").hidden = false; }
     },
-    ask() { draft = hint = ""; if (M) draw(); },
+    ask(live) { draft = hint = ""; if (M) { draw(); if (live && M.asks.length) sound("choice"); } },
     brief, vars, go(id) { if (M) go(id); },
     get at() { return open; }, get wide() { return wide.matches; },
   };
@@ -20771,7 +20964,7 @@ const CS = { on: false };
 // A question asked before the story's language is known: in the browser's.
 const chatGuess = (k) => CHATWORDS.of(k, navigator.language);
 const isChatFiles = (files) => [...files.keys()].some((n) => n.startsWith("cst/"));
-const CHAT_MEDIA = { picture: ["png", "jpg", "jpeg"], sound: ["mp3"], voice: ["mp3"], music: ["mp3"], video: ["mp4"], font: ["woff2", "woff", "ttf", "otf"] };
+const CHAT_MEDIA = { picture: ["png", "jpg", "jpeg"], sound: ["mp3"], voice: ["mp3"], music: ["mp3"], video: ["mp4"], font: ["woff2", "woff", "ttf", "otf"], style: ["css"] };
 
 // The files of the author's chat story among those dropped, by the names they are kept as; null if none is one. Of
 // several stories, the reader is asked which. A .zip or a folder can hold the story with its media.
@@ -20800,14 +20993,14 @@ async function chatGather(list, progress) {
     const r = CHATS.stories(fs.map((f) => ({ name: baseName(f.path), text: f.text, kind: f.kind }))); notes.push(...r.notes);
     for (const s of r.stories) found.push({ dir, fs, s });
   }
-  if (!found.length) { // a translation, a theme or media for the story that is open
-    if (!CS.on || !all.length || !all.every((f) => /\.fix\.[a-z0-9-]+\.json$/i.test(f.path) || /(^|[./])theme\.json$/i.test(f.path) || Object.values(CHAT_MEDIA).flat().includes(extOf(f.path)))) return null;
+  if (!found.length) { // a translation or media for the story that is open
+    if (!CS.on || !all.length || !all.every((f) => /\.fix\.[a-z0-9-]+\.json$/i.test(f.path) || Object.values(CHAT_MEDIA).flat().includes(extOf(f.path)))) return null;
     const files = new Map(CS.files); for (const f of all) { const n = baseName(f.path); await keep(files, extOf(n) === "json" ? "cst/" + n : "cst/media/" + n, f); } return files;
   }
   const titled = (x) => { try { return x.s.langs[0].make().title || x.s.title; } catch (e) { return x.s.title; } };
   let x = found[0]; if (found.length > 1) x = found[await ask(chatGuess("whichStory"), found.map((y, i) => ({ label: titled(y), value: i })))];
   const files = new Map(), names = new Set(x.s.langs.map((v) => v.name)), under = x.dir ? x.dir + "/" : "", media = under + "media/";
-  for (const f of x.fs) { const n = baseName(f.path), lo = n.toLowerCase(); if (names.has(n) || lo === "theme.json" || lo === x.s.id + ".theme.json") await keep(files, "cst/" + n, f); }
+  for (const f of x.fs) { const n = baseName(f.path); if (names.has(n)) await keep(files, "cst/" + n, f); }
   // its media: of its folder, only what is in the folder media, as storyengine; files dropped loose are taken too
   for (const f of all) { const e = extOf(f.path); if (!Object.values(CHAT_MEDIA).flat().includes(e)) continue; if (dirOf(f.path) + "/" === media || (!x.dir && !f.path.includes("/"))) await keep(files, "cst/media/" + baseName(f.path), f); }
   for (const n of notes) toast(n, true);
@@ -20824,6 +21017,7 @@ async function folderFiles(entry, at, out) {
 async function chatMediaKind(f, name) {
   const e = extOf(name), b = await readBytes(f, 0, 12), tag = String.fromCharCode(...b);
   if (CHAT_MEDIA.font.includes(e)) return f.size <= 2097152 && (/^wOF[F2]/.test(tag) || tag.startsWith("OTTO") || tag.startsWith("true") || tag.startsWith("\0\x01")) ? "font" : "";
+  if (CHAT_MEDIA.style.includes(e)) return f.size <= 262144 ? "style" : "";
   if (CHAT_MEDIA.picture.includes(e)) return f.size <= 2097152 && (tag.slice(1, 4) === "PNG" || (b[0] === 0xff && b[1] === 0xd8)) ? "picture" : "";
   if (e === "mp3") return f.size <= 20971520 && (tag.startsWith("ID3") || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) ? (f.size <= 2097152 ? "sound" : "music") : "";
   return e === "mp4" && tag.slice(4, 8) === "ftyp" ? "video" : "";
@@ -20852,9 +21046,9 @@ async function startChat(files, stored) {
   E = null; clearTimeout(G.timer); G.files = new Map(); G.scn = G.twee = false; G.app = null; G.langs = []; G.strings = {}; G.gameId = id; G.title = S.title; G.started = true;
   setupStyles({ story: { default: true, alignment: "left" } }); await setupAssets(); applySkin(); musicEl.pause();
   const media = new Map(); for (const [n, f] of files) if (n.startsWith("cst/media/")) { const k = await chatMediaKind(f.blob, n); if (k) media.set(n.slice(10), { kind: k, blob: f.blob, url: null }); }
-  Object.assign(CS, { on: true, files, media, S, id, code: v.code, raw: v.raw, theme: null, notes: notes.slice() });
-  const th = text.find((f) => /(^|\.)theme\.json$/i.test(f.name));
-  if (th) { const r = readTheme(th.text, (n, kind) => { const m = csMedia(n); return !!m && m.kind === kind; }); CS.theme = r.theme; CS.notes.push(...r.notes); }
+  Object.assign(CS, { on: true, files, media, S, id, code: v.code, raw: v.raw });
+  const there = (n, kind) => { const m = csMedia(n); return !!m && m.kind === kind; };
+  CS.skin = readSkin(S.skin, S.title.slice(0, 40), there); CS.notes = [...notes, ...CS.skin.notes, ...S.faces.filter((n) => !there(n, "picture")).map((n) => `[profile ${n}]: no such picture in the media folder`)];
   document.documentElement.lang = v.code || "en"; document.title = S.title || "Story player";
   S.skip = !csDelays();
   let kept = null; try { kept = JSON.parse(lsGet("play:" + id) || "null"); } catch (e) { kept = null; }
@@ -20873,7 +21067,7 @@ const csDelays = () => { const p = prefs.delays && prefs.delays[G.gameId]; retur
 
 /* the play */
 const csTime = (c) => (CS.timed ? CHATWORDS.time(Math.floor(c / 3600) % 24, Math.floor(c / 60) % 60) : "");
-function csClean() { Object.assign(CS, { log: {}, chats: [], day: "", q: "", at: "", clock: 0, next: 1, loop: CS.S.music, cue: "", nudge: null, marks: [], typing: {}, wait: null, end: null, last: "", said: 0, pend: [], timed: CS.S.src.lines.some((l) => /^\s*\[time /.test(l)) }); }
+function csClean() { Object.assign(CS, { log: {}, chats: [], day: "", q: "", at: "", clock: 0, next: 1, loop: CS.S.music, cue: "", nudge: null, marks: [], typing: {}, who: new Map(), wait: null, end: null, last: "", said: 0, pend: [], timed: CS.S.src.lines.some((l) => /^\s*\[time /.test(l)) }); }
 // K is what is kept: seed, start (the variables brought into it), path, n (lines of the last turn shown), at (when the
 // last of them was, or the answer), read (messages seen, by chat), own (answers in the reader's own words, by number).
 function csBegin(vars) {
@@ -20911,6 +21105,7 @@ function csPut(e) {
   if (!e.chat && CS.S.chats.length && (e.k === "day" || e.k === "status")) { CS.pend.push(e); if (e.k === "day") CS.day = e.text; return null; } // (before the first chat: shown in it)
   switch (e.k) {
     case "music": if (e.once) CS.cue = e.file; else { CS.loop = e.file; CS.cue = ""; } return null;
+    case "profile": { const p = CS.who.get(e.name) || { file: "", text: "" }; CS.who.set(e.name, { file: e.file || p.file, text: e.text === null ? p.text : e.text }); return null; }
     case "day": CS.day = e.text; return csAdd(e.chat, { k: "day", text: e.text });
     case "question": CS.q = e.text; return null;
     case "last": CS.last = e.text; return null;
@@ -20935,7 +21130,7 @@ function csBack(t) {
   csAdd(e.chat, { k: "gap", text: m ? `${m[1]} was ${m[2]} for ${time}` : CHATWORDS.state(e.text, name) ? word("back", { name, time }) : `${e.text} (${time})` });
 }
 // How long after the last one a thing comes: a pause, then for a message, its typing.
-const csPace = (e) => (e.k === "open" || e.k === "question" || e.k === "last" || e.k === "music" ? [0, 0] : e.me ? [600, 0] : e.who || e.file ? [800, Math.min(3200, 700 + (e.text || "").length * 32)] : [500, 0]);
+const csPace = (e) => (e.k === "open" || e.k === "question" || e.k === "last" || e.k === "music" || e.k === "profile" ? [0, 0] : e.me ? [600, 0] : e.who || e.file ? [800, Math.min(3200, 700 + (e.text || "").length * 32)] : [500, 0]);
 // The music that is on: a [music FILE once] until it ends, or else the one that goes round, and round again after it.
 function csMusic() {
   const of = (n) => { const m = n ? csMedia(n) : null; return m && (m.kind === "sound" || m.kind === "music") ? m : null; }, cue = of(CS.cue), m = cue || of(CS.loop);
@@ -20955,7 +21150,7 @@ function csRun() {
       const x = t.events[K.n], [gap, typing] = csPace(x), due = K.at + gap + typing;
       if (now < K.at + gap) { later(K.at + gap); break; }
       if (now < due) { if (CS.typing[x.chat] !== x.who) { CS.typing = { [x.chat]: x.who }; CHATLOOK.draw(); } later(due); break; }
-      CS.typing = {}; K.at = due; K.n++; dirty = true; const m = csPut(x), live = now - due < 4000; if (x.k === "music") { if (x.once && now - due > 60000) CS.cue = ""; csMusic(); continue; } if (x.k === "open" || (x.k === "day" && !m)) { CHATLOOK.draw(); continue; }
+      CS.typing = {}; K.at = due; K.n++; dirty = true; const m = csPut(x), live = now - due < 4000; if (x.k === "music") { if (x.once && now - due > 60000) CS.cue = ""; csMusic(); continue; } if (x.k === "open" || x.k === "profile" || (x.k === "day" && !m)) { CHATLOOK.draw(); continue; }
       if (m) { CHATLOOK.came(x.chat, m, live); if (m.who && !m.me && document.hidden) { const c = csChat(x.chat); told.push({ who: c.title, text: (c.group ? m.who + ": " : "") + CHATLOOK.brief(m) }); } }
     } else if (t.on) {
       if (t.wait !== null) {
@@ -20964,7 +21159,7 @@ function csRun() {
         K.at = due; CS.wait = null; csBack(t);
       }
       csStep({ g: 1 }); dirty = true; CHATLOOK.draw();
-    } else { if (t.end !== null && !CS.end) csEnd(t); if (dirty || !CS.shown) CHATLOOK.ask(); CS.shown = true; csRemind(); break; }
+    } else { if (t.end !== null && !CS.end) csEnd(t); if (dirty || !CS.shown) CHATLOOK.ask(dirty && Date.now() - K.at < 4000); CS.shown = true; csRemind(); break; }
   }
   if (told.length) notifyLines(told);
   if (dirty) csSave();
@@ -21019,28 +21214,28 @@ const CSM = {
   get look() { return csLook(); },
   url(name, kind) { const m = csMedia(name || ""); if (!m || m.kind !== (kind === "voice" ? "sound" : kind)) return null; return m.url || (m.url = URL.createObjectURL(m.blob.slice(0, m.blob.size, { sound: "audio/mpeg", video: "video/mp4", picture: /png$/i.test(name) ? "image/png" : "image/jpeg" }[m.kind]))); },
   blob: (name) => csMedia(name).blob,
-  face(n) { const t = CS.theme, f = t && Object.prototype.hasOwnProperty.call(t.faces, n) ? t.faces[n] : ""; return f ? CSM.url(f, "picture") : null; },
+  face(n) { const p = CS.who.get(n); return p && p.file ? CSM.url(p.file, "picture") : null; },
+  bio(n) { const p = CS.who.get(n); return p ? p.text : ""; },
   answer: csAnswer, mark(i) { csAgain(CS.marks[i].path); }, again() { csAgain(null); }, changed() { CS.K.open = CHATLOOK.at; csSave(); },
   get foot() { return [[word("restart"), async () => { if (await confirmBox(word("restartAsk"), word("restartYes"), word("cancel"), true)) csAgain(null); }], [word("other"), () => showStart("Choose the new story or game. The current one stays until the new one loads.")]]; },
-  settings() { chatSettings({ music: csHasMusic(), theme: CS.theme, delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
+  settings() { chatSettings({ music: csHasMusic(), own: CS.skin.own, more: CSM.look.own && CSM.look.own.layout ? [CSM.foot.map(([label, act]) => ({ label, act() { PANEL.close(); act(); } }))] : [], delays: { on: csDelays(), set(v) { prefs.delays = prefs.delays || {}; prefs.delays[CS.id] = v; savePrefs(); CS.S.skip = !v; csRun(); } } }); },
 };
 const LOOK_DEFAULT = "default", lookName = (k) => (k === LOOK_DEFAULT ? word("standard") : LOOKS[k].name);
-// The look chosen for a game: a story's own is the one it starts with, if it has one.
+// The look chosen for a game: the reader's, or else the one the story starts with.
 function csLook() {
-  const t = CS.on ? CS.theme : null, p = prefs.look && prefs.look[G.gameId], id = p === "own" ? (t ? "own" : LOOK_DEFAULT) : p && LOOKS[p] ? p : t ? "own" : LOOK_DEFAULT;
-  return id === "own" ? { own: true, id: t.look, theme: t } : { own: false, id, theme: null };
+  const p = prefs.look && prefs.look[G.gameId]; return p && LOOKS[p] ? { id: p, own: null } : CS.on ? { id: CS.skin.id, own: CS.skin.own } : { id: LOOK_DEFAULT, own: null };
 }
 // The settings of a chat story, or of another game shown with these screens: o.delays {on, set} for its waits, o.music
-// if it has music, o.theme its own theme, o.more its own rows.
+// if it has music, o.own its own skin, o.more its own rows.
 function chatSettings(o) {
-  const pick = (v) => { prefs.look = prefs.look || {}; prefs.look[G.gameId] = v; savePrefs(); CHATLOOK.dress(); }, is = (v) => { const l = csLook(); return v === "own" ? l.own : !l.own && l.id === v; };
-  const named = () => { const l = csLook(); return l.own ? o.theme.name || word("ownTheme") : lookName(l.id); };
+  const pick = (v) => { prefs.look = prefs.look || {}; prefs.look[G.gameId] = v; savePrefs(); CHATLOOK.dress(); }, is = (v) => { const l = csLook(); return v === "own" ? !!l.own : !l.own && l.id === v; };
+  const named = () => { const l = csLook(); return l.own ? l.own.name : lookName(l.id); };
   const flip = (l, k, after) => ({ label: l, get on() { return prefs[k]; }, set(v) { prefs[k] = v; savePrefs(); if (after) after(); } });
   PANEL.open({ title: word("settings"), vars: CHATLOOK.vars, groups: () => [
     [flip(word("sound"), "sound"), ...(o.music ? [flip(word("music"), "music", () => (prefs.music ? playMusic() : musicEl.pause()))] : []),
       notifyRow()],
     o.delays ? [{ label: word("delays"), note: word("delaysOff"), on: o.delays.on, set(v) { o.delays.on = v; o.delays.set(v); } }] : [],
-    [{ label: word("theme"), value: named(), page: { title: word("theme"), groups: () => [[...Object.keys(LOOKS).map((k) => ({ label: lookName(k), picked: is(k), pick: () => pick(k) })), ...(o.theme ? [{ label: o.theme.name || word("ownTheme"), note: o.theme.name ? word("ownTheme") : "", picked: is("own"), pick: () => pick("own") }] : [])]] } }],
+    [{ label: word("theme"), value: named(), page: { title: word("theme"), groups: () => [[...Object.keys(LOOKS).map((k) => ({ label: lookName(k), picked: is(k), pick: () => pick(k) })), ...(o.own ? [{ label: o.own.name, note: word("ownTheme"), picked: is("own"), pick: () => pick("own") }] : [])]] } }],
     ...(o.more || []),
   ] });
 }
