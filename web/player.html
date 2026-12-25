@@ -16636,7 +16636,7 @@ async function uniSelect(cands, progress) {
   const screens = days ? new Set(DAY_SCREENS) : UNI_SCREENS, game = days ? DAYS.read(b, lay) : new NODES.Reader(b, lay).read(), set = NODES.tables(b, lay), langs = NODES.languages(set); let scene = "", most = 0;
   for (const n of b.list()) { const f = b.file(n), has = new Set(); for (const o of f.objects) if (o.cls === 114) { const s = b.script(f, f.mono(o).script); if (!s) continue; const k = id(s); if (!(k in lines)) { lines[k] = L.line(s); try { lay(s); } catch (e) { nodes[k] = null; } } if (screens.has(s.cls)) has.add(s.cls); } if (has.size > most) { most = has.size; scene = n; } } // (the scene with most of the chat's screens)
   if (days && most < screens.size) scene = ""; // (its talk is shown in the player's own plain look)
-  else if (most < screens.size) throw new Error("The package lacks some of this game's chat screens, or has them in another shape. The player can't show the game.");
+  else if (most < screens.size) scene = ""; // (likewise: uniPlain)
   let pkg = ""; const man = cands.filter((c) => c.cls === "res" && c.path === "AndroidManifest.xml").sort((a, c) => a.depth - c.depth)[0];
   if (man) { try { const x = readAxml(await (await man.get()).arrayBuffer()); pkg = x && x.a.package && x.a.package.s || ""; } catch (e) { /* told apart by its story */ } }
   keep("uni/story.json", json({ v: 1, pkg: pkg || fnv(JSON.stringify(days ? game.days[0] : game.episodes[0])).toString(36), scene, game, nodes, lines, days }));
@@ -16730,11 +16730,11 @@ async function uniStart(kept, lang) {
   const S = (UC.S = kept || { v: 1, s: undefined, now: 0, at: Date.now(), log: {}, read: {}, talk: {}, pics: {}, prof: {}, state: {} }); S.lang = lang;
   const P = (UC.P = UC.E.play(S.s)); if (S.s) { P.now = P.last = S.now; UC.from = S.at - S.now; } else { UC.from = Date.now(); P.begin(); }
   S.s = P.s; UC.on = true; UC.view = { at: "list" }; UC.shut = false;
-  uniScreen(); $("#start").hidden = true; $("#app").hidden = true; uniTick(); uniShow();
+  if (UC.st.scene) uniScreen(); else uniPlain(); $("#start").hidden = true; $("#app").hidden = true; uniTick(); uniShow();
 }
 function uniStop(again) {
   if (UC.on) uniKeep(true);
-  dayStop(); UC.on = false; clearTimeout(UC.timer); clearTimeout(UC.saver); UC.saver = 0; uniQuiet();
+  dayStop(); if (UC.plain) { UC.plain = null; CHATLOOK.stop(); } UC.on = false; clearTimeout(UC.timer); clearTimeout(UC.saver); UC.saver = 0; uniQuiet();
   if (UC.pics) UC.pics.stop(); if (UC.snd) UC.snd.close(); UC.snd = null; if (UC.box) UC.box.remove(); Object.assign(UC, { pics: null, box: null, ui: null, P: null, E: null, S: null, L: null, call: null, note: null, look: null, noted: null, shelf: null, shelved: null, over: 0, overH: 0 });
   if (!again) Object.assign(UC, { files: null, st: null, b: null });
 }
@@ -16779,6 +16779,7 @@ function uniPut(k, e) {
   const S = UC.S, P = UC.P, c = P.ep.chats.get(k), q = S.talk[k] || (S.talk[k] = {}); if (c) { q.g = q.g || c.group; q.h = q.h || c.hidden; if (!(q.w >= 0) || q.g !== true) q.w = c.partner >= 0 ? c.partner : q.w; if (c.partners.length) q.all = c.partners; }
   if (e.w >= 0 && !(q.said || []).includes(e.w)) (q.said || (q.said = [])).push(e.w);
   (S.log[k] || (S.log[k] = [])).push(e); if (UC.view.at === "chat" && UC.view.k === k && !document.hidden) { S.read[k] = S.log[k].length; if (UC.ui && !e.v && Date.now() - e.at < 5000) uniSound(e.me ? "MSGSend" : "MSGReceive"); } else if (!e.me && e.v !== "skip" && UC.ui) UC.note = { k, e, till: Date.now() + 1000 * UC.stay };
+  if (UC.plain) uniPlainCame(k, e);
 }
 function uniProfile(x) {
   const S = UC.S, m = x.media, w = x.profile; if (!(w >= 0)) return; const q = S.prof[w] || (S.prof[w] = []); q.push(UC.st.game.media.indexOf(m));
@@ -16864,7 +16865,7 @@ const uniUnread = (k) => (UC.S.log[k] || []).slice(UC.S.read[k] || 0).filter((e)
 const uniTyping = (k) => { const p = UC.P.s.p.find((q) => q.k === k); if (!p || !p.q.length) return -1; const n = UC.P.node(p.q[0].n), t = uniNow(); if (n.kind !== "chat" || n.who < 0) return -1; return t >= p.due - UC.P.times(p, n)[1] ? n.who : -1; };
 
 function uniDraw() {
-  if (!UC.on || !UC.ui) return; const { ui, V, H, D, S, view } = UC, g = V.game, chat = view.at === "chat" || (view.at === "profile" && !!view.from && view.from.at === "chat"), k = chat && view.at !== "chat" ? view.from.k : view.k, q0 = chat && uniTalk(k), w0 = chat && !uniMany(k) ? q0.w : -1;
+  if (uniPlainOn()) return CHATLOOK.draw(); if (!UC.on || !UC.ui) return; const { ui, V, H, D, S, view } = UC, g = V.game, chat = view.at === "chat" || (view.at === "profile" && !!view.from && view.from.at === "chat"), k = chat && view.at !== "chat" ? view.from.k : view.k, q0 = chat && uniTalk(k), w0 = chat && !uniMany(k) ? q0.w : -1;
   const lc = ui.node(V.list, V.list.v.mainCanvas), cc = ui.node(V.one, V.one.v.mainCanvas);
   for (const q of ["contentCanvas", "footerCanvas", "headerManager"]) { const n = ui.node(g, g.v[q]); if (n) n.show(!UC.call); } // (a call has the screen to itself)
   if (lc) lc.show(!chat); if (cc) cc.show(chat);
@@ -16963,10 +16964,10 @@ function uniAfter() {
   if (L && L.stick) e.scrollTop = e.scrollHeight;
 }
 function uniSize() { if (!UC.on || !UC.frame) return; const w = innerWidth, h = innerHeight, tall = h / w >= 1.2, W = tall ? w : Math.round(h * 9 / 16); UC.frame.style.width = W + "px"; if (UC.ui) UC.ui.stale(); }
-function uniShow() { if (!UC.on) return; if (UC.day) return dayShow(); UC.box.hidden = !$("#start").hidden; if (document.hidden) uniKeep(true); else { if (UC.view.at === "chat" && !UC.box.hidden) UC.S.read[UC.view.k] = (UC.S.log[UC.view.k] || []).length; uniTick(); } }
+function uniShow() { if (!UC.on) return; if (UC.day) return dayShow(); if (UC.plain) return uniPlainShow(); UC.box.hidden = !$("#start").hidden; if (document.hidden) uniKeep(true); else { if (UC.view.at === "chat" && !UC.box.hidden) UC.S.read[UC.view.k] = (UC.S.log[UC.view.k] || []).length; uniTick(); } }
 const uniRow = (sh) => (title, cls, bs) => { sh.appendChild(el("h2", null, title)); const d = el("div", cls); for (const [t, f, c] of bs) { const b = el("button", "btn" + (c ? " " + c : ""), t); b.addEventListener("click", f); d.appendChild(b); } sh.appendChild(d); };
 function uniMenu() {
-  if (UC.day) return dayMenu();
+  if (UC.day) return dayMenu(); if (UC.plain) return UPM.settings();
   const sh = $("#sheet"); sh.textContent = ""; const now = UC.P.next(), wait = now && now.due - uniNow();
   const row = uniRow(sh);
   if (wait > 20000) row("Next message in " + (wait > 5400e3 ? Math.round(wait / 3600e3) + " hours" : Math.max(1, Math.round(wait / 60000)) + " min"), "list", [["Skip the wait", () => { UC.from -= UC.P.next().due - uniNow(); closeMenu(); uniTick(); }]]);
@@ -18510,9 +18511,9 @@ function readTheme(text, have) {
 
 /* The chats' screens. The model M it is given has: title, day, chats: [{id, title, people, group, state}],
    log(id): [{id, k: say, picture, voice, video, location, sys, day or gap, who, me, text, file, time}], read: {id: how many
-   were seen}, typing: {id: who}, wait: {who, text, from, until, back} or null, ask: {chat, question, choices, input} or null,
+   were seen}, typing: {id: who}, wait: {who, text, from, until, back} or null, asks: [{chat, question, choices or null, input or null}],
    end: {title, text, found, of, marks} or null, countdown, look: {id, theme}, url(file, kind), face(name),
-   answer(i, words), mark(i), again(), foot: [[label, act]], settings(), changed(). */
+   answer(i, words), play(entry, done): plays a voice message, where url gives no address, mark(i), again(), foot: [[label, act]], settings(), changed(). */
 const CHATLOOK = (() => {
   const ID = (n) => document.getElementById(n), root = ID("cs"), esc = escHtml;
   const wide = matchMedia("(min-width:760px)"), night = matchMedia("(prefers-color-scheme:dark)");
@@ -18530,6 +18531,7 @@ const CHATLOOK = (() => {
   const icon = (c, s) => (!c.group ? face(c.people[0] || c.title, s) : M.face(c.title) || c.people.length < 2 ? face(M.face(c.title) || !c.people.length ? c.title : c.people[0], s) : `<span class="kduo" style="width:${s}px;height:${s}px">${face(c.people[1], s * 0.66)}${face(c.people[0], s * 0.66)}</span>`);
   const nameOf = (m) => (m.me ? "You" : m.who);
   const brief = (m) => ({ picture: m.text || "Picture", video: m.text || "Video", voice: "Voice message", location: "Location: " + m.text })[m.k] || m.text;
+  const askOf = (id) => M.asks.find((a) => a.chat === id);
   const chatOf = (id) => M.chats.find((c) => c.id === id);
   const unread = (id) => M.log(id).slice(M.read[id] || 0).filter((m) => m.who && !m.me).length;
   const on = () => !!M && !root.hidden;
@@ -18570,7 +18572,7 @@ const CHATLOOK = (() => {
     if (hold()) return;
     ID("csDay").textContent = M.day || ""; ID("csTitle").textContent = M.title || "Chats";
     const s = fold(q), row = (c) => {
-      const l = M.log(c.id), m = l.findLast ? l.findLast((x) => x.k !== "gap") : l[l.length - 1], u = unread(c.id), t = M.typing[c.id], mine = M.ask && M.ask.chat === c.id;
+      const l = M.log(c.id), m = l.findLast ? l.findLast((x) => x.k !== "gap" && (x.text || x.file)) : l[l.length - 1], u = unread(c.id), t = M.typing[c.id], mine = askOf(c.id);
       const said = m ? (m.who && (m.me || c.group) ? `<b>${esc(nameOf(m))}</b> ` : "") + esc(brief(m)) : "No messages yet";
       return `<button class="krow ${u ? "un" : ""} ${open === c.id && wide.matches ? "on" : ""}" data-open="${M.chats.indexOf(c)}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${t ? "now" : m ? esc(m.time || "") : ""}</time></span><span class="kl">${t ? `<span class="kp ty">${c.group ? esc(t) + " is " : ""}typing ${DOTS}</span>` : `<span class="kp">${said}</span>`}${u ? `<span class="kbad num" aria-label="${u} unread">${u}</span>` : mine ? '<span class="kbad">Your turn</span>' : ""}</span></span></button>`;
     };
@@ -18603,6 +18605,7 @@ const CHATLOOK = (() => {
     const all = M.log(open), l = all.slice(-more), out = []; let g = null;
     const shut = () => { if (g) { out.push(`<div class="kg ${g.me ? "me" : ""}">${g.me || !g.who ? "" : face(g.who, 30)}<div>${g.b.join("")}</div></div>`); g = null; } };
     for (const m of l) {
+      if (m.k === "sys" && !m.text) continue;
       if (m.k === "sys" || m.k === "day" || m.k === "gap" || (!m.who && !m.file && m.k === "say")) { shut(); out.push(`<div class="ksys ${m.k === "day" ? "day" : ""}" id="csm${m.id}">${m.k === "gap" ? ring(1, 15) : ""}<span>${esc(m.text)}</span></div>`); continue; }
       if (!g || g.who !== m.who || g.me !== !!m.me || g.b.length > 11) { shut(); g = { who: m.who, me: !!m.me, b: [] }; }
       g.b.push(bubble(m, c, !g.b.length));
@@ -18627,7 +18630,7 @@ const CHATLOOK = (() => {
   const endLine = () => (M.end.title ? "The end: " + M.end.title : "The end");
   function drawTray() {
     if (hold()) return;
-    const c = chatOf(open), Q = M.ask; let h = "";
+    const c = chatOf(open), Q = askOf(open) || M.asks[0]; let h = "";
     if (!c) h = "";
     else if (Q && Q.chat === open) {
       const say = Q.input != null ? Q.input || "Type your answer" : "or say it your own way";
@@ -18676,7 +18679,7 @@ const CHATLOOK = (() => {
   }
   function answer(i, words) { draft = hint = ""; stick = true; M.answer(i, words); toEnd(); }
   function send(text) {
-    text = text.trim(); const Q = M.ask; if (!Q) return; if (!text) { ID("csOwn").focus(); return; }
+    text = text.trim(); const Q = askOf(open); if (!Q) return; if (!text) { ID("csOwn").focus(); return; }
     if (Q.input != null) { answer(null, text); return; }
     const m = match(text, Q.choices); if (m) { answer(m[0], m[1] ? text : null); return; }
     hint = "That could mean more than one thing here. Try other words, or pick a choice."; tray = ""; drawTray();
@@ -18686,18 +18689,20 @@ const CHATLOOK = (() => {
   /* voice messages, videos, the sound of a message */
   const lens = new Map(), asked = new Set(); let V = null, chime = null, AC = null;
   function lengths() {
+    if (M.play) return;
     for (const e of root.querySelectorAll("[data-len]")) { const f = e.dataset.len; if (asked.has(f)) continue; asked.add(f);
       const a = new Audio(); a.preload = "metadata"; a.onloadedmetadata = () => { if (Number.isFinite(a.duration)) { lens.set(f, a.duration); if (M) for (const x of root.querySelectorAll("[data-len]")) if (x.dataset.len === f) x.textContent = secs(a.duration); } }; a.src = M.url(f, "sound"); }
   }
-  function stopVoice() { if (!V) return; const v = V; V = null; v.a.pause(); paintVoice(v.id); }
+  function stopVoice() { if (!V) return; const v = V; V = null; if (v.x) v.x.stop(); paintVoice(v.id); }
   function playVoice(id) {
     if (V && V.id === id) { stopVoice(); return; } stopVoice();
     const m = M.chats.flatMap((c) => M.log(c.id)).find((x) => x.id === id), u = m && M.url(m.file, "sound"); if (!u) return;
-    const a = new Audio(u); V = { id, a }; a.onended = stopVoice; a.onerror = () => { stopVoice(); toast("This voice message can't be played", true); }; a.play().catch(() => stopVoice()); tick();
+    if (M.play) { V = { id }; V.x = M.play(m, stopVoice); tick(); return; }
+    const a = new Audio(u); V = { id, x: { at: () => (a.duration ? Math.min(1, a.currentTime / a.duration) : 0), stop: () => a.pause() } }; a.onended = stopVoice; a.onerror = () => { stopVoice(); toast("This voice message can't be played", true); }; a.play().catch(() => stopVoice()); tick();
   }
   function paintVoice(off) {
     const id = off || (V && V.id), e = id && ID("csm" + id); if (!e) return;
-    const f = V && !off && V.a.duration ? Math.min(1, V.a.currentTime / V.a.duration) : 0, b = e.querySelectorAll(".kwave i"), p = e.querySelector(".kpl"), is = String(!!V && !off);
+    const f = V && !off && V.x ? V.x.at() : 0, b = e.querySelectorAll(".kwave i"), p = e.querySelector(".kpl"), is = String(!!V && !off);
     b.forEach((x, i) => x.classList.toggle("d", i < f * b.length));
     if (p && p.dataset.on !== is) { p.dataset.on = is; p.innerHTML = chatIcon(is === "true" ? "pause" : "play", 19); p.setAttribute("aria-label", is === "true" ? "Stop" : "Play voice message"); }
   }
@@ -18711,7 +18716,7 @@ const CHATLOOK = (() => {
       const o = AC.createOscillator(), g = AC.createGain(), n = AC.currentTime; o.frequency.setValueAtTime(520, n); o.frequency.exponentialRampToValueAtTime(780, n + 0.09); g.gain.setValueAtTime(0.09, n); g.gain.exponentialRampToValueAtTime(0.001, n + 0.2); o.connect(g).connect(AC.destination); o.start(n); o.stop(n + 0.21);
     } catch (e) { /* silent */ }
   }
-  root.addEventListener("click", () => { try { if (prefs.sound) { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); } } catch (e) { /* silent */ } }, true);
+  root.addEventListener("click", () => { if (M && M.tap) M.tap(); try { if (prefs.sound) { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); } } catch (e) { /* silent */ } }, true);
 
   /* sheets */
   function sheet(h) { ID("csSheet").innerHTML = `<button class="kib kx" data-close aria-label="Close">${chatIcon("x")}</button>${h}`; if (!ID("csSheet").open) ID("csSheet").showModal(); }
@@ -18748,7 +18753,7 @@ const CHATLOOK = (() => {
   document.addEventListener("keydown", (e) => {
     if (!on() || PANEL.on || !$("#modalWrap").hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches("input") || root.querySelector("dialog[open]")) return;
     if (e.key === "Escape" && open != null && !wide.matches) up();
-    const i = e.key.length === 1 ? e.key.toLowerCase().charCodeAt(0) - 97 : -1; if (i >= 0 && i < 26 && M.ask && M.ask.chat === open && M.ask.choices && i < M.ask.choices.length) answer(i, null);
+    const i = e.key.length === 1 ? e.key.toLowerCase().charCodeAt(0) - 97 : -1; if (i >= 0 && i < 26 && askOf(open) && askOf(open).choices && i < askOf(open).choices.length) answer(i, null);
   });
   ID("csLog").addEventListener("scroll", () => {
     const l = ID("csLog"); stick = l.scrollHeight - l.scrollTop - l.clientHeight < 40; if (stick) ID("csDown").hidden = true;
@@ -18757,7 +18762,7 @@ const CHATLOOK = (() => {
   if (window.ResizeObserver) new ResizeObserver(() => { if (stick) ID("csLog").scrollTop = 1e9; }).observe(ID("csLog"));
   ID("csMsgs").addEventListener("load", () => { if (stick) ID("csLog").scrollTop = 1e9; }, true);
   document.addEventListener("visibilitychange", () => { if (on() && !document.hidden && open != null && seen(open)) { drawRows(); M.changed(); } });
-  wide.addEventListener("change", () => { if (!M) return; if (wide.matches && open == null && M.chats.length) show((M.ask && M.ask.chat) || M.chats[0].id); else draw(); });
+  wide.addEventListener("change", () => { if (!M) return; if (wide.matches && open == null && M.chats.length) show(M.asks.length ? M.asks[0].chat : M.chats[0].id); else draw(); });
   night.addEventListener("change", () => { if (M) { dress(); blocks = []; shown = ""; draw(); } });
   setInterval(() => { if (on() && M.wait && M.countdown) { for (const a of root.querySelectorAll(".kwait .karc")) a.setAttribute("stroke-dasharray", `${94.2 * left(M.wait)} 95`); if (!M.wait.back) for (const p of root.querySelectorAll(".kwait p")) p.textContent = remain(M.wait); } }, 500);
   for (const [id, n] of [["csFind", "search"], ["csGear", "gear"], ["csBack", "back"]]) ID(id).innerHTML = chatIcon(n);
@@ -19015,7 +19020,7 @@ document.addEventListener("visibilitychange", () => { if (CS.on && $("#start").h
 const CSM = {
   get title() { return CS.S.title; }, get lang() { return CS.code; }, get day() { return CS.day; }, get chats() { return CS.chats; }, get read() { return CS.K.read; }, get typing() { return CS.typing; }, get wait() { return CS.wait; }, get end() { return CS.end; }, get countdown() { return CS.S.countdown; },
   log: (id) => CS.log[id] || [],
-  get ask() { const t = CS.T; if (!t || CS.K.n < t.events.length || !(t.choices || t.input)) return null; csOpen(t.chat); return { chat: t.chat, question: CS.q, choices: t.choices ? t.choices.map((c) => c.text) : null, input: t.input ? t.input.text : null }; },
+  get asks() { const t = CS.T; if (!t || CS.K.n < t.events.length || !(t.choices || t.input)) return []; csOpen(t.chat); return [{ chat: t.chat, question: CS.q, choices: t.choices ? t.choices.map((c) => c.text) : null, input: t.input ? t.input.text : null }]; },
   get look() { return csLook(); },
   url(name, kind) { const m = csMedia(name || ""); if (!m || m.kind !== (kind === "voice" ? "sound" : kind)) return null; return m.url || (m.url = URL.createObjectURL(m.blob.slice(0, m.blob.size, { sound: "audio/mpeg", video: "video/mp4", picture: /png$/i.test(name) ? "image/png" : "image/jpeg" }[m.kind]))); },
   blob: (name) => csMedia(name).blob,
@@ -19044,6 +19049,69 @@ function chatSettings(o) {
     ...(o.more || []),
   ] });
 }
+/* ---------- a Unity chat game whose package lacks its own chat screens (UC.st.scene is ""), in the player's own look ---------- */
+const uniPlainOn = () => UC.on && !!UC.plain;
+function uniPlain() {
+  UC.plain = { ids: new WeakMap(), n: 0, ask: null, films: new Map(), by: new Map() }; UC.V = {}; UC.frame = null;
+  UC.pics = new UniPictures(UC.b, UC.lang, () => {}); document.title = UC.st.title || "Story player";
+}
+function uniPlainShow() {
+  const away = !$("#start").hidden; if (!UC.plain.shown) { if (away) return; UC.plain.shown = true; CHATLOOK.start(UPM, null); } else CHATLOOK.hide(away);
+  if (document.hidden) uniKeep(true); else uniTick();
+}
+// One entry of a chat's log as CHATLOOK has it.
+function uniPlainLine(e) {
+  const U = UC.plain; let x = U.ids.get(e); if (x) return x; const m = e.m >= 0 ? UC.st.game.media[e.m] : null, say = String(e.say || "").replace(/<[^>]*>/g, "");
+  x = { id: ++U.n, k: "say", who: e.me ? "Me" : e.w >= 0 ? uniName(e.w) : "", me: !!e.me, text: say, file: "", time: uniClock(e.at) };
+  const said = m && (UC.E.fileOf(m).said || []).map((s) => UC.P.text(s.term)).filter(Boolean).join(" ");
+  if (e.v && !(e.v === "call" && m)) { const who = e.w >= 0 ? uniName(e.w) : ""; x.k = "sys"; x.text = say || { add: who + " joined the chat", newContact: "", remove: who + " left the chat", leave: who + " left the chat", missedCall: "Missed call", notDelivered: "Not delivered" }[e.v] || ""; }
+  else if (m && (m.kind === "audio" || e.v === "call")) { x.k = "voice"; x.file = "s:" + e.m; x.text = said || say; }
+  else if (m && m.kind === "video") { x.k = "video"; x.file = "v:" + e.m; x.text = say || said; }
+  else if (e.p) { x.k = "picture"; U.by.set("p:" + x.id, e.p); x.file = "p:" + x.id; }
+  else if (m && !say) x.text = UC.P.written(m) || UC.P.text(m.title) || "";
+  U.ids.set(e, x); return x;
+}
+function uniPlainUrl(p) {
+  const x = uniPic(p); if (!x) return null; const q = x[1].cls === 28 ? UC.pics.whole(x[0], x[1]) : UC.pics.sprite(x[0], x[1]), u = q && q.url(Array(3).fill(1)); if (q && !u && q.wait && !q.told) { q.told = true; q.wait.then(() => { if (uniPlainOn()) CHATLOOK.draw(); }); } return u;
+}
+function uniPlainCame(k, e) {
+  const x = uniPlainLine(e); if (!UC.plain.shown || (x.k === "sys" && !x.text)) return; const live = Date.now() - e.at < 5000; CHATLOOK.came(k, x, live);
+  if (document.hidden && live && x.who && !x.me) notifyLines([{ who: uniTitle(k), text: (uniMany(k) ? x.who + ": " : "") + CHATLOOK.brief(x) }]);
+}
+const UPM = {
+  get title() { return "Chats"; }, get lang() { return UC.lang; }, day: "", get read() { return UC.S.read; }, wait: null, end: null, countdown: false,
+  get chats() { return Object.keys(UC.S.log).map((k) => ({ id: k, title: uniTitle(k), group: !!uniMany(k), people: uniMany(k) ? uniIn(k).map(uniName) : [uniName(uniTalk(k).w)], state: uniMany(k) ? "" : uniText(uniState(uniTalk(k).w)) })).sort((a, b) => { const at = (c) => { const l = UC.S.log[c.id]; return l.length ? l[l.length - 1].at : 0; }; return at(b) - at(a); }); },
+  // (every entry is counted, as what was read is a number of entries; one with nothing to show is hidden)
+  log: (k) => (UC.S.log[k] || []).map(uniPlainLine),
+  get typing() { const out = {}; for (const k of Object.keys(UC.S.log)) { const w = uniTyping(k); if (w >= 0) out[k] = uniName(w); } return out; },
+  get asks() {
+    const by = new Map(), U = UC.plain; for (const o of UC.call ? [] : uniOffers()) { const k = o.p.k; if (!by.has(k)) by.set(k, []); by.get(k).push(o); }
+    return [...by].map(([k, l]) => (U.ask && U.ask.p.k === k ? { chat: k, question: UC.P.asked(U.ask.p), choices: null, input: "", offers: l } : { chat: k, question: "", choices: l.map((o) => (o.kind === "type" ? UC.P.asked(o.p) : UC.P.offerText(o))), input: null, own: false, offers: l }));
+  },
+  get look() { return csLook(); },
+  url(f, kind) {
+    if (!f) return null; const i = +f.slice(2); if (f[0] === "s") return kind === "sound" ? f : null; if (f[0] === "p") return uniPlainUrl(UC.plain.by.get(f));
+    const F = UC.plain.films; if (!F.has(i)) { const v = uniVideo(UC.E.fileOf(UC.st.game.media[i])); F.set(i, v ? v.src : null); } return F.get(i);
+  },
+  blob: () => null, face(n) { const w = UC.st.game.people.findIndex((_, x) => uniName(x) === n), p = w >= 0 && (UC.S.pics[w] || UC.st.game.people[w].icon); return p ? uniPlainUrl(p) : null; },
+  // a clip of the build: {at() from 0 to 1, stop()}
+  play(m, done) { let f = 0; const x = uniSpeak(UC.E.fileOf(UC.st.game.media[+m.file.slice(2)]), { tick: (p) => { f = p; }, done }); return { at: () => f, stop: () => x.stop() }; },
+  answer(i, words) {
+    const P = UC.P, U = UC.plain, a = UPM.asks.find((q) => q.chat === CHATLOOK.at); if (!a) return;
+    if (a.input != null) { U.ask = null; P.now = Math.max(P.now, uniNow()); P.answer(words); uniLines(); uniKeep(); uniTick(); CHATLOOK.ask(); return; }
+    const o = a.offers[i]; if (o.kind === "type" || o.kind === "again") { P.now = Math.max(P.now, uniNow()); P.take(o); U.ask = o; CHATLOOK.ask(); } else { uniTake(o, a.choices[i]); CHATLOOK.ask(); }
+  },
+  mark() {}, again() {}, changed() { uniKeep(); }, tap() { if (UC.snd) UC.snd.wake(); },
+  foot: [["Open another story", () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")]],
+  settings() {
+    const p = UC.P.next(), wait = p ? p.due - uniNow() : 0;
+    chatSettings({ more: [
+      UC.langs.length > 1 ? [{ label: "Language", value: uniLangName(UC.lang), page: { title: "Language", groups: () => [UC.langs.map((l) => ({ label: uniLangName(l), picked: l === UC.lang, async pick() { uniKeep(true); await uniStart(UC.S, l); uniKeep(); } }))] } }] : [],
+      [...(wait > 20000 ? [{ label: "Skip the wait", act() { const q = UC.P.next(); if (q) UC.from -= q.due - uniNow(); PANEL.close(); uniTick(); } }] : []),
+        { label: "Start the story again", danger: true, async act() { if (!(await confirmBox("Erase all progress in this story and start again?", "Reset", null, true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); } }],
+    ] });
+  },
+};
 /* CHATS-END */
 
 /* ======================================================================
