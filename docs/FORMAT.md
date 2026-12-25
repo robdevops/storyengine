@@ -2519,7 +2519,7 @@ app's own sound.
 | the player's name | their first name in the chat, else typed |
 | a number to call, a contact to add, a word to find | typed; case and spaces don't matter. After a wrong one it can be skipped: at once where the story has no answer of its own to it, else after three |
 | several things to look at | a choice of "Look at item 1", 2…, and "Go on" once the game allows it |
-| several cameras to look through | a choice of "View 1", 2…, each posting its video as often as it is picked, and "Go on"; the one the story waits for, or "Go on", ends it |
+| several cameras to look through | a choice of "View 1", 2…, each posting its video as often as it is picked, and "Go on"; the one the story waits for, or "Go on", ends it. On Telegram, one post whose video changes in place ([below](#cameras-in-one-post)) |
 | anything drawn, dragged, searched for in a picture or timed | passed, with the line "Puzzle skipped." |
 
 **Side scenes.** Some chapters have scenes with their own screens: a folder
@@ -2543,6 +2543,16 @@ had to show at them. More is read from such scenes:
   top is posted. A text laid over a picture is left out.
 - *A page behind a link.* A page that only shows things is one line in the
   chat with the words on it, and no picture.
+
+<a id="cameras-in-one-post"></a>**Cameras in one post.** Where a post's
+video can be swapped (Telegram, with a signalbot that offers it), the
+cameras are one post: the video of the one shown, the cameras' numbers
+under it with that one highlighted, then "◀ Back", "Next ▶" and "Go on".
+A press, a typed number, "next" or "back" changes the video in that post.
+The camera the story waits for posts what the story shows there once, as
+anywhere else, and the cameras then come again in a new post below it. A
+video that isn't there, or is too large, is said to be so, and the buttons
+still work. /story posts them again, at the camera last shown.
 
 A question the game asks about its own shop or hearts is answered as for
 a player who has bought nothing; an answer the game gives by itself when

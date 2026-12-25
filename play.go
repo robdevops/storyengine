@@ -94,6 +94,7 @@ type play struct {
 	Keyboard   bool          `json:"keyboard,omitempty"` // the DM shows a reply keyboard
 	Outgoing   string        `json:"outgoing,omitempty"` // a player line waiting to be sent
 	KeyMax     int           `json:"keyMax,omitempty"`
+	EditVideo  bool          `json:"editVideo,omitempty"`  // the chat can put another video in a post's place, as last given (noteReader)
 	MaxImages  int           `json:"maxImages,omitempty"`  // the chat's limit of pictures per post, as last given (noteReader); 0 for an older bot's two
 	UsedKeys   bool          `json:"usedKeys,omitempty"`   // this play has shown reply keys
 	ChoiceKeys []string      `json:"choiceKeys,omitempty"` // a text menu's shortcuts saved when they were initials; new menus are a, b, c and set none
@@ -146,6 +147,15 @@ type play struct {
 	// once the reader chose to go on without them.
 	Media   string `json:"media,omitempty"`
 	NoMedia bool   `json:"noMedia,omitempty"`
+	// Views is set while the choices are views to look round at
+	// (story.Views), and View the one last shown, from 1, 0 for none yet;
+	// Look is the one to show once its clip is read, and ViewClip whether
+	// their post shows a clip (views.go).
+	Views     *story.Views `json:"views,omitempty"`
+	View      int          `json:"view,omitempty"`
+	Look      int          `json:"look,omitempty"`
+	ViewClip  bool         `json:"viewClip,omitempty"`
+	lookSince time.Time    // when Look began to wait: not kept
 	// mediaSeen is the chapter, from 1, whose videos were seen to be
 	// there, those of the one after it then asked for.
 	mediaSeen int
@@ -180,7 +190,7 @@ func noteReader(c *addon.Context, p *play) {
 	if c == nil || p == nil {
 		return
 	}
-	p.MaxImages = cmp.Or(c.MaxImages, p.MaxImages)
+	p.MaxImages, p.EditVideo = cmp.Or(c.MaxImages, p.MaxImages), c.EditVideo
 	if n := (readerNames{name: answerText(c.Name), handle: handleText(c.Handle)}); n != (readerNames{}) {
 		p.reader = n
 	}
@@ -768,6 +778,7 @@ func (s *server) applyRenderLocked(st *story.Story, p *play, m *mapState, r stor
 	p.PictureDecision, p.Unnamed = r.Decision, false
 	p.SpeechKeys, p.ChoiceKeys = nil, nil
 	p.Lines, p.Choices, p.Input, p.Open, p.Ask, p.AskPost, p.AskText, p.Offer = playLines(r), r.Choices, r.Input, false, "", "", "", ""
+	p.setViews(r.Views)
 	p.Lines = s.mapLinesLocked(st, p, m)
 	if own := len(r.Lines); own > 1 || own == 1 && !r.OwnBusy { // the speaker of its last line, its own busy line aside
 		p.Speaker = r.Speaker
@@ -1745,7 +1756,7 @@ func (s *server) wantKeys(p *play) []string {
 	if p.Open && p.Outgoing != "" {
 		return []string{p.Outgoing}
 	}
-	if !p.Open || len(p.Choices) == 0 || p.Input != nil || p.PictureOffer != nil {
+	if !p.Open || len(p.Choices) == 0 || p.Input != nil || p.PictureOffer != nil || s.viewsLocked(p) {
 		return nil
 	}
 	if s.hasOutgoingMenu(p) {
@@ -1884,6 +1895,15 @@ func (s *server) offerLocked(chat string, p *play, ask string, images ...addon.I
 	p.AskedAt, p.Reminded = s.clock.Now(), 0 // its reminders count from now
 	if ask != "" {
 		p.Ask = ask
+	}
+	if s.viewsLocked(p) {
+		if len(images) > 0 { // its post shows a clip
+			s.postLocked(p, addon.Op{Op: "post", Chat: chat, Text: p.Ask, Images: images})
+			p.Ask = ""
+		}
+		p.AskPost, p.AskText = "", ""
+		s.lookLocked(chat, p, max(p.View, 1))
+		return
 	}
 	p.SpeechKeys = s.speechOptions(p)
 	keyboard := len(s.wantKeys(p)) > 0
@@ -2137,6 +2157,9 @@ func (s *server) armLocked(chat string, p *play) {
 	due := p.Due
 	if p.Open {
 		due = s.remindAtLocked(p)
+		if p.Look > 0 {
+			due = p.Due
+		}
 		if p.Media == mediaWaits {
 			due = s.clock.Now().Add(mediaPoll)
 		}
@@ -2211,6 +2234,13 @@ func (s *server) tick(chat string) {
 		if changed {
 			s.save()
 		}
+		return
+	}
+	if p.Open && p.Look > 0 {
+		s.showViewLocked(chat, p, now)
+		s.armLocked(chat, p)
+		s.mu.Unlock()
+		s.save()
 		return
 	}
 	if p.Open {
@@ -3194,6 +3224,9 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 		if n == 0 {
 			n = plainPick(text, p.Choices, p.ChoiceKeys)
 		}
+		if n == 0 && s.viewsLocked(p) {
+			n = p.viewWord(text)
+		}
 		if n > 0 {
 			if keyboardChoice && !sentReply {
 				if _, why := s.chooseLocked(c, p.Step, n, true); why != "" {
@@ -3375,6 +3408,8 @@ func (s *server) hintLocked(chat string, p *play) {
 	}
 	text := "↑ Pick one of the choices above, or type its letter."
 	switch {
+	case s.viewsLocked(p):
+		text = "↑ Pick a number above, or type it, or next, back or go on."
 	case p.Input != nil:
 		text = "↑ Type your answer to the question above."
 	case !p.Buttons:
@@ -3689,6 +3724,9 @@ func (s *server) pickCommand(_ context.Context, c *addon.Context, raw json.RawMe
 	n := -1 // not a choice: chooseLocked says which there are
 	if ch := s.chats[c.Chat]; ch != nil && ch.Play != nil {
 		n = choiceOf(arg, len(ch.Play.Choices), ch.Play.ChoiceKeys)
+		if n == 0 && s.viewsLocked(ch.Play) {
+			n = ch.Play.viewWord(arg)
+		}
 	}
 	if strings.TrimSpace(arg) == "" {
 		s.mu.Unlock()
@@ -3820,10 +3858,10 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 			return addon.Text(why), nil
 		}
 		return s.renew(watch, addon.Result{}), nil
-	case kind == pastPress:
+	case kind == pastPress || kind == turnPress:
 		// A question's choice: the open question's, or a past one's.
 		var run, step, n int
-		if k, err := fmt.Sscanf(a.Press, pastPress+".%d.%d.%d", &run, &step, &n); k != 3 || err != nil || a.Press != choiceData(run, step, n) {
+		if k, err := fmt.Sscanf(a.Press, kind+".%d.%d.%d", &run, &step, &n); k != 3 || err != nil || a.Press != kind+strings.TrimPrefix(choiceData(run, step, n), pastPress) {
 			return addon.Text("That button is out of date."), nil
 		}
 		s.mu.Lock()
@@ -4018,6 +4056,16 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 	choice := p.Choices[n-1]
 	now := s.clock.Now()
 	p.Active = now
+	if s.viewsLocked(p) {
+		if n <= len(p.Views.Clips) && n-1 != p.Views.Counts { // its clip is all it shows
+			s.lookLocked(c.Chat, p, n)
+			return choice.Text, ""
+		}
+		p.Look, p.Due = 0, time.Time{}
+	}
+	if p.Views != nil && n <= len(p.Views.Clips) {
+		p.View = n
+	}
 	// The question's buttons show the choice made.
 	if offer := p.PictureOffer; offer != nil {
 		s.markButtonLocked(c.Chat, p, addon.Button{Label: chosenLabel(p.Choices, n), Data: "done",

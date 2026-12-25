@@ -113,6 +113,19 @@ type Result struct {
 	// place in Lines (see Draft): their Lines are the text as it stands.
 	// Only a Story with Drafts has them.
 	Drafts map[int]Draft `json:",omitempty"`
+	// Views says that Choices are views to look round at, and one that
+	// goes on; nil if they aren't.
+	Views *Views `json:",omitempty"`
+}
+
+// Views is a Result's Choices that are views to look at, in any order and
+// as often as the reader likes, but for the last, which goes on. A chat
+// that can show them otherwise need not take the choice of a view that
+// changes nothing: any but the one Counts names only shows its clip, the
+// same Choices then open again.
+type Views struct {
+	Clips  []Video // what each view shows, in the Choices' order
+	Counts int     // the view the story waits for, from 0
 }
 
 // IncomingPicturePrompt is the chat's label for a picture awaiting consent.

@@ -325,6 +325,9 @@ func TestShows(t *testing.T) {
 			t.Fatalf("%q, videos %v, %v", r.Lines, r.Videos, err)
 		}
 		for _, p := range strings.Fields(x.picks) {
+			if v := r.Views; v == nil || len(v.Clips) != 3 || v.Clips[1] != (story.Video{File: "gate", Text: viewText + "2"}) || v.Counts != 1 && v.Counts != 2 {
+				t.Fatalf("%s: views %+v", x.picks, v)
+			}
 			if len(r.Choices) != 4 || r.Choices[1].Text != viewText+"2" || r.Choices[3].Text != leaveText {
 				t.Fatalf("%s: choices %+v", x.picks, r.Choices)
 			}
