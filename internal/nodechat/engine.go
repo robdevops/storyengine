@@ -286,6 +286,11 @@ func (e *Engine) scan() {
 			sounds[s] = true
 		}
 	}
+	for _, p := range e.g.People {
+		if s := e.picture(p.Face); s != "" {
+			pics[s] = true
+		}
+	}
 	e.pics, e.sounds = slices.Sorted(maps.Keys(pics)), slices.Sorted(maps.Keys(sounds))
 }
 
@@ -377,6 +382,8 @@ type state struct {
 	O map[string][]int `json:"o,omitempty"`
 	P []*lane          `json:"p,omitempty"` // the chats, by when they started
 	I string           `json:"i,omitempty"` // the chat whose typed answer is asked for, with a "+" before
+	H []held           `json:"h,omitempty"` // what the characters' profiles hold, in order
+	K int              `json:"k,omitempty"` // how many of H were held as the chapter started
 }
 
 // lane is one chat's place.
@@ -497,7 +504,11 @@ func (s *state) typed() *lane {
 
 // start is s as its chapter started.
 func (e *Engine) start(s *state) *state {
-	return &state{V: e.digest, E: s.E, N: s.N, B: s.B, R: s.R}
+	h := s.H
+	if s.S {
+		h = h[:min(max(s.K, 0), len(h))]
+	}
+	return &state{V: e.digest, E: s.E, N: s.N, B: s.B, R: s.R, H: slices.Clone(h)}
 }
 
 func (e *Engine) label(i int) string { return "Episode " + strconv.Itoa(i+1) }
@@ -598,6 +609,12 @@ func (e *Engine) step(b []byte, target string, vars story.Vars) (story.Turn, []s
 		if !e.fits(s) || s.D {
 			return fail(errNotState)
 		}
+	}
+	for i := range s.H { // all of the last turn's lines are posted
+		s.H[i].B = 0
+	}
+	if !s.S {
+		s.K = len(s.H)
 	}
 	m := &machine{e: e, ep: &e.eps[s.E], s: s}
 	if name, _ := vars[story.ReaderName].(string); s.N == "" {
@@ -758,6 +775,7 @@ func (m *machine) length(term string) int {
 // chapter's end.
 func (m *machine) run() (story.Turn, []string) {
 	turn := func() story.Turn {
+		m.settled()
 		for _, p := range m.s.P {
 			if len(p.Q) > 0 {
 				p.Due -= m.now
@@ -854,7 +872,7 @@ func (m *machine) over(turn func() story.Turn) (story.Turn, []string) {
 		t.Place = Ending
 		return t, nil
 	}
-	n := &state{V: m.s.V, E: m.s.E + 1, N: m.s.N, B: map[string]int{}, R: map[string]string{}}
+	n := &state{V: m.s.V, E: m.s.E + 1, N: m.s.N, B: map[string]int{}, R: map[string]string{}, H: m.s.H}
 	maps.Copy(n.B, m.s.B)
 	for _, x := range m.s.X {
 		delete(n.B, x)

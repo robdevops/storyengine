@@ -1,0 +1,118 @@
+package main
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/robdevops/storyengine/story"
+)
+
+// keeping is oneTurn whose characters have profiles, once their lines
+// are posted.
+type keeping struct{ oneTurn }
+
+func (keeping) Contacts(state []byte, left int) []story.Contact {
+	if left > 0 {
+		return nil
+	}
+	return []story.Contact{
+		{Name: "Alice Green", Status: "In the garden", Picture: "alice.png",
+			Items: []story.ContactItem{{N: 1, Kind: "picture", Title: "The gate"}, {N: 3, Kind: "voice message"}}},
+		{Name: "Alice Brown"},
+		{Name: "Bob", Items: []story.ContactItem{{N: 2, Kind: "video"}}},
+	}
+}
+
+func (keeping) ContactItem(state []byte, left, n int) (story.Result, bool) {
+	switch n {
+	case 1:
+		return story.Result{Lines: []string{"**Alice Green:**"}, Pictures: map[int]string{0: "gate.png"}}, true
+	case 2:
+		return story.Result{Lines: []string{"**Bob:** [video, not shown here]", "**Bob:** Heard"}, Videos: map[int]story.Video{0: {File: "walk", Text: "**Bob:** [video]", Heard: 1}}}, true
+	case 3:
+		return story.Result{Lines: []string{"**Alice Green:** [voice message, not played here]"}, Audio: map[int]string{0: "hum"},
+			Clips: map[int]story.Clip{0: {Text: "**Alice Green:** [voice message]"}}}, true
+	}
+	return story.Result{}, false
+}
+
+// TestProfileCommand: /story profile and /story evidence tell what the
+// characters are and gave, and post an item again, the play as it was.
+func TestProfileCommand(t *testing.T) {
+	r := videoRig(t, 1<<20, story.Result{}, nil)
+	turn := oneTurn{&chainEngine{version: 1}, story.Result{Lines: []string{"Hi", "Bye"}, Choices: []story.Link{{Text: "Go", Target: story.EngineChoice(0)}}}}
+	st := engineStory("Chat", keeping{turn})
+	st.Picture = &story.Picture{Open: func(string) ([]byte, error) { return []byte(pngA), nil }, Slow: true}
+	st.Videos = &story.Videos{Open: func(string, int64) ([]byte, error) { return madeMP4(time.Second, 1, 0), nil }}
+	st.Sound = &story.Sound{Open: func(string) ([]byte, error) { b, _ := mp3Of(time.Second); return b, nil }}
+	r.restartWith(map[string]*story.Story{"chat": st, "plain": engineStory("Plain", turn)})
+	ask := func(args string) toolResult { return r.story(args, aliceDM, alice, false) }
+
+	if got := words(ask("evidence")); got != statusLine(noStoryText) {
+		t.Errorf("no story: %q", got)
+	}
+	ask("chat")
+	if got := words(ask("profile")); got != "You have no contacts yet." {
+		t.Errorf("before its lines: %q", got)
+	}
+	r.clock.advance(time.Minute)
+	r.ops()
+	before := *r.chatState(aliceDM).Play
+
+	for args, want := range map[string][]string{
+		"profile":             {"**Contacts**", "Alice Green (2)", "Alice Brown\n", "Bob (1)"},
+		"profile alice":       {"Which one: Alice Green, Alice Brown?"},
+		"profile Carol":       {"You know nobody by that name yet."},
+		"Profile alice green": {"**Alice Green**\nIn the garden", "1. picture: The gate", "3. voice message"},
+		"evidence":            {"1. picture: The gate (Alice Green)\n2. video (Bob)\n3. voice message (Alice Green)"},
+		"evidence 9":          {"There is no evidence with that number."},
+		"evidence x":          {"There is no evidence with that number."},
+	} {
+		res := ask(args)
+		for _, w := range want {
+			if !strings.Contains(res.Content[0].Text, w) {
+				t.Errorf("%s: no %q in %q", args, w, res.Content[0].Text)
+			}
+		}
+		if pic := len(res.Content) == 2 && res.Content[1].Type == "image"; pic != (args == "Profile alice green") {
+			t.Errorf("%s: content %+v", args, res.Content)
+		}
+	}
+	if res := ask("evidence 1"); len(res.Content) != 2 || res.Content[0].Text != "**Alice Green:**" || res.Content[1].Data == "" {
+		t.Errorf("the picture: %+v", res.Content)
+	}
+	if ops := r.ops(); len(ops) != 0 {
+		t.Errorf("posts %+v", ops)
+	}
+	res := ask("evidence 2")
+	if ops := r.ops(); len(res.Content) != 0 || len(ops) != 1 || ops[0].Video == nil || ops[0].Text != "**Bob:** [video]" {
+		t.Errorf("the video: %+v, %+v", res, ops)
+	}
+	res = ask("evidence #3")
+	if ops := r.ops(); len(res.Content) != 0 || len(ops) != 1 || ops[0].Audio == nil || ops[0].Text != "**Alice Green:** [voice message]" {
+		t.Errorf("the voice message: %+v, %+v", res, ops)
+	}
+	if after := r.chatState(aliceDM).Play; after.Step != before.Step || after.Run != before.Run || after.Open != before.Open || !slices.Equal(after.State, before.State) {
+		t.Errorf("the play changed: %+v", after)
+	}
+	ask("plain")
+	if got := words(ask("evidence")); got != noProfilesText {
+		t.Errorf("a story without: %q", got)
+	}
+}
+
+// TestEvidenceLatest: a long list shows its latest, all of it on asking.
+func TestEvidenceLatest(t *testing.T) {
+	var x story.Contact
+	x.Name = "Bob"
+	for i := range evidenceShown + 5 {
+		x.Items = append(x.Items, story.ContactItem{N: i + 1, Kind: "link", Title: fmt.Sprint("Page ", i+1)})
+	}
+	short, all := evidenceText([]story.Contact{x}, evidenceShown), evidenceText([]story.Contact{x}, 0)
+	if strings.Contains(short, "Page 5 ") || !strings.Contains(short, "6. link: Page 6 (Bob)") || !strings.Contains(short, "lists 5 more") || !strings.Contains(all, "1. link: Page 1 (Bob)") {
+		t.Errorf("%s\n\n%s", short, all)
+	}
+}

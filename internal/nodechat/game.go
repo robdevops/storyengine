@@ -204,6 +204,7 @@ type Call struct {
 	Int                 int
 	Bool                bool
 	Who                 int     // the character the component is of, -1 for none
+	Whom, Pack          int     // the character and the media package the call gives, -1 for none
 	On                  Contact // the data the call gives
 }
 
@@ -213,6 +214,12 @@ type Person struct {
 	Name  string // its name's term
 	Speed float64
 	Icon  Pic
+	// Face and Status are the picture and status, a term, of their
+	// profile till they change them, and Public whether it is open to all
+	// from the start.
+	Face   Pic
+	Status string
+	Public bool
 }
 
 // Pic is a sprite of the build: the file its reference is from.

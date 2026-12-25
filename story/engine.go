@@ -96,6 +96,30 @@ type RunResult struct {
 	Counts map[string]int
 }
 
+// Keeper is an Engine whose characters have profiles: who they are now,
+// and what they gave, to look at again. left is how many lines of the
+// state's turn are still to be posted: what comes with them isn't told.
+type Keeper interface {
+	// Contacts are the characters met, in order.
+	Contacts(state []byte, left int) []Contact
+	// ContactItem is item n of a Contact, as its lines, false for none.
+	ContactItem(state []byte, left, n int) (Result, bool)
+}
+
+// Contact is a character's profile. Picture is as Result.Pictures name
+// one, "" for none.
+type Contact struct {
+	Name, Status, Picture string
+	Items                 []ContactItem
+}
+
+// ContactItem is one thing a character gave: N counts them over all the
+// contacts, by when they came.
+type ContactItem struct {
+	N           int
+	Kind, Title string // "picture", say, and what it is called, "" for nothing
+}
+
 // The tokens every Engine takes as Step's target, besides a choice's
 // ("\x01c<i>") and a mark's ("\x01day<N>"), and the Place of an end that
 // is no ending. They start with a control character no story has, so they

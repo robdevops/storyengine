@@ -302,7 +302,8 @@ func (r *reader) person(o *object) int {
 	i := len(r.g.People)
 	r.people[o.key] = i
 	r.g.People = append(r.g.People, Person{Ref: str(v, "yedName"), Name: str(v, "gameName"),
-		Speed: num(v, "writingSpeedModi"), Icon: pic(o.key.f, field(v, "defaultIcon").PPtr)})
+		Speed: num(v, "writingSpeedModi"), Icon: pic(o.key.f, field(v, "defaultIcon").PPtr),
+		Face: pic(o.key.f, field(v, "defaultProfilePic").PPtr), Status: str(v, "defaultStatus"), Public: field(v, "publicProfile").Bool})
 	return i
 }
 
@@ -676,7 +677,7 @@ func (r *reader) calls(f *unity.SFile, v layout.Value) []Call {
 	for _, c := range field(v, "m_PersistentCalls", "m_Calls").Items {
 		a := field(c, "m_Arguments")
 		x := Call{Method: str(c, "m_MethodName"), Text: str(a, "m_StringArgument"),
-			Int: int(num(a, "m_IntArgument")), Bool: field(a, "m_BoolArgument").Bool, Who: -1}
+			Int: int(num(a, "m_IntArgument")), Bool: field(a, "m_BoolArgument").Bool, Who: -1, Whom: -1, Pack: -1}
 		if o := r.at(f, field(c, "m_Target").PPtr); o != nil {
 			x.Class, x.Ref = o.s.Class, o.ref()
 			if x.Class == "ChangeIngameCharNameHandler" {
@@ -686,7 +687,7 @@ func (r *reader) calls(f *unity.SFile, v layout.Value) []Call {
 			}
 		}
 		if o := r.at(f, field(a, "m_ObjectArgument").PPtr); o != nil {
-			x.On = r.data(o)
+			x.On, x.Whom, x.Pack = r.data(o), r.person(o), r.pack(o)
 		}
 		out = append(out, x)
 	}

@@ -385,6 +385,13 @@ by the shape of the app's code and layouts, never by a game's names:
   alone, once it is open; "The map isn't available yet." before, "This
   story has no map." in a story without one, and "No story is on.
   /story lists them." after an ending. It changes nothing in the play.
+- **`/story profile` and `/story evidence`:** what a story that keeps it
+  (docs/FORMAT.md, node components) records about each contact. A name can
+  be a part of one, from the start of a word; one that fits several
+  contacts asks which. The numbers count what was given in the order it
+  came, so one stays the same as more comes. What is in lines still to
+  be posted isn't shown. A story whose title starts with either word
+  still starts by its title. They change nothing in the play.
 - **Drawing:** the screen's layout as a phone in portrait shows it, 411
   by 820 dp, 1080 pixels across: `FrameLayout`s stacked in one cell,
   `LinearLayout`s in a row or a column by weight, margins, padding,

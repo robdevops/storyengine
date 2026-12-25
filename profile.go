@@ -1,0 +1,317 @@
+package main
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/robdevops/signalbot/addon"
+	"github.com/robdevops/storyengine/story"
+)
+
+// /story profile and /story evidence look again at what the characters
+// of a story that keeps it (story.Keeper) have said of themselves and
+// sent. They change nothing in the play.
+
+const (
+	noProfilesText = "This story has no contact profiles."
+	noItemsText    = "Nobody has sent you anything to keep yet."
+	evidenceShown  = 40 // how many of the latest /story evidence lists
+)
+
+// profileWord splits /story's text name into profile or evidence and
+// what follows, "" for a text that is neither.
+func profileWord(name string) (word, rest string) {
+	word, rest, _ = strings.Cut(name, " ")
+	switch strings.ToLower(word) {
+	case "profile", "profiles":
+		return "profile", strings.TrimSpace(rest)
+	case "evidence":
+		return "evidence", strings.TrimSpace(rest)
+	}
+	return "", ""
+}
+
+// profileAskedLocked reports whether /story's text name asks for a
+// profile or the evidence, and isn't a story's title. s.mu is held.
+func (s *server) profileAskedLocked(ch *chat, name string) bool {
+	word, rest := profileWord(name)
+	if word == "" || rest == "" {
+		return word != ""
+	}
+	id, _, _ := s.resolveLocked(ch, name)
+	return id == ""
+}
+
+// profileCommand is /story profile and /story evidence in c's chat, ch.
+// s.mu is held, and let go.
+func (s *server) profileCommand(c *addon.Context, ch *chat, name string) addon.Result {
+	word, rest := profileWord(name)
+	watch := s.watchLocked(c.Chat)
+	p := ch.Play
+	if p == nil {
+		s.mu.Unlock()
+		return s.renew(watch, addon.Text(statusLine(noStoryText)))
+	}
+	id, st, state, left := p.Story, s.stories[p.Story], slices.Clone(p.State), len(p.Lines)
+	s.mu.Unlock()
+	k := keeperOf(st)
+	if k == nil || state == nil {
+		return s.renew(watch, addon.Text(noProfilesText))
+	}
+	people := k.Contacts(state, left)
+	switch {
+	case word == "evidence" && (rest == "" || strings.EqualFold(rest, "all")):
+		most := evidenceShown
+		if rest != "" {
+			most = 0
+		}
+		return s.renew(watch, addon.Text(evidenceText(people, most)))
+	case word == "evidence":
+		n, err := strconv.Atoi(strings.TrimPrefix(rest, "#"))
+		r, ok := k.ContactItem(state, left, n)
+		if err != nil || !ok {
+			return s.renew(watch, addon.Text("There is no evidence with that number. /story evidence lists it."))
+		}
+		return s.renew(watch, s.itemResult(c.Chat, id, st, r))
+	case rest == "":
+		return s.renew(watch, addon.Text(profilesText(people)))
+	}
+	i, why := contactNamed(people, rest)
+	if why != "" {
+		return s.renew(watch, addon.Text(why))
+	}
+	x := people[i]
+	res := addon.Text(profileText(x))
+	if img, ok := s.pictureNow(id, st, x.Picture); ok {
+		res.Content = append(res.Content, addon.Content{Type: "image", Data: img.Data, MimeType: img.MimeType})
+	}
+	return s.renew(watch, res)
+}
+
+// keeperOf is st's engine as a story.Keeper, built if it isn't yet; nil
+// if it is none.
+func keeperOf(st *story.Story) story.Keeper {
+	if st == nil {
+		return nil
+	}
+	e := st.Engine
+	if l, ok := e.(*lazyEngine); ok {
+		var err error
+		if e, err = l.wait(); err != nil {
+			return nil
+		}
+	}
+	k, _ := e.(story.Keeper)
+	return k
+}
+
+// contactNamed is the place in people of the one called name: exactly,
+// or else the single contact with a word of the name starting so; if none, the reason.
+func contactNamed(people []story.Contact, name string) (int, string) {
+	name = strings.ToLower(unquote(name))
+	var some []int
+	for i, x := range people {
+		full := strings.ToLower(x.Name)
+		if full == name {
+			return i, ""
+		}
+		if strings.Contains(" "+full, " "+name) {
+			some = append(some, i)
+		}
+	}
+	switch len(some) {
+	case 0:
+		return 0, "You know nobody by that name yet. /story profile lists your contacts."
+	case 1:
+		return some[0], ""
+	}
+	var names []string
+	for _, i := range some {
+		names = append(names, people[i].Name)
+	}
+	return 0, "Which one: " + strings.Join(names, ", ") + "?"
+}
+
+// profilesText lists the contacts, with how many things each has given.
+func profilesText(people []story.Contact) string {
+	if len(people) == 0 {
+		return "You have no contacts yet."
+	}
+	out := []string{bold("Contacts")}
+	for _, x := range people {
+		l := x.Name
+		if n := len(x.Items); n > 0 {
+			l += fmt.Sprintf(" (%d)", n)
+		}
+		out = append(out, l)
+	}
+	return strings.Join(append(out, "", "/story profile NAME shows one."), "\n")
+}
+
+// profileText is one contact's profile.
+func profileText(x story.Contact) string {
+	out := []string{bold(x.Name)}
+	if x.Status != "" {
+		out = append(out, x.Status)
+	}
+	if len(x.Items) > 0 {
+		out = append(out, "")
+		for _, it := range x.Items {
+			out = append(out, itemText(it))
+		}
+		out = append(out, "", "/story evidence NUMBER shows one again.")
+	}
+	return strings.Join(out, "\n")
+}
+
+// itemText is an item's line in a list.
+func itemText(it story.ContactItem) string {
+	l := fmt.Sprintf("%d. %s", it.N, it.Kind)
+	if it.Title != "" {
+		l += ": " + clamp(it.Title, 60)
+	}
+	return l
+}
+
+// evidenceText lists what was given, as it came, with who gave it: the
+// latest most, or all if that is 0.
+func evidenceText(people []story.Contact, most int) string {
+	type from struct {
+		story.ContactItem
+		name string
+	}
+	var all []from
+	for _, x := range people {
+		for _, it := range x.Items {
+			all = append(all, from{it, x.Name})
+		}
+	}
+	if len(all) == 0 {
+		return noItemsText
+	}
+	slices.SortFunc(all, func(a, b from) int { return a.N - b.N })
+	out := []string{bold("Evidence")}
+	if n := len(all) - most; most > 0 && n > 0 {
+		out = append(out, fmt.Sprintf("(The latest %d. /story evidence all lists %d more.)", most, n))
+		all = all[n:]
+	}
+	for _, it := range all {
+		out = append(out, itemText(it.ContactItem)+" ("+it.name+")")
+	}
+	return strings.Join(append(out, "", "/story evidence NUMBER shows one again."), "\n")
+}
+
+// itemResult posts r, an item of story id, again in chat: its first
+// text and picture as the answer, and a clip, a video and the rest as
+// posts of their own.
+func (s *server) itemResult(chat, id string, st *story.Story, r story.Result) addon.Result {
+	var res addon.Result
+	lines := playLines(r)
+	for i := 0; i < len(lines); i++ {
+		text, _, pic, name, vid := lineSplit(lines[i])
+		text, _ = linePlayer(text)
+		text, _ = lineSystem(text)
+		op := addon.Op{Op: "post", Chat: chat}
+		if vid != nil {
+			v, why := s.videoNow(id, st, vid.File)
+			if why != "" {
+				return addon.Text(why)
+			}
+			if op.Video = v; v != nil {
+				text, pic = vid.Text, ""
+				i += vid.Heard
+			}
+		}
+		if name != "" {
+			if a, ok := s.clipNow(id, st, name); ok {
+				op.Audio = &a
+				if t := lineClip(lines[i]).Text; t != "" {
+					text = t
+				}
+			}
+		}
+		op.Text = styled(text)
+		if img, ok := s.pictureNow(id, st, pic); ok {
+			op.Images = []addon.Image{img}
+		}
+		if len(res.Content) == 0 && op.Audio == nil && op.Video == nil {
+			if op.Text != "" {
+				res.Content = append(res.Content, addon.Content{Type: "text", Text: op.Text})
+			}
+			for _, img := range op.Images {
+				res.Content = append(res.Content, addon.Content{Type: "image", Data: img.Data, MimeType: img.MimeType})
+			}
+			continue
+		}
+		s.mu.Lock()
+		s.queue(op)
+		s.mu.Unlock()
+	}
+	return res
+}
+
+// pictureNow is the picture file of story id, st, read now if it isn't
+// kept; false without one, or when reading fails.
+func (s *server) pictureNow(id string, st *story.Story, file string) (addon.Image, bool) {
+	if file == "" || st.Picture == nil || st.Picture.Open == nil {
+		return addon.Image{}, false
+	}
+	key := id + "\x00" + file
+	s.mu.Lock()
+	img, ok := s.pictures[key]
+	s.mu.Unlock()
+	if !ok {
+		b, err := st.Picture.Open(file)
+		img = s.pictureOf(id, file, b, err)
+		s.mu.Lock()
+		s.keepPictureLocked(key, img)
+		s.mu.Unlock()
+	}
+	return img, img.Data != ""
+}
+
+// clipNow is the clip name of story id, st, read now if it isn't kept:
+// false when the bot takes no such clip.
+func (s *server) clipNow(id string, st *story.Story, name string) (addon.Audio, bool) {
+	if st.Sound == nil {
+		return addon.Audio{}, false
+	}
+	key := id + "\x00" + name
+	s.mu.Lock()
+	x, ok := s.clips.kept[key]
+	s.mu.Unlock()
+	if !ok {
+		b, err := st.Sound.Open(name)
+		x = s.clipOf(id, b, err)
+		s.mu.Lock()
+		s.keepClipLocked(key, x)
+		s.mu.Unlock()
+	}
+	if !s.clipTaken(x) {
+		return addon.Audio{}, false
+	}
+	return *x.audio, true
+}
+
+// videoNow is the video file of story id, st, read now: nil if it can't
+// be posted, and why if it is only not its turn (videoTurnLocked).
+func (s *server) videoNow(id string, st *story.Story, file string) (*addon.Video, string) {
+	if st.Videos == nil || st.Videos.Open == nil || s.srv.Video() <= 0 {
+		return nil, ""
+	}
+	s.mu.Lock()
+	if !s.videoTurnLocked("", s.clock.Now()) {
+		s.mu.Unlock()
+		return nil, "Busy with another video. Please retry shortly."
+	}
+	s.videos.busy = true
+	s.mu.Unlock()
+	b, err := st.Videos.Open(file, int64(s.srv.Video()))
+	v, _ := s.videoOf(id, b, err)
+	s.mu.Lock()
+	s.videos.busy = false
+	s.mu.Unlock()
+	return v, ""
+}

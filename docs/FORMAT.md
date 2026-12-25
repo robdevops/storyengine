@@ -2444,6 +2444,17 @@ that puzzle is passed.
 package lacks, as those a game downloads later, is a line that says so.
 storyengine downloads nothing.
 
+**Profiles.** The play keeps whom the reader has met, by a message or an
+event, and what each gave: media sent in a chat or put on their profile.
+`/story profile` shows a contact's name, picture and status, first the
+character's own (`defaultProfilePic`, `defaultStatus`), then the latest
+the story gave, and their things; `/story evidence` lists everyone's.
+What an event's call puts on a profile without a word
+(`SetPackageViaContainer`) is there with no line in the chat, once the
+profile is public (`publicProfile`, `SetCharacterProfilePublic`), and
+goes with `RemovePackageViaContainer`. A rewind takes them back to what
+they were there.
+
 **Videos.** A video in a message, a call or a profile is posted as one,
 from one of two places the build names for it: the package's
 `StreamingAssets`, or a folder `media` in the game's folder, beside the

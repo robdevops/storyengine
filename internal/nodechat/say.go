@@ -142,6 +142,7 @@ func (m *machine) say(p *lane, n *Node) {
 	if text == "" {
 		return
 	}
+	m.met(n.Who)
 	_, typing := m.times(p, n)
 	m.line(m.by(p.K, n.Who)+text, typing)
 }
@@ -275,9 +276,16 @@ func (m *machine) event(p *lane, x item, ev *Event) {
 		}
 	case EventStory:
 		if i, ok := m.e.media[ev.Arg]; ok {
-			m.profile(ev.Who, &m.e.g.Media[i])
+			x := &m.e.g.Media[i]
+			who := ev.Who
+			if who < 0 {
+				who = x.Who
+			}
+			m.sent(who, x)
+			m.profile(ev.Who, x)
 		}
 	case EventNewContact:
+		m.met(ev.Who)
 		term, ours := "Scripted/CharAddsPlayerFormat", "{0} added you."
 		if x.Prev >= 0 && m.ep.Nodes[x.Prev].Kind == Reply {
 			term, ours = "Scripted/PlayerAddsCharFormat", "You added {0}."
@@ -305,6 +313,7 @@ func (m *machine) event(p *lane, x item, ev *Event) {
 			m.own(m.format("Scripted/NotDeliveredMsgFormat", "Not delivered to {0}.", partner))
 		}
 	case EventGeneric:
+		m.quiet(m.ep.Events[ev.Arg])
 		for _, c := range m.ep.Events[ev.Arg] {
 			switch {
 			case c.Method == "ChangeIngameCharName" && c.Text != "" && c.Who >= 0:
@@ -319,8 +328,15 @@ func (m *machine) event(p *lane, x item, ev *Event) {
 	}
 }
 
-// media posts media package x, sent in chat p by who, -1 for the player.
+// media posts media package x, sent in chat p by who, -1 for the player,
+// and keeps it.
 func (m *machine) media(p *lane, who int, x *Media) {
+	m.sent(who, x)
+	m.post(p, who, x)
+}
+
+// post posts media package x, sent in chat p by who, -1 for the player.
+func (m *machine) post(p *lane, who int, x *Media) {
 	f := m.e.fileOf(x)
 	by := m.by(p.K, who)
 	if who < 0 {
@@ -350,7 +366,7 @@ func (m *machine) media(p *lane, who int, x *Media) {
 			m.show(i, f.Pic)
 		}
 		for _, j := range x.Parts {
-			m.media(p, who, &m.e.g.Media[j])
+			m.post(p, who, &m.e.g.Media[j])
 		}
 	}
 	if who < 0 && i >= 0 {
@@ -512,6 +528,7 @@ var skipped = map[string]bool{
 func (m *machine) callback(p *lane, x item, n *Node) {
 	z := m.ep.puzzle(n)
 	c := m.ep.contact(n)
+	m.quiet(c.Start)
 	yes := true
 	switch {
 	case z.kind == asksName && m.s.N != "":

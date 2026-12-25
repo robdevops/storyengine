@@ -913,6 +913,7 @@ func (s *server) installLocked(c *addon.Context, ch *chat, p *play) {
 // /story rewind goes back to the last
 // checkpoint reached, and /story rewind <label> to the one so labelled;
 // /story map shows the map of the story on, if it has one (mapCommand),
+// /story profile and /story evidence its contacts (profileCommand),
 // and /story status a parser game's status line (ifStatusText). A
 // story is named by its id or its title, a language code after the title
 // starting it in that language, and setting the chat's; /story start
@@ -1034,6 +1035,8 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		return s.renew(watch, addon.Text(text)), nil
 	case arg == "map":
 		return s.mapCommand(c, ch), nil
+	case s.profileAskedLocked(ch, name):
+		return s.profileCommand(c, ch, name), nil
 	case s.statusAskedLocked(ch, name, arg): // a parser game's status line
 		var text string
 		switch {
@@ -1285,7 +1288,8 @@ var stopWords = map[string]bool{"stop": true, "cancel": true, "quit": true, "end
 
 // subcommand reports whether arg, /story's lower-cased, is one of its
 // own commands rather than a story's name: list, stop and its other
-// words, restart, rewind with or without a label, the paces, and map.
+// words, restart, rewind with or without a label, the paces, map, and
+// profile and evidence.
 // status is one too unless a story is called that: statusAskedLocked.
 func subcommand(arg string) bool {
 	switch {
@@ -1294,7 +1298,12 @@ func subcommand(arg string) bool {
 	case arg == "fast" || arg == "normal" || arg == "slow" || arg == "map":
 		return true
 	}
-	return false
+	word, rest := profileWord(arg)
+	if word == "evidence" && rest != "" {
+		_, err := strconv.Atoi(strings.TrimPrefix(rest, "#"))
+		return err == nil || rest == "all"
+	}
+	return word != "" && rest == ""
 }
 
 // statusAskedLocked reports whether /story's text name, arg lower-cased,

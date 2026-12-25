@@ -23,6 +23,10 @@ To write a story of your own, start with [Write a chat story](docs/AUTHORS.md).
 /story reset name    erase all progress for the named game in this DM
 /story fast          fast mode, once you've reached an ending (/story normal ends it)
 /story map           show the story's map, once it opens (stories whose app has one)
+/story profile       list your contacts (stories whose app keeps profiles)
+/story profile Alice show a contact's picture, status and what they gave you
+/story evidence      list what you've been given, the latest 40 (all with "all")
+/story evidence 3    show one of those again, by its number
 /story status        show a parser game's status line
 /story stop          stop the story (also /story end, /story cancel, /story quit)
 /pick b              choose option b
@@ -167,6 +171,11 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   `/story map` shows it at any time once it is open; before, it says
   "The map isn't available yet.", and in a story with none, "This story
   has no map."
+- **Profiles and evidence:** a story whose app keeps a profile for each
+  contact, with what they sent you, has them in the chat too:
+  `/story profile` and `/story evidence` list them, and post a picture,
+  video or voice message again by its number. In other stories they
+  say "This story has no contact profiles."
 - **Buttons:** a press that can't be done, such as of a choice that has
   passed, says why for a moment, to whoever pressed it; one that works
   says nothing. Buttons keep working after signalbot restarts.
