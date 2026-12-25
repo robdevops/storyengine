@@ -20,6 +20,68 @@ const (
 	evidenceShown  = 40 // how many of the latest /story evidence lists
 )
 
+// keepTexts are the lines posted when /story profile and /story evidence
+// first have something to show, by those words.
+var keepTexts = map[string]string{
+	"profile":  "[command unlocked: /story profile shows your contacts]",
+	"evidence": "[command unlocked: /story evidence shows what you've been sent]",
+}
+
+// linesLeft is how many of the story's own lines p has yet to post.
+func (p *play) linesLeft() int {
+	n := 0
+	for _, l := range p.Lines {
+		if l != keepTexts["profile"] && l != keepTexts["evidence"] {
+			n++
+		}
+	}
+	return n
+}
+
+// keptNowLocked is which of /story profile and /story evidence have
+// something to show in p, by what it has posted: nil while its engine
+// isn't built. s.mu is held.
+func (s *server) keptNowLocked(p *play) (words []string) {
+	st := s.stories[p.Story]
+	if st == nil || p.State == nil {
+		return nil
+	}
+	e := st.Engine
+	if l, ok := e.(*lazyEngine); ok {
+		e = l.built()
+	}
+	k, _ := e.(story.Keeper)
+	if k == nil {
+		return nil
+	}
+	people := k.Contacts(p.State, p.linesLeft())
+	if len(people) > 0 {
+		words = append(words, "profile")
+	}
+	if slices.ContainsFunc(people, func(x story.Contact) bool { return len(x.Items) > 0 }) {
+		words = append(words, "evidence")
+	}
+	return words
+}
+
+// keepsUnlockedLocked queues, first in p's lines and so ahead of any menu,
+// the notice of each command unlocked by line, which has just left p's
+// lines to be posted. Each notice comes once a play, and none follows a
+// player line, which chat apps can leave for the reader to type. s.mu is held.
+func (s *server) keepsUnlockedLocked(p *play, line string) {
+	text, _, _, _, _ := lineSplit(line)
+	if _, mine := linePlayer(text); mine || len(p.Told) == len(keepTexts) {
+		return
+	}
+	var add []string
+	for _, w := range s.keptNowLocked(p) {
+		if !slices.Contains(p.Told, w) {
+			p.Told, add = append(p.Told, w), append(add, keepTexts[w])
+		}
+	}
+	p.Lines = slices.Insert(p.Lines, 0, add...)
+}
+
 // profileWord splits /story's text name into profile or evidence and
 // what follows, "" for a text that is neither.
 func profileWord(name string) (word, rest string) {
@@ -54,7 +116,7 @@ func (s *server) profileCommand(c *addon.Context, ch *chat, name string) addon.R
 		s.mu.Unlock()
 		return s.renew(watch, addon.Text(statusLine(noStoryText)))
 	}
-	id, st, state, left := p.Story, s.stories[p.Story], slices.Clone(p.State), len(p.Lines)
+	id, st, state, left := p.Story, s.stories[p.Story], slices.Clone(p.State), p.linesLeft()
 	s.mu.Unlock()
 	k := keeperOf(st)
 	if k == nil || state == nil {

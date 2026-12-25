@@ -55,11 +55,21 @@ func TestProfileCommand(t *testing.T) {
 		t.Errorf("no story: %q", got)
 	}
 	ask("chat")
+	told := 0
 	if got := words(ask("profile")); got != "You have no contacts yet." {
 		t.Errorf("before its lines: %q", got)
 	}
 	r.clock.advance(time.Minute)
-	r.ops()
+	var posts []string
+	for _, op := range r.ops() {
+		posts = append(posts, op.Text)
+		if strings.Contains(op.Text, "command unlocked: ") {
+			told++
+		}
+	}
+	if n := len(posts); told != 2 || posts[0] != "**Alice:** Hi" || posts[1] != "**Alice:** Bye" || !strings.HasPrefix(posts[2], "_[") || !strings.HasPrefix(posts[n-1], styled(keepTexts["evidence"])) {
+		t.Errorf("unlocked: %q", posts)
+	}
 	before := *r.chatState(aliceDM).Play
 
 	for args, want := range map[string][]string{

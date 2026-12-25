@@ -391,7 +391,10 @@ by the shape of the app's code and layouts, never by a game's names:
   contacts asks which. The numbers count what was given in the order it
   came, so one stays the same as more comes. What is in lines still to
   be posted isn't shown. A story whose title starts with either word
-  still starts by its title. They change nothing in the play.
+  still starts by its title. They change nothing in the play. The line
+  that says a command is unlocked comes once in a playthrough, after the
+  line that gave it something to show and before a menu; a rewind to
+  where it had something already doesn't say it again.
 - **Drawing:** the screen's layout as a phone in portrait shows it, 411
   by 820 dp, 1080 pixels across: `FrameLayout`s stacked in one cell,
   `LinearLayout`s in a row or a column by weight, margins, padding,

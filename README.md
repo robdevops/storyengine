@@ -174,7 +174,9 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 - **Profiles and evidence:** a story whose app keeps a profile for each
   contact, with what they sent you, has them in the chat too:
   `/story profile` and `/story evidence` list them, and post a picture,
-  video or voice message again by its number. In other stories they
+  video or voice message again by its number. Each is announced once it
+  has anything to list, for example
+  "[command unlocked: /story evidence shows what you've been sent]". In other stories they
   say "This story has no contact profiles."
 - **Buttons:** a press that can't be done, such as of a choice that has
   passed, says why for a moment, to whoever pressed it; one that works
