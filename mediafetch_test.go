@@ -731,6 +731,12 @@ func TestMediaGet(t *testing.T) {
 			w.Header().Set("Content-Length", "60000000")
 			return true
 		}, want: "where the game says"},
+		"cut off, never to go on": {handle: func(w http.ResponseWriter, _ *http.Request) bool {
+			w.Header().Set("Content-Length", fmt.Sprint(len(s.zip)))
+			w.Write(s.zip[:1000])
+			w.(http.Flusher).Flush()
+			panic(http.ErrAbortHandler)
+		}, want: "given up after 8 tries"},
 		"always down":  {handle: status(503), want: "given up after 8 tries"},
 		"other answer": {handle: status(403), want: "403"},
 	} {

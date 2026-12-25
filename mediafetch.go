@@ -386,9 +386,9 @@ func (f *mediaFetcher) get(raw string, j *mediaJob) error {
 		return err
 	}
 	part := j.to + partExt
-	wait := f.wait
+	wait, most := f.wait, int64(0) // most is the largest the unfinished file was
 	for try := 1; ; try++ {
-		got, final, err := f.more(at, part, j)
+		final, err := f.more(at, part, j)
 		var full mediaNoSpace
 		switch {
 		case err == nil:
@@ -409,8 +409,8 @@ func (f *mediaFetcher) get(raw string, j *mediaJob) error {
 		case final:
 			return withoutURL(err)
 		}
-		if got {
-			try, wait = 1, f.wait
+		if st, err := os.Stat(part); err == nil && st.Size() > most { // else it only brought again what a try before did
+			try, wait, most = 1, f.wait, st.Size()
 		}
 		if try >= mediaTries {
 			return fmt.Errorf("given up after %d tries: %w", try, withoutURL(err))
@@ -420,16 +420,16 @@ func (f *mediaFetcher) get(raw string, j *mediaJob) error {
 	}
 }
 
-// more adds to part what it lacks of the file at the address at: whether
-// any came, and whether another try can't help.
-func (f *mediaFetcher) more(at, part string, j *mediaJob) (got, final bool, err error) {
+// more adds to part what it lacks of the file at the address at; final is
+// whether another try can't help.
+func (f *mediaFetcher) more(at, part string, j *mediaJob) (final bool, err error) {
 	was := noteOf(part)
 	have := int64(0)
 	if st, err := os.Stat(part); err == nil && was.URL == at && was.Tag != "" {
 		have = st.Size()
 	}
 	if have > 0 && have == was.Total {
-		return false, true, nil
+		return true, nil
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -437,7 +437,7 @@ func (f *mediaFetcher) more(at, part string, j *mediaJob) (got, final bool, err 
 	defer stall.Stop()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, at, nil)
 	if err != nil {
-		return false, true, err
+		return true, err
 	}
 	req.Header.Set("Accept-Encoding", "identity") // the file's own bytes
 	if have > 0 {
@@ -446,7 +446,7 @@ func (f *mediaFetcher) more(at, part string, j *mediaJob) (got, final bool, err 
 	}
 	r, err := f.client.Do(req)
 	if err != nil {
-		return false, false, err
+		return false, err
 	}
 	defer r.Body.Close()
 	now, flag := mediaNote{URL: at, Tag: r.Header.Get("ETag"), Total: r.ContentLength, Chapter: j.chapter}, os.O_TRUNC
@@ -460,31 +460,31 @@ func (f *mediaFetcher) more(at, part string, j *mediaJob) (got, final bool, err 
 		var from, to, total int64
 		if n, _ := fmt.Sscanf(r.Header.Get("Content-Range"), "bytes %d-%d/%d", &from, &to, &total); n != 3 || from != have || total != was.Total {
 			os.Remove(part)
-			return false, false, errors.New("the server sent another part than was asked for")
+			return false, errors.New("the server sent another part than was asked for")
 		}
 		now, flag = was, os.O_APPEND
 	case code == http.StatusRequestedRangeNotSatisfiable && have > 0:
 		os.Remove(part)
-		return false, false, errors.New("the server has another file now")
+		return false, errors.New("the server has another file now")
 	case code == http.StatusNotFound || code == http.StatusGone:
-		return false, true, errMediaGone
+		return true, errMediaGone
 	default:
-		return false, code < 500 && code != http.StatusRequestTimeout && code != http.StatusTooManyRequests, fmt.Errorf("the server answered %d", code)
+		return code < 500 && code != http.StatusRequestTimeout && code != http.StatusTooManyRequests, fmt.Errorf("the server answered %d", code)
 	}
 	most := int64(j.mb*1.5e6) + mediaSpare // the game gives its size roughly
 	if now.Total > most {
-		return false, true, fmt.Errorf("a file of %s, where the game says %.0f MB", inMB(float64(now.Total)), j.mb)
+		return true, fmt.Errorf("a file of %s, where the game says %.0f MB", inMB(float64(now.Total)), j.mb)
 	}
 	if err := f.room(filepath.Dir(part), max(now.Total, 0)-have+mediaSpare); err != nil {
-		return false, true, err
+		return true, err
 	}
 	b, _ := json.Marshal(now)
 	if err := os.WriteFile(part+noteExt, b, 0o600); err != nil {
-		return false, true, err
+		return true, err
 	}
 	w, err := os.OpenFile(part, os.O_WRONLY|os.O_CREATE|flag, 0o600)
 	if err != nil {
-		return false, true, err
+		return true, err
 	}
 	defer w.Close()
 	buf := make([]byte, 256<<10)
@@ -494,24 +494,23 @@ func (f *mediaFetcher) more(at, part string, j *mediaJob) (got, final bool, err 
 			stall.Reset(f.stall)
 			if have += int64(n); have > most || now.Total > 0 && have > now.Total {
 				os.Remove(part)
-				return got, true, errors.New("the server sent more than it said")
+				return true, errors.New("the server sent more than it said")
 			}
 			if _, err := f.write(w, buf[:n]); err != nil {
-				return got, true, err
+				return true, err
 			}
-			got = true
 		}
 		switch {
 		case rerr == io.EOF && now.Total < 0: // it is whole if it is a zip, and this long
 			now.Total = have
 			b, _ := json.Marshal(now)
-			return got, true, errors.Join(w.Close(), os.WriteFile(part+noteExt, b, 0o600))
+			return true, errors.Join(w.Close(), os.WriteFile(part+noteExt, b, 0o600))
 		case rerr == io.EOF && have == now.Total:
-			return got, true, w.Close()
+			return true, w.Close()
 		case rerr == io.EOF:
-			return got, false, io.ErrUnexpectedEOF
+			return false, io.ErrUnexpectedEOF
 		case rerr != nil:
-			return got, false, rerr
+			return false, rerr
 		}
 	}
 }
