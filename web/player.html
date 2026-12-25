@@ -20564,12 +20564,18 @@ const CHATS = (() => {
 
 // Steps into a screen, undone one by one by the browser's (or the phone's) back button and by go().
 const NAV = (() => {
-  const undo = [], depth = () => (history.state && history.state.nav) || 0;
-  addEventListener("popstate", () => { const to = depth(); while (undo.length > to) undo.pop()(); });
+  const undo = [], depth = () => (history.state && history.state.nav) || 0; let own = false;
+  const add = () => { if (!own) for (let n = depth(); n < undo.length;) { try { history.pushState({ nav: ++n }, ""); } catch (e) { return; /* no history here */ } } };
+  // the browser's steps that undo nothing here, as after a reload, are gone back over (a step into a screen meanwhile is added after)
+  const trim = () => { const n = depth() - undo.length; if (own || n <= 0) return; try { history.go(-n); own = true; } catch (e) { /* no history here */ } };
+  addEventListener("popstate", () => { if (own) { own = false; add(); return; } const to = depth(); while (undo.length > to) undo.pop()(); });
+  trim();
   return {
-    push(f) { undo.push(f); if (depth() < undo.length) { try { history.pushState({ nav: undo.length }, ""); } catch (e) { /* no history here */ } } },
+    push(f) { undo.push(f); add(); },
     go() { if (!undo.length) return; if (depth() === undo.length) { try { history.back(); return; } catch (e) { /* at once */ } } undo.pop()(); },
     clear() { undo.length = 0; },
+    // out of every screen at once, and into another by f
+    out(f) { while (undo.length) undo.pop()(); f(); trim(); },
   };
 })();
 
@@ -21175,7 +21181,7 @@ const CHATLOOK = (() => {
     ask(live) { draft = hint = ""; if (M) { draw(); if (live && M.asks.length) sound("choice"); } },
     brief, vars, go(id) { if (M) go(id); },
     // straight to a chat, from whatever is open over it
-    jump(id) { if (!M) return; PANEL.close(); for (const d of root.querySelectorAll("dialog[open]")) { d.up = false; d.close(); } if (open !== id) go(id); },
+    jump(id) { if (M) NAV.out(() => { if (open !== id) go(id); }); },
     get at() { return open; }, get wide() { return wide.matches; },
   };
 })();

@@ -175,3 +175,20 @@ return [says, CHATLOOK.at];`
 		t.Errorf("%q, want %q", got, want)
 	}
 }
+
+// TestWebChatBack checks that each press of the back button does something:
+// after a reload with screens open, and after a notification has closed them.
+func TestWebChatBack(t *testing.T) {
+	const script = `
+const out = [], see = async () => { await sleep(9000); out.push([CHATLOOK.at || "list", PANEL.on ? "settings" : "", (history.state && history.state.nav) || 0].join()); };
+await story(":: StorySettings\nformat: chat\n\n:: Start\n[chat Bob]\nBob: Hello.\n[chat Alice]\nAlice: Hello.\n[[Yes|Two]]\n[[No|Two]]\n\n:: Two\nBye.\n"); await see();
+CHATLOOK.go("Alice"); CSM.settings(); await see(); csGo("Bob"); await see(); history.back(); await see();
+CSM.settings(); await see(); csGo("Bob"); await see(); CSM.settings(); await see(); history.back(); await see(); history.back(); await see();
+return out;`
+	var got []string
+	webPage(t, `history.replaceState({ nav: 0 }, ""); history.pushState({ nav: 1 }, ""); history.pushState({ nav: 2 }, "");`, script, &got)
+	want := []string{"list,,0", "Alice,settings,2", "Bob,,1", "list,,0", "list,settings,1", "Bob,,1", "Bob,settings,2", "Bob,,1", "list,,0"}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
