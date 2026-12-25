@@ -92,7 +92,7 @@ var classes = []class{
 	{"VideoLanguages", "-", slices.Concat(of(kList, "VideoLanguage", "targets"), of(kStruct, "Video", "defaultTarget"))},
 	{"VideoHolder", "", of(kStruct, "VideoLanguages", "languageTargets")},
 	{"Argument", "-", slices.Concat(fields(kRef, "m_ObjectArgument"), fields(kInt, "m_IntArgument"), fields(kStr, "m_StringArgument"), fields(kBool, "m_BoolArgument"))},
-	{"Called", "-", slices.Concat(fields(kRef, "m_Target"), fields(kStr, "m_MethodName"), of(kStruct, "Argument", "m_Arguments"))},
+	{"Called", "-", slices.Concat(fields(kRef, "m_Target"), fields(kStr, "m_MethodName"), fields(kInt, "m_Mode", "m_CallState"), of(kStruct, "Argument", "m_Arguments"))},
 	{"Calls", "-", of(kList, "Called", "m_Calls")},
 	{"Happening", "-", of(kStruct, "Calls", "m_PersistentCalls")},
 	{"NamedName", "-", fields(kStr, "flagReference", "locReference")},
@@ -133,6 +133,13 @@ var classes = []class{
 	{"SinglePartnerPropertyComponent", "", fields(kRef, "character")},
 	{"MultiPartnersPropertyComponent", "", fields(kRefs, "characters")},
 	{"HiddenChatPropertyComponent", "", nil},
+	{"GenericMainSceneLinkHandler", "", slices.Concat(fields(kStr, "sceneToLoad"), of(kStruct, "Happening", "onEnded"))},
+	{"GenericContactSubStateWatcher", "", nil},
+	{"VideoPlayerModificator", "", of(kStruct, "Happening", "onEndReached")},
+	{"GenericOnEnable", "", of(kStruct, "Happening", "onEnable")},
+	{"ViewsHandler", "", fields(kRefs, "library")},
+	{"NamedMedia", "-", slices.Concat(fields(kStr, "name"), fields(kRef, "target"))},
+	{"FilesHandler", "", of(kList, "NamedMedia", "files")},
 }
 
 func find(name string) (int, class) {
@@ -212,16 +219,22 @@ func game() []byte {
 	return a.Bytes()
 }
 
-// ClassClip is the Class of a sound clip.
-const ClassClip = "AudioClip"
+// ClassClip is the Class of a sound clip, and ClassSource of what plays
+// one, whose Fields are "loop".
+const (
+	ClassClip   = "AudioClip"
+	ClassSource = "AudioSource"
+)
 
 // Fields are an object's values by field: a string, bool, int, float64,
 // Ref, []Ref, Fields or []Fields. One not given is empty.
 type Fields map[string]any
 
 // Ref is a reference: to the shared object, or the node of the same
-// episode, of this number from 1. The zero Ref is none.
-type Ref struct{ Shared, Node int }
+// episode, of this number from 1; or to a thing of the same scene, or,
+// from a shared object, of the first: its game object, or its Part from
+// 1. The zero Ref is none.
+type Ref struct{ Shared, Node, Thing, Part int }
 
 // Object is a script object, or one of ClassClip: a sound clip, whose
 // Fields are its "source", "offset" and "size".
@@ -246,10 +259,25 @@ type Episode struct {
 	Holder Fields
 }
 
-// Build is a build of episodes and the objects they share.
+// Thing is a game object of a scene, and its parts.
+type Thing struct {
+	Name  string
+	Parts []Object
+}
+
+// Scene is a scene of things, for what is beside the story.
+type Scene struct {
+	Name   string
+	Things []Thing
+}
+
+// Build is a build of episodes and the objects they share. Main are
+// things of its first scene, and Sides are more scenes.
 type Build struct {
 	Shared   []Object
 	Episodes []Episode
+	Main     []Thing
+	Sides    []Scene
 }
 
 // stride is how far a node's objects are from the next's, and
@@ -257,15 +285,43 @@ type Build struct {
 const (
 	stride      = 1000
 	classObject = 1
+	classSource = 82
 )
 
-func nodePath(n int) int64 { return int64(n)*stride + 3 }
+func nodePath(n int) int64        { return int64(n)*stride + 3 }
+func thingPath(n, part int) int64 { return int64(n)*stride + int64(part) }
+
+// things adds l to scene f.
+func things(f *unitytest.File, l []Thing) {
+	for i, x := range l {
+		at := thingPath(i+1, 0)
+		var parts []unitytest.Ref
+		for k, p := range x.Parts {
+			id := thingPath(i+1, k+1)
+			parts = append(parts, unitytest.Ref{Path: id})
+			if p.Class == ClassSource {
+				b := make([]byte, 60)
+				if loop, _ := p.Fields["loop"].(bool); loop {
+					b[52] = 1
+				}
+				f.Add(id, classSource, b)
+				continue
+			}
+			f.Add(id, 114, component(at, p, true))
+		}
+		f.Add(at, classObject, unitytest.GameObject(x.Name, parts...))
+	}
+}
 
 // ref is r as a file sees it: a scene, or the shared file.
 func (r Ref) ref(scene bool) unitytest.Ref {
 	switch {
 	case r.Node > 0:
 		return unitytest.Ref{Path: nodePath(r.Node)}
+	case r.Thing > 0 && scene:
+		return unitytest.Ref{Path: thingPath(r.Thing, r.Part)}
+	case r.Thing > 0:
+		return unitytest.Ref{File: 2, Path: thingPath(r.Thing, r.Part)}
 	case r.Shared > 0 && scene:
 		return unitytest.Ref{File: 2, Path: int64(r.Shared)}
 	}
@@ -330,6 +386,9 @@ func (b Build) FS() unitytest.FS {
 	for i := range b.Episodes {
 		names = append(names, fmt.Sprintf("Assets/Scenes/Day%d.unity", i+1))
 	}
+	for _, s := range b.Sides {
+		names = append(names, "Assets/Scenes/"+s.Name+".unity")
+	}
 	gm := unitytest.File{Unity: sct.Unity, Externals: []string{scripts}}
 	gm.Add(1, 141, unitytest.BuildSettings(names...))
 	sc := unitytest.File{Unity: sct.Unity}
@@ -348,7 +407,7 @@ func (b Build) FS() unitytest.FS {
 		all = append(all, Object{"GameHolder", h})
 		chapters = append(chapters, Fields{"chapterTarget": Ref{Shared: len(all)}})
 	}
-	sh := unitytest.File{Unity: sct.Unity, Externals: []string{scripts}}
+	sh := unitytest.File{Unity: sct.Unity, Externals: []string{scripts, "level0"}}
 	for i, o := range all {
 		if o.Class == ClassClip {
 			source, _ := o.Fields["source"].(string)
@@ -364,7 +423,13 @@ func (b Build) FS() unitytest.FS {
 	menu := scene()
 	menu.Add(1, classObject, unitytest.GameObject("Menu", unitytest.Ref{Path: 2}))
 	menu.Add(2, 114, component(1, Object{"ChapterManager", Fields{"chapters": chapters}}, true))
+	things(&menu, b.Main)
 	out["level0"] = menu.Bytes()
+	for i, s := range b.Sides {
+		f := scene()
+		things(&f, s.Things)
+		out[fmt.Sprintf("level%d", len(b.Episodes)+i+1)] = f.Bytes()
+	}
 	for i, e := range b.Episodes {
 		f := scene()
 		f.Add(1, classObject, unitytest.GameObject("Graph", unitytest.Ref{Path: 2}))

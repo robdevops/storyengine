@@ -328,6 +328,20 @@ its file, so a release with other art is never given the wrong sticker.
 Neither the engine nor signalbot publishes a pack: that is done by hand,
 once, and can't be undone.
 
+## Galleries
+
+Pictures a chat game sends at once are one post, a gallery: from one
+sender, under a second apart, with no text but the name. When the app
+announces them itself, its notice is the caption. Pictures sent
+further apart keep their pause and stay separate.
+
+Each network has its own limit of pictures per post (10 on Telegram,
+Discord and Slack, 32 on Signal); signalbot says so, and one too old to
+takes two. More go as the fewest posts that hold them, as even as can
+be: 12 where 10 fit are 6 and 6. The caption is on the first, or on the
+last if that has buttons. `/story evidence NUMBER` shows a set the same
+way: its first gallery is the answer, any others are posts.
+
 ## Maps
 
 A story read from a package whose app has a map screen gets its map in

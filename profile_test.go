@@ -35,6 +35,13 @@ func (keeping) ContactItem(state []byte, left, n int) (story.Result, bool) {
 	case 3:
 		return story.Result{Lines: []string{"**Alice Green:** [voice message, not played here]"}, Audio: map[int]string{0: "hum"},
 			Clips: map[int]story.Clip{0: {Text: "**Alice Green:** [voice message]"}}}, true
+	case 4:
+		r := story.Result{Pictures: map[int]string{}}
+		for i := range 10 {
+			r.Lines, r.Waits = append(r.Lines, "**Bob:**"), append(r.Waits, []story.Span{{}})
+			r.Pictures[i] = "gate.png"
+		}
+		return r, true
 	}
 	return story.Result{}, false
 }

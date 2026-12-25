@@ -30,6 +30,7 @@ const (
 	typeText    = "Type an answer"
 	lookText    = "Look at item "
 	leaveText   = "Go on"
+	viewText    = "View "
 	defaultName = "you"
 )
 
@@ -476,6 +477,7 @@ const (
 	asksText
 	asksSolve // a puzzle, passed once nothing else is left to do
 	asksHub   // which of several things to look at, till going on
+	asksView  // which of several views to look at, till the one that counts
 )
 
 // puzzle is a callback as it is played here.
@@ -513,6 +515,9 @@ func (ep *episode) puzzle(n *Node) puzzle {
 	if say, ok := skipped[c.Class]; ok && z.kind == asksNothing && z.media == "" {
 		z.kind, z.skip = asksSolve, say && n.Arg == ""
 	}
+	if len(n.Views) > 0 {
+		z.kind, z.skip = asksView, false
+	}
 	return z
 }
 
@@ -529,6 +534,11 @@ func (m *machine) callback(p *lane, x item, n *Node) {
 	z := m.ep.puzzle(n)
 	c := m.ep.contact(n)
 	m.quiet(c.Start)
+	if z.kind == asksView {
+		p.W, p.Z = x.N+1, false
+		return
+	}
+	m.scene(n)
 	yes := true
 	switch {
 	case z.kind == asksName && m.s.N != "":
@@ -552,6 +562,18 @@ func (m *machine) callback(p *lane, x item, n *Node) {
 		m.call(p, z.media)
 	}
 	m.settle(p, x, yes)
+}
+
+// scene posts what the side scene callback n waits for shows.
+func (m *machine) scene(n *Node) {
+	for _, i := range n.Shows {
+		x := &m.e.g.Media[i]
+		what := "Recording"
+		if x.Kind == MediaVideo {
+			what = "Video"
+		}
+		m.play(x, what)
+	}
 }
 
 // meanwhile posts the messages of callback n's other way, which are
@@ -658,6 +680,12 @@ func (m *machine) call(p *lane, ref string) {
 	if n := m.name(who); n != "" {
 		what += ": " + n
 	}
+	m.play(x, what)
+}
+
+// play posts media x, a call or what a side scene shows, as a line that
+// says what it is.
+func (m *machine) play(x *Media, what string) {
 	f := m.e.fileOf(x)
 	how := " (not played here)"
 	if len(f.Said) > 0 {
@@ -710,6 +738,8 @@ const (
 	offerSkip
 	offerLook
 	offerLeave
+	offerView
+	offerOn
 )
 
 // offer is one thing the player can do.
@@ -736,6 +766,11 @@ func (m *machine) offers() []offer {
 				if m.mayLeave(i) {
 					out = append(out, offer{p, offerLeave, m.ep.Nodes[i].alt(), i})
 				}
+			case asksView:
+				for v := range m.ep.Nodes[i].Views {
+					out = append(out, offer{p, offerView, v, i})
+				}
+				out = append(out, offer{p, offerOn, 0, i})
 			default:
 				if p.Z {
 					out = append(out, offer{p: p, kind: offerAgain}, offer{p: p, kind: offerSkip})
@@ -846,8 +881,10 @@ func (m *machine) offerText(o offer) string {
 		return skipText
 	case offerLook:
 		return lookText + strconv.Itoa(slices.Index(m.ep.Nodes[o.site].normal(), o.node)+1)
-	case offerLeave:
+	case offerLeave, offerOn:
 		return leaveText
+	case offerView:
+		return viewText + strconv.Itoa(o.node+1)
 	}
 	return cmp.Or(m.text(m.ep.Nodes[o.node].Term), "…")
 }
@@ -875,6 +912,24 @@ func (m *machine) take(o offer) {
 		m.leave(o.site)
 		p.W = 0
 		m.goOn(alone(o.site), o.node)
+		return
+	case offerView:
+		if n := &m.ep.Nodes[o.site]; o.node != n.View {
+			m.play(&m.e.g.Media[n.Views[o.node]], m.offerText(o))
+			return
+		}
+		m.scene(&m.ep.Nodes[o.site])
+		m.solved(p, true)
+		return
+	case offerOn:
+		// What is left to find there is shown all the same.
+		n := &m.ep.Nodes[o.site]
+		m.scene(n)
+		for to := n.first(); to >= 0 && len(m.ep.Nodes[to].Views) > 0 && m.ep.Nodes[to].Flag == n.Flag; to = n.first() {
+			n, p.W = &m.ep.Nodes[to], to+1
+			m.scene(n)
+		}
+		m.solved(p, true)
 		return
 	}
 	x := item{o.node, o.site, o.site}

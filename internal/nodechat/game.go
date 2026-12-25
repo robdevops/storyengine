@@ -129,6 +129,11 @@ type Node struct {
 	Group  []int // a Loop's or Pearl's others, in order
 	Events []Event
 	Props  Props
+	// A Callback's, whose side scene isn't played: the media it shows. If
+	// the player looks round among several views there, what each of them
+	// shows, and which one is to be found.
+	Shows, Views []int
+	View         int
 }
 
 // Props are the properties attached to a node.

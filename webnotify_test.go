@@ -76,7 +76,7 @@ const told = () => shown.splice(0).map((n) => n.title + ": " + n.body);
 // what is the player's own or of what came due while the page was closed.
 func TestWebUniNotifies(t *testing.T) {
 	const script = notifyStubs + `
-const names = ["Alice", "Bob"], logs = {}, $ = () => ({ hidden: true }), uniText = (t) => ({ ring: "Incoming call", video: "Incoming video call", sent: "{0} sent something" })[t] || "", uniName = (w) => names[w] || "", uniTitle = (k) => k, uniProfile = () => {}, uniShelve = () => {}, uniSound = () => {};
+const names = ["Alice", "Bob"], logs = {}, $ = () => ({ hidden: true }), uniText = (t) => ({ ring: "Incoming call", video: "Incoming video call", sent: "{0} sent something" })[t] || "", uniName = (w) => names[w] || "", uniTitle = (k) => k, uniProfile = () => {}, uniShelve = () => {}, sideGiven = () => {}, uniSound = () => {};
 let opened = "", rung = 0; const uniCallStarts = () => { rung++; }, uniOpen = (k) => { opened = k; }, uniShut = () => {};
 const uniShort = (e) => e.say || (e.m >= 0 ? uniText("sent").replace("{0}", uniName(e.w)) : "");
 const voice = { kind: "audio" }, ring = { kind: "call" }, video = { kind: "video" }, t0 = Date.now();

@@ -136,7 +136,7 @@ func (s *server) profileCommand(c *addon.Context, ch *chat, name string) addon.R
 		if err != nil || !ok {
 			return s.renew(watch, addon.Text("There is no evidence with that number. /story evidence lists it."))
 		}
-		return s.renew(watch, s.itemResult(c.Chat, id, st, r))
+		return s.renew(watch, s.itemResult(c, id, st, r))
 	case rest == "":
 		return s.renew(watch, addon.Text(profilesText(people)))
 	}
@@ -265,17 +265,18 @@ func evidenceText(people []story.Contact, most int) string {
 	return strings.Join(append(out, "", "/story evidence NUMBER shows one again."), "\n")
 }
 
-// itemResult posts r, an item of story id, again in chat: its first
-// text and picture as the answer, and a clip, a video and the rest as
+// itemResult posts r, an item of story id, again in c's chat: its first
+// text and picture, or gallery (galleryOf), as the answer, and what of
+// that is more than an answer takes, a clip, a video and the rest as
 // posts of their own.
-func (s *server) itemResult(chat, id string, st *story.Story, r story.Result) addon.Result {
+func (s *server) itemResult(c *addon.Context, id string, st *story.Story, r story.Result) addon.Result {
 	var res addon.Result
 	lines := playLines(r)
 	for i := 0; i < len(lines); i++ {
 		text, _, pic, name, vid := lineSplit(lines[i])
 		text, _ = linePlayer(text)
 		text, _ = lineSystem(text)
-		op := addon.Op{Op: "post", Chat: chat}
+		op := addon.Op{Op: "post", Chat: c.Chat, Silent: true}
 		if vid != nil {
 			v, why := s.videoNow(id, st, vid.File)
 			if why != "" {
@@ -295,20 +296,34 @@ func (s *server) itemResult(chat, id string, st *story.Story, r story.Result) ad
 			}
 		}
 		op.Text = styled(text)
-		if img, ok := s.pictureNow(id, st, pic); ok {
-			op.Images = []addon.Image{img}
+		pics := []string{pic}
+		if g := galleryOf(lines[i:]); len(g) > 1 && op.Audio == nil && op.Video == nil {
+			pics = g
+			i += len(g) - 1
+		}
+		for _, pic := range pics {
+			if img, ok := s.pictureNow(id, st, pic); ok {
+				op.Images = append(op.Images, img)
+			}
 		}
 		if len(res.Content) == 0 && op.Audio == nil && op.Video == nil {
+			ops := s.galleries(c.MaxImages, op)
+			op = ops[0]
 			if op.Text != "" {
 				res.Content = append(res.Content, addon.Content{Type: "text", Text: op.Text})
 			}
 			for _, img := range op.Images {
 				res.Content = append(res.Content, addon.Content{Type: "image", Data: img.Data, MimeType: img.MimeType})
 			}
+			s.mu.Lock()
+			for _, op := range ops[1:] {
+				s.queueLoud(op)
+			}
+			s.mu.Unlock()
 			continue
 		}
 		s.mu.Lock()
-		s.queue(op)
+		s.galleryLocked(c.MaxImages, op)
 		s.mu.Unlock()
 	}
 	return res

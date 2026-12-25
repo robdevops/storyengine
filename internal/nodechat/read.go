@@ -234,6 +234,7 @@ func Read(b *unity.Build, l *layout.Layouts) (*Game, error) {
 	if len(r.g.Episodes) == 0 {
 		return nil, ErrNone
 	}
+	r.sides(man.key.f, files)
 	return r.g, nil
 }
 

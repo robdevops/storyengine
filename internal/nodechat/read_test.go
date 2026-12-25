@@ -175,3 +175,98 @@ func TestOnline(t *testing.T) {
 		}
 	}
 }
+
+// TestSides: a callback that waits for a state of a side scene has what
+// the scene holds for it: a recording of a list, the sound a thing of
+// that name plays once, and, of a row of views, the one that reports it,
+// its video that ends before the one that goes round.
+func TestSides(t *testing.T) {
+	const object, word, looping, ending = 2, 5, 1, 2 // what a call is made with, and the players
+	call := func(to nct.Ref, method string, mode int, arg nct.Fields) nct.Fields {
+		return nct.Fields{"m_Target": to, "m_MethodName": method, "m_CallState": 2, "m_Mode": mode, "m_Arguments": arg}
+	}
+	event := func(calls ...nct.Fields) nct.Fields {
+		return nct.Fields{"m_PersistentCalls": nct.Fields{"m_Calls": calls}}
+	}
+	video := func(name string) nct.Object {
+		return nct.Object{Class: "VideoHolder", Fields: nct.Fields{"languageTargets": nct.Fields{"defaultTarget": nct.Fields{"videoUrl": name}}}}
+	}
+	b := nct.Sample()
+	first := len(b.Shared) + 1
+	b.Shared = append(b.Shared, video("pond"), video("gate"), video("fox"), video("shed"))
+	at := func(n int) nct.Ref { return nct.Ref{Shared: first + n} }
+	show := func(player, clip int) nct.Fields {
+		return call(nct.Ref{Thing: player, Part: 1}, "SetVideo", object, nct.Fields{"m_ObjectArgument": at(clip)})
+	}
+	view := func(name string, clip int, more ...nct.Object) nct.Thing {
+		calls := []nct.Fields{show(looping, clip)}
+		if len(more) > 0 {
+			calls = append(calls, call(nct.Ref{Thing: 4, Part: 2}, "CallEvent", 1, nil))
+		}
+		return nct.Thing{Name: name, Parts: append([]nct.Object{{Class: "GenericOnEnable", Fields: nct.Fields{"onEnable": event(calls...)}}}, more...)}
+	}
+	found := nct.Object{Class: "GenericOnEnable", Fields: nct.Fields{"onEnable": event(show(ending, 2),
+		call(nct.Ref{Thing: 6, Part: 1}, "set_Help", word, nct.Fields{"m_StringArgument": "find"}))}}
+	b.Main = []nct.Thing{
+		{Name: "watch", Parts: []nct.Object{{Class: "GenericContactSubStateWatcher"}}},
+		{Name: "link", Parts: []nct.Object{{Class: "GenericMainSceneLinkHandler", Fields: nct.Fields{"sceneToLoad": "Yard",
+			"onEnded": event(call(nct.Ref{Thing: 1, Part: 1}, "TryCallFinalContactDecision", word, nil))}}}},
+	}
+	b.Sides = []nct.Scene{{Name: "Yard", Things: []nct.Thing{
+		{Name: "player", Parts: []nct.Object{{Class: "VideoPlayerModificator"}}},
+		{Name: "player once", Parts: []nct.Object{{Class: "VideoPlayerModificator", Fields: nct.Fields{"onEndReached": event(call(nct.Ref{Thing: 1, Part: 1}, "Play", 1, nil))}}}},
+		view("left", 0),
+		view("middle", 1, found),
+		view("right", 3),
+		{Name: "views", Parts: []nct.Object{{Class: "ViewsHandler", Fields: nct.Fields{"library": []nct.Ref{{Thing: 3, Part: 1}, {Thing: 4, Part: 1}, {Thing: 5, Part: 1}}}}}},
+		{Name: "files", Parts: []nct.Object{{Class: "FilesHandler", Fields: nct.Fields{"files": []nct.Fields{{"name": "other", "target": nct.Ref{Shared: 4}}, {"name": "note", "target": nct.Ref{Shared: 10}}}}}}},
+		{Name: "horn", Parts: []nct.Object{{Class: "GenericOnEnable", Fields: nct.Fields{"onEnable": event(
+			call(nct.Ref{Thing: 9, Part: 1}, "set_clip", object, nct.Fields{"m_ObjectArgument": nct.Ref{Shared: 9}}))}}}},
+		{Name: "source", Parts: []nct.Object{{Class: nct.ClassSource}}},
+		{Name: "hum", Parts: []nct.Object{{Class: "GenericOnEnable", Fields: nct.Fields{"onEnable": event(
+			call(nct.Ref{Thing: 11, Part: 1}, "set_clip", object, nct.Fields{"m_ObjectArgument": nct.Ref{Shared: 9}}))}}}},
+		{Name: "source of a loop", Parts: []nct.Object{{Class: nct.ClassSource, Fields: nct.Fields{"loop": true}}}},
+	}}}
+	states := []string{"note", "horn", "hum", "find", "nothing"}
+	ep := &b.Episodes[1]
+	ep.Holder = nct.Fields{"contacts": []nct.Fields{{"reference": "yard", "contactOnStart": nct.Ref{Thing: 1, Part: 1}}}}
+	ep.Nodes = ep.Nodes[:1]
+	for i, s := range states {
+		ep.Nodes = append(ep.Nodes, nct.Node{Object: nct.Object{Class: "CallbackNode", Fields: nct.Fields{"flag": "yard~" + s}}, Under: 1, To: []int{i + 3}})
+	}
+	ep.Nodes = append(ep.Nodes, nct.Node{Object: nct.Object{Class: "ChapterNode"}, Under: 1})
+	g, err := nodechat.Read(open(t, b.FS()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := func(l []int) string {
+		var out []string
+		for _, i := range l {
+			f := g.Media[i].Files[""]
+			if out = append(out, f.Video); !f.Sound.None() {
+				out[len(out)-1] = "sound"
+			}
+		}
+		return strings.Join(out, " ")
+	}
+	for i, want := range []string{"sound", "sound", "", "fox", ""} {
+		n := g.Episodes[1].Nodes[i+1]
+		views := ""
+		if states[i] == "find" {
+			views = "pond gate shed"
+		}
+		if name(n.Shows) != want || name(n.Views) != views || views != "" && n.View != 1 {
+			t.Errorf("%s: shows %q, views %q, %d", states[i], name(n.Shows), name(n.Views), n.View)
+		}
+	}
+	e, err := nodechat.New(g, nodechat.Options{Text: texts("en"), Lang: "en", Video: func(f nodechat.File) string { return f.Video }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	videos, _ := e.Chapter(1)
+	for _, v := range []string{"pond", "gate", "shed", "fox"} {
+		if !slices.Contains(videos, v) {
+			t.Errorf("the chapter's videos lack %s: %q", v, videos)
+		}
+	}
+}
