@@ -403,15 +403,26 @@ by the shape of the app's code and layouts, never by a game's names:
 - **A map of places the story opens** (docs/FORMAT.md, node components):
   the map is posted after the line that opens a place, though not
   between the pictures of one gallery nor right after a line of the
-  reader's, with the names of the places open so far, in the order they
-  were opened. `/story map` shows the same. `/story map PLACE` posts what
-  the map says of a place and its pictures, as one gallery; the name can
-  be a part of one, as a contact's can, and only a place that is open is
-  found. A story whose title is that text starts instead. A rewind shuts
-  the places opened since. A play saved before the places were kept has
-  those it must have passed, and any its chapter offered on a way it
-  didn't take. A map that can't be drawn is left out, and the story goes
-  on.
+  reader's. Each open place has a letter on the map, A for the first
+  opened, so a place keeps its letter as more open. The letters are
+  storyengine's own, not the app's. `/story map` shows the same.
+  - Where the chat shows buttons, there is one under the map for each
+    open place, with its letter and name; a name too long for a button
+    leaves the letters alone, with the names listed above them. A button
+    posts what the map says of the place and its pictures, as one
+    gallery. It leaves the question asked as it is, and goes on working,
+    under an older map too, while the place is open and its story on;
+    else a press does nothing but say so.
+  - Elsewhere the places are listed under the map, each after its letter.
+  - `/story map A`, in either case, shows a place anywhere, and so does
+    `/story map PLACE`: the name can be a part of one, as a contact's
+    can, though a place's letter comes before any name. Only a place that
+    is open is found. A story whose title is that text starts instead.
+
+  A rewind shuts the places opened since. A play saved before the places
+  were kept has those it must have passed, and any its chapter offered
+  on a way it didn't take. A map that can't be drawn is left out, and
+  the story goes on.
 - **`/story profile` and `/story evidence`:** what a story that keeps it
   (docs/FORMAT.md, node components) records about each contact. A name can
   be a part of one, from the start of a word; one that fits several

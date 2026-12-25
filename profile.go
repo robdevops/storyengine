@@ -288,6 +288,33 @@ func evidenceText(people []story.Contact, most int) string {
 // posts of their own.
 func (s *server) itemResult(c *addon.Context, id string, st *story.Story, r story.Result) addon.Result {
 	var res addon.Result
+	why := s.itemOps(c, id, st, r, func(op addon.Op) {
+		ops := []addon.Op{op}
+		if len(res.Content) == 0 && op.Audio == nil && op.Video == nil {
+			ops = s.galleries(c.MaxImages, op)
+			op, ops = ops[0], ops[1:]
+			if op.Text != "" {
+				res.Content = append(res.Content, addon.Content{Type: "text", Text: op.Text})
+			}
+			for _, img := range op.Images {
+				res.Content = append(res.Content, addon.Content{Type: "image", Data: img.Data, MimeType: img.MimeType})
+			}
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		for _, op := range ops {
+			s.galleryLocked(c.MaxImages, op)
+		}
+	})
+	if why != "" {
+		return addon.Text(why)
+	}
+	return res
+}
+
+// itemOps gives post the posts of r, an item of story id, in c's chat, a
+// gallery's pictures in one, in order; or is why there are no more.
+func (s *server) itemOps(c *addon.Context, id string, st *story.Story, r story.Result, post func(addon.Op)) string {
 	lines := playLines(r)
 	for i := 0; i < len(lines); i++ {
 		text, _, pic, name, vid := lineSplit(lines[i])
@@ -297,7 +324,7 @@ func (s *server) itemResult(c *addon.Context, id string, st *story.Story, r stor
 		if vid != nil {
 			v, why := s.videoNow(id, st, vid.File)
 			if why != "" {
-				return addon.Text(why)
+				return why
 			}
 			if op.Video = v; v != nil {
 				text, pic = vid.Text, ""
@@ -323,27 +350,9 @@ func (s *server) itemResult(c *addon.Context, id string, st *story.Story, r stor
 				op.Images = append(op.Images, img)
 			}
 		}
-		if len(res.Content) == 0 && op.Audio == nil && op.Video == nil {
-			ops := s.galleries(c.MaxImages, op)
-			op = ops[0]
-			if op.Text != "" {
-				res.Content = append(res.Content, addon.Content{Type: "text", Text: op.Text})
-			}
-			for _, img := range op.Images {
-				res.Content = append(res.Content, addon.Content{Type: "image", Data: img.Data, MimeType: img.MimeType})
-			}
-			s.mu.Lock()
-			for _, op := range ops[1:] {
-				s.queueLoud(op)
-			}
-			s.mu.Unlock()
-			continue
-		}
-		s.mu.Lock()
-		s.galleryLocked(c.MaxImages, op)
-		s.mu.Unlock()
+		post(op)
 	}
-	return res
+	return ""
 }
 
 // pictureNow is the picture file of story id, st, read now if it isn't

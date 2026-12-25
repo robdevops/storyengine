@@ -95,6 +95,8 @@ type play struct {
 	Outgoing   string        `json:"outgoing,omitempty"` // a player line waiting to be sent
 	KeyMax     int           `json:"keyMax,omitempty"`
 	EditVideo  bool          `json:"editVideo,omitempty"`  // the chat can put another video in a post's place, as last given (noteReader)
+	MaxButtons int           `json:"maxButtons,omitempty"` // the most buttons a post in the chat has, and rows of them, as last given (noteReader); 0 for an older bot's
+	ButtonRows int           `json:"buttonRows,omitempty"`
 	MaxImages  int           `json:"maxImages,omitempty"`  // the chat's limit of pictures per post, as last given (noteReader); 0 for an older bot's two
 	UsedKeys   bool          `json:"usedKeys,omitempty"`   // this play has shown reply keys
 	ChoiceKeys []string      `json:"choiceKeys,omitempty"` // a text menu's shortcuts saved when they were initials; new menus are a, b, c and set none
@@ -185,12 +187,14 @@ type readerNames struct{ name, handle string }
 
 // noteReader makes the names c gives p's reader's, if it gives any: a
 // call with none, such as a timer's or the names permission off, leaves
-// those last given. So with the most pictures a post in the chat takes.
+// those last given. So with the most pictures and buttons a post in the
+// chat takes.
 func noteReader(c *addon.Context, p *play) {
 	if c == nil || p == nil {
 		return
 	}
 	p.MaxImages, p.EditVideo = cmp.Or(c.MaxImages, p.MaxImages), c.EditVideo
+	p.MaxButtons, p.ButtonRows = cmp.Or(c.MaxButtons, p.MaxButtons), cmp.Or(c.ButtonRows, p.ButtonRows)
 	if n := (readerNames{name: answerText(c.Name), handle: handleText(c.Handle)}); n != (readerNames{}) {
 		p.reader = n
 	}
@@ -3752,10 +3756,9 @@ func (s *server) pickCommand(_ context.Context, c *addon.Context, raw json.RawMe
 }
 
 // press is a press of a button: a story in the list or its language
-// flag or menu, an ending's rewind
-// or restart, a question's choice, open or past, or "done" on a question
-// or ending marked. signalbot
-// shows the presser the answer's text: why a press does nothing, or no
+// flag or menu, an ending's rewind or restart, a question's choice, open
+// or past, a place under a map, or "done" on a question or ending marked.
+// signalbot shows the presser the answer's text: why a press does nothing, or no
 // text when it works.
 func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage) (addon.Result, error) {
 	var a addon.Press
@@ -3772,6 +3775,8 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 	switch {
 	case kind == "picture":
 		return s.pictureNoticePress(c, a.Press), nil
+	case kind == placePress:
+		return s.placePressed(c, a.Press), nil
 	case a.Press == "done":
 		return addon.Text("Already chosen."), nil
 	case a.Press == "again":

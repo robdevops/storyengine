@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/base64"
 	"maps"
 	"slices"
@@ -241,7 +242,19 @@ func (s *server) mapLineLocked(chat string, ch *chat, p *play, text, pic string,
 	if c, ok := mp.(captioner); ok {
 		op.Text = c.caption(vars)
 	}
-	s.postLocked(p, op)
+	if x, ok := mp.(placer); ok && p.Buttons {
+		l := x.places(vars)
+		text, rows := placesUnder(&addon.Context{MaxButtons: p.MaxButtons, ButtonRows: p.ButtonRows}, s.srv.Network(), p.Story, l)
+		if rows != nil {
+			op.Text, op.Buttons, op.OnPress = text, rows, pressTool
+		}
+	}
+	if op.Buttons == nil {
+		s.postLocked(p, op)
+	} else { // any change to the reply keys is the next post's, as one with buttons can't have them
+		op.Silent, p.Loud = !p.Loud, false
+		s.queueLoud(op)
+	}
 	ch.mapPostedLocked(p.Story, true, places)
 	return true, false
 }
@@ -341,8 +354,10 @@ const noMapYet = "The map isn't available yet."
 
 // mapCommand is /story map in c's chat, ch: the map of the story on, as
 // it is, if it is available, with its places' names where the play's
-// engine keeps them. It changes nothing in the play. s.mu is held, and
-// let go.
+// engine keeps them: with a button for each where the chat shows buttons,
+// in a post of its own then, as the bot keeps the buttons of one answer
+// alone for each watch, and an older map's are to go on working. It
+// changes nothing in the play. s.mu is held, and let go.
 func (s *server) mapCommand(c *addon.Context, ch *chat) addon.Result {
 	if ch.Play != nil {
 		if x, ok := mapOf(s.stories[ch.Play.Story]).(placer); ok {
@@ -388,7 +403,19 @@ func (s *server) mapCommand(c *addon.Context, ch *chat) addon.Result {
 	}
 	var res addon.Result
 	if x, ok := mp.(placer); ok {
-		res = addon.Text(placesText(x.places(vars)))
+		l := x.places(vars)
+		if c.Buttons {
+			if text, rows := placesUnder(c, cmp.Or(c.Network, s.srv.Network()), id, l); rows != nil {
+				s.mu.Lock()
+				post := s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: text, Images: []addon.Image{img}, Buttons: rows, OnPress: pressTool})
+				s.mu.Unlock()
+				if post != "" {
+					s.save()
+					return s.renew(watch, addon.Result{})
+				}
+			}
+		}
+		res = addon.Text(placesText(l, true))
 	}
 	res.Content = append(res.Content, addon.Content{Type: "image", Data: img.Data, MimeType: img.MimeType})
 	return s.renew(watch, res)

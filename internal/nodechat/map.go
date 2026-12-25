@@ -461,9 +461,8 @@ func (m *Map) Frame() (x0, y0, x1, y1 float64) {
 	x0, y0, x1, y1 = math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
 	for _, p := range m.Places {
 		for _, d := range m.marks([]Place{p}, m.far) {
-			for _, c := range [4][2]float64{{0, 0}, {d.W, 0}, {0, d.H}, {d.W, d.H}} {
-				x, y := d.At[0]*c[0]+d.At[1]*c[1]+d.At[2], d.At[3]*c[0]+d.At[4]*c[1]+d.At[5]
-				x0, y0, x1, y1 = min(x0, x), min(y0, y), max(x1, x), max(y1, y)
+			for _, c := range d.corners() {
+				x0, y0, x1, y1 = min(x0, c[0]), min(y0, c[1]), max(x1, c[0]), max(y1, c[1])
 			}
 		}
 	}
@@ -493,10 +492,7 @@ func (m *Map) Draw(open []string) []Drawn {
 			on = append(on, p)
 		}
 	}
-	// As the camera would see the frame.
-	_, y0, _, y1 := m.Frame()
-	t := min(max(((y1-y0)/m.view-m.low)/(m.high-m.low), 0), 1)
-	marks := m.marks(on, m.near+(m.far-m.near)*t)
+	marks := m.marks(on, m.size())
 	var out []Drawn
 	put := false
 	at := lay(parts, root)
@@ -510,6 +506,40 @@ func (m *Map) Draw(open []string) []Drawn {
 	}
 	if !put {
 		out = append(out, marks...)
+	}
+	return out
+}
+
+// size is how large the marks are, as the camera would see the frame.
+func (m *Map) size() float64 {
+	_, y0, _, y1 := m.Frame()
+	t := min(max(((y1-y0)/m.view-m.low)/(m.high-m.low), 0), 1)
+	return m.near + (m.far-m.near)*t
+}
+
+// Heads are the middle of the top edge of each place's mark, as Draw
+// has it once the place is open, by Ref; none if the marks don't show.
+func (m *Map) Heads() map[string][2]float64 {
+	out := map[string][2]float64{}
+	size := m.size()
+	for _, p := range m.Places {
+		x0, x1, top := math.Inf(1), math.Inf(-1), math.Inf(-1)
+		for _, d := range m.marks([]Place{p}, size) {
+			for _, c := range d.corners() {
+				x0, x1, top = min(x0, c[0]), max(x1, c[0]), max(top, c[1])
+			}
+		}
+		if x0 <= x1 {
+			out[p.Ref] = [2]float64{(x0 + x1) / 2, top}
+		}
+	}
+	return out
+}
+
+// corners are where the corners of d's rectangle are in the map's world.
+func (d *Drawn) corners() (out [4][2]float64) {
+	for i, c := range [4][2]float64{{0, 0}, {d.W, 0}, {0, d.H}, {d.W, d.H}} {
+		out[i] = [2]float64{d.At[0]*c[0] + d.At[1]*c[1] + d.At[2], d.At[3]*c[0] + d.At[4]*c[1] + d.At[5]}
 	}
 	return out
 }
