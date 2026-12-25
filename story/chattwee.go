@@ -1,0 +1,378 @@
+package story
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"math/rand/v2"
+	"slices"
+	"strings"
+	"sync"
+)
+
+// tweeChat is a Twee story in the chat format, a ChatSource. Its passages
+// are rendered as any Twee story's; a line of one is then read as a
+// bracket line or a message.
+type tweeChat struct {
+	s      *Story            // its passages, with no Engine
+	marks  map[string]string // the checkpoints StoryCheckpoints lists, by passage
+	digest func() string
+	lines  func() []ChatLine
+}
+
+// asChat is s, a Twee story whose StorySettings has "format: chat", as a
+// story its Engine plays.
+func (s *Story) asChat() *Story {
+	s.Speakers, s.Plain, s.Player, s.DefaultSpeaker = nil, "", "", "" // a line's speaker is written before it
+	c := &tweeChat{s: s, marks: map[string]string{}}
+	for _, m := range s.Checkpoints {
+		if m.Target != s.Start {
+			c.marks[m.Target] = m.Text
+		}
+	}
+	c.digest = sync.OnceValue(func() string {
+		parts := []string{s.Start, fmt.Sprint(s.Joined, s.NeverAsk, s.EndMarks)}
+		for _, name := range slices.Sorted(maps.Keys(s.Passages)) {
+			if !special[name] || name == "StoryInit" || name == "StoryEndings" || name == "StoryCheckpoints" {
+				parts = append(parts, name, s.Passages[name].Body)
+			}
+		}
+		return chatDigest(parts...)
+	})
+	c.lines = sync.OnceValue(c.written)
+	x := *s
+	x.Start, x.Passages, x.Order, x.Twice, x.twiceAt, x.cont = EngineStart, map[string]*Passage{}, nil, nil, nil, nil
+	x.Init, x.Busy, x.BusyLong, x.Wait, x.Status = nil, nil, nil, nil, nil
+	x.Ends, x.Checkpoints = nil, []Link{{Text: s.Checkpoints[0].Text, Target: EngineStart}}
+	x.chatEngine(c)
+	return &x
+}
+
+// tweeChat is what s plays, if it is a Twee story in the chat format.
+func (s *Story) tweeChat() *tweeChat {
+	if e, ok := s.Engine.(*ChatEngine); ok {
+		t, _ := e.src.(*tweeChat)
+		return t
+	}
+	return nil
+}
+
+func (c *tweeChat) Digest() string    { return c.digest() }
+func (c *tweeChat) Lines() []ChatLine { return c.lines() }
+
+func (c *tweeChat) Check(each bool) []string { return c.s.check(each) }
+
+// HasVar is ChatSource's: a Twee variable needs no declaring.
+func (c *tweeChat) HasVar(string) bool { return true }
+
+// written is the story's lines, as ChatSource's Lines.
+func (c *tweeChat) written() []ChatLine {
+	var out []ChatLine
+	for _, name := range c.s.Order {
+		if special[name] {
+			continue
+		}
+		p := c.s.Passages[name]
+		var b strings.Builder
+		for _, pc := range splitShared(p.Body) {
+			switch pc.kind {
+			case "text":
+				b.WriteString(pc.text)
+			case "macro":
+				if _, ok := printed(pc.text); ok {
+					b.WriteString(Unknown)
+				} else if m, rest := macroName(pc.text); m == "textinput" {
+					if in, ok := parseInput(rest); ok { // its line is its question, not a message
+						b.WriteString("[ask " + in.Var + " " + in.Text + "]")
+					}
+				}
+			}
+		}
+		for i, line := range strings.Split(b.String(), "\n") {
+			line = strings.TrimSpace(chatAskVar.ReplaceAllString(line, "${1}"))
+			if line = varInText.ReplaceAllString(line, Unknown); line != "" {
+				out = append(out, ChatLine{Where: fmt.Sprintf("line %d, %q", p.Line+1+i, clip(name)), Text: line})
+			}
+		}
+		if t, ok := c.marks[name]; ok {
+			out = append(out, ChatLine{Where: where(p), Text: "[checkpoint " + t + "]"})
+		}
+		if e, ok := c.s.Ending(name); ok && e.Text != "" {
+			out = append(out, ChatLine{Where: where(p), Text: "[ending " + e.Text + "]"})
+		}
+	}
+	return out
+}
+
+// Sites is ChatSource's: each passage that can offer a choice.
+func (c *tweeChat) Sites() []string {
+	var out []string
+	for name := range c.s.Reachable() {
+		if len(c.s.choiceSites(siteOrigins{}, map[string]bool{name: true})) > 0 {
+			out = append(out, "T:"+name)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// tweePlay is a play of a tweeChat: the passage it is in, with what it
+// was entered with, so that rendering it again gives the same lines.
+type tweePlay struct {
+	c *tweeChat
+
+	Passage string   `json:"p"`
+	Vars    Vars     `json:"v,omitempty"`
+	Visits  Visits   `json:"n,omitempty"`
+	Prev    string   `json:"b,omitempty"`
+	Seed    uint64   `json:"s"`
+	Entered uint64   `json:"e"`           // passages entered: with Seed, what random picks follow
+	Answers []string `json:"a,omitempty"` // to the passage's [ask]s so far
+	Line    int      `json:"l,omitempty"` // lines given out
+
+	at *tweeShown // the passage rendered, once it is
+}
+
+// tweeShown is a passage rendered: its lines, what follows, and the
+// variables after it, or up to the [ask] it stops at.
+type tweeShown struct {
+	lines []string
+	r     Result
+	vars  Vars
+	asked bool
+}
+
+// chatShow is a render of a passage of a story in the chat format: the
+// answers to its [ask]s, and whether it stopped at one with none.
+type chatShow struct {
+	answers []string
+	asked   bool
+}
+
+// ask sets name to the next answer, or stops the render.
+func (c *chatShow) ask(name string, v Vars) {
+	if c.asked = len(c.answers) == 0; !c.asked {
+		v[name], c.answers = c.answers[0], c.answers[1:]
+	}
+}
+
+// Open is ChatSource's.
+func (c *tweeChat) Open(seed uint64, kept Vars) (ChatScript, error) {
+	p := &tweePlay{c: c, Vars: Vars{}, Visits: Visits{}, Seed: seed}
+	if c.s.Init != nil {
+		sim := &simulation{rng: rand.New(rand.NewPCG(seed, 0))}
+		if _, err := c.s.renderAfter(c.s.Init, p.Vars, p.Visits, nil, "", sim); err != nil {
+			return nil, err
+		}
+	}
+	p.rekeep(kept)
+	p.enter(c.s.Start)
+	return p, nil
+}
+
+// Restore is ChatSource's.
+func (c *tweeChat) Restore(b []byte) (ChatScript, error) {
+	p := &tweePlay{c: c}
+	if err := json.Unmarshal(b, p); err != nil {
+		return nil, malformed("a saved play that can't be read", "a saved play of a chat story: %v", err)
+	}
+	if p.Vars == nil {
+		p.Vars = Vars{}
+	}
+	return p, nil
+}
+
+func (p *tweePlay) Save() ([]byte, error) { return json.Marshal(p) }
+
+// Clone is ChatScript's: maps and rendered passages are replaced, never
+// changed, so they can be shared.
+func (p *tweePlay) Clone() ChatScript {
+	x := *p
+	return &x
+}
+
+// enter goes to passage name.
+func (p *tweePlay) enter(name string) {
+	p.Visits = maps.Clone(p.Visits)
+	if p.Visits == nil {
+		p.Visits = Visits{}
+	}
+	p.Visits[name]++
+	p.Entered++
+	p.Passage, p.Answers, p.Line, p.at = name, nil, 0, nil
+}
+
+// leave goes on from the passage rendered to name.
+func (p *tweePlay) leave(name string) {
+	if p.Vars = p.at.vars; !p.c.s.Continues(p.Passage, name) {
+		p.Prev = p.c.s.Origin(p.Passage)
+	}
+	p.enter(name)
+}
+
+// show renders the passage the play is in.
+func (p *tweePlay) show() (*tweeShown, error) {
+	if p.at != nil {
+		return p.at, nil
+	}
+	s := p.c.s
+	ps := s.Passages[p.Passage]
+	if ps == nil {
+		return nil, malformed("a link to no passage", "a link to %q, which isn't a passage", clip(p.Passage))
+	}
+	at := &tweeShown{vars: maps.Clone(p.Vars)}
+	sim := &simulation{rng: rand.New(rand.NewPCG(p.Seed, p.Entered)), chat: &chatShow{answers: p.Answers}}
+	r, err := s.render(ps, at.vars, maps.Clone(p.Visits), Vars{}, p.Prev, sim, false, nil)
+	if err != nil {
+		return nil, err
+	}
+	at.r, at.asked = r, sim.chat.asked
+	if t, ok := p.c.marks[p.Passage]; ok {
+		at.lines = append(at.lines, "[checkpoint "+t+"]")
+	}
+	for _, l := range r.Lines {
+		if strings.TrimSpace(l) != "" {
+			at.lines = append(at.lines, l)
+		}
+	}
+	if end, listed := s.Ending(p.Passage); !at.asked && listed {
+		at.r = Result{End: true}
+		if end.Text != "" {
+			at.lines = append(at.lines, "[ending "+end.Text+"]")
+		}
+	}
+	if !at.asked {
+		switch {
+		case at.r.Input != nil:
+			at.lines = append(at.lines, strings.TrimSpace("[ask "+r.Input.Var+" "+r.Input.Hint())+"]")
+		case at.r.OwnBusy: // [[delay 25m^Alice is busy|Next]]
+			n := len(at.lines) - 1
+			at.lines[n] = strings.TrimSuffix(at.lines[n], "]") + " " + chatLengthOf(r.Delay) + "]"
+		case at.r.Delay > 0:
+			at.lines = append(at.lines, "[delay "+chatLengthOf(r.Delay)+"]")
+		}
+	}
+	p.at = at
+	return at, nil
+}
+
+// Hint is what in's question asks for: the text before it, or its
+// link's.
+func (in Input) Hint() string {
+	if in.Ask != "" {
+		return in.Ask
+	}
+	return in.Text
+}
+
+// chatHops is the most passages with no lines a play goes through.
+const chatHops = 1000
+
+// Next is ChatScript's.
+func (p *tweePlay) Next() (string, bool, error) {
+	for range chatHops {
+		at, err := p.show()
+		if err != nil {
+			return "", false, err
+		}
+		if p.Line < len(at.lines) {
+			p.Line++
+			return at.lines[p.Line-1], true, nil
+		}
+		if at.asked || at.r.Next == "" {
+			return "", false, nil
+		}
+		p.leave(at.r.Next)
+	}
+	return "", false, malformed("a loop", "passage %q: links that lead on with no line to show", clip(p.Passage))
+}
+
+// Choices is ChatScript's.
+func (p *tweePlay) Choices() []Link {
+	if at, err := p.show(); err == nil && !at.asked {
+		return at.r.Choices
+	}
+	return nil
+}
+
+// Choose is ChatScript's.
+func (p *tweePlay) Choose(i int) error {
+	at, err := p.show()
+	if err != nil {
+		return err
+	}
+	if i < 0 || i >= len(at.r.Choices) {
+		return ErrChanged
+	}
+	p.leave(at.r.Choices[i].Target)
+	return nil
+}
+
+func (p *tweePlay) Site() string { return "T:" + p.Passage }
+
+// Set is ChatScript's.
+func (p *tweePlay) Set(name, value string) error {
+	at, err := p.show()
+	if err != nil {
+		return err
+	}
+	if !at.asked && at.r.Input != nil && at.r.Input.Var == name { // a <<textinput>>
+		x := *at
+		x.vars = maps.Clone(at.vars)
+		x.vars[name] = value
+		p.at = &x
+		p.leave(at.r.Input.Target)
+		return nil
+	}
+	p.Answers, p.at = append(slices.Clone(p.Answers), value), nil
+	return nil
+}
+
+// Kept is ChatScript's.
+func (p *tweePlay) Kept() Vars {
+	if at, err := p.show(); err == nil {
+		return keptOf(p.c.s.Kept, at.vars)
+	}
+	return keptOf(p.c.s.Kept, p.Vars)
+}
+
+// Rekeep is ChatScript's: the passage is entered again with kept, and
+// goes on after the same line, perhaps at another place in it.
+func (p *tweePlay) Rekeep(kept Vars) error {
+	at, err := p.show()
+	if err != nil || p.Line == 0 {
+		p.rekeep(kept)
+		return err
+	}
+	line, nth := at.lines[p.Line-1], 0
+	for _, l := range at.lines[:p.Line] {
+		if l == line {
+			nth++
+		}
+	}
+	p.rekeep(kept)
+	if at, err = p.show(); err != nil {
+		return err
+	}
+	for i, l := range at.lines {
+		if l == line {
+			if nth--; nth == 0 {
+				p.Line = i + 1
+				return nil
+			}
+		}
+	}
+	p.Line = min(p.Line, len(at.lines))
+	return nil
+}
+
+func (p *tweePlay) rekeep(kept Vars) {
+	p.Vars, p.at = maps.Clone(p.Vars), nil
+	for _, k := range p.c.s.Kept {
+		if x, ok := kept[k]; ok {
+			p.Vars[k] = x
+		}
+	}
+}
+
+var _ ChatSource = (*tweeChat)(nil)

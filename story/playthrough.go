@@ -93,6 +93,7 @@ type simulation struct {
 	random  bool
 	unseen  map[choiceSite]bool
 	origins siteOrigins
+	chat    *chatShow // a story in the chat format's
 }
 
 // siteOrigins is, by passage, where each piece of it as played, with

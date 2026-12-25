@@ -76,6 +76,10 @@ type Result struct {
 	// in Lines. Each line, its picture and those after it are as they are
 	// read where the video can't be shown.
 	Videos map[int]Video `json:",omitempty"`
+	// Without is the text of each line whose picture, clip or video has no
+	// words with it, by its place in Lines, posted where the file can't be:
+	// "**Alice:** [picture]". Only a story in the chat format has them.
+	Without map[int]string `json:",omitempty"`
 	// PictureOffers marks pictures or notes that require a decision before being shown.
 	PictureOffers map[int]bool `json:",omitempty"`
 	// PictureRequests pairs a notification line with its later picture offer.
@@ -772,6 +776,15 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 			add(entities(strings.TrimSpace(strings.ReplaceAll(speakerMark.ReplaceAllString(t, ""), s.Picture.Marker, ""))))
 			return
 		}
+		if sim != nil && sim.chat != nil {
+			if m := chatAskLine.FindStringSubmatch(t); m != nil { // [ask pet …]
+				if !s.NeverAsk[m[1]] {
+					sim.chat.ask(m[1], v)
+					add(entities(strings.TrimSpace(t)))
+				}
+				return
+			}
+		}
 		if who == "" && s.DefaultSpeaker != "" && !Bracketed(strings.TrimSpace(t)) {
 			who = s.DefaultSpeaker
 		}
@@ -858,6 +871,9 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 	}
 pieces:
 	for i := start; i < len(pcs); i++ {
+		if sim != nil && sim.chat != nil && sim.chat.asked {
+			break
+		}
 		pc := pcs[i]
 		if (pc.kind == "text" || pc.kind == "verbatim") && active() {
 			between = append(between, pc.text)
@@ -890,15 +906,26 @@ pieces:
 				continue
 			}
 			text = tags(text, paired, tagged)
-			text = varInText.ReplaceAllStringFunc(text, func(m string) string {
-				if x, ok := v[m[1:]]; ok {
-					return Format(x)
-				}
-				return m
-			})
+			valued := func(text string) string {
+				return varInText.ReplaceAllStringFunc(text, func(m string) string {
+					if x, ok := v[m[1:]]; ok {
+						return Format(x)
+					}
+					return m
+				})
+			}
+			if !s.chat {
+				text = valued(text)
+			}
 			for i, part := range strings.Split(text, "\n") {
 				if i > 0 {
 					flush()
+				}
+				if s.chat { // each line after the [ask] before it
+					if sim != nil && sim.chat != nil && sim.chat.asked {
+						break pieces
+					}
+					part = valued(chatAskVar.ReplaceAllString(part, "${1}"))
 				}
 				line.WriteString(part)
 			}

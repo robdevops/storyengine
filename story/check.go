@@ -31,6 +31,11 @@ func check(s *Story, each bool) []string {
 	if s.Engine != nil {
 		return s.Engine.Check(each)
 	}
+	return s.check(each)
+}
+
+// check is check for a story of passages.
+func (s *Story) check(each bool) []string {
 	out := slices.Clone(s.Skipped)
 	if s.BadPace != "" {
 		out = append(out, fmt.Sprintf("%s: pace: %s; the story keeps the default pace", where(s.Passages["StorySettings"]), s.BadPace))
@@ -122,6 +127,13 @@ func check(s *Story, each bool) []string {
 		for _, pc := range splitShared(p.Body) {
 			switch pc.kind {
 			case "text":
+				if s.chat { // an [ask] sets its variable
+					for line := range strings.SplitSeq(pc.text, "\n") {
+						if m := chatAskLine.FindStringSubmatch(line); m != nil {
+							set[m[1]] = true
+						}
+					}
+				}
 				if pc.stray {
 					out = append(out, fmt.Sprintf("%s: a stray \">>\" after a link, left out", where(p)))
 				}

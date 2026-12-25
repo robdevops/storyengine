@@ -173,6 +173,11 @@ type Story struct {
 	// Snapshot keeps so a later load rebuilds it without learning again;
 	// nil for none.
 	EngineConf []byte `json:"-"`
+	// Chat is the chat format's settings, for a story in it ("format:
+	// chat"), whose Engine is a *ChatEngine; nil for any other.
+	Chat     *ChatFormat `json:",omitempty"`
+	chat     bool        // "format: chat" was read
+	chatConf ChatFormat
 	// Voices is how the story's app shows who says each line, with a
 	// picture beside it, for a chat to show in its own way; nil for none,
 	// when each line shows as the story has it.
@@ -597,68 +602,87 @@ func ParseLayered(r io.Reader, name string, derived io.Reader) (*Story, error) {
 	}
 	if ss := s.Passages["StorySettings"]; ss != nil {
 		for line := range strings.SplitSeq(ss.Body, "\n") {
-			k, v, ok := strings.Cut(line, ":")
-			k, v = strings.ToLower(strings.Join(strings.Fields(k), " ")), strings.TrimSpace(v)
-			switch {
-			case !ok:
-			case k == "choices":
-				s.Joined = strings.EqualFold(v, "joined")
-			case k == "default speaker":
-				s.DefaultSpeaker = strings.ToLower(v)
-			case k == "player speaker":
-				s.Player = strings.ToLower(v)
-			case k == "never ask":
-				for _, f := range strings.FieldsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",", r) }) {
-					if f = strings.TrimPrefix(f, "$"); f != "" {
-						if s.NeverAsk == nil {
-							s.NeverAsk = map[string]bool{}
-						}
-						s.NeverAsk[f] = true
-					}
-				}
-			case k == "kept":
-				for _, f := range strings.FieldsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",", r) }) {
-					if f = strings.TrimPrefix(f, "$"); f != "" && !slices.Contains(s.Kept, f) {
-						s.Kept = append(s.Kept, f)
-					}
-				}
-			case k == "formerly":
-				s.Formerly = nil
-				for _, f := range strings.FieldsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",", r) }) {
-					s.Formerly = append(s.Formerly, strings.ToLower(f))
-				}
-			case k == "busy":
-				s.BusyAlways, s.BusyOwn, s.BadBusy = false, false, ""
-				switch w := strings.ToLower(strings.Join(strings.Fields(v), " ")); w {
-				case "every delay":
-					s.BusyAlways = true
-				case "own only":
-					s.BusyOwn = true
-				case "":
-				default:
-					s.BadBusy = v
-				}
-			case k == "pace":
-				s.Timing, s.BadPace = nil, ""
-				if t, err := ParseTiming(v); err == nil {
-					s.Timing = &t
-				} else {
-					s.BadPace = strconv.Quote(clip(v)) + ": " + err.Error()
-				}
-			case k == "category":
-				s.Category = strings.Join(strings.Fields(v), " ")
-			case k == "released":
-				s.Released, s.BadReleased = time.Time{}, ""
-				if t, ok := ParseDate(v); ok {
-					s.Released = t
-				} else if v != "" {
-					s.BadReleased = v
-				}
-			}
+			s.setting(line)
 		}
+	}
+	if s.chat {
+		return s.asChat(), nil
 	}
 	return s, nil
 }
+
+// setting reads a line of StorySettings, "key: value".
+func (s *Story) setting(line string) {
+	k, v, ok := strings.Cut(line, ":")
+	k, v = strings.ToLower(strings.Join(strings.Fields(k), " ")), strings.TrimSpace(v)
+	switch {
+	case !ok:
+	case k == "choices":
+		s.Joined = strings.EqualFold(v, "joined")
+	case k == "default speaker":
+		s.DefaultSpeaker = strings.ToLower(v)
+	case k == "player speaker":
+		s.Player = strings.ToLower(v)
+	case k == "never ask":
+		for _, f := range strings.FieldsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",", r) }) {
+			if f = strings.TrimPrefix(f, "$"); f != "" {
+				if s.NeverAsk == nil {
+					s.NeverAsk = map[string]bool{}
+				}
+				s.NeverAsk[f] = true
+			}
+		}
+	case k == "kept":
+		for _, f := range strings.FieldsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",", r) }) {
+			if f = strings.TrimPrefix(f, "$"); f != "" && !slices.Contains(s.Kept, f) {
+				s.Kept = append(s.Kept, f)
+			}
+		}
+	case k == "formerly":
+		s.Formerly = nil
+		for _, f := range strings.FieldsFunc(v, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",", r) }) {
+			s.Formerly = append(s.Formerly, strings.ToLower(f))
+		}
+	case k == "busy":
+		s.BusyAlways, s.BusyOwn, s.BadBusy = false, false, ""
+		switch w := strings.ToLower(strings.Join(strings.Fields(v), " ")); w {
+		case "every delay":
+			s.BusyAlways = true
+		case "own only":
+			s.BusyOwn = true
+		case "":
+		default:
+			s.BadBusy = v
+		}
+	case k == "pace":
+		s.Timing, s.BadPace = nil, ""
+		if t, err := ParseTiming(v); err == nil {
+			s.Timing = &t
+		} else {
+			s.BadPace = strconv.Quote(clip(v)) + ": " + err.Error()
+		}
+	case k == "category":
+		s.Category = strings.Join(strings.Fields(v), " ")
+	case k == "released":
+		s.Released, s.BadReleased = time.Time{}, ""
+		if t, ok := ParseDate(v); ok {
+			s.Released = t
+		} else if v != "" {
+			s.BadReleased = v
+		}
+	case k == "format":
+		s.chat = strings.EqualFold(v, "chat")
+	case k == "show countdown":
+		s.chatConf.Countdown = settingOn(v)
+	case k == "show time away":
+		s.chatConf.TimeAway = settingOn(v)
+	case k == "skip delays":
+		s.chatConf.SkipDelays = settingOn(v)
+	}
+}
+
+// settingOn reports whether a setting's value turns it on.
+func settingOn(v string) bool { return strings.EqualFold(v, "on") }
 
 // dateLayouts are the forms a "released:" date may take: ISO, the day
 // before or after the month's name, in full or cut to three letters,
@@ -704,7 +728,7 @@ var appEndMark = regexp.MustCompile(`(?i)^(game_?over|게임 ?오버)$`)
 // case, bold and italics aside.
 func (s *Story) endMark(line string) bool {
 	t := strings.TrimSpace(strings.Trim(strings.TrimSpace(line), "*_"))
-	if appEndMark.MatchString(strings.Join(strings.Fields(t), " ")) {
+	if !s.chat && appEndMark.MatchString(strings.Join(strings.Fields(t), " ")) {
 		return true
 	}
 	for _, m := range s.EndMarks {
@@ -831,6 +855,11 @@ type ExtraStory struct {
 // title, its checkpoints those of s it can reach, its start first. It
 // has no extras of its own.
 func (s *Story) Extra(i int) *Story {
+	if t := s.tweeChat(); t != nil {
+		x := t.s.Extra(i).asChat()
+		x.Picture, x.Sound, x.Videos = s.Picture, s.Sound, s.Videos
+		return x
+	}
 	x := *s
 	e := s.Extras[i]
 	x.Title, x.Start, x.Extras = e.Text, e.Target, nil

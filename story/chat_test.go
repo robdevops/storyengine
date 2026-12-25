@@ -1,0 +1,487 @@
+package story
+
+import (
+	"math/rand/v2"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+// nightGarden is the example story, in Twee.
+func nightGarden(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile("../testdata/chat/night-garden.twee")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// chatOf parses a chat story of passages, its settings line and all.
+func chatOf(t *testing.T, passages string) *Story {
+	t.Helper()
+	st, err := Parse(strings.NewReader(":: StoryTitle\nA test\n\n:: StorySettings\nformat: chat\n\n"+passages), "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+// chatWalk plays st, taking picks at its choices and answer at its
+// questions, and returns each Turn.
+func chatWalk(t *testing.T, st *Story, answer string, picks ...int) []Turn {
+	t.Helper()
+	var out []Turn
+	var state []byte
+	target, vars := EngineStart, Vars{}
+	for range 200 {
+		turn, err := st.Engine.Step(state, target, vars)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, turn)
+		state, target, vars = turn.State, EngineGo, turn.Vars
+		switch {
+		case turn.End:
+			return out
+		case len(turn.Choices) > 0:
+			if len(picks) == 0 {
+				return out
+			}
+			target, picks = turn.Choices[picks[0]].Target, picks[1:]
+		case turn.Input != nil:
+			vars = Vars{turn.Input.Var: answer}
+		}
+	}
+	t.Fatal("no end")
+	return nil
+}
+
+func chatLines(turns []Turn) []string {
+	var out []string
+	for _, turn := range turns {
+		out = append(out, turn.Lines...)
+	}
+	return out
+}
+
+// picksOf is choices' places written as digits.
+func picksOf(s string) []int {
+	var out []int
+	for _, r := range s {
+		out = append(out, int(r-'0'))
+	}
+	return out
+}
+
+func TestChatExampleEndings(t *testing.T) {
+	st, err := Parse(strings.NewReader(nightGarden(t)), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Title != "Night garden" || st.Chat == nil {
+		t.Fatalf("title %q, chat %v", st.Title, st.Chat)
+	}
+	if got := Check(st); len(got) > 0 {
+		t.Errorf("check: %q", got)
+	}
+	for _, c := range []struct {
+		picks string
+		end   string
+		last  string
+	}{
+		{"0000", "The new tenant", "Prickle moves in behind the tomato plants."},
+		{"1111", "Still on", "Nobody ever found out who was in there."},
+		{"0101", "Three keepers", "Bob gets up early for Prickle every day that week."},
+		{"1012", "A midnight snack", "By morning, four tomatoes are gone."},
+	} {
+		turns := chatWalk(t, st, "Prickle", picksOf(c.picks)...)
+		last := turns[len(turns)-1]
+		e, ok := st.Ending(last.Place)
+		if !ok || e.Text != c.end || last.Lines[len(last.Lines)-1] != c.last {
+			t.Errorf("picks %s: ending %q, last line %q", c.picks, e.Text, last.Lines[len(last.Lines)-1])
+		}
+	}
+	n := st.Playthrough(1, 60, 200)
+	if n.Reached != 4 || n.Listed != 4 || n.Errors != 0 || n.Stuck != 0 || n.NeverOffered != 0 {
+		t.Errorf("playthrough: %+v", n)
+	}
+}
+
+func TestChatLines(t *testing.T) {
+	st, err := Parse(strings.NewReader(nightGarden(t)), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	turns := chatWalk(t, st, "Prickle", 0, 0, 0, 1)
+	want := []string{
+		"[Day 2, evening]",
+		"**Alice:** Are you awake?",
+		"**Alice:** The greenhouse light is on. Nobody’s been in there since June.",
+		"**Alice:** Outside. By the water barrel.",
+		"**Alice:**",
+		"**Alice:** Now listen to this.",
+		"**Alice:**",
+		"**Alice:** I’ll ask the others. Give me a bit.",
+		"[Alice is busy]",
+		"[Garden keepers] **Alice:** Someone’s in the greenhouse.",
+		"[Bob joined]",
+		"[Garden keepers] **Bob:** Who had the spare key last?",
+		"[Garden keepers] **Bob:** 📍 North gate",
+		"[Garden keepers] **Bob:** That’s where I left it. On the hook.",
+		"Did you have the key?",
+		"🔑🤷",
+		"[Garden keepers] **Alice:** Then who took it?",
+		"**Bob:** Between us, it’s the wind. It’s always the wind.",
+		"**Bob:** Should I come over anyway?",
+		"Do you want Bob there?",
+		"**Bob:** Fine. Boots on.",
+		"**Bob:**",
+		"**Alice:** Back. I can hear something moving behind the tomato plants.",
+		"**Alice:** I need a plan.",
+		"What should Alice do?",
+		"[Bob is on the way]",
+		"[Garden keepers] **Bob:** At the greenhouse. I brought the big torch.",
+	}
+	got := chatLines(turns)
+	for i, w := range want {
+		if i >= len(got) || got[i] != w {
+			t.Fatalf("line %d: %q, want %q", i, got[min(i, len(got)-1)], w)
+		}
+	}
+	var waits []time.Duration
+	pictures, clips, replies := []string{}, []string{}, []string{}
+	for _, turn := range turns {
+		if turn.Delay > 0 {
+			waits = append(waits, turn.Delay)
+		}
+		for _, f := range turn.Pictures {
+			pictures = append(pictures, f)
+		}
+		for i, f := range turn.Audio {
+			clips = append(clips, f)
+			if turn.Without[i] == "" {
+				t.Error("a voice message with nothing to post without its file")
+			}
+		}
+		for _, c := range turn.Choices {
+			replies = append(replies, c.Reply)
+		}
+	}
+	if !slices.Equal(waits, []time.Duration{2 * time.Second, 20 * time.Minute, 12 * time.Minute}) {
+		t.Errorf("waits %v", waits)
+	}
+	if !slices.Equal(pictures, []string{"greenhouse-lit.png", "hedgehog.png"}) || !slices.Equal(clips, []string{"rustle.mp3", "steps.mp3"}) {
+		t.Errorf("pictures %q, clips %q", pictures, clips)
+	}
+	if !slices.Contains(replies, "Not me. I gave it back in spring.") || !slices.Contains(replies, "Wait for Bob") {
+		t.Errorf("replies %q", replies)
+	}
+}
+
+func TestReadChat(t *testing.T) {
+	cast := func(n string) bool { return n == "Alice" || n == "Bob" || n == "Zoë" }
+	for _, c := range []struct {
+		line string
+		want chatEvent
+	}{
+		{"Alice: Hello: you", chatEvent{kind: "say", who: "Alice", text: "Hello: you"}},
+		{"Zoë: Hi", chatEvent{kind: "say", who: "Zoë", text: "Hi"}},
+		{"Me: Hi", chatEvent{kind: "say", who: "Me", text: "Hi"}},
+		{"Note: bring water", chatEvent{kind: "say", text: "Note: bring water"}},
+		{"Alice: [picture gate.png: Look: there!]", chatEvent{kind: "picture", who: "Alice", file: "gate.png", text: "Look: there!"}},
+		{"[picture gate.png]", chatEvent{kind: "picture", file: "gate.png"}},
+		{"Bob: [voice steps.mp3]", chatEvent{kind: "voice", who: "Bob", file: "steps.mp3"}},
+		{"Bob: [video fox.mp4: Cute]", chatEvent{kind: "video", who: "Bob", file: "fox.mp4", text: "Cute"}},
+		{"Me: [location North gate]", chatEvent{kind: "location", who: "Me", text: "North gate"}},
+		{"[chat Alice]", chatEvent{kind: "chat", text: "Alice"}},
+		{"[group Garden keepers: Alice, Bob]", chatEvent{kind: "group", text: "Garden keepers", people: []string{"Alice", "Bob"}}},
+		{"[group Garden keepers]", chatEvent{kind: "group", text: "Garden keepers"}},
+		{"[Carol joined]", chatEvent{kind: "joined", name: "Carol", text: "Carol joined"}},
+		{"[Bob left]", chatEvent{kind: "left", name: "Bob", text: "Bob left"}},
+		{"[Nobody left]", chatEvent{kind: "status", text: "Nobody left"}},
+		{"[delay 7s]", chatEvent{kind: "delay", wait: 7 * time.Second}},
+		{"[later 1h30m]", chatEvent{kind: "later", wait: 90 * time.Minute}},
+		{"[time 21:14]", chatEvent{kind: "time", clock: 21*60 + 14}},
+		{"[day Day 2, evening]", chatEvent{kind: "day", text: "Day 2, evening"}},
+		{"[question Which one?]", chatEvent{kind: "question", text: "Which one?"}},
+		{"[ask pet Name the hedgehog]", chatEvent{kind: "ask", name: "pet", text: "Name the hedgehog"}},
+		{"[ask $pet]", chatEvent{kind: "ask", name: "pet"}},
+		{"[checkpoint Day 2]", chatEvent{kind: "checkpoint", text: "Day 2"}},
+		{"[ending Still on: Nobody found out: ever.]", chatEvent{kind: "ending", name: "Still on", text: "Nobody found out: ever."}},
+		{"[ending Still on]", chatEvent{kind: "ending", name: "Still on"}},
+		{"[Alice is busy 20m]", chatEvent{kind: "status", text: "Alice is busy", wait: 20 * time.Minute, waits: true}},
+		{"[Alice est occupée 1d]", chatEvent{kind: "status", text: "Alice est occupée", wait: 24 * time.Hour, waits: true}},
+		{"[signal lost 5m]", chatEvent{kind: "status", text: "signal lost", wait: 5 * time.Minute, waits: true}},
+		{"[Alice is offline]", chatEvent{kind: "status", text: "Alice is offline"}},
+		{"[pictrue gate.png]", chatEvent{kind: "status", text: "pictrue gate.png"}},
+		{"[Alice] and [Bob]", chatEvent{kind: "say", text: "[Alice] and [Bob]"}},
+	} {
+		got := readChat(c.line, cast)
+		if got.kind != c.want.kind || got.who != c.want.who || got.text != c.want.text || got.file != c.want.file || got.name != c.want.name ||
+			got.wait != c.want.wait || got.waits != c.want.waits || got.clock != c.want.clock || !slices.Equal(got.people, c.want.people) {
+			t.Errorf("%q: %+v, want %+v", c.line, got, c.want)
+		}
+	}
+}
+
+// Without the switch, a story's bracket lines are its text, as before.
+func TestChatNeedsItsSetting(t *testing.T) {
+	st, err := Parse(strings.NewReader(":: Start\nAlice: Hi\n[delay 7s]\n[ask pet Name it]\n[[On|Two]]\n\n:: Two\n[ending Done]\n"), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := st.Render(st.Passages["Start"], Vars{}, Visits{})
+	if err != nil || st.Engine != nil || !slices.Equal(r.Lines, []string{"Alice: Hi", "[delay 7s]", "[ask pet Name it]"}) || r.Next != "Two" {
+		t.Errorf("engine %v, result %+v, %v", st.Engine, r, err)
+	}
+}
+
+func TestChatTweeCode(t *testing.T) {
+	st := chatOf(t, `:: Start
+[chat Alice]
+<<set $n = 1>>Alice: One of <<print $n + 1>>.
+[ask who Your name?]
+<<if $who is "Bob">>Alice: Bob! Hello, $who.<<else>>Alice: Who is $who?<<endif>>
+[ask who And now?]
+Alice: So $who.
+My town is <<textinput $town "[[Your town|Two]]">>
+
+:: Two
+Alice: $town it is, $who.
+[[delay 25m^Alice is out|Three]]
+
+:: Three
+[[delay 7s|Four]]
+
+:: Four
+Alice: Game over
+<<choice [[Yes^Oh yes.|Five]]>><<choice [[No|Five]]>>
+
+:: Five
+Alice: Bye.
+`)
+	turns := chatWalk(t, st, "Bob", 0)
+	want := []string{"**Alice:** One of 2.", "**Alice:** Bob! Hello, Bob.", "**Alice:** So Bob.",
+		"**Alice:** Bob it is, Bob.", "[Alice is out]", "**Alice:** Game over", "**Alice:** Bye."}
+	if got := chatLines(turns); !slices.Equal(got, want) {
+		t.Errorf("lines %q", got)
+	}
+	var waits []time.Duration
+	var asks []string
+	for _, turn := range turns {
+		if turn.Delay > 0 {
+			waits = append(waits, turn.Delay)
+		}
+		if turn.Input != nil {
+			asks = append(asks, turn.Input.Ask)
+		}
+		for _, c := range turn.Choices {
+			if c.Text == "Yes" && c.Reply != "Oh yes." {
+				t.Errorf("reply %q", c.Reply)
+			}
+		}
+	}
+	if !slices.Equal(waits, []time.Duration{25 * time.Minute, 7 * time.Second}) || !slices.Equal(asks, []string{"Your name?", "And now?", "My town is"}) {
+		t.Errorf("waits %v, asks %q", waits, asks)
+	}
+	if last := turns[len(turns)-1]; last.Place != chatEnd || !st.MayEnd(last.Place) {
+		t.Errorf("place %q", last.Place)
+	}
+}
+
+// An answer can't write a bracket line of its own.
+func TestChatAnswerIsText(t *testing.T) {
+	st := chatOf(t, ":: Start\n[chat Alice]\n[ask a Say]\n$a\nAlice: On.\n[ending Done]\n")
+	turns := chatWalk(t, st, "[ending Oops]")
+	if got := chatLines(turns); !slices.Equal(got, []string{"**Alice:** (ending Oops)", "**Alice:** On."}) {
+		t.Errorf("lines %q", got)
+	}
+}
+
+func TestChatSkipDelays(t *testing.T) {
+	src := strings.Replace(nightGarden(t), "format: chat", "format: chat\nshow countdown: on\nshow time away: on\nskip delays: on", 1)
+	st, err := Parse(strings.NewReader(src), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Chat.Countdown || !st.Chat.TimeAway || !st.Chat.SkipDelays {
+		t.Errorf("settings %+v", st.Chat)
+	}
+	turns := chatWalk(t, st, "Prickle", 0, 0, 0, 1)
+	for _, turn := range turns {
+		if turn.Delay > maxSkipped {
+			t.Errorf("a wait of %v", turn.Delay)
+		}
+	}
+	// 21:14, then 1m, 2s, 20m, 3m, 3m and 12m
+	s, err := st.Engine.(*ChatEngine).load(turns[len(turns)-1].State)
+	if err != nil || s.Clock != (21*60+14+1+20+3+3+12)*60+2 || s.Day != "Day 2, evening" {
+		t.Errorf("clock %d, day %q, %v", s.Clock, s.Day, err)
+	}
+}
+
+func TestChatOneChatHasNoGroupName(t *testing.T) {
+	st := chatOf(t, ":: Start\n[group Friends: Alice, Bob]\nAlice: Hi.\nBob: Hi.\n[Bob left]\nMe: Hi both.\n")
+	turns := chatWalk(t, st, "")
+	if got := chatLines(turns); !slices.Equal(got, []string{"**Alice:** Hi.", "**Bob:** Hi.", "[Bob left]", "Hi both."}) || !turns[0].Player[3] {
+		t.Errorf("lines %q, player %v", got, turns[0].Player)
+	}
+}
+
+func TestChatCheckpointsAndKept(t *testing.T) {
+	st, err := Parse(strings.NewReader(`:: StorySettings
+format: chat
+kept: $met
+
+:: Start
+[chat Alice]
+Alice: Morning.
+[checkpoint Day 1]
+<<if $met is "yes">>Alice: You again.<<else>>Alice: Have we met?<<endif>>
+[[Leave|Out]]
+[[Stay|Late]]
+
+:: Late
+[checkpoint Day 2]
+<<set $met = "yes">>
+Alice: Not gone?
+[[On|Out]]
+
+:: Out
+[ending Out]
+`), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	turns := chatWalk(t, st, "", 1)
+	var marks []*Mark
+	for _, turn := range turns {
+		if turn.Mark != nil {
+			marks = append(marks, turn.Mark)
+		}
+	}
+	if len(marks) != 2 || marks[0].Label != "Day 1" || marks[1].Label != "Day 2" || marks[0].ID == marks[1].ID || !EngineToken(marks[1].ID) {
+		t.Fatalf("marks %+v", marks)
+	}
+	kept := turns[len(turns)-1].Vars
+	if kept["met"] != "yes" {
+		t.Errorf("kept %v", kept)
+	}
+	back, err := st.Engine.Step(marks[0].State, marks[0].ID, kept)
+	if err != nil || len(back.Lines) != 1 || back.Lines[0] != "**Alice:** You again." || len(back.Choices) != 2 {
+		t.Errorf("back: %+v, %v", back.Result, err)
+	}
+	if back.Mark == nil || back.Mark.ID != marks[0].ID {
+		t.Errorf("mark %+v", back.Mark)
+	}
+}
+
+// A play saved at each step goes on in another process, and, carried to
+// an edited story, at the same place.
+func TestChatSaves(t *testing.T) {
+	src := nightGarden(t)
+	st, _ := Parse(strings.NewReader(src), "x")
+	again, _ := Parse(strings.NewReader(src), "x")
+	edited, _ := Parse(strings.NewReader(strings.Replace(strings.Replace(src, "Alice: Are you awake?", "[delay 1s]\nAlice: Are you still awake?", 1),
+		"[[Not me|nokey]]", "[[Not me!|nokey]]", 1)), "x")
+	short, _ := Parse(strings.NewReader(strings.Replace(src, "[[I’ve still got it|key]]\n", "", 1)), "x")
+	turns := chatWalk(t, st, "Prickle", 0, 0, 0, 1)
+	vars := Vars{}
+	for i, turn := range turns[:len(turns)-1] {
+		now, exact, _, err := again.Engine.Carry(turn.State)
+		if err != nil || !exact || string(now) != string(turn.State) {
+			t.Fatalf("turn %d: the same story: %v, %v", i, exact, err)
+		}
+		carried, exact, _, err := edited.Engine.Carry(turn.State)
+		if err != nil || !exact {
+			t.Fatalf("turn %d: the edited story: %v, %v", i, exact, err)
+		}
+		vars = Vars{}
+		target := EngineGo
+		if turn.Input != nil {
+			vars["pet"] = "Prickle"
+		} else if len(turn.Choices) > 0 {
+			target = EngineChoice([]int{0, 0, 0, 1}[nth(turns[:i])])
+		}
+		a, err := again.Engine.Step(turn.State, target, vars)
+		if err != nil || !slices.Equal(a.Lines, turns[i+1].Lines) {
+			t.Fatalf("turn %d: %v\n%q\n%q", i, err, a.Lines, turns[i+1].Lines)
+		}
+		if b, err := edited.Engine.Step(carried, target, vars); err != nil || !slices.Equal(b.Lines, a.Lines) {
+			t.Fatalf("turn %d, edited: %v\n%q\n%q", i, err, b.Lines, a.Lines)
+		}
+	}
+	if _, exact, _, _ := short.Engine.Carry(turns[len(turns)-2].State); exact {
+		t.Error("carried to a story without the choice")
+	}
+	if _, err := short.Engine.Step(turns[len(turns)-2].State, EngineGo, nil); err != ErrChanged {
+		t.Errorf("a step from it: %v", err)
+	}
+}
+
+// nth is how many choice points turns pass.
+func nth(turns []Turn) int {
+	n := 0
+	for _, t := range turns {
+		if len(t.Choices) > 0 {
+			n++
+		}
+	}
+	return n
+}
+
+func TestChatCheck(t *testing.T) {
+	st := chatOf(t, `:: Start
+[chat Alice]
+[group Friends: Alice, Bob]
+Alice: [pictrue gate.png]
+[pictrue gate.png]
+[picture gone.png]
+Alice: [voice big.mp3]
+Alcie: Hi.
+Carol: One.
+Carol: Two.
+Note: bring water
+[Alice is busy 20min]
+[Alice is offline]
+[delay 5x]
+[time 25:00]
+[Bob joned]
+[ending Done]
+`)
+	st.Engine.(*ChatEngine).Media = func(kind, file string) string {
+		if file == "gone.png" {
+			return "no such file"
+		}
+		return ""
+	}
+	got := strings.Join(Check(st), "\n")
+	for _, want := range []string{
+		`line 10, "Start": [pictrue gate.png]: "pictrue" is no keyword, so it is shown as text; perhaps [picture …]`,
+		`line 11, "Start": [pictrue gate.png]: "pictrue" is no keyword`,
+		`line 12, "Start": [picture gone.png]: no such file`,
+		`line 14, "Start": "Alcie" is no one who can speak (1 time): shown as text; perhaps "Alice"`,
+		`line 15, "Start": "Carol" is no one who can speak (2 times)`,
+		`line 18, "Start": [Alice is busy 20min]: "20min" isn't a length`,
+		`line 20, "Start": [delay 5x]: "5x" isn't a length`,
+		`line 21, "Start": [time 25:00]: not written like [time 21:14]`,
+		`line 22, "Start": [Bob joned]: "joned" is no keyword`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q", want)
+		}
+	}
+	if n := strings.Count(got, "\n") + 1; n != 9 {
+		t.Errorf("%d problems:\n%s", n, got)
+	}
+}
+
+func TestChatNoSwitchLoops(t *testing.T) {
+	st := chatOf(t, ":: Start\n[chat Alice]\n[[Two]]\n\n:: Two\n[[Start]]\n")
+	if r := st.Engine.Run(rand.New(rand.NewPCG(1, 2)), 50, nil); r.Err == nil {
+		t.Error("a loop with no lines ends without an error")
+	}
+}
