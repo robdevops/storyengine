@@ -2719,7 +2719,7 @@ TWEE_WORDS.null = 'false'; // null reads as 0, the value of a variable never set
 const TWEE_OPS = ['===', '!==', '==', '!=', '>=', '<=', '&&', '||', '+=', '-=', '*=', '/=', '=', '<', '>', '!', '+', '-', '*', '/', '%'];
 const TWEE_OP_ALIAS = { '===': '==', '!==': '!=', '&&': 'and', '||': 'or', '!': 'not' };
 const isWordCh = (c) => /[A-Za-z0-9_]/.test(c);
-const TWEE_TYPO_QUOTE = /[\u201c\u201d\u201e\u00ab\u2018\u201a]/;
+const TWEE_TYPO_QUOTE = /[\u201c\u201d\u201e\u00ab\u2018\u2019\u201a]/;
 function tweeTokenize(s) {
   const out = [];
   let i = 0;
@@ -2744,7 +2744,7 @@ function tweeTokenize(s) {
       if (!isFinite(f)) throw new Error('a bad number');
       out.push({ kind: 'num', num: f }); i = j; continue;
     }
-    if (c === "(" || c === ")" || c === "," || c === "[" || c === "]") { out.push({ kind: c }); i++; continue; }
+    if (/[(),[\]]/.test(c)) { out.push({ kind: c, at: i++ }); continue; }
     // a word in typographic quotes is read up to the next space, ">" or ")" as one word, its quotes kept:
     // its own text, as the apps' engine compares it (it strips only plain quotes)
     if (TWEE_TYPO_QUOTE.test(c)) {
@@ -2788,7 +2788,16 @@ function tweeTokenize(s) {
   return out;
 }
 const TWEE_PREC = { or: 1, and: 2, '==': 3, '!=': 3, '=': 3, '<': 4, '<=': 4, '>': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 };
-function tweeParser(toks, cond) {
+// either( … ) of inside, the text between its brackets, whose items are no expressions (words with spaces,
+// say): read as the apps read it, split at each comma, plain quotes stripped, empty items at the end dropped.
+function tweeEither(inside, err) {
+  const items = inside.split(",").map((x) => x.trim());
+  while (items.length && !items[items.length - 1]) items.pop();
+  if (!items.length) throw err;
+  return { t: 'either', args: items.map((x) => ({ t: 'lit', v: x.replace(/[\x22\x27]/g, "") })) };
+}
+// toks: of the expression src
+function tweeParser(toks, cond, src) {
   const p = { i: 0 };
   const peek = () => (p.i < toks.length ? toks[p.i] : null);
   function expr(min) {
@@ -2895,15 +2904,21 @@ function tweeParser(toks, cond) {
       case 'either': {
         let c = peek();
         if (!c || c.kind !== '(') throw new Error('either with no ()');
-        p.i++;
-        const n = { t: 'either', args: [] };
-        for (;;) {
-          n.args.push(expr(1));
-          c = peek();
-          if (c && c.kind === ",") { p.i++; c = peek(); if (c && c.kind === ")") { p.i++; return n; } continue; } // (a comma before the ")" adds nothing)
-          if (!c || c.kind !== ')') throw new Error('either( with no )');
-          p.i++;
-          return n;
+        const open = p.i++, n = { t: 'either', args: [] };
+        try {
+          for (;;) {
+            n.args.push(expr(1));
+            c = peek();
+            const more = c && c.kind === ",";
+            if (more) { p.i++; c = peek(); } // (a comma before the ")" adds nothing)
+            if (c && c.kind === ")") { p.i++; return n; }
+            if (!more) throw new Error('either( with no )');
+          }
+        } catch (err) {
+          let depth = 0, k = open;
+          do { if (k === toks.length) throw err; depth += toks[k].kind === "(" ? 1 : toks[k].kind === ")" ? -1 : 0; k++; } while (depth);
+          p.i = k;
+          return tweeEither(src.slice(toks[open].at + 1, toks[k - 1].at), err);
         }
       }
       case '(': {
@@ -2934,15 +2949,14 @@ function tweeEval(n, e) {
     case 'visited': return e.seen[n.name || e.here] || 0;
     case 'prev': return e.prev || '';
     case 'list': return n.items.map((x) => tweeEval(x, e));
-    case 'index': { // a list's item; past its end, or of a value that is no list: as a variable never set
+    case 'index': { // a list's item; past its end, or of a value that is no list: nothing
       const l = tweeEval(n.x, e), k = tweeNum(tweeEval(n.i, e));
-      return Array.isArray(l) && Number.isInteger(k) && k >= 0 && k < l.length ? l[k] : 0;
+      return Array.isArray(l) && Number.isInteger(k) && k >= 0 && k < l.length ? l[k] : null;
     }
     case 'call': { // as the apps' engine: toLowerCase() lower-cases the value's text; any other method leaves the text
       const v = tweeFormat(tweeEval(n.x, e));
       return n.name === 'tolowercase' ? v.toLowerCase() : n.name === 'touppercase' ? v.toUpperCase() : v;
     }
-    case 'items': return n.items[Math.floor(e.rand() * n.items.length) % n.items.length];
     case 'either': return tweeEval(n.args[Math.floor(e.rand() * n.args.length) % n.args.length], e);
     case 'random': {
       let lo = Math.round(tweeNum(tweeEval(n.lo, e))), hi = Math.round(tweeNum(tweeEval(n.hi, e)));
@@ -2982,18 +2996,13 @@ function tweeCond(s) {
   if (!c) {
     try {
       const toks = tweeTokenize(s);
-      const p = tweeParser(toks, true);
+      const p = tweeParser(toks, true, s);
       c = p.expr(1);
       if (!p.done()) throw tweeMoreAfter('the condition', toks, p.at());
     } catch (err) {
-      // either( … ) whose items are no expressions (words with spaces, say): read as the apps read it, the
-      // text between the brackets split at each comma, plain quotes stripped, empty items at the end dropped
-      const m = /^\s*either\s*\(([^]*)\)\s*$/i.exec(s);
+      const m = /^\s*either\s*\(([^)]*)\)\s*$/i.exec(s); // (with a character no expression has)
       if (!m) throw err;
-      const items = m[1].split(",").map((x) => x.trim().replace(/[\x22\x27]/g, ""));
-      while (items.length && !items[items.length - 1]) items.pop();
-      if (!items.length) throw err;
-      c = { t: 'items', items };
+      c = tweeEither(m[1], err);
     }
     tweeCondCache.set(s, c);
   }
@@ -3006,8 +3015,8 @@ function tweeSplitTop(s) {
     const c = s[i];
     if (quote) { if (c === quote) quote = ''; }
     else if (c === '"' || c === "'") quote = c;
-    else if (c === '(') depth++;
-    else if (c === ')') depth--;
+    else if ("([".includes(c)) depth++;
+    else if (")]".includes(c)) depth--;
     else if ((c === ';' || c === ',') && depth === 0) { out.push(s.slice(start, i)); start = i + 1; }
   }
   out.push(s.slice(start));
@@ -3021,7 +3030,7 @@ function tweeSets(s) {
     const toks = tweeTokenize(part);
     // $list.unshift(x) and $list.push(x): the list with x put first (last); a variable that is no list becomes one
     if (toks.length >= 3 && (toks[0].kind === 'var' || toks[0].kind === 'temp') && toks[1].kind === 'meth' && /^(unshift|push)$/i.test(toks[1].text)) {
-      const p = tweeParser(toks.slice(2), false);
+      const p = tweeParser(toks.slice(2), false, part);
       const value = p.expr(1);
       if (!p.done()) throw tweeMoreAfter('the value', toks.slice(2), p.at());
       out.push({ name: toks[0].text, temp: toks[0].kind === 'temp', op: toks[1].text.toLowerCase(), value });
@@ -3033,7 +3042,7 @@ function tweeSets(s) {
     let op = toks[1].text;
     if (op === "==") op = "="; // a typo apps reading Twee read past: assignment
     if (!['=', 'to', '+=', '-=', '*=', '/='].includes(op)) throw new Error('a set with ' + op + ' in place of =');
-    const p = tweeParser(toks.slice(2), false);
+    const p = tweeParser(toks.slice(2), false, part);
     const value = p.expr(1);
     if (!p.done()) throw tweeMoreAfter('the value', toks.slice(2), p.at());
     out.push({ name: toks[0].text, temp: toks[0].kind === 'temp', op, value });
