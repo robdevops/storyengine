@@ -44,6 +44,7 @@ type videoReads struct {
 type videoRead struct {
 	mapWait
 	loading, done bool
+	large         bool // it is larger than the bot takes
 	at            time.Time
 	video         *addon.Video
 	length        time.Duration
@@ -125,7 +126,7 @@ func (s *server) loadVideoLocked(id, file string, r *videoRead, open func(string
 		defer s.mu.Unlock()
 		vr.busy, r.loading = false, false
 		if !r.done { // else its line is posted already
-			r.done, r.at, r.video, r.length = true, s.clock.Now(), video, length
+			r.done, r.at, r.video, r.length, r.large = true, s.clock.Now(), video, length, errors.Is(err, story.ErrLargeVideo)
 		}
 	}()
 }

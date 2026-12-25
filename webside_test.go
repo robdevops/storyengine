@@ -312,6 +312,18 @@ run(thing("Link", top), "set_CommunicationHelp", 3); out.help = heard(); say(out
 		"up": [true, true], "moved": true, "help": ["Link 3"]}`)
 }
 
+// TestWebSideClear: a sheet that only a shader draws, over the whole screen,
+// isn't drawn as a plain picture; a picture with another material still is.
+func TestWebSideClear(t *testing.T) {
+	var got map[string]any
+	webUni(t, sideStubs+webCode(t, []string{"function sideClear("})+`
+const mats = new Map([[901, {}], [902, {}]]), b = { at: (f, p) => (mats.has(p.id) ? [f, mats.get(p.id)] : null) }, mat = (id) => ({ m_Material: { f: 0, id } });
+const top = go("top"), low = go("low", top), sheet = thing("Image", low, mat(901)), other = thing("Image", low, mat(902)), plain = thing("Image", top, mat(0)), look = () => [sheet.on, other.on, plain.on];
+const out = {}; sideClear([top], b); out.none = look();
+thing("Bender", go("apart"), { overAllDistortionMaterial: { f: 0, id: 901 } }); sideClear([top, all.get(ids - 1)], b); out.bent = look(); say(out);`, &got)
+	sideEqual(t, got, `{"none": [true, true, true], "bent": [false, true, true]}`)
+}
+
 // TestWebSideHolds: which waits of the story a side scene holds back: those
 // it ends, and those that end with another of them, but none once only
 // these are left.

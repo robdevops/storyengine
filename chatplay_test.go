@@ -298,6 +298,21 @@ func TestChatReminders(t *testing.T) {
 	}
 }
 
+// A profile line posts nothing and takes no time, from Twee and from ink.
+func TestChatProfilePostsNothing(t *testing.T) {
+	for name, src := range map[string]string{
+		"garden_en.twee": ":: StoryTitle\nGarden\n\n:: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\n[profile Alice alice.png: Up late.]\nAlice: Hi.\n[profile Alice:]\nAlice: Bye.\n[[Ready|Two]]\n[[Off|Two]]\n\n:: Two\n[ending Done]\n",
+		"garden_en.json": `{"inkVersion":21,"root":[["#","^title: Garden","/#","#","^format: chat","/#","^[chat Alice]","\n","^[profile Alice alice.png: Up late.]","\n","^Alice: Hi.","\n","^[profile Alice:]","\n","^Alice: Bye.","\n",` +
+			`"ev","str","^Ready","/str","/ev",{"*":"0.c-0","flg":20},{"c-0":["\n","^[ending Done]","\n","end",{"#f":5}]}],"done",{"#f":1}],"listDefs":{}}`,
+	} {
+		r := chatRig(t, name, src, nil)
+		r.story("garden", aliceDM, alice, true)
+		r.ops()
+		got, _ := r.playChat(time.Minute)
+		wantPosts(t, name, got, "**Alice:** Hi.", "**Alice:** Bye.")
+	}
+}
+
 // Choices that are pictures are posted before their buttons, from Twee
 // and from ink, and not again once one is taken.
 func TestChatPictureButtons(t *testing.T) {

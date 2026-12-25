@@ -141,7 +141,7 @@ func TestOwnTranslationNotes(t *testing.T) {
 		"garden_en.twee.fix.xx.json": `{"kind":"translation","fixes":[]}`,
 		"shed.twee":                  strings.Replace(twee("Hm."), "Night garden", "Shed", 1),
 		"shed.twee.fix.fr.json":      `{"kind":"translation","fixes":[]}`,
-		"theme.json":                 `{"name":"plain"}`,
+		"notes.json":                 `{"name":"plain"}`,
 	}
 	dir := t.TempDir()
 	writeFiles(t, dir, files)
@@ -175,14 +175,14 @@ func TestOwnStoriesLoaded(t *testing.T) {
 	writeFiles(t, stories, map[string]string{
 		"window_en.json":             window,
 		"window_en.json.fix.de.json": `{"kind":"translation","fixes":[{"id":"T:#1","text":"Alice: Wer hat das Fenster zugemacht?"}]}`,
-		"theme.json":                 `{"name":"plain"}`,
+		"notes.json":                 `{"name":"plain"}`,
 		"index.json":                 `{"stories":[]}`,
 	})
 	writeFiles(t, filepath.Join(stories, "night-garden"), map[string]string{
 		"night-garden_en.twee":             garden,
 		"night-garden_en.twee.fix.fr.json": `{"kind":"translation","fixes":[]}`,
 		"night-garden_de.json":             exampleFile(t, "night-garden.json"),
-		"theme.json":                       `{"name":"plain"}`,
+		"notes.json":                       `{"name":"plain"}`,
 	})
 	r.restart(nil)
 	want := []string{"night-garden_de", "night-garden_en", "night-garden_fr", "window_de", "window_en"}
@@ -192,7 +192,7 @@ func TestOwnStoriesLoaded(t *testing.T) {
 			t.Errorf("no story %s in %q\n%s", id, ids, r.logs)
 		}
 	}
-	for _, no := range []string{"theme", "index"} {
+	for _, no := range []string{"notes", "index"} {
 		if slices.ContainsFunc(ids, func(id string) bool { return strings.Contains(id, no) }) || strings.Contains(r.logs.String(), no+".json") {
 			t.Errorf("%s.json taken for a story: %q\n%s", no, ids, r.logs)
 		}

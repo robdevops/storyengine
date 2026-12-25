@@ -528,8 +528,8 @@ func TestInkPrettyPart(t *testing.T) {
 // refuses, refuses its variant, and check says why.
 func TestReadInkRefused(t *testing.T) {
 	for name, part := range map[string]string{
-		"old":    `{"inkVersion":5,"root":["done",null]}`,
-		"random": `{"inkVersion":21,"root":["ev",6,"rnd","/ev","pop","done",null],"listDefs":{}}`,
+		"old":   `{"inkVersion":5,"root":["done",null]}`,
+		"turns": `{"inkVersion":21,"root":["ev","turn","/ev","pop","done",null],"listDefs":{}}`,
 	} {
 		files := inkAPKFiles()
 		files["assets/x/ink/talk-en.json"] = part
@@ -539,7 +539,7 @@ func TestReadInkRefused(t *testing.T) {
 		if len(vs) != 2 {
 			t.Fatalf("%s: variants %d %q", name, len(vs), notes)
 		}
-		why := map[string]string{"old": "talk-en.json can't be read: ink: inkVersion 5", "random": "talk-en.json can't run"}[name]
+		why := map[string]string{"old": "talk-en.json can't be read: ink: inkVersion 5", "turns": "talk-en.json can't run"}[name]
 		if _, err := readVariant(vs[0]); err == nil || !strings.Contains(err.Error(), why) {
 			t.Errorf("%s: %v", name, err)
 		}

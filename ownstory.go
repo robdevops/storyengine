@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/robdevops/storyengine/story"
 )
@@ -224,8 +225,12 @@ const maxOwnMusic = 20 << 20
 func (m ownMedia) wrong(kind, file string) string {
 	most, format := int64(maxPicture), "a PNG or JPEG file"
 	switch kind {
-	case "voice":
+	case "voice", "sound":
 		most, format = maxClip, "an MP3 file"
+	case "font":
+		format = "a font file"
+	case "style":
+		most, format = 256<<10, "a text file"
 	case "music":
 		most, format = maxOwnMusic, "an MP3 file"
 	case "video":
@@ -233,8 +238,15 @@ func (m ownMedia) wrong(kind, file string) string {
 	}
 	b, err := m.read(file, most)
 	good, instead := false, ": its caption is posted alone"
-	if kind == "music" {
+	switch kind {
+	case "music", "sound":
 		instead = ": it doesn't play"
+	case "style":
+		instead = ": the skin is shown without it"
+	case "font":
+		instead = ": the skin's own font is used"
+	case "profile":
+		instead = ": the first letter of the name is shown"
 	}
 	switch {
 	case errors.Is(err, story.ErrNoVideo):
@@ -243,11 +255,15 @@ func (m ownMedia) wrong(kind, file string) string {
 		return fmt.Sprintf("the file is over %d MB", most>>20) + instead
 	case err != nil:
 		return "the file can't be read" + instead
-	case kind == "picture":
+	case kind == "picture" || kind == "profile":
 		_, err = m.picture(file)
 		good = err == nil
-	case kind == "voice" || kind == "music":
+	case kind == "voice" || kind == "music" || kind == "sound":
 		good = isMP3(b) && mp3Duration(b) > 0
+	case kind == "style":
+		good = utf8.Valid(b) && !bytes.ContainsRune(b, 0)
+	case kind == "font":
+		good = slices.ContainsFunc([]string{"wOFF", "wOF2", "OTTO", "true", "\x00\x01\x00\x00"}, func(m string) bool { return bytes.HasPrefix(b, []byte(m)) })
 	default:
 		_, good = mp4Duration(b)
 	}

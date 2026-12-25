@@ -169,6 +169,11 @@ var classes = []class{
 	{"OnAndOff", "", of(kStruct, "Happening", "onEnable", "onDisable")},
 	{"Fader", "", fields(kRef, "targetRenderer")},
 	{"AspectRatioFitter", "", nil},
+	{"Mask", "", nil},
+	{"ScrollRect", "", fields(kRef, "m_Content")},
+	{"Pager", "", of(kStruct, "Happening", "onPage")},
+	{"PageHandler", "", fields(kRef, "turned")},
+	{"Words", "", slices.Concat(fields(kStr, "locaReference"), fields(kBool, "useTranslation"))},
 	{"Button", "", nil},
 }
 
@@ -283,6 +288,9 @@ type Fields map[string]any
 // from a shared object, of the first: its game object, or its Part from
 // 1. The zero Ref is none.
 type Ref struct{ Shared, Node, Thing, Part int }
+
+// PartPlace is the Part of a thing that is where it is in the scene.
+const PartPlace = partRect
 
 // Object is a script object, or one of ClassClip: a sound clip, whose
 // Fields are its "source", "offset" and "size"; or one of the other

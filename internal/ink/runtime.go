@@ -116,6 +116,9 @@ type core struct {
 	errs   []string
 	stop   EndKind
 	serial int64
+	// seed is what random picks follow, and random the last number RANDOM
+	// drew, 0 for none since the seed was set (see random.go).
+	seed, random int32
 
 	// The variable-change batch of one Continue.
 	batch   bool
@@ -358,11 +361,9 @@ type progInfo struct {
 }
 
 // refusedCommands and refusedNatives are the constructs outside the
-// runtime: they need functions, tunnels, threads, randomness, lists or
-// tags, or belong to later runtimes.
+// runtime: they need functions, tunnels, threads, lists or tags, or belong to later runtimes.
 var refusedCommands = map[string]string{
 	"~ret": UnsupFunction, "->->": UnsupTunnel, "thread": UnsupThread,
-	"rnd": UnsupRandom, "srnd": UnsupRandom, "seq": UnsupSequenceShuffle,
 	"turn": UnsupTurns, "listInt": UnsupList, "range": UnsupList,
 	"lrnd": UnsupList, "#": UnsupTag, "/#": UnsupTag,
 }
@@ -450,8 +451,7 @@ func buildInfo(p *Program) *progInfo {
 // New starts a play of p: it runs the global declarations, as
 // ResetGlobals does (Story.cs:160-170), and points at the start of the
 // root. It refuses programs with constructs outside the runtime:
-// functions, tunnels, threads, externals, randomness, shuffles, lists,
-// tags (but see Hosted) and the natives of later runtimes.
+// functions, tunnels, threads, externals, lists, tags (but see Hosted) and the natives of later runtimes.
 func New(p *Program) (*State, error) {
 	info := p.runtime()
 	if info.refuse != nil {
@@ -1209,6 +1209,13 @@ func (s *State) command(o *Object) {
 	case "void":
 		s.push(s.fresh(Value{Kind: ValVoid}))
 	case "nop":
+	case "rnd":
+		s.push(s.fresh(IntVal(s.randomIn())))
+	case "srnd":
+		c.seed, c.random = s.popInt("SEED_RANDOM's seed"), 0
+		s.push(s.fresh(Value{Kind: ValVoid}))
+	case "seq":
+		s.push(s.fresh(IntVal(s.shuffled())))
 	case "#":
 		c.tag = 1 + c.openStrings()
 	case "/#":

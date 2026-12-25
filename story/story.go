@@ -78,6 +78,9 @@ type Story struct {
 	// Ends are the passages StoryEndings lists: the story ends at each,
 	// whatever links it has, and its link's text, if any, names it.
 	Ends []Link
+	// sheets are the passages of Twine's own style sheet, by name; a
+	// chat story is read without them (asChat).
+	sheets []string
 	// Speakers are the tags StorySpeakers names, by lowercase tag, and
 	// the name each line in one is shown after: <alice>…</alice> is
 	// "**Alice:** …".
@@ -686,6 +689,8 @@ func (s *Story) setting(line string) {
 		s.chatConf.setReminders(v)
 	case k == "music":
 		s.chatConf.Music = v
+	case chatSkinKey.MatchString(k):
+		s.chatConf.skin = append(s.chatConf.skin, [2]string{k, v})
 	}
 }
 
@@ -797,6 +802,9 @@ func (s *Story) read(r io.Reader, file string, title **Passage) error {
 				return fmt.Errorf("line %d: more than %d passages", n, maxPassages)
 			}
 			cur = &Passage{Name: name, Line: n, File: file}
+			if sheetTag.MatchString(line) {
+				s.sheets = append(s.sheets, name)
+			}
 			if name == "StoryTitle" && (*title == nil || layer[file] > layer[(*title).File]) {
 				*title = cur
 			}
@@ -1107,6 +1115,9 @@ func mayPause(body string) bool {
 		}
 	}
 }
+
+// sheetTag is the tag of the passage Twine keeps its own style sheet in.
+var sheetTag = regexp.MustCompile(`\[(?:[^\]]*\s)?stylesheet(?:\s[^\]]*)?\]`)
 
 // passageName is a header's name: the text after "::", without the
 // [tags] and {metadata} Twee allows after it. A name written as a link,

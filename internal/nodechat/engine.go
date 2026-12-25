@@ -867,7 +867,31 @@ func (m *machine) run() (story.Turn, []string) {
 			}
 		}
 	}
+	m.r.Views = m.views(o)
 	return turn(), sites
+}
+
+// views says that offers o are views to look at, all of them videos that
+// have nothing to read with them, and nothing else but going on; nil if
+// they aren't.
+func (m *machine) views(o []offer) *story.Views {
+	var clips []story.Video
+	last := len(o) - 1
+	for i, x := range o {
+		if x.site != o[0].site || i < last && x.kind != offerView || i == last && x.kind != offerOn {
+			return nil
+		}
+		if x.kind == offerView {
+			x := &m.e.g.Media[m.ep.Nodes[x.site].Views[x.node]]
+			f := m.e.fileOf(x)
+			name := m.e.video(f)
+			if name == "" || len(f.Said) > 0 && !m.e.native(x) {
+				return nil
+			}
+			clips = append(clips, story.Video{File: name, Text: m.offerText(o[i])})
+		}
+	}
+	return &story.Views{Clips: clips, Counts: m.ep.Nodes[o[0].site].View}
 }
 
 // over ends the chapter: the next follows, or the story ends.

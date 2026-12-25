@@ -1,0 +1,53 @@
+:: StoryTitle
+Field notes
+
+:: StorySettings
+format: chat
+skin name: Notebook
+layout: log
+stylesheet: skin.css
+light background: f4eedd
+light text: 2b2a33
+light panel: fffdf6
+light button: fffdf6
+light accent: a63d2f
+light accent text: ffffff
+dark background: 20221f
+dark text: e9e4d3
+dark panel: 2c2f2a
+dark button: 2c2f2a
+dark accent: e58a72
+choice sound: pencil.mp3
+
+:: Start
+[chat Alice]
+[day Day 1, the north bank]
+Alice: Up before the birds. The moss by the culvert has moved.
+Alice: Not grown. Moved. My peg is a hand's width behind it.
+Alice: I could measure it again tonight, or sit here and watch.
+[[Measure it tonight.|Measure]]
+[[Sit down and watch it.|Watch]]
+
+:: Measure
+[delay 10s]
+Alice: Two hands now. It goes uphill, towards the lamp by the lock.
+[[Turn the lamp off.|Dark]]
+[[Track it uphill.|Lock]]
+
+:: Watch
+Alice: An hour, and nothing.
+Alice: Then I sneezed, and it stopped. I hadn't seen that it was going.
+[[Stay quite still.|Lock]]
+[[Come home, it's cold.|Dark]]
+
+:: Dark
+[day Day 2]
+Alice: It went back to the peg. All of it.
+Alice: I have moved the peg, so that it has somewhere to go.
+[ending The peg: Two pages left in the book.]
+
+:: Lock
+[day Day 2]
+Alice: Under the lamp there's a ring of it, and in the middle one warm stone.
+Alice: I've put a second stone beside it. We'll see.
+[ending The warm stone: Two pages left in the book.]

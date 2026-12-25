@@ -136,6 +136,14 @@ type Node struct {
 	Shows, Views []int
 	View         int
 	Pick         *Pick
+	Album        *Album
+}
+
+// Album is the pages a side scene has the player go through: their
+// photos, each once, and the terms of the words on them, in order.
+type Album struct {
+	Photos []int
+	Words  []string
 }
 
 // Pick is what the player sends in a side scene that a Callback waits

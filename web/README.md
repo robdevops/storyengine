@@ -254,6 +254,9 @@ tracks (in an `.apk` they are in `res/raw/`):
   assigns and a name without its `$` is the variable
   (`<<set count = 2>>`); a variable never set prints as nothing
   (`<<print $name>>`), though it still counts as 0.
+- Text that is wholly a number, a typed `10` say, is compared with a
+  number as one (`$age gt 9`), as in Twine; two texts are compared as
+  text, and `+` with a text on either side joins them.
 - `<<display Name>>` (the name quoted or not) shows passage Name in its
   place, as if written there, up to 8 deep; one naming no passage shows
   nothing.
@@ -380,10 +383,12 @@ that tag, plays as a chat app, by the rules of
 [Write a chat story](../docs/AUTHORS.md). `testdata/night-garden` is a
 full example: drop that folder on the page.
 
-- **Files:** a folder, a `.zip`, or the files themselves. Of a folder,
+- **Files:** a story is one Twee or ink file and its `media` folder
+  (pictures, voice messages, music, videos, fonts). Drop the folder, a
+  `.zip` of it, or the files themselves. Of a folder,
   media is read from its `media` folder. With several stories the player
   asks which one, and with several languages, which language, once.
-  Translation files, `theme.json` and media can also be dropped later, on
+  Translation files and media can also be dropped later, on
   the story that is open.
 - **Time is real.** Waits go on while the page is closed, and a reload
   goes on from the same place. There is no button to skip a wait. With
@@ -393,6 +398,14 @@ full example: drop that folder on the page.
 - **Answers:** a choice can be tapped, picked by its letter, or typed in
   the reader's own words. Words that fit no single choice are not posted:
   a line only the reader sees asks again.
+- **Profiles:** a tap on a picture, in a chat's header or beside a
+  message, opens that person's: the picture, the name and the bio the
+  story has given them so far (`[profile Alice alice.png: …]`); a group's has its
+  members. A tap on the name in the header still lists the chat's people
+  and pictures. A picture, a profile's or one sent, opens full screen and
+  can be looked at closer: two fingers, a double tap, the wheel, or `+`,
+  `-` and the arrow keys. The button at the top left, Escape and the
+  device's back button go back a step at a time.
 - **Going back** is offered at an ending only: to the days and
   checkpoints passed, or to the start.
 - **Reminders** of an open question come at the story's times, 1 and 24
@@ -404,12 +417,14 @@ full example: drop that folder on the page.
 - **Settings** open with the gear over the list of chats: *Sound*,
   *Music* (only in a story that has some), *Notifications*, *Delays* and
   *Theme*. Light or dark follows the device.
-- **Themes:** *Default*, seven inspired by chat apps people know
+- **Skins:** *Default*, seven inspired by chat apps people know
   (*uMessage*, *Whazzup*, *Bookface*, *InstaSham*, *WeGossip*,
-  *Snitchat* and *Telegrim*), and the story's own, if it has a
-  `theme.json` ([its format](../docs/FORMAT.md#a-theme)); its own is the
-  one it starts with. A theme can only set what that format lists: no
-  styles, scripts or web addresses.
+  *Crapchat* and *Telegrim*), and the story's own, if its
+  settings make one ([A skin](../docs/FORMAT.md#a-skin)); a story starts
+  with its own. What the reader picks is kept. Its own can have a
+  [style sheet](../docs/FORMAT.md#a-style-sheet), which reaches the chats
+  only and loads nothing from elsewhere; the gear is then outside them, at
+  the top right.
 - **If the story file changes** while it is being played, the play goes on
   from the last place the new file still has.
 - **Not played:** `StoryExtras` and `StoryAfterEnd`, and of ink what
@@ -439,7 +454,7 @@ licence. [Its notice](../internal/ink/LICENSE) is in the page too.
 script: `INKPLAY` (ink), `CHATWORDS` (the player's words, one table: a test
 checks each language has them all), `CHATS` (the story, no page needed), `PANEL` (the
 settings panel, which any game can open with rows of its own), `LOOKS` and
-`readTheme`, `CHATLOOK` (the screens, drawn from a small model any game
+`readSkin`, `skinSheet` (a story's style sheet, made safe), `CHATLOOK` (the screens, drawn from a small model any game
 can give) and `CS` (files, time, saving).
 
 ## App code

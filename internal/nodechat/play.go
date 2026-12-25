@@ -169,6 +169,9 @@ func (e *Engine) Terms(each func(term string)) {
 			if n.Kind == Chat || n.Kind == Reply {
 				tell(n.Term)
 			}
+			if n.Album != nil {
+				tell(n.Album.Words...)
+			}
 			if n.Pick != nil {
 				for _, t := range n.Pick.Things {
 					tell(t.Term)
