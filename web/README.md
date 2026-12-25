@@ -73,8 +73,10 @@ Its look is drawn from the app's own files, as an Android package's is:
 
 What the app does only in its code is not had: labels it fills in,
 panels it slides, lights it switches, its map and settings screens. Of
-the code only what docs/FORMAT.md says is read: its rewind points and
-its speakers' names, but no speakers' colours. A font of the system, not
+the code only its table of music (see App code) and what docs/FORMAT.md
+says are read: its rewind points and its speakers' names, but no
+speakers' colours. A game loaded before the player read that table keeps
+the largest track throughout: load its package again. A font of the system, not
 in the package, is replaced by the player's. A package whose layouts or
 catalog are missing or can't be read plays in the player's own plain
 look, with the app's fonts, music and sounds where it has them.
@@ -464,6 +466,12 @@ of the code that holds it, and used only where it fits the story.
     of the latest passage that is a key, among the lines so far (those
     still on their way included), else the default.
   Without a table the largest track loops throughout.
+- **An iPhone app's music table** is found in its 64-bit code and used
+  the same way: either a dictionary the code builds of constant strings,
+  each with the name of a music file, or, in an app written in Swift, a
+  table in its data of passages, each with a number that counts the names
+  of its music files in the order they are kept. The first of those names
+  is then taken for the default track.
 - **Choices.** A constant string that is a regular expression of two
   links joined by `\|`: the app makes a choice only of links joined by
   `|`, as `StorySettings`' `choices: joined` (above). A look or code
@@ -1308,7 +1316,7 @@ scenes name their files by path).
 | `*.scene`, `*.script` | the screens and what they do |
 | `*.pkm` with `*_alpha.pkm` and `.map` indexes, `*.png` | pictures (ETC1 atlases, decoded in the browser) |
 | `*.particles` | particle effects |
-| `*.ogg` | music and sounds, named by the scripts |
+| `*.ogg`, `*.mp3`, `*.caf` | music and sounds, named by the scripts (an iPhone app's `.caf` sounds, IMA 4:1 or plain, are unpacked to WAV) |
 | `credits.xml` beside the credits scene | the credits |
 | `game.xml` | the game's name |
 
@@ -1482,6 +1490,21 @@ package it needs are read from it.
   Unity keeps in its own library. The player finds them there, in the
   package, and writes an Ogg file in memory. Where the browser can't play
   that, or the library is missing, subtitles are shown at their pace.
+- **Its music** has a switch of its own, *Music*, in the player's menu
+  beside that for sounds. It turns off:
+  - the game's looping theme, which plays from the opening of the game
+    until the first chat is opened, then fades out by the time the game
+    gives for it. The game plays it on its start screen, which the player
+    leaves out. It waits for the first tap where the browser asks for one;
+  - the cue of an episode's end, and any other the game plays by its
+    source for music;
+  - a loop the game leaves on the line when a call's video has ended: the
+    call stays open with it until the reader hangs up.
+
+  All of it pauses while the page is hidden. The sound of a disturbance
+  (a glitch) in a chat goes with the other sounds: it is heard once, when
+  that chat is on the screen and no call is on. The picture's distortion
+  that goes with it is not drawn, and the story doesn't wait for it.
 - **Not played:** levels and the puzzles docs/FORMAT.md says are passed.
   The chat says "Mini-game skipped." or "Puzzle skipped." A typed answer
   is asked for in the player's own form.
@@ -1560,9 +1583,9 @@ and drawn with the same code, with these differences.
 
 - Unity chat games: tried with one game of each kind so far. In the one
   of chat node components, the in-app shop, its start
-  screen, the music played there and the apps on its made-up phone other
-  than the map are not in the player, nor are its screens' animations and shader
-  effects. Only textures of the kinds above are drawn. Voice messages
+  screen and the apps on its made-up phone other than the map are not in
+  the player, nor the music of its puzzles and of the scenes beside its
+  chats, nor its screens' animations and shader effects. Only textures of the kinds above are drawn. Voice messages
   need a browser that decodes Ogg Vorbis (Safari only in recent
   versions).
 

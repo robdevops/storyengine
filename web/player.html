@@ -1247,6 +1247,77 @@ async function machJoined(blob) {
   }
   return false;
 }
+// The music tables an iPhone app's compiled code has, as readAppCode's: lists of {key, file}, the first the
+// default. sizes: the size of each sound file by its name. Two forms are read: a dictionary its code builds of
+// texts (Objective-C), and one laid out in its data whose values number the cases of a list of names (Swift).
+async function machMusic(blob, sizes) {
+  let b = new DataView(await blob.arrayBuffer());
+  const u32 = (o) => (o >= 0 && o + 4 <= b.byteLength ? b.getUint32(o, true) : 0), u64 = (o) => u32(o + 4) * 4294967296 + u32(o);
+  if (b.byteLength > 8 && b.getUint32(0) === 0xcafebabe) { // for several processors: the 64-bit one
+    for (let i = 0; i < Math.min(b.getUint32(4), 16) && 28 + 20 * i <= b.byteLength; i++) {
+      const [cpu, at, n] = [8, 16, 20].map((o) => b.getUint32(o + 20 * i)); if (cpu === 0x100000c && at + n <= b.byteLength) { b = new DataView(b.buffer, at, n); break; }
+    }
+  }
+  if (u32(0) !== 0xfeedfacf || u32(4) !== 0x100000c) return [];
+  const segs = [], secs = [], name = (o) => new TextDecoder().decode(new Uint8Array(b.buffer, b.byteOffset + o, 16)).split('\0')[0];
+  for (let i = 0, o = 32; i < u32(16) && o + 8 <= b.byteLength; i++) {
+    if (u32(o) === 0x19 && o + 72 <= b.byteLength) {
+      segs.push({ va: u64(o + 24), at: u64(o + 40), n: u64(o + 48) });
+      for (let k = 0, s = o + 72; k < u32(o + 64) && s + 80 <= b.byteLength; k++, s += 80) secs.push({ name: name(s), va: u64(s + 32), n: u64(s + 40), at: u32(s + 48) });
+    }
+    if (u32(o + 4) < 8) break; o += u32(o + 4);
+  }
+  // (pointers stored in the data can carry flags in their top bits)
+  const off = (va) => { const s = segs.find((x) => va >= x.va && va < x.va + x.n); return s ? va - s.va + s.at : -1; }, ptr = (o) => { const p = (u32(o + 4) & 15) * 4294967296 + u32(o); return off(p) >= 0 ? p : u32(o) + (segs.find((x) => x.at === 0 && x.n) || { va: 0 }).va; };
+  const text = (o, n) => { if (o < 0) return null; let s = ''; for (let i = 0; o + i < b.byteLength && i < 200; i++) { const c = b.getUint8(o + i); if (n === undefined ? !c : i === n) return s; if (c < 32 || c > 126) return null; s += String.fromCharCode(c); } return null; };
+  const track = new Map(); for (const [f, n] of sizes) if (n >= MUSIC_MIN_BYTES) track.set(stemOf(f), f);
+  const fileOf = (s) => (s == null ? undefined : track.get(s.toLowerCase()) || track.get(stemOf(s))), out = [];
+  const strs = secs.find((s) => s.name === '__cfstring'), say = (va) => { if (typeof va !== 'number' || !strs || va < strs.va || va >= strs.va + strs.n) return null; const o = off(va); return text(off(ptr(o + 16)), u32(o + 24)); };
+  // the code, followed straight on: what it puts on the stack, up to each call given two lists there
+  const code = secs.find((s) => s.name === '__text');
+  if (strs && code) {
+    let R = [], V = [], M = new Map();
+    const put = (a, v) => { if (a && typeof a === 'object') M.set(a.sp, v); }, imm9 = (w) => ((w >> 12) << 23) >> 23;
+    for (let o = code.at, pc = code.va, end = Math.min(code.at + code.n, b.byteLength - 3); o < end; o += 4, pc += 4) {
+      const w = b.getUint32(o, true), d = w & 31, n = (w >>> 5) & 31, m = (w >>> 16) & 31, is = (mask, v) => (w & mask) >>> 0 === v, sp = (k) => (k === 31 ? { sp: 0 } : R[k]);
+      const add = (a, k) => (typeof a === 'number' ? a + k : a && a.sp !== undefined ? { sp: a.sp + k } : undefined), rel = ((w >> 5) << 13 >> 13) * 4 + ((w >>> 29) & 3);
+      if (is(0x9f000000, 0x10000000)) R[d] = pc + rel;
+      else if (is(0x9f000000, 0x90000000)) R[d] = pc - pc % 4096 + rel * 4096;
+      else if (is(0xff800000, 0x91000000) || is(0xff800000, 0xd1000000)) { const k = ((w >>> 10) & 4095) * (w & 0x400000 ? 4096 : 1), v = add(sp(n), w & 0x40000000 ? -k : k); if (d !== 31) R[d] = v; }
+      else if (is(0xffc00000, 0xf9000000)) put(add(sp(n), ((w >>> 10) & 4095) * 8), R[d]);
+      else if (is(0xffe00c00, 0xf8000000)) put(add(sp(n), imm9(w)), R[d]);
+      else if (is(0xffc00000, 0xa9000000)) { const k = (((w >> 15) << 25) >> 25) * 8; put(add(sp(n), k), R[d]); put(add(sp(n), k + 8), R[(w >>> 10) & 31]); }
+      else if (is(0xfffffc00, 0x4e080c00)) V[d] = R[n];
+      else if (is(0xffc00000, 0x3d800000)) { const a = add(sp(n), ((w >>> 10) & 4095) * 16); put(a, V[d]); put(add(a, 8), V[d]); }
+      else if (is(0xffe00c00, 0x3c800000)) { const a = add(sp(n), imm9(w)); put(a, V[d]); put(add(a, 8), V[d]); }
+      else if (is(0xffe0ffe0, 0xaa0003e0)) R[d] = R[m];
+      else if (is(0xfc000000, 0x94000000) || is(0xfffffc1f, 0xd63f0000)) {
+        const a = R[2], k = R[3], t = [];
+        if (a && k && a.sp !== undefined && k.sp !== undefined && a.sp !== k.sp) for (let i = 0; i < Math.abs(a.sp - k.sp) / 8; i++) { const key = say(M.get(k.sp + 8 * i)), file = fileOf(say(M.get(a.sp + 8 * i))); if (key == null || !file) break; t.push({ key, file }); }
+        if (t.length > 1) { const i = t.findIndex((p) => p.key === 'default'); if (i > 0) t.unshift(t.splice(i, 1)[0]); out.push(t); }
+        R.fill(undefined, 0, 19); V = [];
+      } else if (is(0xfffffc1f, 0xd65f0000)) { R = []; V = []; M = new Map(); } // (the end of a function)
+      else if (!is(0xffc00000, 0x39000000)) R[d] = undefined; // (anything else: its result is not followed)
+    }
+  }
+  // file names stored consecutively, ordered as the enum's cases; case zero is the default
+  let names = [];
+  for (const s of secs) if (s.name === '__cstring') for (let o = s.at, run = [], end = Math.min(s.at + s.n, b.byteLength); o < end;) {
+    let e = o; while (e < end && b.getUint8(e)) e++;
+    const f = e > o && fileOf(text(o)); if (f) { run.push(f); if (run.length > names.length) names = run; } else if (e > o) run = [];
+    o = e + 1;
+  }
+  if (names.length > 1) for (const s of secs) if (/^__(const|data|objc_const)$/.test(s.name)) for (let o = s.at, end = Math.min(s.at + s.n, b.byteLength) - 24; o <= end;) {
+    const t = []; // a key of up to 15 letters is kept in its place, a longer one elsewhere, 32 bytes on from where it says
+    for (let q = o; q <= end; q += 24) {
+      const top = b.getUint8(q + 15), v = u32(q + 16); if (v >= names.length || u32(q + 20)) break;
+      const key = top >> 4 === 14 && top & 15 ? text(q, top & 15) : top === 0x80 && u32(q) > 15 && u32(q) < 200 ? text(off(ptr(q + 8) + 32), u32(q)) : null;
+      if (!key) break; t.push({ key, file: names[v] });
+    }
+    if (t.length > 2) { out.push([{ key: 'default', file: names[0] }, ...t]); o += 24 * t.length; } else o += 8;
+  }
+  return out;
+}
 
 function classify(lname) {
   const e = extOf(lname);
@@ -1391,6 +1462,37 @@ async function selectFiles(cands, progress) {
   return files;
 }
 
+// A sound of an iPhone app's in Apple's container, as a WAV file: Apple's IMA 4:1 or plain 16-bit samples, the
+// two forms unpacked here (browsers but Apple's play neither from it). null for another.
+function cafWav(buf) {
+  const d = new DataView(buf), id = (o) => String.fromCharCode(...new Uint8Array(buf, o, 4)); if (buf.byteLength < 8 || id(0) !== "caff") return null;
+  let f = null, at = 0, size = 0, count = -1, skip = 0;
+  for (let o = 8; o + 12 <= buf.byteLength;) {
+    const k = id(o), n = Number(d.getBigInt64(o + 4)), b = o + 12, end = n < 0 ? buf.byteLength : b + n; if (end > buf.byteLength) return null;
+    if (k === "desc" && n >= 32) f = { hz: d.getFloat64(b), form: id(b + 8), flags: d.getUint32(b + 12), packet: d.getUint32(b + 16), frames: d.getUint32(b + 20), ch: d.getUint32(b + 24), bits: d.getUint32(b + 28) };
+    else if (k === "pakt" && n >= 24) { count = Number(d.getBigInt64(b + 8)); skip = d.getInt32(b + 16); }
+    else if (k === "data") { at = b + 4; size = end - at; }
+    o = end;
+  }
+  if (!f || !at || !(f.ch > 0 && f.ch < 9) || !(f.hz > 0)) return null;
+  const ch = f.ch, ima = f.form === "ima4" && f.frames === 64 && f.packet === 34 * ch; if (!ima && !(f.form === "lpcm" && f.bits === 16 && !(f.flags & 1))) return null;
+  const total = ima ? Math.floor(size / f.packet) * 64 : Math.floor(size / 2 / ch), from = ima ? Math.min(Math.max(skip, 0), total) : 0, n = ima && count >= 0 ? Math.min(count, total - from) : total - from;
+  const out = new DataView(new ArrayBuffer(44 + 2 * ch * n)), put = (i, c, v) => { if (i >= from && i < from + n) out.setInt16(44 + 2 * ((i - from) * ch + c), v, true); };
+  if (ima) {
+    // (IMA's step sizes, growing by a tenth or so)
+    const steps = [16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767], turn = (q) => (q < 4 ? -1 : 2 * q - 6);
+    for (let low = 14; low > 6; low--) steps.unshift(low);
+    const was = Array(ch).fill(0);
+    for (let p = 0; p < total / 64; p++) for (let c = 0; c < ch; c++) {
+      const o = at + 34 * (p * ch + c), h = d.getInt16(o); let v = h & ~127, i = Math.min(h & 127, 88); if (Math.abs(was[c] - v) < 128) v = was[c]; // (the start of a packet is rounded: the last value is nearer)
+      for (let k = 0; k < 64; k++) { const q = (d.getUint8(o + 2 + (k >> 1)) >> (k & 1 ? 4 : 0)) & 15, s = steps[i], e = (s >> 3) + (q & 1 ? s >> 2 : 0) + (q & 2 ? s >> 1 : 0) + (q & 4 ? s : 0); v = Math.max(-32768, Math.min(32767, q & 8 ? v - e : v + e)); i = Math.max(0, Math.min(88, i + turn(q & 7))); put(64 * p + k, c, v); }
+      was[c] = v;
+    }
+  } else for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) put(i, c, d.getInt16(at + 2 * (i * ch + c), !!(f.flags & 2)));
+  const text = (o, t) => { for (let i = 0; i < 4; i++) out.setUint8(o + i, t.charCodeAt(i)); }, hz = Math.round(f.hz);
+  text(0, "RIFF"); out.setUint32(4, 36 + 2 * ch * n, true); text(8, "WAVE"); text(12, "fmt "); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, ch, true); out.setUint32(24, hz, true); out.setUint32(28, 2 * ch * hz, true); out.setUint16(32, 2 * ch, true); out.setUint16(34, 16, true); text(36, "data"); out.setUint32(40, 2 * ch * n, true);
+  return new Blob([out], { type: "audio/wav" });
+}
 async function scnSelect(cands, progress) {
   const files = new Map();
   const keep = cands.filter((c) => c.cls === 'scn').sort((a, b) => a.depth - b.depth);
@@ -1398,10 +1500,11 @@ async function scnSelect(cands, progress) {
   for (const c of keep) {
     if (files.has(c.name)) continue;
     if (++n % 20 === 0) progress("Unpacking " + n + " / " + keep.length + " …");
-    let blob = await c.get();
-    const type = MIME[extOf(c.name)];
+    let blob = await c.get(), name = c.name;
+    if (extOf(name) === "caf") { blob = cafWav(await blob.arrayBuffer()); name = name.slice(0, -3) + "wav"; if (!blob) continue; }
+    const type = MIME[extOf(name)];
     if (type && blob.type !== type) blob = blob.slice(0, blob.size, type);
-    files.set(c.name, { name: c.name, path: c.path, blob });
+    files.set(name, { name, path: c.path, blob });
   }
   const man = cands.filter((c) => c.cls === 'res' && c.path === 'AndroidManifest.xml').sort((a, b) => a.depth - b.depth)[0];
   if (man) {
@@ -1421,13 +1524,14 @@ async function appCodeOf(all, progress, eng) {
   const code = all.filter((c) => c.cls === 'code');
   const dex = code.filter((c) => c.name !== 'resources.arsc' && c.name !== IPA_CODE);
   const mach = code.find((c) => c.name === IPA_CODE);
-  // (an iPhone app: only the rule its choices follow, and its look; the rest is the player's own)
+  // (an iPhone app: only the rule its choices follow, its music table and its look; the rest is the player's own)
   if (!dex.length) {
     if (!mach) return null;
     const joined = !eng && await machJoined(await mach.get());
-    let look = null;
+    let look = null, music = [];
+    try { if (!eng) music = await machMusic(await mach.get(), all.filter((c) => c.cls === 'audio' && c.phone).map((c) => [c.name, c.size])); } catch (e) { /* its largest track */ }
     try { look = await readPhoneSkin(all, mach, progress); } catch (e) { /* no look read: the player's own */ }
-    return joined || look ? { v: 1, only: 'phone', joined, ...look } : null;
+    return joined || look || music.length ? { v: 1, only: 'phone', joined, music, ...look } : null;
   }
   const top = dex.reduce((a, c) => (c.depth < a.depth ? c : a));
   const mine = code.filter((c) => c.pkg === top.pkg);
@@ -3724,7 +3828,7 @@ function newTweeEngine(story, opts) {
    interpreter: nothing of a game is built in.
    ====================================================================== */
 const SCN_PATH = /(?:^|\/)assets\/(data\/.+|game\.xml)$/i;
-const SCN_EXT = /\.(nge|xml|cfg|scene|script|map|pkm|particles|ogv|ttf|otf|ogg|png|jpg)$/i;
+const SCN_EXT = /\.(nge|xml|cfg|scene|script|map|pkm|particles|ogv|ttf|otf|ogg|mp3|caf|png|jpg)$/i;
 const SCN_STORY = /^scn\/data\/narrative\/(?:([^/]+)\/)?narrative\.nge$/;
 const scnFile = (n) => (G.files && G.files.get(n)) || null;
 async function scnText(n) { const f = scnFile(n); return f ? stripBom(await f.blob.text()) : null; }
@@ -13592,7 +13696,7 @@ async function startGame(files, stored) {
   G.app = null;
   if (files.has(APPCODE)) { try { G.app = JSON.parse(await files.get(APPCODE).blob.text()); } catch (e) { G.app = null; } }
   G.joined = !!(G.app && G.app.only && G.app.joined);
-  if (G.app && G.app.only) G.app = G.app.skin ? { skin: G.app.skin, phone: true } : null; // (an iPhone app: its choices' rule and its look only)
+  if (G.app && G.app.only) G.app = G.app.skin || (G.app.music || []).length ? { skin: G.app.skin, music: G.app.music || [], phone: true } : null; // (an iPhone app: its choices' rule, its music table and its look only)
   else if (!G.twee && G.app) G.app = G.app.skin && (G.app.skin.cell || G.app.skin.hdr) ? { skin: G.app.skin, played: G.app.played, music: G.app.music } : null; // (an engine.js game: its app's look and sounds only)
   if (G.twee) return startTwee(files, stored);
   const engineText = stripBom(await files.get('engine.js').blob.text());
@@ -15913,8 +16017,15 @@ const NODES = (() => {
       for (const x of v.contacts || []) {
         const o = this.at(f, x.contactOnStart), c = o ? this.data(o) : { cls: "", ref: "" }; c.start = this.calls(f, x.onStart);
         for (const s of c.start) if (s.on && s.on.input) { c.input = true; c.answer = s.on.answer; c.term = s.on.term; }
-        ep.contacts[x.reference] = c;
+        this.sounds(f, x, c); ep.contacts[x.reference] = c;
       }
+    }
+    // The sounds of contact x, for the player: glitch, of a disturbance that comes once its chat k is seen, and
+    // after, a sound source that is on from the end of its call's video till the player hangs up.
+    sounds(f, x, c) {
+      const list = (v) => (v && v.m_PersistentCalls && v.m_PersistentCalls.m_Calls) || [], one = (l, m) => l.find((q) => q.m_MethodName === m), first = list(x.useableEventOne);
+      if (c.cls === "ContactableGlitchHandler") { const k = one(first, "PrepareTriggerPath"), q = one(list(x.useableEventTwo), "PlayOneShotEffect"), s = q && pic(f, q.m_Arguments.m_ObjectArgument); if (k && s) c.glitch = { k: k.m_Arguments.m_StringArgument, sound: s }; }
+      const t = one(first, "SetTempVideoStartAndEndEvent"), o = t && this.at(f, t.m_Arguments.m_ObjectArgument), v = o && this.decode(o), q = v && one(list(v.onDisable), "Play"), s = q && pic(o.f, q.m_Target); if (s) c.after = s;
     }
     data(o) {
       const c = { cls: o.cls, ref: o.key }, v = /^(Advanced)?GenericInputOutputData$|^GivenMetaProofContacter$/.test(o.cls) ? this.decode(o) : null;
@@ -16193,10 +16304,10 @@ const NODES = (() => {
       if (l.length) this.now += ms(clamp(l[l.length - 1].to - at, 0, 30));
     }
     speaker(s) { const t = s.name && this.e.o.text(s.name); return t ? this.clean(t) : ""; } // (else no more than a mark)
-    call(p, ref, dialled) {
+    call(p, ref, dialled, after) {
       const i = this.e.media.get(ref); if (i === undefined) { this.own(p, this.ours("Phone call") + (this.e.o.words ? "" : ".")); return; }
       const m = this.e.g.media[i], who = m.who >= 0 ? m.who : (this.ep.chats.get(p.k) || {}).partner, f = this.e.fileOf(m), n = this.name(who), said = (f.said || []).length;
-      this.own(p, this.ours(m.kind === "video" ? "Video call" : "Phone call") + (n ? ": " + n : "") + (this.e.o.live ? "" : said ? " (as text)" : " (not played here)"), { call: m, dialled: !!dialled, who, pic: f.pic || null });
+      this.own(p, this.ours(m.kind === "video" ? "Video call" : "Phone call") + (n ? ": " + n : "") + (this.e.o.live ? "" : said ? " (as text)" : " (not played here)"), { call: m, dialled: !!dialled, who, pic: f.pic || null, ...(after && this.e.o.live ? { after } : {}) });
       if (!this.e.o.live) this.said(f.said);
     }
 
@@ -16277,7 +16388,8 @@ const NODES = (() => {
       else if (z.kind === "solve" && !n.links.length) { /* nothing follows */ }
       else if (z.kind) { p.w = x.n + 1; p.z = (this.get(this.wrong(x.n)) || 0) >= PATIENCE; return; }
       else if (c.cls === "GivenMetaProofContacter") yes = this.proof(c);
-      else if (z.media) this.call(p, z.media);
+      else if (z.media) this.call(p, z.media, false, c.after);
+      if (c.glitch && this.e.o.live) this.line("", 0, { glitch: c.glitch });
       this.settle(p, x, yes);
     }
     wrong(i) { return "\x02wrong" + this.s.e + "_" + i; }
@@ -17009,7 +17121,7 @@ const SND = (() => {
 // A game's sounds as they are played: short ones kept, long ones read when they are asked for.
 class UniSounds {
   constructor(b, tables) { this.b = b; this.tables = tables; this.kept = new Map(); this.on = new Set(); this.ac = null; }
-  wake() { if (!this.ac && typeof AudioContext !== "undefined") this.ac = new AudioContext(); if (this.ac && this.ac.state === "suspended") this.ac.resume().catch(() => {}); }
+  wake() { if (!this.ac && typeof AudioContext !== "undefined") { this.ac = new AudioContext(); this.ac.onstatechange = () => { if (this.awake) this.awake(); }; if (this.ac.state === "running" && this.awake) this.awake(); } if (this.ac && this.ac.state === "suspended") this.ac.resume().catch(() => {}); }
   async samples(x) {
     const k = x[0].name + ":" + x[1].id; if (this.kept.has(k)) return this.kept.get(k); const c = SND.clip(x[0], x[1]), ac = this.ac; if (!c.n || !ac) return null;
     const q = SND.bank(await this.b.bytes(c.file, c.at, c.n)); let a = null; if (!q) return null;
@@ -17021,11 +17133,14 @@ class UniSounds {
   async play(x, o = {}) {
     if (!x || !this.ac || this.ac.state !== "running") return null; let a; try { a = await this.samples(x); } catch (e) { return null; } if (!a || !this.ac) return null;
     const ac = this.ac, gain = ac.createGain(); gain.gain.value = o.vol == null ? 1 : o.vol; gain.connect(ac.destination); let src = null, from = 0, off = 0;
-    const h = { s: a.duration, going: false, at: () => Math.min(a.duration, h.going ? off + ac.currentTime - from : off), go: () => { if (h.going) return; src = ac.createBufferSource(); src.buffer = a; src.loop = !!o.loop; src.connect(gain); from = ac.currentTime; const me = src; src.onended = () => { if (src === me && h.going) { h.going = false; off = 0; this.on.delete(h); if (o.done) o.done(); } }; src.start(0, off); h.going = true; this.on.add(h); }, pause: () => { if (!h.going) return; off = h.at(); h.going = false; const s = src; src = null; s.stop(); }, stop: () => { h.pause(); this.on.delete(h); gain.disconnect(); } };
+    const h = { s: a.duration, going: false, at: () => { const t = h.going ? off + ac.currentTime - from : off; return o.loop ? t % a.duration : Math.min(a.duration, t); }, go: () => { if (h.going) return; src = ac.createBufferSource(); src.buffer = a; src.loop = !!o.loop; src.connect(gain); from = ac.currentTime; const me = src; src.onended = () => { if (src === me && h.going) { h.going = false; off = 0; this.on.delete(h); if (o.done) o.done(); } }; src.start(0, off); h.going = true; this.on.add(h); }, pause: () => { if (!h.going) return; off = h.at(); h.going = false; const s = src; src = null; s.stop(); }, stop: () => { h.pause(); this.on.delete(h); gain.disconnect(); }, music: !!o.music,
+      // fades out over s seconds, fast at first, and stops
+      fade: (s) => { const g = gain.gain, v = g.value; if (!h.going || !(s > 0)) return h.stop(); g.setValueCurveAtTime(Float32Array.from({ length: 33 }, (_, i) => v * (1 - Math.sin((i / 32) * Math.PI / 2))), ac.currentTime, s); setTimeout(h.stop, 1000 * s); } };
     h.go(); return h;
   }
-  quiet() { for (const h of [...this.on]) h.stop(); }
-  close() { this.quiet(); this.kept.clear(); if (this.ac) this.ac.close().catch(() => {}); this.ac = null; }
+  // (stops music too if asked to)
+  quiet(music) { for (const h of [...this.on]) if (music || !h.music) h.stop(); }
+  close() { this.quiet(true); this.kept.clear(); if (this.ac) this.ac.close().catch(() => {}); this.ac = null; }
 }
 
 /* ---------- a chat game made with Unity (its story a graph of nodes), started and kept by the player ---------- */
@@ -17055,7 +17170,7 @@ async function uniSelect(cands, progress) {
   else if (most < screens.size) scene = ""; // (likewise: uniPlain)
   let pkg = ""; const man = cands.filter((c) => c.cls === "res" && c.path === "AndroidManifest.xml").sort((a, c) => a.depth - c.depth)[0];
   if (man) { try { const x = readAxml(await (await man.get()).arrayBuffer()); pkg = x && x.a.package && x.a.package.s || ""; } catch (e) { /* told apart by its story */ } }
-  keep("uni/story.json", json({ v: 2, pkg: pkg || fnv(JSON.stringify(days ? game.days[0] : game.episodes[0])).toString(36), scene, game, nodes, lines, days }));
+  keep("uni/story.json", json({ v: 3, pkg: pkg || fnv(JSON.stringify(days ? game.days[0] : game.episodes[0])).toString(36), scene, game, nodes, lines, days }));
   for (const [c, raw, name] of langs) keep("uni/lang/" + c + ".json", json({ name, ...NODES.texts(set, raw) }));
   progress("Reading the sounds …"); await new Promise((r) => setTimeout(r));
   const lib = one("uni/libunity.so"), need = new Set(), here = new Set(own.map((c) => c.name.slice(4)));
@@ -17132,7 +17247,7 @@ async function startUni(files, stored) {
   const fs = new Map(); for (const [n, f] of files) if (/^uni\/[^/]+\.(unity3d|resource)$/.test(n)) fs.set(n.slice(4), f.blob);
   const b = await UNI.Build.open(fs), chapters = new Set(st.chapters || []);
   for (const n of b.list()) if (!chapters.has(n) && (n === st.scene || !/^level\d+$/.test(n))) await b.load(n);
-  if (!st.days && !(st.v > 1)) await uniAgain(files, st, b);
+  if (!st.days && !(st.v > 2)) await uniAgain(files, st, b);
   Object.assign(UC, { files, st, b, key: "uni:" + st.pkg, langs: uniLangs([...files.keys()]), lay: (s) => st.nodes[s.cls + "|" + s.ns + "|" + s.asm], line: (s) => st.lines[s.cls + "|" + s.ns + "|" + s.asm] || [] });
   UC.tables = {}; const tb = files.get("uni/sounds.json"); if (tb) for (const [k, x] of Object.entries(JSON.parse(await tb.blob.text()))) UC.tables[k] = Uint8Array.from(x);
   G.langs = UC.langs; let kept = null; try { kept = await kvGet(UC.key); } catch (e) { toast(UC.st.scene || UC.st.days ? "This browser would not store the progress; it will be lost when the page is closed." : CHATWORDS.of("unsaved", navigator.language)); }
@@ -17151,7 +17266,7 @@ function uniPick(lang) {
 async function uniTexts() { const t = JSON.parse(await UC.files.get("uni/lang/" + UC.lang + ".json").blob.text()); UC.term = NODES.lookup(t); document.documentElement.lang = UC.lang; return t; }
 async function uniStart(kept, lang) {
   if (UC.st.days) return dayStart(kept, lang);
-  uniStop(true); UC.snd = new UniSounds(UC.b, UC.tables || {}); lang = uniPick(lang); CHATWORDS.use(lang); await uniTexts();
+  uniStop(true); UC.snd = new UniSounds(UC.b, UC.tables || {}); UC.snd.awake = uniTune; lang = uniPick(lang); CHATWORDS.use(lang); await uniTexts();
   UC.E = new NODES.Engine(UC.st.game, { text: UC.term, lang, now: new Date(), live: true, words: UC.st.scene ? null : CHATWORDS.own });
   const S = (UC.S = kept || { v: 1, s: undefined, now: 0, at: Date.now(), log: {}, read: {}, talk: {}, pics: {}, prof: {}, state: {} }); S.lang = lang;
   const P = (UC.P = UC.E.play(S.s)); if (S.s) { P.now = P.last = S.now; UC.from = S.at - S.now; } else { UC.from = Date.now(); P.begin(); }
@@ -17163,7 +17278,7 @@ function uniStop(again) {
   if (UC.on) uniKeep(true);
   dayStop(); if (UC.plain) { UC.plain = null; CHATLOOK.stop(); } UC.on = false; clearTimeout(UC.timer); clearTimeout(UC.saver); UC.saver = 0; uniQuiet();
   if (UC.pics) UC.pics.stop(); if (UC.snd) UC.snd.close(); UC.snd = null; if (UC.box) UC.box.remove(); Object.assign(UC, { pics: null, box: null, ui: null, P: null, E: null, S: null, L: null, call: null, note: null, look: null, noted: null, shelf: null, shelved: null, map: null, over: 0, overH: 0 });
-  if (!again) Object.assign(UC, { files: null, st: null, b: null });
+  UC.tune = null; if (!again) Object.assign(UC, { files: null, st: null, b: null, begun: false });
 }
 // The game goes on in real time, also while the page is closed, as a phone's messages do.
 const uniNow = () => Date.now() - UC.from;
@@ -17192,6 +17307,7 @@ function uniLines() {
     if (x.status !== undefined) { if (x.who >= 0) S.state[x.who] = x.status; continue; }
     if (x.shelf) { uniShelve(x.shelf); continue; }
     if (x.place) { if (!(x.place in S.places)) { S.places[x.place] = 1; uniStoreAdd(); if (!x.quiet && uniNow() - x.at < 60000) UC.placed = Date.now() + 1000 * UC.stay; } continue; }
+    if (x.glitch) { (S.cues || (S.cues = {}))[x.glitch.k] = x.glitch.sound; continue; }
     const k = (x.ev && x.ev.path >= 0 ? UC.E.key(P.ep, x.ev.path) : x.k) || "", e = { say: x.words == null ? "" : x.words, at: UC.from + x.at }; if (x.who != null && !x.sys) e.w = x.who;
     if (x.media) { e.m = UC.st.game.media.indexOf(x.media); if (x.profile == null && x.who >= 0 && !x.me) uniShelve({ w: x.who, m: e.m, sent: true }); }
     if (x.pic) e.p = x.pic; if (x.me) e.me = 1;
@@ -17257,7 +17373,8 @@ function uniBox() {
     measure(html, style, w) { probe.style.cssText = style + ";white-space:" + (w == null ? "pre" : "pre-wrap") + ";width:" + (w == null ? "max-content" : Math.max(0, w) + "px"); probe.innerHTML = html; const r = probe.getBoundingClientRect(); if (w == null) return [r.width, r.height]; return [Math.min(w, r.width), r.height]; } }));
   uniSize();
   frame.addEventListener("click", (e) => { for (let q = e.target; q && q !== frame; q = q.parentNode) if (q.$n && q.$n.tap) { uniClick(q.$n); q.$n.tap(e); return; } });
-  let held = 0; box.addEventListener("click", () => UC.snd.wake(), true); frame.addEventListener("pointerdown", () => { clearTimeout(held); held = setTimeout(() => { if (UC.on && $("#start").hidden) openMenu(); }, 1100); }); for (const n of ["pointerup", "pointercancel", "scroll"]) frame.addEventListener(n, () => clearTimeout(held), true);
+  let held = 0; box.addEventListener("click", () => UC.snd.wake(), true); if (navigator.userActivation && navigator.userActivation.hasBeenActive) UC.snd.wake(); // (a browser lets nothing sound before the first tap)
+  frame.addEventListener("pointerdown", () => { clearTimeout(held); held = setTimeout(() => { if (UC.on && $("#start").hidden) openMenu(); }, 1100); }); for (const n of ["pointerup", "pointercancel", "scroll"]) frame.addEventListener(n, () => clearTimeout(held), true);
   frame.addEventListener("contextmenu", (e) => e.preventDefault());
   return ui;
 }
@@ -17347,7 +17464,7 @@ function uniDraw() {
     const o = chat ? uniOffers().filter((x) => x.p.k === k) : [], n = ui.node(D, D.v.targetCanvas); n.show(chat); ui.node(D, D.v.defaultActiveObject).show(!(UC.answers && o.length)); ui.node(D, D.v.answeringActiveObject).show(!!(UC.answers && o.length));
     { const w = ui.node(D, D.v.answerCursor); if (w) w.show(o.length > 0); } if (!o.length) UC.answers = false; if (o.length) uniAnswers(o); for (const q of ["timedAnswerCircle", "timedAnswerDetailCircle"]) { const m = ui.node(D, D.v[q]); if (m) m.show(false); }
   }
-  uniProfileDraw(view.at === "profile" ? view.w : -1); uniCallDraw(); uniNote(); uniMapDraw(view.at === "map" && !UC.call); ui.stale();
+  uniProfileDraw(view.at === "profile" ? view.w : -1); uniCallDraw(); uniNote(); uniMapDraw(view.at === "map" && !UC.call); ui.stale(); uniTune(); if (view.at === "chat" && !UC.call) uniCue(k);
 }
 function uniState(w) { const s = UC.S.state[w]; return s || ""; }
 
@@ -17430,7 +17547,7 @@ function uniAfter() {
   if (L && L.stick) e.scrollTop = e.scrollHeight;
 }
 function uniSize() { if (!UC.on || !UC.frame) return; const w = innerWidth, h = innerHeight, tall = h / w >= 1.2, W = tall ? w : Math.round(h * 9 / 16); UC.frame.style.width = W + "px"; if (UC.ui) UC.ui.stale(); if (UC.map) uniMapPlace(); }
-function uniShow() { if (!UC.on) return; if (UC.day) return dayShow(); if (UC.plain) return uniPlainShow(); UC.box.hidden = !$("#start").hidden; if (document.hidden) uniKeep(true); else { if (UC.view.at === "chat" && !UC.box.hidden) UC.S.read[UC.view.k] = (UC.S.log[UC.view.k] || []).length; uniTick(); } }
+function uniShow() { if (!UC.on) return; if (UC.day) return dayShow(); if (UC.plain) return uniPlainShow(); UC.box.hidden = !$("#start").hidden; uniTune(); if (document.hidden) uniKeep(true); else { if (UC.view.at === "chat" && !UC.box.hidden) UC.S.read[UC.view.k] = (UC.S.log[UC.view.k] || []).length; uniTick(); } }
 const uniRow = (sh) => (title, cls, bs) => { sh.appendChild(el("h2", null, title)); const d = el("div", cls); for (const [t, f, c] of bs) { const b = el("button", "btn" + (c ? " " + c : ""), t); b.addEventListener("click", f); d.appendChild(b); } sh.appendChild(d); };
 // The player's own switch of the notifications, for a game whose settings have none: a row of PANEL, and the same in a menu.
 const notifyRow = () => ({ label: chatSay("notify", "Notifications"), note: chatSay("notifyWhen", "When a message comes while this page is hidden"), on: notifyMode() !== "off", set: (v) => setNotifyMode(v ? "grouped" : "off", v) });
@@ -17442,7 +17559,8 @@ function uniMenu() {
   const row = uniRow(sh);
   if (wait > 20000) row(CHATWORDS.english ? "Next message in " + (wait > 5400e3 ? Math.round(wait / 3600e3) + " hours" : Math.max(1, Math.round(wait / 60000)) + " min") : word("nextIn", { time: CHATWORDS.long(wait) }), "list", [[chatSay("skipWait", "Skip the wait"), () => { UC.from -= UC.P.next().due - uniNow(); closeMenu(); uniTick(); }]]);
   if (UC.langs.length > 1) row(chatSay("language", "Language"), "seg", UC.langs.map((l) => [uniLangName(l) + " (" + l + ")", async () => { closeMenu(); uniKeep(true); await uniStart(UC.S, l); uniKeep(); }, l === UC.lang ? "on" : ""]));
-  row(chatSay("sound", "Audio"), "seg", [[chatSay("sound", "Sound") + ": " + chatOn(prefs.sound), () => { prefs.sound = !prefs.sound; savePrefs(); if (!prefs.sound) uniQuiet(); uniMenu(); }, prefs.sound ? "on" : ""]]);
+  row(chatSay("sound", "Audio"), "seg", [[chatSay("sound", "Sound") + ": " + chatOn(prefs.sound), () => { prefs.sound = !prefs.sound; savePrefs(); if (!prefs.sound) uniQuiet(); uniMenu(); }, prefs.sound ? "on" : ""],
+    [chatSay("music", "Music") + ": " + chatOn(prefs.music), () => { prefs.music = !prefs.music; savePrefs(); uniTune(); uniMenu(); }, prefs.music ? "on" : ""]]);
   uniThemeRow(row); uniNotify(row, uniMenu); if (Object.keys(UC.S.places).length && uniMapOf()) row(chatSay("map", "Map"), "list", [[chatSay("openMap", "Open the map"), () => { closeMenu(); uniMap(); }]]);
   row(chatSay("files", "Game files"), "list", [[chatSay("other", "Load different files"), () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")],
     [chatSay("restart", "Reset progress"), async () => { closeMenu(); if (!(await confirmBox(chatSay("eraseAsk", "Erase all progress in this story and start again?"), chatSay("restartYes", "Reset"), chatSay("cancel", ""), true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); }, "danger"]]);
@@ -17475,7 +17593,31 @@ function uniBack() { UC.view = UC.view.from || { at: "list" }; uniDraw(); }
 const uniTell = (t) => { if (![...$("#toasts").children].some((x) => x.textContent === t)) toast(t, true); }; // (once at a time)
 
 /* its sounds, by the name each has in the game's list of them */
-function uniSound(name) { const V = UC.V, l = V && V.sound && prefs.sound ? (V.sound.v.soundeffects || []) : [], s = l.find((x) => x.name === name); if (s) UC.snd.play(UC.b.at(V.sound.f, s.clip), { vol: s.volume }); }
+// (one its list gives to its source of music goes with the music's setting)
+function uniSound(name) {
+  const c = UC.V && UC.V.sound, s = c && (c.v.soundeffects || []).find((x) => x.name === name); if (!s) return; const own = s.targetSourceReferenece, music = !!own && !!c.v.ambient && own.id > 0 && own.id === c.v.ambient.id;
+  if (music ? prefs.music : prefs.sound) UC.snd.play(UC.b.at(c.f, s.clip), { vol: s.volume, music });
+}
+// The music of its start, which the player has no screen for: the source kept with its sounds that goes round
+// and is made to fade out: {clip, o, out: the fade's seconds}, or null.
+function uniTheTune() {
+  const c = UC.V && UC.V.sound; if (!c) return null; if (c.tune !== undefined) return c.tune; c.tune = null; const x = UGUI.index(c.f), home = x.go.get(c.go), all = (home && home.tr && home.tr.kids) || [];
+  for (const id of all) for (const q of (x.go.get((x.tr.get(id) || {}).go) || { comps: [] }).comps) {
+    const o = c.f.byId.get(q); if (!o || o.cls !== 114) continue; const m = c.f.mono(o), s = UC.b.script(c.f, m.script); if (!s || s.cls !== "AudioSourceTweener") continue; const l = UC.lay(s), v = l && IL2.decode(l, m.c); if (!v || v.fadeTargetValue !== 0 || !v.fadeDefaultValue) continue;
+    const a = uniSource(v.targetAudioSource.id); if (a && a.clip && a.o.loop) return (c.tune = { ...a, out: v.fadeSpeed });
+  }
+  return null;
+}
+// Plays it from the opening of the game till a chat is first seen, or a call comes, while the page is shown.
+function uniTune() {
+  if (!UC.on || !UC.snd || UC.day) return; const T = UC.tune || (UC.tune = { h: null, asked: false }); if (UC.view.at === "chat" || UC.call) UC.begun = true;
+  const want = prefs.music && !document.hidden && $("#start").hidden, left = UC.call && UC.call.on; if (left) { if (want) left.go(); else left.pause(); }
+  if (UC.begun) { if (T.h) { T.h.fade((uniTheTune() || {}).out); T.h = null; } return; }
+  if (T.h) { if (want) T.h.go(); else T.h.pause(); return; } if (!want || T.asked) return;
+  const t = uniTheTune(); if (!t) { UC.begun = true; return; } T.asked = true; UC.snd.play(t.clip, { ...t.o, music: true }).then((h) => { T.asked = false; if (!h) return; if (UC.tune !== T) return h.stop(); T.h = h; uniTune(); });
+}
+// The sound of a disturbance in chat k, once that chat is seen.
+function uniCue(k) { const q = UC.S.cues; if (!q || !q[k] || document.hidden || !$("#start").hidden) return; const x = uniPic(q[k]); delete q[k]; uniKeep(); if (x && prefs.sound) UC.snd.play(x); }
 function uniClick(n) { if (!UC.V) return; const c = n.comps.find((x) => x.cls === "EverSoundComponent" && x.v.type === 2), l = c && UC.V.sound && UC.V.sound.v.soundeffects, s = l && l[c.v.soundEffectId]; if (s) uniSound(s.name); }
 // A sound source of the scene turned on: its clip, again and again if it is set so.
 function uniSource(id) { const f = UC.V.game.f, o = f.byId.get(id); if (!o || o.cls !== 82) return null; const c = f.cur(o); c.ptr(); c.u8(); c.align(); c.ptr(); const clip = c.ptr(); c.u8(); c.align(); const vol = c.f32(); c.f32(); return { clip: UC.b.at(f, clip), o: { vol, loop: !!c.u8() } }; }
@@ -17657,7 +17799,7 @@ function uniVideo(f) {
 }
 
 /* a call: it rings, is taken or not, and the story goes on after it */
-function uniCallStarts(x, k, again) { const m = x.call; UC.call = { m, w: x.who, k, state: "ring", since: Date.now(), again }; UC.answers = false; uniShut(true); if (UC.voice) { UC.voice.x.stop(); UC.voice = null; } const P = UC.V.phone, c = UC.V.ring, h = !again && !x.dialled && prefs.sound && c && c.f.byId.get(c.v.ringToneAudioSupport.id), by = h && c.f.mono(h).go.id; const s = by && c.f.objects.find((o) => o.cls === 82 && c.f.cur(o).ptr().id === by), q = s && uniSource(s.id); if (q && q.clip) UC.snd.play(q.clip, q.o).then((h) => { if (UC.call && UC.call.state === "ring") UC.ring = h; else if (h) h.stop(); }); if (again || x.dialled) uniAccept(); return !!P; }
+function uniCallStarts(x, k, again) { const m = x.call; UC.call = { m, w: x.who, k, state: "ring", since: Date.now(), again, after: x.after }; UC.answers = false; uniShut(true); if (UC.voice) { UC.voice.x.stop(); UC.voice = null; } const P = UC.V.phone, c = UC.V.ring, h = !again && !x.dialled && prefs.sound && c && c.f.byId.get(c.v.ringToneAudioSupport.id), by = h && c.f.mono(h).go.id; const s = by && c.f.objects.find((o) => o.cls === 82 && c.f.cur(o).ptr().id === by), q = s && uniSource(s.id); if (q && q.clip) UC.snd.play(q.clip, q.o).then((h) => { if (UC.call && UC.call.state === "ring") UC.ring = h; else if (h) h.stop(); }); if (again || x.dialled) uniAccept(); return !!P; }
 function uniCallDraw() {
   const { ui, V, call } = UC, c = V.phone; if (!c) return; const a = ui.node(c, c.v.mainCanvas), b = ui.node(c, c.v.normalCanvas), d = ui.node(c, c.v.videoCanvas), st = call ? call.state : "", vid = !!(call && call.v); if (st) uniOn(a.up); a.show(st === "ring"); b.show(st === "on" && !vid); d.show(st === "on" && vid); if (!call) return;
   const f = UC.E.fileOf(call.m), im = ui.ref(c, c.v.callingReference), s = (call.w >= 0 && uniIcon(call.w)) || uniPic(f.pic), n = uniName(call.w) || uniText(c.v.regularPhonecallNumber); if (im && s) ui.put(im, s); ui.say(ui.ref(c, c.v.headline), n); ui.say(ui.ref(c, c.v.subTitle), uniText(call.m.kind === "video" ? c.v.videoPhonecallText : c.v.regularPhonecallText)); ui.say(ui.ref(c, c.v.phoneCallTitle), n);
@@ -17665,10 +17807,16 @@ function uniCallDraw() {
 function uniAccept() {
   const { call, V, ui } = UC; if (!call || call.state === "on") return; if (UC.ring) UC.ring.stop(); UC.ring = null; call.state = "on"; const f = UC.E.fileOf(call.m);
   if (call.m.kind === "video") { call.v = uniVideo(f); if (call.v) { const n = ui.node(V.phone, V.phone.v.videoTarget); if (n) { uniHold(n, call.v); call.v.controls = false; } } else uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); }
-  call.x = uniSpeak(f, { own: call.v, done: uniHangUp }); uniDraw(); if (!call.v && !f.sound && !(f.said || []).length) setTimeout(() => { if (UC.call === call) uniHangUp(); }, 3000);
+  call.x = uniSpeak(f, { own: call.v, done: () => uniCallOver(call) }); uniDraw(); if (!call.v && !f.sound && !(f.said || []).length) setTimeout(() => { if (UC.call === call) uniCallOver(call); }, 3000);
 }
+// What there is of a call has been heard. Where the game has a sound go on after it, the line stays open till the player hangs up.
+function uniCallOver(call) {
+  const [file, , id] = call.after || [], s = file && file === UC.V.game.f.name ? uniSource(id) : null; if (UC.call !== call || call.left) return; if (!s || !s.clip) return uniHangUp();
+  call.left = true; if (call.v) { uniCallShut(call); uniDraw(); } if (prefs.music) UC.snd.play(s.clip, { ...s.o, music: true }).then((h) => { if (!h) return; if (UC.call !== call) return h.stop(); call.on = h; uniTune(); });
+}
+function uniCallShut(call) { call.v.pause(); call.v.remove(); const n = UC.ui.node(UC.V.phone, UC.V.phone.v.videoTarget); if (n) n.holds = null; call.v = null; }
 function uniHangUp() {
-  const call = UC.call; if (!call) return; UC.call = null; if (UC.ring) UC.ring.stop(); UC.ring = null; if (call.x) call.x.stop(); if (call.v) { call.v.pause(); call.v.remove(); const n = UC.ui.node(UC.V.phone, UC.V.phone.v.videoTarget); if (n) n.holds = null; }
+  const call = UC.call; if (!call) return; UC.call = null; if (UC.ring) UC.ring.stop(); UC.ring = null; if (call.x) call.x.stop(); if (call.on) call.on.stop(); if (call.v) uniCallShut(call);
   UC.from += Date.now() - call.since; uniTick();
 }
 
