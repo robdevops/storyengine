@@ -1469,6 +1469,11 @@ Me: Go and see. I'll stay on the line.
   The one picked is posted as the reader's message; if the next line is
   a `Me:` line with the choice's words in it, that line is posted
   in its place. Square brackets in a typed answer become round ones.
+- **A choice can be a picture:** `[[picture gate.png|Gate]]` in Twee,
+  `* [picture gate.png] -> gate` in ink, or `picture gate.png: Our gate`
+  with a caption. The bots post the pictures, then a button for each:
+  `📷 Our gate`, or `📷 1`, `📷 2` with no captions. If the line after
+  the choice is `Me: [picture gate.png]`, it isn't posted again.
 - **An end with no `[ending]` line** counts as an ending of its own only
   if the story has no `[ending]` line at all.
 - **Every day is a checkpoint**, with no line for it, so an ending of a

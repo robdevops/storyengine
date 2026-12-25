@@ -297,3 +297,30 @@ func TestChatReminders(t *testing.T) {
 		wantPosts(t, c.name+", after the last", got)
 	}
 }
+
+// Choices that are pictures are posted before their buttons, from Twee
+// and from ink, and not again once one is taken.
+func TestChatPictureButtons(t *testing.T) {
+	twee := ":: StoryTitle\nGarden\n\n:: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: Which?\n" +
+		"[[picture gate.png|Gate]]\n[[picture shed.png: Our shed|Out]]\n[[None|Out]]\n\n:: Gate\nMe: [picture gate.png]\nAlice: Gate.\n[ending Done]\n\n:: Out\n[ending Out]\n"
+	inkJSON := `{"inkVersion":21,"root":[["#","^title: Garden","/#","#","^format: chat","/#","^[chat Alice]","\n","^Alice: Which?","\n",` +
+		`"ev","str","^picture gate.png","/str","/ev",{"*":"0.c-0","flg":20},"ev","str","^picture shed.png: Our shed","/str","/ev",{"*":"0.c-1","flg":20},` +
+		`"ev","str","^None","/str","/ev",{"*":"0.c-2","flg":20},` +
+		`{"c-0":["\n","^Me: [picture gate.png]","\n","^Alice: Gate.","\n","^[ending Done]","\n","end",{"#f":5}],"c-1":["\n","^[ending Out]","\n","end",{"#f":5}],"c-2":["\n","^[ending Out]","\n","end",{"#f":5}]}],"done",{"#f":1}],"listDefs":{}}`
+	pic := fmt.Sprintf("%d false>", len(pngA))
+	for name, src := range map[string]string{"garden_en.twee": twee, "garden_en.json": inkJSON} {
+		r := chatRig(t, name, src, map[string]string{"gate.png": pngA, "shed.png": pngA})
+		if res := words(r.story("garden", aliceDM, alice, true)); !strings.Contains(res, "Garden") {
+			t.Fatalf("%s: %q", name, res)
+		}
+		got, buttons := r.playChat(time.Minute)
+		wantPosts(t, name, got, "**Alice:** Which?", "<gate.png "+pic+"📷", "<shed.png "+pic+"📷 Our shed")
+		if len(buttons) != 3 || buttons[0][0].Label != "📷" || buttons[1][0].Label != "📷 Our shed" || buttons[2][0].Label != "None" {
+			t.Fatalf("%s: buttons %v", name, buttons)
+		}
+		r.press(buttons[0][0].Data, aliceDM, alice)
+		if got, _ = r.playChat(time.Minute); len(got) == 0 || strings.Contains(strings.Join(got, "\n"), "gate.png") || !strings.Contains(strings.Join(got, "\n"), "**Alice:** Gate.") {
+			t.Errorf("%s: after: %q", name, got)
+		}
+	}
+}

@@ -123,6 +123,23 @@ func (c *tweeChat) written() []ChatLine {
 	return out
 }
 
+// Offers is ChatSource's.
+func (c *tweeChat) Offers() []ChatLine {
+	var out []ChatLine
+	for _, name := range c.s.Order {
+		if special[name] {
+			continue
+		}
+		p := c.s.Passages[name]
+		for _, pc := range splitShared(p.Body) {
+			if pc.kind == "link" {
+				out = append(out, ChatLine{Where: where(p), Text: varInText.ReplaceAllString(parseLink(pc.text).Text, Unknown)})
+			}
+		}
+	}
+	return out
+}
+
 // Sites is ChatSource's: each passage that can offer a choice.
 func (c *tweeChat) Sites() []string {
 	var out []string
