@@ -842,6 +842,8 @@ where the play is in the story is the engine's.
     question's text and choices and the post that asked them, each
     checkpoint reached with its label, variables and visit counts, the watch's ID, and
     timings;
+  - a question asked before a story starts (its language, disappearing
+    messages), until it is answered or lapses;
   - when the open question was posted and how many reminders of it
     have been posted;
   - after an ending, the story's posts still to come after it

@@ -129,7 +129,7 @@ type server struct {
 
 // chat is a chat's playthrough, if one is on, and the endings it found.
 type chat struct {
-	pending *startQuestion      // asked before a story starts (question.go), never saved
+	Pending *startQuestion      `json:"pending,omitempty"` // asked before a story starts (question.go)
 	Play    *play               `json:"play,omitempty"`
 	Found   map[string][]string `json:"found,omitempty"`   // endings by story id
 	Back    *mark               `json:"back,omitempty"`    // after an ending: the last checkpoint reached, for a rewind

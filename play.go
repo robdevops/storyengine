@@ -1097,6 +1097,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 				s.stories[strings.ToLower(unquote(name))] == nil && !slices.Contains(e.codes, ch.Lang) {
 				text := s.askLanguageLocked(c.Chat, ch, e)
 				s.mu.Unlock()
+				s.save()
 				return s.watching(c.Chat, addon.Text(text)), nil
 			}
 			var text string

@@ -218,7 +218,7 @@ func (s *server) handOff(c *addon.Context, ref, key string, pick func(*chat) (id
 	posted := s.queueLoud(op) // loud: it may be the first message there
 	if posted == "" {
 		if waits {
-			ch.pending = nil
+			ch.Pending = nil
 		}
 		if fresh { // nothing went there: nothing kept
 			delete(s.chats, c.DM)
@@ -334,7 +334,7 @@ func (s *server) dmReport(_ context.Context, _ *addon.Context, raw json.RawMessa
 		if ch.ListPost == r.Op {
 			ch.ListPost = "" // its flags were never seen
 		}
-		ch.pending = nil // nor was a question
+		ch.Pending = nil // nor was a question
 		if h.Fresh && blank(ch) {
 			delete(s.chats, h.DM) // nothing kept for someone who never opened the DM
 		}
@@ -350,11 +350,11 @@ func (s *server) dmReport(_ context.Context, _ *addon.Context, raw json.RawMessa
 }
 
 // blank reports whether ch holds nothing a player made: no play, no
-// ending found, no language, no answer about its timer, nothing to post.
+// ending found, no language, no question or answer about its timer, nothing to post.
 // Its token count and list count aside.
 func blank(ch *chat) bool {
 	return ch.Play == nil && ch.Back == nil && len(ch.Reached) == 0 && ch.Run == 0 && len(ch.Found) == 0 && ch.After == nil &&
-		len(ch.Asked) == 0 && len(ch.Held) == 0 && !ch.TimerAsked && ch.Lang == "" && ch.ListPost == "" && !ch.Fast && ch.EndPost == ""
+		len(ch.Asked) == 0 && len(ch.Held) == 0 && !ch.TimerAsked && ch.Lang == "" && ch.ListPost == "" && !ch.Fast && ch.EndPost == "" && ch.Pending == nil
 }
 
 // reaction is the emoji for a group /story that went on in the DM: 📩,

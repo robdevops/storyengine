@@ -119,7 +119,7 @@ func TestTimerUnclear(t *testing.T) {
 	r.clock.advance(time.Minute) // its choice is open
 	r.ops()
 	res := r.timedStory("walk", 0)
-	if words(res) != timerQuestionText || res.Meta.Watch.ID != r.chatState(aliceDM).Play.watchName() {
+	if words(res) != timerQuestionText || res.Meta.Watch.ID != r.chatState(aliceDM).Pending.Watch {
 		t.Fatalf("the next story %+v", res)
 	}
 	r.timedReply("b", 0)
@@ -240,5 +240,40 @@ func TestTimerFromGroup(t *testing.T) {
 	r.timedReply("no", 0)
 	if ch := r.chatState(aliceDM); ch.Play == nil || ch.Play.Story != "test" || ch.Play.Paused || !ch.TimerAsked {
 		t.Errorf("after the answer %+v", ch)
+	}
+}
+
+// TestQuestionKept: a question outlives the story on when it was asked,
+// whose watch ends with it, and a restart.
+func TestQuestionKept(t *testing.T) {
+	r := timerRig(t)
+	writeStory(t, filepath.Join(r.dir, "stories"), "walk", ":: Start\nAlice walks.\n[[delay 90s|Gate]]\n\n:: Gate\nBob greets Alice at the gate.\n")
+	r.restart(nil)
+	r.timedStory("walk", 86400)
+	r.clock.advance(time.Minute)
+	r.ops()
+	asked := r.timedStory("test", 0).Meta.Watch.ID
+	r.clock.advance(2 * time.Minute)
+	if ch := r.chatState(aliceDM); ch.Play != nil {
+		t.Fatalf("still playing %+v", ch.Play)
+	}
+	for _, o := range r.ops() {
+		if o.Op == "unwatch" && o.Watch == asked {
+			t.Error("the story's end took the question's watch")
+		}
+	}
+	r.restart(nil)
+	r.timedReply("yes", 0)
+	if ch := r.chatState(aliceDM); ch.Play == nil || ch.Play.Story != "test" {
+		t.Errorf("after the answer %+v", ch)
+	}
+
+	r = timerRig(t)
+	r.writeTales("tale_en", "tale_de")
+	r.timedStory("Alice and Bob", 0)
+	r.restart(nil)
+	r.timedReply("de", 0)
+	if got := r.posts(); !slices.Equal(got, []string{timerQuestionText}) {
+		t.Errorf("the language after a restart: %q", got)
 	}
 }
