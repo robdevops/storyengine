@@ -216,10 +216,13 @@ func TestReadChat(t *testing.T) {
 		{"[music far away.MP3 once]", chatEvent{kind: "music", file: "far away.MP3", once: true}},
 		{"[music off]", chatEvent{kind: "music"}},
 		{"[music fades 7s]", chatEvent{kind: "status", text: "music fades", wait: 7 * time.Second, waits: true}},
-		{"[bio Alice: Up late: always.]", chatEvent{kind: "bio", name: "Alice", text: "Up late: always."}},
-		{"[bio Alice]", chatEvent{kind: "bio", name: "Alice"}},
-		{"[bio class: starts 5m]", chatEvent{kind: "status", text: "bio class: starts", wait: 5 * time.Minute, waits: true}},
-		{"Alice: [bio Bob: Hm]", chatEvent{kind: "say", who: "Alice", text: "[bio Bob: Hm]"}},
+		{"[profile Alice alice.png: Up late: always.]", chatEvent{kind: "profile", name: "Alice", file: "alice.png", text: "Up late: always."}},
+		{"[profile Alice:]", chatEvent{kind: "profile", name: "Alice"}},
+		{"[profile Garden keepers keepers.JPEG]", chatEvent{kind: "profile", name: "Garden keepers", file: "keepers.JPEG"}},
+		{"[profile Alice]", chatEvent{kind: "status", text: "profile Alice"}},
+		{"[profile Alice alice.gif]", chatEvent{kind: "status", text: "profile Alice alice.gif"}},
+		{"[profile class: starts 5m]", chatEvent{kind: "status", text: "profile class: starts", wait: 5 * time.Minute, waits: true}},
+		{"Alice: [profile Bob: Hm]", chatEvent{kind: "say", who: "Alice", text: "[profile Bob: Hm]"}},
 		{"[Alice is busy 20m]", chatEvent{kind: "status", text: "Alice is busy", wait: 20 * time.Minute, waits: true}},
 		{"[Alice est occupée 1d]", chatEvent{kind: "status", text: "Alice est occupée", wait: 24 * time.Hour, waits: true}},
 		{"[signal lost 5m]", chatEvent{kind: "status", text: "signal lost", wait: 5 * time.Minute, waits: true}},
@@ -227,7 +230,7 @@ func TestReadChat(t *testing.T) {
 		{"[pictrue gate.png]", chatEvent{kind: "status", text: "pictrue gate.png"}},
 		{"[Alice] and [Bob]", chatEvent{kind: "say", text: "[Alice] and [Bob]"}},
 	} {
-		got := readChat(c.line, cast)
+		got := readChat(c.line, cast, "Garden keepers")
 		if got.kind != c.want.kind || got.who != c.want.who || got.text != c.want.text || got.file != c.want.file || got.name != c.want.name ||
 			got.wait != c.want.wait || got.waits != c.want.waits || got.once != c.want.once || got.clock != c.want.clock || !slices.Equal(got.people, c.want.people) {
 			t.Errorf("%q: %+v, want %+v", c.line, got, c.want)
@@ -535,15 +538,40 @@ func TestChatMusicAndReminders(t *testing.T) {
 	}
 }
 
-// A bio of nobody's is said by Check, and a translation keeps whose it is.
-func TestChatBio(t *testing.T) {
-	st := chatOf(t, ":: Start\n[chat Alice]\n[bio Alice: Up late.]\n[bio Alcie: Up late.]\n[bio $who: Hm]\n[bio Alice]\nAlice: Hi.\n[ending Done]\n")
-	if got := st.Engine.(*ChatEngine).Check(false); len(got) != 1 || !strings.Contains(got[0], "with the name of someone who can speak") {
+// A profile of nobody's and one whose picture is missing are said by
+// Check, and a translation keeps the picture.
+func TestChatProfile(t *testing.T) {
+	st := chatOf(t, ":: Start\n[chat Alice]\n[group Garden keepers: Alice]\n[profile Garden keepers gone.png]\n[profile Alice alice.png: Up late.]\n[profile Alcie: Up late.]\n[profile $who: Hm]\n[profile Alice:]\nAlice: Hi.\n[ending Done]\n")
+	e := st.Engine.(*ChatEngine)
+	e.Media = func(kind, file string) string {
+		return map[string]string{"profile gone.png": "gone"}[kind+" "+file]
+	}
+	if got := e.Check(false); len(got) != 2 || !strings.Contains(got[0], "[profile gone.png]: gone") || !strings.Contains(got[1], "of someone who can speak") {
 		t.Errorf("%q", got)
 	}
-	for line, want := range map[string]string{"[bio Alice: Up late.]": "bio Alice", "[bio Alice]": "bio Alice"} {
+	for line, want := range map[string]string{"[profile Alice alice.png: Up late.]": "profile alice.png", "[profile Garden keepers keepers.png]": "profile keepers.png", "[profile Alice: Hm]": "profile "} {
 		if code, words := ChatCode(line); code != want || words != strings.Contains(line, ":") {
 			t.Errorf("%s: %q %v", line, code, words)
+		}
+	}
+}
+
+// Check names the settings of a story's look that can't be.
+func TestChatSkin(t *testing.T) {
+	for set, want := range map[string]string{
+		"skin: Whazzup\nskin name: Greenhouse\nlight background: e6ecd9\nDark Bubble Text: #FFF\nlight mineText: 000\nbubbles: soft\npictures: round\ntext font: hand.woff2\nsent sound: tap.mp3": "",
+		"skin: chatty": `skin: "chatty" is no skin`, "bubbles: oval": `bubbles: "oval" isn't round, soft, square`,
+		"light sky: fff": `light sky: no colour is called "sky"`, "dark mine: red": `dark mine: "red" isn't a colour`, "dark mine:": "in ink, with no #",
+		"title font: hand.css": `title font: "hand.css" isn't a font file's name`, "message sound: gone.mp3": "message sound: gone.mp3: gone",
+	} {
+		st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\n"+set+"\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending Done]\n"), "x")
+		if err != nil {
+			t.Fatal(err)
+		}
+		e := st.Engine.(*ChatEngine)
+		e.Media = func(_, file string) string { return map[string]string{"gone.mp3": "gone"}[file] }
+		if got := e.Check(false); (len(got) == 0) != (want == "") || len(got) > 1 || !strings.Contains(strings.Join(got, ""), want) {
+			t.Errorf("%q: %q", set, got)
 		}
 	}
 }

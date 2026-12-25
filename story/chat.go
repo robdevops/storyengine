@@ -33,7 +33,13 @@ type ChatFormat struct {
 	// Music is the file that plays over and over under the story, by
 	// "music: rain.mp3", until a [music …] line says otherwise.
 	Music string `json:",omitempty"`
+	// skin is the settings of its look, each its key and value, for a
+	// player that has skins; Check looks at them (chatcheck.go).
+	skin [][2]string
 }
+
+// chatSkinKey is the settings of a story's look.
+var chatSkinKey = regexp.MustCompile(`^(?:skin(?: name)?|bubbles|pictures|(?:text|title) font|(?:message|sent) sound|(?:light|dark) .+)$`)
 
 // chatReminders are the times of a story that gives none, and
 // maxChatReminders is the most one can give.
@@ -127,7 +133,7 @@ type chatEvent struct {
 	who    string // the speaker, chatMe the reader; "" for none
 	text   string // the message, caption, place, title, label or status
 	file   string // a picture's, voice message's or video's
-	name   string // an [ask]'s variable; whose a [bio] is
+	name   string // an [ask]'s variable; whose a [profile] is
 	people []string
 	wait   time.Duration // a wait's, or how far the story's clock moves
 	waits  bool          // a status that ends in a length
@@ -146,7 +152,7 @@ var (
 	chatAskLine  = regexp.MustCompile(`^\s*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?\]\s*$`)
 	chatAskVar   = regexp.MustCompile(`^(\s*\[ask )\$`)
 	chatKeywords = []string{"picture", "voice", "video", "location", "chat", "group", "delay", "day", "time", "later",
-		"question", "ask", "checkpoint", "ending", "music", "bio"}
+		"question", "ask", "checkpoint", "ending", "music", "profile"}
 )
 
 // chatSpan is a length as a bracket line writes it: 5s, 20m, 3h, 1h30m, 1d.
@@ -166,6 +172,9 @@ func chatMusic(file string) bool {
 // chatPick is a choice that is a picture: "picture gate.png", or with a
 // caption, "picture gate.png: Our gate".
 var chatPick = regexp.MustCompile(`(?i)^picture\s+([^:\[\]]+\.(?:png|jpe?g))\s*(?::\s*(.*))?$`)
+
+// chatFace is whose a [profile] line is, and the picture after the name.
+var chatFace = regexp.MustCompile(`(?i)^(.*\S)\s+(\S+\.(?:png|jpe?g))$`)
 
 // pickOf is the file and caption of a choice that is a picture.
 func pickOf(text string) (file, caption string, ok bool) {
@@ -202,8 +211,9 @@ func pickLabels(texts []string) []string {
 	return out
 }
 
-// readChat reads a line of a chat story; cast tells who can speak.
-func readChat(line string, cast func(string) bool) chatEvent {
+// readChat reads a line of a chat story; cast tells who can speak, and
+// chats are the groups that can have a [profile] too.
+func readChat(line string, cast func(string) bool, chats ...string) chatEvent {
 	line = strings.TrimSpace(line)
 	who := ""
 	if m := chatSpeaker.FindStringSubmatch(line); m != nil {
@@ -270,9 +280,13 @@ func readChat(line string, cast func(string) bool) chatEvent {
 			if rest == "off" {
 				return chatEvent{kind: word}
 			}
-		case "bio": // of someone in the story; with no text, none from here on
-			if cast(title) {
-				return chatEvent{kind: word, name: title, text: after}
+		case "profile": // what it doesn't name stays as it was
+			e := chatEvent{kind: word, name: title, text: after}
+			if m := chatFace.FindStringSubmatch(title); m != nil {
+				e.name, e.file = m[1], m[2]
+			}
+			if (colon || e.file != "") && (cast(e.name) || slices.Contains(chats, e.name)) {
+				return e
 			}
 		}
 	}
@@ -619,7 +633,7 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said, label string) (sites []s
 			return st.script.Offered(), nil
 		}
 		line = shown(line)
-		ev := readChat(line, func(n string) bool { return e.speaks(n) || st.inChat(n) })
+		ev := readChat(line, func(n string) bool { return e.speaks(n) || st.inChat(n) }, e.chats...)
 		if said != "" {
 			_, own := ownLine(ev, label)
 			if file, _, ok := pickOf(said); ok && ev.kind == "picture" && ev.who == chatMe && ev.file == file {
@@ -661,7 +675,7 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said, label string) (sites []s
 				day++
 			}
 			st.Clock = day*86400 + ev.clock*60
-		case "later", "music", "bio": // music and profiles are for a player: the bots have none
+		case "later", "music", "profile": // music and profiles are for a player: the bots have none
 		case "delay", "status":
 			if ev.kind == "status" {
 				add("[" + ev.text + "]")

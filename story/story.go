@@ -686,6 +686,8 @@ func (s *Story) setting(line string) {
 		s.chatConf.setReminders(v)
 	case k == "music":
 		s.chatConf.Music = v
+	case chatSkinKey.MatchString(k):
+		s.chatConf.skin = append(s.chatConf.skin, [2]string{k, v})
 	}
 }
 
