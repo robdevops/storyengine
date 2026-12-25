@@ -16854,7 +16854,7 @@ async function dayStart(kept, lang) {
   uniStop(true); UC.snd = new UniSounds(UC.b, UC.tables || {}); uniPick(lang); const tx = await uniTexts(), off = Object.keys(tx.t).filter((k) => /^Others\/[^/]*AwayText$/.test(k)); UC.busy = off.length === 1 ? dayTerm(off[0]) : "";
   const S = (UC.S = kept || { v: 1, s: null }), P = (UC.P = new DAYS.Play(UC.st.game, UC.term, S.s)); S.lang = UC.lang; P.live = true; if (!S.s) P.begin(0, Date.now()); S.s = P.s;
   const D = (UC.day = { opened: Date.now(), more: 0, stick: true, rows: new Map(), anims: new Map(), runs: new Set(), audio: new Map(), news: -1 }); UC.on = true; UC.view = { at: "day" };
-  uniBox();
+  uniBox(); UC.box.addEventListener("click", () => setTimeout(dayMusic, 200)); // (a browser lets nothing sound before the first tap)
   if (UC.st.scene) { try { dayScreen(); } catch (e) { console.warn("screens:", e && e.message); D.w = null; D.anims.clear(); UC.ui.roots = []; UC.frame.textContent = ""; } }
   if (!D.w) dayPlain();
   $("#start").hidden = true; $("#app").hidden = true; D.first = true; dayTick(); D.first = false; uniShow();

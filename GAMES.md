@@ -106,7 +106,8 @@ are read from its package, by the shape of its IL2CPP code and its
 SceneCanvas graphs. storyengine's few words of its own (the away
 notice, the waiting reminder and the day word) are taken from the
 game's localization terms by their keys, which are code names, not
-text.
+text. The web player (`web/player.html`, `DAY_ACTS`) finds the screens by
+the names of the code's classes, fields and methods too.
 
 ### Duskwood (`internal/nodechat/say.go`)
 

@@ -225,3 +225,62 @@ func TestWebDaysPlays(t *testing.T) {
 		}
 	}
 }
+
+// clipScript reads an animation clip and a controller written here by
+// hand, as Unity lays them out, and says what the clip sets at some times.
+const clipScript = `
+const bytes = []; const w = {
+  i(...n) { for (const x of n) { const b = Buffer.alloc(4); b.writeInt32LE(x | 0); bytes.push(...b); } return w; },
+  f(...n) { for (const x of n) { const b = Buffer.alloc(4); b.writeFloatLE(x); bytes.push(...b); } return w; },
+  z(n) { for (; n > 0; n--) bytes.push(0); return w; },
+  b(...n) { bytes.push(...n.map(Number)); while (bytes.length % 4) bytes.push(0); return w; },
+  s(t) { const b = Buffer.from(t); w.i(b.length); bytes.push(...b); while (bytes.length % 4) bytes.push(0); return w; },
+  p(n) { return w.i(0, n, 0); },
+};
+const take = () => { const b = new Uint8Array(bytes.splice(0)); return { cur: () => new UNI.Cur(b), size: b.length }; };
+const curve = (k, ...c) => w.i(k).f(...c), hand = () => w.z(40).i(0).z(16), bind = (path, attr, type, pptr) => w.i(path, attr).p(9).i(type).b(0, pptr, 0, 0);
+w.s("sway").b(0, 0, 0).i(0, 0, 0, 0, 0, 0, 0).z(36).z(68).i(0); hand(); hand(); w.i(0, 0).z(172);
+const at = bytes.length; w.i(0); // how many words the frames are, filled in below
+w.f(0).i(1); curve(0, 0, 0, 2, 1); w.f(1).i(1); curve(0, 0, 0, 0, 3); w.f(Infinity).i(0);
+const words = (bytes.length - at - 4) / 4; bytes.splice(at, 4, words, 0, 0, 0);
+w.i(1, 3, 1).f(2, 0).i(3).f(10, 20, 30).i(4).f(1, 2, 3, 0.5); // a curve in frames, one of three frames, four constants
+w.f(0, 1.5).z(16).i(0, 0, 0).b(0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+w.i(4); bind(1, 5, 225, 0); bind(2, 5, 225, 0); bind(3, 3, 4, 0); bind(4, 6, 114, 1); w.i(1).p(77);
+const f = take(), q = ANI.clip(f, {}), times = [0, 2, 4, 6].map((n) => n / 4);
+const trans = (to, id) => w.i(1).i(1, id).f(0, 0).i(to).z(24).b(0, 1).z(4).b(0, 0);
+const state = (name, clip) => { w.i(0, 0).i(1).i(1).z(12).i(0, 0, 0, 0, 0, 0, 0, 0).b(0).i(clip).z(8).b(0).i(name).z(28).f(2).z(4).b(0, 0, 0, 0); };
+w.s("doors").z(4).i(0).i(1, 2); state(11, 0); state(12, 1); w.i(1); trans(1, 99); w.i(0, 1).z(4).i(1, 99, 9, 0).i(0, 0, 0, 0, 0, 0).b().i(1, 99).s("Open").i(2).p(5).p(6);
+const g = take(), k = ANI.controller(g, {}), m = k.machines[0];
+fs.writeSync(1, JSON.stringify({ name: q.name, loop: q.loop, to: q.to, left: q.left, at: q.binds.map((b) => times.map((t) => b.at.map((x) => ANI.value(x, t)))), pics: q.pics.map((p) => p.id),
+  start: m.start, clips: m.states.map((s) => k.clips[s.trees[0][0].clip].id), speed: m.states[0].speed, any: m.any.map((t) => [t.if[0].id, t.to]), names: k.names, rest: g.size - k.end }));
+`
+
+func TestWebAnimations(t *testing.T) {
+	var got struct {
+		Name        string
+		Loop        bool
+		To, Speed   float64
+		Left, Start int
+		Rest        int
+		At          [][][]float64
+		Pics, Clips []int
+		Any         [][]int
+		Names       map[string]string
+	}
+	webUni(t, "const fs = require(\"fs\");"+clipScript, &got)
+	if got.Name != "sway" || !got.Loop || got.To != 1.5 || got.Left != 0 || got.Speed != 2 || got.Start != 1 || got.Rest != 0 {
+		t.Errorf("read %+v", got)
+	}
+	want := [][][]float64{
+		{{1}, {2}, {3}, {3}},     // from one frame's slope to the next frame
+		{{10}, {20}, {30}, {30}}, // between frames at even times
+		{{1, 2, 3}, {1, 2, 3}, {1, 2, 3}, {1, 2, 3}},
+		{{0.5}, {0.5}, {0.5}, {0.5}},
+	}
+	if !reflect.DeepEqual(got.At, want) {
+		t.Errorf("values %v, want %v", got.At, want)
+	}
+	if !reflect.DeepEqual(got.Clips, []int{5, 6}) || !reflect.DeepEqual(got.Pics, []int{77}) || !reflect.DeepEqual(got.Any, [][]int{{99, 1}}) || got.Names["99"] != "Open" {
+		t.Errorf("clips %v, pictures %v, moves %v, names %v", got.Clips, got.Pics, got.Any, got.Names)
+	}
+}
