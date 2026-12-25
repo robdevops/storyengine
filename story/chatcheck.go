@@ -168,6 +168,12 @@ func (e *ChatEngine) badSkin(k, v string) string {
 			return fmt.Sprintf("%q is no skin, so it is the default one; there are %s", clip(v), strings.Join(chatSkins, ", "))
 		}
 	case k == "skin name":
+	case k == "stylesheet":
+		return file("style", "a style sheet", strings.HasSuffix(strings.ToLower(v), ".css"))
+	case k == "layout":
+		if strings.ToLower(v) != "log" {
+			return fmt.Sprintf("%q isn't log, the only one there is", clip(v))
+		}
 	case k == "bubbles" || k == "pictures":
 		if !slices.Contains(chatShapes, strings.ToLower(v)) {
 			return fmt.Sprintf("%q isn't %s", clip(v), strings.Join(chatShapes, ", "))

@@ -39,7 +39,7 @@ type ChatFormat struct {
 }
 
 // chatSkinKey is the settings of a story's look.
-var chatSkinKey = regexp.MustCompile(`^(?:skin(?: name)?|bubbles|pictures|(?:text|title) font|(?:message|sent) sound|(?:light|dark) .+)$`)
+var chatSkinKey = regexp.MustCompile(`^(?:skin(?: name)?|bubbles|pictures|(?:text|title) font|(?:message|sent|choice) sound|stylesheet|layout|(?:light|dark) .+)$`)
 
 // chatReminders are the times of a story that gives none, and
 // maxChatReminders is the most one can give.

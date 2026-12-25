@@ -1576,7 +1576,9 @@ message sound: tap.mp3
 | `light NAME`, `dark NAME` | One of the colours below, for light or dark mode: `rgb` or `rrggbb`, with no `#`, which begins a tag in ink |
 | `bubbles`, `pictures` | The corners of the messages and of profile pictures: `round`, `soft` or `square` |
 | `text font`, `title font` | WOFF2, WOFF, TTF or OTF, up to 2 MB |
-| `message sound`, `sent sound` | For a message that comes and one that is sent: MP3, up to 2 MB |
+| `message sound`, `sent sound`, `choice sound` | For a message that comes, one that is sent, and choices that appear: MP3, up to 2 MB |
+| `layout` | `log`: one column of text in place of a list of chats, with no header, and the choices under it. The messages of all chats are in it, in order, so it suits a story with one chat |
+| `stylesheet` | A style sheet, a `.css` file up to 256 KB ([below](#a-style-sheet)) |
 
 The colours: `background`, `panel`, `text`, `muted` (small text), `line`,
 `button`, `bubble` and `bubble text` (others' messages), `mine` and
@@ -1584,10 +1586,54 @@ The colours: `background`, `panel`, `text`, `muted` (small text), `line`,
 notice), `active` (links, who is online), `wait` and `wait text` (a
 wait's card).
 
-Fonts and sounds are read from `media` only. A setting that can't be is
+Fonts, sounds and the style sheet are read from `media` only. A setting that can't be is
 left out, with a note on opening the story, and `storyengine check` says
 so. The reader can pick another skin at any time, and keeps it. People's
 pictures are in [`[profile …]` lines](#messages-and-bracket-lines).
+
+### A style sheet
+
+`stylesheet: skin.css` gives the story's own skin a style sheet from
+`media`, so that it can look nothing like a messenger.
+[An example](../testdata/field-notes) is a page of a notebook. It is
+written the same way in Twee and ink, and goes on top of `skin`; a skin
+the reader picks instead is shown without it. A Twee passage tagged
+`stylesheet`, where Twine keeps its own, is ignored.
+
+These classes are the parts it can style, and will stay. Tags and
+attributes work too, but only the ones here are sure to stay:
+
+| Class | What it is |
+|---|---|
+| `.story` | The whole screen |
+| `.chats`, `.chat-row` | The list of chats, and one of them |
+| `.chat`, `.header` | The open chat, and its top line with the name |
+| `.scroll`, `.messages` | What scrolls in the chat, and the column of messages in it |
+| `.turn`, `.turn-body` | Messages in a row by one person, with the picture; and without it |
+| `.message` | A message, or a line of the story's: `data-from` is `me`, `other` or `notice`, `data-name` who sent it, and `data-kind` one of `say`, `picture`, `video`, `voice`, `location`, `typing`, `status`, `day`, `gap` |
+| `.name`, `.time`, `.photo` | The sender's name, the time, and a picture or video, in a message |
+| `.face` | A profile picture, anywhere |
+| `.typing` | The dots of someone typing |
+| `.choices`, `.question` | What is under the messages, and the question over the choices |
+| `.choice`, `.key` | A choice, and its letter |
+| `.answer` | The field for a typed answer. Where a story has `[ask …]`, keep it in sight |
+| `.wait` | The card of a wait |
+| `.ending` | The buttons after an ending |
+| `.profile`, `.profile-photo`, `.bio` | A profile's page, its picture and its words |
+
+The colours are there as `var(--background)`, `var(--bubble-text)` and so
+on, with a `-` for each space. Over a skin other than `default`, some
+rules need `!important`. A rule can be for the classes above, in `@media` or
+`@supports` or in neither, and `@keyframes` and `@font-face` work; a rule
+inside another rule doesn't. A file is named as in
+`url(stars.png)`: a picture, or a font for `@font-face`.
+
+Everything else is left out, with a note on opening the story: `@import`,
+web addresses, `data:`, `image-set()`, and classes and ids that aren't
+above. Anyone can write a story file, so its style sheet can't contact
+another computer, which would learn of the reader, nor change or cover
+what isn't the story's: the settings always stay in reach, in the top
+right corner.
 
 ### Characters to take care with
 
@@ -1699,7 +1745,7 @@ wait has left and how long the reader was away. `StoryExtras` and `StoryAfterEnd
 - a name before a colon that no `chat`, `group` or `joined` line has;
 - a picture, voice message, video, music, font or sound that is missing, too large or not of
   its kind;
-- a wrong value in a skin setting;
+- a wrong value in a skin setting, and a Twee passage tagged `stylesheet`;
 - in ink, an `[ask]` whose variable isn't declared;
 - a story with no `[ending]` line, or where nobody can speak;
 - a translation file it ignored, and why, and how many lines of a

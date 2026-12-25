@@ -418,7 +418,10 @@ full example: drop that folder on the page.
   (*uMessage*, *Whazzup*, *Bookface*, *InstaSham*, *WeGossip*,
   *Snitchat* and *Telegrim*), and the story's own, if its
   settings make one ([A skin](../docs/FORMAT.md#a-skin)); a story starts
-  with its own. What the reader picks is kept.
+  with its own. What the reader picks is kept. Its own can have a
+  [style sheet](../docs/FORMAT.md#a-style-sheet), which reaches the chats
+  only and loads nothing from elsewhere; the gear is then outside them, at
+  the top right.
 - **If the story file changes** while it is being played, the play goes on
   from the last place the new file still has.
 - **Not played:** `StoryExtras` and `StoryAfterEnd`, and of ink what
@@ -448,7 +451,7 @@ licence. [Its notice](../internal/ink/LICENSE) is in the page too.
 script: `INKPLAY` (ink), `CHATWORDS` (the player's words, one table: a test
 checks each language has them all), `CHATS` (the story, no page needed), `PANEL` (the
 settings panel, which any game can open with rows of its own), `LOOKS` and
-`readSkin`, `CHATLOOK` (the screens, drawn from a small model any game
+`readSkin`, `skinSheet` (a story's style sheet, made safe), `CHATLOOK` (the screens, drawn from a small model any game
 can give) and `CS` (files, time, saving).
 
 ## App code

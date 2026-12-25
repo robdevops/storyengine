@@ -24,6 +24,10 @@ type tweeChat struct {
 // story its Engine plays.
 func (s *Story) asChat() *Story {
 	s.Speakers, s.Plain, s.Player, s.DefaultSpeaker = nil, "", "", "" // a line's speaker is written before it
+	for _, name := range s.sheets {
+		delete(s.Passages, name)
+		s.Order = slices.DeleteFunc(s.Order, func(n string) bool { return n == name })
+	}
 	c := &tweeChat{s: s, marks: map[string]string{}}
 	for _, m := range s.Checkpoints {
 		if m.Target != s.Start {
@@ -79,7 +83,13 @@ func (s *Story) tweeChat() *tweeChat {
 func (c *tweeChat) Digest() string    { return c.digest() }
 func (c *tweeChat) Lines() []ChatLine { return c.lines() }
 
-func (c *tweeChat) Check(each bool) []string { return c.s.check(each) }
+func (c *tweeChat) Check(each bool) []string {
+	out := c.s.check(each)
+	for _, name := range c.s.sheets {
+		out = append(out, fmt.Sprintf("%q: a passage tagged stylesheet is ignored: the story's style sheet is a file in its media folder, named in the settings, as in stylesheet: skin.css", clip(name)))
+	}
+	return out
+}
 
 // HasVar is ChatSource's: a Twee variable needs no declaring.
 func (c *tweeChat) HasVar(string) bool { return true }

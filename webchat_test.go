@@ -337,16 +337,19 @@ func TestWebChatSkin(t *testing.T) {
 		all += "\nlight " + c + ": fff"
 	}
 	webChat(t, webCode(t, []string{"const LOOKS = {", "const LOOK_VARS = ", "const LOOK_SHAPES = ", "function readSkin("})+`
-const out = process.argv.slice(2).map((text, i) => { const S = CHATS.stories([{ name: "a" + (text[0] === "{" ? ".json" : ".twee"), text }]).stories[0].langs[0].make(); return readSkin(S.skin, "The gate", (n, kind) => n === "tap.mp3" && kind === "sound"); });
-console.log(JSON.stringify(out));`, &got, twee("skin: WhazzUp"), twee("skin: chatty\nlight mineText: #A1B2C3\ndark sky: fff"), twee("message sound: tap.mp3\ntext font: a.woff2\nbubbles: oval"), inkJSON, twee(all))
+const out = process.argv.slice(2).map((text, i) => { const S = CHATS.stories([{ name: "a" + (text[0] === "{" ? ".json" : ".twee"), text }]).stories[0].langs[0].make(); return readSkin(S.skin, "The gate", (n, kind) => n === "tap.mp3" && kind === "sound" || n === "skin.css" && kind === "style"); });
+console.log(JSON.stringify(out));`, &got, twee("skin: WhazzUp"), twee("skin: chatty\nlight mineText: #A1B2C3\ndark sky: fff"), twee("message sound: tap.mp3\ntext font: a.woff2\nbubbles: oval"),
+		twee("choice sound: tap.mp3\nstylesheet: skin.css\nlayout: log")+"\n:: Look [stylesheet]\n.a { color: red }\n", twee("stylesheet: gone.css\nlayout: grid"), inkJSON, twee(all))
 	type want struct {
 		id, own string
 		notes   int
 	}
 	for i, w := range []want{{"whazzup", "null", 0},
-		{"default", `{"name":"The gate","light":{"mineText":"#a1b2c3"},"dark":{},"fonts":{},"sounds":{},"bubbles":"","pictures":""}`, 2},
-		{"default", `{"name":"The gate","light":{},"dark":{},"fonts":{},"sounds":{"message":"tap.mp3"},"bubbles":"","pictures":""}`, 2},
-		{"default", `{"name":"Dusk","light":{},"dark":{"bubbleText":"#abc"},"fonts":{},"sounds":{},"bubbles":"","pictures":""}`, 0}, {"telegrim", "", 0}} {
+		{"default", `{"name":"The gate","light":{"mineText":"#a1b2c3"},"dark":{},"fonts":{},"sounds":{},"bubbles":"","pictures":"","sheet":"","layout":""}`, 2},
+		{"default", `{"name":"The gate","light":{},"dark":{},"fonts":{},"sounds":{"message":"tap.mp3"},"bubbles":"","pictures":"","sheet":"","layout":""}`, 2},
+		{"default", `{"name":"The gate","light":{},"dark":{},"fonts":{},"sounds":{"choice":"tap.mp3"},"bubbles":"","pictures":"","sheet":"skin.css","layout":"log"}`, 0},
+		{"default", "null", 2},
+		{"default", `{"name":"Dusk","light":{},"dark":{"bubbleText":"#abc"},"fonts":{},"sounds":{},"bubbles":"","pictures":"","sheet":"","layout":""}`, 0}, {"telegrim", "", 0}} {
 		if g := got[i]; g.ID != w.id || w.own != "" && string(g.Own) != w.own || len(g.Notes) != w.notes {
 			t.Errorf("%d: %s %s %q", i, g.ID, g.Own, g.Notes)
 		}

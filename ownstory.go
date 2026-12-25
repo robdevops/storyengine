@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/robdevops/storyengine/story"
 )
@@ -228,6 +229,8 @@ func (m ownMedia) wrong(kind, file string) string {
 		most, format = maxClip, "an MP3 file"
 	case "font":
 		format = "a font file"
+	case "style":
+		most, format = 256<<10, "a text file"
 	case "music":
 		most, format = maxOwnMusic, "an MP3 file"
 	case "video":
@@ -238,6 +241,8 @@ func (m ownMedia) wrong(kind, file string) string {
 	switch kind {
 	case "music", "sound":
 		instead = ": it doesn't play"
+	case "style":
+		instead = ": the skin is shown without it"
 	case "font":
 		instead = ": the skin's own font is used"
 	case "profile":
@@ -255,6 +260,8 @@ func (m ownMedia) wrong(kind, file string) string {
 		good = err == nil
 	case kind == "voice" || kind == "music" || kind == "sound":
 		good = isMP3(b) && mp3Duration(b) > 0
+	case kind == "style":
+		good = utf8.Valid(b) && !bytes.ContainsRune(b, 0)
 	case kind == "font":
 		good = slices.ContainsFunc([]string{"wOFF", "wOF2", "OTTO", "true", "\x00\x01\x00\x00"}, func(m string) bool { return bytes.HasPrefix(b, []byte(m)) })
 	default:
