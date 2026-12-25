@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -112,6 +113,50 @@ console.log(JSON.stringify({ names: all.map((a) => a.name).sort(), to: $.call(S,
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("got  %v\nwant %v", got, want)
 		}
+	}
+}
+
+// TestWebNetText: a MonoGame game's numbers are written, and its patterns
+// matched, as .NET 8 does it.
+func TestWebNetText(t *testing.T) {
+	var got struct {
+		Double, Single []string
+		Match          []string
+	}
+	webNet(t, `
+const O = netBase({ files: new Map(), saveFile() {}, now: () => 0, zone: () => 0 }), $ = netRun([], O);
+const find = (p, s) => { const r = new O["System.Text.RegularExpressions.Regex"](); r.ctor(p); const m = r.Match(s); return m.get_Success() ? m.get_Value() : "none"; };
+console.log(JSON.stringify({ double: [1e-4, 1e-5, 1.5e-5, -1e-5, 0.5, 1e14, 1e15, 1.5e15, 1e16, -1e16, 1e17, 123456789012345680].map((x) => $.num(x)), single: [1e-4, 1e-5, 1.5e-5, 0.1, 1e8, 1e9].map((x) => $.num(Math.fround(x), true)),
+  match: [find("^\\p{Lu}", "Alice"), find("^\\p{Lu}", "alice"), find("^\\w+$", "Zo\u00e9"), find("[\\w-]+:", "Zo\u00e9-1: Bob"), find("\\W+", "Zo\u00e9, Bob"), find("^\\w\\-\\w\\ \\#$", "\u00e9-b #"), find("\\d", "\u0663"), find("\\D", "\u0663"),
+    find("[^\\]\\w]", "a]!"), find("^\\\\w$", "\\w"), find("^..$", "\u{1f600}") === "\u{1f600}" ? "two" : "one"] }));`, &got)
+	for _, x := range []struct {
+		name      string
+		got, want []string
+	}{
+		{"double", got.Double, []string{"0.0001", "1E-05", "1.5E-05", "-1E-05", "0.5", "100000000000000", "1000000000000000", "1500000000000000", "10000000000000000", "-10000000000000000", "1E+17", "1.2345678901234568E+17"}},
+		{"single", got.Single, []string{"0.0001", "1E-05", "1.5E-05", "0.1", "100000000", "1E+09"}},
+		{"match", got.Match, []string{"A", "none", "Zoé", "Zoé-1:", ", ", "é-b #", "٣", "none", "!", `\w`, "two"}},
+	} {
+		if !slices.Equal(x.got, x.want) {
+			t.Errorf("%s: got  %q\nwant %q", x.name, x.got, x.want)
+		}
+	}
+}
+
+// TestWebInkFloats: a translation leaves the story's numbers as they are
+// written, for 1.0 is no whole number to the game's own runtime.
+func TestWebInkFloats(t *testing.T) {
+	const part = `{"inkVersion":20,"root":["done",{"happy":[["^Alice: 1.0 or 2.0?","\n","ev",1.0,2,"/",-3.0,1E+07,0.25,"out","/ev",{"#f":5}],"end",null],"global decl":["ev",3.0,{"VAR=":"height"},"/ev","end",null]}],"listDefs":{}}`
+	in, _ := json.Marshal(map[string]any{
+		"fix":   json.RawMessage(`{"lang": "it", "kind": "translation", "fixes": [` + fixLine("T:happy#0", "Alice: 1.0 or 2.0?", "Alice: 1.0 o 2.0?") + `]}`),
+		"parts": []any{map[string]string{"en": part, "base": part}}, "strs": map[string]string{"en": "{}", "base": "{}"}})
+	var got struct {
+		Parts   []string
+		Applied int
+	}
+	webNet(t, "const x = "+string(in)+";\nconsole.log(JSON.stringify(inkTranslate(x.fix, x.parts, x.strs)));", &got)
+	if want := strings.Replace(part, " or ", " o ", 1); got.Applied != 1 || len(got.Parts) != 1 || got.Parts[0] != want {
+		t.Errorf("%d applied\ngot  %q\nwant %q", got.Applied, got.Parts, want)
 	}
 }
 

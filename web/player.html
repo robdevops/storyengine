@@ -14420,7 +14420,7 @@ function netRun(own, out) {
     if (v !== v) return "NaN"; if (v === Infinity) return "Infinity"; if (v === -Infinity) return "-Infinity"; if (Object.is(v, -0)) return "-0";
     let s = String(v); if (single) for (let p = 1; p <= 9; p++) { s = v.toPrecision(p); if (Math.fround(+s) === v) { s = String(+s); break; } }
     let [m, e] = Number(s).toExponential().split("e"); e = +e; const neg = m[0] === "-", d = m.replace(/[-.]/g, "");
-    let r; if (e >= (single ? 9 : 15) || e < -5) r = d[0] + (d.length > 1 ? "." + d.slice(1) : "") + "E" + (e < 0 ? "-" : "+") + String(Math.abs(e)).padStart(2, "0");
+    let r; if (e >= (single ? 9 : 17) || e < -4) r = d[0] + (d.length > 1 ? "." + d.slice(1) : "") + "E" + (e < 0 ? "-" : "+") + String(Math.abs(e)).padStart(2, "0");
     else r = e < 0 ? "0." + "0".repeat(-e - 1) + d : d.length > e + 1 ? d.slice(0, e + 1) + "." + d.slice(e + 1) : d.padEnd(e + 1, "0");
     return (neg ? "-" : "") + r;
   };
@@ -14917,7 +14917,14 @@ function netBase(env) { // env: {files: Map of path -> text, saveFile(path, text
   def("System.Threading.Interlocked", { CompareExchange: (r, v, c) => { const o = r.v; if (o === c || $.same(o, c)) r.v = v; return o; } });
   def("System.Threading.Monitor", { Enter: (o, r) => { if (r) r.v = 1; }, Exit() {} });
   def("System.Threading.Thread", class extends Obj { ctor(f) { this.f = f; } set_Priority() {} set_IsBackground() {} Start() { env.later(this.f); } static Sleep() {} });
-  class Re extends Obj { ctor(p) { this.r = new RegExp(p.replace(/\(\?<(\w+)>/g, "(?<$1>"), "u" in RegExp.prototype && !/\\[^\w\s^$\\.*+?()[\]{}|/-]/.test(p) ? "u" : ""); } IsMatch(s) { return this.r.test(s); } Match(s) { return new Mt(this.r.exec(s)); } }
+  // a pattern as .NET reads it: \w and \d are any language's letters and digits (but \W in a class of characters, which has no such form here)
+  const WORD = "\\p{L}\\p{Mn}\\p{Nd}\\p{Pc}";
+  const pattern = (p) => {
+    let set = false; const q = p.replace(/\\[^]|[[\]]/g, (x) => { if (x === "[" || x === "]") set = x === "["; return x === "\\w" ? (set ? WORD : "[" + WORD + "]") : x === "\\W" && !set ? "[^" + WORD + "]" : x === "\\d" ? "\\p{Nd}" : x === "\\D" ? "\\P{Nd}" : /^\\[^\w^$\\.*+?()[\]{}|/-]$/.test(x) || x === "\\-" && !set ? x[1] : x; });
+    if (/\\p\{/i.test(q)) try { return new RegExp(q, "u"); } catch (e) { /* the browser's own reading */ }
+    return new RegExp(p);
+  };
+  class Re extends Obj { ctor(p) { this.r = pattern(p); } IsMatch(s) { return this.r.test(s); } Match(s) { return new Mt(this.r.exec(s)); } }
   class Mt extends Obj { constructor(m) { super(); this.m = m; } get_Groups() { return { get_Item: (i) => new Gr(this.m ? this.m[i] : undefined) }; } get_Success() { return !!this.m; } get_Value() { return this.m ? this.m[0] : ""; } get_Index() { return this.m ? this.m.index : 0; } }
   class Gr extends Obj { constructor(v) { super(); this.v = v; } get_Success() { return this.v !== undefined; } get_Value() { return this.v ?? ""; } }
   const RX = "System.Text.RegularExpressions."; def(RX + "Regex", Re); def(RX + "Match", Mt); def(RX + "Group", Gr); O[RX + "Capture"] = Gr; O[RX + "GroupCollection"] = class extends Obj { get_Item() {} };
@@ -15433,7 +15440,10 @@ function inkExchange(ours, from, names) {
 // fix put into a story: parts, its ink files, each {en, base} (their JSON texts: base's is the language the translation stands on), and its strings {en, base}.
 // Gives {parts: their new texts, strs, applied, left: pieces with no fix of theirs}.
 function inkTranslate(fix, parts, strs) {
-  const own = !fix.base || fix.base === "en", E = parts.map((p) => JSON.parse(p.en)), T = parts.map((p, i) => (own ? E[i] : JSON.parse(p.base)));
+  // (JSON turns 1.0 into 1, a whole number to the game's runtime: every literal with a point or an exponent is swapped for a tiny number that holds its place in literals, and put back)
+  const literals = [], tiny = (token) => (/^[^"]*[.eE]/.test(token) ? "1." + literals.push(token) + "1e-300" : token);
+  const read = (json) => JSON.parse(json.replace(/"[^"\\]*(?:\\.[^"\\]*)*"|-?\d[-+.\deE]*/g, tiny)), write = (doc) => JSON.stringify(doc).replace(/\b1\.\d+1e-300\b/g, (token) => literals[token.slice(2, -6) - 1] ?? token);
+  const own = !fix.base || fix.base === "en", E = parts.map((p) => read(p.en)), T = parts.map((p, i) => (own ? E[i] : read(p.base)));
   const gather = (docs) => { const m = new Map(), twice = new Set(); docs.forEach((d, i) => { for (const [n, k] of inkPieces(d)) { if (m.has(n)) twice.add(n); k.part = i; m.set(n, k); } }); for (const n of twice) m.delete(n); return m; };
   const en = gather(E), to = own ? en : gather(T), dirs = inkDirectives(en), es = JSON.parse(strs.en), ts = own ? es : JSON.parse(strs.base), enS = { ...es };
   const src = new Map(); for (const [n, k] of en) src.set(n, k.map(pieceText)); // (before any is changed)
@@ -15477,7 +15487,7 @@ function inkTranslate(fix, parts, strs) {
   }
   let left = 0; for (const [n, k] of src) k.forEach((t, i) => { const p = en.get(n)[i]; if (!p.value && inkCode(dirs, t)[1] && letter.test(t) && !seen.has("T:" + n + "#" + i)) left++; });
   for (const k of Object.keys(enS)) if (typeof enS[k] === "string" && letter.test(enS[k]) && !seen.has("S:" + k)) left++;
-  return { parts: T.map((d) => JSON.stringify(d)), strs: JSON.stringify(ts), applied, left };
+  return { parts: T.map(write), strs: JSON.stringify(ts), applied, left };
 }
 
 /* ---------- such a game, started and kept by the player ---------- */
@@ -19376,7 +19386,7 @@ const INKPLAY = (() => {
     if (f === 0) return "0";
     let [m, e] = f.toExponential(6).split("e");
     e = +e;
-    if (e < -5 || e >= 7) return m.replace(/\.?0+$/, "") + "E" + (e < 0 ? "-" : "+") + String(Math.abs(e)).padStart(2, "0");
+    if (e < -4 || e >= 7) return m.replace(/\.?0+$/, "") + "E" + (e < 0 ? "-" : "+") + String(Math.abs(e)).padStart(2, "0");
     return String(Number(f.toPrecision(7)).toFixed(Math.max(0, 6 - e))).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
   };
   const text = (v) => (v.t === FLOAT ? floatText(v.v) : v.t === VOID ? "" : v.t === DIVERT ? "DivertTargetValue(" + v.v + ")" : String(v.v));
