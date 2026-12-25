@@ -137,8 +137,8 @@ func TestIPAFaces(t *testing.T) {
 
 // TestIPANoFaces: styles whose picture isn't in the catalog, or without
 // just one marked as the default, or a damaged catalog, make no Voices,
-// and check says why; an app whose rows show no picture
-// by a style has none to tell of.
+// and check says why, the slim copy's too; an app whose rows show no
+// picture by a style has none to tell of.
 func TestIPANoFaces(t *testing.T) {
 	car := faceCar("ab_talking", "ab_typing", "bo", "robot")
 	var none objctest.File
@@ -151,8 +151,8 @@ func TestIPANoFaces(t *testing.T) {
 		car    []byte
 		why    string
 	}{
-		"none of its own": {facesObjC(true), facesStyles, faceCar("ab_talking", "ab_typing", "bo"), `"robot", is not in the package`},
-		"not read":        {facesObjC(true), facesStyles, cartest.Catalog(cartest.Raw("ab_talking", spots(3)), cartest.Raw("ab_typing", spots(3)), cartest.Raw("bo", spots(3)), unread), `"robot", is not in the package`},
+		"none of its own": {facesObjC(true), facesStyles, faceCar("ab_talking", "ab_typing", "bo"), "is not in the package"},
+		"not read":        {facesObjC(true), facesStyles, cartest.Catalog(cartest.Raw("ab_talking", spots(3)), cartest.Raw("ab_typing", spots(3)), cartest.Raw("bo", spots(3)), unread), "is not in the package"},
 		"damaged":         {facesObjC(true), facesStyles, car[:len(car)-20], "is not in the package"},
 		"no catalog":      {facesObjC(true), facesStyles, nil, "is not in the package"},
 		"no usual one":    {facesObjC(true), strings.Replace(facesStyles, `"usual": 1`, `"usual": 0`, 1), car, "no style with a picture for a line in none"},
@@ -168,6 +168,10 @@ func TestIPANoFaces(t *testing.T) {
 		said := slices.IndexFunc(st.Derived, func(s string) bool { return strings.HasPrefix(s, "derived speakers' pictures: not made") })
 		if (said >= 0) != (c.why != "") || said >= 0 && !strings.Contains(st.Derived[said], c.why) {
 			t.Errorf("%s: derived %q", name, st.Derived)
+		}
+		var out strings.Builder
+		if code := slimOne(filepath.Join(root, "g.ipa"), filepath.Join(t.TempDir(), "g.zip"), slimFlags{}, &out, nil); code != 0 {
+			t.Errorf("%s: slim: %s", name, out.String())
 		}
 	}
 }

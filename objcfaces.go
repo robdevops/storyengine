@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"image/png"
 	"maps"
 	"slices"
@@ -123,6 +122,8 @@ func (p *pkgApp) styleFaces(styles []byte, id string) (*story.Faces, string) {
 	}
 	lang, _ := langOf(id)
 	open := p.open // retain only the file opener, not the app
+	// The Pictures are the names the styles give till all else fits: a
+	// slim copy, which has no picture that isn't used, must say the same.
 	var f *story.Faces
 	for _, r := range code.styled {
 		names := map[string]string{}
@@ -152,13 +153,7 @@ func (p *pkgApp) styleFaces(styles []byte, id string) (*story.Faces, string) {
 				}
 				name = s
 			}
-			if name == "" {
-				f.Pictures[id] = ""
-				continue
-			}
-			if f.Pictures[id] = p.pictureNamed(name); f.Pictures[id] == "" {
-				return nil, fmt.Sprintf("the picture of a style, %q, is not in the package", name)
-			}
+			f.Pictures[id] = name
 		}
 		for _, id := range slices.Sorted(maps.Keys(ids)) {
 			if !slices.ContainsFunc(r.standard, func(key string) bool { return isOn(ids[id], key) }) {
@@ -178,6 +173,14 @@ func (p *pkgApp) styleFaces(styles []byte, id string) (*story.Faces, string) {
 	}
 	if f == nil {
 		return nil, "the code maps no styles to pictures"
+	}
+	for id, name := range f.Pictures {
+		if name == "" {
+			continue
+		}
+		if f.Pictures[id] = p.pictureNamed(name); f.Pictures[id] == "" { // unnamed: a slim copy can lack more of them
+			return nil, "the picture of a style is not in the package"
+		}
 	}
 	return f, ""
 }
