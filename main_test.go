@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -2588,5 +2589,23 @@ func TestTypedNumberFollowsMenu(t *testing.T) {
 	r.clock.advance(time.Minute)
 	if posts := r.posts(); !slices.Contains(posts, "Alice goes.") {
 		t.Fatalf("2 didn't pick the second line listed: %q", posts)
+	}
+}
+
+// TestSaveOneBad: a chat that can't be written is kept as last saved, and
+// the others are saved.
+func TestSaveOneBad(t *testing.T) {
+	r := newRig(t, nil)
+	r.story("test", aliceDM, alice, false)
+	r.s.mu.Lock()
+	r.s.chats[aliceDM].Play.Vars["bad"] = math.Inf(1)
+	r.s.mu.Unlock()
+	r.story("test", bobChat, bob, true)
+	if !strings.Contains(r.logs.String(), "saving failed") {
+		t.Fatal("saved an infinity")
+	}
+	r.restart(nil)
+	if r.playOf(aliceDM) == nil || r.playOf(bobChat) == nil {
+		t.Error("a play is gone")
 	}
 }

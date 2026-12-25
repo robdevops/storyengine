@@ -242,8 +242,9 @@ func num(x any) float64 {
 	case float64:
 		return x
 	case string:
-		f, _ := strconv.ParseFloat(strings.TrimSpace(x), 64)
-		return f
+		if f, ok := number(x); ok {
+			return f
+		}
 	}
 	return 0
 }
@@ -965,6 +966,9 @@ func (a Set) apply(e env) {
 		} else {
 			x = append(slices.Clone(l), x)
 		}
+	}
+	if f, ok := x.(float64); ok && (math.IsInf(f, 0) || math.IsNaN(f)) { // past what JSON can save
+		x = 0.0
 	}
 	if a.Temp {
 		e.temp[a.Name] = x

@@ -22,3 +22,21 @@ func TestNumberText(t *testing.T) {
 		}
 	}
 }
+
+// Text that names no number a story can hold counts as 0, and so does a
+// sum past the largest: JSON, which saves are, has neither.
+func TestNumberFinite(t *testing.T) {
+	for set, want := range map[string]any{
+		`$x = "12" - 7`: 5.0, `$x = "inf" - 7`: -7.0, `$x = "nan" * 7`: 0.0, `$x = "Infinity" - 7`: -7.0, `$x = "1e999" - 7`: -7.0,
+		`$x = $big * $big`: 0.0, `$x *= $big`: 0.0,
+	} {
+		s, err := ParseSet(set)
+		if err != nil {
+			t.Fatal(set, err)
+		}
+		v := Vars{"big": 1e300, "x": 1e300}
+		if s[0].Apply(v); v["x"] != want {
+			t.Errorf("%s: %v, want %v", set, v["x"], want)
+		}
+	}
+}

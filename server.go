@@ -799,6 +799,10 @@ func (s *server) save() {
 		outbox[i].Op.Video = nil // too large to write with each change: after a restart its post goes without it
 	}
 	data, err := json.Marshal(saved{Chats: s.chats, Outbox: outbox})
+	if err != nil {
+		s.log.Printf("saving failed: %v", err)
+		data, err = s.savableLocked(outbox)
+	}
 	s.mu.Unlock()
 	if err == nil {
 		err = s.doc.Save(json.RawMessage(data))
@@ -806,6 +810,27 @@ func (s *server) save() {
 	if err != nil {
 		s.log.Printf("saving failed: %v", err)
 	}
+}
+
+// savableLocked is story.json where a chat can't be written: that one as
+// last saved, the others as they are. s.mu is held.
+func (s *server) savableLocked(outbox []addon.Held) ([]byte, error) {
+	var old, now struct {
+		Chats  map[string]json.RawMessage `json:"chats"`
+		Outbox []addon.Held               `json:"outbox"`
+	}
+	if _, err := s.doc.Load(&old); err != nil {
+		return nil, err
+	}
+	now.Chats, now.Outbox = map[string]json.RawMessage{}, outbox
+	for id, ch := range s.chats {
+		if b, err := json.Marshal(ch); err == nil {
+			now.Chats[id] = b
+		} else if b, ok := old.Chats[id]; ok {
+			now.Chats[id] = b
+		}
+	}
+	return json.Marshal(now)
 }
 
 // chatLocked is the chat with id, made if it has none, or nil past

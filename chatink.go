@@ -294,7 +294,9 @@ func (p *inkPlay) Kept(names []string) story.Vars {
 				out[n] = float64(v.Int)
 			}
 		case ink.ValFloat:
-			out[n] = float64(v.Float)
+			if f := float64(v.Float); !math.IsNaN(f) && !math.IsInf(f, 0) { // JSON can't save those
+				out[n] = f
+			}
 		case ink.ValString:
 			out[n] = v.Str
 		}

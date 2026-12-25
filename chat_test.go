@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -146,6 +147,30 @@ func TestInkChatRandom(t *testing.T) {
 		}
 		if got := diceLines(t, c, p); got[0] != "[group Dice & tea: Alice, Bob]" || got[1] != want || got[3] != "[ask age How _old_, Bob & co?]" {
 			t.Errorf("seed %d: %q", seed, got)
+		}
+	}
+}
+
+// TestInkKeptFinite: a float past the largest, which JSON can't save, isn't
+// kept.
+func TestInkKeptFinite(t *testing.T) {
+	p, err := ink.Load([]byte(`{"inkVersion":21,"root":[["done",null],"done",{"global decl":["ev",0.5,{"VAR=":"big"},"/ev","end",null]}],"listDefs":{}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	play, err := (&inkChat{p: p}).Open(1, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		big  float32
+		kept int
+	}{{1.5, 1}, {float32(math.Inf(1)), 0}, {float32(math.NaN()), 0}} {
+		if err := play.(*inkPlay).st.SetVar("big", ink.FloatVal(c.big)); err != nil {
+			t.Fatal(err)
+		}
+		if got := play.Kept([]string{"big"}); len(got) != c.kept {
+			t.Errorf("%v: kept %v", c.big, got)
 		}
 	}
 }
