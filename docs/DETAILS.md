@@ -922,6 +922,13 @@ extension. Its tools, all for the bot alone:
   an archived Discord thread from before startup keeps its passes),
   else 24 hours after their last use; signalbot keeps them.
 
+- **Disappearing messages:** before a story starts in a DM whose context
+  has `setTimer`, unless its `timer` says they are on, the engine asks
+  whether to turn them on (`question.go`), for 5 minutes. A yes queues a
+  `timer` op; Signal's own notice says it's on, and the bot logs a failure.
+  An unclear answer starts the story and leaves the question for the next
+  one.
+
 - **Posts:** lines, questions and endings are outbox posts. A question's
   post carries its choices as `buttons`, data `c.<run>.<step>.<n>`, with
   `onPress: "press"`: the run, the chat's count of plays, and the step,

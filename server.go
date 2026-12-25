@@ -129,12 +129,12 @@ type server struct {
 
 // chat is a chat's playthrough, if one is on, and the endings it found.
 type chat struct {
-	pendingLang *languageQuestion   // short-lived DM prompt, never saved
-	Play        *play               `json:"play,omitempty"`
-	Found       map[string][]string `json:"found,omitempty"`   // endings by story id
-	Back        *mark               `json:"back,omitempty"`    // after an ending: the last checkpoint reached, for a rewind
-	Reached     []mark              `json:"reached,omitempty"` // after an ending: every checkpoint reached, as its buttons number them
-	Run         int                 `json:"run,omitempty"`     // the plays started here, counted: the latest one's run
+	pending *startQuestion      // asked before a story starts (question.go), never saved
+	Play    *play               `json:"play,omitempty"`
+	Found   map[string][]string `json:"found,omitempty"`   // endings by story id
+	Back    *mark               `json:"back,omitempty"`    // after an ending: the last checkpoint reached, for a rewind
+	Reached []mark              `json:"reached,omitempty"` // after an ending: every checkpoint reached, as its buttons number them
+	Run     int                 `json:"run,omitempty"`     // the plays started here, counted: the latest one's run
 
 	EndPost string `json:"endPost,omitempty"` // the post op of the latest run's ending, if it has buttons
 	EndText string `json:"endText,omitempty"` // that post's text, sent again when its buttons change
@@ -171,7 +171,11 @@ type chat struct {
 	// latest playthrough here last set them.
 	Kept map[string]story.Vars `json:"kept,omitempty"`
 
-	Lang     string `json:"lang,omitempty"`     // the chat's language, for a story in several: its code
+	Lang string `json:"lang,omitempty"` // the chat's language, for a story in several: its code
+	// TimerAsked is whether the chat has said yes or no to turning on its
+	// disappearing messages.
+	TimerAsked bool `json:"timerAsked,omitempty"`
+
 	ListPost string `json:"listPost,omitempty"` // the post op of the latest story list with a language flag
 	Lists    int    `json:"lists,omitempty"`    // that list's number, in its flag's and languages' data
 

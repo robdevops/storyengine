@@ -82,6 +82,11 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   Send `/story continue` or `/story` to resume.
   Send `/story stop` or `/story end` to stop playing. From a group, `/story name` starts it
   in English in your DM. A story already on keeps its language.
+- **Disappearing messages:** on Signal, with them off, the first story
+  you start asks "Do you want to enable disappearing messages?". Answer
+  `a` (yes, after 1 week) or `b` (no), the way you answer a story, and
+  the story starts. It's asked until the chat says yes or no, and
+  lapses after 5 minutes. Needs a Signalbot that can set the timer.
 - **Choices:** on Telegram, Discord and Slack, the choices are buttons
   on the message that asks the question; after a tap, they stay, the
   choice made marked ✓. On Telegram, stories with outgoing dialogue

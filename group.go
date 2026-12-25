@@ -152,14 +152,15 @@ func (s *server) pressInGroup(c *addon.Context, data string) addon.Result {
 // the names it gives.
 func dmContext(c *addon.Context) *addon.Context {
 	return &addon.Context{Chat: c.DM, Sender: c.Sender, Name: c.Name, Handle: c.Handle, Buttons: c.Buttons, MaxButtons: c.MaxButtons, ButtonRows: c.ButtonRows, Network: c.Network, Sent: c.Sent,
-		MaxImages: c.MaxImages, EditVideo: c.EditVideo, EditImages: c.EditImages, Edit: c.Edit, EditLimit: c.EditLimit, EditWindow: c.EditWindow, Styles: c.Styles}
+		MaxImages: c.MaxImages, EditVideo: c.EditVideo, EditImages: c.EditImages, Edit: c.Edit, EditLimit: c.EditLimit, EditWindow: c.EditWindow, Styles: c.Styles, SetTimer: c.SetTimer}
 }
 
 // handOff goes on with a group's /story, or press, in the sender's DM:
 // pick names, for the DM's chat, the story to start or resume there and
 // the language asked for, or, with no story, the list, after lead. Its
 // post goes to the DM with a report; a story started there waits for it
-// (dmReport). The same asked again of the same DM, by key, within
+// (dmReport), as does the answer to the question asked before one starts
+// (askTimerLocked). The same asked again of the same DM, by key, within
 // handoffDedupe, is a double tap: nothing more. ref is the command, for
 // the reaction; "" for none. The answer is empty, or why nothing could
 // be posted.
@@ -192,7 +193,10 @@ func (s *server) handOff(c *addon.Context, ref, key string, pick func(*chat) (id
 	// post is queued: if the outbox refuses that, the DM is as it was.
 	var op addon.Op
 	var p *play
-	if id != "" {
+	waits := id != "" && s.asksTimerLocked(dc, ch, id)
+	if waits {
+		op = s.askTimerLocked(dc, ch, id, code)
+	} else if id != "" {
 		verb := "Resuming" // the story on there, picked up again; "Starting" for a new one
 		if ch.Play == nil || ch.Play.Story != id {
 			verb = "Starting"
@@ -207,12 +211,15 @@ func (s *server) handOff(c *addon.Context, ref, key string, pick func(*chat) (id
 		}
 	}
 	flags := false
-	if id == "" {
+	if id == "" && !waits {
 		op, flags = s.listOpLocked(dc, ch, lead)
 	}
 	op.Chat, op.Report = c.DM, dmTool
 	posted := s.queueLoud(op) // loud: it may be the first message there
 	if posted == "" {
+		if waits {
+			ch.pending = nil
+		}
 		if fresh { // nothing went there: nothing kept
 			delete(s.chats, c.DM)
 		}
@@ -220,7 +227,7 @@ func (s *server) handOff(c *addon.Context, ref, key string, pick func(*chat) (id
 		s.save()
 		return addon.Text(statusLine("That couldn't be sent. Try again later."))
 	}
-	if id != "" {
+	if id != "" && !waits {
 		if p != nil {
 			if strings.HasPrefix(posted, heldPrefix) { // held, it goes with the new play's run, not the one it replaces
 				for i := range ch.Held {
@@ -257,7 +264,7 @@ func (s *server) handOff(c *addon.Context, ref, key string, pick func(*chat) (id
 	s.mu.Unlock()
 	s.save()
 	kind := "list"
-	if h.Run != 0 {
+	if id != "" {
 		kind = "story"
 	}
 	s.log.Printf("story went to a DM (%s)", kind)
@@ -310,25 +317,24 @@ func (s *server) dmReport(_ context.Context, _ *addon.Context, raw json.RawMessa
 		if h.Ref != "" {
 			s.queue(addon.Op{Op: "react", Chat: h.Group, Ref: h.Ref, Emoji: reaction(h.Network)})
 		}
-		var watch string
 		if ch != nil && h.Run != 0 && ch.Play != nil && ch.Play.Run == h.Run {
 			// One started here waits for this, unless /story in the DM has
 			// picked it up already.
 			if p := ch.Play; !h.Started || p.Paused {
 				s.goLocked(&addon.Context{Chat: h.DM, Buttons: h.Buttons, Keyboard: p.Keyboard, KeyboardMax: p.KeyMax}, p)
 			}
-			watch = s.watchLocked(h.DM)
 		}
 		s.mu.Unlock()
 		s.save()
 		s.log.Printf("story's DM post went")
-		return s.renew(watch, addon.Result{}), nil
+		return s.watching(h.DM, addon.Result{}), nil
 	}
 	id := s.queueLoud(addon.Op{Op: "post", Chat: h.Group, Text: howTo(h.Link, h.Sender)})
 	if ch != nil {
 		if ch.ListPost == r.Op {
 			ch.ListPost = "" // its flags were never seen
 		}
+		ch.pending = nil // nor was a question
 		if h.Fresh && blank(ch) {
 			delete(s.chats, h.DM) // nothing kept for someone who never opened the DM
 		}
@@ -344,11 +350,11 @@ func (s *server) dmReport(_ context.Context, _ *addon.Context, raw json.RawMessa
 }
 
 // blank reports whether ch holds nothing a player made: no play, no
-// ending found, no language, nothing to post. Its token count and list
-// count aside.
+// ending found, no language, no answer about its timer, nothing to post.
+// Its token count and list count aside.
 func blank(ch *chat) bool {
 	return ch.Play == nil && ch.Back == nil && len(ch.Reached) == 0 && ch.Run == 0 && len(ch.Found) == 0 && ch.After == nil &&
-		len(ch.Asked) == 0 && len(ch.Held) == 0 && ch.Lang == "" && ch.ListPost == "" && !ch.Fast && ch.EndPost == ""
+		len(ch.Asked) == 0 && len(ch.Held) == 0 && !ch.TimerAsked && ch.Lang == "" && ch.ListPost == "" && !ch.Fast && ch.EndPost == ""
 }
 
 // reaction is the emoji for a group /story that went on in the DM: 📩,

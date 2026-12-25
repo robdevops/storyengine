@@ -921,7 +921,7 @@ func (s *server) playWithLocked(c *addon.Context, id string, at *mark, before []
 // its next run, ending the one it replaces, with its map afresh. s.mu
 // is held.
 func (s *server) installLocked(c *addon.Context, ch *chat, p *play) {
-	s.clearLanguageLocked(c.Chat, ch)
+	s.clearQuestionLocked(c.Chat, ch)
 	keep(ch, s.stories[p.Story], p)
 	ch.Map, p.mapAt = p.mapAt, nil
 	if old := ch.Play; old != nil {
@@ -970,7 +970,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		at = &chat{} // no state made yet
 	}
 	if !c.Group {
-		s.clearLanguageLocked(c.Chat, at)
+		s.clearQuestionLocked(c.Chat, at)
 	}
 	resetName := s.resetNameLocked(at, arg)
 	name := arg
@@ -995,7 +995,6 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 		return addon.Text(statusLine("The story engine is full. Try again later.")), nil
 	}
 	s.usedLocked(c.Chat, ch)
-	verb := "Resuming" // the story on, picked up again; "Starting" for a new one
 	switch {
 	case resetName != "":
 		res := s.resetStoryLocked(c, ch, resetName)
@@ -1093,19 +1092,23 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 			return addon.Text(why), nil
 		}
 		if ch.Play == nil || ch.Play.Story != id {
-			verb = "Starting"
 			// Without buttons, a story in several languages named without
 			// one asks which, unless the chat's language is one of them.
 			if e, ok := langChoice(s.entriesLocked(), id); ok && !c.Buttons && code == "" &&
 				s.stories[strings.ToLower(unquote(name))] == nil && !slices.Contains(e.codes, ch.Lang) {
-				res := s.askLanguageLocked(c.Chat, ch, e)
+				text := s.askLanguageLocked(c.Chat, ch, e)
 				s.mu.Unlock()
-				return res, nil
+				return s.watching(c.Chat, addon.Text(text)), nil
 			}
-		}
-		if why := s.openLocked(c, ch, id); why != "" {
+			var text string
+			if s.asksTimerLocked(c, ch, id) {
+				text = s.askTimerLocked(c, ch, id, code).Text
+			} else {
+				text = s.beginLocked(c, ch, id, code)
+			}
 			s.mu.Unlock()
-			return addon.Text(why), nil
+			s.save()
+			return s.watching(c.Chat, addon.Text(text)), nil
 		}
 		if code != "" && code != ch.Lang {
 			ch.Lang = code
@@ -1119,7 +1122,7 @@ func (s *server) storyCommand(_ context.Context, c *addon.Context, raw json.RawM
 	title := s.stories[p.Story].Title
 	s.mu.Unlock()
 	s.save()
-	return s.renew(watch, addon.Text(playNotice(verb, title))), nil
+	return s.renew(watch, addon.Text(playNotice("Resuming", title))), nil
 }
 
 // resetWord is /story's word to erase a story's progress.
@@ -1245,72 +1248,6 @@ func playNotice(verb, title string) string {
 		text += "\nSend /story stop to stop playing."
 	}
 	return text
-}
-
-type languageQuestion struct {
-	entry
-	until time.Time
-	watch string // empty when using the current play's watch
-}
-
-func (s *server) clearLanguageLocked(chat string, ch *chat) {
-	if q := ch.pendingLang; q != nil {
-		ch.pendingLang = nil
-		if q.watch != "" && s.clock.Now().Before(q.until) {
-			s.queue(addon.Op{Op: "unwatch", Chat: chat, Watch: q.watch})
-		}
-	}
-}
-
-// code is the place of the language text names among q's, or -1.
-func (q *languageQuestion) code(text string) int {
-	return slices.Index(q.codes, strings.ToLower(strings.TrimSpace(text)))
-}
-
-func (q *languageQuestion) prompt() string {
-	codes := slices.Sorted(slices.Values(q.codes))
-	example := codes[0]
-	if slices.Contains(codes, "en") {
-		example = "en"
-	}
-	return fmt.Sprintf("Which language for %s? Reply with a code (%s), for example %s.", q.title, strings.Join(codes, ", "), example)
-}
-
-func (s *server) askLanguageLocked(chat string, ch *chat, e entry) addon.Result {
-	if !s.srv.WatchReplies() {
-		return addon.Text(fmt.Sprintf("%s is in: %s. Add one: /story %s %s", e.title, strings.Join(e.codes, ", "), e.title, e.codes[0]))
-	}
-	now := s.clock.Now()
-	q := &languageQuestion{entry: e, until: now.Add(5 * time.Minute)}
-	ch.pendingLang = q
-	res := addon.Text(q.prompt())
-	if ch.Play != nil {
-		return s.renew(ch.Play.watchName(), res)
-	}
-	q.watch = "lang." + strconv.FormatInt(now.UnixNano(), 36)
-	res = s.renew(q.watch, res)
-	res.Meta.Watch.Until = q.until.Format(time.RFC3339)
-	return res
-}
-
-// Watch calls deliver posts through the outbox, not the tool's text.
-func (s *server) chooseLanguageLocked(c *addon.Context, ch *chat, text string) {
-	q := ch.pendingLang
-	i := q.code(text)
-	if i < 0 {
-		s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: q.prompt()})
-		return
-	}
-	s.clearLanguageLocked(c.Chat, ch)
-	id := q.ids[i]
-	msg := s.openLocked(c, ch, id)
-	if msg == "" {
-		ch.Lang = q.codes[i]
-		s.relistLocked(c, ch)
-		msg = playNotice("Starting", s.stories[id].Title)
-		s.goLocked(c, ch.Play)
-	}
-	s.queueLoud(addon.Op{Op: "post", Chat: c.Chat, Text: msg})
 }
 
 // libraryPress is an ending's button that shows the story list again.
@@ -3174,19 +3111,10 @@ func (s *server) reply(_ context.Context, c *addon.Context, raw json.RawMessage)
 	}
 	s.mu.Lock()
 	ch := s.chats[c.Chat]
-	if ch != nil && ch.pendingLang != nil {
-		if s.clock.Now().Before(ch.pendingLang.until) {
-			// With a story on, an answer that is no code is the story's.
-			if ch.Play == nil || ch.pendingLang.code(text) >= 0 {
-				s.chooseLanguageLocked(c, ch, text)
-				watch := s.watchLocked(c.Chat)
-				s.mu.Unlock()
-				s.save()
-				return s.renew(watch, addon.Result{}), nil
-			}
-		} else {
-			ch.pendingLang = nil
-		}
+	if ch != nil && s.questionLocked(c, ch, text) {
+		s.mu.Unlock()
+		s.save()
+		return s.watching(c.Chat, addon.Result{}), nil
 	}
 	if ch == nil || ch.Play == nil {
 		s.mu.Unlock()
