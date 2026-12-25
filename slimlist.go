@@ -487,6 +487,8 @@ func storyUses(vs []variant, sts []*story.Story) slimUses {
 			for _, f := range m.files() {
 				uses.mapFiles[f] = true
 			}
+		} else if m, ok := st.Map.(*unityMap); ok && m != nil {
+			uses.maps++
 		}
 	}
 	return uses

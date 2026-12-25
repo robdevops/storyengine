@@ -400,6 +400,18 @@ by the shape of the app's code and layouts, never by a game's names:
   alone, once it is open; "The map isn't available yet." before, "This
   story has no map." in a story without one, and "No story is on.
   /story lists them." after an ending. It changes nothing in the play.
+- **A map of places the story opens** (docs/FORMAT.md, node components):
+  the map is posted after the line that opens a place, though not
+  between the pictures of one gallery nor right after a line of the
+  reader's, with the names of the places open so far, in the order they
+  were opened. `/story map` shows the same. `/story map PLACE` posts what
+  the map says of a place and its pictures, as one gallery; the name can
+  be a part of one, as a contact's can, and only a place that is open is
+  found. A story whose title is that text starts instead. A rewind shuts
+  the places opened since. A play saved before the places were kept has
+  those it must have passed, and any its chapter offered on a way it
+  didn't take. A map that can't be drawn is left out, and the story goes
+  on.
 - **`/story profile` and `/story evidence`:** what a story that keeps it
   (docs/FORMAT.md, node components) records about each contact. A name can
   be a part of one, from the start of a word; one that fits several

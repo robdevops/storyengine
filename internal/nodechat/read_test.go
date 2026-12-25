@@ -450,3 +450,167 @@ func TestSpots(t *testing.T) {
 		}
 	}
 }
+
+// TestReadMap: a build's map is read from its scene, with the places the
+// story opens alone, and drawn with those open: the canvases in order,
+// each mark as one looked at, and what an open place takes away gone.
+func TestReadMap(t *testing.T) {
+	b, l := open(t, nct.WithMap().FS())
+	g, err := nodechat.Read(b, l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.Map == nil || len(g.Notes) > 0 {
+		t.Fatalf("map %v, notes %v", g.Map, g.Notes)
+	}
+	var refs []string
+	for _, p := range g.Map.Places {
+		refs = append(refs, p.Ref)
+	}
+	if !slices.Equal(refs, []string{"mill", "pond"}) || len(g.Map.Places[0].Pics) != 2 {
+		t.Errorf("places %+v", g.Map.Places)
+	}
+	kinds := func(open ...string) (out string) {
+		for _, d := range g.Map.Draw(open) {
+			switch {
+			case d.Mesh != nil:
+				out += "m"
+			case d.Border[0] > 0:
+				out += "g"
+			default:
+				out += "h"
+			}
+		}
+		return out
+	}
+	if a, b, c := kinds(), kinds("mill"), kinds("pond", "mill"); a != "gh" || b != "ghm" || c != "gmm" || kinds("mill") != b {
+		t.Errorf("drawn %q, %q, %q", a, b, c)
+	}
+	// Marks half a unit square, their lower middles at the places, and the
+	// edge.
+	x0, y0, x1, y1 := g.Map.Frame()
+	if e := 2.5 / 16; x0 != -1.25-e || y0 != -1-e || x1 != 1.25+e || y1 != 1.5+e {
+		t.Errorf("frame %v %v %v %v", x0, y0, x1, y1)
+	}
+	// Seen from 1.4 or so, the marks are between their two sizes.
+	d := g.Map.Draw([]string{"pond"})[1]
+	if w := d.W * d.At[0]; w <= 0.25 || w >= 0.5 || d.At[2] != 1-w/2 || d.At[5] != -1 {
+		t.Errorf("a mark %v by %v at %v", d.W, d.H, d.At)
+	}
+
+	s := nct.WithMap()
+	s.Sides = nil
+	b, l = open(t, s.FS())
+	if g, err := nodechat.Read(b, l); err != nil || g.Map != nil {
+		t.Errorf("with no scene: %v", err)
+	}
+	s = nct.WithMap()
+	s.Sides[0].Things[6].Parts = nil // its camera
+	b, l = open(t, s.FS())
+	if g, err := nodechat.Read(b, l); err != nil || g.Map != nil || len(g.Notes) != 1 {
+		t.Errorf("with no camera: %v %+v", err, g.Notes)
+	}
+}
+
+// TestAlbum: a scene whose state is reported at the last page of a row has
+// the photos of its pages, each once, and the words on them; a row that
+// ends elsewhere, and one that reports nothing, don't.
+func TestAlbum(t *testing.T) {
+	call := func(to nct.Ref, method string, mode int, arg nct.Fields) nct.Fields {
+		return nct.Fields{"m_Target": to, "m_MethodName": method, "m_CallState": 2, "m_Mode": mode, "m_Arguments": arg}
+	}
+	event := func(calls ...nct.Fields) nct.Fields {
+		return nct.Fields{"m_PersistentCalls": nct.Fields{"m_Calls": calls}}
+	}
+	part := func(class string, f nct.Fields) nct.Object { return nct.Object{Class: class, Fields: f} }
+	read := func(last int, pages []nct.Thing) *nodechat.Album {
+		b := nct.Sample()
+		first := len(b.Shared) + 1
+		b.Shared = append(b.Shared, slices.Repeat([]nct.Object{part(nct.ClassSprite, nil)}, 5)...)
+		image := func(n int) nct.Object {
+			return part("Image", nct.Fields{"m_Sprite": nct.Ref{Shared: first + n}})
+		}
+		b.Main = []nct.Thing{
+			{Name: "watch", Parts: []nct.Object{part("GenericContactSubStateWatcher", nil)}},
+			{Name: "link", Parts: []nct.Object{part("GenericMainSceneLinkHandler", nct.Fields{"sceneToLoad": "Attic",
+				"onEnded": event(call(nct.Ref{Thing: 1, Part: 1}, "TryCallFinalContactDecision", 5, nil))})}},
+		}
+		pager := nct.Ref{Thing: 4, Part: 2}
+		things := []nct.Thing{
+			{Name: "reports", Parts: []nct.Object{part("GenericOnEnable", nct.Fields{
+				"onEnable": event(call(nct.Ref{Thing: 2, Part: 1}, "set_Help", 5, nct.Fields{"m_StringArgument": "seen"}))})}},
+			{Name: "handler", Parts: []nct.Object{part("PageHandler", nct.Fields{"turned": nct.Ref{Thing: 3, Part: 1}})}},
+			{Name: "counts", Parts: []nct.Object{part("NumberReceiver", nct.Fields{"targetEvents": []nct.Fields{
+				{"reference": last, "genericEvent": event(call(nct.Ref{Thing: 1, Part: 1}, "CallEvent", 1, nil))}}})}},
+			{Name: "row", Parts: []nct.Object{part("ScrollRect", nct.Fields{"m_Content": nct.Ref{Thing: 5, Part: nct.PartRect}}),
+				part("Pager", nct.Fields{"onPage": event(call(nct.Ref{Thing: 2, Part: 1}, "Turned", 2, nct.Fields{"m_ObjectArgument": pager}))})}},
+			{Name: "content", In: 4},
+		}
+		at := len(things)
+		for _, x := range pages {
+			for i, p := range x.Parts {
+				if n, ok := p.Fields["photo"].(int); ok {
+					x.Parts[i] = image(n)
+				}
+			}
+			if x.In += at; x.In == at {
+				x.In = 5
+			}
+			things = append(things, x)
+		}
+		b.Sides = []nct.Scene{{Name: "Attic", Things: things}}
+		ep := &b.Episodes[1]
+		ep.Holder = nct.Fields{"contacts": []nct.Fields{{"reference": "attic", "contactOnStart": nct.Ref{Thing: 1, Part: 1}}}}
+		ep.Nodes = append(ep.Nodes[:1], nct.Node{Object: part("CallbackNode", nct.Fields{"flag": "attic~seen"}), Under: 1, To: []int{3}},
+			nct.Node{Object: part("ChapterNode", nil), Under: 1})
+		g, err := nodechat.Read(open(t, b.FS()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		x := g.Episodes[1].Nodes[1].Album
+		if x == nil {
+			return nil
+		}
+		for i := range x.Photos {
+			x.Photos[i] = int(g.Media[x.Photos[i]].Files[""].Pic.ID) - first
+		}
+		return x
+	}
+	// In is a page's own thing, from 1.
+	pages := func() []nct.Thing {
+		photo := func(n int) nct.Object { return part("Image", nct.Fields{"photo": n}) }
+		words := func(s string, on bool) nct.Object {
+			return part("Words", nct.Fields{"locaReference": s, "useTranslation": on})
+		}
+		mask := part("Mask", nil)
+		return []nct.Thing{
+			{Name: "page", Parts: []nct.Object{photo(4)}},
+			{Name: "frame", In: 1, Parts: []nct.Object{photo(4), mask}},
+			{Name: "photo", In: 2, Parts: []nct.Object{photo(0)}},
+			{Name: "shade", In: 2, Parts: []nct.Object{photo(4)}},
+			{Name: "text", In: 1, Parts: []nct.Object{words("attic/one", true)}},
+			{Name: "page"},
+			{Name: "frame", In: 6, Parts: []nct.Object{mask}},
+			{Name: "photo", In: 7, Parts: []nct.Object{photo(1)}},
+			{Name: "frame", In: 6, Parts: []nct.Object{mask}},
+			{Name: "photo", In: 9, Parts: []nct.Object{photo(0)}},
+			{Name: "text", In: 6, Off: true, Parts: []nct.Object{words("attic/off", true)}},
+			{Name: "text", In: 6, Parts: []nct.Object{words("attic/draft", false)}},
+			{Name: "page"},
+			{Name: "frame", In: 13, Parts: []nct.Object{mask}},
+			{Name: "photo", In: 14, Parts: []nct.Object{photo(2)}},
+			{Name: "text", In: 13, Parts: []nct.Object{part("Localize", nct.Fields{"mTerm": "attic/two"})}},
+			{Name: "page", Off: true},
+		}
+	}
+	x := read(2, pages())
+	if x == nil || !slices.Equal(x.Photos, []int{0, 1, 2}) || !slices.Equal(x.Words, []string{"attic/one", "attic/two"}) {
+		t.Errorf("the album: %+v", x)
+	}
+	if x := read(1, pages()); x != nil {
+		t.Errorf("a row whose last page nothing waits for: %+v", x)
+	}
+	if x := read(0, pages()[:5]); x != nil {
+		t.Errorf("one page: %+v", x)
+	}
+}

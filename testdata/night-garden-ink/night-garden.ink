@@ -3,6 +3,25 @@
 # show countdown: on
 # show time away: on
 # music: night.mp3
+# skin name: Greenhouse
+# light background: e6ecd9
+# light button: edf2e4
+# light line: cdd8ba
+# light wait: 22301b
+# light mine: 3c6b2f
+# light active: 3c6b2f
+# light accent: e8a33d
+# dark background: 12190f
+# dark panel: 1d2719
+# dark bubble: 26331f
+# dark button: 26331f
+# dark line: 3a4a30
+# dark wait: 26331f
+# dark mine: 477d38
+# dark active: a5d48f
+# bubbles: soft
+# pictures: round
+# message sound: tap.mp3
 VAR has_key = 0
 VAR bob = 0
 VAR pet = ""
@@ -11,6 +30,9 @@ VAR pet = ""
 === start ===
 [time 21:14]
 [chat Alice]
+[profile Alice alice.png: Tomatoes, mostly. Awake too late.]
+[profile Bob bob.png: Keeper of the spare key.]
+[profile Garden keepers keepers.png]
 [day Day 2, evening]
 [Alice is outside]
 Alice: Are you awake?
@@ -122,6 +144,7 @@ Alice: {pet} can stay until spring. Good night.
 [Alice is asleep 8h]
 [day Day 3, morning]
 [music morning.mp3]
+[profile Alice: Tomatoes, and one hedgehog.]
 Alice: [video hedgehog.mp4: Breakfast.]
 [ending The new tenant: {pet} moves in behind the tomato plants.]
 -> END

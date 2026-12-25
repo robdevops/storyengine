@@ -235,6 +235,7 @@ func Read(b *unity.Build, l *layout.Layouts) (*Game, error) {
 		return nil, ErrNone
 	}
 	r.sides(man.key.f, files)
+	r.places(man.key.f, files)
 	return r.g, nil
 }
 

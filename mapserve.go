@@ -109,7 +109,7 @@ func (s *server) mapFromLocked(st *story.Story, p *play, name string) *mapState 
 	if mp == nil || name == st.Start {
 		return nil
 	}
-	if avail, _ := mp.look(p.Vars, p.Visits); !avail {
+	if avail, _ := mp.look(mapVars(mp, p, p.linesLeft()), p.Visits); !avail {
 		return nil
 	}
 	return &mapState{Story: p.Story, Open: true}
@@ -120,15 +120,17 @@ func (s *server) mapFromLocked(st *story.Story, p *play, name string) *mapState 
 // available and m hasn't posted it, and the map, if it shows a place m
 // hasn't posted and m still has room to keep one. They go just before
 // the passage's question, the last line, if it has choices and that
-// line no picture; else after its lines. m is the chat's state, read
-// only; nil reads as empty. The map's picture starts rendering now.
-// s.mu is held.
+// line no picture; else after its lines. Those of a map whose places the
+// engine keeps go where the last of them is opened (placedAt). m is the
+// chat's state, read only; nil reads as empty. The map's picture starts
+// rendering now. s.mu is held.
 func (s *server) mapLinesLocked(st *story.Story, p *play, m *mapState) []string {
 	mp := mapOf(st)
 	if mp == nil {
 		return p.Lines
 	}
-	avail, places := mp.look(p.Vars, p.Visits)
+	vars := mapVars(mp, p, 0)
+	avail, places := mp.look(vars, p.Visits)
 	if !avail {
 		return p.Lines
 	}
@@ -144,12 +146,19 @@ func (s *server) mapLinesLocked(st *story.Story, p *play, m *mapState) []string 
 	// no more, rather than after every passage.
 	if len(seen) < maxSeen && slices.ContainsFunc(places, func(x string) bool { _, ok := slices.BinarySearch(seen, x); return !ok }) {
 		add = append(add, mapLine(places))
-		s.renderLocked(p.Story, mp, p.Vars)
+		s.renderLocked(p.Story, mp, vars)
 	}
 	if len(add) == 0 {
 		return p.Lines
 	}
-	at := len(p.Lines)
+	at := -1
+	if x, ok := mp.(placer); ok {
+		at = placedAt(x, p.State, p.Lines, vars)
+	}
+	if at >= 0 {
+		return slices.Concat(p.Lines[:at:at], add, p.Lines[at:])
+	}
+	at = len(p.Lines)
 	if at > 0 && len(p.Choices) > 0 {
 		if _, _, pic := lineParts(p.Lines[at-1]); pic == "" {
 			at--
@@ -203,7 +212,11 @@ func (s *server) mapLineLocked(chat string, ch *chat, p *play, text, pic string,
 	if mp == nil {
 		return true, false
 	}
-	key := p.Story + "\x00" + mp.key(p.Vars)
+	vars := p.Vars
+	if _, ok := mp.(placer); ok {
+		vars = placeVars(places)
+	}
+	key := p.Story + "\x00" + mp.key(vars)
 	e, done := s.mapImages.get(key)
 	if !done {
 		w, waiting := s.mapWaits[chat]
@@ -212,7 +225,7 @@ func (s *server) mapLineLocked(chat string, ch *chat, p *play, text, pic string,
 			s.mapWaits[chat] = w
 		}
 		if now.Sub(w.since) < mapPatience {
-			s.renderLocked(p.Story, mp, p.Vars) // after a restart, none is under way
+			s.renderLocked(p.Story, mp, vars) // after a restart, none is under way
 			return false, true
 		}
 		delete(s.mapWaits, chat)
@@ -226,7 +239,7 @@ func (s *server) mapLineLocked(chat string, ch *chat, p *play, text, pic string,
 	}
 	op := addon.Op{Op: "post", Chat: chat, Images: []addon.Image{e}}
 	if c, ok := mp.(captioner); ok {
-		op.Text = c.caption(p.Vars)
+		op.Text = c.caption(vars)
 	}
 	s.postLocked(p, op)
 	ch.mapPostedLocked(p.Story, true, places)
@@ -323,21 +336,36 @@ func (c *mapCache) put(key string, img addon.Image) {
 	}
 }
 
+// noMapYet answers /story map before the map is open.
+const noMapYet = "The map isn't available yet."
+
 // mapCommand is /story map in c's chat, ch: the map of the story on, as
-// it is, if it is available. It changes nothing in the play. s.mu is
-// held, and let go.
+// it is, if it is available, with its places' names where the play's
+// engine keeps them. It changes nothing in the play. s.mu is held, and
+// let go.
 func (s *server) mapCommand(c *addon.Context, ch *chat) addon.Result {
+	if ch.Play != nil {
+		if x, ok := mapOf(s.stories[ch.Play.Story]).(placer); ok {
+			s.mu.Unlock()
+			x.wait()
+			s.mu.Lock()
+		}
+	}
 	p := ch.Play
 	var why string
 	var mp mapper
+	var vars story.Vars
 	switch {
 	case p == nil:
 		why = statusLine(noStoryText)
 	default:
 		if mp = mapOf(s.stories[p.Story]); mp == nil {
 			why = "This story has no map."
-		} else if avail, _ := mp.look(p.Vars, p.Visits); !avail {
-			why = "The map isn't available yet."
+			break
+		}
+		vars = maps.Clone(mapVars(mp, p, p.linesLeft()))
+		if avail, _ := mp.look(vars, p.Visits); !avail {
+			why = noMapYet
 		}
 	}
 	watch := s.watchLocked(c.Chat)
@@ -345,7 +373,7 @@ func (s *server) mapCommand(c *addon.Context, ch *chat) addon.Result {
 		s.mu.Unlock()
 		return s.renew(watch, addon.Text(why))
 	}
-	id, vars := p.Story, maps.Clone(p.Vars)
+	id := p.Story
 	key := id + "\x00" + mp.key(vars)
 	img, _ := s.mapImages.get(key)
 	s.mu.Unlock()
@@ -358,5 +386,10 @@ func (s *server) mapCommand(c *addon.Context, ch *chat) addon.Result {
 	if img.Data == "" {
 		return s.renew(watch, addon.Text("The map can't be drawn right now."))
 	}
-	return s.renew(watch, addon.Result{Content: []addon.Content{{Type: "image", Data: img.Data, MimeType: img.MimeType}}})
+	var res addon.Result
+	if x, ok := mp.(placer); ok {
+		res = addon.Text(placesText(x.places(vars)))
+	}
+	res.Content = append(res.Content, addon.Content{Type: "image", Data: img.Data, MimeType: img.MimeType})
+	return s.renew(watch, res)
 }

@@ -387,6 +387,32 @@ func (m *machine) post(p *lane, who int, x *Media) {
 	p.By, p.Len = who+1, 0
 }
 
+// album posts the photos of x one right after the other, as one gallery,
+// whose text is the words on its pages.
+func (m *machine) album(x *Album) {
+	var out []string
+	for _, t := range x.Words {
+		if t = m.text(t); t != "" {
+			out = append(out, t)
+		}
+	}
+	i := -1
+	if len(out) > 0 {
+		i = m.own(strings.Join(out, "\n"))
+	}
+	for _, j := range x.Photos {
+		pic := m.e.fileOf(&m.e.g.Media[j]).Pic
+		if m.e.picture(pic) == "" {
+			continue
+		}
+		if i < 0 {
+			i = m.line("", 0)
+		}
+		m.show(i, pic)
+		i = -1
+	}
+}
+
 // page posts the words on the page that link x opens.
 func (m *machine) page(x *Media) {
 	var out []string
@@ -659,6 +685,9 @@ func (m *machine) captioned(n *Node) int {
 func (m *machine) scene(p *lane, n *Node) {
 	if m.captions(n) != nil {
 		return
+	}
+	if n.Album != nil {
+		m.album(n.Album)
 	}
 	for _, i := range n.Shows {
 		x := &m.e.g.Media[i]

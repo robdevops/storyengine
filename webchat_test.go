@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -59,7 +60,7 @@ func webChat(t *testing.T, script string, out any, args ...string) {
 const webChatPlay = `
 const fs = require("fs"), path = require("path"), [dir, seeds] = process.argv.slice(2);
 const line = (S, st, e, said) => {
-  if (e.k === "open" || e.k === "music") return null;
+  if (e.k === "open" || e.k === "music" || e.k === "profile") return null;
   if (["day", "joined", "left", "status"].includes(e.k)) return "[" + e.text + "]";
   if (e.k === "question" || e.k === "last") return e.text;
   let t = (e.k === "location" ? "📍 " : "") + e.text;
@@ -104,6 +105,73 @@ for (const s of stories) for (const v of s.langs) for (let seed = 1; seed <= +se
   out[s.id + (v.code ? "_" + v.code : "") + " " + seed] = rows;
 }
 console.log(JSON.stringify({ plays: out, notes, chats: stories.map((s) => { const S = s.langs[0].make(); return [s.id, S.title, S.chats.join(), S.cast.join(), S.ends.join(), S.labels.join()].join(" / "); }) }));
+`
+
+// typedChat is a story of typed answers, numbers and not.
+const typedChat = `:: StorySettings
+format: chat
+kept: $age, $late
+
+:: StoryInit
+<<set $age = 10>><<set $word = "9">><<set $kept = 5>><<set $five = "5">>
+
+:: Start
+[chat Alice]
+[ask age How old, Bob?]
+[ask word How old, in words?]
+[ask late How late?]
+Alice: <<print $age + 1>>, <<print $word + 1>>, <<print $late + 1>>.
+Alice: <<if $age gt 9>>over<<else>>under<<endif>> <<if $word gt 9>>over<<else>>under<<endif>> <<if $word is 12>>twelve<<endif>> <<if "12" is $age>>dozen<<endif>>
+Alice: <<if $five lt 10>>1<<endif>><<if $five lte 5>>2<<endif>><<if $five gte "10">>3<<endif>><<if $five gt "10">>4<<endif>><<if $five isnot 5>>5<<endif>><<if 10 gt $five>>6<<endif>>
+Alice: <<if " 5.0 " is 5>>1<<endif>><<if "5.0" is $five>>2<<endif>><<if "" is 0>>3<<endif>><<if "x" gt 5>>4<<endif>><<if "0x10" is 16>>5<<endif>><<if "1e1" is 10>>6<<endif>><<if [5] is $five>>7<<endif>>
+How many keys? <<textinput $kept "[[OK|Two]]">>
+
+:: Two
+Alice: <<print $kept + 1>>, <<if $kept gt 9>>many<<else>>few<<endif>>.
+[ending Done]
+`
+
+// filesChat is a story of voice messages with words, and of <<img>> and
+// <<audio>> on lines of every kind.
+const filesChat = `:: StorySettings
+format: chat
+never ask: $skipped
+
+:: Start
+[group Gate: Alice, Bob]
+<<set $n = "Bob">><<set $seen = 1>>
+Bob: [voice steps.mp3: I can hear <b>steps</b> &amp; keys: two]
+Me: [voice mine.mp3: $n?]
+[voice bare.mp3]
+Bob: <<img gate.png>>Look: there!
+Alice: <<audio "far steps.mp3">>
+Alice: See <<img "a_b &amp; c.png">> this, $n | 
+<<img alone.png>>
+<<img gate.png>>Note: closed
+Me: <<img mine.png>>
+Me: <<audio b.mp3>>Both <<img a.png>>of &lt;them&gt;
+Bob: <<audio b.mp3>>Both<<img c.png>><<img a.png>>
+<<if $seen is 1>><<img yes.png>><<else>><<img no.png>><<endif>>Seen
+<<silently>><<img quiet.png>><<endsilently>>
+<<img two words.png>><<img>><<audio "">><<img "open.png>>
+<<offerimg offered.png>>
+Alice: <<print $n>>, <<display Shown>>
+<<img hat.png>>[ask hat Which hat?]<<audio hat.mp3>>
+[ask skipped What?]<<img skipped.png>>
+Alice: $hat<<beat 2s>><<img after.png>>
+[[picture gate.png|Two]]
+[[Go|Two]]
+
+:: Shown
+<<img shown.png>>I see.
+
+:: Two
+Me: <<img gate.png>>
+<<img lock.png>>How many keys?<<audio keys.mp3>> <<textinput $keys "[[OK|Three]]">> keys <<img keys.png>>
+
+:: Three
+Alice: $keys.<<img last.png>>
+[ending Done]
 `
 
 // chatRows plays st with a seed: a row for each line, and for each stop.
@@ -246,6 +314,37 @@ func at(rows []string, i int) string {
 	return "nothing"
 }
 
+// The same seed gives the same random picks in ink in the player as in
+// storyengine.
+func TestWebChatRandom(t *testing.T) {
+	c := diceChat(t)
+	var got map[string][]string
+	webChat(t, `
+const { stories } = CHATS.stories([{ name: "dice.json", text: process.argv[2] }]), out = {};
+for (const seed of [0, 1, 2, 77, 4294967219, 2147483648, 123456789]) {
+  const S = stories[0].langs[0].make(), p = S.start(seed, {}).at, rows = out[seed] = [];
+  for (let k = 0; ; k++) { for (let l; (l = p.next()) !== null; ) rows.push(l); if (!p.choices().length) break; p.choose(k); }
+}
+console.log(JSON.stringify(out));`, &got, unseeded(t))
+	for key, rows := range got {
+		seed, err := strconv.ParseUint(key, 10, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := c.Open(seed, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := diceLines(t, c, p)
+		if !slices.Equal(want, rows) {
+			t.Errorf("seed %s:\nstoryengine %q\n the player %q", key, want, rows)
+		}
+	}
+	if len(got) != 7 {
+		t.Errorf("%d plays", len(got))
+	}
+}
+
 // The web player plays chat stories as storyengine does: the same lines,
 // choices, questions, waits, checkpoints and endings, from Twee and ink,
 // translated or not, on plays with the same choices.
@@ -253,6 +352,7 @@ func TestWebChatPlays(t *testing.T) {
 	dir := t.TempDir()
 	files := map[string]string{
 		"garden_en.twee": exampleFile(t, "night-garden.twee"), "inkgarden_en.json": exampleFile(t, "night-garden.json"), "window_de.json": exampleFile(t, "window.json"),
+		"dice.json": exampleFile(t, "dice.json"), "typed.twee": typedChat, "files.twee": filesChat,
 		"posts_en.twee": gardenChat, "features.twee": webChatStory,
 		"skip.twee":  strings.Replace(webChatStory, "format: chat", "format: chat\nskip delays: on\nbusy: every delay", 1),
 		"twine.twee": ":: StoryData\n{\"start\": \"The gate\"}\n\n:: Another\n[ending No]\n\n:: StorySettings\nformat: chat\n\n:: The gate\n[chat Bob]\nBob: Here.\n[[Another]]\n",
@@ -277,6 +377,7 @@ func TestWebChatPlays(t *testing.T) {
 	busy("days", "", "[day Day 1] / [chat Alice] / Alice: Hi / [day Day 2] / Alice: Up? / [checkpoint Noon] / [day Day 3] / Me: Yes / [day Day 4] / [checkpoint The gate] / Alice: Go / [day Day 4] / [checkpoint Dusk] / Alice: Now / [chat Bob] / [day Day 5] / [[On|Two]] / [[Off|Two]]")
 	busy("firstday", "", "[chat Alice] / [checkpoint Here] / [music rain.mp3] / [day Day 1] / [day Day 2] / Alice: Hi / [checkpoint Then] / [music off] / [day Day 3] / [question So?] / [ask n Name?]")
 	busy("music", "music: rain.mp3\nreminders: 6h, 20m, 6h", "[chat Alice] / [music chase.mp3 once] / Alice: Hi / [music chase.mp3] / [music .mp3] / [music loud] / [music off] / [[On|Two]] / [[Off|Two]]")
+	busy("profile", "skin: whazzup", "[profile Alice alice.png: First] / [chat Alice] / [checkpoint Here] / [profile Alice: Up late] / [day Day 1] / Alice: Hi / [profile Alcie: No one's] / [profile Alice] / [profile class starts 5m] / Alice: [profile Alice: Said] / [profile Team team.jpg] / [profile Alice:] / [[On|Two]] / [[Off|Two]]\n\n:: Else / [group Team: Bob]")
 	busy("quiet_de", "reminders: Off", "[group Team: Alice, Bob] / [[On|Two]] / [[Off|Two]]")
 	busy("tooshort", "reminders: 20m, 59s", "[group Team: Alice, Bob] / Bob: Hi / [[On|Two]] / [[Off|Two]]")
 	busy("toomany", "reminders: 1m,2m,3m,4m,5m,6m,7m,8m,9m,10m,11m", "[chat Alice] / [[On|Two]] / [[Off|Two]]")
@@ -301,6 +402,58 @@ func TestWebChatPlays(t *testing.T) {
 		rows += sameChats(t, filepath.Join("testdata", demo), 12)
 	}
 	t.Log(rows, "rows the same")
+}
+
+// The web player has each profile as the story has come to it, also gone
+// back to a checkpoint, and does without the ones of nobody in the story.
+func TestWebChatProfiles(t *testing.T) {
+	var got []string
+	webChat(t, `
+const S = CHATS.stories([{ name: "a.twee", text: process.argv[2] }]).stories[0].langs[0].make(), out = [];
+const said = (t) => t.events.filter((e) => e.k === "profile").map((e) => e.name + "=" + e.file + "|" + e.text).join();
+let st = S.start(0, {}), t = S.play(st, {}), path; out.push(said(t));
+t = S.play(st, { g: 1 }); path = t.mark.path; out.push(said(t));
+const seen = []; S.replay(0, st.start, path, true, (x) => seen.push(said(x))); out.push("back: " + seen.join(";"), S.faces.join());
+console.log(JSON.stringify(out));`, &got, ":: StorySettings\nformat: chat\n\n:: Start\n[profile Alice a.png: One: early]\n[chat Alice]\nAlice: Hi\n[profile Alcie x.png]\n[checkpoint Noon]\n[profile Alice: Two]\n[profile Our group g.jpg]\n[profile Alice:]\nAlice: Bye\n[group Our group: Alice]\n[ending Done]\n")
+	if want := []string{"Alice=a.png|One: early", "Alice=|Two,Our group=g.jpg|null,Alice=|", "back: Alice=a.png|One: early", "a.png,g.jpg"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
+// The web player's skin of a story's settings, from Twee and ink, with a
+// note on each that can't be.
+func TestWebChatSkin(t *testing.T) {
+	var got []struct {
+		ID    string
+		Own   json.RawMessage
+		Notes []string
+	}
+	twee := func(set string) string {
+		return ":: StorySettings\nformat: chat\n" + set + "\n\n:: Start\n[chat Alice]\nAlice: Hi\n[ending Done]\n"
+	}
+	inkJSON := `{"inkVersion":21,"root":[["#","^format: chat","/#","#","^skin name: Dusk","/#","#","^dark bubble text: ABC","/#","^[chat Alice]","\n","end",null],"done",null],"listDefs":{}}`
+	all := "skin: telegrim\nskin name: All"
+	for _, c := range []string{"background", "panel", "text", "muted", "line", "button", "bubble", "bubble text", "mine", "mine text", "accent", "accent text", "active", "wait", "wait text"} {
+		all += "\nlight " + c + ": fff"
+	}
+	webChat(t, webCode(t, []string{"const LOOKS = {", "const LOOK_VARS = ", "const LOOK_SHAPES = ", "function readSkin("})+`
+const out = process.argv.slice(2).map((text, i) => { const S = CHATS.stories([{ name: "a" + (text[0] === "{" ? ".json" : ".twee"), text }]).stories[0].langs[0].make(); return readSkin(S.skin, "The gate", (n, kind) => n === "tap.mp3" && kind === "sound" || n === "skin.css" && kind === "style"); });
+console.log(JSON.stringify(out));`, &got, twee("skin: WhazzUp"), twee("skin: chatty\nlight mineText: #A1B2C3\ndark sky: fff"), twee("message sound: tap.mp3\ntext font: a.woff2\nbubbles: oval"),
+		twee("choice sound: tap.mp3\nstylesheet: skin.css\nlayout: log")+"\n:: Look [stylesheet]\n.a { color: red }\n", twee("stylesheet: gone.css\nlayout: grid"), inkJSON, twee(all))
+	type want struct {
+		id, own string
+		notes   int
+	}
+	for i, w := range []want{{"whazzup", "null", 0},
+		{"default", `{"name":"The gate","light":{"mineText":"#a1b2c3"},"dark":{},"fonts":{},"sounds":{},"bubbles":"","pictures":"","sheet":"","layout":""}`, 2},
+		{"default", `{"name":"The gate","light":{},"dark":{},"fonts":{},"sounds":{"message":"tap.mp3"},"bubbles":"","pictures":"","sheet":"","layout":""}`, 2},
+		{"default", `{"name":"The gate","light":{},"dark":{},"fonts":{},"sounds":{"choice":"tap.mp3"},"bubbles":"","pictures":"","sheet":"skin.css","layout":"log"}`, 0},
+		{"default", "null", 2},
+		{"default", `{"name":"Dusk","light":{},"dark":{"bubbleText":"#abc"},"fonts":{},"sounds":{},"bubbles":"","pictures":"","sheet":"","layout":""}`, 0}, {"telegrim", "", 0}} {
+		if g := got[i]; g.ID != w.id || w.own != "" && string(g.Own) != w.own || len(g.Notes) != w.notes {
+			t.Errorf("%d: %s %s %q", i, g.ID, g.Own, g.Notes)
+		}
+	}
 }
 
 // The web player finds a chat story among other files, a Twee file before

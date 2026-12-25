@@ -24,7 +24,7 @@ func TestWebLooks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, row, _ := strings.Cut(string(doc), "| `look` |")
+	_, row, _ := strings.Cut(string(doc), "| `skin` |")
 	row, _, _ = strings.Cut(row, "\n")
 	lum := func(c string) float64 {
 		var v [3]float64

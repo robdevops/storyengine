@@ -72,6 +72,9 @@ func nodesStory(v variant, d *canvasData) (*story.Story, error) {
 		Checkpoints: []story.Link{{Target: story.EngineStart, Text: e.FirstLabel()}},
 		Picture:     nodesPicture(v), Videos: nodesVideos(v), Sound: nodesSound(v),
 	}
+	if e.Map() != nil {
+		st.Map = &unityMap{v.unity, e}
+	}
 	counts := e.Counts()
 	var out []string
 	for _, k := range slices.Sorted(maps.Keys(counts)) {
@@ -80,6 +83,9 @@ func nodesStory(v variant, d *canvasData) (*story.Story, error) {
 		}
 	}
 	st.Notes = append(st.Notes, fmt.Sprintf("episodes: %d", e.Episodes()), "in its graph: "+strings.Join(out, ", "))
+	if n := len(e.AllPlaces()); n > 0 {
+		st.Notes = append(st.Notes, fmt.Sprintf("places on its map: %d", n))
+	}
 	for _, k := range slices.Sorted(maps.Keys(d.nodes.Notes)) {
 		st.Notes = append(st.Notes, fmt.Sprintf("left out: %d %s", d.nodes.Notes[k], k))
 	}

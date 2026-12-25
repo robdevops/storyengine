@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -276,6 +277,9 @@ func FuzzSerialized(f *testing.F) {
 	s.Add(6, 28, unitytest.Texture{Name: "gate", Data: []byte{1, 2}}.Bytes())
 	s.Add(7, 213, unitytest.Sprite{Name: "gate", Texture: unitytest.Ref{Path: 6}}.Bytes())
 	s.Add(8, 224, unitytest.Transform{GameObject: unitytest.Ref{Path: 1}, Children: []unitytest.Ref{{Path: 9}}, Rect: true}.Bytes())
+	s.Add(9, 213, unitytest.Sprite{Mesh: []float32{0, 0, 0, 8, 8, 8}}.Bytes())
+	s.Add(10, 223, unitytest.Canvas(unitytest.Ref{Path: 1}, unity.CanvasWorld, 1))
+	s.Add(11, 20, unitytest.Camera(unitytest.Ref{Path: 1}, [4]float32{0.25, 0.5, 0.75, 1}, 60))
 	f.Add(s.Bytes())
 	f.Fuzz(func(t *testing.T, data []byte) {
 		s, err := unity.ReadSerialized(bytes.NewReader(data), int64(len(data)))
@@ -300,7 +304,13 @@ func FuzzSerialized(f *testing.F) {
 			case unity.ClassTexture2D:
 				s.Texture2D(o)
 			case unity.ClassSprite:
-				s.Sprite(o)
+				if sp, err := s.Sprite(o); err == nil {
+					sp.Mesh()
+				}
+			case unity.ClassCanvas:
+				s.Canvas(o)
+			case unity.ClassCamera:
+				s.Camera(o)
 			case unity.ClassTransform, unity.ClassRectTransform:
 				s.Transform(o)
 			}
@@ -352,5 +362,44 @@ func TestReaderEOF(t *testing.T) {
 	}
 	if _, err := unity.ReadSerialized(bytes.NewReader(nil), -1); !errors.Is(err, unity.ErrFormat) {
 		t.Fatalf("serialized file of size -1: %v", err)
+	}
+}
+
+// TestMesh: a sprite with no texture has its triangles, in its own
+// pixels, with their colour; and a canvas and a camera are read.
+func TestMesh(t *testing.T) {
+	s := &unitytest.File{Unity: "2022.3.1f1"}
+	corners := []float32{-0.5, -0.5, -0.5, 0.5, 0.5, 0.5}
+	sprite := unitytest.Sprite{Unity: "2022.3", Rect: [4]float32{0, 0, 100, 100}, Mesh: corners, Tint: [4]uint8{255, 0, 51, 255}, Border: [4]float32{1, 2, 3, 4}}
+	s.Add(1, 213, sprite.Bytes())
+	sprite.Texture = unitytest.Ref{Path: 9}
+	s.Add(2, 213, sprite.Bytes())
+	s.Add(3, 223, unitytest.Canvas(unitytest.Ref{Path: 5}, unity.CanvasWorld, -3))
+	s.Add(4, 20, unitytest.Camera(unitytest.Ref{Path: 5}, [4]float32{0.25, 0.5, 0.75, 1}, 60))
+	data := s.Bytes()
+	f, err := unity.ReadSerialized(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(id int64) unity.Object { o, _ := f.Find(id); return o }
+	sp, err := f.Sprite(at(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := [4]float64{1, 0, 0.2, 1}
+	if got, want := sp.Mesh(), []unity.MeshPoint{{X: 0, Y: 0, Color: c}, {X: 0, Y: 100, Color: c}, {X: 100, Y: 100, Color: c}}; !slices.Equal(got, want) {
+		t.Errorf("mesh %v, want %v", got, want)
+	}
+	if sp.Border != [4]float32{1, 2, 3, 4} {
+		t.Errorf("border %v", sp.Border)
+	}
+	if sp, err := f.Sprite(at(2)); err != nil || sp.Mesh() != nil {
+		t.Errorf("one with a texture: %v, %v", sp.Mesh(), err)
+	}
+	if v, err := f.Canvas(at(3)); err != nil || !v.Enabled || v.GameObject.PathID != 5 || v.Mode != unity.CanvasWorld || v.Order != -3 {
+		t.Errorf("canvas %+v, %v", v, err)
+	}
+	if v, err := f.Camera(at(4)); err != nil || v.Back != [4]float32{0.25, 0.5, 0.75, 1} || v.View != 60 {
+		t.Errorf("camera %+v, %v", v, err)
 	}
 }

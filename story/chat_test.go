@@ -1,6 +1,7 @@
 package story
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"os"
 	"slices"
@@ -216,6 +217,13 @@ func TestReadChat(t *testing.T) {
 		{"[music far away.MP3 once]", chatEvent{kind: "music", file: "far away.MP3", once: true}},
 		{"[music off]", chatEvent{kind: "music"}},
 		{"[music fades 7s]", chatEvent{kind: "status", text: "music fades", wait: 7 * time.Second, waits: true}},
+		{"[profile Alice alice.png: Up late: always.]", chatEvent{kind: "profile", name: "Alice", file: "alice.png", text: "Up late: always."}},
+		{"[profile Alice:]", chatEvent{kind: "profile", name: "Alice"}},
+		{"[profile Garden keepers keepers.JPEG]", chatEvent{kind: "profile", name: "Garden keepers", file: "keepers.JPEG"}},
+		{"[profile Alice]", chatEvent{kind: "status", text: "profile Alice"}},
+		{"[profile Alice alice.gif]", chatEvent{kind: "status", text: "profile Alice alice.gif"}},
+		{"[profile class: starts 5m]", chatEvent{kind: "status", text: "profile class: starts", wait: 5 * time.Minute, waits: true}},
+		{"Alice: [profile Bob: Hm]", chatEvent{kind: "say", who: "Alice", text: "[profile Bob: Hm]"}},
 		{"[Alice is busy 20m]", chatEvent{kind: "status", text: "Alice is busy", wait: 20 * time.Minute, waits: true}},
 		{"[Alice est occupée 1d]", chatEvent{kind: "status", text: "Alice est occupée", wait: 24 * time.Hour, waits: true}},
 		{"[signal lost 5m]", chatEvent{kind: "status", text: "signal lost", wait: 5 * time.Minute, waits: true}},
@@ -223,7 +231,7 @@ func TestReadChat(t *testing.T) {
 		{"[pictrue gate.png]", chatEvent{kind: "status", text: "pictrue gate.png"}},
 		{"[Alice] and [Bob]", chatEvent{kind: "say", text: "[Alice] and [Bob]"}},
 	} {
-		got := readChat(c.line, cast)
+		got := readChat(c.line, cast, "Garden keepers")
 		if got.kind != c.want.kind || got.who != c.want.who || got.text != c.want.text || got.file != c.want.file || got.name != c.want.name ||
 			got.wait != c.want.wait || got.waits != c.want.waits || got.once != c.want.once || got.clock != c.want.clock || !slices.Equal(got.people, c.want.people) {
 			t.Errorf("%q: %+v, want %+v", c.line, got, c.want)
@@ -531,6 +539,57 @@ func TestChatMusicAndReminders(t *testing.T) {
 	}
 }
 
+// A profile of nobody's and one whose picture is missing are said by
+// Check, and a translation keeps the picture.
+func TestChatProfile(t *testing.T) {
+	st := chatOf(t, ":: Start\n[chat Alice]\n[group Garden keepers: Alice]\n[profile Garden keepers gone.png]\n[profile Alice alice.png: Up late.]\n[profile Alcie: Up late.]\n[profile $who: Hm]\n[profile Alice:]\nAlice: Hi.\n[ending Done]\n")
+	e := st.Engine.(*ChatEngine)
+	e.Media = func(kind, file string) string {
+		return map[string]string{"profile gone.png": "gone"}[kind+" "+file]
+	}
+	if got := e.Check(false); len(got) != 2 || !strings.Contains(got[0], "[profile gone.png]: gone") || !strings.Contains(got[1], "of someone who can speak") {
+		t.Errorf("%q", got)
+	}
+	for line, want := range map[string]string{"[profile Alice alice.png: Up late.]": "profile alice.png", "[profile Garden keepers keepers.png]": "profile keepers.png", "[profile Alice: Hm]": "profile "} {
+		if code, words := ChatCode(line); code != want || words != strings.Contains(line, ":") {
+			t.Errorf("%s: %q %v", line, code, words)
+		}
+	}
+}
+
+// Check names the settings of a story's look that can't be.
+func TestChatSkin(t *testing.T) {
+	for set, want := range map[string]string{
+		"skin: Whazzup\nskin name: Greenhouse\nlight background: e6ecd9\nDark Bubble Text: #FFF\nlight mineText: 000\nbubbles: soft\npictures: round\ntext font: hand.woff2\nsent sound: tap.mp3\nchoice sound: tap.mp3\nlayout: log\nstylesheet: skin.css": "",
+		"skin: chatty": `skin: "chatty" is no skin`, "bubbles: oval": `bubbles: "oval" isn't round, soft, square`,
+		"light sky: fff": `light sky: no colour is called "sky"`, "dark mine: red": `dark mine: "red" isn't a colour`, "dark mine:": "in ink, with no #",
+		"title font: hand.css": `title font: "hand.css" isn't a font file's name`, "message sound: gone.mp3": "message sound: gone.mp3: gone",
+		"stylesheet: skin.txt": `stylesheet: "skin.txt" isn't`, "layout: grid": `layout: "grid" isn't log`,
+	} {
+		st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\n"+set+"\n\n:: Start\n[chat Alice]\nAlice: Hi.\n[ending Done]\n"), "x")
+		if err != nil {
+			t.Fatal(err)
+		}
+		e := st.Engine.(*ChatEngine)
+		e.Media = func(_, file string) string { return map[string]string{"gone.mp3": "gone"}[file] }
+		if got := e.Check(false); (len(got) == 0) != (want == "") || len(got) > 1 || !strings.Contains(strings.Join(got, ""), want) {
+			t.Errorf("%q: %q", set, got)
+		}
+	}
+}
+
+// The passage Twine keeps its own style sheet in is no part of a chat
+// story: Check says where a skin's goes.
+func TestChatStylesheetPassage(t *testing.T) {
+	st, err := Parse(strings.NewReader(":: StorySettings\nformat: chat\n\n:: Look [stylesheet] {\"position\":\"0,0\"}\n.a { color: red }\n[[b]]\n\n:: Start [style]\n[chat Alice]\nAlice: Hi.\n[ending Done]\n"), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := st.Engine.(*ChatEngine).Check(false); len(got) != 1 || !strings.Contains(got[0], `"Look"`) || !strings.Contains(got[0], "stylesheet: skin.css") || st.Passages["Look"] != nil {
+		t.Errorf("%q", got)
+	}
+}
+
 // Each day but the one that opens the story is a checkpoint, by its text
 // or by that of a [checkpoint] beside it; others are still their own.
 func TestChatDaysAreCheckpoints(t *testing.T) {
@@ -636,5 +695,64 @@ Me: Our shed. It has a roof.
 	}
 	if got := e.Check(false); len(got) != 1 || !strings.Contains(got[0], "shed.png: gone") {
 		t.Errorf("check %q", got)
+	}
+}
+
+// <<img>> and <<audio>> in a Twee chat story are [picture …] and
+// [voice …]: the rest of the line is the caption, or the words; and a
+// voice message's words are its line, beside its clip.
+func TestChatFiles(t *testing.T) {
+	const src = `:: StorySettings
+format: chat
+
+:: Start
+[group Gate: Alice, Bob]
+Bob: %s
+Alice: Hi.
+%s
+Me: %s
+[ending Done]
+`
+	play := func(a, b, c string) Turn {
+		st := parse(t, fmt.Sprintf(src, a, b, c))
+		turn, err := st.Engine.Step(nil, EngineStart, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return turn
+	}
+	brackets := play("[picture gate.png: Look: there!]", "[voice far steps.mp3: I hear &amp; see]", "[voice mine.mp3]")
+	macros := play("<<img gate.png>>Look: there!", `I hear <<audio "far steps.mp3">>&amp; see`, "<<audio mine.mp3>>")
+	want := []string{"**Bob:** Look: there!", "**Alice:** Hi.", "**Alice:** I hear & see", ""}
+	for _, turn := range []Turn{brackets, macros} {
+		if !slices.Equal(turn.Lines, want) || turn.Pictures[0] != "gate.png" || turn.Audio[2] != "far steps.mp3" || turn.Audio[3] != "mine.mp3" || !turn.Player[3] ||
+			turn.Without[2] != "" || turn.Without[3] != "[voice message]" {
+			t.Errorf("lines %q, pictures %v, clips %v, without %v", turn.Lines, turn.Pictures, turn.Audio, turn.Without)
+		}
+	}
+	both := play(`<<audio b.mp3>>Both<<img a.png>>`, "<<img c.png>>", "x")
+	if !slices.Equal(both.Lines, []string{"**Bob:** Both", "**Bob:**", "**Alice:** Hi.", "**Alice:**", "x"}) || both.Pictures[0] != "a.png" || both.Audio[1] != "b.mp3" || both.Pictures[3] != "c.png" {
+		t.Errorf("both: lines %q, pictures %v, clips %v", both.Lines, both.Pictures, both.Audio)
+	}
+
+	st := parse(t, fmt.Sprintf(src, "<<img gone.png>>", "<<audio gone.mp3>>", "<<img two words.png>>Look"))
+	st.Engine.(*ChatEngine).Media = func(kind, file string) string { return "no such file" }
+	pictures, sounds := st.Engine.Assets()
+	if !slices.Equal(pictures, []string{"gone.png"}) || !slices.Equal(sounds, []string{"gone.mp3"}) {
+		t.Errorf("assets %q, %q", pictures, sounds)
+	}
+	problems := strings.Join(Check(st), "\n")
+	for _, w := range []string{"<<img gone.png>>: no such file", "<<audio gone.mp3>>: no such file", "an <<img>> that names no picture"} {
+		if strings.Count(problems, w) != 1 {
+			t.Errorf("%q isn't in check once:\n%s", w, problems)
+		}
+	}
+	if strings.Contains(problems, "no sounds to play") {
+		t.Errorf("check:\n%s", problems)
+	}
+	// A voice message's words are to translate, its file is not.
+	code, words := ChatCode("Bob: [voice steps.mp3: I can hear steps]")
+	if other, _ := ChatCode("Bob: [voice steps.mp3: Schritte]"); !words || code != other || !strings.Contains(code, "steps.mp3") {
+		t.Errorf("code %q, words %v", code, words)
 	}
 }

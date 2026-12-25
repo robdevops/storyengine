@@ -92,6 +92,7 @@ type Game struct {
 	Dates map[string]int
 	// Online is where the app gets the media its package lacks.
 	Online Online
+	Map    *Map // of the places the story opens, nil for none
 	// Notes count what the reader passed over.
 	Notes map[string]int
 }
@@ -137,6 +138,14 @@ type Node struct {
 	Pick         *Pick
 	// Spots are where the things to look at are on the pictures it shows.
 	Spots []Spot
+	Album *Album
+}
+
+// Album is the pages a side scene has the player go through: their
+// photos, each once, and the terms of the words on them, in order.
+type Album struct {
+	Photos []int
+	Words  []string
 }
 
 // Pick is what the player sends in a side scene that a Callback waits

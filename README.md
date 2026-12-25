@@ -29,6 +29,7 @@ To write a story of your own, start with [Write a chat story](docs/AUTHORS.md).
 /story reset name    erase all progress for the named game in this DM
 /story fast          fast mode, once you've reached an ending (/story normal ends it)
 /story map           show the story's map, once it opens (stories whose app has one)
+/story map Mill      show a place on it, with its pictures (stories whose map has them)
 /story profile       list your contacts (stories whose app keeps profiles)
 /story profile Alice show a contact's picture, status and what they gave you
 /story evidence      list what you've been given, the latest 40 (all with "all")
@@ -176,7 +177,9 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
   map opens, not after a rewind to where it was already open.
   `/story map` shows it at any time once it is open; before, it says
   "The map isn't available yet.", and in a story with none, "This story
-  has no map."
+  has no map." In a chat game whose story opens places on its map, each
+  new place posts it again, with the places named under it, and
+  `/story map PLACE` posts that place's pictures.
 - **Profiles and evidence:** a story whose app keeps a profile for each
   contact, with what they sent you, has them in the chat too:
   `/story profile` and `/story evidence` list them, and post a picture,

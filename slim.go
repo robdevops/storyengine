@@ -935,6 +935,11 @@ func playPrintStep(step func(done, total int64), alias []string, vs []variant, n
 			out = append(out, slimCheck{label: "the map of the story " + v.id, sum: sha256.Sum256([]byte(norm(b.String())))})
 		} else if m, ok := st.Map.(*inkMap); ok && m != nil {
 			out = append(out, inkMapUse(m, v.id, &uses, norm))
+		} else if m, ok := st.Map.(*unityMap); ok && m != nil {
+			uses.maps++
+			b.Reset()
+			unityMapCheck(&b, m)
+			out = append(out, slimCheck{label: "the map of the story " + v.id, sum: sha256.Sum256([]byte(norm(b.String())))})
 		}
 	}
 	step(int64(len(vs)), int64(len(vs)))
@@ -1146,6 +1151,26 @@ func mapCheck(b *bytes.Buffer, m *storyMap, st *story.Story, files map[string]bo
 		app.Close()
 	}
 	maps.Copy(files, used)
+}
+
+// unityMapCheck writes to b what the map m of a chat story of node graphs
+// is: its places, and its picture with none, one and all of them open.
+func unityMapCheck(b *bytes.Buffer, m *unityMap) {
+	var refs []string
+	if e := m.nodes(true); e != nil {
+		for _, p := range e.AllPlaces() {
+			fmt.Fprintf(b, "%q\n", p)
+			refs = append(refs, p.Ref)
+		}
+	}
+	for _, n := range []int{0, min(1, len(refs)), len(refs)} {
+		img, err := m.picture(refs[:n])
+		if err != nil {
+			fmt.Fprintf(b, "%d: can't be drawn\n", n)
+			continue
+		}
+		fmt.Fprintf(b, "%d: %v %x\n", n, img.Rect, sha256.Sum256(img.Pix))
+	}
 }
 
 // inkMapUse is the check of story id's journey map m, a compiled-ink

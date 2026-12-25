@@ -208,6 +208,30 @@ func TestGalleries(t *testing.T) {
 	}
 }
 
+// TestAlbumGallery: the photos of a scene's pages, with the pages' words on
+// the first line, are as few posts as the chat takes, the words on the
+// first.
+func TestAlbumGallery(t *testing.T) {
+	res := story.Result{Lines: append([]string{"A pond.\nA gate."}, make([]string, 16)...), Waits: slices.Repeat([][]story.Span{{{}}}, 17),
+		Pictures: map[int]string{}, System: map[int]bool{0: true}}
+	for i := range res.Lines {
+		res.Pictures[i] = "a.png"
+	}
+	for most, want := range map[int][]string{10: {"_A pond._\n_A gate._|9", "|8"}, 32: {"_A pond._\n_A gate._|17"}} {
+		r, ctx := galleryRig(t, most, oneTurn{&chainEngine{version: 1}, res}, func(string) ([]byte, error) { return []byte(pngA), nil })
+		r.c.tool(storyTool, map[string]string{"args": "chat"}, ctx)
+		var ops []outboxOp
+		for range 300 {
+			r.clock.advance(100 * time.Millisecond)
+			r.s.pictureReads.Wait()
+			ops = append(ops, r.ops()...)
+		}
+		if got := pictured(ops); !slices.Equal(got[:min(len(want), len(got))], want) {
+			t.Errorf("%d a post: %q\nwant %q first", most, got, want)
+		}
+	}
+}
+
 // TestLargeGallery: pictures that are together more than the engine keeps
 // or a post takes go as several galleries, none left out.
 func TestLargeGallery(t *testing.T) {

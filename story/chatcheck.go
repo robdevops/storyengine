@@ -42,17 +42,26 @@ func (e *ChatEngine) Check(each bool) []string {
 			out = append(out, fmt.Sprintf("music: %s: %s", clip(m), why))
 		}
 	}
+	for _, s := range e.conf.skin {
+		if why := e.badSkin(s[0], s[1]); why != "" {
+			out = append(out, s[0]+": "+why)
+		}
+	}
 	for _, l := range lines {
-		ev := readChat(l.Text, e.speaks)
+		ev := readChat(l.Text, e.speaks, e.chats...)
 		switch ev.kind {
-		case "picture", "voice", "video", "music":
-			if ev.file == "" { // [music off]
+		case "picture", "voice", "video", "music", "profile":
+			if ev.file == "" { // [music off], or a bio alone
 				continue
 			}
 			if key := ev.kind + " " + ev.file; e.Media != nil && !files[key] && !strings.Contains(ev.file, Unknown) {
 				files[key] = true
 				if why := e.Media(ev.kind, ev.file); why != "" {
-					report(l, "[%s %s]: %s", ev.kind, clip(ev.file), why)
+					as := "[" + ev.kind + " " + clip(ev.file) + "]"
+					if strings.HasPrefix(l.Text, chatMark) {
+						as = map[string]string{"picture": "<<img ", "voice": "<<audio "}[ev.kind] + clip(ev.file) + ">>"
+					}
+					report(l, "%s: %s", as, why)
 				}
 			}
 		case "delay", "later":
@@ -129,6 +138,62 @@ func (e *ChatEngine) Check(each bool) []string {
 	return out
 }
 
+// The skins a story's settings can name, the shapes of its bubbles and
+// pictures, and its colours, all as web/player.html has them (LOOKS,
+// LOOK_VARS).
+var (
+	chatSkins   = []string{"default", "umessage", "whazzup", "bookface", "instasham", "wegossip", "crapchat", "telegrim"}
+	chatShapes  = []string{"round", "soft", "square"}
+	chatColours = []string{"background", "panel", "text", "muted", "line", "button", "bubble", "bubble text", "mine", "mine text",
+		"accent", "accent text", "active", "wait", "wait text"}
+	chatColour = regexp.MustCompile(`(?i)^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$`)
+	chatFont   = regexp.MustCompile(`(?i).\.(?:woff2?|ttf|otf)$`)
+)
+
+// badSkin is what is wrong with a setting of the story's look, "" if
+// nothing is.
+func (e *ChatEngine) badSkin(k, v string) string {
+	file := func(kind, a string, ok bool) string {
+		if !ok {
+			return fmt.Sprintf("%q isn't %s's name", clip(v), a)
+		}
+		if e.Media == nil {
+			return ""
+		}
+		if why := e.Media(kind, v); why != "" {
+			return clip(v) + ": " + why
+		}
+		return ""
+	}
+	_, colour, _ := strings.Cut(k, " ")
+	switch {
+	case k == "skin":
+		if !slices.Contains(chatSkins, strings.ToLower(v)) {
+			return fmt.Sprintf("%q is no skin, so it is the default one; there are %s", clip(v), strings.Join(chatSkins, ", "))
+		}
+	case k == "skin name":
+	case k == "stylesheet":
+		return file("style", "a style sheet", strings.HasSuffix(strings.ToLower(v), ".css"))
+	case k == "layout":
+		if strings.ToLower(v) != "log" {
+			return fmt.Sprintf("%q isn't log, the only one there is", clip(v))
+		}
+	case k == "bubbles" || k == "pictures":
+		if !slices.Contains(chatShapes, strings.ToLower(v)) {
+			return fmt.Sprintf("%q isn't %s", clip(v), strings.Join(chatShapes, ", "))
+		}
+	case colour == "font":
+		return file("font", "a font file", chatFont.MatchString(v))
+	case colour == "sound":
+		return file("sound", "an MP3 file", chatMusic(v))
+	case !slices.ContainsFunc(chatColours, func(c string) bool { return strings.ReplaceAll(c, " ", "") == strings.ReplaceAll(colour, " ", "") }):
+		return fmt.Sprintf("no colour is called %q; there are %s", clip(colour), strings.Join(chatColours, ", "))
+	case !chatColour.MatchString(v):
+		return fmt.Sprintf("%q isn't a colour like e6ecd9 (in ink, with no # before it)", clip(v))
+	}
+	return ""
+}
+
 // shownLine is text for a message, what only playing shows as "…".
 func shownLine(text string) string { return strings.ReplaceAll(text, Unknown, "…") }
 
@@ -153,12 +218,16 @@ var chatUses = map[string]string{
 	"chat": "[chat Alice]", "group": "[group Garden keepers: Alice, Bob]", "delay": "[delay 8s]", "day": "[day Day 2, evening]",
 	"time": "[time 21:14]", "later": "[later 3h]", "question": "[question Did you have the key?]", "ask": "[ask pet Name the hedgehog]",
 	"checkpoint": "[checkpoint Day 2]", "music": "[music rain.mp3], [music rain.mp3 once] or [music off]", "ending": "[ending Still on: Nobody found out.]",
+	"profile": "[profile Alice alice.png: Keeps the garden.], with the name of a group or of someone who can speak",
 }
 
 // badKeyword is why in, the inside of a bracket line read as no more than
 // text, was perhaps meant as one with a keyword.
 func (e *ChatEngine) badKeyword(in string) string {
 	word, rest, _ := strings.Cut(strings.TrimSpace(in), " ")
+	if name, _, _ := strings.Cut(rest, ":"); word == "profile" && strings.Contains(name, Unknown) { // only playing shows whose
+		return ""
+	}
 	if slices.Contains(chatKeywords, word) {
 		return "not written like " + chatUses[word] + ", so it is shown as text"
 	}
@@ -238,7 +307,7 @@ func ChatCode(line string) (code string, words bool) {
 	ev := readChat(at, func(string) bool { return true })
 	code += ev.kind
 	switch ev.kind {
-	case "picture", "voice", "video":
+	case "picture", "voice", "video", "profile": // (a name can change, as a [chat]'s can)
 		return code + " " + ev.file, hasLetters(ev.text)
 	case "delay", "time", "later", "music":
 		return at, false

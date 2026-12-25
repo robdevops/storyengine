@@ -465,10 +465,121 @@ func (s *side) shows(n *Node) {
 	}
 	n.Shows = g.list()
 	n.Spots = s.spots(n)
+	if n.Album = s.album(home); n.Album != nil {
+		return
+	}
 	for _, o := range home {
 		if n.Views, n.View = s.views(o.mb.GameObject.PathID); len(n.Views) > 0 {
 			return
 		}
+	}
+}
+
+// album is what is on the pages beside each other that the player goes
+// through, where coming to the last of them raises one of home, what
+// reports the state; nil for none.
+func (s *side) album(home []*object) *Album {
+	if len(home) == 0 {
+		return nil
+	}
+	for _, o := range s.all {
+		pages := s.pages(o)
+		if len(pages) < 2 {
+			continue
+		}
+		for _, ev := range events(s.value(o)) {
+			for _, q := range ev {
+				// It tells another component that it was turned.
+				x, by := s.r.at(s.f, field(q, "m_Target").PPtr), s.r.at(s.f, field(q, "m_Arguments", "m_ObjectArgument").PPtr)
+				if x != nil && by != nil && by.key == o.key && s.waits(x, len(pages)-1, home) {
+					out := &Album{}
+					for _, y := range pages {
+						s.leaf(out, y, 0)
+					}
+					if len(out.Photos) > 0 {
+						return out
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// pages are the game objects beside each other that o, on the same one as
+// what scrolls them, shows one at a time.
+func (s *side) pages(o *object) []unity.Object {
+	for _, x := range s.on[key{s.f, o.mb.GameObject.PathID}] {
+		p := field(s.value(x), "m_Content").PPtr
+		if x.key == o.key || p.Null() {
+			continue
+		}
+		t, ok := s.f.Find(p.PathID)
+		if c, err := s.f.Transform(t); ok && err == nil {
+			if y, ok := s.f.Find(c.GameObject.PathID); ok {
+				out, _ := s.below(y)
+				return out
+			}
+		}
+	}
+	return nil
+}
+
+// waits is whether one of home is raised as x hands number n on to a
+// component of its that reacts to numbers.
+func (s *side) waits(x *object, n int, home []*object) bool {
+	for _, e := range s.value(x).Fields {
+		if e.Value.Kind != layout.KindPPtr {
+			continue
+		}
+		y := s.r.at(s.f, e.Value.PPtr)
+		if y == nil || y.key.f != s.f {
+			continue
+		}
+		for _, q := range field(s.value(y), "targetEvents").Items {
+			if num(q, "reference") != float64(n) {
+				continue
+			}
+			g := &shown{s: s, seen: map[key]bool{}}
+			for _, ev := range events(q) {
+				g.play(y, ev)
+			}
+			if slices.ContainsFunc(home, func(o *object) bool { return g.seen[o.key] }) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// leaf adds a page's photos and words, from game object x down. A photo
+// is the first picture inside a mask; others there are decoration.
+func (s *side) leaf(to *Album, x unity.Object, deep int) {
+	if deep > maxDeep {
+		return
+	}
+	under, _ := s.below(x)
+	for _, o := range s.on[key{s.f, x.PathID}] {
+		v := s.value(o)
+		switch {
+		case !o.mb.Enabled:
+		case o.s.Class == "Mask":
+			for _, y := range under {
+				if i, _ := s.image(y); i >= 0 {
+					if !slices.Contains(to.Photos, i) {
+						to.Photos = append(to.Photos, i)
+					}
+					break
+				}
+			}
+		case str(v, "mTerm") != "":
+			to.Words = append(to.Words, str(v, "mTerm"))
+		case str(v, "locaReference") != "" && field(v, "useTranslation").Bool:
+			to.Words = append(to.Words, str(v, "locaReference"))
+		}
+	}
+	for _, y := range under {
+		s.leaf(to, y, deep+1)
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/robdevops/storyengine/internal/ink"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -124,12 +125,88 @@ func TestInkChat(t *testing.T) {
 	}
 }
 
+// Random picks in ink are as ink's own runtime makes them (its output for
+// this story and these choices, its seed the story's or the play's), and
+// tags and character codes are shown.
+func TestInkChatRandom(t *testing.T) {
+	lines, end := chatPlay(t, chatFile(t, "dice.json"), "0112", "x")
+	want := []string{"**Alice:** You rolled 4, **then 6**, and -2.", "**Bob:** _Hm_, 124. A <b> & a **line**, <Bob>   5 < 6 'ok'.", "**Alice:** Younger.",
+		"**Alice:** green and one.", "**Bob:** Second.", "**Bob:** Ay.", "**Alice:** Nothing, 1.", "> Go on, **Alice** & Bob",
+		"**Alice:** white and two.", "**Bob:** First.", "**Bob:** Bee.", "**Alice:** Tea & _cake_.", "> Again, _Bob_?", `Yes "again".`,
+		"**Alice:** blue and one.", "**Bob:** Last.", "**Alice:** Toast.", "> Again, _Bob_?", `Yes "again".`,
+		"**Alice:** red and two.", "**Bob:** Last.", "**Alice:** Nothing, 9.", "> Stop now & then", "Stop now & then, **Bob**.", "**Bob:** 919275682"}
+	if end != "Done" || !slices.Equal(lines, want) {
+		t.Errorf("ending %q\n got %q\nwant %q", end, lines, want)
+	}
+	c := diceChat(t)
+	for seed, want := range map[uint64]string{1: "Alice: You rolled 1, **then 6**, and -1.", 2: "Alice: You rolled 2, **then 2**, and -2.", 1<<32 - 77: "Alice: You rolled 2, **then 4**, and -1."} {
+		p, err := c.Open(seed, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := diceLines(t, c, p); got[0] != "[group Dice & tea: Alice, Bob]" || got[1] != want || got[3] != "[ask age How _old_, Bob & co?]" {
+			t.Errorf("seed %d: %q", seed, got)
+		}
+	}
+}
+
+// diceChat is dice.json with no SEED_RANDOM, so that its picks follow the
+// play's seed.
+func diceChat(t *testing.T) *inkChat {
+	t.Helper()
+	p, err := ink.Load([]byte(unseeded(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Hosted()
+	return &inkChat{p: p}
+}
+
+func unseeded(t *testing.T) string {
+	t.Helper()
+	const set = ",\n{\n\"VAR=\": \"seed\"\n}"
+	src := exampleFile(t, "dice.json")
+	out := strings.Replace(src, "\n7"+set, "\n0"+set, 1)
+	if out == src {
+		t.Fatal("no seed in dice.json")
+	}
+	return out
+}
+
+// diceLines is p's lines to its end: its first choice, its second, then its
+// third taken, p saved and read again after each line.
+func diceLines(t *testing.T, c *inkChat, p story.ChatScript) (out []string) {
+	t.Helper()
+	for pick := 0; ; {
+		line, ok, err := p.Next()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ok {
+			out = append(out, line)
+			b, err := p.Save()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if p, err = c.Restore(b); err != nil {
+				t.Fatal(err)
+			}
+		} else if len(p.Choices()) == 0 {
+			return out
+		} else if err := p.Choose(pick); err != nil {
+			t.Fatal(err)
+		} else {
+			pick++
+		}
+	}
+}
+
 // Only ink exported to JSON, with its switch, is a story.
 func TestInkRecognised(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{
 		"a.json":                "\ufeff{\"inkVersion\":21,\"root\":[[\"done\",null],\"done\",null],\"listDefs\":{}}",
-		"theme.json":            `{"name":"x"}`,
+		"notes.json":            `{"name":"x"}`,
 		"index.json":            `{"format":1,"inkVersion":21}`,
 		"a_en.json.fix.fr.json": `{"inkVersion":21}`,
 		"list.json":             `[1]`, "empty.json": ``, "ink.txt": `{"inkVersion":21}`,
