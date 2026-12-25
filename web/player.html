@@ -463,6 +463,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs .km.loc time {margin-top:auto;top:0}
 #cs .km em.kow {display:none}
 #cs .km.big, #cs .me .km.big {background:none;color:inherit;font-size:42px;line-height:1.12;padding:2px 0 0}
+#cs .km.big time {margin-top:20px}
 #cs .km.typ {padding:15px}
 #cs .ksys {text-align:center;color:var(--mut);font-size:14px;display:flex;gap:8px;align-items:center;padding:2px 10px}
 #cs .ksys.day {font-weight:650}
@@ -912,7 +913,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.telegrim .kact button:not(.pri) {background:var(--card)}
 #cs.telegrim .kprof:not(.duo)>header {position:absolute;z-index:1;margin:0;left:8px}
 #cs.telegrim .kprof:not(.duo) .kback {color:#fff;background:#0007;border-radius:50%}
-#cs.telegrim .kprof:not(.duo) .kbig {width:auto;margin:0 -18px;border-radius:0}
+#cs.telegrim .kprof:not(.duo) .kbig {width:calc(100% + 36px);margin:0 -18px;border-radius:0}
 #cs.telegrim .kprof:not(.duo) .kbig .kface {border-radius:0;max-height:62vh}
 #cs.telegrim .kprof:not(.duo) .kbig::after {content:"";position:absolute;inset:55% 0 0;background:linear-gradient(#0000,#000a)}
 #cs.telegrim .kprof:not(.duo) h2 {position:relative;margin:-50px 0 0;padding:0;min-height:50px;text-align:start;color:#fff;text-shadow:0 1px 4px #0008;pointer-events:none}
@@ -973,6 +974,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs #csList {border-right:1.5px solid var(--line)}
 #cs #csBack {display:none}
 #cs #csChat>header {padding-left:16px}
+#cs.whazzup #csFace {margin-left:19px}
 #cs #csBack+#csFace+#csWho+i {display:none}
 #cs dialog {margin:auto;border-radius:26px}
 #cs #csBan {left:auto;right:16px;width:360px}
@@ -20941,23 +20943,23 @@ const CHATLOOK = (() => {
     }
     if (m.k === "voice") {
       if (!M.url(m.file, "sound")) return `<div class="km" ${at}>${who}${esc(m.text || "[" + word("voice") + "]")}${t}</div>`;
-      return `<div class="km" ${at}>${who}<span class="vm" style="display:flex;align-items:center;gap:10px"><button class="kpl" data-play="${m.id}" aria-label="${esc(word("play"))}">${chatIcon("play", 19)}</button><span class="kwave" aria-hidden="true">${bars(m.id)}</span><small data-len="${esc(m.file)}">${lens.has(m.file) ? secs(lens.get(m.file)) : ""}</small></span>${m.text ? `<span class="kcap">${esc(m.text)}</span>` : ""}</div>`;
+      return `<div class="km" ${at}>${who}<span class="vm" style="display:flex;align-items:center;gap:10px"><button class="kpl" data-play="${m.id}" aria-label="${esc(word("play"))}">${chatIcon("play", 19)}</button><span class="kwave" aria-hidden="true">${bars(m.id)}</span><small data-len="${esc(m.file)}">${lens.has(m.file) ? secs(lens.get(m.file)) : ""}</small></span>${m.text ? `<span class="kcap">${esc(m.text)}</span>` : ""}${t}</div>`;
     }
     if (m.k === "location") return `<div class="km loc" ${at}><span class="kpin">${chatIcon("pin", 22)}</span><span><b>${esc(m.text)}</b><br>${esc(m.me ? word("locationMine") : m.who ? word("locationOf", { name: m.who }) : word("location"))}</span>${t}</div>`;
-    if (isBig(m.text)) return `<div class="km big" ${at}>${esc(m.text)}</div>`;
+    if (isBig(m.text)) return `<div class="km big" ${at}>${who}${esc(m.text)}${t}</div>`;
     return `<div class="km" ${at}>${who}${esc(m.text)}${t}</div>`;
   }
   function drawLog(fresh) {
     const c = chatOf(open), box = ID("csMsgs"); if (!c) { box.innerHTML = ""; blocks = []; return; } if (hold()) return;
-    const all = M.log(open), l = all.slice(-more), out = []; let g = null, last = "";
+    const all = M.log(open), l = all.slice(-more), out = []; let g = null, last = NaN;
     // a time between messages, where five minutes or more have gone by since the one before it
-    const mins = (t) => { const x = /(\d+):(\d+)/.exec(t); return x ? x[1] * 60 + +x[2] : NaN; }, stamp = (t) => { if (t && t !== last && !(Math.abs(mins(t) - mins(last)) < 5)) { out.push(`<div class="kat">${esc(t)}</div>`); last = t; } };
+    const far = (m) => m.time && !(Math.abs(m.at - last) < 5), stamp = (m) => { if (far(m)) { out.push(`<div class="kat">${esc(m.time)}</div>`); last = m.at; } };
     if (l.length === all.length && M === base) { const bio = !c.group && M.bio && M.bio(c.people[0] || c.title); out.push(`<div class="kint">${icon(c, 96)}<b>${esc(c.title)}</b>${bio ? `<p>${esc(bio)}</p>` : ""}<button data-face>${esc(word("seeProfile"))}</button></div>`); }
     const shut = () => { if (g) { out.push(`<div class="kg ${g.me ? "me" : ""}">${g.me || !g.who ? "" : who(g.who, 30)}<div>${g.b.join("")}</div></div>`); g = null; } };
     for (const m of l) {
       if (m.k === "sys" && !m.text) continue;
       if (m.k === "sys" || m.k === "day" || m.k === "gap" || (!m.who && !m.file && m.k === "say")) { shut(); out.push(`<div class="ksys ${m.k === "day" ? "day" : ""}" id="csm${m.id}" ${from(m.k === "say" ? { k: "sys" } : m)}>${m.k === "gap" ? ring(1, 15) : ""}<span>${esc(m.text)}</span></div>`); continue; }
-      if (!g || g.who !== m.who || g.me !== !!m.me || g.b.length > 11) { shut(); stamp(m.time); g = { who: m.who, me: !!m.me, b: [] }; }
+      if (!g || g.who !== m.who || g.me !== !!m.me || g.b.length > 11 || far(m)) { shut(); stamp(m); g = { who: m.who, me: !!m.me, b: [] }; }
       g.b.push(bubble(m, c, !g.b.length));
     }
     shut();
@@ -21366,7 +21368,7 @@ function csPut(e) {
     case "last": CS.last = e.text; return null;
     case "joined": case "left": { const c = csOpen(e.chat); if (c.group) c.people = e.people; return csAdd(e.chat, { k: "sys", text: word(e.k === "left" ? "gone" : "joined", { name: e.name }) }); }
     case "status": { if (e.waits) return null; const c = csOpen(e.chat); if (!c.group && CHATWORDS.state(e.text, c.title)) c.state = e.text; return csAdd(e.chat, { k: "sys", text: e.text }); }
-    default: { const c = csOpen(e.chat); if (!e.me) c.state = ""; return csAdd(e.chat, { k: e.k, who: e.me ? "Me" : e.who, me: e.me, text: e.text, file: e.file, time: csTime(e.clock) }); }
+    default: { const c = csOpen(e.chat); if (!e.me) c.state = ""; return csAdd(e.chat, { k: e.k, who: e.me ? "Me" : e.who, me: e.me, text: e.text, file: e.file, at: Math.floor(e.clock / 60), time: csTime(e.clock) }); }
   }
 }
 // What choices are called: a picture by its caption, or its number of those with none.
@@ -21375,8 +21377,8 @@ const csNames = (cs) => { let n = 0; return cs.map((c) => (c.pic ? c.pic.text ||
 function csSaid(t, step, own) {
   const c = "c" in step, text = c ? own || (t.choices && t.choices[step.c] ? t.choices[step.c].reply : step.t || "") : step.a; if (!c && !("a" in step)) return null;
   CS.said++; CS.q = ""; const o = c && t.choices && t.choices[step.c];
-  if (o && o.pic) return csAdd(t.chat, { k: "picture", who: "Me", me: true, text: own || (o.own ? o.reply : o.pic.text), file: o.pic.file, time: csTime(t.clock) });
-  return csAdd(t.chat, { k: "say", who: "Me", me: true, text, time: csTime(t.clock) });
+  if (o && o.pic) return csAdd(t.chat, { k: "picture", who: "Me", me: true, text: own || (o.own ? o.reply : o.pic.text), file: o.pic.file, at: Math.floor(t.clock / 60), time: csTime(t.clock) });
+  return csAdd(t.chat, { k: "say", who: "Me", me: true, text, at: Math.floor(t.clock / 60), time: csTime(t.clock) });
 }
 // Back from a wait that said so, where the story shows it.
 function csBack(t) {
@@ -21537,7 +21539,7 @@ function uniPlainShow() {
 // One entry of a chat's log as CHATLOOK has it.
 function uniPlainLine(e) {
   const U = UC.plain; let x = U.ids.get(e); if (x) return x; const m = e.m >= 0 ? UC.st.game.media[e.m] : null, say = String(e.say || "").replace(/<[^>]*>/g, "");
-  x = { id: ++U.n, k: "say", who: e.me ? "Me" : e.w >= 0 ? uniName(e.w) : "", me: !!e.me, text: say, file: "", time: uniClock(e.at) };
+  x = { id: ++U.n, k: "say", who: e.me ? "Me" : e.w >= 0 ? uniName(e.w) : "", me: !!e.me, text: say, file: "", at: Math.floor(e.at / 60000), time: uniClock(e.at) };
   const said = m && (UC.E.fileOf(m).said || []).map((s) => UC.P.text(s.term)).filter(Boolean).join(" ");
   if (e.v && !(e.v === "call" && m)) { const who = e.w >= 0 ? uniName(e.w) : ""; x.k = "sys"; x.text = say || { add: word("joined", { name: who }), newContact: "", remove: word("gone", { name: who }), leave: word("gone", { name: who }), missedCall: word("missed"), notDelivered: word("failed") }[e.v] || ""; }
   else if (m && (m.kind === "audio" || e.v === "call")) { x.k = "voice"; x.file = "s:" + e.m; x.text = said || say; }
@@ -21786,13 +21788,14 @@ document.addEventListener('visibilitychange', () => {
   if (E && $('#start').hidden) refresh();
 });
 
-async function boot() {
+async function boot() { await bootStory(); if (APP) APP.opened(csGo); } // (a tap that started the app waits for the story)
+async function bootStory() {
   // (reloaded with a screen of the app's open: back past the history entry its opening added)
   try { if (history.state && history.state.skScreen) history.back(); } catch (e) { /* no history here */ }
   bindStart();
   let files = null;
   if (APP) { // the app's default story, if it has one, and then no other
-    try { await APP.ready; const f = await APP.story(); if (f) { APP.only = true; await startGame(await chatGather([{ file: f }], () => {}), true); APP.opened(csGo); return; } }
+    try { await APP.ready; const f = await APP.story(); if (f) { APP.only = true; await startGame(await chatGather([{ file: f }], () => {}), true); return; } }
     catch (e) { showStart(e.message, true); return; }
   }
   try { files = await loadStoredFiles(); } catch (e) { files = null; }

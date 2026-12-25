@@ -205,6 +205,56 @@ return out;`
 	}
 }
 
+// TestWebChatTimes checks, in each skin, what tells when a message came and
+// from whom: a time by messages hours or a day apart, also by one person,
+// and by a voice message and an emoji, and the name over an emoji in a group.
+func TestWebChatTimes(t *testing.T) {
+	const script = `
+const text = ":: StorySettings\nformat: chat\nskip delays: on\n\n:: Start\n[time 22:00]\n[chat Alice]\nAlice: The gate is shut.\nAlice: The lamp is out too.\n[Alice is asleep 8h]\nAlice: The gate is open again.\n[Alice is on the ladder 4h]\nAlice: [voice steps.mp3]\n[Alice is on the ladder 24h]\nAlice: Now it is painted.\n[group Keepers: Alice, Bob]\nAlice: Who has the ladder?\nBob: ❤️\nBob: My heart, that is.\n";
+await startChat(new Map([["cst/gate.twee", { blob: new Blob([text]) }], ["cst/media/steps.mp3", { blob: new Blob(["ID3 "]) }]]), true); await sleep(60000);
+const out = {}, seen = (of) => [...document.querySelectorAll(of)].filter((e) => e.getClientRects().length).map((e) => e.textContent).join();
+for (const id in LOOKS) { CS.skin = { id, own: null }; CHATLOOK.dress(); const l = []; for (const c of CS.chats) { CHATLOOK.go(c.id); l.push(seen("#csMsgs :is(.kat, .km time)"), seen("#csMsgs .km em")); } out[id] = l.join(" / "); }
+return out;`
+	var got map[string]string
+	webPage(t, "", script, &got)
+	const each, last, stamps = "22:00,22:00,06:00,10:00,10:00 /  / 10:00,10:00,10:00 / Alice,Bob", "22:00,06:00,10:00,10:00 /  / 10:00,10:00 / Alice,Bob", "22:00,06:00,10:00,10:00 /  / 10:00 / Alice,Bob"
+	want := map[string]string{"default": each, "whazzup": each, "telegrim": each, "crapchat": strings.Replace(each, " /  / ", " / Alice,Alice,Alice,Alice / ", 1), "xitter": last, "umessage": stamps, "bookface": stamps, "instasham": stamps, "wegossip": stamps}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
+// TestWebChatFit checks two pictures: a profile's fills the page in the skin
+// where it is that wide, and the one over a chat stays beside the list in a
+// wide window.
+func TestWebChatFit(t *testing.T) {
+	const script = `
+await story(":: StorySettings\nformat: chat\n\n:: Start\n[chat Alice]\nAlice: Hello.\n"); CHATLOOK.go("Alice"); const box = (d, s) => d.querySelector(s).getBoundingClientRect();
+const small = document.createElement("canvas").toDataURL(); Object.defineProperty(CSM, "face", { value: () => small });
+CS.skin = { id: "telegrim", own: null }; CHATLOOK.dress(); CHATLOOK.draw(); $("#csFace").click(); await sleep(20000); const out = [box(document, ".kprof").width - box(document, ".kbig").width];
+const f = document.createElement("iframe"); f.style.width = "900px"; f.srcdoc = document.documentElement.outerHTML.replace(/<script[^]*?<\/script>/g, ""); await new Promise((r) => { f.onload = r; document.body.append(f); });
+for (const id in LOOKS) { f.contentDocument.querySelector("#cs").className = id + " open"; if (box(f.contentDocument, "#csFace").x < box(f.contentDocument, "#csChat").x + 4) out.push(id); }
+return out;`
+	var got []any
+	webPage(t, "", script, &got)
+	if !reflect.DeepEqual(got, []any{0.0}) {
+		t.Errorf("the profile's picture is %v px too narrow, and over the list in %v", got[0], got[1:])
+	}
+}
+
+// TestWebAppTap checks that a tap on the app's notification opens its chat
+// in an app without a story of its own too.
+func TestWebAppTap(t *testing.T) {
+	const script = `
+await boot(); await story(":: StorySettings\nformat: chat\n\n:: Start\n[chat Bob]\nBob: Hello.\n[chat Alice]\nAlice: Hello.\n"); CHATLOOK.go("Alice"); for (const f of window.taps) f("Bob"); await sleep(9000);
+return [CHATLOOK.at, String(window.taps.length)];`
+	var got []string
+	webPage(t, `window.taps = []; window.STORY_APP = { ready: null, story: async () => null, ahead() {}, opened: (f) => window.taps.push(f) };`, script, &got)
+	if want := []string{"Bob", "1"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
 // TestWebPickStory checks that the button for story files offers every kind
 // of file the player reads beside a chat story.
 func TestWebPickStory(t *testing.T) {
