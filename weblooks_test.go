@@ -3,6 +3,7 @@ package main
 import (
 	"math"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -116,5 +117,23 @@ func TestWebLookSheets(t *testing.T) {
 	}
 	if strings.Contains(page, "<kbd") {
 		t.Error("choices have letters")
+	}
+}
+
+// TestWebNamesOnce: no function or class of the player has the name of
+// another, which would take its place without a word.
+func TestWebNamesOnce(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("web", "player.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]int{}
+	for _, m := range regexp.MustCompile(`(?m)^(?:async )?(?:function\*?|class) ([\w$]+)[ (]`).FindAllSubmatch(b, -1) {
+		if seen[string(m[1])]++; seen[string(m[1])] == 2 {
+			t.Errorf("the player has more than one %s", m[1])
+		}
+	}
+	if len(seen) < 500 {
+		t.Errorf("only %d names were found", len(seen))
 	}
 }

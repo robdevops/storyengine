@@ -469,7 +469,7 @@ licence. [Its notice](../internal/ink/LICENSE) is in the page too.
 script: `INKPLAY` (ink), `CHATWORDS` (the player's words, one table: a test
 checks each language has them all), `CHATS` (the story, no page needed), `PANEL` (the
 settings panel, which any game can open with rows of its own), `LOOKS` and
-`readSkin`, `skinSheet` (a story's style sheet, made safe), `CHATLOOK` (the screens, drawn from a small model any game
+`chatSkinRead`, `skinSheet` (a story's style sheet, made safe), `CHATLOOK` (the screens, drawn from a small model any game
 can give) and `CS` (files, time, saving).
 
 ## App code

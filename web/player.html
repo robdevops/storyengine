@@ -1756,7 +1756,7 @@ async function appCodeOf(all, progress, eng) {
     const joined = !eng && await machJoined(await mach.get());
     let look = null, music = [];
     try { if (!eng) music = await machMusic(await mach.get(), all.filter((c) => c.cls === 'audio' && c.phone).map((c) => [c.name, c.size])); } catch (e) { /* its largest track */ }
-    try { look = await readPhoneSkin(all, mach, progress); } catch (e) { /* no look read: the player's own */ }
+    try { look = await readPhoneSkin(all, mach, progress); } catch (e) { console.warn("look:", e && e.message); } // (the player's own)
     return joined || look || music.length ? { v: 1, only: 'phone', joined, music, ...look } : null;
   }
   const top = dex.reduce((a, c) => (c.depth < a.depth ? c : a));
@@ -1771,7 +1771,7 @@ async function appCodeOf(all, progress, eng) {
     try {
       const sk = await readSkin(all, bufs, top.pkg, progress, eng, app.picRow);
       if (sk) { app.skin = sk.skin; app.images = sk.images; }
-    } catch (e) { /* no look read: the player's own */ }
+    } catch (e) { console.warn("look:", e && e.message); } // (the player's own)
     try { const p = soundsPlayed(bufs, arscBuf, app.skin && app.skin.settings && app.skin.settings.sfx); if (p) app.played = p; } catch (e) { /* the sounds by name */ }
     // (a look of the third kind: the music table its code has, as a Twee game's app's)
     if (eng && app.skin && app.skin.hdr) { try { const rc = readAppCode(bufs, arscBuf); if (rc && rc.music && rc.music.length) app.music = rc.music; } catch (e) { /* the tracks by name */ } }
@@ -5100,14 +5100,6 @@ function hsCall(name, args, cx) {
   const loc = {};
   f.args.forEach((a, i) => { loc[a.replace(/^%/, "")] = args[i]; });
   hsBlock(f.b, { sc, loc, idx: cx.idx, steps: cx.steps || 0 });
-}
-// a function of the startup scene or the global script, called by the engine (nothing if none)
-function scnCall(name, args) {
-  if (!SC.main) return;
-  const f = SC.main.prog.fun[name] || SC.glob.prog.fun[name];
-  if (!f) return false;
-  hsRun([{ w: ["call", name] }], { sc: SC.main, loc: {}, idx: null, steps: 0, args });
-  return true;
 }
 function scnEvent(sc, ev, args, onlyAlways) {
   const hs = sc.prog.on[ev];
@@ -20194,7 +20186,7 @@ const CHATS = (() => {
     return (w === "  " ? ev.text.includes(text.trim()) : words(ev.text).includes(w)) ? ev.text : null;
   }
 
-  // The settings of a story's look, which readSkin reads.
+  // The settings of a story's look, which chatSkinRead reads.
   const SKIN = /^(?:skin(?: name)?|bubbles|pictures|(?:text|title) font|(?:message|sent|choice) sound|layout|(?:light|dark) .+)$/;
 
   /* A story to play, of a source. A play st is {at: the script, path, open, ask, mark, chat, last, told, groups, day,
@@ -20733,7 +20725,7 @@ function chatFont(name) {
 const SHEET = "skin.css"; // a story's style sheet, used if it is there: in its media folder, or beside the story
 /* A story's skin, of its settings [[key, value]] and its style sheet: {id: the look it starts with, own: what it changes of it, or null if
    nothing}. What they can't be is left out and told in notes. have: whether the media folder has a file of a kind. */
-function readSkin(set, title, have) {
+function chatSkinRead(set, title, have) {
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k), notes = [], own = { name: "", light: {}, dark: {}, fonts: {}, sounds: {}, bubbles: "", pictures: "", sheet: "", layout: "" };
   let id = "default", any = false;
   for (const [k, v] of set) {
@@ -21293,7 +21285,7 @@ async function startChat(files, stored) {
   const media = new Map(); for (const [n, f] of files) if (n.startsWith("cst/media/")) { const k = await chatMediaKind(f.blob, n); if (k) media.set(n.slice(10), { kind: k, blob: f.blob, url: null }); }
   Object.assign(CS, { on: true, files, media, S, id, code: v.code, raw: v.raw });
   const there = (n, kind) => { const m = csMedia(n); return !!m && m.kind === kind; };
-  CS.skin = readSkin(S.skin, S.title.slice(0, 40), there); CS.notes = [...notes, ...CS.skin.notes, ...(files.has("cst/media/" + SHEET) && !media.has(SHEET) ? [SHEET + ": it is over 256 KB, so the skin is shown without it"] : []), ...S.faces.filter((n) => !there(n, "picture")).map((n) => `[profile ${n}]: no such picture in the media folder`)];
+  CS.skin = chatSkinRead(S.skin, S.title.slice(0, 40), there); CS.notes = [...notes, ...CS.skin.notes, ...(files.has("cst/media/" + SHEET) && !media.has(SHEET) ? [SHEET + ": it is over 256 KB, so the skin is shown without it"] : []), ...S.faces.filter((n) => !there(n, "picture")).map((n) => `[profile ${n}]: no such picture in the media folder`)];
   document.documentElement.lang = v.code || "en"; document.title = S.title || "Story player";
   S.skip = !csDelays();
   let kept = null; try { kept = JSON.parse(lsGet("play:" + id) || "null"); } catch (e) { kept = null; }
