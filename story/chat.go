@@ -149,7 +149,7 @@ func chatFiles(line string) (marks []string, rest string) {
 		return nil, line
 	}
 	marks = chatMarked.FindAllString(line, -1)
-	slices.SortStableFunc(marks, strings.Compare) // (picture, voice)
+	slices.SortStableFunc(marks, func(a, b string) int { return strings.Compare(a[:len(chatMark)+1], b[:len(chatMark)+1]) }) // (picture, voice), each kind as written
 	return marks, strings.TrimSpace(chatMarked.ReplaceAllString(line, ""))
 }
 

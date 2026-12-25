@@ -150,7 +150,7 @@ Alice: See <<img "a_b &amp; c.png">> this, $n |
 <<img gate.png>>Note: closed
 Me: <<img mine.png>>
 Me: <<audio b.mp3>>Both <<img a.png>>of &lt;them&gt;
-Bob: <<audio b.mp3>>Both<<img a.png>><<img c.png>>
+Bob: <<audio b.mp3>>Both<<img c.png>><<img a.png>>
 <<if $seen is 1>><<img yes.png>><<else>><<img no.png>><<endif>>Seen
 <<silently>><<img quiet.png>><<endsilently>>
 <<img two words.png>><<img>><<audio "">><<img "open.png>>
