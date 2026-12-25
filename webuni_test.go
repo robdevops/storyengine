@@ -402,3 +402,35 @@ UC.V = {}; out.none = uniThemes(); console.log(JSON.stringify(out));`
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
+
+// TestWebUniStore checks which place of the map leads to a game's
+// merchandise, that it comes with the first other place, and that only an
+// https address of the game's own data is opened, and only by its button.
+func TestWebUniStore(t *testing.T) {
+	const script = `
+const call = (name, text, id) => ({ m_MethodName: name, m_Arguments: { m_StringArgument: text || "", m_ObjectArgument: { f: 0, id: id || 0 } } }), event = (...l) => ({ m_PersistentCalls: { m_Calls: l } });
+const features = (n) => [{ featureList: [{ unlockCondition: 2, onUnlocking: event(call("AddMapSpot", "mill")) }, { unlockCondition: n, onUnlocking: event(call("SetActive"), call("AddMapSpot", "stall")) }] }];
+const buttons = [{ m_OnClick: event(call("LocalizeableURLButtonPressed", "link/help")) }, { m_OnClick: event(call("MerchPressed", "here"), call("LocalizeableURLButtonPressed", "link/stall")) }], map = { specialActionHandling: [{ reference: "stall", genericEvents: { firstUseableEvent: event(call("SpecialMerchShopHandling", "", 9)) } }] };
+const out = { found: [uniStore(features(1), buttons, map), uniStore(features(2), buttons, map), uniStore(features(1), buttons.slice(0, 1), map), uniStore(features(1), buttons, {})].map((x) => x && [x.place, x.card.id, x.term].join()) };
+let words = {}, M = null; const uniMapOf = () => M, uniText = (t) => words[t] || "", UC = { term: (t) => words[t], S: { places: {} }, b: { at: (f, p) => p } }, opened = [], window = { open: (...a) => opened.push(a.join(" ")) };
+const add = (places) => { UC.S.places = places; uniStoreAdd(); return Object.entries(UC.S.places).join(" "); };
+M = { store: uniStore(features(1), buttons, map) }; out.places = []; out.opened = [];
+for (const link of ["https://stall.example/alice", "http://stall.example/", "javascript:alert(1)", "", undefined]) {
+  words = { "link/stall": link, stall_Button: "To the stall" }; out.places.push([add({}), add({ mill: 0 }), add({ mill: 0, stall: 0 })].join("; "));
+  const button = (name) => ({ n: {}, v: { m_OnClick: event(call(name)) } }), l = [button("Close"), button("OpenSouvenirShop")], said = []; opened.length = 0;
+  uniStoreCard({ ref: (c, p) => p, put() {}, say: (c, t) => said.push(c + ": " + t) }, { v: { buttonContent: "button" }, n: { all: () => l } }, { v: { spotName: "stall_header" } }, null);
+  const before = opened.length; l[1].n.tap(); out.opened.push([said.join(), !!l[0].n.tap, before, opened.join()].join("; "));
+}
+M = null; out.places.push(add({ mill: 1 })); console.log(JSON.stringify(out));`
+	var got map[string][]string
+	webParts(t, []string{"function uniStore(", "function uniStoreUrl(", "function uniStoreAdd(", "function uniStoreCard("}, script, &got)
+	with, without := "; mill,0 stall,1; mill,0 stall,0", "; mill,0; mill,0 stall,0"
+	want := map[string][]string{
+		"found":  {"stall,9,link/stall", "", "", ""},
+		"places": {with, without, without, without, without, "mill,1"},
+		"opened": {"button: To the stall; false; 0; https://stall.example/alice _blank noopener,noreferrer", "button: To the stall; false; 0; ", "button: To the stall; false; 0; ", "button: To the stall; false; 0; ", "button: To the stall; false; 0; "},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}

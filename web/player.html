@@ -16865,7 +16865,7 @@ async function uniStart(kept, lang) {
   const S = (UC.S = kept || { v: 1, s: undefined, now: 0, at: Date.now(), log: {}, read: {}, talk: {}, pics: {}, prof: {}, state: {} }); S.lang = lang;
   const P = (UC.P = UC.E.play(S.s)); if (S.s) { P.now = P.last = S.now; UC.from = S.at - S.now; } else { UC.from = Date.now(); P.begin(); }
   if (!S.places) S.places = uniPlaces(); S.s = P.s; UC.on = true; UC.view = { at: "list" }; UC.shut = false; UC.placed = 0;
-  if (UC.st.scene) { await uniMapRead(); if (UC.S !== S) return; }
+  if (UC.st.scene) { await uniMapRead(); if (UC.S !== S) return; uniStoreAdd(); }
   UC.opened = Date.now(); UC.news = null; if (UC.st.scene) uniScreen(); else uniPlain(); $("#start").hidden = true; $("#app").hidden = true; uniTick(); uniShow();
 }
 function uniStop(again) {
@@ -16899,7 +16899,7 @@ function uniLines() {
   const P = UC.P, S = UC.S, l = P.lines; P.lines = [];
   for (const x of l) {
     if (x.status !== undefined) { if (x.who >= 0) S.state[x.who] = x.status; continue; }
-    if (x.place) { if (!(x.place in S.places)) { S.places[x.place] = 1; if (!x.quiet && uniNow() - x.at < 60000) UC.placed = Date.now() + 1000 * UC.stay; } continue; }
+    if (x.place) { if (!(x.place in S.places)) { S.places[x.place] = 1; uniStoreAdd(); if (!x.quiet && uniNow() - x.at < 60000) UC.placed = Date.now() + 1000 * UC.stay; } continue; }
     const k = (x.ev && x.ev.path >= 0 ? UC.E.key(P.ep, x.ev.path) : x.k) || "", e = { say: x.words == null ? "" : x.words, at: UC.from + x.at }; if (x.who != null && !x.sys) e.w = x.who;
     if (x.media) { e.m = UC.st.game.media.indexOf(x.media); if (x.media.kind === "profile" && x.profile == null && x.who >= 0) { /* a picture sent */ } }
     if (x.pic) e.p = x.pic; if (x.me) e.me = 1;
@@ -17197,9 +17197,26 @@ async function uniMapRead() {
   const want = new Set(st.game.episodes.flatMap((ep) => ep.nodes.flatMap((n) => UC.E.opens(ep, n).map((q) => q.place)))), found = (f, cls) => { for (const o of f.objects) if (o.cls === 114) { const m = f.mono(o), s = b.script(f, m.script); if (s && s.cls === cls) return { cls, f, v: IL2.decode(lay(s), m.c), n: { own: new Map() } }; } return null; };
   try {
     const to = want.size && found(b.file(st.scene), "MapState"), sc = to && b.scenes().find((x) => x.path.endsWith("/" + to.v.mapSceneToLoad + ".unity")); if (!sc) return; await b.load(sc.file); const f = b.file(sc.file), M = found(f, "MapManager"), ui = new UGUI.UI({ b, lay }), l = ui.asset(M, M.v.mapSpots);
-    M.spots = l.v.dataList.map((p) => ui.asset(l, p)).filter((x) => x && want.has(x.v.reference)); if (M.spots.length) st.mapOf = M;
+    M.spots = l.v.dataList.map((p) => ui.asset(l, p)).filter((x) => x && want.has(x.v.reference)); if (!M.spots.length) return; st.mapOf = M;
+    const all = (F, cls) => F.objects.filter((o) => o.cls === 114).map((o) => { const m = F.mono(o), q = b.script(F, m.script); return q && q.cls === cls ? IL2.decode(lay(q), m.c) : null; }).filter(Boolean), g = b.file(st.scene);
+    M.store = uniStore(all(g, "ExtraFeatureHandler"), all(g, "Button"), M.v); const own = M.store && l.v.dataList.map((q) => ui.asset(l, q)).find((x) => x && x.v.reference === M.store.place); if (own) M.spots.push(own); else M.store = null;
   } catch (e) { console.warn("map:", e && e.message); }
 }
+// The place of the map that leads to the website of the game's merchandise: {place, card: the dialog it opens, term: the
+// text that holds the address}, by what the game's own data calls. It is there from the first place on. Null if the
+// game has none.
+function uniStore(features, buttons, map) {
+  const calls = (e) => (e && e.m_PersistentCalls && e.m_PersistentCalls.m_Calls) || [], word = (l, name) => { const q = l.find((c) => c.m_MethodName === name); return q ? q.m_Arguments.m_StringArgument : ""; };
+  const adds = features.flatMap((h) => h.featureList || []).filter((f) => f.unlockCondition === 1).map((f) => word(calls(f.onUnlocking), "AddMapSpot")).filter(Boolean);
+  for (const a of map.specialActionHandling || []) {
+    const q = calls(a.genericEvents.firstUseableEvent).find((c) => c.m_MethodName === "SpecialMerchShopHandling"); if (!q || !adds.includes(a.reference)) continue;
+    const l = buttons.map((v) => calls(v.m_OnClick)).find((c) => c.some((x) => x.m_MethodName === "MerchPressed") && word(c, "LocalizeableURLButtonPressed")); if (l) return { place: a.reference, card: q.m_Arguments.m_ObjectArgument, term: word(l, "LocalizeableURLButtonPressed") };
+  }
+  return null;
+}
+// Its address in the language chosen: only one of https, else none.
+function uniStoreUrl() { const M = uniMapOf(), t = M && M.store && UC.term(M.store.term); try { const u = new URL(String(t || "").trim()); return u.protocol === "https:" ? u.href : ""; } catch (e) { return ""; } }
+function uniStoreAdd() { const M = uniMapOf(), P = UC.S.places; if (M && M.store && Object.keys(P).length && !(M.store.place in P) && uniStoreUrl()) P[M.store.place] = 1; }
 // null if the package has none.
 const uniMapOf = () => UC.st.mapOf || null;
 // The places a save from before the map was shown here had opened by then: those that stand between messages that are
@@ -17258,7 +17275,7 @@ function uniMapMake() {
   uniRun(W, M, M.v.onRegularUIEnable); m.spots = [];
   const news = () => { for (const e of M.v.additionalReferenceEvents || []) { const s = UC.S.places[e.reference]; if (s !== undefined) uniRun(W, M, s ? e.genericEvents.firstUseableEvent : e.genericEvents.secondUseableEvent); } }; news();
   const pre = W.node(M, M.v.spotButtonPool.prefab), home = pre && pre.up;
-  for (const s of M.spots.filter((q) => q.v.reference in UC.S.places).sort((p, q) => q.v.spotPos.y - p.v.spotPos.y)) {
+  for (const s of M.spots.filter((q) => q.v.reference in UC.S.places && (!M.store || q.v.reference !== M.store.place || uniStoreUrl())).sort((p, q) => q.v.spotPos.y - p.v.spotPos.y)) {
     const c = W.copy(M, M.v.spotButtonPool.prefab), n = c.n, ev = W.ref(c, c.v.isNewEvents), k = s.v.reference, mark = () => { if (ev) uniRun(W, ev, UC.S.places[k] ? ev.v.onEnable : ev.v.onDisable); }; n.pos = [s.v.spotPos.x, s.v.spotPos.y]; mark(); home.add(n); m.spots.push(n);
     (n.find("Button") || c).n.tap = () => { if (UC.S.places[k]) { UC.S.places[k] = 0; uniKeep(); mark(); news(); W.stale(); } uniMapCard(m, s); };
   }
@@ -17282,17 +17299,23 @@ function uniMapMoves(m) {
 }
 // What the game says of a place, with its pictures.
 function uniMapCard(m, s) {
-  const { O, M } = m, D = O.ref(M, M.v.modularCardDialogManager); if (!D) return; const n = D.n, pop = O.ref(D, D.v.popupTarget), pics = s.v.mapPictures || [], im = O.ref(M, M.v.picTarget), fit = O.ref(M, M.v.picAspectRatioTarget), ar = O.ref(M, M.v.picArrowEnabler); let which = 0;
+  const { O, M } = m, store = M.store && s.v.reference === M.store.place, D = O.ref(M, store ? M.store.card : M.v.modularCardDialogManager); if (!D) return; const n = D.n, pop = O.ref(D, D.v.popupTarget), pics = s.v.mapPictures || [], im = O.ref(M, M.v.picTarget), fit = O.ref(M, M.v.picAspectRatioTarget), ar = store ? null : O.ref(M, M.v.picArrowEnabler); let which = 0;
   const show = () => {
     const p = pics[which]; if (!im || !p) return; const r = p.pictureRect || {}, wide = !r.x && !r.y && !r.width; O.put(im, UC.b.at(s.f, p.sprite)); // (a rectangle of its own, by the edges it goes past; or else how wide it is for its height)
     if (fit) { fit.on = wide && r.height > 0; if (fit.on) fit.v.m_AspectRatio = r.height; } im.n.pos = wide ? [0, 0] : [(r.x - r.width) / 2, r.y]; if (!wide) im.n.size = [-r.x - r.width, r.height]; O.stale();
   };
-  O.say(O.ref(D, D.v.headline), uniText(s.v.spotName)); O.say(O.ref(D, D.v.mainContent), uniText(s.v.detailTextContent)); show();
+  O.say(O.ref(D, D.v.headline), uniText(s.v.spotName)); O.say(O.ref(D, D.v.mainContent), uniText(s.v.detailTextContent)); if (store) uniStoreCard(O, D, s, pics[0]); else show();
   const shut = () => { m.card = false; n.show(false); };
   if (ar) { uniRun(O, ar, pics.length > 1 ? ar.v.onEnable : ar.v.onDisable); const turn = (by) => () => { which = (which + by) % pics.length; show(); }, [back, on] = ar.n.all("Button"); if (back) back.n.tap = turn(pics.length - 1); if (on) on.n.tap = turn(1); }
   if (pop) { const g = O.ref(pop, pop.v.fadeTarget), bg = O.ref(pop, pop.v.backgroundTarget); if (g) g.n.alpha = 1; if (bg) { bg.v.m_Color.a = pop.v.backgroundFadeDest / 255; bg.n.extra = "animation:sk-in .2s"; } }
   const b = O.ref(D, D.v.button), card = n.find("Mask"); if (b) b.n.tap = shut; if (card) card.n.tap = () => {}; // (a tap beside it puts it away)
   m.shut = shut; m.card = true; uniOn(n); uniSaid(n); O.stale();
+}
+
+// The merchandise's card: its picture, the words of its button, and the button, which opens the website.
+function uniStoreCard(O, D, s, p) {
+  const im = O.ref(D, D.v.imageDisplayment), c = O.ref(D, D.v.buttonContent), t = uniText(s.v.spotName.replace(/_header$/, "_Button")); if (im && p) O.put(im, UC.b.at(s.f, p.sprite)); if (c && t) O.say(c, t);
+  for (const b of D.n.all("Button")) if (((b.v.m_OnClick && b.v.m_OnClick.m_PersistentCalls || {}).m_Calls || []).some((q) => q.m_MethodName === "OpenSouvenirShop")) b.n.tap = () => { const u = uniStoreUrl(); if (u) window.open(u, "_blank", "noopener,noreferrer"); };
 }
 
 /* a picture, a video or something to read, on the game's own screen for it */
