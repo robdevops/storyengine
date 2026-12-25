@@ -20566,14 +20566,13 @@ const CHATS = (() => {
 const NAV = (() => {
   const undo = [], depth = () => (history.state && history.state.nav) || 0; let own = false;
   const add = () => { if (!own) for (let n = depth(); n < undo.length;) { try { history.pushState({ nav: ++n }, ""); } catch (e) { return; /* no history here */ } } };
-  // the browser's steps that undo nothing here, as after a reload, are gone back over (a step into a screen meanwhile is added after)
+  // the browser's steps that undo nothing here, as after a reload or a restart, are gone back over (a step into a screen meanwhile is added after)
   const trim = () => { const n = depth() - undo.length; if (own || n <= 0) return; try { history.go(-n); own = true; } catch (e) { /* no history here */ } };
   addEventListener("popstate", () => { if (own) { own = false; add(); return; } const to = depth(); while (undo.length > to) undo.pop()(); });
-  trim();
   return {
     push(f) { undo.push(f); add(); },
     go() { if (!undo.length) return; if (depth() === undo.length) { try { history.back(); return; } catch (e) { /* at once */ } } undo.pop()(); },
-    clear() { undo.length = 0; },
+    clear() { undo.length = 0; }, trim,
     // out of every screen at once, and into another by f
     out(f) { while (undo.length) undo.pop()(); f(); trim(); },
   };
@@ -21165,6 +21164,7 @@ const CHATLOOK = (() => {
     start(m, at) {
       this.stop(); M = base = m; shown = tray = "\0"; blocks = []; lens.clear(); asked.clear(); draft = hint = q = ID("csQ").value = ""; ID("csQ").classList.add("koff"); root.hidden = false; root.lang = $("#panel").lang = m.lang || ""; labels(); dress(); foot(); ownFonts(); ownSheet();
       if (at != null && chatOf(at)) go(at); else show(wide.matches && m.chats.length ? m.chats[0].id : null);
+      NAV.trim();
     },
     stop() { if (!M) return; stopVoice(); PANEL.close(); NAV.clear(); for (const d of root.querySelectorAll("dialog")) { d.up = false; if (d.open) d.close(); } if (ID("csBan")) ID("csBan").remove(); M = base = null; open = null; ID("csOut").hidden = true; ID("csMsgs").innerHTML = ID("csTray").innerHTML = ID("csRows").innerHTML = ""; root.hidden = true; },
     hide(x) { if (M) { root.hidden = x; if (x) ID("csOut").hidden = true; else dress(); if (x) stopVoice(); else { shown = tray = "\0"; draw(); } } },
@@ -21433,7 +21433,7 @@ function csAgain(path) {
     csClean(); let T = null; const own = K.own; K.own = {};
     const flush = () => { if (T) { for (const e of T.events) csPut(e); if (T.wait !== null && T.on) csBack(T); } };
     const r = S.replay(K.seed, K.start, path, true, (t, step) => { flush(); if (step) { if (own[CS.said] && "c" in step) K.own[CS.said] = own[CS.said]; csSaid(T, step, own[CS.said]); } T = t; csMark(t); });
-    flush(); CS.cue = ""; CS.st = r.st; for (const c of CS.chats) read[c.id] = CS.log[c.id].length; K.read = read; CS.T = r.t; K.n = r.t.events.length; csStep({ k: kept }); K.at = Date.now();
+    flush(); CS.cue = ""; CS.st = r.st; for (const c of CS.chats) read[c.id] = CS.log[c.id].length; K.read = read; CS.T = { ...r.t, kept }; K.n = r.t.events.length; csStep({ k: kept }); K.at = Date.now();
   }
   CS.end = null; CS.shown = false; csMusic(); csSave();
   const at = CHATLOOK.at; CHATLOOK.start(CSM, at != null && csChat(at) ? at : CS.at && csChat(CS.at) ? CS.at : null); csRun();
@@ -21462,7 +21462,7 @@ function csAhead() {
     }
     if (!t.on) break;
     if (t.wait !== null) at += csWaitLen(t);
-    st = st || S.replay(K.seed, K.start, CS.st.path, true).st; t = S.play(st, { g: 1 }); rem = 0;
+    st = st || S.replay(K.seed, K.start, CS.st.path, true).st; rem = 0; try { t = S.play(st, { g: 1 }); } catch (e) { break; /* told when it is reached */ }
   }
   const text = !t.on && t.end === null && (t.choices || t.input) ? S.waiting(st || CS.st) : "";
   if (text) for (const x of S.reminders.slice(rem)) tell(at + x, t.chat, text);

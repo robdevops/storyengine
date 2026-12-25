@@ -77,13 +77,15 @@ const said = () => CS.chats.flatMap((c) => CS.log[c.id]).map((m) => (m.me ? "Me:
 	}
 }
 
-// deadEndStory has a choice that leads nowhere, and a wait that does.
+// deadEndStory has a choice that leads nowhere, a wait that does, and a
+// checkpoint that does once the garden is seen.
 const deadEndStory = `:: StorySettings
 format: chat
-kept: $won
+kept: $won $seen
 
 :: StoryInit
 <<set $won = 0>>
+<<set $seen = 0>>
 
 :: Start
 [chat Alice]
@@ -94,12 +96,17 @@ Alice: Ready?
 :: Two
 <<set $won = 5>>
 [checkpoint The gate]
+<<if $seen is 1>>
+[[Nowhere]]
+<<else>>
 Alice: Which way?
 [[Left|Nowhere]]
 [[Right|Three]]
 [[Wait|Four]]
+<<endif>>
 
 :: Three
+<<set $seen = 1>>
 Alice: Here we are.
 [ending The garden]
 
@@ -111,7 +118,8 @@ Alice: Bob waters the garden.
 
 // TestWebPlayError checks a chat story with an error in it: it is not an
 // ending, the question it came after can be answered again, also after a
-// reload, and what the story kept stays.
+// reload, what the story kept stays, and the app is told of what comes before
+// the error.
 func TestWebPlayError(t *testing.T) {
 	const script = `
 const text = ` + "`" + deadEndStory + "`" + `, out = {}, see = () => { const q = CSM.asks[0]; return [q ? q.choices.join() : "", CS.end ? CS.end.title + "|" + (CS.end.stuck ? "stuck" : "") : "", lsGet("ends:" + CS.id) || "", CS.S && kept().path.map((p) => p.t || "g").join(), said().pop()].join(" / "); };
@@ -119,9 +127,10 @@ const toasts = () => [...document.querySelectorAll(".toast")].map((e) => (/can.t
 await story(text); CHATLOOK.go("Alice"); csAnswer(0); await sleep(9000);
 csAnswer(0, "to the left"); out.toasts = toasts(); await sleep(9000); out.wrong = see();
 await story(text); out.again = see();
-csAnswer(2); await sleep(150000); out.wait = see(); out.kept = CS.T.kept.won; out.tray = $("#csTray h2").textContent.replace(/:.*/, "");
+csAnswer(2); out.ahead = csAhead().map((x) => x.body); await sleep(150000); out.wait = see(); out.kept = CS.T.kept.won; out.tray = $("#csTray h2").textContent.replace(/:.*/, "");
 await story(text); out.reload = see();
 csAgain(CS.marks[0].path); await sleep(9000); out.back = see(); csAnswer(1); await sleep(9000); out.right = see();
+csAgain(CS.marks[0].path); out.bad = [CS.T.stuck ? "stuck" : "", CS.T.kept.seen].join();
 return out;`
 	var got map[string]any
 	webPage(t, "", script, &got)
@@ -131,8 +140,9 @@ return out;`
 		"again":  "Left,Right,Wait /  /  / Yes,g / Which way?",
 		"wait":   " / |stuck /  / Yes,g,Wait / Bob waters the garden.", "kept": 5.0, "tray": "The story can’t go on",
 		"reload": " / |stuck /  / Yes,g,Wait / Bob waters the garden.",
-		"back":   "Left,Right,Wait /  /  / Yes,g / Which way?",
-		"right":  ` / The garden| / ["The garden"] / Yes,g,Right / Here we are.`,
+		"ahead":  []any{"Bob waters the garden."}, "bad": "stuck,1",
+		"back":  "Left,Right,Wait /  /  / Yes,g / Which way?",
+		"right": ` / The garden| / ["The garden"] / Yes,g,Right / Here we are.`,
 	}
 	for k, w := range want {
 		if !reflect.DeepEqual(got[k], w) {
@@ -177,17 +187,19 @@ return [says, CHATLOOK.at];`
 }
 
 // TestWebChatBack checks that each press of the back button does something:
-// after a reload with screens open, and after a notification has closed them.
+// after a reload or a restart with screens open, and after a notification has
+// closed them.
 func TestWebChatBack(t *testing.T) {
 	const script = `
 const out = [], see = async () => { await sleep(9000); out.push([CHATLOOK.at || "list", PANEL.on ? "settings" : "", (history.state && history.state.nav) || 0].join()); };
-await story(":: StorySettings\nformat: chat\n\n:: Start\n[chat Bob]\nBob: Hello.\n[chat Alice]\nAlice: Hello.\n[[Yes|Two]]\n[[No|Two]]\n\n:: Two\nBye.\n"); await see();
+const text = ":: StorySettings\nformat: chat\n\n:: Start\n[chat Bob]\nBob: Hello.\n[chat Alice]\nAlice: Hello.\n[[Yes|Two]]\n[[No|Two]]\n\n:: Two\nBye.\n"; await story(text); await see();
 CHATLOOK.go("Alice"); CSM.settings(); await see(); csGo("Bob"); await see(); history.back(); await see();
 CSM.settings(); await see(); csGo("Bob"); await see(); CSM.settings(); await see(); history.back(); await see(); history.back(); await see();
+CHATLOOK.go("Alice"); CSM.settings(); await see(); await story(text); await see(); csAgain(null); await see();
 return out;`
 	var got []string
 	webPage(t, `history.replaceState({ nav: 0 }, ""); history.pushState({ nav: 1 }, ""); history.pushState({ nav: 2 }, "");`, script, &got)
-	want := []string{"list,,0", "Alice,settings,2", "Bob,,1", "list,,0", "list,settings,1", "Bob,,1", "Bob,settings,2", "Bob,,1", "list,,0"}
+	want := []string{"list,,0", "Alice,settings,2", "Bob,,1", "list,,0", "list,settings,1", "Bob,,1", "Bob,settings,2", "Bob,,1", "list,,0", "Alice,settings,2", "Alice,,1", "list,,0"}
 	if !slices.Equal(got, want) {
 		t.Errorf("%q, want %q", got, want)
 	}
