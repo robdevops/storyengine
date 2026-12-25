@@ -94,9 +94,95 @@ func Sample() Build {
 
 // Keys are the Sample's terms, and Texts their texts in each language.
 var (
-	Keys  = []string{"who/alice", "who/bob", "call/hello", "d1/key", "d1/hi", "d1/yes", "d1/no", "d1/wrong", "d1/kind", "d1/unkind", "d2/bye"}
+	Keys  = []string{"who/alice", "who/bob", "call/hello", "d1/key", "d1/hi", "d1/yes", "d1/no", "d1/wrong", "d1/kind", "d1/unkind", "d2/bye", "place/mill", "place/mill/said", "place/pond"}
 	Texts = map[string][]string{
-		"en": {"Alice", "Bob", "Alice on the phone here", "Teapot", "Hi [reader]", "Glad to help", "Rather not", "No, not that", "Bob likes you", "Bob is cross", "Bye [reader]"},
-		"de": {"Alice", "Bob", "Alice am Telefon, hallo!", "Teekanne", "Hallo [reader]", "Gerne", "Heute kein Tee", "Falsches Wort", "Bob mag dich", "Bob ist sauer", "Tschüss [reader]"},
+		"en": {"Alice", "Bob", "Alice on the phone here", "Teapot", "Hi [reader]", "Glad to help", "Rather not", "No, not that", "Bob likes you", "Bob is cross", "Bye [reader]", "The mill", "It grinds oats.", "The pond"},
+		"de": {"Alice", "Bob", "Alice am Telefon, hallo!", "Teekanne", "Hallo [reader]", "Gerne", "Heute kein Tee", "Falsches Wort", "Bob mag dich", "Bob ist sauer", "Tschüss [reader]", "Die Mühle", "Sie mahlt Hafer.", "Der Teich"},
 	}
 )
+
+// The colours of WithMap's map: the ground, a hut, and a mark.
+var (
+	Ground = [4]uint8{40, 160, 60, 255}
+	Hut    = [4]uint8{200, 30, 40, 255}
+	Mark   = [4]uint8{30, 60, 220, 255}
+)
+
+// WithMap is the Sample with a map of three places. Alice opens the mill
+// with the first day's first line, and the pond, where a hut stands till
+// then, with the second day's, which the reader answers; nothing opens
+// the third. The mill has two
+// pictures, and the pond one.
+func WithMap() Build {
+	b := Sample()
+	first := len(b.Shared) + 1
+	at := func(n int) Ref { return Ref{Shared: first + n} }
+	picture := func(texture int, f Fields) Object {
+		f["texture"], f["size"] = at(texture), 8
+		return Object{ClassSprite, f}
+	}
+	spot := func(ref, name, text string, where [2]float64, pics ...int) Object {
+		f := Fields{"reference": ref, "spotName": name, "detailTextContent": text, "spotPos": Fields{"x": where[0], "y": where[1]}}
+		var l []Fields
+		for _, n := range pics {
+			l = append(l, Fields{"sprite": at(n)})
+		}
+		f["mapPictures"] = l
+		return Object{"Spot", f}
+	}
+	b.Shared = append(b.Shared,
+		Object{ClassTexture, Fields{"size": 8, "tint": Ground}}, // 0
+		Object{ClassTexture, Fields{"size": 8, "tint": Hut}},
+		picture(0, Fields{"border": 2}), // the ground
+		picture(1, Fields{}),
+		Object{ClassSprite, Fields{"size": 100, "tint": Mark, "mesh": []float32{-0.5, -0.5, -0.5, 0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5, -0.5}}}, // 4
+		spot("mill", "place/mill", "place/mill/said", [2]float64{-1.0, 1.0}, 2, 3),
+		spot("shop", "place/shop", "", [2]float64{5, 5}, 3),
+		spot("pond", "place/pond", "", [2]float64{1.0, -1.0}, 3),
+		Object{"SpotList", Fields{"dataList": []Ref{at(5), at(6), at(7)}}}) // 8
+	white := Fields{"r": 1.0, "g": 1.0, "b": 1.0, "a": 1.0}
+	image := func(n int, more Fields) Object {
+		f := Fields{"m_Sprite": at(n), "m_Color": white}
+		for k, x := range more {
+			f[k] = x
+		}
+		return Object{"Image", f}
+	}
+	calls := func(l ...Fields) Fields { return Fields{"m_PersistentCalls": Fields{"m_Calls": l}} }
+	set := func(thing int, on bool) Fields {
+		return Fields{"m_Target": Ref{Thing: thing}, "m_MethodName": "SetActive", "m_CallState": 2, "m_Mode": 6, "m_Arguments": Fields{"m_BoolArgument": on}}
+	}
+	whole := []float32{2: 1, 3: 1, 8: 0.5, 9: 0.5} // all of what it is on
+	middle := func(x, y, w float32) []float32 {    // so far from its middle, half as high as wide
+		return []float32{0.5, 0.5, 0.5, 0.5, x, y, w, w / 2, 0.5, 0.5}
+	}
+	b.Main = append(b.Main, Thing{Name: "map", Parts: []Object{{"MapState", Fields{"mapSceneToLoad": "Field"}}}})
+	b.Sides = append(b.Sides, Scene{Name: "Field", Things: []Thing{
+		{Name: "marks", At: []float32{0, 0, 0, 0, 0, 0, 10, 10, 0.5, 0.5}, Parts: []Object{{ClassCanvas, Fields{"order": 2}}}},
+		{Name: "mark", In: 1, Off: true, At: []float32{0.5, 0.5, 0.5, 0.5, 9, 9, 0.5, 0.5, 0.5, 0}, Parts: []Object{
+			{"SVGImageCustom", Fields{"m_Sprite": at(4), "m_Color": white}}, {"MapMark", Fields{"isNewEvents": Ref{Thing: 4, Part: 1}}}}},
+		{Name: "new", In: 2, At: whole, Parts: []Object{image(3, nil)}},
+		{Name: "is new", In: 2, Parts: []Object{{"OnAndOff", Fields{"onEnable": calls(set(3, true)), "onDisable": calls(set(3, false))}}}},
+		{Name: "ground", At: []float32{0, 0, 0, 0, 0, 0, 10, 10, 0.5, 0.5}, Parts: []Object{{ClassCanvas, Fields{"order": 1}}, image(2, Fields{"m_Type": 1})}},
+		{Name: "hut", In: 5, At: middle(1.0, -1.0, 2.0), Parts: []Object{image(3, Fields{"m_PreserveAspect": true})}},
+		{Name: "camera", Parts: []Object{{ClassCamera, Fields{"back": [4]float32{0, 0, 0, 1}, "view": float32(90)}}}},
+		{Name: "holder", Parts: []Object{
+			{"MapManager", Fields{"mapSpots": at(8), "mapCamera": Ref{Thing: 7, Part: 1}, "movement": Ref{Thing: 8, Part: 2},
+				"spotScaleRange": Fields{"min": 0.5, "max": 1.0}, "spotButtonPool": Fields{"prefab": Ref{Thing: 2, Part: 2}},
+				"additionalReferenceEvents": []Fields{{"reference": "pond", "genericEvents": Fields{"secondUseableEvent": calls(set(6, false))}}}}},
+			{"MapMovement", Fields{"zoomRange": Fields{"min": 1.0, "max": 1.5}}}}},
+	}})
+	open := func(e *Episode, ref string) {
+		e.Holder = Fields{"contacts": e.Holder["contacts"], "events": []Fields{{"reference": "place", "onEvent": Fields{"m_PersistentCalls": Fields{"m_Calls": []Fields{
+			{"m_MethodName": "AddAndShowMapUpdateOverlay", "m_Arguments": Fields{"m_StringArgument": ref}}}}}}}}
+		n := len(e.Nodes) + 1
+		e.Nodes = append(e.Nodes, Node{Object: Object{"EventNode", nil}, Under: 1, To: e.Nodes[1].To, Events: []Object{{"GenericEventComponent", Fields{"flag": "place"}}}})
+		e.Nodes[1].To = []int{n}
+	}
+	open(&b.Episodes[0], "mill")
+	last := &b.Episodes[1]
+	last.Nodes = append(last.Nodes, Node{Object: Object{"ReplyNode", Fields{"textContent": "d1/yes"}}, Under: 1, To: last.Nodes[1].To})
+	last.Nodes[1].To = []int{len(last.Nodes)}
+	open(last, "pond")
+	return b
+}

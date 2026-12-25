@@ -291,6 +291,11 @@ func (e *Engine) scan() {
 			pics[s] = true
 		}
 	}
+	for _, p := range e.AllPlaces() {
+		for _, s := range p.Pictures {
+			pics[s] = true
+		}
+	}
 	e.pics, e.sounds = slices.Sorted(maps.Keys(pics)), slices.Sorted(maps.Keys(sounds))
 }
 
@@ -616,6 +621,7 @@ func (e *Engine) step(b []byte, target string, vars story.Vars) (story.Turn, []s
 	if !s.S {
 		s.K = len(s.H)
 	}
+	e.keepsPlaces(s)
 	m := &machine{e: e, ep: &e.eps[s.E], s: s}
 	if name, _ := vars[story.ReaderName].(string); s.N == "" {
 		s.N = trimName(story.FirstName(name))

@@ -1,5 +1,7 @@
 package unitytest
 
+import "math"
+
 // Ref is a reference to an object: File 0 is the same file, n the nth
 // external.
 type Ref struct {
@@ -110,6 +112,12 @@ type Sprite struct {
 	Rect, TextureRect [4]float32
 	Texture           Ref
 	Unity             string
+	Border            [4]float32 // left, bottom, right and top
+	// Mesh is, but in Unity 2017.4, the corners of its triangles, across and
+	// up from its middle in units of 100 pixels, for one with no Texture,
+	// and Tint their colour.
+	Mesh []float32
+	Tint [4]uint8
 }
 
 // Bytes is the sprite's data.
@@ -123,8 +131,8 @@ func (s Sprite) Bytes() []byte {
 	old, late := s.Unity == "2017.4", s.Unity == "2022.3"
 	w.Str(s.Name)
 	rect(s.Rect)
-	w.F32(0).F32(0)                // offset
-	rect([4]float32{})             // border
+	w.F32(0).F32(0) // offset
+	rect(s.Border)
 	w.F32(100).F32(0.5).F32(0.5)   // pixels to units, pivot
 	w.U32(1).U8(1).Align()         // extrude, polygon
 	w.Raw(make([]byte, 16)).U64(7) // render data key
@@ -134,13 +142,17 @@ func (s Sprite) Bytes() []byte {
 	if !old {
 		w.I32(1).PPtr(Ref{}).Str("mask") // secondary textures
 	}
-	w.I32(1).Raw(make([]byte, 48))    // submeshes
-	w.Bytes([]byte{0, 1, 2, 2, 1, 0}) // index buffer
-	if old {
-		w.U32(3) // current channels
+	if s.Mesh != nil {
+		s.mesh(&w)
+	} else {
+		w.I32(1).Raw(make([]byte, 48))              // submeshes
+		w.Bytes([]byte("\x00\x01\x02\x02\x01\x00")) // index buffer
+		if old {
+			w.U32(3) // current channels
+		}
+		w.U32(4).I32(2).Raw(make([]byte, 8)) // vertex count, channels
+		w.Bytes(make([]byte, 20))
 	}
-	w.U32(4).I32(2).Raw(make([]byte, 8)) // vertex count, channels
-	w.Bytes(make([]byte, 20))
 	if !old {
 		w.I32(1).Raw(make([]byte, 64)) // bind poses
 	}
@@ -159,6 +171,39 @@ func (s Sprite) Bytes() []byte {
 	return w.Out()
 }
 
+// mesh writes the sprite's Mesh: one submesh, and its vertices' places
+// and colours.
+func (s Sprite) mesh(w *W) {
+	n := len(s.Mesh) / 2
+	w.I32(1).U32(0).U32(uint32(n)).Raw(make([]byte, 40))
+	var index, vertices W
+	for i := range n {
+		index.U16(uint16(i))
+		vertices.F32(s.Mesh[2*i]).F32(s.Mesh[2*i+1]).F32(0).Raw(s.Tint[:])
+	}
+	w.Bytes(index.Out())
+	w.U32(uint32(n)).I32(4).Raw([]byte{0, 0, 0, 3}).Raw(make([]byte, 8)).Raw([]byte{0, 12, 2, 4})
+	w.Bytes(vertices.Out())
+}
+
+// Canvas is the data of a canvas that is on, on game object on, of the
+// mode and order.
+func Canvas(on Ref, mode int32, order int16) []byte {
+	var w W
+	return w.PPtr(on).U8(1).Align().I32(mode).Raw(make([]byte, 20)).U16(uint16(order)).U8(0).Out()
+}
+
+// Camera is the data of a camera on game object on, whose colour where
+// nothing is is back, and which sees view degrees.
+func Camera(on Ref, back [4]float32, view float32) []byte {
+	var w W
+	w.PPtr(on).U8(1).Align().I32(2)
+	for _, v := range back {
+		w.F32(v)
+	}
+	return w.Raw(make([]byte, 88)).F32(view).Raw(make([]byte, 60)).Out()
+}
+
 // Transform is a Transform's data: its game object, its children's
 // transforms and its parent's. Rect adds the rest of a RectTransform,
 // whose class is 224, with its Anchors, least and most, all in the middle
@@ -169,12 +214,14 @@ type Transform struct {
 	Father     Ref
 	Rect       bool
 	Anchors    []float32
+	Turn       float64 // how far it is turned to the left, in degrees
 }
 
 // Bytes is the transform's data.
 func (t Transform) Bytes() []byte {
 	var w W
-	w.PPtr(t.GameObject).F32(0).F32(0).F32(0).F32(1).F32(0).F32(0).F32(0).F32(1).F32(1).F32(1)
+	half := t.Turn * math.Pi / 360
+	w.PPtr(t.GameObject).F32(0).F32(0).F32(float32(math.Sin(half))).F32(float32(math.Cos(half))).F32(0).F32(0).F32(0).F32(1).F32(1).F32(1)
 	w.I32(int32(len(t.Children)))
 	for _, c := range t.Children {
 		w.PPtr(c)

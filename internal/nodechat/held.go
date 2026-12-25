@@ -83,8 +83,10 @@ func (m *machine) sent(who int, x *Media) {
 	}
 }
 
-// quiet does what of calls changes the profiles with no line.
+// quiet does what of calls changes the profiles, or opens a place on the
+// map, with no line.
 func (m *machine) quiet(calls []Call) {
+	m.place(calls)
 	for _, c := range calls {
 		switch c.Method {
 		case "SetPackageViaContainer", "RemovePackageViaContainer":

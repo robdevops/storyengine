@@ -30,12 +30,12 @@ func TestContacts(t *testing.T) {
 	one, two := a.done(), b.done()
 	one.Events = map[string][]Call{"put": {call("SetPackageViaContainer", -1, 2), call("SetPackageViaContainer", -1, 5)}}
 	two.Events = map[string][]Call{"open": {call("SetCharacterProfilePublic", 0, -1), call("RemovePackageViaContainer", -1, 5)}}
-	pic := func(id int64) map[string]File { return map[string]File{"": {Pic: Pic{"a", 0, id}}} }
+	pic := func(id int64) map[string]File { return map[string]File{"": {Pic: Pic{File: "a", ID: id}}} }
 	media := []Media{{Ref: "gate", Title: "The gate", Kind: MediaPicture, Files: pic(1)}, {Ref: "mine", Kind: MediaPicture, Files: pic(2)},
 		{Ref: "note", Kind: MediaStory, Head: "A note", Text: "Tea at four"}, {Ref: "mood", Kind: MediaMotto, Text: "Out walking"},
 		{Ref: "face", Kind: MediaProfile, Files: pic(3)}, {Ref: "gone", Kind: MediaPicture, Files: pic(4)}, {Ref: "path", Kind: MediaPicture, Who: 1, Files: pic(5)}}
 	e, err := New(&Game{Episodes: []Episode{one, two}, Media: media,
-		People: []Person{{Ref: "al", Name: "Alice", Status: "At home", Face: Pic{"a", 0, 9}}, {Ref: "bo", Name: "Bob", Status: "Busy", Face: Pic{"a", 0, 8}}}},
+		People: []Person{{Ref: "al", Name: "Alice", Status: "At home", Face: Pic{File: "a", ID: 9}}, {Ref: "bo", Name: "Bob", Status: "Busy", Face: Pic{File: "a", ID: 8}}}},
 		Options{Text: func(s string) (string, bool) { return s, s != "" }, Picture: func(p Pic) string { return string(rune('0' + p.ID)) }})
 	if err != nil {
 		t.Fatal(err)

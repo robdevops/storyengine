@@ -2,6 +2,7 @@ package nodechat_test
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -319,7 +320,7 @@ func TestSideThings(t *testing.T) {
 		{Name: "photo", In: 4, Parts: []nct.Object{image(0), shaped}},
 		{Name: "frame", In: 4, Parts: []nct.Object{image(0), shaped}},
 		{Name: "note", In: 6, Parts: []nct.Object{image(2)}},
-		{Name: "whole", In: 6, Over: true, Parts: []nct.Object{image(1)}},
+		{Name: "whole", In: 6, Over: true, Turn: 90, Parts: []nct.Object{image(1)}},
 		{Name: "hidden", In: 4, Off: true, Parts: []nct.Object{image(2), shaped}},
 	}}, {Name: "Page", Things: []nct.Thing{
 		{Name: "stands", Parts: []nct.Object{part("NumberReceiver", nct.Fields{"targetEvents": []nct.Fields{
@@ -352,12 +353,20 @@ func TestSideThings(t *testing.T) {
 	if n[2].Pick != nil || n[3].Pick != nil {
 		t.Errorf("a setup whose right thing isn't there: %+v; pictures: %+v", n[2].Pick, n[3].Pick)
 	}
-	var pics []int64
+	var pics []nodechat.Pic
 	for _, i := range n[3].Shows {
-		pics = append(pics, g.Media[i].Files[""].Pic.ID)
+		p := g.Media[i].Files[""].Pic
+		pics = append(pics, nodechat.Pic{ID: p.ID, Turn: p.Turn})
 	}
-	if !slices.Equal(pics, []int64{int64(first), int64(first + 1)}) {
-		t.Errorf("pictures %v, want %d and the next", pics, first)
+	if !slices.Equal(pics, []nodechat.Pic{{ID: int64(first)}, {ID: int64(first + 1), Turn: 1}}) {
+		t.Errorf("pictures and their turns %v, want %d and the next, turned", pics, first)
+	}
+	// The same package read again is the same, its media in the same order.
+	for range 5 {
+		again, err := nodechat.Read(open(t, b.FS()))
+		if err != nil || !reflect.DeepEqual(again, g) {
+			t.Fatalf("read again: %v, %+v, want %+v", err, again, g)
+		}
 	}
 	var pages []string
 	for _, m := range g.Media {
@@ -367,6 +376,67 @@ func TestSideThings(t *testing.T) {
 	}
 	if want := []string{"page one: page/title page/waits", "page two: page/title page/ready"}; !slices.Equal(pages, want) {
 		t.Errorf("pages %q, want %q", pages, want)
+	}
+}
+
+// TestReadMap: a build's map is read from its scene, with the places the
+// story opens alone, and drawn with those open: the canvases in order,
+// each mark as one looked at, and what an open place takes away gone.
+func TestReadMap(t *testing.T) {
+	b, l := open(t, nct.WithMap().FS())
+	g, err := nodechat.Read(b, l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.Map == nil || len(g.Notes) > 0 {
+		t.Fatalf("map %v, notes %v", g.Map, g.Notes)
+	}
+	var refs []string
+	for _, p := range g.Map.Places {
+		refs = append(refs, p.Ref)
+	}
+	if !slices.Equal(refs, []string{"mill", "pond"}) || len(g.Map.Places[0].Pics) != 2 {
+		t.Errorf("places %+v", g.Map.Places)
+	}
+	kinds := func(open ...string) (out string) {
+		for _, d := range g.Map.Draw(open) {
+			switch {
+			case d.Mesh != nil:
+				out += "m"
+			case d.Border[0] > 0:
+				out += "g"
+			default:
+				out += "h"
+			}
+		}
+		return out
+	}
+	if a, b, c := kinds(), kinds("mill"), kinds("pond", "mill"); a != "gh" || b != "ghm" || c != "gmm" || kinds("mill") != b {
+		t.Errorf("drawn %q, %q, %q", a, b, c)
+	}
+	// Marks half a unit square, their lower middles at the places, and the
+	// edge.
+	x0, y0, x1, y1 := g.Map.Frame()
+	if e := 2.5 / 16; x0 != -1.25-e || y0 != -1-e || x1 != 1.25+e || y1 != 1.5+e {
+		t.Errorf("frame %v %v %v %v", x0, y0, x1, y1)
+	}
+	// Seen from 1.4 or so, the marks are between their two sizes.
+	d := g.Map.Draw([]string{"pond"})[1]
+	if w := d.W * d.At[0]; w <= 0.25 || w >= 0.5 || d.At[2] != 1-w/2 || d.At[5] != -1 {
+		t.Errorf("a mark %v by %v at %v", d.W, d.H, d.At)
+	}
+
+	s := nct.WithMap()
+	s.Sides = nil
+	b, l = open(t, s.FS())
+	if g, err := nodechat.Read(b, l); err != nil || g.Map != nil {
+		t.Errorf("with no scene: %v", err)
+	}
+	s = nct.WithMap()
+	s.Sides[0].Things[6].Parts = nil // its camera
+	b, l = open(t, s.FS())
+	if g, err := nodechat.Read(b, l); err != nil || g.Map != nil || len(g.Notes) != 1 {
+		t.Errorf("with no camera: %v %+v", err, g.Notes)
 	}
 }
 
@@ -400,7 +470,7 @@ func TestAlbum(t *testing.T) {
 			{Name: "handler", Parts: []nct.Object{part("PageHandler", nct.Fields{"turned": nct.Ref{Thing: 3, Part: 1}})}},
 			{Name: "counts", Parts: []nct.Object{part("NumberReceiver", nct.Fields{"targetEvents": []nct.Fields{
 				{"reference": last, "genericEvent": event(call(nct.Ref{Thing: 1, Part: 1}, "CallEvent", 1, nil))}}})}},
-			{Name: "row", Parts: []nct.Object{part("ScrollRect", nct.Fields{"m_Content": nct.Ref{Thing: 5, Part: nct.PartPlace}}),
+			{Name: "row", Parts: []nct.Object{part("ScrollRect", nct.Fields{"m_Content": nct.Ref{Thing: 5, Part: nct.PartRect}}),
 				part("Pager", nct.Fields{"onPage": event(call(nct.Ref{Thing: 2, Part: 1}, "Turned", 2, nct.Fields{"m_ObjectArgument": pager}))})}},
 			{Name: "content", In: 4},
 		}

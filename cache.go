@@ -27,7 +27,7 @@ type cacheRevisions struct {
 	unity, twee, graph, waypoints, ink, android int
 }
 
-var readerCacheRevisions = cacheRevisions{unity: 44, twee: 3, ink: 13, android: 8}
+var readerCacheRevisions = cacheRevisions{unity: 46, twee: 3, ink: 13, android: 8}
 
 func (r cacheRevisions) reader(engine variantEngine) int {
 	switch engine {
@@ -182,10 +182,13 @@ func cachedReadsLeft(path, key string, vs []variant) ([]read, []slimNeed) {
 		if bytes.Equal(x.Engine, nodesConf) {
 			// A chat story of node graphs (unitynodes.go): built again
 			// from the package too.
-			if v.readerEngine() != unityEngine || !x.Picture || x.Map || x.Macros {
+			if v.readerEngine() != unityEngine || !x.Picture || x.Macros {
 				return nil, nil
 			}
 			st.Engine = lazyNodes(v)
+			if x.Map {
+				st.Map = &unityMap{v.unity, st.Engine}
+			}
 			st.Picture, st.Videos, st.Sound = nodesPicture(v), nodesVideos(v), nodesSound(v)
 			reads[i] = read{st: st}
 			continue

@@ -2542,6 +2542,22 @@ profile is public (`publicProfile`, `SetCharacterProfilePublic`), and
 goes with `RemovePackageViaContainer`. A rewind takes them back to what
 they were there.
 
+**Map.** A place is opened by an event's or a call's `AddMapSpot`,
+`OnlyAddMapUpdate` or `AddAndShowMapUpdateOverlay`, which names it. The
+main scene's `MapState` names the map's scene (`mapSceneToLoad`), whose
+`MapManager` has the places (`mapSpots`), each with its `reference`,
+`spotName`, `detailTextContent`, `spotPos` and `mapPictures`; one that
+the story never opens is left out. The map is drawn from that scene
+alone, seen from above by `mapCamera`: its canvases that stand in the
+world, in their order, with their `Image`s (stretched, sliced or tiled)
+and `SVGImageCustom`s (a sprite's own mesh and colours); then a copy of
+the mark (`spotButtonPool`'s `prefab`) for each open place, as it is once
+looked at. What a place's `additionalReferenceEvents` turn on or off, or
+fade, is so once it is open. The picture takes in every place, open or
+not, so that it never tells of more to come by growing. A map whose
+scene, camera or mark can't be read is left out, with a note in
+`storyengine check -v`.
+
 **Videos.** A video in a message, a call or a profile is posted as one,
 from one of two places the build names for it: the package's
 `StreamingAssets`, or a folder `media` in the game's folder, beside the
@@ -2605,7 +2621,7 @@ app's own sound.
 |---|---|
 | the player's name | their first name in the chat, else typed |
 | a number to call, a contact to add, a word to find | typed; case and spaces don't matter. After a wrong one it can be skipped: at once where the story has no answer of its own to it, else after three |
-| several things to look at | a choice of "Look at item 1", 2…, and "Go on" once the game allows it |
+| several things to look at | a choice of each by its name ("Lamp"), or "Look at item 1" where it has none, and "Go on" once the game allows it |
 | several cameras to look through | a choice of "View 1", 2…, each posting its video as often as it is picked, and "Go on"; the one the story waits for, or "Go on", ends it. On Telegram, one post whose video changes in place ([below](#cameras-in-one-post)) |
 | anything drawn, dragged, searched for in a picture or timed | passed, with the line "Puzzle skipped." |
 
@@ -2628,6 +2644,11 @@ had to show at them. More is read from such scenes:
   any other line keeps its own message, as does one too long for a
   caption. Of a picture and one laid over it past its edges, the one on
   top is posted. A text laid over a picture is left out.
+- *Things to look at in a picture.* A thing the story calls by a
+  character's name has the name the story gives them; the names of the
+  others are storyengine's own, for the few words it knows
+  (`internal/nodechat/spotwords.go`). A picture the scene shows turned is
+  posted turned too.
 - *Photos on pages.* Where a scene ends once the reader comes to the last
   of its pages, the photos on them are posted at once, each once, as the
   fewest galleries the chat takes. The words on the pages, in order, are

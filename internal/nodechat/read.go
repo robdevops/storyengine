@@ -235,6 +235,7 @@ func Read(b *unity.Build, l *layout.Layouts) (*Game, error) {
 		return nil, ErrNone
 	}
 	r.sides(man.key.f, files)
+	r.places(man.key.f, files)
 	return r.g, nil
 }
 
@@ -324,7 +325,7 @@ func pic(f *unity.SFile, p unity.PPtr) Pic {
 	if p.Null() {
 		return Pic{}
 	}
-	return Pic{f.Name, p.FileID, p.PathID}
+	return Pic{File: f.Name, Index: p.FileID, ID: p.PathID}
 }
 
 // None reports that there is no picture.

@@ -31,9 +31,15 @@ var keepTexts = map[string]string{
 func (p *play) linesLeft() int {
 	n := 0
 	for _, l := range p.Lines {
-		if l != keepTexts["profile"] && l != keepTexts["evidence"] {
-			n++
+		if l == keepTexts["profile"] || l == keepTexts["evidence"] {
+			continue
 		}
+		if _, _, pic := lineParts(l); pic != "" {
+			if ok, _, _ := mapLineOf(pic); ok {
+				continue
+			}
+		}
+		n++
 	}
 	return n
 }
@@ -172,28 +178,39 @@ func keeperOf(st *story.Story) story.Keeper {
 // contactNamed is the place in people of the one called name: exactly,
 // or else the single contact with a word of the name starting so; if none, the reason.
 func contactNamed(people []story.Contact, name string) (int, string) {
-	name = strings.ToLower(unquote(name))
-	var some []int
+	names := make([]string, len(people))
 	for i, x := range people {
-		full := strings.ToLower(x.Name)
+		names[i] = x.Name
+	}
+	i, some := oneNamed(names, name)
+	switch {
+	case i >= 0:
+		return i, ""
+	case len(some) == 0:
+		return 0, "You know nobody by that name yet. /story profile lists your contacts."
+	}
+	return 0, "Which one: " + strings.Join(some, ", ") + "?"
+}
+
+// oneNamed is the place in names of name: exactly, or else the only one
+// with a word that starts so; -1 if no one name fits, with all that do.
+func oneNamed(names []string, name string) (int, []string) {
+	name = strings.ToLower(unquote(name))
+	at := -1
+	var some []string
+	for i, x := range names {
+		full := strings.ToLower(x)
 		if full == name {
-			return i, ""
+			return i, nil
 		}
 		if strings.Contains(" "+full, " "+name) {
-			some = append(some, i)
+			at, some = i, append(some, x)
 		}
 	}
-	switch len(some) {
-	case 0:
-		return 0, "You know nobody by that name yet. /story profile lists your contacts."
-	case 1:
-		return some[0], ""
+	if len(some) == 1 {
+		return at, nil
 	}
-	var names []string
-	for _, i := range some {
-		names = append(names, people[i].Name)
-	}
-	return 0, "Which one: " + strings.Join(names, ", ") + "?"
+	return -1, some
 }
 
 // profilesText lists the contacts, with how many things each has given.

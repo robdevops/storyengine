@@ -92,6 +92,7 @@ type Game struct {
 	Dates map[string]int
 	// Online is where the app gets the media its package lacks.
 	Online Online
+	Map    *Map // of the places the story opens, nil for none
 	// Notes count what the reader passed over.
 	Notes map[string]int
 }
@@ -253,11 +254,13 @@ type Person struct {
 	Public bool
 }
 
-// Pic is a sprite of the build: the file its reference is from.
+// Pic is a sprite of the build: the file its reference is from, and how
+// many quarter turns to the left it is shown at.
 type Pic struct {
 	File  string
 	Index int32
 	ID    int64
+	Turn  int
 }
 
 // MediaKind is what a media package holds, as the game numbers them.
@@ -332,4 +335,11 @@ func (e *Episode) Path(name string) int {
 		}
 	}
 	return -1
+}
+
+// Marks are numbers to draw on a picture turned Turn quarter turns to the
+// left, each At how far from its left and top, as parts of its size.
+type Marks struct {
+	Turn int
+	At   [][2]float64
 }

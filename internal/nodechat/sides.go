@@ -1,6 +1,7 @@
 package nodechat
 
 import (
+	"math"
 	"slices"
 	"strings"
 
@@ -408,6 +409,7 @@ func (g *shown) pictures(x unity.Object, deep int) {
 			}
 			if over, _ := g.s.image(y); over >= 0 {
 				i = over
+				g.s.turned(i, r)
 			}
 		}
 		g.add(i, false)
@@ -415,6 +417,15 @@ func (g *shown) pictures(x unity.Object, deep int) {
 	for _, y := range under {
 		g.pictures(y, deep+1)
 	}
+}
+
+// turned keeps that media i is a picture that r shows turned.
+func (s *side) turned(i int, r *unity.UIRect) {
+	files := s.r.g.Media[i].Files
+	f := files[""]
+	turns := math.Atan2(float64(r.Rotation[2]), float64(r.Rotation[3])) * 4 / math.Pi
+	f.Pic.Turn = (int(math.Round(turns)) + 4) % 4
+	files[""] = f
 }
 
 // list is all of it. A picture beside a video or sound is only what that
