@@ -737,3 +737,27 @@ func TestSwapsKept(t *testing.T) {
 		t.Errorf("%d kept, from %d", len(ch.Swaps), ch.Swaps[0].Tag)
 	}
 }
+
+// TestSwapCutOff: a restart while a press's picture is drawn leaves the
+// post as it is shown, so the same press after it draws it.
+func TestSwapCutOff(t *testing.T) {
+	r := newSwapRig(t)
+	r.c.tool(storyTool, map[string]string{"args": "map"}, r.context(true))
+	r.s.mapRenders.Wait()
+	ops := r.ops()
+	m := ops[len(ops)-1]
+	data, _, n, _ := swapOf(r.data(m, "📍 A. The mill"))
+	gate := make(chan struct{})
+	r.s.mu.Lock()
+	ch := r.s.chats[aliceDM]
+	r.s.swapTo(aliceDM, &ch.Swaps[len(ch.Swaps)-1], data, n, func() addon.Op { <-gate; return addon.Op{} }) // unlocks
+	r.restart(nil)
+	close(gate)
+	for !engineReady(r.s.stories[r.playOf(aliceDM).Story].Engine) {
+		time.Sleep(time.Millisecond)
+	}
+	r.ops()
+	if o := r.tap(m, "📍 A. The mill"); o.Post != m.ID {
+		t.Errorf("changed %s of %s", o.Post, m.ID)
+	}
+}

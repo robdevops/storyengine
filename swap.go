@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"slices"
@@ -27,9 +28,15 @@ import (
 
 // swapPost is a post whose content its buttons swap, as it is now.
 type swapPost struct {
-	Tag  int    `json:"tag"`            // its number in the chat, in its buttons' data
-	Post string `json:"post"`           // the post op
-	What string `json:"what,omitempty"` // what is shown, by its button's data; "" for the map itself
+	Tag  int    `json:"tag"`  // its number in the chat, in its buttons' data
+	Post string `json:"post"` // the post op
+	swapShown
+	next *swapShown // what is being drawn for it, nil for nothing
+}
+
+// swapShown is what a swap post shows.
+type swapShown struct {
+	What string `json:"what,omitempty"` // by its button's data; "" for the map itself
 	N    int    `json:"n,omitempty"`    // which of its pictures or pages, from 0
 }
 
@@ -151,11 +158,12 @@ func (ch *chat) keepSwapLocked(x swapPost) {
 // while, has it: unless the post does already, or another of its buttons
 // is pressed meanwhile. s.mu is held, and let go.
 func (s *server) swapTo(chat string, x *swapPost, what string, n int, view func() addon.Op) {
-	if x.What == what && x.N == n {
+	next := &swapShown{what, n}
+	if *cmp.Or(x.next, &x.swapShown) == *next {
 		s.mu.Unlock()
 		return
 	}
-	x.What, x.N = what, n
+	x.next = next
 	tag := x.Tag
 	s.mapRenders.Add(1)
 	s.mu.Unlock()
@@ -163,7 +171,8 @@ func (s *server) swapTo(chat string, x *swapPost, what string, n int, view func(
 		defer s.mapRenders.Done()
 		op := view()
 		s.mu.Lock()
-		if x := s.chats[chat].swapLocked(tag); x != nil && x.Post != "" && x.What == what && x.N == n {
+		if x := s.chats[chat].swapLocked(tag); x != nil && x.Post != "" && x.next == next {
+			x.swapShown, x.next = *next, nil
 			op.Op, op.Chat, op.Post = "buttons", chat, x.Post
 			s.queue(op)
 		}

@@ -88,7 +88,7 @@ func (s *server) openContacts(c *addon.Context, id string, st *story.Story, peop
 	op.Op, op.Chat, op.OnPress = "post", c.Chat, pressTool
 	s.mu.Lock()
 	post := s.queue(op)
-	ch.keepSwapLocked(swapPost{Tag: tag, Post: post, What: data})
+	ch.keepSwapLocked(swapPost{Tag: tag, Post: post, swapShown: swapShown{What: data}})
 	s.mu.Unlock()
 	s.save()
 	return post != ""
