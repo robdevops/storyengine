@@ -7,6 +7,8 @@ reader picks what happens next.
 
 To play a game's own files (`engine.js` and its JSON) in a browser instead, open [`web/player.html`](web/player.html); see [`web/README.md`](web/README.md).
 
+To write a story of your own, start with [Write a chat story](docs/AUTHORS.md).
+
 ```
 /story               list the stories, or carry on with the one you're in
 /resume, /continue   carry on with the story you're in
@@ -213,7 +215,7 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 | Format | Status | Details |
 |---|---|---|
 | [Twee](docs/FORMAT.md), the text format of Twine 1 and Tweego, with delays, choices and the rest added | Supported | [The story format](docs/FORMAT.md) |
-| Your own chat stories, in Twee (from Twine) or ink (from Inky, exported to JSON), with pictures, voice messages, videos, groups, waits, typed answers and translations | Supported by the bots; the web player has no support for it so far | [The chat format](docs/FORMAT.md#the-chat-format) |
+| Your own chat stories, in Twee (from Twine) or ink (from Inky, exported to JSON), with pictures, voice messages, videos, groups, waits, typed answers and translations | Supported, also in the [web player](web/README.md#chat-stories) | [Write a chat story](docs/AUTHORS.md), [the chat format](docs/FORMAT.md#the-chat-format) |
 | Android game packages (`.apk`, `.xapk`, `.apks`, `.apkm`, or a zip of split APKs) that keep their story in `assets/` in one of the formats below | Supported, read as they are | [Game packages](docs/FORMAT.md#game-packages) |
 | iPhone (64-bit) game packages (`.ipa`) that keep their story in Twee, waypoints or `.nge` files | Supported, read as they are, but with less of what the app's code tells than an Android one's; in the [web player](web/README.md#iphone-packages) with the look its layouts and pictures give | [iPhone packages](docs/FORMAT.md#iphone-packages) |
 | Twee story files in a package, `StoryData_XX.txt` for each language | Supported | [Game packages](docs/FORMAT.md#game-packages) |

@@ -3,8 +3,9 @@
 `player.html` plays a chat-style story game, of the kind whose Android
 package carries an `engine.js` and per-language waypoint JSON files, or,
 for older games of this kind, a Twee story (`StoryData_XX.txt`), from
-the game's own package. It also plays a Twee story of your own. It is one self-contained file: no server, no
-network, no libraries. Open it from disk (`file://`) in a current Chrome,
+the game's own package. It also plays a Twee story of your own, and a chat
+story from Twine or Inky (see Chat stories). It is a single file: no
+server, no network, no libraries. Open it from disk (`file://`) in a current Chrome,
 Firefox or Safari.
 
 A third kind, games built on a native scene engine, keep their story as
@@ -33,12 +34,14 @@ Any of these, onto the drop area or through the buttons:
   name ends in a language, `_XX` or `.XX`, is that language's story, and
   one with none is the story in one language. It plays with the
   player's own look and rules;
+- a chat story of your own (see Chat stories): its folder, a `.zip` of
+  it, or its files;
 - the videos of a Unity chat game, a `.zip` holding its `media` folder,
   once the game is open (see Unity chat games);
 - a fan translation of a MonoGame game, a `.json` fix file
   (docs/FORMAT.md), with the game's package or once the game is open.
 
-Drop the package itself. A dropped folder is left out.
+Drop the package itself. Of a dropped folder, only a chat story is read.
 
 ### iPhone packages
 
@@ -361,6 +364,61 @@ tracks (in an `.apk` they are in `res/raw/`):
   with the same random draws. A language change replays the choices made
   in the new language's story.
 - An ending offers the rewind points reached, and a restart.
+
+## Chat stories
+
+A Twee file with `format: chat`, or an ink story exported to JSON with
+that tag, plays as a chat app, by the rules of
+[the chat format](../docs/FORMAT.md#the-chat-format). For writing one, see
+[Write a chat story](../docs/AUTHORS.md). `testdata/night-garden` is a
+full example: drop that folder on the page.
+
+- **Files:** a folder, a `.zip`, or the files themselves. Of a folder,
+  media is read from its `media` folder. With several stories the player
+  asks which one, and with several languages, which language, once.
+  Translation files, `theme.json` and media can also be dropped later, on
+  the story that is open.
+- **Time is real.** Waits go on while the page is closed, and a reload
+  goes on from the same place. There is no button to skip a wait. With
+  *Delays* off in the settings, none is over 5 seconds.
+  `show countdown: on` in the story shows how long a wait has left, and
+  `show time away: on` how long the reader was gone.
+- **Answers:** a choice can be tapped, picked by its letter, or typed in
+  the reader's own words. Words that fit no single choice are not posted:
+  a line only the reader sees asks again.
+- **Going back** is offered at an ending only: to the days and
+  checkpoints passed, or to the start.
+- **Reminders** of an open question come at the story's times, 1 and 24
+  hours if it gives none, as a line in the chat, and as a notification if
+  those are on.
+- **Music** fades from one piece to the next, pauses while the page is
+  hidden, and starts at the first tap where the browser wants one. After a
+  reload, a piece that plays once starts again if it hadn't ended.
+- **Settings** open with the gear over the list of chats: *Sound*,
+  *Music* (only in a story that has some), *Notifications*, *Delays* and
+  *Theme*. Light or dark follows the device.
+- **Themes:** *Standard*, *Classic*, and the story's own, if it has a
+  `theme.json` ([its format](../docs/FORMAT.md#a-theme)); its own is the
+  one it starts with. A theme can only set what that format lists: no
+  styles, scripts or web addresses.
+- **If the story file changes** while it is being played, the play goes on
+  from the last place the new file still has.
+- **Not played:** `StoryExtras` and `StoryAfterEnd`, and of ink what
+  storyengine doesn't play.
+
+The words of the player itself are in English in every language, as in the
+rest of the player.
+
+The looks' fonts are in the page, Latin letters only: Figtree, Bricolage
+Grotesque and Inter, each under the licence at
+[openfontlicense.org](https://openfontlicense.org). The code names their
+authors. Other letters use the device's font.
+
+**In the code**, these parts lie together near the end of the page's
+script: `INKPLAY` (ink), `CHATS` (the story, no page needed), `PANEL` (the
+settings panel, which any game can open with rows of its own), `LOOKS` and
+`readTheme`, `CHATLOOK` (the screens, drawn from a small model any game
+can give) and `CS` (files, time, saving).
 
 ## App code
 
@@ -1393,8 +1451,11 @@ package it needs are read from it.
 - **A language** picked in the menu changes the screens, names and what
   comes next; messages already in a chat stay as they came.
 - A package that lacks one of these screens, or has it in another shape, is
-  refused with a message: there is no plain look for these games. Without
-  the theme, the note of a new message or the sounds it plays without them.
+  played in the player's own look for chat stories (see Chat stories),
+  with the game's own pictures, sounds and films, as far as they are there.
+  Its settings panel also has the game's languages and *Start the story
+  again*. Without the theme, the note of a new message or the sounds, the
+  game's own screens are used without them.
 
 ### Stories with a canvas for each day
 
