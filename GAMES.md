@@ -119,7 +119,8 @@ its form for a woman; and `skipped`, the classes of the puzzles passed
 rather than played. Most of its videos are not in the package: the game
 downloads them later, and storyengine doesn't. It posts them from a copy
 of the app's `media` folder put beside the package, by the names the
-package gives them. Its voice messages are Vorbis sound, shown as text.
+package gives them. Its voice messages are posted as Ogg Vorbis,
+with their subtitles.
 
 ## Playthrough results
 

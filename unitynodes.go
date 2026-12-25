@@ -5,11 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/robdevops/storyengine/internal/fsb"
 	"github.com/robdevops/storyengine/internal/nodechat"
+	"github.com/robdevops/storyengine/internal/unity"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -47,7 +51,7 @@ func nodesEngine(v variant, d *canvasData) (*nodechat.Engine, []string, error) {
 	defer done()
 	e, err := nodechat.New(d.nodes, nodechat.Options{Text: text, Lang: langs[i].code, Now: time.Now(),
 		Picture: func(p nodechat.Pic) string { return fmt.Sprintf("%s/%d/%d.png", p.File, p.Index, p.ID) },
-		Video:   nodesVideoName})
+		Video:   nodesVideoName, Sound: nodesSoundName})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -65,7 +69,7 @@ func nodesStory(v variant, d *canvasData) (*story.Story, error) {
 		Title: v.title, Start: story.EngineStart, Engine: e, EngineConf: nodesConf,
 		Passages:    map[string]*story.Passage{},
 		Checkpoints: []story.Link{{Target: story.EngineStart, Text: e.FirstLabel()}},
-		Picture:     nodesPicture(v), Videos: nodesVideos(v),
+		Picture:     nodesPicture(v), Videos: nodesVideos(v), Sound: nodesSound(v),
 	}
 	counts := e.Counts()
 	var out []string
@@ -88,6 +92,35 @@ func nodesPicture(v variant) *story.Picture {
 	data := v.unity
 	return &story.Picture{Open: func(name string) ([]byte, error) { return unityPicture(data, name) }, Slow: true}
 }
+
+// nodesSoundName names the sound clip p of the build: its file, and its
+// place in it.
+func nodesSoundName(p nodechat.Pic) string { return fmt.Sprintf("%s/%d/%d.ogg", p.File, p.Index, p.ID) }
+
+// nodesSound reads the sound clips of v's build, each put in an Ogg
+// container as it is read, its sound left as it is.
+func nodesSound(v variant) *story.Sound {
+	data := v.unity
+	return &story.Sound{Open: func(name string) ([]byte, error) {
+		rest, id := path.Split(strings.TrimSuffix(name, ".ogg"))
+		file, index := path.Split(strings.TrimSuffix(rest, "/"))
+		at, err := strconv.ParseInt(index, 10, 32)
+		if err != nil {
+			return nil, errNoClip
+		}
+		n, err := strconv.ParseInt(id, 10, 64)
+		if err != nil {
+			return nil, errNoClip
+		}
+		b, err := unityClip(data, strings.TrimSuffix(file, "/"), unity.PPtr{FileID: int32(at), PathID: n}, maxClip)
+		if err != nil {
+			return nil, err
+		}
+		return fsb.Ogg(b)
+	}}
+}
+
+var errNoClip = errors.New("no such sound clip")
 
 // lazyNodes is the lazy Engine of v on a cache hit: built again from its
 // package.

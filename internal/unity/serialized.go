@@ -50,6 +50,7 @@ const (
 	ClassTransform      = 4
 	ClassTexture2D      = 28
 	ClassTextAsset      = 49
+	ClassAudioClip      = 83
 	ClassMonoBehaviour  = 114
 	ClassMonoScript     = 115
 	ClassPlayerSettings = 129

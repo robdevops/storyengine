@@ -70,6 +70,8 @@ type Result struct {
 	// place in Lines: the clip's file in the game package. Such a line's
 	// text, perhaps "", goes with the clip.
 	Audio map[int]string `json:",omitempty"`
+	// Clips say more of a line's clip in Audio, by the same places.
+	Clips map[int]Clip `json:",omitempty"`
 	// Videos are the lines that play a video (see Video), by their place
 	// in Lines. Each line, its picture and those after it are as they are
 	// read where the video can't be shown.

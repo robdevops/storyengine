@@ -292,8 +292,12 @@ const unnamedMark = "\x1a"
 const beatMark = "\x11"
 
 // audioMark brackets the clip a line plays (story.Result's Audio), just
-// after its picture, if any (lineParts, lineAudio).
-const audioMark = "\x16"
+// after its picture, if any (lineParts, lineAudio), and what more is said
+// of it (story.Result's Clips), as JSON after a clipMark (lineClip).
+const (
+	audioMark = "\x16"
+	clipMark  = "\x00"
+)
 
 // videoMark brackets the video a line plays (story.Result's Videos), as
 // JSON, just after its clip, if any (lineVideo).
@@ -334,6 +338,11 @@ func playLines(r story.Result) []string {
 			}
 		}
 		if clip, ok := r.Audio[i]; ok {
+			if c := r.Clips[i]; c != (story.Clip{}) {
+				if b, err := json.Marshal(c); err == nil { // its control characters are escaped
+					clip += clipMark + string(b)
+				}
+			}
 			out[i] = audioMark + clip + audioMark + out[i]
 		}
 		if pic, ok := r.Pictures[i]; ok {
@@ -416,6 +425,19 @@ func lineAudio(line string) string {
 	return clip
 }
 
+// lineClip is what more is said of the clip a line as a play keeps it
+// plays (playLines): zero for a clip of which nothing is, or no clip.
+func lineClip(line string) (c story.Clip) {
+	if !strings.Contains(line, clipMark) {
+		return c
+	}
+	_, _, _, clip, _ := lineFields(line)
+	if _, j, ok := strings.Cut(clip, clipMark); !ok || json.Unmarshal([]byte(j), &c) != nil {
+		return story.Clip{}
+	}
+	return c
+}
+
 // lineVideo is the video a line as a play keeps it plays (playLines),
 // nil for none.
 func lineVideo(line string) *story.Video {
@@ -429,6 +451,13 @@ func lineVideo(line string) *story.Video {
 // lineSplit is a line as a play keeps it: its text, pace, picture,
 // clip and video, as lineParts, lineAudio and lineVideo give them.
 func lineSplit(line string) (text string, pace float64, picture, clip string, video *story.Video) {
+	text, pace, picture, clip, video = lineFields(line)
+	clip, _, _ = strings.Cut(clip, clipMark)
+	return text, pace, picture, clip, video
+}
+
+// lineFields is lineSplit, the clip with what more is said of it.
+func lineFields(line string) (text string, pace float64, picture, clip string, video *story.Video) {
 	pace = 1
 	line = strings.TrimPrefix(strings.TrimPrefix(line, pictureOfferMark), pictureDecisionMark)
 	_, line = splitPictureRequest(line)
@@ -2219,8 +2248,14 @@ func (s *server) tick(chat string) {
 		if !mapped {
 			text, mine := linePlayer(text)
 			text, sys := lineSystem(text)
+			audio, heard := addon.Audio{}, false
+			if clip != "" {
+				audio, heard = s.clipLocked(p.Story, clip)
+			}
 			if video != nil {
 				text = vid.Text
+			} else if heard {
+				text = cmp.Or(lineClip(line).Text, text)
 			}
 			text = s.voicedLocked(chat, p, text)
 			if text != "" && strings.HasPrefix(lineUnpaced(line), thoughtMark) {
@@ -2243,14 +2278,12 @@ func (s *server) tick(chat string) {
 				op.Video = video
 				p.ClipUntil = now.Add(s.clipPauseLocked(p.Story, fast, line)) // as a clip's, below
 			}
-			if clip != "" {
-				if a, ok := s.clipLocked(p.Story, clip); ok {
-					op.Audio = &a
-					// Its pause is taken now, while the clip is cached: the
-					// next passage's first line (dueFirst) waits for it even
-					// if the cache drops it, or the server restarts, first.
-					p.ClipUntil = now.Add(s.clipPauseLocked(p.Story, fast, line))
-				}
+			if heard {
+				op.Audio = &audio
+				// Its pause is taken now, while the clip is cached: the
+				// next passage's first line (dueFirst) waits for it even
+				// if the cache drops it, or the server restarts, first.
+				p.ClipUntil = now.Add(s.clipPauseLocked(p.Story, fast, line))
 			}
 			if mine && strings.TrimSpace(text) != "" {
 				if pic == "" && clip == "" && video == nil && s.openOutgoingLocked(p, line, text, p.Lines) {

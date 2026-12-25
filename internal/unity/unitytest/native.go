@@ -49,6 +49,16 @@ func BuildSettings(scenes ...string) []byte {
 	return w.I32(0).Str("version").Out()
 }
 
+// AudioClip is the data of a sound clip whose sound is size bytes from
+// offset of the file source.
+func AudioClip(name, source string, offset, size uint64) []byte {
+	var w W
+	w.Str(name).I32(0).I32(1).I32(44100).I32(16).F32(1) // load type, channels, rate, bits, length
+	w.U8(0).U8(0).Align()                               // tracker, ambisonic
+	w.I32(0).U8(1).U8(0).U8(0).Align()                  // subsound; preload, in the background, legacy 3D
+	return w.Str(source).U64(offset).U64(size).I32(1).Out()
+}
+
 // Texture is a texture of Unity 2019.1, or of the version Unity names,
 // one of 2017.4, 2019.1 and 2022.3: its pixels in data, or in the
 // resource file stream at offset off.

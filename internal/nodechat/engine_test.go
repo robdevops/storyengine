@@ -3,6 +3,7 @@ package nodechat
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -102,6 +103,48 @@ func TestVideos(t *testing.T) {
 		}
 		if got := e.Videos(); len(got) != 3 || !slices.Contains(got, want[0].File) {
 			t.Errorf("%s: its videos %q", lang, got)
+		}
+	}
+}
+
+// TestSounds: a voice message, and a call that is only sound, says what
+// it is posted as where its clip can be played, its subtitles read along
+// with it; without a reader of clips it is as it was.
+func TestSounds(t *testing.T) {
+	said := []Said{{Name: "Alice", Term: "Hello there", At: 1, To: 2}}
+	g := graph{}
+	g.add(1, starts("a"), 2)
+	g.add(1, Node{Kind: Events, Who: 1, Events: []Event{{Kind: EventMedia, Who: 0, Arg: "hum"}, {Kind: EventMedia, Who: 0, Arg: "words"}}}, 3)
+	g.add(1, Node{Kind: Callback, Flag: "ring"})
+	ep := g.done()
+	ep.Contacts = map[string]Contact{"ring": {Start: []Call{{Method: "ActivatePhoneCall", Text: "ring"}}}}
+	media := []Media{
+		{Ref: "hum", Kind: MediaAudio, Files: map[string]File{"": {Sound: Pic{"a", 0, 1}}}},
+		{Ref: "words", Kind: MediaAudio, Files: map[string]File{"": {Sound: Pic{"a", 0, 2}, Said: said}}},
+		{Ref: "ring", Kind: MediaAudio, Who: 0, Files: map[string]File{"": {Sound: Pic{"a", 0, 3}, Said: said}}},
+	}
+	for _, plays := range []bool{false, true} {
+		o := Options{Text: func(s string) (string, bool) { return s, true }, Lang: "en"}
+		var audio map[int]string
+		var clips map[int]story.Clip
+		var all []string
+		if plays {
+			o.Sound = func(p Pic) string { return fmt.Sprintf("clip%d", p.ID) }
+			audio = map[int]string{0: "clip1", 1: "clip2", 3: "clip3"}
+			clips = map[int]story.Clip{0: {Text: "**Alice:** [voice message]"}, 1: {Text: "**Alice:** [voice message]", Along: true}, 3: {Text: "Phone call: Alice", Along: true}}
+			all = []string{"clip1", "clip2", "clip3"}
+		}
+		e, err := New(&Game{Episodes: []Episode{ep}, Media: media, People: []Person{{Ref: "al", Name: "Alice"}}}, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := e.Step(nil, story.EngineStart, nil)
+		want := []string{"**Alice:** [voice message, not played here]", "**Alice:** [voice message, not played here]", "**Alice:** Hello there", "Phone call: Alice (as text)", "**Alice:** Hello there"}
+		if err != nil || len(r.Lines) < len(want) || !slices.Equal(r.Lines[:len(want)], want) || !maps.Equal(r.Audio, audio) || !maps.Equal(r.Clips, clips) {
+			t.Errorf("plays %t: %q, audio %v, clips %+v, %v", plays, r.Lines, r.Audio, r.Clips, err)
+		}
+		if _, got := e.Assets(); !slices.Equal(got, all) {
+			t.Errorf("plays %t: its sounds %q", plays, got)
 		}
 	}
 }

@@ -47,6 +47,9 @@ type Options struct {
 	Picture func(Pic) string
 	// Video names a file's video, for Result.Videos; nil plays none.
 	Video func(File) string
+	// Sound names a sound clip of the build, for Result.Audio; nil plays
+	// none.
+	Sound func(Pic) string
 	// Now is when the story is played, for the dates its texts name.
 	Now time.Time
 }
@@ -62,6 +65,7 @@ type Engine struct {
 	media  map[string]int
 	asked  map[string]bool // the nodes a condition asks of, as CHAPTER_ID
 	pics   []string
+	sounds []string
 }
 
 // episode is what the engine works out of an Episode.
@@ -269,15 +273,20 @@ func (n *Node) first() int {
 // contact is what callback n asks of the program.
 func (ep *episode) contact(n *Node) Contact { return ep.Contacts[n.Flag] }
 
-// scan lists the pictures the story can show.
+// scan lists the pictures the story can show, and the sound clips it can
+// play.
 func (e *Engine) scan() {
-	seen := map[string]bool{}
+	pics, sounds := map[string]bool{}, map[string]bool{}
 	for _, m := range e.g.Media {
-		if s := e.picture(e.fileOf(&m).Pic); s != "" {
-			seen[s] = true
+		f := e.fileOf(&m)
+		if s := e.picture(f.Pic); s != "" {
+			pics[s] = true
+		}
+		if s := e.sound(f.Sound); s != "" {
+			sounds[s] = true
 		}
 	}
-	e.pics = slices.Sorted(maps.Keys(seen))
+	e.pics, e.sounds = slices.Sorted(maps.Keys(pics)), slices.Sorted(maps.Keys(sounds))
 }
 
 func (e *Engine) picture(p Pic) string {
@@ -336,15 +345,12 @@ func (e *Engine) Videos() []string {
 	return slices.Sorted(maps.Keys(seen))
 }
 
-// Sounds is how many sound clips the story has in its language.
-func (e *Engine) Sounds() int {
-	seen := map[Pic]bool{}
-	for i := range e.g.Media {
-		if s := e.fileOf(&e.g.Media[i]).Sound; !s.None() {
-			seen[s] = true
-		}
+// sound names a sound clip, "" for none.
+func (e *Engine) sound(p Pic) string {
+	if p.None() || e.o.Sound == nil {
+		return ""
 	}
-	return len(seen)
+	return e.o.Sound(p)
 }
 
 // state is a play as Step gives and takes it.
@@ -517,7 +523,9 @@ func (e *Engine) Endings() []string { return []string{Ending} }
 func (e *Engine) Sites() []string { return slices.Clone(e.sites) }
 
 // Assets are the media packages' pictures.
-func (e *Engine) Assets() (pictures, sounds []string) { return slices.Clone(e.pics), nil }
+func (e *Engine) Assets() (pictures, sounds []string) {
+	return slices.Clone(e.pics), slices.Clone(e.sounds)
+}
 
 // Carry is state b, saved by any build, on this one: exact on the same
 // graph, or between chapters; else at is its chapter's start.

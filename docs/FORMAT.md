@@ -337,7 +337,7 @@ caption is posted with "**You**:", as their lines are, in every story.
 its line, the rest of the line, perhaps none, its caption: the clip is
 posted as a voice message, on its own, before any question, and the
 next line waits as long as it plays, up to a minute. A clip that is no
-MP3, or is over 2 MB, is not posted, its caption posted alone, and the
+MP3 or Ogg Vorbis file, or is over 2 MB, is not posted, its caption posted alone, and the
 log says so. A story with no package, or whose package has no sounds,
 posts each such line as its text alone, and `storyengine check` counts
 them.
@@ -2147,10 +2147,24 @@ own plays the one in the build's default language.
   once the bot has fetched the one before, and none are kept. One the bot has yet to fetch when storyengine restarts
   is posted without the video.
 
-**Voice messages** and calls that are only sound are text: a line says
-so, and their subtitles are posted at their pace. Unity keeps their
-sound as Vorbis in its own container, and storyengine sends MP3 only and
-doesn't convert.
+**Voice messages** and calls that are only sound are posted as the
+app's own sound.
+
+- Unity keeps each as Vorbis in a container of its own (FSB5). As one is
+  posted, storyengine puts the same sound in an Ogg container: nothing is
+  encoded again, and no file is written.
+- signalbot must be new enough to take Ogg audio. It sends the clip as a
+  voice message on Telegram, Signal and Discord, and as a file on Slack.
+  Whether it plays there is up to each network's apps: some expect
+  another sound format in Ogg.
+- Its subtitles are posted after it at their pace, without waiting for it
+  to end, so the story can be followed where it doesn't play.
+- With an older signalbot, or for a clip over 2 MB or one that can't be
+  read, the line says there is a voice message, and its subtitles follow.
+  The log says why. Clips are read for mono sound at 44.1 kHz of the
+  qualities seen so far; `storyengine check` counts any others.
+- A slim copy made before storyengine sent these has no sound in it: make
+  it again from the full package.
 
 **Puzzles.**
 
@@ -2171,7 +2185,8 @@ of a range the game picks at random from.
 
 `storyengine check` counts each kind of node, chat and puzzle, what was
 left out, the videos in the package, in the `media` folder and in
-neither, and the voice messages. It shows none of the game's text.
+neither, and the voice messages, with how many of those can't be read.
+It shows none of the game's text.
 
 ## Compiled ink packages
 

@@ -78,7 +78,7 @@ var classes = []class{
 	{"CharacterMottoContainer", "", fields(kStr, "headline", "motto")},
 	{"Subtitle", "-", slices.Concat(fields(kStr, "nameRef", "subtitleRef"), fields(kFloat, "startTime", "endTime"))},
 	{"SubtitleHolder", "", of(kList, "Subtitle", "eventList")},
-	{"Video", "-", slices.Concat(fields(kStr, "videoUrl"), fields(kRef, "thumbnail", "subtitle"), fields(kBool, "forcedStreamingAssets"))},
+	{"Video", "-", slices.Concat(fields(kStr, "videoUrl"), fields(kRef, "thumbnail", "subtitle", "audioClip"), fields(kBool, "forcedStreamingAssets"))},
 	{"VideoLanguage", "-", slices.Concat(fields(kStr, "langCode"), of(kStruct, "Video", "target"))},
 	{"VideoLanguages", "-", slices.Concat(of(kList, "VideoLanguage", "targets"), of(kStruct, "Video", "defaultTarget"))},
 	{"VideoHolder", "", of(kStruct, "VideoLanguages", "languageTargets")},
@@ -203,6 +203,9 @@ func game() []byte {
 	return a.Bytes()
 }
 
+// ClassClip is the Class of a sound clip.
+const ClassClip = "AudioClip"
+
 // Fields are an object's values by field: a string, bool, int, float64,
 // Ref, []Ref, Fields or []Fields. One not given is empty.
 type Fields map[string]any
@@ -211,7 +214,8 @@ type Fields map[string]any
 // episode, of this number from 1. The zero Ref is none.
 type Ref struct{ Shared, Node int }
 
-// Object is a script object.
+// Object is a script object, or one of ClassClip: a sound clip, whose
+// Fields are its "source", "offset" and "size".
 type Object struct {
 	Class  string
 	Fields Fields
@@ -337,6 +341,13 @@ func (b Build) FS() unitytest.FS {
 	}
 	sh := unitytest.File{Unity: sct.Unity, Externals: []string{scripts}}
 	for i, o := range all {
+		if o.Class == ClassClip {
+			source, _ := o.Fields["source"].(string)
+			offset, _ := o.Fields["offset"].(int)
+			size, _ := o.Fields["size"].(int)
+			sh.Add(int64(i+1), 83, unitytest.AudioClip("", source, uint64(offset), uint64(size)))
+			continue
+		}
 		sh.Add(int64(i+1), 114, component(0, o, false))
 	}
 	out := unitytest.FS{managers: gm.Bytes(), scripts: sc.Bytes(), shared: sh.Bytes()}

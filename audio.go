@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/robdevops/signalbot/addon"
+	"github.com/robdevops/storyengine/internal/fsb"
 )
 
 // A story's sound clips (story.Sound, its <<audio>> lines) are posted as
@@ -16,8 +17,9 @@ import (
 // reaches a line, the clips of the next pictureAhead lines are read, and
 // kept in a small cache. A tick whose line's clip is still being read
 // looks again each pictureRetry, up to picturePatience, then posts the
-// line's caption alone. A clip is posted only if it is an MP3 of at most
-// maxClip; else its caption is posted alone, and the log says why.
+// line's caption alone. A clip is posted only if it is an MP3 or Ogg
+// Vorbis file of at most maxClip; else its caption is posted alone, and
+// the log says why. An Ogg one is posted only by a bot that takes it.
 const (
 	maxClip     = 2 << 20 // the bot's cap
 	clipsKept   = 8
@@ -42,6 +44,15 @@ type clipCache struct {
 type clip struct {
 	audio  *addon.Audio
 	length time.Duration
+}
+
+// oggType is an Ogg clip's MIME type.
+const oggType = "audio/ogg"
+
+// clipTaken is whether c can be posted by the bot as it is now: there is
+// a clip, and the bot takes its format.
+func (s *server) clipTaken(c clip) bool {
+	return c.audio != nil && (c.audio.MimeType != oggType || s.srv != nil && s.srv.Ogg())
 }
 
 // soundLocked is story id's clip reader, or nil. s.mu is held.
@@ -131,16 +142,24 @@ func (s *server) loadClipLocked(id, name string) {
 }
 
 // clipOf is story id's clip as posted, from b and err as Open gave
-// them. Its audio is nil when the read failed, b is over maxClip or is
-// no MP3; the log then says why.
+// them. Its audio is nil when the read failed, or b is over maxClip or is
+// neither an MP3 nor Ogg Vorbis; the log then says why.
 func (s *server) clipOf(id string, b []byte, err error) clip {
 	switch {
 	case err != nil:
 		s.log.Printf("story %s: a clip can't be read (%s): its line is posted without it", id, errKind(err))
 	case len(b) > maxClip:
 		s.log.Printf("story %s: a clip is over %d MB: its line is posted without it", id, maxClip>>20)
+	case fsb.IsOgg(b) && fsb.Duration(b) > 0:
+		if s.srv == nil || !s.srv.Ogg() {
+			s.log.Printf("story %s: a clip is Ogg audio, which this signalbot doesn't take: its line is posted without it", id)
+		}
+		return clip{
+			audio:  &addon.Audio{Data: base64.StdEncoding.EncodeToString(b), MimeType: oggType},
+			length: fsb.Duration(b),
+		}
 	case !isMP3(b) || mp3Duration(b) == 0:
-		s.log.Printf("story %s: a clip isn't an MP3: its line is posted without it", id)
+		s.log.Printf("story %s: a clip is no MP3 or Ogg Vorbis file: its line is posted without it", id)
 	default:
 		return clip{
 			audio:  &addon.Audio{Data: base64.StdEncoding.EncodeToString(b), MimeType: "audio/mpeg"},
@@ -178,7 +197,7 @@ func (s *server) clipLocked(id, name string) (addon.Audio, bool) {
 	}
 	cc.order = slices.DeleteFunc(cc.order, func(k string) bool { return k == key })
 	cc.order = append(cc.order, key)
-	if c.audio == nil {
+	if !s.clipTaken(c) {
 		return addon.Audio{}, false
 	}
 	return *c.audio, true
@@ -187,11 +206,11 @@ func (s *server) clipLocked(id, name string) (addon.Audio, bool) {
 // clipPauseLocked is the least wait after line, in story id, for its
 // clip or video to play: its length, at most maxClipWait, by STORY_SPEED,
 // in fast mode at most fastDelay, as a beat is; 0 for a line with none,
-// or one not posted. s.mu is held.
+// one not posted, or one the next lines are read along with. s.mu is held.
 func (s *server) clipPauseLocked(id string, fast bool, line string) time.Duration {
 	length := s.videoLengthLocked(id, line)
-	if name := lineAudio(line); name != "" {
-		if c, ok := s.clips.kept[id+"\x00"+name]; ok && c.audio != nil {
+	if name := lineAudio(line); name != "" && !lineClip(line).Along {
+		if c, ok := s.clips.kept[id+"\x00"+name]; ok && s.clipTaken(c) {
 			length = max(length, c.length)
 		}
 	}

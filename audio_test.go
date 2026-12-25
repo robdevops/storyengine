@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/robdevops/signalbot/addon"
+	"github.com/robdevops/storyengine/internal/fsb"
+	"github.com/robdevops/storyengine/internal/fsb/fsbtest"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -209,7 +211,7 @@ func TestAudioOp(t *testing.T) {
 	}
 }
 
-// TestAudioRefused: a clip over 2 MB, one that isn't an MP3, or one that
+// TestAudioRefused: a clip over 2 MB, one that no MP3 or Ogg, or one that
 // can't be read is left out: its caption is posted alone, and the log
 // says why; a clip alone posts nothing.
 func TestAudioRefused(t *testing.T) {
@@ -221,9 +223,9 @@ func TestAudioRefused(t *testing.T) {
 		log string
 	}{
 		"over 2 MB": {b: big, log: "over 2 MB"},
-		"not mp3":   {b: []byte("RIFF\x00\x00\x00\x00WAVEfmt "), log: "isn't an MP3"},
-		"adts aac":  {b: frames([]byte{0xff, 0xf1, 0x50, 0x80}, 200, 20), log: "isn't an MP3"},
-		"tag only":  {b: id3(100, false), log: "isn't an MP3"},
+		"not mp3":   {b: []byte("RIFF\x00\x00\x00\x00WAVEfmt "), log: "no MP3 or Ogg"},
+		"adts aac":  {b: frames([]byte{0xff, 0xf1, 0x50, 0x80}, 200, 20), log: "no MP3 or Ogg"},
+		"tag only":  {b: id3(100, false), log: "no MP3 or Ogg"},
 		"unread":    {err: errors.New("broken"), log: "can't be read"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -524,6 +526,54 @@ func TestClipCache(t *testing.T) {
 	}
 }
 
+// TestOggClip: an Ogg clip is posted as one, its line saying what it
+// says when it is played, to a bot that takes them, and the line after it
+// waits for it unless read along with it; to another bot the line is as
+// it was without a clip.
+func TestOggClip(t *testing.T) {
+	const samples = 20 * 44100
+	ogg, err := fsb.Ogg(fsbtest.Clip(fsbtest.Setup, samples, fsbtest.Packets(samples/1024+2, 50)...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const length = 20 * time.Second
+	for _, c := range []struct{ takes, along bool }{{false, false}, {true, false}, {true, true}} {
+		r := newRig(t, nil)
+		r.caps = addon.Capability{Ogg: c.takes}
+		st := engineStory("Chat", oneTurn{&chainEngine{version: 1}, story.Result{Lines: []string{"**Alice:** Hi", "**Alice:** (a clip, not played)", "**Alice:** After"},
+			Audio: map[int]string{1: "hum"}, Clips: map[int]story.Clip{1: {Text: "**Alice:** (a clip)", Along: c.along}}, End: true}})
+		st.Plain = ""
+		st.Sound = &story.Sound{Open: func(string) ([]byte, error) { return ogg, nil }}
+		r.restartWith(map[string]*story.Story{"chat": st})
+		r.story("chat", bobChat, bob, true)
+		all, when := r.playClips(2 * time.Minute)
+		var ops []outboxOp
+		var at []time.Duration
+		for i, o := range all {
+			if o.Op == "post" {
+				ops, at = append(ops, o), append(at, when[i])
+			}
+		}
+		text := "**Alice:** (a clip, not played)"
+		if c.takes {
+			text = "**Alice:** (a clip)"
+		}
+		if got := postsOf(ops); len(got) < 3 || !slices.Equal(got[:3], []string{"**Alice:** Hi", text, "**Alice:** After"}) {
+			t.Fatalf("%+v: posted %q", c, got)
+		}
+		a := ops[1].Audio
+		if c.takes != (a != nil) || a != nil && (a.MimeType != "audio/ogg" || a.Data != base64.StdEncoding.EncodeToString(ogg)) {
+			t.Errorf("%+v: its audio: %t", c, a != nil)
+		}
+		if gap := at[2] - at[1]; gap >= length != (c.takes && !c.along) {
+			t.Errorf("%+v: the next line came %v after it", c, gap)
+		}
+		if strings.Contains(r.logs.String(), "doesn't take") == c.takes {
+			t.Errorf("%+v: log %s", c, r.logs)
+		}
+	}
+}
+
 // TestAudioMark: a line's clip is kept beside its picture, pace, beat
 // and player mark, read back by lineAudio, and kept out of the text
 // lineParts gives; a line with a clip is no system line.
@@ -531,6 +581,7 @@ func TestAudioMark(t *testing.T) {
 	r := story.Result{
 		Lines:    []string{"Listen.", "", "Look.", "[Alice is dozing]", "Plain."},
 		Audio:    map[int]string{0: "a.mp3", 1: "b.mp3", 3: "c.mp3"},
+		Clips:    map[int]story.Clip{0: {Text: "Heard \x16 \x00 it.", Along: true}},
 		Pictures: map[int]string{0: "a.png"},
 		Player:   map[int]bool{0: true},
 		Pace:     []float64{2, 1, 1, 1, 1},
@@ -548,6 +599,9 @@ func TestAudioMark(t *testing.T) {
 		if text != want.text || pic != want.pic || lineAudio(lines[i]) != want.clip {
 			t.Errorf("line %d: %q, %q, %q; want %+v", i, text, pic, lineAudio(lines[i]), want)
 		}
+	}
+	if lineClip(lines[0]) != r.Clips[0] || lineClip(lines[1]) != (story.Clip{}) || lineClip(lines[2]) != (story.Clip{}) {
+		t.Errorf("clips: %+v, %+v", lineClip(lines[0]), lineClip(lines[1]))
 	}
 	if _, pace, _ := lineParts(lines[0]); pace != 2 || !playerLine(lines[0]) {
 		t.Errorf("pace %v, player %v", pace, playerLine(lines[0]))

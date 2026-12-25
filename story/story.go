@@ -263,6 +263,16 @@ type Sound struct {
 	Open func(name string) ([]byte, error)
 }
 
+// Clip is what a line whose sound clip can be left out says of it.
+type Clip struct {
+	// Text is the line's text when the clip is posted, in place of its
+	// own; "" keeps that.
+	Text string `json:"t,omitempty"`
+	// Along is set if the lines after it are read along with it, as its
+	// subtitles: they don't wait for it.
+	Along bool `json:"a,omitempty"`
+}
+
 // Videos reads the videos an Engine's lines play (Result's Videos): Open
 // reads the video named, of at most most bytes, whole into memory. It is
 // called anew each time, so a video put in place since is found. Its
