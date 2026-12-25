@@ -307,11 +307,11 @@ func TestPlaceNamed(t *testing.T) {
 // TestPlaceMapFails: a map that can't be drawn doesn't stop the story.
 func TestPlaceMapFails(t *testing.T) {
 	r := placesRig(t)
-	r.begin(t)
 	r.s.mu.Lock()
 	m := r.s.stories[r.english()].Map.(*unityMap)
-	m.data = filepath.Join(r.dir, "gone.apk") + "!data.unity3d"
+	m.data = filepath.Join(r.dir, "gone.apk") + "!data.unity3d" // before a render reads it
 	r.s.mu.Unlock()
+	r.begin(t)
 	posted, _ := r.inkMapPlay(10)
 	if len(posted) == 0 || posted[len(posted)-1] != "_[Choices]_" || slices.ContainsFunc(posted, func(s string) bool { return strings.HasPrefix(s, "🗺") }) {
 		t.Errorf("posted %q", posted)
