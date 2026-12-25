@@ -262,3 +262,38 @@ func TestChatBack(t *testing.T) {
 		t.Error("an old ending's button works in a play")
 	}
 }
+
+// A chat story's question left unanswered is reminded of by who asked it,
+// in a private chat or a group, in the story's language, at the times any
+// story's is, or the story's own; not with "reminders: off".
+func TestChatReminders(t *testing.T) {
+	day := []time.Duration{time.Hour, 23 * time.Hour}
+	for _, c := range []struct {
+		name, file, set, chat, want string
+		at                          []time.Duration
+	}{
+		{"private", "garden_en.twee", "", "[chat Alice]", "_[Alice is waiting for you]_", day},
+		{"group", "garden_en.twee", "", "[group Team: Bob, Alice]", "_[Alice is waiting for you]_", day},
+		{"no language in the name", "garden.twee", "", "[chat Alice]", "_[Alice is waiting for you]_", day},
+		{"German", "garden_de.twee", "", "[chat Alice]", "_[Alice wartet auf dich]_", day},
+		{"a day is the bot's window", "garden_en.twee", "reminders: 1h, 24h", "[chat Alice]", "_[Alice is waiting for you]_", day},
+		{"its own times", "garden_en.twee", "reminders: 6h, 20m,45m", "[chat Alice]", "_[Alice is waiting for you]_", []time.Duration{20 * time.Minute, 45 * time.Minute, 6 * time.Hour}},
+		{"past the window", "garden_en.twee", "reminders: 2h, 3d", "[chat Alice]", "_[Alice is waiting for you]_", []time.Duration{2 * time.Hour}},
+		{"no lengths", "garden_en.twee", "reminders: 1h, soon", "[chat Alice]", "_[Alice is waiting for you]_", day},
+		{"off", "garden_en.twee", "reminders: off", "[chat Alice]", "", nil},
+	} {
+		r := chatRig(t, c.file, ":: StoryTitle\nGarden\n\n:: StorySettings\nformat: chat\n"+c.set+"\n\n:: Start\n"+c.chat+"\nAlice: Well?\n[[Yes|Two]]\n[[No|Two]]\n\n:: Two\n[ending Done]\n", nil)
+		r.story("garden", aliceDM, alice, true)
+		r.clock.advance(time.Minute)
+		r.ops()
+		q := r.askedAt(aliceDM)
+		for _, d := range c.at {
+			got, _ := r.until(q.Add(d - time.Second))
+			wantPosts(t, fmt.Sprint(c.name, ", before ", d), got)
+			got, _ = r.until(q.Add(d))
+			wantPosts(t, fmt.Sprint(c.name, ", at ", d), got, c.want)
+		}
+		got, _ := r.until(q.Add(100 * time.Hour))
+		wantPosts(t, c.name+", after the last", got)
+	}
+}

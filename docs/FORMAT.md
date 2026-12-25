@@ -1446,11 +1446,13 @@ Me: Go and see. I'll stay on the line.
 | `[delay 8s]` | A wait. From 30 seconds, in a private chat, it shows `[Alice is busy]` (below) |
 | `[Alice is asleep 8h]` | A status of your own, shown while it waits: any words that end in a length. In a private chat, a plain `[delay …]` says "is busy" by itself; in a group, write `[Alice is busy 25m]` |
 | `[Alice is offline]`, `[Alice is busy]` | A status with no length: shown, with no wait, in a private chat or a group |
-| `[day Day 2, evening]` | A new day, shown |
+| `[day Day 2, evening]` | A new day, shown, and a checkpoint of that name |
 | `[time 21:14]`, `[later 3h]` | Sets the story's own clock, or moves it on, with no wait. Waits move it too. The bots don't show the clock |
 | `[question Did you have the key?]` | A question, shown over the choices below it |
 | `[ask pet Name the hedgehog]` | Asks for a typed answer, kept in `$pet` (in ink, `pet`) |
-| `[checkpoint Day 2]` | A place an ending can go back to |
+| `[music chase.mp3]`, `[music chase.mp3 once]` | From here on, this music plays, over and over; or once, and then the music before it again |
+| `[music off]` | No music from here on |
+| `[checkpoint The gate]` | One more place an ending can go back to |
 | `[ending Still on: Nobody found out.]` | An ending: its title, and its last words, if any |
 
 - **Lengths** are `5s`, `20m`, `3h`, `1h30m`, `1d`, up to 30 days.
@@ -1469,16 +1471,37 @@ Me: Go and see. I'll stay on the line.
   in its place. Square brackets in a typed answer become round ones.
 - **An end with no `[ending]` line** counts as an ending of its own only
   if the story has no `[ending]` line at all.
-- In Twee, everything else in this file that isn't about who speaks still
-  works: variables, `<<if>>`, links that wait, `StoryCheckpoints`,
-  `StoryEndings`. `StorySpeakers` and `default speaker` are ignored.
+- **Every day is a checkpoint**, with no line for it, so an ending of a
+  three-day story offers each later day. The opening day makes none:
+  starting again is always offered. `[checkpoint …]` adds others, for
+  example before the last decision. Right before or after a `[day …]`
+  line, it only gives that day's checkpoint another name.
+- **Reminders** follow an unanswered question, at 1 hour and at 24, in a
+  group too. They name the last speaker, using the story's language:
+  `[Alice is waiting for you]`. `reminders` (below) gives other times, or
+  none.
+- In Twee, most of the rest of this file still works: variables,
+  `<<if>>`, links that wait, `StoryCheckpoints`, `StoryEndings`,
+  `StoryExtras`, `StoryAfterEnd`. What bracket lines do instead is
+  ignored: `StorySpeakers`, `default speaker`, `StoryBusy`,
+  `StoryBusyLong`, `StoryWaiting`, `StoryStatus`, `<<beat>>`,
+  `<<typing>>`, `<<slow>>`, `<<fast>>`, `<<img>>` and `<<audio>>`.
 
 ### Settings
 
 Lines of `StorySettings`, or tags that open an ink file. The
-others of `StorySettings`, like `kept` and `released`, work in both. All
-three are off unless `on`:
+others of `StorySettings`, like `kept` and `released`, work in both.
+The last three are off unless `on`:
 
+- `reminders: 1h, 24h`: how long after a question is asked each reminder
+  of it comes, if it is still unanswered: up to 10 lengths of a minute or
+  more, a comma between two. `reminders: off` sends none. These two times
+  are what a story with no such line has. The bots can post only within a
+  day of the reader's last message, so there the one at a day comes at 23
+  hours, and a later one not at all.
+- `music: rain.mp3`: music that plays over and over under the whole
+  story, until a `[music …]` line changes it. Music is for a player with
+  sound; the bots play none.
 - `skip delays: on`: no wait is over 5 seconds. The story's own clock
   still moves by the whole length.
 - `show countdown: on`, `show time away: on`: for a player that shows how
@@ -1500,8 +1523,8 @@ A story can also be a file in the stories folder itself, but give one
 with media its own folder, as all stories there share one `media`.
 
 - **Pictures** are PNG or JPEG files up to 2 MB, **voice messages** MP3
-  files up to 2 MB, and **videos** MP4 files, up to what the chat service
-  takes. A file missing, too large or of another kind is left out: its
+  files up to 2 MB, **music** MP3 files up to 20 MB, and **videos** MP4
+  files, up to what the chat service takes. A file missing, too large or of another kind is left out: its
   caption is posted alone, or `[picture]` if it has none, and the log
   says why. Only files in `media` are read.
 - **From Twine**, use *Build → Export As Twee* (Twine 2.4 or later). The
@@ -1604,9 +1627,9 @@ the checkpoints the play has passed, and to start again.
 
 - a word that is perhaps a misspelt keyword (`[pictrue gate.png]`), and a
   keyword with something missing after it;
-- a length that isn't one, as in `[delay 20 min]`;
+- a length that isn't one, as in `[delay 20 min]`, or in `reminders`;
 - a name before a colon that no `chat`, `group` or `joined` line has;
-- a picture, voice message or video that is missing, too large or not of
+- a picture, voice message, video or music that is missing, too large or not of
   its kind;
 - in ink, an `[ask]` whose variable isn't declared;
 - a story with no `[ending]` line, or where nobody can speak;

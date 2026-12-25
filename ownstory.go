@@ -216,6 +216,9 @@ func (m ownMedia) clip(name string) ([]byte, error) {
 // maxOwnVideo is the largest video check reads: more than any bot takes.
 const maxOwnVideo = 100 << 20
 
+// maxOwnMusic is the largest music file an author's story can have.
+const maxOwnMusic = 20 << 20
+
 // wrong is story.ChatEngine's Media: what is wrong with file, "" if
 // nothing is.
 func (m ownMedia) wrong(kind, file string) string {
@@ -223,28 +226,33 @@ func (m ownMedia) wrong(kind, file string) string {
 	switch kind {
 	case "voice":
 		most, format = maxClip, "an MP3 file"
+	case "music":
+		most, format = maxOwnMusic, "an MP3 file"
 	case "video":
 		most, format = maxOwnVideo, "an MP4 file"
 	}
 	b, err := m.read(file, most)
-	good := false
+	good, instead := false, ": its caption is posted alone"
+	if kind == "music" {
+		instead = ": it doesn't play"
+	}
 	switch {
 	case errors.Is(err, story.ErrNoVideo):
-		return "no such file in the story's media folder: its caption is posted alone"
+		return "no such file in the story's media folder" + instead
 	case errors.Is(err, story.ErrLargeVideo):
-		return fmt.Sprintf("the file is over %d MB: its caption is posted alone", most>>20)
+		return fmt.Sprintf("the file is over %d MB", most>>20) + instead
 	case err != nil:
-		return "the file can't be read: its caption is posted alone"
+		return "the file can't be read" + instead
 	case kind == "picture":
 		_, err = m.picture(file)
 		good = err == nil
-	case kind == "voice":
+	case kind == "voice" || kind == "music":
 		good = isMP3(b) && mp3Duration(b) > 0
 	default:
 		_, good = mp4Duration(b)
 	}
 	if !good {
-		return "the file isn't " + format + ": its caption is posted alone"
+		return "the file isn't " + format + instead
 	}
 	return ""
 }

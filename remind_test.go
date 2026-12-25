@@ -104,7 +104,7 @@ func TestReminderWindow(t *testing.T) {
 			var got []time.Duration
 			for r.clock.Now().Before(start.Add(3 * 24 * time.Hour)) {
 				r.s.mu.Lock()
-				due := r.s.chats[aliceDM].Play.remindAt() // what a reminder posted in this step was due at
+				due := r.s.remindAtLocked(r.s.chats[aliceDM].Play) // what a reminder posted in this step was due at
 				r.s.mu.Unlock()
 				r.clock.advance(20 * time.Minute)
 				for _, o := range r.ops() {

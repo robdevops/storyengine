@@ -2113,7 +2113,7 @@ func (s *server) armLocked(chat string, p *play) {
 	s.stopLocked(chat)
 	due := p.Due
 	if p.Open {
-		due = p.remindAt()
+		due = s.remindAtLocked(p)
 	}
 	if s.stopped || due.IsZero() || p.Paused {
 		return
@@ -2733,33 +2733,62 @@ func (s *server) dueFirst(p *play, fast bool, now time.Time, prev string) {
 const (
 	remindFirst  = time.Hour
 	remindSecond = 23 * time.Hour
-	maxReminders = 2
 )
 
 // defaultWaiting is the reminder in a story with no StoryWaiting.
 const defaultWaiting = "[Waiting for your answer.]"
 
-// remindAt is when p's next reminder of its open question is due, or zero
+// remindTimes is how long after p's question is asked each reminder of it
+// comes: a chat story's own times, one of a day brought into the posting
+// window.
+func (s *server) remindTimes(p *play) []time.Duration {
+	st := s.stories[p.Story]
+	if !chatStory(st) {
+		return []time.Duration{remindFirst, remindSecond}
+	}
+	times := slices.Clone(st.Chat.Reminders)
+	for i, d := range times {
+		if d >= postWindow && d <= 24*time.Hour {
+			times[i] = remindSecond
+		}
+	}
+	slices.Sort(times)
+	return slices.Compact(times)
+}
+
+// remindAtLocked is when p's next reminder of its open question is due, or zero
 // if none is to come: none once it is answered or the play is paused.
-func (p *play) remindAt() time.Time {
-	if !p.Open || p.Paused || p.AskedAt.IsZero() || p.Reminded >= maxReminders {
+// s.mu is held.
+func (s *server) remindAtLocked(p *play) time.Time {
+	times := s.remindTimes(p)
+	if !p.Open || p.Paused || p.AskedAt.IsZero() || p.Reminded >= len(times) {
 		return time.Time{}
 	}
-	at := p.AskedAt.Add(remindFirst)
-	if p.Reminded == 1 {
-		at = p.AskedAt.Add(remindSecond)
-	}
+	at := p.AskedAt.Add(times[p.Reminded])
 	if !at.Before(p.Active.Add(postWindow)) {
 		return time.Time{}
 	}
 	return at
 }
 
+// waitingLocked is the reminder of p's open question: its story's
+// StoryWaiting, or, in a chat story, who waits, else defaultWaiting. s.mu
+// is held.
+func (s *server) waitingLocked(p *play) string {
+	st := s.stories[p.Story]
+	if e, ok := st.Engine.(*story.ChatEngine); ok {
+		if w := e.Waiting(p.State); w != "" {
+			return "[" + w + "]"
+		}
+	}
+	return s.storyLineLocked(p, st.Wait, defaultWaiting)
+}
+
 // remindLocked posts p's next reminder of its open question, if it is
 // due by now, notifying, and arms the timer for the one after; past the
 // posting window, none is posted, nor any after it. s.mu is held.
 func (s *server) remindLocked(chat string, p *play, now time.Time) {
-	at := p.remindAt()
+	at := s.remindAtLocked(p)
 	switch {
 	case at.IsZero():
 		return
@@ -2769,15 +2798,15 @@ func (s *server) remindLocked(chat string, p *play, now time.Time) {
 	}
 	delete(s.timers, chat)
 	if !now.Before(p.Active.Add(postWindow)) { // the bot would refuse a post now
-		p.Reminded = maxReminders
+		p.Reminded = len(s.remindTimes(p))
 	} else {
 		p.Reminded++
 		// Any other that came due meanwhile, such as while the engine was
 		// down, is skipped: one reminder, not two at once.
-		for at := p.remindAt(); !at.IsZero() && !now.Before(at); at = p.remindAt() {
+		for at := s.remindAtLocked(p); !at.IsZero() && !now.Before(at); at = s.remindAtLocked(p) {
 			p.Reminded++
 		}
-		s.queueLoud(addon.Op{Op: "post", Chat: chat, Text: styled(s.storyLineLocked(p, s.stories[p.Story].Wait, defaultWaiting))})
+		s.queueLoud(addon.Op{Op: "post", Chat: chat, Text: styled(s.waitingLocked(p))})
 		s.log.Printf("story %s: a question is waiting, reminder %d", p.Story, p.Reminded)
 	}
 	s.armLocked(chat, p)
