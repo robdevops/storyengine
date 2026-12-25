@@ -383,6 +383,8 @@ func TestWebChatPlays(t *testing.T) {
 	busy("toomany", "reminders: 1m,2m,3m,4m,5m,6m,7m,8m,9m,10m,11m", "[chat Alice] / [[On|Two]] / [[Off|Two]]")
 	// choices that are pictures
 	busy("picks", "", "[chat Alice] / Alice: Which? / [[picture gate.png|Gate]] / [[Picture gate_two.jpeg|Gate]] / [[Neither|Two]] / [[picture notes.txt|Two]]\n\n:: Gate / Me: [picture gate.png] / Alice: And? / [[picture one.png: Our gate|Third]] / [[picture two.png : The pond^By the pond|Third]] / [[picture three.jpg|Third]]\n\n:: Third / Me: Our gate, please. / Alice: Good. / [[picture gate.png|Two]] / [[On|Two]]")
+	// no-break spaces, and one of no width, as an editor or a web page puts them in
+	busy("spaces", "", "[chat Alice] / Alice:\u00a0Hello / Alice:&nbsp;Hi &nbsp; there / \ufeffAlice: So / \u00a0 / \ufeff / &nbsp; / &#160; / [ask x\u00a0What?] / [ask y&nbsp;And?] / Alice: $x, $y / [profile Alice\u00a0a.png] / <<img gate.png>>Alice:\u202fHere / [[picture\u00a0gate.png\u00a0: Our gate|Two]] / [[picture\u2009gate.png|Two]]")
 	// what bracket lines do instead isn't read in a chat story
 	files["ignored.twee"] = ":: StorySettings\nformat: chat\ndefault speaker: Tom\n\n:: StoryBusy\n[Tom is out]\n\n:: StoryBusyLong\n[Tom is away]\n\n:: StoryWaiting\n[Tom waits]\n\n:: StoryStatus\nHP 3\n\n" +
 		":: StorySpeakers\nalice: Alice\n\n:: StoryExtras\n[[A note|Two]]\n\n:: StoryAfterEnd\nBye\n\n:: Start\n[chat Alice]\nAlice: One<<beat 5s>> two\n<<beat 5s>>\n<<typing 1s>>\n<<slow>>Alice: Slow<<fast>>\n" +

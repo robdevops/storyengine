@@ -804,7 +804,7 @@ func (s *Story) render(p *Passage, v Vars, seen Visits, temp Vars, prev string, 
 			return
 		}
 		if sim != nil && sim.chat != nil {
-			m := chatAskLine.FindStringSubmatch(t) // [ask pet …]
+			m := chatAskLine.FindStringSubmatch(entities(t)) // [ask pet …]
 			if marks != nil {
 				said := ""
 				if m == nil {

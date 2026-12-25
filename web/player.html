@@ -3444,7 +3444,7 @@ function tweeRender(story, p, e) {
   const own = (t) => { r.lines.push(t); r.speakers.push(null); r.said.push(false); r.pace.push(1); };
   const flush = () => {
     let who = null, marks = [];
-    if (e.chat) [marks, line] = tweeFiles(line);
+    if (e.chat) [marks, line] = tweeFiles(line.replace(/&(?:nbsp|#160|#xa0);/gi, '\u00a0')); // (a space, as any other)
     const carried = open;
     let before = open;
     let t = line.replace(/\x01(\/?)([^\x02]*)\x02/g, (m, close, nm) => {

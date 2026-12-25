@@ -315,7 +315,7 @@ func (p *tweePlay) show() (*tweeShown, error) {
 		at.lines = append(at.lines, "[checkpoint "+t+"]")
 	}
 	for _, l := range r.Lines {
-		if strings.TrimSpace(l) != "" {
+		if chatTrim(l) != "" {
 			at.lines = append(at.lines, l)
 		}
 	}

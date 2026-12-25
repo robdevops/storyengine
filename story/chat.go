@@ -131,11 +131,19 @@ const Unknown = "\x01"
 // Twee chat story shows, "picture gate.png": a character no text has.
 const chatMark = "\uFDD0"
 
+// chatSpace is a space in a line, no-break ones and the like too, as the
+// web player's \s has them; chatTrim cuts them off its ends.
+const chatSpace = `[\s\p{Z}\x{FEFF}]`
+
+func chatTrim(line string) string {
+	return strings.TrimFunc(line, func(r rune) bool { return unicode.IsSpace(r) || r == 0xFEFF })
+}
+
 var (
 	chatMarked = regexp.MustCompile(chatMark + "(picture|voice) ([^" + chatMark + "]*)" + chatMark)
 	// chatNamed is chatSpeaker for a line whose file is taken out, which
 	// can leave the name alone.
-	chatNamed = regexp.MustCompile(`^([^:\[\]]{1,40}):(?:\s+(.*))?$`)
+	chatNamed = regexp.MustCompile(`^([^:\[\]]{1,40}):(?:` + chatSpace + `+(.*))?$`)
 )
 
 // chatMacro is the mark of a macro, name and its argument rest, that
@@ -192,12 +200,12 @@ type chatEvent struct {
 const chatMe = "Me"
 
 var (
-	chatSpeaker  = regexp.MustCompile(`^([^:\[\]]{1,40}):\s+(.+)$`)
+	chatSpeaker  = regexp.MustCompile(`^([^:\[\]]{1,40}):` + chatSpace + `+(.+)$`)
 	chatLength   = regexp.MustCompile(`^(?:[0-9]+(?:\.[0-9]+)?[smhd])+$`)
 	chatTime     = regexp.MustCompile(`^([01]?[0-9]|2[0-3]):([0-5][0-9])$`)
-	chatAsk      = regexp.MustCompile(`^\$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?$`)
-	chatAskLine  = regexp.MustCompile(`^\s*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?\]\s*$`)
-	chatAskVar   = regexp.MustCompile(`^(\s*\[ask )\$`)
+	chatAsk      = regexp.MustCompile(`^\$?([A-Za-z_][A-Za-z0-9_]*)(?:` + chatSpace + `+(.+))?$`)
+	chatAskLine  = regexp.MustCompile(`^` + chatSpace + `*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:` + chatSpace + `+(.+))?\]` + chatSpace + `*$`)
+	chatAskVar   = regexp.MustCompile(`^(` + chatSpace + `*\[ask )\$`)
 	chatKeywords = []string{"picture", "voice", "video", "location", "chat", "group", "delay", "day", "time", "later",
 		"question", "ask", "checkpoint", "ending", "music", "profile"}
 )
@@ -218,10 +226,10 @@ func chatMusic(file string) bool {
 
 // chatPick is a choice that is a picture: "picture gate.png", or with a
 // caption, "picture gate.png: Our gate".
-var chatPick = regexp.MustCompile(`(?i)^picture\s+([^:\[\]]+\.(?:png|jpe?g))\s*(?::\s*(.*))?$`)
+var chatPick = regexp.MustCompile(`(?i)^picture` + chatSpace + `+([^:\[\]]+\.(?:png|jpe?g))` + chatSpace + `*(?::` + chatSpace + `*(.*))?$`)
 
 // chatFace is whose a [profile] line is, and the picture after the name.
-var chatFace = regexp.MustCompile(`(?i)^(.*\S)\s+(\S+\.(?:png|jpe?g))$`)
+var chatFace = regexp.MustCompile(`(?i)^(.*[^\s\p{Z}\x{FEFF}])` + chatSpace + `+([^\s\p{Z}\x{FEFF}]+\.(?:png|jpe?g))$`)
 
 // pickOf is the file and caption of a choice that is a picture.
 func pickOf(text string) (file, caption string, ok bool) {
@@ -261,7 +269,7 @@ func pickLabels(texts []string) []string {
 // readChat reads a line of a chat story; cast tells who can speak, and
 // chats are the groups that can have a [profile] too.
 func readChat(line string, cast func(string) bool, chats ...string) chatEvent {
-	line = strings.TrimSpace(line)
+	line = chatTrim(line)
 	if at := chatMarked.FindStringSubmatchIndex(line); at != nil && at[0] == 0 { // <<img gate.png>>, <<audio steps.mp3>>
 		e := chatEvent{kind: line[at[2]:at[3]], file: line[at[4]:at[5]], text: strings.TrimSpace(line[at[1]:])}
 		if m := chatNamed.FindStringSubmatch(e.text); m != nil {
