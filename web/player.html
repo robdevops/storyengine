@@ -16473,7 +16473,7 @@ async function uniStart(kept, lang) {
   const S = (UC.S = kept || { v: 1, s: undefined, now: 0, at: Date.now(), log: {}, read: {}, talk: {}, pics: {}, prof: {}, state: {} }); S.lang = lang;
   const P = (UC.P = UC.E.play(S.s)); if (S.s) { P.now = P.last = S.now; UC.from = S.at - S.now; } else { UC.from = Date.now(); P.begin(); }
   S.s = P.s; UC.on = true; UC.view = { at: "list" }; UC.shut = false;
-  uniScreen(); $("#start").hidden = true; $("#app").hidden = true; uniTick(); uniShow();
+  UC.opened = Date.now(); UC.news = null; uniScreen(); $("#start").hidden = true; $("#app").hidden = true; uniTick(); uniShow();
 }
 function uniStop(again) {
   if (UC.on) uniKeep(true);
@@ -16497,7 +16497,7 @@ function uniTick() {
     dirty = true; const end = P.step(p); uniLines();
     if (end) { if (P.chapter()) { UC.S.s = P.s; P.begin(); uniChapter(); } else uniEnd(); }
   }
-  if (dirty) uniKeep();
+  if (dirty) uniKeep(); uniNews();
   const p = P.next(); uniDraw();
   if (p && !UC.call) { const [, typing] = P.times(p, P.node(p.q[0].n)), t = uniNow(), at = P.s.p.filter((q) => q.q.length).map((q) => { const ty = P.times(q, P.node(q.q[0].n))[1]; return q.due - ty > t ? q.due - ty : q.due; }).reduce((a, c) => Math.min(a, c)); void typing; UC.timer = setTimeout(uniTick, Math.max(15, Math.min(at - t, 3600e3))); }
 }
@@ -16514,9 +16514,16 @@ function uniLines() {
     if (x.profile != null) { uniProfile(x); continue; }
     if (!k) { (S.hold || (S.hold = [])).push(e); continue; } // (of no chat: put in the next that goes on)
     for (const h of S.hold || []) uniPut(k, h); S.hold = null;
-    uniPut(k, e);
+    uniPut(k, e); if (document.hidden && e.at >= UC.opened && (x.call ? !x.dialled : !(e.v || e.me)) && !l.some((y) => y.skip && y.k === x.k)) (UC.news || (UC.news = [])).push({ k, e, w: x.who, call: x.call });
     if (x.call) { S.log[k][S.log[k].length - 1].m = UC.st.game.media.indexOf(x.call); if (!document.hidden && UC.V && UC.V.phone && Date.now() - e.at < 60000 && $("#start").hidden) uniCallStarts(x, k); }
   }
+}
+// The browser's notification of what has just come while the page was hidden: who wrote and what, as its own
+// note of a message has it, or who calls, with the game's own words for that. A click opens the chat.
+function uniNews() {
+  const all = UC.news || []; UC.news = null; if (!all.length) return; const { k, w } = all[all.length - 1], S = UC.S, was = NT.open, c = UC.V && UC.V.phone;
+  notifyLines(all.filter((x) => x.k === k && x.w === w).map((x) => ({ who: uniName(w) || uniTitle(k), text: x.call ? (c && uniText(x.call.kind === "video" ? c.v.videoPhonecallText : c.v.regularPhonecallText)) || "\u2026" : uniShort(x.e) })));
+  const n = NT.open; if (n && n !== was) { const back = n.onclick; n.onclick = () => { back(); if (UC.on && UC.S === S && S.log[k] && !UC.call) { uniShut(true); uniOpen(k); } }; }
 }
 function uniPut(k, e) {
   const S = UC.S, P = UC.P, c = P.ep.chats.get(k), q = S.talk[k] || (S.talk[k] = {}); if (c) { q.g = q.g || c.group; q.h = q.h || c.hidden; if (!(q.w >= 0) || q.g !== true) q.w = c.partner >= 0 ? c.partner : q.w; if (c.partners.length) q.all = c.partners; }
@@ -16708,6 +16715,7 @@ function uniAfter() {
 function uniSize() { if (!UC.on || !UC.frame) return; const w = innerWidth, h = innerHeight, tall = h / w >= 1.2, W = tall ? w : Math.round(h * 9 / 16); UC.frame.style.width = W + "px"; if (UC.ui) UC.ui.stale(); }
 function uniShow() { if (!UC.on) return; if (UC.day) return dayShow(); UC.box.hidden = !$("#start").hidden; if (document.hidden) uniKeep(true); else { if (UC.view.at === "chat" && !UC.box.hidden) UC.S.read[UC.view.k] = (UC.S.log[UC.view.k] || []).length; uniTick(); } }
 const uniRow = (sh) => (title, cls, bs) => { sh.appendChild(el("h2", null, title)); const d = el("div", cls); for (const [t, f, c] of bs) { const b = el("button", "btn" + (c ? " " + c : ""), t); b.addEventListener("click", f); d.appendChild(b); } sh.appendChild(d); };
+const uniNotify = (row, again) => { const on = notifyMode() !== "off"; row("Notifications", "seg", [["Notifications: " + (on ? "on" : "off"), () => { setNotifyMode(on ? "off" : "grouped", true); again(); }, on ? "on" : ""]]); }; // (the player's own switch: a game's menu has none)
 function uniMenu() {
   if (UC.day) return dayMenu();
   const sh = $("#sheet"); sh.textContent = ""; const now = UC.P.next(), wait = now && now.due - uniNow();
@@ -16715,6 +16723,7 @@ function uniMenu() {
   if (wait > 20000) row("Next message in " + (wait > 5400e3 ? Math.round(wait / 3600e3) + " hours" : Math.max(1, Math.round(wait / 60000)) + " min"), "list", [["Skip the wait", () => { UC.from -= UC.P.next().due - uniNow(); closeMenu(); uniTick(); }]]);
   if (UC.langs.length > 1) row("Language", "seg", UC.langs.map((l) => [uniLangName(l) + " (" + l + ")", async () => { closeMenu(); uniKeep(true); await uniStart(UC.S, l); uniKeep(); }, l === UC.lang ? "on" : ""]));
   row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => { prefs.sound = !prefs.sound; savePrefs(); if (!prefs.sound) uniQuiet(); uniMenu(); }, prefs.sound ? "on" : ""]]);
+  uniNotify(row, uniMenu);
   row("Game files", "list", [["Load different files", () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")],
     ["Reset progress", async () => { closeMenu(); if (!(await confirmBox("Erase all progress in this story and start again?", "Reset", null, true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); }, "danger"]]);
   const c = el("button", "btn close", "Close"); c.addEventListener("click", closeMenu); sh.appendChild(c); $("#menu").hidden = false;

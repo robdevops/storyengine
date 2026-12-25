@@ -1392,6 +1392,14 @@ package it needs are read from it.
   is asked for in the player's own form.
 - **A language** picked in the menu changes the screens, names and what
   comes next; messages already in a chat stay as they came.
+- **Notifications** (see above) are off until turned on in the player's
+  menu. One names who wrote and gives the message, or, for a picture and
+  the like, the game's own words for it; an incoming call has the
+  caller's name and the game's words for a call. When several come at
+  once it is of the last one's chat and sender. Notes that a level was
+  passed, what such a level leaves, and the news of a profile or a group
+  give none. A click opens the chat; a call that came while the page was
+  hidden waits there, to be tapped.
 - A package that lacks one of these screens, or has it in another shape, is
   refused with a message: there is no plain look for these games. Without
   the theme, the note of a new message or the sounds it plays without them.
