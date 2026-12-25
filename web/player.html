@@ -16382,7 +16382,7 @@ const NODES = (() => {
   }
 
   class Engine {
-    // o: {text(term), lang, now: a Date, live: calls and videos are the page's to play, not lines}
+    // o: {text(term), lang, now(): a Date, live: calls and videos are the page's to play, not lines}
     constructor(g, o) {
       this.g = g; this.o = o; this.media = new Map(); this.asked = new Set();
       g.media.forEach((m, i) => { if (m.ref && !this.media.has(m.ref)) this.media.set(m.ref, i); });
@@ -16513,7 +16513,7 @@ const NODES = (() => {
       const a = t.trim();
       if (a.startsWith("{\u2642}")) { const [him, her, both] = cut(a.slice(3), "{\u2640}"); t = both && this.has("woman") ? her : him; }
       for (const k of this.e.g.marks) t = t.split(k).join(this.s.n || this.ours(SAY.you));
-      for (const k of Object.keys(this.e.g.dates).sort().reverse()) if (t.includes(k)) { const d = this.e.o.now, x = new Date(Date.UTC(d.getFullYear(), d.getMonth() + this.e.g.dates[k], 1)); t = t.split(k).join(String(x.getUTCMonth() + 1).padStart(2, "0") + "/" + x.getUTCFullYear()); }
+      for (const k of Object.keys(this.e.g.dates).sort().reverse()) if (t.includes(k)) { const d = this.e.o.now(), x = new Date(Date.UTC(d.getFullYear(), d.getMonth() + this.e.g.dates[k], 1)); t = t.split(k).join(String(x.getUTCMonth() + 1).padStart(2, "0") + "/" + x.getUTCFullYear()); }
       t = t.replace(/<sprite name="([0-9A-Za-z]+)[^">]*">/g, (m, n) => emoji(n)).replace(/[ \t]*<br *\/?>[ \t]*/g, "\n")
         .replace(/<\/?(?:nobr|b|i|u|s|color|size|link|sprite|font|mark|align|indent|line-height|material|alpha|cspace|voffset|sub|sup|noparse|marking)(?:[= ][^>]*)?>/g, "");
       return t.replace(/[ \t]+/g, " ").trim();
@@ -17773,7 +17773,7 @@ async function uniTexts() { const t = JSON.parse(await UC.files.get("uni/lang/" 
 async function uniStart(kept, lang) {
   if (UC.st.days) return dayStart(kept, lang);
   uniStop(true); UC.snd = new UniSounds(UC.b, UC.tables || {}); UC.snd.awake = uniTune; lang = uniPick(lang); CHATWORDS.use(lang); await uniTexts();
-  UC.E = new NODES.Engine(UC.st.game, { text: UC.term, lang, now: new Date(), live: true, words: UC.st.scene ? null : CHATWORDS.own, shown: (ref) => !!UC.side && UC.side.all.some((L) => L.kind === "desktop") && !!(UC.side.eps[UC.P.s.e] || { first: new Set() }).first.has(ref) });
+  UC.E = new NODES.Engine(UC.st.game, { text: UC.term, lang, now: () => new Date(), live: true, words: UC.st.scene ? null : CHATWORDS.own, shown: (ref) => !!UC.side && UC.side.all.some((L) => L.kind === "desktop") && !!(UC.side.eps[UC.P.s.e] || { first: new Set() }).first.has(ref) });
   const S = (UC.S = kept || { v: 1, s: undefined, now: 0, at: Date.now(), log: {}, read: {}, talk: {}, pics: {}, prof: {}, state: {} }); S.lang = lang;
   const P = (UC.P = UC.E.play(S.s)); if (S.s) { P.now = P.last = S.now; UC.from = S.at - S.now; } else { UC.from = Date.now(); P.begin(); }
   if (!S.places) S.places = uniPlaces(); uniShelfOld(); S.s = P.s; UC.on = true; UC.view = { at: "list" }; UC.shut = false; UC.placed = 0;
@@ -18646,7 +18646,7 @@ function sideSnap(A, c) {
 // The talk of a side scene: its graph, with the characters and media of the game it belongs to.
 function sideTalk(A, holder, key, extra) {
   const { b, st } = UC, g = st.game, R = new NODES.Reader(b, UC.lay), who = new Map(g.people.map((p, i) => [p.ref, i])), w = A.w; R.person = (o) => { const v = o && o.cls === "CharacterSheet" && R.decode(o); return v && who.has(v.yedName) ? who.get(v.yedName) : -1; }; R.pack = () => -1;
-  const ep = R.episode(A.f); R.holder(ep, A.f, holder.v); const E = new NODES.Engine({ ...g, episodes: [ep] }, { text: UC.term, lang: UC.lang, now: new Date(), live: true }), kept = A.saves.kept[key] || (A.saves.kept[key] = {}), by = (l, n) => (holder.v[l] || []).find((x) => x.reference === n);
+  const ep = R.episode(A.f); R.holder(ep, A.f, holder.v); const E = new NODES.Engine({ ...g, episodes: [ep] }, { text: UC.term, lang: UC.lang, now: () => new Date(), live: true }), kept = A.saves.kept[key] || (A.saves.kept[key] = {}), by = (l, n) => (holder.v[l] || []).find((x) => x.reference === n);
   const T = new SIDE.Talk(E, kept, { now: () => Date.now(), start: (n) => { const c = by("contacts", n); if (c) w.run(holder, c.onStart); }, event: (n) => { const e = by("events", n); if (e) w.run(holder, e.onEvent); }, end: (n) => { const c = by("contacts", n); if (c) w.run(holder, c.onEnd); }, ...extra });
   T.P.s.n = UC.P.s.n; T.kept = kept; T.contact = (n) => by("contacts", n);
   T.asks = () => { const c = T.at && T.at.w && T.contact(T.P.node(T.at.w - 1).flag), t = c && UC.side.T.ref(holder, c.contactOnStart); return t ? w.key(t) : ""; }; return T;

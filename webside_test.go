@@ -13,7 +13,7 @@ const node = (kind, path, links, more) => ({ kind, path, who: -1, links: links.m
 const chapter = (nodes, contacts, events) => ({ start: 0, nodes, contacts: contacts || {}, events: events || {}, names: {} });
 const game = (ep) => ({ people: [{ ref: "alice", name: "Alice", speed: 0 }, { ref: "bob", name: "Bob", speed: 0 }], media: [], marks: [], dates: {}, episodes: [ep],
   times: { perReading: 0, reading: { min: 0, max: 0 }, reaction: { min: 0, max: 0 }, own: 1, perTyping: 0, typing: { min: 0, max: 0 }, action: { min: 0, max: 0 } } });
-const engine = (ep) => new NODES.Engine(game(ep), { text: (t) => t, lang: "en", now: new Date(2025, 5, 1), live: true });
+const engine = (ep) => new NODES.Engine(game(ep), { text: (t) => t, lang: "en", now: () => new Date(2025, 5, 1), live: true });
 const all = new Map(); let ids = 0;
 const go = (name, up, on = true) => { const n = { name, on, up: up || null, kids: [], comps: [], alpha: 1, f: { name: "scene" }, id: ++ids }; if (up) up.kids.push(n); all.set(n.id, n); return n; };
 const thing = (cls, n, v, up) => { const t = { cls, up: up || [], on: true, v: v || {}, n, f: { name: "scene" }, id: ++ids }; n.comps.push(t); all.set(t.id, t); return t; };
@@ -43,6 +43,18 @@ func sideEqual(t *testing.T, got map[string]any, want string) {
 			t.Errorf("%s: %v, want %v", k, got[k], x)
 		}
 	}
+}
+
+// TestWebDates: a text's month and year are those of when it is said, not
+// of when the page made the engine.
+func TestWebDates(t *testing.T) {
+	var got map[string]any
+	webUni(t, sideStubs+`
+let day = new Date(2025, 11, 31);
+const E = new NODES.Engine({ ...game(chapter([node("chat", 0, [])])), dates: { "[date]": 1 } }, { text: (t) => t, lang: "en", now: () => day }), p = E.play(), out = { then: p.clean("Till [date]") };
+day = new Date(2026, 0, 1); out.later = p.clean("Till [date]");
+say(out);`, &got)
+	sideEqual(t, got, `{"then": "Till 01/2026", "later": "Till 02/2026"}`)
 }
 
 // TestWebSideStory: the story tells the page what a side scene can hear of
@@ -239,7 +251,7 @@ func TestWebSideHub(t *testing.T) {
 const ep = () => chapter([node("progress", 0, [1], { flag: "chat" }), node("callback", 0, [2, 3, [6, true]], { flag: "desk", arg: "lamp" }), node("chat", 0, [4], { who: 0, term: "A lamp." }), node("chat", 0, [5], { who: 0, term: "A key." }),
   node("condition", 0, [1], { op: 3, flag: "seen", arg: "+_1" }), node("condition", 0, [1], { op: 3, flag: "seen", arg: "+_1" }), node("void", 0, [7], { arg: "seen>0" }), node("chat", 0, [], { who: 0, term: "On we go." })], { desk: { cls: "GenericContactSubStateWatcher", ref: "scene:7", start: [] } });
 const play = (shown) => {
-  const E = new NODES.Engine(game(ep()), { text: (t) => t, lang: "en", now: new Date(2025, 5, 1), live: true, ...(shown ? { shown: (k) => k === "scene:7" } : {}) }), p = E.play(), run = () => { while (p.next()) p.step(p.next()); }, l = []; p.begin(); run();
+  const E = new NODES.Engine(game(ep()), { text: (t) => t, lang: "en", now: () => new Date(2025, 5, 1), live: true, ...(shown ? { shown: (k) => k === "scene:7" } : {}) }), p = E.play(), run = () => { while (p.next()) p.step(p.next()); }, l = []; p.begin(); run();
   for (let i = 0; i < 5; i++) { const o = p.offers(); l.push(o.map((x) => x.kind).join(" ")); if (!o.length) break; p.take(o[0]); run(); } return [l, p.lines.filter((x) => x.words).map((x) => x.words)];
 };
 say({ shown: play(true), plain: play(false) });`, &got)

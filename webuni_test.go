@@ -152,7 +152,7 @@ const fs = require("fs"), D = process.argv[2], blob = (p) => new Blob([fs.readFi
   // (as the player keeps them: read back from JSON)
   const g = JSON.parse(JSON.stringify(new NODES.Reader(b, lay).read())), set = NODES.tables(b, lay), langs = NODES.languages(set), plays = {}; let kept = true;
   for (const [code, raw] of langs) for (let seed = 1; seed <= 8; seed++) {
-    const E = new NODES.Engine(g, { text: NODES.lookup(JSON.parse(JSON.stringify(NODES.texts(set, raw)))), lang: code, now: new Date(2025, 5, 1) }), out = (plays[code + seed] = []); let p = E.play(), x = seed; p.begin();
+    const E = new NODES.Engine(g, { text: NODES.lookup(JSON.parse(JSON.stringify(NODES.texts(set, raw)))), lang: code, now: () => new Date(2025, 5, 1) }), out = (plays[code + seed] = []); let p = E.play(), x = seed; p.begin();
     while (out.length < 1000) {
       const r = p.go(); for (const l of p.lines) out.push([l.text, l.idle, l.typing, !!l.sys, !!l.me].join(" ")); p.lines = []; p.last = p.now;
       if (r === "end") { if (!p.chapter()) { out.push("end"); break; } out.push("next"); p.now = p.last = 0; p.begin(); continue; }
@@ -362,7 +362,7 @@ const ep = { start: 0, names: {}, contacts: { shown: { cls: "", ref: "", start: 
 const g = { media: [], people: [{ ref: "a", name: "Alice" }], marks: [], dates: {}, episodes: [ep], times: { perReading: 0, perTyping: 0, own: 1, reading: span, typing: span, reaction: span, action: span } };
 const words = { Alice: "Alice", hello: "Hello, Bob.", same: "All right.", yes: "To the mill!", no: "To the pond!", bye: "See you there." }, out = {};
 for (const live of [true, false]) for (const way of [0, 1]) {
-  const E = (UC.E = new NODES.Engine(JSON.parse(JSON.stringify(g)), { text: (x) => words[x], lang: "en", now: new Date(), live })), P = (UC.P = E.play()), S = (UC.S = { s: P.s, log: { alice: [] } }), got = [], l = (out[(live ? "page " : "text ") + way] = []);
+  const E = (UC.E = new NODES.Engine(JSON.parse(JSON.stringify(g)), { text: (x) => words[x], lang: "en", now: () => new Date(), live })), P = (UC.P = E.play()), S = (UC.S = { s: P.s, log: { alice: [] } }), got = [], l = (out[(live ? "page " : "text ") + way] = []);
   const look = () => { for (const x of P.lines.splice(0)) if (x.place) got.push(x.place + (x.quiet ? " quietly" : "")); else if (x.words) S.log.alice.push({ say: x.words }); const w = got.join() + " / " + Object.keys(uniPlaces()).join(); if (l[l.length - 1] !== w) l.push(w); };
   P.begin(); for (let i = 0, q; i < 30 && (q = P.next()); i++) { P.step(q); look(); if (!P.next()) { const o = P.offers(); if (o.length) { S.log.alice.push({ say: words[["yes", "no"][way]] }); P.take(o[way]); look(); } } }
 }
@@ -370,7 +370,7 @@ for (const live of [true, false]) for (const way of [0, 1]) {
 const fork = { start: 0, names: {}, contacts: {}, events: { mill: spot("AddMapSpot", "mill") }, nodes: [node("progress", [1], { flag: "alice", p: { partners: [0] } }), node("chat", [2], { who: 0, term: "hello" }),
   node("condition", [], { op: 2, flag: "key", links: [[3, false], [4, true]] }), node("events", [4], { events: [{ kind: "generic", arg: "mill", path: -1 }] }), node("chat", [5], { who: 0, term: "bye" }), node("chat", [], { who: 0, term: "same" })] };
 for (const key of [false, true]) {
-  const E = (UC.E = new NODES.Engine({ ...g, episodes: [fork] }, { text: (x) => words[x], lang: "en", now: new Date(), live: true })), P = (UC.P = E.play()), S = (UC.S = { s: P.s, log: { alice: [] } }), got = []; if (key) P.s.b.key = 1;
+  const E = (UC.E = new NODES.Engine({ ...g, episodes: [fork] }, { text: (x) => words[x], lang: "en", now: () => new Date(), live: true })), P = (UC.P = E.play()), S = (UC.S = { s: P.s, log: { alice: [] } }), got = []; if (key) P.s.b.key = 1;
   P.begin(); for (let i = 0, q; i < 9 && (q = P.next()); i++) { P.step(q); for (const x of P.lines.splice(0)) if (x.place) got.push(x.place); else if (x.words) S.log.alice.push({ say: x.words }); } out["check " + key] = [got.join() + " / " + Object.keys(uniPlaces()).join()];
 }
 console.log(JSON.stringify(out));`
