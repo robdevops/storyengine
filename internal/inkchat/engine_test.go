@@ -523,6 +523,33 @@ func TestJourney(t *testing.T) {
 	}
 }
 
+// A picture choice whose picture the story then writes as the player's
+// next line is posted once; the same picture later, or the other
+// speaker's, is posted again.
+func TestPictureChoiceEcho(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		after []any
+		want  int
+	}{
+		{"echo", []any{"{P} beach", "Alice = Nice beach", finish()}, 1},
+		{"no echo", []any{"Alice = Nice beach", finish()}, 1},
+		{"echo, then again", []any{"{P} beach", "{P} beach", "Alice = Nice beach", finish()}, 2},
+		{"later", []any{"Alice = Nice beach", "Bob = {P} beach", finish()}, 2},
+		{"the other's", []any{"Alice = {P} beach", finish()}, 2},
+	} {
+		e := engine(t, Options{}, tale{s: setA, root: []any{"Alice = Where?", menu{{"{P} beach", c.after}, {"Nowhere", []any{"Bob = Nowhere", finish()}}}}})
+		e = withK(e, 3)
+		n := 0
+		for _, tu := range script(t, e, 0)[1:] {
+			n += len(tu.Pictures)
+		}
+		if n != c.want {
+			t.Errorf("%s: %d pictures, want %d", c.name, n, c.want)
+		}
+	}
+}
+
 func TestPictureChoice(t *testing.T) {
 	e := withK(engine(t, mainOpts, mainTale(setA)), 3)
 	ts := script(t, e, 2)

@@ -632,7 +632,9 @@ func (e *Engine) startKept(vars story.Vars) map[string]any {
 }
 
 // play goes on from m and returns the turn and the machine it ends on.
-// first is a player picture to post first (a picture choice taken).
+// first is a player picture to post first (a picture choice taken); a
+// story that then writes the same picture as the player's next line, the
+// choice's own text, has it posted once.
 func (e *Engine) play(m *machine, first *Class) (story.Turn, *machine) {
 	var r story.Result
 	var mark *story.Mark
@@ -771,7 +773,12 @@ func (e *Engine) play(m *machine, first *Class) (story.Turn, *machine) {
 			}
 		}
 		if cl := ev.line; cl != nil {
+			echo := first != nil && cl.Player && cl.Kind == first.Kind && cl.Asset == first.Asset
+			if cl.Kind != KindTyping {
+				first = nil
+			}
 			switch {
+			case echo: // posted already
 			case ev.reply:
 				// The chat posts the choice's Reply for a message; a
 				// picture or a clip is posted as the player's.
