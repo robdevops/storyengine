@@ -469,7 +469,7 @@ licence. [Its notice](../internal/ink/LICENSE) is in the page too.
 script: `INKPLAY` (ink), `CHATWORDS` (the player's words, one table: a test
 checks each language has them all), `CHATS` (the story, no page needed), `PANEL` (the
 settings panel, which any game can open with rows of its own), `LOOKS` and
-`readSkin`, `skinSheet` (a story's style sheet, made safe), `CHATLOOK` (the screens, drawn from a small model any game
+`chatSkinRead`, `skinSheet` (a story's style sheet, made safe), `CHATLOOK` (the screens, drawn from a small model any game
 can give) and `CS` (files, time, saving).
 
 ## App code
@@ -925,7 +925,10 @@ the texts (the credits among them) are the package's own, in full.
   sets on the grip. From there the code is followed into the class's
   other methods, its inner classes, the dialog classes it shows (a
   class with `onCreateDialog`) and their view bindings (a class's own
-  static `inflate`), but not into Android's, Java's or other libraries'.
+  static `inflate`, or the `$$ViewBinder` class ButterKnife makes for
+  one, which gives it its views and listeners), but not into Android's,
+  Java's or other libraries'. A dialog none of whose buttons has a
+  listener found this way is not opened: the player's own menu is.
   Kept with it: the layouts, pictures (for each language), strings (for
   each language), colours and sounds its code names by id, the
   window style each dialog is made with (its background, whether it

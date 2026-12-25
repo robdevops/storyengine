@@ -224,3 +224,31 @@ func TestWebPickStory(t *testing.T) {
 		}
 	}
 }
+
+// TestWebAppSettings: an app's settings whose buttons get their listeners from
+// a class ButterKnife makes work, and where that class was not kept, the
+// player's own menu opens instead.
+func TestWebAppSettings(t *testing.T) {
+	var got []string
+	webPage(t, "", `
+const list = (regs, ins, ...l) => ({ regs, ins, list: l.map((o, at) => ({ at, ...o })) }), call = (op, cls, name, proto, ...r) => ({ op, r, ref: { cls, name, proto } });
+const V = "Landroid/view/View;", D = "La/Dlg;", B = "La/Dlg$$ViewBinder;", K = "Lbutterknife/ButterKnife;", F = "Lbutterknife/ButterKnife$Finder;", page = 0x7f040001, button = 0x7f0c0001;
+const code = {
+  "La/Act;": { ["h(" + V + ")V"]: list(3, 2, { op: 0x22, a: 0, ref: D }, call(0x6e, D, "show", "(Landroid/app/FragmentManager;Ljava/lang/String;)V", 0, 0, 0), { op: 0x0e }) },
+  [D]: { "onCreateDialog(Landroid/os/Bundle;)Landroid/app/Dialog;": list(5, 2, { op: 0x22, a: 0, ref: "Landroid/app/Dialog;" }, { op: 0x14, a: 1, l: page }, call(0x6e, "Landroid/view/LayoutInflater;", "inflate", "(I)" + V, 2, 1), { op: 0x0c, a: 2 }, call(0x6e, "Landroid/app/Dialog;", "setContentView", "(" + V + ")V", 0, 2),
+    call(0x6e, "Landroid/app/Dialog;", "getWindow", "()Landroid/view/Window;", 0), { op: 0x0c, a: 1 }, call(0x6e, "Landroid/view/Window;", "getDecorView", "()" + V, 1), { op: 0x0c, a: 1 }, call(0x71, K, "bind", "(Ljava/lang/Object;" + V + ")V", 3, 1), { op: 0x11, a: 0 }) },
+};
+const made = {
+  [B]: { ["bind(" + F + D + "Ljava/lang/Object;)V"]: list(7, 4, { op: 0x14, a: 0, l: button }, call(0x6e, F, "findRequiredView", "(Ljava/lang/Object;ILjava/lang/String;)" + V, 4, 6, 0, 0), { op: 0x0c, a: 1 }, { op: 0x22, a: 2, ref: "La/Dlg$$ViewBinder$1;" }, call(0x6e, V, "setOnClickListener", "(Landroid/view/View$OnClickListener;)V", 1, 2), { op: 0x0e }) },
+  "La/Dlg$$ViewBinder$1;": { ["onClick(" + V + ")V"]: list(3, 2, { op: 0x12, a: 0, l: 1 }, { op: 0x67, a: 0, ref: "La/Dlg;.pressed:Z" }, { op: 0x0e }) },
+};
+const shown = [], out = []; skdApply = (x) => shown.push(...x.fx.map((f) => f.show).filter(Boolean));
+for (const c of [code, { ...code, ...made }]) {
+  skdLoad(); SKD.set = { open: ["La/Act;", "h(" + V + ")V"], code: c, sup: {}, layouts: { [page]: { kids: [{ id: button }] } }, str: {}, raw: {}, col: {} }; SKD.act = { k: "obj", cls: "La/Act;", f: {} };
+  out.push(skdOpen() ? "settings" : "menu");
+}
+const o = shown[0].root.lis[button]; skdRun((x) => skdExec(x, o.cls, "onClick(" + V + ")V", [o, null])); return [...out, SKD.statics["La/Dlg;.pressed:Z"] ? "pressed" : "nothing"];`, &got)
+	if want := []string{"menu", "settings", "pressed"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

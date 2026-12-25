@@ -441,8 +441,8 @@ func TestWebChatSkin(t *testing.T) {
 	for _, c := range []string{"background", "panel", "text", "muted", "line", "button", "bubble", "bubble text", "mine", "mine text", "accent", "accent text", "active", "wait", "wait text"} {
 		all += "\nlight " + c + ": fff"
 	}
-	webChat(t, webCode(t, []string{"const LOOKS = {", "const LOOK_VARS = ", "const LOOK_SHAPES = ", "const SHEET = ", "function readSkin("})+`
-const out = process.argv.slice(2).map((text, i) => { const S = CHATS.stories([{ name: "a" + (text[0] === "{" ? ".json" : ".twee"), text }]).stories[0].langs[0].make(); return readSkin(S.skin, "The gate", (n, kind) => n === "tap.mp3" && kind === "sound" || n === "skin.css" && kind === "style" && i === 3); });
+	webChat(t, webCode(t, []string{"const LOOKS = {", "const LOOK_VARS = ", "const LOOK_SHAPES = ", "const SHEET = ", "function chatSkinRead("})+`
+const out = process.argv.slice(2).map((text, i) => { const S = CHATS.stories([{ name: "a" + (text[0] === "{" ? ".json" : ".twee"), text }]).stories[0].langs[0].make(); return chatSkinRead(S.skin, "The gate", (n, kind) => n === "tap.mp3" && kind === "sound" || n === "skin.css" && kind === "style" && i === 3); });
 console.log(JSON.stringify(out));`, &got, twee("skin: WhazzUp"), twee("skin: chatty\nlight mineText: #A1B2C3\ndark sky: fff"), twee("message sound: tap.mp3\ntext font: a.woff2\nbubbles: oval"),
 		twee("choice sound: tap.mp3\nlayout: log")+"\n:: Look [stylesheet]\n.a { color: red }\n", twee("layout: grid"), inkJSON, twee(all))
 	type want struct {
