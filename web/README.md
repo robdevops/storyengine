@@ -1417,6 +1417,12 @@ package it needs are read from it.
   save from before the page had a map gets the places by what its chats
   hold. A place whose card leads to the shop is left out. Where the
   story waits for the reader to look at the map, it goes on without.
+- **Themes** are picked in the player's menu, by the names the game has
+  for them: those of the game's list that are not marked premium and are
+  offered in its shop. One changes the colours, pictures and settings of
+  the screens as the game's own data says, and is kept with the save.
+  Another panel can offer them too: `uniThemes()` lists them,
+  `uniSetTheme(id)` picks one, and `uniThemeRow(row)` adds the menu's row.
 - A package that lacks one of these screens, or has it in another shape, is
   refused with a message: there is no plain look for these games. Without
   the theme, the map, the note of a new message or the sounds it plays

@@ -16619,11 +16619,20 @@ function uniScroll(n) {
     k.hook = (q, x) => { const s = x ? see.h : see.w; if (x) { if (q.h > s) q.y = 0; } else if (q.w > s) q.x = 0; };
   }
 }
-// The colours, pictures and settings of the theme the game starts with, over its plain ones.
+// The colours, pictures and settings of the theme chosen, or the one the game starts with, over its plain ones.
 function uniTheme(ui, h) {
-  const out = new Map(); for (const p of [h.v.defaultSettings, h.v.currentRealTemplate]) { const a = ui.asset(h, p); if (!a) continue; for (const l of ["colorTargets", "imageTargets", "compTargets"]) for (const q of a.v[l] || []) { const k = ui.key(a, q.callReference), v = q.target; if (k && v && (l === "colorTargets" || v.id)) out.set(k, { f: a.f, v }); } }
+  const own = uniThemes().find((t) => t.on), out = new Map(); for (const a of [ui.asset(h, h.v.defaultSettings), own ? own.a : ui.asset(h, h.v.currentRealTemplate)]) { if (!a) continue; for (const l of ["colorTargets", "imageTargets", "compTargets"]) for (const q of a.v[l] || []) { const k = ui.key(a, q.callReference), v = q.target; if (k && v && (l === "colorTargets" || v.id)) out.set(k, { f: a.f, v }); } }
   return out;
 }
+// The themes to choose from, those of the game's list that are not marked as premium or kept out of its shop:
+// {id, name, on: it is the one in use}. uniSetTheme takes the id of one, keeps it in the save and shows it.
+function uniThemes() {
+  const { ui, V, S } = UC, h = V && V.theme, l = h && ui.asset(h, h.v.themes), first = h && ui.asset(h, h.v.currentRealTemplate); if (!l || !first) return [];
+  const all = (l.v.dataList || []).map((p) => ui.asset(l, p)).filter((a) => a && !a.v.isPremium && a.v.allowInStore), at = all.find((a) => a.name === S.theme) || first;
+  return all.map((a) => ({ id: a.name, name: uniText(a.v.displayableName) || a.name, on: a === at, a }));
+}
+async function uniSetTheme(id) { const v = UC.view, S = UC.S; S.theme = id; await uniStart(S, UC.lang); if (UC.S !== S) return; UC.view = v; uniKeep(); uniDraw(); }
+function uniThemeRow(row) { const l = uniThemes(); if (l.length > 1) row("Theme", "seg", l.map((t) => [t.name, () => { closeMenu(); uniSetTheme(t.id); }, t.on ? "on" : ""])); } // (a part of a menu; row as uniRow gives)
 // Turns off each screen of the scene that its own code turns on.
 function uniOff(n) { if (n.comps.some((c) => /(UI|Manager)$/.test(c.cls) && c.cls !== "CanvasManager" && c.cls !== "GameUI")) { /* (its own) */ } if (n.get("CanvasManager") && n.up) n.show(false); for (const k of n.kids) uniOff(k); }
 
@@ -16751,7 +16760,7 @@ function uniMenu() {
   if (wait > 20000) row("Next message in " + (wait > 5400e3 ? Math.round(wait / 3600e3) + " hours" : Math.max(1, Math.round(wait / 60000)) + " min"), "list", [["Skip the wait", () => { UC.from -= UC.P.next().due - uniNow(); closeMenu(); uniTick(); }]]);
   if (UC.langs.length > 1) row("Language", "seg", UC.langs.map((l) => [uniLangName(l) + " (" + l + ")", async () => { closeMenu(); uniKeep(true); await uniStart(UC.S, l); uniKeep(); }, l === UC.lang ? "on" : ""]));
   row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => { prefs.sound = !prefs.sound; savePrefs(); if (!prefs.sound) uniQuiet(); uniMenu(); }, prefs.sound ? "on" : ""]]);
-  uniNotify(row, uniMenu); if (Object.keys(UC.S.places).length && uniMapOf()) row("Map", "list", [["Open the map", () => { closeMenu(); uniMap(); }]]);
+  uniThemeRow(row); uniNotify(row, uniMenu); if (Object.keys(UC.S.places).length && uniMapOf()) row("Map", "list", [["Open the map", () => { closeMenu(); uniMap(); }]]);
   row("Game files", "list", [["Load different files", () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")],
     ["Reset progress", async () => { closeMenu(); if (!(await confirmBox("Erase all progress in this story and start again?", "Reset", null, true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); }, "danger"]]);
   const c = el("button", "btn close", "Close"); c.addEventListener("click", closeMenu); sh.appendChild(c); $("#menu").hidden = false;

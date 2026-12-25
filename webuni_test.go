@@ -379,3 +379,26 @@ console.log(JSON.stringify(out));`
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
+
+// TestWebUniThemes checks which of a game's themes can be picked, and that
+// the one a save names, or else the game's own first one, is used over the
+// plain settings.
+func TestWebUniThemes(t *testing.T) {
+	const script = `
+const color = (key, target) => ({ callReference: key, target }), theme = (name, v) => ({ name, f: "file", v: { isPremium: false, allowInStore: true, displayableName: "name/" + name, colorTargets: [color("words", name)], ...v } });
+const made = { plain: theme("plain", { colorTargets: [color("words", "plain"), color("edge", "plain")] }), sky: theme("sky"), sea: theme("sea", { imageTargets: [color("behind", { id: 7 }), color("gone", { id: 0 })] }), gold: theme("gold", { isPremium: true }), draft: theme("draft", { allowInStore: false }), all: { v: { dataList: ["sky", "gold", "sea", "draft"] } } };
+const ui = { asset: (c, p) => made[p] || null, key: (a, p) => p }, uniText = (t) => (t === "name/sea" ? "The sea" : ""), UC = { ui, V: { theme: { v: { themes: "all", currentRealTemplate: "sky", defaultSettings: "plain" } } }, S: {} }, out = {};
+for (const id of ["", "sea", "gold"]) { UC.S.theme = id; out[id] = [uniThemes().map((t) => t.id + " " + t.name + (t.on ? " on" : "")).join(), [...uniTheme(ui, UC.V.theme)].map(([k, x]) => k + "=" + (x.v.id || x.v)).join()]; }
+UC.V = {}; out.none = uniThemes(); console.log(JSON.stringify(out));`
+	var got map[string][]string
+	webParts(t, []string{"function uniTheme(", "function uniThemes("}, script, &got)
+	want := map[string][]string{
+		"":     {"sky sky on,sea The sea", "words=sky,edge=plain"},
+		"sea":  {"sky sky,sea The sea on", "words=sea,edge=plain,behind=7"},
+		"gold": {"sky sky on,sea The sea", "words=sky,edge=plain"},
+		"none": {},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
