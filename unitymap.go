@@ -184,7 +184,7 @@ func (s *server) mapView(c *addon.Context, id string, st *story.Story, mp placer
 		return op
 	}
 	text, rows := placesUnder(c, cmp.Or(c.Network, s.srv.Network()), id, l)
-	op := addon.Op{Text: text, Buttons: swapRows(rows, tag, data), Images: withData(s.mapImage(id, mp.(mapper), vars))}
+	op := addon.Op{Text: text, Buttons: swapRows(rows, tag, data, 0), Images: withData(s.mapImage(id, mp.(mapper), vars))}
 	switch {
 	case i >= 0:
 		op.Text = placeCaption(l[i])
@@ -230,15 +230,8 @@ func (s *server) placePressed(c *addon.Context, data string) addon.Result {
 	if !ok {
 		return addon.Text(outOfDate)
 	}
-	built := make(chan struct{})
-	go func() {
-		mp.wait()
-		close(built)
-	}()
-	select {
-	case <-built:
-	case <-time.After(placeWait):
-		return addon.Text("The story is still loading. Press again in a moment.")
+	if !doneIn(placeWait, mp.wait) {
+		return addon.Text(stillLoading)
 	}
 	s.mu.Lock()
 	ch = s.chats[c.Chat]

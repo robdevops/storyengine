@@ -176,7 +176,7 @@ func (e *Engine) Contacts(b []byte, left int) []story.Contact {
 	var out []story.Contact
 	for _, who := range met {
 		p := &e.g.People[who]
-		c := story.Contact{Name: m.name(who), Status: m.text(p.Status), Picture: e.picture(p.Face)}
+		c := story.Contact{Ref: p.Ref, Name: m.name(who), Status: m.text(p.Status), Picture: e.picture(p.Face)}
 		if c.Name == "" || slices.ContainsFunc(out, func(o story.Contact) bool { return o.Name == c.Name }) {
 			continue
 		}

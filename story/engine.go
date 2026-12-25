@@ -107,10 +107,11 @@ type Keeper interface {
 }
 
 // Contact is a character's profile. Picture is as Result.Pictures name
-// one, "" for none.
+// one, "" for none. Ref is what the story knows them by, whatever their
+// name is now, "" if by that alone.
 type Contact struct {
-	Name, Status, Picture string
-	Items                 []ContactItem
+	Ref, Name, Status, Picture string
+	Items                      []ContactItem
 }
 
 // ContactItem is one thing a character gave: N counts them over all the

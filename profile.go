@@ -144,6 +144,9 @@ func (s *server) profileCommand(c *addon.Context, ch *chat, name string) addon.R
 		}
 		return s.renew(watch, s.itemResult(c, id, st, r))
 	case rest == "":
+		if s.openContacts(c, id, st, people, "") {
+			return s.renew(watch, addon.Result{})
+		}
 		return s.renew(watch, addon.Text(profilesText(people)))
 	}
 	i, why := contactNamed(people, rest)
@@ -151,6 +154,9 @@ func (s *server) profileCommand(c *addon.Context, ch *chat, name string) addon.R
 		return s.renew(watch, addon.Text(why))
 	}
 	x := people[i]
+	if s.openContacts(c, id, st, people, contactData(id, x)) {
+		return s.renew(watch, addon.Result{})
+	}
 	res := addon.Text(profileText(x))
 	if img, ok := s.pictureNow(id, st, x.Picture); ok {
 		res.Content = append(res.Content, addon.Content{Type: "image", Data: img.Data, MimeType: img.MimeType})

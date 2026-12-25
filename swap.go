@@ -6,12 +6,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/robdevops/signalbot/addon"
 )
 
-// Swap posts, of which a map is one (unitymap.go): in a chat
+// Swap posts, of a map (unitymap.go) or contacts (contacts.go): in a chat
 // whose bot can edit pictures (addon.Context.EditImages), its buttons,
 // when pressed, edit the post they are under: picture, text and buttons.
 // A swap post always has a picture, as Telegram can neither take one off
@@ -86,19 +88,23 @@ func swapOf(data string) (base string, tag, n int, ok bool) {
 }
 
 // swapRows makes rows, whose buttons post anew, those of post tag, the
-// button of data shown highlighted.
-func swapRows(rows [][]addon.Button, tag int, shown string) [][]addon.Button {
+// button of data shown highlighted and, as it shows picture or page n,
+// for that one.
+func swapRows(rows [][]addon.Button, tag int, shown string, n int) [][]addon.Button {
 	for _, row := range rows {
 		for i := range row {
-			row[i].Highlight = row[i].Data == shown
-			row[i].Data = inPost(row[i].Data, tag, 0)
+			at := 0
+			if row[i].Data == shown {
+				row[i].Highlight, at = true, n
+			}
+			row[i].Data = inPost(row[i].Data, tag, at)
 		}
 	}
 	return rows
 }
 
 // turnRow is the row of post tag under what data shows, at n of its
-// count pictures or pages: home, the button back to the map, by its data,
+// count pictures or pages: home, the button back to the map or list, by its data,
 // then the ones before and after, each left out where there is none.
 func turnRow(home addon.Button, data string, tag, n, count int) []addon.Button {
 	home.Data = inPost(home.Data, tag, 0)
@@ -194,4 +200,25 @@ func buttonRows(bs []addon.Button, most int) (rows [][]addon.Button) {
 		return nil
 	}
 	return all
+}
+
+// captionLen is s's length as Telegram counts a caption's.
+func captionLen(s string) int { return len(utf16.Encode([]rune(s))) }
+
+// stillLoading answers a press while its story's engine isn't built.
+const stillLoading = "The story is still loading. Press again in a moment."
+
+// doneIn runs f, and reports whether it was done in d.
+func doneIn(d time.Duration, f func()) bool {
+	done := make(chan struct{})
+	go func() {
+		f()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return true
+	case <-time.After(d):
+		return false
+	}
 }

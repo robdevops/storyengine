@@ -3778,6 +3778,8 @@ func (s *server) press(_ context.Context, c *addon.Context, raw json.RawMessage)
 		return s.pictureNoticePress(c, a.Press), nil
 	case kind == placePress:
 		return s.placePressed(c, a.Press), nil
+	case kind == contactPress:
+		return s.contactPressed(c, a.Press), nil
 	case a.Press == "done":
 		return addon.Text("Already chosen."), nil
 	case a.Press == "again":

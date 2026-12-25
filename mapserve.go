@@ -250,7 +250,7 @@ func (s *server) mapLineLocked(chat string, ch *chat, p *play, text, pic string,
 			op.Text, op.Buttons, op.OnPress = text, rows, pressTool
 			if s.swaps(p.Buttons, p.EditImages) {
 				tag = ch.newSwapLocked()
-				swapRows(rows, tag, "")
+				swapRows(rows, tag, "", 0)
 			}
 		}
 	}
@@ -428,7 +428,7 @@ func (s *server) mapCommand(c *addon.Context, ch *chat) addon.Result {
 				tag := 0
 				if s.swaps(c.Buttons, c.EditImages) {
 					tag = ch.newSwapLocked()
-					swapRows(rows, tag, "")
+					swapRows(rows, tag, "", 0)
 				}
 				post := s.queue(addon.Op{Op: "post", Chat: c.Chat, Text: text, Images: []addon.Image{img}, Buttons: rows, OnPress: pressTool})
 				if tag > 0 {

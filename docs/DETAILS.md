@@ -445,6 +445,19 @@ by the shape of the app's code and layouts, never by a game's names:
   that says a command is unlocked comes once in a playthrough, after the
   line that gave it something to show and before a menu; a rewind to
   where it had something already doesn't say it again.
+- **Contacts in one post:** where the chat can change a post's picture
+  (Telegram, Slack and Discord, with a bot new enough), `/story profile`
+  posts all the contacts' pictures in one, with a button for each contact.
+  A press puts that contact's picture and profile in the same post, their
+  button highlighted, and "Contacts" goes back. `/story profile NAME`
+  posts it at that contact. A profile over 1000 characters, too long for
+  a caption, goes in pages, with ⬅️ and ➡️ between them. A post always
+  has a picture, so a contact without one is shown under the picture of
+  all. A button stays its contact's as more are met, and works while
+  their story is on. The typed list comes instead where the chat can't
+  change a picture, where no contact has one, and where there are more
+  contacts than the chat's buttons have room for. A press changes
+  nothing in the play.
 - **Drawing:** the screen's layout as a phone in portrait shows it, 411
   by 820 dp, 1080 pixels across: `FrameLayout`s stacked in one cell,
   `LinearLayout`s in a row or a column by weight, margins, padding,
