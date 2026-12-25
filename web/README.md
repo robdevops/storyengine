@@ -1462,9 +1462,17 @@ package it needs are read from it.
   group, with its header, bubbles, typing, answers, pictures, videos,
   voice messages, texts and links; the note of a new message; a phone or
   video call coming in and going on; a picture, a video or a text in
-  full; a person's profile and what it holds. Their buttons do here what
+  full; a person's profile. Their buttons do here what
   they do in the game, found by the names of what they call. The bar's
   button for the reader's own profile opens the player's menu.
+- **A person's profile** has their picture and status, first the
+  character's own, then the latest the story gave, and what they sent in
+  a chat or put there. What the story puts there without a word gives no
+  note, and is seen once the profile is open to all; one that isn't, with
+  nothing to see, has the game's own notice that it is private. A save
+  from before the profiles were filled gets what its chats hold and what
+  the story had put there by then. The story of a game kept by such a
+  page is read again once from the kept package.
 - **Video files** the package lacks, those the app gets later, are never
   asked for from the net: zip the game's `media` folder
   (docs/FORMAT.md says how it is laid out) and drop the `.zip` once the

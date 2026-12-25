@@ -15806,7 +15806,7 @@ const NODES = (() => {
       if (this.people.has(o.key)) return this.people.get(o.key);
       const v = this.decode(o); if (!v) return -1;
       const i = this.g.people.length; this.people.set(o.key, i);
-      this.g.people.push({ ref: v.yedName, name: v.gameName, speed: v.writingSpeedModi, icon: pic(o.f, v.defaultIcon) });
+      this.g.people.push({ ref: v.yedName, name: v.gameName, speed: v.writingSpeedModi, icon: pic(o.f, v.defaultIcon), face: pic(o.f, v.defaultProfilePic), status: v.defaultStatus || "", open: !!v.publicProfile });
       return i;
     }
     pack(o) {
@@ -15925,7 +15925,7 @@ const NODES = (() => {
       return ((v && v.m_PersistentCalls && v.m_PersistentCalls.m_Calls) || []).map((c) => {
         const a = c.m_Arguments, x = { method: c.m_MethodName, text: a.m_StringArgument, who: -1, cls: "", ref: "" }, o = this.at(f, c.m_Target), on = this.at(f, a.m_ObjectArgument);
         if (o) { x.cls = o.cls; x.ref = o.key; if (o.cls === "ChangeIngameCharNameHandler") { const w = this.decode(o); if (w) x.who = this.person(this.at(o.f, w.targetCharacter)); } }
-        if (on) x.on = this.data(on);
+        if (on) { x.on = this.data(on); const w = this.person(on), m = this.pack(on); if (w >= 0) x.whom = w; if (m >= 0) x.pack = m; }
         return x;
       });
     }
@@ -16029,6 +16029,15 @@ const NODES = (() => {
     opens(ep, n) {
       const calls = n.kind === "callback" ? (ep.contacts[n.flag] || {}).start || [] : (n.events || []).flatMap((v) => (v.kind === "generic" && ep.events[v.arg]) || []);
       return calls.filter((c) => c.text && c.method in PLACES).map((c) => ({ place: c.text, quiet: PLACES[c.method] }));
+    }
+    // what the calls that node n of a chapter makes change in the characters' profiles without a word: {w, m, off} a thing put there or taken away, or {w, open: true}
+    gives(ep, n) { return this.shelves(n.kind === "callback" ? (ep.contacts[n.flag] || {}).start : (n.events || []).flatMap((v) => (v.kind === "generic" && ep.events[v.arg]) || [])); }
+    shelves(calls) {
+      const out = []; for (const c of calls || []) {
+        if (c.method === "SetCharacterProfilePublic") { if (c.whom >= 0) out.push({ w: c.whom, open: true }); }
+        else if ((c.method === "SetPackageViaContainer" || c.method === "RemovePackageViaContainer") && c.pack >= 0) { const w = this.g.media[c.pack].who; if (w >= 0) out.push({ w, m: c.pack, off: c.method[0] === "R" }); }
+      }
+      return out;
     }
     /* What callback n asks of the player: kind is name, dial, add, text (typed), solve (a puzzle, passed once nothing else is left to do)
        or hub (which of several things to look at, till going on), or "": it goes on. */
@@ -16194,7 +16203,7 @@ const NODES = (() => {
     run(p, x) {
       const n = this.node(x.n);
       if (n.kind !== "reply") { p.cur = x.n + 1; this.passed(n); }
-      if (this.e.o.live) for (const q of this.e.opens(this.ep, n)) this.line("", 0, q);
+      if (this.e.o.live) { for (const q of this.e.opens(this.ep, n)) this.line("", 0, q); for (const q of this.e.gives(this.ep, n)) this.line("", 0, { shelf: q }); }
       const first = firstOf(n), alt = altOf(n), both = () => { this.goOn(x, first); if (alt >= 0 && !this.node(alt).p.timed) this.goOn(x, alt); };
       switch (n.kind) {
         case "reply": p.a = x; break;
@@ -17046,7 +17055,7 @@ async function uniSelect(cands, progress) {
   else if (most < screens.size) scene = ""; // (likewise: uniPlain)
   let pkg = ""; const man = cands.filter((c) => c.cls === "res" && c.path === "AndroidManifest.xml").sort((a, c) => a.depth - c.depth)[0];
   if (man) { try { const x = readAxml(await (await man.get()).arrayBuffer()); pkg = x && x.a.package && x.a.package.s || ""; } catch (e) { /* told apart by its story */ } }
-  keep("uni/story.json", json({ v: 1, pkg: pkg || fnv(JSON.stringify(days ? game.days[0] : game.episodes[0])).toString(36), scene, game, nodes, lines, days }));
+  keep("uni/story.json", json({ v: 2, pkg: pkg || fnv(JSON.stringify(days ? game.days[0] : game.episodes[0])).toString(36), scene, game, nodes, lines, days }));
   for (const [c, raw, name] of langs) keep("uni/lang/" + c + ".json", json({ name, ...NODES.texts(set, raw) }));
   progress("Reading the sounds …"); await new Promise((r) => setTimeout(r));
   const lib = one("uni/libunity.so"), need = new Set(), here = new Set(own.map((c) => c.name.slice(4)));
@@ -17105,6 +17114,15 @@ async function uniVideos(cands) {
   toast((cands.length === 1 ? "A video" : cands.length + " videos") + " added.", true); $("#start").hidden = true; uniShow();
 }
 
+// Reads the story of a game kept by an older page again, for what that one passed over; its places and numbers stay.
+async function uniAgain(files, st, b) {
+  try {
+    for (const n of b.list()) await b.load(n);
+    const g = new NODES.Reader(b, (s) => st.nodes[s.cls + "|" + s.ns + "|" + s.asm]).read(); if (!g || g.media.length !== st.game.media.length || g.people.length !== st.game.people.length) return;
+    st.game = g; st.v = 2; const f = { ...files.get("uni/story.json"), blob: new Blob([JSON.stringify(st)], { type: "application/json" }) }; files.set(f.name, f); await dbRun("files", "readwrite", (s) => { s.put(f, f.name); });
+  } catch (e) { console.warn("story:", e && e.message); } // (it plays as it was kept)
+}
+
 async function startUni(files, stored) {
   netStop(); uniStop(); if (SC.on) scnReset();
   E = null; clearTimeout(G.timer);
@@ -17114,6 +17132,7 @@ async function startUni(files, stored) {
   const fs = new Map(); for (const [n, f] of files) if (/^uni\/[^/]+\.(unity3d|resource)$/.test(n)) fs.set(n.slice(4), f.blob);
   const b = await UNI.Build.open(fs), chapters = new Set(st.chapters || []);
   for (const n of b.list()) if (!chapters.has(n) && (n === st.scene || !/^level\d+$/.test(n))) await b.load(n);
+  if (!st.days && !(st.v > 1)) await uniAgain(files, st, b);
   Object.assign(UC, { files, st, b, key: "uni:" + st.pkg, langs: uniLangs([...files.keys()]), lay: (s) => st.nodes[s.cls + "|" + s.ns + "|" + s.asm], line: (s) => st.lines[s.cls + "|" + s.ns + "|" + s.asm] || [] });
   UC.tables = {}; const tb = files.get("uni/sounds.json"); if (tb) for (const [k, x] of Object.entries(JSON.parse(await tb.blob.text()))) UC.tables[k] = Uint8Array.from(x);
   G.langs = UC.langs; let kept = null; try { kept = await kvGet(UC.key); } catch (e) { toast(UC.st.scene || UC.st.days ? "This browser would not store the progress; it will be lost when the page is closed." : CHATWORDS.of("unsaved", navigator.language)); }
@@ -17136,7 +17155,7 @@ async function uniStart(kept, lang) {
   UC.E = new NODES.Engine(UC.st.game, { text: UC.term, lang, now: new Date(), live: true, words: UC.st.scene ? null : CHATWORDS.own });
   const S = (UC.S = kept || { v: 1, s: undefined, now: 0, at: Date.now(), log: {}, read: {}, talk: {}, pics: {}, prof: {}, state: {} }); S.lang = lang;
   const P = (UC.P = UC.E.play(S.s)); if (S.s) { P.now = P.last = S.now; UC.from = S.at - S.now; } else { UC.from = Date.now(); P.begin(); }
-  if (!S.places) S.places = uniPlaces(); S.s = P.s; UC.on = true; UC.view = { at: "list" }; UC.shut = false; UC.placed = 0;
+  if (!S.places) S.places = uniPlaces(); uniShelfOld(); S.s = P.s; UC.on = true; UC.view = { at: "list" }; UC.shut = false; UC.placed = 0;
   if (UC.st.scene) { await uniMapRead(); if (UC.S !== S) return; uniStoreAdd(); }
   UC.opened = Date.now(); UC.news = null; if (UC.st.scene) uniScreen(); else uniPlain(); $("#start").hidden = true; $("#app").hidden = true; uniTick(); uniShow();
 }
@@ -17171,9 +17190,10 @@ function uniLines() {
   const P = UC.P, S = UC.S, l = P.lines; P.lines = [];
   for (const x of l) {
     if (x.status !== undefined) { if (x.who >= 0) S.state[x.who] = x.status; continue; }
+    if (x.shelf) { uniShelve(x.shelf); continue; }
     if (x.place) { if (!(x.place in S.places)) { S.places[x.place] = 1; uniStoreAdd(); if (!x.quiet && uniNow() - x.at < 60000) UC.placed = Date.now() + 1000 * UC.stay; } continue; }
     const k = (x.ev && x.ev.path >= 0 ? UC.E.key(P.ep, x.ev.path) : x.k) || "", e = { say: x.words == null ? "" : x.words, at: UC.from + x.at }; if (x.who != null && !x.sys) e.w = x.who;
-    if (x.media) { e.m = UC.st.game.media.indexOf(x.media); if (x.media.kind === "profile" && x.profile == null && x.who >= 0) { /* a picture sent */ } }
+    if (x.media) { e.m = UC.st.game.media.indexOf(x.media); if (x.profile == null && x.who >= 0 && !x.me) uniShelve({ w: x.who, m: e.m, sent: true }); }
     if (x.pic) e.p = x.pic; if (x.me) e.me = 1;
     if (x.sys) e.v = x.call ? "call" : x.skip ? "skip" : x.wrong ? "wrong" : x.ev ? (x.ev.kind === "system" ? x.ev.arg : x.ev.kind) : "note";
     if (x.ev && x.ev.kind === "groupName") S.talk[k] = { ...S.talk[k], name: P.text(P.ep.names[x.ev.arg]) };
@@ -17198,8 +17218,28 @@ function uniPut(k, e) {
   if (UC.plain) uniPlainCame(k, e);
 }
 function uniProfile(x) {
-  const S = UC.S, m = x.media, w = x.profile; if (!(w >= 0)) return; const q = S.prof[w] || (S.prof[w] = []); q.push(UC.st.game.media.indexOf(m));
+  const S = UC.S, m = x.media, w = x.profile; if (!(w >= 0)) return; uniShelve({ w, m: UC.st.game.media.indexOf(m), sent: true });
   if (m.kind === "profile" && x.pic) S.pics[w] = x.pic; if (UC.ui && Date.now() - UC.from - x.at < 60000) UC.note = { w, m, till: Date.now() + 1000 * UC.stay };
+}
+// Puts a thing in a character's profile, or takes it away: what is put there without a word is seen once the profile is
+// open to all, and what was sent, or told of, always.
+function uniShelve({ w, m, off, open, sent }) {
+  const S = UC.S, q = S.prof[w] || (S.prof[w] = []), hid = S.hid || (S.hid = {}), h = hid[w] || []; if (open) { (S.open || (S.open = {}))[w] = 1; return; }
+  const k = UC.st.game.media[m].kind, at = q.indexOf(m); if (at >= 0 && (off || k === "motto" || k === "profile")) q.splice(at, 1);
+  if (!off && !q.includes(m)) q.push(m); hid[w] = h.filter((x) => x !== m); if (!off && !sent && (at < 0 || h.includes(m))) hid[w].push(m);
+}
+const uniOpenTo = (w) => !!((UC.S.open || {})[w] || (UC.st.game.people[w] || {}).open);
+// The visible media of character w's profile, oldest first, each set split into its parts.
+function uniShelf(w) {
+  const g = UC.st.game, S = UC.S, h = uniOpenTo(w) ? [] : (S.hid || {})[w] || [];
+  const each = (i) => (g.media[i].parts.length ? g.media[i].parts.flatMap(each) : [i]); return [...new Set((S.prof[w] || []).filter((i) => !h.includes(i)).flatMap(each))].map((i) => g.media[i]);
+}
+// A save from before the profiles were filled gets what was sent in its chats, and what the story put there by then.
+function uniShelfOld() {
+  const S = UC.S, had = S.prof; if (S.filled) return; S.filled = 1; if (!S.s) return; S.prof = {};
+  for (const k in S.log) for (const e of S.log[k]) if (e.w >= 0 && e.m >= 0 && !e.me && !e.v) uniShelve({ w: e.w, m: e.m, sent: true });
+  for (const x of uniWent((ep, n) => UC.E.gives(ep, n).map((q) => JSON.stringify(q)))) uniShelve(JSON.parse(x));
+  for (const w in had) for (const m of had[w]) uniShelve({ w, m, sent: true });
 }
 function uniChapter() { uniSound("EpisodeComplete"); toast(word("chapter", { num: UC.P.s.e + 1 }), true); }
 function uniEnd() { toast(chatSay("over", "The story is over. The player's menu can start it again."), true); }
@@ -17494,8 +17534,10 @@ function uniStoreAdd() { const M = uniMapOf(), P = UC.S.places; if (M && M.store
 const uniMapOf = () => UC.st.mapOf || null;
 // The places a save from before the map was shown here had opened by then: those that stand between messages that are
 // in its chats, of those with words no other has there.
-function uniPlaces() {
-  const out = {}, S = UC.S, P = UC.P; if (!S.s) return out; const said = {}, many = {}, eps = UC.E.eps.slice(0, P.s.e + 1), key = (ep, j) => { const n = ep.nodes[j], t = n.term && P.text(n.term); return t ? UC.E.key(ep, j) + "\0" + t : ""; };
+const uniPlaces = () => Object.fromEntries(uniWent((ep, n) => UC.E.opens(ep, n).map((x) => x.place)).map((x) => [x, 1]));
+// What of gives(chapter, node), a list of strings, comes with the nodes such a save has passed.
+function uniWent(gives) {
+  const out = new Set(), S = UC.S, P = UC.P; if (!S.s) return []; const said = {}, many = {}, eps = UC.E.eps.slice(0, P.s.e + 1), key = (ep, j) => { const n = ep.nodes[j], t = n.term && P.text(n.term); return t ? UC.E.key(ep, j) + "\0" + t : ""; };
   for (const k in S.log) for (const e of S.log[k]) said[k + "\0" + e.say] = true; for (const ep of eps) ep.nodes.forEach((n, j) => { const t = key(ep, j); many[t] = (many[t] || 0) + 1; });
   for (const ep of eps) {
     const now = ep === P.ep, wait = new Set(now ? P.s.p.flatMap((p) => p.q.map((x) => x.n).concat(p.a ? [p.a.n] : [], p.w ? [p.w - 1] : [])) : []), on = ep.nodes.map((n) => n.links.map((x) => x[0]).filter((j) => j >= 0)), back = on.map(() => []); on.forEach((l, i) => l.forEach((j) => back[j].push(i)));
@@ -17503,9 +17545,9 @@ function uniPlaces() {
     const other = (p, c) => { const n = ep.nodes[p], l = n.links.filter((x) => x[0] === c); return n.kind === "condition" && n.op === 2 && !n.p.forget && n.links.some((x) => x[1]) && l.length === 1 && l[0][1] === P.asks(n); };
     // (whether one of the nearest messages from node i along to was sent, or is about to be; undefined where there are none)
     const sent = (i, to) => { const seen = new Set([i]), l = []; let near; const go = (j) => { for (const x of to[j]) if (to === back && other(x, j)) near = false; else l.push(x); }; go(i); for (let j; (j = l.pop()) !== undefined;) { if (seen.has(j)) continue; seen.add(j); if (to === on && wait.has(j)) return true; const t = key(ep, j); if (!t || many[t] > 1) go(j); else if (said[t]) return true; else near = false; } return near; };
-    ep.nodes.forEach((n, i) => { const l = UC.E.opens(ep, n); if (!l.length || wait.has(i)) return; const a = sent(i, on), z = sent(i, back); if (a === false || z === false || (!a && now)) return; for (const x of l) out[x.place] = 1; });
+    ep.nodes.forEach((n, i) => { const l = gives(ep, n); if (!l.length || wait.has(i)) return; const a = sent(i, on), z = sent(i, back); if (a === false || z === false || (!a && now)) return; for (const x of l) out.add(x); });
   }
-  return out;
+  return [...out];
 }
 function uniMap() { const v = UC.view; uniShut(true); UC.view = { at: "map", from: v.at === "map" ? v.from : v }; uniDraw(); }
 // Does what a list of calls of the game's says, of those that show, hide or move something.
@@ -17643,10 +17685,10 @@ function uniNote() {
 /* someone's profile, with what they have put there */
 function uniVisit(w) { if (!(w >= 0) || !UC.V.who) return; const v = UC.view; UC.view = { at: "profile", w, from: v.at === "profile" ? v.from : v }; uniDraw(); }
 function uniProfileDraw(w) {
-  const { ui, V, S } = UC, c = V.who, n = ui.node(c, c.v.mainCanvas), on = w >= 0; if (!on) { if (n.on) n.show(false); return; } uniOn(n);
-  const g = UC.st.game, all = (S.prof[w] || []).flatMap((i) => (g.media[i].parts.length ? g.media[i].parts : [i])).map((i) => g.media[i]), s = uniIcon(w), im = ui.ref(c, c.v.profilePicture), motto = all.filter((m) => m.kind === "motto").pop();
-  if (im && s) ui.put(im, s); ui.say(ui.ref(c, c.v.nameField), uniName(w)); ui.say(ui.ref(c, c.v.statusField), motto ? UC.P.written(motto) : ""); const rel = ui.ref(c, c.v.relationField); if (rel && c.v.relationField.id !== c.v.statusField.id) rel.n.show(false);
-  const key = w + ":" + all.length + UC.lang; if (UC.shelf === key) return; UC.shelf = key; const shelf = V.shelf; for (const q of UC.shelved || []) q.drop(); UC.shelved = []; let any = false; if (!shelf) return;
+  const { ui, V } = UC, c = V.who, n = ui.node(c, c.v.mainCanvas), on = w >= 0; if (!on) { if (n.on) n.show(false); return; } uniOn(n);
+  const who = UC.st.game.people[w], all = uniShelf(w), face = all.filter((m) => m.kind === "profile" && UC.E.fileOf(m).pic).pop(), s = uniPic(face ? UC.E.fileOf(face).pic : who.face) || uniIcon(w), im = ui.ref(c, c.v.profilePicture), motto = all.filter((m) => m.kind === "motto").pop();
+  if (im && s) ui.put(im, s); ui.say(ui.ref(c, c.v.nameField), uniName(w)); ui.say(ui.ref(c, c.v.statusField), (motto && UC.P.written(motto)) || uniText(who.status)); const rel = ui.ref(c, c.v.relationField); if (rel && c.v.relationField.id !== c.v.statusField.id) rel.n.show(false);
+  const key = w + ":" + all.length + uniOpenTo(w) + UC.lang; if (UC.shelf === key) return; UC.shelf = key; const shelf = V.shelf; for (const q of UC.shelved || []) q.drop(); UC.shelved = []; let any = false; if (!shelf) return;
   for (const [f, head, kinds, refs] of [["pictures", "pictureHeader", ["picture", "profile"], "pictureTargets"], ["videos", "videoHeader", ["video"], "videoTargets"], ["stories", "storyHeader", ["story"]], ["audios", "audioHeader", ["audio"]], ["links", "linkHeader", ["link"]]]) {
     const l = all.filter((m) => kinds.includes(m.kind)), h = ui.node(c, c.v[head]), pre = ui.node(shelf, shelf.v[f].prefab); if (pre) pre.show(false); if (h) h.show(l.length > 0); if (!l.length || !pre) continue; any = true; const home = pre.up; let at = home.kids.indexOf(pre);
     for (let i = 0; i < l.length; i += refs ? 4 : 1) { // (the places of a row not filled keep their size)
@@ -17654,7 +17696,7 @@ function uniProfileDraw(w) {
       if (refs) (row.v[refs] || []).forEach((p, j) => { const r = ui.ref(row, p), m = l[i + j]; if (!r) return; uniMediaIn(r, m ? { p: UC.E.fileOf(m).pic } : null, m); if (!m) { r.n.show(true); r.n.extra = "visibility:hidden"; } }); else uniMediaIn(row, {}, l[i]);
     }
   }
-  const no = ui.node(c, c.v.privatProfileObject); if (no) no.show(!any);
+  const no = ui.node(c, c.v.privatProfileObject); if (no) no.show(!any && !uniOpenTo(w));
 }
 // One picture, video, voice message, text or link in the place r the game has for it.
 function uniMediaIn(r, e, m) {

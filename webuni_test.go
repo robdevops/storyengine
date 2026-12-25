@@ -353,7 +353,7 @@ process.stdout.write(JSON.stringify({ sum: crc[0], bank: { codec: q.codec, setup
 // before their place in the story, nor of an answer not taken.
 func TestWebUniPlaces(t *testing.T) {
 	const script = `
-const src = require("fs").readFileSync(process.argv[2], "utf8"), at = src.indexOf("\nfunction uniPlaces()"), UC = {}; eval("globalThis.uniPlaces = " + src.slice(at + 1, src.indexOf("\n}", at) + 2));
+const src = require("fs").readFileSync(process.argv[2], "utf8"), at = src.indexOf("\nfunction uniWent("), one = src.indexOf("\nconst uniPlaces = "), UC = {}; eval("globalThis.uniWent = " + src.slice(at + 1, src.indexOf("\n}", at) + 2)); eval(src.slice(one + 1, src.indexOf("\n", one + 1)).replace("const ", "globalThis."));
 const span = { min: 1, max: 1 }, node = (kind, links, o) => ({ kind, id: 0, links: links.map((l) => [l, false]), path: 0, who: -1, p: {}, ...o }), spot = (method, text) => [{ method, text, who: -1, cls: "", ref: "" }];
 const ep = { start: 0, names: {}, contacts: { shown: { cls: "", ref: "", start: spot("AddMapSpot", "gate") } }, events: { mill: spot("AddAndShowMapUpdateOverlay", "mill"), pond: spot("OnlyAddMapUpdate", "pond"), bell: spot("Ring", "bell") }, nodes: [
   node("progress", [1], { flag: "alice", p: { partners: [0] } }), node("chat", [2], { who: 0, term: "hello" }), node("callback", [3], { flag: "shown" }), node("chat", [4, 5], { who: 0, term: "same" }),
@@ -383,6 +383,35 @@ console.log(JSON.stringify(out));`
 		"page 1":      {" / ", "gate / gate", "gate,pond quietly / gate,pond"},
 		"text 0":      {" / ", " / gate", " / gate,mill"},
 		"text 1":      {" / ", " / gate", " / gate,pond"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+// TestWebUniShelves checks what a character's profile holds: what the story
+// put there without a word only once the profile is open to all, what was
+// sent in a chat or told of always, and what a save
+// kept before the page filled the profiles gets.
+func TestWebUniShelves(t *testing.T) {
+	const script = `
+const media = ["picture", "picture", "link", "motto", "motto", "pictures", "video"].map((kind, i) => ({ ref: "m" + i, kind, who: 0, parts: i === 5 ? [0, 1] : [] }));
+const game = { media, people: [{ ref: "a", open: false }, { ref: "b", open: true }] }, UC = { st: { game } }, out = {}; let went = []; const uniWent = () => went;
+const see = (w) => uniShelf(w).map((m) => m.ref).join(), fresh = (s) => (UC.S = { s, log: {}, prof: {} }), put = (...l) => l.map((q) => { uniShelve({ w: 0, ...q }); return see(0); }).join(" / ");
+fresh(); out.quiet = put({ m: 0 }, { m: 2, sent: true }, { m: 6 }, { open: true }, { m: 1 }, { m: 0, off: true });
+fresh(); out.sent = put({ m: 0 }, { m: 0, sent: true }, { m: 0 }, { m: 3, sent: true }, { m: 4 }, { m: 5, sent: true }, { m: 6, off: true });
+fresh(); uniShelve({ w: 1, m: 1 }); out.open = see(1); uniShelve({ w: 1, m: 1, off: true }); out.off = see(1);
+fresh({}); UC.S.log = { alice: [{ w: 0, m: 6 }, { w: 0, m: 2, me: 1 }, { w: 0, m: 2, v: "call" }, { w: 0 }] }; UC.S.prof = { 0: [3, 4] }; went = [{ w: 0, m: 1 }].map((q) => JSON.stringify(q)); uniShelfOld(); out.old = see(0) + " hidden " + UC.S.hid[0]; UC.S.prof = {}; uniShelfOld(); out.once = see(0);
+console.log(JSON.stringify(out));`
+	var got map[string]string
+	webParts(t, []string{"function uniShelve(", "const uniOpenTo = ", "function uniShelf(", "function uniShelfOld("}, script, &got)
+	want := map[string]string{
+		"quiet": " / m2 / m2 / m0,m2,m6 / m0,m2,m6,m1 / m2,m6,m1",
+		"sent":  " / m0 / m0 / m0,m3 / m0,m3 / m0,m3,m1 / m0,m3,m1",
+		"open":  "m1",
+		"off":   "",
+		"old":   "m6,m3,m4 hidden 1",
+		"once":  "",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
