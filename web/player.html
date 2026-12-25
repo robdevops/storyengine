@@ -18252,7 +18252,7 @@ function sideShow(L) {
     sprite: (t, a) => ui.put(t, a && a.from ? b.at(a.from.f, a.p) : null), glide: (n, secs, from) => sideGlide(A, n, secs, from), blink: (n, q) => sideBlink(A, n, q), sound: (t, how, v, secs) => sideSound(A, t, how, v, secs), effect: (t) => uniEffect(t.v.soundEffectId),
     send: (t, kind, link, v) => setTimeout(() => { if (!UC.on || UC.side !== A.M) return; A.M.w.receive(L.h, kind, link, v); sideOn(); }), woke: (c, yes) => { if (A.woke) A.woke(c, yes); }, link: () => {}, miss: (m, t) => { if (A.missed) A.missed.add((t.cls || "GO") + "." + m); } }));
   A.M = UC.side; A.find = (re) => { for (const c of own.values()) if (c.cls && c.f === f && re.test(c.cls)) return c; return null; }; A.all = (re) => [...new Set(own.values())].filter((c) => c.cls && re.test(c.cls));
-  A.wire = (n) => sideWire(A, n); for (const r of roots) { ui.dress(r); uniWords(r); A.wire(r); }
+  sideClear(roots, UC.b); A.wire = (n) => sideWire(A, n); for (const r of roots) { ui.dress(r); uniWords(r); A.wire(r); }
   // its canvases that have no other above them, the lowest first
   const tops = []; for (const o of f.objects) if (o.cls === 223) { const c = f.cur(o), g = c.ptr().id; c.u8(); const n = own.get(f.name + ":" + g); let u = n && n.up; while (u && !u.get("Canvas")) u = u.up; if (!n || u) continue; c.align(); if (c.i32() === 2) { (A.worlds || (A.worlds = [])).push(n); continue; } tops.push({ n, z: (c.b[c.b.length - 3] | (c.b[c.b.length - 2] << 8)) << 16 >> 16 }); }
   ui.roots = tops.sort((p, q) => p.z - q.z).map((t) => t.n); ui.roots.forEach((n, i) => sideStyle(A, n, "z", "z-index:" + (i + 1))); // (one shown again keeps its place)
@@ -18295,6 +18295,13 @@ function sideHit(A, x, y) {
   return null;
 }
 const sideFree = (n) => { for (let u = n; u; u = u.up) if (u.comps.some((c) => c.cls === "CanvasGroup" && c.off)) return false; return true; };
+// A sheet over the whole screen that only a shader draws, bending what is under it as a scene's helper
+// sets how much: the page has no such shader, and drawn as a plain picture it would hide the screen.
+function sideClear(roots, b) {
+  const all = []; const walk = (n) => { all.push(...n.comps); n.kids.forEach(walk); }; roots.forEach(walk);
+  const of = (c, k) => { const p = c.v && c.v[k], x = p && b.at(c.f, p); return x ? x[1] : null; }, bends = new Set(all.map((c) => of(c, "overAllDistortionMaterial")).filter(Boolean));
+  if (bends.size) for (const c of all) if (/^(Image|RawImage)$/.test(c.cls) && bends.has(of(c, "m_Material"))) c.on = false;
+}
 function sideWire(A, n) {
   const { ui, w } = A;
   for (const c of n.comps) {
