@@ -68,7 +68,7 @@ func TestRead(t *testing.T) {
 	if c := g.Episodes[0].Contacts["ask"]; !c.Input || !c.Term || c.Answer != "d1/key" {
 		t.Errorf("puzzle %+v", c)
 	}
-	e, err := nodechat.New(g, nodechat.Options{Text: texts("en"), Lang: "en", Now: time.Unix(0, 0)})
+	e, err := nodechat.New(g, nodechat.Options{Text: texts("en"), Lang: "en", Now: func() time.Time { return time.Unix(0, 0) }})
 	if err != nil {
 		t.Fatal(err)
 	}

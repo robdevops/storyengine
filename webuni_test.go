@@ -71,7 +71,7 @@ const stemOf = (n) => n.split(/[\\/]/).pop().replace(/\.[^.]+$/, "");
 // and for each stop.
 func uniTurns(t *testing.T, d *canvasData, lang string, seed uint32) (out []string) {
 	t.Helper()
-	e, err := nodechat.New(d.nodes, nodechat.Options{Lang: lang, Now: time.Date(2025, 6, 1, 0, 0, 0, 0, time.UTC),
+	e, err := nodechat.New(d.nodes, nodechat.Options{Lang: lang, Now: func() time.Time { return time.Date(2025, 6, 1, 0, 0, 0, 0, time.UTC) },
 		Picture: func(p nodechat.Pic) string { return p.File }, Text: func(s string) (string, bool) { return d.set.Text(s, lang) }})
 	if err != nil {
 		t.Fatal(err)

@@ -48,7 +48,7 @@ func made(t *testing.T, eps ...Episode) *Engine {
 	t.Helper()
 	e, err := New(&Game{Episodes: eps, Marks: []string{"[reader]"}, Dates: map[string]int{"[date]": -1, "[date]2": 1},
 		People: []Person{{Ref: "al", Name: "Alice"}, {Ref: "bo", Name: "Bob"}}},
-		Options{Text: func(s string) (string, bool) { return s, s != "" && !strings.HasPrefix(s, "Scripted/") }, Lang: "en", Now: time.Date(2020, 3, 31, 0, 0, 0, 0, time.UTC)})
+		Options{Text: func(s string) (string, bool) { return s, s != "" && !strings.HasPrefix(s, "Scripted/") }, Lang: "en", Now: func() time.Time { return time.Date(2020, 3, 31, 0, 0, 0, 0, time.UTC) }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -589,6 +589,10 @@ func TestClean(t *testing.T) {
 		if got := m.clean(in); got != want {
 			t.Errorf("%q: %q, not %q", in, got, want)
 		}
+	}
+	m.e.o.Now = func() time.Time { return time.Date(2020, 4, 1, 0, 0, 0, 0, time.UTC) }
+	if got := m.clean("Till [date]2"); got != "Till 05/2020" {
+		t.Errorf("a month later: %q", got)
 	}
 }
 
