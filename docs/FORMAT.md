@@ -1770,7 +1770,7 @@ wait has left and how long the reader was away. `StoryExtras` and `StoryAfterEnd
 
 ### Checking a chat story
 
-`storyengine check` also reports, with the line or the knot:
+`storyengine check -v` also reports, with the line or the knot:
 
 - a word that is perhaps a misspelt keyword (`[pictrue gate.png]`), and a
   keyword with something missing after it;
