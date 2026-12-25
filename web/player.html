@@ -295,6 +295,20 @@ body.scn #chat, body.scn #live { display: block; }
 #uni .g { inset: 0; }
 #uni .t { flex: none; }
 #uni .probe { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
+#uni .ask { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .75); padding: 16px; }
+#uni .ask form { display: grid; gap: 10px; width: min(320px, 100%); background: #222; color: #eee; padding: 16px; border-radius: 12px; font: 16px sans-serif; }
+#uni .ask p { margin: 0; white-space: pre-wrap; }
+#uni .ask input { font: inherit; padding: 10px; }
+#uni .u > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: auto; background: #000; }
+@keyframes uniDown { from { transform: translateY(-100%); } }
+@keyframes uniDot { 0%, 60%, 100% { opacity: .35; } 30% { opacity: 1; } }
+#uni { position: fixed; inset: 0; background: #000; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: none; text-size-adjust: none; }
+#uni .frame { position: absolute; top: 0; bottom: 0; left: 0; right: 0; margin: 0 auto; overflow: hidden; }
+#uni .u, #uni .g { position: absolute; box-sizing: border-box; pointer-events: none; scrollbar-width: none; }
+#uni .u::-webkit-scrollbar { display: none; }
+#uni .g { inset: 0; }
+#uni .t { flex: none; }
+#uni .probe { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
 #uni .ask, #uni .look { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .75); padding: 16px; }
 #uni .ask form { display: grid; gap: 10px; width: min(320px, 100%); background: #222; color: #eee; padding: 16px; border-radius: 12px; font: 16px sans-serif; }
 #uni .ask p, #uni .look p { margin: 0; white-space: pre-wrap; }
@@ -642,8 +656,8 @@ async function gather(list, progress) {
       // (the content of a .NET game, and the library its program is in: kept by path too)
       const np = NET_PATH.exec(en.name);
       if (np || NET_CODE.test(en.name) || NET_OLD.test(en.name)) { cands.push({ name: np ? 'net/' + np[1] : NET_OLD.test(en.name) ? 'net/old' : 'net/code', path: en.name, size: en.uncomp, cls: 'net', alt: cls === 'archive' ? null : cls, depth: depth + 1, pkg, get: () => extractZip(en) }); continue; }
-      const up = UNI_PATH.exec(en.name);
-      if (up || UNI_CODE.test(en.name)) { cands.push({ name: 'uni/' + (up ? up[1] || up[2] : 'libil2cpp.so'), path: en.name, size: en.uncomp, cls: 'uni', alt: cls === 'archive' ? null : cls, depth: depth + 1, pkg, get: () => extractZip(en) }); continue; }
+      const up = UNI_PATH.exec(en.name), um = UNI_MEDIA.exec(en.name);
+      if (up || um || UNI_CODE.test(en.name)) { cands.push({ name: 'uni/' + (um ? 'media/' + um[1] : up ? up[1] || up[2] : baseName(en.name)), path: en.name, size: en.uncomp, cls: 'uni', alt: cls === 'archive' ? null : cls, depth: depth + 1, pkg, get: () => extractZip(en) }); continue; }
       if (!cls) {
         // a package's compiled layouts, drawables and manifest: read for the app's look (see readSkin), not kept
         if (/^res\/.+\.xml$/.test(en.name) || en.name === 'AndroidManifest.xml') cands.push({ name: ln, path: en.name, size: en.uncomp, cls: 'res', depth: depth + 1, pkg, get: () => extractZip(en) });
@@ -662,7 +676,7 @@ async function gather(list, progress) {
     const bn = baseName(it.file.name), e = extOf(bn), f = it.file;
     if (PACKAGE.includes(e)) {
       try {
-        if (e === 'zip' && !(await isPackageZip(f))) throw new Error('not a game\'s package: it holds no AndroidManifest.xml or Info.plist and no .apk');
+        if (e === 'zip' && !(await isPackageZip(f)) && !(await listZip(f)).some((en) => UNI_MEDIA.test(en.name))) throw new Error('not a game\'s package: it holds no AndroidManifest.xml or Info.plist and no .apk');
         await addArchive(f, bn, 0, bn);
       } catch (err) { throw new Error(bn + ': ' + err.message); }
       pkgs++;
@@ -15503,15 +15517,15 @@ const NODES = (() => {
       for (const s of l) {
         const text = this.text(s.term); if (!text) continue;
         if (s.at > at) { this.now += ms(s.at - at); at = s.at; }
-        this.line((s.name ? "**" + this.speaker(s) + ":** " : "") + text, 0, {});
+        const w = this.speaker(s); this.line((w && "**" + w + ":** ") + text, 0, {});
       }
       if (l.length) this.now += ms(clamp(l[l.length - 1].to - at, 0, 30));
     }
-    speaker(s) { const t = this.e.o.text(s.name); return this.clean(t == null ? s.name : t); }
-    call(p, ref) {
+    speaker(s) { const t = s.name && this.e.o.text(s.name); return t ? this.clean(t) : ""; } // (else no more than a mark)
+    call(p, ref, dialled) {
       const i = this.e.media.get(ref); if (i === undefined) { this.own(p, "Phone call."); return; }
       const m = this.e.g.media[i], who = m.who >= 0 ? m.who : (this.ep.chats.get(p.k) || {}).partner, f = this.e.fileOf(m), n = this.name(who), said = (f.said || []).length;
-      this.own(p, (m.kind === "video" ? "Video call" : "Phone call") + (n ? ": " + n : "") + (said ? " (as text)" : " (not played here)"), { call: m, who, pic: f.pic || null });
+      this.own(p, (m.kind === "video" ? "Video call" : "Phone call") + (n ? ": " + n : "") + (this.e.o.live ? "" : said ? " (as text)" : " (not played here)"), { call: m, dialled: !!dialled, who, pic: f.pic || null });
       if (!this.e.o.live) this.said(f.said);
     }
 
@@ -15565,8 +15579,8 @@ const NODES = (() => {
       return (this.s.l[n.flag] = l);
     }
     inLoop(b, count) { if (!b.flag) return true; const [op, num] = cut(b.flag, "_"), n = int(num); return n === n && comp(count, op, n + 1); }
-    loop(p, x, n) {
-      if (n.op === 1) { if (this.left(n).length) p.a = x; else this.goOn(x, altOf(n)); return; }
+    loop(p, x, n) { // (a loop doesn't take the place of an answer open in its chat, which goes on with the story)
+      if (n.op === 1) { if (this.left(n).length) { if (!p.a || this.node(p.a.n).kind !== "reply") p.a = x; } else this.goOn(x, altOf(n)); return; }
       const b = n.op === 2 || n.op === 3 ? firstIn(n) : -1, at = b >= 0 ? firstIn(this.node(b)) : -1;
       if (at < 0) { this.goOn(x, firstOf(n)); return; }
       const sn = this.node(at), l = this.left(sn), alt = altOf(n); this.s.l[sn.flag] = n.op === 3 ? [] : n.p.keep ? l.slice() : l.filter((y) => y !== b);
@@ -15631,7 +15645,8 @@ const NODES = (() => {
           if (k === "hub") { for (const t of this.hub(i)) out.push({ p, kind: "look", node: t, site: i }); if (this.mayLeave(i)) out.push({ p, kind: "leave", node: altOf(this.node(i)), site: i }); }
           else if (p.z) out.push({ p, kind: "again" }, { p, kind: "skip" }); else if (!typed || this.e.o.live) { typed = true; out.push({ p, kind: "type" }); }
         }
-        if (p.a) for (const [node, site] of this.replies(p)) out.push({ p, kind: "reply", node, site });
+        if (p.a && !(this.e.o.live && p.q.length)) for (const [node, site] of this.replies(p)) // (played live, once what comes before it in the chat has)
+          out.push({ p, kind: "reply", node, site });
       }
       return out;
     }
@@ -15676,7 +15691,7 @@ const NODES = (() => {
       else if (z.kind === "text" && altOf(n) >= 0) { this.s.b[this.wrong(i)] = (this.get(this.wrong(i)) || 0) + 1; this.solved(p, false); }
       else { this.own(p, SAY.wrong, { wrong: true }); p.z = true; }
     }
-    solved(p, yes) { const i = p.w - 1, z = this.puzzle(this.node(i)); Object.assign(p, { w: 0, z: false, by: 0, len: 0 }); if (yes && z.media) this.call(p, z.media); this.settle(p, { n: i, from: -1, prev: -1 }, yes); }
+    solved(p, yes) { const i = p.w - 1, z = this.puzzle(this.node(i)); Object.assign(p, { w: 0, z: false, by: 0, len: 0 }); if (yes && z.media) this.call(p, z.media, true); this.settle(p, { n: i, from: -1, prev: -1 }, yes); }
   }
   const firstIn = (n) => (n.group && n.group.length ? n.group[0] : -1);
   return { Reader, tables, languages, texts, lookup, Engine, SAY, isAside };
@@ -15866,7 +15881,10 @@ const UGUI = (() => {
     copy(c, p) { const x = p && p.id ? this.b.at(c.f, p) : null; if (!x) return null; const [f, o] = x, go = o.cls === 1 ? o.id : o.cls === 114 ? f.mono(o).go.id : 0; if (!go) return null; const n = this.make(f, go); n.on = true; const r = n.own.get(f.name + ":" + o.id); this.dress(n); return r; }
 
     /* its theme: the colours, pictures and settings that parts of the screens take from the theme's own lists */
+    // (a button and the like colours what it is shown by, by the state it is in)
+    tinted(g, c) { const t = g.tint; if (!t) return c; const v = t.v, k = v.m_Colors, q = rgba(v.m_Interactable ? k.m_NormalColor : k.m_DisabledColor), m = k.m_ColorMultiplier; return c.map((x, i) => x * Math.min(1, q[i] * m)); }
     dress(n) {
+      for (const c of n.comps) if (c.on && c.v && c.v.m_Colors && c.v.m_Transition === 1) { const t = this.ref(c, c.v.m_TargetGraphic); if (t && t.v) t.tint = c; }
       const T = this.theme;
       for (const c of T ? n.comps : []) {
         const v = c.v;
@@ -16037,6 +16055,7 @@ const UGUI = (() => {
       if (n.css !== s) { n.css = s; e.style.cssText = s; }
       if (e.parentNode !== into) into.appendChild(e);
       if (g) this.graphic(n, g, e, mask);
+      if (n.holds && n.holds.parentNode !== e) e.appendChild(n.holds);
       let last = n.gel && n.gel.parentNode === e ? n.gel : null;
       for (const q of n.kids) { this.paint(q, e, 0); if (q.el && q.el.parentNode === e) { const want = last ? last.nextSibling : e.firstChild; if (q.el !== want) e.insertBefore(q.el, want); last = q.el; } }
     }
@@ -16049,11 +16068,11 @@ const UGUI = (() => {
         const st = this.font(g), m = v.m_margin || {}, w = n.w - (m.x || 0) - (m.z || 0), H = n.h - (m.y || 0) - (m.w || 0); let size = v.m_fontSize || 1; h = this.html(g);
         if (v.m_enableAutoSizing && h) { let lo = v.m_fontSizeMin || 1, hi = v.m_fontSizeMax || size; for (let i = 0; i < 9 && hi - lo > 0.25; i++) { const mid = (lo + hi) / 2, r = this.fit(g, this.wraps(g) ? w : null, mid); if (r[1] <= H + 0.5 && r[0] <= w + 0.5) lo = mid; else hi = mid; } size = lo; }
         const f = st.h === 2 ? ["center", "center"] : st.h === 4 ? ["flex-end", "right"] : ["flex-start", st.h === 8 ? "justify" : "left"], up = st.v === 512 || st.v === 4096 || st.v === 8192 ? "center" : st.v === 1024 || st.v === 2048 ? "flex-end" : "flex-start", o = v.m_overflowMode || 0;
-        s = "left:" + P(m.x || 0) + ";top:" + P(m.y || 0) + ";width:" + P(w) + ";height:" + P(H) + ";display:flex;flex-direction:column;justify-content:" + up + ";align-items:" + f[0] + ";text-align:" + f[1] + ";color:" + css(rgba(v.m_fontColor)) + ";" + this.style(g, size, this.q) + ";white-space:" + (this.wraps(g) ? "pre-wrap" : "pre");
+        s = "left:" + P(m.x || 0) + ";top:" + P(m.y || 0) + ";width:" + P(w) + ";height:" + P(H) + ";display:flex;flex-direction:column;justify-content:" + up + ";align-items:" + f[0] + ";text-align:" + f[1] + ";color:" + css(this.tinted(g, rgba(v.m_fontColor))) + ";" + this.style(g, size, this.q) + ";white-space:" + (this.wraps(g) ? "pre-wrap" : "pre");
         const sh = n.comps.find((c) => c.cls === "Shadow" || c.cls === "UIShadow"); if (sh && sh.on) { const d = V(sh.v.m_EffectDistance); s += ";text-shadow:" + P(d[0]) + " " + P(-d[1]) + " " + P(sh.v.m_BlurFactor || 0) + " " + css(rgba(sh.v.m_EffectColor)); }
         h = h && `<span class="t" style="${o === 1 || o === 3 ? "overflow:hidden;max-height:100%;max-width:100%;text-overflow:" + (o === 1 ? "ellipsis" : "clip") : ""}">${h}</span>`;
       } else {
-        const c = rgba(v.m_Color), q = g.cls === "RawImage" ? this.raw(g) : this.picture(g), gr = n.comps.find((y) => y.cls === "UIGradient" && y.on);
+        const c = this.tinted(g, rgba(v.m_Color)), q = g.cls === "RawImage" ? this.raw(g) : this.picture(g), gr = n.comps.find((y) => y.cls === "UIGradient" && y.on);
         s = "opacity:" + Math.round(c[3] * 1000) / 1000 + ";";
         if (gr) { const a = css(rgba(gr.v.linearColor1)), b = css(rgba(gr.v.linearColor2)); s += "background:linear-gradient(" + (gr.v.angle || 0) + "deg," + b + "," + a + ")" + (q ? ";" + this.masked(g) : ""); }
         else if (!q) s += g.cls !== "SVGImageCustom" ? "background:" + css([c[0], c[1], c[2], 1]) : "";
@@ -16081,8 +16100,88 @@ const UGUI = (() => {
   return { UI, Node, index, rgba, css };
 })();
 
+/* ---------- the sounds of a Unity build: Vorbis packets in FMOD's banks, whose decoder's tables are in the engine's own library; written out as Ogg, which the browser plays ---------- */
+const SND = (() => {
+  const table = (f) => Uint32Array.from({ length: 256 }, (_, i) => f(i)), crcT = table((c) => { for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c; }), oggT = table((i) => { let c = i << 24; for (let k = 0; k < 8; k++) c = c < 0 ? 0x04c11db7 ^ (c << 1) : c << 1; return c; });
+  const crc32 = (b) => { let c = -1; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+  const HZ = [0, 8000, 11000, 11025, 16000, 22050, 24000, 32000, 44100, 48000];
+  // A bank's one sound: how it is packed (15 for Vorbis, 2 for plain samples), its rate, channels and samples, and which tables it needs.
+  function bank(b) {
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength), u = (p) => v.getUint32(p, true); if (b.length < 0x44 || u(0) !== 0x35425346) return null;
+    let p = u(4) ? 0x3c : 0x40; const q = { codec: u(24), setup: 0 }, start = p + u(12) + u(16), lo = u(p), hi = u(p + 4); p += 8;
+    q.hz = HZ[(lo >>> 1) & 15] || 44100; q.ch = [1, 2, 6, 8][(lo >>> 5) & 3]; q.n = hi >>> 2; q.data = b.subarray(start, start + u(20));
+    for (let more = lo & 1; more && p + 4 <= b.length;) { const w = u(p), n = (w >>> 1) & 0xffffff, k = w >>> 25; p += 4; if (k === 1) q.ch = b[p]; else if (k === 2) q.hz = u(p); else if (k === 11) q.setup = u(p); p += n; more = w & 1; }
+    return q;
+  }
+  // The tables asked for, by their checksums, from the engine's library: a list there gives each one's place, or
+  // the one it is made from, with the few bytes that differ and where they go.
+  function setups(b, want) {
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength), u = (p) => v.getUint32(p, true), w = (p) => Number(v.getBigUint64(p, true)), out = {}, segs = [], at = new Map(); if (u(0) !== 0x464c457f || b[4] !== 2) return out;
+    for (let i = 0, p = w(32); i < v.getUint16(56, true); i++, p += 56) segs.push({ k: u(p), off: w(p + 8), va: w(p + 16), n: w(p + 32) });
+    const file = (a) => { const s = segs.find((x) => x.k === 1 && a >= x.va && a < x.va + x.n); return s ? a - s.va + s.off : -1; }, addr = (o) => { const s = segs.find((x) => x.k === 1 && o >= x.off && o < x.off + x.n); return s ? o - s.off + s.va : -1; };
+    const dyn = segs.find((x) => x.k === 2), d = {}; if (!dyn) return out; for (let p = dyn.off; p < dyn.off + dyn.n; p += 16) { const k = w(p); if (!k) break; d[k] = w(p + 8); }
+    for (let p = file(d[7]), end = p + (d[8] || 0); p >= 0 && p < end; p += 24) if (u(p + 8) === 1027) at.set(w(p), w(p + 16));
+    const list = new Uint32Array(b.buffer, b.byteOffset, b.length >> 2);
+    for (const c of want) for (let i = list.indexOf(c); i >= 0; i = list.indexOf(c, i + 1)) {
+      const o = i * 4, n = u(o - 4), a = addr(o), part = file(at.get(a - 12) ?? -1); if (n > 65536 || part < 0) continue;
+      const base = at.has(a + 4) ? file(at.get(a + 4)) : -1; let q;
+      if (base < 0) q = b.slice(part, part + n); else { const h = u(o + 12), m = u(o + 16); if (h + m > n) continue; q = b.slice(base, base + n); q.set(b.subarray(part, part + m), h); }
+      if (crc32(q) === c) { out[c] = q; break; }
+    }
+    return out;
+  }
+  // The kinds of packet, true for a long one. The tables end with them, so they are read backwards.
+  function longs(b) {
+    let e = b.length * 8 - 1; const bit = (i) => (b[i >> 3] >> (i & 7)) & 1, num = (i, n) => { let x = 0; for (let k = 0; k < n; k++) x |= bit(i + k) << k; return x; }; while (e > 0 && !bit(e)) e--;
+    let best = null; const l = []; while (e > 100 && l.length < 64) { e -= 41; if (num(e + 1, 16) || num(e + 17, 16)) break; l.unshift(bit(e)); if (num(e - 6, 6) === l.length - 1) best = l.slice(); }
+    return best;
+  }
+  // The same packets in Ogg's pages, with the three heads a decoder asks for.
+  function ogg(q, setup) {
+    const flags = longs(setup); if (!flags) return null; const mask = (2 << (32 - Math.clz32(flags.length - 1))) - 2, id = new Uint8Array(30), dv = new DataView(id.buffer), word = [118, 111, 114, 98, 105, 115]; id.set([1, ...word]); id[11] = q.ch; dv.setUint32(12, q.hz, true); id[28] = 0xb8; id[29] = 1;
+    const note = new Uint8Array(16); note.set([3, ...word]); note[15] = 1; const pages = []; let seq = 0;
+    const page = (ps, gr, kind) => {
+      const lace = []; for (const p of ps) { let n = p.length; for (; n >= 255; n -= 255) lace.push(255); lace.push(n); } const n = ps.reduce((a, p) => a + p.length, 0), o = new Uint8Array(27 + lace.length + n), h = new DataView(o.buffer);
+      o.set([79, 103, 103, 83, 0, kind]); h.setUint32(6, gr >>> 0, true); h.setUint32(10, Math.floor(gr / 2 ** 32), true); h.setUint32(14, 1, true); h.setUint32(18, seq++, true); o[26] = lace.length; o.set(lace, 27); let at = 27 + lace.length; for (const p of ps) { o.set(p, at); at += p.length; }
+      let c = 0; for (let i = 0; i < o.length; i++) c = (c << 8) ^ oggT[((c >>> 24) ^ o[i]) & 255]; h.setUint32(22, c >>> 0, true); pages.push(o);
+    };
+    page([id], 0, 2); page([note, setup], 0, 0); const d = q.data; let run = [], laces = 0, gr = 0, was = 0, p = 0;
+    while (p + 2 <= d.length) {
+      const n = d[p] | (d[p + 1] << 8); if (!n || n === 0xffff || p + 2 + n > d.length) break; const x = d.subarray(p + 2, p + 2 + n); p += 2 + n; if (x[0] & 1) continue;
+      const size = flags[(x[0] & mask) >> 1] ? 2048 : 256, need = Math.floor(n / 255) + 1; if (laces + need > 255 || laces > 40) { page(run, gr, 0); run = []; laces = 0; }
+      if (was) gr += (was + size) >> 2; was = size; run.push(x); laces += need;
+    }
+    page(run, Math.min(gr, q.n || gr), 4); return pages;
+  }
+  // A clip of file f: where its bank is, and how long it plays.
+  function clip(f, o) { const c = f.cur(o); const q = {}; c.str(); c.i32(); c.i32(); c.i32(); c.i32(); q.s = c.f32(); c.u8(); c.align(); c.i32(); c.u8(); c.u8(); c.u8(); c.align(); q.file = c.str(); q.at = Number(c.i64()); q.n = Number(c.i64()); return q; }
+  return { bank, setups, ogg, clip, crc32 };
+})();
+
+// A game's sounds as they are played: short ones kept, long ones read when they are asked for.
+class UniSounds {
+  constructor(b, tables) { this.b = b; this.tables = tables; this.kept = new Map(); this.on = new Set(); this.ac = null; }
+  wake() { if (!this.ac && typeof AudioContext !== "undefined") this.ac = new AudioContext(); if (this.ac && this.ac.state === "suspended") this.ac.resume().catch(() => {}); }
+  async samples(x) {
+    const k = x[0].name + ":" + x[1].id; if (this.kept.has(k)) return this.kept.get(k); const c = SND.clip(x[0], x[1]), ac = this.ac; if (!c.n || !ac) return null;
+    const q = SND.bank(await this.b.bytes(c.file, c.at, c.n)); let a = null; if (!q) return null;
+    if (q.codec === 2) { const n = Math.floor(q.data.length / 2 / q.ch), v = new DataView(q.data.buffer, q.data.byteOffset, q.data.length); a = ac.createBuffer(q.ch, Math.max(n, 1), q.hz); for (let j = 0; j < q.ch; j++) { const o = a.getChannelData(j); for (let i = 0; i < n; i++) o[i] = v.getInt16(2 * (i * q.ch + j), true) / 32768; } }
+    else if (q.codec === 15 && this.tables[q.setup]) { const o = SND.ogg(q, this.tables[q.setup]); if (o) a = await ac.decodeAudioData(await new Blob(o).arrayBuffer()); }
+    if (a && a.duration < 8) this.kept.set(k, a); return a;
+  }
+  // Plays clip x: {stop(), pause(), go(), at()}, or null if this browser has no way to. o.done runs after the last of it.
+  async play(x, o = {}) {
+    if (!x || !this.ac || this.ac.state !== "running") return null; let a; try { a = await this.samples(x); } catch (e) { return null; } if (!a || !this.ac) return null;
+    const ac = this.ac, gain = ac.createGain(); gain.gain.value = o.vol == null ? 1 : o.vol; gain.connect(ac.destination); let src = null, from = 0, off = 0;
+    const h = { s: a.duration, going: false, at: () => Math.min(a.duration, h.going ? off + ac.currentTime - from : off), go: () => { if (h.going) return; src = ac.createBufferSource(); src.buffer = a; src.loop = !!o.loop; src.connect(gain); from = ac.currentTime; const me = src; src.onended = () => { if (src === me && h.going) { h.going = false; off = 0; this.on.delete(h); if (o.done) o.done(); } }; src.start(0, off); h.going = true; this.on.add(h); }, pause: () => { if (!h.going) return; off = h.at(); h.going = false; const s = src; src = null; s.stop(); }, stop: () => { h.pause(); this.on.delete(h); gain.disconnect(); } };
+    h.go(); return h;
+  }
+  quiet() { for (const h of [...this.on]) h.stop(); }
+  close() { this.quiet(); this.kept.clear(); if (this.ac) this.ac.close().catch(() => {}); this.ac = null; }
+}
+
 /* ---------- a chat game made with Unity (its story a graph of nodes), started and kept by the player ---------- */
-const UNI_PATH = /(?:^|\/)assets\/(?:bin\/Data\/(data\.unity3d|[^/]+\.resource|Managed\/Metadata\/global-metadata\.dat)|(.+\.mp4))$/, UNI_CODE = /(?:^|\/)lib\/arm64-v8a\/libil2cpp\.so$/;
+const UNI_PATH = /(?:^|\/)assets\/(?:bin\/Data\/(data\.unity3d|[^/]+\.resource|Managed\/Metadata\/global-metadata\.dat)|(.+\.mp4))$/, UNI_CODE = /(?:^|\/)lib\/arm64-v8a\/lib(il2cpp|unity)\.so$/, UNI_MEDIA = /(?:^|\/)media\/([^/]+\/.+\.mp4)$/i; // (the last: the folder of videos the app downloads)
 const UNI_SCREENS = new Set(["GameUI", "ContactOverviewUI", "SingleChatUI", "GroupChatUI", "ChatPoolManager", "OverviewPoolManager", "DecissionPoolManager"]);
 const UC = { on: false };
 const uniLangs = (names) => names.map((n) => /^uni\/lang\/(.+)\.json$/.exec(n)).filter(Boolean).map((m) => m[1]);
@@ -16107,7 +16206,14 @@ async function uniSelect(cands, progress) {
   if (man) { try { const x = readAxml(await (await man.get()).arrayBuffer()); pkg = x && x.a.package && x.a.package.s || ""; } catch (e) { /* told apart by its story */ } }
   keep("uni/story.json", json({ v: 1, pkg: pkg || fnv(JSON.stringify(game.episodes[0])).toString(36), scene, game, nodes, lines }));
   for (const [c, raw, name] of langs) keep("uni/lang/" + c + ".json", json({ name, ...NODES.texts(set, raw) }));
-  for (const c of own) if (!files.has(c.name) && c !== code && c !== meta) { progress("Unpacking " + baseName(c.path) + " …"); keep(c.name, await c.get()); }
+  progress("Reading the sounds …"); await new Promise((r) => setTimeout(r));
+  const lib = one("uni/libunity.so"), need = new Set(), here = new Set(own.map((c) => c.name.slice(4)));
+  for (const c of own) if (c.name.endsWith(".resource")) { progress("Unpacking " + baseName(c.path) + " …"); keep(c.name, await c.get()); b.fs.set(c.name.slice(4), files.get(c.name).blob); }
+  if (lib) { try {
+    for (const n of b.list()) { const f = b.file(n); for (const o of f.objects) if (o.cls === 83) { const c = SND.clip(f, o); if (!c.n || !here.has(c.file)) continue; const q = SND.bank(await b.bytes(c.file, c.at, Math.min(c.n, 4096))); if (q && q.setup) need.add(q.setup); } }
+    const got = need.size ? SND.setups(new Uint8Array(await (await lib.get()).arrayBuffer()), need) : {}; keep("uni/sounds.json", json(Object.fromEntries(Object.entries(got).map(([k, x]) => [k, Array.from(x)]))));
+  } catch (e) { console.warn("sounds:", e && e.message); } } // (the game is silent then)
+  for (const c of own) if (!files.has(c.name) && c !== code && c !== meta && c !== lib) { progress("Unpacking " + baseName(c.path) + " …"); keep(c.name, await c.get()); }
   return files;
 }
 
@@ -16149,6 +16255,12 @@ class UniPictures {
   }
 }
 
+// Videos of the folder the app downloads, dropped once the game is open: kept with its files.
+async function uniVideos(cands) {
+  let n = 0; for (const c of cands) { const f = { name: c.name, path: c.path, blob: await c.get() }; UC.files.set(c.name, f); n++; try { await dbRun("files", "readwrite", (s) => { s.put(f, c.name); }); } catch (e) { toast("The videos do not all fit in this browser's storage; they play until the page is closed."); for (const d of cands.slice(n)) UC.files.set(d.name, { name: d.name, path: d.path, blob: await d.get() }); break; } }
+  toast((cands.length === 1 ? "A video" : cands.length + " videos") + " added.", true); $("#start").hidden = true; uniShow();
+}
+
 async function startUni(files, stored) {
   netStop(); uniStop(); if (SC.on) scnReset();
   E = null; clearTimeout(G.timer);
@@ -16159,6 +16271,7 @@ async function startUni(files, stored) {
   const b = await UNI.Build.open(fs), chapters = new Set(st.chapters || []);
   for (const n of b.list()) if (!chapters.has(n) && (n === st.scene || !/^level\d+$/.test(n))) await b.load(n);
   Object.assign(UC, { files, st, b, key: "uni:" + st.pkg, langs: uniLangs([...files.keys()]), lay: (s) => st.nodes[s.cls + "|" + s.ns + "|" + s.asm], line: (s) => st.lines[s.cls + "|" + s.ns + "|" + s.asm] || [] });
+  UC.tables = {}; const tb = files.get("uni/sounds.json"); if (tb) for (const [k, x] of Object.entries(JSON.parse(await tb.blob.text()))) UC.tables[k] = Uint8Array.from(x);
   G.langs = UC.langs; let kept = null; try { kept = await kvGet(UC.key); } catch (e) { toast("This browser would not store the progress; it will be lost when the page is closed."); }
   await uniStart(kept, kept && kept.lang);
   if (!stored) {
@@ -16169,7 +16282,7 @@ async function startUni(files, stored) {
 
 const uniLangName = (l) => (UC.names && UC.names[l]) || netLangName(l);
 async function uniStart(kept, lang) {
-  uniStop(true);
+  uniStop(true); UC.snd = new UniSounds(UC.b, UC.tables || {});
   if (!lang) { const l = (navigator.languages || [navigator.language || "en"]).map((x) => netCode(String(x).split("-")[0])).find((x) => UC.langs.includes(x)); lang = l || "en"; }
   if (!UC.langs.includes(lang)) lang = UC.langs[0];
   const t = JSON.parse(await UC.files.get("uni/lang/" + lang + ".json").blob.text()); UC.lang = lang; UC.term = NODES.lookup(t); document.documentElement.lang = lang;
@@ -16182,7 +16295,7 @@ async function uniStart(kept, lang) {
 function uniStop(again) {
   if (UC.on) uniKeep(true);
   UC.on = false; clearTimeout(UC.timer); clearTimeout(UC.saver); UC.saver = 0; uniQuiet();
-  if (UC.pics) UC.pics.stop(); if (UC.box) UC.box.remove(); Object.assign(UC, { pics: null, box: null, ui: null, P: null, E: null, S: null, L: null, call: null, note: null });
+  if (UC.pics) UC.pics.stop(); if (UC.snd) UC.snd.close(); UC.snd = null; if (UC.box) UC.box.remove(); Object.assign(UC, { pics: null, box: null, ui: null, P: null, E: null, S: null, L: null, call: null, note: null, look: null, noted: null, shelf: null, shelved: null, over: 0, overH: 0 });
   if (!again) Object.assign(UC, { files: null, st: null, b: null });
 }
 // The game goes on in real time, also while the page is closed, as a phone's messages do.
@@ -16219,18 +16332,19 @@ function uniLines() {
     if (!k) { (S.hold || (S.hold = [])).push(e); continue; } // (of no chat: put in the next that goes on)
     for (const h of S.hold || []) uniPut(k, h); S.hold = null;
     uniPut(k, e);
-    if (x.call) { UC.call = { m: x.call, who: x.who, k, state: "ring" }; if (document.hidden || !uniCallPlays()) UC.call = null; }
+    if (x.call) { S.log[k][S.log[k].length - 1].m = UC.st.game.media.indexOf(x.call); if (!document.hidden && UC.V && UC.V.phone && Date.now() - e.at < 60000 && $("#start").hidden) uniCallStarts(x, k); }
   }
 }
 function uniPut(k, e) {
   const S = UC.S, P = UC.P, c = P.ep.chats.get(k), q = S.talk[k] || (S.talk[k] = {}); if (c) { q.g = q.g || c.group; q.h = q.h || c.hidden; if (!(q.w >= 0) || q.g !== true) q.w = c.partner >= 0 ? c.partner : q.w; if (c.partners.length) q.all = c.partners; }
-  (S.log[k] || (S.log[k] = [])).push(e); if (UC.view.at === "chat" && UC.view.k === k && !document.hidden) S.read[k] = S.log[k].length; else if (!e.me && e.v !== "skip" && UC.ui) UC.note = { k, e, till: Date.now() + 1000 * UC.stay };
+  if (e.w >= 0 && !(q.said || []).includes(e.w)) (q.said || (q.said = [])).push(e.w);
+  (S.log[k] || (S.log[k] = [])).push(e); if (UC.view.at === "chat" && UC.view.k === k && !document.hidden) { S.read[k] = S.log[k].length; if (UC.ui && !e.v && Date.now() - e.at < 5000) uniSound(e.me ? "MSGSend" : "MSGReceive"); } else if (!e.me && e.v !== "skip" && UC.ui) UC.note = { k, e, till: Date.now() + 1000 * UC.stay };
 }
 function uniProfile(x) {
   const S = UC.S, m = x.media, w = x.profile; if (!(w >= 0)) return; const q = S.prof[w] || (S.prof[w] = []); q.push(UC.st.game.media.indexOf(m));
-  if (m.kind === "profile" && x.pic) S.pics[w] = x.pic;
+  if (m.kind === "profile" && x.pic) S.pics[w] = x.pic; if (UC.ui && Date.now() - UC.from - x.at < 60000) UC.note = { w, m, till: Date.now() + 1000 * UC.stay };
 }
-function uniChapter() { toast("Chapter " + (UC.P.s.e + 1)); }
+function uniChapter() { uniSound("EpisodeComplete"); toast("Chapter " + (UC.P.s.e + 1), true); }
 function uniEnd() { toast("The story is over. The player's menu can start it again.", true); }
 function uniTake(o, words) { const P = UC.P; uniTick(); P.now = Math.max(P.now, uniNow()); if (o.kind === "reply" || o.kind === "look" || o.kind === "leave") uniPut(o.p.k, { me: 1, say: words, at: Date.now() }); P.take(o); UC.answers = false; uniLines(); uniKeep(); uniTick(); }
 
@@ -16246,23 +16360,23 @@ function uniScreen() {
   uniSize();
   // the main scene's roots that hold the screens, what lies behind them, and the note of a new message
   const f = UC.b.file(UC.st.scene), x = UGUI.index(f), top = (id) => { let t = x.go.get(id).tr; while (x.tr.get(t.up)) t = x.tr.get(t.up); return t.go; }, find = (cls) => { for (const o of f.objects) if (o.cls === 114) { const m = f.mono(o), s = UC.b.script(f, m.script); if (s && s.cls === cls) return { cls, f, go: m.go.id, v: IL2.decode(UC.lay(s), m.c), n: { own: new Map() } }; } return null; };
-  const V = (UC.V = {}); for (const [k, cls] of [["game", "GameUI"], ["list", "ContactOverviewUI"], ["one", "SingleChatUI"], ["group", "GroupChatUI"], ["bubbles", "ChatPoolManager"], ["rows", "OverviewPoolManager"], ["words", "DecissionPoolManager"], ["theme", "ThemeTemplateGameHandler"], ["phone", "PhoneCallUI"]]) V[k] = find(cls);
+  const V = (UC.V = {}); for (const [k, cls] of [["game", "GameUI"], ["list", "ContactOverviewUI"], ["one", "SingleChatUI"], ["group", "GroupChatUI"], ["bubbles", "ChatPoolManager"], ["rows", "OverviewPoolManager"], ["words", "DecissionPoolManager"], ["theme", "ThemeTemplateGameHandler"], ["phone", "PhoneCallUI"], ["ring", "PhoneCallState"], ["media", "InspectingMediaUI"], ["who", "InspectingProfileUI"], ["shelf", "MediaProfilContentManager"], ["note", "OverlayNotationHandler"], ["subs", "SubtitleHandler"], ["sound", "GameSound"], ["own", "PlayerProfileUI"]]) V[k] = find(cls);
   if (V.theme) ui.theme = uniTheme(ui, V.theme);
   const goOf = (c, p) => { const o = f.byId.get(p.id); return o.cls === 1 ? o.id : o.cls === 114 ? f.mono(o).go.id : f.cur(o).ptr().id; };
-  const ids = [top(goOf(V.game, V.game.v.mainCanvas))], note = V.game.v.overlayNotification; if (note && note.id) ids.push(top(goOf(V.game, note)));
+  const ids = [top(goOf(V.game, V.game.v.mainCanvas))], note = V.game.v.overlayNotification; if (note && note.id) ids.push(top(goOf(V.game, note))); if (V.subs) ids.push(top(V.subs.go));
   for (const o of f.objects) if (o.cls === 114) { const m = f.mono(o), s = UC.b.script(f, m.script); if (s && s.cls === "ImageSchemeTarget") { const id = top(m.go.id), g = x.go.get(id); if (!ids.includes(id) && g.comps.some((c) => f.byId.get(c).cls === 223) && f.byId.get(g.comps.find((c) => f.byId.get(c).cls === 223)) && uniByCamera(f, g)) ids.unshift(id); } }
   ui.roots = ids.map((id) => { const n = ui.make(f, id, ui.own); return n; });
-  for (const r of ui.roots) { ui.dress(r); uniWords(r); uniScroll(r); }
-  UC.stay = 5;
+  for (const r of ui.roots) { ui.dress(r); uniWords(r); uniScroll(r); uniPress(r); }
+  UC.stay = (V.note && V.note.v.stayTime) || 5;
   // every screen off, the main one on
   for (const r of ui.roots) uniOff(r);
   const main = ui.node(V.game, V.game.v.mainCanvas); for (let n = main; n; n = n.up) n.show(true);
-  for (const r of ui.roots) if (!r.find("CanvasManager") || r !== main) r.on = r.on || r.get("Canvas") != null && r !== ui.roots[ui.roots.length - 1];
-  const H = (UC.H = ui.ref(V.game, V.game.v.headerManager)); if (H) { ui.node(V.game, V.game.v.headerManager).show(true); if (H.v.headerCanvas) uniOn(ui.node(H, H.v.headerCanvas)); uniTap(H, H.v.backButton, () => { UC.view = { at: "list" }; uniDraw(); }); }
+  for (const r of ui.roots) uniOn(r); uniSubs("");
+  const H = (UC.H = ui.ref(V.game, V.game.v.headerManager)); if (H) { ui.node(V.game, V.game.v.headerManager).show(true); if (H.v.headerCanvas) uniOn(ui.node(H, H.v.headerCanvas)); uniTap(H, H.v.backButton, uniBack); uniTap(H, H.v.sectionButton, () => { const v = UC.view; if (v.at === "chat" && !uniMany(v.k)) uniVisit(uniTalk(v.k).w); }); }
   uniOn(ui.node(V.game, V.game.v.contentCanvas)); uniOn(ui.node(V.game, V.game.v.footerCanvas));
   const D = (UC.D = ui.ref(V.game, V.game.v.chatFooterManager)); if (D) { ui.node(D, D.v.defaultActiveObject).find("Button").n.tap = () => { UC.answers = true; uniDraw(); }; const x = ui.node(D, D.v.answeringActiveObject), grid = ui.node(D, D.v.targetRectTransform); if (grid) x.pre = (q, y) => { UC.over = 0; if (y) { const more = Math.max(0, grid.pref(1) - q.h); q.h += more; q.y -= more; UC.over = more; } }; } // (the answers are as high as they need, over the chat)
-  frame.addEventListener("click", (e) => { for (let q = e.target; q && q !== frame; q = q.parentNode) if (q.$n && q.$n.tap) { q.$n.tap(e); return; } });
-  let held = 0; frame.addEventListener("pointerdown", () => { clearTimeout(held); held = setTimeout(() => { if (UC.on && $("#start").hidden) openMenu(); }, 1100); }); for (const n of ["pointerup", "pointercancel", "scroll"]) frame.addEventListener(n, () => clearTimeout(held), true);
+  frame.addEventListener("click", (e) => { for (let q = e.target; q && q !== frame; q = q.parentNode) if (q.$n && q.$n.tap) { uniClick(q.$n); q.$n.tap(e); return; } });
+  let held = 0; box.addEventListener("click", () => UC.snd.wake(), true); frame.addEventListener("pointerdown", () => { clearTimeout(held); held = setTimeout(() => { if (UC.on && $("#start").hidden) openMenu(); }, 1100); }); for (const n of ["pointerup", "pointercancel", "scroll"]) frame.addEventListener(n, () => clearTimeout(held), true);
   frame.addEventListener("contextmenu", (e) => e.preventDefault());
   UC.L = null; UC.ui.after = uniAfter;
 }
@@ -16296,28 +16410,32 @@ const uniName = (w) => UC.P.name(w);
 const uniClock = (t) => { const d = new Date(t); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 const uniTalk = (k) => UC.S.talk[k] || {};
 const uniMany = (k) => uniTalk(k).g || uniTalk(k).h;
-function uniTitle(k) { const q = uniTalk(k); return q.name || (uniMany(k) ? (q.all || []).map(uniName).filter(Boolean).join(", ") || uniText(UC.V.group && UC.V.group.v.header) : uniName(q.w)) || "\u2026"; }
+function uniTitle(k) { const q = uniTalk(k); return q.name || (q.h ? uniMembers(k) : q.g ? uniText(UC.V.group && UC.V.group.v.header) || uniMembers(k) : uniName(q.w)) || "\u2026"; }
+// Who is in a chat of several: those the story names for it, and all who have written in it.
+const uniIn = (k) => [...new Set([...(uniTalk(k).all || []), ...(uniTalk(k).h ? [] : uniTalk(k).said || [])])].filter((w) => w >= 0);
+const uniMembers = (k) => uniIn(k).map(uniName).filter(Boolean).join(", ");
 const uniOffers = () => { const o = UC.P.offers(); return o; };
 const uniUnread = (k) => (UC.S.log[k] || []).slice(UC.S.read[k] || 0).filter((e) => !e.me).length;
 const uniTyping = (k) => { const p = UC.P.s.p.find((q) => q.k === k); if (!p || !p.q.length) return -1; const n = UC.P.node(p.q[0].n), t = uniNow(); if (n.kind !== "chat" || n.who < 0) return -1; return t >= p.due - UC.P.times(p, n)[1] ? n.who : -1; };
 
 function uniDraw() {
-  if (!UC.on || !UC.ui) return; const { ui, V, H, D, S, view } = UC, g = V.game, chat = view.at === "chat", k = view.k;
+  if (!UC.on || !UC.ui) return; const { ui, V, H, D, S, view } = UC, g = V.game, chat = view.at === "chat" || (view.at === "profile" && !!view.from && view.from.at === "chat"), k = chat && view.at !== "chat" ? view.from.k : view.k, q0 = chat && uniTalk(k), w0 = chat && !uniMany(k) ? q0.w : -1;
   const lc = ui.node(V.list, V.list.v.mainCanvas), cc = ui.node(V.one, V.one.v.mainCanvas);
+  for (const q of ["contentCanvas", "footerCanvas", "headerManager"]) { const n = ui.node(g, g.v[q]); if (n) n.show(!UC.call); } // (a call has the screen to itself)
   if (lc) lc.show(!chat); if (cc) cc.show(chat);
   const nav = ui.node(g, g.v.mainFooterCanvas); if (nav) nav.show(!chat);
   if (H) {
     const set = (f, t) => ui.say(ui.ref(H, H.v[f]), t), see = (f, y) => { const c = ui.ref(H, H.v[f]), n = c && (c.n || c); if (n) (c.v && c.v.button ? ui.node(c, c.v.button) || n : n).show(y); };
-    set("clock", uniClock(Date.now())); set("sectionHeader", chat ? uniTitle(k) : uniText(V.list.v.header));
-    set("sectionSubTitle", chat ? (uniMany(k) ? (uniTalk(k).all || []).map(uniName).filter(Boolean).join(", ") : uniText(uniState(uniTalk(k).w))) : uniText(V.list.v.subTitle));
-    const n = Object.keys(S.log).reduce((a, q) => a + uniUnread(q), 0); see("newMessages", n > 0); set("numberOfNewMessages", String(n)); see("backButton", chat); see("sectionButton", false); see("additionalHeaderButton", false); set("coinInfo", "");
+    set("clock", uniClock(Date.now())); set("sectionHeader", view.at === "profile" ? "" : chat ? uniTitle(k) : uniText(V.list.v.header));
+    set("sectionSubTitle", view.at === "profile" ? "" : chat ? (uniMany(k) ? (q0.name || q0.g ? uniMembers(k) : "") : uniText(uniState(w0))) : uniText(V.list.v.subTitle));
+    const n = Object.keys(S.log).reduce((a, q) => a + uniUnread(q), 0); see("newMessages", n > 0); set("numberOfNewMessages", String(n)); see("backButton", chat || view.at !== "list"); see("sectionButton", w0 >= 0 && !!V.who && view.at === "chat"); { const c = ui.ref(H, H.v.sectionButton), a = V.one.v.sectionButtonImage, x = w0 >= 0 && c && a && UC.b.at(V.one.f, a), im = x && ((c.v.image && ui.ref(c, c.v.image)) || (c.n || c).find("Image") || (c.n || c).find("SVGImageCustom")); if (im && im.spr !== x) ui.put(im, x); } see("additionalHeaderButton", false); set("coinInfo", "");
   }
   if (chat) uniChat(k); else uniList();
   if (D) {
     const o = chat ? uniOffers().filter((x) => x.p.k === k) : [], n = ui.node(D, D.v.targetCanvas); n.show(chat); ui.node(D, D.v.defaultActiveObject).show(!(UC.answers && o.length)); ui.node(D, D.v.answeringActiveObject).show(!!(UC.answers && o.length));
     { const w = ui.node(D, D.v.answerCursor); if (w) w.show(o.length > 0); } if (!o.length) UC.answers = false; if (o.length) uniAnswers(o); for (const q of ["timedAnswerCircle", "timedAnswerDetailCircle"]) { const m = ui.node(D, D.v[q]); if (m) m.show(false); }
   }
-  uniNote(); ui.stale();
+  uniProfileDraw(view.at === "profile" ? view.w : -1); uniCallDraw(); uniNote(); ui.stale();
 }
 function uniState(w) { const s = UC.S.state[w]; return s || ""; }
 
@@ -16329,13 +16447,13 @@ function uniList() {
   names.forEach((k, i) => {
     const q = uniTalk(k), kind = q.h && V.rows.v.incognito ? "incognito" : uniMany(k) ? "group" : "single"; let c = had.get(k); if (!c || c.kind !== kind) { if (c) c.n.drop(); c = ui.copy(V.rows, V.rows.v[kind].prefab); c.kind = kind; had.set(k, c); home.add(c.n); uniWords(c.n); const b = c.n.find("Button"); (b ? b.n : c.n).tap = () => uniOpen(k); }
     home.kids.splice(home.kids.indexOf(c.n), 1); home.kids.splice(home.base + i, 0, c.n);
-    const set = (f, t) => ui.say(ui.ref(c, c.v[f]), t), l = S.log[k], e = l[l.length - 1], typing = uniTyping(k), n = uniUnread(k);
+    const set = (f, t) => ui.say(ui.ref(c, c.v[f]), t), l = S.log[k], e = l.findLast((x) => x.say || x.m >= 0) || l[l.length - 1], typing = uniTyping(k), n = uniUnread(k);
     set("headline", uniTitle(k)); set("preview", typing >= 0 ? uniText("Scripted/IsTyping") || "\u2026" : uniShort(e)); set("status", kind === "single" ? uniText(uniState(q.w)) : "");
     const m = ui.ref(c, c.v.messageCountObject); if (m) m.show(n > 0 || waits.has(k)); set("messageCountText", n ? String(n) : "\u2026");
-    const who = kind === "single" ? [q.w] : [...new Set([...(q.all || []), ...l.filter((x) => x.w >= 0).map((x) => x.w)])]; (c.v.profilePicsTargets || []).forEach((p, j) => { const im = ui.ref(c, p); if (!im) return; if (who[j] == null || who[j] < 0) { if (j) im.n.show(false); return; } im.n.show(true); const s = uniIcon(who[j]); if (s && im.pw !== s[1].id) { im.pw = s[1].id; ui.put(im, s); } });
+    const who = kind === "single" ? [q.w] : uniIn(k); (c.v.profilePicsTargets || []).forEach((p, j) => { const im = ui.ref(c, p); if (!im) return; if (who[j] == null || who[j] < 0) { if (j) im.n.show(false); return; } im.n.show(true); const s = uniIcon(who[j]); if (s && im.pw !== s[1].id) { im.pw = s[1].id; ui.put(im, s); } });
   });
 }
-const uniShort = (e) => (e.say || (e.m >= 0 ? { audio: uniText("Chat/Message_audio") || "\u266a", video: "\u25b6" }[UC.st.game.media[e.m].kind] || "\u25a3" : "")).split("\n")[0];
+const uniShort = (e) => (e.say && !(e.m >= 0 && UC.st.game.media[e.m].kind === "story") ? e.say : e.m >= 0 ? uniText("Scripted/SendMediaText").replace(/\{0[^}]*\}/, uniName(e.w)) || "\u2026" : e.say || "").split("\n")[0];
 // Where the copies of a kind go: where the scene has the one they are made from.
 function uniHome(pool, kind) { const c = UC.ui.ref(pool, pool.v[kind].prefab), h = c.n.up; if (h.base === undefined) { for (const k of h.kids) k.on = false; h.base = h.kids.length; } return h; }
 function uniOpen(k) { UC.view = { at: "chat", k }; UC.answers = false; UC.S.read[k] = (UC.S.log[k] || []).length; if (UC.note && UC.note.k === k) UC.note = null; UC.more = 60; uniKeep(); uniDraw(); }
@@ -16364,23 +16482,24 @@ function uniBubble(k, log, i) {
   if (e.v) { const w = { newContact: "chatAdd", newGroup: "chatAdd", add: "chatAdd", remove: "chatLeave", leave: "chatLeave", groupName: "chatNameChanged" }[e.v] || e.v; uniEvent(c, w); }
   if (m && kind.toLowerCase().includes("media")) {
     const as = { picture: "picture", profile: "picture", video: "video", audio: "audio", link: "link", links: "link" }[m.kind] || "note";
-    for (const t of ["picture", "video", "audio", "note", "link"]) {
-      const r = ui.ref(c, c.v[t + "Target"]), n = r && (ui.ref(r, r.v.thisGameObject) || r.n); if (!n) continue; n.show(t === as); if (t !== as) continue;
-      const w = c.v[t + "PreferedHeight"], l = ui.ref(c, c.v.chatLayout); if (w) c.n.want = [0, w + ((l && l.v.heightAddition) || 0)];
-      for (const q of ["premiumDisplay", "additionalPremiumBlock"]) { const z = ui.ref(r, r.v[q]); if (z) (z.n || z).show(false); }
-      if (e.p) { const im = r.find ? null : ui.ref(r, r.v.pictureTarget) || ui.ref(r, r.v.previewTarget) || ui.ref(r, r.v.thumbnailTarget), s = uniPic(e.p); if (im && s) ui.put(im, s); }
-      ui.say(ui.ref(r, r.v.headerTarget), e.say || UC.P.text(m.title) || ""); const b = n.find("Button"); (b ? b.n : n).tap = () => uniMedia(e, m, r);
-    }
+    for (const kd of ["picture", "video", "audio", "note", "link"]) { const r = ui.ref(c, c.v[kd + "Target"]); if (r) uniMediaIn(r, e, kd === as ? m : null); }
+    uniNarrow(c.n); // (its width is set for wider screens than some)
+    const txt = ui.ref(c, c.v.contentTarget); if (txt && (as === "note" || as === "link" || !e.say)) txt.n.show(false);
   }
+  if (e.v === "call" && m) c.n.tap = () => { if (!UC.call) uniCallStarts({ call: m, who: e.w }, k, true); };
+  if (e.w >= 0 && e.w !== undefined && !e.v) { const im = ui.ref(c, c.v.characterImageTarget); for (let n = im && im.n; n && n !== c.n; n = n.up) if (n.get("Button")) { n.tap = () => uniVisit(e.w); break; } }
   return c.n;
+}
+// Makes what is of one width in a row, n, narrower where the row has less room.
+function uniNarrow(n) {
+  let b = null; const own = (q) => { const l = q.up.comps.find((c) => "m_ChildControlWidth" in c.v); return !!l && !l.v.m_ChildControlWidth; }, look = (q) => { if (own(q) && (!b || q.size[0] > b.size[0])) b = q; q.kids.forEach(look); }; n.kids.forEach(look); if (!b) return; const w = b.size[0];
+  n.pre = (q, x) => { if (x || !q.up) return; const l = q.up.comps.find((c) => c.v.m_Padding), g = l ? l.v.m_Padding : { m_Left: 0, m_Right: 0 }, room = q.up.w - g.m_Left - g.m_Right, less = Math.max(0, q.w + w - b.size[0] - room); b.size[0] = w - less; if (q.w > room) { q.x += (q.w - room) / 2; q.w = room; } };
 }
 // What a bubble's own list does for a kind of event: another picture, or a text.
 function uniEvent(c, w) {
   const ui = UC.ui, l = (c.v.referenceableContacts || []).find((x) => x.reference === w); const ev = (l && l.onEvent) || c.v.defaultEvent;
   for (const q of (ev && ev.m_PersistentCalls && ev.m_PersistentCalls.m_Calls) || []) { const t = ui.ref(c, q.m_Target), a = q.m_Arguments || {}; if (!t) continue; if (q.m_MethodName === "set_sprite") ui.put(t, UC.b.at(c.f, a.m_ObjectArgument)); else if (q.m_MethodName === "SetActive") t.show(a.m_BoolArgument); }
 }
-function uniMedia(e, m) { uniLook(e, m); }
-
 function uniAnswers(o) {
   const { ui, V } = UC, home = uniHome(V.words, "answers"), key = o.map((x) => x.kind + x.node + "," + x.site).join(); if (home.key === key) return; home.key = key;
   for (const n of home.kids.slice(home.base)) n.drop();
@@ -16392,21 +16511,6 @@ function uniAsk(x) {
   f.append(el("p", null, P.asked(x.p)), i, b, no); box.appendChild(f); UC.box.appendChild(box); i.focus(); const shut = () => { box.remove(); };
   no.addEventListener("click", () => { P.s.i = ""; shut(); uniDraw(); }); f.addEventListener("submit", (ev) => { ev.preventDefault(); if (!i.value.trim()) return; shut(); P.now = Math.max(P.now, uniNow()); P.answer(i.value); uniLines(); uniKeep(); uniTick(); });
 }
-// A picture, or a video, seen large.
-function uniLook(e, m) {
-  const f = UC.E.fileOf(m), box = el("div", "look"); const shut = () => { box.remove(); };
-  if (m.kind === "video") { const v = uniVideo(f); if (!v) { toast("This video is not in the package."); return; } v.controls = true; v.playsInline = true; v.autoplay = true; box.appendChild(v); }
-  else if (e.p) { const s = uniPic(e.p), q = s && UC.pics.sprite(s[0], s[1]), im = el("img"); if (!q) return; const u = q.url(UGUI.rgba()); if (u) im.src = u; else q.wait.then(() => { im.src = q.url(UGUI.rgba()) || ""; }); box.appendChild(im); }
-  else if (m.kind === "audio") { uniVoice(e, m); return; }
-  else { const t = UC.P.written(m); if (!t) return; box.appendChild(el("p", null, t)); }
-  box.addEventListener("click", (ev) => { if (ev.target === box || ev.target.tagName === "IMG") shut(); }); UC.box.appendChild(box);
-}
-function uniVideo(f) { const n = (f.video || "").split("/").pop().toLowerCase(); if (!n) return null; const l = [...UC.files.values()].filter((x) => /\.mp4$/i.test(x.name) && x.name.toLowerCase().endsWith("/" + n)), x = l.find((y) => y.name.includes("/" + UC.lang + "/")) || l[0]; if (!x) return null; const v = el("video"); v.src = UC.pics.link(x.blob.slice(0, x.blob.size, "video/mp4")); return v; }
-function uniVoice() { toast("Voice messages are not played yet."); }
-function uniCallPlays() { return false; }
-function uniQuiet() {}
-function uniNote() {}
-
 function uniAfter() {
   if (UC.answers && UC.over !== UC.overH) { UC.overH = UC.over; UC.ui.stale(); }
   const see = UC.see, L = UC.L; if (!see || !see.el || UC.view.at !== "chat") return; const e = see.el;
@@ -16420,7 +16524,7 @@ function uniMenu() {
   const row = (title, cls, bs) => { sh.appendChild(el("h2", null, title)); const d = el("div", cls); for (const [t, f, c] of bs) { const b = el("button", "btn" + (c ? " " + c : ""), t); b.addEventListener("click", f); d.appendChild(b); } sh.appendChild(d); };
   if (wait > 20000) row("Next message in " + (wait > 5400e3 ? Math.round(wait / 3600e3) + " hours" : Math.max(1, Math.round(wait / 60000)) + " min"), "list", [["Skip the wait", () => { UC.from -= UC.P.next().due - uniNow(); closeMenu(); uniTick(); }]]);
   if (UC.langs.length > 1) row("Language", "seg", UC.langs.map((l) => [uniLangName(l) + " (" + l + ")", async () => { closeMenu(); uniKeep(true); await uniStart(UC.S, l); uniKeep(); }, l === UC.lang ? "on" : ""]));
-  row("Audio", "seg", [["Music: " + (prefs.music ? "on" : "off"), () => { prefs.music = !prefs.music; savePrefs(); uniMenu(); }, prefs.music ? "on" : ""], ["Sound: " + (prefs.sound ? "on" : "off"), () => { prefs.sound = !prefs.sound; savePrefs(); if (!prefs.sound) uniQuiet(); uniMenu(); }, prefs.sound ? "on" : ""]]);
+  row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => { prefs.sound = !prefs.sound; savePrefs(); if (!prefs.sound) uniQuiet(); uniMenu(); }, prefs.sound ? "on" : ""]]);
   row("Game files", "list", [["Load different files", () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")],
     ["Reset progress", async () => { closeMenu(); if (!(await confirmBox("Erase all progress in this story and start again?", "Reset", null, true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); }, "danger"]]);
   const c = el("button", "btn close", "Close"); c.addEventListener("click", closeMenu); sh.appendChild(c); $("#menu").hidden = false;
@@ -16428,7 +16532,128 @@ function uniMenu() {
 window.addEventListener("resize", uniSize);
 window.addEventListener("pagehide", () => uniKeep(true));
 document.addEventListener("visibilitychange", uniShow);
-document.addEventListener("keydown", (e) => { if (!UC.on || !$("#start").hidden || !$("#modalWrap").hidden) return; if (e.key === "F2") { e.preventDefault(); if ($("#menu").hidden) openMenu(); else closeMenu(); } else if (e.key === "Escape" && $("#menu").hidden) { const a = UC.box.querySelector(".look,.ask"); if (a) { UC.P.s.i = ""; a.remove(); } else { UC.view = { at: "list" }; } uniDraw(); } });
+document.addEventListener("keydown", (e) => { if (!UC.on || !$("#start").hidden || !$("#modalWrap").hidden) return; if (e.key === "F2") { e.preventDefault(); if ($("#menu").hidden) openMenu(); else closeMenu(); } else if (e.key === "Escape" && $("#menu").hidden) { const a = UC.box.querySelector(".ask"); if (a) { UC.P.s.i = ""; a.remove(); uniDraw(); } else if (UC.look) uniShut(); else if (!UC.call) uniBack(); } });
+
+/* what the scene's buttons do here, by the method of the game each calls */
+const UNI_ACTS = {
+  OnNavigationButtonPressed: (n) => uniNav(n), OnHardNavigationButtonPressed: (n) => uniNav(n), EnableRegularShop: () => uniNav(null),
+  DenyCallPressed: () => uniHangUp(), AcceptCallPressed: () => uniAccept(), ForceLeaveInspectingView: () => uniShut(), ForcePreviousState: () => uniShut(), OnSectionBackButtonPressed: () => uniBack(),
+  OnNotationPressed: () => { const n = UC.note; UC.note = null; if (n) { if (n.k == null) uniVisit(n.w); else uniOpen(n.k); } },
+};
+function uniPress(root) {
+  for (const b of root.all("Button")) { const l = ((b.v.m_OnClick && b.v.m_OnClick.m_PersistentCalls || {}).m_Calls || []).map((q) => UNI_ACTS[q.m_MethodName]).filter(Boolean); if (l.length && !b.n.tap) b.n.tap = () => l[0](b.n); }
+}
+// Its sections: the one with the button n, if it is one shown here.
+function uniNav(n) {
+  const { ui, V } = UC; if (n && n === ui.node(V.list, V.list.v.navigationBarButton)) { UC.view = { at: "list" }; uniDraw(); }
+  else if (n && V.own && n === ui.node(V.own, V.own.v.navigationBarButton)) openMenu(); // (its settings: the player's own)
+  else uniTell("That part of the game is not in this player.");
+}
+function uniBack() { UC.view = UC.view.from || { at: "list" }; uniDraw(); }
+
+const uniTell = (t) => { if (![...$("#toasts").children].some((x) => x.textContent === t)) toast(t, true); }; // (once at a time)
+
+/* its sounds, by the name each has in the game's list of them */
+function uniSound(name) { const V = UC.V, l = V && V.sound && prefs.sound ? (V.sound.v.soundeffects || []) : [], s = l.find((x) => x.name === name); if (s) UC.snd.play(UC.b.at(V.sound.f, s.clip), { vol: s.volume }); }
+function uniClick(n) { const c = n.comps.find((x) => x.cls === "EverSoundComponent" && x.v.type === 2), l = c && UC.V.sound && UC.V.sound.v.soundeffects, s = l && l[c.v.soundEffectId]; if (s) uniSound(s.name); }
+// A sound source of the scene turned on: its clip, again and again if it is set so.
+function uniSource(id) { const f = UC.V.game.f, o = f.byId.get(id); if (!o || o.cls !== 82) return null; const c = f.cur(o); c.ptr(); c.u8(); c.align(); c.ptr(); const clip = c.ptr(); c.u8(); c.align(); const vol = c.f32(); c.f32(); return { clip: UC.b.at(f, clip), o: { vol, loop: !!c.u8() } }; }
+
+/* a clip with its subtitles, or the subtitles alone, at their own pace */
+function uniSpeak(f, on) {
+  const said = (f.said || []).map((s) => ({ at: s.at, to: s.to, t: UC.P.text(s.term), who: UC.P.speaker(s) })).filter((s) => s.t), t0 = performance.now(), len = said.length ? said[said.length - 1].to : 0, x = { h: null, off: false, own: on.own || null };
+  const at = () => (x.own ? x.own.currentTime : x.h ? x.h.at() : x.wait ? 0 : (performance.now() - x.t0) / 1000); let was = null;
+  const end = () => { if (x.off) return; x.off = true; clearInterval(x.timer); uniSubs(""); if (on.done) on.done(); };
+  x.stop = () => { if (x.off) return; x.off = true; clearInterval(x.timer); if (x.h) x.h.stop(); uniSubs(""); };
+  x.s = () => (x.own ? x.own.duration || len : x.h ? x.h.s : len); x.t0 = t0; x.wait = true;
+  const look = () => { if (x.off || !UC.on) return x.stop(); const t = at(), s = said.find((q) => t >= q.at && t < q.to), w = s ? (s.who ? "<b>" + s.who + ":</b> " : "") + s.t : ""; if (w !== was) { was = w; uniSubs(w); } if (on.tick) on.tick(Math.min(1, t / (x.s() || 1))); if (!x.own && !x.h && !x.wait && t >= len) end(); };
+  const go = () => { x.wait = false; x.t0 = performance.now(); if (!x.h && !x.own && !said.length) { x.silent = true; } x.timer = setInterval(look, 100); look(); };
+  if (x.own) { x.own.addEventListener("ended", end); go(); }
+  else { const id = f.sound, c = prefs.sound && id ? uniPic(id) : null; if (!c) go(); else UC.snd.play(c, { done: end }).then((h) => { if (x.off) { if (h) h.stop(); return; } x.h = h; if (!h && prefs.sound && !UC.mute) { UC.mute = true; uniTell("This browser cannot play the sound; its words are shown instead."); } go(); }); }
+  return x;
+}
+function uniSubs(t) { const { ui, V } = UC, c = V && V.subs; if (!c || !ui) return; const q = (c.v.possSubtitleTargets || [])[0], n = q && ui.node(c, q.subtitleTargetGameObject); if (!n) return; for (const y of c.v.possSubtitleTargets) { const z = ui.node(c, y.subtitleTargetGameObject); if (z) z.show(false); } if (t) uniOn(n); else { n.show(false); } ui.say(ui.ref(c, q.textTarget), t); }
+function uniQuiet() { if (UC.voice) UC.voice.x.stop(); UC.voice = null; if (UC.call && UC.call.x) UC.call.x.stop(); if (UC.ring) UC.ring.stop(); UC.ring = null; if (UC.snd) UC.snd.quiet(); }
+
+// A voice message, played and stopped where it is.
+function uniVoice(e, m, r) {
+  const ui = UC.ui, was = UC.voice, show = (p, icon) => { const s = r && ui.ref(r, r.v.progressBar), n = s && ui.node(s, s.v.m_FillRect), i = r && ui.ref(r, r.v.svgTarget); if (n) { n.aM[0] = p; ui.stale(); } if (i) { const q = UC.b.at(r.f, icon); if (q && i.spr !== q) ui.put(i, q); } };
+  if (was) { was.x.stop(); was.show(0, r && r.v.playIcon); UC.voice = null; if (was.r === r) return; }
+  const v = (UC.voice = { r, show, x: null }); v.x = uniSpeak(UC.E.fileOf(m), { tick: (p) => show(p, r && r.v.pauseIcon), done: () => { show(0, r && r.v.playIcon); if (UC.voice === v) UC.voice = null; } });
+}
+
+/* a picture, a video or something to read, on the game's own screen for it */
+function uniLook(e, m) {
+  const { ui, V } = UC, c = V.media; if (!c) return; uniShut(true);
+  if (m && m.kind !== "picture" && m.kind !== "profile" && m.kind !== "video") {
+    const t = UC.P.written(m); if (!t) return; const s = ui.node(c, c.v.storyCanvas), head = UC.P.text(m.title) || t.split("\n")[0]; ui.say(ui.ref(c, c.v.headerText), head); ui.say(ui.ref(c, c.v.storyContent), t.startsWith(head + "\n") ? t.slice(head.length + 1) : t); uniOn(s); UC.look = { n: s }; return;
+  }
+  const n = ui.node(c, c.v.watchingCanvas), im = ui.ref(c, c.v.pictureTarget), vt = ui.node(c, c.v.videoTarget), bg = ui.node(c, c.v.videoTargetBackground), l = (UC.look = { n });
+  const file = m && m.kind === "video" ? uniVideo(UC.E.fileOf(m)) : null, s = uniPic(e.p); if (!file && !s) { if (m && m.kind === "video") { uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); const f = UC.E.fileOf(m); if ((f.said || []).length) { if (UC.voice) UC.voice.x.stop(); UC.voice = { r: null, show() {}, x: uniSpeak({ ...f, sound: null }, {}) }; } } return; }
+  if (im) { im.v.m_PreserveAspect = true; im.n.show(!file && !!s); if (s) ui.put(im, s); } if (vt) vt.show(!!file); if (bg) bg.show(!!file);
+  if (file && vt) { uniHold(vt, file); l.v = file; l.x = uniSpeak(UC.E.fileOf(m), { own: file, done: () => {} }); }
+  else if (m && m.kind === "video") { uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); const f = UC.E.fileOf(m); if ((f.said || []).length) l.x = uniSpeak({ ...f, sound: null }, {}); }
+  uniOn(n); if (vt) vt.show(!!file);
+}
+function uniHold(n, v) { const g = n.comps.find((c) => c.cls === "RawImage" || c.cls === "Image"); if (g) g.on = false; n.holds = v; v.playsInline = true; v.muted = !prefs.sound; v.controls = true; const p = v.play(); if (p) p.catch(() => {}); UC.ui.stale(); }
+function uniShut(quiet) { const l = UC.look; if (!l) return; UC.look = null; if (l.x) l.x.stop(); if (l.v) { l.v.pause(); l.v.remove(); const c = UC.V.media, n = UC.ui.node(c, c.v.videoTarget); if (n) n.holds = null; } l.n.show(false); if (!quiet) uniDraw(); }
+// A video of the game's: in its package, or in a folder of those it downloads, named by the language or as for all.
+function uniVideo(f) {
+  let n = f.video || ""; if (!n) return null; const dot = n.lastIndexOf("."); if (dot < 0 || dot < n.length - 7) n += ".mp4"; const k = ("uni/" + (f.packed ? "" : "media/") + n).toLowerCase(), x = [...UC.files.values()].find((y) => y.name.toLowerCase() === k); if (!x) return null;
+  const v = el("video"); v.src = UC.pics.link(x.blob.slice(0, x.blob.size, "video/mp4")); return v;
+}
+
+/* a call: it rings, is taken or not, and the story goes on after it */
+function uniCallStarts(x, k, again) { const m = x.call; UC.call = { m, w: x.who, k, state: "ring", since: Date.now(), again }; UC.answers = false; uniShut(true); if (UC.voice) { UC.voice.x.stop(); UC.voice = null; } const P = UC.V.phone, c = UC.V.ring, h = !again && !x.dialled && prefs.sound && c && c.f.byId.get(c.v.ringToneAudioSupport.id), by = h && c.f.mono(h).go.id; const s = by && c.f.objects.find((o) => o.cls === 82 && c.f.cur(o).ptr().id === by), q = s && uniSource(s.id); if (q && q.clip) UC.snd.play(q.clip, q.o).then((h) => { if (UC.call && UC.call.state === "ring") UC.ring = h; else if (h) h.stop(); }); if (again || x.dialled) uniAccept(); return !!P; }
+function uniCallDraw() {
+  const { ui, V, call } = UC, c = V.phone; if (!c) return; const a = ui.node(c, c.v.mainCanvas), b = ui.node(c, c.v.normalCanvas), d = ui.node(c, c.v.videoCanvas), st = call ? call.state : "", vid = !!(call && call.v); if (st) uniOn(a.up); a.show(st === "ring"); b.show(st === "on" && !vid); d.show(st === "on" && vid); if (!call) return;
+  const f = UC.E.fileOf(call.m), im = ui.ref(c, c.v.callingReference), s = (call.w >= 0 && uniIcon(call.w)) || uniPic(f.pic), n = uniName(call.w) || uniText(c.v.regularPhonecallNumber); if (im && s) ui.put(im, s); ui.say(ui.ref(c, c.v.headline), n); ui.say(ui.ref(c, c.v.subTitle), uniText(call.m.kind === "video" ? c.v.videoPhonecallText : c.v.regularPhonecallText)); ui.say(ui.ref(c, c.v.phoneCallTitle), n);
+}
+function uniAccept() {
+  const { call, V, ui } = UC; if (!call || call.state === "on") return; if (UC.ring) UC.ring.stop(); UC.ring = null; call.state = "on"; const f = UC.E.fileOf(call.m);
+  if (call.m.kind === "video") { call.v = uniVideo(f); if (call.v) { const n = ui.node(V.phone, V.phone.v.videoTarget); if (n) { uniHold(n, call.v); call.v.controls = false; } } else uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); }
+  call.x = uniSpeak(f, { own: call.v, done: uniHangUp }); uniDraw(); if (!call.v && !f.sound && !(f.said || []).length) setTimeout(() => { if (UC.call === call) uniHangUp(); }, 3000);
+}
+function uniHangUp() {
+  const call = UC.call; if (!call) return; UC.call = null; if (UC.ring) UC.ring.stop(); UC.ring = null; if (call.x) call.x.stop(); if (call.v) { call.v.pause(); call.v.remove(); const n = UC.ui.node(UC.V.phone, UC.V.phone.v.videoTarget); if (n) n.holds = null; }
+  UC.from += Date.now() - call.since; uniTick();
+}
+
+/* the note of a new message, or of news in a profile, over all else for a while */
+function uniNote() {
+  const { ui, V, note } = UC, c = V.note; if (!c) return; const n = ui.node(c, c.v.mainCanvas), on = !!note && note.till > Date.now() && !UC.call && !(UC.view.at === "chat" && UC.view.k === note.k); if (!n) return;
+  if (!on) { if (n.on) n.show(false); clearTimeout(UC.noting); if (note && !UC.call) UC.note = null; UC.noted = null; return; }
+  const set = (f, t) => ui.say(ui.ref(c, c.v[f]), t), of = note.k == null, q = of ? null : uniTalk(note.k), inc = ui.node(c, c.v.incognitoRef), hid = !!(q && q.h), w = of ? note.w : q.g ? note.e.w ?? uniIn(note.k)[0] ?? -1 : q.w, s = w >= 0 ? uniIcon(w) : null, im = ui.ref(c, c.v.relatedProfilePic), cnt = of ? 0 : uniUnread(note.k), b = ui.node(c, c.v.newMessageCountBubble);
+  if (of) { const t = c.v.profileSubtitle || {}, key = { profile: "profilePic", motto: "motto", picture: "pictures", pictures: "pictures", video: "videos", videos: "videos", audio: "audios", audios: "audios", story: "stories", stories: "stories", link: "links", links: "links" }[note.m.kind], h = uniText(c.v.profileHeadline); set("headline", /\{0/.test(h) ? h.replace(/\{0[^}]*\}/, uniName(w)) : h || uniName(w)); set("preview", (uniText(t[key]) || uniText(t.defaultSubtitle)).replace(/\{0[^}]*\}/, uniName(w))); } else { set("headline", uniTitle(note.k)); set("preview", uniShort(note.e)); }
+  set("newMessageCount", String(cnt)); if (b) b.show(cnt > 0); if (inc) inc.show(hid); if (im) { im.n.show(!hid && !!s); if (s) ui.put(im, s); } uniOn(n);
+  if (UC.noted !== note) { const e = n.get("EverSoundComponent"), l = V.sound && V.sound.v.soundeffects, x = e && l && l[e.v.soundEffectId]; const z = ui.node(c, c.v.movementTarget); if (z) z.extra = "animation:uniDown .3s"; if (!UC.noted && x) uniSound(x.name); UC.noted = note; clearTimeout(UC.noting); UC.noting = setTimeout(() => { if (UC.on) uniNote(); }, note.till - Date.now() + 30); }
+}
+
+/* someone's profile, with what they have put there */
+function uniVisit(w) { if (!(w >= 0) || !UC.V.who) return; const v = UC.view; UC.view = { at: "profile", w, from: v.at === "profile" ? v.from : v }; uniDraw(); }
+function uniProfileDraw(w) {
+  const { ui, V, S } = UC, c = V.who, n = ui.node(c, c.v.mainCanvas), on = w >= 0; if (!on) { if (n.on) n.show(false); return; } uniOn(n);
+  const g = UC.st.game, all = (S.prof[w] || []).flatMap((i) => (g.media[i].parts.length ? g.media[i].parts : [i])).map((i) => g.media[i]), s = uniIcon(w), im = ui.ref(c, c.v.profilePicture), motto = all.filter((m) => m.kind === "motto").pop();
+  if (im && s) ui.put(im, s); ui.say(ui.ref(c, c.v.nameField), uniName(w)); ui.say(ui.ref(c, c.v.statusField), motto ? UC.P.written(motto) : ""); const rel = ui.ref(c, c.v.relationField); if (rel && c.v.relationField.id !== c.v.statusField.id) rel.n.show(false);
+  const key = w + ":" + all.length + UC.lang; if (UC.shelf === key) return; UC.shelf = key; const shelf = V.shelf; for (const q of UC.shelved || []) q.drop(); UC.shelved = []; let any = false; if (!shelf) return;
+  for (const [f, head, kinds, refs] of [["pictures", "pictureHeader", ["picture", "profile"], "pictureTargets"], ["videos", "videoHeader", ["video"], "videoTargets"], ["stories", "storyHeader", ["story"]], ["audios", "audioHeader", ["audio"]], ["links", "linkHeader", ["link"]]]) {
+    const l = all.filter((m) => kinds.includes(m.kind)), h = ui.node(c, c.v[head]), pre = ui.node(shelf, shelf.v[f].prefab); if (pre) pre.show(false); if (h) h.show(l.length > 0); if (!l.length || !pre) continue; any = true; const home = pre.up; let at = home.kids.indexOf(pre);
+    for (let i = 0; i < l.length; i += refs ? 4 : 1) { // (the places of a row not filled keep their size)
+      const row = ui.copy(shelf, shelf.v[f].prefab); uniWords(row.n); home.add(row.n, ++at); UC.shelved.push(row.n);
+      if (refs) (row.v[refs] || []).forEach((p, j) => { const r = ui.ref(row, p), m = l[i + j]; if (!r) return; uniMediaIn(r, m ? { p: UC.E.fileOf(m).pic } : null, m); if (!m) { r.n.show(true); r.n.extra = "visibility:hidden"; } }); else uniMediaIn(row, {}, l[i]);
+    }
+  }
+  const no = ui.node(c, c.v.privatProfileObject); if (no) no.show(!any);
+}
+// One picture, video, voice message, text or link in the place r the game has for it.
+function uniMediaIn(r, e, m) {
+  const ui = UC.ui, own = ui.ref(r, r.v.thisGameObject) || r.n; own.show(!!m); if (!m) return; for (const q of ["premiumDisplay", "additionalPremiumBlock"]) { const z = ui.node(r, r.v[q]); if (z) z.show(false); }
+  const im = ui.ref(r, r.v.pictureTarget) || ui.ref(r, r.v.previewTarget), s = uniPic(e.p); if (im && s) ui.put(im, s); if (im) uniFill(im);
+  const title = UC.P.text(m.title), t = UC.P.written(m); if (r.v.headerTarget) ui.say(ui.ref(r, r.v.headerTarget), title || t.split("\n")[0]); const sl = ui.ref(r, r.v.progressBar), fill = sl && ui.node(sl, sl.v.m_FillRect); if (fill) fill.aM[0] = 0;
+  const go = m.kind === "audio" ? () => uniVoice(e, m, r) : () => uniLook(e, m); for (const b of own.all("Button")) b.n.tap = go; own.tap = go;
+}
+// A picture that fills its frame, and no more, whatever its shape.
+function uniFill(im) { const up = im.n.up; im.n.sc.fill(1); im.n.hook = (n, x) => { const q = UC.ui.picture(im); if (!x || !q || !q.w || !up) return; const k = Math.max(up.w / q.w, up.h / q.h); n.w = q.w * k; n.h = q.h * k; n.x = (up.w - n.w) / 2; n.y = (up.h - n.h) / 2; }; }
 
 /* ======================================================================
    Start screen
@@ -16455,6 +16680,10 @@ async function handleInput(list) {
       const l = []; for (const c of cands) l.push({ path: c.path, blob: await c.get() });
       if (await netFixes(l)) startMsg(''); else if (!$('#start').hidden) startMsg('');
       return;
+    }
+    if (cands.length && cands.every((c) => c.name.startsWith('uni/media/'))) { // (videos for the game that is open)
+      if (!UC.on) throw new Error('These are a game\'s videos: drop the game\'s package first, then this.');
+      await uniVideos(cands); startMsg(''); return;
     }
     if (!cands.length) throw new Error('None of these files is a story. Drop the game\'s package (.apk, .xapk, .apks or .apkm, a .zip of its split APKs, or an .ipa), or a Twee story file of your own (.twee, .tw or .txt).');
     const files = await selectFiles(cands, (t) => startMsg(t));

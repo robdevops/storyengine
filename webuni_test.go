@@ -1,14 +1,18 @@
 package main
 
 import (
+	"bytes"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"hash/crc32"
 	"math/rand"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -250,5 +254,96 @@ console.log(JSON.stringify(out));`, &got)
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v\nwant %v", got, want)
+	}
+}
+
+// elfTables is a library as the engine's is: a list of two tables, the
+// second made from the first, whose places are filled in as it is loaded.
+func elfTables(whole, part []byte, at int, sums [2]uint32, size int) []byte {
+	le := binary.LittleEndian
+	const head, dyn, list, rela, data = 64, 0x100, 0x200, 0x300, 0x400
+	b := make([]byte, data+len(whole)+len(part)+16)
+	const va = 0x10000 // (where it is loaded: past where it is in the file)
+	copy(b, "\x7fELF\x02\x01\x01")
+	le.PutUint64(b[32:], head)
+	le.PutUint16(b[56:], 2)
+	seg := func(p int, kind uint32, off, n int) {
+		le.PutUint32(b[p:], kind)
+		le.PutUint64(b[p+8:], uint64(off))
+		le.PutUint64(b[p+16:], uint64(off+va))
+		le.PutUint64(b[p+32:], uint64(n))
+	}
+	seg(head, 1, 0, len(b))
+	seg(head+56, 2, dyn, 48)
+	for i, v := range []uint64{7, rela + va, 8, 72} { // DT_RELA, DT_RELASZ
+		le.PutUint64(b[dyn+8*i:], v)
+	}
+	copy(b[data:], whole)
+	copy(b[data+len(whole):], part)
+	// an entry: its data's place, its size and checksum, what it is made from, and where the bytes of its own go
+	const step = 0x28
+	n := 0
+	move := func(at, to int) {
+		p := rela + 24*n
+		le.PutUint64(b[p:], uint64(at+va))
+		le.PutUint64(b[p+8:], 1027) // R_AARCH64_RELATIVE
+		le.PutUint64(b[p+16:], uint64(to+va))
+		n++
+	}
+	for i := range sums {
+		p := list + step*i
+		le.PutUint32(b[p+8:], uint32(size))
+		le.PutUint32(b[p+12:], sums[i])
+		move(p, data+i*len(whole))
+	}
+	p := list + step
+	move(p+16, data)
+	le.PutUint32(b[p+24:], uint32(at))
+	le.PutUint32(b[p+28:], uint32(len(part)))
+	return b
+}
+
+// TestWebUniSounds: a sound bank is read, its decoder's tables found in
+// the engine's library, and its packets put in Ogg pages.
+func TestWebUniSounds(t *testing.T) {
+	le := binary.LittleEndian
+	whole := make([]byte, 400)
+	rand.New(rand.NewSource(1)).Read(whole)
+	part := []byte{9, 8, 7}
+	made := slices.Clone(whole)
+	copy(made[50:], part)
+	sums := [2]uint32{crc32.ChecksumIEEE(whole), crc32.ChecksumIEEE(made)}
+	lib := elfTables(whole, part, 50, sums, len(whole))
+	// a bank of plain samples: one channel at 22050 a second, with where its tables are said too
+	samples := []byte("abcdef")
+	bank := make([]byte, 0x3c)
+	copy(bank, "FSB5")
+	for at, v := range map[int]uint32{4: 1, 8: 1, 12: 16, 20: uint32(len(samples)), 24: 2} {
+		le.PutUint32(bank[at:], v)
+	}
+	for _, v := range []uint32{5*2 + 1, 3 * 4, 11<<25 + 8, sums[1]} {
+		bank = le.AppendUint32(bank, v)
+	}
+	bank = append(bank, samples...)
+	var got struct {
+		Sum  uint32
+		Bank struct{ Codec, Setup, Hz, Ch, N uint32 }
+		Data []byte
+		Same [2]bool
+		Ogg  bool
+	}
+	webUni(t, `
+const [lib, bank, whole, made] = process.argv.slice(2).map((s) => new Uint8Array(Buffer.from(s, "base64"))), crc = [whole, made].map(SND.crc32);
+const q = SND.bank(bank), l = SND.setups(lib, new Set(crc)), same = (a, b) => !!a && Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
+process.stdout.write(JSON.stringify({ sum: crc[0], bank: { codec: q.codec, setup: q.setup, hz: q.hz, ch: q.ch, n: q.n }, data: Buffer.from(q.data).toString("base64"), same: [same(l[crc[0]], whole), same(l[crc[1]], made)], ogg: SND.ogg(q, new Uint8Array(20)) !== null }));
+`, &got, base64.StdEncoding.EncodeToString(lib), base64.StdEncoding.EncodeToString(bank), base64.StdEncoding.EncodeToString(whole), base64.StdEncoding.EncodeToString(made))
+	if got.Sum != sums[0] || got.Bank != (struct{ Codec, Setup, Hz, Ch, N uint32 }{2, sums[1], 22050, 1, 3}) || !bytes.Equal(got.Data, samples) {
+		t.Errorf("the bank: %+v", got)
+	}
+	if got.Same != [2]bool{true, true} {
+		t.Errorf("the tables found: %v", got.Same)
+	}
+	if got.Ogg {
+		t.Error("tables with no kinds of packet were used")
 	}
 }
