@@ -597,16 +597,14 @@ var chatBusy = map[string]string{
 }
 
 // busy is the line a [delay] of d shows by itself, "" for none: of a
-// short one, in a story that wants none, with nobody to name, just after
-// a status, which says it already, or in a language with no words for it.
+// short one, in a story that wants none, in a group, with nobody to name,
+// just after a status, which says it already, or in a language with no words for it.
 func (e *ChatEngine) busy(st *chatState, d time.Duration) string {
-	if e.quiet || d <= 0 || d < minChatBusy && !e.always || st.Told {
+	if e.quiet || d <= 0 || d < minChatBusy && !e.always || st.Told || st.Groups[st.Chat] != nil {
 		return ""
 	}
 	who := st.Last
-	if g := st.Groups[st.Chat]; g != nil && !slices.Contains(g, who) {
-		who = "" // they left
-	} else if who == "" && g == nil && len(e.cast) == 1 {
+	if who == "" && len(e.cast) == 1 {
 		who = e.cast[0]
 	}
 	words := chatBusy[e.Lang]

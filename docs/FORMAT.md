@@ -1443,7 +1443,7 @@ Me: Go and see. I'll stay on the line.
 | `[chat Alice]` | What follows is in the private chat with Alice |
 | `[group Garden keepers: Alice, Bob]` | What follows is in that group, of those people. Later, `[group Garden keepers]` goes back to it |
 | `[Bob joined]`, `[Bob left]` | Someone comes into the group, or goes |
-| `[delay 8s]` | A wait. From 30 seconds it shows that whoever is being talked to is busy, `[Alice is busy]` (below) |
+| `[delay 8s]` | A wait. From 30 seconds, in a private chat, it shows `[Alice is busy]` (below) |
 | `[Alice is busy 20m]` | A status, shown while it waits: any words that end in a length |
 | `[Alice is offline]` | A status with no length: shown, with no wait |
 | `[day Day 2, evening]` | A new day, shown |
@@ -1454,8 +1454,8 @@ Me: Go and see. I'll stay on the line.
 | `[ending Still on: Nobody found out.]` | An ending: its title, and its last words, if any |
 
 - **Lengths** are `5s`, `20m`, `3h`, `1h30m`, `1d`, up to 30 days.
-- **A delay's busy line** names who the private chat is with, or, in a
-  group, who spoke last. It is in the story's language, by the end of its
+- **A delay's busy line** names who the private chat is with; a group
+  shows none, unless you write a status there. It is in the story's language, by the end of its
   file's name (`_de`), or English with none. A status shown since they
   last spoke, like `[Alice is offline]`, stands in its place. In
   `StorySettings`, `busy: own only` shows none, and `busy: every delay`

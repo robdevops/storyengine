@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// A [delay] of 30 seconds or more shows that whoever the chat is with is
-// busy, unless the story says otherwise or a status has just said it.
+// A [delay] of 30 seconds or more shows that whoever a private chat is
+// with is busy, unless the story says otherwise or a status has just said it.
 func TestChatBusy(t *testing.T) {
 	for _, c := range []struct{ name, set, lang, body, wait, want string }{ // body's lines are parted by " / ", and WAIT is a [delay] of wait
 		{"private", "", "", "[chat Alice] / Alice: Hi / WAIT", "30s", "[Alice is busy]"},
@@ -21,9 +21,10 @@ func TestChatBusy(t *testing.T) {
 		{"after a status", "", "", "[chat Alice] / Alice: Hi / [Alice is offline] / WAIT", "2h", "[Alice is offline]"},
 		{"spoke since", "", "", "[chat Alice] / [Alice is offline] / Alice: Hi / WAIT", "2h", "[Alice is busy]"},
 		{"a second delay", "", "", "[chat Alice] / Alice: Hi / [Alice is out 1s] / WAIT", "2h", ""},
-		{"group", "", "", "[group Team: Alice, Bob] / Alice: Hi / Bob: Hi / WAIT", "2h", "[Bob is busy]"},
+		{"group", "", "", "[group Team: Alice, Bob] / Alice: Hi / Bob: Hi / WAIT", "2h", ""},
 		{"group, left", "", "", "[group Team: Alice, Bob] / Bob: Bye / [Bob left] / WAIT", "2h", "[Bob left]"},
-		{"group, nobody spoke", "", "", "[group Team: Alice, Bob] / WAIT", "2h", ""},
+		{"group, every delay", "busy: every delay", "", "[group Team: Alice, Bob] / Bob: Hi / WAIT", "2h", ""},
+		{"back in private", "", "", "[group Team: Alice, Bob] / Bob: Hi / [chat Alice] / WAIT", "2h", "[Alice is busy]"},
 		{"a link", "", "", "[chat Alice] / Alice: Hi / [[delay 25m|Two]]", "", "[Alice is busy]"},
 		{"German", "", "de", "[chat Alice] / Alice: Hi / WAIT", "2h", "[Alice ist beschäftigt]"},
 		{"a language with no words", "", "xx", "[chat Alice] / Alice: Hi / WAIT", "2h", ""},
