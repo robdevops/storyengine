@@ -20821,7 +20821,6 @@ const CHATLOOK = (() => {
   const who = (p, s) => `<button class="kwho" data-who="${esc(p)}" aria-label="${esc(word("profile", { name: p }))}">${face(p, s)}</button>`; // a picture that opens the profile
   const nameOf = (m) => (m.me ? word("you") : m.who);
   const brief = (m) => ({ picture: m.text || word("picture"), video: m.text || word("video"), voice: (!UC.on && m.text) || word("voice"), location: word("locationAt", { place: m.text }) })[m.k] || m.text;
-  const numOf = (id) => M.chats.findIndex((c) => c.id === id);
   const askOf = (id) => M.asks.find((a) => a.chat === id);
   const chatOf = (id) => M.chats.find((c) => c.id === id);
   const unread = (id) => M.log(id).slice(M.read[id] || 0).filter((m) => m.who && !m.me).length;
@@ -20887,17 +20886,17 @@ const CHATLOOK = (() => {
     };
     const row = (c) => {
       const { m, u, t, p, n } = of(c), sort = u ? "fresh" : m && m.me ? "sent" : "got", st = !t && m && m.who ? `<span class="kst ${{ fresh: "kfresh", sent: "kmine" }[sort] || ""}">${esc([word(sort), m.time].filter(Boolean).join(" · "))}</span>` : "";
-      return `<button class="krow ${u ? "un" : ""} ${open === c.id && wide.matches ? "on" : ""}" data-open="${numOf(c.id)}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${t ? esc(word("now")) : m ? esc(m.time || "") : ""}</time></span><span class="kl">${st}${p}${n}</span></span></button>`;
+      return `<button class="krow ${u ? "un" : ""} ${open === c.id && wide.matches ? "on" : ""}" data-open="${esc(c.id)}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${t ? esc(word("now")) : m ? esc(m.time || "") : ""}</time></span><span class="kl">${st}${p}${n}</span></span></button>`;
     };
     // a face that opens its chat; .kdo is a group's, .here someone who is there now, .knt what they say of themselves
-    const fav = (c) => { const { u, p, n } = of(c), bio = !c.group && M.bio && M.bio(c.people[0] || c.title); return `<button class="kfav ${u ? "un" : ""} ${c.group ? "kdo" : c.state || (M.wait && c.people.includes(M.wait.who)) ? "" : "here"} ${open === c.id && wide.matches ? "on" : ""}" data-open="${numOf(c.id)}">${icon(c, 56)}<b>${esc(c.title)}</b>${bio ? `<span class="knt">${esc(bio)}</span>` : ""}${p}${n}</button>`; };
+    const fav = (c) => { const { u, p, n } = of(c), bio = !c.group && M.bio && M.bio(c.people[0] || c.title); return `<button class="kfav ${u ? "un" : ""} ${c.group ? "kdo" : c.state || (M.wait && c.people.includes(M.wait.who)) ? "" : "here"} ${open === c.id && wide.matches ? "on" : ""}" data-open="${esc(c.id)}">${icon(c, 56)}<b>${esc(c.title)}</b>${bio ? `<span class="knt">${esc(bio)}</span>` : ""}${p}${n}</button>`; };
     const many = M.chats.length > 3, faces = M.chats.length > 4 && !s ? M.chats.map(fav).join("") : "", tabs = !many || s ? [] : ["all", "unread", ...(M.chats.some((c) => c.group) && !M.chats.every((c) => c.group) ? ["groups"] : [])];
     if (!s && !tabs.includes(tab)) tab = "all";
     const wanted = (c) => tab === "all" || (tab === "groups" ? c.group : unread(c.id) || open === c.id), them = M.chats.filter(wanted);
     let h;
     if (s) {
-      const hits = M.chats.flatMap((c, i) => M.log(c.id).filter((m) => m.who && fold(brief(m)).includes(s)).map((m) => [c, i, m])).reverse().slice(0, 40);
-      h = hits.length ? `<div class="kcard">${hits.map(([c, i, m]) => `<button class="krow" data-open="${i}" data-msg="${m.id}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${esc(m.time || "")}</time></span><span class="kl"><span class="kp"><b>${esc(nameOf(m))}</b> ${esc(brief(m))}</span></span></span></button>`).join("")}</div>` : `<p class="knote">${esc(word("noHits"))}</p>`;
+      const hits = M.chats.flatMap((c) => M.log(c.id).filter((m) => m.who && fold(brief(m)).includes(s)).map((m) => [c, m])).reverse().slice(0, 40);
+      h = hits.length ? `<div class="kcard">${hits.map(([c, m]) => `<button class="krow" data-open="${esc(c.id)}" data-msg="${m.id}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${esc(m.time || "")}</time></span><span class="kl"><span class="kp"><b>${esc(nameOf(m))}</b> ${esc(brief(m))}</span></span></span></button>`).join("")}</div>` : `<p class="knote">${esc(word("noHits"))}</p>`;
     } else h = (them.length ? `<div class="kcard ${tab === "all" ? "kall" : ""}">${them.map(row).join("")}</div>` : `<p class="knote">${esc(word(M.chats.length ? "noneHere" : "empty"))}</p>`) + (M.wait && !(wide.matches && open != null) ? waitCard(M.wait) : "") + (M.end && !wide.matches ? `<p class="knote">${esc(endLine())}</p>` : "");
     const top = (M.look.own ? "" : doodle(M.look.id, 30)) + `<span>${esc(M.title || word("chats"))}${news ? `<span class="kall" aria-hidden="true"> (${news})</span>` : ""}</span>`;
     const all = [top, faces, tab, tabs.join(), news, h].join("\0"); if (all === shown) return; shown = all;
@@ -20972,7 +20971,7 @@ const CHATLOOK = (() => {
     else if (Q && Q.chat === open) {
       const say = Q.input != null ? Q.input || word("typeIt") : word("ownWay");
       h = `${Q.question || Q.input == null ? `<h2 class="kq">${esc(Q.question || word("ask"))}</h2>` : ""}${options(Q)}${Q.own === false ? "" : `<form class="kown"><input id="csOwn" maxlength="${Q.input != null ? 60 : 200}" autocomplete="off" enterkeyhint="send" placeholder="${esc(say)}" aria-label="${esc(Q.input != null ? say : word("ownWords"))}"><button aria-label="${esc(word("send"))}">${PLANE}</button></form><p class="khint" id="csHint" role="status" ${hint ? "" : "hidden"}>${esc(hint)}</p>`}`;
-    } else if (Q && chatOf(Q.chat)) h = `<button class="kopt" data-open="${numOf(Q.chat)}"><span>${esc(word("waitsIn", { name: chatOf(Q.chat).title }))}</span><span class="kbad">${esc(word("turn"))}</span></button>`;
+    } else if (Q && chatOf(Q.chat)) h = `<button class="kopt" data-open="${esc(Q.chat)}"><span>${esc(word("waitsIn", { name: chatOf(Q.chat).title }))}</span><span class="kbad">${esc(word("turn"))}</span></button>`;
     else if (M.end) h = `<h2 class="kq">${esc(endLine())}</h2><p class="khint">${esc([M.end.text, M.end.of > 1 ? word("found", { n: M.end.found, of: M.end.of }) : ""].filter(Boolean).join(" "))}</p><div class="kact">${M.end.marks.map((t, i) => `<button data-mark="${i}">${esc(word("backTo", { place: t }))}</button>`).join("")}<button class="pri" data-again>${esc(word("again"))}</button></div>`;
     else if (M.wait) h = waitCard(M.wait);
     if (h === tray) return;
@@ -20997,7 +20996,7 @@ const CHATLOOK = (() => {
   function go(id, msg) { const from = open; show(id, msg); if (M === base && !wide.matches && from == null && open != null) NAV.push(() => { if (M && M === base) show(null); }); }
   function banner(c, m) {
     if (ID("csBan")) ID("csBan").remove(); clearTimeout(banT); if (open == null && !wide.matches) return;
-    const b = document.createElement("button"); b.id = "csBan"; b.dataset.open = numOf(c.id);
+    const b = document.createElement("button"); b.id = "csBan"; b.dataset.open = c.id;
     b.innerHTML = `${icon(c, 44)}<span><b>${esc(c.title)}</b><i>${c.group && m.who ? esc(m.who) + ": " : ""}${esc(brief(m))}</i></span>`;
     root.append(b); const was = M; banT = setTimeout(() => { b.remove(); if (M === was && M.missed && open !== c.id && (open != null || wide.matches) && (M.read[c.id] || 0) < M.log(c.id).length) M.missed(c, m); }, 4500);
   }
@@ -21119,7 +21118,7 @@ const CHATLOOK = (() => {
     if (!M) return; const b = e.target.closest("button");
     if (!b) { if (e.target.id === "csSheet" || (e.target.closest("#csView") && !e.target.closest("video,.kzoom"))) e.target.closest("dialog").close(); return; }
     const d = b.dataset;
-    if (d.open) { if (q) { q = ID("csQ").value = ""; } go(M.chats[+d.open].id, +d.msg || 0); }
+    if ("open" in d) { if (q) { q = ID("csQ").value = ""; } go(d.open, +d.msg || 0); }
     else if (d.pick) answer(+d.pick, null);
     else if (d.play) playVoice(+d.play);
     else if (d.see) see(+d.see);

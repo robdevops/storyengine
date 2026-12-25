@@ -158,3 +158,20 @@ return out;`
 		t.Errorf("%q, want %q", got, want)
 	}
 }
+
+// TestWebChatBanner checks that the banner of a new message opens the chat
+// it came to, where another message has since put the chats in another order.
+func TestWebChatBanner(t *testing.T) {
+	const script = `
+const logs = { Alice: [], Bob: [] }; let n = 0;
+const M = { title: "Chats", lang: "en", day: "", read: {}, typing: {}, wait: null, end: null, asks: [], foot: [], look: csLook(), log: (id) => logs[id], url: () => null, face: () => null, changed() {},
+  get chats() { const at = (id) => (logs[id].length ? logs[id][logs[id].length - 1].id : 0); return Object.keys(logs).sort((a, b) => at(b) - at(a)).map((id) => ({ id, title: id, people: [id], group: false, state: "" })); } };
+const come = (id) => { const m = { id: ++n, k: "say", who: id, text: "Hello " + n, file: "", time: "" }; logs[id].push(m); CHATLOOK.came(id, m, true); };
+CHATLOOK.start(M, "Alice"); come("Bob"); const says = $("#csBan b").textContent; come("Alice"); $("#csBan").click();
+return [says, CHATLOOK.at];`
+	var got []string
+	webPage(t, "", script, &got)
+	if want := []string{"Bob", "Bob"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
