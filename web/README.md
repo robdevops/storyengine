@@ -1483,8 +1483,14 @@ package it needs are read from it.
   new; the note, the bar's button for the apps and the player's menu
   lead to it. Drag to move, pinch or turn the wheel for a closer look. A
   save from before the page had a map gets the places by what its chats
-  hold. A place whose card leads to the shop is left out. Where the
-  story waits for the reader to look at the map, it goes on without.
+  hold. Where the story waits for the reader to look at the map, it goes
+  on without.
+- **The makers' merchandise** has a place of its own on that map, there
+  with the first other one, as in the game. The button on its card opens
+  their website in a new tab, and only when it is tapped. The address is
+  the package's own for the language chosen, and only one of https is
+  used; without it the place is left out. The in-app shop, for coins,
+  purchases and adverts, stays out.
 - **Themes** are picked in the player's menu, by the names the game has
   for them: those of the game's list that are not marked premium and are
   offered in its shop. One changes the colours, pictures and settings of
@@ -1533,7 +1539,7 @@ and drawn with the same code, with these differences.
 ## Limitations
 
 - Unity chat games: tried with one game of each kind so far. In the one
-  of chat node components, the shop, its start
+  of chat node components, the in-app shop, its start
   screen, the music played there and the apps on its made-up phone other
   than the map are not in the player, nor are its screens' animations and shader
   effects. Only textures of the kinds above are drawn. Voice messages
