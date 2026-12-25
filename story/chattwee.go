@@ -116,13 +116,24 @@ func (c *tweeChat) written() []ChatLine {
 					if in, ok := parseInput(rest); ok { // its line is its question, not a message
 						b.WriteString("[ask " + in.Var + " " + in.Text + "]")
 					}
+				} else {
+					b.WriteString(chatMacro(m, rest))
 				}
 			}
 		}
 		for i, line := range strings.Split(b.String(), "\n") {
+			marks, line := chatFiles(line)
 			line = strings.TrimSpace(chatAskVar.ReplaceAllString(line, "${1}"))
-			if line = varInText.ReplaceAllString(line, Unknown); line != "" {
-				out = append(out, ChatLine{Where: fmt.Sprintf("line %d, %q", p.Line+1+i, clip(name)), Text: line})
+			texts := []string{varInText.ReplaceAllString(line, Unknown)}
+			if marks != nil && chatAskLine.MatchString(line) {
+				texts = append(chatFileLines(marks, ""), texts...)
+			} else if marks != nil {
+				texts = chatFileLines(marks, texts[0])
+			}
+			for _, t := range texts {
+				if t != "" {
+					out = append(out, ChatLine{Where: fmt.Sprintf("line %d, %q", p.Line+1+i, clip(name)), Text: t})
+				}
 			}
 		}
 		if t, ok := c.marks[name]; ok {

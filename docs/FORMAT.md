@@ -1442,8 +1442,8 @@ Me: Go and see. I'll stay on the line.
 |---|---|
 | `Alice: Are you awake?` | A message. A name is a speaker's only if a `chat`, `group` or `joined` line anywhere in the story has it; before any other, the line is text |
 | `Me: Fetching my torch.` | The reader's own message |
-| `[picture gate.png]`, `[picture gate.png: Look!]` | A picture, and its caption. From whoever spoke last, or, after a name (`Bob: [picture gate.png]`), from them; so for the next three |
-| `[voice steps.mp3]` | A voice message |
+| `[picture gate.png]`, `[picture gate.png: Look!]` | A picture, and its caption. From whoever spoke last, or, after a name (`Bob: [picture gate.png]`), from them; so for the next three. In Twee, `<<img gate.png>>` does the same |
+| `[voice steps.mp3]`, `[voice steps.mp3: I can hear steps]` | A voice message, and its words. The player shows them under it; the bots post them with it, as its caption or as a message right after, whichever the network has |
 | `[video fox.mp4]` | A video; it can have a caption, as a picture can |
 | `[location North gate]` | A place on the map |
 | `[chat Alice]` | What follows is in the private chat with Alice |
@@ -1496,7 +1496,14 @@ Me: Go and see. I'll stay on the line.
   `StoryExtras`, `StoryAfterEnd`. What bracket lines do instead is
   ignored: `StorySpeakers`, `default speaker`, `StoryBusy`,
   `StoryBusyLong`, `StoryWaiting`, `StoryStatus`, `<<beat>>`,
-  `<<typing>>`, `<<slow>>`, `<<fast>>`, `<<img>>` and `<<audio>>`.
+  `<<typing>>`, `<<slow>>` and `<<fast>>`.
+- **`<<img NAME>>` and `<<audio NAME>>`** work in Twee, as elsewhere in
+  this file, but with the story's own files: they are
+  `[picture NAME]` and `[voice NAME]`, a name with a space in double
+  quotes. The rest of the line is the caption, or the voice message's
+  words: `Bob: <<img gate.png>>Look!` is `Bob: [picture gate.png: Look!]`.
+  On a line with both, the picture comes first and has the caption. In
+  ink, write the bracket lines.
 
 ### Settings
 

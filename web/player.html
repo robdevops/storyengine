@@ -3180,6 +3180,23 @@ function parseTwee(text) {
 // the default speaker), speaker the last line's, and ownBusy when the delay's link has its busy line.
 // input, a <<textinput>>: { v, text, target, ask, after }.
 const TWEE_PACE_MARK = /^[ \t]*<<[ \t]*((?:end)?(?:slow|fast))[ \t]*>>[ \t]*$/gim;
+// Of a chat story, an <<img>> or <<audio>> marks its line with its file, "picture gate.png" between two of a
+// character no text has, for CHATS to read as [picture …] and [voice …] (chatFiles and the rest in story/chat.go).
+const TWEE_FILE = /\uFDD0(picture|voice) ([^\uFDD0]*)\uFDD0/g, TWEE_FILE_AT = /^\uFDD0(picture|voice) ([^\uFDD0]*)\uFDD0/, TWEE_NAMED = /^([^:\[\]]{1,40}):(?:\s+(.*))?$/u;
+function tweeFileMark(name, rest) {
+  const quoted = /^\s*"([^"]*)"\s*$/.exec(rest), bare = /^\s*([^\s"]\S*)\s*$/.exec(rest), file = ((quoted || bare || [])[1] || '').trim();
+  return file && '\uFDD0' + (name === 'img' ? 'picture ' : 'voice ') + file + '\uFDD0';
+}
+// The marks in a line, pictures first, and the line without them.
+function tweeFiles(line) {
+  const all = line.match(TWEE_FILE);
+  return all ? [all.filter((m) => m[1] === 'p').concat(all.filter((m) => m[1] !== 'p')), line.replace(TWEE_FILE, '').trim()] : [[], line];
+}
+// The lines that show marks' files: the first says text, and the rest are from the same person.
+function tweeFileLines(marks, text) {
+  const m = TWEE_NAMED.exec(text);
+  return marks.map((k, i) => k + (!i ? text : m && m[1].trim() === 'Me' ? 'Me:' : ''));
+}
 function tweeRender(story, p, e) {
   const r = { lines: [], speakers: [], said: [], speaker: '', pace: [] };
   let slow = false, quick = false; // <<slow>> … <<endslow>>: each line's own time three times as long; <<fast>>: a third
@@ -3203,8 +3220,10 @@ function tweeRender(story, p, e) {
   // The line's speaker: the first speaker's tag opened in it, else the one left open before it;
   // closing a tag goes back to the one open before the line, if still open. An end marker's line
   // is never shown: the links taken before it are the passage's.
+  const own = (t) => { r.lines.push(t); r.speakers.push(null); r.said.push(false); r.pace.push(1); };
   const flush = () => {
-    let who = null;
+    let who = null, marks = [];
+    if (e.chat) [marks, line] = tweeFiles(line);
     const carried = open;
     let before = open;
     let t = line.replace(/\x01(\/?)([^\x02]*)\x02/g, (m, close, nm) => {
@@ -3217,18 +3236,20 @@ function tweeRender(story, p, e) {
     let by = false;
     if (said) { who = said; by = true; } // <<d id>>: the whole line is id's
     said = '';
-    if (asking) { input.after = t; asking = false; return; }
+    if (asking) { input.after = t; asking = false; marks.forEach(own); return; }
     if (e.chat) { // a chat story's "[ask pet …]" line: its answer is there, or the passage stops at it
       const m = /^\s*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?\]\s*$/.exec(t);
       if (m) {
+        marks.forEach(own);
         if (story.neverAsk[m[1]]) return;
         if (e.chat.answers.length) { // (a number is kept as one in a variable that starts as one)
           const a = e.chat.answers.shift(), n = e.chat.counts.has(m[1]) ? tweeNumber(a) : null;
           e.vars[m[1]] = n === null ? a : n;
         } else e.chat.asked = true;
-        r.lines.push(t); r.speakers.push(null); r.said.push(false); r.pace.push(1);
+        own(t);
         return;
       }
+      if (marks.length) { tweeFileLines(marks, t.replace(/[| \t]+$/, '')).forEach(own); return; }
     }
     if (!who && story.defSpeaker && !tweeBracketed(t.replace(/<\/?[bi]>/g, '').trim())) { who = story.defSpeaker; by = true; }
     t = t.replace(/[| \t]+$/, ''); // a "|" between or after choices is no text
@@ -3326,6 +3347,7 @@ function tweeRender(story, p, e) {
         case '\x05slow': case '\x05endslow': if (active()) slow = name === '\x05slow'; break;
         case '\x05fast': case '\x05endfast': if (active()) quick = name === '\x05fast'; break;
         case 'beat': case 'typing': if (e.chat && active() && silent === 0 && /^\s*[\d.]+\s*(ms|s|m|h)/i.test(rest)) flush(); break; // of a chat story, only a new line
+        case 'img': case 'audio': if (e.chat && active() && silent === 0) line += tweeFileMark(name, rest); break;
         case 'silently': silent++; break;
         case 'endsilently': if (silent > 0) silent--; break;
         case 'set': {
@@ -3346,6 +3368,7 @@ function tweeRender(story, p, e) {
           const inp = tweeInput(rest);
           if (!active() || silent > 0 || input || !inp || story.neverAsk[inp.v]) break; // left out, as if declined
           // the line's text so far asks; the rest of it frames the answer
+          if (e.chat) { const [marks, l] = tweeFiles(line); marks.forEach(own); line = l; }
           input = Object.assign(inp, { ask: line.replace(/\x01[^\x02]*\x02/g, '').trim(), after: '' });
           input.text = shown({ text: inp.text, target: inp.target }).text;
           line = ''; asking = true;
@@ -19660,6 +19683,11 @@ const CHATS = (() => {
   function readLine(line, cast) {
     line = line.trim();
     let who = "";
+    const f = TWEE_FILE_AT.exec(line);
+    if (f) { // <<img gate.png>>, <<audio steps.mp3>>
+      const text = line.slice(f[0].length).trim(), m = TWEE_NAMED.exec(text), n = m ? m[1].trim() : "", named = m && (n === ME || cast(n));
+      return { k: f[1], who: named ? n : "", file: f[2], text: named ? (m[2] || "").trim() : text };
+    }
     const m = /^([^:\[\]]{1,40}):\s+(.+)$/u.exec(line);
     if (m) { const n = m[1].trim(); if (n === ME || cast(n)) { who = n; line = m[2].trim(); } }
     const say = { k: "say", who, text: line };
@@ -19697,6 +19725,7 @@ const CHATS = (() => {
 
   /* a Twee story as a source of lines */
   const html = (t) => codes(t.replace(/<\/?b>/g, "**").replace(/<\/?i>/g, "_"));
+  const lineHtml = (l) => { const f = TWEE_FILE_AT.exec(l); return f ? f[0] + html(l.slice(f[0].length)) : html(l); };
   const codes = (t) => t.replace(/&(?:amp|lt|gt|quot|apos|nbsp|#[0-9]{1,7}|#x[0-9a-f]{1,6});/gi, (m) => {
     const n = inner(m).toLowerCase(), named = { amp: "&", lt: "<", gt: ">", quot: "\x22", apos: "\x27", nbsp: "\u00a0" }[n];
     if (named) return named;
@@ -19731,10 +19760,14 @@ const CHATS = (() => {
           if (pc.kind === "text") b += pc.text;
           else if (pc.kind === "macro") {
             if (tweePrinted(pc.text) !== null) b += UNKNOWN;
-            else { const [m, rest] = tweeMacroName(pc.text), inp = m === "textinput" && tweeInput(rest); if (inp) b += "[ask " + inp.v + " " + inp.text + "]"; }
+            else { const [m, rest] = tweeMacroName(pc.text), inp = m === "textinput" && tweeInput(rest); if (inp) b += "[ask " + inp.v + " " + inp.text + "]"; else if (m === "img" || m === "audio") b += tweeFileMark(m, rest); }
           }
         }
-        for (const l of b.split("\n")) { const t = l.replace(ASK_VAR, "$1").trim().replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, UNKNOWN); if (t) out.push(t); }
+        for (const l of b.split("\n")) {
+          const [marks, rest] = tweeFiles(l), t = rest.replace(ASK_VAR, "$1").trim().replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, UNKNOWN), ask = ASK_LINE.test(t);
+          out.push(...tweeFileLines(marks, ask ? "" : t));
+          if (t && (ask || !marks.length)) out.push(t);
+        }
         if (marks.has(name)) out.push("[checkpoint " + marks.get(name) + "]");
         if (ends.get(name)) out.push("[ending " + ends.get(name) + "]");
       }
@@ -19778,7 +19811,7 @@ const CHATS = (() => {
       if (marks.has(this.here)) at.lines.push("[checkpoint " + marks.get(this.here) + "]");
       let busy = null;
       if (r.ownBusy && !at.asked) busy = r.lines.pop();
-      for (const l of r.lines) if (l.trim()) at.lines.push(html(l));
+      for (const l of r.lines) if (l.trim()) at.lines.push(lineHtml(l));
       if (!at.asked && ends.has(this.here)) { r = { end: true }; busy = null; if (ends.get(this.here)) at.lines.push("[ending " + ends.get(this.here) + "]"); }
       const secs = (ms) => String(ms / 1000) + "s";
       if (!at.asked) {
@@ -20455,7 +20488,7 @@ const CHATLOOK = (() => {
   };
   const icon = (c, s) => (!c.group ? face(c.people[0] || c.title, s) : M.face(c.title) || c.people.length < 2 ? face(M.face(c.title) || !c.people.length ? c.title : c.people[0], s) : `<span class="kduo" style="width:${s}px;height:${s}px">${face(c.people[1], s * 0.66)}${face(c.people[0], s * 0.66)}</span>`);
   const nameOf = (m) => (m.me ? word("you") : m.who);
-  const brief = (m) => ({ picture: m.text || word("picture"), video: m.text || word("video"), voice: word("voice"), location: word("locationAt", { place: m.text }) })[m.k] || m.text;
+  const brief = (m) => ({ picture: m.text || word("picture"), video: m.text || word("video"), voice: (!UC.on && m.text) || word("voice"), location: word("locationAt", { place: m.text }) })[m.k] || m.text;
   const numOf = (id) => M.chats.findIndex((c) => c.id === id);
   const askOf = (id) => M.asks.find((a) => a.chat === id);
   const chatOf = (id) => M.chats.find((c) => c.id === id);

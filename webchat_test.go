@@ -131,6 +131,49 @@ Alice: <<print $kept + 1>>, <<if $kept gt 9>>many<<else>>few<<endif>>.
 [ending Done]
 `
 
+// filesChat is a story of voice messages with words, and of <<img>> and
+// <<audio>> on lines of every kind.
+const filesChat = `:: StorySettings
+format: chat
+never ask: $skipped
+
+:: Start
+[group Gate: Alice, Bob]
+<<set $n = "Bob">><<set $seen = 1>>
+Bob: [voice steps.mp3: I can hear <b>steps</b> &amp; keys: two]
+Me: [voice mine.mp3: $n?]
+[voice bare.mp3]
+Bob: <<img gate.png>>Look: there!
+Alice: <<audio "far steps.mp3">>
+Alice: See <<img "a_b &amp; c.png">> this, $n | 
+<<img alone.png>>
+<<img gate.png>>Note: closed
+Me: <<img mine.png>>
+Me: <<audio b.mp3>>Both <<img a.png>>of &lt;them&gt;
+Bob: <<audio b.mp3>>Both<<img a.png>><<img c.png>>
+<<if $seen is 1>><<img yes.png>><<else>><<img no.png>><<endif>>Seen
+<<silently>><<img quiet.png>><<endsilently>>
+<<img two words.png>><<img>><<audio "">><<img "open.png>>
+<<offerimg offered.png>>
+Alice: <<print $n>>, <<display Shown>>
+<<img hat.png>>[ask hat Which hat?]<<audio hat.mp3>>
+[ask skipped What?]<<img skipped.png>>
+Alice: $hat<<beat 2s>><<img after.png>>
+[[picture gate.png|Two]]
+[[Go|Two]]
+
+:: Shown
+<<img shown.png>>I see.
+
+:: Two
+Me: <<img gate.png>>
+<<img lock.png>>How many keys?<<audio keys.mp3>> <<textinput $keys "[[OK|Three]]">> keys <<img keys.png>>
+
+:: Three
+Alice: $keys.<<img last.png>>
+[ending Done]
+`
+
 // chatRows plays st with a seed: a row for each line, and for each stop.
 func chatRows(t *testing.T, st *story.Story, seed uint64) (out []string) {
 	t.Helper()
@@ -309,7 +352,7 @@ func TestWebChatPlays(t *testing.T) {
 	dir := t.TempDir()
 	files := map[string]string{
 		"garden_en.twee": exampleFile(t, "night-garden.twee"), "inkgarden_en.json": exampleFile(t, "night-garden.json"), "window_de.json": exampleFile(t, "window.json"),
-		"dice.json": exampleFile(t, "dice.json"), "typed.twee": typedChat,
+		"dice.json": exampleFile(t, "dice.json"), "typed.twee": typedChat, "files.twee": filesChat,
 		"posts_en.twee": gardenChat, "features.twee": webChatStory,
 		"skip.twee":  strings.Replace(webChatStory, "format: chat", "format: chat\nskip delays: on\nbusy: every delay", 1),
 		"twine.twee": ":: StoryData\n{\"start\": \"The gate\"}\n\n:: Another\n[ending No]\n\n:: StorySettings\nformat: chat\n\n:: The gate\n[chat Bob]\nBob: Here.\n[[Another]]\n",

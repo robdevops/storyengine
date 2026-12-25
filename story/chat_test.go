@@ -1,6 +1,7 @@
 package story
 
 import (
+	"fmt"
 	"math/rand/v2"
 	"os"
 	"slices"
@@ -636,5 +637,64 @@ Me: Our shed. It has a roof.
 	}
 	if got := e.Check(false); len(got) != 1 || !strings.Contains(got[0], "shed.png: gone") {
 		t.Errorf("check %q", got)
+	}
+}
+
+// <<img>> and <<audio>> in a Twee chat story are [picture …] and
+// [voice …]: the rest of the line is the caption, or the words; and a
+// voice message's words are its line, beside its clip.
+func TestChatFiles(t *testing.T) {
+	const src = `:: StorySettings
+format: chat
+
+:: Start
+[group Gate: Alice, Bob]
+Bob: %s
+Alice: Hi.
+%s
+Me: %s
+[ending Done]
+`
+	play := func(a, b, c string) Turn {
+		st := parse(t, fmt.Sprintf(src, a, b, c))
+		turn, err := st.Engine.Step(nil, EngineStart, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return turn
+	}
+	brackets := play("[picture gate.png: Look: there!]", "[voice far steps.mp3: I hear &amp; see]", "[voice mine.mp3]")
+	macros := play("<<img gate.png>>Look: there!", `I hear <<audio "far steps.mp3">>&amp; see`, "<<audio mine.mp3>>")
+	want := []string{"**Bob:** Look: there!", "**Alice:** Hi.", "**Alice:** I hear & see", ""}
+	for _, turn := range []Turn{brackets, macros} {
+		if !slices.Equal(turn.Lines, want) || turn.Pictures[0] != "gate.png" || turn.Audio[2] != "far steps.mp3" || turn.Audio[3] != "mine.mp3" || !turn.Player[3] ||
+			turn.Without[2] != "" || turn.Without[3] != "[voice message]" {
+			t.Errorf("lines %q, pictures %v, clips %v, without %v", turn.Lines, turn.Pictures, turn.Audio, turn.Without)
+		}
+	}
+	both := play(`<<audio b.mp3>>Both<<img a.png>>`, "<<img c.png>>", "x")
+	if !slices.Equal(both.Lines, []string{"**Bob:** Both", "**Bob:**", "**Alice:** Hi.", "**Alice:**", "x"}) || both.Pictures[0] != "a.png" || both.Audio[1] != "b.mp3" || both.Pictures[3] != "c.png" {
+		t.Errorf("both: lines %q, pictures %v, clips %v", both.Lines, both.Pictures, both.Audio)
+	}
+
+	st := parse(t, fmt.Sprintf(src, "<<img gone.png>>", "<<audio gone.mp3>>", "<<img two words.png>>Look"))
+	st.Engine.(*ChatEngine).Media = func(kind, file string) string { return "no such file" }
+	pictures, sounds := st.Engine.Assets()
+	if !slices.Equal(pictures, []string{"gone.png"}) || !slices.Equal(sounds, []string{"gone.mp3"}) {
+		t.Errorf("assets %q, %q", pictures, sounds)
+	}
+	problems := strings.Join(Check(st), "\n")
+	for _, w := range []string{"<<img gone.png>>: no such file", "<<audio gone.mp3>>: no such file", "an <<img>> that names no picture"} {
+		if strings.Count(problems, w) != 1 {
+			t.Errorf("%q isn't in check once:\n%s", w, problems)
+		}
+	}
+	if strings.Contains(problems, "no sounds to play") {
+		t.Errorf("check:\n%s", problems)
+	}
+	// A voice message's words are to translate, its file is not.
+	code, words := ChatCode("Bob: [voice steps.mp3: I can hear steps]")
+	if other, _ := ChatCode("Bob: [voice steps.mp3: Schritte]"); !words || code != other || !strings.Contains(code, "steps.mp3") {
+		t.Errorf("code %q, words %v", code, words)
 	}
 }
