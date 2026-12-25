@@ -28,7 +28,7 @@ Alice: Now listen to this.
 Alice: [voice rustle.mp3]
 [delay 2s]
 Alice: I’ll ask the others. Give me a bit.
-[Alice is busy 20m]
+[delay 25m]
 [group Garden keepers: Alice]
 Alice: Someone’s in the greenhouse.
 [Bob joined]

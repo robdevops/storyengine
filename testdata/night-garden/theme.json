@@ -1,0 +1,10 @@
+{
+  "name": "Greenhouse",
+  "look": "standard",
+  "light": {"background": "#e6ecd9", "button": "#edf2e4", "line": "#cdd8ba", "wait": "#22301b", "mine": "#3c6b2f", "active": "#3c6b2f", "accent": "#e8a33d"},
+  "dark": {"background": "#12190f", "panel": "#1d2719", "bubble": "#26331f", "button": "#26331f", "line": "#3a4a30", "wait": "#26331f", "mine": "#477d38", "active": "#a5d48f"},
+  "bubbles": "soft",
+  "pictures": "round",
+  "sounds": {"message": "tap.mp3"},
+  "faces": {"Alice": "alice.png", "Bob": "bob.png", "Garden keepers": "keepers.png", "Gartenwache": "keepers.png"}
+}

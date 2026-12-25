@@ -1375,6 +1375,7 @@ A story told as a chat: each line is a message, `Alice: text`, or a
 line in square brackets for the rest, a picture, a wait, an ending. The
 lines are the same in Twee, so in Twine, and in
 [ink](https://www.inklestudios.com/ink/), so in Inky.
+[Write a chat story](AUTHORS.md) is a shorter guide for a first one.
 
 In Twee, `format: chat` in `StorySettings` turns it on; with no such
 line, nothing below applies to a story.
@@ -1518,6 +1519,7 @@ The last three are off unless `on`:
 stories/night-walk/
   night-walk_en.twee      or night-walk_en.json, exported from Inky
   night-walk_de.twee
+  theme.json              optional: its look in the web player (A theme, below)
   media/
     gate.png
     gate_de.png           shown in the German story in place of gate.png
@@ -1542,6 +1544,41 @@ with media its own folder, as all stories there share one `media`.
   `RANDOM` or external functions, and `storyengine check` says so of a
   story that has them. Of a Twee and an ink file with one name, the Twee
   one is read.
+
+### A theme
+
+`theme.json` in the story's folder gives it a look of its own in the
+[web player](../web/README.md#chat-stories). For a story that is a file on
+its own, name it after the story: `night-walk.theme.json`. The bots ignore
+it. Every line of it is optional:
+
+```json
+{
+  "name": "Greenhouse",
+  "look": "standard",
+  "light": {"background": "#e6ecd9", "mine": "#3c6b2f"},
+  "dark": {"background": "#12190f", "mine": "#477d38"},
+  "bubbles": "soft",
+  "pictures": "round",
+  "fonts": {"text": "hand.woff2", "title": "sign.woff2"},
+  "sounds": {"message": "tap.mp3", "sent": "tick.mp3"},
+  "faces": {"Alice": "alice.png", "Garden keepers": "keepers.png"}
+}
+```
+
+| Key | What it is |
+|---|---|
+| `name` | The theme's name in the player's settings |
+| `look` | The look it changes: `standard` or `classic` |
+| `light`, `dark` | Colours for each mode, as `#rgb` or `#rrggbb`: `background`, `panel`, `text`, `muted` (small text), `line`, `button`, `bubble` and `bubbleText` (others' messages), `mine` and `mineText` (the reader's), `accent` and `accentText` (letters and marks to notice), `active` (links and who is online), `wait` and `waitText` (the card of a wait) |
+| `bubbles`, `pictures` | The corners of the messages and of profile pictures: `round`, `soft` or `square` |
+| `fonts` | For the text and the titles: WOFF2, WOFF, TTF or OTF, up to 2 MB |
+| `sounds` | For a message that comes and one that is sent: MP3, up to 2 MB |
+| `faces` | The profile pictures of people and groups, by their name in the story: PNG or JPEG, up to 2 MB. In a translation that changes a group's name, add that name too |
+
+Files are named as in the story and read from `media` only. What the
+player doesn't know, a web address or a style sheet for one, is left out,
+with a note on opening the story.
 
 ### Characters to take care with
 
@@ -1625,6 +1662,11 @@ In a chat, on Signal, Telegram, Discord or Slack:
 
 While a play goes on, choices already made stay closed. An ending offers
 the checkpoints the play has passed, and to start again.
+
+The [web player](../web/README.md#chat-stories) shows a list of chats and
+the messages in bubbles, with the story's clock beside them, and what the
+bots leave out: music, themes, and, if the story turns them on, how long a
+wait has left and how long the reader was away. `StoryExtras` and `StoryAfterEnd` are for the bots only.
 
 ### Checking a chat story
 

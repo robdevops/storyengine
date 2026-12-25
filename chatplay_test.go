@@ -81,7 +81,7 @@ Alice: [video fox.mp4: A fox!]
 Alice: [location North gate]
 [checkpoint Evening]
 Me: [picture mine.png]
-[Alice is busy 25m]
+[delay 25m]
 [group Garden keepers: Alice]
 [Bob joined]
 Bob: Hello, all.

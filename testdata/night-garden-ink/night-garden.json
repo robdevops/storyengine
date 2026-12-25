@@ -1,0 +1,714 @@
+{
+"inkVersion": 21,
+"root": [
+[
+"#",
+"^title: Night garden",
+"/#",
+"#",
+"^format: chat",
+"/#",
+"#",
+"^show countdown: on",
+"/#",
+"#",
+"^show time away: on",
+"/#",
+"#",
+"^music: night.mp3",
+"/#",
+{
+"->": "start"
+},
+[
+"done",
+{
+"#n": "g-0"
+}
+],
+null
+],
+"done",
+{
+"start": [
+[
+"^[time 21:14]",
+"\n",
+"^[chat Alice]",
+"\n",
+"^[day Day 2, evening]",
+"\n",
+"^[Alice is outside]",
+"\n",
+"^Alice: Are you awake?",
+"\n",
+"^Alice: The greenhouse light is on. Nobody’s been in there since June.",
+"\n",
+"ev",
+"str",
+"^I’m here. Are you inside?",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^It’s probably just the timer",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "inside"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "timer"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"inside": [
+"^Alice: Outside. By the water barrel.",
+"\n",
+{
+"->": "look"
+},
+null
+],
+"timer": [
+"^Alice: There’s no timer. I unplugged it myself.",
+"\n",
+{
+"->": "look"
+},
+null
+],
+"look": [
+[
+"^[later 1m]",
+"\n",
+"^Alice: [picture greenhouse-lit.png]",
+"\n",
+"^Alice: Now listen to this.",
+"\n",
+"^Alice: [voice rustle.mp3]",
+"\n",
+"^[delay 2s]",
+"\n",
+"^Alice: I’ll ask the others. Give me a bit.",
+"\n",
+"^[delay 25m]",
+"\n",
+"^[group Garden keepers: Alice]",
+"\n",
+"^Alice: Someone’s in the greenhouse.",
+"\n",
+"^[Bob joined]",
+"\n",
+"^Bob: Who had the spare key last?",
+"\n",
+"^Bob: [location North gate]",
+"\n",
+"^Bob: That’s where I left it. On the hook.",
+"\n",
+"^[question Did you have the key?]",
+"\n",
+"ev",
+"str",
+"^Not me",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^I’ve still got it",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "nokey"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "key"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"nokey": [
+"^Me: Not me. I gave it back in spring.",
+"\n",
+"^Me: 🔑🤷",
+"\n",
+"^Alice: Then who took it?",
+"\n",
+{
+"->": "between_us"
+},
+null
+],
+"key": [
+"ev",
+1,
+"/ev",
+{
+"VAR=": "has_key",
+"re": true
+},
+"^Me: I’ve still got it. It’s in my coat.",
+"\n",
+"^Alice: So nobody needed a key to get in. Great.",
+"\n",
+{
+"->": "between_us"
+},
+null
+],
+"between_us": [
+[
+"^[checkpoint the talk with Bob]",
+"\n",
+"^[later 3m]",
+"\n",
+"^[chat Bob]",
+"\n",
+"ev",
+{
+"VAR?": "has_key"
+},
+1,
+"==",
+"/ev",
+[
+{
+"->": ".^.b",
+"c": true
+},
+{
+"b": [
+"\n",
+"^Bob: You had the key all along? Then it’s the wind.",
+"\n",
+{
+"->": ".^.^.^.13"
+},
+null
+]
+}
+],
+[
+{
+"->": ".^.b"
+},
+{
+"b": [
+"\n",
+"^Bob: Between us, it’s the wind. It’s always the wind.",
+"\n",
+{
+"->": ".^.^.^.13"
+},
+null
+]
+}
+],
+"nop",
+"\n",
+"^Bob: Should I come over anyway?",
+"\n",
+"^[question Do you want Bob there?]",
+"\n",
+"ev",
+"str",
+"^Yes, come over",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^No, get some sleep",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "come"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "sleep"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"come": [
+"ev",
+1,
+"/ev",
+{
+"VAR=": "bob",
+"re": true
+},
+"^Me: Yes, come over. She’s alone out there.",
+"\n",
+"^Bob: Fine. Boots on.",
+"\n",
+"^Bob: [voice steps.mp3]",
+"\n",
+{
+"->": "noise"
+},
+null
+],
+"sleep": [
+"^Bob: Best news all day. Night.",
+"\n",
+"^[Bob is offline]",
+"\n",
+{
+"->": "noise"
+},
+null
+],
+"noise": [
+[
+"^[later 3m]",
+"\n",
+"^[chat Alice]",
+"\n",
+"^Alice: Back. I can hear something moving behind the tomato plants.",
+"\n",
+"^Alice: I need a plan.",
+"\n",
+"^[checkpoint the noise in the greenhouse]",
+"\n",
+"^[question What should Alice do?]",
+"\n",
+"ev",
+"str",
+"^Go in and look",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^Wait for Bob",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+"ev",
+"str",
+"^Lights out",
+"/str",
+"/ev",
+{
+"*": ".^.c-2",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "go_in"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "wait_for_bob"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-2": [
+"^ ",
+{
+"->": "light_off"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"go_in": [
+[
+"^Alice: Going in. If I scream, I’m being brave.",
+"\n",
+"^[music heartbeat.mp3 once]",
+"\n",
+"^[Alice is in the greenhouse 4m]",
+"\n",
+"^Alice: [picture hedgehog.png]",
+"\n",
+"^Alice: It’s a hedgehog. A very offended hedgehog.",
+"\n",
+"^Alice: It ate half a tomato and it’s staring at me.",
+"\n",
+"^[question It needs a name.]",
+"\n",
+"^[ask pet Name the hedgehog]",
+"\n",
+"^Alice: ",
+"ev",
+{
+"VAR?": "pet"
+},
+"out",
+"/ev",
+"^. Yes. It looks like a ",
+"ev",
+{
+"VAR?": "pet"
+},
+"out",
+"/ev",
+"^.",
+"\n",
+"^[question Where will ",
+"ev",
+{
+"VAR?": "pet"
+},
+"out",
+"/ev",
+"^ sleep?]",
+"\n",
+"ev",
+"str",
+"^picture straw-box.png: A box of straw",
+"/str",
+"/ev",
+{
+"*": ".^.c-0",
+"flg": 20
+},
+"ev",
+"str",
+"^picture flowerpot.png: The big flowerpot",
+"/str",
+"/ev",
+{
+"*": ".^.c-1",
+"flg": 20
+},
+{
+"c-0": [
+"^ ",
+{
+"->": "box"
+},
+"\n",
+{
+"#f": 5
+}
+],
+"c-1": [
+"^ ",
+{
+"->": "flowerpot"
+},
+"\n",
+{
+"#f": 5
+}
+]
+}
+],
+null
+],
+"box": [
+"^Me: [picture straw-box.png]",
+"\n",
+"^Alice: I have one by the door.",
+"\n",
+{
+"->": "stay"
+},
+null
+],
+"flowerpot": [
+"^Me: The big flowerpot, it has a view.",
+"\n",
+"^Alice: And a roof, if I turn it round.",
+"\n",
+{
+"->": "stay"
+},
+null
+],
+"stay": [
+"^Alice: ",
+"ev",
+{
+"VAR?": "pet"
+},
+"out",
+"/ev",
+"^ can stay until spring. Good night.",
+"\n",
+"^[Alice is asleep 8h]",
+"\n",
+"^[day Day 3, morning]",
+"\n",
+"^[music morning.mp3]",
+"\n",
+"^Alice: [video hedgehog.mp4: Breakfast.]",
+"\n",
+"^[ending The new tenant: ",
+"ev",
+{
+"VAR?": "pet"
+},
+"out",
+"/ev",
+"^ moves in behind the tomato plants.]",
+"\n",
+"end",
+null
+],
+"wait_for_bob": [
+"ev",
+{
+"VAR?": "bob"
+},
+1,
+"==",
+"/ev",
+[
+{
+"->": ".^.b",
+"c": true
+},
+{
+"b": [
+"\n",
+{
+"->": "both"
+},
+{
+"->": ".^.^.^.7"
+},
+null
+]
+}
+],
+[
+{
+"->": ".^.b"
+},
+{
+"b": [
+"\n",
+{
+"->": "alone"
+},
+{
+"->": ".^.^.^.7"
+},
+null
+]
+}
+],
+"nop",
+"\n",
+null
+],
+"both": [
+"^[Bob is on the way 12m]",
+"\n",
+"^[chat Garden keepers]",
+"\n",
+"^Bob: At the greenhouse. I brought the big torch.",
+"\n",
+"^Alice: [picture hedgehog.png]",
+"\n",
+"^Bob: That’s your burglar?",
+"\n",
+"^Alice: It ate half a tomato.",
+"\n",
+"^[question It needs a name.]",
+"\n",
+"^[ask pet Name the hedgehog]",
+"\n",
+"^Bob: ",
+"ev",
+{
+"VAR?": "pet"
+},
+"out",
+"/ev",
+"^ the hedgehog. Fine by me.",
+"\n",
+"^Alice: I’ll find it a box.",
+"\n",
+"^[Alice is busy 20m]",
+"\n",
+"^Alice: [video hedgehog.mp4: It likes the box.]",
+"\n",
+"^Alice: Night shift for three, then. You, Bob and ",
+"ev",
+{
+"VAR?": "pet"
+},
+"out",
+"/ev",
+"^.",
+"\n",
+"^Bob: I’m not getting up early for ",
+"ev",
+{
+"VAR?": "pet"
+},
+"out",
+"/ev",
+"^.",
+"\n",
+"^[Bob left]",
+"\n",
+"^[ending Three keepers: Bob gets up early for ",
+"ev",
+{
+"VAR?": "pet"
+},
+"out",
+"/ev",
+"^ every day that week.]",
+"\n",
+"end",
+null
+],
+"alone": [
+"^Alice: Didn’t he go to bed?",
+"\n",
+"^[Alice is waiting by the barrel 40m]",
+"\n",
+"^Alice: He’s not coming, is he.",
+"\n",
+"^Alice: I’m going home. The light’s still on.",
+"\n",
+"^Alice: [picture greenhouse-lit.png]",
+"\n",
+"^[ending Still on: Nobody ever found out who was in there.]",
+"\n",
+"end",
+null
+],
+"light_off": [
+"^Alice: Okay. Off.",
+"\n",
+"^[music off]",
+"\n",
+"^Alice: [picture greenhouse-dark.png]",
+"\n",
+"^Alice: It’s still in there. Now it’s eating in the dark.",
+"\n",
+"^Alice: Fine, let it have them.",
+"\n",
+"^[Alice left]",
+"\n",
+"^[ending A midnight snack: By morning, four tomatoes are gone.]",
+"\n",
+"end",
+null
+],
+"global decl": [
+"ev",
+0,
+{
+"VAR=": "has_key"
+},
+0,
+{
+"VAR=": "bob"
+},
+"str",
+"^",
+"/str",
+{
+"VAR=": "pet"
+},
+"/ev",
+"end",
+null
+]
+}
+],
+"listDefs": {}
+}

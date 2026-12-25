@@ -1,0 +1,399 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/robdevops/storyengine/story"
+)
+
+// webChat runs script in Node with the web player's own code for chat
+// stories before it, and gives what it prints, as JSON, to out. The test
+// is skipped where there is no Node.
+func webChat(t *testing.T, script string, out any, args ...string) {
+	t.Helper()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node")
+	}
+	b, err := os.ReadFile(filepath.Join("web", "player.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(b)
+	part := func(from, to string) string {
+		_, code, ok := strings.Cut(page, from)
+		code, _, ok2 := strings.Cut(code, to)
+		if !ok || !ok2 {
+			t.Fatalf("the player's code for chat stories isn't where it was: %q to %q", from, to)
+		}
+		return from + code
+	}
+	code := part("const stripBom", "\n") + "\n" + part("\nconst TWEE_SPECIAL", "\n/* ====") +
+		part("\nconst SHA_K", "\n// The story's directives") + part("\nconst INKPLAY = (() =>", "\n/* ---------- chat stories: the look")
+	file := filepath.Join(t.TempDir(), "run.js")
+	if err := os.WriteFile(file, []byte(code+"\n"+script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(node, append([]string{file}, args...)...)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	if b, err = cmd.Output(); err != nil {
+		t.Fatalf("node: %v\n%s", err, stderr.String())
+	}
+	if err := json.Unmarshal(b, out); err != nil {
+		t.Fatalf("%v in %.300q", err, b)
+	}
+}
+
+// webChatPlay is the web player's play of each story of a folder in each
+// language, as chatRows gives storyengine's.
+const webChatPlay = `
+const fs = require("fs"), path = require("path"), [dir, seeds] = process.argv.slice(2);
+const line = (S, st, e, said) => {
+  if (e.k === "open" || e.k === "music") return null;
+  if (["day", "joined", "left", "status"].includes(e.k)) return "[" + e.text + "]";
+  if (e.k === "question" || e.k === "last") return e.text;
+  let t = (e.k === "location" ? "📍 " : "") + e.text;
+  if (e.who && !e.me) {
+    t = ("**" + e.who + ":** " + t).trim();
+    if (st.groups[e.chat] && S.chats.length > 1) t = "[" + e.chat + "] " + t;
+  }
+  return t + (e.me ? " (me)" : "") + (e.file ? " <" + e.k + " " + e.file + ">" : "");
+};
+const { stories, notes } = CHATS.stories(fs.readdirSync(dir).sort().filter((n) => /\.(twee|json)$/.test(n)).map((name) => ({ name, text: fs.readFileSync(path.join(dir, name), "utf8") })));
+const out = {};
+for (const s of stories) for (const v of s.langs) for (let seed = 1; seed <= +seeds; seed++) {
+  const rows = [];
+  let S;
+  try { S = v.make(); } catch (e) { out[s.id + (v.code ? "_" + v.code : "") + " " + seed] = ["" + e]; continue; }
+  rows.push("reminders " + S.reminders.map((n) => n / 1000).join() + " music " + S.music);
+  let r = seed, st = S.start(0, {}), t = S.play(st, {}), back = false;
+  for (let n = 0; n < 300; n++) {
+    for (const e of t.events) { const l = line(S, st, e); if (l !== null) rows.push(l); }
+    for (const c of t.choices || []) if (c.pic) rows.push(c.label + " <picture " + c.pic.file + ">"); // (the player shows it as the choice)
+    if (t.mark) rows.push("mark " + t.mark.label);
+    if (t.choices || t.input) rows.push("reminder " + S.waiting(st));
+    if (t.end !== null) { rows.push(t.broken ? "ran out" : "end " + t.end); break; }
+    let step = { g: 1 };
+    if (t.wait) rows.push("wait " + t.wait);
+    else if (t.input) { rows.push("ask " + t.input.name + " " + t.input.text); step = { a: ["Bob", "12", "x [y]"][seed % 3] }; }
+    else if (t.choices) {
+      r = Number((BigInt(r) * 1103515245n + 12345n) % 2147483648n);
+      const i = Math.floor(r / 256) % t.choices.length;
+      rows.push("choose " + t.choices.map((c) => c.label + "^" + c.reply).join("|")); step = { c: i };
+    } else rows.push("checkpoint");
+    // a play saved and read again goes on the same
+    const x = S.replay(0, st.start, JSON.parse(JSON.stringify(st.path)), true);
+    if (!x.exact || JSON.stringify([x.t.events, x.t.choices, x.t.input]) !== JSON.stringify([t.events, t.choices, t.input])) rows.push("a saved play isn't the same");
+    if (n % 2) st = x.st;
+    if (t.mark && seed % 4 === 0 && !back) { // gone back to, with kept variables
+      back = true; rows.push("again"); st = S.replay(0, st.start, t.mark.path, true).st; step = { k: { n: 7, nights: 7, met: "yes", other: 1 } };
+    }
+    t = S.play(st, step);
+  }
+  rows.push("clock " + st.clock, "kept " + JSON.stringify(Object.entries(st.at.kept(S.kept)).sort()));
+  out[s.id + (v.code ? "_" + v.code : "") + " " + seed] = rows;
+}
+console.log(JSON.stringify({ plays: out, notes, chats: stories.map((s) => { const S = s.langs[0].make(); return [s.id, S.title, S.chats.join(), S.cast.join(), S.ends.join(), S.labels.join()].join(" / "); }) }));
+`
+
+// chatRows plays st with a seed: a row for each line, and for each stop.
+func chatRows(t *testing.T, st *story.Story, seed uint64) (out []string) {
+	t.Helper()
+	var state []byte
+	target, vars := story.EngineStart, story.Vars{}
+	var after []string
+	for _, d := range st.Chat.Reminders {
+		after = append(after, fmt.Sprint(d.Seconds()))
+	}
+	out = append(out, "reminders "+strings.Join(after, ",")+" music "+st.Chat.Music)
+	r, back := seed, false
+	for range 300 {
+		turn, err := st.Engine.Step(state, target, vars)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, l := range turn.Lines {
+			if turn.Player[i] {
+				l += " (me)"
+			}
+			if f := turn.Pictures[i]; f != "" {
+				l += " <picture " + f + ">"
+			}
+			if f := turn.Audio[i]; f != "" {
+				l += " <voice " + f + ">"
+			}
+			if f := turn.Videos[i].File; f != "" {
+				l += " <video " + f + ">"
+			}
+			out = append(out, l)
+		}
+		if turn.Mark != nil {
+			out = append(out, "mark "+turn.Mark.Label)
+		}
+		if turn.Input != nil || len(turn.Choices) > 0 {
+			out = append(out, "reminder "+st.Engine.(*story.ChatEngine).Waiting(turn.State))
+		}
+		state, target, vars = turn.State, story.EngineGo, nil
+		switch {
+		case turn.End:
+			if turn.Place == story.EngineRanOut {
+				return append(out, "ran out")
+			}
+			e, _ := st.Ending(turn.Place)
+			out = append(out, "end "+e.Text)
+			var s struct {
+				Clock int `json:"clock"`
+			}
+			json.Unmarshal(state, &s)
+			var kept [][2]any
+			for _, k := range slices.Sorted(slices.Values(st.Kept)) {
+				if v, ok := turn.Vars[k]; ok {
+					kept = append(kept, [2]any{k, v})
+				}
+			}
+			var b bytes.Buffer
+			enc := json.NewEncoder(&b)
+			enc.SetEscapeHTML(false)
+			enc.Encode(append([][2]any{}, kept...))
+			return append(out, fmt.Sprint("clock ", s.Clock), "kept "+strings.TrimSpace(b.String()))
+		case turn.Delay > 0:
+			out = append(out, fmt.Sprint("wait ", turn.Delay.Milliseconds()))
+		case turn.Input != nil:
+			out = append(out, "ask "+turn.Input.Var+" "+turn.Input.Ask)
+			vars = story.Vars{turn.Input.Var: []string{"Bob", "12", "x [y]"}[seed%3]}
+		case len(turn.Choices) > 0:
+			var w []string
+			for _, c := range turn.Choices {
+				w = append(w, c.Text+"^"+c.Said())
+			}
+			r = (r*1103515245 + 12345) % 2147483648
+			out, target = append(out, "choose "+strings.Join(w, "|")), turn.Choices[int(r/256)%len(w)].Target
+		default:
+			out = append(out, "checkpoint")
+		}
+		if turn.Mark != nil && seed%4 == 0 && !back { // gone back to, with kept variables
+			out, back = append(out, "again"), true
+			state, target, vars = turn.Mark.State, turn.Mark.ID, story.Vars{"n": 7.0, "nights": 7.0, "met": "yes", "other": 1.0}
+		}
+	}
+	return out
+}
+
+// sameChats plays every story of dir in the web player and in
+// storyengine, with seeds seeds, and reports any play that differs. It
+// is how many rows the plays had.
+func sameChats(t *testing.T, dir string, seeds int) (rows int) {
+	t.Helper()
+	var got struct {
+		Plays map[string][]string
+		Notes []string
+		Chats []string
+	}
+	webChat(t, webChatPlay, &got, dir, fmt.Sprint(seeds))
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, f := range files {
+		names = append(names, f.Name())
+	}
+	vs, notes := looseVariants(dir, names)
+	if len(notes) != len(got.Notes) {
+		t.Errorf("notes %q, the player's %q", notes, got.Notes)
+	}
+	n := 0
+	for _, v := range vs {
+		st, err := readVariant(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for seed := 1; seed <= seeds; seed++ {
+			n++
+			key := strings.ToLower(v.id) + " " + fmt.Sprint(seed)
+			want, have := chatRows(t, st, uint64(seed)), got.Plays[key]
+			rows += len(want)
+			if !slices.Equal(want, have) {
+				i := 0
+				for i < len(want) && i < len(have) && want[i] == have[i] {
+					i++
+				}
+				t.Errorf("%s: row %d of %d and %d:\nstoryengine %q\n the player %q", key, i, len(want), len(have), at(want, i), at(have, i))
+				break
+			}
+		}
+	}
+	if n != len(got.Plays) {
+		t.Errorf("%d plays, the player's %d", n, len(got.Plays))
+	}
+	return rows
+}
+
+func at(rows []string, i int) string {
+	if i < len(rows) {
+		return rows[i]
+	}
+	return "nothing"
+}
+
+// The web player plays chat stories as storyengine does: the same lines,
+// choices, questions, waits, checkpoints and endings, from Twee and ink,
+// translated or not, on plays with the same choices.
+func TestWebChatPlays(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"garden_en.twee": exampleFile(t, "night-garden.twee"), "inkgarden_en.json": exampleFile(t, "night-garden.json"), "window_de.json": exampleFile(t, "window.json"),
+		"posts_en.twee": gardenChat, "features.twee": webChatStory,
+		"skip.twee":  strings.Replace(webChatStory, "format: chat", "format: chat\nskip delays: on\nbusy: every delay", 1),
+		"twine.twee": ":: StoryData\n{\"start\": \"The gate\"}\n\n:: Another\n[ending No]\n\n:: StorySettings\nformat: chat\n\n:: The gate\n[chat Bob]\nBob: Here.\n[[Another]]\n",
+	}
+	busy := func(name, set, body string) {
+		files["busy-"+name+".twee"] = ":: StorySettings\nformat: chat\n" + set + "\n\n:: Start\n" + strings.ReplaceAll(body, " / ", "\n") + "\n\n:: Two\n[ending Done]\n"
+	}
+	busy("private_en", "", "[chat Alice] / Alice: Hi / [delay 0.5m]")
+	busy("nobody", "", "[chat Alice] / [delay 130m]")
+	busy("reader", "", "[chat Alice] / Alice: Hi / Me: Yo / [delay 130m]")
+	busy("short", "", "[chat Alice] / Alice: Hi / [delay 29s]")
+	busy("own", "busy: own only", "[chat Alice] / Alice: Hi / [delay 130m]")
+	busy("every", "busy: every delay", "[chat Alice] / Alice: Hi / [delay 7s]")
+	busy("skipped", "skip delays: on", "[chat Alice] / Alice: Hi / [delay 130m]")
+	busy("status", "", "[chat Alice] / Alice: Hi / [Alice is offline] / [delay 130m]")
+	busy("since", "", "[chat Alice] / [Alice is offline] / Alice: Hi / [delay 130m]")
+	busy("second", "", "[chat Alice] / Alice: Hi / [Alice is out 1s] / [delay 130m] / [chat Bob] / [delay 61m]")
+	busy("group", "", "[group Team: Alice, Bob] / Alice: Hi / Bob: Hi / [delay 130m] / [chat Bob] / [delay 130m] / [chat Team] / Alice: Yes / [delay 130m] / [chat Bob] / [delay 61m]")
+	busy("left", "", "[group Team: Alice, Bob] / Bob: Bye / [Bob left] / [delay 130m]")
+	busy("link", "", "[chat Alice] / Alice: Hi / [[delay 25m|Two]]")
+	// a day is a checkpoint, but for the first; one beside it names it
+	busy("days", "", "[day Day 1] / [chat Alice] / Alice: Hi / [day Day 2] / Alice: Up? / [checkpoint Noon] / [day Day 3] / Me: Yes / [day Day 4] / [checkpoint The gate] / Alice: Go / [day Day 4] / [checkpoint Dusk] / Alice: Now / [chat Bob] / [day Day 5] / [[On|Two]] / [[Off|Two]]")
+	busy("firstday", "", "[chat Alice] / [checkpoint Here] / [music rain.mp3] / [day Day 1] / [day Day 2] / Alice: Hi / [checkpoint Then] / [music off] / [day Day 3] / [question So?] / [ask n Name?]")
+	busy("music", "music: rain.mp3\nreminders: 6h, 20m, 6h", "[chat Alice] / [music chase.mp3 once] / Alice: Hi / [music chase.mp3] / [music .mp3] / [music loud] / [music off] / [[On|Two]] / [[Off|Two]]")
+	busy("quiet_de", "reminders: Off", "[group Team: Alice, Bob] / [[On|Two]] / [[Off|Two]]")
+	busy("tooshort", "reminders: 20m, 59s", "[group Team: Alice, Bob] / Bob: Hi / [[On|Two]] / [[Off|Two]]")
+	busy("toomany", "reminders: 1m,2m,3m,4m,5m,6m,7m,8m,9m,10m,11m", "[chat Alice] / [[On|Two]] / [[Off|Two]]")
+	// choices that are pictures
+	busy("picks", "", "[chat Alice] / Alice: Which? / [[picture gate.png|Gate]] / [[Picture gate_two.jpeg|Gate]] / [[Neither|Two]] / [[picture notes.txt|Two]]\n\n:: Gate / Me: [picture gate.png] / Alice: And? / [[picture one.png: Our gate|Third]] / [[picture two.png : The pond^By the pond|Third]] / [[picture three.jpg|Third]]\n\n:: Third / Me: Our gate, please. / Alice: Good. / [[picture gate.png|Two]] / [[On|Two]]")
+	// what bracket lines do instead isn't read in a chat story
+	files["ignored.twee"] = ":: StorySettings\nformat: chat\ndefault speaker: Tom\n\n:: StoryBusy\n[Tom is out]\n\n:: StoryBusyLong\n[Tom is away]\n\n:: StoryWaiting\n[Tom waits]\n\n:: StoryStatus\nHP 3\n\n" +
+		":: StorySpeakers\nalice: Alice\n\n:: StoryExtras\n[[A note|Two]]\n\n:: StoryAfterEnd\nBye\n\n:: Start\n[chat Alice]\nAlice: One<<beat 5s>> two\n<<beat 5s>>\n<<typing 1s>>\n<<slow>>Alice: Slow<<fast>>\n" +
+		"<<img gate.png>>\n<<audio steps.mp3>>\n[delay 50m]\nAlice: So?\n[[On|Two]]\n[[Off|Two]]\n\n:: Two\n[ending Done]\n"
+	for _, l := range langs { // in each language's own words
+		busy("words_"+l.code, "", "[chat Alice] / Alice: Hi / [delay 130m] / [[On|Two]] / [[Off|Two]]")
+	}
+	files["garden_en.twee.fix.fr.json"] = `{"lang":"fr","kind":"translation","fixes":[` + fixLine("T:Start#3", "Alice: Are you awake?", "Alice: Tu dors ?") + "," +
+		fixLine("T:Start#5", "[[I’m here. Are you inside?|inside]]", "[[Dehors ?|inside]]") + "," + fixLine("T:Start#6", "[[It’s probably just the timer|timer]]", "[[Le minuteur|look]]") + "," +
+		fixLine("T:go in#1", "[Alice is in the greenhouse 4m]", "[Alice est dans la serre 4m]") + "," + fixLine("T:look#1", "Alice: [picture greenhouse-lit.png]", "Alice: [picture x.png]") + "," +
+		fixLine("T:look#0", "changed since", "Quoi") + "," + fixLine("T:StoryTitle#0", "Night garden", "Jardin") + "]}"
+	files["garden_en.twee.fix.it.json"] = `{"lang":"it","kind":"translation","base":"fr","fixes":[]}`
+	files["window_de.json.fix.fr.json"] = `{"kind":"translation","fixes":[` + fixLine("T:#1", "Alice: Who shut the window?", "Alice: Qui a fermé la fenêtre ?") + "," + fixLine("T:named#3", "Bob: A young cat, then.", "Bob: Un jeune chat.") + "]}"
+	writeFiles(t, dir, files)
+	rows := sameChats(t, dir, 12)
+	for _, demo := range []string{"night-garden", "night-garden-ink"} {
+		rows += sameChats(t, filepath.Join("testdata", demo), 12)
+	}
+	t.Log(rows, "rows the same")
+}
+
+// The web player finds a chat story among other files, a Twee file before
+// an ink one, and says which translations it leaves out.
+func TestWebChatNotes(t *testing.T) {
+	var got struct{ Chats, Notes []string }
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"night-garden.twee": exampleFile(t, "night-garden.twee"), "night-garden.json": "{}", "plain.twee": ":: Start\nAlice: Hi\n",
+		"night-garden.twee.fix.fr.json": `{"kind":"translation","fixes":[]}`, "lost_en.twee.fix.fr.json": `{"kind":"translation","fixes":[]}`})
+	webChat(t, webChatPlay, &got, dir, "1")
+	if want := []string{"night-garden / Night garden / Garden keepers,Alice,Bob / Alice,Bob / The new tenant,Three keepers,Still on,A midnight snack / Day 2, evening"}; !slices.Equal(got.Chats, want) || len(got.Notes) != 2 {
+		t.Errorf("stories %q, want %q; notes %q", got.Chats, want, got.Notes)
+	}
+}
+
+// webChatStory has what the example doesn't: kept variables, checkpoints
+// and endings listed apart, several questions in a passage, HTML, links
+// that wait, typed answers to a <<textinput>>, joined links, loops.
+const webChatStory = `:: StoryTitle
+Gate &amp; key
+
+:: StorySettings
+format: chat
+kept: $met, $n
+never ask: $skipped
+
+:: StoryInit
+<<set $met = "no">><<set $n = 1>>
+
+:: StoryCheckpoints
+[[The morning|Morning]]
+[[Start]]
+
+:: StoryEndings
+[[A key found|Found]]
+[[Lost]]
+
+:: Start
+[group Gate: Alice, Bob]
+[time 9:05]
+Alice: Hello &lt;you&gt; &amp; <b>all</b>, <i>really</i>.
+Tom: no one's name
+Nobody speaks here
+[picture gate.png]
+[picture gate.png:  Look: here ]
+Bob: [Alice, look]
+Me: [location The gate]
+[ask skipped What?]
+[ask name Your name?]
+[ask $age Your age, $name?]
+Alice: $name, $age. <<if $age gt 10>>Old.<<else>>Young.<<endif>>
+Me: 😀
+[Tom joined]
+Tom: Hi.
+[Alice left]
+[signal lost 90s]
+[delay 1.5s]
+[delay soon]
+[time 8:00]
+[day ]
+[later 1d]
+[[Yes^Oh yes|Morning]]
+[[😀|Smile]]
+[[Go &amp; see|See]]
+
+:: Smile
+Me: Here, 😀.
+<<set $n += 1>><<set $met = "yes">>
+[[delay 40s^Tom is at the gate|See]]
+
+:: See
+Me: I'll go &amp; see now
+[chat Tom]
+[video fox.mp4]
+[[delay 45s|Morning]]
+
+:: Morning
+[chat Tom]
+Tom: Met: <<print $met>>, <<$n>>.
+Tom: Which word? <<textinput $word "[[Say it|Said]]">>
+
+:: Said
+<<set $n = $n * 2>>
+Tom: $word?
+[checkpoint Noon $n]
+Tom: Again?
+<<if $n lt 5>>[[Again|Morning]]<<endif>>
+[[Look for it|Found]]
+[[Turn round|Lost]]
+
+:: Found
+Tom: There.
+
+:: Lost
+Tom: Well.
+game over
+`

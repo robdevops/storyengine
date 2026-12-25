@@ -106,7 +106,7 @@ null
 "\n",
 "^Alice: I’ll ask the others. Give me a bit.",
 "\n",
-"^[Alice is busy 20m]",
+"^[delay 25m]",
 "\n",
 "^[group Garden keepers: Alice]",
 "\n",

@@ -170,7 +170,7 @@ func TestChatLines(t *testing.T) {
 			replies = append(replies, c.Reply)
 		}
 	}
-	if !slices.Equal(waits, []time.Duration{2 * time.Second, 20 * time.Minute, 12 * time.Minute}) {
+	if !slices.Equal(waits, []time.Duration{2 * time.Second, 25 * time.Minute, 12 * time.Minute}) {
 		t.Errorf("waits %v", waits)
 	}
 	if !slices.Equal(pictures, []string{"greenhouse-lit.png", "hedgehog.png"}) || !slices.Equal(clips, []string{"rustle.mp3", "steps.mp3"}) {
@@ -320,9 +320,9 @@ func TestChatSkipDelays(t *testing.T) {
 			t.Errorf("a wait of %v", turn.Delay)
 		}
 	}
-	// 21:14, then 1m, 2s, 20m, 3m, 3m and 12m
+	// 21:14, then 1m, 2s, 25m, 3m, 3m and 12m
 	s, err := st.Engine.(*ChatEngine).load(turns[len(turns)-1].State)
-	if err != nil || s.Clock != (21*60+14+1+20+3+3+12)*60+2 || s.Day != "Day 2, evening" {
+	if err != nil || s.Clock != (21*60+14+1+25+3+3+12)*60+2 || s.Day != "Day 2, evening" {
 		t.Errorf("clock %d, day %q, %v", s.Clock, s.Day, err)
 	}
 }
