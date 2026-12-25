@@ -254,6 +254,9 @@ tracks (in an `.apk` they are in `res/raw/`):
   assigns and a name without its `$` is the variable
   (`<<set count = 2>>`); a variable never set prints as nothing
   (`<<print $name>>`), though it still counts as 0.
+- Text that is wholly a number, a typed `10` say, is compared with a
+  number as one (`$age gt 9`), as in Twine; two texts are compared as
+  text, and `+` with a text on either side joins them.
 - `<<display Name>>` (the name quoted or not) shows passage Name in its
   place, as if written there, up to 8 deep; one naming no passage shows
   nothing.

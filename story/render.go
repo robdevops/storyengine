@@ -578,6 +578,13 @@ func tags(text string, paired map[string]bool, speakers map[string]string) strin
 	})
 }
 
+// Plain is t, a line or choice of a source other than Twee, with the tags
+// paired in it and the HTML entities shown as Twee's are: <b> as bold,
+// <i> as italics, &amp; as "&".
+func Plain(t string) string {
+	return entities(strings.ReplaceAll(tags(t, pairedTags(t), nil), "\n", " "))
+}
+
 // speakerOpen and speakerClose, then the tag's name and speakerEnd, mark
 // where a speaker's tag opens and closes in a line being rendered:
 // control characters no Twee text has (see verbatimMarks).

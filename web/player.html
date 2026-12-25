@@ -2471,14 +2471,24 @@ function tweeNum(x) {
   return 0;
 }
 const tweeBool = (b) => (b ? 1 : 0);
+// A text that is wholly a number, as it; null for any other.
+function tweeNumber(t) { const n = Number(t); return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(t.trim()) && isFinite(n) ? n : null; }
+// Two values as numbers to compare: both numbers, or one of them and the other a text that is wholly
+// a number, as Twine compares them ("10" gt 9); null for any others, compared as text.
+function tweeNumbers(a, b) {
+  const as = typeof a === 'string', bs = typeof b === 'string';
+  if (!as && !bs) return [tweeNum(a), tweeNum(b)];
+  const x = as ? tweeNumber(a) : a, y = bs ? tweeNumber(b) : b;
+  return as && bs || typeof x !== 'number' || typeof y !== 'number' ? null : [x, y];
+}
 function tweeEqual(a, b) {
   // two lists are equal item by item; a list never equals a single value
   if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => tweeEqual(x, b[i]));
-  return typeof a !== 'string' && typeof b !== 'string' ? tweeNum(a) === tweeNum(b) : tweeFormat(a) === tweeFormat(b);
+  const n = tweeNumbers(a, b);
+  return n ? n[0] === n[1] : tweeFormat(a) === tweeFormat(b);
 }
 function tweeCompare(a, b) {
-  if (typeof a !== 'string' && typeof b !== 'string') { const x = tweeNum(a), y = tweeNum(b); return x < y ? -1 : x > y ? 1 : 0; }
-  const x = tweeFormat(a), y = tweeFormat(b); return x < y ? -1 : x > y ? 1 : 0;
+  const [x, y] = tweeNumbers(a, b) || [tweeFormat(a), tweeFormat(b)]; return x < y ? -1 : x > y ? 1 : 0;
 }
 
 const TWEE_WORDS = { is: '==', eq: '==', isnot: '!=', neq: '!=', gt: '>', gte: '>=', lt: '<', lte: '<=', and: 'and', or: 'or', not: 'not', true: 'true', false: 'false', to: 'to' };
@@ -3212,7 +3222,10 @@ function tweeRender(story, p, e) {
       const m = /^\s*\[ask \$?([A-Za-z_][A-Za-z0-9_]*)(?:\s+(.+))?\]\s*$/.exec(t);
       if (m) {
         if (story.neverAsk[m[1]]) return;
-        if (e.chat.answers.length) e.vars[m[1]] = e.chat.answers.shift(); else e.chat.asked = true;
+        if (e.chat.answers.length) { // (a number is kept as one in a variable that starts as one)
+          const a = e.chat.answers.shift(), n = e.chat.counts.has(m[1]) ? tweeNumber(a) : null;
+          e.vars[m[1]] = n === null ? a : n;
+        } else e.chat.asked = true;
         r.lines.push(t); r.speakers.push(null); r.said.push(false); r.pace.push(1);
         return;
       }
@@ -18988,13 +19001,13 @@ function dayBack(d) {
 
 /* CHATS-BEGIN */
 /* ---------- chat stories: a player of compiled ink (inkVersion 16 to 21), a port of storyengine's internal/ink ----------
-   As there: no functions, tunnels, threads, lists, shuffles or random numbers. Tags are left out of the text, and each
+   As there: no functions, tunnels, threads or lists. Tags are left out of the text, and each
    line stops at its end, so that a variable set then is seen by all that comes after. */
 const INKPLAY = (() => {
   const CMD = new Set(["ev", "out", "/ev", "du", "pop", "~ret", "->->", "str", "/str", "nop", "choiceCnt", "turns", "turn", "readc", "rnd", "srnd", "visit", "seq", "thread", "done", "end", "listInt", "range", "lrnd", "#", "/#", "void"]);
   const NATIVE = new Set(["+", "-", "*", "/", "%", "_", "==", ">", "<", ">=", "<=", "!=", "!", "&&", "||", "MAX", "MIN", "?", "!?", "^", "LIST_INVERT", "LIST_ALL", "LIST_MIN", "LIST_MAX", "LIST_COUNT", "LIST_VALUE", "POW", "FLOOR", "CEILING", "INT", "FLOAT"]);
   // what an author's ink can't have, and what to call it
-  const NOT = { "~ret": "function", "->->": "tunnel", thread: "thread", rnd: "random", srnd: "random", seq: "sequence-shuffle", turn: "turns", listInt: "list", range: "list", lrnd: "list",
+  const NOT = { "~ret": "function", "->->": "tunnel", thread: "thread", turn: "turns", listInt: "list", range: "list", lrnd: "list",
     "?": "list", "!?": "list", "^": "list", LIST_INVERT: "list", LIST_ALL: "list", LIST_MIN: "list", LIST_MAX: "list", LIST_COUNT: "list", LIST_VALUE: "list", POW: "float", FLOOR: "float", CEILING: "float", INT: "float", FLOAT: "float" };
   const DECL = "global decl", MAX_STEPS = 1e6;
   const INT = 0, FLOAT = 1, STR = 2, DIVERT = 3, VOID = 4;
@@ -19155,14 +19168,34 @@ const INKPLAY = (() => {
     return name === "==" ? bool(x === y) : cannot();
   }
 
+  // .NET's System.Random with a seed, which ink's own runtime draws its random numbers from (RANDOM, SEED_RANDOM and
+  // shuffles are worked out as it does, so the same seed gives what the bots give): its Next().
+  const MAX_RANDOM = 2147483647;
+  function netRandom(seed) {
+    seed |= 0;
+    const a = new Int32Array(56);
+    let last = 161803398 - (seed === -2147483648 ? MAX_RANDOM : Math.abs(seed)) | 0, next = 1, i = 0, j = 21;
+    a[55] = last;
+    for (let k = 1; k < 55; k++) { const at = 21 * k % 55; a[at] = next; next = last - next | 0; if (next < 0) next += MAX_RANDOM; last = a[at]; }
+    for (let n = 0; n < 4; n++) for (let k = 1; k < 56; k++) { a[k] -= a[1 + (k + 30) % 55]; if (a[k] < 0) a[k] += MAX_RANDOM; }
+    return () => {
+      if (++i > 55) i = 1; if (++j > 55) j = 1;
+      let n = a[i] - a[j] | 0;
+      if (n === MAX_RANDOM) n--;
+      if (n < 0) n += MAX_RANDOM;
+      return (a[i] = n);
+    };
+  }
+
   /* one play: s is all of it, copied whole for the look past a line's end and for clone() */
   const spaces = (t) => /^[ \t]*$/.test(t);
   const isNL = (it) => it.k === "text" && it.t === "\n", says = (it) => it.k === "text" && it.t !== "\n" && !spaces(it.t);
   const copy = (s) => Object.assign({}, s, { temps: new Map(s.temps), ev: s.ev.slice(), out: s.out.slice(), choices: s.choices.slice(), visits: new Map(s.visits), turns: new Map(s.turns), vars: new Map(s.vars) });
   class Play {
-    constructor(p) {
+    // seed is what its random picks follow: the low 32 bits of it
+    constructor(p, seed) {
       this.p = p;
-      this.s = { box: p.root, i: 0, inEx: false, temps: new Map(), prev: null, ev: [], out: [], choices: [], visits: new Map(), turns: new Map(), turn: -1, vars: new Map(), to: null, safe: false, tag: 0, err: null, end: "" };
+      this.s = { seed: seed | 0, random: 0, box: p.root, i: 0, inEx: false, temps: new Map(), prev: null, ev: [], out: [], choices: [], visits: new Map(), turns: new Map(), turn: -1, vars: new Map(), to: null, safe: false, tag: 0, err: null, end: "" };
       const gd = p.root.named.get(DECL);
       if (gd) {
         const { box, i } = this.s;
@@ -19272,6 +19305,7 @@ const INKPLAY = (() => {
       let o = cur;
       for (p = o.p; p && !around.has(p); p = p.p) { this.visit(p, p.c.length > 0 && p.c[0] === o); o = p; }
     }
+    int() { const v = this.pop(); return v.t === INT ? v.v : fail("a whole number was expected"); }
     pop() { const s = this.s; return s.ev.length ? s.ev.pop() : fail("nothing on the evaluation stack"); }
     visits(o) { return o.f & 1 ? this.s.visits.get(o) || 0 : fail("visits that are not counted"); }
     choice(cp) {
@@ -19337,6 +19371,24 @@ const INKPLAY = (() => {
         case "end": this.stop(); s.end = "end"; break;
         case "void": s.ev.push({ t: VOID }); break;
         case "nop": break;
+        case "rnd": {
+          const most = this.int(), least = this.int(), n = most - least + 1;
+          if (n <= 0 || n > MAX_RANDOM) fail("RANDOM from " + least + " to " + most);
+          s.random = netRandom(s.seed + s.random)();
+          num(s.random % n + least);
+          break;
+        }
+        case "srnd": s.seed = this.int(); s.random = 0; s.ev.push({ t: VOID }); break;
+        case "seq": { // which part of a shuffle to show: each comes once before any comes again
+          const n = this.int(), count = this.int();
+          if (n <= 0 || count < 0 || !s.box) fail("a shuffle of " + n + " parts, shown " + count + " times");
+          let hash = Math.trunc(count / n) + s.seed;
+          for (let i = 0; i < s.box.path.length; i++) hash += s.box.path.charCodeAt(i);
+          const rand = netRandom(hash), left = Array.from({ length: n }, (x, k) => k);
+          for (let i = count % n; i > 0; i--) left.splice(rand() % left.length, 1);
+          num(left[rand() % left.length]);
+          break;
+        }
         case "#": s.tag = 1 + s.out.filter((it) => it.k === "str").length; break;
         case "/#": s.tag = 0; break;
         default: fail("a command it can't run: " + o.n);
@@ -19644,7 +19696,8 @@ const CHATS = (() => {
   }
 
   /* a Twee story as a source of lines */
-  const html = (t) => t.replace(/<\/?b>/g, "**").replace(/<\/?i>/g, "_").replace(/&(?:amp|lt|gt|quot|apos|nbsp|#[0-9]{1,7}|#x[0-9a-f]{1,6});/gi, (m) => {
+  const html = (t) => codes(t.replace(/<\/?b>/g, "**").replace(/<\/?i>/g, "_"));
+  const codes = (t) => t.replace(/&(?:amp|lt|gt|quot|apos|nbsp|#[0-9]{1,7}|#x[0-9a-f]{1,6});/gi, (m) => {
     const n = inner(m).toLowerCase(), named = { amp: "&", lt: "<", gt: ">", quot: "\x22", apos: "\x27", nbsp: "\u00a0" }[n];
     if (named) return named;
     const c = n[1] === "x" ? parseInt(n.slice(2), 16) : +n.slice(1);
@@ -19696,6 +19749,7 @@ const CHATS = (() => {
       Object.assign(this, { c, seed: seed >>> 0, vars: {}, visits: {}, prev: "", entered: 0, here: "", answers: [], line: 0, at: null });
       const init = c.s.passages.get("StoryInit");
       if (init) this.render(init, this.vars, null);
+      this.counts = new Set(Object.keys(this.vars).filter((n) => typeof this.vars[n] === "number")); // the variables that start as numbers
       this.setKept(kept);
       this.enter(c.s.start);
     }
@@ -19718,7 +19772,7 @@ const CHATS = (() => {
       if (this.at) return this.at;
       const { s, marks, ends } = this.c, p = s.passages.get(this.here);
       if (!p) throw new Error('a link to "' + this.here.slice(0, 60) + '", which isn\'t a passage');
-      const at = { vars: Object.assign({}, this.vars), lines: [] }, chat = { answers: this.answers.slice(), asked: false };
+      const at = { vars: Object.assign({}, this.vars), lines: [] }, chat = { answers: this.answers.slice(), asked: false, counts: this.counts };
       let r = this.render(p, at.vars, chat);
       at.asked = chat.asked;
       if (marks.has(this.here)) at.lines.push("[checkpoint " + marks.get(this.here) + "]");
@@ -19775,12 +19829,12 @@ const CHATS = (() => {
     for (const t of tags) { const [k, v] = cut(t, ":"); if (k.trim().toLowerCase() === "title" && v.trim()) title = v.trim(); }
     if (!isChat(tags)) return null;
     new INKPLAY.Play(p);
-    return { title, settings: tags, lines: inkLines(p), hasVar: (n) => p.decl.has(n), open: (seed, kept) => new InkRun(p, kept), digest: textPrint(JSON.stringify(doc)) };
+    return { title, settings: tags, lines: inkLines(p), hasVar: (n) => p.decl.has(n), open: (seed, kept) => new InkRun(p, seed, kept), digest: textPrint(JSON.stringify(doc)) };
   }
   // The story's lines as written, "\x01" for what only playing shows.
   function inkLines(p) {
     const out = [], w = { line: "", broken: false, ex: 0, quiet: 0 };
-    const flush = () => { if (w.line.trim()) out.push(w.line.trim()); w.line = ""; };
+    const flush = () => { if (w.line.trim()) out.push(plain(w.line.trim())); w.line = ""; };
     const knot = (o) => { while (o && o.p) { if (!o.p.p && o.i < 0) return o; o = o.p; } return null; };
     const read = (c) => {
       for (const o of c.c) {
@@ -19806,9 +19860,14 @@ const CHATS = (() => {
     read(p.root); flush();
     return out;
   }
+  // An ink line or choice with the tags paired in it and its character codes shown as a Twee one's are.
+  const plain = (t) => {
+    const paired = tweePaired(t);
+    return codes(t.replace(TWEE_TAG, (m, close, name) => { name = name.toLowerCase(); return name === "br" ? " " : name === "hr" ? "" : !paired.has(name) ? m : name === "i" || name === "em" ? "_" : "**"; }));
+  };
   const single = (t) => t.replace(/[ \t]+/g, " ").trim();
   class InkRun {
-    constructor(p, kept) { this.p = p; this.st = new INKPLAY.Play(p); this.echo = ""; this.rekeep(kept || {}); }
+    constructor(p, seed, kept) { this.p = p; this.st = new INKPLAY.Play(p, seed); this.echo = ""; this.rekeep(kept || {}); }
     clone() { return Object.assign(Object.create(InkRun.prototype), this, { st: this.st.clone() }); }
     next() {
       while (this.st.more) {
@@ -19817,12 +19876,12 @@ const CHATS = (() => {
         const e = this.echo; // the text of the choice just taken, which ink can show again at the start of its next line
         this.echo = "";
         if (e && line.startsWith(e) && (line === e || line[e.length] === " ")) line = line.slice(e.length).trim();
-        if (line) return line;
+        if (line) return plain(line);
       }
       if (this.st.error) throw new Error("ink: " + this.st.error);
       return null;
     }
-    choices() { return this.st.offered.map((c) => ({ text: single(c.text), reply: "" })); }
+    choices() { return this.st.offered.map((c) => ({ text: plain(single(c.text)), reply: "" })); }
     choose(i) { const c = this.st.offered[i]; if (c && (c.cp.f & 6) === 2) this.echo = single(c.text); this.st.choose(i); }
     set(name, value) {
       const d = this.p.decl.get(name), n = value.trim();

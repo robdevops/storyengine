@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -104,6 +105,30 @@ for (const s of stories) for (const v of s.langs) for (let seed = 1; seed <= +se
   out[s.id + (v.code ? "_" + v.code : "") + " " + seed] = rows;
 }
 console.log(JSON.stringify({ plays: out, notes, chats: stories.map((s) => { const S = s.langs[0].make(); return [s.id, S.title, S.chats.join(), S.cast.join(), S.ends.join(), S.labels.join()].join(" / "); }) }));
+`
+
+// typedChat is a story of typed answers, numbers and not.
+const typedChat = `:: StorySettings
+format: chat
+kept: $age, $late
+
+:: StoryInit
+<<set $age = 10>><<set $word = "9">><<set $kept = 5>><<set $five = "5">>
+
+:: Start
+[chat Alice]
+[ask age How old, Bob?]
+[ask word How old, in words?]
+[ask late How late?]
+Alice: <<print $age + 1>>, <<print $word + 1>>, <<print $late + 1>>.
+Alice: <<if $age gt 9>>over<<else>>under<<endif>> <<if $word gt 9>>over<<else>>under<<endif>> <<if $word is 12>>twelve<<endif>> <<if "12" is $age>>dozen<<endif>>
+Alice: <<if $five lt 10>>1<<endif>><<if $five lte 5>>2<<endif>><<if $five gte "10">>3<<endif>><<if $five gt "10">>4<<endif>><<if $five isnot 5>>5<<endif>><<if 10 gt $five>>6<<endif>>
+Alice: <<if " 5.0 " is 5>>1<<endif>><<if "5.0" is $five>>2<<endif>><<if "" is 0>>3<<endif>><<if "x" gt 5>>4<<endif>><<if "0x10" is 16>>5<<endif>><<if "1e1" is 10>>6<<endif>><<if [5] is $five>>7<<endif>>
+How many keys? <<textinput $kept "[[OK|Two]]">>
+
+:: Two
+Alice: <<print $kept + 1>>, <<if $kept gt 9>>many<<else>>few<<endif>>.
+[ending Done]
 `
 
 // chatRows plays st with a seed: a row for each line, and for each stop.
@@ -246,6 +271,37 @@ func at(rows []string, i int) string {
 	return "nothing"
 }
 
+// The same seed gives the same random picks in ink in the player as in
+// storyengine.
+func TestWebChatRandom(t *testing.T) {
+	c := diceChat(t)
+	var got map[string][]string
+	webChat(t, `
+const { stories } = CHATS.stories([{ name: "dice.json", text: process.argv[2] }]), out = {};
+for (const seed of [0, 1, 2, 77, 4294967219, 2147483648, 123456789]) {
+  const S = stories[0].langs[0].make(), p = S.start(seed, {}).at, rows = out[seed] = [];
+  for (let k = 0; ; k++) { for (let l; (l = p.next()) !== null; ) rows.push(l); if (!p.choices().length) break; p.choose(k); }
+}
+console.log(JSON.stringify(out));`, &got, unseeded(t))
+	for key, rows := range got {
+		seed, err := strconv.ParseUint(key, 10, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := c.Open(seed, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := diceLines(t, c, p)
+		if !slices.Equal(want, rows) {
+			t.Errorf("seed %s:\nstoryengine %q\n the player %q", key, want, rows)
+		}
+	}
+	if len(got) != 7 {
+		t.Errorf("%d plays", len(got))
+	}
+}
+
 // The web player plays chat stories as storyengine does: the same lines,
 // choices, questions, waits, checkpoints and endings, from Twee and ink,
 // translated or not, on plays with the same choices.
@@ -253,6 +309,7 @@ func TestWebChatPlays(t *testing.T) {
 	dir := t.TempDir()
 	files := map[string]string{
 		"garden_en.twee": exampleFile(t, "night-garden.twee"), "inkgarden_en.json": exampleFile(t, "night-garden.json"), "window_de.json": exampleFile(t, "window.json"),
+		"dice.json": exampleFile(t, "dice.json"), "typed.twee": typedChat,
 		"posts_en.twee": gardenChat, "features.twee": webChatStory,
 		"skip.twee":  strings.Replace(webChatStory, "format: chat", "format: chat\nskip delays: on\nbusy: every delay", 1),
 		"twine.twee": ":: StoryData\n{\"start\": \"The gate\"}\n\n:: Another\n[ending No]\n\n:: StorySettings\nformat: chat\n\n:: The gate\n[chat Bob]\nBob: Here.\n[[Another]]\n",

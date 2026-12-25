@@ -248,28 +248,56 @@ func num(x any) float64 {
 	return 0
 }
 
-// equal compares as numbers when both are, else as text; two lists item
-// by item, and a list never equals a value of another kind.
+// numeric is text that is wholly a number.
+var numeric = regexp.MustCompile(`^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$`)
+
+// number is text as the number it wholly is, if it is one.
+func number(text string) (float64, bool) {
+	text = strings.TrimSpace(text)
+	if !numeric.MatchString(text) {
+		return 0, false
+	}
+	f, err := strconv.ParseFloat(text, 64)
+	return f, err == nil
+}
+
+// numbers is a and b as numbers to compare: both numbers, or one of them
+// and the other text that is wholly a number, as Twine's JavaScript
+// compares them: "10" gt 9.
+func numbers(a, b any) (float64, float64, bool) {
+	as, atext := a.(string)
+	bs, btext := b.(string)
+	if !atext && !btext {
+		return num(a), num(b), true
+	}
+	if x, ok := a.(float64); ok {
+		y, ok := number(bs)
+		return x, y, ok
+	}
+	if y, ok := b.(float64); ok {
+		x, ok := number(as)
+		return x, y, ok
+	}
+	return 0, 0, false
+}
+
+// equal compares as numbers those numbers gives, else as text; two lists
+// item by item, and a list never equals a value of another kind.
 func equal(a, b any) bool {
 	al, alist := a.([]any)
 	bl, blist := b.([]any)
 	if alist || blist {
 		return alist && blist && slices.EqualFunc(al, bl, equal)
 	}
-	_, as := a.(string)
-	_, bs := b.(string)
-	if !as && !bs {
-		return num(a) == num(b)
+	if x, y, ok := numbers(a, b); ok {
+		return x == y
 	}
 	return Format(a) == Format(b)
 }
 
-// compare orders as numbers when both are, else as text.
+// compare orders as numbers those numbers gives, else as text.
 func compare(a, b any) int {
-	_, as := a.(string)
-	_, bs := b.(string)
-	if !as && !bs {
-		x, y := num(a), num(b)
+	if x, y, ok := numbers(a, b); ok {
 		switch {
 		case x < y:
 			return -1

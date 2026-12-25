@@ -66,6 +66,8 @@ type savedState struct {
 	Errs     []string       `json:"errs,omitempty"`
 	Stop     EndKind        `json:"stop,omitempty"`
 	Serial   int64          `json:"serial,omitempty"`
+	Seed     int32          `json:"seed,omitempty"`
+	Random   int32          `json:"random,omitempty"`
 }
 
 func saveValue(v Value) savedValue {
@@ -114,6 +116,8 @@ func (s *State) State() []byte {
 		Errs:     c.errs,
 		Stop:     c.stop,
 		Serial:   c.serial,
+		Seed:     c.seed,
+		Random:   c.random,
 	}
 	for _, v := range c.eval {
 		st.Eval = append(st.Eval, saveValue(v))
@@ -167,7 +171,7 @@ func Restore(p *Program, data []byte) (*State, error) {
 	s := &State{p: p, info: info}
 	r := restorer{s: s}
 	c := &core{
-		turn: st.Turn, safeExit: st.Safe, stop: st.Stop, serial: st.Serial,
+		turn: st.Turn, safeExit: st.Safe, stop: st.Stop, serial: st.Serial, seed: st.Seed, random: st.Random,
 		errs:    append([]string(nil), st.Errs...),
 		visits:  cloneMap(st.Visits),
 		turns:   cloneMap(st.Turns),

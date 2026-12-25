@@ -67,7 +67,7 @@ func TestExchange(t *testing.T) {
 		{"a global of another kind", `"str","^one","/str",{"VAR=":"coins"}`, coins, []string{gate, shed}, []string{pay, shed}, "gate", ""},
 		{"a global no longer set", coins, coins, []string{pay, shed}, []string{gate, shed}, "gate", ""},
 		{"an odd path", "", "", []string{`"gate":[{"->":"shed.^.shed"},null]`, shed}, []string{gate, shed}, "shed", ""},
-		{"not playable", "", "", []string{gate, shed}, []string{gate, `"shed":["ev","rnd","/ev","end",null]`}, "shed", ""},
+		{"not playable", "", "", []string{gate, shed}, []string{gate, `"shed":["ev","turn","/ev","end",null]`}, "shed", ""},
 	} {
 		got := tale(t, c.decl, c.ours...).Exchange(tale(t, c.other, c.from...), strings.Fields(c.ask))
 		if s := strings.Join(slices.Sorted(maps.Keys(got)), " "); s != c.want {

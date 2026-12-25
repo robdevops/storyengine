@@ -18,6 +18,9 @@ type tweeChat struct {
 	marks  map[string]string // the checkpoints StoryCheckpoints lists, by passage
 	digest func() string
 	lines  func() []ChatLine
+	// counts are the variables that start as numbers, those StoryInit sets
+	// to one: an [ask]'s answer that is a number is kept as one in them.
+	counts func() map[string]bool
 }
 
 // asChat is s, a Twee story whose StorySettings has "format: chat", as a
@@ -40,6 +43,15 @@ func (s *Story) asChat() *Story {
 		return chatDigest(parts...)
 	})
 	c.lines = sync.OnceValue(c.written)
+	c.counts = sync.OnceValue(func() map[string]bool {
+		out := map[string]bool{}
+		if v, err := c.start(0); err == nil {
+			for name, x := range v {
+				_, out[name] = x.(float64)
+			}
+		}
+		return out
+	})
 	x := *s
 	x.Start, x.Passages, x.Order, x.Twice, x.twiceAt, x.cont = EngineStart, map[string]*Passage{}, nil, nil, nil, nil
 	x.Init, x.Busy, x.BusyLong, x.Wait, x.Status = nil, nil, nil, nil, nil
@@ -179,28 +191,43 @@ type tweeShown struct {
 }
 
 // chatShow is a render of a passage of a story in the chat format: the
-// answers to its [ask]s, and whether it stopped at one with none.
+// answers to its [ask]s, whether it stopped at one with none, and
+// tweeChat's counts.
 type chatShow struct {
 	answers []string
 	asked   bool
+	counts  map[string]bool
 }
 
-// ask sets name to the next answer, or stops the render.
+// ask sets name to the next answer, a number if it is one and name
+// starts as one, or stops the render.
 func (c *chatShow) ask(name string, v Vars) {
 	if c.asked = len(c.answers) == 0; !c.asked {
-		v[name], c.answers = c.answers[0], c.answers[1:]
+		v[name] = c.answers[0]
+		if n, ok := number(c.answers[0]); ok && c.counts[name] {
+			v[name] = n
+		}
+		c.answers = c.answers[1:]
 	}
+}
+
+// start is the variables a play with seed starts with, StoryInit's.
+func (c *tweeChat) start(seed uint64) (Vars, error) {
+	v := Vars{}
+	if c.s.Init == nil {
+		return v, nil
+	}
+	_, err := c.s.renderAfter(c.s.Init, v, Visits{}, nil, "", &simulation{rng: rand.New(rand.NewPCG(seed, 0))})
+	return v, err
 }
 
 // Open is ChatSource's.
 func (c *tweeChat) Open(seed uint64, kept Vars) (ChatScript, error) {
-	p := &tweePlay{c: c, Vars: Vars{}, Visits: Visits{}, Seed: seed}
-	if c.s.Init != nil {
-		sim := &simulation{rng: rand.New(rand.NewPCG(seed, 0))}
-		if _, err := c.s.renderAfter(c.s.Init, p.Vars, p.Visits, nil, "", sim); err != nil {
-			return nil, err
-		}
+	v, err := c.start(seed)
+	if err != nil {
+		return nil, err
 	}
+	p := &tweePlay{c: c, Vars: v, Visits: Visits{}, Seed: seed}
 	p.rekeep(kept)
 	p.enter(c.s.Start)
 	return p, nil
@@ -257,7 +284,7 @@ func (p *tweePlay) show() (*tweeShown, error) {
 		return nil, malformed("a link to no passage", "a link to %q, which isn't a passage", clip(p.Passage))
 	}
 	at := &tweeShown{vars: maps.Clone(p.Vars)}
-	sim := &simulation{rng: rand.New(rand.NewPCG(p.Seed, p.Entered)), chat: &chatShow{answers: p.Answers}}
+	sim := &simulation{rng: rand.New(rand.NewPCG(p.Seed, p.Entered)), chat: &chatShow{answers: p.Answers, counts: p.c.counts()}}
 	r, err := s.render(ps, at.vars, maps.Clone(p.Visits), Vars{}, p.Prev, sim, false, nil)
 	if err != nil {
 		return nil, err
