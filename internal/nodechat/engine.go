@@ -591,37 +591,41 @@ func (e *Engine) NameAsked(b []byte) int {
 
 // Step plays on from state b along target.
 func (e *Engine) Step(b []byte, target string, vars story.Vars) (story.Turn, error) {
-	t, _, err := e.step(b, target, vars)
-	return t, err
-}
-
-// step is Step, also giving the sites of the choices the turn ends on.
-func (e *Engine) step(b []byte, target string, vars story.Vars) (story.Turn, []string, error) {
-	fail := func(err error) (story.Turn, []string, error) { return story.Turn{}, nil, err }
-	var s *state
+	s := &state{V: e.digest}
 	if target == story.EngineStart {
 		if b != nil {
-			return fail(errStart)
+			return story.Turn{}, errStart
 		}
-		s = &state{V: e.digest}
 	} else {
 		var err error
 		if s, err = decode(b); err != nil {
-			return fail(err)
+			return story.Turn{}, err
 		}
 		if s.V != e.digest {
 			now, exact, _, err := e.Carry(b)
 			if err != nil {
-				return fail(err)
+				return story.Turn{}, err
 			}
 			if !exact {
-				return fail(story.ErrChanged)
+				return story.Turn{}, story.ErrChanged
 			}
 			s, _ = decode(now)
 		}
-		if !e.fits(s) || s.D {
-			return fail(errNotState)
-		}
+	}
+	t, s, _, err := e.step(s, target, vars)
+	if err != nil {
+		return story.Turn{}, err
+	}
+	t.State = s.bytes()
+	return t, nil
+}
+
+// step is Step on a decoded state, changed in place: the turn, its State
+// unset, the new state, and the sites of the turn's choices.
+func (e *Engine) step(s *state, target string, vars story.Vars) (story.Turn, *state, []string, error) {
+	fail := func(err error) (story.Turn, *state, []string, error) { return story.Turn{}, nil, nil, err }
+	if !e.fits(s) || s.D {
+		return fail(errNotState)
 	}
 	for i := range s.H { // all of the last turn's lines are posted
 		s.H[i].B = 0
@@ -644,7 +648,7 @@ func (e *Engine) step(b []byte, target string, vars story.Vars) (story.Turn, []s
 		m.add(alone(m.ep.Start), 0)
 		t, sites := m.run()
 		t.Mark = mark
-		return t, sites, nil
+		return t, m.s, sites, nil
 	case s.I != "":
 		if target != story.EngineGo {
 			return fail(errTarget)
@@ -666,7 +670,7 @@ func (e *Engine) step(b []byte, target string, vars story.Vars) (story.Turn, []s
 		return fail(errTarget)
 	}
 	t, sites := m.run()
-	return t, sites, nil
+	return t, m.s, sites, nil
 }
 
 // trimName is a name as the story keeps it.
@@ -800,7 +804,7 @@ func (m *machine) run() (story.Turn, []string) {
 		for len(m.r.Waits) < len(m.r.Lines) {
 			m.r.Waits = append(m.r.Waits, nil)
 		}
-		return story.Turn{Result: m.r, State: m.s.bytes(), Place: story.EngineGo}
+		return story.Turn{Result: m.r, Place: story.EngineGo}
 	}
 	ranOut := func() (story.Turn, []string) {
 		m.r.End, m.s.D, m.s.F = true, true, true

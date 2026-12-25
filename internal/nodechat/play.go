@@ -9,17 +9,18 @@ import (
 	"github.com/robdevops/storyengine/story"
 )
 
-// Run plays once with random choices, through Step.
+// Run plays once with random choices, as Step does, its state never
+// encoded.
 func (e *Engine) Run(rng *rand.Rand, limit int, kept story.Vars) story.RunResult {
 	res := story.RunResult{Kept: story.Vars{}, Counts: map[string]int{}}
-	var b []byte
+	s := &state{V: e.digest}
 	target, vars := story.EngineStart, story.Vars{}
 	for n := 0; ; n++ {
 		if n == limit {
 			res.Stuck = true
 			return res
 		}
-		t, sites, err := e.step(b, target, vars)
+		t, now, sites, err := e.step(s, target, vars)
 		if err != nil {
 			res.Err = err
 			return res
@@ -44,7 +45,7 @@ func (e *Engine) Run(rng *rand.Rand, limit int, kept story.Vars) story.RunResult
 		default:
 			target = story.EngineGo
 		}
-		b, vars = t.State, story.Answered(t)
+		s, vars = now, story.Answered(t)
 	}
 }
 
