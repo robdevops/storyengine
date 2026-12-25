@@ -2,6 +2,7 @@ package io.github.robdevops.campfireengine;
 
 import android.Manifest;
 import android.app.NotificationManager;
+import android.content.Intent;
 import android.os.Build;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -14,6 +15,15 @@ import com.getcapacitor.annotation.Permission;
 /** The page's side of the notifications (app.js): the permission, and the list NoteReceiver goes through. */
 @CapacitorPlugin(name = "Notes", permissions = @Permission(alias = "display", strings = { Manifest.permission.POST_NOTIFICATIONS }))
 public class Notes extends Plugin {
+    static final String CHAT = "chat";
+
+    // A notification tapped, also when that started the app: its chat, kept until the page asks for it.
+    @Override
+    protected void handleOnNewIntent(Intent in) {
+        if (!in.hasExtra(CHAT) || (in.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        notifyListeners("opened", new JSObject().put(CHAT, in.getStringExtra(CHAT)), true);
+    }
+
     @PluginMethod
     public void set(PluginCall call) {
         NoteReceiver.set(getContext(), call.getArray("list", new JSArray()));

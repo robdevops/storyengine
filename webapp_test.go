@@ -37,7 +37,7 @@ Me: Done.
 [ending Shut]
 ` + "`" + ` }]).stories[0].langs[0].make();
 let CS; const now = 1e12, out = [];
-const see = (st, T, n) => { CS = { S, st, T, chats: [{ id: "Alice", title: "Alice" }, { id: "Keepers", title: "Keepers", group: true }], K: { n, at: now, seed: 1, start: 0 } }; const path = JSON.stringify(st.path); out.push(csAhead().map((x) => [Math.round((x.at - now) / 60000), x.title, x.body].join(" / "))); if (JSON.stringify(st.path) !== path) out.push(["the play moved"]); };
+const see = (st, T, n) => { CS = { S, st, T, chats: [{ id: "Alice", title: "Alice" }, { id: "Keepers", title: "Keepers", group: true }], K: { n, at: now, seed: 1, start: 0 } }; const path = JSON.stringify(st.path); out.push(csAhead().map((x) => [Math.round((x.at - now) / 60000), x.chat, x.body].join(" / "))); if (JSON.stringify(st.path) !== path) out.push(["the play moved"]); };
 let st = S.start(0, {}), T = S.play(st, {}); see(st, T, 0); see(st, T, T.events.length);
 T = S.play(st, { g: 1 }); see(st, T, T.events.length); CS.K.rem = 1; out.push(csAhead().map((x) => x.title));
 T = S.play(st, { c: 0 }); see(st, T, T.events.length);

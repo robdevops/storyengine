@@ -17,7 +17,7 @@
     open = true;
   })();
 
-  // Notifications: the app shows one at a time, of a list {at, title, body} it goes through even when closed. The
+  // Notifications: the app shows one at a time, of a list {at, title, body, chat} it goes through even when closed. The
   // player gives it the list when the page is hidden; back on the screen, the list is dropped and the one shown goes.
   let state = "prompt";
   const show = (list) => call("Notes", "set", { list }), ask = async (method) => { state = (await call("Notes", method)).display; return Notification.permission; };
@@ -35,7 +35,7 @@
   C.addListener("App", "backButton", ({ canGoBack }) => { if (canGoBack && history.state) history.back(); else call("App", "minimizeApp"); });
 
   window.STORY_APP = {
-    ready, ahead: show,
+    ready, ahead: show, opened: (f) => C.addListener("Notes", "opened", ({ chat }) => f(chat)), // (a notification tapped)
     story: async () => { const r = await fetch("default.zip"); return r.ok ? new File([await r.blob()], "default.zip") : null; },
   };
 })();

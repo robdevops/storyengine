@@ -30,7 +30,7 @@ the same computer: a test build is signed with that computer's own key
 - **Notifications** come with the app closed, too: the next message, once,
   and then no more until the app has been opened again, but for the
   reminders of a waiting question. There is never more than one: each takes
-  the place of the one before. The switch is in the settings panel.
+  the place of the one before, and a tap on it opens its chat. The switch is in the settings panel.
 - **The back button** goes back a step, and from the first screen leaves the
   app open behind the others.
 

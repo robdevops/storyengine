@@ -13520,17 +13520,18 @@ function notifyIcon() {
   return NT.icon || undefined;
 }
 const notifyText = (s) => decodeEntities(String(s || "").replace(/<[^>]*>/g, "")).replace(/[\x01-\x08]/g, "").replace(/\s+/g, " ").trim();
-function notifyShow(title, o) {
+function notifyShow(title, o, open) {
   try {
     const n = new Notification(title, o);
-    n.onclick = () => { try { window.focus(); } catch (e) { /* */ } n.close(); };
+    n.onclick = () => { try { window.focus(); } catch (e) { /* */ } n.close(); if (open) open(); };
     NT.open = n;
   } catch (e) { // (Chrome on Android shows them only from a service worker)
     if (!NT.warned) { NT.warned = true; toast(chatSay('noNotify', 'This browser shows no notifications from this page'), true); }
   }
 }
-// lines just delivered while the page is hidden: [{who, text}]; reminder: shown even after another
-function notifyLines(items, reminder) {
+// lines just delivered while the page is hidden: [{who, text}]; reminder: shown even after another;
+// open: what a tap on it does, besides bringing the page up
+function notifyLines(items, reminder, open) {
   if (APP && CS.on) return; // (told ahead: csAhead)
   if ((NT.open && !reminder) || !items.length || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
   const mode = notifyMode();
@@ -13538,7 +13539,7 @@ function notifyLines(items, reminder) {
   items = items.map((x) => ({ title: oneLine(x.who || (G.app && G.app.skin && G.app.skin.label) || G.title || 'Story'), body: notifyText(x.text) })).filter((x) => x.body);
   if (!items.length) return;
   const last = items[items.length - 1], sep = mode === 'separate', num = sep ? 1 : Math.min(items.length, 5); // (the apps count the four it lists and the new one)
-  notifyShow(last.title + (num > 1 ? " (" + num + ")" : ""), { body: sep ? last.body : items.slice(-4).map((x) => x.body).join('\n'), icon: notifyIcon(), tag: 'story-' + G.gameId, renotify: true });
+  notifyShow(last.title + (num > 1 ? " (" + num + ")" : ""), { body: sep ? last.body : items.slice(-4).map((x) => x.body).join('\n'), icon: notifyIcon(), tag: 'story-' + G.gameId, renotify: true }, open);
 }
 function notifyClear() {
   if (NT.open) { try { NT.open.close(); } catch (e) { /* */ } }
@@ -21169,6 +21170,8 @@ const CHATLOOK = (() => {
     },
     ask(live) { draft = hint = ""; if (M) { draw(); if (live && M.asks.length) sound("choice"); } },
     brief, vars, go(id) { if (M) go(id); },
+    // straight to a chat, from whatever is open over it
+    jump(id) { if (!M) return; PANEL.close(); for (const d of root.querySelectorAll("dialog[open]")) { d.up = false; d.close(); } if (open !== id) go(id); },
     get at() { return open; }, get wide() { return wide.matches; },
   };
 })();
@@ -21367,7 +21370,7 @@ function csRun() {
       if (now < K.at + gap) { later(K.at + gap); break; }
       if (now < due) { if (CS.typing[x.chat] !== x.who) { CS.typing = { [x.chat]: x.who }; CHATLOOK.draw(); } later(due); break; }
       CS.typing = {}; K.at = due; K.n++; dirty = true; const m = csPut(x), live = now - due < 4000; if (x.k === "music") { if (x.once && now - due > 60000) CS.cue = ""; csMusic(); continue; } if (x.k === "open" || x.k === "profile" || (x.k === "day" && !m)) { CHATLOOK.draw(); continue; }
-      if (m) { CHATLOOK.came(x.chat, m, live); if (m.who && !m.me && document.hidden) { const c = csChat(x.chat); told.push({ who: c.title, text: (c.group ? m.who + ": " : "") + CHATLOOK.brief(m) }); } }
+      if (m) { CHATLOOK.came(x.chat, m, live); if (m.who && !m.me && document.hidden) { const c = csChat(x.chat); told.push({ chat: x.chat, who: c.title, text: (c.group ? m.who + ": " : "") + CHATLOOK.brief(m) }); } }
     } else if (t.on) {
       if (t.wait !== null) {
         const due = K.at + csWaitLen(t);
@@ -21377,7 +21380,7 @@ function csRun() {
       csStep({ g: 1 }); dirty = true; CHATLOOK.draw();
     } else { if (t.end !== null && !CS.end) csEnd(t); if (dirty || !CS.shown) CHATLOOK.ask(dirty && Date.now() - K.at < 4000); CS.shown = true; csRemind(); break; }
   }
-  if (told.length) notifyLines(told);
+  if (told.length) notifyLines(told, false, () => csGo(told[told.length - 1].chat));
   if (dirty) csSave();
 }
 // Who a status is about: the one it starts with, by name.
@@ -21396,7 +21399,7 @@ function csRemind() {
   if (K.rem > 0) nudge();
   while ((K.rem || 0) < at.length) {
     const left = K.at + at[K.rem || 0] - Date.now(); if (left > 0) { CS.reminder = setTimeout(csRemind, Math.min(left + 15, 1800000)); return; }
-    K.rem = (K.rem || 0) + 1; csSave(); nudge(); if (left > -7200000) notifyLines([{ who: csChat(t.chat).title, text }], true);
+    K.rem = (K.rem || 0) + 1; csSave(); nudge(); if (left > -7200000) notifyLines([{ who: csChat(t.chat).title, text }], true, () => csGo(t.chat));
   }
 }
 // (an answer takes the reminder away again)
@@ -21421,11 +21424,13 @@ function csAgain(path) {
 function csShow() { if (!CS.on) return; const away = !$("#start").hidden; CHATLOOK.hide(away); if (away) { clearTimeout(CS.timer); clearTimeout(CS.reminder); csSave(); } else { csMusic(); csRun(); } }
 addEventListener("pagehide", csSave);
 document.addEventListener("visibilitychange", () => { if (CS.on && $("#start").hidden) { if (!document.hidden) return csRun(); csSave(); if (APP) APP.ahead(notifyMode() === "off" ? [] : csAhead()); } });
-// What the app is to notify of while it is away, [{at, title, body}] by time: the next message to come, and the
+// A notification tapped: its chat, once the lines due by now are in.
+function csGo(chat) { csRun(); if (CS.on && csChat(chat)) CHATLOOK.jump(chat); }
+// What the app is to notify of while it is away, [{at, title, body, chat}] by time: the next message to come, and the
 // reminders of the question the story then stops at. The play is read ahead on a copy.
 function csAhead() {
   const S = CS.S, K = CS.K, out = [], groups = new Set(CS.chats.filter((c) => c.group).map((c) => c.id));
-  const tell = (at, chat, text) => out.push({ at: Math.round(at), title: oneLine((csChat(chat) || {}).title || chat || S.title || "Story"), body: notifyText(text) });
+  const tell = (at, chat, text) => out.push({ at: Math.round(at), title: oneLine((csChat(chat) || {}).title || chat || S.title || "Story"), body: notifyText(text), chat });
   let t = CS.T, n = K.n, at = K.at, rem = K.rem || 0, st = null;
   for (let i = 0; i < 1000; i++, n = 0) {
     for (const line of t.events.slice(n)) {
@@ -21741,7 +21746,7 @@ async function boot() {
   bindStart();
   let files = null;
   if (APP) { // the app's default story, if it has one, and then no other
-    try { await APP.ready; const f = await APP.story(); if (f) { APP.only = true; await startGame(await chatGather([{ file: f }], () => {}), true); return; } }
+    try { await APP.ready; const f = await APP.story(); if (f) { APP.only = true; await startGame(await chatGather([{ file: f }], () => {}), true); APP.opened(csGo); return; } }
     catch (e) { showStart(e.message, true); return; }
   }
   try { files = await loadStoredFiles(); } catch (e) { files = null; }

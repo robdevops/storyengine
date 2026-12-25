@@ -15,7 +15,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Shows the notifications of a list, {at, title, body} in order of time, each when it is due, also with the app closed
+ * Shows the notifications of a list, {at, title, body, chat} in order of time, each when it is due, also with the app closed
  * or the phone restarted. All have one id, so each takes the place of the one before.
  */
 public class NoteReceiver extends BroadcastReceiver {
@@ -61,10 +61,10 @@ public class NoteReceiver extends BroadcastReceiver {
     private static void show(Context c, JSONObject n) {
         NotificationManager notes = c.getSystemService(NotificationManager.class);
         notes.createNotificationChannel(new NotificationChannel(CHANNEL, c.getString(R.string.messages), NotificationManager.IMPORTANCE_HIGH));
-        Intent open = c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
+        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(Notes.CHAT, n.optString("chat"));
         String body = n.optString("body");
         notes.notify(ID, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.flame).setColor(c.getColor(R.color.ember))
             .setContentTitle(n.optString("title")).setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body))
-            .setContentIntent(PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE)).setAutoCancel(true).build());
+            .setContentIntent(PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).setAutoCancel(true).build());
     }
 }
