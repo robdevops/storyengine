@@ -152,7 +152,7 @@ func (s *server) pressInGroup(c *addon.Context, data string) addon.Result {
 // the names it gives.
 func dmContext(c *addon.Context) *addon.Context {
 	return &addon.Context{Chat: c.DM, Sender: c.Sender, Name: c.Name, Handle: c.Handle, Buttons: c.Buttons, MaxButtons: c.MaxButtons, ButtonRows: c.ButtonRows, Network: c.Network, Sent: c.Sent,
-		Edit: c.Edit, EditLimit: c.EditLimit, EditWindow: c.EditWindow, Styles: c.Styles}
+		MaxImages: c.MaxImages, Edit: c.Edit, EditLimit: c.EditLimit, EditWindow: c.EditWindow, Styles: c.Styles}
 }
 
 // handOff goes on with a group's /story, or press, in the sender's DM:

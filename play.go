@@ -94,6 +94,7 @@ type play struct {
 	Keyboard   bool          `json:"keyboard,omitempty"` // the DM shows a reply keyboard
 	Outgoing   string        `json:"outgoing,omitempty"` // a player line waiting to be sent
 	KeyMax     int           `json:"keyMax,omitempty"`
+	MaxImages  int           `json:"maxImages,omitempty"`  // the chat's limit of pictures per post, as last given (noteReader); 0 for an older bot's two
 	UsedKeys   bool          `json:"usedKeys,omitempty"`   // this play has shown reply keys
 	ChoiceKeys []string      `json:"choiceKeys,omitempty"` // a text menu's shortcuts saved when they were initials; new menus are a, b, c and set none
 	SpeechKeys []speechKey   `json:"speechKeys,omitempty"`
@@ -174,11 +175,12 @@ type readerNames struct{ name, handle string }
 
 // noteReader makes the names c gives p's reader's, if it gives any: a
 // call with none, such as a timer's or the names permission off, leaves
-// those last given.
+// those last given. So with the most pictures a post in the chat takes.
 func noteReader(c *addon.Context, p *play) {
 	if c == nil || p == nil {
 		return
 	}
+	p.MaxImages = cmp.Or(c.MaxImages, p.MaxImages)
 	if n := (readerNames{name: answerText(c.Name), handle: handleText(c.Handle)}); n != (readerNames{}) {
 		p.reader = n
 	}
@@ -2303,7 +2305,11 @@ func (s *server) tick(chat string) {
 		if shown { // in place of its picture
 			pic = ""
 		}
-		if !mapped && s.pictureWaitLocked(chat, p, pic, now) { // its picture, still being read
+		pics := []string{pic} // of its line, or of each of its gallery's
+		if g := galleryOf(p.Lines); len(g) > 1 && !mapped {
+			pics = s.fitLocked(p, g)
+		}
+		if !mapped && s.pictureWaitLocked(chat, p, now, pics...) { // its picture, still being read
 			p.Due, p.Typing = now.Add(pictureRetry), now.Add(pictureRetry)
 			break
 		}
@@ -2311,7 +2317,7 @@ func (s *server) tick(chat string) {
 			p.Due, p.Typing = now.Add(pictureRetry), now.Add(pictureRetry)
 			break
 		}
-		p.Lines = p.Lines[1:]
+		p.Lines = p.Lines[len(pics):]
 		unnamed := p.Unnamed || strings.HasPrefix(lineUnpaced(line), unnamedMark)
 		p.Unnamed = false
 		video := s.takeVideoLocked(chat, p, vid)
@@ -2347,9 +2353,12 @@ func (s *server) tick(chat string) {
 				text = s.namedLocked(p, text)
 			}
 			op := addon.Op{Op: "post", Chat: chat, Text: styled(text)}
-			if pic != "" {
+			for _, pic := range pics {
+				if pic == "" {
+					continue
+				}
 				if img, ok := s.pictureLocked(p.Story, pic); ok {
-					op.Images = []addon.Image{img}
+					op.Images = append(op.Images, img)
 				}
 			}
 			if video != nil {
@@ -2548,7 +2557,9 @@ func (p *play) posts() bool {
 const blankReplyKey = "\u2800"
 
 // postLocked queues post op of p's: silent, unless a wait has just ended,
-// when it notifies, once. It is the op's ID. s.mu is held.
+// when it notifies, once. More pictures than a post takes go as several
+// (galleryLocked). It is the op's ID, the last's of several, which has
+// its buttons. s.mu is held.
 func (s *server) postLocked(p *play, op addon.Op) string {
 	want := s.wantKeys(p)
 	if len(want) == 0 && p.UsedKeys {
@@ -2568,11 +2579,9 @@ func (s *server) postLocked(p *play, op addon.Op) string {
 	if p.Keyboard {
 		p.KeysRun, p.KeysStep = p.Run, p.Step
 	}
-	if p.Loud {
-		p.Loud = false
-		return s.queueLoud(op)
-	}
-	return s.queue(op)
+	op.Silent = op.Op == "post" && !p.Loud
+	p.Loud = false
+	return s.galleryLocked(p.MaxImages, op)
 }
 
 // maxPicture is the most a picture posted may hold: the bot's cap.
