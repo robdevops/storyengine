@@ -223,3 +223,55 @@ console.log(JSON.stringify(inkTranslate(x.fix, x.parts, x.strs)));`, &got, file)
 		same("strings", got.Strs, b)
 	}
 }
+
+// TestWebNetAlarms: an alarm a MonoGame game sets runs its receiver's own
+// code when it is due, with what was put in its intent, and the notification
+// that makes reaches the page. A later alarm for the same takes its place,
+// and one cancelled never comes.
+func TestWebNetAlarms(t *testing.T) {
+	ext := func(asm, ns, name string) clrtest.T {
+		return clrtest.Class(&clrtest.Ext{Asm: asm, Namespace: ns, Name: name})
+	}
+	const android, core = "Mono.Android", "Xamarin.AndroidX.Core"
+	context, intent := ext(android, "Android.Content", "Context"), ext(android, "Android.Content", "Intent")
+	receiver, notification := ext(android, "Android.Content", "BroadcastReceiver"), ext(android, "Android.App", "Notification")
+	builder := clrtest.Class(&clrtest.Ext{Outer: &clrtest.Ext{Asm: core, Namespace: "AndroidX.Core.App", Name: "NotificationCompat"}, Name: "Builder"})
+	manager := ext(core, "AndroidX.Core.App", "NotificationManagerCompat")
+	arg1, arg2 := clrtest.Op(0x03), clrtest.Op(0x04)
+	bell := &clrtest.Type{Namespace: "Garden", Name: "Bell", Flags: 1, Base: &receiver}
+	bell.Methods = []*clrtest.Method{
+		{Name: ".ctor", Flags: 0x1886, Ret: clrtest.Void, Code: []clrtest.Ins{clrtest.Op(0x02), clrtest.Call(receiver, ".ctor", false, clrtest.Void), clrtest.Ret}},
+		{Name: "OnReceive", Flags: 0x00c6, Ret: clrtest.Void, Args: []clrtest.T{context, intent}, Code: []clrtest.Ins{
+			arg1, clrtest.Call(manager, "From", true, manager, context),
+			arg2, clrtest.Ldstr("number"), clrtest.LdcI4(0), clrtest.Callvirt(intent, "GetIntExtra", clrtest.I4, clrtest.String, clrtest.I4),
+			arg1, clrtest.Ldstr("bells"), clrtest.Newobj(builder, context, clrtest.String),
+			clrtest.Ldstr("Alice"), clrtest.Callvirt(builder, "SetContentTitle", builder, clrtest.String),
+			arg2, clrtest.Ldstr("words"), clrtest.Callvirt(intent, "GetStringExtra", clrtest.String, clrtest.String),
+			clrtest.Callvirt(builder, "SetContentText", builder, clrtest.String),
+			clrtest.Callvirt(builder, "Build", notification),
+			clrtest.Callvirt(manager, "Notify", clrtest.Void, clrtest.I4, notification), clrtest.Ret}},
+	}
+	lib := filepath.Join(t.TempDir(), "lib.so")
+	dll := string((&clrtest.Asm{Name: "Garden.Code", Types: []*clrtest.Type{bell}}).Bytes())
+	if err := os.WriteFile(lib, []byte(storeOf(dll)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var got map[string][]string
+	webNet(t, `
+const all = netAssemblies(new Uint8Array(require("fs").readFileSync(process.argv[2]))).map((f) => new CLR.Asm(f())), told = []; let $;
+const env = { files: new Map(), saveFile() {}, now: () => Date.now(), zone: () => 0, lang: "en", read: () => null, receive: (cls, ctx, i) => $.make(cls).OnReceive(ctx, i), notify: (id, n) => { told.push(n ? id + " " + n.title + ": " + n.text : "gone " + id); } };
+const O = netGame(env, netBase(env)); $ = netRun(all, O);
+const make = (n, ...a) => { const o = new O[n](); if (o.ctor) o.ctor(...a); return o; }, act = make("Android.App.Activity"), clock = act.GetSystemService("alarm"), notes = act.GetSystemService("notification");
+const pending = (id, words) => { const i = make("Android.Content.Intent", act, $.named("Garden.Bell")); i.PutExtra("number", id); i.PutExtra("words", words); return O["Android.App.PendingIntent"].GetBroadcast(act, id, i, 0); };
+const set = (id, words, ms) => clock.Set(0, BigInt(Date.now() + ms), pending(id, words));
+set(1, "Bob is at the gate.", 20); set(1, "Bob is at the door.", 40); set(2, "The kettle is on.", 60); set(3, "Nobody came.", 30); clock.Cancel(pending(3)); set(4, "Next week.", 7 * 864e5);
+setTimeout(() => { const left = [...O.$alarms.keys()]; notes.Cancel(1); O.$still(); console.log(JSON.stringify({ told, left, after: [...O.$alarms.keys()] })); }, 200);
+`, &got, lib)
+	want := map[string][]string{
+		"told": {"1 Alice: Bob is at the door.", "2 Alice: The kettle is on.", "gone 1"},
+		"left": {"Garden.Bell 4"}, "after": {},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
