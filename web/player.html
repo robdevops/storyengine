@@ -18592,6 +18592,7 @@ const CHATLOOK = (() => {
   const icon = (c, s) => (!c.group ? face(c.people[0] || c.title, s) : M.face(c.title) || c.people.length < 2 ? face(M.face(c.title) || !c.people.length ? c.title : c.people[0], s) : `<span class="kduo" style="width:${s}px;height:${s}px">${face(c.people[1], s * 0.66)}${face(c.people[0], s * 0.66)}</span>`);
   const nameOf = (m) => (m.me ? "You" : m.who);
   const brief = (m) => ({ picture: m.text || "Picture", video: m.text || "Video", voice: "Voice message", location: "Location: " + m.text })[m.k] || m.text;
+  const numOf = (id) => M.chats.findIndex((c) => c.id === id);
   const askOf = (id) => M.asks.find((a) => a.chat === id);
   const chatOf = (id) => M.chats.find((c) => c.id === id);
   const unread = (id) => M.log(id).slice(M.read[id] || 0).filter((m) => m.who && !m.me).length;
@@ -18635,7 +18636,7 @@ const CHATLOOK = (() => {
     const s = fold(q), row = (c) => {
       const l = M.log(c.id), m = l.findLast ? l.findLast((x) => x.k !== "gap" && (x.text || x.file)) : l[l.length - 1], u = unread(c.id), t = M.typing[c.id], mine = askOf(c.id);
       const said = m ? (m.who && (m.me || c.group) ? `<b>${esc(nameOf(m))}</b> ` : "") + esc(brief(m)) : "No messages yet";
-      return `<button class="krow ${u ? "un" : ""} ${open === c.id && wide.matches ? "on" : ""}" data-open="${M.chats.indexOf(c)}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${t ? "now" : m ? esc(m.time || "") : ""}</time></span><span class="kl">${t ? `<span class="kp ty">${c.group ? esc(t) + " is " : ""}typing ${DOTS}</span>` : `<span class="kp">${said}</span>`}${u ? `<span class="kbad num" aria-label="${u} unread">${u}</span>` : mine ? '<span class="kbad">Your turn</span>' : ""}</span></span></button>`;
+      return `<button class="krow ${u ? "un" : ""} ${open === c.id && wide.matches ? "on" : ""}" data-open="${numOf(c.id)}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${t ? "now" : m ? esc(m.time || "") : ""}</time></span><span class="kl">${t ? `<span class="kp ty">${c.group ? esc(t) + " is " : ""}typing ${DOTS}</span>` : `<span class="kp">${said}</span>`}${u ? `<span class="kbad num" aria-label="${u} unread">${u}</span>` : mine ? '<span class="kbad">Your turn</span>' : ""}</span></span></button>`;
     };
     let h;
     if (s) {
@@ -18705,7 +18706,7 @@ const CHATLOOK = (() => {
     else if (Q && Q.chat === open) {
       const say = Q.input != null ? Q.input || "Type your answer" : "or say it your own way";
       h = `${Q.question || Q.input == null ? `<h2 class="kq">${esc(Q.question || "What do you say?")}</h2>` : ""}${options(Q)}${Q.own === false ? "" : `<form class="kown"><input id="csOwn" maxlength="${Q.input != null ? 60 : 200}" autocomplete="off" enterkeyhint="send" placeholder="${esc(say)}" aria-label="${esc(Q.input != null ? say : "Your own words")}"><button aria-label="Send">${chatIcon("up")}</button></form><p class="khint" id="csHint" role="status" ${hint ? "" : "hidden"}>${esc(hint)}</p>`}`;
-    } else if (Q && chatOf(Q.chat)) h = `<button class="kopt" data-open="${M.chats.indexOf(chatOf(Q.chat))}"><span>${esc(chatOf(Q.chat).title)}: waiting for your answer</span><span class="kbad">Your turn</span></button>`;
+    } else if (Q && chatOf(Q.chat)) h = `<button class="kopt" data-open="${numOf(Q.chat)}"><span>${esc(chatOf(Q.chat).title)}: waiting for your answer</span><span class="kbad">Your turn</span></button>`;
     else if (M.end) h = `<h2 class="kq">${esc(endLine())}</h2><p class="khint">${esc([M.end.text, M.end.of > 1 ? `You’ve found ${M.end.found} of ${M.end.of} endings.` : ""].filter(Boolean).join(" "))}</p><div class="kact">${M.end.marks.map((t, i) => `<button data-mark="${i}">Back to ${esc(t)}</button>`).join("")}<button class="pri" data-again>Play again</button></div>`;
     else if (M.wait) h = waitCard(M.wait);
     if (h === tray) return;
@@ -18730,7 +18731,7 @@ const CHATLOOK = (() => {
   function go(id, msg) { const from = open; show(id, msg); if (!wide.matches && from == null && open != null) NAV.push(() => { if (M) show(null); }); }
   function banner(c, m) {
     if (ID("csBan")) ID("csBan").remove(); clearTimeout(banT); if (open == null && !wide.matches) return;
-    const b = document.createElement("button"); b.id = "csBan"; b.dataset.open = M.chats.indexOf(c);
+    const b = document.createElement("button"); b.id = "csBan"; b.dataset.open = numOf(c.id);
     b.innerHTML = `${icon(c, 44)}<span><b>${esc(c.title)}</b><i>${c.group && m.who ? esc(m.who) + ": " : ""}${esc(brief(m))}</i></span>`;
     root.append(b); banT = setTimeout(() => b.remove(), 4500);
   }
