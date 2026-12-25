@@ -21,7 +21,7 @@ import (
 const (
 	maxClip     = 2 << 20 // the bot's cap
 	clipsKept   = 8
-	maxClipWait = time.Minute // the longest a clip holds back the next line
+	maxClipWait = time.Minute // the longest a clip or video holds back the next line
 )
 
 // clipCache is the clips read, by story and file, least recently used
@@ -185,19 +185,20 @@ func (s *server) clipLocked(id, name string) (addon.Audio, bool) {
 }
 
 // clipPauseLocked is the least wait after line, in story id, for its
-// clip to play: its length, at most maxClipWait, by STORY_SPEED, in fast
-// mode at most fastDelay, as a beat is; 0 for a line with no clip, or
-// one not posted. s.mu is held.
+// clip or video to play: its length, at most maxClipWait, by STORY_SPEED,
+// in fast mode at most fastDelay, as a beat is; 0 for a line with none,
+// or one not posted. s.mu is held.
 func (s *server) clipPauseLocked(id string, fast bool, line string) time.Duration {
-	name := lineAudio(line)
-	if name == "" {
+	length := s.videoLengthLocked(id, line)
+	if name := lineAudio(line); name != "" {
+		if c, ok := s.clips.kept[id+"\x00"+name]; ok && c.audio != nil {
+			length = max(length, c.length)
+		}
+	}
+	if length <= 0 {
 		return 0
 	}
-	c, ok := s.clips.kept[id+"\x00"+name]
-	if !ok || c.audio == nil || c.length <= 0 {
-		return 0
-	}
-	d := min(c.length, maxClipWait)
+	d := min(length, maxClipWait)
 	if fast {
 		d = min(d, fastDelay)
 	}

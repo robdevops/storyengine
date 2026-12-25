@@ -20,8 +20,8 @@ import (
 )
 
 // nodesAPK writes an Android package, made with IL2CPP, of the sample
-// chat story of node graphs, its terms in English and German, as
-// dir/chat.apk, and is its path.
+// chat story of node graphs, its terms in English and German and the
+// German video in it, as dir/chat.apk, and is its path.
 func nodesAPK(t *testing.T, dir string) string {
 	t.Helper()
 	as := nct.Assemblies()
@@ -54,6 +54,7 @@ func nodesAPK(t *testing.T, dir string) string {
 		glueAndroid + "/Managed/Metadata/global-metadata.dat": meta,
 		"lib/arm64-v8a/libil2cpp.so":                          bin,
 		glueAndroid + "/data.unity3d":                         bun.Bytes(),
+		"assets/garten.mp4":                                   []byte("de"),
 	}, true)})
 	return filepath.Join(dir, "chat.apk")
 }
@@ -71,7 +72,9 @@ func TestUnityNodes(t *testing.T) {
 	if code := checkFiles([]string{"-v", p}, &out); code != 0 || strings.Count(out.String(), ": ok, ") != 2 {
 		t.Fatalf("check: %d\n%s", code, out.String())
 	}
-	for _, want := range []string{"episodes: 2", "calls: 1", "group chats: 1", "typed answers: 1"} {
+	for _, want := range []string{"episodes: 2", "calls: 1",
+		"1 in the package, 0 in the media folder", "0 in the package, 0 in the media folder", "beside it, 1 not found",
+		"group chats: 1", "typed answers: 1"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("no %q in:\n%s", want, out.String())
 		}
@@ -120,9 +123,41 @@ func TestUnityNodes(t *testing.T) {
 		if want.Lines[0] != "**Alice:** "+hi {
 			t.Errorf("%s: first line %q", code, want.Lines[0])
 		}
+		// Its call plays a video, the German one in the package, the
+		// English one there once the owner has put it beside the package,
+		// for the cached story too.
+		file := map[string]string{"en": "media/garden.mp4", "de": "app/garten.mp4"}[code]
+		if got := st.Engine.(*nodechat.Engine).Videos(); !slices.Equal(got, []string{file}) {
+			t.Fatalf("%s: its videos %q", code, got)
+		}
+		if code == "en" {
+			if _, err := reads[i].st.Videos.Open(file, 100); err != story.ErrNoVideo {
+				t.Errorf("%s: a video that isn't there: %v", code, err)
+			}
+			writeTree(t, dir, map[string][]byte{file: []byte(code)})
+		}
+		for _, st := range []*story.Story{st, reads[i].st} {
+			if b, err := st.Videos.Open(file, 100); err != nil || string(b) != code {
+				t.Errorf("%s: its video %q, %v", code, b, err)
+			}
+		}
 		got, err := l.Step(nil, story.EngineStart, vars)
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: first turn from the cache %+v, want %+v (%v)", code, got, want, err)
 		}
+	}
+}
+
+// TestSlimUnityNodes: a slim copy of a package of a chat story of node
+// graphs keeps the video in it.
+func TestSlimUnityNodes(t *testing.T) {
+	resetCanvasGames(t)
+	dir := t.TempDir()
+	dest := filepath.Join(dir, "slim.apk")
+	if out, code := slimOut("-v", nodesAPK(t, dir), "-o", dest); code != 0 || !strings.Contains(out, "plays the same: 2 stories") {
+		t.Fatalf("slim: %d\n%s", code, out)
+	}
+	if !slices.Contains(zipNamesOf(t, dest), "assets/garten.mp4") {
+		t.Error("the slim copy lost its video")
 	}
 }

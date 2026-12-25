@@ -71,6 +71,25 @@ func (m *machine) show(i int, p Pic) {
 	}
 }
 
+// video makes line i, whose subtitles are the lines after it, play media
+// x's video where it can be shown, posted with text.
+func (m *machine) video(i int, x *Media, text string) {
+	name := m.e.video(m.e.fileOf(x))
+	if name == "" {
+		return
+	}
+	v := story.Video{File: name, Text: text}
+	if said := len(m.r.Lines) - 1 - i; m.e.native(x) {
+		v.Heard = said
+	} else {
+		v.Along = said > 0
+	}
+	if m.r.Videos == nil {
+		m.r.Videos = map[int]story.Video{}
+	}
+	m.r.Videos[i] = v
+}
+
 // tag is what a chat's lines start with: nothing in a chat with one.
 func (m *machine) tag(k string) string {
 	switch c := m.ep.chats[k]; {
@@ -306,6 +325,7 @@ func (m *machine) media(p *lane, who int, x *Media) {
 		i = m.line(by+"[video, not shown here]", typing)
 		m.show(i, f.Pic)
 		m.said(f.Said)
+		m.video(i, x, by+"[video]")
 	case MediaAudio:
 		i = m.line(by+"[voice message, not played here]", typing)
 		m.said(f.Said)
@@ -370,6 +390,7 @@ func (m *machine) profile(who int, x *Media) {
 	}
 	i := m.own(text)
 	m.show(i, m.e.fileOf(x).Pic)
+	m.video(i, x, text)
 	for _, j := range x.Parts {
 		if pic := m.e.fileOf(&m.e.g.Media[j]).Pic; !pic.None() {
 			m.show(m.line("", 0), pic)
@@ -617,6 +638,7 @@ func (m *machine) call(p *lane, ref string) {
 	l := m.own(what + how)
 	m.show(l, f.Pic)
 	m.said(f.Said)
+	m.video(l, x, what)
 }
 
 // The questions of a proof, as the game numbers them.

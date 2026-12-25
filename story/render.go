@@ -70,6 +70,10 @@ type Result struct {
 	// place in Lines: the clip's file in the game package. Such a line's
 	// text, perhaps "", goes with the clip.
 	Audio map[int]string `json:",omitempty"`
+	// Videos are the lines that play a video (see Video), by their place
+	// in Lines. Each line, its picture and those after it are as they are
+	// read where the video can't be shown.
+	Videos map[int]Video `json:",omitempty"`
 	// PictureOffers marks pictures or notes that require a decision before being shown.
 	PictureOffers map[int]bool `json:",omitempty"`
 	// PictureRequests pairs a notification line with its later picture offer.

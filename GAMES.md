@@ -117,7 +117,9 @@ code: `oddSprites`, the emoji of the few emoji pictures whose names
 aren't their emoji's code; `womanFlag`, the flag by which a line picks
 its form for a woman; and `skipped`, the classes of the puzzles passed
 rather than played. Most of its videos are not in the package: the game
-downloads them later, and storyengine doesn't.
+downloads them later, and storyengine doesn't. It posts them from a copy
+of the app's `media` folder put beside the package, by the names the
+package gives them. Its voice messages are Vorbis sound, shown as text.
 
 ## Playthrough results
 
