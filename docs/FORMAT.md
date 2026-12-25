@@ -2321,7 +2321,8 @@ components of a scene's game objects: one scene an episode, one
 `ProgressNode` object a chat, that chat's nodes below it, and links from
 node to node. Several chats go on at once, each with a queue of its own,
 so the story is not turned into passages: it is interpreted as it plays,
-as compiled ink is, and can't be played in the web player. A build is
+as compiled ink is. The [web player](../web/README.md#unity-chat-games)
+plays it by the same rules, with the game's own screens. A build is
 known by a `ChapterManager` in one of its scenes; its `chapters` name,
 in order, the `GameHolder` of each episode, and that the episode's
 scene. The classes' field layouts come from the package's own IL2CPP
@@ -2400,7 +2401,9 @@ app's own sound.
   Whether it plays there is up to each network's apps: some expect
   another sound format in Ogg.
 - Its subtitles are posted after it at their pace, without waiting for it
-  to end, so the story can be followed where it doesn't play.
+  to end, so the story can be followed where it doesn't play. One shows a
+  speaker's name only where the texts have it: the builds often keep a
+  label for their makers there.
 - With an older signalbot, or for a clip over 2 MB or one that can't be
   read, the line says there is a voice message, and its subtitles follow.
   The log says why. Clips are read for mono sound at 44.1 kHz of the

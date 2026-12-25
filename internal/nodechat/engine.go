@@ -1074,7 +1074,11 @@ func (m *machine) loop(p *lane, x item, n *Node) {
 	switch n.Op {
 	case loopStart:
 		if len(m.left(n)) > 0 {
-			p.A = &x
+			// It doesn't take the place of an answer open in its chat,
+			// which goes on with the story.
+			if p.A == nil || m.ep.Nodes[p.A.N].Kind != Reply {
+				p.A = &x
+			}
 			return
 		}
 		m.goOn(x, n.alt())

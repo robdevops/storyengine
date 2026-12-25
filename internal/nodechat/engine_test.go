@@ -55,6 +55,25 @@ func made(t *testing.T, eps ...Episode) *Engine {
 	return e
 }
 
+// TestSubtitleNames: a subtitle's name is shown where the texts have it,
+// and not where it is only the makers' label for the line.
+func TestSubtitleNames(t *testing.T) {
+	g := graph{}
+	g.add(1, starts("a"), 2)
+	g.add(1, Node{Kind: Events, Who: 1, Events: []Event{{Kind: EventMedia, Arg: "walk"}}})
+	media := []Media{{Ref: "walk", Kind: MediaVideo, Files: map[string]File{"": {Video: "walk", Said: []Said{{Name: "Names/Bob", Term: "Hello there"}, {Name: "12", Term: "Come along"}}}}}}
+	texts := map[string]string{"Alice": "Alice", "Names/Bob": "Bob", "Hello there": "Hello there", "Come along": "Come along"}
+	e, err := New(&Game{Episodes: []Episode{g.done()}, Media: media, People: []Person{{Ref: "al", Name: "Alice"}}},
+		Options{Text: func(s string) (string, bool) { t, ok := texts[s]; return t, ok }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := e.Step(nil, story.EngineStart, nil)
+	if want := []string{"**Alice:** [video, not shown here]", "**Bob:** Hello there", "Come along"}; err != nil || !slices.Equal(r.Lines, want) {
+		t.Errorf("%q, %v; want %q", r.Lines, err, want)
+	}
+}
+
 // TestVideos: a video says what it is posted as where it can be shown,
 // and that the lines after it are heard in it, unless its language isn't
 // the story's.

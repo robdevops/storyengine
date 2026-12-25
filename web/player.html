@@ -288,6 +288,34 @@ body.scn #chat, body.scn #live { display: block; }
 .scn-thumb { position: absolute; pointer-events: none; }
 #net { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #net canvas { touch-action: none; display: block; }
+#uni { position: fixed; inset: 0; background: #000; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: none; text-size-adjust: none; }
+#uni .frame { position: absolute; top: 0; bottom: 0; left: 0; right: 0; margin: 0 auto; overflow: hidden; }
+#uni .u, #uni .g { position: absolute; box-sizing: border-box; pointer-events: none; scrollbar-width: none; }
+#uni .u::-webkit-scrollbar { display: none; }
+#uni .g { inset: 0; }
+#uni .t { flex: none; }
+#uni .probe { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
+#uni .ask { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .75); padding: 16px; }
+#uni .ask form { display: grid; gap: 10px; width: min(320px, 100%); background: #222; color: #eee; padding: 16px; border-radius: 12px; font: 16px sans-serif; }
+#uni .ask p { margin: 0; white-space: pre-wrap; }
+#uni .ask input { font: inherit; padding: 10px; }
+#uni .u > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: auto; background: #000; }
+@keyframes uniDown { from { transform: translateY(-100%); } }
+@keyframes uniDot { 0%, 60%, 100% { opacity: .35; } 30% { opacity: 1; } }
+#uni { position: fixed; inset: 0; background: #000; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: none; text-size-adjust: none; }
+#uni .frame { position: absolute; top: 0; bottom: 0; left: 0; right: 0; margin: 0 auto; overflow: hidden; }
+#uni .u, #uni .g { position: absolute; box-sizing: border-box; pointer-events: none; scrollbar-width: none; }
+#uni .u::-webkit-scrollbar { display: none; }
+#uni .g { inset: 0; }
+#uni .t { flex: none; }
+#uni .probe { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
+#uni .ask, #uni .look { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .75); padding: 16px; }
+#uni .ask form { display: grid; gap: 10px; width: min(320px, 100%); background: #222; color: #eee; padding: 16px; border-radius: 12px; font: 16px sans-serif; }
+#uni .ask p, #uni .look p { margin: 0; white-space: pre-wrap; }
+#uni .ask input { font: inherit; padding: 10px; }
+#uni .look img, #uni .look video { max-width: 100%; max-height: 100%; }
+#uni .look p { color: #eee; font: 16px/1.4 sans-serif; max-height: 100%; overflow: auto; user-select: text; -webkit-user-select: text; }
+@keyframes uniDot { 0%, 60%, 100% { opacity: .35; } 30% { opacity: 1; } }
 @keyframes scn-dot { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
 @keyframes scn-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .6; } }
 </style>
@@ -628,6 +656,8 @@ async function gather(list, progress) {
       // (the content of a .NET game, and the library its program is in: kept by path too)
       const np = NET_PATH.exec(en.name);
       if (np || NET_CODE.test(en.name) || NET_OLD.test(en.name)) { cands.push({ name: np ? 'net/' + np[1] : NET_OLD.test(en.name) ? 'net/old' : 'net/code', path: en.name, size: en.uncomp, cls: 'net', alt: cls === 'archive' ? null : cls, depth: depth + 1, pkg, get: () => extractZip(en) }); continue; }
+      const up = UNI_PATH.exec(en.name), um = UNI_MEDIA.exec(en.name);
+      if (up || um || UNI_CODE.test(en.name)) { cands.push({ name: 'uni/' + (um ? 'media/' + um[1] : up ? up[1] || up[2] : baseName(en.name)), path: en.name, size: en.uncomp, cls: 'uni', alt: cls === 'archive' ? null : cls, depth: depth + 1, pkg, get: () => extractZip(en) }); continue; }
       if (!cls) {
         // a package's compiled layouts, drawables and manifest: read for the app's look (see readSkin), not kept
         if (/^res\/.+\.xml$/.test(en.name) || en.name === 'AndroidManifest.xml') cands.push({ name: ln, path: en.name, size: en.uncomp, cls: 'res', depth: depth + 1, pkg, get: () => extractZip(en) });
@@ -646,7 +676,7 @@ async function gather(list, progress) {
     const bn = baseName(it.file.name), e = extOf(bn), f = it.file;
     if (PACKAGE.includes(e)) {
       try {
-        if (e === 'zip' && !(await isPackageZip(f))) throw new Error('not a game\'s package: it holds no AndroidManifest.xml or Info.plist and no .apk');
+        if (e === 'zip' && !(await isPackageZip(f)) && !(await listZip(f)).some((en) => UNI_MEDIA.test(en.name))) throw new Error('not a game\'s package: it holds no AndroidManifest.xml or Info.plist and no .apk');
         await addArchive(f, bn, 0, bn);
       } catch (err) { throw new Error(bn + ': ' + err.message); }
       pkgs++;
@@ -679,8 +709,9 @@ async function selectFiles(cands, progress) {
     for (const c of fixes) files.set(c.name, { name: c.name, path: c.path, blob: await c.get(), fix: true });
     return files;
   }
+  const uni = await uniSelect(cands, progress); if (uni) return uni;
   if (fixes.length) throw new Error('A .json file can be added only to a game made with MonoGame: drop such a translation together with the game\'s package, or once the game is open.');
-  cands = cands.filter((c) => (c.cls !== 'scn' && c.cls !== 'net') || c.alt).map((c) => (c.cls === 'scn' || c.cls === 'net' ? Object.assign({}, c, { cls: c.alt, name: baseName(c.name).toLowerCase() }) : c));
+  cands = cands.filter((c) => (c.cls !== 'scn' && c.cls !== 'net' && c.cls !== 'uni') || c.alt).map((c) => (c.cls === 'scn' || c.cls === 'net' || c.cls === 'uni' ? Object.assign({}, c, { cls: c.alt, name: baseName(c.name).toLowerCase() }) : c));
   let avatarStems = new Set();
   const stylesC = cands.filter((c) => c.cls === 'styles').sort((a, b) => b.size - a.size)[0];
   if (stylesC) {
@@ -1499,6 +1530,10 @@ function validate(files) {
   if (isNet([...files.keys()])) {
     if (!files.has('net/code')) missing.push(files.has('net/old') ? 'a newer version of the game: this one keeps its program in an older form, which the player cannot run' : 'libassemblies.*.blob.so: the game\'s program, in the package\'s split for a kind of processor (for example split_config.arm64_v8a.apk). Drop the whole .xapk, .apks or .apkm, or a .zip of all the split APKs');
     return { missing, langs: netLangs(files), partial: [], net: true };
+  }
+  if (files.has('uni/data.unity3d')) {
+    if (!files.has('uni/story.json')) missing.push('libil2cpp.so and global-metadata.dat: the game\'s program, in the package\'s split for a kind of processor (for example split_config.arm64_v8a.apk). Drop the whole .xapk, .apks or .apkm, or a .zip of all the split APKs');
+    return { missing, langs: uniLangs([...files.keys()]), partial: [], uni: true };
   }
   if (!files.has('engine.js') && tweeLangs(files).length) return { missing, langs: tweeLangs(files), partial: [], twee: true };
   if (!files.has('engine.js')) missing.push('engine.js: the story engine script (in an Android package: assets/engine.js; in an iPhone one: lle.js)');
@@ -12414,11 +12449,12 @@ function updateDock(seq, k, now) {
 
 /* ---------- the browser's notifications ----------
    As the apps notify: new lines the story delivers after a wait while the page is hidden (another tab,
-   or the window minimised), each its own notification (separate) or one replaced in place that lists
-   the last four and counts them, up to five (grouped, the apps' default); a click comes back to the page,
-   and coming back closes them all. The setting is the app's own (its notification settings, see
+   or the window minimised), as one notification, of the last of them (separate) or listing the last four
+   with their count, up to five (grouped, the apps' default); a click comes back to the page, and coming
+   back closes it. Unlike the apps, no other is shown until the page has been in view again, but for a
+   reminder, which takes its place. The setting is the app's own (its notification settings, see
    skdRoles), else the player's menu's, per game. Only while the page is open: no service worker, no buttons. */
-const NT = { list: [], count: 0, open: [], n: 0, warned: false, seen: new Set(), icon: null, iconOf: null, endTimer: 0 };
+const NT = { open: null, warned: false, seen: new Set(), icon: null, iconOf: null, endTimer: 0 };
 // whether the app's settings have a row for its notifications: once they are read (skdRoles), the
 // "notify" role; before, whether their code names notifications at all
 function appNotifyRow() {
@@ -12473,31 +12509,24 @@ function notifyShow(title, o) {
   try {
     const n = new Notification(title, o);
     n.onclick = () => { try { window.focus(); } catch (e) { /* */ } n.close(); };
-    NT.open.push(n);
+    NT.open = n;
   } catch (e) { // (Chrome on Android shows them only from a service worker)
     if (!NT.warned) { NT.warned = true; toast('This browser shows no notifications from this page', true); }
   }
 }
-// lines just delivered while the page is hidden: [{who, text}]
-function notifyLines(items) {
-  if (!items.length || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
+// lines just delivered while the page is hidden: [{who, text}]; reminder: shown even after another
+function notifyLines(items, reminder) {
+  if ((NT.open && !reminder) || !items.length || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
   const mode = notifyMode();
   if (mode === 'off') return;
   items = items.map((x) => ({ title: oneLine(x.who || (G.app && G.app.skin && G.app.skin.label) || G.title || 'Story'), body: notifyText(x.text) })).filter((x) => x.body);
   if (!items.length) return;
-  const icon = notifyIcon(), tag = 'story-' + G.gameId;
-  if (mode === 'separate') { // (a tag of its own, apart from those of an earlier visit still shown)
-    for (const x of items.slice(-4)) notifyShow(x.title, { body: x.body, icon, tag: tag + "-" + Date.now().toString(36) + "-" + (++NT.n) });
-    return;
-  }
-  NT.count += items.length;
-  NT.list = NT.list.concat(items).slice(-4);
-  const last = NT.list[NT.list.length - 1], num = Math.min(NT.count, 5); // (the apps count the four it lists and the new one)
-  notifyShow(last.title + (num > 1 ? " (" + num + ")" : ""), { body: NT.list.map((x) => x.body).join('\n'), icon, tag, renotify: true });
+  const last = items[items.length - 1], sep = mode === 'separate', num = sep ? 1 : Math.min(items.length, 5); // (the apps count the four it lists and the new one)
+  notifyShow(last.title + (num > 1 ? " (" + num + ")" : ""), { body: sep ? last.body : items.slice(-4).map((x) => x.body).join('\n'), icon: notifyIcon(), tag: 'story-' + G.gameId, renotify: true });
 }
 function notifyClear() {
-  for (const n of NT.open) { try { n.close(); } catch (e) { /* */ } }
-  NT.open = []; NT.list = []; NT.count = 0;
+  if (NT.open) { try { NT.open.close(); } catch (e) { /* */ } }
+  NT.open = null;
 }
 // An engine's reminders after an ending (a scene-engine game's: its end notifications), as its app
 // schedules them when it goes to the background: from the moment the page is hidden (or the ending, if
@@ -12512,7 +12541,7 @@ function notifyEndArm() {
   const base = Math.max(Date.now(), last.availableTime || 0) + 2000;
   const tick = () => {
     const now = Date.now();
-    while (list.length && base + list[0].after <= now) notifyLines([{ text: list.shift().text }]);
+    while (list.length && base + list[0].after <= now) notifyLines([{ text: list.shift().text }], true);
     if (list.length) NT.endTimer = setTimeout(tick, Math.min(base + list[0].after - now + 15, 1800000));
   };
   tick();
@@ -12528,7 +12557,7 @@ function remindLater(last, now) {
     const left = last.availableTime + after - now;
     if (left > 0) { G.timer = setTimeout(() => refresh(), Math.min(left + 15, 1800000)); return; }
     const key = G.gameId + ":" + last.availableTime + ":" + after; // (notified once, when it comes due while hidden)
-    if (!NT.seen.has(key)) { NT.seen.add(key); if (G.started) notifyLines([{ text }]); }
+    if (!NT.seen.has(key)) { NT.seen.add(key); if (G.started) notifyLines([{ text }], true); }
     if (G.scn) scnBusy(text);
     else if (SK) live.appendChild(SK.cell ? skCellSys(text) : skLine(text, true));
     else {
@@ -12896,8 +12925,9 @@ function updateHeader() {
 async function startGame(files, stored) {
   const v0 = validate(files), { missing, langs, partial } = v0;
   if (missing.length) throw new Error('Some required files are missing:\n• ' + missing.join('\n• '));
-  if (v0.net) return startNet(files, stored);
-  netStop();
+  if (v0.net) { uniStop(); return startNet(files, stored); }
+  if (v0.uni) return startUni(files, stored);
+  netStop(); uniStop();
   if (v0.scn) {
     // (the languages as the engine's config names them)
     G.files = files;
@@ -14721,6 +14751,1906 @@ document.addEventListener("keydown", (e) => {
 });
 
 /* ======================================================================
+   Unity chat games: a game made with Unity whose story is a graph of nodes. Its data is read here (its
+   bundle, objects, scripts' fields, texts, pictures), its story played by the rules internal/nodechat has,
+   and its own screens are drawn from its main scene. None of its program is run.
+   ====================================================================== */
+/* ---------- Unity builds: the bundle, its serialized files and their objects (as internal/unity reads them) ----------
+   A bundle's blocks are unpacked as they are needed: a file is read whole only when its objects are asked for, and
+   let go again (UNI.Build.drop) once what was wanted of it is kept. */
+const UNI = (() => {
+  const bad = (what) => new Error("not a Unity file, or a damaged one: " + what), td = new TextDecoder();
+  // numbers and strings in order; ids of 64 bits are numbers where a number holds them, else their digits
+  class Cur {
+    constructor(b, big, p) { this.b = b; this.v = new DataView(b.buffer, b.byteOffset, b.byteLength); this.le = !big; this.p = p || 0; }
+    skip(n) { if (n < 0 || this.p + n > this.b.length) throw bad("data ends early"); this.p += n; return this.p - n; }
+    u8() { return this.b[this.skip(1)]; }
+    u16() { return this.v.getUint16(this.skip(2), this.le); }
+    u32() { return this.v.getUint32(this.skip(4), this.le); }
+    i32() { return this.v.getInt32(this.skip(4), this.le); }
+    f32() { return this.v.getFloat32(this.skip(4), this.le); }
+    f64() { return this.v.getFloat64(this.skip(8), this.le); }
+    i64() { const n = this.v.getBigInt64(this.skip(8), this.le), x = Number(n); return Number.isSafeInteger(x) ? x : String(n); }
+    u64() { return Number(this.v.getBigUint64(this.skip(8), this.le)); }
+    align() { const r = this.p % 4; if (r) this.p = Math.min(this.p + 4 - r, this.b.length); }
+    cstr() { const i = this.b.indexOf(0, this.p); if (i < 0) throw bad("a name with no end"); const s = td.decode(this.b.subarray(this.p, i)); this.p = i + 1; return s; }
+    count(each) { const n = this.i32(); if (n < 0 || (each && n > (this.b.length - this.p) / each)) throw bad("a length of " + n); return n; }
+    bytes() { const n = this.count(1), at = this.skip(n); this.align(); return this.b.subarray(at, at + n); }
+    str() { return td.decode(this.bytes()); }
+    ptr() { return { f: this.i32(), id: this.i64() }; }
+    floats(n) { const o = []; for (let i = 0; i < n; i++) o.push(this.f32()); return o; }
+    list(each, f) { const o = []; for (let n = this.count(each); n > 0; n--) o.push(f(this)); return o; }
+  }
+  const up16 = (n) => Math.ceil(n / 16) * 16;
+  class Bundle {
+    static async open(blob) {
+      const b = new Bundle(), c = new Cur(await readBytes(blob, 0, 512), true);
+      if (c.cstr() !== "UnityFS") throw bad("no bundle");
+      const form = c.u32(); c.cstr(); c.cstr(); c.skip(8);
+      const cs = c.u32(), us = c.u32(), fl = c.u32();
+      if (form < 6 || form > 8 || fl & ~0x3ff) throw bad("bundle format " + form + ", flags " + fl);
+      let pos = form >= 7 ? up16(c.p) : c.p, at = pos;
+      if (fl & 0x80) at = blob.size - cs; else pos += cs;
+      if (fl & 0x200) pos = up16(pos);
+      const i = new Cur(unpack(await readBytes(blob, at, cs), us, fl), true); i.skip(16);
+      b.blob = blob; b.total = 0;
+      b.blocks = i.list(10, () => { const x = { us: i.u32(), cs: i.u32(), fl: i.u16(), at: pos, from: b.total }; pos += x.cs; b.total += x.us; return x; });
+      b.nodes = i.list(21, () => ({ at: i.u64(), size: i.u64(), fl: i.u32(), name: i.cstr() }));
+      return b;
+    }
+    node(name) { const l = name.toLowerCase(); return this.nodes.find((n) => n.name.toLowerCase() === l); }
+    // so many bytes of the unpacked stream: the packed blocks they lie in are read together
+    async read(at, size) {
+      const out = new Uint8Array(size), end = at + size; let i = 0, hi = this.blocks.length;
+      while (i < hi) { const m = (i + hi) >> 1; if (this.blocks[m].from + this.blocks[m].us > at) hi = m; else i = m + 1; }
+      while (i < this.blocks.length && this.blocks[i].from < end) {
+        let j = i, n = 0; const from = this.blocks[i].at;
+        while (j < this.blocks.length && this.blocks[j].from < end && n < 8 << 20) n += this.blocks[j++].cs;
+        const raw = await readBytes(this.blob, from, n);
+        for (; i < j; i++) {
+          const x = this.blocks[i], d = unpack(raw.subarray(x.at - from, x.at - from + x.cs), x.us, x.fl), a = Math.max(at, x.from), z = Math.min(end, x.from + x.us);
+          out.set(d.subarray(a - x.from, z - x.from), a - at);
+        }
+      }
+      return out;
+    }
+  }
+  function unpack(b, size, fl) {
+    const k = fl & 63;
+    if (k === 0) return b;
+    if (k === 2 || k === 3) return unLZ4(b, 0, b.length, size);
+    throw bad("compression " + k);
+  }
+  const VER = (s) => { const m = /^(\d+)\.(\d+)/.exec(s || ""); return m ? +m[1] * 100 + +m[2] : 0; }; // 2022.3: 202203
+
+  // A serialized file: its objects by id, {id, cls, at, size}, and the files it refers to.
+  class SFile {
+    constructor(name, b) {
+      this.name = name; this.b = b;
+      const c = new Cur(b, true);
+      let meta = c.u32(); c.u32(); const v = c.u32(); let data = c.u32(); const big = c.u8(); c.skip(3);
+      if (v >= 22) { meta = c.u32(); c.u64(); data = c.u64(); c.skip(8); }
+      if (v < 17 || v > 22) throw bad("serialized file version " + v);
+      const d = this.c = new Cur(b, !!big, c.p); this.data = data;
+      this.unity = d.cstr(); this.v = VER(this.unity); d.i32();
+      const tree = d.u8(), type = (ref) => {
+        const cls = d.i32(); d.u8(); const s = d.v.getInt16(d.skip(2), d.le);
+        if (cls === 114 || (ref && s >= 0)) d.skip(16);
+        d.skip(16);
+        if (tree) { const ns = v >= 19 ? 32 : 24, n = d.count(ns), t = d.count(1); d.skip(n * ns + t); if (v >= 21) { if (ref) { d.cstr(); d.cstr(); d.cstr(); } else d.skip(4 * d.count(4)); } }
+        return cls;
+      };
+      const types = d.list(23, () => type(false));
+      this.byId = new Map();
+      this.objects = d.list(20, () => { d.align(); const id = d.i64(), at = v >= 22 ? d.u64() : d.u32(), size = d.u32(), o = { id, cls: types[d.i32()], at: at + data, size }; this.byId.set(id, o); return o; });
+      d.list(12, () => { d.i32(); d.align(); d.skip(8); });
+      this.ext = d.list(22, () => { d.cstr(); d.skip(20); return d.cstr(); });
+    }
+    cur(o) { return new Cur(this.b.subarray(o.at, o.at + o.size), !this.c.le); }
+    // a script's object: its game object, its script, and where its own fields start
+    mono(o) { const c = this.cur(o), go = c.ptr(), on = !!c.u8(); c.align(); return { go, on, script: c.ptr(), name: c.str(), c }; }
+  }
+
+  class Build {
+    // files: name in the data folder -> blob; the bundle is data.unity3d
+    static async open(files) {
+      const b = new Build(); b.fs = files; b.files = new Map(); b.scripts = new Map();
+      b.bundle = files.has("data.unity3d") ? await Bundle.open(files.get("data.unity3d")) : null;
+      await b.load("globalgamemanagers");
+      return b;
+    }
+    // The bytes of a file, from the bundle or the data folder: so many from at on.
+    async bytes(name, at, size) {
+      for (const n of names(name)) {
+        const x = this.bundle && this.bundle.node(n);
+        if (x) return this.bundle.read(x.at + (at || 0), size == null ? x.size : size);
+        const f = [...this.fs.keys()].find((k) => k.toLowerCase() === n.toLowerCase());
+        if (f) return readBytes(this.fs.get(f), at || 0, size == null ? this.fs.get(f).size : size);
+      }
+      throw new Error("not in the Unity build: " + name);
+    }
+    async load(name) {
+      const k = names(name)[0].toLowerCase();
+      if (!this.files.has(k)) this.files.set(k, new SFile(names(name)[0], await this.bytes(name)));
+      return this.files.get(k);
+    }
+    file(name) { return this.files.get(names(name)[0].toLowerCase()) || null; }
+    drop(name) { this.files.delete(names(name)[0].toLowerCase()); }
+    list() { return this.bundle ? this.bundle.nodes.filter((n) => n.fl & 4).map((n) => n.name) : []; }
+    // The object p refers to from file f: [its file, it], if the file is loaded.
+    at(f, p) { const g = !p || !p.id ? null : p.f ? this.file(f.ext[p.f - 1] || "") : f, o = g && g.byId.get(p.id); return o ? [g, o] : null; }
+    // An object's script: {cls, ns, asm}.
+    script(f, p) {
+      const g = p.f ? names(f.ext[p.f - 1] || "")[0].toLowerCase() : f.name.toLowerCase(), k = g + ":" + p.id;
+      let s = this.scripts.get(k);
+      if (s === undefined) {
+        const x = this.at(f, p); s = null;
+        if (x && x[1].cls === 115) { const c = x[0].cur(x[1]); c.str(); c.skip(20); s = { cls: c.str(), ns: c.str(), asm: c.str() }; }
+        this.scripts.set(k, s);
+      }
+      return s;
+    }
+    scenes() {
+      const g = this.file("globalgamemanagers"), o = g.objects.find((x) => x.cls === 141);
+      return o ? g.cur(o).list(4, (c) => c.str()).map((path, i) => ({ path, file: "level" + i })) : [];
+    }
+  }
+  const names = (n) => { if (n.startsWith("archive:/")) n = n.split("/").pop(); return /^library\//i.test(n) ? [n, "Resources/" + n.slice(8)] : [n]; };
+  return { Cur, Bundle, SFile, Build, bad, VER };
+})();
+
+/* ---------- a build's compiled scripts (IL2CPP): the classes and how Unity saves their fields (as internal/il2cpp and layout) ---------- */
+const IL2 = (() => {
+  const bad = UNI.bad, td = new TextDecoder();
+  // The library as the loader maps it: its segments but those of code, with the relocations of the ones that can be written.
+  async function elf(blob) {
+    const h = new DataView((await readBytes(blob, 0, 64)).buffer), u64 = (v, p) => v.getUint32(p, true) + v.getUint32(p + 4, true) * 4294967296;
+    if (h.getUint32(0) !== 0x7f454c46 || h.getUint8(4) !== 2) throw bad("not 64-bit code");
+    const arm = h.getUint16(18, true) === 183, n = h.getUint16(56, true), ph = new DataView((await readBytes(blob, u64(h, 32), n * 56)).buffer), segs = []; let dyn = null;
+    for (let i = 0; i < n; i++) {
+      const p = i * 56, t = ph.getUint32(p, true), fl = ph.getUint32(p + 4, true), off = u64(ph, p + 8), va = u64(ph, p + 16), fs = u64(ph, p + 32), ms = u64(ph, p + 40);
+      if (t === 1 && ms) segs.push({ va, ms, off, fs, w: fl & 2, v: fl & 1 && !(fl & 2) ? null : new DataView((await readBytes(blob, off, fs)).buffer) });
+      if (t === 2) dyn = [va, fs];
+    }
+    segs.sort((a, b) => a.va - b.va);
+    let last = null;
+    const seg = (va) => { if (last && va >= last.va && va - last.va < last.ms) return last; for (const s of segs) if (va >= s.va && va - s.va < s.ms) return (last = s); return null; };
+    const U64 = (va) => { const s = seg(va); if (!s || !s.v) return -1; const r = va - s.va; return r + 8 > s.fs ? (r + 8 > s.ms ? -1 : 0) : u64(s.v, r); };
+    const U32 = (va) => { const s = seg(va); if (!s || !s.v) return -1; const r = va - s.va; return r + 4 > s.fs ? (r + 4 > s.ms ? -1 : 0) : s.v.getUint32(r, true); };
+    const put = (va, lo, hi) => { const s = seg(va); if (s && s.w && va - s.va + 8 <= s.fs) { s.v.setUint32(va - s.va, lo, true); s.v.setUint32(va - s.va + 4, hi, true); } };
+    if (dyn) {
+      const d = {}; for (let p = dyn[0]; p < dyn[0] + dyn[1]; p += 16) { const t = U64(p); if (!t || t < 0) break; d[t] = U64(p + 8); }
+      if (d[0x6000000f] || d[0x60000011] || d[18]) throw bad("packed relocations");
+      const rela = (va, size) => {
+        const s = size ? seg(va) : null; if (!s) return;
+        const [rel, abs, glob] = arm ? [1027, 257, 1025] : [8, 1, 6];
+        for (let p = va - s.va, e = p + size; p < e; p += 24) {
+          const t = s.v.getUint32(p + 8, true);
+          if (t === rel) put(u64(s.v, p), s.v.getUint32(p + 16, true), s.v.getUint32(p + 20, true));
+          else if (t === abs || t === glob) {
+            const y = d[6] + s.v.getUint32(p + 12, true) * 24, x = U32(y + 4) >>> 16 ? U64(y + 8) + u64(s.v, p + 16) : 0;
+            put(u64(s.v, p), x >>> 0, Math.floor(x / 4294967296));
+          }
+        }
+      };
+      rela(d[7], d[8]); if (d[20] === 7) rela(d[23], d[2]); // (RELR words hold their value already)
+    }
+    return { segs, seg, U64, U32 };
+  }
+
+  // The classes: name, base, fields with their types, from the metadata and the library's table of types.
+  class Image {
+    static async open(lib, meta) {
+      const im = new Image(), b = im.b = meta, v = im.v = new DataView(b.buffer, b.byteOffset, b.byteLength), bin = im.bin = await elf(lib);
+      if (v.getUint32(0, true) !== 0xFAB11BAF) throw bad("no metadata");
+      const ver = v.getInt32(4, true); if (ver !== 29 && ver !== 31) throw new Error("the game's program is in a form the player does not know (metadata " + ver + ")");
+      const sec = (i, size) => ({ at: v.getInt32(8 + 8 * i, true), n: v.getInt32(12 + 8 * i, true) / size, size });
+      im.str = sec(2, 1); im.meth = sec(5, ver === 31 ? 36 : 32); im.fld = sec(11, 12); im.gen = sec(12, 16); im.typ = sec(19, 88); im.img = sec(20, 40); im.data = sec(24, 1); im.rng = sec(25, 8); im.exp = sec(30, 4);
+      const n = im.typ.n, hits = [];
+      for (const s of bin.segs) if (s.w) for (let r = (8 - s.va % 8) % 8; r + 32 <= s.fs; r += 8)
+        if (s.v.getUint32(r, true) === n && s.v.getUint32(r + 16, true) === n && !s.v.getUint32(r + 4, true) && !s.v.getUint32(r + 20, true) && bin.seg(bin.U64(s.va + r + 8)) && bin.seg(bin.U64(s.va + r + 24)) && im.fits(s.va + r - 80)) hits.push(s.va + r - 80);
+      if (hits.length !== 1) throw bad("the table of types");
+      im.types = bin.U64(hits[0] + 56); im.count = bin.U64(hits[0] + 48);
+      im.imageOf = new Int32Array(n).fill(-1);
+      for (let k = 0; k < im.img.n; k++) { const p = im.img.at + k * 40, from = v.getInt32(p + 8, true), c = v.getInt32(p + 12, true); im.imageOf.fill(k, from, from + c); }
+      im.kept = new Map(); im.refs = new Map(); im.index = null;
+      return im;
+    }
+    fits(reg) {
+      const n = this.bin.U64(reg + 48), t = this.bin.U64(reg + 56);
+      if (!(n > this.typ.n && n < 1 << 22) || t % 8 || !this.bin.seg(t) || !this.bin.seg(t + n * 8 - 8)) return false;
+      for (let i = 0; i < this.typ.n; i++) {
+        const y = this.v.getInt32(this.typ.at + i * 88 + 8, true), p = y >= 0 && y < n ? this.bin.U64(t + y * 8) : -1;
+        if (this.bin.U64(p) !== i || !own((this.bin.U32(p + 8) >>> 16) & 255)) return false;
+      }
+      return true;
+    }
+    string(i) { if (i < 0 || i >= this.str.n) return ""; const p = this.str.at + i, e = this.b.indexOf(0, p); return td.decode(this.b.subarray(p, e)); }
+    td(i, f) { return this.v.getInt32(this.typ.at + i * 88 + f, true); }
+    asm(k) { return k < 0 ? "" : this.string(this.v.getInt32(this.img.at + k * 40, true)).replace(/\.dll$/i, ""); }
+    name(i) {
+      let s = this.string(this.td(i, 0)), at = i;
+      for (let d = 0; d < 32; d++) { const o = this.td(at, 12); if (o < 0) break; at = this.bin.U64(this.bin.U64(this.types + o * 8)); s = this.string(this.td(at, 0)) + "/" + s; }
+      return [this.string(this.td(at, 4)), s];
+    }
+    // whether a member has the attribute UnityEngine.SerializeField
+    saved(image, token) {
+      const p = this.img.at + image * 40, v = this.v, from = v.getInt32(p + 32, true); let lo = from, hi = from + v.getInt32(p + 36, true); const end = hi, R = (k, o) => v.getUint32(this.rng.at + k * 8 + o, true);
+      while (lo < hi) { const m = (lo + hi) >> 1; if (R(m, 0) >= token) hi = m; else lo = m + 1; }
+      if (lo >= end || R(lo, 0) !== token) return false;
+      let q = this.data.at + R(lo, 4), n = this.b[q];
+      if (n < 0x80) q++; else if ((n & 0xc0) === 0x80) { n = ((n & 0x3f) << 8) | this.b[q + 1]; q += 2; } else return false;
+      for (; n > 0; n--, q += 4) { const m = v.getUint32(q, true), o = m < this.meth.n ? v.getInt32(this.meth.at + m * this.meth.size + 4, true) : -1; if (o >= 0 && this.string(this.td(o, 0)) === "SerializeField" && this.string(this.td(o, 4)) === "UnityEngine") return true; }
+      return false;
+    }
+    // The type at an address, as {k: kind, …}: a primitive, a string, a named class with its arguments, an array, or a parameter.
+    type(va, depth) {
+      const had = this.refs.get(va); if (had) return had;
+      if (depth > 32) throw bad("types nested too deep");
+      const d = this.bin.U64(va), bits = this.bin.U32(va + 8), e = (bits >>> 16) & 255, t = { k: "", at: bits & 0xffff };
+      const p = PRIM[e]; if (p) { t.k = "prim"; t.p = p; }
+      else if (e === 14) t.k = "str";
+      else if (e === 0x11 || e === 0x12) { t.k = "cls"; t.def = d; }
+      else if (e === 0x1c) { t.k = "obj"; t.def = d; }
+      else if (e === 0x1d) { t.k = "arr"; t.of = this.type(d, depth + 1); }
+      else if (e === 0x13) { t.k = "var"; t.n = this.v.getUint16(this.gen.at + d * 16 + 12, true); }
+      else if (e === 0x15) { t.k = "cls"; t.def = this.type(this.bin.U64(d), depth + 1).def; const i = this.bin.U64(d + 8), n = this.bin.U32(i), a = this.bin.U64(i + 8); if (n > 32) throw bad("a generic type"); t.args = []; for (let k = 0; k < n; k++) t.args.push(this.type(this.bin.U64(a + k * 8), depth + 1)); }
+      this.refs.set(va, t); return t;
+    }
+    typeAt(i) { return this.type(this.bin.U64(this.types + i * 8), 0); }
+    cls(i) {
+      let c = this.kept.get(i); if (c) return c;
+      const [ns, name] = this.name(i), v = this.v, base = this.td(i, 16), bits = v.getUint32(this.typ.at + i * 88 + 80, true), from = this.td(i, 32), n = v.getUint16(this.typ.at + i * 88 + 68, true), im = this;
+      c = { i, ns, name, fl: this.td(i, 28), en: null, base: base >= 0 ? this.typeAt(base) : null, get fields() {
+        const o = []; for (let k = 0; k < n; k++) { const p = im.fld.at + (from + k) * 12, t = im.typeAt(v.getInt32(p + 4, true)); o.push({ name: im.string(v.getInt32(p, true)), t, save: !(t.at & 0xf0) && ((t.at & 7) === 6 || im.saved(im.imageOf[i], v.getUint32(p + 8, true))) }); }
+        Object.defineProperty(this, "fields", { value: o }); return o;
+      } };
+      if (bits & 2) { const e = this.td(i, 20), t = e >= 0 ? this.typeAt(e) : null; c.en = (t && t.p) || "i32"; }
+      this.kept.set(i, c); return c;
+    }
+    // A class by name: the assembly's own, or one it passes on, or the only one of that name.
+    find(asm, ns, name) {
+      if (!this.index) {
+        this.index = new Map();
+        for (let i = 0; i < this.typ.n; i++) { const [s, n] = this.name(i), k = s + "|" + n; if (!this.index.has(k)) this.index.set(k, []); this.index.get(k).push(i); }
+      }
+      const l = this.index.get(ns + "|" + name) || [], a = asm.replace(/\.dll$/i, "").toLowerCase();
+      const i = l.length < 2 ? l[0] : l.find((x) => this.asm(this.imageOf[x]).toLowerCase() === a);
+      return i === undefined ? null : this.cls(i);
+    }
+  }
+  const PRIM = { 2: "bool", 3: "u16", 4: "i8", 5: "u8", 6: "i16", 7: "u16", 8: "i32", 9: "u32", 10: "i64", 11: "u64", 12: "f32", 13: "f64" };
+  const own = (e) => e === 0x12 || e === 0x11 || (e >= 1 && e <= 14) || e === 0x16 || e === 0x18 || e === 0x19 || e === 0x1c;
+  const SMALL = new Set(["bool", "u8", "i8", "u16", "i16"]);
+
+  /* How Unity saves a class: a node is a primitive's name, "str", "ptr", {list: node} or {f: [[name, node, whether 4-byte aligned after]]}.
+     A small field of a class is aligned after; one of an engine struct is not. */
+  const F = (p, ...n) => ({ f: n.map((x) => [x, p, 0]) });
+  const V2 = F("f32", "x", "y"), V3 = F("f32", "x", "y", "z"), V4 = F("f32", "x", "y", "z", "w"), COL = F("f32", "r", "g", "b", "a"), V3I = F("i32", "x", "y", "z");
+  const KEY = { f: [...F("f32", "time", "value", "inSlope", "outSlope").f, ["weightedMode", "i32", 0], ["inWeight", "f32", 0], ["outWeight", "f32", 0]] };
+  const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const BUILT = { Vector2: V2, Vector3: V3, Vector4: V4, Quaternion: V4, Color: COL, Rect: F("f32", "x", "y", "width", "height"), Bounds: { f: [["m_Center", V3, 0], ["m_Extent", V3, 0]] },
+    Matrix4x4: F("f32", ...seq(16, (i) => "e" + (i >> 2) + (i & 3))), Vector2Int: F("i32", "x", "y"), Vector3Int: V3I, RectInt: F("i32", "x", "y", "width", "height"), BoundsInt: { f: [["m_Position", V3I, 0], ["m_Size", V3I, 0]] },
+    RectOffset: F("i32", "m_Left", "m_Right", "m_Top", "m_Bottom"), LayerMask: F("u32", "m_Bits"), Color32: F("u32", "rgba"),
+    AnimationCurve: { f: [["m_Curve", { list: KEY }, 0], ["m_PreInfinity", "i32", 0], ["m_PostInfinity", "i32", 0], ["m_RotationOrder", "i32", 0]] },
+    Gradient: { f: [...seq(8, (i) => ["key" + i, COL, 0]), ...seq(8, (i) => ["ctime" + i, "u16", 0]), ...seq(8, (i) => ["atime" + i, "u16", 0]), ["m_Mode", "i32", 0], ["m_NumColorKeys", "u8", 0], ["m_NumAlphaKeys", "u8", 1]] } };
+  const STOP = new Set(["UnityEngine.Object", "UnityEngine.Component", "UnityEngine.Behaviour", "UnityEngine.MonoBehaviour", "UnityEngine.ScriptableObject", "System.Object", "System.ValueType"]);
+  class Layouts {
+    constructor(im) { this.im = im; this.kept = new Map(); this.made = 0; }
+    script(s) { const c = this.im.find(s.asm, s.ns, s.cls); if (!c) throw bad("a class not found: " + s.cls); return this.of(c, null, 0); }
+    of(c, args, depth) {
+      const k = c.i + ":" + depth + (args ? ":" + JSON.stringify(args) : ""); let n = this.kept.get(k);
+      if (n) return n;
+      if (++this.made > 20000) throw bad("too many layouts");
+      n = { f: [] }; this.fields(c, args, depth, n.f); this.kept.set(k, n); return n;
+    }
+    fields(c, args, depth, out) {
+      const b = c.base;
+      if (b && b.k === "cls") { const x = this.im.cls(b.def); if (!STOP.has(x.ns + "." + x.name)) this.fields(x, b.args && b.args.map((a) => put(a, args)), depth, out); }
+      for (const f of c.fields) { const n = f.save ? this.node(put(f.t, args), depth) : null; if (n) out.push([f.name, n, SMALL.has(n) ? 1 : 0]); }
+    }
+    node(t, depth) {
+      if (!t) return null;
+      if (t.k === "prim") return t.p;
+      if (t.k === "str") return "str";
+      if (t.k === "arr") return this.list(t.of, depth);
+      if (t.k !== "cls") return null;
+      const c = this.im.cls(t.def), full = c.ns + "." + c.name;
+      if (t.args && full === "System.Collections.Generic.List`1") return this.list(t.args[0], depth);
+      if (c.ns === "UnityEngine" && BUILT[c.name]) return BUILT[c.name];
+      if (this.derives(c, "UnityEngine.Object")) return "ptr";
+      if (c.en) return c.en;
+      if (/^System($|\.)/.test(c.ns) || depth >= 7 || !(c.fl & 0x2000) || c.fl & 0xa0 || this.derives(c, "System.Delegate")) return null;
+      return this.of(c, t.args, depth + 1);
+    }
+    list(t, depth) { if (!t || t.k === "arr") return null; const n = this.node(t, depth); return !n || n.list ? null : { list: n }; }
+    derives(c, full) { for (let i = 0; i < 32; i++) { if (c.ns + "." + c.name === full) return true; if (!c.base || c.base.k !== "cls") return false; c = this.im.cls(c.base.def); } return false; }
+    // The class names from c up to the engine's own, for telling what a script is built on.
+    line(s) { const o = []; for (let c = this.im.find(s.asm, s.ns, s.cls); c; c = c.base && c.base.k === "cls" ? this.im.cls(c.base.def) : null) o.push(c.name); return o; }
+  }
+  const put = (t, args) => (!args || !t ? t : t.k === "var" ? args[t.n] || t : t.k === "arr" ? { k: "arr", of: put(t.of, args) } : t.args ? Object.assign({}, t, { args: t.args.map((a) => put(a, args)) }) : t);
+
+  // A script's data, from the cursor c on, by its node: used to the last byte, or it is refused.
+  function decode(n, c) { const v = value(n, c); if (c.p !== c.b.length) throw bad((c.b.length - c.p) + " bytes left over"); return v; }
+  function value(n, c) {
+    switch (n) {
+      case "bool": return !!c.u8(); case "u8": return c.u8(); case "i8": return (c.u8() << 24) >> 24; case "u16": return c.u16(); case "i16": return (c.u16() << 16) >> 16;
+      case "i32": return c.i32(); case "u32": return c.u32(); case "i64": case "u64": return c.i64(); case "f32": return c.f32(); case "f64": return c.f64(); case "str": return c.str(); case "ptr": return c.ptr();
+    }
+    if (n.list) { const o = []; for (let k = c.count(typeof n.list === "string" ? 1 : 0); k > 0; k--) o.push(value(n.list, c)); c.align(); return o; }
+    const o = {}; for (const [k, m, al] of n.f) { o[k] = value(m, c); if (al) c.align(); } return o;
+  }
+  return { Image, Layouts, decode };
+})();
+
+/* ---------- chat stories kept as graphs of node components in a Unity build's scenes (as internal/nodechat and i2) ---------- */
+const NODES = (() => {
+  const KINDS = { ChatNode: "chat", ReplyNode: "reply", EmptyDecisionNode: "decision", TimeNode: "wait", ConditionNode: "condition", EventNode: "events", ProgressNode: "progress",
+    LoopNode: "loop", PearlChainNode: "pearl", TeleportNode: "port", CallbackNode: "callback", BlockadeNode: "blockade", ChapterNode: "chapter", VoidNode: "void" };
+  const EVENTS = { StatusChange: "status", SendMedia: "media", StartsTyping: "typing", Generic: "generic", Story: "story", NewContact: "newContact", NewGroup: "newGroup", ChatAdd: "add",
+    ChatRemove: "remove", ChatLeave: "leave", ChangeGroupName: "groupName", SpecialSystemMessage: "system", RelationPlus: "relation", RelationMinus: "relation" };
+  // what a media package holds, as the game numbers it
+  const MEDIA = ["none", "picture", "video", "audio", "story", "link", "pictures", "videos", "audios", "stories", "links", "all", "motto", "profile"];
+  const byId = (a, b) => (typeof a.id === "number" && typeof b.id === "number" ? a.id - b.id : BigInt(a.id) > BigInt(b.id) || -1);
+  const none = (p) => !p || !p.id;
+  const uniq = (l, x) => { if (!l.includes(x)) l.push(x); };
+
+  // Reads a build's story: lay gives a script's fields. Every file of the build is loaded.
+  class Reader {
+    constructor(b, lay) { this.b = b; this.lay = lay; this.people = new Map(); this.media = new Map(); this.g = { episodes: [], people: [], media: [], times: null, marks: [], dates: {} }; }
+    // the script objects of f, by id: {f, id, go, cls, c}
+    *objects(f) { for (const o of f.monos || (f.monos = f.objects.filter((x) => x.cls === 114).sort(byId))) { const x = this.object(f, o); if (x) yield x; } }
+    object(f, o) { const m = f.mono(o), s = this.b.script(f, m.script); return s ? { f, id: o.id, key: f.name + ":" + o.id, go: m.go.id, s, cls: s.cls, c: m.c, name: m.name } : null; }
+    decode(o) { try { return o.v || (o.v = IL2.decode(this.lay(o.s), o.c)); } catch (e) { return null; } }
+    at(f, p) { const x = none(p) ? null : this.b.at(f, p); return x && x[1].cls === 114 ? this.object(x[0], x[1]) : null; }
+    // the scene's list of chapters
+    manager() {
+      for (const s of this.b.scenes()) { const f = this.b.file(s.file); if (f) for (const o of this.objects(f)) if (o.cls === "ChapterManager") { const v = this.decode(o); if (v && v.chapters && v.chapters.length && v.chapters[0].chapterTarget) return [o, v]; } }
+      return null;
+    }
+    read() {
+      const m = this.manager(), g = this.g, files = new Map(); if (!m) return null;
+      for (const s of this.b.scenes()) files.set(stemOf(s.path), s.file);
+      this.shared();
+      for (const c of m[1].chapters) {
+        const h = this.at(m[0].f, c.chapterTarget), v = h && this.decode(h), file = v && files.get(v.sceneRefName);
+        if (!v) throw UNI.bad("a chapter with no holder");
+        if (!file) continue;
+        const ep = this.episode(this.b.file(file)); this.holder(ep, h.f, v); g.episodes.push(ep);
+      }
+      return g.episodes.length ? g : null;
+    }
+    // what belongs to no episode: the characters, the media, the writing speeds and the texts replaced as they are shown
+    shared() {
+      const g = this.g;
+      for (const n of this.b.list()) for (const o of this.objects(this.b.file(n))) {
+        if (o.cls === "CharacterSheet") this.person(o);
+        else if (o.cls === "CharacterRelatedPackageContainer") this.pack(o);
+        else if (o.cls === "GlobalSettingsScript") { if (!g.times || g.times.perTyping < 0.001) this.times(o); }
+        else if (o.cls === "TPHC_UsernameContainer" || o.cls === "TPHC_MonthManipulatedContainer") {
+          const v = this.decode(o), s = v && v.placeHolderTrigger; if (!s) continue;
+          if (o.cls === "TPHC_UsernameContainer") uniq(g.marks, s); else g.dates[s] = v.monthsToAdd + 12 * v.yearsToAdd;
+        }
+      }
+      if (!g.times) { const z = { min: 0, max: 0 }; g.times = { typing: z, reading: z, action: z, reaction: z, perTyping: 0, perReading: 0, own: 0 }; }
+    }
+    times(o) {
+      const v = this.decode(o), s = v && v.textSpeeds && v.textSpeeds[v.useableSpeed]; if (!s) return;
+      const t = s.typingTiming, d = s.textReactionTiming;
+      this.g.times = { typing: t.useableTime, perTyping: t.timePerLetter, reading: d.useableTime, perReading: d.timePerLetter, action: v.regularActionTime, reaction: v.regularReactionTime, own: v.selfWrittenReactionModi };
+    }
+    person(o) {
+      if (!o || o.cls !== "CharacterSheet") return -1;
+      if (this.people.has(o.key)) return this.people.get(o.key);
+      const v = this.decode(o); if (!v) return -1;
+      const i = this.g.people.length; this.people.set(o.key, i);
+      this.g.people.push({ ref: v.yedName, name: v.gameName, speed: v.writingSpeedModi, icon: pic(o.f, v.defaultIcon) });
+      return i;
+    }
+    pack(o) {
+      if (!o || o.cls !== "CharacterRelatedPackageContainer") return -1;
+      if (this.media.has(o.key)) return this.media.get(o.key);
+      const v = this.decode(o); if (!v) return -1;
+      const g = this.g, i = g.media.length, f = o.f, p = v.mediaTarget; this.media.set(o.key, i); g.media.push(null);
+      const m = { ref: v.yedName, title: v.title, kind: MEDIA[v.mediaType] || "none", who: this.person(this.at(f, v.relatedCharacter)), head: "", text: "", files: {}, parts: [] }, t = this.at(f, p);
+      if (m.kind === "picture" && !none(p) && !t) m.files[""] = { pic: pic(f, p) };
+      if (t) {
+        const x = this.decode(t) || {}; m.head = x.headline || "";
+        if (t.cls === "CharacterStoryContainer") m.text = x.text || "";
+        else if (t.cls === "CharacterLinkContainer") m.text = x.link || "";
+        else if (t.cls === "CharacterMottoContainer") m.text = x.motto || "";
+        else if (t.cls === "CharacterProfilePicContainer") m.files[""] = { pic: pic(t.f, x.profilePic) };
+        else if (t.cls === "CharacterMediaRelatedMultiContainer") {
+          for (const q of x.targets || []) {
+            const a = this.at(t.f, q);
+            if (a && a.cls === "CharacterRelatedPackageContainer") m.parts.push(this.pack(a));
+            else if (!a && !none(q)) { g.media.push({ ref: "", title: "", kind: "picture", who: m.who, head: "", text: "", files: { "": { pic: pic(t.f, q) } }, parts: [] }); m.parts.push(g.media.length - 1); }
+          }
+        } else for (const [k, y] of Object.entries(x.languageTargets || {})) { // one target a language, and one for the rest
+          if (Array.isArray(y)) { for (const z of y) if (z.target !== undefined) m.files[z.langCode] = this.file(t.f, z.target); }
+          else if (k === "defaultTarget") m.files[""] = this.file(t.f, y);
+        }
+      }
+      g.media[i] = m; return i;
+    }
+    file(f, t) {
+      if (!t || typeof t !== "object") return {};
+      if ("id" in t && "f" in t) return { pic: pic(f, t) };
+      const s = this.at(f, t.subtitle), v = s && this.decode(s);
+      return { pic: pic(f, t.thumbnail), video: t.videoUrl || "", packed: !!t.forcedStreamingAssets, sound: pic(f, t.audioClip), said: ((v && v.eventList) || []).map((e) => ({ name: e.nameRef, term: e.subtitleRef, at: e.startTime, to: e.endTime })) };
+    }
+    // the graph in the scene f
+    episode(f) {
+      const at = new Map(), owner = new Map(), props = new Map(), nodes = []; let scene = null;
+      for (const o of this.objects(f)) {
+        if (o.cls === "GameChapterPrefabManager") scene = o;
+        if (KINDS[o.cls]) { at.set(o.id, nodes.length); owner.set(o.go, nodes.length); nodes.push(o); }
+        else if (/PropertyComponent$/.test(o.cls) || o.cls === "ChatPropertyNode" || o.cls === "BlockadeRewardAttachment") { if (!props.has(o.go)) props.set(o.go, []); props.get(o.go).push(o); }
+      }
+      if (!scene || !nodes.length) throw UNI.bad("a chapter with no story");
+      const to = (p) => (p && !p.f && at.has(p.id) ? at.get(p.id) : -1), above = this.above(f, nodes, owner), out = nodes.map(() => ({ from: [] }));
+      nodes.forEach((o, i) => {
+        const v = this.decode(o), n = out[i]; if (!v) throw UNI.bad("a node that can't be read");
+        Object.assign(n, { kind: KINDS[o.cls], id: v.id, path: above[i], who: -1, links: [], op: 0, flag: "", arg: "", term: "" });
+        for (const c of (v.connections && v.connections.targets) || []) { const t = to(c.connection); if (t >= 0) { n.links.push([t, !!c.isAlt]); out[t].from.push(i); } }
+        const group = (l) => (l || []).map(to).filter((t) => t >= 0);
+        switch (n.kind) {
+          case "chat": n.who = this.person(this.at(f, v.character)); n.term = v.textContent; break;
+          case "reply": n.term = v.textContent; n.x = v.xPos; break;
+          case "wait": n.secs = v.waitTime; break;
+          case "condition": n.op = v.conditionType; n.flag = v.trigger; n.arg = v.additionalCondition; break;
+          case "progress": n.flag = v.progressFlag; break;
+          case "loop": n.op = v.loopType; n.flag = v.flag; n.group = group(v.loopTargets); break;
+          case "pearl": n.op = v.pearlType; n.flag = v.flag; n.group = group(v.pearlTargets); break;
+          case "port": n.op = v.portType; n.flag = v.flag; break;
+          case "callback": [n.flag, n.arg] = cut(v.flag, "~"); break; // (what a contact is told, after its name)
+          case "void": n.arg = v.content || ""; break;
+          case "blockade": n.op = v.blockadeType; break;
+          case "events": n.events = (v.attachedEvents || []).map((x) => this.at(f, x)).filter(Boolean).map((e) => this.event(e, to));
+        }
+        n.p = {}; for (const p of props.get(o.go) || []) this.prop(n.p, p);
+      });
+      return { start: to((this.decode(scene) || {}).startNode), nodes: out };
+    }
+    // each node's path: the ProgressNode of its game object or of the nearest above it
+    above(f, nodes, owner) {
+      const trs = new Map(), of = new Map();
+      for (const o of f.objects) if (o.cls === 4 || o.cls === 224) { const c = f.cur(o), go = c.ptr().id; c.skip(40); trs.set(o.id, { go, c }); of.set(go, o.id); }
+      const up = (t) => { if (t.up === undefined) { for (let n = t.c.count(12); n > 0; n--) t.c.skip(12); t.up = t.c.ptr().id; t.c = null; } return t.up; };
+      return nodes.map((o) => { for (let id = of.get(o.go), i = 0; i < 100; i++) { const t = trs.get(id); if (!t) break; const n = owner.get(t.go); if (n !== undefined && nodes[n].cls === "ProgressNode") return n; id = up(t); } return -1; });
+    }
+    event(o, to) {
+      const k = EVENTS[o.cls.replace(/(Event)?Component$/, "")], v = this.decode(o), e = { kind: "other", who: -1, arg: "", them: [], path: -1, n: 0 };
+      if (!k || !v) return e;
+      e.kind = k; e.who = this.person(this.at(o.f, v.character));
+      for (const n of ["status", "mediaName", "flag", "storyName", "command"]) if (typeof v[n] === "string" && v[n]) e.arg = v[n];
+      for (const n of ["charsToAdd", "charsToRemove"]) for (const x of v[n] || []) { const w = this.person(this.at(o.f, x)); if (w >= 0) e.them.push(w); }
+      if (v.progressReference) e.path = to(v.progressReference);
+      e.n = typeof v.typingTime === "number" ? v.typingTime : 0; return e;
+    }
+    prop(p, o) {
+      const v = this.decode(o); if (!v) return;
+      switch (o.cls.replace(/PropertyComponent$/, "")) {
+        case "IfCondition": p.ask = [v.conditionType, v.condition]; break;
+        case "RemoveRememberAfterQuestion": p.forget = true; break;
+        case "ClearQueuedNodes": p.clear = true; break;
+        case "HiddenChat": p.hidden = true; break;
+        case "KeepLoopPathInLoop": p.keep = true; break;
+        case "TimedAlternative": p.timed = true; break;
+        case "SinglePartner": (p.partners = p.partners || []).push(this.person(this.at(o.f, v.character))); break;
+        case "MultiPartners": p.group = true; p.partners = (p.partners || []).concat((v.characters || []).map((x) => this.person(this.at(o.f, x)))); break;
+        case "ChatPropertyNode": for (const b of v.behavings || []) if (b.behaveType === 2 || b.behaveType === 3) p.more = (p.more || 0) + b.useableFloat; break;
+        case "BlockadeRewardAttachment": p.media = v.mediaFile || "";
+      }
+    }
+    // what the program does for an episode
+    holder(ep, f, v) {
+      ep.contacts = {}; ep.names = {}; ep.events = {};
+      for (const x of v.localizeReturns || []) ep.names[x.flagReference] = x.locReference;
+      for (const x of v.events || []) ep.events[x.reference] = this.calls(f, x.onEvent);
+      for (const x of v.contacts || []) {
+        const o = this.at(f, x.contactOnStart), c = o ? this.data(o) : { cls: "", ref: "" }; c.start = this.calls(f, x.onStart);
+        for (const s of c.start) if (s.on && s.on.input) { c.input = true; c.answer = s.on.answer; c.term = s.on.term; }
+        ep.contacts[x.reference] = c;
+      }
+    }
+    data(o) {
+      const c = { cls: o.cls, ref: o.key }, v = /^(Advanced)?GenericInputOutputData$|^GivenMetaProofContacter$/.test(o.cls) ? this.decode(o) : null;
+      if (v && o.cls === "GivenMetaProofContacter") { c.proof = v.proof; c.value = v.useableValue; } else if (v) { c.input = true; c.answer = v.validAnswer || ""; c.term = !!v.localizedAnswer; }
+      return c;
+    }
+    calls(f, v) {
+      return ((v && v.m_PersistentCalls && v.m_PersistentCalls.m_Calls) || []).map((c) => {
+        const a = c.m_Arguments, x = { method: c.m_MethodName, text: a.m_StringArgument, who: -1, cls: "", ref: "" }, o = this.at(f, c.m_Target), on = this.at(f, a.m_ObjectArgument);
+        if (o) { x.cls = o.cls; x.ref = o.key; if (o.cls === "ChangeIngameCharNameHandler") { const w = this.decode(o); if (w) x.who = this.person(this.at(o.f, w.targetCharacter)); } }
+        if (on) x.on = this.data(on);
+        return x;
+      });
+    }
+  }
+  const pic = (f, p) => (none(p) ? null : [p.f ? f.ext[p.f - 1] || "" : f.name, 0, p.id]); // (its file and its id there)
+  const cut = (s, by) => { s = s || ""; const i = s.indexOf(by); return i < 0 ? [s, "", false] : [s.slice(0, i), s.slice(i + by.length), true]; };
+
+  /* I2 Localization's tables: the texts of each term, in one language. */
+  const base = (c) => c.split(/[-_]/)[0].toLowerCase(), same = (a, b) => a.toLowerCase() === b.toLowerCase();
+  function tables(b, lay) {
+    const r = new Reader(b, lay), out = []; let global = "";
+    const g = b.file("globalgamemanagers"), rm = g.objects.find((o) => o.cls === 147);
+    if (rm) { const c = g.cur(rm); c.list(16, () => { const path = c.str(), p = c.ptr(), x = same(path, "I2Languages") && b.at(g, p); if (x && !global) global = x[0].name + ":" + x[1].id; }); }
+    for (const n of b.list()) for (const o of r.objects(b.file(n))) {
+      if (o.s.ns !== "I2.Loc" || (o.cls !== "LanguageSourceAsset" && o.cls !== "LanguageSource")) continue;
+      const v = r.decode(o); if (!v) continue;
+      const d = v.mSource && ((v.mSource.mTerms || []).length || (v.mSource.mLanguages || []).length) ? v.mSource : v.mTerms ? v : v.mSource; if (!d || !d.mTerms || !d.mLanguages) continue;
+      out.push({ key: o.key, name: o.name, scene: o.cls === "LanguageSource", fold: !!d.CaseInsensitiveTerms, missing: d.OnMissingTranslation || 0, terms: d.mTerms.filter((t) => !t.TermType),
+        langs: d.mLanguages.map((l) => ({ name: l.Name, code: l.Code, off: !!(l.Flags & 1), away: !!(l.Flags & 4 || l.Compressed) })) });
+    }
+    const first = out.find((s) => s.key === global) || out.find((s) => !s.scene && s.name === "I2Languages"), rank = (s) => (s === first ? 0 : s.scene ? 1 : 2);
+    return out.map((s, i) => [s, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map((x) => x[0]);
+  }
+  // The languages that can be played: [code, the source's own code, name], English first.
+  function languages(set) {
+    const out = [], seen = [];
+    for (const s of set) for (const l of s.langs) if (!seen.some((c) => same(c, l.code))) { seen.push(l.code); if (l.code && !l.off && !l.away) { const c = base(l.code); out.push([out.some((x) => x[0] === c) ? l.code.toLowerCase() : c, l.code, l.name]); } }
+    return out.sort((a, b) => (b[0] === "en") - (a[0] === "en"));
+  }
+  // Every text of the language raw, by term: a string, or null for a term whose text is missing.
+  function texts(set, raw) {
+    const t = {}, fold = {};
+    const at = (x) => (x || "").split("[i2s_")[0].split("[i2p_")[0];
+    for (const s of set) {
+      let i = s.langs.findIndex((l) => !l.off && same(l.code, raw)); if (i < 0) i = s.langs.findIndex((l) => !l.off && base(l.code) === base(raw)); if (i < 0) continue;
+      const to = s.fold ? fold : t, had = new Set();
+      for (const x of s.terms) {
+        const k = s.fold ? x.Term.toLowerCase() : x.Term; if (had.has(k)) continue; had.add(k);
+        if (k in to && to[k] !== undefined) continue;
+        let v = at(x.Languages[i]);
+        if (!v && s.missing === 1) for (let j = 0; j < s.langs.length && !v; j++) if (!s.langs[j].off) v = at(x.Languages[j]);
+        if (v || s.missing === 0) to[k] = v; else if (s.missing !== 1) to[k] = null;
+      }
+    }
+    return { t, fold };
+  }
+  const lookup = (x) => (term) => { const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k); return has(x.t, term) ? x.t[term] : has(x.fold, (term || "").toLowerCase()) ? x.fold[term.toLowerCase()] : null; };
+
+  /* ---------- the engine: a play of the graph, one chat a lane, each with a queue of its own ---------- */
+  const LONG = 60000, STEPS = 20000, NAME = 30, PATIENCE = 3, FINISH = "CallFinalContactDecision";
+  // the engine's own words, where the game's tables have none
+  const SAY = { group: "[group chat] ", hidden: "[private chat] ", level: "Mini-game skipped.", puzzle: "Puzzle skipped.", name: "Your name?", dial: "Type the number to call.", add: "Type the ID of the contact to add.", text: "Type your answer.",
+    wrong: "That isn't it.", again: "Answer again", skip: "Skip this puzzle", type: "Type an answer", look: "Look at item ", leave: "Go on", you: "you" };
+  const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi)), mid = (s) => (s.min + s.max) / 2, ms = (x) => Math.trunc(clamp(x, 0, 1e6) * 1000), len = (s) => { let n = 0; for (const c of s) n++; return n; };
+  const int = (s) => (/^[+-]?\d+$/.test(s) ? parseInt(s, 10) : NaN);
+  const comp = (v, op, n) => (op === "==" ? v === n : op === "<" ? v < n : op === "<=" ? v <= n : op === ">" ? v > n : op === ">=" ? v >= n : op === "!=" ? v !== n : false);
+  const normal = (n) => n.links.filter((l) => !l[1]).map((l) => l[0]), altOf = (n) => { const l = n.links.find((x) => x[1]); return l ? l[0] : -1; }, firstOf = (n) => { const l = n.links.find((x) => !x[1]); return l ? l[0] : -1; };
+  const squash = (s) => s.trim().split(/\s+/).join(" "), foldText = (s) => squash(s).toLowerCase(), digits = (s) => s.replace(/\D/g, "");
+  const trimName = (s) => { s = squash(s); let n = 0, o = ""; for (const c of s) { n += c.length; if (n > NAME) return o.trim(); o += c; } return o; };
+  const isAside = (t) => t.startsWith("(") && t.endsWith(")");
+  /* The callbacks the player ends with a puzzle or by looking at something, and whether its skipping is said. */
+  const SKIPPED = { NoteInvestigationState: true, BotDechivreHandler: true, DrawWithFriendsMainContactHandler: true, GenericContactWatcher: true, GenericContactWithAlternativeWatcher: true, GenericActionedDecissionContact: true, GenericContactSubStateWatcher: false };
+  const ODD = { FE0F: "\u2639\uFE0F", 2765: "\u2764\uFE0F", "1F3FC": "\u{1F4AA}", "1F3FBE": "\u{1F91E}", "1F3FCA": "\u270A", "1F9262": "\u{1F926}\u200D\u2642\uFE0F", "1F9372": "\u{1F937}\u200D\u2642\uFE0F", "1F575W": "\u{1F575}\uFE0F\u200D\u2640\uFE0F" };
+  // a sprite of an emoji font as the character its name gives
+  function emoji(name) {
+    let h = name.toUpperCase(); if (ODD[h]) return ODD[h];
+    if (h.length > 5 && h.startsWith("1F2")) h = h.slice(2);
+    const n = h.startsWith("1") ? 5 : 4; if (h.length < n || !/^[0-9A-F]+$/.test(h.slice(0, n))) return "";
+    const r = parseInt(h.slice(0, n), 16); if (r > 0x10ffff || (r >= 0xd800 && r < 0xe000)) return ""; const s = String.fromCodePoint(r);
+    if (r === 0xFE0F || (r >= 0x1F3FB && r <= 0x1F3FF) || !/^[\p{L}\p{M}\p{N}\p{P}\p{S}]$/u.test(s)) return "";
+    return [0x261D, 0x2620, 0x2640, 0x2642, 0x2714, 0x2764].includes(r) ? s + "\uFE0F" : s;
+  }
+
+  class Engine {
+    // o: {text(term), lang, now: a Date, live: calls and videos are the page's to play, not lines}
+    constructor(g, o) {
+      this.g = g; this.o = o; this.media = new Map(); this.asked = new Set();
+      g.media.forEach((m, i) => { if (m.ref && !this.media.has(m.ref)) this.media.set(m.ref, i); });
+      this.eps = g.episodes.map((ep) => {
+        const e = { ...ep, chats: new Map() };
+        for (const n of e.nodes) { if (n.p.ask && n.p.ask[0] >= 5) this.asked.add(n.p.ask[1]); if (n.kind === "condition" && n.op === 5) this.asked.add(n.arg + "_" + n.flag); }
+        this.known(e); return e;
+      });
+    }
+    key(ep, i) { const p = ep.nodes[i].path; return p < 0 ? "" : ep.nodes[p].flag; }
+    // what each chat is: a group, a chat of others, or one with one person
+    known(ep) {
+      const count = new Map();
+      ep.nodes.forEach((n, i) => {
+        const k = this.key(ep, i); let c = ep.chats.get(k); if (!c) ep.chats.set(k, (c = { group: false, hidden: false, partner: -1, partners: [] }));
+        if (n.kind === "progress") { c.group = c.group || !!n.p.group; c.hidden = c.hidden || !!n.p.hidden; for (const w of n.p.partners || []) uniq(c.partners, w); if ((n.p.partners || []).length === 1 && !n.p.group) c.partner = n.p.partners[0]; }
+        if (n.kind === "chat" && n.who >= 0) { if (!count.has(k)) count.set(k, new Map()); const m = count.get(k); m.set(n.who, (m.get(n.who) || 0) + 1); }
+      });
+      for (const n of ep.nodes) for (const v of n.events || []) if (v.path >= 0) { const c = ep.chats.get(this.key(ep, v.path)); if (v.kind === "newContact" && c.partner < 0) c.partner = v.who; if (v.kind === "newGroup") c.group = true; }
+      for (const [k, c] of ep.chats) if (c.partner < 0) { let best = 0; for (const [w, n] of [...(count.get(k) || [])].sort((a, b) => a[0] - b[0])) if (n > best) { best = n; c.partner = w; } }
+    }
+    fileOf(m) { const rest = m.files[""] || {}, f = m.files[this.o.lang]; return !f ? rest : (f.said || []).length ? f : { ...f, said: rest.said || [] }; }
+    // a new play, or the one of state s
+    play(s) { return new Play(this, s || { e: 0, n: "", b: {}, r: {}, on: false, p: [], l: {}, o: {}, i: "" }); }
+    /* What callback n asks of the player: kind is name, dial, add, text (typed), solve (a puzzle, passed once nothing else is left to do)
+       or hub (which of several things to look at, till going on), or "": it goes on. */
+    puzzle(ep, n) {
+      if (n.z) return n.z;
+      const c = ep.contacts[n.flag] || {}, z = { kind: "", answer: "", term: false, media: "", skip: false };
+      for (const x of c.start || []) switch (x.method) {
+        case "EnableNameEntering": z.kind = "name"; break;
+        case "ActivatePhoneCall": case "PrepareMakingSuccessfullPhoneCall": z.media = x.text; break;
+        case "SetCallTrigger": z.kind = "dial"; z.answer = x.text; break;
+        case "SetCurrentValidId": z.kind = "add"; z.answer = x.text; break;
+        case "EnableGenericInputContacter": z.kind = "text"; z.answer = c.answer || ""; z.term = !!c.term;
+      }
+      if (n.links.some((l) => ep.nodes[l[0]].kind === "void")) z.kind = "hub";
+      if (c.cls in SKIPPED && !z.kind && !z.media) { z.kind = "solve"; z.skip = SKIPPED[c.cls] && !n.arg; }
+      return (n.z = z);
+    }
+  }
+
+  /* A play. s is its state, plain data that can be kept: e the chapter, n the player's name, b what is remembered, r who is renamed,
+     on whether the chapter has started, d the end, p the chats ({k, q: nodes to run, a: the answers it waits at, w: the puzzle, one more than
+     its node, due}), l and o the branches left of loops and sets of chats, i the chat whose typed answer is asked for. now is the clock, in ms. */
+  class Play {
+    constructor(e, s) { this.e = e; this.s = s; this.ep = e.eps[s.e]; this.now = 0; this.last = 0; this.lines = []; this.n = 0; }
+    node(i) { return this.ep.nodes[i]; }
+    get(k) { return Object.prototype.hasOwnProperty.call(this.s.b, k) ? this.s.b[k] : undefined; }
+    has(k) { return this.get(k) !== undefined; }
+    contact(n) { return this.ep.contacts[n.flag] || { cls: "", ref: "", start: [] }; }
+    puzzle(n) { return this.e.puzzle(this.ep, n); }
+    busy() { return this.s.p.some((p) => p.q.length); }
+    lane(k) { let p = this.s.p.find((x) => x.k === k); if (!p) this.s.p.push((p = { k, q: [], a: null, w: 0, z: false, cur: 0, by: 0, len: 0, due: 0 })); return p; }
+    begin() { this.s.on = true; this.add({ n: this.ep.start, from: -1, prev: -1 }); }
+    add(x) { if (x.n < 0) return; const p = this.lane(this.e.key(this.ep, x.n)); p.q.push(x); if (p.q.length === 1) p.due = this.now + this.cost(p); }
+    goOn(x, to) { if (to >= 0) this.add({ n: to, from: this.node(x.n).kind === "condition" && x.prev >= 0 ? x.prev : x.n, prev: x.n }); }
+    cost(p) { const [a, b] = this.times(p, this.node(p.q[0].n)); return a + b; }
+    // how long node n takes in chat p, in ms: what is read, then typed, before a message comes; a pause; or nothing
+    times(p, n) {
+      const t = this.e.g.times; let idle = 0, typing = 0;
+      if (n.kind === "chat") {
+        let read = clamp(p.len * t.perReading, t.reading.min, t.reading.max);
+        if (!p.len) read = mid(t.reaction); else if (n.who >= 0 && p.by === n.who + 1) read *= t.own;
+        let write = clamp(len(this.e.o.text(n.term) || "") * t.perTyping, t.typing.min, t.typing.max); const who = this.e.g.people[n.who];
+        if (who && who.speed > 0) write *= who.speed;
+        return [ms(read), ms(write + (n.p.more || 0))];
+      }
+      if (n.kind === "wait") return [ms(n.secs), 0];
+      for (const v of n.events || []) {
+        if (v.kind === "media" && v.who >= 0) typing += ms(2 * mid(t.action)); else if (v.kind === "typing") typing += ms(v.n);
+        else if (v.kind === "add" || v.kind === "remove" || v.kind === "leave") idle += ms(mid(t.action) / 4);
+      }
+      return [idle, typing];
+    }
+    // the chat whose node is done next, or null
+    next() { let p = null; for (const q of this.s.p) if (q.q.length && (!p || q.due < p.due)) p = q; return p; }
+    // runs that node; true at the chapter's end
+    step(p) {
+      this.now = Math.max(this.now, p.due);
+      if (this.run(p, p.q.shift())) return true;
+      if (p.q.length && p.due <= this.now) p.due = this.now + this.cost(p);
+      return false;
+    }
+    /* Plays on till every chat waits for the player: "" then, "wait" at a wait of a minute or more, which has passed on the next go, "end" at the
+       chapter's end, "out" if nothing is left to do. */
+    go() {
+      for (this.n = 0; ;) {
+        const p = this.next();
+        if (!p) { if (this.typed()) return ""; const o = this.offers(); if (o.length) { if (o.length === 1 && o[0].kind === "type") this.s.i = "+" + o[0].p.k; return ""; } if (!this.release()) return "out"; continue; }
+        if (++this.n > STEPS) return "out";
+        if (p.due - this.now >= LONG) { this.wait = p.due - this.now; this.now = p.due; return "wait"; }
+        if (this.step(p)) return "end";
+      }
+    }
+    // the next chapter, after the end of this one; false after the last
+    chapter() {
+      const s = this.s; if (s.e + 1 >= this.e.eps.length) { s.p = []; s.d = true; return false; }
+      this.s = { e: s.e + 1, n: s.n, b: s.b, r: s.r, on: false, p: [], l: {}, o: {}, i: "" }; this.ep = this.e.eps[this.s.e]; return true;
+    }
+
+    // a line: its words as storyengine has them, and what it is, for the page
+    line(text, typing, more) {
+      const gap = Math.max(this.now - this.last, 0); typing = Math.min(typing, gap);
+      const l = { text, idle: gap - typing, typing, at: this.now, ...more }; this.lines.push(l); this.last = Math.max(this.now, this.last); return l;
+    }
+    own(p, text, more) { return this.line(text, 0, { sys: true, k: p ? p.k : null, words: text, ...more }); }
+    tag(k) { const c = this.ep.chats.get(k) || {}; return c.hidden ? SAY.hidden : c.group ? SAY.group : ""; }
+    name(w) { const p = this.e.g.people[w]; if (!p) return ""; const t = this.e.o.text(this.s.r[p.ref] || p.name); return t == null ? "" : this.clean(t); }
+    by(k, who) { const n = this.name(who); return this.tag(k) + (n ? "**" + n + ":** " : ""); }
+    text(term) { const t = this.e.o.text(term); return t == null ? "" : this.clean(t); }
+    clean(t) {
+      const a = t.trim();
+      if (a.startsWith("{\u2642}")) { const [him, her, both] = cut(a.slice(3), "{\u2640}"); t = both && this.has("woman") ? her : him; }
+      for (const k of this.e.g.marks) t = t.split(k).join(this.s.n || SAY.you);
+      for (const k of Object.keys(this.e.g.dates).sort().reverse()) if (t.includes(k)) { const d = this.e.o.now, x = new Date(Date.UTC(d.getFullYear(), d.getMonth() + this.e.g.dates[k], 1)); t = t.split(k).join(String(x.getUTCMonth() + 1).padStart(2, "0") + "/" + x.getUTCFullYear()); }
+      t = t.replace(/<sprite name="([0-9A-Za-z]+)[^">]*">/g, (m, n) => emoji(n)).replace(/[ \t]*<br *\/?>[ \t]*/g, "\n")
+        .replace(/<\/?(?:nobr|b|i|u|s|color|size|link|sprite|font|mark|align|indent|line-height|material|alpha|cspace|voffset|sub|sup|noparse|marking)(?:[= ][^>]*)?>/g, "");
+      return t.replace(/[ \t]+/g, " ").trim();
+    }
+    format(term, ours, ...args) { let t = this.clean(this.e.o.text(term) || ours); args.forEach((a, i) => { t = t.split("{" + i + "}").join(a); }); return t; }
+
+    say(p, n) {
+      const text = this.text(n.term); p.by = n.who + 1; p.len = len(text); if (!text) return;
+      this.line(this.by(p.k, n.who) + text, this.times(p, n)[1], { k: p.k, who: n.who, words: text });
+    }
+    event(p, x, v) {
+      const tag = this.tag(p.k), who = this.name(v.who), them = () => v.them.map((w) => this.name(w)).filter(Boolean).join(", ");
+      const own = (term, ours, ...a) => { const t = this.format(term, ours, ...a); this.own(p, tag + t, { words: t, ev: v }); };
+      switch (v.kind) {
+        case "media": if (this.e.media.has(v.arg)) this.post(p, v.who, this.e.g.media[this.e.media.get(v.arg)]); break;
+        case "story": if (this.e.media.has(v.arg)) this.profile(p, v.who, this.e.g.media[this.e.media.get(v.arg)]); break;
+        case "newContact": { const me = x.prev >= 0 && this.node(x.prev).kind === "reply", t = me ? this.format("Scripted/PlayerAddsCharFormat", "You added {0}.", who) : this.format("Scripted/CharAddsPlayerFormat", "{0} added you.", who); this.own(p, t, { ev: v }); break; }
+        case "newGroup": own("Scripted/GroupChatStart", "{0} started a group chat.", who); break;
+        case "add": own("Scripted/CharAddFormat", "{0} added {1}.", who, them()); break;
+        case "remove": own("Scripted/CharRemoveFormat", "{0} removed {1}.", who, them()); break;
+        case "leave": own("Scripted/CharLeaveFormat", "{0} left.", who); break;
+        case "groupName": if (this.ep.names[v.arg]) own("Scripted/GroupNameChanged", "{0} named the group {1}.", who, this.text(this.ep.names[v.arg])); break;
+        case "system": {
+          const partner = this.name((this.ep.chats.get(p.k) || {}).partner);
+          if (v.arg === "missedCall") this.own(p, this.format("Scripted/MissedCallFormat", "Missed call from {0}.", partner), { ev: v });
+          if (v.arg === "notDelivered") this.own(p, this.format("Scripted/NotDeliveredMsgFormat", "Not delivered to {0}.", partner), { ev: v });
+          break;
+        }
+        case "status": if (this.e.o.live) this.line("", 0, { status: v.arg, who: v.who, k: p.k }); break;
+        case "generic": for (const c of this.ep.events[v.arg] || []) {
+          if (c.method === "ChangeIngameCharName" && c.text && c.who >= 0) this.s.r[this.e.g.people[c.who].ref] = c.text; else if (c.method === FINISH) this.finished(c.ref);
+        }
+      }
+    }
+    // a media package sent in chat p by who, -1 for the player
+    post(p, who, m) {
+      const f = this.e.fileOf(m), live = this.e.o.live, typing = ms(2 * mid(this.e.g.times.action)), more = { k: p.k, who, me: who < 0, media: m, pic: f.pic || null }; let by = who < 0 ? this.tag(p.k) : this.by(p.k, who);
+      if (m.kind === "picture" || m.kind === "profile") this.line((by + (f.pic ? "" : "[picture, not shown here]")).trim(), typing, more);
+      else if (m.kind === "video") { this.line(by + "[video, not shown here]", typing, more); if (!live) this.said(f.said); }
+      else if (m.kind === "audio") { this.line(by + "[voice message, not played here]", typing, { ...more, pic: null }); if (!live) this.said(f.said); }
+      else { const t = this.written(m); if (t) this.line(by + t, typing, { ...more, words: t }); for (const j of m.parts) this.post(p, who, this.e.g.media[j]); }
+      p.by = who + 1; p.len = 0;
+    }
+    written(m) { return [m.head, m.text].map((t) => { if (!t) return ""; const s = this.e.o.text(t); return s != null ? this.clean(s) : t.includes("://") ? this.clean(t) : ""; }).filter(Boolean).join("\n"); }
+    profile(p, who, m) {
+      const w = this.name(who) || this.name(m.who), what = { picture: "added a picture to their profile", pictures: "added a picture to their profile", video: "added a video to their profile", motto: "changed their status", profile: "changed their profile picture" }[m.kind] || "posted on their profile";
+      const t = this.written(m); this.own(p, (w + " " + what).trim() + (t ? ": " + t : "."), { profile: who >= 0 ? who : m.who, media: m, pic: this.e.fileOf(m).pic || null });
+      if (this.e.o.live) return;
+      for (const j of m.parts) { const x = this.e.g.media[j], pic = this.e.fileOf(x).pic, u = pic ? "" : this.written(x); if (pic) this.line("", 0, { pic }); else if (u) this.own(p, u); }
+    }
+    // what is said in a video or call that isn't played, at its own pace
+    said(l) {
+      let at = 0; l = l || [];
+      for (const s of l) {
+        const text = this.text(s.term); if (!text) continue;
+        if (s.at > at) { this.now += ms(s.at - at); at = s.at; }
+        const w = this.speaker(s); this.line((w && "**" + w + ":** ") + text, 0, {});
+      }
+      if (l.length) this.now += ms(clamp(l[l.length - 1].to - at, 0, 30));
+    }
+    speaker(s) { const t = s.name && this.e.o.text(s.name); return t ? this.clean(t) : ""; } // (else no more than a mark)
+    call(p, ref, dialled) {
+      const i = this.e.media.get(ref); if (i === undefined) { this.own(p, "Phone call."); return; }
+      const m = this.e.g.media[i], who = m.who >= 0 ? m.who : (this.ep.chats.get(p.k) || {}).partner, f = this.e.fileOf(m), n = this.name(who), said = (f.said || []).length;
+      this.own(p, (m.kind === "video" ? "Video call" : "Phone call") + (n ? ": " + n : "") + (this.e.o.live ? "" : said ? " (as text)" : " (not played here)"), { call: m, dialled: !!dialled, who, pic: f.pic || null });
+      if (!this.e.o.live) this.said(f.said);
+    }
+
+    run(p, x) {
+      const n = this.node(x.n);
+      if (n.kind !== "reply") { p.cur = x.n + 1; this.passed(n); }
+      const first = firstOf(n), alt = altOf(n), both = () => { this.goOn(x, first); if (alt >= 0 && !this.node(alt).p.timed) this.goOn(x, alt); };
+      switch (n.kind) {
+        case "reply": p.a = x; break;
+        case "chat": this.say(p, n); both(); break;
+        case "wait": case "decision": both(); break;
+        case "events": for (const v of n.events) this.event(p, x, v); both(); break;
+        case "condition": this.condition(x, n); break;
+        case "progress": if (n.p.clear) Object.assign(p, { q: [], a: null, w: 0, z: false }); this.goOn(x, first); break;
+        case "loop": this.loop(p, x, n); break;
+        case "pearl": this.pearl(p, x, n); break;
+        case "callback": this.callback(p, x, n); break;
+        case "blockade":
+          if (n.op === 2 || n.op === 3) { this.own(p, SAY.level, { skip: true }); const i = this.e.media.get(n.p.media); if (i !== undefined && n.p.media) this.post(p, this.e.g.media[i].who, this.e.g.media[i]); }
+          both(); break;
+        case "chapter": if (!n.links.length) return true; this.goOn(x, first); break;
+        default: this.goOn(x, first);
+      }
+      return false;
+    }
+    passed(n) { const k = this.s.e + 1 + "_" + n.id; if (this.e.asked.has(k)) this.s.b["\x02" + k] = 1; }
+    asks(n) { return n.op === 2 ? this.has(n.flag) : n.op === 4 ? this.compare(n.flag, n.arg) : n.op === 5 ? this.has("\x02" + n.arg + "_" + n.flag) : true; }
+    condition(x, n) {
+      if (n.op === 1 || n.op === 3) this.remember(n);
+      if (this.asks(n)) { this.goOn(x, firstOf(n)); if (n.p.forget && n.op === 2) delete this.s.b[n.flag]; return; }
+      const alt = altOf(n); if (alt < 0) { this.goOn(x, firstOf(n)); return; }
+      // a false question whose other way is only to remember something does so, and stops there
+      const a = this.node(alt); if (a.kind === "condition" && (a.op === 1 || a.op === 3) && !a.links.length) this.remember(a); else this.goOn(x, alt);
+    }
+    remember(n) { let v = this.get(n.flag) || 0; const [op, num, ok] = cut(n.arg, "_"); if (ok && n.op === 3) { const d = int(num) || 0; v += op === "-" ? -d : d; } this.s.b[n.flag] = v; }
+    compare(flag, arg) { const v = this.get(flag), [op, num] = cut(arg, "_"), n = int(num); return v !== undefined && n === n && comp(v, op, n); }
+    holds(a) {
+      if (!a) return true;
+      const [op, flag] = a;
+      if (op === 1 || op === 2) return this.has(flag) === (op === 1);
+      if (op === 3 || op === 4) { const m = /^([^]*)_([^_]*_[^_]*)$/.exec(flag); return m ? this.compare(m[1], m[2]) === (op === 3) : false; }
+      if (op === 5 || op === 6) return this.has("\x02" + flag) === (op === 5);
+      return false;
+    }
+    // the branches left of the loop n belongs to
+    left(n) {
+      let l = this.s.l[n.flag] || n.group;
+      const is = (b) => this.inLoop(this.node(b), l.length), holds = (b) => this.holds(this.node(b).p.ask);
+      if (l.filter((b) => is(b) && holds(b)).length === 1) l = l.filter(holds);
+      if (!l.some((b) => this.inLoop(this.node(b), l.length))) l = [];
+      return (this.s.l[n.flag] = l);
+    }
+    inLoop(b, count) { if (!b.flag) return true; const [op, num] = cut(b.flag, "_"), n = int(num); return n === n && comp(count, op, n + 1); }
+    loop(p, x, n) { // (a loop doesn't take the place of an answer open in its chat, which goes on with the story)
+      if (n.op === 1) { if (this.left(n).length) { if (!p.a || this.node(p.a.n).kind !== "reply") p.a = x; } else this.goOn(x, altOf(n)); return; }
+      const b = n.op === 2 || n.op === 3 ? firstIn(n) : -1, at = b >= 0 ? firstIn(this.node(b)) : -1;
+      if (at < 0) { this.goOn(x, firstOf(n)); return; }
+      const sn = this.node(at), l = this.left(sn), alt = altOf(n); this.s.l[sn.flag] = n.op === 3 ? [] : n.p.keep ? l.slice() : l.filter((y) => y !== b);
+      this.goOn(x, !this.left(sn).length && alt >= 0 ? alt : firstOf(n) >= 0 ? firstOf(n) : at);
+    }
+    // opens the chats of a set, or goes on in one: a chat taken up leaves the set and closes the others, till a rewind opens those left again
+    pearl(p, x, n) {
+      const b = firstIn(n), at = n.op === 1 ? x.n : b >= 0 ? firstIn(this.node(b)) : -1; if (at < 0) { this.goOn(x, firstOf(n)); return; }
+      let left = (this.s.o[n.flag] || this.node(at).group || []).slice();
+      const set = () => { this.s.b["\x02pearl" + n.flag] = n.op; this.s.o[n.flag] = left; };
+      const shut = () => { for (const o of left) { const t = firstOf(this.node(o)); if (t >= 0) { const q = this.lane(this.e.key(this.ep, t)); if (q !== p) Object.assign(q, { cur: 0, a: null, w: 0, z: false }); } } };
+      if (n.op === 1) { set(); for (const o of left) this.add({ n: firstOf(this.node(o)), from: o, prev: o }); }
+      else if (n.op === 2) { shut(); left = []; set(); this.goOn(x, firstOf(n)); }
+      else if (n.op === 4) { left = left.filter((o) => o !== b); set(); shut(); this.goOn(x, firstOf(n)); }
+      else if (n.op === 5) this.goOn(x, !left.length && altOf(n) >= 0 ? altOf(n) : firstOf(n) >= 0 ? firstOf(n) : at);
+    }
+
+    callback(p, x, n) {
+      const z = this.puzzle(n), c = this.contact(n); let yes = true;
+      if (z.kind === "name" && this.s.n) { /* known already */ }
+      else if (z.kind === "hub") { if (this.hub(x.n).length) { p.w = x.n + 1; p.z = false; return; } delete this.s.l["\x02hub" + x.n]; yes = false; }
+      else if (z.kind === "solve" && !n.links.length) { /* nothing follows */ }
+      else if (z.kind) { p.w = x.n + 1; p.z = (this.get(this.wrong(x.n)) || 0) >= PATIENCE; return; }
+      else if (c.cls === "GivenMetaProofContacter") yes = this.proof(c);
+      else if (z.media) this.call(p, z.media);
+      this.settle(p, x, yes);
+    }
+    wrong(i) { return "\x02wrong" + this.s.e + "_" + i; }
+    settle(p, x, yes) { const n = this.node(x.n), alt = altOf(n); let to = firstOf(n); if ((!yes && alt >= 0) || to < 0) to = alt; this.goOn(x, to); }
+    // goes on from the callbacks waiting for the component ref
+    finished(ref) { for (const p of this.s.p) if (p.w && ref && this.contact(this.node(p.w - 1)).ref === ref) this.solved(p, true); }
+    // passes the first puzzle that waits, with nothing left to play before it
+    release() {
+      const p = this.s.p.find((x) => x.w); if (!p) return false;
+      const n = this.node(p.w - 1); if (this.puzzle(n).skip) this.own(p, SAY.puzzle, { skip: true });
+      if (this.contact(n).cls === "GenericContactWithAlternativeWatcher" && firstOf(n) >= 0) { // the other way is what is written elsewhere meanwhile
+        const stop = firstOf(n), seen = new Set(); for (let at = altOf(n); at >= 0 && at !== stop && !seen.has(at); at = firstOf(this.node(at))) { seen.add(at); if (this.node(at).kind === "chat") this.say(this.lane(this.e.key(this.ep, at)), this.node(at)); }
+      }
+      this.solved(p, true); return true;
+    }
+    hub(i) { const had = this.s.l["\x02hub" + i] || []; return normal(this.node(i)).filter((t) => !had.includes(t)); }
+    mayLeave(i) {
+      const alt = altOf(this.node(i)); if (alt < 0) return false; const ask = this.node(alt).arg; if (!ask) return true;
+      for (const op of ["==", "<=", ">=", ">", "<"]) { const [f, num, ok] = cut(ask, op); if (ok) return this.compare(f, op + "_" + num.trim()); }
+      return this.has(ask);
+    }
+    // a question about the game itself: 4 the name's first letter, 5 whether a chat is done, 6 whether a set of chats is
+    proof(c) {
+      if (c.proof === 4) { const v = this.e.o.text(c.value), a = [...this.s.n][0], b = [...this.clean(v == null ? c.value : v)][0]; return !!a && !!b && a.toLowerCase() === b.toLowerCase(); }
+      if (c.proof === 5) { const p = this.s.p.find((x) => x.k === c.value && x.cur > 0); return !!p && !p.a && !p.w && !p.q.length && this.node(p.cur - 1).kind !== "callback"; }
+      if (c.proof === 6) { const op = this.get("\x02pearl" + c.value); return op === 1 || op === 2; }
+      return false;
+    }
+
+    // What the player can do now, each chat's in turn: {p: the chat, kind, node: the answer, site: where it is offered}.
+    offers() {
+      const out = []; let typed = false;
+      for (const p of this.s.p) {
+        if (p.w) {
+          const i = p.w - 1, k = this.puzzle(this.node(i)).kind;
+          if (k === "solve") continue;
+          if (k === "hub") { for (const t of this.hub(i)) out.push({ p, kind: "look", node: t, site: i }); if (this.mayLeave(i)) out.push({ p, kind: "leave", node: altOf(this.node(i)), site: i }); }
+          else if (p.z) out.push({ p, kind: "again" }, { p, kind: "skip" }); else if (!typed || this.e.o.live) { typed = true; out.push({ p, kind: "type" }); }
+        }
+        if (p.a && !(this.e.o.live && p.q.length)) for (const [node, site] of this.replies(p)) // (played live, once what comes before it in the chat has)
+          out.push({ p, kind: "reply", node, site });
+      }
+      return out;
+    }
+    replies(p) {
+      const out = [], add = (l, site) => { for (const t of l) { const r = this.reply(t, 0); if (r >= 0 && !out.some((o) => o[0] === r)) out.push([r, site]); } }, n = this.node(p.a.n);
+      if (n.kind === "loop") {
+        const l = this.left(n); if (l.length === 1) add(this.node(l[0]).links.map((k) => k[0]), p.a.n);
+        else for (const b of l) { const x = this.node(b); if (this.inLoop(x, l.length) && this.holds(x.p.ask)) add(normal(x), p.a.n); }
+      } else {
+        const site = Math.max(p.a.from, 0);
+        if (p.a.from >= 0) add(normal(this.node(p.a.from)), p.a.from);
+        if (!out.length) add([p.a.n], site);
+        if (!out.length) out.push([p.a.n, site]); // its condition isn't met, and nothing else is offered
+      }
+      return out.sort((a, b) => (this.node(a[0]).x || 0) - (this.node(b[0]).x || 0));
+    }
+    reply(t, depth) {
+      const n = this.node(t); if (n.kind === "reply" && this.holds(n.p.ask)) return t;
+      if (n.kind === "condition" && depth < 8) { const to = this.asks(n) ? firstOf(n) : altOf(n); if (to >= 0) return this.reply(to, depth + 1); }
+      return -1;
+    }
+    offerText(o) { return o.kind === "reply" ? this.text(this.node(o.node).term) || "\u2026" : o.kind === "look" ? SAY.look + (normal(this.node(o.site)).indexOf(o.node) + 1) : SAY[o.kind]; }
+    // storyengine's words for offers o: each named by its chat when several wait
+    offerWords(o) { const many = o.some((x) => x.p !== o[0].p); return o.map((x) => { const t = this.offerText(x); if (!many) return t; const n = this.tag(x.p.k) || this.name((this.ep.chats.get(x.p.k) || {}).partner); return (n ? (this.tag(x.p.k) ? n : n + ": ") : "") + t; }); }
+    take(o) {
+      const p = o.p; if (o.kind === "type" || o.kind === "again") { p.z = false; this.s.i = "+" + p.k; return; }
+      if (o.kind === "skip") { this.solved(p, true); return; }
+      if (o.kind === "look" || o.kind === "leave") {
+        const k = "\x02hub" + o.site; if (o.kind === "look") this.s.l[k] = (this.s.l[k] || []).concat(o.node); else delete this.s.l[k];
+        p.w = 0; this.goOn({ n: o.site, from: -1, prev: -1 }, o.node); return;
+      }
+      const n = this.node(o.node); p.a = null; this.passed(n); p.cur = o.node + 1; p.by = 0; p.len = len(this.text(n.term));
+      this.goOn({ n: o.node, from: o.site, prev: o.site }, firstOf(n));
+    }
+    typed() { return this.s.i ? this.s.p.find((p) => "+" + p.k === this.s.i && p.w) || null : null; }
+    asked(p) { const k = this.puzzle(this.node(p.w - 1)).kind; return SAY[k] || SAY.text; }
+    answer(text) {
+      const p = this.typed(), i = p.w - 1, n = this.node(i), z = this.puzzle(n); this.s.i = ""; if (!text.trim()) return; // (asked again)
+      if (z.kind === "name") { this.s.n = trimName(text); this.solved(p, true); return; }
+      const t = z.term ? this.e.o.text(z.answer) : null, want = foldText(t != null ? this.clean(t) : z.answer);
+      if (!want || foldText(text) === want || (z.kind === "dial" && digits(want) && digits(text) === digits(want))) this.solved(p, true);
+      else if (z.kind === "text" && altOf(n) >= 0) { this.s.b[this.wrong(i)] = (this.get(this.wrong(i)) || 0) + 1; this.solved(p, false); }
+      else { this.own(p, SAY.wrong, { wrong: true }); p.z = true; }
+    }
+    solved(p, yes) { const i = p.w - 1, z = this.puzzle(this.node(i)); Object.assign(p, { w: 0, z: false, by: 0, len: 0 }); if (yes && z.media) this.call(p, z.media, true); this.settle(p, { n: i, from: -1, prev: -1 }, yes); }
+  }
+  const firstIn = (n) => (n.group && n.group.length ? n.group[0] : -1);
+  return { Reader, tables, languages, texts, lookup, Engine, SAY, isAside };
+})();
+
+/* ---------- a Unity build's pictures: textures of plain and ETC formats, and sprites, cut from one or made of triangles ---------- */
+const PIX = (() => {
+  const MODS = [[2, 8], [5, 17], [9, 29], [13, 42], [18, 60], [24, 80], [33, 106], [47, 183]].map(([a, b]) => [a, b, -a, -b]), DIST = [3, 6, 11, 16, 23, 32, 41, 64];
+  const EAC = ["-3-6-9-15 2 5 8 14", "-3-7-10-13 2 6 9 12", "-2-5-8-13 1 4 7 12", "-2-4-6-13 1 3 5 12", "-3-6-8-12 2 5 7 11", "-3-7-9-11 2 6 8 10", "-4-7-8-11 3 6 7 10", "-3-5-8-11 2 4 7 10",
+    "-2-6-8-10 1 5 7 9", "-2-5-8-10 1 4 7 9", "-2-4-8-10 1 3 7 9", "-2-5-7-10 1 4 6 9", "-3-4-7-10 2 3 6 9", "-1-2-3-10 0 1 2 9", "-4-6-8-9 3 5 7 8", "-3-5-7-9 2 4 6 8"].map((s) => s.match(/-?\d+/g).map(Number));
+  const clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v), x5 = (v) => (v << 3) | (v >> 2);
+  // One ETC block's colours (its high and low halves), into out: 16 of three each, down each column in turn.
+  function etc(hi, lo, out) {
+    const index = (k) => ((lo >>> (15 + k)) & 2) | ((lo >>> k) & 1), h = (at, n) => (hi >>> (at - 32)) & ((1 << n) - 1), l = (at, n) => (lo >>> at) & ((1 << n) - 1);
+    const paint = (p) => { for (let k = 0; k < 16; k++) { const c = p[index(k)]; out[3 * k] = c[0]; out[3 * k + 1] = c[1]; out[3 * k + 2] = c[2]; } }, add = (c, d) => [c[0] + d, c[1] + d, c[2] + d];
+    let r0, g0, b0, r1, g1, b1;
+    if (!(hi & 2)) { r0 = h(60, 4) * 17; r1 = h(56, 4) * 17; g0 = h(52, 4) * 17; g1 = h(48, 4) * 17; b0 = h(44, 4) * 17; b1 = h(40, 4) * 17; }
+    else {
+      const s = (v) => (v > 3 ? v - 8 : v), R = h(59, 5), Gr = h(51, 5), B = h(43, 5), R1 = R + s(h(56, 3)), G1 = Gr + s(h(48, 3)), B1 = B + s(h(40, 3));
+      if (R1 < 0 || R1 > 31) {
+        const a = [17 * (4 * h(59, 2) + h(56, 2)), 17 * h(52, 4), 17 * h(48, 4)], b = [17 * h(44, 4), 17 * h(40, 4), 17 * h(36, 4)], d = DIST[(h(34, 2) << 1) | h(32, 1)];
+        return paint([a, add(b, d), b, add(b, -d)]);
+      }
+      if (G1 < 0 || G1 > 31) {
+        const a = [h(59, 4), (h(56, 3) << 1) | h(52, 1), (h(51, 1) << 3) | h(47, 3)], b = [h(43, 4), h(39, 4), h(35, 4)];
+        const d = DIST[4 * h(34, 1) + 2 * h(32, 1) + (((a[0] << 8) | (a[1] << 4) | a[2]) >= ((b[0] << 8) | (b[1] << 4) | b[2]) ? 1 : 0)], A = a.map((v) => v * 17), B2 = b.map((v) => v * 17);
+        return paint([add(A, d), add(A, -d), add(B2, d), add(B2, -d)]);
+      }
+      if (B1 < 0 || B1 > 31) {
+        const x6 = (v) => (v << 2) | (v >> 4), x7 = (v) => (v << 1) | (v >> 6);
+        const o = [x6(h(57, 6)), x7((h(56, 1) << 6) | h(49, 6)), x6((h(48, 1) << 5) | (h(43, 2) << 3) | h(39, 3))], H = [x6((h(34, 5) << 1) | h(32, 1)), x7(l(25, 7)), x6(l(19, 6))], V = [x6(l(13, 6)), x7(l(6, 7)), x6(l(0, 6))];
+        for (let k = 0; k < 16; k++) for (let i = 0; i < 3; i++) out[3 * k + i] = Math.trunc(((k >> 2) * (H[i] - o[i]) + (k & 3) * (V[i] - o[i]) + 4 * o[i] + 2) / 4);
+        return;
+      }
+      r0 = x5(R); g0 = x5(Gr); b0 = x5(B); r1 = x5(R1); g1 = x5(G1); b1 = x5(B1);
+    }
+    const t0 = MODS[(hi >>> 5) & 7], t1 = MODS[(hi >>> 2) & 7], flip = hi & 1;
+    for (let k = 0; k < 16; k++) {
+      const m = index(k);
+      if (flip ? k & 2 : k & 8) { const d = t1[m]; out[3 * k] = r1 + d; out[3 * k + 1] = g1 + d; out[3 * k + 2] = b1 + d; }
+      else { const d = t0[m]; out[3 * k] = r0 + d; out[3 * k + 1] = g0 + d; out[3 * k + 2] = b0 + d; }
+    }
+  }
+  const four = (v) => (v & 15) * 17;
+  const ONE = 1, TWO = 2;
+  const PLAIN = { 1: [ONE, (b, p, o, q) => { o[q] = o[q + 1] = o[q + 2] = 255; o[q + 3] = b[p]; }], 3: [3, (b, p, o, q) => { o[q] = b[p]; o[q + 1] = b[p + 1]; o[q + 2] = b[p + 2]; o[q + 3] = 255; }],
+    2: [TWO, (b, p, o, q) => { const v = b[p] | (b[p + 1] << 8); o[q] = four(v >> 8); o[q + 1] = four(v >> 4); o[q + 2] = four(v); o[q + 3] = four(v >> 12); }],
+    13: [2, (b, p, o, q) => { const v = b[p] | (b[p + 1] << 8); o[q] = four(v >> 12); o[q + 1] = four(v >> 8); o[q + 2] = four(v >> 4); o[q + 3] = four(v); }],
+    7: [2, (b, p, o, q) => { const v = b[p] | (b[p + 1] << 8), g = (v >> 5) & 63; o[q] = x5(v >> 11); o[q + 1] = (g << 2) | (g >> 4); o[q + 2] = x5(v & 31); o[q + 3] = 255; }],
+    4: [4, (b, p, o, q) => { o[q] = b[p]; o[q + 1] = b[p + 1]; o[q + 2] = b[p + 2]; o[q + 3] = b[p + 3]; }], 5: [4, (b, p, o, q) => { o[q] = b[p + 1]; o[q + 1] = b[p + 2]; o[q + 2] = b[p + 3]; o[q + 3] = b[p]; }],
+    14: [4, (b, p, o, q) => { o[q] = b[p + 2]; o[q + 1] = b[p + 1]; o[q + 2] = b[p]; o[q + 3] = b[p + 3]; }] };
+  const ETC = { 34: 8, 45: 8, 47: 16 };
+  // How the first level of a texture lies in its data: the bytes of a row (of blocks, or of pixels), and how high one is.
+  const lay = (t) => (ETC[t.fmt] ? { row: Math.ceil(t.w / 4) * ETC[t.fmt], high: 4 } : PLAIN[t.fmt] ? { row: t.w * PLAIN[t.fmt][0], high: 1 } : null);
+  // The part w by h from x, y (from its bottom left, as Unity has it) of a texture, upright, from its rows of
+  // data starting at row "from": RGBA.
+  function pixels(t, data, from, x, y, w, h) {
+    const out = new Uint8ClampedArray(w * h * 4), L = lay(t);
+    if (PLAIN[t.fmt]) { const [n, get] = PLAIN[t.fmt]; for (let k = 0; k < w * h; k++) { const j = Math.floor(k / w), i = k - j * w; get(data, (y + j - from) * L.row + (x + i) * n, out, ((h - 1 - j) * w + i) * 4); } return out; }
+    const bs = ETC[t.fmt], px = new Int32Array(48), v = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    for (let by = y >> 2; by * 4 < y + h; by++) for (let bx = x >> 2; bx * 4 < x + w; bx++) {
+      let p = (by - from) * L.row + bx * bs, ah = 0, al = 0;
+      if (bs === 16) { ah = v.getUint32(p); al = v.getUint32(p + 4); p += 8; }
+      etc(v.getUint32(p), v.getUint32(p + 4), px);
+      const base = ah >>> 24, mul = (ah >>> 20) & 15, tab = EAC[(ah >>> 16) & 15];
+      for (let k = 0; k < 16; k++) {
+        const X = bx * 4 + (k >> 2) - x, Y = by * 4 + (k & 3) - y; if (X < 0 || X >= w || Y < 0 || Y >= h) continue;
+        const q = ((h - 1 - Y) * w + X) * 4; out[q] = px[3 * k]; out[q + 1] = px[3 * k + 1]; out[q + 2] = px[3 * k + 2];
+        if (bs === 8) out[q + 3] = 255;
+        else { const s = 45 - 3 * k, i = s >= 32 ? (ah >>> (s - 32)) & 7 : s > 29 ? ((ah << (32 - s)) | (al >>> s)) & 7 : (al >>> s) & 7; out[q + 3] = clamp(base + mul * tab[i]); }
+      }
+    }
+    return out;
+  }
+  // A texture's header (from Unity 2017.3 on).
+  function texture(f, o) {
+    const c = f.cur(o), v = (a, b) => f.v >= a * 100 + b, t = { name: c.str() };
+    c.i32(); c.u8(); if (v(2020, 2)) c.u8(); c.align();
+    t.w = c.i32(); t.h = c.i32(); c.i32(); if (v(2020, 1)) c.i32();
+    t.fmt = c.i32(); c.i32(); c.u8(); if (v(2020, 1)) c.u8(); if (v(2019, 3)) c.u8();
+    if (v(2022, 2)) { c.align(); c.str(); }
+    if (v(2018, 2)) c.u8(); c.align(); if (v(2018, 2)) c.i32();
+    c.skip(4 * 3 + 4 * 2 + 4 * 3 + 4 * 2); if (v(2020, 2)) c.bytes();
+    t.data = c.bytes(); t.at = v(2020, 1) ? c.u64() : c.u32(); t.size = c.u32(); t.src = c.str();
+    return t;
+  }
+  // Part of a texture's picture: only the rows of its data that hold it are read.
+  async function part(b, f, o, r) {
+    const t = texture(f, o), L = lay(t); if (!L || !(t.w > 0 && t.h > 0 && t.w * t.h <= 1 << 25)) return null;
+    const x = r ? clip(Math.round(r[0]), t.w) : 0, y = r ? clip(Math.round(r[1]), t.h) : 0, w = r ? clip(Math.round(r[0] + r[2]), t.w) - x : t.w, h = r ? clip(Math.round(r[1] + r[3]), t.h) - y : t.h;
+    if (w <= 0 || h <= 0) return null;
+    const from = Math.floor(y / L.high), to = Math.ceil((y + h) / L.high), n = (to - from) * L.row;
+    const d = t.size ? await b.bytes(t.src, t.at + from * L.row, n) : t.data.subarray(from * L.row, from * L.row + n);
+    if (d.length < n) return null;
+    return { w, h, px: pixels(t, d, from, x, y, w, h), solid: t.fmt === 34 || t.fmt === 45 || t.fmt === 3 || t.fmt === 7 };
+  }
+  const clip = (x, n) => Math.max(0, Math.min(n, x));
+  // A sprite: its size, its borders (left, bottom, right, top), pixels a unit, and its texture's part, or its triangles.
+  function sprite(f, o) {
+    const c = f.cur(o), v = (a, b) => f.v >= a * 100 + b, s = { name: c.str(), rect: c.floats(4) }; c.skip(8);
+    s.border = c.floats(4); s.ppu = c.f32() || 100; s.pivot = c.floats(2); c.u32(); c.u8(); c.align(); c.skip(24); c.list(4, () => c.str()); c.ptr();
+    s.tex = c.ptr(); c.ptr(); if (v(2019, 1)) c.list(16, () => { c.ptr(); c.str(); });
+    s.subs = c.list(48, () => { const m = { at: c.u32(), n: c.u32() }; c.u32(); m.base = c.u32(); c.skip(32); return m; }); s.index = c.bytes();
+    s.count = c.u32(); s.chans = c.list(4, () => [c.u8(), c.u8(), c.u8(), c.u8()]); s.verts = c.bytes(); c.skip(64 * c.count(64)); s.part = c.floats(4); s.w = s.rect[2]; s.h = s.rect[3];
+    return s;
+  }
+  const SIZES = [..."421122112244"].map(Number); // the bytes of a vertex format's number (from Unity 2019 on)
+  // A sprite of triangles (one made from an SVG picture) as an SVG picture again: a path for each run of one colour.
+  // tint multiplies its colours.
+  function drawing(s, tint) {
+    const v = new DataView(s.verts.buffer, s.verts.byteOffset, s.verts.byteLength), streams = [], at = [];
+    s.chans.forEach(([st, off, fmt, dim]) => { if (dim & 15) streams[st] = Math.max(streams[st] || 0, off + SIZES[fmt] * (dim & 15)); });
+    let q = 0; for (let i = 0; i < streams.length; i++) { at[i] = q; streams[i] = Math.ceil((streams[i] || 0) / 4) * 4; q = Math.ceil((q + streams[i] * s.count) / 16) * 16; }
+    const pos = s.chans[0], col = s.chans[3], num = (ch, i, k) => { const p = at[ch[0]] + i * streams[ch[0]] + ch[1] + k * SIZES[ch[2]]; const f = ch[2]; return f === 0 ? v.getFloat32(p, true) : f === 2 ? v.getUint8(p) / 255 : f === 4 ? v.getUint16(p, true) / 65535 : 0; };
+    const X = [], Y = []; for (let i = 0; i < s.count; i++) { X.push(num(pos, i, 0) * s.ppu + s.pivot[0] * s.w); Y.push(s.h - (num(pos, i, 1) * s.ppu + s.pivot[1] * s.h)); }
+    const ix = new DataView(s.index.buffer, s.index.byteOffset, s.index.byteLength), runs = [], r2 = (x) => Math.round(x * 100) / 100, t = tint || Array(4).fill(1); let last = null;
+    for (const m of s.subs) for (let i = 0; i + 2 < m.n; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => ix.getUint16(m.at + (i + k) * 2, true) + m.base);
+      const k = [0, 1, 2, 3].map((j) => ((col && col[3] & 15 ? (num(col, a, j) + num(col, b, j) + num(col, c, j)) / 3 : 1) * t[j]));
+      const key = "rgb(" + k.slice(0, 3).map((x) => Math.round(x * 255)).join() + ")|" + r2(k[3]);
+      if (!last || last.key !== key) runs.push((last = { key, d: "" }));
+      const turn = (X[b] - X[a]) * (Y[c] - Y[a]) - (X[c] - X[a]) * (Y[b] - Y[a]) < 0; // (all one way round, so that none cuts another out)
+      last.d += "M" + [a, turn ? c : b, turn ? b : c].map((j) => r2(X[j]) + " " + r2(Y[j])).join("L") + "Z";
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + s.w + '" height="' + s.h + '" viewBox="0 0 ' + s.w + " " + s.h + '" preserveAspectRatio="none">' +
+      runs.map((r) => { const [f, o] = r.key.split("|"); return `<path fill="${f}" fill-opacity="${o}" d="${r.d}"/>`; }).join("") + "</svg>";
+  }
+  return { texture, part, sprite, drawing, pixels };
+})();
+
+/* ---------- Unity's own screens (uGUI): a scene's or a prefab's game objects, laid out as Unity lays them out, shown as elements ---------- */
+const UGUI = (() => {
+  const WHITE = Array(4).fill(1);
+  const zero = { x: 0, y: 0 }, num = (x, d) => (typeof x === "number" ? x : d), V = (v) => (v ? [v.x || 0, v.y || 0] : [0, 0]), rgba = (c) => (c ? [c.r || 0, c.g || 0, c.b || 0, c.a || 0] : WHITE.slice());
+  const css = (c) => "rgba(" + c.slice(0, 3).map((x) => Math.round(Math.max(0, Math.min(1, x)) * 255)).join() + "," + Math.round(c[3] * 1000) / 1000 + ")", px = (x) => Math.round(x * 100) / 100 + "px";
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
+
+  // The game objects and transforms of a file, by id.
+  function index(f) {
+    if (f.ui) return f.ui;
+    const go = new Map(), tr = new Map();
+    for (const o of f.objects) {
+      if (o.cls === 1) { const c = f.cur(o), comps = c.list(12, () => c.ptr().id); c.i32(); go.set(o.id, { id: o.id, comps, name: c.str(), tag: c.u16(), on: !!c.u8() }); }
+      else if (o.cls === 4 || o.cls === 224) { const c = f.cur(o), t = { id: o.id, go: c.ptr().id, rot: c.floats(4), pos: c.floats(3), sc: c.floats(3), kids: c.list(12, () => c.ptr().id), up: c.ptr().id }; if (o.cls === 224) t.r = c.floats(10); tr.set(o.id, t); }
+    }
+    for (const t of tr.values()) { const g = go.get(t.go); if (g) g.tr = t; }
+    return (f.ui = { go, tr });
+  }
+
+  class Node {
+    constructor(ui, f, g, up, own) {
+      const t = g.tr, r = t.r || [..."0011000055"].map((x) => (x === "5" ? 0.5 : +x));
+      const [rx, ry, rz, rw] = t.rot; Object.assign(this, { ui, f, id: g.id, name: g.name, on: g.on, up, own, kids: [], comps: [], am: [r[0], r[1]], aM: [r[2], r[3]], pos: [r[4], r[5]], size: [r[6], r[7]], piv: [r[8], r[9]], sc: t.sc.slice(0, 2), rot: Math.atan2(2 * (rw * rz + rx * ry), 1 - 2 * (ry * ry + rz * rz)) * 180 / Math.PI, x: 0, y: 0, w: 0, h: 0, alpha: 1 });
+      own.set(f.name + ":" + g.id, this); own.set(f.name + ":" + t.id, this);
+      for (const id of g.comps) {
+        const o = f.byId.get(id); if (!o) continue; let c = null;
+        if (o.cls === 114) { const m = f.mono(o), s = ui.b.script(f, m.script); if (s) { let v = null; try { v = IL2.decode(ui.lay(s), m.c); } catch (e) { continue; } c = { cls: s.cls, on: m.on, v, up: ui.line(s) }; } }
+        else if (o.cls === 223) { const q = f.cur(o); q.ptr(); c = { cls: "Canvas", on: !!q.u8(), v: {} }; }
+        else if (o.cls === 225) { const q = f.cur(o); q.ptr(); this.alpha = q.f32(); c = { cls: "CanvasGroup", on: true, v: {} }; }
+        if (c) { c.id = id; c.n = this; c.f = f; this.comps.push(c); own.set(f.name + ":" + id, c); }
+      }
+      for (const k of t.kids) { const q = index(f).tr.get(k), h = q && index(f).go.get(q.go); if (h) this.kids.push(new Node(ui, f, h, this, own)); }
+    }
+    get(cls) { return this.comps.find((c) => c.cls === cls || (c.up && c.up.includes(cls))) || null; }
+    find(cls) { const c = this.get(cls); if (c) return c; for (const k of this.kids) { const d = k.find(cls); if (d) return d; } return null; }
+    all(cls, out) { out = out || []; for (const c of this.comps) if (c.cls === cls) out.push(c); for (const k of this.kids) k.all(cls, out); return out; }
+    // Shown: its game object on, and its canvas, if it has one of its own.
+    show(yes) { yes = !!yes; const c = this.get("Canvas"); if (this.on !== yes || (c && c.on !== yes)) { this.on = yes; if (c) c.on = yes; this.ui.stale(); } return this; }
+    get seen() { const c = this.cv === undefined ? (this.cv = this.get("Canvas")) : this.cv; return this.on && (!c || c.on); }
+    add(k, i) { k.up = this; if (i == null) this.kids.push(k); else this.kids.splice(i, 0, k); this.ui.stale(); return k; }
+    pref(x) { return this.ask[x][1]; }
+    drop() { const u = this.up; if (u) { u.kids.splice(u.kids.indexOf(this), 1); this.up = null; } this.ui.gone(this); this.ui.stale(); }
+  }
+
+  class UI {
+    // o: {b, lay, line, text(term), box (the element shown in), measure(html, style, width) -> [w, h], pictures}
+    constructor(o) { Object.assign(this, o); this.own = new Map(); this.roots = []; this.sheet = new Map(); this.sizes = new Map(); this.theme = null; }
+    file(n) { return this.b.file(n); }
+    // The game object id of file f, and all under it.
+    make(f, id, own) { const g = index(f).go.get(id); return g && g.tr ? new Node(this, f, g, null, own || new Map()) : null; }
+    // What reference p of c's (a component, or a node) is: within its own copy first, then in the scene.
+    ref(c, p) { if (!p || !p.id) return null; const f = p.f ? this.b.file(c.f.ext[p.f - 1] || "") : c.f, k = f && f.name + ":" + p.id; return f ? (c.n || c).own.get(k) || this.own.get(k) || null : null; }
+    node(c, p) { const x = this.ref(c, p); return x ? x.n || x : null; }
+    // An asset's script object: {cls, v, f}, kept.
+    asset(c, p) { const x = p && p.id ? this.b.at(c.f, p) : null; if (!x || x[1].cls !== 114) return null; const o = x[1]; if (o.as === undefined) { o.as = null; const m = x[0].mono(o), s = this.b.script(x[0], m.script); if (s) try { o.as = { cls: s.cls, name: m.name, id: o.id, f: x[0], v: IL2.decode(this.lay(s), m.c) }; } catch (e) { /* left out */ } } return o.as; }
+    // Copies the prefab a reference of c's is to (its component): the copy of that component.
+    copy(c, p) { const x = p && p.id ? this.b.at(c.f, p) : null; if (!x) return null; const [f, o] = x, go = o.cls === 1 ? o.id : o.cls === 114 ? f.mono(o).go.id : 0; if (!go) return null; const n = this.make(f, go); n.on = true; const r = n.own.get(f.name + ":" + o.id); this.dress(n); return r; }
+
+    /* its theme: the colours, pictures and settings that parts of the screens take from the theme's own lists */
+    // (a button and the like colours what it is shown by, by the state it is in)
+    tinted(g, c) { const t = g.tint; if (!t) return c; const v = t.v, k = v.m_Colors, q = rgba(v.m_Interactable ? k.m_NormalColor : k.m_DisabledColor), m = k.m_ColorMultiplier; return c.map((x, i) => x * Math.min(1, q[i] * m)); }
+    dress(n) {
+      for (const c of n.comps) if (c.on && c.v && c.v.m_Colors && c.v.m_Transition === 1) { const t = this.ref(c, c.v.m_TargetGraphic); if (t && t.v) t.tint = c; }
+      const T = this.theme;
+      for (const c of T ? n.comps : []) {
+        const v = c.v;
+        if (v.refColorSGE) { const k = T.get(this.key(c, v.refColorSGE)), t = this.ref(c, v.colorTarget); if (k && t && t.v) this.color(t, rgba(k.v)); }
+        else if (v.refSpriteSGE) { const k = T.get(this.key(c, v.refSpriteSGE)), t = this.ref(c, v.imageTarget || v.svgImageTarget); if (t && t.v) { if (k) t.spr = this.b.at(k.f, k.v); else if (!this.b.at(t.f, t.v.m_Sprite)) t.on = false; } } // (none in this theme: nothing is shown)
+        else if (v.refCompSGE) { const k = T.get(this.key(c, v.refCompSGE)), t = this.ref(c, v.compTarget), o = k && this.b.at(k.f, k.v); if (o && t && t.v && o[1].cls === 114) this.like(t, o); }
+      }
+      for (const k of n.kids) this.dress(k);
+    }
+    key(c, p) { const x = this.b.at(c.f, p); return x ? x[0].name + ":" + x[1].id : ""; }
+    // Gives component t the settings of o, another of its kind; a helper that changes a rectangle or a text gives it on.
+    like(t, o) {
+      const m = o[0].mono(o[1]), s = this.b.script(o[0], m.script); if (!s || s.cls !== t.cls) return; const v = IL2.decode(this.lay(s), m.c), g = index(o[0]);
+      if (v.rectTransTarget) { const r = this.node(t, t.v.rectTransTarget), q = g.tr.get(v.rectTransTarget.id); if (r && q && q.r) { r.pos = q.r.slice(4, 6); r.size = q.r.slice(6, 8); r.sc = q.sc.slice(0, 2); } return; }
+      if (v.tmpTextTarget) { const r = this.ref(t, t.v.tmpTextTarget), q = o[0].byId.get(v.tmpTextTarget.id); if (r && q) { const mm = o[0].mono(q), w = IL2.decode(this.lay(this.b.script(o[0], mm.script)), mm.c); for (const k of ["m_fontSize", "m_fontSizeBase", "m_fontStyle", "m_HorizontalAlignment", "m_VerticalAlignment", "m_textAlignment"]) r.v[k] = w[k]; r.v.m_fontAsset = w.m_fontAsset; r.from = o[0]; r.st = null; } return; }
+      t.v = v; t.from = o[0]; t.on = m.on;
+    }
+    color(t, c) { if (/^TextMeshPro/.test(t.cls)) t.v.m_fontColor = { r: c[0], g: c[1], b: c[2], a: c[3] }; else t.v.m_Color = { r: c[0], g: c[1], b: c[2], a: c[3] }; }
+
+    /* its texts */
+    say(t, s) { if (!t) return; s = s == null ? "" : String(s); if (t.said !== s) { t.said = s; this.stale(); } }
+    // The font of a text: the package's own font file its font asset was made from, else the player's plain font.
+    font(t) {
+      if (t.st) return t.st;
+      const v = t.v, f = t.from || t.f, a = this.b.at(f, v.m_fontAsset), as = a && this.asset({ f }, v.m_fontAsset), fam = [], seen = new Set();
+      const take = (x, main) => { if (!x || seen.has(x)) return; seen.add(x); const n = this.pictures.font(x.f, x.v, x.name, main); if (n) fam.push(n); for (const q of x.v.m_FallbackFontAssetTable || x.v.fallbackFontAssets || []) take(this.asset(x, q), false); };
+      take(as, true);
+      const face = as && as.v.m_FaceInfo, ps = (face && face.m_PointSize) || 1, plain = face && face.m_FamilyName ? JSON.stringify(face.m_FamilyName) + "," : "";
+      const al = v.m_textAlignment, conv = al && al !== 65535;
+      return (t.st = { fam: fam.concat(plain + "sans-serif").join(","), line: face && face.m_LineHeight ? face.m_LineHeight * (face.m_Scale || 1) / ps : 1.2, h: conv ? al & 255 : v.m_HorizontalAlignment || 1, v: conv ? al & 0xff00 : v.m_VerticalAlignment || 256, bold: v.m_fontStyle & 1 ? 700 : fam.length || !face ? 400 : /bold|black/i.test(face.m_StyleName) ? 700 : /medium|semi/i.test(face.m_StyleName) ? 500 : 400, it: !!(v.m_fontStyle & 2), up: v.m_fontStyle & 16 ? "uppercase" : v.m_fontStyle & 8 ? "lowercase" : "none", under: !!(v.m_fontStyle & 4) });
+    }
+    words(t) { return t.said == null ? t.v.m_text || "" : t.said; }
+    // A text's markup as elements; what is no tag of its is shown as it is.
+    html(t) {
+      const s = this.words(t), v = t.v; if (t.hs === s) return t.hh; t.hs = s;
+      const esc = (x) => x.replace(/[&<>"]/g, (c) => "&#" + c.charCodeAt(0) + ";"), open = [];
+      if (!v.m_isRichText || !s.includes("<")) return (t.hh = this.pictures.emoji(esc(s)));
+      let out = "", last = 0; const re = /<(\/?)([a-z-]+|#[0-9a-f]{3,8})(?:[= ]"?([^<>"]*)"?[^<>]*)?>/gi; let m;
+      while ((m = re.exec(s))) {
+        out += this.pictures.emoji(esc(s.slice(last, m.index))); last = re.lastIndex; const n = m[2].toLowerCase(), a = m[3] || "";
+        const start = { b: "font-weight:700", i: "font-style:italic", u: "text-decoration:underline", s: "text-decoration:line-through", color: "color:" + (/^#?[\w]+$/.test(a) ? a : "inherit"), size: "font-size:" + (/^\d+(\.\d+)?%$/.test(a) ? a : /^\d/.test(a) ? "calc(var(--k)*" + parseFloat(a) + "px)" : "inherit"), mark: "background:" + (/^#\w+$/.test(a) ? a : "none") }[n] || (n[0] === "#" ? "color:" + n : null);
+        if (n === "br") out += "<br>";
+        else if (m[1]) { const i = open.lastIndexOf(n[0] === "#" ? "color" : n); if (i >= 0) { open.splice(i, 1); out += "</span>"; } }
+        else if (start) { open.push(n[0] === "#" ? "color" : n); out += `<span style="${esc(start)}">`; }
+        else if (!/^(sprite|font|material|align|alpha|cspace|indent|line-height|line-indent|link|lowercase|uppercase|smallcaps|margin|mspace|noparse|nobr|page|pos|space|style|sub|sup|voffset|width|allcaps|rotate|gradient)$/.test(n)) out += esc(m[0]);
+      }
+      return (t.hh = out + this.pictures.emoji(esc(s.slice(last))) + "</span>".repeat(open.length));
+    }
+    // (a length of a sliced picture's border, in whole dots of the screen, that no gap shows between its parts)
+    dot(x) { const d = this.dpr || 1; return Math.max(x > 0 ? 1 : 0, Math.round(x * this.q * d)) / d + "px"; }
+    style(t, size, k) { size *= k || 1; const s = this.font(t); return "--k:" + (k || 1) + ";font:" + (s.it ? "italic " : "") + s.bold + " "  + px(size) + "/" + px(size * s.line + (t.v.m_lineSpacing || 0) * size / 100) + " " + s.fam + ";text-transform:" + s.up + (s.under ? ";text-decoration:underline" : "") + (t.v.m_characterSpacing ? ";letter-spacing:" + px(t.v.m_characterSpacing * size / 100) : ""); }
+    // A text's size, on one line or within a width.
+    fit(t, w, size) {
+      const h = this.html(t); if (!h) return [0, 0];
+      const st = this.style(t, size || t.v.m_fontSize || 1), k = st + "\0" + (w == null ? "" : Math.round(w * 10)) + "\0" + h; let r = this.sizes.get(k);
+      if (!r) { if (this.sizes.size > 4000) this.sizes.clear(); this.sizes.set(k, (r = this.measure(h, st, w))); }
+      return r;
+    }
+    wraps(t) { return t.v.m_enableWordWrapping || t.v.m_TextWrappingMode === 1; }
+
+    /* its layout: the sizes parts ask for, from the leaves up; then their places, from the root down; across first, then down */
+    asks(n, x) { // [least, preferred, flexible]
+      const r = [0, 0, 0], at = Array(3).fill(-1), put = (i, v, p) => { if (!(v >= 0)) return; if (p > at[i]) { at[i] = p; r[i] = v; } else if (p === at[i]) r[i] = Math.max(r[i], v); };
+      for (const c of n.comps) {
+        if (!c.on) continue; const v = c.v;
+        if (c.cls === "LayoutElement") { const p = num(v.m_LayoutPriority, 1); put(0, num(x ? v.m_MinHeight : v.m_MinWidth, 0), p); put(1, num(x ? v.m_PreferredHeight : v.m_PreferredWidth, 0), p); put(2, num(x ? v.m_FlexibleHeight : v.m_FlexibleWidth, 0), p); }
+        else if (n.gr && c === n.gr.c) { put(0, n.gr.a[x][0], 0); put(1, n.gr.a[x][1], 0); put(2, n.gr.a[x][2], 0); }
+        else if (c.cls === "Image" || c.cls === "SVGImageCustom") { const s = this.picture(c); if (s) { put(0, 0, 0); put(1, c.v.m_Type === 1 || c.v.m_Type === 2 ? (x ? s.border[1] + s.border[3] : s.border[0] + s.border[2]) * this.scale(c, s) : (x ? s.h : s.w) * this.scale(c, s), 0); } }
+        else if (x && v.pendantText && v.heightAddition != null) { put(0, v.defaultTextMinHeight || 0, 2); }
+        else if (/^TextMeshPro/.test(c.cls)) { const m = v.m_margin || {}; put(1, x ? this.fit(c, this.wraps(c) ? n.w - (m.x || 0) - (m.z || 0) : null)[1] + (m.y || 0) + (m.w || 0) : this.fit(c, null)[0] + (m.x || 0) + (m.z || 0), 0); }
+      }
+      if (n.want && n.want[x]) r[1] = n.want[x]; r[1] = Math.max(r[0], r[1]); return r;
+    }
+    group(n) { if (n.gc === undefined) n.gc = n.comps.find((c) => /^(Vertical|Horizontal|Grid)LayoutGroup$/.test(c.cls)) || null; return n.gc && n.gc.on ? n.gc : null; }
+    laid(n) { return n.kids.filter((k) => k.seen && !k.comps.some((c) => c.cls === "LayoutElement" && c.on && c.v.m_IgnoreLayout)); }
+    pad(c, x) { const p = c.v.m_Padding || {}; return x ? [p.m_Top || 0, p.m_Bottom || 0] : [p.m_Left || 0, p.m_Right || 0]; }
+    child(c, k, x) {
+      const v = c.v, own = !(x ? v.m_ChildControlHeight : v.m_ChildControlWidth), r = own ? [k.size[x], k.size[x], 0] : k.ask[x].slice();
+      if (x ? v.m_ChildForceExpandHeight : v.m_ChildForceExpandWidth) r[2] = Math.max(r[2], 1); return r;
+    }
+    calc(n, x) {
+      for (const k of n.kids) if (k.seen) this.calc(k, x);
+      const c = this.group(n); n.gr = c ? n.gr || { c, a: [[0, 0, 0], [0, 0, 0]] } : null;
+      if (c) {
+        const p = this.pad(c, x), kids = this.laid(n), pads = p[0] + p[1]; let a = [pads, pads, 0];
+        if (c.cls === "GridLayoutGroup") { const g = this.grid(n, c, kids.length, x), s = V(c.v.m_CellSize)[x], q = V(c.v.m_Spacing)[x]; a = [pads + (s + q) * g[0] - q, pads + (s + q) * g[1] - q, -1]; }
+        else {
+          const along = (c.cls[0] === "V") === !!x, sp = c.v.m_Spacing || 0;
+          for (const k of kids) { const r = this.child(c, k, x); if (along) { a[0] += r[0] + sp; a[1] += r[1] + sp; a[2] += r[2]; } else { a[0] = Math.max(a[0], r[0] + pads); a[1] = Math.max(a[1], r[1] + pads); a[2] = Math.max(a[2], r[2]); } }
+          if (along && kids.length) { a[0] -= sp; a[1] -= sp; } a[1] = Math.max(a[0], a[1]);
+        }
+        n.gr.a[x] = a;
+      }
+      (n.ask || (n.ask = [null, null]))[x] = this.asks(n, x);
+    }
+    grid(n, c, many, x) { // how many cells across or down: at least, and preferred
+      const v = c.v, k = v.m_Constraint || 0, q = v.m_ConstraintCount || 1;
+      if (!x) { const cols = k === 1 ? q : k === 2 ? Math.ceil(many / q) : 0; return cols ? [cols, cols] : [1, Math.ceil(Math.sqrt(many))]; }
+      const w = V(v.m_CellSize)[0] + V(v.m_Spacing)[0], p = this.pad(c, 0), cols = k === 1 ? q : k === 2 ? Math.ceil(many / q) : Math.max(1, Math.floor((n.w - p[0] - p[1] + V(v.m_Spacing)[0] + 0.001) / w)), rows = k === 2 ? q : Math.ceil(many / cols);
+      return [rows, rows];
+    }
+    // A part's own place in its parent, by its anchors.
+    own1(n, x, W) {
+      const s = W * (n.aM[x] - n.am[x]) + n.size[x], at = W * (n.am[x] + (n.aM[x] - n.am[x]) * n.piv[x]) + n.pos[x] - n.piv[x] * s;
+      if (x) { n.h = s; n.y = W - at - s; } else { n.w = s; n.x = at; }
+    }
+    resize(n, x, s) { const W = n.up ? (x ? n.up.h : n.up.w) : 0; if (x) { const b = n.y + n.h - n.piv[1] * n.h; n.h = s; n.y = b + n.piv[1] * s - s; } else { n.x += n.piv[0] * (n.w - s); n.w = s; } void W; }
+    place(n, x) {
+      for (const c of n.comps) if (c.on && c.cls === "ContentSizeFitter") { const m = (x ? c.v.m_VerticalFit : c.v.m_HorizontalFit) || 0; if (m) this.resize(n, x, n.ask[x][m === 1 ? 0 : 1]); }
+      if (x) { const c = n.comps.find((q) => q.cls === "AspectRatioFitter"); if (c && c.on && c.v.m_AspectMode) this.aspect(n, c); }
+      const c = this.group(n), size = x ? n.h : n.w, done = new Set();
+      if (c) {
+        const kids = this.laid(n), p = this.pad(c, x), al = c.v.m_ChildAlignment || 0, side = x ? Math.floor(al / 3) / 2 : (al % 3) / 2, set = (k, at, s) => { done.add(k); if (x) { k.y = at; k.h = s; } else { k.x = at; k.w = s; } };
+        const start = (need) => p[0] + (size - need - p[0] - p[1]) * side;
+        if (c.cls === "GridLayoutGroup") { if (x) this.cells(n, c, kids, done); else for (const k of kids) done.add(k); }
+        else if ((c.cls[0] === "V") !== !!x) for (const k of kids) { const r = this.child(c, k, x), need = clamp(size - p[0] - p[1], r[0], r[2] > 0 ? size : r[1]), ctl = x ? c.v.m_ChildControlHeight : c.v.m_ChildControlWidth; if (ctl) set(k, start(need), need); else set(k, start(need) + (need - k.size[x]) * side, k.size[x]); }
+        else {
+          const a = n.gr.a[x], sp = c.v.m_Spacing || 0, more = size - a[1], t = a[0] === a[1] ? 0 : clamp((size - a[0]) / (a[1] - a[0]), 0, 1); let at = p[0], mul = 0;
+          if (more > 0) { if (!a[2]) at = start(a[1] - p[0] - p[1]); else mul = more / a[2]; }
+          for (const k of c.v.m_ReverseArrangement ? kids.slice().reverse() : kids) { const r = this.child(c, k, x), s = mix(r[0], r[1], t) + r[2] * mul; if (x ? c.v.m_ChildControlHeight : c.v.m_ChildControlWidth) set(k, at, s); else set(k, at + (s - k.size[x]) * side, k.size[x]); at += s + sp; }
+        }
+      }
+      for (const k of n.kids) if (k.seen) { if (!done.has(k)) this.own1(k, x, size); if (k.pre) k.pre(k, x); this.place(k, x); if (k.hook) k.hook(k, x); }
+    }
+    cells(n, c, kids, done) {
+      const v = c.v, [w, h] = V(v.m_CellSize), [sx, sy] = V(v.m_Spacing), px0 = this.pad(c, 0), py = this.pad(c, 1), k = v.m_Constraint || 0, q = v.m_ConstraintCount || 1, al = v.m_ChildAlignment || 0;
+      const cx = k === 1 ? q : k === 2 ? Math.ceil(kids.length / q) : Math.max(1, Math.floor((n.w - px0[0] - px0[1] + sx + 0.001) / (w + sx))), cy = k === 2 ? q : k === 1 ? Math.ceil(kids.length / q) : Math.max(1, Math.floor((n.h - py[0] - py[1] + sy + 0.001) / (h + sy)));
+      const down = v.m_StartAxis === 1, per = down ? cy : cx, ax = down ? clamp(cx, 1, Math.ceil(kids.length / per)) : clamp(cx, 1, kids.length), ay = down ? clamp(cy, 1, kids.length) : clamp(cy, 1, Math.ceil(kids.length / per)), nw = ax * w + (ax - 1) * sx, nh = ay * h + (ay - 1) * sy;
+      const x0 = px0[0] + (n.w - nw - px0[0] - px0[1]) * (al % 3) / 2, y0 = py[0] + (n.h - nh - py[0] - py[1]) * Math.floor(al / 3) / 2, cor = v.m_StartCorner || 0;
+      kids.forEach((m, i) => { let X = down ? Math.floor(i / per) : i % per, Y = down ? i % per : Math.floor(i / per); if (cor % 2) X = ax - 1 - X; if (cor > 1) Y = ay - 1 - Y; m.w = w; m.h = h; m.x = x0 + X * (w + sx); m.y = y0 + Y * (h + sy); done.add(m); this.place(m, 0); });
+    }
+    aspect(n, c) {
+      const r = c.v.m_AspectRatio || 1, m = c.v.m_AspectMode, W = n.up ? n.up.w : n.w, H = n.up ? n.up.h : n.h;
+      if (m === 1) return this.resize(n, 1, n.w / r); if (m === 2) this.resize(n, 0, n.h * r);
+      else { const wide = (m === 3) === (H * r < W); n.w = wide ? H * r : W; n.h = wide ? H : W / r; n.x = W * n.am[0] + n.pos[0] - n.piv[0] * n.w + (n.am[0] === n.aM[0] ? 0 : (W - n.w) * n.piv[0] + n.piv[0] * n.w); n.x = (W - n.w) * n.piv[0]; n.y = (H - n.h) * (1 - n.piv[1]); }
+      for (const k of n.kids) if (k.seen) this.calc(k, 0); this.place(n, 0);
+    }
+    // Lays out a root in a space of w by h points, scaled as its canvas scaler has it.
+    root(n, w, h) {
+      const c = n.get("CanvasScaler"), v = c ? c.v : {}; let k = 1;
+      if (v.m_UiScaleMode === 1) { const r = V(v.m_ReferenceResolution), a = w / (r[0] || w), b = h / (r[1] || h), m = v.m_ScreenMatchMode || 0; k = m === 1 ? Math.min(a, b) : m === 2 ? Math.max(a, b) : 2 ** mix(Math.log2(a), Math.log2(b), v.m_MatchWidthOrHeight || 0); }
+      n.k = k || 1; n.w = w / n.k; n.h = h / n.k; n.x = n.y = 0; n.sc = WHITE.slice(2); n.unit = v.m_ReferencePixelsPerUnit || 100;
+      this.unit = n.unit; this.calc(n, 0); this.place(n, 0); this.calc(n, 1); this.place(n, 1);
+    }
+
+    /* its pictures */
+    picture(c) { const x = c.spr === undefined ? (c.spr = this.b.at(c.from || c.f, c.v.m_Sprite)) : c.spr; return x && x[1].cls === 213 ? this.pictures.sprite(x[0], x[1]) : c.blob || null; }
+    put(c, x) { if (c) { c.spr = x || null; c.blob = null; this.stale(); } }
+    scale(c, s) { return (this.unit || 100) / s.ppu / (c.v.m_Type === 1 || c.v.m_Type === 2 ? (c.v.m_PixelsPerUnitMultiplier || 1) : +true); }
+
+    /* shown: an element for each part seen, kept in step */
+    stale() { if (!this.due) { this.due = true; this.later(() => { this.due = false; this.draw(); }); } }
+    draw() { const [w, h] = this.space(); for (const r of this.roots) { if (r.seen) this.root(r, w, h); this.paint(r, this.box, r.k); } if (this.after) this.after(); }
+    gone(n) { if (n.el) { n.el.remove(); n.el = null; } }
+    paint(n, into, k) {
+      if (k) this.q = k; const P = (x) => px(x * this.q);
+      if (!n.seen) { if (n.el && n.el.parentNode) n.el.remove(); return; }
+      let e = n.el; if (!e) { e = n.el = this.doc.createElement("div"); e.className = "u"; e.$n = n; n.css = ""; }
+      const g = n.graphic === undefined ? (n.graphic = n.comps.find((c) => /^(Image|SVGImageCustom|RawImage|TextMeshPro.*)$/.test(c.cls)) || null) : n.graphic;
+      let s = "left:" + P(n.x) + ";top:" + P(n.y) + ";width:" + P(Math.max(0, n.w)) + ";height:" + P(Math.max(0, n.h));
+      const turn = (n.rot ? "rotate(" + -Math.round(n.rot * 10) / 10 + "deg)" : "") + (n.sc.some((x) => x !== 1) ? "scale(" + n.sc.map((x) => Math.round(x * 1000) / 1000) + ")" : "");
+      if (turn) s += ";transform:" + turn + ";transform-origin:" + n.piv[0] * 100 + "% " + (100 - n.piv[1] * 100) + "%";
+      if (n.alpha !== 1) s += ";opacity:" + n.alpha;
+      const mask = n.comps.find((c) => (c.cls === "RectMask2D" || c.cls === "Mask") && c.on); if (mask) { s += ";overflow:hidden"; if (mask.cls === "Mask" && g && g.on) { const m = this.masked(g); if (m) s += ";" + m; } }
+      if (n.scrolls) s += n.scrolls;
+      if (n.tap) s += ";pointer-events:auto;cursor:pointer";
+      if (n.extra) s += ";" + n.extra;
+      if (n.css !== s) { n.css = s; e.style.cssText = s; }
+      if (e.parentNode !== into) into.appendChild(e);
+      if (g) this.graphic(n, g, e, mask);
+      if (n.holds && n.holds.parentNode !== e) e.appendChild(n.holds);
+      let last = n.gel && n.gel.parentNode === e ? n.gel : null;
+      for (const q of n.kids) { this.paint(q, e, 0); if (q.el && q.el.parentNode === e) { const want = last ? last.nextSibling : e.firstChild; if (q.el !== want) e.insertBefore(q.el, want); last = q.el; } }
+    }
+    graphic(n, g, e, mask) {
+      const P = (x) => px(x * this.q);
+      let x = n.gel; if (!x) { x = n.gel = this.doc.createElement("div"); x.className = "g"; e.insertBefore(x, e.firstChild); n.gcss = n.ghtml = ""; }
+      let s = "", h = ""; const v = g.v, text = /^TextMeshPro/.test(g.cls);
+      if (!g.on || (mask && mask.cls === "Mask" && !mask.v.m_ShowMaskGraphic)) s = "display:none";
+      else if (text) {
+        const st = this.font(g), m = v.m_margin || {}, w = n.w - (m.x || 0) - (m.z || 0), H = n.h - (m.y || 0) - (m.w || 0); let size = v.m_fontSize || 1; h = this.html(g);
+        if (v.m_enableAutoSizing && h) { let lo = v.m_fontSizeMin || 1, hi = v.m_fontSizeMax || size; for (let i = 0; i < 9 && hi - lo > 0.25; i++) { const mid = (lo + hi) / 2, r = this.fit(g, this.wraps(g) ? w : null, mid); if (r[1] <= H + 0.5 && r[0] <= w + 0.5) lo = mid; else hi = mid; } size = lo; }
+        const f = st.h === 2 ? ["center", "center"] : st.h === 4 ? ["flex-end", "right"] : ["flex-start", st.h === 8 ? "justify" : "left"], up = st.v === 512 || st.v === 4096 || st.v === 8192 ? "center" : st.v === 1024 || st.v === 2048 ? "flex-end" : "flex-start", o = v.m_overflowMode || 0;
+        s = "left:" + P(m.x || 0) + ";top:" + P(m.y || 0) + ";width:" + P(w) + ";height:" + P(H) + ";display:flex;flex-direction:column;justify-content:" + up + ";align-items:" + f[0] + ";text-align:" + f[1] + ";color:" + css(this.tinted(g, rgba(v.m_fontColor))) + ";" + this.style(g, size, this.q) + ";white-space:" + (this.wraps(g) ? "pre-wrap" : "pre");
+        const sh = n.comps.find((c) => c.cls === "Shadow" || c.cls === "UIShadow"); if (sh && sh.on) { const d = V(sh.v.m_EffectDistance); s += ";text-shadow:" + P(d[0]) + " " + P(-d[1]) + " " + P(sh.v.m_BlurFactor || 0) + " " + css(rgba(sh.v.m_EffectColor)); }
+        h = h && `<span class="t" style="${o === 1 || o === 3 ? "overflow:hidden;max-height:100%;max-width:100%;text-overflow:" + (o === 1 ? "ellipsis" : "clip") : ""}">${h}</span>`;
+      } else {
+        const c = this.tinted(g, rgba(v.m_Color)), q = g.cls === "RawImage" ? this.raw(g) : this.picture(g), gr = n.comps.find((y) => y.cls === "UIGradient" && y.on);
+        s = "opacity:" + Math.round(c[3] * 1000) / 1000 + ";";
+        if (gr) { const a = css(rgba(gr.v.linearColor1)), b = css(rgba(gr.v.linearColor2)); s += "background:linear-gradient(" + (gr.v.angle || 0) + "deg," + b + "," + a + ")" + (q ? ";" + this.masked(g) : ""); }
+        else if (!q) s += g.cls !== "SVGImageCustom" ? "background:" + css([c[0], c[1], c[2], 1]) : "";
+        else {
+          const u = q.url(c); if (!u && q.wait) q.wait.then(() => this.stale(), () => {});
+          if (u && v.m_Type === 1 && q.border.some((y) => y)) { const z = this.scale(g, q), [l, b, r, t] = q.border; const fit = Math.min(1, n.w / Math.max(1e-6, (l + r) * z), n.h / Math.max(1e-6, (t + b) * z)); s += "border:0 solid transparent;border-image:url(" + u + ") " + [t, r, b, l].join(" ") + (v.m_FillCenter ? " fill" : "") + " / " + [t, r, b, l].map((y) => this.dot(y * z * fit)).join(" ") + " / 0 stretch"; }
+          else if (u) s += "background:url(" + u + ") center / " + (v.m_Type === 2 ? P(q.w * this.scale(g, q)) : v.m_PreserveAspect ? "contain" : "100% 100%") + (v.m_Type === 2 ? " repeat" : " no-repeat");
+          if (v.m_Type === 3) s += this.filled(v);
+        }
+        const sh = n.comps.find((y) => (y.cls === "Shadow" || y.cls === "UIShadow") && y.on); if (sh && c[3]) { const d = V(sh.v.m_EffectDistance); s += ";filter:drop-shadow(" + P(d[0]) + " " + P(-d[1]) + " " + P((sh.v.m_BlurFactor || 0) / 2) + " " + css(rgba(sh.v.m_EffectColor)) + ")"; }
+      }
+      if (n.gcss !== s) { n.gcss = s; x.style.cssText = s; }
+      if (n.ghtml !== h) { n.ghtml = h; x.innerHTML = h; }
+    }
+    raw(g) { const x = this.b.at(g.f, g.v.m_Texture); return g.blob || (x && x[1].cls === 28 ? this.pictures.whole(x[0], x[1]) : null); }
+    // A picture filled in part: a line across or up, or round from an edge.
+    filled(v) {
+      const a = Math.round((v.m_FillAmount == null ? 1 : v.m_FillAmount) * 1000) / 10, o = v.m_FillOrigin || 0;
+      if (!v.m_FillMethod) return ";clip-path:inset(0 " + (o ? 0 : 100 - a) + "% 0 " + (o ? 100 - a : 0) + "%)";
+      if (v.m_FillMethod === 1) return ";clip-path:inset(" + (o ? 0 : 100 - a) + "% 0 " + (o ? 100 - a : 0) + "% 0)";
+      if (a >= 100) return ""; const from = [180, 90, 0, 270][o] + (v.m_FillClockwise ? 0 : 360 - a * 3.6), g = "conic-gradient(from " + from + "deg,#000 " + a + "%,transparent 0)"; return ";-webkit-mask:" + g + ";mask:" + g;
+    }
+    masked(g) { const q = this.picture(g); if (!q) return ""; const u = q.url(WHITE); if (!u) { if (q.wait) q.wait.then(() => this.stale(), () => {}); return ""; } const z = this.scale(g, q), [l, b, r, t] = q.border; return g.v.m_Type === 1 && q.border.some((y) => y) ? "-webkit-mask-box-image:url(" + u + ") " + [t, r, b, l].join(" ") + " fill / " + [t, r, b, l].map((y) => this.dot(y * z)).join(" ") + " stretch" : "-webkit-mask:url(" + u + ") center/100% 100% no-repeat;mask:url(" + u + ") center/100% 100% no-repeat"; }
+  }
+  return { UI, Node, index, rgba, css };
+})();
+
+/* ---------- the sounds of a Unity build: Vorbis packets in FMOD's banks, whose decoder's tables are in the engine's own library; written out as Ogg, which the browser plays ---------- */
+const SND = (() => {
+  const table = (f) => Uint32Array.from({ length: 256 }, (_, i) => f(i)), crcT = table((c) => { for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c; }), oggT = table((i) => { let c = i << 24; for (let k = 0; k < 8; k++) c = c < 0 ? 0x04c11db7 ^ (c << 1) : c << 1; return c; });
+  const crc32 = (b) => { let c = -1; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 255] ^ (c >>> 8); return ~c >>> 0; };
+  const HZ = [0, 8000, 11000, 11025, 16000, 22050, 24000, 32000, 44100, 48000];
+  // A bank's one sound: how it is packed (15 for Vorbis, 2 for plain samples), its rate, channels and samples, and which tables it needs.
+  function bank(b) {
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength), u = (p) => v.getUint32(p, true); if (b.length < 0x44 || u(0) !== 0x35425346) return null;
+    let p = u(4) ? 0x3c : 0x40; const q = { codec: u(24), setup: 0 }, start = p + u(12) + u(16), lo = u(p), hi = u(p + 4); p += 8;
+    q.hz = HZ[(lo >>> 1) & 15] || 44100; q.ch = [1, 2, 6, 8][(lo >>> 5) & 3]; q.n = hi >>> 2; q.data = b.subarray(start, start + u(20));
+    for (let more = lo & 1; more && p + 4 <= b.length;) { const w = u(p), n = (w >>> 1) & 0xffffff, k = w >>> 25; p += 4; if (k === 1) q.ch = b[p]; else if (k === 2) q.hz = u(p); else if (k === 11) q.setup = u(p); p += n; more = w & 1; }
+    return q;
+  }
+  // The tables asked for, by their checksums, from the engine's library: a list there gives each one's place, or
+  // the one it is made from, with the few bytes that differ and where they go.
+  function setups(b, want) {
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength), u = (p) => v.getUint32(p, true), w = (p) => Number(v.getBigUint64(p, true)), out = {}, segs = [], at = new Map(); if (u(0) !== 0x464c457f || b[4] !== 2) return out;
+    for (let i = 0, p = w(32); i < v.getUint16(56, true); i++, p += 56) segs.push({ k: u(p), off: w(p + 8), va: w(p + 16), n: w(p + 32) });
+    const file = (a) => { const s = segs.find((x) => x.k === 1 && a >= x.va && a < x.va + x.n); return s ? a - s.va + s.off : -1; }, addr = (o) => { const s = segs.find((x) => x.k === 1 && o >= x.off && o < x.off + x.n); return s ? o - s.off + s.va : -1; };
+    const dyn = segs.find((x) => x.k === 2), d = {}; if (!dyn) return out; for (let p = dyn.off; p < dyn.off + dyn.n; p += 16) { const k = w(p); if (!k) break; d[k] = w(p + 8); }
+    for (let p = file(d[7]), end = p + (d[8] || 0); p >= 0 && p < end; p += 24) if (u(p + 8) === 1027) at.set(w(p), w(p + 16));
+    const list = new Uint32Array(b.buffer, b.byteOffset, b.length >> 2);
+    for (const c of want) for (let i = list.indexOf(c); i >= 0; i = list.indexOf(c, i + 1)) {
+      const o = i * 4, n = u(o - 4), a = addr(o), part = file(at.get(a - 12) ?? -1); if (n > 65536 || part < 0) continue;
+      const base = at.has(a + 4) ? file(at.get(a + 4)) : -1; let q;
+      if (base < 0) q = b.slice(part, part + n); else { const h = u(o + 12), m = u(o + 16); if (h + m > n) continue; q = b.slice(base, base + n); q.set(b.subarray(part, part + m), h); }
+      if (crc32(q) === c) { out[c] = q; break; }
+    }
+    return out;
+  }
+  // The kinds of packet, true for a long one. The tables end with them, so they are read backwards.
+  function longs(b) {
+    let e = b.length * 8 - 1; const bit = (i) => (b[i >> 3] >> (i & 7)) & 1, num = (i, n) => { let x = 0; for (let k = 0; k < n; k++) x |= bit(i + k) << k; return x; }; while (e > 0 && !bit(e)) e--;
+    let best = null; const l = []; while (e > 100 && l.length < 64) { e -= 41; if (num(e + 1, 16) || num(e + 17, 16)) break; l.unshift(bit(e)); if (num(e - 6, 6) === l.length - 1) best = l.slice(); }
+    return best;
+  }
+  // The same packets in Ogg's pages, with the three heads a decoder asks for.
+  function ogg(q, setup) {
+    const flags = longs(setup); if (!flags) return null; const mask = (2 << (32 - Math.clz32(flags.length - 1))) - 2, id = new Uint8Array(30), dv = new DataView(id.buffer), word = [118, 111, 114, 98, 105, 115]; id.set([1, ...word]); id[11] = q.ch; dv.setUint32(12, q.hz, true); id[28] = 0xb8; id[29] = 1;
+    const note = new Uint8Array(16); note.set([3, ...word]); note[15] = 1; const pages = []; let seq = 0;
+    const page = (ps, gr, kind) => {
+      const lace = []; for (const p of ps) { let n = p.length; for (; n >= 255; n -= 255) lace.push(255); lace.push(n); } const n = ps.reduce((a, p) => a + p.length, 0), o = new Uint8Array(27 + lace.length + n), h = new DataView(o.buffer);
+      o.set([79, 103, 103, 83, 0, kind]); h.setUint32(6, gr >>> 0, true); h.setUint32(10, Math.floor(gr / 2 ** 32), true); h.setUint32(14, 1, true); h.setUint32(18, seq++, true); o[26] = lace.length; o.set(lace, 27); let at = 27 + lace.length; for (const p of ps) { o.set(p, at); at += p.length; }
+      let c = 0; for (let i = 0; i < o.length; i++) c = (c << 8) ^ oggT[((c >>> 24) ^ o[i]) & 255]; h.setUint32(22, c >>> 0, true); pages.push(o);
+    };
+    page([id], 0, 2); page([note, setup], 0, 0); const d = q.data; let run = [], laces = 0, gr = 0, was = 0, p = 0;
+    while (p + 2 <= d.length) {
+      const n = d[p] | (d[p + 1] << 8); if (!n || n === 0xffff || p + 2 + n > d.length) break; const x = d.subarray(p + 2, p + 2 + n); p += 2 + n; if (x[0] & 1) continue;
+      const size = flags[(x[0] & mask) >> 1] ? 2048 : 256, need = Math.floor(n / 255) + 1; if (laces + need > 255 || laces > 40) { page(run, gr, 0); run = []; laces = 0; }
+      if (was) gr += (was + size) >> 2; was = size; run.push(x); laces += need;
+    }
+    page(run, Math.min(gr, q.n || gr), 4); return pages;
+  }
+  // A clip of file f: where its bank is, and how long it plays.
+  function clip(f, o) { const c = f.cur(o); const q = {}; c.str(); c.i32(); c.i32(); c.i32(); c.i32(); q.s = c.f32(); c.u8(); c.align(); c.i32(); c.u8(); c.u8(); c.u8(); c.align(); q.file = c.str(); q.at = Number(c.i64()); q.n = Number(c.i64()); return q; }
+  return { bank, setups, ogg, clip, crc32 };
+})();
+
+// A game's sounds as they are played: short ones kept, long ones read when they are asked for.
+class UniSounds {
+  constructor(b, tables) { this.b = b; this.tables = tables; this.kept = new Map(); this.on = new Set(); this.ac = null; }
+  wake() { if (!this.ac && typeof AudioContext !== "undefined") this.ac = new AudioContext(); if (this.ac && this.ac.state === "suspended") this.ac.resume().catch(() => {}); }
+  async samples(x) {
+    const k = x[0].name + ":" + x[1].id; if (this.kept.has(k)) return this.kept.get(k); const c = SND.clip(x[0], x[1]), ac = this.ac; if (!c.n || !ac) return null;
+    const q = SND.bank(await this.b.bytes(c.file, c.at, c.n)); let a = null; if (!q) return null;
+    if (q.codec === 2) { const n = Math.floor(q.data.length / 2 / q.ch), v = new DataView(q.data.buffer, q.data.byteOffset, q.data.length); a = ac.createBuffer(q.ch, Math.max(n, 1), q.hz); for (let j = 0; j < q.ch; j++) { const o = a.getChannelData(j); for (let i = 0; i < n; i++) o[i] = v.getInt16(2 * (i * q.ch + j), true) / 32768; } }
+    else if (q.codec === 15 && this.tables[q.setup]) { const o = SND.ogg(q, this.tables[q.setup]); if (o) a = await ac.decodeAudioData(await new Blob(o).arrayBuffer()); }
+    if (a && a.duration < 8) this.kept.set(k, a); return a;
+  }
+  // Plays clip x: {stop(), pause(), go(), at()}, or null if this browser has no way to. o.done runs after the last of it.
+  async play(x, o = {}) {
+    if (!x || !this.ac || this.ac.state !== "running") return null; let a; try { a = await this.samples(x); } catch (e) { return null; } if (!a || !this.ac) return null;
+    const ac = this.ac, gain = ac.createGain(); gain.gain.value = o.vol == null ? 1 : o.vol; gain.connect(ac.destination); let src = null, from = 0, off = 0;
+    const h = { s: a.duration, going: false, at: () => Math.min(a.duration, h.going ? off + ac.currentTime - from : off), go: () => { if (h.going) return; src = ac.createBufferSource(); src.buffer = a; src.loop = !!o.loop; src.connect(gain); from = ac.currentTime; const me = src; src.onended = () => { if (src === me && h.going) { h.going = false; off = 0; this.on.delete(h); if (o.done) o.done(); } }; src.start(0, off); h.going = true; this.on.add(h); }, pause: () => { if (!h.going) return; off = h.at(); h.going = false; const s = src; src = null; s.stop(); }, stop: () => { h.pause(); this.on.delete(h); gain.disconnect(); } };
+    h.go(); return h;
+  }
+  quiet() { for (const h of [...this.on]) h.stop(); }
+  close() { this.quiet(); this.kept.clear(); if (this.ac) this.ac.close().catch(() => {}); this.ac = null; }
+}
+
+/* ---------- a chat game made with Unity (its story a graph of nodes), started and kept by the player ---------- */
+const UNI_PATH = /(?:^|\/)assets\/(?:bin\/Data\/(data\.unity3d|[^/]+\.resource|Managed\/Metadata\/global-metadata\.dat)|(.+\.mp4))$/, UNI_CODE = /(?:^|\/)lib\/arm64-v8a\/lib(il2cpp|unity)\.so$/, UNI_MEDIA = /(?:^|\/)media\/([^/]+\/.+\.mp4)$/i; // (the last: the folder of videos the app downloads)
+const UNI_SCREENS = new Set(["GameUI", "ContactOverviewUI", "SingleChatUI", "GroupChatUI", "ChatPoolManager", "OverviewPoolManager", "DecissionPoolManager", "PhoneCallUI", "InspectingMediaUI", "InspectingProfileUI", "MediaProfilContentManager", "PlayerProfileUI"]);
+const UC = { on: false };
+const uniLangs = (names) => names.map((n) => /^uni\/lang\/(.+)\.json$/.exec(n)).filter(Boolean).map((m) => m[1]);
+// The files kept of such a game: its data, with what is read of it once, so that opening it again needs neither
+// its program nor its chapters: the story as a graph, the texts of each language, and how each of its scripts'
+// classes lays out its fields. null for another Unity game.
+async function uniSelect(cands, progress) {
+  const own = cands.filter((c) => c.cls === "uni").sort((a, b) => a.depth - b.depth), one = (n) => own.find((c) => c.name === n), data = one("uni/data.unity3d"); if (!data) return null;
+  const files = new Map(), keep = (name, blob) => files.set(name, { name, path: name, blob }), json = (x) => new Blob([JSON.stringify(x)], { type: "application/json" });
+  let blob, b;
+  try { blob = await data.get(); b = await UNI.Build.open(new Map([["data.unity3d", blob]])); const f = await b.load("globalgamemanagers.assets"); if (!f.objects.some((o) => o.cls === 115 && f.cur(o).str() === "GameChapterPrefabManager")) return null; } catch (e) { return null; }
+  keep("uni/data.unity3d", blob);
+  const code = one("uni/libil2cpp.so"), meta = one("uni/Managed/Metadata/global-metadata.dat"); if (!code || !meta) return files; // (said by validate)
+  progress("Reading the game's data …");
+  const im = await IL2.Image.open(await code.get(), new Uint8Array(await (await meta.get()).arrayBuffer())), L = new IL2.Layouts(im), nodes = {}, lines = {}, id = (s) => s.cls + "|" + s.ns + "|" + s.asm;
+  const lay = (s) => { const k = id(s); return k in nodes ? nodes[k] : (nodes[k] = L.script(s)); };
+  for (const n of b.list()) await b.load(n);
+  progress("Reading the story …"); await new Promise((r) => setTimeout(r));
+  const game = new NODES.Reader(b, lay).read(), set = NODES.tables(b, lay), langs = NODES.languages(set); let scene = "", most = 0;
+  for (const n of b.list()) { const f = b.file(n), has = new Set(); for (const o of f.objects) if (o.cls === 114) { const s = b.script(f, f.mono(o).script); if (!s) continue; const k = id(s); if (!(k in lines)) { lines[k] = L.line(s); try { lay(s); } catch (e) { nodes[k] = null; } } if (UNI_SCREENS.has(s.cls)) has.add(s.cls); } if (has.size > most) { most = has.size; scene = n; } } // (the scene with most of the chat's screens)
+  if (most < UNI_SCREENS.size) throw new Error("The package lacks some of this game's chat screens, or has them in another shape. The player can't show the game.");
+  let pkg = ""; const man = cands.filter((c) => c.cls === "res" && c.path === "AndroidManifest.xml").sort((a, c) => a.depth - c.depth)[0];
+  if (man) { try { const x = readAxml(await (await man.get()).arrayBuffer()); pkg = x && x.a.package && x.a.package.s || ""; } catch (e) { /* told apart by its story */ } }
+  keep("uni/story.json", json({ v: 1, pkg: pkg || fnv(JSON.stringify(game.episodes[0])).toString(36), scene, game, nodes, lines }));
+  for (const [c, raw, name] of langs) keep("uni/lang/" + c + ".json", json({ name, ...NODES.texts(set, raw) }));
+  progress("Reading the sounds …"); await new Promise((r) => setTimeout(r));
+  const lib = one("uni/libunity.so"), need = new Set(), here = new Set(own.map((c) => c.name.slice(4)));
+  for (const c of own) if (c.name.endsWith(".resource")) { progress("Unpacking " + baseName(c.path) + " …"); keep(c.name, await c.get()); b.fs.set(c.name.slice(4), files.get(c.name).blob); }
+  if (lib) { try {
+    for (const n of b.list()) { const f = b.file(n); for (const o of f.objects) if (o.cls === 83) { const c = SND.clip(f, o); if (!c.n || !here.has(c.file)) continue; const q = SND.bank(await b.bytes(c.file, c.at, Math.min(c.n, 4096))); if (q && q.setup) need.add(q.setup); } }
+    const got = need.size ? SND.setups(new Uint8Array(await (await lib.get()).arrayBuffer()), need) : {}; keep("uni/sounds.json", json(Object.fromEntries(Object.entries(got).map(([k, x]) => [k, Array.from(x)]))));
+  } catch (e) { console.warn("sounds:", e && e.message); } } // (the game is silent then)
+  for (const c of own) if (!files.has(c.name) && c !== code && c !== meta && c !== lib) { progress("Unpacking " + baseName(c.path) + " …"); keep(c.name, await c.get()); }
+  return files;
+}
+
+/* its pictures and fonts, read from its files when they are first shown */
+class UniPictures {
+  constructor(b, lang, done) { this.b = b; this.lang = lang; this.done = done; this.made = new Map(); this.fonts = new Map(); this.urls = []; this.queue = Promise.resolve(); }
+  link(blob) { const u = URL.createObjectURL(blob); this.urls.push(u); return u; }
+  stop() { for (const u of this.urls) URL.revokeObjectURL(u); for (const f of this.fonts.values()) if (f && f.face) document.fonts.delete(f.face); this.made.clear(); }
+  emoji(s) { return s; }
+  sprite(f, o) {
+    const k = f.name + ":" + o.id; let q = this.made.get(k); if (q) return q;
+    let s; try { s = PIX.sprite(f, o); } catch (e) { return null; }
+    const x = s.tex.id ? this.b.at(f, s.tex) : null; if (!x && !s.count) return null;
+    q = x ? this.shown({ w: s.w, h: s.h, border: s.border, ppu: s.ppu }, () => PIX.part(this.b, x[0], x[1], s.part)) : { w: s.w, h: s.h, border: s.border, ppu: s.ppu, tints: new Map(), url: (c) => { const t = c.slice(0, 3).join(); if (!q.tints.has(t)) q.tints.set(t, this.link(new Blob([PIX.drawing(s, [c[0], c[1], c[2], 1])], { type: "image/svg+xml" }))); return q.tints.get(t); } };
+    this.made.set(k, q); return q;
+  }
+  whole(f, o) { const k = f.name + ":" + o.id; let q = this.made.get(k); if (!q) { const t = PIX.texture(f, o); this.made.set(k, (q = t.w && t.h ? this.shown({ w: t.w, h: t.h, border: [0, 0, 0, 0], ppu: 100 }, () => PIX.part(this.b, f, o, null)) : null)); } return q; }
+  // A picture of pixels: read once, one after the other, and coloured as asked.
+  shown(q, read) {
+    q.tints = new Map(); q.wait = null;
+    q.url = (c) => {
+      const t = c.slice(0, 3).join(); if (q.tints.has(t)) return q.tints.get(t);
+      q.tints.set(t, null);
+      const go = async () => {
+        const p = await read(); if (!p) return; const plain = Math.min(c[0], c[1], c[2]) >= 1, d = p.px; if (!plain) for (let i = 0; i < d.length; i += 4) { d[i] *= c[0]; d[i + 1] *= c[1]; d[i + 2] *= c[2]; }
+        const cv = document.createElement("canvas"); cv.width = p.w; cv.height = p.h; cv.getContext("2d").putImageData(new ImageData(d, p.w, p.h), 0, 0);
+        const blob = await new Promise((r) => cv.toBlob(r, p.solid && p.w * p.h > 40000 ? "image/jpeg" : "image/png", 0.92)); cv.width = cv.height = 0; if (blob) q.tints.set(t, this.link(blob));
+      };
+      q.wait = this.queue = this.queue.then(go).catch(() => {}); return null;
+    };
+    return q;
+  }
+  // The family of a font asset: the font file it was made from. Those of other scripts, which are large, are read only for a language that needs them.
+  font(f, v, name, main) {
+    const x = this.b.at(f, v.m_SourceFontFile); if (!x || x[1].cls !== 128) return null; const k = x[0].name + ":" + x[1].id; let q = this.fonts.get(k); if (q !== undefined) return q && q.name;
+    const c = x[0].cur(x[1]); c.str(); c.f32(); c.ptr(); c.f32(); c.ptr(); c.skip(20); let d = null; if (!c.i32() && !c.i32()) { c.f32(); d = c.bytes(); } // (no pictures of its letters kept beside it)
+    if (!d || d.length < 1000 || (d.length > 2e6 && !main && !/^(ja|ko|zh|ar|he|th)/.test(this.lang))) { this.fonts.set(k, null); return null; }
+    q = { name: "uni" + this.fonts.size, face: new FontFace("uni" + this.fonts.size, d.slice()) }; this.fonts.set(k, q); document.fonts.add(q.face); q.face.load().then(() => this.done(), () => {}); return q.name;
+  }
+}
+
+// Videos of the folder the app downloads, dropped once the game is open: kept with its files.
+async function uniVideos(cands) {
+  let n = 0; for (const c of cands) { const f = { name: c.name, path: c.path, blob: await c.get() }; UC.files.set(c.name, f); n++; try { await dbRun("files", "readwrite", (s) => { s.put(f, c.name); }); } catch (e) { toast("The videos do not all fit in this browser's storage; they play until the page is closed."); for (const d of cands.slice(n)) UC.files.set(d.name, { name: d.name, path: d.path, blob: await d.get() }); break; } }
+  toast((cands.length === 1 ? "A video" : cands.length + " videos") + " added.", true); $("#start").hidden = true; uniShow();
+}
+
+async function startUni(files, stored) {
+  netStop(); uniStop(); if (SC.on) scnReset();
+  E = null; clearTimeout(G.timer);
+  const st = JSON.parse(await files.get("uni/story.json").blob.text());
+  G.files = new Map(); G.scn = G.twee = false; G.app = null; G.langs = []; G.strings = {}; G.gameId = "uni:" + st.pkg; G.title = null;
+  setupStyles({ story: { default: true, alignment: "left" } }); await setupAssets(); applySkin();
+  const fs = new Map(); for (const [n, f] of files) if (/^uni\/[^/]+\.(unity3d|resource)$/.test(n)) fs.set(n.slice(4), f.blob);
+  const b = await UNI.Build.open(fs), chapters = new Set(st.chapters || []);
+  for (const n of b.list()) if (!chapters.has(n) && (n === st.scene || !/^level\d+$/.test(n))) await b.load(n);
+  Object.assign(UC, { files, st, b, key: "uni:" + st.pkg, langs: uniLangs([...files.keys()]), lay: (s) => st.nodes[s.cls + "|" + s.ns + "|" + s.asm], line: (s) => st.lines[s.cls + "|" + s.ns + "|" + s.asm] || [] });
+  UC.tables = {}; const tb = files.get("uni/sounds.json"); if (tb) for (const [k, x] of Object.entries(JSON.parse(await tb.blob.text()))) UC.tables[k] = Uint8Array.from(x);
+  G.langs = UC.langs; let kept = null; try { kept = await kvGet(UC.key); } catch (e) { toast("This browser would not store the progress; it will be lost when the page is closed."); }
+  await uniStart(kept, kept && kept.lang);
+  if (!stored) {
+    try { await storeFiles(files); }
+    catch (e) { try { await dbRun("files", "readwrite", (s) => { s.clear(); }); } catch (e2) { /* ignore */ } toast("The files could not be kept in this browser's storage; you will need to drop them again next time.", true); }
+  }
+}
+
+const uniLangName = (l) => (UC.names && UC.names[l]) || netLangName(l);
+async function uniStart(kept, lang) {
+  uniStop(true); UC.snd = new UniSounds(UC.b, UC.tables || {});
+  if (!lang) { const l = (navigator.languages || [navigator.language || "en"]).map((x) => netCode(String(x).split("-")[0])).find((x) => UC.langs.includes(x)); lang = l || "en"; }
+  if (!UC.langs.includes(lang)) lang = UC.langs[0];
+  const t = JSON.parse(await UC.files.get("uni/lang/" + lang + ".json").blob.text()); UC.lang = lang; UC.term = NODES.lookup(t); document.documentElement.lang = lang;
+  UC.E = new NODES.Engine(UC.st.game, { text: UC.term, lang, now: new Date(), live: true });
+  const S = (UC.S = kept || { v: 1, s: undefined, now: 0, at: Date.now(), log: {}, read: {}, talk: {}, pics: {}, prof: {}, state: {} }); S.lang = lang;
+  const P = (UC.P = UC.E.play(S.s)); if (S.s) { P.now = P.last = S.now; UC.from = S.at - S.now; } else { UC.from = Date.now(); P.begin(); }
+  S.s = P.s; UC.on = true; UC.view = { at: "list" }; UC.shut = false;
+  uniScreen(); $("#start").hidden = true; $("#app").hidden = true; uniTick(); uniShow();
+}
+function uniStop(again) {
+  if (UC.on) uniKeep(true);
+  UC.on = false; clearTimeout(UC.timer); clearTimeout(UC.saver); UC.saver = 0; uniQuiet();
+  if (UC.pics) UC.pics.stop(); if (UC.snd) UC.snd.close(); UC.snd = null; if (UC.box) UC.box.remove(); Object.assign(UC, { pics: null, box: null, ui: null, P: null, E: null, S: null, L: null, call: null, note: null, look: null, noted: null, shelf: null, shelved: null, over: 0, overH: 0 });
+  if (!again) Object.assign(UC, { files: null, st: null, b: null });
+}
+// The game goes on in real time, also while the page is closed, as a phone's messages do.
+const uniNow = () => Date.now() - UC.from;
+function uniKeep(now) {
+  if (!UC.on) return; clearTimeout(UC.saver); const put = () => { UC.saver = 0; if (!UC.on) return; const S = UC.S; S.s = UC.P.s; S.now = UC.P.now; S.at = UC.from + UC.P.now; kvSet(UC.key, S).catch(() => {}); };
+  if (now) put(); else UC.saver = setTimeout(put, 400);
+}
+function uniTick() {
+  if (!UC.on) return; clearTimeout(UC.timer); const P = UC.P, now = uniNow(); let n = 0, dirty = false;
+  for (;;) {
+    if (UC.call) break; // (a call is on: the story goes on after it)
+    const p = P.next();
+    if (!p) { if (!P.offers().length && !P.s.d) { if (P.release()) { dirty = true; uniLines(); continue; } } break; }
+    if (p.due > now || ++n > 5000) break;
+    dirty = true; const end = P.step(p); uniLines();
+    if (end) { if (P.chapter()) { UC.S.s = P.s; P.begin(); uniChapter(); } else uniEnd(); }
+  }
+  if (dirty) uniKeep();
+  const p = P.next(); uniDraw();
+  if (p && !UC.call) { const [, typing] = P.times(p, P.node(p.q[0].n)), t = uniNow(), at = P.s.p.filter((q) => q.q.length).map((q) => { const ty = P.times(q, P.node(q.q[0].n))[1]; return q.due - ty > t ? q.due - ty : q.due; }).reduce((a, c) => Math.min(a, c)); void typing; UC.timer = setTimeout(uniTick, Math.max(15, Math.min(at - t, 3600e3))); }
+}
+// What has come: put in its chat, kept, and announced.
+function uniLines() {
+  const P = UC.P, S = UC.S, l = P.lines; P.lines = [];
+  for (const x of l) {
+    if (x.status !== undefined) { if (x.who >= 0) S.state[x.who] = x.status; continue; }
+    const k = (x.ev && x.ev.path >= 0 ? UC.E.key(P.ep, x.ev.path) : x.k) || "", e = { say: x.words == null ? "" : x.words, at: UC.from + x.at }; if (x.who != null && !x.sys) e.w = x.who;
+    if (x.media) { e.m = UC.st.game.media.indexOf(x.media); if (x.media.kind === "profile" && x.profile == null && x.who >= 0) { /* a picture sent */ } }
+    if (x.pic) e.p = x.pic; if (x.me) e.me = 1;
+    if (x.sys) e.v = x.call ? "call" : x.skip ? "skip" : x.wrong ? "wrong" : x.ev ? (x.ev.kind === "system" ? x.ev.arg : x.ev.kind) : "note";
+    if (x.ev && x.ev.kind === "groupName") S.talk[k] = { ...S.talk[k], name: P.text(P.ep.names[x.ev.arg]) };
+    if (x.profile != null) { uniProfile(x); continue; }
+    if (!k) { (S.hold || (S.hold = [])).push(e); continue; } // (of no chat: put in the next that goes on)
+    for (const h of S.hold || []) uniPut(k, h); S.hold = null;
+    uniPut(k, e);
+    if (x.call) { S.log[k][S.log[k].length - 1].m = UC.st.game.media.indexOf(x.call); if (!document.hidden && UC.V && UC.V.phone && Date.now() - e.at < 60000 && $("#start").hidden) uniCallStarts(x, k); }
+  }
+}
+function uniPut(k, e) {
+  const S = UC.S, P = UC.P, c = P.ep.chats.get(k), q = S.talk[k] || (S.talk[k] = {}); if (c) { q.g = q.g || c.group; q.h = q.h || c.hidden; if (!(q.w >= 0) || q.g !== true) q.w = c.partner >= 0 ? c.partner : q.w; if (c.partners.length) q.all = c.partners; }
+  if (e.w >= 0 && !(q.said || []).includes(e.w)) (q.said || (q.said = [])).push(e.w);
+  (S.log[k] || (S.log[k] = [])).push(e); if (UC.view.at === "chat" && UC.view.k === k && !document.hidden) { S.read[k] = S.log[k].length; if (UC.ui && !e.v && Date.now() - e.at < 5000) uniSound(e.me ? "MSGSend" : "MSGReceive"); } else if (!e.me && e.v !== "skip" && UC.ui) UC.note = { k, e, till: Date.now() + 1000 * UC.stay };
+}
+function uniProfile(x) {
+  const S = UC.S, m = x.media, w = x.profile; if (!(w >= 0)) return; const q = S.prof[w] || (S.prof[w] = []); q.push(UC.st.game.media.indexOf(m));
+  if (m.kind === "profile" && x.pic) S.pics[w] = x.pic; if (UC.ui && Date.now() - UC.from - x.at < 60000) UC.note = { w, m, till: Date.now() + 1000 * UC.stay };
+}
+function uniChapter() { uniSound("EpisodeComplete"); toast("Chapter " + (UC.P.s.e + 1), true); }
+function uniEnd() { toast("The story is over. The player's menu can start it again.", true); }
+function uniTake(o, words) { const P = UC.P; uniTick(); P.now = Math.max(P.now, uniNow()); if (o.kind === "reply" || o.kind === "look" || o.kind === "leave") uniPut(o.p.k, { me: 1, say: words, at: Date.now() }); P.take(o); UC.answers = false; uniLines(); uniKeep(); uniTick(); }
+
+
+/* its screens: the game's own, from its main scene */
+const uniText = (term) => { const t = UC.term(term); return t == null ? "" : UC.P.clean(t); };
+function uniScreen() {
+  const box = (UC.box = el("div")); box.id = "uni"; document.body.insertBefore(box, $("#menu"));
+  const probe = el("div", "probe"); box.appendChild(probe); const frame = (UC.frame = el("div", "frame")); box.appendChild(frame);
+  const pics = (UC.pics = new UniPictures(UC.b, UC.lang, () => { ui.sizes.clear(); ui.stale(); }));
+  const ui = (UC.ui = new UGUI.UI({ b: UC.b, lay: UC.lay, line: UC.line, pictures: pics, doc: document, dpr: devicePixelRatio || 1, box: frame, later: (f) => requestAnimationFrame(f), space: () => [frame.clientWidth, frame.clientHeight],
+    measure(html, style, w) { probe.style.cssText = style + ";white-space:" + (w == null ? "pre" : "pre-wrap") + ";width:" + (w == null ? "max-content" : Math.max(0, w) + "px"); probe.innerHTML = html; const r = probe.getBoundingClientRect(); if (w == null) return [r.width, r.height]; return [Math.min(w, r.width), r.height]; } }));
+  uniSize();
+  // the main scene's roots that hold the screens, what lies behind them, and the note of a new message
+  const f = UC.b.file(UC.st.scene), x = UGUI.index(f), top = (id) => { let t = x.go.get(id).tr; while (x.tr.get(t.up)) t = x.tr.get(t.up); return t.go; }, find = (cls) => { for (const o of f.objects) if (o.cls === 114) { const m = f.mono(o), s = UC.b.script(f, m.script); if (s && s.cls === cls) return { cls, f, go: m.go.id, v: IL2.decode(UC.lay(s), m.c), n: { own: new Map() } }; } return null; };
+  const V = (UC.V = {}); for (const [k, cls] of [["game", "GameUI"], ["list", "ContactOverviewUI"], ["one", "SingleChatUI"], ["group", "GroupChatUI"], ["bubbles", "ChatPoolManager"], ["rows", "OverviewPoolManager"], ["words", "DecissionPoolManager"], ["theme", "ThemeTemplateGameHandler"], ["phone", "PhoneCallUI"], ["ring", "PhoneCallState"], ["media", "InspectingMediaUI"], ["who", "InspectingProfileUI"], ["shelf", "MediaProfilContentManager"], ["note", "OverlayNotationHandler"], ["subs", "SubtitleHandler"], ["sound", "GameSound"], ["own", "PlayerProfileUI"]]) V[k] = find(cls);
+  if (V.theme) ui.theme = uniTheme(ui, V.theme);
+  const goOf = (c, p) => { const o = f.byId.get(p.id); return o.cls === 1 ? o.id : o.cls === 114 ? f.mono(o).go.id : f.cur(o).ptr().id; };
+  const ids = [top(goOf(V.game, V.game.v.mainCanvas))], note = V.game.v.overlayNotification; if (note && note.id) ids.push(top(goOf(V.game, note))); if (V.subs) ids.push(top(V.subs.go));
+  for (const o of f.objects) if (o.cls === 114) { const m = f.mono(o), s = UC.b.script(f, m.script); if (s && s.cls === "ImageSchemeTarget") { const id = top(m.go.id), g = x.go.get(id); if (!ids.includes(id) && g.comps.some((c) => f.byId.get(c).cls === 223) && f.byId.get(g.comps.find((c) => f.byId.get(c).cls === 223)) && uniByCamera(f, g)) ids.unshift(id); } }
+  ui.roots = ids.map((id) => { const n = ui.make(f, id, ui.own); return n; });
+  for (const r of ui.roots) { ui.dress(r); uniWords(r); uniScroll(r); uniPress(r); }
+  UC.stay = (V.note && V.note.v.stayTime) || 5;
+  // every screen off, the main one on
+  for (const r of ui.roots) uniOff(r);
+  const main = ui.node(V.game, V.game.v.mainCanvas); for (let n = main; n; n = n.up) n.show(true);
+  for (const r of ui.roots) uniOn(r); uniSubs("");
+  const H = (UC.H = ui.ref(V.game, V.game.v.headerManager)); if (H) { ui.node(V.game, V.game.v.headerManager).show(true); if (H.v.headerCanvas) uniOn(ui.node(H, H.v.headerCanvas)); uniTap(H, H.v.backButton, uniBack); uniTap(H, H.v.sectionButton, () => { const v = UC.view; if (v.at === "chat" && !uniMany(v.k)) uniVisit(uniTalk(v.k).w); }); }
+  uniOn(ui.node(V.game, V.game.v.contentCanvas)); uniOn(ui.node(V.game, V.game.v.footerCanvas));
+  const D = (UC.D = ui.ref(V.game, V.game.v.chatFooterManager)); if (D) { ui.node(D, D.v.defaultActiveObject).find("Button").n.tap = () => { UC.answers = true; uniDraw(); }; const x = ui.node(D, D.v.answeringActiveObject), grid = ui.node(D, D.v.targetRectTransform); if (grid) x.pre = (q, y) => { UC.over = 0; if (y) { const more = Math.max(0, grid.pref(1) - q.h); q.h += more; q.y -= more; UC.over = more; } }; } // (the answers are as high as they need, over the chat)
+  frame.addEventListener("click", (e) => { for (let q = e.target; q && q !== frame; q = q.parentNode) if (q.$n && q.$n.tap) { uniClick(q.$n); q.$n.tap(e); return; } });
+  let held = 0; box.addEventListener("click", () => UC.snd.wake(), true); frame.addEventListener("pointerdown", () => { clearTimeout(held); held = setTimeout(() => { if (UC.on && $("#start").hidden) openMenu(); }, 1100); }); for (const n of ["pointerup", "pointercancel", "scroll"]) frame.addEventListener(n, () => clearTimeout(held), true);
+  frame.addEventListener("contextmenu", (e) => e.preventDefault());
+  UC.L = null; UC.ui.after = uniAfter;
+}
+// (a canvas drawn by a camera, so behind those drawn over all: its picture is the background)
+const uniByCamera = (f, g) => g.comps.some((id) => { const o = f.byId.get(id); if (o.cls !== 223) return false; const c = f.cur(o); c.ptr(); c.u8(); c.align(); return c.i32() === 1; });
+const uniOn = (n) => { for (; n; n = n.up) n.show(true); };
+function uniTap(c, p, f) { const s = UC.ui.ref(c, p), b = s && (s.v.button ? UC.ui.node(s, s.v.button) : s.n); if (b) b.tap = f; }
+// Its texts from its tables, for the language chosen.
+function uniWords(n) {
+  const ui = UC.ui; for (const c of n.comps) { if (c.cls === "Localize") { const l = ui.ref(c, c.v.mLocalizeTarget), t = n.comps.find((x) => /^TextMeshPro/.test(x.cls)) || (l && l.n.comps.find((x) => /^TextMeshPro/.test(x.cls))), s = t && uniText(c.v.mTerm); if (s) ui.say(t, s); } else if (c.cls === "FillableTMPLocalizer" && c.v.useTranslation) { const t = ui.ref(c, c.v.textTarget), s = uniText(c.v.locaReference); if (t && s) ui.say(t, s); } }
+  for (const k of n.kids) uniWords(k);
+}
+// What scrolls does so as the page does.
+function uniScroll(n) {
+  const ui = UC.ui; for (const c of n.all("ScrollRect")) {
+    const see = ui.node(c, c.v.m_Viewport) || c.n, k = ui.node(c, c.v.m_Content); if (!k) continue; see.scrolls = ";overflow:" + (c.v.m_Horizontal ? "auto" : "hidden") + " " + (c.v.m_Vertical ? "auto" : "hidden") + ";pointer-events:auto";
+    k.hook = (q, x) => { const s = x ? see.h : see.w; if (x) { if (q.h > s) q.y = 0; } else if (q.w > s) q.x = 0; };
+  }
+}
+// The colours, pictures and settings of the theme the game starts with, over its plain ones.
+function uniTheme(ui, h) {
+  const out = new Map(); for (const p of [h.v.defaultSettings, h.v.currentRealTemplate]) { const a = ui.asset(h, p); if (!a) continue; for (const l of ["colorTargets", "imageTargets", "compTargets"]) for (const q of a.v[l] || []) { const k = ui.key(a, q.callReference), v = q.target; if (k && v && (l === "colorTargets" || v.id)) out.set(k, { f: a.f, v }); } }
+  return out;
+}
+// Turns off each screen of the scene that its own code turns on.
+function uniOff(n) { if (n.comps.some((c) => /(UI|Manager)$/.test(c.cls) && c.cls !== "CanvasManager" && c.cls !== "GameUI")) { /* (its own) */ } if (n.get("CanvasManager") && n.up) n.show(false); for (const k of n.kids) uniOff(k); }
+
+function uniPic(p) { const x = p && UC.b.at({ name: p[0], ext: [p[0]] }, { f: 1, id: p[2] }); return x || null; }
+const uniIcon = (w) => { const p = UC.st.game.people[w]; return uniPic(UC.S.pics[w] || (p && p.icon)); };
+const uniName = (w) => UC.P.name(w);
+const uniClock = (t) => { const d = new Date(t); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+const uniTalk = (k) => UC.S.talk[k] || {};
+const uniMany = (k) => uniTalk(k).g || uniTalk(k).h;
+function uniTitle(k) { const q = uniTalk(k); return q.name || (q.h ? uniMembers(k) : q.g ? uniText(UC.V.group && UC.V.group.v.header) || uniMembers(k) : uniName(q.w)) || "\u2026"; }
+// Who is in a chat of several: those the story names for it, and all who have written in it.
+const uniIn = (k) => [...new Set([...(uniTalk(k).all || []), ...(uniTalk(k).h ? [] : uniTalk(k).said || [])])].filter((w) => w >= 0);
+const uniMembers = (k) => uniIn(k).map(uniName).filter(Boolean).join(", ");
+const uniOffers = () => { const o = UC.P.offers(); return o; };
+const uniUnread = (k) => (UC.S.log[k] || []).slice(UC.S.read[k] || 0).filter((e) => !e.me).length;
+const uniTyping = (k) => { const p = UC.P.s.p.find((q) => q.k === k); if (!p || !p.q.length) return -1; const n = UC.P.node(p.q[0].n), t = uniNow(); if (n.kind !== "chat" || n.who < 0) return -1; return t >= p.due - UC.P.times(p, n)[1] ? n.who : -1; };
+
+function uniDraw() {
+  if (!UC.on || !UC.ui) return; const { ui, V, H, D, S, view } = UC, g = V.game, chat = view.at === "chat" || (view.at === "profile" && !!view.from && view.from.at === "chat"), k = chat && view.at !== "chat" ? view.from.k : view.k, q0 = chat && uniTalk(k), w0 = chat && !uniMany(k) ? q0.w : -1;
+  const lc = ui.node(V.list, V.list.v.mainCanvas), cc = ui.node(V.one, V.one.v.mainCanvas);
+  for (const q of ["contentCanvas", "footerCanvas", "headerManager"]) { const n = ui.node(g, g.v[q]); if (n) n.show(!UC.call); } // (a call has the screen to itself)
+  if (lc) lc.show(!chat); if (cc) cc.show(chat);
+  const nav = ui.node(g, g.v.mainFooterCanvas); if (nav) nav.show(!chat);
+  if (H) {
+    const set = (f, t) => ui.say(ui.ref(H, H.v[f]), t), see = (f, y) => { const c = ui.ref(H, H.v[f]), n = c && (c.n || c); if (n) (c.v && c.v.button ? ui.node(c, c.v.button) || n : n).show(y); };
+    set("clock", uniClock(Date.now())); set("sectionHeader", view.at === "profile" ? "" : chat ? uniTitle(k) : uniText(V.list.v.header));
+    set("sectionSubTitle", view.at === "profile" ? "" : chat ? (uniMany(k) ? (q0.name || q0.g ? uniMembers(k) : "") : uniText(uniState(w0))) : uniText(V.list.v.subTitle));
+    const n = Object.keys(S.log).reduce((a, q) => a + uniUnread(q), 0); see("newMessages", n > 0); set("numberOfNewMessages", String(n)); see("backButton", chat || view.at !== "list"); see("sectionButton", w0 >= 0 && !!V.who && view.at === "chat"); { const c = ui.ref(H, H.v.sectionButton), a = V.one.v.sectionButtonImage, x = w0 >= 0 && c && a && UC.b.at(V.one.f, a), im = x && ((c.v.image && ui.ref(c, c.v.image)) || (c.n || c).find("Image") || (c.n || c).find("SVGImageCustom")); if (im && im.spr !== x) ui.put(im, x); } see("additionalHeaderButton", false); set("coinInfo", "");
+  }
+  if (chat) uniChat(k); else uniList();
+  if (D) {
+    const o = chat ? uniOffers().filter((x) => x.p.k === k) : [], n = ui.node(D, D.v.targetCanvas); n.show(chat); ui.node(D, D.v.defaultActiveObject).show(!(UC.answers && o.length)); ui.node(D, D.v.answeringActiveObject).show(!!(UC.answers && o.length));
+    { const w = ui.node(D, D.v.answerCursor); if (w) w.show(o.length > 0); } if (!o.length) UC.answers = false; if (o.length) uniAnswers(o); for (const q of ["timedAnswerCircle", "timedAnswerDetailCircle"]) { const m = ui.node(D, D.v[q]); if (m) m.show(false); }
+  }
+  uniProfileDraw(view.at === "profile" ? view.w : -1); uniCallDraw(); uniNote(); ui.stale();
+}
+function uniState(w) { const s = UC.S.state[w]; return s || ""; }
+
+// The chats, the one with the newest message first.
+function uniList() {
+  const { ui, V, S } = UC, home = uniHome(V.rows, "single"), had = home.rows || (home.rows = new Map()), names = Object.keys(S.log).filter((k) => S.log[k].length).sort((a, b) => S.log[b][S.log[b].length - 1].at - S.log[a][S.log[a].length - 1].at);
+  for (const [k, c] of had) if (!names.includes(k)) { c.n.drop(); had.delete(k); }
+  const waits = new Set(uniOffers().map((o) => o.p.k));
+  names.forEach((k, i) => {
+    const q = uniTalk(k), kind = q.h && V.rows.v.incognito ? "incognito" : uniMany(k) ? "group" : "single"; let c = had.get(k); if (!c || c.kind !== kind) { if (c) c.n.drop(); c = ui.copy(V.rows, V.rows.v[kind].prefab); c.kind = kind; had.set(k, c); home.add(c.n); uniWords(c.n); const b = c.n.find("Button"); (b ? b.n : c.n).tap = () => uniOpen(k); }
+    home.kids.splice(home.kids.indexOf(c.n), 1); home.kids.splice(home.base + i, 0, c.n);
+    const set = (f, t) => ui.say(ui.ref(c, c.v[f]), t), l = S.log[k], e = l.findLast((x) => x.say || x.m >= 0) || l[l.length - 1], typing = uniTyping(k), n = uniUnread(k);
+    set("headline", uniTitle(k)); set("preview", typing >= 0 ? uniText("Scripted/IsTyping") || "\u2026" : uniShort(e)); set("status", kind === "single" ? uniText(uniState(q.w)) : "");
+    const m = ui.ref(c, c.v.messageCountObject); if (m) m.show(n > 0 || waits.has(k)); set("messageCountText", n ? String(n) : "\u2026");
+    const who = kind === "single" ? [q.w] : uniIn(k); (c.v.profilePicsTargets || []).forEach((p, j) => { const im = ui.ref(c, p); if (!im) return; if (who[j] == null || who[j] < 0) { if (j) im.n.show(false); return; } im.n.show(true); const s = uniIcon(who[j]); if (s && im.pw !== s[1].id) { im.pw = s[1].id; ui.put(im, s); } });
+  });
+}
+const uniShort = (e) => (e.say && !(e.m >= 0 && UC.st.game.media[e.m].kind === "story") ? e.say : e.m >= 0 ? uniText("Scripted/SendMediaText").replace(/\{0[^}]*\}/, uniName(e.w)) || "\u2026" : e.say || "").split("\n")[0];
+// Where the copies of a kind go: where the scene has the one they are made from.
+function uniHome(pool, kind) { const c = UC.ui.ref(pool, pool.v[kind].prefab), h = c.n.up; if (h.base === undefined) { for (const k of h.kids) k.on = false; h.base = h.kids.length; } return h; }
+function uniOpen(k) { UC.view = { at: "chat", k }; UC.answers = false; UC.S.read[k] = (UC.S.log[k] || []).length; if (UC.note && UC.note.k === k) UC.note = null; UC.more = 60; uniKeep(); uniDraw(); }
+
+// A chat: a bubble for each message, the last ones first.
+function uniChat(k) {
+  const { ui, V, S } = UC, pool = V.bubbles, home = uniHome(pool, "opponent"), log = S.log[k] || []; let L = UC.L;
+  if (!L || L.k !== k || L.home !== home) { if (L) for (const n of L.nodes.concat(L.typing || [])) n.drop(); L = UC.L = { k, home, from: Math.max(0, log.length - UC.more), nodes: [], stick: true }; uniHistory(home); }
+  const from = Math.max(0, log.length - UC.more);
+  while (L.from > from) { L.from--; const n = uniBubble(k, log, L.from); L.nodes.unshift(n); home.add(n, home.base); }
+  if (L.typing && L.who !== uniTyping(k)) { L.typing.drop(); L.typing = null; }
+  for (let i = L.from + L.nodes.length; i < log.length; i++) { const n = uniBubble(k, log, i); L.nodes.push(n); home.add(n, home.base + L.nodes.length - 1); }
+  const who = uniTyping(k); if (who >= 0 && !L.typing) { const right = uniRight(k, who), c = ui.copy(pool, pool.v[right ? "incognitoPartnerTyping" : "typing"].prefab); L.typing = c.n; L.who = who; const s = uniIcon(who), im = ui.ref(c, c.v.characterImageTarget); if (s && im) ui.put(im, s); (c.v.dotRects || []).forEach((p, i) => { const d = ui.node(c, p); if (d) d.extra = "animation:uniDot 1.2s " + i * 0.2 + "s infinite"; }); home.add(c.n); }
+}
+const uniRight = (k, w) => uniTalk(k).h && (uniTalk(k).all || []).indexOf(w) > 0;
+// The chat's history: as high as its bubbles, at the foot of what is seen of it.
+function uniHistory(home) {
+  const ui = UC.ui; let c = null; for (let n = home; n && !c; n = n.up) c = n.get("ScrollRect"); if (!c) return; const see = ui.node(c, c.v.m_Viewport) || c.n, k = ui.node(c, c.v.m_Content); UC.see = see;
+  const over = () => (UC.answers ? UC.overH || 0 : 0); k.pre = (q, x) => { if (x) { q.h = Math.max(see.h, home.pref(1) + over()); q.y = 0; } }; k.hook = null; home.hook = (q, x) => { if (x) q.y -= over(); };
+}
+function uniBubble(k, log, i) {
+  const { ui, V } = UC, v = V.bubbles.v, e = log[i], m = e.m >= 0 ? UC.st.game.media[e.m] : null, right = !e.me && uniRight(k, e.w);
+  const kind = e.v ? (e.v === "missedCall" || e.v === "notDelivered" ? "specialEventRelated" : "eventRelated") : m && !(e.say && !e.p && m.kind !== "link" && m.kind !== "story") ? (e.me ? "playerMedia" : right ? "incognitoMedia" : "media") : e.me ? "playerText" : right ? "incognitoPartner" : "opponent";
+  const c = ui.copy(V.bubbles, v[kind].prefab), set = (f, t) => ui.say(ui.ref(c, c.v[f]), t); uniWords(c.n);
+  set("contentTarget", e.say); set("timeStamp", uniClock(e.at)); if (e.w >= 0) { const s = uniIcon(e.w), im = ui.ref(c, c.v.characterImageTarget); if (s && im) ui.put(im, s); }
+  if (e.v) { const w = { newContact: "chatAdd", newGroup: "chatAdd", add: "chatAdd", remove: "chatLeave", leave: "chatLeave", groupName: "chatNameChanged" }[e.v] || e.v; uniEvent(c, w); }
+  if (m && kind.toLowerCase().includes("media")) {
+    const as = { picture: "picture", profile: "picture", video: "video", audio: "audio", link: "link", links: "link" }[m.kind] || "note";
+    for (const kd of ["picture", "video", "audio", "note", "link"]) { const r = ui.ref(c, c.v[kd + "Target"]); if (r) uniMediaIn(r, e, kd === as ? m : null); }
+    uniNarrow(c.n); // (its width is set for wider screens than some)
+    const txt = ui.ref(c, c.v.contentTarget); if (txt && (as === "note" || as === "link" || !e.say)) txt.n.show(false);
+  }
+  if (e.v === "call" && m) c.n.tap = () => { if (!UC.call) uniCallStarts({ call: m, who: e.w }, k, true); };
+  if (e.w >= 0 && e.w !== undefined && !e.v) { const im = ui.ref(c, c.v.characterImageTarget); for (let n = im && im.n; n && n !== c.n; n = n.up) if (n.get("Button")) { n.tap = () => uniVisit(e.w); break; } }
+  return c.n;
+}
+// Makes what is of one width in a row, n, narrower where the row has less room.
+function uniNarrow(n) {
+  let b = null; const own = (q) => { const l = q.up.comps.find((c) => "m_ChildControlWidth" in c.v); return !!l && !l.v.m_ChildControlWidth; }, look = (q) => { if (own(q) && (!b || q.size[0] > b.size[0])) b = q; q.kids.forEach(look); }; n.kids.forEach(look); if (!b) return; const w = b.size[0];
+  n.pre = (q, x) => { if (x || !q.up) return; const l = q.up.comps.find((c) => c.v.m_Padding), g = l ? l.v.m_Padding : { m_Left: 0, m_Right: 0 }, room = q.up.w - g.m_Left - g.m_Right, less = Math.max(0, q.w + w - b.size[0] - room); b.size[0] = w - less; if (q.w > room) { q.x += (q.w - room) / 2; q.w = room; } };
+}
+// What a bubble's own list does for a kind of event: another picture, or a text.
+function uniEvent(c, w) {
+  const ui = UC.ui, l = (c.v.referenceableContacts || []).find((x) => x.reference === w); const ev = (l && l.onEvent) || c.v.defaultEvent;
+  for (const q of (ev && ev.m_PersistentCalls && ev.m_PersistentCalls.m_Calls) || []) { const t = ui.ref(c, q.m_Target), a = q.m_Arguments || {}; if (!t) continue; if (q.m_MethodName === "set_sprite") ui.put(t, UC.b.at(c.f, a.m_ObjectArgument)); else if (q.m_MethodName === "SetActive") t.show(a.m_BoolArgument); }
+}
+function uniAnswers(o) {
+  const { ui, V } = UC, home = uniHome(V.words, "answers"), key = o.map((x) => x.kind + x.node + "," + x.site).join(); if (home.key === key) return; home.key = key;
+  for (const n of home.kids.slice(home.base)) n.drop();
+  for (const x of o) { const c = ui.copy(V.words, V.words.v.answers.prefab), t = x.kind === "type" ? UC.P.asked(x.p) : UC.P.offerText(x); ui.say(ui.ref(c, c.v.contentTarget), t); const z = ui.node(c, c.v.vipIcon); if (z) z.show(false); const b = ui.node(c, c.v.answerButton) || c.n; b.tap = () => { home.key = ""; if (x.kind === "type" || x.kind === "again") uniAsk(x); else uniTake(x, t); }; home.add(c.n); }
+}
+// A name, a number or an answer to type: asked in the player's own plain way.
+function uniAsk(x) {
+  const P = UC.P; P.now = Math.max(P.now, uniNow()); P.take(x); const box = el("div", "ask"), f = el("form"), i = el("input"), b = el("button", "btn", "OK"), no = el("button", "btn", "Cancel"); no.type = "button"; i.maxLength = 60; i.setAttribute("aria-label", P.asked(x.p));
+  f.append(el("p", null, P.asked(x.p)), i, b, no); box.appendChild(f); UC.box.appendChild(box); i.focus(); const shut = () => { box.remove(); };
+  no.addEventListener("click", () => { P.s.i = ""; shut(); uniDraw(); }); f.addEventListener("submit", (ev) => { ev.preventDefault(); if (!i.value.trim()) return; shut(); P.now = Math.max(P.now, uniNow()); P.answer(i.value); uniLines(); uniKeep(); uniTick(); });
+}
+function uniAfter() {
+  if (UC.answers && UC.over !== UC.overH) { UC.overH = UC.over; UC.ui.stale(); }
+  const see = UC.see, L = UC.L; if (!see || !see.el || UC.view.at !== "chat") return; const e = see.el;
+  if (!see.bound) { see.bound = true; e.addEventListener("scroll", () => { if (!UC.L) return; UC.L.stick = e.scrollHeight - e.scrollTop - e.clientHeight < 40; if (e.scrollTop < 40 && UC.L.from > 0) { const h = e.scrollHeight; UC.more += 60; uniDraw(); UC.ui.draw(); e.scrollTop += e.scrollHeight - h; } }); }
+  if (L && L.stick) e.scrollTop = e.scrollHeight;
+}
+function uniSize() { if (!UC.on || !UC.frame) return; const w = innerWidth, h = innerHeight, tall = h / w >= 1.2, W = tall ? w : Math.round(h * 9 / 16); UC.frame.style.width = W + "px"; if (UC.ui) UC.ui.stale(); }
+function uniShow() { if (!UC.on) return; UC.box.hidden = !$("#start").hidden; if (document.hidden) uniKeep(true); else { if (UC.view.at === "chat" && !UC.box.hidden) UC.S.read[UC.view.k] = (UC.S.log[UC.view.k] || []).length; uniTick(); } }
+function uniMenu() {
+  const sh = $("#sheet"); sh.textContent = ""; const now = UC.P.next(), wait = now && now.due - uniNow();
+  const row = (title, cls, bs) => { sh.appendChild(el("h2", null, title)); const d = el("div", cls); for (const [t, f, c] of bs) { const b = el("button", "btn" + (c ? " " + c : ""), t); b.addEventListener("click", f); d.appendChild(b); } sh.appendChild(d); };
+  if (wait > 20000) row("Next message in " + (wait > 5400e3 ? Math.round(wait / 3600e3) + " hours" : Math.max(1, Math.round(wait / 60000)) + " min"), "list", [["Skip the wait", () => { UC.from -= UC.P.next().due - uniNow(); closeMenu(); uniTick(); }]]);
+  if (UC.langs.length > 1) row("Language", "seg", UC.langs.map((l) => [uniLangName(l) + " (" + l + ")", async () => { closeMenu(); uniKeep(true); await uniStart(UC.S, l); uniKeep(); }, l === UC.lang ? "on" : ""]));
+  row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => { prefs.sound = !prefs.sound; savePrefs(); if (!prefs.sound) uniQuiet(); uniMenu(); }, prefs.sound ? "on" : ""]]);
+  row("Game files", "list", [["Load different files", () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")],
+    ["Reset progress", async () => { closeMenu(); if (!(await confirmBox("Erase all progress in this story and start again?", "Reset", null, true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); }, "danger"]]);
+  const c = el("button", "btn close", "Close"); c.addEventListener("click", closeMenu); sh.appendChild(c); $("#menu").hidden = false;
+}
+window.addEventListener("resize", uniSize);
+window.addEventListener("pagehide", () => uniKeep(true));
+document.addEventListener("visibilitychange", uniShow);
+document.addEventListener("keydown", (e) => { if (!UC.on || !$("#start").hidden || !$("#modalWrap").hidden) return; if (e.key === "F2") { e.preventDefault(); if ($("#menu").hidden) openMenu(); else closeMenu(); } else if (e.key === "Escape" && $("#menu").hidden) { const a = UC.box.querySelector(".ask"); if (a) { UC.P.s.i = ""; a.remove(); uniDraw(); } else if (UC.look) uniShut(); else if (!UC.call) uniBack(); } });
+
+/* what the scene's buttons do here, by the method of the game each calls */
+const UNI_ACTS = {
+  OnNavigationButtonPressed: (n) => uniNav(n), OnHardNavigationButtonPressed: (n) => uniNav(n), EnableRegularShop: () => uniNav(null),
+  DenyCallPressed: () => uniHangUp(), AcceptCallPressed: () => uniAccept(), ForceLeaveInspectingView: () => uniShut(), ForcePreviousState: () => uniShut(), OnSectionBackButtonPressed: () => uniBack(),
+  OnNotationPressed: () => { const n = UC.note; UC.note = null; if (n) { if (n.k == null) uniVisit(n.w); else uniOpen(n.k); } },
+};
+function uniPress(root) {
+  for (const b of root.all("Button")) { const l = ((b.v.m_OnClick && b.v.m_OnClick.m_PersistentCalls || {}).m_Calls || []).map((q) => UNI_ACTS[q.m_MethodName]).filter(Boolean); if (l.length && !b.n.tap) b.n.tap = () => l[0](b.n); }
+}
+// Its sections: the one with the button n, if it is one shown here.
+function uniNav(n) {
+  const { ui, V } = UC; if (n && n === ui.node(V.list, V.list.v.navigationBarButton)) { UC.view = { at: "list" }; uniDraw(); }
+  else if (n && V.own && n === ui.node(V.own, V.own.v.navigationBarButton)) openMenu(); // (its settings: the player's own)
+  else uniTell("That part of the game is not in this player.");
+}
+function uniBack() { UC.view = UC.view.from || { at: "list" }; uniDraw(); }
+
+const uniTell = (t) => { if (![...$("#toasts").children].some((x) => x.textContent === t)) toast(t, true); }; // (once at a time)
+
+/* its sounds, by the name each has in the game's list of them */
+function uniSound(name) { const V = UC.V, l = V && V.sound && prefs.sound ? (V.sound.v.soundeffects || []) : [], s = l.find((x) => x.name === name); if (s) UC.snd.play(UC.b.at(V.sound.f, s.clip), { vol: s.volume }); }
+function uniClick(n) { const c = n.comps.find((x) => x.cls === "EverSoundComponent" && x.v.type === 2), l = c && UC.V.sound && UC.V.sound.v.soundeffects, s = l && l[c.v.soundEffectId]; if (s) uniSound(s.name); }
+// A sound source of the scene turned on: its clip, again and again if it is set so.
+function uniSource(id) { const f = UC.V.game.f, o = f.byId.get(id); if (!o || o.cls !== 82) return null; const c = f.cur(o); c.ptr(); c.u8(); c.align(); c.ptr(); const clip = c.ptr(); c.u8(); c.align(); const vol = c.f32(); c.f32(); return { clip: UC.b.at(f, clip), o: { vol, loop: !!c.u8() } }; }
+
+/* a clip with its subtitles, or the subtitles alone, at their own pace */
+function uniSpeak(f, on) {
+  const said = (f.said || []).map((s) => ({ at: s.at, to: s.to, t: UC.P.text(s.term), who: UC.P.speaker(s) })).filter((s) => s.t), t0 = performance.now(), len = said.length ? said[said.length - 1].to : 0, x = { h: null, off: false, own: on.own || null };
+  const at = () => (x.own ? x.own.currentTime : x.h ? x.h.at() : x.wait ? 0 : (performance.now() - x.t0) / 1000); let was = null;
+  const end = () => { if (x.off) return; x.off = true; clearInterval(x.timer); uniSubs(""); if (on.done) on.done(); };
+  x.stop = () => { if (x.off) return; x.off = true; clearInterval(x.timer); if (x.h) x.h.stop(); uniSubs(""); };
+  x.s = () => (x.own ? x.own.duration || len : x.h ? x.h.s : len); x.t0 = t0; x.wait = true;
+  const look = () => { if (x.off || !UC.on) return x.stop(); const t = at(), s = said.find((q) => t >= q.at && t < q.to), w = s ? (s.who ? "<b>" + s.who + ":</b> " : "") + s.t : ""; if (w !== was) { was = w; uniSubs(w); } if (on.tick) on.tick(Math.min(1, t / (x.s() || 1))); if (!x.own && !x.h && !x.wait && t >= len) end(); };
+  const go = () => { x.wait = false; x.t0 = performance.now(); if (!x.h && !x.own && !said.length) { x.silent = true; } x.timer = setInterval(look, 100); look(); };
+  if (x.own) { x.own.addEventListener("ended", end); go(); }
+  else { const id = f.sound, c = prefs.sound && id ? uniPic(id) : null; if (!c) go(); else UC.snd.play(c, { done: end }).then((h) => { if (x.off) { if (h) h.stop(); return; } x.h = h; if (!h && prefs.sound && !UC.mute) { UC.mute = true; uniTell("This browser cannot play the sound; its words are shown instead."); } go(); }); }
+  return x;
+}
+function uniSubs(t) { const { ui, V } = UC, c = V && V.subs; if (!c || !ui) return; const q = (c.v.possSubtitleTargets || [])[0], n = q && ui.node(c, q.subtitleTargetGameObject); if (!n) return; for (const y of c.v.possSubtitleTargets) { const z = ui.node(c, y.subtitleTargetGameObject); if (z) z.show(false); } if (t) uniOn(n); else { n.show(false); } ui.say(ui.ref(c, q.textTarget), t); }
+function uniQuiet() { if (UC.voice) UC.voice.x.stop(); UC.voice = null; if (UC.call && UC.call.x) UC.call.x.stop(); if (UC.ring) UC.ring.stop(); UC.ring = null; if (UC.snd) UC.snd.quiet(); }
+
+// A voice message, played and stopped where it is.
+function uniVoice(e, m, r) {
+  const ui = UC.ui, was = UC.voice, show = (p, icon) => { const s = r && ui.ref(r, r.v.progressBar), n = s && ui.node(s, s.v.m_FillRect), i = r && ui.ref(r, r.v.svgTarget); if (n) { n.aM[0] = p; ui.stale(); } if (i) { const q = UC.b.at(r.f, icon); if (q && i.spr !== q) ui.put(i, q); } };
+  if (was) { was.x.stop(); was.show(0, r && r.v.playIcon); UC.voice = null; if (was.r === r) return; }
+  const v = (UC.voice = { r, show, x: null }); v.x = uniSpeak(UC.E.fileOf(m), { tick: (p) => show(p, r && r.v.pauseIcon), done: () => { show(0, r && r.v.playIcon); if (UC.voice === v) UC.voice = null; } });
+}
+
+/* a picture, a video or something to read, on the game's own screen for it */
+function uniLook(e, m) {
+  const { ui, V } = UC, c = V.media; if (!c) return; uniShut(true);
+  if (m && m.kind !== "picture" && m.kind !== "profile" && m.kind !== "video") {
+    const t = UC.P.written(m); if (!t) return; const s = ui.node(c, c.v.storyCanvas), head = UC.P.text(m.title) || t.split("\n")[0]; ui.say(ui.ref(c, c.v.headerText), head); ui.say(ui.ref(c, c.v.storyContent), t.startsWith(head + "\n") ? t.slice(head.length + 1) : t); uniOn(s); UC.look = { n: s }; return;
+  }
+  const n = ui.node(c, c.v.watchingCanvas), im = ui.ref(c, c.v.pictureTarget), vt = ui.node(c, c.v.videoTarget), bg = ui.node(c, c.v.videoTargetBackground), l = (UC.look = { n });
+  const file = m && m.kind === "video" ? uniVideo(UC.E.fileOf(m)) : null, s = uniPic(e.p); if (!file && !s) { if (m && m.kind === "video") { uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); const f = UC.E.fileOf(m); if ((f.said || []).length) { if (UC.voice) UC.voice.x.stop(); UC.voice = { r: null, show() {}, x: uniSpeak({ ...f, sound: null }, {}) }; } } return; }
+  if (im) { im.v.m_PreserveAspect = true; im.n.show(!file && !!s); if (s) ui.put(im, s); } if (vt) vt.show(!!file); if (bg) bg.show(!!file);
+  if (file && vt) { uniHold(vt, file); l.v = file; l.x = uniSpeak(UC.E.fileOf(m), { own: file, done: () => {} }); }
+  else if (m && m.kind === "video") { uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); const f = UC.E.fileOf(m); if ((f.said || []).length) l.x = uniSpeak({ ...f, sound: null }, {}); }
+  uniOn(n); if (vt) vt.show(!!file);
+}
+function uniHold(n, v) { const g = n.comps.find((c) => c.cls === "RawImage" || c.cls === "Image"); if (g) g.on = false; n.holds = v; v.playsInline = true; v.muted = !prefs.sound; v.controls = true; const p = v.play(); if (p) p.catch(() => {}); UC.ui.stale(); }
+function uniShut(quiet) { const l = UC.look; if (!l) return; UC.look = null; if (l.x) l.x.stop(); if (l.v) { l.v.pause(); l.v.remove(); const c = UC.V.media, n = UC.ui.node(c, c.v.videoTarget); if (n) n.holds = null; } l.n.show(false); if (!quiet) uniDraw(); }
+// A video of the game's: in its package, or in a folder of those it downloads, named by the language or as for all.
+function uniVideo(f) {
+  let n = f.video || ""; if (!n) return null; const dot = n.lastIndexOf("."); if (dot < 0 || dot < n.length - 7) n += ".mp4"; const k = ("uni/" + (f.packed ? "" : "media/") + n).toLowerCase(), x = [...UC.files.values()].find((y) => y.name.toLowerCase() === k); if (!x) return null;
+  const v = el("video"); v.src = UC.pics.link(x.blob.slice(0, x.blob.size, "video/mp4")); return v;
+}
+
+/* a call: it rings, is taken or not, and the story goes on after it */
+function uniCallStarts(x, k, again) { const m = x.call; UC.call = { m, w: x.who, k, state: "ring", since: Date.now(), again }; UC.answers = false; uniShut(true); if (UC.voice) { UC.voice.x.stop(); UC.voice = null; } const P = UC.V.phone, c = UC.V.ring, h = !again && !x.dialled && prefs.sound && c && c.f.byId.get(c.v.ringToneAudioSupport.id), by = h && c.f.mono(h).go.id; const s = by && c.f.objects.find((o) => o.cls === 82 && c.f.cur(o).ptr().id === by), q = s && uniSource(s.id); if (q && q.clip) UC.snd.play(q.clip, q.o).then((h) => { if (UC.call && UC.call.state === "ring") UC.ring = h; else if (h) h.stop(); }); if (again || x.dialled) uniAccept(); return !!P; }
+function uniCallDraw() {
+  const { ui, V, call } = UC, c = V.phone; if (!c) return; const a = ui.node(c, c.v.mainCanvas), b = ui.node(c, c.v.normalCanvas), d = ui.node(c, c.v.videoCanvas), st = call ? call.state : "", vid = !!(call && call.v); if (st) uniOn(a.up); a.show(st === "ring"); b.show(st === "on" && !vid); d.show(st === "on" && vid); if (!call) return;
+  const f = UC.E.fileOf(call.m), im = ui.ref(c, c.v.callingReference), s = (call.w >= 0 && uniIcon(call.w)) || uniPic(f.pic), n = uniName(call.w) || uniText(c.v.regularPhonecallNumber); if (im && s) ui.put(im, s); ui.say(ui.ref(c, c.v.headline), n); ui.say(ui.ref(c, c.v.subTitle), uniText(call.m.kind === "video" ? c.v.videoPhonecallText : c.v.regularPhonecallText)); ui.say(ui.ref(c, c.v.phoneCallTitle), n);
+}
+function uniAccept() {
+  const { call, V, ui } = UC; if (!call || call.state === "on") return; if (UC.ring) UC.ring.stop(); UC.ring = null; call.state = "on"; const f = UC.E.fileOf(call.m);
+  if (call.m.kind === "video") { call.v = uniVideo(f); if (call.v) { const n = ui.node(V.phone, V.phone.v.videoTarget); if (n) { uniHold(n, call.v); call.v.controls = false; } } else uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); }
+  call.x = uniSpeak(f, { own: call.v, done: uniHangUp }); uniDraw(); if (!call.v && !f.sound && !(f.said || []).length) setTimeout(() => { if (UC.call === call) uniHangUp(); }, 3000);
+}
+function uniHangUp() {
+  const call = UC.call; if (!call) return; UC.call = null; if (UC.ring) UC.ring.stop(); UC.ring = null; if (call.x) call.x.stop(); if (call.v) { call.v.pause(); call.v.remove(); const n = UC.ui.node(UC.V.phone, UC.V.phone.v.videoTarget); if (n) n.holds = null; }
+  UC.from += Date.now() - call.since; uniTick();
+}
+
+/* the note of a new message, or of news in a profile, over all else for a while */
+function uniNote() {
+  const { ui, V, note } = UC, c = V.note; if (!c) return; const n = ui.node(c, c.v.mainCanvas), on = !!note && note.till > Date.now() && !UC.call && !(UC.view.at === "chat" && UC.view.k === note.k); if (!n) return;
+  if (!on) { if (n.on) n.show(false); clearTimeout(UC.noting); if (note && !UC.call) UC.note = null; UC.noted = null; return; }
+  const set = (f, t) => ui.say(ui.ref(c, c.v[f]), t), of = note.k == null, q = of ? null : uniTalk(note.k), inc = ui.node(c, c.v.incognitoRef), hid = !!(q && q.h), w = of ? note.w : q.g ? note.e.w ?? uniIn(note.k)[0] ?? -1 : q.w, s = w >= 0 ? uniIcon(w) : null, im = ui.ref(c, c.v.relatedProfilePic), cnt = of ? 0 : uniUnread(note.k), b = ui.node(c, c.v.newMessageCountBubble);
+  if (of) { const t = c.v.profileSubtitle || {}, key = { profile: "profilePic", motto: "motto", picture: "pictures", pictures: "pictures", video: "videos", videos: "videos", audio: "audios", audios: "audios", story: "stories", stories: "stories", link: "links", links: "links" }[note.m.kind], h = uniText(c.v.profileHeadline); set("headline", /\{0/.test(h) ? h.replace(/\{0[^}]*\}/, uniName(w)) : h || uniName(w)); set("preview", (uniText(t[key]) || uniText(t.defaultSubtitle)).replace(/\{0[^}]*\}/, uniName(w))); } else { set("headline", uniTitle(note.k)); set("preview", uniShort(note.e)); }
+  set("newMessageCount", String(cnt)); if (b) b.show(cnt > 0); if (inc) inc.show(hid); if (im) { im.n.show(!hid && !!s); if (s) ui.put(im, s); } uniOn(n);
+  if (UC.noted !== note) { const e = n.get("EverSoundComponent"), l = V.sound && V.sound.v.soundeffects, x = e && l && l[e.v.soundEffectId]; const z = ui.node(c, c.v.movementTarget); if (z) z.extra = "animation:uniDown .3s"; if (!UC.noted && x) uniSound(x.name); UC.noted = note; clearTimeout(UC.noting); UC.noting = setTimeout(() => { if (UC.on) uniNote(); }, note.till - Date.now() + 30); }
+}
+
+/* someone's profile, with what they have put there */
+function uniVisit(w) { if (!(w >= 0) || !UC.V.who) return; const v = UC.view; UC.view = { at: "profile", w, from: v.at === "profile" ? v.from : v }; uniDraw(); }
+function uniProfileDraw(w) {
+  const { ui, V, S } = UC, c = V.who, n = ui.node(c, c.v.mainCanvas), on = w >= 0; if (!on) { if (n.on) n.show(false); return; } uniOn(n);
+  const g = UC.st.game, all = (S.prof[w] || []).flatMap((i) => (g.media[i].parts.length ? g.media[i].parts : [i])).map((i) => g.media[i]), s = uniIcon(w), im = ui.ref(c, c.v.profilePicture), motto = all.filter((m) => m.kind === "motto").pop();
+  if (im && s) ui.put(im, s); ui.say(ui.ref(c, c.v.nameField), uniName(w)); ui.say(ui.ref(c, c.v.statusField), motto ? UC.P.written(motto) : ""); const rel = ui.ref(c, c.v.relationField); if (rel && c.v.relationField.id !== c.v.statusField.id) rel.n.show(false);
+  const key = w + ":" + all.length + UC.lang; if (UC.shelf === key) return; UC.shelf = key; const shelf = V.shelf; for (const q of UC.shelved || []) q.drop(); UC.shelved = []; let any = false; if (!shelf) return;
+  for (const [f, head, kinds, refs] of [["pictures", "pictureHeader", ["picture", "profile"], "pictureTargets"], ["videos", "videoHeader", ["video"], "videoTargets"], ["stories", "storyHeader", ["story"]], ["audios", "audioHeader", ["audio"]], ["links", "linkHeader", ["link"]]]) {
+    const l = all.filter((m) => kinds.includes(m.kind)), h = ui.node(c, c.v[head]), pre = ui.node(shelf, shelf.v[f].prefab); if (pre) pre.show(false); if (h) h.show(l.length > 0); if (!l.length || !pre) continue; any = true; const home = pre.up; let at = home.kids.indexOf(pre);
+    for (let i = 0; i < l.length; i += refs ? 4 : 1) { // (the places of a row not filled keep their size)
+      const row = ui.copy(shelf, shelf.v[f].prefab); uniWords(row.n); home.add(row.n, ++at); UC.shelved.push(row.n);
+      if (refs) (row.v[refs] || []).forEach((p, j) => { const r = ui.ref(row, p), m = l[i + j]; if (!r) return; uniMediaIn(r, m ? { p: UC.E.fileOf(m).pic } : null, m); if (!m) { r.n.show(true); r.n.extra = "visibility:hidden"; } }); else uniMediaIn(row, {}, l[i]);
+    }
+  }
+  const no = ui.node(c, c.v.privatProfileObject); if (no) no.show(!any);
+}
+// One picture, video, voice message, text or link in the place r the game has for it.
+function uniMediaIn(r, e, m) {
+  const ui = UC.ui, own = ui.ref(r, r.v.thisGameObject) || r.n; own.show(!!m); if (!m) return; for (const q of ["premiumDisplay", "additionalPremiumBlock"]) { const z = ui.node(r, r.v[q]); if (z) z.show(false); }
+  const im = ui.ref(r, r.v.pictureTarget) || ui.ref(r, r.v.previewTarget), s = uniPic(e.p); if (im && s) ui.put(im, s); if (im) uniFill(im);
+  const title = UC.P.text(m.title), t = UC.P.written(m); if (r.v.headerTarget) ui.say(ui.ref(r, r.v.headerTarget), title || t.split("\n")[0]); const sl = ui.ref(r, r.v.progressBar), fill = sl && ui.node(sl, sl.v.m_FillRect); if (fill) fill.aM[0] = 0;
+  const go = m.kind === "audio" ? () => uniVoice(e, m, r) : () => uniLook(e, m); for (const b of own.all("Button")) b.n.tap = go; own.tap = go;
+}
+// A picture that fills its frame, and no more, whatever its shape.
+function uniFill(im) { const up = im.n.up; im.n.sc.fill(1); im.n.hook = (n, x) => { const q = UC.ui.picture(im); if (!x || !q || !q.w || !up) return; const k = Math.max(up.w / q.w, up.h / q.h); n.w = q.w * k; n.h = q.h * k; n.x = (up.w - n.w) / 2; n.y = (up.h - n.h) / 2; }; }
+
+/* ======================================================================
    Start screen
    ====================================================================== */
 function startMsg(text, err) { const m = $('#startMsg'); m.textContent = text || ''; m.classList.toggle('err', !!err); }
@@ -14729,8 +16659,8 @@ function showStart(msg, err) {
   clearTimeout(G.timer); // pause the chat while the start screen is open; "Back to the story" resumes it
   $('#app').hidden = true;
   $('#start').hidden = false;
-  $('#startBack').hidden = !E && !NET.on;
-  stopFade(true); musicEl.pause(); scnLoopsSync(); netShow();
+  $('#startBack').hidden = !E && !NET.on && !UC.on;
+  stopFade(true); musicEl.pause(); scnLoopsSync(); netShow(); uniShow();
   startMsg(msg, err);
 }
 let loading = false;
@@ -14745,6 +16675,10 @@ async function handleInput(list) {
       const l = []; for (const c of cands) l.push({ path: c.path, blob: await c.get() });
       if (await netFixes(l)) startMsg(''); else if (!$('#start').hidden) startMsg('');
       return;
+    }
+    if (cands.length && cands.every((c) => c.name.startsWith('uni/media/'))) { // (videos for the game that is open)
+      if (!UC.on) throw new Error('These are a game\'s videos: drop the game\'s package first, then this.');
+      await uniVideos(cands); startMsg(''); return;
     }
     if (!cands.length) throw new Error('None of these files is a story. Drop the game\'s package (.apk, .xapk, .apks or .apkm, a .zip of its split APKs, or an .ipa), or a Twee story file of your own (.twee, .tw or .txt).');
     const files = await selectFiles(cands, (t) => startMsg(t));
@@ -14781,7 +16715,7 @@ function bindStart() {
       handleInput(list);
     });
   }
-  $('#backToGame').addEventListener('click', () => { if (NET.on) { $('#start').hidden = true; netShow(); } else if (E) { $('#start').hidden = true; $('#app').hidden = false; refresh(); playMusic(); scnLoopsSync(); } });
+  $('#backToGame').addEventListener('click', () => { if (NET.on) { $('#start').hidden = true; netShow(); } else if (UC.on) { $('#start').hidden = true; uniShow(); } else if (E) { $('#start').hidden = true; $('#app').hidden = false; refresh(); playMusic(); scnLoopsSync(); } });
 }
 
 /* ======================================================================
@@ -14792,6 +16726,7 @@ function closeMenu() {
 }
 function openMenu() {
   if (NET.on) { netMenu(); return; }
+  if (UC.on) { uniMenu(); return; }
   skdCloseAll();
   const sh = $('#sheet');
   sh.textContent = '';
