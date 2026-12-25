@@ -11509,7 +11509,7 @@ function skdOpen() {
     const c = skdCtx({ dry: true });
     try { skdOpenRun(c); } catch (e) { /* */ }
     const d = c.fx.map((f) => f.show).find((x) => x && x.root);
-    if (!d || !Object.keys(d.root.lis).length) return false; // (nor for one with no button that does anything: the player's own menu)
+    if (!d || !Object.values(d.root.lis).some((o) => o && o.k === "obj")) return false; // (nor for one with no button that does anything: the player's own menu)
     d.tree = SKD.set.layouts[d.root.lid];
     try { skdRoles(d); } catch (e) { SKD.done = true; }
   }
@@ -21509,7 +21509,7 @@ function csLook() {
   const p = prefs.look && prefs.look[G.gameId]; return p && LOOKS[p] ? { id: p, own: null } : CS.on ? { id: CS.skin.id, own: CS.skin.own } : { id: LOOK_DEFAULT, own: null };
 }
 // The settings of a chat story, or of another game shown with these screens: o.delays {on, set} for its waits, o.music
-// if it has music, o.own its own skin, o.more its own rows.
+// if it has music, o.sound(): its sound was turned off or on, o.own its own skin, o.more its own rows.
 function chatSettings(o) {
   const pick = (v) => { prefs.look = prefs.look || {}; prefs.look[G.gameId] = v; savePrefs(); CHATLOOK.dress(); CHATLOOK.draw(); }, is = (v) => { const l = csLook(); return v === "own" ? !!l.own : !l.own && l.id === v; };
   // a skin without a doodle (Default, the story's own) is shown by two of its colours
@@ -21517,7 +21517,7 @@ function chatSettings(o) {
   const named = () => { const l = csLook(); return l.own ? l.own.name : lookName(l.id); };
   const flip = (l, k, after) => ({ label: l, get on() { return prefs[k]; }, set(v) { prefs[k] = v; savePrefs(); if (after) after(); } });
   PANEL.open({ title: word("settings"), vars: CHATLOOK.vars, groups: () => [
-    [flip(word("sound"), "sound"), ...(o.music ? [flip(word("music"), "music", () => (prefs.music ? playMusic() : musicEl.pause()))] : []),
+    [flip(word("sound"), "sound", o.sound), ...(o.music ? [flip(word("music"), "music", () => (prefs.music ? playMusic() : musicEl.pause()))] : []),
       notifyRow()],
     o.delays ? [{ label: word("delays"), note: word("delaysOff"), on: o.delays.on, set(v) { o.delays.on = v; o.delays.set(v); } }] : [],
     [{ label: word("theme"), value: named(), page: { title: word("theme"), groups: () => [[...Object.keys(LOOKS).map((k) => ({ label: lookName(k), icon: doodle(k, 40) || swatch(k), picked: is(k), pick: () => pick(k) })), ...(o.own ? [{ label: o.own.name, icon: swatch(CS.on && CS.skin.id, o.own), note: word("ownTheme"), picked: is("own"), pick: () => pick("own") }] : [])]] } }],
@@ -21580,7 +21580,7 @@ const UPM = {
   get foot() { return [[word("other"), () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")]]; },
   settings() {
     const p = UC.P.next(), wait = p ? p.due - uniNow() : 0;
-    chatSettings({ more: [
+    chatSettings({ sound: () => UC.snd.mute(!prefs.sound), more: [
       UC.langs.length > 1 ? [{ label: word("language"), value: uniLangName(UC.lang), page: { title: word("language"), groups: () => [UC.langs.map((l) => ({ label: uniLangName(l), picked: l === UC.lang, async pick() { uniKeep(true); await uniStart(UC.S, l); uniKeep(); } }))] } }] : [],
       [...(wait > 20000 ? [{ label: word("skipWait"), act() { const q = UC.P.next(); if (q) UC.from -= q.due - uniNow(); PANEL.close(); uniTick(); } }] : []),
         { label: word("restart"), danger: true, async act() { if (!(await confirmBox(word("eraseAsk"), word("restartYes"), word("cancel"), true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); } }],

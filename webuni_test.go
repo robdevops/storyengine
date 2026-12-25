@@ -491,12 +491,14 @@ UniSounds.prototype.samples = async (x) => x; const prefs = { sound: true, music
 `
 
 // TestWebUniMuted: a call goes on when its sound is turned off, unheard, with
-// its subtitles and its end, and is heard again when it is turned on.
+// its subtitles and its end, and is heard again when it is turned on; in the
+// player's own look too, whose settings are a panel.
 func TestWebUniMuted(t *testing.T) {
 	var got []string
-	webParts(t, []string{"class UniSounds {", "function uniMenu(", "function uniSpeak(", "function uniHush(", "function uniQuiet(", "function uniCallOver(", "function uniHangUp(", "function uniCallShut(", "function uniAccept("}, uniSoundStubs+`
+	webParts(t, []string{"class UniSounds {", "function uniMenu(", "function uniSpeak(", "function uniHush(", "function uniQuiet(", "function uniCallOver(", "function uniHangUp(", "function uniCallShut(", "function uniAccept(", "function chatSettings(", "const UPM = {"}, uniSoundStubs+`
 const page = { appendChild() {}, addEventListener() {} }, $ = () => page, el = () => page, closeMenu = () => {}, none = () => {}, uniThemeRow = none, uniNotify = none, sideRows = none, uniMapOf = none, uniDraw = none, uniTick = none, uniTune = none, uniTell = none;
 let flip, words = ""; const chatSay = (k, t) => t, chatOn = (x) => (x ? "on" : "off"), uniNow = () => 0, uniRow = () => (h, k, l) => { for (const [t, f] of l) if (/^Sound/.test(t)) flip = f; }, uniSubs = (t) => { words = t; }, uniPic = (x) => x;
+const PANEL = { open: (p) => { flip = () => p.groups()[0][0].set(!prefs.sound); } }, CHATLOOK = {}, word = (k) => k, csLook = () => ({}), lookName = none, notifyRow = none, LOOKS = {};
 const film = { film: true, currentTime: 0, duration: 5, muted: false, addEventListener(n, f) { this.over = f; }, pause: none, remove: none }, uniVideo = () => film, uniHold = none;
 const UC = { on: true, langs: [], box: { querySelectorAll: () => (UC.call && UC.call.v ? [film] : []) }, S: { places: {} }, V: { phone: { v: {} }, game: { f: { name: "scene" } } }, ui: { node: () => ({}) }, P: { next: () => null, text: (t) => t, speaker: () => "" }, E: { fileOf: () => ({ sound: { name: "call", duration: 5 }, said: [{ at: 0, to: 2, term: "Hello Bob" }, { at: 2, to: 4, term: "Bye" }] }) }, from: 0 };
 (async () => {
@@ -505,10 +507,11 @@ const UC = { on: true, langs: [], box: { querySelectorAll: () => (UC.call && UC.
   for (const kind of ["phone", "video"]) {
     film.currentTime = 0; UC.call = { m: { kind }, w: 0, k: "a", state: "ring", since: 0 }; uniAccept(); const go = (t) => { film.currentTime += t; return pass(t); }; await rest(); await go(1); uniMenu(); say(kind); flip(); say("off"); await go(2); say("later"); flip(); say("on"); await go(2); if (kind === "video") film.over(); say("end");
   }
+  uniSpeak(UC.E.fileOf(), {}); await rest(); UPM.settings(); for (const w of ["plain off", "plain on"]) { flip(); out.push(w + ": " + heard()); }
   console.log(JSON.stringify(out));
 })();`, &got)
 	want := []string{"phone: on, call, Hello Bob", "off: on, nothing, Hello Bob", "later: on, nothing, Bye", "on: on, call, Bye", "end: over"}
-	want = append(want, "video: on, film, Hello Bob", "off: on, nothing, Hello Bob", "later: on, nothing, Bye", "on: on, film, Bye", "end: over")
+	want = append(want, "video: on, film, Hello Bob", "off: on, nothing, Hello Bob", "later: on, nothing, Bye", "on: on, film, Bye", "end: over", "plain off: nothing", "plain on: call")
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)
 	}
