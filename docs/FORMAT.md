@@ -2710,8 +2710,9 @@ about the bot or its users is sent.
   The zips are not unpacked. One is downloaded at a time, for all chats,
   and one cut off goes on from where it was, after a restart too.
 - **How long:** a zip is removed once none of its videos was posted for 30
-  days and no play is at its chapter. It is downloaded again if it is
-  needed. Files you put there yourself, or in the `media`
+  days and no play is at its chapter, or at another with one of its
+  videos. This is checked daily, and also for packages since removed,
+  renamed or moved. It is downloaded again if it is needed. Files you put there yourself, or in the `media`
   folder beside the package, are never removed.
 - Only with a bot that takes videos, for games made with IL2CPP, and
   never in fast mode, `check` or `playthrough`.

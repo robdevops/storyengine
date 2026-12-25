@@ -128,6 +128,16 @@ func inZip(z mediaZip, name string) *zip.File {
 	return nil
 }
 
+// zipHasAny is whether the zip of media, the file name, has one of videos.
+func zipHasAny(name string, videos []string) bool {
+	z, err := zip.OpenReader(name)
+	if err != nil {
+		return false
+	}
+	defer z.Close()
+	return slices.ContainsFunc(videos, func(v string) bool { return inZip(mediaZip{z, name}, v) != nil })
+}
+
 // zippedVideo reads the video name, of at most most bytes, out of the
 // build's zips of media (mediaZips).
 func zippedVideo(data, name string, most int64) ([]byte, error) {

@@ -34,8 +34,8 @@ import (
 // which then waits for it. The servers, paths and sizes all come from the
 // game's own files, as they are played (nodechat.Online). The zips are
 // kept whole in a folder of the package's own in the state directory, each
-// video read straight out of its zip as it is posted, until no play is
-// at its chapter and none was read for mediaKeep. One is downloaded at a time,
+// video read straight out of its zip as it is posted, until no play
+// needs it and none was read for mediaKeep. One is downloaded at a time,
 // whatever chats wait for it, on across turns; one cut off, even by a
 // restart, goes on from where it was. Only run makes a downloader: check
 // and playthrough never have one.
@@ -48,7 +48,9 @@ const (
 	mediaMaxFiles = 20000            // the most files in a zip
 	mediaPoll     = 10 * time.Second // how often a waiting play looks
 
-	mediaKeep = 30 * 24 * time.Hour // how long a zip no play is at the chapter of is kept after its last use
+	mediaKeep    = 30 * 24 * time.Hour // how long a zip no play needs is kept after its last use
+	mediaCheck   = 24 * time.Hour      // how often those are looked for
+	mediaRecheck = time.Hour           // and after a look that couldn't tell of all of them
 )
 
 // mediaStores is the folder of the packages' downloaded media, "" for
@@ -648,22 +650,46 @@ func (s *server) mediaTickLocked(chat string, p *play, fast bool, now time.Time)
 	return true
 }
 
-// mediaExpire removes each downloaded zip, finished or not, that no play
-// is at the chapter of, and that wasn't used for mediaKeep. It removes only what the engine downloaded, as its note
-// says, and nothing of a package while a play's place in it isn't known.
-func (s *server) mediaExpire() {
+// mediaDaily is mediaExpire now and each mediaCheck from now on, or
+// sooner if it couldn't tell of all of them, until the timers stop.
+func (s *server) mediaDaily() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.media == nil || !mediaUse.TryLock() { // one is being read: another time
+	off := s.stopped || s.media == nil
+	s.mu.Unlock()
+	if off {
 		return
 	}
+	next := mediaCheck
+	if !s.mediaExpire() {
+		next = mediaRecheck
+	}
+	s.clock.AfterFunc(next, s.mediaDaily)
+}
+
+// mediaExpire removes each downloaded zip, finished or not, that wasn't
+// used for mediaKeep, unless a play is at its chapter, or at another with
+// a video in it. It removes only what the engine downloaded, as its note
+// says, of packages no longer there too, and nothing of a package while a
+// play's place in it isn't known. all is whether it could tell of each:
+// not while one is read, or an engine it needs is being built.
+func (s *server) mediaExpire() (all bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.media == nil || !mediaUse.TryLock() {
+		return false
+	}
 	defer mediaUse.Unlock()
-	at := map[string][]int{} // the chapters plays are at, by folder
+	type place struct {
+		e       story.Engine
+		chapter int
+	}
+	at := map[string][]place{} // where plays are, by folder, for each story read
 	for _, st := range s.stories {
 		if st.Videos != nil && st.Videos.Source != "" {
 			at[mediaStore(st.Videos.Source)] = nil
 		}
 	}
+	unsure, unread := map[string]bool{}, false // the folders of plays whose place isn't known, and whether one is of a package that isn't read
 	for _, ch := range s.chats {
 		p := ch.Play
 		if p == nil {
@@ -673,21 +699,26 @@ func (s *server) mediaExpire() {
 		if p.State != nil {
 			i = nodechat.ChapterOf(p.State)
 		}
-		switch {
-		case st == nil && i >= 0 && p.State != nil:
-			return // of a package that isn't read
-		case st == nil || st.Videos == nil || st.Videos.Source == "":
+		if st == nil {
+			unread = unread || i >= 0 && p.State != nil
 			continue
-		case i < 0:
-			delete(at, mediaStore(st.Videos.Source))
+		}
+		if st.Videos == nil || st.Videos.Source == "" {
 			continue
 		}
 		dir := mediaStore(st.Videos.Source)
-		if _, known := at[dir]; known {
-			at[dir] = append(at[dir], i)
-		}
+		unsure[dir] = unsure[dir] || i < 0
+		at[dir] = append(at[dir], place{st.Engine, i})
 	}
-	for dir, chapters := range at {
+	all = true
+	store, _ := mediaStores.Load().(string)
+	dirs, _ := os.ReadDir(store)
+	for _, in := range dirs {
+		dir := filepath.Join(store, in.Name())
+		places, read := at[dir]
+		if unsure[dir] || unread && !read {
+			continue
+		}
 		files, _ := os.ReadDir(dir)
 		for _, d := range files {
 			name := filepath.Join(dir, d.Name())
@@ -698,7 +729,21 @@ func (s *server) mediaExpire() {
 			}
 			note := noteOf(name)
 			ours := note.URL != "" && path.Base(note.URL) == filepath.Base(to) && (part || st.Size() == note.Total)
-			if j := s.media.look(to); !ours || j != nil && !j.done || slices.Contains(chapters, note.Chapter) {
+			if j := s.media.look(to); !ours || j != nil && !j.done {
+				continue
+			}
+			if slices.ContainsFunc(places, func(p place) bool {
+				if p.chapter == note.Chapter || part {
+					return p.chapter == note.Chapter
+				}
+				e := nodesOf(p.e)
+				if e == nil {
+					all = false
+					return true
+				}
+				videos, _ := e.Chapter(p.chapter)
+				return zipHasAny(name, videos)
+			}) {
 				continue
 			}
 			if os.Remove(name) == nil {
@@ -707,6 +752,7 @@ func (s *server) mediaExpire() {
 			}
 		}
 	}
+	return all
 }
 
 // mediaGoLocked ends p's wait for videos, or its question, and lets it go

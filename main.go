@@ -166,7 +166,7 @@ func run() int {
 	}
 	if cfg.Media {
 		s.media = newMediaFetcher(s.log.Printf)
-		s.media.ended = s.mediaExpire
+		s.media.ended = func() { s.mediaExpire() }
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
