@@ -602,3 +602,144 @@ console.log(JSON.stringify(bad));`, &bad)
 		}
 	}
 }
+
+// webChatCarry takes the steps before of each case's play in the web
+// player, reads the play again on the story as edited, and takes those
+// after, as chatCarry does in storyengine.
+const webChatCarry = `
+const make = (text) => CHATS.stories([{ name: "a.twee", text }]).stories[0].langs[0].make();
+console.log(JSON.stringify(JSON.parse(process.argv[2]).map((c) => {
+  let S = make(c.story), st = S.start(1, {}), t = S.play(st, {}); const marks = {}, out = [];
+  const take = (step) => {
+    if (t.mark) marks[t.mark.label] = t.mark.path;
+    if (step[0] === "<") { const k = t.kept; st = S.replay(1, st.start, marks[step.slice(1)], true).st; t = S.play(st, { k }); }
+    else t = S.play(st, step === "." ? { g: 1 } : { c: +step });
+  };
+  (c.before || []).forEach(take);
+  const path = JSON.parse(JSON.stringify(st.path));
+  if (c.old) for (const p of path) if (p.k) { delete p.m; delete p.n; }
+  S = make(c.edited);
+  const r = S.replay(1, st.start, path, c.edited === c.story); ({ st, t } = r);
+  if (!r.exact) return ["not exact"];
+  for (const step of c.after || []) { take(step); out.push(...t.events.filter((e) => e.k === "say").map((e) => e.text)); }
+  return out;
+})));`
+
+type carriedChat struct {
+	Story  string   `json:"story"`
+	Edited string   `json:"edited"`
+	Before []string `json:"before"` // a choice's number, "." on, "<LABEL" back to a checkpoint
+	After  []string `json:"after"`
+	Old    bool     `json:"old"` // the web player's play is one saved before its path had the checkpoints' labels
+}
+
+func chatCarry(t *testing.T, c carriedChat) (out []string) {
+	t.Helper()
+	engine := func(text string) story.Engine {
+		st, err := story.Parse(strings.NewReader(text), "a")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st.Engine
+	}
+	e, marks := engine(c.Story), map[string]*story.Mark{}
+	turn, err := e.Step(nil, story.EngineStart, nil)
+	take := func(step string) {
+		if turn.Mark != nil {
+			marks[turn.Mark.Label] = turn.Mark
+		}
+		state, target := turn.State, story.EngineGo
+		if label, ok := strings.CutPrefix(step, "<"); ok {
+			state, target = marks[label].State, marks[label].ID
+		} else if n, err := strconv.Atoi(step); err == nil {
+			target = story.EngineChoice(n)
+		}
+		if turn, err = e.Step(state, target, turn.Vars); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, step := range c.Before {
+		take(step)
+	}
+	e = engine(c.Edited)
+	state, exact, _, err := e.Carry(turn.State)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !exact {
+		return []string{"not exact"}
+	}
+	turn.State = state
+	for _, step := range c.After {
+		take(step)
+		for _, l := range turn.Lines {
+			if _, said, ok := strings.Cut(l, ":** "); ok {
+				out = append(out, said)
+			}
+		}
+	}
+	return out
+}
+
+// Reading a play again keeps its place, in both alike, also on an edited
+// story or, in the web player, in another language: the branch of two
+// choices with one label, and the checkpoint a rewind led to, with the
+// kept variables it had then.
+func TestWebChatCarry(t *testing.T) {
+	const top = ":: StorySettings\nformat: chat\nkept: $found\n\n:: Start\n[chat Alice]\nAlice: Which way?\n"
+	const ways = top + "[[Wait|Gate]]\n[[Wait|Pond]]\n\n:: Gate\nAlice: At the gate.\n[delay 1s]\nAlice: Gate it is.\n[ending Gate]\n\n:: Pond\nAlice: At the pond.\n[delay 1s]\nAlice: Pond it is.\n[ending Pond]\n"
+	const days = top + `[day Day 2]
+Alice: Two.
+[delay 1s]
+[day Day 3]
+<<if $found is 1>>Alice: Apples!<<endif>>
+[[Left|Shed]]
+[[Right|Shed]]
+
+:: Shed
+<<set $found = $found + 1>>
+Alice: $found apples.
+[ending Done]
+`
+	edit := func(s string, oldnew ...string) string { return strings.NewReplacer(oldnew...).Replace(s) }
+	back := []string{".", ".", ".", "0", "<Day 3"}
+	cases := []struct {
+		name string
+		carriedChat
+		want string
+	}{
+		{"unchanged", carriedChat{Story: ways, Edited: ways, Before: []string{"1"}, After: []string{"."}}, "Pond it is."},
+		{"edited", carriedChat{Story: ways, Edited: edit(ways, "Which", "What"), Before: []string{"1"}, After: []string{"."}}, "Pond it is."},
+		{"not taken yet", carriedChat{Story: ways, Edited: edit(ways, "Which", "What"), After: []string{"1", "."}}, "At the pond. Pond it is."},
+		{"moved", carriedChat{Story: edit(ways, "[[Wait|Gate]]", "[[Go|Gate]]"), Edited: edit(ways, "[[Wait|Gate]]", "[[Go|Gate]]\n[[Stay|Gate]]"), Before: []string{"1"}, After: []string{"."}}, "Pond it is."},
+		{"one of two", carriedChat{Story: ways, Edited: edit(ways, "[[Wait|Gate]]", "[[Go|Gate]]\n[[Wait|Gate]]", "[[Wait|Pond]]", "[[Wait|Pond]]"), Before: []string{"0"}}, "not exact"},
+		{"reworded", carriedChat{Story: ways, Edited: edit(ways, "[[Wait|Pond]]", "[[Stay|Pond]]"), Before: []string{"0"}, After: []string{"."}}, "Gate it is."},
+		{"back", carriedChat{Story: days, Edited: edit(days, "Two.", "Two!"), Before: back, After: []string{"0"}}, "2 apples."},
+		{"back twice", carriedChat{Story: days, Edited: edit(days, "Two.", "Two!"), Before: append(slices.Clone(back), "1", "<Day 2", ".", "."), After: []string{"0"}}, "3 apples."},
+		{"back, a day put in", carriedChat{Story: days, Edited: edit(days, "Alice: Two.", "Alice: Two.\n[day Day 2b]\nAlice: Hm."), Before: back, After: []string{"0"}}, "2 apples."},
+		{"back, in other words", carriedChat{Story: days, Edited: edit(days, "Day ", "Tag ", "[[Left", "[[Links", "[[Right", "[[Rechts"), Before: back, After: []string{"0"}}, "2 apples."},
+		{"back to one taken out", carriedChat{Story: days, Edited: edit(days, "[day Day 3]\n", ""), Before: back}, "not exact"},
+	}
+	var in []carriedChat
+	for _, c := range cases {
+		in = append(in, c.carriedChat)
+	}
+	old := carriedChat{Story: days, Edited: edit(days, "Two.", "Two!"), Before: []string{".", ".", ".", "0", "<Day 2"}, After: []string{".", ".", "0"}, Old: true}
+	b, err := json.Marshal(append(in, old))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got [][]string
+	webChat(t, webChatCarry, &got, string(b))
+	for i, c := range cases {
+		if s := strings.Join(chatCarry(t, c.carriedChat), " "); s != c.want {
+			t.Errorf("%s: storyengine %q, want %q", c.name, s, c.want)
+		}
+		if s := strings.Join(got[i], " "); s != c.want {
+			t.Errorf("%s: the player %q, want %q", c.name, s, c.want)
+		}
+	}
+	if s := strings.Join(got[len(cases)], " "); s != "Apples! 2 apples." {
+		t.Errorf("a play saved before: %q", s)
+	}
+}

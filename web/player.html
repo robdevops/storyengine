@@ -20184,7 +20184,8 @@ const CHATS = (() => {
   const SKIN = /^(?:skin(?: name)?|bubbles|pictures|(?:text|title) font|(?:message|sent|choice) sound|layout|(?:light|dark) .+)$/;
 
   /* A story to play, of a source. A play st is {at: the script, path, open, ask, mark, chat, last, told, groups, day,
-     dawn: the day the next step opens with, begun: a message was shown, clock: the story's own, in seconds from its first midnight}; play() takes a step and reads on to where it stops. */
+     dawn: the day the next step opens with, begun: a message was shown, clock: the story's own, in seconds from its first midnight,
+     passed: the checkpoints passed since the last choice, answer or going back}; play() takes a step and reads on to where it stops. */
   class Story {
     constructor(src, lang) {
       Object.assign(this, { src, title: src.title, digest: src.digest, lang: lang || "", kept: [], cast: [], chats: [], groups: [], ends: [], labels: [], countdown: false, away: false, skip: false, quiet: false, always: false, reminders: REMIND, music: "", tracks: [], faces: [], skin: [] });
@@ -20214,10 +20215,10 @@ const CHATS = (() => {
     speaks(n) { return this.cast.includes(n); }
     start(seed, kept) {
       const start = keptOf(this.kept, kept || {}), at = this.src.open(seed, start); // (as brought in: replay plays the first passage again)
-      return { at, seed, start, path: [], open: null, ask: "", mark: "", chat: "", last: "", told: false, groups: {}, day: "", dawn: "", begun: false, clock: 0 };
+      return { at, seed, start, path: [], open: null, ask: "", mark: "", chat: "", last: "", told: false, groups: {}, day: "", dawn: "", begun: false, clock: 0, passed: 0 };
     }
     // play takes step: {} at the start, {c: a choice, from 0}, {a: an answer} or {g: 1}, on past a wait or a checkpoint;
-    // {k: variables} is that too, just gone back to a checkpoint with what the story kept since. The turn it gives:
+    // {k: variables} is that too, just gone back to a checkpoint with what the story kept since: the path has its label, m, and st.passed, n, with them. The turn it gives:
     // {events, choices: [{text, label: as the bots name it, pic: {file, text} or null, reply, own: the reply isn't the label}], input, wait: ms or null, ownBusy, on: whether it goes on by itself, mark, end: a title or null, chat, clock}.
     play(st, step) {
       let said = "", label = "";
@@ -20225,15 +20226,16 @@ const CHATS = (() => {
       if (has(step, "c")) {
         if (!st.open || !(step.c in st.open)) throw new Error("the story has changed");
         said = st.open[step.c]; label = labels(st.open)[step.c];
-        st.path.push({ c: step.c, t: said }); st.at.choose(step.c);
+        st.path.push({ c: step.c, t: said }); st.passed = 0; st.at.choose(step.c);
       } else if (has(step, "a")) {
         if (!st.ask) throw new Error("the story has changed");
-        st.path.push({ a: step.a }); st.at.set(st.ask, step.a.replace(/\[/g, "(").replace(/\]/g, ")").replace(/\n/g, " "));
-      } else if (has(step, "k")) st.path.push({ k: step.k });
+        st.path.push({ a: step.a }); st.passed = 0; st.at.set(st.ask, step.a.replace(/\[/g, "(").replace(/\]/g, ")").replace(/\n/g, " "));
+      } else if (has(step, "k")) st.path.push({ k: step.k, m: st.mark, n: st.passed });
       else if (has(step, "g")) { const p = st.path[st.path.length - 1]; if (p && p.g) st.path[st.path.length - 1] = { g: p.g + 1 }; else st.path.push({ g: 1 }); }
       if (st.mark) {
         if (has(step, "k")) st.at.rekeep(keptOf(this.kept, step.k));
         t.mark = { label: st.mark, path: before, kept: st.at.kept(this.kept) };
+        st.passed = has(step, "k") ? 0 : st.passed + 1;
       }
       if (st.dawn) { st.day = st.dawn; t.events.push({ k: "day", text: st.day, chat: st.chat, clock: st.clock }); }
       st.open = null; st.ask = st.mark = st.dawn = "";
@@ -20337,7 +20339,8 @@ const CHATS = (() => {
       return { reply: reply || label, own: !!reply };
     }
     // replay plays a saved play's path again, on this build of the story or another: {st, t: its last turn, turns, exact}.
-    // On another, a choice is found by its text, or else by its place; waits put in or taken out don't matter.
+    // On another, a choice is found by its text, in its place or as the only one, or else by its place, and a checkpoint
+    // gone back to by its label, or, of none such in the story (another language's), by its place; waits put in or taken out don't matter.
     replay(seed, start, path, same, each) {
       let st = this.start(seed, start), t = this.play(st, {}), exact = true;
       if (each) each(t, null);
@@ -20347,12 +20350,17 @@ const CHATS = (() => {
         path.forEach((p, i) => {
           if (!exact) return;
           if (p.g) { if (same || i === path.length - 1) for (let n = 0; n < p.g && t.on; n++) go({ g: 1 }); }
-          else if (has(p, "k")) { if (same) go(p); else { while (t.on && !st.mark) go({ g: 1 }); if (st.mark) go(p); } }
+          else if (has(p, "k")) {
+            if (!same) {
+              const named = this.labels.includes(p.m); let n = p.n || 0; // (a play saved before it had them: the first checkpoint)
+              for (let i = 0; i < BUDGET && t.on && !(st.mark && (named ? st.mark === p.m : n-- <= 0)); i++) go({ g: 1 });
+            }
+            if (st.mark) go(p); else if (has(p, "m")) exact = false;
+          }
           else if (has(p, "c")) {
             if (!same && !reach()) { exact = false; return; }
-            let k = st.open ? st.open.indexOf(p.t) : -1;
-            if (k < 0) k = p.c;
-            if (!st.open || k >= st.open.length) exact = false; else go({ c: k });
+            const open = st.open || [], i = same || open[p.c] === p.t ? -1 : open.indexOf(p.t), k = i < 0 ? p.c : i;
+            if (k >= open.length || (i >= 0 && open.includes(p.t, i + 1))) exact = false; else go({ c: k }); // (of two others alike, which isn't told)
           } else if (!same && !reach()) exact = false;
           else if (!st.ask) exact = false;
           else go({ a: p.a });

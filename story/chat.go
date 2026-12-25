@@ -473,12 +473,16 @@ func (e *ChatEngine) speaks(name string) bool { return slices.Contains(e.cast, n
 const chatEnd = "\x01end:"
 
 // chatStep is a step of a play's way through its story: a choice taken,
-// an answer typed, or a number of waits and cuts gone past.
+// an answer typed, a number of waits and cuts gone past, or a checkpoint
+// gone back to, with what the story kept since.
 type chatStep struct {
 	Choice int    `json:"c,omitempty"` // from 1
 	Text   string `json:"t,omitempty"` // the choice's text
 	Answer string `json:"a,omitempty"`
 	Goes   int    `json:"g,omitempty"`
+	Mark   string `json:"m,omitempty"` // the checkpoint's label
+	Nth    int    `json:"n,omitempty"` // and how many are passed before it since the last choice, answer or going back
+	Kept   Vars   `json:"k,omitempty"`
 }
 
 // chatState is a play of a chat story, its State.
@@ -496,9 +500,10 @@ type chatState struct {
 	Told   bool                `json:"told,omitempty"` // a status was shown since anyone but the reader spoke
 	Groups map[string][]string `json:"groups,omitempty"`
 	Day    string              `json:"day,omitempty"`
-	Dawn   string              `json:"dawn,omitempty"`  // the day the next Step opens with, at Mark
-	Begun  bool                `json:"begun,omitempty"` // a message was shown
-	Clock  int                 `json:"clock,omitempty"` // the story's own, in seconds from its first midnight
+	Dawn   string              `json:"dawn,omitempty"`   // the day the next Step opens with, at Mark
+	Begun  bool                `json:"begun,omitempty"`  // a message was shown
+	Clock  int                 `json:"clock,omitempty"`  // the story's own, in seconds from its first midnight
+	Passed int                 `json:"passed,omitempty"` // the checkpoints passed, as a chatStep's Nth
 
 	script ChatScript
 }
@@ -575,17 +580,19 @@ func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []stri
 		if i >= len(st.Open) {
 			return Turn{}, nil, ErrChanged
 		}
-		said, label = st.Open[i], pickLabels(st.Open)[i]
+		said, label, st.Passed = st.Open[i], pickLabels(st.Open)[i], 0
 		st.Path = append(st.Path, chatStep{Choice: i + 1, Text: said})
 		if err := st.script.Choose(i); err != nil {
 			return Turn{}, nil, err
 		}
 	case st.Ask != "":
 		a, _ := vars[st.Ask].(string)
-		st.Path = append(st.Path, chatStep{Answer: a})
+		st.Path, st.Passed = append(st.Path, chatStep{Answer: a}), 0
 		if err := st.script.Set(st.Ask, unbracketed.Replace(a)); err != nil {
 			return Turn{}, nil, err
 		}
+	case st.Mark != "" && target != EngineGo: // gone back to
+		st.Path = append(st.Path, chatStep{Mark: st.Mark, Nth: st.Passed, Kept: keptOf(e.kept, vars)})
 	default:
 		if n := len(st.Path); n > 0 && st.Path[n-1].Goes > 0 {
 			st.Path[n-1].Goes++
@@ -595,21 +602,25 @@ func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []stri
 	}
 	var t Turn
 	if st.Mark != "" {
-		if target != EngineGo { // gone back to: with what the story kept since
-			if err := st.script.Rekeep(keptOf(e.kept, vars)); err != nil {
+		last := st.Path[len(st.Path)-1]
+		if last.Mark != "" {
+			if err := st.script.Rekeep(last.Kept); err != nil {
 				return Turn{}, nil, err
 			}
 		}
 		before := *st
 		before.Path = before.Path[:len(before.Path)-1]
-		if n := st.Path[len(st.Path)-1].Goes; n > 1 {
-			before.Path = append(slices.Clone(before.Path), chatStep{Goes: n - 1})
+		if last.Goes > 1 {
+			before.Path = append(slices.Clone(before.Path), chatStep{Goes: last.Goes - 1})
 		}
 		b, err := before.save()
 		if err != nil {
 			return Turn{}, nil, err
 		}
 		t.Mark = &Mark{ID: e.markID(st.Mark), Label: st.Mark, State: b, Vars: st.script.Kept(e.kept)}
+		if st.Passed++; last.Mark != "" {
+			st.Passed = 0
+		}
 	}
 	if st.Dawn != "" {
 		st.Day = st.Dawn
@@ -1018,8 +1029,10 @@ func (e *ChatEngine) Carry(state []byte) ([]byte, bool, *Mark, error) {
 
 // replay plays old, a play of another build, again on this one: exact
 // when each choice it took is still offered where it took it, by its
-// text, or, where none says so, by its place among as many; at is the
-// last checkpoint passed. Waits put in or left out since don't matter.
+// text, in its place or as the only one, or, where none says so, by its
+// place, and each checkpoint it went back to is there, by its label, or,
+// where the story has none such, by its place; at is the last checkpoint
+// passed. Waits put in or left out since don't matter.
 func (e *ChatEngine) replay(old *chatState) (now *chatState, exact bool, at *Mark) {
 	st, err := e.start(old.Seed, old.Start)
 	if err != nil {
@@ -1036,22 +1049,23 @@ func (e *ChatEngine) replay(old *chatState) (now *chatState, exact bool, at *Mar
 	if !do(EngineStart, nil) {
 		return nil, false, nil
 	}
-	reach := func() bool { // past the waits before a question
+	walk := func(there func() bool) bool { // past waits and checkpoints
 		for range chatBudget {
-			if t.Next != EngineGo {
-				return !t.End
+			if there() {
+				return true
 			}
-			if !do(EngineGo, nil) {
+			if t.Next != EngineGo || !do(EngineGo, nil) {
 				return false
 			}
 		}
 		return false
 	}
+	reach := func() bool { return walk(func() bool { return t.Next != EngineGo }) && !t.End } // a question
 	for i, step := range old.Path {
 		switch {
 		case step.Goes > 0:
 			if i < len(old.Path)-1 {
-				continue // reach goes past them
+				continue // walk goes past them
 			}
 			for n := 0; n < step.Goes && t.Next == EngineGo; n++ {
 				if !do(EngineGo, nil) {
@@ -1062,11 +1076,27 @@ func (e *ChatEngine) replay(old *chatState) (now *chatState, exact bool, at *Mar
 			if !reach() || len(t.Choices) == 0 {
 				return nil, false, at
 			}
-			k := slices.Index(st.Open, step.Text)
-			if k < 0 {
-				k = step.Choice - 1
+			k := step.Choice - 1
+			if i := slices.Index(st.Open, step.Text); i >= 0 && (k >= len(st.Open) || st.Open[k] != step.Text) {
+				if k = i; slices.Contains(st.Open[i+1:], step.Text) {
+					return nil, false, at // which of them isn't told
+				}
 			}
 			if k >= len(st.Open) || !do(EngineChoice(k), nil) {
+				return nil, false, at
+			}
+		case step.Mark != "":
+			named, n := slices.Contains(e.labels, step.Mark), step.Nth
+			if !walk(func() bool {
+				switch {
+				case st.Mark == "":
+					return false
+				case named:
+					return st.Mark == step.Mark
+				}
+				n--
+				return n < 0
+			}) || !do(e.markID(st.Mark), step.Kept) {
 				return nil, false, at
 			}
 		default:
@@ -1083,7 +1113,7 @@ func (e *ChatEngine) replay(old *chatState) (now *chatState, exact bool, at *Mar
 		return nil, false, at
 	}
 	for i, c := range old.Open {
-		if k := slices.Index(st.Open, c); k >= 0 && k != i {
+		if st.Open[i] != c && slices.Contains(st.Open, c) {
 			return nil, false, at
 		}
 	}
