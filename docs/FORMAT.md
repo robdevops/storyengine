@@ -2654,11 +2654,10 @@ engine too, unless they are there already or `STORY_MEDIA` is `off`. The
 servers, paths and sizes are read from the game's own files. Nothing
 about the bot or its users is sent.
 
-- **When:** a chapter's own zip, while a play is in the chapter before
-  it. If it isn't there when a play reaches the chapter, the story waits:
-  a line gives the size of the download and asks to check back later. Once
-  it is done the chat is told, and the story goes on. The reader can skip
-  the videos at any time.
+- **When:** a chapter's own zip, once a play reaches the chapter. The
+  story waits: a line says so, with the size of the download. Once it is
+  done the chat is told, and the story continues. The reader can skip the
+  videos at any time.
 - **If it fails**, or less than 500 MB is free on the disk of
   `STORY_STATE_DIR`, the story asks whether to retry or skip the
   videos, and the log says why. Skipping holds for the rest of that play;
@@ -2667,8 +2666,8 @@ about the bot or its users is sent.
   The zips are not unpacked. One is downloaded at a time, for all chats,
   and one cut off goes on from where it was, after a restart too.
 - **How long:** a zip is removed once none of its videos was posted for 30
-  days and no play is at its chapter or the one before. It is downloaded
-  again if it is needed. Files you put there yourself, or in the `media`
+  days and no play is at its chapter. It is downloaded again if it is
+  needed. Files you put there yourself, or in the `media`
   folder beside the package, are never removed.
 - Only with a bot that takes videos, for games made with IL2CPP, and
   never in fast mode, `check` or `playthrough`.
