@@ -51,6 +51,7 @@ func nodesEngine(v variant, d *canvasData) (*nodechat.Engine, []string, error) {
 	defer done()
 	e, err := nodechat.New(d.nodes, nodechat.Options{Text: text, Lang: langs[i].code, Now: time.Now(),
 		Picture: func(p nodechat.Pic) string { return fmt.Sprintf("%s/%d/%d.png", p.File, p.Index, p.ID) },
+		Marked:  markedName,
 		Video:   nodesVideoName, Sound: nodesSoundName})
 	if err != nil {
 		return nil, nil, err

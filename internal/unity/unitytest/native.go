@@ -1,5 +1,7 @@
 package unitytest
 
+import "math"
+
 // Ref is a reference to an object: File 0 is the same file, n the nth
 // external.
 type Ref struct {
@@ -169,12 +171,14 @@ type Transform struct {
 	Father     Ref
 	Rect       bool
 	Anchors    []float32
+	Turn       float64 // how far it is turned to the left, in degrees
 }
 
 // Bytes is the transform's data.
 func (t Transform) Bytes() []byte {
 	var w W
-	w.PPtr(t.GameObject).F32(0).F32(0).F32(0).F32(1).F32(0).F32(0).F32(0).F32(1).F32(1).F32(1)
+	half := t.Turn * math.Pi / 360
+	w.PPtr(t.GameObject).F32(0).F32(0).F32(float32(math.Sin(half))).F32(float32(math.Cos(half))).F32(0).F32(0).F32(0).F32(1).F32(1).F32(1)
 	w.I32(int32(len(t.Children)))
 	for _, c := range t.Children {
 		w.PPtr(c)

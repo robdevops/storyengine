@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/robdevops/storyengine/internal/crunch"
+	"github.com/robdevops/storyengine/internal/nodechat"
 	"github.com/robdevops/storyengine/internal/resample"
 	"github.com/robdevops/storyengine/internal/unity"
 )
@@ -220,7 +221,8 @@ func sweepUnityIndexesNow() {
 // names in the build whose data folder is data: the sprite's part of its
 // texture, or a composite's sprite over its backdrop, drawn no larger
 // than unityPictureSide and fitted to maxPicture, without its outer ring
-// if only that isn't opaque (cropRing). It is a JPEG if it is opaque,
+// if only that isn't opaque (cropRing), and with the numbers on it that a
+// marked one's name has (markedName). It is a JPEG if it is opaque,
 // else a PNG, whatever its name says.
 func unityPicture(data, name string) ([]byte, error) {
 	parts := strings.Split(strings.TrimSuffix(name, ".png"), "/")
@@ -229,10 +231,18 @@ func unityPicture(data, name string) ([]byte, error) {
 	}
 	file := strings.Join(parts[:len(parts)-2], "/")
 	fileID, err1 := strconv.ParseInt(parts[len(parts)-2], 10, 32)
-	layer := strings.Split(parts[len(parts)-1], "~")
+	last, marks, marked := strings.Cut(parts[len(parts)-1], "@")
+	layer := strings.Split(last, "~")
 	pathID, err2 := strconv.ParseInt(layer[0], 10, 64)
 	if err1 != nil || err2 != nil {
 		return nil, fmt.Errorf("no picture %q in a Unity build", name)
+	}
+	var z nodechat.Marks
+	if marked {
+		var err error
+		if z, err = readMarks(marks); err != nil {
+			return nil, err
+		}
 	}
 	var values [6]int64
 	if len(layer) > 1 {
@@ -273,7 +283,11 @@ func unityPicture(data, name string) ([]byte, error) {
 			float64(target.Dx()), float64(target.Dy()), dst.Rect)
 		sprite = dst
 	}
-	return fitPicture(shrinkTo(cropRing(sprite), unityPictureSide), maxPicture)
+	m := shrinkTo(cropRing(sprite), unityPictureSide)
+	if marked {
+		m = drawMarks(m, z)
+	}
+	return fitPicture(m, maxPicture)
 }
 
 // cropRing is m without its outer ring of pixels if they are its only

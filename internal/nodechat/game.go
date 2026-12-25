@@ -135,6 +135,8 @@ type Node struct {
 	Shows, Views []int
 	View         int
 	Pick         *Pick
+	// Spots are where the things to look at are on the pictures it shows.
+	Spots []Spot
 }
 
 // Pick is what the player sends in a side scene that a Callback waits

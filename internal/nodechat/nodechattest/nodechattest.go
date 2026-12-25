@@ -150,7 +150,9 @@ var classes = []class{
 	{"SendingItem", "", slices.Concat(fields(kRef, "content"), fields(kStr, "fakeFileName"))},
 	{"Localize", "", fields(kStr, "mTerm")},
 	{"Image", "", fields(kRef, "m_Sprite")},
-	{"AspectRatioFitter", "", nil},
+	{"AspectRatioFitter", "", fields(kFloat, "m_AspectRatio")},
+	{"DeskSpot", "-", slices.Concat(fields(kStr, "reference"), fields(kRef, "uiTargetPosRef"))},
+	{"DeskWindow", "", slices.Concat(fields(kStr, "contactTriggerContent"), of(kList, "DeskSpot", "possibleCallbackHooks"))},
 	{"Button", "", nil},
 }
 
@@ -275,15 +277,21 @@ type Episode struct {
 	Holder Fields
 }
 
+// PartRect is the Part of a thing that is where it is.
+const PartRect = 900
+
 // Thing is a game object of a scene, and its parts. It can be Off, and
 // is In another thing of its scene, from 1, 0 for none, whose edges it
-// lies Over.
+// lies Over; At is where in it, as a unitytest.Transform's Anchors, and
+// Turn how far it is turned to the left there, in degrees.
 type Thing struct {
 	Name  string
 	Parts []Object
 	Off   bool
 	In    int
 	Over  bool
+	At    []float32
+	Turn  float64
 }
 
 // Scene is a scene of things, for what is beside the story.
@@ -308,7 +316,6 @@ const (
 	classObject = 1
 	classSource = 82
 	classRect   = 224
-	partRect    = 900 // the part that is where a thing is
 )
 
 func nodePath(n int) int64        { return int64(n)*stride + 3 }
@@ -332,20 +339,20 @@ func things(f *unitytest.File, l []Thing) {
 			}
 			f.Add(id, 114, component(at, p, true))
 		}
-		tr := unitytest.Transform{GameObject: unitytest.Ref{Path: at}, Rect: true}
+		tr := unitytest.Transform{GameObject: unitytest.Ref{Path: at}, Rect: true, Anchors: x.At, Turn: x.Turn}
 		if x.In > 0 {
-			tr.Father.Path = thingPath(x.In, partRect)
+			tr.Father.Path = thingPath(x.In, PartRect)
 		}
 		if x.Over {
 			tr.Anchors = []float32{-0.2, -0.3, 1.2, 1.3}
 		}
 		for k, y := range l {
 			if y.In == i+1 {
-				tr.Children = append(tr.Children, unitytest.Ref{Path: thingPath(k+1, partRect)})
+				tr.Children = append(tr.Children, unitytest.Ref{Path: thingPath(k+1, PartRect)})
 			}
 		}
-		f.Add(thingPath(i+1, partRect), classRect, tr.Bytes())
-		b := unitytest.GameObject(x.Name, append(parts, unitytest.Ref{Path: thingPath(i+1, partRect)})...)
+		f.Add(thingPath(i+1, PartRect), classRect, tr.Bytes())
+		b := unitytest.GameObject(x.Name, append(parts, unitytest.Ref{Path: thingPath(i+1, PartRect)})...)
 		if x.Off {
 			b[len(b)-1] = 0 // the last it says is whether it is on
 		}

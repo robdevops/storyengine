@@ -2518,7 +2518,7 @@ app's own sound.
 |---|---|
 | the player's name | their first name in the chat, else typed |
 | a number to call, a contact to add, a word to find | typed; case and spaces don't matter. After a wrong one it can be skipped: at once where the story has no answer of its own to it, else after three |
-| several things to look at | a choice of "Look at item 1", 2…, and "Go on" once the game allows it |
+| several things to look at | a choice of each, by its number and its name ("1. Lamp"), or "Look at item 1" where it has none, and "Go on" once the game allows it |
 | several cameras to look through | a choice of "View 1", 2…, each posting its video as often as it is picked, and "Go on"; the one the story waits for, or "Go on", ends it |
 | anything drawn, dragged, searched for in a picture or timed | passed, with the line "Puzzle skipped." |
 
@@ -2541,6 +2541,16 @@ had to show at them. More is read from such scenes:
   any other line keeps its own message, as does one too long for a
   caption. Of a picture and one laid over it past its edges, the one on
   top is posted. A text laid over a picture is left out.
+- *Things to look at in a picture.* Where the scene says where on a
+  picture its things to look at are, the picture is posted with their
+  numbers on it, in storyengine's own plain style. They are the numbers
+  of the choices, and stay the same as things are used up, and where the
+  story comes back to a picture that isn't posted again. A picture the
+  scene shows turned is posted turned too. If the place of any of its
+  things can't be read, a picture is posted without numbers. A thing the
+  story calls by a character's name has the name the story gives them;
+  the names of the others are storyengine's own, for the few words it
+  knows (`internal/nodechat/spotwords.go`).
 - *A page behind a link.* A page that only shows things is one line in the
   chat with the words on it, and no picture.
 

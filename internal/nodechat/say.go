@@ -64,8 +64,11 @@ func (m *machine) own(text string) int {
 	return i
 }
 
-func (m *machine) show(i int, p Pic) {
-	if name := m.e.picture(p); name != "" {
+func (m *machine) show(i int, p Pic) { m.shot(i, m.e.picture(p)) }
+
+// shot makes line i post the picture named name, if any.
+func (m *machine) shot(i int, name string) {
+	if name != "" {
 		if m.r.Pictures == nil {
 			m.r.Pictures = map[int]string{}
 		}
@@ -148,7 +151,7 @@ func (m *machine) say(p *lane, n *Node) {
 	_, typing := m.times(p, n)
 	i := m.line(m.by(p.K, n.Who)+text, typing)
 	if x := m.captioned(n); x >= 0 && m.fresh(x) {
-		m.show(i, m.e.fileOf(&m.e.g.Media[x]).Pic)
+		m.shot(i, m.e.shot(&m.e.g.Media[x]))
 	}
 }
 
@@ -355,7 +358,7 @@ func (m *machine) post(p *lane, who int, x *Media) {
 			by += "[picture, not shown here]"
 		}
 		i = m.line(strings.TrimSpace(by), typing)
-		m.show(i, f.Pic)
+		m.shot(i, m.e.shot(x))
 	case MediaVideo:
 		i = m.line(by+"[video, not shown here]", typing)
 		m.show(i, f.Pic)
@@ -845,7 +848,7 @@ func (m *machine) play(x *Media, what string) {
 		how = " (as text)"
 	}
 	l := m.own(what + how)
-	m.show(l, f.Pic)
+	m.shot(l, m.e.shot(x))
 	m.said(f.Said)
 	m.video(l, x, what)
 	m.sound(l, x, what)
@@ -1041,7 +1044,7 @@ func (m *machine) offerText(o offer) string {
 	case offerSkip:
 		return skipText
 	case offerLook:
-		return lookText + strconv.Itoa(slices.Index(m.ep.Nodes[o.site].normal(), o.node)+1)
+		return m.spot(o.site, o.node)
 	case offerLeave, offerOn:
 		return leaveText
 	case offerView:
