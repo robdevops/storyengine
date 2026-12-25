@@ -1409,9 +1409,18 @@ package it needs are read from it.
   passed, what such a level leaves, and the news of a profile or a group
   give none. A click opens the chat; a call that came while the page was
   hidden waits there, to be tapped.
+- **The map** is the game's own scene of it, with its camera's height and
+  bounds, its places, their marks, and the card each opens. A place is
+  there once the story has opened it, with the game's note that it is
+  new; the note, the bar's button for the apps and the player's menu
+  lead to it. Drag to move, pinch or turn the wheel for a closer look. A
+  save from before the page had a map gets the places by what its chats
+  hold. A place whose card leads to the shop is left out. Where the
+  story waits for the reader to look at the map, it goes on without.
 - A package that lacks one of these screens, or has it in another shape, is
   refused with a message: there is no plain look for these games. Without
-  the theme, the note of a new message or the sounds it plays without them.
+  the theme, the map, the note of a new message or the sounds it plays
+  without them.
 
 ### Stories with a canvas for each day
 
@@ -1449,8 +1458,8 @@ and drawn with the same code, with these differences.
 
 - Unity chat games: tried with one game of each kind so far. In the one
   of chat node components, the shop, its start
-  screen, the music played there and the other apps on its made-up phone
-  are not in the player, nor are its screens' animations and shader
+  screen, the music played there and the apps on its made-up phone other
+  than the map are not in the player, nor are its screens' animations and shader
   effects. Only textures of the kinds above are drawn. Voice messages
   need a browser that decodes Ogg Vorbis (Safari only in recent
   versions).

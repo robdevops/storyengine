@@ -301,6 +301,12 @@ body.scn #chat, body.scn #live { display: block; }
 #uni .ask input { font: inherit; padding: 10px; }
 #uni .u > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: auto; background: #000; }
 @keyframes uniDown { from { transform: translateY(-100%); } }
+@keyframes uniSide { from { transform: translateX(var(--x)); } }
+@keyframes uniFade { from { opacity: var(--a); } to { opacity: var(--b); } }
+@keyframes uniGrow { from { scale: var(--c); } to { scale: var(--d); } }
+#uni .map, #uni .over { position: absolute; inset: 0; overflow: hidden; }
+#uni .map { touch-action: none; cursor: grab; } #uni .over { pointer-events: none; }
+#uni .world { position: absolute; }
 @keyframes uniDot { 0%, 60%, 100% { opacity: .35; } 30% { opacity: 1; } }
 #uni { position: fixed; inset: 0; background: #000; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: none; text-size-adjust: none; }
 #uni .frame { position: absolute; top: 0; bottom: 0; left: 0; right: 0; margin: 0 auto; overflow: hidden; }
@@ -15331,7 +15337,7 @@ const NODES = (() => {
   const lookup = (x) => (term) => { const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k); return has(x.t, term) ? x.t[term] : has(x.fold, (term || "").toLowerCase()) ? x.fold[term.toLowerCase()] : null; };
 
   /* ---------- the engine: a play of the graph, one chat a lane, each with a queue of its own ---------- */
-  const LONG = 60000, STEPS = 20000, NAME = 30, PATIENCE = 3, FINISH = "CallFinalContactDecision";
+  const LONG = 60000, STEPS = 20000, NAME = 30, PATIENCE = 3, FINISH = "CallFinalContactDecision", PLACES = { AddAndShowMapUpdateOverlay: false, OnlyAddMapUpdate: true, AddMapSpot: false };
   // the engine's own words, where the game's tables have none
   const SAY = { group: "[group chat] ", hidden: "[private chat] ", level: "Mini-game skipped.", puzzle: "Puzzle skipped.", name: "Your name?", dial: "Type the number to call.", add: "Type the ID of the contact to add.", text: "Type your answer.",
     wrong: "That isn't it.", again: "Answer again", skip: "Skip this puzzle", type: "Type an answer", look: "Look at item ", leave: "Go on", you: "you" };
@@ -15381,6 +15387,11 @@ const NODES = (() => {
     fileOf(m) { const rest = m.files[""] || {}, f = m.files[this.o.lang]; return !f ? rest : (f.said || []).length ? f : { ...f, said: rest.said || [] }; }
     // a new play, or the one of state s
     play(s) { return new Play(this, s || { e: 0, n: "", b: {}, r: {}, on: false, p: [], l: {}, o: {}, i: "" }); }
+    // the places of the map that node n of a chapter opens: {place, quiet: with no note of it}
+    opens(ep, n) {
+      const calls = n.kind === "callback" ? (ep.contacts[n.flag] || {}).start || [] : (n.events || []).flatMap((v) => (v.kind === "generic" && ep.events[v.arg]) || []);
+      return calls.filter((c) => c.text && c.method in PLACES).map((c) => ({ place: c.text, quiet: PLACES[c.method] }));
+    }
     /* What callback n asks of the player: kind is name, dial, add, text (typed), solve (a puzzle, passed once nothing else is left to do)
        or hub (which of several things to look at, till going on), or "": it goes on. */
     puzzle(ep, n) {
@@ -15544,6 +15555,7 @@ const NODES = (() => {
     run(p, x) {
       const n = this.node(x.n);
       if (n.kind !== "reply") { p.cur = x.n + 1; this.passed(n); }
+      if (this.e.o.live) for (const q of this.e.opens(this.ep, n)) this.line("", 0, q);
       const first = firstOf(n), alt = altOf(n), both = () => { this.goOn(x, first); if (alt >= 0 && !this.node(alt).p.timed) this.goOn(x, alt); };
       switch (n.kind) {
         case "reply": p.a = x; break;
@@ -16485,13 +16497,14 @@ async function uniStart(kept, lang) {
   UC.E = new NODES.Engine(UC.st.game, { text: UC.term, lang, now: new Date(), live: true });
   const S = (UC.S = kept || { v: 1, s: undefined, now: 0, at: Date.now(), log: {}, read: {}, talk: {}, pics: {}, prof: {}, state: {} }); S.lang = lang;
   const P = (UC.P = UC.E.play(S.s)); if (S.s) { P.now = P.last = S.now; UC.from = S.at - S.now; } else { UC.from = Date.now(); P.begin(); }
-  S.s = P.s; UC.on = true; UC.view = { at: "list" }; UC.shut = false;
+  if (!S.places) S.places = uniPlaces(); S.s = P.s; UC.on = true; UC.view = { at: "list" }; UC.shut = false; UC.placed = 0;
+  await uniMapRead(); if (UC.S !== S) return;
   UC.opened = Date.now(); UC.news = null; uniScreen(); $("#start").hidden = true; $("#app").hidden = true; uniTick(); uniShow();
 }
 function uniStop(again) {
   if (UC.on) uniKeep(true);
   dayStop(); UC.on = false; clearTimeout(UC.timer); clearTimeout(UC.saver); UC.saver = 0; uniQuiet();
-  if (UC.pics) UC.pics.stop(); if (UC.snd) UC.snd.close(); UC.snd = null; if (UC.box) UC.box.remove(); Object.assign(UC, { pics: null, box: null, ui: null, P: null, E: null, S: null, L: null, call: null, note: null, look: null, noted: null, shelf: null, shelved: null, over: 0, overH: 0 });
+  if (UC.pics) UC.pics.stop(); if (UC.snd) UC.snd.close(); UC.snd = null; if (UC.box) UC.box.remove(); Object.assign(UC, { pics: null, box: null, ui: null, P: null, E: null, S: null, L: null, call: null, note: null, look: null, noted: null, shelf: null, shelved: null, map: null, over: 0, overH: 0 });
   if (!again) Object.assign(UC, { files: null, st: null, b: null });
 }
 // The game goes on in real time, also while the page is closed, as a phone's messages do.
@@ -16519,6 +16532,7 @@ function uniLines() {
   const P = UC.P, S = UC.S, l = P.lines; P.lines = [];
   for (const x of l) {
     if (x.status !== undefined) { if (x.who >= 0) S.state[x.who] = x.status; continue; }
+    if (x.place) { if (!(x.place in S.places)) { S.places[x.place] = 1; if (!x.quiet && uniNow() - x.at < 60000) UC.placed = Date.now() + 1000 * UC.stay; } continue; }
     const k = (x.ev && x.ev.path >= 0 ? UC.E.key(P.ep, x.ev.path) : x.k) || "", e = { say: x.words == null ? "" : x.words, at: UC.from + x.at }; if (x.who != null && !x.sys) e.w = x.who;
     if (x.media) { e.m = UC.st.game.media.indexOf(x.media); if (x.media.kind === "profile" && x.profile == null && x.who >= 0) { /* a picture sent */ } }
     if (x.pic) e.p = x.pic; if (x.me) e.me = 1;
@@ -16571,10 +16585,10 @@ function uniScreen() {
   const ui = uniBox();
   // the main scene's roots that hold the screens, what lies behind them, and the note of a new message
   const f = UC.b.file(UC.st.scene), x = UGUI.index(f), top = (id) => { let t = x.go.get(id).tr; while (x.tr.get(t.up)) t = x.tr.get(t.up); return t.go; }, find = (cls) => { for (const o of f.objects) if (o.cls === 114) { const m = f.mono(o), s = UC.b.script(f, m.script); if (s && s.cls === cls) return { cls, f, go: m.go.id, v: IL2.decode(UC.lay(s), m.c), n: { own: new Map() } }; } return null; };
-  const V = (UC.V = {}); for (const [k, cls] of [["game", "GameUI"], ["list", "ContactOverviewUI"], ["one", "SingleChatUI"], ["group", "GroupChatUI"], ["bubbles", "ChatPoolManager"], ["rows", "OverviewPoolManager"], ["words", "DecissionPoolManager"], ["theme", "ThemeTemplateGameHandler"], ["phone", "PhoneCallUI"], ["ring", "PhoneCallState"], ["media", "InspectingMediaUI"], ["who", "InspectingProfileUI"], ["shelf", "MediaProfilContentManager"], ["note", "OverlayNotationHandler"], ["subs", "SubtitleHandler"], ["sound", "GameSound"], ["own", "PlayerProfileUI"]]) V[k] = find(cls);
+  const V = (UC.V = {}); for (const [k, cls] of [["game", "GameUI"], ["list", "ContactOverviewUI"], ["one", "SingleChatUI"], ["group", "GroupChatUI"], ["bubbles", "ChatPoolManager"], ["rows", "OverviewPoolManager"], ["words", "DecissionPoolManager"], ["theme", "ThemeTemplateGameHandler"], ["phone", "PhoneCallUI"], ["ring", "PhoneCallState"], ["media", "InspectingMediaUI"], ["who", "InspectingProfileUI"], ["shelf", "MediaProfilContentManager"], ["note", "OverlayNotationHandler"], ["subs", "SubtitleHandler"], ["sound", "GameSound"], ["own", "PlayerProfileUI"], ["map", "MapStateUI"], ["more", "MoreAppsUI"]]) V[k] = find(cls);
   if (V.theme) ui.theme = uniTheme(ui, V.theme);
   const goOf = (c, p) => { const o = f.byId.get(p.id); return o.cls === 1 ? o.id : o.cls === 114 ? f.mono(o).go.id : f.cur(o).ptr().id; };
-  const ids = [top(goOf(V.game, V.game.v.mainCanvas))], note = V.game.v.overlayNotification; if (note && note.id) ids.push(top(goOf(V.game, note))); if (V.subs) ids.push(top(V.subs.go));
+  const ids = [top(goOf(V.game, V.game.v.mainCanvas))], note = V.game.v.overlayNotification; if (note && note.id) ids.push(top(goOf(V.game, note))); if (V.subs) ids.push(top(V.subs.go)); if (V.map && V.map.v.mapOverlayReference.id) ids.push(top(goOf(V.map, V.map.v.mapOverlayReference)));
   for (const o of f.objects) if (o.cls === 114) { const m = f.mono(o), s = UC.b.script(f, m.script); if (s && s.cls === "ImageSchemeTarget") { const id = top(m.go.id), g = x.go.get(id); if (!ids.includes(id) && g.comps.some((c) => f.byId.get(c).cls === 223) && f.byId.get(g.comps.find((c) => f.byId.get(c).cls === 223)) && uniByCamera(f, g)) ids.unshift(id); } }
   ui.roots = ids.map((id) => { const n = ui.make(f, id, ui.own); return n; });
   for (const r of ui.roots) { ui.dress(r); uniWords(r); uniScroll(r); uniPress(r); }
@@ -16585,6 +16599,7 @@ function uniScreen() {
   for (const r of ui.roots) uniOn(r); uniSubs("");
   const H = (UC.H = ui.ref(V.game, V.game.v.headerManager)); if (H) { ui.node(V.game, V.game.v.headerManager).show(true); if (H.v.headerCanvas) uniOn(ui.node(H, H.v.headerCanvas)); uniTap(H, H.v.backButton, uniBack); uniTap(H, H.v.sectionButton, () => { const v = UC.view; if (v.at === "chat" && !uniMany(v.k)) uniVisit(uniTalk(v.k).w); }); }
   uniOn(ui.node(V.game, V.game.v.contentCanvas)); uniOn(ui.node(V.game, V.game.v.footerCanvas));
+  UC.behind = ui.roots.slice(0, ids.indexOf(top(goOf(V.game, V.game.v.mainCanvas))));
   const D = (UC.D = ui.ref(V.game, V.game.v.chatFooterManager)); if (D) { ui.node(D, D.v.defaultActiveObject).find("Button").n.tap = () => { UC.answers = true; uniDraw(); }; const x = ui.node(D, D.v.answeringActiveObject), grid = ui.node(D, D.v.targetRectTransform); if (grid) x.pre = (q, y) => { UC.over = 0; if (y) { const more = Math.max(0, grid.pref(1) - q.h); q.h += more; q.y -= more; UC.over = more; } }; } // (the answers are as high as they need, over the chat)
   UC.L = null; UC.ui.after = uniAfter;
 }
@@ -16629,7 +16644,7 @@ const uniTyping = (k) => { const p = UC.P.s.p.find((q) => q.k === k); if (!p || 
 function uniDraw() {
   if (!UC.on || !UC.ui) return; const { ui, V, H, D, S, view } = UC, g = V.game, chat = view.at === "chat" || (view.at === "profile" && !!view.from && view.from.at === "chat"), k = chat && view.at !== "chat" ? view.from.k : view.k, q0 = chat && uniTalk(k), w0 = chat && !uniMany(k) ? q0.w : -1;
   const lc = ui.node(V.list, V.list.v.mainCanvas), cc = ui.node(V.one, V.one.v.mainCanvas);
-  for (const q of ["contentCanvas", "footerCanvas", "headerManager"]) { const n = ui.node(g, g.v[q]); if (n) n.show(!UC.call); } // (a call has the screen to itself)
+  for (const q of ["contentCanvas", "footerCanvas", "headerManager"]) { const n = ui.node(g, g.v[q]); if (n) n.show(!UC.call && (view.at !== "map" || q === "footerCanvas")); } // (a call has the screen to itself, and a map all but its foot)
   if (lc) lc.show(!chat); if (cc) cc.show(chat);
   const nav = ui.node(g, g.v.mainFooterCanvas); if (nav) nav.show(!chat);
   if (H) {
@@ -16643,7 +16658,7 @@ function uniDraw() {
     const o = chat ? uniOffers().filter((x) => x.p.k === k) : [], n = ui.node(D, D.v.targetCanvas); n.show(chat); ui.node(D, D.v.defaultActiveObject).show(!(UC.answers && o.length)); ui.node(D, D.v.answeringActiveObject).show(!!(UC.answers && o.length));
     { const w = ui.node(D, D.v.answerCursor); if (w) w.show(o.length > 0); } if (!o.length) UC.answers = false; if (o.length) uniAnswers(o); for (const q of ["timedAnswerCircle", "timedAnswerDetailCircle"]) { const m = ui.node(D, D.v[q]); if (m) m.show(false); }
   }
-  uniProfileDraw(view.at === "profile" ? view.w : -1); uniCallDraw(); uniNote(); ui.stale();
+  uniProfileDraw(view.at === "profile" ? view.w : -1); uniCallDraw(); uniNote(); uniMapDraw(view.at === "map" && !UC.call); ui.stale();
 }
 function uniState(w) { const s = UC.S.state[w]; return s || ""; }
 
@@ -16725,7 +16740,7 @@ function uniAfter() {
   if (!see.bound) { see.bound = true; e.addEventListener("scroll", () => { if (!UC.L) return; UC.L.stick = e.scrollHeight - e.scrollTop - e.clientHeight < 40; if (e.scrollTop < 40 && UC.L.from > 0) { const h = e.scrollHeight; UC.more += 60; uniDraw(); UC.ui.draw(); e.scrollTop += e.scrollHeight - h; } }); }
   if (L && L.stick) e.scrollTop = e.scrollHeight;
 }
-function uniSize() { if (!UC.on || !UC.frame) return; const w = innerWidth, h = innerHeight, tall = h / w >= 1.2, W = tall ? w : Math.round(h * 9 / 16); UC.frame.style.width = W + "px"; if (UC.ui) UC.ui.stale(); }
+function uniSize() { if (!UC.on || !UC.frame) return; const w = innerWidth, h = innerHeight, tall = h / w >= 1.2, W = tall ? w : Math.round(h * 9 / 16); UC.frame.style.width = W + "px"; if (UC.ui) UC.ui.stale(); if (UC.map) uniMapPlace(); }
 function uniShow() { if (!UC.on) return; if (UC.day) return dayShow(); UC.box.hidden = !$("#start").hidden; if (document.hidden) uniKeep(true); else { if (UC.view.at === "chat" && !UC.box.hidden) UC.S.read[UC.view.k] = (UC.S.log[UC.view.k] || []).length; uniTick(); } }
 const uniRow = (sh) => (title, cls, bs) => { sh.appendChild(el("h2", null, title)); const d = el("div", cls); for (const [t, f, c] of bs) { const b = el("button", "btn" + (c ? " " + c : ""), t); b.addEventListener("click", f); d.appendChild(b); } sh.appendChild(d); };
 const uniNotify = (row, again) => { const on = notifyMode() !== "off"; row("Notifications", "seg", [["Notifications: " + (on ? "on" : "off"), () => { setNotifyMode(on ? "off" : "grouped", true); again(); }, on ? "on" : ""]]); }; // (the player's own switch: a game's menu has none)
@@ -16736,7 +16751,7 @@ function uniMenu() {
   if (wait > 20000) row("Next message in " + (wait > 5400e3 ? Math.round(wait / 3600e3) + " hours" : Math.max(1, Math.round(wait / 60000)) + " min"), "list", [["Skip the wait", () => { UC.from -= UC.P.next().due - uniNow(); closeMenu(); uniTick(); }]]);
   if (UC.langs.length > 1) row("Language", "seg", UC.langs.map((l) => [uniLangName(l) + " (" + l + ")", async () => { closeMenu(); uniKeep(true); await uniStart(UC.S, l); uniKeep(); }, l === UC.lang ? "on" : ""]));
   row("Audio", "seg", [["Sound: " + (prefs.sound ? "on" : "off"), () => { prefs.sound = !prefs.sound; savePrefs(); if (!prefs.sound) uniQuiet(); uniMenu(); }, prefs.sound ? "on" : ""]]);
-  uniNotify(row, uniMenu);
+  uniNotify(row, uniMenu); if (Object.keys(UC.S.places).length && uniMapOf()) row("Map", "list", [["Open the map", () => { closeMenu(); uniMap(); }]]);
   row("Game files", "list", [["Load different files", () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")],
     ["Reset progress", async () => { closeMenu(); if (!(await confirmBox("Erase all progress in this story and start again?", "Reset", null, true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); }, "danger"]]);
   const c = el("button", "btn close", "Close"); c.addEventListener("click", closeMenu); sh.appendChild(c); $("#menu").hidden = false;
@@ -16744,12 +16759,13 @@ function uniMenu() {
 window.addEventListener("resize", uniSize);
 window.addEventListener("pagehide", () => uniKeep(true));
 document.addEventListener("visibilitychange", uniShow);
-document.addEventListener("keydown", (e) => { if (!UC.on || !$("#start").hidden || !$("#modalWrap").hidden) return; if (e.key === "F2") { e.preventDefault(); if ($("#menu").hidden) openMenu(); else closeMenu(); } else if (e.key === "Escape" && $("#menu").hidden && UC.day) { const w = UC.day.w, t = w && UC.ui.ref(w.set, w.set.v.settingsToggle); if (t && t.v.m_IsOn) dayToggle(t, false); } else if (e.key === "Escape" && $("#menu").hidden) { const a = UC.box.querySelector(".ask"); if (a) { UC.P.s.i = ""; a.remove(); uniDraw(); } else if (UC.look) uniShut(); else if (!UC.call) uniBack(); } });
+document.addEventListener("keydown", (e) => { if (!UC.on || !$("#start").hidden || !$("#modalWrap").hidden) return; if (e.key === "F2") { e.preventDefault(); if ($("#menu").hidden) openMenu(); else closeMenu(); } else if (e.key === "Escape" && $("#menu").hidden && UC.day) { const w = UC.day.w, t = w && UC.ui.ref(w.set, w.set.v.settingsToggle); if (t && t.v.m_IsOn) dayToggle(t, false); } else if (e.key === "Escape" && $("#menu").hidden) { const a = UC.box.querySelector(".ask"); if (a) { UC.P.s.i = ""; a.remove(); uniDraw(); } else if (UC.look) uniShut(); else if (UC.map && UC.map.card) UC.map.shut(); else if (!UC.call) uniBack(); } });
 
 /* what the scene's buttons do here, by the method of the game each calls */
 const UNI_ACTS = {
   OnNavigationButtonPressed: (n) => uniNav(n), OnHardNavigationButtonPressed: (n) => uniNav(n), EnableRegularShop: () => uniNav(null),
   DenyCallPressed: () => uniHangUp(), AcceptCallPressed: () => uniAccept(), ForceLeaveInspectingView: () => uniShut(), ForcePreviousState: () => uniShut(), OnSectionBackButtonPressed: () => uniBack(),
+  OpenTheMap: () => { UC.placed = 0; uniMap(); },
   OnNotationPressed: () => { const n = UC.note; UC.note = null; if (n) { if (n.k == null) uniVisit(n.w); else uniOpen(n.k); } },
 };
 function uniPress(root) {
@@ -16759,6 +16775,7 @@ function uniPress(root) {
 function uniNav(n) {
   const { ui, V } = UC; if (n && n === ui.node(V.list, V.list.v.navigationBarButton)) { UC.view = { at: "list" }; uniDraw(); }
   else if (n && V.own && n === ui.node(V.own, V.own.v.navigationBarButton)) openMenu(); // (its settings: the player's own)
+  else if (n && V.more && n === ui.node(V.more, V.more.v.navigationBarButton) && Object.keys(UC.S.places).length && uniMapOf()) uniMap(); // (of the apps it lists, the one shown here)
   else uniTell("That part of the game is not in this player.");
 }
 function uniBack() { UC.view = UC.view.from || { at: "list" }; uniDraw(); }
@@ -16792,6 +16809,111 @@ function uniVoice(e, m, r) {
   const ui = UC.ui, was = UC.voice, show = (p, icon) => { const s = r && ui.ref(r, r.v.progressBar), n = s && ui.node(s, s.v.m_FillRect), i = r && ui.ref(r, r.v.svgTarget); if (n) { n.aM[0] = p; ui.stale(); } if (i) { const q = UC.b.at(r.f, icon); if (q && i.spr !== q) ui.put(i, q); } };
   if (was) { was.x.stop(); was.show(0, r && r.v.playIcon); UC.voice = null; if (was.r === r) return; }
   const v = (UC.voice = { r, show, x: null }); v.x = uniSpeak(UC.E.fileOf(m), { tick: (p) => show(p, r && r.v.pauseIcon), done: () => { show(0, r && r.v.playIcon); if (UC.voice === v) UC.voice = null; } });
+}
+
+/* its map: the game's own scene of it, seen as its camera sees it, with the places the story has opened */
+// Reads the scene of it, by the name the main scene has for it, and its manager, if its places are those the story opens.
+async function uniMapRead() {
+  const { st, b, lay } = UC; if (st.mapOf !== undefined) return; st.mapOf = null;
+  const want = new Set(st.game.episodes.flatMap((ep) => ep.nodes.flatMap((n) => UC.E.opens(ep, n).map((q) => q.place)))), found = (f, cls) => { for (const o of f.objects) if (o.cls === 114) { const m = f.mono(o), s = b.script(f, m.script); if (s && s.cls === cls) return { cls, f, v: IL2.decode(lay(s), m.c), n: { own: new Map() } }; } return null; };
+  try {
+    const to = want.size && found(b.file(st.scene), "MapState"), sc = to && b.scenes().find((x) => x.path.endsWith("/" + to.v.mapSceneToLoad + ".unity")); if (!sc) return; await b.load(sc.file); const f = b.file(sc.file), M = found(f, "MapManager"), ui = new UGUI.UI({ b, lay }), l = ui.asset(M, M.v.mapSpots);
+    M.spots = l.v.dataList.map((p) => ui.asset(l, p)).filter((x) => x && want.has(x.v.reference)); if (M.spots.length) st.mapOf = M;
+  } catch (e) { console.warn("map:", e && e.message); }
+}
+// null if the package has none.
+const uniMapOf = () => UC.st.mapOf || null;
+// The places a save from before the map was shown here had opened by then: those that stand between messages that are
+// in its chats, of those with words no other has there.
+function uniPlaces() {
+  const out = {}, S = UC.S, P = UC.P; if (!S.s) return out; const said = {}, many = {}, eps = UC.E.eps.slice(0, P.s.e + 1), key = (ep, j) => { const n = ep.nodes[j], t = n.term && P.text(n.term); return t ? UC.E.key(ep, j) + "\0" + t : ""; };
+  for (const k in S.log) for (const e of S.log[k]) said[k + "\0" + e.say] = true; for (const ep of eps) ep.nodes.forEach((n, j) => { const t = key(ep, j); many[t] = (many[t] || 0) + 1; });
+  for (const ep of eps) {
+    const now = ep === P.ep, wait = new Set(now ? P.s.p.flatMap((p) => p.q.map((x) => x.n).concat(p.a ? [p.a.n] : [], p.w ? [p.w - 1] : [])) : []), on = ep.nodes.map((n) => n.links.map((x) => x[0]).filter((j) => j >= 0)), back = on.map(() => []); on.forEach((l, i) => l.forEach((j) => back[j].push(i)));
+    // (whether one of the nearest messages from node i along to was sent, or is about to be; undefined where there are none)
+    const sent = (i, to) => { const seen = new Set([i]), l = [...to[i]]; let near; for (let j; (j = l.pop()) !== undefined;) { if (seen.has(j)) continue; seen.add(j); if (to === on && wait.has(j)) return true; const t = key(ep, j); if (!t || many[t] > 1) l.push(...to[j]); else if (said[t]) return true; else near = false; } return near; };
+    ep.nodes.forEach((n, i) => { const l = UC.E.opens(ep, n); if (!l.length || wait.has(i)) return; const a = sent(i, on), z = sent(i, back); if (a === false || z === false || (!a && now)) return; for (const x of l) out[x.place] = 1; });
+  }
+  return out;
+}
+function uniMap() { const v = UC.view; uniShut(true); UC.view = { at: "map", from: v.at === "map" ? v.from : v }; uniDraw(); }
+// Does what a list of calls of the game's says, of those that show, hide or move something.
+const UNI_EASE = { 1: "linear", 2: "cubic-bezier(.47,0,.745,.715)", 3: "cubic-bezier(.39,.575,.565,1)" };
+function uniRun(ui, c, ev) {
+  for (const q of (ev && ev.m_PersistentCalls && ev.m_PersistentCalls.m_Calls) || []) {
+    const t = ui.ref(c, q.m_Target), a = q.m_Arguments || {}, v = t && t.v, g = v && v.targetRenderer && ui.ref(t, v.targetRenderer); if (!t) continue;
+    const on = (how, x) => { const e = (n, d, l, i, w) => w + " " + n + "s " + (UNI_EASE[i] || "cubic-bezier(.445,.05,.55,.95)") + " " + d + "s infinite " + (l === 1 ? "alternate" : "normal") + " both"; const n = g.n; g.v.m_Color.a = 1; n.extra = "transform-origin:" + n.piv[0] * 100 + "% " + (1 - n.piv[1]) * 100 + "%;--a:" + v.fadeDefaultValue + ";--b:" + v.fadeTargetValue + ";--c:" + v.scaleDefaultValue + ";--d:" + v.scaleTargetValue + ";animation:" + e(v.fadeSpeed, v.fadeDelay, v.fadeLoopType, v.fadeEase, "uniFade") + (x ? "," + e(v.scaleSpeed, v.scaleDelay, v.scaleLoopType, v.scaleEase, "uniGrow") : ""); };
+    switch (q.m_MethodName) {
+      case "SetActive": t.show(a.m_BoolArgument); break;
+      case "CallEvent": uniRun(ui, t, a.m_BoolArgument ? v.onEnable : v.onDisable); break;
+      case "StartBlinking": if (g) on(); break;
+      case "StartLoopingAnim": if (g) on(0, true); break;
+      case "StopFading": case "StopTween": case "StopAndResetFading": if (g) g.n.extra = ""; break;
+      case "SetAlpha": if (g) g.v.m_Color.a = a.m_FloatArgument;
+    }
+  }
+}
+// The note that a place is new on it, and the mark on the button that leads there.
+function uniMapNote() {
+  const { ui, V } = UC, c = V.map && V.map.v.mapOverlayReference.id ? ui.ref(V.map, V.map.v.mapOverlayReference) : null, on = UC.placed > Date.now() && UC.view.at !== "map" && !UC.call && !!uniMapOf(), b = V.more && ui.ref(V.more, V.more.v.navigationBarButton), rib = b && ui.node(b, b.v.redRibbon);
+  if (rib) rib.show(Object.values(UC.S.places).some((x) => x) && !!uniMapOf()); if (!c || c.n.on === on) return;
+  uniRun(ui, c, on ? c.v.onEnable : c.v.onDisable); c.n.show(on); if (!on) return;
+  const t = c.n.find("ToastNotification"); if (t) { t.n.pos = [0, 0]; t.n.extra = "--x:" + 100 * ((t.v.startHideModification || {}).x || 0) + "%;animation:uniSide " + (t.v.animationTime || 0) + "s"; } uniSaid(c.n); // (kept in the scene where it waits, off the screen)
+  setTimeout(() => { if (UC.on && !UC.day) uniMapNote(); }, UC.placed - Date.now() + 30);
+}
+function uniSaid(n) { const e = n.get("EverSoundComponent"), l = UC.V.sound && UC.V.sound.v.soundeffects, x = e && l && l[e.v.soundEffectId]; if (x) uniSound(x.name); }
+function uniMapDraw(on) {
+  uniMapNote(); for (const r of UC.behind) r.show(!on); const key = JSON.stringify(Object.keys(UC.S.places)); if (UC.map && (!on || UC.map.key !== key)) { UC.map.box.remove(); UC.map = null; }
+  if (on && !UC.map) { UC.map = uniMapMake(); UC.map.key = key; UC.frame.insertBefore(UC.map.box, UC.frame.firstChild); uniMapPlace(); }
+}
+function uniMapMake() {
+  const M = uniMapOf(), { b, lay, line, pics, frame } = UC, f = M.f, x = UGUI.index(f), own = new Map(), box = el("div", "map"), world = el("div", "world"), over = el("div", "over"); box.append(world, over);
+  const like = { b, lay, line, pictures: pics, doc: document, dpr: UC.ui.dpr, later: UC.ui.later, measure: UC.ui.measure, space: UC.ui.space }, W = new UGUI.UI({ ...like, box: world }), O = new UGUI.UI({ ...like, box: over }), m = { M, box, world, W, O, q: 1 }; W.own = O.own = own; O.theme = UC.ui.theme;
+  // the scene's canvases: those that stand in its world, under the camera, and those over all
+  const all = []; for (const o of f.objects) if (o.cls === 223) { const c = f.cur(o), g = c.ptr().id; c.u8(); c.align(); const mode = c.i32(); let t = x.tr.get(x.go.get(g).tr.up); while (t && !x.go.get(t.go).comps.some((id) => f.byId.get(id).cls === 223)) t = x.tr.get(t.up); if (!t) all.push({ g, mode, z: (c.b[c.b.length - 3] | (c.b[c.b.length - 2] << 8)) << 16 >> 16 }); }
+  for (const c of all.sort((p, q) => p.z - q.z)) { const u = c.mode === 2 ? W : O, n = u.make(f, c.g, own), s = n.get("CanvasScaler"); if (c.mode === 2 && s) s.v.m_UiScaleMode = 0; u.dress(n); u.roots.push(n); }
+  for (const r of O.roots) { uniWords(r); for (const c of r.all("CanvasManager")) c.n.show(false); }
+  W.draw = () => { for (const r of W.roots) { W.root(r, r.size[0], r.size[1]); W.paint(r, world, m.q); } };
+  const cam = f.byId.get(M.v.mapCamera.id); if (cam) { const c = f.cur(cam); c.ptr(); c.u8(); c.align(); c.i32(); const [R, G, B] = c.floats(4); box.style.background = UGUI.css([R, G, B, 1]); c.skip(88); m.see = 2 * Math.tan(c.f32() * Math.PI / 360); } // (how much is seen from a height of 1)
+  const mv = f.mono(f.byId.get(M.v.movement.id)), ms = IL2.decode(lay(b.script(f, mv.script)), mv.c); m.mv = ms; m.at = { x: ms.camResetPos.x, y: ms.camResetPos.z, h: ms.camResetPos.y };
+  uniRun(W, M, M.v.onRegularUIEnable); m.spots = [];
+  const news = () => { for (const e of M.v.additionalReferenceEvents || []) { const s = UC.S.places[e.reference]; if (s !== undefined) uniRun(W, M, s ? e.genericEvents.firstUseableEvent : e.genericEvents.secondUseableEvent); } }; news();
+  const pre = W.node(M, M.v.spotButtonPool.prefab), home = pre && pre.up;
+  for (const s of M.spots.filter((q) => q.v.reference in UC.S.places).sort((p, q) => q.v.spotPos.y - p.v.spotPos.y)) {
+    const c = W.copy(M, M.v.spotButtonPool.prefab), n = c.n, ev = W.ref(c, c.v.isNewEvents), k = s.v.reference, mark = () => { if (ev) uniRun(W, ev, UC.S.places[k] ? ev.v.onEnable : ev.v.onDisable); }; n.pos = [s.v.spotPos.x, s.v.spotPos.y]; mark(); home.add(n); m.spots.push(n);
+    (n.find("Button") || c).n.tap = () => { if (UC.S.places[k]) { UC.S.places[k] = 0; uniKeep(); mark(); news(); W.stale(); } uniMapCard(m, s); };
+  }
+  uniMapMoves(m); return m;
+}
+// Where the camera is, kept within the bounds the game has for that height; and what it then sees, drawn.
+function uniMapPlace() {
+  const m = UC.map, { at, mv, M } = m, z = mv.zoomRange, w = UC.frame.clientWidth, h = UC.frame.clientHeight, [n, r] = [mv.camNearClampRect, mv.camFarClampRect], mix = (a, b, t) => a + (b - a) * t, fit = (v, a, b) => Math.max(a, Math.min(b, v)); if (!h) return;
+  at.h = fit(at.h, z.min, z.max); const t = (at.h - z.min) / (z.max - z.min); at.x = fit(at.x, mix(n.x, r.x, t), mix(n.width, r.width, t)); at.y = fit(at.y, mix(n.y, r.y, t), mix(n.height, r.height, t));
+  const q = h / (at.h * m.see), k = mix(M.v.spotScaleRange.min, M.v.spotScaleRange.max, t), [sw, sh] = m.W.roots[0].size; m.world.style.left = Math.round(w / 2 - (sw / 2 + at.x) * q) + "px"; m.world.style.top = Math.round(h / 2 - (sh / 2 - at.y) * q) + "px";
+  if (m.q !== q || !m.drawn) { m.q = q; m.drawn = true; for (const s of m.spots) s.sc = [k, k]; m.W.stale(); } m.O.stale();
+}
+function uniMapMoves(m) {
+  const on = new Map(), e = m.box; let far = 0, was = null; const spot = () => { const l = [...on.values()], r = UC.frame.getBoundingClientRect(); return { x: l.reduce((a, p) => a + p.x, 0) / l.length - r.left - r.width / 2, y: r.top + r.height / 2 - l.reduce((a, p) => a + p.y, 0) / l.length, d: l.length > 1 ? Math.hypot(l[0].x - l[1].x, l[0].y - l[1].y) : 0 }; };
+  const zoom = (p, k) => { const { at, mv } = m, z = mv.zoomRange, h = Math.max(z.min, Math.min(z.max, at.h * k)), d = (at.h - h) / (at.h * m.q); at.x += p.x * d; at.y += p.y * d; at.h = h; };
+  e.addEventListener("pointerdown", (v) => { if (m.card) return; v.stopPropagation(); if (!on.size) far = 0; on.set(v.pointerId, { x: v.clientX, y: v.clientY }); was = spot(); });
+  e.addEventListener("pointermove", (v) => { const p = on.get(v.pointerId); if (!p) return; far += Math.abs(v.clientX - p.x) + Math.abs(v.clientY - p.y); p.x = v.clientX; p.y = v.clientY; const s = spot(); if (far > 8) { if (!e.hasPointerCapture(v.pointerId)) e.setPointerCapture(v.pointerId); m.at.x -= (s.x - was.x) / m.q; m.at.y -= (s.y - was.y) / m.q; if (s.d && was.d) zoom(s, was.d / s.d); uniMapPlace(); } was = s; });
+  const up = (v) => { on.delete(v.pointerId); if (on.size) was = spot(); }; for (const n of ["pointerup", "pointercancel"]) e.addEventListener(n, up);
+  e.addEventListener("click", (v) => { if (far > 8) { v.stopPropagation(); far = 0; } }, true);
+  e.addEventListener("wheel", (v) => { v.preventDefault(); if (m.card) return; const r = UC.frame.getBoundingClientRect(); zoom({ x: v.clientX - r.left - r.width / 2, y: r.top + r.height / 2 - v.clientY }, Math.exp(v.deltaY * (v.deltaMode ? 0.05 : 0.002))); uniMapPlace(); }, { passive: false });
+}
+// What the game says of a place, with its pictures.
+function uniMapCard(m, s) {
+  const { O, M } = m, D = O.ref(M, M.v.modularCardDialogManager); if (!D) return; const n = D.n, pop = O.ref(D, D.v.popupTarget), pics = s.v.mapPictures || [], im = O.ref(M, M.v.picTarget), fit = O.ref(M, M.v.picAspectRatioTarget), ar = O.ref(M, M.v.picArrowEnabler); let which = 0;
+  const show = () => {
+    const p = pics[which]; if (!im || !p) return; const r = p.pictureRect || {}, wide = !r.x && !r.y && !r.width; O.put(im, UC.b.at(s.f, p.sprite)); // (a rectangle of its own, by the edges it goes past; or else how wide it is for its height)
+    if (fit) { fit.on = wide && r.height > 0; if (fit.on) fit.v.m_AspectRatio = r.height; } im.n.pos = wide ? [0, 0] : [(r.x - r.width) / 2, r.y]; if (!wide) im.n.size = [-r.x - r.width, r.height]; O.stale();
+  };
+  O.say(O.ref(D, D.v.headline), uniText(s.v.spotName)); O.say(O.ref(D, D.v.mainContent), uniText(s.v.detailTextContent)); show();
+  const shut = () => { m.card = false; n.show(false); };
+  if (ar) { uniRun(O, ar, pics.length > 1 ? ar.v.onEnable : ar.v.onDisable); const turn = (by) => () => { which = (which + by) % pics.length; show(); }, [back, on] = ar.n.all("Button"); if (back) back.n.tap = turn(pics.length - 1); if (on) on.n.tap = turn(1); }
+  if (pop) { const g = O.ref(pop, pop.v.fadeTarget), bg = O.ref(pop, pop.v.backgroundTarget); if (g) g.n.alpha = 1; if (bg) { bg.v.m_Color.a = pop.v.backgroundFadeDest / 255; bg.n.extra = "animation:sk-in .2s"; } }
+  const b = O.ref(D, D.v.button), card = n.find("Mask"); if (b) b.n.tap = shut; if (card) card.n.tap = () => {}; // (a tap beside it puts it away)
+  m.shut = shut; m.card = true; uniOn(n); uniSaid(n); O.stale();
 }
 
 /* a picture, a video or something to read, on the game's own screen for it */

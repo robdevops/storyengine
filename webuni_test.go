@@ -347,3 +347,35 @@ process.stdout.write(JSON.stringify({ sum: crc[0], bank: { codec: q.codec, setup
 		t.Error("tables with no kinds of packet were used")
 	}
 }
+
+// TestWebUniPlaces checks the places of the map a story opens on its way,
+// and those worked out for a save kept before the page had a map: none
+// before their place in the story, nor of an answer not taken.
+func TestWebUniPlaces(t *testing.T) {
+	const script = `
+const src = require("fs").readFileSync(process.argv[2], "utf8"), at = src.indexOf("\nfunction uniPlaces()"), UC = {}; eval("globalThis.uniPlaces = " + src.slice(at + 1, src.indexOf("\n}", at) + 2));
+const span = { min: 1, max: 1 }, node = (kind, links, o) => ({ kind, id: 0, links: links.map((l) => [l, false]), path: 0, who: -1, p: {}, ...o }), spot = (method, text) => [{ method, text, who: -1, cls: "", ref: "" }];
+const ep = { start: 0, names: {}, contacts: { shown: { cls: "", ref: "", start: spot("AddMapSpot", "gate") } }, events: { mill: spot("AddAndShowMapUpdateOverlay", "mill"), pond: spot("OnlyAddMapUpdate", "pond"), bell: spot("Ring", "bell") }, nodes: [
+  node("progress", [1], { flag: "alice", p: { partners: [0] } }), node("chat", [2], { who: 0, term: "hello" }), node("callback", [3], { flag: "shown" }), node("chat", [4, 5], { who: 0, term: "same" }),
+  node("reply", [6], { term: "yes" }), node("reply", [7], { term: "no" }), node("events", [8], { events: [{ kind: "generic", arg: "mill", path: -1 }] }), node("events", [8], { events: [{ kind: "generic", arg: "bell", path: -1 }, { kind: "generic", arg: "pond", path: -1 }] }),
+  node("chat", [9], { who: 0, term: "same" }), node("chat", [], { who: 0, term: "bye" })] };
+const g = { media: [], people: [{ ref: "a", name: "Alice" }], marks: [], dates: {}, episodes: [ep], times: { perReading: 0, perTyping: 0, own: 1, reading: span, typing: span, reaction: span, action: span } };
+const words = { Alice: "Alice", hello: "Hello, Bob.", same: "All right.", yes: "To the mill!", no: "To the pond!", bye: "See you there." }, out = {};
+for (const live of [true, false]) for (const way of [0, 1]) {
+  const E = (UC.E = new NODES.Engine(JSON.parse(JSON.stringify(g)), { text: (x) => words[x], lang: "en", now: new Date(), live })), P = (UC.P = E.play()), S = (UC.S = { s: P.s, log: { alice: [] } }), got = [], l = (out[(live ? "page " : "text ") + way] = []);
+  const look = () => { for (const x of P.lines.splice(0)) if (x.place) got.push(x.place + (x.quiet ? " quietly" : "")); else if (x.words) S.log.alice.push({ say: x.words }); const w = got.join() + " / " + Object.keys(uniPlaces()).join(); if (l[l.length - 1] !== w) l.push(w); };
+  P.begin(); for (let i = 0, q; i < 30 && (q = P.next()); i++) { P.step(q); look(); if (!P.next()) { const o = P.offers(); if (o.length) { S.log.alice.push({ say: words[["yes", "no"][way]] }); P.take(o[way]); look(); } } }
+}
+console.log(JSON.stringify(out));`
+	var got map[string][]string
+	webUni(t, script, &got, filepath.Join("web", "player.html"))
+	want := map[string][]string{
+		"page 0": {" / ", "gate / gate", "gate,mill / gate,mill"},
+		"page 1": {" / ", "gate / gate", "gate,pond quietly / gate,pond"},
+		"text 0": {" / ", " / gate", " / gate,mill"},
+		"text 1": {" / ", " / gate", " / gate,pond"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
