@@ -425,6 +425,9 @@ Grotesque and Inter. [OFL.txt](OFL.txt) has their authors and licence,
 and the page carries the same text, so it can be passed on alone.
 Other letters use the device's font.
 
+Playing ink stories is a port of ink's own runtime, under the MIT
+licence. [Its notice](../internal/ink/LICENSE) is in the page too.
+
 **In the code**, these parts lie together near the end of the page's
 script: `INKPLAY` (ink), `CHATWORDS` (the player's words, one table: a test
 checks each language has them all), `CHATS` (the story, no page needed), `PANEL` (the
@@ -1525,7 +1528,9 @@ and drawn with the same code, with these differences.
   language, sound, music, notifications, different files and a reset,
   and, once the story has been to an end, each day and each question so
   far to go back to.
-- **Notifications** are off until turned on there (see *Notifications*).
+- **Notifications** are off until turned on (see *Notifications*). The
+  player offers them once, at the first wait of a minute or more; the
+  switch in its menu changes the answer.
   A choice left waiting for 25 minutes is reminded of in the game's words.
 - **Music:** the scene's pieces, one after another, from the first tap.
 - **A language** picked changes the whole talk, old messages too.

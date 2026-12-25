@@ -19,7 +19,7 @@ jobs:
       CGO_ENABLED: "0"
       GH_TOKEN: ${{ github.token }}
       BIN: storyengine
-      FILES: "LICENSE README.md web/player.html stories/relay.twee"
+      FILES: "LICENSE internal/ink/LICENSE README.md web/player.html stories/relay.twee"
     steps:
       - uses: actions/checkout@v5
         with:

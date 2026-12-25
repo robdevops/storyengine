@@ -959,6 +959,38 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 </script>
+
+<!-- The licence of ink, whose runtime the chat stories' ink player is a port of: internal/ink/LICENSE, word for word. -->
+<script type="text/plain" id="inklicence">
+Playing compiled ink stories, in this folder and in web/player.html, is
+a port of the C# runtime of ink, inkle's language for stories:
+
+ink: Copyright (c) 2025 inkle Ltd. (https://github.com/inkle/ink)
+
+This software is licensed under the MIT License.
+
+MIT License
+
+Copyright (c) 2025 inkle Ltd.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</script>
 <script>
 (function () {
 'use strict';
@@ -17825,7 +17857,14 @@ function dayTick() {
   // the game's reminder of a choice left waiting, if it comes up while the page is open and out of sight
   let next = Infinity; const s = P.s; if (s.stop === "ask") { const at = s.at + DAY_HELD; if (at > now) next = at; else if (at >= D.opened && D.held !== at) { D.held = at; const t = dayTerm("Others/NotiReminder"); if (t) notifyLines([{ who: (D.w && D.w.who) || "", text: t }], true); } }
   if (!s.stop) { const t = P.times(), a = s.at + t.delay, m = [P.due(), a, a + t.idle].concat(t.delay ? [s.at + Math.min(2000, t.delay)] : []).filter((x) => x > now); next = Math.min(...m, a > now && !document.hidden ? now + 1000 : Infinity); }
-  dayDraw(); if (next < Infinity) UC.timer = setTimeout(dayTick, Math.max(15, Math.min(next - now + 5, 3600e3)));
+  dayDraw(); dayOffer(); if (next < Infinity) UC.timer = setTimeout(dayTick, Math.max(15, Math.min(next - now + 5, 3600e3)));
+}
+// The player's offer of notifications, once for the game: at the first wait of a minute or more in view, as its switch is
+// in a menu few would look for; its button is the tap the browser asks its permission from.
+function dayOffer() {
+  const D = UC.day, w = D.w, s = UC.P.s, t = s.stop ? null : UC.P.times(); if (!t || s.at + t.delay - Date.now() < 60000 || document.hidden || !$("#start").hidden || !$("#menu").hidden || !$("#modalWrap").hidden || (w && ((w.tip && w.tip.on) || (D.splash && D.splash.on)))) return;
+  if ((prefs.notify && prefs.notify[G.gameId]) || !("Notification" in window) || Notification.permission === "denied" || D.offered) return; D.offered = true;
+  confirmBox("Get a notification when a message comes while this page is hidden?", "Notify me", "Not now").then((yes) => { if (UC.day === D) setNotifyMode(yes ? "grouped" : "off", yes); });
 }
 // how things stand: "away" (and how far through the wait), "typing", or "" for quiet
 function dayPhase() {
@@ -19158,6 +19197,7 @@ const THIRD_PARTY = [ // what is in this page by others: its name and the id of 
   { name: "Figtree", text: "ofl" },
   { name: "Bricolage Grotesque", text: "ofl" },
   { name: "Inter", text: "ofl" },
+  { name: "ink", text: "inklicence" },
 ];
 const PANEL = (() => {
   let stack = [], spec = null, rows = [], src = new Set();
@@ -19168,7 +19208,7 @@ const PANEL = (() => {
     const l = THIRD_PARTY.filter((x) => licence(x.text)); if (!l.length) return "";
     const more = (k, t) => `<button data-src="${k}" aria-expanded="${src.has(k)}">${escHtml(t)}${chatIcon("next", 14)}</button>`;
     const about = (x) => { const t = licence(x.text), by = t.split("\n").find((s) => s.startsWith(x.name + ": ")) || "", under = /licensed under the (.+?)\.?$/m.exec(t); return `<p lang="en">${escHtml(by.slice(x.name.length + 2))}${under ? "<br>" + escHtml(under[1]) : ""}</p>`; };
-    return `<div class="psrc">${more("all", word("thirdParty"))}${src.has("all") ? `<ul>${l.map((x) => `<li>${more(x.name, x.name)}${src.has(x.name) ? about(x) : ""}</li>`).join("")}</ul>${[...new Set(l.map((x) => x.text))].map((id) => `<button data-src="text:${id}">${escHtml(word("licence"))}</button>`).join("")}` : ""}</div>`;
+    return `<div class="psrc">${more("all", word("thirdParty"))}${src.has("all") ? `<ul>${l.map((x) => `<li>${more(x.name, x.name)}${src.has(x.name) ? about(x) : ""}</li>`).join("")}</ul>${[...new Set(l.map((x) => x.text))].map((id) => `<button data-src="text:${id}">${escHtml(word("licence") + ": " + l.filter((x) => x.text === id).map((x) => x.name).join(", "))}</button>`).join("")}` : ""}</div>`;
   }
   const box = () => $("#panel .pbox"), arrow = () => chatIcon("back");
   const html = (r, i) => {

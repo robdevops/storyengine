@@ -6,17 +6,20 @@ import (
 	"testing"
 )
 
-// The web player embeds fonts, so it carries their licence whole.
-func TestWebPlayerCarriesFontLicence(t *testing.T) {
+// The web player embeds fonts, and a port of ink's runtime, so it
+// carries their licences whole.
+func TestWebPlayerCarriesLicences(t *testing.T) {
 	page, err := os.ReadFile("web/player.html")
 	if err != nil {
 		t.Fatal(err)
 	}
-	licence, err := os.ReadFile("web/OFL.txt")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(page), "<script type=\"text/plain\" id=\"ofl\">\n"+string(licence)+"</script>") {
-		t.Error("web/player.html does not hold web/OFL.txt word for word")
+	for id, file := range map[string]string{"ofl": "web/OFL.txt", "inklicence": "internal/ink/LICENSE"} {
+		licence, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(page), "<script type=\"text/plain\" id=\""+id+"\">\n"+string(licence)+"</script>") {
+			t.Errorf("web/player.html does not hold %s word for word", file)
+		}
 	}
 }
