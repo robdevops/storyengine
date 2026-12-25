@@ -477,6 +477,18 @@ console.log(JSON.stringify(out));`, &got)
 	}
 }
 
+// TestWebUniNoTexts: a game with no texts to read is refused as it is dropped,
+// before the open one is closed.
+func TestWebUniNoTexts(t *testing.T) {
+	var got []bool
+	webParts(t, []string{"function validate(", "const uniLangs = "}, `
+const SCN_STORY = /^none$/, isNet = () => false, all = ["uni/data.unity3d", "uni/story.json", "uni/lang/en.json"];
+console.log(JSON.stringify([1, 2, 3].map((n) => validate(new Map(all.slice(0, n).map((k) => [k, {}]))).missing.length > 0)));`, &got)
+	if want := []bool{true, true, false}; !reflect.DeepEqual(got, want) {
+		t.Errorf("missing %v, want %v", got, want)
+	}
+}
+
 // TestWebUniNote: the note of a new message, tapped, puts away the picture
 // that is open over the chats before it goes to its chat.
 func TestWebUniNote(t *testing.T) {

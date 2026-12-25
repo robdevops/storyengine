@@ -2494,7 +2494,8 @@ function validate(files) {
   }
   if (files.has('uni/data.unity3d')) {
     if (!files.has('uni/story.json')) missing.push('libil2cpp.so and global-metadata.dat: the game\'s program, in the package\'s split for a kind of processor (for example split_config.arm64_v8a.apk). Drop the whole .xapk, .apks or .apkm, or a .zip of all the split APKs');
-    return { missing, langs: uniLangs([...files.keys()]), partial: [], uni: true };
+    const langs = uniLangs([...files.keys()]); if (!missing.length && !langs.length) missing.push('the game\'s texts: none that the player can read were found in its data');
+    return { missing, langs, partial: [], uni: true };
   }
   if (!files.has('engine.js') && tweeLangs(files).length) return { missing, langs: tweeLangs(files), partial: [], twee: true };
   if (!files.has('engine.js')) missing.push('engine.js: the story engine script (in an Android package: assets/engine.js; in an iPhone one: lle.js)');
