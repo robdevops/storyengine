@@ -1130,6 +1130,9 @@ func mapCheck(b *bytes.Buffer, m *storyMap, st *story.Story, files map[string]bo
 	fmt.Fprintf(b, "%s\n%q %q %t %q\n", m.summary(), m.ms.vars, m.unlock, m.never, m.lang)
 	probes, all := mapProbes(m, st)
 	fmt.Fprintf(b, "%d probes, all: %t\n", len(probes), all)
+	if x := m.ms.ios; x != nil && x.kept == nil { // for its other languages too
+		x.kept = m.ms.app.assets()
+	}
 	for _, vars := range probes[:min(len(probes), maxMapRenders)] {
 		fmt.Fprintf(b, "%q ", m.key(vars))
 		draw, done, err := m.draw(vars)

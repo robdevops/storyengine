@@ -65,6 +65,7 @@ type ipaMap struct {
 	views   *nib.Nib
 	outlets map[string]int // the views its code sets, by the field each is kept in
 	fields  []string       // those fields
+	kept    *ipaAssets     // what its drawings read, for the next; nil keeps none
 }
 
 // ipaScreen is a screen of a storyboard's, with its views.
@@ -288,7 +289,11 @@ func (m *storyMap) drawIPA(vars story.Vars) (func(int) *image.RGBA, func(), erro
 	}
 	walk(root)
 	f := m.ms.app.files()
-	a := &ipaAssets{app: m.ms.app, files: f, pics: map[string]ipaPicture{}}
+	a := m.ms.ios.kept
+	if a == nil {
+		a = m.ms.app.assets()
+	}
+	a.files = f
 	return func(w int) *image.RGBA { return nib.Draw(root, w, a) }, func() { f.Close() }, nil
 }
 
@@ -299,7 +304,8 @@ type ipaPicture struct {
 	per float64
 }
 
-// ipaAssets is an iPhone app's pictures and fonts, for one drawing.
+// ipaAssets is an iPhone app's pictures and fonts, read from files as
+// they are drawn with.
 type ipaAssets struct {
 	app     *pkgApp
 	files   *appFiles
@@ -307,6 +313,8 @@ type ipaAssets struct {
 	catalog *assetcar.Catalog
 	fonts   map[string]*font.Font // by the name each goes by; nil until read
 }
+
+func (p *pkgApp) assets() *ipaAssets { return &ipaAssets{app: p, pics: map[string]ipaPicture{}} }
 
 // Picture is the app's picture called name and how many of its pixels are
 // a point: of a file, by the end of its name, "@2x".
