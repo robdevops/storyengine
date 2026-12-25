@@ -796,7 +796,9 @@ func (s *server) save() {
 	s.mu.Lock()
 	outbox := s.srv.Outbox()
 	for i := range outbox {
-		outbox[i].Op.Video = nil // too large to write with each change: after a restart its post goes without it
+		if op := &outbox[i].Op; op.Video != nil {
+			s.withoutVideoLocked(op)
+		}
 	}
 	data, err := json.Marshal(saved{Chats: s.chats, Outbox: outbox})
 	if err != nil {

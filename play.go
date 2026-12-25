@@ -2293,8 +2293,15 @@ func (s *server) tick(chat string) {
 		unnamed := p.Unnamed || strings.HasPrefix(lineUnpaced(line), unnamedMark)
 		p.Unnamed = false
 		video := s.takeVideoLocked(chat, p, vid)
+		post := func(op addon.Op) { s.postLocked(p, op) }
 		if video != nil {
-			p.Lines = p.Lines[min(vid.Heard, len(p.Lines)):]
+			heard := p.Lines[:min(vid.Heard, len(p.Lines))]
+			unread := s.unseenLocked(p, line, heard)
+			post = func(op addon.Op) {
+				unread.ID = s.postLocked(p, op)
+				s.videos.unread = unread
+			}
+			p.Lines = p.Lines[len(heard):]
 		}
 		s.keepsUnlockedLocked(p, line)
 		if !mapped {
@@ -2359,7 +2366,7 @@ func (s *server) tick(chat string) {
 			if (op.Audio != nil || op.Video != nil) && !mine && (len(p.Lines) == 0 && len(p.Choices) > 0 || s.stageNextLocked(p)) {
 				// A clip or video is posted on its own, never with the menu or the
 				// keyboard: then the menu or the staged reply, as below.
-				s.postLocked(p, op)
+				post(op)
 				if text != "" {
 					p.Said = append(p.Said, plain(text))[max(len(p.Said)+1-maxSaid, 0):]
 				}
@@ -2378,7 +2385,7 @@ func (s *server) tick(chat string) {
 				break
 			}
 			if op.Text != "" || op.Images != nil || op.Audio != nil || op.Video != nil {
-				s.postLocked(p, op)
+				post(op)
 			}
 			if text != "" {
 				p.Said = append(p.Said, plain(text))[max(len(p.Said)+1-maxSaid, 0):]

@@ -2596,8 +2596,9 @@ own plays the one in the build's default language.
   them does. A chat on a network that takes less gets the line's text
   alone, without the subtitles.
 - Videos are read one at a time, each shortly before it is posted and
-  once the bot has fetched the one before, and none are kept. One the bot has yet to fetch when storyengine restarts
-  is posted without the video.
+  once the bot has fetched the one before, and none are kept. In place of
+  one the bot has yet to fetch when storyengine restarts, its line is
+  posted with its still picture and its subtitles, in one post.
 - A `.zip` of such files put in the `media` folder is read too, as it is.
 
 **Voice messages** and calls that are only sound are posted as the

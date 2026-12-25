@@ -1,9 +1,11 @@
 package main
 
 import (
+	"cmp"
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
+	"strings"
 	"sync"
 	"time"
 
@@ -37,6 +39,48 @@ type videoReads struct {
 	busy    bool
 	lengths map[string]time.Duration
 	reads   sync.WaitGroup
+	unread  addon.Op // the last line's posted as a video, without it (unseenLocked)
+}
+
+// withoutVideoLocked is a post with a video as saved: a video is too large
+// to write with each change, so after a restart it goes without it. s.mu
+// is held.
+func (s *server) withoutVideoLocked(op *addon.Op) {
+	op.Video = nil
+	if v := s.videos.unread; v.ID == op.ID {
+		op.Text, op.Images = v.Text, v.Images
+	}
+}
+
+// unseenLocked is the text and picture of p's line, posted as a video, and
+// the lines heard in it, as they are posted without it. s.mu is held.
+func (s *server) unseenLocked(p *play, line string, heard []string) addon.Op {
+	var op addon.Op
+	var out []string
+	for i, line := range append([]string{line}, heard...) {
+		text, _, pic := lineParts(line)
+		text, mine := linePlayer(text)
+		text, sys := lineSystem(text)
+		if i == 0 && pic != "" {
+			if img, ok := s.pictureLocked(p.Story, pic); ok {
+				op.Images = []addon.Image{img}
+			}
+		}
+		if op.Images == nil || i > 0 {
+			text = cmp.Or(lineWithout(line), text)
+		}
+		switch {
+		case mine:
+			text = outboundLine(text)
+		case sys:
+			text = italicLine(text)
+		default:
+			text = s.namedLocked(p, text)
+		}
+		out = append(out, styled(text))
+	}
+	op.Text = strings.Join(out, "\n")
+	return op
 }
 
 // videoRead is the video of a chat's next line: since is when its tick

@@ -44,8 +44,7 @@ type heldOp struct {
 }
 
 // MarshalJSON leaves out h's video, too large to write with each change:
-// after a restart its post goes without it, as one in the outbox does
-// (server.save).
+// after a restart its post goes without it.
 func (h heldOp) MarshalJSON() ([]byte, error) {
 	type plain heldOp
 	h.Op.Video = nil

@@ -181,7 +181,8 @@ func TestVideoFallback(t *testing.T) {
 	}
 }
 
-// TestVideoSaved: a video still in the outbox isn't written to the saves.
+// TestVideoSaved: a video still in the outbox isn't written to the saves:
+// after a restart its line comes with its still and what is said in it.
 func TestVideoSaved(t *testing.T) {
 	r := videoRig(t, 1<<20, callTurn(story.Video{Heard: 2}), func(string, int64) ([]byte, error) { return madeMP4(time.Second, 0, 5000), nil })
 	r.story("chat", bobChat, bob, true)
@@ -195,9 +196,19 @@ func TestVideoSaved(t *testing.T) {
 	}
 	r.s.save()
 	b, err := os.ReadFile(filepath.Join(r.dir, "story.json"))
-	if err != nil || bytes.Contains(b, []byte(`"video"`)) || !bytes.Contains(b, []byte(`"Video call: Alice"`)) {
+	if err != nil || bytes.Contains(b, []byte(`"video"`)) || !bytes.Contains(b, []byte(`"Video call: Alice (as text)`)) {
 		t.Errorf("saved %d bytes, %v", len(b), err)
 	}
+	r.restart(nil)
+	for _, h := range r.s.srv.Outbox() {
+		if strings.HasPrefix(h.Op.Text, "Video call: Alice") {
+			if h.Op.Text != "Video call: Alice (as text)\n**Alice:** One\n**Alice:** Two" || len(h.Op.Images) != 1 {
+				t.Errorf("after a restart %q, %d pictures", h.Op.Text, len(h.Op.Images))
+			}
+			return
+		}
+	}
+	t.Error("the call's post is gone")
 }
 
 // TestVideoTurns: two chats' videos are read one at a time, and none
