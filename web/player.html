@@ -21784,13 +21784,14 @@ document.addEventListener('visibilitychange', () => {
   if (E && $('#start').hidden) refresh();
 });
 
-async function boot() {
+async function boot() { await bootStory(); if (APP) APP.opened(csGo); } // (a tap that started the app waits for the story)
+async function bootStory() {
   // (reloaded with a screen of the app's open: back past the history entry its opening added)
   try { if (history.state && history.state.skScreen) history.back(); } catch (e) { /* no history here */ }
   bindStart();
   let files = null;
   if (APP) { // the app's default story, if it has one, and then no other
-    try { await APP.ready; const f = await APP.story(); if (f) { APP.only = true; await startGame(await chatGather([{ file: f }], () => {}), true); APP.opened(csGo); return; } }
+    try { await APP.ready; const f = await APP.story(); if (f) { APP.only = true; await startGame(await chatGather([{ file: f }], () => {}), true); return; } }
     catch (e) { showStart(e.message, true); return; }
   }
   try { files = await loadStoredFiles(); } catch (e) { files = null; }

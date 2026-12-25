@@ -242,6 +242,19 @@ return out;`
 	}
 }
 
+// TestWebAppTap checks that a tap on the app's notification opens its chat
+// in an app without a story of its own too.
+func TestWebAppTap(t *testing.T) {
+	const script = `
+await boot(); await story(":: StorySettings\nformat: chat\n\n:: Start\n[chat Bob]\nBob: Hello.\n[chat Alice]\nAlice: Hello.\n"); CHATLOOK.go("Alice"); for (const f of window.taps) f("Bob"); await sleep(9000);
+return [CHATLOOK.at, String(window.taps.length)];`
+	var got []string
+	webPage(t, `window.taps = []; window.STORY_APP = { ready: null, story: async () => null, ahead() {}, opened: (f) => window.taps.push(f) };`, script, &got)
+	if want := []string{"Bob", "1"}; !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
 // TestWebPickStory checks that the button for story files offers every kind
 // of file the player reads beside a chat story.
 func TestWebPickStory(t *testing.T) {
