@@ -2541,6 +2541,10 @@ had to show at them. More is read from such scenes:
   any other line keeps its own message, as does one too long for a
   caption. Of a picture and one laid over it past its edges, the one on
   top is posted. A text laid over a picture is left out.
+- *Photos on pages.* Where a scene ends once the reader comes to the last
+  of its pages, the photos on them are posted at once, each once, as the
+  fewest galleries the chat takes. The words on the pages, in order, are
+  the first one's text.
 - *A page behind a link.* A page that only shows things is one line in the
   chat with the words on it, and no picture.
 

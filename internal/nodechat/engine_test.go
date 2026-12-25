@@ -608,3 +608,46 @@ func TestCheck(t *testing.T) {
 		t.Errorf("no episodes: %v", err)
 	}
 }
+
+// TestAlbum: the photos of a side scene's pages come at once, the words on
+// the pages with the first; one that can't be shown is left out, and with
+// no words the photos come alone.
+func TestAlbum(t *testing.T) {
+	var media []Media
+	for i := range 4 {
+		media = append(media, Media{Kind: MediaPicture, Who: -1, Files: map[string]File{"": {Pic: Pic{ID: int64(i + 1)}}}})
+	}
+	var g graph
+	g.ep.Contacts = map[string]Contact{"attic": {Class: "GenericContactSubStateWatcher"}}
+	g.add(1, starts("a"), 2)
+	g.add(1, says(1, "Have a look."), 3)
+	g.add(1, Node{Kind: Callback, Flag: "attic", Album: &Album{Photos: []int{0, 1, 2}, Words: []string{"A pond.", "", "A gate."}}}, 4)
+	g.add(1, says(1, "And these."), 5)
+	g.add(1, Node{Kind: Callback, Flag: "attic", Album: &Album{Photos: []int{2, 3}}}, 6)
+	g.add(1, says(1, "Well?"), 7)
+	g.add(1, Node{Kind: Chapter})
+	e, err := New(&Game{Episodes: []Episode{g.done()}, Media: media, People: []Person{{Ref: "al", Name: "Alice"}}},
+		Options{Text: func(s string) (string, bool) { return s, s != "" }, Picture: func(p Pic) string {
+			if p.ID == 2 {
+				return ""
+			}
+			return fmt.Sprint("p", p.ID)
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	enginetest.Conformance(t, e, enginetest.Options{Seeds: 3})
+	r, err := e.Step(nil, story.EngineStart, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for i, l := range r.Lines {
+		if w, _ := story.SpansWait(r.Waits[i]); r.Pictures[i] != "" {
+			l += fmt.Sprint("(", r.Pictures[i], ", ", w, ", ", r.System[i], ")")
+		}
+		got = append(got, l)
+	}
+	same(t, strings.Join(got, "\n"), "**Alice:** Have a look.", "A pond.\nA gate.(p1, 0s, true)", "(p3, 0s, false)",
+		"**Alice:** And these.", "(p3, 0s, false)", "(p4, 0s, false)", "**Alice:** Well?")
+}

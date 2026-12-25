@@ -2666,13 +2666,21 @@ func (s *server) voicedLocked(chat string, p *play, text string) string {
 	return mark + italicLine(text)
 }
 
-// italicLine is line in italics, or as it is where it is empty or has a
-// "_" of its own, which the italics would break.
+// italicLine is line in italics, each of its rows by itself, as not every
+// network has them over a line break, or as it is where it is empty or
+// has a "_" of its own, which the italics would break.
 func italicLine(line string) string {
-	if t := strings.TrimSpace(line); t != "" && !strings.Contains(t, "_") {
-		return "_" + t + "_"
+	t := strings.TrimSpace(line)
+	if t == "" || strings.Contains(t, "_") {
+		return line
 	}
-	return line
+	rows := strings.Split(t, "\n")
+	for i, r := range rows {
+		if r = strings.TrimSpace(r); r != "" {
+			rows[i] = "_" + r + "_"
+		}
+	}
+	return strings.Join(rows, "\n")
 }
 
 // pictureLocked is the picture file of story id's package, as a post's
