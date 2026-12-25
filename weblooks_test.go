@@ -3,6 +3,7 @@ package main
 import (
 	"math"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -68,5 +69,52 @@ func TestWebLooks(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// Each look has rules of its own for the parts of the screens, not only
+// colours, and a doodle beside its name; none is left of a look that is
+// gone. All send with the same paper plane, and none letters its choices.
+func TestWebLookSheets(t *testing.T) {
+	var got struct{ Looks, Doodles []string }
+	webParts(t, []string{"const LOOKS = ", "const DOODLES = "}, `console.log(JSON.stringify({ Looks: Object.keys(LOOKS), Doodles: Object.keys(DOODLES) }));`, &got)
+	b, err := os.ReadFile("web/player.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(b)
+	_, css, ok := strings.Cut(page, "/* CS-BEGIN */")
+	css, _, _ = strings.Cut(css, "</style>")
+	if !ok || len(got.Looks) < 9 {
+		t.Fatalf("%d looks", len(got.Looks))
+	}
+	for _, id := range got.Looks {
+		if n := strings.Count(css, "\n#cs."+id+" "); n < 10 {
+			t.Errorf("%s has %d rules of its own", id, n)
+		}
+		for _, part := range []string{".krow", "#csChat>header", ".kopt", ".kown"} {
+			if !regexp.MustCompile(`#cs(?:\.` + id + `|:is\([^)]*\.` + id + `\b[^)]*\))[^{}]*` + regexp.QuoteMeta(part)).MatchString(css) {
+				t.Errorf("%s has no rule for %s", id, part)
+			}
+		}
+		if slices.Contains(got.Doodles, id) == (id == "default") {
+			t.Errorf("%s: a doodle: %v", id, id == "default")
+		}
+	}
+	for _, id := range got.Doodles {
+		if !slices.Contains(got.Looks, id) {
+			t.Errorf("doodle %s: not in LOOKS", id)
+		}
+	}
+	for _, m := range regexp.MustCompile(`#cs\.([a-z]+)`).FindAllStringSubmatch(css, -1) {
+		if !slices.Contains(append(got.Looks, "log", "open"), m[1]) {
+			t.Errorf("#cs.%s: not in LOOKS", m[1])
+		}
+	}
+	if n := strings.Count(page, `<button aria-label="${esc(word("send"))}">${PLANE}</button>`); n != 1 {
+		t.Errorf("%d send buttons with the plane", n)
+	}
+	if strings.Contains(page, "<kbd") {
+		t.Error("choices have letters")
 	}
 }

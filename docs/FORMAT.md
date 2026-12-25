@@ -1597,7 +1597,7 @@ message sound: tap.mp3
 
 The colours: `background`, `panel`, `text`, `muted` (small text), `line`,
 `button`, `bubble` and `bubble text` (others' messages), `mine` and
-`mine text` (the reader's), `accent` and `accent text` (letters, marks to
+`mine text` (the reader's), `accent` and `accent text` (buttons, marks to
 notice), `active` (links, who is online), `wait` and `wait text` (a
 wait's card).
 
