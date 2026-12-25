@@ -16182,7 +16182,7 @@ class UniSounds {
 
 /* ---------- a chat game made with Unity (its story a graph of nodes), started and kept by the player ---------- */
 const UNI_PATH = /(?:^|\/)assets\/(?:bin\/Data\/(data\.unity3d|[^/]+\.resource|Managed\/Metadata\/global-metadata\.dat)|(.+\.mp4))$/, UNI_CODE = /(?:^|\/)lib\/arm64-v8a\/lib(il2cpp|unity)\.so$/, UNI_MEDIA = /(?:^|\/)media\/([^/]+\/.+\.mp4)$/i; // (the last: the folder of videos the app downloads)
-const UNI_SCREENS = new Set(["GameUI", "ContactOverviewUI", "SingleChatUI", "GroupChatUI", "ChatPoolManager", "OverviewPoolManager", "DecissionPoolManager"]);
+const UNI_SCREENS = new Set(["GameUI", "ContactOverviewUI", "SingleChatUI", "GroupChatUI", "ChatPoolManager", "OverviewPoolManager", "DecissionPoolManager", "PhoneCallUI", "InspectingMediaUI", "InspectingProfileUI", "MediaProfilContentManager", "PlayerProfileUI"]);
 const UC = { on: false };
 const uniLangs = (names) => names.map((n) => /^uni\/lang\/(.+)\.json$/.exec(n)).filter(Boolean).map((m) => m[1]);
 // The files kept of such a game: its data, with what is read of it once, so that opening it again needs neither
@@ -16202,6 +16202,7 @@ async function uniSelect(cands, progress) {
   progress("Reading the story …"); await new Promise((r) => setTimeout(r));
   const game = new NODES.Reader(b, lay).read(), set = NODES.tables(b, lay), langs = NODES.languages(set); let scene = "", most = 0;
   for (const n of b.list()) { const f = b.file(n), has = new Set(); for (const o of f.objects) if (o.cls === 114) { const s = b.script(f, f.mono(o).script); if (!s) continue; const k = id(s); if (!(k in lines)) { lines[k] = L.line(s); try { lay(s); } catch (e) { nodes[k] = null; } } if (UNI_SCREENS.has(s.cls)) has.add(s.cls); } if (has.size > most) { most = has.size; scene = n; } } // (the scene with most of the chat's screens)
+  if (most < UNI_SCREENS.size) throw new Error("The package lacks some of this game's chat screens, or has them in another shape. The player can't show the game.");
   let pkg = ""; const man = cands.filter((c) => c.cls === "res" && c.path === "AndroidManifest.xml").sort((a, c) => a.depth - c.depth)[0];
   if (man) { try { const x = readAxml(await (await man.get()).arrayBuffer()); pkg = x && x.a.package && x.a.package.s || ""; } catch (e) { /* told apart by its story */ } }
   keep("uni/story.json", json({ v: 1, pkg: pkg || fnv(JSON.stringify(game.episodes[0])).toString(36), scene, game, nodes, lines }));

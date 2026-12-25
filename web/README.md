@@ -11,7 +11,9 @@ A third kind, games built on a native scene engine, keep their story as
 a node graph and their screens as scenes and scripts; the player reads
 those too (see Scene-engine games). A fourth kind, chat games made with
 MonoGame whose story is compiled ink, draws everything in its own
-program, which the player runs (see MonoGame games).
+program, which the player runs (see MonoGame games). A fifth kind, chat
+games made in Unity whose story is chat node components, is drawn from
+the screens in the game's own files (see Unity chat games).
 
 Nothing from any game is built in. The engine, story, choices, styles,
 strings, fonts, music and images all come from the package you drop in.
@@ -30,6 +32,8 @@ Any of these, onto the drop area or through the buttons:
   name ends in a language, `_XX` or `.XX`, is that language's story, and
   one with none is the story in one language. It plays with the
   player's own look and rules;
+- the videos of a Unity chat game, a `.zip` holding its `media` folder,
+  once the game is open (see Unity chat games);
 - a fan translation of a MonoGame game, a `.json` fix file
   (docs/FORMAT.md), with the game's package or once the game is open.
 
@@ -1339,7 +1343,63 @@ missing. An older package, its program in `assemblies/*.dll`, isn't played.
   in the system's font at the game font's size; the language's small
   picture in the list is its code on a plain disc.
 
+## Unity chat games
+
+A chat game made in Unity with IL2CPP whose story is a graph of chat node
+components (docs/FORMAT.md, Stories in Unity builds with chat node
+components) keeps its screens as scenes and prefabs, not in its code, so
+the player lays those out and draws them itself. Only the parts of the
+package it needs are read from it.
+
+| Read from the package | Used for |
+| --- | --- |
+| the scenes and prefabs of the chats | the screens: places, layout groups, masks, colours, gradients, shadows, the theme, the scaling to the window |
+| sprites, vector ones too, and textures (ETC1, ETC2, EAC and plain) | pictures, avatars, icons and the panels' stretching parts |
+| the fonts behind its TextMeshPro ones | text, sizes, spacing and line height as each label sets them |
+| the texts of I2 Localization | the lines and the screens' labels, in any of its languages |
+| the sound clips | the sounds the screens name, ringing, voice messages and calls |
+| the videos in its `StreamingAssets` | those the story sends |
+
+- **The story** plays by the rules storyengine has (docs/FORMAT.md),
+  written again in JavaScript: the same lines, answers and
+  endings. Only the times differ in kind: storyengine posts one line
+  after another, while here each chat runs at its own pace, several at
+  once, with waits as long as the game's. A chat offers its answers once
+  nothing more is coming in it. The game goes on while the page is
+  closed; the menu can skip a wait longer than 20 seconds.
+- **The screens:** the list of chats with what is unread; a chat or
+  group, with its header, bubbles, typing, answers, pictures, videos,
+  voice messages, texts and links; the note of a new message; a phone or
+  video call coming in and going on; a picture, a video or a text in
+  full; a person's profile and what it holds. Their buttons do here what
+  they do in the game, found by the names of what they call. The bar's
+  button for the reader's own profile opens the player's menu.
+- **Video files** the package lacks, those the app gets later, are never
+  asked for from the net: zip the game's `media` folder
+  (docs/FORMAT.md says how it is laid out) and drop the `.zip` once the
+  game is open. It is kept in this browser with the game. Where a video
+  is missing its line says so, and its subtitles are shown.
+- **Its sounds** are Vorbis without the tables needed to decode it, which
+  Unity keeps in its own library. The player finds them there, in the
+  package, and writes an Ogg file in memory. Where the browser can't play
+  that, or the library is missing, subtitles are shown at their pace.
+- **Not played:** levels and the puzzles docs/FORMAT.md says are passed.
+  The chat says "Mini-game skipped." or "Puzzle skipped." A typed answer
+  is asked for in the player's own form.
+- **A language** picked in the menu changes the screens, names and what
+  comes next; messages already in a chat stay as they came.
+- A package that lacks one of these screens, or has it in another shape, is
+  refused with a message: there is no plain look for these games. Without
+  the theme, the note of a new message or the sounds it plays without them.
+
 ## Limitations
+
+- Unity chat games: tried with one game so far. Its shop, its start
+  screen, the music played there and the other apps on its made-up phone
+  are not in the player, nor are its screens' animations and shader
+  effects. Only textures of the kinds above are drawn. Voice messages
+  need a browser that decodes Ogg Vorbis (Safari only in recent
+  versions).
 
 - MonoGame games: only Android packages whose program is .NET code in an
   assembly store, not one compiled ahead of time only, and tried with
@@ -1405,7 +1465,10 @@ missing. An older package, its program in `assemblies/*.dll`, isn't played.
 
 The code that runs MonoGame games has tests, in `webnet_test.go` at the
 top of the repo: they run it in Node, where there is one, on programs and
-translations made up in the test. The rest has no automated tests: a
+translations made up in the test. `webuni_test.go` does the same for Unity chat games:
+a made-up build is played by storyengine and by the player, and must give
+the same lines and answers; its pictures, layouts and sounds are checked
+too. The rest has no automated tests: a
 change is checked by hand, in a headless Chromium (Playwright) at a phone's size: each game
 is loaded through the file picker, played at the fastest speed with
 choices picked at random (a typed answer gets `Alice`) to several
