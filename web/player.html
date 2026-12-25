@@ -21608,6 +21608,8 @@ function bindStart() {
     e.preventDefault();
     const list = await filesFromDataTransfer(e.dataTransfer);
     handleInput(list);
+    // (the open story was put away before the new one failed: it is started again from the files kept)
+    if (!E && !NET.on && !UC.on && !CS.on) try { const old = await loadStoredFiles(); if (old.size) { await startGame(old, true); showStart(); } } catch (x) { /* there was none */ }
   });
   // a drop anywhere else on the start screen should not navigate away
   window.addEventListener('dragover', (e) => e.preventDefault());

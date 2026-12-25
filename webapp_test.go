@@ -127,3 +127,18 @@ console.log(JSON.stringify(out));
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+// TestWebKeepsOpen: a new game that can't be started leaves the story that
+// was open to go back to, started again if it was put away already.
+func TestWebKeepsOpen(t *testing.T) {
+	var got []string
+	webParts(t, []string{"function startMsg(", "function showStart(", "let loading = ", "async function handleInput("}, `
+const nodes = {}, $ = (s) => (nodes[s] = nodes[s] || { hidden: true, classList: { toggle() {} } }), none = () => {}, G = {}, NET = {}, UC = {}, CS = {}, SC = {}, musicEl = { pause() {} }; let E = null, stored, bad;
+const closeMenu = none, stopFade = none, scnLoopsSync = none, netShow = none, uniShow = none, csShow = none, chatGather = async () => null, gather = async () => [{ name: "a", cls: "" }], selectFiles = async () => "new", validate = () => ({ missing: [] });
+const loadStoredFiles = async () => stored, startGame = async (f) => { if (f === "new") { if (bad === "late") E = null; throw new Error("It cannot run."); } E = f; $("#start").hidden = true; $("#app").hidden = false; };
+(async () => { const out = [], old = new Map([["story", 1]]); for ([bad, E, stored] of [["late", old, old], ["early", old, old], ["late", null, new Map()]]) { showStart(""); await handleInput([{}]); out.push([$("#startMsg").textContent, $("#start").hidden ? "gone" : "shown", $("#app").hidden ? "hidden" : "seen", $("#startBack").hidden ? "no way back" : "back", E === old, loading].join()); } console.log(JSON.stringify(out)); })();`, &got)
+	want := []string{"It cannot run.,shown,hidden,back,true,false", "It cannot run.,shown,hidden,back,true,false", "It cannot run.,shown,hidden,no way back,false,false"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
