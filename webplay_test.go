@@ -192,3 +192,23 @@ return out;`
 		t.Errorf("%q, want %q", got, want)
 	}
 }
+
+// TestWebPickStory checks that the button for story files offers every kind
+// of file the player reads beside a chat story.
+func TestWebPickStory(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("web", "player.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, accept, _ := strings.Cut(string(b), `id="pickFiles" accept="`)
+	accept, _, _ = strings.Cut(accept, `"`)
+	var media map[string][]string
+	webParts(t, []string{"const CHAT_MEDIA = "}, `console.log(JSON.stringify(CHAT_MEDIA));`, &media)
+	for _, kinds := range media {
+		for _, k := range kinds {
+			if !slices.Contains(strings.Split(accept, ","), "."+k) {
+				t.Errorf(".%s is not offered", k)
+			}
+		}
+	}
+}
