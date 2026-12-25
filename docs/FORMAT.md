@@ -1049,7 +1049,8 @@ At `ADDRESS/index.json` is an index of the files there:
 - **`sha256`** is the SHA-256 of the file's bytes, in hex: a download
   that doesn't match it isn't used or kept.
 - **`packages`** are the packages the file is meant for: the platform,
-  `android`, `ios`, `macos`, `windows` or `linux`, the app id and
+  `android`, `ios`, `macos`, `windows` or `linux` (or `story`, for
+  [an author's own story](#translations)), the app id and
   version (`versionName`, and `versionCode` as `build`) from the
   package's manifest, or the `Info.plist` of an iPhone package, or of
   the macOS app a zipped Unity build is in, or, for a zipped Unity build
@@ -1642,8 +1643,20 @@ does, with the same ids, `en` and `base`. What differs:
 - The story's file must name its language (`_en`), and a story file in a
   language is used over a translation into it. Only `"kind":
   "translation"` works: to correct a line, change the story itself.
-- `STORY_TRANSLATIONS` can't fetch one: its index names game packages
-  only.
+- **Readers can share translations.** With `STORY_TRANSLATIONS` set, the
+  engine also [downloads](#downloaded-fix-files) those its index lists for
+  the story file, by the whole of its name, as `story`:
+
+  ```json
+  {"path": "night-walk/translation.fr.json", "kind": "translation",
+   "lang": "fr", "sha256": "…", "packages": [
+     {"platform": "story", "id": "night-walk_en.twee"}]}
+  ```
+
+  It is kept as `night-walk_en.twee.fix.fr.fetched.json`. A story file in
+  that language, or a translation file put there by hand, is used over
+  it, and one with no line that fits the story is left out. The story's
+  own file is never sent, nor its name.
 
 ### What readers see
 

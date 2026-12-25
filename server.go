@@ -525,7 +525,11 @@ func (s *server) loadInkAndTranslations(files map[string]string, entries []os.Di
 			if v.fix != nil {
 				file = v.fix.path
 			}
-			s.loadOne(files, filepath.Base(file), v.id, func() read { return checked(readOwn(v)) })
+			s.loadOne(files, filepath.Base(file), v.id, func() read {
+				r := checked(readOwn(v))
+				r.text = textStamps([]variant{v}, "")[0]
+				return r
+			})
 		}
 	}
 }

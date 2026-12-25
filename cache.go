@@ -296,7 +296,8 @@ func saveReads(path, key string, reads []read, left ...slimNeed) error {
 
 // textStamp is what the text of a package's story comes from: the
 // package, by its digest, "" if that isn't known, and the digests of the
-// fix files in it, "" for none.
+// fix files in it, "" for none. A translation of an author's own story
+// file has that file as its package.
 type textStamp struct{ archive, fixes string }
 
 // refixed reports whether a story stamped now is the one stamped t with
@@ -326,6 +327,10 @@ func textStamps(vs []variant, archive string) []textStamp {
 			continue
 		}
 		out[i].fixes = digest(v.fix)
+		if v.own() {
+			out[i].archive = fileDigest(v.file())
+			continue
+		}
 		if v.fix.base == "" {
 			continue
 		}

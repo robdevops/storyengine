@@ -554,7 +554,7 @@ func TestRemoteCantKeep(t *testing.T) {
 		site.use(t, nil)
 		out, _ := checkOut("-vv", pkg)
 		if !strings.Contains(out, "the index can't be kept beside the package (") || !strings.Contains(out, "it is fetched again next run") ||
-			!strings.Contains(out, "a/one.json can't be had (it can't be kept beside the package (") || strings.Contains(out, "fixes cn") {
+			!strings.Contains(out, "a/one.json can't be had (keeping it beside the package failed: ") || strings.Contains(out, "fixes cn") {
 			t.Errorf("%s", out)
 		}
 	}

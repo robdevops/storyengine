@@ -47,6 +47,9 @@ import (
 // After that, or when the address can't be reached, what was kept from
 // before is used, else nothing. Nothing fetched is run: a downloaded
 // file is only ever read as a fix file.
+//
+// An author's own story file (fixown.go) takes translations from there
+// too, those the index lists for its name, on the platform "story".
 
 // The limits and names of downloads.
 const (
@@ -506,6 +509,96 @@ func (idx *remoteIndex) translates(id string, meta appMeta) bool {
 	return ok && meta.version != "" && p.Version == meta.version && (p.Build == "" || meta.build == "" || p.Build == meta.build)
 }
 
+// download puts file f of the index at path, unless it is there: had
+// says it was. A file that couldn't be had isn't tried again this run.
+func (r *remoteFixes) download(f remoteFile, path string) (had bool, err error) {
+	want := strings.ToLower(f.SHA256)
+	if b, err := os.ReadFile(path); err == nil && sha256Hex(b) == want {
+		return true, nil
+	}
+	u := r.base + "/" + f.Path
+	key := u + "#" + f.SHA256
+	if why := r.failed[key]; why != "" {
+		return false, errors.New(why)
+	}
+	b, err := r.get(u, maxFixFile)
+	if err == nil && sha256Hex(b) != want {
+		err = errors.New("its SHA-256 isn't the index's")
+	}
+	if err == nil {
+		if err = writeAtomic(path, b); err != nil {
+			err = fmt.Errorf("keeping it beside the package failed: %v", err)
+		}
+	}
+	if err != nil {
+		r.failed[key] = err.Error()
+	}
+	return false, err
+}
+
+// platformStory is the platform an index lists an author's own story
+// under, its id the story file's whole name.
+const platformStory = "story"
+
+// ownFixesFor is the downloaded translations of the author's story file
+// at path, by language code, but for those languages has reports the
+// story to have already, fetching what it must; and lines on what it
+// did, for check -vv, which it logs too.
+func (r *remoteFixes) ownFixesFor(path string, has func(code string) bool) (map[string]string, []string) {
+	if r == nil {
+		return nil, nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	name := filepath.Base(path)
+	var lines []string
+	note := func(format string, args ...any) {
+		line := "downloads: " + fmt.Sprintf(format, args...)
+		lines = append(lines, line)
+		if key := path + "\x00" + line; r.logf != nil && !r.logged[key] {
+			r.logged[key] = true
+			r.logf("%s: %s", name, line)
+		}
+	}
+	idx, from := r.indexFor(filepath.Dir(path))
+	for _, l := range from {
+		note("%s", l)
+	}
+	kept := fetchedFilesOf(path)
+	out := map[string]string{}
+	if idx == nil {
+		for _, code := range slices.Sorted(maps.Keys(kept)) {
+			if !has(code) {
+				out[code] = kept[code]
+				note("%s: %s, downloaded before, is used", code, filepath.Base(kept[code]))
+			}
+		}
+		return out, lines
+	}
+	for _, f := range idx.Files {
+		code := strings.ToLower(f.Lang)
+		if f.Kind != kindTranslation || out[code] != "" || has(code) ||
+			!slices.ContainsFunc(f.Packages, func(p remotePackage) bool { return p.Platform == platformStory && p.ID == name }) {
+			continue
+		}
+		to := fetchedPath(path, code)
+		switch had, err := r.download(f, to); {
+		case had:
+			note("%s: %s, downloaded before as %s, is used", code, f.Path, filepath.Base(to))
+		case err == nil:
+			note("%s: %s was downloaded as %s", code, f.Path, filepath.Base(to))
+		case kept[code] != "":
+			to = kept[code]
+			note("%s: %s can't be had (%v): %s, downloaded before, is used", code, f.Path, err, filepath.Base(to))
+		default:
+			note("%s: %s can't be had (%v): none is used", code, f.Path, err)
+			continue
+		}
+		out[code] = to
+	}
+	return out, lines
+}
+
 // fixesFor is, for the package at pkg, the app meta, with stories vs,
 // the downloaded fix file of each of its stories' languages that has no
 // fix file of the owner's, hand, beside it, and of each language its app
@@ -592,29 +685,11 @@ func (r *remoteFixes) fixesFor(pkg string, meta appMeta, vs []variant, hand map[
 		default:
 			why = fmt.Sprintf("listed for version %s; this is %s", p.Version, cmp.Or(meta.version, "of no version"))
 		}
-		if b, err := os.ReadFile(path); err == nil && sha256Hex(b) == strings.ToLower(f.SHA256) {
+		had, err := r.download(f, path)
+		if had {
 			out[strings.ToLower(f.Lang)] = path
 			note(i, "%s: %s (%s), downloaded before as %s, is used", ownCode(id), f.Path, why, filepath.Base(path))
 			return
-		}
-		u := r.base + "/" + f.Path
-		key := u + "#" + f.SHA256
-		err := errors.New(r.failed[key])
-		if r.failed[key] == "" {
-			var b []byte
-			b, err = r.get(u, maxFixFile)
-			if err == nil && sha256Hex(b) != strings.ToLower(f.SHA256) {
-				err = errors.New("its SHA-256 isn't the index's")
-			}
-			if err == nil {
-				err = writeAtomic(path, b)
-				if err != nil {
-					err = fmt.Errorf("it can't be kept beside the package (%v)", err)
-				}
-			}
-			if err != nil {
-				r.failed[key] = err.Error()
-			}
 		}
 		if err == nil {
 			out[strings.ToLower(f.Lang)] = path
