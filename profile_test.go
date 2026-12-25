@@ -134,7 +134,8 @@ func TestProfileCommand(t *testing.T) {
 }
 
 // TestUnlockedOnce: a rewind made as the engine loads doesn't tell again
-// of the commands unlocked before its checkpoint.
+// of the commands unlocked before its checkpoint, even if it is built as
+// the line that says so is still to be posted.
 func TestUnlockedOnce(t *testing.T) {
 	e := struct {
 		*chainEngine
@@ -154,7 +155,12 @@ func TestUnlockedOnce(t *testing.T) {
 	r.restartWith(map[string]*story.Story{"chat": engineStory("Chat", &lazyEngine{ready: make(chan struct{}),
 		build: func() (story.Engine, error) { <-hold; return e, nil }})})
 	r.story("rewind day 2", bobChat, bob, false)
-	r.clock.advance(time.Minute)
+	for range 100 {
+		if len(r.chatState(bobChat).Play.Lines) > 0 {
+			break
+		}
+		r.clock.advance(100 * time.Millisecond)
+	}
 	close(hold)
 	r.s.stories["chat"].Engine.(*lazyEngine).wait()
 	r.clock.advance(time.Minute)
