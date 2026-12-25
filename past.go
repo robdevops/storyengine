@@ -93,7 +93,7 @@ func chosenLabel(cs []story.Link, n int) string {
 // pressed. Those asked over askedFor ago, and the oldest past maxAsked in
 // all chats, are let go (pruneAskedLocked). s.mu is held.
 func (s *server) rememberLocked(ch *chat, p *play, post, text string) {
-	if s.stories[p.Story].NoRewind {
+	if s.stories[p.Story].NoRewind || chatStory(s.stories[p.Story]) { // no past choice is open
 		return
 	}
 	if i := ch.askedAt(p.Run, p.Step); i >= 0 { // asked again
@@ -177,6 +177,9 @@ func (ch *chat) askedAt(run, step int) int {
 func (s *server) pastLocked(c *addon.Context, ch *chat, run, step, n int) string {
 	const gone = "That choice is too old to go back to."
 	i := ch.askedAt(run, step)
+	if id, _, _, _ := playedLocked(ch); i < 0 && chatStory(s.stories[id]) {
+		return "That choice has passed."
+	}
 	if i < 0 {
 		return gone
 	}

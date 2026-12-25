@@ -146,7 +146,7 @@ func readOwn(v variant) (*story.Story, error) {
 		m := ownMedia{dir: filepath.Dir(v.file())}
 		_, m.lang = cutLang(v.id)
 		st.Picture = &story.Picture{Open: m.picture}
-		st.Sound = &story.Sound{Open: func(name string) ([]byte, error) { return m.read(name, maxClip) }}
+		st.Sound = &story.Sound{Open: m.clip}
 		st.Videos = &story.Videos{Open: m.read}
 		e.Media = m.wrong
 	}
@@ -200,6 +200,18 @@ func (m ownMedia) picture(name string) ([]byte, error) {
 	return b, err
 }
 
+// clip reads the voice message name.
+func (m ownMedia) clip(name string) ([]byte, error) {
+	b, err := m.read(name, maxClip)
+	switch {
+	case errors.Is(err, story.ErrNoVideo):
+		return nil, &story.Error{Kind: "it isn't in the story's media folder"}
+	case errors.Is(err, story.ErrLargeVideo):
+		return nil, &story.Error{Kind: fmt.Sprintf("it is over %d MB", maxClip>>20)}
+	}
+	return b, err
+}
+
 // maxOwnVideo is the largest video check reads: more than any bot takes.
 const maxOwnVideo = 100 << 20
 
@@ -235,3 +247,6 @@ func (m ownMedia) wrong(kind, file string) string {
 	}
 	return ""
 }
+
+// chatStory reports whether st is a story in the chat format (story/chat.go).
+func chatStory(st *story.Story) bool { return st != nil && st.Chat != nil }

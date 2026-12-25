@@ -427,6 +427,20 @@ func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []stri
 	return t, sites, nil
 }
 
+// shown is text without control characters, which mark a line as a play
+// keeps it.
+func shown(text string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\t':
+			return 0x20
+		case unicode.IsControl(r):
+			return -1
+		}
+		return r
+	}, text)
+}
+
 // unbracketed is an answer as the story has it: with no square brackets,
 // so that none makes a bracket line.
 var unbracketed = strings.NewReplacer("[", "(", "]", ")", "\n", " ")
@@ -471,11 +485,13 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said string) (sites []string, 
 				return nil, nil
 			}
 			for i, c := range cs {
+				c.Text, c.Reply = shown(c.Text), shown(c.Reply)
 				st.Open = append(st.Open, c.Text)
 				t.Choices = append(t.Choices, Link{Text: c.Text, Target: EngineChoice(i), Choice: true, Reply: e.reply(st, i, c)})
 			}
 			return st.script.Offered(), nil
 		}
+		line = shown(line)
 		ev := readChat(line, func(n string) bool { return e.speaks(n) || st.inChat(n) })
 		if said != "" {
 			_, own := ownLine(ev, said)
@@ -637,7 +653,7 @@ func (e *ChatEngine) reply(st *chatState, i int, l Link) string {
 	s := st.script.Clone()
 	if s.Choose(i) == nil {
 		if line, ok, err := s.Next(); ok && err == nil {
-			if r, own := ownLine(readChat(line, e.speaks), l.Text); own {
+			if r, own := ownLine(readChat(shown(line), e.speaks), l.Text); own {
 				return r
 			}
 		}

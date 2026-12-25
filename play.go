@@ -303,11 +303,16 @@ const (
 // JSON, just after its clip, if any (lineVideo).
 const videoMark = "\x1b"
 
+// withoutMark brackets what a chat story's line says when its picture,
+// clip or video isn't posted (story.Result's Without), just before its
+// text's own marks (lineWithout).
+const withoutMark = "\x08"
+
 // playLines is r's lines as a play keeps them, each with its pace,
 // picture, clip and video (lineParts, lineAudio, lineVideo).
 func playLines(r story.Result) []string {
 	if r.Pace == nil && r.Pictures == nil && r.Audio == nil && r.Videos == nil && r.PictureOffers == nil && r.PictureRequests == nil && r.Ticks == nil && r.Beats == nil && r.Voices == nil && r.Player == nil && r.Thoughts == nil && r.Unnamed == nil &&
-		r.Waits == nil && r.System == nil && r.Drafts == nil {
+		r.Waits == nil && r.System == nil && r.Drafts == nil && r.Without == nil {
 		return r.Lines
 	}
 	out := slices.Clone(r.Lines)
@@ -331,6 +336,9 @@ func playLines(r story.Result) []string {
 		}
 		if id, ok := r.Voices[i]; ok && !draft && !r.System[i] {
 			out[i] = voiceMark + id + voiceMark + out[i]
+		}
+		if w := r.Without[i]; w != "" {
+			out[i] = withoutMark + w + withoutMark + out[i]
 		}
 		if v, ok := r.Videos[i]; ok {
 			if b, err := json.Marshal(v); err == nil { // its control characters are escaped
@@ -492,7 +500,29 @@ func lineFields(line string) (text string, pace float64, picture, clip string, v
 			line = after
 		}
 	}
+	line, _ = splitWithout(line)
 	return line, pace, picture, clip, video
+}
+
+// splitWithout is text without what stands in for its file, and that
+// (withoutMark), "" for none.
+func splitWithout(text string) (string, string) {
+	if rest, ok := strings.CutPrefix(text, withoutMark); ok {
+		if w, after, ok := strings.Cut(rest, withoutMark); ok {
+			return after, w
+		}
+	}
+	return text, ""
+}
+
+// lineWithout is what a line as a play keeps it says when its picture,
+// clip or video isn't posted, "" for its text.
+func lineWithout(line string) string {
+	if _, rest, ok := strings.Cut(line, withoutMark); ok {
+		w, _, _ := strings.Cut(rest, withoutMark)
+		return w
+	}
+	return ""
 }
 
 // lineVoice is a line's text, as lineParts gives it, without its
@@ -1420,6 +1450,10 @@ func playedLocked(ch *chat) (id string, last *mark, reached []mark, why string) 
 	return "", nil, nil, noStoryText
 }
 
+// noBackText is why a play of a chat story (story.Story's Chat) can't go
+// back: such a one goes back only from an ending, to its checkpoints.
+const noBackText = "Going back opens at this play's ending."
+
 const noRewindText = "Rewind is unavailable for this story."
 
 // rewindLocked is why c's chat can't rewind the story on to a checkpoint,
@@ -1431,6 +1465,9 @@ func (s *server) rewindLocked(ch *chat) string {
 	id, _, _, _ := playedLocked(ch)
 	if st := s.stories[id]; st != nil && st.NoRewind {
 		return noRewindText
+	}
+	if ch.Play != nil && chatStory(s.stories[id]) {
+		return noBackText
 	}
 	if ch.Play != nil && !s.foundLocked(ch, ch.Play.Story) {
 		return "Rewind opens once the story reaches an ending."
@@ -2029,7 +2066,7 @@ func (s *server) chosenLocked(chat string, p *play, n int) {
 			ch.Asked[i].Chose = n
 		}
 	}
-	if len(p.Choices) > maxChoiceButtons || s.stories[p.Story].NoRewind {
+	if len(p.Choices) > maxChoiceButtons || s.stories[p.Story].NoRewind || chatStory(s.stories[p.Story]) {
 		s.markLocked(chat, p, chosenLabel(p.Choices, n))
 		return
 	}
@@ -2254,6 +2291,10 @@ func (s *server) tick(chat string) {
 			}
 			if video != nil {
 				text = vid.Text
+			} else if w := lineWithout(line); w != "" && !heard {
+				if _, ok := s.pictureLocked(p.Story, pic); pic == "" || !ok {
+					text = w
+				}
 			} else if heard {
 				text = cmp.Or(lineClip(line).Text, text)
 			}
@@ -2588,7 +2629,11 @@ func (s *server) pictureLocked(id, file string) (addon.Image, bool) {
 		return s.keepPictureLocked(key, addon.Image{})
 	}
 	b, err := open(file)
-	return s.keepPictureLocked(key, s.pictureOf(id, file, b, err))
+	img := s.pictureOf(id, file, b, err)
+	if chatStory(st) { // its author's picture, never a sticker
+		img.Sticker, img.Pack = false, nil
+	}
+	return s.keepPictureLocked(key, img)
 }
 
 // pictureOf is the picture file of story id's package, read as b or
@@ -2801,6 +2846,8 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 		var btns []addon.Button
 		if st.NoRewind {
 			btns = append(btns, addon.Button{Label: "New Game", Data: fmt.Sprintf("restart.%d", p.Run)})
+		} else if chatStory(st) { // perhaps with no checkpoint
+			btns = append(btns, addon.Button{Label: "🔄 Start again", Data: fmt.Sprintf("restart.%d", p.Run)})
 		}
 		if hasDelay {
 			btns = append(btns, paceButton(p.Run, ch.Fast))
@@ -2852,6 +2899,9 @@ func (s *server) endLocked(chat string, ch *chat, p *play) {
 		ch.EndPost, ch.EndText, ch.EndButtons = id, op.Text, op.Buttons
 	}
 	ch.Back, ch.Reached = p.Mark, reached
+	if ch.Back == nil && chatStory(st) { // it passed no checkpoint, but can start again
+		ch.Back = &mark{Story: p.Story, Passage: st.Start}
+	}
 	s.unwatchLocked(chat, p)
 	s.stopLocked(chat)
 	s.afterEndLocked(chat, ch, p)
@@ -3852,7 +3902,7 @@ func saysText(c story.Link) bool {
 
 // chooseHowLocked is chooseLocked for a press, or, with typed, for a
 // typed answer or /pick ("" for /pick), whose choice's reply is posted
-// too (typedReply), except in a compiled-ink story when the reader's own
+// too (typedReply), except in a compiled-ink or a chat story when the reader's own
 // words picked it (ownWords) and the reply is only the choice's text
 // (saysText): their message stands for it. s.mu is held.
 func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, typed *string, sentKey ...bool) (string, string) {
@@ -3920,7 +3970,7 @@ func (s *server) chooseHowLocked(c *addon.Context, step, n int, pressed bool, ty
 		s.armLocked(c.Chat, p)
 		return choice.Text, ""
 	}
-	said := typed != nil && compiledInk(s.stories[p.Story]) && saysText(choice) && ownWords(*typed, len(p.Choices), p.ChoiceKeys)
+	said := typed != nil && (compiledInk(s.stories[p.Story]) || chatStory(s.stories[p.Story])) && saysText(choice) && ownWords(*typed, len(p.Choices), p.ChoiceKeys)
 	s.chosenLocked(c.Chat, p, n)
 	if err := s.enterLocked(p, choice.Target, ch.mapOfChat(p.Story)); err != nil {
 		s.log.Printf("story %s stopped: %s", p.Story, errKind(err))
