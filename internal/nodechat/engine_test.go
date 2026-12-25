@@ -119,9 +119,9 @@ func TestSounds(t *testing.T) {
 	ep := g.done()
 	ep.Contacts = map[string]Contact{"ring": {Start: []Call{{Method: "ActivatePhoneCall", Text: "ring"}}}}
 	media := []Media{
-		{Ref: "hum", Kind: MediaAudio, Files: map[string]File{"": {Sound: Pic{"a", 0, 1}}}},
-		{Ref: "words", Kind: MediaAudio, Files: map[string]File{"": {Sound: Pic{"a", 0, 2}, Said: said}}},
-		{Ref: "ring", Kind: MediaAudio, Who: 0, Files: map[string]File{"": {Sound: Pic{"a", 0, 3}, Said: said}}},
+		{Ref: "hum", Kind: MediaAudio, Files: map[string]File{"": {Sound: Pic{File: "a", ID: 1}}}},
+		{Ref: "words", Kind: MediaAudio, Files: map[string]File{"": {Sound: Pic{File: "a", ID: 2}, Said: said}}},
+		{Ref: "ring", Kind: MediaAudio, Who: 0, Files: map[string]File{"": {Sound: Pic{File: "a", ID: 3}, Said: said}}},
 	}
 	for _, plays := range []bool{false, true} {
 		o := Options{Text: func(s string) (string, bool) { return s, true }, Lang: "en"}

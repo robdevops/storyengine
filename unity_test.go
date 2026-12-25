@@ -558,9 +558,10 @@ func TestUnityPicture(t *testing.T) {
 	}
 	top := sprite(inData, [4]float32{1, 1, 2, 1})
 	bottom := sprite(inData, [4]float32{1, 0, 2, 1})
+	turned := func(by string) string { return strings.TrimSuffix(top, ".png") + "@" + by + ".png" }
 	topLeft := sprite(streamed, [4]float32{0, 4, 4, 4})
 	broken := []string{sprite(pastEnd, [4]float32{0, 0, 8, 8}), sprite(bad, [4]float32{0, 0, 4, 4}),
-		"level0/0/999.png", "level9/0/1.png", "level0/x/1.png", "picture.png"}
+		"level0/0/999.png", "level9/0/1.png", "level0/x/1.png", "picture.png", turned("4"), turned("x")}
 
 	files := map[string][]byte{"pictures.resS": append([]byte("Bob"), crn...)}
 	for name, b := range fungustest.Build(s) {
@@ -572,8 +573,9 @@ func TestUnityPicture(t *testing.T) {
 		w, h int
 		c    color.NRGBA
 	}{
-		top:     {2, 1, color.NRGBA{0, 0, 255, 255}},
-		topLeft: {4, 4, color.NRGBA{0, 0, 255, 128}},
+		top:         {2, 1, color.NRGBA{0, 0, 255, 255}},
+		turned("1"): {w: 1, h: 2, c: color.NRGBA{B: 255, A: 255}},
+		topLeft:     {4, 4, color.NRGBA{0, 0, 255, 128}},
 	} {
 		b, err := unityPicture(dir, name)
 		if err != nil {

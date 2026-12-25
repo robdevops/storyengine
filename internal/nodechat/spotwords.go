@@ -1,5 +1,10 @@
 package nodechat
 
+import (
+	"slices"
+	"strings"
+)
+
 // spotLangs are the languages of spotWords, in its order.
 var spotLangs = []string{"en", "de", "pt", "ru", "es", "it", "fr", "ko", "pl", "ja"}
 
@@ -34,4 +39,23 @@ var spotWords = map[string][]string{
 	"room":       {"Wall of photos", "Fotowand", "Parede com fotos", "Стена с фото", "Pared con fotos", "Parete con le foto", "Mur de photos", "사진이 붙은 벽", "Ściana ze zdjęciami", "写真だらけの壁"},
 	"foto":       {"Photo", "Foto", "Foto", "Фото", "Foto", "Foto", "Photo", "사진", "Zdjęcie", "写真"},
 	"rabe":       {"Raven", "Rabe", "Corvo", "Ворон", "Cuervo", "Corvo", "Corbeau", "까마귀", "Kruk", "カラス"},
+}
+
+// spotName is what a thing to look at is called that the graph calls word:
+// a character of that name as the story calls them now, else what
+// spotWords has for it; "" for neither.
+func (m *machine) spotName(word string) string {
+	if word == "" {
+		return ""
+	}
+	for i, p := range m.e.g.People {
+		if strings.EqualFold(p.Ref, word) {
+			return m.name(i)
+		}
+	}
+	l, at := spotWords[strings.ToLower(word)], slices.Index(spotLangs, m.e.o.Lang)
+	if at < 0 || at >= len(l) {
+		return ""
+	}
+	return l[at]
 }

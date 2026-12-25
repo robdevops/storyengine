@@ -50,8 +50,7 @@ func nodesEngine(v variant, d *canvasData) (*nodechat.Engine, []string, error) {
 	text, done := termTexts(v.fix, en, in(langs[i].raw))
 	defer done()
 	e, err := nodechat.New(d.nodes, nodechat.Options{Text: text, Lang: langs[i].code, Now: time.Now(),
-		Picture: func(p nodechat.Pic) string { return fmt.Sprintf("%s/%d/%d.png", p.File, p.Index, p.ID) },
-		Marked:  markedName,
+		Picture: nodesPictureName,
 		Video:   nodesVideoName, Sound: nodesSoundName})
 	if err != nil {
 		return nil, nil, err
@@ -102,6 +101,16 @@ func nodesPicture(v variant) *story.Picture {
 
 // nodesSoundName names the sound clip p of the build: its file, and its
 // place in it.
+// nodesPictureName is a picture's name, for unityPicture: "@" and its
+// quarter turns are last where it is turned.
+func nodesPictureName(p nodechat.Pic) string {
+	turn := ""
+	if p.Turn > 0 {
+		turn = "@" + strconv.Itoa(p.Turn)
+	}
+	return fmt.Sprintf("%s/%d/%d%s.png", p.File, p.Index, p.ID, turn)
+}
+
 func nodesSoundName(p nodechat.Pic) string { return fmt.Sprintf("%s/%d/%d.ogg", p.File, p.Index, p.ID) }
 
 // nodesSound reads the sound clips of v's build, each put in an Ogg

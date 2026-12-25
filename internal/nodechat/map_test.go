@@ -47,7 +47,7 @@ func TestPlaces(t *testing.T) {
 	two.Events = map[string][]Call{"shop": open("shop")}
 	var l []Place
 	for _, ref := range []string{"shop", "pond", "mill"} {
-		l = append(l, Place{Ref: ref, Name: "The " + ref, Pics: []Pic{{"a", 0, int64(len(ref))}}})
+		l = append(l, Place{Ref: ref, Name: "The " + ref, Pics: []Pic{{File: "a", ID: int64(len(ref))}}})
 	}
 	g := &Game{Episodes: []Episode{one, two}, People: []Person{{Ref: "al", Name: "Alice"}, {Ref: "bo", Name: "Bob"}}, Map: &Map{Places: l}}
 	opt := Options{Text: func(s string) (string, bool) { return s, s != "" }, Picture: func(p Pic) string { return string(rune('0' + p.ID)) }}
