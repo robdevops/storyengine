@@ -31,7 +31,7 @@ func Package(b []byte) (string, error) {
 	if u16(b, 0) != xmlType || u16(b, 2) < 8 {
 		return "", ErrFormat
 	}
-	var pool []byte // the string pool chunk
+	var pool texts
 	for o := uint64(u16(b, 2)); o+8 <= uint64(len(b)); {
 		typ, size := u16(b, o), uint64(u32(b, o+4))
 		if size < 8 || o+size > uint64(len(b)) {
@@ -40,9 +40,9 @@ func Package(b []byte) (string, error) {
 		c := b[o : o+size]
 		switch typ {
 		case poolType:
-			pool = c
+			pool.b = c
 		case elementType:
-			return packageAttr(c, pool)
+			return packageAttr(c, &pool)
 		}
 		o += size
 	}
@@ -51,10 +51,10 @@ func Package(b []byte) (string, error) {
 
 // packageAttr is the value of the attribute "package", in no namespace,
 // of the element chunk c, its names in pool.
-func packageAttr(c, pool []byte) (string, error) {
+func packageAttr(c []byte, pool *texts) (string, error) {
 	hdr := uint64(u16(c, 2))
 	start, size, n := uint64(u16(c, hdr+8)), uint64(u16(c, hdr+10)), uint64(u16(c, hdr+12))
-	if pool == nil || size < 20 {
+	if pool.b == nil || size < 20 {
 		return "", ErrFormat
 	}
 	for i := range n {
@@ -62,18 +62,38 @@ func packageAttr(c, pool []byte) (string, error) {
 		if a+20 > uint64(len(c)) {
 			break
 		}
-		if u32(c, a) != 0xffffffff || str(pool, u32(c, a+4)) != "package" {
+		if u32(c, a) != 0xffffffff || pool.str(u32(c, a+4)) != "package" {
 			continue
 		}
 		idx := u32(c, a+8) // its raw value, else its typed one
 		if idx == 0xffffffff && c[a+15] == typeString {
 			idx = u32(c, a+16)
 		}
-		if v := str(pool, idx); v != "" {
+		if v := pool.str(idx); v != "" {
 			return v, nil
 		}
 	}
 	return "", ErrFormat
+}
+
+// maxText is the most text read of a file, whose names and values can all
+// be one long string.
+const maxText = 16 << 20
+
+// texts is a string pool chunk, and how much text was read of it.
+type texts struct {
+	b    []byte
+	read int
+}
+
+// str is string i, "" if there is none or maxText is read.
+func (t *texts) str(i uint32) string {
+	if t.read > maxText {
+		return ""
+	}
+	s := str(t.b, i)
+	t.read += len(s)
+	return s
 }
 
 // str is string i of the string pool chunk p, "" if it has none.
@@ -162,7 +182,7 @@ func elements(b []byte, each func(name string, attrs []attr) bool) error {
 	if u16(b, 0) != xmlType || u16(b, 2) < 8 {
 		return ErrFormat
 	}
-	var pool []byte
+	var pool texts
 	var resMap []uint32
 	for o := uint64(u16(b, 2)); o+8 <= uint64(len(b)); {
 		typ, size := u16(b, o), uint64(u32(b, o+4))
@@ -172,7 +192,7 @@ func elements(b []byte, each func(name string, attrs []attr) bool) error {
 		c := b[o : o+size]
 		switch typ {
 		case poolType:
-			pool = c
+			pool.b = c
 		case resMapType:
 			resMap = resMap[:0]
 			for k := uint64(u16(c, 2)); k+4 <= size; k += 4 {
@@ -187,13 +207,13 @@ func elements(b []byte, each func(name string, attrs []attr) bool) error {
 				if asize < 20 || a+20 > uint64(len(c)) {
 					break
 				}
-				x := attr{name: str(pool, u32(c, a+4)), typ: c[a+15], data: u32(c, a+16), raw: u32(c, a+8)}
+				x := attr{name: pool.str(u32(c, a+4)), typ: c[a+15], data: u32(c, a+16), raw: u32(c, a+8)}
 				if k := u32(c, a+4); uint64(k) < uint64(len(resMap)) {
 					x.res = resMap[k]
 				}
 				as = append(as, x)
 			}
-			if !each(str(pool, u32(c, hdr+4)), as) {
+			if !each(pool.str(u32(c, hdr+4)), as) {
 				return nil
 			}
 		}
@@ -287,7 +307,7 @@ func Tree(b []byte) (*Element, error) {
 	if u16(b, 0) != xmlType || u16(b, 2) < 8 {
 		return nil, ErrFormat
 	}
-	var pool []byte
+	var pool texts
 	var resMap []uint32
 	var root *Element
 	var stack []*Element
@@ -300,7 +320,7 @@ func Tree(b []byte) (*Element, error) {
 		c := b[o : o+size]
 		switch typ {
 		case poolType:
-			pool = c
+			pool.b = c
 		case resMapType:
 			resMap = resMap[:0]
 			for k := uint64(u16(c, 2)); k+4 <= size; k += 4 {
@@ -311,7 +331,7 @@ func Tree(b []byte) (*Element, error) {
 				skipped++
 				break
 			}
-			e := &Element{Name: str(pool, u32(c, 16+4))}
+			e := &Element{Name: pool.str(u32(c, 16+4))}
 			hdr := uint64(u16(c, 2))
 			start, asize, n := uint64(u16(c, hdr+8)), uint64(u16(c, hdr+10)), uint64(u16(c, hdr+12))
 			for i := range n {
@@ -319,14 +339,14 @@ func Tree(b []byte) (*Element, error) {
 				if asize < 20 || a+20 > uint64(len(c)) {
 					break
 				}
-				x := Attr{Name: str(pool, u32(c, a+4)), Type: c[a+15], Data: u32(c, a+16)}
+				x := Attr{Name: pool.str(u32(c, a+4)), Type: c[a+15], Data: u32(c, a+16)}
 				if k := u32(c, a+4); uint64(k) < uint64(len(resMap)) {
 					x.Res = resMap[k]
 				}
 				if raw := u32(c, a+8); raw != 0xffffffff {
-					x.Str = str(pool, raw)
+					x.Str = pool.str(raw)
 				} else if x.Type == TypeString {
-					x.Str = str(pool, x.Data)
+					x.Str = pool.str(x.Data)
 				}
 				e.Attrs = append(e.Attrs, x)
 			}
