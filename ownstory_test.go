@@ -56,9 +56,9 @@ func readOwnID(t *testing.T, vs []variant, id string) (*story.Story, variant) {
 // one not translated left as it is, and one that would change a bracket
 // line's keyword, file or length refused.
 func TestOwnTranslation(t *testing.T) {
-	for _, c := range []struct{ file, busy string }{
-		{"night-garden.twee", "T:look#6"},
-		{"night-garden.json", "T:look#6"},
+	for _, c := range []struct{ file, status string }{
+		{"night-garden.twee", "T:go in#1"},
+		{"night-garden.json", "T:go_in#1"},
 	} {
 		ext := filepath.Ext(c.file)
 		dir := ownDir(t, map[string]string{"night-garden_en" + ext: exampleFile(t, c.file)})
@@ -68,7 +68,7 @@ func TestOwnTranslation(t *testing.T) {
 			first = "T:start#3"
 		}
 		path := putFix(t, pkg, "fr", "translation", `{"id":"`+first+`","text":"Alice: Tu dors ?"},
-{"id":"`+c.busy+`","text":"[Alice travaille 20m]"},
+{"id":"`+c.status+`","text":"[Alice est dans la serre 4m]"},
 {"id":"T:nowhere#1","text":"Bob: Quoi ?"}`)
 		var out bytes.Buffer
 		if code := fixStamp([]string{"-check", pkg, path}, &out); code != 1 {
@@ -93,8 +93,10 @@ func TestOwnTranslation(t *testing.T) {
 			switch l {
 			case "**Alice:** Are you awake?":
 				l = "**Alice:** Tu dors ?"
+			case "[Alice is busy]": // a [delay]'s own line
+				l = "[Alice n'est pas disponible]"
 			}
-			if lines[i] != l && lines[i] != "[Alice travaille]" {
+			if lines[i] != l && lines[i] != "[Alice est dans la serre]" {
 				t.Errorf("%s: line %d is %q, not %q", ext, i, lines[i], l)
 			}
 		}
@@ -115,7 +117,7 @@ func TestOwnTranslation(t *testing.T) {
 		// A line changed since keeps its own words, as does one whose
 		// translation is another bracket line.
 		putFix(t, pkg, "fr", "translation", fixLine(first, "Alice: You up?", "Alice: Tu dors ?")+`,
-`+fixLine(c.busy, "[Alice is busy 20m]", "[Alice travaille 9m]")+","+fixLine("T:look#1", "Alice: [picture greenhouse-lit.png]", "Alice: [picture other.png]"))
+`+fixLine(c.status, "[Alice is in the greenhouse 4m]", "[Alice est dans la serre 9m]")+","+fixLine("T:look#1", "Alice: [picture greenhouse-lit.png]", "Alice: [picture other.png]"))
 		vs, _ = scanFolder(dir)
 		_, v = readOwnID(t, vs, "night-garden_fr")
 		if s, _ := v.fix.report(); !strings.Contains(s, "0 applied, 3 skipped (1 changed source, 0 unknown id, 2 code mismatch") {
