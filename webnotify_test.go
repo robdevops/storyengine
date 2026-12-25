@@ -19,6 +19,26 @@ func webParts(t *testing.T, starts []string, script string, out any) {
 	if err != nil {
 		t.Skip("no node")
 	}
+	code := webCode(t, starts)
+	file := filepath.Join(t.TempDir(), "run.js")
+	if err := os.WriteFile(file, []byte(code+script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(node, file)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	b, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("node: %v\n%s", err, stderr.String())
+	}
+	if err := json.Unmarshal(b, out); err != nil {
+		t.Fatalf("%v in %q", err, b)
+	}
+}
+
+// webCode is the code of the web player's parts that start so.
+func webCode(t *testing.T, starts []string) string {
+	t.Helper()
 	b, err := os.ReadFile(filepath.Join("web", "player.html"))
 	if err != nil {
 		t.Fatal(err)
@@ -36,20 +56,7 @@ func webParts(t *testing.T, starts []string, script string, out any) {
 		body, _, _ := strings.Cut(rest, end)
 		code += s + body + end + "\n"
 	}
-	file := filepath.Join(t.TempDir(), "run.js")
-	if err := os.WriteFile(file, []byte(code+script), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command(node, file)
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	b, err = cmd.Output()
-	if err != nil {
-		t.Fatalf("node: %v\n%s", err, stderr.String())
-	}
-	if err := json.Unmarshal(b, out); err != nil {
-		t.Fatalf("%v in %q", err, b)
-	}
+	return code
 }
 
 // notifyParts are the player's shared notifications, and notifyStubs what

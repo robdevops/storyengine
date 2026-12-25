@@ -1505,7 +1505,29 @@ package it needs are read from it.
   (a glitch) in a chat goes with the other sounds: it is heard once, when
   that chat is on the screen and no call is on. The picture's distortion
   that goes with it is not drawn, and the story doesn't wait for it.
-- **Not played:** levels and the puzzles docs/FORMAT.md says are passed.
+- **Side scenes:** a forum and a found phone that a chapter sends the
+  reader to are played here too, on the game's own screens, by the
+  scene's own graph of lines and answers and the events its things raise.
+  - Such a scene opens when the story opens it. If a call is on, the page
+    is hidden or more than a minute has passed, a note says so instead.
+    The menu's *More of the story* opens each scene the story has shown.
+  - The story waits where the game's does, until what is asked for has
+    been done there: a login, a thread read to its end, a code, a chat or
+    a picture found. *Skip this puzzle*, in the same menu, goes on without
+    it. A scene that can't be read is passed as before, and so is
+    everything in the player's plain look.
+  - Where the reader is in each is kept with the game. A save from before
+    these scenes were played goes on from where it was, and what the story
+    had sent to them by then is made up for.
+  - A phone's own messages are the story's: what is answered on the phone
+    is answered in its chat, and the other way round.
+  - Waits in a forum's thread run in real time, and go on while the
+    scene is closed. A chat on the phone that was left partly read is
+    taken up where it was, where the game starts it over. The phone's
+    links to shops and websites do nothing, and its picture is not
+    distorted.
+- **Not played:** the other side scenes and levels, and the puzzles
+  docs/FORMAT.md says are passed.
   The chat says "Mini-game skipped." or "Puzzle skipped." A typed answer
   is asked for in the player's own form.
 - **A language** picked in the menu changes the screens, names and what
