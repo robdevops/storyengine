@@ -578,3 +578,63 @@ Alice: Now?
 		t.Errorf("checkpoints %q", labels)
 	}
 }
+
+// A choice that is a picture is shown before the choices, under what its
+// button says, and isn't shown again once taken.
+func TestChatPictureChoices(t *testing.T) {
+	st := chatOf(t, `:: Start
+[chat Alice]
+Alice: Pick a spot.
+[[picture gate.png|Gate]]
+[[picture path/oak tree.JPG|Oak]]
+[[picture shed.png: Our shed|Shed]]
+[[Neither|Out]]
+
+:: Gate
+Me: [picture gate.png]
+Alice: The gate.
+[[picture lamp.png|Out]]
+[[Leave|Out]]
+
+:: Oak
+Me: [picture other.png]
+[ending Oak]
+
+:: Shed
+Me: Our shed. It has a roof.
+[ending Shed]
+
+:: Out
+[ending Out]
+`)
+	turns := chatWalk(t, st, "", 0, 0)
+	first := turns[0]
+	if want := []string{"**Alice:** Pick a spot.", "📷 1", "📷 2", "📷 Our shed"}; !slices.Equal(first.Lines, want) {
+		t.Errorf("lines %q", first.Lines)
+	}
+	if p := first.Pictures; len(p) != 3 || p[1] != "gate.png" || p[2] != "path/oak tree.JPG" || p[3] != "shed.png" {
+		t.Errorf("pictures %v", p)
+	}
+	for i, want := range []Link{{Text: "📷 1"}, {Text: "📷 2"}, {Text: "📷 Our shed", Reply: "Our shed. It has a roof."}, {Text: "Neither"}} {
+		if c := first.Choices[i]; c.Text != want.Text || c.Said() != want.Said() {
+			t.Errorf("choice %d: %q, said as %q", i, c.Text, c.Said())
+		}
+	}
+	if next := turns[1]; !slices.Equal(next.Lines, []string{"**Alice:** The gate.", "📷"}) || next.Choices[0].Text != "📷" {
+		t.Errorf("after: %q", next.Lines)
+	}
+	if turns = chatWalk(t, st, "", 1); len(turns[1].Pictures) != 1 {
+		t.Errorf("another picture of the reader's: %+v", turns[1].Result)
+	}
+	if turns = chatWalk(t, st, "", 2); len(turns[1].Lines) != 0 {
+		t.Errorf("the line said on the choice: %q", turns[1].Lines)
+	}
+	e := st.Engine.(*ChatEngine)
+	e.Media = func(_, file string) string { return map[string]string{"shed.png": "gone"}[file] }
+	if pics, _ := e.Assets(); !slices.Equal(pics, []string{"gate.png", "other.png", "path/oak tree.JPG", "shed.png", "lamp.png"}) {
+		t.Errorf("files %q", pics)
+	}
+	if got := e.Check(false); len(got) != 1 || !strings.Contains(got[0], "shed.png: gone") {
+		t.Errorf("check %q", got)
+	}
+}

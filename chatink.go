@@ -84,6 +84,23 @@ func (c *inkChat) Restore(b []byte) (story.ChatScript, error) {
 	return &inkPlay{c: c, st: st}, nil
 }
 
+// Offers is story.ChatSource's: every text of the ink's, as only one that
+// is a picture's (story.ChatEngine) is looked for among them.
+func (c *inkChat) Offers() []story.ChatLine {
+	var out []story.ChatLine
+	c.p.Root.Walk(func(o *ink.Object) bool {
+		if o.Kind == ink.KText {
+			where := "the start"
+			if n := ink.Named(o); n != "" {
+				where = fmt.Sprintf("knot %q", n)
+			}
+			out = append(out, story.ChatLine{Where: where, Text: strings.TrimSpace(o.Text)})
+		}
+		return true
+	})
+	return out
+}
+
 func (c *inkChat) Sites() []string {
 	var out []string
 	c.p.Root.Walk(func(o *ink.Object) bool {

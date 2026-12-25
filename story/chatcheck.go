@@ -94,6 +94,15 @@ func (e *ChatEngine) Check(each bool) []string {
 			u.media = u.media || Bracketed(strings.TrimSpace(m[2]))
 		}
 	}
+	for _, l := range e.src.Offers() {
+		file, _, ok := pickOf(l.Text)
+		if key := "picture " + file; ok && e.Media != nil && !files[key] && !strings.Contains(file, Unknown) {
+			files[key] = true
+			if why := e.Media("picture", file); why != "" {
+				report(l, "a choice, picture %s: %s", clip(file), why)
+			}
+		}
+	}
 	for _, name := range order {
 		u, like := others[name], ""
 		for _, c := range append([]string{chatMe}, e.cast...) {

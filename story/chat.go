@@ -86,6 +86,8 @@ type ChatSource interface {
 	// Lines are the story's lines as written, Unknown for what only
 	// playing shows.
 	Lines() []ChatLine
+	// Offers are the texts of the choices written in the story.
+	Offers() []ChatLine
 	// Sites are the ids of what a play can offer, for Offered.
 	Sites() []string
 	// Check is what is wrong with the story as its format has it.
@@ -159,6 +161,45 @@ func chatSpan(s string) (time.Duration, bool) {
 // chatMusic reports whether file is named as music is.
 func chatMusic(file string) bool {
 	return len(file) > len(".mp3") && strings.EqualFold(file[len(file)-len(".mp3"):], ".mp3")
+}
+
+// chatPick is a choice that is a picture: "picture gate.png", or with a
+// caption, "picture gate.png: Our gate".
+var chatPick = regexp.MustCompile(`(?i)^picture\s+([^:\[\]]+\.(?:png|jpe?g))\s*(?::\s*(.*))?$`)
+
+// pickOf is the file and caption of a choice that is a picture.
+func pickOf(text string) (file, caption string, ok bool) {
+	m := chatPick.FindStringSubmatch(strings.TrimSpace(text))
+	if m == nil {
+		return "", "", false
+	}
+	return m[1], strings.TrimSpace(m[2]), true
+}
+
+// pickLabels are what the choices texts are called: each its own text; a
+// picture "📷" and its caption, or, of several with none, its number.
+func pickLabels(texts []string) []string {
+	bare, n := 0, 0
+	for _, t := range texts {
+		if _, caption, ok := pickOf(t); ok && caption == "" {
+			bare++
+		}
+	}
+	out := slices.Clone(texts)
+	for i, t := range texts {
+		_, caption, ok := pickOf(t)
+		switch {
+		case !ok:
+		case caption != "":
+			out[i] = "📷 " + caption
+		case bare == 1:
+			out[i] = "📷"
+		default:
+			n++
+			out[i] = fmt.Sprintf("📷 %d", n)
+		}
+	}
+	return out
 }
 
 // readChat reads a line of a chat story; cast tells who can speak.
@@ -330,6 +371,11 @@ func (s *Story) chatEngine(src ChatSource) {
 			add(&e.labels, ev.text)
 		}
 	}
+	for _, l := range src.Offers() {
+		if file, _, ok := pickOf(l.Text); ok {
+			add(&e.pics, file)
+		}
+	}
 	for _, t := range e.ends {
 		s.Ends = append(s.Ends, Link{Text: t, Target: chatEnd + t})
 	}
@@ -439,14 +485,14 @@ func (st *chatState) save() ([]byte, error) {
 // play takes target from st and reads on to where the play next stops:
 // the Turn, and which of the story's Sites it offers.
 func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []string, error) {
-	said := ""
+	said, label := "", "" // the choice taken, as the story has it and as its button does
 	switch i, isChoice := choiceOf(target); {
 	case target == EngineStart:
 	case isChoice:
 		if i >= len(st.Open) {
 			return Turn{}, nil, ErrChanged
 		}
-		said = st.Open[i]
+		said, label = st.Open[i], pickLabels(st.Open)[i]
 		st.Path = append(st.Path, chatStep{Choice: i + 1, Text: said})
 		if err := st.script.Choose(i); err != nil {
 			return Turn{}, nil, err
@@ -487,7 +533,7 @@ func (e *ChatEngine) play(st *chatState, target string, vars Vars) (Turn, []stri
 		t.Lines = append(t.Lines, "["+st.Day+"]")
 	}
 	st.Open, st.Ask, st.Mark, st.Dawn = nil, "", "", ""
-	sites, err := e.read(st, &t, said)
+	sites, err := e.read(st, &t, said, label)
 	if err != nil {
 		return Turn{}, nil, err
 	}
@@ -536,9 +582,9 @@ func (e *ChatEngine) markID(label string) string {
 }
 
 // read reads st's lines into t up to a wait, a question, choices, a
-// checkpoint or the end. said is the choice just taken, whose own line,
-// if it is the next, was posted with it (reply).
-func (e *ChatEngine) read(st *chatState, t *Turn, said string) (sites []string, err error) {
+// checkpoint or the end. said is the choice just taken, label what its
+// button says; the choice's own line, if it is the next, was posted with it (reply).
+func (e *ChatEngine) read(st *chatState, t *Turn, said, label string) (sites []string, err error) {
 	t.Place = EngineGo
 	add := func(text string) int {
 		t.Lines = append(t.Lines, text)
@@ -555,17 +601,26 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said string) (sites []string, 
 				t.End, t.Place = true, chatEnd
 				return nil, nil
 			}
+			for _, c := range cs {
+				st.Open = append(st.Open, shown(c.Text))
+			}
+			labels := pickLabels(st.Open)
 			for i, c := range cs {
-				c.Text, c.Reply = shown(c.Text), shown(c.Reply)
-				st.Open = append(st.Open, c.Text)
-				t.Choices = append(t.Choices, Link{Text: c.Text, Target: EngineChoice(i), Choice: true, Reply: e.reply(st, i, c)})
+				if file, _, ok := pickOf(st.Open[i]); ok { // shown before the choices, under what its button says
+					t.Pictures = put(t.Pictures, add(labels[i]), file)
+				}
+				t.Choices = append(t.Choices, Link{Text: labels[i], Target: EngineChoice(i), Choice: true,
+					Reply: e.reply(st, i, Link{Text: labels[i], Reply: shown(c.Reply)})})
 			}
 			return st.script.Offered(), nil
 		}
 		line = shown(line)
 		ev := readChat(line, func(n string) bool { return e.speaks(n) || st.inChat(n) })
 		if said != "" {
-			_, own := ownLine(ev, said)
+			_, own := ownLine(ev, label)
+			if file, _, ok := pickOf(said); ok && ev.kind == "picture" && ev.who == chatMe && ev.file == file {
+				own = true
+			}
 			said = ""
 			if own {
 				continue
