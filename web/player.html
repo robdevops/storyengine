@@ -352,43 +352,59 @@ body.scn #chat, body.scn #live { display: block; }
 #cs #csList, #cs #csChat {height:100%;min-height:0;display:flex;flex-direction:column}
 #cs:not(.open) #csChat, #cs.open #csList {display:none}
 #cs h1 {font:700 30px/1.12 var(--khead);letter-spacing:-.02em;overflow-wrap:anywhere}
+#cs h1 {display:flex;gap:9px;align-items:center}
+#cs svg.kdoo, #panel svg.kdoo {fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
 #cs .kib {width:44px;height:44px;border-radius:15px;display:grid;place-items:center;flex:none}
 #cs button.kib:hover {background:var(--opt)}
 #cs svg.ki {fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
 #cs .kface {display:block;flex:none;border-radius:var(--rface);object-fit:cover;overflow:hidden}
-#cs .kduo {position:relative;flex:none;display:block}
-#cs .kduo .kface {position:absolute;right:0;top:0}
+#cs .kduo {position:relative;flex:none;display:block;width:var(--s);height:var(--s)}
+#cs .kduo .kface {position:absolute;right:0;top:0;width:66%;height:66%}
 #cs .kduo .kface+.kface {right:auto;top:auto;left:0;bottom:0}
 #cs .kdots {display:inline-flex;gap:4px;align-items:center}
 #cs .kdots i {width:7px;height:7px;border-radius:50%;background:currentColor;animation:kblink 1.2s infinite}
 #cs .kdots i:nth-child(2) {animation-delay:.18s}
 #cs .kdots i:nth-child(3) {animation-delay:.36s}
-/* the chat list */
-#cs #csList {overflow-y:auto;padding:max(14px,env(safe-area-inset-top)) 12px max(20px,env(safe-area-inset-bottom))}
-#cs .ktop {display:flex;align-items:center;padding:2px 2px 14px 10px}
-#cs .ktop>div {flex:1}
+/* the chat list: the title and the buttons, the search, the filters, and the part that scrolls, with the faces and the rows */
+#cs #csList {position:relative}
+#cs .ktop {padding:max(14px,env(safe-area-inset-top)) 104px 12px 18px;flex:none}
 #cs .ktop p {color:var(--mut);font-size:15px;margin-top:4px}
-#cs #csQ {width:100%;height:46px;border-radius:16px;border:0;background:var(--card);padding:0 16px;margin-bottom:12px;flex:none}
+#cs h1 .kall, #cs #csHome, #cs .kbar button>span, #cs #csTabs, #cs #csFaces, #cs .khd, #cs .kst {display:none}
+#cs .kbar {position:absolute;z-index:1;top:max(8px,env(safe-area-inset-top));right:8px;display:flex;flex:none}
+#cs #csHome .kbad {position:absolute;left:calc(50% + 6px);top:1px;min-width:19px;height:19px;padding:0 5px;font-size:11.5px;font-style:normal}
+#cs #csQ {width:calc(100% - 28px);height:46px;border-radius:16px;border:0;background:var(--card);padding:0 16px;margin:0 14px 10px;flex:none}
+#cs #csQ.koff {display:none}
 #cs #csQ::placeholder, #cs .kown input::placeholder {color:var(--mut);opacity:1}
-#cs .kcard {background:var(--card);border-radius:24px;padding:6px;flex:none}
-#cs .krow {display:flex;gap:13px;padding:9px 10px 9px 8px;align-items:center;width:100%;border-radius:19px;position:relative}
+#cs .kscr {flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#cs .kscr>* {flex:none}
+#cs #csTabs {gap:8px;padding:0 14px 8px;overflow-x:auto;flex:none}
+#cs #csTabs button {flex:none;min-height:44px;padding:0 15px;border-radius:22px;background:var(--opt);font-size:14.5px;font-weight:550;white-space:nowrap}
+#cs #csTabs button[aria-pressed=true] {background:var(--live);color:var(--bg)}
+#cs .kfav {position:relative;display:flex;flex-direction:column;align-items:center;gap:5px}
+#cs .kfav:hover, #cs .kfav.on {background:var(--opt)}
+#cs .kfav>b {font-weight:450;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cs .kfav>:is(.knt,.kp,.kbad) {display:none}
+#cs .khd {font:700 17px/1.3 var(--khead);padding:6px 18px}
+#cs .krow {display:flex;gap:13px;padding:9px 16px;min-height:76px;align-items:center;width:100%;position:relative}
 #cs .krow:hover, #cs .krow.on {background:var(--opt)}
-#cs .krow>span.kin {flex:1;display:block}
+#cs .krow>.kin {flex:1;display:block}
 #cs .kl {display:flex;justify-content:space-between;gap:10px;align-items:center}
-#cs .krow b.kn {font-size:17px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#cs .krow time {font-size:14px;color:var(--mut);flex:none}
+#cs b.kn {font-size:17px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cs .krow time {font-size:14px;color:var(--mut);flex:none;white-space:nowrap}
 #cs .kp {color:var(--mut);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;height:24px;line-height:24px;display:block}
 #cs .krow.un .kp, #cs .krow.un time {color:var(--ink)}
-#cs .krow .kp.ty {color:var(--live);font-weight:600}
-#cs .kbad {background:var(--key);color:var(--keyink);border-radius:9px;min-width:24px;height:24px;padding:0 7px;display:grid;place-items:center;font-size:14px;font-weight:750;flex:none}
+#cs .kp.ty {color:var(--live);font-weight:600}
+#cs .kst {color:var(--mut);font-size:14.5px;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+#cs .kst::before {content:"";display:inline-block;width:13px;height:13px;border:2.5px solid var(--them,currentColor);border-radius:5px 5px 5px 0;margin-right:8px;vertical-align:-1.500px}
+#cs .kbad {background:var(--key);color:var(--keyink);border-radius:12px;min-width:24px;height:24px;padding:0 7px;display:grid;place-items:center;font-size:14px;font-weight:750;flex:none;white-space:nowrap}
 #cs .kwait {border-radius:24px;background:var(--wait);color:var(--waitink);display:flex;gap:14px;align-items:center;padding:14px 16px}
 #cs .kwait .kring {color:var(--key);flex:none}
 #cs .kwait>div {flex:1}
 #cs .kwait b {display:block;font-weight:650}
 #cs .kwait p {font-size:14.5px;opacity:.8}
-#cs #csRows .kwait {margin-top:16px}
-#cs .knote {color:var(--mut);font-size:15px;padding:18px 14px}
-#cs .kfoot {margin-top:auto;padding:22px 4px 0;display:flex;gap:4px 18px;flex-wrap:wrap}
+#cs #csRows .kwait {margin:14px 14px 0}
+#cs .knote {color:var(--mut);font-size:15px;padding:18px}
+#cs .kfoot {margin-top:auto;padding:14px 10px 0;display:flex;gap:0 14px;flex-wrap:wrap}
 #cs .kfoot button {color:var(--mut);font-size:14px;min-height:44px;padding:0 8px;border-radius:12px}
 #cs .kfoot button:hover {color:var(--ink)}
 /* a conversation */
@@ -414,7 +430,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs .me .km {background:var(--out);color:var(--outx);border-radius:var(--r) var(--r) var(--rs) var(--r)}
 #cs .me .km+.km {border-top-left-radius:var(--r);border-top-right-radius:var(--rs)}
 #cs .km time {font-size:13px;opacity:.75;margin-left:9px;float:right;position:relative;top:4px;line-height:20px}
-#cs .km em {display:block;font-style:normal;font-weight:700;font-size:14px}
+#cs .km em {color:var(--who);display:block;font-style:normal;font-weight:700;font-size:14px}
 #cs .knew {animation:kpop .22s ease-out}
 #cs .km.pic {padding:4px;width:min(272px,66vw);position:relative}
 #cs .km.pic img, #cs .km.pic video {display:block;width:100%;max-height:340px;object-fit:cover;border-radius:max(0px,calc(var(--r) - 3px))}
@@ -434,29 +450,35 @@ body.scn #chat, body.scn #live { display: block; }
 #cs .km.loc .kpin {width:44px;height:44px;border-radius:var(--rkey);background:var(--key);color:var(--keyink);display:grid;place-items:center;flex:none;margin-left:-4px}
 #cs .km.loc span span {flex:1;line-height:1.25}
 #cs .km.loc time {margin-top:auto;top:0}
-#cs .km.big {background:none!important;color:inherit;font-size:42px;line-height:1.12;padding:2px 0 0}
+#cs .km em.kow {display:none}
+#cs .km.big, #cs .me .km.big {background:none;color:inherit;font-size:42px;line-height:1.12;padding:2px 0 0}
 #cs .km.typ {padding:15px}
 #cs .ksys {text-align:center;color:var(--mut);font-size:14px;display:flex;gap:8px;align-items:center;padding:2px 10px}
 #cs .ksys.day {font-weight:650}
+#cs .kat, #cs .ksent {display:none;text-align:center;color:var(--mut);font-size:13px;padding:4px 10px 0}
+#cs .ksent {text-align:end;font-size:12px;padding:0 8px}
+#cs .kint {display:none;flex-direction:column;align-items:center;text-align:center;gap:9px;padding:22px 14px 14px;overflow-wrap:anywhere}
+#cs .kint b {font:700 21px/1.2 var(--khead)}
+#cs .kint p {color:var(--mut);max-width:380px;white-space:pre-line}
+#cs .kint button {min-height:44px;padding:0 18px;border-radius:12px;background:var(--opt);font-weight:600;font-size:15px}
 #cs #csDown {position:absolute;right:14px;bottom:12px;background:var(--key);color:var(--keyink);font-weight:650;border-radius:15px;min-height:44px;padding:0 16px;box-shadow:0 3px 12px #0003}
 /* the answers */
-#cs #csTray {background:var(--card);border-radius:26px 26px 0 0;padding:14px 14px max(12px,env(safe-area-inset-bottom));flex:none;max-height:62%;overflow-y:auto}
+#cs #csTray {background:var(--card);padding:10px 14px max(12px,env(safe-area-inset-bottom));flex:none;max-height:62%;overflow-y:auto}
 #cs #csTray>div {max-width:760px;margin:auto;display:flex;flex-direction:column;gap:7px}
 #cs #csTray:empty {display:none}
-#cs .kq {font:700 17px/1.3 var(--khead);padding:0 6px 1px}
-#cs .kopt {background:var(--opt);border-radius:16px;min-height:48px;display:flex;align-items:center;gap:12px;padding:6px 12px 6px 9px;font-weight:600;width:100%}
-#cs .kopt>span:first-child {flex:1}
+#cs .kq {font:700 17px/1.3 var(--khead);padding:0 6px 1px;overflow-wrap:anywhere}
+#cs .kopt {background:var(--opt);border-radius:16px;min-height:46px;display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 14px;font-weight:600;width:100%;text-align:center;overflow-wrap:anywhere}
 #cs .kopt:hover {box-shadow:inset 0 0 0 2px var(--key)}
-#cs .kpicks {display:flex;flex-wrap:wrap;gap:8px}
-#cs .kopt.kpk {flex-grow:1;flex-basis:130px;max-width:260px;width:auto;min-height:0;position:relative;flex-direction:column;align-items:stretch;gap:0;padding:4px;text-align:center;font-size:14px;border-radius:16px}
-#cs .kpk img {display:block;width:100%;height:118px;object-fit:cover;border-radius:12px}
-#cs .kpk kbd {position:absolute;left:10px;top:10px}
-#cs .kpk>span {padding:5px 4px 3px}
 #cs .kopt:active {background:var(--key);color:var(--keyink)}
-#cs kbd {font:750 15px var(--ktext);width:30px;height:30px;border-radius:var(--rkey);background:var(--key);color:var(--keyink);display:grid;place-items:center;flex:none}
+#cs .kopt kbd {font:750 15px var(--ktext);width:30px;height:30px;border-radius:var(--rkey);background:var(--key);color:var(--keyink);display:none;place-items:center;flex:none}
+#cs .kpicks {display:flex;flex-wrap:wrap;gap:8px}
+#cs .kopt.kpk {flex-grow:1;flex-basis:130px;max-width:260px;width:auto;min-height:0;position:relative;flex-direction:column;align-items:stretch;gap:0;padding:4px;font-size:14px}
+#cs .kpk img {display:block;width:100%;height:118px;object-fit:cover;border-radius:12px}
+#cs .kpk kbd {position:absolute;left:10px;top:10px;display:grid}
+#cs .kpk>span {padding:5px 4px 3px}
 #cs .kown {display:flex;gap:6px;align-items:center;margin:0}
-#cs .kown input {flex:1;height:46px;border-radius:16px;border:1.5px solid var(--line);background:none;padding:0 14px}
-#cs .kown button {width:46px;height:46px;border-radius:16px;background:var(--out);color:var(--outx);display:grid;place-items:center;flex:none}
+#cs .kown input {flex:1;height:46px;border-radius:23px;border:1.5px solid var(--line);background:none;padding:0 16px}
+#cs .kown button {width:46px;height:46px;border-radius:50%;background:var(--out);color:var(--outx);display:grid;place-items:center;flex:none}
 #cs .khint {font-size:14.5px;color:var(--mut);padding:0 6px}
 #cs .kshake {animation:kshake .3s}
 #cs .kact {display:flex;gap:8px;flex-wrap:wrap}
@@ -486,7 +508,7 @@ body.scn #chat, body.scn #live { display: block; }
 #cs .kbig {display:block;width:min(56vw,232px);margin:6px auto 0;border-radius:var(--rface);position:relative}
 #cs button.kbig {cursor:zoom-in}
 #cs .kbig .kface {width:100%;height:auto;aspect-ratio:1}
-#cs .kbig .kduo {width:100%!important;height:auto!important;aspect-ratio:1}
+#cs .kbig .kduo {width:100%;height:auto;aspect-ratio:1}
 #cs .kbig .kduo .kface {width:66%}
 #cs .kprof h2 {font-size:28px;margin:18px 0 0;padding:0 4px}
 #cs .kbio {background:var(--card);border-radius:20px;padding:13px 16px;margin:18px auto 0;max-width:440px;white-space:pre-line;overflow-wrap:anywhere;text-align:start}
@@ -496,274 +518,389 @@ body.scn #chat, body.scn #live { display: block; }
 #cs #csBan i {font-style:normal;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85}
 @keyframes kblink{0%,60%,100%{opacity:.3}30%{opacity:1}}
 @keyframes kpop{from{opacity:0;transform:translateY(10px)}}
+@keyframes kgrow{from{opacity:0;transform:scale(.6)}}
+@keyframes kside{from{opacity:0;transform:translateX(-18px)}}
+@keyframes kfade{from{opacity:0}}
 @keyframes kshake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 @keyframes kdrop{from{transform:translateY(-120%)}}
-/* uMessage, where it is not only a matter of colour */
-#cs.umessage #csChat>header {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:2px 6px}
-#cs.umessage #csBack {grid-row:1/3}
-#cs.umessage #csFace {grid-column:2;grid-row:1;margin:0 auto}
-#cs.umessage #csWho {grid-column:2;grid-row:2;margin:0 auto}
-#cs.umessage .kprof {background:var(--opt)}
-#cs.umessage .kprof h2 {font-weight:600}
-#cs.umessage .kbio {border-radius:12px;background:var(--bg)}
+/* ---------- the skins: each its own style sheet over the rules above ---------- */
+/* What several share: a bar of buttons below the list, a search field that is always there, times between messages */
+#cs:is(.whazzup,.bookface,.wegossip) .kbar {position:static;order:9;justify-content:space-around;padding:4px 8px max(4px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--card)}
+#cs:is(.whazzup,.bookface,.wegossip) .kbar button {position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:1;max-width:130px;height:52px;border-radius:12px;color:var(--mut);font-size:12px;line-height:1.2}
+#cs:is(.whazzup,.bookface,.wegossip) .kbar button[aria-current] {color:var(--live);font-weight:650}
+#cs:is(.whazzup,.bookface,.wegossip) .kbar #csHome {display:flex}
+#cs:is(.whazzup,.bookface,.wegossip) .kbar button>span {display:block}
+#cs:is(.whazzup,.bookface,.wegossip) .ktop {padding-right:18px}
+#cs:is(.whazzup,.bookface,.umessage,.instasham,.xitter) #csQ {display:block}
+#cs:is(.whazzup,.bookface,.umessage,.instasham,.xitter) #csFind {display:none}
+#cs:is(.umessage,.bookface,.instasham,.wegossip) .kat {display:block}
+#cs:is(.umessage,.bookface,.instasham,.wegossip) .km time {display:none}
+#cs:is(.umessage,.wegossip,.telegrim) .krow {align-items:stretch}
+#cs:is(.umessage,.wegossip,.telegrim) .krow>:is(.kface,.kduo) {margin-block:auto}
+#cs:is(.umessage,.wegossip,.telegrim) .krow>.kin {display:grid;align-content:center}
+/* Default: a card for each chat, with two lines of what was said; the answers on a sheet, each with its letter */
+#cs.default #csTabs:not(:empty) {display:flex;padding:0 14px 10px}
+#cs.default .kcard {display:grid;gap:8px;padding:0 12px}
+#cs.default .krow {background:var(--card);border-radius:22px;padding:11px 14px 11px 11px;align-items:flex-start}
+#cs.default .krow:hover, #cs.default .krow.on {background:var(--opt)}
+#cs.default .krow.un {box-shadow:inset 5px 0 var(--key)}
+#cs.default .krow .kp {white-space:normal;height:auto;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#cs.default .krow .kl+.kl {align-items:flex-start;margin-top:3px}
+#cs.default .kbad {border-radius:9px}
+#cs.default #csChat>header {margin:max(8px,env(safe-area-inset-top)) 10px 2px;padding:6px;background:var(--card);border-radius:22px}
+#cs.default #csFace {order:1;margin:0 4px}
+#cs.default #csFace~i {display:none}
+#cs.default #csTray {border-radius:26px 26px 0 0;padding-top:14px}
+#cs.default .kopt:not(.kpk) {justify-content:flex-start;text-align:start;padding:6px 12px 6px 9px;min-height:48px}
+#cs.default .kopt kbd {display:grid}
+#cs.default .kown input, #cs.default .kown button {border-radius:16px}
+/* uMessage: the first chats as big faces, the search below them all; the name under the face; times between messages */
 #cs.umessage {font-weight:400;font-size:17px;line-height:1.29;letter-spacing:-.022em}
-#cs.umessage h1 {font-size:34px;letter-spacing:-.03em}
 #cs.umessage .kib, #cs.umessage .kfoot button {color:var(--live)}
-#cs.umessage #csQ {height:38px;border-radius:10px;background:var(--opt)}
-#cs.umessage .kcard {border-radius:0;padding:0;margin:0 -12px;background:none}
-#cs.umessage .krow {border-radius:0;padding:0 14px 0 25px;min-height:78px;gap:11px}
-#cs.umessage .krow>span.kin {height:100%;display:flex;flex-direction:column;justify-content:center;border-bottom:.5px solid var(--line);margin-right:-14px;padding-right:14px}
-#cs.umessage .krow.un::before {content:"";position:absolute;left:8px;width:10px;height:10px;border-radius:50%;background:var(--key)}
-#cs.umessage .krow.un .kbad.num {display:none}
-#cs.umessage .kbad {border-radius:12px}
+#cs.umessage .ktop {padding:max(52px,calc(env(safe-area-inset-top) + 44px)) 20px 8px}
+#cs.umessage h1 {font-size:34px;letter-spacing:-.03em}
+#cs.umessage #csQ {order:8;width:auto;margin:8px 16px max(12px,env(safe-area-inset-bottom));height:44px;border-radius:22px;background:var(--opt)}
+#cs.umessage #csFaces:not(:empty) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;padding:0 14px 12px}
+#cs.umessage .kfav {padding:20px 2px 6px;border-radius:18px}
+#cs.umessage .kfav:nth-child(n+4) {display:none}
+#cs.umessage .kfav>.kface, #cs.umessage .kfav>.kduo {width:86px;height:86px}
+#cs.umessage .kfav>b {font-weight:400;font-size:14px;color:var(--mut)}
+#cs.umessage .kfav.un>b {color:var(--ink);font-weight:600}
+#cs.umessage .kfav.un>b::before {content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--key);margin-right:5px}
+#cs.umessage .kfav>.kbad:not(.num) {display:grid;position:absolute;top:14px;right:0;font-size:12px}
+#cs.umessage .kfav.un>.kp, #cs.umessage .kfav>.kp.ty {display:block;position:absolute;z-index:1;left:4px;right:4px;top:0;background:var(--opt);color:var(--ink);border-radius:13px;padding:0 9px;font-size:12.5px;text-align:center;box-shadow:0 1px 5px #0003}
+#cs.umessage #csFaces:not(:empty)~#csRows .kall>.krow:nth-child(-n+3) {display:none}
+#cs.umessage .krow {padding:0 0 0 26px;min-height:80px;gap:11px}
+#cs.umessage .krow>.kin {border-bottom:.5px solid var(--line);padding-right:16px}
+#cs.umessage .krow.un::before {content:"";position:absolute;left:9px;top:calc(50% - 5px);width:10px;height:10px;border-radius:50%;background:var(--key)}
+#cs.umessage .krow .kbad.num {display:none}
 #cs.umessage .kduo {border-radius:50%;background:var(--opt)}
-#cs.umessage .kduo .kface {right:3px;top:auto;bottom:3px}
-#cs.umessage .kduo .kface+.kface {left:3px;top:4px;bottom:auto}
-#cs.umessage #csChat>header {background:var(--opt);border-bottom:.5px solid var(--line)}
-#cs.umessage #csWho {flex-direction:column;gap:2px;text-align:center;padding:0}
+#cs.umessage .kduo .kface {width:56%;height:56%;right:7%;top:auto;bottom:7%}
+#cs.umessage .kduo .kface+.kface {left:7%;top:8%;bottom:auto}
+#cs.umessage #csChat>header {display:grid;grid-template:"back face ." "back name ."/44px minmax(0,1fr) 44px;gap:2px 6px;background:var(--opt);border-bottom:.5px solid var(--line)}
+#cs.umessage #csBack {grid-area:back}
+#cs.umessage #csFace {grid-area:face;margin:0 auto}
+#cs.umessage #csFace>* {width:52px;height:52px}
+#cs.umessage #csWho {grid-area:name;margin:0 auto;padding:0;text-align:center;min-height:32px}
 #cs.umessage #csWho b {font:600 14px/1.2 var(--ktext)}
 #cs.umessage #csWho small {font-size:12px}
 #cs.umessage #csMsgs {gap:7px}
-#cs.umessage .kg>.kwho {display:none}
-#cs.umessage .kgrp .kg>.kwho {display:block}
-#cs.umessage .kg>div {gap:2px;padding:0 5px}
-#cs.umessage .kg .km:last-child:not(.pic,.big) {border-bottom-left-radius:5px!important}
-#cs.umessage .kg.me .km:last-child:not(.pic,.big) {border-bottom-left-radius:var(--r)!important;border-bottom-right-radius:5px!important}
-#cs.umessage .km {border-radius:var(--r)!important;padding:7px 13px 8px;position:relative}
+#cs.umessage #csMsgs:not(.kgrp) .kwho {display:none}
+#cs.umessage .kg>div {gap:2px;padding:0 5px;max-width:min(74%,440px)}
+#cs.umessage .km, #cs.umessage .me .km {border-radius:var(--r);padding:7px 14px 8px;position:relative}
+#cs.umessage .kg .km:last-child:not(.pic,.big)::after {content:"";position:absolute;bottom:0;left:-5px;width:16px;height:15px;background:var(--in);clip-path:path("M5 0C5 8 4 11 0 13.500C6 15.500 12 14 16 9V0Z")}
+#cs.umessage .kg.me .km:last-child:not(.pic,.big)::after {left:auto;right:-5px;background:var(--out);transform:scaleX(-1)}
 #cs.umessage .km em {font-size:12.5px;opacity:.8}
-#cs.umessage .km time {font-size:11.5px}
-#cs.umessage .km.pic {padding:4px}
-#cs.umessage .kg>div {position:relative;z-index:0}
-#cs.umessage #csTray {background:none;border-radius:0;padding-top:6px;border-top:.5px solid var(--line)}
+#cs.umessage .km.pic, #cs.umessage .me .km.pic {padding:0;background:none}
+#cs.umessage .kat, #cs.umessage .ksys {font-size:12.5px;justify-content:center}
+#cs.umessage .kat {font-weight:600}
+#cs.umessage .ksent {display:block}
+#cs.umessage .km.knew {transform-origin:0 100%;animation:kgrow .26s cubic-bezier(.2,1.3,.5,1)}
+#cs.umessage .me .km.knew {transform-origin:100% 100%}
+#cs.umessage #csTray {background:none;padding-top:6px}
 #cs.umessage .kq {font:400 13px/1.3 var(--ktext);color:var(--mut);text-align:center}
-#cs.umessage .kopt {width:auto;margin-left:auto;background:none;border:1.3px solid var(--key);color:var(--live);border-radius:22px;min-height:44px;padding:6px 16px;font-weight:400}
-#cs.umessage .kopt:active {color:var(--keyink)}
-#cs.umessage .kopt kbd {display:none}
-#cs.umessage .kopt.kpk {padding:4px;margin-left:0;border-radius:18px}
+#cs.umessage .kopt:not(.kpk) {width:auto;margin-left:auto;background:none;border:1.3px solid var(--key);color:var(--live);border-radius:22px 22px 6px 22px;padding:6px 16px;font-weight:400}
+#cs.umessage .kopt:not(.kpk):active {background:var(--key);color:var(--keyink)}
 #cs.umessage .kpicks {justify-content:flex-end}
-#cs.umessage .kown input {height:40px;border-radius:20px;border:1px solid var(--line)}
-#cs.umessage .kown button {width:40px;height:40px;border-radius:50%;background:var(--key);color:var(--keyink)}
-#cs.umessage .kwait {border-radius:18px;font-size:15px}
-#cs.umessage .ksys {font-size:12.5px;justify-content:center}
+#cs.umessage .kown {border:1px solid var(--line);border-radius:23px;gap:0}
+#cs.umessage .kown input {border:0;height:44px;border-radius:23px;background:none}
+#cs.umessage .kown button {width:36px;height:36px;margin:4px;background:var(--key);color:var(--keyink);position:relative}
+#cs.umessage .kown button::after {content:"";position:absolute;inset:-5px}
 #cs.umessage .kpl {background:none;color:var(--live)}
 #cs.umessage .me .kpl {color:inherit}
 #cs.umessage .pic .kpl {background:#0008;color:#fff}
 #cs.umessage .vm .kpl {margin:-6px -8px -6px -12px}
-/* Whazzup: a plain list, a header of its own over a patterned chat, the time and a dot in a message */
+#cs.umessage .kprof {background:var(--opt)}
+#cs.umessage .kprof h2 {font-weight:600}
+#cs.umessage .kbio {border-radius:12px;background:var(--bg)}
+/* Whazzup: chips to filter by, a tick by what the reader sent, counts under the time; a patterned chat, corners on top */
 #cs.whazzup {font-weight:430;line-height:1.33}
-#cs.whazzup #csList, #cs.whazzup #csChat>header, #cs.whazzup #csTray {background:var(--card)}
-#cs.whazzup h1 {font-size:27px;color:var(--live)}
-#cs.whazzup #csQ {height:42px;border-radius:21px;background:var(--opt)}
-#cs.whazzup .kcard {border-radius:0;padding:0;margin:0 -12px}
-#cs.whazzup .krow {border-radius:0;padding:0 16px 0 18px;min-height:76px;gap:14px}
+#cs.whazzup #csList, #cs.whazzup #csChat>header {background:var(--card)}
+#cs.whazzup h1 {font-size:25px;color:var(--live)}
+#cs.whazzup #csQ {height:46px;border-radius:23px;background:var(--opt)}
+#cs.whazzup #csTabs:not(:empty) {display:flex}
+#cs.whazzup #csTabs button[aria-pressed=true] {background:var(--out);color:var(--outx)}
+#cs.whazzup .kbar button {height:58px}
+#cs.whazzup .kbar button[aria-current] .ki {box-shadow:0 0 0 4px var(--out),12px 0 0 4px var(--out),-12px 0 0 4px var(--out);background:var(--out);border-radius:9px;margin:4px 0}
+#cs.whazzup .krow {gap:14px}
 #cs.whazzup .krow.un time {color:var(--live);font-weight:650}
-#cs.whazzup .kbad {border-radius:12px}
-#cs.whazzup #csChat>header {border-bottom:1px solid var(--line)}
+#cs.whazzup .kp.mi>b {display:inline-block;width:12px;height:6px;margin:0 4px 5px 1px;border:solid var(--live);border-width:0 0 2px 2px;transform:rotate(-45deg);color:#0000;overflow:hidden;vertical-align:middle}
+#cs.whazzup #csChat>header {border-bottom:1px solid var(--line);padding-left:0}
+#cs.whazzup #csFace {margin-left:-6px}
 #cs.whazzup #csWho b {font-size:17px}
 #cs.whazzup #csWho small {font-size:13px}
 #cs.whazzup #csWho u {display:none}
-#cs.whazzup .kprof {background:linear-gradient(var(--card),var(--card)) 0 0/100% calc(min(56vw,232px) + 126px) no-repeat,var(--bg)}
-#cs.whazzup .kbio {border-radius:0;max-width:none;margin:32px -18px 0;padding:15px 20px;border-block:1px solid var(--line)}
-#cs.whazzup .kmid {background:radial-gradient(circle at 9px 11px,var(--dot) 1.6px,#0000 2.2px) 0 0/44px 38px,radial-gradient(circle at 31px 28px,#0000 3.4px,var(--dot) 3.8px 4.8px,#0000 5.2px) 0 0/44px 38px;--dot:color-mix(in srgb,var(--ink) 6%,transparent)}
+#cs.whazzup #csChat {--dot:color-mix(in srgb,var(--ink) 10%,transparent);background:radial-gradient(circle at 12px 14px,var(--dot) 2.6px,#0000 3.2px) 0 0/52px 46px,radial-gradient(circle at 38px 35px,#0000 5.400px,var(--dot) 5.800px 7px,#0000 7.500px) 0 0/52px 46px,var(--bg)}
 #cs.whazzup #csMsgs {gap:8px}
 #cs.whazzup .kg {align-items:flex-start}
-#cs.whazzup .kg>.kwho {display:none}
-#cs.whazzup .kgrp .kg>.kwho {display:block}
-#cs.whazzup .kg>div {max-width:min(82%,460px)}
-#cs.whazzup .km {border-radius:9px;padding:6px 9px 7px 10px;position:relative;box-shadow:0 1px 1px #0000001c}
+#cs.whazzup #csMsgs:not(.kgrp) .kwho {display:none}
+#cs.whazzup .kg>div {max-width:min(82%,460px);padding:0 6px}
+#cs.whazzup .km, #cs.whazzup .me .km {border-radius:9px;padding:6px 9px 7px 10px;position:relative;box-shadow:0 1px 1px #0000001c}
 #cs.whazzup .kg .km:first-child:not(.big) {border-top-left-radius:0}
 #cs.whazzup .kg.me .km:first-child:not(.big) {border-top-left-radius:9px;border-top-right-radius:0}
+#cs.whazzup .kg .km:first-child:not(.big)::before {content:"";position:absolute;top:0;left:-8px;width:9px;height:12px;background:var(--in);clip-path:polygon(0 0,100% 0,100% 100%)}
+#cs.whazzup .kg.me .km:first-child:not(.big)::before {left:auto;right:-8px;background:var(--out);transform:scaleX(-1)}
 #cs.whazzup .km time {font-size:12px;top:6px}
-#cs.whazzup .km.pic time {top:auto}
-#cs.whazzup .km.pic .kcap time {top:6px}
-#cs.whazzup .km.pic {padding:4px}
+#cs.whazzup .km.pic, #cs.whazzup .me .km.pic {padding:4px}
+#cs.whazzup .km.pic>time {top:auto}
 #cs.whazzup .km.pic img, #cs.whazzup .km.pic video {border-radius:6px}
 #cs.whazzup .km.big {box-shadow:none}
-#cs.whazzup .me .km time::after {content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-left:5px;vertical-align:1px;background:var(--live)}
-#cs.whazzup .me .km.pic>time::after {background:#fff}
+#cs.whazzup .me .km time::after {content:"";display:inline-block;width:9px;height:4.500px;border:solid;border-width:0 0 1.700px 1.700px;transform:rotate(-45deg);margin:0 1px 4px 6px}
 #cs.whazzup .ksys {justify-content:center}
 #cs.whazzup .ksys>span {background:var(--card);border-radius:9px;padding:4px 11px;font-size:13px;box-shadow:0 1px 1px #0000001c}
-#cs.whazzup #csTray {border-radius:0;padding-top:10px;border-top:1px solid var(--line)}
-#cs.whazzup .kq {font:600 15px/1.3 var(--ktext)}
-#cs.whazzup .kopt {justify-content:center;text-align:center;color:var(--live);border-radius:12px}
-#cs.whazzup .kopt:not(.kpk)>span:first-of-type {flex:0 1 auto}
-#cs.whazzup .kopt:not(.kpk) kbd {display:none}
-#cs.whazzup .kopt:active {color:var(--keyink)}
-#cs.whazzup .kown input {border-radius:23px;border:0;background:var(--opt)}
-#cs.whazzup .kown button {border-radius:50%;background:var(--key);color:var(--keyink)}
+#cs.whazzup #csTray {background:none;padding:4px 10px max(10px,env(safe-area-inset-bottom))}
+#cs.whazzup #csTray>div {gap:0}
+#cs.whazzup .kq {font:500 15px/1.35 var(--ktext);background:var(--card);border-radius:12px 12px 0 0;padding:11px 14px}
+#cs.whazzup .kopt:not(.kpk) {background:var(--card);border-radius:0;border-top:1px solid var(--line);color:var(--live)}
+#cs.whazzup .kopt:nth-last-child(1 of .kopt) {border-radius:0 0 12px 12px}
+#cs.whazzup .kopt:first-child:not(.kpk) {border-radius:12px;border:0}
+#cs.whazzup .kopt:not(.kpk):active {background:var(--key);color:var(--keyink)}
+#cs.whazzup .kpicks {background:var(--card);padding:8px}
+#cs.whazzup .kown {margin-top:8px}
+#cs.whazzup .kown input {border:0;background:var(--card)}
+#cs.whazzup .kown button {background:var(--key);color:var(--keyink)}
+#cs.whazzup .khint {background:var(--card);padding:9px 14px}
+#cs.whazzup .kown~.khint {border-radius:12px;margin-top:6px}
+#cs.whazzup .kact {background:var(--card);padding:8px;border-radius:0 0 12px 12px}
 #cs.whazzup .kwait {border-radius:12px}
-/* Bookface: faces by the name, messages that run together, the reader's from teal to indigo, no time but the last's */
+#cs.whazzup .kprof {background:linear-gradient(var(--card),var(--card)) 0 0/100% calc(min(56vw,232px) + 126px) no-repeat,var(--bg)}
+#cs.whazzup .kbio {border-radius:0;max-width:none;margin:32px -18px 0;padding:15px 20px;border-block:1px solid var(--line)}
+/* Bookface: a row of faces, who is online among them; the time after the words; messages that run together, as pills */
 #cs.bookface {font-weight:420;line-height:1.32}
-#cs.bookface h1 {font-size:28px;letter-spacing:-.03em}
+#cs.bookface h1 {font-size:28px;letter-spacing:-.03em;color:var(--live)}
 #cs.bookface .kib, #cs.bookface .kfoot button {color:var(--live)}
-#cs.bookface #csQ {height:40px;border-radius:20px;background:var(--opt)}
-#cs.bookface .kcard {border-radius:0;padding:0;margin:0 -4px;background:none}
-#cs.bookface .krow {border-radius:12px;min-height:74px;padding:6px 10px;gap:12px}
+#cs.bookface #csQ {height:44px;border-radius:22px;background:var(--opt)}
+#cs.bookface #csFaces:has(.kfav:not(.kdo)) {display:flex;gap:4px;overflow-x:auto;padding:4px 10px 8px}
+#cs.bookface .kfav {width:76px;flex:none;border-radius:14px;padding:6px 0}
+#cs:is(.bookface,.instasham) .kfav.kdo {display:none}
+#cs.bookface .kfav.here::after {content:"";position:absolute;left:50px;top:46px;width:12px;height:12px;border-radius:50%;background:#2a9b48;box-shadow:0 0 0 3px var(--bg)}
+#cs.bookface .krow {min-height:74px;padding:6px 10px;margin:0 6px;width:calc(100% - 12px);border-radius:14px;gap:12px}
 #cs.bookface .krow b.kn {font-size:16px;font-weight:500}
-#cs.bookface .krow.un b.kn, #cs.bookface .krow.un .kp {font-weight:700}
-#cs.bookface .kbad {border-radius:12px}
-#cs.bookface .kbad.num {min-width:12px;width:12px;height:12px;padding:0;overflow:hidden;color:#0000}
-#cs.bookface #csChat>header {border-bottom:1px solid var(--line);box-shadow:0 1px 5px #0000000f}
+#cs:is(.bookface,.instasham) .krow.un :is(.kn,.kp) {font-weight:700}
+#cs:is(.bookface,.instasham) .krow>.kin {display:grid;grid-template:"name name name new" "said time . new"/minmax(0,max-content) auto minmax(0,1fr) auto;align-items:center;column-gap:5px}
+#cs:is(.bookface,.instasham) .krow .kl {display:contents}
+#cs:is(.bookface,.instasham) .krow .kn {grid-area:name}
+#cs:is(.bookface,.instasham) .krow .kp {grid-area:said}
+#cs:is(.bookface,.instasham) .krow time {grid-area:time}
+#cs:is(.bookface,.instasham,.xitter) .krow time:not(:empty)::before {content:"·";margin-right:5px}
+#cs:is(.bookface,.instasham) .krow .kbad {grid-area:new;margin-left:8px}
+#cs:is(.bookface,.instasham,.xitter) .krow .kbad.num {min-width:12px;width:12px;height:12px;padding:0;overflow:hidden;color:#0000;border-radius:50%}
+#cs.bookface #csChat>header {box-shadow:0 1px 6px #0002}
 #cs.bookface #csWho b {font-size:17px}
 #cs.bookface #csWho small {font-size:13px}
-#cs.bookface #csWho u {border-radius:50%;background:#2fae4e}
-#cs.bookface #csWho u.off {background:var(--mut)}
-#cs.bookface #csMsgs {gap:12px}
-#cs.bookface .kprof {background:linear-gradient(170deg,var(--key),var(--out)) 0 0/100% 168px no-repeat,var(--bg)}
-#cs.bookface .kprof .kback {background:var(--bg);border-radius:50%}
-#cs.bookface .kbig .kface {box-shadow:0 0 0 5px var(--bg)}
-#cs.bookface .kbio {background:none;padding:0 4px;margin-top:10px;text-align:center}
+#cs:is(.bookface,.instasham) #csWho u {border-radius:50%;background:#2a9b48}
+#cs:is(.bookface,.instasham) #csWho u.off {background:var(--mut)}
 #cs.bookface .kg>div {gap:2px}
-#cs.bookface .km {border-radius:18px;padding:8px 13px 9px}
+#cs.bookface .km, #cs.bookface .me .km {border-radius:18px;padding:8px 13px 9px}
 #cs.bookface .kg:not(.me) .km:not(:first-child) {border-top-left-radius:5px}
 #cs.bookface .kg:not(.me) .km:not(:last-child) {border-bottom-left-radius:5px}
 #cs.bookface .kg.me .km:not(:first-child) {border-top-right-radius:5px}
 #cs.bookface .kg.me .km:not(:last-child) {border-bottom-right-radius:5px}
-#cs.bookface .me .km:not(.big) {background:linear-gradient(170deg,var(--key),var(--out) 85%)}
-#cs.bookface .km.pic {padding:0;background:none!important}
-#cs.bookface .km.pic img, #cs.bookface .km.pic video {border-radius:18px}
+#cs.bookface .me .km:not(.big,.pic) {background:linear-gradient(170deg,var(--key),var(--out) 85%)}
+#cs:is(.bookface,.instasham,.xitter) :is(.kg,.kg.me) .km.pic {padding:0;background:none}
+#cs:is(.bookface,.instasham,.xitter) :is(.km.pic img,.km.pic video) {border-radius:18px}
 #cs.bookface .km em {font-size:12.5px}
-#cs.bookface .km:not(:last-child)>time {display:none}
-#cs.bookface .km time {font-size:12px}
+#cs.bookface .kat {font-size:12px;font-weight:600;text-transform:uppercase}
 #cs.bookface .ksys {justify-content:center;font-size:13px}
-#cs.bookface #csTray {border-radius:0;padding-top:8px}
+#cs.bookface #csTray {padding-top:8px;background:none}
+#cs.bookface #csTray>div {flex-direction:row;flex-wrap:wrap;justify-content:center}
+#cs.bookface #csTray>div>:not(.kopt) {width:100%}
 #cs.bookface .kq {font:400 13px/1.3 var(--ktext);color:var(--mut);text-align:center}
-#cs.bookface .kopt:not(.kpk) {color:var(--live);border-radius:22px;padding:6px 17px;min-height:44px;margin-left:auto;width:auto}
+#cs.bookface .kopt:not(.kpk) {width:auto;max-width:100%;color:var(--live);border-radius:22px;padding:6px 18px}
 #cs.bookface .kopt:not(.kpk):active {color:var(--keyink)}
-#cs.bookface .kopt:not(.kpk) kbd {display:none}
-#cs.bookface .kpicks {justify-content:flex-end}
-#cs.bookface .kown input {height:42px;border-radius:21px;border:0;background:var(--opt)}
-#cs.bookface .kown button {width:42px;height:42px;border-radius:50%;background:none;color:var(--live)}
+#cs.bookface .kpicks {justify-content:center}
+#cs.bookface .kown input {border:0;background:var(--opt)}
+#cs.bookface .kown button {background:none;color:var(--live)}
 #cs.bookface .kwait {border-radius:18px}
 #cs.bookface .kpl {background:#0002;color:inherit}
 #cs.bookface .pic .kpl {background:#0008;color:#fff}
-/* InstaSham: ringed faces, the reader's messages from plum to brick, a line round what is typed in */
-#cs.instasham {font-weight:430;line-height:1.32}
-#cs.instasham h1 {font-size:26px}
-#cs.instasham #csQ {height:40px;border-radius:12px;background:var(--opt)}
-#cs.instasham .kcard {border-radius:0;padding:0;margin:0 -12px;background:none}
-#cs.instasham .krow {border-radius:0;min-height:78px;padding:6px 16px;gap:14px}
+#cs.bookface .kprof {background:linear-gradient(170deg,var(--key),var(--out)) 0 0/100% 168px no-repeat,var(--bg)}
+#cs.bookface .kprof .kback {background:var(--bg);border-radius:50%}
+#cs.bookface .kbig .kface {box-shadow:0 0 0 5px var(--bg)}
+#cs.bookface .kbio {background:none;padding:0 4px;margin-top:10px;text-align:center}
+/* InstaSham: ringed faces with their bios as notes; a chat that opens on whose it is; from plum to brick down the screen */
+#cs.instasham {font-weight:430;line-height:1.32;--ring:linear-gradient(40deg,#dd9a2e,var(--key) 50%,var(--out))}
+#cs.instasham .ktop {padding-block:max(16px,env(safe-area-inset-top)) 10px;min-height:60px}
+#cs.instasham h1 {font-size:21px;letter-spacing:0}
+#cs.instasham #csQ {height:44px;border-radius:12px;background:var(--opt)}
+#cs.instasham #csFaces:has(.kfav:not(.kdo)) {display:flex;gap:8px;overflow-x:auto;padding:6px 12px 10px}
+#cs.instasham .kfav {width:94px;flex:none;padding:36px 0 6px;border-radius:14px}
+#cs.instasham .kfav>.kface {width:72px;height:72px;padding:3px;border:2px solid var(--line)}
+#cs.instasham .krow>.kface {width:62px;height:62px;padding:3px;border:2px solid #0000}
+#cs.instasham .kfav.un>.kface, #cs.instasham .krow.un>.kface {border-color:#0000;background:linear-gradient(var(--bg),var(--bg)) padding-box,var(--ring) border-box}
+#cs.instasham .kfav>.knt {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;position:absolute;z-index:1;left:0;right:0;top:2px;max-height:35px;border-bottom:5px solid var(--opt);background:var(--opt);border-radius:13px;padding:4px 7px 0;font-size:12px;line-height:1.25;text-align:center;box-shadow:0 1px 4px #0003}
+#cs.instasham .khd {display:block}
+#cs.instasham .krow {min-height:80px;padding:6px 16px;gap:14px}
+#cs.instasham .krow>.kduo {width:60px;height:60px}
 #cs.instasham .krow b.kn {font-size:16px;font-weight:500}
-#cs.instasham .krow.un b.kn, #cs.instasham .krow.un .kp {font-weight:700}
-#cs.instasham .krow>.kface {padding:3px;border:2px solid var(--line)}
-#cs.instasham .krow.un>.kface {border-color:#0000;background:linear-gradient(var(--bg),var(--bg)) padding-box,linear-gradient(40deg,#dd9a2e,var(--key) 50%,var(--out)) border-box}
-#cs.instasham .krow>.kface, #cs.instasham .krow>img.kface {clip-path:none;border-radius:34%}
-#cs.instasham .kbad {border-radius:12px}
 #cs.instasham #csChat>header {border-bottom:1px solid var(--line)}
 #cs.instasham #csWho b {font-size:16px}
-#cs.instasham .kprof:not(.duo) .kbig {padding:9px;border-radius:50%;background:linear-gradient(var(--bg),var(--bg)) content-box,linear-gradient(40deg,#dd9a2e,var(--key) 50%,var(--out));box-shadow:inset 0 0 0 9px #0000}
+#cs.instasham #csWho small {font-size:13px}
+#cs.instasham .kint {display:flex}
+#cs.instasham .kint>p {display:none}
+#cs.instasham .km, #cs.instasham .me .km {border-radius:22px;padding:10px 15px 11px}
+#cs.instasham .me .km:not(.big,.pic) {background:linear-gradient(var(--out),var(--key)) fixed}
+#cs.instasham .km em {font-size:12.5px}
+#cs.instasham .kat, #cs.instasham .ksys {justify-content:center;font-size:12.5px}
+#cs.instasham #csTray {background:none;padding-top:8px}
+#cs.instasham .kq {font:600 14px/1.3 var(--ktext);text-align:center}
+#cs.instasham .kopt:not(.kpk) {border-radius:12px}
+#cs.instasham .kown {border:1px solid var(--line);border-radius:25px;gap:0}
+#cs.instasham .kown input {border:0;height:48px;border-radius:25px;background:none}
+#cs.instasham .kown button {width:56px;height:44px;margin:2px;border-radius:22px;background:linear-gradient(90deg,var(--out),var(--key));color:var(--keyink)}
+#cs.instasham .kprof:not(.duo) .kbig {padding:9px;border-radius:50%;background:linear-gradient(var(--bg),var(--bg)) content-box,var(--ring)}
 #cs.instasham .kprof:not(.duo) .kbig .kface {box-shadow:0 0 0 5px var(--bg)}
 #cs.instasham .kbio {background:none;padding:0 4px;margin-top:8px;text-align:center}
-#cs.instasham #csWho small {font-size:13px}
-#cs.instasham #csWho u {border-radius:50%;background:#2fae4e}
-#cs.instasham #csWho u.off {background:var(--mut)}
-#cs.instasham .kg>div {gap:3px}
-#cs.instasham .km, #cs.instasham .me .km {border-radius:20px;padding:9px 14px 10px}
-#cs.instasham .me .km:not(.big) {background:linear-gradient(165deg,var(--out),var(--key))}
-#cs.instasham .km.pic, #cs.instasham .me .km.pic {padding:0;background:none!important}
-#cs.instasham .km.pic img, #cs.instasham .km.pic video {border-radius:20px}
-#cs.instasham .km em {font-size:12.5px}
-#cs.instasham .km time {font-size:12px}
-#cs.instasham .km:not(:last-child)>time {display:none}
-#cs.instasham .ksys {justify-content:center;font-size:13px}
-#cs.instasham #csTray {border-radius:0;padding-top:8px}
-#cs.instasham .kq {font:600 14px/1.3 var(--ktext);text-align:center}
-#cs.instasham .kopt:not(.kpk) {border-radius:24px;background:none;border:1px solid var(--line);justify-content:center;text-align:center;font-weight:550}
-#cs.instasham .kopt:not(.kpk)>span:first-of-type {flex:0 1 auto}
-#cs.instasham .kopt:not(.kpk) kbd {display:none}
-#cs.instasham .kopt:not(.kpk):active {background:var(--key)}
-#cs.instasham .kown input {border-radius:23px;border:1px solid var(--line)}
-#cs.instasham .kown button {border-radius:50%;background:linear-gradient(165deg,var(--out),var(--key))}
-/* WeGossip: grey all over, square faces, messages with one cut corner */
+/* WeGossip: grey and flat, a small title in the middle with the count of what is new, square faces, a red count on them */
 #cs.wegossip {font-weight:400;line-height:1.38}
-#cs.wegossip h1 {font-size:20px;text-align:center;padding-left:44px;letter-spacing:0}
-#cs.wegossip .ktop p {text-align:center;padding-left:44px;font-size:13px}
-#cs.wegossip #csQ {height:38px;border-radius:6px;background:var(--opt);text-align:center}
-#cs.wegossip .kcard {border-radius:0;padding:0;margin:0 -12px}
-#cs.wegossip .krow {border-radius:0;padding:0 0 0 14px;min-height:74px;gap:12px}
-#cs.wegossip .krow>span.kin {min-height:74px;display:flex;flex-direction:column;justify-content:center;border-bottom:1px solid var(--line);padding-right:14px}
+#cs.wegossip #csList {background:var(--card)}
+#cs.wegossip .ktop {background:var(--bg);padding:max(12px,env(safe-area-inset-top)) 16px 11px;text-align:center}
+#cs:is(.wegossip,.crapchat) h1 {justify-content:center}
+#cs.wegossip h1 {font-size:17.5px;font-weight:600;letter-spacing:0}
+#cs.wegossip h1 .kall {display:inline}
+#cs.wegossip .ktop p {font-size:12.5px;margin-top:1px}
+#cs.wegossip #csQ {width:100%;margin:0;height:50px;border-radius:0;border:solid var(--bg);border-width:0 10px 8px;background:var(--opt);text-align:center}
+#cs.wegossip .kbar {background:var(--bg)}
+#cs.wegossip .krow {padding:0 0 0 14px;min-height:72px;gap:12px}
+#cs.wegossip .krow>.kface, #cs.wegossip .krow>.kduo {width:50px;height:50px}
+#cs.wegossip .krow>.kin {border-bottom:1px solid var(--line);padding-right:14px}
 #cs.wegossip .krow b.kn {font-weight:450}
 #cs.wegossip .krow time {font-size:12.5px}
-#cs.wegossip .kbad {border-radius:12px}
-#cs.wegossip .kbad.num {position:absolute;left:54px;top:4px;min-width:20px;height:20px;padding:0 5px;font-size:12px;background:#c92a2a;color:#fff}
-#cs.wegossip #csChat>header {border-bottom:1px solid var(--line)}
-#cs.wegossip #csWho {justify-content:center;text-align:center}
+#cs.wegossip :is(.krow,#csHome) .kbad:is(.num,i) {background:#c92a2a;color:#fff}
+#cs.wegossip .krow .kbad.num {position:absolute;left:53px;top:4px;min-width:20px;height:20px;padding:0 5px;font-size:12px}
+#cs.wegossip .kduo {background:var(--line);border-radius:var(--rface)}
+#cs.wegossip .kduo .kface {width:54%;height:54%;top:4%;right:4%;border-radius:3px}
+#cs.wegossip .kduo .kface+.kface {left:4%;top:auto;bottom:4%}
+#cs.wegossip #csChat>header {border-bottom:1px solid var(--line);padding-block:max(3px,env(safe-area-inset-top)) 3px}
+#cs.wegossip #csWho {justify-content:center;text-align:center;min-height:44px}
 #cs.wegossip #csFace {order:1;margin:0 4px}
-#cs.wegossip #csFace>.kface {width:36px;height:36px}
+#cs.wegossip #csFace>* {width:34px;height:34px}
 #cs.wegossip #csFace~i {display:none}
-#cs.wegossip .kprof {text-align:start;background:var(--card)}
-#cs.wegossip .kbig {margin:6px 0 0;width:min(46vw,190px)}
-#cs.wegossip .kbio {border-radius:0;background:none;border-top:1px solid var(--line);margin:18px 0 0;padding:14px 0;max-width:none}
 #cs.wegossip #csWho b {font-size:17px;font-weight:600}
 #cs.wegossip #csWho small {font-size:12.5px}
 #cs.wegossip #csMsgs {gap:14px}
-#cs.wegossip .kg {align-items:flex-start;gap:11px}
-#cs.wegossip .kg>div {gap:6px}
-#cs.wegossip .kg .km:first-child:not(.pic,.big) {border-top-left-radius:0}
-#cs.wegossip .kg.me .km:first-child:not(.pic,.big) {border-top-left-radius:10px;border-top-right-radius:0}
-#cs.wegossip .km, #cs.wegossip .me .km {border-radius:10px;padding:9px 11px;position:relative}
+#cs.wegossip .kg {align-items:flex-start;gap:12px}
+#cs.wegossip .kwho>* {width:40px;height:40px}
+#cs.wegossip .kg>div {gap:6px;max-width:min(74%,440px)}
+#cs.wegossip .km, #cs.wegossip .me .km {border-radius:5px;padding:9px 12px;position:relative}
+#cs.wegossip .kg .km:first-child:not(.pic,.big)::before {content:"";position:absolute;left:-4px;top:15px;width:10px;height:10px;border-radius:2px;background:var(--in);transform:rotate(45deg)}
+#cs.wegossip .kg.me .km:first-child:not(.pic,.big)::before {left:auto;right:-4px;background:var(--out)}
 #cs.wegossip .km em {font-weight:500;font-size:12.5px}
-#cs.wegossip .km time {font-size:12px}
 #cs.wegossip .km.pic, #cs.wegossip .me .km.pic {padding:0;background:none}
-#cs.wegossip .ksys {justify-content:center;font-size:13px}
-#cs.wegossip #csTray {border-radius:0;padding-top:10px;border-top:1px solid var(--line)}
-#cs.wegossip .kq {font:500 14px/1.3 var(--ktext);color:var(--mut)}
-#cs.wegossip .kopt {border-radius:6px;font-weight:450}
-#cs.wegossip .kpk img, #cs.wegossip .kact button {border-radius:5px}
-#cs.wegossip .kown input {height:44px;border-radius:6px;border:0;background:var(--opt)}
-#cs.wegossip .kown button {border-radius:6px;background:var(--key);color:var(--keyink)}
-#cs.wegossip .kwait {border-radius:6px}
-/* Snitchat: no bubbles but a line beside what is said, one colour for the reader and one for the others; marigold */
-#cs.snitchat {font-weight:480;line-height:1.35;--me:#8b3d8f;--them:#0d7280}
-@media (prefers-color-scheme:dark) {#cs.snitchat {--me:#dd92e0;--them:#55c6d6}}
-#cs.snitchat #csList .ktop {margin:-14px -12px 10px;padding:max(14px,env(safe-area-inset-top)) 12px 12px 22px;background:var(--key);color:var(--keyink)}
-#cs.snitchat .ktop p {color:inherit}
-#cs.snitchat .ktop .kib:hover {background:#0001}
-#cs.snitchat h1 {font-size:26px}
-#cs.snitchat #csQ {height:42px;border-radius:21px;background:var(--opt)}
-#cs.snitchat .kcard {border-radius:0;padding:0;margin:0 -12px;background:none}
-#cs.snitchat .krow {border-radius:0;min-height:74px;padding:4px 16px;border-bottom:1px solid var(--line)}
-#cs.snitchat .krow.un .kp {color:var(--them);font-weight:650}
-#cs.snitchat .kbad {border-radius:12px}
-#cs.snitchat #csChat>header {border-bottom:1px solid var(--line)}
-#cs.snitchat #csWho b {font-size:18px}
-#cs.snitchat #csMsgs {gap:14px}
-#cs.snitchat .kg {justify-content:flex-start;align-items:flex-start}
-#cs.snitchat .kg>.kwho {display:none}
-#cs.snitchat .kprof {background:var(--key)}
-#cs.snitchat .kprof .kback, #cs.snitchat .kprof h2 {color:var(--keyink)}
-#cs.snitchat .kbig .kface {box-shadow:0 0 0 6px var(--bg)}
-#cs.snitchat .kg>div, #cs.snitchat .kg.me>div {width:100%;max-width:100%;align-items:stretch;gap:0;border-left:3px solid var(--them);border-radius:2px;padding:1px 0 1px 2px}
-#cs.snitchat .kg.me>div {border-color:var(--me)}
-#cs.snitchat .km, #cs.snitchat .me .km {background:none;border-radius:0;padding:3px 9px}
-#cs.snitchat .km em {font-size:12.5px;letter-spacing:.03em;text-transform:uppercase;color:var(--them)!important}
-#cs.snitchat .km time {font-size:12px;top:0}
-#cs.snitchat .km.pic {width:min(280px,70vw)}
-#cs.snitchat .km.pic img, #cs.snitchat .km.pic video {border-radius:10px}
-#cs.snitchat .km.pic>time {right:18px;top:auto;bottom:11px}
-#cs.snitchat .km.loc, #cs.snitchat .km.typ {width:fit-content}
-#cs.snitchat .ksys {justify-content:center;font-size:13px}
-#cs.snitchat #csTray {border-radius:0;border-top:1px solid var(--line);padding-top:11px}
-#cs.snitchat .kopt {border-radius:24px}
-#cs.snitchat .kopt.kpk {border-radius:16px}
-#cs.snitchat .kown input {border-radius:23px;border:0;background:var(--opt)}
-#cs.snitchat .kown button {border-radius:50%;background:var(--key);color:var(--keyink)}
-/* Telegrim: a dusk sky behind the chat, rounded messages with a small point below, answers as a bot's row of buttons */
+#cs.wegossip .kat, #cs.wegossip .ksys {justify-content:center;font-size:12.5px}
+#cs.wegossip .knew {animation:none}
+#cs.wegossip #csTray {padding:0 0 max(8px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+#cs.wegossip #csTray>div {gap:0}
+#cs.wegossip .kq {font:500 14px/1.3 var(--ktext);color:var(--mut);padding:10px 18px}
+#cs.wegossip .kopt:not(.kpk) {border-radius:0;font-weight:450;justify-content:flex-start;text-align:start;gap:10px;padding:6px 18px;border-top:1px solid var(--line)}
+#cs.wegossip .kopt:not(.kpk) kbd {display:block;width:auto;height:auto;background:none;color:inherit;font-weight:600}
+#cs.wegossip .kopt:not(.kpk) kbd::after {content:"."}
+#cs.wegossip .kopt.kpk, #cs.wegossip .kpk img, #cs.wegossip .kact button {border-radius:5px}
+#cs.wegossip :is(.kpicks,.kact,.kwait) {margin:8px 12px;border-radius:6px}
+#cs.wegossip .kown {padding:9px 12px 0;border-top:1px solid var(--line)}
+#cs.wegossip .kown input {height:44px;border-radius:5px;border:0;background:var(--opt)}
+#cs.wegossip .kown button {width:58px;border-radius:5px;background:var(--key);color:var(--keyink)}
+#cs.wegossip .khint {padding:8px 18px 4px}
+#cs.wegossip .kprof {text-align:start;background:var(--card)}
+#cs.wegossip .kbig {margin:6px 0 0;width:min(46vw,190px)}
+#cs.wegossip .kbio {border-radius:0;background:none;border-top:1px solid var(--line);margin:18px 0 0;padding:14px 0;max-width:none}
+/* Crapchat: what is new and not what was said, by a small mark; no bubbles, but a line beside each person's words */
+#cs.crapchat {font-weight:480;line-height:1.35;--me:#8b3d8f;--them:#0d7280}
+@media (prefers-color-scheme:dark) {#cs.crapchat {--me:#dd92e0;--them:#55c6d6}}
+#cs.crapchat .ktop {background:var(--key);color:var(--keyink);text-align:center;padding:max(15px,env(safe-area-inset-top)) 60px 13px;min-height:60px}
+#cs.crapchat h1 {font-size:22px}
+#cs.crapchat .ktop p {color:inherit;margin:0}
+#cs.crapchat .kbar {left:8px;justify-content:space-between;pointer-events:none}
+#cs.crapchat .kbar .kib {background:#0000001a;border-radius:50%;color:var(--keyink);pointer-events:auto}
+#cs.crapchat #csQ {border-radius:23px;background:var(--opt);margin-top:10px}
+#cs.crapchat .krow {border-bottom:1px solid var(--line)}
+#cs.crapchat .krow>:is(.kface,.kduo) {width:56px;height:56px}
+#cs.crapchat .krow :is(.kst+.kp,.kst~.kbad.num,time) {display:none}
+#cs.crapchat .krow .kst {display:block}
+#cs.crapchat .krow.un b.kn {font-weight:750}
+#cs.crapchat .kst.kfresh {color:var(--them);font-weight:700}
+#cs.crapchat .kst.kmine::before {border-color:var(--me);border-radius:5px 5px 0 5px}
+#cs.crapchat .kst.kfresh::before {background:var(--them)}
+#cs.crapchat #csChat>header {border-bottom:1px solid var(--line)}
+#cs.crapchat #csWho b {font-size:18px}
+#cs.crapchat #csWho u {border-radius:50%}
+#cs.crapchat #csMsgs {gap:14px}
+#cs.crapchat .kg.me {justify-content:flex-start}
+#cs.crapchat .kwho {display:none}
+#cs.crapchat .kg>div, #cs.crapchat .kg.me>div {--l:var(--them);width:100%;max-width:100%;align-items:stretch;gap:0}
+#cs.crapchat .kg.me>div {--l:var(--me)}
+#cs.crapchat .km, #cs.crapchat .me .km {background:none;color:var(--ink);border-radius:0;padding:3px 11px;border-left:3px solid var(--l)}
+#cs.crapchat .km:has(em) {border-image:linear-gradient(#0000 25px,var(--l) 25px) 1}
+#cs.crapchat .km em {display:block;font-size:12.5px;line-height:20px;letter-spacing:.03em;text-transform:uppercase;color:var(--l);margin:0 0 3px -13px}
+#cs.crapchat .km:not(.pic) {position:relative;padding-right:64px}
+#cs.crapchat .km:not(.pic)>time {position:absolute;float:none;margin:0;right:8px;top:auto;bottom:3px;font-size:12px}
+#cs.crapchat .km.pic time {font-size:12px}
+#cs.crapchat .km.pic {width:min(280px,70vw)}
+#cs.crapchat .km.pic img, #cs.crapchat .km.pic video {border-radius:10px}
+#cs.crapchat .km.pic>time {right:18px;top:auto;bottom:11px}
+#cs:is(.crapchat,.telegrim) .km.knew {animation:kside .2s ease-out}
+#cs.crapchat .ksys {justify-content:center;font-size:12.5px;font-weight:650;text-transform:uppercase;letter-spacing:.03em}
+#cs.crapchat #csTray {border-top:1px solid var(--line)}
+#cs.crapchat .kq {font-size:16px;padding:0 0 1px}
+#cs.crapchat .kopt:not(.kpk) {background:none;justify-content:flex-start;text-align:start;border-left:4px solid var(--me);border-radius:2px;padding:4px 12px;min-height:44px}
+#cs.crapchat .kopt:not(.kpk):active {background:var(--key)}
+#cs.crapchat .kown input {border:0;background:var(--opt)}
+#cs.crapchat .kown button {background:var(--key);color:var(--keyink)}
+#cs.crapchat .kprof {background:var(--key)}
+#cs.crapchat .kprof .kback, #cs.crapchat .kprof h2 {color:var(--keyink)}
+#cs.crapchat .kbig .kface {box-shadow:0 0 0 6px var(--bg)}
+/* Telegrim: a solid bar with folders in it, close rows; a dusk sky behind the chat, the answers as a bot's keys */
 #cs.telegrim {font-weight:420;line-height:1.33}
-#cs.telegrim #csList, #cs.telegrim #csChat>header {background:var(--card)}
-#cs.telegrim h1 {font-size:24px}
-#cs.telegrim .ktop .kib, #cs.telegrim #csBack {color:var(--live)}
-#cs.telegrim #csQ {height:40px;border-radius:12px;background:var(--opt)}
-#cs.telegrim .kcard {border-radius:0;padding:0;margin:0 -12px}
-#cs.telegrim .krow {border-radius:0;padding:0 0 0 12px;min-height:76px;gap:11px}
-#cs.telegrim .krow>span.kin {min-height:76px;display:flex;flex-direction:column;justify-content:center;border-bottom:1px solid var(--line);padding-right:14px}
+#cs.telegrim #csList {background:var(--card)}
+#cs.telegrim :is(.ktop,#csTabs,#csChat>header) {background:var(--key);color:var(--keyink)}
+#cs.telegrim .ktop {padding:max(16px,env(safe-area-inset-top)) 60px 12px 62px;min-height:58px}
+#cs.telegrim h1 {font-size:20px;font-weight:650;letter-spacing:0}
+#cs.telegrim .ktop p {color:inherit;font-size:13px;margin:0}
+#cs.telegrim .kbar {left:8px;flex-direction:row-reverse;justify-content:space-between;color:var(--keyink);pointer-events:none}
+#cs.telegrim .kbar .kib {pointer-events:auto}
+#cs.telegrim :is(.kbar,#csChat>header) .kib:hover {background:#ffffff26}
+#cs.telegrim #csQ {border-radius:0;width:100%;margin:0;background:var(--opt)}
+#cs.telegrim #csTabs:not(:empty) {display:flex;padding:0 10px;gap:0}
+#cs.telegrim #csTabs button {flex:1;background:none;color:inherit;border-radius:0;text-align:center}
+#cs.telegrim #csTabs button[aria-pressed=true] {box-shadow:inset 0 -3px var(--keyink);font-weight:650}
+#cs.telegrim .krow {padding:0 0 0 10px;min-height:70px;gap:11px}
+#cs.telegrim .krow>.kin {border-bottom:1px solid var(--line);padding-right:12px}
 #cs.telegrim .krow b.kn {font-size:16px;font-weight:600}
-#cs.telegrim .krow .kp>b {color:var(--ink);font-weight:450}
-#cs.telegrim .kbad {border-radius:12px}
-#cs.telegrim #csChat>header {border-bottom:1px solid var(--line)}
+#cs.telegrim .krow .kp>b {color:var(--live);font-weight:450}
+#cs.telegrim .krow time {font-size:13px}
 #cs.telegrim #csWho b {font-size:16.5px;font-weight:650}
-#cs.telegrim #csWho small {font-size:13px}
+#cs.telegrim #csWho small {font-size:13px;color:inherit}
 #cs.telegrim #csWho u {display:none}
+#cs.telegrim #csChat {background:linear-gradient(155deg,var(--bg),color-mix(in srgb,var(--bg) 74%,#a98ad0) 55%,color-mix(in srgb,var(--bg) 74%,#e0a07a))}
+#cs.telegrim #csMsgs:not(.kgrp) .kwho {display:none}
+#cs.telegrim .kg>div {max-width:min(85%,460px)}
+#cs.telegrim .km, #cs.telegrim .me .km {border-radius:15px;padding:7px 11px 8px;position:relative}
+#cs.telegrim .kg .km:last-child:not(.pic,.big) {border-bottom-left-radius:0}
+#cs.telegrim .kg.me .km:last-child:not(.pic,.big) {border-bottom-left-radius:15px;border-bottom-right-radius:0}
+#cs.telegrim .kg .km:last-child:not(.pic,.big)::before {content:"";position:absolute;bottom:0;left:-6px;width:7px;height:12px;background:var(--in);clip-path:path("M7 0C7 7 5 10 0 12H7Z")}
+#cs.telegrim .kg.me .km:last-child:not(.pic,.big)::before {left:auto;right:-6px;background:var(--out);transform:scaleX(-1)}
+#cs.telegrim .km time {font-size:12px;top:5px}
+#cs.telegrim .km.pic, #cs.telegrim .me .km.pic {padding:3px}
+#cs.telegrim .km.pic>time {top:auto}
+#cs.telegrim .km.pic img, #cs.telegrim .km.pic video {border-radius:12px}
+#cs.telegrim .ksys {justify-content:center}
+#cs.telegrim .ksys>span {background:#2a2c4cc0;color:#fff;border-radius:13px;padding:4px 11px;font-size:13px}
+#cs.telegrim .ksys .kring {color:var(--ink)}
+#cs.telegrim #csTray {background:none;padding:4px 8px max(8px,env(safe-area-inset-bottom))}
+#cs.telegrim #csTray>div {flex-direction:row;flex-wrap:wrap;gap:5px}
+#cs.telegrim #csTray>div>* {flex:1 0 100%}
+#cs.telegrim .kq {font:600 14px/1.3 var(--ktext);text-align:center}
+#cs.telegrim .khint {color:var(--ink)}
+#cs.telegrim .kopt {background:#2a2c4cc0;color:#fff}
+#cs.telegrim #csTray>div>.kopt {flex-grow:1;flex-basis:calc(50% - 5px);width:auto;border-radius:8px;font-weight:550}
+#cs.telegrim .kopt:active, #cs.telegrim .kopt:hover {background:var(--key);box-shadow:none}
+#cs.telegrim .kown {margin:4px -8px -8px;padding:3px 6px;background:var(--card);min-width:calc(100% + 16px)}
+#cs.telegrim .kown input {border:0;border-radius:0;background:none}
+/* (its send button: a paper dart of our own, folded down the middle, from above) */
+#cs.telegrim .kown button {position:relative;background:none;color:var(--live)}
+#cs.telegrim .kown button>* {opacity:0}
+#cs.telegrim .kown button::before {content:"";position:absolute;inset:0;margin:auto;width:46px;height:46px;background:linear-gradient(90deg,currentColor 50%,color-mix(in srgb,currentColor 62%,#0000) 50%);clip-path:path("M23 10L35 30L26.4 28.2L23 36L19.6 28.2L11 30Z")}
+#cs.telegrim .kact button:not(.pri) {background:var(--card)}
 #cs.telegrim .kprof:not(.duo)>header {position:absolute;z-index:1;margin:0;left:8px}
 #cs.telegrim .kprof:not(.duo) .kback {color:#fff;background:#0007;border-radius:50%}
 #cs.telegrim .kprof:not(.duo) .kbig {width:auto;margin:0 -18px;border-radius:0}
@@ -771,38 +908,57 @@ body.scn #chat, body.scn #live { display: block; }
 #cs.telegrim .kprof:not(.duo) .kbig::after {content:"";position:absolute;inset:55% 0 0;background:linear-gradient(#0000,#000a)}
 #cs.telegrim .kprof:not(.duo) h2 {position:relative;margin:-50px 0 0;padding:0;min-height:50px;text-align:start;color:#fff;text-shadow:0 1px 4px #0008;pointer-events:none}
 #cs.telegrim .kbio {margin:14px 0 0;border-radius:14px;max-width:none}
-#cs.telegrim #csChat {background:linear-gradient(155deg,var(--bg),color-mix(in srgb,var(--bg) 74%,#a98ad0) 55%,color-mix(in srgb,var(--bg) 74%,#e0a07a))}
-#cs.telegrim .kg>.kwho {display:none}
-#cs.telegrim .kgrp .kg>.kwho {display:block}
-#cs.telegrim .kg>div {gap:3px;max-width:min(80%,460px)}
-#cs.telegrim .km {border-radius:15px 15px 15px 6px;padding:7px 11px 8px;position:relative}
-#cs.telegrim .me .km {border-radius:15px 15px 6px 15px}
-#cs.telegrim .kg .km:last-child:not(.pic,.big) {border-bottom-left-radius:0}
-#cs.telegrim .kg.me .km:last-child:not(.pic,.big) {border-bottom-left-radius:15px;border-bottom-right-radius:0}
-#cs.telegrim .kg .km:last-child:not(.pic,.big)::before {content:"";position:absolute;bottom:0;left:-6px;width:7px;height:12px;background:var(--in);clip-path:path("M7 0C7 7 5 10 0 12H7Z")}
-#cs.telegrim .kg.me .km:last-child:not(.pic,.big)::before {left:auto;right:-6px;background:var(--out);clip-path:path("M0 0C0 7 2 10 7 12H0Z")}
-#cs.telegrim .km time {font-size:12px;top:5px}
-#cs.telegrim .km.pic time {top:auto}
-#cs.telegrim .km.pic .kcap time {top:5px}
-#cs.telegrim .km.pic {padding:3px}
-#cs.telegrim .km.pic img, #cs.telegrim .km.pic video {border-radius:12px}
-#cs.telegrim .ksys {justify-content:center}
-#cs.telegrim .ksys>span {background:#2a2c4cc0;color:#fff;border-radius:13px;padding:4px 11px;font-size:13px}
-#cs.telegrim .ksys .kring {color:var(--ink)}
-#cs.telegrim #csTray {background:none;border-radius:0;padding-top:6px}
-#cs.telegrim .kq {font:600 14px/1.3 var(--ktext);color:var(--ink);text-align:center}
-#cs.telegrim .khint {color:var(--ink)}
-#cs.telegrim .kopt {background:#2a2c4cc0;color:#fff;border-radius:10px;justify-content:center;text-align:center;font-weight:550;min-height:46px}
-#cs.telegrim .kopt:not(.kpk)>span:first-of-type {flex:0 1 auto}
-#cs.telegrim .kopt:not(.kpk) kbd {display:none}
-#cs.telegrim .kopt:active, #cs.telegrim .kopt:hover {background:var(--key);box-shadow:none}
-#cs.telegrim .kown input {border-radius:23px;border:0;background:var(--card)}
-#cs.telegrim .kown button {border-radius:50%;background:var(--key);color:var(--keyink)}
-/* (its send button: a paper dart of our own, folded down the middle, from above) */
-#cs.telegrim .kown button {position:relative}
-#cs.telegrim .kown button>* {opacity:0}
-#cs.telegrim .kown button::before {content:"";position:absolute;inset:0;margin:auto;width:46px;height:46px;background:linear-gradient(90deg,currentColor 50%,color-mix(in srgb,currentColor 62%,#0000) 50%);clip-path:path("M23 10L35 30L26.4 28.2L23 36L19.6 28.2L11 30Z")}
-#cs.telegrim .kact button:not(.pri) {background:var(--card)}
+/* xitter: black on white, the time beside the name; a chat that opens on a profile, times under messages, answers as a poll */
+#cs.xitter {font-weight:440;line-height:1.33}
+#cs.xitter .ktop {padding-block:max(15px,env(safe-area-inset-top)) 12px}
+#cs.xitter h1 {font-size:21px;font-weight:800}
+#cs.xitter .ktop p {font-size:13.5px;margin-top:1px}
+#cs.xitter #csQ {height:44px;border-radius:22px;background:none;border:1px solid var(--line);text-align:center}
+#cs.xitter .kscr {border-top:1px solid var(--line)}
+#cs.xitter .krow {align-items:flex-start;padding:12px 16px;gap:11px;min-height:0}
+#cs.xitter .krow>:is(.kface,.kduo) {width:44px;height:44px}
+#cs.xitter .krow>.kin {display:grid;grid-template:"name time . new" "said said said said"/minmax(0,max-content) auto minmax(8px,1fr) auto;column-gap:5px;align-items:baseline}
+#cs.xitter .krow .kl {display:contents}
+#cs.xitter .krow .kn {font-size:16px;font-weight:750;grid-area:name}
+#cs.xitter .krow time {grid-area:time}
+#cs.xitter .krow .kp {grid-area:said;white-space:normal;height:auto;line-height:1.35;margin-top:2px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#cs.xitter .krow .kbad {grid-area:new;margin-block:auto}
+#cs.xitter .krow .kbad.num {background:var(--out)}
+#cs.xitter .krow.un {background:var(--opt)}
+#cs.xitter .krow.un .kp {font-weight:600}
+#cs.xitter #csChat>header {padding-block:max(4px,env(safe-area-inset-top)) 4px}
+#cs.xitter #csFace {margin-left:8px}
+#cs.xitter #csFace>* {width:34px;height:34px}
+#cs.xitter #csWho b {font-size:17px;font-weight:800}
+#cs.xitter #csWho small {font-size:13px}
+#cs.xitter #csWho u {display:none}
+#cs.xitter .kint {display:flex;border-bottom:1px solid var(--line);padding-bottom:22px}
+#cs.xitter .kint button {display:none}
+#cs.xitter #csMsgs:not(.kgrp) .kwho {display:none}
+#cs.xitter .kg {margin-bottom:15px}
+#cs.xitter .kg>div {gap:4px}
+#cs.xitter .km, #cs.xitter .me .km {border-radius:22px;padding:10px 15px 11px;position:relative}
+#cs.xitter .km:last-child {border-bottom-left-radius:4px}
+#cs.xitter .me .km:last-child {border-bottom-left-radius:22px;border-bottom-right-radius:4px}
+#cs.xitter .km time {display:none}
+#cs.xitter .km:last-child time {display:block;position:absolute;float:none;margin:0;left:4px;right:auto;top:calc(100% + 1px);bottom:auto;white-space:nowrap;font-size:12.5px;font-weight:440;color:var(--mut);opacity:1;text-shadow:none}
+#cs.xitter .me .km:last-child time {left:auto;right:4px}
+#cs.xitter .km em {font-size:13px}
+#cs.xitter .ksys {justify-content:center;font-size:13px}
+#cs.xitter .km.knew {animation:kfade .25s}
+#cs.xitter #csTray {border-top:1px solid var(--line)}
+#cs.xitter .kq {font:750 16px/1.3 var(--ktext);padding:0 2px 2px}
+#cs.xitter .kopt:not(.kpk) {background:none;border:1.5px solid var(--live);color:var(--live);border-radius:8px;min-height:44px;font-weight:650}
+#cs.xitter .kopt:not(.kpk):active {background:var(--key);color:var(--keyink)}
+#cs.xitter .kown {background:var(--opt);border-radius:14px;gap:0}
+#cs.xitter .kown input {border:0;background:none;border-radius:14px}
+#cs.xitter .kown button {background:none;color:var(--live)}
+#cs.xitter .kact button {border-radius:24px}
+#cs.xitter .kprof {text-align:start;background:linear-gradient(var(--line),var(--line)) 0 0/100% 116px no-repeat,var(--bg)}
+#cs.xitter .kprof .kback {background:#000a;color:#fff;border-radius:50%}
+#cs.xitter .kprof .kbig {width:104px;margin:12px 0 0;box-shadow:0 0 0 4px var(--bg)}
+#cs.xitter .kprof h2 {font-weight:800;font-size:24px;padding:0}
+#cs.xitter .kbio {background:none;padding:0;margin:8px 0 0}
 @media(min-width:760px){
 #cs {grid-template-columns:340px minmax(0,1fr)}
 #cs:not(.open) #csChat, #cs.open #csList {display:flex}
@@ -838,6 +994,7 @@ body.scn #chat, body.scn #live { display: block; }
 #panel .psw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:left .15s}
 #panel [aria-checked=true] .psw{background:var(--live,#5b8cff)}
 #panel [aria-checked=true] .psw::after{left:23px}
+#panel .pdef{flex:none;width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--key,#5b8cff) 50%,var(--live,#5b8cff) 50%)}
 #panel .psw2{flex:none;color:var(--live,#5b8cff);visibility:hidden}
 #panel [aria-checked=true] .psw2{visibility:visible}
 #panel .psrc{color:var(--mut,#8b92a3);font-size:14px;padding:6px 16px}
@@ -897,10 +1054,12 @@ body.scn #chat, body.scn #live { display: block; }
 <!-- a chat story's screens (see "chat stories: the look") and the settings panel -->
 <div id="cs" hidden>
   <nav id="csList" aria-label="Chats">
-    <div class="ktop"><div><h1 id="csTitle"></h1><p id="csDay"></p></div><button class="kib" id="csFind" aria-label="Search messages" aria-expanded="false"></button><button class="kib" id="csGear" aria-label="Settings"></button></div>
-    <input id="csQ" type="search" placeholder="Search messages" aria-label="Search messages" autocomplete="off" hidden>
-    <div id="csRows"></div>
-    <div class="kfoot" id="csFoot"></div>
+    <div class="ktop"><h1 id="csTitle"></h1><p id="csDay"></p></div>
+    <div class="kbar"><button id="csHome" aria-current="page"></button><button class="kib" id="csFind" aria-expanded="false"></button><button class="kib" id="csGear"></button></div>
+    <input id="csQ" type="search" placeholder="Search messages" aria-label="Search messages" autocomplete="off" class="koff">
+    <div id="csTabs" role="group"></div>
+    <div class="kscr"><div id="csFaces"></div><h2 class="khd" id="csHead"></h2><div id="csRows"></div>
+    <div class="kfoot" id="csFoot"></div></div>
   </nav>
   <section id="csChat" aria-label="Conversation">
     <header><button class="kib" id="csBack" aria-label="Back to chats"></button><button id="csFace"></button><button id="csWho"></button><i class="kib"></i></header>
@@ -19364,6 +19523,14 @@ const CHATWORDS = (() => {
       { one: "{n} непрочитанное сообщение", few: "{n} непрочитанных сообщения", many: "{n} непрочитанных сообщений", other: "{n} непрочитанного сообщения" }, { one: "{n} непрочитане повідомлення", few: "{n} непрочитані повідомлення", many: "{n} непрочитаних повідомлень", other: "{n} непрочитаного повідомлення" }, { other: "未読{n}件" }, { other: "읽지 않은 메시지 {n}개" }, { other: "{n}条未读消息" }],
     turn: ["Your turn", "Du bist dran", "À toi", "Te toca", "Tocca a te", "Sua vez", "Jouw beurt", "Twoja kolej", "Din tur", "Sıra sende", "Ваш ход", "Ваша черга", "あなたの番", "내 차례", "轮到你了"],
     search: ["Search messages", "Nachrichten suchen", "Rechercher un message", "Buscar mensajes", "Cerca nei messaggi", "Buscar mensagens", "Berichten zoeken", "Szukaj wiadomości", "Sök meddelanden", "Mesajlarda ara", "Поиск сообщений", "Пошук повідомлень", "メッセージを検索", "메시지 검색", "搜索消息"],
+    all: ["All", "Alle", "Toutes", "Todos", "Tutte", "Todas", "Alle", "Wszystkie", "Alla", "Tümü", "Все", "Усі", "すべて", "전체", "全部"],
+    unreadOnes: ["Unread", "Ungelesen", "Non lues", "No leídos", "Non lette", "Não lidas", "Ongelezen", "Nieprzeczytane", "Olästa", "Okunmamış", "Непрочитанные", "Непрочитані", "未読", "안 읽음", "未读"],
+    groups: ["Groups", "Gruppen", "Groupes", "Grupos", "Gruppi", "Grupos", "Groepen", "Grupy", "Grupper", "Gruplar", "Группы", "Групи", "グループ", "그룹", "群聊"],
+    noneHere: ["No chats here", "Keine Chats hier", "Aucune discussion ici", "No hay chats aquí", "Nessuna chat qui", "Nenhuma conversa aqui", "Geen chats hier", "Nie ma tu czatów", "Inga chattar här", "Burada sohbet yok", "Здесь нет чатов", "Тут немає чатів", "ここにトークはありません", "여기에는 채팅이 없어요", "这里没有聊天"],
+    find: ["Search", "Suchen", "Rechercher", "Buscar", "Cerca", "Buscar", "Zoeken", "Szukaj", "Sök", "Ara", "Поиск", "Пошук", "検索", "검색", "搜索"],
+    got: ["Received", "Empfangen", "Reçu", "Recibido", "Ricevuto", "Recebido", "Ontvangen", "Odebrano", "Mottaget", "Alındı", "Получено", "Отримано", "受信済み", "받음", "已收到"],
+    sent: ["Sent", "Gesendet", "Envoyé", "Enviado", "Inviato", "Enviado", "Verzonden", "Wysłano", "Skickat", "Gönderildi", "Отправлено", "Надіслано", "送信済み", "보냄", "已发送"],
+    seeProfile: ["View profile", "Profil ansehen", "Voir le profil", "Ver perfil", "Vedi profilo", "Ver perfil", "Profiel bekijken", "Zobacz profil", "Visa profil", "Profili gör", "Посмотреть профиль", "Переглянути профіль", "プロフィールを見る", "프로필 보기", "查看资料"],
     // a chat
     talk: ["Conversation", "Unterhaltung", "Conversation", "Conversación", "Conversazione", "Conversa", "Gesprek", "Rozmowa", "Konversation", "Konuşma", "Переписка", "Листування", "会話", "대화", "对话"],
     messages: ["Messages", "Nachrichten", "Messages", "Mensajes", "Messaggi", "Mensagens", "Berichten", "Wiadomości", "Meddelanden", "Mesajlar", "Сообщения", "Повідомлення", "メッセージ", "메시지", "消息"],
@@ -20190,14 +20357,14 @@ const NAV = (() => {
 })();
 
 const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
-const CHAT_ICONS = { back: "M15 4l-8 8 8 8", next: "M9 5l7 7-7 7", x: "M6 6l12 12M18 6L6 18", tick: "M5 12.5l4.500 4.500L19 7.500", search: "M11 4.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM16 16l4.500 4.500", up: "M12 19V6M6 11.500L12 5.500l6 6", pin: "M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 7.200a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600z",
+const CHAT_ICONS = { chats: "M5 4.500h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7L7 20.500v-4H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM8 10.500h8", back: "M15 4l-8 8 8 8", next: "M9 5l7 7-7 7", x: "M6 6l12 12M18 6L6 18", tick: "M5 12.5l4.500 4.500L19 7.500", search: "M11 4.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM16 16l4.500 4.500", up: "M12 19V6M6 11.500L12 5.500l6 6", pin: "M12 21s7-6.200 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 7.200a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600z",
   gear: "M12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM10.300 3h3.400l.6 2.500 2 1.200 2.500-.8 1.700 3-1.900 1.700v2.800l1.900 1.700-1.700 3-2.500-.8-2 1.200-.6 2.500h-3.400l-.6-2.500-2-1.200-2.500.8-1.700-3 1.900-1.700v-2.800L3.500 8.900l1.700-3 2.500.8 2-1.200z", play: "M8 5.500v13l10.500-6.500z", pause: "M8.500 6v12M15.500 6v12" };
 const chatIcon = (n, w = 23) => `<svg class="ki" width="${w}" height="${w}" viewBox="0 0 24 24" aria-hidden="true"><path d="${CHAT_ICONS[n]}"${n === "play" ? ' fill="currentColor"' : ""}/></svg>`;
 
 /* The settings panel: a full screen on a phone, at the side of a wide window. A game opens it with its own rows and
    colours: PANEL.open({title, vars: its colours as CSS variables, groups: () => [[row, ...], ...], closed: a function}).
    A row is {label, note, on, set(on)}, a switch; {label, value, page: {title, groups}}, a page of its own;
-   {label, picked, pick()}, one of several; or {label, act(), danger}. The rows are asked for again after each change. */
+   {label, picked, pick(), icon: a picture before it}, one of several; or {label, act(), danger}. The rows are asked for again after each change. */
 const THIRD_PARTY = [ // what is in this page by others: its name and the id of the block with its licence, whose line "NAME: Copyright ..." is shown
   { name: "Figtree", text: "ofl" },
   { name: "Bricolage Grotesque", text: "ofl" },
@@ -20219,7 +20386,7 @@ const PANEL = (() => {
   const html = (r, i) => {
     const text = `<span${r.danger ? ' class="pdanger"' : ""}>${escHtml(r.label)}${r.note ? `<small>${escHtml(r.note)}</small>` : ""}</span>`;
     if (r.set) return `<button role="switch" aria-checked="${!!r.on}" data-row="${i}">${text}<i class="psw"></i></button>`;
-    if (r.pick) return `<button role="radio" aria-checked="${!!r.picked}" data-row="${i}">${text}<i class="psw2">${chatIcon("tick", 22)}</i></button>`;
+    if (r.pick) return `<button role="radio" aria-checked="${!!r.picked}" data-row="${i}">${r.icon || ""}${text}<i class="psw2">${chatIcon("tick", 22)}</i></button>`;
     return `<button data-row="${i}">${text}${r.value ? `<em class="pval" style="font-style:normal">${escHtml(r.value)}</em>` : ""}${r.page ? chatIcon("next", 18) : ""}</button>`;
   };
   function draw(focus) {
@@ -20281,13 +20448,29 @@ const LOOKS = {
   wegossip: { name: "WeGossip", bubbles: "soft", pictures: "square", key: "6px", text: "ChatInt", title: "ChatInt",
     light: { background: "#eceae6", panel: "#f7f7f6", text: "#161716", muted: "#646664", line: "#d6d7d5", button: "#ffffff", bubble: "#ffffff", bubbleText: "#161716", mine: "#bfe3d2", mineText: "#0d211a", accent: "#2a7566", accentText: "#ffffff", active: "#246658", wait: "#ffffff", waitText: "#161716" },
     dark: { background: "#121312", panel: "#1c1d1c", text: "#dfe1df", muted: "#959895", line: "#2f312f", button: "#2a2c2a", bubble: "#2a2c2a", bubbleText: "#dfe1df", mine: "#2d6e5d", mineText: "#f0faf6", accent: "#62bda4", accentText: "#04130a", active: "#6cc7ae", wait: "#2a2c2a", waitText: "#dfe1df" } },
-  snitchat: { name: "Snitchat", bubbles: "soft", pictures: "round", key: "50%", text: "ChatFig", title: "ChatFig",
+  crapchat: { name: "Crapchat", bubbles: "soft", pictures: "round", key: "50%", text: "ChatFig", title: "ChatFig",
     light: { background: "#ffffff", panel: "#ffffff", text: "#17181a", muted: "#66696e", line: "#e4e5e8", button: "#f2f3f5", bubble: "#ffffff", bubbleText: "#17181a", mine: "#ffffff", mineText: "#17181a", accent: "#ffc64a", accentText: "#1c1a00", active: "#0d7280", wait: "#ffefc9", waitText: "#1c1a00" },
     dark: { background: "#111213", panel: "#1b1c1e", text: "#eeeff1", muted: "#a0a3a8", line: "#303236", button: "#292b2e", bubble: "#111213", bubbleText: "#eeeff1", mine: "#111213", mineText: "#eeeff1", accent: "#ffc64a", accentText: "#1c1a00", active: "#55c6d6", wait: "#382d17", waitText: "#fff4a8" } },
   telegrim: { name: "Telegrim", bubbles: "round", pictures: "round", key: "50%", text: "ChatInt", title: "ChatInt",
     light: { background: "#dedff0", panel: "#ffffff", text: "#11181d", muted: "#565d70", line: "#dde3e8", button: "#eef3f6", bubble: "#ffffff", bubbleText: "#11181d", mine: "#dcdcfb", mineText: "#141736", accent: "#4d63b5", accentText: "#ffffff", active: "#465aa6", wait: "#ffffff", waitText: "#11181d" },
     dark: { background: "#0e151a", panel: "#18222a", text: "#e9eef1", muted: "#93a3ae", line: "#27343e", button: "#24313b", bubble: "#1e2a33", bubbleText: "#e9eef1", mine: "#3d4a86", mineText: "#f4f9fc", accent: "#5a70c4", accentText: "#ffffff", active: "#9fb0f5", wait: "#1e2a33", waitText: "#e9eef1" } },
+  xitter: { name: "Xitter", bubbles: "round", pictures: "round", key: "50%", text: "ChatFig", title: "ChatFig",
+    light: { background: "#ffffff", panel: "#ffffff", text: "#101215", muted: "#5b626a", line: "#dfe4e8", button: "#f1f4f6", bubble: "#eaeef1", bubbleText: "#101215", mine: "#1a68b4", mineText: "#ffffff", accent: "#15181c", accentText: "#ffffff", active: "#175fa6", wait: "#f1f4f6", waitText: "#101215" },
+    dark: { background: "#000000", panel: "#0d0f11", text: "#e9ecee", muted: "#8f979f", line: "#2c3135", button: "#1b1f23", bubble: "#2b3035", bubbleText: "#e9ecee", mine: "#1a68b4", mineText: "#ffffff", accent: "#e9ecee", accentText: "#0d0f11", active: "#6db4ef", wait: "#1b1f23", waitText: "#e9ecee" } },
 };
+/* A doodle for each look but the default, as a toddler might draw it: our own, made of pencil strokes as "colour width path",
+   the colouring first and the outline over it. On a scrap of paper, so it shows on light and dark; for show only. */
+const DOODLES = {
+  umessage: "#4fa83aa8 17 M135 85Q155 93 167 80Q202 56 252 53Q167 101 62 148Q62 147 67 158Q181 120 291 68M331 100Q162 178 -6 258Q12 263 50 250Q216 172 403 94Q403 99 388 120Q216 212 34 284Q59 286 79 274Q241 206 420 141Q407 150 409 143Q250 217 99 293Q112 312 103 316Q279 236 433 157Q434 170 435 173Q266 252 97 340M66 400Q207 329 352 273|#4fa83a 15 M157 120Q192 113 220 119Q303 141 378 158Q236 165 114 174Q81 179 61 203Q217 193 390 191Q410 201 444 223Q231 233 39 245Q68 263 102 277Q232 266 359 268Q339 280 301 315Q201 311 105 316Q100 336 99 373Q117 367 122 367Q99 386 96 400Q81 400 84 398|#3b3540 14 M77 151Q114 125 124 111Q135 97 149 77Q162 58 175 66Q189 74 207 81Q226 88 247 90Q267 92 280 97Q292 102 307 97Q321 93 342 96Q363 98 378 100Q394 102 406 117Q418 132 423 147Q428 162 432 185Q437 208 424 218Q412 228 402 239Q392 250 374 264Q356 278 344 289Q332 300 315 319Q297 338 284 326Q271 314 255 305Q240 296 226 293Q212 289 197 300Q182 311 174 317Q165 322 148 338Q132 355 121 371Q111 388 94 399Q76 410 60 429Q44 448 50 428Q56 408 62 393Q68 377 74 362Q81 347 82 331Q84 314 73 293Q62 272 50 250Q37 227 46 212Q54 198 61 183Q68 169 77 148Q85 127 91 113Q96 99 100 90L103 81|#3b3540 15 M142 172Q160 137 171 168Q182 200 189 185Q196 171 203 156Q211 140 217 157Q223 175 226 193Q229 212 239 195Q249 179 261 163Q272 147 277 174Q282 201 296 187Q309 173 325 163L342 152|#3b3540 15 M147 250Q190 220 195 239Q199 257 225 245L251 232",
+  whazzup: "#23885aa8 17 M377 88Q415 125 434 142Q414 134 406 136Q375 123 342 90Q319 105 301 101Q389 153 462 205Q447 227 426 229Q337 147 235 74Q189 44 127 28Q266 145 411 241Q414 246 402 258Q257 158 121 54Q132 71 128 79Q267 190 387 290M394 359Q253 246 98 129Q82 130 73 133Q221 256 370 377Q362 374 339 381Q194 283 68 174Q56 180 54 190Q153 279 269 354Q248 357 237 370Q146 291 42 212M52 247Q126 327 210 390Q202 386 197 388Q123 333 29 266Q47 285 53 315Q109 355 152 391Q148 398 129 411Q92 385 43 346Q35 362 32 370Q92 421 139 451Q123 449 89 434Q71 427 70 415Q62 410 46 423Q47 435 49 432|#23885a 15 M302 97Q344 181 378 260Q354 294 345 320Q298 229 269 151Q252 137 232 140Q288 235 323 334Q313 346 298 338Q243 241 205 122Q168 110 152 93Q216 238 273 360Q252 376 238 371Q190 256 136 141Q122 148 121 165Q162 255 208 352Q190 378 177 390Q131 288 91 181Q73 191 74 216Q120 312 156 390Q127 385 107 400Q95 377 96 361Q83 395 76 425Q64 422 60 413|#3b3540 14 M95 125Q124 98 136 88Q148 79 162 68Q176 56 197 62Q218 68 239 74Q259 81 278 86Q297 91 320 88Q343 85 363 82Q382 79 389 95Q396 111 403 129Q411 147 416 160Q421 173 433 188Q446 203 435 225Q425 247 413 265Q402 283 392 302Q383 322 374 332Q365 343 344 351Q324 359 307 358Q289 356 279 360Q269 364 242 370Q215 376 194 379Q173 381 157 392Q142 403 127 410Q112 418 97 422Q82 427 65 435Q49 443 52 430Q56 416 65 404Q74 392 81 379Q88 367 88 345Q89 324 79 311Q69 299 63 280Q56 261 42 242Q27 222 41 206Q55 190 65 174Q75 159 80 143Q85 127 96 117Q108 107 116 93Q125 78 131 67L138 57|#ffffff 26 M131 129Q159 120 177 108Q209 111 222 109Q178 130 136 165Q117 194 114 209Q182 167 233 131Q204 171 174 202Q164 208 149 224Q158 235 149 244Q170 235 181 218Q191 231 203 235Q184 244 178 250Q167 273 149 289Q176 262 212 249Q217 245 240 257Q209 278 191 299Q206 309 219 310Q260 278 305 234Q307 239 331 250Q278 280 242 308Q250 319 254 325Q305 286 358 253Q358 257 366 279Q322 306 292 334Q315 324 335 331Q366 307 382 303|#3b3540 15 M125 119Q167 105 190 98Q213 91 218 108Q223 125 228 142Q232 159 204 171Q175 184 183 202Q192 219 199 235Q207 251 240 263Q272 276 278 264Q283 251 293 238Q303 225 324 238Q345 251 359 265Q374 280 363 298Q353 316 344 326Q336 337 315 340Q294 342 279 339Q263 336 245 330Q226 325 212 308Q198 292 185 282Q171 272 160 256Q148 239 143 219Q137 198 135 181Q132 163 128 147Q124 130 121 114Q117 97 116 89L114 82|#3b3540 12 M172 110L178 140|#3b3540 12 M290 271L320 301|#3b3540 12 M313 171Q327 141 314 131L301 120|#3b3540 12 M354 186Q376 142 366 127Q356 112 349 100L343 89",
+  bookface: "#4a67d6a8 17 M310 66Q349 61 375 69Q370 81 378 96Q334 72 281 66Q259 78 245 97Q364 117 469 139Q464 138 443 152Q270 124 104 89Q104 95 88 103Q266 140 456 194Q436 191 414 202Q257 174 87 132Q69 137 65 151Q245 197 412 237Q438 249 450 267Q243 223 53 188Q66 189 66 199Q225 233 390 271Q401 291 415 316Q219 260 5 218Q18 247 53 256Q220 301 369 326Q321 344 277 342Q154 308 13 287Q47 308 70 315Q158 336 238 356Q218 358 206 367Q157 348 119 348Q123 347 123 356Q158 357 179 378Q167 390 137 394Q126 393 97 374Q103 393 91 409Q92 418 115 415Q118 426 136 445Q110 443 78 440|#4a67d6 15 M280 105Q353 142 417 199Q411 213 408 230Q329 185 234 121M83 108Q228 211 378 297M180 336Q112 280 31 234Q56 268 82 318Q145 353 194 382Q171 385 130 375Q121 374 104 362Q101 367 96 388Q107 381 114 396|#3b3540 14 M44 205Q58 164 65 154Q71 143 79 124Q87 104 101 89Q116 73 130 79Q144 85 163 91Q181 97 196 100Q211 102 221 104Q232 105 252 97Q272 89 283 81Q295 73 316 57Q338 42 345 60Q353 78 370 88Q388 98 398 109Q409 120 425 137Q442 155 433 168Q424 181 418 199Q412 216 406 232Q400 247 395 273Q390 299 369 305Q348 311 326 322Q304 333 290 338Q276 343 257 347Q238 351 220 359Q203 367 184 372Q165 377 154 393Q142 409 126 419Q111 428 97 436Q84 444 85 427Q87 409 93 391Q100 372 103 358Q105 343 94 327Q82 310 63 299Q44 288 45 273Q46 257 40 239Q35 220 30 205Q25 190 27 172Q28 154 29 144L29 134|#ffd21f 23 M124 257Q160 210 187 152Q190 168 191 174Q177 196 170 228Q177 237 189 229Q214 174 260 118Q274 111 300 92Q207 242 122 399Q125 391 133 382Q220 252 295 128Q305 125 299 139Q236 230 183 339Q188 334 209 317Q245 264 270 226Q272 223 288 224Q272 269 244 301Q259 305 263 306Q289 241 329 181Q317 202 317 222Q308 241 296 273Q296 297 306 308Q307 282 328 243Q347 251 349 239Q347 241 351 241|#3b3540 15 M301 112Q275 133 256 145Q236 157 220 165Q204 174 189 179Q175 184 160 198Q144 212 157 220Q171 228 185 237Q199 246 189 260Q178 275 167 294Q155 314 144 331Q132 348 124 367Q116 385 126 376Q136 367 154 354Q172 340 187 331Q201 322 215 315Q228 308 249 299Q270 289 287 283Q304 277 315 270Q326 264 344 255Q361 246 339 238Q317 231 292 223Q268 214 280 200Q292 185 297 169Q302 152 309 131Q316 109 320 92Q324 74 325 67L327 59",
+  instasham: "#d8488fa8 17 M29 196Q97 170 159 153Q238 143 323 122Q173 171 31 218Q41 224 33 246Q224 175 435 116Q457 123 467 124Q262 178 67 238Q93 250 132 263Q273 215 433 159Q439 177 427 175Q342 215 247 234Q289 227 352 230Q402 225 432 208|#d8488f 15 M289 112Q349 107 409 112Q418 121 406 148Q291 152 176 145M61 213Q147 223 237 211|#f08a2ca8 17 M358 222Q412 254 466 266Q458 262 467 275Q406 255 339 217Q325 232 309 250Q370 280 415 299M413 342Q304 306 215 253Q183 255 165 265Q320 323 461 385Q407 373 340 375Q240 321 123 280Q95 272 83 265Q207 323 338 379M219 395Q154 371 71 339Q65 343 82 356Q128 377 173 399Q170 414 159 430Q112 409 85 400Q100 410 101 425Q104 430 94 413|#f08a2c 15 M361 250Q379 249 382 257Q393 299 407 362Q354 305 314 246M216 210Q279 285 335 355Q319 360 309 346Q272 297 229 262Q201 266 191 249Q250 320 287 371Q261 361 230 360Q178 305 144 261Q121 280 110 281Q156 335 186 376Q164 378 158 391Q118 366 86 322|#3b3540 14 M44 175Q93 151 115 138Q138 126 137 108Q136 90 135 71Q133 52 153 56Q173 60 188 70Q203 79 221 85Q239 90 261 92Q284 94 283 126Q283 158 302 151Q321 144 339 137Q357 130 377 123Q397 115 413 105Q430 94 432 114Q434 135 428 149Q421 163 424 179Q427 196 423 216Q420 236 421 251Q423 266 419 283Q415 300 411 321Q406 341 403 360Q401 378 383 371Q365 364 351 366Q337 369 316 367Q294 365 277 364Q260 364 240 371Q220 378 209 384Q197 389 182 397Q166 405 146 411Q126 417 111 419Q96 422 88 407Q79 393 81 374Q83 355 80 342Q77 329 74 308Q71 286 68 270Q65 253 64 240Q63 227 57 214Q51 200 49 181Q47 162 47 150Q46 137 45 122L44 107|#ffffff 22 M304 170Q317 197 324 207Q328 235 351 247Q312 215 287 173Q262 181 257 177Q296 221 350 278Q346 293 364 315Q304 254 253 171Q242 169 226 174Q281 223 315 286Q303 303 303 299Q263 243 204 179Q213 180 200 201Q258 271 299 332Q295 335 283 323Q218 257 171 204Q157 217 159 231Q204 272 247 312Q231 317 221 310Q196 274 156 227Q141 241 146 271Q153 271 172 283|#3b3540 15 M211 175Q249 174 265 175Q282 176 305 170Q328 164 330 194Q332 223 339 237Q345 251 333 273Q321 295 313 309Q305 323 292 327Q280 332 261 332Q243 332 225 318Q208 304 190 300Q172 297 155 288Q137 279 140 256Q143 234 154 219Q165 204 176 190Q186 175 201 170Q215 164 236 157Q257 150 267 146L276 143|#7048c0 17 M247 220Q276 232 273 257Q271 281 242 272Q213 263 216 244Q219 224 234 226Q250 228 268 238Q286 247 274 256Q262 264 252 275Q242 285 245 259L248 232|#3b3540 15 M350 144Q393 148 381 169Q369 190 355 175Q340 159 362 143L383 128|#3b3540 13 M170 57Q183 21 213 29Q244 37 238 59L232 81",
+  wegossip: "#4aa53ca8 17 M273 86Q280 85 282 94M323 197Q183 130 57 53Q54 58 70 75Q201 158 329 224Q304 226 275 238Q189 170 85 114Q69 122 75 140Q178 198 284 276Q245 269 221 267Q134 201 45 152Q48 177 56 186Q146 233 215 274Q211 290 198 303Q124 247 66 211Q55 237 66 245Q108 271 141 277Q124 290 128 298Q72 277 16 247Q45 283 82 297Q84 310 105 321Q105 334 94 330Q71 321 37 302Q54 326 59 332Q62 348 71 355Q70 373 50 376Q25 369 3 350Q18 368 17 382Q31 381 39 385|#4aa53c 15 M212 80Q241 113 281 162Q279 213 297 258Q248 188 201 112Q181 118 153 110Q215 181 257 243Q231 254 218 266Q149 165 94 86Q79 104 66 112Q125 188 198 274Q170 285 149 287Q98 217 46 141Q66 181 74 225Q120 284 153 326Q133 339 131 334Q110 304 80 290Q73 311 68 326Q95 342 105 364|#3b3540 14 M41 187Q62 159 69 145Q76 130 82 116Q89 103 102 88Q116 73 136 78Q157 83 182 96Q207 109 230 99Q253 90 274 83Q295 77 302 101Q309 125 310 141Q311 156 315 178Q319 201 308 211Q298 221 280 236Q261 251 247 263Q232 275 210 277Q188 279 172 281Q155 284 135 300Q114 317 105 334Q95 350 83 366Q70 381 55 395Q40 408 42 384Q45 359 52 338Q58 317 66 300Q74 282 67 267Q60 251 55 232Q51 214 45 200Q39 187 38 166Q37 145 37 135L37 125|#ffffff 34 M240 232Q255 228 269 221Q289 217 325 227Q255 259 198 275Q205 297 191 300Q271 260 369 239Q383 248 377 258Q281 287 174 324Q185 341 197 357Q299 319 403 275Q406 285 431 285Q318 323 190 374Q201 387 215 390Q319 348 428 321Q408 341 403 361Q306 400 231 422Q286 426 328 422Q374 403 405 379Q400 393 399 402Q387 423 375 423Q375 434 362 455Q402 441 425 416Q425 437 413 444Q412 453 414 445|#b7b0c0 13 M223 250Q258 228 283 215Q303 224 344 244Q239 265 153 300Q176 321 187 346Q297 311 390 265Q405 287 439 287Q334 318 210 368Q207 386 187 408Q336 364 487 298Q428 347 379 394Q353 410 307 417Q314 438 322 438Q389 414 441 385Q444 413 464 437Q442 439 422 454|#3b3540 14 M183 280Q208 256 222 244Q237 232 247 222Q256 211 278 219Q299 227 319 236Q340 246 364 250Q387 254 399 263Q411 273 434 289Q456 305 443 314Q430 324 419 339Q407 355 399 368Q391 381 403 403Q416 424 425 440Q435 456 423 454Q411 451 393 437Q375 423 349 415Q323 406 305 413Q287 420 260 426Q234 431 219 410Q205 389 194 375Q183 361 186 340Q190 319 195 300Q200 281 204 267Q207 254 210 244L213 235|#3b3540 13 M112 127Q138 122 139 142Q141 162 125 161Q108 160 113 141L119 122|#3b3540 34 M210 190L216 194|#3b3540 13 M249 271Q304 269 302 300Q300 332 277 326Q253 319 256 293L259 267|#3b3540 22 M280 300L284 302|#3b3540 26 M380 310L384 312|#3b3540 13 M113 207Q147 251 173 241L200 231|#3b3540 13 M278 382Q317 358 334 367L351 377",
+  crapchat: "#ffc800a8 24 M12 87Q28 70 60 48Q99 37 133 41Q84 70 30 116Q1 147 -11 171Q96 110 204 32Q263 31 317 22Q173 107 44 178Q33 203 41 223Q204 137 350 32Q390 32 412 33Q234 150 48 254Q39 276 46 279Q253 157 442 37Q472 33 489 32Q254 176 30 312Q29 346 48 366Q251 232 432 107Q473 101 495 114Q272 256 33 407Q45 425 37 446Q249 306 442 186Q428 206 431 212Q239 334 40 455Q61 451 103 461Q268 351 440 261Q469 273 478 274Q347 361 196 439Q211 434 233 447Q343 375 442 319Q457 323 470 328Q386 372 301 435Q323 437 364 438Q394 414 445 390Q431 411 434 442Q424 448 429 452|#ffc800 21 M45 132Q146 120 235 95Q339 93 456 88Q267 132 89 163Q94 199 89 213Q260 178 422 135Q420 156 405 195Q228 216 46 257Q49 271 57 301Q268 244 459 207Q452 248 427 268Q238 310 53 337M382 424Q384 411 405 415|#ffffff 30 M295 54Q316 91 324 124Q354 252 374 359Q323 200 266 23Q246 11 236 22Q304 189 356 377Q342 351 306 327Q253 198 219 79Q206 68 183 62Q237 210 286 376Q288 380 274 389Q231 238 174 102Q166 100 150 99Q188 202 229 327Q220 362 209 382Q156 248 121 117Q120 200 140 261Q175 342 190 416Q174 407 159 416Q135 372 129 320Q132 348 121 355Q135 377 133 403Q119 398 115 392Q113 381 117 368|#3b3540 14 M117 389Q125 358 123 342Q121 325 127 307Q133 289 132 273Q131 257 131 236Q130 215 123 193Q115 171 108 153Q101 135 118 120Q135 106 148 96Q161 87 183 77Q204 67 218 69Q232 70 255 69Q278 69 303 73Q327 77 322 95Q318 113 324 133Q331 153 329 177Q328 201 334 216Q340 232 342 247Q344 263 351 280Q359 297 365 311Q371 325 377 347Q382 368 364 355Q345 341 331 328Q316 316 308 338Q300 361 296 375Q292 389 290 409Q288 429 278 414Q269 400 257 383Q245 366 239 351Q233 337 221 353Q210 370 197 382Q184 394 176 412Q169 431 157 412Q146 394 136 379Q126 364 121 351Q117 338 112 326L108 315|#3b3540 14 M131 224Q72 242 60 224Q48 205 40 189Q32 174 35 190Q37 205 21 203L6 200|#3b3540 14 M344 237Q393 271 413 263L434 254|#3b3540 14 M157 132Q207 117 208 136Q209 155 208 172Q207 188 177 183Q147 177 157 147L167 116|#3b3540 24 M185 160L190 164|#3b3540 30 M280 190L284 192|#3b3540 14 M167 248Q194 273 208 281Q221 290 234 281Q247 273 261 260Q275 247 290 239L305 232|#e0506a 20 M237 268Q239 331 250 326Q261 321 261 294L261 268",
+  telegrim: "#4a9fd6a8 17 M48 206Q53 202 61 203M163 148Q131 190 83 239Q107 234 123 243Q166 198 194 163Q222 141 269 98Q194 203 133 289Q155 296 156 298Q219 200 304 123Q309 107 328 96Q248 210 164 304M236 281Q325 162 420 59Q428 53 433 63Q335 176 256 286Q255 316 245 365Q324 259 405 144Q422 152 429 164Q367 251 288 353Q298 362 299 360Q369 283 422 206Q385 241 366 296Q347 325 327 368Q331 375 329 401Q366 352 391 316|#4a9fd6 15 M98 225Q125 206 137 205Q198 167 265 141Q185 200 94 273M230 276Q296 208 375 158Q371 189 384 202Q313 255 221 315Q265 314 299 315Q329 286 358 263Q371 266 378 280Q338 307 309 333Q303 347 311 363Q360 327 389 311|#3b3540 14 M32 236Q78 211 108 207Q137 202 144 184Q151 167 165 155Q179 144 197 137Q215 130 230 119Q246 108 267 115Q287 123 308 131Q328 139 339 124Q349 108 365 97Q380 87 398 74Q415 61 436 49Q457 38 461 36L465 33|#3b3540 14 M424 26Q416 72 410 91Q404 110 394 129Q384 148 391 169Q398 190 404 212Q411 234 398 249Q386 264 369 276Q352 289 339 299Q327 309 331 328Q335 347 340 364Q346 380 344 395Q343 410 345 420Q347 430 349 440L350 450|#3b3540 14 M371 419Q356 391 346 378Q337 366 320 355Q302 344 288 335Q275 325 253 313Q231 300 222 298Q213 297 192 293Q171 289 151 293Q132 296 124 283Q116 269 99 262Q81 255 66 241Q50 227 37 217Q24 207 18 203L12 198|#3b3540 14 M415 66Q388 89 375 104Q361 120 346 125Q331 130 325 150Q318 169 309 193Q300 217 288 231Q277 244 265 256Q252 268 232 284Q213 299 213 312Q212 325 203 344Q194 362 187 377Q180 392 175 410Q171 429 179 412Q187 396 204 389Q221 381 230 368Q239 355 252 348Q264 341 271 337L277 333|#3b3540 11 M104 227Q137 262 148 238Q159 213 182 234Q205 254 209 222L212 190|#3b3540 11 M336 183Q359 230 335 247Q311 265 321 277Q331 290 343 298L355 306|#3b3540 11 M259 163Q292 184 285 162L277 140",
+  xitter: "#2f7fd6a8 17 M396 135Q422 145 435 140M479 208Q323 155 177 105Q134 103 96 83Q289 144 462 220Q438 221 428 234Q263 175 110 118Q111 125 108 142Q251 201 416 263Q410 280 410 293Q264 234 99 167Q102 184 105 195Q247 236 381 297Q389 317 379 324Q242 274 88 211Q97 235 110 262Q227 309 361 351Q338 340 335 348Q222 302 123 272Q97 272 79 292Q142 312 227 348|#2f7fd6 15 M344 116Q360 126 388 149M404 250Q289 176 188 96Q152 100 99 89Q223 176 349 257Q361 281 360 324Q244 241 121 140Q127 174 121 198Q209 254 298 324Q256 305 201 294Q155 264 97 214Q114 254 136 297Q154 302 153 297|#f08a2c 19 M83 146Q77 176 85 229Q87 247 76 279Q61 220 47 151Q50 168 51 193Q55 215 58 235Q61 255 51 293Q43 228 32 173Q20 199 19 213Q25 223 31 231|#3b3540 14 M95 228Q94 177 97 153Q100 130 116 122Q133 113 147 105Q162 96 180 90Q199 84 213 92Q226 100 238 105Q249 110 269 118Q289 127 286 138Q284 149 290 164Q297 179 301 195Q305 211 322 208Q339 205 356 194Q372 183 386 178Q400 172 409 167Q419 162 439 148Q459 134 454 154Q448 173 443 193Q437 213 435 224Q433 235 426 253Q419 270 408 282Q397 295 384 313Q371 331 355 346Q340 361 327 356Q313 351 295 352Q277 354 260 350Q244 346 232 351Q220 356 196 344Q172 331 143 326Q115 321 116 303Q117 286 107 268Q97 251 96 236Q95 221 85 197Q75 173 70 161L66 150|#3b3540 14 M115 161Q78 178 56 192Q35 207 20 216Q4 225 24 237Q44 249 62 254Q81 258 97 267Q114 275 121 278L128 281|#1c5398 16 M196 251Q201 223 220 213Q253 208 271 187Q228 249 178 320Q194 308 222 305Q263 234 306 177Q307 199 311 230Q276 312 220 373Q241 352 260 343Q313 285 345 236Q354 230 369 246Q341 272 318 298|#3b3540 14 M200 225Q237 213 253 207Q270 201 289 197Q308 193 315 211Q321 228 334 250Q346 271 333 280Q320 289 308 299Q296 309 285 316Q274 322 255 335Q237 348 226 329Q214 310 204 289Q194 268 185 257Q175 246 170 241L165 235|#ffffff 75 M170 160L174 163|#3b3540 13 M141 122Q203 116 204 136Q205 155 209 174Q213 193 183 197Q153 201 144 171Q134 142 153 125L172 107|#3b3540 26 M190 180L193 183|#3b3540 14 M195 346Q188 386 186 408Q183 431 152 436L121 441|#3b3540 14 M181 420L207 462|#3b3540 14 M302 350Q320 392 348 387L376 382|#3b3540 14 M319 377L299 431|#3b3540 13 M187 92Q175 60 162 45Q149 30 170 41Q192 53 202 32Q211 11 214 29Q217 46 222 69L228 92",
+};
+const doodle = (k, s) => (!Object.prototype.hasOwnProperty.call(DOODLES, k) ? "" : `<svg class="kdoo" width="${s}" height="${s}" viewBox="0 0 480 480" aria-hidden="true"><path d="M25 40L450 15L465 440L300 465L15 455Z" style="fill:#fffdf6;stroke:#8884;stroke-width:7"/>${DOODLES[k].split("|").map((x) => { const [c, w] = x.split(" ", 2); return `<path stroke="${c}" stroke-width="${s < 60 ? w * 1.35 : w}" d="${x.slice(c.length + w.length + 2)}"/>`; }).join("")}</svg>`);
 const LOOK_VARS = { background: "bg", panel: "card", text: "ink", muted: "mut", line: "line", button: "opt", bubble: "in", bubbleText: "inx", mine: "out", mineText: "outx", accent: "key", accentText: "keyink", active: "live", wait: "wait", waitText: "waitink" };
 const LOOK_SHAPES = { round: ["18px", "6px"], soft: ["12px", "4px"], square: ["3px", "3px"] }, FACE_SHAPES = { round: "50%", soft: "35%", square: "6px" };
 // The looks' fonts, in the page as it can fetch nothing: Figtree, Bricolage Grotesque and Inter (their Latin letters),
@@ -20337,7 +20520,7 @@ const CHATLOOK = (() => {
   const fold = (s) => (String(s).toLowerCase().replace(/[’']/g, "").match(/[\p{L}\p{M}\p{N}]+/gu) || []).join(" ");
   const ring = (f, s) => `<svg class="ki kring" width="${s}" height="${s}" viewBox="0 0 36 36" style="stroke-width:4" aria-hidden="true"><circle cx="18" cy="18" r="15" opacity=".25"/><circle class="karc" cx="18" cy="18" r="15" stroke-dasharray="${94.2 * f} 95" transform="rotate(-90 18 18)"/></svg>`;
   const DOTS = '<span class="kdots">' + "<i class=kd></i>".repeat(3) + "</span>";
-  let M = null, open = null, stick = true, draft = "", hint = "", q = "", shown = "", tray = "", blocks = [], more = 80, held = false, late = false, banT = 0, dark = false, L = LOOKS.default, fonts = [];
+  let M = null, open = null, stick = true, draft = "", hint = "", q = "", shown = "", tray = "", blocks = [], more = 80, held = false, late = false, banT = 0, dark = false, L = LOOKS.default, fonts = [], tab = "all";
 
   const hue = (p) => ((([...p].reduce((n, c) => (Math.imul(n, 31) + c.codePointAt(0)) | 0, 7) % 360) + 360) % 360);
   const face = (p, s) => {
@@ -20345,7 +20528,7 @@ const CHATLOOK = (() => {
     const letter = esc(([...String(p).trim()][0] || "?").toUpperCase());
     return `<svg class="kface" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="${L.face || `hsl(${hue(p)} 45% 38%)`}"/><text x="24" y="33" text-anchor="middle" font-size="25" font-weight="700" fill="#fff" style="font-family:var(--ktext)">${letter}</text></svg>`;
   };
-  const icon = (c, s) => (!c.group ? face(c.people[0] || c.title, s) : M.face(c.title) || c.people.length < 2 ? face(M.face(c.title) || !c.people.length ? c.title : c.people[0], s) : `<span class="kduo" style="width:${s}px;height:${s}px">${face(c.people[1], s * 0.66)}${face(c.people[0], s * 0.66)}</span>`);
+  const icon = (c, s) => (!c.group ? face(c.people[0] || c.title, s) : M.face(c.title) || c.people.length < 2 ? face(M.face(c.title) || !c.people.length ? c.title : c.people[0], s) : `<span class="kduo" style="--s:${s}px">${face(c.people[1], s * 0.66)}${face(c.people[0], s * 0.66)}</span>`);
   const who = (p, s) => `<button class="kwho" data-who="${esc(p)}" aria-label="${esc(word("profile", { name: p }))}">${face(p, s)}</button>`; // a picture that opens the profile
   const nameOf = (m) => (m.me ? word("you") : m.who);
   const brief = (m) => ({ picture: m.text || word("picture"), video: m.text || word("video"), voice: word("voice"), location: word("locationAt", { place: m.text }) })[m.k] || m.text;
@@ -20369,7 +20552,7 @@ const CHATLOOK = (() => {
   }
   function dress() {
     dark = night.matches; L = LOOKS[M.look.id] || LOOKS.default; chatFont(L.text); chatFont(L.title);
-    for (const k of Object.keys(LOOKS)) root.classList.toggle(k, LOOKS[k] === L); root.style.cssText = "";
+    for (const k of Object.keys(LOOKS)) root.classList.toggle(k, LOOKS[k] === L); root.style.cssText = ""; tab = "all";
     for (const [k, v] of Object.entries(vars())) root.style.setProperty(k, v);
     PANEL.draw();
   }
@@ -20389,23 +20572,39 @@ const CHATLOOK = (() => {
   const remain = (w) => { const m = Math.ceil((w.until - Date.now()) / 60000); return m > 1 ? word("left", { time: m > 90 ? CHATWORDS.unit(Math.round(m / 60), "hour") : CHATWORDS.unit(m, "minute") }) : word("leftSoon"); };
   function drawRows() {
     if (hold()) return;
-    ID("csDay").textContent = M.day || ""; ID("csTitle").textContent = M.title || word("chats");
-    const s = fold(q), row = (c) => {
-      const l = M.log(c.id), m = l.findLast ? l.findLast((x) => x.k !== "gap" && (x.text || x.file)) : l[l.length - 1], u = unread(c.id), t = M.typing[c.id], mine = askOf(c.id);
-      const said = m ? (m.who && (m.me || c.group) ? `<b>${esc(nameOf(m))}</b> ` : "") + esc(brief(m)) : esc(word("empty"));
-      return `<button class="krow ${u ? "un" : ""} ${open === c.id && wide.matches ? "on" : ""}" data-open="${numOf(c.id)}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${t ? esc(word("now")) : m ? esc(m.time || "") : ""}</time></span><span class="kl">${t ? `<span class="kp ty">${esc(c.group ? word("typingWho", { name: t }) : word("typing"))} ${DOTS}</span>` : `<span class="kp">${said}</span>`}${u ? `<span class="kbad num" aria-label="${esc(word("unread", { n: u }))}">${u}</span>` : mine ? `<span class="kbad">${esc(word("turn"))}</span>` : ""}</span></span></button>`;
+    const news = M.chats.reduce((n, c) => n + unread(c.id), 0), s = fold(q);
+    ID("csDay").textContent = M.day || "";  ID("csHead").textContent = s ? "" : word("messages");
+    const said = (c, m) => (m ? (m.who && (m.me || c.group) ? `<b>${esc(nameOf(m))}</b> ` : "") + esc(brief(m)) : esc(word("empty")));
+    // what a row or a face tells of its chat: the last words, or who types; how many are new, or that it waits for an answer
+    const of = (c) => {
+      const l = M.log(c.id), m = l.findLast ? l.findLast((x) => x.k !== "gap" && (x.text || x.file)) : l[l.length - 1], u = unread(c.id), t = M.typing[c.id];
+      return { m, u, t, p: t ? `<span class="kp ty">${esc(c.group ? word("typingWho", { name: t }) : word("typing"))} ${DOTS}</span>` : `<span class="kp${m && m.me ? " mi" : ""}">${said(c, m)}</span>`,
+        n: u ? `<span class="kbad num" aria-label="${esc(word("unread", { n: u }))}">${u}</span>` : askOf(c.id) ? `<span class="kbad">${esc(word("turn"))}</span>` : "" };
     };
+    const row = (c) => {
+      const { m, u, t, p, n } = of(c), sort = u ? "fresh" : m && m.me ? "sent" : "got", st = !t && m && m.who ? `<span class="kst ${{ fresh: "kfresh", sent: "kmine" }[sort] || ""}">${esc([word(sort), m.time].filter(Boolean).join(" · "))}</span>` : "";
+      return `<button class="krow ${u ? "un" : ""} ${open === c.id && wide.matches ? "on" : ""}" data-open="${numOf(c.id)}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${t ? esc(word("now")) : m ? esc(m.time || "") : ""}</time></span><span class="kl">${st}${p}${n}</span></span></button>`;
+    };
+    // a face that opens its chat; .kdo is a group's, .here someone who is there now, .knt what they say of themselves
+    const fav = (c) => { const { u, p, n } = of(c), bio = !c.group && M.bio && M.bio(c.people[0] || c.title); return `<button class="kfav ${u ? "un" : ""} ${c.group ? "kdo" : c.state || (M.wait && c.people.includes(M.wait.who)) ? "" : "here"} ${open === c.id && wide.matches ? "on" : ""}" data-open="${numOf(c.id)}">${icon(c, 56)}<b>${esc(c.title)}</b>${bio ? `<span class="knt">${esc(bio)}</span>` : ""}${p}${n}</button>`; };
+    const many = M.chats.length > 3, faces = M.chats.length > 4 && !s ? M.chats.map(fav).join("") : "", tabs = !many || s ? [] : ["all", "unread", ...(M.chats.some((c) => c.group) && !M.chats.every((c) => c.group) ? ["groups"] : [])];
+    if (!s && !tabs.includes(tab)) tab = "all";
+    const wanted = (c) => tab === "all" || (tab === "groups" ? c.group : unread(c.id) || open === c.id), them = M.chats.filter(wanted);
     let h;
     if (s) {
       const hits = M.chats.flatMap((c, i) => M.log(c.id).filter((m) => m.who && fold(brief(m)).includes(s)).map((m) => [c, i, m])).reverse().slice(0, 40);
-      h = hits.length ? `<div class="kcard">${hits.map(([c, i, m]) => `<button class="krow" data-open="${i}" data-msg="${m.id}">${icon(c, 44)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${esc(m.time || "")}</time></span><span class="kp"><b>${esc(nameOf(m))}</b> ${esc(brief(m))}</span></span></button>`).join("")}</div>` : `<p class="knote">${esc(word("noHits"))}</p>`;
-    } else h = (M.chats.length ? `<div class="kcard">${M.chats.map(row).join("")}</div>` : `<p class="knote">${esc(word("empty"))}</p>`) + (M.wait && !(wide.matches && open != null) ? waitCard(M.wait) : "") + (M.end && !wide.matches ? `<p class="knote">${esc(endLine())}</p>` : "");
-    if (h !== shown) ID("csRows").innerHTML = shown = h;
+      h = hits.length ? `<div class="kcard">${hits.map(([c, i, m]) => `<button class="krow" data-open="${i}" data-msg="${m.id}">${icon(c, 54)}<span class="kin"><span class="kl"><b class="kn">${esc(c.title)}</b><time>${esc(m.time || "")}</time></span><span class="kl"><span class="kp"><b>${esc(nameOf(m))}</b> ${esc(brief(m))}</span></span></span></button>`).join("")}</div>` : `<p class="knote">${esc(word("noHits"))}</p>`;
+    } else h = (them.length ? `<div class="kcard ${tab === "all" ? "kall" : ""}">${them.map(row).join("")}</div>` : `<p class="knote">${esc(word(M.chats.length ? "noneHere" : "empty"))}</p>`) + (M.wait && !(wide.matches && open != null) ? waitCard(M.wait) : "") + (M.end && !wide.matches ? `<p class="knote">${esc(endLine())}</p>` : "");
+    const top = (M.look.own ? "" : doodle(M.look.id, 30)) + `<span>${esc(M.title || word("chats"))}${news ? `<span class="kall" aria-hidden="true"> (${news})</span>` : ""}</span>`;
+    const all = [top, faces, tab, tabs.join(), news, h].join("\0"); if (all === shown) return; shown = all;
+    const x = ID("csFaces").scrollLeft; ID("csTitle").innerHTML = top; ID("csFaces").innerHTML = faces; ID("csFaces").scrollLeft = x; ID("csRows").innerHTML = h;
+    ID("csTabs").innerHTML = tabs.map((k) => `<button data-tab="${k}" aria-pressed="${k === tab}">${esc(word({ all: "all", unread: "unreadOnes", groups: "groups" }[k]))}</button>`).join("");
+    ID("csHome").innerHTML = `${chatIcon("chats")}<span>${esc(word("chats"))}</span>${news ? `<i class="kbad" aria-label="${esc(word("unread", { n: news }))}">${news}</i>` : ""}`;
   }
   const bars = (id, n = 24) => Array.from({ length: n }, (_, x) => `<i style="height:${(5 + Math.abs(Math.sin(x * 1.7 + id) * 11 + Math.cos(x * 0.6) * 9)).toFixed(0)}px"></i>`).join("");
   const isBig = (t) => /^(?:[\p{Extended_Pictographic}\p{Emoji_Component}\s])+$/u.test(t) && /\p{Extended_Pictographic}/u.test(t) && [...t].length < 14;
   function bubble(m, c, first) {
-    const t = m.time ? `<time>${esc(m.time)}</time>` : "", at = `id="csm${m.id}"`, who = first && c.group && !m.me && m.who ? `<em style="color:hsl(${hue(m.who)} ${dark ? "75% 74%" : "62% 33%"})">${esc(m.who)}</em>` : "";
+    const t = m.time ? `<time>${esc(m.time)}</time>` : "", at = `id="csm${m.id}"`, who = first && m.who ? `<em class="${c.group && !m.me ? "" : "kow"}" style="--who:hsl(${hue(m.who)} ${dark ? "75% 74%" : "62% 33%"})">${esc(nameOf(m))}</em>` : "";
     if (m.k === "picture" || m.k === "video") {
       const u = M.url(m.file, m.k), cap = m.text ? `<span class="kcap">${esc(m.text)}${t}</span>` : t;
       if (u) return `<button class="km pic" ${at} data-see="${m.id}" aria-label="${esc(word(m.k === "video" ? "openVideo" : "openPicture"))}${m.text ? ": " + esc(m.text) : ""}">${who}${m.k === "picture" ? `<img src="${esc(u)}" alt="">` : `<video src="${esc(u)}#t=0.1" preload="metadata" muted playsinline></video><span class="kpl">${chatIcon("play", 26)}</span>`}${cap}</button>`;
@@ -20421,15 +20620,19 @@ const CHATLOOK = (() => {
   }
   function drawLog(fresh) {
     const c = chatOf(open), box = ID("csMsgs"); if (!c) { box.innerHTML = ""; blocks = []; return; } if (hold()) return;
-    const all = M.log(open), l = all.slice(-more), out = []; let g = null;
+    const all = M.log(open), l = all.slice(-more), out = []; let g = null, last = "";
+    // a time between messages, where five minutes or more have gone by since the one before it
+    const mins = (t) => { const x = /(\d+):(\d+)/.exec(t); return x ? x[1] * 60 + +x[2] : NaN; }, stamp = (t) => { if (t && t !== last && !(Math.abs(mins(t) - mins(last)) < 5)) { out.push(`<div class="kat">${esc(t)}</div>`); last = t; } };
+    if (l.length === all.length) { const bio = !c.group && M.bio && M.bio(c.people[0] || c.title); out.push(`<div class="kint">${icon(c, 96)}<b>${esc(c.title)}</b>${bio ? `<p>${esc(bio)}</p>` : ""}<button data-face>${esc(word("seeProfile"))}</button></div>`); }
     const shut = () => { if (g) { out.push(`<div class="kg ${g.me ? "me" : ""}">${g.me || !g.who ? "" : who(g.who, 30)}<div>${g.b.join("")}</div></div>`); g = null; } };
     for (const m of l) {
       if (m.k === "sys" && !m.text) continue;
       if (m.k === "sys" || m.k === "day" || m.k === "gap" || (!m.who && !m.file && m.k === "say")) { shut(); out.push(`<div class="ksys ${m.k === "day" ? "day" : ""}" id="csm${m.id}">${m.k === "gap" ? ring(1, 15) : ""}<span>${esc(m.text)}</span></div>`); continue; }
-      if (!g || g.who !== m.who || g.me !== !!m.me || g.b.length > 11) { shut(); g = { who: m.who, me: !!m.me, b: [] }; }
+      if (!g || g.who !== m.who || g.me !== !!m.me || g.b.length > 11) { shut(); stamp(m.time); g = { who: m.who, me: !!m.me, b: [] }; }
       g.b.push(bubble(m, c, !g.b.length));
     }
     shut();
+    if (l.length && l[l.length - 1].me) out.push(`<div class="ksent">${esc(word("sent"))}</div>`);
     if (M.typing[open]) out.push(`<div class="kg">${who(M.typing[open], 30)}<div><div class="km typ" aria-label="${esc(word("typingWho", { name: M.typing[open] }))}">${DOTS}</div></div></div>`);
     box.classList.toggle("kgrp", !!c.group);
     // only what has changed, so a picture or a sound being played is left alone
@@ -20549,8 +20752,9 @@ const CHATLOOK = (() => {
 
   // the words that stay on the screen
   function labels() {
-    for (const [id, k] of [["csList", "chats"], ["csFind", "search"], ["csGear", "settings"], ["csQ", "search"], ["csChat", "talk"], ["csBack", "toChats"], ["csLog", "messages"], ["csView", "picture"]]) ID(id).setAttribute("aria-label", word(k));
+    for (const [id, k] of [["csList", "chats"], ["csFind", "search"], ["csGear", "settings"], ["csTabs", "chats"], ["csQ", "search"], ["csChat", "talk"], ["csBack", "toChats"], ["csLog", "messages"], ["csView", "picture"]]) ID(id).setAttribute("aria-label", word(k));
     ID("csQ").placeholder = word("search"); ID("csDown").textContent = word("fresh");
+    ID("csFind").innerHTML = `${chatIcon("search")}<span>${esc(word("find"))}</span>`; ID("csGear").innerHTML = `${chatIcon("gear")}<span>${esc(word("settings"))}</span>`;
   }
 
   /* sheets and pages over the chat: each a step into the screen, undone one at a time by its button, Escape and back */
@@ -20618,10 +20822,12 @@ const CHATLOOK = (() => {
     else if ("zoom" in d) b.closest("dialog").zoom();
     else if (d.mark) M.mark(+d.mark);
     else if ("again" in d) M.again();
+    else if (d.tab) { tab = d.tab; drawRows(); ID("csTabs").querySelector(`[data-tab=${tab}]`).focus(); }
+    else if (b.id === "csHome") { q = ID("csQ").value = ""; ID("csQ").classList.add("koff"); ID("csFind").setAttribute("aria-expanded", "false"); tab = "all"; drawRows(); root.querySelector(".kscr").scrollTop = 0; }
     else if (d.foot) M.foot[+d.foot][1]();
     else if ("close" in d) b.closest("dialog").close();
-    else if (b.id === "csBack") up(); else if (b.id === "csGear") M.settings(); else if (b.id === "csWho") details(); else if (b.id === "csFace") { const c = chatOf(open); if (c) profile(c.group ? c.title : c.people[0] || c.title, c.group ? c : null); } else if (b.id === "csDown") toEnd();
-    else if (b.id === "csFind") { const s = ID("csQ"); s.hidden = !s.hidden; b.setAttribute("aria-expanded", !s.hidden); if (s.hidden) { q = s.value = ""; drawRows(); } else s.focus(); }
+    else if (b.id === "csBack") up(); else if (b.id === "csGear") M.settings(); else if (b.id === "csWho") details(); else if (b.id === "csFace" || "face" in d) { const c = chatOf(open); if (c) profile(c.group ? c.title : c.people[0] || c.title, c.group ? c : null); } else if (b.id === "csDown") toEnd();
+    else if (b.id === "csFind") { const s = ID("csQ"), off = s.classList.toggle("koff"); b.setAttribute("aria-expanded", !off); if (off) { q = s.value = ""; drawRows(); } else s.focus(); }
   });
   const up = () => { const was = open; NAV.go(); setTimeout(() => { if (M && open === was && was != null && !wide.matches) show(null); }, 250); }; // (at once where the page has no history)
   root.addEventListener("submit", (e) => { e.preventDefault(); send(ID("csOwn").value); });
@@ -20641,12 +20847,12 @@ const CHATLOOK = (() => {
   wide.addEventListener("change", () => { if (!M) return; if (wide.matches && open == null && M.chats.length) show(M.asks.length ? M.asks[0].chat : M.chats[0].id); else draw(); });
   night.addEventListener("change", () => { if (M) { dress(); blocks = []; shown = ""; draw(); } });
   setInterval(() => { if (on() && M.wait && M.countdown) { for (const a of root.querySelectorAll(".kwait .karc")) a.setAttribute("stroke-dasharray", `${94.2 * left(M.wait)} 95`); if (!M.wait.back) for (const p of root.querySelectorAll(".kwait p")) p.textContent = remain(M.wait); } }, 500);
-  for (const [id, n] of [["csFind", "search"], ["csGear", "gear"], ["csBack", "back"]]) ID(id).innerHTML = chatIcon(n);
+  for (const [id, n] of [["csBack", "back"]]) ID(id).innerHTML = chatIcon(n);
 
   return {
     // start shows a model's chats, with chat at open
     start(m, at) {
-      this.stop(); M = m; shown = tray = "\0"; blocks = []; lens.clear(); asked.clear(); draft = hint = q = ID("csQ").value = ""; ID("csQ").hidden = true; root.hidden = false; root.lang = $("#panel").lang = m.lang || ""; labels(); dress(); foot(); ownFonts();
+      this.stop(); M = m; shown = tray = "\0"; blocks = []; lens.clear(); asked.clear(); draft = hint = q = ID("csQ").value = ""; ID("csQ").classList.add("koff"); root.hidden = false; root.lang = $("#panel").lang = m.lang || ""; labels(); dress(); foot(); ownFonts();
       if (at != null && chatOf(at)) go(at); else show(wide.matches && m.chats.length ? m.chats[0].id : null);
     },
     stop() { if (!M) return; stopVoice(); PANEL.close(); NAV.clear(); for (const d of root.querySelectorAll("dialog")) { d.up = false; if (d.open) d.close(); } if (ID("csBan")) ID("csBan").remove(); M = null; open = null; ID("csMsgs").innerHTML = ID("csTray").innerHTML = ID("csRows").innerHTML = ""; root.hidden = true; },
@@ -20936,14 +21142,14 @@ function csLook() {
 // The settings of a chat story, or of another game shown with these screens: o.delays {on, set} for its waits, o.music
 // if it has music, o.own its own skin, o.more its own rows.
 function chatSettings(o) {
-  const pick = (v) => { prefs.look = prefs.look || {}; prefs.look[G.gameId] = v; savePrefs(); CHATLOOK.dress(); }, is = (v) => { const l = csLook(); return v === "own" ? !!l.own : !l.own && l.id === v; };
+  const pick = (v) => { prefs.look = prefs.look || {}; prefs.look[G.gameId] = v; savePrefs(); CHATLOOK.dress(); CHATLOOK.draw(); }, is = (v) => { const l = csLook(); return v === "own" ? !!l.own : !l.own && l.id === v; };
   const named = () => { const l = csLook(); return l.own ? l.own.name : lookName(l.id); };
   const flip = (l, k, after) => ({ label: l, get on() { return prefs[k]; }, set(v) { prefs[k] = v; savePrefs(); if (after) after(); } });
   PANEL.open({ title: word("settings"), vars: CHATLOOK.vars, groups: () => [
     [flip(word("sound"), "sound"), ...(o.music ? [flip(word("music"), "music", () => (prefs.music ? playMusic() : musicEl.pause()))] : []),
       notifyRow()],
     o.delays ? [{ label: word("delays"), note: word("delaysOff"), on: o.delays.on, set(v) { o.delays.on = v; o.delays.set(v); } }] : [],
-    [{ label: word("theme"), value: named(), page: { title: word("theme"), groups: () => [[...Object.keys(LOOKS).map((k) => ({ label: lookName(k), picked: is(k), pick: () => pick(k) })), ...(o.own ? [{ label: o.own.name, note: word("ownTheme"), picked: is("own"), pick: () => pick("own") }] : [])]] } }],
+    [{ label: word("theme"), value: named(), page: { title: word("theme"), groups: () => [[...Object.keys(LOOKS).map((k) => ({ label: lookName(k), icon: doodle(k, 40) || `<i class="pdef"></i>`, picked: is(k), pick: () => pick(k) })), ...(o.own ? [{ label: o.own.name, icon: `<i class="pdef"></i>`, note: word("ownTheme"), picked: is("own"), pick: () => pick("own") }] : [])]] } }],
     ...(o.more || []),
   ] });
 }
