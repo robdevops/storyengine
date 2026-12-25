@@ -204,6 +204,12 @@ type ChatEngine struct {
 	// "voice" or "video", for Check; "" if nothing. Nil if the story has
 	// no media folder.
 	Media func(kind, file string) string
+	// Lang is the story's language, by its code, for the words of its
+	// own busy line (chatBusy); "" is English.
+	Lang string
+	// quiet and always are StorySettings' "busy: own only" and "busy:
+	// every delay".
+	quiet, always bool
 }
 
 var _ Engine = (*ChatEngine)(nil)
@@ -223,7 +229,7 @@ func NewChat(title string, settings []string, src ChatSource) *Story {
 // chatEngine makes s, a story in the chat format, play src.
 func (s *Story) chatEngine(src ChatSource) {
 	s.Chat = &s.chatConf
-	e := &ChatEngine{src: src, conf: s.chatConf, kept: s.Kept}
+	e := &ChatEngine{src: src, conf: s.chatConf, kept: s.Kept, quiet: s.BusyOwn, always: s.BusyAlways}
 	groups := map[string]bool{}
 	add := func(list *[]string, name string) {
 		if name != "" && !strings.Contains(name, Unknown) && !slices.Contains(*list, name) {
@@ -301,6 +307,7 @@ type chatState struct {
 	Mark   string              `json:"mark,omitempty"` // the checkpoint the next Step enters
 	Chat   string              `json:"chat,omitempty"` // the chat its lines are in
 	Last   string              `json:"last,omitempty"` // who spoke last
+	Told   bool                `json:"told,omitempty"` // a status was shown since anyone but the reader spoke
 	Groups map[string][]string `json:"groups,omitempty"`
 	Day    string              `json:"day,omitempty"`
 	Clock  int                 `json:"clock,omitempty"` // the story's own, in seconds from its first midnight
@@ -531,10 +538,14 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said string) (sites []string, 
 		case "delay", "status":
 			if ev.kind == "status" {
 				add("[" + ev.text + "]")
+				st.Told = true
 				if !ev.waits {
 					continue
 				}
 				t.OwnBusy = true
+			} else if b := e.busy(st, ev.wait); b != "" {
+				add("[" + b + "]")
+				st.Told, t.OwnBusy = true, true
 			}
 			t.Delay, t.Next = ev.wait, EngineGo
 			if e.conf.SkipDelays {
@@ -560,6 +571,51 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said string) (sites []string, 
 	return nil, nil
 }
 
+// minChatBusy is the shortest [delay] that shows a busy line of itself.
+const minChatBusy = 30 * time.Second
+
+// chatBusy is the busy line of a [delay], by language: X stands for the
+// name. None says whether X is a man or a woman, which the story doesn't.
+var chatBusy = map[string]string{
+	"":       "X is busy",
+	"en":     "X is busy",
+	"de":     "X ist beschäftigt",
+	"fr":     "X n'est pas disponible",
+	"es":     "X no puede responder ahora",
+	"es-419": "X no puede responder ahora",
+	"it":     "X non può rispondere ora",
+	"pt":     "X não pode responder agora",
+	"nl":     "X is bezig",
+	"pl":     "X nie może teraz odpisać",
+	"sv":     "X är upptagen",
+	"tr":     "X meşgul",
+	"ru":     "X не может сейчас ответить",
+	"uk":     "X не може зараз відповісти",
+	"ja":     "Xは取り込み中です",
+	"ko":     "X 님은 지금 바빠요",
+	"zh":     "X正在忙",
+}
+
+// busy is the line a [delay] of d shows by itself, "" for none: of a
+// short one, in a story that wants none, with nobody to name, just after
+// a status, which says it already, or in a language with no words for it.
+func (e *ChatEngine) busy(st *chatState, d time.Duration) string {
+	if e.quiet || d <= 0 || d < minChatBusy && !e.always || st.Told {
+		return ""
+	}
+	who := st.Last
+	if g := st.Groups[st.Chat]; g != nil && !slices.Contains(g, who) {
+		who = "" // they left
+	} else if who == "" && g == nil && len(e.cast) == 1 {
+		who = e.cast[0]
+	}
+	words := chatBusy[e.Lang]
+	if who == "" || words == "" {
+		return ""
+	}
+	return strings.Replace(words, "X", who, 1)
+}
+
 // inChat reports whether name is in a group of the play's.
 func (st *chatState) inChat(name string) bool {
 	for _, g := range st.Groups {
@@ -572,6 +628,7 @@ func (st *chatState) inChat(name string) bool {
 
 // enterChat goes to the chat a [chat] or [group] line names.
 func (st *chatState) enterChat(ev chatEvent) {
+	st.Told = st.Told && st.Chat == ev.text
 	st.Chat = ev.text
 	if ev.kind == "group" && (ev.people != nil || st.Groups[ev.text] == nil) {
 		if st.Groups == nil {
@@ -602,7 +659,7 @@ func (e *ChatEngine) message(st *chatState, t *Turn, ev chatEvent, add func(stri
 		text = "📍 " + text
 	}
 	if who != "" && who != chatMe {
-		st.Last = who
+		st.Last, st.Told = who, false
 	}
 	named := func(text string) string {
 		if who != "" && who != chatMe {
