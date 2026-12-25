@@ -3184,22 +3184,23 @@ function tweePaired(body) {
 }
 // A passage's tags as the player shows them: <br> a line break, <hr> nothing, <i> or <em> the
 // passage both opens and closes italics, any other tag it both opens and closes bold (a speaker's
-// <alice>…</alice>), any other left as written. With mark, a speaker tag also leaves \x01name\x02
-// (\x01/name\x02 closing it), which tweeRender takes out as the speaker of the lines it spans.
+// <alice>…</alice>), any other left as it is, so that a <b> or <i> styles the rest of its line, but
+// in a chat story shown as written. A speaker tag also leaves \x01name\x02 (\x01/name\x02 closing it),
+// which tweeRender takes out as the speaker of the lines it spans.
 // With speakers (StorySpeakers' tags), only those are speakers' tags, opened or closed, and leave
 // only the mark; any other is shown as above.
 const TWEE_HTML = new Set(['b', 'strong', 'i', 'em', 'u', 's', 'small', 'big', 'sub', 'sup', 'span', 'font', 'p', 'div', 'tt', 'code']);
-function tweeTags(text, paired, mark, speakers) {
+function tweeTags(text, paired, chat, speakers) {
   return text.replace(TWEE_TAG, (t, slash, name) => {
     name = name.toLowerCase();
     if (name === 'br') return '\n';
     if (name === 'hr') return '';
-    if (speakers && speakers[name]) return mark ? "\x01" + (slash ? "/" : "") + name + "\x02" : "";
+    if (speakers && speakers[name]) return "\x01" + (slash ? "/" : "") + name + "\x02";
     if (speakers && paired.has(name) && name !== 'i' && name !== 'em') return "<" + (slash ? "/" : "") + "b>";
     if (paired.has(name) && (name === 'i' || name === 'em')) return "<" + (slash ? "/" : "") + "i>";
-    if (!paired.has(name)) return /^(?:[bi]|em|strong)$/.test(name) ? t.replace("<", "&lt;") : t; // (else styled where it is shown)
+    if (!paired.has(name)) return chat ? t.replace("<", "&lt;") : t;
     const sl = slash ? "/" : ""; // a closing tag
-    const speaker = mark && !TWEE_HTML.has(name) ? "\x01" + sl + name + "\x02" : "";
+    const speaker = !TWEE_HTML.has(name) ? "\x01" + sl + name + "\x02" : "";
     return speaker + "<" + sl + "b>";
   });
 }
@@ -3496,7 +3497,7 @@ function tweeRender(story, p, e) {
   };
   // a link's text and reply as shown: tags too, a speaker's dropped, as a passage's lines show them
   const shown = (l) => {
-    const show = (t) => tweeTags(t, paired, true, sp).replace(/\x01[^\x02]*\x02/g, "").replace(/\n/g, " ").trim();
+    const show = (t) => tweeTags(t, paired, e.chat, sp).replace(/\x01[^\x02]*\x02/g, "").replace(/\n/g, " ").trim();
     l.text = show(l.text);
     if (l.reply) l.reply = show(l.reply);
     if (!l.text) l.text = l.target.replace(/_/g, " ").trim(); // no text: its passage's name
@@ -3523,7 +3524,7 @@ function tweeRender(story, p, e) {
         text = text.slice(0, i) + text.slice(j);
       }
       if (!active() || silent > 0) continue;
-      let t = tweeTags(text, paired, true, sp);
+      let t = tweeTags(text, paired, e.chat, sp);
       const valued = (t) => t.replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (m, nm) => (Object.prototype.hasOwnProperty.call(e.vars, nm) ? tweeFormat(e.vars[nm]) : m));
       if (!e.chat) t = valued(t);
       t.split('\n').forEach((part, i) => {
@@ -3736,7 +3737,6 @@ function tweeGap(node, p, speed, pace) {
   if (node.type === 'text') {
     if (speed === 'instant') return 0;
     if (speed === 'fast') return 400;
-    if (node.tick) return 1000; // a <<countdown>>'s
     if (p && p.type === 'delay') return 0;
     if (!p || p.type !== 'text') return pace.first;
     return tweeRead(p, pace);
@@ -3796,6 +3796,7 @@ function newTweeEngine(story, opts) {
   const gapAt = (n, i) => {
     let k = i - 1;
     while (k >= 0 && st.seq[k].type === 'waypoint') k--;
+    if (n.tick && st.speed === 'normal') return 1000; // a <<countdown>>'s
     if (!opts.appPace) return tweeGap(n, k >= 0 ? st.seq[k] : null, st.speed, story.pace); // (an app's own pace wins over "pace:")
     return n.type === 'waypoint' ? 0 : tweeAppGap(n, k >= 0 ? st.seq[k] : null, st.speed, opts.lang, opts.appPace);
   };

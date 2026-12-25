@@ -424,10 +424,10 @@ func TestWebChatPlays(t *testing.T) {
 }
 
 // TestWebTweeRender: the web player renders a passage of a Twee story that
-// is no chat as storyengine does: a countdown, whose lines are a second
-// apart, and tags that aren't closed.
+// is no chat as storyengine does, a countdown's lines a second apart, by
+// the player's pace and by an app's.
 func TestWebTweeRender(t *testing.T) {
-	const src = ":: Start\nReady, <b>Bob.\n<<countdown 2500>>\n[[delay 4s|Two]]\n\n:: Two\nGo.\n"
+	const src = ":: Start\nReady, <b>Bob.\n<<countdown 2500>>\n[[delay 4s|Two]]\n\n:: Two\n"
 	st, err := story.Parse(strings.NewReader(src), "")
 	if err != nil {
 		t.Fatal(err)
@@ -436,11 +436,17 @@ func TestWebTweeRender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := strings.ReplaceAll(fmt.Sprint(r.Lines, r.Ticks, r.Delay.Milliseconds(), 1000), "<b>", "&lt;b>") // (shown as it is written)
+	want := fmt.Sprint(r.Lines, r.Ticks, r.Delay.Milliseconds(), " 1000 1000 1000 1000")
+	want += want
 	var got string
 	webChat(t, `
-const s = parseTwee(process.argv[2]), r = tweeRender(s, s.passages.get("Start"), { vars: {}, seen: {}, rand: Math.random });
-console.log(JSON.stringify("[" + r.lines.join(" ") + "] [" + [...r.ticks].join(" ") + "] " + r.delay + " " + tweeGap({ type: "text", tick: true }, { type: "text" }, "normal")));`, &got, src)
+const s = parseTwee(process.argv[2]);
+console.log(JSON.stringify([null, tweeAppPace()].map((appPace) => {
+  const E = newTweeEngine(s, { appPace }); E.triggerWaypoint("Start");
+  const q = E.getSequence(), said = q.filter((n) => n.type === "text"), ticks = q.filter((n) => n.tick);
+  return "[" + said.map((n) => n.processedValue).join(" ") + "] [" + ticks.map((n) => said.indexOf(n)).join(" ") + "] " + q.find((n) => n.type === "delay").d + " " +
+    ticks.map((n) => n.availableTime - q[q.indexOf(n) - 1].availableTime).join(" ");
+}).join("")));`, &got, src)
 	if got != want {
 		t.Errorf("the player %q, want storyengine's %q", got, want)
 	}
