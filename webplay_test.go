@@ -332,7 +332,8 @@ const come = () => { uniSkip(); uniTick(); const o = UC.P.offers()[0]; if (!o) r
 
 // TestWebTabs checks a game open in two tabs: the one opened last keeps its
 // progress, and the other one, left or closed, leaves that alone and goes on
-// from it once it is looked at again.
+// from it once it is looked at again. One opened behind the tab being played
+// takes nothing.
 func TestWebTabs(t *testing.T) {
 	const script = `
 const chat = ":: StorySettings\nformat: chat\nskip delays: on\n\n:: Start\n[chat Alice]\nAlice: One?\n[[Left|Two]]\n[[Right|Two]]\n\n:: Two\nAlice: Two?\n[[Left|Start]]\n[[Right|Start]]\n";
@@ -351,6 +352,8 @@ for (const [k, { open, on, at, key }] of Object.entries(kinds)) {
   show(false); await sleep(1000); while (loading) await sleep(1000); const seen = at(); await on(); keep(); await sleep(1000);
   out[k] = [first < last ? "" : "no play", again < last ? "" : "not older", kept ? "kept" : "overwritten", seen >= last ? "newer" : "older", (await get()) !== newer ? "goes on" : "not stored"].join(" ").trim();
 }
+document.hasFocus = () => true; const other = (oldValue) => { lsSet("tab:" + G.gameId, "another"); window.dispatchEvent(new StorageEvent("storage", { key: LS + "tab:" + G.gameId, oldValue, newValue: "another" })); return tabKeeps(); };
+out.behind = other(null) + " " + other(TAB); // (opened behind this tab; taken back by the other)
 return out;`
 	var got map[string]string
 	webPage(t, "", madeUni(t)+script, &got)
@@ -358,6 +361,9 @@ return out;`
 		if want := "kept newer goes on"; got[k] != want {
 			t.Errorf("%s: %q, want %q", k, got[k], want)
 		}
+	}
+	if want := "true false"; got["behind"] != want {
+		t.Errorf("the tab being played keeps its progress: %q, want %q", got["behind"], want)
 	}
 }
 

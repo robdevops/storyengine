@@ -21630,6 +21630,8 @@ async function tabSeen() {
 }
 document.addEventListener('visibilitychange', tabSeen);
 window.addEventListener('focus', tabSeen); // (two windows side by side)
+// A tab opened behind the one being played doesn't take the game from it (its opening deletes the mark, then sets it).
+window.addEventListener('storage', (e) => { if (e.key === LS + 'tab:' + G.gameId && !e.oldValue && e.newValue && document.hasFocus() && $('#start').hidden) lsSet('tab:' + G.gameId, TAB); });
 async function handleInput(list) {
   if (loading) return;
   if (!list.length) return;
@@ -21663,7 +21665,7 @@ async function handleInput(list) {
     if (openFiles() !== was) { E = null; try { if (was) await startGame(was, true); } catch (x) { /* no way back */ } showStart(); }
     startMsg(e && e.message ? e.message : String(e), true);
   } finally {
-    loading = false;
+    loading = false; tabSeen();
   }
 }
 
@@ -21813,7 +21815,7 @@ document.addEventListener('visibilitychange', () => {
   if (E && $('#start').hidden) refresh();
 });
 
-async function boot() { await bootStory(); if (APP) APP.opened(csGo); } // (a tap that started the app waits for the story)
+async function boot() { await bootStory(); tabSeen(); if (APP) APP.opened(csGo); } // (a tap that started the app waits for the story)
 async function bootStory() {
   // (reloaded with a screen of the app's open: back past the history entry its opening added)
   try { if (history.state && history.state.skScreen) history.back(); } catch (e) { /* no history here */ }
