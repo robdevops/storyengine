@@ -141,9 +141,10 @@ func chatTrim(line string) string {
 
 var (
 	chatMarked = regexp.MustCompile(chatMark + "(picture|voice) ([^" + chatMark + "]*)" + chatMark)
-	// chatNamed is chatSpeaker for a line whose file is taken out, which
-	// can leave the name alone.
-	chatNamed = regexp.MustCompile(`^([^:\[\]]{1,40}):(?:` + chatSpace + `+(.*))?$`)
+	// chatNamed is a line and the name before its colon, a speaker's only
+	// if it is chatMe or in the cast: the space after the colon can be
+	// missing, and all that follows it, as where a condition doesn't hold.
+	chatNamed = regexp.MustCompile(`^([^:\[\]]{1,40}):` + chatSpace + `*(.*)$`)
 )
 
 // chatMacro is the mark of a macro, name and its argument rest, that
@@ -200,6 +201,8 @@ type chatEvent struct {
 const chatMe = "Me"
 
 var (
+	// chatSpeaker is a line perhaps with a speaker nobody knows, for Check:
+	// a time or a web address has no space after its colon.
 	chatSpeaker  = regexp.MustCompile(`^([^:\[\]]{1,40}):` + chatSpace + `+(.+)$`)
 	chatLength   = regexp.MustCompile(`^(?:[0-9]+(?:\.[0-9]+)?[smhd])+$`)
 	chatTime     = regexp.MustCompile(`^([01]?[0-9]|2[0-3]):([0-5][0-9])$`)
@@ -280,7 +283,7 @@ func readChat(line string, cast func(string) bool, chats ...string) chatEvent {
 		return e
 	}
 	who := ""
-	if m := chatSpeaker.FindStringSubmatch(line); m != nil {
+	if m := chatNamed.FindStringSubmatch(line); m != nil {
 		if name := strings.TrimSpace(m[1]); name == chatMe || cast(name) {
 			who, line = name, strings.TrimSpace(m[2])
 		}
@@ -728,7 +731,9 @@ func (e *ChatEngine) read(st *chatState, t *Turn, said, label string) (sites []s
 		st.Clock += int(ev.wait / time.Second)
 		switch ev.kind {
 		case "say", "picture", "voice", "video", "location":
-			e.message(st, t, ev, add)
+			if ev.kind != "say" || ev.text != "" { // (a name alone says nothing)
+				e.message(st, t, ev, add)
+			}
 		case "chat", "group":
 			st.enterChat(ev)
 		case "joined":

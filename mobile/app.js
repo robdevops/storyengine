@@ -31,11 +31,24 @@
   document.addEventListener("visibilitychange", seen); seen();
   addEventListener("click", () => { if (state === "prompt") ask("requestPermissions"); }, { once: true });
 
-  // The back button goes back a step in the player, and at its first screen leaves the app, still open.
-  C.addListener("App", "backButton", ({ canGoBack }) => { if (canGoBack && history.state) history.back(); else call("App", "minimizeApp"); });
+  // The back button closes what is on top in the player or goes back a step, and with nothing open leaves the app, still open.
+  const leave = () => call("App", "minimizeApp");
+  C.addListener("App", "backButton", () => { if (!STORY_APP.back || !STORY_APP.back()) leave(); });
+
+  // The icons of the phone's bars are dark over a chat in light colours, where the page is drawn under the bars, and light over all else.
+  let icons = ""; const bars = () => {
+    const el = (id) => document.getElementById(id), css = getComputedStyle(document.documentElement);
+    const light = !el("cs").hidden && el("start").hidden && !el("csView").open && parseFloat(css.getPropertyValue("--safe-area-inset-top")) > 0 && getComputedStyle(el("cs")).colorScheme === "light", style = light ? "LIGHT" : "DARK";
+    if (style !== icons) call("SystemBars", "setStyle", { style: icons = style });
+  };
+  addEventListener("DOMContentLoaded", () => {
+    const watch = new MutationObserver(bars); watch.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+    for (const id of ["cs", "start", "csView"]) watch.observe(document.getElementById(id), { attributes: true, attributeFilter: ["style", "hidden", "open"] });
+    bars();
+  });
 
   window.STORY_APP = {
-    ready, ahead: show, opened: (f) => C.addListener("Notes", "opened", ({ chat }) => f(chat)), // (a notification tapped)
+    ready, leave, ahead: show, opened: (f) => C.addListener("Notes", "opened", ({ chat }) => f(chat)), // (a notification tapped)
     story: async () => { const r = await fetch("default.zip"); return r.ok ? new File([await r.blob()], "default.zip") : null; },
   };
 })();

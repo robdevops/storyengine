@@ -88,6 +88,10 @@ func (e *ChatEngine) Check(each bool) []string {
 				report(l, "[%s]: %s", clip(shownLine(ev.text)), why)
 			}
 		case "say":
+			if ev.text == "" {
+				report(l, "%s: nothing after the name, so the line is left out", clip(ev.who))
+				continue
+			}
 			if Bracketed(ev.text) {
 				if why := e.badKeyword(ev.text[1 : len(ev.text)-1]); why != "" {
 					report(l, "%s: %s", clip(shownLine(ev.text)), why)
@@ -206,7 +210,13 @@ func shownLine(text string) string { return strings.ReplaceAll(text, Unknown, "â
 // badStatus is why a status was perhaps meant as something else, "" if
 // it wasn't.
 func (e *ChatEngine) badStatus(ev chatEvent) string {
-	if ev.waits {
+	if ev.waits { // "[laetr 3h]", a colon after the word too; of more words it is a status like any other
+		word := strings.TrimSuffix(ev.text, ":")
+		for _, k := range []string{"delay", "later"} {
+			if near(word, k) && !e.speaks(word) {
+				return fmt.Sprintf("%q is no keyword, so it is shown as a status, with a wait; perhaps [%s â€¦]", clip(shownLine(ev.text)), k)
+			}
+		}
 		return ""
 	}
 	if why := e.badKeyword(ev.text); why != "" {
@@ -298,7 +308,7 @@ func near(a, b string) bool {
 func ChatCode(line string) (code string, words bool) {
 	line = strings.TrimSpace(line)
 	at := line
-	if m := chatSpeaker.FindStringSubmatch(line); m != nil {
+	if m := chatNamed.FindStringSubmatch(line); m != nil {
 		at = strings.TrimSpace(m[2])
 	}
 	if strings.HasPrefix(at, "[[") || !strings.HasPrefix(at, "[") {

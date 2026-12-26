@@ -1295,6 +1295,7 @@ function ask(text, buttons) {
     for (const b of buttons) {
       const btn = el('button', 'btn ' + (b.cls || ''), b.label);
       btn.addEventListener('click', () => { if (b.value == null ? G.dlgCloseTap : G.dlgTap) playSfx('tap'); $('#modalWrap').hidden = true; resolve(b.value); }); // (a button tapping as the app's dialogs' do; one that only closes, as the app's close)
+      btn.no = b.value == null || b.value === false; // (what the phone's back button presses)
       box.appendChild(btn);
     }
     $('#modalWrap').hidden = false;
@@ -3438,7 +3439,7 @@ function parseTwee(text) {
 const TWEE_PACE_MARK = /^[ \t]*<<[ \t]*((?:end)?(?:slow|fast))[ \t]*>>[ \t]*$/gim;
 // Of a chat story, an <<img>> or <<audio>> marks its line with its file, "picture gate.png" between two of a
 // character no text has, for CHATS to read as [picture …] and [voice …] (chatFiles and the rest in story/chat.go).
-const TWEE_FILE = /\uFDD0(picture|voice) ([^\uFDD0]*)\uFDD0/g, TWEE_FILE_AT = /^\uFDD0(picture|voice) ([^\uFDD0]*)\uFDD0/, TWEE_NAMED = /^([^:\[\]]{1,40}):(?:\s+(.*))?$/u;
+const TWEE_FILE = /\uFDD0(picture|voice) ([^\uFDD0]*)\uFDD0/g, TWEE_FILE_AT = /^\uFDD0(picture|voice) ([^\uFDD0]*)\uFDD0/, TWEE_NAMED = /^([^:\[\]]{1,40}):\s*(.*)$/u;
 function tweeFileMark(name, rest) {
   const quoted = /^\s*"([^"]*)"\s*$/.exec(rest), bare = /^\s*([^\s"]\S*)\s*$/.exec(rest), file = ((quoted || bare || [])[1] || '').trim();
   return file && '\uFDD0' + (name === 'img' ? 'picture ' : 'voice ') + file + '\uFDD0';
@@ -15329,7 +15330,7 @@ function netGame(env, O) {
   const sys = { alarm: def(A + "App.AlarmManager", class extends JO { Cancel(p) { drop(p); } Set(k, at, p) { alarm(at, p); } }), notification: def(A + "App.NotificationManager", class extends JO { Cancel(id) { env.notify(id, null); } }), sensor: def(A + "Hardware.SensorManager", class extends JO { GetDefaultSensor() { return null; } RegisterListener() { return false; } UnregisterListener() {} }), vibrator: def(A + "OS.Vibrator", class extends JO { Vibrate(n) { if (navigator.vibrate) navigator.vibrate(Number(n)); } }) };
   const Ctx = def(C + "Context", class extends JO { get_ApplicationInfo() { return new AI(); } get_Assets() { return new Ast(); } get_PackageManager() { return null; } get_PackageName() { return ""; } get_Resources() { return new Rs(); } GetSystemService(n) { return sys[n] ? new sys[n]() : null; } StartActivity(i) { if (i && /^https?:/.test(i.u || "")) env.open(i.u); } });
   const view = new (nop(W + "View", ["set_SystemUiFlags"], JO))(), lp = new (nop(W + "WindowManagerLayoutParams", ["set_LayoutInDisplayCutoutMode"], JO))(), wn = new (def(W + "Window", class extends JO { AddFlags() {} get_Attributes() { return lp; } get_DecorView() { return view; } }))();
-  const Act = def(A + "App.Activity", class extends Ctx { get_Window() { return wn; } MoveTaskToBack() { return true; } OnStart() {} OnStop() {} OnWindowFocusChanged() {} SetContentView() {} }); let act = null; def(X + "AndroidGameActivity", class extends Act { ctor() { act = this; } OnCreate() {} OnPause() {} OnResume() {} });
+  const Act = def(A + "App.Activity", class extends Ctx { get_Window() { return wn; } MoveTaskToBack() { if (env.leave) env.leave(); return true; } OnStart() {} OnStop() {} OnWindowFocusChanged() {} SetContentView() {} }); let act = null; def(X + "AndroidGameActivity", class extends Act { ctor() { act = this; } OnCreate() {} OnPause() {} OnResume() {} });
   def(A + "App.Application", { get_Context: () => act }); nop("_Microsoft.Android.Resource.Designer.ResourceConstant"); nop(A + "App.AlertDialog/Builder", ["SetCancelable", "SetMessage", "SetNeutralButton", "Show"], JO); nop(A + "App.NotificationChannel", ["EnableVibration"], JO); def(C + "BroadcastReceiver", class extends JO { OnReceive() {} });
   def(A + "App.PendingIntent", class extends JO { static GetActivity() { return new this(); } static GetBroadcast(ctx, id, intent) { const o = new this(); if (intent && intent.cls) Object.assign(o, { key: intent.cls + " " + id, intent }); return o; } });
   def(C + "Intent", class extends JO { ctor(a, u) { this.x = {}; this.u = u && u.u; this.cls = u && u.C && u.name || ""; } AddFlags() { return this; } GetIntExtra(k, d) { return k in this.x ? this.x[k] : d; } GetStringExtra(k) { return k in this.x ? this.x[k] : null; } PutExtra(k, v) { this.x[k] = v; return this; } }); def(A + "Net.Uri", class extends JO { static Parse(u) { const r = new this(); r.u = u; return r; } });
@@ -15739,6 +15740,7 @@ function netStart(lang) {
     // what a class of the game's does when its alarm goes off, and the notification it makes: its first since the page
     // was hidden is what the story has next, and any after that, with the story at a stand, a reminder
     receive(cls, ctx, intent) { try { NET.$.make(cls).OnReceive(ctx, intent); } catch (e) { console.error(e, e && e.msg); } },
+    leave() { if (APP) APP.leave(); },
     notify(id, n) {
       if (!n) { if (NET.note && NET.note.id === id) { try { NET.note.n.close(); } catch (e) { /* gone */ } NET.note = null; } return; }
       const was = NT.open; notifyLines([{ who: n.title, text: n.text }], !!NET.note && NET.note.n === was); if (NT.open && NT.open !== was) NET.note = { id, n: NT.open };
@@ -18139,7 +18141,13 @@ function uniMenu() {
 window.addEventListener("resize", uniSize);
 window.addEventListener("pagehide", () => uniKeep(true));
 document.addEventListener("visibilitychange", uniShow);
-document.addEventListener("keydown", (e) => { if (!UC.on || !$("#start").hidden || !$("#modalWrap").hidden) return; if (e.key === "F2") { e.preventDefault(); if ($("#menu").hidden) openMenu(); else closeMenu(); } else if (e.key === "Escape" && $("#menu").hidden && UC.day) { const w = UC.day.w, t = w && UC.ui.ref(w.set, w.set.v.settingsToggle); if (t && t.v.m_IsOn) dayToggle(t, false); } else if (e.key === "Escape" && $("#menu").hidden) { const a = UC.box.querySelector(".ask"); if (a) { UC.P.s.i = ""; a.remove(); uniDraw(); } else if (UC.look) uniShut(); else if (UC.map && UC.map.card) UC.map.shut(); else if (!UC.call) uniBack(); } });
+document.addEventListener("keydown", (e) => { if (!UC.on || !$("#start").hidden || !$("#modalWrap").hidden) return; if (e.key === "F2") { e.preventDefault(); if ($("#menu").hidden) openMenu(); else closeMenu(); } else if (e.key === "Escape" && $("#menu").hidden) uniEscape(); });
+// Closes what is open in the game, or goes back in it; false if there is nothing to.
+function uniEscape() {
+  if (UC.day) { const w = UC.day.w, t = w && UC.ui.ref(w.set, w.set.v.settingsToggle), on = !!t && t.v.m_IsOn; if (on) dayToggle(t, false); return on; }
+  const a = UC.box.querySelector(".ask"); if (a) { UC.P.s.i = ""; a.remove(); uniDraw(); } else if (UC.look) uniShut(); else if (UC.map && UC.map.card) UC.map.shut(); else if (UC.call || UC.view.at === "list") return false; else uniBack();
+  return true;
+}
 
 /* what the scene's buttons do here, by the method of the game each calls */
 const UNI_ACTS = {
@@ -19984,9 +19992,9 @@ const CHATS = (() => {
     const f = TWEE_FILE_AT.exec(line);
     if (f) { // <<img gate.png>>, <<audio steps.mp3>>
       const text = line.slice(f[0].length).trim(), m = TWEE_NAMED.exec(text), n = m ? m[1].trim() : "", named = m && (n === ME || cast(n));
-      return { k: f[1], who: named ? n : "", file: f[2], text: named ? (m[2] || "").trim() : text };
+      return { k: f[1], who: named ? n : "", file: f[2], text: named ? m[2].trim() : text };
     }
-    const m = /^([^:\[\]]{1,40}):\s+(.+)$/u.exec(line);
+    const m = TWEE_NAMED.exec(line);
     if (m) { const n = m[1].trim(); if (n === ME || cast(n)) { who = n; line = m[2].trim(); } }
     const say = { k: "say", who, text: line };
     if (!tweeBracketed(line)) return say;
@@ -20327,7 +20335,7 @@ const CHATS = (() => {
         if (said) { const own = ownLine(e, label), p = pickOf(said); said = ""; if (own !== null || (p && e.k === "picture" && e.who === ME && e.file === p.file)) continue; }
         st.clock += Math.trunc((e.wait || 0) / 1000);
         switch (e.k) {
-          case "say": case "picture": case "voice": case "video": case "location": this.message(st, e, add); break;
+          case "say": case "picture": case "voice": case "video": case "location": if (e.k !== "say" || e.text) this.message(st, e, add); break; // (a name alone says nothing)
           case "chat": case "group": this.enterChat(st, e, add); break;
           case "joined": case "left": {
             const g = st.groups[st.chat];
@@ -20458,7 +20466,7 @@ const CHATS = (() => {
   function chatCode(line) {
     line = line.trim();
     let at = line, code = "";
-    const m = /^([^:\[\]]{1,40}):\s+(.+)$/u.exec(line), letters = (s) => /\p{L}/u.test(s), count = (c) => line.split(c).length - 1;
+    const m = TWEE_NAMED.exec(line), letters = (s) => /\p{L}/u.test(s), count = (c) => line.split(c).length - 1;
     if (m) at = m[2].trim();
     if (at.startsWith("[[") || !at.startsWith("[")) return [count("]") > count("[") && line.endsWith("]") ? "]" : "", letters(line)];
     if (!at.endsWith("]")) { code = "["; at += "…]"; }
@@ -21850,6 +21858,19 @@ document.addEventListener('visibilitychange', () => {
   if (E && $('#start').hidden) refresh();
 });
 
+// The app's back button (mobile/app.js): closes what is on top, or goes back; false if there is nothing to.
+function appBack() {
+  if (!$("#modalWrap").hidden) { const no = [...$("#modalBtns").children].find((b) => b.no); if (no) no.click(); return !!no; }
+  if (!$("#start").hidden) { const open = !$("#startBack").hidden; if (open) $("#backToGame").click(); return open; }
+  if (!$("#menu").hidden) { closeMenu(); return true; }
+  if (history.state) { history.back(); return true; }
+  if (NET.on) { NET.O.$back = 1; return true; } // (the game itself leaves at its first screen: env.leave)
+  if (UC.on) return uniEscape();
+  if (SC.on) { const s = scnTop(), open = !!s && s !== SC.main; if (open) scnClose(s); return open; }
+  const D = SKD.panel && SKD.panel.D; if (D && D.open) { skdGripTap(); return true; }
+  return false;
+}
+if (APP) APP.back = appBack;
 async function boot() { await bootStory(); tabSeen(); if (APP) APP.opened(csGo); } // (a tap that started the app waits for the story)
 async function bootStory() {
   // (reloaded with a screen of the app's open: back past the history entry its opening added)
