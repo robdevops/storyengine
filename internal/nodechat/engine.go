@@ -67,7 +67,7 @@ type Engine struct {
 	digest string
 	sites  []string
 	media  map[string]int
-	asked  map[string]bool // the nodes a condition asks of, as CHAPTER_ID
+	asked  map[string]bool // the nodes a condition or the game's code asks of, as CHAPTER_ID
 	pics   []string
 	sounds []string
 	on     map[*Media][]spotted // the things to look at on each picture
@@ -109,6 +109,13 @@ func New(g *Game, o Options) (*Engine, error) {
 	ask := func(a Ask) {
 		if a.Op == askNode || a.Op == askNodeMiss {
 			e.asked[a.Flag] = true
+		}
+	}
+	if g.Code != nil {
+		for _, f := range g.Code.Facts {
+			if f.Kind == factNode {
+				e.asked[f.Ref] = true
+			}
 		}
 	}
 	for i := range g.Episodes {
@@ -909,6 +916,7 @@ func (m *machine) views(o []offer) *story.Views {
 // over ends the chapter: the next follows, or the story ends.
 func (m *machine) over(turn func() story.Turn) (story.Turn, []string) {
 	if m.s.E+1 == len(m.e.eps) {
+		m.giveCode()
 		m.s.P, m.s.D, m.r.End = nil, true, true
 		t := turn()
 		t.Place = Ending

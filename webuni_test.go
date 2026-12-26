@@ -50,7 +50,8 @@ const readBytes = async (blob, at, n) => new Uint8Array(await blob.slice(at, at 
 const stemOf = (n) => n.split(/[\\/]/).pop().replace(/\.[^.]+$/, "");
 `
 	code := stubs + part("function unLZ4(", "\n// The assemblies of an assembly store") +
-		part("\nconst UNI = (() =>", "\n/* ---------- a chat game made with Unity (its story a graph")
+		part("\nconst UNI = (() =>", "\n/* ---------- a chat game made with Unity (its story a graph") +
+		part("\nconst CHATWORDS = (() =>", "\nconst word = ")
 	file := filepath.Join(t.TempDir(), "run.js")
 	if err := os.WriteFile(file, []byte(code+"\n"+script), 0o600); err != nil {
 		t.Fatal(err)
@@ -122,6 +123,24 @@ func uniTurns(t *testing.T, d *canvasData, lang string, seed uint32) (out []stri
 // graph), and plays the story as storyengine does: the same lines, waits,
 // choices and questions, on plays with the same seeds in each language.
 func TestWebUniPlays(t *testing.T) { uniBoth(t, nct.Sample()) }
+
+// TestWebUniCode: both players give the same code at the story's end, for
+// the answers given, in the reader's language.
+func TestWebUniCode(t *testing.T) {
+	seen := map[string]bool{}
+	for k, play := range uniBoth(t, nct.WithCode()) {
+		last := play[len(play)-2]
+		if words := "Dein Code"; strings.HasPrefix(k, "de") != strings.HasPrefix(last, words) {
+			t.Errorf("play %s ends with %q", k, last)
+		}
+		_, last, _ = strings.Cut(last, "\n")
+		code, _, _ := strings.Cut(last, " ")
+		seen[code] = true
+	}
+	if !reflect.DeepEqual(seen, map[string]bool{"`zz-KK`": true, "`zz-qK`": true}) {
+		t.Errorf("codes %v", seen)
+	}
+}
 
 // TestWebUniSetPassed: where the story can go on past a set of chats, by a
 // question whose end closes the set as the game's data says, the chats
@@ -222,10 +241,11 @@ const fs = require("fs"), D = process.argv[2], blob = (p) => new Blob([fs.readFi
   // (as the player keeps them: read back from JSON)
   const g = JSON.parse(JSON.stringify(new NODES.Reader(b, lay).read())), set = NODES.tables(b, lay), langs = NODES.languages(set), plays = {}; let kept = true;
   for (const [code, raw] of langs) for (let seed = 1; seed <= 8; seed++) {
-    const E = new NODES.Engine(g, { text: NODES.lookup(JSON.parse(JSON.stringify(NODES.texts(set, raw)))), lang: code, now: () => new Date(2025, 5, 1) }), out = (plays[code + seed] = []); let p = E.play(), x = seed; p.begin();
+    const E = new NODES.Engine(g, { text: NODES.lookup(JSON.parse(JSON.stringify(NODES.texts(set, raw)))), lang: code, now: () => new Date(2025, 5, 1),
+      words: (t) => { CHATWORDS.use(code); return t === NODES.SAY.code ? CHATWORDS.own(t) : t; } }), out = (plays[code + seed] = []); let p = E.play(), x = seed; p.begin();
     while (out.length < 1000) {
-      const r = p.go(); for (const l of p.lines) out.push([l.text, l.idle, l.typing, !!l.sys, !!l.me].join(" ")); p.lines = []; p.last = p.now;
-      if (r === "end") { if (!p.chapter()) { out.push("end"); break; } out.push("next"); p.now = p.last = 0; p.begin(); continue; }
+      const told = () => { for (const l of p.lines) out.push([l.text, l.idle, l.typing, !!l.sys, !!l.me].join(" ")); p.lines = []; }, r = p.go(); told(); p.last = p.now;
+      if (r === "end") { if (!p.chapter()) { told(); out.push("end"); break; } out.push("next"); p.now = p.last = 0; p.begin(); continue; }
       if (r === "out") { out.push("out"); break; }
       if (r === "wait") { out.push("wait " + p.wait); continue; }
       if (p.typed()) { out.push("ask " + p.asked(p.typed())); p.answer("Bob"); continue; }
@@ -567,7 +587,7 @@ UniSounds.prototype.samples = async (x) => x; const prefs = { sound: true, music
 func TestWebUniMuted(t *testing.T) {
 	var got []string
 	webParts(t, []string{"class UniSounds {", "function uniMenu(", "function uniSpeak(", "function uniHush(", "function uniQuiet(", "function uniCallOver(", "function uniHangUp(", "function uniCallShut(", "function uniAccept(", "function chatSettings(", "const UPM = {"}, uniSoundStubs+`
-const page = { appendChild() {}, addEventListener() {} }, $ = () => page, el = () => page, closeMenu = () => {}, none = () => {}, uniThemeRow = none, uniNotify = none, sideRows = none, uniMapOf = none, uniDraw = none, uniTick = none, uniTune = none, uniTell = none;
+const page = { appendChild() {}, addEventListener() {} }, $ = () => page, el = () => page, closeMenu = () => {}, none = () => {}, uniThemeRow = none, uniNotify = none, sideRows = none, uniMapOf = none, uniDraw = none, uniTick = none, uniTune = none, uniTell = none, uniCode = none, uniCodeRow = none;
 let flip, words = ""; const chatSay = (k, t) => t, chatOn = (x) => (x ? "on" : "off"), uniNow = () => 0, uniRow = () => (h, k, l) => { for (const [t, f] of l) if (/^Sound/.test(t)) flip = f; }, uniSubs = (t) => { words = t; }, uniPic = (x) => x;
 const PANEL = { open: (p) => { flip = () => p.groups()[0][0].set(!prefs.sound); } }, CHATLOOK = {}, word = (k) => k, csLook = () => ({}), lookName = none, notifyRow = none, LOOKS = {};
 const film = { film: true, currentTime: 0, duration: 5, muted: false, addEventListener(n, f) { this.over = f; }, pause: none, remove: none }, uniVideo = () => film, uniHold = none;
@@ -663,7 +683,7 @@ func TestWebUniAgain(t *testing.T) {
 	webParts(t, []string{"const UNI_READ = ", "async function uniAgain(", "async function startUni("}, `
 let read = 0; const NODES = { Reader: class { read() { read++; return { media: [], people: [] }; } } }, b = { list: () => [] }, UNI = { Build: { open: async () => b } }, dbRun = async () => {};
 const none = () => {}, netStop = none, uniStop = none, setupStyles = none, setupAssets = async () => {}, applySkin = none, uniLangs = () => [], kvGet = async () => null, uniPrint = none, uniResume = none, tabTakes = none, openDb = async () => null, SC = {}, G = {}, UC = {}; let E;
-(async () => { const reads = []; for (const v of [2, 3, 4]) {
+(async () => { const reads = []; for (const v of [3, 4, 5]) {
   read = 0; const files = new Map([["uni/story.json", { name: "uni/story.json", blob: new Blob([JSON.stringify({ v, pkg: "garden", scene: "", game: { media: [], people: [] }, nodes: {}, lines: {} })]) }]]);
   for (const stored of [true, true, true]) await startUni(files, stored); reads.push(read === 0 ? "never" : read === 1 ? "once" : "often");
 } console.log(JSON.stringify(reads)); })();`, &got)

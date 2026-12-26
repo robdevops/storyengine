@@ -288,7 +288,7 @@ func TestPuzzles(t *testing.T) {
 // TestSoundWords: each of storyengine's own words for a scene's sounds is
 // there in every language, with what is put into it.
 func TestSoundWords(t *testing.T) {
-	all := map[string][]string{"any": anySound, "tape": tapeWords, "quote": quoteWords}
+	all := map[string][]string{"any": anySound, "tape": tapeWords, "quote": quoteWords, "code": codeWords}
 	maps.Copy(all, soundWords)
 	for k, l := range all {
 		if len(l) != len(spotLangs) || slices.Contains(l, "") {

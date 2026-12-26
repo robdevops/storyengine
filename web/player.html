@@ -16221,6 +16221,7 @@ const NODES = (() => {
       for (const n of this.b.list()) for (const o of this.objects(this.b.file(n))) {
         if (o.cls === "CharacterSheet") this.person(o);
         else if (o.cls === "CharacterRelatedPackageContainer") this.pack(o);
+        else if (o.cls === "TextGameInfoToSerialSaveStringHandler") { if (!g.code) this.code(o); }
         else if (o.cls === "GlobalSettingsScript") { if (!g.times || g.times.perTyping < 0.001) this.times(o); }
         else if (o.cls === "TPHC_UsernameContainer" || o.cls === "TPHC_MonthManipulatedContainer") {
           const v = this.decode(o), s = v && v.placeHolderTrigger; if (!s) continue;
@@ -16228,6 +16229,13 @@ const NODES = (() => {
         }
       }
       if (!g.times) { const z = { min: 0, max: 0 }; g.times = { typing: z, reading: z, action: z, reaction: z, perTyping: 0, perReading: 0, own: 0 }; }
+    }
+    // How the game makes the code it gives at the story's end, for the studio's next game: each fact a 1 or a 0, so many of them together a letter.
+    code(o) {
+      const v = this.decode(o), at = (p) => { const x = v && this.at(o.f, p); return x && this.decode(x); }, f = at(v && v.mainRemembers), l = at(v && v.serialStringMngr); if (!f || !l) return;
+      const c = { format: v.serializationFormat || "", size: l.possibilitiesToCover, facts: (f.toRemember || []).filter((x) => x.type).map((x) => [x.type, x.reference || ""]), letters: {} }, n = c.facts.length;
+      for (const x of l.possibilityConversionList || []) if (!c.letters["b" + x.poss]) c.letters["b" + x.poss] = String.fromCharCode(x.rep);
+      if (c.size >= 1 && c.size <= 16 && n && n <= 10000 && n % c.size === 0 && c.format.includes("{0}")) this.g.code = c;
     }
     times(o) {
       const v = this.decode(o), s = v && v.textSpeeds && v.textSpeeds[v.useableSpeed]; if (!s) return;
@@ -16423,7 +16431,7 @@ const NODES = (() => {
   /* ---------- the engine: a play of the graph, one chat a lane, each with a queue of its own ---------- */
   const LONG = 60000, STEPS = 20000, NAME = 30, PATIENCE = 3, FINISH = "CallFinalContactDecision", PLACES = { AddAndShowMapUpdateOverlay: false, OnlyAddMapUpdate: true, AddMapSpot: false };
   // the engine's own words, where the game's tables have none
-  const SAY = { group: "[group chat] ", hidden: "[private chat] ", level: "Mini-game skipped.", puzzle: "Puzzle skipped.", name: "Your name?", dial: "Type the number to call.", add: "Type the ID of the contact to add.", text: "Type your answer.",
+  const SAY = { group: "[group chat] ", hidden: "[private chat] ", level: "Mini-game skipped.", puzzle: "Puzzle skipped.", code: "Your code for the next game. Keep it safe:", name: "Your name?", dial: "Type the number to call.", add: "Type the ID of the contact to add.", text: "Type your answer.",
     wrong: "That isn't it.", again: "Answer again", skip: "Skip this puzzle", type: "Type an answer", look: "Look at item ", leave: "Go on", you: "you" };
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi)), mid = (s) => (s.min + s.max) / 2, ms = (x) => Math.trunc(clamp(x, 0, 1e6) * 1000), len = (s) => { let n = 0; for (const c of s) n++; return n; };
   const int = (s) => (/^[+-]?\d+$/.test(s) ? parseInt(s, 10) : NaN);
@@ -16448,7 +16456,7 @@ const NODES = (() => {
   class Engine {
     // o: {text(term), lang, now(): a Date, live: calls and videos are the page's to play, not lines}
     constructor(g, o) {
-      this.g = g; this.o = o; this.media = new Map(); this.asked = new Set();
+      this.g = g; this.o = o; this.media = new Map(); this.asked = new Set(g.code ? g.code.facts.filter((f) => f[0] === 2).map((f) => f[1]) : []);
       g.media.forEach((m, i) => { if (m.ref && !this.media.has(m.ref)) this.media.set(m.ref, i); });
       this.eps = g.episodes.map((ep) => {
         const e = { ...ep, chats: new Map() };
@@ -16540,7 +16548,7 @@ const NODES = (() => {
     next() { let p = null; for (const q of this.s.p) if (q.q.length && (!p || q.due < p.due)) p = q; return p; }
     // runs that node; true at the chapter's end
     step(p) {
-      this.now = Math.max(this.now, p.due);
+      this.now = Math.max(this.now, p.due); this.k = p.k; // (whose chat the end is in)
       if (this.run(p, p.q.shift())) return true;
       if (p.q.length && p.due <= this.now) p.due = this.now + this.cost(p);
       return false;
@@ -16558,9 +16566,17 @@ const NODES = (() => {
     }
     // the next chapter, after the end of this one; false after the last
     chapter() {
-      const s = this.s; if (s.e + 1 >= this.e.eps.length) { s.p = []; s.d = true; return false; }
+      const s = this.s; if (s.e + 1 >= this.e.eps.length) { this.giveCode(); s.p = []; s.d = true; return false; }
       this.s = { e: s.e + 1, n: s.n, b: s.b, r: s.r, on: false, p: [], l: {}, o: {}, i: "" }; this.ep = this.e.eps[this.s.e]; return true;
     }
+
+    // The game's code for what the play remembers, "" if it has none; anything not known here, purchases included, counts as 0.
+    code() {
+      const c = this.e.g.code; if (!c) return ""; let out = "", bits = "";
+      for (const [kind, ref] of c.facts) { bits += (kind === 1 ? this.has(ref) : kind === 2 ? this.has("\x02" + ref) : kind === 3 && /[Tt]rue/.test(ref)) ? "1" : "0"; if (bits.length === c.size) { out += c.letters["b" + bits] || ""; bits = ""; } }
+      return c.format.split("{0}").join(out);
+    }
+    giveCode() { const c = this.code(), t = c && this.ours(SAY.code) + "\n"; if (c) this.line(t + (c.includes("`") ? c : "`" + c + "`"), 0, { sys: true, k: this.k, words: t + c, code: c }); }
 
     // a line: its words as storyengine has them, and what it is, for the page
     line(text, typing, more) {
@@ -17805,7 +17821,7 @@ async function uniVideos(cands) {
   toast((cands.length === 1 ? "A video" : cands.length + " videos") + " added.", true); $("#start").hidden = true; uniShow();
 }
 
-const UNI_READ = 4; // how a game's story is read: one kept with less is read again
+const UNI_READ = 5; // how a game's story is read: one kept with less is read again
 // Reads the story of a game kept by an older page again, for what that one passed over; its places and numbers stay.
 async function uniAgain(files, st, b) {
   try {
@@ -17882,7 +17898,7 @@ function uniTick() {
     if (!p) { if (!P.offers().length && !P.s.d) { if (P.release(sideHeld())) { dirty = true; uniLines(); continue; } } break; }
     if (p.due > now || ++n > 5000) break;
     dirty = true; const end = P.step(p); uniLines();
-    if (end) { if (P.chapter()) { UC.S.s = P.s; P.begin(); uniChapter(); } else uniEnd(); }
+    if (end) { if (P.chapter()) { UC.S.s = P.s; P.begin(); uniChapter(); } else { uniLines(); uniEnd(); } }
   }
   if (dirty) uniKeep(); uniNews();
   const p = P.next(); uniDraw();
@@ -17899,7 +17915,7 @@ function uniLines() {
     if (x.glitch) { (S.cues || (S.cues = {}))[x.glitch.k] = x.glitch.sound; continue; }
     const k = (x.ev && x.ev.path >= 0 ? UC.E.key(P.ep, x.ev.path) : x.k) || "", e = { say: x.words == null ? "" : x.words, at: UC.from + x.at }; if (x.who != null && !x.sys) e.w = x.who;
     if (x.media) { e.m = UC.st.game.media.indexOf(x.media); if (x.profile == null && x.who >= 0 && !x.me) uniShelve({ w: x.who, m: e.m, sent: true }); sideGiven(e.m, e.at); }
-    if (x.pic) e.p = x.pic; if (x.me) e.me = 1;
+    if (x.pic) e.p = x.pic; if (x.me) e.me = 1; if (x.code) e.code = x.code;
     if (x.sys) e.v = x.call ? "call" : x.skip ? "skip" : x.wrong ? "wrong" : x.ev ? (x.ev.kind === "system" ? x.ev.arg : x.ev.kind) : "note";
     if (x.ev && x.ev.kind === "groupName") S.talk[k] = { ...S.talk[k], name: P.text(P.ep.names[x.ev.arg]) };
     if (x.profile != null) { uniProfile(x); continue; }
@@ -18119,6 +18135,8 @@ function uniBubble(k, log, i) {
   const kind = e.v ? (e.v === "missedCall" || e.v === "notDelivered" ? "specialEventRelated" : "eventRelated") : m && !(e.say && !e.p && m.kind !== "link" && m.kind !== "story") ? (e.me ? "playerMedia" : right ? "incognitoMedia" : "media") : e.me ? "playerText" : right ? "incognitoPartner" : "opponent";
   const c = ui.copy(V.bubbles, v[kind].prefab), set = (f, t) => ui.say(ui.ref(c, c.v[f]), t); uniWords(c.n);
   set("contentTarget", e.say); set("timeStamp", uniClock(e.at)); if (e.w >= 0) { const s = uniIcon(e.w), im = ui.ref(c, c.v.characterImageTarget); if (s && im) ui.put(im, s); }
+  // (a code in rows that fit, as it is written, whatever the game's own style makes of small letters)
+  if (e.code) { const t = ui.ref(c, c.v.contentTarget); if (t) { t.st = { ...ui.font(t), up: "none" }; ui.say(t, e.say.replace(e.code, () => e.code.replace(/.{21}(?=.)/g, "$&\n"))); const h = ui.fit(t, null)[1], l = c.n.get("LayoutElement"); c.n.want = [0, Math.max((l && l.v.m_PreferredHeight) || 0, 0) + h - h / ui.words(t).split("\n").length]; } c.n.tap = () => uniCopy(e.code); }
   if (e.v) { const w = { newContact: "chatAdd", newGroup: "chatAdd", add: "chatAdd", remove: "chatLeave", leave: "chatLeave", groupName: "chatNameChanged" }[e.v] || e.v; uniEvent(c, w); }
   if (m && kind.toLowerCase().includes("media")) {
     const as = { picture: "picture", profile: "picture", video: "video", audio: "audio", link: "link", links: "link" }[m.kind] || "note";
@@ -18166,6 +18184,16 @@ const chatOn = (on) => (on ? chatSay("on", "on") : chatSay("off", "off"));
 const uniNotify = (row, again) => { const r = notifyRow(); row(r.label + ": " + r.note[0].toLowerCase() + r.note.slice(1), "seg", [[r.label + ": " + chatOn(r.on), () => { r.set(!r.on); again(); }, r.on ? "on" : ""]]); };
 // (what was waited for can have come while the menu was open)
 function uniSkip() { const q = UC.P.next(); if (q) UC.from -= Math.max(0, q.due - uniNow()); }
+// The game's code for its studio's next one, once the story is over: to read, and to copy.
+const uniCode = () => (UC.P && UC.P.s.d ? UC.P.code() : "");
+async function uniCopy(text) {
+  try { await navigator.clipboard.writeText(text); } catch (e) { const t = el("textarea"); t.value = text; document.body.appendChild(t); t.select(); const ok = document.execCommand("copy"); t.remove(); if (!ok) return; }
+  toast(chatSay("copied", "Copied"), true);
+}
+function uniCodeRow(sh, row) {
+  const c = uniCode(); if (!c) return;
+  row(chatSay("code", "Your code for the next game. Keep it safe:"), "list", [[chatSay("copy", "Copy"), () => uniCopy(c)]]); const p = el("p", "code", c); p.style.overflowWrap = "anywhere"; sh.insertBefore(p, sh.lastChild);
+}
 function uniMenu() {
   if (UC.day) return dayMenu(); if (UC.plain) return UPM.settings();
   const sh = $("#sheet"); sh.textContent = ""; const now = UC.P.next(), wait = now && now.due - uniNow();
@@ -18174,7 +18202,7 @@ function uniMenu() {
   if (UC.langs.length > 1) row(chatSay("language", "Language"), "seg", UC.langs.map((l) => [uniLangName(l) + " (" + l + ")", async () => { closeMenu(); uniKeep(true); await uniStart(UC.S, l); uniKeep(); }, l === UC.lang ? "on" : ""]));
   row(chatSay("sound", "Audio"), "seg", [[chatSay("sound", "Sound") + ": " + chatOn(prefs.sound), () => { prefs.sound = !prefs.sound; savePrefs(); uniHush(); uniMenu(); }, prefs.sound ? "on" : ""],
     [chatSay("music", "Music") + ": " + chatOn(prefs.music), () => { prefs.music = !prefs.music; savePrefs(); uniTune(); uniMenu(); }, prefs.music ? "on" : ""]]);
-  uniThemeRow(row); uniNotify(row, uniMenu); if (Object.keys(UC.S.places).length && uniMapOf()) row(chatSay("map", "Map"), "list", [[chatSay("openMap", "Open the map"), () => { closeMenu(); uniMap(); }]]);
+  uniCodeRow(sh, row); uniThemeRow(row); uniNotify(row, uniMenu); if (Object.keys(UC.S.places).length && uniMapOf()) row(chatSay("map", "Map"), "list", [[chatSay("openMap", "Open the map"), () => { closeMenu(); uniMap(); }]]);
   sideRows(row);
   row(chatSay("files", "Game files"), "list", [[chatSay("other", "Load different files"), () => showStart("Drop the new game's package or story file. The current one stays until the new one loads.")],
     [chatSay("restart", "Reset progress"), async () => { closeMenu(); if (!(await confirmBox(chatSay("eraseAsk", "Erase all progress in this story and start again?"), chatSay("restartYes", "Reset"), chatSay("cancel", ""), true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); }, "danger"]]);
@@ -19941,6 +19969,9 @@ const CHATWORDS = (() => {
     // what a Unity chat game's story says by itself, where its own tables have no words
     level: ["Mini-game skipped.", "Minispiel übersprungen.", "Mini-jeu passé.", "Minijuego omitido.", "Minigioco saltato.", "Minijogo pulado.", "Minigame overgeslagen.", "Minigra pominięta.", "Minispelet hoppades över.", "Mini oyun atlandı.", "Мини-игра пропущена.", "Мінігру пропущено.", "ミニゲームをスキップしました", "미니게임을 건너뛰었어요.", "已跳过小游戏"],
     puzzle: ["Puzzle skipped.", "Rätsel übersprungen.", "Énigme passée.", "Acertijo omitido.", "Enigma saltato.", "Enigma pulado.", "Puzzel overgeslagen.", "Zagadka pominięta.", "Gåtan hoppades över.", "Bulmaca atlandı.", "Головоломка пропущена.", "Головоломку пропущено.", "謎解きをスキップしました", "퍼즐을 건너뛰었어요.", "已跳过谜题"],
+    code: ["Your code for the next game. Keep it safe:", "Dein Code für das nächste Spiel. Bewahre ihn gut auf:", "Ton code pour le prochain jeu. Conserve-le bien :", "Tu código para el próximo juego. Guárdalo bien:", "Il tuo codice per il prossimo gioco. Conservalo bene:", "Seu código para o próximo jogo. Guarde-o bem:", "Je code voor het volgende spel. Bewaar hem goed:", "Twój kod do następnej gry. Zachowaj go:", "Din kod till nästa spel. Spara den:", "Bir sonraki oyun için kodun. Onu iyi sakla:", "Ваш код для следующей игры. Сохраните его:", "Ваш код для наступної гри. Збережіть його:", "次のゲームで使うコードです。大切に保管してください：", "다음 게임에서 쓸 코드예요. 잘 보관하세요:", "这是下一部游戏要用的代码，请妥善保管："],
+    copy: ["Copy", "Kopieren", "Copier", "Copiar", "Copia", "Copiar", "Kopiëren", "Kopiuj", "Kopiera", "Kopyala", "Скопировать", "Скопіювати", "コピー", "복사", "复制"],
+    copied: ["Copied", "Kopiert", "Copié", "Copiado", "Copiato", "Copiado", "Gekopieerd", "Skopiowano", "Kopierad", "Kopyalandı", "Скопировано", "Скопійовано", "コピーしました", "복사했어요.", "已复制"],
     askName: ["Your name?", "Wie heißt du?", "Comment t’appelles-tu ?", "¿Cómo te llamas?", "Come ti chiami?", "Qual é o seu nome?", "Hoe heet je?", "Jak masz na imię?", "Vad heter du?", "Adın ne?", "Как вас зовут?", "Як вас звати?", "名前は？", "이름이 뭐예요?", "你叫什么名字？"],
     askDial: ["Type the number to call.", "Gib die Nummer ein, die du anrufen willst.", "Écris le numéro à appeler.", "Escribe el número al que quieres llamar.", "Scrivi il numero da chiamare.", "Digite o número para ligar.", "Typ het nummer dat je wilt bellen.", "Wpisz numer, pod który chcesz zadzwonić.", "Skriv numret du vill ringa.", "Aranacak numarayı yaz.", "Введите номер для звонка.", "Введіть номер для дзвінка.", "電話番号を入力", "전화할 번호를 입력하세요.", "输入要拨打的号码"],
     askAdd: ["Type the ID of the contact to add.", "Gib die ID des neuen Kontakts ein.", "Écris l’ID du contact à ajouter.", "Escribe el ID del contacto que quieres agregar.", "Scrivi l’ID del contatto da aggiungere.", "Digite o ID do contato para adicionar.", "Typ de ID van het nieuwe contact.", "Wpisz ID nowego kontaktu.", "Skriv den nya kontaktens ID.", "Eklenecek kişinin kimliğini yaz.", "Введите ID нового контакта.", "Введіть ID нового контакту.", "追加する連絡先のIDを入力", "추가할 연락처의 ID를 입력하세요.", "输入要添加的联系人ID"],
@@ -21707,6 +21738,7 @@ const UPM = {
     const p = UC.P.next(), wait = p ? p.due - uniNow() : 0;
     chatSettings({ sound: () => UC.snd.mute(!prefs.sound), more: [
       UC.langs.length > 1 ? [{ label: word("language"), value: uniLangName(UC.lang), page: { title: word("language"), groups: () => [UC.langs.map((l) => ({ label: uniLangName(l), picked: l === UC.lang, async pick() { uniKeep(true); await uniStart(UC.S, l); uniKeep(); } }))] } }] : [],
+      uniCode() ? [{ label: word("code"), note: uniCode() }, { label: word("copy"), act() { uniCopy(uniCode()); } }] : [],
       [...(wait > 20000 ? [{ label: word("skipWait"), act() { uniSkip(); PANEL.close(); uniTick(); } }] : []),
         { label: word("restart"), danger: true, async act() { if (!(await confirmBox(word("eraseAsk"), word("restartYes"), word("cancel"), true))) return; const l = UC.lang; await uniStart(null, l); uniKeep(true); } }],
     ] });

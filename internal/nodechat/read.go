@@ -261,6 +261,10 @@ func (r *reader) shared() {
 				if r.g.Online.Info == nil {
 					r.links(o)
 				}
+			case "TextGameInfoToSerialSaveStringHandler":
+				if r.g.Code == nil {
+					r.code(o)
+				}
 			case "GlobalSettingsScript":
 				if r.g.Times.PerTyping < 0.001 { // the first of the real ones: another is for tests, with next to no time
 					r.times(o)

@@ -2452,6 +2452,15 @@ app's own sound.
 | several cameras to look through | a choice of "View 1", 2…, each posting its video as often as it is picked, and "Go on"; the one the story waits for, or "Go on", ends it. On Telegram, one post whose video changes in place ([below](#cameras-in-one-post)) |
 | anything drawn, dragged, searched for in a picture or timed | passed, with the line "Puzzle skipped." |
 
+**A code for the next game.** A build can hold a table that turns what the
+player did into a code, to type into the makers' next game. The code is
+made from the play alone, with no server: each letter stands for a few
+yes-or-no facts: was this answer given, say. The table, the
+letters and the code's form are read from the build. The code is posted at
+the story's end, as text to copy. Something storyengine can't know, like
+whether anything was bought, counts as no. So does an answer given in a
+play begun before storyengine kept that answer.
+
 **Side scenes.** Some chapters have scenes with their own screens: a folder
 of recordings, a live stream, sound from afar. Such a scene isn't played in a chat, but what it shows when the story comes to
 it is posted there: its recordings, the sounds it plays once, and its

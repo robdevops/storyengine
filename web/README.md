@@ -1629,6 +1629,9 @@ package it needs are read from it.
   not fit the new one, so the player asks whether to start again or keep
   playing. If the game can't go on from it, it offers a fresh start; the
   save stays until one is chosen.
+- **The code for the next game**, where the package holds what it is made
+  from, comes at the story's end in the last chat; a tap copies it. After
+  that the player's menu shows it too, with *Copy*.
 - **Themes** are picked in the player's menu, by the names the game has
   for them: those of the game's list that are not marked premium and are
   offered in its shop. One changes the colours, pictures and settings of

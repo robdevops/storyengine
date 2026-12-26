@@ -92,6 +92,25 @@ func Sample() Build {
 	}
 }
 
+// WithCode is the Sample whose game gives a code at the end, of three
+// letters: "zz-KK" if the reader was glad to help, and "zz-qK" if not, as
+// no letter stands for the last three facts.
+func WithCode() Build {
+	b := Sample()
+	fact := func(kind int, ref string) Fields { return Fields{"type": kind, "reference": ref} }
+	seen := func(node string) Fields { return fact(2, node) }
+	n := len(b.Shared)
+	b.Shared = append(b.Shared,
+		Object{"MainRememberHolder", Fields{"toRemember": []Fields{
+			fact(1, "kind"), seen("1_n4"), fact(0, "nothing"), seen("1_n5"),
+			seen("2_n2"), fact(3, "isTrue"), fact(3, "paid"),
+			fact(1, "never"), seen("2_n4"), fact(3, "paid")}}},
+		Object{"BinaryListToStringManager", Fields{"possibilitiesToCover": 3, "possibilityConversionList": []Fields{
+			{"rep": 'K', "poss": "110"}, {"rep": 'q', "poss": "001"}, {"rep": 'x', "poss": "110"}}}},
+		Object{"TextGameInfoToSerialSaveStringHandler", Fields{"mainRemembers": Ref{Shared: n + 1}, "serialStringMngr": Ref{Shared: n + 2}, "serializationFormat": "zz-{0}"}})
+	return b
+}
+
 // Keys are the Sample's terms, and Texts their texts in each language.
 var (
 	Keys  = []string{"who/alice", "who/bob", "call/hello", "d1/key", "d1/hi", "d1/yes", "d1/no", "d1/wrong", "d1/kind", "d1/unkind", "d2/bye", "place/mill", "place/mill/said", "place/pond"}

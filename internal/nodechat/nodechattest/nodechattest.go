@@ -34,6 +34,7 @@ const (
 	kBool
 	kInt
 	kFloat
+	kChar   // a rune
 	kRef    // a reference to any object
 	kRefs   // a List of them
 	kStruct // a value of class to
@@ -179,6 +180,11 @@ var classes = []class{
 	{"PageHandler", "", fields(kRef, "turned")},
 	{"Words", "", slices.Concat(fields(kStr, "locaReference"), fields(kBool, "useTranslation"))},
 	{"Button", "", nil},
+	{"Fact", "-", slices.Concat(fields(kStr, "reference"), fields(kInt, "type"))},
+	{"MainRememberHolder", "", of(kList, "Fact", "toRemember")},
+	{"Letter", "-", slices.Concat(fields(kChar, "rep"), fields(kStr, "poss"))},
+	{"BinaryListToStringManager", "", slices.Concat(fields(kInt, "possibilitiesToCover"), of(kList, "Letter", "possibilityConversionList"))},
+	{"TextGameInfoToSerialSaveStringHandler", "", slices.Concat(fields(kRef, "mainRemembers", "serialStringMngr"), fields(kStr, "serializationFormat"))},
 }
 
 func find(name string) (int, class) {
@@ -240,6 +246,8 @@ func game() []byte {
 				typ = clrtest.I4
 			case kFloat:
 				typ = clrtest.R4
+			case kChar:
+				typ = clrtest.Char
 			case kRef:
 				typ = object
 			case kRefs:
@@ -286,7 +294,7 @@ const (
 	ClassCamera = "Camera"
 )
 
-// Fields are an object's values by field: a string, bool, int, float64,
+// Fields are an object's values by field: a string, bool, int, float64, rune,
 // Ref, []Ref, Fields or []Fields. One not given is empty.
 type Fields map[string]any
 
@@ -459,6 +467,9 @@ func write(w *unitytest.W, name string, v Fields, scene bool) {
 		case kFloat:
 			n, _ := x.(float64)
 			w.F32(float32(n))
+		case kChar:
+			c, _ := x.(rune)
+			w.U16(uint16(c)).Align()
 		case kRef:
 			r, _ := x.(Ref)
 			w.PPtr(r.ref(scene))
