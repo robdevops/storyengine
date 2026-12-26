@@ -4920,6 +4920,7 @@ function scnSize() {
 function scnFrame(ts) {
   SC.raf = requestAnimationFrame(scnFrame);
   if (!SC.on) return;
+  if (!$("#start").hidden) { SC.last = 0; return; } // (it stands still behind the start screen)
   const dt = SC.last ? Math.min(0.25, (ts - SC.last) / 1000) : 0;
   SC.last = ts;
   SC.clock += dt * 1000;

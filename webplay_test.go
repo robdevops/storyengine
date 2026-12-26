@@ -302,3 +302,16 @@ const o = shown[0].root.lis[button]; skdRun((x) => skdExec(x, o.cls, "onClick(" 
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+// TestWebSceneRests checks that a scene engine's game stands still behind the
+// start screen.
+func TestWebSceneRests(t *testing.T) {
+	const script = `
+SC.on = true; const out = []; for (const hidden of [true, false, true]) { $("#start").hidden = hidden; for (const at of [1000, 1100, 1200]) scnFrame(at + out.length * 1000); out.push(Math.round(SC.clock)); }
+return out;`
+	var got []int
+	webPage(t, "", script, &got)
+	if want := []int{200, 200, 400}; !slices.Equal(got, want) {
+		t.Errorf("the clock went to %v, want %v", got, want)
+	}
+}
