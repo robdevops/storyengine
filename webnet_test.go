@@ -276,7 +276,8 @@ console.log(JSON.stringify(inkTranslate(x.fix, x.parts, x.strs)));`, &got, file)
 // TestWebNetAlarms: an alarm a MonoGame game sets runs its receiver's own
 // code when it is due, with what was put in its intent, and the notification
 // that makes reaches the page. A later alarm for the same takes its place,
-// and one cancelled never comes.
+// and one cancelled never comes. What the alarms will show can be had ahead,
+// for the app, with none shown or lost.
 func TestWebNetAlarms(t *testing.T) {
 	ext := func(asm, ns, name string) clrtest.T {
 		return clrtest.Class(&clrtest.Ext{Asm: asm, Namespace: ns, Name: name})
@@ -306,7 +307,7 @@ func TestWebNetAlarms(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got map[string][]string
-	webNet(t, `
+	webNet(t, webCode(t, []string{"function netAhead("})+`
 const all = netAssemblies(new Uint8Array(require("fs").readFileSync(process.argv[2]))).map((f) => new CLR.Asm(f())), told = []; let $;
 const env = { files: new Map(), saveFile() {}, now: () => Date.now(), zone: () => 0, lang: "en", read: () => null, receive: (cls, ctx, i) => $.make(cls).OnReceive(ctx, i), notify: (id, n) => { told.push(n ? id + " " + n.title + ": " + n.text : "gone " + id); } };
 const O = netGame(env, netBase(env)); $ = netRun(all, O);
@@ -314,11 +315,14 @@ const make = (n, ...a) => { const o = new O[n](); if (o.ctor) o.ctor(...a); retu
 const pending = (id, words) => { const i = make("Android.Content.Intent", act, $.named("Garden.Bell")); i.PutExtra("number", id); i.PutExtra("words", words); return O["Android.App.PendingIntent"].GetBroadcast(act, id, i, 0); };
 const set = (id, words, ms) => clock.Set(0, BigInt(Date.now() + ms), pending(id, words));
 set(1, "Bob is at the gate.", 20); set(1, "Bob is at the door.", 40); set(2, "The kettle is on.", 60); set(3, "Nobody came.", 30); clock.Cancel(pending(3)); set(4, "Next week.", 7 * 864e5);
-setTimeout(() => { const left = [...O.$alarms.keys()]; notes.Cancel(1); O.$still(); console.log(JSON.stringify({ told, left, after: [...O.$alarms.keys()] })); }, 200);
+const NET = { O, dead: false }, hush = env.notify; env.notify = (id, n) => { if (NET.hear) NET.hear.push({ who: n.title, text: n.text }); else hush(id, n); };
+const ahead = netAhead().sort((a, b) => a.at - b.at).map((x) => Math.round((x.at - Date.now()) / 864e5) + " " + x.who + ": " + x.text);
+setTimeout(() => { const left = [...O.$alarms.keys()]; notes.Cancel(1); O.$still(); console.log(JSON.stringify({ told, ahead, left, after: [...O.$alarms.keys()] })); }, 200);
 `, &got, lib)
 	want := map[string][]string{
-		"told": {"1 Alice: Bob is at the door.", "2 Alice: The kettle is on.", "gone 1"},
-		"left": {"Garden.Bell 4"}, "after": {},
+		"told":  {"1 Alice: Bob is at the door.", "2 Alice: The kettle is on.", "gone 1"},
+		"ahead": {"0 Alice: Bob is at the door.", "0 Alice: The kettle is on.", "7 Alice: Next week."},
+		"left":  {"Garden.Bell 4"}, "after": {},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %q\nwant %q", got, want)

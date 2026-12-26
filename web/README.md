@@ -201,8 +201,9 @@ shown comes again only after the page has been in view; with the page
 closed there are none (see *Limitations*). The browser shows them at
 the app's times, day or night.
 
-- **In the mobile app** ([mobile/README.md](../mobile/README.md)) a chat
-  story's come with the app closed, too, and are on until turned off.
+- **In the mobile app** ([mobile/README.md](../mobile/README.md)) they
+  come with the app closed, too, from every kind of story and game, and
+  are on until turned off.
 - **One at a time.** Unlike the apps, once a notification has been shown
   no other is, whatever comes in, until the page has been in view again.
   Reminders are the exception: of a question left open, or after an

@@ -13345,7 +13345,7 @@ function refresh(opts) {
     const got = [];
     for (let i = G.shown; i < k; i++) {
       const n = seq[i];
-      if (typeName(n.type) === 'text' && alignOf(styleOf(n.styleKey || G.roles.def)) !== 'right' && !(n.pic !== undefined && !String(n.processedValue || '').trim())) got.push({ who: n.who || (G.appSpeakers && n.speaker) || null, text: n.processedValue });
+      if (notifiable(n)) got.push({ who: n.who || (G.appSpeakers && n.speaker) || null, text: n.processedValue });
     }
     notifyLines(got);
   }
@@ -13574,14 +13574,18 @@ function notifyShow(title, o, open) {
     if (!NT.warned) { NT.warned = true; toast(chatSay('noNotify', 'This browser shows no notifications from this page'), true); }
   }
 }
+// a line {who, text} as a notification has it
+const notifyNote = (x) => ({ title: oneLine(x.who || (G.app && G.app.skin && G.app.skin.label) || G.title || "Story"), body: notifyText(x.text) });
+// whether an engine's node n is a message to notify of: a text come in, not a picture alone
+const notifiable = (n) => typeName(n.type) === "text" && alignOf(styleOf(n.styleKey || G.roles.def)) !== "right" && !(n.pic !== undefined && !String(n.processedValue || "").trim());
 // lines just delivered while the page is hidden: [{who, text}]; reminder: shown even after another;
 // open: what a tap on it does, besides bringing the page up
 function notifyLines(items, reminder, open) {
-  if (APP && CS.on) return; // (told ahead: csAhead)
+  if (APP) return; // (told ahead: gameAhead)
   if ((NT.open && NT.here === null && !reminder) || !items.length || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
   const mode = notifyMode();
   if (mode === 'off') return;
-  items = items.map((x) => ({ title: oneLine(x.who || (G.app && G.app.skin && G.app.skin.label) || G.title || 'Story'), body: notifyText(x.text) })).filter((x) => x.body);
+  items = items.map(notifyNote).filter((x) => x.body);
   if (!items.length) return;
   const last = items[items.length - 1], sep = mode === 'separate', num = sep ? 1 : Math.min(items.length, 5); // (the apps count the four it lists and the new one)
   notifyShow(last.title + (num > 1 ? " (" + num + ")" : ""), { body: sep ? last.body : items.slice(-4).map((x) => x.body).join('\n'), icon: notifyIcon(), tag: 'story-' + G.gameId, renotify: true }, open);
@@ -15324,9 +15328,9 @@ function netGame(env, O) {
   const Ast = def(C + "Res.AssetManager", class extends JO { Open(p) { const b = env.read(p); if (!b) throw err("IO.FileNotFoundException", p); return new O.Stream(b); } OpenFd(p) { const b = env.read(p); if (!b) throw err("IO.FileNotFoundException", p); const f = new AFD(); f.p = p; f.n = b.length; return f; } });
   const Info = def(C + "PM.PackageItemInfo", class extends JO { LoadLabel() { return env.title || ""; } }), AI = def(C + "PM.ApplicationInfo", class extends Info {}); nop(C + "PM.PackageManager", [], JO);
   // its alarms: timers of the page's, each by the class and number of what it is for, which runs that class of the game's
-  const alarms = new Map(), drop = (p) => { if (p && alarms.has(p.key)) { clearTimeout(alarms.get(p.key)); alarms.delete(p.key); } };
-  const alarm = (at, p) => { drop(p); if (!p || !p.key) return; const left = Number(at) - env.now(); alarms.set(p.key, setTimeout(() => { if (left > 18e5) return alarm(at, p); alarms.delete(p.key); env.receive(p.intent.cls, act, p.intent); }, Math.max(0, Math.min(left, 18e5)))); };
-  O.$alarms = alarms; O.$still = () => { for (const t of alarms.values()) clearTimeout(t); alarms.clear(); };
+  const alarms = new Map(), drop = (p) => { if (p && alarms.has(p.key)) { clearTimeout(alarms.get(p.key).t); alarms.delete(p.key); } };
+  const alarm = (at, p) => { drop(p); if (!p || !p.key) return; const left = Number(at) - env.now(); alarms.set(p.key, { at: Number(at), intent: p.intent, t: setTimeout(() => { if (left > 18e5) return alarm(at, p); alarms.delete(p.key); env.receive(p.intent.cls, act, p.intent); }, Math.max(0, Math.min(left, 18e5))) }); };
+  O.$alarms = alarms; O.$still = () => { for (const x of alarms.values()) clearTimeout(x.t); alarms.clear(); }; O.$ring = (x) => env.receive(x.intent.cls, act, x.intent);
   const sys = { alarm: def(A + "App.AlarmManager", class extends JO { Cancel(p) { drop(p); } Set(k, at, p) { alarm(at, p); } }), notification: def(A + "App.NotificationManager", class extends JO { Cancel(id) { env.notify(id, null); } }), sensor: def(A + "Hardware.SensorManager", class extends JO { GetDefaultSensor() { return null; } RegisterListener() { return false; } UnregisterListener() {} }), vibrator: def(A + "OS.Vibrator", class extends JO { Vibrate(n) { if (navigator.vibrate) navigator.vibrate(Number(n)); } }) };
   const Ctx = def(C + "Context", class extends JO { get_ApplicationInfo() { return new AI(); } get_Assets() { return new Ast(); } get_PackageManager() { return null; } get_PackageName() { return ""; } get_Resources() { return new Rs(); } GetSystemService(n) { return sys[n] ? new sys[n]() : null; } StartActivity(i) { if (i && /^https?:/.test(i.u || "")) env.open(i.u); } });
   const view = new (nop(W + "View", ["set_SystemUiFlags"], JO))(), lp = new (nop(W + "WindowManagerLayoutParams", ["set_LayoutInDisplayCutoutMode"], JO))(), wn = new (def(W + "Window", class extends JO { AddFlags() {} get_Attributes() { return lp; } get_DecorView() { return view; } }))();
@@ -15742,6 +15746,7 @@ function netStart(lang) {
     receive(cls, ctx, intent) { try { NET.$.make(cls).OnReceive(ctx, intent); } catch (e) { console.error(e, e && e.msg); } },
     leave() { if (APP) APP.leave(); },
     notify(id, n) {
+      if (NET.hear) { if (n) NET.hear.push({ who: n.title, text: n.text }); return; } // (netAhead)
       if (!n) { if (NET.note && NET.note.id === id) { try { NET.note.n.close(); } catch (e) { /* gone */ } NET.note = null; } return; }
       const was = NT.open; notifyLines([{ who: n.title, text: n.text }], !!NET.note && NET.note.n === was); if (NT.open && NT.open !== was) NET.note = { id, n: NT.open };
     },
@@ -15798,6 +15803,11 @@ function netShow() {
   if (see === NET.shown || NET.dead) { if (!see) netKeep(true); return; }
   NET.shown = see;
   if (see) { NET.O.$reset(); netTry(() => netCall("OnResume")); } else { netTry(() => netCall("OnPause")); netDrain(); netKeep(true); }
+}
+// What the game's alarms will notify of, for gameAhead: each goes off now, and only what it would show is taken.
+function netAhead() {
+  if (NET.dead) return [];
+  return [...NET.O.$alarms.values()].flatMap((x) => { NET.hear = []; try { NET.O.$ring(x); return NET.hear.map((n) => ({ ...n, at: x.at })); } finally { NET.hear = null; } });
 }
 function netStop(again) {
   if (NET.on) { if (NET.shown && !NET.dead) { netTry(() => netCall("OnPause")); netDrain(); } netKeep(true); }
@@ -17895,16 +17905,33 @@ function uniLines() {
     if (x.profile != null) { uniProfile(x); continue; }
     if (!k) { (S.hold || (S.hold = [])).push(e); continue; } // (of no chat: put in the next that goes on)
     for (const h of S.hold || []) uniPut(k, h); S.hold = null;
-    uniPut(k, e); if (!UC.plain && document.hidden && e.at >= UC.opened && (x.call ? !x.dialled : !(e.v || e.me)) && !l.some((y) => y.skip && y.k === x.k)) (UC.news || (UC.news = [])).push({ k, e, w: x.who, call: x.call });
+    uniPut(k, e); if (!UC.plain && document.hidden && e.at >= UC.opened && uniTells(x, l)) (UC.news || (UC.news = [])).push({ k, e, w: x.who, call: x.call });
     if (x.call) { S.log[k][S.log[k].length - 1].m = UC.st.game.media.indexOf(x.call); if (!document.hidden && UC.V && UC.V.phone && Date.now() - e.at < 60000 && $("#start").hidden) uniCallStarts(x, k); }
   }
   if (P.lines.length) uniLines();
 }
+// Whether line x, come with the lines l, is one to notify of; and the words for a call.
+const uniTells = (x, l) => (x.call ? !x.dialled : !(x.sys || x.me)) && !l.some((y) => y.skip && y.k === x.k);
+function uniRinging(m) { const c = UC.V && UC.V.phone; return (c && uniText(m.kind === "video" ? c.v.videoPhonecallText : c.v.regularPhonecallText)) || "\u2026"; }
+// The next message or call to come, for gameAhead: the play goes on in a copy, which stands in for it meanwhile.
+function uniAhead() {
+  const own = UC.P, P = UC.E.play(structuredClone(own.s)); if (UC.call) return []; P.now = own.now; P.last = own.last; UC.P = P;
+  try {
+    for (let i = 0; i < 5000; i++) {
+      const p = P.next(); if (!p) { if (P.offers().length || P.s.d || !P.release(sideHeld())) return []; } else if (P.step(p)) { if (!P.chapter()) return []; P.begin(); }
+      const l = P.lines, x = l.find((y) => y.at !== undefined && y.status === undefined && !y.shelf && !y.place && !y.side && !y.glitch && y.profile == null && y.k && uniTells(y, l)); P.lines = []; if (!x) continue;
+      const e = { say: x.words == null ? "" : x.words, at: UC.from + x.at, w: x.who }; if (x.media || x.call) e.m = UC.st.game.media.indexOf(x.media || x.call); if (x.pic) e.p = x.pic; if (x.call) e.v = "call";
+      const by = uniName(x.who), title = uniTitle(x.k); if (!UC.plain) return [{ at: e.at, who: by || title, text: x.call ? uniRinging(x.call) : uniShort(e), chat: x.k }];
+      const text = CHATLOOK.brief(uniPlainLine(e)); if (text) return [{ at: e.at, who: title === "\u2026" ? by : title, text: (uniMany(x.k) ? by + ": " : "") + text, chat: x.k }];
+    }
+    return [];
+  } finally { UC.P = own; }
+}
 // The browser's notification of what has just come while the page was hidden: who wrote and what, as its own
 // note of a message has it, or who calls, with the game's own words for that. A click opens the chat.
 function uniNews() {
-  const all = UC.news || []; UC.news = null; if (!all.length) return; const { k, w } = all[all.length - 1], S = UC.S, was = NT.open, c = UC.V && UC.V.phone;
-  notifyLines(all.filter((x) => x.k === k && x.w === w).map((x) => ({ who: uniName(w) || uniTitle(k), text: x.call ? (c && uniText(x.call.kind === "video" ? c.v.videoPhonecallText : c.v.regularPhonecallText)) || "\u2026" : uniShort(x.e) })));
+  const all = UC.news || []; UC.news = null; if (!all.length) return; const { k, w } = all[all.length - 1], S = UC.S, was = NT.open;
+  notifyLines(all.filter((x) => x.k === k && x.w === w).map((x) => ({ who: uniName(w) || uniTitle(k), text: x.call ? uniRinging(x.call) : uniShort(x.e) })));
   const n = NT.open; if (n && n !== was) { const back = n.onclick; n.onclick = () => { back(); if (UC.on && UC.S === S && S.log[k] && !UC.call) { uniShut(true); uniOpen(k); } }; }
 }
 function uniPut(k, e) {
@@ -19242,11 +19269,17 @@ function dayTick() {
   if (!s.stop) { const t = P.times(), a = s.at + t.delay, m = [P.due(), a, a + t.idle].concat(t.delay ? [s.at + Math.min(2000, t.delay)] : []).filter((x) => x > now); next = Math.min(...m, a > now && !document.hidden ? now + 1000 : Infinity); }
   dayDraw(); dayOffer(); if (next < Infinity) UC.timer = setTimeout(dayTick, Math.max(15, Math.min(next - now + 5, 3600e3)));
 }
+// The next message to come, and the game's reminder of the choice after it, for gameAhead: played on in a copy.
+function dayAhead() {
+  const P = new DAYS.Play(UC.st.game, UC.term, structuredClone(UC.P.s)), s = P.s, out = []; P.live = UC.P.live;
+  for (let i = 0; i < 5000 && !s.stop; i++) { const at = P.due(), l = P.step(), text = l && DAYS.plain(l.text); if (text && !out.length) out.push({ at, who: dayWho(l), text }); }
+  const text = s.stop === "ask" && dayTerm("Others/NotiReminder"); if (text) out.push({ at: s.at + DAY_HELD, who: (UC.day.w && UC.day.w.who) || "", text }); return out;
+}
 // The player's offer of notifications, once for the game: at the first wait of a minute or more in view, as its switch is
-// in a menu few would look for; its button is the tap the browser asks its permission from.
+// in a menu few would look for; its button is the tap the browser asks its permission from. (In the app they are on.)
 function dayOffer() {
   const D = UC.day, w = D.w, s = UC.P.s, t = s.stop ? null : UC.P.times(); if (!t || s.at + t.delay - Date.now() < 60000 || document.hidden || !$("#start").hidden || !$("#menu").hidden || !$("#modalWrap").hidden || (w && ((w.tip && w.tip.on) || (D.splash && D.splash.on)))) return;
-  if ((prefs.notify && prefs.notify[G.gameId]) || !("Notification" in window) || Notification.permission === "denied" || D.offered) return; D.offered = true;
+  if (APP || (prefs.notify && prefs.notify[G.gameId]) || !("Notification" in window) || Notification.permission === "denied" || D.offered) return; D.offered = true;
   confirmBox("Get a notification when a message comes while this page is hidden?", "Notify me", "Not now").then((yes) => { if (UC.day === D) setNotifyMode(yes ? "grouped" : "off", yes); });
 }
 // how things stand: "away" (and how far through the wait), "typing", or "" for quiet
@@ -21533,7 +21566,7 @@ function csAgain(path) {
 }
 function csShow() { if (!CS.on) return; const away = !$("#start").hidden; CHATLOOK.hide(away); if (away) { clearTimeout(CS.timer); clearTimeout(CS.reminder); csSave(); } else { csMusic(); csRun(); } }
 addEventListener("pagehide", csSave);
-document.addEventListener("visibilitychange", () => { if (CS.on && $("#start").hidden) { if (!document.hidden) return csRun(); csSave(); if (APP) APP.ahead(notifyMode() === "off" ? [] : csAhead(), NT.here !== null); } });
+document.addEventListener("visibilitychange", () => { if (CS.on && $("#start").hidden) { if (!document.hidden) csRun(); else csSave(); } });
 // A message come to another chat than the open one, its balloon gone untouched: a notification, with the page in view,
 // until its chat is opened. One at a time, too, but the next to come while the page is away takes its place.
 function csMissed(c, m) {
@@ -21542,6 +21575,25 @@ function csMissed(c, m) {
 }
 // A notification tapped: its chat, once the lines due by now are in.
 function csGo(chat) { csRun(); if (CS.on && csChat(chat)) CHATLOOK.jump(chat); }
+function gameGo(chat) {
+  if (!UC.on) return csGo(chat); if (UC.day) return; uniTick(); if (!UC.S.log[chat] || UC.call) return;
+  if (UC.plain) CHATLOOK.jump(chat); else { uniShut(true); uniOpen(chat); }
+}
+// What the app is to notify of while it is away, whatever is played, as csAhead has it: the app shows it when it is due,
+// even closed. (Set last of all when the page is hidden, once the game is at rest: below.)
+function gameAhead() {
+  if (notifyMode() === "off" || !$("#start").hidden) return []; if (CS.on) return csAhead();
+  const l = NET.on ? netAhead() : UC.on ? (UC.day ? dayAhead() : uniAhead()) : E && G.started ? engineAhead() : [];
+  return l.map((x) => ({ at: Math.round(x.at), ...notifyNote(x), chat: x.chat || "" })).filter((x) => x.body).sort((a, b) => a.at - b.at);
+}
+// An engine's: its next message, and the reminders of the question the story stops at, or those after its ending.
+function engineAhead() {
+  if (G.scn && SC.paused) return []; const seq = E.getSequence() || [], last = seq[seq.length - 1], now = Date.now(); if (!last) return [];
+  const n = seq.find((x) => x.availableTime > now && notifiable(x)), out = n ? [{ at: n.availableTime, who: n.who || (G.appSpeakers && n.speaker) || null, text: n.processedValue }] : [], t = typeName(last.type);
+  if ((t === "choice" || t === "text_input") && last.input_value == null && last.availableTime != null) { const text = E.waitingText && E.waitingText(last); if (text) for (const x of E.remindAt || REMIND_AT) out.push({ at: last.availableTime + x, text }); }
+  if (t === "game_over" && E.endReminders) for (const x of E.endReminders() || []) out.push({ at: Math.max(now, last.availableTime || 0) + 2000 + x.after, text: x.text });
+  return out.filter((x) => x.at > now);
+}
 // What the app is to notify of while it is away, [{at, title, body, chat}] by time: the next message to come, and the
 // reminders of the question the story then stops at. The play is read ahead on a copy.
 function csAhead() {
@@ -21875,6 +21927,8 @@ document.addEventListener('visibilitychange', () => {
   if (E && $('#start').hidden) refresh();
 });
 
+if (APP) document.addEventListener("visibilitychange", () => { if (!document.hidden) return; let l = []; try { l = gameAhead(); } catch (e) { console.error(e); } if (l.length || $("#start").hidden) APP.ahead(l, NT.here !== null); });
+
 // The app's back button (mobile/app.js): closes what is on top, or goes back; false if there is nothing to.
 function appBack() {
   if (!$("#modalWrap").hidden) { const no = [...$("#modalBtns").children].find((b) => b.no); if (no) no.click(); return !!no; }
@@ -21888,7 +21942,7 @@ function appBack() {
   return false;
 }
 if (APP) APP.back = appBack;
-async function boot() { await bootStory(); tabSeen(); if (APP) APP.opened(csGo); } // (a tap that started the app waits for the story)
+async function boot() { await bootStory(); tabSeen(); if (APP) APP.opened(gameGo); } // (a tap that started the app waits for the story)
 async function bootStory() {
   // (reloaded with a screen of the app's open: back past the history entry its opening added)
   try { if (history.state && history.state.skScreen) history.back(); } catch (e) { /* no history here */ }

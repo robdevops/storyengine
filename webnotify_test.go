@@ -61,7 +61,7 @@ func webCode(t *testing.T, starts []string) string {
 
 // notifyParts are the player's shared notifications, and notifyStubs what
 // they use of the page.
-var notifyParts = []string{"const NT = ", "function notifyMode(", "function setNotifyMode(", "const notifyText = ", "function notifyShow(", "function notifyLines(", "function notifyClear("}
+var notifyParts = []string{"const NT = ", "function notifyMode(", "function setNotifyMode(", "const notifyText = ", "const notifyNote = ", "function notifyShow(", "function notifyLines(", "function notifyClear("}
 
 const notifyStubs = `
 const APP = null, prefs = {}, G = { gameId: "made up", app: null, title: null }, appNotifyRow = () => false, savePrefs = () => {}, notifyIcon = () => undefined, decodeEntities = (s) => s, oneLine = (s) => s, toast = () => {};
@@ -100,10 +100,79 @@ require("fs").writeSync(1, JSON.stringify(out));
 		"media": {"Alice: Alice sent something"}, "call": {"Bob: Incoming call"}, "video": {"Bob: Incoming video call"},
 		"dialled": {}, "rung": {"0"},
 	}
-	webParts(t, append([]string{"function uniLines(", "function uniNews(", "function uniPut("}, notifyParts...), script, &got)
+	webParts(t, append([]string{"function uniLines(", "const uniTells = ", "function uniRinging(", "function uniNews(", "function uniPut("}, notifyParts...), script, &got)
 	for k, w := range want {
 		if !reflect.DeepEqual(got[k], w) {
 			t.Errorf("%s: %q, want %q", k, got[k], w)
 		}
+	}
+}
+
+// aheadStubs are what gameAhead uses of the page, in the app.
+const aheadStubs = `
+const CS = { on: false }, NET = { on: false }, G = { started: true, title: "Tea" }, SC = { paused: false }, $ = () => ({ hidden: true }), oneLine = (s) => s, notifyText = (s) => s, REMIND_AT = [3600000, 82800000];
+const typeName = (t) => t, alignOf = (s) => s, styleOf = (k) => k, DAY_HELD = 25 * 60000; let mode = "grouped", UC = { on: false }, E = null; const notifyMode = () => mode;
+const now = 1e12; Date.now = () => now; const told = () => gameAhead().map((x) => [(x.at - now) / 60000, x.title, x.body, x.chat].join(" / "));
+`
+
+// TestWebEngineAhead checks what the app is told an engine's story will
+// notify of: its next line that is a message come in, and the reminders of
+// the question it stops at, or those after its ending that are still to come.
+func TestWebEngineAhead(t *testing.T) {
+	const script = aheadStubs + `
+const line = (min, text, more) => ({ type: "text", styleKey: "left", processedValue: text, availableTime: now + min * 60000, ...more }), out = {};
+const see = (seq, more) => { E = { getSequence: () => seq, ...more }; return told(); };
+const talk = [line(-1, "Hello."), line(5, "Mine.", { styleKey: "right" }), line(6, "", { pic: 1 }), line(20, "The gate is open.", { who: "Alice" }), line(21, "Come in.")], ask = { type: "choice", availableTime: now + 21 * 60000 }, waits = { waitingText: () => "Alice is waiting." };
+out.next = see(talk); out.ask = see([...talk, ask], waits); out.own = see([...talk, ask], { ...waits, remindAt: [60000] }); out.made = see([...talk, { ...ask, input_value: "x" }], waits);
+out.late = see([talk[0], { ...ask, availableTime: now - 2 * 3600000 }], waits); out.end = see([talk[0], { type: "game_over", availableTime: now - 5 }], { endReminders: () => [{ after: 58000, text: "Again?" }] });
+G.scn = true; SC.paused = true; out.paused = see(talk); G.scn = false; mode = "off"; out.off = see(talk);
+console.log(JSON.stringify(out));
+`
+	got, want := map[string][]string{}, map[string][]string{
+		"next": {"20 / Alice / The gate is open. / "},
+		"ask":  {"20 / Alice / The gate is open. / ", "81 / Tea / Alice is waiting. / ", "1401 / Tea / Alice is waiting. / "},
+		"own":  {"20 / Alice / The gate is open. / ", "22 / Tea / Alice is waiting. / "},
+		"made": {"20 / Alice / The gate is open. / "}, "late": {"1260 / Tea / Alice is waiting. / "}, "end": {"1 / Tea / Again? / "}, "paused": {}, "off": {},
+	}
+	webParts(t, []string{"function gameAhead(", "function engineAhead(", "const notifyNote = ", "const notifiable = "}, script, &got)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+// TestWebUniAhead checks what the app is told a Unity game will notify of:
+// the next message or call of a game of node components, read ahead on a
+// copy past what is the player's own, into the next chapter too, and none
+// where the player has to act; and of a game of days, the next message and
+// the reminder of the choice after it.
+func TestWebUniAhead(t *testing.T) {
+	const script = aheadStubs + `
+const uniName = (w) => ["Alice", "Bob"][w] || "", uniTitle = (k) => k, uniText = (t) => t, uniShort = (e) => e.say, sideHeld = () => null, ring = { kind: "call" };
+class Play {
+  constructor(s) { this.s = s; this.lines = []; this.now = 0; }
+  next() { return this.s.q.length ? this.s : null; } offers() { return this.s.ask ? [1] : []; } release() { return false; }
+  step() { const x = this.s.q.shift(); this.now = x.at; if (x.end) return true; this.lines.push(x); return false; }
+  chapter() { this.s = { q: this.s.later, later: [] }; return this.s.q.length > 0; } begin() {}
+}
+const play = (q, later) => { const s = { q, later: later || [] }, P = new Play(s); UC = { on: true, from: now, P, E: { play: (x) => new Play(x) }, S: { log: {} }, V: { phone: { v: { regularPhonecallText: "Incoming call" } } }, st: { game: { media: [ring] } } }; const l = told(); return UC.P === P && P.s === s && s.q === q ? l.concat(String(q.length)) : ["the play moved"]; };
+const say = (min, k, who, words, more) => ({ at: min * 60000, k, who, words, ...more }), out = {};
+out.next = play([say(1, "a", -1, "Mine.", { me: true }), { at: 2, status: 1, who: 0 }, say(3, "a", null, "Bob left.", { sys: true }), say(40, "b", 1, "Back soon."), say(41, "a", 0, "Hello.")]);
+out.call = play([say(9, "a", 0, "Call", { sys: true, call: ring, dialled: true }), say(10, "a", 0, "Call", { sys: true, call: ring })]);
+out.chapter = play([{ at: 1, end: true }], [say(30, "a", 0, "Morning.")]); out.over = play([{ at: 1, end: true }]); out.ask = play([]);
+const DAYS = { plain: (t) => t, Play: class {
+  constructor(g, tr, s) { this.s = s; } due() { return this.s.q[0][0] * 60000 + now; }
+  step() { const [at, text] = this.s.q.shift(); this.s.at = at * 60000 + now; if (!this.s.q.length) this.s.stop = this.s.then; return text ? { text } : null; }
+} }, dayWho = () => "Bob"; let words = "Are you there?"; const dayTerm = () => words;
+const day = (s) => { UC = { on: true, day: {}, P: { s }, st: { game: {} } }; const n = s.q.length, l = told(); return s.q.length === n ? l : ["the play moved"]; };
+out.day = day({ q: [[1, ""], [30, "Hi."], [31, "Tea?"]], then: "ask" }); out.held = day({ q: [], stop: "ask", at: now - 5 * 60000 }); out.dayEnd = day({ q: [[30, "Bye."]], then: "end" }); words = ""; out.none = day({ q: [], stop: "ask", at: now });
+console.log(JSON.stringify(out));
+`
+	got, want := map[string][]string{}, map[string][]string{
+		"next": {"40 / Bob / Back soon. / b", "5"}, "call": {"10 / Alice / Incoming call / a", "2"}, "chapter": {"30 / Alice / Morning. / a", "1"}, "over": {"1"}, "ask": {"0"},
+		"day": {"30 / Bob / Hi. / ", "56 / Tea / Are you there? / "}, "held": {"20 / Tea / Are you there? / "}, "dayEnd": {"30 / Bob / Bye. / "}, "none": {},
+	}
+	webParts(t, []string{"function gameAhead(", "function uniAhead(", "function dayAhead(", "const uniTells = ", "function uniRinging(", "const notifyNote = "}, script, &got)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %q\nwant %q", got, want)
 	}
 }
