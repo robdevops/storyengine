@@ -301,6 +301,7 @@ body.scn #chat, body.scn #live { display: block; }
 #uni { position: fixed; inset: 0; background: #000; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: none; text-size-adjust: none; }
 #uni .frame { position: absolute; top: 0; bottom: 0; left: 0; right: 0; margin: 0 auto; overflow: hidden; }
 #uni .u, #uni .g { position: absolute; box-sizing: border-box; pointer-events: none; scrollbar-width: none; }
+#uni .g { text-decoration: var(--line, none); }
 #uni .u::-webkit-scrollbar { display: none; }
 /* a side scene, over the chats */
 #uni .side { position: absolute; inset: 0; overflow: hidden; isolation: isolate; }
@@ -327,6 +328,7 @@ body.scn #chat, body.scn #live { display: block; }
 #uni { position: fixed; inset: 0; background: #000; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: none; text-size-adjust: none; }
 #uni .frame { position: absolute; top: 0; bottom: 0; left: 0; right: 0; margin: 0 auto; overflow: hidden; }
 #uni .u, #uni .g { position: absolute; box-sizing: border-box; pointer-events: none; scrollbar-width: none; }
+#uni .g { text-decoration: var(--line, none); }
 #uni .u::-webkit-scrollbar { display: none; }
 #uni .g { inset: 0; }
 #uni .t { flex: none; }
@@ -1244,6 +1246,8 @@ function el(tag, cls, text) {
 }
 const stripBom = (t) => (t.charCodeAt(0) === 0xFEFF ? t.slice(1) : t);
 const baseName = (p) => p.split(/[\\/]/).pop();
+// A dropped file's bytes, not the file: once it is changed on disk, the browser no longer reads it.
+const copyOf = (f) => async () => new Blob([await f.arrayBuffer()]);
 const extOf = (n) => { const m = /\.([^./\\]+)$/.exec(n); return m ? m[1].toLowerCase() : ''; };
 const stemOf = (n) => baseName(n).replace(/\.[^.]+$/, '');
 function fnv(str, h) {
@@ -1619,9 +1623,9 @@ async function gather(list, progress) {
       } catch (err) { throw new Error(bn + ': ' + err.message); }
       pkgs++;
     } else if (TWEE.includes(e)) {
-      cands.push({ name: authorTwee(bn), path: bn, size: f.size, cls: 'twee', depth: 0, pkg: '', get: async () => f });
+      cands.push({ name: authorTwee(bn), path: bn, size: f.size, cls: 'twee', depth: 0, pkg: '', get: copyOf(f) });
       own++;
-    } else if (e === 'json') cands.push({ name: 'fix~' + cands.length, path: bn, size: f.size, cls: 'fix', depth: 0, pkg: '', get: async () => f });
+    } else if (e === 'json') cands.push({ name: 'fix~' + cands.length, path: bn, size: f.size, cls: 'fix', depth: 0, pkg: '', get: copyOf(f) });
   }
   if (pkgs && own) throw new Error('Drop either a game\'s package or story files of your own, not both.');
   return cands;
@@ -16562,7 +16566,7 @@ const NODES = (() => {
       for (const k of this.e.g.marks) t = t.split(k).join(this.s.n || this.ours(SAY.you));
       for (const k of Object.keys(this.e.g.dates).sort().reverse()) if (t.includes(k)) { const d = this.e.o.now(), x = new Date(Date.UTC(d.getFullYear(), d.getMonth() + this.e.g.dates[k], 1)); t = t.split(k).join(String(x.getUTCMonth() + 1).padStart(2, "0") + "/" + x.getUTCFullYear()); }
       t = t.replace(/<sprite name="([0-9A-Za-z]+)[^">]*">/g, (m, n) => emoji(n)).replace(/[ \t]*<br *\/?>[ \t]*/g, "\n")
-        .replace(/<\/?(?:nobr|b|i|u|s|color|size|link|sprite|font|mark|align|indent|line-height|material|alpha|cspace|voffset|sub|sup|noparse|marking)(?:[= ][^>]*)?>/g, "");
+        .replace(/<\/?(?:nobr|b|i|u|s|color|#[0-9A-Fa-f]{3,8}|size|link|sprite|font|mark|align|indent|line-height|material|alpha|cspace|voffset|sub|sup|noparse|marking)(?:[= ][^>]*)?>/g, "");
       return t.replace(/[ \t]+/g, " ").trim();
     }
     format(term, ours, ...args) { let t = this.clean(this.e.o.text(term) || this.ours(ours)); args.forEach((a, i) => { t = t.split("{" + i + "}").join(a); }); return t; }
@@ -17563,7 +17567,7 @@ const SIDE = (() => {
       const v = t.v, scale = /ScaleTweener$/.test(t.cls), on = this.ref(t, v.targetGroup || v.targetRenderer || v.targetRect || v.targetAudioSource), n = this.node(on); if (!n || /PosTweener|RotTweener/.test(t.cls)) return;
       const k = scale ? "scale" : "fade", num = (x) => (typeof x === "object" && x ? x.x : x), a = num(v[k + "DefaultValue"]) || 0, b = num(v[k + "TargetValue"]) || 0, back = both || (v[k + "LoopType"] === 1 && times % 2 === 0), last = times < 0 || back ? a : b;
       if (/Audio/.test(t.cls)) { this.tell("sound", on, "to", last, v.fadeSpeed); return; }
-      if (scale) n.sc = [last, last]; else this.paint(on.cls === "CanvasGroup" ? n : on, last); this.tell("blink", n, { what: scale ? "scale" : "opacity", a, b, secs: v[k + "Speed"] || 0, wait: v[k + "Delay"] || 0, times: both ? 2 : times }); this.tell("stale");
+      if (v.changeInteractableAfterFade && times >= 0) on.off = !last; if (scale) n.sc = [last, last]; else this.paint(on.cls === "CanvasGroup" ? n : on, last); this.tell("blink", n, { what: scale ? "scale" : "opacity", a, b, secs: v[k + "Speed"] || 0, wait: v[k + "Delay"] || 0, times: both ? 2 : times }); this.tell("stale");
     }
     // Steps one after the other, each with an event at its start and at its end.
     steps(t) { const l = t.v.sequenceItems || [], go = (i) => { const x = l[i], e = (x && x.onStartNEnd) || {}; if (!x) return; this.run(t, e.firstUseableEvent); this.after(t, x.duration, () => { this.run(t, e.secondUseableEvent); go(i + 1); }); }; go(0); }
@@ -17629,7 +17633,7 @@ const SIDE = (() => {
     FillTextTarget: (w, t, a) => put(w, t, fill(texts(w, t), a == null ? "" : a)), FillTextTargetWithExpliciteTerm: (w, t, a) => put(w, t, w.tell("text", a)), FillLocalizedTextTargetWithAdditionalLocRef: (w, t, a) => put(w, t, fill(texts(w, t), w.tell("text", a))),
     UseTypeWritingTextTween: (w, t) => { put(w, t, w.tell("text", t.v.locaReference)); w.active(w.node(w.ref(t, t.v.textTarget)), true); },
     SetParent: (w, t, a) => w.move(w.node(t), a && a.from ? null : w.node(a)), ApplyFrom: (w, t, a) => { const n = w.node(w.ref(t, t.v.rectTransTarget)), to = a && a.v && w.node(w.ref(a, a.v.rectTransTarget)); if (n && to) { place(n, to); w.tell("stale"); } },
-    CallButtonClickViaScript: (w, t, a) => { if (a && a.v) w.run(a, a.v.m_OnClick); },
+    CallButtonClickViaScript: (w, t, a) => { if (!a || !a.v) return; if (!list(a.v.m_OnClick).length && a.n && a.n.tap) a.n.tap(); else w.run(a, a.v.m_OnClick); },
     Play: (w, t) => w.tell("sound", t, "play"), Pause: (w, t) => w.tell("sound", t, "pause"), Stop: (w, t) => w.tell("sound", t, "stop"), TryPlayAudioSource: (w, t, a) => w.tell("sound", a, "play"), CallSoundEffect: (w, t) => w.tell("effect", t),
 
     set_CommunicationHelp: (w, t, a) => { t.help = a; w.tell("helped", t, a); }, CallTransmission: (w, t, a) => { if (a) w.transmit(t, a); }, ContactLinkedString: pass("string"), ContactLinkedInt: pass("int"), ContactLinkedBool: pass("bool"), ContactLinkedUnityObject: pass("object"),
@@ -18005,7 +18009,9 @@ function uniTitle(k) { const q = uniTalk(k); return q.name || (q.h ? uniMembers(
 const uniIn = (k) => [...new Set([...(uniTalk(k).all || []), ...(uniTalk(k).h ? [] : uniTalk(k).said || [])])].filter((w) => w >= 0);
 const uniMembers = (k) => uniIn(k).map(uniName).filter(Boolean).join(", ");
 const uniOffers = () => { const o = UC.P.offers(); return o; };
-const uniUnread = (k) => (UC.S.log[k] || []).slice(UC.S.read[k] || 0).filter((e) => !e.me).length;
+// Whether chat k is only a line of the story with nobody on it: nothing said there and nothing to answer.
+const uniNobody = (k) => uniTitle(k) === "\u2026" && !(UC.S.log[k] || []).some((e) => !e.v) && !uniOffers().some((o) => o.p.k === k);
+const uniUnread = (k) => (uniNobody(k) ? [] : UC.S.log[k] || []).slice(UC.S.read[k] || 0).filter((e) => !e.me).length;
 const uniTyping = (k) => { const p = UC.P.s.p.find((q) => q.k === k); if (!p || !p.q.length) return -1; const n = UC.P.node(p.q[0].n), t = uniNow(); if (n.kind !== "chat" || n.who < 0) return -1; return t >= p.due - UC.P.times(p, n)[1] ? n.who : -1; };
 
 function uniDraw() {
@@ -18031,7 +18037,7 @@ function uniState(w) { const s = UC.S.state[w]; return s || ""; }
 
 // The chats, the one with the newest message first.
 function uniList() {
-  const { ui, V, S } = UC, home = uniHome(V.rows, "single"), had = home.rows || (home.rows = new Map()), names = Object.keys(S.log).filter((k) => S.log[k].length).sort((a, b) => S.log[b][S.log[b].length - 1].at - S.log[a][S.log[a].length - 1].at);
+  const { ui, V, S } = UC, home = uniHome(V.rows, "single"), had = home.rows || (home.rows = new Map()), names = Object.keys(S.log).filter((k) => S.log[k].length && !uniNobody(k)).sort((a, b) => S.log[b][S.log[b].length - 1].at - S.log[a][S.log[a].length - 1].at);
   for (const [k, c] of had) if (!names.includes(k)) { c.n.drop(); had.delete(k); }
   const waits = new Set(uniOffers().map((o) => o.p.k));
   names.forEach((k, i) => {
@@ -18043,7 +18049,7 @@ function uniList() {
     const who = kind === "single" ? [q.w] : uniIn(k); (c.v.profilePicsTargets || []).forEach((p, j) => { const im = ui.ref(c, p); if (!im) return; if (who[j] == null || who[j] < 0) { if (j) im.n.show(false); return; } im.n.show(true); const s = uniIcon(who[j]); if (s && im.pw !== s[1].id) { im.pw = s[1].id; ui.put(im, s); } });
   });
 }
-const uniShort = (e) => (e.say && !(e.m >= 0 && UC.st.game.media[e.m].kind === "story") ? e.say : e.m >= 0 ? uniText("Scripted/SendMediaText").replace(/\{0[^}]*\}/, uniName(e.w)) || "\u2026" : e.say || "").split("\n")[0];
+const uniShort = (e) => (e.say && !(e.m >= 0 && UC.st.game.media[e.m].kind === "story") ? e.say : e.m >= 0 ? uniText("Scripted/SendMediaText").replace(/\{0[^}]*\}/, () => (e.me ? UC.P.s.n || UC.P.ours(NODES.SAY.you) : uniName(e.w))) || "\u2026" : e.say || "").split("\n")[0];
 // Where the copies of a kind go: where the scene has the one they are made from.
 function uniHome(pool, kind) { const c = UC.ui.ref(pool, pool.v[kind].prefab), h = c.n.up; if (h.base === undefined) { for (const k of h.kids) k.on = false; h.base = h.kids.length; } return h; }
 function uniOpen(k) { UC.view = { at: "chat", k }; UC.answers = false; UC.S.read[k] = (UC.S.log[k] || []).length; if (UC.note && UC.note.k === k) UC.note = null; UC.more = 60; uniKeep(); uniDraw(); }
@@ -18353,14 +18359,14 @@ function uniStoreCard(O, D, s, p) {
 function uniLook(e, m) {
   const { ui, V } = UC, c = V.media; if (!c) return; uniShut(true);
   if (m && m.kind !== "picture" && m.kind !== "profile" && m.kind !== "video") {
-    const t = UC.P.written(m); if (!t) return; const s = ui.node(c, c.v.storyCanvas), head = UC.P.text(m.title) || t.split("\n")[0]; ui.say(ui.ref(c, c.v.headerText), head); ui.say(ui.ref(c, c.v.storyContent), t.startsWith(head + "\n") ? t.slice(head.length + 1) : t); uniOn(s); UC.look = { n: s }; return;
+    const t = UC.P.written(m); if (!t) return; const s = ui.node(c, c.v.storyCanvas), head = UC.P.text(m.title) || t.split("\n")[0]; ui.say(ui.ref(c, c.v.headerText), head); ui.say(ui.ref(c, c.v.storyContent), t.startsWith(head + "\n") ? t.slice(head.length + 1) : t); s.extra = "pointer-events:auto"; uniOn(s); UC.look = { n: s }; return;
   }
   const n = ui.node(c, c.v.watchingCanvas), im = ui.ref(c, c.v.pictureTarget), vt = ui.node(c, c.v.videoTarget), bg = ui.node(c, c.v.videoTargetBackground), l = (UC.look = { n });
   const file = m && m.kind === "video" ? uniVideo(UC.E.fileOf(m)) : null, s = uniPic(e.p); if (!file && !s) { if (m && m.kind === "video") { uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); const f = UC.E.fileOf(m); if ((f.said || []).length) { if (UC.voice) UC.voice.x.stop(); UC.voice = { r: null, show() {}, x: uniSpeak({ ...f, sound: null }, {}) }; } } return; }
   if (im) { im.v.m_PreserveAspect = true; im.n.show(!file && !!s); if (s) ui.put(im, s); } if (vt) vt.show(!!file); if (bg) bg.show(!!file);
   if (file && vt) { uniHold(vt, file); l.v = file; l.x = uniSpeak(UC.E.fileOf(m), { own: file, done: () => {} }); }
   else if (m && m.kind === "video") { uniTell("This video is not in the package. A .zip of the media folder the game downloads, dropped on the start screen, adds it."); const f = UC.E.fileOf(m); if ((f.said || []).length) l.x = uniSpeak({ ...f, sound: null }, {}); }
-  uniOn(n); if (vt) vt.show(!!file);
+  n.extra = "pointer-events:auto"; uniOn(n); if (vt) vt.show(!!file); // (a tap on it is not one on the chat under it)
 }
 function uniHold(n, v) { const g = n.comps.find((c) => c.cls === "RawImage" || c.cls === "Image"); if (g) g.on = false; n.holds = v; v.playsInline = true; v.muted = !prefs.sound; v.controls = true; const p = v.play(); if (p) p.catch(() => {}); UC.ui.stale(); }
 function uniShut(quiet) { const l = UC.look; if (!l) return; UC.look = null; if (l.x) l.x.stop(); if (l.v) { l.v.pause(); l.v.remove(); const c = UC.V.media, n = UC.ui.node(c, c.v.videoTarget); if (n) n.holds = null; } l.n.show(false); if (!quiet) uniDraw(); }
@@ -18798,7 +18804,7 @@ const sideFile = (c) => (c && c.v ? UC.E.fileOf({ files: new NODES.Reader(UC.b, 
 function sideFiles(A, m) {
   const { ui, w } = A, l = m.v.possTargetLibrary || [], V = UC.V.subs, two = (e, first) => w.run(m, (e || {})[first ? "firstUseableEvent" : "secondUseableEvent"]); let n = 0, at = 0, x = null, held = false;
   const button = (k, yes) => { const b = m.v[k + "FileBtn"], g = b && w.ref(m, b.targetButtonFunctionality); if (g) w.event(g, yes); if (b) two(b.extraEnableHelp, yes); };
-  const look = () => { const on = !!x && !held; button("last", at > 0); button("next", at < n - 1); button("play", !on); button("stop", !!x); button("pause", on); l.forEach((q, i) => { const t = w.ref(m, q.targetTMPText); if (t) sideStyle(A, t.n, "now", i === at ? "text-decoration:underline" : ""); }); };
+  const look = () => { const on = !!x && !held; button("last", at > 0); button("next", at < n - 1); button("play", !on); button("stop", !!x); button("pause", on); l.forEach((q, i) => { const t = w.ref(m, q.targetTMPText); if (t) sideStyle(A, t.n, "now", i === at ? "--line:underline" : ""); }); };
   const stop = () => { if (x) { x.stop(); x = null; two(m.v.onPlayPauseExtra, false); } held = false; };
   const open = (k) => { for (let i = n; i < Math.min(k, l.length); i++) { const g = w.ref(m, l[i].isAllowedCanvasGrp); if (g) w.blink(g, 1); } n = Math.max(n, Math.min(k, l.length)); look(); };
   for (const q of l) { const t = w.ref(m, q.targetTMPText); if (t) ui.say(t, uniText(q.targetName)); }
@@ -18914,7 +18920,8 @@ function sidePhone(A, m) {
   const { ui, w } = A, { does } = A, S = A.saves, key = m.v.savedStateReference, of = (c, k) => (c && c.v[k] ? A.ref(c, c.v[k]) : null), two = (c, ev, yes) => { if (ev) w.run(c, yes ? ev.firstUseableEvent : ev.secondUseableEvent); };
   sideFilms(A);
   const say = (c, k, t) => { const x = of(c, k); if (x) ui.say(x, t || ""); }, show = (c, k, yes) => { const n = c.v[k] && ui.node(c, c.v[k]); if (n) w.active(n, yes); }, call = (t, name, a) => { if (t) w.call(t, name, a); };
-  const person = (c, k) => { const t = of(c, k); return t && t.v ? UC.st.game.people.findIndex((p) => p.ref === t.v.yedName) : -1; };
+  const person = (c, k) => { // (the last, as sideTalk has it: one can be listed twice)
+    const t = of(c, k); return t && t.v ? UC.st.game.people.findLastIndex((p) => p.ref === t.v.yedName) : -1; };
 
   /* its screens */
   const block = of(m, "transitionHelper"), apps = (m.v.canvasReferences || []).map((p) => ui.ref(m, p)).filter(Boolean), start = { app: "", first: m.v.initialAppReference }; let app = null, linked = false;
@@ -18985,7 +18992,7 @@ function sidePhone(A, m) {
     AddNewNumber: (q, t, s) => { const g = of(t, "dialCanvasGroup"); if ((g && g.off) || (t.said || "").length >= 4) return; t.said = (t.said || "") + s; const full = t.said.length === 4; pin(t, !full); if (full) { const r = of(t, "onPinEntered"); if (r) w.hard(r, t.tries); } },
     EnableWithStringRef: (q, t, s) => note(t, (x) => x.reference === s, true), DisableWithStringRef: (q, t, s) => note(t, (x) => x.reference === s, false), DisableWithGameObjectRef: (q, t, n) => note(t, (x) => ui.node(t, x.gameObjectTarget) === w.node(n), false),
     OnEnablingRelatedCanvas: (q, t, yes) => { const c = of(t, "dropDownMenu"); if (!yes && c && c.go) c.go(false); }, HandleGenericOnEnableViaOpenState: (q, t, g) => { if (g && g.v) w.event(g, !!t.open); }, HandleGOEViaOpenState: (q, t, g) => { if (g && g.v) w.event(g, !!t.open); }, TryCallForceRebuildViaPointerEvent: () => ui.stale(),
-    EnableAppReveal: (q, t, yes) => { if (yes) { const [im, name, from, word] = ["appImageTarget", "appNameTarget", "appIcon2CopyFrom", "appName2CopyFrom"].map((k) => of(t, k)); if (im && from && im !== from) { im.v.m_Sprite = from.v.m_Sprite; im.pic = from.pic; } if (name && word) ui.say(name, ui.words(word)); } two(t, t.v.onActivation, yes); },
+    EnableAppReveal: (q, t, yes) => { if (yes) { const [im, name] = ["appImageTarget", "appNameTarget"].map((k) => of(t, k)), [from, word] = [["appImageChildId", "Image"], ["appNameChildId", "TextMeshProUGUI"]].map(([k, cls]) => { const n = t.n.up && t.n.up.kids[t.v[k]]; return n && n.get(cls); }); if (im && from) { im.v.m_Sprite = from.v.m_Sprite; im.pic = from.pic; } if (name && word) ui.say(name, ui.words(word)); } two(t, t.v.onActivation, yes); },
     StartTheSequence: (q, t) => { if (t.runs) return; t.runs = true; two(t, t.v.onRevealAnimPlays, true); const x = t.v, n = ui.node(t, x.mainRectTarget), s = (x.firstSeqTime + x.transitionSeq1ToSeq2Time + x.secondSeqTime + x.transitionSeq2toSeq3Time + x.thirdSeqTime) * (x.wholeSequenceTimeModifier || 1); if (n) sideBlink(A, n, { what: "scale", a: 1, b: 11 / 10, secs: s / 8, wait: x.wholeSequenceDelay, times: 8 }); w.after(t, x.wholeSequenceDelay + s, () => { t.runs = false; two(t, x.onRevealAnimPlays, false); }); },
 
     /* dates, films, and the map */
@@ -21262,7 +21269,7 @@ async function chatGather(list, progress) {
       if (entries.some((en) => en.name === "AndroidManifest.xml" || en.name === "Info.plist" || /^Payload\//.test(en.name) || (extOf(en.name) !== "zip" && PACKAGE.includes(extOf(en.name))))) return null;
       for (const en of entries) if (!/[\\/]$/.test(en.name)) all.push({ path: stemOf(path) + "/" + en.name, size: en.uncomp, get: () => extractZip(en) });
     } else if (PACKAGE.includes(e)) return null;
-    else all.push({ path, size: it.file.size, get: async () => it.file });
+    else all.push({ path, size: it.file.size, get: copyOf(it.file) });
   }
   all = all.filter((f) => !/(^|\/)(\.|__MACOSX\/)/.test(f.path));
   const dirs = new Map(), dirOf = (p) => p.slice(0, Math.max(0, p.lastIndexOf("/")));
@@ -21284,11 +21291,12 @@ async function chatGather(list, progress) {
   }
   const titled = (x) => { try { return x.s.langs[0].make().title || x.s.title; } catch (e) { return x.s.title; } };
   let x = found[0]; if (found.length > 1) x = found[await ask(chatGuess("whichStory"), found.map((y, i) => ({ label: titled(y), value: i })))];
-  const files = new Map(), names = new Set(x.s.langs.map((v) => v.name)), under = x.dir ? x.dir + "/" : "", media = under + "media/";
+  const files = new Map(), names = new Set(x.s.langs.map((v) => v.name)), under = x.dir ? x.dir + "/" : "", below = (f) => (f.path.startsWith(under) && /^media\/(.+)$/i.exec(f.path.slice(under.length)) || [])[1];
   for (const f of x.fs) { const n = baseName(f.path); if (names.has(n)) await keep(files, "cst/" + n, f); }
   // its media: of its folder, only what is in the folder media, as storyengine, and the style sheet; files dropped loose are taken too
-  const last = (f) => dirOf(f.path) + "/" === media; // (so that media's own come before others of the name)
-  for (const f of all.sort((a, b) => last(a) - last(b))) { const e = extOf(f.path); if (!Object.values(CHAT_MEDIA).flat().includes(e)) continue; if (last(f) || f.path === under + SHEET || (!x.dir && !f.path.includes("/"))) await keep(files, "cst/media/" + baseName(f.path), f); }
+  // (under the name below media, whatever the case of that, as storyengine finds it)
+  const last = (f) => (below(f) ? 1 + f.path.startsWith(under + "media/") : 0); // (so that media's own come before others of the name)
+  for (const f of all.sort((a, b) => last(a) - last(b))) { const e = extOf(f.path); if (!Object.values(CHAT_MEDIA).flat().includes(e)) continue; const n = below(f) || (f.path.toLowerCase() === (under + SHEET).toLowerCase() || (!x.dir && !f.path.includes("/")) ? baseName(f.path) : ""); if (n) await keep(files, "cst/media/" + (n.toLowerCase() === SHEET ? SHEET : n), f); }
   for (const n of notes) toast(n, true);
   return files;
 }
@@ -21347,8 +21355,11 @@ async function startChat(files, stored) {
     catch (e) { try { await dbRun("files", "readwrite", (d) => { d.clear(); }); } catch (e2) { /* ignore */ } toast(word("notKept"), true); }
   }
 }
-// A media file by the name the story has it by, or its own copy for the language played, FILE_XX.png.
-function csMedia(name) { const i = name.lastIndexOf("."), of = (c) => c && CS.media.get(name.slice(0, i) + "_" + c + name.slice(i)); return (i > 0 && (of(CS.raw) || of(CS.code))) || CS.media.get(name) || null; }
+// A media file by the name the story has it by, whatever its case, or its own copy for the language played, FILE_XX.png.
+function csMedia(name) {
+  const has = (n) => CS.media.get(n) || CS.media.get([...CS.media.keys()].find((k) => k.toLowerCase() === n.toLowerCase())), i = name.lastIndexOf("."), of = (c) => c && has(name.slice(0, i) + "_" + c + name.slice(i));
+  return (i > 0 && (of(CS.raw) || of(CS.code))) || has(name) || null;
+}
 const csDelays = () => { const p = prefs.delays && prefs.delays[G.gameId]; return p == null ? !CS.S.skip : p; };
 
 /* the play */
@@ -21592,7 +21603,7 @@ function uniPlainCame(k, e) {
 }
 const UPM = {
   get title() { return word("chats"); }, get lang() { return UC.lang; }, day: "", get read() { return UC.S.read; }, wait: null, end: null, countdown: false,
-  get chats() { return Object.keys(UC.S.log).map((k) => ({ id: k, title: uniTitle(k), group: !!uniMany(k), people: uniMany(k) ? uniIn(k).map(uniName) : [uniName(uniTalk(k).w)], state: uniMany(k) ? "" : uniText(uniState(uniTalk(k).w)) })).sort((a, b) => { const at = (c) => { const l = UC.S.log[c.id]; return l.length ? l[l.length - 1].at : 0; }; return at(b) - at(a); }); },
+  get chats() { return Object.keys(UC.S.log).filter((k) => !uniNobody(k)).map((k) => ({ id: k, title: uniTitle(k), group: !!uniMany(k), people: uniMany(k) ? uniIn(k).map(uniName) : [uniName(uniTalk(k).w)], state: uniMany(k) ? "" : uniText(uniState(uniTalk(k).w)) })).sort((a, b) => { const at = (c) => { const l = UC.S.log[c.id]; return l.length ? l[l.length - 1].at : 0; }; return at(b) - at(a); }); },
   // (every entry is counted, as what was read is a number of entries; one with nothing to show is hidden)
   log: (k) => (UC.S.log[k] || []).map(uniPlainLine),
   get typing() { const out = {}; for (const k of Object.keys(UC.S.log)) { const w = uniTyping(k); if (w >= 0) out[k] = uniName(w); } return out; },
@@ -21706,6 +21717,7 @@ function bindStart() {
   window.addEventListener('drop', (e) => { if (!drop.contains(e.target)) e.preventDefault(); });
   for (const id of ['pickArchive', 'pickFiles', 'pickFolder']) {
     const inp = $('#' + id);
+    if (APP) inp.removeAttribute('accept'); // (a phone knows no type for .twee or .ipa, and would refuse them)
     inp.addEventListener('change', () => {
       const list = Array.from(inp.files || []).map((f) => ({ file: f, path: f.webkitRelativePath || f.name, folder: !!f.webkitRelativePath }));
       inp.value = '';
@@ -21845,7 +21857,7 @@ async function bootStory() {
   bindStart();
   let files = null;
   if (APP) { // the app's default story, if it has one, and then no other
-    try { await APP.ready; const f = await APP.story(); if (f) { APP.only = true; await startGame(await chatGather([{ file: f }], () => {}), true); return; } }
+    try { await APP.ready; const f = await APP.story(); if (f) { APP.only = true; const files = await chatGather([{ file: f }], () => {}); if (!files) throw new Error("There is no chat story in this app's folder."); await startGame(files, true); return; } }
     catch (e) { showStart(e.message, true); return; }
   }
   try { files = await loadStoredFiles(); } catch (e) { files = null; }

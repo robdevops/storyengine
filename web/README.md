@@ -410,7 +410,8 @@ full example: drop that folder on the page.
 - **Files:** a story is one Twee or ink file and its `media` folder
   (pictures, voice messages, music, videos, fonts). Drop the folder, a
   `.zip` of it, or the files themselves. Of a folder,
-  media is read from its `media` folder, and `skin.css` from either. With several stories the player
+  media is read from its `media` folder and the folders in it, whatever the case
+  of the names, and `skin.css` from either. With several stories the player
   asks which one, and with several languages, which language, once.
   Translation files and media can also be dropped later, on
   the story that is open.

@@ -201,6 +201,18 @@ say(out);`, &got)
 		"states": "dawn was, dusk comes"}`)
 }
 
+// TestWebSideTaps: a group that fades in can be tapped after it, if its fade
+// is to say so, and a button pressed for another does what a tap on it does.
+func TestWebSideTaps(t *testing.T) {
+	var got map[string]any
+	webUni(t, sideStubs+`
+const top = go("top"), told = [], out = {}, w = world({ say: (t, s) => told.push(s) }), press = thing("Presser", top), label = thing("Text", go("label", top)), run = (...c) => { w.run(press, event(...c)); return told.splice(0); };
+out.fades = [true, false].map((yes) => { const n = go("back", top), g = thing("CanvasGroup", n), f = thing("CanvasGroupTweener", n, { targetGroup: at(g), fadeTargetValue: 1, changeInteractableAfterFade: yes }); g.off = true; run(call(f, "StopResetStart", 1)); return !g.off; });
+const own = thing("Button", go("own", top), { m_OnClick: event(call(label, "set_text", "own")) }), page = thing("Button", go("page", top), { m_OnClick: event() }); page.n.tap = () => told.push("page");
+out.press = [own, page].map((b) => run(call(press, "CallButtonClickViaScript", b))); say(out);`, &got)
+	sideEqual(t, got, `{"fades": [true, false], "press": [["own"], ["page"]]}`)
+}
+
 // TestWebSideGiven: a scene the story waits for is opened when the medium
 // that tells it how far the story is has come, from whomever, and not before.
 func TestWebSideGiven(t *testing.T) {
