@@ -21,7 +21,7 @@ import (
 // with them, a cached result too: a change by which storyengine reads a
 // file of a package it didn't before bumps a revision, or cacheVersion,
 // so that it is found again.
-const cacheVersion = 13
+const cacheVersion = 14
 
 type cacheRevisions struct {
 	unity, twee, graph, waypoints, ink, android int
@@ -108,6 +108,9 @@ type cacheEntry struct {
 	// LeftOut, of the first story only, is each file the package, a slim
 	// copy, left out that its stories read (slimLeftOut).
 	LeftOut []slimNeed `json:",omitempty"`
+	// MapStrings is the app's strings file in the story's language, with
+	// its fixes in, for a story with an app's map screen (mapWith).
+	MapStrings map[string]string `json:",omitempty"`
 }
 
 // The first line checks both the inputs and the entire payload. Verify it
@@ -227,7 +230,7 @@ func cachedReadsLeft(path, key string, vs []variant) ([]read, []slimNeed) {
 			}
 		}
 		if x.Map {
-			m := mapFor(v, st)
+			m := mapWith(v, st, e.MapStrings)
 			if m == nil {
 				return nil, nil
 			}
@@ -280,6 +283,9 @@ func saveReads(path, key string, reads []read, left ...slimNeed) error {
 		e := cacheEntry{Snapshot: r.st.Snapshot()}
 		if i == 0 {
 			e.LeftOut = left
+		}
+		if m, ok := r.st.Map.(*storyMap); ok && m != nil {
+			e.MapStrings = m.strings
 		}
 		if err = enc.Encode(e); err != nil {
 			return err

@@ -192,8 +192,7 @@ type storyMap struct {
 // hidden, or none of the values the story's <<set>>s give the screen's
 // variables shows a marker.
 func mapFor(v variant, st *story.Story) *storyMap {
-	ms := v.app.mapScreen()
-	if ms == nil {
+	if v.app.mapScreen() == nil {
 		return nil
 	}
 	var strs map[string]string
@@ -203,17 +202,11 @@ func mapFor(v variant, st *story.Story) *storyMap {
 			f.Close()
 		}
 	}
-	lang, _ := langOf(v.id)
-	m := &storyMap{ms: ms, lang: lang, strings: strs, tables: v.app.mapTable, ipaLang: ipaLanguage(v.strs)}
-	for _, c := range ms.until {
-		if st.Passages[c] != nil {
-			m.unlock = append(m.unlock, c)
-		}
-	}
-	if len(ms.until) > 0 && !ms.shown { // its button only ever hidden: no map
+	m := mapWith(v, st, strs)
+	if m == nil {
 		return nil
 	}
-	m.never = len(ms.until) > 0 && len(m.unlock) == 0
+	ms := m.ms
 	// a marker, for one of the values the story's <<set>>s give
 	values := map[string][]any{}
 	for _, n := range ms.vars {
@@ -238,6 +231,29 @@ func mapFor(v variant, st *story.Story) *storyMap {
 		}
 	}
 	return nil
+}
+
+// mapWith is mapFor given strs, the app's strings file in the story's
+// language, for a story whose map is known to show a marker, as one in
+// the story cache is: it reads none of the package's text, which would
+// apply all of a fix file's fixes.
+func mapWith(v variant, st *story.Story, strs map[string]string) *storyMap {
+	ms := v.app.mapScreen()
+	if ms == nil {
+		return nil
+	}
+	lang, _ := langOf(v.id)
+	m := &storyMap{ms: ms, lang: lang, strings: strs, tables: v.app.mapTable, ipaLang: ipaLanguage(v.strs)}
+	for _, c := range ms.until {
+		if st.Passages[c] != nil {
+			m.unlock = append(m.unlock, c)
+		}
+	}
+	if len(ms.until) > 0 && !ms.shown { // its button only ever hidden: no map
+		return nil
+	}
+	m.never = len(ms.until) > 0 && len(m.unlock) == 0
+	return m
 }
 
 // maxProbes is the most runs mapFor makes to find a marker.

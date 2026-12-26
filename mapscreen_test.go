@@ -1,11 +1,14 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"fmt"
 	"image"
 	"image/color"
 	"image/png"
+	"io"
+	"maps"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -503,4 +506,57 @@ func TestScreensScanned(t *testing.T) {
 		}
 	}
 	t.Error("the read story keeps the waypoints game's app")
+}
+
+// TestMapCached: a translated story's map, from the story cache, is the
+// one read: its strings are the translation's, kept there, so that
+// loading it needn't apply all of the fix file's fixes again.
+func TestMapCached(t *testing.T) {
+	apk := planPackage(t, planApp{until: "Gate"})
+	r, err := zip.NewReader(strings.NewReader(apk), int64(len(apk)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{"assets/strings_en.xml": `<resources><string name="story_bob_is_busy">Bob is busy</string></resources>`}
+	for _, f := range r.File {
+		rc, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(rc)
+		rc.Close()
+		files[f.Name] = string(b)
+	}
+	dir := filepath.Join(t.TempDir(), "garden")
+	writeFiles(t, dir, map[string]string{"garden.apk": zipOf(t, files)})
+	pkg := filepath.Join(dir, "garden.apk")
+	putFix(t, pkg, "de", "translation", fixLine("S:story_bob_is_busy", "Bob is busy", "Bob hat zu tun"))
+	vs, _ := packageVariants(pkg)
+	key, path := packageKey(vs, cacheRevisions{}), filepath.Join(t.TempDir(), "x.cache")
+	reads := readVariants(vs)
+	if err := saveReads(path, key, reads); err != nil {
+		t.Fatal(err)
+	}
+	vs, _ = packageVariants(pkg) // as the next start has them
+	got := cachedReads(path, key, vs)
+	if len(got) != 2 {
+		t.Fatalf("%d stories from the cache, want 2", len(got))
+	}
+	for i, v := range vs {
+		was, _ := reads[i].st.Map.(*storyMap)
+		m, _ := got[i].st.Map.(*storyMap)
+		if was == nil || m == nil {
+			t.Fatalf("%s: map read %v, cached %v", v.id, was, m)
+		}
+		if len(was.strings) == 0 || !maps.Equal(m.strings, was.strings) || !slices.Equal(m.unlock, was.unlock) || m.lang != was.lang {
+			t.Errorf("%s: read %+v, cached %+v", v.id, was, m)
+		}
+		if v.fix != nil && (v.fix.files != nil || !slices.Contains(slices.Collect(maps.Values(m.strings)), "Bob hat zu tun")) {
+			t.Errorf("%s: its fixes applied again, or not in its map: %q", v.id, m.strings)
+		}
+		vars, visits := story.Vars{"alice": "pond"}, story.Visits{"Gate": 1}
+		if ok, places := m.look(vars, visits); !ok || !slices.Equal(places, []string{"alice=pond"}) {
+			t.Errorf("%s: %v %q", v.id, ok, places)
+		}
+	}
 }
