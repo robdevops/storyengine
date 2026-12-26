@@ -13,6 +13,17 @@ crawlers look for it only there (`https://example.com/robots.txt`), and
 it asks them to stay off the whole site. The page itself also asks not
 to be indexed, for a copy in a folder of a larger site.
 
+`og.png` is the picture shown when a link to the player is shared: put it
+beside `player.html`. Many sites want its full address, which the page
+can't know, so have the web server fill it in. In nginx, in the
+`location` that serves the player from the site's root:
+
+```nginx
+sub_filter 'content="og.png"' 'content="$scheme://$host/og.png"';
+```
+
+`robots.txt` lets the sites' preview fetchers in; they don't index.
+
 A third kind, games built on a native scene engine, keep their story as
 a node graph and their screens as scenes and scripts; the player reads
 those too (see Scene-engine games). A fourth kind, chat games made with

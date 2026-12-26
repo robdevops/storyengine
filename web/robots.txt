@@ -1,3 +1,13 @@
 # No crawler should index the player.
 User-agent: *
 Disallow: /
+
+# These only fetch a page someone shares, to show its preview.
+User-agent: facebookexternalhit
+User-agent: Twitterbot
+User-agent: Slackbot-LinkExpanding
+User-agent: LinkedInBot
+User-agent: Discordbot
+User-agent: TelegramBot
+User-agent: WhatsApp
+Allow: /
