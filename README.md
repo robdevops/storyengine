@@ -238,6 +238,8 @@ Unity games support starting over with `/story restart`. Checkpoint rewinds and 
 
 ## Supported formats
 
+[GAMES.md](GAMES.md) lists the games and versions tested.
+
 | Format | Status | Details |
 |---|---|---|
 | [Twee](docs/FORMAT.md), the text format of Twine 1 and Tweego, with delays, choices and the rest added | Supported | [The story format](docs/FORMAT.md) |

@@ -1,15 +1,44 @@
-# Games
+# Supported games
 
-The games storyengine knows about: the game-specific data in the code,
-and the playthrough results of the packages tested so far.
+The games storyengine has been tested with, and the versions tested.
+Another version of the same game will most likely play too:
+`storyengine check` says whether it can be read.
 
-## Game-specific data in the code
+| Game | Android | iPhone | Computer | Languages | Web player |
+|------|---------|--------|----------|-----------|:----------:|
+| Lifeline | v2.3.4 | v1.10, v2.2 | | de, en, es, fr, ja, ko, ru, zh | yes |
+| Lifeline: Silent Night | v1.8.4 | v2.1 | | de, en, fr, ja, ko, ru, zh | yes |
+| Lifeline: Halfway to Infinity | v1.3.2 | v1.0 | | de, en, es, fr, it, ja, ru, zh | yes |
+| Lifeline: Beside You in Time | v1.2.3 | v1.1.2 | | en | yes |
+| Lifeline 2: Bloodline | v1.3 | v1.4, v2.0 | | de, en, fr, ja, ru, zh (iPhone only) | yes |
+| Lifeline: Crisis Line | v1.2, v1.3 | v1.0.0 | | de, en, fr, ja, ru, zh | yes |
+| Lifeline: Flatline | v1.4 | v1.0.2 | | de, en, fr, ja, ru, zh | yes |
+| Lifeline: Whiteout | v1.1.0 | v1.0.4 | | de, en, es, fr, it, ja, ru, zh | yes |
+| Bury Me, My Love | v1.0.27, v2.0.312 | | | de, en, es, fr, it, ja (v2.0.312 only) | yes |
+| Dead City | v1.7.14, v1.8.4 | | | de, en, pt, ru | yes |
+| Duskwood | v1.10.25 | | | de, en, es, fr, it, ja, ko, pl, pt, ru | yes |
+| Emily is Away | | | macOS | en | no |
+| Missed Messages | | | v1.2: Windows, macOS, Linux | en | no |
 
-storyengine works out almost everything from a game's own package. A few
-facts a package doesn't hold are built into the code instead. Each one
-is listed here, so that all of the game-specific data is in one place.
-This file and `series.go` are the only files that may name a game
+- **iPhone packages** must be 64-bit. A 32-bit one is refused: some
+  copies of Lifeline 2: Bloodline v1.4 and Lifeline: Silent Night v1.2 are.
+- **Languages** are those in the game itself.
+
+## Game-specific rules
+
+storyengine works out almost everything from a game's own package. The few
+facts a package doesn't hold are built into the code, and this section
+lists every one. Only this file and `series.go` name games
 (`scripts/textguard.py`).
+
+| Game | Built in, beside its heading and release date |
+|------|-----------------------------------------------|
+| Lifeline: Crisis Line | its full title; marks for four pictures |
+| Lifeline: Flatline, Lifeline: Whiteout | their full titles |
+| Lifeline 2: Bloodline | its Signal sticker pack |
+| Bury Me, My Love | how far long waits move its clock |
+| Duskwood | a few small facts of its story kit |
+| The others | nothing |
 
 ### Release dates and headings (`series.go`, `knownGames`)
 
@@ -88,27 +117,6 @@ of each seal, not the pictures.
 |------|---------:|------|
 | Lifeline 2: Bloodline | 5 | <https://signal.art/addstickers/#pack_id=c172f13021886fd9f45a2ddb27fcc00a&pack_key=53943cf73d983c8a317647f0463d2bf63dcb2d41c7e09d593653b2d2ed31734b> |
 
-### Emily is Away: none
-
-No game-specific data is in the code for Emily is Away. Its chapters,
-their titles, the partner's lines and waits, the player's typed replies,
-the choices, the notes, the icons and their pictures, where its names
-and icon are saved, and the most a typed name keeps (the character
-limit its scenes' NGUI input fields hold) are all read from its
-package, by the shape of its code and scenes. The 4 s pause after
-each draft and each strike is storyengine's own pacing, not the game's.
-
-### Dead City: none
-
-No game-specific data is in the code for Dead City. Its days, lines,
-waits, choices, deaths and retry points, items and the four languages
-are read from its package, by the shape of its IL2CPP code and its
-SceneCanvas graphs. storyengine's few words of its own (the away
-notice, the waiting reminder and the day word) are taken from the
-game's localization terms by their keys, which are code names, not
-text. The web player (`web/player.html`, `DAY_ACTS`) finds the screens by
-the names of the code's classes, fields and methods too.
-
 ### Duskwood (`internal/nodechat/say.go`)
 
 Duskwood's episodes, chats, characters, lines, waits, choices, puzzles,
@@ -126,6 +134,25 @@ the package: the game downloads them later, and storyengine doesn't. It
 posts them from a copy of the app's `media` folder put beside the
 package, by the names the package gives them. Its voice messages are
 posted as Ogg Vorbis, with their subtitles.
+
+### Emily is Away and Dead City: nothing
+
+No game-specific data is in the code for Emily is Away. Its chapters,
+their titles, the partner's lines and waits, the player's typed replies,
+the choices, the notes, the icons and their pictures, where its names
+and icon are saved, and the most a typed name keeps (the character
+limit its scenes' NGUI input fields hold) are all read from its
+package, by the shape of its code and scenes. The 4 s pause after
+each draft and each strike is storyengine's own pacing, not the game's.
+
+No game-specific data is in the code for Dead City. Its days, lines,
+waits, choices, deaths and retry points, items and the four languages
+are read from its package, by the shape of its IL2CPP code and its
+SceneCanvas graphs. storyengine's few words of its own (the away
+notice, the waiting reminder and the day word) are taken from the
+game's localization terms by their keys, which are code names, not
+text. The web player (`web/player.html`, `DAY_ACTS`) finds the screens by
+the names of the code's classes, fields and methods too.
 
 ## Playthrough results
 
