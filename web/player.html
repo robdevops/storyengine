@@ -21610,12 +21610,14 @@ function showStart(msg, err) {
   stopFade(true); musicEl.pause(); scnLoopsSync(); netShow(); uniShow(); csShow();
   startMsg(msg, err);
 }
+// The files of the game that is open, if one is.
+const openFiles = () => (CS.on ? CS : NET.on ? NET : UC.on ? UC : E ? G : {}).files || null;
 let loading = false;
 async function handleInput(list) {
   if (loading) return;
   if (!list.length) return;
   loading = true;
-  const was = G.files;
+  const was = openFiles();
   startMsg('Reading files …');
   try {
     const chat = await chatGather(list, (t) => startMsg(t));
@@ -21640,8 +21642,8 @@ async function handleInput(list) {
     await startGame(files, false);
     startMsg('');
   } catch (e) {
-    // (the open story was put away before the new one failed: it is started again from the files kept, if any were)
-    if (G.files !== was || (!E && !NET.on && !UC.on && !CS.on)) { E = null; try { const old = await loadStoredFiles(); if (old.size) await startGame(old, true); } catch (x) { /* no way back */ } showStart(); }
+    // (the open story was put away before the new one failed: it is started again)
+    if (openFiles() !== was) { E = null; try { if (was) await startGame(was, true); } catch (x) { /* no way back */ } showStart(); }
     startMsg(e && e.message ? e.message : String(e), true);
   } finally {
     loading = false;
