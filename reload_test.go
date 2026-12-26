@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -187,4 +189,70 @@ func TestStoryMissingAtStart(t *testing.T) {
 			t.Fatalf("%s: the play doesn't go on", how)
 		}
 	}
+}
+
+// TestDailyFixes: a running engine looks at the address once a day, and
+// has a changed translation with no reload asked for; it reads its
+// stories again only when the index has changed, or when something
+// couldn't be fetched before; and an address that can't be reached is
+// tried again the next day.
+func TestDailyFixes(t *testing.T) {
+	r := newRig(t, nil)
+	files := map[string]string{"a/one.json": remoteFix("Hallo.")}
+	pkg := remotePkg(t, r.s.cfg.StoryDir, remoteApp, "1.0")
+	entry := func() map[string]any { return cnEntry("a/one.json", pkgFor("1.0", 1, true)) }
+	site := remoteSite(t, files, entry())
+	down := "" // the path that can't be had
+	site.handle = func(w http.ResponseWriter, _ *http.Request, p string) bool {
+		if p == down {
+			http.Error(w, "down", http.StatusServiceUnavailable)
+		}
+		return p == down
+	}
+	site.use(t, nil)
+	if _, err := r.s.reload(); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r.s.dailyFixes(ctx)
+	change := func(text string) {
+		files["a/one.json"] = remoteFix(text)
+		files["index.json"] = indexOf(files, entry())
+	}
+	// day goes on by a day, and wants the stories read again or not, text
+	// in the file kept, and line in the bot's log, "" for none.
+	day := func(again bool, text, line string) {
+		t.Helper()
+		was, logged := r.s.stories["alice_cn"], r.logs.String()
+		r.clock.advance(fixesEvery)
+		if got := r.s.stories["alice_cn"] != was; got != again {
+			t.Errorf("new text %v, want %v", got, again)
+		}
+		if b, _ := os.ReadFile(fetchedPath(pkg, "cn")); !strings.Contains(string(b), text) {
+			t.Errorf("no %q in %s", text, b)
+		}
+		got := strings.TrimPrefix(r.logs.String(), logged)
+		if !strings.Contains(got, line) || line == "" && strings.Contains(got, "daily check") {
+			t.Errorf("log %q, want %q", got, line)
+		}
+	}
+	const updated = "daily check for translations: Added 0 stories, updated the text of 1"
+	n := site.count("index.json")
+	day(false, `"Hallo."`, "")
+	if got := site.count("index.json") - n; got != 1 {
+		t.Errorf("the index fetched %d times with nothing changed, want 1", got)
+	}
+	change("Hallo, neu.")
+	day(true, "Hallo, neu.", updated)
+	change("Hallo, drei.")
+	down = "index.json"
+	day(false, "Hallo, neu.", "daily check for translations failed")
+	down = "a/one.json"
+	day(false, "Hallo, neu.", "can't be had")
+	down = "" // the index is the same as at the last check, but not the file
+	day(true, "Hallo, drei.", updated)
+	cancel()
+	change("Hallo, vier.")
+	day(false, "Hallo, drei.", "")
 }

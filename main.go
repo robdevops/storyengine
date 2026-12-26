@@ -176,6 +176,7 @@ func run() int {
 		defer listener.Close()
 	}
 	go s.finish(st)
+	go s.dailyFixes(ctx)
 	go s.settleMemory(ctx, cfg.MemLimit, cfg.MemLimitSet, cg)
 	err = s.srv.Run(ctx, os.Stdin, stdout)
 	if s.isLoaded() { // else nothing has changed, and finish may still be restoring

@@ -273,6 +273,57 @@ func (s *server) botReload(ctx context.Context) error {
 	return nil
 }
 
+// fixesEvery is how often a running engine looks for changed files at
+// STORY_TRANSLATIONS.
+const fixesEvery = 24 * time.Hour
+
+// dailyFixes looks for changed files at STORY_TRANSLATIONS every
+// fixesEvery from now, until ctx is done; never, with no address.
+func (s *server) dailyFixes(ctx context.Context) {
+	if remote == nil {
+		return
+	}
+	select {
+	case <-s.loaded:
+	case <-ctx.Done():
+		return
+	}
+	var arm func()
+	arm = func() {
+		s.clock.AfterFunc(fixesEvery, func() {
+			if ctx.Err() == nil {
+				s.checkFixes()
+				arm()
+			}
+		})
+	}
+	arm()
+}
+
+// checkFixes fetches the index at STORY_TRANSLATIONS, and reloads if it
+// has changed. The bot's log hears only of new text or trouble.
+func (s *server) checkFixes() {
+	s.reloading.Lock() // a reload is using the address
+	changed, err := remote.changed()
+	s.reloading.Unlock()
+	if err != nil {
+		s.log.Log("warning", "the daily check for translations failed: "+err.Error())
+		return
+	}
+	if !changed {
+		return
+	}
+	done, err := s.reloadProgress(nil)
+	switch {
+	case err != nil:
+		s.log.Log("warning", "the daily check for translations: reload failed: "+err.Error())
+	case done.trouble != "":
+		s.log.Log("warning", "the daily check for translations: "+done.String())
+	case done.added+done.updated > 0:
+		s.log.Log("notice", "the daily check for translations: "+done.String())
+	}
+}
+
 // reloadProgress is reload, calling progress, if it isn't nil, as the
 // scan reads each thing in the stories folder (loadStories).
 func (s *server) reloadProgress(progress func(done, total int, name string)) (reloaded, error) {

@@ -1092,7 +1092,12 @@ language. The index is kept beside the package too, in
 `.storyengine-fixes-index.json`, as a copy to use offline. It is
 fetched each time the engine starts or reloads its stories, or
 `storyengine check` runs, once for all the packages, so a file added or
-changed there is had at the next start or `storyengine reload`; a file
+changed there is had at the next start or `storyengine reload`. A
+running engine also looks once a day, counted from its start: it
+fetches the index, and reloads its stories if the index has changed or
+something couldn't be fetched last time, with a line in signalbot's log
+for what was updated. Like any reload, that also adds stories put in
+the folder since. A file
 is fetched again only when the index gives it another hash. A reload
 puts a changed file's text, or that of one put beside the package by
 hand, into the story already loaded, so long as the package itself is

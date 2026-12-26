@@ -37,16 +37,17 @@ import (
 // then used as a fix file is (fix.go). A fix file put there by hand
 // always wins. A language the package lacks takes a translation, picked
 // the same way; and so does one it has, in place of its own, if the
-// index lists a translation for that very version and build. The index is fetched once each time the engine starts,
-// reloads or check runs, and kept beside the package too, in
-// .storyengine-fixes-index.json, as a copy to use offline. Downloads
-// happen while the packages are read, as the engine starts,
-// reloads or check runs, and a reload gives a story already read the
+// index lists a translation for that very version and build. The index is
+// fetched once each time the engine starts, reloads or check runs, and
+// kept beside the package too, in .storyengine-fixes-index.json, as a
+// copy to use offline. Downloads happen while the packages are read, as
+// the engine starts, reloads or check runs, and a reload gives a story already read the
 // text that changed: a request waits at most remoteTimeout, and all
 // of them at most remoteBudget a run, each reload being one (newRun).
 // After that, or when the address can't be reached, what was kept from
 // before is used, else nothing. Nothing fetched is run: a downloaded
-// file is only ever read as a fix file.
+// file is only ever read as a fix file. A running engine also fetches
+// the index once a day, and reloads if it has changed (dailyFixes).
 //
 // An author's own story file (fixown.go) takes translations from there
 // too, those the index lists for its name, on the platform "story".
@@ -90,6 +91,7 @@ type remoteFixes struct {
 	indexErr string            // why it couldn't be
 	failed   map[string]string // a file's address, with its hash, that couldn't be fetched this run: why
 	logged   map[string]bool   // the lines logged this run
+	seen     string            // the SHA-256 of the last index fetched for a package, "" if none was
 }
 
 // newRemote is the downloader for the setting's address, raw; nil for
@@ -126,9 +128,35 @@ func (r *remoteFixes) newRun() {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.newRunLocked()
+}
+
+// newRunLocked is newRun with r.mu held.
+func (r *remoteFixes) newRunLocked() {
 	r.deadline, r.tried = time.Time{}, false
 	r.index, r.indexRaw, r.indexAt, r.indexErr = nil, nil, time.Time{}, ""
 	r.failed, r.logged = map[string]string{}, map[string]bool{}
+}
+
+// changed fetches the index, in a run of its own, and reports whether a
+// reload is worth it: the index isn't the one last used, or the last run
+// couldn't fetch the index or a file it lists.
+func (r *remoteFixes) changed() (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	missed := len(r.failed) > 0 || r.indexErr != ""
+	r.newRunLocked()
+	b, err := r.get(r.base+"/"+remoteIndexFile, maxRemoteIndex)
+	if err == nil {
+		_, _, err = parseIndex(b)
+	}
+	if err != nil {
+		if missed { // still to be fetched, at the next check
+			r.seen = ""
+		}
+		return false, err
+	}
+	return missed || sha256Hex(b) != r.seen, nil
 }
 
 // trouble is what couldn't be had from the address this run, in a few
@@ -413,6 +441,7 @@ func (r *remoteFixes) indexFor(dir string) (*remoteIndex, []string) {
 			r.indexErr = err.Error()
 		} else {
 			r.index, r.indexRaw, r.indexAt = idx, b, r.now()
+			r.seen = sha256Hex(b)
 			notes = append(notes, "the index was fetched")
 			notes = append(notes, more...)
 			return idx, append(notes, keep()...)
