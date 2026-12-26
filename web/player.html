@@ -21864,8 +21864,8 @@ function appBack() {
   if (!$("#start").hidden) { const open = !$("#startBack").hidden; if (open) $("#backToGame").click(); return open; }
   if (!$("#menu").hidden) { closeMenu(); return true; }
   if (history.state) { history.back(); return true; }
-  if (NET.on) { NET.O.$back = 1; return true; } // (the game itself leaves at its first screen: env.leave)
-  if (UC.on) return uniEscape();
+  if (NET.on && !NET.dead) { NET.O.$back = 1; return true; } // (the game itself leaves at its first screen: env.leave)
+  if (UC.on) return !(UC.side && UC.side.app) && uniEscape(); // (a side scene covers the chats, which stay where they are)
   if (SC.on) { const s = scnTop(), open = !!s && s !== SC.main; if (open) scnClose(s); return open; }
   const D = SKD.panel && SKD.panel.D; if (D && D.open) { skdGripTap(); return true; }
   return false;

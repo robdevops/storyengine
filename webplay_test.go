@@ -264,10 +264,12 @@ await boot(); const out = [String(APP.back())]; await story(":: StorySettings\nf
 const back = (q) => out.push(APP.back() + " " + document.querySelector(q).hidden);
 const said = confirmBox("Sure?"); back("#modalWrap"); out.push(String(await said));
 $("#menu").hidden = false; showStart(""); $("#menu").hidden = false; back("#start"); back("#menu"); out.push(String(!!history.state || APP.back()));
+NET.on = true; NET.O = {}; out.push(APP.back() + " " + NET.O.$back); NET.dead = true; out.push(String(APP.back())); NET.on = NET.dead = false;
+UC.on = true; UC.view = { at: "chat" }; UC.side = { app: {} }; out.push(APP.back() + " " + UC.view.at); UC.on = false;
 return out;`
 	var got []string
 	webPage(t, `window.STORY_APP = { ready: null, story: async () => null, ahead() {}, opened() {} };`, script, &got)
-	if want := []string{"false", "true true", "false", "true true", "true true", "false"}; !slices.Equal(got, want) {
+	if want := []string{"false", "true true", "false", "true true", "true true", "false", "true 1", "false", "false chat"}; !slices.Equal(got, want) {
 		t.Errorf("%q, want %q", got, want)
 	}
 }

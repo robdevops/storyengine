@@ -670,7 +670,8 @@ func (s *server) mediaDaily() {
 // used for mediaKeep, unless a play is at its chapter, or at another with
 // a video in it. It removes only what the engine downloaded, as its note
 // says, of packages no longer there too, and nothing of a package while a
-// play's place in it isn't known. all is whether it could tell of each:
+// play's place in it isn't known, or, of one not read, for as long after
+// that play's last use. all is whether it could tell of each:
 // not while one is read, or an engine it needs is being built.
 func (s *server) mediaExpire() (all bool) {
 	s.mu.Lock()
@@ -700,7 +701,7 @@ func (s *server) mediaExpire() (all bool) {
 			i = nodechat.ChapterOf(p.State)
 		}
 		if st == nil {
-			unread = unread || i >= 0 && p.State != nil
+			unread = unread || i >= 0 && p.State != nil && s.clock.Now().Sub(p.Active) < mediaKeep
 			continue
 		}
 		if st.Videos == nil || st.Videos.Source == "" {

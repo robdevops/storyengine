@@ -171,7 +171,7 @@ const (
 
 var (
 	spriteTag = regexp.MustCompile(`<sprite name="([0-9A-Za-z]+)[^">]*">`)
-	styleTag  = regexp.MustCompile(`</?(?:nobr|b|i|u|s|color|size|link|sprite|font|mark|align|indent|line-height|material|alpha|cspace|voffset|sub|sup|noparse|marking)(?:[= ][^>]*)?>`)
+	styleTag  = regexp.MustCompile(`</?(?:nobr|b|i|u|s|color|#[0-9A-Fa-f]{3,8}|size|link|sprite|font|mark|align|indent|line-height|material|alpha|cspace|voffset|sub|sup|noparse|marking)(?:[= ][^>]*)?>`)
 	breakTag  = regexp.MustCompile(`[ \t]*<br */?>[ \t]*`)
 	spaces    = regexp.MustCompile(`[ \t]+`)
 )

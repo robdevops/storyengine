@@ -585,6 +585,7 @@ func TestClean(t *testing.T) {
 		`<sprite name="1F600.png"> <sprite name="FE0F">`: "😀 ☹️",
 		`<sprite name="zz">Tea`:                          "Tea",
 		`Since [date], till [date]2`:                     "Since 02/2020, till 04/2020",
+		`<#ff8800>Tea</color> <#1>`:                      "Tea <#1>",
 		`Meet <Alice>`:                                   "Meet <Alice>",
 	} {
 		if got := m.clean(in); got != want {

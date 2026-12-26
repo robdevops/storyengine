@@ -624,6 +624,8 @@ func TestMediaExpire(t *testing.T) {
 	lost.State = []byte("?")
 	gone := *at(9)
 	gone.Story = "none"
+	old := gone
+	old.Active = r.clock.Now().Add(-31 * 24 * time.Hour)
 	here := filepath.Dir(r.mediaFile())
 	hand := filepath.Join(r.dir, "stories", mediaDir)
 	const days = 24 * time.Hour
@@ -644,6 +646,7 @@ func TestMediaExpire(t *testing.T) {
 		"past it":             {play: at(6), age: 31 * days, note: true, size: 3},
 		"a place not known":   {play: &lost, age: 31 * days, note: true, size: 3, want: true},
 		"of a story not read": {play: &gone, age: 31 * days, note: true, size: 3, away: true, want: true},
+		"of one long left":    {play: &old, age: 31 * days, note: true, size: 3, away: true},
 		"beside it":           {play: &gone, age: 31 * days, note: true, size: 3},
 		"moved away":          {play: at(5), age: 31 * days, note: true, size: 3, away: true},
 		"away, used lately":   {age: 29 * days, note: true, size: 3, away: true, want: true},
