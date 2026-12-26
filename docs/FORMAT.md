@@ -2637,8 +2637,10 @@ app's own sound.
 **Side scenes.** Some chapters have scenes with their own screens: a folder
 of recordings, a live stream, sound from afar. Such a
 scene isn't played in a chat, but what it shows when the story comes to
-it is posted there: its recordings with their subtitles, the sounds it
-plays once, and its videos. They are found by following the events that
+it is posted there: the words of its recordings, the sounds it plays
+once, and its videos. A recording found in a scene is no one's message, so
+its subtitles are posted in square brackets, in italics, and its sound
+isn't: as a voice message, it would look like one sent in the chat. They are found by following the events that
 the story raises through the scene's own objects; sounds that go round
 and round are left out. "Go on" at the cameras still posts what the story
 had to show at them. More is read from such scenes:

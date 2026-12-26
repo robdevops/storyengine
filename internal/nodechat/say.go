@@ -716,9 +716,28 @@ func (m *machine) scene(p *lane, n *Node) {
 			what = "Picture"
 		case x.Kind == MediaVideo:
 			what = "Video"
+		case m.heard(x, what):
+			continue
 		}
 		m.play(x, what)
 	}
+}
+
+// heard posts the words of recording x, which the reader comes upon in a
+// scene of its own, each in square brackets, and reports whether it has
+// any. Its sound isn't posted: a chat's apps would show it as a voice
+// message, and nobody in the chat sent it.
+func (m *machine) heard(x *Media, what string) bool {
+	from := len(m.r.Lines)
+	m.said(m.e.fileOf(x).Said)
+	for i := from; i < len(m.r.Lines); i++ {
+		text := strings.Join(strings.Fields(strings.ReplaceAll(m.r.Lines[i], "**", "")), " ")
+		if i == from {
+			text = what + ": " + text
+		}
+		m.r.Lines[i] = "[" + text + "]"
+	}
+	return len(m.r.Lines) > from
 }
 
 // meanwhile posts the messages of callback n's other way, which are

@@ -298,12 +298,12 @@ func TestShows(t *testing.T) {
 	g.add(1, Node{Kind: Callback, Flag: "yard", Arg: "more", Shows: []int{5}, Views: views, View: 2}, 5)
 	g.add(1, says(1, "Seen it."), 6)
 	g.add(1, Node{Kind: Chapter})
-	media := []Media{{Kind: MediaAudio, Files: map[string]File{"": {Said: []Said{{Name: "Bob", Term: "Hello", To: 1}}}}}}
+	media := []Media{{Kind: MediaAudio, Files: map[string]File{"": {Sound: Pic{File: "a", ID: 1}, Said: []Said{{Name: "Bob", Term: "Hello", To: 1}, {Term: "A door shuts", At: 1, To: 2}}}}}}
 	for _, v := range []string{"pond", "gate", "shed", "fox", "owl"} {
 		media = append(media, Media{Kind: MediaVideo, Files: map[string]File{"": {Video: v}}})
 	}
 	e, err := New(&Game{Episodes: []Episode{g.done()}, Media: media, People: []Person{{Ref: "al", Name: "Alice"}}},
-		Options{Text: func(s string) (string, bool) { return s, true }, Lang: "en", Video: func(f File) string { return f.Video }})
+		Options{Text: func(s string) (string, bool) { return s, true }, Lang: "en", Video: func(f File) string { return f.Video }, Sound: func(Pic) string { return "clip.ogg" }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +322,7 @@ func TestShows(t *testing.T) {
 			}
 			got = append(got, strings.Join(l, " "))
 		}
-		if err != nil || !slices.Equal(r.Lines, []string{"Recording (as text)", "**Bob:** Hello"}) || len(r.Videos) > 0 {
+		if err != nil || !slices.Equal(r.Lines, []string{"[Recording: Bob: Hello]", "[A door shuts]"}) || len(r.Videos)+len(r.Audio) > 0 {
 			t.Fatalf("%q, videos %v, %v", r.Lines, r.Videos, err)
 		}
 		for _, p := range strings.Fields(x.picks) {
