@@ -357,7 +357,7 @@ Or by hand:
    ```
 
    **Startup cache.** The first load converts and reads each story package,
-   including `.slim.zip` archives, and logs `NAME: reading (N stories)…`
+   including `.slim.zip` archives, and logs `NAME: reading…`
    as each one starts, so a slow first start shows what it is on. It
    doesn't check them; run `storyengine check` for their problems. Later
    starts log `(cached)` for unchanged packages. Keep the original files
