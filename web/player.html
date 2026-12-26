@@ -16341,6 +16341,7 @@ const NODES = (() => {
       for (const x of v.contacts || []) {
         const o = this.at(f, x.contactOnStart), c = o ? this.data(o) : { cls: "", ref: "" }; c.start = this.calls(f, x.onStart);
         for (const s of c.start) if (s.on && s.on.input) { c.input = true; c.answer = s.on.answer; c.term = s.on.term; }
+        if (c.proof === 6) c.closes = this.calls(f, x.onEnd).some((s) => s.ref === c.ref && s.method === "ForceClosePearlChain");
         this.sounds(f, x, c); ep.contacts[x.reference] = c;
       }
     }
@@ -16693,15 +16694,18 @@ const NODES = (() => {
       const sn = this.node(at), l = this.left(sn), alt = altOf(n); this.s.l[sn.flag] = n.op === 3 ? [] : n.p.keep ? l.slice() : l.filter((y) => y !== b);
       this.goOn(x, !this.left(sn).length && alt >= 0 ? alt : firstOf(n) >= 0 ? firstOf(n) : at);
     }
+    // closes the chats left of a set, but p
+    shut(p, left) { for (const o of left) { const t = firstOf(this.node(o)); if (t >= 0) { const q = this.lane(this.e.key(this.ep, t)); if (q !== p) Object.assign(q, { cur: 0, a: null, w: 0, z: false }); } } }
+    // ends a set as the story goes on past it, if none of its chats was taken up: they would lead to the same place again
+    closeSet(p, flag) { const k = "\x02pearl" + flag; if (this.get(k) === 1) { this.shut(p, this.s.o[flag] || []); this.s.b[k] = 2; this.s.o[flag] = []; } }
     // opens the chats of a set, or goes on in one: a chat taken up leaves the set and closes the others, till a rewind opens those left again
     pearl(p, x, n) {
       const b = firstIn(n), at = n.op === 1 ? x.n : b >= 0 ? firstIn(this.node(b)) : -1; if (at < 0) { this.goOn(x, firstOf(n)); return; }
       let left = (this.s.o[n.flag] || this.node(at).group || []).slice();
       const set = () => { this.s.b["\x02pearl" + n.flag] = n.op; this.s.o[n.flag] = left; };
-      const shut = () => { for (const o of left) { const t = firstOf(this.node(o)); if (t >= 0) { const q = this.lane(this.e.key(this.ep, t)); if (q !== p) Object.assign(q, { cur: 0, a: null, w: 0, z: false }); } } };
       if (n.op === 1) { set(); for (const o of left) this.add({ n: firstOf(this.node(o)), from: o, prev: o }); }
-      else if (n.op === 2) { shut(); left = []; set(); this.goOn(x, firstOf(n)); }
-      else if (n.op === 4) { left = left.filter((o) => o !== b); set(); shut(); this.goOn(x, firstOf(n)); }
+      else if (n.op === 2) { this.shut(p, left); left = []; set(); this.goOn(x, firstOf(n)); }
+      else if (n.op === 4) { left = left.filter((o) => o !== b); set(); this.shut(p, left); this.goOn(x, firstOf(n)); }
       else if (n.op === 5) this.goOn(x, !left.length && altOf(n) >= 0 ? altOf(n) : firstOf(n) >= 0 ? firstOf(n) : at);
     }
 
@@ -16712,7 +16716,7 @@ const NODES = (() => {
         p.w = x.n + 1; p.z = false; return; } delete this.s.l["\x02hub" + x.n]; yes = false; }
       else if (z.kind === "solve" && !n.links.length) { /* nothing follows */ }
       else if (z.kind) { p.w = x.n + 1; p.z = (this.get(this.wrong(x.n)) || 0) >= PATIENCE; return; }
-      else if (c.cls === "GivenMetaProofContacter") yes = this.proof(c);
+      else if (c.cls === "GivenMetaProofContacter") { yes = this.proof(c); if (c.closes) this.closeSet(p, c.value); }
       else if (z.media) this.call(p, z.media, false, c.after);
       if (c.glitch && this.e.o.live) this.line("", 0, { glitch: c.glitch });
       this.settle(p, x, yes);
@@ -17791,7 +17795,7 @@ async function uniVideos(cands) {
   toast((cands.length === 1 ? "A video" : cands.length + " videos") + " added.", true); $("#start").hidden = true; uniShow();
 }
 
-const UNI_READ = 3; // how a game's story is read: one kept with less is read again
+const UNI_READ = 4; // how a game's story is read: one kept with less is read again
 // Reads the story of a game kept by an older page again, for what that one passed over; its places and numbers stay.
 async function uniAgain(files, st, b) {
   try {

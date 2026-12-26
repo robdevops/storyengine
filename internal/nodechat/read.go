@@ -666,6 +666,11 @@ func (r *reader) holder(ep *Episode, f *unity.SFile, v layout.Value) {
 				c.Input, c.Answer, c.Term = true, s.On.Answer, s.On.Term
 			}
 		}
+		if c.Proof == proofPearl {
+			for _, s := range r.calls(f, field(x, "onEnd")) {
+				c.Closes = c.Closes || s.Ref == c.Ref && s.Method == "ForceClosePearlChain"
+			}
+		}
 		ep.Contacts[str(x, "reference")] = c
 	}
 }

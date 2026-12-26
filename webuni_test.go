@@ -19,6 +19,7 @@ import (
 
 	"github.com/robdevops/storyengine/internal/crunch"
 	"github.com/robdevops/storyengine/internal/nodechat"
+	nct "github.com/robdevops/storyengine/internal/nodechat/nodechattest"
 	"github.com/robdevops/storyengine/story"
 )
 
@@ -120,9 +121,78 @@ func uniTurns(t *testing.T, d *canvasData, lang string, seed uint32) (out []stri
 // (its bundle, the fields of its scripts from the program, its texts and
 // graph), and plays the story as storyengine does: the same lines, waits,
 // choices and questions, on plays with the same seeds in each language.
-func TestWebUniPlays(t *testing.T) {
+func TestWebUniPlays(t *testing.T) { uniBoth(t, nct.Sample()) }
+
+// TestWebUniSetPassed: where the story can go on past a set of chats, by a
+// question whose end closes the set as the game's data says, the chats
+// left of it are gone in both players, so that where they would lead
+// isn't played again; where the data doesn't say so, they stay.
+func TestWebUniSetPassed(t *testing.T) {
+	for _, method := range []string{"ForceClosePearlChain", "SomethingElse"} {
+		b := nct.Sample()
+		b.Shared = append(b.Shared, nct.Object{Class: "GivenMetaProofContacter", Fields: nct.Fields{"proof": 6, "useableValue": "set"}})
+		asks, alice, bob := nct.Ref{Shared: len(b.Shared)}, nct.Ref{Shared: 1}, nct.Ref{Shared: 2}
+		in := func(path int, class string, f nct.Fields, to ...int) nct.Node {
+			return nct.Node{Object: nct.Object{Class: class, Fields: f}, Under: path, To: to}
+		}
+		chat := func(name string, who nct.Ref, to int) nct.Node {
+			n := in(0, "ProgressNode", nct.Fields{"progressFlag": name}, to)
+			n.Props = []nct.Object{{Class: "SinglePartnerPropertyComponent", Fields: nct.Fields{"character": who}}}
+			return n
+		}
+		nodes := []nct.Node{
+			in(0, "ProgressNode", nct.Fields{"progressFlag": "start"}, 2),
+			in(1, "EventNode", nil, 3, -4),
+			in(1, "PearlChainNode", nct.Fields{"pearlType": 1, "flag": "set"}),
+			in(1, "ReplyNode", nct.Fields{"textContent": "d1/yes"}, 5),
+			in(1, "CallbackNode", nct.Fields{"flag": "past"}, 6),
+			in(1, "ChatNode", nct.Fields{"textContent": "d2/bye", "character": alice}, 7), // where all lead
+			in(1, "ReplyNode", nct.Fields{"textContent": "d1/no"}, 8),
+			in(1, "ChapterNode", nil),
+		}
+		nodes[0].Props = []nct.Object{{Class: "MultiPartnersPropertyComponent", Fields: nct.Fields{"characters": []nct.Ref{alice, bob}}}}
+		var group []nct.Ref
+		for i, who := range []nct.Ref{alice, bob} {
+			n := len(nodes) + 1
+			group = append(group, nct.Ref{Node: n})
+			nodes = append(nodes,
+				in(1, "PearlChainNode", nct.Fields{"pearlType": 3, "flag": "set", "pearlTargets": []nct.Ref{{Node: 3}}}, n+1),
+				chat([]string{"left", "right"}[i], who, n+2),
+				in(n+1, "ReplyNode", nct.Fields{"textContent": "d1/kind"}, n+3),
+				in(n+1, "PearlChainNode", nct.Fields{"pearlType": 4, "flag": "set", "pearlTargets": []nct.Ref{{Node: n}}}, 6))
+		}
+		nodes[2].Fields["pearlTargets"] = group
+		b.Episodes = []nct.Episode{{Nodes: nodes, Holder: nct.Fields{"contacts": []nct.Fields{{"reference": "past", "contactOnStart": asks,
+			"onEnd": nct.Fields{"m_PersistentCalls": nct.Fields{"m_Calls": []nct.Fields{{"m_Target": asks, "m_MethodName": method}}}}}}}}}
+		plays, again := 0, 0 // the plays, and those that offered its chats after it
+		for _, play := range uniBoth(t, b) {
+			var offers []string
+			for _, l := range play {
+				if w, ok := strings.CutPrefix(l, "choose "); ok {
+					offers = append(offers, w)
+				}
+			}
+			if len(offers) < 2 || strings.Count(offers[0], "|") != 2 {
+				t.Fatalf("not the choice between the way past and two chats: %q", play)
+			}
+			if strings.Contains(offers[1], "|") {
+				again++
+			}
+			plays++
+		}
+		if closes := method == "ForceClosePearlChain"; closes && again > 0 || !closes && again == 0 {
+			t.Errorf("%s: %d of %d plays offered a chat of the set after it was passed", method, again, plays)
+		}
+	}
+}
+
+// uniBoth plays the story b in the web player and in storyengine with the
+// same seeds in each language, checks that they play it alike, and gives
+// the plays.
+func uniBoth(t *testing.T, sample nct.Build) map[string][]string {
+	t.Helper()
 	dir := t.TempDir()
-	apk, err := os.ReadFile(nodesAPK(t, dir))
+	apk, err := os.ReadFile(nodesAPKOf(t, dir, sample))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,6 +244,7 @@ const fs = require("fs"), D = process.argv[2], blob = (p) => new Blob([fs.readFi
 			t.Errorf("play %s:\n%s\nwant\n%s", k, strings.Join(g, "\n"), strings.Join(w, "\n"))
 		}
 	}
+	return want
 }
 
 // TestWebUniPictures: the web player decodes textures as storyengine
@@ -592,7 +663,7 @@ func TestWebUniAgain(t *testing.T) {
 	webParts(t, []string{"const UNI_READ = ", "async function uniAgain(", "async function startUni("}, `
 let read = 0; const NODES = { Reader: class { read() { read++; return { media: [], people: [] }; } } }, b = { list: () => [] }, UNI = { Build: { open: async () => b } }, dbRun = async () => {};
 const none = () => {}, netStop = none, uniStop = none, setupStyles = none, setupAssets = async () => {}, applySkin = none, uniLangs = () => [], kvGet = async () => null, uniPrint = none, uniResume = none, tabTakes = none, openDb = async () => null, SC = {}, G = {}, UC = {}; let E;
-(async () => { const reads = []; for (const v of [1, 2, 3]) {
+(async () => { const reads = []; for (const v of [2, 3, 4]) {
   read = 0; const files = new Map([["uni/story.json", { name: "uni/story.json", blob: new Blob([JSON.stringify({ v, pkg: "garden", scene: "", game: { media: [], people: [] }, nodes: {}, lines: {} })]) }]]);
   for (const stored of [true, true, true]) await startUni(files, stored); reads.push(read === 0 ? "never" : read === 1 ? "once" : "often");
 } console.log(JSON.stringify(reads)); })();`, &got)

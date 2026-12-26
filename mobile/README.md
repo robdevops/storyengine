@@ -35,6 +35,12 @@ installed beside others made with this engine. Base it on a web address you
 own, turned round, and never change it: a new id is a new app, without the
 old one's saves.
 
+**The rest** is changed in the files under `android/res/`:
+
+- the small white notification icon: `drawable/flame.xml`
+- the opening screen's background, and the notifications' colour:
+  `night` and `ember` in `values/app.xml`
+
 A new build installs over the old one and keeps the saves only if both are
 signed with the same key. A test build is signed with the key of the
 computer it was made on (`~/.android/debug.keystore`); to change to a build

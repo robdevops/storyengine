@@ -24,6 +24,13 @@ sub_filter 'content="og.png"' 'content="$scheme://$host/og.png"';
 
 `robots.txt` lets the sites' preview fetchers in; they don't index.
 
+For a site of your own, change these at the top of `player.html`: the
+browser tab's icon (`rel="icon"`), the page's name (`<title>`), and the
+name, description and picture of a shared link (`og:title`,
+`og:description`, `og.png`, 1200 by 630 pixels). The start screen's name
+is its `<h1>`. Once a story is open, the tab shows the story's own title.
+The app has its own icon and name: see [mobile/README.md](../mobile/README.md).
+
 A third kind, games built on a native scene engine, keep their story as
 a node graph and their screens as scenes and scripts; the player reads
 those too (see Scene-engine games). A fourth kind, chat games made with

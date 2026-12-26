@@ -615,6 +615,9 @@ func (m *machine) callback(p *lane, x item, n *Node) {
 		return
 	case c.Class == "GivenMetaProofContacter":
 		yes = m.proof(c)
+		if c.Closes {
+			m.closeSet(p, c.Value)
+		}
 	case z.media != "":
 		m.call(p, z.media)
 	}

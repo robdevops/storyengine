@@ -1177,6 +1177,27 @@ func (m *machine) loop(p *lane, x item, n *Node) {
 // pearlKey is where the state keeps what a set of chats last did.
 func pearlKey(flag string) string { return "\x02pearl" + flag }
 
+// shut closes the chats left of a set, but p.
+func (m *machine) shut(p *lane, left []int) {
+	for _, o := range left {
+		if t := m.ep.Nodes[o].first(); t >= 0 {
+			if q := m.lane(m.ep.key(t)); q != p {
+				q.Cur, q.A, q.W, q.Z = 0, nil, 0, false
+			}
+		}
+	}
+}
+
+// closeSet ends the set of chats flag as the story goes on past it, if
+// none of them was taken up: they would lead to the same place again.
+func (m *machine) closeSet(p *lane, flag string) {
+	if op, ok := m.s.get(pearlKey(flag)); ok && op == pearlOpen {
+		m.shut(p, m.s.O[flag])
+		m.s.set(pearlKey(flag), pearlClose)
+		m.s.O[flag] = []int{}
+	}
+}
+
 // pearl opens the chats of a set, or goes on in one of them: a chat
 // taken up leaves the set and closes the others, till a rewind opens
 // those left again or a close ends them all.
@@ -1211,15 +1232,6 @@ func (m *machine) pearl(p *lane, x item, n *Node) {
 		}
 		m.s.O[n.Flag] = left
 	}
-	shut := func() {
-		for _, o := range left {
-			if t := m.ep.Nodes[o].first(); t >= 0 {
-				if q := m.lane(m.ep.key(t)); q != p {
-					q.Cur, q.A, q.W, q.Z = 0, nil, 0, false
-				}
-			}
-		}
-	}
 	switch n.Op {
 	case pearlOpen:
 		set()
@@ -1227,14 +1239,14 @@ func (m *machine) pearl(p *lane, x item, n *Node) {
 			m.add(item{m.ep.Nodes[o].first(), o, o}, 0)
 		}
 	case pearlClose:
-		shut()
+		m.shut(p, left)
 		left = []int{}
 		set()
 		m.goOn(x, n.first())
 	case pearlOccupy:
 		left = slices.DeleteFunc(left, func(o int) bool { return o == b })
 		set()
-		shut()
+		m.shut(p, left)
 		m.goOn(x, n.first())
 	case pearlRewind:
 		to := n.first()

@@ -229,6 +229,9 @@ type Contact struct {
 	// Proof and Compare are a proof's question, Value what it asks of.
 	Proof, Compare int
 	Value          string
+	// Closes is whether the end of a proof about a set of chats closes the
+	// set, if it is open still.
+	Closes bool
 }
 
 // Call is one saved call of a UnityEvent.
